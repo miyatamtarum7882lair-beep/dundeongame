@@ -12,6 +12,7 @@
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
+import { reachOk } from '../../../dungeon/levels.js';
 import { pick, addMeter } from '../common.js';
 import { SKILL_DEFS } from '../../../data/skills.js';
 import { ATTR_WEAKNESS } from '../../../data/weaknesses.js';
@@ -171,7 +172,7 @@ export const maskedNunKit = {
   },
   skillHit(e, pl) {
     if (pl.skillId === 'mnRoom' && !this.bound) this.placeBarrier(e, { shape: 'cage', r: 1, turns: 6, hp: 2, label: '懺悔室' });
-    if (pl.skillId === 'mnAlms') for (const s of [...(this.spills?.() ?? [])]) if (!this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= 1) this.spillPick(e, s);
+    if (pl.skillId === 'mnAlms') for (const s of [...(this.spills?.() ?? [])]) if (!this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= 1 && reachOk(this.exp.map, e.tx, e.ty, s.x, s.y)) this.spillPick(e, s);   // 2026-12-12：高台の上と下の雫には、手が届かない
   },
   /** お尻の懺悔（お仕置き）が始まった：罪の数だけ、こぼれる。罪は清められる */
   bindStart(e, skillId) {

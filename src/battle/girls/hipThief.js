@@ -13,6 +13,7 @@ import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js
 import { sayLater, pick } from './common.js';
 import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../../dungeon/levels.js';
 import { enemyLevelUp } from '../enemyStats.js';
 import { enemyLevelDrainMul as lvMul } from '../drainLevel.js';
 import { afterLine } from '../../data/aftermathLines.js';
@@ -44,6 +45,7 @@ function tag(c) {
 export function swapWithHero(c, e) {
   const hero = c.exp.hero;
   if (cheb(e, hero) !== 1 || c.bound) return false;
+  if (!reachOk(c.exp.map, e.tx, e.ty, hero.tx, hero.ty)) return false;   // 2026-12-12：高台の上と下では、入れ替えない（体が届かない）
   const hx = hero.tx;
   const hy = hero.ty;
   const from = c.body(e);
@@ -70,6 +72,7 @@ export function bounceHero(c, e) {
   const nx = h.tx + Math.sign(h.tx - e.tx);
   const ny = h.ty + Math.sign(h.ty - e.ty);
   if (!c.exp.map.isWalkable(nx, ny) || c.exp.unitAt(nx, ny)) return false;
+  if (!climbOk(c.exp.map, h.tx, h.ty, nx, ny)) return false;   // 2026-12-12：段差の上へは、押し上げない（下へは落ちる）
   h.moveTo(nx, ny);
   c.exp.refresh?.();
   c.fx({ type: 'callout', x: c.body(h).x, y: c.head(h).y - 50, text: 'ぽよんっ', color: '#ff9933', size: 18, life: 1.0 });
@@ -134,7 +137,7 @@ function stepTo(c, e, t) {
   if (e.tx === t.x && e.ty === t.y) return false;
   const w = c.exp.map.w;
   const walk = (x, y) => c.exp.walk(x, y) && (!c.exp.unitAt(x, y) || c.exp.unitAt(x, y) === e);
-  const dist = bfsDistances(w, c.exp.map.h, walk, t.x, t.y);
+  const dist = c.exp.climbDistances ? c.exp.climbDistances(walk, t.x, t.y) : bfsDistances(w, c.exp.map.h, walk, t.x, t.y);   // 2026-12-12：段差は、段・梯子から
   let best = null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     if (!dx && !dy) continue;
@@ -143,6 +146,7 @@ function stepTo(c, e, t) {
     const d = dist[y * w + x];
     if (d < 0 || !walk(x, y)) continue;
     if (dx && dy && (!c.exp.walk(e.tx + dx, e.ty) || !c.exp.walk(e.tx, e.ty + dy))) continue;   // 角を斜めに抜けない
+    if (!climbOk(c.exp.map, e.tx, e.ty, x, y)) continue;   // 2026-12-12：段差をよじ登らない
     if (!best || d < best.d) best = { x, y, d };
   }
   if (!best || best.d >= dist[e.ty * w + e.tx]) return false;
@@ -223,7 +227,7 @@ export const hthKit = {
       this.climax.afterglowLeft = 0;
       // 離れていたら、すぐ隣へ（逃がさない）
       const hero = this.exp.hero;
-      if (cheb(e, hero) > 1) {
+      if (cheb(e, hero) > 1 || this.bindReachOk?.(e) === false) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
         const p = this.exp.freeNear(hero.tx, hero.ty);
         if (p) e.moveTo(p.x, p.y);
       }
@@ -364,7 +368,7 @@ export const hthKit = {
       L.steps -= 1;
       const away = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
         .map(([ox, oy]) => ({ x: e.tx + ox, y: e.ty + oy }))
-        .filter((p) => this.exp.walk(p.x, p.y) && !this.exp.unitAt(p.x, p.y));
+        .filter((p) => this.exp.walk(p.x, p.y) && !this.exp.unitAt(p.x, p.y) && climbOk(this.exp.map, e.tx, e.ty, p.x, p.y));   // 2026-12-12：段差をよじ登らない
       const far = away.map((p) => ({ ...p, d: Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) })).sort((a, b) => b.d - a.d)[0];
       if (far && far.d >= cheb(e, hero)) e.moveTo(far.x, far.y);
       if (L.steps <= 0) {

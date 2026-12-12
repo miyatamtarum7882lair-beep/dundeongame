@@ -167,6 +167,7 @@ const floatLog = new FloatLog(B, { onSE: (id) => id && audio.playSE(id) });
 const debugHud = new DebugHud();
 const exploration = new Exploration(B, save);
 const dungeonView = new DungeonView(B);
+dungeonView.bindPoseOk = (u) => combat.bindPoseOk(u);   // 拘束を解いた子が、拘束の姿のまま残らないように（2026-12-12）
 dungeonView.kegareOf = (id) => save.persistent.companions?.[id]?.kegare ?? 0;   // 仲間の穢れ（名札。2026-12-03）
 dungeonView.watchingOf = (u) => Boolean(combat.companionWatchingHero?.(u));   // 見られている目（2026-12-04）
 setCompanionKegareOf((id) => save.persistent.companions?.[id]?.kegare ?? 0);   // 話しかけた画面の立ち絵も、穢れで乱れる

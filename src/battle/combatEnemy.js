@@ -11,6 +11,7 @@ import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { strikeFxOf } from '../data/strikeFx.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { applyLearning, pickWeighted, getMarkScore, markTier, getRememberedSkill, recordSkillSeen } from './learning.js';
 import { getSoftness, softnessEffects } from './softness.js';
 import { rollRate, expNeeded as expNeededAt } from './damage.js';
@@ -582,6 +583,7 @@ export const enemyMethods = {
         const y = e.ty + dy;
         if ((!dx && !dy) || chebyshev(x, y, far.tx, far.ty) !== 1 || (x === hero.tx && y === hero.ty)) continue;
         if (!this.exp.walk?.(x, y) || this.exp.unitAt(x, y)) continue;
+        if (!reachOk(this.exp.map, e.tx, e.ty, x, y)) continue;   // 2026-12-12：高台の上と下には、呼び寄せない（こすり合わせられない）
         far.moveTo(x, y);
         this.emit('unitStep', far);
         this.speak(e, 'ねえ、こっち来て♡ ……見せつけちゃお');
@@ -1251,6 +1253,7 @@ export const enemyMethods = {
       const x = hero.tx + dx;
       const y = hero.ty + dy;
       if (!this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y)) break;
+      if (!climbOk(this.exp.map, hero.tx, hero.ty, x, y)) break;   // 2026-12-12：段差の上へは、押し飛ばさない（下へは落ちる）
       hero.moveTo(x, y);
       moved += 1;
     }
@@ -1339,10 +1342,11 @@ export const enemyMethods = {
   // 主人公の隣（前後左右）の、敵にいちばん近い空きマスへ一気に詰める（charge: 突進の見た目）
   pullToward(e, charge = false) {
     const hero = this.exp.hero;
-    if (Math.abs(e.tx - hero.tx) + Math.abs(e.ty - hero.ty) <= 1) return;
+    if (Math.abs(e.tx - hero.tx) + Math.abs(e.ty - hero.ty) <= 1 && this.bindReachOk?.(e) !== false) return;
+    // 2026-12-12：高台の上と下（主人公に届かないマス）には、詰めない
     const spots = [[0, -1], [1, 0], [0, 1], [-1, 0]]
       .map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy }))
-      .filter(({ x, y }) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y))
+      .filter(({ x, y }) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && reachOk(this.exp.map, hero.tx, hero.ty, x, y))
       .sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty));
     if (!spots.length) return;
     const from = this.body(e);
@@ -1372,7 +1376,7 @@ export const enemyMethods = {
     const hero = this.exp.hero;
     const x = e.tx + Math.sign(e.tx - hero.tx);
     const y = e.ty + Math.sign(e.ty - hero.ty);
-    if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) e.moveTo(x, y);
+    if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && climbOk(this.exp.map, e.tx, e.ty, x, y)) e.moveTo(x, y);   // 2026-12-12：段差の上へは、押し返せない
     e.stunTurns = 1;
     this.emit('log', 'contestWin', { name: e.name });
     this.handleEvents(this.conditions.recordResist('hipPressure'), e, 'foxPushContest');

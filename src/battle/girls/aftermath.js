@@ -7,6 +7,7 @@
 import { afterLine } from '../../data/aftermathLines.js';
 import { spawnClone } from './princess.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
+import { reachOk } from '../../dungeon/levels.js';
 import { AFTERMATHS1 } from './aftermath1.js';
 
 const GOLD = '#ffd36b';
@@ -176,7 +177,7 @@ export const AFTERMATHS = {
       // 抱き寄せる：お姉さんの隣へ
       if (chebyshev(u.tx, u.ty, e.tx, e.ty) > 1) {
         const p = c.exp.freeNear(e.tx, e.ty);
-        if (p && chebyshev(p.x, p.y, e.tx, e.ty) <= 1) { u.moveTo(p.x, p.y); u.fromX = p.x; u.fromY = p.y; }
+        if (p && chebyshev(p.x, p.y, e.tx, e.ty) <= 1 && reachOk(c.exp.map, p.x, p.y, e.tx, e.ty)) { u.moveTo(p.x, p.y); u.fromX = p.x; u.fromY = p.y; }
       }
       u.hp = u.maxHp;
       passFx(c, e, u, '#ff88aa');

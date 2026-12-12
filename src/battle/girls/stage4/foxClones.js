@@ -3,6 +3,7 @@
 //   分身：同じ子の、少し透けた姿（decoyLook 'ghost'）。HP は本体の hpMul。分身は分身を出さない。本体が倒れると、分身も消える。
 //   分身は、こぼれた雫を拾う（手の届く reach マス以内）。拾った雫は、本体の育ち（大きな胸・お尻の育つ・千年の狐のしっぽ）になる
 import { chebyshev } from '../../../dungeon/gridMath.js';
+import { reachOk } from '../../../dungeon/levels.js';
 
 /** その子の分身（生きているもの） */
 export const clonesOfFox = (c, e) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.foxCloneOf === e.id);
@@ -41,7 +42,7 @@ export function spawnFoxClone(c, e, { at = null, hpMul = 0.3, max = 3 } = {}) {
 export function aroundHero(c) {
   const hero = c.exp.hero;
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy }))
-    .filter((t) => c.exp.map.isWalkable(t.x, t.y) && !c.exp.unitAt(t.x, t.y));
+    .filter((t) => c.exp.map.isWalkable(t.x, t.y) && !c.exp.unitAt(t.x, t.y) && reachOk(c.exp.map, hero.tx, hero.ty, t.x, t.y));   // 2026-12-12：高台の上と下は、囲みに入れない
 }
 
 /** 分身が、手の届く雫を拾う（本体の育ちになる）。拾った数 */
@@ -49,7 +50,7 @@ export function clonesPick(c, e, reach = 1) {
   let n = 0;
   for (const u of clonesOfFox(c, e)) {
     for (const s of [...(c.spills?.() ?? [])]) {
-      if (c.spillLocked?.(s) || chebyshev(s.x, s.y, u.tx, u.ty) > reach) continue;
+      if (c.spillLocked?.(s) || chebyshev(s.x, s.y, u.tx, u.ty) > reach || !reachOk(c.exp.map, u.tx, u.ty, s.x, s.y)) continue;   // 2026-12-12：高台の上と下の雫には、手が届かない
       c.spillPick(u, s);
       c.bodyOnPick?.(e);
       n += 1;

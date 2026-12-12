@@ -8,6 +8,7 @@
 //   約束のお守り：仲間が、誘惑に負けない約束をくれる（1 回の冒険に 1 度）。誘いを断ると我慢が少し戻る。誘いに乗ると砕ける
 //   数値は balance.js の huntTricks（特別な階は floorThemes.themes.huntedNight）
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
+import { climbOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { HUNT_LINES, SURRENDER, NURSE, HUNGRY, PROMISE } from '../data/huntTricks.js';
@@ -149,6 +150,7 @@ export const huntMethods = {
       const nx = e.tx + dx;
       const ny = e.ty + dy;
       if (!canStep(ex.walk, e.tx, e.ty, dx, dy) || ex.unitAt(nx, ny)) continue;
+      if (!climbOk(ex.map, e.tx, e.ty, nx, ny)) continue;   // 2026-12-12：段差をよじ登って逃げない
       const d = chebyshev(nx, ny, hero.tx, hero.ty);
       if (d < d0) continue;
       const score = d * 10 + Math.abs(nx - hero.tx) + Math.abs(ny - hero.ty) + Math.random();
@@ -321,7 +323,7 @@ export const huntMethods = {
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: '降参は、うそだった……', color: this.theme(host).main, size: 24, life: 2.2, wobble: 0.06 });
       this.emit('log', 'girlNote', { text: `${host.name}の降参は、全部うそだった。見逃して近づいたところを、抱きつかれた（吸われる量 ×${S.drainMul}）` });
       const p = this.exp.freeNear?.(hero.tx, hero.ty);
-      if (chebyshev(host.tx, host.ty, hero.tx, hero.ty) > 1 && p) host.moveTo(p.x, p.y);
+      if ((chebyshev(host.tx, host.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(host) === false) && p) host.moveTo(p.x, p.y);   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const bind = bindSkillOf(host);
       this.escapeInvulnTurns = 0;
       host.bindImmune = false;
@@ -341,7 +343,7 @@ export const huntMethods = {
     const girl = ex.units.filter((u) => isGirl(u) && !u.hungry && !ROLE_KEYS.some((k) => k !== 'huntFleeing' && u[k]) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (N.range ?? 6))
       .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty))[0];
     if (!girl) return false;
-    if (chebyshev(girl.tx, girl.ty, hero.tx, hero.ty) > 1) {
+    if (chebyshev(girl.tx, girl.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(girl) === false) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const p = ex.freeNear?.(hero.tx, hero.ty);
       if (!p || chebyshev(p.x, p.y, hero.tx, hero.ty) > 1) return false;
       girl.moveTo(p.x, p.y);

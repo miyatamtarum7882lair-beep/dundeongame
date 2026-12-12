@@ -21,6 +21,7 @@ import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { pick } from '../common.js';
 import { registerLickHook, lickEnd, lickAim, lickBoth, earOf, earUp, EAR } from './earLick.js';
 import { DIRS8, canStep, chebyshev } from '../../../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../../../dungeon/levels.js';
 import { ATTR_WEAKNESS } from '../../../data/weaknesses.js';
 
 const ID = 'brattyMaid';
@@ -81,6 +82,7 @@ function retreatStep(c, e, { dropYarn = true } = {}) {
     const nx = e.tx + d.dx;
     const ny = e.ty + d.dy;
     if (!walk(nx, ny) || !canStep((x, y) => c.exp.walk(x, y), e.tx, e.ty, d.dx, d.dy)) continue;
+    if (!climbOk(c.exp.map, e.tx, e.ty, nx, ny)) continue;   // 2026-12-12：段差をよじ登って逃げない
     const f = chebyshev(nx, ny, hero.tx, hero.ty);
     if (f <= now) continue;
     const score = f * 10 + openAt(c, nx, ny) * 2 + (c.exp.map.isVisible(nx, ny) ? 4 : 0) - (f > range ? 30 : 0);
@@ -187,8 +189,8 @@ export function pickCatYarn(c, pk) {
   e.lured = true;
   c.later(0.45, () => {
     if (!c.exp.units.includes(e) || e.hp <= 0 || c.bound) return;
-    if (cheb(e, hero) > 1) {
-      const spot = (c.freeTilesAround?.(hero.tx, hero.ty, 1, 1, true) ?? []).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
+    if (cheb(e, hero) > 1 || c.bindReachOk?.(e) === false) {   // 2026-12-12：隣でも、高台の上と下なら飛びこみ直す
+      const spot = (c.freeTilesAround?.(hero.tx, hero.ty, 1, 1, true) ?? []).filter((p) => reachOk(c.exp.map, hero.tx, hero.ty, p.x, p.y)).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
       if (!spot) return;
       const b0 = c.body(e);
       e.moveTo(spot.x, spot.y);

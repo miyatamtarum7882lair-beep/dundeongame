@@ -14,6 +14,7 @@ import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 // 武器ごとの、振る音（空振りでも鳴る。2026-12-08）
 const SWING_SE = { sword: 'swingSword', spear: 'swingSpear', fist: 'swingFist', bow: 'bowLoose', staff: 'staffFizzle' };
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
+import { climbOk } from '../dungeon/levels.js';
 import { hasAbility } from './combatAdventurer.js';
 import { heroAttackUpMul, heroKeyBladeCrit } from './heroUps.js';
 
@@ -185,6 +186,7 @@ export const heroMethods = {
       const nx = u.tx + dx;
       const ny = u.ty + dy;
       if (!canStep(this.exp.walk, u.tx, u.ty, dx, dy) || this.exp.unitAt(nx, ny)) break;
+      if (!climbOk(this.exp.map, u.tx, u.ty, nx, ny)) break;   // 2026-12-12：段差の上へは、押し上げない
       u.moveTo(nx, ny);
       u.setDir?.(-dx, -dy);
       moved += 1;

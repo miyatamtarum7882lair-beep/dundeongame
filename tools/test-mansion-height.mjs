@@ -6,7 +6,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
-import { climbOk } from '../src/dungeon/levels.js';
+import { climbOk, reachOk } from '../src/dungeon/levels.js';
 
 // ---- どの部屋の階でも、段差のきまり（上るのは段からだけ）で、すべての床と出口に行ける ----
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -88,7 +88,9 @@ function ledgeOf(map) {
   // 突き落とし：縁のとなりの子が予告して、次の番に落とす
   t.hero.moveTo(L.hi.x, L.hi.y);
   t.exp.refresh();
-  const e = t.exp.spawnEnemy('bustFox', L.hi.x - 1, L.hi.y, 30) ?? t.exp.spawnEnemy('bustFox', L.hi.x + 1, L.hi.y, 30) ?? t.exp.spawnEnemy('bustFox', L.hi.x, L.hi.y - 1, 30);
+  // 2026-12-12：突き落とす子は、主人公と高さの上で触れ合えるマスに（高台の下からは、手が届かない）
+  const near = [[-1, 0], [1, 0], [0, -1]].map(([dx, dy]) => ({ x: L.hi.x + dx, y: L.hi.y + dy })).filter((p) => t.map.isWalkable(p.x, p.y) && !t.exp.unitAt(p.x, p.y) && reachOk(t.map, p.x, p.y, L.hi.x, L.hi.y));
+  const e = near.reduce((u, p) => u ?? t.exp.spawnEnemy('bustFox', p.x, p.y, 30), null);
   assert.ok(e);
   const r = Math.random; Math.random = () => 0;
   let it;

@@ -13,6 +13,7 @@ import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
+import { climbOk } from '../../dungeon/levels.js';
 
 const ID = 'princess';
 const SYS = HIME_DIALOGUE.sys;
@@ -143,7 +144,7 @@ function rushStep(c, e) {
     const u = c.exp.unitAt(x, y);
     return !u || u === e || u === hero || clones.has(u);
   };
-  const dist = bfsDistances(w, c.exp.map.h, walk, hero.tx, hero.ty);
+  const dist = c.exp.climbDistances ? c.exp.climbDistances(walk, hero.tx, hero.ty) : bfsDistances(w, c.exp.map.h, walk, hero.tx, hero.ty);   // 2026-12-12：段差は、段・梯子から
   const here = dist[e.ty * w + e.tx];
   let best = null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -154,6 +155,7 @@ function rushStep(c, e) {
     const d = dist[y * w + x];
     if (d < 0 || !walk(x, y)) continue;
     if (dx && dy && (!c.exp.walk(e.tx + dx, e.ty) || !c.exp.walk(e.tx, e.ty + dy))) continue;
+    if (!climbOk(c.exp.map, e.tx, e.ty, x, y)) continue;   // 2026-12-12：段差をよじ登らない
     if (!best || d < best.d) best = { x, y, d };
   }
   if (!best || (here >= 0 && best.d >= here)) return false;

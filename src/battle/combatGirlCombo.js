@@ -6,6 +6,7 @@
 //   ・交代搾り・嫉妬・その組の癖（永続デバフ）・頭の上の「♥組」の札
 //   数値は balance.js の girlCombo
 import { chebyshev } from '../dungeon/gridMath.js';
+import { reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { GIRL_COMBOS, COMBO_BY_ID2, combosWith } from '../data/girlCombos.js';
@@ -215,7 +216,8 @@ export const girlComboMethods = {
           if (f.to === 'fountain' && this.fountain?.()) this.fountainCarry?.(u);
           else {
             // 相方（または、その子）のとなりへ、運ばれる／呼び出される
-            const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
+            // 2026-12-12：その子と、高さの上で触れ合えるマス
+            const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.filter((p) => reachOk(this.exp.map, u.tx, u.ty, p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
             if (!cell) return;
             const from = this.body(hero);
             const fx0 = hero.tx;

@@ -17,6 +17,7 @@ import { HARVEST_LINES, bindTag } from './combatShared.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakTo } from './weakness.js';
 import { COMPANIONS } from '../data/companions.js';
+import { reachOk } from '../dungeon/levels.js';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -271,6 +272,7 @@ export const defeatMethods = {
         const x = hero.tx + dx;
         const y = hero.ty + dy;
         if (!this.exp.walk(x, y) || this.exp.unitAt(x, y)) continue;
+        if (!reachOk(this.exp.map, hero.tx, hero.ty, x, y)) continue;   // 2026-12-12：高台の上と下には、寄らない
         const d = Math.max(Math.abs(u.tx - x), Math.abs(u.ty - y));
         if (!best || d < best.d) best = { x, y, d };
       }

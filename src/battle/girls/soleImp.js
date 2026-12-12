@@ -16,6 +16,7 @@ import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
+import { reachOk } from '../../dungeon/levels.js';
 import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
 
 const ID = 'soleImp';
@@ -202,6 +203,7 @@ function spotsAroundHero(c, e) {
     const x = h.tx + dx;
     const y = h.ty + dy;
     if (!c.exp.map.isWalkable(x, y) || (x === e.tx && y === e.ty)) continue;
+    if (!reachOk(c.exp.map, h.tx, h.ty, x, y)) continue;   // 2026-12-12：高台の上と下（主人公に届かないマス）へは、跳ばない
     const u = c.exp.unitAt(x, y);
     if (u && u !== e) continue;
     list.push({ x, y, score: dx * d.dx + dy * d.dy + Math.random() * 0.5 });

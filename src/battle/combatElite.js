@@ -5,6 +5,7 @@
 // 見た目はオーラ（ui/dungeonView.js）と頭上の札（ui/enemyLabels.js）、ミニマップでは、見えていなくても場所が分かる（ui/minimap.js）。
 // あわせて、敵の HP の回復は「主人公が絶頂したとき、絶頂させた子が最大 HP の半分」だけ（enemyClimaxHeal）。
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasAbility } from './combatAdventurer.js';
 import { conditionOfRace } from './economy.js';
 import { styleToughMul } from './enemyStyle.js';
@@ -238,7 +239,7 @@ export const eliteMethods = {
       // 影縫い：主人公の背後へ、すっと回り込む
       const x = hero.tx - hero.dir.dx;
       const y = hero.ty - hero.dir.dy;
-      if ((hero.dir.dx || hero.dir.dy) && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) {
+      if ((hero.dir.dx || hero.dir.dy) && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && reachOk(this.exp.map, hero.tx, hero.ty, x, y)) {   // 2026-12-12：高台の上と下には回り込まない
         const from = this.body(e);
         e.moveTo(x, y);
         e.fromX = e.tx;
@@ -289,7 +290,7 @@ export const eliteMethods = {
       else if (Math.random() < T.beckon.chance) {
         const x = hero.tx + Math.sign(e.tx - hero.tx);
         const y = hero.ty + Math.sign(e.ty - hero.ty);
-        if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) {
+        if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && climbOk(this.exp.map, hero.tx, hero.ty, x, y)) {   // 2026-12-12：段差の上へは、引き上げない
           e.elite.beckonCd = T.beckon.cooldown;
           const from = this.body(hero);
           hero.moveTo(x, y);

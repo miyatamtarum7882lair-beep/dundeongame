@@ -13,6 +13,7 @@
 //     通せんぼ（仲間が捕まっていると、手の空いた子が、主人公と仲間のあいだをふさぐ）
 //   状態：save.currentRun.companions[id] = { status: 'ACTIVE' | 'ABDUCTED' | 'RESCUE' | 'LOST', buffT, by, level, ... }
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { climbOk } from '../dungeon/levels.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage, BULLY_LINES, WITCH_LINES, RESCUE_LINES, FALLEN_OF } from '../data/companions.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { CAST_LINES } from '../data/dialogue/companionEvents.js';
@@ -205,7 +206,8 @@ export const companionMethods = {
     if (adj.length && Math.random() < (B.dodgeStep ?? 0.5)) {
       const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
       const far = (x, y) => Math.min(...adj.map((u) => chebyshev(u.tx, u.ty, x, y)));
-      const c = D8.map(([dx, dy]) => ({ x: a.tx + dx, y: a.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y) && chebyshev(p.x, p.y, hero.tx, hero.ty) === 1 && far(p.x, p.y) > far(a.tx, a.ty))[0];
+      const c = D8.map(([dx, dy]) => ({ x: a.tx + dx, y: a.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y) && chebyshev(p.x, p.y, hero.tx, hero.ty) === 1 && far(p.x, p.y) > far(a.tx, a.ty)
+        && climbOk(ex.map, a.tx, a.ty, p.x, p.y))[0];   // 2026-12-12：段差をよじ登らない
       if (c) { a.moveTo(c.x, c.y); ex.emit('unitStep', a); return; }
     }
     this.companionIdleTurn(a);   // となりで止まっている：しぐさ・スキンシップ（2026-12-04）

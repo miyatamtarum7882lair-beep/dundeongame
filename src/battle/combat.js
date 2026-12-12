@@ -353,6 +353,17 @@ export class Combat extends Emitter {
     return d;
   }
 
+  /**
+   * その子が、いま拘束の姿でいてよいか（2026-12-12）：主人公を拘束している・拘束技を構えている・冒険者を捕まえている。
+   *   拘束を解いたのに拘束の姿が続く不具合の、見た目の側の安全網（ui/dungeonView.js が毎フレーム見る）
+   */
+  bindPoseOk(u) {
+    if (!u) return false;
+    if (this.bound?.binders?.some((b) => b.unit === u)) return true;
+    if (u.pendingSkill?.category === 'bind') return true;
+    return Boolean(u.npcHold || u.npcAbsorb);
+  }
+
   attrOf(raceId, fallback = 'mouth') {
     const attr = ENEMIES_BY_ID[raceId]?.attr;
     return !attr || attr === 'all' ? fallback : attr;

@@ -116,7 +116,7 @@ export const loveBunnyKit = {
     const hero = this.exp.hero;
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0 || !e.loveSteady || !hero || this.bound) continue;
-      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) continue;
+      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1 && this.bindReachOk?.(e) !== false) continue;   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const spot = this.defeatJoinSpot?.(e);
       if (spot) { e.moveTo(spot.x, spot.y); e.fromX = spot.x; e.fromY = spot.y; this.exp.refresh?.(); }
     }

@@ -5,6 +5,7 @@
 //   声真似（mimic）：予告は「様子見」のふり。仲間や冒険者の声で「助けて」と呼ぶ（その耳からだけ）。そちらを向くと、すっと背中を取られ、次の番に拘束
 //   包囲（surround）：まわり 8 マスのうち surround.at 以上を女の子にふさがれると「包囲」。吸われる量・まき散らしが増え、画面が狭く暗くなる
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 
@@ -159,7 +160,8 @@ export const tacticsMethods = {
     const to = this.carryTarget(e);
     if (!to) return 0;
     const free = (x, y) => ex.walk(x, y) && (!ex.unitAt(x, y) || ex.unitAt(x, y) === hero);
-    const dist = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), to.tx, to.ty);
+    // 2026-12-12：段差は、段・梯子から（よじ登って運ばない）
+    const dist = ex.climbDistances ? ex.climbDistances((x, y) => ex.walk(x, y), to.tx, to.ty) : bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), to.tx, to.ty);
     const at = (x, y) => dist[y * ex.map.w + x];
     const path = [];
     let cx = hero.tx;
@@ -171,7 +173,7 @@ export const tacticsMethods = {
         const ny = cy + dy;
         const d = at(nx, ny);
         if (d < 0 || !free(nx, ny) || (nx === e.tx && ny === e.ty)) continue;
-        if (d >= at(cx, cy)) continue;
+        if (d >= at(cx, cy) || !climbOk(ex.map, cx, cy, nx, ny)) continue;
         if (!best || d < best.d) best = { x: nx, y: ny, d };
       }
       if (!best || best.d < 1) break;   // 仲間の子のとなりで止まる
@@ -295,7 +297,7 @@ export const tacticsMethods = {
     const bx = hero.tx - m.dx;
     const by = hero.ty - m.dy;
     const cands = [[bx, by], [bx - m.dy, by + m.dx], [bx + m.dy, by - m.dx]];
-    const spot = cands.find(([x, y]) => this.exp.walk(x, y) && !this.exp.unitAt(x, y));
+    const spot = cands.find(([x, y]) => this.exp.walk(x, y) && !this.exp.unitAt(x, y) && reachOk(this.exp.map, hero.tx, hero.ty, x, y));   // 2026-12-12：高台の上と下には回り込まない
     const hb = this.body(hero);
     if (spot) {
       const b0 = this.body(e);

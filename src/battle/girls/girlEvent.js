@@ -8,6 +8,7 @@
 import { sayLater, pick } from './common.js';
 // 責めのあいだは、おしりでハメハメと同じく、吸う量・上限・濃さが大きい（evBoost・evDensity。数値は各イベントの boost・density）
 import { bfsDistances } from '../../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../../dungeon/levels.js';
 
 export const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
@@ -51,7 +52,7 @@ export function evStepTo(c, e, t) {
   if (e.tx === t.x && e.ty === t.y) return false;
   const w = c.exp.map.w;
   const walk = (x, y) => c.exp.walk(x, y) && (!c.exp.unitAt(x, y) || c.exp.unitAt(x, y) === e);
-  const dist = bfsDistances(w, c.exp.map.h, walk, t.x, t.y);
+  const dist = c.exp.climbDistances ? c.exp.climbDistances(walk, t.x, t.y) : bfsDistances(w, c.exp.map.h, walk, t.x, t.y);   // 2026-12-12：段差は、段・梯子から
   let best = null;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     if (!dx && !dy) continue;
@@ -60,6 +61,7 @@ export function evStepTo(c, e, t) {
     const d = dist[y * w + x];
     if (d < 0 || !walk(x, y)) continue;
     if (dx && dy && (!c.exp.walk(e.tx + dx, e.ty) || !c.exp.walk(e.tx, e.ty + dy))) continue;   // 角を斜めに抜けない
+    if (!climbOk(c.exp.map, e.tx, e.ty, x, y)) continue;   // 2026-12-12：段差をよじ登らない
     if (!best || d < best.d) best = { x, y, d };
   }
   if (!best || best.d >= dist[e.ty * w + e.tx]) return false;
@@ -115,6 +117,7 @@ export function evBesideHero(c, e) {
     const y = hero.ty + dy;
     const o = c.exp.unitAt(x, y);
     if (!c.exp.walk(x, y) || (o && o !== e)) continue;
+    if (!reachOk(c.exp.map, hero.tx, hero.ty, x, y)) continue;   // 2026-12-12：高台の上と下には、降りてこない
     const d = Math.max(Math.abs(x - e.tx), Math.abs(y - e.ty)) * 10 + Math.abs(x - e.tx) + Math.abs(y - e.ty);
     if (!best || d < best.d) best = { x, y, d };
   }
@@ -261,7 +264,7 @@ export function evRealtime(c, dt, o) {
     }
     c.climax.afterglowLeft = 0;   // 余韻の守りで、次の回が止まらないように
     const hero = c.exp.hero;
-    if (o.near !== false && cheb(e, hero) > 1) {
+    if (o.near !== false && (cheb(e, hero) > 1 || c.bindReachOk?.(e) === false)) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const p = c.exp.freeNear(hero.tx, hero.ty);
       if (p) e.moveTo(p.x, p.y);
     }
@@ -319,7 +322,7 @@ export function evAssist(c, e) {
   if (!f || Math.random() >= A.chance) { e.evAssist = false; return false; }
   const L = EVENT_FRIENDS[e.speciesId][f.speciesId];
   const hero = c.exp.hero;
-  if (cheb(f, hero) > 1) {
+  if (cheb(f, hero) > 1 || c.bindReachOk?.(f) === false) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
     const p = c.exp.freeNear(hero.tx, hero.ty);
     if (p) {
       const from = c.body(f);

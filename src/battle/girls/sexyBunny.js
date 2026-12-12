@@ -10,6 +10,7 @@ import { BUNNY_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { climbOk } from '../../dungeon/levels.js';
 import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity, evBesideHero } from './girlEvent.js';
 
 const ID = 'sexyBunny';
@@ -374,7 +375,7 @@ export const bunnyKit = {
     // 並ぶマスへ 1 歩
     const opts = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
       .map(([ox, oy]) => ({ x: e.tx + ox, y: e.ty + oy }))
-      .filter((p) => this.exp.map.isWalkable(p.x, p.y) && !this.exp.unitAt(p.x, p.y))
+      .filter((p) => this.exp.map.isWalkable(p.x, p.y) && !this.exp.unitAt(p.x, p.y) && climbOk(this.exp.map, e.tx, e.ty, p.x, p.y))   // 2026-12-12：段差をよじ登らない
       .filter((p) => { const ax = hero.tx - p.x; const ay = hero.ty - p.y; return ax === 0 || ay === 0 || Math.abs(ax) === Math.abs(ay); });
     if (!opts.length) return false;
     e.moveTo(opts[0].x, opts[0].y);

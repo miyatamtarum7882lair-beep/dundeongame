@@ -13,6 +13,7 @@
 //     まわり buffRange マスの女の子は、技が強くなる。叩くと（hp 回で壊れる）、近くの子が気づく
 //   おっぱいダイブ：ぬるぬる床で滑った先に女の子がいると、胸に飛びこんで、そのまま胸で拘束される
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
@@ -155,7 +156,8 @@ export const trapHarvestMethods = {
     }
     const sx = Math.sign(e.tx - hero.tx);
     const sy = Math.sign(e.ty - hero.ty);
-    const step = [[sx, sy], [sx, 0], [0, sy]].find(([dx, dy]) => (dx || dy) && ex.walk(hero.tx + dx, hero.ty + dy) && !ex.unitAt(hero.tx + dx, hero.ty + dy));
+    const step = [[sx, sy], [sx, 0], [0, sy]].find(([dx, dy]) => (dx || dy) && ex.walk(hero.tx + dx, hero.ty + dy) && !ex.unitAt(hero.tx + dx, hero.ty + dy)
+      && climbOk(ex.map, hero.tx, hero.ty, hero.tx + dx, hero.ty + dy));   // 2026-12-12：段差の上へは、引き上げない
     if (!step) return;
     const fx0 = hero.tx;
     const fy0 = hero.ty;
@@ -214,7 +216,7 @@ export const trapHarvestMethods = {
         const e = nearestGirl(this, hero.tx, hero.ty, 12);
         const d = hero.dir ?? { dx: 0, dy: 1 };
         const back = { x: hero.tx - d.dx, y: hero.ty - d.dy };
-        const ok = e && this.exp.walk(back.x, back.y) && !this.exp.unitAt(back.x, back.y);
+        const ok = e && this.exp.walk(back.x, back.y) && !this.exp.unitAt(back.x, back.y) && reachOk(this.exp.map, hero.tx, hero.ty, back.x, back.y);   // 2026-12-12：高台の上と下には、置かない
         if (ok) {
           e.moveTo(back.x, back.y);
           e.fromX = back.x;

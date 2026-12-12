@@ -10,6 +10,7 @@ import { ownedHeroNodes } from './combatSpill.js';
 import { heroNodeDef } from './heroWeb.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
@@ -379,6 +380,7 @@ export const escalationMethods = {
       const x = u.tx + dx;
       const y = u.ty + dy;
       if ((!dx && !dy) || !this.exp.walk(x, y) || this.exp.unitAt(x, y)) continue;
+      if (!climbOk(this.exp.map, u.tx, u.ty, x, y)) continue;   // 2026-12-12：段差をよじ登らない
       const d = chebyshev(x, y, hero.tx, hero.ty);
       if (d > bestD) { best = { x, y }; bestD = d; }
     }
@@ -436,9 +438,9 @@ export const escalationMethods = {
   escReserveFire(e) {
     const G = C(this);
     const hero = this.exp.hero;
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(e) === false) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const p = this.exp.freeNear?.(hero.tx, hero.ty);
-      if (p && chebyshev(p.x, p.y, hero.tx, hero.ty) <= 1) {
+      if (p && chebyshev(p.x, p.y, hero.tx, hero.ty) <= 1 && reachOk(this.exp.map, p.x, p.y, hero.tx, hero.ty)) {
         const from = this.body(e);
         this.fx({ type: 'poof', x: from.x, y: from.y });
         e.moveTo(p.x, p.y);

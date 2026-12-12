@@ -5,6 +5,7 @@
 //   2026-11-24：武器技は冒険中に Lv1→5 まで上がる。stun（ひるませる）・push（押し返す）などは、レベルで増える（切り捨てなので、Lv3・Lv5 で増える）
 import { attackPower, weaponRange } from './heroBonus.js';
 import { canStep, chebyshev } from '../dungeon/gridMath.js';
+import { climbOk } from '../dungeon/levels.js';
 
 // 8 方向（時計回り）
 const DIRS8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
@@ -69,6 +70,7 @@ export const weaponSkillMethods = {
     let y = hero.ty;
     for (let i = 0; i < n; i++) {
       if (!canStep(this.exp.walk, x, y, dx, dy) || this.exp.unitAt(x + dx, y + dy)) break;
+      if (!climbOk(this.exp.map, x, y, x + dx, y + dy)) break;   // 2026-12-12：段差の上へは、駆け上がれない
       x += dx;
       y += dy;
       out.push({ x, y });
@@ -325,6 +327,7 @@ export const weaponSkillMethods = {
     let best = null;
     for (let i = 0; i < n; i++) {
       if (!canStep(this.exp.walk, x, y, dx, dy)) break;
+      if (!climbOk(this.exp.map, x, y, x + dx, y + dy)) break;   // 2026-12-12：段差の上へは、跳び上がれない
       x += dx;
       y += dy;
       if (!this.exp.unitAt(x, y) && i >= 1) best = { x, y };

@@ -24,7 +24,14 @@ export const levelSuckMethods = {
     if (throttle) {
       e.lvSuckPend = (e.lvSuckPend ?? 0) + down;
       e.lvSuckTop ??= lv0;
-      if (now - (e.lvSuckAt ?? 0) < (e.lvSuckPend > 0 ? 700 : 1600)) return;
+      if (now - (e.lvSuckAt ?? 0) < (e.lvSuckPend > 0 ? 700 : 1600)) {
+        // 拘束が終わって後が来なくても、溜まった分は最後に 1 回見せる
+        if (e.lvSuckPend > 0 && !e.lvSuckFlush && this.later) {
+          e.lvSuckFlush = true;
+          this.later(1.7, () => { e.lvSuckFlush = false; if (e.lvSuckPend > 0) this.levelSuckFx(e, this.hs.level, 1, { attr, throttle: true }); });
+        }
+        return;
+      }
     }
     const top = throttle ? e.lvSuckTop : lv0;
     const n = throttle ? e.lvSuckPend : down;

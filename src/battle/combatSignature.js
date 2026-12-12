@@ -27,7 +27,7 @@ import { treeComplete } from './skillTree.js';
 import { signatureTraitsOf, STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { strikeStyleOf, IMPACTS } from '../data/strikeStyles.js';
-import { standLow, standTop, stairAt, ladderAt, hasLevels } from '../dungeon/levels.js';
+import { standLow, standTop, stairAt, ladderAt, hasLevels, climbOk } from '../dungeon/levels.js';
 import { DECO } from '../dungeon/generate.js';
 import { earUp, lickAim, lickFree, isEarLicker } from './girls/stage4/earLick.js';
 import { spawnFoxClone, foxMain, isFoxClone } from './girls/stage4/foxClones.js';
@@ -165,7 +165,8 @@ export const signatureMethods = {
       case 'safe': {
         const r = s.r ?? S.safeR;
         // 穴のうち 1 つは、必ず 1 歩で入れる隣のマス（壁の角を斜めに抜けない）。残りは 2 マス先まで
-        const near = around(hero.tx, hero.ty, 1, (x, y) => (x !== hero.tx || y !== hero.ty) && this.sigFree(x, y) && canStep(this.exp.walk.bind(this.exp), hero.tx, hero.ty, x - hero.tx, y - hero.ty));
+        const near = around(hero.tx, hero.ty, 1, (x, y) => (x !== hero.tx || y !== hero.ty) && this.sigFree(x, y) && canStep(this.exp.walk.bind(this.exp), hero.tx, hero.ty, x - hero.tx, y - hero.ty)
+          && climbOk(map, hero.tx, hero.ty, x, y));   // 2026-12-12：よじ登れない高台の上は、逃げ場にしない
         if (!near.length) return [];
         const holes = [near[Math.floor(Math.random() * near.length)]];
         const cand = around(hero.tx, hero.ty, 2, (x, y) => chebyshev(x, y, hero.tx, hero.ty) >= 1 && this.sigFree(x, y) && !holes.some((h) => h.x === x && h.y === y));
@@ -774,6 +775,7 @@ export const signatureMethods = {
         const u = this.exp.unitAt(nx, ny);
         if (u && u.kind === 'enemy') { bump = u; break; }
         if (!this.sigFree(nx, ny)) break;
+        if (!climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) break;   // 2026-12-12：段差の上へは、すべり上がらない
         path.push(this.body(hero));
         hero.moveTo(nx, ny);
         hero.fromX = nx; hero.fromY = ny;
@@ -831,6 +833,7 @@ export const signatureMethods = {
     const th = this.theme(e);
     if (s.pull) return this.pullHeroToward(e, s.n ?? P.n) > 0;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > (s.range ?? 1)) return false;   // 押せるのは、隣（range）から
+    if ((s.range ?? 1) <= 1 && this.bindReachOk?.(e) === false) return false;   // 2026-12-12：高台の上と下からは、手が届かない
     const dx = Math.sign(hero.tx - e.tx);
     const dy = Math.sign(hero.ty - e.ty);
     if (!dx && !dy) return false;
@@ -843,6 +846,7 @@ export const signatureMethods = {
       const u = this.exp.unitAt(nx, ny);
       if (u && u.kind === 'enemy') { bump = u; break; }
       if (!this.sigFree(nx, ny)) { wall = !u; break; }
+      if (!climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) { wall = true; break; }   // 2026-12-12：段差の上へは、押し上げない（段差に押しつけられる）
       hero.moveTo(nx, ny);
       hero.fromX = nx; hero.fromY = ny;
       n += 1;

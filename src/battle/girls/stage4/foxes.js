@@ -11,6 +11,7 @@
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
+import { reachOk } from '../../../dungeon/levels.js';
 import { pick, addMeter } from '../common.js';
 import { clonesOfFox, isFoxClone, foxMain, spawnFoxClone, aroundHero, clonesPick, vanishClones } from './foxClones.js';
 import { foxDoomTurnEnd, foxDoomDamaged } from './foxDoom.js';
@@ -201,7 +202,9 @@ export const oldFoxKit = {
     if (pl.skillId === 'ofSwap') {
       // 入れ替え：主人公と、本体の隣の分身の位置を入れ替える（着いた先は、本体の目の前）
       const hero = this.exp.hero;
-      const cl = clonesOfFox(this, main).sort((a, b) => chebyshev(a.tx, a.ty, main.tx, main.ty) - chebyshev(b.tx, b.ty, main.tx, main.ty))[0];
+      // 2026-12-12：本体と高さの上で触れ合える分身を先に（高台の上と下に、入れ替えない）
+      const far = (u) => chebyshev(u.tx, u.ty, main.tx, main.ty) + (reachOk(this.exp.map, u.tx, u.ty, main.tx, main.ty) ? 0 : 100);
+      const cl = clonesOfFox(this, main).sort((a, b) => far(a) - far(b))[0];
       if (cl && !this.bound) {
         const h = { x: hero.tx, y: hero.ty };
         hero.moveTo(cl.tx, cl.ty); hero.fromX = hero.tx; hero.fromY = hero.ty;

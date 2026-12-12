@@ -7,6 +7,7 @@
 //   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥おめかし（どちらも、その番に叩けば止まる）
 //   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earLickDamaged } from './girls/stage4/earLick.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -225,7 +226,8 @@ export const intentPlusMethods = {
           for (const [p, q] of [[s1, s2], [s2, s1]]) {
             const ta = { x: hero.tx + p[0], y: hero.ty + p[1] };
             const tb = { x: hero.tx + q[0], y: hero.ty + q[1] };
-            const okTile = (t, u) => this.exp.map.isWalkable(t.x, t.y) && (!this.exp.unitAt(t.x, t.y) || this.exp.unitAt(t.x, t.y) === u) && chebyshev(t.x, t.y, u.tx, u.ty) <= 1;
+            const okTile = (t, u) => this.exp.map.isWalkable(t.x, t.y) && (!this.exp.unitAt(t.x, t.y) || this.exp.unitAt(t.x, t.y) === u) && chebyshev(t.x, t.y, u.tx, u.ty) <= 1
+              && climbOk(this.exp.map, u.tx, u.ty, t.x, t.y) && reachOk(this.exp.map, hero.tx, hero.ty, t.x, t.y);   // 2026-12-12：段差をよじ登らない・主人公に届くマス
             if (!okTile(ta, a) || !okTile(tb, b)) continue;
             const heroAt = { x: hero.tx, y: hero.ty };
             const pair = pincerMates(a, b);
@@ -286,6 +288,7 @@ export const intentPlusMethods = {
       let last = null;
       for (const p of t.tiles) {
         if (!this.exp.map.isWalkable(p.x, p.y) || this.exp.unitAt(p.x, p.y)) break;
+        if (!climbOk(this.exp.map, last?.x ?? e.tx, last?.y ?? e.ty, p.x, p.y)) break;   // 2026-12-12：段差の上へは、駆け上がらない
         last = p;
       }
       const from = this.body(e);

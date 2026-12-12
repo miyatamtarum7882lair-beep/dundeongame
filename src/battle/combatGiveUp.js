@@ -8,6 +8,7 @@ import { stageRoster } from '../data/stages.js';
 import { shiftCorruption, CORRUPTION } from '../data/corruption.js';
 import { ownedHeroNodes } from './combatSpill.js';
 import { heroNodeDef } from './heroWeb.js';
+import { reachOk } from '../dungeon/levels.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // あきらめた・倒れたあとの拘束で、スキルウェブを吸い出すときの声
@@ -94,7 +95,7 @@ export const giveUpMethods = {
         if (!dx && !dy) continue;
         const x = hero.tx + dx;
         const y = hero.ty + dy;
-        if (ex.walk(x, y) && !ex.unitAt(x, y)) free.push({ x, y });
+        if (ex.walk(x, y) && !ex.unitAt(x, y) && reachOk(ex.map, hero.tx, hero.ty, x, y)) free.push({ x, y });   // 2026-12-12：高台の上と下は、除く
       }
     }
     const max = Math.min(B.bound.maxBinders, B.giveUp.maxBinders);
@@ -102,7 +103,7 @@ export const giveUpMethods = {
     const units = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.npcHold).sort((a, b) => dist(a) - dist(b)).slice(0, max);
     const out = [];
     for (const u of units) {
-      if (dist(u) <= 1) { out.push(u); continue; }
+      if (dist(u) <= 1 && reachOk(ex.map, hero.tx, hero.ty, u.tx, u.ty)) { out.push(u); continue; }   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const spot = free.shift();
       if (!spot) continue;
       u.moveTo(spot.x, spot.y);

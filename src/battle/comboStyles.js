@@ -3,6 +3,8 @@
 //   いまは、マップの上の女の子と主人公のまわりで見せる。組ごとに型が決まる（固有の演出 comboShows.js の style・無ければ技の名前から）
 //   start：連撃の前（構え）／hit(i, n, u)：一撃ごと（u：その拍の子）／finish：決め
 //   画面は揺らさない・点滅させない。一枚絵は出さない
+import { reachOk } from '../dungeon/levels.js';
+
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const unitsOf = (combo) => [combo.a, combo.b, combo.c].filter(Boolean);
@@ -26,10 +28,10 @@ const stepBeside = (c, u, prefer) => {
   if (!alive(c, u)) return;
   const ex = c.exp;
   const h = ex.hero;
-  if (Math.max(Math.abs(u.tx - h.tx), Math.abs(u.ty - h.ty)) <= 1 && !prefer) return;
+  if (Math.max(Math.abs(u.tx - h.tx), Math.abs(u.ty - h.ty)) <= 1 && !prefer && reachOk(ex.map, u.tx, u.ty, h.tx, h.ty)) return;   // 2026-12-12：高台の上と下なら、寄り直す
   const cand = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]
     .map(([dx, dy]) => ({ x: h.tx + dx, y: h.ty + dy }))
-    .filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === u));
+    .filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === u) && reachOk(ex.map, h.tx, h.ty, p.x, p.y));
   if (!cand.length) return;
   const goal = prefer ?? { x: u.tx, y: u.ty };
   cand.sort((p, q) => Math.max(Math.abs(p.x - goal.x), Math.abs(p.y - goal.y)) - Math.max(Math.abs(q.x - goal.x), Math.abs(q.y - goal.y)));

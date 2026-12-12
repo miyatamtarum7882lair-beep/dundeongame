@@ -16,6 +16,7 @@ import { webCfg } from './skillTree.js';
 import { weakMul } from './weakness.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earClimaxLines } from '../data/earClimaxLines.js';
 
 const SIDE_NAME = { L: '左耳', R: '右耳' };
@@ -158,7 +159,7 @@ export const earLockMethods = {
     const v = this.earSideVec(lock.side);
     const d = this.exp.hero.dir ?? { dx: 0, dy: 1 };
     const cands = [{ x: hero.tx + v.x, y: hero.ty + v.y }, { x: hero.tx + v.x - sgn(d.dx), y: hero.ty + v.y - sgn(d.dy) }, { x: hero.tx + v.x + sgn(d.dx), y: hero.ty + v.y + sgn(d.dy) }]
-      .filter((p) => chebyshev(p.x, p.y, hero.tx, hero.ty) === 1);
+      .filter((p) => chebyshev(p.x, p.y, hero.tx, hero.ty) === 1 && reachOk(this.exp.map, hero.tx, hero.ty, p.x, p.y));   // 2026-12-12：高台の上と下からは、耳に届かない
     for (const p of cands) {
       const u = this.exp.unitAt(p.x, p.y);
       if (!this.exp.walk(p.x, p.y) || (u && u !== e)) continue;
@@ -170,7 +171,7 @@ export const earLockMethods = {
       e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
       return true;
     }
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) return true;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1 && this.bindReachOk?.(e) !== false) return true;   // 2026-12-12：高台の上と下に分かれたら、ほどける
     this.earLockRelease(lock, { knock: false });
     return false;
   },
@@ -184,7 +185,7 @@ export const earLockMethods = {
       const hero = this.exp.hero;
       const us = L.map((l) => this.exp.units.find((u) => u.id === l.id));
       const to = L.map((l) => { const v = this.earSideVec(l.side); return { x: hero.tx + v.x, y: hero.ty + v.y }; });
-      const ok = us.every(Boolean) && to.every((p) => { const u = this.exp.unitAt(p.x, p.y); return this.exp.walk(p.x, p.y) && (!u || us.includes(u)); });
+      const ok = us.every(Boolean) && to.every((p) => { const u = this.exp.unitAt(p.x, p.y); return this.exp.walk(p.x, p.y) && (!u || us.includes(u)) && reachOk(this.exp.map, hero.tx, hero.ty, p.x, p.y); });   // 2026-12-12：高台の上と下へは、ついていかない
       if (ok && us.some((u, i) => u.tx !== to[i].x || u.ty !== to[i].y)) {
         us.forEach((u, i) => {
           if (u.tx === to[i].x && u.ty === to[i].y) return;
@@ -256,7 +257,7 @@ export const earLockMethods = {
       for (let k = C.knock; k >= 1; k--) {
         const x = hero.tx + vx * (k + 1);
         const y = hero.ty + vy * (k + 1);
-        if (this.exp.walk(x, y) && !this.exp.unitAt(x, y)) { e.fromX = e.tx; e.fromY = e.ty; e.moveTo(x, y); break; }
+        if (this.exp.walk(x, y) && !this.exp.unitAt(x, y) && climbOk(this.exp.map, e.tx, e.ty, x, y)) { e.fromX = e.tx; e.fromY = e.ty; e.moveTo(x, y); break; }   // 2026-12-12：段差の上へは、はじき飛ばさない
       }
       e.stunTurns = Math.max(e.stunTurns ?? 0, 1);
       const b = this.body(e);

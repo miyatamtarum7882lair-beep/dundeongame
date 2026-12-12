@@ -207,6 +207,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   }
 
   function fitAll() {
+    forced = 0;
     const { minX, maxX, minY, maxY } = WEB_WORLD.bounds;
     const w = canvas.clientWidth || 800;
     const h = canvas.clientHeight || 600;
@@ -677,6 +678,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   // なめらかに寄る（1 層目で子を押したとき など）
   let flyTo = null;
   function flyFocus(id, z = 0.45) {
+    forced = 0;
     const s = WEB_WORLD.places.find((x) => x.id === id);
     if (!s) return;
     const w = canvas.clientWidth || 800;
@@ -714,7 +716,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   return {
     render, fitAll: () => { flyTo = null; fitAll(); render(); }, focus: (id, z) => { flyTo = null; focus(id, z); render(); },
     flyFocus, layer: layerNow, showLayer: (n) => { forced = n; render(); },
-    zoomBy: (k) => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, k),
+    zoomBy: (k) => { forced = 0; zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, k); },
     setSelected: (id) => { selected = id; render(); },
     setClickHint: (t) => { onOpenGirlHint = t; },
     refresh: () => { loadViews(); render(); },

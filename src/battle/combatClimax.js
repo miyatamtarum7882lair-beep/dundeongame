@@ -5,6 +5,7 @@ import { enemyLevelUp } from './enemyStats.js';
 import { decisionSpeed } from '../core/timeMode.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk } from '../dungeon/levels.js';
 import { expNeeded } from './damage.js';
 import { globalWeakMul, weakStageTo } from './weakness.js';
 import { relicEff, heroStartLevel } from './heroBonus.js';
@@ -925,7 +926,7 @@ export const climaxMethods = {
     this.later(0.5, () => {
       if (this.bound || this.defeated || !this.exp.units.includes(u)) return;
       u.bindImmune = false;
-      if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) this.pullToward(u, true);
+      if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(u) === false) this.pullToward(u, true);   // 2026-12-12：隣でも、高台の上と下なら詰め直す
       const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
       if (!bindId) return;
       this.startBound(u, bindId, true, { answer: 'accept', drainMul: E.drainMul });
@@ -933,7 +934,7 @@ export const climaxMethods = {
       for (const o of enc.units) {
         if (o === u || !this.exp.units.includes(o) || !this.bound) continue;
         o.bindImmune = false;
-        if (chebyshev(o.tx, o.ty, hero.tx, hero.ty) > 1) this.pullToward(o, true);
+        if (chebyshev(o.tx, o.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(o) === false) this.pullToward(o, true);   // 2026-12-12：隣でも、高台の上と下なら詰め直す
         const id = ENEMIES_BY_ID[o.speciesId]?.bindSkills?.find((x) => SKILL_DEFS[x]);
         if (id && chebyshev(o.tx, o.ty, hero.tx, hero.ty) <= 1) this.addBoundBinder(o, id);
       }
@@ -1025,6 +1026,7 @@ export const climaxMethods = {
         const nx = hero.tx + dx;
         const ny = hero.ty + dy;
         if (this.bound || !this.exp.map.isWalkable(nx, ny) || this.exp.unitAt(nx, ny)) return;
+        if (!climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) return;   // 2026-12-12：段差の上へは、踏み出せない
         hero.moveTo(nx, ny);
         this.exp.refresh();
         this.emit('heroPulled', { toward: e });
@@ -1068,7 +1070,7 @@ export const climaxMethods = {
     const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
     if (!bindId) return false;
     const hero = this.exp.hero;
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) this.pullToward(e, true);
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(e) === false) this.pullToward(e, true);   // 2026-12-12：隣でも、高台の上と下なら詰め直す
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
     const th = this.theme(e);
     const hb = this.body(hero);

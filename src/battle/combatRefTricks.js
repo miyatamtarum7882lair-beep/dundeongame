@@ -95,9 +95,10 @@ export const refTricksMethods = {
   envoyLeave(u, line = null) {
     this.envoy = null;
     if (!alive(this, u)) return;
+    u.refLeaving = true;   // 2026-12-12：去るまでのあいだも、襲わない（前は、ふつうの子に戻って拘束・弾をしてきた）。拘束中なら、ターンの終わりに去る
     if (line) this.speak(u, line);
     this.later?.(line ? 1.2 : 0, () => {
-      if (!alive(this, u)) return;
+      if (!alive(this, u) || this.bound?.binders?.some((b) => b.unit === u)) return;
       this.fx({ type: 'poof', x: this.body(u).x, y: this.body(u).y });
       this.exp.removeUnit(u);
       this.exp.refresh?.();
@@ -110,6 +111,7 @@ export const refTricksMethods = {
     const ex = this.exp;
     const d = chebyshev(e.tx, e.ty, ex.hero.tx, ex.hero.ty);
     // 会いに来た子：襲わない（ほかの子の拘束にも加わらない）。となりまで来て、命令する／ねだる
+    if (e.refLeaving || e.pactLeaving) return true;   // 去っていく子：何もしない（2026-12-12）
     if (this.envoy?.id === e.id) {
       if (boundPhase || this.bound || this.solo) return true;
       if (d > 1) { ex.stepToward(e); return true; }
@@ -129,7 +131,7 @@ export const refTricksMethods = {
 
   /** 弾を撃たない子（combatHunt.huntQuiet から） */
   refQuiet(e) {
-    return Boolean(this.envoy && this.envoy.id === e?.id);
+    return Boolean((this.envoy && this.envoy.id === e?.id) || e?.refLeaving || e?.pactLeaving);
   },
 
   // ================= 主人公のターンの終わり（combat.endTurn から） =================
@@ -143,7 +145,7 @@ export const refTricksMethods = {
       else if (++this.envoy.turns > (R(this).pact?.envoyTurns ?? 25) && !this.choice) this.envoyLeave(u, 'もう……来てくれないなら、いいもん♡');
     }
     // 契約したのに、拘束などで去りそびれた子
-    if (!this.bound && !this.solo) for (const u of ex.units.filter((x) => x.pactLeaving && x.kind === 'enemy' && x.hp > 0 && !x.refEnvoy)) {
+    if (!this.bound && !this.solo) for (const u of ex.units.filter((x) => ((x.pactLeaving && !x.refEnvoy) || x.refLeaving) && x.kind === 'enemy' && x.hp > 0)) {
       this.fx({ type: 'poof', x: this.body(u).x, y: this.body(u).y });
       ex.removeUnit(u);
     }
@@ -362,7 +364,9 @@ export const refTricksMethods = {
         this.emit('se', { id: 'succubusSuck', tx: e.tx, ty: e.ty, gain: 0.7 });
       }
     } else if (o.id === 'resist') {
-      this.harvestTake?.(e, 'resist', o.attr, o.amt);
+      // 2026-12-12：下限に着いていたら、搾らない（前は、減っていないのに「−6」と搾る演出が出た）
+      const room = (this.p.resistances?.[o.attr] ?? 0) - (this.B.resist?.floor ?? -100);
+      if (room > 0) this.harvestTake?.(e, 'resist', o.attr, Math.min(o.amt, room));
     } else {
       this.handleEvents(this.conditions.addStatus('weakExposed', o.amt), e, null);
       this.emit('anim', { unit: hero, tag: 'down' });
@@ -605,7 +609,7 @@ export const refTricksMethods = {
         const holder = this.lockHolder();
         if (L.stuck % 2 === 1 && holder && bound.binders.some((b) => b.unit === holder)) this.speak(holder, pick(LOCK.held));
         if (L.stuck >= (C.releaseSec ?? 6)) this.lockOpen();
-      }
+      } else L.stuck = 0;
     }
     // C 二人のささやき（台詞だけ）
     this.cheerSecond(bound);

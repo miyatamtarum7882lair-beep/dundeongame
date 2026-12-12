@@ -12,7 +12,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
-import { climbOk } from '../dungeon/levels.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -84,7 +84,7 @@ export const lossEventMethods = {
     const hit = hero.tx === tac.hx && hero.ty === tac.hy && !this.bound;
     // 降りる先：印のマスのとなりで、空いていて、いちばん近いマス
     const land = DIRS8.map(([dx, dy]) => ({ x: tac.hx + dx, y: tac.hy + dy }))
-      .filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === e))
+      .filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === e) && reachOk(ex.map, tac.hx, tac.hy, p.x, p.y))   // 2026-12-12：印のマスと同じ高さに降りる
       .sort((a, b) => chebyshev(a.x, a.y, hero.tx, hero.ty) - chebyshev(b.x, b.y, hero.tx, hero.ty) || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!land) return undefined;
     const th = this.theme(e);

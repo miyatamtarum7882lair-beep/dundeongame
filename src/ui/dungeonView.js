@@ -173,6 +173,9 @@ export class DungeonView {
       v.face(u.dir.dx, u.dir.dy);
       const cid = u.adv?.companion ?? (u.kind === 'buddy' ? u.speciesId : null);   // 仲間の穢れ（2026-12-04）：濃いほど、待機の絵が乱れる
       if (cid) { const k = this.kegareOf?.(cid) ?? 0; v.idleTag = k >= 80 ? 'idle_k4' : k >= 40 ? 'idle_k2' : 'idle'; }
+      // 拘束の姿のまま残らないように（2026-12-12）：もう拘束していない子は、拘束の姿をやめる（構えから技に入るまでの間は待つ）
+      const a = v.action;
+      if (a?.loop && u.kind === 'enemy' && /^bind_/.test(a.tag) && a.elapsed > 1.2 && this.bindPoseOk && !this.bindPoseOk(u)) v.action = null;
       v.update(dtSec);
     }
   }

@@ -13,6 +13,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { SHOTS, streakOf, shotDef } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { reachOk } from '../dungeon/levels.js';
 import { evStepTo } from './girls/girlEvent.js';
 import { webShot } from './skillTree.js';
 import { TILE, DECO } from '../dungeon/generate.js';
@@ -565,7 +566,7 @@ export const shotMethods = {
     switch (st.act) {
       case 'snatch': {   // 飛びついてスリ：主人公の隣へ跳んで、こぼさせる（スキルかノードも）
         const p = this.exp.freeNear?.(hero.tx, hero.ty);
-        if (p && Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) <= 1) {
+        if (p && Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) <= 1 && reachOk(this.exp.map, p.x, p.y, hero.tx, hero.ty)) {   // 2026-12-12：高台の上と下には跳ばない
           this.fx({ type: 'poof', x: b.x, y: b.y });
           e.moveTo(p.x, p.y); e.fromX = e.tx; e.fromY = e.ty;
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);

@@ -4,6 +4,7 @@ import { releaseChoiceOf } from '../data/burstRelease.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { canStep, chebyshev, ACTION_DIRS } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { normalizeStage } from './skillStage.js';
 import { choiceFor, sceneLineFor, midLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
@@ -271,7 +272,7 @@ export const choiceMethods = {
       const [dx, dy] = dir;
       const nx = hero.tx + dx;
       const ny = hero.ty + dy;
-      if (canStep(this.exp.walk, hero.tx, hero.ty, dx, dy) && !this.exp.unitAt(nx, ny)) {
+      if (canStep(this.exp.walk, hero.tx, hero.ty, dx, dy) && !this.exp.unitAt(nx, ny) && climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) {   // 2026-12-12：段差は、段・梯子から
         hero.moveTo(nx, ny);
         hero.setDir(dx, dy);
         this.exp.refresh();
@@ -297,7 +298,7 @@ export const choiceMethods = {
     const hero = this.exp.hero;
     const options = [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }]
       .filter(({ dx, dy }) => canStep(this.exp.walk, hero.tx, hero.ty, dx, dy)
-        && !this.exp.unitAt(hero.tx + dx, hero.ty + dy));
+        && !this.exp.unitAt(hero.tx + dx, hero.ty + dy) && climbOk(this.exp.map, hero.tx, hero.ty, hero.tx + dx, hero.ty + dy));   // 2026-12-12：段差の上へは、よけられない
     if (options.length === 0) return false;
     options.sort((a, b) => chebyshev(hero.tx + b.dx, hero.ty + b.dy, enemy.tx, enemy.ty)
       - chebyshev(hero.tx + a.dx, hero.ty + a.dy, enemy.tx, enemy.ty));
@@ -471,7 +472,7 @@ export const choiceMethods = {
     const queue = [{ x: hero.tx, y: hero.ty }];
     while (queue.length && prev.size < 4000) {
       const cur = queue.shift();
-      if (chebyshev(cur.x, cur.y, e.tx, e.ty) === 1 && key(cur.x, cur.y) !== start) {
+      if (chebyshev(cur.x, cur.y, e.tx, e.ty) === 1 && key(cur.x, cur.y) !== start && reachOk(this.exp.map, cur.x, cur.y, e.tx, e.ty)) {   // 2026-12-12：着く所は、その子と高さの上で触れ合えるマス
         const path = [];
         for (let c = cur; c && key(c.x, c.y) !== start; c = prev.get(key(c.x, c.y))) path.unshift(c);
         return path.slice(0, this.B.temptation.rangedAccept.maxSteps);
@@ -479,7 +480,7 @@ export const choiceMethods = {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = cur.x + dx;
         const ny = cur.y + dy;
-        if (prev.has(key(nx, ny)) || !walk(nx, ny) || !canStep(walk, cur.x, cur.y, dx, dy)) continue;
+        if (prev.has(key(nx, ny)) || !walk(nx, ny) || !canStep(walk, cur.x, cur.y, dx, dy) || !climbOk(this.exp.map, cur.x, cur.y, nx, ny)) continue;   // 2026-12-12：段差は、段・梯子から
         prev.set(key(nx, ny), cur);
         queue.push({ x: nx, y: ny });
       }
@@ -610,7 +611,7 @@ export const choiceMethods = {
       return this.addBoundBinder(e, bindId);
     }
     const hero = this.exp.hero;
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) this.pullToward(e, true);
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(e) === false) this.pullToward(e, true);   // 2026-12-12：隣でも、高台の上と下なら詰め直す
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
     if (this.climax.blocksBinding()) this.climax.afterglowLeft = 0;   // 余韻の守りも、誘惑に溶かされる
     const th = this.theme(e);

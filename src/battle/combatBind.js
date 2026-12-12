@@ -673,6 +673,7 @@ export const bindMethods = {
       if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) unit.moveTo(x, y);
       unit.setDir(hero.tx - unit.tx, hero.ty - unit.ty);   // 離れても、こちらを向いたまま
       unit.bindImmune = true;
+      this.emit('anim', { unit, tag: 'stop' });   // 2026-12-12：拘束の姿をやめる（前は、解いたあとも拘束の姿のまま残った）
     }
     if (!byClimax) {
       this.condenseAfterEscape(bound);   // 焦らされたまま逃げた：凝縮が残る（D・暴発）

@@ -65,8 +65,13 @@ export function levelTransfer(c, e, n, label = 'レベル') {
   const h = hero(c);
   const hb = c.body(h);
   const eb = c.body(e);
-  c.fx({ type: 'callout', x: hb.x - 40, y: c.head(h).y - 128, text: `勇者 Lv ${hs.level}（-${moved}）`, color: '#9fe3ff', size: 17, life: 1.4, rise: 10 });
-  c.fx({ type: 'callout', x: eb.x + 40, y: c.head(e).y - 128, text: `${e.name} Lv ${e.level}（+${moved}）`, color: c.theme(e).main, size: 17, life: 1.4, rise: 10 });
+  // 続けて移ったときは、数字が重ならないよう少しずつ上へ
+  const tNow = Date.now();
+  c.lvTfStack = tNow - (c.lvTfAt ?? 0) < 900 ? Math.min(3, (c.lvTfStack ?? 0) + 1) : 0;
+  c.lvTfAt = tNow;
+  const dy = c.lvTfStack * 22;
+  c.fx({ type: 'callout', x: hb.x - 40, y: c.head(h).y - 128 - dy, text: `勇者 Lv ${hs.level}（-${moved}）`, color: '#9fe3ff', size: 17, life: 1.4, rise: 10 });
+  c.fx({ type: 'callout', x: eb.x + 40, y: c.head(e).y - 128 - dy, text: `${e.name} Lv ${e.level}（+${moved}）`, color: c.theme(e).main, size: 17, life: 1.4, rise: 10 });
   c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: eb.x, y: c.head(e).y + 10 }, shapes: ['heart', 'star'], colors: ['#ffd36b', c.theme(e).main, '#ffffff'], count: 10, size: [4, 8], life: 0.6, glow: true });
   c.emit('se', { id: 'levelDown', gain: 0.6 });
   c.emit('log', 'girlNote', { text: `${label}：${e.name}に、レベルが ${moved} 移った（勇者 Lv ${hs.level}・${e.name} Lv ${e.level}）` });

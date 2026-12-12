@@ -5,6 +5,7 @@
 //   永続デバフ：その部位の子に吸われる量 +attrPer × 段（いちばん重いもの）／同じ段取りでは、さらに +samePer × 段
 import { duoPlayOf } from '../data/duoPlays.js';
 import { rubAttrsOf } from './pairBond.js';
+import { reachOk } from '../dungeon/levels.js';
 
 export const duoMethods = {
   /** 二人の段取りを決める（固有・まとまりの技でないとき）。lead／strike の役を割り当てる */
@@ -52,11 +53,12 @@ export const duoMethods = {
     if (!u || !cell || !this.exp.units.includes(u)) return false;
     if (u.tx === cell.x && u.ty === cell.y) return true;
     if (!this.exp.map.isWalkable(cell.x, cell.y) || this.exp.unitAt(cell.x, cell.y)) return false;
+    const hero = this.exp.hero;
+    if (hero && !reachOk(this.exp.map, hero.tx, hero.ty, cell.x, cell.y)) return false;   // 2026-12-12：高台の上と下には、置かない
     const from = this.body(u);
     u.moveTo(cell.x, cell.y);
     u.fromX = u.tx;
     u.fromY = u.ty;
-    const hero = this.exp.hero;
     u.setDir(hero.tx - u.tx, hero.ty - u.ty);
     this.exp.refresh();
     const th = this.theme(u);

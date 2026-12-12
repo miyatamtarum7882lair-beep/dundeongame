@@ -30,7 +30,7 @@ import { EXTRA_PROPS } from './baseMap.js';
 const HERO_TENT_INVADED = { cloth: '#f4a8cc', shade: '#c87aa0', trim: '#ffffff', flag: '#ff4fa3', inner: '255,170,210', mark: '♥' };
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
-import { stairAt, climbOk, ladderAt, reachOk } from './levels.js';
+import { stairAt, climbOk, ladderAt, reachOk, hasLevels } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { castleLevelMethods } from './castleLevels.js';
@@ -1751,13 +1751,17 @@ export class Exploration extends Emitter {
   }
 
   freeNear(x, y) {
-    for (let r = 1; r <= 3; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-          const nx = x + dx;
-          const ny = y + dy;
-          if (this.map.tileAt(nx, ny) === TILE.FLOOR && !this.unitAt(nx, ny)) return { x: nx, y: ny };
+    // 2026-12-12：高さのある階では、(x, y) と高さの上で触れ合えるマスを先に（高台の上と下に、すぐ隣のつもりで置かない）
+    const passes = hasLevels(this.map) ? [true, false] : [false];
+    for (const same of passes) {
+      for (let r = 1; r <= 3; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const nx = x + dx;
+            const ny = y + dy;
+            if (this.map.tileAt(nx, ny) === TILE.FLOOR && !this.unitAt(nx, ny) && (!same || reachOk(this.map, x, y, nx, ny))) return { x: nx, y: ny };
+          }
         }
       }
     }

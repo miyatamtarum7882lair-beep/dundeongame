@@ -29,6 +29,7 @@ import { STAGES_BY_ID } from '../data/stages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -338,11 +339,13 @@ export const mansionMethods = {
     const C = R(this);
     const hero = this.exp.hero;
     if (this.exp.map.decoAt?.(hero.tx, hero.ty) !== DECO.DANCE || Math.random() >= (C.danceChance ?? 0.35)) return;
-    const e = this.exp.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && chebyshev(u.tx, u.ty, hero.tx, hero.ty) === 1);
+    const map = this.exp.map;
+    const e = this.exp.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && chebyshev(u.tx, u.ty, hero.tx, hero.ty) === 1 && reachOk(map, u.tx, u.ty, hero.tx, hero.ty));   // 2026-12-12：高台の上と下では、手を取れない
     if (!e) return;
-    // その子のまわりを、くるりと（反対側へ）
+    // その子のまわりを、くるりと（反対側へ）。2026-12-12：着く所も、その子と高さの上で触れ合えるマス
     const to = { x: e.tx + (e.tx - hero.tx), y: e.ty + (e.ty - hero.ty) };
-    const cell = this.exp.walk(to.x, to.y) && !this.exp.unitAt(to.x, to.y) ? to : pick(this.freeTilesAround(e.tx, e.ty, 1, 1, true) ?? []);
+    const near = (p) => reachOk(map, e.tx, e.ty, p.x, p.y);
+    const cell = this.exp.walk(to.x, to.y) && !this.exp.unitAt(to.x, to.y) && near(to) ? to : pick((this.freeTilesAround(e.tx, e.ty, 1, 1, true) ?? []).filter(near));
     if (!cell) return;
     const fx0 = hero.tx;
     const fy0 = hero.ty;
@@ -596,6 +599,7 @@ export const mansionMethods = {
   mansionPushIntent(e, dist) {
     const P = this.B.mansionHeight?.push;
     if (!P || dist > 1 || !this.mansion() || Math.random() >= (P.chance ?? 0.35)) return null;
+    if (this.bindReachOk?.(e) === false) return null;   // 2026-12-12：高台の上と下からは、手が届かない
     const d = this.mansionPushSpot(e);
     if (!d) return null;
     const hero = this.exp.hero;
@@ -615,13 +619,14 @@ export const mansionMethods = {
     const hero = ex.hero;
     e.tacticCd = (ex.turnCount ?? 0) + (P.cdTurns ?? 6);
     if (hero.tx !== tac.hx || hero.ty !== tac.hy || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bound) return undefined;
+    if (this.bindReachOk?.(e) === false) return undefined;   // 2026-12-12：高台の上と下からは、突き落とせない
     const m = ex.map;
     let x = hero.tx;
     let y = hero.ty;
     for (let i = 0; i < (P.dist ?? 2); i++) {
       const nx = x + tac.dx;
       const ny = y + tac.dy;
-      if (!m.isWalkable(nx, ny) || ex.unitAt(nx, ny) || m.heightAt(nx, ny) > m.heightAt(x, y)) break;
+      if (!m.isWalkable(nx, ny) || ex.unitAt(nx, ny) || m.heightAt(nx, ny) > m.heightAt(x, y) || !climbOk(m, x, y, nx, ny)) break;   // 2026-12-12：段の決まりでも、上へは押さない
       x = nx;
       y = ny;
     }

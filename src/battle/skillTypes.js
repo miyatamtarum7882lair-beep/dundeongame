@@ -4,6 +4,7 @@
 //   戦い方の強み：どっしりの拘束・待ち伏せの飛びつき拘束・べったりの追いすがり拘束・間合い取りの弱い拘束・
 //                術師の蓄積デバフ・恥ずかしがりの遠くからの技・気まぐれの焼き付き中の技・せっかちの突進のあとの拘束
 import { chebyshev } from '../dungeon/gridMath.js';
+import { climbOk, reachOk } from '../dungeon/levels.js';
 import { styleIdOf } from './enemyStyle.js';
 import { SKILL_DEFS } from '../data/skills.js';
 
@@ -15,7 +16,8 @@ export const skillTypeMethods = {
     const cands = [[-d.dx, -d.dy], [-d.dx, 0], [0, -d.dy], [d.dy, -d.dx], [-d.dy, d.dx]]
       .filter(([dx, dy]) => dx || dy)
       .map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy }))
-      .filter(({ x, y }) => (x !== e.tx || y !== e.ty) && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y));
+      .filter(({ x, y }) => (x !== e.tx || y !== e.ty) && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)
+        && reachOk(this.exp.map, hero.tx, hero.ty, x, y));   // 2026-12-12：高台の上と下（主人公に届かないマス）へは、回り込まない
     if (!cands.length) return false;
     const from = this.body(e);
     e.moveTo(cands[0].x, cands[0].y);
@@ -41,6 +43,7 @@ export const skillTypeMethods = {
       const nx = hero.tx + Math.sign(e.tx - hero.tx);
       const ny = hero.ty + Math.sign(e.ty - hero.ty);
       if (!this.exp.map.isWalkable(nx, ny) || this.exp.unitAt(nx, ny)) break;
+      if (!climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) break;   // 2026-12-12：段差の上へは、引き上げない（下へは落ちる）
       hero.moveTo(nx, ny);
       moved += 1;
     }

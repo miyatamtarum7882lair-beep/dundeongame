@@ -14,6 +14,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { COMBO_BY_ID } from '../data/comboSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { reachOk } from '../dungeon/levels.js';
 import { DECO } from '../dungeon/generate.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { easeWeakness } from './weakness.js';
@@ -256,7 +257,7 @@ export const floorMethods = {
       const ex = this.exp;
       let spot = null;
       for (let dy = -1; dy <= 1 && !spot; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if ((dx || dy) && ex.walk(hero.tx + dx, hero.ty + dy) && !ex.unitAt(hero.tx + dx, hero.ty + dy)) { spot = { x: hero.tx + dx, y: hero.ty + dy }; break; }
+        if ((dx || dy) && ex.walk(hero.tx + dx, hero.ty + dy) && !ex.unitAt(hero.tx + dx, hero.ty + dy) && reachOk(ex.map, hero.tx, hero.ty, hero.tx + dx, hero.ty + dy)) { spot = { x: hero.tx + dx, y: hero.ty + dy }; break; }   // 2026-12-12：高台の上と下は除く
       }
       if (!spot) return;
       e.moveTo(spot.x, spot.y);
