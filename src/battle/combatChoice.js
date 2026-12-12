@@ -21,6 +21,9 @@ import { REF_ASKS } from './combatRefTricks.js';
 import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
 
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
+const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+// 選択肢を出したときに、答えを待っている誘い（取りやめたら、出さなかったのと同じに戻す）
+const PENDING_KEYS = ['refAskPending', 'companionLurePending', 'surrenderPending', 'hungryPending', 'lewdAskPending', 'milkPending', 'chargePending', 'keptPending', 'sellPending', 'pledgePending', 'dealPending', 'fallenRitePending'];
 
 export const choiceMethods = {
   // 見とれて、その場で当たってしまうような技（投げキッス・セクシーポーズ・視線など）
@@ -151,9 +154,26 @@ export const choiceMethods = {
     return 1 + M.weightPerAccept * Math.min(M.maxStack, mem.accept);
   },
 
+  /**
+   * 2026-12-13：選択肢を出せない場面。拘束されている・運ばれている・ひとりで果てる場面・果てる最中・負けた など
+   *   （前は、運ばれている最中や拘束のあいだにも、ほかの子の誘いの選択肢が出ていた）
+   */
+  choiceBlocked() {
+    return Boolean(this.bound || this.solo || this.defeated || this.encore || this.heroCarried() || this.rangedPull || this.temptCapturePending
+      || this.yielding || this.exp?.defeatSeq || this.climax?.isClimax?.());
+  },
+
+  /** 主人公が抱えられて運ばれている（着いた先の場面の台詞まで）。sec 秒のあいだ */
+  heroCarry(sec) {
+    this.carryUntil = Math.max(this.carryUntil ?? 0, nowSec() + Math.max(0, sec));
+  },
+  heroCarried() {
+    return (this.carryUntil ?? 0) > nowSec();
+  },
+
   offerChoice(enemy, skillId, continueSkill) {
     let choice = this.activeChoiceFor(enemy.speciesId, skillId);
-    if (!choice || this.choice || this.encore || this.inviteSequence || !this.stage.canStart('choice')) return false;
+    if (!choice || this.choice || this.encore || this.inviteSequence || this.choiceBlocked() || !this.stage.canStart('choice')) return false;
     const M = this.B.temptation.memory;
     const mem = this.temptMemory(enemy.speciesId);
     if (mem.sulk) return false;   // すねている：もう誘ってこない
@@ -291,7 +311,21 @@ export const choiceMethods = {
   endChoicePrelude({ active }) {
     if (this.choice !== active || !active.prelude) return;
     active.prelude = false;
+    // 2026-12-13：前置きのあいだに、捕まった・運ばれはじめた など：選択肢の画面は出さずに、誘いを取りやめる
+    if (this.choiceBlocked()) { this.cancelChoice(active); return; }
     this.emit('enemyChoiceStart', active.info);
+  },
+
+  /** 誘いを取りやめる（答えは数えない。誘いを出さなかったのと同じ） */
+  cancelChoice(active = this.choice) {
+    if (!active || this.choice !== active) return;
+    this.choice = null;
+    this.stage.end('choice');
+    this.emit('enemyChoiceEnd');
+    const cur = this.director.current;
+    if (cur?.payload?.prelude && cur.payload.active === active) this.director.finish(cur, true);
+    for (const k of PENDING_KEYS) if (this[k]) this[k] = null;
+    if (active.enemy) active.enemy.choiceCooldown = 0;   // 次の機会には、また誘える
   },
 
   dodgeChoice(enemy) {

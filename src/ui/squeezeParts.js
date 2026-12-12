@@ -6,6 +6,10 @@
 //     足裏：白いニーソックスの足の形（かかと・土踏まず・指のふくらみ）／くちびる：上くちびるの山・グロスの照り
 //     手：手のひら（奥）と、ゲージに巻きつく指（手前。ピンクのネイル）
 //   どれも、押しこむ（press）と押しつぶされた形になり、内側（ゲージに触れる面）に、赤みの陰が寄る
+//   2026-12-13：胸・お尻は、左右がぴったり寄ってゲージを挟みこむ（ゲージは上と下だけ見える）。押すと、合わせ目で押しつぶし合う
+//               足・お尻には「踏みつけ」もある（drawStomp）：上から降りてきて、ゲージの先を踏みつぶす
+
+import { fxImg, drawFxBox } from './fxImages.js';
 
 const SKIN_HI = '#fff3ec';
 const SKIN = '#ffdccd';
@@ -13,27 +17,8 @@ const SKIN_MID = '#f8c3b4';
 const SKIN_D = '#e9998f';
 const LACE = '#ffe3f0';
 
-// ---------------- 画像（あれば） ----------------
-const IMG_NAMES = ['bust_l', 'bust_r', 'hip_l', 'hip_r', 'foot_l', 'foot_r', 'mouth', 'hand_back', 'hand_front'];
-const imgs = {};
-let loading = false;
-function loadImgs() {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const n of IMG_NAMES) {
-    const im = new Image();
-    im.onload = () => { imgs[n] = im; };
-    im.onerror = () => {};
-    im.src = `assets/fx/squeeze_${n}.png`;
-  }
-}
-const img = (n) => { loadImgs(); return imgs[n] ?? null; };
-
-/** 画像を、中心 (x, y)・高さ h で描く（縦横比はそのまま） */
-function drawImg(g, im, x, y, h) {
-  const w = (im.width / im.height) * h;
-  g.drawImage(im, x - w / 2, y - h / 2, w, h);
-}
+// ---------------- 画像（あれば。ui/fxImages.js） ----------------
+const img = (n) => fxImg(`squeeze_${n}`);
 
 // ---------------- 胸・お尻（左右から挟む） ----------------
 /**
@@ -42,22 +27,90 @@ function drawImg(g, im, x, y, h) {
  */
 export function drawPinchPair(g, part, o) {
   const { cx, cy, H, gw, press, k } = o;
-  const R = part === 'bust' ? H * 0.34 : H * 0.4;
-  const open = (1 - k) * R * 1.4;
-  const gap = gw / 2 + R * (0.9 - 0.3 * press) + open;
-  const y = cy + (part === 'hip' ? H * 0.08 : 0);
+  const Hp = H * (part === 'bust' ? 0.62 : 0.68);   // 片方の高さ（ゲージの上と下が見えるように）
+  const R = Hp / 2;
+  const open = (1 - k) * H * 0.55;
+  const inner = gw * 0.12 - press * gw * 0.38 + open;   // まん中から、内側の端まで（押すと重なりあう）
+  const y = cy + H * 0.06;
+  const sx = 1 - 0.13 * press;
+  const sy = 1 + 0.07 * press;
   for (const side of [-1, 1]) {
-    const x = cx + side * gap;
     const im = img(`${part}_${side < 0 ? 'l' : 'r'}`);
     g.save();
-    g.translate(x, y);
-    g.scale(1 - 0.16 * press, 1 + 0.1 * press);
-    if (im) drawImg(g, im, 0, 0, R * 2.3);
-    else if (part === 'bust') drawBust(g, R, side, press);
-    else drawHip(g, R, side, press);
+    g.translate(cx + side * inner, y);   // 内側の端が、ここ
+    g.scale(sx, sy);
+    if (im) drawFxBox(g, im, 0, 0, Hp, side < 0 ? 1 : 0, 0.5);
+    else {
+      g.translate(side * R * 0.96, 0);
+      if (part === 'bust') drawBust(g, R, side, press);
+      else drawHip(g, R, side, press);
+    }
+    g.restore();
+  }
+  // 合わせ目：押しつぶし合う所の陰と、赤み
+  if (k > 0.5) {
+    const a = clamp01((k - 0.5) * 2);
+    g.save();
+    g.globalAlpha *= a;
+    const lg = g.createLinearGradient(0, y - Hp * 0.42, 0, y + Hp * 0.42);
+    lg.addColorStop(0, 'rgba(170,40,90,0)');
+    lg.addColorStop(0.5, `rgba(170,40,90,${0.35 + 0.35 * press})`);
+    lg.addColorStop(1, 'rgba(170,40,90,0)');
+    g.fillStyle = lg;
+    g.fillRect(cx - 1.5 - press, y - Hp * 0.42, 3 + 2 * press, Hp * 0.84);
+    const bg = g.createRadialGradient(cx, y, 2, cx, y, Hp * 0.35);
+    bg.addColorStop(0, `rgba(255,120,170,${0.18 + 0.22 * press})`);
+    bg.addColorStop(1, 'rgba(255,120,170,0)');
+    g.fillStyle = bg;
+    g.fillRect(cx - Hp * 0.35, y - Hp * 0.35, Hp * 0.7, Hp * 0.7);
     g.restore();
   }
   if (part === 'bust' && !img('bust_l')) drawRibbon(g, cx, y - R * 0.62, R * 0.22, o.color);
+}
+
+/**
+ * 踏みつけ（足・お尻）：上から降りてきて、ゲージの先を踏みつぶす。o.top：つぶれたあとのゲージの上端
+ *   足：足の裏（かかとが下）を、ゲージの先へ。お尻：左右をくっつけた丸いお尻で、上から座りこむ
+ */
+export function drawStomp(g, part, o) {
+  const { cx, top, H, press, k } = o;
+  const lift = (1 - k) * H * 0.8;                 // 降りてくる
+  const contact = top + H * 0.03 - lift;           // 触れている所（部位の下の端）
+  g.save();
+  // 触れている所の影
+  if (k > 0.6) {
+    g.fillStyle = `rgba(60,10,40,${0.25 + 0.25 * press})`;
+    g.beginPath();
+    g.ellipse(cx, top + 2, H * (part === 'hip' ? 0.3 : 0.16) * (1 + 0.2 * press), 4 + 2 * press, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.translate(cx, contact);
+  g.scale(1 + 0.07 * press, 1 - 0.1 * press);    // 押しつけると、横に広がる
+  if (part === 'hip') {
+    const Hp = H * 0.6;
+    for (const side of [-1, 1]) {
+      const im = img(`hip_${side < 0 ? 'l' : 'r'}`);
+      g.save();
+      g.translate(side * 0.5, 0);
+      if (im) drawFxBox(g, im, 0, 0, Hp, side < 0 ? 1 : 0, 1);
+      else {
+        const R = Hp / 2;
+        g.translate(side * R * 0.96, -R);
+        drawHip(g, R, side, press);
+      }
+      g.restore();
+    }
+  } else {
+    const im = img('foot_r');
+    g.rotate(-0.08 + 0.05 * press);
+    if (im) drawFxBox(g, im, 0, 0, H * 0.8, 0.5, 1);
+    else {
+      const Hs = H * 0.8 / 0.86;
+      g.translate(-Hs * 0.15, -Hs * 0.43);
+      drawSole(g, Hs, press);
+    }
+  }
+  g.restore();
 }
 
 /** 胸 1 つ（side：-1 左・1 右。内側 = -side の向き） */
@@ -239,7 +292,7 @@ export function drawFeet(g, o) {
     const im = img(`foot_${side < 0 ? 'l' : 'r'}`);
     g.save();
     g.translate(x, cy);
-    if (im) { drawImg(g, im, side * H * 0.17, 0, H * 0.95); g.restore(); continue; }
+    if (im) { g.scale(1 - 0.08 * press, 1); drawFxBox(g, im, 0, 0, H * 0.92, side < 0 ? 1 : 0, 0.5); g.restore(); continue; }
     g.scale(side, 1);   // 右へ向けて描く（左の足は、鏡写し）
     drawSole(g, H, press);
     g.restore();
@@ -331,7 +384,14 @@ export function drawLips(g, o) {
   const y = top - 10 - (1 - k) * 40 + press * 6;
   const w = Math.max(56, gw * 3) * (1 - 0.15 * press);
   const im = img('mouth');
-  if (im) { drawImg(g, im, cx, y - 2, w * 0.75); return; }
+  if (im) {   // 正面のくちびる：まん中（合わせ目）を、ゲージの先に
+    g.save();
+    g.translate(cx, y);
+    g.scale(1 - 0.12 * press, 1 + 0.1 * press);
+    drawFxBox(g, im, 0, 0, w * 0.58, 0.5, 0.5);
+    g.restore();
+    return;
+  }
   const hu = w * 0.17 + 1 * press;    // 上くちびるの厚み
   const hl = w * 0.21 + 3 * press;    // 下くちびるの厚み
   const half = w / 2;
@@ -393,7 +453,17 @@ export function drawLips(g, o) {
 
 // ---------------- 手（握って、しごき上げる） ----------------
 /** 奥（手のひらと親指）を、ゲージより先に描く */
+/** 手の画像（2 枚は同じ大きさで重ねる。棒は画像の x = 256、太さ 60px） */
+function handImg(g, im, o) {
+  const { y } = handPos(o);
+  const s = (o.gw * 1.15) / 60;
+  const x = o.cx - (1 - o.k) * 50;
+  g.drawImage(im.im, x - 256 * s, y - 256 * s, im.w * s, im.h * s);
+}
+
 export function drawHandBack(g, o) {
+  const hb = img('hand_back');
+  if (hb) { handImg(g, hb, o); return; }
   const { x, y } = handPos(o);
   g.save();
   g.translate(x, y);
@@ -404,8 +474,6 @@ export function drawHandBack(g, o) {
 }
 
 function handBack(g, o, x, y) {
-  const im = img('hand_back');
-  if (im) { drawImg(g, im, x + o.gw * 0.4, y, 64); return; }
   // 手のひら：ゲージの左に
   const gr = g.createLinearGradient(x - 22, 0, x + 6, 0);
   gr.addColorStop(0, SKIN_MID);
@@ -434,6 +502,8 @@ function handBack(g, o, x, y) {
 
 /** 手前（ゲージに巻きつく指と、親指）を、ゲージのあとに描く */
 export function drawHandFront(g, o) {
+  const hf = img('hand_front');
+  if (hf) { handImg(g, hf, o); return; }
   const { x, y } = handPos(o);
   g.save();
   g.translate(x, y);
@@ -444,8 +514,6 @@ export function drawHandFront(g, o) {
 }
 
 function handFront(g, o, x, y) {
-  const im = img('hand_front');
-  if (im) { drawImg(g, im, x + o.gw * 0.4, y, 64); return; }
   const len = o.gw + 12;
   for (let i = 0; i < 4; i++) {
     const fy = y - 14 + i * 8.5;
@@ -509,3 +577,5 @@ function bez(x0, y0, x1, y1, x2, y2, x3, y3, u) {
 }
 
 export const SQUEEZE_SKIN = { SKIN, SKIN_D, SKIN_MID, SKIN_HI };
+
+const clamp01 = (t) => Math.max(0, Math.min(1, t));

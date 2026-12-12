@@ -189,6 +189,7 @@ export const tacticsMethods = {
     this.speak(e, `ほら、${to.name}のところに連れてってあげる♡ ……暴れないで？`);
     ex.busyTotal = step * path.length + 0.2;
     ex.holdBusy(ex.busyTotal);
+    this.heroCarry?.(ex.busyTotal + 0.4);   // 2026-12-13：運ばれているあいだは、選択肢を出さない
     path.forEach((p, i) => {
       this.later(step * i, () => {
         if (this.defeated || this.bound) return;

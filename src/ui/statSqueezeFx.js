@@ -13,7 +13,14 @@
 //     搾るたびに、どのゲージの先からも、いっせいに噴き出す。最後の 1 回で「まとめてどっぴゅん♡」
 import { ATTRS } from '../data/enemies.js';
 import { drawResistGauge, resistText, resistTextColor, drawAtkSword } from './heroStatsHud.js';
-import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
+import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront, drawStomp } from './squeezeParts.js';
+import { fxImg, drawFxBox } from './fxImages.js';
+
+// 2026-12-13：足・お尻は、挟む（pinch）か、上から踏みつける（stomp）。踏みつけは、ゲージの先がつぶれて、横へ噴き出す
+const STOMP_PARTS = new Set(['foot', 'hip']);
+const STOMP_CHANCE = 0.5;
+const CRUSH = 0.2;   // 踏みつけで、ゲージがつぶれる割合
+const modeFor = (part) => (STOMP_PARTS.has(part) && Math.random() < STOMP_CHANCE ? 'stomp' : 'pinch');
 
 // 2026-12-13：ゆっくりに（前は 1.5 秒ほどで終わって、何をされたのか分からなかった）
 const OUT = 0.7;      // 取り出す
@@ -65,7 +72,7 @@ export class StatSqueezeFx {
       return;
     }
     const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
-    this.queue.push({ key, kind, attr, part: p, tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: SINGLE_PULSES, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
+    this.queue.push({ key, kind, attr, part: p, mode: modeFor(p), tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: SINGLE_PULSES, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
     if (this.queue.length > 4) this.queue.shift();
   }
 
@@ -76,11 +83,12 @@ export class StatSqueezeFx {
     const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
     const n = Math.max(1, Math.min(MAX_PULSES, pulses));
     const gap = 10 * SCALE * 0.8 + 20;
+    const mode = modeFor(p);
     const subs = list.map((it, i) => ({
       key: `resist.${it.attr}`, kind: 'resist', attr: it.attr, part: p, before: it.before, after: it.after, pulses: n, done: 0, t: 0, sucks: [],
-      inject: it.before <= 0, color, by, toCx: STAGE.x + 40 + (i - (list.length - 1) / 2) * gap, wMul: 0.8, quietText: true
+      inject: it.before <= 0, color, by, toCx: STAGE.x + 40 + (i - (list.length - 1) / 2) * gap, wMul: 0.8, quietText: true, mode
     }));
-    this.queue.unshift({ key: 'batch', kind: 'batch', part: p, tail: p === 'tail' ? tail : null, sucks: [], subs, by, color, pulses: n, t: 0, done: 0, inject: false });
+    this.queue.unshift({ key: 'batch', kind: 'batch', part: p, mode, tail: p === 'tail' ? tail : null, sucks: [], subs, by, color, pulses: n, t: 0, done: 0, inject: false });
     if (this.queue.length > 4) this.queue.pop();
   }
 
@@ -168,6 +176,23 @@ export class StatSqueezeFx {
       for (let i = 0; i < 12; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
       return;
     }
+    // 踏みつけ：先がつぶれて、足（お尻）の下から、左右へ噴き出す
+    if (j.mode === 'stomp') {
+      const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
+      const last = j.done >= j.pulses;
+      const k = last ? 1.5 : 1;
+      const ty = tip.y + g.h * CRUSH;
+      for (let i = 0; i < Math.round(22 * k); i++) {
+        const side = i % 2 ? 1 : -1;
+        const a = side * (Math.PI / 2 - 0.15 - Math.random() * 0.55);   // 0 = 真上。横向きで、少し上へ
+        const sp = (260 + Math.random() * 240) * (last ? 1.2 : 1);
+        this.drops.push({ x: tip.x + side * 6, y: ty, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, g: 900, life: 0.7 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 7 === 0, streak: true });
+      }
+      for (const side of [-1, 1]) this.jets.push({ x: tip.x + side * 8, y: ty, ang: side * (1.15 + Math.random() * 0.2), age: 0, life: 0.36, h: (90 + Math.random() * 40) * k, bend: 0, w: 5 * k, color: '#ffffff', img: last ? 4 : 2 + (Math.random() < 0.5 ? 1 : 0) });
+      this.splats.push({ x: tip.x, y: ty, age: 0, life: 0.45, r: 34 * k, color: col });
+      if (!j.quietText) this.texts.push({ x: g.cx + 50, y: g.top + 20 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'ぐりぐりっ、どぴゅっ♡' : Math.random() < 0.5 ? 'ぎゅむっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 19 });
+      return;
+    }
     // ぴゅっ：ゲージの上から噴き出す（口は、くちびるへ吸い上げられる）
     const up = j.part === 'mouth';
     const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
@@ -180,7 +205,8 @@ export class StatSqueezeFx {
       this.drops.push({ x: tip.x + (Math.random() - 0.5) * 6, y: tip.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: up ? -200 : 900, life: up ? 0.38 : 0.85 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 6 === 0, streak: !up });
     }
     // 太い筋が、何本も噴き上がる
-    for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: (up ? 3 : 5) * k - i * 0.8, color: i === 0 ? '#ffffff' : col, up });
+    if (!up && fxImg('squirt_jet_01')) this.jets.push({ x: tip.x, y: tip.y, ang: (Math.random() - 0.5) * 0.25, age: 0, life: 0.42, h: (130 + Math.random() * 40) * k, bend: 0, w: 6 * k, color: '#ffffff', img: last ? 4 : 1 + Math.floor(Math.random() * 3) });   // 画像の筋（2026-12-13）
+    for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: ((up ? 3 : 5) * k - i * 0.8) * (!up && fxImg('squirt_jet_01') ? 0.5 : 1), color: i === 0 ? '#ffffff' : col, up });
     this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
     if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: last ? 24 : 19 });
   }
@@ -243,8 +269,9 @@ export class StatSqueezeFx {
       const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
       const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.18 * press : 0.42 * press;
       if (partK > 0 && j.part === 'hand') this.drawPart(g, j, G, press, partK, 'back');   // 手のひらは、ゲージの奥
-      this.drawGauge(g, j, G, pinch);
-      if (partK > 0) this.drawPart(g, j, G, press, partK);
+      const Gd = j.mode === 'stomp' ? crushed(G, press) : G;   // 踏みつけ：先がつぶれる
+      this.drawGauge(g, j, Gd, j.mode === 'stomp' ? 0 : pinch);
+      if (partK > 0) this.drawPart(g, j, Gd, press, partK, 'front', G.h);
       // 名札
       if (j.phase === 'squeeze') {
         const name = j.kind === 'atk' ? '攻撃力' : `${ATTRS[j.attr]?.label ?? ''}の耐性`;
@@ -272,9 +299,25 @@ export class StatSqueezeFx {
     for (const q of this.jets) {
       if (q.age < 0) continue;
       const u = clamp01(q.age / q.life);
+      const ji = q.img ? fxImg(`squirt_jet_0${q.img}`) : null;
+      if (ji) {   // 画像の筋：根もとから伸びて、薄れる
+        const head = Math.min(1, u * 2.6);
+        g.save();
+        g.globalAlpha = 0.95 * (1 - Math.max(0, u - 0.45) / 0.55);
+        g.translate(q.x, q.y);
+        g.rotate(q.ang ?? 0);
+        g.beginPath();
+        g.rect(-q.h, -q.h * 1.3 * head, q.h * 2, q.h * 1.3 * head + 4);
+        g.clip();
+        drawFxBox(g, ji, 0, 0, q.h * 1.3, 0.5, 1);
+        g.restore();
+        continue;
+      }
       const head = Math.min(1, u * 2.2);   // 先が伸びきってから、根もとが離れていく
       const tail = Math.max(0, u * 1.6 - 0.6);
-      const pt = (s) => ({ x: q.x + q.bend * s * s, y: q.y - q.h * s * (q.up ? 1 : 1 - 0.25 * s) });
+      const dx = Math.sin(q.ang ?? 0);
+      const dy = -Math.cos(q.ang ?? 0);
+      const pt = (s) => ({ x: q.x + dx * q.h * s + q.bend * s * s, y: q.y + dy * q.h * s + (q.up ? 0 : q.h * 0.25 * s * s) });
       const a = pt(tail);
       const b = pt(head);
       const m = pt((tail + head) / 2);
@@ -288,6 +331,16 @@ export class StatSqueezeFx {
     }
     for (const q of this.splats) {
       const u = clamp01(q.age / q.life);
+      const si = fxImg(`squirt_splash_0${u < 0.3 ? 1 : u < 0.65 ? 2 : 3}`);
+      if (si) {   // 画像のしぶき（ななめ上から見た輪）
+        g.save();
+        g.globalAlpha = 0.95 * (1 - u * 0.7);
+        g.translate(q.x, q.y);
+        g.scale(1, 0.55);
+        drawFxBox(g, si, 0, 0, q.r * (1.6 + 1.6 * u), 0.5, 0.5);
+        g.restore();
+        continue;
+      }
       g.globalAlpha = 0.8 * (1 - u);
       g.strokeStyle = q.color;
       g.lineWidth = 3 * (1 - u) + 1;
@@ -383,8 +436,9 @@ export class StatSqueezeFx {
     const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.12 * press : 0.3 * press;
     const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
     if (partK > 0 && j.part === 'hand') this.drawPart(g, j, big, press, partK, 'back');
-    j.subs.forEach((sub, i) => { sub.phase = j.phase; this.drawGauge(g, sub, Gs[i], pinch); });
-    if (partK > 0) this.drawPart(g, j, big, press, partK);
+    const st = j.mode === 'stomp';
+    j.subs.forEach((sub, i) => { sub.phase = j.phase; this.drawGauge(g, sub, st ? crushed(Gs[i], press) : Gs[i], st ? 0 : pinch); });
+    if (partK > 0) this.drawPart(g, j, st ? crushed(big, press) : big, press, partK, 'front', big.h);
     if (j.phase === 'squeeze') {
       g.font = `bold 16px ${this.font}`;
       g.textAlign = 'center';
@@ -417,9 +471,13 @@ export class StatSqueezeFx {
       // 攻撃力：剣のゲージ（2026-12-13。HUD と同じ。柄が下・切っ先が上。金の刃が、搾られるたびに桃色に濁っていく）
       g.translate(G.cx, G.top + G.h);
       g.rotate(-Math.PI / 2);
-      drawAtkSword(g, { x: 0, y: 0, w: G.h, h: G.w, mul: v });
+      const sw = fxImg('gauge_sword');
+      if (sw) drawSwordImg(g, sw, G.h * 1.25, v);   // 画像の剣（2026-12-13）：刃が金色に満ち、減った分は桃色
+      else drawAtkSword(g, { x: 0, y: 0, w: G.h, h: G.w, mul: v });
     } else {
       drawResistGauge(g, { cx: G.cx, top: G.top, w: G.w, h: G.h, r: Math.round(v), color: ATTRS[j.attr]?.color ?? '#fff' });
+      const tube = fxImg('gauge_tube');   // ガラス管の器（2026-12-13）
+      if (tube) drawFxBox(g, tube, G.cx, G.top - G.w * 0.9, G.h + G.w * 1.25, 0.5, 0);
     }
     g.restore();
     // 値
@@ -438,10 +496,10 @@ export class StatSqueezeFx {
 
   /** チャームポイント（press：押しこみ 0〜1・k：出てくる 0〜1） */
   /** チャームポイント（press：押しこみ 0〜1・k：出てくる 0〜1。layer 'back'：手のひらだけ（ゲージの奥）） */
-  drawPart(g, j, G, press, k, layer = 'front') {
+  drawPart(g, j, G, press, k, layer = 'front', H0 = G.h) {
     const cx = G.cx;
     const cy = G.top + G.h / 2;
-    const H = G.h;
+    const H = H0;
     g.save();
     g.globalAlpha = k;
     const part = j.part;
@@ -454,6 +512,8 @@ export class StatSqueezeFx {
     }
     if (part === 'tail') {
       this.drawTail(g, j, G, press, k);
+    } else if (j.mode === 'stomp') {
+      drawStomp(g, part, o);
     } else if (part === 'bust' || part === 'hip') {
       drawPinchPair(g, part, o);
       // 押しこむたびに、ハート
@@ -591,4 +651,32 @@ function drawHeart(g, x, y, s) {
   g.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.35, y - s * 0.6, x, y - s * 0.25);
   g.bezierCurveTo(x + s * 0.35, y - s * 0.6, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
   g.fill();
+}
+
+/** 踏みつけで、先がつぶれたゲージ */
+function crushed(G, press) {
+  const c = G.h * CRUSH * press;
+  return { ...G, top: G.top + c, h: G.h - c };
+}
+
+// 剣の画像（gauge_sword.png）：刃の範囲（画像の x）。刃を、金（残り）と桃色（減った分）に塗り分ける
+const BLADE = [262, 634];
+let swordCv = null;
+function drawSwordImg(g, img, len, mul) {
+  if (typeof document === 'undefined') return;
+  const { im, box } = img;
+  if (!swordCv) { swordCv = document.createElement('canvas'); swordCv.width = im.width; swordCv.height = im.height; }
+  const c = swordCv.getContext('2d');
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, im.width, im.height);
+  c.drawImage(im, 0, 0);
+  c.globalCompositeOperation = 'source-atop';
+  const k = clamp01(mul);
+  const mid = BLADE[0] + (BLADE[1] - BLADE[0]) * k;
+  c.fillStyle = 'rgba(255,205,90,0.62)';
+  c.fillRect(BLADE[0], 0, mid - BLADE[0], im.height);
+  c.fillStyle = 'rgba(255,79,154,0.55)';
+  c.fillRect(mid, 0, BLADE[1] - mid + 4, im.height);
+  const s = len / (box.x1 - box.x0);
+  g.drawImage(swordCv, -box.x0 * s, -(box.y0 + box.y1) / 2 * s, im.width * s, im.height * s);
 }

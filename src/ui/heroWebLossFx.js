@@ -7,6 +7,7 @@
 //     absorb / taken：ノードが脈打ちながら、色と光を吸い出されて縮み、しずくになって、右に出したその子のスキルウェブへ飛んでいき、
 //                     「奪った力の枠」（無ければ真ん中）に宿る（その子の色で咲く）。どこへ行ったかが、ひと目で分かるように
 //     spill：溶けて、しずくになって下へ垂れ落ちる（床にこぼれた）
+import { fxImg, drawFxBox, drawNineSlice } from './fxImages.js';
 import { drawWeb, layoutFor, nodeRadius, webNodeInfo, drawIcon, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { heroWebView, HERO_SEED, heroOpenCount } from '../battle/heroWeb.js';
 import { drawShape } from './fxShapes.js';
@@ -64,6 +65,11 @@ export class HeroWebLossFx {
     this.cur = null;
   }
 
+  /** 出ている・出る順番を待っている（2026-12-13：選択肢の画面は、これが終わってから） */
+  busy() {
+    return Boolean(this.cur || this.queue.length);
+  }
+
   update(dt) {
     if (!this.cur && this.queue.length && (this.queue[0].wait = (this.queue[0].wait ?? 0) - dt) <= 0) {
       this.cur = this.queue.shift();
@@ -118,9 +124,14 @@ export class HeroWebLossFx {
     return { sid, view, L, land, ext };
   }
 
-  draw(g, { x = 150, y = 250 } = {}) {
+  /**
+   * 2026-12-13：right・bottom を渡すと、右下に寄せる（その子のウェブの枠があれば、その分も含めて、右の端にそろえる）
+   */
+  draw(g, { x = 150, y = 250, right = null, bottom = null } = {}) {
     const c = this.cur;
     if (!c) return;
+    if (right != null) x = right - W - (c.girl ? 8 + GW : 0);
+    if (bottom != null) y = bottom - H;
     const L = layoutFor(HERO_SEED);
     const t = c.age;
     const life = c.life ?? LIFE;
@@ -138,10 +149,14 @@ export class HeroWebLossFx {
     g.lineWidth = 2;
     g.shadowColor = accent;
     g.shadowBlur = 12;
-    g.beginPath();
-    g.roundRect(x, y, W, H, 10);
-    g.fill();
-    g.stroke();
+    const frame = fxImg(c.mode === 'spill' ? 'panel_frame_cyan' : 'panel_frame_pink');   // 画像の枠（2026-12-13）
+    if (frame) { g.shadowBlur = 0; drawNineSlice(g, frame, x - 3, y - 3, W + 6, H + 6, 64, 18); }
+    else {
+      g.beginPath();
+      g.roundRect(x, y, W, H, 10);
+      g.fill();
+      g.stroke();
+    }
     g.shadowBlur = 0;
     // 見出し
     g.textAlign = 'left';
@@ -250,10 +265,14 @@ export class HeroWebLossFx {
     g.lineWidth = 2;
     g.shadowColor = her;
     g.shadowBlur = 12 + (t > FLY_END && t < FLY_END + 0.6 ? 16 * (1 - (t - FLY_END) / 0.6) : 0);
-    g.beginPath();
-    g.roundRect(gx, gy, GW, GH, 10);
-    g.fill();
-    g.stroke();
+    const frame = fxImg('panel_frame_pink');
+    if (frame) { g.shadowBlur = 0; drawNineSlice(g, frame, gx - 3, gy - 3, GW + 6, GH + 6, 64, 16); }
+    else {
+      g.beginPath();
+      g.roundRect(gx, gy, GW, GH, 10);
+      g.fill();
+      g.stroke();
+    }
     g.shadowBlur = 0;
     g.textAlign = 'left';
     g.textBaseline = 'top';
@@ -486,6 +505,15 @@ export class HeroWebLossFx {
     const rr = Math.max(4, f.r * 0.6);
     g.globalAlpha = A0;
     g.translate(q.x, q.y);
+    const dropImg = fxImg('node_drop_drain');
+    if (dropImg) {   // 画像のしずく：結晶の頭が行き先へ、尾がうしろへ
+      g.rotate(ang + Math.PI / 2);
+      g.shadowColor = her;
+      g.shadowBlur = 14;
+      drawFxBox(g, dropImg, 0, -rr * 1.2, rr * 6, 0.5, 0.3);
+      g.restore();
+      return;
+    }
     g.rotate(ang);
     g.shadowColor = her;
     g.shadowBlur = 16;
@@ -554,6 +582,15 @@ export class HeroWebLossFx {
       const y2 = py + r + 0.5 * 420 * d * d;
       const rr = (i ? 2.5 : Math.max(4, r * 0.55)) * (1 - 0.3 * k);
       g.globalAlpha = A0 * Math.max(0, 1 - k);
+      const li = i ? null : fxImg('node_drop_spill');
+      if (li) {   // 画像のしずく：結晶が下、尾が上へ（落ちていく）
+        g.save();
+        g.translate(px, y2);
+        g.rotate(Math.PI);
+        drawFxBox(g, li, 0, 0, rr * 6, 0.5, 0.3);
+        g.restore();
+        continue;
+      }
       g.fillStyle = i ? '#bfeeff' : col;
       g.beginPath();
       g.moveTo(px + (i - 1.5) * 3, y2 - rr * 2.2);

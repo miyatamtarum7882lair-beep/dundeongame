@@ -652,11 +652,26 @@ function charmAnchorWorld(unitOrId, lower = false, jitter = true) {
   const w = viewZoom.invert(a);   // 限界の寄り（2026-12-01）
   return { x: w.x + exploration.camera.x + (jitter ? (Math.random() - 0.5) * 70 : 0), y: w.y + exploration.camera.y + (lower ? 34 : 0) };
 }
-combat.on('enemyChoiceStart', (info) => {
+// 2026-12-13：選択肢の画面は、ほかの演出（搾り取り・スキルウェブの小窓・成長の札・一枚絵の場面・技の帯）が終わってから出す（重ねない）
+//   待つのは、長くても CHOICE_WAIT_MAX 秒。出ているあいだは、それらの演出を止めておく（画面の裏で流れて、見逃さないように）
+const CHOICE_WAIT_MAX = 4;
+let choiceWait = null;   // { info, t }
+const choiceQuiet = () => !statSqueeze.active() && !heroWebLoss.busy() && !girlGrowth.busy() && !soloView.active() && !combat.sceneSaying?.() && !skillHud.banner?.ultimate;
+function choiceWaitFrame(dt) {
+  if (!choiceWait) return;
+  choiceWait.t += dt;
+  if (!combat.choice) { choiceWait = null; return; }
+  if (!choiceQuiet() && choiceWait.t < CHOICE_WAIT_MAX) return;
+  const { info } = choiceWait;
+  choiceWait = null;
   audio.playSE('choiceAppear');
   enemyChoiceView.show(info);
+}
+combat.on('enemyChoiceStart', (info) => {
+  choiceWait = { info, t: 0 };
+  choiceWaitFrame(0);
 });
-combat.on('enemyChoiceEnd', () => enemyChoiceView.clear());
+combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
@@ -2698,7 +2713,9 @@ function render() {
   });
   if (!levelOnTop) drawDensityAndLevel();
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
-  statSqueeze.update(clock.realDtSec);
+  choiceWaitFrame(clock.realDtSec);
+  const choiceUp = enemyChoiceView.active() || Boolean(choiceWait);   // 選択肢の画面（とその待ち）：ほかの演出は、止めておく
+  statSqueeze.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
     const sy = gemY + LV.r + 16;   // レベルの宝石の下
     const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
@@ -2713,10 +2730,10 @@ function render() {
     statSqueeze.draw(gHires, scr);
   }
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
-  heroWebLoss.update(clock.realDtSec);
-  girlGrowth.update(clock.realDtSec);
+  heroWebLoss.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
+  girlGrowth.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
-  heroWebLoss.draw(gHires, { x: 140, y: Math.max(150, gaugeY - 40) });   // 経験値の濃さの管の右（主人公より左）
+  heroWebLoss.draw(gHires, { right: B.render.logicalWidth - 20, bottom: B.render.logicalHeight - 64 });   // 2026-12-13：右下（早送りのボタン・右下の状態の欄の上）
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);

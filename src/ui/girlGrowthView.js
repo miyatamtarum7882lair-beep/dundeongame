@@ -51,6 +51,11 @@ export class GirlGrowthView {
     this.queue.push({ label, color, rows: rows.map(copyRow), age: 0 });
   }
 
+  /** 出ている・出る順番を待っている（2026-12-13） */
+  busy() {
+    return Boolean(this.cur || this.queue.length);
+  }
+
   clear() {
     this.queue = [];
     this.cur = null;

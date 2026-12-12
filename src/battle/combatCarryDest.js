@@ -253,6 +253,7 @@ export const carryDestMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: '抱え上げられた――', color, size: 28, life: 1.3, wobble: 0.05 });
     this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 116, text: `${label}運ばれていく${limit ? '（限界……着いた先で、果てさせられる）' : ''}`, color: limit ? '#ff2d86' : '#ffd6ec', size: 18, life: 1.2 + step * path.length });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
+    this.heroCarry?.(step * path.length + 0.6);   // 2026-12-13：運ばれているあいだは、選択肢を出さない
     // 行き先の印と、そこまでの道すじ（足もとに、ハートの点が順に灯る）
     if (dest && destAt) this.carryMarkDest(dest, destAt, { life: 0.6 + step * path.length + 1.2, big: true, look });
     path.forEach((p, i) => {
@@ -283,6 +284,7 @@ export const carryDestMethods = {
       if (cs && this.drainScene(e, cs, { key: `carry:${scene}` })) {
         const wait = DRAIN_SCENE.carryWait;
         ex.holdBusy(wait + 0.2);
+        this.heroCarry?.(wait + 0.6);   // 着いた先の場面の台詞のあいだも
         this.later(wait, () => { if (!this.defeated && !this.bound) arrive?.(); });
       } else if (ok) arrive?.();
     };
