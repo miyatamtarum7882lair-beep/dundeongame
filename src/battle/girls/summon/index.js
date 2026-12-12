@@ -4,9 +4,11 @@
 //         しっぽのある子は、しっぽでちゅうちゅう吸う（ui/statSqueezeFx.js の「しっぽ」の型。combatWeakness.lossPopup が表の tail を見る）
 //   たまっていくもの（girlMeters）：'hornNun.sin'・'roseBride.mero'・'moonWolf.photo'・'goldEmpress.paid'
 //   主人公は自分では歩かない：運ぶ・引く・ワープは、どれも女の子がする（warpArm・pullHeroToward）
+//   まとめてどっぴゅん♡（2026-12-12。全員の技。予告 1 ターン）：耐性をぜんぶまとめて、束ごと搾る（ui/statSqueezeFx.js の「まとめて」）。
+//     ウェブで、鍛えた能力（攻撃力・会心率）もいっしょに搾るようになる。数値は kit の doppyun*（data/summonGirls.js の SUMMON_KIT_COMMON）
 import { webCfg } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
-import { SUMMON_TABLE, SUMMON_COMMON } from '../../../data/summonGirls.js';
+import { SUMMON_TABLE, SUMMON_COMMON, DOPPYUN_SKILLS } from '../../../data/summonGirls.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick, addMeter } from '../common.js';
@@ -41,7 +43,7 @@ export function squeezeResist(c, e, { mul = 1, attr = null, tail } = {}) {
   const parts = attr ? [attr] : (ENEMIES_BY_ID[e.speciesId]?.sourceAttrs ?? [ENEMIES_BY_ID[e.speciesId]?.attr ?? 'bust']);
   const a = parts.find((p) => (c.p.resistances[p] ?? 0) > floor) ?? null;
   if (!a) return 0;
-  const amt = Math.max(1, Math.round((SUMMON_COMMON.resistPer ?? 3) * (SUMMON_COMMON.resistMul ?? 2) * mul));
+  const amt = Math.max(1, Math.round((SUMMON_COMMON.resistPer ?? 3) * (SUMMON_COMMON.resistMul ?? 2) * mul * (cfg(c, e.speciesId).squeezeMul ?? 1)));
   return c.harvestTake(e, 'resist', a, Math.min(amt, (c.p.resistances[a] ?? 0) - floor), { quiet: true, delay: 0.35, tail });
 }
 
@@ -71,6 +73,39 @@ export function levelTransfer(c, e, n, label = 'レベル') {
   return moved;
 }
 
+/**
+ * まとめてどっぴゅん♡：耐性をぜんぶ、まとめて搾る（0 より下でも、下限まで）。ウェブで、鍛えた能力もいっしょに。
+ *   演出は 1 回にまとめる（statSqueeze の batch）。搾った耐性の合計
+ */
+export function doppyun(c, e) {
+  if (!e || !c.p?.resistances || !c.harvestTake) return 0;
+  const K = cfg(c, e.speciesId);
+  const floor = c.B.resist?.floor ?? -100;
+  const per = Math.max(1, Math.round((K.doppyunPer ?? 6) * (K.squeezeMul ?? 1)));
+  const tl = SUMMON_TABLE[e.speciesId]?.tail ?? null;
+  const items = [];
+  for (const a of Object.keys(c.p.resistances)) {
+    const before = c.p.resistances[a] ?? 0;
+    const amt = Math.min(per, before - floor);
+    if (amt <= 0) continue;
+    c.harvestTake(e, 'resist', a, amt, { quiet: true, delay: 0.2, fx: false });
+    items.push({ attr: a, before, after: c.p.resistances[a] ?? 0 });
+  }
+  const total = items.reduce((n, x) => n + (x.before - x.after), 0);
+  if (items.length) c.emit('statSqueeze', { kind: 'batch', items, part: tl ? 'tail' : ENEMIES_BY_ID[e.speciesId]?.attr ?? 'bust', tail: tl, by: e, pulses: 3 });
+  // ウェブ：鍛えた能力も（攻撃力・会心率）
+  const extra = [];
+  if ((K.doppyunAtk ?? 0) > 0 && c.harvestHave?.('atk') > 0) { c.harvestTake(e, 'atk', null, K.doppyunAtk, { quiet: true, delay: 2.4 }); extra.push('攻撃力'); }
+  if ((K.doppyunCrit ?? 0) > 0 && c.harvestHave?.('critRate') > 0) { c.harvestTake(e, 'critRate', null, K.doppyunCrit, { quiet: true, delay: 2.6, fx: false }); extra.push('会心率'); }
+  if (total || extra.length) {
+    c.emit('log', 'girlNote', { text: `まとめてどっぴゅん♡：${e.name}に、耐性をまとめて搾られた（ぜんぶで -${Math.round(total)}${extra.length ? `・${extra.join('・')}も` : ''}。戻らない）` });
+    c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.22, mode: 'full', life: 0.9, inSec: 0.05 });
+    c.fx({ type: 'heartBurst', x: c.body(e).x, y: c.head(e).y - 10, size: 150, delay: 2.2 });
+    say(c, e, 'doppyun');
+  } else note(c, 'もう、搾れる耐性が、どこにも無い……', '#ff6fa8');
+  return total;
+}
+
 /** 共通のしくみを、子のしくみに重ねる（技が当たるたび・予告が当たるたび・拘束のはじめに、耐性を搾る） */
 function withCommon(kit) {
   const own = { ...kit };
@@ -78,7 +113,13 @@ function withCommon(kit) {
     ...kit,
     summon: true,
     skillHit(e, pl) {
-      if (pl?.skillId && !pl.blocked) squeezeResist(this, e);
+      if (pl?.skillId && !pl.blocked && DOPPYUN_SKILLS.has(pl.skillId)) doppyun(this, e);
+      else if (pl?.skillId && !pl.blocked) {
+        squeezeResist(this, e);
+        // ウェブ：技が当たるたびに、レベルもひと口（levelSip：確率）
+        const sip = cfg(this, e.speciesId).levelSip ?? 0;
+        if (sip > 0 && Math.random() < sip) levelTransfer(this, e, 1, 'ひと口');
+      }
       return own.skillHit?.call(this, e, pl);
     },
     strikeHit(e, k) {
@@ -86,7 +127,8 @@ function withCommon(kit) {
       return own.strikeHit?.call(this, e, k);
     },
     bindStart(e, skillId) {
-      squeezeResist(this, e);
+      const n = Math.max(1, Math.round(cfg(this, e.speciesId).bindSqueeze ?? 1));
+      for (let i = 0; i < n; i++) squeezeResist(this, e);
       return own.bindStart?.call(this, e, skillId);
     }
   };

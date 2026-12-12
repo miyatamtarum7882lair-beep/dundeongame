@@ -9,11 +9,13 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { lineageOf } from '../data/lineages.js';
 import { ATTRS } from '../data/enemies.js';
-import { trainLv, setTrainLv, TRAIN_PARTS } from './heroTrain.js';
+import { trainLv, setTrainLv, TRAIN_PARTS, trainAtkMul } from './heroTrain.js';
 import { ownedHeroNodes } from './combatSpill.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 
-const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: '技能', node: 'スキルウェブ' };
+const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: '技能', node: 'スキルウェブ', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', escape: '振りほどく力' };
+// 鍛錬で上げた能力（2026-12-12：吸える能力に足した。段で持つ。battle/heroTrain.js）
+export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'escape'];
 const H = (c) => c.B.harvest;
 
 export const harvestMethods = {
@@ -26,6 +28,7 @@ export const harvestMethods = {
     if (kind === 'resist') return Math.max(0, p.resistances?.[attr] ?? 0);
     if (kind === 'skill') return Object.entries(this.save.currentRun.runSkills ?? {}).filter(([id, lv]) => lv > (RUN_SKILLS_BY_ID[id]?.weapon ? 1 : 0) && RUN_SKILLS_BY_ID[id]?.active).length;
     if (kind === 'node') return ownedHeroNodes(p).length;
+    if (TRAIN_KINDS.includes(kind)) return trainLv(p, kind);
     return 0;
   },
 
@@ -43,6 +46,7 @@ export const harvestMethods = {
     add('rp');
     add('mpMax');
     for (const a of TRAIN_PARTS) { add('guard', a); add('resist', a); }
+    for (const k of TRAIN_KINDS) add(k);
     add('skill');
     add('node');
     return out.sort((a, b) => b.size - a.size);
@@ -96,6 +100,13 @@ export const harvestMethods = {
       if (have <= 0) { kind = 'guard'; have = this.harvestHave('guard', b.attr); }
       const amt = Math.min(have, n * (kind === 'guard' ? PD.guardPerStep ?? 1 : PD.resistPerStep ?? 1));
       if (amt > 0) this.harvestTake(u, kind, b.attr, amt, { quiet: true, delay: 0.15 });
+      // 2026-12-12：鍛えた能力も、拘束のたびに少しずつ（攻撃力・会心・振りほどく力。残っている多いものから）
+      b.trainAcc = (b.trainAcc ?? 0) + (PD.trainPerPulse ?? 0);
+      if (b.trainAcc >= 1) {
+        b.trainAcc -= 1;
+        const k = [...TRAIN_KINDS].sort((x, y) => this.harvestHave(y) - this.harvestHave(x))[0];
+        if (k && this.harvestHave(k) > 0) this.harvestTake(u, k, null, 1, { quiet: true, delay: 0.3 });
+      }
     }
     // スキルウェブ
     bound.pulseWebTaken ??= 0;
@@ -111,23 +122,29 @@ export const harvestMethods = {
 
   /** 主人公から直接、その子が吸う（床にはこぼれない。戻らない）。吸った量 */
   //   quiet（2026-12-04。絶頂のドレインごと）：ログは流さない（ポップアップだけ）・delay：ポップアップの遅れ
-  harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25, tail } = {}) {   // tail：しっぽで吸う型（combatWeakness.lossPopup。2026-12-12）
+  harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25, tail, fx = true } = {}) {   // tail：しっぽで吸う型（combatWeakness.lossPopup。2026-12-12）・fx：false なら、搾る演出・数字は出さない（まとめて見せるとき）
     const p = this.p;
     if (!(amt > 0)) return 0;
     const T = this.B.heroTrain ?? {};
     if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay, by: u }); }
     else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay, by: u }); }
     else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay, by: u }); }
-    else if (kind === 'resist') { p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr, delay, by: u, tail }); }
-    else return 0;
+    else if (kind === 'resist') { p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr, delay, by: u, tail, fx }); }
+    else if (TRAIN_KINDS.includes(kind)) {
+      amt = Math.min(amt, trainLv(p, kind));
+      if (!(amt > 0)) return 0;
+      const m0 = trainAtkMul(p, this.B);
+      setTrainLv(p, kind, trainLv(p, kind) - amt);
+      this.lossPopup?.(kind, amt, { delay, by: u, fx, atkBefore: m0, atkAfter: trainAtkMul(p, this.B) });
+    } else return 0;
     // 吸った子が育つ（こぼれた能力を拾ったときと同じ考え）
-    const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' ? 'guard' : kind] ?? {};
+    const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' || TRAIN_KINDS.includes(kind) ? 'guard' : kind] ?? {};
     this.gainDrainExperience?.(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, amt / (R.expPer ?? 20)), { fromHero: false });
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (u && this.exp.units.includes(u)) this.harvestAbsorbFx(u, kind, attr, quiet);   // 2026-12-11：吸った子の側（受け取って、強くなる）
     if (u && this.exp.units.includes(u)) this.fx({ type: 'flow', delay: 0.3, from: { x: hb.x, y: hb.y - 20 }, to: { x: this.body(u).x, y: this.head(u).y + 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d6dcef', '#c9a0ff', this.theme(u).main], count: 18, size: [4, 9], life: 0.8, spread: 24, glow: true });
-    if (!quiet) this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' ? ' 段' : ''}。戻らない）` });
+    if (!quiet) this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' || TRAIN_KINDS.includes(kind) ? ' 段' : ''}。戻らない）` });
     this.emit('persist');
     return amt;
   },
@@ -148,7 +165,7 @@ export const harvestMethods = {
     const kind = this.harvestTasteOf(u);
     const attr = kind === 'guard' || kind === 'resist' ? this.attrOf?.(u.speciesId) ?? 'mouth' : null;
     if (this.harvestHave(kind, attr) > 0) return { kind, attr };
-    const top = this.harvestInspect().find((x) => ['rp', 'mpMax', 'guard', 'resist'].includes(x.kind));
+    const top = this.harvestInspect().find((x) => ['rp', 'mpMax', 'guard', 'resist', ...TRAIN_KINDS].includes(x.kind));
     return top ? { kind: top.kind, attr: top.attr } : null;
   },
 

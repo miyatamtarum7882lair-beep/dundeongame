@@ -85,7 +85,7 @@ export function openWebRecap({ save, B, before, title = '冒険の終わり', su
       g.restore();
     }
   };
-  const viewer = createWebViewer({ save, B, container: wrap, hide, overlay });
+  const viewer = createWebViewer({ save, B, container: wrap, hide, overlay, layers: false });
 
   // ---- カメラ：世界の範囲が画面に収まるように、なめらかに動く ----
   const fitOf = (minX, maxX, minY, maxY) => {

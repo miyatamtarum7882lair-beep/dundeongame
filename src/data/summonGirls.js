@@ -15,6 +15,7 @@ export const SUMMON_TABLE = {
       ['tfLick', '舌先のひと舐め', 'mouth', 'atk', ['ほら、レベル、垂れてるよ♡', 'れろぉ……♡']],
       ['tfCoil', '舌巻きのキス', 'mouth', 'bind', 'ん～……舌、巻きつけちゃお。ほら、レベル、こっちに流れてくる♡'],
       ['tfReach', '届く舌', 'mouth', 'single', 'そこ、届くよ？ ……れろっ♡', '長い舌が、3 マス先から伸びてきて、首すじを舐め上げる……'],
+      ['tfDoppyun', 'まとめてどっぴゅん♡', 'mouth', 'single', 'ぜーんぶ束ねて……れろっ♡ まとめて、どっぴゅん♡', '長い舌が、耐性をぜんぶ束ねて巻きつき、根もとから舐め上げる……'],
       ['tfSlurp', '垂れたの、ちょうだい', 'mouth', 'single', 'こぼれてるよ？ もったいな～い♡', '舌先で、こぼれた経験値をすくい取られる……'],
       ['tfPose', '舌見せ', 'mouth', 'pose', 'ほら、この舌。……これで、ぜんぶ舐めとってあげる♡'],
       ['tfBig', '大悪魔の深いキス', 'mouth', 'big', '口、あけて♡ ……奥まで、ぜんぶ吸ってあげる'],
@@ -33,6 +34,7 @@ export const SUMMON_TABLE = {
       ['hnConfess', '告解室', 'bust', 'bind', '胸に顔を埋めて……さあ、告白なさい。「負けたい」と♡'],
       ['hnRosary', '数珠の祈り', 'hand', 'single', 'ひとつ、ふたつ……祈りを数えましょう', '数珠をからめた指が、手の甲を撫でる……'],
       ['hnHymn', '堕落の聖歌', 'mouth', 'single', 'ラ……♡ 聞こえますか？ あなたを堕とす歌', '甘い聖歌が、耳の奥から力を抜いていく……'],
+      ['hnDoppyun', 'まとめてどっぴゅん♡', 'bust', 'single', '抗う力は、すべて主に捧げましょう。……まとめて、どっぴゅん♡', 'ヴェールの胸に、耐性をぜんぶ束ねて挟みこまれる……'],
       ['hnPose', 'ヴェールの奥', 'bust', 'pose', 'ヴェールの奥、のぞきたいのでしょう？ ……罪深い方♡'],
       ['hnBig', '懺悔の谷間', 'bust', 'big', 'すべて告白なさい。……谷間の中で、ぜんぶ赦してさしあげます'],
       ['hnAsk', '赦し', 'bust', 'ask', '赦しましょう。……さあ、主の胸に、身をゆだねなさい♡'],
@@ -50,6 +52,7 @@ export const SUMMON_TABLE = {
       ['geBuy', '買い取り', 'bust', 'bind', '胸に抱いてあげる。……そのかわり、払ってもらうわ♡'],
       ['geChain', '金の鎖', 'hand', 'single', 'こっちにいらっしゃい。……鎖が、似合うわよ', '金の鎖が首に巻きつき、彼女のほうへ引き寄せられる……'],
       ['geHeel', '網タイツの脚', 'foot', 'single', '脚も、高いのよ？ ……特別に、触れさせてあげる', '網タイツの脚が、すねをなぞり上げる……'],
+      ['geDoppyun', 'まとめてどっぴゅん♡', 'bust', 'single', 'まとめて買い取ってあげる。……耐性、ぜんぶね♡', '毛皮の胸の谷間に、耐性の束を、ぜんぶしまいこまれる……'],
       ['gePose', '値札', 'bust', 'pose', '値段をつけてあげる♡ ……安いわね'],
       ['geBig', '女帝の胸の金庫', 'bust', 'big', 'ぜんぶ、ここにしまってあげる。……あなたの価値ごと'],
       ['geAsk', 'あなたを買うわ', 'bust', 'ask', 'あなたを買うわ。……いくらでも払ってあげる。だから、わたしのものになりなさい♡'],
@@ -67,6 +70,7 @@ export const SUMMON_TABLE = {
       ['thCrush', '押しつぶし', 'hip', 'bind', '……座るわ。早く、出して。……レベル'],
       ['thCarry', '玉座へ', 'hip', 'single', '……運ぶ。じっとして', '抱え上げられて、玉座まで運ばれていく……'],
       ['thSway', '揺れる腰', 'hip', 'single', '……見なくていい。感じて', '大きなお尻が、目の前でゆっくり揺れる……'],
+      ['thDoppyun', 'まとめてどっぴゅん♡', 'hip', 'single', '……まとめて。……どっぴゅん', '大きなお尻の下に、耐性の束ごと敷かれて、押しつぶされる……'],
       ['thPose', 'エナメルの光', 'hip', 'pose', '……見てる。目かくしでも、わかる'],
       ['thBig', '玉座の重み', 'hip', 'big', '……全体重。……逃げられない'],
       ['thAsk', '座って', 'hip', 'ask', '……座って。玉座に。……下に、だけど'],
@@ -84,6 +88,7 @@ export const SUMMON_TABLE = {
       ['rbVow', '誓いのキス', 'mouth', 'bind', '誓いのキス、しましょ？ ……んっ♡ もう一回♡'],
       ['rbPetal', '薔薇の花びら', 'bust', 'single', '花びら、あげる♡', '甘い薔薇の香りの花びらが、胸元に降りそそぐ……'],
       ['rbTail', '猫の尾のおねだり', 'bust', 'single', 'しっぽ、からめちゃう♡', '猫の尾が腕に巻きついて、甘えるように締めつける……'],
+      ['rbDoppyun', 'まとめてどっぴゅん♡', 'bust', 'single', 'ぜーんぶ、わたしにちょうだい♡ まとめて、どっぴゅん♡', 'ドレスの胸に抱きしめられて、耐性の束ごと、ぎゅーっと搾られる……'],
       ['rbPose', '花嫁の微笑み', 'bust', 'pose', 'ねえ、似合う？ ……あなたのための、ドレスなの'],
       ['rbBig', '花嫁の抱擁', 'bust', 'big', 'ずっと、ずーっと、離さないから♡'],
       ['rbAsk', 'ずっと一緒', 'bust', 'ask', 'ずっと一緒にいてくれますよね？ ……ね♡'],
@@ -101,6 +106,7 @@ export const SUMMON_TABLE = {
       ['mwPhoto', 'いっしょに撮ろ', 'bust', 'bind', '肩、寄せて？ ……いっしょに撮ろ♡ はい、ぱしゃっ'],
       ['mwFlash', 'フラッシュ', 'bust', 'single', 'こっち向いて♡', 'フラッシュが光って、負けた顔を撮られた……'],
       ['mwFur', 'ふさふさの尾', 'hand', 'single', 'ほら、もふもふ♡', 'ふさふさの尾で包まれて、力が抜けていく……'],
+      ['mwDoppyun', 'まとめてどっぴゅん♡', 'bust', 'single', 'ぱしゃっ♡ ……まとめてどっぴゅんする顔、撮ってあげる', 'レースの胸に、耐性の束を挟まれて……フラッシュのたびに、ぴゅっぴゅと出ていく……'],
       ['mwPose', '撮った写し', 'bust', 'pose', 'ほら、見て。……これ、さっきのきみ♡'],
       ['mwBig', '夜の撮影会', 'bust', 'big', '今夜は、ずっと撮影会♡ ……いっぱい、残そうね'],
       ['mwAsk', 'もう 1 枚', 'bust', 'ask', 'ねえ、もう 1 枚。……いいでしょ？'],
@@ -118,6 +124,7 @@ export const SUMMON_TABLE = {
       ['tmKiss', 'ふたつの口', 'mouth', 'bind', '尾っぽで呑んだまま、こっちの口でも……ちゅっ♡'],
       ['tmSwallow', '尾の丸呑み', 'mouth', 'single', 'ほーら、尾っぽで、ぱくっ♡', '尾の口が伸びてきて、下半身をまるごと呑みこまれた……'],
       ['tmBite', '甘噛み', 'mouth', 'single', 'かぷっ♡', '尾の口に、腕をやさしく甘噛みされる……'],
+      ['tmDoppyun', 'まとめてどっぴゅん♡', 'mouth', 'single', '尾っぽで束ごと、ちゅーっ……まとめて、どっぴゅん♡', '尾の口に、耐性の束をまるごと咥えられて、吸い上げられる……'],
       ['tmPose', '尾の口あけ', 'mouth', 'pose', 'ほら、中、見る？ ……入りたくなったでしょ'],
       ['tmBig', '底なしの尾', 'mouth', 'big', '奥まで、どうぞ♡ ……もう、出られないけど'],
       ['tmAsk', '入っちゃお♡', 'mouth', 'ask', '入っちゃお♡ ……あったかいよ？ 尾っぽのなか'],
@@ -160,8 +167,12 @@ export const SUMMON_NUMS_OVERRIDE = {
   mwFlash: { mpRate: 0.06, range: 4, evade: 0.2 },
   mwPhoto: { mpRate: 0.12, range: 1 },
   tmSwallow: { mpRate: 0.06, range: 4, evade: 0.1, windup: true },   // 尾の丸呑み（4 マス先・予告 1 ターン）
-  tmKiss: { mpRate: 0.12, range: 1 }
+  tmKiss: { mpRate: 0.12, range: 1 },
+  // まとめてどっぴゅん♡（2026-12-12）：強い技なので予告 1 ターン（2 マス）
+  ...Object.fromEntries(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tm'].map((p) => [`${p}Doppyun`, { mpRate: 0.05, range: 2, evade: 0.15, windup: true }]))
 };
+/** まとめてどっぴゅん♡ の技（battle/girls/summon/index.js の doppyun） */
+export const DOPPYUN_SKILLS = new Set(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tm'].map((p) => `${p}Doppyun`));
 
 // 看板の攻め（床の予告。2 ターン）の形：無い子は、いつもの「チャームポイントの形」
 //   ring：彼女のまわり r マス（外へ出れば外れる）
@@ -185,7 +196,12 @@ export const SUMMON_GIRL_CFG = {
   moonWolf: { body: { bust: true }, kit: { photoBoost: 0.02, photoMax: 30, showR: 99, cameraTurns: 1, cameraEvade: 0.5 } },
   tailMaw: { body: { bust: true }, kit: { swallowR: 4, perSec: 0.012, twinMul: 2, askSec: 1.5 } }
 };
-export const SUMMON_COMMON = { resistMul: 2, resistPer: 3, tailChance: 1 };
+export const SUMMON_COMMON = { resistMul: 2, resistPer: 4, tailChance: 1 };   // 2026-12-12：resistPer 3 → 4（能力のドレインを強化）
+// 全員のしくみの数値（ウェブのノードで伸びる。battle/girls/summon/index.js）
+//   squeezeMul 耐性を搾る量の倍率・doppyunPer まとめてどっぴゅん♡で、耐性 1 つから搾る量・doppyunAtk／doppyunCrit 鍛えた攻撃力・会心率もいっしょに搾る段
+//   bindSqueeze 拘束のはじめに搾る回数・levelSip 技が当たるたびに、レベルをひと口もらう確率
+export const SUMMON_KIT_COMMON = { squeezeMul: 1, doppyunPer: 6, doppyunAtk: 0, doppyunCrit: 0, bindSqueeze: 1, levelSip: 0 };
+for (const c of Object.values(SUMMON_GIRL_CFG)) c.kit = { ...SUMMON_KIT_COMMON, ...c.kit };
 
 // 絵が無い子に、似た子の絵を貸す（data/girlLooks.js）。2026-12-12：7 人とも絵が届いた（髪型 a・b）ので空
 export const SUMMON_ART = {};

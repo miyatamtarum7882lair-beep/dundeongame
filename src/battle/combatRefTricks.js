@@ -217,6 +217,7 @@ export const refTricksMethods = {
     const hb = this.body(hero);
     const th = this.theme(host);
     this.fx({ type: 'kiss', delay: 0.3 });
+    this.fx({ type: 'heartBurst', delay: 0.35, x: hb.x, y: this.head(hero).y, size: 240, life: 1.0 });
     this.fx({ type: 'flow', from: this.head(host), to: { x: hb.x, y: this.head(hero).y + 6 }, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, '#ff2d86', '#ffd6ec'], count: 24, life: 0.7, spanSec: 0.8, arc: 30, size: [5, 10], glow: true });
     this.fx({ type: 'glyph', delay: 0.5, x: hb.x, y: hb.y + 30, style: 'heart', color: th.main, sub: '#7a0050', r: 80, life: 2.2, spin: 1 });
     this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 130, text: `♡ 誓いの契約（${run.pacts.length}）♡`, color: '#ff4fa3', size: 26, life: 2.6, wobble: 0.06 });
@@ -453,6 +454,7 @@ export const refTricksMethods = {
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '🔓 鍵が、開けられた……', color: '#ffd36b', size: 24, life: 2.2, wobble: 0.06 });
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.3, mode: 'edge', life: 1.2, inSec: 0.1 });
+    this.fx({ type: 'heartBurst', x: hb.x, y: hb.y - 30, size: 260, life: 1.0 });
     this.emit('se', { id: 'cageLock', gain: 0.8 });
     if (holder) this.skillSay(holder, LOCK.open, 2.4);
     this.emit('log', 'girlNote', { text: `${L.name}が、おあずけの鍵を開けた。溜まっていたぶんが、どっとあふれる` });

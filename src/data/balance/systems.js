@@ -306,16 +306,18 @@ export const SYSTEMS = {
   climaxDrain: { weakPct: 0.3, statPerPulse: 0.34, stat: { rp: { rate: 0.02, min: 3 }, mpMax: { rate: 0, min: 1 }, guard: { rate: 0, min: 1 }, resist: { flat: 2 } }, kissMarkEvery: 3, popupMergeSec: 0.2 },
   harvest: {
     lowRate: 0.05,
-    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'guard', bunny: 'guard', maid: 'resist', fallen: 'resist' },
-    final: { rp: { rate: 0.06, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.1, min: 1 }, resist: { flat: 8 } },
-    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8 },
+    // 2026-12-12：主人公の能力のドレインを強化（量を約 1.5 倍。鍛えた能力＝攻撃力・会心率・会心の威力・振りほどく力も吸える）
+    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'critRate', bunny: 'guard', maid: 'resist', fallen: 'resist', monster: 'atk', school: 'critMul' },
+    final: { rp: { rate: 0.09, min: 15 }, mpMax: { rate: 0.12, min: 1 }, guard: { rate: 0.15, min: 1 }, resist: { flat: 12 }, atk: { rate: 0.15, min: 1 }, critRate: { rate: 0.15, min: 1 }, critMul: { rate: 0.15, min: 1 }, escape: { rate: 0.15, min: 1 } },
+    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8, atk: 15, critRate: 8, critMul: 8, escape: 5 },
     inspect: { everyTurns: 6, range: 8 },
     // 拘束のドレインパルスごとに吸う（2026-12-11。combatHarvest.pulseAbilityDrain。数値は仮）
     //   resistPerPulse：1 回で溜まる量（1 で毎回）・resistPerStep：耐性を 1 回で吸う量・guardPerStep：耐性が無いとき、部位への抵抗を吸う段
     //   webPerPulse：スキルウェブの糸がほどける量（1 になるとノードを 1 つ。1 人ずつ数える）・webMax：1 回の拘束で吸い出すノードの上限
-    pulse: { resistPerPulse: 1, resistPerStep: 1, guardPerStep: 1, webPerPulse: 0.25, webMax: 3, webPoints: { charm: 3, cruel: 3, tease: 3 } },
+    //   trainPerPulse（2026-12-12）：鍛えた能力（攻撃力など）が溜まる量（1 になると 1 段吸う）
+    pulse: { resistPerPulse: 1, resistPerStep: 2, guardPerStep: 1, trainPerPulse: 0.2, webPerPulse: 0.35, webMax: 4, webPoints: { charm: 3, cruel: 3, tease: 3 } },
     squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
-      amount: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+      amount: { rp: { rate: 0.18, min: 30 }, mpMax: { rate: 0.22, min: 1 }, guard: { rate: 0.3, min: 1 }, resist: { flat: 15 }, atk: { rate: 0.25, min: 1 }, critRate: { rate: 0.25, min: 1 }, critMul: { rate: 0.25, min: 1 }, escape: { rate: 0.25, min: 1 } } }
   },
   // 鍛錬（2026-12-12 作り直し。battle/heroTrain.js・ui/heroTrainView.js・武闘家ちゃんの稽古は ui/companionView.js。数値は仮）
   //   1 周（冒険）に 1 回。per：1 段の上げ幅／max：段の上限／cap：割合の上限

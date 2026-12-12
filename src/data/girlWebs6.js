@@ -3,6 +3,7 @@
 //   2026-12-01：表から作る（どのノードも実際に効く：技の吸う量・一時状態・吸う量・絶頂の瞬間）。
 //   しくみの数値（cfg）のノードは MECH（固有の道の 1・3 段目と、系統の道の 5 段目を置きかえる）
 import { stage5Skills, GIRL5_TABLE as STAGE5_TABLE, STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';   // 召喚の子（2026-12-12）も
+import { SUMMON_TABLE, DOPPYUN_SKILLS } from './summonGirls.js';
 
 const mul = (key, value) => ({ kind: 'mul', key, value });
 const skill = (id) => ({ kind: 'skill', id });
@@ -50,6 +51,50 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
     ],
     complete: N(name(s.center), `新しい技「${name(s.center)}」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5`, skill(s.center), mul('drain', 1.5), mul('climaxDrain', 1.5)),
     laps: { 3: N(kiwami, `吸う量 ×1.3・絶頂の瞬間 ×1.3。組み合わせ技 ×1.25`, mul('drain', 1.3), mul('climaxDrain', 1.3), mul('combo', 1.25)) }
+  };
+}
+
+/**
+ * 召喚の子のウェブ（2026-12-12 リワーク）：ほかの子と同じ 3 本の道の形で、中身は「主人公の能力を搾る」ことに寄せる
+ *   魅力の道：その子の部位の技（技・必殺技を覚える）
+ *   系統の道 → 搾りの道：耐性を搾る量・まとめてどっぴゅん♡（1 つから搾る量・鍛えた攻撃力も）・拘束のはじめに搾る回数
+ *   固有の道：その子の看板のしくみ（MECH の 2 つ）・レベルのひと口・会心率も搾る・虜
+ *   中央：中央の技・吸う量 ×1.5・絶頂 ×1.5・耐性を搾る量 +50%
+ */
+function summonWeb(id, { branchNames, favorite, st, kiwami, words }, mech) {
+  const s = stage5Skills(id);
+  const name = (sid) => STAGE5_TABLE[id].skills.find((x) => x[0] === sid)?.[1] ?? sid;
+  const singles = STAGE5_TABLE[id].skills.filter((x) => x[3] === 'single' && !DOPPYUN_SKILLS.has(x[0])).map((x) => x[0]);
+  const dop = STAGE5_TABLE[id].skills.find((x) => DOPPYUN_SKILLS.has(x[0]))?.[0];
+  const big = s.skills.find((x) => STAGE5_TABLE[id].skills.find((y) => y[0] === x)?.[3] === 'big');
+  const [w1, , w3] = words;
+  const list = (ids) => ids.filter(Boolean).map(name).join('・');
+  const tail = SUMMON_TABLE[id]?.tail;
+  return {
+    branchNames: { ...branchNames, cruel: tail ? 'しっぽの吸い口の道' : 'ぴゅっぴゅの道' }, favorite,
+    charm: [
+      N(`${w1}のひと押し`, `${list([s.normalSkill, s.bindSkills[0]])}の吸う量 ×1.25`, skillMul([s.normalSkill, s.bindSkills[0]], 1.25)),
+      N(`${w1}の誘惑`, `${list([s.normalSkill, singles[0]])}が当たると、3 割の確率で${ST[st[0]]}（2 ターン）`, onHit([s.normalSkill, singles[0]], st[0], 2, 0.3)),
+      N(name(s.alt), `技「${name(s.alt)}」を覚える`, skill(s.alt)),
+      N(`${w1}の主`, `${list([big, ...singles])}の吸う量 ×1.35`, skillMul([big, ...singles], 1.35)),
+      N(name(s.ult), `必殺技「${name(s.ult)}」を覚える。絶頂の瞬間の吸い上げ ×1.3`, skill(s.ult), mul('climaxDrain', 1.3))
+    ],
+    cruel: [
+      N(tail ? 'しっぽの吸い口' : 'ぴゅっぴゅ上手', '技が当たるたび・拘束のはじめに搾る耐性 +50%', cfgAdd('kit.squeezeMul', 0.5, { max: 3 })),
+      N('まとめて、もっと', `${list([dop])}で、耐性 1 つから搾る量 +4`, cfgAdd('kit.doppyunPer', 4, { max: 20 })),
+      N('拘束でも、ぴゅっぴゅ', '拘束のはじめに、耐性を搾る回数 +1', cfgAdd('kit.bindSqueeze', 1, { max: 3 })),
+      N('力ごと、どっぴゅん', `${list([dop])}で、鍛えた攻撃力も 2 段いっしょに搾る。${list([dop])}の吸う量 ×1.5`, cfgAdd('kit.doppyunAtk', 2, { max: 6 }), skillMul([dop], 1.5)),
+      mech[2] ?? N('搾りの極み', '耐性を搾る量 +50%', cfgAdd('kit.squeezeMul', 0.5, { max: 3 }))
+    ],
+    tease: [
+      mech[0] ?? N(`${w3}の見せ場`, `${list([s.choiceSkill])}の吸う量 ×1.3`, skillMul([s.choiceSkill], 1.3)),
+      N('レベルのひと口', '技が当たるたびに、2 割の確率で、レベルをひと口もらう（目の前で、数字が移る）', cfgAdd('kit.levelSip', 0.2, { max: 0.6 })),
+      mech[1] ?? N(`${w3}の甘い罠`, `${list([s.choiceSkill])}が当たると、半分の確率で吸われやすくなる（2 ターン）`, onHit([s.choiceSkill], 'weakExposed', 2, 0.5)),
+      N('会心ごと、どっぴゅん', `${list([dop])}で、鍛えた会心率も 2 段いっしょに搾る`, cfgAdd('kit.doppyunCrit', 2, { max: 6 })),
+      N(`${w3}の虜`, `吸う量 ×1.15・${list([big])}が当たると、半分の確率で我慢がゆるむ（3 ターン）`, mul('drain', 1.15), onHit([big], 'manaLeak', 3, 0.5))
+    ],
+    complete: N(name(s.center), `新しい技「${name(s.center)}」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5・耐性を搾る量 +50%`, skill(s.center), mul('drain', 1.5), mul('climaxDrain', 1.5), cfgAdd('kit.squeezeMul', 0.5, { max: 3.5 })),
+    laps: { 3: N(kiwami, `吸う量 ×1.3・絶頂の瞬間 ×1.3。組み合わせ技 ×1.25。まとめてどっぴゅん♡で搾る量 +4`, mul('drain', 1.3), mul('climaxDrain', 1.3), mul('combo', 1.25), cfgAdd('kit.doppyunPer', 4, { max: 24 })) }
   };
 }
 
@@ -119,8 +164,9 @@ const MECH = {
 };
 
 export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => {
-  const w = web(id, spec);
   const m = MECH[id] ?? [];
+  if (SUMMON_TABLE[id]) return [id, summonWeb(id, spec, m)];   // 召喚の子（2026-12-12 リワーク）
+  const w = web(id, spec);
   if (m[0]) w.tease[0] = m[0];
   if (m[1]) w.tease[2] = m[1];
   if (m[2]) w.cruel[4] = m[2];

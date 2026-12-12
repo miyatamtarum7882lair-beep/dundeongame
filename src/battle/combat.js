@@ -81,7 +81,8 @@ import { sandwichMethods } from './combatSandwich.js';
 import { schemeMethods } from './combatScheme.js';
 import { shotMethods } from './combatShots.js';
 import { summonMethods } from './combatSummon.js';   // 召喚の子（2026-12-12）
-import { refTricksMethods } from './combatRefTricks.js';   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
+import { refTricksMethods } from './combatRefTricks.js';
+import { levelSuckMethods } from './combatLevelSuck.js';   // レベルを直接吸われる演出（2026-12-12）   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
 import { threatMethods } from './combatThreat.js';
 import { harvestMethods } from './combatHarvest.js';
 import { tacticsMethods } from './combatTactics.js';
@@ -617,6 +618,7 @@ mixin(Combat,
   shotMethods,
   summonMethods,
   refTricksMethods,
+  levelSuckMethods,
   directionMethods,
   weaknessMethods,
   choiceMethods,

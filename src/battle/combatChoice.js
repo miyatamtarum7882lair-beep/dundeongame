@@ -360,6 +360,7 @@ export const choiceMethods = {
     if (answer !== 'resist') this.emit('se', { id: 'temptAccept', tx: enemy.tx, ty: enemy.ty, gain: 0.7 });
     if (answer === 'accept') this.fallSting(0.6);   // 自分から受け入れた：堕ちていく音
     if (answer === 'accept') this.sweetBreath();
+    if (answer === 'accept') { const hb = this.body(this.exp.hero); this.fx({ type: 'heartBurst', x: hb.x, y: hb.y - 50, size: 200, life: 0.9 }); }   // 自分から受け入れた：弾けるハート（2026-12-12）
     active.continueSkill({ answer, drainMul, deliberate });
     // 自分から誘惑に乗った：その子のウェブが進む（黙っていたのも、断らなかったのと同じ）
     if (answer !== 'resist') this.webDeed?.(enemy, deliberate ? 'deliberate' : answer === 'timeout' ? 'timeout' : 'accept');

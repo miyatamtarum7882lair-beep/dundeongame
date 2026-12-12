@@ -398,6 +398,7 @@ export const climaxMethods = {
       this.fx({ type: 'shake', power: 1.6 });
       this.fx({ type: 'tint' });
       this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 130, color: '#ffffff', width: 8 });
+      this.fx({ type: 'heartBurst', delay: 0.08, x: hb.x, y: hb.y - 40, size: 300, life: 1.1 });   // 弾けるハート（2026-12-12）
       this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 112, color: '#ff4fa3' });
       this.fx({ type: 'ring', delay: 0.2, x: hb.x, y: hb.y, r: 74, color: '#ff9dcc' });
       this.fx({ type: 'burst', x: hb.x, y: this.head(hero).y, shapes: ['heart', 'heartLine', 'star'], colors: ['#ffffff', '#ff4fa3', '#ffd6ec'], count: 40, speed: [120, 360], size: [5, 12], life: 1.2, gravity: 40, glow: true });

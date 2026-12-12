@@ -164,15 +164,21 @@ export const weaknessMethods = {
    *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'rp'（雪辱ポイント）・'mp'・'exp'
    */
   //   tail（2026-12-12）：しっぽで吸う型（heart・devil・cat・wolf・maw）。省くと、その子の表の tail（召喚の子。data/summonGirls.js）。null ならしっぽを使わない
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail } = {}) {
+  //   fx（2026-12-12）：false なら、搾る演出・数字を出さない（まとめてどっぴゅん♡など、呼んだ側がまとめて見せる）。台帳と音はそのまま
+  //   atkBefore・atkAfter：攻撃力（鍛錬）を吸われたときの、攻撃力の倍率の前後（攻撃力のゲージを搾る演出）
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, atkBefore = null, atkAfter = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
-    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP' }[kind] ?? kind;
-    const unitTxt = kind === 'guard' ? '%' : '';
+    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', escape: '振りほどく力' }[kind] ?? kind;
+    const unitTxt = kind === 'guard' ? '%' : ['atk', 'critRate', 'critMul', 'escape'].includes(kind) ? ' 段' : '';
     if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
-    if (kind === 'resist' && attr && by && by.kind === 'enemy') {
+    if (!fx) { /* 呼んだ側がまとめて見せる */ }
+    else if (kind === 'atk' && atkBefore > 0 && by && by.kind === 'enemy') {
+      const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
+      this.emit('statSqueeze', { kind: 'atk', part: tl ? 'tail' : this.attrOf?.(by.speciesId) ?? 'bust', tail: tl, before: 1, after: Math.max(0.05, atkAfter / atkBefore), by });
+    } else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
       const after = this.p.resistances?.[attr] ?? 0;
       const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
       this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before: after + amount, after, by });

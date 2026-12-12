@@ -19,6 +19,13 @@ import { drawShape, drawShapeAt, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+
+// ハートの弾ける絵（2026-12-12。public/assets/fx/heart_burst_01〜04.png。依頼文：docs/fx/mark-prompts.md）。無ければ、粒のハートで代わりに
+let heartBurstImages = [];
+export async function loadHeartBurstImages() {
+  const load = (url) => new Promise((resolve) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => resolve(null); im.src = url; });
+  heartBurstImages = (await Promise.all(Array.from({ length: 8 }, (_, i) => load(`assets/fx/heart_burst_${String(i + 1).padStart(2, '0')}.png`)))).filter(Boolean);
+}
 const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff', maxMp: '#c9a0ff', guard: '#ffb38a', resist: '#d6dcef', rp: '#b8f5d8' };
 // 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・部位への抵抗・耐性・雪辱ポイント）
 const STYLE_ICON = { mp: 'patience', exp: 'exp', maxMp: 'maxMp', guard: 'guard', resist: 'resist', rp: 'rp' };
@@ -641,7 +648,84 @@ function drawExpGain(g, it, t) {
   g.restore();
 }
 
+// ハートが弾ける（絵）：ぽんと大きくなって、ふわっと広がりながら消える
+function drawHeartBurst(g, it, t) {
+  const im = it.image;
+  if (!im) return;
+  const pop = t < 0.18 ? 0.35 + 0.85 * easeOut(t / 0.18) : 1.2 + 0.25 * (t - 0.18);
+  const s = it.size * pop;
+  g.save();
+  g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.45)) * it.alpha;
+  g.translate(it.x, it.y);
+  g.rotate(it.rot);
+  g.drawImage(im, -s / 2, -s / 2, s, s);
+  g.restore();
+}
+
+// レベルを吸われる（2026-12-12）：主人公の頭から「Lv」の玉が抜け出し、その子の部位へ吸いこまれていく。吸いこまれるほど速く・小さく
+function drawLevelSuck(g, it) {
+  const { from, to } = it;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (const p of it.tokens) {
+    const local = it.age - p.delay;
+    if (local < 0) continue;
+    // 抜け出す（頭の上で、ふわっと浮く）→ 吸いこまれる（加速）
+    const lift = Math.min(1, local / it.liftSec);
+    const k = Math.max(0, Math.min(1, (local - it.liftSec) / it.flySec));
+    if (k >= 1) continue;
+    const tr = k * k * (1.6 - 0.6 * k);
+    const x = from.x + p.ox * (1 - tr) + dx * tr + Math.sin(k * Math.PI * 2 + p.phase) * 10 * (1 - k);
+    const y = from.y - 26 * easeOut(lift) * (1 - tr) + dy * tr - Math.sin(k * Math.PI) * it.arc;
+    const sc = (0.55 + 0.45 * easeOut(lift)) * (1 - 0.7 * tr);
+    g.globalAlpha = Math.min(1, lift * 2) * (k > 0.85 ? (1 - k) / 0.15 : 1);
+    // 後ろに引く光の尾
+    if (k > 0.02) {
+      g.strokeStyle = it.color;
+      g.globalAlpha *= 0.55;
+      g.lineWidth = 5 * sc;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(x, y);
+      const bk = Math.max(0, k - 0.12);
+      const bt = bk * bk * (1.6 - 0.6 * bk);
+      g.lineTo(from.x + p.ox * (1 - bt) + dx * bt, from.y - 26 * (1 - bt) + dy * bt - Math.sin(bk * Math.PI) * it.arc);
+      g.stroke();
+      g.globalAlpha /= 0.55;
+    }
+    g.save();
+    g.translate(x, y);
+    g.scale(sc, sc);
+    g.shadowColor = it.color;
+    g.shadowBlur = 14;
+    g.font = it.font;
+    const w = g.measureText(p.text).width + 18;
+    g.fillStyle = 'rgba(60, 0, 40, 0.78)';
+    g.beginPath();
+    if (g.roundRect) g.roundRect(-w / 2, -13, w, 26, 13);
+    else g.rect(-w / 2, -13, w, 26);
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = it.color;
+    g.lineWidth = 2;
+    g.stroke();
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+    g.strokeText(p.text, 0, 1);
+    g.fillStyle = p.gold ? '#ffe27a' : '#ffffff';
+    g.fillText(p.text, 0, 1);
+    g.restore();
+  }
+  g.restore();
+}
+
 const DRAWERS = {
+  heartBurst: drawHeartBurst,
+  levelSuck: drawLevelSuck,
   damage: drawDamage,
   slash: drawSlash,
   impact: drawImpact,
@@ -663,6 +747,7 @@ const DRAWERS = {
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
+const lvFont = (n) => (n >= 5 ? 15 : n >= 2 ? 17 : 19);
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -979,6 +1064,26 @@ export class BattleFx {
         });
         break;
       }
+      case 'heartBurst': {   // 弾けるハート（絵）。x, y：ワールド座標・size：大きさ（px）
+        if (this.reduced) break;
+        const im = heartBurstImages.length ? pick(heartBurstImages) : null;
+        if (im) this.push({ kind: 'heartBurst', x: e.x, y: e.y, size: e.size ?? 180, image: im, rot: rand(-0.25, 0.25), alpha: e.alpha ?? 0.95, age: 0, life: e.life ?? 0.9 });
+        else this.fireBurst({ x: e.x, y: e.y, shapes: ['heart', 'heartLine'], colors: ['#ff4fa3', '#ffd6ec', '#ff9fd0'], count: 18, speed: [80, 220], size: [5, 11], life: 0.9, gravity: -40, glow: true });
+        break;
+      }
+      case 'levelSuck': {   // レベルを吸われる：from（主人公の頭）→ to（その子の部位）。levels：吸われた Lv の数字の列
+        const levels = (e.levels ?? []).slice(0, 8);
+        const tokens = (levels.length ? levels : [null]).map((lv, i) => ({
+          text: lv == null ? (e.label ?? 'EXP') : `Lv ${lv}`, gold: lv != null, delay: i * (e.gap ?? 0.13), ox: rand(-18, 18), phase: rand(0, Math.PI * 2)
+        }));
+        const liftSec = e.liftSec ?? 0.28;
+        const flySec = e.flySec ?? 0.55;
+        this.push({
+          kind: 'levelSuck', from: e.from, to: e.to, tokens, color: e.color ?? '#ff4fa3', arc: e.arc ?? 46, liftSec, flySec,
+          font: `900 ${lvFont(levels.length)}px ${this.fontFamily}`, age: 0, life: liftSec + flySec + (tokens.length - 1) * (e.gap ?? 0.13) + 0.05
+        });
+        break;
+      }
       case 'kiss':
         if (this.getSettings().kissMarks !== false) {
           this.kissMarks.stamp({
@@ -1248,7 +1353,7 @@ export class BattleFx {
     };
     // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
     const cam3 = viewZoom.persp;
-    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph']);   // 両端の点を写すもの：大きさは変えない
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck']);   // 両端の点を写すもの：大きさは変えない
     const draw = (it) => {
       const q = proj(it);
       if (LINE_KINDS.has(it.kind)) { DRAWERS[it.kind]?.(g, q, it.age / it.life); return; }

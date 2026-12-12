@@ -9,6 +9,30 @@
 //   子を足す・消す：data/lineages.js の members を変えるだけで、並びも結びも作り直される
 import { WEB_SLOTS, LINEAGES, LINEAGE_IDS, WEB_LINKS, WEB_NEIGHBORS, lineageOf } from '../data/lineages.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { SUMMON_IDS } from '../data/summonGirls.js';
+import { LEWD_ALLY_IDS } from '../data/lewdAllies.js';
+
+// 系統の外の区画（2026-12-12）：召喚の子・堕ちた仲間・エロ仲間も、全体図に席を持つ（系統の連携・陣形・かんむりには入らない）
+//   kind：girl＝ふつうのウェブ（data/skillTrees.js。隣の子と結び・三つ結びを作る）・fallenAlly／lewdAlly＝自分のウェブ（data/fallenWebs.js・data/lewdAllies.js。結びは作らない）
+export const WEB_GROUPS = {
+  //   at：全体図のふちの、どの向きに、ひとかたまりで置くか（度。0 が右、90 が下）
+  summon: { name: '召喚の子', color: '#ff5fd2', kind: 'girl', members: SUMMON_IDS, at: 180 },
+  fallenAlly: { name: '堕ちた仲間', color: '#c070ff', kind: 'fallenAlly', members: ['fallenPriest', 'fallenMage', 'fallenMonk'], at: -60 },
+  lewdAlly: { name: 'エロ仲間', color: '#ff9fd0', kind: 'lewdAlly', members: LEWD_ALLY_IDS, at: 0 }
+};
+export const WEB_GROUP_IDS = Object.keys(WEB_GROUPS);
+const SECTORS = () => [...LINEAGE_IDS, ...WEB_GROUP_IDS];
+
+/** 全体図の席：系統の席（WEB_SLOTS）＋ 系統の外の区画の席 */
+export function worldSlots() {
+  const out = WEB_SLOTS.map((s) => ({ ...s, kind: 'girl' }));
+  for (const gid of WEB_GROUP_IDS) {
+    const G = WEB_GROUPS[gid];
+    G.members.forEach((id, n) => out.push({ lineage: gid, group: gid, kind: G.kind, n, id, role: null }));
+  }
+  return out;
+}
+const bondable = (p) => p.id && (p.kind ?? 'girl') === 'girl';
 
 export const WORLD_SPACING = 1150;   // 隣り合うウェブの真ん中どうしの間（ウェブの半径はおよそ 455。間の結びのノードが、両方のウェブから離れる）
 const ASPECT = 1.45;                 // 横長に敷く（画面に合わせる）
@@ -43,17 +67,18 @@ function cellsFor(n) {
  * 席を格子に置く：系統ごとに、真ん中から外への扇形（角度の順に、系統の人数ぶん）。扇の中では、内側から
  *   ボスは、その扇のいちばん外。連携・向かい合わせの 2 人は、隣どうしになるよう入れかえる
  */
-function assign(slots) {
+function assign(allSlots) {
+  const slots = allSlots.filter((s) => !s.group);
   const cells = cellsFor(slots.length);
   const byAngle = [...cells].sort((a, b) => a.a - b.a || a.d - b.d);
   // 系統の順に、角度の幅を人数で分ける（扇）。扇の中は、内側から
-  const order = LINEAGE_IDS.flatMap((lin) => {
+  const order = SECTORS().flatMap((lin) => {
     const ms = slots.filter((s) => s.lineage === lin);
     return [...ms.filter((s) => s.role !== 'boss' && s.role !== 'final'), ...ms.filter((s) => s.role === 'boss' || s.role === 'final')];
   });
   const out = new Map();
   let k = 0;
-  for (const lin of LINEAGE_IDS) {
+  for (const lin of SECTORS()) {
     const ms = order.filter((s) => s.lineage === lin);
     if (!ms.length) continue;
     const fan = byAngle.slice(k, k + ms.length).sort((a, b) => a.d - b.d);
@@ -78,6 +103,47 @@ function assign(slots) {
     out.set(Bc[0], sw[1]);
     out.set(sw[0], tmp);
     pinned.add(Bc[0]);
+  }
+  // 系統の外の区画（2026-12-12）：ふちの外側に、区画ごとにひとかたまりで足す
+  const taken = new Set([...out.values()].map((c) => keyOf(c.q, c.r)));
+  const free = (q, r) => !taken.has(keyOf(q, r));
+  const touching = (q, r) => DIRS.filter(([dq, dr]) => taken.has(keyOf(q + dq, r + dr))).length;
+  const R = Math.ceil(Math.sqrt(allSlots.length)) + 8;
+  for (const gid of WEB_GROUP_IDS) {
+    const ms = allSlots.filter((s) => s.group === gid);
+    if (!ms.length) continue;
+    const want = ((WEB_GROUPS[gid].at ?? 0) * Math.PI) / 180;
+    // 種：空いていて、いまの絵に触れるマスのうち、向きがいちばん近いもの
+    let seed = null;
+    let best = Infinity;
+    for (let q = -R * 2; q <= R * 2; q++) for (let r = -R; r <= R; r++) {
+      if (!free(q, r) || !touching(q, r)) continue;
+      const { x, y } = toXY(q, r);
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(y, x) - want), Math.cos(Math.atan2(y, x) - want)));
+      const score = da * 10 - Math.hypot(x / ASPECT, y) / 100000;
+      if (score < best) { best = score; seed = { q, r }; }
+    }
+    if (!seed) continue;
+    const mine = [];
+    const put = (q, r) => { const c = { q, r, ...toXY(q, r) }; mine.push(c); taken.add(keyOf(q, r)); };
+    put(seed.q, seed.r);
+    // 育てる：かたまりに触れる空きマスのうち、まわりの埋まったマスが多い（まとまる）・種に近い順
+    while (mine.length < ms.length) {
+      let pick = null;
+      let ps = -Infinity;
+      for (const c of mine) for (const [dq, dr] of DIRS) {
+        const q = c.q + dq;
+        const r = c.r + dr;
+        if (!free(q, r)) continue;
+        const near = DIRS.filter(([a, b]) => mine.some((m) => m.q === q + a && m.r === r + b)).length;
+        const d = Math.hypot(toXY(q, r).x - toXY(seed.q, seed.r).x, toXY(q, r).y - toXY(seed.q, seed.r).y);
+        const sc = near * 3 + touching(q, r) - d / WORLD_SPACING;
+        if (sc > ps) { ps = sc; pick = { q, r }; }
+      }
+      if (!pick) break;
+      put(pick.q, pick.r);
+    }
+    ms.forEach((s, i) => { if (mine[i]) out.set(s, mine[i]); });
   }
   return out;
 }
@@ -104,7 +170,7 @@ export function bondName(idA, idB) {
  * 全体図：{ places:[席＋x,y,q,r], bonds:[{a,b,x,y,name,sameLineage,pair}], knots:[{ids,x,y}], cores:{系統:{x,y}}, bounds }
  *   bonds：隣り合う 2 人の間（いる子どうし）。knots：3 人のすき間（3 人ともいる子）。cores：系統の真ん中を置いたすき間
  */
-export function buildWorldLayout(slots = WEB_SLOTS) {
+export function buildWorldLayout(slots = worldSlots()) {
   const at = assign(slots);
   const places = slots.map((s) => {
     const c = at.get(s);
@@ -118,7 +184,7 @@ export function buildWorldLayout(slots = WEB_SLOTS) {
   for (const p of places) {
     for (const [dq, dr] of DIRS.slice(0, 3)) {   // 半分の向きだけ見る（重ならない）
       const o = byCell.get(keyOf(p.q + dq, p.r + dr));
-      if (!o || !p.id || !o.id) continue;
+      if (!o || !bondable(p) || !bondable(o)) continue;
       const pair = pairKind(p, o);
       const jit = (seeded(`${p.seed}|${o.seed}`, 'b') - 0.5) * 90;
       const mx = (p.x + o.x) / 2;
@@ -160,7 +226,7 @@ export function buildWorldLayout(slots = WEB_SLOTS) {
     else cores[lin] = { lineage: lin, x: ms[0].x, y: ms[0].y - 600 };
   }
   // 残りのすき間は、三つ結び（3 人ともいる子のとき）
-  const knots = holes.filter((h) => !used.has(h) && h.members.every((m) => m.id)).map((h) => ({ ids: h.members.map((m) => m.id), members: h.members, x: h.x, y: h.y }));
+  const knots = holes.filter((h) => !used.has(h) && h.members.every(bondable)).map((h) => ({ ids: h.members.map((m) => m.id), members: h.members, x: h.x, y: h.y }));
   const xs = places.map((p) => p.x);
   const ys = places.map((p) => p.y);
   const bounds = { minX: Math.min(...xs) - 600, maxX: Math.max(...xs) + 600, minY: Math.min(...ys) - 650, maxY: Math.max(...ys) + 600 };
@@ -171,8 +237,9 @@ let cache = null;
 let cacheKey = '';
 /** いまの席の全体図（席が変われば作り直す） */
 export function worldLayout() {
-  const key = WEB_SLOTS.map((s) => s.id ?? `${s.lineage}${s.n}`).join(',');
-  if (!cache || key !== cacheKey) { cache = buildWorldLayout(); cacheKey = key; }
+  const slots = worldSlots();
+  const key = slots.map((s) => s.id ?? `${s.lineage}${s.n}`).join(',');
+  if (!cache || key !== cacheKey) { cache = buildWorldLayout(slots); cacheKey = key; }
   return cache;
 }
 

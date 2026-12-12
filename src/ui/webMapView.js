@@ -1,11 +1,11 @@
 // File: src/ui/webMapView.js
 // スキルウェブの全体図（docs/skill-web.md 2 章）。画面いっぱいに ui/webWorld.js の世界を表示する。
+//   2 層（2026-12-12）：縮めると 1 層目（子の顔と、種族どうしのノード）、広げると 2 層目（子ごとのウェブ）。1 層目で子を押すと、その子へ寄る
 //   ドラッグで動かす・ホイール（＋－）で拡大縮小・カーソルを合わせると説明。ウェブを押すと、その子の図鑑を開く
 import { el } from './uiKit.js';
-import { WEB_SLOTS } from '../data/lineages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
-import { createWebViewer } from './webWorld.js';
+import { createWebViewer, WEB_WORLD } from './webWorld.js';
 import { ICON_LABEL, drawIcon } from './webDraw.js';
 import { hasCharmSetup } from './girlCodexView.js';
 
@@ -14,9 +14,9 @@ export function openWebMap({ save, B, onPick, onClose }) {
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: '#0b0810', color: '#fff', fontSize: '14px' });
   const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px', borderBottom: '2px solid #8a6bb066', flexWrap: 'wrap' });
   top.append(el('div', 'スキルウェブ 全体図', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }));
-  const placed = WEB_SLOTS.filter((s) => s.id && ENEMIES_BY_ID[s.id]);
+  const placed = WEB_WORLD.places.filter((s) => s.id && (s.kind ?? 'girl') === 'girl' && ENEMIES_BY_ID[s.id]);
   const sum = placed.reduce((n, s) => n + webOpenCount(p, s.id, B), 0);
-  top.append(el('div', `いる子 ${placed.length} / ${WEB_SLOTS.length} 人・開いたノード ${sum} / ${placed.length * WEB_NODE_TOTAL}`, { color: '#d9c4e0', fontSize: '13px' }));
+  top.append(el('div', `いる子 ${placed.length} / ${WEB_WORLD.places.filter((s) => (s.kind ?? 'girl') === 'girl').length} 人（ほかに堕ちた仲間・エロ仲間）・開いたノード ${sum} / ${placed.length * WEB_NODE_TOTAL}`, { color: '#d9c4e0', fontSize: '13px' }));
   // アイコンの見方
   const legend = el('div', '', { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12px', color: '#d9c4e0' });
   for (const k of ['skill', 'ult', 'passive', 'debuff', 'stat', 'core', 'link', 'lineage']) {
@@ -32,13 +32,14 @@ export function openWebMap({ save, B, onPick, onClose }) {
   root.append(top);
   const wrap = el('div', '', { flex: '1', position: 'relative' });
   root.append(wrap);
-  root.append(el('div', 'ドラッグで動かす・ホイールで拡大縮小・カーソルを合わせると説明・ウェブを押すと、その子の図鑑を開く', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
+  root.append(el('div', 'ドラッグで動かす・ホイールで拡大縮小（縮めると顔と種族どうしのノード、広げるとウェブ）・顔を押すと、その子へ寄る・ウェブを押すと、その子の図鑑を開く', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
   document.body.append(root);
 
   const viewer = createWebViewer({
     save, B, container: wrap,
-    onOpenGirl: (id) => {
-      if (!hasCharmSetup(p, id)) return;
+    onOpenGirl: (id, place, layer) => {
+      if (layer === 1) { viewer.flyFocus(id); return; }
+      if ((place?.kind ?? 'girl') !== 'girl' || !hasCharmSetup(p, id)) return;
       close();
       onPick?.(id);
     }

@@ -32,6 +32,9 @@ export class DensityGauge {
     this.spurtCd = 0;
     this.squeeze = 0;      // 噴き出す瞬間：管が、きゅっと細くなる
     this.jet = 0;          // 口から立つ白い筋
+    this.jetBig = false;   // どぴゅっ：筋が太く、高い（2026-12-12）
+    this.rings = [];       // 口ではじける輪（2026-12-12）
+    this.drips = [];       // 管の外を伝って垂れる雫（2026-12-12）
     this.tube = null;      // いま描いた管の場所（描く座標）
   }
 
@@ -72,15 +75,21 @@ export class DensityGauge {
   spurt(amount, big) {
     const D = this.B.expDensity;
     const k = Math.min(1, amount / Math.max(1, D.layer * 0.5));
-    const n = Math.round((big ? 16 : 6) + 10 * k);
+    const n = Math.round((big ? 30 : 12) + 16 * k);   // 2026-12-12：多く
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + 0.35 + (Math.random() - 0.35) * (big ? 1.3 : 0.9);   // 少し右（画面の内側）へ
       const v = (big ? 220 : 150) + Math.random() * (big ? 160 : 110) * (0.6 + k);
-      this.spurts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -Math.random() * 0.06, life: 0.55 + Math.random() * 0.35, s: (big ? 3.5 : 2.6) + Math.random() * 2.2, pink: Math.random() < 0.45 });
+      this.spurts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -Math.random() * 0.08, life: 0.6 + Math.random() * 0.4, s: (big ? 4 : 2.8) + Math.random() * 2.6, pink: Math.random() < 0.45, heart: Math.random() < 0.12 });
     }
-    if (this.spurts.length > 90) this.spurts.splice(0, this.spurts.length - 90);
+    if (this.spurts.length > 140) this.spurts.splice(0, this.spurts.length - 140);
     this.squeeze = 1;
     this.jet = 1;
+    this.jetBig = big;
+    this.rings.push({ t: 0, big });
+    if (this.rings.length > 4) this.rings.shift();
+    const nd = big ? 3 : 1 + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < nd; i++) this.drips.push({ side: Math.random() < 0.5 ? -1 : 1, y: 0, v: 0, t: -i * 0.12, life: 1.6 + Math.random() * 0.6, s: 2.5 + Math.random() * 2 });
+    if (this.drips.length > 8) this.drips.splice(0, this.drips.length - 8);
     this.pops.push({ text: big ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡', t: 0, color: big ? '#ffffff' : '#ffd6ec', spurt: true, big });
   }
 
@@ -107,7 +116,11 @@ export class DensityGauge {
       this.spurtCd = big ? 0.5 : 0.32;
     }
     this.squeeze = Math.max(0, this.squeeze - dt * 4);
-    this.jet = Math.max(0, this.jet - dt * 5);
+    this.jet = Math.max(0, this.jet - dt * (this.jetBig ? 3 : 4.2));
+    for (const r of this.rings) r.t += dt;
+    this.rings = this.rings.filter((r) => r.t < 0.45);
+    for (const d of this.drips) { d.t += dt; if (d.t > 0) { d.v = Math.min(60, d.v + 90 * dt); d.y += d.v * dt; } }
+    this.drips = this.drips.filter((d) => d.t < d.life);
     for (const p of this.spurts) {
       p.t += dt;
       if (p.t < 0) continue;
@@ -294,19 +307,47 @@ export class DensityGauge {
       const ox = tx + tubeW / 2;
       const oy = ty + 1;
       if (this.jet > 0.02) {
-        g.globalAlpha = this.jet;
-        const jg = g.createLinearGradient(ox, oy, ox + 10, oy - 46);
-        jg.addColorStop(0, '#ffffff');
-        jg.addColorStop(1, 'rgba(255, 214, 236, 0)');
-        g.strokeStyle = jg;
-        g.lineWidth = 4;
+        // 2026-12-12：太い筋が 3 本（どぴゅっは 4 本・高く）
+        const H = this.jetBig ? 92 : 62;
+        const strands = this.jetBig ? [[0, 7], [9, 4], [-7, 3.5], [16, 2.5]] : [[0, 5], [8, 3], [-6, 2.5]];
         g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(ox, oy);
-        g.quadraticCurveTo(ox + 4, oy - 26, ox + 12, oy - 46 * (0.6 + 0.4 * this.jet));
-        g.stroke();
+        for (const [bend, w] of strands) {
+          g.globalAlpha = this.jet * (w >= 5 ? 1 : 0.75);
+          const jg = g.createLinearGradient(ox, oy, ox + bend, oy - H);
+          jg.addColorStop(0, '#ffffff');
+          jg.addColorStop(0.6, 'rgba(255, 230, 244, 0.85)');
+          jg.addColorStop(1, 'rgba(255, 196, 225, 0)');
+          g.strokeStyle = jg;
+          g.lineWidth = w * (0.6 + 0.4 * this.jet);
+          g.beginPath();
+          g.moveTo(ox, oy);
+          g.quadraticCurveTo(ox + bend * 0.3 + 4, oy - H * 0.55, ox + bend + 12, oy - H * (0.55 + 0.45 * this.jet));
+          g.stroke();
+        }
         g.globalAlpha = 1;
       }
+      for (const r of this.rings) {   // 口ではじける輪
+        const u = r.t / 0.45;
+        g.globalAlpha = 0.85 * (1 - u);
+        g.strokeStyle = r.big ? '#ffffff' : '#ffd6ec';
+        g.lineWidth = (r.big ? 3.5 : 2.5) * (1 - u) + 0.8;
+        g.beginPath();
+        g.ellipse(ox, oy, (r.big ? 26 : 18) * (0.35 + u), (r.big ? 9 : 6) * (0.35 + u), 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      for (const d of this.drips) {   // 管の外を伝って、とろりと垂れる
+        if (d.t < 0) continue;
+        const u = d.t / d.life;
+        g.globalAlpha = Math.max(0, 0.9 * (1 - u * u));
+        g.fillStyle = '#fff4fa';
+        const dx = ox + d.side * (tubeW / 2 + 1);
+        const dy = oy + 2 + Math.min(tubeH - 6, d.y);
+        g.beginPath();
+        g.ellipse(dx, dy, d.s * 0.8, d.s * 1.4, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillRect(dx - d.s * 0.35, oy + 2, d.s * 0.7, Math.max(0, dy - oy - 2));   // 伝ってきた筋
+      }
+      g.globalAlpha = 1;
       for (const p of this.spurts) {
         if (p.t < 0) continue;
         const u = p.t / p.life;
@@ -314,6 +355,7 @@ export class DensityGauge {
         g.fillStyle = p.pink ? '#ffc4e1' : '#fffaf6';
         const sp = Math.hypot(p.vx, p.vy);
         const ang = Math.atan2(p.vy, p.vx);
+        if (p.heart) { heart(g, ox + p.x, oy + p.y, p.s * 2.2); continue; }
         g.save();
         g.translate(ox + p.x, oy + p.y);
         g.rotate(ang);
@@ -354,7 +396,7 @@ export class DensityGauge {
       g.globalAlpha = Math.max(0, 1 - p.t / 1.2);
       if (p.spurt) {   // ぴゅっ：管の口の右上
         g.save();
-        g.font = `900 ${p.big ? 20 : 15}px ${font}`;
+        g.font = `900 ${p.big ? 26 : 18}px ${font}`;
         const px = tx + tubeW + 10 + p.t * 12;   // 管の口の右（名前に重ならないように）
         const py = ty + 14 - p.t * 18;
         g.strokeText(p.text, px, py);

@@ -474,9 +474,11 @@ export const bindPulseMethods = {
     this.eco.wearGear([b]);   // その部位の装備が溶かされていく
     const expMul = SKILL_DEFS[b.skillId]?.bindExpMul ?? 1;
     this.drainSoft = P.soft ?? null;
+    const lv0 = hs.level;
     const res = SB ? { units: 0, lost: 0 } : this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));   // こぼれ拘束は、経験値を吸わない（床にこぼれる）
     this.drainSoft = null;
     if (res.units > 0) this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
+    if (res.lost > 0 && !P.minor) this.levelSuckFx?.(u, lv0, res.lost, { attr: b.attr, throttle: true });   // レベルを直接吸われる（2026-12-12。まとめて）
     if (!this.bound) return;   // 経験値を吸い尽くされて倒れた（拘束は終わっている）
     if (!P.minor) this.pulseAbilityDrain?.(b);   // 2026-12-11：経験値といっしょに、耐性とスキルウェブも（combatHarvest.js）
     this.bindCondGain(u, b.skillId, B.conditioning.bindGainPerSec * durationSec * (ct?.condMul ?? 1));

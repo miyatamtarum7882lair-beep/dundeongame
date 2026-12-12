@@ -96,7 +96,8 @@ function setup() {
     WEB_SLOTS.push(...moved);
     const w = buildWebWorld();
     const ok = (v) => Number.isFinite(v);
-    assert.ok(w.places.length === saved.length, '席の数は同じ');
+    const { worldSlots } = await import('../src/battle/webWorldLayout.js');
+    assert.ok(w.places.length === worldSlots().length && worldSlots().length > saved.length, '席の数は同じ（系統の席＋系統の外の区画）');
     for (const pl of w.places) {
       assert.ok(ok(pl.x) && ok(pl.y), `位置：${pl.seed}`);
       assert.ok(pl.x >= w.bounds.minX && pl.x <= w.bounds.maxX && pl.y >= w.bounds.minY && pl.y <= w.bounds.maxY, `範囲の中：${pl.seed}`);

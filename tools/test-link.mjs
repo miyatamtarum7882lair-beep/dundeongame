@@ -117,8 +117,20 @@ function room() {
   assert.equal(junctionOpen(p, pin, B), true);
   // 2026-12-05：まだいない席（最終ボス）は、桃色の聖女で埋まった。空き席との接点は、もう無い
   assert.ok(!WEB_WORLD.junctions.some((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes(null)), '空き席との接点は無い');
-  const both = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes('kissDevil') && [j.a.id, j.b.id].includes('pinkBreathImp'));
+  // 2026-12-12：並びが変わっても通るように、まだ開いていない子どうしの、同じ系統の接点を選ぶ
+  const both = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && ![j.a.id, j.b.id].includes('thiefChan') && ![j.a.id, j.b.id].includes('kissDevil'));
+  assert.ok(both, '同じ系統の接点がある');
   assert.equal(junctionOpen(p, both, B), false, 'いる子どうしの接点は、2 人とも要る');
+  ready(p, both.a.id);
+  assert.equal(junctionOpen(p, both, B), false, '片方だけでは開かない');
+  ready(p, both.b.id);
+  assert.equal(junctionOpen(p, both, B), true);
+  // 系統の外の区画（2026-12-12）：堕ちた仲間・エロ仲間は、結びを作らない。召喚の子は作れる
+  const { WEB_GROUPS } = await import('../src/battle/webWorldLayout.js');
+  const allyIds = [...WEB_GROUPS.fallenAlly.members, ...WEB_GROUPS.lewdAlly.members];
+  assert.ok(!WEB_WORLD.junctions.some((j) => allyIds.includes(j.a.id) || allyIds.includes(j.b.id)), '仲間とは結ばない');
+  assert.ok(!WEB_WORLD.knots.some((k) => k.ids.some((id) => allyIds.includes(id))), '仲間とは三つ結びにならない');
+  for (const id of [...allyIds, ...WEB_GROUPS.summon.members]) assert.ok(WEB_WORLD.places.some((s) => s.id === id), `全体図に席：${id}`);
 }
 
 console.log('link: ok');

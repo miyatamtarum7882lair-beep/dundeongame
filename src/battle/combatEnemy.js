@@ -948,6 +948,7 @@ export const enemyMethods = {
     if (nums.expRate && per.exp > 0 && !spillSk) {   // こぼれ技は、経験値を直接吸わない（床にこぼれる）
       this.drainAttr = pl.attr;   // 吸っている部位（音を変える・部位の弱さ）
       this.hitPl = pl;            // 誘いを受けた・必殺技か（場面の弱さ）
+      pl.lvBeforeHit = hs.level;  // レベルを吸われる演出（2026-12-12。combatLevelSuck.js）
       const r = this.drainHeroExp(nums.expRate * pl.mpMul * per.exp * guard * scale * lvMul(e.level, B), { focus: expFocusOf(nums) });
       this.drainAttr = null;
       this.hitPl = null;
@@ -992,6 +993,7 @@ export const enemyMethods = {
     if (count > 1) this.multiHitDebuff?.(e, pl, index, count);   // 多段の技：当たりの途中でも、一時状態（2026-12-01。combatSkillKind.js）   // 多段のこぼれ技：当たるたびに、こぼれる（2026-11-29。combatSpill.js）
     if (index === count - 1) this.spillByStrike?.(e, skillId);   // 脚・お尻で押しつぶす子：最後の拍で、経験値をまき散らす（combatSpill.js）
     // 経験値が漏れ出る音（くちゅくちゅ、ぴゅっぴゅ）。拍が細かい技は 1 拍おき。多く漏れるほど、太く多く
+    if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) this.levelSuckFx?.(e, pl.lvBeforeHit ?? hs.level, expLost, { attr: pl.attr });   // レベルを直接吸われる（2026-12-12）
     if (expLost > 0 && (count <= 6 || index % 2 === 0 || index === count - 1)) {
       const need = Math.max(1, expNeededAt(hs.level, B));
       const k = Math.min(1, 0.25 + 0.75 * Math.sqrt(expLost / need));

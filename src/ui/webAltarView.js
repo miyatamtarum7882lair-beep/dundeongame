@@ -1,10 +1,10 @@
 // File: src/ui/webAltarView.js
 // 拠点の「織り直しの祭壇」の画面（battle/webTrade.js）。雪辱ポイントで：
 //   左：永続デバフ「◯◯に弱い」を消す（7% ずつ）
-//   右：敵を選んで、ゾーンごとに「最後のノードを消す（払う）」「次のノードを開く（少しもらう・消せなくなる）」。下に、その子のウェブ
+//   右：上に全体図（2026-12-12：はじめは 1 層目＝子の顔と種族どうしのノード。広げると 2 層目＝ウェブ）。図の子を押して選ぶと、
+//       下に、ゾーンごとの「最後のノードを消す（払う）」「次のノードを開く（少しもらう・消せなくなる）」
 import { el, card } from './uiKit.js';
-import { ENEMIES } from '../data/enemies.js';
-import { themeOf } from '../data/enemyThemes.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
 import { listWeaknesses } from '../battle/weakness.js';
@@ -12,11 +12,11 @@ import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, era
 import { socketsOf, socketReclaim, socketReclaimCost, socketDesc } from '../battle/girlSockets.js';
 import { listMarks } from '../battle/defeatMarks.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
-import { createWebViewer } from './webWorld.js';
+import { createWebViewer, placeName, sectorOf } from './webWorld.js';
 
 export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = () => {} }) {
   const p = save.persistent;
-  let selected = ENEMIES[0]?.id ?? null;
+  let selected = null;   // 選んだ席（全体図の place）
   let message = '';
   let viewer = null;
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: 'rgba(12,8,18,0.97)', color: '#fff', fontSize: '14px' });
@@ -27,8 +27,17 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   closeBtn.addEventListener('click', () => { close(); onClose?.(); });
   top.append(el('div', '織り直しの祭壇', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, msg, el('div', '', { flex: '1' }), closeBtn);
   root.append(top);
-  const body = el('div', '', { flex: '1', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(260px, 360px) 1fr', gap: '16px', padding: '14px 16px', alignItems: 'start' });
+  const body = el('div', '', { flex: '1', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gap: '16px', padding: '14px 16px', alignItems: 'start' });
   root.append(body);
+  const leftBox = el('div', '');
+  const right = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px' });
+  body.append(leftBox, right);
+  // 全体図（作るのは 1 回だけ。選び直しても、カメラはそのまま）
+  const area = el('div', '', { position: 'relative', height: '62vh', minHeight: '360px', borderRadius: '12px', border: '1px solid #ffffff1a' });
+  const tools = el('div', '', { position: 'absolute', right: '8px', top: '44px', display: 'flex', gap: '6px', zIndex: '3' });
+  const hint = el('div', '縮めると顔と種族どうしのノード、広げるとウェブ。子を押すと選ぶ', { position: 'absolute', left: '10px', bottom: '8px', fontSize: '11px', color: '#9c8aa3', zIndex: '3', pointerEvents: 'none' });
+  const zc = el('div', '');
+  right.append(area, zc);
 
   const btn = (label, fn, { disabled = false, color = '#ff6fb5' } = {}) => {
     const b = el('button', label, { padding: '5px 10px', borderRadius: '9px', border: `1px solid ${disabled ? '#4a3d52' : color}`, background: disabled ? '#1e1824' : `${color}26`, color: disabled ? '#6f6178' : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', font: 'inherit', fontSize: '12px' });
@@ -45,9 +54,8 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   function render() {
     rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
     msg.textContent = message;
-    viewer?.destroy();
-    viewer = null;
-    body.replaceChildren();
+    leftBox.replaceChildren();
+    zc.replaceChildren();
     // ---- 左：永続デバフ ----
     const left = card('永続デバフを消す');
     left.append(el('div', `「◯◯に弱い」を ${B.weakness.step}% ずつ消す（${eraseWeakCost(B)} ポイント）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
@@ -73,21 +81,17 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         left.append(row);
       }
     }
-    body.append(left);
-    // ---- 右：敵のウェブ ----
-    const right = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px' });
-    const pick = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
-    for (const e of ENEMIES) {
-      const th = themeOf(e.id);
-      const on = e.id === selected;
-      const b = el('button', `${e.name}（${webOpenCount(p, e.id, B)}/${WEB_NODE_TOTAL}）`, { padding: '5px 10px', borderRadius: '10px', border: `1px solid ${on ? th.main : '#4a3d52'}`, background: on ? `${th.main}33` : '#1e1824', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
-      b.addEventListener('click', () => { selected = e.id; message = ''; render(); });
-      pick.append(b);
-    }
-    right.append(pick);
-    const zc = card('敵のウェブを織り直す');
-    zc.append(el('div', `消す：いちばん後に開いたノードから 1 つずつ（払う。後ろほど高い）　開く：その子が強くなるかわりに、雪辱ポイント +${B.webTrade.sellGain}（自分で開いたノードも、あとで消せる）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px', lineHeight: '1.5' }));
-    if (selected) {
+    leftBox.append(left);
+    // ---- 右：選んだ子のウェブを織り直す ----
+    const id = selected?.id ?? null;
+    const kind = selected?.kind ?? 'girl';
+    const zcard = card(id ? `${placeName(selected)}（${sectorOf(selected.lineage).name}）のウェブを織り直す${kind === 'girl' && ENEMIES_BY_ID[id] ? `　${webOpenCount(p, id, B)} / ${WEB_NODE_TOTAL}` : ''}` : '敵のウェブを織り直す');
+    const zcAppend = (...xs) => zcard.append(...xs);
+    if (!id) zcAppend(el('div', '上の全体図で、子を押して選ぶ', { color: '#9c8aa3', fontSize: '13px' }));
+    else if (kind !== 'girl' || !ENEMIES_BY_ID[id]) zcAppend(el('div', kind === 'fallenAlly' ? '堕ちた仲間のウェブは、サキュバスに献上するたびに伸びる。祭壇では織り直せない' : 'エロ仲間のウェブは、誘惑に乗るたびに伸びる。祭壇では織り直せない', { color: '#cbbbd0', fontSize: '12px' }));
+    if (id && kind === 'girl' && ENEMIES_BY_ID[id]) zcAppend(el('div', `消す：いちばん後に開いたノードから 1 つずつ（払う。後ろほど高い）　開く：その子が強くなるかわりに、雪辱ポイント +${B.webTrade.sellGain}（自分で開いたノードも、あとで消せる）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px', lineHeight: '1.5' }));
+    if (id && kind === 'girl' && ENEMIES_BY_ID[id]) {
+      const selected = id;   // 下の処理は、子の ID で
       for (const zone of BRANCH_IDS) {
         const z = zoneState(p, selected, zone, B);
         const cost = eraseNodeCost(p, selected, zone, B);
@@ -104,7 +108,7 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
           const se = webOpenSe(res, z.opened, z.total);
           after(res, `「${z.next}」を開いて、雪辱ポイント +${res.gain ?? 0}${res.complete ? '（中央まで開いた）' : ''}`, se);
         }, { disabled: z.opened >= z.total, color: '#ff4fa3' }));
-        zc.append(row);
+        zcAppend(row);
       }
       // 一周分消す（2026-11-29）：いまの周のノードを、3 つのゾーンともまとめて
       const plan = eraseLapPlan(p, selected, B);
@@ -112,7 +116,7 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#9fe3ff14', border: '1px solid #9fe3ff44', flexWrap: 'wrap' });
         row.append(el('div', plan.n ? `一周分消す：${plan.lap} 周目のノード ${plan.n} 個を、3 つのゾーンともまとめて（1 つずつ消すより ${Math.round((1 - (B.webTrade.lapEraseMul ?? 1)) * 100)}% 安い）` : '一周分消す：消せるノードが無い', { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9c4e0' }));
         row.append(btn(`一周分消す（${plan.cost}）`, () => after(eraseWebLap(p, selected, B), `${plan.lap} 周目のノード ${plan.n} 個を消した`), { disabled: !plan.n || (p.rp ?? 0) < plan.cost, color: '#9fe3ff' }));
-        zc.append(row);
+        zcAppend(row);
       }
       // 奪った力の枠（2026-11-29）：宿っている力を、取り返す
       socketsOf(p, selected).forEach((s, i) => {
@@ -121,15 +125,11 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#7ff0ff14', border: '1px solid #7ff0ff44', marginTop: '6px', flexWrap: 'wrap' });
         row.append(el('div', socketDesc(s, i), { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9f6ff' }));
         row.append(btn(`取り返す（${cost}）`, () => after(socketReclaim(p, selected, i, B), `奪われた「${s.name}」を取り返した`), { disabled: (p.rp ?? 0) < cost, color: '#7ff0ff' }));
-        zc.append(row);
+        zcAppend(row);
       });
     }
-    right.append(zc);
-    // その子のウェブ（全体図の切り抜き）
-    const area = el('div', '', { position: 'relative', height: '440px', borderRadius: '12px', border: '1px solid #ffffff1a' });
-    right.append(area);
-    body.append(right);
-    if (selected) requestAnimationFrame(() => { viewer = createWebViewer({ save, B, container: area, focusId: selected, zoom: 0.5 }); });
+    zc.append(zcard);
+    viewer?.refresh();
   }
 
   const onKey = (ev) => {
@@ -145,6 +145,21 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   }
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
+  viewer = createWebViewer({
+    save, B, container: area, selectedId: null,
+    onOpenGirl: (_id, place) => { selected = place; message = ''; viewer.setSelected(place.id); render(); }
+  });
+  viewer.setClickHint('押すと選ぶ');
+  const tbtn = (label, fn) => {
+    const b = el('button', label, { padding: '4px 10px', borderRadius: '9px', border: '1px solid #6b5a75', background: '#2a2030dd', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
+    b.addEventListener('click', fn);
+    tools.append(b);
+  };
+  tbtn('＋', () => viewer.zoomBy(1.3));
+  tbtn('－', () => viewer.zoomBy(1 / 1.3));
+  tbtn('全体', () => viewer.fitAll());
+  tbtn('選んだ子に寄る', () => { if (selected?.id) viewer.flyFocus(selected.id, 0.42); });
+  area.append(tools, hint);
   render();
   return { close };
 }

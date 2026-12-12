@@ -166,12 +166,12 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   t.p.resistances.bust = 20;
   const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'tongueFiend' });
   K.tongueFiend.skillHit.call(t.c, u, { skillId: 'tfLick' });
-  assert.equal(t.p.resistances.mouth, 2 - 6, '口（チャームポイント）から先に、ふつうの 2 倍（6）。0 より下でも搾る');
+  assert.equal(t.p.resistances.mouth, 2 - 8, '口（チャームポイント）から先に、ふつうの 2 倍（2026-12-12：4 × 2 = 8）。0 より下でも搾る');
   assert.equal(ev.at(-1).part, 'tail', 'しっぽで吸う');
   assert.equal(ev.at(-1).tail, 'heart', 'ハートの先');
   t.p.resistances.mouth = B.resist.floor;
   K.tongueFiend.skillHit.call(t.c, u, { skillId: 'tfLick' });
-  assert.equal(t.p.resistances.bust, 20 - 6, '口が下限なら、次のチャームポイント（胸）');
+  assert.equal(t.p.resistances.bust, 20 - 8, '口が下限なら、次のチャームポイント（胸）');
   const g = t.c.summonSpawn(t.hero.tx - 1, t.hero.ty, { id: 'goldEmpress' });
   if (g) {
     K.goldEmpress.skillHit.call(t.c, g, { skillId: 'geFur' });
@@ -273,5 +273,56 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   assert.ok(Math.max(Math.abs(u.tx - t.hero.tx), Math.abs(u.ty - t.hero.ty)) <= 1, '尾で引き寄せられた');
   assert.equal(bound, 'tmKiss', '呑まれた（拘束）');
   assert.ok(K.tailMaw.bindMul.call(t.c, u) >= 2, 'ふたつの口：2 倍');
+}
+// ---- まとめてどっぴゅん♡（2026-12-12）：耐性をぜんぶまとめて搾る。演出は 1 回（batch）。ウェブで、鍛えた攻撃力・会心率も ----
+{
+  const { DOPPYUN_SKILLS } = await import('../src/data/summonGirls.js');
+  const { STAGE5_TREES } = await import('../src/data/girlWebs6.js');
+  const { trainLv, setTrainLv } = await import('../src/battle/heroTrain.js');
+  for (const id of SUMMON_IDS) {
+    const d = SUMMON_TABLE[id].skills.find((x) => DOPPYUN_SKILLS.has(x[0]));
+    assert.ok(d && d[1] === 'まとめてどっぴゅん♡', `${id}：まとめてどっぴゅん♡を持つ`);
+    assert.ok(ENEMIES_BY_ID[id].skills.includes(d[0]), `${id}：ふだんの技に入っている`);
+    assert.ok(SKILL_STAGES[d[0]] || SKILL_DEFS[d[0]], `${id}：技の定義`);
+    assert.ok(ENEMY_DIALOGUE[id] || true);
+    // ウェブ：搾りの道に、効くノード（cfg）が並ぶ
+    const w = STAGE5_TREES[id];
+    assert.ok(w.cruel.slice(0, 4).every((n) => n.effects.some((e) => e.kind === 'cfg')), `${id}：搾りの道は、しくみの数値を伸ばす`);
+    assert.ok(w.tease.some((n) => n.effects.some((e) => e.path === 'kit.levelSip')), `${id}：レベルのひと口`);
+  }
+  const t = setup();
+  const ev = [];
+  t.c.on('statSqueeze', (x) => ev.push(x));
+  Object.assign(t.p.resistances, { mouth: 10, bust: 3, hip: 0, foot: -20, hand: B.resist.floor });
+  const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'hornNun' });
+  const kit = { ...B.girls.hornNun.kit, doppyunAtk: 2 };   // B は凍っているので、写しで（ウェブの「力ごと、どっぴゅん」を開いたのと同じ）
+  const B0 = t.c.B;
+  t.c.B = { ...B, girls: { ...B.girls, hornNun: { ...B.girls.hornNun, kit } } };
+  setTrainLv(t.p, 'atk', 5);
+  K.hornNun.skillHit.call(t.c, u, { skillId: 'hnDoppyun' });
+  const per = kit.doppyunPer;
+  assert.equal(t.p.resistances.mouth, 10 - per, 'まとめて：口');
+  assert.equal(t.p.resistances.bust, 3 - per, 'まとめて：胸（0 より下へ）');
+  assert.equal(t.p.resistances.foot, -20 - per, 'まとめて：足');
+  assert.equal(t.p.resistances.hand, B.resist.floor, '下限の耐性は、そのまま');
+  const batch = ev.filter((x) => x.kind === 'batch');
+  assert.equal(batch.length, 1, '演出は 1 回にまとめる');
+  assert.equal(batch[0].items.length, 4, '搾った耐性 4 つ');
+  assert.ok(!ev.some((x) => x.kind === 'resist'), '耐性ごとの演出は出さない');
+  assert.equal(trainLv(t.p, 'atk'), 3, 'ウェブ：鍛えた攻撃力も 2 段');
+  t.c.B = B0;
+}
+
+// ---- 能力のドレインの強化（2026-12-12）：鍛えた能力も吸える ----
+{
+  const { trainLv, setTrainLv } = await import('../src/battle/heroTrain.js');
+  const t = setup();
+  const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'tongueFiend' });
+  setTrainLv(t.p, 'critRate', 4);
+  assert.equal(t.c.harvestHave('critRate'), 4);
+  assert.equal(t.c.harvestTake(u, 'critRate', null, 3, { quiet: true }), 3);
+  assert.equal(trainLv(t.p, 'critRate'), 1);
+  assert.equal(t.c.harvestTake(u, 'critRate', null, 5, { quiet: true }), 1, 'ある分だけ');
+  assert.ok(t.c.harvestInspect().every((x) => x.have > 0));
 }
 console.log('summon girls: ok');

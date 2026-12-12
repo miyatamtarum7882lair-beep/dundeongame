@@ -9,6 +9,8 @@
 //   続けて来たときは、同じ能力ならまとめて（搾る回数が増える）、ちがう能力なら順番に
 //   しっぽ（2026-12-12。召喚の子のうち、しっぽのある子）：横から伸びてきたしっぽの先が、ゲージの上に吸いついて、ちゅうちゅう吸い上げる。
 //     吸うたびに、しっぽが脈打って膨らみ、吸った色がしっぽを伝って子の方（右）へ流れていく。先の形は tail：heart・devil・cat・wolf・maw
+//   まとめて（2026-12-12。召喚の子の「まとめてどっぴゅん♡」）：耐性のゲージをぜんぶ取り出して束ね、その子のチャームポイントで束ごと搾る。
+//     搾るたびに、どのゲージの先からも、いっせいに噴き出す。最後の 1 回で「まとめてどっぴゅん♡」
 import { ATTRS } from '../data/enemies.js';
 import { drawResistGauge, resistText, resistTextColor } from './heroStatsHud.js';
 
@@ -44,12 +46,15 @@ export class StatSqueezeFx {
     this.job = null;
     this.drops = [];
     this.texts = [];
+    this.jets = [];     // ぴゅっの筋（2026-12-12：太く・何本も）
+    this.splats = [];   // 噴き出した口の、はじける輪
   }
 
   /**
    * kind：'resist'（attr・before・after）／'atk'（attr：搾る部位・before・after は倍率 0〜1）。by：その子（名前・色）
    */
-  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8', tail = null }) {
+  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8', tail = null, items = null, pulses = 3 }) {
+    if (kind === 'batch') { this.pushBatch({ items, part, by, color, tail, pulses }); return; }
     const key = kind === 'atk' ? 'atk' : `resist.${attr}`;
     const same = [this.job, ...this.queue].find((j) => j && j.key === key && j.phase !== 'back');
     if (same) {   // 同じ能力：まとめて、搾る回数を増やす
@@ -62,13 +67,29 @@ export class StatSqueezeFx {
     if (this.queue.length > 4) this.queue.shift();
   }
 
+  /** まとめて：items [{ attr, before, after }]（耐性）。束ねて、pulses 回まとめて搾る（いま搾っているものより先に） */
+  pushBatch({ items, part, by, color, tail, pulses }) {
+    const list = (items ?? []).filter((it) => it && ATTRS[it.attr]);
+    if (!list.length) return;
+    const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
+    const n = Math.max(1, Math.min(MAX_PULSES, pulses));
+    const gap = 10 * SCALE * 0.8 + 20;
+    const subs = list.map((it, i) => ({
+      key: `resist.${it.attr}`, kind: 'resist', attr: it.attr, part: p, before: it.before, after: it.after, pulses: n, done: 0, t: 0, sucks: [],
+      inject: it.before <= 0, color, by, toCx: STAGE.x + 40 + (i - (list.length - 1) / 2) * gap, wMul: 0.8, quietText: true
+    }));
+    this.queue.unshift({ key: 'batch', kind: 'batch', part: p, tail: p === 'tail' ? tail : null, sucks: [], subs, by, color, pulses: n, t: 0, done: 0, inject: false });
+    if (this.queue.length > 4) this.queue.pop();
+  }
+
   /** いま取り出しているゲージ（HUD の空き） */
   outKeys() {
+    if (this.job?.kind === 'batch') return new Set(this.job.subs.map((x) => x.key));
     return new Set(this.job ? [this.job.key] : []);
   }
 
   active() {
-    return Boolean(this.job || this.queue.length || this.drops.length || this.texts.length);
+    return Boolean(this.job || this.queue.length || this.drops.length || this.texts.length || this.jets.length || this.splats.length);
   }
 
   update(dt) {
@@ -94,6 +115,10 @@ export class StatSqueezeFx {
       d.life -= dt;
     }
     this.drops = this.drops.filter((d) => d.life > 0);
+    for (const q of this.jets) q.age += dt;
+    this.jets = this.jets.filter((q) => q.age < q.life);
+    for (const q of this.splats) q.age += dt;
+    this.splats = this.splats.filter((q) => q.age < q.life);
     for (const t of this.texts) t.life -= dt;
     this.texts = this.texts.filter((t) => t.life > 0);
   }
@@ -105,8 +130,23 @@ export class StatSqueezeFx {
   }
 
   onPulse(j) {
-    const [press, spurt] = SE[j.part] ?? SE.bust;
-    this.playSE(j.done === 1 ? press : spurt);
+    if (j.kind === 'batch') {
+      const [press, spurt] = SE[j.part] ?? SE.bust;
+      this.playSE(j.done === 1 ? press : spurt);
+      if (j.done >= j.pulses) this.playSE('climaxDrainMilk');
+      for (const sub of j.subs) { sub.done = j.done; this.onPulse(sub); }
+      const last = j.done >= j.pulses;
+      const G = this.gaugeAt(j.subs[0], 1);
+      if (j.part === 'tail') j.sucks.push({ age: 0 });
+      this.texts.push({ x: last ? STAGE.x - 90 : STAGE.x + 150, y: last ? G.top - 120 : G.top + 30 + 34 * (j.done % 3), text: last ? 'まとめて、どっぴゅん♡' : j.done === 1 ? 'ぎゅうっ……♡' : 'ぴゅっ、ぴゅるっ♡', color: last ? '#ffffff' : '#ffd6ec', life: last ? 1.6 : 1.0, max: last ? 1.6 : 1.0, size: last ? 30 : 20 });
+      if (last) {
+        const total = j.subs.reduce((n, x) => n + Math.max(0, x.before - x.after), 0);
+        this.texts.push({ x: STAGE.x - 40, y: G.top + G.h + 46, text: `耐性 ぜんぶで −${Math.round(total)}`, color: '#ff6fa8', life: 1.6, max: 1.6, size: 20 });
+      }
+      return;
+    }
+    const [press, spurt] = j.quietText ? [null, null] : SE[j.part] ?? SE.bust;
+    if (press) this.playSE(j.done === 1 ? press : spurt);
     const g = this.gaugeAt(j, 1);
     const tip = { x: g.cx, y: g.top };
     const per = Math.abs(j.after - j.before) / j.pulses;
@@ -114,34 +154,42 @@ export class StatSqueezeFx {
     if (j.inject) {
       // 0 以下：もう出ない。上から、桃色の弱さを注がれる
       for (let i = 0; i < 6; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 10, y: tip.y - 60 - Math.random() * 20, vx: (Math.random() - 0.5) * 20, vy: 120 + Math.random() * 80, g: 600, life: 0.45, r: 3 + Math.random() * 2, color: '#ff4f9a', heart: i % 3 === 0 });
-      this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 0.9, max: 0.9 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 0.9, max: 0.9 });
       return;
     }
     // しっぽ：吸った色が、しっぽを伝って流れていく（しっぽが脈打つ）
     if (j.part === 'tail') {
       j.sucks.push({ age: 0 });
-      this.texts.push({ x: g.cx + 44, y: g.top + 10 + 22 * (this.texts.length % 3), text: `ちゅうっ♡ −${amt}`, color: '#ffd6ec', life: 0.9, max: 0.9 });
-      for (let i = 0; i < 5; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
+      const last = j.done >= j.pulses;
+      if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last ? 'じゅるるっ♡' : 'ちゅうっ♡'} −${amt}`, color: '#ffd6ec', life: 1.0, max: 1.0, size: last ? 22 : 18 });
+      this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.35, r: 26, color: '#ff9fd0' });
+      for (let i = 0; i < 12; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
       return;
     }
     // ぴゅっ：ゲージの上から噴き出す（口は、くちびるへ吸い上げられる）
     const up = j.part === 'mouth';
     const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
-    for (let i = 0; i < 9; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 0.5 : 1.3);
-      const s = up ? 160 + Math.random() * 80 : 260 + Math.random() * 220;
-      this.drops.push({ x: tip.x, y: tip.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: up ? -200 : 900, life: up ? 0.35 : 0.8, r: 2.5 + Math.random() * 2.5, color: i % 4 === 0 ? '#ffffff' : col, heart: i === 0 });
+    const last = j.done >= j.pulses;   // 最後の 1 回：どぴゅっ（いちばん多く・高く）
+    const k = last ? 1.5 : 1;
+    const n = Math.round((up ? 14 : 20) * k);
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 0.5 : 1.4);
+      const s = (up ? 170 + Math.random() * 90 : 300 + Math.random() * 260) * (last ? 1.2 : 1);
+      this.drops.push({ x: tip.x + (Math.random() - 0.5) * 6, y: tip.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: up ? -200 : 900, life: up ? 0.38 : 0.85 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 6 === 0, streak: !up });
     }
-    this.texts.push({ x: g.cx + 44, y: g.top + 10 + 22 * (this.texts.length % 3), text: `ぴゅっ♡ −${amt}`, color: '#ffd6ec', life: 0.9, max: 0.9 });
+    // 太い筋が、何本も噴き上がる
+    for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: (up ? 3 : 5) * k - i * 0.8, color: i === 0 ? '#ffffff' : col, up });
+    this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
+    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.0, max: 1.0, size: last ? 24 : 19 });
   }
 
   /** ゲージの位置（k：取り出しの進み 0〜1） */
   gaugeAt(j, k) {
     const s = j.slot;
     const from = s ? { cx: s.cx, top: s.top, w: s.w, h: s.h } : { cx: STAGE.x, top: STAGE.y - 70, w: 10, h: 64 };
-    const W = 10 * SCALE;
+    const W = 10 * SCALE * (j.wMul ?? 1);
     const H = 64 * SCALE;
-    const to = { cx: STAGE.x, top: STAGE.y - H / 2, w: W, h: H };
+    const to = { cx: j.toCx ?? STAGE.x, top: STAGE.y - H / 2, w: W, h: H };
     const e = ease(k);
     return { cx: from.cx + (to.cx - from.cx) * e, top: from.top + (to.top - from.top) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
   }
@@ -152,7 +200,8 @@ export class StatSqueezeFx {
    */
   draw(g, slots) {
     const j = this.job;
-    if (j) {
+    if (j?.kind === 'batch') this.drawBatch(g, j, slots);
+    else if (j) {
       const s = j.kind === 'atk' ? slots?.atk && { cx: slots.atk.x + slots.atk.w - 14, top: slots.atk.y, w: 10, h: slots.atk.h } : slots?.resist?.[j.attr];
       if (s) j.slot = s;
       const squeezeEnd = OUT + j.pulses * PULSE;
@@ -214,15 +263,44 @@ export class StatSqueezeFx {
       }
       g.restore();
     }
-    // しずく
+    // ぴゅっの筋・はじける輪・しずく
     g.save();
+    g.lineCap = 'round';
+    for (const q of this.jets) {
+      if (q.age < 0) continue;
+      const u = clamp01(q.age / q.life);
+      const head = Math.min(1, u * 2.2);   // 先が伸びきってから、根もとが離れていく
+      const tail = Math.max(0, u * 1.6 - 0.6);
+      const pt = (s) => ({ x: q.x + q.bend * s * s, y: q.y - q.h * s * (q.up ? 1 : 1 - 0.25 * s) });
+      const a = pt(tail);
+      const b = pt(head);
+      const m = pt((tail + head) / 2);
+      g.globalAlpha = 0.9 * (1 - u * 0.6);
+      g.strokeStyle = q.color;
+      g.lineWidth = Math.max(1, q.w * (1 - u * 0.5));
+      g.beginPath();
+      g.moveTo(a.x, a.y);
+      g.quadraticCurveTo(m.x + q.bend * 0.2, m.y, b.x, b.y);
+      g.stroke();
+    }
+    for (const q of this.splats) {
+      const u = clamp01(q.age / q.life);
+      g.globalAlpha = 0.8 * (1 - u);
+      g.strokeStyle = q.color;
+      g.lineWidth = 3 * (1 - u) + 1;
+      g.beginPath();
+      g.ellipse(q.x, q.y, q.r * (0.3 + u), q.r * 0.4 * (0.3 + u), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
     for (const d of this.drops) {
       g.globalAlpha = clamp01(d.life * 3);
       g.fillStyle = d.color;
       if (d.heart) drawHeart(g, d.x, d.y, d.r * 2.2);
       else {
+        const sp = Math.hypot(d.vx, d.vy);
+        const st = d.streak ? 1 + Math.min(2.2, sp / 260) : 1.5;   // 勢いのある雫は、細長く
         g.beginPath();
-        g.ellipse(d.x, d.y, d.r, d.r * 1.5, Math.atan2(d.vy, d.vx) + Math.PI / 2, 0, Math.PI * 2);
+        g.ellipse(d.x, d.y, d.r, d.r * st, Math.atan2(d.vy, d.vx) + Math.PI / 2, 0, Math.PI * 2);
         g.fill();
       }
     }
@@ -233,11 +311,92 @@ export class StatSqueezeFx {
       const a = t.life / t.max;
       g.globalAlpha = clamp01(a * 2);
       const y = t.y - (1 - a) * 22;
+      g.font = `900 ${t.size ?? 16}px ${this.font}`;
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40,0,22,.9)';
       g.strokeText(t.text, t.x, y);
       g.fillStyle = t.color;
       g.fillText(t.text, t.x, y);
+    }
+    g.restore();
+  }
+
+  /** まとめて：束ねたゲージを、チャームポイントで束ごと搾る */
+  drawBatch(g, j, slots) {
+    const squeezeEnd = OUT + j.pulses * PULSE;
+    const k = j.t < OUT ? j.t / OUT : j.t < squeezeEnd ? 1 : 1 - (j.t - squeezeEnd) / BACK;
+    let press = 0;
+    if (j.phase === 'squeeze') {
+      const q = ((j.t - OUT) % PULSE) / PULSE;
+      press = q < 0.45 ? ease(q / 0.45) : 1 - ease((q - 0.45) / 0.55);
+    }
+    const show = clamp01(k * 1.6);
+    const mid = j.subs.reduce((n, x) => n + x.toCx, 0) / j.subs.length;
+    const Gs = j.subs.map((sub) => {
+      const sl = slots?.resist?.[sub.attr];
+      if (sl) sub.slot = sl;
+      const G = this.gaugeAt(sub, clamp01(k));
+      return { ...G, cx: G.cx + (mid - G.cx) * 0.22 * press };   // 束がぎゅっと寄る
+    });
+    g.save();
+    // HUD とつながる線
+    j.subs.forEach((sub, i) => {
+      if (!sub.slot || k <= 0.05) return;
+      g.globalAlpha = 0.3 * show;
+      g.strokeStyle = j.color;
+      g.setLineDash([4, 5]);
+      g.beginPath();
+      g.moveTo(sub.slot.cx, sub.slot.top + sub.slot.h / 2);
+      g.lineTo(Gs[i].cx, Gs[i].top + Gs[i].h / 2);
+      g.stroke();
+      g.setLineDash([]);
+    });
+    g.globalAlpha = 1;
+    const left = Math.min(...Gs.map((G) => G.cx - G.w / 2));
+    const right = Math.max(...Gs.map((G) => G.cx + G.w / 2));
+    const big = { cx: (left + right) / 2, top: Math.min(...Gs.map((G) => G.top)), w: right - left, h: Math.max(...Gs.map((G) => G.h)) };
+    if (show > 0.3) {
+      const gr = g.createRadialGradient(big.cx, big.top + big.h / 2, 10, big.cx, big.top + big.h / 2, big.h * 1.1);
+      gr.addColorStop(0, `${j.color}66`);
+      gr.addColorStop(1, `${j.color}00`);
+      g.fillStyle = gr;
+      g.globalAlpha = show;
+      g.fillRect(big.cx - big.h * 1.2, big.top - big.h * 0.6, big.h * 2.4, big.h * 2.2);
+      g.globalAlpha = 1;
+    }
+    // 束ねるリボン（ハート）
+    if (k > 0.6) {
+      g.globalAlpha = clamp01((k - 0.6) * 2.5);
+      g.strokeStyle = '#ff4f9a';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(big.cx - big.w / 2 - 6, big.top + big.h * 0.78);
+      g.lineTo(big.cx + big.w / 2 + 6, big.top + big.h * 0.78);
+      g.stroke();
+      g.fillStyle = '#ff4f9a';
+      drawHeart(g, big.cx, big.top + big.h * 0.78 + 2, 16);
+      g.globalAlpha = 1;
+    }
+    const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.12 * press : 0.3 * press;
+    j.subs.forEach((sub, i) => { sub.phase = j.phase; this.drawGauge(g, sub, Gs[i], pinch); });
+    const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
+    if (partK > 0) this.drawPart(g, j, big, press, partK);
+    if (j.phase === 'squeeze') {
+      g.font = `bold 16px ${this.font}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(40,0,22,.9)';
+      const t1 = `${j.by?.name ? `${j.by.name}に、` : ''}耐性を、まとめて`;
+      const y1 = big.top - 78;
+      g.strokeText(t1, big.cx, y1);
+      g.fillStyle = '#fff';
+      g.fillText(t1, big.cx, y1);
+      g.font = `bold 13px ${this.font}`;
+      const what = j.part === 'tail' ? 'しっぽで、束ごとちゅうちゅう吸われる' : '束ごと、搾り取られる';
+      g.strokeText(what, big.cx, y1 + 18);
+      g.fillStyle = '#ffd6ec';
+      g.fillText(what, big.cx, y1 + 18);
     }
     g.restore();
   }
