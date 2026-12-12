@@ -183,8 +183,10 @@ export const floorTrapMethods = {
       case 'charmTrap': status('charmed', 1); this.callNearest(T.shackleSteps); break;
       // ---- イベント ----
       case 'summonCircle': {
-        const cell = this.exp.hiddenSpawnCell?.(3, 7);
-        const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
+        // 2026-12-12：召喚の子（ボス級。combatSummon.js）を呼ぶ。出せないとき（階に 1 人・冒険で上限）は、いつもの子
+        const sg = this.summonByTrap?.();
+        const cell = sg ? null : this.exp.hiddenSpawnCell?.(3, 7);
+        const u = sg ?? (cell ? this.trapSpawn(cell.x, cell.y) : null);
         if (u) this.emit('log', 'girlNote', { text: `召喚陣で、${u.name}が呼ばれた……（居場所を知られている）` });
         break;
       }

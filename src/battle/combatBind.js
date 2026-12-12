@@ -112,6 +112,7 @@ export const bindMethods = {
       this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
     }
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
+    this.refBindStart?.(e, skillId);   // 慣れきった子・スイッチ・捕食中（2026-12-12。combatRefTricks.js）
     this.webCoreBindStart?.(e);   // 魔性の力：見物・貢がせ（2026-12-01）
     if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, BURST_MOCK.bind[Math.floor(Math.random() * BURST_MOCK.bind.length)]); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
@@ -295,7 +296,8 @@ export const bindMethods = {
     const condMul = this.conditions.mult('escapeNeed') * this.conditions.boost(first.unit.speciesId, 'escape')
       * (bound.formation?.escape ?? 1)
       * (bound.temptEscapeMul ?? 1)   // 誘惑に乗って拘束に入った
-      * (bound.styleEscapeMul ?? 1);  // 戦い方（どっしり・飛びつき・追いすがり）
+      * (bound.styleEscapeMul ?? 1)  // 戦い方（どっしり・飛びつき・追いすがり）
+      * (bound.vetEscapeMul ?? 1);   // 慣れきった子（2026-12-12。combatRefTricks.js）
     // デバフ・記憶などで増える分は弱める（増えすぎて抜け出せないのを防ぐ）
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
@@ -324,6 +326,7 @@ export const bindMethods = {
     this.refreshBoundRequirement();
     // 集中力低下などで、もがき1回の効きが落ちる
     bound.escapeProgress = Math.min(bound.requiredClicks, bound.escapeProgress + this.conditions.mult('struggle'));
+    this.refStruggle?.();   // 慣れきった子のあしらい（2026-12-12）
     this.emit('se', { id: 'tick', tx: this.exp.hero.tx, ty: this.exp.hero.ty });
     this.fx({ type: 'ring', x: this.body(this.exp.hero).x, y: this.body(this.exp.hero).y, r: 36 });
     if (bound.escapeProgress >= bound.requiredClicks) this.escapeBound();
@@ -401,6 +404,7 @@ export const bindMethods = {
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
     for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 魔性の力：貢がせ（2026-12-01）
     if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
+    if (this.bound === bound) this.refBindSecond?.();   // おあずけの鍵の見張り・二人のささやき（2026-12-12。combatRefTricks.js）
   },
 
   // 拘束中の吸収パルス。毎フレーム呼ぶ（dtSec はポーズ中 0）。

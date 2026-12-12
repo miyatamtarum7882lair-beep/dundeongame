@@ -27,6 +27,8 @@ import { STAGE3_KITS } from './stage3/index.js';
 import { STAGE4_KITS } from './stage4/index.js';
 // 最後のステージ（docs/final-girls/design.md。battle/girls/stage5/）
 import { STAGE5_KITS } from './stage5/index.js';
+// 召喚の子（2026-12-12。docs/summon-girls/design.md。battle/girls/summon/）
+import { SUMMON_KITS } from './summon/index.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -51,5 +53,6 @@ export const GIRL_KITS = {
   princess: princessKit,
   ...STAGE3_KITS,
   ...STAGE4_KITS,
-  ...STAGE5_KITS
+  ...STAGE5_KITS,
+  ...SUMMON_KITS
 };

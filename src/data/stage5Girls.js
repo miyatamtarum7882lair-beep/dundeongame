@@ -11,6 +11,8 @@
 // 最後のステージの子の攻めの強さ（ステージ 4 の 1.9 より強い）。数値は仮
 //   2026-12-05：自動プレイ Lv5000・30 回（種 11）：屋敷は 平均 2.0 階・246 ターンで負け、淫魔城は 2.2 で 1.8 階・213 ターン（最後のステージのほうが早い）。
 //   2.6 にすると 2.6 階・248 ターンで、かえって長くもった（理由はまだ調べていない）。なので 2.2 のまま
+import { SUMMON_TABLE, SUMMON_NUMS_OVERRIDE, SUMMON_SIG_SETUP, SUMMON_PULL, SUMMON_GIRL_CFG } from './summonGirls.js';
+
 export const STAGE5_POWER = 2.2;
 const P = (x) => Math.round(x * STAGE5_POWER * 1000) / 1000;
 
@@ -520,21 +522,26 @@ const NUMS_OVERRIDE = {
   psAlt: { range: 6, evade: 0.2 }                      // 祈りの光
 };
 
+// 召喚の子 7 人（2026-12-12。data/summonGirls.js）も、同じ表の書き方で作る。STAGE5_TABLE は最後のステージの 23 人のまま
+export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE };
+Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE);
+
 export const STAGE5_SKILL_DEFS = {};
 export const STAGE5_SKILL_NUMS = {};
-for (const g of Object.values(STAGE5_TABLE)) {
+for (const g of Object.values(GIRL5_TABLE)) {
   for (const [id, , attr, kind] of g.skills) {
     STAGE5_SKILL_DEFS[id] = kind === 'sig' ? sigDef(attr, g.sig) : defOf(kind, attr);
+    if (kind === 'sig' && SUMMON_SIG_SETUP[id]) Object.assign(STAGE5_SKILL_DEFS[id].setup, SUMMON_SIG_SETUP[id]);
     const n = { ...numsOf(kind), ...(NUMS_OVERRIDE[id] ?? {}) };
     STAGE5_SKILL_NUMS[id] = { ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {}) };
   }
 }
 // 引き寄せの技（いまのしくみ：skillTypes.js。女の子が引く。主人公は自分では歩かない）
-for (const id of ['cfClaw', 'ckWalk', 'coHerd']) STAGE5_SKILL_DEFS[id].pull = true;
+for (const id of ['cfClaw', 'ckWalk', 'coHerd', ...SUMMON_PULL]) STAGE5_SKILL_DEFS[id].pull = true;
 
 /** 子の技を、型で引く（enemies.js の normalSkill などを作る） */
 export function stage5Skills(girlId) {
-  const s = STAGE5_TABLE[girlId].skills;
+  const s = GIRL5_TABLE[girlId].skills;
   const of = (kind) => s.filter((x) => x[3] === kind).map((x) => x[0]);
   return {
     normalSkill: of('atk')[0],
@@ -547,7 +554,7 @@ export function stage5Skills(girlId) {
 
 /** 生まれつきのエリートの能力（無ければ null） */
 export function nativeTraitsOf(girlId) {
-  return STAGE5_TABLE[girlId]?.native ?? null;
+  return GIRL5_TABLE[girlId]?.native ?? null;
 }
 
 // ---- しくみの数値（balance の girls に足す）。数値は仮 ----
@@ -577,3 +584,4 @@ export const STAGE5_GIRL_CFG = {
   violetHorn: { body: { bust: true }, kit: {} },
   pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35] } }
 };
+Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG);   // 召喚の子（2026-12-12）

@@ -103,7 +103,8 @@ console.log('carry dest: ok');
   assert.ok(s, '満ちた：召喚された');
   assert.equal(s.tx, t.hero.tx + 3, '魔法陣の真ん中から');
   assert.equal(s.ty, t.hero.ty);
-  assert.ok(s.elite && s.girlBoost > 1 && s.lured, '強い子（エリート・強化・居場所を知っている）');
+  assert.ok(s.elite && s.lured, '強い子（エリート・居場所を知っている）');
+  assert.ok(s.summonGirl && s.elite.traits.length >= 3, '2026-12-12：召喚の子 7 人のだれか（ボス級）');
   assert.ok(pot.exp < pot.need, '大釜は、そのぶん空に');
 }
 // ---- 2026-12-02：限界のあいだに運ばれると、着いた先の場面のあと、果てさせられる（経験値は大釜へ） ----

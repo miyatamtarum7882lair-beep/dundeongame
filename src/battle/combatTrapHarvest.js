@@ -272,8 +272,8 @@ export const trapHarvestMethods = {
         return true;
       }
       case 'summonCircle': {
-        let n = 0;
-        for (let i = 0; i < (C.summonN ?? 2); i++) {
+        let n = this.summonByTrap?.() ? 1 : 0;   // 2026-12-12：1 人目は、召喚の子（出せれば）
+        for (let i = n; i < (C.summonN ?? 2); i++) {
           const cell = this.exp.hiddenSpawnCell?.(3, 6);
           if (cell && this.trapSpawn(cell.x, cell.y)) n += 1;
         }

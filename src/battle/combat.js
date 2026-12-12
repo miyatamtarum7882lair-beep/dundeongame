@@ -80,6 +80,8 @@ import { weaknessMethods } from './combatWeakness.js';
 import { sandwichMethods } from './combatSandwich.js';
 import { schemeMethods } from './combatScheme.js';
 import { shotMethods } from './combatShots.js';
+import { summonMethods } from './combatSummon.js';   // 召喚の子（2026-12-12）
+import { refTricksMethods } from './combatRefTricks.js';   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
 import { threatMethods } from './combatThreat.js';
 import { harvestMethods } from './combatHarvest.js';
 import { tacticsMethods } from './combatTactics.js';
@@ -225,6 +227,7 @@ export class Combat extends Emitter {
   // 拘束されていないとき、MP は 1 より下がらない（1 ＝ 尽きかけ）。0 になるのは拘束中だけ（焦らしのあと、絶頂へ）
   //   限界（2026-12-01。combatLimit.js）：拘束の外では、絶頂ゲージは limitFloor より下がらない（女の子はとどめを刺せない）
   mpFloor() {
+    if (this.bound && this.lockOn?.()) return 1;   // おあずけの鍵（2026-12-12。combatRefTricks.js）：拘束の中でも果てられない。lockOn は副作用なしの判定で、切れたら即 0 に戻る
     if (!this.bound && this.limitOn?.()) return this.limitSkillFloor?.() ?? this.limitFloor();
     return this.bound ? 0 : 1;
   }
@@ -253,6 +256,7 @@ export class Combat extends Emitter {
   //   2026-12-01：尽きたら、まず「限界」に入る（すぐには果てない。combatLimit.js）。限界のあいだ、拘束の外では尽きない
   mpSpent() {
     if (this.hs.mp > this.mpFloor()) return false;
+    if (this.bound && this.lockOn?.() && !this.limitBypass && !this.limitEventHost?.()) return false;   // おあずけの鍵（2026-12-12）：拘束の中では果てない。鍵は必ず切れる（combatRefTricks.js の lockOn）
     if (this.limitBypass || this.limitEventHost?.()) return true;   // 主人公が自分から受けたもの（イベント・おねだり）：今までどおり果てる
     if (this.limitOn?.()) return Boolean(this.bound) && this.hs.mp <= 0;
     if (this.B.limit?.enabled && !this.bound && !this.defeated && !this.solo && !this.climax?.isClimax?.() && !this.climax?.isAfterglow?.()) {
@@ -531,6 +535,8 @@ export class Combat extends Emitter {
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
     this.girlEach('turnEnd');   // 女の子ごとのしくみ（battle/girls/*.js）
+    this.summonTurn?.();   // 召喚の子：召喚の器・魔法陣・召喚の詠唱（2026-12-12。combatSummon.js）
+    this.refTurn?.();   // 契約の命令・おあずけの鍵・搾りの時間（2026-12-12。combatRefTricks.js）
     earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
     this.teaseTurn?.();   // すき・真面目な子・思い出の上書き・約束・おねだり（2026-12-05。combatTease.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
@@ -609,6 +615,8 @@ mixin(Combat,
   sandwichMethods,
   schemeMethods,
   shotMethods,
+  summonMethods,
+  refTricksMethods,
   directionMethods,
   weaknessMethods,
   choiceMethods,

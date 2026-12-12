@@ -10,8 +10,32 @@
 //     hand  手形：手のひらと 5 本の指
 //     suck  吸い痕：赤紫の、まだらな吸い痕（吸い付きの型なら、どの部位でも）
 //     all   ハートの押し痕
+//   2026-12-12：画像の差し替え（public/assets/fx/bodymark_<部位>_01〜08.png。透過 PNG・正方形）。あれば、その部位は画像からえらぶ。無ければ、これまでどおり描く
+//     依頼文：docs/fx/mark-prompts.md
 
 const TAU = Math.PI * 2;
+const KINDS = ['bust', 'hip', 'foot', 'thigh', 'hand', 'suck', 'all'];
+let overrides = {};
+
+function loadImage(url) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
+}
+
+/** 部位ごとの痕の画像を読む（無い部位は、描いた痕のまま） */
+export async function loadBodyMarkOverrides() {
+  const out = {};
+  await Promise.all(KINDS.map(async (k) => {
+    const list = await Promise.all(Array.from({ length: 8 }, (_, i) => loadImage(`assets/fx/bodymark_${k}_${String(i + 1).padStart(2, '0')}.png`)));
+    const ok = list.filter(Boolean);
+    if (ok.length) out[k] = ok;
+  }));
+  overrides = out;
+}
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /** ぼんやりした押し痕（中が淡く、ふちが少し濃い）。色は rgb の文字列 */
@@ -224,6 +248,7 @@ export class BodyMarkLayer {
     if (this.marks.length >= (C.max ?? 14)) this.marks.shift();
     this.marks.push({
       kind: DRAW[kind] ? kind : 'all', x: p.x, y: p.y, size, age: 0,
+      image: (() => { const l = overrides[DRAW[kind] ? kind : 'all']; return l?.length ? l[Math.floor(Math.random() * l.length)] : null; })(),
       life: (C.lifeSec ?? 9) + (C.lifePerPower ?? 3) * power,
       angle: rnd(-0.35, 0.35), seed: Math.random(), flip: Math.random() < 0.5,
       alpha: (C.alpha ?? 0.78) * (0.75 + 0.08 * power)
@@ -248,7 +273,13 @@ export class BodyMarkLayer {
       g.rotate(m.angle);
       g.scale(pop, pop);
       g.globalCompositeOperation = 'source-over';
-      DRAW[m.kind](g, m.size * 0.5, a, m);
+      if (m.image) {   // 差し替えの画像：縦横の比はそのまま。向きは左右だけ反転
+        const w = m.size;
+        const h = w * (m.image.naturalHeight || m.image.height || 1) / (m.image.naturalWidth || m.image.width || 1);
+        if (m.flip) g.scale(-1, 1);
+        g.globalAlpha = Math.min(1, a);
+        g.drawImage(m.image, -w / 2, -h / 2, w, h);
+      } else DRAW[m.kind](g, m.size * 0.5, a, m);
       g.restore();
     }
   }

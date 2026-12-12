@@ -112,7 +112,15 @@ export const GIRL_BRAINS = {
   bully: { role: 'striker', quirks: ['tease', 'loner'], line: '主人公だけをいじめる。通せんぼして、あだ名で呼ぶ' },
   peachHorn: { role: 'binder', quirks: ['tease', 'crowd'], line: 'ベッドで甘やかして、溶かす' },
   violetHorn: { role: 'binder', quirks: ['opportunist', 'crowd'], line: '溶けたところを、吸い上げる' },
-  pinkSaint: { role: 'trickster', quirks: ['ripe', 'crowd'], ripeAt: 1800, line: '冒険で失ったものを、ぜんぶ数え直す' }
+  pinkSaint: { role: 'trickster', quirks: ['ripe', 'crowd'], ripeAt: 1800, line: '冒険で失ったものを、ぜんぶ数え直す' },
+  // 召喚の子（2026-12-12）
+  tongueFiend: { role: 'striker', quirks: ['hunter', 'opportunist'], line: '舌の届く間合いから舐めて、レベルを目の前で移す' },
+  hornNun: { role: 'trickster', quirks: ['ripe', 'tease'], ripeAt: 1400, line: '罪を数えて、赦すふりをして堕とす' },
+  goldEmpress: { role: 'collector', quirks: ['pounce', 'opportunist'], line: '鎖でつないで、持ち物を買い叩く' },
+  throneHips: { role: 'binder', quirks: ['pounce', 'loner'], line: '玉座に運んで、上から押しつぶす' },
+  roseBride: { role: 'teaser', quirks: ['tease', 'early'], line: 'そばにいて、メロメロを溢れさせる' },
+  moonWolf: { role: 'support', quirks: ['crowd', 'opportunist'], line: '負けた顔を撮って、階じゅうの子に配る' },
+  tailMaw: { role: 'binder', quirks: ['pounce', 'hunter'], line: '遠くから尾の口で呑みこんで、時間で吸う' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

@@ -5,6 +5,12 @@
 import { B } from './balance.js';
 
 export const GIRL_METERS = {
+  // ---- 召喚の子（2026-12-12。battle/combatSummon.js・battle/girls/summon/）----
+  'summon.vessel': { glyph: '召', label: '召喚の器', color: '#ff4fa3', max: B.summon?.vesselLevels ?? 25, detail: (n) => `${Math.floor((n / (B.summon?.vesselLevels ?? 25)) * 100)}%`, desc: ['この冒険で吸われた経験値が、溜まっていく器', '満ちると、どこかに魔法陣が開き、3 ターン後に召喚の子（ボス級）が出る', '召喚の子を倒すと、空になる'] },
+  'hornNun.sin': { glyph: '罪', label: '罪', color: '#b01838', max: 20, detail: (n) => `${n}`, desc: ['角の背教シスターが数えた、受け入れた・果てた数', '罪ごとに、彼女の技が重くなる', '彼女で果てると、罪が消えない弱さ（胸）になる'] },
+  'goldEmpress.paid': { glyph: '金', label: '買い取り', color: '#d0a020', max: 30, detail: (n) => `${n}`, desc: ['黄金の女帝に買い取られた数（お金 → 装備 → レベル）', '払ったぶん、彼女が強くなる。倒すと、装備だけ戻る'] },
+  'roseBride.mero': { glyph: '恋', label: 'メロメロ', color: '#ff6fa8', max: 10, detail: (n) => `${n}/10`, desc: ['薔薇園の花嫁のそばにいるだけで、たまる', '10 で溢れると、ハートの檻（3 ターン出られない）', '彼女で果てると、次の階まで残る'] },
+  'moonWolf.photo': { glyph: '写', label: '写し', color: '#a0b0e0', max: 30, detail: (n) => `${n} 枚`, desc: ['夜の銀狼に撮られた、負けた姿', '写しの数だけ、階の子みんなが少し強い', '彼女で果てると、次の冒険まで残る'] },
   // ---- 最後のステージ（2026-12-05。battle/girls/stage5/）----
   'queenSucc.obey': { glyph: '冠', label: '従順', color: '#c02060', max: 5, detail: (n) => `${n}/5${n >= 5 ? '（玉座）' : ''}`, desc: ['女王さまの命令に従った数', '従順ごとに、彼女の吸う量 +10%・足に弱くなる。背くと鞭と負けの証', '5 たまると、足置きの玉座'] },
   'dragonMiko.hoard': { glyph: '宝', label: '宝物庫', color: '#ff9a60', max: 30, detail: (n) => `${Math.floor(n)}/30`, desc: ['竜娘の巣にしまわれた、こぼれた経験値', '大きいほど、竜娘が強く吸う。倒すと弾けて、床に戻る'] },

@@ -1494,7 +1494,7 @@ export class Exploration extends Emitter {
     const always = relicEff(this.save).pursuerAlways;
     let best = null;
     for (const u of this.units) {
-      if (u.kind !== 'enemy' || u.hp <= 0 || u.npcOnly) continue;
+      if (u.kind !== 'enemy' || u.hp <= 0 || u.npcOnly || u.summonGirl) continue;   // 召喚の子（2026-12-12）は、階をまたいで追ってこない
       const d = u.floorDrained ?? 0;
       if (d > (best?.d ?? 0)) best = { u, d };
     }
@@ -3088,6 +3088,7 @@ export class Exploration extends Emitter {
     if (this.combat.baitHidden?.(e)) return;   // 弱そうな子の巣に、隠れて待っている（2026-12-08。combatBait.js）
     if (!boundPhase && this.combat.baitAct?.(e)) return;   // 弱そうな子：怯えて、巣へ逃げる
     if (!boundPhase && this.combat.fakeSosHold?.(e)) return;   // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
+    if (!boundPhase && this.combat.refAct?.(e)) return;   // 契約の子・鍵の持ち主（2026-12-12。combatRefTricks.js）
     if (!boundPhase && this.combat.huntAct?.(e)) return;   // 誘惑して狩る：逃げる子・看病している子・お腹を空かせた子（2026-12-07。combatHunt.js）
     if (!boundPhase && this.combat.schemeAct?.(e)) return;   // 連携の企み（呼ぶ・作戦会議・追い込み。2026-12-07）
     if (!boundPhase && this.combat.rescueGuardHold?.(e)) return;   // 救出の見張り：主人公が近づくまで、持ち場に（2026-12-03）

@@ -518,13 +518,17 @@ export const carryDestMethods = {
     const id = list[Math.floor(Math.random() * list.length)] ?? 'glassSaint';
     pot.exp -= pot.need;
     pot.summons = (pot.summons ?? 0) + 1;
-    const u = ex.spawnEnemy(id, cell.x, cell.y);
-    if (!u) return null;
-    u.level += S.levelAdd ?? 8;
-    u.girlBoost = (u.girlBoost ?? 1) * (S.boost ?? 1.3);
-    u.lured = true;
-    u.summoned = true;
-    for (let i = 0; i < (S.traits ?? 2); i++) this.makeElite?.(u, null);
+    // 2026-12-12：召喚の子 7 人（ボス級。combatSummon.js）を呼ぶ。出せないとき（階に 1 人・冒険で上限）は、いつもの強い子（species）
+    let u = this.summonCanSpawn?.() ? this.summonSpawn(cell.x, cell.y, { via: 'cauldron', fx: false }) : null;
+    if (!u) {
+      u = ex.spawnEnemy(id, cell.x, cell.y);
+      if (!u) return null;
+      u.level += S.levelAdd ?? 8;
+      u.girlBoost = (u.girlBoost ?? 1) * (S.boost ?? 1.3);
+      u.lured = true;
+      u.summoned = true;
+      for (let i = 0; i < (S.traits ?? 2); i++) this.makeElite?.(u, null);
+    }
     // 演出：大釜から魔法陣へ光が流れ、魔法陣が開いて、光の柱の中から現れる
     const T = this.B.tile.size;
     const cp = this.carryDestPoint('cauldron', spot);

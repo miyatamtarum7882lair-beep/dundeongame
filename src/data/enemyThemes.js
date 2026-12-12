@@ -82,7 +82,15 @@ export const ENEMY_THEMES = {
   bully: { main: '#ff7ab0', sub: '#b07850', glow: '#fff0e6', accent: '#909090' },
   peachHorn: { main: '#ff88c0', sub: '#ffffff', glow: '#fff0f8', accent: '#ff4f9f' },
   violetHorn: { main: '#ff5fb0', sub: '#8040c0', glow: '#efe0ff', accent: '#101010' },
-  pinkSaint: { main: '#ff70c0', sub: '#b070ff', glow: '#fff4fa', accent: '#ffffff' }   // 最終ボス
+  pinkSaint: { main: '#ff70c0', sub: '#b070ff', glow: '#fff4fa', accent: '#ffffff' },   // 最終ボス
+  // 召喚の子（2026-12-12。ボス級）
+  tongueFiend: { main: '#ff3f8f', sub: '#201020', glow: '#ffe0f0', accent: '#ffd36b' },
+  hornNun: { main: '#ff4f7f', sub: '#b01838', glow: '#ffe6ee', accent: '#101010' },
+  goldEmpress: { main: '#ff6fa8', sub: '#d0a020', glow: '#fff4d0', accent: '#6a2a8a' },
+  throneHips: { main: '#ff5fb0', sub: '#3060d0', glow: '#e6eeff', accent: '#101018' },
+  roseBride: { main: '#ff6fa8', sub: '#ffffff', glow: '#fff0f6', accent: '#e02060' },
+  moonWolf: { main: '#ff8fc8', sub: '#a0b0e0', glow: '#f0f4ff', accent: '#3050a0' },
+  tailMaw: { main: '#ff5fc0', sub: '#a070e0', glow: '#f4e6ff', accent: '#101010' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

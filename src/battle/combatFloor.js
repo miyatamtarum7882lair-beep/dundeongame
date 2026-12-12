@@ -64,6 +64,8 @@ export const floorMethods = {
     run.floorMarkRp = 0;
     this.meadowFloorStart?.(theme);   // ステージ 2 だけの特別な階（お茶会・収穫祭・夕暮れ）
     this.huntFloorStart?.(theme);   // 誘惑して狩る：狩人が狩られる夜・お腹を空かせた子（2026-12-07。combatHunt.js）
+    this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
+    this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
     if (!theme) return;
     const cfg = this.floorCfg();
     const label = floorThemeLabel(theme);

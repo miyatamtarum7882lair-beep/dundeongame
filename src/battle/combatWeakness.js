@@ -4,6 +4,7 @@
 //   効く：吸われる量 ×（部位の弱さ）×（いまの場面の弱さ）×（すべてのドレインの倍率）（weakDrainMul）
 //   子ごとのしくみ・スキルウェブからは gainWeakness(id, pct) で足す（投げキッスが当たるたびに「唇に弱い」+3% など）
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
+import { SUMMON_TABLE } from '../data/summonGirls.js';
 import { heroWeakGainMul } from './heroUps.js';
 const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
@@ -129,6 +130,7 @@ export const weaknessMethods = {
 
   /** 果てた：その果て方の弱さと、果てさせた子たちの部位の弱さ（同じ部位は 1 回） */
   weaknessOnClimax(ck) {
+    this.refOnClimax?.();   // スイッチ・慣れきった子の数え・鍵が外れる・「せっかく応援したのに」（2026-12-12。combatRefTricks.js）
     const out = [];
     let kindWeak = CLIMAX_KIND_WEAKNESS[ck?.kind];
     // 二人以上に拘束されて果てた：果て方が「拘束で果てる」でも、囲まれると弱い
@@ -161,7 +163,8 @@ export const weaknessMethods = {
    * 失った能力を、アイコンつきでポップアップ（2026-11-30。ui/battleFx の damage・STYLE_ICON）
    *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'rp'（雪辱ポイント）・'mp'・'exp'
    */
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null } = {}) {
+  //   tail（2026-12-12）：しっぽで吸う型（heart・devil・cat・wolf・maw）。省くと、その子の表の tail（召喚の子。data/summonGirls.js）。null ならしっぽを使わない
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
@@ -171,7 +174,8 @@ export const weaknessMethods = {
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
     if (kind === 'resist' && attr && by && by.kind === 'enemy') {
       const after = this.p.resistances?.[attr] ?? 0;
-      this.emit('statSqueeze', { kind: 'resist', attr, part: attr, before: after + amount, after, by });
+      const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
+      this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before: after + amount, after, by });
     } else {
       this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
       this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
@@ -202,6 +206,7 @@ export const weaknessMethods = {
       m *= hm > 1 && this.heroAtWall?.() ? 1 + (hm - 1) * 2 : hm;
     }
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
+    m *= this.pactDrainMul?.(attr, weakMul) ?? 1;   // 契約した子の部位に逆らえない（2026-12-12。combatRefTricks.js）
     m *= this.lewdDrainMul?.() ?? 1;   // エロ味方の印（甘やかされ・敏感・ほぐれ。2026-12-10。combatLewdAlly.js）
     const fh = weakMul(p, 'foxHidden');   // 神隠し癖（もみくちゃの狐）：となりに 2 人以上で効く。4 人なら倍
     if (fh > 1) {

@@ -1,6 +1,7 @@
 import { stage3Skills } from './stage3Girls.js';
 import { stage4Skills } from './stage4Girls.js';
-import { stage5Skills, STAGE5_TABLE } from './stage5Girls.js';
+import { stage5Skills, STAGE5_TABLE, GIRL5_TABLE } from './stage5Girls.js';
+import { SUMMON_ENEMY } from './summonGirls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -192,6 +193,14 @@ export const UNIQUE_ON = false;
 for (const e of ENEMIES) {
   if (RESTAGE[e.id]) { e.homeStage = e.stage; e.stage = RESTAGE[e.id]; }
   if (e.unique) { e.wasUnique = true; if (!UNIQUE_ON) delete e.unique; }
+}
+
+// ---- 召喚の子 7 人（2026-12-12。docs/summon-girls/design.md・data/summonGirls.js）----
+//   召喚でだけ出る（battle/combatSummon.js）。ふだんの出現・組み合わせ・混ざりには入らない（npcOnly・summonOnly）。ボス級
+for (const [id, [name, attr, sourceAttrs]] of Object.entries(SUMMON_ENEMY)) {
+  const s = stage5Skills(id);
+  ENEMIES.push({ id, name, attr, sourceAttrs, stage: 98, npcOnly: true, summonOnly: true, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill,
+    native: GIRL5_TABLE[id].native });
 }
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

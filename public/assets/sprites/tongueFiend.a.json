@@ -1,0 +1,117 @@
+{
+  "frameW": 150,
+  "frameH": 195,
+  "scale": 2,
+  "padTop": 3,
+  "frameCount": 42,
+  "tags": {
+    "idle": {
+      "from": 0,
+      "to": 1,
+      "fps": 2,
+      "loop": true
+    },
+    "walk_down": {
+      "from": 2,
+      "to": 5,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_up": {
+      "from": 6,
+      "to": 9,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_side": {
+      "from": 10,
+      "to": 13,
+      "fps": 6,
+      "loop": true
+    },
+    "hit": {
+      "from": 14,
+      "to": 14,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_down": {
+      "from": 15,
+      "to": 16,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_side": {
+      "from": 17,
+      "to": 18,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_up": {
+      "from": 19,
+      "to": 20,
+      "fps": 8,
+      "loop": false
+    },
+    "charm": {
+      "from": 21,
+      "to": 24,
+      "fps": 6,
+      "loop": true
+    },
+    "beg": {
+      "from": 25,
+      "to": 25,
+      "fps": 6,
+      "loop": false
+    },
+    "down": {
+      "from": 26,
+      "to": 26,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_tell": {
+      "from": 27,
+      "to": 29,
+      "fps": 4,
+      "loop": false
+    },
+    "skill_signature": {
+      "from": 30,
+      "to": 31,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_kiss": {
+      "from": 32,
+      "to": 33,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_tail": {
+      "from": 34,
+      "to": 35,
+      "fps": 6,
+      "loop": false
+    },
+    "bind_side": {
+      "from": 36,
+      "to": 37,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_down": {
+      "from": 38,
+      "to": 39,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_up": {
+      "from": 40,
+      "to": 41,
+      "fps": 3,
+      "loop": true
+    }
+  }
+}

@@ -7,6 +7,8 @@
 //   もとの耐性が 0 以下（もう搾れる物が無い）：搾っても何も出ない。かわりに、桃色の「弱さ」を上から注ぎこまれて、マイナスへ沈む
 //   攻撃力（脱力など）：攻撃力の金のゲージを、同じように搾る（−%）
 //   続けて来たときは、同じ能力ならまとめて（搾る回数が増える）、ちがう能力なら順番に
+//   しっぽ（2026-12-12。召喚の子のうち、しっぽのある子）：横から伸びてきたしっぽの先が、ゲージの上に吸いついて、ちゅうちゅう吸い上げる。
+//     吸うたびに、しっぽが脈打って膨らみ、吸った色がしっぽを伝って子の方（右）へ流れていく。先の形は tail：heart・devil・cat・wolf・maw
 import { ATTRS } from '../data/enemies.js';
 import { drawResistGauge, resistText, resistTextColor } from './heroStatsHud.js';
 
@@ -21,8 +23,14 @@ const SKIN = '#ffd9c9';
 const SKIN_D = '#f3a7a0';
 const SE = {
   bust: ['pressBounce', 'climaxDrainMilk'], hip: ['muchiPress', 'thighSquish'], mouth: ['vacuumKiss', 'succubusSuck'],
-  foot: ['footPress', 'expSquish'], hand: ['expSquish', 'climaxDrainMilk']
+  foot: ['footPress', 'expSquish'], hand: ['expSquish', 'climaxDrainMilk'], tail: ['vacuumKiss', 'succubusSuck']
 };
+// しっぽの色（先の形ごと）：[しっぽ, ふち, 先]
+const TAIL_LOOK = {
+  heart: ['#2a1424', '#5a2a48', '#ff4f9a'], devil: ['#3a0a18', '#801838', '#1a0408'], cat: ['#ffe08a', '#d0a040', '#fff4c8'],
+  wolf: ['#d8dcef', '#9aa0c0', '#ffffff'], maw: ['#7a50b0', '#4a2a80', '#ff6fb8']
+};
+const TAIL_SUCK = 0.6;   // 吸った色が、しっぽを伝って根もとへ届くまで（秒）
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -41,7 +49,7 @@ export class StatSqueezeFx {
   /**
    * kind：'resist'（attr・before・after）／'atk'（attr：搾る部位・before・after は倍率 0〜1）。by：その子（名前・色）
    */
-  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8' }) {
+  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8', tail = null }) {
     const key = kind === 'atk' ? 'atk' : `resist.${attr}`;
     const same = [this.job, ...this.queue].find((j) => j && j.key === key && j.phase !== 'back');
     if (same) {   // 同じ能力：まとめて、搾る回数を増やす
@@ -49,8 +57,8 @@ export class StatSqueezeFx {
       same.pulses = Math.min(MAX_PULSES, same.pulses + 1);
       return;
     }
-    const p = ATTRS[part] ? part : 'bust';
-    this.queue.push({ key, kind, attr, part: p, before, after, by, color, pulses: 1, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
+    const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
+    this.queue.push({ key, kind, attr, part: p, tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: 1, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
     if (this.queue.length > 4) this.queue.shift();
   }
 
@@ -75,6 +83,8 @@ export class StatSqueezeFx {
         this.onPulse(j);
       }
       j.phase = j.t < OUT ? 'out' : j.t < squeezeEnd ? 'squeeze' : 'back';
+      for (const q of j.sucks) q.age += dt;
+      j.sucks = j.sucks.filter((q) => q.age < TAIL_SUCK);
       if (j.t >= squeezeEnd + BACK) this.job = null;
     }
     for (const d of this.drops) {
@@ -105,6 +115,13 @@ export class StatSqueezeFx {
       // 0 以下：もう出ない。上から、桃色の弱さを注がれる
       for (let i = 0; i < 6; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 10, y: tip.y - 60 - Math.random() * 20, vx: (Math.random() - 0.5) * 20, vy: 120 + Math.random() * 80, g: 600, life: 0.45, r: 3 + Math.random() * 2, color: '#ff4f9a', heart: i % 3 === 0 });
       this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 0.9, max: 0.9 });
+      return;
+    }
+    // しっぽ：吸った色が、しっぽを伝って流れていく（しっぽが脈打つ）
+    if (j.part === 'tail') {
+      j.sucks.push({ age: 0 });
+      this.texts.push({ x: g.cx + 44, y: g.top + 10 + 22 * (this.texts.length % 3), text: `ちゅうっ♡ −${amt}`, color: '#ffd6ec', life: 0.9, max: 0.9 });
+      for (let i = 0; i < 5; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
       return;
     }
     // ぴゅっ：ゲージの上から噴き出す（口は、くちびるへ吸い上げられる）
@@ -173,13 +190,13 @@ export class StatSqueezeFx {
       }
       // 挟む側（奥）→ ゲージ → 挟む側（手前）
       const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
-      const pinch = j.part === 'mouth' || j.part === 'hand' ? 0.18 * press : 0.42 * press;
+      const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.18 * press : 0.42 * press;
       this.drawGauge(g, j, G, pinch);
       if (partK > 0) this.drawPart(g, j, G, press, partK);
       // 名札
       if (j.phase === 'squeeze') {
         const name = j.kind === 'atk' ? '攻撃力' : `${ATTRS[j.attr]?.label ?? ''}の耐性`;
-        const what = j.inject ? 'もう出ない……かわりに、弱さを注がれる' : '搾り取られる';
+        const what = j.inject ? 'もう出ない……かわりに、弱さを注がれる' : j.part === 'tail' ? 'しっぽで、ちゅうちゅう吸われる' : '搾り取られる';
         g.font = `bold 15px ${this.font}`;
         g.textAlign = 'center';
         g.textBaseline = 'bottom';
@@ -273,7 +290,9 @@ export class StatSqueezeFx {
     g.save();
     g.globalAlpha = k;
     const part = j.part;
-    if (part === 'bust' || part === 'hip') {
+    if (part === 'tail') {
+      this.drawTail(g, j, G, press, k);
+    } else if (part === 'bust' || part === 'hip') {
       // 左右から挟む：おっぱい（先っぽつき）・お尻（割れ目の影）
       const R = part === 'bust' ? H * 0.34 : H * 0.4;
       const open = (1 - k) * R * 1.4;
@@ -394,6 +413,109 @@ export class StatSqueezeFx {
     }
     g.restore();
   }
+  /** しっぽ：横から伸びて、先がゲージの上に吸いつく。吸うたびに脈打って膨らみ、吸った色が根もとへ流れていく */
+  drawTail(g, j, G, press, k) {
+    const [body, edge, tipCol] = TAIL_LOOK[j.tail] ?? TAIL_LOOK.heart;
+    const P = tailPath(G, k, press, j.t);
+    const thick = j.tail === 'wolf' ? 18 : j.tail === 'maw' ? 15 : j.tail === 'cat' ? 12 : 11;
+    // 本体（ふち → 中）
+    for (const [col, w] of [[edge, thick + 4], [body, thick]]) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(P.b0.x, P.b0.y);
+      g.bezierCurveTo(P.c1.x, P.c1.y, P.c2.x, P.c2.y, P.tip.x, P.tip.y);
+      g.stroke();
+    }
+    if (j.tail === 'wolf') {   // ふさふさ
+      g.fillStyle = body;
+      for (let u = 0.15; u < 0.95; u += 0.1) {
+        const p = P.at(u);
+        g.beginPath();
+        g.arc(p.x + Math.sin(u * 30) * 3, p.y + Math.cos(u * 23) * 3, thick * 0.7, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // 脈打つ膨らみ：吸った色が、先から根もとへ
+    for (const q of j.sucks) {
+      const u = 1 - q.age / TAIL_SUCK;
+      const p = P.at(Math.max(0, Math.min(1, u)));
+      const r = thick * 0.75 + 5 * Math.sin(Math.PI * (q.age / TAIL_SUCK));
+      g.fillStyle = body;
+      g.beginPath();
+      g.arc(p.x, p.y, r + 2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#9ff0e0';
+      g.globalAlpha *= 0.85;
+      g.beginPath();
+      g.arc(p.x, p.y, r * 0.6, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha /= 0.85;
+    }
+    // 先の形
+    const t = P.tip;
+    const s = 1 + 0.25 * press;
+    g.save();
+    g.translate(t.x, t.y);
+    g.scale(s, s);
+    if (j.tail === 'heart') {
+      g.fillStyle = tipCol;
+      drawHeart(g, 0, -10, 26);
+    } else if (j.tail === 'devil') {
+      g.fillStyle = tipCol;
+      g.beginPath();
+      g.moveTo(0, 4);
+      g.lineTo(-11, -16);
+      g.quadraticCurveTo(0, -10, 11, -16);
+      g.closePath();
+      g.fill();
+    } else if (j.tail === 'cat' || j.tail === 'wolf') {
+      g.fillStyle = tipCol;
+      g.beginPath();
+      g.ellipse(0, -8, thick * 0.8, thick * 1.1, 0, 0, Math.PI * 2);
+      g.fill();
+    } else {   // 口のある尾：咥えて吸う
+      g.fillStyle = edge;
+      g.beginPath();
+      g.ellipse(0, -10, 18, 15, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = tipCol;
+      g.beginPath();
+      g.ellipse(0, -1, 13 - 2 * press, 6 + 3 * press, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#3a0820';
+      g.beginPath();
+      g.ellipse(0, -1, 8 - 2 * press, 3 + 2 * press, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // 吸いついているあいだ：ハートの泡
+    if (press > 0.6) {
+      g.fillStyle = j.color;
+      drawHeart(g, t.x + 22, t.y - 30 - press * 6, 12);
+    }
+  }
+}
+
+/** しっぽの曲線（根もと：右上の外 → 先：ゲージの上）。u：0 = 根もと・1 = 先 */
+function tailPath(G, k, press, t) {
+  const cx = G.cx;
+  const top = G.top;
+  const sway = Math.sin(t * 5) * 8 * (1 - press);
+  const b0 = { x: cx + 250, y: top + G.h * 0.3 };
+  const tipTo = { x: cx, y: top - 4 + press * 5 };
+  const tip = { x: b0.x + (tipTo.x - b0.x) * k, y: b0.y + (tipTo.y - b0.y) * k };
+  const c1 = { x: cx + 190 + sway, y: top - G.h * 0.55 };
+  const c2 = { x: tip.x + 40 * k + sway, y: tip.y - 110 * k };
+  const at = (u) => {
+    const v = 1 - u;
+    return {
+      x: v * v * v * b0.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * tip.x,
+      y: v * v * v * b0.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * tip.y
+    };
+  };
+  return { b0, c1, c2, tip, at };
 }
 
 function drawHeart(g, x, y, s) {

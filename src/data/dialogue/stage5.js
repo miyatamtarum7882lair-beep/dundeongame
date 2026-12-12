@@ -1,7 +1,8 @@
 // File: src/data/dialogue/stage5.js
 // 最後のステージの 23 人（docs/final-girls/design.md）の台詞。技の台詞（skillLines）は data/stage5Girls.js の表から作る。
 //   主人公はしゃべらない。心の中は、女の子が代わりに言う（drain・climaxStart など）
-import { STAGE5_TABLE } from '../stage5Girls.js';
+import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';
+import { SUMMON_DIALOGUE_SPEC, SUMMON_MID } from './summon.js';   // 召喚の子（2026-12-12）も
 
 function skillLinesOf(id) {
   const out = {};
@@ -383,6 +384,8 @@ const MID = {
   violetHorn: ['姉さんが溶かしたところ……いただくわ', '一滴ずつ、正確に。……逃がさないわ', 'もう少しで、空っぽね。……数えてあげましょうか', 'とろけたまま、動かないで。……効率が悪いわ'],
   pinkSaint: ['ひとつ、ふたつ……。失ったものを、数えましょうね', 'あの子にあげた分も、ここで数えます。……全部、許しますから', '祈りなさい。……祈るたびに、あなたは軽くなる', 'よく、ここまで。……さあ、最後まで、お預けにしましょう']
 };
+for (const [id, d] of Object.entries(SUMMON_DIALOGUE_SPEC)) RAW[id] = D(d);   // 召喚の子（2026-12-12。dialogue/summon.js）
+Object.assign(MID, SUMMON_MID);
 for (const [id, list] of Object.entries(MID)) if (RAW[id]) RAW[id].lines.mid = list;
 
 export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {

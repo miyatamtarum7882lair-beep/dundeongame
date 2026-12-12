@@ -27,7 +27,9 @@ export const STAGE2_STAGES = {
   sellAsk: { name: '話せば、楽にしてあげる' },
   pledgeAsk: { name: '二度と倒せなくなる約束' },   // 2026-12-05（combatTease.js）
   surrenderAsk: { name: '見逃して……？' },   // 降参のふり（2026-12-07。combatHunt.js）
-  hungryAsk: { name: 'ほんの少しだけ……' },   // お腹を空かせた子（2026-12-07）
+  hungryAsk: { name: 'ほんの少しだけ……' },
+  pactAsk: { name: '好きになっちゃった' }, pactOrder: { name: '契約の命令' },   // 誓いの契約（2026-12-12。combatRefTricks.js）
+  lockAsk: { name: '開けてほしい？' }, lockTribute: { name: '貢ぎ物' },   // おあずけの鍵（2026-12-12）   // お腹を空かせた子（2026-12-07）
   milkAsk: { name: 'ママのミルク' },
   allyCareAsk: { name: 'ご奉仕のお世話' },   // エロ味方（2026-12-10）
   allyBustAsk: { name: 'おっぱいの誘惑' },

@@ -239,7 +239,7 @@ export const huntMethods = {
 
   /** 弾を撃たない子（combatShots から）：逃げている子・看病している子・お腹を空かせた子 */
   huntQuiet(e) {
-    return Boolean(this.huntIsFleeing(e) || this.exp.nurse?.id === e.id || e.hungry && !e.hungry.awake && !e.hungry.gaveUp || this.baitQuiet?.(e));
+    return Boolean(this.huntIsFleeing(e) || this.exp.nurse?.id === e.id || e.hungry && !e.hungry.awake && !e.hungry.gaveUp || this.baitQuiet?.(e) || this.refQuiet?.(e));
   },
 
   // ================= 主人公のターンの終わり（combat.endTurn から） =================

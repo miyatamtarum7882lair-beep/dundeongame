@@ -268,6 +268,7 @@ export const DISPLAY = {
       'dealAsk',             // 寸止め中の、無茶なおねだり（2026-12-05）
       'surrenderAsk',        // 降参のふり（2026-12-07。combatHunt.js）
       'hungryAsk',           // お腹を空かせた子（2026-12-07）
+      'pactAsk', 'pactOrder', 'lockAsk', 'lockTribute',   // 誓いの契約・おあずけの鍵（2026-12-12。combatRefTricks.js）
       'milkAsk',
       'allyCareAsk', 'allyBustAsk', 'allyMassageAsk', 'allyHomeAsk', 'allyTeaAsk', 'allyDareAsk', 'allySparAsk', 'allyReleaseAsk', 'allyLoveAsk', 'allyDateAsk',   // エロ味方の誘い（2026-12-10。combatLewdAlly.js）
       'chargeAsk',           // 必殺の溜めの最中の誘い（2026-12-08。combatHeroFinisher.js）             // ママのミルク（2026-12-08。combatMilk.js）

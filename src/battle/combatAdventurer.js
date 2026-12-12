@@ -27,7 +27,7 @@ import {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const between = ([a, b]) => a + Math.random() * (b - a);
 /** 堕ちた子（元・冒険者） */
-export const isFallen = (u) => Boolean(ENEMIES_BY_ID[u?.speciesId]?.npcOnly);
+export const isFallen = (u) => Boolean(ENEMIES_BY_ID[u?.speciesId]?.npcOnly && !ENEMIES_BY_ID[u?.speciesId]?.summonOnly);   // 召喚の子（2026-12-12）は、元・冒険者ではない
 /** 堕ちた子の特別な能力（'blessing' / 'fanService' / 'hunter'）。無ければ null */
 export const fallenAbilityOf = (u) => (u?.kind === 'enemy' ? ENEMIES_BY_ID[u.speciesId]?.fallenAbility ?? null : null);
 /** その子が、その能力を持っているか（堕ちた子の能力か、冒険者から吸い取った能力） */

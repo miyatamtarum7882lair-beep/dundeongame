@@ -416,6 +416,7 @@ export const gimmickMethods = {
     this.synergyOnKill?.(enemy);   // 相乗効果：仇討ち・支えあい
     this.sigOnKill?.(enemy);   // 看板の攻め：その子の予告・地形・宣言を片づける
     this.girlHook?.('killed', enemy);   // 女の子ごとのしくみ
+    this.summonOnKill?.(enemy);   // 召喚の子：倒すと、レアスキルか大きなお金（2026-12-12）
   },
 
   // ---------- ターンの終わり ----------

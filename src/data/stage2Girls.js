@@ -55,7 +55,9 @@ export const STAGE2_SKILL_DEFS = {
   sellAsk: { ...ask('all'), eventOnly: true },    // 仲間の居場所を売る（選択肢だけ。2026-12-05）
   pledgeAsk: { ...ask('all'), eventOnly: true },   // 二度と倒せなくなる約束（選択肢だけ。2026-12-05。combatTease.js）
   surrenderAsk: { ...ask('all'), eventOnly: true },   // 降参のふり（選択肢だけ。2026-12-07。combatHunt.js）
-  hungryAsk: { ...ask('all'), eventOnly: true },      // お腹を空かせた子（選択肢だけ。2026-12-07）
+  hungryAsk: { ...ask('all'), eventOnly: true },
+  pactAsk: { ...ask('mouth'), eventOnly: true }, pactOrder: { ...ask('all'), eventOnly: true },   // 誓いの契約（選択肢だけ。2026-12-12。combatRefTricks.js）
+  lockAsk: { ...ask('all'), eventOnly: true }, lockTribute: { ...ask('all'), eventOnly: true },   // おあずけの鍵・貢ぎ物（選択肢だけ。2026-12-12）      // お腹を空かせた子（選択肢だけ。2026-12-07）
   milkAsk: { ...ask('bust'), eventOnly: true },
   allyCareAsk: { ...ask('all'), eventOnly: true },     // エロ味方の誘い（選択肢だけ。2026-12-10。combatLewdAlly.js）
   allyBustAsk: { ...ask('bust'), eventOnly: true },
@@ -201,7 +203,7 @@ const RAW_NUMS = {
   soleTap: atk(), soleClamp: bind(), soleSpillBind: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
-  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), milkAsk: askN(), allyCareAsk: askN(), allyTeaAsk: askN(), allyDareAsk: askN(), allySparAsk: askN(), allyReleaseAsk: askN(), allyLoveAsk: askN(), allyDateAsk: askN(), allyBustAsk: askN(), allyMassageAsk: askN(), allyHomeAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
+  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), pactAsk: askN(), pactOrder: askN(), lockAsk: askN(), lockTribute: askN(), milkAsk: askN(), allyCareAsk: askN(), allyTeaAsk: askN(), allyDareAsk: askN(), allySparAsk: askN(), allyReleaseAsk: askN(), allyLoveAsk: askN(), allyDateAsk: askN(), allyBustAsk: askN(), allyMassageAsk: askN(), allyHomeAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),

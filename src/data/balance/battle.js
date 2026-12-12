@@ -240,6 +240,11 @@ export const BATTLE = {
   altar: { chance: 0.4 },
   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）：every の倍数の階に、5×5 の部屋が 1 つ。結界で女の子は入れない。
   //   はじめて入ると HP と我慢がいっぱいまで・まん中にレベルもどし薬。lines：結界の外で待つ子のひとこと（仮）
+  // 召喚の子 7 人（2026-12-12。docs/summon-girls/design.md・battle/combatSummon.js）。数値は仮
+  //   maxPerRun：1 回の冒険で出る数（1 つの階には 1 人まで）・levelAdd：その階のふつうの子のレベルへの上乗せ（ボスと同じ）・hpMul：HP（ボスと同じ ×3）・traits：エリートの能力
+  //   vesselLevels：召喚の器（吸われた経験値を、そのときのレベル何個ぶんで数える）・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
+  //   chantChance：詠唱する子が召喚の詠唱を始める確率（1 ターン）・chantTurns・chantRange ／ deepChance：後半の階にはじめからいる確率 ／ goldReward：倒したときのお金（レアスキルが無いとき）
+  summon: { maxPerRun: 3, levelAdd: 8, hpMul: 3, traits: 3, vesselLevels: 25, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
   safeRoom: { every: 3, lines: ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡', 'そこ、ずるい……♡', '出てきたら、いっぱい吸ってあげる♡'] },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
@@ -742,6 +747,19 @@ export const BATTLE = {
   //   巣（勇者から歩いて nestMin〜nestMax）のまわりに crew 人が隠れる。spotRange で見つかると逃げる。勇者が巣から springRange 以内に来ると正体：
   //   仲間が lungeSteps 歩飛び出し、レベル drainLevels 段ぶんのレベルドレイン。ttl ターン見つからなければ諦める
   bait: { enabled: true, chance: 0.3, fakeLevel: [2, 5], hpMul: 0.45, crew: 2, nestMin: 9, nestMax: 22, spotRange: 7, waitRange: 9, springRange: 3, lungeSteps: 3, drainLevels: 2, ttl: 45 },
+  // 新しい参考資料のしかけ（2026-12-12。battle/combatRefTricks.js・data/refTricks.js・docs/girls/ref-tricks.md）
+  refTricks: {
+    // A いやな予感の誘い と 誓いの契約：エリート・召喚の子が HP hpAt を切って、となりにいる（1 人 1 回）
+    pact: { hpAt: 0.3, chance: 0.7, finishPct: 0.6, fall: 1.0, orderFall: 0.4, slaveAt: 3, breachWeak: 2, goldPct: 0.15, goldMin: 100, mpPct: 0.35, resistAmt: 6, kneelTurns: 3, envoyTurns: 25 },
+    // D おあずけ：鍵をかける子。鍵は maxTurns で切れる。拘束の中で我慢が底についたまま releaseSec 秒で、その子が開ける
+    lock: { girls: ['queenSucc', 'prefect', 'collarImp', 'goldEmpress'], chance: 0.25, perFloor: 1, maxTurns: 10, askEvery: 3, releaseSec: 6, densityPerSec: 2,
+      openDensity: 30, acceptDensity: 40, acceptDrainMul: 1.5, withdrawPct: 0.08, fall: 0.8, tributeGoldPct: 0.2, tributeGoldMin: 150, tributeLevels: 2, kneelTurns: 3, tributeFall: 0.6 },
+    cheer: { everySec: 3 },   // C 二人のささやき（台詞だけ）
+    veteran: { at: 5, escapeMul: 1.15, lineChance: 0.25 },   // F 慣れきった子：その種族で at 回果てると
+    milkTime: { girls: ['milkMama'], every: 8, turns: 3, mul: 1.5, range: 8 },   // F 搾りの時間
+    switch: { at: 6, mpPct: 0.05 },   // F スイッチ：同じ部位で at 回果てると、ずっと
+    prey: { kissChance: 0.12, sealTurns: 2, tailChance: 0.15 }   // F キスで技の封印・しっぽでレベル
+  },
   huntTricks: {
     surrender: { hpAt: 0.35, chance: 0.4, perFloor: 2, drainMul: 1.4, fall: 0.8 },
     nurse: { chance: 0.35, range: 6, mpHeal: 0.06, hpHeal: 0.04, fall: 0.25, maxTurns: 5, drainMul: 1.3 },

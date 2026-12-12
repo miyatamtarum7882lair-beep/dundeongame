@@ -1,7 +1,7 @@
 // File: src/data/stages/stage5.js
 // 最後のステージの 23 人（docs/final-girls/design.md）の技の演出台本。data/stage5Girls.js の表から作る（ステージ 4 と同じ書き方）
 import { touch, bind, single, finisher, choice } from '../stageTemplates.js';
-import { STAGE5_TABLE } from '../stage5Girls.js';
+import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';   // 召喚の子（2026-12-12）も
 
 const t = (texts, color) => touch({ shapes: ['heart'], impact: 14, extra: [{ at: 'hit', id: 'callout', texts, color, size: 17, ox: 40, oy: -30 }] });
 const fin = (hits, dur, intro, outro, wash) => finisher({ hits, dur, intro, outro, shapes: ['heart', 'star'], style: 'heart',

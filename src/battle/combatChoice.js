@@ -16,6 +16,7 @@ import { CHARGE } from '../data/heroFinisher.js';
 import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { weakStageTo } from './weakness.js';
+import { REF_ASKS } from './combatRefTricks.js';
 import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
 
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
@@ -31,6 +32,7 @@ export const choiceMethods = {
   // 選択肢の説明：どんな技か、それぞれを選ぶと何が起こるか
   choiceNotes(enemy, skillId) {
     const { B } = this;
+    if (REF_ASKS.has(skillId) && this.refAskPending?.skillId === skillId) return this.refAskPending.notes;   // 契約・おあずけ（2026-12-12。combatRefTricks.js）
     if (skillId === 'companionLure') {   // 仲間が捕まった瞬間の誘い（2026-12-03）
       const L = B.companions?.lure ?? {};
       const name = this.companionLurePending?.name ?? '仲間';
@@ -123,6 +125,7 @@ export const choiceMethods = {
   /** 誘いの技の重み（enemyActions から）：受け入れた子ほど、しつこく誘ってくる */
   /** 選択肢を出す技か（B.temptation.choiceSkills に入っている誘いだけ。ほかは、ふつうの技として当たる） */
   activeChoiceFor(speciesId, skillId) {
+    if (REF_ASKS.has(skillId)) { const a = this.refAskPending; return a?.skillId === skillId ? { skillId, intro: a.intro, acceptLabel: a.acceptLabel, resistLabel: a.resistLabel, acceptLine: a.acceptLine, resistLine: a.resistLine, timeoutLine: a.timeoutLine } : null; }   // 契約・おあずけ（2026-12-12）
     if (skillId === 'releaseAsk') return releaseChoiceOf(speciesId);   // 出しきりの誘い（data/burstRelease.js）
     if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
     if (skillId === 'surrenderAsk') return this.surrenderPending ? { skillId, intro: this.surrenderPending.intro, acceptLabel: SURRENDER.acceptLabel, resistLabel: SURRENDER.resistLabel, acceptLine: SURRENDER.acceptLine, resistLine: SURRENDER.resistLine, timeoutLine: SURRENDER.timeoutLine } : null;   // 2026-12-07
@@ -247,7 +250,7 @@ export const choiceMethods = {
     this.choice = null;
     this.stage.end('choice');
     this.emit('enemyChoiceEnd');
-    if (e?.adv?.lewdAlly) {   // エロ味方の誘い：振り払った＝断った（2026-12-10）
+    if (e?.adv?.lewdAlly || REF_ASKS.has(skillId)) {   // エロ味方の誘い・契約とおあずけ：振り払った＝断った（2026-12-10・12）
       const cur = this.director.current;
       if (cur?.payload?.prelude && cur.payload.active === active) this.director.finish(cur, true);
       active.continueSkill({ answer: 'resist' });
@@ -339,12 +342,13 @@ export const choiceMethods = {
     this.rememberTempt(enemy, answer);
     this.promiseOnChoice?.(enemy, answer);   // 約束のお守り（2026-12-07。combatHunt.js）：断れば支え、乗れば砕ける
     this.girlHook('choice', enemy, skillId, answer);   // 女の子ごとのしくみ
-    this.lewdOnEnemyChoice?.(enemy, answer);   // エロ味方：ギャルの「受けちゃえ」・チャイナのからかい（2026-12-10）
+    this.lewdOnEnemyChoice?.(enemy, answer);
+    this.refOnChoice?.(enemy, answer, skillId);   // 慣れきった子のあしらい（2026-12-12）   // エロ味方：ギャルの「受けちゃえ」・チャイナのからかい（2026-12-10）
     if (answer === 'resist' && def?.cond) {
       this.handleEvents(this.conditions.recordResist(def.cond.id), enemy, skillId);
     }
     // 固有の断り方を持たない技（拘束など）は、従来どおり横へ避ける
-    if (answer === 'resist' && !def?.resist) {
+    if (answer === 'resist' && !def?.resist && !REF_ASKS.has(skillId)) {   // 契約・おあずけは、断った答えを返す
       if (this.dodgeChoice(enemy)) return true;
       this.emit('log', 'choiceBlocked', { name: enemy.name });
     }

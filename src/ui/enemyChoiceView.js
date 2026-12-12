@@ -270,6 +270,12 @@ export class EnemyChoiceView {
     resistBtn.append(holdHint);
     const acceptBtn = makeButton(`2  ♥ ${choice.acceptLabel}`, 'accept', notes?.accept ?? '');
     buttons.append(resistBtn, acceptBtn);
+    // いやな予感（2026-12-12。契約の誘い）：受ける札の上に、その子の一言
+    if (notes?.warn) {
+      const warn = el('div', `⚠ ${notes.warn}`);
+      style(warn, { width: '100%', textAlign: 'center', color: '#ff7ab8', font: `700 clamp(13px, 1.9vw, 17px) ${this.fontFamily}`, letterSpacing: '.06em', textShadow: '0 0 8px rgba(255, 45, 134, .8), 0 2px 3px rgba(0, 0, 0, .8)' });
+      buttons.prepend(warn);
+    }
     // どんな技か・答えないとどうなるか
     if (notes) {
       const info = el('div', `技：${notes.skill}　／　${notes.timeout}`);

@@ -85,7 +85,7 @@ import { drawRiteHover } from './ui/npcRiteMarks.js';
 import { getGirlLook } from './data/girlLooks.js';
 import { HeartFx, loadHeartOverrides } from './ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from './ui/kissmark.js';
-import { BodyMarkLayer } from './ui/bodyMarks.js';
+import { BodyMarkLayer, loadBodyMarkOverrides } from './ui/bodyMarks.js';
 import { BattleFx } from './ui/battleFx.js';
 import { DrainFx } from './ui/drainFx.js';
 import { Heartbeat } from './core/heartbeat.js';
@@ -181,6 +181,7 @@ const bodyMarks = new BodyMarkLayer(B, () => save.settings);   // 体の痕（20
 kissMarks.setArea('screen', { x: 0, y: 0, w: B.render.logicalWidth, h: B.render.logicalHeight });
 loadHeartOverrides();
 loadKissmarkOverrides();
+loadBodyMarkOverrides();   // 部位の痕の画像（あれば。2026-12-12）
 const battleFx = new BattleFx(B, {
   hearts: heartFx,
   kissMarks,

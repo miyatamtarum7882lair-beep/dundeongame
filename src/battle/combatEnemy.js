@@ -1087,6 +1087,7 @@ export const enemyMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated) this.refSkillHit?.(e, pl);   // おあずけの鍵・スイッチ・部位ごとに吸うもの（2026-12-12。combatRefTricks.js）
       else if (pl.blocked && !this.defeated) this.girlHook('skillMiss', e, pl);   // よけられても起きること（狐の分身 など。2026-12-02）
       if (!pl.blocked && !this.defeated) this.drainSlimeFeed?.('hit');   // ドレインスライムが育つ（2026-12-01）
       if (!pl.blocked && !this.defeated) this.webCoreSkillHit?.(e, pl);   // スキルウェブの魔性の力（2026-12-01。combatWebCore.js）

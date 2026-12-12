@@ -49,6 +49,9 @@ export const WEAKNESSES = {
     desc: '泉へ運ばれやすい（×1.5）。泉の 2 マス以内にいると、毎ターン経験値が泉へしたたる。泉の絞りが 2 回多い' },
   cauldronMark: { kind: 'cauldronMark', label: '大釜の味を覚えた体', icon: '釜', color: '#9b6bff', special: true, fixedPct: 50, from: '魔女の大釜', noDrain: true,
     desc: '大釜へ運ばれやすい（×1.5）。材料がひとつ多く入れられ、小さくされる時間が倍。大釜が満ちるのが早い（×0.7）' },
+  // 誓いの契約が 3 つ重なった（2026-12-12。battle/combatRefTricks.js）：契約した子たちの部位（persistent.pactAttrs）に、ずっと逆らえない
+  pactSlave: { kind: 'pactSlave', label: '契約した子の部位に逆らえない', icon: '契', color: '#ff2d86', special: true, fixedPct: 40, from: '誓いの契約（3 つ）',
+    desc: '契約した子たちの部位の攻めで、だれに吸われても増える量' },
   altarMark: { kind: 'altarMark', label: '祭壇の寝床癖', icon: '壇', color: '#ff4fa3', special: true, fixedPct: 50, from: '部位の祭壇', noDrain: true,
     desc: '祭壇へ運ばれやすい（×1.5）。祭壇の責めが 2 回多く、祭壇で刻まれる弱さが倍' }
 };

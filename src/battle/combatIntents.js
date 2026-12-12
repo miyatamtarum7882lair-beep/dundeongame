@@ -460,6 +460,7 @@ export const intentPlusMethods = {
     e.hitByHero = true;
     this.escDamaged?.(e);   // 予約を取り消す（combatEscalation.js）
     this.sigDamaged?.(e);            // 看板の攻め：焦らしが抜ける・宣言に抗う
+    this.summonChantBreak?.(e);      // 召喚の詠唱を崩す（2026-12-12。combatSummon.js）
     this.girlHook?.('damaged', e, dmg);   // 女の子ごとのしくみ（透明化が解ける など）
     this.girlOtherDamaged?.(e, dmg);   // ほかの子のしくみ（風紀委員長：女の子を叩いた、は違反）
     this.ritualDamaged?.(e);   // 堕落の儀式：叩けば途切れる（2026-12-02。combatMagic.js）

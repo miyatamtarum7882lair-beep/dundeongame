@@ -7,6 +7,8 @@
 import { PORTRAIT_HAIR_COLOR, PORTRAIT_REDESIGN } from './portraitRefs.js';
 import { COMPANION_DESIGNS, COMPANION_HAIR_DEFAULT } from './companionDesigns.js';
 import { FINAL_DESIGNS } from './finalGirlDesigns.js';
+import { SUMMON_DESIGNS } from './summonGirlDesigns.js';
+import { SUMMON_ART } from './summonGirls.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -163,6 +165,12 @@ Object.assign(GIRL_NAMES, {
 const FINAL_ART = {};
 for (const [id, d] of Object.entries(FINAL_DESIGNS)) {
   GIRL_LOOKS[id] = FINAL_ART[id] ? { art: FINAL_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
+  GIRL_NAMES[id] = d.name;
+}
+
+// 召喚の子 7 人（2026-12-12。docs/girls/prompts/summon/<ID>.md）。絵が届くまで、似た子の絵を借りる（SUMMON_ART）
+for (const [id, d] of Object.entries(SUMMON_DESIGNS)) {
+  GIRL_LOOKS[id] = SUMMON_ART[id] ? { art: SUMMON_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;
 }
 

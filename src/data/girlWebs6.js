@@ -2,7 +2,7 @@
 // 最後のステージの 23 人のスキルウェブ（docs/final-girls/design.md。書き方は data/girlWebs5.js と同じ）
 //   2026-12-01：表から作る（どのノードも実際に効く：技の吸う量・一時状態・吸う量・絶頂の瞬間）。
 //   しくみの数値（cfg）のノードは MECH（固有の道の 1・3 段目と、系統の道の 5 段目を置きかえる）
-import { stage5Skills, STAGE5_TABLE, STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';
+import { stage5Skills, GIRL5_TABLE as STAGE5_TABLE, STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';   // 召喚の子（2026-12-12）も
 
 const mul = (key, value) => ({ kind: 'mul', key, value });
 const skill = (id) => ({ kind: 'skill', id });
@@ -76,7 +76,15 @@ const SPEC = {
   bully: { branchNames: { charm: '胸と手の道', cruel: '学園の道', tease: 'いじめの道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'footTamed'], kiwami: 'いじめの極み', words: ['セーターの胸', 'いじめっ子', 'あだ名'] },
   peachHorn: { branchNames: { charm: '唇と胸の道', cruel: 'サキュバスの道', tease: 'ベッドの道' }, favorite: ['bind', 'gaze'], st: ['limp', 'dreamFog'], kiwami: '甘やかしの極み', words: ['唇と胸', '姉', 'ベッド'] },
   violetHorn: { branchNames: { charm: '胸と手の道', cruel: 'サキュバスの道', tease: '吸い上げの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'manaLeak'], kiwami: '吸い上げの極み', words: ['指先', '妹', '吸い上げ'] },
-  pinkSaint: { branchNames: { charm: '胸と唇の道', cruel: 'サキュバスの道', tease: '台帳の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'limp'], kiwami: '総決算の極み', words: ['胸と唇', '聖女', '台帳'] }
+  pinkSaint: { branchNames: { charm: '胸と唇の道', cruel: 'サキュバスの道', tease: '台帳の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'limp'], kiwami: '総決算の極み', words: ['胸と唇', '聖女', '台帳'] },
+  // 召喚の子（2026-12-12。data/summonGirls.js）
+  tongueFiend: { branchNames: { charm: '舌の道', cruel: '大悪魔の道', tease: 'レベル移しの道' }, favorite: ['bind', 'skill'], st: ['manaLeak', 'gazeLocked'], kiwami: '舐め尽くしの極み', words: ['長い舌', '大悪魔', 'レベル移し'] },
+  hornNun: { branchNames: { charm: '胸の道', cruel: '背教の道', tease: '懺悔の道' }, favorite: ['bind', 'skill'], st: ['weakExposed', 'limp'], kiwami: '背教の極み', words: ['ヴェールの胸', 'シスター', '罪'] },
+  goldEmpress: { branchNames: { charm: '胸と脚の道', cruel: '女帝の道', tease: '買い取りの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'weakExposed'], kiwami: '黄金の極み', words: ['毛皮の胸', '女帝', '値札'] },
+  throneHips: { branchNames: { charm: 'お尻の道', cruel: '玉座の道', tease: '入れ替わりの道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '玉座の極み', words: ['大きなお尻', '玉座', '入れ替わり'] },
+  roseBride: { branchNames: { charm: '胸の道', cruel: '花嫁の道', tease: '誓いの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'dreamFog'], kiwami: '永遠の誓いの極み', words: ['花嫁の胸', '花嫁', 'メロメロ'] },
+  moonWolf: { branchNames: { charm: '胸と手の道', cruel: '銀狼の道', tease: '写しの道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'handLed'], kiwami: 'アルバムの極み', words: ['レースの胸', '銀狼', '写し'] },
+  tailMaw: { branchNames: { charm: '口の道', cruel: 'サキュバスの道', tease: '尾の口の道' }, favorite: ['bind', 'skill'], st: ['limp', 'manaLeak'], kiwami: '底なしの極み', words: ['ふたつの口', 'サキュバス', '尾の口'] }
 };
 
 // しくみの数値のノード（2026-12-05。battle/girls/stage5/ が読む balance.girls[子].kit）。数値は仮
@@ -99,7 +107,15 @@ const MECH = {
   rainOnee: [N('大きな傘', '傘の広さ +1', cfgAdd('kit.umbrellaR', 1, { max: 3 }))],
   seniorWitch: [N('広い教室', '教室の広さ +1', cfgAdd('kit.classR', 1, { max: 5 })), N('熱心な生徒', '教室の中で見ている子の育ち方 +1', cfgAdd('kit.studentMul', 1, { max: 4 }))],
   bully: [N('しつこいあだ名', 'あだ名 1 つごとの吸う量 +2%', cfgAdd('kit.nickDrain', 0.02, { max: 0.16 })), N('あだ名だらけ', '覚えておけるあだ名 +2', cfgAdd('kit.nickMax', 2, { max: 12 }))],
-  peachHorn: [N('長いお昼寝', 'ベッドが 3 ターン長く残る', cfgAdd('kit.bedTurns', 3, { max: 20 }))]
+  peachHorn: [N('長いお昼寝', 'ベッドが 3 ターン長く残る', cfgAdd('kit.bedTurns', 3, { max: 20 }))],
+  // 召喚の子（2026-12-12）
+  tongueFiend: [N('長い舌', '舌の届く間合い +1', cfgAdd('kit.reach', 1, { max: 5 })), N('甘いレベル', '舌巻きのキスで移るレベル +25%', cfgAdd('kit.levelPerSec', 0.001, { max: 0.01 })), N('広い雨', '舐めとりの雨で舐めとる広さ +1', cfgAdd('kit.lickR', 1, { max: 5 }))],
+  hornNun: [N('重い罪', '罪 1 つごとの吸う量 +2%', cfgAdd('kit.sinMul', 0.02, { max: 0.12 })), N('深い告解', '我慢が少ないときの告解室 +20%', cfgAdd('kit.confessLowMul', 0.2, { max: 2.4 })), N('早い刻印', '罪が永続の弱さになるまで -1', cfgAdd('kit.sinWeakAt', -1, { min: 2 }))],
+  goldEmpress: [N('高い買い取り', '買い取りで払わされるお金 +5%', cfgAdd('kit.buyGold', 0.05, { max: 0.4 })), N('重い鎖', '金の鎖で引き寄せる +1 マス', cfgAdd('kit.pullN', 1, { max: 4 })), N('育つ財産', '払わせたもの 1 つごとの強さ +2%', cfgAdd('kit.boostPer', 0.02, { max: 0.1 }))],
+  throneHips: [N('重い玉座', '押すたびに入れ替わるレベル +30%', cfgAdd('kit.levelPerPress', 0.001, { max: 0.008 })), N('遠くまで運ぶ', '玉座へ運べる距離 +2', cfgAdd('kit.carryFar', 2, { max: 10 }))],
+  roseBride: [N('すぐメロメロ', 'メロメロが溢れるまで -2', cfgAdd('kit.meroMax', -2, { min: 6 })), N('深い誓い', '誓いのキスのメロメロ +1', cfgAdd('kit.vowAdd', 1, { max: 6 })), N('長い檻', 'ハートの檻が 1 ターン長い', cfgAdd('kit.cageTurns', 1, { max: 6 }))],
+  moonWolf: [N('いい写し', '写し 1 枚ごとの、ほかの子の強さ +1%', cfgAdd('kit.photoBoost', 0.01, { max: 0.05 })), N('分厚いアルバム', '写しの上限 +10', cfgAdd('kit.photoMax', 10, { max: 60 }))],
+  tailMaw: [N('長い尾', '尾の丸呑みの届く距離 +1', cfgAdd('kit.swallowR', 1, { max: 6 })), N('よく吸う尾', '呑まれているあいだの吸う量 +25%', cfgAdd('kit.perSec', 0.003, { max: 0.03 })), N('ふたつの口の極み', 'ふたつの口の倍率 +0.5', cfgAdd('kit.twinMul', 0.5, { max: 3.5 }))]
 };
 
 export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => {

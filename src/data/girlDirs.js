@@ -53,7 +53,9 @@ const FAV = {
   // 最後のステージ（2026-12-05）
   queenSucc: 'front', hushCat: 'side', dragonMiko: 'front', lickOnee: 'side', dropoutMage: 'front', crestGal: 'front', fallingAngel: 'front', scentBunny: 'front',
   squatBunny: 'back', whiteSucc: 'front', bellGirl: 'front', crowdOnee: 'back', copyImp: 'side', prefect: 'front', clawFiend: 'front', collarImp: 'side',
-  rainOnee: 'front', pirate: 'side', seniorWitch: 'front', bully: 'front', peachHorn: 'front', violetHorn: 'side', pinkSaint: 'front'
+  rainOnee: 'front', pirate: 'side', seniorWitch: 'front', bully: 'front', peachHorn: 'front', violetHorn: 'side', pinkSaint: 'front',
+  // 召喚の子（2026-12-12）
+  tongueFiend: 'front', hornNun: 'front', goldEmpress: 'front', throneHips: 'back', roseBride: 'front', moonWolf: 'side', tailMaw: 'back'
 };
 
 /** その子の得意な向き（front・side・back） */
