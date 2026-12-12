@@ -48,7 +48,7 @@ export const inZone = (e, x, y) => {
 };
 
 /** t へ 1 歩（ほかの子・主人公のマスは通らない）。動けたら true */
-export function evStepTo(c, e, t) {
+export function evStepTo(c, e, t, { dry = false } = {}) {
   if (e.tx === t.x && e.ty === t.y) return false;
   const w = c.exp.map.w;
   const walk = (x, y) => c.exp.walk(x, y) && (!c.exp.unitAt(x, y) || c.exp.unitAt(x, y) === e);
@@ -65,6 +65,7 @@ export function evStepTo(c, e, t) {
     if (!best || d < best.d) best = { x, y, d };
   }
   if (!best || best.d >= dist[e.ty * w + e.tx]) return false;
+  if (dry) return true;   // 2026-12-12：歩けるかを見るだけ（予告「こぼれを拾う」を決めるとき）
   e.moveTo(best.x, best.y);
   return true;
 }

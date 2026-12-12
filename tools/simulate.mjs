@@ -438,11 +438,18 @@ function installAudit(combat, exp) {
     for (const u of [a, b]) phaseActed.add(u.id);
   });
   wrap(combat.bonds, 'start', (a) => { if (a === actor) note('mockRub'); });
+  // 2026-12-12：作戦・魔法・拾う も、予告の名前で数える（前は数えておらず「何もしない」に見えていた）
+  for (const [fn, what] of [['carryHero', 'carry'], ['carryDestAct', 'carry'], ['fountainCarry', 'carry'], ['bellAttach', 'bell'], ['diveAct', 'dive'], ['drainSlimeAct', 'slimeCurse'], ['mansionPushAct', 'push'], ['mimicCall', 'mimic']]) {
+    if (typeof combat[fn] === 'function') wrap(combat, fn, (e) => { if (e === actor) note(what); });
+  }
+  if (typeof combat.spillPickAct === 'function') { const o = combat.spillPickAct.bind(combat); combat.spillPickAct = (e, t) => { const r = o(e, t); if (r && e === actor) note('spillPick'); return r; }; }
+  if (typeof combat.magicAct === 'function') wrap(combat, 'magicAct', (e, tac) => { if (e === actor) note(tac?.kind ?? 'magic'); });
   const decide = combat.enemyDecide.bind(combat);
   combat.enemyDecide = (e, ctx) => {
     if (phaseTurn !== combat.phaseSerial) { phaseTurn = combat.phaseSerial; phaseActed = new Set(); }
     const already = phaseActed.has(e.id);
     const intent = e.intent ? { ...e.intent } : null;
+    const tacBefore = e.tactic ?? null;
     actor = e;
     acted = null;
     const r = decide(e, ctx);
@@ -457,6 +464,12 @@ function installAudit(combat, exp) {
       : intent.kind === 'move' ? 'move' : intent.kind === 'idle' ? 'idle' : intent.kind === 'showOff' ? 'showOff'
         : intent.kind === 'mockRub' ? 'mockRub' : intent.kind === 'unite' ? 'unite' : intent.kind;
     let ok = did === want;
+    // 予告した作戦の「その時」を待っている（抱えて運ぶ・飛び降りる・詠唱）：作戦が残っていれば正しい
+    if (!ok && did === 'none' && tacBefore && e.tactic === tacBefore) ok = true;
+    // こすり合わせの相方は、呼ばれるのを待つ
+    if (intent.kind === 'mockRubPartner' && did === 'none') ok = true;
+    // 偽りの予告（様子見のふり → 声真似などの技）
+    if (intent.feint && (did === 'skill:' + intent.feint || did === 'mimic')) ok = true;
     // 印の誘い・組み合わせ技は、乗る／乗らないで変わる（どれでも正しい）
     if (['combo', 'finisher', 'backTease'].includes(intent.kind)) ok = true;
     if (intent.kind === 'comboPartner') { ok = did === 'none' || did === 'unite' || did === 'move'; if (!ok) audit.comboPartnerActed += 1; }
@@ -467,7 +480,7 @@ function installAudit(combat, exp) {
     else {
       const key = `${intent.kind}→${did.split(':')[0]}`;
       audit.mismatch[key] = (audit.mismatch[key] ?? 0) + 1;
-      if (audit.samples.length < 12) audit.samples.push({ name: e.name, intent: want, did, dist: ctx?.dist });
+      if (audit.samples.length < 12 || (did.startsWith('skill') && audit.samples.length < 24)) audit.samples.push({ name: e.name, intent: want, did, dist: ctx?.dist });
     }
     return r;
   };

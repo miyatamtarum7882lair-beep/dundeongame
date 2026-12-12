@@ -308,7 +308,7 @@ export const tacticsMethods = {
     }
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     const bind = (ENEMIES_BY_ID[e.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]);
-    if (bind && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) e.pendingSkill = { skillId: bind, category: 'bind' };
+    if (bind && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) this.armBind(e, bind);
     this.fx({ type: 'wash', color: '#8a3dff', alpha: 0.28, mode: 'bottom', life: 1.0, inSec: 0.05 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '声真似……背中を、取られた', color: this.theme(e).main, size: 22, life: 1.8, wobble: 0 });
     this.emit('se', { id: 'noticeSting', gain: 0.8 });

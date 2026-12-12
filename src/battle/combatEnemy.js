@@ -81,6 +81,10 @@ export const enemyMethods = {
       const tile = e.intent.tile;
       e.intent = null;
       if (this.spillPickAct?.(e, tile)) return null;
+      // 2026-12-12：雫がもう無い・歩けない：くじを引き直さず（予告と違う技を出さない）、様子見か、近づく
+      if (dist > 1) return 'move';
+      this.enemyIdle(e);
+      return null;
     } else if (!this.bound && !e.planned && this.spillSeek?.(e, dist)) {
       e.intent = null;
       return null;
@@ -201,6 +205,15 @@ export const enemyMethods = {
         : intent?.kind === 'idle' ? actions.find((x) => x.category === 'idle') : null;
     // 予告した技が届かなくなった（勇者が離れた）：くじを引き直さず、近づく
     if (intent?.skillId && !planned && dist > this.skillRangeOf(e, intent.skillId)) return 'move';
+    // 2026-12-12：予告した手が、いまは出せない（接近の予告なのにもう隣・様子見の予告なのに離れている・拘束の予告なのに振りほどいた直後）：
+    //   くじを引き直さず（予告と違う技を出さない）、様子を見る。接近の予告で離れていれば、近づく
+    //   冒険者を狙う・挟み撃ち・人形 など、ほかの予告がもうできなくなったときも同じ
+    if (intent && !planned && !intent.feint) {
+      if (intent.kind === 'move' && dist > 1) return intent.retreat ? 'retreat' : 'move';
+      if (intent.skillId && dist > 1) return 'move';   // 物陰に入られて見えない など：近づく
+      this.enemyIdle(e);
+      return null;
+    }
     const picked = planned
       ?? (combo && Math.random() < B.battle.comboChance ? combo : pickWeighted(applyLearning(actions, ctx, B)));
     e.ambushPounce = false;   // 飛びついた直後の一手は、ここまで
@@ -607,6 +620,15 @@ export const enemyMethods = {
       if (line) this.speak(e, line);
     }
     this.emit('log', 'enemyIdle', { name: e.name });
+  },
+
+  /** 不意打ち（声真似で振り向いた・飛び降り・偽の SOS など）で、次の番の拘束を決める。頭上の予告も「拘束」に書き換える（2026-12-12。前は古い予告のまま、別の技が出ていた） */
+  armBind(e, skillId) {
+    if (!e || !skillId) return;
+    e.pendingSkill = { skillId, category: 'bind' };
+    e.intent = { kind: 'bind', skillId, pending: true };
+    e.planned = true;
+    this.markIntentEdge?.(e);
   },
 
   prepareSkill(e, skillId, ctx) {

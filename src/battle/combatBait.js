@@ -219,7 +219,7 @@ export const baitMethods = {
       // 隣の仲間は、次の番に抱きつく
       const near = crew.find((u) => alive(this, u) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1);
       const bind = near && (ENEMIES_BY_ID[near.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]);
-      if (bind && !this.bound) near.pendingSkill = { skillId: bind, category: 'bind' };
+      if (bind && !this.bound) this.armBind(near, bind);
     });
   },
 

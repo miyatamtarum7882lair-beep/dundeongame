@@ -128,7 +128,7 @@ export const lossEventMethods = {
       this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 1), e, null);
       this.spillFrom?.(e, C.spill ?? 1, { near: true, noCallout: true, label: 'のしかかられて、こぼれた', log: 'のしかかられた拍子に、経験値がこぼれた' });
       const bind = (ENEMIES_BY_ID[e.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]);
-      if (bind && !this.bound && ex.units.includes(e)) e.pendingSkill = { skillId: bind, category: 'bind' };
+      if (bind && !this.bound && ex.units.includes(e)) this.armBind(e, bind);
     });
     this.later(0.8, () => { if (ex.units.includes(e)) this.speak(e, pick(DIVE_LINES)); });
     this.emit('log', 'girlNote', { text: `${e.name}が、${tac.rise ?? 1} 段上から飛び降りてきて、のしかかられた（次の番、そのまま拘束される）` });
@@ -415,7 +415,7 @@ export const lossEventMethods = {
     }
     const planter = hiders.find((u) => u.id === f.by) ?? hiders[0];
     const bind = (ENEMIES_BY_ID[planter.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]);
-    if (bind && chebyshev(planter.tx, planter.ty, hero.tx, hero.ty) <= 1) planter.pendingSkill = { skillId: bind, category: 'bind' };
+    if (bind && chebyshev(planter.tx, planter.ty, hero.tx, hero.ty) <= 1) this.armBind(planter, bind);
     this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 1), planter, null);
     this.later(0.4, () => { if (!this.defeated) this.gimmickDrain(planter, C.mpRate ?? 0.06, null, '偽の SOS', { noFinish: true }); });
     this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, f.companion ? pick([`${COMPANIONS[f.companion].name}の声、似てたでしょ♡ ……本物は、まだあっちで吸われてるよ？`, 'ざんねん、こっちは偽物でした♡ 急がないと、あの子……ふふ']) : pick(SOS_SPRING)); });
