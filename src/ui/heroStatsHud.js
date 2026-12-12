@@ -42,7 +42,89 @@ export const resistTextColor = (r) => (r > 0 ? '#bff3ea' : r < 0 ? '#ff9fd0' : '
  * @param {{ x: number, y: number, atk: number, resistOf: (attr: string) => number, font: string, out?: Set<string> }} o
  * @returns {{ atk: object, resist: Record<string, object> }} 取り出しの演出が使う、それぞれの場所（この関数の座標）
  */
-export function drawHeroStats(g, { x, y, atk, resistOf, font, out = new Set() }) {
+/**
+ * 攻撃力の剣のゲージ（2026-12-13）。刃が金色に満ちている割合 = いまの攻撃力 ÷ 本来の攻撃力（吸われる・脱力で減る）。
+ *   減った分の刃は、桃色に濁って、ひびが入る。演出（statSqueezeFx）からも使う
+ */
+export function drawAtkSword(g, { x, y, w, h = 10, mul = 1, alpha = 1, t = 0 }) {
+  const k = Math.max(0, Math.min(1, mul));
+  const hilt = Math.round(h * 1.6);
+  const bx = x + hilt;
+  const bw = Math.max(8, w - hilt);
+  const tip = h * 0.9;
+  const blade = (len) => {
+    g.beginPath();
+    g.moveTo(bx, y - h / 2);
+    g.lineTo(bx + len - tip, y - h / 2);
+    g.lineTo(bx + len, y);
+    g.lineTo(bx + len - tip, y + h / 2);
+    g.lineTo(bx, y + h / 2);
+    g.closePath();
+  };
+  g.save();
+  g.globalAlpha *= alpha;
+  // 刃の器（暗い）
+  blade(bw);
+  g.fillStyle = 'rgba(255,255,255,0.10)';
+  g.fill();
+  // 減った分：桃色に濁る
+  if (k < 1) {
+    g.save();
+    blade(bw);
+    g.clip();
+    g.fillStyle = 'rgba(255,79,154,0.28)';
+    g.fillRect(bx + bw * k, y - h, bw * (1 - k) + 2, h * 2);
+    g.strokeStyle = 'rgba(255,159,208,0.7)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {   // ひび
+      const cx = bx + bw * k + (bw * (1 - k)) * (0.2 + 0.3 * i);
+      g.beginPath();
+      g.moveTo(cx, y - h / 2);
+      g.lineTo(cx + 3, y - 1);
+      g.lineTo(cx - 2, y + 1);
+      g.lineTo(cx + 1, y + h / 2);
+      g.stroke();
+    }
+    g.restore();
+  }
+  // 残っている分：金の刃（光が流れる）
+  if (k > 0) {
+    g.save();
+    blade(bw);
+    g.clip();
+    const gr = g.createLinearGradient(bx, y - h / 2, bx, y + h / 2);
+    gr.addColorStop(0, '#fff6c8');
+    gr.addColorStop(0.45, '#ffd36b');
+    gr.addColorStop(1, '#c8902a');
+    g.fillStyle = gr;
+    g.fillRect(bx, y - h, bw * k, h * 2);
+    const sx = bx + ((t * 0.6) % 1.4) * bw * k - 10;
+    const sh = g.createLinearGradient(sx - 10, 0, sx + 10, 0);
+    sh.addColorStop(0, 'rgba(255,255,255,0)');
+    sh.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh;
+    g.fillRect(Math.max(bx, sx - 10), y - h, Math.min(20, bx + bw * k - (sx - 10)), h * 2);
+    g.restore();
+  }
+  // ふち
+  blade(bw);
+  g.strokeStyle = k < 1 ? '#ff9fd0' : '#ffd36b';
+  g.lineWidth = 1;
+  g.stroke();
+  // つば・柄
+  g.fillStyle = '#ffd36b';
+  g.fillRect(bx - 3, y - h * 0.85, 3, h * 1.7);
+  g.fillStyle = '#8a5a3a';
+  g.fillRect(x + 2, y - h * 0.28, hilt - 5, h * 0.56);
+  g.beginPath();
+  g.arc(x + 2, y, h * 0.32, 0, Math.PI * 2);
+  g.fillStyle = '#ffd36b';
+  g.fill();
+  g.restore();
+}
+
+export function drawHeroStats(g, { x, y, atk, atkMul = 1, resistOf, font, out = new Set(), time = 0 }) {
   const h = TOP + 14 + GH + 18 + 6;
   const slots = { atk: { x: x + 8, y: y + 4, w: W - 16, h: 20 }, resist: {} };
   g.save();
@@ -62,9 +144,11 @@ export function drawHeroStats(g, { x, y, atk, resistOf, font, out = new Set() })
   g.textAlign = 'left';
   g.fillText('攻撃力', x + 8, ay);
   g.font = `bold 14px ${font}`;
-  g.fillStyle = '#ffd36b';
+  g.fillStyle = atkMul < 0.995 ? '#ff9fd0' : '#ffd36b';
   g.textAlign = 'right';
   g.fillText(String(Math.round(atk)), x + W - 8, ay);
+  // 2026-12-13：攻撃力を、剣のゲージで（減った分は桃色に濁る）
+  drawAtkSword(g, { x: x + 50, y: ay, w: W - 50 - 40, h: 9, mul: atkMul, t: time });
   g.globalAlpha = 1;
   // 耐性：縦のゲージ 5 本
   const x0 = x + (W - COL * TRAIN_PARTS.length) / 2 + COL / 2;

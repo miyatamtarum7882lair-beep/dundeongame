@@ -2702,7 +2702,7 @@ function render() {
   if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
     const sy = gemY + LV.r + 16;   // レベルの宝石の下
     const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
-      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul(), resistOf: (a) => combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
+      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul(), atkMul: combat.eco.attackMul(), time: clock.time, resistOf: (a) => combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
     }));
     const tx = (x) => 16 + (x - 16) * hudK;
     const ty = (y) => gaugeY + (y - gaugeY) * hudK;

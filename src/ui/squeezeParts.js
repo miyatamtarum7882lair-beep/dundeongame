@@ -1,0 +1,511 @@
+// File: src/ui/squeezeParts.js
+// 搾り取りの演出（ui/statSqueezeFx.js）で、取り出したゲージを挟む・吸う・握る部位の絵（2026-12-13）。
+//   画像（public/assets/fx/squeeze_<部位>.png。docs/fx/drain-ui-prompts-A.md）があれば、それを使う。
+//   無ければ、コードで描く：前の丸だけの絵を、ゲームのほかの絵（アニメ調・ピンクとハート）に合わせて描き込んだもの。
+//     胸：ピンクのレースのブラ（ふちのフリル・まん中のリボン）／お尻：ローズのショーツ（ウエストのゴム・すその レース）
+//     足裏：白いニーソックスの足の形（かかと・土踏まず・指のふくらみ）／くちびる：上くちびるの山・グロスの照り
+//     手：手のひら（奥）と、ゲージに巻きつく指（手前。ピンクのネイル）
+//   どれも、押しこむ（press）と押しつぶされた形になり、内側（ゲージに触れる面）に、赤みの陰が寄る
+
+const SKIN_HI = '#fff3ec';
+const SKIN = '#ffdccd';
+const SKIN_MID = '#f8c3b4';
+const SKIN_D = '#e9998f';
+const LACE = '#ffe3f0';
+
+// ---------------- 画像（あれば） ----------------
+const IMG_NAMES = ['bust_l', 'bust_r', 'hip_l', 'hip_r', 'foot_l', 'foot_r', 'mouth', 'hand_back', 'hand_front'];
+const imgs = {};
+let loading = false;
+function loadImgs() {
+  if (loading || typeof Image === 'undefined') return;
+  loading = true;
+  for (const n of IMG_NAMES) {
+    const im = new Image();
+    im.onload = () => { imgs[n] = im; };
+    im.onerror = () => {};
+    im.src = `assets/fx/squeeze_${n}.png`;
+  }
+}
+const img = (n) => { loadImgs(); return imgs[n] ?? null; };
+
+/** 画像を、中心 (x, y)・高さ h で描く（縦横比はそのまま） */
+function drawImg(g, im, x, y, h) {
+  const w = (im.width / im.height) * h;
+  g.drawImage(im, x - w / 2, y - h / 2, w, h);
+}
+
+// ---------------- 胸・お尻（左右から挟む） ----------------
+/**
+ * @param {{ cx:number, cy:number, H:number, gw:number, press:number, k:number, color:string }} o
+ *   cx・cy：ゲージの中心・H：ゲージの高さ・gw：ゲージの太さ・press：押しこみ 0〜1・k：出てくる 0〜1
+ */
+export function drawPinchPair(g, part, o) {
+  const { cx, cy, H, gw, press, k } = o;
+  const R = part === 'bust' ? H * 0.34 : H * 0.4;
+  const open = (1 - k) * R * 1.4;
+  const gap = gw / 2 + R * (0.9 - 0.3 * press) + open;
+  const y = cy + (part === 'hip' ? H * 0.08 : 0);
+  for (const side of [-1, 1]) {
+    const x = cx + side * gap;
+    const im = img(`${part}_${side < 0 ? 'l' : 'r'}`);
+    g.save();
+    g.translate(x, y);
+    g.scale(1 - 0.16 * press, 1 + 0.1 * press);
+    if (im) drawImg(g, im, 0, 0, R * 2.3);
+    else if (part === 'bust') drawBust(g, R, side, press);
+    else drawHip(g, R, side, press);
+    g.restore();
+  }
+  if (part === 'bust' && !img('bust_l')) drawRibbon(g, cx, y - R * 0.62, R * 0.22, o.color);
+}
+
+/** 胸 1 つ（side：-1 左・1 右。内側 = -side の向き） */
+function drawBust(g, R, side, press) {
+  const shape = () => {
+    g.beginPath();
+    g.ellipse(0, R * 0.04, R * 0.96, R, 0, 0, Math.PI * 2);
+  };
+  // 肌
+  const gr = g.createRadialGradient(side * R * 0.2, -R * 0.35, R * 0.1, 0, 0, R * 1.05);
+  gr.addColorStop(0, SKIN_HI);
+  gr.addColorStop(0.55, SKIN);
+  gr.addColorStop(1, SKIN_MID);
+  shape();
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  shape();
+  g.clip();
+  // 内側（ゲージに触れる面）の赤みの陰：押しこむほど濃い
+  const ig = g.createLinearGradient(-side * R, 0, -side * R * 0.35, 0);
+  ig.addColorStop(0, `rgba(226,110,130,${0.45 + 0.3 * press})`);
+  ig.addColorStop(1, 'rgba(226,110,130,0)');
+  g.fillStyle = ig;
+  g.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);
+  // ブラのカップ：下 6 割。上のふちは、外側が高く内側へ下がる曲線
+  const topOut = -R * 0.2;
+  const topIn = R * 0.05;
+  const cup = () => {
+    g.beginPath();
+    g.moveTo(side * R * 1.05, topOut);
+    g.bezierCurveTo(side * R * 0.4, topOut - R * 0.18, -side * R * 0.4, topIn - R * 0.12, -side * R * 1.05, topIn);
+    g.lineTo(-side * R * 1.05, R * 1.2);
+    g.lineTo(side * R * 1.05, R * 1.2);
+    g.closePath();
+  };
+  const cg = g.createLinearGradient(0, topOut, 0, R);
+  cg.addColorStop(0, '#ff9cc6');
+  cg.addColorStop(0.5, '#ff7ab3');
+  cg.addColorStop(1, '#e8548f');
+  cup();
+  g.fillStyle = cg;
+  g.fill();
+  // カップの縫い目と、小さな水玉
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(side * R * 0.15, topOut + R * 0.05);
+  g.quadraticCurveTo(side * R * 0.05, R * 0.5, side * R * 0.3, R * 1.0);
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.28)';
+  for (let i = 0; i < 9; i++) {
+    const px = (i % 3 - 1) * R * 0.45 + side * R * 0.1;
+    const py = R * (0.25 + 0.27 * Math.floor(i / 3));
+    g.beginPath();
+    g.arc(px, py, R * 0.04, 0, Math.PI * 2);
+    g.fill();
+  }
+  // ふちのレース（小さな半円を並べる）
+  g.fillStyle = LACE;
+  for (let u = 0; u <= 1.0001; u += 1 / 9) {
+    const p = bez(side * R * 1.05, topOut, side * R * 0.4, topOut - R * 0.18, -side * R * 0.4, topIn - R * 0.12, -side * R * 1.05, topIn, u);
+    g.beginPath();
+    g.arc(p.x, p.y - R * 0.01, R * 0.07, Math.PI, 0);
+    g.fill();
+  }
+  g.restore();
+  // 肩ひも（外側から上へ）
+  g.strokeStyle = '#ff7ab3';
+  g.lineWidth = Math.max(2, R * 0.07);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(side * R * 0.62, topOut - R * 0.05);
+  g.quadraticCurveTo(side * R * 0.55, -R * 0.75, side * R * 0.4, -R * 1.25);
+  g.stroke();
+  // 輪郭と照り
+  shape();
+  g.strokeStyle = 'rgba(190,80,105,0.55)';
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.6)';
+  g.beginPath();
+  g.ellipse(side * R * 0.28, -R * 0.5, R * 0.2, R * 0.1, side * 0.5, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** お尻の半分 1 つ */
+function drawHip(g, R, side, press) {
+  const shape = () => {
+    g.beginPath();
+    g.ellipse(0, 0, R * 0.98, R, 0, 0, Math.PI * 2);
+  };
+  const gr = g.createRadialGradient(side * R * 0.25, -R * 0.2, R * 0.1, 0, 0, R * 1.05);
+  gr.addColorStop(0, SKIN_HI);
+  gr.addColorStop(0.6, SKIN);
+  gr.addColorStop(1, '#eeb0b8');
+  shape();
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  shape();
+  g.clip();
+  const ig = g.createLinearGradient(-side * R, 0, -side * R * 0.3, 0);
+  ig.addColorStop(0, `rgba(200,80,130,${0.4 + 0.3 * press})`);
+  ig.addColorStop(1, 'rgba(200,80,130,0)');
+  g.fillStyle = ig;
+  g.fillRect(-R * 1.1, -R * 1.1, R * 2.2, R * 2.2);
+  // ショーツ：上 55%。すそは、内側へ下がる斜めの曲線
+  const legOut = R * 0.05;
+  const legIn = R * 0.45;
+  const sg = g.createLinearGradient(0, -R, 0, legIn);
+  sg.addColorStop(0, '#e0457f');
+  sg.addColorStop(1, '#c8306c');
+  // 外側（side）のすそは高く、内側は低い。右回りに 1 周する（ねじれないように）
+  const yR = side > 0 ? legOut : legIn;
+  const yL = side > 0 ? legIn : legOut;
+  g.beginPath();
+  g.moveTo(-R * 1.1, -R * 1.1);
+  g.lineTo(R * 1.1, -R * 1.1);
+  g.lineTo(R * 1.1, yR);
+  g.quadraticCurveTo(0, legOut + R * 0.08, -R * 1.1, yL);
+  g.closePath();
+  g.fillStyle = sg;
+  g.fill();
+  // ウエストのゴム
+  g.fillStyle = '#ff8fbf';
+  g.fillRect(-R * 1.1, -R * 0.98, R * 2.2, R * 0.12);
+  // すそのレース
+  g.fillStyle = LACE;
+  for (let u = 0; u <= 1.0001; u += 1 / 8) {
+    const x0 = side * R * 1.1;
+    const x2 = -side * R * 1.1;
+    const p = { x: (1 - u) ** 2 * x0 + 2 * (1 - u) * u * 0 + u * u * x2, y: (1 - u) ** 2 * legOut + 2 * (1 - u) * u * (legOut + R * 0.08) + u * u * legIn };
+    g.beginPath();
+    g.arc(p.x, p.y + R * 0.02, R * 0.06, 0, Math.PI);
+    g.fill();
+  }
+  // 布の照り
+  g.fillStyle = 'rgba(255,255,255,0.22)';
+  g.beginPath();
+  g.ellipse(side * R * 0.3, -R * 0.45, R * 0.35, R * 0.12, side * 0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  shape();
+  g.strokeStyle = 'rgba(160,60,110,0.5)';
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.ellipse(side * R * 0.32, R * 0.62, R * 0.18, R * 0.08, -side * 0.4, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** まん中のリボン（胸のあいだ） */
+function drawRibbon(g, x, y, s, color) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = color ?? '#ff4f9a';
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(side * s * 1.2, -s * 0.9, side * s * 1.3, 0);
+    g.quadraticCurveTo(side * s * 1.2, s * 0.9, 0, 0);
+    g.fill();
+  }
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(0, 0, s * 0.3, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+// ---------------- 足裏（左右から踏んで挟む） ----------------
+export function drawFeet(g, o) {
+  const { cx, cy, H, gw, press, k } = o;
+  const open = (1 - k) * 60;
+  for (const side of [-1, 1]) {
+    const x = cx + side * (gw / 2 + 1 - 8 * press + open);
+    const im = img(`foot_${side < 0 ? 'l' : 'r'}`);
+    g.save();
+    g.translate(x, cy);
+    if (im) { drawImg(g, im, side * H * 0.17, 0, H * 0.95); g.restore(); continue; }
+    g.scale(side, 1);   // 右へ向けて描く（左の足は、鏡写し）
+    drawSole(g, H, press);
+    g.restore();
+  }
+}
+
+/** 足の裏 1 つ：x = 0 が内側（ゲージに触れる）。つま先が上 */
+function drawSole(g, H, press) {
+  const L = H * 0.86;
+  const top = -L / 2;
+  const W = H * 0.3;
+  const path = () => {
+    g.beginPath();
+    g.moveTo(W * 0.45, L / 2);                                                   // かかと
+    g.bezierCurveTo(W * 0.05, L / 2, W * 0.02, L * 0.3, W * 0.12, L * 0.12);    // かかと → 土踏まず（内側がへこむ）
+    g.bezierCurveTo(W * 0.2, -L * 0.02, W * 0.0, -L * 0.18, W * 0.02, -L * 0.3);  // 土踏まず → 母指球
+    g.bezierCurveTo(W * 0.04, top + L * 0.05, W * 0.4, top - L * 0.02, W * 0.6, top + L * 0.02);   // 親指のふくらみ
+    g.bezierCurveTo(W * 0.95, top + L * 0.05, W * 1.1, top + L * 0.18, W * 1.05, -L * 0.25);      // 小指側
+    g.bezierCurveTo(W * 1.0, 0, W * 0.95, L * 0.3, W * 0.85, L * 0.42);
+    g.bezierCurveTo(W * 0.78, L / 2, W * 0.6, L / 2, W * 0.45, L / 2);
+    g.closePath();
+  };
+  // ニーソックス（白。陰は うす紫）
+  const gr = g.createLinearGradient(0, 0, W * 1.1, 0);
+  gr.addColorStop(0, `rgba(222,206,236,1)`);
+  gr.addColorStop(0.35, '#f8f4fc');
+  gr.addColorStop(1, '#e6dcf0');
+  path();
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  path();
+  g.clip();
+  // 内側の押しつけの赤み
+  g.fillStyle = `rgba(255,143,176,${0.18 + 0.3 * press})`;
+  g.beginPath();
+  g.ellipse(W * 0.1, -L * 0.05, W * 0.3, L * 0.32, 0, 0, Math.PI * 2);
+  g.fill();
+  // つま先とかかとの、すこし厚い布
+  g.fillStyle = 'rgba(200,184,220,0.45)';
+  g.beginPath();
+  g.ellipse(W * 0.55, top + L * 0.06, W * 0.62, L * 0.12, 0, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.ellipse(W * 0.5, L * 0.45, W * 0.5, L * 0.1, 0, 0, Math.PI * 2);
+  g.fill();
+  // 指の区切り
+  g.strokeStyle = 'rgba(170,150,195,0.55)';
+  g.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const tx = W * (0.32 + 0.2 * i);
+    g.beginPath();
+    g.moveTo(tx, top + L * 0.01);
+    g.lineTo(tx - W * 0.04, top + L * 0.09);
+    g.stroke();
+  }
+  g.restore();
+  path();
+  g.strokeStyle = 'rgba(150,120,180,0.7)';
+  g.lineWidth = 1.4;
+  g.stroke();
+  // 指（つま先の 5 つのふくらみ。親指が内側で大きい）
+  for (let i = 0; i < 5; i++) {
+    const r = W * (0.2 - i * 0.025);
+    const tx = W * (0.2 + i * 0.2);
+    const ty = top + L * (0.0 + i * 0.022) - r * 0.4;
+    g.beginPath();
+    g.ellipse(tx, ty, r, r * 1.15, 0, 0, Math.PI * 2);
+    g.fillStyle = i === 0 ? '#f4eefa' : '#efe8f6';
+    g.fill();
+    g.strokeStyle = 'rgba(150,120,180,0.65)';
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.fillStyle = 'rgba(255,170,200,0.35)';
+    g.beginPath();
+    g.ellipse(tx - r * 0.1, ty + r * 0.2, r * 0.55, r * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // 足首のリボン
+  g.fillStyle = '#ff7ab3';
+  g.beginPath();
+  g.ellipse(W * 0.5, L / 2 + 4, W * 0.32, 3, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+// ---------------- くちびる（ゲージの先に吸いつく） ----------------
+export function drawLips(g, o) {
+  const { cx, top, gw, press, k } = o;
+  const y = top - 10 - (1 - k) * 40 + press * 6;
+  const w = Math.max(56, gw * 3) * (1 - 0.15 * press);
+  const im = img('mouth');
+  if (im) { drawImg(g, im, cx, y - 2, w * 0.75); return; }
+  const hu = w * 0.17 + 1 * press;    // 上くちびるの厚み
+  const hl = w * 0.21 + 3 * press;    // 下くちびるの厚み
+  const half = w / 2;
+  // 上くちびる（山が 2 つ）
+  const upper = () => {
+    g.beginPath();
+    g.moveTo(cx - half, y);
+    g.bezierCurveTo(cx - half * 0.7, y - hu * 0.6, cx - half * 0.35, y - hu * 1.15, cx - half * 0.14, y - hu);
+    g.quadraticCurveTo(cx, y - hu * 0.55, cx + half * 0.14, y - hu);
+    g.bezierCurveTo(cx + half * 0.35, y - hu * 1.15, cx + half * 0.7, y - hu * 0.6, cx + half, y);
+    g.quadraticCurveTo(cx, y + 2, cx - half, y);
+    g.closePath();
+  };
+  const lower = () => {
+    g.beginPath();
+    g.moveTo(cx - half * 0.96, y + 1);
+    g.quadraticCurveTo(cx, y + 4, cx + half * 0.96, y + 1);
+    g.bezierCurveTo(cx + half * 0.7, y + hl * 1.1, cx - half * 0.7, y + hl * 1.1, cx - half * 0.96, y + 1);
+    g.closePath();
+  };
+  const ug = g.createLinearGradient(0, y - hu, 0, y);
+  ug.addColorStop(0, '#f0496a');
+  ug.addColorStop(1, '#b8183e');
+  upper();
+  g.fillStyle = ug;
+  g.fill();
+  const lg = g.createLinearGradient(0, y, 0, y + hl);
+  lg.addColorStop(0, '#c41f48');
+  lg.addColorStop(0.5, '#f04a6e');
+  lg.addColorStop(1, '#d42c55');
+  lower();
+  g.fillStyle = lg;
+  g.fill();
+  // 合わせ目（吸いこむすき間）
+  g.fillStyle = '#4a0620';
+  g.beginPath();
+  g.ellipse(cx, y + 1, gw * 0.5, 2 + 2 * press, 0, 0, Math.PI * 2);
+  g.fill();
+  // グロスの照り
+  g.fillStyle = 'rgba(255,255,255,0.75)';
+  g.beginPath();
+  g.ellipse(cx - half * 0.28, y + hl * 0.55, half * 0.18, 2.2, -0.1, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  g.beginPath();
+  g.ellipse(cx + half * 0.3, y - hu * 0.6, half * 0.1, 1.4, 0.2, 0, Math.PI * 2);
+  g.fill();
+  // 縦の細いしわ
+  g.strokeStyle = 'rgba(120,10,40,0.25)';
+  g.lineWidth = 0.8;
+  for (let i = -3; i <= 3; i++) {
+    const x = cx + i * half * 0.2;
+    g.beginPath();
+    g.moveTo(x, y + 3);
+    g.lineTo(x + i * 0.5, y + hl * 0.8);
+    g.stroke();
+  }
+}
+
+// ---------------- 手（握って、しごき上げる） ----------------
+/** 奥（手のひらと親指）を、ゲージより先に描く */
+export function drawHandBack(g, o) {
+  const { x, y } = handPos(o);
+  g.save();
+  g.translate(x, y);
+  g.scale(1.3, 1.3);
+  g.translate(-x, -y);
+  handBack(g, o, x, y);
+  g.restore();
+}
+
+function handBack(g, o, x, y) {
+  const im = img('hand_back');
+  if (im) { drawImg(g, im, x + o.gw * 0.4, y, 64); return; }
+  // 手のひら：ゲージの左に
+  const gr = g.createLinearGradient(x - 22, 0, x + 6, 0);
+  gr.addColorStop(0, SKIN_MID);
+  gr.addColorStop(0.6, SKIN);
+  gr.addColorStop(1, SKIN_HI);
+  g.fillStyle = gr;
+  g.beginPath();
+  g.moveTo(x - 30, y + 24);                         // 手首
+  g.quadraticCurveTo(x - 24, y + 2, x - 18, y - 16);
+  g.quadraticCurveTo(x - 6, y - 24, x + 6, y - 18);
+  g.lineTo(x + 6, y + 18);
+  g.quadraticCurveTo(x - 8, y + 24, x - 18, y + 30);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(200,110,110,0.5)';
+  g.lineWidth = 1.2;
+  g.stroke();
+  // 袖口のフリル
+  g.fillStyle = LACE;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.arc(x - 30 + i * 4, y + 26 + i * 1.5, 3.2, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/** 手前（ゲージに巻きつく指と、親指）を、ゲージのあとに描く */
+export function drawHandFront(g, o) {
+  const { x, y } = handPos(o);
+  g.save();
+  g.translate(x, y);
+  g.scale(1.3, 1.3);
+  g.translate(-x, -y);
+  handFront(g, { ...o, gw: o.gw / 1.3 }, x, y);
+  g.restore();
+}
+
+function handFront(g, o, x, y) {
+  const im = img('hand_front');
+  if (im) { drawImg(g, im, x + o.gw * 0.4, y, 64); return; }
+  const len = o.gw + 12;
+  for (let i = 0; i < 4; i++) {
+    const fy = y - 14 + i * 8.5;
+    const fl = len - Math.abs(i - 1.3) * 2.5;   // 中指がいちばん長い
+    const gr = g.createLinearGradient(0, fy - 4, 0, fy + 4);
+    gr.addColorStop(0, SKIN_HI);
+    gr.addColorStop(0.6, SKIN);
+    gr.addColorStop(1, SKIN_MID);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.roundRect(x + 2, fy - 3.8, fl, 7.6, 3.8);
+    g.fill();
+    g.strokeStyle = 'rgba(200,110,110,0.45)';
+    g.lineWidth = 0.8;
+    g.stroke();
+    // 関節のしわ
+    g.strokeStyle = 'rgba(210,130,130,0.5)';
+    g.beginPath();
+    g.moveTo(x + 2 + fl * 0.55, fy - 2.5);
+    g.lineTo(x + 2 + fl * 0.55, fy + 2.5);
+    g.stroke();
+    // ネイル
+    g.fillStyle = '#ff6fa8';
+    g.beginPath();
+    g.ellipse(x + fl - 1, fy, 2.6, 2.8, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.beginPath();
+    g.arc(x + fl - 1.8, fy - 1, 0.9, 0, Math.PI * 2);
+    g.fill();
+  }
+  // 親指：下から斜めに、ゲージの前へ
+  g.fillStyle = SKIN;
+  g.save();
+  g.translate(x - 2, y + 20);
+  g.rotate(-0.5);
+  g.beginPath();
+  g.roundRect(0, -4.5, o.gw * 0.7 + 8, 9, 4.5);
+  g.fill();
+  g.strokeStyle = 'rgba(200,110,110,0.45)';
+  g.lineWidth = 0.8;
+  g.stroke();
+  g.fillStyle = '#ff6fa8';
+  g.beginPath();
+  g.ellipse(o.gw * 0.7 + 5, 0, 2.6, 3, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+function handPos({ cx, cy, H, gw, press, k }) {
+  return { x: cx - gw / 2 - 4 - (1 - k) * 50, y: cy + H * 0.28 - press * H * 0.5 };
+}
+
+// ---------------- 小物 ----------------
+function bez(x0, y0, x1, y1, x2, y2, x3, y3, u) {
+  const a = (1 - u) ** 3;
+  const b = 3 * (1 - u) ** 2 * u;
+  const c = 3 * (1 - u) * u * u;
+  const d = u ** 3;
+  return { x: a * x0 + b * x1 + c * x2 + d * x3, y: a * y0 + b * y1 + c * y2 + d * y3 };
+}
+
+export const SQUEEZE_SKIN = { SKIN, SKIN_D, SKIN_MID, SKIN_HI };

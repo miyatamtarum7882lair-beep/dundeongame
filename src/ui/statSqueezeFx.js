@@ -12,17 +12,19 @@
 //   まとめて（2026-12-12。召喚の子の「まとめてどっぴゅん♡」）：耐性のゲージをぜんぶ取り出して束ね、その子のチャームポイントで束ごと搾る。
 //     搾るたびに、どのゲージの先からも、いっせいに噴き出す。最後の 1 回で「まとめてどっぴゅん♡」
 import { ATTRS } from '../data/enemies.js';
-import { drawResistGauge, resistText, resistTextColor } from './heroStatsHud.js';
+import { drawResistGauge, resistText, resistTextColor, drawAtkSword } from './heroStatsHud.js';
+import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
 
-const OUT = 0.45;     // 取り出す
-const PULSE = 0.55;   // 1 回搾る
-const BACK = 0.5;     // 戻す
+// 2026-12-13：ゆっくりに（前は 1.5 秒ほどで終わって、何をされたのか分からなかった）
+const OUT = 0.7;      // 取り出す
+const PULSE = 0.85;   // 1 回搾る
+const BACK = 0.75;    // 戻す
+const HOLD = 0.5;     // 搾り終えたあと、減った値を見せて止まる
+const SINGLE_PULSES = 3;   // 1 つの能力でも、3 回に分けて搾る（ぎゅっ → ぴゅっ → どぴゅっ）
 const MAX_PULSES = 6;
 const SCALE = 2.3;    // 取り出したゲージの大きさ
 const STAGE = { x: 300, y: 400 };   // 取り出したゲージを置くところ（HUD の右。主人公より左）
 
-const SKIN = '#ffd9c9';
-const SKIN_D = '#f3a7a0';
 const SE = {
   bust: ['pressBounce', 'climaxDrainMilk'], hip: ['muchiPress', 'thighSquish'], mouth: ['vacuumKiss', 'succubusSuck'],
   foot: ['footPress', 'expSquish'], hand: ['expSquish', 'climaxDrainMilk'], tail: ['vacuumKiss', 'succubusSuck']
@@ -63,7 +65,7 @@ export class StatSqueezeFx {
       return;
     }
     const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
-    this.queue.push({ key, kind, attr, part: p, tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: 1, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
+    this.queue.push({ key, kind, attr, part: p, tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: SINGLE_PULSES, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
     if (this.queue.length > 4) this.queue.shift();
   }
 
@@ -97,7 +99,7 @@ export class StatSqueezeFx {
     const j = this.job;
     if (j) {
       j.t += dt;
-      const squeezeEnd = OUT + j.pulses * PULSE;
+      const squeezeEnd = OUT + j.pulses * PULSE + HOLD;
       // 搾った瞬間（1 回ごとの山）
       while (j.done < j.pulses && j.t >= OUT + j.done * PULSE + PULSE * 0.45) {
         j.done += 1;
@@ -154,14 +156,14 @@ export class StatSqueezeFx {
     if (j.inject) {
       // 0 以下：もう出ない。上から、桃色の弱さを注がれる
       for (let i = 0; i < 6; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 10, y: tip.y - 60 - Math.random() * 20, vx: (Math.random() - 0.5) * 20, vy: 120 + Math.random() * 80, g: 600, life: 0.45, r: 3 + Math.random() * 2, color: '#ff4f9a', heart: i % 3 === 0 });
-      if (!j.quietText) this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 0.9, max: 0.9 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 1.3, max: 1.3 });
       return;
     }
     // しっぽ：吸った色が、しっぽを伝って流れていく（しっぽが脈打つ）
     if (j.part === 'tail') {
       j.sucks.push({ age: 0 });
       const last = j.done >= j.pulses;
-      if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last ? 'じゅるるっ♡' : 'ちゅうっ♡'} −${amt}`, color: '#ffd6ec', life: 1.0, max: 1.0, size: last ? 22 : 18 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last ? 'じゅるるっ♡' : 'ちゅうっ♡'} −${amt}`, color: '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 18 });
       this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.35, r: 26, color: '#ff9fd0' });
       for (let i = 0; i < 12; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
       return;
@@ -180,7 +182,7 @@ export class StatSqueezeFx {
     // 太い筋が、何本も噴き上がる
     for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: (up ? 3 : 5) * k - i * 0.8, color: i === 0 ? '#ffffff' : col, up });
     this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
-    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.0, max: 1.0, size: last ? 24 : 19 });
+    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: last ? 24 : 19 });
   }
 
   /** ゲージの位置（k：取り出しの進み 0〜1） */
@@ -204,12 +206,12 @@ export class StatSqueezeFx {
     else if (j) {
       const s = j.kind === 'atk' ? slots?.atk && { cx: slots.atk.x + slots.atk.w - 14, top: slots.atk.y, w: 10, h: slots.atk.h } : slots?.resist?.[j.attr];
       if (s) j.slot = s;
-      const squeezeEnd = OUT + j.pulses * PULSE;
+      const squeezeEnd = OUT + j.pulses * PULSE + HOLD;
       const k = j.t < OUT ? j.t / OUT : j.t < squeezeEnd ? 1 : 1 - (j.t - squeezeEnd) / BACK;
       const G = this.gaugeAt(j, clamp01(k));
       // 1 回の搾り：押しこむ（0〜0.45）→ ゆるめる
       let press = 0;
-      if (j.phase === 'squeeze') {
+      if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
         const q = ((j.t - OUT) % PULSE) / PULSE;
         press = q < 0.45 ? ease(q / 0.45) : 1 - ease((q - 0.45) / 0.55);
       }
@@ -240,6 +242,7 @@ export class StatSqueezeFx {
       // 挟む側（奥）→ ゲージ → 挟む側（手前）
       const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
       const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.18 * press : 0.42 * press;
+      if (partK > 0 && j.part === 'hand') this.drawPart(g, j, G, press, partK, 'back');   // 手のひらは、ゲージの奥
       this.drawGauge(g, j, G, pinch);
       if (partK > 0) this.drawPart(g, j, G, press, partK);
       // 名札
@@ -323,10 +326,10 @@ export class StatSqueezeFx {
 
   /** まとめて：束ねたゲージを、チャームポイントで束ごと搾る */
   drawBatch(g, j, slots) {
-    const squeezeEnd = OUT + j.pulses * PULSE;
+    const squeezeEnd = OUT + j.pulses * PULSE + HOLD;
     const k = j.t < OUT ? j.t / OUT : j.t < squeezeEnd ? 1 : 1 - (j.t - squeezeEnd) / BACK;
     let press = 0;
-    if (j.phase === 'squeeze') {
+    if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
       const q = ((j.t - OUT) % PULSE) / PULSE;
       press = q < 0.45 ? ease(q / 0.45) : 1 - ease((q - 0.45) / 0.55);
     }
@@ -378,8 +381,9 @@ export class StatSqueezeFx {
       g.globalAlpha = 1;
     }
     const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.12 * press : 0.3 * press;
-    j.subs.forEach((sub, i) => { sub.phase = j.phase; this.drawGauge(g, sub, Gs[i], pinch); });
     const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
+    if (partK > 0 && j.part === 'hand') this.drawPart(g, j, big, press, partK, 'back');
+    j.subs.forEach((sub, i) => { sub.phase = j.phase; this.drawGauge(g, sub, Gs[i], pinch); });
     if (partK > 0) this.drawPart(g, j, big, press, partK);
     if (j.phase === 'squeeze') {
       g.font = `bold 16px ${this.font}`;
@@ -410,19 +414,10 @@ export class StatSqueezeFx {
     g.scale(1 - pinch, 1 + pinch * 0.12);
     g.translate(-G.cx, -(G.top + G.h / 2));
     if (j.kind === 'atk') {
-      // 攻撃力：金のゲージ（下から。1 = いつもの攻撃力）
-      g.fillStyle = 'rgba(255,255,255,0.12)';
-      g.beginPath();
-      g.roundRect(G.cx - G.w / 2, G.top, G.w, G.h, G.w / 2);
-      g.fill();
-      const fh = G.h * clamp01(v);
-      g.fillStyle = '#ffd36b';
-      g.fillRect(G.cx - G.w / 2 + 2, G.top + G.h - fh, G.w - 4, fh);
-      g.strokeStyle = '#ffd36b';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.roundRect(G.cx - G.w / 2, G.top, G.w, G.h, G.w / 2);
-      g.stroke();
+      // 攻撃力：剣のゲージ（2026-12-13。HUD と同じ。柄が下・切っ先が上。金の刃が、搾られるたびに桃色に濁っていく）
+      g.translate(G.cx, G.top + G.h);
+      g.rotate(-Math.PI / 2);
+      drawAtkSword(g, { x: 0, y: 0, w: G.h, h: G.w, mul: v });
     } else {
       drawResistGauge(g, { cx: G.cx, top: G.top, w: G.w, h: G.h, r: Math.round(v), color: ATTRS[j.attr]?.color ?? '#fff' });
     }
@@ -442,123 +437,36 @@ export class StatSqueezeFx {
   }
 
   /** チャームポイント（press：押しこみ 0〜1・k：出てくる 0〜1） */
-  drawPart(g, j, G, press, k) {
+  /** チャームポイント（press：押しこみ 0〜1・k：出てくる 0〜1。layer 'back'：手のひらだけ（ゲージの奥）） */
+  drawPart(g, j, G, press, k, layer = 'front') {
     const cx = G.cx;
     const cy = G.top + G.h / 2;
     const H = G.h;
     g.save();
     g.globalAlpha = k;
     const part = j.part;
+    // 2026-12-13：絵は ui/squeezeParts.js（画像があれば画像。無ければ、描き込んだコードの絵）
+    const o = { cx, cy, top: G.top, H, gw: G.w, press, k, color: j.color };
+    if (layer === 'back') {
+      drawHandBack(g, o);
+      g.restore();
+      return;
+    }
     if (part === 'tail') {
       this.drawTail(g, j, G, press, k);
     } else if (part === 'bust' || part === 'hip') {
-      // 左右から挟む：おっぱい（先っぽつき）・お尻（割れ目の影）
-      const R = part === 'bust' ? H * 0.34 : H * 0.4;
-      const open = (1 - k) * R * 1.4;
-      const gap = G.w / 2 + R * (0.92 - 0.3 * press) + open;
-      for (const side of [-1, 1]) {
-        const x = cx + side * gap;
-        const y = cy + (part === 'hip' ? H * 0.08 : 0);
-        g.save();
-        g.translate(x, y);
-        g.scale(1 - 0.16 * press, 1 + 0.1 * press);
-        const gr = g.createRadialGradient(-side * R * 0.25, -R * 0.35, R * 0.1, 0, 0, R);
-        gr.addColorStop(0, '#fff1ea');
-        gr.addColorStop(0.6, SKIN);
-        gr.addColorStop(1, part === 'hip' ? '#d99ab8' : SKIN_D);
-        g.fillStyle = gr;
-        g.beginPath();
-        g.arc(0, 0, R, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = part === 'hip' ? 'rgba(150,60,110,.55)' : 'rgba(200,90,110,.55)';
-        g.lineWidth = 2;
-        g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.55)';
-        g.beginPath();
-        g.ellipse(-side * R * 0.3, -R * 0.45, R * 0.22, R * 0.12, -0.5 * side, 0, Math.PI * 2);
-        g.fill();
-        if (part === 'bust') {
-          g.fillStyle = '#ff8fb0';
-          g.beginPath();
-          g.arc(side * R * 0.38, R * 0.12, R * 0.09, 0, Math.PI * 2);
-          g.fill();
-        } else {
-          g.strokeStyle = 'rgba(160,60,110,.35)';
-          g.lineWidth = 2;
-          g.beginPath();
-          g.arc(0, R * 0.2, R * 0.75, Math.PI * (side < 0 ? 0.05 : 0.6), Math.PI * (side < 0 ? 0.4 : 0.95));
-          g.stroke();
-        }
-        g.restore();
-      }
+      drawPinchPair(g, part, o);
       // 押しこむたびに、ハート
       if (press > 0.85) {
         g.fillStyle = j.color;
-        drawHeart(g, cx, cy - R * 1.15, 14);
+        drawHeart(g, cx, cy - H * (part === 'bust' ? 0.34 : 0.4) * 1.25, 14);
       }
     } else if (part === 'mouth') {
-      // くちびる：ゲージの先を咥えて、吸い上げる
-      const y = G.top - 6 - (1 - k) * 40 + press * 6;
-      const w = G.w * 1.9 * (1 - 0.18 * press);
-      g.fillStyle = '#e0314f';
-      g.beginPath();
-      g.ellipse(cx, y - 7, w * 0.5, 9, 0, Math.PI, 0);
-      g.fill();
-      g.beginPath();
-      g.ellipse(cx, y + 4, w * 0.48, 11 + 3 * press, 0, 0, Math.PI);
-      g.fill();
-      g.fillStyle = '#ff7f9a';
-      g.beginPath();
-      g.ellipse(cx - w * 0.12, y + 7, w * 0.16, 3, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#5a0a24';
-      g.beginPath();
-      g.ellipse(cx, y - 1, G.w * 0.55, 3 + 2 * press, 0, 0, Math.PI * 2);
-      g.fill();
+      drawLips(g, o);
     } else if (part === 'foot') {
-      // 足の裏：左右から踏んで挟む
-      const open = (1 - k) * 60;
-      for (const side of [-1, 1]) {
-        const x = cx + side * (G.w / 2 + 16 - 10 * press + open);
-        g.save();
-        g.translate(x, cy);
-        g.scale(side, 1);
-        g.fillStyle = SKIN;
-        g.beginPath();
-        g.roundRect(0, -H * 0.42, 26, H * 0.84, 13);
-        g.fill();
-        g.fillStyle = SKIN_D;
-        for (let i = 0; i < 5; i++) {
-          g.beginPath();
-          g.arc(8 + i * 0.5, -H * 0.42 - 2 + i * 7, 5 - i * 0.5, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillStyle = 'rgba(255,143,176,.45)';
-        g.beginPath();
-        g.ellipse(6, H * 0.08, 6, H * 0.18, 0, 0, Math.PI * 2);
-        g.fill();
-        g.restore();
-      }
+      drawFeet(g, o);
     } else {
-      // 手：握って、根もとから先へ、しごき上げる
-      const y = cy + H * 0.28 - press * H * 0.5;
-      const x = cx - G.w / 2 - 8 - (1 - k) * 50;
-      g.fillStyle = SKIN;
-      g.beginPath();
-      g.roundRect(x - 16, y - 18, 22, 36, 9);
-      g.fill();
-      for (let i = 0; i < 4; i++) {
-        g.fillStyle = i % 2 ? SKIN : '#ffe6dc';
-        g.beginPath();
-        g.roundRect(x + 2, y - 16 + i * 9, G.w + 14, 8, 4);
-        g.fill();
-      }
-      g.fillStyle = '#ff8fb0';
-      for (let i = 0; i < 4; i++) {
-        g.beginPath();
-        g.arc(x + G.w + 14, y - 12 + i * 9, 2.2, 0, Math.PI * 2);
-        g.fill();
-      }
+      drawHandFront(g, o);
     }
     // 0 以下：注ぎこまれる桃色の流れ
     if (j.inject && j.phase === 'squeeze') {

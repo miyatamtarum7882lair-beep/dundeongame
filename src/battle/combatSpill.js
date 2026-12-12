@@ -1094,9 +1094,8 @@ export const spillMethods = {
     const s = { x: t.x, y: t.y, kind: 'node', id, name: def.name, prev, born: this.exp.turnCount, seed: Math.random() * 10 };
     this.spills().push(s);
     (this.p.spillNodePending ??= []).push({ id, prev });
-    this.spillPieceFx('node', `スキルウェブ「${def.name}」がこぼれた！`);
+    this.spillNodeBatchFx(def.name);   // 2026-12-13：同じときにこぼれた分は、知らせを 1 つに
     this.spillNodeFlightFx(t);
-    this.emit('log', 'girlNote', { text: `踏みこぼし：スキルウェブのノード「${def.name}」がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
     return s;
   },
 
@@ -1185,14 +1184,29 @@ export const spillMethods = {
   },
 
   /** スキル・ノードがこぼれた：大きく知らせる（画面のふち・文字・その種類の音） */
+  /** スキルウェブのノードがこぼれた知らせ：同じときに 2 つ以上こぼれたら、まとめて 1 つ（2026-12-13） */
+  spillNodeBatchFx(name) {
+    const b = (this.nodeSpillBatch ??= { names: [], armed: false });
+    b.names.push(name);
+    if (b.armed) return;
+    b.armed = true;
+    this.later(0.05, () => {
+      const names = b.names.splice(0);
+      b.armed = false;
+      if (!names.length) return;
+      const list = names.map((nm) => `「${nm}」`).join('');
+      this.emit('log', 'girlNote', { text: `踏みこぼし：スキルウェブのノード${list}${names.length > 1 ? `（${names.length} つ）` : ''}がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
+      this.spillPieceFx('node', names.length > 1 ? `スキルウェブが ${names.length} つ、こぼれた！` : `スキルウェブ「${names[0]}」がこぼれた！`);
+    });
+  },
+
   spillPieceFx(kind, text) {
     const L = SPILL_LOOK[kind];
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'wash', delay: 0.3, color: L.color, alpha: 0.3, mode: 'edge', life: 1.4, inSec: 0.05 });
     this.fx({ type: 'flash', delay: 0.3, color: '#ffffff', alpha: 0.25, life: 0.25 });
-    this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 150, text, color: L.color, size: 28, wobble: 0.12, life: 2.4 });
-    this.fx({ type: 'shake', delay: 0.35, power: 1.1 });
+    this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 120, text, color: L.color, size: 20, wobble: 0.08, life: 2.2 });   // 2026-12-13：小さく・揺らさない
     this.emit('se', { id: kind === 'skill' ? 'spillSkill' : 'spillNode', delay: 0.3, gain: 1.1 });
   },
 

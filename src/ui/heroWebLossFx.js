@@ -13,8 +13,9 @@ import { drawShape } from './fxShapes.js';
 import { treeView } from '../battle/skillTree.js';
 import { SOCKET_ZONES } from '../battle/girlSockets.js';
 
-const W = 300;          // 枠の幅・高さ（論理 px）。2026-12-11：大きく（壊れ方が見えるように）
-const H = 270;
+const W = 200;          // 枠の幅・高さ（論理 px）。2026-12-13：小さく（大きすぎて、主人公や女の子にかぶっていた）
+const H = 176;
+const ZOOM = W / 300;   // ウェブの寄り方も、枠に合わせて
 const LIFE = 3.4;
 const BREAK = 1.0;      // 割れる・吸われる瞬間（秒）
 const MAX_QUEUE = 4;
@@ -24,8 +25,9 @@ const LOSS_SE = { spill: 'webAbsorbed', absorb: 'webAbsorbed', taken: 'webAbsorb
 const SUCK_END = 1.5;
 const FLY_END = 2.35;
 const PULL_LIFE = 4.4;
-const GW = 196;          // その子のウェブの枠
-const GH = 214;
+const GW = 132;          // その子のウェブの枠（2026-12-13：小さく）
+const GH = 150;
+const GATHER = 0.3;      // 2026-12-13：出しはじめる前に待つ（同じときにこぼれた分を、1 枚にまとめる）
 const isPulled = (m) => m === 'absorb' || m === 'taken';
 
 export class HeroWebLossFx {
@@ -44,14 +46,17 @@ export class HeroWebLossFx {
     const list = ids.filter((id) => L.byId[id]);
     if (!list.length) return;
     // 同じ相手・同じ形の続き（こぼれ が何粒も）：1 枚にまとめる
-    const last = this.queue[this.queue.length - 1];   // まだ出ていない分だけ（出ている最中のものは、絵が決まっている）
+    //   2026-12-13：出ている最中でも、まだ割れる・吸われる前なら、そこへまとめる（2 つ以上は 1 枚に）
+    const cur = this.cur && this.cur.age < 0.6 ? this.cur : null;
+    const last = this.queue[this.queue.length - 1] ?? cur;
     if (last && last.mode === mode && (last.by?.name ?? '') === (by?.name ?? '')) {
       for (const id of list) if (!last.ids.includes(id)) last.ids.push(id);
-      last.names.push(...names);
+      last.names.push(...names.filter((nm) => !last.names.includes(nm)));
+      if (last === this.cur) { last.after = heroWebView(this.getP()); last.count1 = heroOpenCount(this.getP()); }
       return;
     }
     if (this.queue.length >= MAX_QUEUE) return;
-    this.queue.push({ ids: [...list], before, mode, by, names: [...names], age: 0, shards: [], stream: [] });
+    this.queue.push({ ids: [...list], before, mode, by, names: [...names], age: 0, wait: GATHER, shards: [], stream: [] });
   }
 
   clear() {
@@ -60,7 +65,7 @@ export class HeroWebLossFx {
   }
 
   update(dt) {
-    if (!this.cur && this.queue.length) {
+    if (!this.cur && this.queue.length && (this.queue[0].wait = (this.queue[0].wait ?? 0) - dt) <= 0) {
       this.cur = this.queue.shift();
       this.cur.after = heroWebView(this.getP());
       this.cur.count1 = heroOpenCount(this.getP());
@@ -134,7 +139,7 @@ export class HeroWebLossFx {
     g.shadowColor = accent;
     g.shadowBlur = 12;
     g.beginPath();
-    g.roundRect(x, y, W, H, 14);
+    g.roundRect(x, y, W, H, 10);
     g.fill();
     g.stroke();
     g.shadowBlur = 0;
@@ -142,29 +147,39 @@ export class HeroWebLossFx {
     g.textAlign = 'left';
     g.textBaseline = 'top';
     g.lineJoin = 'round';
-    g.font = `900 13px ${this.font}`;
+    g.font = `900 11px ${this.font}`;
     g.fillStyle = '#9fd0ff';
-    g.fillText('あなたのスキルウェブ', x + 12, y + 9);
+    g.fillText('あなたのスキルウェブ', x + 9, y + 7);
+    // 開いているノードの数（右上）
+    {
+      const n1 = c.count1 ?? 0;
+      const n0 = n1 + c.ids.length;
+      g.textAlign = 'right';
+      g.font = `bold 11px ${this.font}`;
+      g.fillStyle = t < (isPulled(c.mode) ? SUCK_END : BREAK) ? '#e8dcef' : '#ff9fc8';
+      g.fillText(`${n0} → ${t < (isPulled(c.mode) ? SUCK_END : BREAK) ? n0 : n1}`, x + W - 9, y + 7);
+      g.textAlign = 'left';
+    }
     // ウェブ（無くなるノードのまわりを拡大）
     const cx = x + W / 2;
-    const cy = y + 26 + (H - 70) / 2;
+    const cy = y + 22 + (H - 66) / 2;
     const focus = c.ids.reduce((s, id) => ({ x: s.x + L.byId[id].x / c.ids.length, y: s.y + L.byId[id].y / c.ids.length }), { x: 0, y: 0 });
     const zoomIn = Math.min(1, t / 0.6);
-    const sc = 0.22 + 0.36 * (1 - Math.pow(1 - zoomIn, 3));   // 近くまで寄る（ノードの壊れ方が見えるように）
+    const sc = (0.22 + 0.36 * (1 - Math.pow(1 - zoomIn, 3))) * ZOOM * (c.ids.length > 2 ? 0.8 : 1);   // 近くまで寄る（ノードの壊れ方が見えるように）
     const ox = cx - focus.x * sc;
     const oy = cy - focus.y * sc;
     g.save();
     g.beginPath();
-    g.roundRect(x + 6, y + 28, W - 12, H - 78, 10);
+    g.roundRect(x + 5, y + 22, W - 10, H - 66, 8);
     g.clip();
     // 割れる前は、無くなる前のウェブ（糸も光っている）。割れたあとは、いまのウェブ
     const view = t < brk && c.before ? c.before : c.after;
     drawWeb(g, view, { x: ox, y: oy, scale: sc, seed: HERO_SEED });
     // 吸われた先：その子のウェブの枠（右）の、宿るノード。分からなければ、枠の右の端
-    const gx = x + W + 12;
+    const gx = x + W + 8;
     const gy = y + (H - GH) / 2;
     this.land = c.girl ? this.girlLand(c.girl, gx, gy) : null;
-    this.exit = this.land ?? { x: x + W + 40, y: y + 40 };
+    this.exit = this.land ?? { x: x + W + 30, y: y + 30 };
     const flights = [];
     for (const id of c.ids) {
       if (isPulled(c.mode)) flights.push(this.drawDrained(g, c, L.byId[id], ox, oy, sc, t, her));
@@ -179,30 +194,33 @@ export class HeroWebLossFx {
     const label = this.caption(c);
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
-    let size = 15;
-    g.font = `900 ${size}px ${this.font}`;
-    while (size > 11 && g.measureText(label).width > W - 16) { size -= 1; g.font = `900 ${size}px ${this.font}`; }
-    g.lineWidth = 4;
+    const fit = (text, max, min, weight) => { let size = max; g.font = `${weight} ${size}px ${this.font}`; while (size > min && g.measureText(text).width > W - 12) { size -= 1; g.font = `${weight} ${size}px ${this.font}`; } };
+    fit(label, 12, 9, 900);
+    g.lineWidth = 3;
     g.strokeStyle = 'rgba(20, 0, 14, 0.95)';
-    g.strokeText(label, cx, y + H - 30);
+    g.strokeText(label, cx, y + H - 26);
     g.fillStyle = c.mode === 'spill' ? '#d8f3ff' : '#ffd6ec';
-    g.fillText(label, cx, y + H - 30);
-    const n1 = c.count1 ?? 0;
-    const n0 = n1 + c.ids.length;
-    const shownN = t < brk ? n0 : n1;
-    g.font = `bold 12px ${this.font}`;
-    g.fillStyle = t < brk ? '#e8dcef' : '#ff9fc8';
-    g.fillText(`開いているノード ${n0} → ${shownN}`, cx, y + H - 11);
+    g.fillText(label, cx, y + H - 26);
+    // なくしたノードの名前（2 つ以上は、並べて）
+    const list = c.names.length ? c.names.map((nm) => `「${nm}」`).join('') : '';
+    if (list) {
+      let shown = list;
+      fit(shown, 11, 9, 'bold');
+      while (g.measureText(shown).width > W - 12 && shown.length > 4) shown = `${shown.slice(0, -2)}…`;
+      g.fillStyle = t < brk ? '#e8dcef' : '#ff9fc8';
+      g.fillText(shown, cx, y + H - 9);
+    }
     g.restore();
   }
 
   caption(c) {
-    const one = c.names[0] ? `「${c.names[0]}」${c.names.length > 1 ? ` ほか ${c.names.length - 1} つ` : ''}` : `ノード ${c.ids.length} つ`;
+    const n = c.ids.length;
+    const one = n > 1 ? `ノード ${n} つを、まとめて` : 'ノードを';
     const who = c.by?.name ?? '女の子';
-    if (c.mode === 'spill') return `${one}が、溶けてこぼれ落ちた……`;
-    if (c.mode === 'rewrite') return `${one}を、${who}の色に塗り替えられた`;
-    if (c.mode === 'taken') return `${one}を、${who}に拾われた……もう戻らない`;
-    return `${one}を、${who}に吸い取られた……`;
+    if (c.mode === 'spill') return n > 1 ? `ノードが ${n} つ、溶けてこぼれ落ちた……` : 'ノードが、溶けてこぼれ落ちた……';
+    if (c.mode === 'rewrite') return `${one}、${who}の色に塗り替えられた`;
+    if (c.mode === 'taken') return `${one}、${who}に拾われた……`;
+    return `${one}、${who}に吸い取られた……`;
   }
 
   /** その子のウェブの枠の中で、宿るノードの画面の位置 */
@@ -215,8 +233,8 @@ export class HeroWebLossFx {
   /** その子のウェブの見え方：宿る枠のあたりへ寄せて、大きめに（全体の 1.8 倍。宿る枠が、枠の真ん中寄りに来る） */
   girlCam(gw, gx, gy) {
     const n = gw.L.byId[gw.land] ?? { x: 0, y: 0 };
-    const sc = (Math.min(GW - 16, GH - 60) / 2 / gw.ext) * 1.8;
-    return { x: gx + GW / 2 - n.x * sc * 0.75, y: gy + 26 + (GH - 60) / 2 - n.y * sc * 0.75, scale: sc };
+    const sc = (Math.min(GW - 12, GH - 44) / 2 / gw.ext) * 1.8;
+    return { x: gx + GW / 2 - n.x * sc * 0.75, y: gy + 20 + (GH - 44) / 2 - n.y * sc * 0.75, scale: sc };
   }
 
   /** 右：吸い取った子のスキルウェブ。宿る枠は、しずくが届くまで空いたまま。届いたら、その子の色で咲く */
@@ -233,20 +251,23 @@ export class HeroWebLossFx {
     g.shadowColor = her;
     g.shadowBlur = 12 + (t > FLY_END && t < FLY_END + 0.6 ? 16 * (1 - (t - FLY_END) / 0.6) : 0);
     g.beginPath();
-    g.roundRect(gx, gy, GW, GH, 14);
+    g.roundRect(gx, gy, GW, GH, 10);
     g.fill();
     g.stroke();
     g.shadowBlur = 0;
     g.textAlign = 'left';
     g.textBaseline = 'top';
-    g.font = `900 12px ${this.font}`;
+    g.font = `900 10px ${this.font}`;
     g.fillStyle = her;
-    const title = `♡ ${c.by?.name ?? '女の子'}のスキルウェブ`;
-    g.fillText(title.length > 16 ? `${title.slice(0, 15)}…` : title, gx + 10, gy + 9);
+    let nm = c.by?.name ?? '女の子';
+    const titleOf = (x) => `♡ ${x}のウェブ`;
+    while (g.measureText(titleOf(nm)).width > GW - 14 && nm.length > 2) nm = `${nm.replace(/…$/, '').slice(0, -1)}…`;
+    const title = titleOf(nm);
+    g.fillText(title, gx + 7, gy + 6);
     const cam = this.girlCam(gw, gx, gy);
     g.save();
     g.beginPath();
-    g.roundRect(gx + 5, gy + 26, GW - 10, GH - 60, 10);
+    g.roundRect(gx + 4, gy + 20, GW - 8, GH - 44, 8);
     g.clip();
     const arrived = t >= FLY_END;
     drawWeb(g, gw.view, { x: cam.x, y: cam.y, scale: cam.scale, seed: gw.sid, hide: arrived || gw.land === 'c' ? undefined : new Set([gw.land]) });
@@ -296,14 +317,14 @@ export class HeroWebLossFx {
     g.restore();
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
-    g.font = `bold 12px ${this.font}`;
+    g.font = `bold 10px ${this.font}`;
     g.fillStyle = arrived ? '#ffd6ec' : '#d9b3c9';
     const note = arrived ? (gw.land === 'c' ? 'この子の力になった' : '「奪った力の枠」に宿った') : '吸い取られていく……';
-    g.fillText(note, gx + GW / 2, gy + GH - 18);
+    g.fillText(note, gx + GW / 2, gy + GH - 14);
     if (arrived && gw.land !== 'c') {
-      g.font = `11px ${this.font}`;
+      g.font = `9px ${this.font}`;
       g.fillStyle = '#b9a0c8';
-      g.fillText('祭壇で取り返せる', gx + GW / 2, gy + GH - 4);
+      g.fillText('祭壇で取り返せる', gx + GW / 2, gy + GH - 3);
     }
     g.restore();
   }
