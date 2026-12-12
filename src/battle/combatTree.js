@@ -1,6 +1,6 @@
 // File: src/battle/combatTree.js
 // Combat のメソッド群：敵ごとのスキルツリー（docs/rework-plan.md 5 章）の、戦闘の中の動き。
-//   点を入れる（絶頂のしかた：climaxKind.js から／負け方：combatDefeat.js から）・段が上がった演出・完全体の演出
+//   点を入れる（絶頂のしかた：climaxKind.js から／負け方：combatDefeat.js から）・段が上がった演出・魔性の演出
 //   計算は battle/skillTree.js、ツリーの中身は data/skillTrees.js
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
@@ -94,7 +94,7 @@ export const treeMethods = {
 
   /**
    * ウェブの知らせを、少しためてから、子ごとにまとめて出す（2026-12-02）。
-   *   段・ブリッジがいくつも進んだ：その子の上に 1 つの文字・ログ 1 行。完全体・周の中央は、いつもの大きな演出
+   *   段・ブリッジがいくつも進んだ：その子の上に 1 つの文字・ログ 1 行。魔性・周の中央は、いつもの大きな演出
    *   音は、ためた分の中でいちばん大きいものを 1 回だけ
    */
   queueWebEvents(events, unit = null, wait = 1.6) {
@@ -197,7 +197,7 @@ export const treeMethods = {
     return m;
   },
 
-  /** 完全体の子を、はじめて見た（その階で）：登場の演出 */
+  /** 魔性の子を、はじめて見た（その階で）：登場の演出 */
   treeEncounter(e) {
     if (!e || e.kind !== 'enemy' || !treeComplete(this.p, e.speciesId)) return;
     const hero = this.exp.hero;
@@ -206,7 +206,7 @@ export const treeMethods = {
     const hb = this.body(hero);
     const th = this.theme(e);
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.3, mode: 'edge', life: 1.8, inSec: 0.1 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 150, text: `完全体の${e.name}が、こちらを見ている……♡`, color: '#ffd36b', size: 26, life: 2.6, wobble: 0.05 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 150, text: `魔性の${e.name}が、こちらを見ている……♡`, color: '#ffd36b', size: 26, life: 2.6, wobble: 0.05 });
     this.fx({ type: 'ring', x: b.x, y: b.y + 26, r: 80, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'ring', delay: 0.15, x: b.x, y: b.y + 26, r: 56, squash: 0.45, color: th.main, width: 5, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'star', 'heartLine'], colors: ['#ffd36b', th.main, '#ffffff'], count: 30, speed: [80, 240], size: [5, 11], life: 1.2, gravity: -40, glow: true });
@@ -215,7 +215,7 @@ export const treeMethods = {
     this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, ENEMY_DIALOGUE[e.speciesId]?.lines?.complete ?? 'ふふ……今のわたしから、逃げられると思う？♡'); });
   },
 
-  /** 段が上がった・完全体になった */
+  /** 段が上がった・魔性になった */
   showTreeEvent(ev, unit, { se = true } = {}) {
     const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
     const shown = unit && this.exp.units.includes(unit);
@@ -242,14 +242,14 @@ export const treeMethods = {
       }
       if (se) this.emit('se', { id: 'webBridge' });
     } else if (ev.kind === 'treeComplete') {
-      this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '完全体' });
+      this.emit('log', 'treeComplete', { name, node: ev.node?.name ?? '魔性' });
       const hero = this.exp.hero;
       if (hero) {
         const hb = this.body(hero);
         const hy = this.head(hero).y;
         this.fx({ type: 'wash', color: '#5a0f3f', alpha: 0.45, mode: 'full', life: 2.4, inSec: 0.25 });
         this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine', 'star'], colors: ['#ff2d86', '#ff9fd0', '#ffd36b'], count: 44, r0: 240, r1: 10, turns: 1.6, life: 1.6, size: [5, 11], glow: true });
-        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}が、完全体になった……「${ev.node?.name ?? '完全体'}」`, color: '#ff4fa3', size: 26, life: 3.2, wobble: 0.05 });
+        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}が、魔性に堕ちた……「${ev.node?.name ?? '魔性'}」`, color: '#ff4fa3', size: 26, life: 3.2, wobble: 0.05 });
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.0 });
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, 'ねえ、見て……♡ これが、ほんとうのわたし'); });

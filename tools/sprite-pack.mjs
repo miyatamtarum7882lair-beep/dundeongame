@@ -210,12 +210,15 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   ];
   // 拘束のポーズ：その子の拘束技の部位（胸・口・尻・足・手）で変える（data/motions.js の BIND_POSES）
   //   2026-12-11：拘束技の部位が無ければ、その子のチャームポイント（敵の attr）。チャームポイントで吸い取る絵にする（BIND_DRAIN_RULE）
-  const attr0 = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr ?? ENEMIES_BY_ID[id]?.attr;
-  const attr = BIND_POSES[attr0] ? attr0 : 'all';
+  //   2026-12-12：チャームポイント（敵の attr）を先に見る。無い（全身）ときだけ拘束技の部位。堕ちた仲間は決め打ち
+  const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
+  const isPart = (a) => a && a !== 'all' && BIND_POSES[a];
+  const eAttr = ENEMIES_BY_ID[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  const attr = FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
   const poses = motionId.startsWith('bind_') ? BIND_POSES[attr][motionId] : null;
   const text = [
     prompt.trim(),
-    ...(poses ? ['', `■ この子のポーズ（拘束技の部位＝チャームポイント：${PART_NAME[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`), '', '■ 拘束は「チャームポイントで吸い取っている絵」', ...BIND_DRAIN_RULE(PART_NAME[attr])] : []),
+    ...(poses ? ['', `■ この子のポーズ（拘束技の部位＝チャームポイント：${PART_NAME[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`), ...(attr === 'hip' && motionId === 'bind_up' ? ['※ お尻のときだけ、3-placement.png の「背中を見せる」は無視して、画面の手前（こちら）を向いた正面の絵にする（位置・重なり方はそのまま）'] : []), '', '■ 拘束は「チャームポイントで吸い取っている絵」', ...BIND_DRAIN_RULE(PART_NAME[attr])] : []),
     '',
     '■ 添付する画像（この順に、すべて添付してください）',
     ...attach.map(([n, d], i) => `${i + 1}. ${n}：${d}`),

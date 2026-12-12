@@ -379,6 +379,7 @@ export class Exploration extends Emitter {
         u.baseSpot = p.spot ?? null;
         continue;
       }
+      if (p.kind === 'trainPillar' && !this.save.persistent.companions?.monk?.lost) continue;   // 鍛錬の柱は、武闘家ちゃんがさらわれたら現れる（2026-12-12）
       const name = p.kind === 'door' ? `${p.camp ? '夢の門' : '扉'}：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;

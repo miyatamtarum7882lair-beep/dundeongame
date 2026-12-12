@@ -55,12 +55,12 @@ export class Economy {
   // forEscape：脱出のクリック数に使うとき（特別な階の耐性ダウンは入れない）
   resistanceOf(attr, { forEscape = false } = {}) {
     const p = this.p;
-    let v = Math.max(0, p.resistances[attr] ?? 0);   // 下がった耐性（前の永続デバフ）は使わない。永続デバフは「◯◯に弱い」
+    let v = p.resistances[attr] ?? 0;   // 2026-12-12：耐性は -100〜100。下がった耐性（マイナス）も、そのまま効く（前は 0 で止めていた）
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
     v += this.armorResist(attr);
     v += 3 * (p.baseUpgrades.resistAll ?? 0);
-    return v;
+    return Math.max(this.B.resist?.floor ?? -100, Math.min(this.B.resist?.cap ?? 100, v));   // 耐性は -100〜100（2026-12-12）
   }
 
   /** 着けている防具（溶かされていなければ） */

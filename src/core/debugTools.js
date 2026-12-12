@@ -141,7 +141,7 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
-    // 2026-12-04：スキルウェブ（persistent.skillTrees）と、ウェブの中央「完全体の力」の記録（webTrophies）を消す。いま階にいる子は、次に出てきたときから
+    // 2026-12-04：スキルウェブ（persistent.skillTrees）と、ウェブの中央「魔性の力」の記録（webTrophies）を消す。いま階にいる子は、次に出てきたときから
     id: 'clearGirlWeb', group: 'race', needsRace: true, label: 'この敵のスキルウェブを消す',
     run(save, B, { raceId }) {
       const p = save.persistent;
@@ -161,8 +161,8 @@ export const DEBUG_ACTIONS = [
     }
   },
   {
-    // 2026-12-06：スキルウェブのある子を全員、完全体に（3 つのゾーン・ブリッジ・外周まで、1 周目を開ききる。中央の「完全体の力」も使う）
-    id: 'perfectGirlsAll', group: 'all', label: '全ての女の子を完全体にする',
+    // 2026-12-06：スキルウェブのある子を全員、魔性に（3 つのゾーン・ブリッジ・外周まで、1 周目を開ききる。中央の「魔性の力」も使う）
+    id: 'perfectGirlsAll', group: 'all', label: '全ての女の子を魔性にする',
     run(save, B) {
       const p = save.persistent;
       const full = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
@@ -174,7 +174,7 @@ export const DEBUG_ACTIONS = [
         st.complete = true;
         n += 1;
       }
-      return `全ての女の子を完全体にした（${n} 人。いまの階にいる子は、次に出てきたときから）`;
+      return `全ての女の子を魔性にした（${n} 人。いまの階にいる子は、次に出てきたときから）`;
     }
   },
   {

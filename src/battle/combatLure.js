@@ -305,7 +305,7 @@ export const lureMethods = {
       if (!a) return;
       const cur = p.resistances[a];
       p.resistances[a] = Math.max(this.B.resist.floor, cur - S.resist);
-      this.lossPopup?.('resist', cur - p.resistances[a], { attr: a });   // アイコンつき（2026-11-30）
+      this.lossPopup?.('resist', cur - p.resistances[a], { attr: a, by: e });   // アイコンつき（2026-11-30）。by：搾り取りの演出（2026-12-12）
       this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
       lost = `${ATTRS[a]?.label ?? a}の耐性 ${cur} → ${p.resistances[a]}`;
       gained = '耐性を吸って、わたしの力に';

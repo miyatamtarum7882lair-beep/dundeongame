@@ -1,6 +1,6 @@
 // File: src/battle/combatWebCore.js
-// Combat のメソッド群：スキルウェブの中央「完全体の力」（2026-12-01。data/webCores.js・数値は balance.webCore）
-//   中央が開いた（完全体の）子だけが使う。その子の魅力・収穫のしかた・主人公に屈辱を味わわせる方法
+// Combat のメソッド群：スキルウェブの中央「魔性の力」（2026-12-01。data/webCores.js・数値は balance.webCore）
+//   中央が開いた（魔性の）子だけが使う。その子の魅力・収穫のしかた・主人公に屈辱を味わわせる方法
 import { treeEffects } from './skillTree.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -14,7 +14,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
 export const webCoreMethods = {
-  /** その子の完全体の力（中央が開いていなければ null） */
+  /** その子の魔性の力（中央が開いていなければ null） */
   webCoreOf(e) {
     if (!e?.speciesId || e.decoyOf != null) return null;
     return treeEffects(this.p, e.speciesId, this.B).find((x) => x.kind === 'core') ?? null;
@@ -25,7 +25,7 @@ export const webCoreMethods = {
     if (!alive(this, e)) return;
     const b = this.body(e);
     const th = this.theme(e);
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 58, text: `✦ 完全体の力「${core.name}」`, color: '#ffd36b', size: 15, life: 1.6, rise: 6 });
+    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 58, text: `✦ 魔性の力「${core.name}」`, color: '#ffd36b', size: 15, life: 1.6, rise: 6 });
     this.emit('se', { id: 'glyphHum', tx: e.tx, ty: e.ty, gain: 0.45 });   // 2026-12-11：SE（前は無音）
     if (sub) {
       const hb = this.body(this.exp.hero);

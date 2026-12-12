@@ -138,7 +138,7 @@ export function settleLapPoints(st, B) {
 }
 
 /**
- * 点を足す。上がった段と、完全体になったかを返す（ツリーの無い子は何もしない）
+ * 点を足す。上がった段と、魔性になったかを返す（ツリーの無い子は何もしない）
  * @returns {Array<{kind:'treeStage', speciesId, branch, stage, node} | {kind:'treeComplete', speciesId, node}>}
  */
 export function addTreePoints(p, speciesId, points, B) {
@@ -177,7 +177,7 @@ export function addTreePoints(p, speciesId, points, B) {
   return events;
 }
 
-/** ひらいた段と完全体の効果をすべて */
+/** ひらいた段と魔性の効果をすべて */
 export function treeEffects(p, speciesId, B) {
   const def = treeDefOf(speciesId);
   const st = p?.skillTrees?.[speciesId];
@@ -259,7 +259,7 @@ function boostEffects(effects, f) {
   return out;
 }
 
-/** 回り終えた周の数（0〜max）。1 周目の中央（完全体）で 1 */
+/** 回り終えた周の数（0〜max）。1 周目の中央（魔性）で 1 */
 export function lapsDone(p, speciesId, B) {
   const st = p?.skillTrees?.[speciesId];
   if (!st || !treeDefOf(speciesId)) return 0;
@@ -357,7 +357,7 @@ export function treeFlag(p, speciesId, id, B) {
   return treeEffects(p, speciesId, B).some((e) => e.kind === 'flag' && e.id === id);
 }
 
-/** 目覚め（いちばん伸びた枝の段。完全体なら 6） */
+/** 目覚め（いちばん伸びた枝の段。魔性なら 6） */
 export function awakenLevel(p, speciesId, B) {
   if (treeComplete(p, speciesId)) return 6;
   return Math.max(0, ...BRANCH_IDS.map((b) => branchStage(p, speciesId, b, B)));
@@ -374,7 +374,7 @@ export function treeSkillsOf(p, speciesId, B) {
  */
 export function wantBranch(p, speciesId, B) {
   if (!treeDefOf(speciesId)) return null;
-  // 周回：完全体のあとは、いまの周で伸ばしたい枝（最後の周を回り終えたら null）
+  // 周回：魔性のあとは、いまの周で伸ばしたい枝（最後の周を回り終えたら null）
   const done = lapsDone(p, speciesId, B);
   if (done >= lapsCfg(B).max) return null;
   const k = done + 1;
@@ -430,7 +430,7 @@ export function treeView(p, speciesId, B) {
   });
   const lapOpen = new Set(lapBridges(st, k, B).map((x) => x.id));
   return { ...base, ...lapInfo, branches: lapBranches, bridges: BRIDGES.map((br) => ({ ...br, node: tag(def[br.a]?.[ZONE_SIZE] ?? null), open: lapOpen.has(br.id) })),
-    centerGot: lapDone(st, k, B), centerNode: lapReward(speciesId, k) };   // complete は 1 周目の完全体のまま（図鑑の覚えた技など）
+    centerGot: lapDone(st, k, B), centerNode: lapReward(speciesId, k) };   // complete は 1 周目の魔性のまま（図鑑の覚えた技など）
 }
 
 // ---- ウェブの汎用の効果（2026-11-28）：子ごとのコードを書かずに、データだけで、その子のしくみを伸ばす ----

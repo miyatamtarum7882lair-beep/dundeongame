@@ -20,7 +20,7 @@ export const PEACH_DIALOGUE = {
     peachTogether: { windup: 'ねえ、おにーさん……', use: ['いっしょに、負けよ？'] }
   },
   lines: {
-    complete: 'ずっと、ずーっと、なかよしでいよ？♡',   // 完全体の子が現れたとき（combatTree.js の treeEncounter）
+    complete: 'ずっと、ずーっと、なかよしでいよ？♡',   // 魔性の子が現れたとき（combatTree.js の treeEncounter）
     bind: ['ぎゅ〜っ♡ ……ほら、いっぱい吸って？', 'えへへ、つかまえた〜♡'],
     idle: ['えへへ、いい匂いするでしょ？ もっと近くおいでよ〜', 'ね、ね、遊ぼ？', 'おにーさん、こっちこっち♡'],
     request: ['ねえ……負けちゃお？♡', 'もう、がんばらなくていいじゃん……ね？'],

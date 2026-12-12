@@ -116,6 +116,7 @@
 - [ご奉仕メイドちゃん（maidAlly）](companions/maidAlly.md)：10 種類 38 コマ
 - [おっぱいギャルちゃん（gyaruAlly）](companions/gyaruAlly.md)：10 種類 38 コマ
 - [黒チャイナのおねえさん（chinaAlly）](companions/chinaAlly.md)：10 種類 38 コマ
+- [恋人ねこちゃん（loverAlly）](companions/loverAlly.md)：10 種類 38 コマ
 - [堕ちた僧侶ちゃん（fallenPriest）](companions/fallenPriest.md)：13 種類 48 コマ
 - [堕ちた魔法使いちゃん（fallenMage）](companions/fallenMage.md)：13 種類 48 コマ
 - [堕ちた武闘家ちゃん（fallenMonk）](companions/fallenMonk.md)：13 種類 48 コマ
@@ -134,4 +135,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 4276 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 4314 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

@@ -21,7 +21,7 @@ export const THIEF_DIALOGUE = {
     thiefUltHeart: { windup: 'ねえ、ぜんぶちょうだい……♡', use: ['ハート、ぜーんぶ盗んじゃお♡'] }
   },
   lines: {
-    complete: 'ずっと一緒にいてあげる。全部もらうけどね♡',   // 完全体の子が現れたとき（combatTree.js の treeEncounter）
+    complete: 'ずっと一緒にいてあげる。全部もらうけどね♡',   // 魔性の子が現れたとき（combatTree.js の treeEncounter）
     bind: ['みーつけた。動いちゃだめだよ？', '経験値だせだせ〜♡ ほら、力ぬいて〜'],
     idle: ['おにーさん、ひとり？ 危ないよ〜？', 'ねえ、ポケットに何入ってんの？', 'ふふ、どれから盗もっかな〜'],
     request: ['ほら、力ぬいて〜。だせだせ〜♡', 'もう出ちゃいそうじゃん♡ 我慢すんなし'],

@@ -596,24 +596,17 @@ for (const how of ['selfLocked', 'giveUp']) {
   withRandom(0, () => t3.c.spillFrom(null, 2));
   assert.ok(!t3.c.spills().some((x) => x.kind === 'rp'));
 }
-// ---- 鍛錬（我慢の最大値・部位への抵抗）：雪辱ポイントで上げる・こぼれる（2026-11-29） ----
+// ---- 鍛錬の段（我慢の最大値・部位への抵抗）：こぼれる（2026-11-29。2026-12-12：鍛え方は 1 周に 1 回に。test-hero-train.mjs） ----
 {
   const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
   const T = await import('../src/battle/heroTrain.js');
   const p = createDefaultSave().persistent;
-  p.rp = 100000;
-  const r1 = T.buyTrain(p, B, 'maxMp', 10);
-  assert.equal(r1.n, 10);
+  T.setTrainLv(p, 'maxMp', 10);
   assert.equal(T.trainMaxMp(p, B), 10 * B.heroTrain.maxMp.per);
-  assert.ok(T.trainCost(B, 'maxMp', 10) > T.trainCost(B, 'maxMp', 0), '段が進むほど高い');
-  T.buyTrain(p, B, 'guard.mouth', 50);
+  T.setTrainLv(p, 'guard.mouth', 50);
   assert.equal(T.guardPct(p, 'mouth', B), 50 * B.heroTrain.guard.per);
   assert.ok(Math.abs(T.guardDrainMul(p, 'mouth', B) - 100 / (100 + 50 * B.heroTrain.guard.per)) < 1e-9);
   assert.equal(T.guardDrainMul(p, 'bust', B), 1, 'ほかの部位は変わらない');
-  assert.ok(B.heroTrain.maxMp.max >= 200 && B.heroTrain.guard.max >= 200, '上限はかなり高め');
-  const p2 = createDefaultSave().persistent;
-  p2.rp = 5;
-  assert.equal(T.buyTrain(p2, B, 'maxMp', 1).n, 0, '足りなければ上がらない');
   // 効き目：吸われる量・我慢の最大値（抜け出すクリック数は変えない）
   const t = setup();
   const w0 = t.c.weakDrainMul('mouth');

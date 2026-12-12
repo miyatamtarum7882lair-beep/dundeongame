@@ -153,7 +153,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 234);
     g.restore();
   }
-  // 呼び名（2026-12-01。完全体の力：battle/combatWebCore.js）
+  // 呼び名（2026-12-01。魔性の力：battle/combatWebCore.js）
   const nick = exp.save?.currentRun?.nickname;
   if (nick && nick.floor === exp.save.currentRun.floor) {
     g.save();

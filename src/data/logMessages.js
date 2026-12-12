@@ -233,7 +233,7 @@ export const LOG_KINDS = {
   },
   treeCompleteSeen: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '完全体の{name}が現れた'
+    text: '魔性の{name}が現れた'
   },
   lapComplete: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -241,7 +241,7 @@ export const LOG_KINDS = {
   },
   treeComplete: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '{name}が完全体になった……「{node}」'
+    text: '{name}が魔性に堕ちた……「{node}」'
   },
   advancedLearned: {
     mark: '★', color: 'gold', importance: 'major', se: null,

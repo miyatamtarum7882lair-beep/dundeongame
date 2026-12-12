@@ -4276,7 +4276,7 @@ function pixelHeart(g, x, y, s) {
   rows.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[i] === 'X') g.fillRect(Math.round(x + (i - 2) * s), Math.round(y + (j - 2) * s), s, s); });
 }
 
-// スキルツリーの完全体：ピンクと金の二重の輪、立ちのぼる光、まわりを回るハート
+// スキルツリーの魔性：ピンクと金の二重の輪、立ちのぼる光、まわりを回るハート
 function drawCompleteAura(g, x, y, h, time, seed, front) {
   g.save();
   const beat = 0.5 + 0.5 * Math.sin(time * 2.6 + seed);

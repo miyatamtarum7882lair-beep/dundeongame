@@ -1,11 +1,11 @@
 // File: src/data/skillTrees.js
 // 敵ごとのスキルツリー（docs/rework-plan.md 5 章）。中身は子ごとのキャラ設計書から書く。
-//   枝 3 本 × 5 段と、3 本が 5 段に届くとひらく「完全体」。進み具合はゲームをまたいで残る（persistent.skillTrees）
+//   枝 3 本 × 5 段と、3 本が 5 段に届くとひらく「魔性」。進み具合はゲームをまたいで残る（persistent.skillTrees）
 //   点の入り方：絶頂のしかた・負け方ごとに balance.js の climaxKinds・skillTree.defeat。深い絶頂は ×deepClimax.pointMul
 //   処理は battle/skillTree.js（点・段・効果）と battle/combatTree.js（戦闘の中の演出）
 //
 // 書き方
-//   charm / cruel / tease：段の配列（5 つ。1 段目から）。complete：完全体
+//   charm / cruel / tease：段の配列（5 つ。1 段目から）。complete：魔性
 //   段 = { name, desc, effects: [効果, ...] }
 //   効果
 //     { kind: 'skill', id }            技を覚える（data/skills.js の技。特殊攻撃・拘束技どちらも）
@@ -22,9 +22,9 @@ export const BRANCHES = {
 };
 export const BRANCH_IDS = Object.keys(BRANCHES);
 
-// スキルウェブ（docs/skill-web.md）：枝の 1〜4 段目がゾーン、5 段目が「隣のゾーンとの間のブリッジ」、完全体が中央。
+// スキルウェブ（docs/skill-web.md）：枝の 1〜4 段目がゾーン、5 段目が「隣のゾーンとの間のブリッジ」、魔性が中央。
 //   ゾーン：チャームポイント ← 魅力の枝 ／ 系統 ← 凶悪の枝 ／ 固有 ← 意地悪の枝
-//   ブリッジ：a のゾーンと b のゾーンが両方とも伸びきると開く（中身は a の枝の 5 段目）。3 つとも開くと中央（完全体）
+//   ブリッジ：a のゾーンと b のゾーンが両方とも伸びきると開く（中身は a の枝の 5 段目）。3 つとも開くと中央（魔性）
 export const ZONES = {
   charm: { label: 'チャームポイント', color: '#ff7bb5' },
   cruel: { label: '系統', color: '#b85cff' },
@@ -112,11 +112,11 @@ export const SKILL_TREES = {
 // あとから足した子（2026-12-11）：系統（data/lineages.js の members）にいて、ウェブがまだ書かれていない子は、
 //   その子の技・しくみからウェブを組み立てる（data/girlWebAuto.js の autoTree）。書いたら、上の一覧に足せば置きかわる
 for (const lin of LINEAGE_IDS) for (const id of lineageMembers(lin)) if (!SKILL_TREES[id]) { const t = autoTree(id); if (t) SKILL_TREES[id] = t; }
-// 中央「完全体の力」（2026-12-01。data/webCores.js・battle/combatWebCore.js）：どの子の中央にも、その子だけの力を足す
+// 中央「魔性の力」（2026-12-01。data/webCores.js・battle/combatWebCore.js）：どの子の中央にも、その子だけの力を足す
 for (const [id, core] of Object.entries(WEB_CORES)) {
   const c = SKILL_TREES[id]?.complete;
   if (!c) continue;
-  SKILL_TREES[id].complete = { ...c, desc: `${c.desc}。完全体の力「${core.name}」：${core.desc}`, effects: [...(c.effects ?? []), { kind: 'core', ...core }] };
+  SKILL_TREES[id].complete = { ...c, desc: `${c.desc}。魔性の力「${core.name}」：${core.desc}`, effects: [...(c.effects ?? []), { kind: 'core', ...core }] };
 }
 // ステージ 1・2 の子の 3 周目「極み」（2026-11-28。data/kiwami12.js）
 for (const [id, node] of Object.entries(KIWAMI12)) if (SKILL_TREES[id]) SKILL_TREES[id].laps = { ...(SKILL_TREES[id].laps ?? {}), 3: node };

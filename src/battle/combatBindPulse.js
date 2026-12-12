@@ -446,7 +446,7 @@ export const bindPulseMethods = {
     const press = this.selfPress.drainMulFor(u) * weakShareMulFor(this.p, u.speciesId, b.attr, B);   // 自分から押し付けている・教え合った弱点
     const drainMul = evolved * cond * formation * bond * press;
     const resistance = this.eco.resistanceOf(b.attr);
-    const resMul = 1 + Math.max(0, -resistance) / 100;
+    const resMul = resistance < 0 ? 1 - resistance / 100 : 1 - resistance / 200;   // 耐性 -100〜100（2026-12-12）：-100 で ×2・+100 で ×0.5
     // 何人がかりかの倍率は、全体で吸う量にかかる（1人あたりは人数で割る）
     const uniteMul = B.escape.uniteCoef[Math.min(n, B.escape.uniteCoef.length) - 1] / n;
     const backMul = bound.isBackBind ? B.bound.backAbsorb : 1;

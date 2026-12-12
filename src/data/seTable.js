@@ -49,7 +49,7 @@ export const SE_TABLE = {
   awakenUnlock: { synth: 'awakenUnlock', gain: 1.1, spatial: false },
   webNode: { synth: 'webNode', gain: 1.0, spatial: false },               // スキルウェブ：ノードが開いた（戦闘・拠点の祭壇）
   webBridge: { synth: 'webBridge', gain: 1.0, spatial: false },           // スキルウェブ：ブリッジが開いた
-  webCore: { synth: 'webCore', gain: 1.1, spatial: false },               // スキルウェブ：中央が開いた（完全体）
+  webCore: { synth: 'webCore', gain: 1.1, spatial: false },               // スキルウェブ：中央が開いた（魔性）
   webStep: { synth: 'webStep', gain: 0.9, spatial: false },               // スキルウェブ：1 つ進んだ（小さな知らせ・冒険の終わり。params.step で一段ずつ上がる）
   webRecap: { synth: 'webRecap', gain: 1.0, spatial: false },             // 冒険の終わりの全体図：進んだ分を数え終えた
   enemyLvMilestone: { synth: 'enemyLvMilestone', gain: 0.9, spatial: true },

@@ -367,7 +367,7 @@ export const BATTLE = {
   //   aura：捧げものの入った祭壇のそばにいると、我慢が削れる（祭壇の呼び声。捧げものが多いほど強い）
   partAltar: { chance: 0.75, max: 2, carryChance: 0.4, ownPrefer: 0.7, beats: 6, gapSec: 0.9, pourDrops: 3, finalDrops: 7, weakPct: 14, boost: 1.3, offerPts: { charm: 3, cruel: 3, tease: 3 }, nearCarry: { range: 6, chance: 0.85 },
     thrallTurns: 8, thrallDrainMul: 1.3, aura: { range: 2, mp: 0.012, perOffer: 0.1, maxMul: 3, calloutEvery: 5 } },
-  // スキルウェブの中央「完全体の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
+  // スキルウェブの中央「魔性の力」（2026-12-01。battle/combatWebCore.js・data/webCores.js）
   //   trophy：果てた回数を数えるだけ（吸う量は burst.habit の負けぐせ）／nickname：当たると chance で呼び名・同じ系統の子の吸う量 ×mul（その階のあいだ）
   //   audience：range マス以内の子が steps 歩寄って見物・1 人ごとに吸う量 +per（max まで）・見ていた子のウェブ +web
   //   harvest：吸われると chance で、もう spill つぶんこぼれ、allyRange マス以内の子が拾う／charmMark：チャームポイントの技で chance、その部位に弱く +pct
@@ -562,7 +562,7 @@ export const BATTLE = {
     goldPerRp: 5               // 冒険が終わったら、余ったお金 goldPerRp G ごとに雪辱ポイント 1
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
-  resist: { floor: -999, escapeFloor: -80 },    // floor：耐性の下限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
+  resist: { floor: -100, cap: 100, escapeFloor: -80 },    // 耐性は -100〜100（2026-12-12）。floor：下限・cap：上限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
   escape: {
     maxMul: 1.5,   // 2026-11-24：状態異常・デバフで増える、抜け出すのに要る回数は、+50% まで
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）

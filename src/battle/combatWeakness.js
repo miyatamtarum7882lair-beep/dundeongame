@@ -111,7 +111,7 @@ export const weaknessMethods = {
       this.emit('persist');
       return ev;
     }
-    // 静かな上乗せ（quiet。いちゃいちゃ・完全体の刻印など、こまめに入るもの）：画面の演出は出さず、右上の欄だけ光らせる（2026-12-01）
+    // 静かな上乗せ（quiet。いちゃいちゃ・魔性の刻印など、こまめに入るもの）：画面の演出は出さず、右上の欄だけ光らせる（2026-12-01）
     if (quiet) this.emit('debuffDeepen', { id: `weak:${id}`, label: `${def.label} +${Math.round(ev.after)}%` });
     else this.deepenDebuff?.(`weak:${id}`, `${def.label} +${Math.round(ev.after)}%`);
     const marked = !quiet && this.climaxMark?.(`${def.label} +${round1(ev.after - ev.before)}%（${round1(ev.after)}%）`, def.color);
@@ -168,8 +168,14 @@ export const weaknessMethods = {
     const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP' }[kind] ?? kind;
     const unitTxt = kind === 'guard' ? '%' : '';
     if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
-    this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
-    this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+    // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
+    if (kind === 'resist' && attr && by && by.kind === 'enemy') {
+      const after = this.p.resistances?.[attr] ?? 0;
+      this.emit('statSqueeze', { kind: 'resist', attr, part: attr, before: after + amount, after, by });
+    } else {
+      this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
+      this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+    }
     // 2026-12-11：戻らない能力を奪われた音（core/lossSynth.js の statStolen。能力ごとに壊れ方が違う）。続けて奪われたときは、0.6 秒に 1 回まで
     if (kind !== 'mp' && kind !== 'exp') {
       const now = Date.now();

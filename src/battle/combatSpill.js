@@ -1028,7 +1028,7 @@ export const spillMethods = {
     const T = this.B.heroTrain ?? {};
     if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt); }
     else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1)); }
-    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = (p.resistances[attr] ?? 0) - amt; this.lossPopup?.('resist', amt, { attr }); }
+    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr }); }
     else { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr }); }
   },
 
@@ -1037,7 +1037,7 @@ export const spillMethods = {
     const p = this.p;
     if (kind === 'rp') p.rp = (p.rp ?? 0) + amt;
     else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') + amt); this.eco?.applyBaseStats?.(); }
-    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = (p.resistances[attr] ?? 0) + amt; }
+    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.min(this.B.resist?.cap ?? 100, (p.resistances[attr] ?? 0) + amt); }
     else setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) + amt);
   },
 

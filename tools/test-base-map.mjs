@@ -26,6 +26,7 @@ assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上�
 const DEBUG_PROPS = new Set(['debugSign', 'debugArmory', 'debuffWipe']);
 for (const [k, def] of Object.entries(BASE_PROPS)) {
   if (DEBUG_PROPS.has(k)) assert.ok(!exp.units.some((u) => u.prop?.kind === k), `デバッグの置き物 ${k} は、配った exe には無い`);
+  else if (k === 'trainPillar') assert.ok(!exp.units.some((u) => u.prop?.kind === k), '鍛錬の柱は、武闘家ちゃんがいる間は無い（2026-12-12）');
   else if (def.room === 'gallery') assert.ok(!exp.units.some((u) => u.prop?.kind === k), `${k} は面影の間（2026-12-11）`);
   else assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
 }
@@ -37,9 +38,16 @@ for (const [k, def] of Object.entries(BASE_PROPS)) {
   assert.ok(g1.open && g1.no === STAGES[0].no && g1.color, '最初の門は開いている');
   assert.ok(fx.some((f) => f.kind === 'door' && !f.open), 'まだ開かない門もある');
   assert.equal(fx.find((f) => f.kind === 'weaponRack').sel, save.persistent.selectedWeapon ?? 'sword', '持っていく武器');
-  // 用事ごとの一角：雪辱ポイントを使う 3 つは、祠の前に並ぶ（同じ行・となり合う）。支度の置き物は、門のすぐ手前
+  // 用事ごとの一角：祠の前に並ぶ（同じ行・となり合う）。鍛錬の柱は、武闘家ちゃんがさらわれたら現れる（2026-12-12）。支度の置き物は、門のすぐ手前
   const where = (k) => exp.units.find((u) => u.prop?.kind === k);
-  const rp = ['upgradeAltar', 'webAltar', 'trainPillar'].map(where);
+  const sm = createDefaultSave();
+  sm.persistent.companions.monk.lost = true;
+  freshDreamHero(sm);
+  const em = new Exploration(B, sm);
+  em.startBase();
+  const pillar = em.units.find((u) => u.prop?.kind === 'trainPillar');
+  assert.ok(pillar, '武闘家ちゃんがいなくなったら、鍛錬の柱が現れる');
+  const rp = [where('upgradeAltar'), where('webAltar'), pillar];
   assert.ok(rp.every((u) => u.ty === rp[0].ty) && rp[2].tx - rp[0].tx <= 4, '雪辱の祠（3 つが並ぶ）');
   assert.ok(exp.map.camp.structures.some((st) => st.kind === 'shrine' && st.y === rp[0].ty - 1), '祠の飾りが、すぐ奥に');
   for (const k of ['mirror', 'weaponRack', 'board', 'supplyBox']) assert.ok(where(k).ty <= 6, `${k} は出立の広場（門の手前）`);
@@ -263,12 +271,13 @@ assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u
   s7.persistent.consumables = {};
   s7.persistent.rp = 0;
   const t0 = baseTodo(s7.persistent, B);
-  assert.ok(t0.supply.length > 0 && t0.web === 0 && t0.train === 0, '道具が無い：補充だけできる');
+  assert.ok(t0.supply.length > 0 && t0.web === 0, '道具が無い：補充できる（ポイントが無くても、鍛錬は 1 周に 1 回できる。2026-12-12）');
+  assert.equal(t0.train, 1, '鍛錬はポイントを使わない');
   assert.equal(baseNoticeOf(t0, { kind: 'prop', prop: { kind: 'supplyBox' } }), '補充できる');
   assert.equal(baseNoticeOf(t0, { kind: 'prop', prop: { kind: 'upgradeAltar' } }), null, 'ポイントが無ければ、祭壇に印は無い');
   s7.persistent.rp = 99999;
   const t1 = baseTodo(s7.persistent, B);
-  assert.ok(t1.web > 0 && t1.train > 0, 'ポイントがあれば、開ける・鍛えられる');
+  assert.ok(t1.web > 0, 'ポイントがあれば、開ける');
   assert.match(baseNoticeOf(t1, { kind: 'prop', prop: { kind: 'upgradeAltar' } }), /開けるノード/);
   assert.equal(s7.persistent.rp, 99999, '調べるだけ（ポイントは減らない）');
   // 掛け合い：残っている仲間 × ほかの子の代わりに来たエロ味方、の 6 組すべて。自分の代わりの子とは話さない

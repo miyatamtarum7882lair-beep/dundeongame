@@ -6,6 +6,8 @@ import { ENEMIES } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { runDebugAction } from '../core/debugTools.js';
+import { TRAIN_STATS, STAT_LABEL, trainLv, setTrainLv, statText, TRAIN_PARTS, clampResist } from '../battle/heroTrain.js';
+import { ATTRS } from '../data/enemies.js';
 
 const make = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -86,6 +88,32 @@ export function openTitleDebugPanel({ save, B, onClose }) {
   addRow(rpSec, '持っている量', rp,
     button('+100', () => { p.rp = (p.rp ?? 0) + 100; rp.value = String(p.rp); }),
     button('+1000', () => { p.rp = (p.rp ?? 0) + 1000; rp.value = String(p.rp); }));
+
+  // ---- 鍛錬（2026-12-12）：無制限に伸ばす（1 周に 1 回の制限・段の上限を外す）・値を直接いじる ----
+  const trSec = section(panel, '鍛錬');
+  const unl = make('input');
+  unl.type = 'checkbox';
+  unl.checked = Boolean(options.trainUnlimited);
+  unl.addEventListener('change', () => { options.trainUnlimited = unl.checked; });
+  const unlLabel = make('label');
+  Object.assign(unlLabel.style, { display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' });
+  unlLabel.append(unl, make('span', '何度でも鍛えられる・上限なし（稽古・鍛錬の柱）'));
+  addRow(trSec, '無制限', unlLabel);
+  for (const key of TRAIN_STATS) {
+    const show = make('span');
+    Object.assign(show.style, { color: '#ffd6ec', minWidth: '70px' });
+    const sync = () => { show.textContent = statText(p, B, key); };
+    const num = numberControl(trainLv(p, key), 0, 99999, (v) => { setTrainLv(p, key, v); sync(); }, '90px');
+    const bump = (d) => () => { setTrainLv(p, key, trainLv(p, key) + d); num.value = String(trainLv(p, key)); sync(); };
+    sync();
+    addRow(trSec, `　${STAT_LABEL[key]}（段）`, num, button('+1', bump(1)), button('+10', bump(10)), show);
+  }
+  p.resistances ??= {};
+  for (const a of TRAIN_PARTS) {
+    const num = numberControl(p.resistances[a] ?? 0, -100, 100, (v) => { p.resistances[a] = clampResist(v); }, '90px');
+    const set = (v) => () => { p.resistances[a] = clampResist(v); num.value = String(p.resistances[a]); };
+    addRow(trSec, `　${ATTRS[a]?.label ?? a}の耐性`, num, button('-100', set(-100)), button('0', set(0)), button('+100', set(100)));
+  }
 
   // ---- 仲間：連れ戻し・穢れ ----
   const compSec = section(panel, '仲間（連れ戻し・穢れ）');
@@ -176,7 +204,7 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     webMsg.textContent = runDebugAction(id, save, B).message;
   };
   addRow(webSec, 'すべての子', button('スキルウェブをすべて消す', webRun('clearGirlWebsAll', '女の子のスキルウェブを、すべて消しますか？')),
-    button('全員を完全体にする', webRun('perfectGirlsAll', null)));
+    button('全員を魔性にする', webRun('perfectGirlsAll', null)));
   webSec.append(webMsg);
 
   const back = button('保存して戻る', () => onClose?.(changed));

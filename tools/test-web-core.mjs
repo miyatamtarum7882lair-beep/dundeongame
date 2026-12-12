@@ -1,5 +1,5 @@
 // File: tools/test-web-core.mjs
-// 2026-12-01：スキルウェブの中央「完全体の力」（data/webCores.js・battle/combatWebCore.js）
+// 2026-12-01：スキルウェブの中央「魔性の力」（data/webCores.js・battle/combatWebCore.js）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -10,8 +10,8 @@ import { WEB_CORES } from '../src/data/webCores.js';
 // ---- どの子の中央にも、その子だけの力 ----
 for (const id of Object.keys(SKILL_TREES)) {
   const c = SKILL_TREES[id].complete;
-  assert.ok(c.effects.some((e) => e.kind === 'core'), `${id}：完全体の力`);
-  assert.match(c.desc, /完全体の力「/, `${id}：説明`);
+  assert.ok(c.effects.some((e) => e.kind === 'core'), `${id}：魔性の力`);
+  assert.match(c.desc, /魔性の力「/, `${id}：説明`);
 }
 assert.equal(new Set(Object.values(WEB_CORES).map((c) => c.type)).size, 8, '8 種類のしくみ');
 

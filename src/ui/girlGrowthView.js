@@ -7,6 +7,7 @@
 //     ・絶頂で吸う力：変わったときだけ、ハートの付いた細いゲージ
 //     ・ウェブ：開いていたノードを小さな点で並べ、新しく開いた分は、ハートが 1 つずつ咲く（名前は、その右に小さく）
 //   出ている間に次が来たら、待たせる（3 枚まで）。点滅はしない
+//   2026-12-12：2 人以上いっしょに強くなった（捧げの泉など）ときは、1 人 1 行の小さなカードにする（画面の真ん中をふさがない）
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { drawShape } from './fxShapes.js';
 
@@ -17,6 +18,11 @@ const MAX_QUEUE = 3;
 const W = 600;
 const ROW_H = 92;
 const PORTRAIT_R = 32;
+// 小さなカード（2 人以上）
+const CW = 356;
+const CROW = 34;
+const CMAX = 5;
+const CPR = 14;
 
 const fmtMul = (v) => `×${v >= 10 ? v.toFixed(1) : v.toFixed(2)}`;
 const easeOut = (k) => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
@@ -56,17 +62,19 @@ export class GirlGrowthView {
     const before = this.cur.age;
     this.cur.age += dt;
     // 行が伸びきる瞬間（drawRow の pop と同じ時刻）に音
-    const n = Math.min(MAX_ROWS, this.cur.rows.length);
+    const compact = this.cur.rows.length > 1;
+    const n = Math.min(compact ? CMAX : MAX_ROWS, this.cur.rows.length);
     for (let i = 0; i < n; i++) {
-      const at = 0.25 + i * 0.18 + COUNT * 0.9;
+      const at = 0.25 + i * (compact ? 0.1 : 0.18) + COUNT * 0.9;
       if (before < at && this.cur.age >= at) this.playSE?.('growTick', { params: { step: i * 2 } });
     }
     if (this.cur.age >= LIFE) this.cur = null;
   }
 
-  draw(g, { x = 640, y = 92 } = {}) {
+  draw(g, { x = 640, y = 92, xCompact = x } = {}) {
     const c = this.cur;
     if (!c) return;
+    if (c.rows.length > 1) { this.drawCompact(g, c, xCompact, y); return; }
     const t = c.age;
     const inK = Math.min(1, t / 0.35);
     const outK = Math.min(1, Math.max(0, (LIFE - t) / 0.6));
@@ -126,6 +134,127 @@ export class GirlGrowthView {
       g.font = `13px ${this.font}`;
       g.fillStyle = '#ffc6e2';
       g.fillText(`ほか ${more} 人も、強くなった`, x, top + 46 + rows.length * ROW_H + 8);
+    }
+    g.restore();
+  }
+
+  /** 小さなカード：1 人 1 行（顔・名前・Lv・吸う力のゲージ・ウェブのハート）。上の真ん中に、マップを隠さない大きさで */
+  drawCompact(g, c, x, y) {
+    const t = c.age;
+    const a = Math.min(Math.min(1, t / 0.3), Math.min(1, Math.max(0, (LIFE - t) / 0.6)));
+    const rows = c.rows.slice(0, CMAX);
+    const more = c.rows.length - rows.length;
+    const H = 30 + rows.length * CROW + (more > 0 ? 16 : 0) + 6;
+    const left = x - CW / 2;
+    const top = y - 12 * (1 - easeOut(Math.min(1, t / 0.3)));
+    g.save();
+    g.globalAlpha = a;
+    g.fillStyle = 'rgba(28,6,24,0.86)';
+    g.strokeStyle = c.color;
+    g.lineWidth = 1.5;
+    g.shadowColor = c.color;
+    g.shadowBlur = 10;
+    g.beginPath();
+    g.roundRect(left, top, CW, H, 10);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.font = `bold 14px ${this.font}`;
+    g.fillStyle = '#ffe3f1';
+    const title = `${c.label} ― ${c.rows.length} 人が、強くなった`;
+    g.fillText(title, x, top + 15);
+    const tw = g.measureText(title).width;
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(x + side * (tw / 2 + 12), top + 15);
+      drawShape(g, 'heart', 5, c.color);
+      g.restore();
+    }
+    rows.forEach((r, i) => {
+      const tk = t - 0.25 - i * 0.1;
+      const k = easeOut(tk / COUNT);
+      const col = r.color ?? c.color;
+      const cy = top + 30 + i * CROW + CROW / 2;
+      // 顔
+      const pcx = left + 12 + CPR;
+      g.save();
+      g.beginPath();
+      g.arc(pcx, cy, CPR, 0, Math.PI * 2);
+      g.clip();
+      g.fillStyle = 'rgba(60,14,48,0.95)';
+      g.fillRect(pcx - CPR, cy - CPR, CPR * 2, CPR * 2);
+      g.fillStyle = hexA(col, 0.5 * k);
+      g.fillRect(pcx - CPR, cy + CPR - 2 * CPR * 0.5 * k, CPR * 2, 2 * CPR * 0.5 * k);
+      const sheet = getSpriteSheet(r.spriteId ?? r.sid);
+      if (sheet?.image && sheet.meta) {
+        g.translate(pcx, cy);
+        g.scale(0.62, 0.62);
+        g.imageSmoothingEnabled = false;
+        drawFrame(g, sheet, pickFrame(sheet, 'idle', Math.max(0, tk)), 0, 82);
+      }
+      g.restore();
+      g.strokeStyle = col;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(pcx, cy, CPR, 0, Math.PI * 2);
+      g.stroke();
+      // 名前
+      let px = pcx + CPR + 8;
+      g.textAlign = 'left';
+      g.font = `bold 13px ${this.font}`;
+      g.fillStyle = '#ffffff';
+      g.fillText(clip(g, r.name, 84), px, cy);
+      px += 88;
+      // Lv
+      g.font = `bold 12px ${this.font}`;
+      if (r.lv[1] > r.lv[0]) {
+        const lvNow = Math.round(r.lv[0] + (r.lv[1] - r.lv[0]) * k);
+        g.fillStyle = '#cdb8d8';
+        g.fillText(`Lv${r.lv[0]}`, px, cy);
+        g.fillStyle = '#ffd36b';
+        g.fillText(`→${lvNow}`, px + 34, cy);
+      }
+      px += 74;
+      // 吸う力（細いゲージと +n%）
+      const dPct = Math.round((r.drain[1] / r.drain[0] - 1) * 100);
+      const gw = 64;
+      if (dPct > 0) {
+        const fOld = Math.max(0.06, r.drain[0] / r.drain[1]);
+        const fNow = Math.min(1, (r.drain[0] + (r.drain[1] - r.drain[0]) * k) / r.drain[1]);
+        g.fillStyle = 'rgba(0,0,0,0.6)';
+        g.beginPath();
+        g.roundRect(px, cy - 4, gw, 8, 4);
+        g.fill();
+        g.fillStyle = hexA('#ff4fa3', 0.5);
+        g.beginPath();
+        g.roundRect(px, cy - 4, gw * fOld, 8, 4);
+        g.fill();
+        if (fNow > fOld) {
+          g.fillStyle = '#ffb3d9';
+          g.fillRect(px + gw * fOld, cy - 4, gw * (fNow - fOld), 8);
+        }
+        g.fillStyle = '#ffb3d9';
+        g.fillText(`+${Math.round(dPct * Math.min(1, k * 1.05))}%`, px + gw + 5, cy);
+      }
+      px += gw + 42;
+      // ウェブ：ハートと +n
+      const add = r.nodes[1] - r.nodes[0];
+      if (add > 0) {
+        g.save();
+        g.translate(px + 5, cy);
+        drawShape(g, 'heart', 4 + 1.5 * Math.min(1, Math.max(0, (tk - 0.3) / 0.3)), col);
+        g.restore();
+        g.fillStyle = '#d9c2ff';
+        g.fillText(`+${add}`, px + 12, cy);
+      }
+    });
+    if (more > 0) {
+      g.textAlign = 'center';
+      g.font = `12px ${this.font}`;
+      g.fillStyle = '#ffc6e2';
+      g.fillText(`ほか ${more} 人も、強くなった`, x, top + 30 + rows.length * CROW + 6);
     }
     g.restore();
   }

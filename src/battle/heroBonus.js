@@ -9,6 +9,7 @@ import { WEAPON_IDS } from '../data/weapons.js';
 import { skillParams } from '../data/runSkills.js';
 import { relicsOf, RELICS } from '../data/relics.js';
 import { weaponItemEff } from '../data/equipment.js';
+import { trainAtkMul } from './heroTrain.js';
 
 const lv = (o, id) => o?.[id] ?? 0;
 
@@ -98,7 +99,8 @@ export function attackBreakdown(save, B) {
   const plus = W.plusAttack * weaponPlusOf(save);
   const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
   const relic = relicEff(save).attackMul;
-  return { weapon: id, base, plus, skill, relic, total: (base + plus) * skill * relic };
+  const train = trainAtkMul(save.persistent ?? {}, B);   // 鍛錬（2026-12-12）
+  return { weapon: id, base, plus, skill, relic, train, total: (base + plus) * skill * relic * train };
 }
 
 /** 1 回の攻撃力（敵の HP は enemy.hpBase ×階の増え幅） */

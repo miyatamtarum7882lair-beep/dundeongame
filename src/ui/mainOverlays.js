@@ -117,7 +117,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）
       const act = (t) => `クリック／E：${t}`;
       const hint = !isFacing ? null
-        : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古・同行・見た目）')
+        : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古で鍛える・同行・見た目）')
         : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) && !LEWD_ALLIES[u.speciesId] ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
       labels.push({ name, color, isFacing, hint, notice: u.baseNotice ?? null, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });

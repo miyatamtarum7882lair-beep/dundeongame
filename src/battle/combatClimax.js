@@ -306,7 +306,7 @@ export const climaxMethods = {
       else this.afterState = null;
       this.exitLimit?.();   // 限界は、果てた瞬間に終わる（2026-12-01）
       this.drainSlimeFeed?.('climax');   // ドレインスライムが、ぐんと育つ（2026-12-01）
-      this.webCoreClimaxStart?.();   // 完全体の力（2026-12-01。combatWebCore.js）
+      this.webCoreClimaxStart?.();   // 魔性の力（2026-12-01。combatWebCore.js）
       this.gearClimaxStart?.();   // 付けられ物：果てさせた子を覚えておく（果て終わったら付ける。combatGear.js）
       this.openClimaxPool();   // 絶頂した瞬間の濃さを、溜めにする（いちばん先に）
       this.climaxKindStart();  // 絶頂のしかた・深い絶頂（climaxKind.js）。ツリーの点もここで
@@ -320,7 +320,7 @@ export const climaxMethods = {
       { const site = this.siteClimax; this.siteClimax = null; if (site) this.later?.(0.5, () => this.siteClimaxEnd?.(site)); }   // 泉・祭壇の中で果てた：出した分を、その場所へ（2026-12-09）
       this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）
       this.later?.(1.0, () => this.exp?.castleClimaxFall?.());   // 淫魔城の上の階：吹き抜けの縁で果てると、落とされる（2026-12-05）
-      this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 完全体の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
+      this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 魔性の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
       // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
       if (!this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {
         this.save.currentRun.rareSecondUsed = true;

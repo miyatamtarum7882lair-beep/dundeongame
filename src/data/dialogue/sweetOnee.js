@@ -23,7 +23,7 @@ export const SWEET_DIALOGUE = {
     sweetUltLull: { windup: 'もっと、もっと眠くなる子守唄よ', use: ['とん、とん、とん……♡'] }
   },
   lines: {
-    complete: 'ずっと、甘えていいのよ。……ずっと、ね♡',   // 完全体の子が現れたとき（combatTree.js の treeEncounter）
+    complete: 'ずっと、甘えていいのよ。……ずっと、ね♡',   // 魔性の子が現れたとき（combatTree.js の treeEncounter）
     bind: ['手、つなご？ ……ほら、離さないから', 'よしよし……いい子ね'],
     idle: ['あら、照れてるの？ かわいい', 'おいで？ なにもしないから', 'がんばってるのね……えらいわ'],
     request: ['我慢しなくていいのよ……？', 'もう、休んでいいの'],

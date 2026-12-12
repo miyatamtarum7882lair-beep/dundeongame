@@ -15,6 +15,8 @@ import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { el, button, typewriter, floatAnim, slideIn } from './uiKit.js';
+import { MONK_COURSES, previewGain, applyTrain, trainReady } from '../battle/heroTrain.js';
+import { gainLine } from './heroTrainView.js';
 
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 
@@ -117,7 +119,7 @@ export function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disa
   b.append(el('div', icon, { width: '40px', height: '40px', borderRadius: '12px', display: 'grid', placeItems: 'center', fontSize: '20px', color, background: 'rgba(0,0,0,.35)', border: `1px solid ${color}55` }));
   const txt = el('div', '', { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '0' });
   txt.append(el('div', title, { fontSize: '15px', fontWeight: 'bold', color: disabled ? '#bba' : '#fff6fb' }));
-  if (desc) txt.append(el('div', desc, { fontSize: '12px', color: '#d8c8e0', lineHeight: '1.4' }));
+  if (desc) txt.append(el('div', desc, { fontSize: '12px', color: '#d8c8e0', lineHeight: '1.4', whiteSpace: 'pre-line' }));
   b.append(txt);
   if (!disabled) {
     b.addEventListener('pointerenter', () => { b.style.transform = 'translateX(4px)'; b.style.boxShadow = `0 0 18px ${color}55`; });
@@ -200,10 +202,39 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       add('↺', 'レベルを戻してもらう', li?.can ? `吸われた力を呼び戻す：Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
-    if (id === 'monk') add('✊', 'いっしょに稽古する', '武闘家ちゃんと、軽く手合わせ（気分転換。何も変わらない）', () => { playSE('heartPop'); speak(pick(['えへへ、いい汗かいたね！ ……はい、タオル', 'ほら、もっと腰を落として！ ……えいっ', 'やったぁ、一本！ ……くっついたまま、はなれないもんね']), '武闘家ちゃんは、楽しそうだ'); }, { color: '#ff8a2a' });
+    if (id === 'monk') {   // 稽古（2026-12-12）：1 周に 1 回。型を選ぶと、いくつもの値がいっしょに上がる（battle/heroTrain.js）
+      const ready = trainReady(p);
+      add('✊', '稽古をつけてもらう', ready ? '伸ばす方向（型）を選ぶと、耐性・攻撃力・会心・我慢などが、いくつもいっしょに上がる（1 周に 1 回）' : 'この周回は、もう稽古した（冒険から戻ると、また）', () => showTrain(), { color: '#ff8a2a', primary: ready });
+    }
     if (hairStylesFor(id).length) add('✂', '見た目を変える', '髪型・髪の色（夢の奥で堕ちても、同じ見た目のまま）', () => showLooks(), { color: '#ffd6ec' });
     if (st.join) add('⌂', '今回は、待っていてもらう', '次の冒険には連れていかない', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); }, { color: '#d8c8e0' });
     else add('♥', 'いっしょに来てほしいと頼む', '攻撃には加わらないが、支えてくれる。守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
+  }
+
+  function showTrain() {
+    sub.textContent = '';
+    if (!trainReady(p)) {
+      playSE('tick');
+      speak(pick(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、ボクもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
+      return;
+    }
+    playSE('heartPop');
+    speak(pick(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ ボク、なんでも教えるよ！']));
+    acts.textContent = '';
+    menuHead.textContent = '― どの型で、稽古する？（1 周に 1 回）';
+    let d = 0;
+    for (const c of MONK_COURSES) {
+      const rows = previewGain(p, B, c.gain);
+      sub.append(choiceCard(c.icon, c.name, `${c.desc}\n${rows.length ? rows.map(gainLine).join('・') : 'もう伸びない'}`, () => {
+        const got = applyTrain(p, B, c.gain);
+        if (!got.length) return;
+        playSE('learn');
+        speak(pick(c.lines), `鍛えた：${got.map(gainLine).join('・')}`);
+        onChange?.();
+        render();
+      }, { color: c.color, disabled: !rows.length, delay: (d += 0.04) }));
+    }
+    sub.append(choiceCard('…', 'やっぱり、やめておく', '', () => { sub.textContent = ''; render(); }, { color: '#d8c8e0', delay: (d += 0.04) }));
   }
 
   function askJoin() {

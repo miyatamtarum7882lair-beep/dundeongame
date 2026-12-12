@@ -1,5 +1,6 @@
 // File: src/battle/combatHero.js
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
+import { trainCritRate, critMulOf } from './heroTrain.js';
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
 import { recordMarkEvent } from './learning.js';
@@ -84,8 +85,8 @@ export const heroMethods = {
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     // 肉球ミトン：触れてしまっても、いくらかのダメージは入る（手袋や指絡めで触れたときは入らない）
     const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
-    const crit = !dodged && !touched && heroKeyBladeCrit(p, B);   // 深層の要石「勇者の覚醒」（2026-12-07）
-    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? B.heroWebDeep?.bladeMul ?? 2 : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
+    const crit = !dodged && !touched && (heroKeyBladeCrit(p, B) || Math.random() < trainCritRate(p, B));   // 鍛錬の会心率（2026-12-12）   // 深層の要石「勇者の覚醒」（2026-12-07）
+    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? critMulOf(p, B) : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);

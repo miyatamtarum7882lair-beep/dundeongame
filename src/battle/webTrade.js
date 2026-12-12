@@ -59,7 +59,7 @@ export function zoneState(p, speciesId, zone, B) {
   return { pts, opened, total: steps.length, last: nameOf(steps[opened - 1]), next: nameOf(steps[opened]), lap, inLap: opened - (lap - 1) * perLap, perLap, lastStep: steps[opened - 1] ?? null };
 }
 
-/** 中央（完全体）を、いまの点で決め直す（消したときに閉じる） */
+/** 中央（魔性）を、いまの点で決め直す（消したときに閉じる） */
 function recomputeComplete(p, speciesId, B) {
   const st = treeState(p, speciesId);
   st.complete = BRANCH_IDS.every((b) => stageOfPoints(st.pts[b] ?? 0, B).stage >= B.skillTree.completeAt);

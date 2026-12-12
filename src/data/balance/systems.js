@@ -143,8 +143,8 @@ export const SYSTEMS = {
     knot: { drainPer: 0.02 } },   // 前後挟み撃ちは、行動予告の挟み撃ち（intentPlus.pincer）にまとめた
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20, 12, 16],   // 各段に上がるのに要る点（1 段目から）。1〜4 段：ゾーン・5 段：ブリッジ・6〜7 段：外周（2026-11-29）。合計 82 点で 1 周
-    completeAt: 5,                    // 3 本とも、この段に届くと完全体
-    // 周回（2026-11-28）：完全体のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
+    completeAt: 5,                    // 3 本とも、この段に届くと魔性
+    // 周回（2026-11-28）：魔性のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
     //   周で開いたノードは、1 周目の効果をもう一段（boost 倍ぶん）強くする。周の中央は、その周のごほうび（data/skillTrees.js の lapReward）
     //   2026-11-29：10 周まで。周で開いたノードの上乗せは、2〜3 周目 boost・4 周目から boostLate（少し低め）
     laps: { max: 10, needMul: [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5], boost: 0.5, boostLate: 0.3, lateFrom: 4 },
@@ -317,12 +317,19 @@ export const SYSTEMS = {
     squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
       amount: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
   },
-  // 鍛錬の柱（2026-11-29。battle/heroTrain.js・ui/heroTrainView.js）：雪辱ポイントで、我慢の最大値と部位への抵抗を上げる。
-  //   per：1 段の上げ幅（我慢の最大値は量・抵抗は %）／max：段の上限（かなり高め）／費用：cost × (1 + costGrow × いまの段)
-  //   部位への抵抗：その部位で吸われる量 ×100 / (100 + %)（250 段で 500% → 約 1/6）。抜け出すのに要るクリック数は変えない
+  // 鍛錬（2026-12-12 作り直し。battle/heroTrain.js・ui/heroTrainView.js・武闘家ちゃんの稽古は ui/companionView.js。数値は仮）
+  //   1 周（冒険）に 1 回。per：1 段の上げ幅／max：段の上限／cap：割合の上限
+  //   atk 攻撃力 +%・critRate 会心率・critMul 会心倍率（heroWebDeep.bladeMul に足す）・maxMp 我慢の最大値・escape 振りほどくのに要る回数 −%
+  //   pillar：鍛錬の柱（武闘家ちゃんがいないとき）で、ひとつ選んだときの量（耐性は量・ほかは段）
+  //   guard：部位への抵抗（旧仕様。もう鍛えられないが、持っている段は効く。吸われる量 ×100 / (100 + %)）
   heroTrain: {
-    maxMp: { per: 30, max: 300, cost: 12, costGrow: 0.06 },
-    guard: { per: 2, max: 250, cost: 10, costGrow: 0.06 }
+    maxMp: { per: 50, max: 300 },
+    atk: { per: 0.04, max: 100 },
+    critRate: { per: 0.02, cap: 0.6, max: 30 },
+    critMul: { per: 0.1, max: 40 },
+    escape: { per: 0.03, cap: 0.45, max: 15 },
+    pillar: { resist: 8, atk: 2, critRate: 2, critMul: 2, maxMp: 2, escape: 2 },
+    guard: { per: 2, max: 250 }
   },
   baseUpgradeValues: {
     maxMp: 50, maxHp: 10, expBonus: 0.08,

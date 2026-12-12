@@ -1,5 +1,6 @@
 // File: src/battle/combatBind.js
 // Combat のメソッド群：拘束の開始・陣形・脱出・拘束中に触れる。combat.js から Combat.prototype へ取り込む。
+import { trainEscapeMul } from './heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -111,7 +112,7 @@ export const bindMethods = {
       this.emit('se', { id: 'backAttack', tx: e.tx, ty: e.ty });
     }
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
-    this.webCoreBindStart?.(e);   // 完全体の力：見物・貢がせ（2026-12-01）
+    this.webCoreBindStart?.(e);   // 魔性の力：見物・貢がせ（2026-12-01）
     if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, BURST_MOCK.bind[Math.floor(Math.random() * BURST_MOCK.bind.length)]); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
     this.fx({ type: 'tint', delay: 0.15 });
@@ -285,7 +286,7 @@ export const bindMethods = {
     const unite = this.B.escape.uniteCoef[Math.min(binders.length, this.B.escape.uniteCoef.length) - 1];
     const base = calcRequiredClicks({
       unite,
-      resCoef: 1 + Math.max(0, -Math.max(res, this.B.resist.escapeFloor ?? this.B.resist.floor)) / 100 * 0.5,   // 脱出のクリック数は -80 までで頭打ち
+      resCoef: res < 0 ? 1 + Math.max(0, -Math.max(res, this.B.resist.escapeFloor ?? this.B.resist.floor)) / 100 * 0.5 : 1 - res / 100 * 0.25,   // 脱出のクリック数は -80 までで頭打ち。プラスの耐性は、+100 で ×0.75（2026-12-12）
       yieldCoef: 1 / (1 - 0.35 * bound.surrenderRate),
       softEscapeMul: softness.escapeMul,
       isBackBind: bound.isBackBind
@@ -299,7 +300,7 @@ export const bindMethods = {
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
     const mul = Math.min(this.B.escape.maxMul ?? 1.5, raw > 1 ? 1 + (raw - 1) * damp : raw);   // 2026-11-24：増えても +50% まで
-    return Math.max(1, Math.round(base * mul) + (this.lewdEscapeAdd?.() ?? 0));   // エロ味方：ほぐれ（2026-12-10）
+    return Math.max(1, Math.round(base * mul * trainEscapeMul(this.p, this.B)) + (this.lewdEscapeAdd?.() ?? 0));   // 鍛錬：振りほどく力（2026-12-12）   // エロ味方：ほぐれ（2026-12-10）
   },
 
   struggle() {
@@ -398,7 +399,7 @@ export const bindMethods = {
       for (const b of bound.binders) if (show && !seen.has(b.unit.speciesId)) { seen.add(b.unit.speciesId); this.webDeed?.(b.unit, 'bindIdle', { mul: 3 }); }
     }
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
-    for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 完全体の力：貢がせ（2026-12-01）
+    for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 魔性の力：貢がせ（2026-12-01）
     if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
   },
 
@@ -677,7 +678,7 @@ export const bindMethods = {
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp));
     }
     for (const b of bound.binders) this.girlHook('bindEnd', b.unit, b, byClimax ? 'climax' : 'escape');   // 女の子ごとのしくみ
-    this.webCoreBindEnd?.(bound);   // 完全体の力：見ていた子は、見て覚える（2026-12-01）
+    this.webCoreBindEnd?.(bound);   // 魔性の力：見ていた子は、見て覚える（2026-12-01）
     this.escapeInvulnTurns = heroEscapeInvulnTurns(this.save, this.B);   // レアスキル「解き放ち」：3 ターン
     const aftermath = bound.sameAttr;
     if (aftermath?.attr === 'foot') this.lastFootTameLevel = aftermath.level;

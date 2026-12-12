@@ -128,7 +128,9 @@ import { rubAttrsOf, membersOf } from './battle/pairBond.js';
 import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
-import { heroStartLevel } from './battle/heroBonus.js';
+import { heroStartLevel, attackPower } from './battle/heroBonus.js';
+import { drawHeroStats } from './ui/heroStatsHud.js';
+import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
 import { createWebProgressToast } from './ui/webProgressToast.js';
@@ -895,7 +897,14 @@ combat.on('uniteWhisper', ({ sec }) => {
 });
 combat.on('learning', (events) => announceLearning(events));
 // スキルウェブが進んだ：右上に、その子のウェブを小さく出して、開いたノードを 1 つずつ光らせる（2026-12-09）
-const webToast = createWebProgressToast({ save, B, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily });
+// 2026-12-12：右上の地図（ミニマップ）に重ならないよう、地図の左に出す（地図を出していなければ、右上の隅）
+const webToastAnchor = () => {
+  const r = layers.container.getBoundingClientRect();
+  const k = r.width / B.render.logicalWidth;
+  const mapW = save.settings.showMinimap && exploration.map ? exploration.map.w * B.explore.minimapScale + 16 + 4 + 12 : 12;
+  return { top: r.top + 12 * k, right: window.innerWidth - r.right + mapW * k };
+};
+const webToast = createWebProgressToast({ save, B, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily, anchor: webToastAnchor });
 // 2026-12-11：拘束している子のウェブが進んだときは、右上ではなく、その子の絵の横（拘束している側）に出す
 combat.on('webProgress', (info) => {
   const binder = combat.bound?.binders?.find((b) => b.unit?.speciesId === info.speciesId)?.unit;
@@ -907,8 +916,11 @@ combat.on('webProgress', (info) => {
   webToast.push(info);
 });
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
-const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
+const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, getB: () => B, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
+// 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
+const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });
+combat.on('statSqueeze', (ev) => statSqueeze.push({ ...ev, by: ev.by ? { name: ev.by.name } : null, color: ev.by ? combat.theme(ev.by)?.main ?? '#ff6fb8' : '#ff6fb8' }));
 // 2026-12-11：女の子が、どれだけ強くなったか（捧げの泉・祭壇・儀式・拘束。battle/combatGrowth.js）：画面の上の真ん中にカード
 const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('girlGrowth', (info) => girlGrowth.push(info));
@@ -1014,7 +1026,7 @@ exploration.on('stairs', ({ isExit, grand }) => {
 exploration.on('encounter', (unit) => {
   floatLog.pushKind('enemySpotted', { name: unit.name, level: unit.fakeLevel ?? unit.level });   // fakeLevel：弱そうな子のうそ（2026-12-08）
   combat.encounterTaunt(unit);
-  combat.treeEncounter(unit);   // 完全体の子：登場の演出
+  combat.treeEncounter(unit);   // 魔性の子：登場の演出
 });
 exploration.on('stunned', () => floatLog.pushKind('stunned'));
 // 長居の警告：画面の縁が桃色に脈打ち、甘い気配を知らせる（主人公は喋らない。地の文で）
@@ -1496,7 +1508,7 @@ function openCompanionTalkAt(id) {
     confess: id === 'priest' ? () => { combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1; } : null,   // 告解（2026-12-05）：弱さが変わった
     levelInfo: id === 'priest' ? levelInfo : null,
     levelBack: id === 'priest' ? () => { const info = levelInfo(); drinkLevelPotion(); return info; } : null,
-    onChange: () => scheduleSave(save),
+    onChange: () => { if (id === 'monk') refreshBaseHero(); scheduleSave(save); },   // 武闘家ちゃんの稽古（2026-12-12）：我慢の最大値など
     onClose: done
   }));
 }
@@ -1702,7 +1714,7 @@ function rebuildBaseKeepHero() {
 
 function openBaseDebug() {
   openBaseOverlay('debug', (done) => {
-    const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); } });
+    const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); else refreshBaseHero(); scheduleSave(save); } });
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
@@ -2669,10 +2681,24 @@ function render() {
   const gaugeY = 236 + (crestY - B.corruptionUi.y);
   withHudScale(gHires, hudK, 16, gaugeY, () => densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily }));
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
+  statSqueeze.update(clock.realDtSec);
+  if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
+    const sy = gaugeY + 160;
+    const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
+      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul(), resistOf: (a) => combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
+    }));
+    const tx = (x) => 16 + (x - 16) * hudK;
+    const ty = (y) => gaugeY + (y - gaugeY) * hudK;
+    const scr = {
+      atk: { x: tx(slots.atk.x), y: ty(slots.atk.y), w: slots.atk.w * hudK, h: slots.atk.h * hudK },
+      resist: Object.fromEntries(Object.entries(slots.resist).map(([a, s]) => [a, { cx: tx(s.cx), top: ty(s.top), w: s.w * hudK, h: s.h * hudK }]))
+    };
+    statSqueeze.draw(gHires, scr);
+  }
   crest.draw(gHires, B.ui.fontFamily, { y: crestY });
   heroWebLoss.update(clock.realDtSec);
   girlGrowth.update(clock.realDtSec);
-  girlGrowth.draw(gHires, { x: 700, y: 84 });   // レベルの丸・EXP の右、右上のウェブの知らせの左
+  girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
   heroWebLoss.draw(gHires, { x: 140, y: Math.max(150, gaugeY - 40) });   // 経験値の濃さの管の右（主人公より左）
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）

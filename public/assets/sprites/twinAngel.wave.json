@@ -1,8 +1,8 @@
 {
   "frameW": 128,
-  "frameH": 199,
+  "frameH": 195,
   "scale": 2,
-  "padTop": 7,
+  "padTop": 3,
   "frameCount": 32,
   "tags": {
     "idle": {

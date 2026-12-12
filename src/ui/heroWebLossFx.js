@@ -3,9 +3,15 @@
 //   mode：spill こぼれた（ひびが入って割れ、欠片が床へ落ちる）・absorb / taken 女の子に吸われた・拾われた（その子の色の糸で、右へ吸い出される）
 //         rewrite 書き換えられた（その子の色に染まって、光が消える）
 //   combat の 'heroWebLoss' { ids, before, mode, by: { name, color } } で積む。1 つずつ順に出す（重ならない）
+//   2026-12-12 作り直し：割れる（パリン）のをやめて、吸い出される形に。
+//     absorb / taken：ノードが脈打ちながら、色と光を吸い出されて縮み、しずくになって、右に出したその子のスキルウェブへ飛んでいき、
+//                     「奪った力の枠」（無ければ真ん中）に宿る（その子の色で咲く）。どこへ行ったかが、ひと目で分かるように
+//     spill：溶けて、しずくになって下へ垂れ落ちる（床にこぼれた）
 import { drawWeb, layoutFor, nodeRadius, webNodeInfo, drawIcon, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { heroWebView, HERO_SEED, heroOpenCount } from '../battle/heroWeb.js';
 import { drawShape } from './fxShapes.js';
+import { treeView } from '../battle/skillTree.js';
+import { SOCKET_ZONES } from '../battle/girlSockets.js';
 
 const W = 300;          // 枠の幅・高さ（論理 px）。2026-12-11：大きく（壊れ方が見えるように）
 const H = 270;
@@ -13,11 +19,19 @@ const LIFE = 3.4;
 const BREAK = 1.0;      // 割れる・吸われる瞬間（秒）
 const MAX_QUEUE = 4;
 
-const LOSS_SE = { spill: 'webShatter', absorb: 'webAbsorbed', taken: 'webAbsorbed', rewrite: 'webRewrite' };
+const LOSS_SE = { spill: 'webAbsorbed', absorb: 'webAbsorbed', taken: 'webAbsorbed', rewrite: 'webRewrite' };
+// 吸い出し（absorb / taken）の時間：吸われる → 飛ぶ → その子のウェブに宿る
+const SUCK_END = 1.5;
+const FLY_END = 2.35;
+const PULL_LIFE = 4.4;
+const GW = 196;          // その子のウェブの枠
+const GH = 214;
+const isPulled = (m) => m === 'absorb' || m === 'taken';
 
 export class HeroWebLossFx {
-  constructor({ getP, font = 'sans-serif', playSE = () => {} }) {
+  constructor({ getP, getB = () => null, font = 'sans-serif', playSE = () => {} }) {
     this.getP = getP;
+    this.getB = getB;
     this.font = font;
     this.playSE = playSE;
     this.queue = [];
@@ -50,12 +64,21 @@ export class HeroWebLossFx {
       this.cur = this.queue.shift();
       this.cur.after = heroWebView(this.getP());
       this.cur.count1 = heroOpenCount(this.getP());
+      this.cur.life = isPulled(this.cur.mode) ? PULL_LIFE : LIFE;
+      this.cur.girl = isPulled(this.cur.mode) ? this.girlOf(this.cur) : null;
     }
     const c = this.cur;
     if (!c) return;
     const prevAge = c.age;
     c.age += dt;
     const L = layoutFor(HERO_SEED);
+    if (isPulled(c.mode)) {
+      // 吸われはじめ：吸い取られる音。宿った瞬間：その子のウェブが一段進む音
+      if (prevAge < 0.2 && c.age >= 0.2) this.playSE('webAbsorbed', { gain: 0.9, params: { k: Math.min(1, 0.5 + 0.2 * c.ids.length) } });
+      if (prevAge < FLY_END && c.age >= FLY_END) this.playSE('enemyWebStep', { gain: 0.8, params: { step: 8 } });
+      if (c.age >= c.life) this.cur = null;
+      return;
+    }
     if (prevAge < BREAK && c.age >= BREAK) {
       // 割れる瞬間：欠片（こぼれ）・吸い出しの粒（吸われた）
       for (const id of c.ids) {
@@ -69,7 +92,25 @@ export class HeroWebLossFx {
       this.playSE(LOSS_SE[c.mode] ?? 'webShatter', { gain: 0.9, params: { k: Math.min(1, 0.5 + 0.2 * c.ids.length) } });
     }
     for (const s of c.shards) s.r += s.spin * dt;
-    if (c.age >= LIFE) this.cur = null;
+    if (c.age >= c.life) this.cur = null;
+  }
+
+  /** 吸い取った子のウェブ（宿る先のノード）。その子が分からなければ null（右上へ吸い出されるだけ） */
+  girlOf(c) {
+    const sid = c.by?.speciesId;
+    const B = this.getB();
+    if (!sid || !B) return null;
+    let view = null;
+    try { view = treeView(this.getP(), sid, B); } catch { return null; }
+    const L = layoutFor(sid);
+    if (!L?.nodes?.length) return null;
+    // 宿った枠：girlSockets に、このノード（レアは r: を外した ID）が入っている枠
+    const list = this.getP()?.girlSockets?.[sid] ?? [];
+    const want = c.ids.map((id) => (id.startsWith('r:') ? id.slice(2) : id));
+    const slot = list.findIndex((e) => e && want.includes(e.id));
+    const land = slot >= 0 && L.byId[`${SOCKET_ZONES[slot]}S0`] ? `${SOCKET_ZONES[slot]}S0` : 'c';
+    const ext = Math.max(...L.nodes.map((n) => Math.hypot(n.x, n.y) + nodeRadius(n.kind))) + 10;
+    return { sid, view, L, land, ext };
   }
 
   draw(g, { x = 150, y = 250 } = {}) {
@@ -77,11 +118,13 @@ export class HeroWebLossFx {
     if (!c) return;
     const L = layoutFor(HERO_SEED);
     const t = c.age;
-    const a = Math.max(0, Math.min(1, t / 0.25, (LIFE - t) / 0.4));
+    const life = c.life ?? LIFE;
+    const a = Math.max(0, Math.min(1, t / 0.25, (life - t) / 0.4));
     if (a <= 0) return;
     const her = c.by?.color ?? '#ff4fa3';
     const accent = c.mode === 'spill' ? '#7fd8ff' : c.mode === 'rewrite' ? her : '#ff4fa3';
-    const k = Math.max(0, Math.min(1, (t - BREAK) / 1.5));   // 割れてからの進み
+    const brk = isPulled(c.mode) ? SUCK_END : BREAK;
+    const k = Math.max(0, Math.min(1, (t - brk) / 1.5));   // 無くなってからの進み
     g.save();
     g.globalAlpha = a;
     // 枠
@@ -89,7 +132,7 @@ export class HeroWebLossFx {
     g.strokeStyle = accent;
     g.lineWidth = 2;
     g.shadowColor = accent;
-    g.shadowBlur = 12 + (t >= BREAK && t < BREAK + 0.5 ? 18 * (1 - (t - BREAK) / 0.5) : 0);
+    g.shadowBlur = 12;
     g.beginPath();
     g.roundRect(x, y, W, H, 14);
     g.fill();
@@ -115,11 +158,23 @@ export class HeroWebLossFx {
     g.roundRect(x + 6, y + 28, W - 12, H - 78, 10);
     g.clip();
     // 割れる前は、無くなる前のウェブ（糸も光っている）。割れたあとは、いまのウェブ
-    const view = t < BREAK && c.before ? c.before : c.after;
+    const view = t < brk && c.before ? c.before : c.after;
     drawWeb(g, view, { x: ox, y: oy, scale: sc, seed: HERO_SEED });
-    this.exit = { x: x + W - 30, y: y + 44 };   // 吸われた先（枠の右上の隅。枠の外へは描けない）
-    for (const id of c.ids) this.drawLost(g, c, L.byId[id], ox, oy, sc, t, her, accent, k);
+    // 吸われた先：その子のウェブの枠（右）の、宿るノード。分からなければ、枠の右の端
+    const gx = x + W + 12;
+    const gy = y + (H - GH) / 2;
+    this.land = c.girl ? this.girlLand(c.girl, gx, gy) : null;
+    this.exit = this.land ?? { x: x + W + 40, y: y + 40 };
+    const flights = [];
+    for (const id of c.ids) {
+      if (isPulled(c.mode)) flights.push(this.drawDrained(g, c, L.byId[id], ox, oy, sc, t, her));
+      else if (c.mode === 'spill') this.drawLeak(g, c, L.byId[id], ox, oy, sc, t, k);
+      else this.drawLost(g, c, L.byId[id], ox, oy, sc, t, her, accent, k);
+    }
     g.restore();
+    // その子のウェブ（吸われたノードが、どこへ行ったか）と、飛んでいくしずく（枠の外も通る）
+    if (c.girl) this.drawGirlWeb(g, c, gx, gy, t, her);
+    for (const f of flights) if (f) this.drawFlight(g, c, f, t, her);
     // 説明と、持っているノードの数
     const label = this.caption(c);
     g.textAlign = 'center';
@@ -134,9 +189,9 @@ export class HeroWebLossFx {
     g.fillText(label, cx, y + H - 30);
     const n1 = c.count1 ?? 0;
     const n0 = n1 + c.ids.length;
-    const shownN = t < BREAK ? n0 : n1;
+    const shownN = t < brk ? n0 : n1;
     g.font = `bold 12px ${this.font}`;
-    g.fillStyle = t < BREAK ? '#e8dcef' : '#ff9fc8';
+    g.fillStyle = t < brk ? '#e8dcef' : '#ff9fc8';
     g.fillText(`開いているノード ${n0} → ${shownN}`, cx, y + H - 11);
     g.restore();
   }
@@ -144,10 +199,348 @@ export class HeroWebLossFx {
   caption(c) {
     const one = c.names[0] ? `「${c.names[0]}」${c.names.length > 1 ? ` ほか ${c.names.length - 1} つ` : ''}` : `ノード ${c.ids.length} つ`;
     const who = c.by?.name ?? '女の子';
-    if (c.mode === 'spill') return `${one}がこぼれた……`;
+    if (c.mode === 'spill') return `${one}が、溶けてこぼれ落ちた……`;
     if (c.mode === 'rewrite') return `${one}を、${who}の色に塗り替えられた`;
     if (c.mode === 'taken') return `${one}を、${who}に拾われた……もう戻らない`;
     return `${one}を、${who}に吸い取られた……`;
+  }
+
+  /** その子のウェブの枠の中で、宿るノードの画面の位置 */
+  girlLand(gw, gx, gy) {
+    const n = gw.L.byId[gw.land] ?? gw.L.byId.c ?? { x: 0, y: 0 };
+    const cam = this.girlCam(gw, gx, gy);
+    return { x: cam.x + n.x * cam.scale, y: cam.y + n.y * cam.scale, r: nodeRadius(n.kind ?? 'socket') * cam.scale, sc: cam.scale };
+  }
+
+  /** その子のウェブの見え方：宿る枠のあたりへ寄せて、大きめに（全体の 1.8 倍。宿る枠が、枠の真ん中寄りに来る） */
+  girlCam(gw, gx, gy) {
+    const n = gw.L.byId[gw.land] ?? { x: 0, y: 0 };
+    const sc = (Math.min(GW - 16, GH - 60) / 2 / gw.ext) * 1.8;
+    return { x: gx + GW / 2 - n.x * sc * 0.75, y: gy + 26 + (GH - 60) / 2 - n.y * sc * 0.75, scale: sc };
+  }
+
+  /** 右：吸い取った子のスキルウェブ。宿る枠は、しずくが届くまで空いたまま。届いたら、その子の色で咲く */
+  drawGirlWeb(g, c, gx, gy, t, her) {
+    const gw = c.girl;
+    const inK = Math.max(0, Math.min(1, (t - 0.5) / 0.4));
+    if (inK <= 0) return;
+    const A0 = g.globalAlpha;
+    g.save();
+    g.globalAlpha = A0 * inK;
+    g.fillStyle = 'rgba(24, 6, 20, 0.88)';
+    g.strokeStyle = her;
+    g.lineWidth = 2;
+    g.shadowColor = her;
+    g.shadowBlur = 12 + (t > FLY_END && t < FLY_END + 0.6 ? 16 * (1 - (t - FLY_END) / 0.6) : 0);
+    g.beginPath();
+    g.roundRect(gx, gy, GW, GH, 14);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.font = `900 12px ${this.font}`;
+    g.fillStyle = her;
+    const title = `♡ ${c.by?.name ?? '女の子'}のスキルウェブ`;
+    g.fillText(title.length > 16 ? `${title.slice(0, 15)}…` : title, gx + 10, gy + 9);
+    const cam = this.girlCam(gw, gx, gy);
+    g.save();
+    g.beginPath();
+    g.roundRect(gx + 5, gy + 26, GW - 10, GH - 60, 10);
+    g.clip();
+    const arrived = t >= FLY_END;
+    drawWeb(g, gw.view, { x: cam.x, y: cam.y, scale: cam.scale, seed: gw.sid, hide: arrived || gw.land === 'c' ? undefined : new Set([gw.land]) });
+    const L = this.land;
+    if (L) {
+      if (!arrived) {   // 待っている枠：その子の色の点線が、ゆっくり回る
+        g.strokeStyle = her;
+        g.lineWidth = 1.6;
+        g.setLineDash([3, 3]);
+        g.lineDashOffset = -t * 12;
+        g.beginPath();
+        g.arc(L.x, L.y, L.r + 5 + 2 * Math.sin(t * 6), 0, Math.PI * 2);
+        g.stroke();
+        g.setLineDash([]);
+      } else {          // 宿った：その子の色の輪が広がり、ハートが咲く
+        const u = Math.min(1, (t - FLY_END) / 0.8);
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = A0 * inK * (1 - u);
+        g.strokeStyle = her;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(L.x, L.y, L.r + 40 * (1 - Math.pow(1 - u, 2)), 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+        for (let i = 0; i < 6; i++) {
+          const a2 = (i / 6) * Math.PI * 2 + 0.3;
+          const d = L.r + 6 + 22 * u;
+          g.save();
+          g.globalAlpha = A0 * inK * (1 - u);
+          g.translate(L.x + Math.cos(a2) * d, L.y + Math.sin(a2) * d);
+          drawShape(g, 'heart', 4, i % 2 ? her : '#ff7ab8');
+          g.restore();
+        }
+        g.save();
+        g.globalAlpha = A0 * inK * Math.max(0.35, 1 - u);
+        g.shadowColor = her;
+        g.shadowBlur = 14;
+        g.strokeStyle = '#7ff0ff';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(L.x, L.y, L.r + 3, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
+    }
+    g.restore();
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.font = `bold 12px ${this.font}`;
+    g.fillStyle = arrived ? '#ffd6ec' : '#d9b3c9';
+    const note = arrived ? (gw.land === 'c' ? 'この子の力になった' : '「奪った力の枠」に宿った') : '吸い取られていく……';
+    g.fillText(note, gx + GW / 2, gy + GH - 18);
+    if (arrived && gw.land !== 'c') {
+      g.font = `11px ${this.font}`;
+      g.fillStyle = '#b9a0c8';
+      g.fillText('祭壇で取り返せる', gx + GW / 2, gy + GH - 4);
+    }
+    g.restore();
+  }
+
+  /**
+   * 吸い出される（absorb / taken）：割れない。ノードが脈打ちながら、色と光を吸い出されて縮む（吸うたびに、きゅっと縮む）。
+   *   つながった糸は、出口の方へ引かれて細くなり、ほどけて消える。吸い出された光の粒は、出口へ流れていく。
+   *   吸われきったら、ノードはしずくになって飛び立つ（drawFlight）。あとには、色の抜けた空の枠が残る
+   * @returns 飛び立つ位置（枠の外へ描くため）
+   */
+  drawDrained(g, c, n, ox, oy, sc, t, her) {
+    const A0 = g.globalAlpha;
+    const px = ox + n.x * sc;
+    const py = oy + n.y * sc;
+    const r = nodeRadius(n.kind) * sc;
+    const info = webNodeInfo(c.before ?? c.after, n.id, HERO_SEED);
+    const view0 = c.before ?? c.after;
+    const nbs = edgeNeighbors(HERO_SEED, n.id).filter((id) => id === 'c' || webNodeInfo(view0, id, HERO_SEED)?.got);
+    const cam = { x: ox, y: oy, scale: sc };
+    const ex = this.exit.x;
+    const ey = this.exit.y;
+    const ang = Math.atan2(ey - py, ex - px);
+    const suck = Math.min(1, t / SUCK_END);                      // 吸われた割合
+    const gulp = Math.pow(Math.max(0, Math.sin(t * 9)), 6);      // 吸うたびの、きゅっ
+    g.save();
+    // 糸：出口へ引かれて細くなり、ほどけて消える
+    for (const id of nbs) {
+      const e = edgeCurve(HERO_SEED, id, n.id, cam);
+      if (!e) continue;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = her;
+      g.lineCap = 'round';
+      g.lineWidth = 2.4 * (1 - 0.8 * suck);
+      g.globalAlpha = A0 * 0.85 * (1 - suck * 0.9);
+      g.beginPath();
+      for (let j = 0; j <= 14; j++) {
+        const u = j / 14;
+        const q = e.at(u);
+        const pull = u * u * suck * 14;
+        const qx = q.x + Math.cos(ang) * pull;
+        const qy = q.y + Math.sin(ang) * pull;
+        if (j) g.lineTo(qx, qy); else g.moveTo(qx, qy);
+      }
+      g.stroke();
+      // 糸を伝って、根元から光が吸い寄せられていく
+      for (let i = 0; i < 3; i++) {
+        const u = ((t * 1.4 + i / 3) % 1);
+        const q = e.at(u);
+        g.globalAlpha = A0 * (1 - suck) * Math.sin(u * Math.PI);
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(q.x, q.y, 1.6, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+    if (t < SUCK_END) {
+      // 吸い出しの流れ：ノードから出口へ、その子の色と白の粒が、渦を巻いて流れる（出口は枠の外。枠の中だけ見える）
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) {
+        const u = ((i / 16) + t * 1.3) % 1;
+        const d = Math.hypot(ex - px, ey - py) * u;
+        const sw = Math.sin(u * 14 - t * 10) * 7 * (1 - u);
+        const qx = px + Math.cos(ang) * d - Math.sin(ang) * sw;
+        const qy = py + Math.sin(ang) * d + Math.cos(ang) * sw;
+        g.globalAlpha = A0 * (0.3 + 0.7 * Math.min(1, t / 0.4)) * (1 - u) * 0.9;
+        g.fillStyle = i % 3 ? her : '#ffffff';
+        g.beginPath();
+        g.arc(qx, qy, (i % 3 ? 2.4 : 1.6) * (1 - u * 0.5), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+      // ノード：吸われるたびに、きゅっと縮み、出口の方へ伸びる。色が抜けていく
+      const size = 1 - 0.45 * suck - 0.1 * gulp;
+      g.save();
+      g.translate(px, py);
+      g.rotate(ang);
+      g.scale(size * (1 + 0.3 * suck + 0.15 * gulp), size * (1 - 0.1 * suck));
+      g.shadowColor = her;
+      g.shadowBlur = 14 + 10 * gulp;
+      g.fillStyle = '#3a0d1c';
+      g.strokeStyle = her;
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.restore();
+      g.globalAlpha = A0 * (1 - 0.6 * suck);
+      drawIcon(g, info?.icon, px, py, r * 0.62 * size, info?.color ?? '#ffffff');
+      g.globalAlpha = A0;
+      // 目印の輪（その子の色で、ノードを包む吸い口）
+      g.strokeStyle = her;
+      g.lineWidth = 1.6;
+      g.globalAlpha = A0 * (0.4 + 0.4 * gulp);
+      g.beginPath();
+      g.arc(px, py, r * size + 5 + 4 * (1 - gulp), 0, Math.PI * 2);
+      g.stroke();
+      g.restore();
+      return null;
+    }
+    // 吸われたあと：色の抜けた、空の枠（点線が、ゆっくり回る）
+    const k = Math.min(1, (t - SUCK_END) / 1.2);
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.beginPath();
+    g.arc(px, py, r * 0.95, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = A0 * 0.7;
+    g.setLineDash([3, 4]);
+    g.lineDashOffset = -t * 10;
+    g.strokeStyle = 'rgba(220, 200, 235, 0.8)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.arc(px, py, r, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    void k;
+    g.restore();
+    return { x: px, y: py, r };
+  }
+
+  /** 吸われきったノードが、しずくになって、その子のウェブの宿る枠へ飛んでいく（枠の外も通る） */
+  drawFlight(g, c, f, t, her) {
+    if (t < SUCK_END || t > FLY_END + 0.05) return;
+    const u = Math.min(1, (t - SUCK_END) / (FLY_END - SUCK_END));
+    const e = easeInOut(u);
+    const to = this.exit;
+    const ctl = { x: (f.x + to.x) / 2, y: Math.min(f.y, to.y) - 70 };
+    const at = (v) => ({ x: (1 - v) * (1 - v) * f.x + 2 * (1 - v) * v * ctl.x + v * v * to.x, y: (1 - v) * (1 - v) * f.y + 2 * (1 - v) * v * ctl.y + v * v * to.y });
+    const q = at(e);
+    const q2 = at(Math.min(1, e + 0.04));
+    const A0 = g.globalAlpha;
+    g.save();
+    // 通ったあとの、その子の色の光の尾とハート
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 1; i <= 10; i++) {
+      const v = Math.max(0, e - i * 0.035);
+      const p = at(v);
+      g.globalAlpha = A0 * (1 - i / 11) * 0.8;
+      g.fillStyle = i % 2 ? her : '#ffffff';
+      g.beginPath();
+      g.arc(p.x, p.y, 3.2 * (1 - i / 12), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 3; i++) {
+      const v = Math.max(0, e - 0.12 - i * 0.1);
+      const p = at(v);
+      g.save();
+      g.globalAlpha = A0 * (1 - u) * 0.9;
+      g.translate(p.x + Math.sin(t * 8 + i) * 5, p.y);
+      drawShape(g, 'heart', 3.5 + i, i % 2 ? '#ff7ab8' : her);
+      g.restore();
+    }
+    // しずく（先が、行き先の方へ伸びる）
+    const ang = Math.atan2(q2.y - q.y, q2.x - q.x);
+    const rr = Math.max(4, f.r * 0.6);
+    g.globalAlpha = A0;
+    g.translate(q.x, q.y);
+    g.rotate(ang);
+    g.shadowColor = her;
+    g.shadowBlur = 16;
+    g.fillStyle = her;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(-rr * 2.2, 0);
+    g.quadraticCurveTo(-rr * 0.6, -rr, 0, -rr);
+    g.arc(0, 0, rr, -Math.PI / 2, Math.PI / 2);
+    g.quadraticCurveTo(-rr * 0.6, rr, -rr * 2.2, 0);
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+
+  /** こぼれた（spill）：割れない。溶けて、しずくになって、下へ垂れ落ちる（床へ） */
+  drawLeak(g, c, n, ox, oy, sc, t, k) {
+    const A0 = g.globalAlpha;
+    const px = ox + n.x * sc;
+    const py = oy + n.y * sc;
+    const r = nodeRadius(n.kind) * sc;
+    const info = webNodeInfo(c.before ?? c.after, n.id, HERO_SEED);
+    const col = '#7fd8ff';
+    g.save();
+    if (t < BREAK) {
+      // 溶けていく：下がふくらんで垂れさがり、しずくが育つ
+      const m = Math.min(1, t / BREAK);
+      g.shadowColor = col;
+      g.shadowBlur = 12;
+      g.fillStyle = '#1c2a3a';
+      g.strokeStyle = col;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(px - r, py);
+      g.arc(px, py, r, Math.PI, 0);
+      g.bezierCurveTo(px + r, py + r * (0.8 + 0.8 * m), px + r * 0.3, py + r * (1 + 1.4 * m), px, py + r * (1 + 1.6 * m));
+      g.bezierCurveTo(px - r * 0.3, py + r * (1 + 1.4 * m), px - r, py + r * (0.8 + 0.8 * m), px - r, py);
+      g.fill();
+      g.stroke();
+      g.shadowBlur = 0;
+      g.globalAlpha = A0 * (1 - 0.5 * m);
+      drawIcon(g, info?.icon, px, py - r * 0.1 * m, r * 0.6, info?.color ?? '#ffffff');
+      g.restore();
+      return;
+    }
+    const dt = t - BREAK;
+    // 空いた枠（点線）
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.beginPath();
+    g.arc(px, py, r * 0.95, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = A0 * 0.7;
+    g.setLineDash([3, 4]);
+    g.lineDashOffset = -dt * 10;
+    g.strokeStyle = col;
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.arc(px, py, r, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    // 落ちていくしずくと、小さなしずく
+    for (let i = 0; i < 4; i++) {
+      const d = Math.max(0, dt - i * 0.12);
+      if (d <= 0) continue;
+      const y2 = py + r + 0.5 * 420 * d * d;
+      const rr = (i ? 2.5 : Math.max(4, r * 0.55)) * (1 - 0.3 * k);
+      g.globalAlpha = A0 * Math.max(0, 1 - k);
+      g.fillStyle = i ? '#bfeeff' : col;
+      g.beginPath();
+      g.moveTo(px + (i - 1.5) * 3, y2 - rr * 2.2);
+      g.quadraticCurveTo(px + (i - 1.5) * 3 + rr, y2 - rr * 0.4, px + (i - 1.5) * 3, y2 + rr);
+      g.quadraticCurveTo(px + (i - 1.5) * 3 - rr, y2 - rr * 0.4, px + (i - 1.5) * 3, y2 - rr * 2.2);
+      g.fill();
+    }
+    g.restore();
   }
 
   /**
@@ -483,3 +876,5 @@ export class HeroWebLossFx {
     g.restore();
   }
 }
+
+const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);

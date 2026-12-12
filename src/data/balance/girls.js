@@ -57,7 +57,7 @@ export const GIRLS = {
     },
     kissDevil: {
       ai: { closeAt: 3, keepDist: 3 },        // 取り囲みキス（ウェブのブリッジ）：印 closeAt から詰める。それまでは keepDist マス離れる
-      // キスの印（0〜5。完全体は 6）：主人公につく。増えるほど魅了され、最後は動けない
+      // キスの印（0〜5。魔性は 6）：主人公につく。増えるほど魅了され、最後は動けない
       mark: {
         max: 5, maxComplete: 6,
         decayTurns: 2, decayTurnsSlow: 3,   // キスされないまま、これだけたつと 1 つ減る（キスの道 2 段で slow）

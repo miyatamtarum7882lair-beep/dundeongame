@@ -22,7 +22,7 @@ export const KISS_DIALOGUE = {
     kissStorm: { windup: 'もっと、もっと降らせちゃう♡', use: ['ちゅ〜〜♡'] }
   },
   lines: {
-    complete: 'あなたのくちびるも、経験値も、ぜーんぶわたしの♡',   // 完全体の子が現れたとき（combatTree.js の treeEncounter）
+    complete: 'あなたのくちびるも、経験値も、ぜーんぶわたしの♡',   // 魔性の子が現れたとき（combatTree.js の treeEncounter）
     bind: ['離さないよ？', 'はい、つかまえた♡ ……ちゅ♡'],
     idle: ['ねえ、キスしよ？', 'わたしのくちびる、見てて♡', 'くすくす……♡'],
     request: ['ねえ、もっとキスしたい……♡', 'ちゅ〜ってしたら、楽になるよ？'],

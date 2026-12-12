@@ -11,7 +11,8 @@ import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 const MAX_QUEUE = 4;      // ためておく子の数（あふれた分は「ほか N 人」）
 const MAX_STEPS = 8;      // 1 つずつ光らせるのは、ここまで（残りは最後にまとめて）
 
-export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily = 'sans-serif' }) {
+//   2026-12-12：anchor()（{ top, right }：CSS px）で置き場所を決める。右上の地図（ミニマップ）に重ならないよう、その左に出す
+export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily = 'sans-serif', anchor = null }) {
   const queue = [];
   let extra = 0;
   let busy = false;
@@ -47,7 +48,7 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
     const H = 168;
     const box = document.createElement('div');
     Object.assign(box.style, {
-      position: 'fixed', top: '78px', right: '14px', width: `${W + 16}px`, padding: '8px', boxSizing: 'border-box', zIndex: '900', pointerEvents: 'none',
+      position: 'fixed', top: `${Math.round(anchor?.()?.top ?? 78)}px`, right: `${Math.round(anchor?.()?.right ?? 14)}px`, width: `${W + 16}px`, padding: '8px', boxSizing: 'border-box', zIndex: '900', pointerEvents: 'none',
       background: 'rgba(18,10,24,0.88)', border: `2px solid ${accent}`, borderRadius: '14px', boxShadow: `0 0 18px ${accent}66`, color: '#fff0f7',
       fontFamily, opacity: '0', transform: 'translateX(24px)', transition: 'opacity .2s, transform .2s'
     });

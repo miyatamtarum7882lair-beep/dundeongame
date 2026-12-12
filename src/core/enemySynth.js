@@ -405,7 +405,7 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { start: 1.15, gain: 0.7 });
     heartbeat(rig, { start: 1.55, gain: 0.55 });
   },
-  // 中央が開いた（完全体）：地の底からのうなりが長くせり上がり、沈黙、どぉん。暗い和音が尾を引き、遅い鼓動（約 3 秒）
+  // 中央が開いた（魔性）：地の底からのうなりが長くせり上がり、沈黙、どぉん。暗い和音が尾を引き、遅い鼓動（約 3 秒）
   webCore(rig) {
     vib(rig, { type: 'sawtooth', f0: 33, f1: 62, dur: 1.6, gain: 0.15, attack: 0.9, vibHz: 4, vibDepth: 3 });
     noise(rig, { filter: 'bandpass', f0: 80, f1: 700, q: 2, dur: 1.5, gain: 0.24, attack: 1.0 });

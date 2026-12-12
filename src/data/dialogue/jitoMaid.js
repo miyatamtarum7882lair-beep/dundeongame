@@ -21,7 +21,7 @@ export const MAID_DIALOGUE = {
     maidUltReport: { windup: '本日の弱点は、こちらと――こちらです', use: ['記録どおりです'] }
   },
   lines: {
-    complete: 'ご主人様のことは、もう、すべて存じております',   // 完全体の子が現れたとき（combatTree.js の treeEncounter）
+    complete: 'ご主人様のことは、もう、すべて存じております',   // 魔性の子が現れたとき（combatTree.js の treeEncounter）
     bind: ['……ここ、ですよね？', '力を抜いてくださいませ。抵抗されても、無駄ですので'],
     idle: ['……はぁ', 'なるほど。記録しておきます', 'ご主人様、また同じ方向へ避けましたね'],
     request: ['まだです。わたくしが良いと言うまで、お待ちください', '……そろそろ、よろしいかと'],

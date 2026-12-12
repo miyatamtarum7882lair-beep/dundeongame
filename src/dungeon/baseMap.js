@@ -20,7 +20,7 @@ export const BASE_PROPS = {
   weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ', room: 'camp' },
   upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで、勇者のスキルウェブを開く', room: 'camp' },
   supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）', room: 'camp' },
-  trainPillar: { name: '鍛錬の柱', hint: '雪辱ポイントで、我慢の最大値・部位への抵抗を鍛える', room: 'camp' },
+  trainPillar: { name: '鍛錬の柱', hint: '1 周に 1 回、耐性・攻撃力・会心・我慢の最大値などをひとつ鍛える（武闘家ちゃんがいなくなると現れる）', room: 'camp' },
   webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る', room: 'camp' },
   mirror: { name: '姿見', hint: 'ステータス', room: 'camp' },
   board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },

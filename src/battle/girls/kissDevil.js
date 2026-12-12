@@ -1,6 +1,6 @@
 // File: src/battle/girls/kissDevil.js
 // キス小悪魔（docs/girls/kissDevil.md）のしくみ。battle/combatGirls.js から、Combat を this にして呼ばれる。
-//   キスの印（0〜5。完全体は 6）：キスが当たるたびに主人公につく。2 目を離しにくい／3 視線が固定／4 歩み寄る／5 動けない
+//   キスの印（0〜5。魔性は 6）：キスが当たるたびに主人公につく。2 目を離しにくい／3 視線が固定／4 歩み寄る／5 動けない
 //   動けない主人公にだけ、深吸いバキュームキス（得意技）。吸い終わると、印は 2 に戻る
 //   印は、キスされないまま 2 ターンたつか、彼女に攻撃を当てると 1 つ減る
 //   数値は balance.js の girls.kissDevil、台詞は data/dialogue/kissDevil.js の sys

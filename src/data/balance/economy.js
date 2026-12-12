@@ -418,7 +418,7 @@ export const ECONOMY = {
 
   // 女の子それぞれの攻め方の、共通のしくみ（battle/combatSignature.js・ui/signatureView.js）
   //   技の setup に kind: 'strike' / 'terrain' / 'push' / 'dark' / 'declare' を書くと使える。種族ごとの常時の性質は data/signatures.js
-  //   その子の力が目覚めていると（スキルツリーの完全体）、演出が豪華になり、setup.awake の数値に置き換わる
+  //   その子の力が目覚めていると（スキルツリーの魔性）、演出が豪華になり、setup.awake の数値に置き換わる
   signature: {
     // A 新しい予告：床に刻んで、delay ターン後（主人公の番の終わり）に弾ける。そのマスにいなければ外れ
     strike: {
