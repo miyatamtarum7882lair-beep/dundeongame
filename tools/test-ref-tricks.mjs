@@ -240,4 +240,18 @@ const girl = (t, id, dx = 1, dy = 0, lv = 30) => {
   withRandom(0, () => t.c.refSkillHit(e, { skillId: 'ckTrain' }));
   assert.ok(t.c.heroSealed(), 'キスで、技が封じられた');
 }
+// 会いに来た子：ほかの子の拘束には加わらない。誘いを出せない（すねている）ときは、待たずに去る
+{
+  const t = setup();
+  t.run.pacts = [{ sp: 'queenSucc', name: 'x', attr: 'foot', level: 30 }];
+  t.run.floor += 1;
+  t.c.refFloorStart();
+  const v = t.c.envoyUnit();
+  assert.ok(v);
+  assert.equal(t.c.refAct(v, true), true, '拘束の番は、何もしない');
+  v.moveTo(t.hero.tx + 1, t.hero.ty);
+  t.c.temptMemory('queenSucc').sulk = true;
+  t.c.refAct(v);
+  assert.equal(t.c.envoy, null, '誘いを出せないので、去った');
+}
 console.log('ref tricks: ok');

@@ -105,17 +105,19 @@ export const refTricksMethods = {
   },
 
   // ================= 敵の番（exploration.actEnemy から）。動いたら true =================
-  refAct(e) {
+  refAct(e, boundPhase = false) {
     if (!e || e.kind !== 'enemy' || this.defeated || this.exp?.arena) return false;
     const ex = this.exp;
     const d = chebyshev(e.tx, e.ty, ex.hero.tx, ex.hero.ty);
-    // 会いに来た子：襲わない。となりまで来て、命令する／ねだる
+    // 会いに来た子：襲わない（ほかの子の拘束にも加わらない）。となりまで来て、命令する／ねだる
     if (this.envoy?.id === e.id) {
-      if (this.bound || this.solo) return true;
+      if (boundPhase || this.bound || this.solo) return true;
       if (d > 1) { ex.stepToward(e); return true; }
-      if (!this.refBusy() && this.stage.canStart('choice')) this.envoyAsk(e);
+      // 誘いを出せない（その種族がすねている など）：待たずに去る
+      if (!this.refBusy() && this.stage.canStart('choice') && !this.envoyAsk(e) && !this.choice) this.envoyLeave(e, 'ふうん……今日は、いいや♡');
       return true;
     }
+    if (boundPhase) return false;
     // 鍵の持ち主：拘束の外では寄ってきて、「開けてほしい？」
     const L = this.lockOn() ? this.lock : null;
     if (L && L.id === e.id && !this.bound && !this.solo) {
@@ -139,6 +141,11 @@ export const refTricksMethods = {
       const u = this.envoyUnit();
       if (!u) this.envoy = null;
       else if (++this.envoy.turns > (R(this).pact?.envoyTurns ?? 25) && !this.choice) this.envoyLeave(u, 'もう……来てくれないなら、いいもん♡');
+    }
+    // 契約したのに、拘束などで去りそびれた子
+    if (!this.bound && !this.solo) for (const u of ex.units.filter((x) => x.pactLeaving && x.kind === 'enemy' && x.hp > 0 && !x.refEnvoy)) {
+      this.fx({ type: 'poof', x: this.body(u).x, y: this.body(u).y });
+      ex.removeUnit(u);
     }
     this.lockTurn();
     if (!this.refBusy()) this.pactTurn();
@@ -229,6 +236,7 @@ export const refTricksMethods = {
 
   /** キスのあと、契約した子は、いったん去っていく（次の階で、命令しに来る） */
   envoyLeaveAfterPact(host) {
+    host.pactLeaving = true;   // 拘束などで去れなかったら、ターンの終わりに去る（refTurn）
     this.later?.(1.8, () => {
       if (!alive(this, host) || this.bound) return;
       this.speak(host, PACT.leave);
@@ -274,6 +282,7 @@ export const refTricksMethods = {
       order: { id, amt, attr }
     };
     if (!this.offerChoice(e, 'pactOrder', (res) => this.envoyAnswer(e, res))) { this.refAskPending = null; return false; }
+    this.emit('huntEvent', { k: '契約の命令' });
     return true;
   },
 
@@ -291,6 +300,7 @@ export const refTricksMethods = {
       tribute: { id: T.id, gold }
     };
     if (!this.offerChoice(e, 'lockTribute', (res) => this.envoyAnswer(e, res))) { this.refAskPending = null; return false; }
+    this.emit('huntEvent', { k: `貢ぎ物:${T.id}` });
     return true;
   },
 
@@ -446,6 +456,7 @@ export const refTricksMethods = {
     this.emit('se', { id: 'cageLock', gain: 0.8 });
     if (holder) this.skillSay(holder, LOCK.open, 2.4);
     this.emit('log', 'girlNote', { text: `${L.name}が、おあずけの鍵を開けた。溜まっていたぶんが、どっとあふれる` });
+    this.emit('huntEvent', { k: '鍵:底で開いた' });
     if (this.bound) this.hs.mp = 0;   // 我慢は底についている。そのまま果てる（次の確かめで）
   },
 
@@ -483,6 +494,7 @@ export const refTricksMethods = {
       }
     };
     if (!this.offerChoice(e, 'lockAsk', (res) => this.lockAnswer(e, res))) { this.refAskPending = null; return false; }
+    this.emit('huntEvent', { k: '鍵:開けてほしい？' });
     return true;
   },
 
