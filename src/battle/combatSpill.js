@@ -27,6 +27,8 @@ import { isSpillSkill, SPILL_BINDS } from '../data/spillSkills.js';
 import { socketTake } from './girlSockets.js';
 import { trainLv, setTrainLv, TRAIN_PARTS } from './heroTrain.js';
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
+import { charmAttrsOf } from '../data/charmAttrs.js';
+import { SUMMON_TABLE } from '../data/summonGirls.js';
 
 const ID = 'soleImp';
 // こぼれ拘束のあいだのセリフ（2026-11-29）：拾いに来る子（近づく・拾った）と、拘束している子（主人公の気持ちを代弁）が、かわるがわる
@@ -1084,7 +1086,11 @@ export const spillMethods = {
   heroWebLoss(ids, before, mode, by = null) {
     if (this.save.sandboxBackup) return;
     const names = ids.map((id) => heroNodeDef(id)?.name ?? (id.startsWith('r:') ? RARE_SKILLS[id.slice(2)]?.name : null)).filter(Boolean);
-    this.emit('heroWebLoss', { ids, before, mode, names, by: by ? { name: by.name, color: this.theme(by)?.main ?? '#ff4fa3', speciesId: by.speciesId } : null });
+    // 2026-12-13：搾る部位：吸った子のチャームポイント（しっぽの子は口）。こぼれた（相手のいない）ときは、拘束している子（正面 → 後ろ → 横）・シーンの主役
+    const lead = by ? null : this.squeezeLead?.();
+    const who = by ?? lead?.unit ?? null;
+    const part = who ? (SUMMON_TABLE[who.speciesId]?.tail ? 'mouth' : [charmAttrsOf(who.speciesId)?.[0]].find((a) => a && a !== 'all' && ATTRS[a]) ?? 'bust') : null;
+    this.emit('heroWebLoss', { ids, before, mode, names, part, partColor: who ? this.theme(who)?.main ?? '#ff4fa3' : null, by: by ? { name: by.name, color: this.theme(by)?.main ?? '#ff4fa3', speciesId: by.speciesId } : null });
   },
 
   /** スキルウェブのノードがひとつこぼれる（そのノードは閉じる） */

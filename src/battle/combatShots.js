@@ -150,6 +150,7 @@ export const shotMethods = {
     const sm = this.B.shots?.speedMul ?? 1;   // 2026-12-01：遅くした弾・連続ヒットの溜めと遅さも合わせる
     const arrive = (e.shotAim ?? D.aimSec * (this.B.shots?.aimMul ?? 1)) + Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty)) / (D.speedTiles * sm * this.shotStreakMods(e).speedMul);
     o.shotAim = Math.max(0.15, arrive - Math.max(1, Math.hypot(hero.tx - o.tx, hero.ty - o.ty)) / (Do.speedTiles * sm * this.shotStreakMods(o).speedMul));
+    o.shotAimLen = o.shotAim;   // 自分から当たったかの「棒立ち」は、この構えの長さで見る（2026-12-13）
     o.shotTimer = 0;
     o.shotTarget = { x: hero.tx, y: hero.ty };
     o.crossSynced = true;
@@ -242,10 +243,10 @@ export const shotMethods = {
     const SM = this.shotStreakMods(e);   // 連続ヒット（2026-12-01）：大きく・遅く
     const size = (style === 'size' ? 1 + 0.5 * g : 1) * SM.sizeMul;
     const area = (D.area ?? 0) + (style === 'size' && g >= 1.2 ? 1 : 0) + (style === 'area' ? 1 + (g >= 1 ? 1 : 0) : 0) * (g >= 0.3 ? 1 : 0);
-    const shot = (tx, ty) => {
+    const shot = (tx, ty, side = false) => {
       const dist = Math.max(1, Math.hypot(tx - e.tx, ty - e.ty));
       (this.exp.shots ??= []).push({ owner: e.id, sp: e.speciesId, fx: e.tx, fy: e.ty, tx, ty, t: 0, dur: dist / (D.speedTiles * (this.B.shots?.speedMul ?? 1) * SM.speedMul), power: (W?.power ?? 1) * (e.sniper && e.perch ? this.B.relief?.sniper?.powerMul ?? 1 : 1), grow: g, style, size, area, streakK: SM.k,
-        heroFrom: { x: hero.tx, y: hero.ty }, aimSec: e.shotAimLen ?? 0 });   // 自分から当たりにいったかを見るため（2026-12-13。shotSelfHit）
+        heroFrom: { x: hero.tx, y: hero.ty }, aimSec: e.shotAimLen ?? 0, side });   // 自分から当たりにいったかを見るため（2026-12-13。shotSelfHit）
     };
     shot(to.x, to.y);
     // 数が増える（volley）：2 つ目からは、主人公のまわりのマスへ
@@ -254,12 +255,13 @@ export const shotMethods = {
       const around = [];
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && this.exp.map.isWalkable(to.x + dx, to.y + dy)) around.push({ x: to.x + dx, y: to.y + dy });
       around.sort(() => Math.random() - 0.5);
-      for (let i = 1; i < n && around[i - 1]; i++) shot(around[i - 1].x, around[i - 1].y);
+      for (let i = 1; i < n && around[i - 1]; i++) shot(around[i - 1].x, around[i - 1].y, true);   // 予告の無い、まわりの弾（よけた先で当たっても「自分から」にしない）
     }
     // 2 連射（double）：もう一度、すぐに構える（よけた先を狙い直す）
     if (style === 'double' && g >= 0.6 && !e.shotSecond) {
       e.shotSecond = true;
       e.shotAim = 0.6;
+      e.shotAimLen = 0.6;
       this.later(0.05, () => { e.shotTarget = { x: hero.tx, y: hero.ty }; });
       const b = this.body(e);
       const T = this.B.tile.size;
@@ -375,7 +377,7 @@ export const shotMethods = {
     if (!s || !hero || !s.heroFrom || s.ownerless) return null;
     if (s.homed) return null;   // 追いかけてきた弾：歩いた先へ曲がってきた（自分からではない）
     const area = s.area ?? D?.area ?? 0;
-    if (chebyshev(s.heroFrom.x, s.heroFrom.y, s.tx, s.ty) > area) return 'into';
+    if (chebyshev(s.heroFrom.x, s.heroFrom.y, s.tx, s.ty) > area) return s.side ? null : 'into';
     const need = (s.aimSec ?? 0) + (s.dur ?? 0) - (this.B.shots?.self?.stillSlack ?? 0.2);
     if (need > 0.5 && (this.heroStill ?? 0) >= need) return 'still';
     return null;

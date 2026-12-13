@@ -260,7 +260,12 @@ const round2 = (x) => Math.round(x * 100) / 100;
 /** 棒立ちでなめられている（2026-12-13）：はじめに一言と堕ち度、そのあいだ熱がたまる（当たりすぎで果てる）。経験値は、いつも少しずつ濃くなる */
 function lickSelf(c, e, cur, selfLick, every) {
   const G = c.B.shots?.density ?? {};
-  if (G.gain && G.lickPerSec) c.shotDensity?.(((G.lickPerSec * every) / G.gain) * (selfLick ? G.selfMul ?? 1 : 1), true);
+  // 濃さは、2 秒ぶんずつまとめて入れる（毎回入れると、宝石からの雫と音が、ずっと続いてしまう）
+  if (G.gain && G.lickPerSec) {
+    cur.denAcc = (cur.denAcc ?? 0) + ((G.lickPerSec * every) / G.gain) * (selfLick ? G.selfMul ?? 1 : 1);
+    cur.denSec = (cur.denSec ?? 0) + every;
+    if (cur.denSec >= 2) { c.shotDensity?.(cur.denAcc, true); cur.denAcc = 0; cur.denSec = 0; }
+  }
   if (!selfLick) { cur.selfShown = false; return; }
   c.shotHeatAdd?.(e, (c.B.shots?.self?.lickHeatPerSec ?? 0) * every, nameOf(e), { quiet: true });
   if (cur.selfShown) return;

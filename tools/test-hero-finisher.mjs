@@ -91,6 +91,18 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   g.choiceCooldown = 0;
   endTurn(t, 0);
   assert.equal(t.c.choice, null, '同じ満タンのあいだは、二度来ない');
+  // 2026-12-13：満タンのまま間があけば、また来る（振り切るたびに、上乗せが重なる）
+  {
+    const b0 = t.run.finBonus;
+    const keep = t.exp.turnCount;
+    t.exp.turnCount = t.run.chargeTempt.cdUntil + 1;
+    g.choiceCooldown = 0; g.stunTurns = 0;
+    endTurn(t, 0);
+    assert.equal(t.c.choice?.skillId, 'chargeAsk', '満タンのまま間があけば、また誘われる');
+    t.c.resolveChoice('resist');
+    assert.ok(t.run.finBonus > b0, '振り切るたびに、上乗せが重なる');
+    t.exp.turnCount = keep;
+  }
   // 撃つと、強くなった分も使って、ゲージが空に
   press(t);
   assert.equal(t.run.finBonus, 0, '撃つと、上乗せは使い切る');

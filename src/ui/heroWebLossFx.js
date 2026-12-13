@@ -13,6 +13,7 @@ import { heroWebView, HERO_SEED, heroOpenCount } from '../battle/heroWeb.js';
 import { drawShape } from './fxShapes.js';
 import { treeView } from '../battle/skillTree.js';
 import { SOCKET_ZONES } from '../battle/girlSockets.js';
+import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
 
 const W = 200;          // 枠の幅・高さ（論理 px）。2026-12-13：小さく（大きすぎて、主人公や女の子にかぶっていた）
 const H = 176;
@@ -25,7 +26,8 @@ const LOSS_SE = { spill: 'webAbsorbed', absorb: 'webAbsorbed', taken: 'webAbsorb
 // 吸い出し（absorb / taken）の時間：吸われる → 飛ぶ → その子のウェブに宿る
 const SUCK_END = 1.5;
 const FLY_END = 2.35;
-const PULL_LIFE = 4.4;
+const PULL_LIFE = 5.4;   // 2026-12-13：4.4 → 5.4（宿ったあと、その子のウェブのほかのノードへ力が広がるのを見せる）
+const SPREAD = 0.28;    // 広がる 1 歩ぶんの遅れ（秒）
 const GW = 132;          // その子のウェブの枠（2026-12-13：小さく）
 const GH = 150;
 const GATHER = 0.3;      // 2026-12-13：出しはじめる前に待つ（同じときにこぼれた分を、1 枚にまとめる）
@@ -42,7 +44,7 @@ export class HeroWebLossFx {
   }
 
   /** combat の 'heroWebLoss' */
-  push({ ids = [], before = null, mode = 'spill', by = null, names = [] }) {
+  push({ ids = [], before = null, mode = 'spill', by = null, names = [], part = null, partColor = null }) {
     const L = layoutFor(HERO_SEED);
     const list = ids.filter((id) => L.byId[id]);
     if (!list.length) return;
@@ -57,7 +59,7 @@ export class HeroWebLossFx {
       return;
     }
     if (this.queue.length >= MAX_QUEUE) return;
-    this.queue.push({ ids: [...list], before, mode, by, names: [...names], age: 0, wait: GATHER, shards: [], stream: [] });
+    this.queue.push({ ids: [...list], before, mode, by, names: [...names], part, partColor, age: 0, wait: GATHER, shards: [], stream: [] });
   }
 
   clear() {
@@ -331,6 +333,7 @@ export class HeroWebLossFx {
         g.arc(L.x, L.y, L.r + 3, 0, Math.PI * 2);
         g.stroke();
         g.restore();
+        this.drawSpread(g, c, cam, t - FLY_END - 0.35, her, A0 * inK);
       }
     }
     g.restore();
@@ -338,7 +341,8 @@ export class HeroWebLossFx {
     g.textBaseline = 'alphabetic';
     g.font = `bold 10px ${this.font}`;
     g.fillStyle = arrived ? '#ffd6ec' : '#d9b3c9';
-    const note = arrived ? (gw.land === 'c' ? 'この子の力になった' : '「奪った力の枠」に宿った') : '吸い取られていく……';
+    const spread = t >= FLY_END + 0.35 + SPREAD;
+    const note = arrived ? (spread ? 'ほかのノードも育つ……' : gw.land === 'c' ? 'この子の力になった' : '「奪った力の枠」に宿った') : '吸い取られていく……';
     g.fillText(note, gx + GW / 2, gy + GH - 14);
     if (arrived && gw.land !== 'c') {
       g.font = `9px ${this.font}`;
@@ -445,6 +449,7 @@ export class HeroWebLossFx {
       g.arc(px, py, r * size + 5 + 4 * (1 - gulp), 0, Math.PI * 2);
       g.stroke();
       g.restore();
+      this.drawSqueeze(g, c, px, py, r, t, gulp, Math.min(1, t / 0.3, (SUCK_END - t) / 0.25), her);
       return null;
     }
     // 吸われたあと：色の抜けた、空の枠（点線が、ゆっくり回る）
@@ -465,6 +470,106 @@ export class HeroWebLossFx {
     void k;
     g.restore();
     return { x: px, y: py, r };
+  }
+
+  /**
+   * ノードを、その子のチャームポイントで搾る（2026-12-13。ui/squeezeParts.js の絵）：胸・お尻は左右から挟み、口は吸いつき、足は挟み、手は握る。
+   *   press：吸うたびの、きゅっ（0〜1）。搾るたび、ノードの上から、しずくが、ぴゅっ
+   */
+  drawSqueeze(g, c, px, py, r, t, press, k, color) {
+    if (!c.part || !(k > 0)) return;
+    const A0 = g.globalAlpha;
+    const H = Math.max(60, r * 5.5) * (c.ids.length > 2 ? 0.75 : 1);   // 小窓のノードは小さいので、部位は大きめに（ノードをまるごと挟みこむ）
+    const o = { cx: px, cy: py, top: py - H / 2, H, gw: r * 2, press, k, color: c.partColor ?? color };
+    g.save();
+    g.globalAlpha = A0 * k;
+    if (c.part === 'bust' || c.part === 'hip') drawPinchPair(g, c.part, o);
+    else if (c.part === 'mouth') drawLips(g, o);
+    else if (c.part === 'foot') drawFeet(g, o);
+    else { drawHandBack(g, o); drawHandFront(g, o); }
+    // しずく：ノードの上から、ぴゅっ
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const u = (t * 2.2 + i / 6) % 1;
+      g.globalAlpha = A0 * k * (1 - u) * 0.9;
+      g.fillStyle = i % 2 ? '#ffffff' : (c.partColor ?? color);
+      g.beginPath();
+      g.ellipse(px + Math.sin(i * 2.3) * 7 * u, py - H * 0.45 - u * 22, 1.8, 2.6, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+
+  /**
+   * 宿ったあと（2026-12-13）：吸った力が、その子のウェブの糸を伝って、ほかのノードへ広がる（1 歩ずつ、SPREAD 秒おき。2 歩まで）。
+   *   届いたノードは、その子の色の輪が、ぐるっと満ちていく（育っていく）
+   */
+  drawSpread(g, c, cam, t0, her, A) {
+    const gw = c.girl;
+    if (!gw || t0 <= 0) return;
+    const L = gw.L;
+    const hops = [];
+    const seen = new Set([gw.land]);
+    let ring = [gw.land];
+    for (let d = 1; d <= 2; d++) {
+      const next = [];
+      for (const a of ring) for (const b of edgeNeighbors(gw.sid, a)) if (!seen.has(b) && L.byId[b]) { seen.add(b); next.push(b); hops.push({ from: a, to: b, d }); }
+      ring = next.slice(0, 6);
+      if (hops.length >= 8) break;
+    }
+    g.save();
+    for (const [i, h] of hops.slice(0, 8).entries()) {
+      const u = (t0 - SPREAD * (h.d - 1) - 0.05 * i) / 0.55;
+      if (u <= 0) continue;
+      const e = edgeCurve(gw.sid, h.from, h.to, cam);
+      const n = L.byId[h.to];
+      const nx = cam.x + n.x * cam.scale;
+      const ny = cam.y + n.y * cam.scale;
+      const nr = nodeRadius(n.kind) * cam.scale;
+      // 糸を伝う光の粒
+      if (u < 1 && e) {
+        const q0 = e.at(u);   // edgeCurve は from → to
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = A * 0.9;
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(q0.x, q0.y, 2.2, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = A * 0.5;
+        g.fillStyle = her;
+        g.beginPath();
+        g.arc(q0.x, q0.y, 4.2, 0, Math.PI * 2);
+        g.fill();
+        g.globalCompositeOperation = 'source-over';
+        continue;
+      }
+      // 届いた：輪が満ちていく・ふわっと光る
+      const f = Math.min(1, (u - 1) / 0.8);
+      g.globalAlpha = A;
+      g.strokeStyle = her;
+      g.lineWidth = 2;
+      g.shadowColor = her;
+      g.shadowBlur = 8;
+      g.beginPath();
+      g.arc(nx, ny, nr + 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (0.25 + 0.5 * f) * (h.d === 1 ? 1 : 0.7));
+      g.stroke();
+      g.shadowBlur = 0;
+      if (f < 1) {
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = A * (1 - f) * 0.7;
+        g.fillStyle = her;
+        g.beginPath();
+        g.arc(nx, ny, nr + 6 * f, 0, Math.PI * 2);
+        g.fill();
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = A * (1 - f);
+        g.save();
+        g.translate(nx + nr * 0.7, ny - nr - 6 * f);
+        drawShape(g, 'heart', 3, '#ffd6ec');
+        g.restore();
+      }
+    }
+    g.restore();
   }
 
   /** 吸われきったノードが、しずくになって、その子のウェブの宿る枠へ飛んでいく（枠の外も通る） */
@@ -558,6 +663,8 @@ export class HeroWebLossFx {
       g.globalAlpha = A0 * (1 - 0.5 * m);
       drawIcon(g, info?.icon, px, py - r * 0.1 * m, r * 0.6, info?.color ?? '#ffffff');
       g.restore();
+      g.globalAlpha = A0;
+      this.drawSqueeze(g, c, px, py, r, t, Math.pow(Math.max(0, Math.sin(t * 9)), 6), Math.min(1, t / 0.25, (BREAK - t) / 0.2), c.partColor ?? col);
       return;
     }
     const dt = t - BREAK;

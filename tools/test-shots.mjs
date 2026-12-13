@@ -437,6 +437,7 @@ console.log('shots: first-aim ok');
   assert.equal(t.c.shotSelfHit(shot(), D), null, '動いていた：自分からではない');
   assert.equal(t.c.shotSelfHit(shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty } }), D), 'into', '落ちる場所へ歩いてきた');
   assert.equal(t.c.shotSelfHit(shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty }, homed: true }), D), null, '追いかけてきた弾は、自分からではない');
+  assert.equal(t.c.shotSelfHit(shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty }, side: true }), D), null, '予告の無い、まわりの弾は、自分からではない');
   t.c.heroStill = 5;
   assert.equal(t.c.shotSelfHit(shot(), D), 'still', '構えから着弾まで棒立ち');
   // 棒立ちの秒：ターンが進む・動くと 0

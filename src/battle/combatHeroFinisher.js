@@ -190,7 +190,7 @@ export const heroFinisherMethods = {
     g.setDir?.(this.exp.hero.tx - g.tx, this.exp.hero.ty - g.ty);
     this.chargePending = { intro: pick(st.streak > 0 || this.imprintCount() > 0 ? CHARGE.again : CHARGE.intro) };
     if (!this.offerChoice(g, 'chargeAsk', (res) => this.finTemptAnswer(g, res))) { this.chargePending = null; return false; }
-    run.finTempted = true;   // 満タンのあいだ、1 回だけ
+    run.finTempted = true;   // 答えが出るまで、重ねて誘わない（振り切ったら、resistCd のあと、また来る）
     this.emit('log', 'girlNote', { text: CHARGE.log(g.name) });
     this.huntNote?.('溜め:誘い');
     return true;
@@ -210,6 +210,7 @@ export const heroFinisherMethods = {
       // 振り切った：ゲージはそのまま、次の一撃の威力が上がる。しばらく来ない。刷り込みが 1 つ薄れる
       st.streak = 0;
       st.cdUntil = now + (T.resistCd ?? 30);
+      run.finTempted = false;   // 2026-12-13：しばらく（resistCd）たてば、満タンのあいだに、また誘いに来る（振り切るたびに、威力が上がる）
       run.finBonus = Math.min(T.maxBonus ?? 1, (run.finBonus ?? 0) + (T.resistBonus ?? 0.25));
       if (run.imprint > 0) run.imprint -= 1;
       this.finBuffSync();

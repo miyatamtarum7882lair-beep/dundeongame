@@ -268,9 +268,9 @@ export const trapHarvestMethods = {
         status('gazeLocked', 1);
         this.exp.refresh?.();
         const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子たちの真ん中に現れる
-        this.later(D * 0.5, () => this.trapCaughtFx(def, '女の子たちの、ど真ん中に飛ばされた……'));
+        this.later(D * 0.62, () => this.trapCaughtFx(def, '女の子たちの、ど真ん中に飛ばされた……'));   // 2026-12-13：現れるころ（combatDomain.warpVisual の IN）
         this.emit('se', { id: 'heroWarp', gain: 0.9 });
-        this.later(D * 0.5 + 0.4, () => { if (this.exp.units.includes(best)) this.speak(best, 'みんなー♡ ……ごちそうが、飛んできたよ'); });
+        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(best)) this.speak(best, 'みんなー♡ ……ごちそうが、飛んできたよ'); });
         return true;
       }
       case 'summonCircle': {
