@@ -120,22 +120,43 @@ export const harvestMethods = {
     }
   },
 
+  /** 搾り取りの大・中・小のくじ（2026-12-13。balance resist の squeezeTiers）：{ id, mul, pulses } */
+  squeezeTier() {
+    const T = this.B.squeezeTiers ?? { mid: { w: 1, mul: 1, pulses: 3 } };
+    const ids = Object.keys(T);
+    let r = Math.random() * ids.reduce((n, id) => n + (T[id].w ?? 0), 0);
+    for (const id of ids) { r -= T[id].w ?? 0; if (r < 0) return { id, ...T[id] }; }
+    return { id: ids[ids.length - 1], ...T[ids[ids.length - 1]] };
+  },
+
   /** 主人公から直接、その子が吸う（床にはこぼれない。戻らない）。吸った量 */
   //   quiet（2026-12-04。絶頂のドレインごと）：ログは流さない（ポップアップだけ）・delay：ポップアップの遅れ
-  harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25, tail, fx = true } = {}) {   // tail：しっぽで吸う型（combatWeakness.lossPopup。2026-12-12）・fx：false なら、搾る演出・数字は出さない（まとめて見せるとき）
+  harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25, tail, fx = true, fixed = false } = {}) {   // tail：しっぽで吸う型（combatWeakness.lossPopup。2026-12-12）・fx：false なら、搾る演出・数字は出さない（まとめて見せるとき）
     const p = this.p;
     if (!(amt > 0)) return 0;
     const T = this.B.heroTrain ?? {};
     if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay, by: u }); }
     else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay, by: u }); }
     else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay, by: u }); }
-    else if (kind === 'resist') { p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr, delay, by: u, tail, fx }); }
+    else if (kind === 'resist') {
+      // 2026-12-13：搾る量を、大・中・小のくじで（演出も大・中・小）。見せる値は HUD と同じ（防具・技能の分も入れた耐性）
+      const tier = fx && !fixed && u?.kind === 'enemy' ? this.squeezeTier() : null;   // fixed：量が決まっている（まとめてどっぴゅん♡ など）
+      if (tier) amt = Math.max(1, Math.round(amt * tier.mul));
+      const shown0 = this.eco?.resistanceOf?.(attr) ?? null;
+      const r0 = p.resistances[attr] ?? 0;
+      p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, r0 - amt);
+      amt = r0 - p.resistances[attr];
+      if (!(amt > 0)) return 0;
+      this.lossPopup?.('resist', amt, { attr, delay, by: u, tail, fx, tier: tier?.id, shownBefore: shown0 });
+    }
     else if (TRAIN_KINDS.includes(kind)) {
+      const tier = fx && !fixed && kind === 'atk' && u?.kind === 'enemy' ? this.squeezeTier() : null;   // 攻撃力も、大・中・小（2026-12-13）
+      if (tier) amt = Math.max(1, Math.round(amt * tier.mul));
       amt = Math.min(amt, trainLv(p, kind));
       if (!(amt > 0)) return 0;
       const m0 = trainAtkMul(p, this.B);
       setTrainLv(p, kind, trainLv(p, kind) - amt);
-      this.lossPopup?.(kind, amt, { delay, by: u, fx, atkBefore: m0, atkAfter: trainAtkMul(p, this.B) });
+      this.lossPopup?.(kind, amt, { delay, by: u, fx, atkBefore: m0, atkAfter: trainAtkMul(p, this.B), tier: tier?.id });
     } else return 0;
     // 吸った子が育つ（こぼれた能力を拾ったときと同じ考え）
     const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' || TRAIN_KINDS.includes(kind) ? 'guard' : kind] ?? {};

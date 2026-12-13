@@ -1,7 +1,7 @@
 // File: src/battle/combatNpcAbsorb.js
 // 2026-12-02：NPC（冒険者）を守る――拘束の段階・吸収・完全体。Combat に mixin で取り込む。
 //   拘束の段階（npcBindPhase）：吸われた割合が phases を越えるたび、演出が一段激しくなる（冒険者がもがく・叫ぶ・吸っている子が育つ）。
-//   吸収（npcAbsorbStart〜Done）：絞り切られた冒険者は、すぐには消えない。吸っていた子が turns ターンかけて、まるごと吸収する。
+//   吸収（npcAbsorbStart〜Done）：絞り切られた冒険者は、すぐには消えない。吸っていた子が absorbSec 秒かけて（リアルタイム。2026-12-13）、まるごと吸収する。
 //     その子を breakHits 回叩くと止まり、冒険者は少しだけ持ち直す（まだ助けられる）。止められないと、冒険者は消え、その子は「完全体」に。
 //   完全体（npcPerfect）：レベル・HP・吸う力が大きく上がり、スキルウェブに大きく点が入る。そのあとも、その子のウェブの伸びは webMul 倍。
 //   感覚共有（combatSenseShare.js）とのかねあい：つながっている冒険者が吸収されるあいだ、つながりはほどけない。
@@ -72,7 +72,7 @@ export const npcAbsorbMethods = {
       this.companionStealPower?.(e, a, n);   // 吸っている子が、仲間の力を奪う（2026-12-03）
       return;
     }
-    this.emit('log', 'girlNote', { text: `${a.name}：${PHASE_TEXT[Math.min(n, PHASE_TEXT.length) - 1]}（${Math.round((A.phases[n - 1] ?? 1) * 100)}%）${last ? `　吸い尽くされると、${e.name}が ${A.turns} ターンかけて吸収する。止めるには、${e.name}を ${A.breakHits} 回叩く` : ''}` });
+    this.emit('log', 'girlNote', { text: `${a.name}：${PHASE_TEXT[Math.min(n, PHASE_TEXT.length) - 1]}（${Math.round((A.phases[n - 1] ?? 1) * 100)}%）${last ? `　吸い尽くされると、${e.name}が約 ${A.absorbSec} 秒かけて吸収する。止めるには、${e.name}を ${A.breakHits} 回叩く` : ''}` });
     if (last && !this.exp.map.isVisible(a.tx, a.ty)) this.emit('se', { id: 'warning', gain: 0.5 });
     if (!this.exp.map.isVisible(a.tx, a.ty)) return;
     const th = this.theme(e);
@@ -102,17 +102,17 @@ export const npcAbsorbMethods = {
     const A = NA(this);
     if (!A || !e || !this.exp.units.includes(e) || e.hp <= 0) return false;
     const st = a.adv;
-    st.absorb = { by: e, left: A.turns, total: A.turns, hits: 0 };
+    st.absorb = { by: e, sec: 0, total: A.absorbSec ?? 14, tickT: A.tickSec ?? 1.4, flowT: 0, hits: 0, warned: false };   // 2026-12-13：秒で進む（npcAbsorbTick）
     st.down = 1;   // 倒れている（吸収のあいだは、数え下げない。adventurersAct）
     e.npcHold = a;
     e.npcAbsorb = a;
     this.emit('anim', { unit: e, tag: bindTag(a.tx - e.tx, a.ty - e.ty) });
-    this.emit('log', 'girlNote', { text: `吸収：${e.name}が、絞り切った${a.name}を ${A.turns} ターンかけて吸収しはじめた。吸収しきると、${e.name}は「完全体」になる。止めるには、${e.name}を ${A.breakHits} 回叩く` });
+    this.emit('log', 'girlNote', { text: `吸収：${e.name}が、絞り切った${a.name}を 約 ${A.absorbSec} 秒かけて吸収しはじめた。吸収しきると、${e.name}は「完全体」になる。止めるには、${e.name}を ${A.breakHits} 回叩く` });
     if (!this.exp.map.isVisible(a.tx, a.ty)) { this.emit('se', { id: 'warning', gain: 0.6 }); return true; }
     const th = this.theme(e);
     const ab = this.body(a);
     const eb = this.body(e);
-    this.fx({ type: 'callout', delay: 0.4, x: ab.x, y: this.head(a).y - 120, text: `吸収が、始まった……！（あと ${A.turns} ターン）`, color: '#ff2d6a', size: 22, life: 2.4, wobble: 0.06 });
+    this.fx({ type: 'callout', delay: 0.4, x: ab.x, y: this.head(a).y - 120, text: `吸収が、始まった……！（あと約 ${A.absorbSec} 秒）`, color: '#ff2d6a', size: 22, life: 2.4, wobble: 0.06 });
     this.fx({ type: 'callout', delay: 0.9, x: eb.x, y: this.head(e).y - 70, text: `${A.breakHits} 回叩けば、止まる`, color: '#ffd36b', size: 16, life: 2.4 });
     this.fx({ type: 'glyph', delay: 0.3, x: ab.x, y: ab.y + 30, style: 'heart', color: '#ff2d6a', sub: th.main, r: 100, life: 2.0, spin: 1.2 });
     this.emit('se', { id: 'demonAbsorb', delay: 0.3, tx: e.tx, ty: e.ty, gain: 0.8 });
@@ -120,15 +120,43 @@ export const npcAbsorbMethods = {
     return true;
   },
 
-  /** 吸収の 1 ターン（adventurersAct から）。吸収しきると完全体 */
-  npcAbsorbTurn(a) {
+  /**
+   * 吸収（2026-12-13：リアルタイム。adventurerUpdate から毎フレーム）：秒が進み、tickSec ごとに 1 回、育つ・こぼれる（npcAbsorbPulse）。
+   *   absorbSec 秒で吸収しきると完全体。そのあいだ、冒険者から吸っている子へ、細い光が流れ続ける
+   */
+  npcAbsorbTick(a, dt) {
+    const A = NA(this);
+    const ab = a.adv?.absorb;
+    if (!ab) return;
+    const e = ab.by;
+    if (!this.exp.units.includes(e) || e.hp <= 0 || e.npcAbsorb !== a || chebyshev(e.tx, e.ty, a.tx, a.ty) > 1) { this.npcAbsorbStop(a, 'gone'); return; }
+    ab.sec += dt;
+    const k = Math.min(1, ab.sec / ab.total);
+    const seen = this.exp.map.isVisible(a.tx, a.ty);
+    // 流れ続ける光（吸われているのが、いつでも分かるように）
+    ab.flowT -= dt;
+    if (seen && ab.flowT <= 0) {
+      ab.flowT = 0.32 - 0.14 * k;
+      const abd = this.body(a);
+      this.fx({ type: 'flow', from: { x: abd.x, y: abd.y - 24 }, to: { x: this.body(e).x, y: this.head(e).y + 10 }, shapes: ['heart', 'dot'], colors: [this.theme(e).main, '#9fe3ff', '#ffffff'], count: 2 + Math.round(4 * k), size: [3, 6], life: 0.5, glow: true });
+    }
+    if (!ab.warned && ab.total - ab.sec <= 3) { ab.warned = true; this.emit('se', { id: 'warning', gain: 0.6 }); }
+    ab.tickT -= dt;
+    while (ab.tickT <= 0 && a.adv?.absorb === ab) {
+      ab.tickT += A.tickSec ?? 1.4;
+      ab.pulses = (ab.pulses ?? 0) + 1;
+      this.npcAbsorbPulse(a, k);
+    }
+    if (a.adv?.absorb === ab && ab.sec >= ab.total - 1e-6) this.npcAbsorbDone(a);
+  },
+
+  /** 吸収の 1 回（tickSec ごと）：その子が育つ・冒険者からこぼれる・つながっていれば主人公にも */
+  npcAbsorbPulse(a, k) {
     const A = NA(this);
     const st = a.adv;
     const ab = st.absorb;
     const e = ab.by;
-    if (!this.exp.units.includes(e) || e.hp <= 0 || e.npcAbsorb !== a || chebyshev(e.tx, e.ty, a.tx, a.ty) > 1) return this.npcAbsorbStop(a, 'gone');
-    ab.left -= 1;
-    const k = 1 - ab.left / ab.total;
+    const left = Math.max(0, Math.ceil(ab.total - ab.sec));
     const rank = advRank(st.def, this.B);
     // その子が育つ：レベル・ウェブ
     enemyLevelUp(e, Math.max(1, Math.round(st.level0 * A.levelPerTurn * (rank.levelMul ?? 1))), this.B);
@@ -144,13 +172,11 @@ export const npcAbsorbMethods = {
       this.fx({ type: 'beam', from: { x: abd.x, y: abd.y - 26 }, to: { x: eb.x, y: eb.y - 30 }, color: '#9fe3ff', width: 6 + 10 * k, life: 0.6 });
       this.fx({ type: 'beam', delay: 0.05, from: { x: abd.x, y: abd.y - 26 }, to: { x: eb.x, y: eb.y - 30 }, color: th.main, width: 3 + 5 * k, life: 0.7 });
       this.fx({ type: 'swirl', x: eb.x, y: eb.y - 24, shapes: ['heart', 'dot', 'star'], colors: [th.main, '#9fe3ff', '#ffffff'], count: 12 + Math.round(16 * k), r0: 70 + 30 * k, r1: 6, turns: 1.2, life: 0.8, size: [3, 7], glow: true });
-      this.fx({ type: 'callout', x: abd.x, y: this.head(a).y - 120, text: `吸収 あと ${ab.left} ターン`, color: ab.left <= 3 ? '#ff2d6a' : '#ff9fd0', size: ab.left <= 3 ? 20 : 17, life: 1.2 });
+      // 残りの秒は、頭上の表示（ui/npcBindView.js）と上の帯に出す（ここでは数字を出さない）
       this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
       this.emit('se', { id: 'npcGulp', tx: a.tx, ty: a.ty, gain: 0.6 + 0.5 * k, params: { attr: e.npcAttr, k } });
-      if (ab.left === 3 || ab.left === 1) this.emit('se', { id: 'warning', gain: 0.6 });
-      if (ab.left % 3 === 0 && ab.left > 0) this.speak(e, pick(ABSORB_LINES));
+      if (ab.pulses % 3 === 1 && left > 0) this.speak(e, pick(ABSORB_LINES));
     }
-    if (ab.left <= 0) this.npcAbsorbDone(a);
     return true;
   },
 

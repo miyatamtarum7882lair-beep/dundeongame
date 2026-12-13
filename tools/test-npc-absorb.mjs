@@ -39,6 +39,8 @@ function empty(t, a) {
   for (let i = 0; i < 2000 && !a.adv.absorb && !(a.adv.down > 0); i++) t.c.adventurerUpdate(0.5);
 }
 const A = B.npcAbsorb;
+const N = Math.round(A.absorbSec / A.tickSec);   // 2026-12-13：吸収はリアルタイム（tickSec ごとに 1 回）
+const step = (t) => t.c.adventurerUpdate(A.tickSec);
 
 // ---- 拘束の段階：吸われるほど、段が上がる ----
 {
@@ -48,7 +50,7 @@ const A = B.npcAbsorb;
   assert.ok((a.adv.phase ?? 0) >= 2, '段が上がる');
   assert.ok(1 - a.adv.vigor >= A.phases[1], '半分を越えている');
 }
-// ---- 絞り切ると、すぐには消えず吸収が始まる。10 ターンで完全体 ----
+// ---- 絞り切ると、すぐには消えず吸収が始まる。absorbSec 秒で完全体 ----
 {
   const t = setup();
   const { a, e } = caught(t);
@@ -58,11 +60,13 @@ const A = B.npcAbsorb;
   assert.equal(e.npcAbsorb, a);
   const lv0 = e.level;
   const hp0 = e.maxHp;
-  for (let i = 0; i < A.turns - 1; i++) t.exp.adventurersAct();
-  assert.ok(t.exp.units.includes(a), '9 ターンでは、まだ消えない');
+  for (let i = 0; i < N - 1; i++) step(t);
+  assert.ok(t.exp.units.includes(a), '吸収しきる前は、まだ消えない');
+  for (let i = 0; i < 5; i++) t.exp.adventurersAct();
+  assert.ok(t.exp.units.includes(a) && a.adv.absorb, 'ターンが進んでも、吸収は進まない（秒で進む）');
   assert.ok(!e.perfect);
-  t.exp.adventurersAct();
-  assert.ok(!t.exp.units.includes(a), '10 ターンで、吸収されて消えた');
+  step(t);
+  assert.ok(!t.exp.units.includes(a), 'absorbSec 秒で、吸収されて消えた');
   assert.ok(e.perfect, '完全体');
   assert.ok(e.level > lv0 * 1.4, 'レベルが大きく上がる');
   assert.ok(e.maxHp > hp0, 'HP が上がる');
@@ -81,7 +85,7 @@ const A = B.npcAbsorb;
   const t = setup();
   const { a, e } = caught(t);
   empty(t, a);
-  t.exp.adventurersAct();
+  step(t);
   for (let i = 0; i < A.breakHits - 1; i++) t.c.onEnemyDamaged(e, 1);
   assert.ok(a.adv.absorb, 'まだ止まらない');
   t.c.onEnemyDamaged(e, 1);
@@ -97,7 +101,7 @@ const A = B.npcAbsorb;
   const { a, e } = caught(t);
   empty(t, a);
   t.exp.removeUnit(e);
-  t.exp.adventurersAct();
+  step(t);
   assert.equal(a.adv.absorb, null, '途切れた');
   assert.ok(t.exp.units.includes(a));
 }
@@ -110,11 +114,11 @@ const A = B.npcAbsorb;
   empty(t, a);
   assert.equal(t.c.senseLinked(), a, '吸収中も、つながったまま');
   const mp0 = t.c.hs.mp;
-  t.exp.adventurersAct();
+  step(t);
   assert.ok(t.c.hs.mp < mp0, '吸収のたび、我慢が減る');
   const wid = ATTR_WEAKNESS[e.npcAttr];
   const w0 = wid ? weakPct(t.c.p, wid) : 0;
-  for (let i = 0; i < A.turns; i++) if (t.exp.units.includes(a)) t.exp.adventurersAct();
+  for (let i = 0; i < N; i++) if (t.exp.units.includes(a)) step(t);
   assert.ok(!t.exp.units.includes(a));
   assert.equal(t.run.senseLink, null, '吸収しきられて、つながりが途切れた');
   if (wid) assert.ok(weakPct(t.c.p, wid) >= w0 + A.link.finalWeak - 1e-9, '感覚ごと持っていかれて、その部位に弱くなる');
@@ -126,7 +130,7 @@ const A = B.npcAbsorb;
   empty(t, a);
   t.c.spills().splice(0);   // 吸い尽くすまでのこぼれで、まわりが埋まっている（テストではターンが進まず消えない）
   const n0 = t.c.spills().filter((s) => s.kind === 'npc').length;
-  t.exp.adventurersAct();
+  step(t);
   assert.ok(t.c.spills().filter((s) => s.kind === 'npc').length > n0, '吸収のたび、冒険者からこぼれる');
 }
 console.log('npc-absorb: ok');

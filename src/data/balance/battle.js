@@ -482,7 +482,7 @@ export const BATTLE = {
     phases: [0.25, 0.5, 0.75, 0.92],
     phaseWeb: { charm: 2, cruel: 3, tease: 2 },
     pulseWeb: { charm: 0.3, cruel: 0.5, tease: 0.3 },
-    turns: 10, breakHits: 3, rescueVigor: 0.2, stunAfterStop: 1, stunGirl: 1,
+    absorbSec: 14, tickSec: 1.4, breakHits: 3, rescueVigor: 0.2, stunAfterStop: 1, stunGirl: 1,   // 2026-12-13：吸収はリアルタイム（absorbSec 秒。tickSec 秒ごとに 1 回、育つ・こぼれる。前は 10 ターン）
     levelPerTurn: 0.02, turnWeb: { charm: 2, cruel: 2, tease: 2 }, spillPerTurn: 2,
     perfect: { levelMul: 1.5, hpMul: 1.6, powerMul: 1.4, skillMul: 1.5, web: { charm: 30, cruel: 30, tease: 30 }, webMul: 2.5, againMul: 0.5 },
     link: { mpRate: 0.025, weakPct: 1, heroSpill: 1, finalMpRate: 0.15, finalWeak: 6, finalEar: 3, finalSpill: 3 }
@@ -571,6 +571,8 @@ export const BATTLE = {
   },
   damage: { minRate: 0.08, maxRate: 0.34 },
   resist: { floor: -100, cap: 100, escapeFloor: -80 },    // 耐性は -100〜100（2026-12-12）。floor：下限・cap：上限。escapeFloor：脱出のクリック数に効くのはここまで。floorMin は記憶の祭壇での緩和後
+  // 2026-12-13：女の子に耐性・攻撃力を搾られるときの、大・中・小（くじ）。w：重み・mul：搾る量の倍率・pulses：搾る回数（演出）
+  squeezeTiers: { small: { w: 45, mul: 0.6, pulses: 2 }, mid: { w: 40, mul: 1, pulses: 3 }, big: { w: 15, mul: 1.8, pulses: 5 } },
   escape: {
     maxMul: 1.5,   // 2026-11-24：状態異常・デバフで増える、抜け出すのに要る回数は、+50% まで
     baseClicks: 6,            // 拘束からの脱出に必要なクリック数（少なめ）

@@ -15,6 +15,10 @@ const LAYERS = [
   ['#8d1a7a', '#4a0745']
 ];
 const layerColor = (i) => LAYERS[Math.min(LAYERS.length - 1, Math.max(0, i))];
+// 2026-12-13：濃くなる順番。宝石のハートが上の口へ集まる（GATHER 秒）→ 光のかたまりが首を上る（RISE 秒）→ 管の底に届いて、液面が下から上がる
+const GATHER = 0.28;
+const RISE = 0.4;
+export const FEED_ARRIVE = GATHER + RISE;
 
 export class DensityGauge {
   constructor(B) {
@@ -36,6 +40,8 @@ export class DensityGauge {
     this.rings = [];       // 口ではじける輪（2026-12-12）
     this.drips = [];       // 管の外を伝って垂れる雫（2026-12-12）
     this.tube = null;      // いま描いた管の場所（描く座標）
+    this.incoming = [];    // 首を上っている途中の濃さ { t, gain, total }（届くまで、液面は上がらない）
+    this.inflow = 0;       // 管の底に届いた瞬間：底が光って、液が流れこむ
   }
 
   /** combat の 'expDensity' イベント */
@@ -51,6 +57,17 @@ export class DensityGauge {
       return;
     }
     if (!(gain > 0)) return;
+    if (total != null && this.shown == null) this.shown = total - gain;
+    // 宝石から、首を通って上ってくる光のかたまり（大きさは、濃くなった量で）。届いてから、管の液面が上がる
+    this.drops.push({ t: -GATHER, life: RISE, s: 4.2 + Math.min(3.5, gain / 3) });
+    for (let i = 1; i <= Math.min(3, Math.floor(gain / 3)); i++) this.drops.push({ t: -GATHER - i * 0.06, life: RISE, s: 2.6 });
+    if (this.drops.length > 16) this.drops.splice(0, this.drops.length - 16);
+    this.incoming.push({ t: 0, gain, total });
+  }
+
+  /** 首を上ってきた濃さが、管の底に届いた */
+  arrive({ gain, total }) {
+    this.inflow = 1;
     this.flash = Math.min(1, this.flash + Math.min(1, gain / 8));
     this.surge = Math.min(1, this.surge + 0.65 + Math.min(0.35, gain / 10));   // 小さく濃くなっても、はっきり分かるように
     if (total != null) this.band = { from: this.band && this.band.t < 0.6 ? Math.min(this.band.from, total - gain) : total - gain, to: total, t: 0 };
@@ -64,11 +81,6 @@ export class DensityGauge {
     const n = Math.min(6, 1 + Math.floor(gain / 2));
     for (let i = 0; i < n; i++) this.bubbles.push({ x: Math.random(), y: 1, v: 0.35 + Math.random() * 0.4, s: 3 + Math.random() * 3, t: 0 });
     if (gain >= 1) this.pops.push({ text: `+${Math.round(gain)}`, t: 0, color: '#ffd36b' });
-    if (total != null && this.shown == null) this.shown = total - gain;
-    // 宝石から、首を通って上ってくる雫
-    const nd = Math.min(5, 1 + Math.floor(gain / 4));
-    for (let i = 0; i < nd; i++) this.drops.push({ t: -0.22 - i * 0.07, life: 0.32 });
-    if (this.drops.length > 16) this.drops.splice(0, this.drops.length - 16);
   }
 
   /** ぴゅっ：使われた濃さの量で、雫の数・勢いを決める */
@@ -94,9 +106,15 @@ export class DensityGauge {
   }
 
   update(dt, value) {
-    if (this.shown == null) this.shown = value;
-    this.shown += (value - this.shown) * Math.min(1, dt * 6);
-    if (Math.abs(value - this.shown) < 0.05) this.shown = value;
+    for (const q of this.incoming) q.t += dt;
+    for (const q of this.incoming.filter((x) => x.t >= GATHER + RISE)) this.arrive(q);
+    this.incoming = this.incoming.filter((x) => x.t < GATHER + RISE);
+    this.inflow = Math.max(0, this.inflow - dt * 1.8);
+    // 首を上っている分は、まだ液面に入れない（届いてから、下から上がる）
+    const target = Math.max(0, value - this.incoming.reduce((n, q) => n + q.gain, 0));
+    if (this.shown == null) this.shown = target;
+    this.shown += (target - this.shown) * Math.min(1, dt * 6);
+    if (Math.abs(target - this.shown) < 0.05) this.shown = target;
     this.flash = Math.max(0, this.flash - dt * 1.6);
     for (const b of this.bubbles) { b.t += dt; b.y -= b.v * dt; }
     this.bubbles = this.bubbles.filter((b) => b.y > 0 && b.t < 3);
@@ -158,16 +176,29 @@ export class DensityGauge {
       const bot = source.y + 2;
       if (bot > top) {
         const [la] = layerColor(layer);
-        g.fillStyle = 'rgba(0,0,0,0.55)';
+        const busy = this.drops.some((d) => d.t >= 0) ? 1 : 0;
+        // ガラスの首（2026-12-13：太く。上っているあいだは、首ごと光る）
+        g.fillStyle = 'rgba(0,0,0,0.6)';
         g.beginPath();
-        g.roundRect(nx - 5, top, 10, bot - top, 4);
+        g.roundRect(nx - 6, top, 12, bot - top, 5);
         g.fill();
+        if (busy || this.inflow > 0) {
+          g.save();
+          g.shadowColor = '#ff7ab8';
+          g.shadowBlur = 12;
+          g.strokeStyle = `rgba(255, 150, 205, ${0.5 * Math.max(busy, this.inflow)})`;
+          g.lineWidth = 3;
+          g.beginPath();
+          g.roundRect(nx - 6, top, 12, bot - top, 5);
+          g.stroke();
+          g.restore();
+        }
         const flow = g.createLinearGradient(0, bot, 0, top);
         flow.addColorStop(0, '#ffe8a3');
         flow.addColorStop(1, la);
         g.fillStyle = flow;
-        g.globalAlpha = 0.55 + 0.35 * Math.min(1, this.surge + (this.drops.length ? 0.6 : 0));
-        g.fillRect(nx - 2.5, top, 5, bot - top);
+        g.globalAlpha = 0.5 + 0.4 * Math.min(1, this.surge + busy * 0.8);
+        g.fillRect(nx - 3, top, 6, bot - top);
         // 上っていく筋（ゆっくり流れる）
         g.globalAlpha = 0.5;
         g.fillStyle = '#fff6fb';
@@ -177,20 +208,33 @@ export class DensityGauge {
           g.fillRect(nx - 1, yy - 2, 2, 3);
         }
         g.globalAlpha = 1;
-        g.strokeStyle = 'rgba(255, 190, 225, 0.6)';
+        g.strokeStyle = 'rgba(255, 190, 225, 0.7)';
         g.lineWidth = 1.2;
         g.beginPath();
-        g.roundRect(nx - 5, top, 10, bot - top, 4);
+        g.roundRect(nx - 6, top, 12, bot - top, 5);
         g.stroke();
-        // 宝石から上ってくる雫
+        // 首のつけ根（管の底）の金の輪
+        g.fillStyle = '#e8b85a';
+        g.beginPath();
+        g.roundRect(nx - 8, top - 1, 16, 5, 2.5);
+        g.fill();
+        // 宝石から上ってくる光のかたまり（尾を引く）
         for (const d of this.drops) {
           if (d.t < 0) continue;
-          const k = d.t / d.life;
-          g.fillStyle = '#fff0f7';
+          const k = Math.min(1, d.t / d.life);
+          const e = k * k * (3 - 2 * k);
+          const yy = bot - (bot - top + 8) * e;
+          g.save();
           g.shadowColor = '#ff4fa3';
-          g.shadowBlur = 6;
-          heart(g, nx, bot - (bot - top + 10) * k, 3.2);
-          g.shadowBlur = 0;
+          g.shadowBlur = 12;
+          for (let i = 3; i >= 0; i--) {   // 尾
+            g.globalAlpha = i ? 0.35 / i : 1;
+            g.fillStyle = i ? '#ffb0d6' : '#fff6fb';
+            g.beginPath();
+            g.ellipse(nx, yy + i * d.s * 0.9, d.s * 0.62 * (1 - i * 0.15), d.s * (1.15 - i * 0.1), 0, 0, Math.PI * 2);
+            g.fill();
+          }
+          g.restore();
         }
       }
     }
@@ -261,6 +305,16 @@ export class DensityGauge {
         g.fillRect(inner.x, inner.y + inner.h * (1 - top), inner.w, inner.h * (top - f0));
         g.globalAlpha = 1;
       }
+    }
+    // 届いた瞬間：管の底から、光が流れこむ
+    if (this.inflow > 0.01) {
+      const u = 1 - this.inflow;
+      const gi = g.createRadialGradient(inner.x + inner.w / 2, inner.y + inner.h, 1, inner.x + inner.w / 2, inner.y + inner.h, inner.h * (0.25 + 0.5 * u));
+      gi.addColorStop(0, `rgba(255, 255, 255, ${0.9 * this.inflow})`);
+      gi.addColorStop(0.5, `rgba(255, 200, 225, ${0.6 * this.inflow})`);
+      gi.addColorStop(1, 'rgba(255, 120, 190, 0)');
+      g.fillStyle = gi;
+      g.fillRect(inner.x, inner.y, inner.w, inner.h);
     }
     // ハートの泡
     g.fillStyle = '#fff3fa';

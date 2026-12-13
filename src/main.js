@@ -505,11 +505,12 @@ const npcView = new NpcBindView({
   loadPortrait: loadEnemyPortrait,
   getPoints: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm),   // 拘束と同じチャームポイント
   getCharmCfg: () => charmCfg,
-  fontFamily: B.ui.fontFamily
+  fontFamily: B.ui.fontFamily,
+  cfg: { breakHits: B.npcAbsorb?.breakHits ?? 3 }
 });
 function shownNpcBinds() {
   if (titleActive) return [];
-  return combat.adventurers().filter((a) => a.adv.binders.length && !(a.adv.down > 0) && exploration.map.isVisible(a.tx, a.ty));
+  return combat.adventurers().filter((a) => ((a.adv.binders.length && !(a.adv.down > 0)) || a.adv.absorb?.total > 0) && exploration.map.isVisible(a.tx, a.ty));   // 吸収のあいだも出す（2026-12-13）
 }
 // 捕まっている冒険者の頭の上（冒険者が吸われているように見せる。冒険者の向きには左右されない）
 function npcAnchor(a) {
@@ -1738,7 +1739,7 @@ function rebuildBaseKeepHero() {
 
 function openBaseDebug() {
   openBaseOverlay('debug', (done) => {
-    const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); else refreshBaseHero(); scheduleSave(save); } });
+    const editor = openTitleDebugPanel({ save, B, resistOffset: (a) => combat.eco.resistOffset(a), resistClamp: (v) => combat.eco.clampResistShown(v), onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); else refreshBaseHero(); scheduleSave(save); } });
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
@@ -2016,7 +2017,7 @@ function openMenu(tab = 'settings') {
       return res;
     },
     openDebugSettings: atBase() ? () => {
-      const editor = openTitleDebugPanel({ save, B, onClose: (ch) => { scheduleSave(save); editor.remove(); if (ch?.companions && exploration.base) rebuildBaseKeepHero(); } });
+      const editor = openTitleDebugPanel({ save, B, resistOffset: (a) => combat.eco.resistOffset(a), resistClamp: (v) => combat.eco.clampResistShown(v), onClose: (ch) => { scheduleSave(save); editor.remove(); if (ch?.companions && exploration.base) rebuildBaseKeepHero(); } });
       Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
       document.body.append(editor);
     } : null,
@@ -2612,7 +2613,7 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
-  aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), (u) => combat.bodyTagOf?.(u), (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
+  aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), null /* 胸・尻の大きさの札は出さない（2026-12-13） */,(u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
   aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
@@ -2704,8 +2705,8 @@ function render() {
   const gaugeY = 236 + (crestY - B.corruptionUi.y);
   // 2026-12-12：経験値の濃さの管の下に、レベルの宝石。細い首でつながっていて、濃くなるたびに宝石から管へ供給される（ui/levelHud.js・ui/densityGauge.js）
   const LV = { r: 23, cx: 50 };
-  const tubeH = 94;
-  const gemY = gaugeY + tubeH + 6 + LV.r + 8;
+  const tubeH = 88;
+  const gemY = gaugeY + tubeH + 20 + LV.r + 8;   // 2026-12-13：首が見えるように、間をあける（管を少し短く）
   levelHud.place(LV.cx, gemY, LV.r, true);
   const drawDensityAndLevel = () => withHudScale(gHires, hudK, 16, gaugeY, () => {
     densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
@@ -2719,7 +2720,7 @@ function render() {
   if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
     const sy = gemY + LV.r + 16;   // レベルの宝石の下
     const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
-      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul(), atkMul: combat.eco.attackMul(), time: clock.time, resistOf: (a) => combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
+      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul() * statSqueeze.heldAtkFactor(), atkMul: Math.min(1, combat.eco.attackMul() * statSqueeze.heldAtkFactor()), time: clock.time, resistOf: (a) => statSqueeze.heldValue(`resist.${a}`) ?? combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
     }));
     const tx = (x) => 16 + (x - 16) * hudK;
     const ty = (y) => gaugeY + (y - gaugeY) * hudK;

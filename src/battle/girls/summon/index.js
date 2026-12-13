@@ -90,17 +90,19 @@ export function doppyun(c, e) {
   const tl = SUMMON_TABLE[e.speciesId]?.tail ?? null;
   const items = [];
   for (const a of Object.keys(c.p.resistances)) {
-    const before = c.p.resistances[a] ?? 0;
-    const amt = Math.min(per, before - floor);
+    const raw = c.p.resistances[a] ?? 0;
+    const amt = Math.min(per, raw - floor);
     if (amt <= 0) continue;
+    const shown = (x) => c.eco?.resistanceOf?.(x) ?? c.p.resistances[x] ?? 0;   // 2026-12-13：HUD と同じ値で見せる
+    const before = shown(a);
     c.harvestTake(e, 'resist', a, amt, { quiet: true, delay: 0.2, fx: false });
-    items.push({ attr: a, before, after: c.p.resistances[a] ?? 0 });
+    items.push({ attr: a, before, after: shown(a), taken: raw - (c.p.resistances[a] ?? 0) });
   }
-  const total = items.reduce((n, x) => n + (x.before - x.after), 0);
+  const total = items.reduce((n, x) => n + x.taken, 0);
   if (items.length) c.emit('statSqueeze', { kind: 'batch', items, part: tl ? 'tail' : ENEMIES_BY_ID[e.speciesId]?.attr ?? 'bust', tail: tl, by: e, pulses: 3 });
   // ウェブ：鍛えた能力も（攻撃力・会心率）
   const extra = [];
-  if ((K.doppyunAtk ?? 0) > 0 && c.harvestHave?.('atk') > 0) { c.harvestTake(e, 'atk', null, K.doppyunAtk, { quiet: true, delay: 2.4 }); extra.push('攻撃力'); }
+  if ((K.doppyunAtk ?? 0) > 0 && c.harvestHave?.('atk') > 0) { c.harvestTake(e, 'atk', null, K.doppyunAtk, { quiet: true, delay: 2.4, fixed: true }); extra.push('攻撃力'); }
   if ((K.doppyunCrit ?? 0) > 0 && c.harvestHave?.('critRate') > 0) { c.harvestTake(e, 'critRate', null, K.doppyunCrit, { quiet: true, delay: 2.6, fx: false }); extra.push('会心率'); }
   if (total || extra.length) {
     c.emit('log', 'girlNote', { text: `まとめてどっぴゅん♡：${e.name}に、耐性をまとめて搾られた（ぜんぶで -${Math.round(total)}${extra.length ? `・${extra.join('・')}も` : ''}。戻らない）` });

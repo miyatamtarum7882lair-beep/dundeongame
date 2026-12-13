@@ -1466,7 +1466,8 @@ export const enemyMethods = {
           this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22, ...this.debuffAnchor() });
           if (st.mult?.attack < 1 && e?.kind === 'enemy') {   // 攻撃力を下げる状態（脱力）：攻撃力のゲージを搾り取る演出（2026-12-12。ui/statSqueezeFx.js）
             const part = SKILL_DEFS[skillId]?.attr && SKILL_DEFS[skillId].attr !== 'all' ? SKILL_DEFS[skillId].attr : ENEMIES_BY_ID[e.speciesId]?.attr;
-            this.emit('statSqueeze', { kind: 'atk', part, before: 1, after: st.mult.attack, by: e });
+            const tier = st.mult.attack <= 0.6 ? 'big' : st.mult.attack <= 0.8 ? 'mid' : 'small';   // 下がり方で、大・中・小（2026-12-13）
+            this.emit('statSqueeze', { kind: 'atk', part, before: 1, after: st.mult.attack, by: e, tier });
           }
           // 行動を失う状態：拘束中・絶頂中に付いた分は、解放後のターンへ持ち越さない
           if (ev.stun && !this.bound && !this.climax.isClimax()) this.stunTurns += ev.stun;

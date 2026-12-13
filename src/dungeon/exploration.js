@@ -2828,10 +2828,7 @@ export class Exploration extends Emitter {
       const st = a.adv;
       if (st.lewdAlly) { c.lewdAllyTurn(a, skip); continue; }   // エロ味方（2026-12-10。combatLewdAlly.js）：そばで誘惑する（助けない）
       if (st.companion) { c.companionTurn(a, skip); continue; }   // 仲間（2026-12-03。combatCompanion.js）：ついて歩き、加護・魔法
-      if (st.absorb) {   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：その子を叩けば止まる
-        c.npcAbsorbTurn(a);
-        continue;
-      }
+      if (st.absorb) continue;   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：2026-12-13 からリアルタイムで進む（adventurerUpdate → npcAbsorbTick）
       if (st.down > 0) {
         st.down -= 1;
         if (st.down <= 0) this.finishAdventurer(a);

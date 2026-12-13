@@ -10,6 +10,20 @@ const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 const stepF = (base, step = 0) => base * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, Math.round(step)))] / 12);
 
 export const UI_SYNTH = {
+  /** 拘束が始まった（2026-12-13）：「ガチャ」――錠が下りる金具の音。低い「ガ」と、明るい「チャ」の掛け金。最後に小さなハートの鈴 */
+  bindLock(rig) {
+    const k = clamp01(rig.params?.k ?? 0.7);
+    // ガ：金具がぶつかる、鈍い音
+    noise(rig, { filter: 'bandpass', f0: 1100, f1: 600, q: 1.4, dur: 0.06, gain: 0.2 + 0.08 * k, attack: 0.001 });
+    tone(rig, { type: 'square', f0: 190, f1: 120, dur: 0.07, gain: 0.06, attack: 0.001 });
+    tone(rig, { type: 'sine', f0: 110, f1: 70, dur: 0.1, gain: 0.12, attack: 0.002 });
+    // チャ：掛け金が噛み合う、明るい音と金属の響き
+    noise(rig, { filter: 'highpass', f0: 3800, f1: 5200, start: 0.075, dur: 0.035, gain: 0.16 + 0.06 * k, attack: 0.001 });
+    noise(rig, { filter: 'bandpass', f0: 2600, q: 5, start: 0.075, dur: 0.1, gain: 0.1, attack: 0.001 });
+    tone(rig, { type: 'triangle', f0: 2217, f1: 2190, start: 0.08, dur: 0.26, gain: 0.045, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 3135, f1: 3100, start: 0.08, dur: 0.18, gain: 0.025, attack: 0.002 });
+    chime(rig, { f: 1319, start: 0.16, dur: 0.4, gain: 0.025 });
+  },
   /** 閉じる：heartPop の逆（下がる、やわらかい 2 音） */
   uiClose(rig) {
     tone(rig, { f0: 1400, f1: 900, dur: 0.07, gain: 0.1, attack: 0.003 });

@@ -2,10 +2,12 @@
 // 攻撃準備（2026-12-08）：左クリックの長押し、またはスキルを押したときに入る。
 //   ・時間を止め（clock の 'aim'）、演出・吹き出し・投げキッス・キスマーク・名札などは薄く重ねる（dimPass）
 //   ・マウスの向き（8 方向）に、当たるマス・当たる子・行き先を、はっきり塗る。ふつうの攻撃なら、ほかの向きで届くマスも薄く
-//   ・見えている子みんなの足もとに輪と、重ならない名札（だれがどこにいるか）
+//   ・見えている子みんなの足もとに輪と、重ならない名札（だれがどこにいるか。高台の上・下で触れ合えない子は ▲▼）
+//   ・段差（2026-12-13）：主人公より高い床・低い床・階段を塗り分ける。上の帯（説明）は出さない
 //   ・長押しで入った：離すと、その向きへ攻撃（主人公の上で離すと、取り消し）
 //   ・スキルで入った：クリック（またはフリック・同じキー）で発動。右クリック・Esc で取り消し
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { hasLevels, stairAt, standTop, standLow, reachOk } from '../dungeon/levels.js';
 
 const DIRS8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];   // 右から時計回り（画面の角度の順）
 
@@ -128,9 +130,10 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const t = clock.realTime ?? (globalThis.performance?.now?.() ?? 0) / 1000;
     // 床を少し暗く（女の子の絵は、上の層の印で見える）
     g.save();
-    g.fillStyle = 'rgba(8, 0, 18, 0.28)';
+    g.fillStyle = 'rgba(8, 0, 18, 0.18)';
     g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
     g.restore();
+    drawLevels(g);
     // ふつうの攻撃：ほかの向きで届くマスを、薄く
     if (!st.skillId) {
       const all = [];
@@ -169,7 +172,8 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
       const c = u.kind === 'enemy' ? (hit ? '#ff2d6f' : '#ff9bd0') : u.kind === 'ally' ? '#7dffb0' : u.kind === 'adventurer' ? '#ffe066' : '#bfe6ff';
       ring(g, f.x, f.y, sc, c, hit ? 4 : 2.5, hit ? 0.5 + 0.3 * Math.sin(t * 6) : 0);
       const name = u.kind === 'enemy' ? `${u.name ?? ''} Lv${u.fakeLevel ?? u.level ?? ''}` : (u.name ?? '');
-      const info = u.kind === 'enemy' ? chipInfo(u) : '';
+      const lvl = levelNote(u);
+      const info = [u.kind === 'enemy' ? chipInfo(u) : '', lvl].filter(Boolean).join('　');
       chips.push({ u, x: f.x, y: f.y - B.tile.spriteH * 0.92 * sc, name, info, c, hit, hp: u.kind === 'enemy' && u.maxHp ? u.hp / u.maxHp : null });
     }
     chips.sort((a, b) => b.y - a.y);
@@ -222,33 +226,57 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
       }
     }
     g.restore();
-    // 上の帯：何をしているか・どうすれば撃てるか
-    const title = s ? `${s.icon} ${s.name}` : '⚔ 攻撃準備';
-    const how = s ? 'クリックで発動（向きはマウス）・同じキーでも発動・右クリック / Esc で取り消し' : '離すと、その向きへ攻撃・主人公の上で離すと取り消し';
+    // 2026-12-13：上の帯（何をしているか・操作の説明）は出さない。取り消し・届かない などの知らせだけ、主人公の足もとに小さく
     const now = globalThis.performance?.now?.() ?? Date.now();
-    const sub = st.msg && now < st.msgUntil ? st.msg : pv?.why ? `✕ ${pv.why}` : pv ? (pv.self ? '自分にかかる' : pv.all ? `見えている子すべて（${pv.targets.length} 人）` : pv.targets.length ? `当たる子：${pv.targets.length} 人` : '空振り（誰もいない）') : '向きを選んで（マウスを主人公のまわりへ）';
-    g.save();
-    const W = B.render.logicalWidth;
-    const bw = 560;
-    const bx = W / 2 - bw / 2;
-    const by = 118;
-    g.fillStyle = 'rgba(20, 6, 26, 0.88)';
-    g.beginPath(); g.roundRect(bx, by, bw, 64, 12); g.fill();
-    g.strokeStyle = col;
-    g.lineWidth = 2;
-    g.stroke();
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = col;
-    g.font = `bold 20px ${B.ui.fontFamily}`;
-    g.fillText(`${title}　―　時間が止まっている`, W / 2, by + 18);
-    g.fillStyle = pv?.why || (st.msg && now < st.msgUntil) ? '#ffb3c8' : '#ffffff';
-    g.font = `bold 13px ${B.ui.fontFamily}`;
-    g.fillText(sub, W / 2, by + 39);
-    g.fillStyle = 'rgba(255, 255, 255, 0.7)';
-    g.font = `12px ${B.ui.fontFamily}`;
-    g.fillText(how, W / 2, by + 55);
-    g.restore();
+    if (st.msg && now < st.msgUntil) {
+      g.save();
+      g.font = `bold 13px ${B.ui.fontFamily}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const w = g.measureText(st.msg).width + 16;
+      const y = hs.y + 30 * sc0;
+      g.fillStyle = 'rgba(20, 6, 26, 0.85)';
+      g.beginPath(); g.roundRect(hs.x - w / 2, y - 11, w, 22, 8); g.fill();
+      g.fillStyle = '#ffb3c8';
+      g.fillText(st.msg, hs.x, y);
+      g.restore();
+    }
+  }
+
+  // ---- 段差（2026-12-13）：攻撃準備のあいだ、主人公から見た高さを床に塗る ----
+  //   高い床：あたたかい色（段の数だけ濃く）・低い床：青・階段と梯子：白い枠。主人公と同じ高さは塗らない
+  const LV = { up: '#ffc46b', down: '#6f9dff', stair: '#ffffff' };
+  function heroLevels() {
+    const h = exploration.hero;
+    const m = exploration.map;
+    return { lo: standLow(m, h.tx, h.ty), hi: standTop(m, h.tx, h.ty) };
+  }
+  function drawLevels(g) {
+    const m = exploration.map;
+    if (!hasLevels(m)) return;
+    const h = exploration.hero;
+    const me = heroLevels();
+    const R = 11;
+    const tiles = [];
+    for (let y = h.ty - R; y <= h.ty + R; y++) {
+      for (let x = h.tx - R; x <= h.tx + R; x++) {
+        if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.isWalkable(x, y) || !m.isVisible(x, y)) continue;
+        const st = stairAt(m, x, y);
+        if (st) { tiles.push({ tx: x, ty: y, color: LV.stair, a: 0.1, la: 0.85, w: 2 }); continue; }
+        const lo = standLow(m, x, y);
+        const hi = standTop(m, x, y);
+        if (lo > me.hi) tiles.push({ tx: x, ty: y, color: LV.up, a: Math.min(0.32, 0.14 * (lo - me.hi) + 0.1), la: 0.55, w: 1.5 });
+        else if (hi < me.lo) tiles.push({ tx: x, ty: y, color: LV.down, a: Math.min(0.32, 0.14 * (me.lo - hi) + 0.1), la: 0.5, w: 1.5 });
+      }
+    }
+    effects.drawTiles(g, tiles, { inset: 2 });
+  }
+  /** 名札に添える高さ：主人公と触れ合えない（高台の上・下）なら ▲ 上の段／▼ 下の段 */
+  function levelNote(u) {
+    const m = exploration.map;
+    const h = exploration.hero;
+    if (!hasLevels(m) || reachOk(m, h.tx, h.ty, u.tx, u.ty)) return '';
+    return standLow(m, u.tx, u.ty) > standTop(m, h.tx, h.ty) ? '▲ 上の段' : '▼ 下の段';
   }
 
   /** 主人公の足もとから、向きの矢印 */
@@ -279,13 +307,15 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     g.restore();
   }
 
-  /** 攻撃準備の名札の 2 行目：あと何発で倒れるか・拳で触れてしまう確率 */
+  /** 攻撃準備の名札の 2 行目（2026-12-13：ふだんの画面から移した）：予想ダメージ（ふつうの攻撃）・あと何発・さわり率（拳） */
   function chipInfo(u) {
     const parts = [];
+    const pv = st.skillId ? null : combat.damagePreview?.(u);
+    if (pv) parts.push(`⚔ ${pv.min}〜${pv.max}${pv.kill ? ' 撃破' : ''}`);
     const hits = combat.hitsToKill?.(u);
-    if (hits > 0) parts.push(`あと${hits}発`);
+    if (hits > 0 && !pv?.kill) parts.push(`あと${hits}発`);
     const touch = combat.touchRateFor?.(u);
-    if (touch != null) parts.push(`さわり${Math.round(touch * 100)}%`);
+    if (touch != null) parts.push(`♡ さわり${Math.round(touch * 100)}%`);
     return parts.join('・');
   }
 

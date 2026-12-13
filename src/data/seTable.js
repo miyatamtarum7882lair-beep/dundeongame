@@ -132,6 +132,7 @@ export const SE_TABLE = {
   warning: { synth: 'warning', gain: 0.65, spatial: true },
   skillFlash: { synth: 'skillFlash', gain: 0.6, spatial: true },
   bind: { synth: 'bind', gain: 0.8, spatial: true },
+  bindLock: { synth: 'bindLock', gain: 0.95, spatial: true },   // 拘束が始まった：ガチャ（2026-12-13。core/uiSynth.js）
   unite: { synth: 'unite', gain: 0.8, spatial: true },
   vacuumKiss: { synth: 'vacuumKiss', gain: 0.9, spatial: true },
   levelDrainKiss: { synth: 'levelDrainKiss', gain: 0.9, spatial: true },

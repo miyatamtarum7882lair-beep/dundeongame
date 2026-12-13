@@ -101,7 +101,8 @@ export class NpcBindView {
     if (!this.fades.size) return;
     const list = [...this.fades].sort((a, b) => (this.gazeSecs.get(a[0]) ?? 0) - (this.gazeSecs.get(b[0]) ?? 0));
     for (const [adv, fade] of list) {
-      const binders = [...(adv.adv?.binders ?? [])].sort((a, b) => (a.tx - b.tx) || (a.ty - b.ty));
+      const absorbBy = adv.adv?.absorb?.by;   // 吸収のあいだ（2026-12-13）：吸収している子だけ
+      const binders = absorbBy ? [absorbBy] : [...(adv.adv?.binders ?? [])].sort((a, b) => (a.tx - b.tx) || (a.ty - b.ty));
       if (!binders.length) continue;
       const at = anchorOf(adv);
       if (!at) continue;
@@ -120,7 +121,7 @@ export class NpcBindView {
         this.drawOne(g, adv, u, fade, zoom, themeOf);
         g.restore();
       });
-      this.drawInfo(g, adv, adv.adv.binders[0].npcAttr ?? 'bust', fade, zoom, levelOf(adv), n, half);
+      this.drawInfo(g, adv, binders[0].npcAttr ?? 'bust', fade, zoom, levelOf(adv), n);
       g.restore();
       this.hits.push({ adv, x: at.x, y, r: Math.max(S / 2 + 6, half) * sc * zoom });
     }
@@ -130,7 +131,7 @@ export class NpcBindView {
   drawOne(g, adv, u, fade, Z, themeOf) {
     const st = adv.adv;
     const t = this.time;
-    const prog = 1 - st.vigor;               // 0〜1：吸われた割合（激しさ）
+    const prog = st.absorb ? 1 : 1 - st.vigor;   // 0〜1：吸われた割合（激しさ）。吸収のあいだは、いちばん激しく
     const th = themeOf(u);
     const attr = u.npcAttr ?? 'bust';
     const rate = 3 + 7 * prog;               // 脈：吸われるほど速く・大きく
@@ -177,6 +178,7 @@ export class NpcBindView {
   // 冒険者の名前・残りの精のゲージ・レベル（並んだチャームポイントの上下。透かさない）
   drawInfo(g, adv, attr, fade, Z, level, count) {
     const st = adv.adv;
+    if (st.absorb) { this.drawAbsorbInfo(g, adv, fade, Z); return; }
     const prog = 1 - st.vigor;
     g.save();
     g.globalAlpha = fade;
@@ -213,6 +215,44 @@ export class NpcBindView {
       g.strokeText('見入っている……♡（吸われるのが速くなる）', 0, by + bh + 26 * Math.sqrt(Z));
       g.fillText('見入っている……♡（吸われるのが速くなる）', 0, by + bh + 26 * Math.sqrt(Z));
     }
+    g.restore();
+  }
+
+  /** 吸収のあいだ（2026-12-13）：まるごと吸収されていく。進みのゲージ（赤くなっていく）・残りの秒（叩く回数は、冒険者の足もとの札） */
+  drawAbsorbInfo(g, adv, fade, Z) {
+    const ab = adv.adv.absorb;
+    const k = Math.min(1, ab.sec / Math.max(0.01, ab.total));
+    const left = Math.max(0, Math.ceil(ab.total - ab.sec));
+    const beat = 0.5 + 0.5 * Math.sin(this.time * (5 + 8 * k));
+    g.save();
+    g.globalAlpha = fade;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+    g.font = `900 ${Math.round(12 * Math.sqrt(Z))}px ${this.font}`;
+    const label = `♡ ${adv.name}が、まるごと吸収されていく…… ♡`;
+    const top = -(S / 2) * Z - 9;
+    g.strokeText(label, 0, top);
+    g.fillStyle = beat > 0.5 ? '#ff2d6a' : '#ff9fd0';
+    g.fillText(label, 0, top);
+    const bw = 96 * Z;
+    const bh = 7 * Math.sqrt(Z);
+    const bx = -bw / 2;
+    const by0 = (S / 2) * Z + 4;
+    g.fillStyle = 'rgba(30, 10, 40, 0.8)';
+    g.fillRect(bx - 1, by0 - 1, bw + 2, bh + 2);
+    const grad = g.createLinearGradient(bx, 0, bx + bw, 0);
+    grad.addColorStop(0, '#c45cff');
+    grad.addColorStop(1, '#ff2d6a');
+    g.fillStyle = grad;
+    g.fillRect(bx, by0, bw * k, bh);
+    g.font = `bold ${Math.round(11 * Math.sqrt(Z))}px ${this.font}`;
+    const info = `吸収 ${Math.round(k * 100)}%　あと約 ${left} 秒`;
+    g.strokeText(info, 0, by0 + bh + 10 * Math.sqrt(Z));
+    g.fillStyle = left <= 3 ? '#ff2d6a' : '#ffd6ec';
+    g.fillText(info, 0, by0 + bh + 10 * Math.sqrt(Z));
     g.restore();
   }
 }

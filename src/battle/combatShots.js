@@ -80,13 +80,17 @@ export const shotMethods = {
       else if (near && !calm && !held) this.shotHit(owner, s.sp, s);
       else this.shotMiss(s, { calm: near && calm, held });
     }
-    if (!hero || this.bound || this.solo || this.defeated || this.choice || this.sandwich || this.climax.isClimax() || this.climax.isAfterglow?.()) return;
+    if (!hero || this.bound || this.solo || this.defeated || this.choice || this.sandwich || this.climax.isClimax() || this.climax.isAfterglow?.()) { this.shotHeldAt = this.shotClock; return; }
+    // 2026-12-13：拘束・シーン・選択肢・絶頂 などが終わってから、firstAimSec 秒は構えない（すぐ撃たれない）
+    const firstAim = this.B.shots?.firstAimSec ?? 0;
+    const settled = this.shotClock - (this.shotHeldAt ?? -1e9) >= firstAim;
     // 撃てる子を集める（何人いるかで、間隔を空ける）
     const active = [];
     for (const e of this.exp.units) {
       const D = e.kind === 'enemy' && e.hp > 0 ? SHOTS[e.speciesId] : null;
       if (!D || e.bonding || e.dormant || e.seated || e.caged || this.huntQuiet?.(e)) continue;
-      if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; continue; }   // 高台の狙撃：遠くまで届く
+      if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; e.shotSeen = 0; continue; }   // 高台の狙撃：遠くまで届く
+      e.shotSeen = (e.shotSeen ?? 0) + dt;   // 2026-12-13：射程に入ってからの秒
       active.push([e, D]);
     }
     // 2026-11-29：撃つ子が何人もいると、ひとりひとりの間隔が少し長くなり、だれかが構えてから gapSec は、ほかの子は構えない（挟み撃ちの構えは別）
@@ -104,6 +108,7 @@ export const shotMethods = {
         this.shotLaunch(e, D, W);
         continue;
       }
+      if (!settled || e.shotSeen < firstAim) continue;   // 2026-12-13：射程に入って firstAimSec 秒たつまでは、構えない
       e.shotTimer = (e.shotTimer ?? Math.random() * D.everySec) + dt;
       if (e.shotTimer < D.everySec * W.every * floorMul * crowdMul) continue;   // 特別な階「投げキッスの雨」は、短い間隔
       if (gap && this.shotClock - (this.shotLastAimAt ?? -1e9) < gap) continue;   // ほかの子が構えたばかり：待つ（時計は、そのまま）

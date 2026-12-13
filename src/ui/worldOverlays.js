@@ -1745,7 +1745,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
 
   /**
    * 吸収（2026-12-02。battle/combatNpcAbsorb.js）：倒れた冒険者から、吸収している子へ、うずを巻いて吸い込まれていく光。
-   *   その子の足もとに赤い渦・冒険者の上に「吸収」のゲージ（残りターン）と、止めるのに要る回数
+   *   その子の足もとに赤い渦・冒険者から吸い込まれていく光（ゲージは ui/npcBindView.js）
    */
   function drawNpcAbsorbs(g) {
     const T = B.tile.size;
@@ -1755,7 +1755,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       if (a.kind !== 'adventurer' || !ab || !exploration.map.isVisible(a.tx, a.ty)) continue;
       const e = ab.by;
       if (!e || !exploration.units.includes(e)) continue;
-      const k = 1 - ab.left / Math.max(1, ab.total);
+      const k = Math.max(0, Math.min(1, (ab.sec ?? 0) / Math.max(0.01, ab.total ?? 1)));   // 2026-12-13：秒で進む
       const rp = a.renderTile ? a.renderTile(1) : { x: a.tx, y: a.ty };
       const erp = e.renderTile ? e.renderTile(1) : { x: e.tx, y: e.ty };
       const af = battleFx.toScreen(...liftXY(rp.x, rp.y, rp.x * T + T / 2, rp.y * T + T - 10));
@@ -1808,30 +1808,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.ellipse(af.x, af.y, 30 * (1 - 0.5 * k), 11 * (1 - 0.5 * k), 0, 0, Math.PI * 2);
       g.stroke();
       g.setLineDash([]);
-      // ゲージ：吸収の進み（冒険者の上）
-      const w = 84;
-      const x = ac.x - w / 2;
-      const y = ac.y - 86;
-      g.fillStyle = 'rgba(30, 0, 14, 0.85)';
-      g.beginPath();
-      g.roundRect(x - 3, y - 3, w + 6, 11, 5);
-      g.fill();
-      const grad = g.createLinearGradient(x, 0, x + w, 0);
-      grad.addColorStop(0, '#ff9fd0');
-      grad.addColorStop(1, '#ff2d6a');
-      g.fillStyle = grad;
-      g.beginPath();
-      g.roundRect(x, y, Math.max(4, w * k), 5, 3);
-      g.fill();
-      g.font = `bold 13px ${B.ui.fontFamily}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'bottom';
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(30, 0, 14, 0.9)';
-      const label = `吸収 ${ab.total - ab.left}/${ab.total}`;
-      g.strokeText(label, ac.x, y - 4);
-      g.fillStyle = ab.left <= 3 ? '#ff6a8f' : '#ffd6ec';
-      g.fillText(label, ac.x, y - 4);
+      // 進みのゲージ・残りの秒・叩く回数は、頭上の表示（ui/npcBindView.js）へ（2026-12-13。ここで重ねて出さない）
       g.restore();
     }
   }

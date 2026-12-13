@@ -166,7 +166,8 @@ export const weaknessMethods = {
   //   tail（2026-12-12）：しっぽで吸う型（heart・devil・cat・wolf・maw）。省くと、その子の表の tail（召喚の子。data/summonGirls.js）。null ならしっぽを使わない
   //   fx（2026-12-12）：false なら、搾る演出・数字を出さない（まとめてどっぴゅん♡など、呼んだ側がまとめて見せる）。台帳と音はそのまま
   //   atkBefore・atkAfter：攻撃力（鍛錬）を吸われたときの、攻撃力の倍率の前後（攻撃力のゲージを搾る演出）
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, atkBefore = null, atkAfter = null } = {}) {
+  //   tier（2026-12-13）：搾り取りの大・中・小（'small'・'mid'・'big'）。shownBefore：奪われる前の、HUD に出ていた耐性
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, atkBefore = null, atkAfter = null, tier = null, shownBefore = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
@@ -177,11 +178,13 @@ export const weaknessMethods = {
     if (!fx) { /* 呼んだ側がまとめて見せる */ }
     else if (kind === 'atk' && atkBefore > 0 && by && by.kind === 'enemy') {
       const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
-      this.emit('statSqueeze', { kind: 'atk', part: tl ? 'tail' : this.attrOf?.(by.speciesId) ?? 'bust', tail: tl, before: 1, after: Math.max(0.05, atkAfter / atkBefore), by });
+      this.emit('statSqueeze', { kind: 'atk', part: tl ? 'tail' : this.attrOf?.(by.speciesId) ?? 'bust', tail: tl, before: 1, after: Math.max(0.05, atkAfter / atkBefore), by, tier });
     } else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
-      const after = this.p.resistances?.[attr] ?? 0;
+      // 2026-12-13：HUD と同じ値（防具・技能・階の分も入れた耐性）で見せる（前は、もとの耐性だけを見せていて、HUD と数字がずれていた）
+      const after = this.eco?.resistanceOf?.(attr) ?? this.p.resistances?.[attr] ?? 0;
+      const before = shownBefore ?? Math.min(this.B.resist?.cap ?? 100, after + amount);
       const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
-      this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before: after + amount, after, by });
+      this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before, after, by, tier });
     } else {
       this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
       this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });

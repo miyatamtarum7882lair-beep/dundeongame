@@ -162,6 +162,7 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   const t = setup();
   const ev = [];
   t.c.on('statSqueeze', (x) => ev.push(x));
+  t.c.squeezeTier = () => ({ id: 'mid', mul: 1, pulses: 3 });   // 2026-12-13：大・中・小のくじは「中」に（量を確かめる）
   t.p.resistances.mouth = 2;
   t.p.resistances.bust = 20;
   const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'tongueFiend' });
@@ -172,6 +173,11 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   t.p.resistances.mouth = B.resist.floor;
   K.tongueFiend.skillHit.call(t.c, u, { skillId: 'tfLick' });
   assert.equal(t.p.resistances.bust, 20 - 8, '口が下限なら、次のチャームポイント（胸）');
+  // 大：ふつうの 1.8 倍（8 × 1.8 ≒ 14）。演出にも「大」を渡す
+  t.c.squeezeTier = () => ({ id: 'big', mul: 1.8, pulses: 5 });
+  K.tongueFiend.skillHit.call(t.c, u, { skillId: 'tfLick' });
+  assert.equal(t.p.resistances.bust, 20 - 8 - 14, '大は、たっぷり搾る');
+  assert.equal(ev.at(-1).tier, 'big', '演出も「大」');
   const g = t.c.summonSpawn(t.hero.tx - 1, t.hero.ty, { id: 'goldEmpress' });
   if (g) {
     K.goldEmpress.skillHit.call(t.c, g, { skillId: 'geFur' });

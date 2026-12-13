@@ -63,7 +63,7 @@ function section(parent, title) {
 }
 
 /** デバッグの立て札（拠点・タイトル・メニューから）。onClose(changed)：changed.companions は、仲間を連れ戻したか */
-export function openTitleDebugPanel({ save, B, onClose }) {
+export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, resistClamp = null }) {
   const p = save.persistent;
   const options = (p.debugSettings ??= {});
   const changed = { companions: false };
@@ -109,10 +109,16 @@ export function openTitleDebugPanel({ save, B, onClose }) {
     addRow(trSec, `　${STAT_LABEL[key]}（段）`, num, button('+1', bump(1)), button('+10', bump(10)), show);
   }
   p.resistances ??= {};
+  // 2026-12-13：左の耐性の表示（装備・技能・レリック・拠点の強化を足した値）で見せて、その値になるように素の値を書く（前は素の値で、表示とずれていた）
   for (const a of TRAIN_PARTS) {
-    const num = numberControl(p.resistances[a] ?? 0, -100, 100, (v) => { p.resistances[a] = clampResist(v); }, '90px');
-    const set = (v) => () => { p.resistances[a] = clampResist(v); num.value = String(p.resistances[a]); };
-    addRow(trSec, `　${ATTRS[a]?.label ?? a}の耐性`, num, button('-100', set(-100)), button('0', set(0)), button('+100', set(100)));
+    const off = () => resistOffset?.(a) ?? 0;
+    const shown = () => (resistClamp ?? clampResist)((p.resistances[a] ?? 0) + off());
+    const write = (target) => { const t = clampResist(target); p.resistances[a] = Math.round(t - off()); };
+    const num = numberControl(shown(), -100, 100, (v) => { write(v); num.value = String(shown()); }, '90px');
+    const set = (v) => () => { write(v); num.value = String(shown()); };
+    const note = make('span', off() ? `（装備・技能などの ${off() > 0 ? '+' : '−'}${Math.abs(off())} 込み）` : '');
+    Object.assign(note.style, { color: '#c9a8c0', fontSize: '12px' });
+    addRow(trSec, `　${ATTRS[a]?.label ?? a}の耐性`, num, button('-100', set(-100)), button('0', set(0)), button('+100', set(100)), note);
   }
 
   // ---- 仲間：連れ戻し・穢れ ----

@@ -1237,7 +1237,7 @@ export class DungeonView {
     } else if (d.unit.kind === 'adventurer' && d.unit.adv?.absorb) {
       // 吸収されている冒険者（2026-12-02）：だんだん透けて、ゆらいでいく
       const ab = d.unit.adv.absorb;
-      const k = 1 - ab.left / Math.max(1, ab.total);
+      const k = Math.max(0, Math.min(1, (ab.sec ?? 0) / Math.max(0.01, ab.total ?? 1)));   // 2026-12-13：秒で進む
       g.save();
       g.globalAlpha = Math.max(0.2, 1 - 0.75 * k) * (0.85 + 0.15 * Math.sin(time * 9 + d.unit.id));
       v.draw(g);

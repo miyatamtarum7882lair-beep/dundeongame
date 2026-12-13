@@ -20,6 +20,14 @@ import { fxImg, drawFxBox } from './fxImages.js';
 const STOMP_PARTS = new Set(['foot', 'hip']);
 const STOMP_CHANCE = 0.5;
 const CRUSH = 0.2;   // 踏みつけで、ゲージがつぶれる割合
+// 2026-12-13：大・中・小（balance の squeezeTiers のくじ。戦闘が tier を渡す）。pulses：搾る回数・sz：噴き出しの大きさ
+const TIERS = {
+  small: { pulses: 2, sz: 0.7, what: 'ちょっとだけ、搾り取られる', last: 'ぴゅくっ♡', tag: '小', tagColor: '#9fd8ff' },
+  mid: { pulses: 3, sz: 1, what: '搾り取られる', last: 'どぴゅっ♡', tag: '中', tagColor: '#ffb0d8' },
+  big: { pulses: 5, sz: 1.35, what: 'たっぷり、搾り取られる……！', last: 'どぴゅるるるっ♡♡', tag: '大', tagColor: '#ff4f9a' }
+};
+const tierOf = (id) => TIERS[id] ?? TIERS.mid;
+const TIER_RANK = { small: 0, mid: 1, big: 2 };
 const modeFor = (part) => (STOMP_PARTS.has(part) && Math.random() < STOMP_CHANCE ? 'stomp' : 'pinch');
 
 // 2026-12-13：ゆっくりに（前は 1.5 秒ほどで終わって、何をされたのか分からなかった）
@@ -62,17 +70,19 @@ export class StatSqueezeFx {
   /**
    * kind：'resist'（attr・before・after）／'atk'（attr：搾る部位・before・after は倍率 0〜1）。by：その子（名前・色）
    */
-  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8', tail = null, items = null, pulses = 3 }) {
+  push({ kind, attr, part = attr, before, after, by = null, color = '#ff6fb8', tail = null, items = null, pulses = 3, tier = 'mid' }) {
     if (kind === 'batch') { this.pushBatch({ items, part, by, color, tail, pulses }); return; }
     const key = kind === 'atk' ? 'atk' : `resist.${attr}`;
     const same = [this.job, ...this.queue].find((j) => j && j.key === key && j.phase !== 'back');
-    if (same) {   // 同じ能力：まとめて、搾る回数を増やす
+    if (same) {   // 同じ能力：まとめて、搾る回数を増やす（大・中・小は、大きいほう）
       same.after = after;
       same.pulses = Math.min(MAX_PULSES, same.pulses + 1);
+      if ((TIER_RANK[tier] ?? 1) > (TIER_RANK[same.tier] ?? 1)) { same.tier = tier; same.sz = tierOf(tier).sz; }
       return;
     }
     const p = part === 'tail' && TAIL_LOOK[tail] ? 'tail' : ATTRS[part] ? part : 'bust';
-    this.queue.push({ key, kind, attr, part: p, mode: modeFor(p), tail: p === 'tail' ? tail : null, sucks: [], before, after, by, color, pulses: SINGLE_PULSES, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
+    const T = tierOf(tier);
+    this.queue.push({ key, kind, attr, part: p, mode: modeFor(p), tail: p === 'tail' ? tail : null, sucks: [], before, after, shown: before, by, color, pulses: T.pulses ?? SINGLE_PULSES, tier: TIERS[tier] ? tier : 'mid', sz: T.sz, t: 0, done: 0, inject: kind === 'resist' && before <= 0 });
     if (this.queue.length > 4) this.queue.shift();
   }
 
@@ -85,11 +95,30 @@ export class StatSqueezeFx {
     const gap = 10 * SCALE * 0.8 + 20;
     const mode = modeFor(p);
     const subs = list.map((it, i) => ({
-      key: `resist.${it.attr}`, kind: 'resist', attr: it.attr, part: p, before: it.before, after: it.after, pulses: n, done: 0, t: 0, sucks: [],
+      key: `resist.${it.attr}`, kind: 'resist', attr: it.attr, part: p, before: it.before, after: it.after, shown: it.before, pulses: n, sz: 1, done: 0, t: 0, sucks: [],
       inject: it.before <= 0, color, by, toCx: STAGE.x + 40 + (i - (list.length - 1) / 2) * gap, wMul: 0.8, quietText: true, mode
     }));
     this.queue.unshift({ key: 'batch', kind: 'batch', part: p, mode, tail: p === 'tail' ? tail : null, sucks: [], subs, by, color, pulses: n, t: 0, done: 0, inject: false });
     if (this.queue.length > 4) this.queue.pop();
+  }
+
+  /**
+   * 順番を待っている搾り取りの、搾られる前の値（2026-12-13）。HUD は、搾られるまで、この値のまま見せる
+   *   （前は、順番待ちのあいだに HUD の値が先に下がって、取り出したときに戻って見えた）
+   */
+  heldValue(key) {
+    for (const j of this.queue) {
+      if (j.key === key) return j.before;
+      const sub = j.subs?.find((x) => x.key === key);
+      if (sub) return sub.before;
+    }
+    return null;
+  }
+
+  /** 攻撃力の搾り取りが順番待ち：HUD の攻撃力に掛ける倍率（搾られる前に戻す）。無ければ 1 */
+  heldAtkFactor() {
+    const j = this.queue.find((x) => x.key === 'atk');
+    return j && j.after > 0 ? j.before / j.after : 1;
   }
 
   /** いま取り出しているゲージ（HUD の空き） */
@@ -99,7 +128,7 @@ export class StatSqueezeFx {
   }
 
   active() {
-    return Boolean(this.job || this.queue.length || this.drops.length || this.texts.length || this.jets.length || this.splats.length);
+    return Boolean(this.job || this.queue.length || this.drops.length || this.texts.length || this.jets.length || this.splats.length || this.glow);
   }
 
   update(dt) {
@@ -129,14 +158,14 @@ export class StatSqueezeFx {
     this.jets = this.jets.filter((q) => q.age < q.life);
     for (const q of this.splats) q.age += dt;
     this.splats = this.splats.filter((q) => q.age < q.life);
+    if (this.glow && (this.glow.age += dt) >= this.glow.life) this.glow = null;
     for (const t of this.texts) t.life -= dt;
     this.texts = this.texts.filter((t) => t.life > 0);
   }
 
   /** いまの、見た目の値（搾った回数に合わせて before → after） */
   valueOf(j) {
-    const k = j.pulses ? Math.min(1, j.done / j.pulses) : 1;
-    return j.before + (j.after - j.before) * k;
+    return j.shown ?? j.before;   // 2026-12-13：搾るたびに減らした値（onPulse）。回数が増えても、戻らない
   }
 
   onPulse(j) {
@@ -159,19 +188,27 @@ export class StatSqueezeFx {
     if (press) this.playSE(j.done === 1 ? press : spurt);
     const g = this.gaugeAt(j, 1);
     const tip = { x: g.cx, y: g.top };
-    const per = Math.abs(j.after - j.before) / j.pulses;
-    const amt = j.kind === 'atk' ? `${Math.round(per * 100)}%` : String(Math.max(1, Math.round(per)));
+    // 2026-12-13：1 回で減らす分 ＝ 残り ÷ 残りの回数（耐性は整数で。出した「−数」の合計が、減った量と合うように）
+    const prev = j.shown ?? j.before;
+    const left = Math.max(1, j.pulses - j.done + 1);
+    let next = j.done >= j.pulses ? j.after : prev + (j.after - prev) / left;
+    if (j.kind !== 'atk' && j.done < j.pulses) next = Math.round(next);
+    j.shown = next;
+    const step = Math.abs(prev - next);
+    const amt = j.kind === 'atk' ? `${Math.max(1, Math.round(step * 100))}%` : step >= 0.5 ? String(Math.round(step)) : '';
+    const minus = amt ? ` −${amt}` : '';
+    const T = tierOf(j.tier);
     if (j.inject) {
       // 0 以下：もう出ない。上から、桃色の弱さを注がれる
       for (let i = 0; i < 6; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 10, y: tip.y - 60 - Math.random() * 20, vx: (Math.random() - 0.5) * 20, vy: 120 + Math.random() * 80, g: 600, life: 0.45, r: 3 + Math.random() * 2, color: '#ff4f9a', heart: i % 3 === 0 });
-      if (!j.quietText) this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: `−${amt}`, color: '#ff6fa8', life: 1.3, max: 1.3 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 40, y: g.top + g.h * 0.6 + 22 * (this.texts.length % 3), text: amt ? `−${amt}` : '……', color: '#ff6fa8', life: 1.3, max: 1.3 });
       return;
     }
     // しっぽ：吸った色が、しっぽを伝って流れていく（しっぽが脈打つ）
     if (j.part === 'tail') {
       j.sucks.push({ age: 0 });
       const last = j.done >= j.pulses;
-      if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last ? 'じゅるるっ♡' : 'ちゅうっ♡'} −${amt}`, color: '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 18 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last ? 'じゅるるっ♡' : 'ちゅうっ♡'}${minus}`, color: '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 18 });
       this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.35, r: 26, color: '#ff9fd0' });
       for (let i = 0; i < 12; i++) this.drops.push({ x: tip.x + (Math.random() - 0.5) * 8, y: tip.y, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 60, g: -100, life: 0.3, r: 2 + Math.random() * 2, color: i % 2 ? '#ffffff' : '#9ff0e0', heart: i === 0 });
       return;
@@ -180,7 +217,7 @@ export class StatSqueezeFx {
     if (j.mode === 'stomp') {
       const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
       const last = j.done >= j.pulses;
-      const k = last ? 1.5 : 1;
+      const k = (last ? 1.5 : 1) * (j.sz ?? 1);
       const ty = tip.y + g.h * CRUSH;
       for (let i = 0; i < Math.round(22 * k); i++) {
         const side = i % 2 ? 1 : -1;
@@ -190,14 +227,15 @@ export class StatSqueezeFx {
       }
       for (const side of [-1, 1]) this.jets.push({ x: tip.x + side * 8, y: ty, ang: side * (1.15 + Math.random() * 0.2), age: 0, life: 0.36, h: (90 + Math.random() * 40) * k, bend: 0, w: 5 * k, color: '#ffffff', img: last ? 4 : 2 + (Math.random() < 0.5 ? 1 : 0) });
       this.splats.push({ x: tip.x, y: ty, age: 0, life: 0.45, r: 34 * k, color: col });
-      if (!j.quietText) this.texts.push({ x: g.cx + 50, y: g.top + 20 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'ぐりぐりっ、どぴゅっ♡' : Math.random() < 0.5 ? 'ぎゅむっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 19 });
+      if (!j.quietText) this.texts.push({ x: g.cx + 50, y: g.top + 20 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? `ぐりぐりっ、${T.last}` : Math.random() < 0.5 ? 'ぎゅむっ♡' : 'ぴゅるっ♡'}${minus}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 22 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
+      if (last) this.tierFinale(j, g, tip.x, ty);
       return;
     }
     // ぴゅっ：ゲージの上から噴き出す（口は、くちびるへ吸い上げられる）
     const up = j.part === 'mouth';
     const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
     const last = j.done >= j.pulses;   // 最後の 1 回：どぴゅっ（いちばん多く・高く）
-    const k = last ? 1.5 : 1;
+    const k = (last ? 1.5 : 1) * (j.sz ?? 1);
     const n = Math.round((up ? 14 : 20) * k);
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 0.5 : 1.4);
@@ -208,7 +246,21 @@ export class StatSqueezeFx {
     if (!up && fxImg('squirt_jet_01')) this.jets.push({ x: tip.x, y: tip.y, ang: (Math.random() - 0.5) * 0.25, age: 0, life: 0.42, h: (130 + Math.random() * 40) * k, bend: 0, w: 6 * k, color: '#ffffff', img: last ? 4 : 1 + Math.floor(Math.random() * 3) });   // 画像の筋（2026-12-13）
     for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: ((up ? 3 : 5) * k - i * 0.8) * (!up && fxImg('squirt_jet_01') ? 0.5 : 1), color: i === 0 ? '#ffffff' : col, up });
     this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
-    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'} −${amt}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: last ? 24 : 19 });
+    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? T.last : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'}${minus}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 24 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
+    if (last) this.tierFinale(j, g, tip.x, tip.y);
+  }
+
+  /** 最後の 1 回（大・中・小）：大は、ハートがはじけて、まわりが桃色に光る（画面は揺らさない） */
+  tierFinale(j, g, x, y) {
+    if (j.quietText || j.tier !== 'big') return;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const sp = 160 + Math.random() * 160;
+      this.drops.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, g: 500, life: 0.9 + Math.random() * 0.3, r: 4 + Math.random() * 3, color: i % 3 ? '#ff7ab8' : '#ffffff', heart: true });
+    }
+    this.splats.push({ x, y, age: 0, life: 0.6, r: 70, color: '#ff4f9a' });
+    this.glow = { age: 0, life: 0.9, x, y };
+    this.texts.push({ x: g.cx, y: g.top - 128, text: 'たっぷり、搾り取られた……♡', color: '#ff4f9a', life: 1.8, max: 1.8, size: 24 });
   }
 
   /** ゲージの位置（k：取り出しの進み 0〜1） */
@@ -227,6 +279,18 @@ export class StatSqueezeFx {
    * @param {{ resist: Record<string, {cx:number, top:number, w:number, h:number}>, atk: {x:number,y:number,w:number,h:number} }} slots HUD の場所（画面の座標）
    */
   draw(g, slots) {
+    if (this.glow) {   // 大：最後の 1 回で、まわりが桃色に光る（ゆっくり強まって弱まる）
+      const q = this.glow;
+      const u = q.age / q.life;
+      const a = Math.sin(Math.PI * Math.min(1, u)) * 0.55;
+      const gr = g.createRadialGradient(q.x, q.y, 10, q.x, q.y, 260);
+      gr.addColorStop(0, `rgba(255, 120, 190, ${a})`);
+      gr.addColorStop(1, 'rgba(255, 79, 154, 0)');
+      g.save();
+      g.fillStyle = gr;
+      g.fillRect(q.x - 260, q.y - 260, 520, 520);
+      g.restore();
+    }
     const j = this.job;
     if (j?.kind === 'batch') this.drawBatch(g, j, slots);
     else if (j) {
@@ -275,7 +339,7 @@ export class StatSqueezeFx {
       // 名札
       if (j.phase === 'squeeze') {
         const name = j.kind === 'atk' ? '攻撃力' : `${ATTRS[j.attr]?.label ?? ''}の耐性`;
-        const what = j.inject ? 'もう出ない……かわりに、弱さを注がれる' : j.part === 'tail' ? 'しっぽで、ちゅうちゅう吸われる' : '搾り取られる';
+        const what = j.inject ? 'もう出ない……かわりに、弱さを注がれる' : j.part === 'tail' ? (j.tier === 'big' ? 'しっぽで、たっぷり吸われる……！' : j.tier === 'small' ? 'しっぽで、ちょっとだけ吸われる' : 'しっぽで、ちゅうちゅう吸われる') : tierOf(j.tier).what;
         g.font = `bold 15px ${this.font}`;
         g.textAlign = 'center';
         g.textBaseline = 'bottom';
@@ -290,6 +354,20 @@ export class StatSqueezeFx {
         g.strokeText(what, G.cx, y1 + 18);
         g.fillStyle = j.inject ? '#ff6fa8' : '#ffd6ec';
         g.fillText(what, G.cx, y1 + 18);
+        // 大・中・小の札（名前の左）
+        const T = tierOf(j.tier);
+        g.font = `900 15px ${this.font}`;
+        const tw = g.measureText(t1).width;
+        const bx = G.cx - tw / 2 - 26;
+        const by = y1 - 10;
+        g.fillStyle = T.tagColor;
+        g.beginPath();
+        g.arc(bx, by, 12 * (j.tier === 'big' ? 1.15 : 1), 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#2a0618';
+        g.textBaseline = 'middle';
+        g.fillText(T.tag, bx, by + 1);
+        g.textBaseline = 'bottom';
       }
       g.restore();
     }

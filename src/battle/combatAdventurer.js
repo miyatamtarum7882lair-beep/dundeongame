@@ -122,6 +122,7 @@ export const adventurerMethods = {
         for (let k = 0; k < 2; k++) this.fx({ type: 'ring', delay: 0.1 + 0.15 * k, x: ab.x, y: ab.y + 6, r: 60 + 40 * k, squash: 0.45, color: k ? '#ffffff' : th.main, width: 5 - 2 * k, alpha: 0.85, life: 0.6 });
         this.fx({ type: 'callout', delay: 0.1, x: ab.x, y: this.head(a).y - 80, text: `${a.name}が、捕まった――！`, color: th.main, size: 24, life: 2.0, wobble: 0.05 });
         this.emit('se', { id: 'bind', tx: a.tx, ty: a.ty, gain: 0.8 });
+        this.emit('se', { id: 'bindLock', tx: a.tx, ty: a.ty, gain: 0.85 });   // ガチャ（2026-12-13）
       }
       else this.emit('se', { id: 'warning', gain: 0.45 });   // 見えていない所で捕まった（画面のふちに印。ui/dungeonView.drawNpcSos）
       if (st.companion) {   // 仲間（2026-12-03）：捕まえた子が、いじめる・主人公のそばの子が誘ってくる
@@ -163,6 +164,7 @@ export const adventurerMethods = {
     this.schemeShowTick?.(dt);   // 見せつけ（2026-12-07。combatPlot.js）：主人公の経験値が、もう一人へ流れる
     for (const a of this.adventurers()) {
       const st = a.adv;
+      if (st?.absorb) { this.npcAbsorbTick?.(a, dt); continue; }   // 吸収（2026-12-13：リアルタイム。combatNpcAbsorb.js）
       if (!st || st.down > 0 || !st.binders.length) continue;
       // 吸っている子が、倒れた・離れた・こすり合わせを始めた：その子は手を離す
       st.binders = st.binders.filter((e) => {

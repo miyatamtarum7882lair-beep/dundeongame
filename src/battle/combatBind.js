@@ -90,6 +90,7 @@ export const bindMethods = {
     this.actedThisTurn = true;
     this.emit('anim', { unit: this.exp.hero, tag: 'bound' });
     this.emit('boundStart', { binder: e, skillId, isBackBind });
+    this.emit('se', { id: 'bindLock', tx: e.tx, ty: e.ty, gain: 1 });   // ガチャ（2026-12-13）：捕まった
     this.growthWins?.delete('bind');   // 前の拘束の窓が残っていたら捨てる（古い強さと比べないように）
     this.growthMark?.('bind', { label: '拘束で吸われた分', color: this.theme(e).main, sids: [e.speciesId], closeIn: null });   // 2026-12-11：拘束が終わったら、吸った子がどれだけ強くなったか（combatGrowth.js）
     // 気配を感じ取って集まっていた子が、そろって加わる（連携）

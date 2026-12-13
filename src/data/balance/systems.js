@@ -60,7 +60,8 @@ export const SYSTEMS = {
     underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
   // love（2026-12-01）：連続で当たるほど重い（streakMpPer × 連続。streakMax 倍まで）・恋わずらい（drainPer × 回数。max まで）・連続のこぼれ（spillPer × (連続-1)。spillMax まで）
   //   gazeAt 見とれ・weakAt その部位に弱く weakPct・captureAt とりこ（引き寄せられて捕まる。吸う量 ×captureDrainMul）
-  shots: { love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+  // firstAimSec（2026-12-13）：射程に入ってから・拘束やシーンが終わってから、構えるまで待つ秒
+  shots: { firstAimSec: 3, love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },

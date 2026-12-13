@@ -304,8 +304,10 @@ export const lureMethods = {
       const a = this.stealResistAttr(e);
       if (!a) return;
       const cur = p.resistances[a];
-      p.resistances[a] = Math.max(this.B.resist.floor, cur - S.resist);
-      this.lossPopup?.('resist', cur - p.resistances[a], { attr: a, by: e });   // アイコンつき（2026-11-30）。by：搾り取りの演出（2026-12-12）
+      const tier = this.squeezeTier?.() ?? null;   // 大・中・小（2026-12-13）
+      const shown0 = this.eco?.resistanceOf?.(a) ?? null;
+      p.resistances[a] = Math.max(this.B.resist.floor, cur - Math.max(1, Math.round(S.resist * (tier?.mul ?? 1))));
+      this.lossPopup?.('resist', cur - p.resistances[a], { attr: a, by: e, tier: tier?.id, shownBefore: shown0 });   // アイコンつき（2026-11-30）。by：搾り取りの演出（2026-12-12）
       this.emit('log', 'resistDown', { attr: ATTRS[a]?.label ?? a, from: cur, to: p.resistances[a] });
       lost = `${ATTRS[a]?.label ?? a}の耐性 ${cur} → ${p.resistances[a]}`;
       gained = '耐性を吸って、わたしの力に';

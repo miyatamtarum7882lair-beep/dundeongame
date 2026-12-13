@@ -34,6 +34,8 @@ export class LevelHud {
     this.pos = { x: B.levelHud.x, y: B.levelHud.y, r: B.levelHud.radius, side: false };   // 描く場所（place で変える）
     this.feeds = [];   // 濃さへ吸い上げられるハート（宝石のふち → 上の口）
     this.feedGlow = 0;
+    this.pumpT = null;   // 濃さへ送り出す：宝石が、きゅっと縮んで送り出す（2026-12-13）
+    this.feedGain = 0;
   }
 
   /** 描く場所。side：EXP の札・数字を右に出す（濃さの管の下に置くとき） */
@@ -50,6 +52,8 @@ export class LevelHud {
   onFeed(gain) {
     if (!(gain > 0)) return;
     this.feedGlow = Math.min(1, this.feedGlow + 0.5 + Math.min(0.5, gain / 20));
+    this.pumpT = 0;
+    this.feedGain = Math.min(1, 0.35 + gain / 12);
     const n = Math.min(10, 3 + Math.floor(gain / 3)) * (this.reduced ? 0.5 : 1);
     for (let i = 0; i < n; i++) this.feeds.push({ a: -Math.PI / 2 + rand(-2.4, 2.4), t: -rand(0, 0.18), life: rand(0.32, 0.45), s: rand(2.5, 4.5) });
     if (this.feeds.length > 40) this.feeds.splice(0, this.feeds.length - 40);
@@ -151,6 +155,7 @@ export class LevelHud {
     }
     this.particles = this.particles.filter((p) => p.age < p.life);
     this.feedGlow = Math.max(0, this.feedGlow - dt * 2.4);
+    if (this.pumpT != null && (this.pumpT += dt) > 0.9) this.pumpT = null;
     for (const p of this.feeds) p.t += dt;
     this.feeds = this.feeds.filter((p) => p.t < p.life);
     for (const t of this.texts) t.age += dt;
@@ -171,6 +176,12 @@ export class LevelHud {
     const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
 
     g.save();
+    // 送り出す（2026-12-13）：きゅっと縮んで（0〜0.16 秒）、ぽんと戻る。中の液が、上へ吸われて少し減る
+    const pt = this.pumpT;
+    const pump = pt == null ? 0 : pt < 0.16 ? pt / 0.16 : Math.max(0, 1 - (pt - 0.16) / 0.5);
+    const kick = pt == null || pt < 0.16 ? 0 : Math.sin(Math.min(1, (pt - 0.16) / 0.5) * Math.PI) * 0.05;
+    const sc = 1 - 0.09 * pump * this.feedGain + kick;
+    if (sc !== 1) { g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); }
     // 外側の光輪（吸われた直後は強く光る）
     const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.75);
     halo.addColorStop(0, `rgba(255, 79, 163, ${0.25 + 0.1 * breath + 0.45 * this.flash + 0.3 * this.feedGlow})`);
@@ -187,36 +198,109 @@ export class LevelHud {
     disc.addColorStop(1, '#1c0615');
     g.fillStyle = disc;
     g.beginPath();
-    g.arc(cx, cy, r + 8, 0, Math.PI * 2);
+    g.arc(cx, cy, r + 9, 0, Math.PI * 2);
     g.fill();
     g.lineWidth = 2;
     g.strokeStyle = 'rgba(255, 179, 217, 0.85)';
     g.stroke();
+    // 宝石の中の、経験値の液（2026-12-13）：経験値の割合の高さまで。送り出すときは、上へ吸われて少し減る
+    {
+      const ir = r - 2;
+      const lvl = clamp01(ratio - 0.18 * pump * this.feedGain);
+      const surf = cy + ir - 2 * ir * lvl;
+      const wv = 1.6 * Math.sin(this.time * 3.1) + 3 * pump;
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, ir, 0, Math.PI * 2);
+      g.clip();
+      const lq = g.createLinearGradient(0, cy + ir, 0, cy - ir);
+      lq.addColorStop(0, 'rgba(255, 79, 163, 0.9)');
+      lq.addColorStop(1, 'rgba(255, 214, 150, 0.85)');
+      g.fillStyle = lq;
+      g.beginPath();
+      g.moveTo(cx - ir, cy + ir);
+      g.lineTo(cx - ir, surf + wv);
+      g.quadraticCurveTo(cx, surf - wv * 1.4, cx + ir, surf + wv);
+      g.lineTo(cx + ir, cy + ir);
+      g.closePath();
+      g.fill();
+      // 液の中を、ゆっくり上る泡
+      g.fillStyle = 'rgba(255, 246, 251, 0.55)';
+      for (let i = 0; i < 4; i++) {
+        const u = (this.time * 0.35 + i / 4) % 1;
+        const by = cy + ir - u * 2 * ir;
+        if (by < surf) continue;
+        g.beginPath();
+        g.arc(cx + Math.sin(i * 2.3 + this.time) * ir * 0.5, by, 1.6, 0, Math.PI * 2);
+        g.fill();
+      }
+      // 面（カットの光）：左上に、ななめの照り
+      g.globalAlpha = 0.22;
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(cx - ir * 0.35, cy - ir * 0.45, ir * 0.55, ir * 0.22, -0.6, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 0.12;
+      g.strokeStyle = '#ffe0f0';
+      g.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * ir * 0.45, cy + Math.sin(a) * ir * 0.45);
+        g.lineTo(cx + Math.cos(a) * ir, cy + Math.sin(a) * ir);
+        g.stroke();
+      }
+      g.restore();
+    }
+    // 上の口：金の留め具（濃さの管への首が、ここにつながる）
+    {
+      const my = cy - r - 8;
+      g.save();
+      g.fillStyle = '#e8b85a';
+      g.strokeStyle = '#7a4a10';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.roundRect(cx - 9, my - 3, 18, 8, 3);
+      g.fill();
+      g.stroke();
+      if (this.feedGlow > 0.02) {
+        g.globalAlpha = this.feedGlow;
+        g.shadowColor = '#ff4fa3';
+        g.shadowBlur = 14;
+        g.fillStyle = '#fff6fb';
+        g.beginPath();
+        g.ellipse(cx, my + 1, 6, 3, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
 
     // ゲージの溝と目盛り
+    // 2026-12-13：輪は細く、外側へ（中の液が見えるように）。目盛りは 10 本
+    const rr = r + 4;
     g.lineCap = 'butt';
-    g.lineWidth = 10;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    g.lineWidth = 7;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.65)';
     g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.arc(cx, cy, rr, 0, Math.PI * 2);
     g.stroke();
-    g.strokeStyle = 'rgba(255, 214, 236, 0.25)';
-    g.lineWidth = 1.5;
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * Math.PI * 2;
+    g.strokeStyle = 'rgba(255, 214, 236, 0.22)';
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
       g.beginPath();
-      g.moveTo(cx + Math.cos(a) * (r - 5), cy + Math.sin(a) * (r - 5));
-      g.lineTo(cx + Math.cos(a) * (r + 5), cy + Math.sin(a) * (r + 5));
+      g.moveTo(cx + Math.cos(a) * (rr - 3.5), cy + Math.sin(a) * (rr - 3.5));
+      g.lineTo(cx + Math.cos(a) * (rr + 3.5), cy + Math.sin(a) * (rr + 3.5));
       g.stroke();
     }
 
     const start = -Math.PI / 2;
     // 吸われた分の残像（濃いピンクのまま縮む。点滅はさせない）
     if (this.ghost && this.ghost.ratio > ratio) {
-      g.lineWidth = 10;
+      g.lineWidth = 7;
       g.strokeStyle = 'rgba(255, 45, 134, 0.9)';
       g.beginPath();
-      g.arc(cx, cy, r, start + Math.PI * 2 * ratio, start + Math.PI * 2 * this.ghost.ratio);
+      g.arc(cx, cy, rr, start + Math.PI * 2 * ratio, start + Math.PI * 2 * this.ghost.ratio);
       g.stroke();
     }
     // 今の経験値（金から桃色へ）
@@ -227,16 +311,16 @@ export class LevelHud {
       grad.addColorStop(1, '#ff4fa3');
       g.shadowColor = 'rgba(255, 120, 190, 0.9)';
       g.shadowBlur = 10;
-      g.lineWidth = 8;
+      g.lineWidth = 5.5;
       g.strokeStyle = grad;
       g.beginPath();
-      g.arc(cx, cy, r, start, start + Math.PI * 2 * ratio);
+      g.arc(cx, cy, rr, start, start + Math.PI * 2 * ratio);
       g.stroke();
       g.shadowBlur = 0;
       // ゲージの先端のハート
       const a = start + Math.PI * 2 * ratio;
       g.save();
-      g.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      g.translate(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
       const beat = 1 + 0.12 * Math.sin(this.time * 7);
       g.scale(beat, beat);
       g.shadowColor = '#ff4fa3';

@@ -664,13 +664,11 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     const pulse = 0.5 + 0.5 * Math.sin(clock.time * 5);
     const g0 = g;
     g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面のマス：寄り・傾き・遠近（2026-12-02）
-    const previews = [];
     const lifted = [];
     for (const t of tiles) {
       if (!exploration.map.isWalkable(t.tx, t.ty) && !exploration.unitAt(t.tx, t.ty)) continue;
       const u = exploration.unitAt(t.tx, t.ty);
       const foe = u?.kind === 'enemy';
-      if (foe && u.hp > 0 && exploration.map.isVisible(t.tx, t.ty)) previews.push({ u, t });
       const s = battleFx.toScreenRaw(t.tx * T, t.ty * T);
       const lift = viewZoom.persp.on ? combat.liftOf({ tx: t.tx, ty: t.ty }) : 0;   // 高い床・段・地下のマス：その高さに（2026-12-03）
       if (lift) lifted.push({ s, foe, lift });
@@ -699,8 +697,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       g.stroke();
       g.restore();
     }
-    // 予想ダメージと、さわり率（拳）：攻撃できる子のマスの下に
-    for (const { u, t } of previews) { const pw = combat.spot(t.tx, t.ty); const pb = battleFx.toScreen(pw.x, pw.y); drawAttackPreview(g, u, { x: pb.x - T / 2, y: pb.y - T }, T); }   // 札は、傾いたマスの下に
+    // 予想ダメージ・さわり率は、攻撃準備の名札へ移した（2026-12-13。ui/aimMode.js）
   }
 
   /**
@@ -737,41 +734,6 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       paint(g, () => viewZoom.liftedRectPath(g, s.x + inset, s.y + inset, T - inset * 2, T - inset * 2, lift), t);
       g.restore();
     }
-  }
-
-  // 攻撃できる子に添える札：「⚔ 予想 120〜150」「♡ さわり 5%」（倒せそうなら「撃破」）
-  function drawAttackPreview(g, u, s, T) {
-    const pv = combat.damagePreview(u);
-    if (!pv) return;
-    const touch = combat.touchRateFor(u);
-    const lines = [{ text: `⚔ ${pv.min}〜${pv.max}${pv.kill ? ' 撃破' : ''}`, color: pv.kill ? '#ffe066' : '#ffffff' }];
-    if (touch != null) lines.push({ text: `♡ さわり ${Math.round(touch * 100)}%`, color: touch >= 0.08 ? '#ff4f9a' : '#ffb3d9' });
-    g.save();
-    g.font = `bold 12px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    const w = Math.max(...lines.map((l) => g.measureText(l.text).width)) + 12;
-    const h = lines.length * 15 + 6;
-    const x = s.x + T / 2;
-    const y = s.y + T + 2;
-    g.globalAlpha = 0.9;
-    g.fillStyle = 'rgba(10, 30, 18, 0.82)';
-    g.strokeStyle = '#3dff7a';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.roundRect(x - w / 2, y, w, h, 6);
-    g.fill();
-    g.stroke();
-    g.globalAlpha = 1;
-    lines.forEach((l, i) => {
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-      g.strokeText(l.text, x, y + 10 + i * 15);
-      g.fillStyle = l.color;
-      g.fillText(l.text, x, y + 10 + i * 15);
-    });
-    g.restore();
   }
 
   // 「自分のターン」「連撃！」の表示

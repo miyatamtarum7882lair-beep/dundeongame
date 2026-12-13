@@ -33,7 +33,8 @@ function setup(stageId = 'district') {
   exp.hero.moveTo(s.x, s.y);
   return { save, exp, c: exp.combat, hero: exp.hero };
 }
-const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.shotsUpdate(0.1); };
+// 2026-12-13：射程に入ってから firstAimSec 秒は構えない。はじめの 1 回だけ、その分を足して回す
+const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec ?? 0); t.shotWaited = true; for (let i = 0; i < Math.ceil((sec + extra) / 0.1); i++) t.c.shotsUpdate(0.1); };
 
 // ---- データ：遠距離攻撃の子・外周の「遠くからの◯◯」 ----
 {
@@ -309,12 +310,13 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   const b = t.exp.spawnEnemy('loveBunny', t.hero.tx - 3, t.hero.ty, 30);
   const r0 = Math.random; Math.random = () => 0.99;   // 挟み撃ちの合わせ構えをしない
   a.shotTimer = 999; b.shotTimer = 999;
+  a.shotSeen = 999; b.shotSeen = 999;   // 射程に入ってから、十分たっている
   t.c.shotsUpdate(0.01);
   assert.equal([a, b].filter((u) => u.shotAim != null).length, 1, 'ふたり同時には構えない');
   const waiting = a.shotAim != null ? b : a;
   for (let i = 0; i < Math.floor(B.shots.multi.gapSec / 0.1) - 1; i++) { t.c.shotsUpdate(0.1); if (waiting.shotAim != null) break; }
   assert.ok(waiting.shotAim == null, `gapSec（${B.shots.multi.gapSec} 秒）のあいだは待つ`);
-  run(t, 0.4);
+  for (let i = 0; i < 4; i++) t.c.shotsUpdate(0.1);
   assert.ok(waiting.shotAim != null || waiting.shotTimer === 0, '間が空いたら、構える');
   Math.random = r0;
 }
@@ -396,3 +398,30 @@ const run = (t, sec) => { for (let i = 0; i < Math.ceil(sec / 0.1); i++) t.c.sho
   assert.ok(ses.some((x) => x.id === 'spillSplat' && x.tx != null), '落ちた場所で、べちゃっ');
 }
 console.log('shots: ok');
+
+// ---- 2026-12-13：射程に入ってから 3 秒ほどは、構えない（拘束などが終わってからも） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  e.shotTimer = 999;   // いつでも撃てる
+  const W = B.shots.firstAimSec;
+  for (let i = 0; i < Math.floor(W / 0.1) - 2; i++) t.c.shotsUpdate(0.1);
+  assert.equal(e.shotAim ?? null, null, `射程に入って ${W} 秒たつまでは、構えない`);
+  for (let i = 0; i < 5; i++) t.c.shotsUpdate(0.1);
+  assert.notEqual(e.shotAim ?? null, null, `${W} 秒たったら、構える`);
+  // 拘束が終わったあとも、また待つ
+  e.shotAim = null; e.shotTimer = 999;
+  t.c.bound = { binders: [] };
+  t.c.shotsUpdate(0.1);
+  t.c.bound = null;
+  for (let i = 0; i < Math.floor(W / 0.1) - 2; i++) t.c.shotsUpdate(0.1);
+  assert.equal(e.shotAim ?? null, null, '拘束が終わってすぐは、構えない');
+  for (let i = 0; i < 5; i++) t.c.shotsUpdate(0.1);
+  assert.notEqual(e.shotAim ?? null, null, 'しばらくしたら、構える');
+  // 射程の外へ出たら、数え直し
+  e.shotAim = null; e.shotTimer = 999;
+  t.hero.moveTo(t.hero.tx - 30, t.hero.ty);
+  t.c.shotsUpdate(0.1);
+  assert.equal(e.shotSeen, 0, '射程の外へ出たら、数え直し');
+}
+console.log('shots: first-aim ok');

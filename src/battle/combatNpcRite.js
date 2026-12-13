@@ -348,6 +348,11 @@ export const npcRiteMethods = {
     const out = [];
     for (const a of this.exp?.units ?? []) {
       const st = a.adv;
+      if (a.kind === 'adventurer' && st?.absorb && st.absorb.total > 0) {   // 吸収のあいだも出す（2026-12-13）：進み・残りの秒・止めるまでに叩く回数
+        const ab = st.absorb;
+        out.push({ unit: a, name: a.name, prog: Math.min(1, ab.sec / ab.total), sec: Math.max(0, Math.ceil(ab.total - ab.sec)), turns: null, lv: null, rite: null, by: ab.by?.name ?? '', absorb: { hitsLeft: Math.max(0, (this.B.npcAbsorb?.breakHits ?? 3) - (ab.hits ?? 0)) } });
+        continue;
+      }
       if (a.kind !== 'adventurer' || !st || !st.binders?.length || st.down > 0) continue;
       const prog = 1 - (st.vigor ?? 1);
       let sec = null;
