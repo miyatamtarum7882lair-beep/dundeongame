@@ -425,3 +425,49 @@ console.log('shots: ok');
   assert.equal(e.shotSeen, 0, '射程の外へ出たら、数え直し');
 }
 console.log('shots: first-aim ok');
+
+// ---- 2026-12-13：自分から当たった・当たりすぎで果てる・経験値が濃くなる・耳舐めの棒立ち ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('loveBunny', t.hero.tx + 3, t.hero.ty, 30);
+  const D = SHOTS.loveBunny;
+  const shot = (o = {}) => ({ owner: e.id, sp: 'loveBunny', fx: e.tx, fy: e.ty, tx: t.hero.tx, ty: t.hero.ty, t: 0, dur: 1, power: 1, grow: 0, style: null, size: 1, area: 0, streakK: 0, heroFrom: { x: t.hero.tx, y: t.hero.ty }, aimSec: 1, ...o });
+  // 判定
+  t.c.heroStill = 0;
+  assert.equal(t.c.shotSelfHit(shot(), D), null, '動いていた：自分からではない');
+  assert.equal(t.c.shotSelfHit(shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty } }), D), 'into', '落ちる場所へ歩いてきた');
+  assert.equal(t.c.shotSelfHit(shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty }, homed: true }), D), null, '追いかけてきた弾は、自分からではない');
+  t.c.heroStill = 5;
+  assert.equal(t.c.shotSelfHit(shot(), D), 'still', '構えから着弾まで棒立ち');
+  // 棒立ちの秒：ターンが進む・動くと 0
+  t.c.heroStill = 0; t.c.heroStillAt = null;
+  t.c.heroStillTrack(0.5, false); t.c.heroStillTrack(0.5, false); t.c.heroStillTrack(0.5, false);
+  assert.ok(t.c.heroStill >= 0.99, '同じマスでターンも進まなければ、たまる');
+  t.exp.turnCount = (t.exp.turnCount ?? 0) + 1;
+  t.c.heroStillTrack(0.5, false);
+  assert.equal(t.c.heroStill, 0, 'ターンが進むと 0');
+  // 自分からは、我慢が多く減る
+  t.c.heroStill = 0;
+  t.c.hs.mp = t.c.hs.maxMp = 100000;
+  let m0 = t.c.hs.mp; t.c.shotHit(e, 'loveBunny', shot()); const plain = m0 - t.c.hs.mp;
+  e.shotStreak = 0; t.c.shotHeat = 0;
+  m0 = t.c.hs.mp; t.c.shotHit(e, 'loveBunny', shot({ heroFrom: { x: t.hero.tx - 2, y: t.hero.ty } })); const into = m0 - t.c.hs.mp;
+  assert.ok(plain > 0 && into > plain * 1.5, `自分から当たりにいくと、我慢が多く減る（${plain} → ${into}）`);
+  // 経験値が濃くなる（我慢が多くても）
+  const d0 = t.save.currentRun.expDensity ?? 0;
+  e.shotStreak = 0;
+  t.c.shotHit(e, 'loveBunny', shot());
+  assert.ok((t.save.currentRun.expDensity ?? 0) > d0, '遠距離攻撃で、経験値が濃くなる');
+  // 当たりすぎると、果てる（その子のシーン）
+  let scene = null;
+  t.c.startSoloScene = (units, o) => { scene = { units, o }; return true; };
+  t.c.shotHeat = 0;
+  for (let i = 0; i < B.shots.overload.climaxAt + 2 && !scene; i++) { e.shotStreak = 0; e.shotLove = 0; t.c.shotHit(e, 'loveBunny', shot()); }
+  assert.ok(scene && scene.units[0] === e && scene.o.kind === 'gaze', '当たりすぎて、その子のシーン');
+  assert.equal(t.c.shotHeat, 0, '果てたら、熱は 0');
+  // 熱は、しばらく当たらなければ冷める
+  t.c.shotHeat = 4; t.c.shotHeatAt = t.c.shotClock ?? 0;
+  for (let i = 0; i < 100; i++) t.c.shotHeatDecay(0.1), (t.c.shotClock = (t.c.shotClock ?? 0) + 0.1);
+  assert.ok(t.c.shotHeat < 4, '当たらなければ、冷める');
+}
+console.log('shots: self/overload/density ok');

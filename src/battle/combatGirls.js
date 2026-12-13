@@ -68,6 +68,7 @@ export const girlMethods = {
   girlRealtime(dt) {
     if (!(dt > 0)) return;
     const paused = this.rangedPaused();   // 2026-12-03：技を受けているあいだは、遠くからのリアルタイムの攻撃は止まる
+    this.heroStillTrack?.(dt, paused);   // 棒立ちの秒（2026-12-13。遠距離攻撃・耳舐めの「自分から」）
     for (const kit of this.girlKitsHere()) if (!(paused && kit.rangedRealtime)) kit.realtime?.call(this, dt);
     earLickRealtime(this, dt, paused);   // 遠隔耳舐め（止まっても、なめている音は鳴り続ける）
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）

@@ -86,12 +86,12 @@ export const densityMethods = {
     return this.addDensity(gain);
   },
 
-  addDensity(gain, { full = false } = {}) {
+  addDensity(gain, { full = false, noMpCut = false } = {}) {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
     gain *= heroDensityMul(this.p, this.B);   // 勇者のウェブの外周「濃さの手綱」
     const D = this.B.expDensity;
-    if (!full && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;
+    if (!full && !noMpCut && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= D.highMpMul ?? 1;   // noMpCut：リアルタイムの遠距離攻撃（2026-12-13）
     if (full || this.bound?.edge) gain *= this.weakEdgeMul?.() ?? 1;   // 永続デバフ「焦らしに弱い」：焦らしの間に濃くなる量   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）
     const run = this.save.currentRun;
     const before = run.expDensity ?? 0;

@@ -52,6 +52,7 @@ export const shotMethods = {
   /** リアルタイム（girlRealtime から） */
   shotsUpdate(dt) {
     this.shotClock = (this.shotClock ?? 0) + dt;   // 挟み撃ちの「そろって」を見る時計
+    this.shotHeatDecay(dt);   // 当たりすぎの熱（2026-12-13）：しばらく当たらなければ、冷めていく
     const hero = this.exp.hero;
     const shots = (this.exp.shots ??= []);
     // 飛んでいる弾
@@ -115,8 +116,9 @@ export const shotMethods = {
       this.shotLastAimAt = this.shotClock;
       e.shotTimer = 0;
       const SM = this.shotStreakMods(e);   // 連続ヒット（2026-12-01）：溜めが長く・大きく・遅く
-      const aim = D.aimSec * SM.aimMul;
+      const aim = D.aimSec * SM.aimMul * (this.B.shots?.aimMul ?? 1);   // 2026-12-13：構えを全体に長く（aimMul）
       e.shotAim = aim;
+      e.shotAimLen = aim;
       e.shotTarget = { x: hero.tx, y: hero.ty };
       // 予告：きらっと光る（ビームは、狙いの線）。連続で当たっているほど、大きく長く溜める
       const b = this.body(e);
@@ -146,7 +148,7 @@ export const shotMethods = {
     if (!o) return null;
     const Do = SHOTS[o.speciesId];
     const sm = this.B.shots?.speedMul ?? 1;   // 2026-12-01：遅くした弾・連続ヒットの溜めと遅さも合わせる
-    const arrive = (e.shotAim ?? D.aimSec) + Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty)) / (D.speedTiles * sm * this.shotStreakMods(e).speedMul);
+    const arrive = (e.shotAim ?? D.aimSec * (this.B.shots?.aimMul ?? 1)) + Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty)) / (D.speedTiles * sm * this.shotStreakMods(e).speedMul);
     o.shotAim = Math.max(0.15, arrive - Math.max(1, Math.hypot(hero.tx - o.tx, hero.ty - o.ty)) / (Do.speedTiles * sm * this.shotStreakMods(o).speedMul));
     o.shotTimer = 0;
     o.shotTarget = { x: hero.tx, y: hero.ty };
@@ -242,7 +244,8 @@ export const shotMethods = {
     const area = (D.area ?? 0) + (style === 'size' && g >= 1.2 ? 1 : 0) + (style === 'area' ? 1 + (g >= 1 ? 1 : 0) : 0) * (g >= 0.3 ? 1 : 0);
     const shot = (tx, ty) => {
       const dist = Math.max(1, Math.hypot(tx - e.tx, ty - e.ty));
-      (this.exp.shots ??= []).push({ owner: e.id, sp: e.speciesId, fx: e.tx, fy: e.ty, tx, ty, t: 0, dur: dist / (D.speedTiles * (this.B.shots?.speedMul ?? 1) * SM.speedMul), power: (W?.power ?? 1) * (e.sniper && e.perch ? this.B.relief?.sniper?.powerMul ?? 1 : 1), grow: g, style, size, area, streakK: SM.k });
+      (this.exp.shots ??= []).push({ owner: e.id, sp: e.speciesId, fx: e.tx, fy: e.ty, tx, ty, t: 0, dur: dist / (D.speedTiles * (this.B.shots?.speedMul ?? 1) * SM.speedMul), power: (W?.power ?? 1) * (e.sniper && e.perch ? this.B.relief?.sniper?.powerMul ?? 1 : 1), grow: g, style, size, area, streakK: SM.k,
+        heroFrom: { x: hero.tx, y: hero.ty }, aimSec: e.shotAimLen ?? 0 });   // 自分から当たりにいったかを見るため（2026-12-13。shotSelfHit）
     };
     shot(to.x, to.y);
     // 数が増える（volley）：2 つ目からは、主人公のまわりのマスへ
@@ -328,7 +331,9 @@ export const shotMethods = {
     const col = D.look.color;
     const S = this.B.shots ?? {};
     const streakK = e ? Math.min(this.B.shots?.love?.streakMax ?? 3, 1 + (this.B.shots?.love?.streakMpPer ?? 0.35) * (e.shotStreak ?? 0)) : 1;   // 連続で当たるほど重い（2026-12-01）
-    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK, D.attr, D.label, { noFinish: true });
+    const self = this.shotSelfHit(s, D);   // 2026-12-13：自分から当たりにいった（'into'：当たる場所へ歩いた／'still'：予告を見ても動かなかった）
+    const selfMul = self ? (self === 'into' ? S.self?.intoMul : S.self?.stillMul) ?? 1 : 1;
+    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK * selfMul, D.attr, D.label, { noFinish: true });
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
     const src = s?.src ? (s.h0 != null ? this.spot(s.src.x, s.src.y, 0, s.fdy ?? 0, s.h0) : this.spot(s.src.x, s.src.y, 24)) : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
@@ -353,7 +358,109 @@ export const shotMethods = {
     if (sp === 'statueKiss') this.statueKissHit?.(e, s);
     if (sp === 'shrinkOrb') this.shrinkOrbHit?.(e, s);   // ちいさくなあれ（2026-12-02。combatMagic.js）   // 口づけの像（2026-12-02）：痕・寄ってくる子
     if (e) this.girlHook?.('shotHit', e, s);   // 女の子ごとのしくみ（2026-12-01：濡れ度）   // はち切れた留め具（2026-12-01。combatBigBody.js）：当たるとこぼれる
-    if (sp !== 'bodyButton') { this.shotStreakHit(e, sp); this.shotLoveHit?.(e, sp); }   // 連続ヒット・恋わずらい（2026-12-01）   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
+    if (sp !== 'bodyButton') { this.shotStreakHit(e, sp); this.shotLoveHit?.(e, sp); }
+    if (sp !== 'bodyButton' && !this.defeated && !this.bound && !this.solo) {
+      if (self) this.shotSelfShow(self);
+      this.shotDensity((s?.power ?? 1) * streakK * (self ? S.density?.selfMul ?? 1 : 1));   // 2026-12-13：当たるたびに、経験値が濃くなる
+      if (e) this.shotHeatAdd(e, (self ? S.overload?.selfHeat ?? 2 : 1) * Math.min(2, s?.power ?? 1), D.label);   // 当たりすぎると、果てる
+    }   // 連続ヒット・恋わずらい（2026-12-01）   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
+  },
+
+  /**
+   * 自分から当たりにいったか（2026-12-13。balance.shots.self）
+   *   'into'：撃たれたときは当たらない場所にいたのに、落ちる場所へ歩いてきた／'still'：構えから着弾まで、ずっと棒立ち（ターンも進めず、同じマス）
+   */
+  shotSelfHit(s, D) {
+    const hero = this.exp.hero;
+    if (!s || !hero || !s.heroFrom || s.ownerless) return null;
+    if (s.homed) return null;   // 追いかけてきた弾：歩いた先へ曲がってきた（自分からではない）
+    const area = s.area ?? D?.area ?? 0;
+    if (chebyshev(s.heroFrom.x, s.heroFrom.y, s.tx, s.ty) > area) return 'into';
+    const need = (s.aimSec ?? 0) + (s.dur ?? 0) - (this.B.shots?.self?.stillSlack ?? 0.2);
+    if (need > 0.5 && (this.heroStill ?? 0) >= need) return 'still';
+    return null;
+  },
+
+  /** 自分から当たりにいった：一言と、小さな「自分から負けた」 */
+  shotSelfShow(kind) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const y = this.head(hero).y;
+    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: y - 92, text: kind === 'into' ? '自分から、当たりにいった……♡' : 'よけもせずに、受けとめた……♡', color: '#ff4f9a', size: 17, life: 1.4, wobble: 0.05 });
+    this.fx({ type: 'hearts', delay: 0.2, x: hb.x, y: y - 20, count: 5, size: 0.9 });
+    this.emit('log', 'girlNote', { text: kind === 'into' ? '遠距離攻撃の落ちる場所へ、自分から歩いていった（我慢が大きく減る）' : '予告を見ても動かずに、遠距離攻撃を受けた（我慢が多めに減る）' });
+    this.fallSting?.(this.B.shots?.self?.fall ?? 0.25, 'selfHit');
+  },
+
+  /** 遠距離攻撃で、経験値が濃くなる（balance.shots.density。我慢が多くても濃くなる） */
+  shotDensity(mul = 1, quiet = false) {
+    const G = this.B.shots?.density;
+    if (!G?.gain || !this.addDensity) return 0;
+    const gain = this.addDensity(G.gain * mul, { noMpCut: true });
+    if (!quiet && gain > 0) this.densityPopup?.(gain, mul);
+    return gain;
+  },
+
+  /** 当たりすぎの熱（balance.shots.overload）：熱が climaxAt に届くと、最後に当てた子のシーン（見とれて果てる） */
+  shotHeatAdd(e, n, label = '', { quiet = false } = {}) {
+    const O = this.B.shots?.overload;
+    if (!O?.climaxAt || !(n > 0)) return;
+    const before = this.shotHeat ?? 0;
+    this.shotHeat = Math.min(O.climaxAt, before + n);
+    this.shotHeatAt = this.shotClock ?? 0;
+    const k = this.shotHeat / O.climaxAt;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const y = this.head(hero).y;
+    if (!quiet || Math.floor(before) !== Math.floor(this.shotHeat)) this.fx({ type: 'callout', delay: 0.35, x: hb.x + 58, y: y - 30, text: `被弾 ♡${Math.floor(this.shotHeat)}/${O.climaxAt}`, color: k >= (O.warnAt ?? 0.6) ? '#ff2d86' : '#ffb0d6', size: 13 + Math.round(5 * k), life: 1.0, rise: 10 });
+    if (before / O.climaxAt < (O.warnAt ?? 0.6) && k >= (O.warnAt ?? 0.6) && k < 1) {
+      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: y - 128, text: '当たりすぎて……もう、あぶない……♡', color: '#ff2d86', size: 19, life: 1.8, wobble: 0.06 });
+      this.fx({ type: 'wash', color: '#ff5fa8', alpha: 0.14, mode: 'edge', life: 1.2, inSec: 0.1 });
+      this.emit('se', { id: 'heartPop', gain: 0.7 });
+    }
+    if (this.shotHeat >= O.climaxAt) this.shotOverload(e, label);
+  },
+
+  /** 熱が冷める：最後に当たってから holdSec 秒たつと、decaySec 秒に 1 ずつ */
+  shotHeatDecay(dt) {
+    const O = this.B.shots?.overload;
+    if (!(this.shotHeat > 0) || !O) return;
+    if ((this.shotClock ?? 0) - (this.shotHeatAt ?? 0) < (O.holdSec ?? 0)) return;
+    this.shotHeat = Math.max(0, this.shotHeat - dt / Math.max(0.1, O.decaySec ?? 5));
+  },
+
+  /** 当たりすぎて、果てる（限界の決まりの外。その子が、見とれさせて果てさせる） */
+  shotOverload(e, label = '') {
+    if (!e || !this.exp.units.includes(e) || this.bound || this.solo || this.defeated || this.choice || this.climax?.isClimax?.()) return false;
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const y = this.head(hero).y;
+    this.shotHeat = 0;
+    this.fx({ type: 'callout', x: hb.x, y: y - 140, text: '当たりすぎて……もう、我慢できない……♡', color: '#ff2d86', size: 24, life: 2.2, wobble: 0.08 });
+    this.fx({ type: 'wash', color: '#ff5fa8', alpha: 0.3, mode: 'full', life: 1.2, inSec: 0.1 });
+    this.fx({ type: 'burst', x: hb.x, y: y + 4, shapes: ['heart', 'heartLine'], colors: ['#ff2d86', '#ffd6ec', '#ffffff'], count: 30, speed: [60, 180], size: [5, 11], life: 1.0, gravity: -40, glow: true });
+    this.emit('se', { id: 'heartPop', gain: 1.0 });
+    this.emit('log', 'girlNote', { text: `遠距離攻撃に当たりすぎて、${e.name}の${label || '攻撃'}だけで果てた` });
+    this.later(0.7, () => {
+      if (!this.exp.units.includes(e) || this.bound || this.solo || this.defeated) return;
+      const prev = this.begging;
+      this.begging = true;   // 限界の決まりの外（当たりすぎて果てる）
+      try { this.startSoloScene([e], { skillName: label || null, kind: 'gaze' }); } finally { this.begging = prev; }
+    });
+    return true;
+  },
+
+  /** 主人公の棒立ちの秒（2026-12-13）：同じマスにいて、ターンも進めていないあいだ増える。技を受けているあいだは 0 に戻る */
+  heroStillTrack(dt, paused) {
+    const h = this.exp?.hero;
+    const at = this.heroStillAt;
+    const turn = this.exp?.turnCount ?? 0;
+    if (paused || !h || !at || at.x !== h.tx || at.y !== h.ty || at.turn !== turn) {
+      this.heroStillAt = h ? { x: h.tx, y: h.ty, turn } : null;
+      this.heroStill = 0;
+      return;
+    }
+    this.heroStill = (this.heroStill ?? 0) + dt;
   },
 
   /** 一発が重い弾（D.heavy）：重い音・遅れて広がる輪・唇の印・よろける・一時状態 */

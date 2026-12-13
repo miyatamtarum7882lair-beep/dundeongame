@@ -59,7 +59,7 @@ export const choiceMethods = {
     if (skillId === 'chargeAsk') {   // 必殺の溜めの最中の誘い（2026-12-08。combatHeroFinisher.js）
       const T = B.heroFinisher?.tempt ?? {};
       const n = this.imprintCount?.() ?? 0;
-      return { skill: '溜めの最中のささやき', resist: `溜めを続ける（威力 +${Math.round((T.resistBonus ?? 0.25) * 100)}%。しばらく、溜めの最中には来ない。刷り込みが 1 つ薄れる）`, accept: `溜めた力が抜け、必殺はクールダウンへ。我慢 -${Math.round((T.leakMp ?? 0.08) * 100)}%。「刷り込み」が重なり（${n} → ${n + 1}）、次に溜めると、また来る。自分から乗った：堕ち度が上がる`, deliberate: null, timeout: '答えないと、抜かれたことになる（堕ち度は上がらない）' };
+      return { skill: '満タンの力へのささやき', resist: `目を閉じて、力をとどめる（次の必殺の威力 +${Math.round((T.resistBonus ?? 0.25) * 100)}%。しばらく誘いに来ない。刷り込みが 1 つ薄れる）`, accept: `溜まった力が抜け、必殺ゲージが空になる。我慢 -${Math.round((T.leakMp ?? 0.08) * 100)}%。「刷り込み」が重なり（${n} → ${n + 1}）、次に満タンになると、また来る。自分から乗った：堕ち度が上がる`, deliberate: null, timeout: '答えないと、抜かれたことになる（堕ち度は上がらない）' };
     }
     if (skillId === 'keptAsk') {   // 勝っていたのに、負けにいく（2026-12-05。combatTease.js）
       return { skill: 'あと一撃で倒せる子の、引き止め', resist: 'とどめを刺しにいく（何も起こらない）', accept: `${enemy.name}は元気になり、そのまま果てさせられる。この冒険のあいだ、あの子たちに飼われる（吸われる量 ×${KEPT.keptMul}）`, timeout: '答えないと、負けにいったことになる' };

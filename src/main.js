@@ -673,6 +673,8 @@ combat.on('enemyChoiceStart', (info) => {
   choiceWaitFrame(0);
 });
 combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
+// ヒットストップ（2026-12-13。core/timer.js）：主人公の攻撃が当たった瞬間に、時間を一瞬止める
+combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで

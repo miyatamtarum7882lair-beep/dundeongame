@@ -10,6 +10,16 @@ export class GameClock {
     this.reasons = new Set();   // ポーズの理由。1つでもあれば停止
     this.timers = new Map();
     this.nextId = 1;
+    this.stopLeft = 0;          // ヒットストップ（2026-12-13）：残りの実時間（秒）。そのあいだ、ゲーム内の時間は止まる
+  }
+
+  /** ヒットストップ（2026-12-13）：sec 秒（実時間）だけ、ゲーム内の時間を止める。重なったら長いほう */
+  hitStop(sec) {
+    if (sec > 0) this.stopLeft = Math.max(this.stopLeft, Math.min(0.4, sec));
+  }
+
+  get stopping() {
+    return this.stopLeft > 0;
   }
 
   get paused() {
@@ -35,6 +45,10 @@ export class GameClock {
     this.lastMs = nowMs;
     this.realDtSec = real;
     if (this.paused) return 0;
+    if (this.stopLeft > 0) {   // ヒットストップのあいだは、ゲーム内の時間が進まない
+      this.stopLeft = Math.max(0, this.stopLeft - Math.min(real, this.maxDtSec));
+      return 0;
+    }
 
     const dt = Math.min(real, this.maxDtSec) * this.speed;
     this.time += dt;

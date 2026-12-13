@@ -56,7 +56,6 @@ export const huntMethods = {
     this.promiseWardSync();
     this.milkFloorStart?.();   // ママのミルク：においが薄れる（2026-12-08。combatMilk.js）
     this.heelFloorStart?.();   // ヒールの音の印が薄れる（2026-12-08）
-    this.finCancel?.(true);   // 必殺の溜めは、階をまたがない
     if (ex.arena) return;
     if (theme?.id === 'huntedNight') this.huntNightStart();
   },

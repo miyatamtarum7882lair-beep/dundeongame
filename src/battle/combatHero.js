@@ -126,6 +126,8 @@ export const heroMethods = {
     else if (!touched && (weapon === 'sword' || weapon === 'spear')) this.emit('se', { id: 'hitCut', tx: enemy.tx, ty: enemy.ty, delay: d + 0.03, gain: splash ? 0.5 : 0.8 });
 
 
+    // ヒットストップ（2026-12-13）：当たった瞬間に、時間が一瞬止まる（会心・倒した一撃は長く）
+    if (!touched && !dodged && dmg > 0) this.hitStopAt(td, enemy.hp <= 0 ? 'kill' : crit ? 'crit' : splash ? 'splash' : 'normal');
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
       // 槍：2 マス先の子は、ときどき 1 マス押し返す

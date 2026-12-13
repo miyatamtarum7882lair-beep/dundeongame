@@ -257,6 +257,21 @@ function deepUp(c, e, d) {
 }
 const round2 = (x) => Math.round(x * 100) / 100;
 
+/** 棒立ちでなめられている（2026-12-13）：はじめに一言と堕ち度、そのあいだ熱がたまる（当たりすぎで果てる）。経験値は、いつも少しずつ濃くなる */
+function lickSelf(c, e, cur, selfLick, every) {
+  const G = c.B.shots?.density ?? {};
+  if (G.gain && G.lickPerSec) c.shotDensity?.(((G.lickPerSec * every) / G.gain) * (selfLick ? G.selfMul ?? 1 : 1), true);
+  if (!selfLick) { cur.selfShown = false; return; }
+  c.shotHeatAdd?.(e, (c.B.shots?.self?.lickHeatPerSec ?? 0) * every, nameOf(e), { quiet: true });
+  if (cur.selfShown) return;
+  cur.selfShown = true;
+  const hero = c.exp.hero;
+  const hb = c.body(hero);
+  c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 96, text: '動かないまま、なめられている……♡', color: '#ff4f9a', size: 17, life: 1.6, wobble: 0.05 });
+  c.emit('log', 'girlNote', { text: `${e.name}の耳舐めを、棒立ちのまま受けている（我慢が大きく減る・当たりすぎで果てる）` });
+  c.fallSting?.(c.B.shots?.self?.fall ?? 0.25, 'selfHit');
+}
+
 function lickTick(c, e, onTick, cur) {
   const L = lickCfg(c, cur.species);
   const K = kitCfg(c);
@@ -270,9 +285,13 @@ function lickTick(c, e, onTick, cur) {
   const dk = 1 + 0.35 * deep;   // 演出の濃さ
   const ears = cur.both ? ['L', 'R'] : [cur.side];
   const soft = earOf(c);
-  const rate = (L.mpRate ?? 0.02) * (1 + soft / (L.earSoft ?? 50)) * (cur.both ? L.bothMul ?? 1.6 : 1) * (stereo ? ST.mpMul : 1);
+  // 2026-12-13：なめられているのは、ずっと「当たっている」。自分からかどうかは、棒立ちの秒で見る（balance.shots.self.lickStillSec）
+  const SS = c.B.shots?.self ?? {};
+  const selfLick = SS.lickStillSec != null && (c.heroStill ?? 0) >= SS.lickStillSec;
+  const rate = (L.mpRate ?? 0.02) * (1 + soft / (L.earSoft ?? 50)) * (cur.both ? L.bothMul ?? 1.6 : 1) * (stereo ? ST.mpMul : 1) * (selfLick ? SS.lickMul ?? 1 : 1);
   const climaxable = soft >= 100;
   c.gimmickDrain(e, rate, 'mouth', nameOf(e), { noFinish: true, quiet: true });
+  lickSelf(c, e, cur, selfLick, every);
   for (const side of ears) {
     const ear = earPoint(c, side);
     if (seenBy(c, e)) c.fx({ type: 'beam', from: mouthPoint(c, e), to: ear, color: deep >= 3 ? '#ff6fb5' : '#ff9fd0', width: (2 + soft / 40) * dk, life: 0.35 });

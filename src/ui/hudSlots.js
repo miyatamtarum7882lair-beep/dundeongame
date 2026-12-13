@@ -23,6 +23,71 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
   let bottom = 0;
 
   const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
+  /** 必殺の枠（2026-12-13）：枠の中が下から満ちていく。満タンで光って脈打ち、角に「T」 */
+  function drawFinSlot(g, x, y, o) {
+    const size = SLOT.size;
+    const k = Math.max(0, Math.min(1, o.k));
+    const full = k >= 1;
+    const pulse = full ? 0.5 + 0.5 * Math.sin(clock.time * 5) : 0;
+    const col = o.fin.color;
+    g.save();
+    g.fillStyle = 'rgba(20, 14, 30, 0.9)';
+    g.beginPath();
+    g.roundRect(x, y, size, size, 7);
+    g.fill();
+    g.save();
+    g.clip();
+    const h = size * k;
+    const grad = g.createLinearGradient(0, y + size, 0, y);
+    grad.addColorStop(0, full ? col : 'rgba(255, 120, 190, 0.55)');
+    grad.addColorStop(1, full ? '#ffffff' : col);
+    g.globalAlpha = full ? 0.55 + 0.3 * pulse : 0.42;
+    g.fillStyle = grad;
+    g.fillRect(x, y + size - h, size, h);
+    g.globalAlpha = 1;
+    if (!full && h > 1) {   // 水面のゆらぎ
+      g.strokeStyle = '#ffffff';
+      g.globalAlpha = 0.55;
+      g.lineWidth = 1.2;
+      g.beginPath();
+      for (let i = 0; i <= 10; i++) {
+        const px = x + (size * i) / 10;
+        const py = y + size - h + Math.sin(clock.time * 4 + i * 0.9) * 1.4;
+        i ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.restore();
+    g.strokeStyle = full ? col : 'rgba(200, 170, 210, 0.7)';
+    g.lineWidth = o.hover ? 3 : full ? 2.5 : 2;
+    g.shadowColor = col;
+    g.shadowBlur = full ? 8 + 10 * pulse : 0;
+    g.beginPath();
+    g.roundRect(x, y, size, size, 7);
+    g.stroke();
+    g.shadowBlur = 0;
+    g.font = `bold ${full ? 19 : 17}px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = full ? '#ffffff' : 'rgba(255, 230, 245, 0.75)';
+    g.fillText(o.fin.icon, x + size / 2, y + size / 2 + 1);
+    g.font = `bold 10px ${B.ui.fontFamily}`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    const tag = full ? 'T' : `${Math.floor(k * 100)}%`;
+    g.textAlign = 'right';
+    g.textBaseline = 'bottom';
+    g.strokeText(tag, x + size - 3, y + size - 2);
+    g.fillStyle = full ? col : '#ffd6ec';
+    g.fillText(tag, x + size - 3, y + size - 2);
+    if (o.sealed) {
+      g.fillStyle = 'rgba(40, 20, 80, 0.6)';
+      g.fillRect(x, y, size, size);
+    }
+    g.restore();
+  }
+
   function drawSlot(g, x, y, o) {
     const size = SLOT.size;
     const ready = o.ready;
@@ -135,15 +200,14 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
       drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
     });
-    // 必殺技・必殺魔法（2026-12-08。溜め。T キー）：スキルの列の最後に、少し離して
+    // 必殺技・必殺魔法（2026-12-13：必殺ゲージ。T キー）：スキルの列の最後に、少し離して。枠の中が、下から満ちていく
     const fin = combat.finDef?.();
     if (fin && combat.finCfg?.().enabled) {
       const x = SLOT.x + ids.length * (size + gap) + (ids.length ? 6 : 0);
-      const c = combat.heroCharge;
-      const wait = c ? 0 : combat.finWait();
-      const sealed = c ? 0 : (combat.heroSealed?.() ?? 0);
+      const wait = combat.finWait();
+      const sealed = combat.heroSealed?.() ?? 0;
       slots.push({ kind: 'finisher', x, y: SLOT.y, w: size, h: size });
-      drawSlot(g, x, SLOT.y, { icon: fin.icon, color: c ? '#ffffff' : fin.color, ready: !wait && !sealed, glow: true, wait, cooldown: combat.finCfg().cooldown ?? 24, corner: c ? `${c.n}/${c.need}` : 'T', hover: hov?.kind === 'finisher', sealed });
+      drawFinSlot(g, x, SLOT.y, { fin, k: combat.finGauge() / combat.finNeed(), ready: !wait && !sealed, hover: hov?.kind === 'finisher', sealed });
     }
     // 深呼吸（2026-12-09。勇者のウェブで覚える。N キー。ターンを使わない）：スキルの列の最後に。拘束中も押せる
     const finOn = Boolean(fin && combat.finCfg?.().enabled);
@@ -235,14 +299,14 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
     } else if (r.kind === 'finisher') {
       const f = combat.finDef();
       const F = combat.finCfg();
-      const c = combat.heroCharge;
       const wait = combat.finWait();
+      const bonus = save.currentRun.finBonus ?? 0;
       title = `${f.icon} ${f.kind}「${f.name}」`;
       color = f.color;
-      sub = c ? `溜め ${c.n}／${c.need}：もう一度押すと${c.n + 1 >= c.need ? '放つ' : '溜まる'}` : wait ? `あと ${wait} ターンで溜められる（クールダウン ${F.cooldown} ターン）` : `クリックか T キーで溜める（${F.chargeTurns} 回で放つ）`;
-      desc = `${F.chargeTurns} ターン溜めて、${F.range} マス以内の見えている子すべてに、攻撃力 ×${F.mul} の一撃。溜めの最中にほかの行動をすると、ほどける（休むのは平気）。溜めているあいだは、そばの子に誘われることがある`;
+      sub = wait ? `必殺ゲージ ${combat.finGauge()}／${combat.finNeed()}（あと ${wait} ターンで満タン）` : `満タン！ クリックか T キーで放つ${bonus > 0 ? `（威力 +${Math.round(bonus * 100)}%）` : ''}`;
+      desc = `必殺ゲージは 1 ターンに 1 たまり、${combat.finNeed()} ターンで満タン。満タンなら、${F.range} マス以内の見えている子すべてに、攻撃力 ×${F.mul} の一撃。満タンのあいだは、そばの子に誘われることがある（乗るとゲージが空に、振り切ると次の一撃が強くなる）`;
       const n = combat.imprintCount?.() ?? 0;
-      if (n > 0) desc += `。刷り込み ×${n}：溜めはじめると、我慢が削れる`;
+      if (n > 0) desc += `。刷り込み ×${n}：構えると、我慢が削れる`;
     } else if (r.kind === 'breath') {
       const D = B.deepBreath ?? {};
       const mode = combat.breathMode?.() ?? 'calm';

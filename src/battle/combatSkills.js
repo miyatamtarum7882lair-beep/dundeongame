@@ -173,7 +173,8 @@ export const skillMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    this.fx({ type: 'callout', x: hb.x, y: hy - 56, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 22, life: 1.1, wobble: 0.05 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 60, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 26, life: 1.3, wobble: 0.06 });
+    this.heroSkillCastFx?.(s, id, hero, hb, hy);   // 使った瞬間の演出（2026-12-13。heroSkillFx.js）
     if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
     this[`skill_${id}`]?.(s, hero, hb, hy);
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
@@ -229,9 +230,19 @@ export const skillMethods = {
     const b = this.body(u);
     this.fx({ type: 'burst', delay, x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: [color, '#ffffff'], count: 12, speed: [70, 180], size: [3, 7], life: 0.55 });
     this.fx({ type: 'damage', delay: delay + 0.02, x: b.x, y: this.head(u).y - 10, text: String(dmg), style: 'enemy' });
+    this.skillHitFx?.(u, dmg, delay, color);   // 当たりの演出を強く（2026-12-13。heroSkillFx.js）
+    this.hitStopAt(delay, u.hp <= 0 ? 'skillKill' : 'skill');
     if (u.hp > 0) this.emit('anim', { unit: u, tag: 'hit', delay });
     else this.killEnemy(u, delay + 0.1);
     if (countered && u.hp > 0) this.counterShowOff(u, delay + 0.1);
+  },
+
+  /** ヒットストップ（2026-12-13）：delay 秒後（演出の当たる瞬間）に、kind の長さだけ時間を止める（main.js が clock.hitStop へ） */
+  hitStopAt(delay, kind = 'normal') {
+    const H = this.B.hitStop;
+    if (!H?.enabled || this.finSilent) return;
+    const sec = H[kind] ?? H.normal ?? 0;
+    if (sec > 0) this.emit('hitStop', { delay: Math.max(0, delay), sec, kind });
   },
 
   // 敵をひるませる（動けない）

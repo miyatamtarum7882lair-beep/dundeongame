@@ -2431,7 +2431,7 @@ export class Exploration extends Emitter {
     return true;
   }
 
-  // 必殺技・必殺魔法（2026-12-08。combatHeroFinisher.js）：押すたびに溜まり、溜めきると放つ。溜めたら 1 ターン
+  // 必殺技・必殺魔法（2026-12-13。combatHeroFinisher.js）：必殺ゲージが満タンなら、押すと放つ（1 ターン）
   doFinisher() {
     if (this.base) return false;
     const why = this.combat.finBlocked();
@@ -2439,8 +2439,7 @@ export class Exploration extends Emitter {
       this.emit('magicFail', why);
       return false;
     }
-    this.combat.finPressing = true;
-    try { this.beginTurn(); } finally { this.combat.finPressing = false; }
+    this.beginTurn();
     this.combat.heroFinisher();
     this.endHeroAction(null);
     return true;

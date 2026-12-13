@@ -60,8 +60,16 @@ export const SYSTEMS = {
     underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
   // love（2026-12-01）：連続で当たるほど重い（streakMpPer × 連続。streakMax 倍まで）・恋わずらい（drainPer × 回数。max まで）・連続のこぼれ（spillPer × (連続-1)。spillMax まで）
   //   gazeAt 見とれ・weakAt その部位に弱く weakPct・captureAt とりこ（引き寄せられて捕まる。吸う量 ×captureDrainMul）
-  // firstAimSec（2026-12-13）：射程に入ってから・拘束やシーンが終わってから、構えるまで待つ秒
-  shots: { firstAimSec: 3, love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
+  // firstAimSec（2026-12-13）：射程に入ってから・拘束やシーンが終わってから、構えるまで待つ秒（3 → 5）。aimMul：構え（予告）の長さの倍率
+  // self（2026-12-13）：自分から当たりにいった（into：落ちる場所へ歩いた・still：構えから着弾まで棒立ち）→ 我慢の減りが ×intoMul／×stillMul・堕ち度 fall。
+  //   耳舐め：lickStillSec 秒より長く棒立ちでなめられていると「自分から」→ 我慢 ×lickMul・熱 lickHeatPerSec／秒
+  // overload（2026-12-13）：当たるたび熱 +1（自分からは selfHeat）。climaxAt で、最後に当てた子のシーン（限界の外で果てる）。最後に当たって holdSec 秒たつと decaySec 秒に 1 ずつ冷める
+  // density（2026-12-13）：当たるたび、経験値が gain × 威力 濃くなる（我慢が多くても）。自分からは ×selfMul。耳舐めは 1 秒に lickPerSec
+  shots: { firstAimSec: 5, aimMul: 1.3,
+    self: { intoMul: 2.2, stillMul: 1.6, stillSlack: 0.2, fall: 0.25, lickStillSec: 2.5, lickMul: 2.0, lickHeatPerSec: 0.5 },
+    overload: { climaxAt: 8, holdSec: 3, decaySec: 5, warnAt: 0.6, selfHeat: 2 },
+    density: { gain: 6, selfMul: 1.8, lickPerSec: 1.5 },
+    love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },

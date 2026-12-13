@@ -15,7 +15,7 @@ for (const id of ['luckyBell', 'attackCap', 'cravingBlade', 'warmRing', 'sharpCh
   c.chooseRelic(id);
 }
 // 何をしても壊れない、canvas のかわり
-const g = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : (k in t ? t[k] : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
+const g = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : (k in t ? t[k] : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
 const input = { pointer: { overCanvas: true, x: 0, y: 0 } };
 const hud = createHudSlots({ B, save, combat: c, clock: { time: 1 }, input, isTitle: () => false, atBase: () => false });
 hud.draw(g);
