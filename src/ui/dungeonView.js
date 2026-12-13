@@ -1,6 +1,7 @@
 // File: src/ui/dungeonView.js
 // ダンジョンの描画（ドット層）。床 → 壁とキャラ（奥の行から手前の行へ）の順に描く。
 import { B } from '../data/balance.js';
+import { WARP_OUT, WARP_IN } from '../dungeon/unit.js';
 import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
 import { drawCampRow } from './camp3d.js';
 import { zoneTiles } from '../battle/girls/girlEvent.js';
@@ -2497,10 +2498,12 @@ export class DungeonView {
       const gl = d.unit.glide?.slide ? d.unit.glide : null;
       const sk = gl ? (nowS - gl.at) / gl.dur : -1;
       if (wk >= 0 && wk < 1) {
-        // 0〜0.45：細く・薄く・浮きあがって消える／0.45〜0.55：いない／0.55〜1：光の柱の中から、細い姿が戻る
-        const m = wk < 0.5 ? Math.min(1, wk / 0.45) : Math.min(1, (1 - wk) / 0.45);
-        drawWarpColumn(g, q, wf.color ?? '#ff9fd0', m, time);
-        if (m < 1) {
+        // 2026-12-13：〜WARP_OUT：細く・薄く・浮きあがって消える／あいだ：光の玉になって飛ぶ（ハートの尾）／WARP_IN〜：光の柱の中から、細い姿が戻る
+        const fly = wk >= WARP_OUT && wk < WARP_IN;
+        const m = fly ? 1 : wk < WARP_OUT ? Math.min(1, wk / (WARP_OUT * 0.9)) : Math.min(1, (1 - wk) / ((1 - WARP_IN) * 0.85));
+        if (fly) drawWarpOrb(g, q, wf.color ?? '#ff9fd0', (wk - WARP_OUT) / (WARP_IN - WARP_OUT), time);
+        else drawWarpColumn(g, q, wf.color ?? '#ff9fd0', m, time);
+        if (m < 1 && !fly) {
           g.save();
           g.globalAlpha *= Math.max(0, 1 - m);
           g.translate(q.x, q.y); g.scale(q.s * Math.max(0.02, 1 - m * m), q.s * (1 + 0.35 * m)); g.translate(-q.x, -q.y - 26 * m);
@@ -2948,6 +2951,33 @@ function shadeUnder(gf, map, x, y, T) {
  * ワープの光の柱（2026-12-04）：足もと q から立ちのぼる桃色の光。m：0〜1（1 で、いちばん強い＝姿が消えきったとき）
  *   ゆっくり流れる帯と、昇るハート。点滅はさせない
  */
+/** ワープの途中（2026-12-13）：光の玉（中に白いハート）と、うしろに伸びる光の尾 */
+function drawWarpOrb(g, q, color, t, time) {
+  const s = q.s;
+  const n = parseInt(String(color).slice(1, 7), 16);
+  const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+  const y = q.y - 70 * s - Math.sin(Math.PI * t) * 40 * s;   // 山なりに
+  const R = (22 + 4 * Math.sin(time * 18)) * s;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const gl = g.createRadialGradient(q.x, y, 1, q.x, y, R * 2.6);
+  gl.addColorStop(0, 'rgba(255,250,253,0.95)');
+  gl.addColorStop(0.35, `rgba(${rgb},0.8)`);
+  gl.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gl;
+  g.beginPath(); g.arc(q.x, y, R * 2.6, 0, Math.PI * 2); g.fill();
+  // 足もとの影（どこを飛んでいるか、床でもわかるように）
+  g.fillStyle = `rgba(${rgb},0.35)`;
+  g.beginPath(); g.ellipse(q.x, q.y, 26 * s, 9 * s, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+  // 白いハート
+  g.save();
+  g.translate(q.x, y); g.scale(R / 14, R / 14);
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.moveTo(0, 5); g.bezierCurveTo(-12, -3, -6, -13, 0, -6); g.bezierCurveTo(6, -13, 12, -3, 0, 5); g.fill();
+  g.restore();
+}
+
 function drawWarpColumn(g, q, color, m, time) {
   if (m <= 0.01) return;
   const s = q.s;

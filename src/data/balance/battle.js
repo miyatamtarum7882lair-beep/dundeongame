@@ -227,12 +227,14 @@ export const BATTLE = {
   //   それまで援軍は calmMul 倍の間隔（かなり抑える）。surgeTurn からは surgeMul 倍の間隔で、maxEnemies も +surgeMaxAdd
   //   bigTurn で、階段からエリートの大物が追ってくる（主人公の居場所を知っている）
   // 2026-12-04：援軍の間隔を 1.5 倍にしたので、長居したあとの surgeMul は 0.3 → 0.2（長居の速さは、前と同じ）
-  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.2, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
+  // 2026-12-13：援軍の間隔をさらに 1.5 倍にしたので surgeMul 0.2 → 0.133（長居したあとの速さは、前と同じ）
+  floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.133, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
   // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
   //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
   //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き
   // 2026-12-04：湧くまでを長く（前は every 14・strongAfter 45）
-  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 22, perWave: 2, strongAfter: 70, holdStrong: true, minPathDist: 9 },
+  // 2026-12-13：敵が増えるまでを、さらに 1.5 倍（every 22 → 33・strongAfter 70 → 100。援軍 reinforce.everyTurns も各ステージ 1.5 倍）
+  floorWaves: { enabled: true, holdRate: 0.4, minStart: 3, every: 33, perWave: 2, strongAfter: 100, holdStrong: true, minPathDist: 9 },
   // その階でいちばん経験値を吸った子は、階段を降りても匂いを追ってくる（delayTurns ターン後、来た階段から。レベル +levelAdd）。
   //   minDrain：これ以上吸っていないと追ってこない（呪い「見張られの首輪」なら必ず・早く）
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
@@ -390,7 +392,7 @@ export const BATTLE = {
   // ワープ（2026-12-02。battle/combatDomain.js）：遠くから飛ばされるのは理不尽なので
   //   keepRange：飛ばす番に、その子が主人公から keepRange マスより離れていたら届かない（予告のあいだに離れれば、逃げられる）
   //   maxDist：飛ばされるのは、主人公から maxDist マスまで（それより遠い印は、その方向へ maxDist マスまで）
-  warp: { keepRange: 4, maxDist: 5, fxSec: 0.9 },   // fxSec（2026-12-04）：ワープの見た目の長さ（光に溶けて消える → 現れる。combatDomain.warpVisual）
+  warp: { keepRange: 4, maxDist: 5, fxSec: 0.9, heroFxSec: 2.2 },   // heroFxSec（2026-12-13）：主人公が飛ばされる見た目の長さ（消える → 光の玉が飛ぶ → 現れる）   // fxSec（2026-12-04）：ワープの見た目の長さ（光に溶けて消える → 現れる。combatDomain.warpVisual）
   // 狩り場の起伏（2026-12-02。dungeon/terrainRelief.js）：屋敷のほかの階の、高台・窪地・挟み撃ちの通路
   //   stages：足すステージ／daisMaxW・daisMaxH：高台の大きさ／structures：大きな立体構造（2026-12-03）／ambush*：挟み撃ちの通路（minLen マス以上のまっすぐな通路）
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）

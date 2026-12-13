@@ -1,6 +1,9 @@
 // File: src/dungeon/unit.js （全体を置き換え）
 // マスの上にいるキャラ（主人公・仲間・敵）。見た目のアニメは ui/dungeonView.js が受け持つ。
 import { lerp } from '../core/util.js';
+/** ワープの見た目の区切り（2026-12-13）：ここまで消える／ここから現れる（あいだは、光の玉が飛ぶ） */
+export const WARP_OUT = 0.38;
+export const WARP_IN = 0.62;
 
 export class Unit {
   constructor({ id, kind, speciesId, name, spriteId, color, tx, ty, level = 1, maxHp = 0, advancedSkill = null }) {
@@ -75,7 +78,13 @@ export class Unit {
     const w = this.warpFx;
     if (w) {
       const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - w.at) / w.dur;
-      if (k >= 0 && k < 0.5) return { x: w.fx, y: w.fy };
+      // 2026-12-13：消える（〜0.38）→ 光の玉になって、元のマスから着いたマスへ飛ぶ（〜0.62。カメラもついていく）→ 現れる
+      if (k >= 0 && k < WARP_OUT) return { x: w.fx, y: w.fy };
+      if (k >= WARP_OUT && k < WARP_IN) {
+        const t = (k - WARP_OUT) / (WARP_IN - WARP_OUT);
+        const e = t * t * (3 - 2 * t);
+        return { x: lerp(w.fx, this.tx, e), y: lerp(w.fy, this.ty, e) };
+      }
       if (k >= 1 || k < 0) this.warpFx = null;
     }
     const g = this.glide;

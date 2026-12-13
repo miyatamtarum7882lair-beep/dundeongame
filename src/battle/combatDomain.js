@@ -105,16 +105,27 @@ export const domainMethods = {
    *   fx, fy：元のマス・from：元の体の位置（this.body。動かす前に取る）
    */
   warpVisual(u, fx, fy, from, { color = '#ff9fd0', dur = null } = {}) {
-    const D = dur ?? this.B.warp?.fxSec ?? 0.9;
+    const hero = u === this.exp?.hero;
+    const D = dur ?? (hero ? this.B.warp?.heroFxSec : null) ?? this.B.warp?.fxSec ?? 0.9;   // 2026-12-13：主人公は、ゆっくり（どこへ飛ばされたか、目で追えるように）
+    const OUT = 0.38;   // dungeon/unit.js の WARP_OUT・WARP_IN と同じ
+    const IN = 0.62;
+    const dest = this.spot(u.tx, u.ty, 24);
     u.warpFx = { fx, fy, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: D, color };
-    if (u === this.exp?.hero) this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, D * 0.85);
+    if (hero) this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, D * 0.85);
+    // 着く先を、はじめから見せる：床の輪・元のマスからの線・「飛ばされる……！」
+    if (hero) {
+      this.fx({ type: 'ring', x: dest.x, y: dest.y + 22, r: 54, squash: 0.45, color, width: 4, alpha: 0.85, life: D * IN });
+      this.fx({ type: 'telegraph', from: { x: from.x, y: from.y + 10 }, to: { x: dest.x, y: dest.y + 10 }, color, width: 4, alpha: 0.75, life: D * IN });
+      this.fx({ type: 'callout', x: from.x, y: from.y - 120, text: '飛ばされる……！', color, size: 20, life: D * OUT + 0.3, wobble: 0.05 });
+    }
     // 消える：足もとの輪・昇っていくハート
-    this.fx({ type: 'ring', x: from.x, y: from.y + 22, r: 60, squash: 0.45, color, width: 5, alpha: 0.9, life: D * 0.5 });
+    this.fx({ type: 'ring', x: from.x, y: from.y + 22, r: 60, squash: 0.45, color, width: 5, alpha: 0.9, life: D * OUT });
     this.fx({ type: 'burst', x: from.x, y: from.y - 10, shapes: ['heart', 'star', 'heartLine'], colors: [color, '#ffffff', '#ffd6ec'], count: 18, speed: [30, 110], size: [4, 8], life: D * 0.6, gravity: -90, glow: true });
-    // 現れる：着いたマスに、光の輪とハート（見た目が着いたマスへ移るころ）
-    this.later(D * 0.5, () => {
-      if (u === this.exp?.hero && this.exp.camera?.snap && this.exp.heroFeet) this.exp.camera.snap(this.exp.heroFeet(), this.exp.map);   // 消えているあいだに、カメラを着いた先へ
-      const to = this.body(u);
+    // 飛ぶ：光の玉が出ていくところで、ハートの尾
+    this.later(D * OUT, () => this.fx({ type: 'flow', from: { x: from.x, y: from.y - 60 }, to: { x: dest.x, y: dest.y - 60 }, shapes: ['heart', 'heartLine', 'dot'], colors: [color, '#ffffff', '#ffd6ec'], count: 18, size: [4, 8], life: D * (IN - OUT), spanSec: D * (IN - OUT) * 0.8, arc: 40, glow: true }));
+    // 現れる：着いたマスに、光の輪とハート（光の玉が着いたころ）
+    this.later(D * IN, () => {
+      const to = dest;   // 2026-12-13：カメラは、飛んでいく光の玉についていく（前は、着いた先へパッと移っていた）
       this.fx({ type: 'flow', from, to, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, size: [4, 7], life: 0.3, glow: true });
       this.fx({ type: 'ring', x: to.x, y: to.y + 22, r: 70, squash: 0.45, color, width: 6, alpha: 0.95, life: 0.7 });
       this.fx({ type: 'burst', x: to.x, y: to.y - 20, shapes: ['heart', 'star'], colors: [color, '#ffffff'], count: 16, speed: [50, 140], size: [4, 7], life: 0.6, glow: true });
@@ -138,7 +149,7 @@ export const domainMethods = {
     if (by) hero.setDir(Math.sign(by.tx - hero.tx), Math.sign(by.ty - hero.ty));
     this.exp.refresh?.();
     const D = this.warpVisual(hero, fx0, fy0, from, { color });
-    this.later(D * 0.5, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 70, text: `${label}で、飛ばされた`, color, size: 17, life: 1.4 }));
+    this.later(D * 0.62, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 70, text: `${label}で、飛ばされた`, color, size: 17, life: 1.4 }));
     this.emit('se', { id: 'heroWarp', gain: 0.7 });
     this.emit('log', 'girlNote', { text: `${label}で、飛ばされた` });
     this.exp.checkPickup?.(hero.tx, hero.ty);

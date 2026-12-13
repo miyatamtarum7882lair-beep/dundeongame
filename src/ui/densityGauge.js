@@ -4,6 +4,8 @@
 //   2026-12-12：管の下にレベルの宝石（ui/levelHud.js）。細い首でつながっていて、濃くなるたびに、宝石の経験値が雫になって管へ上っていく（供給）。
 //     絶頂で濃さが使われると、管の上の口から「ぴゅっ」と噴き出す（使った量に合わせて、間をおいて何度も。最後は「どぴゅっ」）
 
+import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
+
 // 層ごとの色（浅い → 深い）。それより先は、いちばん深い色のまま輝きが増す
 const LAYERS = [
   ['#ffe9a8', '#ffc85a'],
@@ -19,6 +21,8 @@ const layerColor = (i) => LAYERS[Math.min(LAYERS.length - 1, Math.max(0, i))];
 const GATHER = 0.28;
 const RISE = 0.4;
 export const FEED_ARRIVE = GATHER + RISE;
+const PART_HOLD = 1.4;   // 最後に使われてから、部位が残る秒（2026-12-13）
+const PART_IN = 0.25;    // 部位が出てくる秒
 
 export class DensityGauge {
   constructor(B) {
@@ -45,7 +49,7 @@ export class DensityGauge {
   }
 
   /** combat の 'expDensity' イベント */
-  onChange({ gain, total, spent, cooled }) {
+  onChange({ gain, total, spent, cooled, part = null, partColor = null }) {
     if (cooled) {
       this.pops.push({ text: `階段で頭が冷えた ${Math.round(gain)}`, t: 0, color: '#9fe3ff' });
       return;
@@ -53,6 +57,9 @@ export class DensityGauge {
     if (spent) {
       this.flash = 1;
       this.spentAcc += Math.max(0, -gain);
+      // 2026-12-13：相手のチャームポイントが、管を搾る（ぴゅっぴゅが続くあいだ、出ている）
+      if (part) this.part = { part, color: partColor ?? '#ff6fb8', t: this.part?.part === part ? this.part.t : 0, left: PART_HOLD };
+      else if (this.part) this.part.left = PART_HOLD;
       if (total != null && total <= 0.01) this.finalSpurt = true;   // 出しきった：最後は大きく
       return;
     }
@@ -134,6 +141,7 @@ export class DensityGauge {
       this.spurtCd = big ? 0.5 : 0.32;
     }
     this.squeeze = Math.max(0, this.squeeze - dt * 4);
+    if (this.part) { this.part.t += dt; if (this.spentAcc <= 0.05) this.part.left -= dt; if (this.part.left <= -0.3) this.part = null; }
     this.jet = Math.max(0, this.jet - dt * (this.jetBig ? 3 : 4.2));
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < 0.45);
@@ -420,6 +428,8 @@ export class DensityGauge {
       }
       g.globalAlpha = 1;
     }
+    // 2026-12-13：ぴゅっぴゅしているあいだ、相手のチャームポイントが管を搾る（胸・お尻は左右から挟む・口は吸い上げる・足は挟む・手は握る）
+    if (this.part) this.drawPart(g, tx, ty, tubeW, tubeH);
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
     g.textBaseline = 'bottom';
@@ -467,6 +477,22 @@ export class DensityGauge {
     g.restore();
   }
 }
+
+/** 濃さの管を搾る部位（ui/squeezeParts.js の絵。press：噴き出す瞬間に、ぎゅっ） */
+DensityGauge.prototype.drawPart = function drawPart(g, tx, ty, tubeW, tubeH) {
+  const P = this.part;
+  const k = Math.max(0, Math.min(1, P.t / PART_IN, 1 + P.left / 0.3));
+  if (k <= 0) return;
+  const H = tubeH * 0.8;
+  const o = { cx: tx + tubeW / 2, cy: ty + tubeH / 2 + tubeH * 0.06, top: ty + tubeH * 0.1, H, gw: tubeW, press: Math.min(1, 0.3 + 0.7 * this.squeeze), k, color: P.color };
+  g.save();
+  g.globalAlpha = k;
+  if (P.part === 'bust' || P.part === 'hip') drawPinchPair(g, P.part, o);
+  else if (P.part === 'mouth') drawLips(g, o);
+  else if (P.part === 'foot') drawFeet(g, o);
+  else { drawHandBack(g, o); drawHandFront(g, o); }
+  g.restore();
+};
 
 function heart(g, x, y, s) {
   g.beginPath();

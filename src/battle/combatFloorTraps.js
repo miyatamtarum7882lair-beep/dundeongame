@@ -204,7 +204,7 @@ export const floorTrapMethods = {
         g.lured = true;
         this.exp.refresh?.();
         const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子のそばに現れる
-        this.later(D * 0.5 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
+        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
         break;
       }
       case 'mimicChest': {

@@ -27,11 +27,12 @@ const img = (n) => fxImg(`squeeze_${n}`);
  */
 export function drawPinchPair(g, part, o) {
   const { cx, cy, H, gw, press, k } = o;
-  const Hp = H * (part === 'bust' ? 0.62 : 0.68);   // 片方の高さ（ゲージの上と下が見えるように）
+  // 2026-12-13：ゲージ全体を挟みこめる大きさに（前は高さの 6 割ほどで、ゲージに対して小さかった）。上の口だけ、少しのぞく（噴き出すところ）
+  const Hp = H * (o.fit ?? 0.96);
   const R = Hp / 2;
   const open = (1 - k) * H * 0.55;
   const inner = gw * 0.12 - press * gw * 0.38 + open;   // まん中から、内側の端まで（押すと重なりあう）
-  const y = cy + H * 0.06;
+  const y = cy + H * 0.03;
   const sx = 1 - 0.13 * press;
   const sy = 1 + 0.07 * press;
   for (const side of [-1, 1]) {
@@ -87,7 +88,7 @@ export function drawStomp(g, part, o) {
   g.translate(cx, contact);
   g.scale(1 + 0.07 * press, 1 - 0.1 * press);    // 押しつけると、横に広がる
   if (part === 'hip') {
-    const Hp = H * 0.6;
+    const Hp = H * 0.9;   // 2026-12-13：0.6 → 0.9（ゲージ全体を押しつぶせる大きさ）
     for (const side of [-1, 1]) {
       const im = img(`hip_${side < 0 ? 'l' : 'r'}`);
       g.save();

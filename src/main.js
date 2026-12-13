@@ -799,7 +799,10 @@ combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こ�
 const densityGauge = new DensityGauge(B);
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
-combat.on('expDensity', (ev) => { densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
+combat.on('expDensity', (ev) => {
+  // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
+  if (ev.spent) { const L = combat.squeezeLead?.(); if (L) ev = { ...ev, part: L.tail ? 'mouth' : L.part, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
+  densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -941,7 +944,12 @@ const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, getB: () =>
 combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
 const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });
-combat.on('statSqueeze', (ev) => statSqueeze.push({ ...ev, by: ev.by ? { name: ev.by.name } : null, color: ev.by ? combat.theme(ev.by)?.main ?? '#ff6fb8' : '#ff6fb8' }));
+combat.on('statSqueeze', (ev) => {
+  // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
+  const L = (combat.bound?.binders?.length ?? 0) >= 2 ? combat.squeezeLead?.() : null;
+  const e = L ? { ...ev, by: L.unit, part: L.tail ? 'tail' : L.part, tail: L.tail } : ev;
+  statSqueeze.push({ ...e, by: e.by ? { name: e.by.name } : null, color: e.by ? combat.theme(e.by)?.main ?? '#ff6fb8' : '#ff6fb8' });
+});
 // 2026-12-11：女の子が、どれだけ強くなったか（捧げの泉・祭壇・儀式・拘束。battle/combatGrowth.js）：画面の上の真ん中にカード
 const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('girlGrowth', (info) => girlGrowth.push(info));

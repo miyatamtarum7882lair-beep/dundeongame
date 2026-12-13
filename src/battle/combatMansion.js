@@ -546,7 +546,7 @@ export const mansionMethods = {
     const D = this.warpVisual?.(hero, fx0, fy0, from, { color: '#ff6a4a' }) ?? 0;   // 2026-12-04：鳥居の光に溶けて、別の鳥居から現れる
     this.emit('se', { id: tricked ? 'foxTrick' : 'heroWarp', gain: 0.9 });
     if (tricked) tricked.lured = true;
-    this.later(D * 0.5, () => {
+    this.later(D * 0.62, () => {
       const hb = this.body(hero);
       if (tricked) {
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `鳥居で、化かされた……（${tricked.name}のそば）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.05 });

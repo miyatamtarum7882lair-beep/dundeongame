@@ -19,6 +19,7 @@ import { isEvolved } from './skillEvolution.js';
 import { formationFor } from '../data/bindFormations.js';
 import { bindSideOf } from '../ui/boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
+import { SUMMON_TABLE } from '../data/summonGirls.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
@@ -201,6 +202,25 @@ export const bindMethods = {
   binderSides() {
     const hero = this.exp.hero;
     return (this.bound?.binders ?? []).map(({ unit }) => bindSideOf(unit.tx - hero.tx, unit.ty - hero.ty, hero.dir));
+  },
+
+  /**
+   * 搾り取り・濃さのぴゅっぴゅの演出で、どの子の部位で見せるか（2026-12-13）：
+   *   正面の子 → いなければ後ろ → 横（左・右）の順。その子のチャームポイント（しっぽのある召喚の子は、しっぽ）
+   *   拘束されていなければ、その子のシーンの主役。だれもいなければ null
+   */
+  squeezeLead() {
+    const hero = this.exp?.hero;
+    const binders = (this.bound?.binders ?? []).map((b) => b.unit).filter((u) => u && u.kind === 'enemy' && this.exp.units.includes(u));
+    let unit = null;
+    if (binders.length && hero) {
+      const rank = { front: 0, back: 1, left: 2, right: 2 };
+      unit = [...binders].sort((a, b) => rank[bindSideOf(a.tx - hero.tx, a.ty - hero.ty, hero.dir)] - rank[bindSideOf(b.tx - hero.tx, b.ty - hero.ty, hero.dir)])[0];
+    } else unit = this.solo?.units?.[0] ?? null;
+    if (!unit) return null;
+    const tail = SUMMON_TABLE[unit.speciesId]?.tail ?? null;
+    const part = charmAttrsOf(unit.speciesId)?.[0] ?? this.attrOf?.(unit.speciesId) ?? 'bust';
+    return { unit, part: ATTRS[part] && part !== 'all' ? part : 'bust', tail, binders: binders.length };
   },
 
   // 複数方向からの拘束の陣形を求め直す。新しく成立した陣形は演出で知らせる

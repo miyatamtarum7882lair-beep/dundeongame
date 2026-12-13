@@ -227,7 +227,7 @@ export const girlComboMethods = {
             hero.fromY = cell.y;
             this.exp.refresh?.();
             const D = this.warpVisual?.(hero, fx0, fy0, from, { color: this.theme(u).main }) ?? 0;   // 2026-12-04：光に溶けて、その子のそばに現れる
-            this.later(D * 0.5, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 100, text: `${u.name}のそばへ、連れていかれた`, color: this.theme(u).main, size: 18, life: 1.6 }));
+            this.later(D * 0.62, () => this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 100, text: `${u.name}のそばへ、連れていかれた`, color: this.theme(u).main, size: 18, life: 1.6 }));
             this.emit('se', { id: 'heroWarp', gain: 0.8 });
           }
         });

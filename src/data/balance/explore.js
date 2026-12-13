@@ -22,7 +22,7 @@ export const EXPLORE = {
         treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
         enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 },
         packSize: { min: 1, max: 3 },
-        reinforce: { everyTurns: 39, maxEnemies: 8, minPathDist: 10 },
+        reinforce: { everyTurns: 58, maxEnemies: 8, minPathDist: 10 },
         aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
       },
       // 草むら：奥は seeRange マス以内に来ないと見えない（隠れている敵も）。主人公が入っていると、敵が気づく距離が hideAggro まで縮む
@@ -103,7 +103,7 @@ export const EXPLORE = {
         roomLit: true,
         enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
         packSize: { min: 2, max: 3 },
-        reinforce: { everyTurns: 18, maxEnemies: 12, minPathDist: 9 },
+        reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
         aggroRange: 12
       },
       // 街区（districtTerrains.js）：階段で 2 枚の札から選ぶ（1 階はくじ）。dungeon：その街区だけの地形・視界の上書き
@@ -152,7 +152,7 @@ export const EXPLORE = {
         key: { weight: 1, nightTurns: 100, label: '鍵を持つ子', icon: '🔑', desc: 'どこかの子が、出口の鍵を持っている。その子を倒すと、出口が開く' },
         lamp: { weight: 1, nightTurns: 80, label: '遠くの灯り', icon: '✦', desc: '出口は、はじめから見えている。ただし、いちばん遠く' }
       },
-      night: { turns: 50, levelAdd: 6, reinforceEvery: 12 },
+      night: { turns: 50, levelAdd: 6, reinforceEvery: 18 },
       // 賭けのイベント（マップ上。1 つの階に perFloor 個、種類は重ならない）。近づくと、得るものと危険が出る
       gambles: {
         perFloor: [1, 2], minDist: 10, apart: 10, noticeRange: 3,
@@ -187,7 +187,7 @@ export const EXPLORE = {
       // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
       //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
       revealStairsTurns: 50, pressureMul: 1.6,
-      floorWaves: { every: 24, strongAfter: 150 },   // 2026-12-04：前は every 16・strongAfter 110
+      floorWaves: { every: 36, strongAfter: 180 },   // 2026-12-04：前は every 16・strongAfter 110
       // 部屋のしくみ（battle/combatMansion.js）
       //   noboseMax：のぼせの満タン（大浴場の湯気の 1 歩で +1。湯気の外で 1 ターン noboseCool 下がる）・noboseTurns：湯あたりで動けない・noboseLure：気づく子
       //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
@@ -245,7 +245,7 @@ export const EXPLORE = {
         extraCorridorRate: 0.35,
         enemiesPerFloor: { min: 7, max: 9, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め（2026-12-03：広くなったぶん +2）
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 39, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 58, maxEnemies: 10, minPathDist: 10 },
         aggroRange: 9
       }
     },
@@ -271,7 +271,7 @@ export const EXPLORE = {
         extraCorridorRate: 0.35,
         enemiesPerFloor: { min: 2, max: 4, perFloor: 0.15 },   // 2026-12-06：4〜6（+0.3/階）→ 2〜4（+0.15/階）
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 60, maxEnemies: 6, minPathDist: 10 },   // 2026-12-06：36 ターンごと・10 体まで → 60 ターンごと・6 体まで
+        reinforce: { everyTurns: 90, maxEnemies: 6, minPathDist: 10 },   // 2026-12-06：36 ターンごと・10 体まで → 60 ターンごと・6 体まで
         aggroRange: 10
       },
       climaxFee: 0.25,           // お代：果てるたびに、持っているお金のこれだけ
@@ -328,7 +328,7 @@ export const EXPLORE = {
     relatedPackChance: 0.4,           // 群れの仲間が、頭と関連のある敵（enemyGroups.js）になる確率
     packRadius: 2,
     // 時間がたつと、見えない所から敵が増える（maxEnemies まで）
-    reinforce: { everyTurns: 45, maxEnemies: 7, minPathDist: 10 },
+    reinforce: { everyTurns: 68, maxEnemies: 7, minPathDist: 10 },
     // 拘束されると、声を聞きつけた敵が見えない所から来る。bindAggroRange 以内の敵も気づいて寄ってくる
     bindCall: { chance: 0.25, min: 1, max: 1, cooldownTurns: 40, minPathDist: 5, maxPathDist: 12 },   // 拘束の声を聞きつけて来る子（chance で 1 人。来たら cooldownTurns は来ない）
     bindAggroRange: 18,
