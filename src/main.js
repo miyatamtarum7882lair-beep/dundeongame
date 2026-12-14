@@ -1,5 +1,6 @@
 // File: src/main.js
 import { tamerObeyChoose } from './battle/girls/stage4/domainGirls.js';
+import { BEG_OPEN, BEG_THINK } from './battle/combatLimit.js';
 import { B } from './data/balance.js';
 import { viewZoom } from './ui/viewZoom.js';
 import { stageRoster } from './data/stages.js';
@@ -99,6 +100,7 @@ import { ADVENTURERS } from './data/adventurers.js';
 import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge } from './ui/densityGauge.js';
+import { DensityFeedFx } from './ui/densityFeedFx.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb } from './data/stages.js';
 import { drawDebuffPanel, drawDebuffPanelCached, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
@@ -797,11 +799,29 @@ combat.on('selfPressPulse', () => boundCharm.kick());
 combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こぼれ拘束：真ん中の絵から、噴き出す（2026-11-29）
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
+// 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
+const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
+let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
+let gaugeCenter = 0;       // 一枚絵の絶頂のあいだ、管とレベルを真ん中へ寄せる（0〜1）
+let gaugeCenterAt = null;  // 寄せる先の管の口
+let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
+densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
+densityGauge.onSpurt = (k, big) => {
+  if (!gaugeMouth || exploration.base) return;
+  const sf = soloView.feedTarget?.() ?? null;
+  const unit = sf?.unit ?? combat.squeezeLead?.()?.unit ?? feedLead;
+  const W = B.render.logicalWidth;
+  const hk = hudScaleOf(save);
+  const panelAt = sf
+    ? { x: Math.min(W - 100, sf.x + sf.r + 170), y: Math.max(110, sf.y - 70), r: 88 }
+    : { x: gaugeMouth.x + 112 * hk, y: gaugeMouth.y + 40 * hk, r: 62 * hk };
+  densityFeed.launch(gaugeMouth, { k, big, sid: unit?.speciesId ?? null, charm: sf, panelAt });
+};
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('expDensity', (ev) => {
   // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
-  if (ev.spent) { const L = combat.squeezeLead?.(); if (L) ev = { ...ev, part: L.tail ? 'mouth' : L.part, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
+  if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'mouth' : L.part, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
   densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
@@ -1600,6 +1620,7 @@ function showWebRecapIfAny() {
   save.currentRun.webStart = null;
   scheduleSave(save);
   webToast.clear();
+  densityFeed.clear(); feedLead = null;
   heroWebLoss.clear();
   girlGrowth.clear();
   hudBarFx.reset();
@@ -2718,10 +2739,26 @@ function render() {
   const tubeH = 88;
   const gemY = gaugeY + tubeH + 20 + LV.r + 8;   // 2026-12-13：首が見えるように、間をあける（管を少し短く）
   levelHud.place(LV.cx, gemY, LV.r, true);
-  const drawDensityAndLevel = () => withHudScale(gHires, hudK, 16, gaugeY, () => {
-    densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
-    levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
-  });
+  // 2026-12-14：一枚絵の絶頂のあいだは、管とレベルを画面の真ん中（絵の左下）へ寄せる。ぴゅっぴゅが、絵のチャームポイントにかかるように
+  const soloFeedOn = Boolean(soloView.feedTarget?.());
+  const mouth0 = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + hudK };
+  if (soloFeedOn) gaugeCenterAt = { x: B.render.logicalWidth / 2 - 250, y: B.render.logicalHeight * 0.46 };
+  gaugeCenter += ((soloFeedOn ? 1 : 0) - gaugeCenter) * Math.min(1, clock.realDtSec * 4);
+  if (gaugeCenter < 0.002) gaugeCenter = 0;
+  const gcE = gaugeCenter * gaugeCenter * (3 - 2 * gaugeCenter);
+  const gOff = gcE > 0 && gaugeCenterAt ? { x: (gaugeCenterAt.x - mouth0.x) * gcE, y: (gaugeCenterAt.y - mouth0.y) * gcE } : { x: 0, y: 0 };
+  gaugeMouth = { x: mouth0.x + gOff.x, y: mouth0.y + gOff.y };
+  densityFeed.update(clock.realDtSec);
+  const drawDensityAndLevel = () => {
+    gHires.save();
+    gHires.translate(gOff.x, gOff.y);
+    withHudScale(gHires, hudK, 16, gaugeY, () => {
+      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
+      levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
+    });
+    gHires.restore();
+    densityFeed.draw(gHires);
+  };
   if (!levelOnTop) drawDensityAndLevel();
   if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   choiceWaitFrame(clock.realDtSec);
@@ -2940,22 +2977,64 @@ function openBegView() {
     background: 'radial-gradient(ellipse at center, rgba(120, 10, 70, 0.78), rgba(10, 2, 10, 0.92))' });
   const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: '920px' });
   root.append(panel);
+  // 2026-12-14：会話をはさむ。その子が、主人公の気持ちを代弁して聞いてくる（主人公は話さない）
+  const pickL = (a) => a[Math.floor(Math.random() * a.length)];
+  const talk = el('div', `${e.name}「${pickL(BEG_OPEN)}」`, { fontSize: '20px', fontWeight: 'bold', color: '#fff', padding: '12px 20px', borderRadius: '14px', maxWidth: '760px', lineHeight: '1.5',
+    background: 'rgba(40, 6, 30, 0.85)', border: '2px solid #ff6fb5', boxShadow: '0 0 18px rgba(255,45,134,.35)' });
+  const begHint = el('div', '果てさせ方を選んで、おねだりする。濃くなり、その部位に弱くなる（子によっては、聞いてもらえない）', { fontSize: '14px', color: '#ffd6ec' });
   panel.append(
     el('div', `${e.name}に、おねだり……♡`, { fontSize: '28px', fontWeight: 'bold', color: '#ff8fc8', textShadow: '0 0 16px rgba(255,45,134,.7)' }),
-    el('div', '果てさせ方を選んで、おねだりする。濃くなり、その部位に弱くなる（子によっては、聞いてもらえない）', { fontSize: '14px', color: '#ffd6ec' })
+    talk,
+    begHint
   );
   const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(180px, 220px))`, gap: '12px' });
   panel.append(row);
   let done = false;
-  const finish = (opt) => {
-    if (done) return;
-    done = true;
+  const close = (opt) => {
     window.removeEventListener('keydown', onKey, true);
     root.remove();
     begView = null;
     clock.resume('beg');
     if (opt) exploration.doBeg(e, opt);
   };
+  // 2026-12-14：選んだら、その子の答えを見せてから（会話 → 間 → 「いいよ♡」か「だーめ♡」）
+  const finish = (opt) => {
+    if (done) return;
+    done = true;
+    if (!opt) { close(null); return; }
+    const refused = combat.begWillRefuse?.(e, opt) ?? false;
+    const R = combat.begUniqueOf?.(e)?.refuse;
+    row.remove();
+    cancel.remove();
+    begHint.remove();
+    talk.textContent = `${e.name}「${pickL(BEG_THINK).replace('{way}', o2way(opt))}」`;
+    const stamp = el('div', '', { fontSize: '44px', fontWeight: '900', minHeight: '58px', letterSpacing: '4px', transition: 'transform .25s, opacity .25s', opacity: '0', transform: 'scale(1.6)' });
+    const answer = el('div', '', { fontSize: '18px', color: '#ffe0f0', minHeight: '26px', maxWidth: '760px', textAlign: 'center', lineHeight: '1.5' });
+    const next = el('div', '', { fontSize: '13px', color: '#d9b3c9', minHeight: '18px' });
+    panel.append(stamp, answer, next);
+    audio.playSE('begPlead', { gain: 0.8 });
+    const going = { opt: { ...opt, refused, shown: true } };
+    setTimeout(() => {
+      stamp.textContent = refused ? '✕ だーめ♡' : '♡ いいよ♡';
+      stamp.style.color = refused ? '#c9b8c8' : '#ff4f9a';
+      stamp.style.textShadow = refused ? '0 0 14px rgba(90,58,80,.9)' : '0 0 18px rgba(255,45,134,.9)';
+      stamp.style.opacity = '1';
+      stamp.style.transform = 'scale(1)';
+      answer.textContent = refused ? `${e.name}「${R?.line ?? 'だーめ♡ ……まだ、イかせてあげない'}」` : `${e.name}「しかたないなあ……♡ おねだりどおりに、果てさせてあげる」`;
+      next.textContent = 'クリック・Enter で つづける';
+      audio.playSE(refused ? 'smugBuzz' : 'heartPop', { gain: 0.8 });
+      going.ready = true;
+    }, 1100);
+    const go = () => { if (!going.ready || going.done) return; going.done = true; close(going.opt); };
+    root.addEventListener('click', go);
+    going.key = (ev) => { if (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); go(); } };
+    window.addEventListener('keydown', going.key, true);
+    setTimeout(go, 4200);   // 置いておいても、つづく
+    going.cleanup = () => window.removeEventListener('keydown', going.key, true);
+    const origRemove = root.remove.bind(root);
+    root.remove = () => { going.cleanup(); origRemove(); };
+  };
+  const o2way = (o) => String(o.way ?? '').replace(/（.*?）/g, '');
   opts.forEach((o, i) => {
     const card = el('button', '', { padding: '14px 12px', borderRadius: '14px', cursor: 'pointer', color: '#fff', font: 'inherit', textAlign: 'left',
       background: 'linear-gradient(160deg, rgba(255,45,134,.35), rgba(60,10,50,.92))', border: '2px solid #ff6fb5', boxShadow: '0 0 18px rgba(255,45,134,.35)',
@@ -2967,7 +3046,7 @@ function openBegView() {
     card.addEventListener('click', () => finish(o));
     row.append(card);
   });
-  const cancel = el('button', 'やめる（0）', { padding: '8px 24px', borderRadius: '12px', cursor: 'pointer', color: '#ddd', font: 'inherit', fontSize: '14px',
+  const cancel = el('button', 'おねだりしない（0）', { padding: '8px 24px', borderRadius: '12px', cursor: 'pointer', color: '#ddd', font: 'inherit', fontSize: '14px',
     background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.25)' });
   cancel.type = 'button';
   cancel.addEventListener('click', () => finish(null));
@@ -3125,7 +3204,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

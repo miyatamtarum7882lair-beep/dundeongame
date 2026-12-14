@@ -31,6 +31,14 @@ export const ZONES = {
   tease: { label: '固有', color: '#ffd36b' }
 };
 export const ZONE_SIZE = 4;
+// 2026-12-14：ウェブが進んだ理由のひとこと（戦闘の知らせ「ウェブ♡ わざと」。battle/combatTree.js の webDeed）
+export const WEB_DEED_WHY = { accept: '乗った', deliberate: 'わざと', timeout: '黙ってた', lured: '自分から', showTouch: '触れた', showTouchInvited: '触れた', bindIdle: 'もがかない', crit: '急所' };
+// 全体図の「進む条件」（ゾーンごと。balance.web.deeds の点の入り方と同じ）。果てるのが、いちばん大きい（3 つとも）
+export const WEB_GROW_HINT = {
+  charm: '誘いに乗る・わざと当たる・自分から食らう・見せつけに触る',
+  cruel: 'わざと当たる・自分から食らう・急所に当たる・拘束でもがかない',
+  tease: '誘いに乗る・黙っている・拘束でもがかない'
+};
 // 小さなノード（数値の補正）：ゾーンの大きなノードから枝分かれする。どの子も同じ（大きなノードの間で開く）
 //   i 番目は、大きなノード i と i+1 の間の点で開く（4 つ目は、大きなノード 4 とブリッジの間）
 export const MINOR_NODES = {

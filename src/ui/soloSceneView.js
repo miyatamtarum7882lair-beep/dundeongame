@@ -176,6 +176,27 @@ export class SoloSceneView {
     if (last) c.flash = 0.85;
   }
 
+  /**
+   * 2026-12-14：絶頂の最中で、一枚絵が出ていれば、ぴゅっぴゅをかける先（チャームポイント・画面の座標）。ほかは null
+   *   { x, y, r, unit }（ui/densityFeedFx.js）
+   */
+  feedTarget() {
+    const c = this.cur;
+    if (!c || c.closing || c.steps[c.index]?.kind !== 'peak') return null;
+    const L = this.layout();
+    const i = L?.charms?.findIndex(Boolean) ?? -1;
+    if (i < 0) return null;
+    return { ...L.charms[i], unit: c.info.units[i] };
+  }
+
+  /** 雫がかかった：絵が脈打ち、チャームポイントが吸いこむ（strength：0〜1） */
+  onFed(strength = 0.3) {
+    const c = this.cur;
+    if (!c) return;
+    c.pulse = Math.max(c.pulse, 0.5 + strength);
+    c.glow = Math.min(1.4, c.glow + 0.2 + 0.4 * strength);
+  }
+
   /** 絶頂が終わった（combat の soloClimaxEnd） */
   climaxEnded() {
     const c = this.cur;

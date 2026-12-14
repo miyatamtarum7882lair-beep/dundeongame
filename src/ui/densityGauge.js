@@ -110,6 +110,7 @@ export class DensityGauge {
     for (let i = 0; i < nd; i++) this.drips.push({ side: Math.random() < 0.5 ? -1 : 1, y: 0, v: 0, t: -i * 0.12, life: 1.6 + Math.random() * 0.6, s: 2.5 + Math.random() * 2 });
     if (this.drips.length > 8) this.drips.splice(0, this.drips.length - 8);
     this.pops.push({ text: big ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡', t: 0, color: big ? '#ffffff' : '#ffd6ec', spurt: true, big });
+    this.onSpurt?.(k, big);   // 2026-12-14：相手（ウェブ・一枚絵のチャームポイント）へ雫を飛ばす（ui/densityFeedFx.js）
   }
 
   update(dt, value) {

@@ -334,6 +334,7 @@ export const shotMethods = {
     const S = this.B.shots ?? {};
     const streakK = e ? Math.min(this.B.shots?.love?.streakMax ?? 3, 1 + (this.B.shots?.love?.streakMpPer ?? 0.35) * (e.shotStreak ?? 0)) : 1;   // 連続で当たるほど重い（2026-12-01）
     const self = this.shotSelfHit(s, D);   // 2026-12-13：自分から当たりにいった（'into'：当たる場所へ歩いた／'still'：予告を見ても動かなかった）
+    if (s) s.self = self;   // 2026-12-14：あとの処理（肖像画のキス）が見る
     const selfMul = self ? (self === 'into' ? S.self?.intoMul : S.self?.stillMul) ?? 1 : 1;
     if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK * selfMul, D.attr, D.label, { noFinish: true });
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン

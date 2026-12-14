@@ -1,0 +1,206 @@
+// File: tools/test-safe-lounge.mjs
+// 2026-12-14：セーフティルームのエロ味方（battle/combatSafeLounge.js）
+//   部屋に入ってくつろぐ・部屋ごとに 1 回の誘い（会話 → 選択肢）・乗ると限界に入るが、結界の中では果てない・
+//   断るとすねるだけ・黙っているとされるがまま（堕ち度は上がらない）・拘束などの最中は始まらない・途中で崩れたら取りやめ（必ず終わる）
+import assert from 'node:assert/strict';
+import { B } from '../src/data/balance.js';
+import { createDefaultSave } from '../src/data/saveSchema.js';
+import { Exploration } from '../src/dungeon/exploration.js';
+import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, lewdAllyState } from '../src/data/lewdAllies.js';
+import { LOUNGE, LOUNGE_ASK } from '../src/battle/combatSafeLounge.js';
+import { SE_TABLE } from '../src/data/seTable.js';
+
+const loseAll = (p) => { for (const b of Object.keys(ALLY_OF)) p.companions[b] = { ...(p.companions[b] ?? {}), lost: true, join: false }; };
+const charmGirls = (p) => { p.skillTrees ??= {}; for (const id of ['kissDevil', 'peachGal', 'thiefChan', 'jitoMaid', 'sweetOnee']) p.skillTrees[id] = { pts: {}, complete: true }; };
+const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
+
+// ---- データ：4 人ぶん・音は今ある SE ----
+for (const id of LEWD_ALLY_IDS) {
+  const T = LOUNGE[id];
+  assert.ok(T, `${id}：くつろぎのデータ`);
+  for (const k of ['lounge', 'talk1', 'talk2', 'intro', 'accept', 'after', 'resist', 'regret', 'timeout', 'chime']) assert.ok(T[k]?.length, `${id}.${k}`);
+  assert.ok(SE_TABLE[T.se] && SE_TABLE[T.se2], `${id}：SE がある`);
+  assert.ok(T.acceptLabel && T.resistLabel);
+}
+assert.deepEqual(Object.keys(LOUNGE).sort(), [...LEWD_ALLY_IDS].sort());
+
+function setup(id = 'maidAlly') {
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'dungeon';
+  save.currentRun.floor = 3;
+  Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
+  loseAll(save.persistent);
+  if (id === 'loverAlly') charmGirls(save.persistent);
+  const st = lewdAllyState(save.persistent, id);
+  st.met = true;
+  st.join = true;
+  const exp = new Exploration(B, save);
+  const c = exp.combat;
+  c.lewdAllyStartRun();
+  exp.startFloor(3);
+  const r = exp.safeRoom;
+  assert.ok(r, 'セーフティルームがある');
+  exp.map.isVisible = () => true;
+  exp.units = exp.units.filter((u) => u.kind === 'hero');
+  const q = [];
+  c.later = (_s, fn) => q.push(fn);
+  const flush = () => { for (let i = 0; i < 20 && q.length; i++) q.shift()(); };
+  const se = [];
+  c.on('se', (p) => se.push(p.id));
+  exp.hero.moveTo(r.x, r.y);
+  exp.refresh?.();
+  exp.safeRoomStep();   // はじめて入った：回復
+  // 部屋の外、ふちのそばに出す
+  let spot = null;
+  for (let d = 1; d <= 4 && !spot; d++) for (let x = r.x - d; x < r.x + r.w + d && !spot; x++) for (const y of [r.y - d, r.y + r.h - 1 + d]) if (!spot && exp.map.isWalkable(x, y) && !exp.unitAt(x, y) && !exp.inSafeRoom(x, y)) spot = { x, y };
+  assert.ok(spot, '外の空きマス');
+  const a = c.lewdAllySpawn(id, spot.x, spot.y);
+  assert.ok(a);
+  exp.turnCount = 10;
+  const step = (n = 1, rnd = 0) => { for (let i = 0; i < n; i++) { exp.turnCount += 1; withRandom(rnd, () => c.lewdAllyTurn(a)); } };
+  return { save, exp, c, a, r, q, flush, se, step, s: c.lewdRun(id), id };
+}
+
+// ---- くつろぐ：部屋に入ってきて、ひとこと。誘惑（胸を当てる など）はしない ----
+{
+  const t = setup('gyaruAlly');
+  const { c, a, r } = t;
+  let said = [];
+  c.on('speak', (p) => said.push(p.text ?? p.line));
+  const mp0 = c.hs.mp;
+  for (let i = 0; i < 8 && !t.exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(t.exp.inSafeRoom(a.tx, a.ty), '部屋に入ってくる');
+  assert.ok(!(a.tx === r.cx && a.ty === r.cy && r.potion), '薬の上には立たない');
+  t.step(1, 0.99);
+  assert.ok(r.lounge.said.gyaruAlly, 'くつろぎのひとこと');
+  t.s.t = 99; t.s.signT = 99; t.s.magicT = 99;
+  t.step(3, 0.99);   // 誘いの確率（0.99）は外す
+  assert.equal(c.hs.mp, mp0, '部屋の中では、我慢を削らない');
+  assert.equal(c.choice, null);
+}
+
+// ---- 誘い → 乗る：限界に入る。でも結界の中では果てない。ウェブ・印・堕ち度 ----
+for (const id of LEWD_ALLY_IDS) {
+  const t = setup(id);
+  const { c, exp, a, r } = t;
+  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
+  assert.equal(r.lounge.phase, 'talk', `${id}：会話が始まる`);
+  assert.equal(c.choice, null, 'まだ選択肢は出ない（会話が先）');
+  t.flush();
+  assert.ok(c.choice, `${id}：選択肢が出る`);
+  assert.equal(c.choice.skillId, LOUNGE_ASK);
+  assert.ok(c.choice.info.notes?.accept.includes('果てられない'), '説明');
+  assert.equal(c.choice.info.choice.acceptLabel, LOUNGE[id].acceptLabel);
+  assert.ok(Math.max(Math.abs(a.tx - exp.hero.tx), Math.abs(a.ty - exp.hero.ty)) <= 1, 'となりに寄ってくる');
+  const branch = LOUNGE[id].branch;
+  const w0 = lewdAllyState(t.save.persistent, id).web.pts[branch] ?? 0;
+  const st0 = c.lewdStacks()[LEWD_ALLIES[id].sign.stack] ?? 0;
+  const fallSe = t.se.filter((x) => x === 'fallSting').length;
+  c.resolveChoice('accept');
+  t.flush();
+  assert.equal(c.choice, null);
+  assert.ok(c.limitOn(), `${id}：限界に入った`);
+  assert.ok(c.hs.mp > c.limitFloor(), '結界の中では果てない（底の手前）');
+  assert.ok(c.hs.mp < c.hs.maxMp, '絶頂ゲージも削られている');
+  assert.ok(!c.climax.isClimax(), '絶頂していない');
+  assert.ok((lewdAllyState(t.save.persistent, id).web.pts[branch] ?? 0) > w0, 'ウェブが進む');
+  assert.ok((c.lewdStacks()[LEWD_ALLIES[id].sign.stack] ?? 0) > st0, '印が重なる');
+  assert.ok(t.se.filter((x) => x === 'fallSting').length > fallSe, '堕ち度');
+  assert.ok(r.lounge.done, '部屋ごとに 1 回');
+  // 次のターン：もう誘わない・部屋で我慢は戻らない
+  const mp1 = c.hs.mp;
+  t.step(6, 0);
+  t.flush();
+  assert.equal(c.choice, null, '2 回目は無い');
+  exp.safeRoomStep();
+  assert.equal(c.hs.mp, mp1, '限界のあいだ、部屋で戻らない');
+}
+
+// ---- もう限界のときに乗る：絶頂ゲージが削れる（底の手前まで） ----
+{
+  const t = setup('chinaAlly');
+  const { c, exp, a } = t;
+  c.enterLimit();
+  c.hs.mp = c.limitFloor() + 20;
+  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
+  t.flush();
+  assert.ok(c.choice);
+  c.resolveChoice('accept');
+  assert.equal(c.hs.mp, c.limitFloor() + 1, '底の手前で止まる');
+  assert.ok(!c.climax.isClimax());
+}
+
+// ---- 断る：すねるだけ（何も起きない） ----
+{
+  const t = setup('maidAlly');
+  const { c, exp, a, r } = t;
+  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
+  t.flush();
+  const mp0 = c.hs.mp;
+  const w0 = JSON.stringify(lewdAllyState(t.save.persistent, 'maidAlly').web.pts);
+  c.resolveChoice('resist');
+  t.flush();
+  assert.equal(c.hs.mp, mp0, '我慢はそのまま');
+  assert.ok(!c.limitOn(), '限界にならない');
+  assert.equal(JSON.stringify(lewdAllyState(t.save.persistent, 'maidAlly').web.pts), w0);
+  assert.ok(t.se.includes('sulkySigh'), 'すねる');
+  assert.ok(r.lounge.done);
+}
+
+// ---- 黙っている：されるがまま（失うものは同じ・堕ち度は上がらない） ----
+{
+  const t = setup('loverAlly');
+  const { c, exp, a } = t;
+  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
+  t.flush();
+  const fallSe = t.se.filter((x) => x === 'fallSting').length;
+  c.resolveChoice('timeout');
+  assert.ok(c.limitOn(), '限界');
+  assert.equal(t.se.filter((x) => x === 'fallSting').length, fallSe, '堕ち度は上がらない');
+}
+
+// ---- 始まらない：拘束・選択肢の最中。会話の途中で部屋を出たら取りやめ → あとで、もう一度 ----
+{
+  const t = setup('maidAlly');
+  const { c, exp, a, r } = t;
+  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  c.bound = { binders: [] };
+  t.step(4, 0);
+  assert.equal(r.lounge.phase, null, '拘束のあいだは始まらない');
+  c.bound = null;
+  t.step(1, 0);
+  assert.equal(r.lounge.phase, 'talk');
+  // 会話の途中で、主人公が部屋を出る
+  let out = null;
+  for (let y = r.y - 1; y <= r.y + r.h && !out; y++) for (let x = r.x - 1; x <= r.x + r.w && !out; x++) if (!exp.inSafeRoom(x, y) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
+  const back = { x: exp.hero.tx, y: exp.hero.ty };
+  exp.hero.moveTo(out.x, out.y);
+  t.flush();
+  assert.equal(c.choice, null, '選択肢は出ない');
+  assert.equal(r.lounge.phase, null, '取りやめ');
+  assert.ok(!r.lounge.done, 'まだ終わっていない（あとで、もう一度）');
+  exp.hero.moveTo(back.x, back.y);
+  t.step(B.safeRoom.lounge.retryTurns + 1, 0);
+  t.flush();
+  assert.ok(c.choice?.skillId === LOUNGE_ASK, '戻ってくると、また誘う');
+  // 選択肢が取りやめになった（答えが来ない）：必ず終わる
+  c.cancelChoice();
+  t.step(1, 0.99);
+  assert.equal(r.lounge.phase, null, '取りやめのあと、止まったままにならない');
+}
+
+// ---- 部屋の外では、ふだんどおり ----
+{
+  const t = setup('gyaruAlly');
+  const { c, exp, r } = t;
+  let out = null;
+  for (let y = r.y - 2; y <= r.y + r.h + 1 && !out; y++) for (let x = r.x - 2; x <= r.x + r.w + 1 && !out; x++) if (!exp.nearSafeRoom(x, y, 0) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
+  exp.hero.moveTo(out.x, out.y);
+  assert.equal(c.safeLoungeAct(t.a), false);
+}
+
+console.log('safe lounge OK');

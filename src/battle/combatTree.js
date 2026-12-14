@@ -4,7 +4,9 @@
 //   計算は battle/skillTree.js、ツリーの中身は data/skillTrees.js
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { BRANCHES, ZONES, branchLabel } from '../data/skillTrees.js';
+import { BRANCHES, ZONES, branchLabel, WEB_DEED_WHY } from '../data/skillTrees.js';
+
+const WEB_ZONE_COLOR = Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.color]));
 import { addTreePoints, defeatPoints, wantBranch, treeComplete } from './skillTree.js';
 import { lineageMates } from '../data/lineages.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -43,7 +45,7 @@ export const treeMethods = {
    * 絶頂のほかに、ウェブが進むこと（balance.web.deeds）：自分から誘惑に乗った・クリティカルに当たった など
    *   quiet：その子の上に「ウェブ +N」を出さない（拘束中、毎秒のもの）
    */
-  webDeed(e, kind, { quiet = false, mul = 1 } = {}) {
+  webDeed(e, kind, { quiet = false, mul = 1 } = {}) {   // 2026-12-14：知らせは「ウェブ♡ わざと」のように、理由をひとことで
     if (!e || e.kind !== 'enemy' || !SKILL_TREES[e.speciesId]) return [];
     const base = this.B.web?.deeds?.[kind];
     if (!base) return [];
@@ -53,7 +55,9 @@ export const treeMethods = {
     const events = this.treeGain(e, pts, e);
     if (!quiet && sum > 0 && this.exp?.units?.includes(e) && !this.save.sandboxBackup && !this.exp?.arena) {
       const b = this.body(e);
-      this.fx({ type: 'callout', delay: 0.5, x: b.x + 36, y: this.head(e).y - 44, text: `ウェブ +${Math.round(sum * 10) / 10}♡`, color: '#ff7ab8', size: 15, life: 1.3, rise: 14 });
+      // 2026-12-14：数字ではなく、なぜ進んだか（ひとこと）。色は、いちばん多く入ったゾーンの色（チャームポイント 桃・系統 紫・固有 金）
+      const top = Object.entries(pts).sort((x, y) => y[1] - x[1])[0]?.[0];
+      this.fx({ type: 'callout', delay: 0.5, x: b.x + 36, y: this.head(e).y - 44, text: `ウェブ♡ ${WEB_DEED_WHY[kind] ?? ''}`.trim(), color: WEB_ZONE_COLOR[top] ?? '#ff7ab8', size: 15, life: 1.3, rise: 14 });
     }
     return events;
   },

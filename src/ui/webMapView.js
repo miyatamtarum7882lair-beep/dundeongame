@@ -7,6 +7,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer, WEB_WORLD } from './webWorld.js';
 import { ICON_LABEL, drawIcon } from './webDraw.js';
+import { ZONES, WEB_GROW_HINT } from '../data/skillTrees.js';
 import { hasCharmSetup } from './girlCodexView.js';
 
 export function openWebMap({ save, B, onPick, onClose }) {
@@ -28,6 +29,11 @@ export function openWebMap({ save, B, onPick, onClose }) {
     legend.append(item);
   }
   top.append(legend);
+  // 2026-12-14：進む条件（ゾーンの色・ひとこと）。果てるのが、いちばん大きい
+  const grow = el('div', '', { display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', fontSize: '12px', color: '#d9c4e0', width: '100%' });
+  grow.append(el('span', '進む：◎ 果てる', { color: '#ffb9dc', fontWeight: 'bold' }));
+  for (const [z, hint] of Object.entries(WEB_GROW_HINT)) grow.append(el('span', `● ${ZONES[z].label}　${hint}`, { color: ZONES[z].color }));
+  top.append(grow);
   top.append(el('div', '', { flex: '1' }));
   root.append(top);
   const wrap = el('div', '', { flex: '1', position: 'relative' });

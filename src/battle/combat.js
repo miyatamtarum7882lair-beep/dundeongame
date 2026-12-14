@@ -74,6 +74,7 @@ import { milkMethods } from './combatMilk.js';
 import { baitMethods } from './combatBait.js';
 import { heroFinisherMethods } from './combatHeroFinisher.js';
 import { heroSkillFxMethods } from './heroSkillFx.js';
+import { safeLoungeMethods } from './combatSafeLounge.js';
 import { growthMethods } from './combatGrowth.js';
 import { aimMethods } from './combatAim.js';
 import { enemySynergyMethods } from './combatSynergy.js';
@@ -103,6 +104,7 @@ import { gearMethods } from './combatGear.js';
 import { domainMethods } from './combatDomain.js';
 import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
+import { portraitKissMethods } from './combatPortraitKiss.js';
 import { mansionMethods } from './combatMansion.js';
 import { castleMethods } from './combatCastle.js';
 import { tetherMethods } from './combatTether.js';
@@ -602,6 +604,7 @@ mixin(Combat,
   domainMethods,
   fountainMethods,
   trapHarvestMethods,
+  portraitKissMethods,   // 肖像画のキス（2026-12-14）
   mansionMethods,
   castleMethods,
   tetherMethods,
@@ -686,6 +689,7 @@ mixin(Combat,
   baitMethods,
   heroFinisherMethods,
   heroSkillFxMethods,
+  safeLoungeMethods,   // セーフティルームのエロ味方：くつろぐ・膝枕などの誘い（2026-12-14。combatSafeLounge.js）
   aimMethods,
   growthMethods   // 女の子が、どれだけ強くなったか（2026-12-11。combatGrowth.js）
 );

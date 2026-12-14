@@ -377,7 +377,7 @@ export const trapHarvestMethods = {
     if (!hero) return;
     for (const s of this.kissStatues()) {
       const P = s.prop;
-      if (busy || !this.statueSees(s, hero)) { P.aim = null; P.t = Math.min(P.t ?? 0, (S.every ?? 2.4) * 0.6); continue; }
+      if (busy || this.portraitKiss || !this.statueSees(s, hero)) { P.aim = null; P.t = Math.min(P.t ?? 0, (S.every ?? 2.4) * 0.6); continue; }
       if (P.aim != null) {
         P.aim -= dt;
         if (P.aim > 0) continue;
@@ -415,13 +415,16 @@ export const trapHarvestMethods = {
     const owner = nearestGirl(this, s.tx, s.ty, S.ownerRange ?? 10);
     const dist = Math.max(1, Math.hypot(to.x - s.tx, to.y - s.ty));
     const marks = this.statueMarks();
-    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1 + (S.markMul ?? 0) * marks, grow: 0, style: null, size: 1.1 + 0.08 * marks, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty }, h0: this.statueMouthAt(s).up, fdy: this.statueMouthAt(s).dy });   // 唇から飛び出す（ui/dungeonView.js の drawShots）
+    const hero = this.exp.hero;
+    (this.exp.shots ??= []).push({ owner: owner?.id ?? null, sp: 'statueKiss', fx: s.tx, fy: s.ty, tx: to.x, ty: to.y, t: 0, dur: dist / (S.speed ?? 5), power: 1 + (S.markMul ?? 0) * marks, grow: 0, style: null, size: 1.1 + 0.08 * marks, area: 0, streakK: 0, finish: true, src: { x: s.tx, y: s.ty }, h0: this.statueMouthAt(s).up, fdy: this.statueMouthAt(s).dy,
+      heroFrom: hero ? { x: hero.tx, y: hero.ty } : null, aimSec: S.aimSec ?? 0.6 });   // 2026-12-14：自分から当たったか（combatShots.shotSelfHit）を見るため   // 唇から飛び出す（ui/dungeonView.js の drawShots）
     this.emit('se', { id: 'statueKiss', tx: s.tx, ty: s.ty, gain: 0.9 });
   },
 
   /** 像の投げキッスが当たった（combatShots.shotHit から）：痕 +1・近くの子が寄ってくる・痕がいっぱいなら、こぼれる */
   statueKissHit(e, s) {
     const S = H(this).statue ?? {};
+    this.portraitKissNote?.(s);   // 2026-12-14：肖像画の投げキッスを、わざと受けた（combatPortraitKiss.js）
     const n = this.addStatueMark(s);
     // 2026-12-06：落ちる先が見えているのに、よけない（続けて当たる）：自分から負けに向かった（堕ち度・仲間の声）
     const run = this.save?.currentRun;

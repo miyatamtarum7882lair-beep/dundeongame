@@ -63,6 +63,7 @@ export const STAGE2_SKILL_DEFS = {
   allyBustAsk: { ...ask('bust'), eventOnly: true },
   allyMassageAsk: { ...ask('hand'), eventOnly: true },
   allyHomeAsk: { ...ask('all'), eventOnly: true },
+  allyLoungeAsk: { ...ask('all'), eventOnly: true },   // セーフティルームのエロ味方（2026-12-14。combatSafeLounge.js）
   allyTeaAsk: { ...ask('hand'), eventOnly: true },     // エロ味方の技の誘い（選択肢だけ。2026-12-11。combatLewdAllyTech.js）
   allyDareAsk: { ...ask('bust'), eventOnly: true },
   allySparAsk: { ...ask('hand'), eventOnly: true },
@@ -203,7 +204,7 @@ const RAW_NUMS = {
   soleTap: atk(), soleClamp: bind(), soleSpillBind: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
-  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), pactAsk: askN(), pactOrder: askN(), lockAsk: askN(), lockTribute: askN(), milkAsk: askN(), allyCareAsk: askN(), allyTeaAsk: askN(), allyDareAsk: askN(), allySparAsk: askN(), allyReleaseAsk: askN(), allyLoveAsk: askN(), allyDateAsk: askN(), allyBustAsk: askN(), allyMassageAsk: askN(), allyHomeAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
+  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), pactAsk: askN(), pactOrder: askN(), lockAsk: askN(), lockTribute: askN(), milkAsk: askN(), allyCareAsk: askN(), allyTeaAsk: askN(), allyDareAsk: askN(), allySparAsk: askN(), allyReleaseAsk: askN(), allyLoveAsk: askN(), allyDateAsk: askN(), allyBustAsk: askN(), allyMassageAsk: askN(), allyHomeAsk: askN(), allyLoungeAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),

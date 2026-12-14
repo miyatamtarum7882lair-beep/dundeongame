@@ -287,6 +287,7 @@ const lewdCommonMethods = {
     if (s.comboCd > 0) s.comboCd -= 1;
     // こすり合わせの最中：その場で
     if (s.rub) { this.lewdRubTick(a, s, fx); return; }
+    if (this.safeLoungeAct?.(a, skip)) return;   // セーフティルーム：部屋でくつろぐ・誘い（2026-12-14。combatSafeLounge.js）
     if (!this.lewdCanTease()) { this.lewdFollow(a, skip); return; }
     this.allyBanterTurn?.(a);   // 仲間との掛け合い（2026-12-11。combatAllyBanter.js）
     const d = chebyshev(a.tx, a.ty, hero.tx, hero.ty);
@@ -512,6 +513,7 @@ const lewdCommonMethods = {
     const C = LEWD_ALLIES[id];
     const S = LB(this).sign ?? {};
     const n = this.lewdStacks()[STACK_OF[id]] ?? 0;
+    if (skillId === 'allyLoungeAsk') return this.safeLoungeNotes(a);   // セーフティルーム（2026-12-14。combatSafeLounge.js）
     const tech = this.lewdTechNotes(a, skillId);
     if (tech) return tech;
     if (skillId === 'allyHomeAsk') {

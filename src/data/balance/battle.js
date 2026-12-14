@@ -247,7 +247,11 @@ export const BATTLE = {
   //   vesselLevels：召喚の器（吸われた経験値を、そのときのレベル何個ぶんで数える）・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
   //   chantChance：詠唱する子が召喚の詠唱を始める確率（1 ターン）・chantTurns・chantRange ／ deepChance：後半の階にはじめからいる確率 ／ goldReward：倒したときのお金（レアスキルが無いとき）
   summon: { maxPerRun: 3, levelAdd: 8, hpMul: 3, traits: 3, vesselLevels: 25, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
-  safeRoom: { every: 3, lines: ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡', 'そこ、ずるい……♡', '出てきたら、いっぱい吸ってあげる♡'] },
+  //   lounge（2026-12-14。battle/combatSafeLounge.js）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
+  //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
+  //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・
+  //     gaugeCut：乗ったとき、限界の絶頂ゲージを削る割合（最大の我慢に対して。底の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
+  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 3, talkGapSec: 1.6, talkTimeoutTurns: 4, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 }, every: 3, lines: ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡', 'そこ、ずるい……♡', '出てきたら、いっぱい吸ってあげる♡'] },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
@@ -538,6 +542,14 @@ export const BATTLE = {
       chance: 0.5, max: 2, range: 6, every: 2.4, aimSec: 0.6, speed: 5, hp: 5, powerMul: 1.35, buffRange: 6, lure: 2, ownerRange: 10,
       markMax: 6, markMul: 0.3, powerPerMark: 0.05, weakPct: 1, weakFloorMax: 4, call: 1, retortMpRate: 0.05, fullSpill: 1, breakClear: 2 }
   },
+  // 肖像画のキス（2026-12-14。battle/combatPortraitKiss.js）：屋敷の肖像画の投げキッスを、わざと（自分から当たった判定：棒立ち・当たる所へ歩いた）
+  //   need 回、windowTurns ターン以内に受けると、絵の正面へ吸い寄せられ、絵に直接キスされる（pullSec 秒かけて、すべるように）
+  //   キスのあいだ（kissSec 秒・リアルタイム）：tickSec ごとに我慢が mpRate 削れる。絵の正面から 1 歩でも離れれば、振りほどける（離れぎわに我慢 leaveMpRate）
+  //     離れずに kissSec 秒たつと「夢中」：うしろから本人（その絵の子）が来て（behindSec 秒）、そのまま果てさせられる（限界の決まりの外）
+  //   fallPull・fallBehind：吸い寄せられた・夢中になった ときの、自分から負けた分（fallSting）／hitFall：わざと受けるたびの分
+  //   maxSec：何があっても、これだけたてば終わる（固まらないための見張り）
+  portraitKiss: { need: 3, windowTurns: 12, pullSec: 0.9, kissSec: 4.5, tickSec: 0.6, mpRate: 0.035, leaveMpRate: 0.05,
+    behindSec: 1.1, fallPull: 0.5, fallBehind: 0.7, hitFall: 0.15, maxSec: 12, spawnMin: 4, spawnMax: 9 },
   // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
   //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
   //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）

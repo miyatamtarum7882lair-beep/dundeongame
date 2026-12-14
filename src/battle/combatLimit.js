@@ -41,6 +41,20 @@ const BEG_LINES = [
   'おねだり、かわいい♡ ……{way}がいいんだ？'
 ];
 
+// 2026-12-14：おねだりの会話（main.js の画面）。主人公は話さない：女の子が、主人公の気持ちを代弁する
+export const BEG_OPEN = [
+  'イきたいって、顔に書いてある……♡ ねえ、どうしてほしいの？',
+  'ふふ、もう限界なんだ♡ ……どうやって果てたいか、言ってごらん？',
+  'そんな目で見て……おねだり、したいんでしょ？♡',
+  '我慢、できないんだね♡ ……どうしてほしいか、ちゃんと選んで？'
+];
+export const BEG_THINK = [
+  'へえ……{way}、がいいんだ♡ ……どうしよっかなあ',
+  'ふーん、{way}……♡ そんなに、ほしいの？',
+  '{way}、ねえ……♡ ……ちょっと、考えちゃう',
+  'かわいいおねだり……♡ ……{way}、かあ'
+];
+
 export const limitMethods = {
   /** 限界のあいだか（絶頂の最中は、もう限界ではない） */
   limitOn() {
@@ -343,9 +357,15 @@ export const limitMethods = {
    * おねだりしても、聞いてもらえない（data/girlBegs.js の refuse）：運ばれる・こぼれ技を連発される。
    *   @returns {boolean} 聞いてもらえなかった
    */
-  begRefuse(e) {
+  /** おねだりを聞いてもらえないか（2026-12-14：画面で答えを見せるため、先に決める。beg の opt.refused に入れて渡す） */
+  begWillRefuse(e, opt) {
     const R = this.begUniqueOf(e)?.refuse;
-    if (!R || this.bound || Math.random() >= R.chance) return false;
+    return Boolean(R && !this.bound && opt?.kind !== 'hurry' && Math.random() < R.chance);
+  },
+
+  begRefuse(e, forced = null) {
+    const R = this.begUniqueOf(e)?.refuse;
+    if (!R || this.bound || (forced == null ? Math.random() >= R.chance : !forced)) return false;
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(e);
@@ -409,6 +429,18 @@ export const limitMethods = {
     this.emit('se', { id: 'insultGiggle', tx: e.tx, ty: e.ty, delay: 0.3, gain: 0.85 });
   },
 
+  /** おねだりを聞いてもらえた（2026-12-14）：ひと目で分かるように。その子の頭の上に「いいよ♡」・主人公のまわりにハート */
+  begAcceptFx(e) {
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    const th = this.theme(e);
+    const b = this.body(e);
+    this.fx({ type: 'callout', delay: 0.1, x: b.x, y: this.head(e).y - 56, text: '♡ いいよ♡', color: th.main, size: 24, life: 1.8, rise: 16, wobble: 0.1 });
+    this.fx({ type: 'hearts', delay: 0.2, x: hb.x, y: this.head(hero).y - 10, count: 8, size: 1.1 });
+    this.fx({ type: 'wash', color: th.main, alpha: 0.16, mode: 'edge', life: 1.2, inSec: 0.08 });
+    this.emit('se', { id: 'heartPop', gain: 0.8 });
+  },
+
   /** 聞いてもらえなかった子は、しばらく、こぼれ技ばかり選ぶ（combatEnemy の重み） */
   begSpamWeights(e, actions) {
     if (!((e.begSpam ?? -1) >= (this.exp.turnCount ?? 0))) return;
@@ -441,12 +473,13 @@ export const limitMethods = {
     const wid = ATTR_WEAKNESS[opt.attr];
     if (wid) this.gainWeakness(wid, C.weakPct * (opt.charm ? C.charmWeakMul ?? 2 : 1), { delay: 0.9 });
     // 聞いてもらえない子（2026-12-01）：運ばれる・こぼれ技を連発される
-    if (opt.kind !== 'hurry' && this.begRefuse(e)) {
+    if (opt.kind !== 'hurry' && this.begRefuse(e, opt.refused ?? null)) {
       this.actedThisTurn = true;
       this.emit('persist');
       return true;
     }
-    this.speak(e, pick(BEG_LINES).replace('{way}', opt.way));
+    if (!opt.shown) this.speak(e, pick(BEG_LINES).replace('{way}', opt.way));   // 画面で会話を見せたとき（opt.shown）は、くり返さない
+    else this.begAcceptFx(e);
     if (opt.pre?.length) this.begPre(e, opt.pre);   // 固有の選択肢：先に起きる損
     this.drainSlimeFeed?.('accept');   // おねだりした：ドレインスライムが育つ（2026-12-01）
     this.emit('log', 'girlNote', { text: `おねだり：${e.name}に「${opt.way}」をおねだりした（${e.name}が承知した。早く果てるが、濃く・${ATTRS[opt.attr]?.label ?? ''}に弱くなる）` });

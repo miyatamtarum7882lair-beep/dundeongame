@@ -35,6 +35,7 @@ export const STAGE2_STAGES = {
   allyBustAsk: { name: 'おっぱいの誘惑' },
   allyMassageAsk: { name: '黒チャイナのマッサージ' },
   allyHomeAsk: { name: 'もう、帰りましょう？' },
+  allyLoungeAsk: { name: 'ここで、ひと休み♡' },   // セーフティルームのエロ味方（2026-12-14）
   allyTeaAsk: { name: 'メイドのお茶会' },   // エロ味方の技（2026-12-11）
   allyDareAsk: { name: 'ギャルのゲーム' },
   allySparAsk: { name: 'おねえさんの稽古' },
