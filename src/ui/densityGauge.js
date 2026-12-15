@@ -41,6 +41,24 @@ const LAYERS = [
   ['#8d1a7a', '#4a0745']
 ];
 const layerColor = (i) => LAYERS[Math.min(LAYERS.length - 1, Math.max(0, i))];
+// 2026-12-15：中の液は、白が基調のとろとろ。層が深いほど、桃色のクリームへ（[上, 下]）
+const MILK = [   // 白が基調：層が重なるほど、ほんのりクリームがかった桃色へ（白さは保つ）
+  ['#fffefb', '#f1ebe7'],
+  ['#fffbf9', '#f2e3e5'],
+  ['#fff8f8', '#f1dce2'],
+  ['#fff5f8', '#eed4dd'],
+  ['#fff1f6', '#ebcbd8'],
+  ['#ffedf4', '#e7c2d2'],
+  ['#ffe9f2', '#e2b9cc']
+];
+const milkColor = (i) => MILK[Math.min(MILK.length - 1, Math.max(0, i))];
+/** 濃さの管の体積の上限（倍率 ×VOL_MAX で、体積が VOL_MAX 倍。2026-12-15） */
+export const VOL_MAX = 10;
+/** 体積 v 倍の管の、太さ・長さの倍率（太さ² × 長さ = v） */
+export function tubeScale(v) {
+  const k = Math.max(1, Math.min(VOL_MAX, v));
+  return { w: Math.pow(k, 0.425), h: Math.pow(k, 0.15) };
+}
 // 2026-12-13：濃くなる順番。宝石のハートが上の口へ集まる（GATHER 秒）→ 光のかたまりが首を上る（RISE 秒）→ 管の底に届いて、液面が下から上がる
 const GATHER = 0.28;
 const RISE = 0.4;
@@ -70,9 +88,30 @@ export class DensityGauge {
     this.tube = null;      // いま描いた管の場所（描く座標）
     this.incoming = [];    // 首を上っている途中の濃さ { t, gain, total }（届くまで、液面は上がらない）
     this.inflow = 0;       // 管の底に届いた瞬間：底が光って、液が流れこむ
+    this.film = [];        // 2026-12-15：管の内壁に残って、ゆっくり垂れていく液の筋 { side, y, len, v, w, t, life }（y：管の底からの割合）
+    this.filmT = 0;
+    this.lastLevel = 0;    // 前のフレームの液面（底からの割合。層を数えた値）
+    this.webMix = 0;       // 次の絶頂で吸われるウェブの数（main.js が毎フレーム入れる）
+    this.frags = [];       // 液に溶けたノード { x, y, ph, t, out }（x・y：0〜1）
+  }
+
+  /** いまの体積（倍率。1〜VOL_MAX）：表示している濃さから */
+  volume() {
+    return Math.max(1, Math.min(VOL_MAX, 1 + Math.max(0, this.shown ?? 0) * (this.B.expDensity.expPer ?? 0.01)));
   }
 
   /** combat の 'expDensity' イベント */
+  /** 拠点へ戻った：濃さ 0。管はすぐ細く、中の液・溶けたノード・筋も消す（2026-12-15） */
+  resetLevel() {
+    this.shown = 0;
+    this.lastLevel = 0;
+    this.incoming = [];
+    this.drops = [];
+    this.film = [];
+    this.frags = [];
+    this.webMix = 0;
+  }
+
   onChange({ gain, total, spent, cooled, part = null, partColor = null, tail = null }) {
     if (cooled) {
       this.pops.push({ text: `階段で頭が冷えた ${Math.round(gain)}`, t: 0, color: '#9fe3ff' });
@@ -96,6 +135,51 @@ export class DensityGauge {
     for (let i = 1; i <= Math.min(3, Math.floor(gain / 3)); i++) this.drops.push({ t: -GATHER - i * 0.06, life: RISE, s: 2.6 });
     if (this.drops.length > 16) this.drops.splice(0, this.drops.length - 16);
     this.incoming.push({ t: 0, gain, total });
+  }
+
+  /** 内壁の液の筋：液面が下がると、その高さに残る。液面の少し上にも、ときどき（とろみがまとわりつく） */
+  updateFilm(dt) {
+    const D = this.B.expDensity;
+    const v = Math.max(0, this.shown ?? 0);
+    const level = v / D.layer;   // 層を数えた液面
+    const frac = Math.floor(level) > 0 ? 1 : level % 1;
+    const nowFrac = Math.floor(level) > 0 && level % 1 < 0.02 ? 1 : (level % 1);
+    if (level < this.lastLevel - 0.004 && this.film.length < 14) {   // 下がった：前の高さに筋が残る
+      const old = Math.min(1, this.lastLevel % 1 || 1);
+      for (let i = 0; i < 2; i++) this.film.push({ side: Math.random(), y: old - Math.random() * 0.05, len: 0.05 + Math.random() * 0.1, v: 0.025 + Math.random() * 0.03, w: 1.6 + Math.random() * 2, t: 0, life: 3 + Math.random() * 2 });
+    }
+    this.lastLevel = level;
+    this.filmT -= dt;
+    if (v > 0 && this.filmT <= 0 && this.film.length < 14) {
+      this.filmT = 0.9 + Math.random() * 1.2;
+      const top = Math.floor(level) > 0 ? 1 : frac;
+      if (top < 0.97) this.film.push({ side: Math.random(), y: Math.min(1, top + 0.03 + Math.random() * 0.06), len: 0.03 + Math.random() * 0.05, v: 0.015 + Math.random() * 0.02, w: 1.4 + Math.random() * 1.6, t: 0, life: 2.6 + Math.random() * 2 });
+    }
+    for (const f of this.film) { f.t += dt; f.y -= f.v * dt; }
+    this.film = this.film.filter((f) => f.t < f.life && f.y - f.len > -0.05 && !(f.y < nowFrac - 0.01 && nowFrac < 1));
+  }
+
+  /** 溶けたノード：webMix の数に合わせて、増やす（底から溶けこむ）・減らす（上へ抜けていく） */
+  updateFrags(dt) {
+    const want = Math.max(0, Math.round(this.webMix || 0));
+    const live = this.frags.filter((f) => !f.out);
+    if (live.length < want) {
+      for (let i = live.length; i < want; i++) this.frags.push({ x: 0.5 + (Math.random() - 0.5) * 0.3, y: 0.02, tx: 0.2 + Math.random() * 0.6, ty: 0.15 + Math.random() * 0.7, ph: Math.random() * 6.28, t: -i * 0.25, out: false });
+    } else if (live.length > want) {
+      for (const f of live.slice(want)) { f.out = true; f.ot = 0; }
+    }
+    for (const f of this.frags) {
+      f.t += dt;
+      if (f.t < 0) continue;
+      if (f.out) { f.ot += dt; continue; }
+      // とろみの中を、ゆっくり漂う
+      f.ph += dt * 0.7;
+      const gx = f.tx + 0.08 * Math.sin(f.ph);
+      const gy = f.ty + 0.05 * Math.cos(f.ph * 0.8);
+      f.x += (gx - f.x) * Math.min(1, dt * 0.8);
+      f.y += (gy - f.y) * Math.min(1, dt * 0.6);
+    }
+    this.frags = this.frags.filter((f) => !f.out || f.ot < 1.2);
   }
 
   /** 首を上ってきた濃さが、管の底に届いた */
@@ -151,8 +235,10 @@ export class DensityGauge {
     this.shown += (target - this.shown) * Math.min(1, dt * 6);
     if (Math.abs(target - this.shown) < 0.05) this.shown = target;
     this.flash = Math.max(0, this.flash - dt * 1.6);
-    for (const b of this.bubbles) { b.t += dt; b.y -= b.v * dt; }
-    this.bubbles = this.bubbles.filter((b) => b.y > 0 && b.t < 3);
+    for (const b of this.bubbles) { b.t += dt; b.y -= b.v * dt * 0.4; b.x += Math.sin(b.t * 2 + b.s) * dt * 0.03; }   // とろみ：ゆっくり上る
+    this.bubbles = this.bubbles.filter((b) => b.y > 0 && b.t < 6);
+    this.updateFilm(dt);
+    this.updateFrags(dt);
     this.surge = Math.max(0, this.surge - dt * 1.0);
     if (this.band) { this.band.t += dt; if (this.band.t > 1.4) this.band = null; }
     for (const s of this.sparks) { s.t += dt; s.vy += 120 * dt; }
@@ -223,8 +309,8 @@ export class DensityGauge {
       g.roundRect(nx - 6, top, 12, J.y - top + 4, 5);
       g.fill();
       const flow = g.createLinearGradient(0, J.y, 0, top);
-      flow.addColorStop(0, '#ffe8a3');
-      flow.addColorStop(1, la);
+      flow.addColorStop(0, '#fff6f0');
+      flow.addColorStop(1, milkColor(layer)[1]);
       g.fillStyle = flow;
       g.globalAlpha = 0.5 + 0.4 * Math.min(1, this.surge + busy * 0.8);
       g.fillRect(nx - 3, top, 6, J.y - top);
@@ -294,8 +380,8 @@ export class DensityGauge {
           g.restore();
         }
         const flow = g.createLinearGradient(0, bot, 0, top);
-        flow.addColorStop(0, '#ffe8a3');
-        flow.addColorStop(1, la);
+        flow.addColorStop(0, '#fff6f0');
+        flow.addColorStop(1, milkColor(layer)[1]);
         g.fillStyle = flow;
         g.globalAlpha = 0.5 + 0.4 * Math.min(1, this.surge + busy * 0.8);
         g.fillRect(nx - 3, top, 6, bot - top);
@@ -362,32 +448,113 @@ export class DensityGauge {
     g.roundRect(tx + 2.5, ty + 2.5, tubeW - 5, tubeH - 5, 8);
     g.clip();
     const inner = { x: tx + 2.5, y: ty + 2.5, w: tubeW - 5, h: tubeH - 5 };
-    // ひとつ前の層は、管いっぱいに
+    // 2026-12-15：中の液は、白が基調のとろとろ（層が深いほど、桃色のクリームへ）。
+    //   円柱らしく、左右のふちは少し翳り、真ん中が明るい。液面は重たく、ゆっくり波打ち、壁ぎわは上へ吸いつく。
+    //   内壁には、まとわりついた液の筋が残って、ゆっくり垂れる。泡は、とろみの中をゆっくり上る
+    const cyl = (y0, h) => {   // 円柱の陰影（左右のふちを翳らせ、真ん中にやわらかい光）
+      const gc = g.createLinearGradient(inner.x, 0, inner.x + inner.w, 0);
+      gc.addColorStop(0, 'rgba(120, 60, 90, 0.28)');
+      gc.addColorStop(0.18, 'rgba(255, 255, 255, 0.0)');
+      gc.addColorStop(0.32, 'rgba(255, 255, 255, 0.35)');
+      gc.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
+      gc.addColorStop(0.85, 'rgba(120, 60, 90, 0.12)');
+      gc.addColorStop(1, 'rgba(120, 60, 90, 0.32)');
+      g.fillStyle = gc;
+      g.fillRect(inner.x, y0, inner.w, h);
+    };
+    const marble = (y0, h, alpha) => {   // ゆっくり流れる、桃色のマーブル（クリームのうねり）
+      g.save();
+      g.globalAlpha *= alpha;
+      g.strokeStyle = '#ffb6d5';
+      g.lineWidth = Math.max(1.2, inner.w * 0.09);
+      g.lineCap = 'round';
+      for (let k = 0; k < 2; k++) {
+        g.beginPath();
+        for (let i = 0; i <= 12; i++) {
+          const u = i / 12;
+          const yy = y0 + h * u;
+          const xx = inner.x + inner.w * (0.5 + 0.28 * Math.sin(u * 5 + time * 0.45 + k * 2.4));
+          if (i === 0) g.moveTo(xx, yy); else g.lineTo(xx, yy);
+        }
+        g.stroke();
+      }
+      g.restore();
+    };
+    // ひとつ前の層は、管いっぱいに（少し桃色の濃いクリーム）
     if (layer > 0) {
-      const [a, b] = layerColor(layer - 1);
+      const [a, b] = milkColor(layer - 1);
       const gr0 = g.createLinearGradient(0, inner.y + inner.h, 0, inner.y);
       gr0.addColorStop(0, b);
       gr0.addColorStop(1, a);
       g.fillStyle = gr0;
-      g.globalAlpha = 0.55;
+      g.globalAlpha = 0.92;
       g.fillRect(inner.x, inner.y, inner.w, inner.h);
       g.globalAlpha = 1;
+      marble(inner.y, inner.h, 0.22);
+      cyl(inner.y, inner.h);
     }
-    // いまの層
+    // いまの層：重たい液面（壁ぎわは上へ吸いつく）
     const fh = inner.h * frac;
-    const wave = 2 * Math.sin(time * 3);
-    const [ca, cb] = layerColor(layer);
-    const gr = g.createLinearGradient(0, inner.y + inner.h, 0, inner.y + inner.h - fh);
-    gr.addColorStop(0, cb);
-    gr.addColorStop(1, ca);
-    g.fillStyle = gr;
-    g.beginPath();
-    g.moveTo(inner.x, inner.y + inner.h);
-    g.lineTo(inner.x, inner.y + inner.h - fh + wave);
-    g.quadraticCurveTo(inner.x + inner.w / 2, inner.y + inner.h - fh - wave * 1.5, inner.x + inner.w, inner.y + inner.h - fh + wave);
-    g.lineTo(inner.x + inner.w, inner.y + inner.h);
-    g.closePath();
-    g.fill();
+    const surf = inner.y + inner.h - fh;
+    if (fh > 0.5) {
+      const wave = 1.4 * Math.sin(time * 1.2);
+      const cling = Math.min(fh, Math.min(6, 2 + inner.w * 0.08));
+      const [ca, cb] = milkColor(layer);
+      const gr = g.createLinearGradient(0, inner.y + inner.h, 0, surf);
+      gr.addColorStop(0, cb);
+      gr.addColorStop(0.7, ca);
+      gr.addColorStop(1, '#ffffff');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(inner.x, inner.y + inner.h);
+      g.lineTo(inner.x, surf - cling);
+      g.quadraticCurveTo(inner.x + inner.w * 0.12, surf + wave * 0.3, inner.x + inner.w * 0.3, surf + 1 + wave * 0.6);
+      g.quadraticCurveTo(inner.x + inner.w * 0.5, surf + 2 - wave, inner.x + inner.w * 0.7, surf + 1 + wave * 0.4);
+      g.quadraticCurveTo(inner.x + inner.w * 0.88, surf - wave * 0.3, inner.x + inner.w, surf - cling);
+      g.lineTo(inner.x + inner.w, inner.y + inner.h);
+      g.closePath();
+      g.fill();
+      g.save();
+      g.clip();
+      marble(surf, fh, 0.16);
+      cyl(surf - cling, fh + cling);
+      // つや：縦に長い光の帯（とろみの照り）
+      const gl = g.createLinearGradient(0, surf, 0, inner.y + inner.h);
+      gl.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      gl.addColorStop(1, 'rgba(255, 255, 255, 0.15)');
+      g.fillStyle = gl;
+      g.beginPath();
+      g.roundRect(inner.x + inner.w * 0.2, surf + 3, Math.max(1.5, inner.w * 0.1), Math.max(0, fh - 6), 3);
+      g.fill();
+      g.restore();
+      // 液面のふち：白く光る、ぷるんとした縁
+      g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(inner.x, surf - cling);
+      g.quadraticCurveTo(inner.x + inner.w * 0.12, surf + wave * 0.3, inner.x + inner.w * 0.3, surf + 1 + wave * 0.6);
+      g.quadraticCurveTo(inner.x + inner.w * 0.5, surf + 2 - wave, inner.x + inner.w * 0.7, surf + 1 + wave * 0.4);
+      g.quadraticCurveTo(inner.x + inner.w * 0.88, surf - wave * 0.3, inner.x + inner.w, surf - cling);
+      g.stroke();
+    }
+    // 内壁にまとわりついて、垂れていく液の筋（先に、ぷくっとした雫）
+    for (const f of this.film) {
+      const a = Math.min(1, f.t / 0.3) * Math.min(1, (f.life - f.t) / 0.8);
+      if (a <= 0) continue;
+      const sx = inner.x + 1.5 + (f.side < 0.5 ? f.side * 0.5 : 0.75 + (f.side - 0.5) * 0.5) * (inner.w - 3);
+      const yb = inner.y + inner.h * (1 - f.y);
+      const yt = yb - inner.h * f.len;
+      g.save();
+      g.globalAlpha *= 0.55 * a;
+      g.fillStyle = '#fffaf6';
+      g.beginPath();
+      g.roundRect(sx - f.w / 2, yt, f.w, Math.max(1, yb - yt), f.w / 2);
+      g.fill();
+      g.beginPath();
+      g.ellipse(sx, yb, f.w * 0.8, f.w * 1.1, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
     // 増えた分：前の液面から、いまの液面までが白く光って、ゆっくり液の色に戻る
     if (this.band) {
       const bl = (val) => (Math.floor(val / D.layer) < layer ? 0 : (val % D.layer) / D.layer);
@@ -396,11 +563,11 @@ export class DensityGauge {
       const top = Math.min(f1, frac);
       if (top > f0) {
         const u = this.band.t / 1.4;
-        g.globalAlpha = (1 - u) * 0.85;
+        g.globalAlpha = (1 - u) * 0.7;
         const gb = g.createLinearGradient(inner.x, 0, inner.x + inner.w, 0);
-        gb.addColorStop(0, '#fff6c8');
+        gb.addColorStop(0, '#ffe3f0');
         gb.addColorStop(0.5, '#ffffff');
-        gb.addColorStop(1, '#ffd36b');
+        gb.addColorStop(1, '#ffd0e6');
         g.fillStyle = gb;
         g.fillRect(inner.x, inner.y + inner.h * (1 - top), inner.w, inner.h * (top - f0));
         g.globalAlpha = 1;
@@ -411,16 +578,73 @@ export class DensityGauge {
       const u = 1 - this.inflow;
       const gi = g.createRadialGradient(inner.x + inner.w / 2, inner.y + inner.h, 1, inner.x + inner.w / 2, inner.y + inner.h, inner.h * (0.25 + 0.5 * u));
       gi.addColorStop(0, `rgba(255, 255, 255, ${0.9 * this.inflow})`);
-      gi.addColorStop(0.5, `rgba(255, 200, 225, ${0.6 * this.inflow})`);
-      gi.addColorStop(1, 'rgba(255, 120, 190, 0)');
+      gi.addColorStop(0.5, `rgba(255, 220, 236, ${0.6 * this.inflow})`);
+      gi.addColorStop(1, 'rgba(255, 160, 205, 0)');
       g.fillStyle = gi;
       g.fillRect(inner.x, inner.y, inner.w, inner.h);
     }
-    // ハートの泡
-    g.fillStyle = '#fff3fa';
+    // 泡：とろみの中を、ゆっくり上る（白いふちの、透けた粒。ときどきハート）
     for (const b of this.bubbles) {
-      g.globalAlpha = Math.max(0, 1 - b.t / 2.4) * 0.85;
-      heart(g, inner.x + 3 + b.x * (inner.w - 6), inner.y + inner.h * b.y, b.s * 0.7);
+      const bx = inner.x + 3 + b.x * (inner.w - 6);
+      const by = inner.y + inner.h * b.y;
+      if (by < surf && layer === 0) continue;   // 液の上には出ない
+      g.globalAlpha = Math.max(0, 1 - b.t / 5) * 0.8;
+      if (b.s > 4.5) {
+        g.fillStyle = 'rgba(255, 214, 236, 0.9)';
+        heart(g, bx, by, b.s * 0.7);
+      } else {
+        g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        g.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.arc(bx, by, b.s * 0.55, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+    // 溶けたウェブ（2026-12-15）：次の絶頂で、いっしょに吸われるノード。とろみの中を漂い、細い糸でつながる
+    if (this.frags.length) {
+      const fillTop = layer > 0 ? 0 : frac;
+      const pos = (f) => {
+        const yy = (layer > 0 ? f.y : 0.03 + f.y * Math.max(0, fillTop - 0.06)) + (f.out ? f.ot * 0.8 : 0);   // 液の中だけを漂う。吸われる分は、上へ抜けていく
+        return { x: inner.x + 4 + f.x * (inner.w - 8), y: inner.y + inner.h * (1 - Math.min(1, yy)) };
+      };
+      const live = this.frags.filter((f) => f.t >= 0);
+      g.save();
+      g.strokeStyle = 'rgba(127, 220, 255, 0.45)';
+      g.lineWidth = 0.9;
+      g.beginPath();
+      live.forEach((f, i) => { const q = pos(f); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
+      g.stroke();
+      const nr = Math.max(2.6, Math.min(5.5, inner.w * 0.11));
+      for (const f of live) {
+        const q = pos(f);
+        const a = f.out ? Math.max(0, 1 - f.ot / 1.2) : Math.min(1, f.t / 0.5);
+        g.globalAlpha = a;
+        g.shadowColor = '#7fdcff';
+        g.shadowBlur = 8;
+        g.fillStyle = '#e9fbff';
+        g.beginPath();
+        g.arc(q.x, q.y, nr, 0, Math.PI * 2);
+        g.fill();
+        g.shadowBlur = 0;
+        g.strokeStyle = '#4fb8e8';
+        g.lineWidth = 1.3;
+        g.stroke();
+        g.fillStyle = '#7fdcff';
+        g.beginPath();
+        g.arc(q.x, q.y, nr * 0.42, 0, Math.PI * 2);
+        g.fill();
+        if (f.t < 0.6 && !f.out) {   // 溶けこんだ瞬間の輪
+          g.globalAlpha = 1 - f.t / 0.6;
+          g.strokeStyle = '#ffffff';
+          g.beginPath();
+          g.arc(q.x, q.y, nr * (1.2 + 2 * f.t), 0, Math.PI * 2);
+          g.stroke();
+        }
+      }
+      g.restore();
     }
     g.globalAlpha = 1;
     g.restore();
@@ -547,6 +771,25 @@ export class DensityGauge {
     g.strokeText(t, nx, ny);
     g.fillStyle = layerColor(layer)[0];
     g.fillText(t, nx, ny);
+    // 溶けたウェブの数（2026-12-15）：次の絶頂で、いっしょに吸われる
+    const wn = Math.round(this.webMix || 0);
+    if (wn > 0) {
+      g.font = `bold 12px ${font}`;
+      g.lineWidth = 3;
+      const wt = `ウェブ −${wn}`;
+      const wy = ny + 17;
+      g.strokeText(wt, nx + 12, wy);
+      g.fillStyle = '#9fe3ff';
+      g.fillText(wt, nx + 12, wy);
+      g.fillStyle = '#e9fbff';
+      g.strokeStyle = '#4fb8e8';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(nx + 4, wy, 3.6, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.85)';
+    }
     // 「+N」
     g.font = `bold 13px ${font}`;
     g.lineWidth = 3;

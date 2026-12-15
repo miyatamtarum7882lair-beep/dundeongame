@@ -8,6 +8,7 @@ import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 import { heroDensityMul } from './heroUps.js';
+import { ownedHeroNodes } from './combatSpill.js';
 
 // 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
 const FINAL_LINES = {
@@ -164,10 +165,42 @@ export const densityMethods = {
     this.fx({ type: 'hearts', delay: 0.3, x: hb.x, y: y - 10, count: big ? 6 : 3, size: 0.8 });
   },
 
+  /**
+   * 濃さに混ざったウェブ（2026-12-15。balance.expDensity.webMix）：この濃さで果てると、最後のドレインで吸われるノードの数。
+   *   倍率が perMul 上がるごとに 1 つ（max まで・持っているノードまで）。濃さの管の中に、溶けたノードとして見えている
+   */
+  climaxWebCount(density = this.expDensity()) {
+    const W = this.B.expDensity.webMix;
+    if (!W || !(density > 0)) return 0;
+    const mul = 1 + density * (this.B.expDensity.expPer ?? 0);
+    const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5));
+    return Math.max(0, Math.min(W.max ?? 6, n, ownedHeroNodes(this.p).length));
+  },
+
   // ---- 絶頂の溜め：絶頂した瞬間の濃さ（とその倍率）。絶頂の間のドレインは、すべてこの倍率で ----
   openClimaxPool() {
     const start = this.expDensity();
-    this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst' };
+    this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst', webN: this.climaxWebCount(start) };
+  },
+
+  /** 最後のドレインで、濃さに混ざっていたウェブも、いっしょに吸われる（拘束している子へ、順に） */
+  climaxWebDrain(pool, binders) {
+    const n = pool?.webN ?? 0;
+    const live = binders.filter((b) => b.unit && this.exp.units.includes(b.unit));
+    if (!(n > 0) || !live.length || this.save.sandboxBackup) return 0;
+    const W = this.B.expDensity.webMix ?? {};
+    const hero = this.exp.hero;
+    this.fx({ type: 'callout', delay: 0.5, x: this.body(hero).x, y: this.head(hero).y - 150, text: n > 1 ? `混ざっていたウェブも、${n} つ……♡` : '混ざっていたウェブも、いっしょに……♡', color: '#9fe3ff', size: 22, life: 1.8, wobble: 0.08 });
+    this.emit('climaxWebDrain', { n });
+    for (let i = 0; i < n; i++) {
+      this.later(0.6 + 0.32 * i, () => {
+        const u = live[i % live.length].unit;
+        if (this.defeated || !this.exp.units.includes(u)) return;
+        this.absorbHeroNode?.(u, { points: W.points, talk: i === 0 ? 0.5 : 0 });
+      });
+    }
+    this.emit('log', 'girlNote', { text: `濃さに混ざっていたスキルウェブが、${n} つ、いっしょに吸われた（そのノードは閉じる。吸った子のウェブの「奪った力の枠」に宿る）` });
+    return n;
   },
 
   /**
@@ -316,6 +349,7 @@ export const densityMethods = {
     const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels) });
     this.expLedger = Math.max(0, (this.expLedger ?? 0) - (res.lost ?? 0));   // 帳簿からも外す（あとの吸い上げで、余分に合わせない）
     this.finalHarvest?.(binders);   // 2026-11-30：レベルは 3 分の 1 にして、かわりに、それぞれの子が好きな能力も吸う（combatHarvest.js）
+    this.climaxWebDrain(pool, binders);   // 2026-12-15：濃さに混ざっていたウェブも
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;

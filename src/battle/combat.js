@@ -85,6 +85,8 @@ import { shotMethods } from './combatShots.js';
 import { summonMethods } from './combatSummon.js';   // 召喚の子（2026-12-12）
 import { refTricksMethods } from './combatRefTricks.js';
 import { kneadMethods } from './combatKnead.js';   // もみほぐし（2026-12-15）
+import { kickMethods } from './combatKick.js';   // 金的（2026-12-15）
+import { otamaMethods } from './combatOtama.js';   // おたま肥大魔法（2026-12-15）
 import { levelSuckMethods } from './combatLevelSuck.js';   // レベルを直接吸われる演出（2026-12-12）   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
 import { threatMethods } from './combatThreat.js';
 import { harvestMethods } from './combatHarvest.js';
@@ -553,6 +555,7 @@ export class Combat extends Emitter {
     this.summonTurn?.();   // 召喚の子：召喚の器・魔法陣・召喚の詠唱（2026-12-12。combatSummon.js）
     this.refTurn?.();   // 契約の命令・おあずけの鍵・搾りの時間（2026-12-12。combatRefTricks.js）
     this.kneadTurn?.();   // もみほぐされているあいだ、少しずつ濃くなる（2026-12-15。combatKnead.js）
+    this.otamaTurn?.();   // おたま肥大魔法の残りターン（2026-12-15。combatOtama.js）
     earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
     this.teaseTurn?.();   // すき・真面目な子・思い出の上書き・約束・おねだり（2026-12-05。combatTease.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
@@ -635,6 +638,8 @@ mixin(Combat,
   summonMethods,
   refTricksMethods,
   kneadMethods,
+  kickMethods,
+  otamaMethods,
   levelSuckMethods,
   directionMethods,
   weaknessMethods,

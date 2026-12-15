@@ -2311,6 +2311,7 @@ export class Exploration extends Emitter {
     this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
+    this.combat.otamaStep?.();   // おたま肥大魔法：ふくらんだ玉が、歩くたびにこすれて濃くなる（2026-12-15。combatOtama.js）
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.safeRoomStep();             // セーフティルーム：はじめて入ると、HP と我慢がいっぱいまで
     this.castleStepHall(nx, ny);     // 淫魔城：大階段を上りきる・下りきる
@@ -3101,6 +3102,8 @@ export class Exploration extends Emitter {
       return;
     }
     if (this.combat.kneadAct?.(e, boundPhase)) return;   // もみほぐし：となりの、手つきのやさしい子（2026-12-15。combatKnead.js）
+    if (this.combat.kickAct?.(e, boundPhase)) return;   // 金的：足技の子が構えて、次の番に蹴り上げる（2026-12-15。combatKick.js）
+    if (this.combat.otamaAct?.(e, boundPhase)) return;   // おたま肥大魔法：魔法を使う子が、近くから唱える（2026-12-15。combatOtama.js）
     if (this.combat.warpAct?.(e)) return;   // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）
     // 大娼館：お出迎えの列の子は、主人公が前を通るまで並んで待つ。前を向いて通ると見せつけ、背を向けると後ろから
     if (e.greeter && !e.greeterFree) {

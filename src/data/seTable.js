@@ -226,6 +226,11 @@ export const SE_TABLE = {
   handDrain: { synth: 'handDrain', gain: 0.9, spatial: true },
   chinaGong: { synth: 'chinaGong', gain: 0.9, spatial: true },
   punishSlap: { synth: 'punishSlap', gain: 0.9, spatial: true },
+  kickWindup: { synth: 'kickWindup', gain: 0.9, spatial: false },   // 金的の構え（2026-12-15）
+  kickUp: { synth: 'kickUp', gain: 0.95, spatial: false },   // 金的
+  otamaCast: { synth: 'otamaCast', gain: 0.9, spatial: false },   // おたま肥大の魔法（2026-12-15）
+  otamaSwell: { synth: 'otamaSwell', gain: 0.9, spatial: false },
+  otamaRub: { synth: 'otamaRub', gain: 0.8, spatial: false },
   sakuraWind: { synth: 'sakuraWind', gain: 0.9, spatial: true },
   petalStorm: { synth: 'petalStorm', gain: 0.9, spatial: true },
   trapSet: { synth: 'trapSet', gain: 0.9, spatial: true },

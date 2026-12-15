@@ -20,7 +20,7 @@ export const kneadMethods = {
 
   /** 濃くなる量の倍率（combatDensity.addDensity から） */
   kneadMul() {
-    return this.kneadOn() ? 1 + (K(this).densityPerStack ?? 0.35) * this.knead.stacks : 1;
+    return this.kneadOn() ? 1 + (K(this).densityPerStack ?? 0.35) * this.knead.stacks * (this.otamaKneadMul?.() ?? 1) : 1;   // おたま肥大魔法でふくらんでいると、よく効く
   },
 
   /** 我慢に余裕があるときの倍率を、ここまでゆるめる（null：ゆるめない） */
@@ -74,7 +74,7 @@ export const kneadMethods = {
     const k = this.knead;
     const by = this.exp?.units.find((u) => u.id === k.by && u.hp > 0) ?? null;
     if (!this.bound && !this.solo) {
-      const g = this.addDensity((K(this).perTurn ?? 3) * k.stacks, { noMpCut: true });
+      const g = this.addDensity((K(this).perTurn ?? 3) * k.stacks * (this.otamaKneadMul?.() ?? 1), { noMpCut: true });
       this.emit('kneadTick', { gain: g, stacks: k.stacks, color: k.color });
       if (by && Math.random() < 0.35) this.speak?.(by, pick(KNEAD_TICK_LINES));
     }

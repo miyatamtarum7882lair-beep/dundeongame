@@ -770,6 +770,15 @@ export const BATTLE = {
   //   turns ターンのあいだ、濃くなる量 ×(1 + densityPerStack × 重ね)・我慢に余裕があっても highMpMul まで濃くなる・毎ターン perTurn × 重ね。
   //   はじめに density × 重ね。重ねは maxStacks まで（重ねると、ターンは数え直し）
   knead: { chance: 0.22, cooldown: 7, turns: 5, maxStacks: 3, densityPerStack: 0.35, highMpMul: 0.6, density: 10, perTurn: 3 },
+  // 金的（2026-12-15。battle/combatKick.js・data/kickLines.js・ui/kickFx.js）：となりの足技の子が chance で、襲うかわりに構える（1 人 cooldown ターンに 1 回・構えるのは同時に 1 人）。
+  //   次のその子の番に、まだとなりなら蹴り上げる：経験値が levels つぶん（踏みこぼしと同じ 1 つぶん）・ウェブのノードが nodes 個、床にこぼれる。
+  //   印を見ても同じマスにとどまったら、堕ち度（fallSting の k = stayFall）。構えてから staleTurns ターンたっても蹴れなければ、やめる
+  kick: { chance: 0.2, cooldown: 8, levels: 3, nodes: 1, stayFall: 0.4, staleTurns: 2 },
+  // おたま肥大魔法（2026-12-15。battle/combatOtama.js・data/otamaLines.js・ui/otamaFx.js）：魔法を使う子が range マス以内から chance で唱える（1 人 cooldown ターンに 1 回）。
+  //   turns ターン、レベルとウェブの玉の半径 ×(1 + swellPerStack × 重ね)。重ねは maxStacks まで（重ねると数え直し）。
+  //   金的でこぼれる経験値 +kickLevels × 重ね・重ねが kickNodeAt 以上でノード +1／もみほぐし ×(1 + kneadPerStack × 重ね)／
+  //   歩くたびに rubDensity × 重ね だけ濃くなる（我慢に余裕があっても）。talkEvery 歩ごとに、近くの子がひとこと
+  otama: { chance: 0.16, cooldown: 12, range: 4, turns: 12, maxStacks: 3, swellPerStack: 0.13, kickLevels: 1, kickNodeAt: 2, kneadPerStack: 0.3, rubDensity: 2.5, talkEvery: 6 },
   // 新しい参考資料のしかけ（2026-12-12。battle/combatRefTricks.js・data/refTricks.js・docs/girls/ref-tricks.md）
   refTricks: {
     // A いやな予感の誘い と 誓いの契約：エリート・召喚の子が HP hpAt を切って、となりにいる（1 人 1 回）

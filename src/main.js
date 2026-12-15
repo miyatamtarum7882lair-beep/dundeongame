@@ -102,7 +102,7 @@ import { NpcBindView } from './ui/npcBindView.js';
 import { ADVENTURERS } from './data/adventurers.js';
 import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
-import { DensityGauge } from './ui/densityGauge.js';
+import { DensityGauge, tubeScale } from './ui/densityGauge.js';
 import { DensityFeedFx } from './ui/densityFeedFx.js';
 import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb } from './data/stages.js';
 import { drawDebuffPanel, drawDebuffPanelCached, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
@@ -138,6 +138,8 @@ import { heroStartLevel, attackPower } from './battle/heroBonus.js';
 import { drawHeroStats, HERO_STATS_W } from './ui/heroStatsHud.js';
 import { KneadFx } from './ui/kneadFx.js';
 import { SensualFx } from './ui/sensualFx.js';
+import { KickFx } from './ui/kickFx.js';
+import { OtamaFx } from './ui/otamaFx.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
@@ -1019,6 +1021,22 @@ const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => a
 // もみほぐし（2026-12-15。battle/combatKnead.js・ui/kneadFx.js）：レベルの宝石と勇者のウェブを、両手でもみもみ。押しきるたびに、管へ雫が送られる
 const kneadFx = new KneadFx({ font: B.ui.fontFamily, onPress: (w) => { if (w === 'web') heroWebHud.onFeed(1); else levelHud.onFeed(1); audio.playSE('expSquish', { gain: 0.35 }); } });
 combat.on('knead', (ev) => kneadFx.start(ev));
+// 金的（2026-12-15。battle/combatKick.js・ui/kickFx.js）：構えると、画面の下からつま先がのぞく。蹴られると、ぶら下がった宝石とウェブが跳ね上がって揺れ、中身がこぼれる
+const kickFx = new KickFx({ font: B.ui.fontFamily });
+combat.on('kickWindup', ({ color }) => kickFx.windup(color));
+combat.on('kickCancel', () => kickFx.cancel());
+combat.on('kick', ({ color }) => kickFx.kick(color));
+combat.on('kickWhiff', () => kickFx.whiff());
+// おたま肥大魔法（2026-12-15。battle/combatOtama.js・ui/otamaFx.js）：宝石とウェブ（2 つの玉）が、むくむくっとふくらむ。歩くたびに、こすれ合って管へ雫
+const otamaFx = new OtamaFx({ font: B.ui.fontFamily });
+combat.on('otama', ({ color, stacks }) => otamaFx.cast({ color, stacks }));
+combat.on('otamaEnd', ({ quiet } = {}) => { if (quiet) otamaFx.clear(); else otamaFx.end(); });
+combat.on('otamaRub', ({ stacks = 1 }) => {
+  kickFx.nudge(Math.min(1.6, 0.7 + 0.3 * stacks));
+  otamaFx.rub();
+  levelHud.onFeed(1);
+  heroWebHud.onFeed(1);
+});
 combat.on('kneadTick', () => kneadFx.tick());
 combat.on('statSqueeze', (ev) => {
   // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
@@ -1118,6 +1136,7 @@ timeMode.on('boundMove', () => exploration.boundMove());
 
 exploration.on('floorStart', ({ floor, total, revisit }) => {
   kissMarks.clearNow();
+  kickFx.clear();
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
@@ -1607,6 +1626,9 @@ function showBaseCamp({ room = 'camp' } = {}) {
   bodyMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
   sensual.clear();   // 吐息・汗・つや（2026-12-15）
   kneadFx.clearMarks();   // 指のあと
+  kickFx.clear();   // 金的の脚・揺れ
+  otamaFx.clear();   // おたま肥大
+  densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
   audio.setMuffle(0);
@@ -2840,21 +2862,38 @@ function render() {
   //   管の底から首が下りて、継ぎ目（join）で、左右の口からの鏡写しの枝と合わさる（Y の字。ui/hudBranch.js）
   // 2026-12-15（2）：画面の左下に寄せる（拡大も左下が中心）。宝石とウェブは小さめ・濃さの管は太く長く。管の上は、ぴゅっぴゅのために空けておく。拠点でも出す
   const OY = B.render.logicalHeight - 16;   // HUD の拡大の中心（左下）
-  const LV = { r: 42, cx: 66 };   // レベルの宝石（目盛りの輪の外まで、およそ r + 8）
-  const WEB_R = LV.r + 6;          // ウェブの窓：宝石の輪の外と同じ大きさ
-  const tubeH = 170;
-  const tubeW = 30;
+  // おたま肥大（2026-12-15）：宝石とウェブがふくらむと、まわり（管・枝管）もずれる。濃さの管は、濃いほど太く長く（体積は 10 倍まで）
+  const inRun = !titleActive && !exploration.base;
+  otamaFx.update(clock.realDtSec, inRun ? (combat.otamaSwell?.() ?? 1) : 1);
+  const SW = otamaFx.swell();
+  const LV = { r: 42 * SW, cx: 24 + 42 * SW };   // レベルの宝石（目盛りの輪の外まで、およそ r + 8）
+  const WEB_R = LV.r + 6 * SW;     // ウェブの窓：宝石の輪の外と同じ大きさ
+  const vol = inRun ? densityGauge.volume() : 1;
+  const tsc = tubeScale(vol);
+  const tubeH = 170 * tsc.h;
+  const tubeW = 30 * tsc.w;
+  densityGauge.webMix = inRun ? (combat.climaxWebCount?.() ?? 0) : 0;   // 次の絶頂で吸われるウェブ：管の中に溶けたノード
   const TX = LV.cx + LV.r + 16;    // 濃さの管の真ん中（2 つを寄せる。管は円より上にあるので、ふちに近くてよい）
   const WX = 2 * TX - LV.cx;       // ウェブの真ん中（鏡写し）
   const gemY = OY - 9 - (LV.r + 18);   // EXP の札の下のふちが、画面の下から 16
-  const join = { x: TX, y: gemY - 48 };
+  const join = { x: TX, y: gemY - LV.r - 6 };
   const gaugeY = join.y - 12 - tubeH;
   const MOUTH_A = -0.8;            // 宝石の口の向き（右ななめ上）。ウェブの口は鏡写し（左ななめ上）
-  levelHud.place(LV.cx, gemY, LV.r, false, MOUTH_A);
+  // 金的（2026-12-15）：蹴り上げられた宝石とウェブは、枝管にぶら下がったまま揺れる（ずれた分だけ、枝管ものびる）
+  // 札（ほぐされ・おたま肥大・金的の構え）：管の上の右に、上から順に積む（相手のウェブの名札と重ねない）
+  const labelLeft = TX + tubeW / 2 + 8;
+  const labelYs = {};
+  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
+  kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: LV.r, wr: WEB_R, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
+  const kLv = kickFx.offset('level');
+  const kWeb = kickFx.offset('web');
+  const LVX = LV.cx + kLv.dx;
+  const LVY = gemY + kLv.dy;
+  levelHud.place(LVX, LVY, LV.r, false, MOUTH_A);
   const toScr = (x, y) => ({ x: 16 + (x - 16) * hudK, y: OY + (y - OY) * hudK });
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
   gaugeMouth = toScr(TX, gaugeY + 1);
-  feedPanelAt = { ...toScr(TX, gaugeY - 96), r: 56 * hudK };   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-15）
+  { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX + 120 * gv, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 管が大きくなったら、右上へ（左上の堕ち度に重ねない。2026-12-15）   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-15）
   levelGemScr = toScr(LV.cx, gemY);
   hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
   { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
@@ -2862,27 +2901,31 @@ function render() {
   // 2026-12-15：勇者のスキルウェブを、レベルの宝石の右に。ウェブから濃さの管へ、管がのびる（ui/heroWebHud.js）
   const webOn = !titleActive;
   if (webOn) {
-    heroWebHud.place({ cx: WX, cy: gemY, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
+    heroWebHud.place({ cx: WX + kWeb.dx, cy: gemY + kWeb.dy, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
     kneadFx.update(clock.realDtSec, Boolean(combat.kneadOn?.()) && !exploration.base);
-    heroWebHud.squash = kneadFx.squash('web');
+    { const q = kneadFx.squash('web'); const th = otamaFx.throb(); heroWebHud.squash = { sx: q.sx * kWeb.sx * th, sy: q.sy * kWeb.sy * th }; }
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
   }
   const drawDensityAndLevel = () => {
     withHudScale(gHires, hudK, 16, OY, () => {
       densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join } });
-      const sq = kneadFx.squash('level');   // もみほぐされて、むにゅっとつぶれる
+      const sq0 = kneadFx.squash('level');   // もみほぐされて、むにゅっとつぶれる
+      const th = otamaFx.throb();   // ふくらんだ玉の、鼓動
+      const sq = { sx: sq0.sx * kLv.sx * th, sy: sq0.sy * kLv.sy * th };   // 蹴り上げられて、つぶれる
       gHires.save();
-      if (sq.sx !== 1 || sq.sy !== 1) { gHires.translate(LV.cx, gemY); gHires.scale(sq.sx, sq.sy); gHires.translate(-LV.cx, -gemY); }
+      if (sq.sx !== 1 || sq.sy !== 1) { gHires.translate(LVX, LVY); gHires.scale(sq.sx, sq.sy); gHires.translate(-LVX, -LVY); }
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
       gHires.restore();
       if (kneadFx.active() || kneadFx.hasMarks()) kneadFx.draw(gHires, {
         circles: [
-          { which: 'level', x: LV.cx, y: gemY, r: LV.r + 4, angles: [-2.2, -1.32] },
-          { which: 'web', x: WX, y: gemY, r: WEB_R, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
+          { which: 'level', x: LVX, y: LVY, r: LV.r + 4, angles: [-2.2, -1.32] },
+          { which: 'web', x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
         ],
-        label: combat.knead ? { x: TX, y: gaugeY - 28, turns: combat.knead.turns } : null
+        label: combat.knead ? { left: labelLeft, y: labelYs.knead, turns: combat.knead.turns } : null   // 管の上の右（相手のウェブの名札と重ねない）
       });
+      if (inRun) otamaFx.draw(gHires, { lx: LVX, ly: LVY, lr: LV.r, wx: WX + kWeb.dx, wy: gemY + kWeb.dy, wr: WEB_R, labelLeft, labelY: labelYs.otama, turns: save.currentRun?.otama?.turns ?? 0 });   // おたま肥大：張りつめた玉・雫・魔法陣（2026-12-15）
+      if (!exploration.base) kickFx.draw(gHires);   // 金的：脚・当たった輪・こぼれる雫（2026-12-15）
     });
     densityFeed.draw(gHires);
   };
@@ -3337,7 +3380,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

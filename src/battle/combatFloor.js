@@ -67,6 +67,7 @@ export const floorMethods = {
     this.huntFloorStart?.(theme);   // 誘惑して狩る：狩人が狩られる夜・お腹を空かせた子（2026-12-07。combatHunt.js）
     this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
     this.kneadFloorStart?.();   // もみほぐしは、階をまたがない（2026-12-15）
+    this.kickFloorStart?.();   // 金的の構えも（2026-12-15）
     this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
     if (!theme) return;
     const cfg = this.floorCfg();

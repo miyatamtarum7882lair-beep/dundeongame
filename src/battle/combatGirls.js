@@ -276,6 +276,10 @@ export const girlMethods = {
     run.twinOrder = null;
     run.twinTrick = false;
     run.drainSlime = null;        // 2026-12-11：お腹のドレインスライムも、拠点には持ちこまない（大噴出の雫も、下の spills で消える）
+    // 2026-12-15：拠点に戻ったら、経験値の濃さは 0。おたま肥大魔法・もみほぐし・金的の構えも、持ちこまない
+    if ((run.expDensity ?? 0) > 0) { const was = run.expDensity; run.expDensity = 0; this.emit('expDensity', { gain: -was, total: 0, before: was, reset: true }); }
+    this.otamaClear?.();
+    if (this.knead) { this.knead = null; this.emit('kneadEnd', {}); }
     this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
     for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
     this.earLockList = [];

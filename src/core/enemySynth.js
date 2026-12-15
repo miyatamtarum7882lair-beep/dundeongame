@@ -1492,6 +1492,46 @@ export const ENEMY_SYNTH = {
     tone(rig, { type: 'triangle', f0: 600, f1: 200, dur: 0.08, gain: 0.12 });
     tone(rig, { type: 'triangle', f0: 1319, start: 0.12, dur: 0.06, gain: 0.06 });
   },
+  // 金的の構え（2026-12-15）：ヒールで床をこつん、足を引く衣ずれ、張りつめていく低いうなり、くすっ
+  kickWindup(rig) {
+    tone(rig, { type: 'triangle', f0: 1800, f1: 1100, dur: 0.04, gain: 0.12 });
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 2000, dur: 0.03, gain: 0.14, attack: 0.001 });
+    whoosh(rig, { start: 0.08, dur: 0.45, f0: 2200, f1: 500, gain: 0.09, q: 0.8 });
+    vib(rig, { type: 'triangle', f0: 110, f1: 165, start: 0.1, dur: 0.8, gain: 0.07, attack: 0.5, vibHz: 6, vibDepth: 4 });
+    insultGiggleLite(rig, 0.55);
+  },
+  // 金的（2026-12-15）：振り上げる風切り → 重く鈍い当たり → ぶら下がったものが、ぶるんと揺れる → こぼれる雫と、くすくす
+  kickUp(rig) {
+    whoosh(rig, { dur: 0.12, f0: 500, f1: 2600, gain: 0.16, q: 1.4 });
+    tone(rig, { type: 'sine', f0: 150, f1: 48, start: 0.11, dur: 0.32, gain: 0.5, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 200, start: 0.11, dur: 0.12, gain: 0.32, attack: 0.001 });
+    smack(rig, { start: 0.115, gain: 0.2, pitch: 0.7 });
+    boing(rig, { start: 0.2, f0: 230, f1: 120, dur: 0.38, gain: 0.14 });
+    boing(rig, { start: 0.5, f0: 190, f1: 110, dur: 0.32, gain: 0.08 });
+    slosh(rig, { start: 0.28, dur: 0.45, count: 9, lo: 400, hi: 2000, gain: 0.05, dense: 0.5 });
+    insultGiggleLite(rig, 0.75);
+  },
+  // おたま肥大の魔法を唱える（2026-12-15）：きらきらした詠唱の上り音と、魔法陣のうなり、ハートの鈴
+  otamaCast(rig) {
+    vib(rig, { type: 'triangle', f0: 330, f1: 660, dur: 0.6, gain: 0.08, attack: 0.15, vibHz: 7, vibDepth: 8 });
+    sparkle(rig, { start: 0.05, count: 6, spread: 0.45, base: 1568, gain: 0.05 });
+    chime(rig, { f: 1319, start: 0.5, dur: 0.6, gain: 0.07, bright: 1.2 });
+    insultGiggleLite(rig, 0.55);
+  },
+  // 玉が、むくむくっとふくらむ（2026-12-15）：低く膨らんでいく音・ぷくっとした泡・最後に、たぷんと重い揺れ
+  otamaSwell(rig) {
+    tone(rig, { type: 'sine', f0: 70, f1: 140, dur: 0.7, gain: 0.32, attack: 0.25 });
+    tone(rig, { type: 'triangle', f0: 180, f1: 320, dur: 0.6, gain: 0.08, attack: 0.3 });
+    for (let i = 0; i < 5; i++) bubble(rig, { start: 0.15 + i * 0.09, f: 500 + i * 120, gain: 0.06 });
+    boing(rig, { start: 0.62, f0: 160, f1: 90, dur: 0.42, gain: 0.16 });
+    slosh(rig, { start: 0.66, dur: 0.35, count: 6, lo: 300, hi: 1400, gain: 0.04, dense: 0.5 });
+  },
+  // 歩くたびに、ふくらんだ玉がこすれる（2026-12-15）：小さな、すりっ・たぷん
+  otamaRub(rig) {
+    noise(rig, { filter: 'bandpass', f0: 1400, f1: 900, q: 1.6, dur: 0.16, gain: 0.07, attack: 0.04 });
+    boing(rig, { start: 0.08, f0: 140, f1: 95, dur: 0.22, gain: 0.07 });
+    slosh(rig, { start: 0.1, dur: 0.18, count: 3, lo: 400, hi: 1200, gain: 0.025, dense: 0.6 });
+  },
   // 見返りの妖女：ふわりと翻る裾の音（と鈴）
   sakuraWind(rig) {
     noise(rig, { f0: 600, f1: 1800, q: 0.7, dur: 0.9, gain: 0.12, attack: 0.35 });

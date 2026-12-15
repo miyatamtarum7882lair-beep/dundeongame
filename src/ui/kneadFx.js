@@ -156,15 +156,16 @@ export class KneadFx {
       const text = `ほぐされ中${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
       g.font = `bold 11px ${this.font}`;
       const w = g.measureText(text).width + 16;
+      const lx = label.left != null ? label.left + w / 2 : label.x;   // left：左のふちで合わせる（管の右）
       g.fillStyle = 'rgba(40, 8, 30, 0.88)';
       g.beginPath();
-      g.roundRect(label.x - w / 2, label.y - 9, w, 18, 9);
+      g.roundRect(lx - w / 2, label.y - 9, w, 18, 9);
       g.fill();
       g.strokeStyle = this.color;
       g.lineWidth = 1.2;
       g.stroke();
       g.fillStyle = '#ffe4f2';
-      g.fillText(text, label.x, label.y + 1);
+      g.fillText(text, lx, label.y + 1);
     }
     g.restore();
   }
