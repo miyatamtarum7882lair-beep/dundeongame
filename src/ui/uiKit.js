@@ -1,6 +1,8 @@
 // File: src/ui/uiKit.js
 // 画面（DOM）の共通部品。メニュー・ショップ・図鑑・敵の詳細などで同じ見た目と大きさを使う。
 // 表示の大きさは設定（settings.uiScale）で変えられる。パネルは CSS の zoom で丸ごと拡大する。
+// 2026-12-15：見た目を豊かに（ui/richTheme.js）。ボタンのつや・光、カードの見出しのハート、パネルの登場
+import { installRichTheme, richPanel } from './richTheme.js';
 
 export const PINK = '#ff4fa3';
 export const GOLD = '#ffd36b';
@@ -12,9 +14,9 @@ export const UI = {
   line: 'rgba(255,190,225,.25)',
   panelBg: 'rgba(18,13,27,.95)',
   panelLine: '#9d668d',
-  btnBg: '#292230',
-  btnLine: '#65546d',
-  btnPrimary: 'linear-gradient(135deg, #a83e78, #6c397f)',
+  btnBg: 'linear-gradient(180deg, #362a3f, #231b2a)',
+  btnLine: '#6d5a78',
+  btnPrimary: 'linear-gradient(135deg, #c2478b, #8a3f8f 55%, #5c3487)',
   btnPrimaryLine: '#ff9dcc'
 };
 
@@ -47,16 +49,27 @@ export function button(label, onClick, { primary = false, small = false, disable
   });
   b.type = 'button';
   b.disabled = disabled;
+  installRichTheme();
+  b.classList.add('rich-btn');
+  if (primary) b.classList.add('rich-primary');
   if (onClick) b.addEventListener('click', onClick);
   return b;
 }
 
 export function card(title, { compact = false } = {}) {
+  installRichTheme();
   const box = el('section', '', {
-    padding: compact ? '10px 12px' : '12px 16px', borderRadius: '12px', background: 'rgba(255,255,255,.05)',
-    border: `1px solid ${UI.line}`, marginBottom: compact ? '10px' : '12px'
+    padding: compact ? '10px 12px' : '12px 16px', borderRadius: '12px',
+    background: 'linear-gradient(160deg, rgba(255,120,190,.09), rgba(255,255,255,.035) 38%, rgba(140,70,180,.07))',
+    border: `1px solid ${UI.line}`, marginBottom: compact ? '10px' : '12px',
+    boxShadow: 'inset 0 1px 0 rgba(255,220,240,.10), 0 4px 14px rgba(0,0,0,.25)'
   });
-  if (title) box.append(el('h3', title, { margin: '0 0 8px', fontSize: compact ? '15px' : '17px', color: UI.head }));
+  box.classList.add('rich-card');
+  if (title) {
+    const h = el('h3', title, { margin: '0 0 8px', fontSize: compact ? '15px' : '17px', color: UI.head, textShadow: '0 0 10px rgba(255,120,190,.35)' });
+    h.classList.add('rich-card-head');
+    box.append(h);
+  }
   return box;
 }
 
@@ -94,6 +107,7 @@ export function bar(value, min, max, color) {
  */
 export function fitPanel(panel, { scale = 1, w = 1040, h = 720, margin = 32, full = false } = {}) {
   panel.style.zoom = String(scale);
+  if (!full) richPanel(panel);
   if (full) {
     panel.style.width = `calc(100vw / ${scale})`;
     panel.style.height = `calc(100vh / ${scale})`;

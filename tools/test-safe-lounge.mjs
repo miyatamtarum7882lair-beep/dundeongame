@@ -47,7 +47,7 @@ function setup(id = 'maidAlly') {
   const flush = () => { for (let i = 0; i < 20 && q.length; i++) q.shift()(); };
   const se = [];
   c.on('se', (p) => se.push(p.id));
-  exp.hero.moveTo(r.x, r.y);
+  exp.hero.moveTo(r.x + 1, r.y + 1);   // 部屋のふちは入口になりうる（主人公がふさぐと、味方が入れない）。内側に立つ
   exp.refresh?.();
   exp.safeRoomStep();   // はじめて入った：回復
   // 部屋の外、ふちのそばに出す
@@ -68,7 +68,8 @@ function setup(id = 'maidAlly') {
   let said = [];
   c.on('speak', (p) => said.push(p.text ?? p.line));
   const mp0 = c.hs.mp;
-  for (let i = 0; i < 8 && !t.exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !t.exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   assert.ok(t.exp.inSafeRoom(a.tx, a.ty), '部屋に入ってくる');
   assert.ok(!(a.tx === r.cx && a.ty === r.cy && r.potion), '薬の上には立たない');
   t.step(1, 0.99);
@@ -83,7 +84,8 @@ function setup(id = 'maidAlly') {
 for (const id of LEWD_ALLY_IDS) {
   const t = setup(id);
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   assert.equal(r.lounge.phase, 'talk', `${id}：会話が始まる`);
   assert.equal(c.choice, null, 'まだ選択肢は出ない（会話が先）');
@@ -123,7 +125,8 @@ for (const id of LEWD_ALLY_IDS) {
   const { c, exp, a } = t;
   c.enterLimit();
   c.hs.mp = c.limitFloor() + 20;
-  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   assert.ok(c.choice);
@@ -136,7 +139,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('maidAlly');
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   const mp0 = c.hs.mp;
@@ -154,7 +158,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('loverAlly');
   const { c, exp, a } = t;
-  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   const fallSe = t.se.filter((x) => x === 'fallSting').length;
@@ -167,7 +172,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('maidAlly');
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 8 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   c.bound = { binders: [] };
   t.step(4, 0);
   assert.equal(r.lounge.phase, null, '拘束のあいだは始まらない');

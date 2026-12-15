@@ -459,10 +459,18 @@ console.log('shots: first-aim ok');
   e.shotStreak = 0;
   t.c.shotHit(e, 'loveBunny', shot());
   assert.ok((t.save.currentRun.expDensity ?? 0) > d0, '遠距離攻撃で、経験値が濃くなる');
-  // 当たりすぎると、果てる（その子のシーン）
+  // 当たりすぎると、果てる（その子のシーン）。2026-12-14：限界のときだけ
   let scene = null;
   t.c.startSoloScene = (units, o) => { scene = { units, o }; return true; };
   t.c.shotHeat = 0;
+  for (let i = 0; i < B.shots.overload.climaxAt + 4; i++) { e.shotStreak = 0; e.shotLove = 0; t.c.shotHit(e, 'loveBunny', shot()); }
+  assert.equal(scene, null, '限界でなければ、当たりすぎても果てない');
+  assert.equal(t.c.shotHeat, 0, '限界でなければ、熱はたまらない');
+  t.c.limitOn = () => true;
+  // 限界でも、1 発で果てない（魔性の威力でも、熱は 1 発 +1、棒立ち・自分から +selfHeat まで）
+  t.c.shotHit(e, 'loveBunny', shot({ power: 3 }));
+  assert.ok(t.c.shotHeat > 0 && t.c.shotHeat <= B.shots.overload.selfHeat, `弾の威力は熱に掛けない（${t.c.shotHeat}）`);
+  assert.equal(scene, null, '1 発では果てない');
   for (let i = 0; i < B.shots.overload.climaxAt + 2 && !scene; i++) { e.shotStreak = 0; e.shotLove = 0; t.c.shotHit(e, 'loveBunny', shot()); }
   assert.ok(scene && scene.units[0] === e && scene.o.kind === 'gaze', '当たりすぎて、その子のシーン');
   assert.equal(t.c.shotHeat, 0, '果てたら、熱は 0');

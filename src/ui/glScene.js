@@ -207,8 +207,12 @@ export function glSceneBegin(g, lw, lh) {
   const W = Math.max(1, Math.round(lw * scale));
   const H = Math.max(1, Math.round(lh * scale));
   const { gl, cv } = S;
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  // 2026-12-14：寄り・引きのあいだ、大きさが毎コマ変わる。そのたびに作り直すと 1 回 50ms ほど止まっていたので、
+  //   広げるときだけ（少し余裕をもって）作り直し、描くのは左下の W × H だけ（貼るときは、その部分を切り出す。ui/glGround.js と同じ）
+  if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, Math.ceil(W * 1.15)); cv.height = Math.max(cv.height, Math.ceil(H * 1.15)); }
   gl.viewport(0, 0, W, H);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, W, H);
   gl.useProgram(S.prog);
   gl.uniform2f(S.loc.uView, lw, lh);
   Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 } });
@@ -258,7 +262,7 @@ function flush(g) {
   S.n = 0;
   S.batches = [];
   S.flushes += 1;
-  g.drawImage(S.cv, 0, 0, S.W, S.H, 0, 0, S.lw, S.lh);
+  g.drawImage(S.cv, 0, S.cv.height - S.H, S.W, S.H, 0, 0, S.lw, S.lh);
 }
 
 /** 1 フレームの終わり：残りを貼って、ためるのをやめる。貼った回数を返す */

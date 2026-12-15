@@ -67,7 +67,8 @@ export const SYSTEMS = {
   // density（2026-12-13）：当たるたび、経験値が gain × 威力 濃くなる（我慢が多くても）。自分からは ×selfMul。耳舐めは 1 秒に lickPerSec
   shots: { firstAimSec: 5, aimMul: 1.3,
     self: { intoMul: 2.2, stillMul: 1.6, stillSlack: 0.2, fall: 0.25, lickStillSec: 2.5, lickMul: 2.0, lickHeatPerSec: 0.5 },
-    overload: { climaxAt: 8, holdSec: 3, decaySec: 5, warnAt: 0.6, selfHeat: 2 },
+    //   2026-12-14：limitOnly：熱がたまるのは限界のあいだだけ（限界に入るときは 0 から）。熱に弾の威力は掛けない。climaxAt 8 → 12・selfHeat 2 → 1.5
+    overload: { limitOnly: true, climaxAt: 12, holdSec: 3, decaySec: 5, warnAt: 0.6, selfHeat: 1.5 },
     density: { gain: 6, selfMul: 1.8, lickPerSec: 1.5 },
     love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },

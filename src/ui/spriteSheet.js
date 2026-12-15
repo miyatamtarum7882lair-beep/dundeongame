@@ -50,6 +50,9 @@ async function readSheet(id, bust = false) {
       img.onerror = () => resolve(null);
       img.src = pngUrl;
     });
+    // 2026-12-14：読みこんだ時点で、絵をほどいておく（はじめて描くコマで、大きなシートをほどいて 30ms ほど止まっていた。
+    //   成長のカードの顔など、まだ画面に出ていない子を、はじめて描くとき）
+    if (image?.decode) await image.decode().catch(() => {});
     if (!image) {
       console.warn(`[sprite] ${id}: PNG を読めませんでした: ${pngUrl}`);
       return null;

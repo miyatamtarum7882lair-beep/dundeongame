@@ -40,7 +40,7 @@ void main() {
   outColor = texture(uTex, tc);
 }`;
 
-const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false };
+const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0 };
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
@@ -79,7 +79,7 @@ function init() {
     for (const n of ['uTex', 'uTexSize', 'uOrigin', 'uK', 'uScale', 'uLH', 'uTop', 'uCam', 'uCam2', 'uD']) loc[n] = gl.getUniformLocation(prog, n);
     gl.uniform1i(loc.uTex, 0);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; });
-    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; });
     Object.assign(S, { gl, cv, prog, tex, loc });
     return true;
   } catch (err) {
@@ -105,13 +105,19 @@ export function glProjectGround(persp, g, src, ox, oy, k, lw, lh) {
   const scale = Math.max(0.5, Math.min(2.5, Math.hypot(m.a, m.b)));   // 実ピクセル（高解像度・寄り）に合わせる
   const W = Math.max(1, Math.round(lw * scale));
   const H = Math.max(1, Math.round(lh * scale));
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  // 2026-12-14：寄り・引きのあいだ、大きさが毎コマ変わる。そのたびに作り直すと 1 回 50〜110ms 止まっていたので、
+  //   広げるときだけ（少し余裕をもって）作り直し、描くのは左下の W × H だけ（GL の原点は左下。貼るときは、その部分を切り出す）
+  if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, Math.ceil(W * 1.15)); cv.height = Math.max(cv.height, Math.ceil(H * 1.15)); }
   gl.viewport(0, 0, W, H);
   gl.clearColor(0, 0, 0, 0);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, 0, W, H);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindTexture(gl.TEXTURE_2D, S.tex);
   try {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    // 同じ大きさなら、中身だけ送る（毎コマ、テクスチャを作り直さない）
+    if (S.texW === src.width && S.texH === src.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); S.texW = src.width; S.texH = src.height; }
   } catch {
     return false;
   }
@@ -126,6 +132,6 @@ export function glProjectGround(persp, g, src, ox, oy, k, lw, lh) {
   gl.uniform4f(loc.uCam2, persp.a, persp.b, persp.tx, persp.ty);
   gl.uniform1f(loc.uD, persp.D);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  g.drawImage(cv, 0, 0, W, H, 0, 0, lw, lh);
+  g.drawImage(cv, 0, cv.height - H, W, H, 0, 0, lw, lh);
   return true;
 }

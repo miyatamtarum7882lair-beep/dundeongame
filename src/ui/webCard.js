@@ -7,16 +7,19 @@ import { createWebViewer } from './webWorld.js';
 
 /**
  * @param {object} view battle/skillTree.js の treeView
- * @param {{ save, B, id: string, title?: string }} o
+ * @param {{ save, B, id: string, title?: string, fill?: boolean, height?: number }} o
+ *   fill（2026-12-15）：決まった高さにせず、親の残りの高さいっぱいに広がる（図鑑の 3 段組み）
  */
-export function buildWebCard(view, { save, B, id, title = 'スキルウェブ' } = {}) {
+export function buildWebCard(view, { save, B, id, title = 'スキルウェブ', fill = false, height = 560 } = {}) {
   const box = card(view.complete ? `${title}（中央まで開いた）` : title);
-  const area = el('div', '', { position: 'relative', height: '560px', borderRadius: '12px', border: '1px solid #ffffff1a' });
+  const area = el('div', '', fill
+    ? { position: 'relative', flex: '1', minHeight: '280px', borderRadius: '12px', border: '1px solid #ffffff1a', overflow: 'hidden' }
+    : { position: 'relative', height: `${height}px`, borderRadius: '12px', border: '1px solid #ffffff1a' });
   box.append(area);
   const tools = el('div', '', { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px', fontSize: '12px', color: '#9c8aa3', flexWrap: 'wrap' });
   box.append(tools);
   const mk = (label, fn) => {
-    const b = el('button', label, { padding: '3px 10px', borderRadius: '8px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
+    const b = el('button', label, { padding: '3px 10px', borderRadius: '8px', border: '1px solid #6b5a75', background: 'linear-gradient(180deg, #362a3f, #231b2a)', color: '#fff', cursor: 'pointer', font: 'inherit' });
     b.addEventListener('click', fn);
     tools.append(b);
   };

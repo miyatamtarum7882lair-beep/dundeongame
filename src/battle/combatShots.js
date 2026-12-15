@@ -365,7 +365,7 @@ export const shotMethods = {
     if (sp !== 'bodyButton' && !this.defeated && !this.bound && !this.solo) {
       if (self) this.shotSelfShow(self);
       this.shotDensity((s?.power ?? 1) * streakK * (self ? S.density?.selfMul ?? 1 : 1));   // 2026-12-13：当たるたびに、経験値が濃くなる
-      if (e) this.shotHeatAdd(e, (self ? S.overload?.selfHeat ?? 2 : 1) * Math.min(2, s?.power ?? 1), D.label);   // 当たりすぎると、果てる
+      if (e) this.shotHeatAdd(e, self ? S.overload?.selfHeat ?? 1.5 : 1, D.label);   // 当たりすぎると、果てる（2026-12-14：弾の威力（魔性で ×1.5〜2）は掛けない）
     }   // 連続ヒット・恋わずらい（2026-12-01）   // 連続ヒット（2026-12-01。前は shotCount：1 ターンに 5 回で、みんなが動いた）
   },
 
@@ -404,10 +404,15 @@ export const shotMethods = {
     return gain;
   },
 
-  /** 当たりすぎの熱（balance.shots.overload）：熱が climaxAt に届くと、最後に当てた子のシーン（見とれて果てる） */
+  /**
+   * 当たりすぎの熱（balance.shots.overload）：熱が climaxAt に届くと、最後に当てた子のシーン（見とれて果てる）
+   *   2026-12-14：熱がたまるのは、限界のあいだだけ（限界に入るときは 0 から。combatLimit.enterLimit）。
+   *     前は限界の外でもたまり、限界に入った直後の 1 発で果てていた
+   */
   shotHeatAdd(e, n, label = '', { quiet = false } = {}) {
     const O = this.B.shots?.overload;
     if (!O?.climaxAt || !(n > 0)) return;
+    if (O.limitOnly !== false && !this.limitOn?.()) return;
     const before = this.shotHeat ?? 0;
     this.shotHeat = Math.min(O.climaxAt, before + n);
     this.shotHeatAt = this.shotClock ?? 0;

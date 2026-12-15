@@ -1352,7 +1352,8 @@ export class DungeonView {
     const fc = this.floorCanvas;
     const fw = Math.ceil(bd.x1 - bd.x0);
     const fh = Math.ceil(bd.y1 - bd.y0);
-    if (fc.width < fw || fc.height < fh) { fc.width = Math.max(fc.width, fw); fc.height = Math.max(fc.height, fh); }
+    // 2026-12-14：引いていくあいだ、毎コマ少しずつ大きくなって、そのたびに作り直していた（止まる）。128 px きざみで広げる
+    if (fc.width < fw || fc.height < fh) { fc.width = Math.max(fc.width, Math.ceil(fw / 128) * 128); fc.height = Math.max(fc.height, Math.ceil(fh / 128) * 128); }
     const gf = fc.getContext('2d');
     gf.setTransform(1, 0, 0, 1, 0, 0);
     gf.imageSmoothingEnabled = false;

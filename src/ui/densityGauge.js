@@ -5,6 +5,7 @@
 //     絶頂で濃さが使われると、管の上の口から「ぴゅっ」と噴き出す（使った量に合わせて、間をおいて何度も。最後は「どぴゅっ」）
 
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
+import { drawTailSuck, tailSuckPulse, tailSuckUpdate } from './statSqueezeFx.js';
 
 // 層ごとの色（浅い → 深い）。それより先は、いちばん深い色のまま輝きが増す
 const LAYERS = [
@@ -49,7 +50,7 @@ export class DensityGauge {
   }
 
   /** combat の 'expDensity' イベント */
-  onChange({ gain, total, spent, cooled, part = null, partColor = null }) {
+  onChange({ gain, total, spent, cooled, part = null, partColor = null, tail = null }) {
     if (cooled) {
       this.pops.push({ text: `階段で頭が冷えた ${Math.round(gain)}`, t: 0, color: '#9fe3ff' });
       return;
@@ -58,7 +59,9 @@ export class DensityGauge {
       this.flash = 1;
       this.spentAcc += Math.max(0, -gain);
       // 2026-12-13：相手のチャームポイントが、管を搾る（ぴゅっぴゅが続くあいだ、出ている）
-      if (part) this.part = { part, color: partColor ?? '#ff6fb8', t: this.part?.part === part ? this.part.t : 0, left: PART_HOLD };
+      // 2026-12-15：しっぽのある子は、しっぽで管の口を咥えて吸う（ui/statSqueezeFx.js の drawTailSuck）
+      const same = this.part?.part === part && this.part?.tail === tail;
+      if (part) this.part = { part, tail, color: partColor ?? '#ff6fb8', t: same ? this.part.t : 0, left: PART_HOLD, tj: same ? this.part.tj : (part === 'tail' ? { tail, t: 0, sucks: [], drools: [], phase: 'squeeze' } : null) };
       else if (this.part) this.part.left = PART_HOLD;
       if (total != null && total <= 0.01) this.finalSpurt = true;   // 出しきった：最後は大きく
       return;
@@ -100,6 +103,7 @@ export class DensityGauge {
       const v = (big ? 220 : 150) + Math.random() * (big ? 160 : 110) * (0.6 + k);
       this.spurts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -Math.random() * 0.08, life: 0.6 + Math.random() * 0.4, s: (big ? 4 : 2.8) + Math.random() * 2.6, pink: Math.random() < 0.45, heart: Math.random() < 0.12 });
     }
+    if (this.part?.tj) { tailSuckPulse(this.part.tj, big); this.spurts.splice(Math.max(0, this.spurts.length - n), n); }   // しっぽ：外へは飛ばない（咥えた口に、吸いこまれる）
     if (this.spurts.length > 140) this.spurts.splice(0, this.spurts.length - 140);
     this.squeeze = 1;
     this.jet = 1;
@@ -142,6 +146,7 @@ export class DensityGauge {
       this.spurtCd = big ? 0.5 : 0.32;
     }
     this.squeeze = Math.max(0, this.squeeze - dt * 4);
+    if (this.part?.tj) tailSuckUpdate(this.part.tj, dt);
     if (this.part) { this.part.t += dt; if (this.spentAcc <= 0.05) this.part.left -= dt; if (this.part.left <= -0.3) this.part = null; }
     this.jet = Math.max(0, this.jet - dt * (this.jetBig ? 3 : 4.2));
     for (const r of this.rings) r.t += dt;
@@ -488,6 +493,7 @@ DensityGauge.prototype.drawPart = function drawPart(g, tx, ty, tubeW, tubeH) {
   const o = { cx: tx + tubeW / 2, cy: ty + tubeH / 2 + tubeH * 0.06, top: ty + tubeH * 0.1, H, gw: tubeW, press: Math.min(1, 0.3 + 0.7 * this.squeeze), k, color: P.color };
   g.save();
   g.globalAlpha = k;
+  if (P.part === 'tail' && P.tj) { drawTailSuck(g, P.tj, { cx: tx + tubeW / 2, top: ty, w: tubeW, h: tubeH, low: true }, o.press, k); g.restore(); return; }
   if (P.part === 'bust' || P.part === 'hip') drawPinchPair(g, P.part, o);
   else if (P.part === 'mouth') drawLips(g, o);
   else if (P.part === 'foot') drawFeet(g, o);

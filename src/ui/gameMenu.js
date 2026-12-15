@@ -24,6 +24,7 @@ import { buildSoftnessList, softHearts } from '../battle/softness.js';
 import { softHeartsEl } from './softHearts.js';
 import { treeView } from '../battle/skillTree.js';
 import { buildWebCard } from './webCard.js';
+import { withSpriteFallback, isSpriteArt } from './girlArt.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
@@ -91,6 +92,7 @@ export function openGameMenu(o) {
   let showAll = false;         // 図鑑：未遭遇も表示（デバッグ）
   let debugBagOpen = false;    // 設定：所持金・アイテムのデバッグ欄を開いているか
   let selected = ENEMIES[0].id;
+  let entryPage = 'profile';   // 図鑑の詳細のページ（2026-12-15：スクロールの代わりに、ページを切り替える）
 
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '950', display: 'grid', placeItems: 'center',
@@ -170,7 +172,7 @@ export function openGameMenu(o) {
   }
 
   function renderCodex() {
-    const wrap = el('div', '', { display: 'grid', gridTemplateColumns: '240px 1fr', gap: '14px', height: '100%' });
+    const wrap = el('div', '', { display: 'grid', gridTemplateColumns: '240px 1fr', gridTemplateRows: 'minmax(0, 1fr)', gap: '14px', height: '100%' });
     const list = el('div', '', { overflowY: 'auto', paddingRight: '6px' });
     const detail = el('div', '', { overflowY: 'auto' });
     wrap.append(list, detail);
@@ -187,14 +189,15 @@ export function openGameMenu(o) {
       const th = themeOf(e.id);
       const lose = weakStageTo(p, e.id, B);
       const b = el('button', '', {
-        display: 'block', width: '100%', textAlign: 'left', padding: '7px 9px', marginBottom: '4px', cursor: 'pointer',
+        display: 'flex', alignItems: 'baseline', gap: '6px', width: '100%', textAlign: 'left', padding: '5px 9px', marginBottom: '3px', cursor: 'pointer',
         color: '#fff', borderRadius: '8px', border: `1px solid ${e.id === selected ? th.main : '#4a3d52'}`,
-        background: e.id === selected ? `${th.main}44` : '#221b2a'
+        background: e.id === selected ? `linear-gradient(90deg, ${th.main}55, ${th.main}22)` : 'linear-gradient(180deg, #281f30, #1f1826)',
+        borderLeft: `3px solid ${found ? th.main : '#4a3d52'}`
       });
       b.type = 'button';
-      b.append(el('div', found ? e.name : '？？？', { fontWeight: 'bold', fontSize: '13px' }));
-      b.append(el('div', found ? `${charmAttrsOf(e.id).map((a) => ATTRS[a].label).join('/')}${lose ? `　負け癖${lose}` : ''}` : '未遭遇',
-        { fontSize: '11px', color: lose ? PINK : '#bba' }));
+      b.append(el('span', found ? e.name : '？？？', { fontWeight: 'bold', fontSize: '13px', flex: '1', minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }));
+      b.append(el('span', found ? `${charmAttrsOf(e.id).map((a) => ATTRS[a].label).join('/')}${lose ? `・癖${lose}` : ''}` : '未遭遇',
+        { fontSize: '11px', color: lose ? PINK : '#bba', flexShrink: '0' }));
       b.addEventListener('click', () => { selected = e.id; render(); });
       list.append(b);
     }
@@ -209,20 +212,38 @@ export function openGameMenu(o) {
       return;
     }
     const entry = p.codex.entries[id] ?? {};
+    // ページ：プロフィール（絵・記録・柔らかさ・絆）／技／スキルウェブ（／デバッグ）
+    const tv = treeView(p, id, B);
+    const PAGES = { profile: 'プロフィール', skills: '技', ...(tv ? { web: 'スキルウェブ' } : {}), ...(DEBUG_ENABLED ? { debug: 'デバッグ' } : {}) };
+    if (!PAGES[entryPage]) entryPage = 'profile';
+    Object.assign(detail.style, { display: 'flex', flexDirection: 'column', overflowY: 'hidden', minHeight: '0' });
+    const pbar = el('div', '', { display: 'flex', gap: '6px', marginBottom: '10px', flexShrink: '0', alignItems: 'center' });
+    pbar.append(el('div', def.name, { fontSize: '20px', fontWeight: '900', color: th.main, marginRight: '10px', textShadow: `0 0 12px ${th.main}88` }));
+    for (const [k, label] of Object.entries(PAGES)) {
+      pbar.append(button(label, () => { entryPage = k; render(); }, { small: true, primary: k === entryPage, color: k === entryPage ? th.main : null }));
+    }
+    const page = el('div', '', { flex: '1', minHeight: '0', overflowY: 'auto', display: 'flex', flexDirection: 'column' });
+    detail.append(pbar, page);
+    const put = (k, node) => { if (k === entryPage) page.append(node); };
     const head = el('div', '', { display: 'flex', gap: '14px', alignItems: 'flex-start', marginBottom: '12px', flexWrap: 'wrap' });
-    const art = el('canvas', '', { width: '200px', height: '260px', borderRadius: '12px', background: '#110c16', border: `2px solid ${th.main}` });
+    const art = el('canvas', '', { width: '200px', height: '260px', borderRadius: '12px', background: `radial-gradient(ellipse at 50% 70%, ${th.main}33, #110c16 70%)`, border: `2px solid ${th.main}`, boxShadow: `0 0 20px ${th.main}44` });
     art.width = 200;
     art.height = 260;
-    void o.loadPortrait(id).then((img) => {
+    if (entryPage === 'profile') void withSpriteFallback(o.loadPortrait)(id).then((img) => {
       if (!img) return;
       const g = art.getContext('2d');
       const iw = img.naturalWidth || img.width;
       const ih = img.naturalHeight || img.height;
+      if (isSpriteArt(img)) {   // 一枚絵が無い子：ドット絵を、まるごと入れる
+        const k = Math.min(200 / iw, 250 / ih);
+        g.imageSmoothingEnabled = k < 1;
+        g.drawImage(img, (200 - iw * k) / 2, 256 - ih * k, iw * k, ih * k);
+        return;
+      }
       const s = Math.max(200 / iw, 260 / ih);
       g.drawImage(img, (200 - iw * s) / 2, 0, iw * s, ih * s);
     }).catch(() => {});
     const info = el('div', '', { flex: '1', minWidth: '260px' });
-    info.append(el('div', def.name, { fontSize: '22px', fontWeight: 'bold', color: th.main }));
     info.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a].label).join('・')}`, { color: th.glow, marginBottom: '8px' }));
     const row = rowGrid(info);
     const score = getMarkScore(p, id);
@@ -247,7 +268,7 @@ export function openGameMenu(o) {
     }
     for (const text of memoryLines(p, id)) row('この子が覚えていること', text, PINK);
     head.append(art, info);
-    detail.append(head);
+    put('profile', head);
 
     // 技
     const skills = card('技');
@@ -279,7 +300,7 @@ export function openGameMenu(o) {
       table.append(cond);
     }
     skills.append(table);
-    detail.append(skills);
+    put('skills', skills);
 
     // チャームポイントの柔らかさ
     const perkCard = card('柔らかさ');
@@ -288,11 +309,13 @@ export function openGameMenu(o) {
       sr.prepend(softHeartsEl(softHearts(sv.value, B), sv.tier === 'melting'));
       perkCard.append(sr);
     }
-    detail.append(perkCard);
 
-    // スキルツリー（ゲームをまたいで残る）
-    const tv = treeView(p, id, B);
-    if (tv) detail.append(buildWebCard(tv, { save: o.save ?? { persistent: p }, B, id }));
+    // スキルツリー（ゲームをまたいで残る）。開いているページのときだけ作る（見えない所で動かさない）
+    if (tv && entryPage === 'web') {
+      const wc = buildWebCard(tv, { save: o.save ?? { persistent: p }, B, id, fill: true });
+      Object.assign(wc.style, { flex: '1', minHeight: '0', display: 'flex', flexDirection: 'column', marginBottom: '0' });
+      put('web', wc);
+    }
 
     // 絆
     const bonds = Object.entries(p.pairBonds ?? {}).filter(([key]) => key.split('|').includes(id));
@@ -303,7 +326,12 @@ export function openGameMenu(o) {
       const name = ENEMIES_BY_ID[other]?.name ?? other;
       bondCard.append(el('div', `♥ ${name}と ${rec.completed} 回こすり合わせた（${rubLabelOf(rubAttrsOf(id, other))}）`, { color: themeOf(other).main, fontWeight: 'bold', fontSize: '13px' }));
     }
-    detail.append(bondCard);
+    // 柔らかさと絆は、プロフィールの下に横並び
+    const pair = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', alignItems: 'start' });
+    perkCard.style.marginBottom = '0';
+    bondCard.style.marginBottom = '0';
+    pair.append(perkCard, bondCard);
+    put('profile', pair);
 
     // デバッグ（図鑑の操作でそのまま調整できる）
     const dbg = card('デバッグ');
@@ -336,7 +364,7 @@ export function openGameMenu(o) {
       }, { small: true }));
     }
     dbg.append(line, msg);
-    if (DEBUG_ENABLED) detail.append(dbg);
+    if (DEBUG_ENABLED) put('debug', dbg);
   }
 
   // ---- 回想部屋 ----

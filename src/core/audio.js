@@ -19,6 +19,8 @@ import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
 import { buildEarChain } from './spatial3d.js';
 
+const SYNTH_BUDGET_MS = 5;   // 1 コマで合成音に使ってよい時間（ms）。こえた分は次のコマへ
+
 // ---- 仮の合成音（本番の音は assets/se/ に置いて差し替える）----
 const OPEN_HZ = 20000;   // こもらせない（ローパスを開ききる）
 
@@ -459,7 +461,8 @@ export class AudioEngine {
   // clear: true で、こもりフィルタを通さない（耳元で鳴る音）
   // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
   //   dist（マス）・near（耳元 0〜1。2026-12-02）：立体定位（core/spatial3d.js）
-  playSE(id, { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0 } = {}) {
+  playSE(id, opts = {}) {
+    let { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0 } = opts;
     this.seCalls = (this.seCalls ?? 0) + 1;   // 2026-12-11：鳴らそうとした回数（main.js のボタンの音：押した処理が音を鳴らさなかったときだけ鳴らす）
     const def = SE_TABLE[id];
     if (!def) {
@@ -467,6 +470,14 @@ export class AudioEngine {
       return false;
     }
     if (!this.ctx || this.ctx.state !== 'running') return false;
+    // 2026-12-14：合成音は、鳴らすたびに音の部品をたくさん作る。こぼれ・連携の決めなどで同じ瞬間に何十も重なると、
+    //   1 コマで 30ms ほど止まっていた。1 コマ（16ms）のあいだに合成へ使った時間が SYNTH_BUDGET_MS をこえたら、残りは次のコマへ回す（最大 4 コマ）
+    const tMs = performance.now();
+    if (tMs - (this.synthWin ?? -1e9) > 16) { this.synthWin = tMs; this.synthMs = 0; }
+    if (!this.buffers.has(id) && this.synthMs > SYNTH_BUDGET_MS && (opts.deferN ?? 0) < 4) {
+      setTimeout(() => this.playSE(id, { ...opts, deferN: (opts.deferN ?? 0) + 1 }), 16);
+      return true;
+    }
     // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）
     if (def.clear || KISS_SE.has(id)) clear = true;
     if (near >= 0.8) { clear = true; dry = true; }   // 耳元：こもらせず、響きにも送らない（耳のすぐそば）
@@ -565,7 +576,9 @@ export class AudioEngine {
         params,
         grains: this.grainBank ?? null   // 2026-12-02：本物の録音の粒
       };
+      const st0 = performance.now();
       synth(rig);
+      this.synthMs = (this.synthMs ?? 0) + (performance.now() - st0);
       durationSec = rig.end;
     }
 

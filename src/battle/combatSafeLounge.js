@@ -106,8 +106,18 @@ export const safeLoungeMethods = {
     // 部屋の外：主人公のそばの、空いている部屋のマスへ
     if (!ex.inSafeRoom(a.tx, a.ty)) {
       const spot = this.loungeSpot(a);
-      if (spot) ex.stepTowardTile(a, spot.x, spot.y);
-      else ex.stepTowardUnit(a, hero);
+      const x0 = a.tx;
+      const y0 = a.ty;
+      if (!(spot && ex.stepTowardTile(a, spot.x, spot.y))) ex.stepTowardUnit(a, hero);
+      // 2026-12-14：段差などで歩いて入れないと、部屋の外で止まったままだった。3 ターン動けなければ、部屋の空きマスへふわっと移る
+      a.loungeStuck = a.tx === x0 && a.ty === y0 ? (a.loungeStuck ?? 0) + 1 : 0;
+      if (spot && a.loungeStuck >= 3) {
+        a.loungeStuck = 0;
+        a.moveTo(spot.x, spot.y);
+        ex.emit('unitStep', a);
+        const b = this.body(a);
+        this.fx({ type: 'burst', x: b.x, y: b.y, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.8, gravity: -20 });
+      }
       return true;
     }
     // 部屋の中：くつろぐ（イベントの最中は、主人公のほうを向いて待つ）

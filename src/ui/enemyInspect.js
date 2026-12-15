@@ -1,6 +1,7 @@
 // File: src/ui/enemyInspect.js
 // 戦闘中に、マップ上の敵の能力と技を調べる（右クリック、またはカーソルを合わせて V キー）。
 // 開いている間はゲームの時間が止まる。Esc か「閉じる」で戻る。
+// 2026-12-15：スクロールを減らす 2 段組み（左：絵・記録・柔らかさ／右：技）。名前と「閉じる」は上の帯に
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { el, card as kitCard, fitPanel, uiScaleOf } from './uiKit.js';
 const card = (title) => kitCard(title, { compact: true });
@@ -22,6 +23,7 @@ import { tasteOf } from '../data/expTaste.js';
 import { styleOf } from '../data/enemyStyles.js';
 import { expScale } from '../battle/damage.js';
 import { weakTo } from '../battle/weakness.js';
+import { withSpriteFallback, isSpriteArt } from './girlArt.js';
 
 // 経験値の目安は、いまの勇者のレベルでの本物の量（openEnemyInspect で決める）
 let expK = 1;
@@ -33,7 +35,7 @@ const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）'
 const RHYTHM_NAMES = { steady: '基本', vacuum: '吸い続ける', squeeze: '押しつぶす', smother: 'うずめる', stroke: 'なでる', heavy: 'ずしっ', grind: 'ぐりぐり', rhythm: '電気あんま', stomp: 'ぎゅうっ' };
 
 function row(parent, label, value, color = '#fff0f7') {
-  const r = el('div', '', { display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px', fontSize: '14px', margin: '2px 0' });
+  const r = el('div', '', { display: 'grid', gridTemplateColumns: '128px 1fr', gap: '8px', fontSize: '13px', margin: '2px 0' });
   r.append(el('span', label, { color: '#d9b3ce' }), el('span', value, { color }));
   parent.append(r);
   return r;
@@ -83,33 +85,56 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center',
     background: 'rgba(8, 4, 14, .72)', color: '#fff', fontFamily: B.ui.fontFamily
   });
+  root.classList.add('rich-backdrop');
   const panel = el('div', '', {
     overflowY: 'auto', boxSizing: 'border-box',
-    padding: '16px 18px', borderRadius: '14px', background: 'rgba(18,13,27,.96)', border: `1px solid ${th.main}`, boxShadow: `0 0 30px ${th.main}55`
+    padding: '14px 18px', borderRadius: '14px', border: `1px solid ${th.main}`, boxShadow: `0 0 30px ${th.main}55`,
+    background: `radial-gradient(ellipse at 12% 0%, ${th.main}26, transparent 50%), rgba(18,13,27,.96)`
   });
   root.append(panel);
   {
     const sc = uiScaleOf(save);
-    fitPanel(panel, { scale: sc, w: 880, h: 0 });
+    fitPanel(panel, { scale: sc, w: 1180, h: 0 });
     panel.style.maxHeight = `calc((100vh - 32px) / ${sc})`;
   }
 
-  // 見出し：一枚絵・名前・レベル・HP
-  const head = el('div', '', { display: 'flex', gap: '14px', alignItems: 'flex-start', marginBottom: '10px', flexWrap: 'wrap' });
-  const art = el('canvas', '', { width: '120px', height: '156px', borderRadius: '10px', border: `2px solid ${th.main}`, background: '#110c16' });
+  // 上の帯：名前・レベル・HP・閉じる
+  const bar = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '10px', paddingBottom: '8px', borderBottom: `1px solid ${th.main}55` });
+  bar.append(el('div', def?.name ?? race, { fontSize: '22px', fontWeight: '900', color: th.main, textShadow: `0 0 12px ${th.main}88` }));
+  bar.append(el('div', `Lv${unit.fakeLevel ?? unit.level}`, { fontSize: '16px', fontWeight: 'bold', color: '#ffd36b' }));
+  {
+    const hpW = el('div', '', { display: 'flex', alignItems: 'center', gap: '6px', color: th.glow, fontSize: '13px' });
+    const track = el('div', '', { width: '120px', height: '8px', borderRadius: '4px', background: 'rgba(0,0,0,.5)', overflow: 'hidden', border: '1px solid #ffffff22' });
+    track.append(el('div', '', { width: `${Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))}%`, height: '100%', background: `linear-gradient(90deg, ${th.main}, #ff9dcc)` }));
+    hpW.append(el('span', 'HP'), track, el('span', `${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`));
+    bar.append(hpW);
+  }
+  bar.append(el('div', '', { flex: '1' }));
+  panel.append(bar);
+  const cols = el('div', '', { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px', alignItems: 'start' });
+  const leftCol = el('div', '', { minWidth: '0' });
+  const rightCol = el('div', '', { minWidth: '0' });
+  cols.append(leftCol, rightCol);
+  // 見出し：一枚絵と記録
+  const head = el('div', '', { display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '10px' });
+  const art = el('canvas', '', { width: '120px', height: '156px', flexShrink: '0', borderRadius: '10px', border: `2px solid ${th.main}`, background: `radial-gradient(ellipse at 50% 70%, ${th.main}33, #110c16 70%)`, boxShadow: `0 0 16px ${th.main}44` });
   art.width = 120;
   art.height = 156;
-  void loadPortrait(race).then((img) => {
+  void withSpriteFallback(loadPortrait)(race).then((img) => {
     if (!img) return;
     const g = art.getContext('2d');
     const iw = img.naturalWidth || img.width;
     const ih = img.naturalHeight || img.height;
+    if (isSpriteArt(img)) {   // 一枚絵が無い子：ドット絵を、まるごと
+      const k = Math.min(120 / iw, 150 / ih);
+      g.imageSmoothingEnabled = k < 1;
+      g.drawImage(img, (120 - iw * k) / 2, 153 - ih * k, iw * k, ih * k);
+      return;
+    }
     const s = Math.max(120 / iw, 156 / ih);
     g.drawImage(img, (120 - iw * s) / 2, 0, iw * s, ih * s);
   }).catch(() => {});
-  const info = el('div', '', { flex: '1', minWidth: '260px' });
-  info.append(el('div', `${def?.name ?? race}　Lv${unit.fakeLevel ?? unit.level}`, { fontSize: '20px', fontWeight: 'bold', color: th.main }));
-  info.append(el('div', `HP ${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`, { color: th.glow, margin: '2px 0 8px' }));
+  const info = el('div', '', { flex: '1', minWidth: '0' });
   if (unit.elite) {
     const ids = unit.elite.traits ?? [unit.elite.trait];
     info.append(el('div', `★ エリート個体：タフ（HP ×${(1 / B.elite.toughMul).toFixed(1)}）`, { color: '#ffd36b', fontWeight: 'bold' }));
@@ -136,7 +161,8 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   }
   for (const text of memoryLines(p, race)) row(info, '覚えていること', text, PINK);
   head.append(art, info);
-  panel.append(head);
+  leftCol.append(head);
+  panel.append(cols);
 
   // チャームポイントと柔らかさ
   const soft = card('チャームポイントと柔らかさ');
@@ -144,9 +170,10 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     const e = softnessEffects(s.value, B);
     const c = softCrit(race, s.attr, B, p);
     const r = row(soft, `${s.label}：${s.value}（${s.tierName}）`, `吸われる量 +${Math.round((e.drainMul - 1) * 100)}%・クリティカル率 +${Math.round(c.chance * 100)}%（ほかの場面 ×${c.chanceMul.toFixed(2)}）・威力 ×${c.power.toFixed(2)}`, ATTRS[s.attr]?.color ?? '#fff');
+    r.style.gridTemplateColumns = '190px 1fr';   // 部位の名前と柔らかさは、折り返さない
     r.firstChild.prepend(softHeartsEl(softHearts(s.value, B), s.tier === 'melting'));
   }
-  panel.append(soft);
+  leftCol.append(soft);
 
   // 技
   const skills = card('技');
@@ -173,14 +200,15 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B))) box.append(el('div', `└ ${line}`, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));
     skills.append(box);
   }
-  panel.append(skills);
+  rightCol.append(skills);
 
   const close = el('button', '閉じる（Esc）', {
-    display: 'block', margin: '6px auto 0', padding: '8px 18px', cursor: 'pointer', color: '#fff', borderRadius: '8px',
-    border: '1px solid #ff9dcc', background: 'linear-gradient(135deg, #a83e78, #6c397f)', font: `600 14px ${B.ui.fontFamily}`
+    padding: '7px 16px', cursor: 'pointer', color: '#fff', borderRadius: '999px',
+    border: '1px solid #ff9dcc', background: 'linear-gradient(135deg, #c2478b, #6c397f)', font: `600 13px ${B.ui.fontFamily}`
   });
   close.type = 'button';
-  panel.append(close);
+  close.classList.add('rich-btn', 'rich-primary');
+  bar.append(close);
   const done = () => {
     window.removeEventListener('keydown', onKey, true);
     root.remove();

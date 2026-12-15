@@ -26,16 +26,21 @@ function measure(im) {
   const full = { x0: 0, y0: 0, x1: im.width, y1: im.height };
   if (typeof document === 'undefined') return full;
   try {
+    // 2026-12-14：小さく縮めて測る（大きな画像をそのまま 1 ピクセルずつ見ると、読みこんだ瞬間に 30ms ほど止まっていた）。
+    //   縮めた 1 ピクセル分だけ外側へ丸めるので、絵の端が欠けることはない
+    const k = Math.min(1, 256 / Math.max(im.width, im.height));
+    const w = Math.max(1, Math.round(im.width * k));
+    const h = Math.max(1, Math.round(im.height * k));
     const cv = document.createElement('canvas');
-    cv.width = im.width;
-    cv.height = im.height;
+    cv.width = w;
+    cv.height = h;
     const c = cv.getContext('2d', { willReadFrequently: true });
-    c.drawImage(im, 0, 0);
-    const d = c.getImageData(0, 0, im.width, im.height).data;
-    let x0 = im.width, y0 = im.height, x1 = -1, y1 = -1;
-    for (let y = 0; y < im.height; y++) {
-      for (let x = 0; x < im.width; x++) {
-        if (d[(y * im.width + x) * 4 + 3] > 24) {
+    c.drawImage(im, 0, 0, w, h);
+    const d = c.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > (k < 1 ? 6 : 24)) {   // 縮めると、ふちの薄い所は平均されて薄くなるので、しきいを下げる
           if (x < x0) x0 = x;
           if (x > x1) x1 = x;
           if (y < y0) y0 = y;
@@ -43,7 +48,10 @@ function measure(im) {
         }
       }
     }
-    return x1 < 0 ? full : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+    if (x1 < 0) return full;
+    const sx = im.width / w;
+    const sy = im.height / h;
+    return { x0: Math.max(0, Math.floor(x0 * sx)), y0: Math.max(0, Math.floor(y0 * sy)), x1: Math.min(im.width, Math.ceil((x1 + 1) * sx)), y1: Math.min(im.height, Math.ceil((y1 + 1) * sy)) };
   } catch {
     return full;
   }

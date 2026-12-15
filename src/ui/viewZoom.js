@@ -108,7 +108,7 @@ export const viewZoom = {
     const h = Math.ceil((bd.y1 - bd.y0) * k);
     if (!groundCanvas.c) { groundCanvas.c = document.createElement('canvas'); markDirty(groundCanvas); }
     const c = groundCanvas.c;
-    if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
+    if (c.width < w || c.height < h) { c.width = Math.max(c.width, Math.ceil(w / 128) * 128); c.height = Math.max(c.height, Math.ceil(h / 128) * 128); }   // 2026-12-14：128 px きざみで広げる（引いていくあいだ、毎コマ作り直さない）
     const gg = c.getContext('2d');
     gg.setTransform(1, 0, 0, 1, 0, 0);
     if (groundCanvas.dirty) gg.clearRect(0, 0, c.width, c.height);   // 2026-12-04：何も描かれていなければ、消さない

@@ -67,6 +67,9 @@ import { spatialFromOffset, spatialFor } from './core/spatialPan.js';
 import { FloatLog } from './ui/floatLog.js';
 import { DebugHud } from './ui/debugHud.js';
 import { openTitleDebugPanel } from './ui/titleDebugPanel.js';
+import { installRichTheme } from './ui/richTheme.js';
+import { openTitleScreen } from './ui/titleScreen.js';
+installRichTheme();   // 2026-12-15：画面（DOM）の共通の見た目（ボタンの光・パネルの登場・スクロールバー）
 import { openGirlCodex, hasCharmSetup } from './ui/girlCodexView.js';
 import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
@@ -108,7 +111,7 @@ import { SkillHud } from './ui/skillHud.js';
 import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
 import { drawDensityDanger, densityTierOf } from './ui/densityAura.js';
-import { hudScaleOf, withHudScale, fitPanel, uiScaleOf } from './ui/uiKit.js';
+import { hudScaleOf, withHudScale } from './ui/uiKit.js';
 import { openWeaponRackView } from './ui/weaponRackView.js';
 import { openHeroTrainView } from './ui/heroTrainView.js';
 import { createOffscreenCues } from './ui/offscreenCues.js';
@@ -802,8 +805,6 @@ const densityGauge = new DensityGauge(B);
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
-let gaugeCenter = 0;       // 一枚絵の絶頂のあいだ、管とレベルを真ん中へ寄せる（0〜1）
-let gaugeCenterAt = null;  // 寄せる先の管の口
 let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
 densityGauge.onSpurt = (k, big) => {
@@ -821,7 +822,7 @@ densityGauge.onSpurt = (k, big) => {
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('expDensity', (ev) => {
   // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
-  if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'mouth' : L.part, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
+  if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'tail' : L.part, tail: L.tail ?? null, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
   densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
@@ -1330,64 +1331,13 @@ showTitleScreen();
 // タイトル：ゲームを始める・設定。ゲームを始める → 拠点。
 // 拠点：装備・アイテム・ステータス・図鑑・強化・チャームポイント設定・デバッグ・設定、そして「ダンジョンに入る」。
 // ゲームオーバー・ダンジョンクリアのあとも、拠点に戻る。
-function openScreen({ title, subtitle, buttons, info = null, wide = false }) {
+function showTitleScreen() {
+  // 2026-12-15：タイトルを作り直し（ui/titleScreen.js）。動く背景・並んだ女の子・これまでの記録
   closeTitle();
   titleActive = true;
   clock.pause('title');
-  const root = document.createElement('main');
-  Object.assign(root.style, {
-    position: 'fixed', inset: '0', zIndex: '900', display: 'grid', placeItems: 'center',
-    background: 'radial-gradient(ellipse at center, rgba(46, 25, 55, 0.94), rgba(6, 5, 12, 0.98))',
-    color: '#fff', fontFamily: B.ui.fontFamily
-  });
-  const panel = document.createElement('section');
-  Object.assign(panel.style, {
-    padding: '36px 32px', boxSizing: 'border-box',
-    textAlign: 'center', background: 'rgba(18, 13, 27, 0.88)', border: '1px solid #9d668d',
-    borderRadius: '14px', boxShadow: '0 18px 60px rgba(0,0,0,.55)', overflowY: 'auto'
-  });
-  // 表示の大きさ（設定）に合わせる
-  const sc = uiScaleOf(save);
-  fitPanel(panel, { scale: sc, w: wide ? 720 : 520, h: 0, margin: 40 });
-  panel.style.maxHeight = `calc((100vh - 40px) / ${sc})`;
-  const heading = document.createElement('h1');
-  heading.textContent = title;
-  Object.assign(heading.style, { margin: '0 0 10px', fontSize: 'clamp(28px, 5vw, 42px)', letterSpacing: '.08em' });
-  const sub = document.createElement('p');
-  sub.textContent = subtitle;
-  Object.assign(sub.style, { margin: '0 0 22px', color: '#d7bfd7' });
-  panel.append(heading, sub);
-  if (info) panel.append(info);
-  const grid = document.createElement('div');
-  Object.assign(grid.style, { display: 'grid', gridTemplateColumns: wide ? 'repeat(auto-fit, minmax(200px, 1fr))' : '1fr', gap: '10px', marginTop: '10px' });
-  for (const [label, action, primary, full] of buttons) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    Object.assign(button.style, {
-      padding: '14px 18px', cursor: 'pointer', color: '#fff', font: `600 16px ${B.ui.fontFamily}`, borderRadius: '8px',
-      border: primary ? '1px solid #ff9dcc' : '1px solid #65546d',
-      background: primary ? 'linear-gradient(135deg, #a83e78, #6c397f)' : '#292230',
-      gridColumn: full ? '1 / -1' : 'auto'
-    });
-    button.addEventListener('click', () => action(root));
-    grid.append(button);
-  }
-  panel.append(grid);
-  root.append(panel);
-  document.body.append(root);
-  closeTitle = () => {
-    if (!titleActive) return;
-    titleActive = false;
-    root.remove();
-    clock.resume('title');
-    closeTitle = () => {};
-  };
-  return root;
-}
-
-function showTitleScreen() {
-  openScreen({
+  const T = openTitleScreen({
+    B, save,
     title: 'ダンジョンゲーム',
     subtitle: '甘い誘惑の待つダンジョンへ',
     buttons: [
@@ -1396,6 +1346,13 @@ function showTitleScreen() {
       ...(isApp() ? [['ゲームを終了', () => { saveNow(save); quitGame(); }]] : [])   // 2026-12-09：マウスだけでも終われるように（アプリのときだけ）
     ]
   });
+  closeTitle = () => {
+    if (!titleActive) return;
+    titleActive = false;
+    T.close();
+    clock.resume('title');
+    closeTitle = () => {};
+  };
 }
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
@@ -2739,24 +2696,15 @@ function render() {
   const tubeH = 88;
   const gemY = gaugeY + tubeH + 20 + LV.r + 8;   // 2026-12-13：首が見えるように、間をあける（管を少し短く）
   levelHud.place(LV.cx, gemY, LV.r, true);
-  // 2026-12-14：一枚絵の絶頂のあいだは、管とレベルを画面の真ん中（絵の左下）へ寄せる。ぴゅっぴゅが、絵のチャームポイントにかかるように
-  const soloFeedOn = Boolean(soloView.feedTarget?.());
-  const mouth0 = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + hudK };
-  if (soloFeedOn) gaugeCenterAt = { x: B.render.logicalWidth / 2 - 250, y: B.render.logicalHeight * 0.46 };
-  gaugeCenter += ((soloFeedOn ? 1 : 0) - gaugeCenter) * Math.min(1, clock.realDtSec * 4);
-  if (gaugeCenter < 0.002) gaugeCenter = 0;
-  const gcE = gaugeCenter * gaugeCenter * (3 - 2 * gaugeCenter);
-  const gOff = gcE > 0 && gaugeCenterAt ? { x: (gaugeCenterAt.x - mouth0.x) * gcE, y: (gaugeCenterAt.y - mouth0.y) * gcE } : { x: 0, y: 0 };
-  gaugeMouth = { x: mouth0.x + gOff.x, y: mouth0.y + gOff.y };
+  // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手（ウェブ・一枚絵のチャームポイント）へ飛ぶ（ui/densityFeedFx.js）
+  //   2026-12-15：一枚絵の絶頂のあいだ、管とレベルを真ん中へ寄せるのをやめた（いつも左のまま）
+  gaugeMouth = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + hudK };
   densityFeed.update(clock.realDtSec);
   const drawDensityAndLevel = () => {
-    gHires.save();
-    gHires.translate(gOff.x, gOff.y);
     withHudScale(gHires, hudK, 16, gaugeY, () => {
       densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
     });
-    gHires.restore();
     densityFeed.draw(gHires);
   };
   if (!levelOnTop) drawDensityAndLevel();
@@ -3204,7 +3152,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }
