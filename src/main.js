@@ -42,6 +42,7 @@ import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/ren
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
+import { BaseDock, dockStages } from './ui/baseDock.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
 import { CharmBurnView } from './ui/charmBurnView.js';
@@ -202,7 +203,9 @@ viewZoom.py = B.render.logicalHeight / 2;
 const refit = () => {
   fitLayers(layers, B, save.settings.integerScaleOnly);
   mouseHud?.fit();
+  baseDock?.fit();
 };
+let baseDock = null;   // 拠点の用事の帯（2026-12-15。ui/baseDock.js）
 // マウスだけで遊ぶための、画面上の操作ボタン
 let mouseHud = null;
 refit();
@@ -251,6 +254,8 @@ mouseHud = new MouseHud({
     }
   }
 });
+// 拠点の用事の帯（2026-12-15）：拠点でできることを、右に並べる。押すと歩かずにすぐ開く
+baseDock = new BaseDock({ container: layers.container, B, save, act: (k, arg) => baseDockAction(k, arg), state: () => baseDockState(), playSE: (id) => audio.playSE(id) });
 // チャームポイントにカーソルを合わせたときだけ、カーソルが大きなハートになる
 const heartCursor = new HeartCursor(document.body);
 
@@ -1572,7 +1577,8 @@ function showBaseCamp({ room = 'camp' } = {}) {
   }
   save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
   showWebRecapIfAny();
-  if (room === 'camp') floatLog.push({ text: '夢の入り口（野営地）：置き物や仲間をクリックすると、そこまで歩いて調べる（E でも）。北：夢の門と出かける前の支度／西：雪辱の祠／東：仲間のテント／南西の魔法陣：面影の間（キャラ設定・回想・図鑑）', color: 'gold', mark: '✦', importance: 'major' });
+  if (room === 'camp') floatLog.push({ text: '夢の入り口：右の「拠点の用事」から、出撃・支度・雪辱・仲間・記録をすぐ開ける（置き物を歩いて調べてもいい）', color: 'gold', mark: '✦', importance: 'major' });
+  baseDock?.dirty();
 }
 
 // 冒険の終わり（クリア・撤退・ゲームオーバー）に、スキルウェブの全体図で、この冒険で進んだ分を見せる（2026-12-09。ui/webRecapView.js）
@@ -1608,6 +1614,8 @@ function enterStage(stageId = 'dungeon') {
   freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
   if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点の僧侶ちゃんに頼めば、戻してもらえた）`, color: 'pink', mark: '♥', importance: 'major' });
   save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
+  // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
+  { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
   combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
   // ダンジョンに入るときは、HP と MP を全回復
   save.currentRun.hero.hp = save.currentRun.hero.maxHp;
@@ -1678,6 +1686,7 @@ function openBaseOverlay(reason, open) {
     clock.resume(reason);
     refreshBaseHero();
     refreshBaseNotices();   // 2026-12-11：置き物の絵（持っていく武器 など）と、名札の「できること」の印を、入れ直す
+    baseDock?.dirty();
     scheduleSave(save);
   });
 }
@@ -1830,7 +1839,11 @@ exploration.on('baseInteract', (u) => {
   if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
   if (u.prop?.kind === 'allyNook') { openLewdAllyTalkAt(u.prop.id); return; }   // エロ味方の家具（2026-12-11）：その子と話す
   if (u.prop?.kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: u.prop.id, playSE: (x) => audio.playSE(x), onClose: done })); return; }   // 空いた場所（2026-12-04）
-  const p = u.prop;
+  runBaseProp(u.prop);
+});
+
+/** 置き物の用事（歩いて調べたとき・拠点の用事の帯から。2026-12-15：帯からも同じ処理を呼べるように、取り出した） */
+function runBaseProp(p) {
   switch (p?.kind) {
     case 'door': {
       const s = STAGES_BY_ID[p.stageId];
@@ -1877,7 +1890,45 @@ exploration.on('baseInteract', (u) => {
     case 'exitPath': audio.playSE('uiClose'); showTitleScreen(); break;
     default: break;
   }
-});
+}
+
+/**
+ * 拠点の用事の帯（2026-12-15。ui/baseDock.js）：押した用事を、歩かずにすぐ開く
+ *   kind：置き物の種類（runBaseProp と同じ）・'door'（arg：ステージ）・'train'・'buddy'（arg：仲間の ID）・'memento'・'warp'
+ */
+function baseDockAction(kind, arg) {
+  if (!exploration.base || clock.paused) return;
+  if (kind === 'door') { runBaseProp({ kind: 'door', stageId: arg }); return; }
+  if (kind === 'train') {
+    if (!save.persistent.companions?.monk?.lost && exploration.units.some((u) => u.kind === 'buddy' && u.speciesId === 'monk')) openCompanionTalkAt('monk');   // 武闘家ちゃんがいれば、稽古
+    else runBaseProp({ kind: 'trainPillar' });
+    return;
+  }
+  if (kind === 'buddy') { openCompanionTalkAt(arg); return; }
+  if (kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: arg, playSE: (x) => audio.playSE(x), onClose: done })); return; }
+  if (kind === 'warp') { exploration.emit('baseWarp', { to: exploration.baseRoom === 'gallery' ? 'camp' : 'gallery' }); return; }
+  if (kind === 'supplyBox' || kind === 'levelPotion') { runBaseProp({ kind }); baseDock?.dirty(); return; }
+  runBaseProp({ kind });
+}
+
+/** 帯に出す、いまの拠点の様子 */
+function baseDockState() {
+  const todo = baseTodo(save.persistent, B);
+  const room = exploration.baseRoom ?? 'camp';
+  const buddies = [];
+  const extras = [];
+  const p = save.persistent;
+  if (room === 'camp') {
+    for (const u of exploration.units) {
+      if (u.kind === 'buddy') buddies.push({ id: u.speciesId, name: u.name, notice: baseNoticeOf(todo, u), color: LEWD_ALLIES[u.speciesId]?.color ?? null });
+      else if (u.prop?.kind === 'levelPotion') extras.push({ kind: 'levelPotion', id: null, name: u.name });
+      else if (u.prop?.kind === 'memento') extras.push({ kind: 'memento', id: u.prop.id, name: u.name });
+    }
+  } else {
+    for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null, color: null });
+  }
+  return { room, todo, buddies, extras, stages: dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0) };
+}
 
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
@@ -2707,17 +2758,17 @@ function render() {
   densityFeed.update(clock.realDtSec);
   const drawDensityAndLevel = () => {
     withHudScale(gHires, hudK, 16, gaugeY, () => {
-      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
+      if (!exploration.base) densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
     });
     densityFeed.draw(gHires);
   };
   if (!levelOnTop) drawDensityAndLevel();
-  if (!titleActive) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
+  if (!titleActive && !exploration.base) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
   choiceWaitFrame(clock.realDtSec);
   const choiceUp = enemyChoiceView.active() || Boolean(choiceWait);   // 選択肢の画面（とその待ち）：ほかの演出は、止めておく
   statSqueeze.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
-  if (!titleActive && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
+  if (!titleActive && !exploration.base && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）。2026-12-15：拠点では出さない（冒険の中だけの値。名札と重なっていた）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
     const sy = gemY + LV.r + 16;   // レベルの宝石の下
     const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
       x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul() * statSqueeze.heldAtkFactor(), atkMul: Math.min(1, combat.eco.attackMul() * statSqueeze.heldAtkFactor()), time: clock.time, resistOf: (a) => statSqueeze.heldValue(`resist.${a}`) ?? combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
@@ -2730,7 +2781,7 @@ function render() {
     };
     statSqueeze.draw(gHires, scr);
   }
-  crest.draw(gHires, B.ui.fontFamily, { y: crestY });
+  if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
   heroWebLoss.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
@@ -2779,6 +2830,7 @@ function render() {
   if (levelOnTop) drawDensityAndLevel();   // 拘束中・技名の帯の間は、濃さの管とレベルがいちばん上（吸われていくのが見えるように）
   effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
   if (clock.reasons.has('esc')) effects.drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
+  baseDock?.update(Boolean(exploration.base) && !titleActive && !clock.paused && !recapView.active());
   mouseHud.update({
     visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
     base: Boolean(exploration.base),
