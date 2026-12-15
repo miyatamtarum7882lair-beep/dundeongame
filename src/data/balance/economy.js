@@ -533,7 +533,8 @@ export const ECONOMY = {
       press: { gapMin: 0.95, sinkSec: 0.5 },
       smother: { sinkSec: 0.8 },
       charge: { chargeSec: 1.1 },
-      slam: { gapMin: 1.2, raiseSec: 0.75 }
+      slam: { gapMin: 1.2, raiseSec: 0.75 },
+      sit: { raiseSec: 0.95 }   // ずっしり座る（2026-12-15）
     },
     byGirl: {
       bustSuccubus: { style: 'press', status: { id: 'limp', turns: 2 } },   // 胸に沈められて、骨抜き

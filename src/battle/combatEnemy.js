@@ -10,6 +10,9 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { strikeFxOf } from '../data/strikeFx.js';
+// 押し当ての型（2026-12-15）：押し当て終わりに一時状態が付く（SOFT）・拍ごとに沈み込む（SINK）
+const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce']);
+const SINK_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'tread']);
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { applyLearning, pickWeighted, getMarkScore, markTier, getRememberedSkill, recordSkillSeen } from './learning.js';
@@ -1697,7 +1700,7 @@ export const enemyMethods = {
       pattern, power, motion: fx.motion, status: fx.status ?? null };
     const out = (e && this.girlHook?.('strikePlan', e, skillId, plan)) || plan;
     const timed = this.strikeTimes(out);
-    return out.event ? { ...timed, motion: out.motion === 'slam' || out.motion === 'charge' ? 'pop' : out.motion } : this.styleStrike(timed);
+    return out.event ? { ...timed, motion: out.motion === 'slam' || out.motion === 'charge' ? 'pop' : out.motion === 'sit' ? 'squish' : out.motion } : this.styleStrike(timed);
   },
 
   /** その技の演出の型（data/strikeFx.js）。一時状態は、技の指定が無ければ、その子のもの（balance.charmStrike.byGirl） */
@@ -1705,7 +1708,7 @@ export const enemyMethods = {
     const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? '';
     const fx = strikeFxOf(skillId, { name, def: SKILL_DEFS[skillId] ?? {}, nums: this.B.skills[skillId] ?? {} });
     const girl = e ? this.B.charmStrike.byGirl?.[e.speciesId]?.status : null;
-    const soft = fx.motion === 'press' || fx.motion === 'smother' || fx.motion === 'grind' || fx.motion === 'sandwich' || fx.motion === 'suck';
+    const soft = SOFT_MOTIONS.has(fx.motion);
     return { ...fx, status: fx.status ?? (soft ? girl ?? null : null) };
   },
 
@@ -1721,8 +1724,8 @@ export const enemyMethods = {
     const at = plan.at ?? [0];
     const minGap = at.length > 1 ? Math.min(...at.slice(1).map((t, i) => t - at[i])) : 1.2;
     const m = plan.motion ?? 'pop';
-    if (m === 'press' || m === 'smother' || m === 'grind' || m === 'sandwich' || m === 'suck') {   // 挟み込み・吸い付き（2026-12-02）も、拍ごとに沈み込む
-      const max = m === 'smother' || m === 'sandwich' ? S.smother?.sinkSec ?? 0.8 : S.press?.sinkSec ?? 0.5;
+    if (SINK_MOTIONS.has(m)) {   // 挟み込み・吸い付き（2026-12-02）・むにゅっ・ふみふみ（2026-12-15）も、拍ごとに沈み込む
+      const max = m === 'smother' || m === 'sandwich' || m === 'squish' ? S.smother?.sinkSec ?? 0.8 : S.press?.sinkSec ?? 0.5;
       const sink = Math.max(0.12, Math.min(max, minGap * 0.8));
       return { ...plan, style: 'press', sink, lead: plan.lead + sink * 0.6 };
     }
@@ -1733,6 +1736,10 @@ export const enemyMethods = {
     if (m === 'slam') {
       const raise = Math.max(0.3, Math.min(S.slam?.raiseSec ?? 0.75, minGap * 0.8));
       return { ...plan, style: 'slam', raise, bloom: at.map((_, i) => i), charge: raise, lead: plan.lead + raise };
+    }
+    if (m === 'sit') {   // ずっしり座る（2026-12-15）：振り下ろしより、ゆっくり下りる。むわっは最後だけ（下りるたびの重みは、絵のやわらかさで）
+      const raise = Math.max(0.35, Math.min(S.sit?.raiseSec ?? 0.95, minGap * 0.85));
+      return { ...plan, style: 'slam', raise, bloom: [at.length - 1], charge: raise, lead: plan.lead + raise };
     }
     return plan;
   },

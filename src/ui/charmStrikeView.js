@@ -7,6 +7,7 @@
 // 座標は論理座標（1280×720）。描くのは gHires。
 import { charmMotion } from './soloSceneView.js';
 import { buildCharmCanvas } from './charmCanvas.js';
+import { SOFT, jiggleAt, drawSoft } from './softBody.js';
 
 // チャームポイントを魅力的に見せる（2026-12-01）：部位ごとの、つやの流れる向き・光の粒・漂う飾り。
 //   どれもゆっくり現れて、ゆっくり消える（点滅させない）。画面全体は覆わない（絵のまわりだけ）
@@ -54,7 +55,14 @@ function glint(g, x, y, r, alpha, color) {
 }
 
 // 画面のガラスに押し当てる度合い（2026-12-02）：拍のたびに、絵がこちら側のガラスに当たって潰れ、当たった所が照り・湿る
-const CONTACT = { press: 1, smother: 1, grind: 1, sandwich: 1, suck: 1, slam: 1, pop: 0.75, kiss: 0.7, charge: 0.6, caress: 0.55, sway: 0.5, whisper: 0.25, hypno: 0.25 };
+const CONTACT = { press: 1, smother: 1, grind: 1, sandwich: 1, suck: 1, slam: 1, pop: 0.75, kiss: 0.7, charge: 0.6, caress: 0.55, sway: 0.5, whisper: 0.25, hypno: 0.25,
+  squish: 1, sit: 1, tread: 1, milk: 0.7, lick: 0.8, bounce: 0.85 };
+// やわらかさ（2026-12-15。ui/softBody.js）：押し当てたときの潰れの強さ（型ごと）。むにゅっ・座る・踏む は、とくに平たく
+const SQUASH = { bounce: 1.1, squish: 1.35, sit: 1.25, tread: 1.05, sandwich: 0.5, suck: 0.5, smother: 0.9, press: 0.85, grind: 0.8, slam: 0.9, milk: 0.5, lick: 0.55 };
+const PAD = 0.14;   // やわらかい絵の、まわりの余白（絵の幅に対して。横へあふれても切れないように）
+// 吸われる流れ（2026-12-15）：我慢は水色・経験値は紫から、相手の色へ
+const SIPHON = { mp: ['#9fdcff', '#e8f7ff'], exp: ['#c38bff', '#f1dcff'] };
+const SIPHON_SEC = 0.8;
 
 const W = 1280;
 const H = 720;
@@ -68,12 +76,40 @@ export class CharmStrikeView {
    * @param {(id: string, attr: string) => Array<object>} o.getPoints チャームポイント（その部位）
    * @param {object} o.charmCfg 切り抜きの設定（buildCharmCanvas）
    */
-  constructor({ loadPortrait, getPoints, charmCfg }) {
+  //   unitAnchor：(unitId) => {x, y} | null。一枚絵が無い子のとき、吸われる流れの行き先（マップの上のその子。2026-12-15）
+  constructor({ loadPortrait, getPoints, charmCfg, unitAnchor = null }) {
+    this.unitAnchor = unitAnchor;
     this.loadPortrait = loadPortrait;
     this.getPoints = getPoints;
     this.charmCfg = charmCfg;
     this.active = null;
     this.seq = 0;
+    this.time = 0;
+    this.streams = [];   // 吸われる流れ（siphon）
+  }
+
+  /**
+   * 吸われた（2026-12-15）：HUD（我慢のバー・レベルの宝石）から、チャームポイントへ、力が吸い上げられて流れこむ。
+   *   kind：'mp' | 'exp'・amount：多さ（0〜1）・from：流れの出どころ（画面の座標）。絵が出ていなければ何もしない
+   */
+  siphon(kind, amount, from) {
+    const a = this.active;
+    if (!a || !from || a.t >= a.total - OUT_SEC - 0.2) return false;
+    if (!a.canvas && !this.unitAnchor) return false;   // 一枚絵が無ければ、マップの上のその子へ（行き先が分からなければ、出さない）
+    const k = Math.max(0.15, Math.min(1, amount || 0));
+    const near = this.streams.find((q) => q.kind === kind && this.time - q.t0 < 0.12);   // 続けて来たら、まとめる
+    if (near) { near.k = Math.min(1, near.k + k * 0.5); return true; }
+    this.streams.push({ kind, k, from: { x: from.x, y: from.y }, t0: this.time, id: a.id, gulped: false, seed: Math.random() * 6 });
+    if (this.streams.length > 8) this.streams.shift();
+    a.total = Math.max(a.total, a.t + SIPHON_SEC + 0.8 + OUT_SEC);   // 飲みこむまでは、絵を残す
+    return true;
+  }
+
+  /** いま吸いこむ所（画面の座標）。HUD の欠片を吸い寄せる先。絵が出ていなければ null */
+  drainPoint() {
+    const a = this.active;
+    if (!a?.focusScr || a.t >= a.total - OUT_SEC) return null;
+    return a.focusScr;
   }
 
   /**
@@ -85,14 +121,15 @@ export class CharmStrikeView {
   //   press：ゆっくり押し当てる子（秒）。拍の press 秒前から、ゆっくり沈み込んで、拍で押し当てきる（0 ならいつもの、ぽんと当てる動き）
   //   slam：振り下ろす子（秒）。拍ごとに絵が上へ持ち上がり、拍の slam 秒前から、ゆっくり振り下ろして、拍で落ちる（落ちた瞬間が「むわっ」）
   //   motion：演出の型（data/strikeFx.js）。sway 揺れる・grind ぐりぐり・smother 圧迫・hypno 催眠・kiss 口づけ・whisper ささやき・caress なでる
-  async start({ speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0, motion = 'pop' }) {
+  async start({ unitId = null, speciesId, attr, beats = 1, gapSec = 0.32, size = 420, side = 'center', color = '#ff4fa3', firstBeat = IN_SEC, times = null, bloom = [], charge = 0, power = 1, press = 0, slam = 0, motion = 'pop' }) {
     const id = ++this.seq;
     const rel = times ?? Array.from({ length: Math.max(1, beats) }, (_, i) => i * gapSec);
     const beatAt = rel.map((t) => firstBeat + t);
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
     const linger = ['sway', 'hypno', 'smother', 'whisper'].includes(motion) ? 0.35 : 0;   // ゆっくりの型は、少し長く残す
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0) + linger;
-    this.active = { seq0: Math.random() * 6, id, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)) };
+    this.active = { seq0: Math.random() * 6, id, unitId, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0) + (['squish', 'sit', 'lick', 'kiss', 'tread'].includes(motion) ? 0.3 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)),
+      prints: [], trails: [], gulps: [], beatSeen: 0, focusScr: null, soft: null };
     try {
       const img = await this.loadPortrait(speciesId, attr);   // チャームポイントごとの別の画像（2026-12-01）
       if (!img || this.active?.id !== id) return;
@@ -124,7 +161,9 @@ export class CharmStrikeView {
   }
 
   update(dt) {
+    this.time += dt;
     const a = this.active;
+    this.streams = this.streams.filter((q) => a && q.id === a.id && this.time - q.t0 < SIPHON_SEC + 0.7);
     if (!a) return;
     a.t += dt;
     if (a.t >= a.total) this.active = null;
@@ -228,6 +267,28 @@ export class CharmStrikeView {
         return { dx: 0, dy: w * 0.02 * Math.sin(t * 2.2), rot: 0, scale: 1 + 0.05 * prog + 0.03 * kick };
       case 'suck':
         return { dx: 0, dy: -5 * Math.sin(t * 3), rot: 0, scale: 1 + 0.16 * prog + 0.05 * kick };
+      // 2026-12-15：むにゅっ（ゆっくり押しつけて、平たく潰れて、あふれる）
+      case 'squish':
+        return { dx: 0, dy: w * 0.025 * Math.min(1, kick), rot: 0, scale: 1 + 0.06 * prog + 0.04 * kick };
+      // ぽよんぽよん：拍でいちばん下（ガラスに当たって潰れる）、拍のあいだは上へ弾む
+      case 'bounce': {
+        const u = this.beatU(a);
+        return { dx: 0, dy: -w * 0.1 * Math.sin(Math.PI * u), rot: 0.02 * Math.sin(Math.PI * 2 * u), scale: 1 + 0.03 * kick };
+      }
+      // ずっしり座る：上からゆっくり下りてきて（slamLift）、だんだん大きく迫る
+      case 'sit':
+        return { dx: 0, dy: 0, rot: 0, scale: 1 + 0.12 * prog };
+      // ふみふみ：かかとからつま先へ、体重が転がる
+      case 'tread':
+        return { dx: 0, dy: 0, rot: 0.05 * Math.sin(this.beatU(a) * Math.PI * 2), scale: 1 + 0.04 * prog };
+      // 搾る：拍ごとに、上から下へ、ぎゅうっと
+      case 'milk':
+        return { dx: 0, dy: w * 0.035 * Math.sin(this.beatU(a) * Math.PI), rot: 0, scale: 1 };
+      // れろぉ：下から上へ、なぞり上げる
+      case 'lick': {
+        const k = this.lickStroke(a);
+        return { dx: w * 0.07 * k.p, dy: -w * 0.06 * k.p, rot: -0.06 * k.p, scale: 1 + 0.04 * k.on };
+      }
       case 'caress': {
         const next = a.beatAt.find((b) => b > t);
         const prev = [...a.beatAt].reverse().find((b) => b <= t);
@@ -237,6 +298,347 @@ export class CharmStrikeView {
       default:
         return { dx: 0, dy: 0, rot: 0, scale: 1 };
     }
+  }
+
+  /** 拍と拍のあいだの、いまの位置（0〜1）。1 拍目の前は、1 拍目へ向かって */
+  beatU(a) {
+    const b = a.beatAt;
+    const next = b.find((x) => x > a.t);
+    const prev = [...b].reverse().find((x) => x <= a.t);
+    const gap = b.length > 1 ? (b.at(-1) - b[0]) / (b.length - 1) : 0.6;
+    if (prev == null) return Math.max(0, Math.min(1, 1 - (next - a.t) / Math.max(0.2, gap)));
+    if (next == null) return Math.min(1, (a.t - prev) / Math.max(0.2, gap));
+    return (a.t - prev) / Math.max(0.05, next - prev);
+  }
+
+  /** 拍の間隔の、いちばん短いもの（秒） */
+  minGap(a) {
+    const b = a.beatAt;
+    let m = 0.6;
+    for (let i = 1; i < b.length; i++) m = Math.min(m, b[i] - b[i - 1]);
+    return m;
+  }
+
+  /** れろぉ：拍の少し前から、下から上へなぞり上げ（p：-1 → 1）、拍のあと、ゆっくり戻る。drag：なぞっている速さ（0〜1） */
+  lickStroke(a) {
+    const dur = Math.min(0.38, this.minGap(a) * 0.7);
+    for (const b of a.beatAt) {
+      const d = a.t - b;
+      if (d >= -dur && d < 0) {
+        const u = (d + dur) / dur;
+        return { p: -1 + 2 * u * u * (3 - 2 * u), on: Math.sin(Math.PI * u * 0.5 + 0.0001), drag: Math.sin(Math.PI * u) };
+      }
+      if (d >= 0 && d < 0.5) {
+        const u = d / 0.5;
+        return { p: 1 - 2 * u * u * (3 - 2 * u), on: 1 - u, drag: 0 };
+      }
+    }
+    return { p: -1, on: 0, drag: 0 };
+  }
+
+  /** 搾る：拍の少し前から拍まで、くびれが上から下へ流れる（拍で、しずくが搾り出される） */
+  milkWave(a) {
+    const dur = Math.min(0.45, this.minGap(a) * 0.85);
+    for (const b of a.beatAt) {
+      const d = a.t - b;
+      if (d >= -dur && d < 0.08) {
+        const u = Math.min(1, (d + dur) / dur);
+        return { v: 0.12 + 0.8 * u, k: Math.sin(Math.PI * Math.min(1, u * 0.95 + 0.05)) * 0.9 + 0.1 };
+      }
+    }
+    return null;
+  }
+
+  /** 体の位置（画面の px）：部位の動き・型の動き・振り下ろし。やわらかい遅れの元（その時刻の位置） */
+  bodyOffset(a, t) {
+    const b = { ...a, t };
+    const m = charmMotion(a.attr, t, 1, 0);
+    const mp = this.motionPose(b, 0);
+    return { x: m.dx + mp.dx, y: m.dy + mp.dy + 0.5 * this.slamLift(b) };
+  }
+
+  /**
+   * やわらかい絵（2026-12-15。ui/softBody.js）：押し当てて潰れる・拍のあとぷるん・動きに遅れてついてくる・ごくっ・搾る・なぞる。
+   *   返す絵は、まわりに余白（PAD）がある。描くときは drawFrame で
+   */
+  softFrame(a, ck) {
+    const src = a.canvas;
+    const S = SOFT[a.attr] ?? SOFT.all;
+    const f = src.focus ?? { u: 0.5, v: 0.5 };
+    const n = src.width;
+    let fv = f.v;
+    let hz = S.hz;
+    let decay = 3.2;
+    let amp = S.jig;
+    if (a.motion === 'sit') { fv = 0.8; hz *= 0.7; decay = 2.1; amp *= 1.35; }   // ずっしり：下が潰れて、重く揺れる
+    if (a.motion === 'tread') fv = 0.85 - 0.65 * this.beatU(a);   // かかと → つま先
+    if (a.motion === 'squish') amp *= 1.25;
+    if (a.motion === 'bounce') { amp *= 1.5; hz *= 1.15; }
+    const squash = ck * (SQUASH[a.motion] ?? 0.7);
+    const beats = a.beatAt;
+    const jig = (v) => amp * jiggleAt(a.t - Math.abs(v - fv) * 0.14, beats, hz, decay);
+    const k = n / Math.max(1, a.sNow ?? a.size);
+    const now = this.bodyOffset(a, a.t);
+    const lag = (v) => {
+      const d = S.lag * Math.min(1.6, Math.abs(v - S.root) * 2);
+      if (d < 0.004) return { x: 0, y: 0 };
+      const p = this.bodyOffset(a, a.t - d);
+      return { x: (p.x - now.x) * k, y: (p.y - now.y) * k * 0.6 };
+    };
+    let swell = null;   // ごくっ：飲みこんだふくらみが、当たった所から根もとへ流れる
+    for (const gt of a.gulps) {
+      const u = (a.t - gt) / 0.55;
+      if (u >= 0 && u < 1) swell = { v: fv + (S.root - fv) * u, k: Math.sin(Math.PI * u) * 0.9 };
+    }
+    const pinch = a.motion === 'milk' ? this.milkWave(a) : null;
+    const shear = a.motion === 'lick' ? n * 0.06 * this.lickStroke(a).drag : 0;
+    a.softCanvas ??= document.createElement('canvas');
+    const out = drawSoft(a.softCanvas, src, { fu: f.u, fv, squash, spread: S.spread, jig, lag, swell, pinch, shear }, 64, Math.round(n * PAD));
+    out.focus = f;
+    return out;
+  }
+
+  /** やわらかい絵（余白つき）を、絵の大きさ s で、真ん中に描く */
+  drawFrame(g, a, img, s, x = 0, y = 0) {
+    const S2 = s * img.width / a.canvas.width;
+    g.drawImage(img, x - S2 / 2, y - S2 / 2, S2, S2);
+  }
+
+  /** 拍の瞬間（1 回だけ）：ガラスに残る跡・なぞった跡 */
+  onBeat(a, i, cx, cy, s) {
+    const p = a.focusScr ?? { x: cx, y: cy };
+    const t0 = a.t;
+    const m = a.motion;
+    if (m === 'squish' || m === 'press' || m === 'smother') a.prints.push({ t0, kind: 'press', x: p.x, y: p.y, rx: s * 0.2, ry: s * 0.11, life: 3.2 });
+    else if (m === 'sit') a.prints.push({ t0, kind: 'press', x: cx, y: cy + s * 0.3, rx: s * 0.34, ry: s * 0.09, life: 3.2 });
+    else if (m === 'tread') a.prints.push({ t0, kind: 'sole', x: p.x, y: p.y, rx: s * 0.09, ry: s * 0.2, rot: 0.12 * (i % 2 ? 1 : -1), life: 3.5 });
+    else if (m === 'kiss') a.prints.push({ t0, kind: 'lips', x: p.x + Math.sin(i * 2.3 + a.seq0) * s * 0.14, y: p.y + Math.cos(i * 1.7 + a.seq0) * s * 0.08, rx: s * 0.075, ry: s * 0.04, rot: Math.sin(i * 3.1) * 0.35, life: 4 });
+    else if (m === 'lick') a.trails.push({ t0, x0: p.x - s * 0.24, y0: p.y + s * 0.2, x1: p.x + s * 0.2, y1: p.y - s * 0.22, w: s * 0.07, life: 3.4, seed: i * 1.7 + a.seq0 });
+    if (a.prints.length > 14) a.prints.shift();
+    if (a.trails.length > 6) a.trails.shift();
+  }
+
+  /** ガラスに残った跡（押しつけた肌の照り・唇の跡・足裏の跡）。ゆっくり薄れる（点滅しない） */
+  drawPrints(g, a, alpha) {
+    if (!a.prints.length) return;
+    g.save();
+    for (const q of a.prints) {
+      const age = a.t - q.t0;
+      const life = Math.max(0, 1 - age / q.life);
+      if (life <= 0) continue;
+      const k = alpha * life * Math.min(1, age / 0.12);
+      g.save();
+      g.translate(q.x, q.y);
+      g.rotate(q.rot ?? 0);
+      if (q.kind === 'lips') {
+        // 唇の跡：上唇（ふたつの山）と下唇
+        g.globalAlpha = k * 0.55;
+        g.fillStyle = a.color;
+        g.beginPath();
+        g.moveTo(-q.rx, 0);
+        g.bezierCurveTo(-q.rx * 0.6, -q.ry * 1.1, -q.rx * 0.2, -q.ry * 1.1, 0, -q.ry * 0.45);
+        g.bezierCurveTo(q.rx * 0.2, -q.ry * 1.1, q.rx * 0.6, -q.ry * 1.1, q.rx, 0);
+        g.bezierCurveTo(q.rx * 0.55, q.ry * 0.25, -q.rx * 0.55, q.ry * 0.25, -q.rx, 0);
+        g.fill();
+        g.beginPath();
+        g.moveTo(-q.rx * 0.92, q.ry * 0.12);
+        g.bezierCurveTo(-q.rx * 0.5, q.ry * 1.35, q.rx * 0.5, q.ry * 1.35, q.rx * 0.92, q.ry * 0.12);
+        g.bezierCurveTo(q.rx * 0.5, q.ry * 0.4, -q.rx * 0.5, q.ry * 0.4, -q.rx * 0.92, q.ry * 0.12);
+        g.fill();
+        g.globalAlpha = k * 0.6;
+        g.strokeStyle = '#fff2f8';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(-q.rx * 0.35, q.ry * 0.75);
+        g.quadraticCurveTo(0, q.ry * 0.95, q.rx * 0.3, q.ry * 0.72);
+        g.stroke();
+      } else {
+        // 押しつけた跡：平たく潰れた所の、ほんのり桃色の照りと、縁の光
+        const grd = g.createRadialGradient(0, 0, 0, 0, 0, q.rx);
+        grd.addColorStop(0, `rgba(255, 225, 240, ${(0.2 * k).toFixed(3)})`);
+        grd.addColorStop(0.7, `rgba(255, 160, 205, ${(0.12 * k).toFixed(3)})`);
+        grd.addColorStop(1, 'rgba(255, 140, 200, 0)');
+        g.scale(1, q.ry / q.rx);
+        g.fillStyle = grd;
+        g.beginPath();
+        g.arc(0, 0, q.rx, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = k * 0.4;
+        g.strokeStyle = '#fff4fa';
+        g.lineWidth = 2.2 * q.rx / q.ry;
+        g.beginPath();
+        g.arc(0, 0, q.rx * 0.86, Math.PI * 1.1, Math.PI * 1.75);
+        g.stroke();
+        if (q.kind === 'sole') {   // 足指の跡
+          g.globalAlpha = k * 0.35;
+          g.fillStyle = '#ffd6ea';
+          for (let j = 0; j < 5; j++) {
+            g.beginPath();
+            g.arc((j - 2) * q.rx * 0.42, -q.rx * 1.05 - Math.abs(j - 1.2) * q.rx * 0.1, q.rx * (j === 0 ? 0.3 : 0.22), 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  /** れろぉ：なぞった跡が、ぬれた筋になってガラスに残り、ゆっくり垂れる */
+  drawTrails(g, a, alpha) {
+    if (!a.trails.length) return;
+    g.save();
+    g.lineCap = 'round';
+    for (const q of a.trails) {
+      const age = a.t - q.t0;
+      const life = Math.max(0, 1 - age / q.life);
+      if (life <= 0) continue;
+      const k = alpha * life;
+      const mx = (q.x0 + q.x1) / 2 + (q.y1 - q.y0) * 0.18;
+      const my = (q.y0 + q.y1) / 2 - (q.x1 - q.x0) * 0.18;
+      const path = () => { g.beginPath(); g.moveTo(q.x0, q.y0); g.quadraticCurveTo(mx, my, q.x1, q.y1); };
+      g.globalAlpha = k * 0.22;
+      g.strokeStyle = '#ffd9ec';
+      g.lineWidth = q.w;
+      path();
+      g.stroke();
+      g.globalAlpha = k * 0.55;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = Math.max(1.5, q.w * 0.12);
+      g.save();
+      g.translate(-q.w * 0.18, -q.w * 0.12);
+      path();
+      g.stroke();
+      g.restore();
+      // 垂れる：筋のところどころから、しずくがゆっくり伸びる
+      for (let j = 0; j < 3; j++) {
+        const u = 0.25 + 0.27 * j + 0.05 * Math.sin(q.seed + j);
+        const x = (1 - u) * (1 - u) * q.x0 + 2 * (1 - u) * u * mx + u * u * q.x1;
+        const y = (1 - u) * (1 - u) * q.y0 + 2 * (1 - u) * u * my + u * u * q.y1 + q.w * 0.3;
+        const len = Math.min(70, Math.max(0, age - 0.2 * j) * (18 + 8 * j));
+        if (len <= 1) continue;
+        g.globalAlpha = k * 0.45;
+        g.strokeStyle = '#ffe3f1';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x, y + len);
+        g.stroke();
+        g.globalAlpha = k * 0.7;
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(x, y + len, 3, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+
+  /**
+   * 吸われる流れ（2026-12-15）：HUD（我慢のバー・レベルの宝石）から、ぬるりとした流れが、チャームポイントへ吸いこまれる。
+   *   はじめはゆっくり、近づくほど速く（吸い上げられる）。届いたら「ごくっ」（絵のふくらみが、根もとへ流れる）
+   */
+  drawSiphon(g, a, alpha) {
+    const to = a.focusScr;
+    if (!to) return;
+    g.save();
+    g.lineCap = 'round';
+    for (const q of this.streams) {
+      if (q.id !== a.id) continue;
+      const age = this.time - q.t0;
+      const [c0, c1] = SIPHON[q.kind] ?? SIPHON.mp;
+      const from = q.from;
+      const taut = Math.min(1, age / SIPHON_SEC);
+      const cx = from.x + (to.x - from.x) * 0.45;
+      const cy = Math.max(from.y, to.y) + (90 - 70 * taut);   // はじめは垂れて、吸われるほど張る
+      const at = (u) => ({ x: (1 - u) * (1 - u) * from.x + 2 * (1 - u) * u * cx + u * u * to.x, y: (1 - u) * (1 - u) * from.y + 2 * (1 - u) * u * cy + u * u * to.y });
+      const ease = (u) => Math.pow(Math.max(0, Math.min(1, u)), 1.7);
+      const head = ease(age / SIPHON_SEC);
+      const tail = ease((age - 0.28) / SIPHON_SEC);
+      const w = 6 + 7 * q.k;
+      // 出どころ：HUD から、ひっぱられて伸びるしずく
+      if (age < 0.45) {
+        const u = age / 0.45;
+        const p = at(0.04 + 0.05 * u);
+        g.globalAlpha = alpha * (1 - u) * 0.85;
+        g.fillStyle = c1;
+        g.beginPath();
+        g.ellipse((from.x + p.x) / 2, (from.y + p.y) / 2, w * (1.4 - 0.6 * u), w * 0.7, Math.atan2(p.y - from.y, p.x - from.x), 0, Math.PI * 2);
+        g.fill();
+      }
+      // 流れ：尾から頭へ、だんだん太く・相手の色へ。まわりに、ぼんやり光る
+      if (head > tail) {
+        const N = 18;
+        g.shadowColor = c0;
+        g.shadowBlur = 14;
+        let prev = at(tail);
+        for (let i = 1; i <= N; i++) {
+          const u = tail + (head - tail) * (i / N);
+          const p = at(u);
+          const r = i / N;
+          g.globalAlpha = alpha * (0.35 + 0.5 * r);
+          g.strokeStyle = r < 0.55 ? c0 : a.color;
+          g.lineWidth = w * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, r * 1.1)));
+          g.beginPath();
+          g.moveTo(prev.x, prev.y);
+          g.lineTo(p.x, p.y);
+          g.stroke();
+          prev = p;
+        }
+        g.shadowBlur = 0;
+        // 照り：流れの上の、細い白い筋
+        g.globalAlpha = alpha * 0.55;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = Math.max(1, w * 0.22);
+        g.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const p = at(tail + (head - tail) * (0.2 + 0.7 * i / 10));
+          if (i === 0) g.moveTo(p.x - w * 0.2, p.y - w * 0.25); else g.lineTo(p.x - w * 0.2, p.y - w * 0.25);
+        }
+        g.stroke();
+        // 粒：流れの中を、ぬるっと運ばれていく玉（ハートも少し）
+        const beads = 3 + Math.round(3 * q.k);
+        for (let i = 0; i < beads; i++) {
+          const u = tail + (head - tail) * ((i + 0.5) / beads);
+          const p = at(u);
+          const rr = w * (0.7 + 0.25 * Math.sin(age * 14 + i + q.seed));
+          g.globalAlpha = alpha * 0.9;
+          const grd = g.createRadialGradient(p.x - rr * 0.3, p.y - rr * 0.35, 0, p.x, p.y, rr);
+          grd.addColorStop(0, '#ffffff');
+          grd.addColorStop(0.45, c1);
+          grd.addColorStop(1, i % 2 ? a.color : c0);
+          g.fillStyle = grd;
+          g.beginPath();
+          g.arc(p.x, p.y, rr, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // 届いた：ごくっ（1 回だけ、絵のふくらみを流す）
+      if (age >= SIPHON_SEC && !q.gulped) {
+        q.gulped = true;
+        a.gulps.push(a.t);
+        if (a.gulps.length > 6) a.gulps.shift();
+      }
+      // 届いた所：吸いこまれる輪（外から内へ、すぼまる）
+      const ga = age - SIPHON_SEC;
+      if (ga >= 0 && ga < 0.45) {
+        const u = ga / 0.45;
+        g.globalAlpha = alpha * (1 - u) * 0.8;
+        g.strokeStyle = a.color;
+        g.lineWidth = 2 + 3 * (1 - u);
+        g.beginPath();
+        g.ellipse(to.x, to.y, a.size * (0.16 - 0.13 * u), a.size * (0.11 - 0.09 * u), 0, 0, Math.PI * 2);
+        g.stroke();
+        g.globalCompositeOperation = 'lighter';
+        const glow = g.createRadialGradient(to.x, to.y, 0, to.x, to.y, a.size * 0.18);
+        glow.addColorStop(0, `rgba(255, 220, 240, ${(0.35 * (1 - u) * alpha).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(255, 150, 210, 0)');
+        g.fillStyle = glow;
+        g.fillRect(to.x - a.size * 0.18, to.y - a.size * 0.18, a.size * 0.36, a.size * 0.36);
+        g.globalCompositeOperation = 'source-over';
+      }
+    }
+    g.restore();
   }
 
   /** 責めの進み（0〜1）：1 拍目の少し前から、最後の拍まで */
@@ -249,6 +651,19 @@ export class CharmStrikeView {
   /** 型ごとの、絵の後ろ・まわりの光（催眠の輪・圧迫して閉じていく桃色） */
   drawMotionBack(g, a, cx, cy, s, alpha) {
     const t = a.t;
+    if (a.motion === 'sit') {
+      // ずっしり座る：上から、その子の影がかぶさってくる（下敷きにされる）。画面の上の方だけ
+      const prog = this.progressOf(a);
+      const lift = -this.slamLift(a) / Math.max(1, a.size * 0.42);   // 持ち上がっているほど、影は薄く大きい
+      const h = H * (0.36 + 0.14 * prog);
+      const v = g.createLinearGradient(0, 0, 0, h);
+      v.addColorStop(0, `rgba(70, 0, 40, ${((0.32 + 0.12 * prog) * (1 - 0.4 * lift) * alpha).toFixed(3)})`);
+      v.addColorStop(1, 'rgba(70, 0, 40, 0)');
+      g.save();
+      g.fillStyle = v;
+      g.fillRect(0, 0, W, h);
+      g.restore();
+    }
     if (a.motion === 'hypno') {
       g.save();
       for (let k = 0; k < 6; k++) {
@@ -367,7 +782,7 @@ export class CharmStrikeView {
   }
 
   /** 挟み込み：左右から 2 枚（左は鏡写し）が閉じて、真ん中で押しつぶす。閉じた所に、濃い桃色の谷 */
-  drawSandwich(g, a, s, alpha, kick) {
+  drawSandwich(g, a, fr, s, alpha, kick) {
     const prog = this.progressOf(a);
     const close = Math.min(1, 0.25 + 0.45 * prog + 0.45 * Math.min(1, kick));
     const off = s * (0.6 - 0.36 * close);
@@ -376,7 +791,7 @@ export class CharmStrikeView {
       g.save();
       g.translate(side * off, 0);
       g.scale(side * (1 + 0.05 * close), 1 - 0.03 * close);   // 押しつぶされて、少し横に広がる
-      g.drawImage(a.canvas, -sz / 2, -sz / 2, sz, sz);
+      this.drawFrame(g, a, fr, sz);
       g.restore();
     }
     // 真ん中の谷：閉じるほど細く・濃く
@@ -390,7 +805,7 @@ export class CharmStrikeView {
   }
 
   /** 吸い付き：当たった所が、中心へ吸い寄せられる（絵のその部分だけ、すぼまる）。吸い寄せる輪が、内へ流れる */
-  drawSuckPinch(g, a, s, alpha, kick) {
+  drawSuckPinch(g, a, fr, s, alpha, kick) {
     const f = a.canvas.focus ?? { u: 0.5, v: 0.5 };
     const fx = (f.u - 0.5) * s;
     const fy = (f.v - 0.5) * s;
@@ -404,7 +819,7 @@ export class CharmStrikeView {
       g.translate(fx, fy);
       g.scale(1 - pull, 1 - pull);
       g.translate(-fx, -fy);
-      g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
+      this.drawFrame(g, a, fr, s);
       g.restore();
     }
     g.save();
@@ -421,7 +836,7 @@ export class CharmStrikeView {
   }
 
   /** ぐりぐり：押し当てたまま擦りつけた、残像 */
-  drawGrindTrail(g, a, s, alpha, kick) {
+  drawGrindTrail(g, a, fr, s, alpha, kick) {
     const on = Math.min(1, kick);
     if (on < 0.05) return;
     const t = a.t;
@@ -431,7 +846,7 @@ export class CharmStrikeView {
     for (let k = 1; k <= 3; k++) {
       const tk = t - 0.035 * k;
       g.globalAlpha = alpha * 0.16 / k;
-      g.drawImage(a.canvas, -s / 2 + Math.cos(tk * 9) * 10 * on - x0, -s / 2 + Math.sin(tk * 9) * 6 * on - y0, s, s);
+      this.drawFrame(g, a, fr, s, Math.cos(tk * 9) * 10 * on - x0, Math.sin(tk * 9) * 6 * on - y0);
     }
     g.restore();
   }
@@ -462,6 +877,62 @@ export class CharmStrikeView {
           g.arc(cx + Math.cos(ang) * s * 0.4 * v, cy + Math.sin(ang) * s * 0.3 * v + 40 * v * v, 3 + 2 * (1 - v), 0, Math.PI * 2);
           g.fill();
         }
+      } else if (a.motion === 'squish' && d < 0.9) {
+        // むにゅっ：平たく潰れた縁から、ハートが横へ押し出される
+        const v = d / 0.9;
+        g.globalAlpha = alpha * (1 - v) * 0.9;
+        g.font = `bold ${Math.round(16 + 10 * (1 - v))}px sans-serif`;
+        for (let k = 0; k < 4; k++) {
+          const side = k % 2 ? 1 : -1;
+          const row = k < 2 ? 0 : 1;
+          g.fillStyle = row ? '#ffffff' : a.color;
+          g.fillText('♥', cx + side * s * (0.28 + 0.32 * Math.sqrt(v)), cy + s * (0.02 + 0.1 * row) + 18 * v * v);
+        }
+      } else if (a.motion === 'bounce' && d < 0.8) {
+        // ぽよん：弾んだ所から、ハートが上へはねる
+        const v = d / 0.8;
+        g.globalAlpha = alpha * (1 - v) * 0.85;
+        g.fillStyle = a.color;
+        g.font = `bold ${Math.round(18 + 8 * (1 - v))}px sans-serif`;
+        for (let k = 0; k < 3; k++) g.fillText('♥', cx + (k - 1) * s * 0.22, cy - s * 0.25 - 70 * Math.sin(Math.PI * Math.min(1, v * 1.2)) * (k === 1 ? 1.2 : 0.8));
+      } else if (a.motion === 'sit' && d < 1) {
+        // ずっしり：下りた所に、横へ平たく広がる輪と、花びら
+        const v = d;
+        const by = cy + s * 0.32;
+        g.globalAlpha = alpha * (1 - v) * 0.8;
+        g.strokeStyle = a.color;
+        g.lineWidth = 4 * (1 - v) + 1;
+        g.beginPath();
+        g.ellipse(cx, by, s * (0.3 + 0.45 * v), s * (0.05 + 0.04 * v), 0, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#ffc0dc';
+        for (let k = 0; k < 8; k++) {
+          const side = k % 2 ? 1 : -1;
+          g.beginPath();
+          g.ellipse(cx + side * s * (0.2 + 0.08 * (k >> 1) + 0.4 * v), by - 30 * Math.sin(Math.PI * Math.min(1, v * 1.4)) * (1 + 0.3 * (k >> 1)), 5, 3, v * 4 + k, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (a.motion === 'milk' && d < 1) {
+        // 搾る：搾り出された、白いしずく（ゆっくり垂れて、消える）
+        const v = d;
+        const x = cx + Math.sin(b * 5.3) * s * 0.06;
+        const y = cy + s * 0.3 + 80 * v * v;
+        g.globalAlpha = alpha * (1 - v);
+        const rr = 7 * (1 - 0.4 * v);
+        const grd = g.createRadialGradient(x - rr * 0.3, y - rr * 0.3, 0, x, y, rr);
+        grd.addColorStop(0, '#ffffff');
+        grd.addColorStop(0.6, '#ffe6f2');
+        grd.addColorStop(1, a.color);
+        g.fillStyle = grd;
+        g.beginPath();
+        g.moveTo(x, y - rr * 2.2);
+        g.quadraticCurveTo(x + rr, y - rr * 0.3, x, y + rr);
+        g.quadraticCurveTo(x - rr, y - rr * 0.3, x, y - rr * 2.2);
+        g.fill();
+      } else if (a.motion === 'tread' && d < 0.8) {
+        // ふみふみ：つま先から、きらめきがこぼれる
+        const v = d / 0.8;
+        for (let k = 0; k < 5; k++) glint(g, cx + (k - 2) * s * 0.07, cy - s * 0.22 - 26 * v - (k % 2) * 8, 5 * (1 - v) + 2, alpha * (1 - v) * 0.8, a.color);
       } else if (a.motion === 'kiss') {
         g.globalAlpha = alpha * (1 - u) * 0.9;
         g.fillStyle = a.color;
@@ -532,9 +1003,9 @@ export class CharmStrikeView {
    * 絵の上（絵と同じ座標）：つやの帯が、部位の形に沿ってゆっくり流れる（肌・ストッキングの照り）。
    *   部位の位置（canvas.focus）に、きらめきが順に灯って消える。口は、唇のつや
    */
-  drawGlamourOn(g, a, s, alpha, kick) {
+  drawGlamourOn(g, a, fr, s, alpha, kick) {
     const G = GLAM[a.attr] ?? GLAM.all;
-    const src = a.canvas;
+    const src = fr;
     const n = src.width;
     // つやの帯：絵の形だけに乗せる（別のキャンバスで、絵の不透明な所だけ残す）
     a.sheenCanvas ??= document.createElement('canvas');
@@ -566,7 +1037,7 @@ export class CharmStrikeView {
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = alpha * (0.3 + 0.12 * Math.min(1, kick));
-    g.drawImage(sc, -s / 2, -s / 2, s, s);
+    this.drawFrame(g, a, sc, s);
     g.restore();
     // 部位のきらめき
     const f = src.focus ?? { u: 0.5, v: 0.5 };
@@ -631,7 +1102,12 @@ export class CharmStrikeView {
 
   draw(g) {
     const a = this.active;
-    if (!a?.canvas) return;
+    if (!a) return;
+    if (!a.canvas) {   // 一枚絵が無い子（2026-12-15）：吸われる流れだけ、マップの上のその子へ（ゲームは一枚絵が無くても遊べるように）
+      a.focusScr = a.unitId != null ? this.unitAnchor?.(a.unitId) ?? null : null;
+      if (a.focusScr) this.drawSiphon(g, a, 1);
+      return;
+    }
     const fadeIn = Math.min(1, a.t / IN_SEC);
     const fadeOut = Math.min(1, (a.total - a.t) / OUT_SEC);
     const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
@@ -647,6 +1123,12 @@ export class CharmStrikeView {
     const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble + mp.dx;
     const cy = H * 0.52 + m.dy + this.slamLift(a) + mp.dy;   // 振り下ろす子：上から落ちてくる
     const s = a.size * approach * mp.scale;
+    const ck = this.contactAt(a, kick);   // ガラスに押し当てる度合い（2026-12-02）
+    a.sNow = s;
+    const fr = this.softFrame(a, ck);   // やわらかい絵（2026-12-15）：潰れる・ぷるん・遅れてついてくる・ごくっ
+    const foc = a.canvas.focus ?? { u: 0.5, v: 0.5 };
+    a.focusScr = { x: cx + (foc.u - 0.5) * s * (m.sx ?? 1), y: cy + (foc.v - 0.5) * s * (m.sy ?? 1) };
+    while (a.beatSeen < a.beatAt.length && a.t >= a.beatAt[a.beatSeen]) this.onBeat(a, a.beatSeen++, cx, cy, s);
     // 溜め：まわりが暗く沈み、絵だけが浮かぶ
     if (charge > 0) {
       g.save();
@@ -701,28 +1183,31 @@ export class CharmStrikeView {
       g.fillStyle = grad;
       g.fillRect(0, 0, W, H);
     }
-    const ck = this.contactAt(a, kick);   // ガラスに押し当てる度合い（2026-12-02）
     g.globalAlpha = alpha;
     g.translate(cx, cy);
     g.rotate((m.rot ?? 0) + mp.rot);
     g.scale(m.sx * (1 + 0.08 * ck), m.sy * (1 - 0.045 * ck));   // ガラスに押し当てられて、横に潰れて広がる
-    if (a.motion === 'grind') this.drawGrindTrail(g, a, s, alpha, kick);
+    if (a.motion === 'grind') this.drawGrindTrail(g, a, fr, s, alpha, kick);
     g.shadowColor = a.color;
     g.shadowBlur = (24 + 30 * Math.min(1, kick)) * (0.8 + 0.2 * P);
-    if (a.motion === 'sandwich') this.drawSandwich(g, a, s, alpha, kick);
-    else g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
+    if (a.motion === 'sandwich') this.drawSandwich(g, a, fr, s, alpha, kick);
+    else this.drawFrame(g, a, fr, s);
     g.shadowBlur = 0;
-    if (a.motion !== 'sandwich') this.drawGlamourOn(g, a, s, alpha, kick);   // つやが流れ、部位がきらめく（2026-12-01）
-    if (a.motion === 'suck') this.drawSuckPinch(g, a, s, alpha, kick);
+    if (a.motion !== 'sandwich') this.drawGlamourOn(g, a, fr, s, alpha, kick);   // つやが流れ、部位がきらめく（2026-12-01）
+    if (a.motion === 'suck') this.drawSuckPinch(g, a, fr, s, alpha, kick);
     if (a.motion !== 'sandwich') this.drawContact(g, a, s, alpha, ck);   // 当たった所の照り・湿り
     // 押し付けた瞬間：白く光る
     if (kick > 0.05 && a.motion !== 'sandwich') {
       g.globalCompositeOperation = 'lighter';
       g.globalAlpha = alpha * Math.min(0.14, (0.1 + 0.01 * P) * kick);   // 2026-11-28：白い光は控えめに（2026-12-02：押し当ての照りが増えたので、さらに控えめ）
-      g.drawImage(a.canvas, -s / 2, -s / 2, s, s);
+      this.drawFrame(g, a, fr, s);
       g.globalCompositeOperation = 'source-over';
     }
     g.restore();
+    // ガラスに残る跡・なぞった跡・吸われる流れ（2026-12-15）
+    this.drawPrints(g, a, alpha);
+    this.drawTrails(g, a, alpha);
+    this.drawSiphon(g, a, alpha);
     // むわっ：熱気がにじんで広がる（ぼかした絵が外へふくらみ、桃色の靄が画面いっぱいに）
     if (bloom > 0.01) {
       g.save();
@@ -730,7 +1215,7 @@ export class CharmStrikeView {
       g.filter = `blur(${Math.round(8 + 22 * (1 - bloom))}px)`;
       g.globalAlpha = alpha * 0.55 * bloom;
       const sc = s * (1.05 + 0.4 * (1 - bloom));
-      g.drawImage(a.canvas, cx - sc / 2, cy - sc / 2, sc, sc);
+      this.drawFrame(g, a, fr, sc, cx, cy);
       g.filter = 'none';
       g.globalCompositeOperation = 'source-over';
       const r = Math.max(W, H) * (0.35 + 0.5 * (1 - bloom));

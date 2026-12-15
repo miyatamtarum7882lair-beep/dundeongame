@@ -3,6 +3,8 @@
 //   ここは毎フレーム値を見て、減ったら：減った分が白っぽい「なごり」で残ってから追いつく・バーのふちが光る・
 //   減った所から欠片（HP はハートのかけら・我慢はしずく）がこぼれる・「-N」が浮かぶ。増えたときは何もしない
 //   HP は絶頂のときだけ減る（大きな出来事）ので、我慢より強く。点滅はしない
+//   2026-12-15：チャームポイントで直接責められているあいだは、我慢のしずくが、その子のチャームポイントへ吸い寄せられる（pullTo）。
+//     減ったことは onDrop で知らせる（吸われる流れ：ui/charmStrikeView.js siphon）
 import { drawShape } from './fxShapes.js';
 
 const BARS = {
@@ -14,6 +16,8 @@ const CATCH = 0.55;     // なごりが追いつく秒
 
 export class HudBarFx {
   constructor() {
+    this.onDrop = null;   // (k, {x, y}, rel) => void
+    this.pullTo = null;   // () => {x, y} | null：しずくを吸い寄せる先
     this.s = {};
     for (const k of Object.keys(BARS)) this.s[k] = { last: null, max: null, ghost: null, ghostAge: 0, ghostFrom: null, glow: 0, chips: [], pops: [] };
   }
@@ -47,10 +51,13 @@ export class HudBarFx {
       s.glow = Math.min(1, s.glow + 0.45 + rel * 3 + (k === 'hp' ? 0.4 : 0));
       // 欠片：減った幅の上から
       const n = Math.min(k === 'hp' ? 16 : 9, 3 + Math.round(rel * (k === 'hp' ? 40 : 30)));
+      const pull = k === 'mp' ? this.pullTo?.() ?? null : null;
       for (let i = 0; i < n; i++) {
         const fx = B.x + B.w * (r1 + (r0 - r1) * Math.random());
-        s.chips.push({ x: fx, y: B.y + B.h / 2, vx: (Math.random() - 0.4) * 60, vy: -40 - Math.random() * 70, t: 0, life: 0.8 + Math.random() * 0.5, s: k === 'hp' ? 3 + Math.random() * 3 : 2 + Math.random() * 2, spin: (Math.random() - 0.5) * 8 });
+        s.chips.push({ x: fx, y: B.y + B.h / 2, sx: fx, sy: B.y + B.h / 2, vx: (Math.random() - 0.4) * 60, vy: -40 - Math.random() * 70, t: 0, life: pull ? 0.7 + Math.random() * 0.35 : 0.8 + Math.random() * 0.5, s: k === 'hp' ? 3 + Math.random() * 3 : 2 + Math.random() * 2, spin: (Math.random() - 0.5) * 8,
+          pull: pull ? { x: pull.x + (Math.random() - 0.5) * 30, y: pull.y + (Math.random() - 0.5) * 20 } : null });
       }
+      this.onDrop?.(k, { x: B.x + B.w * (r0 + r1) / 2, y: B.y + B.h / 2 }, rel);
       if (s.chips.length > 60) s.chips.splice(0, s.chips.length - 60);
       // 「-N」：続けて減ったら、まとめて数え直す
       const recent = s.pops.find((p) => p.t < 0.5);
@@ -67,7 +74,17 @@ export class HudBarFx {
       if (u >= 1) s.ghost = null;
     }
     s.glow = Math.max(0, s.glow - dt * 1.4);
-    for (const c of s.chips) { c.t += dt; c.vy += 220 * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
+    for (const c of s.chips) {
+      c.t += dt;
+      if (c.pull) {   // 吸い寄せられる：はじめはふわっと浮いて、だんだん速く、チャームポイントへ
+        const u = Math.min(1, c.t / c.life);
+        const e = u * u * u;
+        c.x = c.sx + (c.pull.x - c.sx) * e + c.vx * 0.5 * u * (1 - u);
+        c.y = c.sy + (c.pull.y - c.sy) * e + c.vy * 0.6 * u * (1 - u);
+        continue;
+      }
+      c.vy += 220 * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+    }
     s.chips = s.chips.filter((c) => c.t < c.life);
     for (const p of s.pops) p.t += dt;
     s.pops = s.pops.filter((p) => p.t < 1.3);
@@ -114,7 +131,7 @@ export class HudBarFx {
       // 欠片
       for (const c of s.chips) {
         g.save();
-        g.globalAlpha = Math.max(0, 1 - c.t / c.life);
+        g.globalAlpha = Math.max(0, c.pull ? 1 - Math.pow(c.t / c.life, 3) : 1 - c.t / c.life);   // 吸い寄せられるしずくは、届くまで見える
         g.translate(c.x, c.y);
         if (k === 'hp') { g.rotate(c.spin * c.t); drawShape(g, 'heart', c.s, c.t < 0.2 ? '#ffffff' : B.chip); }
         else { g.fillStyle = glowCol; g.beginPath(); g.ellipse(0, 0, c.s * 0.7, c.s, 0, 0, Math.PI * 2); g.fill(); }

@@ -28,6 +28,9 @@ export function expFocusOf(nums) {
   return exp >= 0.04 && exp >= (nums?.mpRate ?? 0);
 }
 
+// 押し当ての拍の、型ごとの接触の音（2026-12-15。新しい型）
+const MOTION_CONTACT_SE = { bounce: 'pafuBounce', sit: 'hipBounce', tread: 'soleStep', milk: 'stroke', lick: 'tasteLick' };
+
 export const climaxMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
   // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
@@ -585,7 +588,7 @@ export const climaxMethods = {
     const fire = () => {
       if (!this.exp.units.includes(unit)) return;
       const rel = times ?? Array.from({ length: beats }, (_, i) => i * gapSec);
-      this.emit('charmStrike', { speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power, press, slam, motion });
+      this.emit('charmStrike', { unitId: unit.id, speciesId: unit.speciesId, attr: a, beats: rel.length, gapSec, size, side, color: this.theme(unit).main, firstBeat, times: rel, bloom, charge, power, press, slam, motion });
       const se = sound ? S.se[a] : null;
       const P = Math.max(0, Math.min(4, power));
       // 2026-11-28：ぶつける衝撃ではなく、ハート・魅了・やわらかさで見せる（揺れ・白い閃光・集中線は、ほとんど使わない）
@@ -613,6 +616,7 @@ export const climaxMethods = {
         if (se) this.emit('se', { id: se, delay: t, gain: 0.8 + 0.1 * Math.min(3, i), tx: unit.tx, ty: unit.ty });
         else if (contact >= 0.7) {   // 押し当てのたびに、型と部位に合った接触の音を小さく（台本の音の下に。2026-12-02）
           const cse = motion === 'suck' ? 'bindSuck' : motion === 'grind' ? 'rub' : motion === 'sandwich' ? (a === 'thigh' || a === 'foot' ? 'thighSquish' : 'pafuDrain')
+            : MOTION_CONTACT_SE[motion] ? MOTION_CONTACT_SE[motion] : motion === 'squish' && a !== 'hip' ? 'muchiPress'
             : a === 'hip' ? 'hipBounce' : a === 'foot' ? 'soleStep' : a === 'hand' ? 'pamperPat' : a === 'mouth' ? 'kissAir' : 'bustRub';   // 台本がよく鳴らす音（pafuBounce など）とは重ねない
           this.emit('se', { id: cse, delay: t, gain: 0.38 + 0.05 * P, tx: unit.tx, ty: unit.ty, params: { progress: rel.length > 1 ? i / (rel.length - 1) : 1 } });
         }
@@ -640,6 +644,24 @@ export const climaxMethods = {
   strikeBeatSoftFx(motion, hb, main, P, i) {
     const y = hb.y - 26;
     switch (motion) {
+      // 2026-12-15：新しい型
+      case 'squish':   // むにゅっ：主人公の上で、横へあふれるハート
+        for (const sx of [-1, 1]) this.fx({ type: 'burst', x: hb.x + sx * 18, y, shapes: ['heart'], colors: [main, '#ffd6ec'], count: 2 + P, speed: [30, 70], size: [4, 8], life: 0.7, gravity: 30, glow: true });
+        break;
+      case 'bounce':   // ぽよん：上へはねるハート
+        this.fx({ type: 'burst', x: hb.x, y: y - 10, shapes: ['heart', 'heartLine'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [40, 90], size: [4, 8], life: 0.7, gravity: -90, glow: true });
+        break;
+      case 'sit':   // ずっしり：主人公のまわりに、平たい輪
+        this.fx({ type: 'ring', x: hb.x, y: y + 22, r: 40 + 6 * P, squash: 0.35, color: main, width: 3, alpha: 0.7, life: 0.7 });
+        this.fx({ type: 'wash', color: main, alpha: 0.08 + 0.02 * P, mode: 'edge', life: 0.7, inSec: 0.2 });
+        break;
+      case 'tread':   // ふみふみ：足もとから、きらめき
+        this.fx({ type: 'burst', x: hb.x, y: y + 18, shapes: ['star', 'dot'], colors: ['#ffffff', main], count: 3 + P, speed: [15, 40], size: [2, 5], life: 0.6, gravity: -10, glow: true });
+        break;
+      case 'milk':   // 搾る：主人公から、その子のほうへ吸い寄せられるしずく
+      case 'lick':   // れろぉ：ぬれたしずく
+        this.fx({ type: 'swirl', x: hb.x, y, shapes: ['dot', 'heart'], colors: ['#ffffff', main], count: 4 + 2 * P, r0: 50, r1: 6, turns: 0.6, life: 0.6, size: [2, 5], glow: true });
+        break;
       case 'hypno':
         this.fx({ type: 'ring', x: hb.x, y, r: 60 + 10 * (i % 3), color: '#d9b8ff', width: 2, alpha: 0.6, life: 0.9 });
         this.fx({ type: 'ring', delay: 0.15, x: hb.x, y, r: 36, color: main, width: 2, alpha: 0.5, life: 0.9 });

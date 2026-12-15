@@ -14,6 +14,14 @@
 //     charge   溜めを長くして、むわっ
 //     sandwich 挟み込み（2026-12-02）：左右から 2 枚が迫り、拍ごとに閉じて、真ん中で押しつぶす（胸の谷間・太もも・お尻）
 //     suck     吸い付き（2026-12-02）：画面に張り付き、拍ごとに中心へ吸い寄せられて、最後に「ちゅぽっ」と離れる（吸う口・吸い付く体）
+//   2026-12-15：同じ型の技が多かった（押し当て 276・圧迫 185・口づけ 120・なでる 98）ので、新しい型を足して、指定の無い技を散らす
+//     squish   むにゅっ：ゆっくり押しつけて、平たく潰れ、横へあふれる。離れると「ぷるん」。ガラスに肌の跡（胸・お尻）
+//     sit      ずっしり座る：上からゆっくり下りてきて、下が平たく潰れ、重く揺れる。上から影がかぶさる（お尻・太もも）
+//     tread    ふみふみ：かかとからつま先へ体重が転がり、足裏の跡がガラスに残る（足）
+//     milk     搾る：くびれが上から下へ流れて、拍でしずくが搾り出される（手）
+//     bounce   ぽよんぽよん：上から弾んで、拍ごとにガラスで潰れて跳ね返る（胸）
+//     lick     れろぉ：下から上へなぞり上げ、ぬれた筋がガラスに残って垂れる（口・舌）
+//   どの型でも、絵はやわらかく描く（ui/softBody.js：潰れる・ぷるん・動きに遅れてついてくる・吸ったものを飲みこむ）
 //   どの型でも、拍のたびに、画面のガラスに押し当てられて潰れる（ui/charmStrikeView.js の contact。押し当ての型ほど強い）
 //   pulse：ドレインパルスのリズム（balance.charmStrike.patterns）。拍の数 = 吸う回数（1 回の量は回数で割る）
 //     steady 同じ間隔／heavy 1 回、たっぷり溜めて／heavy2 当てて、溜めて／double 二連打 ×2／build だんだん速く
@@ -74,12 +82,12 @@ export const SKILL_FX = {
   kissVacuum: { motion: 'suck', pulse: 'trickle' }, kissSoul: { motion: 'suck', pulse: 'longCharge' }, himeVacuum: { motion: 'suck', pulse: 'trickle', status: { id: 'gazeLocked', turns: 2 } },
   kbBig: { motion: 'kiss', pulse: 'linger' }, kbRain: { motion: 'kiss', pulse: 'trickle' }, kbWink: { motion: 'kiss', pulse: 'double' },
   impRain: { motion: 'whisper', pulse: 'trickle' }, impOcean: { motion: 'whisper', pulse: 'wave', status: { id: 'dreamFog', turns: 2 } }, impRing: { motion: 'whisper', pulse: 'heartbeat' },
-  twaBig: { motion: 'whisper', pulse: 'linger' }, twdBig: { motion: 'whisper', pulse: 'trickle' }, twdLick: { motion: 'kiss', pulse: 'trickle' },
-  gooLick: { motion: 'kiss', pulse: 'trickle' }, gooBig: { motion: 'suck', pulse: 'longCharge' },
+  twaBig: { motion: 'whisper', pulse: 'linger' }, twdBig: { motion: 'whisper', pulse: 'trickle' }, twdLick: { motion: 'lick', pulse: 'trickle' },
+  gooLick: { motion: 'lick', pulse: 'trickle' }, gooBig: { motion: 'suck', pulse: 'longCharge' },
   pldSuck: { motion: 'suck', pulse: 'trickle' }, pldBig: { motion: 'kiss', pulse: 'linger' },
   // ---- 最後のステージ（2026-12-05。data/stage5Girls.js）：その子の看板に合わせて ----
   qsOrder: { motion: 'whisper', pulse: 'heartbeat' }, qsWhip: { motion: 'charge', pulse: 'double' }, qsLook: { motion: 'sway', pulse: 'linger' }, qsBig: { motion: 'slam', pulse: 'sink', status: { id: 'footTamed', turns: 2 } },
-  hcLick: { motion: 'kiss', pulse: 'trickle' }, hcMimic: { motion: 'whisper', pulse: 'double' }, hcBig: { motion: 'suck', pulse: 'linger' },
+  hcLick: { motion: 'lick', pulse: 'trickle' }, hcMimic: { motion: 'whisper', pulse: 'double' }, hcBig: { motion: 'suck', pulse: 'linger' },
   dmBreath: { motion: 'charge', pulse: 'wave' }, dmCarry: { motion: 'smother', pulse: 'sink' }, dmBig: { motion: 'smother', pulse: 'longCharge', status: { id: 'limp', turns: 2 } },
   loEar: { motion: 'whisper', pulse: 'linger' }, loCount: { motion: 'kiss', pulse: 'steady' }, loShow: { motion: 'hypno', pulse: 'wave' }, loBig: { motion: 'suck', pulse: 'longCharge' },
   dpFail: { motion: 'charge', pulse: 'double' }, dpSeal: { motion: 'hypno', pulse: 'heartbeat' }, dpBig: { motion: 'charge', pulse: 'build' },
@@ -103,21 +111,52 @@ export const SKILL_FX = {
   psBless: { motion: 'sway', pulse: 'wave' }, psPray: { motion: 'whisper', pulse: 'linger' }, psConfess: { motion: 'hypno', pulse: 'heartbeat' }, psBig: { motion: 'smother', pulse: 'build', status: { id: 'gazeLocked', turns: 2 } }
 };
 
+// [名前の正規表現, 型, その型にする部位（無ければ、どの部位でも）]
 const RULES = [
   [/催眠|ペンダント|暗示|まどろみ|魔法陣/, 'hypno'],
   [/吸い付|吸いつ|バキューム|吸引|吸い上げ|吸い出|吸精|ちゅうう|啜/, 'suck'],   // 2026-12-02：吸い付き
+  [/舐め|舌|ぺろ|れろ|ねっとり/, 'lick'],   // 2026-12-15：れろぉ
   [/挟|サンド|谷間|太もも|ふともも|ぱふぱふ|閉じ込|はさ/, 'sandwich'],   // 2026-12-02：挟み込み
-  [/ぐりぐり|すりすり|すりっ|按摩|にゅっこ|ふみふみ|搾り|しぼり|腰振り|擦/, 'grind'],
-  [/なでなで|よしよし|にぎにぎ|しごき|握手|手招き|指|つなぎ|くすぐり|つんつん|シャッフル|いたずら|つまみ/, 'caress'],
+  [/搾|しぼり|絞り|しごき|にぎにぎ|握/, 'milk'],   // 2026-12-15：搾る
+  [/座り|敷き|お尻の下|座布団|椅子|特等席|おすわり|ひざの上|満席|お席|玉座|のしかか|尻圧|重み/, 'sit', ['hip', 'thigh', 'all', 'bust']],   // 2026-12-15：ずっしり座る
+  [/ふみふみ|踏み|足裏|足置き|かかと|つま先|足払い/, 'tread', ['foot', 'thigh']],   // 2026-12-15：ふみふみ
+  [/むにゅ|むぎゅ|ぽふ|ぷりっ|押しつけ|押し付け|埋め|むちむち/, 'squish'],
+  [/ぽよん|ぷるん|たぷたぷ|弾力|跳ね|ゆさゆさ|どーん|ビンタ/, 'bounce'],   // 2026-12-15：ぽよんぽよん   // 2026-12-15：むにゅっ
+  [/ぐりぐり|すりすり|すりっ|按摩|にゅっこ|腰振り|擦/, 'grind'],
+  [/なでなで|よしよし|手招き|指|つなぎ|くすぐり|つんつん|シャッフル|いたずら|つまみ/, 'caress'],
   [/囁|ささや|耳|吐息|ふー|子守唄|声|命令|ほめ|ないしょ|宣告|祈り|お祈り|鐘/, 'whisper'],
-  [/キス|口づけ|ちゅ|唇|舌|舐め|吸/, 'kiss'],
+  [/キス|キッス|口づけ|ちゅ|唇|舌|舐め|吸/, 'kiss'],
   [/揺れ|ふりふり|ゆら|波|腰|舞|ターン|自慢|ちらり|見せ|流し目|振り返|ポーズ|ウインク|上目/, 'sway'],
   [/挟|ぱふ|谷間|抱擁|抱き|包囲|ホールド|ゆりかご|枕|沈め|飲みこ|檻|玉座|の下|サンド|プレス|尻圧|座り|座布団|椅子|ぎゅ|むぎゅ|くっつ|包容|特等席/, 'smother'],
   [/振り下ろし|ダイブ|踏み|審判|スタンプ|ひざまず/, 'slam'],
   [/ビーム|照準/, 'charge']
 ];
-const ATTR_MOTION = { bust: 'press', hip: 'smother', foot: 'press', hand: 'caress', mouth: 'kiss', thigh: 'sandwich' };
-const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisper: 'linger', sway: 'wave', smother: 'linger', press: 'heartbeat', slam: 'steady', charge: 'longCharge', kiss: 'double', pop: null, sandwich: 'heartbeat', suck: 'trickle' };
+// 名前で決まらない技：部位ごとの候補から、技の id で決める（同じ子の技が、同じ型ばかりにならないように。2026-12-15）
+const ATTR_POOL = {
+  bust: ['squish', 'bounce', 'press', 'squish', 'bounce'],
+  hip: ['sit', 'squish', 'smother'],
+  foot: ['tread', 'press'],
+  hand: ['milk', 'caress'],
+  mouth: ['kiss', 'lick', 'kiss'],
+  thigh: ['sandwich']
+};
+const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisper: 'linger', sway: 'wave', smother: 'linger', press: 'heartbeat', slam: 'steady', charge: 'longCharge', kiss: 'double', pop: null, sandwich: 'heartbeat', suck: 'trickle',
+  squish: 'heartbeat', sit: 'sink', tread: 'steady', milk: 'build', lick: 'trickle', bounce: 'double' };
+
+/** 文字列の小さなハッシュ（技の id → 候補の番号） */
+function hashOf(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/** 名前・部位から決まる型（指定の無い技） */
+function ruleMotion(skillId, name, attr) {
+  const hit = RULES.find(([re, , attrs]) => re.test(name) && (!attrs || attrs.includes(attr)));
+  if (hit) return hit[1];
+  const pool = ATTR_POOL[attr];
+  return pool ? pool[hashOf(String(skillId)) % pool.length] : null;
+}
 
 /**
  * その技の演出の型とパルスの型。name：技の名前。def・nums：技の定義・数値
@@ -126,23 +165,24 @@ const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisp
 export function strikeFxOf(skillId, { name = '', def = {}, nums = {} } = {}) {
   const own = SKILL_FX[skillId];
   if (own) return { pulse: null, ...own };
-  const motion = RULES.find(([re]) => re.test(name))?.[1] ?? ATTR_MOTION[def.attr] ?? 'pop';
+  const motion = ruleMotion(skillId, name, def.attr) ?? 'pop';
   let pulse = MOTION_PULSE[motion] ?? null;
   // 強さで少し変える：中央・最上位の技は、溜めが長い／経験値を吸う大技は、溜めて吸う
-  if (def.ultimate) pulse = motion === 'kiss' || motion === 'caress' || motion === 'grind' || motion === 'suck' ? 'build' : 'longCharge';
-  else if (nums.expRate) pulse = motion === 'grind' || motion === 'caress' || motion === 'kiss' || motion === 'suck' ? 'trickle' : 'sink';
+  const fine = motion === 'kiss' || motion === 'caress' || motion === 'grind' || motion === 'suck' || motion === 'lick' || motion === 'milk';   // 細かく吸う型
+  if (def.ultimate) pulse = fine ? 'build' : 'longCharge';
+  else if (nums.expRate) pulse = fine ? 'trickle' : 'sink';
   // 遠くからの技は、ゆっくり吸うと間延びする：揺れ・ささやきは wave、ほかは heartbeat
   else if ((nums.range ?? 1) >= 3 && (pulse === 'linger' || pulse === 'longCharge')) pulse = motion === 'whisper' ? 'wave' : 'heartbeat';
   return { motion, pulse };
 }
 
 /** 演出の型の一覧（テスト・デバッグ用） */
-export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge', 'sandwich', 'suck'];
+export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'lick', 'bounce'];
 
 /**
  * 拘束の重いリズムで迫る型（2026-12-02。前は、いつも pop）：その拘束技の名前・部位から。揺れ・催眠などは、押し当ての型に寄せる
  */
 export function bindStrikeMotion(skillId, { name = '', def = {} } = {}) {
-  const m = SKILL_FX[skillId]?.motion ?? RULES.find(([re]) => re.test(name))?.[1] ?? ATTR_MOTION[def.attr] ?? 'press';
-  return { sway: 'press', hypno: 'smother', whisper: 'press', charge: 'press', slam: 'smother', pop: 'press', caress: 'grind' }[m] ?? m;
+  const m = SKILL_FX[skillId]?.motion ?? ruleMotion(skillId, name, def.attr) ?? 'press';
+  return { sway: 'squish', hypno: 'smother', whisper: 'press', charge: 'press', slam: 'sit', pop: 'press', caress: 'milk' }[m] ?? m;
 }

@@ -788,7 +788,12 @@ combat.on('charmBurn', ({ unit, attr, turns, delay }) => {
 const charmStrike = new CharmStrikeView({
   loadPortrait: (id, attr) => loadEnemyPortrait(id, attr),   // チャームポイントごとの別の画像（2026-12-01：部位が渡っていなかった）
   getPoints: (id, attr) => getCharmPointsForAttr(save.persistent, id, attr, B.charm),
-  charmCfg
+  charmCfg,
+  // 一枚絵が無い子：吸われる流れは、マップの上のその子の胸のあたりへ（2026-12-15）
+  unitAnchor: (unitId) => {
+    const u = exploration.units.find((x) => x.id === unitId);
+    return u ? battleFx.toScreen(combat.body(u).x, combat.body(u).y - 10) : null;
+  }
 });
 combat.on('charmStrike', (o) => {
   if ((save.settings.flashback ?? 'full') === 'off') return;
@@ -809,6 +814,7 @@ combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こ�
 const densityGauge = new DensityGauge(B);
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
+let levelGemScr = null;   // レベルの宝石（画面の座標）：経験値を吸われると、ここから流れが出る（2026-12-15）
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
 let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
@@ -920,6 +926,7 @@ combat.on('heroExpDrained', (info) => {
   // 吸われた多さ（0〜1）：1 回の目安の量を 1 として。音の大きさ・長さ・下に敷く「じゅるる」の強さ（2026-12-15）
   const big = Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.6 * combat.stackedFallMul()));
   audio.feedDrain(big);
+  if (levelGemScr) charmStrike.siphon('exp', 0.35 + 0.65 * big, levelGemScr);   // レベルの宝石から、チャームポイントへ（2026-12-15）
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
@@ -986,6 +993,10 @@ const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) =
 combat.on('girlGrowth', (info) => girlGrowth.push(info));
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 const hudBarFx = new HudBarFx();
+// 吸われる流れ（2026-12-15）：チャームポイントで直接責められているあいだ、我慢のしずくは、その子のチャームポイントへ吸い寄せられ、
+//   バーから絵へ、ぬるりとした流れが吸いこまれる（ui/charmStrikeView.js siphon）
+hudBarFx.pullTo = () => charmStrike.drainPoint();
+hudBarFx.onDrop = (k, from, rel) => { if (k === 'mp') charmStrike.siphon('mp', Math.min(1, rel * 12), from); };
 // 台詞の順番を作るための、少し遅れた処理
 combat.on('later', ({ sec, fn }) => later(sec, fn));
 combat.on('defeatRecap', (info) => {
@@ -1346,6 +1357,7 @@ function showTitleScreen() {
   closeTitle();
   titleActive = true;
   clock.pause('title');
+  bgm.setTitle(true);   // 2026-12-15：タイトルの曲
   const T = openTitleScreen({
     B, save,
     title: 'ダンジョンゲーム',
@@ -1361,6 +1373,7 @@ function showTitleScreen() {
     titleActive = false;
     T.close();
     clock.resume('title');
+    bgm.setTitle(false);
     closeTitle = () => {};
   };
 }
@@ -2755,6 +2768,7 @@ function render() {
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手（ウェブ・一枚絵のチャームポイント）へ飛ぶ（ui/densityFeedFx.js）
   //   2026-12-15：一枚絵の絶頂のあいだ、管とレベルを真ん中へ寄せるのをやめた（いつも左のまま）
   gaugeMouth = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + hudK };
+  levelGemScr = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + (gemY - gaugeY) * hudK };
   densityFeed.update(clock.realDtSec);
   const drawDensityAndLevel = () => {
     withHudScale(gHires, hudK, 16, gaugeY, () => {
@@ -3209,7 +3223,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

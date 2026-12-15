@@ -29,7 +29,8 @@ export const DISPLAY = {
   //   sizePx・lifeSec（+ lifePerPower）・alpha・max：大きさ・残る秒数・濃さ・同時に残る数／avoid：画面の真ん中（主人公のまわり）の、置かない楕円（幅・高さの割合）
   bodyMark: {
     byPower: [0, 0.8, 1.6, 2.6, 4],
-    contact: { press: 1, smother: 1, grind: 1, sandwich: 1.2, suck: 1.2, slam: 1, pop: 0.7, kiss: 0.8, caress: 0.6, sway: 0.5, charge: 0.6, whisper: 0.25, hypno: 0.25 },
+    contact: { press: 1, smother: 1, grind: 1, sandwich: 1.2, suck: 1.2, slam: 1, pop: 0.7, kiss: 0.8, caress: 0.6, sway: 0.5, charge: 0.6, whisper: 0.25, hypno: 0.25,
+      squish: 1.1, sit: 1.1, tread: 1, milk: 0.8, lick: 0.9, bounce: 0.9 },
     sizePx: 220, lifeSec: 9, lifePerPower: 3, alpha: 0.78, max: 14, avoid: { w: 0.2, h: 0.24 },
     skipAttrs: ['bust', 'hip']   // 2026-12-03：胸・尻で責められた痕は、残さない
   },
