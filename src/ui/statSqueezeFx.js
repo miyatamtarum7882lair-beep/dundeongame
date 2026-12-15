@@ -38,7 +38,8 @@ const HOLD = 0.5;     // 搾り終えたあと、減った値を見せて止ま�
 const SINGLE_PULSES = 3;   // 1 つの能力でも、3 回に分けて搾る（ぎゅっ → ぴゅっ → どぴゅっ）
 const MAX_PULSES = 6;
 const SCALE = 2.3;    // 取り出したゲージの大きさ
-const STAGE = { x: 300, y: 400 };   // 取り出したゲージを置くところ（HUD の右。主人公より左）
+// 取り出したゲージを置くところ。2026-12-15：画面の右（能力の欄の下。主人公より右）
+const STAGE = { x: 960, y: 520 };
 
 const SE = {
   bust: ['pressBounce', 'climaxDrainMilk'], hip: ['muchiPress', 'thighSquish'], mouth: ['vacuumKiss', 'succubusSuck'],

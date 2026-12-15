@@ -8,8 +8,8 @@
 import { drawShape } from './fxShapes.js';
 
 const BARS = {
-  hp: { x: 16, y: 44, w: 200, h: 10, ghost: '#fff0f6', glow: '#ff4f86', chip: '#ff6b8a', text: '#ff9fb6', label: 'HP' },
-  mp: { x: 16, y: 60, w: 200, h: 10, ghost: '#e3f4ff', glow: '#7ecbff', chip: '#8fd3ff', text: '#bfe6ff', label: '我慢' }
+  hp: { x: 16, y: 16, w: 200, h: 10, ghost: '#fff0f6', glow: '#ff4f86', chip: '#ff6b8a', text: '#ff9fb6', label: 'HP' },
+  mp: { x: 16, y: 32, w: 200, h: 10, ghost: '#e3f4ff', glow: '#7ecbff', chip: '#8fd3ff', text: '#bfe6ff', label: '我慢' }
 };
 const HOLD = 0.35;      // なごりが残る秒
 const CATCH = 0.55;     // なごりが追いつく秒

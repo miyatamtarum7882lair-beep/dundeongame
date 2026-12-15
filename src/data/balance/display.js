@@ -109,7 +109,7 @@ export const DISPLAY = {
   // 前に負けた敵と再会したときの煽り。負けた回数がこの数以上で、段階が上がる
   encounterTaunt: { tiers: [1, 3, 6] },
   // 堕ち度の表示（ハートの刻印）。mood が最大のとき、画面の縁がこの濃さで桃色に染まる
-  corruptionUi: { x: 16, y: 160, edgeAlpha: 0.14 },
+  corruptionUi: { x: 16, y: 140, edgeAlpha: 0.14 },
   // 強くなった敵の頭上のハート（上位技 2、進化した技 1つにつき 1、敵の成長 levelsPerHeart ごとに 1）
   enemyPower: { evolvedSkill: 1, levelsPerHeart: 3, max: 5 },
   // 敵の戦い方（data/enemyStyles.js）。weights：行動の重みの倍率（attack・bind・special・idle・move）／tough：受けるダメージの倍率

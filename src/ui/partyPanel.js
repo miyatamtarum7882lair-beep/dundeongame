@@ -3,7 +3,7 @@
 import { clamp01 } from '../core/util.js';
 
 const NAMES = { priest: '僧侶', mage: '魔法使い' };
-const TOP = 104;
+const TOP = 84;   // 2026-12-15：上へ詰めた
 const ROW_H = 42;
 const BAR_W = 96;
 

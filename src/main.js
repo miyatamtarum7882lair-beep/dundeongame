@@ -74,7 +74,7 @@ installRichTheme();   // 2026-12-15：画面（DOM）の共通の見た目（ボ
 import { openGirlCodex, hasCharmSetup } from './ui/girlCodexView.js';
 import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
-import { drawMinimap } from './ui/minimap.js';
+import { drawMinimap, MINIMAP_TOP } from './ui/minimap.js';
 import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { initPortraitLoader } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
@@ -124,6 +124,7 @@ import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { openWebMap } from './ui/webMapView.js';
 import { openWebAltar } from './ui/webAltarView.js';
 import { openHeroWeb } from './ui/heroWebView.js';
+import { HeroWebHud } from './ui/heroWebHud.js';
 import { refillItems, refillTargets } from './battle/refill.js';
 import { CORRUPTION, resetFall } from './data/corruption.js';
 import { wipePermanentDebuffs } from './data/saveSchema.js';
@@ -135,7 +136,8 @@ import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel, attackPower } from './battle/heroBonus.js';
-import { drawHeroStats } from './ui/heroStatsHud.js';
+import { drawHeroStats, HERO_STATS_W } from './ui/heroStatsHud.js';
+import { KneadFx } from './ui/kneadFx.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
@@ -214,46 +216,20 @@ mouseHud = new MouseHud({
   container: layers.container,
   B,
   actions: {
-    menu: () => { if (!atBase()) openStatus(); },
-    wait: () => pushExploreAction({ action: 'wait', source: 'pointer' }),
-    weapon: () => pushExploreAction({ action: 'weaponSwitch', source: 'pointer' }),
+    menu: () => { if (!atBase()) openStatus(); },   // 2026-12-15：押すと、すぐステータス
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
-    log: () => { audio.playSE('uiTab'); floatLog.toggleHistory(); },
-    map: () => {
-      audio.playSE('uiTab');
-      save.settings.showMinimap = !save.settings.showMinimap;
-      scheduleSave(save);
-    },
-    pause: () => { audio.playSE('uiTab'); clock.togglePause('esc'); },
-    retreat: () => {
-      if (atBase()) return;
-      const why = exploration.canRetreat();
-      if (why) { audio.playSE('uiDeny'); floatLog.push({ text: why, color: 'red', mark: '◇' }); return; }
-      if (clock.time - retreatArmedAt > 3) {
-        retreatArmedAt = clock.time;
-        audio.playSE('uiArm');
-        floatLog.push({ text: '拠点へ戻る？ もう一度押すと戻ります（この階の進み具合は失われます）', color: 'gold', mark: '◇', importance: 'major' });
-        return;
-      }
-      retreatArmedAt = -Infinity;
-      retreatToBase();
-    },
-    giveUp: () => {
-      if (atBase()) return;
-      const why = combat.giveUpBlocked();
-      if (why) { audio.playSE('uiDeny'); floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return; }
-      if (clock.time - giveUpArmedAt > 3) {
-        giveUpArmedAt = clock.time;
-        audio.playSE('uiArm');
-        floatLog.push({ text: 'あきらめる？ もう一度押すと、HP 1 になって身を任せます（敗北します）', color: 'gold', mark: '◇', importance: 'major' });
-        return;
-      }
-      giveUpArmedAt = -Infinity;
-      if (clock.paused) clock.togglePause('esc');
-      if (!combat.giveUp()) floatLog.push({ text: 'あきらめられなかった……', color: 'red', mark: '◇' });
-    }
+    pause: () => { audio.playSE('uiTab'); if (clock.reasons.has('esc')) clock.togglePause('esc'); }
   }
 });
+/** あきらめる（ステータスの 2 回押しで確定。2026-12-15：上のメニューから移した）。できなければ、理由 */
+function giveUpNow() {
+  if (atBase()) return '拠点では使えない';
+  const why = combat.giveUpBlocked();
+  if (why) { audio.playSE('uiDeny'); floatLog.push({ text: `あきらめられない（${why}）`, color: 'red', mark: '◇' }); return why; }
+  if (clock.paused) clock.togglePause('esc');
+  if (!combat.giveUp()) floatLog.push({ text: 'あきらめられなかった……', color: 'red', mark: '◇' });
+  return null;
+}
 // 拠点の用事の帯（2026-12-15）：拠点でできることを、右に並べる。押すと歩かずにすぐ開く
 baseDock = new BaseDock({ container: layers.container, B, save, act: (k, arg) => baseDockAction(k, arg), state: () => baseDockState(), playSE: (id) => audio.playSE(id) });
 // チャームポイントにカーソルを合わせたときだけ、カーソルが大きなハートになる
@@ -812,29 +788,30 @@ combat.on('selfPressPulse', () => boundCharm.kick());
 combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こぼれ拘束：真ん中の絵から、噴き出す（2026-11-29）
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
+const heroWebHud = new HeroWebHud({ getP: () => save.persistent, font: B.ui.fontFamily });   // 2026-12-15：レベルの横の、勇者のウェブ
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
 let levelGemScr = null;   // レベルの宝石（画面の座標）：経験値を吸われると、ここから流れが出る（2026-12-15）
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
+let hudClusterRight = 0;  // 左下の、レベル・濃さ・ウェブの右はし（画面の座標。ログはこの右から）
+let feedPanelAt = null;    // ぴゅっぴゅの行き先の、相手のウェブを出す所（勇者のウェブの右。2026-12-15）
 let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
 densityGauge.onSpurt = (k, big) => {
   if (!gaugeMouth || exploration.base) return;
   const sf = soloView.feedTarget?.() ?? null;
   const unit = sf?.unit ?? combat.squeezeLead?.()?.unit ?? feedLead;
-  const W = B.render.logicalWidth;
   const hk = hudScaleOf(save);
-  const panelAt = sf
-    ? { x: Math.min(W - 100, sf.x + sf.r + 170), y: Math.max(110, sf.y - 70), r: 88 }
-    : { x: gaugeMouth.x + 112 * hk, y: gaugeMouth.y + 40 * hk, r: 62 * hk };
-  densityFeed.launch(gaugeMouth, { k, big, sid: unit?.speciesId ?? null, charm: sf, panelAt });
+  // 2026-12-15：一枚絵のときも、相手のウェブは管の上（絵のチャームポイントの方へは飛ばさない）
+  const panelAt = feedPanelAt ?? { x: gaugeMouth.x + 112 * hk, y: gaugeMouth.y - 60 * hk, r: 62 * hk };
+  densityFeed.launch(gaugeMouth, { k, big, sid: unit?.speciesId ?? null, charm: null, panelAt });   // 2026-12-15：チャームポイントの方へは飛ばさない（相手のウェブへだけ）
 };
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('expDensity', (ev) => {
   // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
   if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'tail' : L.part, tail: L.tail ?? null, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
-  densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) levelHud.onFeed(ev.gain); lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
+  densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) { levelHud.onFeed(ev.gain); heroWebHud.onFeed(ev.gain); } lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -964,7 +941,7 @@ const webToastAnchor = () => {
   const r = layers.container.getBoundingClientRect();
   const k = r.width / B.render.logicalWidth;
   const mapW = save.settings.showMinimap && exploration.map ? exploration.map.w * B.explore.minimapScale + 16 + 4 + 12 : 12;
-  return { top: r.top + 12 * k, right: window.innerWidth - r.right + mapW * k };
+  return { top: r.top + MINIMAP_TOP * k, right: window.innerWidth - r.right + mapW * k };   // 2026-12-15：上の行は、階の名前
 };
 const webToast = createWebProgressToast({ save, B, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily, anchor: webToastAnchor });
 // 2026-12-11：拘束している子のウェブが進んだときは、右上ではなく、その子の絵の横（拘束している側）に出す
@@ -982,6 +959,10 @@ const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, getB: () =>
 combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
 const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });
+// もみほぐし（2026-12-15。battle/combatKnead.js・ui/kneadFx.js）：レベルの宝石と勇者のウェブを、両手でもみもみ。押しきるたびに、管へ雫が送られる
+const kneadFx = new KneadFx({ font: B.ui.fontFamily, onPress: (w) => { if (w === 'web') heroWebHud.onFeed(1); else levelHud.onFeed(1); audio.playSE('expSquish', { gain: 0.35 }); } });
+combat.on('knead', (ev) => kneadFx.start(ev));
+combat.on('kneadTick', () => kneadFx.tick());
 combat.on('statSqueeze', (ev) => {
   // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
   const L = (combat.bound?.binders?.length ?? 0) >= 2 ? combat.squeezeLead?.() : null;
@@ -1308,8 +1289,6 @@ exploration.on('retreat', () => {
   bgm.play('explore');
   showBaseCamp();
 });
-let giveUpArmedAt = -Infinity;   // ツールバーの「あきらめる」：2回押しで確定
-let retreatArmedAt = -Infinity;   // ツールバーの「拠点へ戻る」：2回押しで確定
 exploration.on('stageClear', ({ stageId, count }) => {
   // はじめてクリアした：次のステージに入れるようになる
   const next = STAGES.find((st) => st.unlockAfter === stageId && !st.planned);
@@ -2001,18 +1980,27 @@ function showDefeatDream() {
 // ---- メニューの画面（ひとつずつ独立）：ステータス（ステージ中の M・姿見）・図鑑（本棚）・回想部屋（水晶）・雪辱の祭壇・設定（オルゴール・タイトル）----
 // ---- ステータス：マップを少しぼかして、その上に（ui/statusView.js）----
 let statusView = null;
-function openStatus() {
+function openStatus({ tab = null } = {}) {
   if (combat.bound) return;   // 拘束中は、メニューを開かない
   if (statusView?.isOpen() || gameMenu?.isOpen()) return;
   clock.pause('status');
   audio.playSE('heartPop');   // 2026-12-11：開く音
   statusView = openStatusView({
-    save, B,
+    save, B, tab: tab ?? (atBase() ? 'gear' : null),   // 拠点ではアイテムを使えないので、装備のタブで開く
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
     retreat: atBase() ? null : () => retreatToBase(),
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
     onChange: () => scheduleSave(save),
+    // 2026-12-15：上のメニュー（☰）・左の攻撃力と耐性・右上の永続デバフ・左上のアイテムを、ステータスへ
+    items: () => statusItems(),
+    useItem: (id) => pushExploreAction({ action: 'item', itemId: id, source: 'pointer' }),
+    attackNow: () => ({ atk: attackPower(save, B) * combat.eco.attackMul(), mul: combat.eco.attackMul() }),
+    debuffs: () => collectDebuffs(save.persistent, B).filter((d) => !String(d.id).startsWith('mark:')),   // 負けの証は、別の欄に
+    giveUp: atBase() ? null : () => giveUpNow(),
+    toggleLog: () => { audio.playSE('uiTab'); floatLog.toggleHistory(); },
+    toggleMap: () => { audio.playSE('uiTab'); save.settings.showMinimap = !save.settings.showMinimap; scheduleSave(save); return save.settings.showMinimap; },
+    mapOn: () => Boolean(save.settings.showMinimap),
     onClose: () => {
       audio.playSE('uiClose');
       statusView = null;
@@ -2020,6 +2008,23 @@ function openStatus() {
       scheduleSave(save);
     }
   });
+}
+
+/** ステータスのアイテムの札（2026-12-15）：持っている物を先に。使えない理由も */
+function statusItems() {
+  const have = save.persistent.consumables ?? {};
+  const sealed = combat.heroSealed?.({ items: true }) ?? 0;
+  const list = ITEM_IDS.filter((id) => !ITEMS[id].passive).map((id) => {
+    const it = ITEMS[id];
+    const n = have[id] ?? 0;
+    const why = atBase() ? '冒険の最中にだけ使える'
+      : n <= 0 ? '持っていない（行商ちゃん・宝箱で手に入る）'
+        : sealed ? `封印されていて使えない（あと ${sealed} ターン）`
+          : combat.bound || combat.defeated ? '今は使えない'
+            : !combat.eco.canUseItem(id) ? (id === 'trapSight' ? 'この階に、隠れたトラップは無い' : '今は使えない') : '';
+    return { id, icon: it.icon ?? '◇', name: it.name, desc: it.desc, n, ok: !why, why };
+  });
+  return [...list.filter((x) => x.n > 0), ...list.filter((x) => x.n <= 0)];
 }
 
 // ---- デバッグの装備棚（拠点）：武器・防具・装飾品を自由に選ぶ ----
@@ -2548,7 +2553,8 @@ let bgmLayerTimer = 0;
 let rubGaze = null;   // こすり合わせに見とれている { pair, k, sec }
 function logRect() {
   const { logicalWidth: w, logicalHeight: h } = B.render;
-  return { x: 0, y: 0, w, h };
+  const x = Math.max(0, Math.round(hudClusterRight));   // 2026-12-15：左下の、レベル・濃さ・ウェブの右から（重ならないように）
+  return { x, y: 0, w: w - x - 120, h };
 }
 
 function debugLines() {
@@ -2618,7 +2624,7 @@ function hudButtonAt(x, y) {
     return true;
   }
   if (s?.kind === 'relic' || s?.kind === 'relicMore' || s?.kind === 'gear') {
-    openStatus();   // レリック：ステータス画面で、効き目と呪いを見る
+    openStatus({ tab: 'gear' });   // レリック：ステータス画面で、効き目と呪いを見る
     return true;
   }
   return false;
@@ -2626,6 +2632,7 @@ function hudButtonAt(x, y) {
 
 
 
+let statsVis = 0;   // 攻撃力・耐性の欄の見え方（搾り取られているあいだだけ。2026-12-15）
 // 右下の状態アイコン（当たり判定）
 const statusHud = { hits: [], debuffHits: [], k: 1, debuffTop: 24 };
 // 限界（2026-12-01。combatLimit.js）：BGM を限界の曲に・画面を少し寄せる・ポップアップの「我慢」を「絶頂ゲージ」に
@@ -2670,20 +2677,27 @@ function render() {
   world.drawPickups(gHires);
   world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
   drainFx.drawEdge(gHires);
+  // 勇者のウェブ（2026-12-15）：名札・予告・チャームポイントの演出より下に描く（拘束の絵・技名の帯・一枚絵を隠さない）。
+  //   置き場所は、前のフレームで決めたもの。窓の下に女の子がいるときは、薄くする（マップの子を隠さない）
+  if (!titleActive && heroWebHud.frame) {
+    const F = heroWebHud.frame;
+    const P = heroWebHud.pos;
+    const wx = 16 + (P.cx - 16) * F.k;
+    const wy = F.oy + (P.cy - F.oy) * F.k;
+    const wr = P.r * F.k + 24;
+    const under = girls.some((o) => Math.hypot(o.x - wx, o.y - (o.h ?? 60) * 0.5 - wy) < wr);
+    heroWebHud.setFade(under ? 0.28 : 1, clock.realDtSec);
+    aim.dimPass(gHires, (g) => withHudScale(g, F.k, 16, F.oy, () => heroWebHud.draw(g, clock.time)));
+  }
   aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), null /* 胸・尻の大きさの札は出さない（2026-12-13） */,(u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
   aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
   // 永続デバフの欄は、見せつけ・こすり合わせ・一枚絵より後ろ（それらを隠さない）
   {
-    const minimapBottom = 16 + exploration.map.h * B.explore.minimapScale + 24;
+    const minimapBottom = MINIMAP_TOP + exploration.map.h * B.explore.minimapScale + 24;
     const debuffTop = save.settings.showMinimap ? minimapBottom : 24;
     const hk = hudScaleOf(save);
     statusHud.debuffTop = debuffTop;
-    withHudScale(gHires, hk, B.render.logicalWidth - 16, debuffTop, () => statusHud.debuffHits = drawDebuffPanelCached(gHires, save.persistent, B, {
-      time: clock.time,
-      top: debuffTop,
-      animate: save.settings.flashback !== 'reduced',
-      active: titleActive ? null : combat.activeDebuffIds()   // 発動中の永続デバフは光る
-    }));
+    statusHud.debuffHits = [];   // 2026-12-15：永続デバフは、ステータスの「能力・デバフ」へ移した（右上には出さない）
     // 右下の状態欄（蓄積デバフの進み・バフ）も、同じく後ろ。アイコンで、永続デバフの欄の幅まで
     statusHud.k = hk;
     withHudScale(gHires, hk, B.render.logicalWidth - 16, B.render.logicalHeight - 16, () => statusHud.hits = drawStatusPanel(
@@ -2755,44 +2769,82 @@ function render() {
   boundCharm.draw(gHires);
   drainFx.drawParticles(gHires);
   const hudK = hudScaleOf(save);
-  withHudScale(gHires, hudK, 16, 104, () => drawPartyPanel(gHires, exploration, B));
+  withHudScale(gHires, hudK, 16, 84, () => drawPartyPanel(gHires, exploration, B));
   densityGauge.update(clock.realDtSec, combat.expDensity());
   // 2026-11-27：左上の枠（レリックなど）が多いときは、堕ち度と濃さのゲージを、その下へずらす（重ならないように）
   const crestY = Math.max(B.corruptionUi.y, hud.bottom + 14);
-  const gaugeY = 236 + (crestY - B.corruptionUi.y);
   // 2026-12-12：経験値の濃さの管の下に、レベルの宝石。細い首でつながっていて、濃くなるたびに宝石から管へ供給される（ui/levelHud.js・ui/densityGauge.js）
-  const LV = { r: 23, cx: 50 };
-  const tubeH = 88;
-  const gemY = gaugeY + tubeH + 20 + LV.r + 8;   // 2026-12-13：首が見えるように、間をあける（管を少し短く）
-  levelHud.place(LV.cx, gemY, LV.r, true);
-  // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手（ウェブ・一枚絵のチャームポイント）へ飛ぶ（ui/densityFeedFx.js）
-  //   2026-12-15：一枚絵の絶頂のあいだ、管とレベルを真ん中へ寄せるのをやめた（いつも左のまま）
-  gaugeMouth = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + hudK };
-  levelGemScr = { x: 16 + (LV.cx - 16) * hudK, y: gaugeY + (gemY - gaugeY) * hudK };
+  // 2026-12-15：レベルの宝石（左）と勇者のウェブ（右）を同じ大きさにして、濃さの管をはさんで左右対称に置く。
+  //   管の底から首が下りて、継ぎ目（join）で、左右の口からの鏡写しの枝と合わさる（Y の字。ui/hudBranch.js）
+  // 2026-12-15（2）：画面の左下に寄せる（拡大も左下が中心）。宝石とウェブは小さめ・濃さの管は太く長く。管の上は、ぴゅっぴゅのために空けておく。拠点でも出す
+  const OY = B.render.logicalHeight - 16;   // HUD の拡大の中心（左下）
+  const LV = { r: 42, cx: 66 };   // レベルの宝石（目盛りの輪の外まで、およそ r + 8）
+  const WEB_R = LV.r + 6;          // ウェブの窓：宝石の輪の外と同じ大きさ
+  const tubeH = 170;
+  const tubeW = 30;
+  const TX = LV.cx + LV.r + 16;    // 濃さの管の真ん中（2 つを寄せる。管は円より上にあるので、ふちに近くてよい）
+  const WX = 2 * TX - LV.cx;       // ウェブの真ん中（鏡写し）
+  const gemY = OY - 9 - (LV.r + 18);   // EXP の札の下のふちが、画面の下から 16
+  const join = { x: TX, y: gemY - 48 };
+  const gaugeY = join.y - 12 - tubeH;
+  const MOUTH_A = -0.8;            // 宝石の口の向き（右ななめ上）。ウェブの口は鏡写し（左ななめ上）
+  levelHud.place(LV.cx, gemY, LV.r, false, MOUTH_A);
+  const toScr = (x, y) => ({ x: 16 + (x - 16) * hudK, y: OY + (y - OY) * hudK });
+  // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
+  gaugeMouth = toScr(TX, gaugeY + 1);
+  feedPanelAt = { ...toScr(TX + 96, gaugeY - 64), r: 62 * hudK };   // 相手のウェブ（ぴゅっぴゅの行き先）：管の上の、空けた所
+  levelGemScr = toScr(LV.cx, gemY);
+  hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
   densityFeed.update(clock.realDtSec);
+  // 2026-12-15：勇者のスキルウェブを、レベルの宝石の右に。ウェブから濃さの管へ、管がのびる（ui/heroWebHud.js）
+  const webOn = !titleActive;
+  if (webOn) {
+    heroWebHud.place({ cx: WX, cy: gemY, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
+    kneadFx.update(clock.realDtSec, Boolean(combat.kneadOn?.()) && !exploration.base);
+    heroWebHud.squash = kneadFx.squash('web');
+    heroWebHud.frame = { k: hudK, oy: OY };
+    heroWebHud.update(clock.realDtSec);
+  }
   const drawDensityAndLevel = () => {
-    withHudScale(gHires, hudK, 16, gaugeY, () => {
-      if (!exploration.base) densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeX: LV.cx - 11, source: levelHud.mouth() });
+    withHudScale(gHires, hudK, 16, OY, () => {
+      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join } });
+      const sq = kneadFx.squash('level');   // もみほぐされて、むにゅっとつぶれる
+      gHires.save();
+      if (sq.sx !== 1 || sq.sy !== 1) { gHires.translate(LV.cx, gemY); gHires.scale(sq.sx, sq.sy); gHires.translate(-LV.cx, -gemY); }
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
+      gHires.restore();
+      if (kneadFx.active()) kneadFx.draw(gHires, {
+        circles: [
+          { which: 'level', x: LV.cx, y: gemY, r: LV.r + 4, angles: [-2.2, -1.32] },
+          { which: 'web', x: WX, y: gemY, r: WEB_R, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
+        ],
+        label: combat.knead ? { x: TX, y: gaugeY - 28, turns: combat.knead.turns } : null
+      });
     });
     densityFeed.draw(gHires);
   };
   if (!levelOnTop) drawDensityAndLevel();
-  if (!titleActive && !exploration.base) withHudScale(gHires, hudK, 16, gaugeY, () => drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY: gaugeY + 160, font: B.ui.fontFamily, bound: Boolean(combat.bound) }));
+  if (!titleActive && !exploration.base) drawDensityDanger(gHires, { width: B.render.logicalWidth, height: B.render.logicalHeight, density: combat.expDensity(), time: clock.time, B, gaugeX: 16, gaugeY, font: B.ui.fontFamily, bound: Boolean(combat.bound) });
   choiceWaitFrame(clock.realDtSec);
   const choiceUp = enemyChoiceView.active() || Boolean(choiceWait);   // 選択肢の画面（とその待ち）：ほかの演出は、止めておく
   statSqueeze.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
-  if (!titleActive && !exploration.base && save.currentRun?.hero) {   // 攻撃力・部位の耐性（2026-12-12）。2026-12-15：拠点では出さない（冒険の中だけの値。名札と重なっていた）：濃さの管の下。搾り取りの演出は、ここからゲージを取り出す
-    const sy = gemY + LV.r + 16;   // レベルの宝石の下
-    const slots = withHudScale(gHires, hudK, 16, gaugeY, () => drawHeroStats(gHires, {
-      x: 16, y: sy, atk: attackPower(save, B) * combat.eco.attackMul() * statSqueeze.heldAtkFactor(), atkMul: Math.min(1, combat.eco.attackMul() * statSqueeze.heldAtkFactor()), time: clock.time, resistOf: (a) => statSqueeze.heldValue(`resist.${a}`) ?? combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
+  statsVis = Math.max(0, Math.min(1, statsVis + (statSqueeze.active() ? 4 : -1.5) * clock.realDtSec));
+  if (!titleActive && !exploration.base && save.currentRun?.hero && statsVis > 0.01) {   // 2026-12-15：ふだんはステータスへ移した。搾り取られているあいだだけ、ここから取り出して見せる。攻撃力・部位の耐性（2026-12-12）。拠点では出さない
+    // 2026-12-15（2）：画面の右（地図・右上の知らせの下）。拡大は、右上のかどが中心
+    const RX = B.render.logicalWidth - 16;
+    const RY = 300;
+    gHires.save();
+    gHires.globalAlpha = statsVis;
+    const slots = withHudScale(gHires, hudK, RX, RY, () => drawHeroStats(gHires, {
+      x: RX - HERO_STATS_W, y: RY, atk: attackPower(save, B) * combat.eco.attackMul() * statSqueeze.heldAtkFactor(), atkMul: Math.min(1, combat.eco.attackMul() * statSqueeze.heldAtkFactor()), time: clock.time, resistOf: (a) => statSqueeze.heldValue(`resist.${a}`) ?? combat.eco.resistanceOf(a), font: B.ui.fontFamily, out: statSqueeze.outKeys()
     }));
-    const tx = (x) => 16 + (x - 16) * hudK;
-    const ty = (y) => gaugeY + (y - gaugeY) * hudK;
+    const tx = (x) => RX + (x - RX) * hudK;
+    const ty = (y) => RY + (y - RY) * hudK;
     const scr = {
       atk: { x: tx(slots.atk.x), y: ty(slots.atk.y), w: slots.atk.w * hudK, h: slots.atk.h * hudK },
       resist: Object.fromEntries(Object.entries(slots.resist).map(([a, s]) => [a, { cx: tx(s.cx), top: ty(s.top), w: s.w * hudK, h: s.h * hudK }]))
     };
+    gHires.restore();
     statSqueeze.draw(gHires, scr);
   }
   if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
@@ -2848,10 +2900,9 @@ function render() {
   mouseHud.update({
     visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
     base: Boolean(exploration.base),
-    weapon: combat.hs.weapon,
     onStairs: exploration.onStairs,
     stairsVerb: stairsVerb(save.currentRun?.stageId),
-    paused: clock.paused,
+    paused: clock.reasons.has('esc'),   // Esc の一時停止だけ（ステータスを開いて止まっているあいだは出さない）
     bound: Boolean(combat.bound)
   });
 }
@@ -3223,7 +3274,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, statSqueeze, heroWebHud, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

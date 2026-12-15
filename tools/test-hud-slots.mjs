@@ -1,4 +1,4 @@
-// 左上の HUD の枠（ui/hudSlots.js）：画面なしで描いて、スキル・アイテム・レリック・「+N」の枠と説明が、エラーなく出るか
+// 左上の HUD の枠（ui/hudSlots.js）：画面なしで描いて、スキル・レリック・「+N」の枠と説明が、エラーなく出るか
 import assert from 'node:assert/strict';
 const { B } = await import(`../src/data/balance.js`);
 const { createDefaultSave } = await import(`../src/data/saveSchema.js`);
@@ -28,6 +28,7 @@ for (let y = 74; y < hud.bottom; y += 8) for (let x = 16; x < 300; x += 8) {
   hud.drawTooltip(g);
   kinds.add(s.kind);
 }
-for (const k of ['skill', 'item', 'relic', 'relicMore']) assert.ok(kinds.has(k), k + ' の枠がある');
+for (const k of ['skill', 'relic', 'relicMore']) assert.ok(kinds.has(k), k + ' の枠がある');
+assert.ok(!kinds.has('item'), 'アイテムは左上に出さない（2026-12-15：ステータスのアイテムのタブへ）');
 assert.ok(hud.bottom > 74, '枠のいちばん下');
 console.log('hud slots: ok');

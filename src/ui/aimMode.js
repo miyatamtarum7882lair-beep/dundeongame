@@ -307,15 +307,13 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     g.restore();
   }
 
-  /** 攻撃準備の名札の 2 行目（2026-12-13：ふだんの画面から移した）：予想ダメージ（ふつうの攻撃）・あと何発・さわり率（拳） */
+  /** 攻撃準備の名札の 2 行目（2026-12-13：ふだんの画面から移した）：予想ダメージ（ふつうの攻撃）・あと何発（2026-12-15：さわり率は出さない） */
   function chipInfo(u) {
     const parts = [];
     const pv = st.skillId ? null : combat.damagePreview?.(u);
     if (pv) parts.push(`⚔ ${pv.min}〜${pv.max}${pv.kill ? ' 撃破' : ''}`);
     const hits = combat.hitsToKill?.(u);
     if (hits > 0 && !pv?.kill) parts.push(`あと${hits}発`);
-    const touch = combat.touchRateFor?.(u);
-    if (touch != null) parts.push(`♡ さわり${Math.round(touch * 100)}%`);
     return parts.join('・');
   }
 

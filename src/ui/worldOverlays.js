@@ -4,7 +4,6 @@
 //   どれもワールド座標で、battleFx のカメラに合わせて描く
 import { FLOOR_TRAPS } from '../data/floorTraps.js';
 import { viewZoom } from './viewZoom.js';
-import { HERO_BADGES } from '../data/stage1Rework.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 
 /** #rrggbb に透明度を付けた rgba（部位の祭壇。2026-12-03） */
@@ -1985,8 +1984,8 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     if (isTitle() || !exploration.map || exploration.base) return;
     const run = save.currentRun;
     const meters = run.girlMeters ?? {};
-    const here = new Set(exploration.units.filter((u) => u.kind === 'enemy' && u.hp > 0).map((u) => u.speciesId));
-    const list = HERO_BADGES.filter((b) => here.has(b.species) && (b.show ? b.show(run) : (meters[b.key] ?? 0) > 0));
+    // 2026-12-15：女の子の内部値（安心・カモ度・とろけ など）の札は出さない。宣言・付けられ物・封印だけ
+    const list = [];
     // 果てる宣言（メイドさん など）：あと何回か・抗った回数を、いちばん上に
     const d = combat.declare;
     if (d) list.unshift({ label: '宣言', color: d.color ?? '#9fe3ff', count: true, declare: d, max: () => d.max });

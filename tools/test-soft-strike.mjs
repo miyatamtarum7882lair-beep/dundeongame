@@ -154,4 +154,13 @@ for (let i = 1; i < flat.length; i++) assert.equal(flat[i].dy, flat[i - 1].dy + 
   v.update(0.1);
   assert.equal(v.streams.length, 0, '絵が消えたら、流れも消える');
 }
+{
+  // 続けて吸われても（耳舐めの魔法：0.5 秒ごとに我慢が減る）、絵は出しっぱなしにならない（2026-12-15）
+  const v = new CharmStrikeView({ loadPortrait: async () => null, getPoints: () => [], charmCfg: {} });
+  v.active = { id: 1, canvas: {}, t: 0, total: 2, baseTotal: 2, focusScr: { x: 600, y: 300 }, gulps: [] };
+  let alive = 0;
+  for (let i = 0; i < 40 && v.active; i++) { v.siphon('mp', 0.3, { x: 10, y: 10 }); v.update(0.5); alive += 0.5; }
+  assert.equal(v.active, null, '20 秒吸われ続けても、絵は消える');
+  assert.ok(alive <= 4.5, `絵が残ったのは ${alive} 秒`);
+}
 console.log('soft-strike: ok');

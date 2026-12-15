@@ -1,5 +1,5 @@
 // File: src/ui/hudSlots.js
-// 左上の HUD の枠：スキル（武器技 2・汎用 2）・アイテム・レリック。押すとすぐ使う。カーソルを合わせると説明（2026-11-27 に main.js から切り出した）
+// 左上の HUD の枠：スキル（武器技 2・汎用 2）・レリック（2026-12-15：アイテムはステータスへ）。押すとすぐ使う。カーソルを合わせると説明（2026-11-27 に main.js から切り出した）
 //   レリックは同じ物をまとめて ×n、8 つで折り返し、16 種類を超えたら最後の枠を「+N」に
 //   bottom：枠のいちばん下（堕ち度・濃さのゲージは、これより下に描く）
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
@@ -22,7 +22,7 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
   const slots = [];
   let bottom = 0;
 
-  const SLOT = { size: 28, gap: 6, x: 16, y: 74 };
+  const SLOT = { size: 28, gap: 6, x: 16, y: 54 };   // 2026-12-15：HP・我慢を上に詰めた分、上へ
   /** 必殺の枠（2026-12-13）：枠の中が下から満ちていく。満タンで光って脈打ち、角に「T」 */
   function drawFinSlot(g, x, y, o) {
     const size = SLOT.size;
@@ -223,17 +223,10 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       slots.push({ kind: 'breath', x, y: SLOT.y, w: size, h: size });
       drawSlot(g, x, SLOT.y, { icon: '〜', color, ready: !wait && !sealed && !used, glow: true, wait, cooldown: combat.breathCooldown(), corner: 'N', hover: hov?.kind === 'breath', sealed: sealed || (used ? 1 : 0) });
     }
-    // アイテム（持っている消耗品）
+    // アイテムは、ステータスの「アイテム」のタブへ移した（2026-12-15。押す・数字キーで、すぐ使う）
     const iy = ids.length || finOn || combat.breathKnown?.() ? SLOT.y + size + 6 : SLOT.y;
-    const items = ITEM_IDS.filter((id) => !ITEMS[id].passive && (save.persistent.consumables?.[id] ?? 0) > 0);
-    items.forEach((id, i) => {
-      const x = SLOT.x + i * (size + gap);
-      slots.push({ kind: 'item', id, x, y: iy, w: size, h: size });
-      const n = save.persistent.consumables[id];
-      drawSlot(g, x, iy, { icon: ITEMS[id].icon ?? '◇', color: '#ffb3d9', ready: combat.eco.canUseItem(id), glow: false, wait: 0, corner: `×${n}`, hover: hov?.kind === 'item' && hov.id === id, sealed: combat.heroSealed?.({ items: true }) ?? 0 });
-    });
     // レリック（カーソルを合わせると、効き目と呪いの代償。クリックでステータス画面）。同じ物はまとめて ×n、8 つで折り返す
-    let ry = items.length ? iy + size + 6 : iy;
+    let ry = iy;
     // 付けられ物（デメリット装備。2026-12-02）：レリックとは別の段に、赤い鎖の枠で。角に「あと何階で外れるか」
     const gears = (save.currentRun.relics ?? []).filter((r) => r.forced && FORCED_GEAR[r.id]);
     if (gears.length) {

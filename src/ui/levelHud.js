@@ -38,14 +38,16 @@ export class LevelHud {
     this.feedGain = 0;
   }
 
-  /** 描く場所。side：EXP の札・数字を右に出す（濃さの管の下に置くとき） */
-  place(x, y, r, side = true) {
-    this.pos = { x, y, r, side };
+  /** 描く場所。side：EXP の札・数字を右に出す（濃さの管の下に置くとき）。mouthA：口の向き（2026-12-15：斜め上の口から、濃さの管へ） */
+  place(x, y, r, side = true, mouthA = -Math.PI / 2) {
+    this.pos = { x, y, r, side, mouthA };
   }
 
-  /** 上の口（濃さの管へつながる所） */
+  /** 口（濃さの管へつながる所） */
   mouth() {
-    return { x: this.pos.x, y: this.pos.y - this.pos.r - 8 };
+    const P = this.pos;
+    const a = P.mouthA ?? -Math.PI / 2;
+    return { x: P.x + Math.cos(a) * (P.r + 8), y: P.y + Math.sin(a) * (P.r + 8) };
   }
 
   /** 濃さが増えた：宝石の経験値が、上の口から管へ吸い上げられる */
@@ -55,7 +57,8 @@ export class LevelHud {
     this.pumpT = 0;
     this.feedGain = Math.min(1, 0.35 + gain / 12);
     const n = Math.min(10, 3 + Math.floor(gain / 3)) * (this.reduced ? 0.5 : 1);
-    for (let i = 0; i < n; i++) this.feeds.push({ a: -Math.PI / 2 + rand(-2.4, 2.4), t: -rand(0, 0.18), life: rand(0.32, 0.45), s: rand(2.5, 4.5) });
+    const ma = this.pos.mouthA ?? -Math.PI / 2;
+    for (let i = 0; i < n; i++) this.feeds.push({ a: ma + rand(-2.4, 2.4), t: -rand(0, 0.18), life: rand(0.32, 0.45), s: rand(2.5, 4.5) });
     if (this.feeds.length > 40) this.feeds.splice(0, this.feeds.length - 40);
   }
 
@@ -183,12 +186,13 @@ export class LevelHud {
     const sc = 1 - 0.09 * pump * this.feedGain + kick;
     if (sc !== 1) { g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); }
     // 外側の光輪（吸われた直後は強く光る）
-    const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.75);
+    const hr = !side && r > 40 ? r + 28 : r * 1.75;   // 大きく置くときは、光輪を控えめに
+    const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, hr);
     halo.addColorStop(0, `rgba(255, 79, 163, ${0.25 + 0.1 * breath + 0.45 * this.flash + 0.3 * this.feedGlow})`);
     halo.addColorStop(1, 'rgba(255, 79, 163, 0)');
     g.fillStyle = halo;
     g.beginPath();
-    g.arc(cx, cy, r * 1.75, 0, Math.PI * 2);
+    g.arc(cx, cy, hr, 0, Math.PI * 2);
     g.fill();
 
     // 本体の円盤（濃い紅の宝石）
@@ -252,10 +256,12 @@ export class LevelHud {
       }
       g.restore();
     }
-    // 上の口：金の留め具（濃さの管への首が、ここにつながる）
+    // 口：金の留め具（濃さの管への首が、ここにつながる）。口の向きに回す
     {
+      const ma = P.mouthA ?? -Math.PI / 2;
       const my = cy - r - 8;
       g.save();
+      if (ma !== -Math.PI / 2) { g.translate(cx, cy); g.rotate(ma + Math.PI / 2); g.translate(-cx, -cy); }
       g.fillStyle = '#e8b85a';
       g.strokeStyle = '#7a4a10';
       g.lineWidth = 1;
@@ -331,8 +337,9 @@ export class LevelHud {
 
     // 濃さへ吸い上げられるハート：ふちから、上の口へ（2026-12-12）
     if (this.feeds.length) {
-      const mx = cx;
-      const my = cy - r - 8;
+      const ma = P.mouthA ?? -Math.PI / 2;
+      const mx = cx + Math.cos(ma) * (r + 8);
+      const my = cy + Math.sin(ma) * (r + 8);
       for (const p of this.feeds) {
         if (p.t < 0) continue;
         const k = easeOut(Math.min(1, p.t / p.life));
@@ -354,20 +361,22 @@ export class LevelHud {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.font = `bold 11px ${fontFamily}`;
+    const big = !side && r > 40;   // 2026-12-15：勇者のウェブと同じ大きさで置くとき
+    g.font = `bold ${big ? Math.round(r * 0.22) : 11}px ${fontFamily}`;
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30, 0, 20, 0.9)';
     g.fillStyle = '#ffd6ec';
-    const ly0 = side ? cy - r * 0.42 : cy - 15;
+    const ly0 = side || big ? cy - r * 0.42 : cy - 15;
     g.strokeText('Lv', cx, ly0);
     g.fillText('Lv', cx, ly0);
     g.save();
     g.translate(cx, cy + (side ? 4 : 4));
     g.scale(pop, pop);
     const num = String(hero.level);
-    const nsz = side ? Math.min(22, Math.floor((r * 1.7) / Math.max(1, num.length * 0.62))) : 27;
+    const nsz = side ? Math.min(22, Math.floor((r * 1.7) / Math.max(1, num.length * 0.62)))
+      : big ? Math.min(Math.round(r * 0.7), Math.floor((r * 1.6) / Math.max(1, num.length * 0.62))) : 27;
     g.font = `900 ${nsz}px ${fontFamily}`;
-    const numGrad = g.createLinearGradient(0, -14, 0, 14);
+    const numGrad = g.createLinearGradient(0, -nsz / 2, 0, nsz / 2);
     const hurt = this.down ? 1 - this.down.age / this.cfg.downSec : 0;
     numGrad.addColorStop(0, hurt > 0 ? '#ffd0e6' : '#fffaf0');
     numGrad.addColorStop(1, hurt > 0 ? '#ff2d86' : '#ffc6e2');
@@ -379,11 +388,16 @@ export class LevelHud {
     g.restore();
 
     // EXP の札
-    const label = `${hero.exp} / ${need}`;
+    const label = big ? `EXP  ${hero.exp} / ${need}` : `${hero.exp} / ${need}`;   // 大きく置くとき：EXP の字は札の中に
     g.font = `bold 12px ${fontFamily}`;
-    const w = Math.max(84, g.measureText(label).width + 22);
+    let w = Math.max(84, g.measureText(label).width + 22);
+    if (big && w > 2 * r + 34) {   // 桁が多いときは、字を小さくして、となりのウェブの札にかからない幅に（2026-12-15）
+      const fs = Math.max(8, Math.floor((12 * (2 * r + 12)) / (w - 22)));
+      g.font = `bold ${fs}px ${fontFamily}`;
+      w = Math.max(84, g.measureText(label).width + 22);
+    }
     const ly = side ? cy + r - 2 : cy + r + 18;
-    const lx = side ? cx + r + 14 + w / 2 : cx;   // 横に置くときは、宝石の右下
+    const lx = side ? cx + r + 14 + w / 2 : big ? Math.max(cx, 16 + w / 2) : cx;   // 横に置くときは、宝石の右下。大きく置くときは、画面の左はしからはみ出さない
     g.fillStyle = 'rgba(28, 6, 21, 0.88)';
     g.beginPath();
     g.roundRect(lx - w / 2, ly - 9, w, 18, 9);
@@ -396,7 +410,7 @@ export class LevelHud {
     g.font = `bold 9px ${fontFamily}`;
     g.fillStyle = '#ff9fcf';
     if (side) g.fillText('EXP', lx, ly - 15);
-    else g.fillText('EXP', cx - w / 2 - 14, ly + 1);
+    else if (!big) g.fillText('EXP', cx - w / 2 - 14, ly + 1);
 
     // 吸い出されていくハート
     if (this.particles.length) {
@@ -420,8 +434,9 @@ export class LevelHud {
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40, 0, 25, 0.95)';
       g.fillStyle = '#b77cff';   // 吸われた経験値は紫
-      const tx = cx + r + 14 + t.dx;
-      const ty = side ? cy - r * 0.6 - easeOut(k) * 12 : cy - 6 + easeOut(k) * 26;   // 横に置くとき：宝石の右上へ、ふわっと上がる
+      if (big) g.textAlign = 'center';
+      const tx = big ? cx + t.dx * 0.4 : cx + r + 14 + t.dx;
+      const ty = side ? cy - r * 0.6 - easeOut(k) * 12 : big ? cy + r + 40 + easeOut(k) * 16 : cy - 6 + easeOut(k) * 26;   // 横に置くとき：宝石の右上へ、ふわっと上がる
       g.strokeText(t.text, tx, ty);
       g.fillText(t.text, tx, ty);
       g.restore();
@@ -432,6 +447,7 @@ export class LevelHud {
       const stamp = this.down.age < 0.12 ? 1.8 - (this.down.age / 0.12) * 0.8 : 1;
       g.save();
       if (side) { g.translate(cx + r + 12, cy + 2); g.textAlign = 'left'; }   // 宝石の右に、左寄せで（宝石の数字・濃さの管に重ならないように）
+      else if (big) g.translate(cx, cy - r - 30);   // 大きく置くとき：宝石の上（濃さの管の左）
       else g.translate(cx, cy + r + 44);
       g.scale(stamp, stamp);
       g.rotate(-0.08);

@@ -1,0 +1,264 @@
+// File: src/ui/kneadFx.js
+// もみほぐし（2026-12-15。battle/combatKnead.js）の見た目：左下のレベルの宝石と勇者のウェブを、上から両手でもみもみする。
+//   ・指が、ふちから円の中へ沈みこむ（押すたびに、指先が桃色ににじむ）。左右の手は、少しずらして交互に
+//   ・押されると、円がむにゅっとつぶれる（squash。main.js がレベルの宝石とウェブの窓に掛ける）
+//   ・押しきるたびに、小さなハートがしぼり出され、宝石・ウェブから濃さの管へ、雫が送られる（onPress）
+//   ・管の上に「ほぐされ中 ×N（あと M）」の札
+//   画像（public/assets/fx/knead_hand.png：指を下に向けた右手。左手は鏡写し）があれば、それで描く。無ければコードの手
+//   点滅・画面の揺れはしない（ゆっくりした、規則正しい揉み）
+import { fxImg, drawFxBox } from './fxImages.js';
+
+const SKIN_HI = '#fff3ec';
+const SKIN = '#ffdccd';
+const SKIN_MID = '#f8c3b4';
+const LACE = '#ffe3f0';
+const NAIL = '#ff6fa8';
+const RATE = 5.2;        // 揉む速さ（ラジアン／秒）
+
+export class KneadFx {
+  /** @param {{ onPress?: (which: 'level'|'web') => void, font?: string }} o */
+  constructor({ onPress = () => {}, font = 'sans-serif' } = {}) {
+    this.onPress = onPress;
+    this.font = font;
+    this.k = 0;          // 出ている度合い 0〜1
+    this.t = 0;
+    this.kick = 0;       // かかった瞬間の、強いひと揉み
+    this.color = '#ff8fc8';
+    this.stacks = 1;
+    this.hearts = [];    // しぼり出されたハート { x, y, vx, vy, t, life, s }
+    this.words = [];     // 「もみっ♡」{ which, side, t, text }
+    this.peak = {};      // 押しきりを数える（hand ごと）
+  }
+
+  active() {
+    return this.k > 0.01;
+  }
+
+  /** もみほぐされた（重ねるたびにも） */
+  start({ stacks = 1, color = null } = {}) {
+    this.stacks = stacks;
+    if (color) this.color = color;
+    this.kick = 1;
+  }
+
+  /** ターンの終わりの、ひと揉み */
+  tick() {
+    this.kick = Math.max(this.kick, 0.6);
+  }
+
+  update(dt, on) {
+    this.k = Math.max(0, Math.min(1, this.k + (on ? 2.5 : -1.6) * dt));
+    if (!this.active()) { this.hearts = []; this.words = []; return; }
+    this.t += dt * (1 + 0.25 * (this.stacks - 1) + 0.5 * this.kick);
+    this.kick = Math.max(0, this.kick - dt * 0.7);
+    for (const h of this.hearts) { h.t += dt; h.x += h.vx * dt; h.y += h.vy * dt; h.vy += 30 * dt; }
+    this.hearts = this.hearts.filter((h) => h.t < h.life);
+    for (const w of this.words) w.t += dt;
+    this.words = this.words.filter((w) => w.t < 1.1);
+  }
+
+  /** 手の押しこみ 0〜1（which：level / web、i：0 = 左の手・1 = 右の手） */
+  press(which, i) {
+    const ph = (which === 'web' ? 1.3 : 0) + i * Math.PI * 0.85;
+    const s = 0.5 + 0.5 * Math.sin(this.t * RATE + ph);
+    return Math.min(1, s * s * (3 - 2 * s) * (0.75 + 0.25 * this.kick + 0.1 * (this.stacks - 1)));
+  }
+
+  /** 円のつぶれ（上から押されて、横へむにゅっ） */
+  squash(which) {
+    if (!this.active()) return { sx: 1, sy: 1 };
+    const p = (this.press(which, 0) + this.press(which, 1)) / 2 * this.k;
+    return { sx: 1 + 0.05 * p, sy: 1 - 0.065 * p };
+  }
+
+  /**
+   * @param {CanvasRenderingContext2D} g
+   * @param {{ circles: { which: 'level'|'web', x: number, y: number, r: number, angles: number[] }[], label?: { x: number, y: number, turns: number } }} o
+   */
+  draw(g, { circles, label = null }) {
+    if (!this.active()) return;
+    g.save();
+    g.globalAlpha *= this.k;
+    for (const c of circles) {
+      // 押されているところの、桃色のにじみ（円の上半分）
+      const pAvg = (this.press(c.which, 0) + this.press(c.which, 1)) / 2;
+      const gl = g.createRadialGradient(c.x, c.y - c.r * 0.35, c.r * 0.1, c.x, c.y - c.r * 0.2, c.r * 1.05);
+      gl.addColorStop(0, `rgba(255, 120, 185, ${0.1 + 0.22 * pAvg})`);
+      gl.addColorStop(1, 'rgba(255, 120, 185, 0)');
+      g.fillStyle = gl;
+      g.beginPath();
+      g.arc(c.x, c.y, c.r * 1.05, 0, Math.PI * 2);
+      g.fill();
+      c.angles.forEach((a, i) => {
+        const p = this.press(c.which, i);
+        // 押しきった：ハートがしぼり出され、管へ雫が送られる
+        const key = `${c.which}${i}`;
+        if (p > 0.93 && !this.peak[key]) {
+          this.peak[key] = true;
+          const tip = { x: c.x + Math.cos(a) * c.r * 0.55, y: c.y + Math.sin(a) * c.r * 0.55 };
+          for (let n = 0; n < 2 + this.stacks; n++) this.hearts.push({ x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 40, t: 0, life: 0.9 + Math.random() * 0.4, s: 3 + Math.random() * 3 });
+          if (Math.random() < 0.45) this.words.push({ x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, text: Math.random() < 0.5 ? 'もみっ♡' : 'むにゅ♡' });
+          if (i === 0) this.onPress(c.which);
+        } else if (p < 0.6) this.peak[key] = false;
+        this.drawHand(g, c, a, p, i === 0 ? -1 : 1);
+      });
+    }
+    // しぼり出されたハート
+    for (const h of this.hearts) {
+      g.save();
+      g.globalAlpha *= Math.max(0, 1 - h.t / h.life);
+      g.fillStyle = h.t < 0.25 ? '#fff0f7' : this.color;
+      heart(g, h.x, h.y, h.s);
+      g.restore();
+    }
+    // 「もみっ♡」
+    g.font = `900 13px ${this.font}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    for (const w of this.words) {
+      g.save();
+      g.globalAlpha *= Math.max(0, Math.min(1, (1.1 - w.t) / 0.4));
+      const y = w.y - w.t * 14;
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
+      g.strokeText(w.text, w.x, y);
+      g.fillStyle = '#ffd6ec';
+      g.fillText(w.text, w.x, y);
+      g.restore();
+    }
+    // 札：ほぐされ中 ×N（あと M）
+    if (label) {
+      const text = `ほぐされ中${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
+      g.font = `bold 11px ${this.font}`;
+      const w = g.measureText(text).width + 16;
+      g.fillStyle = 'rgba(40, 8, 30, 0.88)';
+      g.beginPath();
+      g.roundRect(label.x - w / 2, label.y - 9, w, 18, 9);
+      g.fill();
+      g.strokeStyle = this.color;
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.fillStyle = '#ffe4f2';
+      g.fillText(text, label.x, label.y + 1);
+    }
+    g.restore();
+  }
+
+  /** 手：ふちの点（角度 a）から、指を円の中へ。side：-1 = 左手・1 = 右手 */
+  drawHand(g, c, a, p, side) {
+    const s = c.r / 42;
+    const rim = { x: c.x + Math.cos(a) * c.r, y: c.y + Math.sin(a) * c.r };
+    g.save();
+    g.translate(rim.x, rim.y);
+    g.rotate(a + Math.PI / 2);   // 手の +y が、円の中心を向く
+    const im = fxImg('knead_hand');
+    if (im) {
+      g.scale(side < 0 ? -1 : 1, 1 - 0.12 * p);   // 画像は右手。左手は鏡写し
+      drawFxBox(g, im, 0, 6 * s + 8 * s * p, 50 * s, 0.5, 0.78);
+      g.restore();
+      return;
+    }
+    g.scale(side < 0 ? -1 : 1, 1);
+    const dig = 6 * s * p;        // 指が沈む
+    // 手首と、袖口のフリル（円の外）
+    g.fillStyle = SKIN_MID;
+    g.beginPath();
+    g.roundRect(-9 * s, -40 * s + dig * 0.4, 18 * s, 18 * s, 6 * s);
+    g.fill();
+    g.fillStyle = LACE;
+    for (let i = 0; i < 5; i++) {
+      g.beginPath();
+      g.arc(-10 * s + i * 5 * s, -30 * s + dig * 0.4, 3.2 * s, 0, Math.PI * 2);
+      g.fill();
+    }
+    // 手の甲
+    const py = -14 * s + dig * 0.6;
+    const gr = g.createLinearGradient(0, py - 12 * s, 0, py + 12 * s);
+    gr.addColorStop(0, SKIN_MID);
+    gr.addColorStop(0.5, SKIN);
+    gr.addColorStop(1, SKIN_HI);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.ellipse(0, py, 15 * s * (1 + 0.06 * p), 12 * s * (1 - 0.06 * p), 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(200, 110, 110, 0.45)';
+    g.lineWidth = 1;
+    g.stroke();
+    // 親指（外側から、ふちに沿って）
+    g.save();
+    g.translate(12 * s, py + 4 * s);
+    g.rotate(0.9 - 0.25 * p);
+    g.fillStyle = SKIN;
+    g.beginPath();
+    g.roundRect(0, -4 * s, 15 * s, 8 * s, 4 * s);
+    g.fill();
+    g.stroke();
+    g.fillStyle = NAIL;
+    g.beginPath();
+    g.ellipse(12.5 * s, 0, 2.4 * s, 2.8 * s, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    // 4 本の指：円の中へ沈みこみ、押すほど曲がって、指先がつぶれる
+    for (let i = 0; i < 4; i++) {
+      const fx = (-10.5 + i * 7) * s;
+      const len = (25 - Math.abs(i - 1.4) * 2.6) * s;   // 中指がいちばん長い
+      const curl = 0.35 * p * (i % 2 ? 1 : 0.8);
+      const fy0 = py + 6 * s;
+      g.save();
+      g.translate(fx, fy0);
+      g.rotate((i - 1.5) * 0.08);
+      const fg = g.createLinearGradient(-4 * s, 0, 4 * s, 0);
+      fg.addColorStop(0, SKIN_MID);
+      fg.addColorStop(0.5, SKIN_HI);
+      fg.addColorStop(1, SKIN);
+      g.fillStyle = fg;
+      // 根もと側
+      const l1 = len * 0.55;
+      g.beginPath();
+      g.roundRect(-3.6 * s, 0, 7.2 * s, l1 + 2 * s, 3.6 * s);
+      g.fill();
+      g.strokeStyle = 'rgba(200, 110, 110, 0.4)';
+      g.lineWidth = 0.8;
+      g.stroke();
+      // 先の側：押すほど曲がる
+      g.translate(0, l1);
+      g.rotate(curl);
+      const l2 = len * 0.45 * (1 - 0.15 * p);
+      g.fillStyle = fg;
+      g.beginPath();
+      g.roundRect(-3.4 * s, 0, 6.8 * s, l2, 3.4 * s);
+      g.fill();
+      g.stroke();
+      // 指先のにじみ（沈んだところが桃色に）
+      if (p > 0.2) {
+        const tg = g.createRadialGradient(0, l2, 0.5, 0, l2, 7 * s);
+        tg.addColorStop(0, `rgba(255, 90, 160, ${0.45 * p})`);
+        tg.addColorStop(1, 'rgba(255, 90, 160, 0)');
+        g.fillStyle = tg;
+        g.beginPath();
+        g.arc(0, l2, 7 * s, 0, Math.PI * 2);
+        g.fill();
+      }
+      // ネイル
+      g.fillStyle = NAIL;
+      g.beginPath();
+      g.ellipse(0, l2 - 2.6 * s, 2.5 * s, 2.7 * s, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      g.beginPath();
+      g.arc(-0.8 * s, l2 - 3.4 * s, 0.8 * s, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+  }
+}
+
+function heart(g, x, y, s) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.35);
+  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
+  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
+  g.fill();
+}

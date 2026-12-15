@@ -3,7 +3,6 @@
 import { stageOf, stairsVerb } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
-import { fistTouchRange } from '../battle/heroBonus.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { heroTitle, hasMark, heroRelations } from '../battle/defeatMarks.js';
@@ -22,33 +21,16 @@ function bar(g, x, y, w, h, ratio, color) {
 }
 
 // 左上の武器のボタン（押すと、向いている方向へ攻撃。Q と同じ）
-export const WEAPON_BUTTON = { x: 232, y: 42, w: 34, h: 34 };
-
-/** 拳のとき：武器の横に「さわり率」（技能・武器・装飾品を合わせた、いまの基本の値。敵ごとの値は頭上に出る） */
-function drawTouchRate(g, exp, B) {
-  const range = fistTouchRange(exp.save, B);
-  if (range == null) return;
-  const r = range.max;
-  g.save();
-  g.font = `bold 12px ${B.ui.fontFamily}`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  const t = `さわり ${Math.round(range.min * 100)}〜${Math.round(range.max * 100)}%`;   // 部位ごと（敵ごとの値は頭上）   // 武器アイコンの真下（レベルの丸に隠れないように）
-  g.lineWidth = 3;
-  g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-  g.strokeText(t, 249, 90);
-  g.fillStyle = r >= 0.12 ? '#ff4f9a' : '#ffb3d9';
-  g.fillText(t, 249, 90);
-  g.restore();
-}
+// 2026-12-15：階の名前を右上へ移したので、左上の HP・我慢・武器は、いちばん上に詰める
+export const WEAPON_BUTTON = { x: 232, y: 14, w: 34, h: 34 };
 
 function drawWeaponIcon(g, hero, font) {
   const stolen = hero.stolenBy != null || Boolean(hero.weaponLost) || Boolean(hero.weaponDropped);   // 奪われている・盗まれた：素手
   const id = WEAPON_INFO[hero.weapon] ? hero.weapon : 'sword';
   const info = stolen ? { glyph: '素', color: '#ffcf6b' } : WEAPON_INFO[id];
   const plus = stolen ? 0 : hero.weaponPlus ?? 0;
-  const x = 232;
-  const y = 42;
+  const x = WEAPON_BUTTON.x;
+  const y = WEAPON_BUTTON.y;
   g.save();
   g.fillStyle = 'rgba(24, 18, 28, 0.88)';
   g.strokeStyle = plus > 0 ? '#ffd36b' : 'rgba(255, 224, 166, 0.9)';
@@ -92,20 +74,22 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
   g.textAlign = 'left';
 
   g.font = `bold 18px ${B.ui.fontFamily}`;
-  // 拠点マップ：見出しと、雪辱ポイント・冒険の回数
+  // 拠点マップ：見出しと、雪辱ポイント（2026-12-15：冒険の回数は出さない）
   if (exp.base) {
     const p = exp.save.persistent;
     g.fillStyle = '#ffd6ec';
-    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（野営地）', 16, 14);
-    bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
-    bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
+    g.textAlign = 'right';   // 2026-12-15：場所の名前は右上（地図の上）
+    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（野営地）', lw - 16, 12);
+    g.textAlign = 'left';
+    bar(g, 16, 16, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
+    bar(g, 16, 32, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#ffffff';
-    text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
-    text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 58);
+    text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 14);
+    text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 30);
     g.font = `bold 14px ${B.ui.fontFamily}`;
     g.fillStyle = '#9fe3ff';
-    text(g, `雪辱ポイント ${p.rp ?? 0}　冒険 ${p.runCount ?? 0} 回`, 16, 80);
+    text(g, `雪辱ポイント ${p.rp ?? 0}`, 16, 52);
     drawWeaponIcon(g, hero, B.ui.fontFamily);
     g.restore();
     return;
@@ -118,7 +102,10 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
   const cl = brothel ? castleLevelOf(run, run.floor) : null;
   const title = brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
-  text(g, title, 16, 14);
+  g.save();   // 2026-12-15：階の名前は右上（地図の上）。左上は、HP・我慢を上に詰める
+  g.textAlign = 'right';
+  text(g, title, lw - 16, 12);
+  g.restore();
   if (cl) drawCastleTower(g, B, cl, lw, lh);   // 塔の断面図（2026-12-05）
   // 負けの証の肩書き・関係（2026-11-27）：上のメニューボタンの右隣（階の名前の横・バーの下は、ほかの表示と重なる）
   const heroTi = heroTitle(exp.save.persistent);
@@ -147,10 +134,10 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.textAlign = 'right';
     g.font = `bold 15px ${B.ui.fontFamily}`;
     g.fillStyle = sl.left <= 10 ? '#ff4fa3' : '#c9a6ff';
-    text(g, `🫧 お腹のドレインスライム：大噴出まで あと ${sl.left} ターン`, lw - 16, 214);
+    text(g, `🫧 お腹のドレインスライム：大噴出まで あと ${sl.left} ターン`, lw - 16, 240);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
-    text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 234);
+    text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 260);
     g.restore();
   }
   // 呼び名（2026-12-01。魔性の力：battle/combatWebCore.js）
@@ -160,7 +147,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.textAlign = 'right';
     g.font = `bold 15px ${B.ui.fontFamily}`;
     g.fillStyle = '#ff8fc8';
-    text(g, `呼び名：「${nick.name}」（${nick.by}に付けられた）`, lw - 16, 258);
+    text(g, `呼び名：「${nick.name}」（${nick.by}に付けられた）`, lw - 16, 284);
     g.restore();
   }
   // 繁華街：夜まで（夜になるまで、出口は開かない）
@@ -177,24 +164,24 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     const head = ex === 'night' ? (left ? `☾ 夜まで あと ${left} ターン` : '☾ 夜：出口が開いた')
       : ex === 'key' ? (open ? '🔑 鍵で、出口が開いた' : '🔑 出口の鍵：鍵を持つ子を倒す')
         : '✦ 出口は灯っている（遠く）';
-    text(g, head, lw - 16, 160);
+    text(g, head, lw - 16, 186);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
     const sub = ex === 'night' ? (left ? '出口は、夜になると現れる' : '街の子たちは、夜のほうが元気')
       : left ? `夜まで あと ${left} ターン（夜は、街の子が元気）` : '夜：街の子たちは、夜のほうが元気';
-    text(g, sub, lw - 16, 180);
+    text(g, sub, lw - 16, 206);
     g.restore();
   }
 
-  bar(g, 16, 44, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
+  bar(g, 16, 16, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
   const limit = Boolean(exp.combat?.limitOn?.());   // 限界（2026-12-01）：我慢のゲージは「絶頂ゲージ」（脈打つ濃い桃色。0 で果てる）
-  bar(g, 16, 60, 200, 10, hero.mp / hero.maxMp, limit ? '#ff2d86' : '#6bb8ff');
+  bar(g, 16, 32, 200, 10, hero.mp / hero.maxMp, limit ? '#ff2d86' : '#6bb8ff');
   if (limit) {
     const pulse = 0.25 + 0.25 * Math.sin((performance?.now?.() ?? 0) / 180);
     g.save();
     g.strokeStyle = `rgba(255, 60, 160, ${(0.55 + pulse).toFixed(3)})`;
     g.lineWidth = 2;
-    g.strokeRect(15, 59, 202, 12);
+    g.strokeRect(15, 31, 202, 12);
     g.restore();
   }
   // 負けの証「媚薬漬け」：我慢のバーが、桃色ににじむ（ゆっくり脈打つ）
@@ -202,17 +189,16 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     const pulse = 0.35 + 0.15 * Math.sin((performance?.now?.() ?? 0) / 600);
     g.save();
     g.fillStyle = `rgba(255, 90, 180, ${pulse.toFixed(3)})`;
-    g.fillRect(16, 60, 200 * Math.max(0, Math.min(1, hero.mp / hero.maxMp)), 10);
+    g.fillRect(16, 32, 200 * Math.max(0, Math.min(1, hero.mp / hero.maxMp)), 10);
     g.restore();
   }
   g.font = `12px ${B.ui.fontFamily}`;
   g.fillStyle = '#ffffff';
-  text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 42);
-  text(g, (limit ? '絶頂ゲージ ' : '我慢 ') + hero.mp + '/' + hero.maxMp, 22, 58);
+  text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 14);
+  text(g, (limit ? '絶頂ゲージ ' : '我慢 ') + hero.mp + '/' + hero.maxMp, 22, 30);
 
   g.fillStyle = '#ffd36b';
   drawWeaponIcon(g, hero, B.ui.fontFamily);
-  drawTouchRate(g, exp, B);   // 拳：チャームポイントさわり率
   // 連続絶頂の残り：解放されてから chainTurns ターンのあいだ「♡ 連続絶頂まで あと N ターン」
   const sinceClimax = (exp.turnCount ?? 0) - (run.lastClimaxEndTurn ?? -Infinity);
   if (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns && !exp.base) {
@@ -224,9 +210,9 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     const t = `♡ 連続絶頂 ×${(run.climaxChain ?? 1) + 1} まで、あと ${left} ターン`;
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    g.strokeText(t, 16, 212 + shiftY);   // 堕ち度のハートの下
+    g.strokeText(t, 16, 192 + shiftY);   // 堕ち度のハートの下
     g.fillStyle = left <= 3 ? '#ff4fa3' : '#ffb3d9';
-    g.fillText(t, 16, 212 + shiftY);
+    g.fillText(t, 16, 192 + shiftY);
     g.restore();
   }
   // こぼれ連鎖の残り（2026-11-29）：「💧 こぼれ連鎖 ×N　×N+1 まで、あと M ターン」（こぼれるたびに、猶予が戻る）
@@ -236,7 +222,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     const since = ch ? (exp.turnCount ?? 0) - ch.turn : Infinity;
     if (K && ch && since <= K.chainTurns && !exp.base) {
       const left = K.chainTurns - since;
-      const y = (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns ? 230 : 212) + shiftY;
+      const y = (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns ? 210 : 192) + shiftY;
       const t = ch.n >= K.maxChain ? `♡ こぼれ連鎖 ×${ch.n}（いちばん上）……あと ${left} ターン` : `♡ こぼれ連鎖 ×${ch.n}　×${ch.n + 1} まで、あと ${left} ターン`;
       g.save();
       g.font = `bold 13px ${B.ui.fontFamily}`;

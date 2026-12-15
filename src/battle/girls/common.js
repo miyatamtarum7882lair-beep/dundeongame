@@ -9,6 +9,8 @@ export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.le
  * たまっていくもの（save.currentRun.girlMeters[key]）を動かす。動いた後の値を返す
  * @param {{ max: number, label?: string, color?: string, popupAt?: number }} o  popupAt 以上動いたら、主人公の横に小さく出す
  */
+const SHOW_METER_POPUPS = false;   // 2026-12-15：主人公の上に「安心 +10」などを出さない
+
 export function addMeter(c, key, n, { max, label = null, color = '#ff9fd0', popupAt = 5 } = {}) {
   if (n > 0 && c.p) {   // スキルウェブ：溜まりやすい（meterGain）
     const g = webMeterGain(c.p, key, c.B);
@@ -21,7 +23,7 @@ export function addMeter(c, key, n, { max, label = null, color = '#ff9fd0', popu
   if (after === before) return after;
   c.setMeter(key, after);
   const hero = c.exp?.hero;
-  if (label && hero && Math.abs(after - before) >= popupAt) {
+  if (SHOW_METER_POPUPS && label && hero && Math.abs(after - before) >= popupAt) {
     const hb = c.body(hero);
     const d = after - before;
     c.fx({ type: 'callout', x: hb.x + 46, y: c.head(hero).y - 18, text: `${label} ${d > 0 ? '+' : ''}${Math.round(d)}`, color: d > 0 ? color : '#9fe3ff', size: 14, life: 1.0, rise: 12 });

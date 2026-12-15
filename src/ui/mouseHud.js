@@ -1,19 +1,17 @@
 // File: src/ui/mouseHud.js
-// マウスだけで遊ぶための、画面上の操作ボタン（上の中央）。
-// 普段は「☰」だけの小さなボタンに縮めておき、押すと展開する（ボタンを使うと、また縮む）。
-//   ☰ メニュー / 持ち物 / 足踏み / 向いている方向へ攻撃 / 足元（階段を降りる）/ ログ / 地図 / 一時停止
+// マウスだけで遊ぶための、画面上のボタン（上の中央）。
+//   2026-12-15：「☰」で開くメニューをやめた。押すと、すぐステータス（M と同じ）。ログ・地図・拠点へ・あきらめるは、ステータスの上に。
+//   階段の上では「階段を降りる」、一時停止中は「再開」のボタンが、横に出る（そのときだけ）
 // ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める。
 // マップの操作：左クリック＝そのマスへ（隣なら1歩・敵なら攻撃・行商ちゃんなら話す・自分なら足踏み）、右クリック＝その方向を向く。
 
 const PINK = '#ff4fa3';
-// 使っても縮めないボタン（2回押しの「拠点へ」・一時停止）
-const KEEP_OPEN = new Set(['retreat', 'pause', 'giveUp']);
 
 /**
  * @param {object} o
  * @param {HTMLElement} o.container ゲーム画面の入れ物（layers.container）
  * @param {object} o.B
- * @param {Record<string, () => void>} o.actions  menu, wait, weapon, interact, log, map, pause
+ * @param {Record<string, () => void>} o.actions  menu（ステータス）, interact（階段）, pause（再開）
  */
 export class MouseHud {
   constructor({ container, B, actions }) {
@@ -27,84 +25,36 @@ export class MouseHud {
       transformOrigin: '0 0', pointerEvents: 'none', zIndex: '5', fontFamily: B.ui.fontFamily
     });
     this.bar = document.createElement('div');
-    Object.assign(this.bar.style, {
-      position: 'absolute', top: '10px', left: '400px', display: 'flex', gap: '5px', pointerEvents: 'auto',
-      padding: '5px 6px', borderRadius: '12px', background: 'rgba(24, 8, 26, 0.72)', border: '1px solid rgba(255, 140, 200, 0.35)',
-      boxShadow: '0 4px 14px rgba(0,0,0,.45)'
-    });
+    Object.assign(this.bar.style, { position: 'absolute', top: '10px', left: '400px', display: 'flex', gap: '6px', pointerEvents: 'auto' });
     this.root.append(this.bar);
     container.append(this.root);
 
-    // 縮めたときの、開くボタン
-    this.expanded = false;
-    this.toggle = document.createElement('button');
-    this.toggle.type = 'button';
-    this.toggle.title = '操作ボタンを開く・閉じる';
-    Object.assign(this.toggle.style, {
-      padding: '5px 12px', cursor: 'pointer', color: '#ffe9f4', borderRadius: '8px', whiteSpace: 'nowrap',
-      font: `600 13px ${B.ui.fontFamily}`, border: '1px solid #7b4f74', background: 'linear-gradient(180deg, #4a2652, #2c1636)'
-    });
-    this.toggle.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    this.toggle.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      this.toggle.blur();
-      this.setExpanded(!this.expanded);
-    });
-    this.bar.append(this.toggle);
-    // 展開している間に、画面のほかの場所を押したら縮める
-    document.addEventListener('pointerdown', (ev) => {
-      if (this.expanded && !this.bar.contains(ev.target)) this.setExpanded(false);
-    });
-
     this.buttons = {};
     const defs = [
-      ['menu', 'ステータス', 'M'],
-      ['wait', '足踏み', 'Space・自分をクリック'],
-      // 防御のボタンは外した（2026-12-09：あまり使わない。G キーでは今までどおり防御できる）
-      ['weapon', '攻撃', 'Q：向いている方向へ攻撃（弓・杖は直線の先まで）'],
-      ['interact', '足元', 'E：階段の上なら、上る・降りる'],
-      ['log', 'ログ', 'L'],
-      ['map', '地図', 'Tab'],
-      ['retreat', '拠点へ', 'ダンジョンを出て、拠点へ戻る（2回押し）'],
-      ['giveUp', 'あきらめる', 'HP 1 になって敵に身を任せる。思いっきり濃くされて、搾り取られて敗北する（2回押し）'],
-      ['pause', '⏸', 'Esc：一時停止']
+      ['menu', '♥ ステータス', 'M：アイテム・装備・能力・永続デバフ・ログ・地図'],
+      ['interact', '階段', 'E：階段を上る・降りる'],
+      ['pause', '▶ 再開', 'Esc：一時停止を解く']
     ];
     for (const [id, label, key] of defs) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      b.title = `${label.replace('☰ ', '')}（${key}）`;
+      b.title = key;
       Object.assign(b.style, {
-        padding: '5px 10px', cursor: 'pointer', color: '#ffe9f4', borderRadius: '8px', whiteSpace: 'nowrap',
-        font: `600 13px ${B.ui.fontFamily}`, border: '1px solid #7b4f74', background: 'linear-gradient(180deg, #3b2142, #261530)'
+        padding: '6px 14px', cursor: 'pointer', color: '#ffe9f4', borderRadius: '10px', whiteSpace: 'nowrap',
+        font: `bold 14px ${B.ui.fontFamily}`, border: '1px solid #9a5a8c', background: 'linear-gradient(180deg, #5a2a5e, #2c1636)',
+        boxShadow: '0 3px 10px rgba(0,0,0,.45)'
       });
       b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       b.addEventListener('click', (ev) => {
         ev.stopPropagation();
         b.blur();   // スペースキーなどでボタンが押され直さないように
         actions[id]?.();
-        if (!KEEP_OPEN.has(id)) this.setExpanded(false);   // 使ったら、また縮める（2回押しの「拠点へ」・一時停止はそのまま）
       });
       this.buttons[id] = b;
       this.bar.append(b);
     }
-    this.setExpanded(false);
     this.fit();
-  }
-
-  setExpanded(on) {
-    this.expanded = on;
-    for (const b of Object.values(this.buttons)) b.style.display = on ? '' : 'none';
-    // 縮めている間も、一時停止中・階段の上は分かるように
-    this.refreshToggle();
-  }
-
-  refreshToggle() {
-    const hot = !this.expanded && (this.hotStairs || this.isPaused);
-    const text = this.expanded ? '▲ 閉じる' : this.isPaused ? '☰ ▶ 一時停止中' : this.hotStairs ? `☰ 階段を${this.stairsVerb ?? '降りる'} ${this.stairsVerb === '上る' ? '▲' : '▼'}` : '☰ ▼';
-    if (this.toggle.textContent !== text) this.toggle.textContent = text;
-    this.toggle.style.borderColor = hot ? PINK : '#7b4f74';
-    this.toggle.style.boxShadow = hot ? `0 0 10px ${PINK}` : 'none';
   }
 
   fit() {
@@ -113,28 +63,20 @@ export class MouseHud {
   }
 
   /** 毎フレーム：見せる・隠す、ラベルと強調を更新する */
-  update({ visible, weapon, onStairs, paused, bound, base = false, stairsVerb = '降りる' }) {
-    this.stairsVerb = stairsVerb;
-    this.root.style.display = visible ? 'block' : 'none';
-    if (!visible) return;
-    // 拠点：攻撃・足踏み・撤退・あきらめる・ステータス（姿見で見る）は使わない
-    for (const id of ['weapon', 'wait', 'retreat', 'giveUp', 'menu']) {
-      const want = base || !this.expanded ? 'none' : '';   // 縮めている間は出さない
-      if (this.buttons[id] && this.buttons[id].style.display !== want) this.buttons[id].style.display = want;
+  update({ visible, onStairs, paused, bound, base = false, stairsVerb = '降りる' }) {
+    // 拠点は、右の「拠点の用事」の帯で（ステータスは姿見）
+    const show = visible && !base;
+    this.root.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    const vis = (id, on) => { const want = on ? '' : 'none'; if (this.buttons[id].style.display !== want) this.buttons[id].style.display = want; };
+    vis('menu', true);
+    vis('interact', Boolean(onStairs) && !bound);
+    vis('pause', Boolean(paused));
+    const st = `階段を${stairsVerb} ${stairsVerb === '上る' ? '▲' : '▼'}`;
+    if (this.buttons.interact.textContent !== st) this.buttons.interact.textContent = st;
+    for (const id of ['interact', 'pause']) {
+      this.buttons[id].style.borderColor = PINK;
+      this.buttons[id].style.boxShadow = `0 0 10px ${PINK}`;
     }
-    const set = (id, text, hot = false, off = false) => {
-      const b = this.buttons[id];
-      if (b.textContent !== text) b.textContent = text;
-      b.style.borderColor = hot ? PINK : '#7b4f74';
-      b.style.boxShadow = hot ? `0 0 10px ${PINK}` : 'none';
-      b.style.opacity = off ? '0.45' : '1';
-    };
-    set('weapon', `${this.B.weapons[weapon]?.name ?? '剣'}で攻撃`, false, bound);
-    set('interact', base ? '調べる' : onStairs ? `階段を${stairsVerb}` : '足元', onStairs, bound);
-    set('pause', paused ? '▶ 再開' : '⏸', paused);
-    set('wait', this.buttons.wait.textContent, false, bound);
-    this.hotStairs = Boolean(onStairs);
-    this.isPaused = Boolean(paused);
-    this.refreshToggle();
   }
 }

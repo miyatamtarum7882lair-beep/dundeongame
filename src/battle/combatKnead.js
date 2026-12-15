@@ -1,0 +1,93 @@
+// File: src/battle/combatKnead.js
+// Combat のメソッド群：もみほぐし（2026-12-15。数値は balance の knead・言葉は data/kneadLines.js）。
+//   となりにいる、手つきのやさしい子（data/kneadLines.js の KNEADERS）が、ときどき、襲うかわりに「もみほぐし」をする。
+//   ほぐされているあいだ（turns ターン）は、経験値の濃さが上がりやすい（重ねると強く。最大 maxStacks）：
+//     ・濃くなる量 ×(1 + densityPerStack × 重ね)
+//     ・我慢に余裕があるときの「ほとんど濃くならない」がゆるむ（highMpMul まで）
+//     ・毎ターン、もみもみされて、少しずつ濃くなる（perTurn × 重ね）
+//   見た目は、左下のレベルの宝石と勇者のウェブを、両手でもみもみする（ui/kneadFx.js）。HP・我慢は減らない（ただ、ゆるむだけ）
+import { chebyshev } from '../dungeon/gridMath.js';
+import { KNEADERS, KNEAD_LINES, KNEAD_TICK_LINES } from '../data/kneadLines.js';
+
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const K = (c) => c.B.knead ?? {};
+
+export const kneadMethods = {
+  /** ほぐされている（副作用なし） */
+  kneadOn() {
+    return Boolean(this.knead && this.knead.turns > 0);
+  },
+
+  /** 濃くなる量の倍率（combatDensity.addDensity から） */
+  kneadMul() {
+    return this.kneadOn() ? 1 + (K(this).densityPerStack ?? 0.35) * this.knead.stacks : 1;
+  },
+
+  /** 我慢に余裕があるときの倍率を、ここまでゆるめる（null：ゆるめない） */
+  kneadHighMpMul() {
+    return this.kneadOn() ? K(this).highMpMul ?? 0.6 : null;
+  },
+
+  /** その子が、もみほぐしをする子か */
+  kneader(e) {
+    return Boolean(e && e.kind === 'enemy' && KNEADERS[e.speciesId]);
+  },
+
+  // ================= 敵の番（exploration.actEnemy から）。もみほぐしたら true =================
+  kneadAct(e, boundPhase = false) {
+    if (boundPhase || !this.kneader(e)) return false;
+    if (this.bound || this.solo || this.defeated || this.choice || this.encore || this.climax?.isClimax?.() || this.exp?.arena) return false;
+    if (e.hp <= 0 || e.greeter && !e.greeterFree) return false;
+    if (e.intent?.skillId) return false;   // 予告した技は、そのまま使う（予告をうそにしない）
+    const C = K(this);
+    const turn = this.exp?.turnCount ?? 0;
+    if ((e.kneadAt ?? -Infinity) + (C.cooldown ?? 7) > turn) return false;
+    const hero = this.exp.hero;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
+    if (Math.random() >= (C.chance ?? 0.22)) return false;
+    e.kneadAt = turn;
+    this.kneadStart(e);
+    return true;
+  },
+
+  kneadStart(e) {
+    const C = K(this);
+    const prev = this.kneadOn() ? this.knead : null;
+    const stacks = Math.min(C.maxStacks ?? 3, (prev?.stacks ?? 0) + 1);
+    const color = this.theme(e)?.main ?? '#ff8fc8';
+    this.knead = { stacks, turns: C.turns ?? 5, by: e.id, name: e.name, color, kind: KNEADERS[e.speciesId] };
+    e.setDir?.(Math.sign(this.exp.hero.tx - e.tx), Math.sign(this.exp.hero.ty - e.ty));
+    const hb = this.body(this.exp.hero);
+    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: stacks > 1 ? `もみほぐし ×${stacks}♡` : 'もみほぐし♡', color, size: 22, life: 1.6, wobble: 0.04 });
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['heart', 'dot'], colors: [color, '#ffd6ec'], count: 8, speed: [30, 90], size: [3, 7], life: 1.0, gravity: -30 });
+    this.speak?.(e, pick(KNEAD_LINES[this.knead.kind] ?? KNEAD_LINES.hand));
+    this.emit('se', { id: 'expSquish', gain: 0.9 });
+    this.emit('se', { id: 'muchiPress', delay: 0.25, gain: 0.7 });
+    this.emit('log', 'girlNote', { text: `${e.name}に、もみほぐされる……（${C.turns ?? 5} ターン、経験値の濃さが上がりやすい${stacks > 1 ? `・×${stacks}` : ''}）` });
+    this.emit('knead', { stacks, color, name: e.name, kind: this.knead.kind, start: !prev });
+    this.addDensity((C.density ?? 10) * stacks, { noMpCut: true });
+  },
+
+  // ================= 主人公のターンの終わり（combat.endTurn から） =================
+  kneadTurn() {
+    if (!this.kneadOn()) return;
+    const k = this.knead;
+    const by = this.exp?.units.find((u) => u.id === k.by && u.hp > 0) ?? null;
+    if (!this.bound && !this.solo) {
+      const g = this.addDensity((K(this).perTurn ?? 3) * k.stacks, { noMpCut: true });
+      this.emit('kneadTick', { gain: g, stacks: k.stacks, color: k.color });
+      if (by && Math.random() < 0.35) this.speak?.(by, pick(KNEAD_TICK_LINES));
+    }
+    k.turns -= 1;
+    if (k.turns <= 0) {
+      this.knead = null;
+      this.emit('kneadEnd', {});
+    }
+  },
+
+  /** 階をまたがない */
+  kneadFloorStart() {
+    if (this.knead) this.emit('kneadEnd', {});
+    this.knead = null;
+  }
+};

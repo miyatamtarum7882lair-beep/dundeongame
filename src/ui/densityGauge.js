@@ -4,6 +4,7 @@
 //   2026-12-12：管の下にレベルの宝石（ui/levelHud.js）。細い首でつながっていて、濃くなるたびに、宝石の経験値が雫になって管へ上っていく（供給）。
 //     絶頂で濃さが使われると、管の上の口から「ぴゅっ」と噴き出す（使った量に合わせて、間をおいて何度も。最後は「どぴゅっ」）
 
+import { branchCurve, branchPoint, drawGlassBranch } from './hudBranch.js';
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
 import { drawTailSuck, tailSuckPulse, tailSuckUpdate } from './statSqueezeFx.js';
 
@@ -169,13 +170,13 @@ export class DensityGauge {
    * @param {CanvasRenderingContext2D} g
    * @param {{ x: number, y: number, mpRatio: number, time: number, font: string }} o
    */
-  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null }) {
+  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22 }) {
     const D = this.B.expDensity;
     const v = Math.max(0, this.shown ?? 0);
     const layer = Math.floor(v / D.layer);
     const frac = (v % D.layer) / D.layer;
     // 枠は出さない：管（ゲージ）と倍率だけ
-    const tubeW = 22;
+    const tubeW = tubeW0;   // 2026-12-15：太くできる
     const tubeH = tubeH0;
     const tx = tubeX ?? x + 4;
     const ty = y;
@@ -183,8 +184,71 @@ export class DensityGauge {
     const charging = mpRatio <= D.mpAt;
     g.save();
     this.tube = { x: tx, y: ty, w: tubeW, h: tubeH };
+    // 2026-12-15：左右対称の枝（Y の字）。管の底から短い首が下りて、継ぎ目（join）で、左のレベルの宝石・右の勇者のウェブからの枝と合わさる。
+    //   ここで描くのは、首と、左（レベル）の枝。右の枝は ui/heroWebHud.js が同じ形で描く（ui/hudBranch.js）
+    if (branch) {
+      const nx = tx + tubeW / 2;
+      const top = ty + tubeH - 4;
+      const J = branch.join;
+      const P = branchCurve(branch.from, J);
+      const [la] = layerColor(layer);
+      const busy = this.drops.some((d) => d.t >= 0) ? 1 : 0;
+      const glow = Math.max(busy, this.inflow);
+      drawGlassBranch(g, P, glow);
+      // 首（継ぎ目 → 管の底）
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.beginPath();
+      g.roundRect(nx - 6, top, 12, J.y - top + 4, 5);
+      g.fill();
+      const flow = g.createLinearGradient(0, J.y, 0, top);
+      flow.addColorStop(0, '#ffe8a3');
+      flow.addColorStop(1, la);
+      g.fillStyle = flow;
+      g.globalAlpha = 0.5 + 0.4 * Math.min(1, this.surge + busy * 0.8);
+      g.fillRect(nx - 3, top, 6, J.y - top);
+      g.globalAlpha = 1;
+      g.strokeStyle = glow > 0.02 ? `rgba(255, 150, 205, ${0.6 + 0.4 * glow})` : 'rgba(255, 190, 225, 0.7)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.roundRect(nx - 6, top, 12, J.y - top + 4, 5);
+      g.stroke();
+      // 金の輪：管の底と、継ぎ目
+      g.fillStyle = '#e8b85a';
+      g.beginPath();
+      g.roundRect(nx - 8, top - 1, 16, 5, 2.5);
+      g.fill();
+      g.beginPath();
+      g.arc(J.x, J.y, 6.5, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#7a4a10';
+      g.lineWidth = 1;
+      g.stroke();
+      // 宝石から上ってくる光のかたまり：枝を通って、首を上がる
+      const along = (e) => {
+        if (e < 0.72) return branchPoint(P, e / 0.72);
+        const k = (e - 0.72) / 0.28;
+        return { x: J.x, y: J.y - (J.y - top + 8) * k };
+      };
+      for (const d of this.drops) {
+        if (d.t < 0) continue;
+        const k = Math.min(1, d.t / d.life);
+        const e = k * k * (3 - 2 * k);
+        g.save();
+        g.shadowColor = '#ff4fa3';
+        g.shadowBlur = 12;
+        for (let i = 3; i >= 0; i--) {   // 尾
+          const q = along(Math.max(0, e - i * 0.035));
+          g.globalAlpha = i ? 0.35 / i : 1;
+          g.fillStyle = i ? '#ffb0d6' : '#fff6fb';
+          g.beginPath();
+          g.arc(q.x, q.y, d.s * 0.75 * (1 - i * 0.15), 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+    }
     // レベルの宝石とつながる首（2026-12-12）：管の底から、宝石の上の口まで。中を、経験値の色の液が上っていく
-    if (source) {
+    if (source && !branch) {
       const nx = tx + tubeW / 2;
       const top = ty + tubeH - 4;
       const bot = source.y + 2;

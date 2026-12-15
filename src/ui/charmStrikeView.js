@@ -94,14 +94,15 @@ export class CharmStrikeView {
    */
   siphon(kind, amount, from) {
     const a = this.active;
-    if (!a || !from || a.t >= a.total - OUT_SEC - 0.2) return false;
+    //   2026-12-15：絵が出た長さ（baseTotal）の中で来たものだけ。続けて吸われても（耳舐めの魔法など、0.5 秒ごと）、絵は出しっぱなしにしない
+    if (!a || !from || a.t >= Math.min(a.total, a.baseTotal ?? a.total) - OUT_SEC - 0.2) return false;
     if (!a.canvas && !this.unitAnchor) return false;   // 一枚絵が無ければ、マップの上のその子へ（行き先が分からなければ、出さない）
     const k = Math.max(0.15, Math.min(1, amount || 0));
     const near = this.streams.find((q) => q.kind === kind && this.time - q.t0 < 0.12);   // 続けて来たら、まとめる
     if (near) { near.k = Math.min(1, near.k + k * 0.5); return true; }
     this.streams.push({ kind, k, from: { x: from.x, y: from.y }, t0: this.time, id: a.id, gulped: false, seed: Math.random() * 6 });
     if (this.streams.length > 8) this.streams.shift();
-    a.total = Math.max(a.total, a.t + SIPHON_SEC + 0.8 + OUT_SEC);   // 飲みこむまでは、絵を残す
+    a.total = Math.max(a.total, Math.min((a.baseTotal ?? a.total) + SIPHON_SEC + 0.8, a.t + SIPHON_SEC + 0.8 + OUT_SEC));   // 飲みこむまでは、絵を残す（延ばすのは、出た長さ ＋ 1 回ぶんまで）
     return true;
   }
 
@@ -128,7 +129,8 @@ export class CharmStrikeView {
     const blooms = (bloom ?? []).map((i) => beatAt[i]).filter((t) => t != null);
     const linger = ['sway', 'hypno', 'smother', 'whisper'].includes(motion) ? 0.35 : 0;   // ゆっくりの型は、少し長く残す
     const total = beatAt.at(-1) + 0.45 + OUT_SEC + (blooms.length ? 0.35 : 0) + linger;
-    this.active = { seq0: Math.random() * 6, id, unitId, speciesId, attr, t: 0, total: total + (press > 0 ? 0.4 : 0) + (['squish', 'sit', 'lick', 'kiss', 'tread'].includes(motion) ? 0.3 : 0), beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)),
+    const total0 = total + (press > 0 ? 0.4 : 0) + (['squish', 'sit', 'lick', 'kiss', 'tread'].includes(motion) ? 0.3 : 0);
+    this.active = { seq0: Math.random() * 6, id, unitId, speciesId, attr, t: 0, total: total0, baseTotal: total0, beatAt, blooms, charge, press, slam, motion, size, side, color, canvas: null, power: Math.max(0, Math.min(4, power ?? 1)),
       prints: [], trails: [], gulps: [], beatSeen: 0, focusScr: null, soft: null };
     try {
       const img = await this.loadPortrait(speciesId, attr);   // チャームポイントごとの別の画像（2026-12-01）

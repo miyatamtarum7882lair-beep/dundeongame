@@ -124,6 +124,8 @@ export function drawAtkSword(g, { x, y, w, h = 10, mul = 1, alpha = 1, t = 0 }) 
   g.restore();
 }
 
+export const HERO_STATS_W = W;   // 欄の幅（右寄せで置くとき。2026-12-15）
+
 export function drawHeroStats(g, { x, y, atk, atkMul = 1, resistOf, font, out = new Set(), time = 0 }) {
   const h = TOP + 14 + GH + 18 + 6;
   const slots = { atk: { x: x + 8, y: y + 4, w: W - 16, h: 20 }, resist: {} };

@@ -3100,6 +3100,7 @@ export class Exploration extends Emitter {
       e.stunTurns -= 1;   // ひるみ中は動かない
       return;
     }
+    if (this.combat.kneadAct?.(e, boundPhase)) return;   // もみほぐし：となりの、手つきのやさしい子（2026-12-15。combatKnead.js）
     if (this.combat.warpAct?.(e)) return;   // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）
     // 大娼館：お出迎えの列の子は、主人公が前を通るまで並んで待つ。前を向いて通ると見せつけ、背を向けると後ろから
     if (e.greeter && !e.greeterFree) {

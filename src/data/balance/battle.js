@@ -766,6 +766,10 @@ export const BATTLE = {
   //   巣（勇者から歩いて nestMin〜nestMax）のまわりに crew 人が隠れる。spotRange で見つかると逃げる。勇者が巣から springRange 以内に来ると正体：
   //   仲間が lungeSteps 歩飛び出し、レベル drainLevels 段ぶんのレベルドレイン。ttl ターン見つからなければ諦める
   bait: { enabled: true, chance: 0.3, fakeLevel: [2, 5], hpMul: 0.45, crew: 2, nestMin: 9, nestMax: 22, spotRange: 7, waitRange: 9, springRange: 3, lungeSteps: 3, drainLevels: 2, ttl: 45 },
+  // もみほぐし（2026-12-15。battle/combatKnead.js・data/kneadLines.js）：となりの、手つきのやさしい子が chance で、襲うかわりにもみほぐす（1 人 cooldown ターンに 1 回）。
+  //   turns ターンのあいだ、濃くなる量 ×(1 + densityPerStack × 重ね)・我慢に余裕があっても highMpMul まで濃くなる・毎ターン perTurn × 重ね。
+  //   はじめに density × 重ね。重ねは maxStacks まで（重ねると、ターンは数え直し）
+  knead: { chance: 0.22, cooldown: 7, turns: 5, maxStacks: 3, densityPerStack: 0.35, highMpMul: 0.6, density: 10, perTurn: 3 },
   // 新しい参考資料のしかけ（2026-12-12。battle/combatRefTricks.js・data/refTricks.js・docs/girls/ref-tricks.md）
   refTricks: {
     // A いやな予感の誘い と 誓いの契約：エリート・召喚の子が HP hpAt を切って、となりにいる（1 人 1 回）

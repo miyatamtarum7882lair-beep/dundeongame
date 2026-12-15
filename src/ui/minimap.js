@@ -39,13 +39,16 @@ function tileLayer(exp, s) {
 }
 
 // 高解像度層（gHires）に描く
+/** 地図の上端（2026-12-15：上に、階の名前の行をあける） */
+export const MINIMAP_TOP = 40;
+
 export function drawMinimap(g, exp, B) {
   const map = exp.map;
   const s = B.explore.minimapScale;
   const w = map.w * s;
   const h = map.h * s;
   const x0 = B.render.logicalWidth - w - 16;
-  const y0 = 16;
+  const y0 = MINIMAP_TOP;
 
   g.save();
   g.fillStyle = 'rgba(10, 6, 20, 0.45)';

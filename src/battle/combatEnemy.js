@@ -868,7 +868,10 @@ export const enemyMethods = {
     this.skillKindFx?.(e, skillId);   // 技の種類の札（2026-12-01。combatSkillKind.js）
     if (!perf.payload.noCharm && !perf.payload.blocked) this.charmPartFx?.(e, attr, { big: def.category === 'special' });   // 技に使う部位が、マップの上でふわっと光る（2026-12-01）
     const strike = perf.payload.strike;
-    if (strike) {
+    // 2026-12-15：遠隔耳舐め魔法をかけている子（詠唱中・なめている最中）の技では、チャームポイントの絵を出さない。
+    //   なめながら数ターンごとに技を使うので、絵が出しっぱなしになっていた。耳舐めは、耳への線・ハート・キスマークで見せる（battle/girls/stage4/earLick.js）
+    const earLicking = ['bmLick', 'bmLick2'].some((k) => this[k]?.owner === e.id);
+    if (strike && !earLicking) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
         times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0, motion: strike.motion ?? 'pop' });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
