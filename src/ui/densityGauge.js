@@ -5,6 +5,28 @@
 //     絶頂で濃さが使われると、管の上の口から「ぴゅっ」と噴き出す（使った量に合わせて、間をおいて何度も。最後は「どぴゅっ」）
 
 import { branchCurve, branchPoint, drawGlassBranch } from './hudBranch.js';
+import { fxImg } from './fxImages.js';
+
+for (const n of [1, 2, 3]) fxImg(`gauge_drip_0${n}`);   // 先に読みこむ
+
+/**
+ * 垂れる雫の画像（gauge_drip_0N：上が細い糸・下がふくらんだ雫）を、管の横の top から bottom まで。
+ *   上の糸の部分だけを縦にのばし、下のふくらみは、元の形のまま（のびても雫がつぶれない）
+ */
+function drawDripImage(g, img, x, top, bottom, w) {
+  const b = img.box;
+  const bw = b.x1 - b.x0;
+  const bh = b.y1 - b.y0;
+  if (bw <= 0 || bh <= 0) return false;
+  const cut = 0.55;                       // 画像の上から 55% が糸、残りがふくらみ
+  const bulbH = (bh * (1 - cut)) * (w / bw);
+  const len = Math.max(0, bottom - top);
+  const strH = Math.max(0, len - bulbH);
+  const x0 = x - w / 2;
+  if (strH > 0.5) g.drawImage(img.im, b.x0, b.y0, bw, bh * cut, x0, top, w, strH);
+  g.drawImage(img.im, b.x0, b.y0 + bh * cut, bw, bh * (1 - cut), x0, top + strH, w, bulbH);
+  return true;
+}
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
 import { drawTailSuck, tailSuckPulse, tailSuckUpdate } from './statSqueezeFx.js';
 
@@ -112,7 +134,7 @@ export class DensityGauge {
     this.rings.push({ t: 0, big });
     if (this.rings.length > 4) this.rings.shift();
     const nd = big ? 3 : 1 + (Math.random() < 0.5 ? 1 : 0);
-    for (let i = 0; i < nd; i++) this.drips.push({ side: Math.random() < 0.5 ? -1 : 1, y: 0, v: 0, t: -i * 0.12, life: 1.6 + Math.random() * 0.6, s: 2.5 + Math.random() * 2 });
+    for (let i = 0; i < nd; i++) this.drips.push({ side: Math.random() < 0.5 ? -1 : 1, y: 0, v: 0, t: -i * 0.12, life: 1.6 + Math.random() * 0.6, s: 2.5 + Math.random() * 2, n: 1 + Math.floor(Math.random() * 3) });
     if (this.drips.length > 8) this.drips.splice(0, this.drips.length - 8);
     this.pops.push({ text: big ? 'どぴゅっ♡' : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡', t: 0, color: big ? '#ffffff' : '#ffd6ec', spurt: true, big });
     this.onSpurt?.(k, big);   // 2026-12-14：相手（ウェブ・一枚絵のチャームポイント）へ雫を飛ばす（ui/densityFeedFx.js）
@@ -474,6 +496,8 @@ export class DensityGauge {
         g.fillStyle = '#fff4fa';
         const dx = ox + d.side * (tubeW / 2 + 1);
         const dy = oy + 2 + Math.min(tubeH - 6, d.y);
+        const im = fxImg(`gauge_drip_0${d.n ?? 1}`);
+        if (im && drawDripImage(g, im, dx, oy + 2, dy + d.s * 1.4, d.s * 3.4)) continue;
         g.beginPath();
         g.ellipse(dx, dy, d.s * 0.8, d.s * 1.4, 0, 0, Math.PI * 2);
         g.fill();

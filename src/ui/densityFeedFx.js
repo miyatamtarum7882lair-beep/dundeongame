@@ -38,10 +38,41 @@ export class DensityFeedFx {
     this.charm = null;
   }
 
+  /**
+   * 2026-12-15：濃さの管の上に、いま相手をしている子（拘束・搾り・となり）のウェブを、いつも出しておく。
+   *   ぴゅっぴゅすると、勇者のウェブの光が管を通って噴き出し、この子のウェブに入って、ノードが満ちていく
+   *   sid：その子（null：いない。しばらくして消える）・at：置き場所（画面）
+   */
+  setHost(sid, at, name = null) {
+    this.panelAt = at;
+    this.hostSid = sid;
+    if (!sid) return;
+    if (name && this.names?.[sid] !== name) this.names = { ...(this.names ?? {}), [sid]: name };   // 毎フレーム作り直さない
+    if (this.panel?.sid !== sid) {
+      if (this.drops.length || this.pulses.length) return;   // 飛んでいる最中は、替えない
+      const P = this.panelFor(sid);
+      if (!P) return;
+      this.panel = P;
+      this.pulses = [];
+    }
+    this.panel.left = Math.max(this.panel.left, HOLD);
+  }
+
+  /** その子のウェブが進んだ：描き直す（光・出ぐあいは、そのまま） */
+  refresh(sid) {
+    if (!this.panel || this.panel.sid !== sid) return;
+    const old = this.panel;
+    const P = this.panelFor(sid, true);
+    if (!P) return;
+    Object.assign(P, { glow: old.glow, left: old.left, fade: old.fade });
+    this.panel = P;
+    this.pulses = [];
+  }
+
   /** その子のウェブ（無い子は null） */
-  panelFor(sid) {
+  panelFor(sid, fresh = false) {
     if (!sid) return null;
-    if (this.panel?.sid === sid) return this.panel;
+    if (!fresh && this.panel?.sid === sid) return this.panel;
     let view = null;
     try { view = treeView(this.getP(), sid, this.getB()); } catch { return null; }
     if (!view) return null;
@@ -66,7 +97,7 @@ export class DensityFeedFx {
    * @param {{x:number,y:number}} from
    * @param {{ k: number, big: boolean, sid: string|null, charm: {x:number,y:number,r:number}|null, panelAt: {x:number,y:number,r:number} }} o
    */
-  launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt }) {
+  launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt, bloom = 0 }) {
     const panel = this.panelFor(sid);
     if (!panel && !charm) return;
     if (panel) {
@@ -82,11 +113,13 @@ export class DensityFeedFx {
       const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : 0.5);
       const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : 0.5);
       const mx = (from.x + x1) / 2;
-      const lift = 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
+      const above = !charm && y1 < from.y && Math.abs(x1 - from.x) < to.r * 1.2;   // 真上のウェブへ：高く弧を描かず、まっすぐ噴き上がる
+      const lift = above ? 14 + Math.random() * 26 : 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
       this.drops.push({
         x0: from.x, y0: from.y, x1, y1, cx: mx + (Math.random() - 0.5) * 80, cy: Math.min(from.y, y1) - lift,
         t: -i * (big ? 0.022 : 0.035), life: 0.5 + Math.random() * 0.22, s: (big ? 4.2 : 3) + Math.random() * 2.4,
-        pink: Math.random() < 0.45, heart: Math.random() < 0.15, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n
+        pink: Math.random() < 0.45, heart: Math.random() < 0.12, node: Math.random() < 0.4, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n,
+        bloom: i === 0 ? bloom : 0   // 抜き取られた勇者のノード：その子のウェブで、ひとつ咲かせる
       });
     }
     if (this.drops.length > 120) this.drops.splice(0, this.drops.length - 120);
@@ -100,7 +133,25 @@ export class DensityFeedFx {
       this.onCharmHit?.(d.k);
       // 吸いこんだ光が、少し遅れて、その子のウェブへ
       if (this.panel) this.beams.push({ t: -0.3 - Math.random() * 0.25, life: 0.55, s: 2.5 + Math.random() * 2, bend: (Math.random() - 0.5) * 120, k: d.k });
-    } else this.feedWeb(d.k);
+    } else {
+      this.feedWeb(d.k);
+      if (d.bloom) this.bloomWeb(d.bloom);
+    }
+  }
+
+  /** 勇者のノードが、その子のウェブに入った：まだ満ちていないノードを、n 個まで満たして咲かせる */
+  bloomWeb(n) {
+    const P = this.panel;
+    if (!P) return;
+    P.glow = 1.4;
+    for (const f of P.front) {
+      if (n <= 0) break;
+      if ((P.fills.get(f.id) ?? 0) >= 1) continue;
+      P.fills.set(f.id, 1);
+      P.pop = { id: f.id, t: 0 };
+      this.pulses.push({ from: f.from, to: f.id, t: 0, life: 0.5, k: 1 });
+      n -= 1;
+    }
   }
 
   /** ウェブの真ん中に力が入った：糸を伝って、まだ開いていないノードへ */
@@ -200,6 +251,18 @@ export class DensityFeedFx {
       g.globalAlpha = 1;
       g.fillStyle = d.pink ? '#ffc4e1' : '#fffaf6';
       if (d.heart) { heart(g, q.x, q.y, d.s * 2.2); continue; }
+      if (d.node) {   // 勇者のウェブの光（ノードの形）：白い輪と、桃色の芯
+        g.strokeStyle = '#fff6fb';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(q.x, q.y, d.s * 1.2, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = '#ff6fb8';
+        g.beginPath();
+        g.arc(q.x, q.y, d.s * 0.6, 0, Math.PI * 2);
+        g.fill();
+        continue;
+      }
       g.beginPath();
       g.ellipse(q.x, q.y, d.s * 1.3, d.s * 0.9, Math.atan2(q.y - q0.y, q.x - q0.x), 0, Math.PI * 2);
       g.fill();
@@ -313,6 +376,28 @@ export class DensityFeedFx {
       }
     }
     g.restore();
+    // その子の名前（窓の下のふち）：だれのウェブになっていくのか
+    const name = this.names?.[P.sid];
+    if (name) {
+      g.save();
+      g.globalAlpha = A;
+      const text = `${name}のウェブ`;
+      g.font = `bold ${Math.max(10, Math.round(R * 0.2))}px ${this.font ?? 'sans-serif'}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const w = g.measureText(text).width + 16;
+      const h = Math.max(16, R * 0.3);
+      g.fillStyle = 'rgba(28, 6, 21, 0.9)';
+      g.beginPath();
+      g.roundRect(at.x - w / 2, at.y + R - h / 2, w, h, h / 2);
+      g.fill();
+      g.strokeStyle = P.color;
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = '#ffe4f2';
+      g.fillText(text, at.x, at.y + R + 1);
+      g.restore();
+    }
   }
 }
 

@@ -79,7 +79,6 @@ import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { initPortraitLoader } from './ui/portraitLoader.js';
 import { BoundCharmView } from './ui/boundCharmView.js';
 import { createWebMini } from './ui/webMini.js';
-import { HeroWebLossFx } from './ui/heroWebLossFx.js';
 import { HudBarFx } from './ui/hudBarFx.js';
 import { LossAudio } from './ui/lossAudio.js';
 import { GirlGrowthView } from './ui/girlGrowthView.js';
@@ -138,6 +137,7 @@ import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
 import { heroStartLevel, attackPower } from './battle/heroBonus.js';
 import { drawHeroStats, HERO_STATS_W } from './ui/heroStatsHud.js';
 import { KneadFx } from './ui/kneadFx.js';
+import { SensualFx } from './ui/sensualFx.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
@@ -188,6 +188,9 @@ const heartFx = new HeartFx(B, () => save.settings);
 const kissMarks = new KissMarkLayer(B, () => save.settings);
 const bodyMarks = new BodyMarkLayer(B, () => save.settings);   // 体の痕（2026-12-02。ui/bodyMarks.js）
 kissMarks.setArea('screen', { x: 0, y: 0, w: B.render.logicalWidth, h: B.render.logicalHeight });
+// 2026-12-15：吐息のもや・汗・キスマークのつや・ハートの瞳（ui/sensualFx.js。public/assets/fx の画像）
+const sensual = new SensualFx();
+kissMarks.onStamp = (m) => sensual.sparkle(m.x, m.y, Math.min(1.6, m.scaleX));
 loadHeartOverrides();
 loadKissmarkOverrides();
 loadBodyMarkOverrides();   // 部位の痕の画像（あれば。2026-12-12）
@@ -643,7 +646,7 @@ function charmAnchorWorld(unitOrId, lower = false, jitter = true) {
 //   待つのは、長くても CHOICE_WAIT_MAX 秒。出ているあいだは、それらの演出を止めておく（画面の裏で流れて、見逃さないように）
 const CHOICE_WAIT_MAX = 4;
 let choiceWait = null;   // { info, t }
-const choiceQuiet = () => !statSqueeze.active() && !heroWebLoss.busy() && !girlGrowth.busy() && !soloView.active() && !combat.sceneSaying?.() && !skillHud.banner?.ultimate;
+const choiceQuiet = () => !statSqueeze.active() && !heroWebHud.lossBusy() && !girlGrowth.busy() && !soloView.active() && !combat.sceneSaying?.() && !skillHud.banner?.ultimate;
 function choiceWaitFrame(dt) {
   if (!choiceWait) return;
   choiceWait.t += dt;
@@ -790,22 +793,51 @@ combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こ�
 const densityGauge = new DensityGauge(B);
 const heroWebHud = new HeroWebHud({ getP: () => save.persistent, font: B.ui.fontFamily });   // 2026-12-15：レベルの横の、勇者のウェブ
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
-const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
+const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B }); densityFeed.font = B.ui.fontFamily;
 let levelGemScr = null;   // レベルの宝石（画面の座標）：経験値を吸われると、ここから流れが出る（2026-12-15）
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
 let hudClusterRight = 0;  // 左下の、レベル・濃さ・ウェブの右はし（画面の座標。ログはこの右から）
 let feedPanelAt = null;    // ぴゅっぴゅの行き先の、相手のウェブを出す所（勇者のウェブの右。2026-12-15）
 let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
+let spurtSid = null;       // ノードを抜き取った子（そのぴゅっは、この子のウェブへ。2026-12-15）
+let spurtBloom = 0;        // そのぴゅっで、その子のウェブに咲かせるノードの数
 densityGauge.onSpurt = (k, big) => {
   if (!gaugeMouth || exploration.base) return;
   const sf = soloView.feedTarget?.() ?? null;
-  const unit = sf?.unit ?? combat.squeezeLead?.()?.unit ?? feedLead;
+  const unit = feedHost() ?? sf?.unit ?? combat.squeezeLead?.()?.unit ?? feedLead;
   const hk = hudScaleOf(save);
-  // 2026-12-15：一枚絵のときも、相手のウェブは管の上（絵のチャームポイントの方へは飛ばさない）
-  const panelAt = feedPanelAt ?? { x: gaugeMouth.x + 112 * hk, y: gaugeMouth.y - 60 * hk, r: 62 * hk };
-  densityFeed.launch(gaugeMouth, { k, big, sid: unit?.speciesId ?? null, charm: null, panelAt });   // 2026-12-15：チャームポイントの方へは飛ばさない（相手のウェブへだけ）
+  // 2026-12-15：相手のウェブは、いつも管の真上（絵のチャームポイントの方へは飛ばさない）。勇者のウェブの光が、枝管から管へしぼり出される
+  const panelAt = feedPanelAt ?? { x: gaugeMouth.x, y: gaugeMouth.y - 100 * hk, r: 56 * hk };
+  heroWebHud.drain(k);
+  densityFeed.launch(gaugeMouth, { k, big, sid: spurtSid ?? unit?.speciesId ?? null, charm: null, panelAt, bloom: spurtBloom });
 };
+/** 主人公の頭（画面の座標）。地図が無い・タイトルでは null（2026-12-15） */
+function heroHeadScreen() {
+  const hero = exploration.hero;
+  if (titleActive || !hero || !exploration.map) return null;
+  return battleFx.toScreen(combat.body(hero).x, combat.head(hero).y);
+}
+
+/** いま相手をしている子（濃さの管の上に、その子のウェブを出す）：一枚絵の主役 → 搾っている子 → 拘束している子 → となりの子 */
+function feedHost() {
+  if (titleActive || exploration.base || !exploration.map) return null;
+  const sf = soloView.feedTarget?.()?.unit;
+  if (sf) return sf;
+  const sq = combat.squeezeLead?.()?.unit;
+  if (sq) return sq;
+  const bd = combat.bound?.binders?.[0]?.unit;
+  if (bd) return bd;
+  const hero = exploration.hero;
+  let best = null;
+  let bd2 = Infinity;
+  for (const u of exploration.units) {
+    if (u.kind !== 'enemy' || u.hp <= 0 || !exploration.map.isVisible(u.tx, u.ty)) continue;
+    const d = Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty));
+    if (d <= 2 && d < bd2) { best = u; bd2 = d; }
+  }
+  return best;
+}
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('expDensity', (ev) => {
@@ -932,9 +964,18 @@ combat.on('bindFormation', ({ formation }) => {
 // 小悪魔たちの連携：左右の耳元で囁かれ、しばらく音がこもる
 combat.on('uniteWhisper', ({ sec }) => {
   audio.setMuffle(0.7);
+  { const h = heroHeadScreen(); if (h) { sensual.breath({ x: h.x - 100, y: h.y + 4 }, { x: h.x - 30, y: h.y + 10 }, 2); sensual.breath({ x: h.x + 100, y: h.y + 4 }, { x: h.x + 30, y: h.y + 10 }, 2); } }   // 左右の耳元へ
   later(sec, () => audio.setMuffle(bindFormation?.muffle ?? 0));
 });
 combat.on('learning', (events) => announceLearning(events));
+// 甘い吐息の技（2026-12-15）：その子の口元（または弾の出どころ）から、主人公の顔へ、もやが流れる
+combat.on('breathPuff', ({ by = null, from = null, n = 3 }) => {
+  if (atBase()) return;
+  const h = heroHeadScreen();
+  if (!h) return;
+  const f = by ? battleFx.toScreen(combat.body(by).x, combat.head(by).y + 10) : from ? battleFx.toScreen(from.x, from.y) : null;
+  if (f) sensual.breath(f, { x: h.x + (f.x < h.x ? -30 : 30), y: h.y + 10 }, n);   // 耳もとまで（顔の上には重ねない）
+});
 // スキルウェブが進んだ：右上に、その子のウェブを小さく出して、開いたノードを 1 つずつ光らせる（2026-12-09）
 // 2026-12-12：右上の地図（ミニマップ）に重ならないよう、地図の左に出す（地図を出していなければ、右上の隅）
 const webToastAnchor = () => {
@@ -951,12 +992,28 @@ combat.on('webProgress', (info) => {
     create: () => createWebMini({ p: save.persistent, B, speciesId: info.speciesId, before: info.before, after: info.after, rank: info.rank, playSE: (id, o) => audio.playSE(id, o), font: B.ui.fontFamily }),
     merge: (mini) => { mini.merge({ after: info.after, rank: info.rank }); return true; }
   };
+  densityFeed.refresh(info.speciesId);   // 管の上のその子のウェブも、描き直す（2026-12-15）
   if (binder && boundCharm.addWebShow(binder, make)) return;
   webToast.push(info);
 });
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
-const heroWebLoss = new HeroWebLossFx({ getP: () => save.persistent, getB: () => B, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
-combat.on('heroWebLoss', (info) => heroWebLoss.push(info));
+// 2026-12-15：右下の別の枠（ui/heroWebLossFx.js）はやめた。左下の勇者のウェブの窓から、そのノードが抜き取られて、枝管 → 濃さの管 → ぴゅっと、その子のウェブへ
+combat.on('heroWebLoss', (info) => {
+  audio.playSE(info.mode === 'rewrite' ? 'webRewrite' : 'webAbsorbed');
+  const sid = info.by?.speciesId ?? null;
+  const ids = info.ids ?? [];
+  const onArrive = () => {
+    if (!sid || exploration.base) return;
+    spurtSid = sid;
+    spurtBloom = Math.max(1, ids.length);
+    densityGauge.spurt(B.expDensity.layer * 0.25, false);
+    spurtSid = null;
+    spurtBloom = 0;
+  };
+  // 拾われた（taken）：もう床にこぼれていたもの。ウェブの窓からは抜かずに、そのまま、その子のウェブへ（2026-12-15）
+  if (info.mode === 'taken') { later(0.35, onArrive); return; }
+  heroWebHud.loseNodes({ ids, mode: info.mode, color: info.by?.color ?? info.partColor ?? '#ff4fa3', onArrive });
+});
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
 const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });
 // もみほぐし（2026-12-15。battle/combatKnead.js・ui/kneadFx.js）：レベルの宝石と勇者のウェブを、両手でもみもみ。押しきるたびに、管へ雫が送られる
@@ -1548,6 +1605,8 @@ function showBaseCamp({ room = 'camp' } = {}) {
   combat.climax.reset();
   kissMarks.clearNow();
   bodyMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
+  sensual.clear();   // 吐息・汗・つや（2026-12-15）
+  kneadFx.clearMarks();   // 指のあと
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
   audio.setMuffle(0);
@@ -1581,7 +1640,8 @@ function showWebRecapIfAny() {
   scheduleSave(save);
   webToast.clear();
   densityFeed.clear(); feedLead = null;
-  heroWebLoss.clear();
+  heroWebHud.clearOuts();
+  sensual.clear();
   girlGrowth.clear();
   hudBarFx.reset();
   lossAudio.reset();
@@ -2732,6 +2792,7 @@ function render() {
   world.drawDusk(g);   // 夕暮れの野ばら
   world.drawWarnTiles(g);    // 予告のマス（シーフちゃんの背中 など）
   world.drawHeroBadges(g);
+  { const h = heroHeadScreen(); if (h) sensual.drawWorld(g, h); }   // 汗・ハートの瞳・吐息（2026-12-15）
   world.drawGearOwners(g);   // 付けられ物を付けた子の印・リードの紐（2026-12-02）   // 主人公の頭の上の札（女の子の内部値）
   world.drawDreamFog(g);   // 夢の霧（視界を奪う技）
   });
@@ -2753,6 +2814,7 @@ function render() {
   if (surroundK > 0.01) drawSurroundVignette(g, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
   bodyMarks.draw(g);   // 体の痕（キスマークの下に）
   kissMarks.draw(g);
+  sensual.drawScreen(g);   // キスマークのつや（2026-12-15）
   });
   aim.drawDrag(gHires);   // なぞっている最中：離すと、どこへ攻撃するか
   if (holdCue) aim.drawHold(gHires, holdCue);   // 長押しの最中：輪が満ちると、時間が止まる（2026-12-09）
@@ -2792,9 +2854,10 @@ function render() {
   const toScr = (x, y) => ({ x: 16 + (x - 16) * hudK, y: OY + (y - OY) * hudK });
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
   gaugeMouth = toScr(TX, gaugeY + 1);
-  feedPanelAt = { ...toScr(TX + 96, gaugeY - 64), r: 62 * hudK };   // 相手のウェブ（ぴゅっぴゅの行き先）：管の上の、空けた所
+  feedPanelAt = { ...toScr(TX, gaugeY - 96), r: 56 * hudK };   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-15）
   levelGemScr = toScr(LV.cx, gemY);
   hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
+  { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
   densityFeed.update(clock.realDtSec);
   // 2026-12-15：勇者のスキルウェブを、レベルの宝石の右に。ウェブから濃さの管へ、管がのびる（ui/heroWebHud.js）
   const webOn = !titleActive;
@@ -2813,7 +2876,7 @@ function render() {
       if (sq.sx !== 1 || sq.sy !== 1) { gHires.translate(LV.cx, gemY); gHires.scale(sq.sx, sq.sy); gHires.translate(-LV.cx, -gemY); }
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
       gHires.restore();
-      if (kneadFx.active()) kneadFx.draw(gHires, {
+      if (kneadFx.active() || kneadFx.hasMarks()) kneadFx.draw(gHires, {
         circles: [
           { which: 'level', x: LV.cx, y: gemY, r: LV.r + 4, angles: [-2.2, -1.32] },
           { which: 'web', x: WX, y: gemY, r: WEB_R, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
@@ -2848,10 +2911,8 @@ function render() {
     statSqueeze.draw(gHires, scr);
   }
   if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
-  heroWebLoss.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
-  heroWebLoss.draw(gHires, { right: B.render.logicalWidth - 20, bottom: B.render.logicalHeight - 64 });   // 2026-12-13：右下（早送りのボタン・右下の状態の欄の上）
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
   npcTurnBanner.draw(gHires);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(gHires);
@@ -3263,6 +3324,8 @@ function loop(nowMs) {
   heartFx.update(dt);
   kissMarks.update(dt);
   bodyMarks.update(dt);
+  { const hs = save.currentRun?.hero; const live = !titleActive && !exploration.base && Boolean(hs);
+    sensual.update(clock.realDtSec, { mpRatio: hs ? hs.mp / Math.max(1, hs.maxMp) : 1, sweat: live, charmed: live && (combat.conditions.has('charmed') || combat.conditions.has('gazeLocked')) }); }
   boundCharm.spillMode = Boolean(combat.bound?.spill);   // こぼれ拘束：絵を真ん中に大きく（2026-11-29）。2026-12-02：果てても、真ん中のまま（横へ飛ばない）
   floatLog.update(dt);
   effects.updateBlackout(dt);
@@ -3274,7 +3337,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, statSqueeze, heroWebHud, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

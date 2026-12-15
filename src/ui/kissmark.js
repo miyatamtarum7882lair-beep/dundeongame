@@ -108,6 +108,7 @@ export class KissMarkLayer {
       scaleY: (0.82 + Math.random() * 0.3) * scale,
       image: overrides.length ? overrides[this.index++ % overrides.length] : null
     });
+    this.onStamp?.(this.marks[this.marks.length - 1]);   // 2026-12-15：濡れたきらめき（ui/sensualFx.js）
   }
 
   update(dt) {

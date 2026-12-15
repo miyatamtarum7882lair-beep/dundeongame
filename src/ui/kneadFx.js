@@ -8,6 +8,8 @@
 //   点滅・画面の揺れはしない（ゆっくりした、規則正しい揉み）
 import { fxImg, drawFxBox } from './fxImages.js';
 
+for (const n of ['knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03']) fxImg(n);   // 先に読みこむ
+
 const SKIN_HI = '#fff3ec';
 const SKIN = '#ffdccd';
 const SKIN_MID = '#f8c3b4';
@@ -28,6 +30,16 @@ export class KneadFx {
     this.hearts = [];    // しぼり出されたハート { x, y, vx, vy, t, life, s }
     this.words = [];     // 「もみっ♡」{ which, side, t, text }
     this.peak = {};      // 押しきりを数える（hand ごと）
+    this.marks = [];     // 指のあと { which, a, t, life }（揉み終わってもしばらく残る）
+  }
+
+  /** 指のあとが残っている（揉み終わったあとも、描きつづける） */
+  hasMarks() {
+    return this.marks.length > 0;
+  }
+
+  clearMarks() {
+    this.marks = [];
   }
 
   active() {
@@ -48,6 +60,8 @@ export class KneadFx {
 
   update(dt, on) {
     this.k = Math.max(0, Math.min(1, this.k + (on ? 2.5 : -1.6) * dt));
+    for (const m of this.marks) m.t += dt;
+    this.marks = this.marks.filter((m) => m.t < m.life);
     if (!this.active()) { this.hearts = []; this.words = []; return; }
     this.t += dt * (1 + 0.25 * (this.stacks - 1) + 0.5 * this.kick);
     this.kick = Math.max(0, this.kick - dt * 0.7);
@@ -57,10 +71,15 @@ export class KneadFx {
     this.words = this.words.filter((w) => w.t < 1.1);
   }
 
+  /** 揉む周期の位置 0〜1（1 = いちばん深く押しこんだ） */
+  phase(which, i) {
+    const ph = (which === 'web' ? 1.3 : 0) + i * Math.PI * 0.85;
+    return 0.5 + 0.5 * Math.sin(this.t * RATE + ph);
+  }
+
   /** 手の押しこみ 0〜1（which：level / web、i：0 = 左の手・1 = 右の手） */
   press(which, i) {
-    const ph = (which === 'web' ? 1.3 : 0) + i * Math.PI * 0.85;
-    const s = 0.5 + 0.5 * Math.sin(this.t * RATE + ph);
+    const s = this.phase(which, i);
     return Math.min(1, s * s * (3 - 2 * s) * (0.75 + 0.25 * this.kick + 0.1 * (this.stacks - 1)));
   }
 
@@ -76,6 +95,7 @@ export class KneadFx {
    * @param {{ circles: { which: 'level'|'web', x: number, y: number, r: number, angles: number[] }[], label?: { x: number, y: number, turns: number } }} o
    */
   draw(g, { circles, label = null }) {
+    if (this.marks.length) this.drawMarks(g, circles);
     if (!this.active()) return;
     g.save();
     g.globalAlpha *= this.k;
@@ -100,6 +120,10 @@ export class KneadFx {
           if (Math.random() < 0.45) this.words.push({ x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, text: Math.random() < 0.5 ? 'もみっ♡' : 'むにゅ♡' });
           if (i === 0) this.onPress(c.which);
         } else if (p < 0.6) this.peak[key] = false;
+        // 指のあと：強さに関係なく、押しこむたびに（ひと揉みごとに、新しいあとへ入れかわる）
+        const ph = this.phase(c.which, i);
+        if (ph > 0.97 && !this.peak[`m${key}`]) { this.peak[`m${key}`] = true; this.addMark(c.which, a); }
+        else if (ph < 0.5) this.peak[`m${key}`] = false;
         this.drawHand(g, c, a, p, i === 0 ? -1 : 1);
       });
     }
@@ -143,6 +167,40 @@ export class KneadFx {
       g.fillText(text, label.x, label.y + 1);
     }
     g.restore();
+  }
+
+  addMark(which, a) {
+    const mine = this.marks.filter((m) => m.which === which);
+    if (mine.length >= 4) this.marks.splice(this.marks.indexOf(mine[0]), 1);
+    this.marks.push({ which, a: a + (Math.random() - 0.5) * 0.25, t: 0, life: 7 + Math.random() * 2, n: 1 + Math.floor(Math.random() * 3) });
+  }
+
+  /** 指のあと：押しこまれたところに、桃色の指の形が残って、ゆっくり引いていく */
+  drawMarks(g, circles) {
+    for (const m of this.marks) {
+      const c = circles.find((cc) => cc.which === m.which);
+      if (!c) continue;
+      const fade = Math.min(1, m.t / 0.25) * Math.min(1, (m.life - m.t) / 2.5);
+      if (fade <= 0) continue;
+      const d = c.r * 0.5;
+      g.save();
+      g.globalAlpha *= 0.75 * fade;
+      g.translate(c.x + Math.cos(m.a) * d, c.y + Math.sin(m.a) * d);
+      g.rotate(m.a - Math.PI / 2);   // 画像のふくらみ（上）が、円の中心を向く
+      const im = fxImg(`knead_mark_0${m.n}`);
+      if (im) {
+        drawFxBox(g, im, 0, 0, c.r * 0.42, 0.5, 0.5);
+      } else {
+        g.fillStyle = 'rgba(255, 105, 170, 0.55)';
+        for (let i = 0; i < 4; i++) {
+          const u = (i - 1.5) / 1.5;
+          g.beginPath();
+          g.ellipse(u * c.r * 0.22, -(1 - u * u) * c.r * 0.08, c.r * 0.06, c.r * 0.085, u * 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      g.restore();
+    }
   }
 
   /** 手：ふちの点（角度 a）から、指を円の中へ。side：-1 = 左手・1 = 右手 */

@@ -345,6 +345,7 @@ export const shotMethods = {
     this.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 34 * big, color: col, width: 4, alpha: 0.9, life: 0.6 });
     if (D.kind === 'breath') this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'full', life: 1.0, inSec: 0.1 });
     if (D.kind === 'breath') this.fx({ type: 'breathFog', k: 0.9 });   // 吐息の曇り（2026-11-30）
+    if (D.kind === 'breath' && src) this.emit('breathPuff', { from: src, n: 4 });   // 吐息のかたまりが、顔へ（2026-12-15）
     if (D.kind === 'beam') this.fx({ type: 'flash', color: col, alpha: 0.25 });
     if (big >= 2) this.fx({ type: 'shake', power: 1.2 });
     const ear = this.shotEarOf(e);   // 左右から：その耳からだけ（2026-11-29）
