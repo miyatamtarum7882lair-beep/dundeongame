@@ -39,5 +39,12 @@ export const STAGE_GUESTS = {
     theme: '城に召し上げられた子',
     girls: CASTLE_ALL_GUESTS,
     combos: ['veiledConfession', 'milkSqueeze', 'jealousPamper', 'remedialDemo', 'afterSchool', 'scentQueue']   // 2026-12-10 改革：落ちこぼれ魔導師・香りのバニー（城のゲスト）との組も
+  },
+  // 東洋の町（エクストラステージ。2026-12-15）：町の 6 人（data/eastGirls.js）と、町に来た理由のある子
+  //   街区ごとの出やすさは data/terrainCast.js の east
+  east: {
+    theme: '東洋の町に来た子',
+    girls: ['bustFox', 'peonyFox', 'oldFox', 'shrinkWitch', 'milkMama', 'fallenSister', 'veilDancer', 'bellGirl', 'pirate', 'dragonMiko'],
+    combos: []
   }
 };

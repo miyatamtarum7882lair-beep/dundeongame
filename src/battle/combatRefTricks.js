@@ -665,6 +665,7 @@ export const refTricksMethods = {
   refOnClimax() {
     const p = this.p;
     const S = R(this).switch ?? {};
+    this.eastOnClimax?.();   // おあずけの札も（2026-12-15。combatEast.js）
     if (this.lock) this.lockClear('climax');   // 鍵は、果てたら外れる（イベントなど、鍵の外で果てたとき）
     const binders = this.climaxBinders?.() ?? [];
     const sps = new Set();

@@ -13,8 +13,16 @@ export const KNEADERS = {
   traineeSuccubus: 'hand',
   nigiIdol: 'hand',
   pirate: 'rough',
-  bustFox: 'rough'
+  bustFox: 'rough',
+  // 東洋の町の子（2026-12-15）：ギャルは「たまたまもみもみ」（手）、チャイナメイドは「足裏ふみふみ」（黒いパンストの足の裏）
+  goldBikini: 'gal',
+  pandaMaid: 'foot'
 };
+
+/** もみほぐしの出やすさ（balance の knead.chance の代わり。看板にしている子は、よく来る） */
+export const KNEAD_CHANCE = { goldBikini: 0.4, pandaMaid: 0.32 };
+/** 足でする子（ui/kneadFx.js が、手の代わりに足の裏を描く） */
+export const KNEAD_FEET = new Set(['foot']);
 
 /** はじめに、もみほぐすとき */
 export const KNEAD_LINES = {
@@ -35,6 +43,18 @@ export const KNEAD_LINES = {
     'ここ、押すと……ほら、じわってにじんでくる♡',
     'いっしょうけんめい我慢してるとこ、ぜんぶ指でわかっちゃう♡',
     '力をこめるほど、ほぐしがいがあるんだよね……♡'
+  ],
+  gal: [
+    'たまたま、もみもみ♡ ……うわ、ぱんぱんじゃん',
+    'ほら、両手でもみもみ。……先っぽ、もっとカリカリしやすくなるよ？',
+    'ざこ♡ もまれただけで、そんな顔すんの？',
+    'もみもみ……ふたつとも、あっついね♡'
+  ],
+  foot: [
+    'ふみふみ、してあげまちゅね♡ ……黒いパンストの、足の裏で',
+    'ちっちゃいの、足の裏で覆えちゃいまちゅ♡ ……ふみ、ふみ',
+    '足の指で、きゅっ♡ ……つまんじゃいまちた',
+    'よちよち……♡ 足の裏、あったかいでちゅか？'
   ],
   rough: [
     'じっとしてな。……こねくり回して、ぐずぐずにしてやるよ♡',

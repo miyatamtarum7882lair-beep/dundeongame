@@ -23,6 +23,13 @@ for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
     const e = ENEMIES_BY_ID[id];
     assert.ok(e && !e.boss && (e.stage ?? 1) !== no, `${stageId}：${id} は、ほかのステージの子`);
   }
+  // 2026-12-15：自分の子がまだいないステージ（東洋の町）は、ゲストでなく仮の顔ぶれ（fill）がステージの子になる
+  const ownYet = Object.values(ENEMIES_BY_ID).some((e) => (e.stage ?? 1) === no);
+  if (!ownYet && G.fill) {
+    assert.deepEqual([...stageRoster(stageId)].sort(), [...new Set(G.fill)].filter((id) => ENEMIES_BY_ID[id]).sort(), `${stageId}：仮の顔ぶれ`);
+    assert.ok(G.girls.every((id) => G.fill.includes(id)), `${stageId}：ゲストは仮の顔ぶれの中`);
+    continue;
+  }
   assert.deepEqual([...stageGuests(stageId)].sort(), [...new Set(G.girls)].sort(), `${stageId}：決めたゲストだけ`);
   const w = spawnWeightsFor(createDefaultSave().persistent, B, stageId);
   for (const id of G.girls) assert.ok(w[id] > 0, `${stageId}：${id} が出る`);

@@ -5,7 +5,7 @@ import { viewZoom } from './viewZoom.js';
 import { COMPANIONS } from '../data/companions.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { hasCharmSetup } from './girlCodexView.js';
-import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
+import { STAGES_BY_ID, stageUnlocked, stageLabel } from '../data/stages.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../dungeon/baseMap.js';
 import { placeLabels } from './labelPlace.js';
 /**
@@ -104,7 +104,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       } else if (u.prop?.kind === 'door') {
         const s = STAGES_BY_ID[u.prop.stageId];
         const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
-        name = `ステージ${s?.no ?? ''}　${s?.name ?? ''}`;
+        name = `${stageLabel(s)}　${s?.name ?? ''}`;
         color = open ? s.color : '#9a8aa0';
       } else if (u.prop?.kind === 'allyNook') {   // エロ味方の家具（2026-12-11）
         color = LEWD_ALLIES[u.prop.id]?.color ?? color;

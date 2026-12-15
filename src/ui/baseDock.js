@@ -4,7 +4,7 @@
 //   記録（面影の間・図鑑・回想）・そのほか（掲示板・設定・タイトルへ）。
 //   それぞれの横に、いまできることの印（battle/baseTodo.js と同じもの）。置き物を歩いて調べるのも、今までどおりできる。
 //   「▸」で細く畳める（save.settings.baseDockOpen）。ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/mouseHud.js と同じ）
-import { STAGES } from '../data/stages.js';
+import { STAGES, stageLabel } from '../data/stages.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
@@ -159,7 +159,7 @@ export class BaseDock {
     Object.assign(h.style, { font: `700 14px ${this.B.ui.fontFamily}`, color: '#ffd0e6', marginBottom: '6px' });
     pop.append(h);
     for (const s of stages) {
-      const b = this.btn('', () => { this.closePop(); this.act('door', s.id); }, { disabled: !s.open, title: s.open ? `ステージ${s.no}「${s.name}」へ` : s.why });
+      const b = this.btn('', () => { this.closePop(); this.act('door', s.id); }, { disabled: !s.open, title: s.open ? `${stageLabel(s)}「${s.name}」へ` : s.why });
       b.replaceChildren();
       Object.assign(b.style, { width: '100%', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left', padding: '7px 10px', marginTop: '4px' });
       const no = document.createElement('span');
@@ -221,6 +221,6 @@ export function dockStages(unlocked, cleared) {
   return STAGES.filter((s) => !s.planned).map((s) => {
     const need = s.unlockAfter ? STAGES.find((x) => x.id === s.unlockAfter) : null;
     const open = unlocked(s.id);
-    return { id: s.id, no: s.no, name: s.name, open, cleared: cleared(s.id), why: open ? '' : `ステージ${need?.no ?? '?'}「${need?.name ?? ''}」をクリアすると開く` };
+    return { id: s.id, no: s.no, name: s.name, open, cleared: cleared(s.id), why: open ? '' : `${need ? stageLabel(need) : 'ステージ?'}「${need?.name ?? ''}」をクリアすると開く` };
   });
 }

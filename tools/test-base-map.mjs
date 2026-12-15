@@ -19,8 +19,8 @@ exp.on('baseInteract', (u) => seen.push(u));
 assert.ok(exp.base, '拠点モード');
 assert.equal(exp.units.filter((u) => u.kind === 'enemy').length, 0, '敵はいない');
 const doors = exp.units.filter((u) => u.kind === 'prop' && u.prop.kind === 'door');
-assert.equal(doors.length, 5, '扉は 5 つ');
-assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.slice(0, 5).map((s) => s.id), 'ステージの順');
+assert.equal(doors.length, STAGES.length, '扉はステージの数（2026-12-15：エクストラの東洋の町で 6 つ）');
+assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.map((s) => s.id), 'ステージの順');
 assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上側（いちばん上の行）');
 // デバッグの一角（立て札・装備棚・浄化の泉）は、開発中（vite・npm run app）だけ。テスト（Node）は配った exe と同じく、置かない（2026-12-09）
 const DEBUG_PROPS = new Set(['debugSign', 'debugArmory', 'debuffWipe']);

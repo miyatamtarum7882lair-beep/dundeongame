@@ -120,7 +120,14 @@ export const GIRL_BRAINS = {
   throneHips: { role: 'binder', quirks: ['pounce', 'loner'], line: '玉座に運んで、上から押しつぶす' },
   roseBride: { role: 'teaser', quirks: ['tease', 'early'], line: 'そばにいて、メロメロを溢れさせる' },
   moonWolf: { role: 'support', quirks: ['crowd', 'opportunist'], line: '負けた顔を撮って、階じゅうの子に配る' },
-  tailMaw: { role: 'binder', quirks: ['pounce', 'hunter'], line: '遠くから尾の口で呑みこんで、時間で吸う' }
+  tailMaw: { role: 'binder', quirks: ['pounce', 'hunter'], line: '遠くから尾の口で呑みこんで、時間で吸う' },
+  // 東洋の町の子（2026-12-15）
+  sealNymph: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 1200, line: '札でおあずけして、溜めきってから、はがして一気に' },
+  yuFox: { role: 'support', quirks: ['crowd', 'pounce'], line: '分身で囲んで、どれが本物かわからないうちに抱きしめる' },
+  fallenPaladin: { role: 'sniper', quirks: ['loner', 'tease'], line: '離れた所から指の輪でしごいて、濃くしてから口で受ける' },
+  nurseImp: { role: 'trickster', quirks: ['opportunist', 'ripe'], ripeAt: 1000, line: 'ウェブに注射して、次の絶頂でノードごと搾る' },
+  pandaMaid: { role: 'binder', quirks: ['opportunist', 'early'], line: '小さくして、抱っこして、足の裏でふみふみ' },
+  goldBikini: { role: 'teaser', quirks: ['tease', 'early'], line: 'たまたまをもんでから、先っぽをカリカリしてゲージを上げる' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

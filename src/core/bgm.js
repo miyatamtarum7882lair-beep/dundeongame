@@ -29,7 +29,8 @@ const KS = {
   guitar: { bright: 0.42, t60: 2.0, len: 2.2 },
   harpsi: { bright: 0.72, t60: 3.2, len: 2.4 },
   pizz: { bright: 0.5, t60: 0.6, len: 0.8 },
-  upright: { bright: 0.28, t60: 1.2, len: 1.4 }
+  upright: { bright: 0.28, t60: 1.2, len: 1.4 },
+  koto: { bright: 0.8, t60: 1.9, len: 2.2 }   // 箏（東洋の町。2026-12-15）：明るく、すっと消える
 };
 
 /**
@@ -573,6 +574,17 @@ export class BgmPlayer {
         if (last && (inBar === 8 || inBar === 10)) this.timpani(out, t, 0.1 * g, 38);
         if (inBar === 0 && barIdx % 4 === 0) this.toll(out, t, 0.035 * g);
         break;
+      case 'east':   // 東洋の町：遠い太鼓（頭）と、拍子木（4 拍目）
+        if (inBar === 0) this.kick(out, t, 0.16 * g, true);
+        if (inBar === 8 && B2) this.kick(out, t, 0.1 * g, true);
+        if (inBar === 12 || (last && inBar === 14)) this.rim(out, t, 0.032 * g);
+        break;
+      case 'taiko':   // 楼閣の庭：大太鼓（ドン・ドドン）と縁打ち。部分の最後は連打
+        if (inBar === 0 || inBar === 8) this.timpani(out, t, (inBar === 0 ? 0.22 : 0.17) * g, 38);
+        if (inBar === 6 || inBar === 10) this.timpani(out, t, 0.11 * g, 38);
+        if (inBar === 4 || inBar === 12) this.rim(out, t, 0.04 * g);
+        if (last && inBar >= 12) this.timpani(out, t, 0.09 * g, 41);
+        break;
       default:
         break;
     }
@@ -591,7 +603,7 @@ export class BgmPlayer {
   voice(inst, out, midi, t, dur, gain) {
     const f = NOTE(midi);
     switch (inst) {
-      case 'harp': case 'guitar': case 'harpsi': case 'pizz': case 'upright': return this.pluck(inst, out, midi, t, dur, gain);
+      case 'harp': case 'guitar': case 'harpsi': case 'pizz': case 'upright': case 'koto': return this.pluck(inst, out, midi, t, dur, gain);
       case 'celesta': return this.fmBell(out, f, t, gain, { ratio: 4, index: 2.2, idxSec: 0.12, decay: 1.9, partial: 0.22 });
       case 'musicBox': return this.fmBell(out, f, t, gain, { ratio: 5.4, index: 1.6, idxSec: 0.08, decay: 1.4, partial: 0.3 });
       case 'vibes': return this.vibes(out, f, t, dur, gain);

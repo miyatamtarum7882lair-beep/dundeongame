@@ -9,6 +9,8 @@ import { COMPANION_DESIGNS, COMPANION_HAIR_DEFAULT } from './companionDesigns.js
 import { FINAL_DESIGNS } from './finalGirlDesigns.js';
 import { SUMMON_DESIGNS } from './summonGirlDesigns.js';
 import { SUMMON_ART } from './summonGirls.js';
+import { EAST_DESIGNS } from './eastGirlDesigns.js';
+import { EAST_ART } from './eastGirls.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -171,6 +173,12 @@ for (const [id, d] of Object.entries(FINAL_DESIGNS)) {
 // 召喚の子 7 人（2026-12-12。docs/girls/prompts/summon/<ID>.md）。絵が届くまで、似た子の絵を借りる（SUMMON_ART）
 for (const [id, d] of Object.entries(SUMMON_DESIGNS)) {
   GIRL_LOOKS[id] = SUMMON_ART[id] ? { art: SUMMON_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
+  GIRL_NAMES[id] = d.name;
+}
+
+// 東洋の町の子 6 人（2026-12-15。docs/girls/prompts/east/<ID>.md）。髪型の ID は、依頼文の髪型の id（絵は public/assets/sprites/<ID>.<髪型の id>.png）
+for (const [id, d] of Object.entries(EAST_DESIGNS)) {
+  GIRL_LOOKS[id] = EAST_ART[id] ? { art: EAST_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: d.hair[k].id, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;
 }
 

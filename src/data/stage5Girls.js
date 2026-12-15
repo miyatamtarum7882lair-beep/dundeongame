@@ -12,6 +12,7 @@
 //   2026-12-05：自動プレイ Lv5000・30 回（種 11）：屋敷は 平均 2.0 階・246 ターンで負け、淫魔城は 2.2 で 1.8 階・213 ターン（最後のステージのほうが早い）。
 //   2.6 にすると 2.6 階・248 ターンで、かえって長くもった（理由はまだ調べていない）。なので 2.2 のまま
 import { SUMMON_TABLE, SUMMON_NUMS_OVERRIDE, SUMMON_SIG_SETUP, SUMMON_PULL, SUMMON_GIRL_CFG } from './summonGirls.js';
+import { EAST_TABLE, EAST_NUMS_OVERRIDE, EAST_GIRL_CFG } from './eastGirls.js';
 
 export const STAGE5_POWER = 2.2;
 const P = (x) => Math.round(x * STAGE5_POWER * 1000) / 1000;
@@ -523,8 +524,9 @@ const NUMS_OVERRIDE = {
 };
 
 // 召喚の子 7 人（2026-12-12。data/summonGirls.js）も、同じ表の書き方で作る。STAGE5_TABLE は最後のステージの 23 人のまま
-export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE };
-Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE);
+// 東洋の町の子 6 人（2026-12-15。data/eastGirls.js）も
+export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE, ...EAST_TABLE };
+Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE, EAST_NUMS_OVERRIDE);
 
 export const STAGE5_SKILL_DEFS = {};
 export const STAGE5_SKILL_NUMS = {};
@@ -584,4 +586,4 @@ export const STAGE5_GIRL_CFG = {
   violetHorn: { body: { bust: true }, kit: {} },
   pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35] } }
 };
-Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG);   // 召喚の子（2026-12-12）
+Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）

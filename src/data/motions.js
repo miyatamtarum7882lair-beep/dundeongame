@@ -13,6 +13,7 @@
 //   '~2'         この layout の2番目を左右反転したコマ
 //
 // fps: 再生の速さ / loop: false は1回だけ再生（攻撃・特殊攻撃・被弾）/ optional: なくても警告しない
+import { EAST_SKILL_MOTIONS } from './eastGirls.js';   // 東洋の町の子の技のコマ（2026-12-15）
 export const MOTIONS = [
   { id: 'idle', label: '待機', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true,
     poses: ['まっすぐ立って、こちらを向く'] },
@@ -206,10 +207,13 @@ export const SKILL_MOTIONS = {"impRain":"skill_breath","impRing":"skill_breath",
   "wchSig":"skill_cast","shrShrink":"skill_cast","dpFail":"skill_cast","dpSeal":"skill_cast","dpSig":"skill_cast","swLecture":"skill_cast","gsSpread":"skill_cast","ofSig":"skill_cast","cgGlow":"skill_cast","cgSig":"skill_cast","wsPure":"skill_cast","psBless":"skill_cast","faBless":"skill_cast","mmShrink":"skill_cast",
   "himeSplit":"skill_clone","bfClone":"skill_clone","pfDecoy":"skill_clone","pfSig":"skill_clone","ofClone":"skill_clone",
   "phCarry":"skill_carry","tmSit":"skill_carry","mmBig":"skill_carry"};
+Object.assign(SKILL_MOTIONS, EAST_SKILL_MOTIONS);   // 東洋の町の子（2026-12-15。data/eastGirls.js）
 // 子ごとの、技の種類のコマ（SKILL_MOTIONS の技を持つ子）
 export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":["skill_breath"],"dragonMiko":["skill_breath"],"scentBunny":["skill_breath"],"fallenSister":["skill_stomp"],"soleImp":["skill_stomp"],"hoseOnee":["skill_stomp"],"queenSucc":["skill_stomp"],"veilDancer":["skill_stomp"],"clawFiend":["skill_stomp"],"jitoMaid":["skill_stomp"],"hipOnee":["skill_hip"],"bigHipBunny":["skill_hip"],"squatBunny":["skill_hip"],"shrinkWitch":["skill_hip","skill_cast"],"meltBunny":["skill_hip"],"maskedNun":["skill_hip"],"headMaid":["skill_hip"],"hipThief":["skill_hip"],"fallenDancer":["skill_hip"],"kissDevil":["skill_kiss"],"thiefChan":["skill_kiss"],"sweetOnee":["skill_kiss"],"kissBunny":["skill_kiss"],"smugAngel":["skill_kiss"],"wetMaid":["skill_kiss"],"nigiIdol":["skill_kiss"],"copyImp":["skill_kiss"],"witchSuccubus":["skill_cast"],"dropoutMage":["skill_cast"],"seniorWitch":["skill_cast"],"glassSaint":["skill_cast"],"oldFox":["skill_cast","skill_clone"],"crestGal":["skill_cast"],"whiteSucc":["skill_cast"],"pinkSaint":["skill_cast"],"fallingAngel":["skill_cast"],"milkMama":["skill_cast","skill_carry"],"princess":["skill_clone"],"bustFox":["skill_clone"],"peonyFox":["skill_clone"],"peachHorn":["skill_carry"],"tamer":["skill_carry"],
   // 召喚の子（2026-12-12）：しっぽのある子は、しっぽで吸う
-  "tongueFiend":["skill_kiss","skill_tail"],"hornNun":["skill_cast","skill_tail"],"goldEmpress":["skill_carry"],"throneHips":["skill_hip","skill_carry"],"roseBride":["skill_kiss","skill_tail"],"moonWolf":["skill_tail"],"tailMaw":["skill_kiss","skill_tail"]};
+  "tongueFiend":["skill_kiss","skill_tail"],"hornNun":["skill_cast","skill_tail"],"goldEmpress":["skill_carry"],"throneHips":["skill_hip","skill_carry"],"roseBride":["skill_kiss","skill_tail"],"moonWolf":["skill_tail"],"tailMaw":["skill_kiss","skill_tail"],
+  // 東洋のステージの子（2026-12-15。data/eastGirlDesigns.js）
+  "sealNymph":["skill_hip","skill_cast"],"yuFox":["skill_tail","skill_clone"],"fallenPaladin":["skill_kiss"],"nurseImp":["skill_cast"],"pandaMaid":["skill_stomp","skill_cast","skill_carry"],"goldBikini":[]};
 for (const [id, extra] of Object.entries(GIRL_SKILL_MOTIONS)) CHARACTER_MOTIONS[id] = [...GIRL_MOTIONS.slice(0, GIRL_MOTIONS.indexOf('skill_signature') + 1), ...extra, ...GIRL_MOTIONS.slice(GIRL_MOTIONS.indexOf('skill_signature') + 1)];
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',

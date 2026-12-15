@@ -92,6 +92,7 @@ export const densityMethods = {
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
     gain *= heroDensityMul(this.p, this.B);   // 勇者のウェブの外周「濃さの手綱」
     gain *= this.kneadMul?.() ?? 1;   // もみほぐされている（2026-12-15。combatKnead.js）
+    gain *= this.sealDensityMul?.() ?? 1;   // おあずけの札（2026-12-15。combatEast.js）
     const D = this.B.expDensity;
     if (!full && !noMpCut && this.hs.mp / Math.max(1, this.hs.maxMp) >= (D.highMpAt ?? 2)) gain *= Math.max(D.highMpMul ?? 1, this.kneadHighMpMul?.() ?? 0);   // ほぐされていると、ゆるむ   // noMpCut：リアルタイムの遠距離攻撃（2026-12-13）
     if (full || this.bound?.edge) gain *= this.weakEdgeMul?.() ?? 1;   // 永続デバフ「焦らしに弱い」：焦らしの間に濃くなる量   // MP が半分以上なら、ほとんど濃くならない（焦らしの技は別）
@@ -124,6 +125,7 @@ export const densityMethods = {
     const run = this.save.currentRun;
     const now = run?.expDensity ?? 0;
     if (!(now > 0) || this.bound || this.climax?.isClimax?.()) return;
+    if (this.sealOn?.()) return;   // おあずけの札のあいだは、歩いても減らない（2026-12-15）
     const cap = (D.decayAboveMul - 1) / D.expPer;
     const above = Math.max(0, now - cap);
     const next = Math.max(0, now - now * (D.actionRate?.[kind] ?? 0) - above * (D.aboveRate?.[kind] ?? 0));
@@ -171,16 +173,18 @@ export const densityMethods = {
    */
   climaxWebCount(density = this.expDensity()) {
     const W = this.B.expDensity.webMix;
-    if (!W || !(density > 0)) return 0;
-    const mul = 1 + density * (this.B.expDensity.expPer ?? 0);
-    const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5));
-    return Math.max(0, Math.min(W.max ?? 6, n, ownedHeroNodes(this.p).length));
+    const dose = this.eastDose?.() ?? 0;   // 注射の小悪魔ナースのおくすり（2026-12-15）：1 つにつき、溶けこむノード +1・上限も +1
+    if (!W || (!(density > 0) && !dose)) return 0;
+    const mul = 1 + Math.max(0, density) * (this.B.expDensity.expPer ?? 0);
+    const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5)) + dose;
+    return Math.max(0, Math.min((W.max ?? 6) + dose, n, ownedHeroNodes(this.p).length));
   },
 
   // ---- 絶頂の溜め：絶頂した瞬間の濃さ（とその倍率）。絶頂の間のドレインは、すべてこの倍率で ----
   openClimaxPool() {
     const start = this.expDensity();
     this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst', webN: this.climaxWebCount(start) };
+    this.doseSpent?.();   // おくすりは、この絶頂で使いきる（2026-12-15。combatEast.js）
   },
 
   /** 最後のドレインで、濃さに混ざっていたウェブも、いっしょに吸われる（拘束している子へ、順に） */

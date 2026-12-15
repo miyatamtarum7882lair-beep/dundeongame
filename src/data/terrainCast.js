@@ -20,6 +20,15 @@ export const TERRAIN_CAST = {
     plaza: { crowdOnee: 2 },
     tavern: { pirate: 3 },                                          // 酒場：お宝と港の話
     slum: { pirate: 2 }
+  },
+  // 東洋の町（2026-12-15）：街区に合う子。町の 6 人（data/eastGirls.js）は、街区ごとに 1 人が看板（×3）。仙女は、どの街区にも
+  east: {
+    onsen: { yuFox: 3, bustFox: 2, peonyFox: 2 },                   // 露天風呂：幻の九尾（九尾の一族）
+    inn: { pandaMaid: 3, oldFox: 2, shrinkWitch: 1.5, milkMama: 1.5 },   // 宿の座敷：お世話係と、小さくする魔法
+    apothecary: { nurseImp: 3, fallenSister: 2 },                   // 薬屋通り：診療所のナース
+    sakura: { fallenPaladin: 3, veilDancer: 2, bellGirl: 1.5 },     // 夜桜の舞台：堕ちた聖騎士・舞台の踊り手・お祭りの鈴
+    lakeside: { goldBikini: 3, pirate: 2 },                         // 湖畔の浜：金ビキニのギャル・船を着けた海賊
+    pavilion: { sealNymph: 2, dragonMiko: 2 }                       // 楼閣の庭：楼閣の仙女・社の巫女
   }
 };
 

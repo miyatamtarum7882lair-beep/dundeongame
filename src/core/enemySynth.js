@@ -1532,6 +1532,40 @@ export const ENEMY_SYNTH = {
     boing(rig, { start: 0.08, f0: 140, f1: 95, dur: 0.22, gain: 0.07 });
     slosh(rig, { start: 0.1, dur: 0.18, count: 3, lo: 400, hi: 1200, gain: 0.025, dense: 0.6 });
   },
+  // ---- 東洋の町の子（2026-12-15）----
+  // おあずけの札がはがれる：紙の裂ける音（びりっ）→ ほどける鈴
+  sealTear(rig) {
+    noise(rig, { filter: 'highpass', f0: 4200, f1: 1600, q: 0.9, dur: 0.16, gain: 0.26, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 900, q: 1.4, start: 0.05, dur: 0.12, gain: 0.16, attack: 0.002 });
+    for (let i = 0; i < 4; i++) chime(rig, { f: [2637, 3136, 2349, 3520][i], start: 0.14 + 0.07 * i, dur: 0.6, gain: 0.05, bright: 1.5 });
+  },
+  // 注射：ちくっ（細い高い音）
+  needlePrick(rig) {
+    tone(rig, { type: 'sine', f0: 3800, f1: 2600, dur: 0.05, gain: 0.12, attack: 0.001 });
+    noise(rig, { filter: 'highpass', f0: 6000, f1: 4000, dur: 0.03, gain: 0.08, attack: 0.001 });
+    tone(rig, { type: 'triangle', f0: 1400, f1: 900, start: 0.04, dur: 0.06, gain: 0.05 });
+  },
+  // 押し子：きゅうう（ゴムのこすれ）と、薬の泡
+  plungerPush(rig) {
+    vib(rig, { type: 'sawtooth', f0: 520, f1: 380, dur: 0.5, gain: 0.035, attack: 0.08, vibHz: 22, vibDepth: 14 });
+    for (let i = 0; i < 4; i++) bubble(rig, { start: 0.2 + i * 0.08, f: 700 + i * 160, gain: 0.05 });
+  },
+  // ネイルのカリカリ：硬い爪先が、細かく 3 回
+  nailScratch(rig) {
+    for (let i = 0; i < 3; i++) {
+      noise(rig, { filter: 'bandpass', f0: 5200, f1: 3400, q: 3, start: i * 0.045, dur: 0.035, gain: 0.16, attack: 0.001 });
+      tone(rig, { type: 'square', f0: 2400 + 200 * i, start: i * 0.045, dur: 0.012, gain: 0.02 });
+    }
+    slosh(rig, { start: 0.15, dur: 0.18, count: 3, lo: 500, hi: 1400, gain: 0.025, dense: 0.6 });
+  },
+  // 指わっか：にゅこ、にゅこ（2 拍。湿った手袋が滑る）
+  ringStroke(rig) {
+    for (let i = 0; i < 2; i++) {
+      noise(rig, { filter: 'bandpass', f0: 900, f1: 1500, q: 2.2, start: i * 0.26, dur: 0.18, gain: 0.1, attack: 0.03 });
+      slosh(rig, { start: i * 0.26 + 0.04, dur: 0.16, count: 3, lo: 380, hi: 1100, gain: 0.03, dense: 0.6 });
+    }
+    insultGiggleLite(rig, 0.55);
+  },
   // 見返りの妖女：ふわりと翻る裾の音（と鈴）
   sakuraWind(rig) {
     noise(rig, { f0: 600, f1: 1800, q: 0.7, dur: 0.9, gain: 0.12, attack: 0.35 });

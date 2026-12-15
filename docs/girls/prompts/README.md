@@ -118,6 +118,15 @@
 - [夜の銀狼（moonWolf）](summon/moonWolf.md)：14 種類 52 コマ
 - [尾の口のサキュバス（tailMaw）](summon/tailMaw.md)：15 種類 56 コマ
 
+## 東洋のステージの女の子（docs/new-girls-2/design.md）
+
+- [おあずけ札の仙女（sealNymph）](east/sealNymph.md)：15 種類 56 コマ
+- [幻の九尾（yuFox）](east/yuFox.md)：14 種類 52 コマ
+- [堕ちた聖騎士（fallenPaladin）](east/fallenPaladin.md)：14 種類 52 コマ
+- [注射の小悪魔ナース（nurseImp）](east/nurseImp.md)：14 種類 52 コマ
+- [お世話係のチャイナメイド（pandaMaid）](east/pandaMaid.md)：16 種類 60 コマ
+- [金ビキニのギャル（goldBikini）](east/goldBikini.md)：13 種類 48 コマ
+
 ## 仲間と、堕ちた仲間
 
 - [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
@@ -145,4 +154,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 4698 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 5018 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

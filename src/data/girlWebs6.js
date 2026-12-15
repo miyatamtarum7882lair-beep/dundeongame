@@ -129,7 +129,14 @@ const SPEC = {
   throneHips: { branchNames: { charm: 'お尻の道', cruel: '玉座の道', tease: '入れ替わりの道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '玉座の極み', words: ['大きなお尻', '玉座', '入れ替わり'] },
   roseBride: { branchNames: { charm: '胸の道', cruel: '花嫁の道', tease: '誓いの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'dreamFog'], kiwami: '永遠の誓いの極み', words: ['花嫁の胸', '花嫁', 'メロメロ'] },
   moonWolf: { branchNames: { charm: '胸と手の道', cruel: '銀狼の道', tease: '写しの道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'handLed'], kiwami: 'アルバムの極み', words: ['レースの胸', '銀狼', '写し'] },
-  tailMaw: { branchNames: { charm: '口の道', cruel: 'サキュバスの道', tease: '尾の口の道' }, favorite: ['bind', 'skill'], st: ['limp', 'manaLeak'], kiwami: '底なしの極み', words: ['ふたつの口', 'サキュバス', '尾の口'] }
+  tailMaw: { branchNames: { charm: '口の道', cruel: 'サキュバスの道', tease: '尾の口の道' }, favorite: ['bind', 'skill'], st: ['limp', 'manaLeak'], kiwami: '底なしの極み', words: ['ふたつの口', 'サキュバス', '尾の口'] },
+  // 東洋の町の子（2026-12-15。data/eastGirls.js）
+  sealNymph: { branchNames: { charm: 'お尻の道', cruel: '魔物娘の道', tease: 'おあずけの道' }, favorite: ['skill', 'bind'], st: ['manaLeak', 'footTamed'], kiwami: 'おあずけの極み', words: ['羽衣のお尻', '仙女', 'おあずけ'] },
+  yuFox: { branchNames: { charm: '胸とお尻の道', cruel: '魔物娘の道', tease: '分身の道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'dreamFog'], kiwami: '九尾の極み', words: ['着物の胸', '九尾', '分身'] },
+  fallenPaladin: { branchNames: { charm: '口と手の道', cruel: '堕ちた冒険者の道', tease: '指わっかの道' }, favorite: ['gaze', 'skill'], st: ['weakExposed', 'gazeLocked'], kiwami: 'わっかの極み', words: ['舌と指', '聖騎士', '指わっか'] },
+  nurseImp: { branchNames: { charm: '胸と手の道', cruel: '小悪魔の道', tease: '注射の道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'manaLeak'], kiwami: '投薬の極み', words: ['ナースの胸', 'ナース', 'おくすり'] },
+  pandaMaid: { branchNames: { charm: '足の道', cruel: 'メイドの道', tease: 'お世話の道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: 'お世話の極み', words: ['パンストの足', 'お世話係', 'ちっちゃく'] },
+  goldBikini: { branchNames: { charm: '胸と手の道', cruel: 'ギャルの道', tease: 'カリカリの道' }, favorite: ['skill', 'bind'], st: ['handLed', 'weakExposed'], kiwami: 'ざこの極み', words: ['金ビキニの胸', 'ギャル', '先っぽ'] }
 };
 
 // しくみの数値のノード（2026-12-05。battle/girls/stage5/ が読む balance.girls[子].kit）。数値は仮
@@ -160,7 +167,14 @@ const MECH = {
   throneHips: [N('重い玉座', '押すたびに入れ替わるレベル +30%', cfgAdd('kit.levelPerPress', 0.001, { max: 0.008 })), N('遠くまで運ぶ', '玉座へ運べる距離 +2', cfgAdd('kit.carryFar', 2, { max: 10 }))],
   roseBride: [N('すぐメロメロ', 'メロメロが溢れるまで -2', cfgAdd('kit.meroMax', -2, { min: 6 })), N('深い誓い', '誓いのキスのメロメロ +1', cfgAdd('kit.vowAdd', 1, { max: 6 })), N('長い檻', 'ハートの檻が 1 ターン長い', cfgAdd('kit.cageTurns', 1, { max: 6 }))],
   moonWolf: [N('いい写し', '写し 1 枚ごとの、ほかの子の強さ +1%', cfgAdd('kit.photoBoost', 0.01, { max: 0.05 })), N('分厚いアルバム', '写しの上限 +10', cfgAdd('kit.photoMax', 10, { max: 60 }))],
-  tailMaw: [N('長い尾', '尾の丸呑みの届く距離 +1', cfgAdd('kit.swallowR', 1, { max: 6 })), N('よく吸う尾', '呑まれているあいだの吸う量 +25%', cfgAdd('kit.perSec', 0.003, { max: 0.03 })), N('ふたつの口の極み', 'ふたつの口の倍率 +0.5', cfgAdd('kit.twinMul', 0.5, { max: 3.5 }))]
+  tailMaw: [N('長い尾', '尾の丸呑みの届く距離 +1', cfgAdd('kit.swallowR', 1, { max: 6 })), N('よく吸う尾', '呑まれているあいだの吸う量 +25%', cfgAdd('kit.perSec', 0.003, { max: 0.03 })), N('ふたつの口の極み', 'ふたつの口の倍率 +0.5', cfgAdd('kit.twinMul', 0.5, { max: 3.5 }))],
+  // 東洋の町の子（2026-12-15）：看板のしくみが、もっと強くなる
+  sealNymph: [N('長いおあずけ', 'おあずけの札が 2 ターン長い', cfgAdd('kit.sealTurns', 2, { max: 14 })), N('札の効き目', '札のあいだ濃くなる量 +0.2 倍', cfgAdd('kit.sealMul', 0.2, { max: 2.2 })), N('よく鳴る鈴', '鈴の札で寄ってくるマス +2', cfgAdd('kit.bellR', 2, { max: 12 }))],
+  yuFox: [N('もうひとりのわたし', '分身の上限 +1', cfgAdd('kit.cloneMax', 1, { max: 6 })), N('すばやい入れ替わり', '入れ替わりの間隔 -1 ターン', cfgAdd('kit.swapEvery', -1, { min: 2 })), N('みんなで抱擁', '九尾の抱擁で、となりの分身 1 体ごとの吸う量 +10%', cfgAdd('kit.hugPer', 0.1, { max: 0.7 }))],
+  fallenPaladin: [N('遠くからのわっか', '指わっかの届くマス +1', cfgAdd('kit.ringR', 1, { max: 8 })), N('しごき上手', '指わっか 1 回の濃さ +3', cfgAdd('kit.ringDensity', 3, { max: 24 })), N('重なるわっか', '指わっかの重なり +1', cfgAdd('kit.ringMax', 1, { max: 7 }))],
+  nurseImp: [N('多めの処方', 'おくすりの上限 +1', cfgAdd('kit.doseMax', 1, { max: 6 })), N('長い効き目', '堕ちるおくすりが 2 ターン長い', cfgAdd('kit.fallTurns', 2, { max: 12 })), N('きついおくすり', '堕ちるおくすりの効き目 +0.25 倍', cfgAdd('kit.fallMul', 0.25, { max: 2.5 }))],
+  pandaMaid: [N('ずっと赤ちゃん', 'ちっちゃくしまちゅが 3 ターン長い', cfgAdd('kit.shrinkTurns', 3, { max: 20 })), N('小さい子のお世話', '小さいあいだの技 +0.1 倍', cfgAdd('kit.smallMul', 0.1, { max: 1.8 }))],
+  goldBikini: [N('しつこいカリカリ', '先っぽカリカリの回数 +1', cfgAdd('kit.scratchN', 1, { max: 6 })), N('鋭いネイル', 'カリカリ 1 回の濃さ +4', cfgAdd('kit.scratchDensity', 4, { max: 30 })), N('もみもみ上手', 'もみもみの重ね 1 つごとのカリカリ +0.1 倍', cfgAdd('kit.kneadSyn', 0.1, { max: 0.8 }))]
 };
 
 export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => {

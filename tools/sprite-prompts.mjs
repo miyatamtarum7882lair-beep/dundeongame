@@ -1,7 +1,7 @@
 // File: tools/sprite-prompts.mjs
 // 全キャラのドット絵の依頼文を作る（2026-12-08。全員の絵を刷新するための版）。
 //   女の子 77 人（ステージ 1〜4：girlSpriteDesigns.js／最後のステージ：finalGirlDesigns.js／堕ちた仲間：companionDesigns.js）、
-//   召喚の子 7 人（summonGirlDesigns.js。2026-12-12）、
+//   召喚の子 7 人（summonGirlDesigns.js。2026-12-12）、東洋のステージの子 6 人（eastGirlDesigns.js。2026-12-15）、
 //   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
 //   全員共通の決まり（同じタッチ・約 3.6頭身・むちむち・困り眉・胸の強調・髪型の見直し）は src/data/spriteStyle.js。
 //   拘束（bind_*・bound）は、参考パック（npm run sprite -- pack <ID> <モーション>）で別に作るので、ここには入れない。
@@ -15,6 +15,7 @@ import { LEGACY_DESIGNS } from '../src/data/girlSpriteDesigns.js';
 import { FINAL_DESIGNS, FINAL_WALK } from '../src/data/finalGirlDesigns.js';
 import { COMPANION_DESIGNS, COMPANION_DESIGN_PARTS as CP } from '../src/data/companionDesigns.js';
 import { SUMMON_DESIGNS } from '../src/data/summonGirlDesigns.js';
+import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
@@ -40,6 +41,7 @@ export function spriteEntry(id) {
   if (LEGACY_DESIGNS[id]) return { kind: 'girl', group: `stage${LEGACY_DESIGNS[id].stage}`, d: withPortrait(id, LEGACY_DESIGNS[id]) };
   if (FINAL_DESIGNS[id]) return { kind: 'girl', group: 'final', d: FINAL_DESIGNS[id] };
   if (SUMMON_DESIGNS[id]) return { kind: 'girl', group: 'summon', d: SUMMON_DESIGNS[id] };
+  if (EAST_DESIGNS[id]) return { kind: 'girl', group: 'east', d: EAST_DESIGNS[id] };
   if (COMPANION_DESIGNS[id]) {
     const d = COMPANION_DESIGNS[id];
     return { kind: d.kind === 'fallen' ? 'fallen' : 'companion', group: 'companions', d };
@@ -56,7 +58,7 @@ export function promptMotions(id) {
   return motionsFor(id).filter((mid) => MOTIONS_BY_ID[mid] && !S.isBindMotion(mid));
 }
 
-const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
+const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
 /** 待機が後ろ向き（肩越しにふり返る）の子か（2026-12-09。src/data/portraitLooks.js） */
 export const backIdle = (id) => Boolean(PORTRAIT_FACE[id] && idleIsBack(attrOf(id)));
 const hairOf = (id, d) => {
@@ -205,7 +207,7 @@ export function saveDir(id, style = 'a') {
 
 const GROUP_TITLE = {
   stage1: 'ステージ 1 の女の子', stage2: 'ステージ 2 の女の子', stage3: 'ステージ 3 の女の子', stage4: 'ステージ 4 の女の子',
-  final: '最後のステージの女の子', summon: '召喚の子', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
+  final: '最後のステージの女の子', summon: '召喚の子', east: '東洋のステージの女の子（docs/new-girls-2/design.md）', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
 };
 
 function doc(id) {
@@ -252,7 +254,7 @@ function doc(id) {
 }
 
 export function allSpriteIds() {
-  return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
+  return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(EAST_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
 }
 
 function writeAll() {

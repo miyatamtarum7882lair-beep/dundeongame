@@ -18,7 +18,7 @@ import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp
 import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf, lewdAllyAvailable } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
-import { STAGES, stageUnlocked } from '../data/stages.js';
+import { STAGES, stageUnlocked, FINAL_STAGE_ID } from '../data/stages.js';
 import { Combat } from '../battle/combat.js';
 import { EnemyPhase } from '../battle/enemyPhase.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
@@ -138,7 +138,7 @@ export class Exploration extends Emitter {
     // ステージ 2 の最後の階（姫の庭園）は、決まった形のボスの階：特別な階にはしない（お茶会の席の子などが出てしまう）
     if (theme && stageCfg(B, run.stageId)?.bossMap && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
     // 繁華街の最後の階（カジノの館）も、特別な階にはしない（2026-11-28）
-    if (theme && run.stageId === 'district' && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;
+    if (theme && stageDungeon(B, run.stageId).layout === 'district' && floor >= (stageDungeon(B, run.stageId).floorsPerDungeon ?? Infinity)) theme = null;   // 2026-12-15：東洋の町の楼閣の庭も
     // 淫魔城（2026-12-05 作り直し）：6 階層・10 枚の決まった並び（data/brothelFloors.js の CASTLE_FLOOR_ORDER）。2 枚の階層の行き来は dungeon/castleLevels.js
     const brothelOn = !arena && stageDungeon(B, run.stageId).layout === 'brothel';
     if (brothelOn) run.brothelTop = stageDungeon(B, run.stageId).floorsPerDungeon ?? 7;
@@ -162,7 +162,7 @@ export class Exploration extends Emitter {
     this.district = null;
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? null });
+      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? this.pickEastTerrain(floor) });
     run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
     this.setupSafeRoom(gen, floor, { arena: Boolean(arena) });   // セーフティルーム（3 の倍数の階。5×5。地図を作る前に場所を決める）
     this.map = new FloorMap(gen);
@@ -495,11 +495,30 @@ export class Exploration extends Emitter {
    *   最後の階（ボスの庭園）・地形の無いステージは、選ばない（空の配列）
    */
   terrainOptions(nextFloor) {
+    if (stageCfg(this.B, this.save.currentRun.stageId)?.randomTerrains) return [];   // 東洋の町（2026-12-15）：札は出さない。くじ（pickEastTerrain）
     if (this.dcfg.layout === 'brothel') return brothelChoices(this.save.currentRun, nextFloor);   // 淫魔城：2 階からは、2 種類のマップから選ぶ（2026-12-05）
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
     if (!SC?.terrains || (this.dcfg.layout && !['meadow', 'district', 'mansion'].includes(this.dcfg.layout))) return [];   // 2026-12-01：屋敷も   // 草原・繁華街と、部屋と通路の迷宮（ステージ 1）
     if ((SC.bossMap || this.dcfg.layout === 'district' || this.dcfg.layout === 'mansion') && nextFloor >= (this.dcfg.floorsPerDungeon ?? Infinity)) return [];   // 屋敷：主の間   // 最後の階（ボスの庭園・カジノの館）
     return pickTerrainChoices(SC.terrains, SC.terrainChoices ?? 2);
+  }
+
+  /**
+   * 東洋の町（2026-12-15）：この階の街区をくじで。同じ街区は 1 回の冒険で 1 回まで。最後の階・ほかのステージは null
+   *   run.eastTerrains：階 → 街区（同じ階を作り直しても、同じ街区。前の階で使った街区は出ない）
+   */
+  pickEastTerrain(floor) {
+    const run = this.save.currentRun;
+    const SC = stageCfg(this.B, run.stageId);
+    if (!SC?.randomTerrains || !SC.terrains) return null;
+    if (floor >= (stageDungeon(this.B, run.stageId).floorsPerDungeon ?? Infinity)) return null;
+    if (!run.eastTerrains || typeof run.eastTerrains !== 'object') run.eastTerrains = {};
+    if (run.eastTerrains[floor] && SC.terrains[run.eastTerrains[floor]]) return run.eastTerrains[floor];
+    const used = Object.entries(run.eastTerrains).filter(([f]) => Number(f) < floor).map(([, id]) => id);
+    const left = Object.fromEntries(Object.entries(SC.terrains).filter(([id]) => !used.includes(id)));
+    const id = pickTerrain(Object.keys(left).length ? left : SC.terrains, Math.random);
+    if (id) run.eastTerrains[floor] = id;
+    return id;
   }
 
   /** 寄り道を選んだ：その場で効くものを済ませて、次の階へ（terrain：選んだ地形。候補の中のものだけ） */
@@ -872,7 +891,7 @@ export class Exploration extends Emitter {
   /** ステージ 2 の地形を知らせる（階の始め） */
   announceTerrain(gen) {
     const SC = stageCfg(this.B, this.save.currentRun.stageId);
-    const T = gen.boss ? SC.bossMap : SC.terrains?.[gen.terrain];
+    const T = gen.boss ? SC.bossMap : gen.terrain && gen.terrain === SC.lastTerrain ? SC.lastFloor : SC.terrains?.[gen.terrain];
     if (!T) return;
     this.emit('log', 'girlNote', { text: `この階は「${T.label}」……${T.desc}` });
   }
@@ -3492,7 +3511,7 @@ export class Exploration extends Emitter {
     p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
     this.cashOutGold('clear');
     // 最後のステージを抜けた：勇者は目を覚ます（2026-12-01：夢魔の寝室を消して、大娼館が最後に）
-    if (sid === STAGES.at(-1).id) {
+    if (sid === FINAL_STAGE_ID) {   // 2026-12-15：エクストラステージ（東洋の町）は数えない
       p.awakenings = (p.awakenings ?? 0) + 1;
       this.emit('awaken', { count: p.awakenings });
     }

@@ -2,6 +2,7 @@ import { stage3Skills } from './stage3Girls.js';
 import { stage4Skills } from './stage4Girls.js';
 import { stage5Skills, STAGE5_TABLE, GIRL5_TABLE } from './stage5Girls.js';
 import { SUMMON_ENEMY } from './summonGirls.js';
+import { EAST_ENEMY } from './eastGirls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -201,6 +202,13 @@ for (const [id, [name, attr, sourceAttrs]] of Object.entries(SUMMON_ENEMY)) {
   const s = stage5Skills(id);
   ENEMIES.push({ id, name, attr, sourceAttrs, stage: 98, npcOnly: true, summonOnly: true, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill,
     native: GIRL5_TABLE[id].native });
+}
+
+// ---- 東洋の町の子 6 人（2026-12-15。docs/new-girls-2/design.md・data/eastGirls.js）----
+//   エクストラステージ「東洋の町」（ステージ 6）の子。生まれつきのエリートではない（エリートは、ふつうの子と同じ割合）
+for (const [id, [name, attr, sourceAttrs]] of Object.entries(EAST_ENEMY)) {
+  const s = stage5Skills(id);
+  ENEMIES.push({ id, name, attr, sourceAttrs, stage: 6, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill });
 }
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

@@ -90,7 +90,14 @@ export const ENEMY_THEMES = {
   throneHips: { main: '#ff5fb0', sub: '#3060d0', glow: '#e6eeff', accent: '#101018' },
   roseBride: { main: '#ff6fa8', sub: '#ffffff', glow: '#fff0f6', accent: '#e02060' },
   moonWolf: { main: '#ff8fc8', sub: '#a0b0e0', glow: '#f0f4ff', accent: '#3050a0' },
-  tailMaw: { main: '#ff5fc0', sub: '#a070e0', glow: '#f4e6ff', accent: '#101010' }
+  tailMaw: { main: '#ff5fc0', sub: '#a070e0', glow: '#f4e6ff', accent: '#101010' },
+  // 東洋の町の子（2026-12-15）
+  sealNymph: { main: '#ff8fd8', sub: '#f4f0ff', glow: '#fff0fa', accent: '#d0103a' },
+  yuFox: { main: '#ff8fc0', sub: '#8fc8ff', glow: '#eef6ff', accent: '#ffd36b' },
+  fallenPaladin: { main: '#ff7ab0', sub: '#ffd36b', glow: '#fff8e0', accent: '#101018' },
+  nurseImp: { main: '#ff5fc8', sub: '#a050d0', glow: '#ffe6f6', accent: '#101010' },
+  pandaMaid: { main: '#ff8fc8', sub: '#9fd0ff', glow: '#f0f8ff', accent: '#202028' },
+  goldBikini: { main: '#ff6fa8', sub: '#ffc23a', glow: '#fff4d0', accent: '#202020' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

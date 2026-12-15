@@ -10,6 +10,7 @@
 //   噴水（立体）：ハートの台座の 2 段の噴水。縁石・水面のさざ波・水の幕・しぶき・水中の桃色の灯り
 //   提灯の綱（立体）：細い通りの上に、建物から建物へ渡した、ハートの提灯の綱（主人公の真上は薄く）
 import { TILE, DECO } from '../dungeon/generate.js';
+import { isEast, drawEastFloor, drawEastRoof, EAST_FURN } from './east3d.js';
 
 const hash = (x, y, k = 0) => {
   let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -18,7 +19,9 @@ const hash = (x, y, k = 0) => {
 };
 const OUTDOOR = new Set(['plaza', 'rain', 'slum']);
 // 家具（建物ではない壁）
-const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE]);
+const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number)]);
+// 東洋の町（2026-12-15）：提灯の綱を渡す街区（渡り廊下はかけない）
+const EAST_SPANS = new Set(['onsen', 'apothecary', 'sakura']);
 const ROADLIKE = new Set([DECO.NONE, DECO.ROAD, DECO.EAVES, DECO.PUDDLE]);
 
 function heart(g, cx, cy, s, col) {
@@ -46,6 +49,7 @@ const walkAt = (map, x, y) => roadAt(map, x, y) && (streetBuildingAt(map, x, y -
 
 /** 外の街区の道。描いたら true（ほかの床・中の街区は false：いままでの絵） */
 export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
+  if (isEast(terrain)) return drawEastFloor(g, map, T, x, y, deco, terrain);   // 東洋の町（ui/east3d.js）
   if (terrain === 'club' && deco === DECO.CLUB) { drawClubTile(g, T, x * T, y * T, x, y); return true; }
   if (terrain === 'club' && deco === DECO.BOOTH) { drawVelvet(g, T, x * T, y * T, x, y); return true; }
   if (terrain === 'casino' && deco === DECO.CARPET) { drawCasinoCarpet(g, T, x * T, y * T, x, y); return true; }
@@ -310,6 +314,7 @@ function drawVelvet(g, T, px, py, x, y) {
 
 /** 屋上の 1 マス。map があれば、ふちの手すり（となりが建物でない辺） */
 export function drawRoofTile(g, T, x, y, unseen, time, map) {
+  if (map && isEast(map.terrain)) { drawEastRoof(g, T, x, y, unseen, time, map); return; }   // 瓦の屋根（ui/east3d.js）
   const px = x * T;
   const py = y * T;
   // 防水の屋根（大きな板の継ぎ目）
@@ -512,7 +517,7 @@ export function streetSpans(map, terrain) {
   let s = spanCache.get(map);
   if (s) return s;
   s = { v: [], h: [], byRow: new Map() };
-  if (OUTDOOR.has(terrain) && terrain !== 'plaza') {
+  if ((OUTDOOR.has(terrain) && terrain !== 'plaza') || EAST_SPANS.has(terrain)) {
     const floorAt = (x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
     for (let x = 1; x < map.w - 1; x++) for (let y = 1; y < map.h - 1; y++) {
       if (!streetBuildingAt(map, x, y - 1) || !floorAt(x, y)) continue;
@@ -553,7 +558,7 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     const under = hero && (q.kind === 'v' ? Math.abs(hero.x - q.x) <= 1 && hero.y >= q.y0 - 1 && hero.y <= q.y1 + 0.5 : Math.abs(hero.y - q.y) <= 1.2 && hero.x >= q.x0 - 1 && hero.x <= q.x1 + 1);
     const vis = map.visible[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0];
     // 2026-12-10：ところどころ、綱でなく屋根つきの渡り廊下（建物と建物をつなぐ空中の橋。窓が桃色に灯る）
-    if (hash(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
+    if (!isEast(terrain) && hash(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
       g.save();
       g.globalAlpha = (under ? 0.3 : 1) * (vis ? 1 : 0.55);
       if (q.kind === 'v') skyBridge(g, P, (q.x + 0.18) * T - camX, q.y0 * T - camY, (q.x + 0.82) * T - camX, (q.y1 + 1) * T - camY, WH, time, false, terrain, q.x + q.y0);

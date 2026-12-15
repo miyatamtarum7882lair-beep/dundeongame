@@ -107,7 +107,9 @@ export const PORTRAIT_HAIR_COLOR = {
   clawFiend: '#d0c0a0', collarImp: '#f08aa0', rainOnee: '#e0e0ec', pirate: '#d04050', seniorWitch: '#d8c8a8',
   bully: '#d08a50', peachHorn: '#f4a0b8', violetHorn: '#9878d0', pinkSaint: '#f490c0',
   // 召喚の子（2026-12-12）
-  tongueFiend: '#2a2030', hornNun: '#c83040', goldEmpress: '#f0d070', throneHips: '#4070d0', roseBride: '#f4d890', moonWolf: '#d8dce8', tailMaw: '#c8a8e8'
+  tongueFiend: '#2a2030', hornNun: '#c83040', goldEmpress: '#f0d070', throneHips: '#4070d0', roseBride: '#f4d890', moonWolf: '#d8dce8', tailMaw: '#c8a8e8',
+  // 東洋の町の子（2026-12-15）
+  sealNymph: '#ece8f4', yuFox: '#f4a0c0', fallenPaladin: '#f0d070', nurseImp: '#2a2030', pandaMaid: '#e8e8f0', goldBikini: '#f0c860'
 };
 
 // ステージ 1〜2：一枚絵の雰囲気で描き直す（目・髪・服・描かない物。性格・チャームポイント・ポーズは前のまま）

@@ -299,6 +299,61 @@ export const EXPLORE = {
         pumpTurns: 3, pumpRate: 0.5, pumpMp: 0.04, pumpLure: 3,   // 搾りの台：つながれて、毎ターン経験値を搾られる（城の蓄えになる）
         moanCharm: 0.25, moanDensity: 8, moanEvery: 4             // 嬌声の寝所：まわりの声で、見とれる・濃くなる
       }
+    },
+    // エクストラステージ：東洋の町（2026-12-15。docs/new-girls-2/east-stage.md）。淫魔城を抜けたあと。数値は仮
+    //   5 階：はじめの 4 階は、5 つの街区からくじ（札は選ばない。同じ街区は 1 回の冒険で 1 回まで）。最後の階は楼閣の庭（ボスの階）
+    //   街区だけのしくみは持たない。地図の作り（dungeon/eastTerrains.js）と見た目（ui/east3d.js）で個性を出す
+    //   作りは繁華街と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
+    east: {
+      enemyLevelAdd: 22,
+      spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
+      dungeon: {
+        layout: 'district',
+        width: 64,
+        height: 42,
+        floorsPerDungeon: 5,
+        hpPerFloor: 0.22,
+        fovRadius: 8,
+        roomLit: true,
+        enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
+        packSize: { min: 2, max: 3 },
+        reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
+        aggroRange: 12
+      },
+      randomTerrains: true,   // 札を出さず、くじで。同じ街区は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）
+      refArea: 1400,
+      terrains: {
+        // 露天風呂（お風呂はここだけ）：湯屋に囲まれた湯の庭。岩の湯船・湯船を渡る飛び石・竹の垣
+        onsen: { weight: 1, label: '露天風呂', icon: '♨', color: '#ffb0c8',
+          desc: '湯屋に囲まれた、いくつもの湯の庭。湯船は岩に囲まれ、飛び石が湯の上を渡る。竹の垣の向こうは見えない',
+          onsen: { pools: [4, 5], rocks: 0.35, fence: 0.5, deck: 0.25, sakura: [2, 3] },
+          dungeon: { width: 64, height: 42 } },
+        // 宿の座敷（中）：中庭を回廊が囲み、まわりに畳の部屋。部屋は障子で仕切られ、ところどころ襖でつながる
+        inn: { weight: 1, label: '宿の座敷', icon: '⛩', color: '#ffcf9a',
+          desc: '畳の部屋が、障子で仕切られて並ぶ宿。中庭を縁側の回廊が囲む。部屋の中は、戸を開けるまで見えない',
+          inn: { courtW: [14, 18], courtH: [9, 11], roomW: [5, 7], roomH: [4, 5], fusuma: 0.12, table: 0.55 },
+          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+        // 薬屋通り：大通りと細い路地。店の中に入れる。いちばん大きな建物は診療所
+        apothecary: { weight: 1, label: '薬屋通り', icon: '⚕', color: '#c8e0ff',
+          desc: '薬屋の並ぶ大通りと、細い路地の入り組んだ町。店の中を抜けられる。いちばん大きな建物は診療所',
+          apothecary: { laneGap: [8, 12], backLane: 0.55, shops: [6, 9], racks: [6, 9] },
+          dungeon: { width: 66, height: 44 } },
+        // 夜桜の舞台：桜の公園。真ん中に舞台と灯籠の輪。花びらの小道・池と橋。夜なので、見通しが短い
+        sakura: { weight: 1, label: '夜桜の舞台', icon: '❀', color: '#ff9ad0',
+          desc: '夜桜の公園。真ん中の舞台を、灯籠が囲む。桜の木のあいだは見通せるが、夜なので遠くは見えない',
+          sakura: { houses: [6, 9], stageW: [9, 11], stageH: [5, 6], pond: 0.7, trees: [22, 30], treeGap: 3 },
+          dungeon: { width: 66, height: 44, fovRadius: 6, roomLit: false } },
+        // 湖畔の浜：地図の上は湖（通れない・見える）。砂浜・桟橋・日傘と岩・遊歩道・茶屋
+        lakeside: { weight: 1, label: '湖畔の浜', icon: '≈', color: '#8fd8ff',
+          desc: '湖のほとりの砂浜。湖の向こうまで見渡せる。桟橋は行き止まり。南は茶屋の並ぶ町',
+          lakeside: { lake: 0.36, piers: 3, parasols: [6, 9] },
+          dungeon: { width: 66, height: 44, fovRadius: 10 } }
+      },
+      // 最後の階：楼閣の庭（ボスの階。ボスは、これから作る新しい子）
+      lastTerrain: 'pavilion',
+      lastFloor: { label: '楼閣の庭', desc: '灯籠の並ぶ参道の先に、楼閣がそびえる',
+        dungeon: { width: 56, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
+      equipChance: 0.4
     }
   },
   dungeon: {

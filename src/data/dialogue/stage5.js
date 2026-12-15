@@ -3,6 +3,7 @@
 //   主人公はしゃべらない。心の中は、女の子が代わりに言う（drain・climaxStart など）
 import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';
 import { SUMMON_DIALOGUE_SPEC, SUMMON_MID } from './summon.js';   // 召喚の子（2026-12-12）も
+import { EAST_DIALOGUE_SPEC, EAST_MID } from './east.js';   // 東洋の町の子（2026-12-15）も
 
 function skillLinesOf(id) {
   const out = {};
@@ -385,7 +386,8 @@ const MID = {
   pinkSaint: ['ひとつ、ふたつ……。失ったものを、数えましょうね', 'あの子にあげた分も、ここで数えます。……全部、許しますから', '祈りなさい。……祈るたびに、あなたは軽くなる', 'よく、ここまで。……さあ、最後まで、お預けにしましょう']
 };
 for (const [id, d] of Object.entries(SUMMON_DIALOGUE_SPEC)) RAW[id] = D(d);   // 召喚の子（2026-12-12。dialogue/summon.js）
-Object.assign(MID, SUMMON_MID);
+for (const [id, d] of Object.entries(EAST_DIALOGUE_SPEC)) RAW[id] = D(d);   // 東洋の町の子（2026-12-15。dialogue/east.js）
+Object.assign(MID, SUMMON_MID, EAST_MID);
 for (const [id, list] of Object.entries(MID)) if (RAW[id]) RAW[id].lines.mid = list;
 
 export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {

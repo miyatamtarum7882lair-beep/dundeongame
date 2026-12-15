@@ -6,6 +6,8 @@
 //   ・管の上に「ほぐされ中 ×N（あと M）」の札
 //   画像（public/assets/fx/knead_hand.png：指を下に向けた右手。左手は鏡写し）があれば、それで描く。無ければコードの手
 //   点滅・画面の揺れはしない（ゆっくりした、規則正しい揉み）
+//   2026-12-15：足でする子（東洋の町のチャイナメイド。data/kneadLines.js の foot）は、手の代わりに黒いパンストの足の裏で、ふみふみ踏む（drawFoot）。
+//     足の指が丸まって、玉をつまむ。小さくされているときは、足の裏がとても大きく見える（small）
 import { fxImg, drawFxBox } from './fxImages.js';
 
 for (const n of ['knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03']) fxImg(n);   // 先に読みこむ
@@ -47,8 +49,9 @@ export class KneadFx {
   }
 
   /** もみほぐされた（重ねるたびにも） */
-  start({ stacks = 1, color = null } = {}) {
+  start({ stacks = 1, color = null, kind = null } = {}) {
     this.stacks = stacks;
+    this.style = kind === 'foot' ? 'foot' : 'hand';
     if (color) this.color = color;
     this.kick = 1;
   }
@@ -117,7 +120,7 @@ export class KneadFx {
           this.peak[key] = true;
           const tip = { x: c.x + Math.cos(a) * c.r * 0.55, y: c.y + Math.sin(a) * c.r * 0.55 };
           for (let n = 0; n < 2 + this.stacks; n++) this.hearts.push({ x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 40, t: 0, life: 0.9 + Math.random() * 0.4, s: 3 + Math.random() * 3 });
-          if (Math.random() < 0.45) this.words.push({ x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, text: Math.random() < 0.5 ? 'もみっ♡' : 'むにゅ♡' });
+          if (Math.random() < 0.45) this.words.push({ x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, text: this.style === 'foot' ? (Math.random() < 0.5 ? 'ふみっ♡' : 'きゅっ♡') : Math.random() < 0.5 ? 'もみっ♡' : 'むにゅ♡' });
           if (i === 0) this.onPress(c.which);
         } else if (p < 0.6) this.peak[key] = false;
         // 指のあと：強さに関係なく、押しこむたびに（ひと揉みごとに、新しいあとへ入れかわる）
@@ -153,7 +156,7 @@ export class KneadFx {
     }
     // 札：ほぐされ中 ×N（あと M）
     if (label) {
-      const text = `ほぐされ中${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
+      const text = `${this.style === 'foot' ? 'ふみふみ中' : 'ほぐされ中'}${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
       g.font = `bold 11px ${this.font}`;
       const w = g.measureText(text).width + 16;
       const lx = label.left != null ? label.left + w / 2 : label.x;   // left：左のふちで合わせる（管の右）
@@ -206,6 +209,7 @@ export class KneadFx {
 
   /** 手：ふちの点（角度 a）から、指を円の中へ。side：-1 = 左手・1 = 右手 */
   drawHand(g, c, a, p, side) {
+    if (this.style === 'foot') { this.drawFoot(g, c, a, p, side); return; }
     const s = c.r / 42;
     const rim = { x: c.x + Math.cos(a) * c.r, y: c.y + Math.sin(a) * c.r };
     g.save();
@@ -313,6 +317,72 @@ export class KneadFx {
     g.restore();
   }
 }
+
+/** 足の裏（黒いパンスト）：かかとは円の外、つま先が円の中へ。押すほど指が丸まって、玉をつまむ */
+KneadFx.prototype.drawFoot = function drawFoot(g, c, a, p, side) {
+  const s = (c.r / 42) * (this.small ? 1.45 : 1.1);
+  const rim = { x: c.x + Math.cos(a) * c.r, y: c.y + Math.sin(a) * c.r };
+  g.save();
+  g.translate(rim.x, rim.y);
+  g.rotate(a + Math.PI / 2);   // +y が円の中心を向く
+  g.scale(side < 0 ? -1 : 1, 1);
+  const dig = 7 * s * p;
+  const y0 = -14 * s + dig;   // かかとは円の外、つま先は円の中
+  // 足の裏（土踏まずのくびれ）。黒いパンストの透け
+  const fg = g.createLinearGradient(-12 * s, 0, 12 * s, 0);
+  fg.addColorStop(0, 'rgba(24, 16, 28, 0.95)');
+  fg.addColorStop(0.5, 'rgba(70, 52, 78, 0.9)');
+  fg.addColorStop(1, 'rgba(24, 16, 28, 0.95)');
+  g.fillStyle = fg;
+  g.beginPath();
+  g.moveTo(0, y0 - 26 * s);
+  g.bezierCurveTo(13 * s, y0 - 26 * s, 12 * s, y0 - 8 * s, 9 * s, y0 + 2 * s);
+  g.bezierCurveTo(7 * s, y0 + 10 * s, 14 * s, y0 + 16 * s, 12 * s, y0 + 24 * s);
+  g.lineTo(-12 * s, y0 + 24 * s);
+  g.bezierCurveTo(-13 * s, y0 + 12 * s, -9 * s, y0 + 6 * s, -10 * s, y0 - 6 * s);
+  g.bezierCurveTo(-12 * s, y0 - 20 * s, -9 * s, y0 - 26 * s, 0, y0 - 26 * s);
+  g.fill();
+  // かかとと、つま先の濃いところ（補強）
+  g.fillStyle = 'rgba(10, 6, 14, 0.75)';
+  g.beginPath();
+  g.ellipse(0, y0 - 19 * s, 9 * s, 7 * s, 0, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, y0 + 20 * s, 12 * s, 6 * s, 0, 0, Math.PI * 2);
+  g.fill();
+  // つや（パンストの光）
+  g.strokeStyle = 'rgba(255, 220, 240, 0.35)';
+  g.lineWidth = 1.2 * s;
+  g.beginPath();
+  g.moveTo(-5 * s, y0 - 18 * s);
+  g.quadraticCurveTo(-7 * s, y0, -4 * s, y0 + 16 * s);
+  g.stroke();
+  // 足の指：押すほど丸まって、玉をつまむ
+  const curl = 0.6 * p;
+  for (let i = 0; i < 5; i++) {
+    const tx = (-10 + i * 5) * s;
+    const len = (8 - Math.abs(i - 1) * 1.2) * s;
+    g.save();
+    g.translate(tx, y0 + 24 * s);
+    g.rotate((i - 2) * 0.12);
+    g.fillStyle = 'rgba(20, 12, 24, 0.95)';
+    g.beginPath();
+    g.ellipse(0, len * 0.5 * (1 - curl * 0.5), 2.6 * s, len * 0.55 * (1 - curl * 0.35), 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  // 踏まれた所の、桃色のにじみ
+  if (p > 0.2) {
+    const tg = g.createRadialGradient(0, y0 + 26 * s, 1, 0, y0 + 26 * s, 14 * s);
+    tg.addColorStop(0, `rgba(255, 90, 160, ${0.4 * p})`);
+    tg.addColorStop(1, 'rgba(255, 90, 160, 0)');
+    g.fillStyle = tg;
+    g.beginPath();
+    g.arc(0, y0 + 26 * s, 14 * s, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+};
 
 function heart(g, x, y, s) {
   g.beginPath();

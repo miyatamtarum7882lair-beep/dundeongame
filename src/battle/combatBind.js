@@ -425,6 +425,7 @@ export const bindMethods = {
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
     for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 魔性の力：貢がせ（2026-12-01）
     if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
+    if (this.bound === bound) this.sealBindSecond?.();   // おあずけの札：札の下で濃さが溜まる・底についたまま続くと、はがされる（2026-12-15。combatEast.js）
     if (this.bound === bound) this.refBindSecond?.();   // おあずけの鍵の見張り・二人のささやき（2026-12-12。combatRefTricks.js）
   },
 

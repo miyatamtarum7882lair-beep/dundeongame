@@ -11,7 +11,7 @@ import { themeOf } from '../data/enemyThemes.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { getCharmPoints } from '../data/charmPoint.js';
 import { ENEMY_PROFILES } from '../data/enemyProfiles.js';
-import { STAGES_BY_ID } from '../data/stages.js';
+import { STAGES_BY_ID, stageLabel } from '../data/stages.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_TREES, ZONES, ZONE_SIZE, branchLabel } from '../data/skillTrees.js';
 import { CONDITIONS } from '../data/conditioning.js';
@@ -109,7 +109,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     const list = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px 10px', alignItems: 'center', fontSize: '13px' });
     for (const x of floors) {
       const s = STAGES_BY_ID[x.st];
-      list.append(el('span', `ステージ${s?.no ?? '?'}「${s?.short ?? x.st}」${x.f}階`, { color: '#ffd6ec' }));
+      list.append(el('span', `${s ? stageLabel(s) : 'ステージ?'}「${s?.short ?? x.st}」${x.f}階`, { color: '#ffd6ec' }));
       const track = el('div', '', { height: '10px', borderRadius: '5px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' });
       track.append(el('div', '', { width: `${Math.round((x.n / max) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${th.main}, ${PINK})` }));
       list.append(track, el('span', `${x.n} 回`, { color: PINK, fontWeight: 'bold' }));

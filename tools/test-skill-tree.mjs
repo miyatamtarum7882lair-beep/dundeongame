@@ -225,6 +225,7 @@ console.log('skill tree / climax kinds: ok');
   assert.equal(lineageCoreLevel(q, 'gal', B).max, 4, '4 人の系統にも中央がある');
   const m0 = treeMul(q, 'jitoMaid', 'drain', B);
   addTreePoints(q, 'jitoMaid', { charm: 60, cruel: 60, tease: 30 }, B);
+  addTreePoints(q, 'nekoMaid', { charm: 30 }, B);   // 2026-12-15：メイドが 8 人になって、段の目安が上がった
   const lv = lineageCoreLevel(q, 'maid', B);
   assert.ok(lv.level >= 1, `メイドの誓い ${lv.level} 段（${lv.total}）`);
   assert.ok(treeMul(q, 'jitoMaid', 'drain', B) > m0);

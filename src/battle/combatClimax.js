@@ -77,7 +77,7 @@ export const climaxMethods = {
     this.drainBig = Boolean(focus || asClimax);   // ポップアップの、いちばん大きな文字を出してよいか
     if (!asClimax) rate *= B.battle.expDrainOutsideMul ?? 1;   // 絶頂の外は、抑えめ
     const fall = fallLevelOf(this.p);
-    rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall;              // 堕ち度：深いほど、多く吸われる
+    rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall * (this.fallBoostMul?.() ?? 1);   // 堕ち度：深いほど、多く吸われる（堕ちるおくすりで、その上乗せ ×1.5。2026-12-15）
     // 吸われる量は基礎値から。永続デバフ「◯◯に弱い」の分だけ大きく（レベルによる換算はしない）
     const drainAttrNow = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;
     const scale = this.weakDrainMul(drainAttrNow, this.hitPl ?? null);
@@ -1072,6 +1072,7 @@ export const climaxMethods = {
    */
   selfLoss(pts, kind = 'choice') {
     if (!(pts > 0) || this.defeated) return 0;
+    pts *= this.fallBoostMul?.() ?? 1;   // 堕ちるおくすり（2026-12-15。combatEast.js）
     const up = addFallPts(this.p, pts);
     if (up > 0) {
       const lv = fallLevelOf(this.p);

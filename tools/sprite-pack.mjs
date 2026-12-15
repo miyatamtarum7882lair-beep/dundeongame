@@ -10,6 +10,7 @@
 //   どれもドットが見えるように SCALE 倍（最近傍）で拡大する。拘束の絵が組み込み済みなら、3-placement.png がそのまま「はまり具合の確認」になる
 //   ChatGPT はこちらの絵を覚えないので、絵をそろえる手がかりは、毎回添えるこの見本だけ（拘束の描き方は A：その子の絵を主人公の絵の上に重ねる）
 import fs from 'node:fs';
+import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
 import path from 'node:path';
 import sharp from 'sharp';
 import { B } from '../src/data/balance.js';
@@ -213,7 +214,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   //   2026-12-12：チャームポイント（敵の attr）を先に見る。無い（全身）ときだけ拘束技の部位。堕ちた仲間は決め打ち
   const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
   const isPart = (a) => a && a !== 'all' && BIND_POSES[a];
-  const eAttr = ENEMIES_BY_ID[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
   const attr = FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
   const poses = motionId.startsWith('bind_') ? BIND_POSES[attr][motionId] : null;
   const text = [

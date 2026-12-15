@@ -52,7 +52,7 @@ const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
 const CW = 25;
 const CH = 20;
 const GATE_Y = 3;
-const GATE_X = [4, 8, 12, 16, 20];
+const GATE_X = [2, 6, 10, 14, 18, 22];   // 2026-12-15：6 つ目（エクストラステージ・東洋の町）を足して、並べ直した
 const FIRE = { x: 12, y: 11 };
 // テント（足もとの四角。入口は南）
 const TENTS = [
@@ -95,10 +95,10 @@ function campMap(rnd) {
   const inner = (x, y) => x >= 1 && y >= GATE_Y && x < W - 1 && y < H - 1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inner(x, y)) tiles[at(x, y)] = TILE.FLOOR;
   // 空き地のふち：角は木が張り出している（四角い広場にしない）
-  for (const [x, y] of [[1, 3], [2, 3], [23, 3], [22, 3], [1, 4], [23, 4], [1, 18], [2, 18], [23, 18], [22, 18], [23, 17], [1, 17], [3, 18], [21, 18]]) tiles[at(x, y)] = TILE.WALL;
+  for (const [x, y] of [[1, 3], [23, 3], [1, 4], [23, 4], [1, 18], [2, 18], [23, 18], [22, 18], [23, 17], [1, 17], [3, 18], [21, 18]]) tiles[at(x, y)] = TILE.WALL;
   // 土の小道：門の前を横切る道・焚き火から四方へ・祠の前・テントの前・勇者のテントと魔法陣・南の帰り道
   const path = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR) deco[at(x, y)] = DECO.PATH; };
-  for (let x = 3; x <= 21; x++) path(x, GATE_Y + 1);
+  for (let x = 2; x <= 22; x++) path(x, GATE_Y + 1);
   for (let x = 6; x <= 18; x++) path(x, 7);                // 出立の広場（支度の置き物の前）
   for (let y = GATE_Y + 1; y <= 18; y++) path(12, y);      // まん中の道（門 → 焚き火 → 帰り道）
   for (let y = 9; y <= 13; y++) for (let x = 10; x <= 14; x++) if (Math.abs(x - FIRE.x) + Math.abs(y - FIRE.y) <= 3) path(x, y);

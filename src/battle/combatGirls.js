@@ -281,6 +281,7 @@ export const girlMethods = {
     this.otamaClear?.();
     if (this.knead) { this.knead = null; this.emit('kneadEnd', {}); }
     this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
+    this.eastBaseReset?.();       // おあずけの札・鈴の札・指わっか・堕ちるおくすり（2026-12-15。combatEast.js）
     for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
     this.earLockList = [];
     this.sandwich = null;

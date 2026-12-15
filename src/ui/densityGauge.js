@@ -496,6 +496,7 @@ export class DensityGauge {
     // いまの層：重たい液面（壁ぎわは上へ吸いつく）
     const fh = inner.h * frac;
     const surf = inner.y + inner.h - fh;
+    this.surfY = surf;   // 液面の高さ（HUD の演出が使う。2026-12-15：おあずけの札・先っぽカリカリ・指わっか）
     if (fh > 0.5) {
       const wave = 1.4 * Math.sin(time * 1.2);
       const cling = Math.min(fh, Math.min(6, 2 + inner.w * 0.08));

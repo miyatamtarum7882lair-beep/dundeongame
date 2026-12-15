@@ -104,7 +104,7 @@ import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge, tubeScale } from './ui/densityGauge.js';
 import { DensityFeedFx } from './ui/densityFeedFx.js';
-import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb } from './data/stages.js';
+import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb, FINAL_STAGE_ID, stageLabel } from './data/stages.js';
 import { drawDebuffPanel, drawDebuffPanelCached, markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
@@ -125,7 +125,7 @@ import { openWebAltar } from './ui/webAltarView.js';
 import { openHeroWeb } from './ui/heroWebView.js';
 import { HeroWebHud } from './ui/heroWebHud.js';
 import { refillItems, refillTargets } from './battle/refill.js';
-import { CORRUPTION, resetFall } from './data/corruption.js';
+import { CORRUPTION, resetFall, fallLevelOf } from './data/corruption.js';
 import { wipePermanentDebuffs } from './data/saveSchema.js';
 import { openGameMenu } from './ui/gameMenu.js';
 import { openShop } from './ui/shopView.js';
@@ -140,6 +140,10 @@ import { KneadFx } from './ui/kneadFx.js';
 import { SensualFx } from './ui/sensualFx.js';
 import { KickFx } from './ui/kickFx.js';
 import { OtamaFx } from './ui/otamaFx.js';
+import { SealTagFx } from './ui/sealTagFx.js';   // 東洋の町の子（2026-12-15）：おあずけの札・指わっか・注射・先っぽカリカリ
+import { RingStrokeFx } from './ui/ringStrokeFx.js';
+import { SyringeFx } from './ui/syringeFx.js';
+import { TipScratchFx } from './ui/tipScratchFx.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
@@ -1038,6 +1042,16 @@ combat.on('otamaRub', ({ stacks = 1 }) => {
   heroWebHud.onFeed(1);
 });
 combat.on('kneadTick', () => kneadFx.tick());
+// 東洋の町の子（2026-12-15。battle/combatEast.js）：HUD に直接。札は管の先端・指わっかは管・注射はウェブの玉と堕ち度のハート・カリカリは管の先っぽ
+const sealTagFx = new SealTagFx({ font: B.ui.fontFamily });
+combat.on('sealTag', (ev) => sealTagFx.event(ev));
+const ringStrokeFx = new RingStrokeFx({ font: B.ui.fontFamily, onBeat: () => { levelHud.onFeed(1); heroWebHud.onFeed(1); } });
+combat.on('ringStroke', (ev) => ringStrokeFx.event(ev));
+const syringeFx = new SyringeFx({ font: B.ui.fontFamily, onPierce: () => heroWebHud.onFeed(1) });
+combat.on('syringe', (ev) => syringeFx.event(ev));
+const tipScratchFx = new TipScratchFx({ font: B.ui.fontFamily });
+combat.on('tipScratch', (ev) => tipScratchFx.start(ev));
+let hudShrinkK = 1;   // 小さくされているあいだ、レベルの宝石とウェブの玉も縮む（2026-12-15。チャイナメイド）
 combat.on('statSqueeze', (ev) => {
   // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
   const L = (combat.bound?.binders?.length ?? 0) >= 2 ? combat.squeezeLead?.() : null;
@@ -1137,10 +1151,12 @@ timeMode.on('boundMove', () => exploration.boundMove());
 exploration.on('floorStart', ({ floor, total, revisit }) => {
   kissMarks.clearNow();
   kickFx.clear();
+  tipScratchFx.clear();
+  ringStrokeFx.clear();
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
-  bgm.setBoss(Boolean(exploration.map?.boss));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
+  bgm.setBoss(Boolean(exploration.map?.boss || exploration.map?.bossMusic));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
@@ -1323,7 +1339,7 @@ exploration.on('relicCashOut', ({ count, rp, rare }) => {
 });
 // 敗北：夢魔の夢に囚われる
 exploration.on('dreamCaptured', ({ stageId } = {}) => {
-  const text = stageId === STAGES.at(-1).id   // いちばん奥のステージ（2026-12-01：大娼館）
+  const text = stageId === FINAL_STAGE_ID   // いちばん奥のステージ（2026-12-01：大娼館。エクストラステージは数えない）
     ? '夢のいちばん深いところで、勇者は囚われた……「ずっと、ここにいていいんだよ♡」もう、目を覚ましたいとも思えない。――それでも、夢の入り口で、また目を開ける'
     : '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます';
   floatLog.push({ text, color: 'pink', mark: '♥', importance: 'major' });
@@ -1368,7 +1384,7 @@ exploration.on('retreat', () => {
 exploration.on('stageClear', ({ stageId, count }) => {
   // はじめてクリアした：次のステージに入れるようになる
   const next = STAGES.find((st) => st.unlockAfter === stageId && !st.planned);
-  if (count === 1 && next) floatLog.push({ text: `ステージ${next.no}「${next.name}」に入れるようになった！`, color: 'gold', mark: '★', importance: 'major' });
+  if (count === 1 && next) floatLog.push({ text: `${stageLabel(next)}「${next.name}」に入れるようになった！`, color: 'gold', mark: '★', importance: 'major' });
 });
 // ステージクリア（2026-11-22）：その場で止めて、クリアの演出。閉じたら、冒険を片付けて（finish）拠点へ
 exploration.on('dungeonClear', (info) => {
@@ -1387,7 +1403,7 @@ exploration.on('dungeonClear', (info) => {
     { label: '雪辱ポイント', value: `+${info.rp}` }
   ];
   openStageClearView({
-    name: st.name, no: st.no, rows, unlock: next ? `ステージ${next.no}「${next.name}」` : null,
+    name: st.name, no: st.no, rows, unlock: next ? `${stageLabel(next)}「${next.name}」` : null,
     fontFamily: B.ui.fontFamily, autoSec: 14,
     playSe: (id, o) => audio.playSE(id, o),
     onDone: () => {
@@ -1628,6 +1644,7 @@ function showBaseCamp({ room = 'camp' } = {}) {
   kneadFx.clearMarks();   // 指のあと
   kickFx.clear();   // 金的の脚・揺れ
   otamaFx.clear();   // おたま肥大
+  sealTagFx.clear(); ringStrokeFx.clear(); syringeFx.clear(); tipScratchFx.clear();   // 東洋の町の子の札・指わっか・注射・カリカリ（2026-12-15）
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
@@ -2865,7 +2882,9 @@ function render() {
   // おたま肥大（2026-12-15）：宝石とウェブがふくらむと、まわり（管・枝管）もずれる。濃さの管は、濃いほど太く長く（体積は 10 倍まで）
   const inRun = !titleActive && !exploration.base;
   otamaFx.update(clock.realDtSec, inRun ? (combat.otamaSwell?.() ?? 1) : 1);
-  const SW = otamaFx.swell();
+  hudShrinkK += ((inRun && combat.shrunk?.() ? 0.72 : 1) - hudShrinkK) * Math.min(1, clock.realDtSec * 4);   // 小さくされると、宝石とウェブの玉も縮む（管と並びは、そのまま。2026-12-15）
+  kneadFx.small = hudShrinkK < 0.9;
+  const SW = otamaFx.swell() * hudShrinkK;
   const LV = { r: 42 * SW, cx: 24 + 42 * SW };   // レベルの宝石（目盛りの輪の外まで、およそ r + 8）
   const WEB_R = LV.r + 6 * SW;     // ウェブの窓：宝石の輪の外と同じ大きさ
   const vol = inRun ? densityGauge.volume() : 1;
@@ -2883,7 +2902,7 @@ function render() {
   // 札（ほぐされ・おたま肥大・金的の構え）：管の上の右に、上から順に積む（相手のウェブの名札と重ねない）
   const labelLeft = TX + tubeW / 2 + 8;
   const labelYs = {};
-  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
+  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
   kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: LV.r, wr: WEB_R, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
   const kLv = kickFx.offset('level');
   const kWeb = kickFx.offset('web');
@@ -2903,6 +2922,7 @@ function render() {
   if (webOn) {
     heroWebHud.place({ cx: WX + kWeb.dx, cy: gemY + kWeb.dy, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
     kneadFx.update(clock.realDtSec, Boolean(combat.kneadOn?.()) && !exploration.base);
+    sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     { const q = kneadFx.squash('web'); const th = otamaFx.throb(); heroWebHud.squash = { sx: q.sx * kWeb.sx * th, sy: q.sy * kWeb.sy * th }; }
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
@@ -2926,6 +2946,15 @@ function render() {
       });
       if (inRun) otamaFx.draw(gHires, { lx: LVX, ly: LVY, lr: LV.r, wx: WX + kWeb.dx, wy: gemY + kWeb.dy, wr: WEB_R, labelLeft, labelY: labelYs.otama, turns: save.currentRun?.otama?.turns ?? 0 });   // おたま肥大：張りつめた玉・雫・魔法陣（2026-12-15）
       if (!exploration.base) kickFx.draw(gHires);   // 金的：脚・当たった輪・こぼれる雫（2026-12-15）
+      if (inRun) {   // 東洋の町の子（2026-12-15）：管・ウェブの玉に、直接
+        const tube = densityGauge.tube;
+        syringeFx.setDose(combat.eastDose?.() ?? 0);
+        syringeFx.drawHud(gHires, { web: { x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R }, labelLeft, labelY: labelYs.dose });
+        ringStrokeFx.draw(gHires, { tube, labelLeft, labelY: labelYs.ring });
+        tipScratchFx.draw(gHires, { tube });
+        sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
+        sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
+      }
     });
     densityFeed.draw(gHires);
   };
@@ -2953,7 +2982,8 @@ function render() {
     gHires.restore();
     statSqueeze.draw(gHires, scr);
   }
-  if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
+  if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });
+  if (!exploration.base && syringeFx.activeFall()) syringeFx.drawFall(gHires, { hearts: [0, 1, 2, 3, 4].map((i) => ({ x: B.corruptionUi.x + 10 + i * 26, y: crestY + 22 })), at: Math.min(4, fallLevelOf(save.persistent)) });   // 堕ちるおくすり：ハートに注射（2026-12-15）   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
   girlGrowth.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
@@ -3380,7 +3410,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

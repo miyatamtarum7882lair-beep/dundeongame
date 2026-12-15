@@ -220,5 +220,54 @@ export const BGM_SONGS = {
       }
     },
     form: ['A', 'B']
+  },
+
+  // ---- エクストラ：東洋の町（2026-12-15）。イ短調の都節（ラ・シ♭・レ・ミ・ファ）、ゆったりした 4 拍子。箏の旋律・尺八のような笛・遠い太鼓と拍子木。湯けむりと提灯の夜 ----
+  east: {
+    meter: 4, bpm: { explore: 78, bound: 96, boss: 128 },
+    lead: { inst: 'koto', gain: 0.26, pan: 0.12 },
+    counter: { inst: 'flute', gain: 0.045, pan: -0.28 },
+    pad: { inst: 'warm', gain: 0.01 },
+    arp: { inst: 'koto', gain: 0.05, oct: -12, pattern: [0, 'r', 1, 'r', 2, 'r', 'r', 'r', 1, 'r', 2, 'r', 3, 'r', 'r', 'r'] },
+    bass: { inst: 'round', gain: 0.07, pattern: [[0, 'r', 8], [8, 'f', 8]] },
+    drums: { style: 'east', gain: 0.6 },
+    reverb: 0.42, echo: { time: 0.75, fb: 0.25, wet: 0.22 },
+    sections: {
+      A: {
+        chords: 'Am | Fmaj7 | Dm7 | E7sus4 | Am | Gm/Bb | Fmaj7 | E7sus4',
+        melody: 'E5:2 A5:2 A5 Bb5 A5:2 | F5:3 E5 D5:2 E5:2 | A5:2 F5 E5 D5:4 | E5:3 D5 A4:4 | C5:2 E5:2 A5:3 Bb5 | Bb5:2 A5 G5 F5:2 D5:2 | E5:2 F5:2 A5:2 C6:2 | B5:3 A5 E5:4',
+        play: ['lead', 'pad', 'arp', 'bass', 'drums']
+      },
+      B: {
+        chords: 'Dm | Bbmaj7 | Am | Am/G | Fmaj7 | Gm7 | Dm/F | E7sus4',
+        melody: 'D6:3 Bb5 A5:2 F5:2 | F5:2 Bb5:2 D6:2 A5:2 | E6:3 D6 C6:2 A5:2 | C6:3 Bb5 A5:2 E5:2 | A5:2 C6:2 F6:3 E6 | D6:2 Bb5:2 G5:2 F5:2 | A5:3 F5 E5:2 D5:2 | E5:4 A4:2 B4:2',
+        counter: 'A4:8 | F4:8 | E4:8 | E4:8 | C5:8 | D5:8 | A4:8 | B4:8',
+        play: ALL
+      }
+    },
+    form: ['A', 'B'],
+    // 楼閣の庭（最後の階）：ニ短調の速い 4 拍子。笛の旋律・箏の速い分散和音・大きな太鼓
+    boss: {
+      lead: { inst: 'flute', gain: 0.075, pan: 0.1 },
+      counter: null,
+      pad: { inst: 'strings', gain: 0.014 },
+      arp: { inst: 'koto', gain: 0.07, oct: 0, pattern: [0, 1, 2, 1, 0, 1, 2, 3, 0, 1, 2, 1, 3, 2, 1, 0] },
+      bass: { inst: 'round', gain: 0.08, pattern: [[0, 'r', 3], [3, 'r', 3], [6, 'f', 2], [8, 'r', 4], [12, 'f', 4]] },
+      drums: { style: 'taiko', gain: 0.7 },
+      reverb: 0.34, echo: null,
+      sections: {
+        A: {
+          chords: 'Dm | Bbmaj7 | Gm7 | A7sus4 | Dm | Fmaj7 | Gm7 | A7sus4',
+          melody: 'D5:2 F5:2 A5:3 G5 | A5:2 F5:2 D5:4 | G5:2 Bb5:2 A5 G5 F5:2 | E5:3 D5 A4:4 | A5:2 D6:2 E6 F6 E6:2 | C6:2 A5:2 F5:2 E5:2 | D5:2 F5:2 G5:2 Bb5:2 | A5:6 E5:2',
+          play: ALL
+        },
+        B: {
+          chords: 'Bbmaj7 | C | Dm | Am/C | Bbmaj7 | Gm7 | Gm/Bb | A7sus4',
+          melody: 'D6:3 C6 Bb5:2 A5:2 | G5:2 C6:2 E6:4 | F6:3 E6 D6:4 | C6:2 A5:2 E5:4 | F5:2 Bb5:2 D6:2 F6:2 | G6:3 F6 D6:2 Bb5:2 | D6:2 Bb5:2 G5:2 A5:2 | A5:8',
+          play: ALL
+        }
+      },
+      form: ['A', 'B']
+    }
   }
 };

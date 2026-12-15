@@ -39,7 +39,11 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // 2026-12-03：狐の社（中庭）の石灯籠・桜の木（どちらも壁。向こうが見える）
   LANTERN: 65, SAKURA: 66,
   // BLOOM：社の芝の花（床。見た目だけ。庭園の花壇 FLOWER と違い、踏んでも甘い香りはしない）
-  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77, VOID: 78, CAMP: 79 };   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
+  BLOOM: 67, DESK: 68, ALTAR: 69, GLAMP: 70, ARCH: 71, CANDELA: 72, HARP: 73, TUB: 74, GCLOCK: 75, BUST: 76, HCAGE: 77, VOID: 78, CAMP: 79,
+  // 2026-12-15：エクストラステージ「東洋の町」（dungeon/eastTerrains.js・ui/east3d.js）
+  //   壁で見える＝ONSEN 湯船の湯・ROCK 岩・LAKE 湖と池・PARASOL 浜の日傘・ZATAKU 座卓・KUSURI 薬草を干す棚／壁で見えない＝BAMBOO 竹の垣
+  //   床＝STONES 飛び石・TATAMI 畳・GRAVEL 白い砂利・SAND 砂浜・EBUTAI 舞台の板・PETALS 花びらの小道・MOSS 苔
+  ONSEN: 80, ROCK: 81, STONES: 82, BAMBOO: 83, TATAMI: 84, GRAVEL: 85, LAKE: 86, SAND: 87, PARASOL: 88, EBUTAI: 89, PETALS: 90, MOSS: 91, ZATAKU: 92, KUSURI: 93 };   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
 /** 淫魔城：床の上に立つ置き物と吹き抜け。となりの壁は、床に面した壁として描く（角に置き物があっても黒くならない。2026-12-05） */
 export const CASTLE_OPEN_DECO = new Set([DECO.HEDGE, DECO.CANDELA, DECO.WARDROBE, DECO.BUST, DECO.HCAGE, DECO.CAULDRON, DECO.TUB, DECO.DESK, DECO.SHELF, DECO.BARS, DECO.VOID]);
   //   // CANDELA：舞踏室の金の大燭台（壁。見通しは通す。2026-12-03）
@@ -582,8 +586,10 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   // ステージ 3（2026-11-28。districtTerrains.js）：5 つの街区のくじ。最後の階はカジノの館
   if (D.layout === 'district') {
     const chosen = opts.terrain && SC.terrains?.[opts.terrain] ? opts.terrain : null;
-    terrain = floor >= (D.floorsPerDungeon ?? Infinity) ? 'casino' : chosen ?? pickTerrain(SC.terrains, rnd) ?? 'plaza';
-    const TD = terrain === 'casino' ? SC.casino?.dungeon : SC.terrains?.[terrain]?.dungeon;
+    // 2026-12-15：最後の階の街区（繁華街はカジノの館・東洋の町は楼閣の庭。balance の lastTerrain・lastFloor）
+    const lastT = SC.lastTerrain ?? 'casino';
+    terrain = floor >= (D.floorsPerDungeon ?? Infinity) ? lastT : chosen ?? pickTerrain(SC.terrains, rnd) ?? 'plaza';
+    const TD = terrain === lastT ? (SC.lastFloor ?? SC.casino)?.dungeon : SC.terrains?.[terrain]?.dungeon;
     if (TD) D = { ...D, ...TD };
   } else if (D.layout === 'mansion') {
     // ステージ 4（2026-12-01）：選んだ部屋をまるごと広げた階。1 階（玄関）と最後の階（主の間）は選ばない
@@ -616,7 +622,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const meadow = D.layout === 'meadow' || district;   // 繁華街も、部屋と通路の作りは使わない
   let dist0 = null;
   if (district) {
-    dist0 = buildDistrictTerrain(terrain, { w, h, tiles, deco, rnd, ri, T: (terrain === 'casino' ? SC.casino : SC.terrains?.[terrain]) ?? {}, layout: opts.casinoLayout ?? null });
+    dist0 = buildDistrictTerrain(terrain, { w, h, tiles, deco, rnd, ri, T: (terrain === (SC.lastTerrain ?? 'casino') ? SC.lastFloor ?? SC.casino : SC.terrains?.[terrain]) ?? {}, layout: opts.casinoLayout ?? null });
     rooms.push(...dist0.rooms);
   } else if (terrain === 'boss' && SC.bossMap?.kind === 'atrium') {
     bossGarden = buildAtrium({ w, h, tiles, deco });   // ステージ 1 の最後の階：吹き抜けの大広間（高さのある階）
@@ -830,7 +836,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const onStructure = (c) => Boolean(preRelief?.used?.[c.y * w + c.x]) || deco[c.y * w + c.x] === DECO.STEPS || deco[c.y * w + c.x] === DECO.LADDER;   // 2026-12-03：出口は、段・梯子・立体構造の上に置かない
   const candidates0 = pool.filter((c) => c.d >= maxD * 0.85 && !onStructure(c));
   const candidates = candidates0.length ? candidates0 : pool.filter((c) => !onStructure(c)).sort((a, b) => b.d - a.d).slice(0, 8);
-  let stairs = bossGarden ? { ...bossGarden.stairs } : candidates[ri(0, candidates.length - 1)];
+  let stairs = bossGarden ? { ...bossGarden.stairs } : dist0?.info?.stairs ? { ...dist0.info.stairs } : candidates[ri(0, candidates.length - 1)];   // 東洋の町の楼閣の庭（2026-12-15）：楼閣の扉の前
   // 淫魔城の下の階（2026-12-05 作り直し）：出口の階段は無い。上の階へは、西と東の大階段を歩いて上る（map.stairs は、西の大階段の下）
   const lowerHalls = castleLevel === 'lower' && stairHalls ? stairHalls : null;
   if (lowerHalls) stairs = { x: lowerHalls[0].cx, y: lowerHalls[0].yBot };
@@ -995,7 +1001,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   if (meadow && !district && terrain === 'forest') hedgeGaps({ w, h, tiles, deco, rnd, chance: VINE_GAP.chance, maxThick: VINE_GAP.maxThick });
   return { openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
-     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? null, boss: Boolean(bossGarden),
+     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? dist0?.info?.bossSpot ?? null, boss: Boolean(bossGarden),
+    bossMusic: Boolean(district && SC.lastTerrain && terrain === SC.lastTerrain),   // 2026-12-15：東洋の町の楼閣の庭（ボスの曲。ボスの庭園の決まりごと＝罠なしなどは使わない）
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }
 

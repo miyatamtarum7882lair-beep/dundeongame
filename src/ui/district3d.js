@@ -10,6 +10,7 @@ import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './distric
 import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
 import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
+import { EAST_FURN, drawEastPropPersp } from './east3d.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -81,7 +82,8 @@ const FURN = {
   [DECO.BARREL]: { h: 0.72, face: '#6a4422' },
   [DECO.SHACK_WALL]: { h: 1.35, face: null },
   [DECO.JUNK]: { h: 0.45, face: '#4e4436' },
-  [DECO.RUBBLE]: { h: 0.55, face: '#6e604f' }
+  [DECO.RUBBLE]: { h: 0.55, face: '#6e604f' },
+  ...EAST_FURN   // 東洋の町（2026-12-15。ui/east3d.js）：湯・湖は平ら、桜・灯籠・日傘は立体の置き物
 };
 
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
@@ -293,6 +295,19 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
   const F = FURN[deco];
+  if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
+  if (F?.prop) { drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
+  if (F?.art) {
+    // 竹の垣・薬草の棚：手前の面も絵で
+    const H = T * F.h;
+    const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
+    const face = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face');
+    const capTop = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+    drawBox(g, P, x0, y0, T, H, { cap: capTop, face, sideColor: F.side ?? '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) });
+    if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+    g.restore();
+    return;
+  }
   if (F) {
     // 家具：真上からの絵を上面に、種類ごとの高さの箱
     const H = T * F.h;

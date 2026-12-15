@@ -231,6 +231,12 @@ export const SE_TABLE = {
   otamaCast: { synth: 'otamaCast', gain: 0.9, spatial: false },   // おたま肥大の魔法（2026-12-15）
   otamaSwell: { synth: 'otamaSwell', gain: 0.9, spatial: false },
   otamaRub: { synth: 'otamaRub', gain: 0.8, spatial: false },
+  // 東洋の町の子（2026-12-15）：札が破れる・注射・押し子・ネイルのカリカリ・指わっか
+  sealTear: { synth: 'sealTear', gain: 0.9, spatial: false },
+  needlePrick: { synth: 'needlePrick', gain: 0.9, spatial: false },
+  plungerPush: { synth: 'plungerPush', gain: 0.85, spatial: false },
+  nailScratch: { synth: 'nailScratch', gain: 0.9, spatial: false },
+  ringStroke: { synth: 'ringStroke', gain: 0.85, spatial: false },
   sakuraWind: { synth: 'sakuraWind', gain: 0.9, spatial: true },
   petalStorm: { synth: 'petalStorm', gain: 0.9, spatial: true },
   trapSet: { synth: 'trapSet', gain: 0.9, spatial: true },

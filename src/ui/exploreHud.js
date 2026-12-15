@@ -1,6 +1,6 @@
 // File: src/ui/exploreHud.js
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
-import { stageOf, stairsVerb } from '../data/stages.js';
+import { stageOf, stairsVerb, stageLabel } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
 import { clamp01 } from '../core/util.js';
@@ -101,7 +101,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
   g.fillStyle = brothel ? brothel.color : theme ? theme.color : '#ffffff';
   const cl = brothel ? castleLevelOf(run, run.floor) : null;
   const title = brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
-    : theme ? `${theme.name}　${run.floor}F / ${total}F` : `ステージ${stage.no} ${stage.short}　${run.floor}F / ${total}F`;
+    : theme ? `${theme.name}　${run.floor}F / ${total}F` : `${stageLabel(stage)} ${stage.short}　${run.floor}F / ${total}F`;
   g.save();   // 2026-12-15：階の名前は右上（地図の上）。左上は、HP・我慢を上に詰める
   g.textAlign = 'right';
   text(g, title, lw - 16, 12);

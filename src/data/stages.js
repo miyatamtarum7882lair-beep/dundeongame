@@ -35,8 +35,21 @@ export const STAGES = [
     desc: '淫魔たちの住む城。6 つの階層を、上へ上へと登っていく。階層は下の階と上の階の 2 枚。西と東の大階段には、見張りが 1 人ずつ。上の階の吹き抜けや落とし穴から落ちれば、下からやり直し。いちばん上で、城の主が待っている',
     color: '#ff6fae', bg: '#14060e',
     unlockAfter: 'mansion'
+  },
+  {
+    // エクストラステージ（2026-12-15。docs/new-girls-2/east-stage.md）：淫魔城を抜けたあと。ランダムな街区の 4 階と、最後に楼閣の庭
+    id: 'east', no: 6, name: '東洋の町', short: '東洋の町', extra: true,
+    desc: '瓦屋根と提灯の町。露天風呂・宿の座敷・薬屋通り・夜桜の舞台・湖畔の浜……と、階ごとに街区がくじで変わる。最後は楼閣の庭',
+    color: '#ff8fa8', bg: '#100a08',
+    unlockAfter: 'brothel'
   }
 ];
+
+/** ステージの呼び名（「ステージ3」。エクストラステージは「エクストラ」。2026-12-15） */
+export const stageLabel = (s) => (s?.extra ? 'エクストラ' : `ステージ${s?.no ?? ''}`);
+
+/** 物語の最後のステージ（抜けると、勇者が目を覚ます。エクストラステージは数えない） */
+export const FINAL_STAGE_ID = [...STAGES].reverse().find((s) => !s.extra)?.id ?? STAGES.at(-1).id;
 
 export const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
@@ -94,6 +107,9 @@ export function stageRoster(stageId) {
   const no = STAGES_BY_ID[stageId]?.no ?? 1;
   const own = new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) === no).map((e) => e.id));
   if (own.size) return own;
+  // 2026-12-15：子のまだいないステージで、仮の顔ぶれ（data/stageGuests.js の fill）があれば、その子たち（東洋の町：6 人を入れるまで）
+  const fill = STAGE_GUESTS[stageId]?.fill;
+  if (fill) return new Set(fill.filter((id) => ENEMIES_BY_ID[id] && !ENEMIES_BY_ID[id].boss && !ENEMIES_BY_ID[id].npcOnly));
   return new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) <= no).map((e) => e.id));
 }
 

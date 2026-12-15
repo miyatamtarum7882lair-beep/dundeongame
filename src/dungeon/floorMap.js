@@ -3,7 +3,7 @@
 import { TILE, DECO } from './generate.js';
 import { computeFov } from './fov.js';
 
-const SEE_THROUGH = new Set([DECO.VOID, DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.PEW, DECO.PIANO, DECO.CAULDRON, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA, DECO.DESK, DECO.ALTAR, DECO.GLAMP, DECO.CANDELA, DECO.HARP, DECO.TUB, DECO.HCAGE]);   // 屋敷の低い置き物（2026-12-01）
+const SEE_THROUGH = new Set([DECO.VOID, DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.PEW, DECO.PIANO, DECO.CAULDRON, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA, DECO.DESK, DECO.ALTAR, DECO.GLAMP, DECO.CANDELA, DECO.HARP, DECO.TUB, DECO.HCAGE, DECO.ONSEN, DECO.ROCK, DECO.LAKE, DECO.PARASOL, DECO.ZATAKU, DECO.KUSURI]);   // 屋敷の低い置き物（2026-12-01）
 
 export class FloorMap {
   constructor(gen) {
@@ -30,6 +30,7 @@ export class FloorMap {
     this.bridges = gen.bridges ?? [];
     this.bossSpot = gen.bossSpot ?? null;    // ボスの庭園：おひめさまの玉座
     this.boss = Boolean(gen.boss);
+    this.bossMusic = Boolean(gen.bossMusic);   // 2026-12-15：ボスの曲だけ鳴らす階（東洋の町の楼閣の庭）
     this.district = gen.district ?? null;   // 繁華街の街区のしくみの場所（噴水・スポットライト・席・賭けのイベント）
     this.castleHalls = gen.castleHalls ?? null;   // 淫魔城の大階段（2026-12-05。generate.js の castleStairHallPlan）
     this.openDeco = gen.openDeco ?? null;   // 淫魔城の置き物・吹き抜け：壁だが、となりの壁からは床に見える（2026-12-05）

@@ -73,10 +73,10 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
 
   // ---- ステージ ----
   const sp = paper('夢の門', '#f0f6ff', 0.5);
-  for (const s of STAGES.slice(0, 5)) {
+  for (const s of STAGES) {
     const open = stageUnlocked(p, s.id) && !s.planned;
     const n = p.stageClears?.[s.id] ?? 0;
-    sp.append(row(open ? (n ? '★' : '♥') : '🔒', `ステージ${s.no}　${s.name}`, open ? (n ? `抜けた回数 ${n}` : 'まだ抜けていない') : '前のステージを抜けると開く', { on: open && !n }));
+    sp.append(row(open ? (n ? '★' : '♥') : '🔒', `${s.extra ? 'エクストラ' : `ステージ${s.no}`}　${s.name}`, open ? (n ? `抜けた回数 ${n}` : 'まだ抜けていない') : (s.unlockAfter ? `${STAGES.find((q) => q.id === s.unlockAfter)?.name ?? '前のステージ'}を抜けると開く` : '前のステージを抜けると開く'), { on: open && !n }));
   }
   left.append(sp);
 
