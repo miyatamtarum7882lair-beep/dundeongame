@@ -34,7 +34,11 @@ export const AUDIO = {
     kissSeMul: 1.8,         // キスの効果音（合成音・録音）全般の音量倍率
     muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
-    squishIntervalSec: 0.12  // 「ぐにっ」が重なりすぎない間隔
+    squishIntervalSec: 0.12,  // 「ぐにっ」が重なりすぎない間隔
+    levelDownGapSec: 0.9,     // レベルが下がる音（約 2.5 秒）を、続けて鳴らす最短の間隔（その間は、強い吸われる音で）
+    // 吸われ続けている音（2026-12-15。core/drainBed.js）：吸われるたびに add × 多さ だけ強まり、holdSec ほど保って、releaseSec で消える。
+    //   gain：いちばん強いときの大きさ／tubeSec・tubeFeedback：管を通って吸われる響き／topHz：吸い上げの高さの上限（ざらつかない）／reverb：響きへの送り／idleStopSec：鳴らなくなって、部品を外すまで
+    drainBed: { enabled: true, gain: 0.17, add: 0.35, holdSec: 0.9, releaseSec: 0.6, tubeSec: 0.0042, tubeFeedback: 0.5, topHz: 1500, reverb: 0.12, idleStopSec: 4 }
   },
   spatial: {
     panStrength: 0.9,

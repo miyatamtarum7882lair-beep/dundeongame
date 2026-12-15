@@ -118,10 +118,43 @@ export function drawStairPersp(g, P, x0, y0, T, RH, st, { alpha = 1, dim = false
 /**
  * 一段低い床。D：深さ。cap：真上から描いた床の絵（T × T）。walls：{ n, w, e } 内側の壁の面を描くか
  */
-export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1 } = {}) {
+export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1, masonry = false } = {}) {
   g.save();
   if (!noClip) clipAboveSouth(g, P, x0, y0, T);   // noClip：地下室の中にいる（上の階は透けている）
   const h = -D;
+  // 2026-12-15：石積みの目地（横の目地と、段ごとにずれる縦の目地）・下ほど暗く。のっぺりした一枚の面に見えないように
+  const courses = (ax, ay, bx, by) => {
+    if (!masonry) return;
+    const row = 22;
+    g.strokeStyle = 'rgba(20,6,20,0.32)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let k = 1; k * row < D; k++) {
+      const p = P.ground(ax, ay, -k * row); const q = P.ground(bx, by, -k * row);
+      g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
+    }
+    for (let k = 0; k * row < D; k++) {
+      for (const f of k % 2 ? [0.25, 0.75] : [0.5]) {
+        const wx = ax + (bx - ax) * f; const wy = ay + (by - ay) * f;
+        const p = P.ground(wx, wy, -k * row); const q = P.ground(wx, wy, -Math.min(D, (k + 1) * row));
+        g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
+      }
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(255,230,240,0.07)';
+    g.beginPath();
+    for (let k = 1; k * row < D; k++) {
+      const p = P.ground(ax, ay, -k * row + 1.5); const q = P.ground(bx, by, -k * row + 1.5);
+      g.moveTo(p.x, p.y); g.lineTo(q.x, q.y);
+    }
+    g.stroke();
+    const t = P.ground(ax, ay, 0); const u = P.ground(ax, ay, h);
+    if (Math.abs(u.y - t.y) > 2) {
+      const gr = g.createLinearGradient(0, t.y, 0, u.y);
+      gr.addColorStop(0, 'rgba(10,0,16,0)'); gr.addColorStop(1, 'rgba(10,0,16,0.28)');
+      face(g, [P.ground(ax, ay, 0), P.ground(bx, by, 0), P.ground(bx, by, h), P.ground(ax, ay, h)], gr);
+    }
+  };
   if (cap) P.flat(g, cap.img ?? cap, cap.sx ?? 0, cap.sy ?? 0, T, T, x0, y0, x0 + T, y0 + T, h);   // cap：絵か、ページの一部（{ img, sx, sy }）   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
   // 沈んだ床の陰り
   face(g, [P.ground(x0, y0, h), P.ground(x0 + T, y0, h), P.ground(x0 + T, y0 + T, h), P.ground(x0, y0 + T, h)], dim ? 'rgba(0,0,0,0.55)' : 'rgba(20,10,40,0.28)');
@@ -130,11 +163,12 @@ export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim =
     face(g, pts, wallCol);
     face(g, pts, 'rgba(10,0,20,0.35)');
   };
-  if (walls.w && P.tx > x0) wallFace([P.ground(x0, y0, 0), P.ground(x0, y0 + T, 0), P.ground(x0, y0 + T, h), P.ground(x0, y0, h)]);
-  if (walls.e && P.tx < x0 + T) wallFace([P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0 + T, 0), P.ground(x0 + T, y0 + T, h), P.ground(x0 + T, y0, h)]);
+  if (walls.w && P.tx > x0) { wallFace([P.ground(x0, y0, 0), P.ground(x0, y0 + T, 0), P.ground(x0, y0 + T, h), P.ground(x0, y0, h)]); courses(x0, y0, x0, y0 + T); }
+  if (walls.e && P.tx < x0 + T) { wallFace([P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0 + T, 0), P.ground(x0 + T, y0 + T, h), P.ground(x0 + T, y0, h)]); courses(x0 + T, y0, x0 + T, y0 + T); }
   if (walls.n) {
     const pts = [P.ground(x0, y0, 0), P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0, h), P.ground(x0, y0, h)];
     face(g, pts, northCol);
+    courses(x0, y0, x0 + T, y0);
     const a = pts[0];
     g.fillStyle = lipCol;
     g.fillRect(a.x, a.y, pts[1].x - a.x, Math.max(1, 1.5 * a.s));

@@ -1043,7 +1043,7 @@ export function drawTorchGlow(g, map, x0, x1, y0, y1, T, time) {
     for (let x = x0 - 2; x <= x1 + 2; x++) {
       if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
       const i = y * map.w + x;
-      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
+      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y) || skip?.(x, y)) continue;
       const seed = x * 31 + y;
       const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
       const cx = x * T + T / 2;
@@ -1110,7 +1110,7 @@ function paintFlat(g, P, src, x0, y0, T, h) {
 
 /** 遠近の壁（WH：高さ。ワールドの量） */
 //   faceImg / capImg（2026-12-02）：手前の面・上面の絵を差しかえる（大娼館の壁紙 など）
-export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg = null } = {}) {
+export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg = null, torch = true } = {}) {
   if (!canMake()) return;
   const x0 = x * T - cam.x;
   const x1 = x0 + T;
@@ -1156,7 +1156,7 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
     const ewb = 3 * bl.s;
     if (westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL) shadeQuad(g, [tl, { x: tl.x + ew, y: tl.y }, { x: bl.x + ewb, y: bl.y }, bl], 0.7);
     if (eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL) shadeQuad(g, [{ x: tr.x - ew, y: tr.y }, tr, br, { x: br.x - ewb, y: br.y }], 0.7);
-    if (!shelf && torchAt(map, x, y)) {
+    if (!shelf && torch && torchAt(map, x, y)) {
       const f = P.ground(x0 + T / 2, y1, Math.min(WH * 0.62, 112));
       g.save();
       g.translate(f.x, f.y);
@@ -1178,39 +1178,66 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
 }
 
 /** 遠近の鉄格子：タイルの中ほどの横一列に、鉄の棒が立つ */
-export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 } = {}) {
+export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false, base = 0, h = null } = {}) {
   if (base) { const P0 = P; P = { ...P0, ground: (wx, wy, hh = 0) => P0.ground(wx, wy, hh + base) }; }   // 地下室の格子（2026-12-02）
+  // 2026-12-15：牢の鉄格子らしく、人より高く（前は腰の高さで、柵に見えた）。太い角の格子・上下と中ほどの横木・鋲・錆の筋・床の影
   const x0 = x * T - cam.x;
   const yb = y * T - cam.y + T * 0.72;
-  const hb = T * 1.05;
+  const hb = h ?? T * 3.05;   // 約 195（主人公は約 170）。壁の低いステージは h で
   g.save();
+  // 床に落ちる格子の影（奥へ、ななめに）
+  {
+    const a = P.ground(x0, yb, 0); const b = P.ground(x0 + T, yb, 0);
+    const c = P.ground(x0 + T + 6, yb - T * 0.55, 0); const d = P.ground(x0 + 6, yb - T * 0.55, 0);
+    g.fillStyle = 'rgba(8,2,14,0.22)';
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill();
+  }
   const rail = (h, w) => {
     const a = P.ground(x0, yb, h);
     const b = P.ground(x0 + T, yb, h);
-    g.fillStyle = '#24202c';
+    g.fillStyle = '#211c29';
     g.fillRect(a.x, a.y - w * a.s, b.x - a.x, w * a.s);
-    g.fillStyle = '#6f6585';
-    g.fillRect(a.x, a.y - w * a.s, b.x - a.x, Math.max(1, a.s));
+    g.fillStyle = '#7a7092';
+    g.fillRect(a.x, a.y - w * a.s, b.x - a.x, Math.max(1, a.s * 1.2));
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, a.s * 1.5));
+    // 鋲
+    g.fillStyle = '#a79cc0';
+    for (let i = 0; i < 6; i++) { const q = P.ground(x0 + 4 + i * ((T - 8) / 5), yb, h - w / 2); g.fillRect(q.x - 1.2 * q.s, q.y - 1.2 * q.s, 2.4 * q.s, 2.4 * q.s); }
   };
-  for (let i = 0; i < 5; i++) {
-    const bx = x0 + 5 + i * ((T - 10) / 4) - 2;
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const bx = x0 + 4 + i * ((T - 8) / (n - 1)) - 3;
     const top = P.ground(bx, yb, hb);
     const bot = P.ground(bx, yb, 0);
-    const w = 5 * bot.s;
+    const w = 6 * bot.s;
     const gr = g.createLinearGradient(top.x, 0, top.x + w, 0);
-    gr.addColorStop(0, '#3a3346');
-    gr.addColorStop(0.35, '#9a90b4');
-    gr.addColorStop(1, '#221d2b');
+    gr.addColorStop(0, '#2c2638');
+    gr.addColorStop(0.3, '#b4aad0');
+    gr.addColorStop(0.55, '#6c6286');
+    gr.addColorStop(1, '#1a1622');
     g.fillStyle = gr;
     g.fillRect(top.x, top.y, w, bot.y - top.y);
+    // 錆の筋（格子ごとに決まった位置）：下ほど濃い
+    const rh = tileHash(x * 7 + i, y, 1501);
+    const ry0 = top.y + (bot.y - top.y) * (0.35 + 0.4 * rh);
+    const rg = g.createLinearGradient(0, ry0, 0, bot.y);
+    rg.addColorStop(0, 'rgba(150,70,50,0)');
+    rg.addColorStop(1, 'rgba(150,70,50,0.55)');
+    g.fillStyle = rg;
+    g.fillRect(top.x + w * 0.25, ry0, w * 0.5, bot.y - ry0);
+    // 根もとの台座（床に埋めた鉄）
+    g.fillStyle = '#16121c';
+    g.fillRect(bot.x - w * 0.3, bot.y - 4 * bot.s, w * 1.6, 4 * bot.s);
   }
-  rail(hb, 5);
-  rail(14, 5);
+  rail(hb, 8);
+  rail(hb * 0.52, 6);
+  rail(16, 7);
   if (dim) {
     const a = P.ground(x0, yb, hb);
     const b = P.ground(x0 + T, yb, 0);
     g.fillStyle = 'rgba(0,0,0,0.5)';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    g.fillRect(a.x, a.y - 8 * a.s, b.x - a.x, b.y - a.y + 8 * a.s);
   }
   g.restore();
 }
@@ -1265,7 +1292,7 @@ export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 }
 }
 
 /** 遠近の燭台の明かり（画面の座標で、足し合わせ）と昇る粒 */
-export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH = 110) {
+export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH = 110, skip = null) {
   if (!canMake()) return;
   g.save();
   g.globalCompositeOperation = 'lighter';
@@ -1276,7 +1303,7 @@ export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH =
       if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
       const seed = x * 31 + y;
       const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
-      const c = P.ground(x * T - cam.x + T / 2, (y + 1) * T - cam.y, WH * 0.62);
+      const c = P.ground(x * T - cam.x + T / 2, (y + 1) * T - cam.y, Math.min(WH * 0.62, 112));   // 燭台と同じ高さ（2026-12-15：壁を高くしたので）
       const R = T * 1.8 * f * c.s;
       const gr = g.createRadialGradient(c.x, c.y, 2, c.x, c.y, R);
       gr.addColorStop(0, 'rgba(255,150,205,0.18)');
@@ -1335,7 +1362,7 @@ function sconceSprite(lv, part) {
 }
 
 /** GPU で壁を描く（glScene が使えるときだけ。描けたら true）。引数は drawWallPersp と同じ */
-export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null } = {}) {
+export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null, torch = true } = {}) {
   if (!canMake() || !glSceneActive()) return false;
   const x0 = x * T - cam.x;
   const x1 = x0 + T;
@@ -1396,7 +1423,7 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
     const rimC = shelf ? [0x8a / 255, 0x5a / 255, 0x38 / 255] : [0x8f / 255, 0x7c / 255, 0xc4 / 255];
     const s = tl.s;
     glQuad(null, { x: tl.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y + s }, { x: tl.x, y: tl.y + s }, 0, 0, 0, 0, col(mulC(rimC, dimC)));
-    if (!shelf && torchAt(map, x, y)) glSconce(G(x0 + T / 2, y1, Math.min(WH * 0.62, 112)), time, x * 31 + y, faceOver != null, col(dimC));
+    if (!shelf && torch && torchAt(map, x, y)) glSconce(G(x0 + T / 2, y1, Math.min(WH * 0.62, 112)), time, x * 31 + y, faceOver != null, col(dimC));
   }
   return true;
 }
@@ -1410,4 +1437,255 @@ export function glSconce(fp, time, seed, fancy, c) {
   if (fancy) { glQuad(sconceSprite(lv, 'fancy'), ...q, 0, 0, 128, 128, c); return; }
   glQuad(sconceSprite(lv, 'body'), ...q, 0, 0, 128, 128, c);
   glQuad(sconceSprite(lv, 'glow'), ...q, 0, 0, 128, 128, c, 'add');
+}
+
+/**
+ * 遠近の下り階段（出口。2026-12-15）：床に開いた口から、奥へ石の段が下りていく。
+ *   前は床に平らな絵で、遠近の画面では床の模様に見えた。口の四角で切りぬき、その中に
+ *   奥の壁・横の壁・段（深いほど暗い）と、下から昇る桃色の光。口のまわりは縁石。
+ *   x0, y0：マスの左上（カメラを引いた座標）
+ */
+/** 下り階段の口の色（石の地下迷宮・草原の土と木） */
+export const STAIRWELL_PAL = {
+  stone: { rim: '#4c3f68', wallW: '#3a2d54', wallE: '#30254a', wallN: '#2a2040', riser: [70, 52, 98], tread: [150, 128, 190], capTop: '#8a78b4', capFront: '#4e3f70', capSide: '#3e3160', postTop: '#a898d0', postFront: '#5a4a80', postSide: '#45386a', lip: '#6d5c96' },
+  city: { rim: '#3c3850', wallW: '#4a4560', wallE: '#3e3a54', wallN: '#34304a', riser: [84, 78, 104], tread: [150, 146, 172], capTop: '#5a5670', capFront: '#2c2a3a', capSide: '#24222e', postTop: '#ff7ac0', postFront: '#3a2a44', postSide: '#2e2238', lip: '#c8b850' },   // 地下へ下りる口（地下鉄の入り口のような）。段鼻は黄色の滑り止め
+  mansion: { rim: '#5a2a3a', wallW: '#4a2232', wallE: '#3e1c2a', wallN: '#341622', riser: [120, 40, 64], tread: [214, 120, 150], capTop: '#f2dce6', capFront: '#a8788e', capSide: '#8a5a70', postTop: '#f0c860', postFront: '#a8803a', postSide: '#806028', lip: '#e8c060' },   // 屋敷：深紅の絨毯の段・白い大理石の手すり・金の親柱
+  meadow: { rim: '#5a4024', wallW: '#4a321e', wallE: '#3e2a18', wallN: '#34230f', riser: [92, 62, 36], tread: [168, 128, 84], capTop: '#a07448', capFront: '#5e3e22', capSide: '#4a3019', postTop: '#b8885a', postFront: '#6a4626', postSide: '#52361c', lip: '#8a6038' },
+};
+
+export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, seed = 0, pal = null } = {}) {
+  const C = { ...STAIRWELL_PAL.stone, ...(pal ?? {}) };
+  const G = (x, y, h = 0) => P.ground(x, y, h);
+  const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); g.closePath(); g.fill(); };
+  const m = 7;                       // 縁石の幅
+  const ax = x0 + m, bx = x0 + T - m, ay = y0 + m, by = y0 + T - m;
+  const D = 150;                     // 穴の深さ（奥の段の下は闇）
+  const N = 7;
+  g.save();
+  // 縁石：口のまわりの敷石（少し明るい・角に目地）
+  poly([G(x0, y0), G(x0 + T, y0), G(x0 + T, y0 + T), G(x0, y0 + T)], C.rim);
+  for (const [p, q] of [[[x0, y0], [x0 + T, y0]], [[x0, y0 + T * 0.5], [ax, y0 + T * 0.5]], [[bx, y0 + T * 0.5], [x0 + T, y0 + T * 0.5]], [[x0 + T * 0.5, y0], [x0 + T * 0.5, ay]]]) {
+    const a = G(p[0], p[1]); const b = G(q[0], q[1]);
+    g.strokeStyle = 'rgba(20,10,34,0.55)'; g.lineWidth = Math.max(1, a.s);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  // 口の中だけに描く
+  g.save();
+  g.beginPath();
+  { const c = [G(ax, ay), G(bx, ay), G(bx, by), G(ax, by)]; g.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) g.lineTo(q.x, q.y); g.closePath(); }
+  g.clip();
+  // 奥の闇
+  poly([G(ax, ay, 0), G(bx, ay, 0), G(bx, by, -D), G(ax, by, -D)], '#0c0614');
+  // 横の壁（内側の面）：カメラから見える側だけ。石積みの目地
+  const sideWall = (wx, face) => {
+    poly([G(wx, ay, 0), G(wx, by, 0), G(wx, by, -D), G(wx, ay, -D)], face);
+    g.strokeStyle = 'rgba(10,4,20,0.5)'; g.lineWidth = 1;
+    for (let r = 1; r < 6; r++) { const hh = -r * 24; const p = G(wx, ay, hh); const q = G(wx, by, hh); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    // 深いほど闇に沈む
+    const t = G(wx, ay, 0); const u = G(wx, ay, -D);
+    const gr = g.createLinearGradient(0, t.y, 0, u.y);
+    gr.addColorStop(0, 'rgba(8,2,16,0)'); gr.addColorStop(1, 'rgba(8,2,16,0.85)');
+    poly([G(wx, ay, 0), G(wx, by, 0), G(wx, by, -D), G(wx, ay, -D)], gr);
+  };
+  if (P.tx > ax + 2) sideWall(ax, C.wallW);
+  if (P.tx < bx - 2) sideWall(bx, C.wallE);
+  // 奥の壁（こちらを向く面）
+  {
+    const pts = [G(ax, ay, 0), G(bx, ay, 0), G(bx, ay, -D), G(ax, ay, -D)];
+    poly(pts, C.wallN);
+    g.strokeStyle = 'rgba(10,4,20,0.55)'; g.lineWidth = 1;
+    for (let r = 1; r < 6; r++) { const p = G(ax, ay, -r * 22); const q = G(bx, ay, -r * 22); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+  }
+  // 段：奥（口のふちのすぐ下）から手前へ下りていく。蹴上げがこちらを向く（手前の深い段は、手前のふちに隠れる）
+  const step = (by - ay) / N;
+  const rise = step * 1.05;
+  for (let k = 0; k < N; k++) {
+    const h = -(k + 1) * rise;
+    const ty0 = ay + k * step;
+    const ty1 = ty0 + step;
+    const kk = k / (N - 1);
+    // 蹴上げ（奥の段との段差。こちらを向く面）
+    poly([G(ax, ty0, h + rise), G(bx, ty0, h + rise), G(bx, ty0, h), G(ax, ty0, h)], rgb(...C.riser, -44 * kk));
+    // 踏み面
+    poly([G(ax, ty0, h), G(bx, ty0, h), G(bx, ty1, h), G(ax, ty1, h)], rgb(...C.tread, -96 * kk));
+    // 段の鼻の光・すり減った真ん中
+    const a = G(ax, ty0, h + rise); const b = G(bx, ty0, h + rise);
+    g.fillStyle = `rgba(240,220,255,${(0.7 * (1 - kk * 0.7)).toFixed(3)})`;
+    g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, 1.4 * a.s));
+    const c0 = G(ax + (bx - ax) * 0.3, ty0, h); const c1 = G(ax + (bx - ax) * 0.7, ty1, h);
+    g.fillStyle = `rgba(0,0,0,${(0.08 + 0.05 * tileHash(seed, k, 1601)).toFixed(3)})`;
+    g.fillRect(c0.x, c0.y, c1.x - c0.x, c1.y - c0.y);
+  }
+  // 段の下の闇：手前ほど深く沈む
+  {
+    const t = G(ax, ay, 0); const u = G(ax, by, -N * rise);
+    const gr = g.createLinearGradient(0, t.y, 0, u.y);
+    gr.addColorStop(0, 'rgba(8,2,16,0)'); gr.addColorStop(1, 'rgba(8,2,16,0.75)');
+    poly([G(ax, ay, 0), G(bx, ay, 0), G(bx, by, -N * rise), G(ax, by, -N * rise)], gr);
+  }
+  // 下から昇る桃色の光（脈打つ）
+  {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + seed);
+    const c = G((ax + bx) / 2, ay + (by - ay) * 0.45, -D * 0.35);
+    const r = (bx - ax) * c.s * 1.1;
+    const gr = g.createRadialGradient(c.x, c.y, 1, c.x, c.y, r);
+    gr.addColorStop(0, `rgba(255,120,190,${(0.55 + 0.18 * pulse).toFixed(3)})`);
+    gr.addColorStop(0.5, `rgba(220,80,160,${(0.16 + 0.06 * pulse).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(160,40,120,0)');
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = gr;
+    g.fillRect(c.x - r, c.y - r * 1.6, r * 2, r * 2.6);
+    g.globalCompositeOperation = 'source-over';
+  }
+  g.restore();
+  // 口のふち：奥のふちは光り、手前のふちは厚い石の段鼻
+  {
+    const a = G(ax, ay); const b = G(bx, ay);
+    g.fillStyle = 'rgba(230,200,255,0.35)';
+    g.fillRect(a.x, a.y - Math.max(1, a.s), b.x - a.x, Math.max(1, 1.5 * a.s));
+    const c = G(ax, by); const d = G(bx, by);
+    g.fillStyle = C.lip;
+    g.fillRect(c.x, c.y - 2 * c.s, d.x - c.x, Math.max(1, 2 * c.s));
+    g.fillStyle = 'rgba(255,170,220,0.28)';
+    g.fillRect(c.x, c.y, d.x - c.x, Math.max(1, 1.5 * c.s));
+  }
+  // 低い石の囲い（西・東・奥。手前は入り口）：角に柱、上に笠石
+  {
+    const H = 20, Hp = 30, t = 5;
+    const box = (x0b, y0b, x1b, y1b, hh, top, front, side) => {
+      if (P.tx > x1b) poly([G(x1b, y0b, hh), G(x1b, y1b, hh), G(x1b, y1b, 0), G(x1b, y0b, 0)], side);
+      if (P.tx < x0b) poly([G(x0b, y0b, hh), G(x0b, y1b, hh), G(x0b, y1b, 0), G(x0b, y0b, 0)], side);
+      poly([G(x0b, y1b, hh), G(x1b, y1b, hh), G(x1b, y1b, 0), G(x0b, y1b, 0)], front);
+      poly([G(x0b, y0b, hh), G(x1b, y0b, hh), G(x1b, y1b, hh), G(x0b, y1b, hh)], top);
+    };
+    box(ax - t, ay - t, bx + t, ay, H, C.capTop, C.capFront, C.capSide);            // 奥
+    box(ax - t, ay, ax, by, H, C.capTop, C.capFront, C.capSide);                    // 西
+    box(bx, ay, bx + t, by, H, C.capTop, C.capFront, C.capSide);                    // 東
+    for (const [px, py] of [[ax - t - 1, ay - t - 1], [bx - 1, ay - t - 1], [ax - t - 1, by - t], [bx - 1, by - t]]) box(px, py, px + t + 2, py + t + 1, Hp, C.postTop, C.postFront, C.postSide);
+    // 手前の柱の上に、小さな桃色の灯
+    const fl = 0.6 + 0.4 * Math.sin(time * 6 + seed);
+    for (const px of [ax - t / 2, bx + t / 2]) {
+      const q = G(px, by - t / 2, Hp + 4);
+      const r = 9 * q.s;
+      const gr = g.createRadialGradient(q.x, q.y, 0.5, q.x, q.y, r * 2.4);
+      gr.addColorStop(0, `rgba(255,220,240,${(0.9 * fl).toFixed(3)})`); gr.addColorStop(0.3, `rgba(255,120,200,${(0.45 * fl).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,90,180,0)');
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(q.x - r * 2.4, q.y - r * 2.4, r * 4.8, r * 4.8); g.globalCompositeOperation = 'source-over';
+    }
+  }
+  // 口から立ちのぼる淡い靄と、小さなハート
+  {
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      const ph = (time * 0.35 + i / 3 + tileHash(seed, i, 1607)) % 1;
+      const p = G(ax + (bx - ax) * (0.25 + 0.5 * tileHash(seed, i, 1609)), ay + (by - ay) * 0.5, ph * 70);
+      const al = Math.sin(ph * Math.PI) * 0.5;
+      const s = 3.2 * p.s;
+      g.fillStyle = `rgba(255,150,210,${al.toFixed(3)})`;
+      g.beginPath();
+      g.moveTo(p.x, p.y + s * 0.9);
+      g.bezierCurveTo(p.x - s * 1.4, p.y - s * 0.1, p.x - s * 0.6, p.y - s * 1.2, p.x, p.y - s * 0.4);
+      g.bezierCurveTo(p.x + s * 0.6, p.y - s * 1.2, p.x + s * 1.4, p.y - s * 0.1, p.x, p.y + s * 0.9);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  if (dim) poly([G(x0, y0), G(x0 + T, y0), G(x0 + T, y0 + T), G(x0, y0 + T)], 'rgba(0,0,0,0.5)');
+  g.restore();
+}
+
+/**
+ * 遠近の上り階段（淫魔城の出口。2026-12-15）：前は床に平らな絵。奥へ上がる深紅の絨毯の段と、
+ *   いちばん上に金のアーチ（中は桃色の光の帳。上の階へ続く）。x0, y0：マスの左上（カメラを引いた座標）
+ */
+export function drawStairsUpPersp(g, P, x0, y0, T, time = 0, { dim = false, seed = 0, base = 0 } = {}) {
+  const G = (x, y, h = 0) => P.ground(x, y, h + base);
+  const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); g.closePath(); g.fill(); };
+  const m = 6;
+  const ax = x0 + m, bx = x0 + T - m, ay = y0 + 4, by = y0 + T - 2;
+  const N = 5;
+  const step = (by - ay) / N;
+  const rise = 9;
+  g.save();
+  // 床に落ちる影
+  poly([G(ax - 2, ay), G(bx + 4, ay), G(bx + 8, by + 3), G(ax + 2, by + 3)], 'rgba(10,0,8,0.3)');
+  // 段：奥（高い）から手前へ。箱を重ねる（手前の箱が、奥の箱の下を隠す）
+  for (let k = N - 1; k >= 0; k--) {
+    const h = (k + 1) * rise;
+    const ya = by - (k + 1) * step;
+    const yb = by - k * step;
+    if (P.tx < ax) poly([G(ax, ya, h), G(ax, yb, h), G(ax, yb, 0), G(ax, ya, 0)], '#4a1024');
+    if (P.tx > bx) poly([G(bx, ya, h), G(bx, yb, h), G(bx, yb, 0), G(bx, ya, 0)], '#4a1024');
+    poly([G(ax, yb, h), G(bx, yb, h), G(bx, yb, 0), G(ax, yb, 0)], '#7a1838');                 // 蹴上げ
+    poly([G(ax, ya, h), G(bx, ya, h), G(bx, yb, h), G(ax, yb, h)], '#c0305a');                 // 踏み面（絨毯）
+    poly([G(ax + 4, ya, h), G(bx - 4, ya, h), G(bx - 4, yb, h), G(ax + 4, yb, h)], 'rgba(255,120,170,0.18)');
+    const a = G(ax, yb, h); const b = G(bx, yb, h);
+    g.fillStyle = '#ffd36b';                                                                       // 金の段鼻
+    g.fillRect(a.x, a.y - Math.max(1, a.s), b.x - a.x, Math.max(1, 1.6 * a.s));
+    // 絨毯押さえの金の棒
+    const c = G(ax + 3, yb, h + 0.5); const d = G(bx - 3, yb, h + 0.5);
+    g.fillStyle = 'rgba(255,220,140,0.7)';
+    g.fillRect(c.x, c.y, d.x - c.x, Math.max(1, a.s));
+  }
+  // いちばん上の金のアーチと、光の帳
+  {
+    const top = N * rise;
+    const H = 132;
+    const pw = 5;
+    const yA = ay + 2;
+    const veil = [];
+    const n = 10;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const wx = ax + pw + (bx - ax - 2 * pw) * t;
+      const hh = top + H - 18 + Math.sin(Math.PI * t) * 18;
+      veil.push(G(wx, yA, hh));
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(time * 1.8 + seed);
+    const lo = [G(bx - pw, yA, top), G(ax + pw, yA, top)];
+    const gTop = veil[Math.floor(n / 2)];
+    const gr = g.createLinearGradient(0, gTop.y, 0, lo[0].y);
+    gr.addColorStop(0, `rgba(255,190,225,${(0.55 + 0.15 * pulse).toFixed(3)})`);
+    gr.addColorStop(0.6, `rgba(255,110,180,${(0.35 + 0.1 * pulse).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(255,90,170,0.12)');
+    g.globalCompositeOperation = 'lighter';
+    poly([...veil, ...lo], gr);
+    // 昇っていく小さなハート
+    for (let i = 0; i < 3; i++) {
+      const ph = (time * 0.4 + i / 3 + tileHash(seed, i, 1701)) % 1;
+      const p = G(ax + (bx - ax) * (0.3 + 0.4 * tileHash(seed, i, 1703)), yA, top + 10 + ph * (H - 30));
+      const s = 3 * p.s;
+      g.fillStyle = `rgba(255,220,240,${(Math.sin(ph * Math.PI) * 0.8).toFixed(3)})`;
+      g.beginPath();
+      g.moveTo(p.x, p.y + s * 0.9);
+      g.bezierCurveTo(p.x - s * 1.4, p.y - s * 0.1, p.x - s * 0.6, p.y - s * 1.2, p.x, p.y - s * 0.4);
+      g.bezierCurveTo(p.x + s * 0.6, p.y - s * 1.2, p.x + s * 1.4, p.y - s * 0.1, p.x, p.y + s * 0.9);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+    // 柱（金）とアーチの縁
+    for (const px of [ax, bx - pw]) {
+      poly([G(px, yA, top + H - 18), G(px + pw, yA, top + H - 18), G(px + pw, yA, top), G(px, yA, top)], '#c9a24a');
+      poly([G(px + 1, yA, top + H - 18), G(px + 2.2, yA, top + H - 18), G(px + 2.2, yA, top), G(px + 1, yA, top)], 'rgba(255,240,190,0.7)');
+    }
+    g.strokeStyle = '#ffd36b';
+    g.lineWidth = Math.max(1.5, 4 * gTop.s);
+    g.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const p = G(ax + (bx - ax) * t, yA, top + H - 18 + Math.sin(Math.PI * t) * 22);
+      if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y);
+    }
+    g.stroke();
+    // かなめ石のハート
+    const k = G((ax + bx) / 2, yA, top + H + 6);
+    const s = 5 * k.s;
+    g.fillStyle = '#ff4f9a';
+    g.beginPath();
+    g.moveTo(k.x, k.y + s * 0.9);
+    g.bezierCurveTo(k.x - s * 1.4, k.y - s * 0.1, k.x - s * 0.6, k.y - s * 1.2, k.x, k.y - s * 0.4);
+    g.bezierCurveTo(k.x + s * 0.6, k.y - s * 1.2, k.x + s * 1.4, k.y - s * 0.1, k.x, k.y + s * 0.9);
+    g.fill();
+  }
+  if (dim) poly([G(x0, y0, 0), G(x0 + T, y0, 0), G(x0 + T, y0 + T, 0), G(x0, y0 + T, 0)], 'rgba(0,0,0,0.45)');
+  g.restore();
 }

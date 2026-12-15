@@ -293,8 +293,8 @@ export const SE_TABLE = {
   climaxBurst: { synth: 'climaxStart', gain: 1.0, spatial: false },
   // 絶頂中にレベルが下がったとき（射精音）。climaxBurst と同じ wav（射精音1.wav）を使う
   climaxLevelDown: { file: 'climaxBurst', synth: 'climaxStart', gain: 1.0, spatial: false },
-  expDrained: { synth: 'expDrained', gain: 0.8, spatial: false },
-  levelDown: { synth: 'levelDown', gain: 1.0, spatial: false },
+  expDrained: { synth: 'expDrained', gain: 0.55, spatial: false },   // 2026-12-15：作り直して厚くなった分、0.8 → 0.55
+  levelDown: { synth: 'levelDown', gain: 1.0, spatial: false, maxSame: 2 },
   glyphHum: { synth: 'glyphHum', gain: 0.7, spatial: true },
   kittenTouch: { synth: 'kittenTouch', gain: 0.85, spatial: true },
   kittenTease: { synth: 'kittenTease', gain: 0.85, spatial: true },

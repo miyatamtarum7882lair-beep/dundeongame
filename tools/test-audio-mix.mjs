@@ -30,6 +30,10 @@ function engine() {
   a.clearBus = fakeNode();
   a.noiseBuffer = a.ctx.createBuffer(1, 8000);
   a.advance = (s) => { t += s; };
+  // 2026-12-15：合成の時間の予算（1 コマ 5ms）は、実時間で測る。テストをまとめて回すと遅くなり、音が次のコマへ回されて
+  //   この場では鳴らず、結果が揺れていた。ここでは予算を切る（予算そのものは、下の「次のコマへ回した音」で確かめる）
+  a.synthWin = Infinity;
+  a.synthMs = -Infinity;
   return a;
 }
 const A = B.audio;
@@ -40,6 +44,16 @@ const A = B.audio;
   const ok = [];
   for (let i = 0; i < 10; i++) ok.push(a.playSE('spillDrop', { params: { n: 3, amt: 0.5 } }));
   assert.equal(ok.filter(Boolean).length, 2, `同時に 10 回 → ${ok.filter(Boolean).length} 回だけ鳴る`);
+}
+// 合成の予算を使いきった（音を次のコマへ回す）ときも、同じ音は 2 つまで（2026-12-15：前は回した音が間引きをすり抜けて、10 回とも鳴った）
+{
+  const a = engine();
+  a.synthWin = Infinity;
+  a.synthMs = Infinity;
+  const ok = [];
+  for (let i = 0; i < 10; i++) ok.push(a.playSE('spillDrop', { params: { n: 3, amt: 0.5 } }));
+  assert.equal(ok.filter(Boolean).length, 2, `予算切れで 10 回 → ${ok.filter(Boolean).length} 回だけ待つ`);
+  assert.equal(a.deferring.get('spillDrop'), 2, '次のコマで鳴る同じ音は 2 つ');
 }
 // 少しずつずらしても、同じ音は sameMax まで（古い同じ音が止まる。ほかの音は残る）
 {

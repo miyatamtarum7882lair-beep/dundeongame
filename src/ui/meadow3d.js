@@ -358,8 +358,8 @@ function drawBridge(g, map, x, y, T) {
   else { g.fillRect(px, py + 2, T, 3); g.fillRect(px, py + T - 5, T, 3); }
 }
 
-/** 下り階段（草原）：木の枠と、土の段 */
-function drawMeadowStairs(g, x, y, T) {
+/** 下り階段（草原）：木の枠と、土の段（2026-12-15：遠近では使わない。2D の絵のために残す） */
+export function drawMeadowStairs(g, x, y, T) {
   const px = x * T;
   const py = y * T;
   g.fillStyle = '#4a331c';
@@ -420,7 +420,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   const d = map.deco[i];
   const px = x * T;
   const py = y * T;
-  if (map.tiles[i] === TILE.STAIRS) drawMeadowStairs(g, x, y, T);
+  if (map.tiles[i] === TILE.STAIRS) g.drawImage(grassTile(T, v), px, py);   // 口と段は、遠近で立体に（drawStairwellPersp。2026-12-15）
   else if (d === DECO.BRIDGE) drawBridge(g, map, x, y, T);
   else if (d === DECO.PATH) {
     const path = (dx, dy) => { const dd = map.decoAt?.(x + dx, y + dy); return dd === DECO.PATH || dd === DECO.BRIDGE || map.tileAt(x + dx, y + dy) === TILE.STAIRS; };
@@ -500,6 +500,7 @@ export function drawMeadowSky(g, lw, top, camX, time) {
 // ---------------- 立つもの ----------------
 const TREE_W = 120;
 const TREE_H = 190;
+const TREE_SCALE = 1.45;
 const TREE_KINDS = ['oak', 'oak2', 'blossom', 'pine', 'oak3', 'blossom2'];
 function treeSprite(kind) {
   return cached(`tree:${kind}`, TREE_W, TREE_H, (g) => {
@@ -598,7 +599,7 @@ export function drawTreePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false,
   const wx = x * T + T / 2 + (tileHash(x, y, 71) - 0.5) * T * 0.5 - cam.x;
   const wy = y * T + T * 0.62 - cam.y;
   const q = P.ground(wx, wy);
-  const k = q.s * (0.85 + 0.35 * h);
+  const k = q.s * (0.85 + 0.35 * h) * TREE_SCALE;   // 2026-12-15：人の 3 倍ほど（前は 2 倍で、梢が頭の高さ。若木に見えた）
   const img = treeSprite(kind);
   const sway = Math.sin(time * 0.9 + x * 0.7 + y * 0.4) * 1.5 * k;
   if (glSceneActive()) {

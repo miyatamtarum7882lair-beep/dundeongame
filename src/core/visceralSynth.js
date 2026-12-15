@@ -482,3 +482,84 @@ Object.assign(VISCERAL_SYNTH, {
     noise(rig, { filter: 'bandpass', f0: 2000 * a, q: 1.5, dur: 0.05, gain: 0.1, attack: 0.001 });
   }
 });
+
+// ---- 吸われる音の作り直し（2026-12-15）：主人公から経験値・レベルが「抜かれていく」ことを、耳で ----
+//   params：attr（部位）・big（0〜1。吸われた多さ）・levels（下がった段の数）
+//   ねらい：きれいな鈴の音ではなく、体の中から引きずり出される湿った吸い上げ → 力がこぼれ落ちていく音 → 相手が飲みこむ（取られた側の音）
+const DRAIN_NOTES = [1568, 1319, 1175, 988, 880, 784, 659, 587, 523, 440, 392];   // 落ちていく音の段（下がるほど、力が抜けていく）
+
+/** 引きずり出される吸い上げ（ずるるっ）：帯域が上がっていく（体の奥から、口のほうへ）＋本物の吸い付きの粒 */
+function pullOut(rig, { start = 0, dur = 0.3, g = 1, pitch = 1 } = {}) {
+  noise(rig, { filter: 'bandpass', f0: jit(260 * pitch), f1: jit(1700 * pitch), q: 4.2, start, dur, gain: 0.16 * g, attack: dur * 0.7 });
+  noise(rig, { filter: 'lowpass', f0: 180 * pitch, f1: 520 * pitch, q: 2.4, start, dur: dur * 0.9, gain: 0.14 * g, attack: dur * 0.5 });
+  grains(rig, { src: 'suck', at: 'active', start: start + dur * 0.15, dur: dur * 0.8, count: 2 + Math.round(2 * g), len: [0.06, 0.11], rate: [0.7 * pitch, 0.95 * pitch], gain: 0.09 * g });
+  slosh(rig, { start: start + dur * 0.35, dur: dur * 0.6, count: 3 + Math.round(3 * g), lo: 260, hi: 1100, gain: 0.035 * g, dense: 0.55 });
+}
+
+/** 力がこぼれ落ちていく：高いところから、柔らかい鈴が段を下りていく（多いほど、深く落ちる） */
+//   light：軽い鈴（部品 2 つ。よく鳴る音向け。ふつうの鈴 chime は 5 つ）
+function fallAway(rig, { start = 0, steps = 3, from = 0, gain = 0.045, gap = 0.055, pitch = 1, light = false } = {}) {
+  for (let i = 0; i < steps; i++) {
+    const f = DRAIN_NOTES[Math.min(DRAIN_NOTES.length - 1, from + i)] * pitch;
+    const t = start + i * gap;
+    const gi = gain * (1 - 0.06 * i);
+    if (light) {
+      tone(rig, { type: 'triangle', f0: f, f1: f * 0.985, start: t, dur: 0.32 + 0.04 * i, gain: gi * 0.9, attack: 0.004 });
+      tone(rig, { type: 'sine', f0: f * 2.01, f1: f * 1.99, start: t, dur: 0.14, gain: gi * 0.22, attack: 0.002 });
+    } else chime(rig, { f, start: t, dur: 0.38 + 0.05 * i, gain: gi, bright: 0.55 });
+  }
+}
+
+Object.assign(VISCERAL_SYNTH, {
+  // 経験値を吸われた（吸われる音の間隔ごとに 1 回）：ずるるっと引き抜かれ → 力がこぼれ落ち → 多ければ、ごくっ
+  expDrained(rig) {
+    const attr = rig.params?.attr ?? 'all';
+    const p = ATTR_PITCH[attr] ?? 1;
+    const b = clamp01(rig.params?.big ?? 0.4);
+    const L = 0.16 + 0.16 * b;
+    pullOut(rig, { dur: L, g: 0.7 + 0.5 * b, pitch: p });
+    tone(rig, { type: 'sine', f0: 96 * p, f1: 44, start: L * 0.6, dur: 0.22 + 0.1 * b, gain: 0.16 + 0.1 * b, attack: 0.01 });   // 抜けていく、低い沈み
+    fallAway(rig, { start: L * 0.7, steps: 2 + Math.round(2 * b), from: Math.round(3 * (1 - p * 0.6)), gain: 0.03 + 0.015 * b, pitch: p > 1 ? 1.06 : 1, light: true });
+    if (b > 0.55) gulpReal(rig, { start: L + 0.12, g: 0.45 + 0.4 * (b - 0.55), k: b });   // 多く吸われた：向こうで、飲みこむ
+  },
+
+  // レベルが下がった：溜め（ずぅぅっ）→ ぽんっと抜かれる → 宝石の段が落ちていく → ごくっ → 満足そうな「ん♡」と鼓動
+  levelDown(rig) {
+    const n = Math.max(1, Math.min(6, Math.round(rig.params?.levels ?? 1)));
+    const m = Math.min(1, (n - 1) / 4);
+    const attr = rig.params?.attr ?? 'all';
+    const p = ATTR_PITCH[attr] ?? 1;
+    // ① 溜め：吸い上げが、だんだん強く・高く（抜かれる寸前）
+    const S = 0.3 + 0.08 * m;
+    pullOut(rig, { dur: S, g: 1.1 + 0.3 * m, pitch: p });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 2600, q: 7, dur: S, gain: 0.07, attack: S * 0.9 });   // 細く上がる笛（張りつめる）
+    // ② ぽんっ：抜かれた瞬間（唇が離れる本物の粒・こもった破裂・ごく低い沈み）
+    grains(rig, { src: 'smack', start: S, dur: 0.005, count: 1, len: [0.05, 0.08], rate: [0.62, 0.78], gain: 0.26, filter: 'bandpass', f: 1300, q: 0.8 });
+    tone(rig, { type: 'sine', f0: 640, f1: 190, start: S, dur: 0.09, gain: 0.16, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 1400, f1: 200, q: 1, start: S, dur: 0.12, gain: 0.22, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 72, f1: 30, start: S + 0.01, dur: 0.6 + 0.2 * m, gain: 0.42 + 0.1 * m, attack: 0.004 });
+    tone(rig, { type: 'triangle', f0: 140, f1: 52, start: S + 0.01, dur: 0.3, gain: 0.12, attack: 0.004 });
+    // ③ 宝石の段が落ちていく（下がった段が多いほど、長く・深く）
+    fallAway(rig, { start: S + 0.06, steps: 4 + Math.min(5, n), from: 0, gain: 0.07, gap: 0.075 - 0.01 * m, pitch: 1 });
+    chime(rig, { f: 196, start: S + 0.1, dur: 1.8, gain: 0.08, bright: 1.2 });   // 底で鳴る、低い鐘（取り返しがつかない）
+    // ④ 向こうで、飲みこむ（多いほど、何度も）
+    const G0 = S + 0.42;
+    gulpReal(rig, { start: G0, g: 0.85, k: 0.6 + 0.4 * m });
+    if (n >= 3) gulpReal(rig, { start: G0 + 0.4, g: 0.9, k: 0.9 });
+    // ⑤ 満足そうな「ん……♡」と、こちらの鼓動
+    const H = G0 + (n >= 3 ? 0.8 : 0.42);
+    pleasedHum(rig, { start: H, gain: 0.03, chance: 0.75, shape: 'n' });
+    if (Math.random() < 0.35) [1760, 1976, 1760].forEach((f, i) => tone(rig, { type: 'triangle', f0: f, f1: f * 0.97, start: H + 0.35 + i * 0.07, dur: 0.05, gain: 0.018, attack: 0.004 }));   // くすっ
+    heartbeat(rig, { start: S + 0.5, gain: 0.5 });
+    heartbeat(rig, { start: S + 1.25, gain: 0.32 });
+  },
+
+  // 吸われるたびの「ぐにっ」：多く吸われたときは、その下に短い吸い上げを足す
+  expSquish(rig) {
+    ES.expSquish(rig);
+    const a = rig.params?.attr;
+    const b = clamp01(rig.params?.big ?? 0.3);
+    if (!a || a === 'all') fleshSquelch(rig, { start: 0.02, dur: 0.18, s: clamp01(rig.params?.soft ?? 0.5), gain: 0.13 });
+    if (b > 0.45) pullOut(rig, { start: 0.08, dur: 0.12 + 0.08 * b, g: 0.35 + 0.4 * b, pitch: ATTR_PITCH[a] ?? 1 });
+  }
+});

@@ -18,6 +18,7 @@ import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
 import { buildEarChain } from './spatial3d.js';
+import { createDrainBed } from './drainBed.js';
 
 const SYNTH_BUDGET_MS = 5;   // 1 コマで合成音に使ってよい時間（ms）。こえた分は次のコマへ
 
@@ -326,6 +327,13 @@ export class AudioEngine {
     this.volume = { master: 1, bgm: 0.8, se: 1 };
     this.spatial = true;
     this.streams = new Map();   // 長い録音（拘束中のキスの音など）。id → { el, node, gain }
+    this.drainBed = createDrainBed(this);   // 2026-12-15：吸われ続けている音（core/drainBed.js）
+  }
+
+  /** 経験値を吸われた：下に敷く「じゅるる……どくん」を強める（k：0〜1 吸われた多さ） */
+  feedDrain(k) {
+    if (this.seSilenced) return;
+    this.drainBed.feed(k);
   }
 
   get state() {
@@ -475,7 +483,13 @@ export class AudioEngine {
     const tMs = performance.now();
     if (tMs - (this.synthWin ?? -1e9) > 16) { this.synthWin = tMs; this.synthMs = 0; }
     if (!this.buffers.has(id) && this.synthMs > SYNTH_BUDGET_MS && (opts.deferN ?? 0) < 4) {
-      setTimeout(() => this.playSE(id, { ...opts, deferN: (opts.deferN ?? 0) + 1 }), 16);
+      // 2026-12-15 直し：次のコマへ回した音は、まだ鳴っていないので「同じ音がほぼ同時」の間引きをすり抜けていた（10 回 → 10 回鳴る）。
+      //   待っている同じ音と、鳴っている同じ音を合わせて 2 つまで
+      this.deferring ??= new Map();
+      const pend = this.deferring.get(id) ?? 0;
+      if (!opts.deferN && pend + this.voices.filter((v) => v.id === id).length >= 2) return false;
+      this.deferring.set(id, pend + 1);
+      setTimeout(() => { this.deferring.set(id, Math.max(0, (this.deferring.get(id) ?? 1) - 1)); this.playSE(id, { ...opts, deferN: (opts.deferN ?? 0) + 1 }); }, 16);
       return true;
     }
     // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）

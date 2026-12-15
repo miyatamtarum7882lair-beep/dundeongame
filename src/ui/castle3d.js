@@ -40,7 +40,7 @@ export function drawCastlePropPersp(view, g, map, x, y, T, P, cam, { time = 0, a
     case DECO.TUB: drawTubPersp(g, P, x0, y0, T, time, { alpha, dim }); return true;
     case DECO.DESK: drawDeskPersp(g, P, x0, y0, T, time, { alpha, dim }); return true;
     case DECO.SHELF: drawBookcasePersp(g, map, x, y, T, P, cam, { alpha, dim, WH: WH * 0.85 }); return true;
-    case DECO.BARS: g.save(); if (alpha < 1) g.globalAlpha = alpha; drawBarsPersp(g, map, x, y, T, P, cam, { dim }); g.restore(); return true;
+    case DECO.BARS: g.save(); if (alpha < 1) g.globalAlpha = alpha; drawBarsPersp(g, map, x, y, T, P, cam, { dim, h: T * 2.75 }); g.restore(); return true;
     case DECO.WATER: drawBathSteamPersp(g, map, x, y, T, P, cam, time, { alpha, dim }); return true;
     default: return false;
   }

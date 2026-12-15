@@ -908,19 +908,24 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
 let lastExpDrainSe = -Infinity;
 let lastSquishSe = -Infinity;
+let lastLevelDownSe = -Infinity;   // 2026-12-15：レベルが下がる音は長いので、続けざまには重ねない
 combat.on('heroExpDrained', (info) => {
   levelHud.onDrain(info, combat.hs);
   if (info.quiet && !info.levelsLost) return;   // 見とれている間は、音を立てずに、じーっと減っていく
+  // 吸われた多さ（0〜1）：1 回の目安の量を 1 として。音の大きさ・長さ・下に敷く「じゅるる」の強さ（2026-12-15）
+  const big = Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.6 * combat.stackedFallMul()));
+  audio.feedDrain(big);
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.sound ?? info.attr } });   // 部位ごとに（その子だけの音があれば、それで）、吸われる音が違う
+    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.sound ?? info.attr, big } });   // 部位ごとに（その子だけの音があれば、それで）、吸われる音が違う
   }
-  if (info.levelsLost > 0) {
-    audio.playSE('levelDown');
+  if (info.levelsLost > 0 && clock.time - lastLevelDownSe >= (B.audio.levelDownGapSec ?? 0.9)) {
+    lastLevelDownSe = clock.time;
+    audio.playSE('levelDown', { params: { levels: info.levelsLost, attr: info.attr } });
   } else if (clock.time - lastExpDrainSe >= B.levelHud.drainSeIntervalSec) {
     lastExpDrainSe = clock.time;
-    audio.playSE('expDrained', { params: { attr: info.attr } });
+    audio.playSE('expDrained', { params: { attr: info.attr, big: info.levelsLost > 0 ? 1 : big } });   // 続けざまにレベルが下がった：長い音を重ねず、強い吸われる音で
   }
 });
 combat.on('debuffDeepen', ({ id }) => markDebuffDeepen(id, clock.time));
