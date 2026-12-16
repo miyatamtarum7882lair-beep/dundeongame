@@ -1,5 +1,6 @@
 // File: src/ui/skillHud.js
 import { ATTRS } from '../data/enemies.js';
+import { FONT, isStrongText } from './fonts.js';
 import { bannerAlpha, bannerSlide, flashEnvelope, nextBanner } from './skillHudMath.js';
 
 const hexRgb = (hex) => {
@@ -299,9 +300,12 @@ export class SkillHud {
     if (a <= 0.003) return;
     const { logicalWidth: lw, logicalHeight: lh } = this.render;
     const font = (px, bold = true) => `${bold ? 'bold ' : ''}${px}px ${this.fontFamily}`;
+    const strong = isStrongText(t.line);   // 絶頂にかかわる言葉は、大きめに（2026-12-16）
+    const LPX = strong ? 27 : 22;
+    const say = () => `bold ${LPX}px ${FONT.speech}`;   // 女の子の言葉は、丸ゴシック
     g.save();
     g.globalAlpha = a;
-    g.font = font(22);
+    g.font = say();
     // 折り返し（全角で 30 字ほど）
     const maxW = 820;
     const lines = [];
@@ -312,7 +316,7 @@ export class SkillHud {
     if (cur) lines.push(cur);
     const shown = lines.slice(0, 2);
     const w = Math.min(maxW + 80, Math.max(420, Math.max(...shown.map((l) => g.measureText(l).width)) + 80));
-    const h = 34 + shown.length * 30;
+    const h = 34 + shown.length * (LPX + 8);
     const x = Math.round(lw / 2 - w / 2);
     const y = Math.round(lh - h - 18 + (t.age < fin ? (1 - t.age / fin) * 8 : 0));
     const [r, gg, b] = hexRgb(t.color.length === 7 ? t.color : '#ff8fc0');
@@ -338,14 +342,14 @@ export class SkillHud {
     g.textBaseline = 'middle';
     g.fillText(`♥ ${t.name}`, x + 28, y);
     // 台詞
-    g.font = font(22);
+    g.font = say();
     g.textAlign = 'center';
     g.lineWidth = 4;
     g.strokeStyle = 'rgba(20, 0, 14, 0.9)';
     shown.forEach((l, i) => {
-      const ly = y + 30 + i * 30;
+      const ly = y + 30 + i * (LPX + 8);
       g.strokeText(l, lw / 2, ly);
-      g.fillStyle = '#ffeef7';
+      g.fillStyle = strong ? '#ffc4e6' : '#ffeef7';
       g.fillText(l, lw / 2, ly);
     });
     g.restore();

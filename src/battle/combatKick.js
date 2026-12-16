@@ -8,13 +8,18 @@
 //     ・勇者のウェブのノードが nodes 個、床にこぼれる（拾われると戻らない）
 //   印を見て、それでも同じマスにとどまったら、自分から蹴られにいった（堕ち度。fallSting）
 //   見た目は、左下のレベルの宝石とウェブを、下から足で蹴り上げる（ui/kickFx.js）。画面は揺らさない
+//   2026-12-16：4 種類（balance の kick.types・data/kickLines.js の KICK_TYPES）。子の型（KICK_STYLES）から、構えるときに選ぶ：
+//     up 蹴り上げ／knee 膝ぐりぐり（濃さがたくさん上がる）／toe つま先ちょんちょん（3 回つつく）／heel かかとでぎゅむっ（上から押しつぶす。ウェブがよくこぼれる）
+//   どれも、こぼすだけでなく、経験値の濃さも上がる（density）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES } from '../data/kickLines.js';
+import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES, KICK_TYPE_LINES } from '../data/kickLines.js';
 import { OTAMA_HIT_LINES } from '../data/otamaLines.js';
 import { heroSpillLocked } from './heroUps.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const K = (c) => c.B.kick ?? {};
+/** その種類の数値（balance の kick.types。無ければ、いままでの 1 種類） */
+const typeCfg = (c, type) => ({ levels: K(c).levels ?? 3, nodes: K(c).nodes ?? 1, density: 0, hits: 1, ...(K(c).types?.[type] ?? {}) });
 
 export const kickMethods = {
   /** その子が、金的をする子か */
@@ -59,22 +64,26 @@ export const kickMethods = {
     const hero = this.exp.hero;
     const turn = this.exp?.turnCount ?? 0;
     const color = this.theme(e)?.main ?? '#ff6fb5';
+    const style = KICKERS[e.speciesId];
+    const type = pick(KICK_STYLES[style] ?? ['up']);
+    e.kickType = type;
     e.kickReady = turn;
     e.kickAt = turn;
     e.kickFrom = { x: hero.tx, y: hero.ty };
     e.setDir?.(Math.sign(hero.tx - e.tx), Math.sign(hero.ty - e.ty));
-    this.warnTile({ x: hero.tx, y: hero.ty, color, label: '金的', owner: `kick${e.id}`, turns: 1 });
-    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: '金的の構え……♡', color, size: 21, life: 1.6, wobble: 0.04 });
+    this.warnTile({ x: hero.tx, y: hero.ty, color, label: KICK_TYPES[type]?.name ?? '金的', owner: `kick${e.id}`, turns: 1 });
+    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: KICK_TYPES[type]?.windup ?? '金的の構え……♡', color, size: 21, life: 1.6, wobble: 0.04 });
     this.speak?.(e, pick(KICK_WINDUP_LINES[KICKERS[e.speciesId]] ?? KICK_WINDUP_LINES.imp));
     this.emit('se', { id: 'kickWindup', gain: 0.9 });
-    this.emit('log', 'girlNote', { text: `${e.name}が、足を引いて構えた……（次の番に、金的。となりから離れれば、よけられる）` });
-    this.emit('kickWindup', { color, name: e.name, by: e.id });
+    this.emit('log', 'girlNote', { text: `${e.name}が、構えた……（次の番に、金的「${KICK_TYPES[type]?.name ?? '蹴り上げ'}」。となりから離れれば、よけられる）` });
+    this.emit('kickWindup', { color, name: e.name, by: e.id, type });
   },
 
   kickCancel(e) {
     if (e.kickReady == null) return;
     e.kickReady = null;
     e.kickFrom = null;
+    e.kickTypeNow = e.kickType;
     this.clearWarnTiles?.(`kick${e.id}`);
     this.emit('kickCancel', { by: e.id });
   },
@@ -89,48 +98,72 @@ export const kickMethods = {
       this.speak?.(e, pick(KICK_WHIFF_LINES));
       this.emit('se', { id: 'missWhoosh', gain: 0.8 });
       this.emit('log', 'girlNote', { text: `${e.name}の金的を、よけた` });
-      this.emit('kickWhiff', { by: e.id });
+      this.emit('kickWhiff', { by: e.id, type: e.kickTypeNow ?? 'up' });
       return true;
     }
     this.kickHit(e, Boolean(from && from.x === hero.tx && from.y === hero.ty));
     return true;
   },
 
-  /** 蹴り上げる：レベル（経験値）とウェブのノードが、床にこぼれる。stayed：印を見て、同じマスにとどまった */
-  kickHit(e, stayed = false) {
+  /**
+   * 金的が当たる：レベル（経験値）とウェブのノードが床にこぼれ、濃さも上がる。stayed：印を見て、同じマスにとどまった
+   *   type：up・knee・toe・heel（2026-12-16）。toe は hits 回つつく（拍ごとにこぼれる）
+   */
+  kickHit(e, stayed = false, type = e.kickTypeNow ?? e.kickType ?? 'up') {
     const C = K(this);
+    const T = typeCfg(this, type);
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const color = this.theme(e)?.main ?? '#ff6fb5';
+    const info = KICK_TYPES[type] ?? KICK_TYPES.up;
     e.setDir?.(Math.sign(hero.tx - e.tx), Math.sign(hero.ty - e.ty));
     this.emit('anim', { unit: e, tag: 'attack' });
-    this.emit('kick', { color, name: e.name, by: e.id, swell: this.otamaSwell?.() ?? 1 });   // 左下の宝石とウェブを、下から蹴り上げる（ui/kickFx.js）
-    this.emit('se', { id: 'kickUp', gain: 1.0 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: '金的♡', color, size: 26, life: 1.4, wobble: 0.1 });
+    this.emit('kick', { color, name: e.name, by: e.id, swell: this.otamaSwell?.() ?? 1, type });   // 左下の宝石とウェブを（ui/kickFx.js）
+    this.emit('se', { id: 'kickUp', gain: type === 'toe' ? 0.55 : 1.0 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: info.hit, color, size: 26, life: 1.4, wobble: 0.1 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 6, shapes: ['heart', 'star', 'dot'], colors: [color, '#ffffff', '#ffd6ec'], count: 14, speed: [60, 150], size: [3, 8], life: 0.8, gravity: 120 });
     const swollen = this.otamaKickBonus?.() ?? { levels: 0, nodes: 0 };   // おたま肥大魔法でふくらんでいると、よけいにこぼれる（combatOtama.js）
     const big = swollen.levels > 0;
-    this.speak?.(e, pick(big ? OTAMA_HIT_LINES : KICK_HIT_LINES[KICKERS[e.speciesId]] ?? KICK_HIT_LINES.imp));
-    // 経験値が、まわりにこぼれる
-    const levels = (C.levels ?? 3) + swollen.levels;
-    const made = this.spillFrom(e, levels, {
-      label: '金的……こぼれちゃった',
-      log: `金的：${e.name}に蹴り上げられて、経験値が ${levels} つぶん、まわりにこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
-    });
-    // ウェブのノードも、こぼれる（こぼれぬ器・余韻の守りがあれば、こぼれない）
-    let nodes = 0;
-    if (!heroSpillLocked(this.save) && !this.afterglowShield?.()) {
-      for (let i = 0; i < (C.nodes ?? 1) + swollen.nodes; i++) {
-        const t = this.spillTiles(1)[0];
-        if (!t) break;
-        if (this.spillPiece(e, t, { nodeOnly: true, force: true })) nodes += 1;
+    const style = KICKERS[e.speciesId];
+    const lines = big ? OTAMA_HIT_LINES : Math.random() < 0.5 && KICK_TYPE_LINES[type] ? KICK_TYPE_LINES[type] : KICK_HIT_LINES[style] ?? KICK_HIT_LINES.imp;
+    this.speak?.(e, pick(lines));
+    const hits = Math.max(1, T.hits ?? 1);
+    const gap = 0.32;   // つま先：ちょん、ちょん、ちょんっ（ui/kickFx.js の拍と同じ）
+    const result = { made: 0, nodes: 0 };
+    const lockNodes = heroSpillLocked(this.save) || this.afterglowShield?.();
+    const one = (i) => {
+      const last = i === hits - 1;
+      // 経験値が、まわりにこぼれる（ふくらんでいるぶんは、最後に）
+      const levels = (T.levels ?? 3) + (last ? swollen.levels : 0);
+      const made = this.spillFrom(e, levels, {
+        label: `${info.name}……こぼれちゃった`, noCallout: !last,
+        log: `金的「${info.name}」：${e.name}に、経験値が まわりにこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
+      });
+      result.made += made ?? 0;
+      // ウェブのノードも、こぼれる（こぼれぬ器・余韻の守りがあれば、こぼれない）
+      const nn = (T.nodes ?? 0) + (last ? (T.lastNodes ?? 0) + swollen.nodes : 0);
+      if (!lockNodes) {
+        for (let k = 0; k < nn; k++) {
+          const t = this.spillTiles(1)[0];
+          if (!t) break;
+          if (this.spillPiece(e, t, { nodeOnly: true, force: true })) result.nodes += 1;
+        }
       }
+      // 濃さも上がる（2026-12-16 強化。我慢に余裕があっても）
+      if ((T.density ?? 0) > 0) this.addDensity(T.density, { noMpCut: true });
+      if (i > 0) this.emit('se', { id: 'kickUp', gain: last ? 0.8 : 0.5 });
+      if (last) {
+        if (!result.made && !result.nodes) this.emit('log', 'girlNote', { text: `${e.name}に、金的された……（何もこぼれなかった）` });
+        this.emit('kickLanded', { by: e.id, made: result.made, nodes: result.nodes, type });
+        this.emit('persist');
+      }
+    };
+    for (let i = 0; i < hits; i++) {
+      if (i === 0) one(0);
+      else this.later(gap * i, () => { if (!this.defeated) one(i); });
     }
-    if (!made && !nodes) this.emit('log', 'girlNote', { text: `${e.name}に、金的された……（何もこぼれなかった）` });
     if (stayed) this.fallSting?.(C.stayFall ?? 0.4, 'choice');   // 印を見て、逃げなかった
-    this.emit('kickLanded', { by: e.id, made, nodes });
-    this.emit('persist');
-    return { made, nodes };
+    return result;
   },
 
   /** 階をまたがない */

@@ -144,6 +144,9 @@ import { SealTagFx } from './ui/sealTagFx.js';   // 東洋の町の子（2026-12
 import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
+import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
+import { OnomaLayer } from './ui/onoma.js';
+import { onomaForSpurt } from './data/onomatopoeia.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { webSnapshotAll } from './ui/webProgress.js';
@@ -801,6 +804,9 @@ const heroWebHud = new HeroWebHud({ getP: () => save.persistent, font: B.ui.font
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B }); densityFeed.font = B.ui.fontFamily;
 let levelGemScr = null;   // レベルの宝石（画面の座標）：経験値を吸われると、ここから流れが出る（2026-12-15）
+const onomaLayer = new OnomaLayer();   // 画面の座標のオノマトペ（ぴゅっぴゅ。2026-12-16）
+let lastSpurtAt = -9;
+void loadGameFonts();
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
 let hudClusterRight = 0;  // 左下の、レベル・濃さ・ウェブの右はし（画面の座標。ログはこの右から）
 let feedPanelAt = null;    // ぴゅっぴゅの行き先の、相手のウェブを出す所（勇者のウェブの右。2026-12-15）
@@ -849,6 +855,12 @@ const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('expDensity', (ev) => {
   // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
   if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'tail' : L.part, tail: L.tail ?? null, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
+  if (ev.spent && -ev.gain > 0.5 && gaugeMouth && performance.now() / 1000 - lastSpurtAt > 0.4) {   // ぴゅっぴゅ：管の口と、主人公の上に、桃色のオノマトペ（2026-12-16）
+    lastSpurtAt = performance.now() / 1000;
+    const sp = onomaForSpurt(-ev.gain);
+    onomaLayer.push({ text: sp.text, x: gaugeMouth.x + 170 + sp.lv * 24, y: gaugeMouth.y + 92, size: 20 + sp.lv * 6, strong: sp.lv >= 1, life: 1.1 + 0.25 * sp.lv, rise: 20 });
+    if (sp.lv >= 1 && exploration.hero) { const q = battleFx.toScreen(combat.body(exploration.hero).x, combat.head(exploration.hero).y - 40); onomaLayer.push({ text: sp.text, x: q.x + 90, y: q.y - 36, size: 22 + sp.lv * 6, strong: true, life: 1.3, delay: 0.12, rise: 26 }); }
+  }
   densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) { levelHud.onFeed(ev.gain); heroWebHud.onFeed(ev.gain); } lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
@@ -1027,10 +1039,10 @@ const kneadFx = new KneadFx({ font: B.ui.fontFamily, onPress: (w) => { if (w ===
 combat.on('knead', (ev) => kneadFx.start(ev));
 // 金的（2026-12-15。battle/combatKick.js・ui/kickFx.js）：構えると、画面の下からつま先がのぞく。蹴られると、ぶら下がった宝石とウェブが跳ね上がって揺れ、中身がこぼれる
 const kickFx = new KickFx({ font: B.ui.fontFamily });
-combat.on('kickWindup', ({ color }) => kickFx.windup(color));
+combat.on('kickWindup', ({ color, type }) => kickFx.windup(color, type));
 combat.on('kickCancel', () => kickFx.cancel());
-combat.on('kick', ({ color }) => kickFx.kick(color));
-combat.on('kickWhiff', () => kickFx.whiff());
+combat.on('kick', ({ color, type }) => kickFx.kick(color, type));
+combat.on('kickWhiff', ({ type } = {}) => kickFx.whiff(type));
 // おたま肥大魔法（2026-12-15。battle/combatOtama.js・ui/otamaFx.js）：宝石とウェブ（2 つの玉）が、むくむくっとふくらむ。歩くたびに、こすれ合って管へ雫
 const otamaFx = new OtamaFx({ font: B.ui.fontFamily });
 combat.on('otama', ({ color, stacks }) => otamaFx.cast({ color, stacks }));
@@ -2922,6 +2934,7 @@ function render() {
   if (webOn) {
     heroWebHud.place({ cx: WX + kWeb.dx, cy: gemY + kWeb.dy, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
     kneadFx.update(clock.realDtSec, Boolean(combat.kneadOn?.()) && !exploration.base);
+    onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     { const q = kneadFx.squash('web'); const th = otamaFx.throb(); heroWebHud.squash = { sx: q.sx * kWeb.sx * th, sy: q.sy * kWeb.sy * th }; }
     heroWebHud.frame = { k: hudK, oy: OY };
@@ -2992,6 +3005,7 @@ function render() {
   if (!soloView.active() && !aim.active()) skillHud.drawSubtitle(gHires);   // 技の最中の台詞（2026-12-05）
   effects.drawTurnBanner(gHires);
   flashbackFx.drawOverlay(gHires);
+  onomaLayer.draw(gHires);   // ぴゅっぴゅのオノマトペ（いちばん上。2026-12-16）
   if (!soloView.active() && !skillHud.subtitleActive()) floatLog.draw(gHires, logRect());   // 字幕の間も、重ならないように   // その子のシーンの間は、台詞と重ならないように隠す
   // 状態アイコンにカーソルを合わせたら、名前と状態
   {

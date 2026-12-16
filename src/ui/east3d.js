@@ -19,6 +19,10 @@ const hash = (x, y, k = 0) => {
 /** 東洋の町の街区か */
 export const isEast = (terrain) => EAST_TERRAINS.has(terrain);
 /** 東洋の町の中の街区（宿の座敷） */
+/** 動く絵（湯・湖）。ほかの東洋の町の絵は、時刻で変わらない（district3d.tileArt の描き比べを省く・床の層で覚えた絵を貼る。2026-12-15 軽くする） */
+export const eastAnimDeco = (deco) => deco === DECO.ONSEN || deco === DECO.LAKE;
+export const eastStill = (terrain, deco) => isEast(terrain) && !eastAnimDeco(deco);
+
 export const eastIndoor = (terrain) => EAST_INDOOR.has(terrain);
 
 /**
@@ -235,12 +239,12 @@ function water(g, T, px, py, x, y, time, hot) {
     // 湯：白く濁った、桜色の照りの湯。ゆらぐ光と、立ちのぼる湯気
     g.fillStyle = (x + y) % 2 ? '#9ccfc8' : '#98cbc4';
     g.fillRect(px, py, T, T);
-    const w = 0.5 + 0.5 * Math.sin(time * 1.4 + x * 1.3 + y * 0.7);
+    const w = 0.5 + 0.5 * Math.sin(time * WATER_W + x * 1.3 + y * 0.7);
     g.fillStyle = `rgba(255,200,225,${(0.18 + 0.14 * w).toFixed(3)})`;
     g.beginPath(); g.ellipse(px + T * (0.3 + 0.3 * hash(x, y, 610)), py + T * 0.5, T * 0.3, T * 0.1, 0.2, 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.25)';
     g.fillRect(px + 6 + w * 8, py + 12, T * 0.35, 2);
-    const u = (time * 0.35 + hash(x, y, 620)) % 1;
+    const u = (time / 3 + hash(x, y, 620)) % 1;
     g.fillStyle = `rgba(255,245,250,${(0.22 * (1 - u)).toFixed(3)})`;
     g.beginPath(); g.ellipse(px + T * (0.3 + 0.4 * hash(x, y, 630)), py + T * (0.7 - 0.5 * u), T * (0.15 + 0.15 * u), T * (0.08 + 0.06 * u), 0, 0, Math.PI * 2); g.fill();
     return;
@@ -248,14 +252,46 @@ function water(g, T, px, py, x, y, time, hot) {
   // 湖・池：夜の深い青。月の照り返しと、さざ波
   g.fillStyle = (x + y) % 2 ? '#1e3a5c' : '#1c3756';
   g.fillRect(px, py, T, T);
-  const w = 0.5 + 0.5 * Math.sin(time * 1.1 + x * 0.9 + y * 1.7);
+  const w = 0.5 + 0.5 * Math.sin(time * WATER_W + x * 0.9 + y * 1.7);
   g.strokeStyle = `rgba(190,220,255,${(0.12 + 0.18 * w).toFixed(3)})`;
   g.lineWidth = 1.5;
   for (let k = 0; k < 2; k++) {
-    const yy = py + T * (0.3 + 0.4 * k) + 3 * Math.sin(time + x + k);
+    const yy = py + T * (0.3 + 0.4 * k) + 3 * Math.sin(time * WATER_W + x + k);
     g.beginPath(); g.moveTo(px + 6 + k * 10, yy); g.quadraticCurveTo(px + T / 2, yy - 3, px + T - 6 - k * 6, yy); g.stroke();
   }
-  if (hash(x, y, 640) < 0.12) { g.fillStyle = `rgba(255,190,215,${(0.6 + 0.3 * w).toFixed(3)})`; g.beginPath(); g.ellipse(px + T * 0.5, py + T * 0.5, 3, 2, time * 0.3, 0, Math.PI * 2); g.fill(); }   // 浮いた花びら
+  if (hash(x, y, 640) < 0.12) { g.fillStyle = `rgba(255,190,215,${(0.6 + 0.3 * w).toFixed(3)})`; g.beginPath(); g.ellipse(px + T * 0.5, py + T * 0.5, 3, 2, time * (Math.PI / WATER_LOOP), 0, Math.PI * 2); g.fill(); }   // 浮いた花びら
+}
+
+/**
+ * 湯・湖の 1 マス（2026-12-15 軽くする）：動きは WATER_LOOP 秒でひと回り。WATER_FPS コマに分けた絵を、模様 WATER_VAR 通り × コマで覚えて貼る
+ *   （前は、見えている湯のマスごとに、毎フレーム楕円を描いていた。露天風呂で重かった）
+ */
+const WATER_LOOP = 6;
+const WATER_W = (Math.PI * 2) / WATER_LOOP;
+const WATER_FPS = 8;
+const WATER_VAR = 4;
+const waterFrames = new Map();
+function waterCached(g, T, px, py, x, y, time, hot) {
+  if (typeof document === 'undefined') { water(g, T, px, py, x, y, time, hot); return; }
+  const par = (x + y) & 1;
+  const v = Math.floor(hash(x, y, 650) * WATER_VAR);
+  const vx = v * 2 + par;   // 代わりのマス（同じ市松の色・模様 v）
+  const vy = v * 3;
+  const fN = WATER_LOOP * WATER_FPS;
+  const f = Math.floor(time * WATER_FPS) % fN;
+  const key = `${hot ? 1 : 0}:${T}:${vx}:${f}`;
+  let c = waterFrames.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = T; c.height = T;
+    const gc = c.getContext('2d');
+    gc.save();
+    gc.beginPath(); gc.rect(0, 0, T, T); gc.clip();
+    water(gc, T, 0, 0, vx, vy, f / WATER_FPS, hot);
+    gc.restore();
+    waterFrames.set(key, c);
+  }
+  g.drawImage(c, px, py);
 }
 
 function rockTop(g, T, px, py, x, y) {
@@ -493,8 +529,8 @@ export function drawEastWall(g, T, x, y, deco, face, terrain, time) {
   const px = x * T;
   const py = y * T;
   switch (deco) {
-    case DECO.ONSEN: water(g, T, px, py, x, y, time, true); return true;
-    case DECO.LAKE: water(g, T, px, py, x, y, time, false); return true;
+    case DECO.ONSEN: waterCached(g, T, px, py, x, y, time, true); return true;
+    case DECO.LAKE: waterCached(g, T, px, py, x, y, time, false); return true;
     case DECO.ROCK: ground(g, T, px, py, x, y, groundOf(terrain)); rockTop(g, T, px, py, x, y); return true;
     case DECO.BAMBOO: bambooArt(g, T, px, py, x, y, face); return true;
     case DECO.KUSURI: if (!face) earth(g, T, px, py, x, y); kusuriArt(g, T, px, py, x, y, face); return true;

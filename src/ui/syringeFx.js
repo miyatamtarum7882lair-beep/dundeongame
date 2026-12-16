@@ -1,10 +1,11 @@
 // File: src/ui/syringeFx.js
 // 注射（2026-12-15。battle/combatEast.js・東洋の町の注射の小悪魔ナース）の見た目。左下と左上の HUD に、直接刺さる：
-//   ・勇者のウェブへの注射：ハートの注射器が右上から近づき、針がウェブの玉のふちにちくっと刺さる。押し子が押されて、
+//   ・勇者のウェブへの注射：ハートの注射器が右上から近づいて狙い、少し引いて、ぷすっと突き刺す（中の針は透ける）。押し子が押されて、
 //     桃色の薬が玉の中へ広がる。おくすりが残っているあいだ、玉は桃色に染まって、ノードがとろけるように脈打つ。
 //     玉のふちに注射のあと（おくすりの数）、管の右に「ウェブ +N」の札（次の絶頂で、溶けこむノードが増える）
 //   ・堕ち度のハートへの注射：いまの段のハートに針が刺さり、ハートの列が紫がかった桃色に染まって脈打つ（効いているあいだ）
 //   画面は揺らさない・点滅させない（脈はゆっくり）
+import { drawOnoma } from './onoma.js';
 const PINK = '#ff5fc8';
 const VIOLET = '#c040d0';
 
@@ -54,11 +55,11 @@ export class SyringeFx {
 
   update(dt) {
     this.t += dt;
-    const wantDose = this.dose > 0 && (!this.webShot || this.webShot.t > 0.6) ? 1 : 0;
+    const wantDose = this.dose > 0 && (!this.webShot || this.webShot.t > 0.75) ? 1 : 0;
     this.doseK += (wantDose - this.doseK) * Math.min(1, dt * 2.2);
-    this.fallK += ((this.fallOn && (!this.fallShot || this.fallShot.t > 0.6) ? 1 : 0) - this.fallK) * Math.min(1, dt * 2.2);
-    if (this.webShot && (this.webShot.t += dt) > 2.2) this.webShot = null;
-    if (this.fallShot && (this.fallShot.t += dt) > 2.2) this.fallShot = null;
+    this.fallK += ((this.fallOn && (!this.fallShot || this.fallShot.t > 0.75) ? 1 : 0) - this.fallK) * Math.min(1, dt * 2.2);
+    if (this.webShot && (this.webShot.t += dt) > 2.4) this.webShot = null;
+    if (this.fallShot && (this.fallShot.t += dt) > 2.4) this.fallShot = null;
   }
 
   activeHud() {
@@ -185,73 +186,121 @@ export class SyringeFx {
     g.restore();
   }
 
-  /** 注射器：右上から近づき（0〜0.35）、刺さって押し子が押され（0.35〜1.4）、抜ける（1.6〜2.2） */
+  /**
+   * 注射器（2026-12-15 わかりやすく）：右上から近づいて狙う（0〜0.35）→ 少し引いて溜める（0.35〜0.55）→ ぷすっと突き刺す（0.55〜0.62）
+   *   → 押し子が押され、桃色の薬が針を通って中へ（0.7〜1.6）→ すっと抜ける（1.8〜2.3）。針の、中に入ったところは薄く透ける
+   */
   drawSyringe(g, x, y, r, shot, liquid, small) {
     const t = shot.t;
-    const s = small ? 0.62 : 1;
-    const ang = -0.75;   // 右上から
-    const reach = t < 0.35 ? 1 - easeOut(t / 0.35) : t < 1.6 ? 0 : easeIn((t - 1.6) / 0.6);
-    const dist = r + 4 * s + 60 * s * reach;
-    if (!shot.pierced && t >= 0.35) { shot.pierced = true; this.onPierce(); }
-    const push = Math.max(0, Math.min(1, (t - 0.45) / 0.95));
-    const a = Math.max(0, Math.min(1, t / 0.15)) * Math.max(0, Math.min(1, (2.2 - t) / 0.3));
-    g.save();
-    g.globalAlpha *= a;
-    g.translate(x + Math.cos(ang) * dist, y + Math.sin(ang) * dist);
-    g.rotate(ang);   // +x が、玉から外へ（針は -x）
-    g.scale(s, s);
-    // 針
-    g.strokeStyle = '#e8eef4';
-    g.lineWidth = 1.6;
-    g.beginPath();
-    g.moveTo(-6, 0);
-    g.lineTo(10, 0);
-    g.stroke();
-    // 筒
-    g.fillStyle = 'rgba(255, 255, 255, 0.82)';
-    g.strokeStyle = '#9a7aa8';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.roundRect(10, -6, 34, 12, 3);
-    g.fill();
-    g.stroke();
-    // 中の薬（押されるほど減る）
-    g.fillStyle = liquid;
-    g.fillRect(12, -4, 30 * (1 - push), 8);
-    // 目盛り
-    g.strokeStyle = 'rgba(120, 60, 120, 0.6)';
-    g.lineWidth = 0.8;
-    for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(12 + i * 6, -6); g.lineTo(12 + i * 6, -2); g.stroke(); }
-    // ハートのつば
-    g.fillStyle = '#ff7ab8';
-    heart(g, 46, 0, 7);
-    // 押し子
-    g.fillStyle = '#f4e8f4';
-    g.fillRect(42 - 30 * push + 8, -2, 22, 4);
-    g.fillStyle = '#ff7ab8';
-    g.beginPath();
-    g.roundRect(42 - 30 * push + 28, -6, 5, 12, 2);
-    g.fill();
-    g.restore();
-    // 刺さっているあいだ：針の先から、薬がにじむ
-    if (t > 0.4 && t < 1.8) {
-      const k = Math.min(1, (t - 0.4) / 0.6) * Math.min(1, (1.8 - t) / 0.3);
-      const gl = g.createRadialGradient(x + Math.cos(ang) * r * 0.8, y + Math.sin(ang) * r * 0.8, 1, x, y, r * (0.4 + 0.8 * push));
-      gl.addColorStop(0, `rgba(255, 120, 210, ${0.6 * k})`);
-      gl.addColorStop(1, 'rgba(255, 120, 210, 0)');
-      g.fillStyle = gl;
-      g.beginPath();
-      g.arc(x, y, r * 1.1, 0, Math.PI * 2);
-      g.fill();
-      if (!small && t < 1.2) {
-        g.font = `900 13px ${this.font}`;
-        g.textAlign = 'left';
-        g.lineWidth = 3;
-        g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-        g.strokeText('ちくっ♡', x + r * 0.9, y - r - 8);
-        g.fillStyle = '#ffd6ec';
-        g.fillText('ちくっ♡', x + r * 0.9, y - r - 8);
+    const s = small ? 0.85 : 1.45;
+    const ang = -0.72;   // 右上から
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    const depth = r * (small ? 0.45 : 0.38);   // 刺さった深さ（ふちから中へ）
+    let tip;   // 針の先の、中心からの距離
+    if (t < 0.35) tip = r + 10 * s + 70 * s * (1 - easeOut(t / 0.35));
+    else if (t < 0.55) tip = r + 10 * s + 9 * s * easeOut((t - 0.35) / 0.2);
+    else if (t < 0.62) tip = r + 19 * s - (19 * s + depth) * easeIn((t - 0.55) / 0.07);
+    else if (t < 1.8) tip = r - depth;
+    else tip = r - depth + (depth + 80 * s) * easeIn(Math.min(1, (t - 1.8) / 0.5));
+    if (!shot.pierced && t >= 0.6) { shot.pierced = true; this.onPierce(); }
+    const push = Math.max(0, Math.min(1, (t - 0.7) / 0.9));
+    const a = Math.max(0, Math.min(1, t / 0.12)) * Math.max(0, Math.min(1, (2.4 - t) / 0.3));
+    const tx = x + cos * tip, ty = y + sin * tip;
+    const body = (alpha, inside) => {
+      g.save();
+      g.globalAlpha *= a * alpha;
+      g.translate(tx, ty);
+      g.rotate(ang);   // +x が、玉から外へ（針の先が原点）
+      g.scale(s, s);
+      // 針（長く、光る）
+      g.strokeStyle = '#5a4a66';
+      g.lineWidth = 2.6;
+      g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(26, 0); g.stroke();
+      g.strokeStyle = '#f4f8ff';
+      g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(0.5, 0); g.lineTo(26, 0); g.stroke();
+      if (inside) { g.restore(); return; }
+      // 針もと
+      g.fillStyle = '#c8b4d8';
+      g.fillRect(24, -3, 5, 6);
+      // 筒（濃いふちどりで、どこでも見える）
+      g.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      g.strokeStyle = '#5a2a50';
+      g.lineWidth = 1.6;
+      g.beginPath(); g.roundRect(29, -7, 38, 14, 3); g.fill(); g.stroke();
+      // 中の薬（押されるほど減る）
+      g.fillStyle = liquid;
+      g.fillRect(31, -5, 34 * (1 - push), 10);
+      g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      g.fillRect(31, -5, 34 * (1 - push), 2);
+      // 目盛り
+      g.strokeStyle = 'rgba(90, 40, 90, 0.7)';
+      g.lineWidth = 0.9;
+      for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(29 + i * 6, -7); g.lineTo(29 + i * 6, -3); g.stroke(); }
+      // ハートのつば
+      g.fillStyle = '#ff7ab8';
+      heart(g, 69, 1, 9);
+      g.strokeStyle = '#5a2a50'; g.lineWidth = 1; heartPath(g, 69, 1, 9); g.stroke();
+      // 押し子（押されるほど、筒の中へ）
+      const px = 65 - 34 * push;
+      g.fillStyle = '#f4e8f4';
+      g.fillRect(px, -2.5, 30, 5);
+      g.strokeStyle = '#5a2a50'; g.lineWidth = 1; g.strokeRect(px, -2.5, 30, 5);
+      g.fillStyle = '#ff7ab8';
+      g.beginPath(); g.roundRect(px + 29, -8, 6, 16, 2); g.fill(); g.stroke();
+      // 薬が針を通って、中へ（押しているあいだ）
+      if (push > 0 && push < 1) {
+        g.fillStyle = liquid;
+        for (let i = 0; i < 3; i++) {
+          const u = ((t * 2.2 + i / 3) % 1);
+          g.beginPath(); g.arc(26 - 26 * u, 0, 1.8, 0, Math.PI * 2); g.fill();
+        }
       }
+      g.restore();
+    };
+    // 中に入った針は、薄く透ける（玉・ハートの中）
+    g.save();
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+    body(0.45, true);
+    g.restore();
+    g.save();
+    g.beginPath(); g.rect(x - 400, y - 400, 800, 800); g.arc(x, y, r, 0, Math.PI * 2); g.clip('evenodd');
+    body(1, false);
+    g.restore();
+    // ぷすっ：刺さった瞬間、ふちに小さな輪がひろがる
+    const ex = x + cos * r, ey = y + sin * r;
+    if (t >= 0.6 && t < 1.1) {
+      const u = (t - 0.6) / 0.5;
+      g.save();
+      g.globalAlpha *= (1 - u) * a;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(ex, ey, (3 + 12 * easeOut(u)) * (small ? 0.7 : 1), 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = liquid;
+      g.lineWidth = 1.2;
+      g.beginPath(); g.arc(ex, ey, (2 + 7 * easeOut(u)) * (small ? 0.7 : 1), 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+    // 薬が、針の先から中へ広がる
+    if (t > 0.65 && t < 2.0) {
+      const k = Math.min(1, (t - 0.65) / 0.4) * Math.min(1, (2.0 - t) / 0.3);
+      const gl = g.createRadialGradient(tx, ty, 1, tx, ty, r * (0.35 + 0.9 * push));
+      gl.addColorStop(0, `rgba(255, 120, 210, ${0.7 * k})`);
+      gl.addColorStop(1, 'rgba(255, 120, 210, 0)');
+      g.save();
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+      g.fillStyle = gl;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+      g.restore();
+    }
+    // 言葉：ぷすっ♡ → ちゅ〜♡
+    const word = t >= 0.58 && t < 1.0 ? 'ぷすっ♡' : t >= 1.0 && t < 1.7 ? 'ちゅ〜……♡' : null;
+    if (word) {
+      const fade = t < 1.0 ? Math.min(1, (t - 0.58) / 0.08) : Math.min(1, (1.7 - t) / 0.2);
+      const wx = small ? x + 16 : x + r * 0.55, wy = small ? y + 18 : y - r - 12;
+      const pop = t >= 0.58 && t < 0.7 ? 0.7 + 0.3 * ((t - 0.58) / 0.12) : 1;
+      drawOnoma(g, word, wx, wy, { size: small ? 17 : 22, align: 'left', alpha: fade, scale: pop });
     }
   }
 }

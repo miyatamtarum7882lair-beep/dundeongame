@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES } from '../src/data/kickLines.js';
+import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES } from '../src/data/kickLines.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
 import { ownedHeroNodes } from '../src/battle/combatSpill.js';
@@ -60,7 +60,7 @@ assert.ok(KICK_WHIFF_LINES.length);
   assert.equal(withRandom(0, () => t.c.kickAct(e)), true, 'となりの子が、構える');
   assert.equal(ups.length, 1);
   assert.equal(e.kickReady, t.exp.turnCount ?? 0);
-  assert.ok(t.c.activeWarnTiles().some((w) => w.label === '金的' && w.x === t.hero.tx && w.y === t.hero.ty), '主人公の足もとに印');
+  assert.ok(t.c.activeWarnTiles().some((w) => String(w.owner).startsWith('kick') && w.x === t.hero.tx && w.y === t.hero.ty), '主人公の足もとに印');
   const b = girl(t, 'jitoMaid', -1, 0);
   assert.equal(withRandom(0, () => t.c.kickAct(b)), false, '構えるのは、ひとりずつ');
 }
@@ -84,11 +84,11 @@ assert.ok(KICK_WHIFF_LINES.length);
   const drops = t.exp.spills.filter((s) => s.kind === 'exp');
   assert.ok(drops.length > 0, '経験値が床にこぼれる');
   assert.ok(t.run.hero.level < lv0 || drops.reduce((a, s) => a + (s.exp ?? 0), 0) > 0, 'こぼれた分、主人公から抜ける');
-  assert.equal(ownedHeroNodes(t.save.persistent).length, nodes0 - K.nodes, 'ウェブのノードがこぼれる');
+  assert.ok(ownedHeroNodes(t.save.persistent).length <= nodes0 - ((K.types[e.kickType ?? 'up'].nodes ?? 0) + (K.types[e.kickType ?? 'up'].lastNodes ?? 0)), 'ウェブのノードがこぼれる（その先のノードも、いっしょに外れることがある）');
   assert.ok(t.exp.spills.some((s) => s.kind === 'node'), 'ノードも床に');
   assert.ok(losses.some((l) => l.mode === 'spill'), '勇者のウェブの窓から、こぼれ落ちる');
   assert.equal(sting, K.stayFall, '印を見て、とどまった：堕ち度');
-  assert.ok(!t.c.activeWarnTiles().some((w) => w.label === '金的'), '印は消える');
+  assert.ok(!t.c.activeWarnTiles().some((w) => String(w.owner).startsWith('kick')), '印は消える');
   nextTurn(t);
   assert.equal(withRandom(0, () => t.c.kickAct(e)), false, '同じ子は、しばらく構えない（cooldown）');
 }
@@ -139,6 +139,32 @@ assert.ok(KICK_WHIFF_LINES.length);
   t.c.kickFloorStart();
   assert.equal(e.kickReady, null, '階をまたがない');
   assert.equal(cancels.length, 2);
+}
+
+// 金的の種類（2026-12-16）：蹴り上げ・膝ぐりぐり・つま先ちょんちょん（3 回）・かかとでぎゅむっ。どれも経験値がこぼれ、濃さも上がる
+{
+  for (const style of Object.values(KICKERS)) assert.ok(KICK_STYLES[style]?.length, `型 ${style} の金的がある`);
+  for (const type of Object.keys(K.types)) {
+    assert.ok(KICK_TYPES[type]?.name, `${type} の名前`);
+    const t = setup();
+    const e = girl(t, 'queenSucc', 1, 0);
+    const lands = listen(t.c, 'kickLanded');
+    const d0 = t.c.expDensity?.() ?? t.run.expDensity ?? 0;
+    withRandom(0.5, () => t.c.kickHit(e, false, type));
+    assert.equal(lands.length, 1, `${type}：当たった`);
+    assert.ok(t.exp.spills.some((sp) => sp.kind === 'exp'), `${type}：経験値がこぼれる`);
+    if (K.types[type].hits > 1) assert.ok(t.exp.spills.filter((sp) => sp.kind === 'exp').length >= 2, `${type}：何度もこぼれる`);
+  }
+  const fx = new KickFx();
+  const geo = { lx: 66, wx: 182, y: 635, r: 42, wr: 48, tx: 124, oy: 704, labelY: 380 };
+  const g = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : (k in t ? t[k] : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
+  for (const type of Object.keys(K.types)) {
+    fx.kick('#ff6fb5', type);
+    let moved = 0;
+    for (let i = 0; i < 120; i++) { fx.update(1 / 60, geo); fx.draw(g); moved = Math.max(moved, Math.abs(fx.offset('level').dy), Math.abs(fx.offset('web').dy)); }
+    assert.ok(moved > 3, `${type}：宝石とウェブが動く（${moved.toFixed(1)}）`);
+    for (let i = 0; i < 400; i++) fx.update(1 / 60, geo);
+  }
 }
 
 // 見た目：構え → 蹴り上げで跳ね上がる → 揺れて、もとへ戻る

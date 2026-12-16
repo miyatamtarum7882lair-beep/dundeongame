@@ -8,7 +8,10 @@
 //   点滅・画面の揺れはしない（ゆっくりした、規則正しい揉み）
 //   2026-12-15：足でする子（東洋の町のチャイナメイド。data/kneadLines.js の foot）は、手の代わりに黒いパンストの足の裏で、ふみふみ踏む（drawFoot）。
 //     足の指が丸まって、玉をつまむ。小さくされているときは、足の裏がとても大きく見える（small）
+//   2026-12-16：手つきが 2 つ。squeeze（両側から、ぎゅーっ）：左右の手が円をまんなかへ同時にはさみ、しばらく締めつけて（ため）、ぱっとゆるめる。
+//     円は横からつぶれて縦にのび、上からハートがしぼり出される。rub（もみもみ）：これまでの、左右交互のもみもみ。言葉はピンクのオノマトペ（ui/onoma.js）
 import { fxImg, drawFxBox } from './fxImages.js';
+import { drawOnoma } from './onoma.js';
 
 for (const n of ['knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03']) fxImg(n);   // 先に読みこむ
 
@@ -49,9 +52,9 @@ export class KneadFx {
   }
 
   /** もみほぐされた（重ねるたびにも） */
-  start({ stacks = 1, color = null, kind = null } = {}) {
+  start({ stacks = 1, color = null, kind = null, style = null } = {}) {
     this.stacks = stacks;
-    this.style = kind === 'foot' ? 'foot' : 'hand';
+    this.style = kind === 'foot' || style === 'foot' ? 'foot' : style === 'squeeze' ? 'squeeze' : 'hand';
     if (color) this.color = color;
     this.kick = 1;
   }
@@ -71,11 +74,17 @@ export class KneadFx {
     for (const h of this.hearts) { h.t += dt; h.x += h.vx * dt; h.y += h.vy * dt; h.vy += 30 * dt; }
     this.hearts = this.hearts.filter((h) => h.t < h.life);
     for (const w of this.words) w.t += dt;
-    this.words = this.words.filter((w) => w.t < 1.1);
+    this.words = this.words.filter((w) => w.t < 1.25);
   }
 
   /** 揉む周期の位置 0〜1（1 = いちばん深く押しこんだ） */
   phase(which, i) {
+    if (this.style === 'squeeze') {
+      // 左右いっしょに：ぎゅーっと締めて（0〜0.32）、ため（〜0.68）、ゆるめる（〜1）
+      const u = (((this.t * RATE * 0.5 + (which === 'web' ? 1.6 : 0)) / (Math.PI * 2)) % 1 + 1) % 1;
+      const v = u < 0.32 ? u / 0.32 : u < 0.68 ? 1 : 1 - (u - 0.68) / 0.32;
+      return Math.min(1, v + (u >= 0.32 && u < 0.68 ? 0.02 * Math.sin(u * 60 + i) : 0));
+    }
     const ph = (which === 'web' ? 1.3 : 0) + i * Math.PI * 0.85;
     return 0.5 + 0.5 * Math.sin(this.t * RATE + ph);
   }
@@ -83,13 +92,14 @@ export class KneadFx {
   /** 手の押しこみ 0〜1（which：level / web、i：0 = 左の手・1 = 右の手） */
   press(which, i) {
     const s = this.phase(which, i);
-    return Math.min(1, s * s * (3 - 2 * s) * (0.75 + 0.25 * this.kick + 0.1 * (this.stacks - 1)));
+    return Math.min(1, s * s * (3 - 2 * s) * ((this.style === 'squeeze' ? 0.9 : 0.75) + 0.25 * this.kick + 0.1 * (this.stacks - 1)));
   }
 
   /** 円のつぶれ（上から押されて、横へむにゅっ） */
   squash(which) {
     if (!this.active()) return { sx: 1, sy: 1 };
     const p = (this.press(which, 0) + this.press(which, 1)) / 2 * this.k;
+    if (this.style === 'squeeze') return { sx: 1 - 0.13 * p, sy: 1 + 0.09 * p };   // 横からはさまれて、縦へむにゅっ
     return { sx: 1 + 0.05 * p, sy: 1 - 0.065 * p };
   }
 
@@ -98,6 +108,7 @@ export class KneadFx {
    * @param {{ circles: { which: 'level'|'web', x: number, y: number, r: number, angles: number[] }[], label?: { x: number, y: number, turns: number } }} o
    */
   draw(g, { circles, label = null }) {
+    if (this.style === 'squeeze') circles = circles.map((c) => ({ ...c, angles: [Math.PI, 0] }));   // 両側から
     if (this.marks.length) this.drawMarks(g, circles);
     if (!this.active()) return;
     g.save();
@@ -116,15 +127,23 @@ export class KneadFx {
         const p = this.press(c.which, i);
         // 押しきった：ハートがしぼり出され、管へ雫が送られる
         const key = `${c.which}${i}`;
-        if (p > 0.93 && !this.peak[key]) {
+        const ph = this.phase(c.which, i);
+        if (ph > 0.93 && !this.peak[key]) {   // 押しきった（強さに関係なく、ひと揉みごと）
           this.peak[key] = true;
           const tip = { x: c.x + Math.cos(a) * c.r * 0.55, y: c.y + Math.sin(a) * c.r * 0.55 };
-          for (let n = 0; n < 2 + this.stacks; n++) this.hearts.push({ x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 40, t: 0, life: 0.9 + Math.random() * 0.4, s: 3 + Math.random() * 3 });
-          if (Math.random() < 0.45) this.words.push({ x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, text: this.style === 'foot' ? (Math.random() < 0.5 ? 'ふみっ♡' : 'きゅっ♡') : Math.random() < 0.5 ? 'もみっ♡' : 'むにゅ♡' });
+          if (this.style === 'squeeze') {
+            // まんなかに寄せられて、上からハートがしぼり出される
+            if (i === 0) {
+              for (let n = 0; n < 5 + 2 * this.stacks; n++) this.hearts.push({ x: c.x + (Math.random() - 0.5) * c.r * 0.4, y: c.y - c.r * 0.9, vx: (Math.random() - 0.5) * 70, vy: -70 - Math.random() * 60, t: 0, life: 1 + Math.random() * 0.5, s: 3.5 + Math.random() * 3.5 });
+              this.words.push({ x: c.x + (Math.random() - 0.5) * 16, y: c.y - c.r - 22, t: 0, size: 24, text: pick(['ぎゅ〜っ♡', 'むぎゅううっ♡', 'ぎゅむっ♡', 'ぎゅうう……♡']) });
+            }
+          } else {
+            for (let n = 0; n < 2 + this.stacks; n++) this.hearts.push({ x: tip.x, y: tip.y, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 40, t: 0, life: 0.9 + Math.random() * 0.4, s: 3 + Math.random() * 3 });
+            if (Math.random() < 0.6 && !this.words.some((w) => w.which === c.which && w.t < 0.7)) this.words.push({ which: c.which, x: c.x + Math.cos(a) * (c.r + 34), y: c.y + Math.sin(a) * (c.r + 30), t: 0, size: 19, text: this.style === 'foot' ? pick(['ふみっ♡', 'きゅっ♡', 'ぐにっ♡']) : pick(['もみっ♡', 'むにゅ♡', 'もみもみ♡', 'こりっ♡']) });
+          }
           if (i === 0) this.onPress(c.which);
-        } else if (p < 0.6) this.peak[key] = false;
+        } else if (ph < 0.6) this.peak[key] = false;
         // 指のあと：強さに関係なく、押しこむたびに（ひと揉みごとに、新しいあとへ入れかわる）
-        const ph = this.phase(c.which, i);
         if (ph > 0.97 && !this.peak[`m${key}`]) { this.peak[`m${key}`] = true; this.addMark(c.which, a); }
         else if (ph < 0.5) this.peak[`m${key}`] = false;
         this.drawHand(g, c, a, p, i === 0 ? -1 : 1);
@@ -138,25 +157,16 @@ export class KneadFx {
       heart(g, h.x, h.y, h.s);
       g.restore();
     }
-    // 「もみっ♡」
-    g.font = `900 13px ${this.font}`;
+    // 「もみっ♡」「ぎゅ〜っ♡」：ピンクのオノマトペ（ぽんと出て、ゆっくり上へ）
+    for (const w of this.words) {
+      const pop = w.t < 0.14 ? 0.6 + 0.55 * (w.t / 0.14) : w.t < 0.26 ? 1.15 - 0.15 * ((w.t - 0.14) / 0.12) : 1;
+      drawOnoma(g, w.text, w.x, w.y - w.t * 16, { size: w.size ?? 19, scale: pop, alpha: Math.max(0, Math.min(1, (1.25 - w.t) / 0.4)) });
+    }
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    for (const w of this.words) {
-      g.save();
-      g.globalAlpha *= Math.max(0, Math.min(1, (1.1 - w.t) / 0.4));
-      const y = w.y - w.t * 14;
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      g.strokeText(w.text, w.x, y);
-      g.fillStyle = '#ffd6ec';
-      g.fillText(w.text, w.x, y);
-      g.restore();
-    }
     // 札：ほぐされ中 ×N（あと M）
     if (label) {
-      const text = `${this.style === 'foot' ? 'ふみふみ中' : 'ほぐされ中'}${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
+      const text = `${{ foot: 'ふみふみ中', squeeze: 'ぎゅーっ中' }[this.style] ?? 'もみもみ中'}${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${label.turns}）`;
       g.font = `bold 11px ${this.font}`;
       const w = g.measureText(text).width + 16;
       const lx = label.left != null ? label.left + w / 2 : label.x;   // left：左のふちで合わせる（管の右）
@@ -218,12 +228,12 @@ export class KneadFx {
     const im = fxImg('knead_hand');
     if (im) {
       g.scale(side < 0 ? -1 : 1, 1 - 0.12 * p);   // 画像は右手。左手は鏡写し
-      drawFxBox(g, im, 0, 6 * s + 8 * s * p, 50 * s, 0.5, 0.78);
+      drawFxBox(g, im, 0, 6 * s + (this.style === 'squeeze' ? 14 : 8) * s * p, 50 * s, 0.5, 0.78);
       g.restore();
       return;
     }
     g.scale(side < 0 ? -1 : 1, 1);
-    const dig = 6 * s * p;        // 指が沈む
+    const dig = (this.style === 'squeeze' ? 11 : 6) * s * p;        // 指が沈む（ぎゅーっは深く）
     // 手首と、袖口のフリル（円の外）
     g.fillStyle = SKIN_MID;
     g.beginPath();
@@ -383,6 +393,10 @@ KneadFx.prototype.drawFoot = function drawFoot(g, c, a, p, side) {
   }
   g.restore();
 };
+
+function pick(a) {
+  return a[Math.floor(Math.random() * a.length)];
+}
 
 function heart(g, x, y, s) {
   g.beginPath();

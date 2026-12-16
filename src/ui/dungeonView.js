@@ -57,6 +57,7 @@ import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop, climbOk } from '
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { manorNoTorch } from './manor3d.js';
 import { drawStreetTile, drawRoofTile, drawSpansRow } from './street3d.js';
+import { eastStill } from './east3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawWallGL, drawBarsPersp, drawStairwellPersp, drawStairsUpPersp, STAIRWELL_PAL, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
@@ -1379,7 +1380,14 @@ export class DungeonView {
           const i = y * map.w + x;
           if (!inside || !map.explored[i]) continue;
           const dk = map.deco[i];
-          if (map.tiles[i] === TILE.WALL && dk !== DECO.FOUNTAIN) { drawDistrictWall(gf, T, x, y, dk, false, cityT, time); continue; }   // 家具の下（真上からの絵）
+          if (map.tiles[i] === TILE.WALL && dk !== DECO.FOUNTAIN) {   // 家具の下（真上からの絵）
+            if (eastStill(cityT, dk)) {   // 東洋の町（2026-12-15）：瓦の屋根・置き物の下は動かない。覚えた絵を貼る（前は毎フレーム、屋根ごとに色の帯を 4 つ作って描いていた）
+              const e = this.tileSlot(map, 'w' + i, dk, x, y, (cg) => drawDistrictWall(cg, T, x, y, dk, false, cityT, 0));
+              if (e) { gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T); continue; }
+            }
+            drawDistrictWall(gf, T, x, y, dk, false, cityT, time);
+            continue;
+          }
           // 2026-12-08：動かない床（道・歩道・広場・土）は、覚えた絵を貼る（ui/street3d.js の作りこんだ道。前は毎フレーム描いていた）
           const st = false;   // 出口（TILE.STAIRS）の口と段は、遠近で立体に（stairwellRow。2026-12-15）。床はふつうの道の絵
           if (!st && !CITY_ANIM.has(dk)) {

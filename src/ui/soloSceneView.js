@@ -12,6 +12,8 @@
 //     段に入るたびに onBeat(i)（combat.soloFlowBeat）で経験値が濃くなり、「濃くなる」の札が出る
 import { finisherStyleOf } from '../data/finisherStyles.js';
 import { charmFocus } from '../data/charmPoint.js';
+import { FONT, isStrongText } from './fonts.js';
+import { drawOnoma } from './onoma.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -540,19 +542,15 @@ export class SoloSceneView {
       const t = c.sfx.age;
       const s = 1 + 0.25 * Math.max(0, 1 - t * 4);
       g.save();
-      g.font = `900 ${c.sfx.count ? 64 : 40}px ${this.B.ui.fontFamily}`;
+      const strong = Boolean(c.sfx.count) || isStrongText(c.sfx.text);   // 2026-12-16：桃色のオノマトペの書体。絶頂の言葉は太い書体で
+      g.font = `${c.sfx.count ? 64 : 40}px ${strong ? FONT.strong : FONT.sfx}`;
       // 一枚絵の右横。長い言葉（最後の一滴まで……）でも、画面からはみ出さないように
       const tw = g.measureText(c.sfx.text).width * s;
       const tx = Math.max(24, Math.min(W / 2 + total / 2 + 30, W - tw - 24));
       g.translate(tx, H * 0.36 - 10 * Math.min(1, t));
       g.scale(s, s);
       g.globalAlpha = a * clamp01(2 - t * 0.6);
-      g.textAlign = 'left';
-      g.lineWidth = 6;
-      g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
-      g.strokeText(c.sfx.text, 0, 0);
-      g.fillStyle = c.th.main;
-      g.fillText(c.sfx.text, 0, 0);
+      drawOnoma(g, c.sfx.text, 0, 0, { size: c.sfx.count ? 56 : 40, strong, align: 'left' });
       g.restore();
     }
     // 流れの型：「経験値が濃くなる」の札（上の中央で、ふわっと出て消える）
@@ -680,12 +678,13 @@ export class SoloSceneView {
     g.textBaseline = 'middle';
     g.fillText(name, bx + 36, by - 1);
     // 台詞（折り返す）。最後のドレインの間は、その子の「最後の一滴まで」の台詞
-    g.font = `bold 26px ${font}`;
-    g.fillStyle = '#fff';
     const text = st.kind === 'peak' && c.final?.line ? c.final.line : st.text;
+    const strongL = isStrongText(text);   // 2026-12-16：女の子の言葉は丸ゴシック。絶頂の言葉は大きめ・桃色
+    g.font = `bold ${strongL ? 30 : 26}px ${FONT.speech}`;
+    g.fillStyle = strongL ? '#ffc4e6' : '#fff';
     // もう括弧のついた文（組み合わせの専用イベント：台詞「」・地の文（））は、そのまま
     const lines = wrap(g, /^[「（]/.test(text ?? '') ? text : `「${text}」`, boxW - 64);
-    const lh = 36;
+    const lh = strongL ? 40 : 36;
     const top = by + boxH / 2 - ((lines.length - 1) * lh) / 2 + 4;
     lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, bx + 32, top + i * lh));
     // 送りの印

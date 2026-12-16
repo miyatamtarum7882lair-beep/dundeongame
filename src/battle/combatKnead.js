@@ -6,8 +6,9 @@
 //     ・我慢に余裕があるときの「ほとんど濃くならない」がゆるむ（highMpMul まで）
 //     ・毎ターン、もみもみされて、少しずつ濃くなる（perTurn × 重ね）
 //   見た目は、左下のレベルの宝石と勇者のウェブを、両手でもみもみする（ui/kneadFx.js）。HP・我慢は減らない（ただ、ゆるむだけ）
+//   2026-12-16：手つきが 2 つ（style）。squeeze 両側からぎゅーっ（かかった瞬間に、たくさん濃くなる）／rub もみもみ（毎ターン、よく濃くなる）。足でする子は foot
 import { chebyshev } from '../dungeon/gridMath.js';
-import { KNEADERS, KNEAD_LINES, KNEAD_TICK_LINES, KNEAD_CHANCE } from '../data/kneadLines.js';
+import { KNEADERS, KNEAD_LINES, KNEAD_TICK_LINES, KNEAD_CHANCE, KNEAD_SQUEEZE_CHANCE, KNEAD_SQUEEZE_LINES, KNEAD_SQUEEZE_TICK_LINES } from '../data/kneadLines.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const K = (c) => c.B.knead ?? {};
@@ -55,18 +56,20 @@ export const kneadMethods = {
     const prev = this.kneadOn() ? this.knead : null;
     const stacks = Math.min(C.maxStacks ?? 3, (prev?.stacks ?? 0) + 1);
     const color = this.theme(e)?.main ?? '#ff8fc8';
-    this.knead = { stacks, turns: C.turns ?? 5, by: e.id, name: e.name, color, kind: KNEADERS[e.speciesId] };
+    const kind = KNEADERS[e.speciesId];
+    const style = kind === 'foot' ? 'foot' : Math.random() < (KNEAD_SQUEEZE_CHANCE[kind] ?? 0.5) ? 'squeeze' : 'rub';
+    this.knead = { stacks, turns: C.turns ?? 5, by: e.id, name: e.name, color, kind, style };
     e.setDir?.(Math.sign(this.exp.hero.tx - e.tx), Math.sign(this.exp.hero.ty - e.ty));
     const hb = this.body(this.exp.hero);
-    const word = { foot: '足裏ふみふみ', gal: 'たまたまもみもみ' }[this.knead.kind] ?? 'もみほぐし';   // 東洋の町の子（2026-12-15）
+    const word = style === 'squeeze' ? (kind === 'gal' ? 'たまたま、ぎゅーっ' : '両側から、ぎゅーっ') : ({ foot: '足裏ふみふみ', gal: 'たまたまもみもみ' }[kind] ?? 'もみもみ');   // 東洋の町の子（2026-12-15）・手つき（2026-12-16）
     this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: stacks > 1 ? `${word} ×${stacks}♡` : `${word}♡`, color, size: 22, life: 1.6, wobble: 0.04 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['heart', 'dot'], colors: [color, '#ffd6ec'], count: 8, speed: [30, 90], size: [3, 7], life: 1.0, gravity: -30 });
-    this.speak?.(e, pick(KNEAD_LINES[this.knead.kind] ?? KNEAD_LINES.hand));
+    this.speak?.(e, pick(style === 'squeeze' && Math.random() < 0.6 ? KNEAD_SQUEEZE_LINES : KNEAD_LINES[kind] ?? KNEAD_LINES.hand));
     this.emit('se', { id: 'expSquish', gain: 0.9 });
     this.emit('se', { id: 'muchiPress', delay: 0.25, gain: 0.7 });
-    this.emit('log', 'girlNote', { text: `${e.name}に、${word === 'もみほぐし' ? 'もみほぐされる' : word}……（${C.turns ?? 5} ターン、経験値の濃さが上がりやすい${stacks > 1 ? `・×${stacks}` : ''}）` });
-    this.emit('knead', { stacks, color, name: e.name, kind: this.knead.kind, start: !prev });
-    this.addDensity((C.density ?? 10) * stacks, { noMpCut: true });
+    this.emit('log', 'girlNote', { text: `${e.name}に、${word}……（${C.turns ?? 5} ターン、経験値の濃さが上がりやすい${stacks > 1 ? `・×${stacks}` : ''}）` });
+    this.emit('knead', { stacks, color, name: e.name, kind, style, start: !prev });
+    this.addDensity((C.density ?? 10) * stacks * (style === 'squeeze' ? C.squeezeBurst ?? 1 : 1), { noMpCut: true });
   },
 
   // ================= 主人公のターンの終わり（combat.endTurn から） =================
@@ -75,9 +78,11 @@ export const kneadMethods = {
     const k = this.knead;
     const by = this.exp?.units.find((u) => u.id === k.by && u.hp > 0) ?? null;
     if (!this.bound && !this.solo) {
-      const g = this.addDensity((K(this).perTurn ?? 3) * k.stacks * (this.otamaKneadMul?.() ?? 1), { noMpCut: true });
-      this.emit('kneadTick', { gain: g, stacks: k.stacks, color: k.color });
-      if (by && Math.random() < 0.35) this.speak?.(by, pick(KNEAD_TICK_LINES));
+      const C = K(this);
+      const sm = k.style === 'squeeze' ? C.squeezeTurn ?? 1 : k.style === 'rub' ? C.rubTurn ?? 1 : 1;
+      const g = this.addDensity((C.perTurn ?? 3) * k.stacks * sm * (this.otamaKneadMul?.() ?? 1), { noMpCut: true });
+      this.emit('kneadTick', { gain: g, stacks: k.stacks, color: k.color, style: k.style });
+      if (by && Math.random() < 0.35) this.speak?.(by, pick(k.style === 'squeeze' ? KNEAD_SQUEEZE_TICK_LINES : KNEAD_TICK_LINES));
     }
     k.turns -= 1;
     if (k.turns <= 0) {

@@ -1,10 +1,11 @@
 // File: src/ui/ringStrokeFx.js
 // 指わっか（2026-12-15。battle/combatEast.js の ringStroke・東洋の町の堕ちた聖騎士）の見た目：
-//   半透明の白い手袋の指の輪が、経験値の濃さの管をはさんで、下から上へしごき上げる（にゅこ、にゅこ。2 拍）。
+//   半透明の白い手袋の指の輪が、経験値の濃さの管の先端だけをはさんで、小刻みにしごく（にゅこ、にゅこ。2026-12-15：先端だけに）。
 //   ・輪の大きさは、管の太さ（体積）に合わせる。細いうちは、輪を管より小さくすぼめて食いこませる（「ちっちゃ♡」）。太いと、指が届ききらない（「ふと……♡」）
 //   ・輪が通るたびに、白いとろみが輪に押されて、上へ寄る（輪の上が明るくふくらむ）
 //   ・重なり（×N）が増えると、しごく速さが上がる。見えない所へ離れると、輪は止まって薄れる
 //   画面は揺らさない。管の座標は main.js（densityGauge の tube）
+import { drawOnoma } from './onoma.js';
 const GLOVE = 'rgba(255, 255, 255, 0.82)';
 const GLOVE_SH = 'rgba(210, 200, 230, 0.75)';
 
@@ -52,7 +53,7 @@ export class RingStrokeFx {
     this.words = this.words.filter((w) => w.t < 1.3);
   }
 
-  /** しごきの位置 0（管の底）〜1（先端）。1 拍 0.55 秒：ゆっくり上へ、すっと下へ戻る */
+  /** しごきの位置 0（先端の下のはし）〜1（先端）。1 拍 0.55 秒：ゆっくり上へ、すっと下へ戻る */
   pos() {
     const ph = (this.t / 0.55) % 1;
     return ph < 0.75 ? easeInOut(ph / 0.75) : 1 - easeInOut((ph - 0.75) / 0.25);
@@ -72,7 +73,8 @@ export class RingStrokeFx {
     }
     const p = this.pos();
     const cx = tube.x + tube.w / 2;
-    const y = tube.y + tube.h - 10 - (tube.h - 24) * p;
+    const span = Math.min(30, tube.h * 0.3);   // 先端だけ（管の上のはしから span のあいだ）
+    const y = tube.y + 10 + span * (1 - p);
     // 細いうちは、輪を管より小さくすぼめる（食いこむ）。太いと、指が届ききらずに、すき間
     const rx = tube.w / 2 + (this.thin ? -1.5 : 4);
     const ry = Math.max(4, rx * 0.32);
@@ -83,9 +85,12 @@ export class RingStrokeFx {
     up.addColorStop(0, 'rgba(255, 250, 245, 0)');
     up.addColorStop(1, `rgba(255, 250, 245, ${0.5 + 0.2 * Math.sin(this.t * 9)})`);
     g.fillStyle = up;
+    g.save();
+    g.beginPath(); g.rect(tube.x, tube.y, tube.w, tube.h); g.clip();   // 先端からはみ出さない
     g.beginPath();
-    g.ellipse(cx, y - 12, tube.w / 2 - 2, 18, 0, 0, Math.PI * 2);
+    g.ellipse(cx, y - 8, tube.w / 2 - 2, 12, 0, 0, Math.PI * 2);
     g.fill();
+    g.restore();
     // 管が輪にしぼられて、くびれる（輪のところだけ、細く見える影）
     g.fillStyle = 'rgba(60, 20, 50, 0.25)';
     g.fillRect(tube.x, y - 2, tube.w, 4);
@@ -135,13 +140,8 @@ export class RingStrokeFx {
     for (const w of this.words) {
       const a = Math.max(0, Math.min(1, (1.3 - w.t) / 0.4));
       const wy = (w.big ? tube.y + 14 : y) - w.t * 16;
-      g.globalAlpha = this.k * a;
-      g.font = `900 ${w.big ? 16 : 12}px ${this.font}`;
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      g.strokeText(w.text, tube.x - 6, wy);
-      g.fillStyle = w.big ? '#ffd36b' : '#fff0f8';
-      g.fillText(w.text, tube.x - 6, wy);
+      g.globalAlpha = 1;
+      drawOnoma(g, w.text, tube.x - 6, wy, { size: w.big ? 22 : 17, strong: w.big, alpha: this.k * a, align: 'right', scale: w.t < 0.12 ? 0.7 + 2.5 * w.t : 1 });
     }
     g.restore();
     if (labelLeft != null && labelY != null && this.left > 0) {

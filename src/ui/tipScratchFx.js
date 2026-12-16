@@ -5,6 +5,7 @@
 //   ・引っかくたびに、管の白いとろみが先っぽへ寄って、ぷるっと震える（先っぽが白く光ってふくらむ）。「カリッ♡」
 //   ・もみもみが重なっているほど（stacks）、引っかき跡がピンクに濃くなる
 //   画面は揺らさない・点滅させない。間合いは combat 側の濃さの上がり（0.15 + 0.42 × i 秒）に合わせる
+import { drawOnoma } from './onoma.js';
 const SKIN = '#ffdccd';
 const SKIN_SH = '#f0b8a8';
 
@@ -151,13 +152,7 @@ export class TipScratchFx {
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     for (const w of this.words) {
-      g.globalAlpha = Math.max(0, Math.min(1, (1 - w.t) / 0.35));
-      const y = w.y - w.t * 14;
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      g.strokeText(w.text, w.x, y);
-      g.fillStyle = '#fff0c8';
-      g.fillText(w.text, w.x, y);
+      drawOnoma(g, w.text, w.x, w.y - w.t * 14, { size: 19, align: 'left', alpha: Math.max(0, Math.min(1, (1 - w.t) / 0.35)), scale: w.t < 0.1 ? 0.7 + 3 * w.t : 1 });
     }
     g.restore();
   }

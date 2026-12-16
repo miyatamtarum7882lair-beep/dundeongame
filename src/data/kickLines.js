@@ -14,6 +14,37 @@ export const KICKERS = {
   queenSucc: 'queen'
 };
 
+/** 金的の種類（2026-12-16）：名前・構えの札・当たりの言葉。数値は balance の kick.types */
+export const KICK_TYPES = {
+  up: { name: '蹴り上げ', windup: '金的の構え……♡', hit: '金的♡' },
+  knee: { name: '膝ぐりぐり', windup: '膝を、ぐっと……♡', hit: '膝ぐりぐり♡' },
+  toe: { name: 'つま先ちょんちょん', windup: 'つま先で、ねらって……♡', hit: 'ちょんちょん♡' },
+  heel: { name: 'かかとでぎゅむっ', windup: 'かかとを、上げて……♡', hit: 'ぎゅむっ♡' }
+};
+/** 言葉の型 → その子が使う金的 */
+export const KICK_STYLES = {
+  imp: ['toe', 'up', 'toe'],
+  maid: ['up', 'knee'],
+  onee: ['toe', 'heel'],
+  queen: ['heel', 'knee', 'up']
+};
+/** 種類ごとの、当たったときの言葉（その子の型の言葉と、まぜて使う） */
+export const KICK_TYPE_LINES = {
+  up: ['こーんっ♡ ……いい音。ほら、ぶらんぶらん♡'],
+  knee: [
+    '膝で、ぐりぐり……♡ 逃がさないよ？ ほら、ほら♡',
+    'ぐりっ……♡ 膝の骨、あたってるでしょ。……こぼれてきた♡'
+  ],
+  toe: [
+    'ちょん、ちょん……♡ ほら、つつくたびに、こぼれてく♡',
+    'ちょんっ♡ ……蹴ってないよ？ つついてるだけ♡'
+  ],
+  heel: [
+    'かかとで、ぎゅむううっ……♡ つぶれちゃうね♡',
+    '上から、ぎゅーっ……♡ ウェブ、はみ出してきた♡'
+  ]
+};
+
 /** 構え（予告）：次の番に蹴る。逃げるなら、いま */
 export const KICK_WINDUP_LINES = {
   imp: [

@@ -2,6 +2,7 @@
 // 画面の下に、文字だけを透過させて並べるログ（3.5）。箱は描かない。
 import { LOG_KINDS, formatLog } from '../data/logMessages.js';
 import { clamp01 } from '../core/util.js';
+import { FONT, isStrongText } from './fonts.js';
 
 const COLORS = {
   white: '#ffffff',
@@ -158,7 +159,10 @@ export class FloatLog {
       const px = major ? c.majorFontPx : c.fontPx;
       const label = this.labelOf(line);
       const y = baseY - line.y;
-      g.font = `${major ? 'bold ' : ''}${px}px ${this.fontFamily}`;
+      // 2026-12-16：女の子の言葉（「」のある行）は丸ゴシック。絶頂にかかわる言葉は太字で、少し大きく
+      const said = /「/.test(label);
+      const strong = said && isStrongText(label);
+      g.font = `${major || said ? 'bold ' : ''}${strong ? Math.round(px * 1.15) : px}px ${said ? FONT.speech : this.fontFamily}`;
       g.globalAlpha = alpha;
       g.strokeText(label, x, y, maxWidth);
       g.fillStyle = COLORS[line.color] ?? line.color;

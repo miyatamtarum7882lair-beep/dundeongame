@@ -10,7 +10,7 @@ import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './distric
 import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
 import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
-import { EAST_FURN, drawEastPropPersp } from './east3d.js';
+import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -52,6 +52,12 @@ export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
     const c = document.createElement('canvas');
     c.width = T; c.height = T;
     paint(c, ART_PROBE[0]);
+    if (eastStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
+      e = { c, anim: false, q: -1 };
+      if (m.size >= ART_MAX) m.delete(m.keys().next().value);
+      m.set(key, e);
+      return c;
+    }
     const base = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, T, T).data;
     if (!artCache.probe || artCache.probe.width !== T) { artCache.probe = document.createElement('canvas'); artCache.probe.width = T; artCache.probe.height = T; artCache.probe.getContext('2d', { willReadFrequently: true }); }
     let anim = false;
@@ -297,6 +303,17 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const F = FURN[deco];
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
   if (F?.prop) { drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
+  if (F && isEast(terrain) && !F.prop && glSceneActive()) {
+    // 東洋の町の置き物（竹の垣・薬草の棚・岩・座卓）：GPU にためる（2026-12-15。2D の遠近の貼りつけは、垣が多い露天風呂で重かった）
+    const H = T * F.h;
+    const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
+    const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+    const face = F.art ? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face') : null;
+    const box = F.art
+      ? { cap, face, sideColor: F.side ?? '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) }
+      : { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: 2 };
+    if (drawBoxGL(P, x0, y0, T, H, box, { alpha, dim: dim ? 0.5 : 0 })) { g.restore(); return; }
+  }
   if (F?.art) {
     // 竹の垣・薬草の棚：手前の面も絵で
     const H = T * F.h;

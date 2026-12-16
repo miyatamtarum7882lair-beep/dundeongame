@@ -6,6 +6,7 @@
 //   ・歩くたびに、2 つの玉がこすれ合う（ぶつかって、はね返る：ui/kickFx.js のばねを使う）。間で、すりっ♡ と小さな光
 //   ・とけた：しゅるる……と、もとの大きさへ
 //   大きさ（swell）は main.js が、宝石・ウェブ・管の置き場所の計算に使う（ふくらむと、まわりもずれる）。画面は揺らさない・点滅しない
+import { drawOnoma } from './onoma.js';
 const RUB_WORDS = ['すりっ♡', 'こすっ♡', 'たぷんっ♡', 'ぬちっ♡'];
 
 export class OtamaFx {
@@ -250,20 +251,9 @@ export class OtamaFx {
       }
       if (this.castT > 0.45 && this.castT < 1.45) {
         const p = (this.castT - 0.45) / 1.0;
-        g.save();
-        g.globalAlpha *= Math.min(1, (1 - p) / 0.3);
-        g.font = `900 ${Math.round(15 + 4 * Math.min(1, p * 4))}px ${this.font}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.lineJoin = 'round';
-        g.lineWidth = 3.5;
-        g.strokeStyle = 'rgba(40, 0, 25, 0.92)';
         const tx = (geo.lx + geo.wx) / 2;
         const ty = Math.min(geo.ly - geo.lr, geo.wy - geo.wr) - 16 - p * 10;
-        g.strokeText('むくむくっ♡', tx, ty);
-        g.fillStyle = '#ffd6ec';
-        g.fillText('むくむくっ♡', tx, ty);
-        g.restore();
+        drawOnoma(g, 'むくむくっ♡', tx, ty, { size: 24, alpha: Math.min(1, (1 - p) / 0.3), scale: 0.75 + 0.25 * Math.min(1, p * 4) });
       }
     }
     // とけた：しゅるる……
@@ -296,16 +286,10 @@ export class OtamaFx {
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
     for (const p of this.pops) {
-      g.save();
-      g.globalAlpha *= Math.max(0, Math.min(1, (1 - p.t) / 0.35));
-      g.font = `900 ${p.size}px ${this.font}`;
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      g.strokeText(p.text, p.x, p.y - p.t * 14);
-      g.fillStyle = '#ffd6ec';
-      g.fillText(p.text, p.x, p.y - p.t * 14);
-      g.restore();
+      drawOnoma(g, p.text, p.x, p.y - p.t * 14, { size: Math.round(p.size * 1.3), alpha: Math.max(0, Math.min(1, (1 - p.t) / 0.35)) });
     }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
     // 札：おたま肥大 ×N（あと M）
     if (this.stacks > 0 && geo.labelY != null) {
       const text = `おたま肥大${this.stacks > 1 ? ` ×${this.stacks}` : ''}（あと ${geo.turns ?? 0}）`;

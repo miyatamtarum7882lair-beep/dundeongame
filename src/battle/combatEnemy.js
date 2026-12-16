@@ -10,6 +10,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { strikeFxOf } from '../data/strikeFx.js';
+import { onomaForStrike } from '../data/onomatopoeia.js';
 // 押し当ての型（2026-12-15）：押し当て終わりに一時状態が付く（SOFT）・拍ごとに沈み込む（SINK）
 const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce']);
 const SINK_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'tread']);
@@ -902,6 +903,25 @@ export const enemyMethods = {
     this.runCues(perf, 'start', 0);
   },
 
+  /**
+   * 拍ごとのオノマトペ（2026-12-16。data/onomatopoeia.js・ui/onoma.js）：技の型（ちゅっ・むにゅっ・ぐりぐり……）の言葉を、主人公のまわりに桃色で。
+   *   拍の多い技は、ひとつおきに（言葉で画面が埋まらないように）。最後の拍は大きめ
+   */
+  onomaBeat(e, pl, index, count, landed = true) {
+    if (!landed || pl.prelude) return;
+    if (count > 5 && index % 2 === 1 && index !== count - 1) return;
+    const hero = this.exp?.hero;
+    if (!hero) return;
+    const motion = pl.strike?.motion ?? this.strikeFx?.(pl.skillId, e)?.motion ?? null;
+    const last = index === count - 1;
+    const side = (index % 2 ? 1 : -1) * (hero.tx <= e.tx ? -1 : 1);
+    const hb = this.body(hero);
+    this.fx({
+      type: 'onoma', text: onomaForStrike(motion, pl.attr), x: hb.x + side * (40 + Math.random() * 18), y: this.head(hero).y - 8 - Math.random() * 22,
+      size: last && count > 1 ? 27 : pl.def?.ultimate ? 26 : 21, delay: pl.strike ? this.B.charmStrike.beatLag : 0.08, life: last ? 1.1 : 0.9
+    });
+  },
+
   /** 拍ごと：このあいだに付いたデバフも、ドレインパルスの数字と同じく、その子のチャームポイントの絵の上に出す（2026-11-28） */
   onStageHit(perf, index) {
     const prev = this.debuffFrom;
@@ -1016,6 +1036,7 @@ export const enemyMethods = {
       }
     }
     this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    this.onomaBeat(e, pl, index, count, expLost > 0 || mpLoss > 0);   // 拍ごとのオノマトペ（2026-12-16）
     if (LAYERED_KISS[skillId]) this.emit('se', { id: 'kissLayer', tx: e.tx, ty: e.ty, delay: pl.strike ? B.charmStrike.beatLag : 0.08, params: { double: LAYERED_KISS[skillId] === 'double' } });   // 重ねたキスの音
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
     if (index === 0) pl.spillSerial0 = this.spillSerial ?? 0;   // こぼれ技：この技でこぼれたかを、あとで見る

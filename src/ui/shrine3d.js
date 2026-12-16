@@ -302,6 +302,23 @@ export function drawLanternPersp(g, P, x0, y0, T, time, alpha = 1) {
 }
 
 // ---------------- 桜の木 ----------------
+/** 花の雲の 1 つ（光の当たる丸）。色の帯を毎フレーム作らず、1 枚の絵を縮めて貼る（2026-12-15 軽くする。夜桜の舞台は木が 30 本ほど） */
+let blossomImg = null;
+function blossom() {
+  if (blossomImg || typeof document === 'undefined') return blossomImg;
+  const S = 96;
+  const c = document.createElement('canvas');
+  c.width = S * 2; c.height = S * 2;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(S - S * 0.3, S - S * 0.35, S * 0.1, S, S, S);
+  gr.addColorStop(0, '#fff0f6');
+  gr.addColorStop(0.55, '#ffc2dc');
+  gr.addColorStop(1, '#e98ab6');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(S, S, S, 0, Math.PI * 2); g.fill();
+  blossomImg = c;
+  return c;
+}
 export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0) {
   const cx = x0 + T / 2;
   const cy = y0 + T / 2;
@@ -325,9 +342,12 @@ export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0) {
     blobs.push({ x: cx + Math.cos(a) * r * 1.4, y: cy + Math.sin(a) * r * 0.6, h: 118 + 40 * hash(seed, i, 5), R: 30 + 12 * hash(seed, i, 7) });
   }
   blobs.sort((a, b) => a.y - b.y);
+  const img = blossom();
+  if (img) g.imageSmoothingEnabled = true;
   for (const b of blobs) {
     const q = P.ground(b.x, b.y, b.h);
     const R = b.R * q.s;
+    if (img) { g.drawImage(img, q.x - R, q.y - R, R * 2, R * 2); continue; }
     const gr = g.createRadialGradient(q.x - R * 0.3, q.y - R * 0.35, R * 0.1, q.x, q.y, R);
     gr.addColorStop(0, '#fff0f6');
     gr.addColorStop(0.55, '#ffc2dc');

@@ -56,6 +56,23 @@ for (const [id, kind] of Object.entries(KNEADERS)) {
   assert.equal(withRandom(0, () => t.c.kneadAct(e)), false, '同じ子は、しばらくしない（cooldown）');
 }
 
+// 手つき（2026-12-16）：両側からぎゅーっ（はじめにたくさん濃くなる）と、もみもみ（毎ターンよく濃くなる）
+{
+  const gains = {};
+  for (const [r, style] of [[0, 'squeeze'], [0.98, 'rub']]) {
+    const t = setup();
+    const e = girl(t, 'sweetOnee', 1, 0);
+    const ev = [];
+    t.c.on('knead', (x) => ev.push(x));
+    let calls = 0;
+    const rnd = Math.random;
+    Math.random = () => (calls++ === 0 ? 0 : r);   // 1 回目：する／2 回目から：手つき
+    try { t.c.kneadAct(e); } finally { Math.random = rnd; }
+    assert.equal(ev[0]?.style, style, `手つき ${style}`);
+    assert.equal(t.c.knead.style, style);
+  }
+}
+
 // 濃さが上がりやすい：倍率・我慢に余裕があっても濃くなる
 {
   const t = setup();

@@ -17,6 +17,8 @@ import { clamp01 } from '../core/util.js';
 import { viewZoom } from './viewZoom.js';
 import { drawShape, drawShapeAt, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
+import { FONT, isStrongText, isOnomaText } from './fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
+import { drawOnoma, onomaPose } from './onoma.js';
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
@@ -514,6 +516,10 @@ function drawTileMark(g, it, t) {
 function drawCallout(g, it, t) {
   const pop = it.age < 0.14 ? 0.4 + (it.age / 0.14) * 0.9 : 1.3 - 0.3 * Math.min(1, (it.age - 0.14) / 0.12);
   const rise = it.rise * easeOut(t);
+  if (it.onoma) {   // オノマトペらしい言葉（2026-12-16）：桃色のオノマトペの書体で
+    drawOnoma(g, it.text, it.x, it.y - rise, { size: it.size, alpha: Math.max(0, Math.min(1, (1 - t) / 0.3)) * (it.dim ?? 1), scale: pop, rot: Math.sin(it.age * 9) * it.wobble });
+    return;
+  }
   g.save();
   g.translate(it.x, it.y - rise);
   g.rotate(Math.sin(it.age * 9) * it.wobble);
@@ -537,6 +543,13 @@ function drawCallout(g, it, t) {
   g.restore();
 }
 
+/** オノマトペ（2026-12-16。fx の type: 'onoma'）：技の拍ごと・金的・もみほぐし */
+function drawOnomaItem(g, it) {
+  if (it.age < 0) return;
+  const p = onomaPose(it.age, it.life, it.rise);
+  drawOnoma(g, it.text, it.x, it.y + p.dy, { size: it.size, strong: it.strong, alpha: p.alpha * (it.dim ?? 1), scale: p.scale, rot: it.rot });
+}
+
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -557,7 +570,7 @@ function drawBubble(g, it, t) {
   g.globalAlpha = Math.max(0, Math.min(1, (1 - t) / 0.18)) * (it.dim ?? 1);
   g.font = it.font;
   const w = Math.min(it.maxW, g.measureText(it.text).width) + 26;
-  const h = 34;
+  const h = Math.max(34, Math.round((it.px ?? 17) * 2));
   const paper = 'rgba(255, 250, 253, 0.95)';
   roundRect(g, -w / 2, -h - 12, w, h, 14);
   g.fillStyle = paper;
@@ -741,6 +754,7 @@ const DRAWERS = {
   beam: drawBeam,
   tileMark: drawTileMark,
   callout: drawCallout,
+  onoma: drawOnomaItem,
   bubble: drawBubble,
   expGain: drawExpGain
 };
@@ -748,7 +762,7 @@ const DRAWERS = {
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
 const lvFont = (n) => (n >= 5 ? 15 : n >= 2 ? 17 : 19);
-const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain']);
+const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
@@ -962,7 +976,10 @@ export class BattleFx {
         break;
       case 'callout': {
         // 2026-12-02：出すぎない。同じ文字はまとめ、重なるなら上へずらし、多すぎるときは古いものから早く消す
-        const size = e.size ?? 30;
+        //   2026-12-16：オノマトペらしい言葉は桃色のオノマトペの書体・絶頂にかかわる強い言葉は太い書体で大きく
+        const onoma = e.onoma ?? isOnomaText(e.text);
+        const strong = !onoma && (e.strong ?? isStrongText(e.text));
+        const size = Math.round((e.size ?? 30) * (strong ? 1.22 : onoma ? 1.1 : 1));
         const live = this.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.8);
         if (live.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;
         if (this.calloutWait.some((w) => w.e.text === e.text)) break;
@@ -981,8 +998,8 @@ export class BattleFx {
         const MAXC = CROWD.callouts;
         if (live.length >= MAXC) live.sort((a, b) => b.age - a.age).slice(0, live.length - MAXC + 1).forEach((it) => { it.life = Math.min(it.life, it.age + 0.3); });
         this.push({
-          kind: 'callout', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w, size,
-          font: `bold ${size}px ${this.fontFamily}`, rise: e.rise ?? 34, wobble: e.wobble ?? 0.05,
+          kind: 'callout', x: e.x, y, text: e.text, color: e.color ?? '#ff7ac0', w, size, onoma,
+          font: strong ? `${size}px ${FONT.strong}` : `bold ${size}px ${this.fontFamily}`, rise: e.rise ?? 34, wobble: e.wobble ?? 0.05,
           age: 0, life: e.life ?? 1.1
         });
         break;
@@ -996,10 +1013,19 @@ export class BattleFx {
         this.screen.push({ kind: 'fog', k, seed: Math.floor(Math.random() * 100000), age: 0, life: 2.6 + 1.6 * k });
         break;
       }
+      case 'onoma': {
+        // オノマトペ（2026-12-16）：同じ言葉が近くに出ていれば出さない。多すぎれば古いものから
+        const live = this.items.filter((it) => it.kind === 'onoma');
+        if (live.some((it) => it.text === e.text && it.age < 0.3 && Math.abs(it.x - e.x) < 50)) break;
+        if (live.length >= 6) live.sort((a, b) => b.age - a.age)[0].life = 0;
+        this.push({ kind: 'onoma', x: e.x, y: e.y, text: e.text, size: e.size ?? 22, strong: e.strong ?? null, rot: e.rot ?? (Math.random() - 0.5) * 0.26, rise: e.rise ?? 18, age: -(e.delay ?? 0), life: e.life ?? 0.95 });
+        break;
+      }
       case 'bubble': {
         // ほかの吹き出しと重なるなら、重ならなくなるまで上へ（幅は文字数からの目安）
-        const size = e.size ?? 17;
-        const w = Math.min(e.maxW ?? 360, String(e.text ?? '').length * size) + 26;
+        const strongB = isStrongText(e.text);   // 絶頂にかかわる言葉は、大きめに（2026-12-16）
+        const size = Math.round((e.size ?? 17) * (strongB ? 1.3 : 1));
+        const w = Math.min((e.maxW ?? 360) * (strongB ? 1.2 : 1), String(e.text ?? '').length * size) + 26;
         // 2026-12-02：同じ子（ほぼ同じ場所）の前の吹き出しは、すぐ消す。多すぎるときは古いものから
         const liveB = this.items.filter((it) => it.kind === 'bubble' && it.age < it.life * 0.85);
         if (liveB.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;   // 同じ台詞が、まだ出ている（2026-12-04）
@@ -1009,8 +1035,8 @@ export class BattleFx {
         // 2026-12-06：ほかの吹き出しと重なっても、上へずらさない（キャラが多いと、上へ行き過ぎて、だれの台詞か分からなかった）。少し透かして、その子の頭の上に
         const y = e.y;
         this.push({
-          kind: 'bubble', x: e.x, y, y0: e.y, text: e.text, color: e.color ?? '#ff7ac0', w,
-          font: `bold ${size}px ${this.fontFamily}`, maxW: e.maxW ?? 360, age: 0, life: e.life ?? Math.max(2.2, String(e.text ?? '').length / BUBBLE_CPS + 2.4)   // 文字送りのぶん、長く残す（2026-11-30）
+          kind: 'bubble', x: e.x, y, y0: e.y, text: e.text, color: strongB ? '#ff3f9e' : e.color ?? '#ff7ac0', w, px: size, strong: strongB,
+          font: `bold ${size}px ${FONT.speech}`, maxW: (e.maxW ?? 360) * (strongB ? 1.2 : 1), age: 0, life: e.life ?? Math.max(2.2, String(e.text ?? '').length / BUBBLE_CPS + 2.4)   // 文字送りのぶん、長く残す（2026-11-30）
         });
         break;
       }

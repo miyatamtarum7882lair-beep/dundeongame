@@ -769,11 +769,19 @@ export const BATTLE = {
   // もみほぐし（2026-12-15。battle/combatKnead.js・data/kneadLines.js）：となりの、手つきのやさしい子が chance で、襲うかわりにもみほぐす（1 人 cooldown ターンに 1 回）。
   //   turns ターンのあいだ、濃くなる量 ×(1 + densityPerStack × 重ね)・我慢に余裕があっても highMpMul まで濃くなる・毎ターン perTurn × 重ね。
   //   はじめに density × 重ね。重ねは maxStacks まで（重ねると、ターンは数え直し）
-  knead: { chance: 0.22, cooldown: 7, turns: 5, maxStacks: 3, densityPerStack: 0.35, highMpMul: 0.6, density: 10, perTurn: 3 },
+  //   2026-12-16 強化：2 つの手つき。squeeze（両側からぎゅーっ）は、かかった瞬間に濃さ ×squeezeBurst・毎ターンは ×squeezeTurn。rub（もみもみ）は、毎ターン ×rubTurn
+  knead: { chance: 0.28, cooldown: 6, turns: 6, maxStacks: 4, densityPerStack: 0.45, highMpMul: 0.5, density: 14, perTurn: 5, squeezeBurst: 1.7, squeezeTurn: 0.8, rubTurn: 1.35 },
   // 金的（2026-12-15。battle/combatKick.js・data/kickLines.js・ui/kickFx.js）：となりの足技の子が chance で、襲うかわりに構える（1 人 cooldown ターンに 1 回・構えるのは同時に 1 人）。
   //   次のその子の番に、まだとなりなら蹴り上げる：経験値が levels つぶん（踏みこぼしと同じ 1 つぶん）・ウェブのノードが nodes 個、床にこぼれる。
   //   印を見ても同じマスにとどまったら、堕ち度（fallSting の k = stayFall）。構えてから staleTurns ターンたっても蹴れなければ、やめる
-  kick: { chance: 0.2, cooldown: 8, levels: 3, nodes: 1, stayFall: 0.4, staleTurns: 2 },
+  //   2026-12-16：金的は 4 種類（types。data/kickLines.js の KICK_STYLES で子ごとに選ぶ）。levels・nodes・density は 1 回あたり、hits 回（つま先は 3 回ちょんちょん）
+  kick: { chance: 0.26, cooldown: 7, levels: 4, nodes: 1, stayFall: 0.4, staleTurns: 2,
+    types: {
+      up: { levels: 4, nodes: 1, density: 12, hits: 1 },     // 蹴り上げ：下から、甲で
+      knee: { levels: 5, nodes: 1, density: 22, hits: 1 },   // 膝ぐりぐり：膝を押し当てて、ぐりぐり（濃さがたくさん上がる）
+      toe: { levels: 2, nodes: 0, density: 8, hits: 3, lastNodes: 1 },   // つま先ちょんちょん：3 回、軽く（最後に、ノードがひとつ）
+      heel: { levels: 3, nodes: 2, density: 16, hits: 1 }    // かかとでぎゅむっ：上から踏みつけて押しつぶす（ウェブがよくこぼれる）
+    } },
   // おたま肥大魔法（2026-12-15。battle/combatOtama.js・data/otamaLines.js・ui/otamaFx.js）：魔法を使う子が range マス以内から chance で唱える（1 人 cooldown ターンに 1 回）。
   //   turns ターン、レベルとウェブの玉の半径 ×(1 + swellPerStack × 重ね)。重ねは maxStacks まで（重ねると数え直し）。
   //   金的でこぼれる経験値 +kickLevels × 重ね・重ねが kickNodeAt 以上でノード +1／もみほぐし ×(1 + kneadPerStack × 重ね)／
