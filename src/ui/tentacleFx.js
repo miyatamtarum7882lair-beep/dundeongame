@@ -3,7 +3,7 @@
 //   構え：狙った玉のそばに、その子の色の魔法陣が開き、触手の先がのぞいて、くねる
 //   吸いつく：触手が伸びて、玉の上を咥える。ひと吸いごとに、こぶ（と「ぐぽっ」）が触手を上って、魔法陣へ消える。玉は上へ引っぱられる
 //   離れる：触手が、魔法陣へ戻っていく。魔法陣が閉じる
-//   触手の絵は ui/statSqueezeFx.js の drawTailSuck（型・個体差・吸いこみ・唇）。女の子の絵からは伸ばさない
+//   触手の絵は ui/statSqueezeFx.js の drawTailSuck（型・個体差・吸いこみ・吸着口）。女の子の絵からは伸ばさない
 import { drawTailSuck, tailSuckPulse, tailSuckUpdate, tentacleVariant } from './statSqueezeFx.js';
 
 const PEEK = 0.16;   // 構えのあいだ、魔法陣からのぞく長さ（0〜1）

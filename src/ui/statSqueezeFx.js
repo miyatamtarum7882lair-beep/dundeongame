@@ -247,7 +247,7 @@ export class StatSqueezeFx {
       const last = j.done >= j.pulses;
       j.sucks.push(tentSuck(last));
       if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${pick(last ? ONOMA_TENTACLE_BIG : ONOMA_TENTACLE)}${minus}`, color: '#ffd6ec', life: 1.4, max: 1.4, size: last ? 22 : 18 });
-      // 2026-12-17：よだれ・しぶきは出さない（ドロドロさせない）。唇がすぼまって、最後は、ごくっと飲みこむ
+      // 2026-12-17：よだれ・しぶきは出さない（ドロドロさせない）。吸着口がすぼまって、最後は、ごくっと飲みこむ
       if (last) this.playSE('spillGulp');
       return;
     }
@@ -810,22 +810,22 @@ export function drawTailSuck(g, j, G, press, k) {
       else { g.beginPath(); g.ellipse(0, -5, base * 0.35, base * 0.5, 0, 0, Math.PI * 2); g.fill(); }
       g.restore();
     }
-    // 口：ゲージの頭を、ぷっくりした唇で咥えこむ（すぼまる・ゆるむ）
+    // 口：ゲージの頭に、厚い吸着口で吸いつく（すぼまる・ゆるむ）
     drawSheath(g, j, S, P, width(1), body, edge, press, look.lip, look.tipShape);
     g.restore();
   }
 }
 
 /**
- * 触手の先（2026-12-17 作り直し：やわらかく）：まるくふくらんだ頭が、ゲージの頭を咥える。口の縁は、唇のようにぷっくり厚い（上唇・下唇）。
- *   吸うたびに、頭が少しすぼまり、唇がきゅっと寄って、さらに厚くなる。よだれ・しぶき・糸は描かない
+ * 触手の先（2026-12-17 作り直し：やわらかく）：まるくふくらんだ頭が、ゲージの頭に吸いつく。口のまわりは、厚い吸着口（一続きの肉の輪。2026-12-17 唇から変更）。
+ *   吸うたびに、頭がすぼまって頬がへこみ、輪が押しつぶれて、まわりにしわが寄る。よだれ・しぶき・糸は描かない
  */
 function drawSheath(g, j, S, P, tipW, body, edge, press, lip = '#ff5fa2', shape = '') {
   const { cx, rimY, topY, rw } = S;
   const t = P.tip;
   const H = rimY - topY;
   const neckW = Math.max(tipW * 0.5, rw * 0.6);
-  const bw = rw * (1.08 - 0.1 * press);   // まるい頭のふくらみ（唇より少し細く、唇がぷっくり外へはみ出す）
+  const bw = rw * (1.08 - 0.14 * press);   // まるい頭のふくらみ（吸着口より少し細く、輪がぷっくり外へはみ出す。吸うと、すぼまる）
   const my = topY + H * 0.5;
   const head = () => {
     g.beginPath();
@@ -902,96 +902,129 @@ function drawSheath(g, j, S, P, tipW, body, edge, press, lip = '#ff5fa2', shape 
   head();
   g.fill();
   g.restore();
-  // 唇（2026-12-17）：ぷっくり厚い、上唇（奥）と下唇（手前）。吸うと、すぼまって、さらに厚く
-  const Lw = rw * (0.55 + 0.22 * press);              // 唇の厚み
-  const ox = rw + Lw * 0.3;                            // 外の縁
-  const oy = ox * 0.4 + Lw * 0.22;
-  const ix = Math.max(3, rw - Lw * 0.55);              // 口の穴
-  const iy = Math.max(2, ix * 0.3 * (1 - 0.35 * press));
-  const lipShape = (half) => {   // half：-1 上唇・1 下唇（外の縁と穴のあいだ。下唇は、下へぷっくり張り出す）
-    g.beginPath();
-    if (half < 0) {
-      g.ellipse(cx, rimY, ox, oy, 0, Math.PI, Math.PI * 2);
-      g.ellipse(cx, rimY, ix, iy, 0, Math.PI * 2, Math.PI, true);
-    } else {
-      g.moveTo(cx + ox, rimY);
-      g.bezierCurveTo(cx + ox, rimY + oy * 1.25 + Lw * 0.2, cx - ox, rimY + oy * 1.25 + Lw * 0.2, cx - ox, rimY);
-      g.ellipse(cx, rimY, ix, iy, 0, Math.PI, 0, true);
+  // 吸うと、頭の左右（頬にあたる所）が、べこっと内側へへこむ（バキューム）
+  if (press > 0.05) {
+    g.save();
+    for (const sg of [-1, 1]) {
+      const dx = cx + sg * bw * 0.62;
+      const dy = my + H * 0.18;
+      const dr = bw * 0.55;
+      const dg = g.createRadialGradient(dx, dy, 0, dx, dy, dr);
+      dg.addColorStop(0, 'rgba(60,0,35,' + 0.32 * press + ')');
+      dg.addColorStop(1, 'rgba(60,0,35,0)');
+      g.fillStyle = dg;
+      g.beginPath();
+      g.ellipse(dx, dy, dr * 0.6, dr, 0, 0, Math.PI * 2);
+      g.fill();
     }
-    g.closePath();
+    g.restore();
+  }
+  // 吸着口（2026-12-17）：唇ではなく、ぐるりと一続きの、厚く盛り上がった肉の輪（上下の区別なし）。
+  //   吸うと、輪が相手に押しつけられて平たくつぶれ、外へむにっとはみ出し、まわりに肉の寄ったしわ
+  const Lw = rw * (0.55 + 0.2 * press);                // 輪の厚み
+  const ox = rw + Lw * 0.3 + rw * 0.12 * press;        // 外の縁（つぶれて、はみ出す）
+  const k = 0.42 - 0.12 * press;                       // 斜めから見た輪のつぶれ（吸うと平たく）
+  const ix = Math.max(3, (rw - Lw * 0.55) * (1 - 0.3 * press));   // 口の穴（吸うと、すぼまる）
+  const ring = () => {
+    g.beginPath();
+    g.arc(0, 0, ox, 0, Math.PI * 2);
+    g.moveTo(ix, 0);
+    g.arc(0, 0, ix, 0, Math.PI * 2, true);
   };
   g.save();
-  // 口の中：濃い桃色の影（咥えたものが、奥へ沈んで見える）
-  g.fillStyle = 'rgba(90,10,48,0.72)';
+  g.translate(cx, rimY);
+  g.scale(1, k);
+  // 輪の側面：下へ、むっちり盛り上がった肉の厚み（吸うと、押しつけられて少し低く）
+  const hh = Lw * (0.5 - 0.15 * press) / k;
+  const sg2 = g.createLinearGradient(-ox, 0, ox, 0);
+  sg2.addColorStop(0, 'rgba(120,22,70,1)');
+  sg2.addColorStop(0.32, lip);
+  sg2.addColorStop(0.42, '#ffc4dd');
+  sg2.addColorStop(0.62, lip);
+  sg2.addColorStop(1, 'rgba(110,18,62,1)');
+  g.fillStyle = sg2;
   g.beginPath();
-  g.ellipse(cx, rimY, ix + 1, iy + 1, 0, 0, Math.PI * 2);
+  g.rect(-ox, 0, ox * 2, hh);
+  g.arc(0, hh, ox, 0, Math.PI * 2);
   g.fill();
-  // 上唇（奥）：少し暗い
-  const ug = g.createLinearGradient(0, rimY - oy, 0, rimY);
-  ug.addColorStop(0, 'rgba(110,20,64,1)');
-  ug.addColorStop(0.55, lip);
-  ug.addColorStop(1, lip);
-  g.fillStyle = ug;
-  lipShape(-1);
+  const sd = g.createLinearGradient(0, 0, 0, hh + ox);
+  sd.addColorStop(0, 'rgba(60,0,35,0)');
+  sd.addColorStop(1, 'rgba(60,0,35,0.35)');
+  g.fillStyle = sd;
   g.fill();
-  g.fillStyle = 'rgba(70,0,40,0.18)';
-  lipShape(-1);
+  // 口の中：濃い桃色の影（咥えたものが、奥へ沈んで見える）
+  g.fillStyle = 'rgba(90,10,48,0.75)';
+  g.beginPath();
+  g.arc(0, 0, ix + 1, 0, Math.PI * 2);
   g.fill();
-  // 下唇（手前）：ふっくら明るく
-  const dg = g.createRadialGradient(cx - ox * 0.15, rimY + oy * 0.55, 1, cx, rimY + oy * 0.4, ox * 1.05);
-  dg.addColorStop(0, '#ffd2e6');
-  dg.addColorStop(0.35, lip);
-  dg.addColorStop(1, 'rgba(150,30,80,1)');
-  g.fillStyle = dg;
-  lipShape(1);
-  g.fill();
+  // 輪の丸み：内のふちと外のふちは沈み、まん中がふっくら盛り上がる
+  const tg = g.createRadialGradient(0, 0, ix, 0, 0, ox);
+  tg.addColorStop(0, 'rgba(110,18,62,1)');
+  tg.addColorStop(0.25, lip);
+  tg.addColorStop(0.55, '#ffc4dd');
+  tg.addColorStop(0.8, lip);
+  tg.addColorStop(1, 'rgba(140,28,78,1)');
+  g.fillStyle = tg;
+  ring();
+  g.fill('evenodd');
+  // 奥の半分は、少し暗く（手前の半分が、ぷっくり明るい）
+  const bg = g.createLinearGradient(0, -ox, 0, ox);
+  bg.addColorStop(0, 'rgba(60,0,35,0.32)');
+  bg.addColorStop(0.48, 'rgba(60,0,35,0.08)');
+  bg.addColorStop(1, 'rgba(60,0,35,0)');
+  g.fillStyle = bg;
+  ring();
+  g.fill('evenodd');
   // ふちを、やわらかく沈める（線ではなく、うすい影）
-  g.strokeStyle = 'rgba(90,10,50,0.28)';
-  g.lineWidth = 2;
-  lipShape(1);
+  g.strokeStyle = 'rgba(90,10,50,0.26)';
+  g.lineWidth = 2 / k;
+  g.beginPath();
+  g.arc(0, 0, ox, 0, Math.PI * 2);
   g.stroke();
-  // 口の両端：上唇と下唇の合わせ目（すぼまると、深く）
-  g.strokeStyle = 'rgba(90,10,50,' + (0.35 + 0.3 * press) + ')';
-  g.lineWidth = 1.6;
-  for (const sg of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(cx + sg * ox, rimY);
-    g.quadraticCurveTo(cx + sg * (ox + ix) * 0.5, rimY + 2, cx + sg * ix, rimY + iy * 0.2);
-    g.stroke();
-  }
-  // すぼまったときの、唇の縦の小さなしわ
-  if (press > 0.5) {
-    g.strokeStyle = 'rgba(110,20,60,' + 0.3 * (press - 0.5) * 2 + ')';
-    g.lineWidth = 1;
-    for (let i = -2; i <= 2; i++) {
-      const x = cx + i * ox * 0.2;
+  // 吸っているとき：輪のまわりに、放射状に、肉の寄ったしわ（深い溝ではなく、たわみ）
+  if (press > 0.35) {
+    g.strokeStyle = 'rgba(110,20,60,' + 0.34 * Math.min(1, (press - 0.35) / 0.5) + ')';
+    g.lineWidth = 1.2 / k;
+    g.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const an = Math.PI * (0.08 + i * 0.14);           // 手前の半分に寄せる
+      const c = Math.cos(an), sn = Math.sin(an);
       g.beginPath();
-      g.moveTo(x, rimY + iy + 1);
-      g.lineTo(x + i * 0.8, rimY + oy * 0.9 + Lw * 0.1);
+      g.moveTo(c * (ix + (ox - ix) * 0.3), sn * (ix + (ox - ix) * 0.3));
+      g.quadraticCurveTo(c * (ox * 0.9) + sn * 1.5, sn * (ox * 0.9) - c * 1.5, c * ox * 1.02, sn * ox * 1.02);
+      g.stroke();
+      // 側面にも、押しつけられて寄った、やわらかなたわみ
+      g.beginPath();
+      g.moveTo(c * ox * 0.98, sn * ox + hh * 0.15);
+      g.quadraticCurveTo(c * ox * 1.03, sn * ox + hh * 0.5, c * ox * 0.97, sn * ox + hh * 0.85);
       g.stroke();
     }
   }
-  // 下唇の照り：ぷるんとした、やわらかい光
-  const hx = cx - ox * 0.25;
-  const hy = rimY + oy * 0.72;
-  const sh = g.createRadialGradient(hx, hy, 0, hx, hy, ox * 0.42);
-  sh.addColorStop(0, 'rgba(255,255,255,0.7)');
+  g.restore();
+  // 輪の手前側の照り：ぷるんとした、やわらかい光をひとつ
+  const hx = cx - ox * 0.22;
+  const hy = rimY + ox * k * 0.62;
+  const sh = g.createRadialGradient(hx, hy, 0, hx, hy, ox * 0.4);
+  sh.addColorStop(0, 'rgba(255,255,255,0.62)');
   sh.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = sh;
   g.beginPath();
-  g.ellipse(hx, hy, ox * 0.42, Math.max(2, oy * 0.3), -0.08, 0, Math.PI * 2);
+  g.ellipse(hx, hy, ox * 0.4, Math.max(2, ox * k * 0.22), -0.06, 0, Math.PI * 2);
   g.fill();
-  // 上唇の照り（山の所に、ぼんやり）
-  const ux = cx - ox * 0.3;
-  const uy = rimY - oy * 0.62;
-  const uh = g.createRadialGradient(ux, uy, 0, ux, uy, ox * 0.3);
-  uh.addColorStop(0, 'rgba(255,230,245,0.45)');
-  uh.addColorStop(1, 'rgba(255,230,245,0)');
-  g.fillStyle = uh;
-  g.beginPath();
-  g.ellipse(ux, uy, ox * 0.3, Math.max(1.5, oy * 0.22), 0, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
+  // 吸いこむ向き：口の下から口の中へ、ごく淡いピンクの細い光の筋が集まる
+  if (press > 0.3) {
+    g.save();
+    g.globalAlpha = 0.35 * Math.min(1, (press - 0.3) / 0.5);
+    g.strokeStyle = '#ffd0e6';
+    g.lineWidth = 1;
+    for (let i = -1.5; i <= 1.5; i += 1) {
+      g.beginPath();
+      g.moveTo(cx + i * ox * 0.6, rimY + ox * k * 2.2);
+      g.quadraticCurveTo(cx + i * ox * 0.35, rimY + ox * k * 1.2, cx + i * ix * 0.3, rimY + ox * k * 0.15);
+      g.stroke();
+    }
+    g.restore();
+  }
 }
 
 /** しっぽで、ひと吸い：中身のこぶ（濃さの管から。statSqueeze は onPulse で同じことをする）。よだれは出さない（2026-12-17） */
