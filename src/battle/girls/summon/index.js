@@ -13,6 +13,7 @@ import { ENEMIES_BY_ID } from '../../../data/enemies.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick, addMeter } from '../common.js';
 import { expNeeded } from '../../damage.js';
+import { tentacleOf } from '../../../data/tentacles.js';   // 触手（2026-12-17）
 
 const turnOf = (c) => c.exp.turnCount ?? 0;
 const say = (c, e, key) => { const l = STAGE5_DIALOGUE[e.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
@@ -87,7 +88,7 @@ export function doppyun(c, e) {
   const K = cfg(c, e.speciesId);
   const floor = c.B.resist?.floor ?? -100;
   const per = Math.max(1, Math.round((K.doppyunPer ?? 6) * (K.squeezeMul ?? 1)));
-  const tl = SUMMON_TABLE[e.speciesId]?.tail ?? null;
+  const tl = tentacleOf(e.speciesId);
   const items = [];
   for (const a of Object.keys(c.p.resistances)) {
     const raw = c.p.resistances[a] ?? 0;

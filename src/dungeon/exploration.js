@@ -3127,6 +3127,7 @@ export class Exploration extends Emitter {
     }
     if (this.combat.kneadAct?.(e, boundPhase)) return;   // もみほぐし：となりの、手つきのやさしい子（2026-12-15。combatKnead.js）
     if (this.combat.finSuckAct?.(e, boundPhase)) return;   // 必殺ゲージに吸いつく：口の子（2026-12-16。combatFinSuck.js）
+    if (this.combat.tentacleAct?.(e, boundPhase)) return;   // 触手：魔法陣から、レベルの宝石・ウェブに吸いつく（2026-12-17。combatTentacle.js）
     if (this.combat.kickAct?.(e, boundPhase)) return;   // 金的：足技の子が構えて、次の番に蹴り上げる（2026-12-15。combatKick.js）
     if (this.combat.otamaAct?.(e, boundPhase)) return;   // おたま肥大魔法：魔法を使う子が、近くから唱える（2026-12-15。combatOtama.js）
     if (this.combat.warpAct?.(e)) return;   // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）

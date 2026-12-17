@@ -59,7 +59,9 @@ const CONTACT = { press: 1, smother: 1, grind: 1, sandwich: 1, suck: 1, slam: 1,
   squish: 1, sit: 1, tread: 1, milk: 0.7, lick: 0.8, bounce: 0.85 };
 // やわらかさ（2026-12-15。ui/softBody.js）：押し当てたときの潰れの強さ（型ごと）。むにゅっ・座る・踏む は、とくに平たく
 const SQUASH = { bounce: 1.1, squish: 1.35, sit: 1.25, tread: 1.05, sandwich: 0.5, suck: 0.5, smother: 0.9, press: 0.85, grind: 0.8, slam: 0.9, milk: 0.5, lick: 0.55, yusa: 0.6 };
-const PAD = 0.14;   // やわらかい絵の、まわりの余白（絵の幅に対して。横へあふれても切れないように）
+const PAD = 0.14;
+// やわらかく見せない部位（2026-12-17：手）
+const FIRM_ATTRS = new Set(['hand']);   // やわらかい絵の、まわりの余白（絵の幅に対して。横へあふれても切れないように）
 // 吸われる流れ（2026-12-15）：我慢は水色・経験値は紫から、相手の色へ
 const SIPHON = { mp: ['#9fdcff', '#e8f7ff'], exp: ['#c38bff', '#f1dcff'] };
 const SIPHON_SEC = 0.8;
@@ -412,6 +414,23 @@ export class CharmStrikeView {
     const out = drawSoft(a.softCanvas, src, { fu: f.u, fv, squash, spread: S.spread, jig, lag, swell, pinch, shear }, 64, Math.round(n * PAD));
     out.focus = f;
     return out;
+  }
+
+  /** 形の変わらない絵（手。2026-12-17）：やわらかい絵と同じ余白をつけて、そのまま */
+  firmFrame(a) {
+    const src = a.canvas;
+    const n = src.width;
+    const pad = Math.round(n * PAD);
+    if (!a.firmCanvas || a.firmCanvas.src !== src) {
+      const c = document.createElement('canvas');
+      c.width = n + pad * 2;
+      c.height = src.height + pad * 2;
+      c.getContext('2d').drawImage(src, pad, pad);
+      c.src = src;
+      c.focus = src.focus;
+      a.firmCanvas = c;
+    }
+    return a.firmCanvas;
   }
 
   /** やわらかい絵（余白つき）を、絵の大きさ s で、真ん中に描く */
@@ -1149,9 +1168,11 @@ export class CharmStrikeView {
     const cx = (a.side === 'left' ? W * 0.32 : a.side === 'right' ? W * 0.68 : W / 2) + m.dx + tremble + mp.dx;
     const cy = H * 0.52 + m.dy + this.slamLift(a) + mp.dy;   // 振り下ろす子：上から落ちてくる
     const s = a.size * approach * mp.scale;
-    const ck = this.contactAt(a, kick);   // ガラスに押し当てる度合い（2026-12-02）
+    // 2026-12-17：手は、やわらかく見せない（潰れる・ぷるん・ガラスの照りと湿り・横への潰れは無し。形のまま、なでる・握る動きだけ）
+    const firm = FIRM_ATTRS.has(a.attr);
+    const ck = firm ? 0 : this.contactAt(a, kick);   // ガラスに押し当てる度合い（2026-12-02）
     a.sNow = s;
-    const fr = this.softFrame(a, ck);   // やわらかい絵（2026-12-15）：潰れる・ぷるん・遅れてついてくる・ごくっ
+    const fr = firm ? this.firmFrame(a) : this.softFrame(a, ck);   // やわらかい絵（2026-12-15）：潰れる・ぷるん・遅れてついてくる・ごくっ
     const foc = a.canvas.focus ?? { u: 0.5, v: 0.5 };
     a.focusScr = { x: cx + (foc.u - 0.5) * s * (m.sx ?? 1), y: cy + (foc.v - 0.5) * s * (m.sy ?? 1) };
     while (a.beatSeen < a.beatAt.length && a.t >= a.beatAt[a.beatSeen]) this.onBeat(a, a.beatSeen++, cx, cy, s);

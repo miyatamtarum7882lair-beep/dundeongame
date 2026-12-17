@@ -52,8 +52,8 @@ const CS = B.charmStrike;
       const d = SKILL_DEFS[id];
       if (d?.category !== 'special') continue;
       const p = c.strikePlan(id, false, null);
-      assert.ok(STRIKE_MOTIONS.includes(p.motion), `${id}：型 ${p.motion}`);
-      assert.ok(p.pattern === 'steady' || B.charmStrike.patterns[p.pattern], `${id}：パルス ${p.pattern}`);
+      assert.ok(STRIKE_MOTIONS.includes(p.motion) || p.own === p.motion, `${id}：型 ${p.motion}`);   // 技そのものの演出（2026-12-17）
+      assert.ok(p.pattern === 'steady' || p.pattern === 'own' || B.charmStrike.patterns[p.pattern], `${id}：パルス ${p.pattern}`);
       assert.ok(p.at.length >= 1);
       motions.add(p.motion);
       pulses.add(p.pattern);

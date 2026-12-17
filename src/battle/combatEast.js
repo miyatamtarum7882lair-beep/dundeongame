@@ -215,8 +215,8 @@ export const eastMethods = {
     this.setMeter(DOSE, now);
     const color = this.theme(e)?.main ?? '#e060d0';
     this.emit('syringe', { target: 'web', dose: now, add: now - before, color });
-    this.emit('se', { id: 'needlePrick', gain: 1.0 });
-    this.emit('se', { id: 'plungerPush', delay: 0.3, gain: 0.8 });
+    this.emit('se', { id: 'needlePrick', delay: 0.58, gain: 1.0 });   // 2026-12-17：針が刺さる瞬間（ui/syringeFx.js の 0.6 秒）に
+    this.emit('se', { id: 'plungerPush', delay: 0.85, gain: 0.8 });
     const hero = this.exp.hero;
     this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 100, text: `ちくっ♡ ウェブにおくすり（${now}）……次の絶頂で、ノード +${now}`, color, size: 18, life: 2.0 });
     say(this, e, 'shot');
@@ -247,8 +247,8 @@ export const eastMethods = {
     this.save.currentRun.nurseFallUntil = turnOf(this) + n;
     const color = this.theme(e)?.main ?? '#e060d0';
     this.emit('syringe', { target: 'fall', turns: n, color });
-    this.emit('se', { id: 'needlePrick', gain: 1.0 });
-    this.emit('se', { id: 'plungerPush', delay: 0.3, gain: 0.8 });
+    this.emit('se', { id: 'needlePrick', delay: 0.58, gain: 1.0 });   // 2026-12-17：針が刺さる瞬間（ui/syringeFx.js の 0.6 秒）に
+    this.emit('se', { id: 'plungerPush', delay: 0.85, gain: 0.8 });
     this.emit('se', { id: 'fallSting', delay: 0.7, gain: 0.5, params: { k: 0.4 } });
     const hero = this.exp.hero;
     this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 100, text: `堕ちるおくすり（${n} ターン）……堕ち度の効き目 ×${kitOf(this, NI).fallMul ?? 1.5}`, color: '#c2006b', size: 18, life: 2.0 });

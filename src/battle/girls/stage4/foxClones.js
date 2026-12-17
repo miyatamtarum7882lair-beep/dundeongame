@@ -33,7 +33,7 @@ export function spawnFoxClone(c, e, { at = null, hpMul = 0.3, max = 3 } = {}) {
   const th = c.theme(e);
   c.fx({ type: 'flow', from: c.body(e), to: c.body(u), shapes: ['heart', 'star'], colors: [th.main, '#ffd36b', '#ffffff'], count: 12, size: [4, 8], life: 0.45, glow: true });
   //   2026-12-17：「分身♡」の札・登場の音は、battle/combatAppear.js（2 秒かけて現れる）
-  c.emit('se', { id: 'foxPoof', tx: u.tx, ty: u.ty, gain: 0.7 });
+  c.emit('se', { id: 'foxPoof', tx: u.tx, ty: u.ty, gain: 0.7, delay: 0.72 });   // 2026-12-17：本体から分かれ出て、着地したときに、ぽふん
   c.exp.refresh?.();
   return u;
 }

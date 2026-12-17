@@ -399,6 +399,124 @@ function drawGlyph(g, it, t) {
   g.restore();
 }
 
+/**
+ * 鎖・リード・操り糸・鞭（2026-12-17）：その子の手（from）から、のびていく（0.3 秒）。たるんで、ゆっくり揺れる。
+ *   拍のたびに、くいっと張って（たるみが消える）、先が少し引かれる。鞭は、拍の前にしなって振りかぶり、拍で床を打つ（主人公には当てない）
+ *   chain：桃色の輪をつないだ鎖と、先にハートの留め具／thread：光る細い糸と、きらめき／whip：しなる革ひも
+ */
+function drawTether(g, it, t) {
+  const T = it.age;
+  const grow = Math.min(1, T / 0.3);
+  const fade = Math.min(1, (it.life - T) / 0.3);
+  if (fade <= 0) return;
+  let tug = 0;   // 拍のあと、0.25 秒で張って、ゆるむ
+  let wind = 0;  // 鞭：拍の前の振りかぶり
+  for (const b of it.beats ?? []) {
+    const d = T - b;
+    if (d >= 0 && d < 0.35) tug = Math.max(tug, Math.sin(Math.PI * Math.min(1, d / 0.35)));
+    if (d < 0 && d > -0.35) wind = Math.max(wind, 1 + d / 0.35);
+  }
+  const whip = it.style === 'whip';
+  const f = it.from;
+  const pull = whip ? 0 : 7 * tug;   // 先が、その子のほうへ引かれる
+  const dx0 = it.to.x - f.x, dy0 = it.to.y - f.y;
+  const len0 = Math.hypot(dx0, dy0) || 1;
+  const to = { x: it.to.x - (dx0 / len0) * pull, y: it.to.y - (dy0 / len0) * pull };
+  const dx = to.x - f.x, dy = to.y - f.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len;   // 横向き
+  // たるみ：下へ。張ると消える。鞭は、振りかぶりで上へ大きく弧を描き、打つ瞬間にまっすぐ
+  let sag = (whip ? 0.18 : 0.22) * len * (1 - 0.9 * tug) + 4 * Math.sin(T * 2.4);
+  if (whip) sag = -0.5 * len * wind + (1 - tug) * 0.12 * len;
+  const mx = (f.x + to.x) / 2 + (whip ? nx * sag : 0);
+  const my = (f.y + to.y) / 2 + (whip ? ny * sag : sag);
+  const pt = (u) => {
+    const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+    return { x: a * f.x + b * mx + c * to.x, y: a * f.y + b * my + c * to.y };
+  };
+  const U = grow;
+  g.save();
+  g.globalAlpha *= fade;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  if (it.style === 'chain') {
+    const n = Math.max(6, Math.round(len / 9));
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      if (u > U) break;
+      const p = pt(u);
+      const q = pt(Math.min(1, u + 0.01));
+      const ang = Math.atan2(q.y - p.y, q.x - p.x);
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(ang);
+      const flat = i % 2 === 0;
+      g.strokeStyle = 'rgba(90, 20, 60, 0.55)';
+      g.lineWidth = 3.4;
+      g.beginPath(); g.ellipse(0, 0, 5.2, flat ? 3.1 : 1.3, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = it.color;
+      g.lineWidth = 2.2;
+      g.beginPath(); g.ellipse(0, 0, 5.2, flat ? 3.1 : 1.3, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255, 240, 250, 0.85)';
+      g.lineWidth = 0.9;
+      g.beginPath(); g.ellipse(0, -0.4, 4.2, flat ? 2.2 : 0.8, 0, Math.PI * 1.1, Math.PI * 1.8); g.stroke();
+      g.restore();
+    }
+    if (U >= 1) {   // 首もとの、ハートの留め具（張るたびに、ちょっと揺れる）
+      const p = pt(1);
+      g.save();
+      g.translate(p.x, p.y + 4);
+      g.rotate(0.25 * Math.sin(T * 6) * (0.3 + tug));
+      g.fillStyle = it.color;
+      g.strokeStyle = 'rgba(90, 20, 60, 0.7)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, 6); g.bezierCurveTo(-8, 0, -5, -7, 0, -3); g.bezierCurveTo(5, -7, 8, 0, 0, 6);
+      g.fill(); g.stroke();
+      g.restore();
+    }
+  } else {
+    // 糸・鞭：外の光 → 色 → 白い芯
+    const path = () => {
+      g.beginPath();
+      const steps = 24;
+      for (let i = 0; i <= steps; i++) {
+        const p = pt((i / steps) * U);
+        if (i === 0) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
+      }
+    };
+    const thin = it.style === 'thread';
+    g.globalCompositeOperation = thin ? 'lighter' : 'source-over';
+    g.strokeStyle = thin ? 'rgba(255, 180, 230, 0.35)' : 'rgba(70, 20, 50, 0.6)';
+    g.lineWidth = thin ? 5 : 5.5;
+    path(); g.stroke();
+    g.strokeStyle = it.color;
+    g.lineWidth = thin ? 1.6 : 3.2;
+    path(); g.stroke();
+    g.strokeStyle = 'rgba(255, 245, 252, 0.8)';
+    g.lineWidth = thin ? 0.7 : 1;
+    path(); g.stroke();
+    if (thin) {   // 糸の上を、きらめきが流れる
+      for (let k = 0; k < 3; k++) {
+        const p = pt(((T * 0.8 + k / 3) % 1) * U);
+        g.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        g.beginPath(); g.arc(p.x, p.y, 1.8, 0, Math.PI * 2); g.fill();
+      }
+    }
+    if (whip && tug > 0.05) {   // 打った所：小さなハートの火花（床）
+      const p = pt(1);
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = 'rgba(255, 214, 236, ' + (0.8 * tug).toFixed(3) + ')';
+      for (let k = 0; k < 5; k++) {
+        const a = -Math.PI / 2 + (k - 2) * 0.5;
+        const r = 6 + 14 * tug;
+        g.beginPath(); g.arc(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * 0.6, 1.8, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+  g.restore();
+}
+
 /** 光線：外のにじみ・色の帯・白い芯の三重。伸びる→ゆらめく→細くなって消える。流れるハートと、撃った所・当たった所の光 */
 function drawBeam(g, it, t) {
   const dx = it.to.x - it.from.x;
@@ -752,6 +870,7 @@ const DRAWERS = {
   glyph: drawGlyph,
   telegraph: drawTelegraph,
   beam: drawBeam,
+  tether: drawTether,
   tileMark: drawTileMark,
   callout: drawCallout,
   onoma: drawOnomaItem,
@@ -966,6 +1085,12 @@ export class BattleFx {
         this.push({
           kind: 'beam', from: e.from, to: e.to, color: e.color ?? '#ff3d7a', width: e.width ?? 14,
           age: 0, life: e.life ?? 1.0
+        });
+        break;
+      case 'tether':   // 鎖・リード・操り糸・鞭（2026-12-17。battle/combatSkillOwn.js）。beats：拍の時刻（出てからの秒）
+        this.push({
+          kind: 'tether', from: e.from, to: e.to, color: e.color ?? '#ff7ac0', style: e.style ?? 'chain', beats: e.beats ?? [],
+          age: 0, life: e.life ?? 1.6
         });
         break;
       case 'tileMark':
@@ -1379,7 +1504,7 @@ export class BattleFx {
     };
     // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
     const cam3 = viewZoom.persp;
-    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck']);   // 両端の点を写すもの：大きさは変えない
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck', 'tether']);   // 両端の点を写すもの：大きさは変えない
     const draw = (it) => {
       const q = proj(it);
       if (LINE_KINDS.has(it.kind)) { DRAWERS[it.kind]?.(g, q, it.age / it.life); return; }

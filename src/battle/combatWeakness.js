@@ -4,7 +4,6 @@
 //   効く：吸われる量 ×（部位の弱さ）×（いまの場面の弱さ）×（すべてのドレインの倍率）（weakDrainMul）
 //   子ごとのしくみ・スキルウェブからは gainWeakness(id, pct) で足す（投げキッスが当たるたびに「唇に弱い」+3% など）
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../data/weaknesses.js';
-import { SUMMON_TABLE } from '../data/summonGirls.js';
 import { heroWeakGainMul } from './heroUps.js';
 const BEAM_SKILLS = new Set(['bunnyBeam', 'bunnyWide', 'bunnyZero', 'bunnyUltFull', 'bunnyUltCenter']);   // セクシービーム（専用デバフ「セクシービームに弱い」）
 import { addWeakness, attrWeakMul, weakMul, weakPct, globalWeakMul } from './weakness.js';
@@ -16,6 +15,7 @@ import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
 import { guardDrainMul } from './heroTrain.js';
+import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
 export const weaknessMethods = {
@@ -177,13 +177,13 @@ export const weaknessMethods = {
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
     if (!fx) { /* 呼んだ側がまとめて見せる */ }
     else if (kind === 'atk' && atkBefore > 0 && by && by.kind === 'enemy') {
-      const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
+      const tl = tail === undefined ? tentacleOf(by.speciesId) : tail;
       this.emit('statSqueeze', { kind: 'atk', part: tl ? 'tail' : this.attrOf?.(by.speciesId) ?? 'bust', tail: tl, before: 1, after: Math.max(0.05, atkAfter / atkBefore), by, tier });
     } else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
       // 2026-12-13：HUD と同じ値（防具・技能・階の分も入れた耐性）で見せる（前は、もとの耐性だけを見せていて、HUD と数字がずれていた）
       const after = this.eco?.resistanceOf?.(attr) ?? this.p.resistances?.[attr] ?? 0;
       const before = shownBefore ?? Math.min(this.B.resist?.cap ?? 100, after + amount);
-      const tl = tail === undefined ? SUMMON_TABLE[by.speciesId]?.tail ?? null : tail;
+      const tl = tail === undefined ? tentacleOf(by.speciesId) : tail;
       this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before, after, by, tier });
     } else {
       this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;

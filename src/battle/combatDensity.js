@@ -178,7 +178,7 @@ export const densityMethods = {
    */
   climaxWebCount(density = this.expDensity()) {
     const W = this.B.expDensity.webMix;
-    const dose = this.eastDose?.() ?? 0;   // 注射の小悪魔ナースのおくすり（2026-12-15）：1 つにつき、溶けこむノード +1・上限も +1
+    const dose = (this.eastDose?.() ?? 0) + (this.tentacleWeb?.() ?? 0);   // 注射の小悪魔ナースのおくすり（2026-12-15）・触手の吸いつき（2026-12-17）：1 つにつき、溶けこむノード +1・上限も +1
     if (!W || (!(density > 0) && !dose)) return 0;
     const mul = 1 + Math.max(0, density) * (this.B.expDensity.expPer ?? 0);
     const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5)) + dose;
@@ -189,7 +189,8 @@ export const densityMethods = {
   openClimaxPool() {
     const start = this.expDensity();
     this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst', webN: this.climaxWebCount(start) };
-    this.doseSpent?.();   // おくすりは、この絶頂で使いきる（2026-12-15。combatEast.js）
+    this.doseSpent?.();
+    this.tentacleWebSpent?.();   // 触手でウェブに吸いつかれた分も（2026-12-17。combatTentacle.js）   // おくすりは、この絶頂で使いきる（2026-12-15。combatEast.js）
   },
 
   /** 最後のドレインで、濃さに混ざっていたウェブも、いっしょに吸われる（拘束している子へ、順に） */

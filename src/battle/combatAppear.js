@@ -6,6 +6,7 @@
 //   ・音：girlAppear（core/enemySynth.js）
 //   見えていない所で出た子（隠れた場所から駆けつける子）は、出さない。階の始まり（置かれた子）にも出さない（dungeon/exploration.js）
 const APPEAR_SEC = 2.0;
+const SPLIT_SEC = 0.95;   // 分身が分かれ出る（2026-12-17）
 
 export const appearMethods = {
   /** 出てきた子に、登場の演出をつける（exploration.spawnEnemy から）。呼んだ側が分身・召喚の印をつけ終わってから、演出を選ぶ */
@@ -23,6 +24,11 @@ export const appearMethods = {
     const color = th?.main ?? '#ff7ac0';
     if (u.appearFx) u.appearFx.color = color;
     const rp = this.spot(u.tx, u.ty);
+    // 分身（2026-12-17）：魔法陣と光の柱ではなく、本体の足もとから、残像を引いて分かれ出る（ui/dungeonView.js の split）
+    const oid = u.foxCloneOf ?? u.decoyOf ?? null;
+    const origin = oid != null ? ex.units.find((x) => x.id === oid && x.hp > 0) : null;
+    const from = origin ? { x: origin.tx, y: origin.ty } : u.cloneFrom ?? null;
+    if (from && (from.x !== u.tx || from.y !== u.ty)) { this.cloneSplitFx(u, from, color, origin); return; }
     const clone = u.decoyOf != null || u.foxCloneOf != null;
     const summoned = Boolean(u.summonGirl || u.summoned);
     // 床の魔法陣（はじめから、2 秒）と、外から内へすぼまる輪
@@ -40,5 +46,24 @@ export const appearMethods = {
       this.fx({ type: 'callout', delay: 0.35, x: rp.x, y: this.head(u).y - 46, text, color, size: clone ? 22 : 20, life: 1.7, wobble: 0.04, pace: false });
     }
     this.emit('se', { id: 'girlAppear', tx: u.tx, ty: u.ty, gain: 0.95 });
+  },
+
+  /**
+   * 分身が、本体から分かれ出る（約 0.9 秒）：残像を引いて、となりのマスへすべり出る → 着地で、ぽんっ（輪・ハート・「分身♡」）。
+   *   本体が分身の術を使っていれば（battle/combatSkillOwn.js）、本体がぶれる演出と音は、もう出ている
+   */
+  cloneSplitFx(u, from, color, origin = null) {
+    const dur = SPLIT_SEC;
+    u.appearFx = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur, color, kind: 'split', from };
+    const rp = this.spot(u.tx, u.ty);
+    const land = dur * 0.78;
+    this.fx({ type: 'ring', delay: land, x: rp.x, y: rp.y + 24, r: 70, squash: 0.45, color, width: 4, alpha: 0.75, life: 0.5 });
+    this.fx({ type: 'burst', delay: land, x: rp.x, y: rp.y - 30, shapes: ['heart', 'star'], colors: [color, '#ffd6ec', '#ffffff'], count: 10, speed: [30, 90], size: [3, 7], life: 0.6 });
+    this.fx({ type: 'callout', delay: land, x: rp.x, y: this.head(u).y - 40, text: '分身♡', color, size: 20, life: 1.2, wobble: 0.04, pace: false });
+    const shimmering = origin?.cloneShimmer && (globalThis.performance?.now?.() ?? Date.now()) / 1000 - origin.cloneShimmer.at < 0.5;
+    if (!shimmering) {
+      if (origin) origin.cloneShimmer = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.7 };
+      this.emit('se', { id: 'cloneSplit', tx: u.tx, ty: u.ty, gain: 0.9 });
+    }
   }
 };

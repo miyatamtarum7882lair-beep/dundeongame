@@ -60,10 +60,16 @@ const near = (exp) => {
   await Promise.resolve();
   if (cl && exp.map.isVisible(cl.tx, cl.ty)) {
     assert.ok(fx.some((e) => e.type === 'callout' && e.text === '分身♡'), '分身の札');
-    assert.ok(se.includes('girlAppear'), '分身にも、登場の音');
+    // 2026-12-17：分身は、魔法陣と光の柱ではなく、本体から残像を引いて分かれ出る
+    assert.equal(cl.appearFx?.kind, 'split', '分身は、本体から分かれ出る');
+    assert.deepEqual(cl.appearFx.from, { x: u.tx, y: u.ty }, '本体の足もとから');
+    assert.ok(cl.appearFx.dur < 1.2, '分かれ出るのは、すばやく');
+    assert.ok(se.includes('cloneSplit'), '分身の音');
+    assert.ok(!fx.some((e) => e.type === 'glyph'), '分身に、魔法陣は出さない');
   }
 }
 assert.ok(SE_TABLE.girlAppear, '登場の音が、表にある');
+for (const id of ['cloneSplit', 'chainTug', 'whipLash']) assert.ok(SE_TABLE[id], `${id} が、表にある`);
 
 // 胸の技：左右のゆさゆさ
 {

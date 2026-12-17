@@ -70,14 +70,23 @@ for (let i = 1; i < flat.length; i++) assert.equal(flat[i].dy, flat[i - 1].dy + 
   let n = 0;
   for (const [id, def] of Object.entries(SKILL_DEFS)) {
     const name = DEFEAT_SKILLS[id]?.name ?? SKILL_STAGES[id]?.name ?? '';
-    const m = strikeFxOf(id, { name, def, nums: B.skills?.[id] ?? {} }).motion;
-    assert.ok(STRIKE_MOTIONS.includes(m), `${id}：${m}`);
+    const fxo = strikeFxOf(id, { name, def, nums: B.skills?.[id] ?? {} });
+    const m = fxo.motion;
+    assert.ok(STRIKE_MOTIONS.includes(m) || fxo.own === m, `${id}：${m}`);   // 技そのものの演出（2026-12-17）は、その型
     count[m] = (count[m] ?? 0) + 1;
     n++;
   }
   const top = Math.max(...Object.values(count));
   assert.ok(top / n <= 0.2, `いちばん多い型が ${(100 * top / n).toFixed(0)}%（${JSON.stringify(count)}）`);
-  for (const m of ['squish', 'sit', 'tread', 'milk', 'lick', 'bounce']) assert.ok(count[m] >= 10, `新しい型「${m}」を使う技が多い（${count[m]}）`);
+  for (const m of ['squish', 'sit', 'tread', 'lick', 'bounce']) assert.ok(count[m] >= 10, `新しい型「${m}」を使う技が多い（${count[m]}）`);
+  // 2026-12-17：搾る（milk）は、名前が「搾る・しごく」の技だけ。手の技を、名前で決まらないときに搾らせない
+  assert.ok(count.milk >= 3, `搾る型の技（${count.milk}）`);
+  assert.equal(strikeFxOf('zzzHand', { name: '触診', def: { attr: 'hand' } }).motion, 'caress', '名前で決まらない手の技は、なでる');
+  assert.equal(strikeFxOf('zzzHand2', { name: '握手会', def: { attr: 'hand' } }).motion, 'caress', '握手は、搾らない');
+  assert.equal(strikeFxOf('zzzHand3', { name: '手のしごき', def: { attr: 'hand' } }).motion, 'milk', 'しごくは、搾る');
+  assert.equal(strikeFxOf('peachMist').motion, 'whisper', '香りは、吐息のもや');
+  assert.equal(strikeFxOf('niShot').own, 'inject', '注射の技は、注射そのものが演出');
+  assert.equal(strikeFxOf('yfClone').own, 'clone', '分身の術は、分身の演出');
   // 拘束の重いリズムでも、新しい型
   assert.equal(bindStrikeMotion('zzz', { name: '胸の揺れ', def: { attr: 'bust' } }), 'squish', '揺れは、むにゅっ');
 }

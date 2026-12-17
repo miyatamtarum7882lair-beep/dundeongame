@@ -779,6 +779,9 @@ export const BATTLE = {
   //   その子の番ごとに 1 回、いまのゲージの rate（最低 minDrain）を吸う。turns 回で離れる。吸った 10 ごとに、その子の girlBoost ×(1 + boostPer)・濃さ +densityPer × 吸った量。
   //   吸われているのに同じマスにとどまったら、堕ち度（stayFall）
   finSuck: { chance: 0.22, cooldown: 9, minGauge: 20, turns: 3, rate: 0.25, minDrain: 10, boostPer: 0.03, densityPer: 0.25, stayFall: 0.15 },
+  // 触手（2026-12-17。battle/combatTentacle.js）：reach マス以内から chance で構え（1 人 cooldown ターンに 1 回）、次の番に吸いつく。turns 回吸う。
+  //   宝石：1 回 levels 段・ウェブ：次の絶頂で溶けこむノード +1（1 回の吸いつきで webMax・合わせて webCap まで）。どちらも濃さ +density。とどまると堕ち度 stayFall
+  tentacle: { chance: 0.24, cooldown: 8, reach: 3, turns: 3, levels: 1, webChance: 0.4, webMax: 2, webCap: 4, density: 8, stayFall: 0.3 },
   kick: { chance: 0.26, cooldown: 7, levels: 4, nodes: 1, stayFall: 0.4, staleTurns: 2,
     types: {
       up: { levels: 4, nodes: 1, density: 12, hits: 1 },     // 蹴り上げ：下から、甲で

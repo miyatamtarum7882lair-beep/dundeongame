@@ -2524,7 +2524,39 @@ export class DungeonView {
       const af = d.unit.appearFx;
       const ak = af ? (nowS - af.at) / af.dur : -1;
       if (af && ak >= 1) d.unit.appearFx = null;
-      if (ak >= 0 && ak < 1) {
+      if (ak >= 0 && ak < 1 && af.kind === 'split') {
+        // 2026-12-17：分身（battle/combatAppear.js）：本体の足もとから、残像を引きながら、となりのマスへすべり出て、ぽんっと着地する
+        const T1 = this.B.tile.size;
+        const fo = tileFeet(af.from.x, af.from.y, T1);
+        const q0 = persp.ground(fo.x - camX, fo.y - camY, liftAt(map, af.from.x, af.from.y, PCq));
+        const mv = Math.max(0, Math.min(1, (ak - 0.04) / 0.74));
+        const ease = (u) => 1 - (1 - u) ** 3;
+        const at = (u) => { const e2 = ease(u); return { x: q0.x + (q.x - q0.x) * e2, y: q0.y + (q.y - q0.y) * e2 - 16 * Math.sin(Math.PI * e2), s: q0.s + (q.s - q0.s) * e2 }; };
+        const solid = Math.max(0, Math.min(1, (ak - 0.55) / 0.35));
+        // 残像（うしろほど薄い）
+        for (let i = 3; i >= 1; i--) {
+          const u = Math.max(0, mv - 0.09 * i);
+          if (mv >= 1 && ak > 0.9) break;
+          const p2 = at(u);
+          g.save();
+          g.globalAlpha *= (0.26 - 0.06 * i) * (1 - solid) * nearFade;
+          g.globalCompositeOperation = 'lighter';
+          g.translate(p2.x, p2.y); g.scale(p2.s, p2.s); g.translate(-q.x, -q.y);
+          this.drawUnitBody(g, d, v, exp, time);
+          g.restore();
+        }
+        const p1 = at(mv);
+        g.save();
+        g.globalAlpha *= (0.45 + 0.55 * solid) * nearFade;
+        g.translate(p1.x, p1.y); g.scale(p1.s, p1.s); g.translate(-q.x, -q.y);
+        this.drawUnitBody(g, d, v, exp, time);
+        if (solid < 1) {   // 分かれたばかりは、本体の色の光をまとう
+          g.globalCompositeOperation = 'lighter';
+          g.globalAlpha = 0.35 * (1 - solid) * nearFade;
+          this.drawUnitBody(g, d, v, exp, time);
+        }
+        g.restore();
+      } else if (ak >= 0 && ak < 1) {
         const colM = Math.min(1, Math.max(0, (ak - 0.08) / 0.25)) * Math.min(1, (1 - ak) / 0.3);
         drawWarpColumn(g, q, af.color ?? '#ff9fd0', colM, time);
         const e = Math.max(0, Math.min(1, (ak - 0.38) / 0.4));
@@ -2566,6 +2598,21 @@ export class DungeonView {
         g.translate(-q.x, -q.y);
         this.drawUnitBody(g, d, v, exp, time);
         g.restore();
+        // 2026-12-17：分身の術（battle/combatSkillOwn.js）：本体の姿が、ゆらっと左右にぶれる（薄い姿が 2 つ、ずれては戻る）
+        const sh = d.unit.cloneShimmer;
+        const shk = sh ? (nowS - sh.at) / sh.dur : 1;
+        if (sh && shk >= 1) d.unit.cloneShimmer = null;
+        if (shk >= 0 && shk < 1) {
+          const amp = 14 * Math.sin(Math.PI * shk) * q.s;
+          for (const side of [-1, 1]) {
+            g.save();
+            g.globalAlpha *= 0.32 * Math.sin(Math.PI * shk) * nearFade;
+            g.globalCompositeOperation = 'lighter';
+            g.translate(q.x + side * amp * (0.7 + 0.3 * Math.sin(time * 9 + side)), q.y); g.scale(q.s, q.s); g.translate(-q.x, -q.y);
+            this.drawUnitBody(g, d, v, exp, time);
+            g.restore();
+          }
+        }
       }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）

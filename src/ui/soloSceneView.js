@@ -36,9 +36,10 @@ export function charmMotion(attr, t, k, kick = 0) {
       return { dx: 0, dy: -6 * k * p - 8 * kick, sx: s, sy: s, rot: 0 };
     }
     case 'hand': {
-      // しごいて、ぎゅっと握る
+      // なでて、きゅっと握る（2026-12-17：手は形を変えない。縦横は同じ倍率で、少し寄るだけ）
       const p = Math.sin(t * 5.5);
-      return { dx: 0, dy: 16 * k * p, sx: 1 + 0.02 * k - 0.04 * kick, sy: 1 + 0.02 * k + 0.05 * kick, rot: 0.01 * k * p };
+      const sc = 1 + 0.02 * k + 0.03 * kick;
+      return { dx: 0, dy: 16 * k * p, sx: sc, sy: sc, rot: 0.01 * k * p };
     }
     case 'hip': {
       // 擦り付けて、ずっしり押し潰す

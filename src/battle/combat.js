@@ -88,7 +88,9 @@ import { kneadMethods } from './combatKnead.js';   // もみほぐし（2026-12-
 import { kickMethods } from './combatKick.js';   // 金的（2026-12-15）
 import { finSuckMethods } from './combatFinSuck.js';   // 必殺ゲージに吸いつく（2026-12-16）
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
+import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
 import { appearMethods } from './combatAppear.js';   // 女の子が、いきなり現れた（2026-12-17）
+import { skillOwnMethods } from './combatSkillOwn.js';   // 技そのものの演出（注射・分身・札・鎖 など。2026-12-17）
 import { otamaMethods } from './combatOtama.js';   // おたま肥大魔法（2026-12-15）
 import { levelSuckMethods } from './combatLevelSuck.js';   // レベルを直接吸われる演出（2026-12-12）   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
 import { threatMethods } from './combatThreat.js';
@@ -648,6 +650,8 @@ mixin(Combat,
   eastMethods,
   otamaMethods,
   appearMethods,
+  skillOwnMethods,
+  tentacleMethods,
   levelSuckMethods,
   directionMethods,
   weaknessMethods,

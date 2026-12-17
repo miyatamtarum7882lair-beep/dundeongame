@@ -126,7 +126,7 @@ export class DensityGauge {
       // 2026-12-13：相手のチャームポイントが、管を搾る（ぴゅっぴゅが続くあいだ、出ている）
       // 2026-12-15：しっぽのある子は、しっぽで管の口を咥えて吸う（ui/statSqueezeFx.js の drawTailSuck）
       const same = this.part?.part === part && this.part?.tail === tail;
-      if (part) this.part = { part, tail, color: partColor ?? '#ff6fb8', t: same ? this.part.t : 0, left: PART_HOLD, tj: same ? this.part.tj : (part === 'tail' ? { tail, t: 0, sucks: [], drools: [], phase: 'squeeze' } : null) };
+      if (part) this.part = { part, tail, color: partColor ?? '#ff6fb8', t: same ? this.part.t : 0, left: PART_HOLD, tj: same ? this.part.tj : (part === 'tail' ? { tail, color: partColor ?? '#ff6fb8', t: 0, sucks: [], phase: 'squeeze' } : null) };
       else if (this.part) this.part.left = PART_HOLD;
       if (total != null && total <= 0.01) this.finalSpurt = true;   // 出しきった：最後は大きく
       return;

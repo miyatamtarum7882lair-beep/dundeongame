@@ -232,7 +232,12 @@ export const SE_TABLE = {
   otamaSwell: { synth: 'otamaSwell', gain: 0.9, spatial: false },
   otamaRub: { synth: 'otamaRub', gain: 0.8, spatial: false },
   // 東洋の町の子（2026-12-15）：札が破れる・注射・押し子・ネイルのカリカリ・指わっか
+  tentacleGupo: { synth: 'tentacleGupo', gain: 1.0, spatial: false, maxSame: 2 },   // 触手で吸う：ぐぽっ（2026-12-17）
+  tentacleOut: { synth: 'tentacleOut', gain: 0.9, spatial: false, maxSame: 1 },     // 触手が、魔法陣から出てくる
   girlAppear: { synth: 'girlAppear', gain: 1.0, spatial: true, maxSame: 2 },   // 女の子が、いきなり現れた（分身・召喚。2026-12-17）
+  cloneSplit: { synth: 'cloneSplit', gain: 0.95, spatial: true, maxSame: 2 },   // 分身の術：姿がぶれて、分かれていく（2026-12-17）
+  chainTug: { synth: 'chainTug', gain: 0.9, spatial: true, maxSame: 2 },       // 鎖・リードを、くいっと引く（2026-12-17）
+  whipLash: { synth: 'whipLash', gain: 0.9, spatial: true, maxSame: 2 },       // 鞭が、床で、ぴしっ（2026-12-17）
   sealTear: { synth: 'sealTear', gain: 0.9, spatial: false },
   needlePrick: { synth: 'needlePrick', gain: 0.9, spatial: false },
   plungerPush: { synth: 'plungerPush', gain: 0.85, spatial: false },

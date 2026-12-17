@@ -9,7 +9,7 @@ import { clamp } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { strikeFxOf } from '../data/strikeFx.js';
+import { strikeFxOf, ownFxOf, OWN_TIMING } from '../data/strikeFx.js';
 import { onomaForStrike } from '../data/onomatopoeia.js';
 // 押し当ての型（2026-12-15）：押し当て終わりに一時状態が付く（SOFT）・拍ごとに沈み込む（SINK）
 const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce', 'yusa']);
@@ -872,7 +872,10 @@ export const enemyMethods = {
     // 2026-12-15：遠隔耳舐め魔法をかけている子（詠唱中・なめている最中）の技では、チャームポイントの絵を出さない。
     //   なめながら数ターンごとに技を使うので、絵が出しっぱなしになっていた。耳舐めは、耳への線・ハート・キスマークで見せる（battle/girls/stage4/earLick.js）
     const earLicking = ['bmLick', 'bmLick2'].some((k) => this[k]?.owner === e.id);
-    if (strike && !earLicking) {
+    if (strike?.own) {
+      // 技そのものの演出（2026-12-17。battle/combatSkillOwn.js）：注射・分身・札 など。その技のしくみも、ここで（終わってからではなく、演出の山で）起こす
+      this.ownSkillCast?.(e, perf.payload, strike, stage.flashSec + stage.hits.startSec);
+    } else if (strike && !earLicking) {
       this.charmStrike(e, attr, { beats: stage.hits.count, gapSec: strike.gapSec, size: strike.size, firstBeat: stage.flashSec + stage.hits.startSec + this.B.charmStrike.beatLag, sound: false,
         times: strike.at.map((t) => t - strike.at[0]), bloom: strike.bloom, charge: strike.charge, power: strike.power ?? 1, press: strike.sink ?? 0, slam: strike.style === 'slam' ? strike.raise : 0, motion: strike.motion ?? 'pop' });
       this.girlHook?.('strikeStart', e, perf);   // その子のしくみ（時間稼ぎ・「このままでいいの？」）
@@ -1139,7 +1142,7 @@ export const enemyMethods = {
       // （2026-11-27：盗品の闇取引は削除。装備は盗まれない）   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
-      if (!pl.blocked && !this.defeated) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ
+      if (!pl.blocked && !this.defeated && !pl.castHit) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ（技そのものの演出の技は、演出の山で、もう起こした：castHit）
       if (!pl.blocked && !this.defeated && pl.def?.fx === 'breath') this.emit('breathPuff', { by: e });   // 甘い吐息が、顔へ（2026-12-15。ui/sensualFx.js）
       if (!pl.blocked && !this.defeated) this.refSkillHit?.(e, pl);   // おあずけの鍵・スイッチ・部位ごとに吸うもの（2026-12-12。combatRefTricks.js）
       else if (pl.blocked && !this.defeated) this.girlHook('skillMiss', e, pl);   // よけられても起きること（狐の分身 など。2026-12-02）
@@ -1628,11 +1631,11 @@ export const enemyMethods = {
     const heroBack = this.exp.hero.dir;
     flags.backstab = (e.tx - this.exp.hero.tx) * heroBack.dx + (e.ty - this.exp.hero.ty) * heroBack.dy < 0;
     const showCharm = this.skillShowsCharm?.(skillId) ?? true;   // 技の種類（2026-12-01。data/skillKinds.js）：結界の技は、チャームポイントの絵を出さない
-    if (flags.backstab && !blocked && showCharm && this.backAttackFx(e, skillId, attr)) crit = true;
+    if (flags.backstab && !blocked && showCharm && !ownFxOf(skillId) && this.backAttackFx(e, skillId, attr)) crit = true;
     if (ctx?.lure && !crit) crit = this.requestFlashback('strong', e, attr, `lure:${skillId}:${fbN}`);   // 自分から食らいに行った
     flags.critical = Boolean(crit && !blocked);
     // 必殺技が当たった：その子のチャームポイントで、直接責められる（わからせぱふぱふ：胸で、ぽよんぽよん）。台本は下で作り直す
-    const strike = !blocked && showCharm && def.category === 'special' && attr && attr !== 'all' && !this.bound ? this.strikePlan(skillId, Boolean(crit), e) : null;
+    const strike = !blocked && (showCharm || ownFxOf(skillId)) && def.category === 'special' && attr && attr !== 'all' && !this.bound ? this.strikePlan(skillId, Boolean(crit), e) : null;
 
     let mpMul = 1;
     if (nums.mpRate || nums.expRate) {
@@ -1695,7 +1698,7 @@ export const enemyMethods = {
     this.director.start({
       stage,
       payload: {
-        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike, noCharm: !showCharm,
+        e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike, noCharm: !showCharm || Boolean(strike?.own),
         webMul: this.webDrainMul?.(e, skillId) ?? 1,   // 我慢の分だけ、なだらかにする（2026-12-03）
         choiceDrainMul: ctx?.choiceDrainMul ?? 1,
         lureStyle: ctx?.finisher ?? null,
@@ -1712,6 +1715,13 @@ export const enemyMethods = {
   //   2026-11-28：演出の型（motion）とパルスの型（pattern）は、技ごと（data/strikeFx.js）。その子のしくみが拍を決めた技は、そのリズムのまま
   strikePlan(skillId, crit = false, e = null) {
     const CS = this.B.charmStrike;
+    // 技そのものの演出（2026-12-17。注射・分身・札・小さくする魔法 など）：チャームポイントの絵は出さず、拍はその演出の山に合わせる
+    const ownFx = ownFxOf(skillId);
+    if (ownFx) {
+      const O = OWN_TIMING[ownFx];
+      return { own: ownFx, motion: ownFx, beats: O.at.length, gapSec: O.at.length > 1 ? O.at[1] - O.at[0] : 0, size: CS.skillSize, power: this.strikePower(skillId),
+        lead: O.lead + (crit ? CS.critDelay : 0), at: O.at.slice(), bloom: [], status: null, cast: O.cast, tailSec: O.tailSec, pattern: 'own' };
+    }
     const own = CS.bySkill[skillId] ?? {};
     const power = Math.min(4, this.strikePower(skillId) + (e && this.ultKai(e, skillId) ? 1 : 0));   // 必殺技・改：演出が一段派手
     const sizeMul = CS.powerSize?.[power] ?? 1;

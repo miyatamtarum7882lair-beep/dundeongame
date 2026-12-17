@@ -19,7 +19,6 @@ import { isEvolved } from './skillEvolution.js';
 import { formationFor } from '../data/bindFormations.js';
 import { bindSideOf } from '../ui/boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { SUMMON_TABLE } from '../data/summonGirls.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
@@ -29,6 +28,7 @@ import { heroEscapeInvulnTurns } from './heroUps.js';
 import { reachOk } from '../dungeon/levels.js';
 
 import { expScale } from './damage.js';
+import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
     if (this.solo) return;
@@ -218,7 +218,7 @@ export const bindMethods = {
       unit = [...binders].sort((a, b) => rank[bindSideOf(a.tx - hero.tx, a.ty - hero.ty, hero.dir)] - rank[bindSideOf(b.tx - hero.tx, b.ty - hero.ty, hero.dir)])[0];
     } else unit = this.solo?.units?.[0] ?? null;
     if (!unit) return null;
-    const tail = SUMMON_TABLE[unit.speciesId]?.tail ?? null;
+    const tail = tentacleOf(unit.speciesId);
     const part = charmAttrsOf(unit.speciesId)?.[0] ?? this.attrOf?.(unit.speciesId) ?? 'bust';
     return { unit, part: ATTRS[part] && part !== 'all' ? part : 'bust', tail, binders: binders.length };
   },

@@ -87,11 +87,12 @@ export function spawnClone(c, e, cap = maxClones(c)) {
   const u = c.exp.spawnEnemy(ID, spot.x, spot.y, e.level);   // spawnEnemy が分身にする（HP の割合は一度だけ）
   if (!u) return null;
   makeClone(c.B, u, null, { field: !bossOf(c) });
+  u.cloneFrom = { x: e.tx, y: e.ty };   // 2026-12-17：分身は、本体から分かれ出る（battle/combatAppear.js）
   if (flag(c, 'cloneHp')) { u.maxHp = Math.round(u.maxHp * 1.5); u.hp = u.maxHp; }
   const from = c.body(e);
   c.fx({ type: 'flow', from, to: c.body(u), shapes: ['heart', 'star', 'lips'], colors: ['#ffd36b', '#ffb3c8', '#ffffff'], count: 14, size: [4, 8], life: 0.5, glow: true });
-  c.fx({ type: 'callout', delay: 0.3, x: c.body(u).x, y: c.head(u).y - 30, text: '分身', color: '#ffd36b', size: 18, life: 1.4 });
-  c.emit('se', { id: 'idolSparkle', tx: u.tx, ty: u.ty, gain: 0.8 });
+  // 「分身♡」の札は、分かれ出て着地したとき（battle/combatAppear.js の cloneSplitFx）
+  c.emit('se', { id: 'idolSparkle', tx: u.tx, ty: u.ty, gain: 0.8, delay: 0.72 });   // 着地で、きらっ
   c.exp.refresh?.();
   return u;
 }

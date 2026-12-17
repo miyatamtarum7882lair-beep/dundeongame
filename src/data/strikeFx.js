@@ -111,13 +111,95 @@ export const SKILL_FX = {
   psBless: { motion: 'sway', pulse: 'wave' }, psPray: { motion: 'whisper', pulse: 'linger' }, psConfess: { motion: 'hypno', pulse: 'heartbeat' }, psBig: { motion: 'smother', pulse: 'build', status: { id: 'gazeLocked', turns: 2 } }
 };
 
+// 2026-12-17：技の名前と型が合っていなかったものを、名前に合わせて直す（触診が「搾る」・香りが「座る」・鈴が「むにゅっ」など）
+Object.assign(SKILL_FX, {
+  // 手：にぎにぎ・搾るのは、名前がそうなっている技だけ。手をつなぐ・誘う・教わるは、なでる
+  nekoPounce: { motion: 'pop', pulse: 'double' }, nekoUltCenter: { motion: 'caress', pulse: 'build' },
+  allyTeaAsk: { motion: 'caress', pulse: 'trickle' }, allySparAsk: { motion: 'caress', pulse: 'trickle' }, allyLoveAsk: { motion: 'caress', pulse: 'heartbeat' }, allyDateAsk: { motion: 'caress', pulse: 'heartbeat' },
+  trnStudy: { motion: 'caress', pulse: 'trickle' }, trnAsk: { motion: 'caress', pulse: 'heartbeat' }, trnSig: { motion: 'caress', pulse: 'wave' },
+  idolAsk: { motion: 'caress', pulse: 'heartbeat' }, idolSig: { motion: 'caress', pulse: 'double' }, idolUltLive: { motion: 'caress', pulse: 'build' },
+  casWager: { motion: 'caress', pulse: 'double' }, pldStay: { motion: 'caress', pulse: 'linger' }, pldAsk: { motion: 'caress', pulse: 'heartbeat' }, pldSig: { motion: 'caress', pulse: 'heartbeat' },
+  hmCall: { motion: 'pop', pulse: 'double' }, gsSpread: { motion: 'pop', pulse: 'trickle' }, vhAsk: { motion: 'caress', pulse: 'heartbeat' },
+  thSig: { motion: 'caress', pulse: 'trickle' }, mwFur: { motion: 'caress', pulse: 'trickle' }, gsAsk: { motion: 'caress', pulse: 'trickle' },
+  // 香り・匂い：ささやき（吐息のもや）。誘う・構える・追いかけてきて：揺れ
+  peachMist: { motion: 'whisper', pulse: 'wave' }, peachTempest: { motion: 'sway', pulse: 'trickle' }, peachBeg: { motion: 'sway', pulse: 'heartbeat' },
+  sbAsk: { motion: 'whisper', pulse: 'linger' }, hoStance: { motion: 'sway', pulse: 'double' }, hthLure: { motion: 'sway', pulse: 'heartbeat' }, hthAsk: { motion: 'sway', pulse: 'double' },
+  yfAlt: { motion: 'sway', pulse: 'wave' }, yfLook: { motion: 'sway', pulse: 'heartbeat' },
+  // 鈴・羽・花びら・ヴェール：揺れ
+  dancerBell: { motion: 'sway', pulse: 'double' }, bgCall: { motion: 'sway', pulse: 'double' }, bgSig: { motion: 'sway', pulse: 'double' }, bgAlt: { motion: 'sway', pulse: 'wave' },
+  faAlt: { motion: 'sway', pulse: 'wave' }, rbPetal: { motion: 'sway', pulse: 'wave' }, pfPetal: { motion: 'sway', pulse: 'wave' }, pfGarden: { motion: 'sway', pulse: 'wave' }, vdVeil: { motion: 'sway', pulse: 'double' },
+  gePose: { motion: 'sway', pulse: 'heartbeat' }, tbAsk: { motion: 'sway', pulse: 'heartbeat' }, smAsk: { motion: 'sway', pulse: 'heartbeat' }, smSig: { motion: 'sway', pulse: 'wave' },
+  // 光・魔法・失敗魔法・狐火：溜めて、むわっ
+  ofSig: { motion: 'charge', pulse: 'double' }, wsPure: { motion: 'charge', pulse: 'linger' }, faHalo: { motion: 'charge', pulse: 'heartbeat' }, dpSig: { motion: 'charge', pulse: 'double' },
+  dpUlt: { motion: 'charge', pulse: 'build' }, dpCenter: { motion: 'charge', pulse: 'longCharge' }, lxReboot: { motion: 'charge', pulse: 'double' }, dpOops: { motion: 'pop', pulse: 'double' },
+  ofTrick: { motion: 'pop', pulse: 'double' }, geSig: { motion: 'pop', pulse: 'trickle' },
+  // ことば（読み上げ・宣言・言いつけ・反省文・採点・授業）：ささやき
+  maidReport: { motion: 'whisper', pulse: 'heartbeat' }, maidDeclare: { motion: 'whisper', pulse: 'heartbeat' }, hmOrder: { motion: 'whisper', pulse: 'heartbeat' }, hmAsk: { motion: 'whisper', pulse: 'linger' },
+  saScore: { motion: 'whisper', pulse: 'double' }, prAlt: { motion: 'whisper', pulse: 'linger' }, prAsk: { motion: 'whisper', pulse: 'heartbeat' }, prSig: { motion: 'whisper', pulse: 'double' }, swClass: { motion: 'whisper', pulse: 'wave' },
+  // そのほか
+  thiefShadow: { motion: 'press', pulse: 'heavy2' }, byBlock: { motion: 'press', pulse: 'double' }, roUmbrella: { motion: 'press', pulse: 'heartbeat' }, psSig: { motion: 'press', pulse: 'linger' },
+  gbSnap: { motion: 'bounce', pulse: 'double' }, lxUlt: { motion: 'smother', pulse: 'linger' }, pmAsk: { motion: 'kiss', pulse: 'trickle' },
+  wmSplash: { motion: 'kiss', pulse: 'trickle' }, wmSig: { motion: 'kiss', pulse: 'trickle' }, tfAlt: { motion: 'lick', pulse: 'trickle' }
+});
+
+/**
+ * 技そのものの演出（2026-12-17）：チャームポイントの絵を出さず、その技の道具・魔法で見せる技。
+ *   前は「チャームポイントの演出 → 終わってから注射・分身」だった。いまは、当たった瞬間から、その演出が技そのもの。
+ *   拍（吸う回数）も、その演出の山（押し子・ひっかき・分身の着地・鎖を引く）に合わせる（battle/combatSkillOwn.js）
+ *     inject     注射：ウェブの玉に、注射器がぷすっと刺さって、押し子で薬を送りこむ
+ *     injectFall 堕ちるおくすり：堕ち度のハートに注射
+ *     clone      分身：本体の姿がぶれて、残像を引きながら、となりのマスへ分かれていく
+ *     seal       札：「禁」の札が飛んできて、管の先に、ぺたっ
+ *     peel       札はがし：札が、びりっと破れる
+ *     shrink     小さくする魔法：杖の先から星の流れ → 足もとに魔法陣 → しゅるる
+ *     scratch    先っぽカリカリ：ネイルで、管の先を 3 回
+ *     ring       指わっか：指の輪が、管をゆっくり上下する
+ *     tether     首輪・リード・鎖・操り糸：その子の手から主人公へ、桃色の鎖がのびて、拍ごとにくいっと引く
+ *     whip       鞭：しなる鞭が、主人公のそばの床を打つ（当てない）
+ *     camera     写真：カメラを構えて、ぱしゃっ（画面は光らせない。白いふちと、写真の札）
+ */
+export const SKILL_OWN = {
+  niShot: 'inject', niBig: 'inject', niFall: 'injectFall',
+  yfClone: 'clone', bfClone: 'clone', ofClone: 'clone', himeSplit: 'clone', pfSig: 'clone',
+  snSeal: 'seal', snBell: 'seal', snPeel: 'peel',
+  pmShrink: 'shrink', mmShrink: 'shrink', shrShrink: 'shrink',
+  gbScratch: 'scratch',
+  fpSig: 'ring', fpAlt: 'ring', fpBig: 'ring',
+  geChain: 'tether', lxString: 'tether', ckSig: 'tether', mwAlt: 'tether', geAlt: 'tether', ckAsk: 'tether',
+  qsWhip: 'whip',
+  mwFlash: 'camera'
+};
+/**
+ * 技そのものの演出の、拍の時刻。lead：始まってから 1 拍目まで（秒）・at：1 拍目からの拍・cast：1 拍目の何秒前に、その技のしくみを起こすか
+ *   （注射の針が刺さるのは、起こしてから 0.6 秒・カリカリの 1 回目は 0.15 秒 など、それぞれの演出の山に合わせる）
+ */
+export const OWN_TIMING = {
+  inject: { lead: 0.75, at: [0, 0.45, 0.9], cast: 0.6, tailSec: 0.9 },
+  injectFall: { lead: 0.75, at: [0, 0.5], cast: 0.6, tailSec: 0.9 },
+  clone: { lead: 0.95, at: [0, 0.3], cast: 0.8, tailSec: 0.6 },
+  seal: { lead: 0.7, at: [0, 0.45], cast: 0.05, tailSec: 0.6 },
+  peel: { lead: 0.5, at: [0, 0.3], cast: 0.05, tailSec: 0.6 },
+  shrink: { lead: 0.9, at: [0, 0.45, 0.9], cast: 0.1, tailSec: 0.7 },
+  scratch: { lead: 0.35, at: [0, 0.42, 0.84], cast: 0.15, tailSec: 0.6 },
+  ring: { lead: 0.5, at: [0, 0.5, 1.0], cast: 0.1, tailSec: 0.6 },
+  tether: { lead: 0.6, at: [0, 0.5, 1.0], cast: 0, tailSec: 0.6 },
+  whip: { lead: 0.55, at: [0, 0.55], cast: 0, tailSec: 0.6 },
+  camera: { lead: 0.6, at: [0], cast: 0, tailSec: 0.8 }
+};
+/** その技が、技そのものの演出を持っていれば、その型 */
+export function ownFxOf(skillId) {
+  return SKILL_OWN[skillId] ?? null;
+}
+
 // [名前の正規表現, 型, その型にする部位（無ければ、どの部位でも）]
 const RULES = [
   [/催眠|ペンダント|暗示|まどろみ|魔法陣/, 'hypno'],
   [/吸い付|吸いつ|バキューム|吸引|吸い上げ|吸い出|吸精|ちゅうう|啜/, 'suck'],   // 2026-12-02：吸い付き
   [/舐め|舌|ぺろ|れろ|ねっとり/, 'lick'],   // 2026-12-15：れろぉ
   [/挟|サンド|谷間|太もも|ふともも|ぱふぱふ|閉じ込|はさ/, 'sandwich'],   // 2026-12-02：挟み込み
-  [/搾|しぼり|絞り|しごき|にぎにぎ|握/, 'milk'],   // 2026-12-15：搾る
+  [/香り|匂い|嗅/, 'whisper'],   // 2026-12-17：香りは、吐息のもやで（座る・揺れより先に）
+  [/搾|しぼり|絞り|しごき|にぎにぎ/, 'milk'],   // 2026-12-15：搾る（2026-12-17：握手・恋人つなぎは搾らない。「握」を外した）
+  [/握手|つなぎ|つなぐ|つない/, 'caress'],
   [/座り|敷き|お尻の下|座布団|椅子|特等席|おすわり|ひざの上|満席|お席|玉座|のしかか|尻圧|重み/, 'sit', ['hip', 'thigh', 'all', 'bust']],   // 2026-12-15：ずっしり座る
   [/ふみふみ|踏み|足裏|足置き|かかと|つま先|足払い/, 'tread', ['foot', 'thigh']],   // 2026-12-15：ふみふみ
   [/むにゅ|むぎゅ|ぽふ|ぷりっ|押しつけ|押し付け|埋め|むちむち/, 'squish'],
@@ -137,7 +219,7 @@ const ATTR_POOL = {
   bust: ['squish', 'bounce', 'yusa', 'press', 'squish', 'bounce', 'yusa'],   // 2026-12-17：左右のゆさゆさ（yusa）も
   hip: ['sit', 'squish', 'smother'],
   foot: ['tread', 'press'],
-  hand: ['milk', 'caress'],
+  hand: ['caress'],   // 2026-12-17：名前で決まらない手の技は、なでる（搾るのは、名前が「搾る・しごく」の技だけ）
   mouth: ['kiss', 'lick', 'kiss'],
   thigh: ['sandwich']
 };
@@ -164,6 +246,8 @@ function ruleMotion(skillId, name, attr) {
  * @returns {{ motion: string, pulse: string|null, status?: object }}
  */
 export function strikeFxOf(skillId, { name = '', def = {}, nums = {} } = {}) {
+  const ownFx = ownFxOf(skillId);
+  if (ownFx) return { motion: ownFx, pulse: null, own: ownFx };   // 技そのものの演出（チャームポイントの絵は出さない）
   const own = SKILL_FX[skillId];
   if (own) return { pulse: null, ...own };
   const motion = ruleMotion(skillId, name, def.attr) ?? 'pop';
