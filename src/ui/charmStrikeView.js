@@ -58,7 +58,7 @@ function glint(g, x, y, r, alpha, color) {
 const CONTACT = { press: 1, smother: 1, grind: 1, sandwich: 1, suck: 1, slam: 1, pop: 0.75, kiss: 0.7, charge: 0.6, caress: 0.55, sway: 0.5, whisper: 0.25, hypno: 0.25,
   squish: 1, sit: 1, tread: 1, milk: 0.7, lick: 0.8, bounce: 0.85 };
 // やわらかさ（2026-12-15。ui/softBody.js）：押し当てたときの潰れの強さ（型ごと）。むにゅっ・座る・踏む は、とくに平たく
-const SQUASH = { bounce: 1.1, squish: 1.35, sit: 1.25, tread: 1.05, sandwich: 0.5, suck: 0.5, smother: 0.9, press: 0.85, grind: 0.8, slam: 0.9, milk: 0.5, lick: 0.55 };
+const SQUASH = { bounce: 1.1, squish: 1.35, sit: 1.25, tread: 1.05, sandwich: 0.5, suck: 0.5, smother: 0.9, press: 0.85, grind: 0.8, slam: 0.9, milk: 0.5, lick: 0.55, yusa: 0.6 };
 const PAD = 0.14;   // やわらかい絵の、まわりの余白（絵の幅に対して。横へあふれても切れないように）
 // 吸われる流れ（2026-12-15）：我慢は水色・経験値は紫から、相手の色へ
 const SIPHON = { mp: ['#9fdcff', '#e8f7ff'], exp: ['#c38bff', '#f1dcff'] };
@@ -277,6 +277,19 @@ export class CharmStrikeView {
         const u = this.beatU(a);
         return { dx: 0, dy: -w * 0.1 * Math.sin(Math.PI * u), rot: 0.02 * Math.sin(Math.PI * 2 * u), scale: 1 + 0.03 * kick };
       }
+      // 2026-12-17：ゆさゆさ：拍のたびに、左右へ交互に大きく振れて、たぷんと揺れ返す（ふだんも、ゆっくり左右に揺れている）。
+      //   やわらかい絵（softFrame）は、根もとから遠い所ほど遅れてついてくるので、横にたぷたぷと波打つ
+      case 'yusa': {
+        let v = 0.32 * Math.sin(t * 4.2);
+        a.beatAt.forEach((b, i) => {
+          const d = t - b;
+          if (d < -0.18 || d > 2) return;
+          const dir = i % 2 ? -1 : 1;
+          v += d < 0 ? -dir * 0.45 * Math.sin(Math.PI * 0.5 * (d + 0.18) / 0.18) : dir * Math.exp(-d * 2.6) * Math.cos(2 * Math.PI * 2.1 * d);
+        });
+        v = Math.max(-1.3, Math.min(1.3, v));
+        return { dx: w * 0.1 * v, dy: -Math.abs(v) * w * 0.018, rot: 0.06 * v, scale: 1 + 0.03 * kick };
+      }
       // ずっしり座る：上からゆっくり下りてきて（slamLift）、だんだん大きく迫る
       case 'sit':
         return { dx: 0, dy: 0, rot: 0, scale: 1 + 0.12 * prog };
@@ -376,6 +389,7 @@ export class CharmStrikeView {
     if (a.motion === 'tread') fv = 0.85 - 0.65 * this.beatU(a);   // かかと → つま先
     if (a.motion === 'squish') amp *= 1.25;
     if (a.motion === 'bounce') { amp *= 1.5; hz *= 1.15; }
+    if (a.motion === 'yusa') { amp *= 1.2; hz *= 0.9; }   // 2026-12-17：ゆさゆさ：横の揺れに、縦のぷるんも少し
     const squash = ck * (SQUASH[a.motion] ?? 0.7);
     const beats = a.beatAt;
     const jig = (v) => amp * jiggleAt(a.t - Math.abs(v - fv) * 0.14, beats, hz, decay);
@@ -889,6 +903,16 @@ export class CharmStrikeView {
           const row = k < 2 ? 0 : 1;
           g.fillStyle = row ? '#ffffff' : a.color;
           g.fillText('♥', cx + side * s * (0.28 + 0.32 * Math.sqrt(v)), cy + s * (0.02 + 0.1 * row) + 18 * v * v);
+        }
+      } else if (a.motion === 'yusa' && d < 0.9) {
+        // 2026-12-17：ゆさゆさ：振れた向きへ、ハートが横へ振り飛ばされる
+        const v = d / 0.9;
+        const dir = a.beatAt.indexOf(b) % 2 ? -1 : 1;
+        g.globalAlpha = alpha * (1 - v) * 0.85;
+        g.font = `bold ${Math.round(16 + 9 * (1 - v))}px sans-serif`;
+        for (let k = 0; k < 3; k++) {
+          g.fillStyle = k === 1 ? '#ffffff' : a.color;
+          g.fillText('♥', cx + dir * s * (0.3 + 0.5 * Math.sqrt(v) + 0.06 * k), cy - s * (0.12 - 0.1 * k) + 26 * v * v);
         }
       } else if (a.motion === 'bounce' && d < 0.8) {
         // ぽよん：弾んだ所から、ハートが上へはねる

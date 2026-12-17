@@ -15,7 +15,9 @@ const SENSE_LINES = [
   'ふふ、わかるよ？ ……もう限界でしょ♡',
   'ストップ♡ ……ここからは、みんなで一気に搾ってあげる',
   'まだ出しちゃだめ♡ ……せーので、ね？',
-  'あと少しだったのにね♡ ……でも、ここからが本番'
+  'あと少しだったのにね♡ ……でも、ここからが本番',
+  '止まったら、もっと欲しくなっちゃうでしょ？',
+  'ぎりぎりのとこで、待っててね。みんなの準備ができるまで'
 ];
 // 搾り取る一撃
 const STRIKE_LINES = [
@@ -23,7 +25,9 @@ const STRIKE_LINES = [
   '最後の一滴まで、ちょうだい♡',
   'ちまちま吸うより、一気に搾り取った方が早いもんね♡',
   'よしよし、がんばれがんばれ♡ ……ぜんぶ出して？',
-  'ほら、イっちゃえ♡'
+  'ほら、イっちゃえ♡',
+  '我慢してたぶん、ぜんぶまとめて、ね',
+  'せーのっ……もう、止めなくていいよ'
 ];
 // 絶頂の最中に、さらに
 const DURING_LINES = [
@@ -31,7 +35,9 @@ const DURING_LINES = [
   'まだ出るでしょ？ ほら、もっと♡',
   '止まらないね♡ びゅー♡ びゅー♡',
   'こんなにいっぱい……♡ もっと吸わせて？',
-  '今のうちに、ぜんぶもらっちゃお♡'
+  '今のうちに、ぜんぶもらっちゃお♡',
+  '果ててる顔、みんなでよく見ておこうね',
+  'びくびくしてるうちに、もう一回しぼってあげる'
 ];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -46,7 +52,7 @@ export const squeezeMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: '（吸われるのが……止まった……？）', color: '#ffd6ec', size: 20, life: Q.senseSec + 0.2 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 96, text: 'あれ、止まった……って、ほっとした？♡', color: '#ffd6ec', size: 20, life: Q.senseSec + 0.2 });
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.18, mode: 'edge', life: Q.senseSec + 0.4, inSec: 0.3 });
     bound.binders.forEach((b, i) => {
       const u = b.unit;

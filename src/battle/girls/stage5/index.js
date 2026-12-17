@@ -841,7 +841,7 @@ export const bullyKit = {
     if (!list.includes(name) && list.length < (cfg(this, BY).nickMax ?? 6)) list.push(name);
     this.setMeter(`${BY}.nick`, list.length);
     const b = alive(this, BY)[0];
-    this.later(0.8, () => { if (this.exp.units.includes(b)) this.speak(b, `あだ名、決めた♡ ……「${name}」`); });
+    this.later(0.8, () => { if (this.exp.units.includes(b)) this.speak(b, pick([`あだ名、決めた♡ ……「${name}」`, `今日から、あんたは「${name}」ね♡`, `「${name}」。……ぴったりじゃん♡`])); });
   },
   /** ほかの子に放された瞬間：「おかえり♡」 */
   turnEnd() {
@@ -851,12 +851,12 @@ export const bullyKit = {
     if (!was || this.bound) return;
     const b = alive(this, BY).find((u) => distTo(this, u) <= 4);
     if (!b) return;
-    this.speak(b, 'おかえり♡ ……ほかの子に吸われて、すっきりした？');
+    this.speak(b, pick(['おかえり♡ ……ほかの子に吸われて、すっきりした？', 'おかえり～♡ ……ほかの子の前でも、すぐ出ちゃったんだ？', 'あ、戻ってきた♡ ……で、何回出したの？ 数えといてあげる']));
     this.gimmickDrain(b, 0.04, 'hand', 'おかえり', { noFinish: true, quiet: true });
   },
   skillHit(e, pl) {
     if (pl.skillId === 'byBlock' || pl.skillId === 'bySig') { this.placeBarrier?.(e, { shape: 'line', hp: 2, turns: 4, label: '通せんぼ' }); say(this, e, 'block'); }
-    if (pl.skillId === 'byNick' && nicksOf(this).length) this.speak(e, `ねえ、${pick(nicksOf(this))}♡`);
+    if (pl.skillId === 'byNick' && nicksOf(this).length) this.speak(e, pick([`ねえ、${pick(nicksOf(this))}♡`, `おーい、${pick(nicksOf(this))}♡ ……返事は？`, `${pick(nicksOf(this))}、今日もざこだね♡`]));
     if (pl.skillId === 'byBig') { this.placeBarrier?.(e, { shape: 'cage', r: 1, hp: 3, turns: 4, label: '二人きり' }); this.gainWeakness?.('bust', 1, { delay: 0.6 }); }
   },
   drainMul() { return 1 + (cfg(this, BY).nickDrain ?? 0.08) * nicksOf(this).length; },

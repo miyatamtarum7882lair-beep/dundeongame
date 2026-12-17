@@ -6,7 +6,7 @@
 //   数値は balance.js の girls.pinkBreathImp（data/stage1Girls.js）、台詞は data/dialogue/pinkBreathImp.js の sys
 import { IMP_DIALOGUE } from '../../data/dialogue/pinkBreathImp.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { nearestOf, sayLater } from './common.js';
+import { nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'pinkBreathImp';
 const SYS = IMP_DIALOGUE.sys;
@@ -126,7 +126,7 @@ export const impKit = {
   },
 
   damaged(e) {
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

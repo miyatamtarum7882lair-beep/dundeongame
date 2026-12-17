@@ -6,7 +6,7 @@
 //   数値は balance.js の girls.sweetOnee、台詞は data/dialogue/sweetOnee.js の sys
 import { SWEET_DIALOGUE } from '../../data/dialogue/sweetOnee.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { addMeter, crossed, nearestOf, sayLater } from './common.js';
+import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'sweetOnee';
 const K_RELIEF = 'sweetOnee.relief';
@@ -124,7 +124,7 @@ export const sweetKit = {
 
   damaged(e) {
     addRelief(this, -cfg(this).relief.hitDown, e);
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

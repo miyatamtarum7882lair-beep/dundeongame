@@ -26,15 +26,15 @@ const DIVE_HIT = {
   mouth: { text: 'ちゅうっ……降ってきて、そのまま唇を奪われた', se: 'deepDrainKiss' },
   hand: { text: 'ぎゅうっ……降ってきて、抱きすくめられた', se: 'pamperPat' }
 };
-const DIVE_READY = ['「上から、いくよ♡」', '「受け止めてね？」', '「そこ、動かないで♡」', '「見下ろすの、飽きちゃった♡」'];
-const DIVE_LINES = ['ふふ、上から見てたよ♡ ……ずっと', 'つかまえた♡ ……下にいる子は、こうなるの', '見上げてる顔、かわいかったよ？'];
+const DIVE_READY = ['「上から、いくよ♡」', '「受け止めてね？」', '「そこ、動かないで♡」', '「見下ろすの、飽きちゃった♡」', '「今、そっちに行くね♡」', '「上、見てなかったでしょ？」'];
+const DIVE_LINES = ['ふふ、上から見てたよ♡ ……ずっと', 'つかまえた♡ ……下でぼーっとしてるから、こうなるの', '見上げてる顔、かわいかったよ？', 'ほら、どいてあげない♡ このまま、ぎゅうって', '逃げ道、ちゃんとあったのにね？'];
 const RING_LINES = {
-  close: ['あと少しで、輪になるね♡', 'みんな、すきまを埋めて♡', 'ほら、逃げ道……なくなっちゃう'],
-  closed: ['はい、輪の完成♡ ……もう、どこにも行けないよ', 'まんなかの子は、みんなのもの♡', 'ぐるっと、囲んじゃった♡'],
-  finale: ['せーの♡', 'みんなで、いっしょに……♡', 'ほら、輪の中で、とけちゃえ♡']
+  close: ['あと少しで、輪になるね♡', 'みんな、すきまを埋めて♡', 'ほら、逃げ道……なくなっちゃう', 'あとひとり来たら、おしまいだね', '今なら、まだ抜けられるかもよ？'],
+  closed: ['はい、輪の完成♡ ……もう、どこにも行けないよ', 'まんなかの子は、みんなのもの♡', 'ぐるっと、囲んじゃった♡', 'どっちを向いても、女の子だね？', '誰かひとり倒さないと、ずっとこのままだよ？'],
+  finale: ['せーの♡', 'みんなで、いっしょに……♡', 'ほら、輪の中で、とけちゃえ♡', 'みんなに見られながら、だよ？', 'いっせいに、ぎゅーっ♡']
 };
-const SOS_LINES = ['……たすけて……！', 'だれか……お願い……！', '吸われて……もう……', 'そこの君……頼む……！'];
-const SOS_SPRING = ['うそでした♡ ……やさしいんだね、来てくれるなんて', 'ひっかかった♡ 冒険者なんて、いないよ？', '助けに来たの？ ……じゃあ、代わりに吸われてね♡'];
+const SOS_LINES = ['……たすけて……！', 'だれか……お願い……！', '吸われて……もう……', 'そこの君……頼む……！', '……誰か、いるの……？ 返事して……', 'レベルが……止まらない……っ'];
+const SOS_SPRING = ['うそでした♡ ……やさしいんだね、来てくれるなんて', 'ひっかかった♡ 冒険者なんて、いないよ？', '助けに来たの？ ……じゃあ、代わりに吸われてね♡', '演技、上手だったでしょ？', '人助けなんて、するから……ふふ、もう遅いよ', '囲まれちゃったね。いい人ほど、捕まえやすいの'];
 
 export const lossEventMethods = {
   // ================= 高台から飛び降りる =================
@@ -107,7 +107,7 @@ export const lossEventMethods = {
     this.emit('se', { id: 'bindHeavy', delay: 0.3, tx: e.tx, ty: e.ty, gain: 0.9 });
     if (!hit) {
       this.fx({ type: 'callout', delay: 0.35, x: this.body(e).x, y: this.head(e).y - 40, text: 'すとん……外れた。でも、降りてきた', color: th.main, size: 17, life: 1.4, rise: 8 });
-      this.later(0.5, () => { if (ex.units.includes(e)) this.speak(e, pick(['あれ、よけられちゃった♡ ……でも、もう下にいるよ？', 'ふふ、逃げ足だけは速いね♡'])); });
+      this.later(0.5, () => { if (ex.units.includes(e)) this.speak(e, pick(['あれ、よけられちゃった♡ ……でも、もう下にいるよ？', 'ふふ、逃げ足だけは速いね♡', '外れちゃった。……次は、走って追いかけるね', 'よけても、もう同じ高さだよ？', 'ちゃんと印、見てたんだ。えらいえらい'])); });
       this.emit('log', 'girlNote', { text: `${e.name}が高い所から飛び降りてきた（よけた。もう同じ高さにいる）` });
       ex.refresh?.();
       this.actedThisTurn = true;
@@ -418,7 +418,7 @@ export const lossEventMethods = {
     if (bind && chebyshev(planter.tx, planter.ty, hero.tx, hero.ty) <= 1) this.armBind(planter, bind);
     this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 1), planter, null);
     this.later(0.4, () => { if (!this.defeated) this.gimmickDrain(planter, C.mpRate ?? 0.06, null, '偽の SOS', { noFinish: true }); });
-    this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, f.companion ? pick([`${COMPANIONS[f.companion].name}の声、似てたでしょ♡ ……本物は、まだあっちで吸われてるよ？`, 'ざんねん、こっちは偽物でした♡ 急がないと、あの子……ふふ']) : pick(SOS_SPRING)); });
+    this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, f.companion ? pick([`${COMPANIONS[f.companion].name}の声、似てたでしょ♡ ……本物は、まだあっちで吸われてるよ？`, 'ざんねん、こっちは偽物でした♡ 急がないと、あの子……ふふ', `心配した？ ${COMPANIONS[f.companion].name}なら、もっと甘い声で鳴いてるよ`]) : pick(SOS_SPRING)); });
     this.emit('log', 'girlNote', { text: `偽の SOS だった……${hiders.map((u) => u.name).join('・')}が隠れていて、いっせいに飛び出してきた（${planter.name}に、次の番、拘束される）` });
     ex.applyHiding?.();
     ex.refresh?.();

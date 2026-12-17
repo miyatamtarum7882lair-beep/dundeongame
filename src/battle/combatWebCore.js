@@ -100,7 +100,7 @@ export const webCoreMethods = {
       this.bound.audience = { by: e.id, watchers: watchers.map((u) => u.id) };
       this.exp.refresh?.();
       this.webCoreShow(e, core, null, watchers.length ? `${watchers.length} 人に、見物されている……` : 'だれかに、見られている気がする……');
-      for (const u of watchers.slice(0, 4)) this.later(0.5 + 0.3 * watchers.indexOf(u), () => { if (alive(this, u)) this.speak(u, pick(['わぁ……♡', 'みんなで見てるよ♡', 'あんな顔、するんだ♡', 'ねえ、恥ずかしくないの？'])); });
+      for (const u of watchers.slice(0, 4)) this.later(0.5 + 0.3 * watchers.indexOf(u), () => { if (alive(this, u)) this.speak(u, pick(['わぁ……♡', 'みんなで見てるよ♡', 'あんな顔、するんだ', 'ねえ、恥ずかしくないの？', '見られてるのに、止まらないんだ？', 'あとで、わたしにも同じ顔して見せてね♡', 'ふふ、捕まってるとこ、特等席で見ちゃお'])); });
     }
     if (core.type === 'tribute') this.webCoreShow(e, core, null, '捕まっているあいだ、お金を取られていく……');
   },

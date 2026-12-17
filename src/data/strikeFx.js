@@ -121,7 +121,8 @@ const RULES = [
   [/座り|敷き|お尻の下|座布団|椅子|特等席|おすわり|ひざの上|満席|お席|玉座|のしかか|尻圧|重み/, 'sit', ['hip', 'thigh', 'all', 'bust']],   // 2026-12-15：ずっしり座る
   [/ふみふみ|踏み|足裏|足置き|かかと|つま先|足払い/, 'tread', ['foot', 'thigh']],   // 2026-12-15：ふみふみ
   [/むにゅ|むぎゅ|ぽふ|ぷりっ|押しつけ|押し付け|埋め|むちむち/, 'squish'],
-  [/ぽよん|ぷるん|たぷたぷ|弾力|跳ね|ゆさゆさ|どーん|ビンタ/, 'bounce'],   // 2026-12-15：ぽよんぽよん   // 2026-12-15：むにゅっ
+  [/ゆさゆさ|ぶるん|横揺れ|揺さぶ|揺らし|ゆっさ|たゆん/, 'yusa', ['bust', 'all']],   // 2026-12-17：胸を、左右にゆさゆさ
+  [/ぽよん|ぷるん|たぷたぷ|弾力|跳ね|どーん|ビンタ/, 'bounce'],   // 2026-12-15：ぽよんぽよん   // 2026-12-15：むにゅっ
   [/ぐりぐり|すりすり|すりっ|按摩|にゅっこ|腰振り|擦/, 'grind'],
   [/なでなで|よしよし|手招き|指|つなぎ|くすぐり|つんつん|シャッフル|いたずら|つまみ/, 'caress'],
   [/囁|ささや|耳|吐息|ふー|子守唄|声|命令|ほめ|ないしょ|宣告|祈り|お祈り|鐘/, 'whisper'],
@@ -133,7 +134,7 @@ const RULES = [
 ];
 // 名前で決まらない技：部位ごとの候補から、技の id で決める（同じ子の技が、同じ型ばかりにならないように。2026-12-15）
 const ATTR_POOL = {
-  bust: ['squish', 'bounce', 'press', 'squish', 'bounce'],
+  bust: ['squish', 'bounce', 'yusa', 'press', 'squish', 'bounce', 'yusa'],   // 2026-12-17：左右のゆさゆさ（yusa）も
   hip: ['sit', 'squish', 'smother'],
   foot: ['tread', 'press'],
   hand: ['milk', 'caress'],
@@ -141,7 +142,7 @@ const ATTR_POOL = {
   thigh: ['sandwich']
 };
 const MOTION_PULSE = { hypno: 'wave', grind: 'trickle', caress: 'trickle', whisper: 'linger', sway: 'wave', smother: 'linger', press: 'heartbeat', slam: 'steady', charge: 'longCharge', kiss: 'double', pop: null, sandwich: 'heartbeat', suck: 'trickle',
-  squish: 'heartbeat', sit: 'sink', tread: 'steady', milk: 'build', lick: 'trickle', bounce: 'double' };
+  squish: 'heartbeat', sit: 'sink', tread: 'steady', milk: 'build', lick: 'trickle', bounce: 'double', yusa: 'wave' };
 
 /** 文字列の小さなハッシュ（技の id → 候補の番号） */
 function hashOf(str) {
@@ -177,7 +178,7 @@ export function strikeFxOf(skillId, { name = '', def = {}, nums = {} } = {}) {
 }
 
 /** 演出の型の一覧（テスト・デバッグ用） */
-export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'lick', 'bounce'];
+export const STRIKE_MOTIONS = ['pop', 'press', 'smother', 'grind', 'sway', 'hypno', 'kiss', 'whisper', 'caress', 'slam', 'charge', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'lick', 'bounce', 'yusa'];
 
 /**
  * 拘束の重いリズムで迫る型（2026-12-02。前は、いつも pop）：その拘束技の名前・部位から。揺れ・催眠などは、押し当ての型に寄せる

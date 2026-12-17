@@ -256,7 +256,7 @@ export const summonMethods = {
     const eb = this.body(e);
     this.fx({ type: 'glyph', x: eb.x, y: eb.y + 30, style: 'heart', color: '#ff4fa3', sub: '#ffd36b', r: 60, life: 1.8, spin: 2 });
     this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: `「召喚の詠唱」――あと ${e.summonChant.left} ターン（叩けば崩せる）`, color: '#ff4fa3', size: 18, life: 2.2 });
-    this.speak(e, pickOf(['来なさい……とびきりの子♡', 'ふふ、もっと強い子を呼んであげる', 'いでよ……♡']));
+    this.speak(e, pickOf(['来なさい……とびきりの子♡', 'ふふ、もっと強い子を呼んであげる', 'いでよ……♡', 'わたしじゃ物足りない？ ……じゃあ、呼んであげる', '魔法陣、ひらいちゃうね……♡ 止めるなら、いまのうち', '叩かないの？ ……ふふ、もうすぐ来ちゃうよ', 'とっておきの子、呼んじゃお♡']));
     this.emit('se', { id: 'sigDeclare', tx: e.tx, ty: e.ty });
     this.emit('log', 'girlNote', { text: `${e.name}が、召喚の詠唱を始めた（${e.summonChant.left} ターン。叩けば崩せる）` });
   },

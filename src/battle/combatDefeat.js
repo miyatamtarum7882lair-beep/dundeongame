@@ -71,7 +71,7 @@ export const defeatMethods = {
     this.emit('se', { id: 'levelDown', gain: 1.2 });
     this.fallSting(1);
     this.emit('log', 'expExhausted', { name: enemy.name });
-    this.later(0.5, () => { if (this.exp.units.includes(enemy)) this.speak(enemy, 'あれ……もう、なんにも残ってない♡ ぜーんぶ、わたしのものになっちゃったね'); });
+    this.later(0.5, () => { if (this.exp.units.includes(enemy)) this.speak(enemy, ['あれ……もう、なんにも残ってない♡ ぜーんぶ、わたしのものになっちゃったね', 'からっぽ♡ ……あなたの冒険、ぜんぶここに入ってるよ', 'ふふ、最後の一滴まで。……もう、何も出ないね♡'][Math.floor(Math.random() * 3)]); });
     if (this.bound) {
       this.climax.abort?.();
       this.bound = null;
@@ -251,11 +251,11 @@ export const defeatMethods = {
     const th = this.theme(binders[0].unit);
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.2, inSec: 0.1 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: binders.length > 1 ? `${binders.length}人に抱きすくめられて……もう、終わるまで離してもらえない` : 'もう一度、抱きすくめられて……終わるまで、離してもらえない', color: th.main, size: 24, life: 2.2, rise: 10 });
-    this.later(0.4, () => this.speak(binders[0].unit, 'まだ終わりじゃないよ？ ……最後に、いちばん深いところまで吸ってあげる♡'));
+    this.later(0.4, () => this.speak(binders[0].unit, ['まだ終わりじゃないよ？ ……最後に、いちばん深いところまで吸ってあげる♡', '倒れたって、離してあげない。……ここからが本番♡', 'もう逃げる力もないね？ ……じゃあ、ゆっくり、ぜんぶ'][Math.floor(Math.random() * 3)]));
     this.emit('log', 'defeatBindShow', { names: binders.map((b) => b.unit.name).join('と') });
     if (joined.length) {
       this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 150, text: `まわりの ${joined.length} 人も、群がって抱きついてきた……`, color: '#ff4fa3', size: 22, life: 2.2 });
-      joined.forEach((u, i) => this.later(1.0 + 0.6 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'bind') ?? 'わたしも、まぜて♡'); }));
+      joined.forEach((u, i) => this.later(1.0 + 0.6 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'bind') ?? ['わたしも、まぜて♡', 'ずるい、わたしの分も残しておいて♡', 'みんなで、ぎゅー♡ ……もうほどけないね'][Math.floor(Math.random() * 3)]); }));
       this.exp.refresh?.();
     }
     // 絶頂（HP は減らない）。ふだんより長く

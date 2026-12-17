@@ -42,8 +42,8 @@ const SCALE = 2.3;    // 取り出したゲージの大きさ
 const STAGE = { x: 960, y: 520 };
 
 const SE = {
-  bust: ['pressBounce', 'climaxDrainMilk'], hip: ['muchiPress', 'thighSquish'], mouth: ['vacuumKiss', 'succubusSuck'],
-  foot: ['footPress', 'expSquish'], hand: ['expSquish', 'climaxDrainMilk'], tail: ['vacuumKiss', 'succubusSuck']
+  bust: ['pressBounce', 'climaxDrainMilk'], hip: ['muchiPress', 'thighSquish'], mouth: ['statVacuum', 'statVacuumGulp'],
+  foot: ['footPress', 'expSquish'], hand: ['expSquish', 'climaxDrainMilk'], tail: ['statVacuum', 'statVacuumGulp']
 };
 // しっぽの色（先の形ごと）：[しっぽ, ふち, 先]
 const TAIL_LOOK = {

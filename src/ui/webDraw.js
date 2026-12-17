@@ -6,6 +6,7 @@
 //   開いた道は赤く光る（中央から、開いたノードどうしの線）
 import { ZONES, ZONE_SIZE, BRIDGES } from '../data/skillTrees.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { drawHeroWeb } from './heroWebDraw.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
@@ -69,9 +70,17 @@ const DEEP_R = [770, 850, 930, 1010, 1090, 1185];   // 深層（2026-12-07）
 const DEEP_OFF = -18;
 const DEEP_MINOR_OFF = -31;
 const DEEP_BRIDGE_R = 990;
+const FIN_R = [140, 208, 276];   // 必殺のノード（2026-12-16）：大きなノード 2 の横から、ゾーンの線と小さなノードの線のあいだに
+const FIN_OFF = 30;
 const HERO_BASE = (() => {
   const nodes = [...BASE.nodes];
   const edges = [...BASE.edges];
+  for (const z of Object.keys(DIR)) {
+    FIN_R.forEach((r, i) => {
+      nodes.push({ id: `${z}F${i}`, kind: 'fin', zone: z, i, deg: DIR[z] + FIN_OFF, r });
+      edges.push([i ? `${z}F${i - 1}` : `${z}M1`, `${z}F${i}`]);
+    });
+  }
   for (const z of Object.keys(DIR)) {
     for (let i = 0; i < OUTER_R.length; i++) {
       nodes.push({ id: `${z}X${i}`, kind: 'outer', zone: z, i, deg: DIR[z], r: OUTER_R[i] });
@@ -120,7 +129,7 @@ export function layoutFor(seed = '') {
   const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : GIRL_BASE;
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
-    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
+    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' || n.kind === 'fin' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
     return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
   });
@@ -168,13 +177,13 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(br?.open), node: br?.node ?? null, color: '#ffd36b', head: `ブリッジ（${la} × ${lb}）` };
   } else {
     const b = view?.branches?.find((x) => x.id === n.zone);
-    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : b?.minors;
+    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : n.kind === 'fin' ? b?.fins : b?.minors;
     const item = list?.[n.i] ?? null;
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
-    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : '（小）';
+    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : n.kind === 'fin' ? `・必殺 ${n.i + 1}` : '（小）';
     const extra = item?.extra ? '・★その子のしくみ' : '';   // あとから足したしくみのノード（data/girlWebExtras.js）
-    out = { ...n, got: Boolean(item?.got), node: item, color: view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
+    out = { ...n, got: Boolean(item?.got), lost: Boolean(item?.lost), node: item, color: item?.color ?? view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
   }
   out.icon = iconKindOf(n, out.node);
   return out;
@@ -226,7 +235,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'socket' ? 19 : 14;
+  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'socket' ? 19 : kind === 'fin' ? 18 : 14;
 }
 
 /**
@@ -240,6 +249,8 @@ export function nodeRadius(kind) {
  *   画面の上で小さいウェブ（半径 70px 未満）は、軽い描き方（もや・露・流れる光・つやを省く）
  */
 export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', hover = null, hide = null, time = null } = {}) {
+  // 勇者のウェブ（2026-12-16）：金の額縁・紋章・色分けの宝石・吸われた跡（ui/heroWebDraw.js）
+  if (view?.hero && seed === HERO_LAYOUT_SEED && !ghost) { drawHeroWeb(g, view, { x, y, scale, seed, hover, hide, time }); return; }
   const L = layoutFor(seed);
   const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
   if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };

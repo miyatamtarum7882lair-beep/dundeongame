@@ -259,7 +259,7 @@ function flirt(c, u, d) {
   const S = c.save.currentRun.lxSync;
   S.flirts = (S.flirts ?? 0) + 1;
   if (S.flirts === 1) c.emit('log', 'girlNote', { text: `${u.name}が、同期した人形といちゃいちゃ……そのたびに、感覚が主人公に伝わる（我慢・濃さ・${attr ? '部位の弱さ' : ''}・こぼれ）。まわりの子を倒すと、ほどける` });
-  if (Math.random() < 0.35) c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, pick(['人形ちゃん、かわいい♡ ……ねえ、あなたにも伝わってる？', 'ほら、ここ……♡ 感じてるの、あっちの人だよね', 'ふふ、見てるだけなのに、そんな顔しちゃって'])); });
+  if (Math.random() < 0.35) c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, pick(['人形ちゃん、かわいい♡ ……ねえ、あなたにも伝わってる？', 'ほら、ここ……♡ 感じてるの、あっちの人だよね', 'ふふ、見てるだけなのに、そんな顔しちゃって', 'この子をなでると、あなたがびくってするの。……おもしろーい♡', 'やめてほしかったら、わたしを倒せば？ ……ほら、またなでちゃう'])); });
   else if (Math.random() < 0.3) c.later(0.4, () => { if (c.exp.units.includes(d)) say(c, d, 'flirt'); });
 }
 export const latexDollKit = {

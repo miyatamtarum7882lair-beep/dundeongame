@@ -55,6 +55,7 @@ import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 import { heroRpMul } from '../battle/heroUps.js';
 /** 恋人ねこちゃんの立つ場所（勇者のテントの入口のそば。2026-12-12） */
 const LOVER_SPOT = { x: 9, y: 14 };
+const pickLine = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 敵の番のあいだに取っておく、マウスの操作（handleEvents。2026-12-09）
 const HOLD_POINTER = new Set(['clickTile', 'attackDir', 'skill', 'finisher']);
@@ -104,6 +105,7 @@ export class Exploration extends Emitter {
 
   // ---- 階の開始 ----
   startFloor(floor) {
+    this.floorSetup = true;   // 2026-12-17：階を作っているあいだ（置かれた子に、登場の演出を出さない）
     if (!this.arena && this.save.currentRun.stageId === 'brothel') this.castlePrebuildBelow(floor);   // 淫魔城の上の階：下の階が無ければ、先に作る（2026-12-05）
     if (!this.base && !this.arena) this.combat.companionLeaveFloor?.();   // 2026-12-03：捕まったままの仲間を置いて階を降りた：さらわれる
     this.base = false;   // 拠点マップを出て、ダンジョンへ
@@ -281,6 +283,7 @@ export class Exploration extends Emitter {
     this.refresh();
     this.applyFloorDetour();
     this.camera.snap(this.heroFeet(), this.map);
+    this.floorSetup = false;
     this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
     this.combat.uniqueFloorNotice?.();   // ユニークがいる階：知らせ
   }
@@ -649,6 +652,8 @@ export class Exploration extends Emitter {
       else makeClone(B, enemy, null, { field: !this.units.some((u) => u.kind === 'enemy' && u.boss && u.hp > 0) });   // 本体のいない階：ふつうの階の分身（強め）
     }
     syncToughHp(this.combat, enemy);   // 硬さ（しぶとさ・戦い方など）は、HP で
+    //   2026-12-17：階の途中で出てきた子（分身・召喚・呼ばれて来た子など）は、約 2 秒かけて現れる（battle/combatAppear.js）。階の始まりに置かれた子は、そのまま
+    if (!this.floorSetup && !this.arena && this.turnCount !== this.floorStartTurn) this.combat?.girlAppear?.(enemy);
     return enemy;
   }
 
@@ -1179,11 +1184,11 @@ export class Exploration extends Emitter {
       c.addDensity?.(S.nominateDensity ?? 30);
       c.fx({ type: 'wash', color: '#ff4f9a', alpha: 0.25, mode: 'full', life: 1.0 });
       c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: 'お待ちかねだった……♡', color: '#ff4f9a', size: 24, wobble: 0.1 });
-      c.later(0.3, () => c.speak(inside[0], 'いらっしゃいませ♡ ご指名、ありがとうございます……♡'));
+      c.later(0.3, () => c.speak(inside[0], pickLine(['いらっしゃいませ♡ ご指名、ありがとうございます', '来てくれると思ってた♡ さ、となりにどうぞ', 'ご指名ありがとう。今夜は、帰さないからね？', '扉、自分で開けちゃったね♡ いらっしゃいませ', 'お待ちしてました。……ずっと、手招きしてたんだよ？'])));
       c.emit('log', 'doorNominate', { name: inside[0].name });
     } else {
       c.fx({ type: 'callout', x: hb.x, y: hy - 60, text: 'お邪魔虫……！', color: '#ff9fd0', size: 22 });
-      c.later(0.3, () => c.speak(inside[0], 'あら……のぞき見？ いけないお客さん♡'));
+      c.later(0.3, () => c.speak(inside[0], pickLine(['あら……のぞき見？ いけないお客さん♡', 'こら、順番は守らなきゃ。……でも、気になる？', 'のぞきに来たの？ 次は、あなたの番にしてあげる', 'ふふ、見ちゃった？ 内緒にしてあげるね♡', 'いま取りこみ中……あとで、ちゃんと相手してあげる'])));
       c.emit('log', 'doorBusy', { name: inside[0].name });
     }
     return true;
@@ -1227,7 +1232,7 @@ export class Exploration extends Emitter {
       if (u.kind !== 'enemy' || u.cageRoom !== room || !u.caged) continue;
       u.caged = false;
       u.lured = true;
-      this.combat.speak(u, 'やっと、出られた……♡ 待ってたのよ？');
+      this.combat.speak(u, pickLine(['やっと、出られた……♡ 待ってたのよ？', '開けてくれたの？ ありがと。お礼、たっぷりしなきゃね', 'ずっと格子ごしに見てたの。……やっと、さわれる', '自分で檻を壊しちゃうなんて、やさしいんだ♡', 'ふふ、出してくれたってことは……そういうこと、だよね？']));
     }
   }
 
@@ -1562,7 +1567,7 @@ export class Exploration extends Emitter {
     this.emit('pursuerArrived', { enemy: e, info: p });
     if (add) this.combat.emit('log', 'pursuerElite', { name: e.name, trait: this.B.elite.traits[add]?.name ?? add });
     this.combat.emit('log', 'pursuerArrived', { name: e.name, drained: p.drained });
-    this.combat.speak?.(e, 'みぃつけた♡ さっきの、すっごく美味しかったから……追いかけてきちゃった');
+    this.combat.speak?.(e, pickLine(['みぃつけた♡ さっきの、すっごく美味しかったから……追いかけてきちゃった', '階段おりたら逃げられると思った？ 残念でした♡', 'さっきの味が忘れられなくて……来ちゃった', 'また会えたね。今度は、もっといっぱいもらうから', 'ねえ、続き♡ 途中で行っちゃうから、追いかけてきたよ']));
     return e;
   }
 
@@ -3121,6 +3126,7 @@ export class Exploration extends Emitter {
       return;
     }
     if (this.combat.kneadAct?.(e, boundPhase)) return;   // もみほぐし：となりの、手つきのやさしい子（2026-12-15。combatKnead.js）
+    if (this.combat.finSuckAct?.(e, boundPhase)) return;   // 必殺ゲージに吸いつく：口の子（2026-12-16。combatFinSuck.js）
     if (this.combat.kickAct?.(e, boundPhase)) return;   // 金的：足技の子が構えて、次の番に蹴り上げる（2026-12-15。combatKick.js）
     if (this.combat.otamaAct?.(e, boundPhase)) return;   // おたま肥大魔法：魔法を使う子が、近くから唱える（2026-12-15。combatOtama.js）
     if (this.combat.warpAct?.(e)) return;   // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）

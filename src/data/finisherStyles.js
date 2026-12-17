@@ -15,22 +15,22 @@ export const FINISHER_STYLES = {
   },
   breathHaze: {
     label: '吐息のとろみ', motif: 'breath', hits: 4, spread: 2.0,
-    texts: ['ふぅ……♡', 'はぁ……♡', 'ふーっ♡'], finish: 'とろけちゃえ……♡',
+    texts: ['ふぅ……♡', 'はぁ……♡', 'ふーっ♡', 'すぅ……ふぅ♡', 'あまいでしょ……♡'], finish: 'とろけちゃえ……♡',
     shapes: ['fluff', 'heart', 'bubble'], swirl: true
   },
   pafuPress: {
     label: 'ぱふぱふ圧', motif: 'squeeze', hits: 3, spread: 2.0,
-    texts: ['むにゅ♡', 'ぎゅぅ……♡', 'ぱふっ♡'], finish: 'ぎゅうぅぅ〜っ♡ 溺れちゃえ',
+    texts: ['むにゅ♡', 'ぎゅぅ……♡', 'ぱふっ♡', 'たぷんっ♡', 'むぎゅう♡'], finish: 'ぎゅうぅぅ〜っ♡ 溺れちゃえ',
     shapes: ['heart', 'bubble'], ring: true
   },
   hipCrush: {
     label: 'ヒップクラッシュ', motif: 'crush', hits: 2, spread: 0.8, variance: 1,
-    texts: ['ずしっ♡', 'どすんっ♡'], finish: 'つぶれちゃえ♡',
+    texts: ['ずしっ♡', 'どすんっ♡', 'むぎゅっ♡', 'ぐりっ♡'], finish: 'つぶれちゃえ♡',
     shapes: ['heart', 'star'], heavy: true
   },
   footStomp: {
     label: '踏みしだき', motif: 'stomp', hits: 5, spread: 1.6,
-    texts: ['ぎゅっ♡', 'ぐりっ♡', 'ふみっ♡', 'ぐりぐり♡'], finish: 'ふみふみ、おしまい♡',
+    texts: ['ぎゅっ♡', 'ぐりっ♡', 'ふみっ♡', 'ぐりぐり♡', 'すりすり♡'], finish: 'ふみふみ、おしまい♡',
     shapes: ['star', 'heart'], ring: true
   },
   // 濃くする専門の子：一撃ごとに、経験値をぐつぐつ煮詰める（densify：一撃ごとに、MP に関係なく濃くなる量）
@@ -42,7 +42,7 @@ export const FINISHER_STYLES = {
   },
   handTease: {
     label: '指先の連弾', motif: 'fingers', hits: 8, spread: 1.8,
-    texts: ['つー♡', 'くりっ♡', 'すり♡', 'こちょ♡'], finish: 'ぜんぶ、触っちゃった♡',
+    texts: ['つー♡', 'くりっ♡', 'すり♡', 'こちょ♡', 'にぎっ♡', 'とんとん♡'], finish: 'ぜんぶ、触っちゃった♡',
     shapes: ['petal', 'heart', 'star'], sparkle: true
   }
 };

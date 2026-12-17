@@ -6,19 +6,20 @@ import { el } from './uiKit.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
 import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode, heroLapNow, heroLapsDone, heroNodeLap, heroLapDesc, heroLapReward, autoBuyHeroWeb } from '../battle/heroWeb.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
-import { HERO_ZONES } from '../data/heroWeb.js';
+import { HERO_CATS } from '../data/heroWeb.js';
 
 export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = () => {}, onOldMenu = null }) {
   const p = save.persistent;
-  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: '#0b0810', color: '#fff', fontSize: '14px' });
-  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #9fe3ff55', flexWrap: 'wrap' });
+  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: 'radial-gradient(ellipse at center, #141a3a 0%, #07080f 75%)', color: '#fff', fontSize: '14px' });
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #ffcf5a88', background: 'linear-gradient(#2a1e0a, #120c06)', flexWrap: 'wrap' });
   const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
   const countLabel = el('div', '', { fontSize: '13px', color: '#d9c4e0' });
   const rareLabel = el('div', '', { fontSize: '13px', color: '#7ff0ff', fontWeight: 'bold' });
   const msg = el('div', '', { color: '#ffd6ec', fontSize: '13px' });
-  top.append(el('div', '雪辱の祭壇　勇者のスキルウェブ', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, countLabel, rareLabel, msg);
+  top.append(el('div', '雪辱の祭壇　勇者のスキルウェブ', { fontSize: '22px', fontWeight: 'bold', color: '#ffd36b', textShadow: '0 0 8px #ffb30066' }), rpLabel, countLabel, rareLabel, msg);
   const legend = el('div', '', { display: 'flex', gap: '10px', fontSize: '12px' });
-  for (const z of Object.values(HERO_ZONES)) legend.append(el('span', `● ${z.label}`, { color: z.color }));
+  // 色分け（2026-12-16）：効き目の種類ごとの宝石の色
+  for (const c of Object.values(HERO_CATS)) if (c.label !== '勇者の力') legend.append(el('span', `◆ ${c.label}`, { color: c.color }));
   top.append(legend, el('div', '', { flex: '1' }));
   const mk = (label, fn) => {
     const b = el('button', label, { padding: '6px 12px', borderRadius: '10px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
@@ -31,7 +32,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   const tip = el('div', '', { position: 'absolute', pointerEvents: 'none', display: 'none', maxWidth: '320px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(18,12,24,.95)', border: '1px solid #9fe3ff88', color: '#fff0f7', fontSize: '12px', lineHeight: '1.5' });
   wrap.append(canvas, tip);
   root.append(wrap);
-  root.append(el('div', '中央の「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。外周の先は深層：八角形の要石と、隣のゾーンへ渡る深層の橋（ひし形）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
+  root.append(el('div', '中央の紋章「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。宝石の色は効き目の種類（上の色分け）。五角形は必殺のノード。六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。外周の先は深層：八角形の要石と、隣のゾーンへ渡る深層の橋（ひし形）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
   document.body.append(root);
 
   const cam = { x: 0, y: 0, z: 1 };
@@ -130,12 +131,15 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     // 周回：2 周目・3 周目で開くと、何が上乗せされるか
     const lapLine = !rare && id !== 'c' && heroLapNow(p) >= 2 ? `　【${Math.max(2, Math.min(heroLapNow(p), heroNodeLap(p, id) + 1))} 周目】${heroLapDesc(id)}` : '';
     const centerLine = id === 'c' ? Object.entries(B.heroWebLaps?.rewards ?? {}).map(([k, r]) => `　【${k} 周 回り終えると】「${r.name}」${r.desc}`).join('') : '';
-    return [`${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」${heroNodeLap(p, id) >= 2 ? `（${heroNodeLap(p, id)} 周目）` : ''}`, it.head, `${def.desc}${lapLine}${centerLine}`, lost ?? state];
+    const cat = HERO_CATS[def.cat];
+    return [`${cat ? `◆${cat.label}　` : ''}${ICON_LABEL[it.icon] ?? ''}「${it.node?.name ?? def.name}」${heroNodeLap(p, id) >= 2 ? `（${heroNodeLap(p, id)} 周目）` : ''}`, it.head, `${def.desc}${lapLine}${centerLine}`, lost ?? state];
   }
   function showTip(id, sx, sy) {
     const lines = id ? tipFor(id) : null;
     if (!lines) { tip.style.display = 'none'; return; }
-    tip.replaceChildren(...lines.map((t, i) => el('div', t, i === 0 ? { fontWeight: 'bold', color: '#ffb9dc' } : i === 3 ? { color: '#9fe3ff', marginTop: '2px' } : { color: '#d9c4e0' })));
+    const cc = HERO_CATS[heroNodeDef(id)?.cat]?.color ?? '#ffb9dc';
+    tip.style.borderColor = `${cc}aa`;
+    tip.replaceChildren(...lines.map((t, i) => el('div', t, i === 0 ? { fontWeight: 'bold', color: cc } : i === 3 ? { color: '#9fe3ff', marginTop: '2px' } : { color: '#d9c4e0' })));
     tip.style.display = 'block';
     tip.style.left = `${Math.min(wrap.clientWidth - 330, sx + 14)}px`;
     tip.style.top = `${sy + 14}px`;

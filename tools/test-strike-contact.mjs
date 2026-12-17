@@ -14,7 +14,8 @@ assert.equal(strikeFxOf('zzz', { name: '吸い付き', def: { attr: 'mouth' } })
 assert.equal(strikeFxOf('zzz', { name: 'なにか', def: { attr: 'thigh' } }).motion, 'sandwich', '太ももの技は、挟み込み');
 for (const m of ['sandwich', 'suck']) assert.ok(STRIKE_MOTIONS.includes(m));
 // 拘束の重いリズム：揺れ・催眠などは、押し当ての型に寄せる（前は、いつも pop）
-assert.ok(['press', 'smother', 'grind', 'sandwich', 'suck', 'kiss', 'squish', 'sit', 'tread', 'milk', 'lick', 'bounce'].includes(bindStrikeMotion('zzz', { name: '揺らして', def: { attr: 'bust' } })));
+//   2026-12-17：胸の「揺らして」は、左右のゆさゆさ（yusa）。押し当てながら揺らす型
+assert.ok(['press', 'smother', 'grind', 'sandwich', 'suck', 'kiss', 'squish', 'sit', 'tread', 'milk', 'lick', 'bounce', 'yusa'].includes(bindStrikeMotion('zzz', { name: '揺らして', def: { attr: 'bust' } })));
 assert.equal(bindStrikeMotion('kissVacuum', {}), 'suck');
 
 // ---- 痕：強い技ほど多い・押し当ての型ほど残る ----

@@ -157,7 +157,7 @@ export const enemySynergyMethods = {
       const p = this.body(r);
       this.fx({ type: 'burst', x: p.x, y: p.y - 30, shapes: ['heart', 'star'], colors: [SYNERGY_KINDS.revive.color, '#ffffff'], count: 16, speed: [60, 180], size: [5, 9], life: 0.8, glow: true });
       this.emit('se', { id: 'sparkleFall', tx: r.tx, ty: r.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
-      this.speak(u, 'ほら、起きて。……まだ、いっしょに遊ぶんでしょ？');
+      this.speak(u, ['ほら、起きて。……まだ、いっしょに遊ぶんでしょ？', '寝てる場合じゃないよ？ ほら、この人まだ残ってる', 'おはよ♡ ……ふたりで、続きしよっか', 'ひとりだけ先に休むなんて、ずるいよ', '起きた？ じゃあ、もう一回ふたりがかりで、ね'][Math.floor(Math.random() * 5)]);
       this.emit('log', 'note', { text: `${u.name}が、${r.name}を起こした（支えあい）` });
     }
   },
@@ -175,13 +175,13 @@ export const enemySynergyMethods = {
         p.synAvenge = true;
         p.lured = true;
         p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * S.avengeHeal));
-        this.later(0.5, () => this.speak(p, `${enemy.name}を……！ ぜったい、許さない`));
+        this.later(0.5, () => this.speak(p, [`${enemy.name}を……！ ぜったい、許さない`, `よくも${enemy.name}を……そのぶん、ぜんぶ返してもらうから`, `${enemy.name}のかわりに、わたしが搾りとってあげる`, `……もう、手加減しないよ。${enemy.name}のぶんまで`][Math.floor(Math.random() * 4)]));
         this.emit('log', 'note', { text: `${p.name}の仇討ち！（回復して、技がずっと強くなった）` });
       }
       if (kinds.includes('revive') && !st.revived.has(combo.id) && !p.synRevive) {
         st.revived.add(combo.id);
         p.synRevive = { turn: this.exp.turnCount + S.reviveTurns, speciesId: enemy.speciesId, level: enemy.level };
-        this.later(0.5, () => this.speak(p, `${enemy.name}……すぐ、起こしてあげるからね`));
+        this.later(0.5, () => this.speak(p, [`${enemy.name}……すぐ、起こしてあげるからね`, `だいじょうぶ、${enemy.name}。少し待っててね`, `${enemy.name}が起きるまで、わたしが相手してあげる`, `ちょっとだけ待ってて……${enemy.name}、また遊べるから`][Math.floor(Math.random() * 4)]));
         this.emit('log', 'note', { text: `${p.name}がそばにいる……${S.reviveTurns} ターンで、${enemy.name}が起こされる（支えあい）` });
       }
     }

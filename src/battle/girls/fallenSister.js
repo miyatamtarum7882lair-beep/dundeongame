@@ -5,7 +5,7 @@
 //   数値は balance.js の girls.fallenSister（data/stage1Girls.js）、台詞は data/dialogue/fallenSister.js の sys
 import { SISTER_DIALOGUE } from '../../data/dialogue/fallenSister.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { nearestOf, sayLater } from './common.js';
+import { nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'fallenSister';
 const K_COUNT = 'fallenSister.count';
@@ -130,7 +130,7 @@ export const sisterKit = {
   damaged(e) {
     if (!counting(this) || flag(this, 'steady') || zero(this)) return;
     setCount(this, countOf(this) + 1, e);
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

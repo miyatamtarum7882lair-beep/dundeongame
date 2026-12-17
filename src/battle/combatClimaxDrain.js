@@ -19,7 +19,7 @@ const CHARM = {
   hip: { shapes: ['peach', 'heart', 'heartLine'], words: ['どすんっ♡', 'ずぷっ', 'ぱんっ♡', 'ぐりぐりっ', 'のしっ', 'おしりで、ぜんぶ♡'], part: 0.42, heroPart: 0.45, motion: 'pound', se: 'climaxDrainPound' },
   foot: { shapes: ['sole', 'heart', 'drop'], words: ['ぐりぐり♡', 'すりすり', 'ぎゅうっ', 'ふみふみ♡', 'ほら、足で♡', 'にじにじ'], part: 0.05, heroPart: 0.4, motion: 'grind', se: 'climaxDrainGrind' },
   hand: { shapes: ['hand', 'heart', 'dot'], words: ['しこしこ♡', 'きゅっきゅっ', 'にぎにぎ', 'しぼって♡', 'さきっぽまで♡', 'しゅっしゅっ'], part: 0.55, heroPart: 0.45, motion: 'milk', se: 'climaxDrainMilk' },
-  all: { shapes: ['heart', 'star', 'heartLine'], words: ['じゅるるっ♡', 'ぜんぶ、ちょうだい♡', 'ごくっ'], part: 0.6, heroPart: 0.6, motion: 'suck', se: 'climaxDrainSuck' }
+  all: { shapes: ['heart', 'star', 'heartLine'], words: ['じゅるるっ♡', 'ぜんぶ、ちょうだい♡', 'ごくっ', 'ちゅうぅ♡', 'まだ出るね♡', 'とろぉ……'], part: 0.6, heroPart: 0.6, motion: 'suck', se: 'climaxDrainSuck' }
 };
 /** 系統ごとに、粒の形を 1 つ足す（女の子ごとに見た目が変わる） */
 const LINEAGE_SHAPE = { thief: 'coin', imp: 'fang', maid: 'ribbon', succubus: 'bat', gal: 'star', onee: 'rose', fallen: 'cross', idol: 'note', bunny: 'card', monster: 'flame' };

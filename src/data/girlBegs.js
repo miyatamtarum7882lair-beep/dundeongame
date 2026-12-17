@@ -42,7 +42,7 @@ export const LINEAGE_BEG = {
   imp: { label: '意地悪されながら、果てさせて', desc: 'からかわれながら、触れられずに見とれて果てる', kind: 'gaze',
     refuse: { chance: 0.35, mode: 'spill', line: 'えー、やだ♡ ……もっと、こぼしてるとこ見せて' } },
   maid: { label: 'ご奉仕で、果てさせて', desc: 'メイドの拘束で、お世話されながら果てる', kind: 'bind' },
-  succubus: { label: '精を、ぜんぶ吸って', desc: 'その子の大技で、吸い尽くされて果てる', kind: 'skill' },
+  succubus: { label: '経験値を、ぜんぶ吸って', desc: 'その子の大技で、吸い尽くされて果てる', kind: 'skill' },
   gal: { label: 'ギャルのノリで、果てさせて', desc: '軽いノリのまま、拘束されて果てる', kind: 'bind' },
   onee: { label: '甘えながら、果てさせて', desc: '甘やかされながら、拘束されて果てる', kind: 'bind' },
   fallen: { label: '堕ちたまま、果てさせて', desc: '堕ちた冒険者の大技で、果てる', kind: 'skill' },

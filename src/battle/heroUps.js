@@ -39,7 +39,9 @@ export function heroVialMul(p, B) {
 
 /** 吸われる我慢の倍率（我慢の耐え） */
 export function heroPatienceMul(p, B) {
-  return Math.max(0.5, 1 - per(B, 'patienceWard') * lv(p, 'patienceWard'));
+  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
+  void p; void B;
+  return 1;
 }
 
 /** 一時状態のターンを、いくつ減らすか（惑わされぬ心） */
@@ -70,7 +72,9 @@ export function heroFloorGifts(p, B) {
 
 /** 拘束されているあいだに吸われる経験値（拘束の耐え）。抜け出すのに要る回数は変えない */
 export function heroBindDrainMul(p, B) {
-  return Math.max(0.5, 1 - per(B, 'bindGuard') * lv(p, 'bindGuard'));
+  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
+  void p; void B;
+  return 1;
 }
 
 /** 抜け出したあと、捕まらないターン（解き放ち。ふだんは 1） */
@@ -80,7 +84,9 @@ export function heroEscapeInvulnTurns(save, B) {
 
 /** 絶頂で失う HP（果ての耐え） */
 export function heroClimaxHpMul(p, B) {
-  return Math.max(0.3, 1 - per(B, 'climaxGuard') * lv(p, 'climaxGuard'));
+  // 2026-12-16：やめた（段が残っていても効かない）
+  void p; void B;
+  return 1;
 }
 
 /** 永続デバフ「◯◯に弱い」の溜まり方（弱さの壁） */
@@ -90,12 +96,16 @@ export function heroWeakGainMul(p, B) {
 
 /** 経験値の濃くなり方（濃さの手綱） */
 export function heroDensityMul(p, B) {
-  return Math.max(0.4, 1 - per(B, 'densityCool') * lv(p, 'densityCool'));
+  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
+  void p; void B;
+  return 1;
 }
 
 /** まき散らし：1 つぶんごとに、こぼれない確率（こぼれ止め）／量の倍率（こぼれぬ器） */
 export function heroSpillSkipChance(p, B) {
-  return Math.min(0.8, per(B, 'spillGuard') * lv(p, 'spillGuard'));
+  // 2026-12-16：やめた（段が残っていても効かない）
+  void p; void B;
+  return 0;
 }
 export function heroSpillLocked(save) {
   return rareOn(save, 'rareSpillLock');

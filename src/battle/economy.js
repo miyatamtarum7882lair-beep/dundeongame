@@ -25,6 +25,16 @@ import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillL
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 import { heroGoldMul, heroVialMul } from './heroUps.js';
 
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// 拠点で積み上げた強化を、吸い取ったときの台詞
+const UPGRADE_DRAIN_LINES = [
+  'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡',
+  '拠点で、こつこつ鍛えてたんだ？ ……それ、いただくね',
+  'ほら、ひとつ減った。せっかく積み上げたのにね♡',
+  'この力、あったかい……あなたの努力の味がする',
+  '取られてるのに、止めないんだ？ ふふ、ありがと♡'
+];
+
 export function ensureEconomy(p) {
   p.equipment ??= {};
   // 前の「部位ごとの装備・袋・贈り物」は、防具 1 枠になった（どれもその冒険だけの物なので、引き継がない）
@@ -66,7 +76,7 @@ export class Economy {
     if (!forEscape) v -= this.combat.floorResistDrop?.(attr) ?? 0;   // ○の階
     if (!forEscape) v += resistBonus(this.combat.save, this.B);   // 技能「心の盾」（脱出のクリック数には入れない）
     v += this.armorResist(attr);
-    v += 3 * (this.p.baseUpgrades.resistAll ?? 0);
+    // 拠点の強化「心の鎧」は 2026-12-16 にやめた（吸われる量を減らすノードはない。段が残っていても効かない）
     return v;
   }
 
@@ -163,7 +173,7 @@ export class Economy {
         // 2026-11-27：盗まれた物は、それきり（取り返す・買い戻すクエストは削除）
         c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
         c.emit('se', { id: 'itemStolen', tx: e.tx, ty: e.ty, delay: 0.35 });   // 2026-12-11：前は無音
-        c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: `${ITEMS[id].name}、もーらい♡`, color: c.theme(e).main, size: 18 });
+        c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: pick([`${ITEMS[id].name}、もーらい♡`, `${ITEMS[id].name}、いただき♡`, `あ、${ITEMS[id].name}みっけ♡`, `${ITEMS[id].name}、借りてくね？`, `${ITEMS[id].name}、返してほしい？ ふふ`]), color: c.theme(e).main, size: 18 });
       }
     }
   }
@@ -199,7 +209,7 @@ export class Economy {
     c.emit('se', { id: 'levelDown', gain: 0.9 });
     c.emit('se', { id: 'succubusSuck', delay: 0.2, tx: e.tx, ty: e.ty });
     c.later(0.8, () => {
-      if (c.exp.units.includes(e)) c.speak(e, 'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡');
+      if (c.exp.units.includes(e)) c.speak(e, pick(UPGRADE_DRAIN_LINES));
       c.gainDrainExperience(e, this.B.rpDrain.expPerLevel, { fromHero: false });
     });
     c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name, from: before, to: before - 1 });

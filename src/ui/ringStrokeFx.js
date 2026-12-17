@@ -76,7 +76,7 @@ export class RingStrokeFx {
     const span = Math.min(30, tube.h * 0.3);   // 先端だけ（管の上のはしから span のあいだ）
     const y = tube.y + 10 + span * (1 - p);
     // 細いうちは、輪を管より小さくすぼめる（食いこむ）。太いと、指が届ききらずに、すき間
-    const rx = tube.w / 2 + (this.thin ? -1.5 : 4);
+    const rx = (tube.halfAt?.(y) ?? tube.w / 2) + (this.thin ? -1.5 : 4);   // 先端のふくらみ（2026-12-16）に合わせて、輪も広がる
     const ry = Math.max(4, rx * 0.32);
     g.save();
     g.globalAlpha *= this.k;
@@ -86,7 +86,7 @@ export class RingStrokeFx {
     up.addColorStop(1, `rgba(255, 250, 245, ${0.5 + 0.2 * Math.sin(this.t * 9)})`);
     g.fillStyle = up;
     g.save();
-    g.beginPath(); g.rect(tube.x, tube.y, tube.w, tube.h); g.clip();   // 先端からはみ出さない
+    g.beginPath(); g.rect(tube.x - (tube.bulge ?? 0), tube.y, tube.w + 2 * (tube.bulge ?? 0), tube.h); g.clip();   // 先端からはみ出さない
     g.beginPath();
     g.ellipse(cx, y - 8, tube.w / 2 - 2, 12, 0, 0, Math.PI * 2);
     g.fill();

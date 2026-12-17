@@ -45,7 +45,7 @@ export const STAGE2_STAGES = {
   chargeAsk: { name: '溜めの最中のささやき' },   // 2026-12-08（combatHeroFinisher.js）   // 2026-12-08（combatMilk.js）
   dealAsk: { name: '寸止め中の、おねだり' },   // 堕ちた仲間の献上を見せつけられる（2026-12-05）   // 仲間が捕まった瞬間の誘い（2026-12-03）
   // ---- ねこみみメイド ----
-  nekoPunch: { name: 'ねこパンチ', ...t(['にゃっ♡', 'えいっ、にゃ♡', 'ねこぱーんち♡'], NEKO) },
+  nekoPunch: { name: 'ねこパンチ', ...t(['にゃっ♡', 'えいっ、にゃ♡', 'ねこぱーんち♡', 'すきありにゃ♡'], NEKO) },
   nekoRub: { name: 'すりすり', ...bind({ text: 'ごしゅじん、あったかいにゃ〜♡', shapes: ['heart'] }) },
   nekoSnatch: { name: 'つまみ食い', ...single({ pre: 'いただきにゃ〜す♡', text: '何かを、すっと抜き取られた……', shapes: ['heart', 'star'] }) },
   nekoLick: { name: 'ざらざら舌', ...single({ pre: 'なめなめしてあげるにゃ', text: 'ざらっとした舌が、這う……', shapes: ['heart'] }) },
@@ -57,7 +57,7 @@ export const STAGE2_STAGES = {
   nekoUltCenter: { name: '盗み食い同盟の大宴会', ...fin(16, 4.4, 'みんなで、ごしゅじんを山分けにゃ♡', 'ぜーんぶ、みゃーたちのものにゃ', '#2a1a08') },
 
   // ---- あしうら小悪魔 ----
-  soleTap: { name: 'つんつん', ...t(['えいっ♡', 'つんつーん♡', 'びくってした？'], SOLE) },
+  soleTap: { name: 'つんつん', ...t(['えいっ♡', 'つんつーん♡', 'びくってした？', 'つま先で、ちょん♡'], SOLE) },
   soleClamp: { name: '足でぎゅっ', ...bind({ text: '逃げちゃだーめ♡ 足で、ぎゅーっ', shapes: ['heart'] }) },
   soleSpillBind: { name: 'ふみふみ搾り出し', ...bind({ text: 'このまま、ぜーんぶこぼしちゃお♡', shapes: ['heart', 'dot'] }) },
   soleTrip: { name: '足払い', ...single({ pre: 'えいっ、ころん♡', text: '足を払われて、転んだ……', shapes: ['heart', 'star'] }) },
@@ -74,7 +74,7 @@ export const STAGE2_STAGES = {
   soleUltCenter: { name: '小悪魔の足踏み大合唱', ...fin(18, 4.4, 'みんなで、にゅっこにゅっこ〜♡', 'あはっ、もう動けないね♡', '#1a0c2a') },
 
   // ---- セクシーバニー ----
-  bunnyBow: { name: 'おじぎ', ...t(['失礼いたします♡', 'お受け取りください', 'ようこそ♡'], BUNNY) },
+  bunnyBow: { name: 'おじぎ', ...t(['失礼いたします♡', 'お受け取りください', 'ようこそ♡', 'ごあいさつでございます'], BUNNY) },
   bunnyEscort: { name: '胸元へご案内', ...bind({ text: 'こちらへどうぞ♡ ……お離ししませんので', shapes: ['heart'] }) },
   bunnyBeam: { name: 'セクシービーム' },
   bunnyPull: { name: 'もう少し、お近くへ' },
@@ -90,7 +90,7 @@ export const STAGE2_STAGES = {
   bunnyUltCenter: { name: 'バニーの舞台・最終公演', ...fin(16, 4.4, 'お客さまの経験値、すべて頂戴いたします', '……満員御礼♡', '#2a0612') },
 
   // ---- 見習いサキュバス ----
-  trnTouch: { name: 'おそるおそる', ...t(['さ、さわりますね……', 'し、失礼します……っ', 'こ、こうですか……？'], TRN) },
+  trnTouch: { name: 'おそるおそる', ...t(['さ、さわりますね……', 'し、失礼します……っ', 'こ、こうですか……？', 'え、えいっ……！'], TRN) },
   trnHold: { name: '手で、ぎゅっ', ...bind({ text: 'は、離しません……！', shapes: ['heart'] }) },
   trnStudy: { name: 'お勉強', ...single({ pre: 'メモしておきますね', text: '弱いところを、手帳に書きとめられた……', shapes: ['heart'] }) },
   trnShow: { name: 'はじめての見せつけ', ...single({ pre: 'み、見てください……', text: '照れながら張った胸から、目が離せない……', shapes: ['heart'] }) },
@@ -103,11 +103,11 @@ export const STAGE2_STAGES = {
   trnUltCenter: { name: '淫夢の新星', ...fin(16, 4.4, 'あなたのおかげで、こんなに……', 'もう、見習いじゃありません♡', '#2a0620') },
 
   // ---- おっぱいお姉さん ----
-  boPat: { name: 'よしよし', ...t(['いい子、いい子', 'よしよし♡', 'がんばったわね'], BO) },
+  boPat: { name: 'よしよし', ...t(['いい子、いい子', 'よしよし♡', 'がんばったわね', 'えらいえらい♡'], BO) },
   boPillow: { name: 'おっぱい枕', ...bind({ text: 'おやすみなさい♡ ……お姉さんの胸で', shapes: ['heart'] }) },
   boLullaby: { name: '子守唄', ...single({ pre: 'ねんねんころり……', text: 'まぶたが、重くなる……', shapes: ['heart', 'star'] }) },
   boHug: { name: 'おいで？' },
-  boPafu: { name: 'ぱふぱふ子守唄', ...fin(12, 4.0, 'お姉さんの中で、ぜんぶ出しちゃいましょうね', 'はい、おねんね♡', '#3a1a2a') },
+  boPafu: { name: 'ぱふぱふ子守唄', ...fin(12, 4.0, 'お姉さんの胸で、ぜんぶ出しちゃいましょうね', 'はい、おねんね♡', '#3a1a2a') },
   boAsk: { name: 'ちょっと、休んでいかない？', ...choice({ intro: 'ちょっと、休んでいかない？', give: '胸に、顔をうずめたくなる……', accepted: 'いい子ね♡ ほら、おいで', resistText: '首を振った' }) },
   boSig: { name: 'ねんねの子守唄' },
   boDeep: { name: '深いねんね', ...single({ pre: 'もう、がんばらなくていいのよ？', text: '眠りに、落ちていく……', shapes: ['heart', 'star'] }) },
@@ -115,7 +115,7 @@ export const STAGE2_STAGES = {
   boUltCenter: { name: 'みんなのお姉さん', ...fin(16, 4.4, 'みんなで、甘やかしてあげる', 'もう、帰らなくていいのよ♡', '#2a1020') },
 
   // ---- お尻お姉さん ----
-  hoBump: { name: 'ヒップアタック', ...t(['えい', 'あら、痛かった？', 'ふふ'], HO, 16) },
+  hoBump: { name: 'ヒップアタック', ...t(['えい', 'あら、痛かった？', 'ふふ', 'どいてくださる？'], HO, 16) },
   hoSit: { name: 'お尻敷き', ...bind({ text: '動かないで。……お尻の下が、お似合いよ', shapes: ['heart'] }) },
   hoStance: { name: '構え', ...single({ pre: 'どうぞ、叩いてごらんなさい？', text: '突き出されたお尻に、手が伸びそう……', shapes: ['heart'] }) },
   hoShow: { name: '見せつけ', ...single({ pre: '見たいんでしょう？', text: 'お尻の丸みから、目が離せない……', shapes: ['heart'] }) },
@@ -129,7 +129,7 @@ export const STAGE2_STAGES = {
   hoUltCenter: { name: '女王さまの玉座', ...fin(16, 4.4, '私の下で、ぜんぶ差し出しなさい', '……いい子ね、坊や', '#10062a') },
 
   // ---- お尻シーフ ----
-  hthPush: { name: 'ぷりっ', ...t(['えいっ♡', 'ぷりっ♡', 'どーん♡'], HTH, 16) },
+  hthPush: { name: 'ぷりっ', ...t(['えいっ♡', 'ぷりっ♡', 'どーん♡', 'じゃまじゃま〜♡'], HTH, 16) },
   hthBlock: { name: 'お尻で通せんぼ', ...bind({ text: '通さないよ〜♡ お尻で、ふさいじゃう', shapes: ['heart'] }) },
   hthLure: { name: 'おいでおいで', ...single({ pre: 'こっち〜♡', text: '揺れるお尻を、追いかけたくなる……', shapes: ['heart'] }) },
   hthSwap: { name: '入れ替え', ...single({ pre: 'はい、交代〜♡', text: 'いつのまにか、立っている場所が入れ替わった……', shapes: ['heart', 'star'] }) },
@@ -142,7 +142,7 @@ export const STAGE2_STAGES = {
   hthHame: { name: 'おしりでハメハメ', ...fin(18, 4.8, 'はい、交代〜♡ ……おしりで、ハメハメ♡', 'ごちそうさま〜♡', '#3a1206') },
 
   // ---- にぎにぎアイドル ----
-  idolShake: { name: '握手', ...t(['よろしくね♡', 'ぎゅっ♡', '来てくれて、ありがと♡'], IDOL) },
+  idolShake: { name: '握手', ...t(['よろしくね♡', 'ぎゅっ♡', '来てくれて、ありがと♡', '手、あったかいね♡'], IDOL) },
   idolNigi: { name: 'にぎにぎ', ...bind({ text: 'ぎゅーって、してあげる♡ ……顔、見せて？', shapes: ['heart'] }) },
   idolHold: { name: '恋人つなぎ', ...single({ pre: '離さないよ？', text: '指を絡められて、離れられない……', shapes: ['heart'] }) },
   idolWhisper: { name: '耳元の囁き', ...single({ pre: '（……ねえ、顔、赤いよ？）', text: '耳元で、意地悪に囁かれる……', shapes: ['heart'] }) },
@@ -154,7 +154,7 @@ export const STAGE2_STAGES = {
   idolUltCenter: { name: 'ステージの熱狂', ...fin(16, 4.4, 'みんなが、きみを見てるよ♡', 'アンコール、まだまだあるからね', '#06202a') },
 
   // ---- むちももバニー ----
-  tbTouch: { name: 'ももタッチ', ...t(['えいっ', 'やわらかいでしょ？', '痛くないよ〜'], TB) },
+  tbTouch: { name: 'ももタッチ', ...t(['えいっ', 'やわらかいでしょ？', '痛くないよ〜', 'ぽふっ♡'], TB) },
   tbPillow: { name: '太もも枕', ...bind({ text: 'ここで休んでいいよ？ ……ずっと♡', shapes: ['heart'] }) },
   tbSqueeze: { name: 'むちもも挟み', ...single({ pre: 'ぎゅ〜っ', text: '太ももに挟まれて、刻まれていく……', shapes: ['heart'] }) },
   tbShow: { name: '見せもも', ...single({ pre: '見てもいいよ？', text: 'むっちりした太ももから、目が離せない……', shapes: ['heart'] }) },
@@ -166,7 +166,7 @@ export const STAGE2_STAGES = {
   tbUltCenter: { name: 'バニーの舞台・やさしい終演', ...fin(16, 4.4, 'みんなで、やさしくしてあげる', 'おやすみ……また来てね', '#1a0a14') },
 
   // ---- おひめさま ----
-  himeKiss: { name: '姫の口づけ', ...t(['ちゅっ♡', '光栄に思いなさい', 'ありがたく受け取りなさいな'], HIME) },
+  himeKiss: { name: '姫の口づけ', ...t(['ちゅっ♡', '光栄に思いなさい', 'ありがたく受け取りなさいな', 'お気に召して？'], HIME) },
   himeEmbrace: { name: '離さない口づけ', ...bind({ text: 'んっ……♡ 逃がしませんわ。わたくしの唇から、離れられるとでも？', shapes: ['heart', 'lips'] }) },
   himeSplit: { name: '分身', ...single({ pre: 'わたくしは、ひとりではありませんのよ？', text: 'おひめさまが、ふたりに……', shapes: ['heart', 'star'] }) },
   himeSwap: { name: '入れ替わり', ...single({ pre: 'どれが本物か、おわかり？', text: '本物と分身が、入れ替わった……', shapes: ['heart', 'star'] }) },
@@ -174,6 +174,6 @@ export const STAGE2_STAGES = {
   himeAsk: { name: 'わたくしの下僕に', ...choice({ intro: 'わたくしの下僕に、なりませんこと？', give: 'ひざまずいてしまいそう……', accepted: 'よろしくてよ♡ ……では、口づけを', resistText: '首を振った' }) },
   himeFeast: { name: '姫の大饗宴', ...fin(18, 4.6, 'みな、あなたを吸いに来ましたのよ', '……満たされましたわ♡', '#2a1a04', ['heart', 'lips', 'star']) },
   himeSig: { name: '姫の口づけ（予告）' },
-  himeGrace: { name: '姫のご寵愛', ...single({ pre: '特別に、許してさしあげますわ', text: 'つやめく唇から、目が離せない……', shapes: ['heart', 'lips'] }) },
+  himeGrace: { name: '姫のご寵愛', ...single({ pre: '特別に、見せてさしあげますわ', text: 'つやめく唇から、目が離せない……', shapes: ['heart', 'lips'] }) },
   himeUltCenter: { name: '桃花の王宮', ...fin(18, 4.8, 'この草原は、すべてわたくしのもの', '……あなたも、ですわ♡', '#2a1a04', ['heart', 'lips', 'star']) }
 };

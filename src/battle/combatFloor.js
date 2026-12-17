@@ -68,6 +68,7 @@ export const floorMethods = {
     this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
     this.kneadFloorStart?.();   // もみほぐしは、階をまたがない（2026-12-15）
     this.kickFloorStart?.();   // 金的の構えも（2026-12-15）
+    this.finSuckFloorStart?.();   // 必殺ゲージに吸いつくのも（2026-12-16）
     this.eastFloorStart?.();   // おあずけの札・鈴の札・指わっか・堕ちるおくすりも（おくすりは残る。2026-12-15）
     this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
     if (!theme) return;
@@ -116,7 +117,7 @@ export const floorMethods = {
         if (u.kind !== 'enemy' || u.hp <= 0 || u.lured) continue;
         if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > r) continue;
         u.lured = true;
-        if (Math.random() < 0.5) this.speak(u, pick(['くんくん……♡ 暗くても、わかるよ', 'あっちから、濃い匂い……♡', '見えなくても、匂いでわかっちゃう♡']));
+        if (Math.random() < 0.5) this.speak(u, pick(['くんくん……♡ 暗くても、わかるよ', 'あっちから、濃い匂い……♡', '見えなくても、匂いでわかっちゃう♡', '暗いところに隠れても、むだだよ？ ……こんなに匂うもん', 'ふふ、濃くなってる。……どこにいるか、まるわかり']));
         this.emit('log', 'darkSmell', { name: u.name });
       }
     }
@@ -134,7 +135,7 @@ export const floorMethods = {
           this.fx({ type: 'flow', from: this.head(s), to: h, shapes: ['heart', 'star'], colors: [this.theme(s).main, '#ffd36b'], count: 10, size: [4, 7], life: 0.7, glow: true });
           this.fx({ type: 'callout', x: h.x, y: h.y - 40, text: `教わって、強くなった♡ Lv${j.level}`, color: '#9fe3ff', size: 16, life: 1.4, rise: 12 });
           this.emit('se', { id: 'girlGrowTick', tx: j.tx, ty: j.ty, gain: 0.7 });   // 2026-12-11：SE（前は無音）
-          this.speak(s, pick(['ほら、こうやって吸うの♡', 'よく見てて？ ……ここが弱いの', 'もっと、ねっとり……そう、上手♡']));
+          this.speak(s, pick(['ほら、こうやって吸うの♡', 'よく見てて？ ……ここが弱いの', 'もっと、ねっとり……そう、上手♡', 'あせらないで。……じっくり焦らしたほうが、たくさん出るの', 'ほら、この顔。……効いてるときの顔、覚えておいてね']));
         }
         this.emit('log', 'dojoTeach', { senior: s.name, junior: j.name, level: j.level });
       }
@@ -268,7 +269,7 @@ export const floorMethods = {
     // この敵ターンに、印に乗った主人公へ必殺技（自分から食らいに行ったことになる）
     e.intent = { kind: 'finisher', skillId, mark: { x: hero.tx, y: hero.ty }, volunteered: true };
     e.pendingSkill = null;
-    this.speak(e, '印、踏んじゃったね♡ ……じゃあ、本気でいくよ');
+    this.speak(e, pick(['印、踏んじゃったね♡ ……じゃあ、本気でいくよ', '自分から踏んだよね？ ……必殺、いくよ♡', 'わざと踏んだでしょ。……お望みどおり、本気で♡', '踏むってことは、されたいってことだよね？']));
     this.emit('log', 'floorLureMark', { name: e.name });
   },
 

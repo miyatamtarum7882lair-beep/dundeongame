@@ -6,7 +6,7 @@
 //   数値は balance.js の girls.kissDevil、台詞は data/dialogue/kissDevil.js の sys
 import { KISS_DIALOGUE } from '../../data/dialogue/kissDevil.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { addMeter, crossed, nearestOf, sayLater } from './common.js';
+import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'kissDevil';
 const K_MARK = 'kissDevil.mark';
@@ -113,7 +113,7 @@ export const kissKit = {
   damaged(e) {
     if (marksOf(this) <= 0) return;
     addMeter(this, K_MARK, -cfg(this).mark.hitDown, { max: markMax(this) });
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

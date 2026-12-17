@@ -16,9 +16,9 @@ import { webSnapshot } from '../ui/webProgress.js';
 
 // 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
 const WANT_LINES = {
-  charm: ['ねえ、もっと見とれて……？♡', 'わたしのこと、もっと好きになって♡'],
-  cruel: ['もっと……吸いたいな♡', 'ぜんぶ、搾り取ってあげたい……♡'],
-  tease: ['もっと、焦らしてあげたいな♡', 'ふふ、我慢してるとこ、もっと見せて？']
+  charm: ['ねえ、もっと見とれて？♡', 'わたしのこと、もっと好きになって', '目、そらせないでしょ？ もっと、くぎづけにしたいな', 'わたしを見るたび、ぼーっとしてほしいの♡', '次に会ったら、ひと目で負けちゃうくらいに……ね'],
+  cruel: ['もっと……吸いたいな♡', 'ぜんぶ、搾り取ってあげたい', 'ちょっとじゃ足りないの。からっぽになるまで、ね？', 'レベル、まだ残ってるよね……ぜんぶ欲しいな♡', '吸われたいって顔してる。じゃあ、遠慮しないよ？'],
+  tease: ['もっと、焦らしてあげたいな♡', 'ふふ、我慢してるとこ、もっと見せて？', 'すぐにはあげない。限界のちょっと手前で、止めてあげる', '「早く」って顔、もっとさせたいなぁ', 'じわじわがいいの。負けたくないのに負けそうな顔、好き♡']
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -256,7 +256,7 @@ export const treeMethods = {
         this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}が、魔性に堕ちた……「${ev.node?.name ?? '魔性'}」`, color: '#ff4fa3', size: 26, life: 3.2, wobble: 0.05 });
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.0 });
       }
-      if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, 'ねえ、見て……♡ これが、ほんとうのわたし'); });
+      if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, pick(['ねえ、見て……♡ これが、ほんとうのわたし', 'あなたが育ててくれたんだよ？ この姿', 'ほら、もう前のわたしじゃない……こわい？♡', '吸わせてくれたぶん、こんなに堕ちちゃった', 'ふふ……今度は、こっちが逃がさない番'])); });
       if (se) this.emit('se', { id: 'webCore' });
     } else if (ev.kind === 'lapComplete') {
       // 周の中央（2 周目「必殺技・改」・3 周目「極み」）
@@ -271,7 +271,7 @@ export const treeMethods = {
         this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}のスキルウェブ、${ev.lap} 周目を回り終えた……「${ev.node?.name ?? ''}」`, color: col, size: 26, life: 3.4, wobble: 0.05 });
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.2 });
       }
-      if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, ev.lap >= 3 ? 'これが、わたしの極み……もう、戻れないね♡' : 'まだ、上があったみたい……♡'); });
+      if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, ev.lap >= 3 ? pick(['これが、わたしの極み……もう、戻れないね♡', 'ここまで来たら、もう誰にも止められないよ', '極めちゃった……ぜんぶ、あなたのおかげ♡']) : pick(['まだ、上があったみたい……♡', 'もう一周、回っちゃった。まだまだ伸びるよ？', 'あなたから吸うたびに、また強くなるの♡'])); });
       if (se) this.emit('se', { id: 'webCore' });
     }
   }

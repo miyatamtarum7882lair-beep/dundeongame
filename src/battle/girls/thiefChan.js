@@ -180,7 +180,7 @@ function planBehind(c, e) {
   c.warnTile?.({ x, y, color: '#ff9933', label: 'うしろ', owner: e.id, turns: 1 });
   const hb = c.body(hero);
   c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 96, text: '背中を、ねらわれている……（振り向けば防げる）', color: '#ffb366', size: 17, life: 1.8 });
-  c.speak(e, pick(['うしろ、がら空き〜♡', 'ねえ、背中……見せてくれてるの？', 'つぎ、うしろからいくね♡']));
+  c.speak(e, pick(['うしろ、がら空き〜♡', 'ねえ、背中……見せてくれてるの？', 'つぎ、うしろからいくね♡', '振り向かないの？ じゃあ、背中もらうね♡', 'そのまま前向いてて〜？ すぐ行くから']));
   c.emit('se', { id: 'warning', gain: 0.5 });
   return true;
 }
@@ -194,11 +194,11 @@ function fireBehind(c, e) {
   const d = hero.dir ?? { dx: 0, dy: 1 };
   const still = hero.tx === P.hx && hero.ty === P.hy && d.dx === P.dx && d.dy === P.dy;
   if (!still) {
-    c.speak(e, pick(['あっ、気づかれた〜', 'ちぇー、振り向いちゃった', 'むー、カンがいいなぁ']));
+    c.speak(e, pick(['あっ、気づかれた〜', 'ちぇー、振り向いちゃった', 'むー、カンがいいなぁ', 'え、こっち見んの？ ずるくない？', 'はいはい、今回はやめとく〜']));
     return false;
   }
   if (!c.blinkBehind(e)) return false;
-  c.speak(e, pick(['うしろ、いただき♡', 'つかまえた〜♡ 背中、あったかいね']));
+  c.speak(e, pick(['うしろ、いただき♡', 'つかまえた〜♡ 背中、あったかいね', 'ばぁ♡ 振り向かなかったね〜', 'はい、おんぶ確定〜♡', '言ったじゃん、うしろから行くって♡']));
   if (!c.bound && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) c.startBound(e, 'thiefBackHold');
   return true;
 }
@@ -336,7 +336,7 @@ export const thiefKit = {
     if (reason === 'escape') {
       const wasKamo = kamoOf(this) >= C.kamo.callAt;
       addKamo(this, -C.kamo.lose.escape, e);
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, wasKamo ? SYS.endured : pick(['ちぇ〜、逃げられた', 'え〜、まだ出してないじゃん'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, wasKamo ? SYS.endured : pick(['ちぇ〜、逃げられた', 'え〜、まだ出してないじゃん', 'あ、ずるっ。せっかく背中あったかかったのに', 'ふーん、逃げるんだ。……また背中ねらうから'])); });
     }
     // ずっとおんぶ：離れても、張りついたまま
     if (flag(this, 'cling')) {
@@ -355,7 +355,7 @@ export const thiefKit = {
     if (target.speciesId === ID || !flag(this, 'watchMe')) return null;
     const me = this.exp.units.find((u) => u.speciesId === ID && !u.cloaked && this.exp.map?.isVisible?.(u.tx, u.ty));
     if (!me || Math.random() >= cfg(this).watchMe.dodge) return null;
-    this.later(0.2, () => { if (this.exp.units.includes(me)) this.speak(me, pick(['ねえ、どこ見てんの？ あたしだけ見て♡', 'よそ見とか、ありえないんだけど'])); });
+    this.later(0.2, () => { if (this.exp.units.includes(me)) this.speak(me, pick(['ねえ、どこ見てんの？ あたしだけ見て♡', 'よそ見とか、ありえないんだけど', 'その子より、あたしのほうがいいでしょ？', 'はい、手元が留守〜♡ ちゃんとこっち見な？'])); });
     return { dodge: true };
   },
 

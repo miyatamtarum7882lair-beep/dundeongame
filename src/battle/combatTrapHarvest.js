@@ -150,7 +150,7 @@ export const trapHarvestMethods = {
     if (chebyshev(hero.tx, hero.ty, e.tx, e.ty) <= 1) {
       this.save.currentRun.trapChain = null;
       const bind = this.trapBindOf(e);
-      this.speak(e, 'はい、到着♡ ……鎖の先は、ここでした');
+      this.speak(e, pick(['はい、到着♡ ……鎖の先は、ここでした', 'おかえり♡ 引っぱられるの、いやじゃなかったでしょ？', 'ずるずる来ちゃったね。足、ほとんど踏んばってなかったよ？', 'つかまえた♡ もう、鎖をほどく必要もないね', 'ここまで来たら、あとは捕まるだけ♡']));
       if (bind) this.later(0.3, () => { if (!this.bound && ex.units.includes(e)) this.startBound(e, bind, true); });
       return;
     }
@@ -198,7 +198,7 @@ export const trapHarvestMethods = {
         run.trapChain = { by: e.id, until: turn + (C.chainTurns ?? 5) };
         e.lured = true;
         this.trapCaughtFx({ ...def, label: '引き寄せの鎖' }, `${e.name}と、鎖でつながった……毎ターン引き寄せられ、着いたら拘束`);
-        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, 'つかまえた♡ ……ほら、こっちにおいで'); });
+        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['つかまえた♡ ……ほら、こっちにおいで', '鎖、つながっちゃった♡ 一歩ずつ、引き寄せてあげる', 'どこに逃げても、こっちに来るしかないよ？', 'たぐり寄せるの、楽しみ♡ 着いたら、ぎゅってするね', '引っぱったら来ちゃうの？ ふふ、かわいい'])); });
         return true;
       }
       case 'alarmBell': {
@@ -224,7 +224,7 @@ export const trapHarvestMethods = {
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
           e.lured = true;
           this.exp.refresh?.();
-          this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, 'くらっとしたね♡ ……うしろ、がら空き'); });
+          this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['くらっとしたね♡ ……うしろ、がら空き', 'ふらふら♡ 背中、もらっちゃった', 'はい、うしろ取った♡ 振り向けないでしょ？', '目、回ってるあいだに……ぴったりくっついちゃお', 'だいじょうぶ？ 支えてあげる……うしろから、ね♡'])); });
         }
         this.trapCaughtFx(def, ok ? `くらっとして（2 ターン）……${e.name}に、背中を取られた` : 'くらっとして、2 ターン動けない');
         return true;
@@ -270,7 +270,7 @@ export const trapHarvestMethods = {
         const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子たちの真ん中に現れる
         this.later(D * 0.62, () => this.trapCaughtFx(def, '女の子たちの、ど真ん中に飛ばされた……'));   // 2026-12-13：現れるころ（combatDomain.warpVisual の IN）
         this.emit('se', { id: 'heroWarp', gain: 0.9 });
-        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(best)) this.speak(best, 'みんなー♡ ……ごちそうが、飛んできたよ'); });
+        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(best)) this.speak(best, pick(['みんなー♡ ……ごちそうが、飛んできたよ', 'え、自分から来たの？ いらっしゃい♡', 'わぁ、まんなかに落ちてきた♡ 囲んじゃお', 'ちょうど呼ぼうと思ってたの。来てくれて、ありがと♡', 'どっちを向いても、わたしたちだね？'])); });
         return true;
       }
       case 'summonCircle': {
@@ -298,7 +298,7 @@ export const trapHarvestMethods = {
     this.emit('se', { id: 'boobDive', gain: 1 });
     this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
     this.charmStrike?.(e, 'bust', { beats: 2, size: 520, firstBeat: 0.25, power: 2, motion: 'smother', press: 0.3, sound: false });
-    this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['あらあら♡ ……自分から飛びこんでくるなんて', 'ぬるぬるのまま、いらっしゃい♡ ……もう離さない', 'いい子♡ ……胸の中で、ぜんぶ出していこうね'])); });
+    this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['あらあら♡ ……自分から飛びこんでくるなんて', 'ぬるぬるのまま、いらっしゃい。もう離さない', 'いい子♡ ……胸の中で、ぜんぶ出していこうね', '止まれなかったの？ それとも、止まらなかったの？', 'すべって来たって言い訳、ちゃんと用意してあげたよ♡', 'むにゅってしたね。……顔、うずめたままでいいよ'])); });
     this.emit('log', 'girlNote', { text: `ぬるぬるの床で滑って、${e.name}の胸に飛びこんでしまった（そのまま胸で拘束される）` });
     const bind = this.trapBindOf(e, 'bust');
     if (bind && !this.bound) this.later(0.9, () => { if (!this.bound && !this.defeated && this.exp.units.includes(e)) this.startBound(e, bind, true, { answer: 'charge', drainMul: C.diveDrainMul ?? 1.3 }); });
@@ -443,7 +443,7 @@ export const trapHarvestMethods = {
     const near = liveGirls(this).filter((u) => !u.lured).sort((a, c) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(c.tx, c.ty, hero.tx, hero.ty)).slice(0, S.call ?? 1);
     for (const u of near) {
       u.lured = true;
-      if (Math.random() < 0.5) this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pick(['いまの音……♡ 像に、ちゅってされたでしょ', '口づけの痕、増えてる♡ ……見せて', 'あ、像のキスの音♡ ……すぐ行くね'])); });
+      if (Math.random() < 0.5) this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pick(['いまの音……♡ 像に、ちゅってされたでしょ', '口づけの痕、増えてる♡ ……見せて', 'あ、像のキスの音♡ ……すぐ行くね', '石の唇にまで負けちゃうの？ ふふ', 'キスマーク、どこについたの？ 探しに行くね♡', 'いいなぁ、像ばっかり。わたしにもちゅってさせて？'])); });
     }
     if (n >= (S.markMax ?? 6) && e && !this.defeated && this.limitOn?.()) this.spillFrom?.(e, S.fullSpill ?? 1, { noCallout: true, log: '口づけの痕だらけで、像の投げキッスに経験値がこぼれた' });
   },

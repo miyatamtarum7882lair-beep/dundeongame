@@ -22,7 +22,7 @@ export const STAGE5_TABLE = {
   queenSucc: {
     color: '#c02060', sig: '命令の札', native: ['gaze', 'packLeader'],
     skills: [
-      ['qsHeel', 'ヒールの一撃', 'foot', 'atk', ['跪きなさい', 'あら、いい子♡']],
+      ['qsHeel', 'ヒールの一撃', 'foot', 'atk', ['跪きなさい', 'あら、いい子♡', '頭が高いわ', 'ほら、ヒールよ']],
       ['qsTread', '踏みつけ', 'foot', 'bind', '誰が動いていいと言ったの？ ……足の下で、おとなしくしてなさい'],
       ['qsRub', '足裏で塗りこむ', 'foot', 'bind', 'こぼしたものは、足で寄せておくわ。……わたしの方へ'],
       ['qsOrder', '跪きなさい', 'foot', 'single', '跪きなさい。……命令よ', '命令の声が、膝から力を抜く……'],
@@ -40,7 +40,7 @@ export const STAGE5_TABLE = {
   hushCat: {
     color: '#ffb040', sig: 'しーっ', native: ['swift', 'elusive'],
     skills: [
-      ['hcPaw', 'ねこパンチ', 'bust', 'atk', ['しーっ♡', 'にゃっ']],
+      ['hcPaw', 'ねこパンチ', 'bust', 'atk', ['しーっ♡', 'にゃっ', 'ないしょね♡', 'にゃーん']],
       ['hcHush', 'ないしょのぎゅー', 'mouth', 'bind', 'しーっ……声、出しちゃだめ。みんなに聞こえちゃう'],
       ['hcLick', '舌でぺろり', 'mouth', 'single', 'ぺろっ……ないしょね♡', 'ざらざらの舌が、耳をなぞる……'],
       ['hcMimic', '「たすけて」', 'mouth', 'single', '……たすけて', '仲間の声がして振り向くと、背中を取られた……'],
@@ -57,7 +57,7 @@ export const STAGE5_TABLE = {
   dragonMiko: {
     color: '#ff7a50', sig: '桃色の竜の息', unique: true, native: ['regen', 'guardian', 'leech'],
     skills: [
-      ['dmTail', '尾の一撃', 'bust', 'atk', ['ぬしよ', 'ほれ']],
+      ['dmTail', '尾の一撃', 'bust', 'atk', ['ぬしよ', 'ほれ', 'こぼせ、こぼせ', 'ふむ']],
       ['dmPillow', '抱き枕', 'bust', 'bind', 'ぬしは、わらわの抱き枕じゃ。……逃がさんぞ♡'],
       ['dmHunt', '宝探し', 'bust', 'bind', 'こぼれたものは、そのまま宝物庫へ。……ぜんぶ、わらわの宝じゃ'],
       ['dmBreath', '桃色の竜の息', 'mouth', 'single', 'ふぅー……♡', '甘い竜の息が、まわりごと包む……'],
@@ -75,7 +75,7 @@ export const STAGE5_TABLE = {
   lickOnee: {
     color: '#4080ff', sig: '見せなめ', native: ['allure', 'thorns'],
     skills: [
-      ['loTip', '舌先', 'mouth', 'atk', ['ん……♡', 'れろ']],
+      ['loTip', '舌先', 'mouth', 'atk', ['ん……♡', 'れろ', '想像した？', 'ちゅぱ']],
       ['loLick', 'なめとり', 'mouth', 'bind', '想像してたの、これでしょ？ ……ぜんぶ、なめとってあげる'],
       ['loEar', '耳の奥まで', 'mouth', 'single', '……音、聞こえる？', '耳の奥まで、湿った音が入ってくる……'],
       ['loCount', '舌で数える', 'mouth', 'single', 'いち、に……♡', '舌がひと数えごとに、こぼさせる……'],
@@ -92,7 +92,7 @@ export const STAGE5_TABLE = {
   dropoutMage: {
     color: '#b050ff', sig: '失敗魔法のくじ', native: ['caller', 'gourmet'],
     skills: [
-      ['dpBonk', '杖でぽかり', 'bust', 'atk', ['えいっ！', 'あ、ごめんなさい！']],
+      ['dpBonk', '杖でぽかり', 'bust', 'atk', ['えいっ！', 'あ、ごめんなさい！', 'わわっ！', 'せ、せんぱい！']],
       ['dpFeed', '魔力の補給', 'bust', 'bind', 'せんぱいの魔力、ちょっとだけ補給させてください……！'],
       ['dpLeak', '魔力漏れ', 'bust', 'bind', 'あ、あれ？ 止まらない……せんぱいから、こぼれちゃってます！'],
       ['dpFail', '失敗魔法', 'bust', 'single', 'えいっ！ ……あっ', '失敗した魔法が、なぜかこちらに降りかかる……'],
@@ -110,7 +110,7 @@ export const STAGE5_TABLE = {
   crestGal: {
     color: '#ff40a0', sig: '淫紋の光', native: ['swift', 'gourmet'],
     skills: [
-      ['cgNail', 'ネイルでつん', 'bust', 'atk', ['つん♡', 'おにーさん']],
+      ['cgNail', 'ネイルでつん', 'bust', 'atk', ['つん♡', 'おにーさん', 'はい、ここ♡', '光った～']],
       ['cgCarve', '刻みこみ', 'bust', 'bind', 'じっとしてて～。……はい、刻んだ♡'],
       ['cgTrace', 'ハートのなぞり', 'bust', 'single', 'ここ、なぞったら……ほら♡', '下腹のハートをなぞられて、こぼれる……'],
       ['cgGlow', '淫紋の光', 'bust', 'single', 'あ、また光った♡', '淫紋が光って、胸の奥がうずく……'],
@@ -127,7 +127,7 @@ export const STAGE5_TABLE = {
   fallingAngel: {
     color: '#80d0ff', sig: '取り立ての天秤', native: ['regen', 'veil'],
     skills: [
-      ['faStroke', '羽でなでる', 'bust', 'atk', ['大丈夫ですか？', 'よしよし']],
+      ['faStroke', '羽でなでる', 'bust', 'atk', ['大丈夫ですか？', 'よしよし', '勇者さま♡', '借り、ひとつ']],
       ['faHug', '天使の抱擁', 'bust', 'bind', '助けてあげたぶん……少しだけ、返してくださいね？'],
       ['faHide', '羽の中', 'bust', 'bind', '羽の中に、しまっておきますね。……こぼれたものも'],
       ['faBless', '祝福', 'bust', 'single', 'みなさん、がんばって♡', '祝福の光が、女の子たちを癒やしていく……'],
@@ -145,7 +145,7 @@ export const STAGE5_TABLE = {
   scentBunny: {
     color: '#e03050', sig: '香りの檻', native: ['allure', 'beckon'],
     skills: [
-      ['sbPush', '胸で押す', 'bust', 'atk', ['嗅いで？', 'ふふっ']],
+      ['sbPush', '胸で押す', 'bust', 'atk', ['嗅いで？', 'ふふっ', '深呼吸♡', 'いい匂い？']],
       ['sbHug', '香りの抱擁', 'bust', 'bind', 'ほら、胸の中で深呼吸。……いい匂いでしょ♡'],
       ['sbMelt', '香りでとろかす', 'bust', 'single', 'とろけちゃった？', '甘い香りに、体の奥からとろかされる……'],
       ['sbTrail', '残り香', 'bust', 'single', 'わたしの通ったあと、いい匂いでしょ？', '残り香を吸いこむたびに、濃くなっていく……'],
@@ -162,7 +162,7 @@ export const STAGE5_TABLE = {
   squatBunny: {
     color: '#c0c8e0', sig: '次の方どうぞ', native: ['packLeader', 'guardian'],
     skills: [
-      ['sqPush', 'お尻で押す', 'hip', 'atk', ['失礼いたします', 'えいっ♡']],
+      ['sqPush', 'お尻で押す', 'hip', 'atk', ['失礼いたします', 'えいっ♡', 'お席へどうぞ', 'ずっしり♡']],
       ['sqSit', 'お尻の下', 'hip', 'bind', 'お客さまは、わたくしの下でお待ちくださいね♡'],
       ['sqDrop', '腰を落とす', 'hip', 'bind', '少し、体重をかけますね。……こぼれたものは、順番に'],
       ['sqWeight', '重み', 'hip', 'single', 'ずっしり、ですね♡', 'お尻の重みが、少しずつ圧をためていく……'],
@@ -180,7 +180,7 @@ export const STAGE5_TABLE = {
   whiteSucc: {
     color: '#f0f0ff', sig: '白い器', native: ['veil', 'regen'],
     skills: [
-      ['wsHand', '白い手', 'bust', 'atk', ['迷える方', 'さあ']],
+      ['wsHand', '白い手', 'bust', 'atk', ['迷える方', 'さあ', '清めましょう', 'いただきます']],
       ['wsWing', '白い羽の抱擁', 'bust', 'bind', 'では、わたくしが直接……器へいただきますね'],
       ['wsWash', '洗い流し', 'bust', 'bind', '洗い流してさしあげます。……こぼれたものは、白くなりますね'],
       ['wsLamb', '迷える子へ', 'bust', 'single', 'あなたの仲間も、清めてさしあげましょう', '白い光が、仲間をやさしく包む……'],
@@ -198,7 +198,7 @@ export const STAGE5_TABLE = {
   bellGirl: {
     color: '#ffd040', sig: '鈴の合図', native: ['caller', 'packLeader'],
     skills: [
-      ['bgShake', '鈴のひと振り', 'bust', 'atk', ['ちりん♪', 'えへへ']],
+      ['bgShake', '鈴のひと振り', 'bust', 'atk', ['ちりん♪', 'えへへ', 'みーつけた♪', 'ちりりん♡']],
       ['bgJingle', 'ちりんちりん', 'bust', 'bind', 'ちりんちりん♪ ……ほら、みんな聞こえてるよ'],
       ['bgBell', '鈴をつける', 'bust', 'single', 'はい、鈴♪ ……どこにいても聞こえるよ', '首もとに、小さな鈴をつけられた……'],
       ['bgBeat', '鈴の拍子', 'bust', 'single', 'いち、に、ちりん♪', '拍に合わせて、揺らされてこぼれる……'],
@@ -215,7 +215,7 @@ export const STAGE5_TABLE = {
   crowdOnee: {
     color: '#5a4060', sig: '満員の輪', native: ['swift', 'packLeader'],
     skills: [
-      ['coPass', 'すれ違い', 'hip', 'atk', ['ごめんなさい', '狭くて……♡']],
+      ['coPass', 'すれ違い', 'hip', 'atk', ['ごめんなさい', '狭くて……♡', 'あら、失礼', '押さないで……♡']],
       ['coPack', '満員の密着', 'hip', 'bind', '動けないわね。……わたしも、動けないの♡'],
       ['coSqueeze', '押しくら', 'hip', 'bind', 'お尻で、ぎゅっ。……こぼれても、拾えないわね'],
       ['coCrowd', '人混み', 'hip', 'single', '混んでますね……♡', '人混みに押されて、お尻が押しつけられる……'],
@@ -233,7 +233,7 @@ export const STAGE5_TABLE = {
   copyImp: {
     color: '#40a0ff', sig: '小悪魔のちゅー', native: ['gourmet', 'elusive'],
     skills: [
-      ['ciPunch', 'ちゅっ', 'mouth', 'atk', ['ちゅっ♡', 'ざこおにいちゃん♡']],
+      ['ciPunch', 'ちゅっ', 'mouth', 'atk', ['ちゅっ♡', 'ざこおにいちゃん♡', 'ちゅー♡', 'おにいちゃん♡']],
       ['ciHands', 'ぎゅーっ', 'bust', 'bind', 'ぎゅーってしてあげる♡ ……おにいちゃんの顔、あたしの胸にうずまってるよ？'],
       ['ciCopy', '耳もとで、ちゅー', 'mouth', 'single', 'おにいちゃん、耳かして？ ……ちゅっ♡', '耳もとに小さな唇が吸いついて、力が抜ける……'],
       ['ciWeak', '吸いつき', 'mouth', 'single', 'ここ、弱いでしょ？ ……ちゅうちゅうしてあげる', '唇に吸いつかれて、こぼれる……'],
@@ -250,11 +250,11 @@ export const STAGE5_TABLE = {
   prefect: {
     color: '#a0a0c0', sig: '違反ノート', native: ['gaze', 'caller'],
     skills: [
-      ['prGuide', '耳もとの注意', 'mouth', 'atk', ['止まりなさい', '一つ目ね']],
+      ['prGuide', '耳もとの注意', 'mouth', 'atk', ['止まりなさい', '一つ目ね', '違反よ', '記録します']],
       ['prReflect', '反省の時間', 'bust', 'bind', '座りなさい。……反省の時間よ。わたしの胸の中で'],
       ['prCheck', '持ち物検査', 'bust', 'single', '持ち物検査です', '胸を押しつけられながら探られて、こぼれたものを没収される……'],
       ['prEscort', '連行', 'bust', 'single', '来なさい。……居残りの部屋へ', '腕を胸に抱えこまれて、空き教室へ連れていかれる……'],
-      ['prNote', '違反ノート', 'mouth', 'pose', '廊下は走らない。……書いておくわね（舌を少し出して、うれしそうに）'],
+      ['prNote', '違反ノート', 'mouth', 'pose', '廊下は走らない。……ふふ、書いておくわね'],
       ['prBig', '停学', 'bust', 'big', 'しばらく、ここから出さないわ'],
       ['prAsk', '反省文、書きなさい', 'mouth', 'ask', '反省文、書きなさい。……書き終わるまで、耳もとで読み上げてあげる'],
       ['prSig', '違反ノート', 'mouth', 'sig'],
@@ -267,7 +267,7 @@ export const STAGE5_TABLE = {
   clawFiend: {
     color: '#8020a0', sig: '爪の手', unique: true, native: ['guardian', 'packLeader', 'regen'],
     skills: [
-      ['cfPinch', '爪でつまむ', 'bust', 'atk', ['虫め', 'ふふ']],
+      ['cfPinch', '爪でつまむ', 'bust', 'atk', ['虫め', 'ふふ', '近う寄れ', '献上せよ']],
       ['cfCage', '爪の檻', 'bust', 'bind', '爪の届く所まで、来たな。……胸の中で、肥えるがよい'],
       ['cfTaste', '献上品の味見', 'bust', 'bind', '味見じゃ。……こぼれたものは、部下に拾わせよう'],
       ['cfClaw', '爪の手', 'hand', 'single', '爪の届く所まで、来い', '大きな爪の手に掴まれて、玉座の前へ引き寄せられる……'],
@@ -285,7 +285,7 @@ export const STAGE5_TABLE = {
   collarImp: {
     color: '#ff60b0', sig: '首輪のリード', native: ['thorns', 'frenzy'],
     skills: [
-      ['ckNip', '甘噛み', 'mouth', 'atk', ['かぷっ♡', 'ペットくん']],
+      ['ckNip', '甘噛み', 'mouth', 'atk', ['かぷっ♡', 'ペットくん', 'おすわり♡', 'いい子♡']],
       ['ckTrain', 'ペットのしつけ', 'mouth', 'bind', 'おすわり。……首輪、引っぱっちゃうよ？'],
       ['ckPaw', 'お手', 'mouth', 'single', 'はい、お手♡', '手を取られて舐められ、こぼれる……'],
       ['ckWalk', 'お散歩', 'mouth', 'single', 'お散歩いこ♡', '首輪を引かれて、ずるずると引き寄せられる……'],
@@ -302,7 +302,7 @@ export const STAGE5_TABLE = {
   rainOnee: {
     color: '#80a0c0', sig: 'ハートの雨だれ', native: ['regen', 'allure'],
     skills: [
-      ['roDrop', 'しずく', 'bust', 'atk', ['濡れちゃうよ？', 'ほら']],
+      ['roDrop', 'しずく', 'bust', 'atk', ['濡れちゃうよ？', 'ほら', 'ぽつん……', '行かないで']],
       ['roShare', '相合い傘', 'bust', 'bind', 'もっと寄って。……濡れちゃうから♡'],
       ['roStay', '行かないで', 'bust', 'bind', '行かないで。……雨、まだやまないよ？'],
       ['roRain', '雨だれ', 'bust', 'single', 'ぽつ、ぽつ……♡', 'ハートの雫が降って、こぼれた分が傘へ流れていく……'],
@@ -320,7 +320,7 @@ export const STAGE5_TABLE = {
   pirate: {
     color: '#a02040', sig: '略奪', native: ['swift', 'lastWish'],
     skills: [
-      ['piHand', '早業', 'hand', 'atk', ['いただき♡', '坊や']],
+      ['piHand', '早業', 'hand', 'atk', ['いただき♡', '坊や', 'もーらい♡', 'お宝どこだい？']],
       ['piFrisk', '身体検査', 'hand', 'bind', '動くんじゃないよ。……どこに隠してるのかな♡'],
       ['piLoot', '略奪', 'hand', 'single', 'お宝、いただき♡', '持ち物が、あっという間に積み荷にされる……'],
       ['piPocket', 'ポケットの底まで', 'hand', 'single', 'ポケットの底まで、全部さ', '手で探り尽くされて、こぼれる……'],
@@ -337,7 +337,7 @@ export const STAGE5_TABLE = {
   seniorWitch: {
     color: '#8a2040', sig: '公開授業', native: ['guardian', 'packLeader', 'caller'],
     skills: [
-      ['swPoint', '指し棒', 'bust', 'atk', ['はい、ここ', '見て']],
+      ['swPoint', '指し棒', 'bust', 'atk', ['はい、ここ', '見て', 'ここ、試験に出るわ', 'はい、注目']],
       ['swDemo', '実演', 'bust', 'bind', 'はい、みんな見て。ここをこうすると……ほら♡'],
       ['swLab', '実習', 'bust', 'bind', '実習よ。……こぼれたものは、生徒が拾いなさい'],
       ['swLecture', '弱点の講義', 'bust', 'single', 'この子の弱点は、ここ。覚えておいて', '弱いところを、階じゅうに教えられる……'],
@@ -355,7 +355,7 @@ export const STAGE5_TABLE = {
   bully: {
     color: '#b07850', sig: '通せんぼ', native: ['thorns', 'swift'],
     skills: [
-      ['byPoke', '小突く', 'hand', 'atk', ['ほらほら', 'ざーこ']],
+      ['byPoke', '小突く', 'hand', 'atk', ['ほらほら', 'ざーこ', 'よわっ', 'なに、その顔']],
       ['byLock', 'ヘッドロック', 'bust', 'bind', 'つかまえた♡ ……逃げられると思った？'],
       ['byKick', '蹴り飛ばし', 'foot', 'single', 'あ、ごめーん。蹴っちゃった♡', 'こぼれた雫を、目の前で蹴り飛ばされる……'],
       ['byNick', 'あだ名', 'hand', 'single', 'ねえ、すぐ出ちゃうくん♡', 'あだ名で呼ばれて、顔が熱くなる……'],
@@ -372,7 +372,7 @@ export const STAGE5_TABLE = {
   peachHorn: {
     color: '#ff88c0', sig: 'ベッドの誘い', native: ['allure', 'veil'],
     skills: [
-      ['phKiss', 'なでなで', 'mouth', 'atk', ['よしよし♡', 'ちゅっ']],
+      ['phKiss', 'なでなで', 'mouth', 'atk', ['よしよし♡', 'ちゅっ', 'がんばったね♡', 'おいで♡']],
       ['phHold', '抱っこ', 'bust', 'bind', 'おねえちゃんのとこ、おいで♡ ……もう、がんばらなくていいよ'],
       ['phBed', 'ベッド', 'bust', 'single', 'ベッド、空いてるよ？', 'ふかふかのベッドが、すぐそばに現れる……'],
       ['phCarry', '抱っこしてベッドへ', 'bust', 'single', 'はい、ベッドまで抱っこ♡', '抱き上げられて、ベッドまで運ばれていく……'],
@@ -389,7 +389,7 @@ export const STAGE5_TABLE = {
   violetHorn: {
     color: '#8040c0', sig: '吸い上げ', native: ['leech', 'frenzy'],
     skills: [
-      ['vhTrace', '指先', 'hand', 'atk', ['姉さん', 'ふうん']],
+      ['vhTrace', '指先', 'hand', 'atk', ['姉さん', 'ふうん', 'ここね', 'いただくわ']],
       ['vhSiphon', '吸い上げ', 'bust', 'bind', 'ここからは、わたしの番。……全部、吸い上げるわ'],
       ['vhWring', '搾りきり', 'hand', 'bind', '搾りきるわ。……こぼれたものも、残さず'],
       ['vhFinger', '指のなぞり', 'hand', 'single', 'ここ、弱いのね', '指先で、弱いところをなぞられる……'],
@@ -407,7 +407,7 @@ export const STAGE5_TABLE = {
   pinkSaint: {
     color: '#ff70c0', sig: '総決算', boss: true, final: true, native: ['gaze', 'packLeader', 'regen', 'gourmet'],
     skills: [
-      ['psTouch', '慈しみ', 'bust', 'atk', ['迷い子さん', 'さあ']],
+      ['psTouch', '慈しみ', 'bust', 'atk', ['迷い子さん', 'さあ', '許します', 'ひとつ']],
       ['psEmbrace', '抱擁', 'bust', 'bind', 'この冒険で、たくさん失いましたね。……全部、受けとめてあげます'],
       ['psPenance', '懺悔', 'mouth', 'bind', 'お名前を呼びましょう。……ひとりずつ、こぼしてくださいね'],
       ['psBless', '祝福', 'bust', 'single', '楽にしてあげますね♡', '祝福の光で、我慢が戻る。……借りとして'],

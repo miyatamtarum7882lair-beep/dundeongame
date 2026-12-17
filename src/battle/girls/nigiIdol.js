@@ -92,7 +92,7 @@ export const idolKit = {
     if (answer === 'accept') e.idolHoldUntil = turn(this) + cfg(this).hold.turns * 2;
     else if (answer === 'resist' && flag(this, 'smile') && !holding(this, e)) {   // 営業スマイル（ウェブ）
       e.idolHoldUntil = turn(this) + cfg(this).hold.turns;
-      sayLater(this, e, 0.2, 'じゃあ、握手だけ♡');
+      sayLater(this, e, 0.2, pick(['じゃあ、握手だけ♡', 'ざんねん。……でも、握手は別腹だよね？', '手、ほどいちゃった？ じゃあもう一回、握手から♡']));
     }
   },
 

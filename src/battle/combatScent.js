@@ -17,11 +17,11 @@ import { BURST_MOCK } from '../data/burstMock.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
-  { tag: 'くんくん……♡', verb: '匂いを嗅ぎつけた', how: '匂いで', lines: ['くんくん……♡ 経験値の匂いがする', 'あっちから、おいしそうな匂い……♡'] },
-  { tag: '……感じる♡', verb: '気配を感じ取った', how: '気配で', lines: ['ん……感じる♡ いっぱい溜まってるでしょ', 'わかるよ？ ……もう、とろけかけてる気配♡'] },
-  { tag: 'ぞわっ……♡', verb: '気配を肌で感じた', how: '肌で', lines: ['肌がぞわってした……♡ 近くにいるね', 'ぞくぞくする……♡ こっちだ'] },
-  { tag: 'ぺろっ……♡', verb: '甘さを舌で感じた', how: '舌で', lines: ['空気が、あまい……♡ 舌がぴりってする', 'ぺろっ……♡ おいしそうな味がする'] },
-  { tag: 'とくん……♡', verb: '気配を、鼓動で聞きつけた', how: '鼓動で', lines: ['とくん、とくん……♡ 胸の音、聞こえてるよ', 'その鼓動……もうすぐイっちゃう音だね♡'] }
+  { tag: 'くんくん……♡', verb: '匂いを嗅ぎつけた', how: '匂いで', lines: ['くんくん……♡ 経験値の匂いがする', 'あっちから、おいしそうな匂い……♡', '隠れてもむだだよ？ 匂いが、ここまで来てる', 'すんすん……我慢してる匂い。すぐ分かっちゃう'] },
+  { tag: '……感じる♡', verb: '気配を感じ取った', how: '気配で', lines: ['ん……感じる♡ いっぱい溜まってるでしょ', 'わかるよ？ ……もう、とろけかけてる気配♡', '壁の向こうでも、ちゃんと分かるよ', '近づいてる……気配が、どんどん甘くなってく'] },
+  { tag: 'ぞわっ……♡', verb: '気配を肌で感じた', how: '肌で', lines: ['肌がぞわってした……♡ 近くにいるね', 'ぞくぞくする……♡ こっちだ', '空気がぴりぴりしてる。……我慢、つらいんでしょ？', '肌がね、あなたのほうを向いちゃうの'] },
+  { tag: 'ぺろっ……♡', verb: '甘さを舌で感じた', how: '舌で', lines: ['空気が、あまい……♡ 舌がぴりってする', 'ぺろっ……♡ おいしそうな味がする', '風が甘いの。……近くで、溜めこんでるね', '舌の先に、あなたの味がとどいてる'] },
+  { tag: 'とくん……♡', verb: '気配を、鼓動で聞きつけた', how: '鼓動で', lines: ['とくん、とくん……♡ 胸の音、聞こえてるよ', 'その鼓動……もうすぐ果てちゃう音だね♡', 'どきどき、速くなってる。……ここまで聞こえるよ', '鼓動、隠せないね？ 近くにいるの、分かってる'] }
 ];
 // その子の感じ方（種族ごとに決まる）
 export function senseKindOf(speciesId) {
@@ -33,30 +33,35 @@ export function senseKindOf(speciesId) {
 const TEASE_LINES = [
   'ふふ、もうすぐだね♡ ……でも、まだ捕まえてあげない',
   'もっと薄くなってから……♡ そのほうが、濃いのが出るよ',
-  '逃げてもいいよ？ ……どうせ、すぐ限界になるから♡'
+  '逃げてもいいよ？ ……どうせ、すぐ限界になるから♡',
+  '捕まえるのは、いちばんおいしくなってから',
+  '今はまだ見てるだけ。……熟すの、待ってるの',
+  '追いかけてほしい？ ……ふふ、まだ、だーめ'
 ];
 // 目配せして集まる（連携）
-const PACK_LINES = ['みんな、来て……♡ もうすぐだよ', 'いまだね♡ ……せーので、ね？', 'ね、いっしょに捕まえよ♡'];
-const PACK_JOIN_LINES = ['わたしも♡', 'いっしょに……♡', 'せーのっ♡'];
+const PACK_LINES = ['みんな、来て……♡ もうすぐだよ', 'いまだね♡ ……せーので、ね？', 'ね、いっしょに捕まえよ♡', 'ほら、いい匂い。……みんなで囲も？', 'ちょうど食べごろ。……集まって'];
+const PACK_JOIN_LINES = ['わたしも♡', 'いっしょに……♡', 'せーのっ♡', 'まぜて？', '待ってた♡'];
 // 焦らし（凝縮させる）
 const EDGE_LINES = [
   'まだだめ♡ もっと濃くしてから……',
   'くんくん……♡ いい匂いになってきた',
   'ん……濃くなってきたの、わかる♡',
-  'とくん、とくんって……♡ もうイきそうな音',
-  'ほら、ぎりぎり……♡ イかせてあげない',
+  'とくん、とくんって……♡ もう果てそうな音',
+  'ほら、ぎりぎり……♡ まだ果てさせてあげない',
   'もうちょっと我慢して？ そのほうが、濃いのが出るから♡',
   'あと少しだったのにね♡ ……もう一回、ためよっか'
 ];
 // 焦らし役の交代（連携）
 const HANDOFF_LINES = [
   'つぎ、わたしね♡',
-  '交代♡ ……まだイかせちゃだめだよ？',
-  'いい匂い……♡ ほら、あなたの番'
+  '交代♡ ……まだ果てさせちゃだめだよ？',
+  'いい匂い……♡ ほら、あなたの番',
+  'はい、バトンタッチ。……もう少し、煮詰めよっか',
+  '次はわたしが焦らす番。……ぎりぎりで、止めてあげる'
 ];
 const SNIFFER_LINES = ['くんくん……♡', 'すんすん……♡ まだ薄いかな', 'もうすぐ……♡', '……感じる♡', 'ぞわっ……♡ 濃くなってきた', 'ぺろっ……♡ あまい'];
 // 合図（全員そろって）
-const CUE_LINES = ['せーの♡', 'みんなで……せーのっ♡', 'いまっ♡ ぜんぶちょうだい♡'];
+const CUE_LINES = ['せーの♡', 'みんなで……せーのっ♡', 'いまっ♡ ぜんぶちょうだい♡', 'はい、解禁♡', 'ぜんぶ、出しちゃお♡'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const scentMethods = {
@@ -252,7 +257,7 @@ export const scentMethods = {
     const skillK = edgeMasteryMul(masterLv, B).sec * (this.floorCfg().edgeSecMul ?? 1) * specialK;   // 寸止めの回廊
     bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', 'イきそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', '果てそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });
     bound.binders.forEach((b, i) => {
       const u = b.unit;
@@ -265,7 +270,7 @@ export const scentMethods = {
       this.emit('boundSkillShow', { unit: u, title: i === 0 ? `焦らし♡（${tu.label}）` : `${kind.tag}（${tu.short}）`, sub: (i === 0 ? `${tu.desc}` : '気配を感じながら、待っている') + skillTag, color: th.main, kind: 'edge' });
     });
     const lead = bound.binders[0]?.unit;
-    if (lead) this.speak(lead, taste.id === 'fresh' ? `${senseKindOf(lead.speciesId).tag} あ、もうイきそう♡ ……ちょっとだけ、ね？` : `${senseKindOf(lead.speciesId).tag} あ、もうイきそう。……まだ、だーめ♡`);
+    if (lead) this.speak(lead, taste.id === 'fresh' ? `${senseKindOf(lead.speciesId).tag} あ、もう果てそう♡ ……ちょっとだけ、ね？` : `${senseKindOf(lead.speciesId).tag} あ、もう果てそう。……まだ、だーめ♡`);
     this.emit('log', 'edgeTaste', { name: lead?.name ?? '', taste: taste.label, desc: taste.desc });
     if (masterLv >= B.edgeMastery.announceFrom) this.emit('log', 'edgeMasterLead', { level: masterLv, title: edgeTitleOf(masterLv, B), mul: skillK.toFixed(2) });
     this.emit('se', { id: 'temptPrelude', gain: 0.8 });

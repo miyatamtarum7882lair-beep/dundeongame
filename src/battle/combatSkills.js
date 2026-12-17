@@ -285,7 +285,7 @@ export const skillMethods = {
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 18, size: [4, 8], life: 0.6, glow: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 26, text: `EXP -${res.lost}`, style: 'exp', drain: e.id });
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 90, text: '自分から、押し付けて……出してしまった', color: th.main, size: 20, life: 1.6 });
-    this.speak(e, ['あら……また、自分から？', 'ふふ、わたしの胸が、汚れてしまいました♡', 'わたしは、何もしていませんよ？'][Math.floor(Math.random() * 3)]);
+    this.speak(e, ['あら……また、自分から？', 'ふふ、わたしの胸が、汚れてしまいました♡', 'わたしは、何もしていませんよ？', '押しつけてきたのは、あなたのほうですからね', 'こんなことに、技を使ってしまうなんて……いけない人', '止めはしませんよ。お好きなだけ、どうぞ'][Math.floor(Math.random() * 6)]);
     this.emit('log', 'girlNote', { text: `押し付け自慰：自分から${e.name}に押し付けて、経験値を出してしまった（${e.name}が少し強くなった）` });
   },
 

@@ -12,7 +12,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { strikeFxOf } from '../data/strikeFx.js';
 import { onomaForStrike } from '../data/onomatopoeia.js';
 // 押し当ての型（2026-12-15）：押し当て終わりに一時状態が付く（SOFT）・拍ごとに沈み込む（SINK）
-const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce']);
+const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce', 'yusa']);
 const SINK_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'tread']);
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
@@ -310,7 +310,7 @@ export const enemyMethods = {
     const hero = this.exp.hero;
     if (this.exp.perchReleased ? this.exp.perchReleased(e) : this.exp.map?.onBalcony?.(hero.tx, hero.ty) || this.exp.map?.decoAt?.(hero.tx, hero.ty) === DECO.STEPS) {
       e.perch = false;
-      if (Math.random() < 0.5) this.speak(e, pick(['あら、上がってきちゃった♡', 'ここまで来たの？ ……じゃあ、近くで遊ぼ', 'ふふ、階段、がんばったね♡']));
+      if (Math.random() < 0.5) this.speak(e, pick(['あら、上がってきちゃった♡', 'ここまで来たの？ ……じゃあ、近くで遊ぼ', 'ふふ、階段、がんばったね♡', '上から見てたよ？ ……ずっと、あなたのこと', 'わざわざ会いに来てくれたんだ♡', 'もう、上から撃つだけじゃつまらないね']));
       return;
     }
     for (const a of actions) {
@@ -603,7 +603,7 @@ export const enemyMethods = {
         if (!reachOk(this.exp.map, e.tx, e.ty, x, y)) continue;   // 2026-12-12：高台の上と下には、呼び寄せない（こすり合わせられない）
         far.moveTo(x, y);
         this.emit('unitStep', far);
-        this.speak(e, 'ねえ、こっち来て♡ ……見せつけちゃお');
+        this.speak(e, pick(['ねえ、こっち来て♡ ……見せつけちゃお', 'ほら、となり来て？ ……ふたりで、見せてあげよ', 'ねえ、手伝って♡ ……この人、見たがってるから', 'いっしょに、くっつこ？ ……目、離せなくしてあげよ']));
         return far;
       }
     }

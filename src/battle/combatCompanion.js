@@ -292,8 +292,8 @@ export const companionMethods = {
     this.emit('se', { id: 'deepDrainKiss', delay: 0.3, tx: e.tx, ty: e.ty, gain: 0.8 });
     this.companionPerilSe(a, 'taken', 1, { delay: 0.1, by: e });   // 仲間の危機（2026-12-07）：連れ去られる声
     if (ex.units.includes(e)) this.later(0.5, () => this.speak(e, pick(final
-      ? ['この子は、もうわたしのもの♡ ……さよなら、勇者さま', 'ごちそうさま♡ ……この子、夢の奥で、ずっと可愛がってあげる']
-      : ['この子、もらっていくね♡ ……返してほしかったら、追いかけてきて？', 'ふふ、いい子……おうちに連れて帰っちゃお♡', '取り返しに来てね？ ……来られたら、だけど♡'])));
+      ? ['この子は、もうわたしのもの♡ ……さよなら、勇者さま', 'ごちそうさま♡ ……この子、夢の奥で、ずっと可愛がってあげる', '追いかけてきても、もう、どこにもいないよ♡', 'この子の最後の声、聞こえた？ ……あなたの名前だったよ♡']
+      : ['この子、もらっていくね♡ ……返してほしかったら、追いかけてきて？', 'ふふ、いい子……おうちに連れて帰っちゃお♡', '取り返しに来てね？ ……来られたら、だけど♡', '次の階で待ってるね♡ ……それまで、この子がもつかな？', '勇者さまの仲間、ちょっと借りてくね♡ ……返すころには、別の子かも'])));
     // 心が揺れる：我慢が削られる
     const shock = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (CB(this).shockMp ?? 0.1)));
     if (shock > 0) {
@@ -692,7 +692,7 @@ export const companionMethods = {
         const ab = this.body(a);
         this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 90, text: `${C.name}が、引きずられていく……！`, color: '#ff4fa3', size: 18, life: 1.6 });
         this.emit('se', { id: 'leashTug', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });   // 2026-12-11：SE（前は無音）
-        this.speak(e, pick(['こっち、来て♡ ……勇者さまには、見えないところで', 'ふふ、ふたりきりになろ？', 'ほら、勇者さまから離れちゃった♡']));
+        this.speak(e, pick(['こっち、来て♡ ……勇者さまには、見えないところで', 'ふふ、ふたりきりになろ？', 'ほら、勇者さまから離れちゃった♡', 'ここなら、声を出しても、勇者さまには届かないよ？', 'もっと奥へ……♡ だれにも見られないところで、ね']));
       }
     }
     return true;
@@ -738,7 +738,7 @@ export const companionMethods = {
     if (n && this.companionBlockSaid !== this.floorKey?.()) {
       this.companionBlockSaid = this.floorKey?.();
       const g = ex.units.find((u) => u.herdSlot?.guard && u.intent?.label === '通せんぼ');
-      if (g) this.later(0.3, () => { if (ex.units.includes(g)) this.speak(g, pick(['だーめ♡ あの子のところには、行かせない', 'ここは、通せんぼ♡', 'ほら、あの子の声……聞こえる？ ……でも、行かせてあげない'])); });
+      if (g) this.later(0.3, () => { if (ex.units.includes(g)) this.speak(g, pick(['だーめ♡ あの子のところには、行かせない', 'ここは、通せんぼ♡', 'ほら、あの子の声……聞こえる？ ……でも、行かせてあげない', '助けたいなら、わたしを押しのけてみる？ ……できるかな♡', 'あの子より、こっちを見て？ ……ほら、足が止まった♡'])); });
       this.emit('log', 'girlNote', { text: `女の子たちが、${C.name}のところへ行かせまいと、あいだをふさいでいる（通せんぼ）` });
     }
     return n;
@@ -1333,7 +1333,7 @@ export const companionMethods = {
       if (!w.resonated) {
         w.resonated = true;
         this.fx({ type: 'callout', x: wb.x, y: this.head(w).y - 70, text: '魔力が、共鳴している……', color: '#c9b8ff', size: 17, life: 1.8, rise: 6 });
-        this.speak(w, pick(['あら……いい魔力の匂い♡ あなた、魔法使いね？', 'ふふ、あなたのそばだと、魔法がよく通る♡', 'わたしの術式と、相性ばっちりね♡']));
+        this.speak(w, pick(['あら……いい魔力の匂い♡ あなた、魔法使いね？', 'ふふ、あなたのそばだと、魔法がよく通る♡', 'わたしの術式と、相性ばっちりね♡', 'その魔力、ちょっと分けてくれない？ ……ふふ、もらうけど♡']));
         this.emit('se', { id: 'chargeRise', tx: w.tx, ty: w.ty, gain: 0.5, params: { sec: 0.8 } });
         this.emit('log', 'girlNote', { text: `${w.name}と魔法使いちゃんの魔力が、共鳴している（${w.name}の魔法が強く・よく唱え・遠くまで届く。技も強い）` });
       }

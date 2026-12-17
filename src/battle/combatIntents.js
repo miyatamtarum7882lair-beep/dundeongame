@@ -24,6 +24,13 @@ export function pincerMates(a, b) {
 import { TILE, DECO } from '../dungeon/generate.js';
 
 const sign = Math.sign;
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+// 予告した行動のひとこと（どの子が言ってもよい形）
+const CHARGE_LINES = ['ふふ……ちょっと、待っててね。とっておき、溜めてるから♡', 'いまのうちに逃げる？ ……それとも、待っててくれる？', 'すごいの、いくからね。……じっとしてて♡', '溜めてるあいだに叩かれたら、困っちゃうな……叩けないよね？'];
+const CALL_LINES = ['みんなー、こっちこっち♡ いいの、見つけたよ！', 'ねえみんな、ここにいるよー♡', 'ひとりじゃもったいない♡ ……みんな、おいで！'];
+const PRIMP_LINES = ['じゃーん♡ ……ねえ、さっきより可愛いでしょ？', 'ほら、塗りなおしたの。……見とれてもいいよ？', 'おめかし、ばっちり♡ ……どこ見てるか、わかってるよ'];
+const FLEE_LINES = ['や、やだ……来ないで……！', 'きゃっ、こ、こわい……！', 'ま、待って……いまは、だめ……！'];
+const COVER_LINES = ['この子には、指一本……触れさせないんだから', 'その子をいじめるなら、先にわたしが相手だよ', 'だめ、この子はわたしが守るの'];
 
 /** (x0,y0) から (x1,y1) へのマス（両端を含む） */
 function lineTiles(x0, y0, x1, y1) {
@@ -328,7 +335,7 @@ export const intentPlusMethods = {
         this.actedThisTurn = true;
         this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
         this.fx({ type: 'swirl', x: this.body(e).x, y: this.body(e).y - 10, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 16, r0: 90, r1: 10, turns: 1.4, life: 0.9, size: [5, 9], glow: true });
-        say('ふふ……ちょっと、待っててね。とっておき、溜めてるから♡');
+        say(pickOne(CHARGE_LINES));
         this.fx({ type: 'callout', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 60, text: `溜め：「${this.skillLabel(intent.skillId, e)}」 届く ${this.chargeRangeOf(e, intent.skillId)} マス`, color: '#ffb020', size: 18, life: 2.2 });
         this.emit('log', 'chargeUpStart', { name: e.name, skill: this.skillLabel(intent.skillId, e), turns: I.chargeUp.turns });
         return null;
@@ -351,7 +358,7 @@ export const intentPlusMethods = {
           n += 1;
         }
         if (n < I.callAllies.maxCall) n += this.exp.eliteCall?.(e, I.callAllies.spawn) ?? 0;
-        say('みんなー、こっちこっち♡ いいの、見つけたよ！');
+        say(pickOne(CALL_LINES));
         this.fx({ type: 'ring', x: this.body(e).x, y: this.body(e).y, r: 90, color: th.main, width: 5, alpha: 0.8, life: 0.8 });
         this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
         this.emit('log', 'alliesCalled', { name: e.name, count: n });
@@ -369,7 +376,7 @@ export const intentPlusMethods = {
         this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
         this.fx({ type: 'burst', x: this.body(e).x, y: this.head(e).y, shapes: ['star', 'heart'], colors: ['#ffffff', th.main, '#ffd36b'], count: 20, speed: [60, 180], size: [4, 8], life: 1.0, gravity: -40, glow: true });
         this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'おめかし完了♡', color: th.main, size: 22 });
-        say('じゃーん♡ ……ねえ、さっきより可愛いでしょ？');
+        say(pickOne(PRIMP_LINES));
         this.emit('log', 'primped', { name: e.name });
         return null;
       }
@@ -384,13 +391,13 @@ export const intentPlusMethods = {
           e.hp = Math.min(e.maxHp, e.hp + Math.max(0, heal));
           if (heal > 0) this.fx({ type: 'damage', delay: 0.3, x: this.body(e).x, y: this.head(e).y - 10, text: `HP +${heal}`, style: 'heal' });
           this.emit('log', 'enemyFled', { name: e.name });
-        } else say('や、やだ……来ないで……！');
+        } else say(pickOne(FLEE_LINES));
         return null;
       }
       case 'cover': {
         this.actedThisTurn = true;
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
-        say('この子には、指一本……触れさせないんだから');
+        say(pickOne(COVER_LINES));
         return null;
       }
       case 'pincer': {

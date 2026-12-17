@@ -13,7 +13,7 @@
 import { evStepTo, evOutsider } from './girls/girlEvent.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { HERO_WEB } from '../data/heroWeb.js';
-import { heroNodeDef, heroNodeOwned, heroWebView } from './heroWeb.js';
+import { heroNodeDef, heroNodeOwned, heroWebView, heroNodeColor } from './heroWeb.js';
 import { lineageOf } from '../data/lineages.js';
 import { expNeeded } from './damage.js';
 import { treeFlag, webCfg } from './skillTree.js';
@@ -46,14 +46,18 @@ const SPILL_TALK = {
     'いただきます♡ ……あなたの、目の前で',
     'ほら見て。あなたのだったのに……もう、わたしの♡',
     'おいしい♡ ……もっと、こぼしていいよ',
-    '拾っちゃった♡ 返してほしい？ ……だーめ'
+    '拾っちゃった♡ 返してほしい？ ……だーめ',
+    'あなたの頑張ってきたぶん、こんな味なんだね',
+    'ちゃんと見てた？ 飲みこむところ'
   ],
   binder: [
     'みんなに拾われてくの、見てるしかないね♡',
     '取り返したいのに、こぼれるのが止まらないんだ……？',
     '悔しいのに、ちょっと気持ちいい……って顔してる♡',
     'ほら、また一粒。……数えてあげよっか？',
-    '目の前で拾われるの、くやしいね♡ ……でも、離してあげない'
+    '目の前で拾われるの、くやしいね♡ ……でも、離してあげない',
+    '止めたいのに、止めたくない……どっちなの？',
+    'こぼれるたびに、みんなが寄ってくるね。人気者だよ'
   ]
 };
 // こぼれ技の連続（2026-12-06）：続けて使うと決めたとき（announce）・連鎖が伸びたとき（chain2・chain3・chain4：4 以上）。主人公の気持ちを、女の子が代弁する
@@ -62,22 +66,30 @@ const SPILL_REPEAT_TALK = {
     'まだ出るよね？ ……もう一回♡',
     'こぼれるの、止まらないんだ？ じゃあ、続けてあげる♡',
     '逃げないの？ ……ふふ、もう一回してほしいんだ',
-    'ほら、またこぼれる準備、できてる顔♡'
+    'ほら、またこぼれる準備、できてる顔♡',
+    '離れれば止まるのに……そこにいてくれるんだ',
+    'さっきの、まだ床に残ってるよ？ その上に、もう一回'
   ],
   chain2: [
     '二回目なのに、さっきよりたくさん♡',
     'また、こぼしちゃったね♡ ……もう、くせになってる？',
-    '拾われるの分かってるのに、止められないんだね♡'
+    '拾われるの分かってるのに、止められないんだね♡',
+    'ほら、また。……さっきより、こぼれるの早かったよ',
+    '二回目は、我慢するの忘れちゃった？'
   ],
   chain3: [
     '三回目♡ ……出すたびに、気持ちよくなってるでしょ',
     'ねえ、自分から差し出してるみたい♡',
-    'こぼれるたびに、腰が抜けていく顔……かわいい♡'
+    'こぼれるたびに、腰が抜けていく顔……かわいい♡',
+    'いち、に、さん……ちゃんと数えてるからね',
+    'もうやめたいって顔なのに、足はこっちに来てる'
   ],
   chain4: [
     'もう止まらないね♡ ……ぜんぶ、こぼしちゃお',
     '経験値、床いっぱい♡ ……みんなで拾ってあげる',
-    'こぼすために、ここに来たみたい♡ ……ほら、もう一回'
+    'こぼすために、ここに来たみたい♡ ……ほら、もう一回',
+    '数えるの、もうやめよっか。どうせ止まらないもんね',
+    '床、あなたの経験値でびしょびしょ……みんな、拾いほうだい'
   ]
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -99,18 +111,18 @@ export const SPILL_LOOK = {
 const STAT_KINDS = ['rp', 'mpMax', 'guard'];   // ふつうのまき散らしで、こぼれる能力
 const ALL_STAT_KINDS = [...STAT_KINDS, 'resist'];   // 搾り出し（combatHarvest.js）では、耐性も
 const STAT_LINES = {
-  rp: '悔しい？ ……その悔しさも、わたしがもらっちゃった♡',
-  mpMax: 'あなたの我慢、ひとくちもらっちゃった♡ ……もう、こらえきれないね',
-  resist: '耐える力も、もらっちゃった♡ ……もう、逃げられないね',
-  guard: 'ここ、もう守れないね♡ ……弱いところ、ぜんぶ覚えちゃった'
+  rp: ['悔しい？ ……その悔しさも、わたしがもらっちゃった♡', '見返してやるって気持ち、こぼれてたよ。拾っといたね', 'やり返す力、ぜんぶ飲んじゃった……次は、どうするの？'],
+  mpMax: ['あなたの我慢、ひとくちもらっちゃった♡ ……もう、こらえきれないね', 'こらえる力、ちょっと減っちゃったね。前より早く負けちゃうよ？', '鍛えてきた我慢、こんなにおいしいんだ……ごちそうさま'],
+  resist: ['耐える力も、もらっちゃった♡ ……もう、逃げられないね', '耐性、拾っちゃった。これからは、ぜんぶまともに効くよ', 'がんばって身につけたのに……わたしのになっちゃった'],
+  guard: ['ここ、もう守れないね♡ ……弱いところ、ぜんぶ覚えちゃった', '守りが、ひとつ消えたね。そこ、次から狙うから', 'ここ、ずっと隠してたんだ……もう丸見えだよ']
 };
 export const isThief = (u) => lineageOf(u?.speciesId) === 'thief';
 
 /** 主人公のスキルウェブの、持っているノード（中央・まれなスキルは除く） */
 export function ownedHeroNodes(p) {
   const out = [];
-  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm', 'X', 'Y', 'Z', 'W']) {   // Z・W：深層（2026-12-07）
-    const list = kind === 'Z' || kind === 'W' ? HERO_WEB.deep?.[zone]?.[kind === 'Z' ? 'major' : 'minor'] ?? [] : kind === 'X' || kind === 'Y' ? HERO_WEB.outer?.[zone]?.[kind === 'X' ? 'major' : 'minor'] ?? [] : HERO_WEB[zone]?.[kind === 'M' ? 'major' : 'minor'] ?? [];
+  for (const zone of ['charm', 'cruel', 'tease']) for (const kind of ['M', 'm', 'F', 'X', 'Y', 'Z', 'W']) {   // Z・W：深層（2026-12-07）
+    const list = kind === 'Z' || kind === 'W' ? HERO_WEB.deep?.[zone]?.[kind === 'Z' ? 'major' : 'minor'] ?? [] : kind === 'X' || kind === 'Y' ? HERO_WEB.outer?.[zone]?.[kind === 'X' ? 'major' : 'minor'] ?? [] : HERO_WEB[zone]?.[kind === 'M' ? 'major' : kind === 'F' ? 'fin' : 'minor'] ?? [];
     for (let i = 0; i < list.length; i++) {
       const id = `${zone}${kind}${i}`;
       if (heroNodeOwned(p, id) && heroNodeDef(id)?.ups) out.push(id);
@@ -477,7 +489,7 @@ export const spillMethods = {
     this.emit('se', { id: 'spillChain', delay: 0.2, gain: 0.8, params: { n: chain } });   // こぼれ連鎖が伸びた（2026-11-29）
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 185, text: `こぼれ連鎖 ×${chain}`, color: '#ff7ab8', size: 26 + 3 * chain, life: 1.8, wobble: 0.1 });
     if (K.webPts > 0) this.treeGain?.(e, { charm: K.webPts * extra, cruel: K.webPts * extra, tease: K.webPts * extra }, e);   // 連鎖のボーナス：その子が育つ（2026-12-06）
-    this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, chain >= K.habitAt ? 'もう、こぼすのが癖になっちゃったね♡' : pick(SPILL_REPEAT_TALK[chain >= 4 ? 'chain4' : chain === 3 ? 'chain3' : 'chain2'])); });
+    this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, chain >= K.habitAt ? pick(['もう、こぼすのが癖になっちゃったね♡', 'こぼさないと、落ちつかなくなってきた？', 'からだが、こぼし方を覚えちゃったね', '止めかた、もう思い出せないでしょ？']) : pick(SPILL_REPEAT_TALK[chain >= 4 ? 'chain4' : chain === 3 ? 'chain3' : 'chain2'])); });
   },
 
   /**
@@ -547,7 +559,7 @@ export const spillMethods = {
       this.save.currentRun.spillChain = { n: chain, turn: this.exp.turnCount ?? 0, by: lead.id };
     }
     const made = this.spillFrom(lead, n, { piece: spillers.length > 0 && Math.random() < (K.pieceChance ?? 0), label: `${combo.def?.name ?? '組み合わせ技'}……二人がかりで、こぼれた${chain >= 2 ? `（こぼれ連鎖 ×${chain}）` : ''}`, log: `${units.map((x) => x.name).join('と')}の組み合わせ技の決めで、経験値が ${n} つぶんまき散らされた${chain >= 2 ? `（こぼれ連鎖 ×${chain}）` : ''}` });
-    if (made && spillers.length) this.later(0.9, () => { if (this.exp.units.includes(lead)) this.speak(lead, units.length >= 3 ? 'みんなで搾ったら、こんなにこぼれた♡' : 'ふたりがかりだと、こぼれる量もすごいね♡'); });
+    if (made && spillers.length) this.later(0.9, () => { if (this.exp.units.includes(lead)) this.speak(lead, units.length >= 3 ? pick(['みんなで搾ったら、こんなにこぼれた♡', 'ひとりずつより、みんないっしょのほうが好きなんだね', 'ほら、床いっぱい……みんなで分けよっか']) : pick(['ふたりがかりだと、こぼれる量もすごいね♡', 'ひとりのときより、ずっと多いね……正直なからだ', 'はさまれると、こんなに出ちゃうんだ'])); });
     return made;
   },
 
@@ -568,7 +580,7 @@ export const spillMethods = {
       this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 185, text: '壁に押しつけられて……逃げ場もなく、こぼれていく', color: '#ff4fa3', size: 24, life: 2.4, wobble: 0.1 });
       this.fx({ type: 'shake', delay: 0.5, power: 1.2 });
       this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.25, mode: 'edge', life: 1.4, inSec: 0.05 });
-      this.later(1.6, () => { if (this.bound === bound && this.exp.units.includes(e)) this.speak(e, '壁ぎわだと、逃げられないね♡ ……ほら、ぎゅーって押しつけたら、もっと出ちゃう'); });
+      this.later(1.6, () => { if (this.bound === bound && this.exp.units.includes(e)) this.speak(e, pick(['壁ぎわだと、逃げられないね♡ ……ほら、ぎゅーって押しつけたら、もっと出ちゃう', 'うしろは壁、前はわたし……どこにも行けないね', '壁ぎわに来ちゃったのは、あなたのほうだよ？'])); });
       this.emit('log', 'girlNote', { text: `壁ぎわで、こぼれ拘束……こぼれる量・続く長さ・能力のこぼれやすさが大きい（壁から離れて捕まれば、弱まる）` });
     }
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 150, text: D.web ? 'こぼれ拘束……覚えたことまで、こぼれていく' : 'こぼれ拘束……抜け出さないと、こぼれ続ける', color: '#ff7ab8', size: 24, life: 2.2, wobble: 0.08 });
@@ -629,7 +641,7 @@ export const spillMethods = {
     const bo = sp.boost ?? {};   // スキルウェブ・壁ぎわ（spillBindBoost）
     // 満足して離す。ただし、自分から離れられない（selfLocked・あきらめ）あいだは、果てるまで続く（我慢も残さない：combatBindPulse）
     if (sp.sec >= K.maxSec + (mod.secAdd ?? 0) + (small?.secAdd ?? 0) + (bo.secAdd ?? 0) && !bound.selfLocked && !bound.giveUp) {
-      this.speak(e, '……ぜんぶ出たね♡ みんなに拾われる前に、取り返せるかな？');
+      this.speak(e, pick(['……ぜんぶ出たね♡ みんなに拾われる前に、取り返せるかな？', 'はい、おしまい。急がないと、床のぶん、みんなのになっちゃうよ', '離してあげる……拾いに行く元気、残ってる？']));
       this.escapeBound('release');
       return;
     }
@@ -653,13 +665,13 @@ export const spillMethods = {
     // ウェブが進んだ子：ノードまで（webBoost.webMax まで）
     if (!sp.web && !small && (bo.webChance ?? 0) > 0 && (sp.boostNodes ?? 0) < bo.webMax && Math.random() < bo.webChance) {
       const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
-      if (s) { sp.boostNodes = (sp.boostNodes ?? 0) + 1; if (Math.random() < 0.5) this.speak(e, '覚えたことまで、とろっと……♡ わたし、上手になったでしょ？'); }
+      if (s) { sp.boostNodes = (sp.boostNodes ?? 0) + 1; if (Math.random() < 0.5) this.speak(e, pick(['覚えたことまで、とろっと……♡ わたし、上手になったでしょ？', 'ウェブのほうまで、こぼれてきた……わたし、うまくなったでしょ', '身につけたことまで、出てきちゃったね'])); }
     }
     if (sp.web && sp.nodes < K.webMax && Math.random() < K.webChance) {
       const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
       if (s) {
         sp.nodes += 1;
-        if (Math.random() < 0.5) this.speak(e, 'ほら、覚えたことも、とろっと……みんな、拾ってね');
+        if (Math.random() < 0.5) this.speak(e, pick(['ほら、覚えたことも、とろっと……みんな、拾ってね', '経験値だけじゃなくて、覚えたことまで……もったいないね', '積み上げてきたもの、床に落ちてるよ？ みんな、早いもの勝ち']));
       }
     }
   },
@@ -724,7 +736,7 @@ export const spillMethods = {
     const b = this.body(e);
     this.fx({ type: 'callout', delay: 0.6, x: b.x, y: this.head(e).y - 60, text: '「ぜんぶ搾り出す」を構えた……', color: '#ffd36b', size: 22, life: 2.0, wobble: 0.08 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
-    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, 'もう止まらないね♡ ……次で、ぜーんぶ搾り出してあげる'); });
+    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['もう止まらないね♡ ……次で、ぜーんぶ搾り出してあげる', '次の番で、まとめて出しちゃお。離れるなら、今だよ？', '叩いて止める？ それとも、ぜんぶ出してみる？'])); });
     this.emit('log', 'girlNote', { text: `${e.name}が「ぜんぶ搾り出す」を構えた（次の番。隣にいると、能力がまとめてこぼれる。離れるか、叩けば止まる）` });
   },
 
@@ -742,7 +754,7 @@ export const spillMethods = {
     const b = this.body(e);
     if (dist > 1) {
       this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: '空振り', color: '#b9a8c4', size: 20, life: 1.2 });
-      this.speak(e, '……逃げられちゃった。次は、逃がさないから');
+      this.speak(e, pick(['……逃げられちゃった。次は、逃がさないから', 'あれ、いない……離れるの、上手になったね', 'せっかく、ぜんぶ出させてあげようと思ったのに']));
       return null;
     }
     const Fn = S(this).finale;
@@ -754,7 +766,7 @@ export const spillMethods = {
     this.emit('se', { id: 'flashback', gain: 0.8 });
     this.spillFrom(e, Fn.n, { label: 'ぜんぶ搾り出す', log: `${e.name}の「ぜんぶ搾り出す」で、経験値と能力がまとめてこぼれた` });
     for (let i = 0; i < Fn.pieces; i++) this.spillPiece(e, this.spillTiles(1)[0], { force: true });
-    this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, 'ぜーんぶ、出ちゃったね♡ ……みんな、拾っていいよ'); });
+    this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ぜーんぶ、出ちゃったね♡ ……みんな、拾っていいよ', 'からっぽの顔……床に散らばったの、ぜんぶあなたのだよ', '今まで集めてきたの、こんなにあったんだ。みんなで分けるね'])); });
     this.actedThisTurn = true;
     return null;
   },
@@ -780,7 +792,7 @@ export const spillMethods = {
     const th = this.theme(v);
     this.fx({ type: 'flow', from: this.head(u), to: this.head(v), shapes: ['lips', 'heart', 'dot'], colors: [th.main, '#ffffff', '#ff9fd0'], count: 10, size: [4, 8], life: 0.5, glow: true });
     this.fx({ type: 'callout', delay: 0.15, x: this.body(v).x, y: this.head(v).y - 56, text: `口移し♡　×${M.mul}`, color: th.main, size: 18, life: 1.4, wobble: 0.06 });
-    if (!this.spillGulpQuiet && Math.random() < 0.5) this.speak(u, 'はい、あーん……んっ♡ 半分こ、じゃなくて、ぜんぶあげる');
+    if (!this.spillGulpQuiet && Math.random() < 0.5) this.speak(u, pick(['はい、あーん……んっ♡ 半分こ、じゃなくて、ぜんぶあげる', 'ん……口移し。この人の、まだあったかいよ', '見てて。あなたのを、この子にあげちゃう']));
     this.emit('se', { id: 'kissAir', tx: v.tx, ty: v.ty });
     this.emit('log', 'girlNote', { text: `${u.name}が、拾った${s.kind === 'exp' ? '経験値' : `「${s.name}」`}を、${v.name}に口移しで渡した（${v.name}が ×${M.mul} で育つ）` });
     return v;
@@ -1097,7 +1109,7 @@ export const spillMethods = {
   spillNode(id, t) {
     const def = heroNodeDef(id);
     const prev = this.closeHeroNode(id);
-    const s = { x: t.x, y: t.y, kind: 'node', id, name: def.name, prev, born: this.exp.turnCount, seed: Math.random() * 10 };
+    const s = { x: t.x, y: t.y, kind: 'node', id, name: def.name, color: heroNodeColor(id), prev, born: this.exp.turnCount, seed: Math.random() * 10 };   // color：ノードの色分け（2026-12-16）
     this.spills().push(s);
     (this.p.spillNodePending ??= []).push({ id, prev });
     this.spillNodeBatchFx(def.name);   // 2026-12-13：同じときにこぼれた分は、知らせを 1 つに
@@ -1185,7 +1197,7 @@ export const spillMethods = {
     this.fx({ type: 'callout', delay: 0.9, x: to.x, y: this.head(u).y - 38, text: `${u.name}のスキルウェブが、1 周分進んだ（${done} 周 回り終えた）`, color: '#ffd36b', size: 20, life: 2.8 });
     this.fx({ type: 'shake', power: 1.4 });
     this.emit('se', { id: 'ultimateBoom', gain: 0.9 });
-    this.speak(u, 'これ、すっごく大事なものだったんでしょ？ ……もう、わたしのだよ♡');
+    this.speak(u, pick(['これ、すっごく大事なものだったんでしょ？ ……もう、わたしのだよ♡', 'こんなにきれいなの、こぼしちゃうんだ……返さないよ', '飲みこんじゃった。あなたの切り札、わたしが使ってあげる']));
     this.emit('log', 'girlNote', { text: `${u.name}が、こぼれたレアスキル「${s.name}」を拾った（もう戻らない。ウェブで開き直す）。${u.name}のスキルウェブが 1 周分進んだ` });
   },
 
@@ -1321,7 +1333,7 @@ export const spillMethods = {
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, s.amt / (R.expPer ?? 20)) * mul, { fromHero: false });
       this.treeGain(u, scalePts(C.pick.points, (R.webMul ?? 3) * mul), u);
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: `${shown}を、拾われた……`, color: L.color, size: 20, life: 2.2, wobble: 0.08 });
-      this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, STAT_LINES[s.kind]); });
+      this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(STAT_LINES[s.kind])); });
       this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${shown}を拾った（もう戻らない。${u.name}が育つ）` });
       this.emit('persist');
     } else if (s.kind === 'rare') {

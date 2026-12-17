@@ -260,7 +260,7 @@ const lewdCommonMethods = {
       if (d < 6 || d > 14 || !ex.map.isWalkable(x, y) || ex.unitAt(x, y)) continue;
       const e = ex.spawnEnemy(aff.girl, x, y);
       if (!e) continue;
-      this.later(1.6, () => { if (ex.units.includes(a)) this.speak(a, `${e.name}ちゃ〜ん、こっちこっち♡`, { bubble: true }); });
+      this.later(1.6, () => { if (ex.units.includes(a)) this.speak(a, ({ maidAlly: `${e.name}さま〜、こちらです♡ ご主人様が、お待ちですよ`, chinaAlly: `お〜い、${e.name}〜。こっち、ほぐしがいある子いるよ〜`, loverAlly: `${e.name}ちゃ〜ん、こっち♡ ……ダーリンに、見せつけよ？` })[a.adv.lewdAlly] ?? `${e.name}ちゃ〜ん、こっちこっち♡`, { bubble: true }); });
       this.emit('log', 'girlNote', { text: `${a.name}が、なかよしの${e.name}を呼んだ（この階のどこかにいる。そろうと、組み合わせ技「${aff.name}」）` });
       return e;
     }

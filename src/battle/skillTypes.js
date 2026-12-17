@@ -8,6 +8,8 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 import { styleIdOf } from './enemyStyle.js';
 import { SKILL_DEFS } from '../data/skills.js';
 
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
 export const skillTypeMethods = {
   /** すり抜け：主人公の背中側のマスへ一瞬で回り込む（空いていなければ、隣の空きマスへ） */
   blinkBehind(e) {
@@ -83,7 +85,7 @@ export const skillTypeMethods = {
     // sight：発動のとき、その子から見えていなければ外れる（物陰に隠れる。角の女帝さまの号令）
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > t.radius || (SKILL_DEFS[t.skillId]?.timed?.sight && !this.exp.map.isVisible(e.tx, e.ty))) {
       this.emit('log', 'timedMissed', { name: e.name, skill: this.skillLabel(t.skillId, e) });
-      if (this.exp.map.isVisible?.(e.tx, e.ty)) this.speak(e, 'あら……離れてしまわれましたか');
+      if (this.exp.map.isVisible?.(e.tx, e.ty)) this.speak(e, pick(['あら……離れちゃった', 'ちぇ、届かなかった。印、ちゃんと見てたんだ？', 'ふーん、逃げるの上手だね♡ 次はもっと近くで', 'せっかく溜めてたのに……もう、いじわる', 'よけられちゃった♡ でも、ちょっと残念そうな顔してない？']));
       return false;
     }
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
@@ -115,7 +117,7 @@ export const skillTypeMethods = {
     this.hs.mp -= pay;
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(e), shapes: ['heart', 'dot'], colors: [th.main, '#ffd6ec'], count: 22, size: [5, 9], life: 0.8, glow: true });
     this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 40, text: `取り立て我慢 -${pay}`, style: 'mp', big: true });
-    this.later(0.2, () => this.speak(e, pay >= L.amount ? 'ちゃんと返してくれて、えらいね♡' : '足りないの？ ……じゃあ、体で払ってもらおうかな♡'));
+    this.later(0.2, () => this.speak(e, pay >= L.amount ? pick(['ちゃんと返してくれて、えらいね♡', 'はい、返済完了♡ ……また貸してあげるね？', '利子つきで、きっちり。いい子だね', 'ふふ、借りたら返す。……払うとき、ちょっと嬉しそうだったよ？']) : pick(['足りないの？ ……じゃあ、体で払ってもらおうかな♡', 'あれ、足りないね。残りは、捕まえて取り立てるね', '返せないなら、しかたないよね？ 抱きしめて回収♡', '借りたのに払えないの？ ……ふふ、逃がさないよ'])));
     this.emit('log', 'loanCollected', { name: e.name, amount: pay, short: pay < L.amount });
     // 払いきれない（または MP が尽きた）：その子に捕まる
     if (pay < L.amount || this.mpSpent()) this.mpZeroCapture(e);
@@ -196,7 +198,7 @@ export const skillTypeMethods = {
     if (style === 'cling' && e.escapedAt != null && this.exp.turnCount - e.escapedAt <= S.recatchTurns) {
       esc *= S.recatchEscapeMul;
       bound.recatch = true;
-      this.later(0.5, () => this.speak(e, 'ほら、捕まえた♡ ……今度は、離してあげない'));
+      this.later(0.5, () => this.speak(e, pick(['ほら、捕まえた♡ ……今度は、離してあげない', 'ふりほどいたって、すぐ追いつくよ？', 'おかえり♡ 離れてたの、ほんのちょっとだったね', 'また捕まった。……ほんとは、待ってたでしょ？', 'さっきより、ぎゅーってしてあげる♡'])));
       this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 120, text: '追いすがられて、捕まえ直された', color: th.main, size: 20, life: 1.6 });
       this.emit('log', 'clingRecatch', { name: e.name });
     }

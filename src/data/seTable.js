@@ -232,11 +232,16 @@ export const SE_TABLE = {
   otamaSwell: { synth: 'otamaSwell', gain: 0.9, spatial: false },
   otamaRub: { synth: 'otamaRub', gain: 0.8, spatial: false },
   // 東洋の町の子（2026-12-15）：札が破れる・注射・押し子・ネイルのカリカリ・指わっか
+  girlAppear: { synth: 'girlAppear', gain: 1.0, spatial: true, maxSame: 2 },   // 女の子が、いきなり現れた（分身・召喚。2026-12-17）
   sealTear: { synth: 'sealTear', gain: 0.9, spatial: false },
   needlePrick: { synth: 'needlePrick', gain: 0.9, spatial: false },
   plungerPush: { synth: 'plungerPush', gain: 0.85, spatial: false },
   nailScratch: { synth: 'nailScratch', gain: 0.9, spatial: false },
   ringStroke: { synth: 'ringStroke', gain: 0.85, spatial: false },
+  // 耐性・攻撃力・必殺ゲージを、口・しっぽでちゅうちゅう吸う（2026-12-16。バキューム感を強く）
+  statVacuum: { synth: 'statVacuum', gain: 1.0, spatial: false },
+  statVacuumGulp: { synth: 'statVacuumGulp', gain: 1.0, spatial: false },
+  webMelt: { synth: 'webMelt', gain: 0.9, spatial: false },   // ウェブのノードが、濃さにとろける（2026-12-16）
   sakuraWind: { synth: 'sakuraWind', gain: 0.9, spatial: true },
   petalStorm: { synth: 'petalStorm', gain: 0.9, spatial: true },
   trapSet: { synth: 'trapSet', gain: 0.9, spatial: true },

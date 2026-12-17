@@ -150,7 +150,7 @@ export const adventurerMethods = {
     this.fx({ type: 'callout', x: ab.x, y: this.head(a).y - 40, text: 'ひらり', color: '#9fe3ff', size: 18, life: 0.9, rise: 12 });
     this.emit('se', { id: 'missWhoosh', tx: a.tx, ty: a.ty, gain: 0.6 });
     this.emit('log', 'advDodge', { name: a.name, enemy: e.name });
-    if (Math.random() < 0.4) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['あれ、逃げられちゃった', 'もう、すばしっこい……♡', '次は、逃がさないから'])); });
+    if (Math.random() < 0.4) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['あれ、逃げられちゃった', 'もう、すばしっこい……♡', '次は、逃がさないから', 'ひらりって……♡ 追いかけっこ、好きなの？', 'よけた顔、ちょっと得意げ……かわいい♡'])); });
   },
 
   /**
@@ -621,7 +621,7 @@ export const adventurerMethods = {
     }
     this.emit('se', { id: 'thud', tx: e.tx, ty: e.ty, delay: 0.08, gain: 0.6 });
     this.emit('log', 'advHit', { name: a.name, enemy: e.name, dmg: Math.max(0, dmg) });
-    if (Math.random() < 0.3) this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ふふ、くすぐったい♡', 'それで本気？ かわいい♡', 'いけない子……♡ 先に吸ってあげる'])); });
+    if (Math.random() < 0.3) this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ふふ、くすぐったい♡', 'それで本気？ かわいい♡', 'いけない子……♡ 先に吸ってあげる', 'あん……♡ たたかれるの、きらいじゃないかも', 'じゃましないで？ ……この人のあとで、あなたもね♡'])); });
   },
 
   /**

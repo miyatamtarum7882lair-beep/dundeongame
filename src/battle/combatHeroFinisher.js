@@ -23,14 +23,21 @@ export const heroFinisherMethods = {
     return finisherOf(this.save.currentRun?.hero?.weapon ?? 'sword');
   },
 
-  /** 必殺ゲージの満タン（ターン） */
-  finNeed() {
-    return Math.max(1, this.finCfg().gaugeTurns ?? 150);
+  /** 勇者のウェブの必殺のノード（2026-12-16。拠点の強化 finPower など）：段 × balance.baseUpgradeValues の値 */
+  finUp(id) {
+    return (this.save.persistent?.baseUpgrades?.[id] ?? 0) * (this.B.baseUpgradeValues?.[id] ?? 0);
   },
 
-  /** 必殺ゲージ（0〜finNeed）。1 ターンに 1 たまる（finTurn） */
+  /** 必殺ゲージの満タン（ターン）。溜めの呼吸で短くなる（半分まで） */
+  finNeed() {
+    return Math.max(1, Math.round((this.finCfg().gaugeTurns ?? 150) * Math.max(0.5, 1 - this.finUp('finCharge'))));
+  },
+
+  /** 必殺ゲージ（0〜finNeed）。1 ターンに 1 たまる（finTurn）。冒険の始めは、備えの構えのぶん溜まっている */
   finGauge() {
-    return Math.min(this.finNeed(), Math.max(0, this.save.currentRun?.finGauge ?? 0));
+    const need = this.finNeed();
+    const start = Math.round(need * Math.min(1, this.finUp('finStart')));
+    return Math.min(need, Math.max(0, this.save.currentRun?.finGauge ?? start));
   },
 
   /** 満タンまで、あと何ターン（0 なら撃てる） */
@@ -120,19 +127,21 @@ export const heroFinisherMethods = {
     const f = this.finDef();
     const run = this.save.currentRun;
     const bonus = run.finBonus ?? 0;
-    run.finGauge = 0;
+    run.finGauge = Math.round(this.finNeed() * Math.min(0.75, this.finUp('finKeep')));   // 残り火（2026-12-16）
+    const kept = run.finGauge;
     run.finBonus = 0;
     run.finTempted = false;
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    const R = F.range ?? 3;
+    const R = (F.range ?? 3) + this.finUp('finRange');   // 必殺の間合い（2026-12-16）
     const targets = this.visibleEnemies().filter((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= R);
     this.finFireFx?.(f, targets, R);   // 演出（2026-12-13。heroSkillFx.js）
     this.fx({ type: 'callout', x: hb.x, y: hy - 80, text: FIN.fire(f), color: f.color, size: 30, life: 1.8, wobble: 0.06 });
     if (bonus > 0) this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: hy - 46, text: `振り切った力 +${Math.round(bonus * 100)}%`, color: '#ffffff', size: 15, life: 1.4 });
     this.emit('se', { id: 'ultimateBoom', gain: 0.95 });
-    const mul = (F.mul ?? 4.5) * (1 + bonus);
+    const mul = (F.mul ?? 4.5) * (1 + bonus) * (1 + this.finUp('finPower'));   // 必殺の心得・冴え（2026-12-16）
+    if (kept > 0) this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 22, text: `残り火 ${Math.round((kept / this.finNeed()) * 100)}%`, color: '#ffd23f', size: 14, life: 1.4 });
     this.hitStopAt(0.45, 'finisher');
     for (const [i, u] of targets.entries()) this.skillHit(u, this.weaponSkillDmg(mul), 0.45 + i * 0.06, f.color);
     this.emit('log', 'girlNote', { text: FIN.log(f, targets.length) });
@@ -211,7 +220,7 @@ export const heroFinisherMethods = {
       st.streak = 0;
       st.cdUntil = now + (T.resistCd ?? 30);
       run.finTempted = false;   // 2026-12-13：しばらく（resistCd）たてば、満タンのあいだに、また誘いに来る（振り切るたびに、威力が上がる）
-      run.finBonus = Math.min(T.maxBonus ?? 1, (run.finBonus ?? 0) + (T.resistBonus ?? 0.25));
+      run.finBonus = Math.min((T.maxBonus ?? 1) + this.finUp('finResist') * 2, (run.finBonus ?? 0) + (T.resistBonus ?? 0.25) + this.finUp('finResist'));   // 振り切る心（2026-12-16）
       if (run.imprint > 0) run.imprint -= 1;
       this.finBuffSync();
       if (alive(this, g)) this.skillSay(g, CHARGE.resistLine, 2.4);

@@ -4,8 +4,11 @@
 //   （勇者の力が、濃さになって吸い出されていく）。ウェブのノードを吸われる・こぼれると、窓が桃色に脈打って描き直される
 //   ウェブの絵は、開いた数が変わったときだけ描き直す（毎フレームは、作り置きの絵を貼るだけ）
 import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
-import { HERO_SEED, heroWebView, heroOpenCount, heroLapsDone } from '../battle/heroWeb.js';
+import { HERO_SEED, heroWebView, heroOpenCount, heroLapsDone, heroNodeOwned, heroNodeColor } from '../battle/heroWeb.js';
 import { branchCurve, branchPoint, drawGlassBranch, drawBranchFitting } from './hudBranch.js';
+import { ownedHeroNodes } from '../battle/combatSpill.js';
+import { drawMeltNode } from './meltNode.js';
+import { drawOnoma } from './onoma.js';
 
 const RES = 2;   // 作り置きの絵の細かさ（画面の拡大に負けないように）
 // ノードが抜き取られる時間（秒）：光って縮む → 口へ → 枝管 → 首（そのあと、管からぴゅっ）
@@ -14,12 +17,23 @@ const OUT_MOUTH = 0.45;
 const OUT_BRANCH = 0.55;
 const OUT_NECK = 0.2;
 const OUT_END = OUT_GLOW + OUT_MOUTH + OUT_BRANCH + OUT_NECK;
+// 濃さに溶けこむノード（2026-12-16。meltNodes）：窓の中でとろけ → 口へ → 枝管 → 首（そのあと、管の中に溶けたノードとして漂う）
+const MELT_SOFT = 1.2;
+const MELT_MOUTH = 0.6;
+const MELT_BRANCH = 0.9;
+const MELT_NECK = 0.35;
+const MELT_END = MELT_SOFT + MELT_MOUTH + MELT_BRANCH + MELT_NECK;
+const MELT_STAIN = 2.6;   // 窓の中に残る、とけた跡
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export class HeroWebHud {
-  /** @param {{ getP: () => object, font?: string }} o */
-  constructor({ getP, font = 'sans-serif' }) {
+  /** @param {{ getP: () => object, getStart?: () => string[]|null, font?: string }} o
+   *  getStart：冒険の始めに持っていたノードの ID（2026-12-16。吸われたノードを、割れた台座で見せる。拠点では null） */
+  constructor({ getP, getStart = null, font = 'sans-serif' }) {
     this.getP = getP;
+    this.getStart = getStart;
+    this.lost = 0;         // 冒険の始めから吸われたノードの数
+    this.lostRatio = 0;
     this.font = font;
     this.pos = null;       // { cx, cy, r, mouthA, join: {x, y} }（2026-12-15：左のレベルの宝石と左右対称。join：濃さの管の底の継ぎ目）
     this.cache = null;
@@ -39,6 +53,48 @@ export class HeroWebHud {
     this.outs = [];        // 抜き取られていくノード（loseNodes）
     this.tint = null;      // 書き換えられた：窓がその子の色に染まる { color, t }
     this.drainT = 0;       // ぴゅっぴゅで、窓が吸われて暗む
+    this.melts = [];       // 濃さに溶けこんでいくノード（meltNodes）
+  }
+
+  /**
+   * 勇者のウェブのノードが、経験値の濃さに溶けこむ（2026-12-16。balance.expDensity.webMix）：
+   *   窓の中のノードが、とろりと溶けて垂れ → 口から枝管を通って → 濃さの管の底へ。届いたら onArrive（管の中に、溶けたノードが漂いはじめる）
+   */
+  meltNodes(n = 1, onArrive = null) {
+    if (!this.pos || n <= 0) { for (let i = 0; i < n; i++) onArrive?.(); return; }
+    const L = layoutFor(HERO_SEED);
+    const p = this.getP?.();
+    const owned = p ? ownedHeroNodes(p).filter((id) => L.byId[id]) : [];
+    const pool = owned.length ? owned : L.nodes.map((x) => x.id);
+    for (let i = 0; i < Math.min(6, n); i++) {
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      const nd = L.byId[id] ?? L.nodes[0];
+      this.melts.push({ nx: nd.x, ny: nd.y, kind: nd.kind, color: heroNodeColor(nd.id), t: -i * 0.45, seed: Math.floor(Math.random() * 97), onArrive, arrived: false, said: i > 0, last: null });
+    }
+    for (let i = 6; i < n; i++) onArrive?.();
+  }
+
+  meltBusy() {
+    return this.melts.length > 0;
+  }
+
+  /** 溶けていくノードの位置（窓の中 → 口 → 枝管 → 首） */
+  meltPos(o) {
+    const { cx, cy, r, join } = this.pos;
+    const sc = this.webScale(r);
+    const home = { x: cx + o.nx * sc, y: cy + o.ny * sc };
+    const t = o.t;
+    if (t < MELT_SOFT) return { x: home.x, y: home.y + 3 * (t / MELT_SOFT), a: 1, home };
+    const m = this.mouth();
+    const h1 = { x: home.x, y: home.y + 3 };
+    if (t < MELT_SOFT + MELT_MOUTH) {
+      const u = ease((t - MELT_SOFT) / MELT_MOUTH);
+      return { x: h1.x + (m.x - h1.x) * u, y: h1.y + (m.y - h1.y) * u, a: 1, home };
+    }
+    const t2 = t - MELT_SOFT - MELT_MOUTH;
+    if (t2 < MELT_BRANCH) return { ...branchPoint(this.path(), ease(t2 / MELT_BRANCH)), a: 1, home };
+    const u = Math.min(1, (t2 - MELT_BRANCH) / MELT_NECK);
+    return { x: join.x, y: join.y - 18 * u, a: 1 - 0.7 * u, home };
   }
 
   /** 窓の濃さを、ゆっくり target へ（下にいる子を隠さない） */
@@ -70,7 +126,7 @@ export class HeroWebHud {
     const list = ids.filter((id) => L.byId[id]).slice(0, 6);
     list.forEach((id, i) => {
       const n = L.byId[id];
-      this.outs.push({ nx: n.x, ny: n.y, kind: n.kind, t: -i * 0.3, mode, color, onArrive: i === 0 ? onArrive : null, arrived: false, n: list.length });
+      this.outs.push({ nx: n.x, ny: n.y, kind: n.kind, nodeColor: heroNodeColor(id), t: -i * 0.3, mode, color, onArrive: i === 0 ? onArrive : null, arrived: false, n: list.length });
     });
     this.loss = 1;
   }
@@ -130,7 +186,10 @@ export class HeroWebHud {
       const p = this.getP();
       if (p) {
         const n = heroOpenCount(p);
-        const sig = `${n}:${heroLapsDone(p)}`;
+        const st = this.getStart?.() ?? null;
+        this.lost = st ? st.filter((id) => !heroNodeOwned(p, id)).length : 0;
+        this.lostRatio = st?.length ? this.lost / st.length : 0;
+        const sig = `${n}:${heroLapsDone(p)}:${this.lost}:${st ? st.length : -1}`;
         if (sig !== this.sig) {
           if (this.sig) {
             if (n < this.count) this.loss = 1;
@@ -154,6 +213,11 @@ export class HeroWebHud {
       if (!o.arrived && o.mode !== 'spill' && o.t >= OUT_END) { o.arrived = true; o.onArrive?.(); }
     }
     this.outs = this.outs.filter((o) => o.t < (o.mode === 'spill' ? OUT_GLOW + 1.1 : OUT_END));
+    for (const o of this.melts) {
+      o.t += dt;
+      if (!o.arrived && o.t >= MELT_END) { o.arrived = true; o.onArrive?.(o.color); }
+    }
+    this.melts = this.melts.filter((o) => o.t < MELT_END + MELT_STAIN);
     if (this.tint) { this.tint.t += dt; if (this.tint.t > 2.2) this.tint = null; }
     this.drainT = Math.max(0, this.drainT - dt * 1.4);
     this.beads = this.beads.filter((b) => b.t < 1);
@@ -178,7 +242,7 @@ export class HeroWebHud {
     const ext = Math.max(1, ...L.nodes.map((n) => Math.hypot(n.x, n.y) + nodeRadius(n.kind)));   // いちばん外のノードまで
     const scale = ((r * 0.95) / ext) * RES;
     try {
-      drawWeb(c, heroWebView(p), { x: size / 2, y: size / 2, scale, seed: HERO_SEED, time: 0 });
+      drawWeb(c, heroWebView(p, { start: this.getStart?.() ?? null }), { x: size / 2, y: size / 2, scale, seed: HERO_SEED, time: 0 });
     } catch (error) {
       console.error('勇者のウェブを描けませんでした', error);
     }
@@ -285,22 +349,61 @@ export class HeroWebHud {
       g.fill();
       g.restore();
     }
-    // ふち：桃色の縁（濃さがたまると、明るく）
-    g.lineWidth = 3;
-    g.strokeStyle = `rgba(255, 120, 190, ${0.55 + 0.2 * pulse + 0.25 * Math.max(this.feed, this.loss)})`;
-    g.shadowColor = '#ff4fa3';
-    g.shadowBlur = 10 + 10 * Math.max(this.feed, this.loss);
+    // ふち（2026-12-16）：勇者の金の額縁。吸われるほど、くすんで桃色に侵され、ひびが入る。濃さがたまる・吸われると、桃色に光る
+    const cor = Math.min(1, this.lostRatio * 1.8);
+    const gA = [255, 207, 90];
+    const gB = [150, 100, 120];
+    const gc = gA.map((v, i) => Math.round(v + (gB[i] - v) * cor * 0.8));
+    const fg = g.createLinearGradient(cx, cy - r, cx, cy + r);
+    fg.addColorStop(0, `rgb(${Math.min(255, gc[0] + 40)}, ${Math.min(255, gc[1] + 45)}, ${Math.min(255, gc[2] + 70)})`);
+    fg.addColorStop(0.5, `rgb(${gc[0]}, ${gc[1]}, ${gc[2]})`);
+    fg.addColorStop(1, `rgb(${Math.round(gc[0] * 0.5)}, ${Math.round(gc[1] * 0.4)}, ${Math.round(gc[2] * 0.35)})`);
+    const hot = Math.max(this.feed, this.loss);
+    g.lineWidth = 4.5;
+    g.strokeStyle = fg;
+    g.shadowColor = hot > 0.05 ? '#ff4fa3' : `rgb(${gc[0]}, ${gc[1]}, ${gc[2]})`;
+    g.shadowBlur = 6 + 12 * hot + 3 * pulse;
     g.beginPath();
     g.arc(cx, cy, r, 0, Math.PI * 2);
     g.stroke();
     g.shadowBlur = 0;
     g.lineWidth = 1;
-    g.strokeStyle = 'rgba(255, 230, 245, 0.25)';
+    g.strokeStyle = 'rgba(40, 20, 4, 0.8)';
     g.beginPath();
-    g.arc(cx, cy, r - 5, 0, Math.PI * 2);
+    g.arc(cx, cy, r - 3, 0, Math.PI * 2);
     g.stroke();
+    // 鋲
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 - Math.PI / 2;
+      g.fillStyle = k % 3 === 0 ? 'rgba(255, 244, 207, 0.95)' : 'rgba(60, 34, 8, 0.9)';
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, k % 3 === 0 ? 2.2 : 1.2, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (hot > 0.05) {
+      g.lineWidth = 2;
+      g.strokeStyle = `rgba(255, 120, 190, ${0.7 * hot})`;
+      g.beginPath();
+      g.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+      g.stroke();
+    }
+    // 吸われた：額縁のひび（吸われた割合ほど多く）
+    if (cor > 0.02) {
+      g.strokeStyle = `rgba(255, 79, 163, ${0.5 + 0.4 * cor})`;
+      g.lineWidth = 1.2;
+      const nCr = Math.round(2 + 8 * cor);
+      for (let k = 0; k < nCr; k++) {
+        const a = ((k * 137.5) % 360) * (Math.PI / 180);
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * (r + 2), cy + Math.sin(a) * (r + 2));
+        g.lineTo(cx + Math.cos(a + 0.05) * (r - 4), cy + Math.sin(a + 0.05) * (r - 4));
+        g.lineTo(cx + Math.cos(a - 0.03) * (r - 9), cy + Math.sin(a - 0.03) * (r - 9));
+        g.stroke();
+      }
+    }
     g.restore();
     this.drawOuts(g);
+    this.drawMelts(g, time);
     // 口の金具（左のレベルの宝石の口と、鏡写し）
     const m = this.mouth();
     drawBranchFitting(g, m.x, m.y, this.pos.mouthA, this.feed);
@@ -315,13 +418,91 @@ export class HeroWebHud {
     const ly = cy + r + 12;
     g.roundRect(cx - w / 2, ly - 9, w, 18, 9);
     g.fill();
-    g.strokeStyle = 'rgba(255, 179, 217, 0.6)';
+    g.strokeStyle = 'rgba(255, 207, 90, 0.6)';
     g.lineWidth = 1;
     g.stroke();
-    g.fillStyle = this.loss > 0.05 ? '#ff6fb8' : '#ffd6ec';
+    g.fillStyle = this.loss > 0.05 ? '#ff6fb8' : '#ffe7a8';
     g.fillText(label, cx, ly + 1);
+    if (this.lost > 0) {   // 冒険の始めから吸われた数：窓の右上の、桃色の札（ログに重ねない）
+      const t = `−${this.lost}`;
+      g.font = `bold 11px ${this.font}`;
+      const bw = g.measureText(t).width + 12;
+      const bx = cx + r * 0.74;
+      const by = cy - r * 0.8;
+      g.fillStyle = 'rgba(60, 6, 34, 0.95)';
+      g.beginPath();
+      g.roundRect(bx - bw / 2, by - 8, bw, 16, 8);
+      g.fill();
+      g.strokeStyle = '#ff6fb8';
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.fillStyle = '#ff9fd0';
+      g.fillText(t, bx, by + 1);
+    }
     g.restore();
     g.restore();
+  }
+
+  /** 濃さに溶けこんでいくノード：窓の中でとろけて垂れ、口から枝管を通って、濃さの管へ。窓には、とけた跡がしばらく残る */
+  drawMelts(g, time = 0) {
+    if (!this.melts.length || !this.pos) return;
+    const sc = this.webScale(this.pos.r);
+    for (const o of this.melts) {
+      if (o.t < 0) continue;
+      const q = this.meltPos(o);
+      const out = Math.min(1, Math.max(0, (o.t - MELT_SOFT) / 0.3));   // 窓を出たら、見えるように大きく
+      const nr = Math.max(4.5, nodeRadius(o.kind) * sc * 1.4) * (1 + 0.5 * out);
+      // 窓に残る、とけた跡（ゆっくり消える）
+      if (o.t > MELT_SOFT * 0.5) {
+        const st = Math.min(1, (o.t - MELT_SOFT * 0.5) / 0.4) * Math.max(0, 1 - Math.max(0, o.t - MELT_SOFT) / (MELT_END - MELT_SOFT + MELT_STAIN));
+        if (st > 0.01) {
+          g.save();
+          g.globalAlpha *= 0.45 * st;
+          g.fillStyle = o.color ?? '#7fdcff';
+          g.beginPath();
+          g.ellipse(q.home.x, q.home.y + nr * 0.6, nr * 1.1, nr * 0.55, 0, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.roundRect(q.home.x - nr * 0.12, q.home.y + nr * 0.6, nr * 0.24, nr * 1.6 * st, nr * 0.12);
+          g.fill();
+          g.restore();
+        }
+      }
+      if (o.t >= MELT_END) continue;
+      // 溶けはじめ：青い輪がノードを包む・「とろっ……♡」
+      if (o.t < MELT_SOFT) {
+        const u = o.t / MELT_SOFT;
+        g.save();
+        g.globalAlpha *= 1 - u;
+        g.strokeStyle = o.color ?? '#7fdcff';
+        g.lineWidth = 2;
+        g.shadowColor = o.color ?? '#7fdcff';
+        g.shadowBlur = 10;
+        g.beginPath();
+        g.arc(q.x, q.y, nr + 10 * (1 - u), 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+        if (!o.said && o.t > 0.15) { o.said = true; o.word = { t: 0, x: q.x, y: q.y - nr - 14 }; }
+      }
+      const melt = o.t < MELT_SOFT ? o.t / MELT_SOFT : 1;
+      let dir = null;
+      let speed = 0;
+      if (o.last) {
+        const dx = q.x - o.last.x;
+        const dy = q.y - o.last.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.2) { dir = Math.atan2(dy, dx); speed = Math.min(1, d / 6); }
+      }
+      o.last = { x: q.x, y: q.y };
+      drawMeltNode(g, q.x, q.y, nr * (1 - 0.15 * melt), { t: time + o.seed, melt: 0.15 + 0.85 * melt, seed: o.seed, dir, speed, alpha: q.a, color: o.color });
+    }
+    for (const o of this.melts) {
+      if (!o.word) continue;
+      const w = o.word;
+      w.t = o.t - 0.15;
+      if (w.t > 1.3) continue;
+      drawOnoma(g, 'とろっ……♡', w.x, w.y - w.t * 12, { size: 15, alpha: Math.max(0, Math.min(1, (1.3 - w.t) / 0.4)), scale: w.t < 0.12 ? 0.7 + 2.5 * w.t : 1 });
+    }
   }
 
   /** 抜き取られていくノード：その子の色の輪が締まって、光の玉になって、口 → 枝管 → 濃さの管へ（spill は垂れ落ちる） */
@@ -345,9 +526,19 @@ export class HeroWebHud {
         g.stroke();
       }
       const s = o.t < OUT_GLOW ? nr * (1 - 0.35 * (o.t / OUT_GLOW)) : nr * 0.65;
-      g.shadowColor = o.mode === 'spill' ? '#ffffff' : o.color;
-      g.shadowBlur = 12;
-      g.fillStyle = o.mode === 'spill' ? '#fff4fa' : o.color;
+      // 2026-12-16：玉はノードの色（色分け）。吸い出す子の色は、外の光
+      const nc = o.nodeColor ?? '#fff4fa';
+      g.shadowColor = o.mode === 'spill' ? nc : o.color;
+      g.shadowBlur = 14;
+      if (o.mode !== 'spill' && o.t >= OUT_GLOW) {
+        g.fillStyle = o.color;
+        g.globalAlpha *= 0.55;
+        g.beginPath();
+        g.arc(q.x, q.y, s * 1.45, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha /= 0.55;
+      }
+      g.fillStyle = nc;
       g.beginPath();
       if (o.mode === 'spill' && o.t > OUT_GLOW) g.ellipse(q.x, q.y, s * 0.8, s * 1.25, 0, 0, Math.PI * 2);
       else g.arc(q.x, q.y, s, 0, Math.PI * 2);

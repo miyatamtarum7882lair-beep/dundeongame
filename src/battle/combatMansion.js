@@ -34,6 +34,8 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FOXES = new Set(['bustFox', 'peonyFox', 'oldFox']);
+// 鳥居で化かしたときの、狐ごとのひとこと（2026-12-16：口調をその子に合わせた）
+const TORII_FOX_LINE = { bustFox: 'こんこん♡ ……鳥居は、うちの通り道じゃ', peonyFox: 'こんこん♡ ……鳥居は、わっちの通り道でありんす', oldFox: 'こんこん♡ ……鳥居は、わらわの通り道じゃ' };
 const CELL = (c) => c.B.stages?.mansion?.cell ?? {};
 const COMBO_NAME = Object.fromEntries(GIRL_COMBOS.map((q) => [q.id, q.name]));
 const RULES = ['廊下を走った', 'お客さまなのに、勝手に歩き回った', 'メイドに、ご挨拶をしなかった', '寄り道をした', 'お仕置き部屋の前で、きょろきょろした', '呼ばれていないのに、奥へ入った'];
@@ -181,7 +183,7 @@ export const mansionMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `ガチャン……独房の扉が、閉まった（${C.doorTurns ?? 9} ターン）`, color: '#ff4fa3', size: 22, life: 2.2, wobble: 0.05 });
     this.emit('se', { id: 'sealLock', gain: 0.9 });
     this.emit('log', 'girlNote', { text: `お仕置き部屋の独房に、閉じこめられた（扉は ${C.doorTurns ?? 9} ターンで開く。${C.doorHp ?? 3} 回叩くと壊れる${owner ? `。${owner.name}を倒しても開く` : ''}）` });
-    if (owner) this.later(carried ? 0.9 : 0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, pick(['ふふ……鍵、かけちゃった♡ ここからは、お仕置きの時間', 'いらっしゃい。……この部屋、外からは開かないの', '決まりを破った子は、ここで反省するのよ？ ……たっぷり、ね'])); });
+    if (owner) this.later(carried ? 0.9 : 0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, pick(['ふふ……鍵、かけちゃった♡ ここからは、お仕置きの時間', 'いらっしゃい。……この部屋、外からは開かないの', '決まりを破った子は、ここで反省するのよ？ ……たっぷり、ね', '扉が開くまで、ふたりきり♡ ……反省の時間は、長いわよ', '出たいなら、わたしを倒せばいいの。……できるならね♡'])); });
     return true;
   },
   /** 主人公が独房に入った：中に子がいれば、扉が閉まる */
@@ -278,7 +280,7 @@ export const mansionMethods = {
     if (maids.length) {
       const m = pick(maids);
       this.handleEvents(this.conditions.addStatus('gazeLocked', 1), m, null);
-      this.later(0.6, () => { if (this.exp.units.includes(m)) this.speak(m, 'お帰りなさいませ♡ ……今日は、どこからお世話しましょうか'); });
+      this.later(0.6, () => { if (this.exp.units.includes(m)) this.speak(m, pick(['お帰りなさいませ♡ ……今日は、どこからお世話しましょうか', 'お待ちしておりました♡ ……みんな、ご主人さまのお世話がしたくて', 'お帰りなさいませ♡ ……お疲れでしょう？ 我慢なんて、置いていってくださいね', 'おかえりなさいませ♡ ……さあ、どなたのお部屋から参ります？'])); });
       this.emit('log', 'girlNote', { text: `玄関ホールで、お出迎え……この階のメイド ${maids.length} 人に、帰ってきたことを知られた` });
     }
   },
@@ -307,7 +309,7 @@ export const mansionMethods = {
     if (walk) this.exp.holdBusy?.(walk + 0.4);
     this.later(0.3 + walk, () => {
       if (!this.exp.units.includes(e)) return;
-      this.speak(e, pick(['はい、あーん♡ ……おいしい？', 'お口、あけて？ ……あーん♡', 'ちゃんと食べて♡ ……ほら、あーん']));
+      this.speak(e, pick(['はい、あーん♡ ……おいしい？', 'お口、あけて？ ……あーん♡', 'ちゃんと食べて♡ ……ほら、あーん', 'こぼしちゃだめですよ？ ……はい、もうひと口♡', 'ひと口ごとに、力が抜けていきますね♡ ……あーん']));
       this.gimmickDrain(e, C.chairMpRate ?? 0.08, 'mouth', 'あーん');
       this.emit('se', { id: 'kissAir', tx: e.tx, ty: e.ty, gain: 0.8 });
       this.charmPartFx?.(e, 'mouth', { big: true });
@@ -331,7 +333,7 @@ export const mansionMethods = {
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['fluff', 'heart'], colors: ['#ffffff', '#c9d6e0', this.theme(e).main], count: 20, speed: [40, 120], size: [4, 9], life: 0.9 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: 'シーツの陰から抱きつかれて……くるまれた', color: '#e8f0f8', size: 19, life: 1.8 });
     this.emit('se', { id: 'skirtLift', gain: 0.9 });
-    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, 'つかまえた♡ ……洗いたてのシーツで、ぐるぐる巻き'); });
+    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['つかまえた♡ ……洗いたてのシーツで、ぐるぐる巻き', 'はい、くるくる～♡ ……干したての、いい匂いでしょ？', 'シーツの中で、じっとしてて♡ ……いま、みんなを呼んだから'])); });
   },
 
   // ---- 舞踏室：ダンス ----
@@ -441,7 +443,7 @@ export const mansionMethods = {
     }
     owner.lured = true;
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['ribbon', 'heart'], colors: ['#1e1a2a', '#ffffff', '#ff9fd0'], count: 18, speed: [40, 120], size: [4, 8], life: 0.9 });
-    this.later(0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, 'あら、新人さん？ ……よく似合ってるわ♡ 今日から、いっしょにご奉仕ね'); });
+    this.later(0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, pick(['あら、新人さん？ ……よく似合ってるわ♡ 今日から、いっしょにご奉仕ね', 'まあ、かわいい♡ ……メイド服、ぴったりじゃない', 'その格好なら、ご奉仕する側ね。……まずは、わたしたちにご奉仕して？'])); });
   },
 
   // ---- 温室：蔓 ----
@@ -550,7 +552,7 @@ export const mansionMethods = {
       const hb = this.body(hero);
       if (tricked) {
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `鳥居で、化かされた……（${tricked.name}のそば）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.05 });
-        this.later(0.5, () => { if (ex.units.includes(tricked)) this.speak(tricked, 'こんこん♡ ……鳥居は、わらわの通り道じゃ'); });
+        this.later(0.5, () => { if (ex.units.includes(tricked)) this.speak(tricked, TORII_FOX_LINE[tricked.speciesId] ?? 'こんこん♡ ……鳥居は、狐の通り道じゃ'); });
       } else this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: '鳥居をくぐって……別の鳥居へ', color: '#ffb36b', size: 19, life: 1.6 });
     });
   },
@@ -573,7 +575,7 @@ export const mansionMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `ふかふかのベッド……横になってしまった（我慢 +${mp}・1 ターン動けない）`, color: '#ffc6dc', size: 17, life: 1.8 });
     this.emit('se', { id: 'lullaby', gain: 0.6 });
     const near = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, x, y) <= 8);
-    if (near.length && Math.random() < 0.5) this.speak(pick(near), 'あら、お休みですか♡ ……添い寝して、さしあげましょうか');
+    if (near.length && Math.random() < 0.5) this.speak(pick(near), pick(['あら、お休みですか♡ ……添い寝して、さしあげましょうか', 'ふかふかでしょう？ ……しばらく、起き上がれないわね♡', 'そのまま、横になってて？ ……すぐ、そっちへ行くから']));
   },
 
   // ---- 高さ：突き落とし（2026-12-01。数値は balance.mansionHeight.push） ----
@@ -649,7 +651,7 @@ export const mansionMethods = {
     this.emit('anim', { unit: hero, tag: 'hit' });
     this.handleEvents(this.conditions.addStatus('pinned', P.pinTurns ?? 1), e, null);
     this.later(0.4, () => { if (!this.defeated) this.spillFrom?.(e, P.spill ?? 1, { near: true, noCallout: true, label: '落ちた拍子に、こぼれた', log: '突き落とされた拍子に、経験値がこぼれた' }); });
-    this.later(0.6, () => { if (ex.units.includes(e)) this.speak(e, pick(['あはっ、落ちちゃった♡ ……上がってこれる？', 'そこから見上げる顔、かわいい♡', '下で待ってて。……みんな来るから'])); });
+    this.later(0.6, () => { if (ex.units.includes(e)) this.speak(e, pick(['あはっ、落ちちゃった♡ ……上がってこれる？', 'そこから見上げる顔、かわいい♡', '下で待ってて。……みんな来るから', '上がりたいなら、段まで歩いておいで？ ……遠いけど♡', 'ほら、下の子たちが手を振ってるよ♡'])); });
     this.emit('log', 'girlNote', { text: `${e.name}に、段差の下へ突き落とされた（上るのは、段からだけ）` });
     this.actedThisTurn = true;
     return null;

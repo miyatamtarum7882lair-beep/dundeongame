@@ -443,7 +443,7 @@ export const plotMethods = {
     hero.tx = x; hero.ty = y; hero.fromX = x; hero.fromY = y;
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '押されて、下がった……', color: this.theme(e).main, size: 15, life: 1.1 });
-    if (Math.random() < 0.4) this.speak(e, 'ほら、もっと奥まで……♡');
+    if (Math.random() < 0.4) this.speak(e, pick(['ほら、もっと奥まで……♡', 'はい、一歩さがって？ そっちが、いい場所なの', '押されるまま、下がっちゃうんだ', 'ふふ、逃げ道のほうへは行かせないよ', 'もうちょっと奥へ。……みんな、待ってるから']));
     ex.refresh?.();
     return true;
   },
@@ -655,7 +655,7 @@ export const plotMethods = {
     const th = this.theme(lead);
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: this.head(lead), shapes: ['dot', 'heart'], colors: ['#c08bff', th.main], count: 10, life: 0.7, arc: 40, size: [3, 6], glow: true });
     this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 40, text: `EXP -${res.lost}`, style: 'exp' });
-    if (Math.random() < 0.35) this.speak(lead, pick([`ほら、${T.name}の顔……見えてる？♡`, '勇者くんの経験値も、こっちに流れてきてる♡', 'あなたが見てるから、もっと感じちゃうって♡']));
+    if (Math.random() < 0.35) this.speak(lead, pick([`ほら、${T.name}の顔……見えてる？♡`, 'ほら、あなたの経験値も、いっしょに流れてきてる♡', 'あなたが見てるから、もっと感じちゃうって♡', '助けたいのに、動けないね。……見てるだけで、こぼれてるよ？', `${T.name}とおそろいで、吸われちゃおうね`, '目、そらさないで？ ちゃんと見てて']));
   },
 
   // ---------------- C 催眠の鐘 ----------------

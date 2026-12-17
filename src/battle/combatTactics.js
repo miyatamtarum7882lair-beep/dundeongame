@@ -12,6 +12,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 const T = (c) => c.B.girlTactics;
 const has = (list, u) => Boolean(list?.includes?.(u?.speciesId));
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const tacticsMethods = {
   // ---------------- 予告・実行の入り口 ----------------
@@ -186,7 +187,7 @@ export const tacticsMethods = {
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '抱え上げられて……運ばれていく', color: this.theme(e).main, size: 22, life: 1.4 + step * path.length, wobble: 0 });
     this.emit('se', { id: 'carryLift', gain: 0.9 });
-    this.speak(e, `ほら、${to.name}のところに連れてってあげる♡ ……暴れないで？`);
+    this.speak(e, pick([`ほら、${to.name}のところに連れてってあげる♡ ……暴れないで？`, `${to.name}が待ってるの。おとなしく運ばれててね`, `かるーい♡ このまま${to.name}にお届けしまーす`, `じたばたしても、腕から落ちないよ？ ${to.name}のとこまで、ね`, `抱っこされて、ちょっとうれしそう……${to.name}にも見せてあげよ`]));
     ex.busyTotal = step * path.length + 0.2;
     ex.holdBusy(ex.busyTotal);
     this.heroCarry?.(ex.busyTotal + 0.4);   // 2026-12-13：運ばれているあいだは、選択肢を出さない
@@ -212,7 +213,7 @@ export const tacticsMethods = {
         this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
         if (i === path.length - 1) {
           this.fx({ type: 'shake', power: 0.8 });
-          this.speak(to, 'いらっしゃい♡ ……運ばれてきちゃったね');
+          this.speak(to, pick(['いらっしゃい♡ ……運ばれてきちゃったね', 'お届けもの、ちゃんと受け取りました♡', '自分の足じゃ来ないから、運んでもらったんだ？', '抱っこされて来るなんて、甘えんぼさん', 'おかえり……ううん、はじめましてかな？ ゆっくりしてって']));
           this.emit('log', 'girlNote', { text: `${e.name}に抱えられて、${to.name}のそばまで運ばれた` });
           ex.refresh?.();
           this.earLockFollow?.();
@@ -237,7 +238,7 @@ export const tacticsMethods = {
     this.fx({ type: 'flow', from: this.head(e), to: { x: hb.x, y: hb.y - 30 }, shapes: ['star', 'heart'], colors: ['#ffd36b', this.theme(e).main], count: 10, size: [3, 7], life: 0.5, glow: true });
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 110, text: `鈴をつけられた……（${C.turns} ターン、歩くたびに鳴る）`, color: '#ffd36b', size: 19, life: 2.0, wobble: 0 });
     this.emit('se', { id: 'bellAttach', gain: 0.9 });
-    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, 'これで、どこにいても分かるね♡ ……ちりん、ちりん'); });
+    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['これで、どこにいても分かるね♡ ……ちりん、ちりん', 'かわいい音……歩くたびに、みんなを呼んじゃうね', '首輪みたいで似合ってる♡ 外しちゃだめだよ', 'こっそり逃げるの、もうできないね？', 'ちりんって鳴ったら、すぐ会いに行くから'])); });
     this.emit('log', 'girlNote', { text: `${e.name}に鈴をつけられた（${C.turns} ターン。歩くたびに鳴って、${C.hearRange} マス以内の子が気づく）` });
   },
 
@@ -313,7 +314,7 @@ export const tacticsMethods = {
     this.fx({ type: 'wash', color: '#8a3dff', alpha: 0.28, mode: 'bottom', life: 1.0, inSec: 0.05 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: '声真似……背中を、取られた', color: this.theme(e).main, size: 22, life: 1.8, wobble: 0 });
     this.emit('se', { id: 'noticeSting', gain: 0.8 });
-    this.speak(e, 'ふふっ、わたしの声だよ♡ ……やさしいね、振り向いちゃうんだ');
+    this.speak(e, pick(['ふふっ、今の声、わたしだよ♡ ……やさしいね、振り向いちゃうんだ', '助けを呼ぶ声には、弱いんだね？ ……背中、もらった', 'だまされちゃった♡ 声真似、上手だったでしょ', '振り向くと思った……そういうところ、好きだよ', 'だれもいないよ？ いるのは、うしろのわたしだけ']));
     this.emit('log', 'girlNote', { text: `${e.name}の声真似だった……振り向いたすきに、背中を取られた（次の番、拘束される）` });
     this.exp.refresh?.();
     return true;
@@ -355,7 +356,7 @@ export const tacticsMethods = {
       this.fx({ type: 'shake', power: 0.8 });
       this.emit('se', { id: 'surroundSting', gain: 0.9 });
       const u = this.exp.units.find((x) => x.kind === 'enemy' && chebyshev(x.tx, x.ty, hero.tx, hero.ty) === 1);
-      if (u) this.speak(u, 'もう、どこにも行けないね♡ ……みんなで、ゆっくり吸ってあげる');
+      if (u) this.speak(u, pick(['もう、どこにも行けないね♡ ……みんなで、ゆっくり吸ってあげる', 'まわり、ぜんぶ女の子だね。どっち向いても、だれかと目が合うよ', 'すきま、もう無いよ？ 抜け出すなら、今のうちだけど', '囲まれて、ちょっとほっとした顔してない？', 'ひとりずつ順番に……ううん、みんないっしょに、ね']));
       this.emit('log', 'girlNote', { text: '包囲された：吸われる量が増え、まき散らしも増える（囲みから抜け出すまで）' });
     }
     run.surrounded = now;

@@ -136,7 +136,7 @@ export const linkMethods = {
       if (hb) this.fx({ type: 'callout', delay: 0.2 + 0.4 * k, x: hb.x, y: hy - 110 - 26 * k, text, color: L.color, size: g.form ? 26 : 22, life: 2.0, rise: 12, wobble: 0.06 });
       this.linkGlow(g.units, L.color, g.form);
       this.emit('se', { id: g.form ? 'awakenUnlock' : 'skillEvolve', gain: 0.7 });
-      if (g.units[0]) this.later(0.6, () => { if (this.exp.units.includes(g.units[0])) this.speak(g.units[0], g.form ? 'みんなで、かこんじゃった♡' : 'ねえ、いっしょにしよ？♡'); });
+      if (g.units[0]) this.later(0.6, () => { if (this.exp.units.includes(g.units[0])) { const ls = g.form ? ['みんなで、かこんじゃった♡', 'ほら、輪の中。……どっちを向いても、わたしたち', 'みんなで並んだら、逃げ道なんてないね♡'] : ['ねえ、いっしょにしよ？♡', 'みんなでやると、もっと吸えるの♡', 'ひとりより、みんなのほうが気持ちいいでしょ？']; this.speak(g.units[0], ls[Math.floor(Math.random() * ls.length)]); } });
       k++;
     }
     return s;

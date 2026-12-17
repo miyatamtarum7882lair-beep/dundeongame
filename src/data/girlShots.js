@@ -22,49 +22,49 @@ export const SHOTS = {
     label: '特大の投げキッス', kind: 'kiss', grow: 'size', growText: '特大の♡が、もっと大きくなる（大きくなると、まわりにも当たる）', everySec: 6.5, aimSec: 0.9, speedTiles: 1.5, range: 7, mpRate: 0.06, area: 0, attr: 'mouth',
     look: { glyph: '♥', size: 2.2, color: '#ff3d7f', trail: '#ffb3d0' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['deepDrainKiss', 'kissLayer'] },
-    lines: { throw: ['とっておき、あげる♡', 'よけてみて？ ……おっきいよ♡'], hit: ['命中♡ 心、いただき♡'] },
+    lines: { throw: ['とっておき、あげる♡', 'よけてみて？ ……おっきいよ♡', 'おにーさんのハート、ねらい撃ち♡', 'はい、特大のいくよ〜♡'], hit: ['命中♡ 心、いただき♡', 'あは、命中じゃん♡ ……ぼーっとしてる', 'よけないとか、カモすぎ♡'] },
     streak: { need: 3, act: 'snatch', label: '飛びついてスリ' }
   },
   pinkBreathImp: {
     label: '桃色の吐息', kind: 'breath', grow: 'area', growText: '吐息が広がる（当たる範囲が広い）', everySec: 2.4, aimSec: 0.5, speedTiles: 2.2, range: 3, mpRate: 0.025, area: 1, attr: 'mouth',
     look: { glyph: '●', size: 1.4, color: '#ff9fd0', trail: '#ffd6ec' },
     se: { throw: 'peachBreath', fly: 'closeBreath', hit: ['sweetWhisper', 'peachBreathHold'] },
-    lines: { throw: ['ふぅ～……♡', 'あまい匂い、届いた？'], hit: ['吸いこんじゃったね♡'] },
+    lines: { throw: ['ふぅ～……♡', 'あまい匂い、届いた？', 'ふぅ〜〜……♡ 届くかな〜？', 'きみのほうに、ふわ〜って'], hit: ['吸いこんじゃったね♡', 'あまいでしょ〜？ ……とろけちゃお〜', 'きみ、もう、ぽわ〜ってしてる〜♡'] },
     streak: { need: 4, act: 'fog', label: '吐息の霧' }
   },
   sexyBunny: {
     label: 'セクシービーム', kind: 'beam', grow: 'double', growText: '2 連射（2 発目は、よけた先を狙い直す）', everySec: 4.5, aimSec: 1.1, speedTiles: 14, range: 7, mpRate: 0.05, area: 0, attr: 'bust',
     look: { glyph: '✦', size: 1.2, color: '#ff4fd8', trail: '#ffe0fb' },
     se: { throw: 'sexyBeam', fly: null, hit: ['heartBeam', 'pafuBounce'], aim: 'beamCharge' },
-    lines: { throw: ['セクシー、ビーム♡', 'ずきゅーん♡'], hit: ['撃ち抜いちゃった♡'] },
+    lines: { throw: ['セクシー、ビーム♡', 'ずきゅーん♡', 'お客さま、ご注目ください♡', '照準、お客さまの胸元に♡'], hit: ['撃ち抜いちゃった♡', 'お受け取りいただけましたね♡', '失礼いたしました♡ ……お顔、真っ赤です'] },
     streak: { need: 3, act: 'fullBurst', label: '全力のビーム' }
   },
   loveBunny: {
     label: '手のハート', kind: 'heart', grow: 'volley', growText: '一度に飛ばすハートが増える（まわりへ散らばる）', everySec: 2.8, aimSec: 0.4, speedTiles: 3, range: 6, mpRate: 0.03, area: 0, attr: 'bust',
     look: { glyph: '♥', size: 1.1, color: '#ff7ab8', trail: '#ffd0e6' },
     se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'heartPop'] },
-    lines: { throw: ['すき、届け～♡', 'はい、ハート♡'], hit: ['受け取ってくれた♡'] },
+    lines: { throw: ['すき、届け～♡', 'はい、ハート♡', 'ハート、いっぱいあげる♡', '受け取って〜♡'], hit: ['受け取ってくれた♡', 'わたしの気持ち、届いた？', 'えへへ、両想い♡'] },
     streak: { need: 4, act: 'pull', label: '両想いの引き寄せ' }
   },
   kissDevil: {
     label: '投げキッス', kind: 'kiss', grow: 'size', growText: '唇が大きくなる（画面のキスマークも大きい）', everySec: 2.9, aimSec: 0.4, speedTiles: 2.8, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1, color: '#ff4f7a', trail: '#ffb3c8' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'kissSample'] },
-    lines: { throw: ['ちゅっ♡', 'えいっ、キス♡'], hit: ['当たり♡'] },
+    lines: { throw: ['ちゅっ♡', 'えいっ、キス♡', 'ちゅ〜っ、えいっ♡', 'くちびる、飛んでけ♡'], hit: ['当たり♡', 'ほっぺに、ちゅ♡ ……とれないよ？', 'また印、ふえた♡'] },
     streak: { need: 4, act: 'kissStorm', label: 'キスの嵐' }
   },
   twinAngel: {
     label: '天使の投げキッス', kind: 'kiss', grow: 'homing', growText: 'キスが追いかけてくる（途中で、いまの場所へ曲がる）', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 6, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 0.95, color: '#ff9fd0', trail: '#cfeaff' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
-    lines: { throw: ['いい子には、キス♡', 'ちゅ……♡'], hit: ['えらいね、ちゃんと受け取った'] },
+    lines: { throw: ['いい子には、キス♡', 'ちゅ……♡', 'がんばったから、ごほうび♡', 'ほら、逃げなくていいよ？'], hit: ['えらいね、ちゃんと受け取った', 'ちゃんとこっち向いてて、いい子♡', 'ふふ、キスのあと、ついてるよ'] },
     streak: { need: 3, act: 'callTwin', label: '妹を呼ぶ' }
   },
   twinDevil: {
     label: '悪魔の投げキッス', kind: 'kiss', grow: 'echo', growText: '左右から当たると、耳にずっと残る（耳に弱いが深い）', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 0.95, color: '#ff5c9d', trail: '#2a1018' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['hunterKiss', 'lipSmack'] },
-    lines: { throw: ['はい、意地悪なキス♡', 'よけたら、お仕置き'], hit: ['くすくす……当たった'] },
+    lines: { throw: ['はい、意地悪なキス♡', 'よけたら、お仕置き', 'くすくす……よけられる？', 'はい、もう一回♡'], hit: ['くすくす……当たった', 'ほら、また当たった。……わざと？', 'よけるの、へたくそ♡'] },
     streak: { need: 3, act: 'earWhisper', label: '耳元のいじわる' }
   },
   // ---- ステージ 4（2026-12-01。docs/stage4/design.md 3-2）：どれもハートか、魅了を運ぶもの ----
@@ -72,21 +72,21 @@ export const SHOTS = {
     label: '濡れたハートの投げキッス', kind: 'kiss', grow: 'homing', growText: '濡れたキスが、途中で曲がって追いかけてくる', everySec: 1.9, aimSec: 0.35, speedTiles: 3, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.05, color: '#ff7ab8', trail: '#9fdcff' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
-    lines: { throw: ['ちゅっ♡', 'はい、もう一つ♡', 'よけないんですか？'], hit: ['あ、当たっちゃった♡'] },
+    lines: { throw: ['ちゅっ♡', 'はい、もう一つ♡', 'よけないんですか？', '濡れたキス、お届けします♡'], hit: ['あ、当たっちゃった♡', 'お顔、濡れてしまいましたね♡', '乾くまで、わたしのことを考えてくださいね'] },
     streak: { need: 4, act: 'kissStorm', label: 'ハートのしぶきの嵐' }
   },
   smugAngel: {
     label: '恋の矢', kind: 'heart', grow: 'volley', growText: 'ハートの矢じりが、一度にたくさん飛んでくる', everySec: 3.0, aimSec: 0.45, speedTiles: 3.4, range: 7, mpRate: 0.03, area: 0, attr: 'bust',
     look: { glyph: '💘', size: 1.1, color: '#ff5fc8', trail: '#ffe0f6' },
     se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'heartPop'] },
-    lines: { throw: ['ほい、ほい、ほい♡', 'ざこには恋の矢～'], hit: ['命中～♡ ざっこ'] },
+    lines: { throw: ['ほい、ほい、ほい♡', 'ざこには恋の矢～', 'ほらほら、よけてみなよ〜', 'ざこ用の矢、いっぱいあるよ♡'], hit: ['命中～♡ ざっこ', 'ぷぷっ、また当たった♡', 'よけられないとか、ざこすぎ♡'] },
     streak: { need: 3, act: 'pull', label: '恋わずらい' }
   },
   glassSaint: {   // 2026-12-01：ドレインスライムの魔女。当たると、お腹のスライムが育つ（girls/stage4/domainGirls.js の shotHit）
     label: 'スライムの投げ雫', kind: 'breath', grow: 'area', growText: 'スライムが広く飛び散って、まわりにも当たる', everySec: 4.0, aimSec: 0.7, speedTiles: 1.8, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '●', size: 1.5, color: '#9b6bff', trail: '#c9ff9f' },
     se: { throw: 'slimePlant', fly: 'closeBreath', hit: ['slimeCrawl', 'heartPop'] },
-    lines: { throw: ['受けとめて♡', 'お腹の子に、ごはん♡'], hit: ['ほら、また育った♡'] },
+    lines: { throw: ['受けとめて♡', 'お腹の子に、ごはん♡', 'ぽたっ……♡ はい、どうぞ', 'お腹の子が、待ってるわ'], hit: ['ほら、また育った♡', 'ちゃんと受けとめたわね。……いい苗床♡', 'お腹の中で、ぷるぷるしてる♡'] },
     streak: { need: 3, act: 'fog', label: 'スライムの霧' }
   },
   secretarySucc: {   // 2026-12-03：爆乳サキュバス。谷間から押し出す、重たいハート（当たると乳催眠がたまる）
@@ -95,7 +95,7 @@ export const SHOTS = {
     heavy: { status: 'gazeLocked', turns: 1, rings: 3 },
     look: { glyph: '♥', size: 2.2, color: '#ff4fa3', trail: '#ffd6ec' },
     se: { throw: 'heartPop', fly: 'closeBreath', hit: ['pafuDrain', 'heartPop'], heavy: 'thud' },
-    lines: { throw: ['谷間から、どうぞ♡', 'むぎゅっ……えいっ♡', '重たいよ？ ……わたしのハート'], hit: ['当たったね♡ ……目、とろんってしてる', 'ほら、もっと胸を見て？'] },
+    lines: { throw: ['谷間から、どうぞ♡', 'むぎゅっ……えいっ♡', '重たいよ？ ……わたしのハート', '谷間の奥から、とっておき♡'], hit: ['当たったね♡ ……目、とろんってしてる', 'ほら、もっと胸を見て？', 'ずしっと来たでしょ？ ……胸の重さよ'] },
     streak: { need: 3, act: 'pull', label: '谷間の呼び声' }
   },
 
@@ -103,21 +103,21 @@ export const SHOTS = {
     label: 'ハート模様の投げヴェール', kind: 'breath', grow: 'area', growText: 'ヴェールが大きく広がって、まわりにもかかる', everySec: 3.6, aimSec: 0.6, speedTiles: 1.6, range: 5, mpRate: 0.03, area: 1, attr: 'bust',
     look: { glyph: '♥', size: 1.6, color: '#e0b060', trail: '#fff0d0' },
     se: { throw: 'heartPop', fly: 'closeBreath', hit: ['sweetWhisper', 'heartPop'] },
-    lines: { throw: ['ふわり……', 'ヴェールを、あなたに'], hit: ['見とれたのね♡'] },
+    lines: { throw: ['ふわり……', 'ヴェールを、あなたに', 'ひらり……ほら、見て？', '舞うヴェールに、つかまって'], hit: ['見とれたのね♡', 'ヴェールの香り、残ったでしょう？', 'ほら、もう目が離せない'] },
     streak: { need: 4, act: 'fog', label: '舞うヴェール' }
   },
   peonyFox: {
     label: '牡丹のハートの花びら', kind: 'breath', grow: 'area', growText: '花びらが広く舞って、まわりにも当たる', everySec: 3.4, aimSec: 0.6, speedTiles: 1.4, range: 5, mpRate: 0.028, area: 1, attr: 'bust',
     look: { glyph: '♥', size: 1.3, color: '#ff8fb0', trail: '#ffe0ea' },
     se: { throw: 'peachBreath', fly: 'closeBreath', hit: ['sweetWhisper', 'heartPop'] },
-    lines: { throw: ['ひらひら……', '香りなんし'], hit: ['甘い香り、届きなんした♡'] },
+    lines: { throw: ['ひらひら……', '香りを、嗅ぎなんし', '花びら、受けてくんなまし'], hit: ['甘い香り、届きなんした♡', '香りに、酔いなんしたか？', '牡丹の色に、染まりなんし♡'] },
     streak: { need: 4, act: 'fog', label: '牡丹の香り' }
   },
   oldFox: {
     label: 'ハートの狐火', kind: 'heart', grow: 'homing', growText: '狐火が、追いかけてくる', everySec: 3.6, aimSec: 0.6, speedTiles: 2.4, range: 7, mpRate: 0.035, area: 0, attr: 'bust',
     look: { glyph: '♥', size: 1.3, color: '#ff6fa0', trail: '#ffd36b' },
     se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'pafuBounce'] },
-    lines: { throw: ['ほれ', '狐火じゃ'], hit: ['見とれたな、小僧♡'] },
+    lines: { throw: ['ほれ', '狐火じゃ', 'ほれ、もう一つ', '逃げてみよ'], hit: ['見とれたな、小僧♡', 'ほっほ、化かされおったな', 'ほれ、狐火の痕じゃ'] },
     streak: { need: 3, act: 'snatch', label: '狐の化かし' }
   },
   // ---- 最後のステージ（2026-12-05。docs/final-girls/design.md 4-24）：どれもハートと魅了の形 ----
@@ -126,42 +126,42 @@ export const SHOTS = {
     heavy: { status: 'limp', turns: 1, rings: 2 },
     look: { glyph: '●', size: 1.8, color: '#ff7aa8', trail: '#ffd0a0' },
     se: { throw: 'peachBreath', fly: 'closeBreath', hit: ['supremePeachBreath', 'heartPop'], heavy: 'thud' },
-    lines: { throw: ['ふぅー……♡', 'ほれ、竜の息じゃ'], hit: ['こぼれたのう♡ ……宝が増える'] },
+    lines: { throw: ['ふぅー……♡', 'ほれ、竜の息じゃ', 'わらわの息、受けてみよ', 'すぅ……ふぅーっ♡'], hit: ['こぼれたのう♡ ……宝が増える', 'ほれ、またこぼした♡', 'いい宝じゃ……ありがたく拾うぞ'] },
     streak: { need: 3, act: 'fog', label: '竜の息の霧' }
   },
   lickOnee: {   // 見せなめ：舌の音が届く。背を向けても止まらない（音は背中から）
     label: '見せなめ', kind: 'kiss', grow: 'echo', growText: '舌の音が耳に長く残り、口に弱くなる', everySec: 3.0, aimSec: 0.4, speedTiles: 2.8, range: 6, mpRate: 0.025, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.0, color: '#ff5fa8', trail: '#a0c0ff' },
     se: { throw: 'tasteLick', fly: 'kissAir', hit: ['lipSmack', 'chupo'] },
-    lines: { throw: ['ん……ちゅぱ♡', '見てて'], hit: ['いま、想像したでしょ？'] },
+    lines: { throw: ['ん……ちゅぱ♡', '見てて', 'れろ……♡ ほら、音、聞こえる？', '舌の動き、よく見てて'], hit: ['いま、想像したでしょ？', '耳に残ったでしょ、いまの音', '何を想像したか、顔に出てるわよ'] },
     streak: { need: 3, act: 'earWhisper', label: '耳もとの音' }
   },
   crestGal: {   // 淫紋の光：離れていても、紋を光らせて削る
     label: '淫紋の光', kind: 'heart', grow: 'homing', growText: '紋の光が、追いかけてくる', everySec: 3.6, aimSec: 0.5, speedTiles: 2.6, range: 8, mpRate: 0.03, area: 0, attr: 'bust',
     look: { glyph: '♥', size: 1.2, color: '#ff3fa0', trail: '#ffd36b' },
     se: { throw: 'glyphHum', fly: 'missWhoosh', hit: ['heartBurst', 'markLock'] },
-    lines: { throw: ['光れ～♡', 'ほら、紋がうずくでしょ'], hit: ['あ、また光った♡'] },
+    lines: { throw: ['光れ～♡', 'ほら、紋がうずくでしょ', 'ウチの紋、光らせちゃお〜♡', 'いくよ〜、ぴかっ♡'], hit: ['あ、また光った♡', '紋、うずいてるじゃん♡', 'また反応した〜♡ ……わかりやす'] },
     streak: { need: 3, act: 'pull', label: '紋の共鳴' }
   },
   bellGirl: {   // 鈴の音の輪：ハートの形の音の輪が広がる
     label: '鈴の音の輪', kind: 'breath', grow: 'area', growText: '音の輪が、もっと広がる', everySec: 4.0, aimSec: 0.6, speedTiles: 2.0, range: 6, mpRate: 0.028, area: 1, attr: 'bust',
     look: { glyph: '♥', size: 1.5, color: '#ffd040', trail: '#fff4c0' },
     se: { throw: 'countBell', fly: 'closeBreath', hit: ['bellAttach', 'heartPop'] },
-    lines: { throw: ['ちりーん♪', 'ほら、聞こえる？'], hit: ['ちりん♪ ……鳴っちゃったね'] },
+    lines: { throw: ['ちりーん♪', 'ほら、聞こえる？', 'ちりちり〜ん♪', '鈴の音、とどけ〜♪'], hit: ['ちりん♪ ……鳴っちゃったね', 'ほら、また鳴った♪ ……力、抜けたね', '音、耳に残っちゃうでしょ？♪'] },
     streak: { need: 4, act: 'pull', label: '鈴の呼び声' }
   },
   rainOnee: {   // ハートの雨だれ：主人公のマスへ降る
     label: 'ハートの雨だれ', kind: 'heart', grow: 'volley', growText: '雨だれが、一度にたくさん降ってくる', everySec: 3.0, aimSec: 0.5, speedTiles: 3.0, range: 7, mpRate: 0.026, area: 0, attr: 'bust',
     look: { glyph: '♥', size: 1.0, color: '#ff8fc0', trail: '#a0c8ff' },
     se: { throw: 'wetSplash', fly: 'missWhoosh', hit: ['wetPuddle', 'heartPop'] },
-    lines: { throw: ['ぽつ、ぽつ……', '雨、強くなるよ'], hit: ['濡れちゃったね……傘、入る？'] },
+    lines: { throw: ['ぽつ、ぽつ……', '雨、強くなるよ', 'ぱらぱら……♡', '雨宿り、していく？'], hit: ['濡れちゃったね……傘、入る？', 'びしょびしょ……♡ 風邪ひいちゃうよ？', 'ほら、雨のにおい。……わたしのにおい'] },
     streak: { need: 4, act: 'fog', label: '雨のとばり' }
   },
   peachHorn: {   // 投げキッス
     label: '甘やかしの投げキッス', kind: 'kiss', grow: 'double', growText: '投げキッスが、2 つつづけて飛んでくる', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 7, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.1, color: '#ff88c0', trail: '#ffe0f0' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
-    lines: { throw: ['ちゅっ♡ ……届いた？', 'おねえちゃんのキス♡'], hit: ['えらいえらい、受けとめたね♡'] },
+    lines: { throw: ['ちゅっ♡ ……届いた？', 'おねえちゃんのキス♡', 'もう一つ、おまけ♡', 'ほら、こっちおいで〜♡'], hit: ['えらいえらい、受けとめたね♡', 'ほら、ぎゅーってしたくなったでしょ？', 'ほっぺに、おねえちゃんの印♡'] },
     streak: { need: 3, act: 'pull', label: 'おいでのキス' }
   },
   pinkSaint: {   // 祈りの光：ハートの光の玉が、ゆっくり飛ぶ（強いので、予告が長い）
@@ -169,7 +169,7 @@ export const SHOTS = {
     heavy: { status: 'gazeLocked', turns: 1, rings: 3 },
     look: { glyph: '♥', size: 2.0, color: '#ff70c0', trail: '#fff4fa' },
     se: { throw: 'holyChime', fly: 'closeBreath', hit: ['heartBurst', 'holyChime'], heavy: 'thud' },
-    lines: { throw: ['光を、あなたに', '祈りましょう'], hit: ['受けとめましたね♡ ……台帳に、書いておきます'] },
+    lines: { throw: ['光を、あなたに', '祈りましょう', 'ゆっくり参ります。……よけますか？', '光よ……あの方を、包んで'], hit: ['受けとめましたね♡ ……台帳に、書いておきます', 'その光、もう抜けませんよ♡', '記帳しておきますね。……命中、と'] },
     streak: { need: 3, act: 'pull', label: '告解の呼び声' }
   }
 };

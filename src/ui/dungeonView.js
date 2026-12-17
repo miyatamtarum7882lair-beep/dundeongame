@@ -2520,7 +2520,28 @@ export class DungeonView {
       const wk = wf ? (nowS - wf.at) / wf.dur : -1;
       const gl = d.unit.glide?.slide ? d.unit.glide : null;
       const sk = gl ? (nowS - gl.at) / gl.dur : -1;
-      if (wk >= 0 && wk < 1) {
+      // 2026-12-17：いきなり現れた子（分身・召喚など。battle/combatAppear.js）：光の柱が立ち、柱の中で、細い姿から、ふわっと結ばれる（約 2 秒）
+      const af = d.unit.appearFx;
+      const ak = af ? (nowS - af.at) / af.dur : -1;
+      if (af && ak >= 1) d.unit.appearFx = null;
+      if (ak >= 0 && ak < 1) {
+        const colM = Math.min(1, Math.max(0, (ak - 0.08) / 0.25)) * Math.min(1, (1 - ak) / 0.3);
+        drawWarpColumn(g, q, af.color ?? '#ff9fd0', colM, time);
+        const e = Math.max(0, Math.min(1, (ak - 0.38) / 0.4));
+        if (e > 0) {
+          const es = 1 - (1 - e) * (1 - e);
+          g.save();
+          g.globalAlpha *= e * nearFade;
+          g.translate(q.x, q.y); g.scale(q.s * (0.08 + 0.92 * es), q.s * (1 + 0.3 * (1 - es))); g.translate(-q.x, -q.y - 26 * (1 - es));
+          this.drawUnitBody(g, d, v, exp, time);
+          if (e < 1) {   // 結ばれるまでは、光をまとう（足し合わせで、白っぽく光る）
+            g.globalCompositeOperation = 'lighter';
+            g.globalAlpha = 0.55 * (1 - e) * nearFade;
+            this.drawUnitBody(g, d, v, exp, time);
+          }
+          g.restore();
+        }
+      } else if (wk >= 0 && wk < 1) {
         // 2026-12-13：〜WARP_OUT：細く・薄く・浮きあがって消える／あいだ：光の玉になって飛ぶ（ハートの尾）／WARP_IN〜：光の柱の中から、細い姿が戻る
         const fly = wk >= WARP_OUT && wk < WARP_IN;
         const m = fly ? 1 : wk < WARP_OUT ? Math.min(1, wk / (WARP_OUT * 0.9)) : Math.min(1, (1 - wk) / ((1 - WARP_IN) * 0.85));
@@ -2819,6 +2840,7 @@ export class DungeonView {
         const v = this.viewFor(d.unit);
         v.x = d.feet.x;
         v.y = d.feet.y;
+        { const af = d.unit.appearFx; const ak = af ? ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - af.at) / af.dur : 1; if (ak < 1) g.globalAlpha *= Math.max(0, Math.min(1, (ak - 0.38) / 0.4)); }   // 2026-12-17：いきなり現れた子は、ふわっと
         this.drawUnitBody(g, d, v, exp, time);
         g.restore();
         if (d.unit.kind === 'enemy' && !d.unit.cloaked) {
@@ -3607,7 +3629,8 @@ function drawGoo(g, s, T, time, i, part = 'all') {
   // 2026-11-29：生々しく・1 粒ずつ違う。形（ふくらみの数・かたより・背の高さ）・色（乳白・桃・濃い桃・肌色）・粘り（垂れる糸の数）・まわりのしぶき
   const rnd = (k) => tileHash(Math.floor(seed * 1000), k, 91);
   const TINTS = [[255, 122, 184], [255, 190, 218], [236, 72, 150], [255, 150, 165], [250, 105, 170]];
-  const base = s.potion ? [255, 60, 170] : s.kind === 'exp' ? TINTS[Math.floor(rnd(4) * TINTS.length)] : (SPILL_RGB[s.kind] ?? SPILL_RGB.exp).split(',').map(Number);
+  const nodeRgb = s.kind === 'node' && /^#[0-9a-f]{6}$/i.test(s.color ?? '') ? [1, 3, 5].map((k) => parseInt(s.color.slice(k, k + 2), 16)) : null;   // こぼれたノード：その色分けの色（2026-12-16）
+  const base = s.potion ? [255, 60, 170] : nodeRgb ?? (s.kind === 'exp' ? TINTS[Math.floor(rnd(4) * TINTS.length)] : (SPILL_RGB[s.kind] ?? SPILL_RGB.exp).split(',').map(Number));
   const rgb = base.join(',');
   const deep = base.map((v) => Math.round(v * 0.55)).join(',');
   const cx = s.x * T + T / 2 + (rnd(7) - 0.5) * T * 0.18;

@@ -775,6 +775,10 @@ export const BATTLE = {
   //   次のその子の番に、まだとなりなら蹴り上げる：経験値が levels つぶん（踏みこぼしと同じ 1 つぶん）・ウェブのノードが nodes 個、床にこぼれる。
   //   印を見ても同じマスにとどまったら、堕ち度（fallSting の k = stayFall）。構えてから staleTurns ターンたっても蹴れなければ、やめる
   //   2026-12-16：金的は 4 種類（types。data/kickLines.js の KICK_STYLES で子ごとに選ぶ）。levels・nodes・density は 1 回あたり、hits 回（つま先は 3 回ちょんちょん）
+  // 必殺ゲージに吸いつく（2026-12-16。battle/combatFinSuck.js）：口の子が、となりにいて必殺ゲージが minGauge 以上なら chance で吸いつく（1 人 cooldown ターンに 1 回・同時にひとり）。
+  //   その子の番ごとに 1 回、いまのゲージの rate（最低 minDrain）を吸う。turns 回で離れる。吸った 10 ごとに、その子の girlBoost ×(1 + boostPer)・濃さ +densityPer × 吸った量。
+  //   吸われているのに同じマスにとどまったら、堕ち度（stayFall）
+  finSuck: { chance: 0.22, cooldown: 9, minGauge: 20, turns: 3, rate: 0.25, minDrain: 10, boostPer: 0.03, densityPer: 0.25, stayFall: 0.15 },
   kick: { chance: 0.26, cooldown: 7, levels: 4, nodes: 1, stayFall: 0.4, staleTurns: 2,
     types: {
       up: { levels: 4, nodes: 1, density: 12, hits: 1 },     // 蹴り上げ：下から、甲で

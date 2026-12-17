@@ -7,6 +7,7 @@ import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
 import { heldRelics, relicDef } from '../battle/relicSystem.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { FinGauge } from './finGauge.js';
 
 /**
  * @param {object} o
@@ -23,71 +24,8 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
   let bottom = 0;
 
   const SLOT = { size: 28, gap: 6, x: 16, y: 54 };   // 2026-12-15：HP・我慢を上に詰めた分、上へ
-  /** 必殺の枠（2026-12-13）：枠の中が下から満ちていく。満タンで光って脈打ち、角に「T」 */
-  function drawFinSlot(g, x, y, o) {
-    const size = SLOT.size;
-    const k = Math.max(0, Math.min(1, o.k));
-    const full = k >= 1;
-    const pulse = full ? 0.5 + 0.5 * Math.sin(clock.time * 5) : 0;
-    const col = o.fin.color;
-    g.save();
-    g.fillStyle = 'rgba(20, 14, 30, 0.9)';
-    g.beginPath();
-    g.roundRect(x, y, size, size, 7);
-    g.fill();
-    g.save();
-    g.clip();
-    const h = size * k;
-    const grad = g.createLinearGradient(0, y + size, 0, y);
-    grad.addColorStop(0, full ? col : 'rgba(255, 120, 190, 0.55)');
-    grad.addColorStop(1, full ? '#ffffff' : col);
-    g.globalAlpha = full ? 0.55 + 0.3 * pulse : 0.42;
-    g.fillStyle = grad;
-    g.fillRect(x, y + size - h, size, h);
-    g.globalAlpha = 1;
-    if (!full && h > 1) {   // 水面のゆらぎ
-      g.strokeStyle = '#ffffff';
-      g.globalAlpha = 0.55;
-      g.lineWidth = 1.2;
-      g.beginPath();
-      for (let i = 0; i <= 10; i++) {
-        const px = x + (size * i) / 10;
-        const py = y + size - h + Math.sin(clock.time * 4 + i * 0.9) * 1.4;
-        i ? g.lineTo(px, py) : g.moveTo(px, py);
-      }
-      g.stroke();
-      g.globalAlpha = 1;
-    }
-    g.restore();
-    g.strokeStyle = full ? col : 'rgba(200, 170, 210, 0.7)';
-    g.lineWidth = o.hover ? 3 : full ? 2.5 : 2;
-    g.shadowColor = col;
-    g.shadowBlur = full ? 8 + 10 * pulse : 0;
-    g.beginPath();
-    g.roundRect(x, y, size, size, 7);
-    g.stroke();
-    g.shadowBlur = 0;
-    g.font = `bold ${full ? 19 : 17}px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = full ? '#ffffff' : 'rgba(255, 230, 245, 0.75)';
-    g.fillText(o.fin.icon, x + size / 2, y + size / 2 + 1);
-    g.font = `bold 10px ${B.ui.fontFamily}`;
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.85)';
-    const tag = full ? 'T' : `${Math.floor(k * 100)}%`;
-    g.textAlign = 'right';
-    g.textBaseline = 'bottom';
-    g.strokeText(tag, x + size - 3, y + size - 2);
-    g.fillStyle = full ? col : '#ffd6ec';
-    g.fillText(tag, x + size - 3, y + size - 2);
-    if (o.sealed) {
-      g.fillStyle = 'rgba(40, 20, 80, 0.6)';
-      g.fillRect(x, y, size, size);
-    }
-    g.restore();
-  }
-
+  const FIN_W = 168;   // 必殺ゲージの幅（2026-12-16：横長のカプセルに作り直し。ui/finGauge.js）
+  const finGauge = new FinGauge({ font: B.ui.fontFamily });
   function drawSlot(g, x, y, o) {
     const size = SLOT.size;
     const ready = o.ready;
@@ -200,20 +138,20 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
       drawSlot(g, x, SLOT.y, { icon: s.icon, color: s.color ?? '#ffe066', ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), corner: String(i + 1), hover: hov?.kind === 'skill' && hov.id === id, sealed });
     });
-    // 必殺技・必殺魔法（2026-12-13：必殺ゲージ。T キー）：スキルの列の最後に、少し離して。枠の中が、下から満ちていく
+    // 必殺技・必殺魔法（2026-12-13：必殺ゲージ。T キー）：スキルの列の最後に、少し離して。2026-12-16：横長のカプセル（ui/finGauge.js）
     const fin = combat.finDef?.();
     if (fin && combat.finCfg?.().enabled) {
       const x = SLOT.x + ids.length * (size + gap) + (ids.length ? 6 : 0);
       const wait = combat.finWait();
       const sealed = combat.heroSealed?.() ?? 0;
-      slots.push({ kind: 'finisher', x, y: SLOT.y, w: size, h: size });
-      drawFinSlot(g, x, SLOT.y, { fin, k: combat.finGauge() / combat.finNeed(), ready: !wait && !sealed, hover: hov?.kind === 'finisher', sealed });
+      slots.push({ kind: 'finisher', x, y: SLOT.y, w: FIN_W, h: size });
+      finGauge.draw(g, x, SLOT.y, FIN_W, size, { fin, k: combat.finGauge() / combat.finNeed(), ready: !wait && !sealed, hover: hov?.kind === 'finisher', sealed, time: clock.time });
     }
     // 深呼吸（2026-12-09。勇者のウェブで覚える。N キー。ターンを使わない）：スキルの列の最後に。拘束中も押せる
     const finOn = Boolean(fin && combat.finCfg?.().enabled);
     if (combat.breathKnown?.()) {
       const n = ids.length + (finOn ? 1 : 0);
-      const x = SLOT.x + n * (size + gap) + (n ? 6 : 0);
+      const x = SLOT.x + n * (size + gap) + (n ? 6 : 0) + (finOn ? FIN_W - size + 6 : 0);
       const bound = Boolean(combat.bound);
       const wait = bound ? 0 : combat.breathWait();
       const used = bound && combat.bound.breathUsed;
@@ -387,6 +325,8 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
     draw,
     drawTooltip,
     slotAt,
+    /** 必殺ゲージに吸いつかれた（battle/combatFinSuck.js の 'finSuck'） */
+    finSuck: (ev) => finGauge.event(ev),
     get bottom() { return bottom; }
   };
 }

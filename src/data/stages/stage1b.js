@@ -51,7 +51,7 @@ export const STAGE1B_STAGES = {
   },
   dancerUltFinale: {
     name: '堕ちた舞姫の終幕',
-    ...finisher({ hits: 16, dur: 4.4, intro: 'この舞台からは、もう降りられないよ', outro: '終幕……でも、次の公演も、あなただけ', shapes: ['heart', 'star'], style: 'heart',
+    ...finisher({ hits: 16, dur: 4.4, intro: 'この舞台からは、もう降りられないよ', outro: '終幕……でも、次の公演も、お客さんだけのものよ', shapes: ['heart', 'star'], style: 'heart',
       extra: [{ at: 'start', id: 'wash', color: '#7a2a10', alpha: 0.45, mode: 'full', life: 4.2, inSec: 0.4 }] })
   },
 

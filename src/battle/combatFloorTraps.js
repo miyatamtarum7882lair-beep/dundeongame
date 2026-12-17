@@ -204,7 +204,7 @@ export const floorTrapMethods = {
         g.lured = true;
         this.exp.refresh?.();
         const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子のそばに現れる
-        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, 'あら……自分から来てくれたの？♡'); });
+        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, pickOf(['あら……自分から来てくれたの？♡', 'ふふ、罠にかかって、わたしのところへ♡', 'ぱっと現れたね。……ふふ、待ってた', 'いらっしゃい♡ ……もう、逃がさないよ'])); });
         break;
       }
       case 'mimicChest': {
@@ -214,7 +214,7 @@ export const floorTrapMethods = {
         const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
         this.later(0.5, () => {
           if (!this.exp.units.includes(u) || this.bound || this.defeated) return;
-          this.speak(u, 'じゃーん♡ 宝物は、あたしでした〜');
+          this.speak(u, pickOf(['じゃーん♡ 宝物は、わたしでした〜', '開けちゃったね♡ ……中身は、わたし', 'お宝だと思った？ ……ざんねん、わたしでした♡', '欲ばりさん、みーつけた♡']));
           if (bindId) this.startBound(u, bindId);
         });
         break;
@@ -224,7 +224,7 @@ export const floorTrapMethods = {
         const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
         if (!u) break;
         status('offBalance', 2);
-        this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, 'ねえ、道に迷っちゃったの……♡ いっしょにいて？'); });
+        this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pickOf(['ねえ、道に迷っちゃったの……♡ いっしょにいて？', 'よかった、ひとりで心細かったの……♡ ぎゅってして？', 'ねえ、出口わかる？ ……わからないなら、ここにいよ♡', '置いていかないで？ ……そばにいて♡'])); });
         break;
       }
       default: break;

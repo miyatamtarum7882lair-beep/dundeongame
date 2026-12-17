@@ -43,7 +43,7 @@ function addMelt(c, n, e = null) {
     const hero = c.exp.hero;
     const hb = c.body(hero);
     c.fx({ type: 'wash', color: '#ffb3c8', alpha: 0.3, mode: 'full', life: 2.0, inSec: 0.3 });
-    c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(hero).y - 120, text: '……もう、あきらめちゃおうかな', color: '#ffb3c8', size: 22, life: 2.4 });
+    c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(hero).y - 120, text: '「あきらめちゃお？」……甘い声が、頭から離れない', color: '#ffb3c8', size: 22, life: 2.4 });
     c.emit('log', 'girlNote', { text: 'とろけ 90：甘い匂いで、頭がぼんやりする（「あきらめる」は、選ばなければ大丈夫）' });
     if (who && flag(c, 'giveUp')) sayLater(c, who, 1.4, 'ね、あきらめちゃお？ うちが、ぜんぶ受けとめてあげる♡');
   }
@@ -138,7 +138,7 @@ export const peachKit = {
 
   damaged(e) {
     addFriend(this, -cfg(this).friend.lose.hit);
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

@@ -12,7 +12,7 @@ import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
 import { treeFlag } from '../../skillTree.js';
 import { ownedHeroNodes } from '../../combatSpill.js';
-import { heroNodeDef } from '../../heroWeb.js';
+import { heroNodeDef, heroNodeColor } from '../../heroWeb.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick } from '../common.js';
 
@@ -52,7 +52,7 @@ export function spitNode(c, e) {
   const run = c.save.currentRun;
   run.gooHeld = (run.gooHeld ?? []).filter((x, i, a) => i !== a.findIndex((y) => y.id === n.id));
   const t = c.spillTiles(1)[0] ?? { x: e.tx, y: e.ty };
-  c.spills().push({ x: t.x, y: t.y, kind: 'node', id: n.id, name: n.name, prev: n.prev, born: c.exp.turnCount, seed: Math.random() * 10 });
+  c.spills().push({ x: t.x, y: t.y, kind: 'node', id: n.id, name: n.name, color: heroNodeColor(n.id), prev: n.prev, born: c.exp.turnCount, seed: Math.random() * 10 });
   (c.p.spillNodePending ??= []).push({ id: n.id, prev: n.prev });
   c.spillFlowFx(c.body(e), t, 'node', 0.1);
   c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 40, text: `「${n.name}」を吐き出した`, color: '#7fd8ff', size: 16, life: 1.4 });

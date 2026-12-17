@@ -1566,6 +1566,54 @@ export const ENEMY_SYNTH = {
     }
     insultGiggleLite(rig, 0.55);
   },
+  // 2026-12-16：耐性・攻撃力を、口・しっぽでちゅうちゅう吸い上げる（ui/statSqueezeFx.js）。バキューム感を強く：
+  //   ぴたっと吸いつく → 細い管を空気が抜ける、口笛のような吸引（上がっていく）＋負圧の低いうなり（脈打つ）＋中を通る粘液のごぼごぼ → ちゅぽんっ
+  statVacuum(rig) {
+    smack(rig, { start: 0, gain: 0.16, pitch: 0.8 });
+    noise(rig, { filter: 'bandpass', f0: 520, f1: 2600, q: 9, start: 0.05, dur: 0.85, gain: 0.26, attack: 0.55 });
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 4200, q: 14, start: 0.12, dur: 0.75, gain: 0.12, attack: 0.5 });
+    noise(rig, { filter: 'lowpass', f0: 260, f1: 420, q: 2.5, start: 0.04, dur: 0.85, gain: 0.2, attack: 0.25 });
+    vib(rig, { type: 'sine', f0: 64, f1: 92, start: 0.04, dur: 0.85, gain: 0.16, attack: 0.25, vibHz: 9, vibDepth: 9 });
+    suckReal(rig, { start: 0.1, dur: 0.7, gain: 0.12, s: 0.95, pitch: 0.85 });
+    slosh(rig, { start: 0.2, dur: 0.55, count: 12, lo: 220, hi: 1300, gain: 0.05, dense: 0.2 });
+    tone(rig, { type: 'sine', f0: 380, f1: 1250, start: 0.9, dur: 0.07, gain: 0.2, attack: 0.002 });
+    noise(rig, { filter: 'highpass', f0: 2600, f1: 1800, start: 0.9, dur: 0.04, gain: 0.16, attack: 0.001 });
+    bubble(rig, { start: 0.93, f: 320, rise: 2.4, gain: 0.08 });
+  },
+  // 吸いきる（いちばん強いひと吸い）：ずぞぞぞっと一気に → ごくっと飲みこむ → ちゅぽんっ
+  statVacuumGulp(rig) {
+    smack(rig, { start: 0, gain: 0.14, pitch: 0.75 });
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 3400, q: 8, start: 0.03, dur: 0.5, gain: 0.3, attack: 0.3 });
+    noise(rig, { filter: 'bandpass', f0: 1200, f1: 5200, q: 13, start: 0.06, dur: 0.45, gain: 0.13, attack: 0.28 });
+    noise(rig, { filter: 'lowpass', f0: 300, f1: 520, q: 3, start: 0.02, dur: 0.5, gain: 0.24, attack: 0.15 });
+    vib(rig, { type: 'sawtooth', f0: 55, f1: 80, start: 0.02, dur: 0.5, gain: 0.05, attack: 0.15, vibHz: 14, vibDepth: 6 });
+    suckReal(rig, { start: 0.05, dur: 0.45, gain: 0.14, s: 1, pitch: 0.95 });
+    slosh(rig, { start: 0.1, dur: 0.4, count: 14, lo: 200, hi: 1500, gain: 0.06, dense: 0.1 });
+    tone(rig, { type: 'triangle', f0: 190, f1: 85, start: 0.56, dur: 0.14, gain: 0.26, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 160, start: 0.56, dur: 0.14, gain: 0.2, attack: 0.004 });
+    tone(rig, { type: 'sine', f0: 420, f1: 1400, start: 0.76, dur: 0.07, gain: 0.2, attack: 0.002 });
+    noise(rig, { filter: 'highpass', f0: 2800, f1: 1900, start: 0.76, dur: 0.04, gain: 0.15, attack: 0.001 });
+    bubble(rig, { start: 0.79, f: 280, rise: 2.5, gain: 0.08 });
+  },
+  // 女の子が、いきなり現れた（2026-12-17。分身・召喚・呼ばれて来た子）：約 2 秒。
+  //   床にハートの魔法陣が灯る低いうなり → 光の柱が立ちのぼる（上がっていく風と鈴の階段）→ 「ぽわん♡」と姿が結ばれて、きらきらの余韻
+  girlAppear(rig) {
+    vib(rig, { type: 'triangle', f0: 196, f1: 294, dur: 1.2, gain: 0.07, attack: 0.35, vibHz: 6, vibDepth: 4 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 3200, q: 1.1, start: 0.25, dur: 1.05, gain: 0.12, attack: 0.7 });
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => chime(rig, { f, start: 0.3 + i * 0.16, dur: 0.6, gain: 0.04 + i * 0.006, bright: 0.7 }));
+    tone(rig, { type: 'sine', f0: 523, f1: 1047, start: 1.12, dur: 0.12, gain: 0.1, attack: 0.01 });
+    boing(rig, { start: 1.18, f0: 880, f1: 620, dur: 0.3, gain: 0.07 });
+    chime(rig, { f: 2093, start: 1.2, dur: 0.9, gain: 0.07 });
+    sparkle(rig, { start: 1.35, count: 3, spread: 0.45, base: 2349, gain: 0.05 });
+  },
+  // ウェブのノードが、濃さにとろけていく（2026-12-16）：ガラスのような澄んだ音が、とろりと下へ溶けて、粘る水音に
+  webMelt(rig) {
+    vib(rig, { type: 'triangle', f0: 1568, f1: 880, dur: 0.7, gain: 0.05, attack: 0.02, vibHz: 5, vibDepth: 18 });
+    chime(rig, { f: 2093, dur: 0.5, gain: 0.035 });
+    noise(rig, { filter: 'lowpass', f0: 1400, f1: 300, q: 2, start: 0.15, dur: 0.6, gain: 0.08, attack: 0.15 });
+    slosh(rig, { start: 0.25, dur: 0.55, count: 7, lo: 260, hi: 1100, gain: 0.04, dense: 0.3 });
+    bubble(rig, { start: 0.7, f: 340, rise: 2.2, gain: 0.05 });
+  },
   // 見返りの妖女：ふわりと翻る裾の音（と鈴）
   sakuraWind(rig) {
     noise(rig, { f0: 600, f1: 1800, q: 0.7, dur: 0.9, gain: 0.12, attack: 0.35 });

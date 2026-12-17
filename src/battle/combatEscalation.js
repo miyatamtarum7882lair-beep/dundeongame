@@ -33,12 +33,12 @@ const REWORKED = (() => {
 export const escSkillNums = (B, id) => REWORKED[id] ?? B.skills[id];
 
 const PROMISE_LINES = {
-  ask: ['ねえ……次のターン、動かないで？ 約束ね♡', 'じっとしてて。……約束、守れるよね？', 'ここにいて。動いたら……わかってるよね♡'],
-  broke: ['……動いたね？ 約束、やぶったね♡', 'うそつき♡ ……おしおき、ね', 'やっぱり守れなかった♡ ……知ってたよ'],
-  kept: ['いい子♡ ……ちゃんと待ってたね。ごほうび、あげる', '守ってくれたんだ♡ ……じゃあ、思いっきり', 'えらいね♡ その分、深く、ね']
+  ask: ['ねえ……次のターン、動かないで？ 約束ね♡', 'じっとしてて。……約束、守れるよね？', 'ここにいて。動いたら……わかってるよね♡', 'ねえ、一歩も動かないで。……守れたら、いいことしてあげる', '次のターンだけ、じっとしてて？ ……できるよね♡'],
+  broke: ['……動いたね？ 約束、やぶったね♡', 'うそつき♡ ……おしおき、ね', 'やっぱり守れなかった♡ ……知ってたよ', 'あーあ、動いちゃった。……我慢、ごっそりもらうね', '約束も守れないんだ？ ……かわいいけど、許さない♡'],
+  kept: ['いい子♡ ……ちゃんと待ってたね。ごほうび、あげる', '守ってくれたんだ♡ ……じゃあ、思いっきり', 'えらいね♡ その分、深く、ね', 'ほんとに動かなかった♡ ……素直なとこ、大好き', 'ちゃんと待てたね。……ごほうびは、わたしの本気♡']
 };
-const RESERVE_LINES = ['起きたら……ううん、時間になったら、吸ってあげる♡', '予約、ね♡ どこにいても、迎えに行くから', 'あと少ししたら、あなたのところへ行くね♡'];
-const RESERVE_COME = ['お待たせ♡ ……予約の時間だよ', '迎えに来たよ♡ 逃げても、むだだったね', 'ちゃんと来たよ♡ ……約束どおり'];
+const RESERVE_LINES = ['時間になったら、吸いに行くね♡ ……覚えておいて', '予約、ね♡ どこにいても、迎えに行くから', 'あと少ししたら、あなたのところへ行くね♡', 'あと何ターンかな？ ……数えて待っててね', 'わたしを叩いたら、取り消し。……できる？♡'];
+const RESERVE_COME = ['お待たせ♡ ……予約の時間だよ', '迎えに来たよ♡ 逃げても、むだだったね', 'ちゃんと来たよ♡ ……約束どおり', 'はい、時間♡ ……待ちきれなかったでしょ？', '数えてたよね？ ……ぴったり、迎えに来たよ'];
 
 export const escalationMethods = {
   /** その子の段（1〜4）：開いたノードの割合と、回り終えた周 */
@@ -227,7 +227,7 @@ export const escalationMethods = {
         const amt = Math.min(fx.maxMp ?? 1, this.harvestHave?.('mpMax', null) ?? 0);
         if (amt > 0) this.harvestTake(e, 'mpMax', null, amt);
         else { const cut = Math.max(1, Math.round(hs.maxMp * G.pamperCut)); hs.maxMp = Math.max(1, hs.maxMp - cut); hs.mp = Math.min(hs.mp, hs.maxMp); this.lossPopup?.('maxMp', cut, { delay: 0.4 }); }
-        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, 'ほら、楽になったでしょ？ ……そのぶん、こらえる力は、もらっておくね♡'); });
+        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ほら、楽になったでしょ？ ……そのぶん、こらえる力は、もらっておくね♡', 'よしよし、我慢が戻ったね。……でも、器はちょっと小さくなったよ？', '甘やかされるの、好きでしょ？ ……代わりに、こらえる力、ちょうだい'])); });
         break;
       }
       case 'copy': {
@@ -352,7 +352,7 @@ export const escalationMethods = {
     this.fx({ type: 'ring', x: b.x, y: b.y + 20, r: 120, squash: 0.5, color: th.main, width: 4, alpha: 0.6, life: 0.7 });
     this.emit('se', { id: 'surroundSting', gain: 0.6 });
     if (!list.length) return 0;
-    this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, 'みんな、こっち♡ ……この子、つかまえたよ'); });
+    this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['みんな、こっち♡ ……この子、つかまえたよ', 'ねえ、ここにいるよー♡ ……早く来て', 'いいの見つけた♡ ……みんなで分けよ？'])); });
     for (const u of list) {
       u.aware = true;
       const ub = this.body(u);

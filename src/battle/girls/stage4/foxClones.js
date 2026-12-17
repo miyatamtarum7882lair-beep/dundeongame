@@ -32,7 +32,7 @@ export function spawnFoxClone(c, e, { at = null, hpMul = 0.3, max = 3 } = {}) {
   u.lured = true;
   const th = c.theme(e);
   c.fx({ type: 'flow', from: c.body(e), to: c.body(u), shapes: ['heart', 'star'], colors: [th.main, '#ffd36b', '#ffffff'], count: 12, size: [4, 8], life: 0.45, glow: true });
-  c.fx({ type: 'callout', delay: 0.25, x: c.body(u).x, y: c.head(u).y - 30, text: '分身', color: '#ffd36b', size: 16, life: 1.2 });
+  //   2026-12-17：「分身♡」の札・登場の音は、battle/combatAppear.js（2 秒かけて現れる）
   c.emit('se', { id: 'foxPoof', tx: u.tx, ty: u.ty, gain: 0.7 });
   c.exp.refresh?.();
   return u;

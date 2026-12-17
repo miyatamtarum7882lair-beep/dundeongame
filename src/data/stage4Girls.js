@@ -16,7 +16,7 @@ export const STAGE4_TABLE = {
   headMaid: {
     color: '#c0304f', sig: '献立の予告', boss: true,
     skills: [
-      ['hmTouch', 'お手を拝借', 'hand', 'atk', ['失礼いたします', 'お手を']],
+      ['hmTouch', 'お手を拝借', 'hand', 'atk', ['失礼いたします', 'お手を', 'お行儀よく', 'お手を拝借']],
       ['hmBind', 'ご奉仕の抱擁', 'bust', 'bind', '動かないでくださいね。……ご奉仕の最中です'],
       ['hmTidy', 'お片付け', 'hip', 'bind', '散らかしたものは、片付けませんと'],
       ['hmHip', 'お尻の給仕', 'hip', 'single', 'お次は、こちら', '大きなお尻が、ゆっくり下りてくる……'],
@@ -33,7 +33,7 @@ export const STAGE4_TABLE = {
   brattyMaid: {   // 2026-12-02：遠隔耳舐め魔法を中心に作り直し（技の ID はそのまま）
     color: '#ff5fa8', sig: 'ざらざら舌のしるし',
     skills: [
-      ['bmPaw', '耳ぺろ', 'mouth', 'atk', ['ぺろっ♡', 'にゃーん']],
+      ['bmPaw', '耳ぺろ', 'mouth', 'atk', ['ぺろっ♡', 'にゃーん', 'ざーこ♡', 'ぺろぺろ～']],
       ['bmPin', '耳なめおさえこみ', 'mouth', 'bind', '動いちゃだめ～♡ ……耳、なめほうだい'],
       ['bmSnatch', '耳打ち', 'mouth', 'single', 'ざーこ♡ ……ざーこ♡', '耳もとで、何度もささやかれる……'],
       ['bmPlay', 'むにゅっと押しつけ', 'bust', 'single', 'ほらほら～、さわりたいんでしょ？', '胸を、顔にむにゅっと押しつけられる……'],   // 2026-12-03：手（じゃれつき）から胸に
@@ -49,7 +49,7 @@ export const STAGE4_TABLE = {
   wetMaid: {
     color: '#40b0e0', sig: 'ハートの雨',
     skills: [
-      ['wmPat', 'ぺたっ', 'mouth', 'atk', ['つめたい？', 'ちゅっ']],
+      ['wmPat', 'ぺたっ', 'mouth', 'atk', ['つめたい？', 'ちゅっ', 'あ、当たっちゃった', 'ぴちゃっ♡']],
       ['wmSqueeze', '絞り', 'bust', 'bind', 'ぎゅーっ'],
       ['wmHug', 'びしょ濡れの抱擁', 'bust', 'bind', '離しませんよ……いいこだから♡'],
       ['wmSplash', 'ハートのしぶき', 'mouth', 'single', 'はい、びしょびしょ', '濡れたハートが、顔じゅうに弾ける……'],
@@ -66,7 +66,7 @@ export const STAGE4_TABLE = {
   skirtMaid: {
     color: '#8a6ad0', sig: 'スカートの影',
     skills: [
-      ['smSweep', 'すそ払い', 'foot', 'atk', ['失礼', 'あら']],
+      ['smSweep', 'すそ払い', 'foot', 'atk', ['失礼', 'あら', 'ご覧になって？', 'ふわり']],
       ['smThigh', '太ももの檻', 'foot', 'bind', '逃がしません。……ずっと、見たかったのでしょう？'],
       ['smChest', '胸の給仕', 'bust', 'bind', 'お口、開けて'],
       ['smPeek', 'ちら見せ', 'foot', 'single', 'もう少し、上まで……見たいですか？', 'たくし上げたスカートから、太ももがのぞく……'],
@@ -83,7 +83,7 @@ export const STAGE4_TABLE = {
   maskedNun: {
     color: '#7a50c0', sig: '見てしまった罪',
     skills: [
-      ['mnBless', 'お尻の祝福', 'hip', 'atk', ['……', 'しーっ']],
+      ['mnBless', 'お尻の祝福', 'hip', 'atk', ['……', 'しーっ', '……祝福を', '……見ましたね']],
       ['mnPunish', 'お尻の懺悔', 'hip', 'bind', '……見ましたね。お尻の下で、懺悔なさい'],
       ['mnAlms', 'お尻の喜捨', 'hip', 'single', '捧げなさい', '押しつぶされて、経験値がこぼれる……'],
       ['mnHush', '沈黙の指', 'mouth', 'single', 'しーっ', 'マスク越しの指が、唇にあてられる……'],
@@ -100,7 +100,7 @@ export const STAGE4_TABLE = {
   glassSaint: {
     color: '#a060e0', sig: 'スライムの苗床', unique: true,
     skills: [
-      ['gsTouch', 'スライムの指先', 'hand', 'atk', ['ぬるっ♡', 'お腹の子は、元気？']],
+      ['gsTouch', 'スライムの指先', 'hand', 'atk', ['ぬるっ♡', 'お腹の子は、元気？', 'いい子ね', 'ぷるん♡']],
       ['gsHug', 'スライムの抱擁', 'bust', 'bind', 'お腹の子と、いっしょにぎゅー♡ ……ほら、育ってる'],
       ['gsDrip', 'スライムの雫', 'mouth', 'single', 'あーん……♡', '口に垂らされたスライムが、お腹へ流れこむ……'],
       ['gsSpread', 'スライムまき', 'hand', 'single', 'ほら、こぼれちゃう♡', 'まかれたスライムに、経験値をからめとられて、こぼれる……'],
@@ -116,7 +116,7 @@ export const STAGE4_TABLE = {
   tamer: {
     color: '#ffb020', sig: 'しつけの合図',
     skills: [
-      ['tmPat', 'よしよし', 'hip', 'atk', ['いい子', 'えらいね～']],
+      ['tmPat', 'よしよし', 'hip', 'atk', ['いい子', 'えらいね～', 'よしよし♡', 'おすわり']],
       ['tmLap', 'ひざの上', 'hip', 'bind', 'おいで～♡ ひざの上、いい子の席だよ'],
       ['tmRub', 'おなかなでなで', 'hip', 'single', 'よーしよしよし', 'なでまわされて、経験値がこぼれる……'],
       ['tmSit', 'おすわり', 'hip', 'single', 'おすわり♡', '体が、勝手に座りこむ……'],
@@ -133,7 +133,7 @@ export const STAGE4_TABLE = {
   hoseOnee: {
     color: '#606070', sig: '天井の足裏',
     skills: [
-      ['hsPoke', 'つま先でつん', 'foot', 'atk', ['ほら', 'ふふっ']],
+      ['hsPoke', 'つま先でつん', 'foot', 'atk', ['ほら', 'ふふっ', 'つん♡', 'ここ？']],
       ['hsPress', '足裏で押さえる', 'foot', 'bind', '動かないの。……足置きでしょ？'],
       ['hsSqueeze', '足裏の搾り', 'foot', 'bind', 'ぜーんぶ、押し出してあげる'],
       ['hsStomp', '踏みこぼし', 'foot', 'single', 'ぎゅっ', '足の裏で踏まれて、雫がこぼれる……'],
@@ -149,7 +149,7 @@ export const STAGE4_TABLE = {
   milkMama: {
     color: '#ffc0d0', sig: 'ミルクの香り',
     skills: [
-      ['mmPat', 'よしよし', 'bust', 'atk', ['えらいでちゅね～', 'よしよし']],
+      ['mmPat', 'よしよし', 'bust', 'atk', ['えらいでちゅね～', 'よしよし', 'いいこいいこ', 'ねんね♡']],
       ['mmHold', '抱っこ', 'bust', 'bind', 'はい、ぎゅー♡ 力、抜いていいのよ'],
       ['mmMelt', '抱っこでとろとろ', 'bust', 'bind', 'ちいちゃい体じゃ、こらえられないでちゅね～'],
       ['mmShrink', 'ちいさくなあれ', 'bust', 'single', 'ほら、ちいちゃくなっちゃった', '体が、どんどん小さくなっていく……'],
@@ -166,7 +166,7 @@ export const STAGE4_TABLE = {
   secretarySucc: {   // 2026-12-03：爆乳サキュバスに作り直し（秘書の要素は消した。技の ID はそのまま。しくみは girls/stage4/bigBust.js）
     color: '#ff4fa3', sig: '乳揺れの予告',
     skills: [
-      ['scDoc', 'たぷたぷビンタ', 'bust', 'atk', ['えいっ♡', 'たぷんっ']],
+      ['scDoc', 'たぷたぷビンタ', 'bust', 'atk', ['えいっ♡', 'たぷんっ', 'ゆさっ♡', 'ぽよん']],
       ['scDesk', 'ぱふぱふ埋め', 'bust', 'bind', 'ほぉら、おいで。……谷間で、息して？'],
       ['scStamp', 'のしかかり乳', 'bust', 'single', 'つぶしちゃお♡', '重たい爆乳が、上からのしかかって、経験値が押し出される……'],
       ['scOvertime', 'おっぱい催眠', 'bust', 'single', 'ほら、見て。……ゆさ、ゆさ……♡', '目の前で、爆乳がゆっくり揺れる。目が、離せない……'],
@@ -183,7 +183,7 @@ export const STAGE4_TABLE = {
   latexDoll: {
     color: '#9a80e0', sig: '同期の予告',
     skills: [
-      ['lxStick', '吸着', 'bust', 'atk', ['ぴた', '……']],
+      ['lxStick', '吸着', 'bust', 'atk', ['ぴた', '……', '吸着', '……捕捉']],
       ['lxCling', '密着', 'bust', 'bind', '……離れません。密着を、継続'],
       ['lxVacuum', '真空密着', 'bust', 'bind', '……吸い出します'],
       ['lxSync', '同期', 'bust', 'single', '同期、開始。……マスターの感覚と、つなぎます', '人形と、感覚がつながる……'],
@@ -200,7 +200,7 @@ export const STAGE4_TABLE = {
   smugAngel: {
     color: '#c040c0', sig: '恋の矢の雨',
     skills: [
-      ['saPeck', 'ほっぺにちゅ', 'mouth', 'atk', ['ちゅ♡ ざこ', 'はい、ざこ～']],
+      ['saPeck', 'ほっぺにちゅ', 'mouth', 'atk', ['ちゅ♡ ざこ', 'はい、ざこ～', '減点～', 'ちゅっ♡']],
       ['saWrap', '羽でくるむ', 'bust', 'bind', 'はい、つかまえた♡ ざこは、羽の中'],
       ['saRain', 'ざこのキスの雨', 'mouth', 'single', 'ちゅちゅちゅ♡', 'キスの雨で、経験値がこぼれる……'],
       ['saScore', '採点', 'mouth', 'single', 'はい、いまの 12 点～', '点数をつけられて、からかわれる……'],
@@ -217,7 +217,7 @@ export const STAGE4_TABLE = {
   veilDancer: {
     color: '#e0b060', sig: '踊りの拍',
     skills: [
-      ['vdSleeve', '袖なで', 'bust', 'atk', ['ふわ', 'こちらへ']],
+      ['vdSleeve', '袖なで', 'bust', 'atk', ['ふわ', 'こちらへ', 'しゃらん', 'たんっ']],
       ['vdLegs', '脚のからみ', 'foot', 'bind', '踊りましょう。……わたしだけ、見ていて'],
       ['vdStep', '足の拍の踏み', 'foot', 'single', 'たん、たん', '拍に合わせて踏まれて、雫がこぼれる……'],
       ['vdStage', '舞台', 'bust', 'pose', '舞台へ、どうぞ'],
@@ -233,7 +233,7 @@ export const STAGE4_TABLE = {
   bustFox: {
     color: '#e8c070', sig: '谷間の影',
     skills: [
-      ['bfPush', '胸でどーん', 'bust', 'atk', ['ほれ', 'どーん']],
+      ['bfPush', '胸でどーん', 'bust', 'atk', ['ほれ', 'どーん', 'ぽふん♡', 'ほっほっ']],
       ['bfBury', '埋める', 'bust', 'bind', '埋まれ埋まれ♡'],
       ['bfMob', '分身もみくちゃ', 'bust', 'bind', 'みんなで、ぎゅー'],
       ['bfClone', '分身の術', 'bust', 'single', '増えるぞ', '同じ顔の狐が、ふっと増える……'],
@@ -250,24 +250,24 @@ export const STAGE4_TABLE = {
   peonyFox: {
     color: '#ff8fb0', sig: '分身の行列',
     skills: [
-      ['pfHip', '袖でとん', 'bust', 'atk', ['あら', 'ぬし']],
-      ['pfParade', '行列の囲い', 'bust', 'bind', '通さんせん'],
+      ['pfHip', '袖でとん', 'bust', 'atk', ['あら', 'ぬし', 'ほほ', 'こちらへ']],
+      ['pfParade', '行列の囲い', 'bust', 'bind', '通しんせん'],
       ['pfScatter', '牡丹散らし', 'bust', 'single', '散りなんし', '花びらと一緒に、雫がこぼれる……'],
       ['pfDecoy', '身代わり', 'bust', 'single', 'それは、影', '叩いたのは、分身だった……'],
       ['pfGarden', '牡丹の庭', 'bust', 'pose', '咲きなんし'],
       ['pfGlance', '流し目', 'bust', 'pose', '……'],
-      ['pfBig', '牡丹の床', 'bust', 'big', 'ぬしを、花で埋めてあげなんす♡'],
+      ['pfBig', '牡丹の床', 'bust', 'big', 'ぬしを、花で埋めてあげんす♡'],
       ['pfAsk', 'こっちへ来なんし', 'bust', 'ask', 'ぬし、こっちへ来なんし♡'],
       ['pfSig', '分身の行列', 'bust', 'sig'],
       ['pfPetal', '牡丹のハートの花びら', 'bust', 'alt', 'ひらひら', 'ハートの花びらが、甘く香る……'],
-      ['pfUlt', '百花の行列', 'bust', 'ult', 'お供が、みんなぬしを待っておりんす'],
+      ['pfUlt', '百花の行列', 'bust', 'ult', 'お供がみんな、ぬしを待っておりんす'],
       ['pfCenter', '魔物娘の宴・牡丹の夜', 'bust', 'center', 'ぬしはもう、わっちの花']
     ]
   },
   oldFox: {
     color: '#d0a030', sig: '狐火', unique: true,
     skills: [
-      ['ofPuff', '胸でぽふ', 'bust', 'atk', ['小僧', 'ほれ']],
+      ['ofPuff', '胸でぽふ', 'bust', 'atk', ['小僧', 'ほれ', 'ほっほ', 'ぽふっ']],
       ['ofTail', '尾で包む', 'bust', 'bind', '千年ぶんの、ぬくもりじゃ'],
       ['ofSweep', '尾払い', 'bust', 'single', 'ほれ、こぼれた', 'しっぽで払われて、雫がこぼれる……'],
       ['ofClone', '化かしの分身', 'bust', 'single', 'どれが本物か、当ててみよ', 'まったく同じ姿の狐が、並んで笑う……'],
@@ -293,7 +293,7 @@ export const STAGE4_SPILL_BINDS = {
   mmMelt: { line: 'ちいちゃい体じゃ、こらえられないわね……ぜんぶ、こぼしちゃいなさい', small: true },
   lxVacuum: { line: '……吸い出します。こぼれたものも、回収します' },
   bfMob: { line: 'みんなで、ぎゅー♡ ……こぼれたのは、分身がもらうぞ' },
-  pfParade: { line: '通さんせん。……こぼれた分は、お供がいただきんす' }
+  pfParade: { line: '通しんせん。……こぼれた分は、お供がいただきんす' }
 };
 
 // ---- 技の定義（skills.js に足す） ----

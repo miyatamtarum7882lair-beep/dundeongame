@@ -7,6 +7,9 @@
 //     （2026-12-01：前は次の番の始め（warpTurn）に、誰も動かないまま飛ばされていた。いまは、その子が呼び寄せる行動として飛ばす）
 import { chebyshev } from '../dungeon/gridMath.js';
 
+// 印のマスへ飛ばしたときの、ひとこと（どの子が言ってもよい形）
+const WARP_LINES = ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡', 'ふふ、飛んできちゃったね', 'はい、印のマスまで、ひとっ飛び♡', '手招きしただけで、来ちゃうんだ？'];
+
 export const domainMethods = {
   // ---------------- 領域 ----------------
   /**
@@ -189,7 +192,7 @@ export const domainMethods = {
     e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
     this.emit('anim', { unit: e, tag: 'attack' });
     const ok = this.warpHero(to, { label: w.label, color: c, by: e });
-    if (ok) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡'][Math.floor(Math.random() * 3)]); });
+    if (ok) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, WARP_LINES[Math.floor(Math.random() * WARP_LINES.length)]); });
     return ok;
   },
 

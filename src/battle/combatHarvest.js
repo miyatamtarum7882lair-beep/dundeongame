@@ -17,6 +17,15 @@ const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard
 // 鍛錬で上げた能力（2026-12-12：吸える能力に足した。段で持つ。battle/heroTrain.js）
 export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'escape'];
 const H = (c) => c.B.harvest;
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+// 女の子のひとこと（どの子が言ってもよい形）
+const HARVEST_LINES = ['レベルだけじゃ、もったいないでしょ？ ……ほかのも、ぜんぶもらうね♡', 'レベルのついでに、こっちも♡ ……いいよね？', '経験値だけじゃ足りないの。……あなたの力も、ちょうだい', 'ほら、ほかにも残ってる。……ぜーんぶ、わたしのもの♡'];
+const inspectFound = (label) => [`ふーん……まだ「${label}」が残ってるんだ♡ ……それも、ちょうだい`, `みーつけた♡ 「${label}」、まだこんなに`, `隠してもだめ。……「${label}」、次はそれをもらうね`];
+const INSPECT_EMPTY_LINES = ['ぜんぶ調べたけど……もう、空っぽだね♡', 'あれ、なんにも残ってない。……すっからかん♡', '隅から隅まで調べたのに、もう何もないね'];
+const SQUEEZE_READY_LINES = ['レベルは、もういいや♡ ……残ってるもの、ぜーんぶ搾り出してあげる', '次は、ほかの力をまとめて搾り出すね♡ ……逃げるなら、いまだよ？', 'レベルはもう少ないね。……じゃあ、残りのぜんぶ、ちょうだい'];
+const SQUEEZE_MISS_LINES = ['……逃げた。でも、どうせ戻ってくるでしょ？', 'あーあ、離れちゃった。……次は、逃がさないよ', 'よけられちゃった♡ ……ほんとは、ちょっと残念？'];
+const SQUEEZE_DONE_LINES = ['ほら、こんなに残ってた♡ ……みんな、拾ってあげて', '床にいっぱい、こぼれちゃったね♡ ……拾われる前に、拾える？', 'まだこんなに隠してたんだ。……ぜんぶ、出してあげた♡'];
+const SQUEEZE_EMPTY_LINES = ['もう、何もないね♡ ……ほんとに空っぽ', '搾っても、なんにも出てこない。……骨抜きだね♡', 'からっぽ♡ ……弱いところ、ぜんぶ丸見えだよ'];
 
 export const harvestMethods = {
   /** 主人公の、まだ吸える能力の量（kind・attr ごと） */
@@ -205,7 +214,7 @@ export const harvestMethods = {
     }
     if (binders.length) this.later(1.0, () => {
       const u = binders[0]?.unit;
-      if (u && this.exp.units.includes(u) && Math.random() < 0.6) this.speak(u, 'レベルだけじゃ、もったいないでしょ？ ……ほかのも、ぜんぶもらうね♡');
+      if (u && this.exp.units.includes(u) && Math.random() < 0.6) this.speak(u, pickOne(HARVEST_LINES));
     });
     return n;
   },
@@ -247,7 +256,7 @@ export const harvestMethods = {
     const text = top ? `身体検査……残っているのは「${this.harvestLabel(top.kind, top.attr)}」` : '身体検査……もう、何も残っていない';
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 150, text, color: '#ffd6ec', size: 20, life: 2.6, wobble: 0, rise: 4 });
     this.emit('se', { id: 'inspectScan', gain: 0.8 });
-    this.speak(u, top ? `ふーん……まだ「${this.harvestLabel(top.kind, top.attr)}」が残ってるんだ♡ ……それも、ちょうだい` : 'ぜんぶ調べたけど……もう、空っぽだね♡');
+    this.speak(u, pickOne(top ? inspectFound(this.harvestLabel(top.kind, top.attr)) : INSPECT_EMPTY_LINES));
     this.emit('log', 'girlNote', { text: top ? `${u.name}に身体検査された：いちばん多く残っているのは「${this.harvestLabel(top.kind, top.attr)}」（狙われる）` : `${u.name}に身体検査された：もう、何も残っていない` });
     return run.inspect;
   },
@@ -277,7 +286,7 @@ export const harvestMethods = {
     this.fx({ type: 'swirl', x: b.x, y: this.head(e).y + 10, shapes: ['dot', 'bubble', 'heart'], colors: ['#ff7ab8', '#ffd6ec', th.main], count: 24, r0: 70, r1: 14, turns: 1.2, life: 1.4, size: [4, 9], glow: true });
     this.fx({ type: 'callout', delay: 0.3, x: b.x, y: this.head(e).y - 60, text: '「搾り出し」を構えた……', color: '#ff7ab8', size: 20, life: 1.8, wobble: 0, rise: 6 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
-    this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, 'レベルは、もういいや♡ ……残ってるもの、ぜーんぶ搾り出してあげる'); });
+    this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, pickOne(SQUEEZE_READY_LINES)); });
     this.emit('log', 'girlNote', { text: `${e.name}が「搾り出し」を構えた（次の番。届くと、レベルのかわりに、ほかの能力がぜんぶこぼれる。離れれば外れる）` });
   },
 
@@ -297,7 +306,7 @@ export const harvestMethods = {
     if (dist > S.range) {
       const b = this.body(e);
       this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: '空振り', color: '#b9a8c4', size: 20, life: 1.2 });
-      this.speak(e, '……逃げた。でも、どうせ戻ってくるでしょ？');
+      this.speak(e, pickOne(SQUEEZE_MISS_LINES));
       return null;
     }
     this.squeezeOut(e);
@@ -331,7 +340,7 @@ export const harvestMethods = {
     for (let i = 0; i < S.pieces; i++) if (this.spillPiece?.(e, this.spillTiles(1)[0], { force: true })) made += 1;
     if (made) {
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 170, text: '搾り出された……レベルのかわりに、ぜんぶ', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.08 });
-      this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, 'ほら、こんなに残ってた♡ ……みんな、拾ってあげて'); });
+      this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, pickOne(SQUEEZE_DONE_LINES)); });
       this.emit('log', 'girlNote', { text: `${e.name}の「搾り出し」：レベルのかわりに、能力が ${made} つ、床にこぼれた（踏めば拾い戻せる。女の子に拾われると、なくなる）` });
       return made;
     }
@@ -341,7 +350,7 @@ export const harvestMethods = {
     this.gainWeakness?.('spillHabit', S.emptyHabit ?? 30, { delay: 0.8 });
     this.fx({ type: 'wash', color: '#2a0420', alpha: 0.4, mode: 'edge', life: 2.0, inSec: 0.1 });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 170, text: 'もう、何もない……空っぽ', color: '#ffd6ec', size: 28, life: 2.4, wobble: 0 });
-    this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, 'もう、何もないね♡ ……空っぽになったの、ちゃんと確かめてあげた'); });
+    this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, pickOne(SQUEEZE_EMPTY_LINES)); });
     this.emit('log', 'girlNote', { text: `${e.name}の「搾り出し」：もう、こぼれる能力が何も残っていなかった……骨抜き・弱点がむき出しに` });
     return 0;
   }

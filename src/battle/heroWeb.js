@@ -3,7 +3,7 @@
 //   持っているか：そのノードが上げる拠点の強化の段が、すべてそろっているか（persistent.baseUpgrades）
 //   開けるか：持っているノード（または中央）と糸でつながっている。ブリッジは、両隣のゾーンのいちばん外の大きなノードが要る
 //   値段：上げる段の、拠点の強化の値段の合計（data/shopCatalog.js）
-import { HERO_WEB, HERO_ZONES } from '../data/heroWeb.js';
+import { HERO_WEB, HERO_ZONES, HERO_CATS } from '../data/heroWeb.js';
 import { BASE_UPGRADES } from '../data/shopCatalog.js';
 import { BRIDGES, ZONE_SIZE } from '../data/skillTrees.js';
 import { layoutFor, HERO_LAYOUT_SEED } from '../ui/webDraw.js';
@@ -21,8 +21,9 @@ export function heroNodeDef(id) {
   if (id === 'c') return HERO_WEB.center;
   if (id.startsWith('r:')) return RARE_SKILLS[id.slice(2)] ?? null;
   if (id.startsWith('b:')) return HERO_WEB.bridges[id.slice(2)] ?? null;
-  const m = /^(charm|cruel|tease)(M|m|X|Y|Z|W|V)(\d)$/.exec(id);
+  const m = /^(charm|cruel|tease)(M|m|F|X|Y|Z|W|V)(\d)$/.exec(id);
   if (!m) return null;
+  if (m[2] === 'F') return HERO_WEB[m[1]]?.fin?.[Number(m[3])] ?? null;   // 必殺（2026-12-16）
   // 深層（2026-12-07）：Z 大きなノード（Z5 は要石）・W 小さなノード・V 深層の橋
   if (m[2] === 'V') return m[3] === '0' ? HERO_WEB.deepBridges?.[m[1]] ?? null : null;
   if (m[2] === 'Z' || m[2] === 'W') return HERO_WEB.deep?.[m[1]]?.[m[2] === 'Z' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
@@ -47,8 +48,9 @@ export function heroNodeOwned(p, id) {
 //   いまの周 = 回り終えた数 + 1（max まで）。周のノードを開けるのは、その周で開いたノード（または中央）と糸でつながったとき
 const LW = () => B.heroWebLaps;
 // 周で伸ばす強化（段の数がそのまま効き目になるもの）。心の鎧は脱出のクリック数にも効くので、伸ばさない（「脱出のクリック数は変えない」）
-const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'bindGuard', 'climaxGuard', 'heartWard', 'densityCool', 'spillGuard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp',
-  'eliteHunt', 'patienceWard', 'regenUp', 'vialUp', 'dreamDepth']);   // 深層（2026-12-07）
+const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'heartWard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp',
+  'eliteHunt', 'regenUp', 'vialUp', 'dreamDepth',   // 深層（2026-12-07）
+  'finPower', 'finCharge']);   // 必殺（2026-12-16）
 const lapNodeIds = () => layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:'));
 const zoneOf = (id) => (id.startsWith('b:') ? id.slice(2) : /^(charm|cruel|tease)/.exec(id)?.[1] ?? null);
 
@@ -106,7 +108,8 @@ export function heroLapDesc(id) {
     heartWard: (n) => `永続デバフの溜まり方 -${pct(V.heartWard * n)}`, densityCool: (n) => `濃くなり方 -${pct(V.densityCool * n)}`, spillGuard: (n) => `こぼれない確率 +${pct(V.spillGuard * n)}`,
     goldSense: (n) => `拾うお金 +${pct(V.goldSense * n)}`, rpBonus: (n) => `雪辱ポイント +${pct(V.rpBonus * n)}`,
     eliteHunt: (n) => `エリート・強敵へのダメージ +${pct(V.eliteHunt * n)}`, patienceWard: (n) => `吸われる我慢 -${pct(V.patienceWard * n)}`, regenUp: (n) => `自然に戻る HP・我慢 +${pct(V.regenUp * n)}`,
-    vialUp: (n) => `小瓶で戻る我慢 +${pct(V.vialUp * n)}`, dreamDepth: (n) => `入るときのレベル +${V.dreamDepth * n}` };
+    vialUp: (n) => `小瓶で戻る我慢 +${pct(V.vialUp * n)}`, dreamDepth: (n) => `入るときのレベル +${V.dreamDepth * n}`,
+    finPower: (n) => `必殺の威力 +${pct(V.finPower * n)}`, finCharge: (n) => `必殺の溜まるターン -${pct(V.finCharge * n)}` };
   return Object.entries(heroLapGain(id)).map(([up, n]) => words[up]?.(n) ?? `${BASE_UPGRADES[up]?.name ?? up} +${n} 段`).join('・');
 }
 function heroLapBase(id) {
@@ -223,30 +226,49 @@ export function pressRareNode(p, id) {
   return { ok: false, message: 'もう開いている（冒険の中の、金の宝箱から出る）' };
 }
 
+/** ノードの色（色分け。2026-12-16。data/heroWeb.js の HERO_CATS）。分からなければ桃色 */
+export function heroNodeColor(id) {
+  const def = id ? heroNodeDef(id) : null;
+  return HERO_CATS[def?.cat]?.color ?? (id?.startsWith('r:') ? '#7ff0ff' : '#ff8fd0');
+}
+
+/** いま持っているノードの ID（冒険の始めの写し heroWebStart と比べて、吸われたノードを出すため） */
+export function heroOwnedIds(p) {
+  return layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:') && heroNodeOwned(p, id));
+}
+
 /**
  * 画面用：敵のウェブと同じ形の view（ui/webDraw.js がそのまま描ける）。
  * branches の nodes・minors に got（持っている）。zoneLabels・zoneColors で、ゾーンの名前と色を変える
  */
-export function heroWebView(p) {
+export function heroWebView(p, { start = null } = {}) {
   // 周回：いまの周で開いたノードが got（周の色で光る）。回り終えた周は lapPrevColor でうっすら
   const done = heroLapsDone(p);
   const lap = heroLapNow(p);
   const need = done >= (LW()?.max ?? 1) ? done : lap;
   const got = (id) => (done >= 1 ? heroNodeLap(p, id) >= need : heroNodeOwned(p, id));
+  // 吸われた（2026-12-16）：冒険の始めには持っていたのに、いまは無い（start：冒険の始めに持っていたノードの ID の Set）
+  const startSet = start ? new Set(start) : null;
+  const lost = (id) => Boolean(startSet?.has(id) && !heroNodeOwned(p, id));
+  let lostN = 0;
+  const item = (n, id) => { const l = lost(id); if (l) lostN += 1; return { ...n, effects: [], got: got(id), lost: l, color: HERO_CATS[n.cat]?.color }; };
   const branches = ['charm', 'cruel', 'tease'].map((z) => {
-    const nodes = HERO_WEB[z].major.map((n, i) => ({ ...n, effects: [], got: got(`${z}M${i}`) }));
-    const minors = HERO_WEB[z].minor.map((n, i) => ({ ...n, effects: [], got: got(`${z}m${i}`) }));
-    const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}X${i}`) }));
-    const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}Y${i}`) }));
-    const deeps = (HERO_WEB.deep?.[z]?.major ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}Z${i}`) }));   // 深層（2026-12-07）
-    const deepMinors = (HERO_WEB.deep?.[z]?.minor ?? []).map((n, i) => ({ ...n, effects: [], got: got(`${z}W${i}`) }));
-    return { id: z, label: null, nodes, minors, outers, outerMinors, deeps, deepMinors, zoneStage: nodes.filter((n) => n.got).length };
+    const nodes = HERO_WEB[z].major.map((n, i) => item(n, `${z}M${i}`));
+    const minors = HERO_WEB[z].minor.map((n, i) => item(n, `${z}m${i}`));
+    const fins = (HERO_WEB[z].fin ?? []).map((n, i) => item(n, `${z}F${i}`));   // 必殺（2026-12-16）
+    const outers = (HERO_WEB.outer?.[z]?.major ?? []).map((n, i) => item(n, `${z}X${i}`));
+    const outerMinors = (HERO_WEB.outer?.[z]?.minor ?? []).map((n, i) => item(n, `${z}Y${i}`));
+    const deeps = (HERO_WEB.deep?.[z]?.major ?? []).map((n, i) => item(n, `${z}Z${i}`));   // 深層（2026-12-07）
+    const deepMinors = (HERO_WEB.deep?.[z]?.minor ?? []).map((n, i) => item(n, `${z}W${i}`));
+    return { id: z, label: null, nodes, minors, fins, outers, outerMinors, deeps, deepMinors, zoneStage: nodes.filter((n) => n.got).length };
   });
   const deepBridges = ['charm', 'cruel', 'tease'].map((z) => ({ id: z, node: { ...HERO_WEB.deepBridges[z], effects: [] }, got: got(`${z}V0`) }));
   const bridges = BRIDGES.map((br) => ({ ...br, node: { ...HERO_WEB.bridges[br.id], effects: [] }, open: got(`b:${br.id}`) }));
   const lv = lvOf(p, HERO_WEB.center.up);
   const max = LW()?.max ?? 1;
   return {
+    hero: true,
+    lostCount: lostN, startCount: startSet?.size ?? 0, lostRatio: startSet?.size ? lostN / startSet.size : 0,
     branches, bridges, deepBridges,
     lap, lapsDone: done, lapMax: max,
     ...(done >= 1 ? { lapColor: LAP_COLORS[Math.min(done, LAP_COLORS.length - 1)], lapPrevColor: LAP_COLORS[Math.min(done - 1, LAP_COLORS.length - 1)] } : {}),

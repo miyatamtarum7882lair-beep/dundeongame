@@ -82,7 +82,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
   assert.ok(Math.abs(heroVialMul(p, B) - 1.4) < 1e-9, '小瓶の心得');
   assert.equal(heroOfferPlus(p, B, 'skillOffer'), 1, '技能の目利き');
   assert.equal(heroOfferPlus(p, B, 'relicOffer'), 1, '宝の目利き');
-  assert.ok(Math.abs(drainTakenMul(save, B) - before.drain * 0.8) < 1e-9, '我慢の耐え：吸われる我慢 -20%');
+  assert.ok(Math.abs(drainTakenMul(save, B) - before.drain) < 1e-9, '我慢の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
   assert.equal(heroDreamLevel(p, B), before.lvl + 300, '夢の深み');
   assert.equal(heroAfterglowAdd(p, B), B.heroWebDeep.heartAfterglow, '鋼の心');
   assert.equal(heroEscapeInvulnTurns(save, B), before.esc + 1, '抜け出しの間合い');

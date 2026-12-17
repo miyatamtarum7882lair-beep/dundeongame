@@ -354,6 +354,7 @@ export const SYSTEMS = {
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
     attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
     // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと
+    finPower: 0.1, finCharge: 0.05, finRange: 1, finStart: 0.2, finKeep: 0.25, finResist: 0.25,
     eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1
   },
   // 深層の要石・橋（2026-12-07。数値は仮）：会心の確率と倍率・余韻の追加ターン・階を降りたときに戻る割合・入ってすぐ捕まらないターン

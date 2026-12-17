@@ -271,7 +271,7 @@ export const brattyMaidKit = {
     const soft = earOf(this);
     if (soft < (C.zakoAt ?? 70) || Math.random() >= (C.dodge ?? 0.3)) return null;
     const b = this.body(e);
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: pick(['耳とろとろで、当たんないよ～ｗ', 'よけた～♡', 'ふらふらじゃん、ざこ♡']), color: '#ff5fa8', size: 18, life: 1.0, rise: 12 });
+    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: pick(['耳とろとろで、当たんないよ～ｗ', 'よけた～♡', 'ふらふらじゃん、ざこ♡', 'どこねらってるの～？ｗ', 'はい、はずれ～♡ ざっこ']), color: '#ff5fa8', size: 18, life: 1.0, rise: 12 });
     return { dodge: true };
   },
 

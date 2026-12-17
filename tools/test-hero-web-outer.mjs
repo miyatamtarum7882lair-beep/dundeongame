@@ -53,13 +53,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   p.baseUpgrades = { attackUp: 6, bindGuard: 4, climaxGuard: 5, heartWard: 5, densityCool: 5, goldSense: 4, rpBonus: 4, spillGuard: 4 };
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { hp: 5, maxHp: 10 }) - (1 + V.attackUp * 6)) < 1e-9, '攻めの心得');
-  assert.ok(heroBindDrainMul(p, B) < 1, '拘束の耐え');
-  assert.ok(heroClimaxHpMul(p, B) < 1, '果ての耐え');
+  assert.equal(heroBindDrainMul(p, B), 1, '拘束の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
+  assert.equal(heroClimaxHpMul(p, B), 1, '果ての耐え（2026-12-16：やめた）');
   assert.ok(heroWeakGainMul(p, B) < 1, '弱さの壁');
-  assert.ok(heroDensityMul(p, B) < 1, '濃さの手綱');
+  assert.equal(heroDensityMul(p, B), 1, '濃さの手綱（2026-12-16：効かない）');
   assert.ok(heroGoldMul(save, B) > 1, '金運');
   assert.ok(heroRpMul(p, B) > 1, '雪辱の心得');
-  assert.ok(heroSpillSkipChance(p, B) > 0.4, 'こぼれ止め');
+  assert.equal(heroSpillSkipChance(p, B), 0, 'こぼれ止め（2026-12-16：やめた）');
   // 外周のレアスキル（冒険で持っているときだけ）
   p.rareSkills = { rareFirst: true, rareBreak: true, rareComboBreak: true, rareGoldRush: true };
   p.rareEquip = 'rareFirst';

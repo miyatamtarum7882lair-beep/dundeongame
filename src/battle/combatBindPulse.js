@@ -20,6 +20,15 @@ import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { expFocusOf } from './combatClimax.js';
 
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+// 女の子のひとこと（どの子が言ってもよい形）
+const BRAND_LINES = ['ふふ……これで、ずーっとわたしのもの♡', '刻んじゃった♡ ……もう、消えないよ', 'ほら、しるし。……わたしを見るたびに、うずくからね', 'もう、ほかの子じゃ満足できないね♡', 'おめでとう♡ ……今日から、わたしの'];
+const ZERO_KISS_LINES = ['この距離なら、ぜったい外さないよ……ちゅっ♡', '逃げられないところで、ちゅー♡', '唇、近いね……はい、ゼロ距離♡'];
+const ZERO_LINES = ['この距離なら、避けられないね♡', 'くっついたまま撃ったら……ぜんぶ当たっちゃう', 'ほら、ゼロ距離。……よけるところ、ないよ♡', '離れて撃つ技も、こうして使うとすごいでしょ？'];
+const WALL_CORNER_LINES = ['ふふ、隅っこに追い詰めちゃった♡ ……ここなら、わたしの独り占め', 'もう、うしろも横も壁だよ？ ……どこにも行けないね', 'ここ、逃げ場ないよ？ ……ゆっくり吸ってあげる♡'];
+const WALL_LINES = ['壁があると、ぎゅーって押し付けやすいね♡', 'ほら、壁とわたしで、はさんじゃった', '壁際って、いいよね。……いっぱい押し付けられる♡'];
+const BACK_LINES = ['だーれだ♡ ……ふふ、後ろ、がら空きだよ？', '後ろから、ぎゅーってされるの好きでしょ？', 'ほら、振り向けないね……♡', 'うしろ、取っちゃった♡ ……油断したね', '振り向く前に……もう、つかまえた', '前ばっかり見てたでしょ？ ……こっちだよ♡'];
+
 export const bindPulseMethods = {
   // ---- 永続段階 V（虜の刻印） ----
   stage5Of(raceId) {
@@ -38,7 +47,7 @@ export const bindPulseMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 120, text: `虜の刻印「${STAGE5_NAMES[cid] ?? ''}」`, color, size: 28, life: 2.6, rise: 12 });
     this.fx({ type: 'callout', delay: 1.2, x: hb.x, y: this.head(hero).y - 86, text: '（もう、あの子のものになってしまった……）', color: '#ffd6ec', size: 16, life: 2.2 });
     this.emit('se', { id: 'fallSting', gain: 1.1, params: { k: 1 } });
-    if (src) this.later(0.8, () => this.speak(src, 'ふふ……これで、ずーっとわたしのもの♡'));
+    if (src) this.later(0.8, () => this.speak(src, pickOne(BRAND_LINES)));
   },
 
   // 毎ターン：虜の刻印の子が見えていると、MP がその子へ流れ込む
@@ -138,7 +147,7 @@ export const bindPulseMethods = {
     this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hy + 6, r: 30, color: th.main, width: 6, alpha: 0.9, life: 0.35 });
     this.fx({ type: 'impact', delay: 0.15, x: hb.x, y: hy + 6, size: 54 });
     this.fx({ type: 'shake', delay: 0.15, power: 0.9 });
-    if (speak) this.later(0.05, () => this.speak(u, def.fx === 'kiss' ? 'この距離なら、ぜったい外さないよ……ちゅっ♡' : 'この距離なら、避けられないね♡'));
+    if (speak) this.later(0.05, () => this.speak(u, pickOne(def.fx === 'kiss' ? ZERO_KISS_LINES : ZERO_LINES)));
   },
 
   // 拘束中に、拘束技を重ねてくる：しばらくその子の吸うリズムが速く・深くなり、部位ごとの効果がある
@@ -268,7 +277,7 @@ export const bindPulseMethods = {
     this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 120, text: `${label}で、逃げ場がない……♡　吸われる量 ×${w.mul.toFixed(2)}`, color: '#ff7ac8', size: 20, life: 2.0, wobble: 0.06 });
     this.fx({ type: 'wash', delay: 0.5, color: '#ff4fa3', alpha: 0.1, mode: 'edge', life: 1.4, inSec: 0.2 });
-    this.later(0.9, () => { if (this.bound) this.speak(e, w.sides >= 2 ? 'ふふ、壁に追い詰めちゃった♡ ……ここなら、ひとりで独り占め' : '壁があると、ぎゅーって押し付けやすいね♡'); });
+    this.later(0.9, () => { if (this.bound) this.speak(e, pickOne(w.sides >= 2 ? WALL_CORNER_LINES : WALL_LINES)); });
     this.emit('log', 'wallBind', { label, mul: w.mul.toFixed(2) });
   },
 
@@ -554,7 +563,7 @@ export const bindPulseMethods = {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
       if (bindId) e.comboNext = bindId;
     }
-    const lines = ['だーれだ♡ ……ふふ、後ろ、がら空きだよ？', '後ろから、ぎゅーってされるの好きでしょ？', 'ほら、振り向けないね……♡'];
+    const lines = BACK_LINES;
     this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, lines[Math.floor(Math.random() * lines.length)]); });
     return crit;
   },
@@ -587,7 +596,7 @@ export const bindPulseMethods = {
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 36, color: '#ff4fa3', width: 4, alpha: 0.75, life: 0.35 });
     b.pressFx = (b.pressFx ?? 0) + 1;
     if (b.pressFx % 3 === 1) {
-      const words = locked ? ['もっと……♡', 'ぎゅうっ♡', '離れたくない……'] : ['ぎゅっ♡', 'むぎゅ……', '自分から……♡'];
+      const words = locked ? ['むぎゅうっ♡', 'ぎゅうっ♡', 'すりすり……♡'] : ['ぎゅっ♡', 'むぎゅ……', 'ぐいっ……♡'];
       this.fx({ type: 'callout', x: hb.x + (Math.random() - 0.5) * 70, y: hy - 40, text: words[Math.floor(Math.random() * words.length)], color: '#ff2d86', size: 22, life: 0.8, wobble: 0.1 });
     }
     this.emit('se', { id: 'pafuDrain', gain: 0.6 });

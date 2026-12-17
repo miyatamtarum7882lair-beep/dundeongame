@@ -8,6 +8,17 @@
 //   数値は balance.js の casino
 
 export const SLOT_SYMBOLS = ['bust', 'hip', 'foot', 'hand', 'mouth', 'heart'];
+
+/** 負けたときに、取り立てに来た子のひとこと（どの子が言ってもよい形） */
+const PUNISH_LINES = [
+  'ハズレ♡ ……お支払いは、こっちでね',
+  '負けた分、ちゃんと払ってもらうね♡',
+  'はい、取り立ての時間。……じっとしてて？',
+  '次こそ当たるって思った？ ……ざんねん♡',
+  'また負けたの？ ……ほんとは、負けたかったんでしょ',
+  '賭けたのはチップだけじゃないよ？ ……我慢も、もらうね',
+  '負けたのに、ちょっとうれしそう♡'
+];
 export const SYMBOL_LOOK = {
   bust: { label: '胸', color: '#ff7ab8' },
   hip: { label: '尻', color: '#ff9f6b' },
@@ -81,7 +92,7 @@ export function punish(c, { attr = null, girlId = null, bet = 1, text = '' } = {
     g.lured = true;   // 取り立てに来る
     const spot = c.defeatJoinSpot?.(g);
     if (spot && Math.random() < C.comeChance) c.walkUnitTo?.(g, spot.x, spot.y);   // 取り立てに歩いて来る（2026-12-08：前は、パッと隣へ）
-    c.speak?.(g, ['ハズレ♡ ……はい、こっちでお支払い', 'あたしの番だね♡', '負けた分、ちゃんともらうね'][Math.floor(Math.random() * 3)]);
+    c.speak?.(g, PUNISH_LINES[Math.floor(Math.random() * PUNISH_LINES.length)]);
   }
   c.emit('log', 'girlNote', { text: `カジノ：${text}負けた……${g ? `${g.name}に` : ''}責められて、我慢 -${lose}` });
   if (c.mpSpent?.() && g && !c.bound) c.gimmickFinish?.(g, 'カジノの負け');

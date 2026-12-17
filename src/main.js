@@ -124,6 +124,7 @@ import { openWebMap } from './ui/webMapView.js';
 import { openWebAltar } from './ui/webAltarView.js';
 import { openHeroWeb } from './ui/heroWebView.js';
 import { HeroWebHud } from './ui/heroWebHud.js';
+import { heroOwnedIds } from './battle/heroWeb.js';
 import { refillItems, refillTargets } from './battle/refill.js';
 import { CORRUPTION, resetFall, fallLevelOf } from './data/corruption.js';
 import { wipePermanentDebuffs } from './data/saveSchema.js';
@@ -800,13 +801,15 @@ combat.on('selfPressPulse', () => boundCharm.kick());
 combat.on('spillBindBurst', ({ n = 1 }) => boundCharm.spillBurst(n));   // こぼれ拘束：真ん中の絵から、噴き出す（2026-11-29）
 // 経験値の濃さ（画面の左側。上限なし）
 const densityGauge = new DensityGauge(B);
-const heroWebHud = new HeroWebHud({ getP: () => save.persistent, font: B.ui.fontFamily });   // 2026-12-15：レベルの横の、勇者のウェブ
+// 2026-12-16：getStart＝冒険の始めに持っていたノード（save.currentRun.heroWebStart。冒険に出て最初に見たときに写す。resetRun で消える）。吸われたノードを割れた台座で見せる
+const heroWebHud = new HeroWebHud({ getP: () => save.persistent, getStart: () => (exploration.base || !save.currentRun?.hero ? null : (save.currentRun.heroWebStart ??= heroOwnedIds(save.persistent))), font: B.ui.fontFamily });   // 2026-12-15：レベルの横の、勇者のウェブ
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B }); densityFeed.font = B.ui.fontFamily;
-let levelGemScr = null;   // レベルの宝石（画面の座標）：経験値を吸われると、ここから流れが出る（2026-12-15）
 const onomaLayer = new OnomaLayer();   // 画面の座標のオノマトペ（ぴゅっぴゅ。2026-12-16）
 let lastSpurtAt = -9;
 void loadGameFonts();
+let webMixShown = 0;   // 管の中に見えている、溶けたノードの数（届いた分だけ。2026-12-16）
+let webMixSent = 0;    // 窓から送り出した数
 let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、描くところで決める）
 let hudClusterRight = 0;  // 左下の、レベル・濃さ・ウェブの右はし（画面の座標。ログはこの右から）
 let feedPanelAt = null;    // ぴゅっぴゅの行き先の、相手のウェブを出す所（勇者のウェブの右。2026-12-15）
@@ -952,8 +955,7 @@ combat.on('heroExpDrained', (info) => {
   if (info.quiet && !info.levelsLost) return;   // 見とれている間は、音を立てずに、じーっと減っていく
   // 吸われた多さ（0〜1）：1 回の目安の量を 1 として。音の大きさ・長さ・下に敷く「じゅるる」の強さ（2026-12-15）
   const big = Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.6 * combat.stackedFallMul()));
-  audio.feedDrain(big);
-  if (levelGemScr) charmStrike.siphon('exp', 0.35 + 0.65 * big, levelGemScr);   // レベルの宝石から、チャームポイントへ（2026-12-15）
+  //   2026-12-17：レベルの宝石からチャームポイントへの流れ（charmStrike.siphon）と、下に敷く「じゅるる」（audio.feedDrain）は外した
   // 経験値を吸われるたびに「ぐにっ、ぐにっ」
   if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
     lastSquishSe = performance.now() / 1000;
@@ -1024,7 +1026,7 @@ combat.on('heroWebLoss', (info) => {
     if (!sid || exploration.base) return;
     spurtSid = sid;
     spurtBloom = Math.max(1, ids.length);
-    densityGauge.spurt(B.expDensity.layer * 0.25, false);
+    densityGauge.spurt(25, false);
     spurtSid = null;
     spurtBloom = 0;
   };
@@ -1075,10 +1077,7 @@ const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) =
 combat.on('girlGrowth', (info) => girlGrowth.push(info));
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 const hudBarFx = new HudBarFx();
-// 吸われる流れ（2026-12-15）：チャームポイントで直接責められているあいだ、我慢のしずくは、その子のチャームポイントへ吸い寄せられ、
-//   バーから絵へ、ぬるりとした流れが吸いこまれる（ui/charmStrikeView.js siphon）
-hudBarFx.pullTo = () => charmStrike.drainPoint();
-hudBarFx.onDrop = (k, from, rel) => { if (k === 'mp') charmStrike.siphon('mp', Math.min(1, rel * 12), from); };
+//   2026-12-17：我慢のしずくをチャームポイントへ吸い寄せる流れ（pullTo・siphon）は外した。しずくはふつうにこぼれる
 // 台詞の順番を作るための、少し遅れた処理
 combat.on('later', ({ sec, fn }) => later(sec, fn));
 combat.on('defeatRecap', (info) => {
@@ -1706,6 +1705,7 @@ function showWebRecapIfAny() {
 function enterStage(stageId = 'dungeon') {
   save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
   save.currentRun.webStart = webSnapshotAll(save.persistent, B);   // この冒険で、スキルウェブがどれだけ進んだか（帰ったときに全体図で見せる）
+  save.currentRun.heroWebStart = heroOwnedIds(save.persistent);   // 2026-12-16：冒険の始めに持っていた勇者のウェブのノード（吸われたノードを、割れた台座で見せる）
   bgm.setStage(stageId);               // ステージごとの BGM
   // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
   save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
@@ -2708,6 +2708,7 @@ const world = createWorldOverlays({ B, save, combat, exploration, battleFx, cloc
 
 // 左上の HUD の枠（スキル・アイテム・レリック。ui/hudSlots.js）
 const hud = createHudSlots({ B, save, combat, clock, input, isTitle: () => titleActive, atBase });
+combat.on('finSuck', (ev) => hud.finSuck(ev));   // 必殺ゲージに吸いつく（2026-12-16。ui/finGauge.js）
 
 // 左上の HUD のボタン（武器・スキル・アイテム）を押した：持ち替え・発動・使う。押したら true
 function hudButtonAt(x, y) {
@@ -2903,7 +2904,18 @@ function render() {
   const tsc = tubeScale(vol);
   const tubeH = 170 * tsc.h;
   const tubeW = 30 * tsc.w;
-  densityGauge.webMix = inRun ? (combat.climaxWebCount?.() ?? 0) : 0;   // 次の絶頂で吸われるウェブ：管の中に溶けたノード
+  // 次の絶頂で吸われるウェブ：管の中に溶けたノード。2026-12-16：増えたときは、勇者のウェブの窓からノードがとろけて、枝管を通って管へ届いてから（heroWebHud.meltNodes）
+  {
+    const want = inRun ? (combat.climaxWebCount?.() ?? 0) : 0;
+    if (want < webMixShown || !inRun) { webMixShown = want; webMixSent = want; }
+    else if (want > webMixSent) {
+      const n = want - webMixSent;
+      webMixSent = want;
+      audio.playSE('webMelt');
+      heroWebHud.meltNodes(n, (color) => { webMixShown = Math.min(webMixSent, webMixShown + 1); if (color) densityGauge.fragColors.push(color); audio.playSE('expSquish', { gain: 0.3 }); });
+    }
+    densityGauge.webMix = webMixShown;
+  }
   const TX = LV.cx + LV.r + 16;    // 濃さの管の真ん中（2 つを寄せる。管は円より上にあるので、ふちに近くてよい）
   const WX = 2 * TX - LV.cx;       // ウェブの真ん中（鏡写し）
   const gemY = OY - 9 - (LV.r + 18);   // EXP の札の下のふちが、画面の下から 16
@@ -2925,7 +2937,6 @@ function render() {
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
   gaugeMouth = toScr(TX, gaugeY + 1);
   { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX + 120 * gv, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 管が大きくなったら、右上へ（左上の堕ち度に重ねない。2026-12-15）   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-15）
-  levelGemScr = toScr(LV.cx, gemY);
   hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
   { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
   densityFeed.update(clock.realDtSec);

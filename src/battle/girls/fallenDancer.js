@@ -6,7 +6,7 @@
 //   数値は balance.js の girls.fallenDancer（data/stage1Girls.js）、台詞は data/dialogue/fallenDancer.js の sys
 import { DANCER_DIALOGUE } from '../../data/dialogue/fallenDancer.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { addMeter, crossed, nearestOf, sayLater } from './common.js';
+import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'fallenDancer';
 const K_FEVER = 'fallenDancer.fever';
@@ -117,7 +117,7 @@ export const dancerKit = {
 
   damaged(e) {
     addFever(this, -cfg(this).fever.hitDown, e);
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {

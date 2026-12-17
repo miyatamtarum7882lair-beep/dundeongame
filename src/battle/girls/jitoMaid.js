@@ -9,7 +9,7 @@ import { MAID_DIALOGUE } from '../../data/dialogue/jitoMaid.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { charmAttrsOf } from '../../data/charmAttrs.js';
 import { treeFlag, webCfg } from '../skillTree.js';
-import { addMeter, crossed, nearestOf, sayLater } from './common.js';
+import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 
 const ID = 'jitoMaid';
 const K_WATCH = 'jitoMaid.watch';
@@ -184,7 +184,7 @@ export const maidKit = {
 
   damaged(e) {
     if (watchOf(this) > 0) addMeter(this, K_WATCH, -cfg(this).watch.hitDown, { max: cfg(this).watch.max });
-    if (Math.random() < 0.3) this.speak(e, SYS.dodge);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.dodge));
   },
 
   killed(e) {

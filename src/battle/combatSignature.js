@@ -1037,7 +1037,7 @@ export const signatureMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: 'ほら……いっちゃえ♡', color: d.awake ? AWAKE_GOLD : th.main, size: 34, wobble: 0.12, life: 1.8 });
     this.emit('se', { id: 'sigDeclareFire', gain: d.awake ? 1.15 : 1 });
     this.emit('log', 'sigDeclareFire', { name: owner.name });
-    this.speak(owner, ['宣言どおり、だね♡', 'ほら、言ったでしょ？ 我慢なんて、できないって', 'いい子……そのまま、ぜんぶ出しちゃお♡'][Math.floor(Math.random() * 3)]);
+    this.speak(owner, ['宣言どおり、だね♡', 'ほら、言ったでしょ？ 我慢なんて、できないって', 'いい子……そのまま、ぜんぶ出しちゃお♡', 'ちゃんと数えたとおり。ぴったりだったね', '抗うって言ってたの、だれだっけ？', '離れれば逃げられたのに……待っててくれたんだ'][Math.floor(Math.random() * 6)]);
     if (d.awake) this.sigAwakeFlourish(owner);
     const mp = this.afterglowCut(this.mpRoom());
     if (mp > 0) {
@@ -1162,7 +1162,7 @@ export const signatureMethods = {
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
           const th = this.theme(e);
           this.fx({ type: 'flow', from, to: this.spot(spot.x, spot.y, 40), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 10, life: 0.3, spanSec: 0.12, arc: 0, size: [4, 8], glow: true });
-          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'まだ余韻、残ってるよね……？ もう一回♡', color: this.sigAwake(e) ? AWAKE_GOLD : th.main, size: 18 });
+          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: ['まだ余韻、残ってるよね……？ もう一回♡', '休ませてあげない……まだ、ふわふわしてるうちに', 'いまなら、すぐとろけちゃうでしょ？', 'ふらふらのうちに、追いついちゃった'][Math.floor(Math.random() * 4)], color: this.sigAwake(e) ? AWAKE_GOLD : th.main, size: 18 });
           this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
           return true;
         }
@@ -1220,7 +1220,7 @@ export const signatureMethods = {
         this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 30 }, colors: [t.color, '#ffd6ec'], count: 8, r: [14, 46], life: 1.0 });
         if (Math.random() < (t.temptChance ?? T.scent.temptChance)) {
           this.handleEvents(this.conditions.addStatus('tempted', T.scent.temptTurns), owner, null);
-          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: 'いい匂い……頭が、ぼうっと……', color: t.color, size: 17 });
+          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: ['いい匂いでしょ……頭、ぼうっとしてきた？', 'ほら、深く吸って……ぼうっとしちゃえ♡', 'においで、とろんってなってる'][Math.floor(Math.random() * 3)], color: t.color, size: 17 });
         }
         this.gimmickDrain(owner, t.mpRate, t.attr, t.label);
       } else if (t.kind === 'light') {

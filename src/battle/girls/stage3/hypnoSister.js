@@ -81,7 +81,7 @@ export const hypnoSisterKit = {
     if (skillId === 'hypBustHypno') {
       addHypno(this, e, C.bustHypno ?? 20);
       if (hypnoOf(this) >= C.weakAt) this.handleEvents(this.conditions.addStatus('handLed', 2), e, skillId);
-      sayLater(this, e, 0.4, pick(['ゆーら、ゆーら……', 'ほら、もう目が離せない', 'いい子……そのまま、見ていて']));
+      sayLater(this, e, 0.4, pick(['ゆーら、ゆーら……', 'ほら、もう目が離せませんね', 'いい子……そのまま、見ていてくださいね', 'わたしの胸だけ、見ていればいいんですよ', 'まばたきも、忘れてしまいましたね……ふふ']));
     }
     if (skillId === 'hypAsk') addHypno(this, e, C.ask / 2);   // 「お祈りの時間です」が当たった
     if (skillId === 'hypSway') {
@@ -134,7 +134,7 @@ export const hypnoSisterKit = {
     if ((run.runSkills?.pressSelf ?? 0) > 0) {
       const hero = this.exp.hero;
       const e = this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === ID && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1);
-      if (e && Math.random() < 0.35) this.speak(e, pick(['押していいんですよ……？', 'ほら、いつものように……', 'わたしの胸、汚してもいいんですよ？']));
+      if (e && Math.random() < 0.35) this.speak(e, pick(['押していいんですよ……？', 'ほら、いつものように……', 'わたしの胸、汚してもいいんですよ？', 'わたしは何もしていませんよ？ ……あなたが、自分から', 'また、ここに来てしまったんですね♡']));
     }
   },
 

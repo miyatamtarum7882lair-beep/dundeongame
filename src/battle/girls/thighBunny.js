@@ -154,7 +154,7 @@ export const tbKit = {
   damaged(e) {
     if (flag(this, 'calm') && e.hp > 0) {   // おっとり（ウェブ）：叩いた足に、太ももがふれる
       addMark(this, 1, e);
-      if (Math.random() < 0.5) sayLater(this, e, 0.2, '痛くないよ〜');
+      if (Math.random() < 0.5) sayLater(this, e, 0.2, pick(['痛くないよ〜', 'はい、太ももでうけとめた〜', 'そんなに叩いたら、足が疲れちゃうよ〜？']));
       return;
     }
     if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));

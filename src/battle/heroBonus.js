@@ -194,7 +194,7 @@ export function expGainMul(save, B) {
 export function drainTakenMul(save, B) {
   const { rs, V } = parts(save, B);
   const fall = Math.max(0, Math.min(5, save.persistent?.runFall ?? 0));   // 堕ち度：深いほど、多く吸われる
-  const ward = Math.max(0.5, 1 - (B.baseUpgradeValues?.patienceWard ?? 0) * lv(save.persistent?.baseUpgrades ?? {}, 'patienceWard'));   // 深層「我慢の耐え」（2026-12-07）
+  const ward = 1;   // 深層「我慢の耐え」は 2026-12-16 にやめた（吸われる量を減らすノードはない）
   return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul * (lapRewardOf(save.persistent, B)?.drainMul ?? 1) * ward) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
 }
 

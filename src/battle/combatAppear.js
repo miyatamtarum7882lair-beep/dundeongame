@@ -1,0 +1,44 @@
+// File: src/battle/combatAppear.js
+// Combat のメソッド群：女の子が、いきなり現れた（2026-12-17）。
+//   分身・召喚・呼ばれて駆けつけた子・罠から出てきた子など、階の途中で出てきた子に、約 2 秒の登場の演出と音をつける。
+//   ・見た目（ui/dungeonView.js の appearFx）：床にハートの魔法陣が灯る → 光の柱が立つ → 柱の中で、細い姿から、ふわっと結ばれる
+//   ・演出：魔法陣の輪・集まるハート・結ばれた瞬間のハートの弾け・名前の札（分身♡／召喚♡／〇〇が現れた♡）
+//   ・音：girlAppear（core/enemySynth.js）
+//   見えていない所で出た子（隠れた場所から駆けつける子）は、出さない。階の始まり（置かれた子）にも出さない（dungeon/exploration.js）
+const APPEAR_SEC = 2.0;
+
+export const appearMethods = {
+  /** 出てきた子に、登場の演出をつける（exploration.spawnEnemy から）。呼んだ側が分身・召喚の印をつけ終わってから、演出を選ぶ */
+  girlAppear(u) {
+    if (!u || this.exp?.base) return;
+    u.appearFx = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: APPEAR_SEC, color: '#ff7ac0' };
+    queueMicrotask(() => this.girlAppearFx(u));
+  },
+
+  girlAppearFx(u) {
+    const ex = this.exp;
+    if (!ex?.units?.includes(u) || !(u.hp > 0)) { u.appearFx = null; return; }
+    if (u.cloaked || u.lurking || !ex.map?.isVisible?.(u.tx, u.ty)) { u.appearFx = null; return; }   // 見えない所：ふつうに歩いて来る
+    const th = this.theme(u);
+    const color = th?.main ?? '#ff7ac0';
+    if (u.appearFx) u.appearFx.color = color;
+    const rp = this.spot(u.tx, u.ty);
+    const clone = u.decoyOf != null || u.foxCloneOf != null;
+    const summoned = Boolean(u.summonGirl || u.summoned);
+    // 床の魔法陣（はじめから、2 秒）と、外から内へすぼまる輪
+    this.fx({ type: 'glyph', x: rp.x, y: rp.y + 30, style: 'heart', color, sub: '#ffd6ec', r: 50, life: APPEAR_SEC, spin: 1.6, alpha: 0.8 });
+    for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.1 + 0.28 * k, x: rp.x, y: rp.y + 24, r: 84, r1: 20, shrink: true, squash: 0.45, color: k % 2 ? '#ffd6ec' : color, width: 4, alpha: 0.75, life: 0.55 });
+    // ハートが、まわりから集まって、柱を上る
+    this.fx({ type: 'swirl', delay: 0.25, x: rp.x, y: rp.y - 20, shapes: ['heart', 'heartLine'], colors: [color, '#ffd6ec', '#ffffff'], count: 18, r0: 120, r1: 6, turns: 1.1, life: 0.9, size: [4, 8], glow: true });
+    // 姿が結ばれた瞬間：ぽわん♡
+    this.fx({ type: 'heartBurst', delay: 1.15, x: rp.x, y: rp.y - 60, size: 140, life: 0.8, alpha: 0.85 });
+    this.fx({ type: 'sparkle', delay: 1.2, x: rp.x, y: rp.y - 50, color });
+    this.fx({ type: 'ring', delay: 1.15, x: rp.x, y: rp.y + 24, r: 90, squash: 0.45, color, width: 5, alpha: 0.7, life: 0.6 });
+    // 名前の札（召喚の子は、召喚の演出が名前を出すので、ここでは出さない）
+    if (!(summoned && u.summonGirl)) {
+      const text = clone ? '分身♡' : summoned ? `${u.name}が、呼び出された♡` : `${u.name}が、現れた♡`;
+      this.fx({ type: 'callout', delay: 0.35, x: rp.x, y: this.head(u).y - 46, text, color, size: clone ? 22 : 20, life: 1.7, wobble: 0.04, pace: false });
+    }
+    this.emit('se', { id: 'girlAppear', tx: u.tx, ty: u.ty, gain: 0.95 });
+  }
+};

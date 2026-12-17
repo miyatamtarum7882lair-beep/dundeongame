@@ -116,7 +116,7 @@ export const refTricksMethods = {
       if (boundPhase || this.bound || this.solo) return true;
       if (d > 1) { ex.stepToward(e); return true; }
       // 誘いを出せない（その種族がすねている など）：待たずに去る
-      if (!this.refBusy() && this.stage.canStart('choice') && !this.envoyAsk(e) && !this.choice) this.envoyLeave(e, 'ふうん……今日は、いいや♡');
+      if (!this.refBusy() && this.stage.canStart('choice') && !this.envoyAsk(e) && !this.choice) this.envoyLeave(e, pick(['ふうん……今日は、いいや♡', 'やっぱり、またにするね。……覚えておいて', '今日は顔を見に来ただけ。……ふふ、残念そう', 'お願いは、次の階まで取っておくね']));
       return true;
     }
     if (boundPhase) return false;
@@ -142,7 +142,7 @@ export const refTricksMethods = {
     if (this.envoy) {
       const u = this.envoyUnit();
       if (!u) this.envoy = null;
-      else if (++this.envoy.turns > (R(this).pact?.envoyTurns ?? 25) && !this.choice) this.envoyLeave(u, 'もう……来てくれないなら、いいもん♡');
+      else if (++this.envoy.turns > (R(this).pact?.envoyTurns ?? 25) && !this.choice) this.envoyLeave(u, pick(['もう……来てくれないなら、いいもん♡', 'ずっと逃げてたね。……次は、逃がさないから', '待ちくたびれちゃった。今日は帰るね', '避けても無駄だよ？ 次の階にも、また来るから']));
     }
     // 契約したのに、拘束などで去りそびれた子
     if (!this.bound && !this.solo) for (const u of ex.units.filter((x) => ((x.pactLeaving && !x.refEnvoy) || x.refLeaving) && x.kind === 'enemy' && x.hp > 0)) {

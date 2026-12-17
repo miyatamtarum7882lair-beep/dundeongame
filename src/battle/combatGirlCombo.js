@@ -16,6 +16,13 @@ import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
 import { MANSION_ROOMS, MANSION_COMBOS, MANSION_ROOM_COMBO } from '../data/mansionRooms.js';
 
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+// 組の子のひとこと（どの子が言ってもよい形）
+const COPY_LINES = ['見てて……えいっ♡', 'わたしも、まねしちゃお♡ ……えいっ', 'さっきの技、こうでしょ？ ……それっ', 'お手本どおりに……えいっ♡'];
+const RELAY_LINES = ['はい、交代♡ ……逃がさないよ', '抜けたと思った？ ……次は、わたし♡', 'おつかれさま。……ここからは、わたしの番', 'ひと息つく暇なんて、あげないよ♡'];
+const LEASH_LINES = ['どこ行くの？ ……つながってるんだよ♡', 'そんなに離れたら、引っぱっちゃうよ？', 'ほら、鎖。……わたしから離れちゃだめ'];
+const JEALOUS_LINES = ['ちょっと！ その子ばっかり、ずるい……！', 'その子ばっかり構って……わたしも見てよ！', 'むー……次は、わたしにしてよね', 'その子に夢中なの？ ……いいもん、もっと強くなるから'];
+const SQUEEZE_IN_LINES = ['せまいから、逃げられないね♡', 'すきまがあったから、来ちゃった♡', 'ぎゅうぎゅう♡ ……もう、身動きとれないね'];
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
 /** 組の絆の段ごとの効果（知らせの文） */
@@ -201,7 +208,7 @@ export const girlComboMethods = {
         if (!sk) break;
         this.later(1.4, () => {
           if (!alive(this, to) || this.bound || this.solo || this.defeated) return;
-          this.speak(to, '見ててください……えいっ♡');
+          this.speak(to, pickOne(COPY_LINES));
           this.fx({ type: 'callout', x: this.body(to).x, y: this.head(to).y - 60, text: `まねっこ：${this.skillLabel?.(sk, from) ?? sk}`, color: this.theme(to).main, size: 18, life: 1.6 });
           this.useSkill(to, sk, { choiceResolved: true });
         });
@@ -415,7 +422,7 @@ export const girlComboMethods = {
       if (chebyshev(next.tx, next.ty, hero.tx, hero.ty) > 1) return;
       next.bindImmune = false;
       this.escapeInvulnTurns = 0;
-      this.speak(next, 'はい、交代♡ ……逃がさないわよ');
+      this.speak(next, pickOne(RELAY_LINES));
       const hb = this.body(hero);
       this.emit('se', { id: 'girlMock', gain: 0.75, params: { k: 0.4 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: '交代搾り……抜けた瞬間、すぐに捕まった', color: this.theme(next).main, size: 22, life: 1.8, wobble: 0.06 });
@@ -453,7 +460,7 @@ export const girlComboMethods = {
         this.gimmickDrain(u, lk.drain, this.attrOf?.(u.speciesId) ?? 'hand', '鎖');
         this.emit('se', { id: 'leashTug', gain: 0.6 });
         this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 120, text: 'ぐいっ……鎖が、引っぱられる', color: this.theme(u).main, size: 17, life: 1.2 });
-        if (Math.random() < 0.4) this.speak(u, 'どこ行くの？ ……つながってるんだよ♡');
+        if (Math.random() < 0.4) this.speak(u, pickOne(LEASH_LINES));
       }
     }
     // 匂いの跡（2026-12-10）：毎ターン、まわりの子に居場所を知られる
@@ -476,7 +483,7 @@ export const girlComboMethods = {
         o.jealousStack = Math.min(this.B.girlCombo?.jealousMax ?? 3, (o.jealousStack ?? 0) + 1);
         o.girlBoost = (o.girlBoost ?? 1) * (this.B.girlCombo?.jealousMul ?? 1.15);
         o.lured = true;
-        this.speak(o, 'ちょっと！ その子ばっかり、ずるい……！');
+        this.speak(o, pickOne(JEALOUS_LINES));
         this.fx({ type: 'callout', x: this.body(o).x, y: this.head(o).y - 50, text: `嫉妬（${o.jealousStack}）……強くなった`, color: '#ff3f6e', size: 16, life: 1.4 });
       }
     }
@@ -556,7 +563,7 @@ export const girlComboMethods = {
     const hb = this.body(hero);
     this.emit('se', { id: 'girlClaim', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
     this.fx?.({ type: 'callout', delay: 0.05, x: hb.x, y: this.head(hero).y - 140, text: c.back > 0 ? '後ろから、すべりこんで……♡' : 'すきまから、もう一人……♡', color: '#ff9fd0', size: 20, life: 1.4 });
-    if (lead && Math.random() < 0.5) this.later?.(0.3, () => { if (ex.units.includes(u)) this.speak(u, 'せまいから、逃げられないね♡'); });
+    if (lead && Math.random() < 0.5) this.later?.(0.3, () => { if (ex.units.includes(u)) this.speak(u, pickOne(SQUEEZE_IN_LINES)); });
     return true;
   },
 

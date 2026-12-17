@@ -189,7 +189,7 @@ export const bigBodyMethods = {
     this.emit('anim', { unit: e, tag: 'skill_signature' });
     this.emit('se', { id: 'buttonPop', tx: e.tx, ty: e.ty, gain: 1 });
     this.emit('se', { id: 'heartBurst', tx: e.tx, ty: e.ty, delay: 0.1, gain: 0.5 });
-    this.speak(e, pick(['あら……はち切れちゃった♡', 'もう、服に収まらない♡', 'ボタン、飛んじゃった♡ ……当たった？']));
+    this.speak(e, pick(['あら……はち切れちゃった♡', 'もう、服に収まらない♡', 'ボタン、飛んじゃった♡ ……当たった？', 'あなたから吸ったぶん、ここに詰まってるの', 'ほら、見て。……あなたのせいで、こんなに育っちゃった', 'しばらくは、わたしのどの技でも……こぼれちゃうよ♡']));
     // 留め具が、主人公とそのまわりへ飛ぶ（リアルタイムの弾。combatShots の弾と同じ）
     const n = G.burstShots ?? 4;
     const spots = [{ x: hero.tx, y: hero.ty }];
@@ -289,7 +289,7 @@ export const bigBodyMethods = {
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 24, shapes: ['heart', 'drop'], colors: ['#ff9fd0', '#ffffff'], count: 16, speed: [60, 160], size: [4, 8], life: 0.8, glow: true });
     this.emit('se', { id: 'pafuDrain', gain: 0.9 });
     this.spillFrom?.(e, n, { label: `圧のこぼれ（${n}）`, log: `胸とお尻の圧に押し出されて、経験値が ${n} つぶんこぼれた` });
-    this.speak(e, pick(['押し出されちゃったね♡', 'ぎゅーってしたら、出ちゃった♡', 'やわらかいでしょ？ ……ほら、こぼれた']));
+    this.speak(e, pick(['押し出されちゃったね♡', 'ぎゅーってしたら、出ちゃった♡', 'やわらかいでしょ？ ……ほら、こぼれた', '重たいでしょ。……あなたのぶんで、育ったんだよ', 'はさまれただけで、こぼしちゃうんだ', 'もうちょっと押したら、もっと出るかな？']));
   },
 
   // ---------------- 毎ターン（planIntents から） ----------------

@@ -215,11 +215,11 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     sub.textContent = '';
     if (!trainReady(p)) {
       playSE('tick');
-      speak(pick(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、ボクもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
+      speak(pick(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、あたしもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
       return;
     }
     playSE('heartPop');
-    speak(pick(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ ボク、なんでも教えるよ！']));
+    speak(pick(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ あたし、なんでも教えるよ！']));
     acts.textContent = '';
     menuHead.textContent = '― どの型で、稽古する？（1 周に 1 回）';
     let d = 0;

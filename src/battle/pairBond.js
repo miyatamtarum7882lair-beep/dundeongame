@@ -19,6 +19,8 @@ import { unitsLevelDrainMul } from './drainLevel.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
 
+const pickLine = (a) => a[Math.floor(Math.random() * a.length)];
+
 /** 二人の組み合わせ（data/girlCombos.js。2 人組を先に。無ければ、二人とも入っている 3 人組）。同じ子どうしは無し */
 export function rubComboOf(a, b) {
   if (!a || !b || a === b) return null;
@@ -76,15 +78,20 @@ export function rubEffectOf(attrs, B, sameN = null) {
 // 弱点を教え合う声 [教える側, 聞く側]
 const WEAK_LINES = {
   mouth: [['ねえ知ってる？ あの人、唇がすっごく弱いの♡', 'うん、キスしたらすぐ力抜けちゃうよね♡ 次はいっしょに塞いじゃお'],
-    ['あの人ね、ちゅーってされると何でも言うこと聞くんだよ', 'へえ……♡ じゃあ、わたしも試してみよっと']],
+    ['あの人ね、ちゅーってされると何でも言うこと聞くんだよ', 'へえ……♡ じゃあ、わたしも試してみよっと'],
+    ['耳もとで、ちゅって音させるだけで、もうふにゃふにゃ', 'えー、音だけで？ ……ふふ、ちょろいね♡']],
   bust: [['あの人、胸に顔うずめさせると、もう動けなくなるの♡', 'わかる～♡ むにゅってすると、目がとろんってなるよね'],
-    ['胸、押し付けるだけでいいんだって。簡単でしょ？', 'ふふ、いいこと聞いちゃった♡']],
+    ['胸、押し付けるだけでいいんだって。簡単でしょ？', 'ふふ、いいこと聞いちゃった♡'],
+    ['谷間、見せるだけで足が止まるの。見てて', 'ほんとだ……こっち見てる。わかりやすーい♡']],
   hand: [['手、にぎってあげるとね、ぜんぜん抵抗しなくなるの', 'へえ……恋人つなぎしたら、もっとかな？♡'],
-    ['指先なでるだけで、ぞくぞくしてるの♡ かわいいよ', 'じゃあ次は、指からめてあげよっと']],
+    ['指先なでるだけで、ぞくぞくしてるの♡ かわいいよ', 'じゃあ次は、指からめてあげよっと'],
+    ['頭なでてあげると、目、とろーんってなるの', 'え、勇者なのに？ ……わたしも、なでてあげよ♡']],
   hip: [['あの人、お尻押し付けられるの弱いんだよ♡', '知ってる♡ ぐりぐりしたら、すぐ腰くだけちゃうの'],
-    ['お尻で座ってあげると、もうおとなしくなるの', 'いいなぁ……わたしもやってみよっと♡']],
+    ['お尻で座ってあげると、もうおとなしくなるの', 'いいなぁ……わたしもやってみよっと♡'],
+    ['うしろ姿、ずーっと目で追ってくるんだよ', 'ふふ、じゃあ前を歩いてあげよっか♡']],
   foot: [['脚でぎゅってするとね、すぐ降参するの♡', 'ふふ、太ももで挟んだら、もう逃げられないもんね'],
-    ['足でふみふみしてあげると、喜んじゃうんだよ', 'うわぁ……♡ じゃあ今度、踏んであげよっと']]
+    ['足でふみふみしてあげると、喜んじゃうんだよ', 'うわぁ……♡ じゃあ今度、踏んであげよっと'],
+    ['太もも見せると、ごくってするの。聞こえるくらい', 'ほんと？ ……じゃあ、すぐそばで見せてあげよ♡']]
 };
 // なめた擦り付け：見入るほど甘く、見下してくる
 const MOCK_LINES = [
@@ -99,7 +106,10 @@ const MOCK_LINES = [
 const KAMO_RUMOR = [
   'あの人ね、カモだよ♡ 言えば何でもくれるの',
   'ちょっと甘えたら、すぐ負けてくれるんだから♡',
-  '何回負かしても、また来てくれるの。最高のカモでしょ？'
+  '何回負かしても、また来てくれるの。最高のカモでしょ？',
+  'ねえ聞いて、あの人、負けたあと「もう一回」って顔するの',
+  '強がってるけど、ちょっと押したらすぐ倒れるよ？',
+  'わたし、あの人から何回吸ったか、もう数えてないの'
 ];
 
 // こすり合わせ中の二人の声（進み具合で選ぶ。後ろほど甘い）
@@ -249,7 +259,7 @@ export class PairBonds {
     const ta = c.theme(a);
     const tb = c.theme(b);
     c.fx({ type: 'glyph', x: mid.x, y: mid.y + 46, style: 'heart', color: ta.main, sub: tb.main, r: 56, life: 1.6, spin: 1 });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.afterglow ? 'ねえ……さっきの、分けっこしよ♡' : pair.mock ? 'ねえ、目の前でしちゃお♡ どうせ止めないし' : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? 'また、しよ……？♡' : 'ねぇ……しよ？♡', color: ta.main, size: 22, life: 1.4 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.afterglow ? pickLine(['ねえ……さっきの、分けっこしよ♡', '吸ったばっかりの、まだあったかいよ？ 半分あげる']) : pair.mock ? pickLine(['ねえ、目の前でしちゃお♡ どうせ止めないし', '見てるだけの人の前で、しよっか♡', 'ねえ、見せつけちゃお。どうせ動けないもん']) : twin ? 'わたしどうし……ぴったり重なるね♡' : known ? pickLine(['また、しよ……？♡', 'ねえ、この前のつづき……', 'いつもの、しよ？']) : pickLine(['ねぇ……しよ？♡', 'ねえ、ちょっとこっち来て？', 'ふたりで、くっついちゃお', 'ねえ、いいこと、しよ？']), color: ta.main, size: 22, life: 1.4 });
     if (pair.mock) {
       // なめられている：攻撃すればすぐやめさせられる、と分かるように
       const hb = c.body(c.exp.hero);
@@ -259,7 +269,7 @@ export class PairBonds {
     }
     c.later(0.8, () => {
       if (!this.active.includes(pair)) return;
-      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: 'いいよ……♡', color: tb.main, size: 22, life: 1.4 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pickLine(['いいよ……♡', 'うん……しよ', 'ふふ、いいよ？', '待ってた♡']), color: tb.main, size: 22, life: 1.4 });
     });
     if (pair.combo) {
       const E = pair.combo;
@@ -311,7 +321,7 @@ export class PairBonds {
     const th = c.theme(u);
     c.fx({ type: 'callout', x: mid.x, y: mid.y + 76, text: `${u.name}も♡ ${n}人がかり`, color: th.main, size: 20, life: 1.6 });
     c.fx({ type: 'burst', x: c.body(u).x, y: c.head(u).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 14, speed: [60, 160], size: [5, 9], life: 0.9, gravity: -40, glow: true });
-    c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, same ? 'わたしのも、いっしょに……♡' : 'ずるーい、わたしもまぜて♡'); });
+    c.later(0.4, () => { if (c.exp.units.includes(u)) c.speak(u, same ? pickLine(['わたしのも、いっしょに……♡', '同じところどうし、三人で重ねちゃお', 'ほら、わたしのも足したら、もっとすごいよ？']) : pickLine(['ずるーい、わたしもまぜて♡', 'ふたりだけで楽しんでるの？ わたしも入れて', 'ねえ、ひとり増えても、いいでしょ？', 'あっ、いいなぁ……わたしも、しちゃお♡'])); });
     c.emit('log', 'pairJoin', { name: u.name, n, same: same ? `同じ${ATTRS[u.rubAttr]?.label ?? ''}どうし・効果が上がる` : '' });
     return pair;
   }
@@ -560,7 +570,7 @@ export class PairBonds {
       c.fx({ type: 'callout', delay: 0.3, x: mid.x, y: mid.y + 108, text: `+${G.addSec}秒♡`, color: '#ff2d86', size: 28, life: 1.6, wobble: 0.1 });
       c.emit('log', 'pairGaze', { a: pair.a.name, b: pair.b.name });
       c.emit('se', { id: 'heartPop', gain: 0.8 });
-      c.later(0.4, () => { if (this.active.includes(pair)) c.speak(pair.b, 'ふふ、じーっと見てる♡ ……もっと見せてあげよっか'); });
+      c.later(0.4, () => { if (this.active.includes(pair)) c.speak(pair.b, pickLine(['ふふ、じーっと見てる♡ ……もっと見せてあげよっか', 'あ、目が合った。止めないんだ？', '見てるあいだ、ずっと続けちゃうよ？', 'うらやましいって顔、してる♡', '止めるなら、いまのうちだよ？ ……ふふ、見てるだけかぁ'])); });
     }
     // 見とれている隙に、ほかの子たちも寄ってきて、こすり合わせを始める
     if (G.lureEverySec && k >= (G.lureMinK ?? 0.5)) {
@@ -633,7 +643,7 @@ export class PairBonds {
       a.intent = null;
       b.intent = null;
       const pair = this.start(a, b, { mock: true });
-      c.later(0.5, () => { if (this.active.includes(pair)) c.speak(a, 'ふふ、見とれてる……♡ わたしたちのも、見て？'); });
+      c.later(0.5, () => { if (this.active.includes(pair)) c.speak(a, pickLine(['ふふ、見とれてる……♡ わたしたちのも、見て？', 'あっちばっかり見ないで。こっちも、すごいよ？', 'ねえ、見るならわたしたちにして♡', '見とれてるうちに、ふたりで始めちゃお'])); });
       return true;
     }
     // 1歩ずつ寄る（遠いほうが動く。両方とも寄れるなら、二人とも）
@@ -641,7 +651,7 @@ export class PairBonds {
     if (best.d > 2) moved = this.stepCloser(a, b) || moved;
     if (moved && !b.lureSpoke) {
       b.lureSpoke = true;
-      c.speak(b, 'ねえ、こっちも……しよ？♡');
+      c.speak(b, pickLine(['ねえ、こっちも……しよ？♡', 'ちょっと待って、いま行くね', 'ねえ、となり空いてるよ？', 'わたしたちも、見せてあげよっか']));
     }
     return moved;
   }
@@ -844,10 +854,10 @@ export class PairBonds {
     c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y + 124, text: `完遂の高揚♡　Lv+${lvGain}・HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
     c.emit('se', { id: 'climaxExtend', delay: 0.5, gain: 0.9 });
     c.later(0.4, () => {
-      if (c.exp.units.includes(a)) c.speak(a, 'す〜……きっ♡♡♡ すきすきすきすき……♡');
+      if (c.exp.units.includes(a)) c.speak(a, pickLine(['す〜……きっ♡ すきすきすきすき……♡', 'はぁ……♡ いっぱい、混ざっちゃった', 'ん……とけちゃった。ふたりで、ひとつみたい']));
     });
     c.later(1.2, () => {
-      if (c.exp.units.includes(b)) c.speak(b, 'これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？');
+      if (c.exp.units.includes(b)) c.speak(b, pickLine(['これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？', 'ぜんぶ見てたよね？ ……次は、あなたで同じこと、しよ', 'ふふ、二人とも強くなっちゃった。止めなかったせいだよ？', '見せつけるの、気持ちよかった♡ 次は、まんなかにあなたを入れて、ね']));
     });
     c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y + 108, text: `二人とも、強くなった（吸う量 ×${(power * (pair.combo ? this.B.comboRub?.powerMul ?? 1 : 1)).toFixed(2)}）`, color: tb.main, size: 18, life: 1.8 });
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });
@@ -870,7 +880,7 @@ export class PairBonds {
     if (reason === 'interrupted') {
       const mid = this.mid(pair);
       c.emit('log', 'pairInterrupted', { a: pair.a.name, b: pair.b.name });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.mock ? 'あーあ、止められちゃった♡ ……でも、ずっと見てたよね？' : 'あんっ、じゃましないでよぉ…！', color: c.theme(pair.a).main, size: 18, life: 1.5 });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 50, text: pair.mock ? pickLine(['あーあ、止められちゃった♡ ……でも、ずっと見てたよね？', '止めるの、ずいぶん遅かったね♡', 'やっと動いた。……見入ってたくせに']) : pickLine(['あんっ、じゃましないでよぉ…！', 'もう、いいところだったのに！', 'ちょっと、なにするの……！', 'やだ、止めないでよ……']), color: c.theme(pair.a).main, size: 18, life: 1.5 });
     }
   }
 

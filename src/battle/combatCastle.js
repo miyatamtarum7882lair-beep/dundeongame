@@ -232,7 +232,7 @@ export const castleMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `天蓋の寝台……横になってしまった（我慢 +${mp}・1 ターン動けない）`, color: '#ff9fd0', size: 17, life: 1.8 });
     this.emit('se', { id: 'lullaby', gain: 0.6 });
     const near = this.castleGirlsNear(x, y, 8);
-    if (near.length && Math.random() < 0.5) this.speak(pick(near), pick(['あら、わたしの寝台で♡ ……そのまま、お待ちになって', 'おやすみなさい♡ ……起きたら、もう、わたしのもの']));
+    if (near.length && Math.random() < 0.5) this.speak(pick(near), pick(['あら、わたしの寝台で♡ ……そのまま、お待ちになって', 'おやすみなさい♡ ……起きたら、もう、わたしのもの', 'ふかふかでしょう？ ……もう、起き上がりたくないわね♡', '寝顔、見せて？ ……すぐ、となりへ行くから']));
   },
 
   // ---- 宴の間：席に着くと「あーん」 ----
@@ -257,7 +257,7 @@ export const castleMethods = {
     if (walk) this.exp.holdBusy?.(walk + 0.4);
     this.later(0.3 + walk, () => {
       if (!this.exp.units.includes(e)) return;
-      this.speak(e, pick(['宴のごちそう♡ はい、あーん', '城の葡萄酒よ。……口移しで、いかが？', 'お客さま、お口が留守ですよ♡ あーん']));
+      this.speak(e, pick(['宴のごちそう♡ はい、あーん', '城の葡萄酒よ。……口移しで、いかが？', 'お客さま、お口が留守ですよ♡ あーん', 'ひと口ごとに、力が抜けるでしょう？ ……はい、もうひと口♡', '残さず召し上がれ。……お代は、あとでからだでいただくわ']));
       this.gimmickDrain(e, C.chairMpRate ?? 0.08, 'mouth', 'あーん');
       this.emit('se', { id: 'kissAir', tx: e.tx, ty: e.ty, gain: 0.8 });
     });
@@ -280,7 +280,7 @@ export const castleMethods = {
     const hb = this.body(hero);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 6, shapes: ['heart', 'dot'], colors: ['#ffd36b', '#ff5fb0'], count: 12, speed: [20, 60], size: [3, 6], life: 0.8 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: `絨毯の上で、${e.name}の前に、ひざまずいてしまった`, color: '#ffd36b', size: 17, life: 1.8 });
-    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['頭が高いわ。……そう、そのまま', 'よくできました♡ 謁見の作法は、ちゃんと覚えてるのね', 'ひざまずいた顔、とっても似合ってる'])); });
+    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['頭が高いわ。……そう、そのまま', 'よくできました♡ 謁見の作法は、ちゃんと覚えてるのね', 'ひざまずいた顔、とっても似合ってる', 'その高さから見上げるの、いい眺めでしょう？', '立ちたい？ ……許可は、まだ出していないわ'])); });
     this.emit('log', 'girlNote', { text: `謁見の間の絨毯で、${e.name}にひざまずかされた（1 ターン動けない・弱いところを見られる）` });
   },
 
@@ -298,7 +298,7 @@ export const castleMethods = {
     }
     owner.lured = true;
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['ribbon', 'heart'], colors: ['#2a0d24', '#ff7ac8', '#ffd36b'], count: 18, speed: [40, 120], size: [4, 8], life: 0.9 });
-    this.later(0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, '新しい小姓ね♡ ……ほら、よく似合ってる。今日から、お城のおもちゃ'); });
+    this.later(0.5, () => { if (this.exp.units.includes(owner)) this.speak(owner, pick(['新しい小姓ね♡ ……ほら、よく似合ってる。今日から、お城のおもちゃ', 'まあ、かわいい小姓さん♡ ……お城のみんなに、見せびらかしましょう', '小姓の服、ぴったりね。……今日から、わたしたちのお世話係よ'])); });
   },
 
   // ---- 宝物庫：金貨 ----
@@ -348,7 +348,7 @@ export const castleMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '机に座ったら……補習が、始まった（1 ターン動けない）', color: '#b89bff', size: 17, life: 1.8 });
     this.emit('se', { id: 'royalBell', gain: 0.5 });
     const t = this.castleGirlsNear(m.x, m.y, 10).sort((a, b) => (a.speciesId === 'seniorWitch' ? -1 : 0) - (b.speciesId === 'seniorWitch' ? -1 : 0))[0];
-    if (t) this.later(0.4, () => { if (this.exp.units.includes(t)) this.speak(t, pick(['はい、席に着いたわね。……今日の実習台は、あなた', '居残りね♡ 先生が、つきっきりで見てあげる', 'ノートは要らないわ。……からだで、覚えなさい'])); });
+    if (t) this.later(0.4, () => { if (this.exp.units.includes(t)) this.speak(t, pick(['はい、席に着いたわね。……今日の実習台は、あなた', '居残りね♡ 先生が、つきっきりで見てあげる', 'ノートは要らないわ。……からだで、覚えなさい', '黒板の題目、読める？ ……「今日の実習台」。あなたのことよ'])); });
   },
 
   // ---- 堕ちた礼拝堂：祭壇 ----
@@ -398,7 +398,7 @@ export const castleMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: '胎内の芯に、触れてしまった……からだの中まで、どろどろに', color: '#ff4f8a', size: 19, life: 2.2, wobble: 0.05 });
     this.emit('se', { id: 'wombThrob', gain: 0.9 });
     const near = this.castleGirlsNear(m.x, m.y, 8);
-    if (near.length) this.later(0.8, () => { const u = pick(near); if (this.exp.units.includes(u)) this.speak(u, pick(['お城に、抱かれてる顔ね♡', 'そこ、お城のいちばん奥。……もう、出たくないでしょう？'])); });
+    if (near.length) this.later(0.8, () => { const u = pick(near); if (this.exp.units.includes(u)) this.speak(u, pick(['お城に、抱かれてる顔ね♡', 'そこ、お城のいちばん奥。……もう、出たくないでしょう？', 'あーあ、芯に触っちゃった。……からだの奥まで、とろとろね♡', 'お城の鼓動、聞こえる？ ……あなたの鼓動と、そろってきたわ'])); });
     this.emit('log', 'girlNote', { text: '淫魔の胎内の芯に触れた。経験値が、どろどろに濃くなった（余韻に弱くなる）' });
   },
 
@@ -419,7 +419,7 @@ export const castleMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: `搾りの台に、つながれた（${turns} ターン、搾られる）`, color: '#ffb3d9', size: 18, life: 2.0 });
     this.emit('se', { id: 'pumpSuck', gain: 0.8 });
     const watcher = this.castleGirlsNear(m.x, m.y, 10)[0];
-    if (watcher) this.later(0.6, () => { if (this.exp.units.includes(watcher)) this.speak(watcher, pick(['あら、自分から台に？ ……いい子♡ ぜんぶ、お城に納めましょうね', '見ててあげる。……どのくらい搾れるか、みんなで数えるわ', 'ほら、目盛りが上がっていく♡ あなたの、ぶん'])); });
+    if (watcher) this.later(0.6, () => { if (this.exp.units.includes(watcher)) this.speak(watcher, pick(['あら、自分から台に？ ……いい子♡ ぜんぶ、お城に納めましょうね', '見ててあげる。……どのくらい搾れるか、みんなで数えるわ', 'ほら、目盛りが上がっていく♡ あなたの、ぶん', 'となりの台の人たちと、同じ顔になってきたわね♡', '降りたいのに、台から離れられないのね。……分かるわ'])); });
     this.emit('log', 'girlNote', { text: `搾りの台につながれた。……搾られた分は、城の蓄えになる（まわりの子が、見物に来る）` });
   },
 

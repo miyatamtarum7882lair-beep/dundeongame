@@ -12,7 +12,7 @@ export const SUMMON_TABLE = {
   tongueFiend: {
     color: '#e0307a', sig: '舐めとりの雨', native: ['gaze', 'leech', 'regen'], summon: true, tail: 'heart',
     skills: [
-      ['tfLick', '舌先のひと舐め', 'mouth', 'atk', ['ほら、レベル、垂れてるよ♡', 'れろぉ……♡']],
+      ['tfLick', '舌先のひと舐め', 'mouth', 'atk', ['ほら、レベル、垂れてるよ♡', 'れろぉ……♡', 'れろっ♡', 'ひと舐め、もらい♡']],
       ['tfCoil', '舌巻きのキス', 'mouth', 'bind', 'ん～……舌、巻きつけちゃお。ほら、レベル、こっちに流れてくる♡'],
       ['tfReach', '届く舌', 'mouth', 'single', 'そこ、届くよ？ ……れろっ♡', '長い舌が、3 マス先から伸びてきて、首すじを舐め上げる……'],
       ['tfDoppyun', 'まとめてどっぴゅん♡', 'mouth', 'single', 'ぜーんぶ束ねて……れろっ♡ まとめて、どっぴゅん♡', '長い舌が、耐性をぜんぶ束ねて巻きつき、根もとから舐め上げる……'],
@@ -30,7 +30,7 @@ export const SUMMON_TABLE = {
   hornNun: {
     color: '#b01838', sig: '祈りの奪取', native: ['guardian', 'regen', 'gaze'], summon: true, tail: 'devil',
     skills: [
-      ['hnPalm', '祝福の抱擁', 'bust', 'atk', ['主の御前ですよ♡', 'さあ、胸に']],
+      ['hnPalm', '祝福の抱擁', 'bust', 'atk', ['主の御前ですよ♡', 'さあ、胸に', '祝福を♡', '迷える方に、抱擁を']],
       ['hnConfess', '告解室', 'bust', 'bind', '胸に顔を埋めて……さあ、告白なさい。「負けたい」と♡'],
       ['hnRosary', '数珠の祈り', 'hand', 'single', 'ひとつ、ふたつ……祈りを数えましょう', '数珠をからめた指が、手の甲を撫でる……'],
       ['hnHymn', '堕落の聖歌', 'mouth', 'single', 'ラ……♡ 聞こえますか？ あなたを堕とす歌', '甘い聖歌が、耳の奥から力を抜いていく……'],
@@ -48,7 +48,7 @@ export const SUMMON_TABLE = {
   goldEmpress: {
     color: '#d0a020', sig: '黄金の雨', native: ['guardian', 'packLeader', 'regen'], summon: true,
     skills: [
-      ['geFur', '毛皮のひと撫で', 'bust', 'atk', ['値踏みしてあげる♡', 'ふぅん']],
+      ['geFur', '毛皮のひと撫で', 'bust', 'atk', ['値踏みしてあげる♡', 'ふぅん', '手ざわりは、悪くないわね', '安いわね♡']],
       ['geBuy', '買い取り', 'bust', 'bind', '胸に抱いてあげる。……そのかわり、払ってもらうわ♡'],
       ['geChain', '金の鎖', 'hand', 'single', 'こっちにいらっしゃい。……鎖が、似合うわよ', '金の鎖が首に巻きつき、彼女のほうへ引き寄せられる……'],
       ['geHeel', '網タイツの脚', 'foot', 'single', '脚も、高いのよ？ ……特別に、触れさせてあげる', '網タイツの脚が、すねをなぞり上げる……'],
@@ -66,7 +66,7 @@ export const SUMMON_TABLE = {
   throneHips: {
     color: '#3060d0', sig: '目かくしの手さぐり', native: ['guardian', 'regen', 'packLeader'], summon: true,
     skills: [
-      ['thBump', 'お尻のひと押し', 'hip', 'atk', ['……どいて', '……じゃま']],
+      ['thBump', 'お尻のひと押し', 'hip', 'atk', ['……どいて', '……じゃま', '……むにっ', '……座る場所、確認']],
       ['thCrush', '押しつぶし', 'hip', 'bind', '……座るわ。早く、出して。……レベル'],
       ['thCarry', '玉座へ', 'hip', 'single', '……運ぶ。じっとして', '抱え上げられて、玉座まで運ばれていく……'],
       ['thSway', '揺れる腰', 'hip', 'single', '……見なくていい。感じて', '大きなお尻が、目の前でゆっくり揺れる……'],
@@ -84,7 +84,7 @@ export const SUMMON_TABLE = {
   roseBride: {
     color: '#ff6fa8', sig: '薔薇のブーケ', native: ['swift', 'gaze', 'regen'], summon: true, tail: 'cat',
     skills: [
-      ['rbHug', 'ぎゅーっ', 'bust', 'atk', ['だーいすき♡', 'えへへ']],
+      ['rbHug', 'ぎゅーっ', 'bust', 'atk', ['だーいすき♡', 'えへへ', 'ぎゅーっ♡', '旦那さま♡']],
       ['rbVow', '誓いのキス', 'mouth', 'bind', '誓いのキス、しましょ？ ……んっ♡ もう一回♡'],
       ['rbPetal', '薔薇の花びら', 'bust', 'single', '花びら、あげる♡', '甘い薔薇の香りの花びらが、胸元に降りそそぐ……'],
       ['rbTail', '猫の尾のおねだり', 'bust', 'single', 'しっぽ、からめちゃう♡', '猫の尾が腕に巻きついて、甘えるように締めつける……'],
@@ -102,7 +102,7 @@ export const SUMMON_TABLE = {
   moonWolf: {
     color: '#a0b0e0', sig: '見せびらかし', native: ['swift', 'packLeader', 'gaze'], summon: true, tail: 'wolf',
     skills: [
-      ['mwPaw', '肉球タッチ', 'hand', 'atk', ['いい顔♡', 'ぱしゃっ']],
+      ['mwPaw', '肉球タッチ', 'hand', 'atk', ['いい顔♡', 'ぱしゃっ', 'ぷにっ♡', 'こっち向いて？']],
       ['mwPhoto', 'いっしょに撮ろ', 'bust', 'bind', '肩、寄せて？ ……いっしょに撮ろ♡ はい、ぱしゃっ'],
       ['mwFlash', 'フラッシュ', 'bust', 'single', 'こっち向いて♡', 'フラッシュが光って、負けた顔を撮られた……'],
       ['mwFur', 'ふさふさの尾', 'hand', 'single', 'ほら、もふもふ♡', 'ふさふさの尾で包まれて、力が抜けていく……'],
@@ -120,7 +120,7 @@ export const SUMMON_TABLE = {
   tailMaw: {
     color: '#a070e0', sig: '尾の影', native: ['swift', 'leech', 'gaze'], summon: true, tail: 'maw',
     skills: [
-      ['tmLick', 'ねっとり舐め', 'mouth', 'atk', ['ん～♡', 'れろ……']],
+      ['tmLick', 'ねっとり舐め', 'mouth', 'atk', ['ん～♡', 'れろ……', 'あむっ♡', 'ぺろっ♡']],
       ['tmKiss', 'ふたつの口', 'mouth', 'bind', '尾っぽで呑んだまま、こっちの口でも……ちゅっ♡'],
       ['tmSwallow', '尾の丸呑み', 'mouth', 'single', 'ほーら、尾っぽで、ぱくっ♡', '尾の口が伸びてきて、下半身をまるごと呑みこまれた……'],
       ['tmBite', '甘噛み', 'mouth', 'single', 'かぷっ♡', '尾の口に、腕をやさしく甘噛みされる……'],

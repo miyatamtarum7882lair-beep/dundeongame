@@ -9,7 +9,18 @@ const PRESS_LINES = [
   'ふふ、自分から押し付けてきた♡',
   'あれ？ 逃げるんじゃなかったの？ ……かわいい♡',
   'そんなに欲しいんだ……いいよ、ぜんぶ吸ってあげる',
-  'ほら、もっと。自分で、ぎゅーって♡'
+  'ほら、もっと。自分で、ぎゅーって♡',
+  '振りほどくはずの腕が、抱きついてきてるよ？',
+  '逃げたいの？ くっつきたいの？ ……答え、出てるね',
+  'それ、吸われる量が増えるだけなのに……いいの？♡'
+];
+// 押し付けすぎて、絶頂まで離れられなくなったとき
+const LOCK_LINES = [
+  'あーあ、自分から来ちゃった♡ ……もう離してあげない。からっぽになるまで、ね？',
+  'はい、もう逃げられない。自分で決めたんだもんね？',
+  'ここまで押し付けたら、最後まで吸われるしかないよ♡',
+  '負けたくないって顔してたのに、自分から鍵かけちゃった',
+  'ふふ、もう離れなくていいよ。果てるまで、このままね'
 ];
 
 export class SelfPress {
@@ -50,7 +61,7 @@ export class SelfPress {
     c.fallSting(1);
     c.emit('se', { id: 'conditionPermanent', delay: 0.4 });
     const u = bound.binders[0].unit;
-    c.later(0.5, () => c.speak(u, 'あーあ、自分から来ちゃった♡ ……もう離してあげない。からっぽになるまで、ね？'));
+    c.later(0.5, () => c.speak(u, LOCK_LINES[Math.floor(Math.random() * LOCK_LINES.length)]));
     c.emit('log', 'selfPressLocked', { name: u.name });
     c.emit('persist');
   }

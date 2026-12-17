@@ -29,7 +29,7 @@ export function expFocusOf(nums) {
 }
 
 // 押し当ての拍の、型ごとの接触の音（2026-12-15。新しい型）
-const MOTION_CONTACT_SE = { bounce: 'pafuBounce', sit: 'hipBounce', tread: 'soleStep', milk: 'stroke', lick: 'tasteLick' };
+const MOTION_CONTACT_SE = { bounce: 'pafuBounce', sit: 'hipBounce', tread: 'soleStep', milk: 'stroke', lick: 'tasteLick', yusa: 'pafuBounce' };
 
 export const climaxMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
@@ -651,6 +651,9 @@ export const climaxMethods = {
       case 'bounce':   // ぽよん：上へはねるハート
         this.fx({ type: 'burst', x: hb.x, y: y - 10, shapes: ['heart', 'heartLine'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [40, 90], size: [4, 8], life: 0.7, gravity: -90, glow: true });
         break;
+      case 'yusa':   // 2026-12-17：ゆさゆさ：左右へ交互に、振り飛ばされるハート
+        this.fx({ type: 'burst', x: hb.x + (i % 2 ? 22 : -22), y, shapes: ['heart', 'heartLine'], colors: [main, '#ffd6ec'], count: 3 + P, speed: [50, 110], size: [4, 8], life: 0.7, gravity: 40, glow: true });
+        break;
       case 'sit':   // ずっしり：主人公のまわりに、平たい輪
         this.fx({ type: 'ring', x: hb.x, y: y + 22, r: 40 + 6 * P, squash: 0.35, color: main, width: 3, alpha: 0.7, life: 0.7 });
         this.fx({ type: 'wash', color: main, alpha: 0.08 + 0.02 * P, mode: 'edge', life: 0.7, inSec: 0.2 });
@@ -833,7 +836,7 @@ export const climaxMethods = {
         beat: 0, inner: ENCORE_INNER[0], hover: false, hoverSaid: false, lingerLost: 0
       };
       // 見せびらかしの台詞（量に触れる）
-      this.later(0.9, () => { if (this.encore?.unit === showy) this.speak(showy, `見て？ あなたの経験値、ここに……${this.encore.amount}も♡ ほら、まだ温かいよ`); });
+      this.later(0.9, () => { if (this.encore?.unit === showy) { const n = this.encore.amount; const L = [`見て？ あなたの経験値、ここに……${n}も♡ ほら、まだ温かいよ`, `${n}も、もらっちゃった♡ ……ほら、ここ。まだ、あなたの温度`, `あなたが出した ${n}、ぜんぶわたしの中。……ねえ、うらやましい？`]; this.speak(showy, L[Math.floor(Math.random() * L.length)]); } });
       this.speak(showy, this.encore.line, { bubble: false });
       this.emit('se', { id: 'temptPrelude', tx: showy.tx, ty: showy.ty, gain: 0.8 });
       this.emit('se', { id: 'snatchUse', delay: 0.3, tx: showy.tx, ty: showy.ty, gain: 0.8 });
@@ -901,7 +904,7 @@ export const climaxMethods = {
     enc.hover = on;
     if (on && !enc.hoverSaid && enc.age > 0.6 && this.exp.units.includes(enc.unit)) {
       enc.hoverSaid = true;
-      this.speak(enc.unit, 'ふふ……指、そっちにいってるよ？♡', { bubble: false });
+      { const L = ['ふふ……指、そっちにいってるよ？♡', 'あれ？ 手が、おかわりのほうに寄ってる♡', '断るんじゃなかったの？ ……指は正直だね', 'ほら、あと少し。押しちゃえ♡']; this.speak(enc.unit, L[Math.floor(Math.random() * L.length)], { bubble: false }); }
       this.emit('se', { id: 'kissAir', tx: enc.unit.tx, ty: enc.unit.ty, gain: 0.6 });
     }
   },
@@ -944,7 +947,10 @@ export const climaxMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: answer === 'accept' ? (enc.beat >= 2 ? '（自分から、抱きついてしまった……♡）' : '（自分から……もう一回……♡）') : '（答えられないまま、また……）', color: '#ff2d86', size: 26, life: 1.8, rise: 10 });
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 10 }, to: this.head(u), shapes: ['heart', 'heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffd6ec'], count: 26, size: [5, 10], life: 0.8, glow: true });
     this.emit('log', 'encoreAccepted', { name: u.name });
-    this.speak(u, answer === 'accept' ? 'ふふ、自分からおかわり？♡ ……いいよ、からっぽになるまで、ね' : 'ほら、答えないなら……そういうことだよね♡');
+    { const L = answer === 'accept'
+      ? ['ふふ、自分からおかわり？♡ ……いいよ、からっぽになるまで、ね', 'さっき出したばっかりなのに……自分で選んだね♡', '負けたくないって顔、どこにいったの？ ……はい、おいで♡']
+      : ['ほら、答えないなら……そういうことだよね♡', '黙ってるのは、「もっと」ってことでしょ？♡', '決められないなら、わたしが決めてあげる♡'];
+    this.speak(u, L[Math.floor(Math.random() * L.length)]); }
     this.later(0.5, () => {
       if (this.bound || this.defeated || !this.exp.units.includes(u)) return;
       u.bindImmune = false;
@@ -969,7 +975,7 @@ export const climaxMethods = {
     this.showOffRefusedTurn = this.exp.turnCount;
     this.inviteSequence = null;
     this.temptStreak = null;
-    if (unit && this.exp.units.includes(unit)) this.speak(unit, 'ふーん……触らないんだ。……つまんないの');
+    if (unit && this.exp.units.includes(unit)) this.speak(unit, ['ふーん……触らないんだ。……つまんないの', 'がまんできたね。……今回は、ね♡', '見るだけで帰るの？ ……目は、まだこっち見てるけど'][Math.floor(Math.random() * 3)]);
     this.emit('log', 'inviteRefused', { name: unit?.name ?? '' });
   },
 
@@ -1101,7 +1107,7 @@ export const climaxMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '我慢が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
     this.emit('se', { id: 'bind', tx: e.tx, ty: e.ty });
     this.emit('log', 'mpZeroCaptured', { name: e.name });
-    this.speak(e, 'あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡');
+    this.speak(e, ['あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡', '我慢、もう残ってないね♡ ……つかまえた', 'もう踏んばれないでしょ？ ほら、こっち♡'][Math.floor(Math.random() * 3)]);
     e.pendingSkill = null;
     this.later(0.5, () => {
       if (this.bound || this.defeated || !this.exp.units.includes(e)) return;

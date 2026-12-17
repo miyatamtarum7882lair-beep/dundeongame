@@ -47,7 +47,7 @@ assert.equal(heroNodeCost(p, 'charmm0'), BASE_UPGRADES.mastery_fist.cost(0) + BA
 // ブリッジ：両隣のゾーンのいちばん外の大きなノードが要る
 assert.equal(heroNodeAvailable(p, 'b:charm').ok, false);
 p.baseUpgrades.unlockStaff = 1;   // 武器の外側
-p.baseUpgrades.maxHp = 10; p.baseUpgrades.resistAll = 8;   // 心の外側
+p.baseUpgrades.maxHp = 10; p.baseUpgrades.heartWard = 1;   // 心の外側（2026-12-16：折れない心）
 assert.equal(heroNodeAvailable(p, 'b:charm').ok, true, '両方そろうと、ブリッジが開ける');
 assert.ok(buyHeroNode(p, 'b:charm').ok);
 assert.equal(p.baseUpgrades.battleSense, 2);

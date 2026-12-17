@@ -16,6 +16,9 @@ import { sharedGroup } from '../data/enemyGroups.js';
 import { rubAttrsOf } from './pairBond.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
+
+// 自分から二人の間に入ってきたときの、ひとこと（どの子が言ってもよい形）
+const LURE_LINES = ['あはっ、自分から挟まりに来た♡ ……じゃあ、二人で本気ね', 'わざわざ、あいだに入ってくるなんて……ふたりじめ、されたいんだ？', 'いらっしゃい♡ ……前からも後ろからも、逃げ場なしだよ', '挟まれにきたの、わかってるよ。……いっせーの、で♡'];
 import { playFinisherHit } from './finisherFx.js';
 import { heroComboMul } from './heroUps.js';
 
@@ -367,7 +370,7 @@ export const comboMethods = {
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.22, life: 1.4, inSec: 0.15 });
     this.fx({ type: 'ring', x: hb.x, y: hb.y, r: 170, color: '#ffd36b', width: 7, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 165, text: `自分から、二人の間に……♡　威力 ×${C.lureMul}`, color: '#ffd36b', size: 26, life: 2.2, wobble: 0.1 });
-    this.later(0.2, () => { if (this.exp.units.includes(e)) this.speak(e, 'あはっ、自分から挟まりに来た♡ ……じゃあ、二人で本気ね'); });
+    this.later(0.2, () => { if (this.exp.units.includes(e)) this.speak(e, LURE_LINES[Math.floor(Math.random() * LURE_LINES.length)]); });
     this.emit('log', 'lureCombo', { a: e.name, b: p.name });
     this.comboAttack(e, p, { lure: true, third: trio?.entry ? trio : null });
   },

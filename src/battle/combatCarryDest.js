@@ -24,9 +24,9 @@ const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1,
 /** 運ばれた先の刻印（data/weaknesses.js） */
 const MARK = { fountain: 'fountainMark', cauldron: 'cauldronMark', altar: 'altarMark' };
 const LOOK = {
-  fountain: { color: '#ff7ab8', label: '捧げの泉', lines: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡'] },
+  fountain: { color: '#ff7ab8', label: '捧げの泉', lines: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡', '泉が、あなたを待ってるよ♡ ……行こ？', 'はい、だっこ♡ ……みんなのところまで、運んであげる', 'もう離さないよ。……泉まで、まっすぐね'] },
   cauldron: { label: '魔女の大釜', color: '#9b6bff', ready: '「お薬の時間よ♡」抱え上げる構え', sub: '次の番、魔女の大釜まで運ばれ、湯気で体を変えられる（くじを続けて引かされ、小さくされて、こぼれる）',
-    lines: ['大釜の湯気、たっぷり浴びましょうね♡', 'お薬の時間よ……いい子にしてて', 'どんな体になるか、楽しみ♡'] }
+    lines: ['大釜の湯気、たっぷり浴びましょうね♡', 'お薬の時間よ……いい子にしてて', 'どんな体になるか、楽しみ♡', 'いい材料、見つけたわ♡ ……大釜まで運んであげる', '大人しくしてたら、やさしく煮てあげるわね', '今日のお薬の材料は……あなた♡'] }
 };
 
 export const carryDestMethods = {
@@ -359,7 +359,7 @@ export const carryDestMethods = {
     this.fx({ type: 'callout', delay: 0.45, x: hb().x, y: hy() - 116, text: `材料を ${rolls} つ入れられて、体を変えられる（小さくされて ${shrinkT} ターン）`, color: '#e8d8ff', size: 16, life: 2.6 });
     this.emit('se', { id: 'slimePlant', gain: 0.9 });
     this.emit('se', { id: 'shrinkDown', delay: 0.4, gain: 0.9 });
-    this.later(0.3, () => say(['はい、肩までつかって♡', 'あったかいでしょう？ ……お薬のお風呂よ', 'じっとしてて。……煮えるまで♡']));
+    this.later(0.3, () => say(['はい、肩までつかって♡', 'あったかいでしょう？ ……お薬のお風呂よ', 'じっとしてて。……煮えるまで♡', 'ぽかぽかしてきた？ ……お薬が効いてきたのよ', 'ほら、力を抜いて。……そのほうが、よく溶けるわ']));
     // 泡が、ずっと立ちのぼる（ぐつぐつ）
     for (let k = 0; k * 0.3 < total; k++) {
       this.later(0.2 + 0.3 * k, () => {
@@ -395,8 +395,8 @@ export const carryDestMethods = {
           // 2026-12-02：材料といっしょに、経験値が大釜へ溶かされる（捧げもの）
           this.later(0.6, () => { if (!this.defeated) this.cauldronPour(e, spot, (C.pourDrops ?? 2) * esc); });
         });
-        if (i === 0) this.later(0.5, () => say(['まずは、これ♡', 'ひとつめ……どこが変わるかしら♡']));
-        else if (i === rolls - 1) this.later(0.5, () => say(['仕上げに、これ♡', '最後のひとつまみ……♡']));
+        if (i === 0) this.later(0.5, () => say(['まずは、これ♡', 'ひとつめ……どこが変わるかしら♡', 'さあ、どれにしようかしら……これね♡']));
+        else if (i === rolls - 1) this.later(0.5, () => say(['仕上げに、これ♡', '最後のひとつまみ……♡', 'これで、おしまい。……きっと、いい体になるわ']));
       });
     }
     // ③できあがり
@@ -409,7 +409,7 @@ export const carryDestMethods = {
       this.emit('se', { id: 'heartBurst', gain: 0.9 });
       this.cauldronBrand?.(spot, cp);
       this.cauldronPour(e, spot, (C.finalDrops ?? 4) * esc, { final: true });   // 2026-12-02：とろけた経験値は、ぜんぶ大釜へ（床にはこぼさない）
-      this.later(0.5, () => say(['あら、ずいぶん素直な体になったわね♡', 'よく煮えました♡ ……大釜が、あなたの味でいっぱい', 'ちいさくて、とろとろ。……かわいい♡']));
+      this.later(0.5, () => say(['あら、ずいぶん素直な体になったわね♡', 'よく煮えました♡ ……大釜が、あなたの味でいっぱい', 'ちいさくて、とろとろ。……かわいい♡', '溶けた経験値、大釜の中でいい色になってるわ♡', 'こんなに縮んじゃって。……もう、わたしの手のひらサイズね']));
       if (limit) this.later(1.3, () => this.carryLimitClimax(e, 'cauldron', spot));   // 限界：そのまま、大釜のそばで果てさせられる
     });
     this.emit('log', 'girlNote', { text: `${visit ? `${visit + 1} 回目。` : ''}${e.name}に、魔女の大釜まで運ばれて、浸けられた（小さくされ、材料を ${rolls} つ入れられて体を変えられ、経験値を大釜に溶かされた）` });
@@ -548,8 +548,8 @@ export const carryDestMethods = {
     this.emit('se', { id: 'ultimateCharge', tx: cell.x, ty: cell.y, gain: 1 });
     this.emit('se', { id: 'heartBurst', delay: 1.0, tx: cell.x, ty: cell.y, gain: 1 });
     this.emit('anim', { unit: u, tag: 'skill_signature' });
-    this.later(1.6, () => { if (ex.units.includes(u)) this.speak(u, pick(['……あなたの味がする♡ ふふ、わたし、あなたからできてるのね', 'ありがとう、ごちそうさま♡ ……じゃあ、もっと、ちょうだい？', 'はじめまして、ご主人さま♡ ……わたしを作ったぶん、返してもらうね'])); });
-    if (by && ex.units.includes(by)) this.later(2.2, () => { if (ex.units.includes(by)) this.speak(by, pick(['できたわ♡ あなたの経験値の、いちばん強いところ', 'ほら、あの子……あなたが作ったのよ♡'])); });
+    this.later(1.6, () => { if (ex.units.includes(u)) this.speak(u, pick(['……あなたの味がする♡ ふふ、わたし、あなたからできてるのね', 'ありがとう、ごちそうさま♡ ……じゃあ、もっと、ちょうだい？', 'はじめまして、ご主人さま♡ ……わたしを作ったぶん、返してもらうね', 'あなたの経験値、ぜんぶわたしになったの。……返してほしい？ だーめ♡'])); });
+    if (by && ex.units.includes(by)) this.later(2.2, () => { if (ex.units.includes(by)) this.speak(by, pick(['できたわ♡ あなたの経験値の、いちばん強いところ', 'ほら、あの子……あなたが作ったのよ♡', 'あなたが溶かした経験値、ぜんぶあの子になったのよ♡ ……強そうでしょ？'])); });
     this.emit('log', 'girlNote', { text: `大釜に溶かされた経験値が満ちて、魔法陣から${u.name}（Lv ${u.level}）が召喚された（とても強い。大釜は空に）` });
     this.emit('persist');
     ex.refresh?.();

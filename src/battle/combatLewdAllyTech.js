@@ -267,7 +267,7 @@ export const lewdTechMethods = {
     this.emit('se', { id: 'breathScent', gain: 0.7 });
     if (ex.units.includes(a)) this.later(0.8, () => { if (ex.units.includes(a)) this.lewdSay(a, 'releaseBetray'); });
     const near = girls.filter((g) => ex.map.isVisible(g.tx, g.ty));
-    if (near[0]) this.lewdGirlSay(near[0], pick(['……この匂い♡ だれか、出したでしょ', 'あ〜、いい匂い……♡ そっちにいるんだ', 'ずるーい、こっそり出したの？ ……残りは、わたしたちのね♡']), 1.8);
+    if (near[0]) this.lewdGirlSay(near[0], pick(['……この匂い♡ だれか、出したでしょ', 'あ〜、いい匂い……♡ そっちにいるんだ', 'ずるーい、こっそり出したの？ ……残りは、わたしたちのね♡', 'くんくん……♡ ねえ、だれ？ いま、すっきりしたの', 'もう出したばっかり？ ……じゃあ、とろとろのうちに、ね♡']), 1.8);
     this.emit('log', 'girlNote', { text: `「こっそり」はうそだった：匂いで、${girls.length} 人の女の子が気づいて寄ってきた（吸う力 ×${(R.boost ?? 1.06).toFixed(2)}）` });
   },
 
@@ -569,7 +569,7 @@ export const lewdTechMethods = {
     this.fx({ type: 'callout', delay: 0.2, x: (ab.x + hb.x) / 2, y: hy - 80, text: 'じゃーんけーん……', color: C.color, size: 20, life: 1.0, rise: 4 });
     this.fx({ type: 'callout', delay: 1.0, x: hb.x - 30, y: hy - 50, text: HANDS[mine], color: '#e8d8f0', size: 22, life: 1.6, rise: 2 });
     this.fx({ type: 'callout', delay: 1.0, x: ab.x + 10, y: this.head(a).y - 40, text: HANDS[lose], color: C.ring, size: 22, life: 0.8, rise: 2 });
-    this.fx({ type: 'callout', delay: 1.3, x: hb.x, y: hy - 110, text: '（勝った……？）', color: '#e8d8f0', size: 16, life: 0.9, rise: 4 });
+    this.fx({ type: 'callout', delay: 1.3, x: hb.x, y: hy - 110, text: '（勝った……ように見えた）', color: '#e8d8f0', size: 16, life: 0.9, rise: 4 });
     this.emit('se', { id: 'dareJanken', delay: 0.2, tx: a.tx, ty: a.ty, gain: 0.9, ally: true });
     const heal = this.lewdHeal(T.heal ?? 0.1);
     this.fx({ type: 'callout', delay: 1.9, x: ab.x + 10, y: this.head(a).y - 40, text: `→ ${HANDS[win]}♡`, color: C.color, size: 24, life: 1.4, wobble: 0.05 });

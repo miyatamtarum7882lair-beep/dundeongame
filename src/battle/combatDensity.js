@@ -12,11 +12,16 @@ import { ownedHeroNodes } from './combatSpill.js';
 
 // 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
 const FINAL_LINES = {
-  bust: 'まだ出るでしょ？ ……胸で挟んで、最後の一滴まで搾ってあげる♡',
-  mouth: 'ちゅ……まだ残ってる。最後の一滴まで、吸い出してあげる♡',
-  hand: 'ほら、ぎゅーって……最後の一滴まで、この手で搾り取ってあげる♡',
-  hip: '逃がさないよ……お尻で押し潰して、最後の一滴まで搾り出してあげる♡',
-  foot: 'まだ残ってるの？ ……足で踏んで、最後の一滴まで搾ってあげる♡'
+  bust: ['まだ出るでしょ？ ……胸で挟んで、最後の一滴まで搾ってあげる♡', 'おっぱいの中に、ぜんぶ置いていって。……ほら、ぎゅーっ', '谷間で、残ってるぶんまで、しぼり出してあげるね', 'まだ濃いの、残ってる。……胸でつぶして、ぜんぶもらうね♡'],
+  mouth: ['ちゅ……まだ残ってる。最後の一滴まで、吸い出してあげる♡', '奥に残ってるの、ちゅーって……吸い上げてあげる', 'ごっくんするまで、離さないよ。……ほら、もう少し', 'いちばん濃いの、まだでしょ？ ……くちびるで、ぜんぶ♡'],
+  hand: ['ほら、ぎゅーって……最後の一滴まで、この手で搾り取ってあげる♡', '手のひらで包んで……残ってるぶん、ぜんぶしぼるね', '指で、きゅうって。……まだ出るの、知ってるよ♡', 'もう出ないって顔してる。……でも、この手はごまかせないよ'],
+  hip: ['逃がさないよ……お尻で押し潰して、最後の一滴まで搾り出してあげる♡', 'ずっしり座って……残ってるの、ぜんぶ押し出してあげる', 'お尻の下で、ぺしゃんこ。……まだ、出せるでしょ？', '重たいでしょ？ ……この重さで、最後までしぼるね♡'],
+  foot: ['まだ残ってるの？ ……足で踏んで、最後の一滴まで搾ってあげる♡', '足の裏で、ぐりぐり……残ってるぶん、踏み出してあげる', '踏まれて出しちゃうんだ？ ……ほら、もうひと踏み♡', 'つま先で、きゅっ。……最後まで、ちゃんと出しきってね']
+};
+const pickLine = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
+const DENSE_BIND_LINES = {
+  top: ['うわ……こんなに濃いの、はじめて♡ ぜーんぶ、いただくね', 'こんなに溜めこんで……わたしに捕まるの、待ってたの？', 'とろっとろ♡ ……これ、ひとりじめしていいんだよね'],
+  ripe: ['すっごい濃い匂い……♡ 捕まえちゃった、もう離さない', 'いい感じに熟れてる♡ ……いちばんおいしいところで、つかまえた', '溜めすぎだよ？ ……そのぶん、たっぷり吸ってあげる']
 };
 const SQUEEZE_WORDS = {
   bust: ['むにゅっ……', 'ぎゅうっ……', 'むぎゅうう……', '最後の一滴まで……♡'],
@@ -153,7 +158,7 @@ export const densityMethods = {
     this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 112, text: `（濃さ ${Math.round(d)}……ぜんぶ、吸われる）`, color: '#ffd6ec', size: 18, life: 2.0 });
     this.fx({ type: 'shake', delay: 0.3, power: 1.0 });
     this.emit('se', { id: 'temptPrelude', gain: 1.0 });
-    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, tier > A.dangerTier ? 'うわ……こんなに濃いの、はじめて♡ ぜーんぶ、いただくね' : 'すっごい濃い匂い……♡ 捕まえちゃった、もう離さない'); });
+    this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, pickLine(tier > A.dangerTier ? DENSE_BIND_LINES.top : DENSE_BIND_LINES.ripe)); });
     this.emit('log', 'densityBound', { name: e.name, density: Math.round(d), label: info.label });
   },
 
@@ -258,7 +263,7 @@ export const densityMethods = {
     const b = this.climaxBinders()[0];
     const unit = b?.unit ?? null;
     const attr = b?.attr ?? this.solo?.attr ?? (unit ? this.attrOf(unit.speciesId) : 'mouth');
-    return { unit, attr, line: FINAL_LINES[attr] ?? FINAL_LINES.mouth, squeeze: SQUEEZE_WORDS[attr] ?? SQUEEZE_WORDS.mouth };
+    return { unit, attr, line: pickLine(FINAL_LINES[attr] ?? FINAL_LINES.mouth), squeeze: SQUEEZE_WORDS[attr] ?? SQUEEZE_WORDS.mouth };
   },
 
   /** 最後のドレインの溜め：台詞のあと、鼓動が早まり、光とハートがチャームポイントへ集まっていく */

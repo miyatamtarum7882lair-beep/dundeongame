@@ -9,6 +9,13 @@ import { lapsDone, webOpenCount, WEB_NODE_TOTAL } from './skillTree.js';
 
 const CFG = (c) => c.B.dirSkill ?? {};
 
+// 得意な向きから当てたときの、ひとこと（どの子が言ってもよい形）
+const DIR_LINES = {
+  back: ['うしろ、がら空きだよ♡', '背中から、いただき♡', '振り向いても、もう遅いよ？'],
+  side: ['こっち、見てないでしょ♡', '横から、ちょんっ♡', '前ばっかり気にしてるから……ね？'],
+  front: ['ちゃんと、こっち見て♡', '正面から、まっすぐ……♡', '目、そらさないでね。……はい、命中']
+};
+
 export const directionMethods = {
   /** 当てた子の向き（front・side・back）。主人公の向きに対して */
   dirClassOf(e) {
@@ -59,7 +66,7 @@ export const directionMethods = {
     }
     this.fx({ type: 'callout', delay: 0.25, x: hb.x + (dir === 'side' ? (e.tx > hero.tx ? 60 : -60) : 0), y: hy - 92, text: `${DIR_LABEL[dir]}${fav ? '（得意な向き）' : ''}：${row.label}`, color: fav ? '#ff4fa3' : th.main, size: fav ? 18 : 15, life: 1.5, wobble: fav ? 0.08 : 0.04 });
     if (fav) this.fx({ type: 'ring', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 4, r: 30, color: '#ff4fa3', width: 3, alpha: 0.85, life: 0.6 });
-    if (fav && Math.random() < 0.3) this.later(0.6, () => { if (this.exp.units.includes(e)) this.speak(e, dir === 'back' ? 'うしろ、がら空きだよ♡' : dir === 'side' ? 'こっち、見てないでしょ♡' : 'ちゃんと、こっち見て♡'); });
+    if (fav && Math.random() < 0.3) this.later(0.6, () => { if (this.exp.units.includes(e)) { const L = DIR_LINES[dir] ?? DIR_LINES.front; this.speak(e, L[Math.floor(Math.random() * L.length)]); } });
     return { dir, fav, kind: row.kind };
   },
 

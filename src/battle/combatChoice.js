@@ -21,6 +21,12 @@ import { REF_ASKS } from './combatRefTricks.js';
 import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
 
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
+// 女の子のひとこと（どの子が言ってもよい形）
+const LURED_ACCEPT_LINES = ['自分から来てくれたんだ♡ ……ぎゅーっ', 'おいでって言ったら、ほんとに来ちゃった♡', 'ほら、腕の中。……ここに来たかったんでしょ？', '負けたくないって顔して、足は正直だね♡'];
+const LURED_TIMEOUT_LINES = ['ずっと見とれてたね♡ ……ほら、つかまえた', '返事、まだ？ ……待ってるあいだに、つかまえちゃった', 'ぼーっとしてるから……もう、腕の中だよ♡'];
+const AGAIN_LINES = ['もう一回、ね？♡', 'またよけないの？ ……じゃあ、もう一発♡', 'まだ見とれてる。……おかわり、いくよ', 'ふふ、ちゃんと見ててね。……もう一回♡'];
+const CHARM_CAPTURE_LINES = ['ほら……もう、つかまえた♡', '動けないなら、こっちから行くね♡', 'とろんとした顔……そのまま、おいで'];
+const streakLines = (n) => [`ふふ……${n}回も乗ってくれたね♡ もう、自分から来てるのと同じだよ？`, '断ろうと思えば、断れたのにね♡ ……つかまえた', 'また乗っちゃった。……もう、迷ってるふりはおしまい♡', '誘うたびに来てくれるんだもん。……今度は、離さないよ'];
 const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 // 選択肢を出したときに、答えを待っている誘い（取りやめたら、出さなかったのと同じに戻す）
 const PENDING_KEYS = ['refAskPending', 'companionLurePending', 'surrenderPending', 'hungryPending', 'lewdAskPending', 'milkPending', 'chargePending', 'keptPending', 'sellPending', 'pledgePending', 'dealPending', 'fallenRitePending'];
@@ -483,7 +489,7 @@ export const choiceMethods = {
       const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
       if (!bindId) return;
       const hb = this.body(hero);
-      this.speak(e, timeout ? 'ずっと見とれてたね♡ ……ほら、つかまえた' : '自分から来てくれたんだ♡ ……ぎゅーっ♡');
+      this.speak(e, pickOf(timeout ? LURED_TIMEOUT_LINES : LURED_ACCEPT_LINES));
       this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '自分から、飛び込んだ……♡', color: th.main, size: 30, wobble: 0.08, life: 1.8 });
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 30, speed: [120, 300], size: [7, 13], life: 1.0, glow: true });
@@ -584,7 +590,7 @@ export const choiceMethods = {
         return;
       }
       e.choiceCooldown = 0;
-      this.speak(e, 'もう一回、ね？♡');
+      this.speak(e, pickOf(AGAIN_LINES));
       this.useSkill(e, skillId, {});
     };
     this.later(D.chainSec, () => again());
@@ -629,7 +635,7 @@ export const choiceMethods = {
     if (mp > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 30, text: `我慢 -${mp}`, style: 'mp', big: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.45, x: hb.x, y: this.head(this.exp.hero).y - 60, text: `EXP -${res.lost}`, style: 'exp', big: false });
     if (def.cond?.id && CONDITIONS[def.cond.id]) this.handleEvents(this.conditions.gain(def.cond.id, (def.cond.gain ?? 1) * D.condMul, { floorKey: this.floorKey() }), e, skillId);
-    this.later(1.3, () => this.temptCapture(e, { line: 'ほら……もう、つかまえた♡', text: '魅了されて動けないまま、抱きすくめられた……' }));
+    this.later(1.3, () => this.temptCapture(e, { line: pickOf(CHARM_CAPTURE_LINES), text: '魅了されて動けないまま、抱きすくめられた……' }));
   },
 
   // 誘惑に乗り続けた：その子に抱きすくめられて、そのまま吸われる
@@ -653,7 +659,7 @@ export const choiceMethods = {
     this.emit('se', { id: 'girlClaim', gain: 0.9, params: { k: 0.7 } });   // 2026-12-07：音の足りなかった場面
     this.fx({ type: 'wash', color: th.main, alpha: 0.4, mode: 'full', life: 1.1, inSec: 0.1 });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: opts.text ?? '誘惑に乗り続けて……そのまま、抱かれてしまった♡', color: th.main, size: 24, life: 1.8, rise: 12 });
-    this.speak(e, opts.line ?? 'ふふ……3回も乗ってくれたね♡ もう、自分から来てるのと同じだよ？');
+    this.speak(e, opts.line ?? pickOf(streakLines(this.B.temptStreak?.count ?? 3)));
     this.fallSting(1);
     e.pendingSkill = null;
     this.startBound(e, bindId, true, { answer: 'accept', drainMul: this.B.temptStreak.drainMul, streak: true });

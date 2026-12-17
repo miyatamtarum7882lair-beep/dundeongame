@@ -45,8 +45,8 @@ export function shotBlockOnLine(map, fx, fy, tx, ty) {
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const OPP = { left: 'right', right: 'left', front: 'back', back: 'front' };
 // 連続で当てている子：どうせ、よけないと思っている（2026-12-01）
-const STREAK_TAUNT = ['よけないでしょ？♡ ……じゃあ、もっとゆっくり、おっきいの', 'ずっと当たってくれるね♡ ……次は、もっと溜めてあげる', 'ふふ、もう、よける気ないんだ？', 'ほら、こんなにゆっくりなのに……♡'];
-const STREAK_BROKE = ['あ……よけた？ ……ちょっと、くやしい', 'えー、よけちゃうんだ……♡ 次は当てるから', '油断しちゃった……♡'];
+const STREAK_TAUNT = ['どうせ、よけないでしょ？ ……じゃあ、もっとゆっくり、おっきいの', 'ずっと当たってくれるね♡ ……次は、もっと溜めてあげる', 'ふふ、もう、よける気ないんだ？', 'ほら、こんなにゆっくりなのに……♡', 'よけなきゃって思ってるのに、足が止まってるよ？', '何回めだっけ？ ……数えるの、もうやめちゃった♡', '待っててくれるんだ……やさしいね。じっくり狙うよ', 'ほんとは、当たりたくて立ってるんでしょ？'];
+const STREAK_BROKE = ['あ……よけた？ ……ちょっと、くやしい', 'えー、よけちゃうんだ……♡ 次は当てるから', '油断しちゃった……', 'ふーん、まだ逃げる元気あったんだ', 'よけたのに、ちょっと残念そうな顔してる♡', 'せっかく続いてたのに……もう一回、最初から数えよっか'];
 
 export const shotMethods = {
   /** リアルタイム（girlRealtime から） */
@@ -163,7 +163,7 @@ export const shotMethods = {
     for (const u of [e, o]) { const ub = this.body(u); this.fx({ type: 'telegraph', from: { x: ub.x, y: this.head(u).y + 10 }, to: this.spot(hero.tx, hero.ty, 46), color: '#ff4fa3', width: 3, alpha: 0.6, life: Math.min(1.2, o.shotAim + 0.2) }); }
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: side ? '挟み撃ち……左右から、狙われている' : '挟み撃ち……前と後ろから、狙われている', color: '#ff4fa3', size: 19, life: 1.4, wobble: 0.08 });
     this.emit('se', { id: 'warning', gain: 0.5 });
-    if (Math.random() < 0.5) this.speak(o, side ? 'こっちからも♡ ……逃げ場、ないよ？' : 'うしろも、がら空き♡');
+    if (Math.random() < 0.5) this.speak(o, side ? pick(['こっちからも♡ ……逃げ場、ないよ？', '右と左、どっちを見ても、わたしたち♡', '片方よけても、もう片方が当たるよ？', 'はさんであげる……耳、ふさいでも無駄だよ']) : pick(['うしろも、がら空き♡', '前ばっかり見てたでしょ？ ……うしろだよ', 'ふりむいたら、前から当たっちゃうね♡', '前とうしろ、どっちからほしい？']));
     return o;
   },
 
@@ -202,15 +202,15 @@ export const shotMethods = {
       this.fx({ type: 'callout', x: hb.x - 80, y: hy - 30, text: '♡', color: '#ff4fa3', size: 34, life: 1.4, rise: 14 });
       this.fx({ type: 'callout', x: hb.x + 80, y: hy - 30, text: '♡', color: '#ff4fa3', size: 34, life: 1.4, rise: 14 });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '両耳キス♡ ……左右から、挟まれた', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });   // 耳拘束には移らない（2026-11-29）
-      if (other) this.later(0.5, () => { if (this.exp.units.includes(other)) this.speak(other, 'こっちの耳にも、ちゅっ♡'); });
-      this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, 'こっちからも、ちゅっ♡ ……どっちの耳が、気持ちいい？'); });
+      if (other) this.later(0.5, () => { if (this.exp.units.includes(other)) this.speak(other, pick(['こっちの耳にも、ちゅっ♡', 'はんぶんこ、ね……こっちの耳は、わたしの', '反対の耳も、とろけさせてあげる'])); });
+      this.later(0.9, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['こっちからも、ちゅっ♡ ……どっちの耳が、気持ちいい？', '左右で、音がまざってるでしょ？ ……頭の中、キスだらけ', '選べないよね？ どっちも、好きになっちゃったもんね'])); });
       this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、左右からそろって当てられた（両耳キス。耳にとても弱くなる・我慢を多く吸われた）` });
     } else {
       // 前後から：顔いっぱいのキスマークと、背中からのまき散らし
       this.emit('screenKissMark', { n: 2, scale: C.markScale });
       if (this.limitOn?.() && this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, C.spill, { label: '前と後ろから……挟まれて、こぼれた', log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '前と後ろから……挟み撃ち♡', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });
-      this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, '前も、うしろも……ぜんぶ、わたしたちの♡'); });
+      this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['前も、うしろも……ぜんぶ、わたしたちの♡', 'はさまれて、こぼしちゃったね……拾うのは、わたしたち', '逃げる向き、もうどこにも無いでしょ？'])); });
       this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、前と後ろからそろって当てられた（大きなキスマーク・経験値がこぼれた）` });
     }
     void kind;
@@ -635,13 +635,13 @@ export const shotMethods = {
     if (n === (L.gazeAt ?? 3)) {
       status('gazeLocked', 2);
       this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、つのってきた……（見とれ。${e.name}のどの技でも、吸われやすい）` });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ねえ、よけないの？ ……わたしの、好きになってきた？', 'ふふ、目で追ってるの、ばれてるよ♡'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ねえ、よけないの？ ……わたしの、好きになってきた？', 'ふふ、目で追ってるの、ばれてるよ♡', '飛んでくるの、待ってる顔してるよ？', 'よけたら損って、思いはじめてるでしょ', 'わたしのだけ、ちゃんと受けとめてくれるんだね'])); });
     }
     if (n === (L.weakAt ?? 6)) {
       const wid = ATTR_WEAKNESS[D.attr];
       if (wid) this.gainWeakness?.(wid, L.weakPct ?? 2, { delay: 0.6 });
       this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、体に刻まれた（ずっと残る）` });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['もう、わたしの弾じゃないと、だめでしょ？', 'こんなに当たってくれるなんて……刻んであげる♡'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['もう、わたしの弾じゃないと、だめでしょ？', 'こんなに当たってくれるなんて……刻んであげる♡', 'この感じ、からだが覚えちゃったね。もう消えないよ', 'ほかの子のじゃ、物足りなくなっちゃうかもね', 'よけなかったぶん、ちゃんと残しておいてあげる'])); });
     }
     if (n >= (L.captureAt ?? 10) && !e.shotCaptured && !this.bound && !this.solo) {
       e.shotCaptured = true;   // その階で 1 回
@@ -653,7 +653,7 @@ export const shotMethods = {
         if (this.bound || this.defeated || !this.exp.units.includes(e) || !bind) return;
         if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) <= 1) this.startBound(e, bind, true, { answer: 'accept', drainMul: L.captureDrainMul ?? 1.3 });
       });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['やっと、来てくれた♡ ……ずっと、わたしの弾を待ってたんだよね', 'つかまえた♡ よけなかったの、あなただよ？'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['やっと、来てくれた♡ ……ずっと、わたしの弾を待ってたんだよね', 'つかまえた♡ よけなかったの、あなただよ？', '遠くから眺めるの、もうおしまい。ここからは近くでね', '自分の足で来たみたいな顔してる……かわいい', '何回も当たってくれたもんね。ごほうび、あげる'])); });
     }
   },
 

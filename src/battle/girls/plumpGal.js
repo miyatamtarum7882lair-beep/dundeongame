@@ -294,7 +294,7 @@ export const plumpKit = {
 
   damaged(e) {
     addThrill(this, -cfg(this).thrill.hitDown, e);
-    if (Math.random() < 0.3) this.speak(e, SYS.hit);
+    if (Math.random() < 0.3) this.speak(e, pick(SYS.hit));
   },
 
   killed(e) {
