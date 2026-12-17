@@ -15,6 +15,7 @@ import { ATTRS } from '../data/enemies.js';
 import { drawResistGauge, resistText, resistTextColor, drawAtkSword } from './heroStatsHud.js';
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront, drawStomp } from './squeezeParts.js';
 import { fxImg, drawFxBox } from './fxImages.js';
+import { tentacleArt, tintedPortal } from './tentacleArt.js';
 import { TENTACLES, tentacleLook } from '../data/tentacles.js';
 import { ONOMA_TENTACLE, ONOMA_TENTACLE_BIG } from '../data/onomatopoeia.js';
 import { drawOnoma } from './onoma.js';
@@ -61,6 +62,11 @@ function tentSuck(big = false) {
 export function tentacleVariant(rnd = Math.random) {
   return { thick: 0.85 + 0.3 * rnd(), sway: 0.8 + 0.45 * rnd(), ph: rnd() * 6, tipK: 0.9 + 0.2 * rnd() };
 }
+// 触手の画像（2026-12-17。public/assets/fx/tentacle_<型>_body・_tip・_tip_suck.png。依頼文：docs/fx/tentacle-prompts.md）。
+//   3 枚そろった型は画像で描く（胴の帯を曲線に沿って並べ、先端の画像をつなぐ）。そろわない型・読みこみ中は、コードの絵（読みこみは ui/tentacleArt.js）
+const TIP_SRC = { cx: 256, y0: 150, mouth: 691 };   // 先端の画像（512×768）：切り出す上の端（首の途中）・口の中心
+const NECK_SRC = { devil: 140, maw: 200 };           // 先端の画像の首の幅（ほかは 180）
+const CORE_SRC = { devil: 0.55, maw: 0.78 };         // 胴の画像の、触手の太さ（画像の高さに対する割合。ほかは 0.7）
 /** 触手の根もとの魔法陣（その子の色。触手は、ここから出てくる。2026-12-17） */
 function drawTentaclePortal(g, P, color, base, k) {
   const a = P.at(0);
@@ -72,6 +78,14 @@ function drawTentaclePortal(g, P, color, base, k) {
   g.translate(a.x, a.y);
   g.rotate(ang + Math.PI / 2);
   g.globalAlpha = Math.min(1, k * 1.5);
+  const pim = tintedPortal(color);
+  if (pim) {
+    const w = rx * 2.5;
+    const h = w * (pim.height / pim.width);
+    g.drawImage(pim, -w / 2, -h / 2, w, h);
+    g.restore();
+    return;
+  }
   const gr = g.createRadialGradient(0, 0, 1, 0, 0, rx);
   gr.addColorStop(0, '#12000c');
   gr.addColorStop(0.55, '#3a0630');
@@ -673,8 +687,24 @@ export function drawTailSuck(g, j, G, press, k) {
     const { body, edge, tip: tipCol } = look;
     const V = (j.var ??= tentacleVariant());   // 1 本ごとの個体差（2026-12-17）
     const S = tailSheath(G, press);
-    const P = tailPath(G, k, press, (j.t ?? 0) * V.sway + V.ph, S);
     const base = look.base * V.thick * (G.thin ?? 1);
+    const type = TAIL_LOOK[j.tail] ? j.tail : 'heart';
+    const art = tentacleArt(type);
+    // 画像の先端（2026-12-17）：吸着口がゲージの頭を包む大きさにして、口の中心をゲージの頭（rimY）へ。首は、根もとの側へ少し傾ける
+    let IM = null;
+    if (art) {
+      const neck = NECK_SRC[type] ?? 180;
+      let s = Math.max(base * 1.1, G.w * 1.25 + 8) / (neck * 1.08) * V.tipK;   // 吸着口の幅：ゲージの頭より、ひとまわり大きく
+      const y0 = G.low && !G.from ? 240 : TIP_SRC.y0;   // 濃さの管：首のまっすぐな所を短く切って、先端を低く
+      if (G.low && !G.from) s = Math.min(s, Math.min(110, (G.w * 1.6 + 16) * 1.2) / (TIP_SRC.mouth - TIP_SRC.y0));   // 濃さの管：上の HUD（堕ち度・ラベル）へ、先端が高くのびすぎないように
+      const hgt = (TIP_SRC.mouth - y0) * s;
+      const root = G.from ?? (G.low ? { x: G.cx + 240 } : { x: G.cx + 260 });
+      const sg = Math.sign(root.x - G.cx) || 1;   // 首は、根もとの側へ傾ける
+      const th = (G.from ? 0.1 : G.low ? 0.6 : 0.2) * Math.min(1, k * 1.2);
+      const dir = { x: -sg * Math.sin(th), y: Math.cos(th) };   // 首 → 口
+      IM = { s, y0, hgt, dir, neckW: neck * s, attach: { x: S.cx - dir.x * hgt, y: S.rimY - dir.y * hgt } };
+    }
+    const P = tailPath(G, k, press, (j.t ?? 0) * V.sway + V.ph, S, IM);
     if (k > 0.02) drawTentaclePortal(g, P, j.color ?? look.tip, base, k);   // 根もと：その子の色の魔法陣（女の子の絵からは伸ばさない）
     // 太さ：根もと → 先へ細く。やわらかく、ゆっくり脈打つ（ぜん動。2026-12-17）。吸ったこぶ（sucks）のところは膨らむ。先は、飲みこむたびに少し膨らむ
     const tt = j.t ?? 0;
@@ -686,12 +716,16 @@ export function drawTailSuck(g, j, G, press, k) {
         const d = (u - at) / 0.075;
         w += base * 0.85 * Math.exp(-d * d) * Math.min(1, q.age / 0.08);
       }
+      if (IM) {   // 画像の先端：首の太さへ、なだらかにつなぐ（喉・頭は、画像のほう）
+        const e = clamp01((u - 0.7) / 0.3);
+        return w + (IM.neckW * (1 + 0.05 * wave(u)) - w) * e * e * (3 - 2 * e);
+      }
       w += base * 0.25 * press * Math.exp(-(((u - 0.94) / 0.07) ** 2));
       // 喉（2026-12-17）：先の少し手前が、やわらかくふくらむ。吸うたびに、ごきゅっと張る
       w += base * (0.3 + 0.25 * press) * Math.exp(-(((u - 0.8) / 0.07) ** 2));
       return w;
     };
-    const N = 44;
+    const N = art ? 110 : 44;   // 画像の胴は、細かく切って並べる（曲がる所のふちが、ぎざぎざにならないように）
     const L = [];
     const R = [];
     const mid = [];
@@ -716,6 +750,14 @@ export function drawTailSuck(g, j, G, press, k) {
       for (let i = R.length - 1; i >= 0; i--) { const m = mid[i]; g.lineTo(R[i].x - m.nx * pad, R[i].y - m.ny * pad); }
       g.closePath();
     };
+    if (art) {
+      g.save();
+      drawBodyStrip(g, art.body.im, mid, N, CORE_SRC[type] ?? 0.7, tt * 26);
+      drawSuckGlow(g, j, mid, N, width);
+      drawTipImage(g, art, P, IM, press, k);
+      g.restore();
+      return;
+    }
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';
@@ -765,33 +807,7 @@ export function drawTailSuck(g, j, G, press, k) {
         g.stroke();
       }
     }
-    // 吸った中身：こぶの中に、ぼんやり透けて、根もとへ上っていく（やわらかな桃色の光）
-    for (const q of j.sucks) {
-      const at = 1 - q.age / TAIL_SUCK;
-      if (at < 0 || at > 1) continue;
-      const m = mid[Math.round(at * N)];
-      const w = width(at) / 2;
-      const gl = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, w * 0.85);
-      gl.addColorStop(0, 'rgba(255,240,248,0.85)');
-      gl.addColorStop(0.5, 'rgba(255,170,215,0.5)');
-      gl.addColorStop(1, 'rgba(255,170,215,0)');
-      g.globalAlpha = Math.min(1, q.age / 0.08);
-      g.fillStyle = gl;
-      g.beginPath();
-      g.ellipse(m.x, m.y, w * 0.85, w * 0.7, Math.atan2(m.ny, m.nx) + Math.PI / 2, 0, Math.PI * 2);
-      g.fill();
-      g.globalAlpha = 1;
-    }
-    // 2026-12-17：吸ったエナジーが、ぐぽっ、くぽぽっ……と、こぶといっしょに触手を上っていく
-    for (const q of j.sucks) {
-      if (!q.w) continue;
-      const at = 1 - q.age / TAIL_SUCK;
-      if (at < 0 || at > 1) continue;
-      const m = mid[Math.round(at * N)];
-      const a = Math.min(1, q.age / 0.1, (1 - q.age / TAIL_SUCK) / 0.25);
-      const side = m.ny > 0 ? -1 : 1;   // 触手の上側へ
-      drawOnoma(g, q.w, m.x + m.nx * side * (m.w + 16), m.y + m.ny * side * (m.w + 16), { size: q.big ? 22 : 17, alpha: a, scale: 0.85 + 0.3 * Math.min(1, q.age / 0.15), rot: -0.12 });
-    }
+    drawSuckGlow(g, j, mid, N, width);
     // 先の飾り（ハート・悪魔の先・猫や狼の先）：口の少し手前、背中側から突き出す
     if (look.tipShape !== 'lips' && look.tipShape !== 'funnel' && look.tipShape !== 'bud') {
       const m = mid[Math.round(N * 0.86)];
@@ -814,6 +830,109 @@ export function drawTailSuck(g, j, G, press, k) {
     drawSheath(g, j, S, P, width(1), body, edge, press, look.lip, look.tipShape);
     g.restore();
   }
+}
+
+/** 吸った中身：こぶの中に、ぼんやり透けて、根もとへ上っていく（やわらかな桃色の光）。ぐぽっ、くぽぽっ……の文字も、こぶといっしょに上る（2026-12-17） */
+function drawSuckGlow(g, j, mid, N, width) {
+  for (const q of j.sucks) {
+    const at = 1 - q.age / TAIL_SUCK;
+    if (at < 0 || at > 1) continue;
+    const m = mid[Math.round(at * N)];
+    const w = width(at) / 2;
+    const gl = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, w * 0.85);
+    gl.addColorStop(0, 'rgba(255,240,248,0.85)');
+    gl.addColorStop(0.5, 'rgba(255,170,215,0.5)');
+    gl.addColorStop(1, 'rgba(255,170,215,0)');
+    g.globalAlpha = Math.min(1, q.age / 0.08);
+    g.fillStyle = gl;
+    g.beginPath();
+    g.ellipse(m.x, m.y, w * 0.85, w * 0.7, Math.atan2(m.ny, m.nx) + Math.PI / 2, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+  for (const q of j.sucks) {
+    if (!q.w) continue;
+    const at = 1 - q.age / TAIL_SUCK;
+    if (at < 0 || at > 1) continue;
+    const m = mid[Math.round(at * N)];
+    const a = Math.min(1, q.age / 0.1, (1 - q.age / TAIL_SUCK) / 0.25);
+    const side = m.ny > 0 ? -1 : 1;   // 触手の上側へ
+    drawOnoma(g, q.w, m.x + m.nx * side * (m.w + 16), m.y + m.ny * side * (m.w + 16), { size: q.big ? 22 : 17, alpha: a, scale: 0.85 + 0.3 * Math.min(1, q.age / 0.15), rot: -0.12 });
+  }
+}
+
+/**
+ * 胴の画像（横にくり返せる帯）を、触手の曲線に沿って、細い切れはしに分けて並べる（2026-12-17）。
+ *   切れはしの幅は、その場所の太さに合わせる（こぶ・首へのつなぎも、そのまま太る）。模様は先端にくっつけて、吸うと根もとへ流れる
+ */
+function drawBodyStrip(g, im, mid, N, core, flow) {
+  const W = im.width;
+  const H = im.height;
+  const segs = [];
+  let total = 0;
+  for (let i = 0; i < N; i++) {
+    const a = mid[i];
+    const b = mid[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const sc = (a.w + b.w) / (H * core);   // mid.w は太さの半分
+    segs.push({ a, b, len, sc, src: len / Math.max(0.001, sc) });
+    total += len / Math.max(0.001, sc);
+  }
+  let sx = -total + flow * 4;
+  for (const s of segs) {
+    if (s.len > 0.01) {
+      g.save();
+      g.translate(s.a.x, s.a.y);
+      g.rotate(Math.atan2(s.b.y - s.a.y, s.b.x - s.a.x));
+      const h = H * s.sc;
+      const dl = s.len + 0.9;   // 切れはしのすき間を、少し重ねてふさぐ
+      let x0 = ((sx % W) + W) % W;
+      let left = s.src;
+      let dx = 0;
+      while (left > 0.001) {
+        const take = Math.min(left, W - x0);
+        const dw = (take / s.src) * dl;
+        g.drawImage(im, x0, 0, Math.max(0.5, take), H, dx, -h / 2, dw + (take < left ? 0.5 : 0), h);
+        dx += dw;
+        left -= take;
+        x0 = 0;
+      }
+      g.restore();
+    }
+    sx += s.src;
+  }
+}
+
+/**
+ * 先端の画像：首の切り口を、胴の先（P.tip）につなぎ、胴の向きに沿って描く。開いた形と吸っている形を、press で入れ替える。
+ *   吸うときは、口を中心に、ほんの少し縦へ引きのばす（バキューム）
+ */
+function drawTipImage(g, art, P, IM, press, k) {
+  const a = P.at(0.97);
+  const b = P.tip;
+  // 向き：伸びてくる途中は胴の向き、届いたら、首の向き（口がゲージの頭へまっすぐ）
+  const t0 = Math.atan2(b.y - a.y, b.x - a.x);
+  let d = Math.atan2(IM.dir.y, IM.dir.x) - t0;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  const ang = t0 + d * clamp01((k - 0.6) / 0.4) - Math.PI / 2;
+  const s = IM.s;
+  const pr = clamp01((press - 0.3) / 0.4);
+  const sm = pr * pr * (3 - 2 * pr);
+  g.save();
+  g.translate(b.x, b.y);
+  g.rotate(ang);
+  g.translate(0, IM.hgt);
+  g.scale(1 - 0.04 * sm, 1 + 0.05 * sm);
+  g.translate(0, -IM.hgt);
+  const draw = (img, alpha) => {
+    if (alpha <= 0.01) return;
+    g.globalAlpha = alpha;
+    g.drawImage(img.im, 0, IM.y0, img.w, img.h - IM.y0, -TIP_SRC.cx * s, 0, img.w * s, (img.h - IM.y0) * s);
+  };
+  // 入れ替え：2 枚を半分ずつ透かすと、向こうが透けて見えるので、下の 1 枚は不透明のまま、上に重ねる
+  draw(art.tip, Math.min(1, (1 - sm) * 2));
+  draw(art.suck, Math.min(1, sm * 2));
+  g.restore();
 }
 
 /**
@@ -1049,18 +1168,22 @@ function tailSheath(G, press) {
 }
 
 /** しっぽの曲線（根もと：右上の外 → 先：口の上）。u：0 = 根もと・1 = 先 */
-function tailPath(G, k, press, t, S = tailSheath(G, press)) {
+function tailPath(G, k, press, t, S = tailSheath(G, press), IM = null) {
   const cx = G.cx;
   const top = G.top;
   const sway = Math.sin(t * 5) * 8 * (1 - press);
   // G.low（経験値の濃さの短い管）：右から低く這わせて、上の 堕ち度・ラベルにかけない
   //   2026-12-17：G.from（魔法陣の場所）があれば、そこから
   const b0 = G.from ?? (G.low ? { x: cx + 240, y: top + G.h * 0.6 } : { x: cx + 260, y: top + G.h * 0.3 });
-  const tipTo = { x: cx, y: S.topY + 4 + Math.sin(t * 9) * 1.5 };
+  // 画像の先端（IM）：胴の先は、先端の画像の首（attach）。そこへ、首の向き（dir）にそってまっすぐ入る（つなぎ目で折れない）
+  const tipTo = IM ? { x: IM.attach.x, y: IM.attach.y + Math.sin(t * 9) * 1.5 } : { x: cx, y: S.topY + 4 + Math.sin(t * 9) * 1.5 };
   const tip = { x: b0.x + (tipTo.x - b0.x) * k, y: b0.y + (tipTo.y - b0.y) * k };
   const lift = Math.min(120, G.h * 0.35 + 30);   // 2026-12-15：短い管（経験値の濃さ）では、弧を低く（上の HUD にかからないように）
-  const c1 = G.from ? { x: b0.x + (cx - b0.x) * 0.3 + sway, y: Math.min(b0.y, top) - 50 } : G.low ? { x: cx + 150 + sway, y: top - 4 } : { x: cx + 200 + sway, y: top - Math.min(G.h * 0.6, lift) };
-  const c2 = G.from ? { x: tip.x + (b0.x - cx) * 0.25 * k + sway * 0.5, y: tip.y - 70 * k } : G.low ? { x: tip.x + 60 * k + sway * 0.5, y: tip.y - 16 * k } : { x: tip.x + 30 * k + sway * 0.5, y: tip.y - lift * k };
+  const c1 = G.from ? { x: b0.x + (cx - b0.x) * 0.3 + sway, y: Math.min(b0.y, top) - 50 } : IM && G.low ? { x: cx + 150 + sway, y: Math.max(top + 10, tipTo.y + 40) } : G.low ? { x: cx + 150 + sway, y: top - 4 } : { x: cx + 200 + sway, y: top - Math.min(G.h * 0.6, lift) };
+  const reach = IM ? Math.max(30, IM.hgt * 0.8) * k : 0;
+  const c2 = IM && G.low && !G.from ? { x: tip.x - Math.sign(IM.dir.x || -1) * reach + sway * 0.5, y: tip.y - reach * 0.1 }   // 濃さの管：横から低く這わせる（上の名札にかけない）
+    : IM ? { x: tip.x - IM.dir.x * reach + sway * 0.5, y: tip.y - IM.dir.y * reach }
+    : G.from ? { x: tip.x + (b0.x - cx) * 0.25 * k + sway * 0.5, y: tip.y - 70 * k } : G.low ? { x: tip.x + 60 * k + sway * 0.5, y: tip.y - 16 * k } : { x: tip.x + 30 * k + sway * 0.5, y: tip.y - lift * k };
   const at = (u) => {
     const v = 1 - u;
     return {

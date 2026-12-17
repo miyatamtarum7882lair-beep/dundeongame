@@ -15,6 +15,8 @@ import { syncToughHp } from './combatElite.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const NA = (c) => c.B.npcAbsorb;
+const SWALLOW_COVER = 0.85;   // 丸呑みの口が、足もとまで覆いきる（秒。ui/swallowFx.js の SWALLOW.cover と同じ）
+const SWALLOW_GULP = 1.0;     // ごくん
 
 // 冒険者の声（冒険者は話す。主人公は話さない）
 const PLEA = {
@@ -275,15 +277,29 @@ export const npcAbsorbMethods = {
       this.adventurerAbsorb(e, a);   // その冒険者に応じた能力
       this.npcPerfect(e, a);
     }
-    this.exp.removeUnit(a);
     this.emit('log', 'girlNote', { text: `${a.name}は、${e?.name ?? '女の子'}に吸収されて、消えてしまった……` });
     this.runStats().npcAbsorbed = (this.runStats().npcAbsorbed ?? 0) + 1;
-    if (this.exp.map.isVisible(tx, ty)) {
-      this.fx({ type: 'burst', x: ab.x, y: ab.y - 20, shapes: ['dot', 'bubble', 'heart'], colors: ['#9fe3ff', '#ffffff', '#ff9fd0'], count: 30, speed: [40, 160], size: [3, 8], life: 1.1, gravity: -60, glow: true });
-      this.fx({ type: 'poof', x: ab.x, y: ab.y });
-    }
-    this.exp.refresh?.();
-    this.emit('persist');
+    // 2026-12-17：丸呑み（ui/swallowFx.js）：頭の上の魔法陣から触手が下りて、上から覆いかぶさり、ごくん。
+    //   冒険者は、口が足もとまで覆いきったところで消す（それまでは、口に入った所から隠れていく）
+    const seen = this.exp.map.isVisible(tx, ty);
+    const gone = () => {
+      if (this.exp.units.includes(a)) this.exp.removeUnit(a);
+      this.exp.refresh?.();
+      this.emit('persist');
+    };
+    if (seen) {
+      const fy = this.feetY(a);
+      const hy = this.head(a).y;
+      const color = e ? this.theme(e).main : '#ff6fb8';
+      this.fx({ type: 'swallow', x: ab.x, y: fy, h: Math.max(60, fy - hy + 22), color });
+      this.emit('se', { id: 'tentacleOut', delay: 0.15, gain: 0.8 });
+      this.emit('se', { id: 'tentacleGupo', delay: SWALLOW_COVER, gain: 0.9 });
+      this.emit('se', { id: 'npcGulp', delay: SWALLOW_GULP, tx, ty, gain: 1.0, params: { attr: e?.npcAttr, k: 1 } });
+      this.fx({ type: 'onoma', delay: SWALLOW_COVER, x: ab.x + 34, y: hy - 30, text: 'ぐぽっ♡', size: 24 });
+      this.fx({ type: 'onoma', delay: SWALLOW_GULP + 0.05, x: ab.x - 30, y: hy - 70, text: 'ごくんっ♡', size: 28, strong: true });
+      this.fx({ type: 'burst', delay: SWALLOW_GULP, x: ab.x, y: ab.y - 20, shapes: ['heart', 'dot', 'bubble'], colors: ['#ff9fd0', '#ffffff', '#9fe3ff'], count: 18, speed: [40, 140], size: [3, 7], life: 0.9, gravity: -60, glow: true });
+      this.later(SWALLOW_COVER, gone);
+    } else gone();
   },
 
   /** つながっていた冒険者が吸収しきられた：感覚ごと持っていかれる */

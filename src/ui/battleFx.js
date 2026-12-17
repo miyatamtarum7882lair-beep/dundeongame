@@ -13,12 +13,14 @@
 //   telegraph 予告線 / tileMark 予告マス / beam 光線（セクシービーム。伸びて、ゆらめいて、細くなって消える）
 //   callout   大きな文字 / bubble 吹き出し
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
+//   swallow   冒険者を丸呑みにする触手（ui/swallowFx.js）
 import { clamp01 } from '../core/util.js';
 import { viewZoom } from './viewZoom.js';
 import { drawShape, drawShapeAt, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 import { FONT, isStrongText, isOnomaText } from './fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { drawOnoma, onomaPose } from './onoma.js';
+import { drawSwallow, SWALLOW } from './swallowFx.js';   // 冒険者を丸呑みにする触手（2026-12-17）
 
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
@@ -871,6 +873,7 @@ const DRAWERS = {
   telegraph: drawTelegraph,
   beam: drawBeam,
   tether: drawTether,
+  swallow: drawSwallow,
   tileMark: drawTileMark,
   callout: drawCallout,
   onoma: drawOnomaItem,
@@ -1092,6 +1095,9 @@ export class BattleFx {
           kind: 'tether', from: e.from, to: e.to, color: e.color ?? '#ff7ac0', style: e.style ?? 'chain', beats: e.beats ?? [],
           age: 0, life: e.life ?? 1.6
         });
+        break;
+      case 'swallow':   // 冒険者を丸呑みにする触手（2026-12-17。battle/combatNpcAbsorb.js）。x・y：足もと・h：背の高さ・color：その子の色
+        this.push({ kind: 'swallow', x: e.x, y: e.y, h: e.h ?? 100, color: e.color ?? '#ff6fb8', age: -(e.delay ?? 0), life: SWALLOW.life });
         break;
       case 'tileMark':
         this.push({
@@ -1471,7 +1477,16 @@ export class BattleFx {
     if (part !== 'text') {
       for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
       for (const it of this.items) {
-        if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) DRAWERS[it.kind]?.(g, it, it.age / it.life);
+        if (GROUND_KINDS.has(it.kind) || TOP_KINDS.has(it.kind)) continue;
+        if (it.kind === 'swallow') {   // 丸呑みの触手：主人公より奥なら、主人公の姿の所は描かない（ワールドの座標で）
+          const h = this.getHero?.();
+          g.save();
+          if (h && h.feet > it.y + 1) { const half = Math.max(18, (h.feet - h.top) * 0.34); g.beginPath(); g.rect(it.x - 4000, it.y - 4000, 8000, 8000); g.rect(h.x - half, h.top - 10, half * 2, h.feet - h.top + 14); g.clip('evenodd'); }
+          DRAWERS.swallow(g, it, it.age / it.life);
+          g.restore();
+          continue;
+        }
+        DRAWERS[it.kind]?.(g, it, it.age / it.life);
       }
     }
     // 文字（数字・吹き出し）は、半 3D の傾きの縮みを打ち消して、まっすぐ（2026-12-02）
@@ -1516,6 +1531,7 @@ export class BattleFx {
       const sq = it.kind === 'tileMark' ? 0.55 : it.squash ?? 1;
       const ky = flat ? ((a0.y - a1.y) / a0.s) / sq : 1;
       g.save();
+      if (it.kind === 'swallow') this.clipOutHero(g, q.y);   // 丸呑みの触手（2026-12-17）：主人公より奥なら、主人公の姿の所は描かない（主人公を隠さない）
       g.translate(q.x, q.y);
       g.scale(sc, sc * ky);
       g.translate(-q.x, -q.y);
@@ -1599,6 +1615,21 @@ export class BattleFx {
       placed.push(rr);
       it.layDim = bodies.some((b) => rr.x0 < b.x1 && rr.x1 > b.x0 && rr.y0 < b.y1 && rr.y1 > b.y0) ? 0.45 : 1;
     }
+  }
+
+  /** 主人公の足もとが、y（画面）より手前なら、主人公の姿（頭の上から足もとまで）を切り抜く（2026-12-17。丸呑みの触手が、主人公にかからないように） */
+  clipOutHero(g, y) {
+    const h = this.getHero?.();
+    if (!h) return;
+    const a = this.toScreen(h.x, h.top);
+    const b = this.toScreen(h.x, h.feet);
+    if (b.y <= y + 2) return;
+    const half = Math.max(18, (b.y - a.y) * 0.34);
+    const { logicalWidth: lw, logicalHeight: lh } = this.B.render;
+    g.beginPath();
+    g.rect(-lw, -lh, lw * 3, lh * 3);
+    g.rect(a.x - half, a.y - 10, half * 2, b.y - a.y + 14);
+    g.clip('evenodd');
   }
 
   /** 主人公の体の、画面の四角（getHero：main.js が渡す。ワールドの足もと・頭） */
