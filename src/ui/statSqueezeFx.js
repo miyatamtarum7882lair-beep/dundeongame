@@ -15,7 +15,7 @@ import { ATTRS } from '../data/enemies.js';
 import { drawResistGauge, resistText, resistTextColor, drawAtkSword } from './heroStatsHud.js';
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront, drawStomp } from './squeezeParts.js';
 import { fxImg, drawFxBox } from './fxImages.js';
-import { tentacleArt, tintedPortal } from './tentacleArt.js';
+import { tentacleArt, tintedPortal, featherTop } from './tentacleArt.js';
 import { TENTACLES, tentacleLook } from '../data/tentacles.js';
 import { ONOMA_TENTACLE, ONOMA_TENTACLE_BIG } from '../data/onomatopoeia.js';
 import { drawOnoma } from './onoma.js';
@@ -64,7 +64,7 @@ export function tentacleVariant(rnd = Math.random) {
 }
 // 触手の画像（2026-12-17。public/assets/fx/tentacle_<型>_body・_tip・_tip_suck.png。依頼文：docs/fx/tentacle-prompts.md）。
 //   3 枚そろった型は画像で描く（胴の帯を曲線に沿って並べ、先端の画像をつなぐ）。そろわない型・読みこみ中は、コードの絵（読みこみは ui/tentacleArt.js）
-const TIP_SRC = { cx: 256, y0: 150, mouth: 691 };   // 先端の画像（512×768）：切り出す上の端（首の途中）・口の中心
+const TIP_SRC = { cx: 256, y0: 150, mouth: 691, cut: 212, feather: 36 };   // 先端の画像（512×768）：大きさの基準の上の端・口の中心・切り出す上の端（継ぎ目の段より下）・ぼかす幅
 const NECK_SRC = { devil: 140, maw: 200 };           // 先端の画像の首の幅（ほかは 180）
 const CORE_SRC = { devil: 0.55, maw: 0.78 };         // 胴の画像の、触手の太さ（画像の高さに対する割合。ほかは 0.7）
 /** 触手の根もとの魔法陣（その子の色。触手は、ここから出てくる。2026-12-17） */
@@ -695,9 +695,9 @@ export function drawTailSuck(g, j, G, press, k) {
     if (art) {
       const neck = NECK_SRC[type] ?? 180;
       let s = Math.max(base * 1.1, G.w * 1.25 + 8) / (neck * 1.08) * V.tipK;   // 吸着口の幅：ゲージの頭より、ひとまわり大きく
-      const y0 = G.low && !G.from ? 240 : TIP_SRC.y0;   // 濃さの管：首のまっすぐな所を短く切って、先端を低く
+      const y0 = G.low && !G.from ? 240 : TIP_SRC.cut;   // 切り出す上の端（継ぎ目の段より下）。濃さの管は、首をさらに短く切って、先端を低く
       if (G.low && !G.from) s = Math.min(s, Math.min(110, (G.w * 1.6 + 16) * 1.2) / (TIP_SRC.mouth - TIP_SRC.y0));   // 濃さの管：上の HUD（堕ち度・ラベル）へ、先端が高くのびすぎないように
-      const hgt = (TIP_SRC.mouth - y0) * s;
+      const hgt = (TIP_SRC.mouth - y0 - TIP_SRC.feather) * s;   // 胴の先（attach）は、ぼかした所の下の端
       const root = G.from ?? (G.low ? { x: G.cx + 240 } : { x: G.cx + 260 });
       const sg = Math.sign(root.x - G.cx) || 1;   // 首は、根もとの側へ傾ける
       const th = (G.from ? 0.1 : G.low ? 0.6 : 0.2) * Math.min(1, k * 1.2);
@@ -927,7 +927,8 @@ function drawTipImage(g, art, P, IM, press, k) {
   const draw = (img, alpha) => {
     if (alpha <= 0.01) return;
     g.globalAlpha = alpha;
-    g.drawImage(img.im, 0, IM.y0, img.w, img.h - IM.y0, -TIP_SRC.cx * s, 0, img.w * s, (img.h - IM.y0) * s);
+    const cv = featherTop(img, IM.y0, TIP_SRC.feather);   // 上のふちをぼかして、胴の先に重ねる（継ぎ目の段は、切り出しの外）
+    if (cv) g.drawImage(cv, -TIP_SRC.cx * s, -TIP_SRC.feather * s, img.w * s, cv.height * s);
   };
   // 入れ替え：2 枚を半分ずつ透かすと、向こうが透けて見えるので、下の 1 枚は不透明のまま、上に重ねる
   draw(art.tip, Math.min(1, (1 - sm) * 2));

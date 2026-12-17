@@ -22,6 +22,30 @@ export function swallowArt() {
   return open && closed && bulge ? { open, closed, bulge } : null;
 }
 
+// 上のふちをぼかした画像（2026-12-17）：先端の画像の首には、生成のときの継ぎ目の段（上から 167〜201px）がある。
+//   継ぎ目より下（y0）から切り出し、そこから len px を、上へ向かって透けていくようにぼかす。ぼかした所は胴の先に重ねて、胴と溶け合わせる
+const feathered = new Map();
+export function featherTop(img, y0, len) {
+  if (!img || typeof document === 'undefined') return null;
+  const key = `${img.im.src}|${y0}|${len}`;
+  let cv = feathered.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = img.w;
+    cv.height = img.h - y0;
+    const c = cv.getContext('2d');
+    c.drawImage(img.im, 0, y0, img.w, img.h - y0, 0, 0, img.w, img.h - y0);
+    const gr = c.createLinearGradient(0, 0, 0, len);
+    gr.addColorStop(0, 'rgba(0,0,0,1)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = gr;
+    c.fillRect(0, 0, img.w, len);
+    feathered.set(key, cv);
+  }
+  return cv;
+}
+
 // 魔法陣の画像を、その子の色に染めたもの（色ごとに 1 枚つくって使い回す）
 const portalTint = new Map();
 export function tintedPortal(color) {

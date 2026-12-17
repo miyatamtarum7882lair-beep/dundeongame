@@ -6,10 +6,10 @@
 //   4. 触手が魔法陣へ戻り、魔法陣が閉じる
 //   画像が無ければ、何も描かない（そのときは、これまでどおりの「ぽんっ」だけ）。
 //   座標：it.x・it.y は足もと（画面）。大きさは、ワールドの単位（battleFx が、遠近の縮みをかけて描く）
-import { swallowArt, tintedPortal } from './tentacleArt.js';
+import { swallowArt, tintedPortal, featherTop } from './tentacleArt.js';
 
 export const SWALLOW = { life: 2.6, cover: 0.85, gulp: 1.0 };   // 秒：全体・足もとまで覆いきる・ごくん
-const OPEN_SRC = { cx: 384, bottom: 952, neckW: 300 };            // 開いた口・閉じたつぼみの画像（768×1024）：真ん中・いちばん下・首の幅
+const OPEN_SRC = { cx: 384, bottom: 952, neckW: 300, cut: 200, feather: 36 };   // 開いた口・閉じたつぼみの画像（768×1024）：真ん中・いちばん下・首の幅・切り出す上の端（継ぎ目の段 183px より下）・ぼかす幅
 const BULGE_SRC = { core: 192, plain: 170, mid: 512, half: 230 };  // ふくらみの帯（1024×384）：胴の太さ・ふくらみの無い端・ふくらみの中心と半幅
 
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -30,7 +30,7 @@ export function drawSwallow(g, it) {
   const down = easeOut(clamp01((T - 0.22) / (SWALLOW.cover - 0.22)));
   const up = easeIn(clamp01((T - 1.65) / 0.6));
   const tipBottom = portalY + (0 - portalY) * down * (1 - up);
-  const tipTop = tipBottom - OPEN_SRC.bottom * s;
+  const tipTop = tipBottom - (OPEN_SRC.bottom - OPEN_SRC.cut - OPEN_SRC.feather) * s;   // 胴の先：ぼかした所の下の端
   const closeK = smooth(clamp01((T - SWALLOW.cover) / (SWALLOW.gulp - SWALLOW.cover)));
   // ごくん：閉じたあと、ふっくら脈打つ
   const gulp = T > SWALLOW.gulp ? Math.exp(-(T - SWALLOW.gulp) * 5) * Math.sin((T - SWALLOW.gulp) * 18) : 0;
@@ -70,7 +70,8 @@ export function drawSwallow(g, it) {
   const draw = (img, alpha) => {
     if (alpha <= 0.01) return;
     g.globalAlpha = alpha;
-    g.drawImage(img.im, -OPEN_SRC.cx * s, -OPEN_SRC.bottom * s, img.w * s, img.h * s);
+    const cv = featherTop(img, OPEN_SRC.cut, OPEN_SRC.feather);   // 上のふちをぼかして、胴に重ねる
+    if (cv) g.drawImage(cv, -OPEN_SRC.cx * s, -(OPEN_SRC.bottom - OPEN_SRC.cut) * s, img.w * s, cv.height * s);
   };
   draw(A.open, Math.min(1, (1 - closeK) * 2));
   draw(A.closed, Math.min(1, closeK * 2));
