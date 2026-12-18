@@ -9,6 +9,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export const RISE = 76;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ。ワールドの量。傾きで画面では約 0.78 倍。2026-12-02：高くした）
 
@@ -19,7 +20,7 @@ function canvasOf(w, h) {
   c.height = h;
   return c;
 }
-const cache = new Map();
+const cache = gpuCache(new Map());
 function cached(key, w, h, paint) {
   let c = cache.get(key);
   if (!c) {

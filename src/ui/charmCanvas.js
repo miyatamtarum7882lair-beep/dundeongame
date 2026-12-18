@@ -1,8 +1,9 @@
 import { charmCrop, charmAlphaAt, drawCrop } from './boundCharmMath.js';
 import { charmFocus } from '../data/charmPoint.js';
+import { gpuWeakCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const MAX_CACHED_PER_IMAGE = 16;
-const cache = new WeakMap();
+const cache = gpuWeakCache();
 
 function imageSize(img) {
   return { w: img.naturalWidth || img.width, h: img.naturalHeight || img.height };

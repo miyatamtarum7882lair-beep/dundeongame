@@ -5,6 +5,7 @@
 //   tentacle_swallow_open・_closed・_bulge：冒険者を丸呑みにする触手（ui/swallowFx.js）
 //   読みこみ中・無い画像は null（呼ぶ側は、コードの絵で描く）
 import { fxImg } from './fxImages.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 /** その型の 3 枚（胴・開いた先端・吸っている先端）。そろわなければ null */
 export function tentacleArt(type) {
@@ -24,7 +25,7 @@ export function swallowArt() {
 
 // 上のふちをぼかした画像（2026-12-17）：先端の画像の首には、生成のときの継ぎ目の段（上から 167〜201px）がある。
 //   継ぎ目より下（y0）から切り出し、そこから len px を、上へ向かって透けていくようにぼかす。ぼかした所は胴の先に重ねて、胴と溶け合わせる
-const feathered = new Map();
+const feathered = gpuCache(new Map());
 export function featherTop(img, y0, len) {
   if (!img || typeof document === 'undefined') return null;
   const key = `${img.im.src}|${y0}|${len}`;
@@ -47,7 +48,7 @@ export function featherTop(img, y0, len) {
 }
 
 // 魔法陣の画像を、その子の色に染めたもの（色ごとに 1 枚つくって使い回す）
-const portalTint = new Map();
+const portalTint = gpuCache(new Map());
 export function tintedPortal(color) {
   const img = fxImg('tentacle_portal');
   if (!img || typeof document === 'undefined') return null;

@@ -9,6 +9,7 @@ import { branchCurve, branchPoint, drawGlassBranch, drawBranchFitting } from './
 import { ownedHeroNodes } from '../battle/combatSpill.js';
 import { drawMeltNode } from './meltNode.js';
 import { drawOnoma } from './onoma.js';
+import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const RES = 2;   // 作り置きの絵の細かさ（画面の拡大に負けないように）
 // ノードが抜き取られる時間（秒）：光って縮む → 口へ → 枝管 → 首（そのあと、管からぴゅっ）
@@ -32,6 +33,7 @@ export class HeroWebHud {
   constructor({ getP, getStart = null, font = 'sans-serif' }) {
     this.getP = getP;
     this.getStart = getStart;
+    onGpuReset(() => { this.cache = null; });   // 2026-12-18：作り置きのウェブの絵を、作り直す
     this.lost = 0;         // 冒険の始めから吸われたノードの数
     this.lostRatio = 0;
     this.font = font;

@@ -2,6 +2,7 @@
 // 屋敷の部屋ごとの立体の描き分け（2026-12-03。書庫 library3d・大浴場 bath3d）で使う、共通の小道具
 //   部屋の種類ごとの判定（その種類の部屋の床・壁か）と、立体の箱・影・絵のキャッシュ
 import { TILE } from '../dungeon/generate.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export const hash = (x, y, k = 0) => {
   let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
@@ -48,7 +49,7 @@ export function wallOfKindAt(exp, map, kind, x, y) {
 }
 
 // ---------------- 絵のキャッシュ ----------------
-const art = new Map();
+const art = gpuCache(new Map());
 /** 一度だけ描いて取っておく絵（w × h）。key が同じなら、同じ絵 */
 export function cachedArt(key, w, h, fn) {
   let c = art.get(key);

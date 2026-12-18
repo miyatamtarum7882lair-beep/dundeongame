@@ -2,6 +2,7 @@
 // 拠点の立体の絵（ui/camp3d.js・ui/baseFixtures3d.js）の共通の部品（2026-12-11）。
 //   G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面 { x, y, s }。h は地面からの高さ（上が +）。G.camX：カメラのワールドの x
 //   カメラは南（手前・+y）から見ている。光は東から（西の面は暗く）
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 export const TAU = Math.PI * 2;
 
 export function heartPath(g, x, y, s) {
@@ -37,7 +38,7 @@ export function polyline(g, pts, col, w, close = false) {
   g.stroke();
 }
 // 光のにじみ（2026-12-11 軽く）：色ごとに 1 度だけ丸いぼかしの絵を作り、あとは縮めて貼るだけ（毎コマ、グラデーションを作らない）
-const GLOW_CACHE = new Map();
+const GLOW_CACHE = gpuCache(new Map());
 function glowSprite(rgb) {
   let c = GLOW_CACHE.get(rgb);
   if (c) return c;

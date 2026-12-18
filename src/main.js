@@ -39,6 +39,7 @@ import { DETOURS_BY_ID } from './data/detours.js';
 import { pickupInfo } from './battle/pickups.js';
 import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
+import { watchGpuCanvas } from './ui/gpuReset.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
@@ -217,6 +218,9 @@ const battleFx = new BattleFx(B, {
 });
 
 const layers = createLayers(document.getElementById('game'), B);
+// 2026-12-18：GPU が落ちて戻ったら、覚えた絵をぜんぶ描き直す（前は、マップだけ真っ黒のままになった。ui/gpuReset.js）
+watchGpuCanvas(layers.pixel, '2d pixel');
+watchGpuCanvas(layers.hires, '2d hires');
 viewZoom.ky = B.render.tilt ?? 1;   // 半 3D の傾き（2026-12-02）
 viewZoom.py = B.render.logicalHeight / 2;
 const refit = () => {

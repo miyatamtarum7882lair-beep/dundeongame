@@ -40,6 +40,8 @@ void main() {
   outColor = texture(uTex, tc);
 }`;
 
+import { gpuResetNow } from './gpuReset.js';
+
 const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0 };
 
 function init() {
@@ -79,7 +81,7 @@ function init() {
     for (const n of ['uTex', 'uTexSize', 'uOrigin', 'uK', 'uScale', 'uLH', 'uTop', 'uCam', 'uCam2', 'uD']) loc[n] = gl.getUniformLocation(prog, n);
     gl.uniform1i(loc.uTex, 0);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; });
-    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; gpuResetNow('webgl ground'); });
     Object.assign(S, { gl, cv, prog, tex, loc });
     return true;
   } catch (err) {

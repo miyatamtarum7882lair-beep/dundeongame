@@ -22,6 +22,7 @@ import { drawPortraitFloor } from './portrait3d.js';
 import { drawDormFloor } from './dorm3d.js';
 import { drawPunishFloor } from './punish3d.js';
 import { drawManorFloor } from './manor3d.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const h2 = (x, y, k = 0) => {
@@ -352,7 +353,7 @@ function drawProp(g, map, x, y, T, d, time, face, noBg = false) {
  *   前は、頭の丸と三角のドレスの影だけで、屋敷の高い壁では額縁と中身がずれて見えた。
  *   絵は 60×80 の箱に、2 倍の細かさで一度だけ描いて取っておく（portraitArt）
  */
-const portraitCache = new Map();
+const portraitCache = gpuCache(new Map());
 const portraitAsked = new Set();
 /**
  * 肖像画の絵（60×80 の額縁）。girl：描かれている子（口がチャームポイントの子。2026-12-04）。

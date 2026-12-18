@@ -6,6 +6,7 @@
 import { CASTLE_ROOMS, CASTLE_ROOM_BY_ID } from '../data/castleRooms.js';
 import { tileHash } from './mapRealism.js';
 import { TILE, DECO } from '../dungeon/generate.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const roomOf = (castle, w, x, y) => {
   const k = castle?.kindMap?.[y * w + x] ?? 0;
@@ -266,7 +267,7 @@ const RUG_PAL = [
   { field: '#3a1a5e', field2: '#46226e', band: '#16081e', gold: '#cbb8ff', motif: '#ff7ac0', light: '#efe6ff' },   // 紫と銀
   { field: '#8a2a52', field2: '#9a3660', band: '#30081c', gold: '#ffd36b', motif: '#ffe6a0', light: '#fff0f6' }    // 薔薇と象牙
 ];
-const rugArt = new Map();
+const rugArt = gpuCache(new Map());
 function heartPath(g, cx, cy, s) {
   g.beginPath();
   g.moveTo(cx, cy + s * 0.9);

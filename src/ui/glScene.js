@@ -38,6 +38,8 @@ void main() {
   outColor = t * vec4(vCol.rgb * vCol.a, vCol.a);
 }`;
 
+import { gpuResetNow, onGpuReset } from './gpuReset.js';
+
 let AW = 4096;   // アトラスの幅（2026-12-04：繁華街の建物の絵を覚えるので、広げた。GPU が 4096 に足りなければ 2048）
 const AH = 2048;
 const DYN = 512;   // アトラスの下の 512 行：毎フレーム描き直す絵（使い回しのキャンバス）を、そのつど写す所
@@ -98,7 +100,7 @@ function init() {
     gl.uniform1i(loc.uAtlas, 0);
     gl.enable(gl.BLEND);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; S.active = false; });
-    cv.addEventListener('webglcontextrestored', () => { S.lost = false; });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; gpuResetNow('webgl scene'); });
     Object.assign(S, { gl, cv, prog, tex, vbo, loc });
     resetAtlas();
     return true;
@@ -108,6 +110,9 @@ function init() {
     return false;
   }
 }
+
+// 2026-12-18：GPU が戻った：覚えた絵は作り直されるので、アトラスも空に（古い絵の場所を使わない）
+onGpuReset(() => { if (S.gl) resetAtlas(); });
 
 function resetAtlas() {
   S.rects.clear();

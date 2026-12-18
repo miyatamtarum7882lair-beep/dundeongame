@@ -8,11 +8,13 @@
 //   2026-12-18（2）：輪は、親指と人さし指でつくる（OK の形）。親指は管の後ろ・人さし指は手前を回り、左で指先が合わさる。のこりの 3 本は右上へ開く
 import { drawOnoma } from './onoma.js';
 import { fxImg } from './fxImages.js';
+import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 fxImg('ring_hand_back'); fxImg('ring_hand_front');   // 先に読みこむ（2026-12-18（2）。依頼文は docs/fx/knead-and-extra-prompts.md の 4-3）
 // 指わっかの手の絵（512×512）：輪の中心と、横の半径（画像の画素。2026-12-18（3）届いた絵で測った：親指の先と人さし指の先は左の x = 92 で合わさり、輪の右は x = 280）
 const RING_IMG = { cx: 186, cy: 255, rx: 94 };
 /** 手首の切れ目（画像の右はし）を、だんだん透明に（ブラウザでだけ作る） */
 let wristFaded = null;
+onGpuReset(() => { wristFaded = null; });
 function fadeWrist(I) {
   if (wristFaded?.src === I.im) return wristFaded.cv;
   let cv = I.im;

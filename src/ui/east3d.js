@@ -7,6 +7,7 @@
 import { DECO } from '../dungeon/generate.js';
 import { EAST_TERRAINS, EAST_INDOOR } from '../dungeon/eastTerrains.js';
 import { drawLanternPersp, drawSakuraPersp } from './shrine3d.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export { EAST_TERRAINS };
 
@@ -270,7 +271,7 @@ const WATER_LOOP = 6;
 const WATER_W = (Math.PI * 2) / WATER_LOOP;
 const WATER_FPS = 8;
 const WATER_VAR = 4;
-const waterFrames = new Map();
+const waterFrames = gpuCache(new Map());
 function waterCached(g, T, px, py, x, y, time, hot) {
   if (typeof document === 'undefined') { water(g, T, px, py, x, y, time, hot); return; }
   const par = (x + y) & 1;

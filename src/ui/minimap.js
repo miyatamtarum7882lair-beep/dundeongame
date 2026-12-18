@@ -3,10 +3,12 @@
 // 敵は、見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ（balance.explore.searchRadius）。
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawRiteMinimap } from './npcRiteMarks.js';
+import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
 //   （前は毎フレーム、マスの数だけ四角を描いていた）
 const layer = { c: null, key: '', at: 0 };
+onGpuReset(() => { layer.c = null; layer.key = ''; });
 function tileLayer(exp, s) {
   const map = exp.map;
   const now = typeof performance !== 'undefined' ? performance.now() : 0;

@@ -7,6 +7,7 @@
 import {
   TAU, heartPath, heart, poly, line, polyline, glowAt, groundGlow, airGlow, footShadow, box, boxRim, ring, cyl, vp, vRect, fade, label, risingHearts
 } from './camp3dKit.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const WOOD = { top: '#9a6a42', front: '#7a5232', side: '#5e3c22', dark: '#4a2e1a', light: '#c08a58' };
 const STONE = { top: '#a59ab4', front: '#8a7e9a', side: '#6c6280', dark: '#4e4660', light: '#c8bed6' };
@@ -24,7 +25,7 @@ const wob = (time, k = 1, f = 1.6) => Math.sin(time * f + k) ;
  */
 const GATE = { PW: 15, IN: 22, AH: 104 };
 const GATE_SC = 3;   // 絵の細かさ（正面の 1 単位 → 3 ピクセル）
-const gateCache = new Map();
+const gateCache = gpuCache(new Map());
 function gateFront(f) {
   const key = `${f.open ? 1 : 0}|${f.cleared ? 1 : 0}|${f.color}|${f.no}`;
   let c = gateCache.get(key);

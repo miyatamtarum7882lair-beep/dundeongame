@@ -4,6 +4,7 @@
 //   ・壁ぎわの影：壁に接した床が、壁の側から暗くなる（奥行き）
 //   ・明かり：主人公のまわりがほんのり暖かく明るく、遠くほど暗い（地形ごとの空気の色）
 import { TILE } from '../dungeon/generate.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 /** マスごとの決まった乱数（0〜1） */
 export function tileHash(x, y, k = 0) {
@@ -29,7 +30,7 @@ const KIND = {
   dream: { dark: '20,0,30', light: '255,220,255', seams: false, cracks: 0, stains: 0.15, grain: 30 }
 };
 
-const texCache = new Map();
+const texCache = gpuCache(new Map());
 function floorTex(kind, v, T) {
   const key = `${kind}:${v}:${T}`;
   if (texCache.has(key)) return texCache.get(key);
@@ -94,7 +95,7 @@ export function drawFloorTexture(g, kind, x, y, T) {
 }
 
 // 壁ぎわの影（上・左・右・下）。強さごとに 1 度だけ作る
-const shadowCache = new Map();
+const shadowCache = gpuCache(new Map());
 function shadowTex(side, T, a) {
   const key = `${side}:${T}:${a}`;
   if (shadowCache.has(key)) return shadowCache.get(key);   // 色は乗算の影（drawWallShadow で multiply）

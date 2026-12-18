@@ -11,6 +11,7 @@ import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT
 import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
+import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const canMake = () => typeof document !== 'undefined';
 const scratch = {};
@@ -34,6 +35,7 @@ const ART_MAX = 1600;
 const ART_FPS = 15;
 const ART_PROBE = [0.13, 1.71, 3.37, 5.9];
 const artCache = { map: null, T: 0, m: new Map(), probe: null };
+onGpuReset(() => { artCache.map = null; });
 export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
   if (typeof document === 'undefined') return paintTile(T, x, y, (gs) => fn(gs, time), slot);
   if (artCache.map !== map || artCache.T !== T) Object.assign(artCache, { map, T, m: new Map() });
@@ -93,7 +95,7 @@ const FURN = {
 };
 
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
-const awnCache = new Map();
+const awnCache = gpuCache(new Map());
 function awning(T) {
   let c = awnCache.get(T);
   if (c) return c;

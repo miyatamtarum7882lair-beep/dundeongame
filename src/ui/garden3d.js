@@ -10,6 +10,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
 import { drawBox } from './district3d.js';
+import { gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export const gardenRoomAt = (exp, x, y) => roomOfKindAt(exp, 'garden', x, y);
 
@@ -43,8 +44,9 @@ export function gardenPathAt(r, x, y) {
  * 細かい粒の模様（2026-12-04：軽くする）。マスの大きさの 3 倍の、繰り返しの絵（ワールドの座標にそろうので、マスの継ぎ目は出ない）。
  *   grass：芝の葉（明るい葉・暗い葉）／gravel：砂利の粒。描く ctx ごとに 1 つ（模様は ctx に結びつく）
  */
-const noiseCanvases = {};
-const noisePatterns = new WeakMap();
+let noiseCanvases = {};
+onGpuReset(() => { noiseCanvases = {}; });
+const noisePatterns = gpuWeakCache();
 function noiseCanvas(kind, T) {
   const key = `${kind}:${T}`;
   if (noiseCanvases[key]) return noiseCanvases[key];

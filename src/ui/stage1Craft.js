@@ -8,10 +8,11 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
 import { glSceneFlush } from './glScene.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const SC = 2;
 const canMake = () => typeof document !== 'undefined';
-const cache = new Map();
+const cache = gpuCache(new Map());
 function art(key, w, h, paint, sc = SC) {
   let c = cache.get(key);
   if (!c) {

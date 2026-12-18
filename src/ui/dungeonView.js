@@ -63,6 +63,7 @@ import { eastStill } from './east3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawWallGL, drawBarsPersp, drawStairwellPersp, drawStairsUpPersp, STAIRWELL_PAL, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
+import { gpuCache, gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 // 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
 const FLOOR_PAGE = 8;
 // 繁華街の、動く床（毎フレーム描く。ほかは覚えておく）
@@ -228,6 +229,8 @@ export class DungeonView {
     this.B = B;
     this.views = new Map();   // ユニットID → SpriteActor
     this.overlays = [];
+    // 2026-12-18：GPU が落ちて戻ったら、覚えた床のページ・吹き抜けの壁・地下の床の絵を作り直す（ui/gpuReset.js）
+    onGpuReset(() => { this.mfCache = null; this._atriumWallImgs = null; this._belowFloorImgs = null; gardenFogCache.ctx = null; });
   }
 
   preload(ids) {
@@ -3538,7 +3541,7 @@ function drawWarpColumn(g, q, color, m, time) {
   g.restore();
 }
 
-const chandelierCache = new WeakMap();
+const chandelierCache = gpuWeakCache();
 function chandeliersOf(map, towers = false) {
   let list = chandelierCache.get(map);
   if (list) return list;
@@ -5092,7 +5095,7 @@ function heartAt(g, x, y, r) {
 }
 
 /** 吹き抜けの欄干の絵（2026-12-08）：nT マスぶん。高さ 0 → RH+1 を、絵の下 → 上に（2 倍の細かさ）。手すり子は 7 ごと */
-const railImgs = new Map();
+const railImgs = gpuCache(new Map());
 function castleRailImg(nT, near, T, RH) {
   const key = nT + (near ? 'n' : 'f');
   if (railImgs.has(key)) return railImgs.get(key);

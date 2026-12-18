@@ -3,6 +3,7 @@ import { listWeaknesses, globalWeakMul, weakTotal } from '../battle/weakness.js'
 import { listMarks } from '../battle/defeatMarks.js';
 import { COMBO_BY_ID2 } from '../data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -438,6 +439,7 @@ export function debuffPanelWidth(B) {
 const PANEL_FPS = 15;
 const PANEL_MARGIN = 32;   // アイコンの光が、欄の外へはみ出すぶん
 const panelCache = { cv: null, sig: '', q: -1, hits: [] };
+onGpuReset(() => { panelCache.sig = ''; panelCache.q = -1; });
 export function drawDebuffPanelCached(g, persistent, B, opts = {}) {
   const { top = 24, time = 0, animate = true, active = null } = opts;
   if (typeof document === 'undefined' || typeof g.getTransform !== 'function') return drawDebuffPanel(g, persistent, B, opts);

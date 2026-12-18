@@ -21,6 +21,7 @@
 import { fxImg, drawFxBox } from './fxImages.js';
 import { drawOnoma, onomaPose } from './onoma.js';
 import { KICK_TYPES } from '../data/kickLines.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const PLANS = {
   up: { end: 0.95, hits: [{ at: 0.13, power: 1, words: ['ドスッ♡'] }] },
@@ -51,7 +52,7 @@ const KNEE_FADE = [0.5, 0.92];
 const SWING = { px: 120, py: -290, aHit: -0.39, aBack: 1.13 };
 
 /** 絵の下のほうを、だんだん透明に（画面のまん中で、脚の絵が切れないように）。ブラウザでだけ作る */
-const faded = new Map();
+const faded = gpuCache(new Map());
 function fadedImg(name, img, [f0, f1]) {
   const key = `${name}:${f0}:${f1}`;
   if (faded.has(key)) return faded.get(key);

@@ -7,9 +7,10 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { RISE, drawWallPersp, drawWallGL } from './dungeon3d.js';
 import { glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
+import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const canMake = () => typeof document !== 'undefined';
-const cache = new Map();
+const cache = gpuCache(new Map());
 function cached(key, w, h, paint) {
   let c = cache.get(key);
   if (!c) {
