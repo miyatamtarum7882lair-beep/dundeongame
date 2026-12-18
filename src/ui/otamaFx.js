@@ -5,7 +5,9 @@
 //     下のふちに、ときどき、とろっとした雫がにじんで垂れる
 //   ・歩くたびに、2 つの玉がこすれ合う（ぶつかって、はね返る：ui/kickFx.js のばねを使う）。間で、すりっ♡ と小さな光
 //   ・とけた：しゅるる……と、もとの大きさへ
-//   大きさ（swell）は main.js が、宝石・ウェブ・管の置き場所の計算に使う（ふくらむと、まわりもずれる）。画面は揺らさない・点滅しない
+//   2026-12-18：ふくらむのはオーブ（2 つの玉）だけ。濃さの管・枝管・札の置き場所は変えない（main.js は、もとの大きさで並べ、玉だけを swell 倍で描く）。
+//     ふくらんだ 2 つの玉は、内側へ寄って押し合い（ふれた側が平たくつぶれる。press）、歩くたびに上下にすれ違って、こすれる
+//   画面は揺らさない・点滅しない
 import { drawOnoma } from './onoma.js';
 const RUB_WORDS = ['すりっ♡', 'こすっ♡', 'たぷんっ♡', 'ぬちっ♡'];
 
@@ -26,7 +28,9 @@ export class OtamaFx {
     this.drips = [];     // 玉の下からにじむ雫 { which, a, t, life, s }
     this.dripT = 1;
     this.rubSide = 1;
+    this.rubT = null;    // こすれた（上下にすれ違う）経過
     this.geo = null;
+    this.touch = null;   // 押し合っている所（press が決める）
   }
 
   /** 唱えられた（重ねも） */
@@ -53,6 +57,8 @@ export class OtamaFx {
     this.sparks = [];
     this.pops = [];
     this.drips = [];
+    this.rubT = null;
+    this.touch = null;
   }
 
   /** いまの大きさ（main.js の置き場所の計算に） */
@@ -76,6 +82,7 @@ export class OtamaFx {
     const c = at ?? this.contact();
     if (!c) return;
     this.rubSide = -this.rubSide;
+    this.rubT = 0;
     for (let i = 0; i < 6; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
       const v = 40 + Math.random() * 70;
@@ -89,9 +96,40 @@ export class OtamaFx {
 
   /** 2 つの玉が、いちばん近づく所 */
   contact() {
+    if (this.touch) return { ...this.touch };
     const G = this.geo;
     if (!G) return null;
     return { x: (G.lx + G.lr + G.wx - G.wr) / 2, y: (G.ly + G.wy) / 2 + Math.min(G.lr, G.wr) * 0.25 };
+  }
+
+  /**
+   * 2026-12-18：ふくらんだ 2 つの玉の、押し合いと、こすれ。
+   *   ・少しふくらんだだけでも、内側へ寄って、ふれ合う（ふくらむほど、深く押し合う）
+   *   ・ふれた側が平たくつぶれ（外側のふちは動かさない）、そのぶん縦にむにっと張る
+   *   ・こすれた（rub）：左の玉が上へ・右の玉が下へ（次は逆）、すれ違って戻る。ふくらんでいるあいだは、ゆっくり揺れて、こすれ続ける
+   * @param {{ lx: number, ly: number, lr: number, wx: number, wy: number, wr: number }} geo  玉の真ん中と、ふくらんだ半径
+   * @returns {{ level: { dx: number, dy: number, sx: number, sy: number }, web: { dx: number, dy: number, sx: number, sy: number } }}
+   *   sx・sy は玉の真ん中を中心にした伸び縮み、dx・dy はずれ
+   */
+  press(geo) {
+    const k = Math.max(0, Math.min(1, (this.s - 1) / 0.4));
+    if (k < 0.01) { this.touch = null; return { level: { dx: 0, dy: 0, sx: 1, sy: 1 }, web: { dx: 0, dy: 0, sx: 1, sy: 1 } }; }
+    const D = geo.wx - geo.lx;
+    const ov0 = geo.lr + geo.wr - D;           // そのままでの重なり（負なら、すきま）
+    const want = 4 + 16 * k;                    // 押し合う深さ
+    const lean = Math.max(0, Math.min(16 * Math.min(1, k * 4), (want - ov0) / 2));   // 内側へ寄る
+    const ov = Math.max(0, ov0 + 2 * lean);
+    const sxL = 1 - ov / (4 * geo.lr);
+    const sxW = 1 - ov / (4 * geo.wr);
+    // こすれ：上下にすれ違う
+    const u = this.rubT == null ? 1 : Math.min(1, this.rubT / 0.55);
+    const slide = k * (5 * Math.sin(Math.PI * u) * this.rubSide * (this.rubT == null ? 0 : 1) + 1.6 * Math.sin(this.t * 1.7));
+    const level = { dx: lean - geo.lr * (1 - sxL), dy: -slide, sx: sxL, sy: 1 + 0.55 * (1 - sxL) };
+    const web = { dx: -lean + geo.wr * (1 - sxW), dy: slide, sx: sxW, sy: 1 + 0.55 * (1 - sxW) };
+    this.touch = ov > 0
+      ? { x: geo.lx + lean + geo.lr - ov / 2, y: (geo.ly + geo.wy) / 2 + Math.min(geo.lr, geo.wr) * 0.22, ov }
+      : null;
+    return { level, web };
   }
 
   /**
@@ -112,6 +150,7 @@ export class OtamaFx {
     if (Math.abs(this.s - this.target) < 0.0005 && Math.abs(this.v) < 0.001) { this.s = this.target; this.v = 0; }
     if (this.castT != null) { this.castT += dt; if (this.castT > 1.6) this.castT = null; }
     if (this.endT != null) { this.endT += dt; if (this.endT > 1.2) this.endT = null; }
+    if (this.rubT != null) { this.rubT += dt; if (this.rubT > 0.55) this.rubT = null; }
     for (const p of this.sparks) { p.t += dt; p.vy += 140 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
     this.sparks = this.sparks.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
@@ -135,17 +174,20 @@ export class OtamaFx {
 
   /**
    * @param {CanvasRenderingContext2D} g
-   * @param {{ lx: number, ly: number, lr: number, wx: number, wy: number, wr: number, labelLeft?: number, labelY?: number, turns?: number }} geo  いまの玉の位置（揺れ・ふくらみ込み）
+   * @param {{ lx: number, ly: number, lr: number, wx: number, wy: number, wr: number, lsq?: { sx: number, sy: number }, wsq?: { sx: number, sy: number }, labelLeft?: number, labelY?: number, turns?: number }} geo
+   *   いまの玉の位置（揺れ・ふくらみ・押し合い込み。lsq・wsq：押し合いのつぶれ）
    */
   draw(g, geo) {
     this.geo = geo;
     if (!this.active()) return;
     const k = Math.max(0, Math.min(1, (this.s - 1) / 0.4));   // ふくらみぐあい 0〜1
-    const circles = [{ which: 'level', x: geo.lx, y: geo.ly, r: geo.lr }, { which: 'web', x: geo.wx, y: geo.wy, r: geo.wr }];
+    const circles = [{ which: 'level', x: geo.lx, y: geo.ly, r: geo.lr, sq: geo.lsq }, { which: 'web', x: geo.wx, y: geo.wy, r: geo.wr, sq: geo.wsq }];
+    const squashAt = (c) => { if (c.sq && (c.sq.sx !== 1 || c.sq.sy !== 1)) { g.translate(c.x, c.y); g.scale(c.sq.sx, c.sq.sy); g.translate(-c.x, -c.y); } };
     // ふくらんだ玉：ぴんと張った皮のつや・下側の重みの翳り・鼓動のふち
     if (k > 0.01) {
       for (const c of circles) {
         g.save();
+        squashAt(c);
         g.beginPath();
         g.arc(c.x, c.y, c.r, 0, Math.PI * 2);
         g.clip();
@@ -173,6 +215,7 @@ export class OtamaFx {
         g.restore();
         // ふちの、桃色の熱（鼓動でわずかに広がる。明るさは変えない）
         g.save();
+        squashAt(c);
         g.strokeStyle = this.color;
         g.globalAlpha *= 0.55 * k;
         g.lineWidth = 2.5;
@@ -184,12 +227,27 @@ export class OtamaFx {
         g.restore();
       }
     }
+    // 押し合っている所：ふれた縁が、桃色に熱をもつ（こすれた直後は強く）
+    if (this.touch && k > 0.01) {
+      const T = this.touch;
+      const rub = this.rubT == null ? 0 : Math.sin(Math.PI * Math.min(1, this.rubT / 0.55));
+      const hh = Math.min(geo.lr, geo.wr) * (0.35 + 0.5 * Math.min(1, T.ov / 30));
+      g.save();
+      const gl = g.createRadialGradient(T.x, T.y - hh * 0.3, 1, T.x, T.y - hh * 0.3, hh);
+      gl.addColorStop(0, `rgba(255, 150, 205, ${(0.35 + 0.4 * rub) * k})`);
+      gl.addColorStop(1, 'rgba(255, 79, 163, 0)');
+      g.fillStyle = gl;
+      g.beginPath();
+      g.ellipse(T.x, T.y - hh * 0.3, hh * 0.45, hh, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
     // 下のふちに、にじんで垂れる雫
     for (const d of this.drips) {
       const c = circles.find((q) => q.which === d.which);
       const u = d.t / d.life;
-      const bx = c.x + Math.cos(d.a) * c.r;
-      const by = c.y + Math.sin(d.a) * c.r;
+      const bx = c.x + Math.cos(d.a) * c.r * (c.sq?.sx ?? 1);
+      const by = c.y + Math.sin(d.a) * c.r * (c.sq?.sy ?? 1);
       const fall = u < 0.45 ? 0 : (u - 0.45) * (u - 0.45) * 140;
       const swellD = Math.min(1, u / 0.45);
       g.save();

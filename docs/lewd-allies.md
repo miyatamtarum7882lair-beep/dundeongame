@@ -279,5 +279,5 @@
 
 - **ドット絵**
   - 依頼文は `docs/girls/prompts/companions/loverAlly.md`。
-  - シートの名前は `loverAlly.a_twintails`・`loverAlly.b_long`。
+  - シートの名前は `loverAlly.a`・`loverAlly.b`（2026-12-18 にドット絵を描き直して、ほかの子と同じ a・b に。前は `loverAlly.a_twintails`・`loverAlly.b_long`）。
   - 届くまでは、堕ちた魔法使いちゃんの絵を黒く染めた仮の絵が出る。

@@ -3,7 +3,7 @@
 //   上：技の種類（金的・もみほぐし・おたま肥大魔法・注射）→ 見せる子 → 出し方のボタン
 //   下：状態異常の管理（いまかかっているものの一覧と ×・一時状態を付ける・ぜんぶ外す・濃さ／我慢を戻す）
 //   ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/baseDock.js と同じ）。「▸」で畳める
-import { FX_LAB_KINDS, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES } from '../battle/fxLab.js';
+import { FX_LAB_KINDS, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall } from '../battle/fxLab.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const PINK = '#ff4fa3';
@@ -206,7 +206,9 @@ export class FxLabPanel {
     ops.append(
       this.btn('ぜんぶ外す', () => { this.playSE('uiTab'); this.say(fxLabClearAll(this.combat)); }, { small: true }),
       this.btn('濃さを 0 に', () => { this.combat.save.currentRun.expDensity = 0; this.combat.emit('expDensity', { gain: 0, total: 0, before: 0 }); this.say('濃さを 0 に戻した'); }, { small: true }),
-      this.btn('我慢を満タンに', () => { const hs = this.combat.save.currentRun.hero; hs.mp = hs.maxMp; this.say('我慢を満タンにした'); }, { small: true })
+      this.btn('我慢を満タンに', () => { const hs = this.combat.save.currentRun.hero; hs.mp = hs.maxMp; this.say('我慢を満タンにした'); }, { small: true }),
+      this.btn('堕ち度を 0 に', () => this.say(fxLabSetFall(this.combat, 0)), { small: true }),
+      this.btn('堕ち度をいっぱいに', () => this.say(fxLabSetFall(this.combat, 5)), { small: true })
     );
     P.append(ops);
   }

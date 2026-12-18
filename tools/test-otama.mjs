@@ -215,4 +215,31 @@ const casterId = Object.keys(OTAMA_CASTERS)[0];
   assert.ok(Math.abs(fx.swell() - 1) < 0.001, 'もとの大きさへ');
   assert.equal(fx.active(), false, '終われば消える');
 }
+// 2026-12-18：ふくらむのはオーブだけ。ふくらんだ 2 つは内側へ寄って押し合い（ふれた側が平たく）、こすれるたびに上下にすれ違う
+{
+  const fx = new OtamaFx({});
+  const geo = (s) => ({ lx: 66, ly: 600, lr: 49 * s, wx: 182, wy: 600, wr: 51 * s });
+  const none = fx.press(geo(1));
+  assert.deepEqual(none.level, { dx: 0, dy: 0, sx: 1, sy: 1 }, 'ふくらんでいなければ、そのまま');
+  for (let i = 0; i < 300; i++) fx.update(1 / 60, 1.13);
+  const p1 = fx.press(geo(fx.swell()));
+  const G1 = geo(fx.swell());
+  const right = G1.lx + p1.level.dx + G1.lr * p1.level.sx;
+  const left = G1.wx + p1.web.dx - G1.wr * p1.web.sx;
+  assert.ok(Math.abs(right - left) < 0.01, `1 段でも、ふれ合う（${right.toFixed(1)} と ${left.toFixed(1)}）`);
+  assert.ok(p1.level.sx < 1 && p1.web.sx < 1 && p1.level.sy > 1, 'ふれた側が平たくつぶれて、縦に張る');
+  assert.ok(Math.abs((G1.lx + p1.level.dx - G1.lr * p1.level.sx) - (G1.lx - G1.lr)) < 16.01, '外側のふちは、大きく動かない');
+  for (let i = 0; i < 300; i++) fx.update(1 / 60, 1.39);
+  const p3 = fx.press(geo(fx.swell()));
+  assert.ok(p3.level.sx < p1.level.sx, 'ふくらむほど、深く押し合う');
+  fx.rub();
+  for (let i = 0; i < 16; i++) fx.update(1 / 60, 1.39);
+  const a = fx.press(geo(fx.swell()));
+  assert.ok(Math.sign(a.level.dy) === -Math.sign(a.web.dy) && Math.abs(a.level.dy) > 2, 'こすれると、上下にすれ違う');
+  fx.rub();
+  for (let i = 0; i < 16; i++) fx.update(1 / 60, 1.39);
+  const b = fx.press(geo(fx.swell()));
+  assert.ok(Math.sign(b.level.dy) !== Math.sign(a.level.dy), '次は逆へ');
+  assert.ok(fx.contact(), 'ふれ合う所がある（こすれた光・言葉の出る所）');
+}
 console.log('otama: ok');

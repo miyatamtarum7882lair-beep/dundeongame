@@ -19,7 +19,7 @@ import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sp
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
-import { TALL_PRONE } from '../src/data/spriteStyle.js';
+import { TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -35,6 +35,7 @@ let FRAME_H = BASE_H;
 let FEET_TARGET = (FRAME_W - 1) / 2;   // 足元の中心を合わせるx座標
 let IDLE_TARGET_H = BASE_IDLE_H;
 let IDLE_MAX_W = BASE_IDLE_W;
+let SX = 1;               // 横だけ広げる倍率（src/data/spriteStyle.js の SPRITE_WIDEN・scale.json の widen。2026-12-18）
 let DOT = 1;              // 元絵の 1 ドットの画素数（2 なら、ちょうど 1/2 に最近傍で縮めてドットを崩さない）
 let BODY_FRAME_H = BASE_H;   // 体が入る高さ（耳・羽の余白を除く。2026-12-08）
 function setRes(r) {
@@ -48,7 +49,7 @@ function setRes(r) {
 }
 // 耳・角・羽の余白（2026-12-08）：体の大きさは変えずに、コマを上・横へ広げる。ゲームは足元を基準に描くので、体の大きさはほかの子とそろう
 const ROOM_MAX_H = 1.35;
-const ROOM_MAX_W = 1.6;
+const ROOM_MAX_W = 1.8;   // 2026-12-18：1.6 → 1.8（尾の口のサキュバスの、のばしたしっぽが切れていた）
 function setRoom(needW, needH) {   // needW：足元の中心から左右の遠いほうまでの幅の 2 倍
   const w = Math.min(Math.round(BASE_W * RES * ROOM_MAX_W), Math.max(FRAME_W, Math.ceil(needW / 2) * 2 + 4));
   const h = Math.min(Math.round(BASE_H * RES * ROOM_MAX_H), Math.max(FRAME_H, Math.ceil(needH) + 2));
@@ -436,7 +437,7 @@ function cropToBody(frame, scale) {
   while (first < last && counts[first] < max * BODY_COLUMN_RATIO) first += 1;
   while (last > first && counts[last] < max * BODY_COLUMN_RATIO) last -= 1;
   // 体の中心から左右それぞれ、コマの半分の幅まで（片側だけはみ出す絵にも効く）
-  const half = (FRAME_W - 2) / 2 / scale;
+  const half = (FRAME_W - 2) / 2 / (scale * SX);   // SX：横に広げる子は、広げたあとでコマに収まる幅で（2026-12-18）
   const center = (first + last) / 2;
   const x0 = Math.max(0, Math.round(center - half));
   const x1 = Math.min(frame.width, Math.round(center + half));
@@ -455,7 +456,7 @@ async function scaleFrame(source, scale, sy = 1) {
   const frame = cropToBody(source, scale);
   let size = scale;
   for (let attempt = 0; attempt < 12; attempt++) {
-    const w = Math.max(1, Math.round(frame.width * size));
+    const w = Math.max(1, Math.round(frame.width * size * SX));   // SX：縦長すぎる子を、横に広げる（2026-12-18）
     const h = Math.max(1, Math.round(frame.height * size * sy));   // sy：縦に伸びた絵を戻す（2026-12-18）
     const exact = DOT > 1 && Math.abs(size * DOT - 1) < 1e-6;   // ちょうど 1 ドット = 1 画素：最近傍でドットを崩さない
     const data = await sharp(frame.buf, { raw: { width: frame.width, height: frame.height, channels: 4 } })
@@ -513,8 +514,12 @@ async function build(id) {
   if (!fs.existsSync(dir)) {
     throw new Error(`${dir} がありません。npm run sprite -- list ${id} で作れます`);
   }
-  const styles = hairStyleDirs(id);
-  if (styles.length === 0) return buildOne(id, dir, id);
+  const all = hairStyleDirs(id);
+  if (all.length === 0) return buildOne(id, dir, id);
+  // 2026-12-18：髪型をしぼれる（npm run sprite -- build <キャラ> a,b。古い髪型のフォルダが残っていても、作り直さない）
+  const only = command === 'build' && motionArg ? motionArg.split(',') : null;
+  const styles = only ? all.filter((d) => only.includes(d)) : all;
+  if (only && styles.length === 0) throw new Error(`髪型のフォルダ ${motionArg} がありません（あるのは ${all.join('・')}）`);
   for (const style of styles) {
     console.log(`
 ■ 髪型 ${style}`);
@@ -609,6 +614,7 @@ async function buildOne(id, dir, outId) {
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
   setRes(1);
   DOT = 1;
+  SX = 1;
   if (await isPixelFinal(dir)) {
     console.log(`  ${dir}: 64×96 の絵をそのまま使います`);
     const { frames, tags, missing } = await collectFinalFrames(dir, motionIds);
@@ -656,11 +662,10 @@ async function buildOne(id, dir, outId) {
   if (idleRaw) {
     // 髪や羽が片側へ流れていても縮めないよう、足元の中心から左右の遠いほうで幅を決める
     const fx = calcFeetX(idleRaw.buf, idleRaw.width, idleRaw.height);
-    setRoom(2 * Math.max(fx + 1, idleRaw.width - fx) * baseScale, idleRaw.height * baseScale);
+    SX = Number(scaleOverrides.widen ?? SPRITE_WIDEN[id] ?? 1) || 1;
+    if (SX !== 1) console.log(`  横を ${Math.round(SX * 100)}% に広げます（縦長すぎる絵。src/data/spriteStyle.js の SPRITE_WIDEN・scale.json の widen）`);
+    var idleHalf = Math.max(fx + 1, idleRaw.width - fx) * baseScale * SX;   // 足元の中心から、左右の遠いほうまで（シートの画素）
   }
-  const room = FRAME_H > BODY_FRAME_H || FRAME_W > Math.round(BASE_W * RES);
-  console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは体を 64×96 の大きさで描く）`);
-  if (body) console.log(`  体の高さの基準：${body.by}${body.top ? `（頭の上の飾り ${Math.round(body.top * 100)}%）` : ''}${room ? '。耳・羽のぶん、コマを広げました' : ''}`);
   // 2026-12-18：縦に伸びた絵を戻す（headRatio）
   const squashCfg = scaleOverrides.squash ?? (TALL_PRONE.has(id) ? 'auto' : null);
   const autoSquash = squashCfg === 'auto' || squashCfg?.auto === true;
@@ -698,6 +703,24 @@ async function buildOne(id, dir, outId) {
     const own = baseScale * ((idleRaw.height * idleSquash) / (src.height * squashOf(mid, src)));
     return Math.min(scale * PER_FRAME_RANGE[1], Math.max(scale * PER_FRAME_RANGE[0], own));
   };
+
+  // コマの幅（2026-12-18）：idle だけでなく、全部のコマ（羽・しっぽ・腕を広げたポーズ・座りこみ）が、実際に描く大きさで収まる幅に（ROOM_MAX_W まで）。
+  //   前は idle の幅だけで決めていて、幅のあるコマがコマの端で切れていた
+  if (idleRaw) {
+    let needHalf = idleHalf;
+    for (const [mid, list] of drawn) {
+      for (const fr of list ?? []) {
+        if (!fr) continue;
+        const sc = frameScale(mid, fr, baseScale * normalizeScale(mid) * (scaleOverrides[mid] ?? 1)) * SX;
+        const f2 = calcFeetX(fr.buf, fr.width, fr.height);
+        needHalf = Math.max(needHalf, (f2 + 1) * sc, (fr.width - f2) * sc);
+      }
+    }
+    setRoom(2 * needHalf, idleRaw.height * baseScale);
+  }
+  const room = FRAME_H > BODY_FRAME_H || FRAME_W > Math.round(BASE_W * RES);
+  console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは体を 64×96 の大きさで描く）`);
+  if (body) console.log(`  体の高さの基準：${body.by}${body.top ? `（頭の上の飾り ${Math.round(body.top * 100)}%）` : ''}${room ? '。耳・羽・幅のあるポーズのぶん、コマを広げました' : ''}`);
 
   // 3. シートに並べるコマを作る
   const frames = [];

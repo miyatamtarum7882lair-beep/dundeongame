@@ -44,7 +44,7 @@ export class SyringeFx {
     if (ev.target === 'fall') {
       if (ev.end) { this.fallOn = false; return; }
       this.fallOn = true;
-      this.fallShot = { t: 0, pierced: false };
+      this.fallShot = { t: 0, pierced: false, at: ev.at ?? null };
     }
   }
 
@@ -149,7 +149,7 @@ export class SyringeFx {
    * 左上（画面の座標）：堕ち度のハートの列
    * @param {{ hearts: { x: number, y: number }[], at: number }} o  at：針を刺すハート（いまの段）
    */
-  drawFall(g, { hearts, at = 0 }) {
+  drawFall(g, { hearts, at = 0, scale = 1 }) {
     if (!hearts?.length || !this.activeFall()) return;
     const k = this.fallK;
     g.save();
@@ -159,7 +159,7 @@ export class SyringeFx {
         const beat = 1 + 0.1 * Math.max(0, Math.sin(this.t * 2.4 - i * 0.6));
         g.save();
         g.translate(h.x, h.y);
-        g.scale(beat, beat);
+        g.scale(beat * scale, beat * scale);
         g.globalAlpha = 0.45 * k;
         g.fillStyle = VIOLET;
         heart(g, 0, 0, 13);

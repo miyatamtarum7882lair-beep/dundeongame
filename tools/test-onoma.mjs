@@ -28,15 +28,18 @@ for (let i = 0; i < 200; i++) L.update(1 / 30);
 L.draw(g);
 assert.equal(L.items.length, 0, 'やがて消える');
 
-// もみほぐしの手つき：ぎゅーっは横からはさまれて縦へ・もみもみは上から押されて横へ
-for (const [style, wide] of [['squeeze', false], ['rub', true]]) {
+// もみほぐしの手つき（2026-12-18：大きな手ににぎりこまれる）：どちらも横が締まって縦へ。ぎゅーっのほうが強い
+const minByStyle = {};
+for (const [style, wide] of [['squeeze', false], ['rub', false]]) {
   const fx = new KneadFx();
   fx.start({ stacks: 2, style });
   let minSx = 9, maxSx = 0;
   const circles = [{ which: 'level', x: 60, y: 600, r: 42, angles: [-2.2, -0.9] }, { which: 'web', x: 180, y: 600, r: 48, angles: [-2.2, -0.9] }];
   for (let i = 0; i < 240; i++) { fx.update(1 / 60, true); fx.draw(g, { circles, label: { x: 100, y: 400, turns: 3 } }); const q = fx.squash('level'); minSx = Math.min(minSx, q.sx); maxSx = Math.max(maxSx, q.sx); }
+  minByStyle[style] = minSx;
   if (wide) assert.ok(maxSx > 1.02, `${style}：横へむにゅっ`);
-  else assert.ok(minSx < 0.93, `${style}：両側からはさまれる（${minSx.toFixed(3)}）`);
+  else assert.ok(minSx < 0.95, `${style}：にぎりこまれる（${minSx.toFixed(3)}）`);
   assert.ok(fx.words.length + fx.hearts.length > 0 || fx.marks.length > 0, `${style}：言葉・ハート・指のあと`);
 }
+assert.ok(minByStyle.squeeze < minByStyle.rub, 'ぎゅーっは、もみもみより強くにぎる');
 console.log('onoma: ok');

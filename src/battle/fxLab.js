@@ -11,6 +11,7 @@ import { STATUSES } from '../data/conditioning.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ownedHeroNodes } from './combatSpill.js';
 import { autoBuyHeroWeb } from './heroWeb.js';
+import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 
 const DOSE = 'nurseImp.dose';
 const has = (id) => Boolean(ENEMIES_BY_ID[id]);
@@ -139,9 +140,12 @@ export function fxLabRun(combat, girl, actionId, lab = {}) {
     case 'doseWeb':
       combat.doseAdd(girl, 1);
       return `おくすり ${combat.eastDose()}`;
-    case 'doseFall':
+    case 'doseFall': {   // 2026-12-18：堕ち度が上がる。いっぱいなら、ハートが肥大する
+      const before = fallLevelOf(combat.p);
       combat.fallBoostStart(girl);
-      return '堕ちるおくすり';
+      const now = fallLevelOf(combat.p);
+      return now > before ? `堕ち度 ${before} → ${now}` : `堕ち度はいっぱい……ハートが肥大 ×${combat.fallSwell?.() ?? 0}`;
+    }
     case 'doseSpent':
       if (!combat.eastDose()) return 'おくすりが入っていない';
       combat.doseSpent();
@@ -149,6 +153,7 @@ export function fxLabRun(combat, girl, actionId, lab = {}) {
     case 'doseClear':
       combat.setMeter(DOSE, 0);
       run.nurseFallUntil = null;
+      run.nurseFallSwell = 0;
       combat.emit('syringe', { clear: true });
       return '注射を消した';
     default:
@@ -166,7 +171,7 @@ export function fxLabStates(combat) {
   if (combat.otamaOn?.()) rows.push({ id: 'fx:otama', group: '技', label: `おたま肥大 ×${run.otama.stacks}`, detail: `${run.otama.turns}ターン`, color: run.otama.color });
   const dose = combat.eastDose?.() ?? 0;
   if (dose > 0) rows.push({ id: 'fx:dose', group: '技', label: `ウェブのおくすり ${dose}`, detail: `次の絶頂でノード +${dose}`, color: '#e060d0' });
-  if (combat.fallBoostOn?.()) rows.push({ id: 'fx:fall', group: '技', label: '堕ちるおくすり', detail: `${run.nurseFallUntil - turn + 1}ターン`, color: '#c2006b' });
+  if (combat.fallBoostOn?.()) rows.push({ id: 'fx:fall', group: '技', label: '堕ちるおくすり', detail: `${run.nurseFallUntil - turn + 1}ターン${run.nurseFallSwell ? `・肥大 ×${run.nurseFallSwell}` : ''}`, color: '#c2006b' });
   for (const u of combat.kickReadyUnits?.() ?? []) rows.push({ id: `fx:kick:${u.id}`, group: '技', label: `金的の構え（${u.name}）`, detail: KICK_TYPES[u.kickType]?.name ?? '', color: '#ff6fb5' });
   for (const r of combat.conditions?.entries?.() ?? []) {
     const group = r.id.startsWith('girl:') ? '女の子' : r.id.startsWith('cond:') ? '蓄積' : '状態';
@@ -181,7 +186,7 @@ export function fxLabRemove(combat, id) {
   if (id === 'fx:knead') return fxLabRun(combat, {}, 'kneadEnd');
   if (id === 'fx:otama') { combat.otamaClear(); return 'おたま肥大をといた'; }
   if (id === 'fx:dose') { combat.doseSpent(); return 'おくすりを消した'; }
-  if (id === 'fx:fall') { run.nurseFallUntil = null; combat.emit('syringe', { target: 'fall', end: true }); return '堕ちるおくすりを消した'; }
+  if (id === 'fx:fall') { run.nurseFallUntil = null; run.nurseFallSwell = 0; combat.emit('syringe', { target: 'fall', end: true }); return '堕ちるおくすりを消した'; }
   if (id.startsWith('fx:kick:')) {
     const u = combat.exp.units.find((x) => String(x.id) === id.slice(8));
     if (u) combat.kickCancel(u);
@@ -219,3 +224,11 @@ export function fxLabClearAll(combat) {
 
 /** 一時状態の一覧（付けるときの選択肢） */
 export const FX_LAB_STATUSES = Object.entries(STATUSES).map(([id, d]) => ({ id, name: d.name, color: d.color }));
+
+/** 堕ち度を決める（0〜CORRUPTION.max。技の回想：注射で満ちる・肥大するのを見るため。2026-12-18） */
+export function fxLabSetFall(combat, level) {
+  const now = fallLevelOf(combat.p);
+  shiftCorruption(combat.p, Math.max(0, Math.min(CORRUPTION.max, level)) - now);
+  combat.emit('persist');
+  return `堕ち度を ${fallLevelOf(combat.p)} に`;
+}

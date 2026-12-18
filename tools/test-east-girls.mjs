@@ -6,6 +6,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
+import { CORRUPTION, fallLevelOf, shiftCorruption } from '../src/data/corruption.js';
 import { EAST_IDS, EAST_GIRL_CFG as EAST_CFG_RAW } from '../src/data/eastGirls.js';
 const EAST_GIRL_CFG = Object.fromEntries(Object.entries(EAST_CFG_RAW).map(([k, v]) => [k, v.kit]));
 import { EAST_KITS } from '../src/battle/girls/east/index.js';
@@ -149,6 +150,29 @@ assert.ok(KNEAD_LINES.gal?.length && KNEAD_LINES.foot?.length);
   turn(t, EAST_GIRL_CFG.nurseImp.fallTurns + 1);
   t.c.eastTurn();
   assert.equal(t.c.fallBoostMul(), 1, 'ターンで切れる');
+}
+// 2026-12-18：堕ちるおくすりで、堕ち度そのものが上がる。いっぱいなら、ハートが肥大する（効き目も上がる・切れたらしぼむ）
+{
+  const t = setup();
+  const e = girl(t, 'nurseImp', 1, 0);
+  shiftCorruption(t.c.p, -CORRUPTION.max);
+  const ev = [];
+  t.c.on('syringe', (x) => ev.push(x));
+  t.c.fallBoostStart(e);
+  assert.equal(fallLevelOf(t.c.p), 1, '注射で、堕ち度が 1 段上がる');
+  assert.equal(ev.at(-1).up, 1);
+  assert.equal(ev.at(-1).at, 0, '満ちていくハートに刺す');
+  shiftCorruption(t.c.p, CORRUPTION.max);
+  const mul0 = t.c.fallBoostMul();
+  for (let i = 0; i < 5; i++) t.c.fallBoostStart(e);
+  assert.equal(fallLevelOf(t.c.p), CORRUPTION.max, 'いっぱいより上には行かない');
+  assert.equal(t.c.fallSwell(), EAST_GIRL_CFG.nurseImp.fallSwellMax, 'いっぱいなら、ハートが肥大する（上限まで）');
+  assert.ok(ev.at(-1).swell === t.c.fallSwell() && ev.some((x) => x.swelled));
+  assert.ok(t.c.fallBoostMul() > mul0, '肥大したぶん、効き目が上がる');
+  turn(t, EAST_GIRL_CFG.nurseImp.fallTurns + 1);
+  t.c.eastTurn();
+  assert.equal(t.c.fallSwell(), 0, 'おくすりが切れたら、しぼむ');
+  assert.equal(t.run.nurseFallSwell, 0);
 }
 
 // ---- 指わっか：離れた所から、重なるほど濃い ----

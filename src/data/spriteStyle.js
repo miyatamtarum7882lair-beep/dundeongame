@@ -144,6 +144,11 @@ export function fixOutfit(text) {
 export const NARROW_SHOULDERS = new Set(['pirate', 'hipOnee', 'nigiIdol', 'skirtMaid', 'bustFox', 'monk', 'fallenMonk']);
 export const SHOULDER_FIX = '- 肩（この子はとくに注意）: 肩幅を、ほかの子よりはっきりせまく、なで肩に。肩から腕へ、なだらかに下がる線にする。襟・袖・肩まわりは小さく、体にぴったり。肩の線が胸の幅より外へ出ないようにする。';
 
+// ---- 絵ぜんたいが縦長すぎる子（2026-12-18）：ドット絵を組むとき（tools/build-sprite.mjs）、横だけをこの倍率に広げる。高さ（体の大きさの基準）は変えない ----
+//   尾の口のサキュバス・薔薇園の花嫁（召喚の子）：ほかの子より細長く描かれていた（腰の高さで、体の高さ÷幅が 2.79。ほかの子の真ん中は 2.16）
+//   work/<キャラ>/<髪型>/scale.json に "widen": 1.1 と書けば、その髪型だけ変えられる
+export const SPRITE_WIDEN = { tailMaw: 1.15, roseBride: 1.15 };
+
 // ---- 顔や体が縦長に描かれやすい子（2026-12-18）：もっと強く言う。絵を見て、縦に伸びる子の ID をここに足して作り直す ----
 export const TALL_PRONE = new Set(['nekoMaid']);
 export const TALL_FIX = [

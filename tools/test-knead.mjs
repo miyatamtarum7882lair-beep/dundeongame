@@ -110,7 +110,7 @@ for (const [id, kind] of Object.entries(KNEADERS)) {
   assert.equal(t.c.kneadOn(), false, '階をまたがない');
 }
 
-// 見た目：押しきると、管へ雫を送る・つぶれは小さい
+// 見た目：押しきると、管へ雫を送る・つぶれは小さい（2026-12-18：大きな手ににぎりこまれて、横が締まり、縦にむにゅっ）
 {
   const sent = [];
   const fx = new KneadFx({ onPress: (w) => sent.push(w) });
@@ -120,11 +120,33 @@ for (const [id, kind] of Object.entries(KNEADERS)) {
     fx.update(1 / 30, true);
     fx.draw(g, { circles: [{ which: 'level', x: 66, y: 600, r: 46, angles: [-2.55, -1.5] }, { which: 'web', x: 180, y: 600, r: 48, angles: [Math.PI + 1.5, Math.PI + 2.55] }], label: { x: 120, y: 380, turns: 3 } });
     const s = fx.squash('level');
-    assert.ok(s.sx >= 1 && s.sx < 1.08 && s.sy <= 1 && s.sy > 0.9, 'つぶれは小さい');
+    assert.ok(s.sx <= 1 && s.sx > 0.88 && s.sy >= 1 && s.sy < 1.1, 'つぶれは小さい');
+    fx.drawBack(g, { which: 'level', x: 66, y: 600, r: 46 });   // にぎる手の後ろ（絵が無くても、こわれない）
   }
   assert.ok(sent.includes('level') && sent.includes('web'), '宝石とウェブの両方から、管へ送る');
   for (let i = 0; i < 60; i++) fx.update(1 / 30, false);
   assert.equal(fx.active(), false, '切れたら消える');
   assert.deepEqual(fx.squash('web'), { sx: 1, sy: 1 });
+}
+// 2026-12-18：手は、オーブ 1 つに 1 つ（卵を持つくらいの大きさ）。ぎゅーっは、もみもみより強くにぎる
+{
+  const fx = new KneadFx({});
+  const g = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : (k in t ? t[k] : () => {})), set: (t, k, v) => { t[k] = v; return true; } });
+  const hands = [];
+  const orig = fx.drawGrip.bind(fx);
+  fx.drawGrip = (gg, c, p, layer) => { hands.push({ which: c.which, layer }); return orig(gg, c, p, layer); };
+  fx.start({ stacks: 1, style: 'rub' });
+  let rub = 1;
+  for (let i = 0; i < 90; i++) {
+    fx.update(1 / 30, true);
+    hands.length = 0;
+    fx.draw(g, { circles: [{ which: 'level', x: 66, y: 600, r: 46, angles: [-2.55, -1.5] }, { which: 'web', x: 180, y: 600, r: 48, angles: [Math.PI + 1.5, Math.PI + 2.55] }] });
+    assert.deepEqual(hands.map((h) => h.which).sort(), ['level', 'web'], 'オーブ 1 つに、手が 1 つ');
+    rub = Math.min(rub, fx.squash('level').sx);
+  }
+  fx.start({ stacks: 1, style: 'squeeze' });
+  let sq = 1;
+  for (let i = 0; i < 90; i++) { fx.update(1 / 30, true); fx.draw(g, { circles: [{ which: 'level', x: 66, y: 600, r: 46, angles: [] }, { which: 'web', x: 180, y: 600, r: 48, angles: [] }] }); sq = Math.min(sq, fx.squash('level').sx); }
+  assert.ok(sq < rub, 'ぎゅーっは、もみもみより強くにぎる');
 }
 console.log('knead: ok');

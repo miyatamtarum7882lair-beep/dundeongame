@@ -191,8 +191,10 @@ for (const [id, r] of Object.entries(PORTRAIT_REDESIGN)) {
 
 // 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
 //   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）
-// エロ味方のシートは、髪型の名前つき（maidAlly.a_long など。2026-12-11：前は maidAlly.a を探して見つからず、堕ちた仲間の仮の絵が出ていた）
-const SHEET_STYLE = { maidAlly: { a: 'a_long', b: 'b_braids' }, gyaruAlly: { a: 'a_twintails', b: 'b_sidetail' }, chinaAlly: { a: 'a_buns_tails', b: 'b_straight' }, loverAlly: { a: 'a_twintails', b: 'b_long' } };
+// エロ味方のシートは、髪型の名前つき（maidAlly.a_long など）だったが、2026-12-18 にドット絵を描き直して、ほかの子と同じ a・b に（maidAlly.a・maidAlly.b）。
+//   前の名前で保存された髪型（a_long など）は、a・b に読みかえる（LEGACY_STYLE）
+const SHEET_STYLE = {};
+const LEGACY_STYLE = { a_long: 'a', b_braids: 'b', a_twintails: 'a', b_sidetail: 'b', a_buns_tails: 'a', b_straight: 'b', b_long: 'b' };
 const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly'].map((id) => [id, ['a', 'b'].map((k) => ({ id: SHEET_STYLE[id]?.[k] ?? k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
 export const LOOK_ALIAS = { fallenPriest: 'priest', fallenMage: 'mage', fallenMonk: 'monk' };
 //   敵の子は、一枚絵（src/data/portraitRefs.js）の髪の色を初期の色にする
@@ -232,8 +234,9 @@ export function sheetIdFor(girlId, styleId = null) {
 /** プレイヤーが選んだ見た目 { style, hairColor }（hairColor が null なら元の色） */
 export function getGirlLook(persistent, girlId) {
   const lookId = LOOK_ALIAS[girlId] ?? girlId;   // 堕ちた仲間は、元の仲間の見た目
-  const saved = persistent?.girlLooks?.[lookId] ?? {};
+  const saved0 = persistent?.girlLooks?.[lookId] ?? {};
   const styles = hairStylesFor(girlId);
+  const saved = !styles.some((s) => s.id === saved0.style) && LEGACY_STYLE[saved0.style] ? { ...saved0, style: LEGACY_STYLE[saved0.style] } : saved0;   // 前の名前の髪型（2026-12-18）
   const style = styles.some((s) => s.id === saved.style) ? saved.style : (GIRL_LOOKS[girlId]?.defaultStyle ?? styles[0]?.id ?? null);
   const hairColor = typeof saved.hairColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.hairColor) ? saved.hairColor.toLowerCase() : (DEFAULT_HAIR[lookId] ?? null);
   return { style, hairColor };

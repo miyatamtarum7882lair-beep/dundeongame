@@ -1065,7 +1065,7 @@ const otamaFx = new OtamaFx({ font: B.ui.fontFamily });
 combat.on('otama', ({ color, stacks }) => otamaFx.cast({ color, stacks }));
 combat.on('otamaEnd', ({ quiet } = {}) => { if (quiet) otamaFx.clear(); else otamaFx.end(); });
 combat.on('otamaRub', ({ stacks = 1 }) => {
-  kickFx.nudge(Math.min(1.6, 0.7 + 0.3 * stacks));
+  kickFx.nudge(Math.min(0.6, 0.2 + 0.12 * stacks));   // 2026-12-18：はね返りは小さく（押し合ったまま、上下にすれ違ってこすれる。otamaFx.press）
   otamaFx.rub();
   levelHud.onFeed(1);
   heroWebHud.onFeed(1);
@@ -1080,9 +1080,14 @@ combat.on('sealTag', (ev) => sealTagFx.event(ev));
 const ringStrokeFx = new RingStrokeFx({ font: B.ui.fontFamily, onBeat: () => { levelHud.onFeed(1); heroWebHud.onFeed(1); } });
 combat.on('ringStroke', (ev) => ringStrokeFx.event(ev));
 const syringeFx = new SyringeFx({ font: B.ui.fontFamily, onPierce: () => heroWebHud.onFeed(1) });
-combat.on('syringe', (ev) => syringeFx.event(ev));
+combat.on('syringe', (ev) => {
+  syringeFx.event(ev);
+  if (ev.target === 'fall' && !ev.end) { crest.inject({ from: ev.from ?? 0, up: ev.up ?? 0 }); crest.setSwell(ev.swell ?? 0, Boolean(ev.swelled)); }   // 堕ち度のハートが満ちる・肥大する（2026-12-18）
+  if ((ev.target === 'fall' && ev.end) || ev.clear) crest.setSwell(0);
+});
 const tipScratchFx = new TipScratchFx({ font: B.ui.fontFamily });
 combat.on('tipScratch', (ev) => tipScratchFx.start(ev));
+let kneadBackAt = null;   // もみほぐしの、にぎる手の後ろ側を描く所（オーブの前に描く。2026-12-18）
 let hudShrinkK = 1;   // 小さくされているあいだ、レベルの宝石とウェブの玉も縮む（2026-12-15。チャイナメイド）
 combat.on('statSqueeze', (ev) => {
   // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
@@ -2846,7 +2851,7 @@ function render() {
     const wr = P.r * F.k + 24;
     const under = girls.some((o) => Math.hypot(o.x - wx, o.y - (o.h ?? 60) * 0.5 - wy) < wr);
     heroWebHud.setFade(under ? 0.28 : 1, clock.realDtSec);
-    aim.dimPass(gHires, (g) => withHudScale(g, F.k, 16, F.oy, () => heroWebHud.draw(g, clock.time)));
+    aim.dimPass(gHires, (g) => withHudScale(g, F.k, 16, F.oy, () => { if (kneadBackAt && kneadFx.active()) kneadFx.drawBack(g, kneadBackAt.web); heroWebHud.draw(g, clock.time); }));   // にぎる手の、手のひら・手首は窓の後ろ
   }
   aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), null /* 胸・尻の大きさの札は出さない（2026-12-13） */,(u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
   aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
@@ -2942,9 +2947,13 @@ function render() {
   otamaFx.update(clock.realDtSec, inRun ? (combat.otamaSwell?.() ?? 1) : 1);
   hudShrinkK += ((inRun && combat.shrunk?.() ? 0.72 : 1) - hudShrinkK) * Math.min(1, clock.realDtSec * 4);   // 小さくされると、宝石とウェブの玉も縮む（管と並びは、そのまま。2026-12-15）
   kneadFx.small = hudShrinkK < 0.9;
-  const SW = otamaFx.swell() * hudShrinkK;
+  // 2026-12-18：おたま肥大でふくらむのは、オーブ（2 つの玉）だけ。並び（管・枝管・札）は、もとの大きさで決める
+  const SW = hudShrinkK;
+  const SWL = otamaFx.swell();
   const LV = { r: 42 * SW, cx: 24 + 42 * SW };   // レベルの宝石（目盛りの輪の外まで、およそ r + 8）
   const WEB_R = LV.r + 6 * SW;     // ウェブの窓：宝石の輪の外と同じ大きさ
+  const lvR = LV.r * SWL;          // 見えているオーブの半径（ふくらみ込み）
+  const webR = WEB_R * SWL;
   const vol = inRun ? densityGauge.volume() : 1;
   const tsc = tubeScale(vol);
   const tubeH = 170 * tsc.h;
@@ -2972,17 +2981,22 @@ function render() {
   const labelLeft = TX + tubeW / 2 + 8;
   const labelYs = {};
   { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
-  kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: LV.r, wr: WEB_R, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
+  kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: lvR, wr: webR, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
   const kLv = kickFx.offset('level');
   const kWeb = kickFx.offset('web');
   const LVX = LV.cx + kLv.dx;
   const LVY = gemY + kLv.dy;
   levelHud.place(LVX, LVY, LV.r, false, MOUTH_A);
+  // おたま肥大：ふくらんだ 2 つの玉が押し合い、こすれる（ui/otamaFx.js の press）。lvAt・webAt は、見えている玉の真ん中と半径
+  const prs = otamaFx.press({ lx: LVX, ly: LVY, lr: lvR + 7 * SW * SWL, wx: WX + kWeb.dx, wy: gemY + kWeb.dy, wr: webR + 3 * SW * SWL });   // 半径は、外の輪まで
+  const lvAt = { x: LVX + prs.level.dx, y: LVY + prs.level.dy, r: lvR };
+  const webAt = { x: WX + kWeb.dx + prs.web.dx, y: gemY + kWeb.dy + prs.web.dy, r: webR };
+  kneadBackAt = { level: { which: 'level', x: lvAt.x, y: lvAt.y, r: lvR + 4 * SWL }, web: { which: 'web', ...webAt } };
   const toScr = (x, y) => ({ x: 16 + (x - 16) * hudK, y: OY + (y - OY) * hudK });
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
   gaugeMouth = toScr(TX, gaugeY + 1);
   { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-17：管が大きくなっても、横へずらさない。まっすぐ噴き上げる）
-  hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
+  hudClusterRight = toScr(Math.max(WX + WEB_R, webAt.x + webR) + 4, 0).x;   // ログは、この右から（2026-12-15）
   { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
   densityFeed.update(clock.realDtSec);
   // 2026-12-15：勇者のスキルウェブを、レベルの宝石の右に。ウェブから濃さの管へ、管がのびる（ui/heroWebHud.js）
@@ -2993,40 +3007,40 @@ function render() {
     onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     tentacleFx.update(inRun ? clock.realDtSec : 0);
-    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const th = otamaFx.throb(); heroWebHud.squash = { sx: q.sx * tq.sx * kWeb.sx * th, sy: q.sy * tq.sy * kWeb.sy * th }; }
+    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx, dy: prs.web.dy }; }
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
   }
   const drawDensityAndLevel = () => {
     withHudScale(gHires, hudK, 16, OY, () => {
+      {   // オーブの伸び縮み（もみほぐし・おたま肥大のふくらみと押し合い・触手・金的）。EXP の札は動かさない（2026-12-18）
+        const sq0 = kneadFx.squash('level');
+        const th = otamaFx.throb() * SWL;
+        const tq = tentacleFx.squash('level');
+        levelHud.squash = { sx: sq0.sx * tq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx, dy: prs.level.dy };
+      }
       densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join } });
-      const sq0 = kneadFx.squash('level');   // もみほぐされて、むにゅっとつぶれる
-      const th = otamaFx.throb();   // ふくらんだ玉の、鼓動
-      const tq = tentacleFx.squash('level');   // 触手に吸われて、上へ引っぱられる（2026-12-17）
-      const sq = { sx: sq0.sx * tq.sx * kLv.sx * th, sy: sq0.sy * tq.sy * kLv.sy * th };   // 蹴り上げられて、つぶれる
-      gHires.save();
-      if (sq.sx !== 1 || sq.sy !== 1) { gHires.translate(LVX, LVY); gHires.scale(sq.sx, sq.sy); gHires.translate(-LVX, -LVY); }
+      if (kneadFx.active()) kneadFx.drawBack(gHires, kneadBackAt.level);   // にぎる手の、手のひら・手首は宝石の後ろ（2026-12-18）
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
-      gHires.restore();
       if (kneadFx.active() || kneadFx.hasMarks()) kneadFx.draw(gHires, {
         circles: [
-          { which: 'level', x: LVX, y: LVY, r: LV.r + 4, angles: [-2.2, -1.32] },
-          { which: 'web', x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
+          { which: 'level', x: lvAt.x, y: lvAt.y, r: lvR + 4 * SWL, angles: [-2.2, -1.32] },
+          { which: 'web', x: webAt.x, y: webAt.y, r: webR, angles: [Math.PI + 1.32, Math.PI + 2.2] }   // 鏡写し
         ],
         label: combat.knead ? { left: labelLeft, y: labelYs.knead, turns: combat.knead.turns } : null   // 管の上の右（相手のウェブの名札と重ねない）
       });
-      if (inRun) otamaFx.draw(gHires, { lx: LVX, ly: LVY, lr: LV.r, wx: WX + kWeb.dx, wy: gemY + kWeb.dy, wr: WEB_R, labelLeft, labelY: labelYs.otama, turns: save.currentRun?.otama?.turns ?? 0 });   // おたま肥大：張りつめた玉・雫・魔法陣（2026-12-15）
-      if (inRun && tentacleFx.active()) tentacleFx.draw(gHires, { level: { x: LVX, y: LVY, r: LV.r }, web: { x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R }, labelLeft, labelY: labelYs.tentacle, turns: combat.tentacleView?.()?.left, font: B.ui.fontFamily });   // 触手（2026-12-17）
+      if (inRun) otamaFx.draw(gHires, { lx: lvAt.x, ly: lvAt.y, lr: lvR, wx: webAt.x, wy: webAt.y, wr: webR, lsq: prs.level, wsq: prs.web, labelLeft, labelY: labelYs.otama, turns: save.currentRun?.otama?.turns ?? 0 });   // おたま肥大：張りつめた玉・雫・魔法陣（2026-12-15）
+      if (inRun && tentacleFx.active()) tentacleFx.draw(gHires, { level: lvAt, web: webAt, labelLeft, labelY: labelYs.tentacle, turns: combat.tentacleView?.()?.left, font: B.ui.fontFamily });   // 触手（2026-12-17）
       if (!exploration.base) kickFx.draw(gHires);   // 金的：脚・当たった輪・こぼれる雫（2026-12-15）
       if (!exploration.base) {   // 堕ち度：濃さの管の左に、縦一列（下が 1 段目。2026-12-17）。拠点ではいつも 0（出さない）
         const col = { x: Math.max(27, TX - tubeW / 2 - 18), bottom: join.y - 24 };
         crest.draw(gHires, B.ui.fontFamily, col);
-        if (syringeFx.activeFall()) syringeFx.drawFall(gHires, { hearts: crest.hearts(col), at: Math.min(4, fallLevelOf(save.persistent)) });   // 堕ちるおくすり：ハートに注射（2026-12-15）
+        if (syringeFx.activeFall()) syringeFx.drawFall(gHires, { hearts: crest.hearts(col), at: syringeFx.fallShot?.at ?? Math.min(4, fallLevelOf(save.persistent)), scale: crest.swellScale() });   // 堕ちるおくすり：ハートに注射（2026-12-15）
       }
       if (inRun) {   // 東洋の町の子（2026-12-15）：管・ウェブの玉に、直接
         const tube = densityGauge.tube;
         syringeFx.setDose(combat.eastDose?.() ?? 0);
-        syringeFx.drawHud(gHires, { web: { x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R }, labelLeft, labelY: labelYs.dose });
+        syringeFx.drawHud(gHires, { web: webAt, labelLeft, labelY: labelYs.dose });
         ringStrokeFx.draw(gHires, { tube, labelLeft, labelY: labelYs.ring });
         tipScratchFx.draw(gHires, { tube });
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;

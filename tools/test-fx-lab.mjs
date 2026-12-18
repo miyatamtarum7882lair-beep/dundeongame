@@ -8,7 +8,8 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { BASE_PROPS, FIXTURE_PROPS } from '../src/dungeon/baseMap.js';
 import { ownedHeroNodes } from '../src/battle/combatSpill.js';
-import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES } from '../src/battle/fxLab.js';
+import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall } from '../src/battle/fxLab.js';
+import { CORRUPTION, fallLevelOf } from '../src/data/corruption.js';
 import { KICKERS, KICK_TYPES } from '../src/data/kickLines.js';
 import { KNEADERS } from '../src/data/kneadLines.js';
 import { OTAMA_CASTERS } from '../src/data/otamaLines.js';
@@ -163,8 +164,14 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
   for (let i = 0; i < 4; i++) fxLabRun(t.c, g, 'doseWeb');
   assert.equal(t.c.eastDose(), 3, '3 本まで');
   assert.equal(sy.filter((e) => e.target === 'web').length, 4);
+  fxLabSetFall(t.c, 0);
   fxLabRun(t.c, g, 'doseFall');
   assert.ok(t.c.fallBoostOn());
+  assert.equal(fallLevelOf(t.c.p), 1, '堕ちるおくすりで、堕ち度が上がる（2026-12-18）');
+  fxLabSetFall(t.c, CORRUPTION.max);
+  fxLabRun(t.c, g, 'doseFall');
+  assert.equal(t.c.fallSwell(), 1, 'いっぱいなら、ハートが肥大する');
+  assert.ok(fxLabStates(t.c).find((r) => r.id === 'fx:fall').detail.includes('肥大'), '一覧に、肥大が出る');
   const rows = fxLabStates(t.c).map((r) => r.id);
   assert.ok(rows.includes('fx:dose') && rows.includes('fx:fall'), 'おくすりが、状態の一覧に出る');
   fxLabRun(t.c, g, 'doseSpent');
@@ -172,6 +179,7 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
   fxLabRun(t.c, g, 'doseWeb');
   fxLabRun(t.c, g, 'doseClear');
   assert.ok(!t.c.eastDose() && !t.c.fallBoostOn() && sy.at(-1).clear, '消せる');
+  assert.equal(t.c.save.currentRun.nurseFallSwell, 0, '肥大も消える');
 }
 
 // 状態異常の管理：付ける（猶予があっても）・ターン数・外す・ぜんぶ外す

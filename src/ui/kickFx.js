@@ -6,6 +6,8 @@
 //   ・宝石から、経験値の雫がぽろぽろこぼれ落ちる（ウェブのノードがこぼれる絵は、ui/heroWebHud.js の spill）
 //   ・空振り：脚は途中まで上がって、引っこむ（「すかっ」）
 //   画像（public/assets/fx/kick_leg.png：つま先を左上へ向けた脚。足の甲の上が、画像の上のふち）があれば、それで描く。無ければコードの脚
+//   2026-12-18：コードの脚を描き直し（細い足首・ふくらはぎのまるみ・透ける黒のストッキングと後ろの縫い目・つやのあるローズピンクのパンプスと細いヒール・
+//     足首のストラップのハート・太もものレース）。膝も、画像（kick_knee.png）があれば、それで描く。依頼文は docs/fx/knead-and-extra-prompts.md の 3
 //   画面は揺らさない（揺れるのは、宝石とウェブだけ）。点滅はしない
 //   2026-12-16：4 種類（battle/combatKick.js の type）。PLANS に、当たる時刻・強さ・言葉
 //     up   蹴り上げ：下から甲で（いままで）
@@ -34,6 +36,7 @@ const easeIn = (u) => u * u * u;
 const easeOut = (u) => 1 - (1 - u) * (1 - u);
 
 fxImg('kick_leg');   // 先に読みこむ
+fxImg('kick_knee');
 
 export class KickFx {
   /** @param {{ font?: string }} o */
@@ -279,7 +282,7 @@ export class KickFx {
       g.globalAlpha *= this.ready;
       g.translate(x, y);
       g.rotate(ang);
-      if (type === 'knee') this.drawKnee(g); else this.drawLeg(g);
+      if (type === 'knee') this.drawKnee(g); else this.drawLeg(g, heel ? 'heel' : type === 'toe' ? 'toe' : 'point');
       g.restore();
     }
     // 当たった所の輪
@@ -357,122 +360,324 @@ export class KickFx {
     }
   }
 
-  /** 膝（2026-12-16）：原点がひざ頭（当たる所）。太ももは右下へのびる。黒いストッキングの透けと、ひざ頭のつや */
+  /** 膝（2026-12-16。2026-12-18 描き直し）：原点がひざ頭（当たる所）。曲げた脚の「へ」の字：太ももは右下へ、すねは左下へ（太ももの後ろ）。
+   *   画像（public/assets/fx/kick_knee.png：ひざ頭が画像の上のふち、太ももは右下・すねは左下）があれば、それで描く */
   drawKnee(g) {
-    const col = this.color;
-    const leg = g.createLinearGradient(-20, 0, 40, 0);
-    leg.addColorStop(0, '#4a2040');
-    leg.addColorStop(0.35, '#a86a84');
-    leg.addColorStop(0.55, '#ecbcc8');
-    leg.addColorStop(0.85, '#8a4a68');
-    leg.addColorStop(1, '#3e1a36');
+    const im = fxImg('kick_knee');
+    if (im) {
+      drawFxBox(g, im, 0, -4, 270, 0.5, 0);
+      return;
+    }
+    // すね（奥。太ももの後ろから、左下へ）
+    const shin = pathRec();
+    shin.moveTo(-16, -4);
+    shin.bezierCurveTo(-34, 50, -40, 90, -50, 140);   // ふくらはぎのまるみ
+    shin.bezierCurveTo(-56, 180, -60, 210, -62, 240);
+    shin.lineTo(-44, 244);
+    shin.bezierCurveTo(-38, 180, -14, 90, 4, 14);
+    shin.closePath();
     g.save();
-    g.shadowColor = col;
-    g.shadowBlur = 10;
-    g.fillStyle = leg;
-    g.beginPath();
-    g.moveTo(-20, 4);
-    g.bezierCurveTo(-22, -16, 18, -24, 24, -2);
-    g.bezierCurveTo(34, 50, 50, 130, 66, 240);
-    g.lineTo(-8, 250);
-    g.bezierCurveTo(-14, 160, -24, 70, -20, 4);
-    g.closePath();
-    g.fill();
+    g.save();
+    shin.on(g); g.clip();
+    g.rotate(0.22);
+    g.fillStyle = stockingGrad(g, -50, 8);
+    g.fillRect(-120, -40, 200, 320);
     g.restore();
-    g.strokeStyle = 'rgba(255, 214, 236, 0.85)';
-    g.lineWidth = 1.4;
-    g.stroke();
-    // ひざ頭のつや
-    const hi = g.createRadialGradient(0, -6, 1, 0, -6, 16);
-    hi.addColorStop(0, 'rgba(255, 236, 244, 0.85)');
-    hi.addColorStop(1, 'rgba(255, 236, 244, 0)');
+    g.fillStyle = 'rgba(20, 4, 16, 0.35)';   // 奥なので、少し暗く
+    shin.on(g); g.fill();
+    g.strokeStyle = 'rgba(255, 196, 228, 0.6)';
+    g.lineWidth = 1.1;
+    shin.on(g); g.stroke();
+    g.restore();
+    // 太もも（手前。右下へ、ふっくら）
+    const thigh = pathRec();
+    thigh.moveTo(-20, 2);
+    thigh.bezierCurveTo(-24, -16, -6, -27, 8, -24);    // ひざ頭のまるみ
+    thigh.bezierCurveTo(22, -21, 29, -8, 27, 6);
+    thigh.bezierCurveTo(44, 60, 66, 140, 84, 262);     // 太ももの上がわ
+    thigh.lineTo(-4, 270);
+    thigh.bezierCurveTo(-6, 180, -20, 80, -20, 2);     // 太ももの下がわ
+    thigh.closePath();
+    g.save();
+    g.shadowColor = this.color;
+    g.shadowBlur = 12;
+    g.fillStyle = '#1c0a1a';
+    thigh.on(g); g.fill();
+    g.restore();
+    g.save();
+    thigh.on(g); g.clip();
+    g.save();
+    g.rotate(-0.3);   // 太ももの向きに、透けのぐあいをそろえる
+    g.fillStyle = stockingGrad(g, -24, 52);
+    g.fillRect(-80, -40, 200, 340);
+    g.restore();
+    drawLaceTop(g, (y) => [-8 + (y - 180) * 0.02, 64 + (y - 180) * 0.15], 196, this.color);
+    // ひざ頭の、張ったつや
+    const hi = g.createRadialGradient(0, -10, 1, 0, -10, 18);
+    hi.addColorStop(0, 'rgba(255, 238, 247, 0.95)');
+    hi.addColorStop(0.45, 'rgba(255, 190, 220, 0.4)');
+    hi.addColorStop(1, 'rgba(255, 190, 220, 0)');
     g.fillStyle = hi;
     g.beginPath();
-    g.ellipse(0, -6, 16, 11, -0.2, 0, Math.PI * 2);
+    g.ellipse(0, -10, 19, 12, -0.3, 0, Math.PI * 2);
     g.fill();
-    // ストッキングのふちのレース（太ももの上のほう）
-    g.fillStyle = col;
-    for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(-10 + i * 10.5, 168 + i * 1.6, 4.2, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = 'rgba(255, 240, 248, 0.55)';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.moveTo(10, 8);
-    g.bezierCurveTo(20, 60, 30, 110, 40, 160);
-    g.stroke();
+    shine(g, [[12, 6], [22, 60], [34, 120], [46, 178]], 2.4, 0.6);
+    g.restore();
+    g.save();
+    g.strokeStyle = 'rgba(255, 196, 228, 0.85)';
+    g.lineWidth = 1.3;
+    thigh.on(g); g.stroke();
+    g.restore();
   }
 
-  /** 脚：原点が足の甲の上（当たる所）。つま先は左上、脚は下へのびる */
-  drawLeg(g) {
+  /**
+   * 脚（2026-12-18 描き直し）：原点が当たる所。脚は下へのびる（ひざから下が、画面の下から）。
+   *   mode：point（蹴り上げ）＝足の甲を上に、つま先を左へのばした足。当たるのは、甲
+   *         toe（つま先ちょんちょん）＝同じ足で、当たるのは、とがったつま先
+   *         heel（かかとでぎゅむっ）＝上から下ろす足。当たるのは、細いヒールの先
+   *   すっと細い足首・ふくらはぎのまるみ・透ける黒のストッキング（後ろの縫い目・つやの筋）・つやのあるローズピンクのパンプス・
+   *   足首のストラップに小さなハート・太もものレース。画像（public/assets/fx/kick_leg.png）があれば、それで描く
+   */
+  drawLeg(g, mode = 'point') {
     const im = fxImg('kick_leg');
     if (im) {
       drawFxBox(g, im, 0, 0, 230, 0.5, 0);
       return;
     }
-    const col = this.color;
-    // 脚（黒いストッキング。ふくらはぎのふくらみ、つやの線）
-    const leg = g.createLinearGradient(-18, 0, 20, 0);
-    leg.addColorStop(0, '#5a2a4a');
-    leg.addColorStop(0.35, '#b07088');
-    leg.addColorStop(0.55, '#e7b2bf');   // 透けた肌のつや
-    leg.addColorStop(0.8, '#9a5a76');
-    leg.addColorStop(1, '#4a2040');
-    g.fillStyle = leg;
+    const heelMode = mode === 'heel';
+    // 足の向き（足首 → つま先。脚の座標で）。heel は、kickFx.draw の傾き π−0.55 で、足の裏が真下を向く角度。
+    // point・toe は、つま先を右へ（少し上へ）のばして描き、左右を裏返す（つま先が左・甲が上）
+    const fA = heelMode ? -2.59 : -0.22;
+    const toFoot = (x, y) => ({ x: Math.cos(fA) * x - Math.sin(fA) * y, y: Math.sin(fA) * x + Math.cos(fA) * y });
+    const hit = heelMode ? toFoot(-8.5, 47) : mode === 'toe' ? toFoot(57, 3) : toFoot(24, -8);   // 当たる所（ヒールの先・つま先・甲）
     g.save();
-    g.shadowColor = col;
-    g.shadowBlur = 10;
-    g.beginPath();
-    g.moveTo(-7, 10);
-    g.bezierCurveTo(-11, 50, -17, 80, -15, 120);
-    g.bezierCurveTo(-14, 160, -19, 200, -22, 240);
-    g.lineTo(22, 240);
-    g.bezierCurveTo(20, 200, 19, 150, 17, 110);
-    g.bezierCurveTo(16, 70, 10, 40, 9, 10);
-    g.closePath();
-    g.fill();
+    if (!heelMode) g.scale(-1, 1);
+    g.translate(-hit.x, -hit.y);   // ここから、足首が原点
+    // ---- 脚（足首から下へ）----
+    const leg = pathRec();
+    leg.moveTo(-7, -2);
+    leg.bezierCurveTo(-8, 30, -10, 70, -10, 100);    // すね
+    leg.bezierCurveTo(-11, 120, -11, 136, -12, 150); // ひざの表
+    leg.bezierCurveTo(-14, 190, -20, 230, -24, 272); // 太もも
+    leg.lineTo(40, 272);
+    leg.bezierCurveTo(36, 226, 24, 186, 20, 154);    // ひざの裏
+    leg.bezierCurveTo(17, 130, 25, 104, 24, 76);     // ふくらはぎのまるみ
+    leg.bezierCurveTo(23, 46, 12, 26, 8, -2);        // アキレス腱
+    leg.quadraticCurveTo(0, -10, -7, -2);            // 足首の上（足の下に隠れる）
+    leg.closePath();
+    g.save();
+    g.shadowColor = this.color;
+    g.shadowBlur = 12;
+    g.fillStyle = '#1c0a1a';
+    leg.on(g); g.fill();
     g.restore();
-    g.strokeStyle = 'rgba(255, 214, 236, 0.85)';   // 縁の光
+    g.save();
+    leg.on(g); g.clip();
+    g.fillStyle = stockingGrad(g, -14, 30);
+    leg.on(g); g.fill();
+    const cg = g.createRadialGradient(17, 76, 2, 17, 76, 24);   // ふくらはぎの、まるい照り
+    cg.addColorStop(0, 'rgba(255, 200, 226, 0.4)');
+    cg.addColorStop(1, 'rgba(255, 200, 226, 0)');
+    g.fillStyle = cg;
+    g.fillRect(-10, 40, 44, 80);
+    g.strokeStyle = 'rgba(20, 4, 16, 0.75)';   // 後ろの縫い目
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(6, 8);
+    g.bezierCurveTo(18, 60, 15, 130, 22, 272);
+    g.stroke();
+    shine(g, [[-3, 8], [-4, 50], [-5, 96], [-6, 140]], 2.4, 0.7);   // すねの、つやの筋
+    drawLaceTop(g, (y) => [-18 + (y - 220) * -0.1, 34 + (y - 220) * 0.12], 222, this.color);
+    g.restore();
+    g.save();
+    g.strokeStyle = 'rgba(255, 196, 228, 0.85)';   // 縁の光
+    g.lineWidth = 1.3;
+    leg.on(g); g.stroke();
+    g.restore();
+
+    // ---- 足（足の座標：つま先が +x、足の裏が +y）----
+    g.save();
+    g.rotate(fA);
+    const foot = pathRec();
+    foot.moveTo(-8, -7);
+    foot.quadraticCurveTo(-14, 2, -10, 13);
+    foot.quadraticCurveTo(10, 10, 34, 13);
+    foot.quadraticCurveTo(50, 11, 57, 5);
+    foot.quadraticCurveTo(48, -3, 34, -6);
+    foot.quadraticCurveTo(18, -10, 3, -9);
+    foot.closePath();
+    g.fillStyle = stockingGrad(g, -12, 16, true, true);   // 甲の、上下の透け
+    foot.on(g); g.fill();
+    // 甲の、しなったつや
+    shine(g, [[4, -8.5], [16, -9.2], [28, -6.5], [38, -4.5]], 2.2, 0.85);
+    // パンプス
+    const shoe = pathRec();
+    shoe.moveTo(58, 5);                              // つま先
+    shoe.quadraticCurveTo(50, -3, 38, -6);           // つま先の上
+    shoe.quadraticCurveTo(33, 2, 24, 4);             // 履き口（甲は見せる）
+    shoe.quadraticCurveTo(8, 6, -7, -2);             // 横の、低い縁
+    shoe.quadraticCurveTo(-15, 2, -12, 12);          // かかとのまるみ
+    shoe.quadraticCurveTo(-11, 16, -6, 16);
+    shoe.quadraticCurveTo(14, 12, 34, 15);           // 底（土踏まず）
+    shoe.quadraticCurveTo(51, 13, 58, 5);
+    shoe.closePath();
+    const sg = g.createLinearGradient(0, -8, 0, 16);
+    sg.addColorStop(0, '#ffc6e0');
+    sg.addColorStop(0.3, '#ff69ae');
+    sg.addColorStop(0.75, '#d8287a');
+    sg.addColorStop(1, '#7c0f45');
+    g.save();
+    g.shadowColor = 'rgba(255, 120, 190, 0.8)';
+    g.shadowBlur = 8;
+    g.fillStyle = sg;
+    shoe.on(g); g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(255, 175, 212, 0.95)';   // ピンクの靴底
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-8, 15.6);
+    g.quadraticCurveTo(14, 12.4, 34, 15.2);
+    g.quadraticCurveTo(50, 13.4, 57, 6);
+    g.stroke();
+    g.save();   // エナメルのつや
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(53, 1.5);
+    g.quadraticCurveTo(46, -3.2, 39, -4.2);
+    g.stroke();
     g.lineWidth = 1.4;
+    g.globalAlpha *= 0.65;
+    g.beginPath();
+    g.moveTo(-11, 4);
+    g.quadraticCurveTo(-11.5, 9, -8, 12.5);
     g.stroke();
-    g.strokeStyle = 'rgba(255, 240, 248, 0.6)';
-    g.lineWidth = 1.5;
+    g.restore();
+    g.strokeStyle = 'rgba(120, 10, 60, 0.9)';
+    g.lineWidth = 1;
+    shoe.on(g); g.stroke();
+    // 細いヒール（足の裏の向きへ）
+    const hg = g.createLinearGradient(-12, 0, -3, 0);
+    hg.addColorStop(0, '#b01a62');
+    hg.addColorStop(0.5, '#ffd8ea');
+    hg.addColorStop(1, '#ff7fbd');
+    g.fillStyle = hg;
     g.beginPath();
-    g.moveTo(4, 16);
-    g.bezierCurveTo(7, 60, 10, 100, 9, 150);
-    g.stroke();
-    // 足首のリボン
-    g.fillStyle = col;
-    g.beginPath();
-    g.roundRect(-9, 9, 19, 5, 2.5);
-    g.fill();
-    // 足（甲が上。つま先は左上へ、とがった靴）
-    const shoe = g.createLinearGradient(-30, -14, 10, 10);
-    shoe.addColorStop(0, '#ffffff');
-    shoe.addColorStop(0.25, col);
-    shoe.addColorStop(1, 'rgba(60, 10, 40, 1)');
-    g.fillStyle = shoe;
-    g.beginPath();
-    g.moveTo(-34, -16);                 // つま先
-    g.quadraticCurveTo(-20, -8, -4, -4);
-    g.quadraticCurveTo(8, -2, 10, 8);   // かかと側
-    g.lineTo(-6, 10);
-    g.quadraticCurveTo(-22, 4, -34, -16);
-    g.fill();
-    g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(-28, -12);
-    g.quadraticCurveTo(-16, -6, -4, -3);
-    g.stroke();
-    // ヒール
-    g.fillStyle = 'rgba(60, 10, 40, 1)';
-    g.beginPath();
-    g.moveTo(6, 7);
-    g.lineTo(10, 7);
-    g.lineTo(16, 26);
-    g.lineTo(14, 27);
+    g.moveTo(-12, 15);
+    g.lineTo(-3.5, 15);
+    g.quadraticCurveTo(-6, 30, -7.4, 46);
+    g.lineTo(-9.6, 46);
+    g.quadraticCurveTo(-10.5, 30, -12, 15);
     g.closePath();
+    g.fill();
+    g.fillStyle = '#5a0a32';
+    g.fillRect(-10, 45.5, 3, 2.4);
+    g.restore();
+    // 足首のストラップと、小さなハートの飾り（脚の座標）
+    g.strokeStyle = '#ff5fa8';
+    g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(-7.6, 4);
+    g.quadraticCurveTo(0, 7.5, 8.6, 2.5);
+    g.stroke();
+    g.strokeStyle = 'rgba(255, 230, 242, 0.8)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(-7.4, 3.1);
+    g.quadraticCurveTo(0, 6.6, 8.4, 1.6);
+    g.stroke();
+    g.fillStyle = '#ffd6ea';
+    heart(g, -8.4, 9.5, 3.6);
+    g.fillStyle = '#ff3d93';
+    heart(g, -8.4, 9.2, 2.5);
+    g.restore();
+  }
+}
+
+/** 透ける黒のストッキング：ふちは濃く、まんなかは肌がうっすら透ける（x0〜x1 を横切る） */
+function stockingGrad(g, x0, x1, light = false, vertical = false) {
+  const gr = vertical ? g.createLinearGradient(0, x0, 0, x1) : g.createLinearGradient(x0, 0, x1, 0);
+  gr.addColorStop(0, '#16070f');
+  gr.addColorStop(0.18, '#3d1630');
+  gr.addColorStop(0.38, light ? '#b8788f' : '#9c5a76');   // 透けた肌
+  gr.addColorStop(0.5, light ? '#d99db2' : '#b9768f');
+  gr.addColorStop(0.68, '#6a2c4d');
+  gr.addColorStop(0.88, '#2c0d22');
+  gr.addColorStop(1, '#12050d');
+  return gr;
+}
+
+/** つやの筋（点をなめらかにつなぐ。両はしは細く消える） */
+function shine(g, pts, w, a) {
+  g.save();
+  g.lineCap = 'round';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const u = (i + 0.5) / (pts.length - 1);
+    g.strokeStyle = `rgba(255, 236, 246, ${(a * Math.sin(Math.PI * u)).toFixed(3)})`;
+    g.lineWidth = w * (0.5 + 0.5 * Math.sin(Math.PI * u));
+    g.beginPath();
+    g.moveTo(pts[i][0], pts[i][1]);
+    g.lineTo(pts[i + 1][0], pts[i + 1][1]);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** ストッキングのふちのレース（y0 から下：レースの帯 → 小さなリボン → 素肌）。span(y)：その高さの脚の左右 */
+function drawLaceTop(g, span, y0, color) {
+  const [a0, b0] = span(y0);
+  const bandH = 16;
+  // 素肌（帯より下）
+  const sk = g.createLinearGradient(a0, 0, b0, 0);
+  sk.addColorStop(0, '#e9a6a6');
+  sk.addColorStop(0.45, '#ffe3d6');
+  sk.addColorStop(1, '#d98f98');
+  g.fillStyle = sk;
+  g.fillRect(a0 - 30, y0 + bandH, b0 - a0 + 60, 200);
+  // レースの帯
+  g.fillStyle = '#1a0714';
+  g.fillRect(a0 - 30, y0, b0 - a0 + 60, bandH);
+  g.fillStyle = 'rgba(255, 170, 215, 0.35)';
+  for (let x = a0 - 6; x < b0 + 6; x += 6) {
+    g.beginPath();
+    g.arc(x, y0 + 6, 1.4, 0, Math.PI * 2);
     g.fill();
   }
+  // 素肌がわの、ほたての縁
+  g.fillStyle = '#1a0714';
+  for (let x = a0 - 6; x < b0 + 8; x += 7) {
+    g.beginPath();
+    g.arc(x, y0 + bandH, 3.6, 0, Math.PI);
+    g.fill();
+  }
+  g.strokeStyle = 'rgba(255, 180, 220, 0.55)';
+  g.lineWidth = 0.8;
+  g.beginPath();
+  g.moveTo(a0 - 30, y0 + 0.5);
+  g.lineTo(b0 + 30, y0 + 0.5);
+  g.stroke();
+  // 小さなリボン（表の側）
+  const rx = a0 + 10;
+  const ry = y0 + 7;
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(rx - 4.5, ry, 4.5, 2.8, -0.3, 0, Math.PI * 2);
+  g.ellipse(rx + 4.5, ry, 4.5, 2.8, 0.3, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff0f8';
+  g.beginPath();
+  g.arc(rx, ry, 1.8, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** 形を覚えておいて、あとで何度でも描く（Path2D の代わり。node のテストでも動く） */
+function pathRec() {
+  const cmds = [];
+  const rec = {};
+  for (const k of ['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'closePath']) rec[k] = (...a) => { cmds.push([k, a]); };
+  rec.on = (g) => { g.beginPath(); for (const [k, a] of cmds) g[k](...a); };
+  return rec;
 }
 
 function spring() {

@@ -49,7 +49,7 @@ export class HeroWebHud {
     this.feed = 0;         // 濃さがたまった瞬間の光
     this.alpha = 1;        // 窓の下に女の子がいるときは、薄く（setFade）
     this.frame = null;     // 前のフレームの HUD の拡大（main.js）
-    this.squash = null;    // もみほぐされて、窓がむにゅっとつぶれる { sx, sy }（ui/kneadFx.js）
+    this.squash = null;    // もみほぐされて、窓がむにゅっとつぶれる { sx, sy, dx?, dy? }（ui/kneadFx.js。2026-12-18：おたま肥大のふくらみ・押し合いも。名札は動かさない）
     this.outs = [];        // 抜き取られていくノード（loseNodes）
     this.tint = null;      // 書き換えられた：窓がその子の色に染まる { color, t }
     this.drainT = 0;       // ぴゅっぴゅで、窓が吸われて暗む
@@ -254,7 +254,8 @@ export class HeroWebHud {
   /** 口（窓のふちの金具。左のレベルの宝石の口と、鏡写し） */
   mouth() {
     const { cx, cy, r, mouthA } = this.pos;
-    return { x: cx + Math.cos(mouthA) * (r + 2), y: cy + Math.sin(mouthA) * (r + 2) };
+    const q = this.squash;   // 2026-12-18：ふくらんだ・つぶれた窓の、ふちの口
+    return { x: cx + (q?.dx ?? 0) + Math.cos(mouthA) * (r * (q?.sx ?? 1) + 2), y: cy + (q?.dy ?? 0) + Math.sin(mouthA) * (r * (q?.sy ?? 1) + 2) };
   }
 
   /** 管の道すじ（ウェブの口 → 濃さの管の底の継ぎ目）。左の枝と同じ形（ui/hudBranch.js） */
@@ -301,7 +302,7 @@ export class HeroWebHud {
     // ---- ウェブの窓 ----（もみほぐされているときは、むにゅっとつぶれる）
     g.save();
     const sq = this.squash;
-    if (sq && (sq.sx !== 1 || sq.sy !== 1)) { g.translate(cx, cy); g.scale(sq.sx, sq.sy); g.translate(-cx, -cy); }
+    if (sq && (sq.sx !== 1 || sq.sy !== 1 || sq.dx || sq.dy)) { g.translate(cx + (sq.dx ?? 0), cy + (sq.dy ?? 0)); g.scale(sq.sx, sq.sy); g.translate(-cx, -cy); }   // 2026-12-18：dx・dy（おたま肥大の押し合い・こすれ）
     const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
     const bg = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
     bg.addColorStop(0, 'rgba(46, 14, 40, 0.92)');

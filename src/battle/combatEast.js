@@ -13,10 +13,13 @@
 //   おくすり（ナース）：勇者のウェブへの注射。girlMeters 'nurseImp.dose'（階をまたいで残る・拠点で消える）。
 //     次の絶頂で、濃さに溶けこむノードが +おくすりの数（上限も同じだけ上がる。combatDensity.climaxWebCount）。果てたら消える
 //   堕ちるおくすり（ナース）：堕ち度のハートへの注射。fallTurns ターン、堕ち度の効き目（吸われる量の上乗せ・自分から負けたときの堕ち度）×fallMul
+//     2026-12-18：注射すると、堕ち度そのものが fallInject 段上がる（ハートが下から満ちる）。もう堕ち度が いっぱい（CORRUPTION.max）なら、
+//     ハートが肥大する（run.nurseFallSwell。fallSwellMax まで重なる。1 つごとに効き目 ×(1 + fallSwellMul)。おくすりが切れると、しぼむ）
 //   指わっか（聖騎士）：離れた所から、指の輪で濃さの管をしごく（重なるほど濃い。ui/ringStrokeFx.js）
 import { webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { STAGE5_DIALOGUE } from '../data/dialogue/stage5.js';
+import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const turnOf = (c) => c.exp?.turnCount ?? 0;
@@ -239,14 +242,31 @@ export const eastMethods = {
 
   /** 堕ち度の効き目の倍率（combatClimax の吸う量・selfLoss から） */
   fallBoostMul() {
-    return this.fallBoostOn() ? kitOf(this, NI).fallMul ?? 1.5 : 1;
+    if (!this.fallBoostOn()) return 1;
+    const K = kitOf(this, NI);
+    return (K.fallMul ?? 1.5) * (1 + (K.fallSwellMul ?? 0.2) * (this.save.currentRun.nurseFallSwell ?? 0));   // 肥大したハート（2026-12-18）
+  },
+
+  /** 堕ち度のハートの肥大（0〜fallSwellMax。2026-12-18） */
+  fallSwell() {
+    return this.fallBoostOn() ? this.save.currentRun.nurseFallSwell ?? 0 : 0;
   },
 
   fallBoostStart(e) {
-    const n = kitOf(this, NI).fallTurns ?? 6;
-    this.save.currentRun.nurseFallUntil = turnOf(this) + n;
+    const K = kitOf(this, NI);
+    const n = K.fallTurns ?? 6;
+    const run = this.save.currentRun;
+    if (!this.fallBoostOn()) run.nurseFallSwell = 0;
+    run.nurseFallUntil = turnOf(this) + n;
     const color = this.theme(e)?.main ?? '#e060d0';
-    this.emit('syringe', { target: 'fall', turns: n, color });
+    // 2026-12-18：堕ち度そのものを上げる。いっぱいなら、ハートが肥大する
+    const before = fallLevelOf(this.p);
+    const up = before < CORRUPTION.max ? shiftCorruption(this.p, K.fallInject ?? 1) : 0;
+    const swellMax = K.fallSwellMax ?? 3;
+    const swelled = up === 0 && before >= CORRUPTION.max && (run.nurseFallSwell ?? 0) < swellMax;
+    if (swelled) run.nurseFallSwell = (run.nurseFallSwell ?? 0) + 1;
+    const at = up > 0 ? before : CORRUPTION.max - 1;   // 針を刺すハート（満ちていくハート・肥大するなら、いちばん上）
+    this.emit('syringe', { target: 'fall', turns: n, color, at, from: before, up, swell: this.fallSwell(), swelled });
     this.emit('se', { id: 'needlePrick', delay: 0.58, gain: 1.0 });   // 2026-12-17：針が刺さる瞬間（ui/syringeFx.js の 0.6 秒）に
     this.emit('se', { id: 'plungerPush', delay: 0.85, gain: 0.8 });
     this.emit('se', { id: 'fallSting', delay: 0.7, gain: 0.5, params: { k: 0.4 } });
@@ -254,6 +274,18 @@ export const eastMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 100, text: `堕ちるおくすり（${n} ターン）……堕ち度の効き目 ×${kitOf(this, NI).fallMul ?? 1.5}`, color: '#c2006b', size: 18, life: 2.0 });
     say(this, e, 'fall');
     this.emit('log', 'girlNote', { text: `${e.name}に、堕ち度のハートへ注射された（${n} ターン、堕ち度の効き目が強くなる：吸われる量の上乗せ・自分から負けたときの堕ち度）` });
+    if (up > 0) {
+      const lv = fallLevelOf(this.p);
+      this.emit('fallUp', { level: lv, name: CORRUPTION.names[lv], by: 'syringe' });
+      this.fx({ type: 'callout', delay: 1.5, x: this.body(hero).x, y: this.head(hero).y - 128, text: `堕ち度 ${lv}「${CORRUPTION.names[lv]}」……おくすりで、堕とされた`, color: '#c2006b', size: 20, life: 2.2, rise: 6 });
+      this.emit('log', 'girlNote', { text: `おくすりが、堕ち度のハートに満ちていく……堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった` });
+      this.emit('persist');
+    } else if (swelled) {
+      const sw = run.nurseFallSwell;
+      this.emit('se', { id: 'expSquish', delay: 1.0, gain: 0.7 });
+      this.fx({ type: 'callout', delay: 1.4, x: this.body(hero).x, y: this.head(hero).y - 128, text: `もう堕ちきっているのに……ハートが、ぱんぱんに肥大する${sw > 1 ? ` ×${sw}` : ''}`, color: '#c2006b', size: 19, life: 2.2, rise: 6 });
+      this.emit('log', 'girlNote', { text: `堕ち度はもういっぱい……注射されたハートが肥大した（肥大 ${sw}。堕ち度の効き目 ×${this.fallBoostMul().toFixed(2)}。おくすりが切れるまで）` });
+    }
   },
 
   // ================= 指わっか =================
@@ -286,7 +318,7 @@ export const eastMethods = {
     this.sealTurn();
     if (this.ring && !this.ringOn()) { this.ring = null; this.emit('ringStroke', { end: true }); }
     if (this.save.currentRun.bellTagUntil != null && !this.bellTagOn()) { this.save.currentRun.bellTagUntil = null; this.emit('bellTag', { on: false }); }
-    if (this.save.currentRun.nurseFallUntil != null && !this.fallBoostOn()) { this.save.currentRun.nurseFallUntil = null; this.emit('syringe', { target: 'fall', end: true }); }
+    if (this.save.currentRun.nurseFallUntil != null && !this.fallBoostOn()) { this.save.currentRun.nurseFallUntil = null; this.save.currentRun.nurseFallSwell = 0; this.emit('syringe', { target: 'fall', end: true }); }
   },
 
   eastFloorStart() {
@@ -296,7 +328,7 @@ export const eastMethods = {
     const run = this.save.currentRun;
     run.bellTagUntil = null;
     this.emit('bellTag', { on: false });
-    if (run.nurseFallUntil != null) { run.nurseFallUntil = null; this.emit('syringe', { target: 'fall', end: true }); }
+    if (run.nurseFallUntil != null) { run.nurseFallUntil = null; run.nurseFallSwell = 0; this.emit('syringe', { target: 'fall', end: true }); }
   },
 
   /** 果てた（combatRefTricks.refOnClimax から）：札は外れる */
@@ -311,6 +343,7 @@ export const eastMethods = {
     const run = this.save.currentRun;
     run.bellTagUntil = null;
     run.nurseFallUntil = null;
+    run.nurseFallSwell = 0;
     this.emit('sealTag', { phase: 'off' });
     this.emit('ringStroke', { end: true });
     this.emit('syringe', { clear: true });

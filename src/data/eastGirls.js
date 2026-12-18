@@ -151,14 +151,14 @@ export const EAST_SKILL_MOTIONS = {
 //     bellTurns 鈴の札・bellR 鈴で寄ってくるマス・askTurns／askDensity 誘いを受けたとき
 //   yuFox：cloneMax 分身の上限・clonePer 一度に出す数・hpMul 分身の HP・swapEvery 入れ替わりの間隔（ターン）・hugPer 抱擁のとなりの分身 1 体ごと・tailPer しっぽ巻きの同じ・askClones
 //   fallenPaladin：ringR 届くマス・ringEvery 何ターンに 1 回・ringDensity 1 回の濃さ・ringMax 重なり・ringStackAdd 重なり 1 つごとの増え方
-//   nurseImp：doseMax おくすりの上限・fallTurns／fallMul 堕ち度のハートの注射・chartMul カルテの部位・askDose
+//   nurseImp：doseMax おくすりの上限・fallTurns／fallMul 堕ち度のハートの注射（fallInject：注射で上がる堕ち度の段・fallSwellMax／fallSwellMul：堕ち度がいっぱいのときの、ハートの肥大。2026-12-18）・chartMul カルテの部位・askDose
 //   pandaMaid：shrinkTurns 小さくする長さ・smallMul 小さいあいだの技・escapeMul 小さいあいだの抜け出す手間・askTurns／askMp／askDensity 哺乳瓶
 //   goldBikini：scratchDensity カリカリ 1 回の濃さ・scratchN 回数・kneadSyn もみもみの重ね 1 つごと・askScratch 誘いのカリカリ（回）
 export const EAST_GIRL_CFG = {
   sealNymph: { body: { hip: true, bounce: 'back' }, kit: { sealTurns: 8, sealMul: 1.4, heldSec: 8, heldDensity: 3, bellTurns: 6, bellR: 7, askTurns: 3, askDensity: 30 } },
   yuFox: { body: { bust: true, hip: true }, kit: { cloneMax: 4, clonePer: 2, hpMul: 0.3, swapEvery: 4, hugPer: 0.3, tailPer: 0.2, askClones: 2 } },
   fallenPaladin: { body: { bust: true }, kit: { ringR: 5, ringEvery: 2, ringDensity: 9, ringMax: 4, ringStackAdd: 0.5 } },
-  nurseImp: { body: { bust: true }, kit: { doseMax: 3, fallTurns: 6, fallMul: 1.5, chartMul: 1.25, askDose: 2 } },
+  nurseImp: { body: { bust: true }, kit: { doseMax: 3, fallTurns: 6, fallMul: 1.5, fallInject: 1, fallSwellMax: 3, fallSwellMul: 0.2, chartMul: 1.25, askDose: 2 } },
   pandaMaid: { kit: { shrinkTurns: 10, smallMul: 1.3, escapeMul: 1.5, askTurns: 4, askMp: 0.15, askDensity: 40 } },
   goldBikini: { body: { bust: true }, kit: { scratchDensity: 14, scratchN: 3, kneadSyn: 0.3, askScratch: 2 } }
 };

@@ -32,6 +32,7 @@ export class LevelHud {
     this.lastLevel = null;
     this.lastRatio = null;
     this.pos = { x: B.levelHud.x, y: B.levelHud.y, r: B.levelHud.radius, side: false };   // 描く場所（place で変える）
+    this.squash = null;   // 2026-12-18：オーブだけの伸び縮み・ずれ { sx, sy, dx, dy }（もみほぐし・おたま肥大・金的・触手。EXP の札は動かさない）
     this.feeds = [];   // 濃さへ吸い上げられるハート（宝石のふち → 上の口）
     this.feedGlow = 0;
     this.pumpT = null;   // 濃さへ送り出す：宝石が、きゅっと縮んで送り出す（2026-12-13）
@@ -47,7 +48,10 @@ export class LevelHud {
   mouth() {
     const P = this.pos;
     const a = P.mouthA ?? -Math.PI / 2;
-    return { x: P.x + Math.cos(a) * (P.r + 8), y: P.y + Math.sin(a) * (P.r + 8) };
+    const q = this.squash;   // ふくらんだ・つぶれたオーブの、ふちの口
+    const sx = q?.sx ?? 1;
+    const sy = q?.sy ?? 1;
+    return { x: P.x + (q?.dx ?? 0) + Math.cos(a) * (P.r * sx + 8), y: P.y + (q?.dy ?? 0) + Math.sin(a) * (P.r * sy + 8) };
   }
 
   /** 濃さが増えた：宝石の経験値が、上の口から管へ吸い上げられる */
@@ -179,6 +183,8 @@ export class LevelHud {
     const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
 
     g.save();
+    g.save();   // 2026-12-18：ここから EXP の札の前までが、オーブ（squash で伸び縮み）
+    { const q = this.squash; if (q && (q.sx !== 1 || q.sy !== 1 || q.dx || q.dy)) { g.translate(cx + (q.dx ?? 0), cy + (q.dy ?? 0)); g.scale(q.sx, q.sy); g.translate(-cx, -cy); } }
     // 送り出す（2026-12-13）：きゅっと縮んで（0〜0.16 秒）、ぽんと戻る。中の液が、上へ吸われて少し減る
     const pt = this.pumpT;
     const pump = pt == null ? 0 : pt < 0.16 ? pt / 0.16 : Math.max(0, 1 - (pt - 0.16) / 0.5);
@@ -386,6 +392,7 @@ export class LevelHud {
     g.fillStyle = numGrad;
     g.fillText(num, 0, 0);
     g.restore();
+    g.restore();   // オーブ（squash）ここまで
 
     // EXP の札
     const label = big ? `EXP  ${hero.exp} / ${need}` : `${hero.exp} / ${need}`;   // 大きく置くとき：EXP の字は札の中に

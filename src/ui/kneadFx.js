@@ -10,10 +10,32 @@
 //     足の指が丸まって、玉をつまむ。小さくされているときは、足の裏がとても大きく見える（small）
 //   2026-12-16：手つきが 2 つ。squeeze（両側から、ぎゅーっ）：左右の手が円をまんなかへ同時にはさみ、しばらく締めつけて（ため）、ぱっとゆるめる。
 //     円は横からつぶれて縦にのび、上からハートがしぼり出される。rub（もみもみ）：これまでの、左右交互のもみもみ。言葉はピンクのオノマトペ（ui/onoma.js）
+//   2026-12-18：手は「卵を持つ」くらいの大きさに。オーブ 1 つに大きな手が 1 つ、外側の上から、手のひらで包んでにぎる（手のひらと手首はオーブの後ろ、
+//     指はオーブの前に回りこむ。drawBack → オーブ → draw の順に描く）。もみもみ：指がきゅっと締まっては、ゆるむ（手首ごと、ころがすように揺れる）。
+//     ぎゅーっ：ぐっと強くにぎりこんで、しばらく離さない。絵は public/assets/fx/knead_grip_back.png・knead_grip_front.png（・knead_grip_front_press.png：
+//     指が沈みこんだ絵。あれば押しこみに合わせて重ねる）。無ければ squeeze_hand_back.png・squeeze_hand_front.png（ものをにぎった手）。依頼文は docs/fx/knead-and-extra-prompts.md
 import { fxImg, drawFxBox } from './fxImages.js';
 import { drawOnoma } from './onoma.js';
 
-for (const n of ['knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03']) fxImg(n);   // 先に読みこむ
+for (const n of ['knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03', 'knead_grip_back', 'knead_grip_front', 'knead_grip_front_press', 'squeeze_hand_back', 'squeeze_hand_front']) fxImg(n);   // 先に読みこむ
+
+// にぎる手の絵：画像の中で、にぎっている玉の真ん中と半径（この玉を、オーブに重ねる）。手首は画像の左
+const GRIP_SETS = [
+  { back: 'knead_grip_back', front: 'knead_grip_front', press: 'knead_grip_front_press', cx: 256, cy: 256, r: 150 },   // 依頼文どおりに描かれた絵
+  { back: 'squeeze_hand_back', front: 'squeeze_hand_front', press: null, cx: 330, cy: 280, r: 112 }
+];
+/** 使えるにぎる手の絵（無ければ null） */
+function gripSet() {
+  for (const G of GRIP_SETS) {
+    const back = fxImg(G.back);
+    const front = fxImg(G.front);
+    if (back && front) return { ...G, back, front, press: G.press ? fxImg(G.press) : null };
+  }
+  return null;
+}
+const GRIP_SIZE = 1.02;   // 画像の玉の半径 → オーブの半径の何倍（指が、ふちに少し沈む）
+/** 手首が来る向き（level：左上・web：右上の、鏡写し） */
+const GRIP_ROT = 0.42;
 
 const SKIN_HI = '#fff3ec';
 const SKIN = '#ffdccd';
@@ -98,9 +120,14 @@ export class KneadFx {
   /** 円のつぶれ（上から押されて、横へむにゅっ） */
   squash(which) {
     if (!this.active()) return { sx: 1, sy: 1 };
-    const p = (this.press(which, 0) + this.press(which, 1)) / 2 * this.k;
-    if (this.style === 'squeeze') return { sx: 1 - 0.13 * p, sy: 1 + 0.09 * p };   // 横からはさまれて、縦へむにゅっ
-    return { sx: 1 + 0.05 * p, sy: 1 - 0.065 * p };
+    if (this.style === 'foot') {
+      const p = (this.press(which, 0) + this.press(which, 1)) / 2 * this.k;
+      return { sx: 1 + 0.05 * p, sy: 1 - 0.065 * p };
+    }
+    // 2026-12-18：大きな手ににぎりこまれて、指のあいだから、むにゅっとはみ出す
+    const p = this.press(which, 0) * this.k;
+    if (this.style === 'squeeze') return { sx: 1 - 0.17 * p, sy: 1 + 0.12 * p };
+    return { sx: 1 - 0.09 * p, sy: 1 + 0.07 * p };
   }
 
   /**
@@ -108,14 +135,14 @@ export class KneadFx {
    * @param {{ circles: { which: 'level'|'web', x: number, y: number, r: number, angles: number[] }[], label?: { x: number, y: number, turns: number } }} o
    */
   draw(g, { circles, label = null }) {
-    if (this.style === 'squeeze') circles = circles.map((c) => ({ ...c, angles: [Math.PI, 0] }));   // 両側から
+    if (this.style !== 'foot') circles = circles.map((c) => ({ ...c, angles: [c.which === 'web' ? -Math.PI / 2 + 0.75 : -Math.PI / 2 - 0.75] }));   // 2026-12-18：大きな手が 1 つ（外側の上から）
     if (this.marks.length) this.drawMarks(g, circles);
     if (!this.active()) return;
     g.save();
     g.globalAlpha *= this.k;
     for (const c of circles) {
       // 押されているところの、桃色のにじみ（円の上半分）
-      const pAvg = (this.press(c.which, 0) + this.press(c.which, 1)) / 2;
+      const pAvg = this.style === 'foot' ? (this.press(c.which, 0) + this.press(c.which, 1)) / 2 : this.press(c.which, 0);
       const gl = g.createRadialGradient(c.x, c.y - c.r * 0.35, c.r * 0.1, c.x, c.y - c.r * 0.2, c.r * 1.05);
       gl.addColorStop(0, `rgba(255, 120, 185, ${0.1 + 0.22 * pAvg})`);
       gl.addColorStop(1, 'rgba(255, 120, 185, 0)');
@@ -146,7 +173,8 @@ export class KneadFx {
         // 指のあと：強さに関係なく、押しこむたびに（ひと揉みごとに、新しいあとへ入れかわる）
         if (ph > 0.97 && !this.peak[`m${key}`]) { this.peak[`m${key}`] = true; this.addMark(c.which, a); }
         else if (ph < 0.5) this.peak[`m${key}`] = false;
-        this.drawHand(g, c, a, p, i === 0 ? -1 : 1);
+        if (this.style === 'foot') this.drawHand(g, c, a, p, i === 0 ? -1 : 1);
+        else this.drawGrip(g, c, p, 'front');
       });
     }
     // しぼり出されたハート
@@ -179,6 +207,63 @@ export class KneadFx {
       g.stroke();
       g.fillStyle = '#ffe4f2';
       g.fillText(text, lx, label.y + 1);
+    }
+    g.restore();
+  }
+
+  /**
+   * 2026-12-18：にぎる手の、オーブより後ろ（手のひら・手首）。オーブを描く前に呼ぶ（main.js：レベルの宝石の前・勇者のウェブの窓の前）
+   * @param {{ which: 'level'|'web', x: number, y: number, r: number }} c
+   */
+  drawBack(g, c) {
+    if (!this.active() || this.style === 'foot' || !c) return;
+    g.save();
+    g.globalAlpha *= this.k;
+    this.drawGrip(g, c, this.press(c.which, 0), 'back');
+    g.restore();
+  }
+
+  /**
+   * にぎる手（layer：back = 手のひら・手首／front = 指）。手首は外側の上（level は左上・web は右上の鏡写し）。
+   *   もみもみ：指がきゅっと締まっては、ゆるむ。手首ごと、ころがすように揺れる／ぎゅーっ：ぐっとにぎりこんで、しばらく離さない
+   */
+  drawGrip(g, c, p, layer) {
+    const G = gripSet();
+    const web = c.which === 'web';
+    const sq = this.style === 'squeeze';
+    const roll = sq ? 0.03 * Math.sin(this.t * 9) * p : 0.09 * Math.sin(this.t * RATE * 0.5 + (web ? 1.3 : 0));   // ころがすように
+    const tight = 1 - (sq ? 0.07 : 0.045) * p;   // にぎりこむと、手がひとまわり締まる
+    if (!G) {   // 絵が無いとき：コードの手を、大きく 1 つ
+      if (layer === 'front') this.drawHand(g, { ...c, r: c.r * 2.1 }, web ? -Math.PI / 2 + 0.75 : -Math.PI / 2 - 0.75, p, web ? 1 : -1);
+      return;
+    }
+    const k = (c.r * GRIP_SIZE * tight) / G.r;
+    g.save();
+    g.translate(c.x, c.y);
+    g.rotate((web ? -1 : 1) * (GRIP_ROT + roll));
+    g.scale(web ? -k : k, k);
+    if (layer === 'back') {
+      g.drawImage(G.back.im, -G.cx, -G.cy, G.back.w, G.back.h);
+    } else {
+      // 指：締まるほど、手のひらの側へ寄って（オーブに沈む）、わずかに巻きこむ
+      const dig = (sq ? 22 : 14) * p;
+      g.translate(-dig, 0);
+      g.rotate(-0.04 * p);
+      g.drawImage(G.front.im, -G.cx, -G.cy, G.front.w, G.front.h);
+      if (G.press && p > 0.02) {   // 指が沈みこんだ絵（あれば、押しこみに合わせて重ねる）
+        g.globalAlpha *= Math.min(1, p * 1.2);
+        g.drawImage(G.press.im, -G.cx, -G.cy, G.press.w, G.press.h);
+      }
+      // 指のすきまから、桃色ににじむ（押しこんだときだけ）
+      if (p > 0.25) {
+        g.globalAlpha = Math.min(1, g.globalAlpha) * (p - 0.25) * 0.9;
+        g.globalCompositeOperation = 'source-atop';
+        const gl = g.createRadialGradient(-G.r * 0.3, 0, 4, -G.r * 0.3, 0, G.r * 0.9);
+        gl.addColorStop(0, 'rgba(255, 120, 180, 0.35)');
+        gl.addColorStop(1, 'rgba(255, 120, 180, 0)');
+        g.fillStyle = gl;
+        g.fillRect(-G.r * 1.4, -G.r * 1.4, G.r * 2.8, G.r * 2.8);
+      }
     }
     g.restore();
   }
