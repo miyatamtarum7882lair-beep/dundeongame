@@ -498,9 +498,18 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     // 2026-12-02：泉の中に誰かが立っていると、水盤ごと透ける（大きな水盤で、主人公や女の子を隠さない）
     // 2026-12-02：泉のすぐ手前（1 マス南）に立つ子・主人公も、透けて見えるように（泉は上の層に描くので）
     // 2026-12-02：主人公が泉の手前（3 マス以内）にいると透ける（地下室の泉は、沈めて描くので、手前の主人公に重なる）
-    const hero = exploration.hero;
-    const heroFront = hero && hero.ty >= f.y && hero.ty - f.y <= 3 && Math.abs(hero.tx - f.x) <= 2;   // 2026-12-04：泉が大きくなったので、まわり 2 マス
-    const inside = exploration.unitAt?.(f.x, f.y) || heroFront || [-2, -1, 0, 1, 2].some((dx) => [0, 1, 2].some((dy) => exploration.unitAt?.(f.x + dx, f.y + dy)));
+    // 2026-12-18：泉より手前（南）に立つ子・主人公は、泉の絵からその姿をくり抜く（泉は上の層に描くので、前は手前の主人公に泉が重なっていた）。
+    //   泉と同じ行・泉の中に立つ子だけ、これまでどおり水盤ごと透かす
+    const front = [];
+    for (const u of exploration.units ?? []) {
+      if (!u || u.ty <= f.y || u.ty - f.y > 4 || Math.abs(u.tx - f.x) > 3 || !exploration.map.isVisible(u.tx, u.ty)) continue;
+      const fw = combat.feetAt?.(u);
+      if (!fw) continue;
+      const p = battleFx.toScreen(fw.x, fw.y);
+      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;
+      front.push({ x: p.x - T * 0.42 * sc, y: p.y - B.tile.spriteH * 1.05 * sc, w: T * 0.84 * sc, h: B.tile.spriteH * 1.05 * sc + 10 * sc });
+    }
+    const inside = exploration.unitAt?.(f.x, f.y) || [-2, -1, 0, 1, 2].some((dx) => exploration.unitAt?.(f.x + dx, f.y));
     const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
@@ -515,6 +524,12 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       g.closePath();
     };
     g.save();
+    if (front.length) {   // 手前の子の姿をくり抜く（偶奇の規則：画面全体の四角から、子の四角を抜く）
+      g.beginPath();
+      g.rect(-4000, -4000, 12000, 12000);
+      for (const r of front) g.rect(r.x, r.y, r.w, r.h);
+      g.clip('evenodd');
+    }
     depthAt(g, g.getTransform(), c, f.x * T + T / 2, f.y * T + T / 2 + 8);   // 奥行きの大きさ（2026-12-02）
     // 2026-12-04：地下室の泉は、liftXY（床の高さ）だけで地下の床に置く。前は、ここでもう一度沈めていて、2 倍下（画面の下の端）に出ていた
     g.globalAlpha = A;

@@ -534,7 +534,7 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
       for (const [fx, fy, ex, ey] of spots) {
         const rx = -fy;   // 右の向き
         const ry = fx;
-        if (tiles[at(ex, ey)] !== TILE.FLOOR || (stairs && stairs.x === ex && stairs.y === ey) || (start && !reach[at(ex, ey)])) continue;
+        if (tiles[at(ex, ey)] !== TILE.FLOOR || height[at(ex, ey)] !== 0 || (stairs && stairs.x === ex && stairs.y === ey) || (start && !reach[at(ex, ey)])) continue;   // 2026-12-18：入口は高さ 0 の床だけ（段の上は高さ 0。高い床からだと上がれない）
         const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - mid), y: ey + fy * (L + 1 + v) + ry * (u - mid) });   // 地下室の中（u：横・v：奥へ）
         const P = (k) => ({ x: ex + fx * (k + 1), y: ey + fy * (k + 1) });   // 階段の k マス目
         // 階段の両脇と、地下室＋まわり 1 マスが、ぜんぶ岩
@@ -735,7 +735,7 @@ function carveChamber({ w, h, tiles, deco, rooms, start, stairs, height, used, r
       for (const [fx, fy] of shuffle([[0, -1], [0, 1], [-1, 0], [1, 0]], rnd)) {
         const ex = fx ? (fx > 0 ? r.x + r.w - 1 : r.x) : r.x + Math.floor(r.w / 2);
         const ey = fy ? (fy > 0 ? r.y + r.h - 1 : r.y) : r.y + Math.floor(r.h / 2);
-        if (tiles[at(ex, ey)] !== TILE.FLOOR || !reach[at(ex, ey)] || (stairs && stairs.x === ex && stairs.y === ey)) continue;
+        if (tiles[at(ex, ey)] !== TILE.FLOOR || height[at(ex, ey)] !== 0 || !reach[at(ex, ey)] || (stairs && stairs.x === ex && stairs.y === ey)) continue;
         const rx = -fy, ry = fx;
         const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - mid), y: ey + fy * (L + 1 + v) + ry * (u - mid) });
         const P = (k) => ({ x: ex + fx * (k + 1), y: ey + fy * (k + 1) });
@@ -798,7 +798,7 @@ function carveTunnel({ w, h, tiles, deco, start, stairs, height, used, rnd, BM, 
   const every = K.every ?? 5;
   const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
   const reach = reachFrom(w, h, tiles, start);
-  const surf = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && reach[at(x, y)] && !used[at(x, y)] && !(stairs && stairs.x === x && stairs.y === y) && !(start && start.x === x && start.y === y);
+  const surf = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && height[at(x, y)] === 0 && reach[at(x, y)] && !used[at(x, y)] && !(stairs && stairs.x === x && stairs.y === y) && !(start && start.x === x && start.y === y);
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
   const cand = [];
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {

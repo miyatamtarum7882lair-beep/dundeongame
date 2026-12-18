@@ -1327,7 +1327,9 @@ export class DungeonView {
     const hr = exp.hero ? exp.hero.renderTile(p) : { x: map.w / 2, y: map.h / 2 };
     // 2026-12-02：地下室・下り階段では、カメラも下りる（なめらかに）。cellar：地下室の見え方（上の階を透かす）
     const heroLift = exp.hero && map.height ? liftAt(map, exp.hero.tx, exp.hero.ty, PC) : 0;
-    const camLiftWant = heroLift < 0 || map.castleHalls ? heroLift : 0;   // 淫魔城の大階段（2026-12-05）：上るときも、カメラがついて上がる
+    // 2026-12-18：高い塔・空中回廊の上（2 段より高い所）でも、見る先がついて上がる（前は、塔の上の主人公が画面の上の端で切れていた）。1 段の台はそのまま
+    const RHc = map.height ? levelH(map, PC) : 0;
+    const camLiftWant = heroLift < 0 || map.castleHalls ? heroLift : heroLift > RHc * 1.01 ? heroLift - RHc : 0;   // 淫魔城の大階段（2026-12-05）：上るときも、カメラがついて上がる
     this.camLift = this.camLift == null || this.camLiftMap !== map ? camLiftWant : this.camLift + (camLiftWant - this.camLift) * 0.12;
     this.camLiftMap = map;
     const cellar = exp.hero && map.height && !map.castleHalls ? map.heightAt(exp.hero.tx, exp.hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2) : false;
@@ -1340,9 +1342,10 @@ export class DungeonView {
     const PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
     persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY, T);
     // 下りた床へ：前は、カメラの高さは変えずに見る先を北へずらしていた。地下室の中（ck）では、カメラごと床まで下りる（近くなる）
-    const liftK = map.castleHalls ? 1 : ck;   // 淫魔城の大階段（2026-12-05）：カメラごと、段の高さへ上がる・下がる
+    const liftK = map.castleHalls || this.camLift > 0 ? 1 : ck;   // 2026-12-18：高い所では、カメラごと上がる（見る先だけ上げると、主人公がカメラに近づいて大きく映った）   // 淫魔城の大階段（2026-12-05）：カメラごと、段の高さへ上がる・下がる
     if (Math.abs(this.camLift) > 0.5) persp.setup(PCv, lw, lh, hr.x * T + T / 2 - camX, hr.y * T + T * 0.6 - camY - ((1 - liftK) * this.camLift) / Math.max(0.2, persp.heightK()), T, liftK * this.camLift);
     this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
+    this._heroBox = null;   // 主人公の姿の窓（主人公を描くときに決まる。heroWindowDraw）
     persp.on = true;
     const bd0 = persp.bounds(T);
     const bd = { x0: Math.floor(bd0.x0), y0: Math.floor(bd0.y0), x1: Math.ceil(bd0.x1), y1: Math.ceil(bd0.y1) };   // 整数に（マスの継ぎ目に、すき間が出ないように）
@@ -1602,7 +1605,7 @@ export class DungeonView {
     if (glWalls) {
       for (const s of exp.spills ?? []) rows2d.add(s.y);
       for (const a of exp.ambushes ?? []) { rows2d.add(a.a?.y); rows2d.add(a.b?.y); }
-      for (const hl of chandeliersOf(map)) rows2d.add(hl.cy);
+      for (const hl of chandeliersOf(map, Boolean(this._crypt))) rows2d.add(hl.cy);
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
     const lmRow = (gg, y) => {
@@ -1692,12 +1695,19 @@ export class DungeonView {
         if (this._crypt && dk === DECO.HEDGE) { glFlush(); drawRootCurtainPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, WH: WH * tallK }); continue; }   // 根と蔦の帳（2026-12-10）
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
         const shelfK = dk === DECO.SHELF ? PC.shelfK ?? 0.6 : 1;   // 2026-12-10：本棚の列は、壁より低く（狭い通路の奥が見えるように）
-        if (glWalls && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK * shelfK })) { if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); mirrorOn(x, y, i, dim); continue; }
+        const cutW = cellarK > 0.5 && this._heroBox && y > this._heroBox.row;   // 2026-12-18：地下にいる：主人公より手前の壁は、主人公の姿の所をくり抜く（2D で描く。heroWindowDraw）
+        if (glWalls && !cutW && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK * shelfK })) { if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); mirrorOn(x, y, i, dim); continue; }
         glFlush();
-        if (dk === DECO.BARS) { g.save(); const al = wallAlpha(i); if (al < 1) g.globalAlpha = al; if (wb && cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawBarsPersp(g, map, x, y, T, persp, cam, { dim, base: wb }); g.restore(); }
-        else if (wb) { g.save(); if (cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawWallPersp(g, map, x, y, T, { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) }, cam, { time, dim, alpha: wallAlpha(i), shelf: dk === DECO.SHELF, WH: Math.min(WH * shelfK, -wb) }); g.restore(); }   // 地下の本棚（書庫の地下。2026-12-18）も本棚の絵で
-        else if (dk === DECO.RAIL) drawRailPersp(g, map, x, y, T, persp, cam, { dim, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
-        else { drawWallPersp(g, map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallAlpha(i), WH: WH * tallK * shelfK }); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: wallAlpha(i), dim, time }); mirrorOn(x, y, i, dim); }
+        const wA = wallAlpha(i);
+        const wall2D = (k) => {
+          const al = wA * k;
+          if (dk === DECO.BARS) { g.save(); if (al < 1) g.globalAlpha = al; if (wb && cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawBarsPersp(g, map, x, y, T, persp, cam, { dim, base: wb }); g.restore(); }
+          else if (wb) { g.save(); if (cellarK < 0.5) clipBelowFloor(g, persp, x * T - camX, y * T - camYt, T); drawWallPersp(g, map, x, y, T, { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) }, cam, { time, dim, alpha: al, shelf: dk === DECO.SHELF, WH: Math.min(WH * shelfK, -wb) }); g.restore(); }   // 地下の本棚（書庫の地下。2026-12-18）も本棚の絵で
+          else if (dk === DECO.RAIL) { g.save(); if (al < 1) g.globalAlpha = al; drawRailPersp(g, map, x, y, T, persp, cam, { dim, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 }); g.restore(); }
+          else { drawWallPersp(g, map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: al, WH: WH * tallK * shelfK }); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: al, dim, time }); if (k === 1) mirrorOn(x, y, i, dim); }
+        };
+        if (cutW) this.heroWindowDraw(g, wall2D);
+        else wall2D(1);
       }
       if (brothel) {
         for (let x = xa; x <= xb; x++) {
@@ -1810,6 +1820,7 @@ export class DungeonView {
     const faded = (x, y, top) => hp && y > hp.y + 0.2 && top > heroTop && y <= hp.y + 1 + Math.max(1, (top - heroTop) / 2) && Math.abs(x - hp.x) <= 1.6 + (top - heroTop) / 3;
     const near = (pts) => pts.some((pt) => pt.z < 40);
     const inCellar = (this.cellarK ?? 0) > 0.5;   // 地下室にいる：上の階の台は見えない
+    if (inCellar && this.heroPos) return this.pickCellarTile(map, x0, y0, camX, camYt);
     // 2026-12-03：探す範囲は、いちばん高い台の面で当たる点（手前・外側）から、床で当たる点まで。
     //   前は床で当たるマスの左右 2・手前 6 マスだけで、台の上に立つと、奥や画面の端の台のマスが範囲の外になり、下の床が選ばれていた
     const gTop = persp.fromScreen(x0, y0, this.liftMaxOf(map) + 1) ?? g0;
@@ -1840,11 +1851,52 @@ export class DungeonView {
           const x = bx + dx;
           if (!floorAt(x, y)) continue;
           const h = liftAt(map, x, y, PCq);
-          if (h < 0 && inside(q, quad(x, y, h, h, 'top'))) return { tx: x, ty: y };
+          if (h >= 0) continue;
+          const tq = quad(x, y, h, h, 'top');
+          if (!near(tq) && inside(q, tq)) return { tx: x, ty: y };   // 2026-12-18：カメラのすぐ近く・後ろのマス（画面いっぱいに大きく映る計算になる）は選ばない
         }
       }
     }
     return { tx: bx, ty: by };
+  }
+
+  /**
+   * 地下にいるときの、画面の点 → マス（2026-12-18）：視線を、高い面から順に、その高さの平面と交わらせ、
+   *   当たったマスがちょうどその高さなら、そのマス（カメラに近い・高い面が先に当たる＝手前のものが選ばれる）。
+   *   前は、マスの上面の四角で当てていて、カメラのすぐそば（地下から上る段）の四角が画面いっぱいの大きさになり、
+   *   地下室の奥を押しても、手前の段が選ばれていた。選べるのは、地下の床・段・段の上の出口（上の階のほかの床は見えない）
+   *   ステージ 2 以降の地下・窪地でも、そのまま使える（高さは liftAt）
+   */
+  pickCellarTile(map, sx, sy, camX, camYt) {
+    const T = this.B.tile.size;
+    const PCq = this.B.render.persp;
+    const hp = this.heroPos;
+    if (!hp) return null;
+    const floorAt = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] !== TILE.WALL;
+    const exitOf = (x, y) => [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => { const s = stairAt(map, x + dx, y + dy); return s && !s.ladder && s.dx === dx && s.dy === dy && s.top >= levelAt(map, x, y); });
+    const shown = (x, y) => floorAt(x, y) && map.explored[y * map.w + x] && (levelAt(map, x, y) < 0 || stairAt(map, x, y) || exitOf(x, y));
+    const hx = Math.round(hp.x);
+    const hy = Math.round(hp.y);
+    const hs = new Set();
+    for (let y = hy - 16; y <= hy + 8; y++) for (let x = hx - 12; x <= hx + 12; x++) if (shown(x, y)) hs.add(liftAt(map, x, y, PCq));
+    const heroH = liftAt(map, hx, hy, PCq);
+    // 主人公より手前（南）で、主人公より高いマス（段・出口）は、土の中として薄く描いている（ghostRow）。
+    //   カメラはその土の中にあるので、先に「薄くしていないマス」で当て、当たらなければ、薄いマスも含めて当てる
+    const ghost = (x, y) => y > hy && liftAt(map, x, y, PCq) > heroH + 1;
+    const heights = [...hs].sort((a, b) => b - a);
+    for (const pass of sy > persp.SY ? [0, 1] : [0]) {   // 薄い段は、主人公の足もとより下（手前）を押したときだけ
+      for (const h of heights) {
+        const g = persp.fromScreen(sx, sy, h);
+        if (!g) continue;
+        const tx = Math.floor((g.x + camX) / T);
+        const ty = Math.floor((g.y + camYt) / T);
+        if (shown(tx, ty) && Math.abs(liftAt(map, tx, ty, PCq) - h) < 0.5 && (pass || !ghost(tx, ty))) return { tx, ty };
+      }
+    }
+    // どれにも当たらない（地下室の奥の壁・天井の辺り）：主人公の床の高さで当たるマス（壁なら、歩きは、そこにいちばん近い行ける所まで）
+    const g = persp.fromScreen(sx, sy, heroH);
+    if (!g) return { tx: hx, ty: Math.max(0, hy - 1) };
+    return { tx: Math.max(0, Math.min(map.w - 1, Math.floor((g.x + camX) / T))), ty: Math.max(0, Math.min(map.h - 1, Math.floor((g.y + camYt) / T))) };
   }
 
   /**
@@ -1924,6 +1976,7 @@ export class DungeonView {
       const i = y * map.w + x;
       const top0 = stairAt(map, x, y)?.top ?? levelAt(map, x, y);
       const al = (ghostRow && top0 > heroLv ? 0.22 : fadeFront(x, top0) ? 0.32 : 1) * (this._farFade?.(y) ?? 1);   // 主人公より高いものだけ。遠くの端は薄く（2026-12-06）
+      const cut = (ghostRow && top0 > heroLv) || fadeFront(x, top0);   // 2026-12-18：透かす段・台は、主人公の姿の所をくり抜く（薄くても、足や体に段の面が重なっていた）
       if (spanAt(map, x, y)) {   // 立体の橋（2026-12-10。ui/span3d.js）：箱ではなく、アーチの橋と手すり
         g.save();
         g.globalAlpha *= al;
@@ -1931,10 +1984,39 @@ export class DungeonView {
         g.restore();
         continue;
       }
-      if (onGpu && !stairAt(map, x, y) && levelAt(map, x, y) > 0 && this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al)) continue;
+      if (onGpu && !cut && !stairAt(map, x, y) && levelAt(map, x, y) > 0 && this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, al)) continue;
+      const cell2D = (k) => {
+        g.save();
+        g.globalAlpha = al * k;
+        this.levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf);
+        g.restore();
+      };
+      if (cut) this.heroWindowDraw(g, cell2D);
+      else cell2D(1);
+    }
+  }
+
+  /**
+   * 主人公の姿の窓（2026-12-18）：主人公より手前（カメラ側）に描く段・台・壁から、主人公の姿の所をくり抜く（clip。g.save の中で呼ぶ）。
+   *   地下室・階段で、カメラが土の中にあるとき、手前の段・壁の面が主人公に重なって見えなくなっていた。ステージ 2 以降の地下・高低差でも使う
+   */
+  heroWindowDraw(g, draw) {
+    const b = this._heroBox;
+    if (!b) { draw(1); return; }
+    const w = this.B.tile.spriteW * b.s * 0.4;   // 姿をちょうど包む楕円（足もとから頭の上まで）
+    const h = this.B.tile.spriteH * b.s * 1.04;
+    const cx = b.x;
+    const cy = b.y - h * 0.47;
+    // ふちをぼかす：姿の楕円の外がわに、だんだん薄くなる輪（くっきりした穴にすると、暗い楕円が目立った）。姿の楕円の中は描かない
+    const S = [1.4, 1.2, 1];
+    const K = [1, 0.55, 0.25];
+    const ell = (sc) => { g.moveTo(cx + w * sc, cy); g.ellipse(cx, cy, w * sc, h * 0.56 * sc, 0, 0, Math.PI * 2); g.closePath(); };
+    for (let r = 0; r < S.length; r++) {
       g.save();
-      g.globalAlpha = al;
-      this.levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf);
+      g.beginPath();
+      if (r === 0) { g.rect(-4000, -4000, 12000, 12000); ell(S[0]); } else { ell(S[r - 1]); ell(S[r]); }
+      g.clip('evenodd');
+      draw(K[r]);
       g.restore();
     }
   }
@@ -2301,7 +2383,7 @@ export class DungeonView {
         out.push({ x: f.x, y: f.y, r: T * 1.1 * f.s * k, ry: T * 0.75 * f.s * k, i: 0.7, col: s.col, glow: 0.18 });
       }
     }
-    for (const ch of chandeliersOf(map)) {
+    for (const ch of chandeliersOf(map, Boolean(this._crypt))) {
       if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
       const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
       const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2, fH);
@@ -2340,7 +2422,7 @@ export class DungeonView {
 
   chandelierPersp(g, map, row, camX, camY, time, WH) {
     if (this._castle?.theme === 'garden') return;   // 城門前（外の庭）には、シャンデリアは無い（2026-12-05）
-    const list = chandeliersOf(map);
+    const list = chandeliersOf(map, Boolean(this._crypt));
     if (!list.length) return;
     const T = this.B.tile.size;
     const hero = this.heroPos;
@@ -2616,6 +2698,7 @@ export class DungeonView {
       const v = this.viewFor(d.unit);
       v.x = q.x;
       v.y = q.y;
+      if (u0 === exp.hero) this._heroBox = { x: q.x, y: q.y, s: q.s, row: Math.round(ry), lift };   // 2026-12-18：主人公の姿の窓（手前の行の段・壁が隠さないように。heroWindowDraw）
       if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) drawLevelMark(g, q, lvDiff, time, this.B.tile.size);
       // 2026-12-04：ワープ（光に溶けて消える → 光から現れる）・滑る床（体が後ろへ傾く）の見た目
       const wf = d.unit.warpFx;
@@ -3222,11 +3305,22 @@ function drawWarpColumn(g, q, color, m, time) {
 }
 
 const chandelierCache = new WeakMap();
-function chandeliersOf(map) {
+function chandeliersOf(map, towers = false) {
   let list = chandelierCache.get(map);
   if (list) return list;
   list = [];
-  for (const hl of map.halls ?? []) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
+  // 2026-12-18：高い塔・空中回廊（5 段より高い所・橋）のそばには吊らない（前は、橋の床より低いシャンデリアの鎖が、橋と塔の上の主人公の前を貫いていた）
+  const high = (cx, cy, rad = 2) => {
+    if (!towers || !hasLevels(map)) return false;   // ダンジョン（ステージ 1 の作りこみの地形）だけ。屋敷・淫魔城の回廊のシャンデリアは、そのまま
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      const x = cx + dx;
+      const y = cy + dy;
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+      if (levelAt(map, x, y) >= 5 || spanAt(map, x, y)) return true;
+    }
+    return false;
+  };
+  for (const hl of map.halls ?? []) if (!high(hl.cx, hl.cy, 7)) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   // 淫魔城の吹き抜け（2026-12-08）：上の階の天井から、吹き抜けを貫いて吊る大シャンデリア。
   //   下の階からは高く（天井の無い広間の、はるか上）、上の階からは、回廊の床より少し下（穴の中に下がっている）に見える
   for (const r of map.rooms ?? []) {
@@ -3245,7 +3339,7 @@ function chandeliersOf(map) {
     const cx = Math.floor(r.x + r.w / 2);
     const cy = Math.floor(r.y + r.h / 2);
     if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h || map.tiles[cy * map.w + cx] === TILE.WALL) continue;
-    if (list.some((o) => Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 5)) continue;
+    if (list.some((o) => Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 5) || high(cx, cy, Math.ceil(Math.max(r.w, r.h) / 2))) continue;   // 部屋の中に塔・橋があれば吊らない
     list.push({ cx, cy, hall: false, H: (WH) => Math.min(WH * 1.08, 210) });
   }
   chandelierCache.set(map, list);
