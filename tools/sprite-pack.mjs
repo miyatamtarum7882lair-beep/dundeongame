@@ -14,10 +14,13 @@ import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
 import path from 'node:path';
 import sharp from 'sharp';
 import { B } from '../src/data/balance.js';
-import { SPRITE_SOURCES, BIND_POSES } from '../src/data/motions.js';
+import { SPRITE_SOURCES, MOTIONS_BY_ID } from '../src/data/motions.js';
+import { canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
+import { spriteEntry } from './sprite-prompts.mjs';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
-import { BIND_DRAIN_RULE, PART_NAME, IDEAL_REFS, IDEAL_CHART } from '../src/data/spriteStyle.js';
+import * as S from '../src/data/spriteStyle.js';
+const { IDEAL_REFS, IDEAL_CHART } = S;
 
 const SPRITES = path.join('public', 'assets', 'sprites');
 const SCALE = 4;
@@ -144,6 +147,58 @@ async function writePlacement(file, motionId, hero, girl) {
   await sharp({ create: { width: w, height: h, channels: 4, background: BG } }).composite(layers).png().toFile(file);
 }
 
+/** 拘束のモーション（参考パックの依頼文を、ここで作る） */
+export const isBindPack = (mid) => mid.startsWith('bind_') || mid === 'bound';
+
+/**
+ * その子のつかまえ方の部位（2026-12-12：チャームポイント＝敵の attr を先に見る。無い（全身）ときだけ拘束技の部位。堕ちた仲間は決め打ち）
+ */
+const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
+export function bindPartOf(id) {
+  const isPart = (a) => a && a !== 'all' && S.BIND_PLAIN_POSES[a];
+  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  return FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
+}
+
+/**
+ * 拘束の依頼文（2026-12-18 作り直し）：性的な言葉を使わない。体の見た目は文で書かず、添付の 1-self.png に合わせてもらう。
+ *   2 コマの差は、息づかいくらいの小さな動き（BIND_MOTION_RULE）
+ */
+export function bindPrompt(id, motionId) {
+  const entry = spriteEntry(id);
+  const kind = entry?.kind ?? 'girl';
+  const m = MOTIONS_BY_ID[motionId];
+  if (!m) throw new Error(`モーションがありません：${motionId}`);
+  const spec = canvasSpec(m.draw);
+  const bound = motionId === 'bound';
+  const part = bindPartOf(id);
+  const poses = bound ? m.poses : S.BIND_PLAIN_POSES[part][motionId];
+  const dir = bound ? '正面（こちら向き）' : { bind_side: part === 'hip' ? '真横。右の相手に背を向けるので、体は左向き（下のポーズのとおり）' : '右向き（真横）', bind_down: '正面（こちら向き）', bind_up: part === 'hip' ? '正面（こちら向き。下のポーズのとおり）' : '背面（後ろ姿）' }[motionId];
+  const L = ['【共通の指示】',
+    '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
+    '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
+    '- 添付の 1-self.png のキャラクターとまったく同じ人物で描く（顔・髪型・服・配色・頭身・体つき・ドットの粗さを変えない）。服は 1-self.png のとおり、きちんと着たまま。',
+    kind === 'man' ? '- 成人の男性として描く。' : '- 大人の女性（成人）として描く。子どもに見せない。',
+    '', '【場面】',
+    bound ? '- 相手につかまって、身動きがとれずにいる姿。'
+      : '- このキャラが、隣のマスの相手（主人公）をつかまえて、離さないでいる場面。動きの少ない、静かなポーズ。相手は描かない（ゲームが、相手の絵に重ねて描く）。',
+    '', '【背景】', ...S.STYLE_BACKGROUND,
+    '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), '- 目の描き方・表情のくせは、1-self.png のとおり。',
+    ...(['girl', 'companion', 'fallen'].includes(kind) ? ['- 髪の色:', ...S.HAIR_KEY] : []),
+    '- 顔・首・胴・脚を縦に引きのばさない（1-self.png の立ち姿と同じ比率・同じ大きさ）。',
+    '', '【レイアウト】', `- 画像サイズ: ${spec.shape}。`];
+  if (m.draw === 1) L.push(`- キャラは1体だけ。左右の中央に置く。立った場合の身長が画像の高さの${spec.heightPct}%になる大きさ。`, `- 足元は、画像の下端から${FEET_LINE_PCT}%の高さ。キャラは画像の端に触れない。`);
+  else L.push(`- 同じキャラ1体を、${m.draw}回、横一列に等間隔で並べる（左から順）。身長は画像の高さの${spec.heightPct}%。`,
+    `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,
+    '- コマとコマの間に、キャラの幅の半分以上の余白を空ける。キャラは画像の端に触れない。');
+  L.push('', '【ポーズ】', `- 向き: ${dir}。`);
+  if (m.draw === 1) L.push(`- ${poses[0]}`);
+  else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
+  L.push(...(bound ? [S.BOUND_RULE] : S.BIND_MOTION_RULE));
+  L.push(bound ? '- 表情: 困った顔で、頬を少し赤らめる。眉は困り眉（眉尻を下げる）。' : S.BIND_FACE, S.EFFECT_NOTE);
+  return L.join('\n');
+}
+
 /** まだ絵が無いキャラ：work/ の元絵（参考画像）を探す */
 function sourceImages(workDir) {
   if (!fs.existsSync(workDir)) return [];
@@ -156,6 +211,7 @@ function sourceImages(workDir) {
  *   target：拘束の相手（既定 hero。仲間 priest・NPC npcCleric など）
  */
 export async function buildPack({ id, motionId, workDir, prompt, companion, target = 'hero' }) {
+  if (isBindPack(motionId)) prompt = bindPrompt(id, motionId);   // 2026-12-18：拘束は、性的な言葉を使わない依頼文に
   const out = path.join(workDir, 'pack', target === 'hero' ? motionId : `${motionId}-${target}`);
   fs.mkdirSync(out, { recursive: true });
   for (const n of fs.readdirSync(out)) fs.rmSync(path.join(out, n));
@@ -209,17 +265,8 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     '・背景は単色のマゼンタ（#ff00ff）。影・床・文字は描かない',
     ...(motionId.startsWith('bind_') ? [`・このキャラだけを描く（${who}は描かない。ゲームで、${who}の絵に重ねる）`, `・3-placement.png の位置に立って、${who}に体を寄せる（ゲームが、この子の絵を${who}のほうへ寄せて描く）`] : [])
   ];
-  // 拘束のポーズ：その子の拘束技の部位（胸・口・尻・足・手）で変える（data/motions.js の BIND_POSES）
-  //   2026-12-11：拘束技の部位が無ければ、その子のチャームポイント（敵の attr）。チャームポイントで吸い取る絵にする（BIND_DRAIN_RULE）
-  //   2026-12-12：チャームポイント（敵の attr）を先に見る。無い（全身）ときだけ拘束技の部位。堕ちた仲間は決め打ち
-  const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
-  const isPart = (a) => a && a !== 'all' && BIND_POSES[a];
-  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
-  const attr = FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
-  const poses = motionId.startsWith('bind_') ? BIND_POSES[attr][motionId] : null;
   const text = [
     prompt.trim(),
-    ...(poses ? ['', `■ この子のポーズ（拘束技の部位＝チャームポイント：${PART_NAME[attr]}。上のモーションの説明より、こちらを優先）`, ...poses.map((p, i) => `${i + 1}コマ目：${p}`), ...(attr === 'hip' && motionId === 'bind_up' ? ['※ お尻のときだけ、3-placement.png の「背中を見せる」は無視して、画面の手前（こちら）を向いた正面の絵にする（位置・重なり方はそのまま）'] : []), '', '■ 拘束は「チャームポイントで吸い取っている絵」', ...BIND_DRAIN_RULE(PART_NAME[attr])] : []),
     '',
     '■ 添付する画像（この順に、すべて添付してください）',
     ...attach.map(([n, d], i) => `${i + 1}. ${n}：${d}`),

@@ -88,6 +88,8 @@ function posesOf(id, entry, mid) {
 
 function basePoses(id, entry, mid) {
   const { d, kind } = entry;
+  const hip = S.HIP_POSES[id]?.[mid];   // 2026-12-18：お尻の子は、子ごとに別のポーズ（みんな同じだった）
+  if (Array.isArray(hip)) return hip;
   const own = d.poses?.[mid];
   if (own) return own.map(S.fixLook);
   if (kind === 'companion' && CP.COMPANION_POSES[mid]) return CP.COMPANION_POSES[mid];
@@ -125,7 +127,8 @@ function characterLines(id, entry, style) {
       L.push(...EYE_RULES, ...OUTFIT_RULES);
       L.push(`  ・この子の飾りどころ: ${d.motif ?? OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);   // motif：その子だけの飾りどころ（2026-12-10。エロ味方の、受けついだ形見）
     }
-    if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);   // 肩幅が広く描かれやすい子（2026-12-10）
+    if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);
+    if (S.TALL_PRONE.has(id)) L.push(...S.TALL_FIX);   // 顔や体が縦長に描かれやすい子（2026-12-18）   // 肩幅が広く描かれやすい子（2026-12-10）
     if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
   L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);
@@ -168,7 +171,7 @@ export function spritePrompt(id, mid, style = 'a') {
   }
   L.push('', '【ポーズ】');
   const idleBackNow = mid === 'idle' && backIdle(id);
-  if (idleBackNow) L.push(`- ${IDLE_BACK}。`, ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
+  if (idleBackNow) L.push(`- ${S.HIP_POSES[id]?.idle ?? IDLE_BACK}。`, ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
   else if (S.BACK_MOTIONS.has(mid)) L.push('- 向き: 背面（後ろ姿）。髪型の後ろ姿をはっきり描く。', ...(d.back ? [`  （後ろ姿で見える物: ${d.back}）`] : []));
   else if (S.SIDE_MOTIONS.has(mid)) L.push('- 向き: 右向き（真横）。体のラインが横からはっきり分かるようにする（胸とお尻の丸みの輪郭）。');
   else if (m.draw === 4) L.push('- 向き: 正面。繰り返し再生するので、1コマ目と4コマ目は近い形にする。');
@@ -278,9 +281,13 @@ function writeAll() {
     '  - [ideal/proportions.png](ideal/proportions.png)：3 人の立ち姿に、頭のてっぺん・あご・股・足の裏の線。[ideal/skirtMaid.png](ideal/skirtMaid.png)・[ideal/oldFox.png](ideal/oldFox.png)・[ideal/tamer.png](ideal/tamer.png)：正面・横・背面。元の絵は `public/assets/sprites/skirtMaid.a.png`・`oldFox.b.png`・`tamer.a.png`（作り直し：`work/make-ideal.mjs`）。',
     '  - 測った比率（頭＝てっぺんからあごまで。耳・お団子・帽子は含めない）：頭は身長の約28%（約 3.6頭身）／あご〜股 約1.5・股〜足の裏 約1.1（股は身長の約30%の高さ。脚は胴より短い）／顔の幅は頭の高さの約3/4・こめかみの髪の幅は頭の高さくらい／頭の上の耳や飾りは頭の高さの1/3まで／胸の幅は顔の幅くらい・厚みは頭の半分／ウエストは顔の幅の約0.7・腰とお尻は顔の幅の1.2〜1.4倍（肩より広い）／太もも 1 本は顔の幅の約半分で、左右が触れ合う。',
     '- **攻撃は打撃にしない**：殴る・蹴る・叩く・ひっかく・武器で打つのは主人公と冒険者だけ。女の子の攻撃のコマは、チャームポイント（胸・お尻・脚・唇・手）を見せつけて押し当てる・触れる・キスしに行く形（`ATTACK_POSES`・`ATTACK_UP_POSES`・打撃だった子の直し `ATTACK_REVISIONS`）。',
-    '- **拘束はチャームポイントで吸い取る絵**：参考パック（`npm run sprite -- pack <ID> bind_side`）の依頼文に、チャームポイントを主人公にぴったり押し当てて吸い取る 2 コマ（押し当てる → ぎゅっと吸い上げる）・満たされていく表情を書く（`src/data/motions.js` の `BIND_POSES`・`spriteStyle.js` の `BIND_DRAIN_RULE`）。',
+    '- **拘束は、静かに「つかまえている」絵**（2026-12-18 作り直し）：参考パックの依頼文には性的な言葉を使わない。部位ごとに、抱きしめる・耳もとに顔を寄せる・手をつかまえる・背中で寄りかかる・通せんぼ。2 コマの差は息づかいくらい（2〜4 ドット。足・体の向き・大きさは同じ）。全員分は `npm run sprite -- packs` で `work/<ID>/pack/<モーション>/` に作る（`src/data/spriteStyle.js` の `BIND_PLAIN_POSES`・`BIND_MOTION_RULE`）。',
     '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
-    '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。意地悪・強気な子は、困り眉。',
+    '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。意地悪・強気な子は、はっきり困り眉。',
+    '- **縦に引きのばさない**（2026-12-18）：顔はあごをとがらせない丸みのある形、首・胴は短く。縦長に描かれやすい子（ねこみみメイド）は `TALL_PRONE` で、もっと強く言う。',
+    '- **髪型は一枚絵・文に忠実でなくてよい**（2026-12-18）：見やすく似合う形なら変えてよい（同じ子のコマどうしはそろえる）。',
+    '- **服は体のラインが出るもの**（2026-12-18）：体に張りつく薄い布・ニット・レオタード。上着は短め、スカートはタイトか短め。',
+    '- **お尻の子のポーズは子ごとに別**（2026-12-18）：後ろ向きの待機・技の予告・攻撃が全員同じだったので、`HIP_POSES` で一人ずつ変えた。',
     '- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。',
     '- **髪型**：くせ毛・ウェーブを減らし、前髪あり・ストレートを増やした（`HAIR_REVISIONS`。絵の置き場所の名前は前のまま）。',
     '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',

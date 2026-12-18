@@ -15,9 +15,9 @@ import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
-import { spritePrompt, spriteEntry, saveDir, backIdle } from './sprite-prompts.mjs';
+import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
-import { buildPack } from './sprite-pack.mjs';
+import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
@@ -107,7 +107,7 @@ const PER_FRAME_NORMALIZE = new Set(['skill_blowKiss', 'skill_pinkBreath', 'skil
 const PER_FRAME_RANGE = [0.8, 1.4];
 const SIZE_TOLERANCE = 0.15;   // idle との高さの差がこの割合を超えたら警告
 const IMAGE_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
-const COMMANDS = ['list', 'prompt', 'build', 'watch', 'pack'];
+const COMMANDS = ['list', 'prompt', 'build', 'watch', 'pack', 'packs'];
 
 const args = process.argv.slice(2);
 const command = COMMANDS.includes(args[0]) ? args.shift() : 'build';
@@ -794,6 +794,7 @@ function list(id) {
 
 // ---- ChatGPT に貼る依頼文 ----
 function printPrompt(id, motionId) {
+  if (isBindPack(motionId)) { console.log(bindPrompt(id, motionId)); console.log(`\n→ 参考パック（添える見本の絵つき）は npm run sprite -- pack ${id} ${motionId}`); return; }   // 2026-12-18：拘束は、性的な言葉を使わない依頼文
   // 2026-12-08：全キャラ（女の子・仲間・主人公・冒険者・行商ちゃん）の依頼文は tools/sprite-prompts.mjs。拘束（bind_*・bound）だけ、下の古い形（pack が足す）
   const entry = spriteEntry(id);
   if (entry && !motionId.startsWith('bind_') && motionId !== 'bound') {
@@ -903,9 +904,34 @@ async function watch(id) {
   });
 }
 
+/**
+ * 全キャラの拘束の参考パック（2026-12-18）：拘束のモーション（bind_side・bind_down・bind_up・bound）を持つ全員の分を、work/<キャラ>/pack/<モーション>/ に作る。
+ *   npm run sprite -- packs [キャラID…]（ID を書けば、その子だけ）。一覧は work/bind-packs.md
+ */
+async function allPacks(only) {
+  const ids = only.length ? only : allSpriteIds();
+  const rows = ['# 拘束の参考パック（全キャラ）', '', `npm run sprite -- packs で作り直せる（${new Date().toISOString().slice(0, 10)}）。依頼文に性的な言葉は使わない。2 コマの差は息づかいくらいの小さな動き（src/data/spriteStyle.js の BIND_PLAIN_POSES・BIND_MOTION_RULE）。`, '',
+    '使い方：フォルダの prompt.txt を ChatGPT に貼り、prompt.txt の「添付する画像」の順に、同じフォルダの画像を添付する。できた絵は、そのキャラの work フォルダに <モーション>.png で保存して npm run sprite -- build <ID>。', ''];
+  let n = 0;
+  for (const id of ids) {
+    const mids = motionsFor(id).filter(isBindPack);
+    if (!mids.length) continue;
+    const made = [];
+    for (const mid of mids) {
+      const r = await buildPack({ id, motionId: mid, workDir: workDir(id), prompt: '', companion: Boolean(COMPANION_DESIGNS[id]) });
+      made.push(`[${mid}](${path.relative('work', r.out).replace(/\\/g, '/')}/prompt.txt)（添付 ${r.attach.length} 枚${r.attach.includes('1-self.png') ? '' : '・確定済みの絵が無い'}）`);
+      n++;
+    }
+    rows.push(`- ${spriteEntry(id)?.d?.name ?? id}（${id}）：${made.join('・')}`);
+  }
+  if (!only.length) fs.writeFileSync(path.join('work', 'bind-packs.md'), rows.join('\n') + '\n');
+  console.log(`拘束の参考パックを ${n} 個作りました${only.length ? '' : '（一覧：work/bind-packs.md）'}`);
+}
+
 async function main() {
+  if (command === 'packs') return allPacks(args);
   if (!characterId) {
-    console.error('使い方: npm run sprite -- <list|prompt|build|watch|pack> <キャラID> [モーションID]');
+    console.error('使い方: npm run sprite -- <list|prompt|build|watch|pack|packs> <キャラID> [モーションID]');
     process.exit(1);
   }
   if (command === 'list') list(characterId);
