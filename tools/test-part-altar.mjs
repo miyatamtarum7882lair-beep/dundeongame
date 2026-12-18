@@ -18,7 +18,7 @@ function setup(stageId = 'district') {
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.combat.later = (_s, fn) => fn();
-  const open = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const open = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
   let s = null;
   for (let y = 5; y < exp.map.h - 5 && !s; y++) for (let x = 5; x < exp.map.w - 5 && !s; x++) if (open(x, y)) s = { x, y };
   exp.hero.moveTo(s.x, s.y);

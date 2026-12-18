@@ -13,7 +13,7 @@ exp.units = exp.units.filter((u) => u.kind === 'hero');
 const c = exp.combat;
 const hero = exp.hero;
 // まわり 3 マスが床の、広い場所に主人公を置く
-const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
 let spot = null;
 for (let y = 3; y < exp.map.h - 3 && !spot; y++) for (let x = 3; x < exp.map.w - 3 && !spot; x++) if (open(x, y)) spot = { x, y };
 assert.ok(spot, '広い場所');

@@ -17,7 +17,7 @@ function setup() {
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.combat.later = (_s, fn) => fn();
-  const open = (x, y) => { for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const open = (x, y) => { for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
   let s = null;
   for (let y = 7; y < exp.map.h - 7 && !s; y++) for (let x = 7; x < exp.map.w - 7 && !s; x++) if (open(x, y)) s = { x, y };
   if (s) exp.hero.moveTo(s.x, s.y);

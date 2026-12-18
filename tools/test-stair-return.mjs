@@ -64,7 +64,7 @@ function oneWay(ex) {
 
 let floors = 0;
 let unders = 0;
-for (const stage of ['dungeon', 'district', 'mansion', 'brothel', 'eastTown']) {
+for (const stage of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'eastTown']) {
   for (let s = 1; s <= 8; s++) {
     for (const fl of [1, 2, 3]) {
       const ex = floorOf(stage, s * 811 + fl, fl);

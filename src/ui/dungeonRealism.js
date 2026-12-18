@@ -57,8 +57,107 @@ const LOOKS = {
   // 吹き抜けの大広間（最後の階）：高い天窓から、何本もの光の柱。大きな姿見
   boss: { puddle: 0, underPuddle: 0, shaft: 1, shaftPer: 40, mirror: 0.6, face: 'stone', stone: ['#5c4c7a', '#524470', '#665684', '#4a3e66'], mortar: '#2a2038', water: '20,10,40', sheen: '200,170,240', beam: '255,218,238', dust: 30, bridge: 'stone' }
 };
+/**
+ * ステージ 2（甘い香りの草原。2026-12-18）：外なので、鏡は無い。outdoor：水たまりには夜空と木の影が映る（壁・燭台のかわりに）
+ *   shaftTop：光の口の高さ（壁の高さに掛ける。森の梢のすき間から差す月の光）／reflWall：地下の水に映る、土の壁の色
+ *   水たまりは、合う所だけ：川辺＝ぬかるみ／森＝小道のぬかるみ／草原・お花畑は乾いた地面（地下の水だけ）
+ */
+const MEADOW_LOOKS = {
+  meadow: { outdoor: true, mud: '58,40,22', puddle: 0, underPuddle: 0.12, shaft: 0, mirror: 0, water: '16,20,34', sheen: '186,196,236', beam: '214,222,255', reflWall: '66,50,40',
+    okDeco: [DECO.PATH], waterCap: ['#1a2a38', '#1e2e42', '#14202c'], caustic: '150,214,230', canalWall: '#4a3a2c', canalNorth: '#5a4634', bridge: 'wood' },
+  // 森：小道のぬかるみ。梢のすき間から、青白い月の光の柱（木漏れ月）と、舞う蛍のような光の粒
+  forest: { outdoor: true, mud: '48,32,18', puddle: 0.4, underPuddle: 0.2, shaft: 0.55, shaftTop: 1.9, mirror: 0, water: '12,18,24', sheen: '170,190,226', beam: '206,220,255', dust: 26, reflWall: '56,42,32',
+    okDeco: [DECO.PATH], waterCap: ['#16282a', '#1a2e30', '#102022'], caustic: '140,220,200', canalWall: '#3e3024', canalNorth: '#4c3a2c', bridge: 'wood' },
+  // 川辺：土手のぬかるみ（多め）。地下の川は、青い水
+  riverside: { outdoor: true, mud: '62,48,30', puddle: 0.75, underPuddle: 0.3, shaft: 0, mirror: 0, water: '14,22,38', sheen: '190,206,246', beam: '214,226,255', reflWall: '60,56,60',
+    okDeco: [DECO.PATH], waterCap: ['#1a3046', '#1e3650', '#142638'], caustic: '150,210,250', canalWall: '#46424c', canalNorth: '#56525e', bridge: 'wood' },
+  // お花畑：乾いた花の地面（水たまりは出さない）。球根の地下室も乾いている
+  flowerField: { outdoor: true, puddle: 0, underPuddle: 0, shaft: 0, mirror: 0, water: '20,14,30', sheen: '230,200,236', beam: '255,226,246', reflWall: '70,50,40', okDeco: [DECO.PATH], bridge: 'wood' }
+};
+/**
+ * ステージ 3（淫魔の繁華街。2026-12-18）：city：外の水たまりには、夜の街（建物の影・窓とネオンの色）が映る
+ *   puddleDeco：その床の飾りのマス（雨の裏通りの「踏むと音が鳴る水たまり」）を、そのまま映る水たまりに（部屋ごとの水たまりは出さない）
+ *   水たまりは合う所だけ：雨の裏通り＝水たまりのマス／広場＝噴水のまわりの、雨上がりの水たまり（少し）／スラム＝路地のぬかるみ／
+ *   酒場＝こぼれたお酒（琥珀色）／クラブ・カジノは乾いた床（壁の鏡）
+ */
+const DISTRICT_LOOKS = {
+  plaza: { lamp: '255,200,150', outdoor: true, city: true, puddle: 0.3, underPuddle: 0.2, shaft: 0, mirror: 0, water: '18,10,34', sheen: '255,176,228', beam: '220,214,255', reflWall: '64,52,80',
+    okDeco: [DECO.PAVE, DECO.ROAD], waterCap: ['#1c2440', '#22284a', '#141a30'], caustic: '160,200,255', canalWall: '#4a4058', canalNorth: '#5a5068', bridge: 'stone' },
+  rain: { lamp: '200,214,255', outdoor: true, city: true, puddle: 0, puddleDeco: DECO.PUDDLE, underPuddle: 0.4, shaft: 0, mirror: 0, water: '12,8,28', sheen: '255,160,230', beam: '214,220,255', reflWall: '50,46,70',
+    okDeco: [DECO.ROAD, DECO.EAVES, DECO.PUDDLE], waterCap: ['#16203a', '#1a2442', '#10182c'], caustic: '150,190,255', canalWall: '#3c3848', canalNorth: '#4c4858', bridge: 'iron' },
+  slum: { lamp: '255,180,120', outdoor: true, city: true, mud: '44,32,26', puddle: 0.5, streetPuddle: 0.022, underPuddle: 0.3, shaft: 0, mirror: 0, water: '16,12,20', sheen: '220,170,210', beam: '214,220,255', reflWall: '58,48,44',
+    okDeco: [DECO.LANE], waterCap: ['#1e2228', '#24262c', '#16181e'], caustic: '160,190,170', canalWall: '#3e3632', canalNorth: '#4c443e', bridge: 'wood' },
+  club: { lamp: '255,110,210', puddle: 0, underPuddle: 0, shaft: 0, mirror: 0.6, water: '20,8,30', sheen: '255,150,230', beam: '255,170,230', reflWall: '60,30,70',
+    okDeco: [DECO.CLUB, DECO.DANCE], canalWall: '#3a2a48', canalNorth: '#4a3a58', bridge: 'iron' },
+  tavern: { lamp: '255,190,120', puddle: 0.35, underPuddle: 0.12, shaft: 0, mirror: 0.45, water: '96,52,12', sheen: '255,214,150', beam: '255,220,170', reflWall: '72,48,30',
+    okDeco: [DECO.TAVERN, DECO.PLANK], canalWall: '#4a3424', canalNorth: '#5a4030', bridge: 'wood' },
+  casino: { puddle: 0, underPuddle: 0, shaft: 0, mirror: 0.5, water: '20,8,30', sheen: '255,200,150', beam: '255,220,180', okDeco: [DECO.CARPET], bridge: 'stone' }
+};
+
+/**
+ * ステージ 4（夢見の屋敷。2026-12-18）：部屋の種類の階ごと（map.mansionLook。1 階の玄関 hall・主の間 throne）
+ *   水たまりは合う所だけ：大浴場＝ぬれたタイル／洗濯場＝石けん水（suds：泡）／研究室＝こぼれた薬／大食堂＝こぼれたワイン／厨房＝流しの水／
+ *   庭園・狐の社＝外の水たまり（夜空が映る）／温室＝水やりのあと／お仕置き部屋＝したたる水。ほかは乾いた床
+ *   鏡：舞踏室（鏡の間）・大浴場の姿見・大食堂・音楽室・肖像画の回廊・玄関・主の間。高窓の壁には掛けない（map.mansionWindows）
+ *   beams：光の柱ごとの色（礼拝堂のステンドグラス。stained：床に色ガラスの模様）／lamp：地下の吊り灯
+ */
+const MANSION_LOOKS = {
+  hall: { lamp: '255,200,150', puddle: 0, underPuddle: 0.15, shaft: 0.3, mirror: 0.45, water: '20,10,40', sheen: '230,200,240', beam: '224,228,255', dust: 18, reflWall: '74,40,70', bridge: 'stone' },
+  bath: { lamp: '255,190,220', puddle: 0.95, underPuddle: 0.35, shaft: 0.45, mirror: 0.5, water: '70,24,60', sheen: '255,206,234', beam: '255,236,246', mist: true, hot: true, reflWall: '120,90,120',
+    okDeco: [DECO.STEAM], waterCap: ['#3c2a5e', '#4a2c64', '#2c1e48'], caustic: '255,168,222', canalWall: '#b48aa2', canalNorth: '#caa2b8', bridge: 'lacquer' },
+  shrine: { lamp: '255,150,90', outdoor: true, puddle: 0.35, underPuddle: 0.15, shaft: 0, mirror: 0, water: '16,18,30', sheen: '255,190,170', beam: '255,200,170', reflWall: '80,40,40',
+    okDeco: [DECO.BLOOM], waterCap: ['#1c2234', '#22283c', '#141a28'], caustic: '255,170,140', canalWall: '#5a3030', canalNorth: '#6a3a3a', bridge: 'lacquer' },
+  lab: { lamp: '190,140,255', puddle: 0.35, underPuddle: 0.2, shaft: 0, mirror: 0.3, water: '46,16,70', sheen: '200,150,255', beam: '210,180,255', reflWall: '60,40,90',
+    waterCap: ['#2c1a48', '#341e54', '#20123a'], caustic: '190,140,255', canalWall: '#3a2a48', canalNorth: '#4a3a58', bridge: 'iron' },
+  library: { lamp: '255,214,150', puddle: 0, underPuddle: 0, shaft: 0.85, mirror: 0, water: '20,10,30', sheen: '230,200,170', beam: '255,224,170', dust: 44, reflWall: '80,56,36',
+    okDeco: [DECO.BOOKS], bridge: 'wood' },
+  garden: { lamp: '255,210,160', outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '16,20,34', sheen: '186,196,236', beam: '214,222,255', reflWall: '50,60,44',
+    waterCap: ['#1a3046', '#1e3650', '#142638'], caustic: '150,210,250', canalWall: '#4a4a52', canalNorth: '#5a5a64', bridge: 'stone' },
+  greenhouse: { lamp: '220,255,200', puddle: 0.5, underPuddle: 0, shaft: 0.7, mirror: 0, water: '14,30,24', sheen: '200,240,210', beam: '214,240,255', dust: 20, reflWall: '50,80,56', bridge: 'wood' },
+  ballroom: { lamp: '255,214,150', puddle: 0, underPuddle: 0.1, shaft: 0.35, mirror: 0.95, water: '40,20,10', sheen: '255,214,150', beam: '224,228,255', dust: 16, reflWall: '96,74,40',
+    okDeco: [DECO.DANCE], bridge: 'wood' },
+  music: { puddle: 0, underPuddle: 0, shaft: 0.35, mirror: 0.35, water: '20,10,40', sheen: '216,184,255', beam: '230,214,255', dust: 14, reflWall: '62,42,74', bridge: 'stone' },
+  chapel: { lamp: '255,220,160', puddle: 0, underPuddle: 0.1, shaft: 0.9, shaftPer: 110, mirror: 0, water: '20,14,30', sheen: '255,230,170', beam: '255,226,170', dust: 30, reflWall: '76,72,94',
+    beams: ['255,120,170', '150,170,255', '255,214,120', '190,130,255', '140,230,200'], stained: true, okDeco: [DECO.GLASS], bridge: 'stone' },
+  punish: { lamp: '255,110,190', puddle: 0.3, underPuddle: 0.25, shaft: 0.5, mirror: 0, water: '30,8,20', sheen: '255,130,200', beam: '222,218,255', shaftBars: true, reflWall: '60,30,44',
+    waterCap: ['#26202c', '#2a2234', '#1a1622'], caustic: '230,150,200', canalWall: '#3a2a34', canalNorth: '#4a3644', bridge: 'iron' },
+  kitchen: { lamp: '255,210,160', puddle: 0.3, underPuddle: 0.15, shaft: 0, mirror: 0, water: '40,46,60', sheen: '230,240,255', beam: '255,236,210', reflWall: '110,100,90',
+    waterCap: ['#1a2a38', '#1e3040', '#14202c'], caustic: '170,214,240', canalWall: '#4a4440', canalNorth: '#5a544e', bridge: 'wood' },
+  laundry: { lamp: '220,236,255', puddle: 0.85, underPuddle: 0.3, shaft: 0.4, mirror: 0, water: '40,56,84', sheen: '226,240,255', beam: '236,244,255', mist: true, suds: true, reflWall: '96,108,120',
+    waterCap: ['#2a3a50', '#30425a', '#1e2c3e'], caustic: '200,230,255', canalWall: '#56606a', canalNorth: '#68727c', bridge: 'iron' },
+  portrait: { lamp: '255,214,150', puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0.3, water: '20,10,40', sheen: '230,200,170', beam: '214,222,255', dust: 22, reflWall: '74,32,48', bridge: 'stone' },
+  clock: { lamp: '255,220,170', puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '230,210,170', beam: '255,236,200', dust: 30, reflWall: '58,52,64', okDeco: [DECO.PENDULUM], bridge: 'iron' },
+  dining: { lamp: '255,200,150', puddle: 0.2, underPuddle: 0.1, shaft: 0, mirror: 0.5, water: '70,8,24', sheen: '255,170,190', beam: '255,226,200', reflWall: '74,58,74', bridge: 'wood' },
+  throne: { puddle: 0, underPuddle: 0, shaft: 1, shaftPer: 40, mirror: 0.6, water: '20,10,40', sheen: '255,190,230', beam: '255,218,238', dust: 30, reflWall: '90,40,80', bridge: 'stone' }
+};
+/**
+ * ステージ 5（淫魔城。2026-12-18）：マップごと（map.castleLook ＝ data/brothelFloors.js の id）。鏡は、城の魔鏡（DECO.MIRROR）が映す（reflectMirrorUnits）ので、足さない
+ *   水たまりは合う所だけ：城門前＝雨上がりの庭（夜空が映る）／使用人の区画＝洗い場の水／大広間＝こぼれた葡萄酒／搾精場＝こぼれた経験値の雫（桃色に光る）
+ *   光：学び舎＝高窓の月の光／大広間＝高窓の光／楽士の桟敷＝舞台の色の光（beams）／搾精場＝格子窓の光／見下ろしの桟敷＝お香の靄の光／魔鏡の吹き抜け・主の間＝何本もの光
+ */
+const CASTLE_LOOKS = {
+  gate: { outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '16,18,34', sheen: '255,190,230', beam: '214,222,255', reflWall: '50,40,60',
+    waterCap: ['#1a2440', '#1e2a4a', '#141a30'], caustic: '160,200,255', canalWall: '#4a4458', canalNorth: '#5a5468', bridge: 'stone' },
+  servants: { puddle: 0.3, underPuddle: 0.25, shaft: 0.3, mirror: 0, water: '40,56,84', sheen: '226,240,255', beam: '236,226,255', mist: true, reflWall: '70,50,70',
+    waterCap: ['#2a3a50', '#30425a', '#1e2c3e'], caustic: '200,230,255', canalWall: '#4a3e4a', canalNorth: '#5a4c5a', bridge: 'iron' },
+  academy: { puddle: 0, underPuddle: 0, shaft: 0.55, mirror: 0, water: '20,10,40', sheen: '216,200,255', beam: '214,222,255', dust: 30, reflWall: '60,48,80', bridge: 'stone' },
+  greatHall: { puddle: 0.3, underPuddle: 0, shaft: 0.45, mirror: 0, water: '70,8,24', sheen: '255,170,190', beam: '255,226,200', dust: 20, reflWall: '80,40,50', bridge: 'stone' },
+  gallery: { puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '255,230,170', beam: '255,226,170', beams: ['255,214,120', '255,150,210', '214,180,255'], dust: 26, reflWall: '80,70,50', bridge: 'stone' },
+  milkery: { puddle: 0.55, underPuddle: 0, shaft: 0.45, mirror: 0, water: '110,30,80', sheen: '255,180,225', beam: '255,190,230', shaftBars: true, glow: true, reflWall: '74,50,66', bridge: 'iron' },
+  overlook: { puddle: 0, underPuddle: 0, shaft: 0.5, mirror: 0, water: '40,14,40', sheen: '255,170,220', beam: '255,170,220', mist: true, reflWall: '80,40,70', bridge: 'stone' },
+  corridor: { puddle: 0, underPuddle: 0, shaft: 0.2, mirror: 0, water: '40,10,30', sheen: '255,160,210', beam: '255,190,220', dust: 14, reflWall: '90,30,60', bridge: 'stone' },
+  mirrorHall: { puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '220,200,255', beam: '226,214,255', beams: ['226,214,255', '255,190,230'], dust: 24, reflWall: '60,56,90', bridge: 'stone' },
+  throne: { puddle: 0, underPuddle: 0, shaft: 1, shaftPer: 40, mirror: 0, water: '30,8,30', sheen: '255,170,220', beam: '255,190,230', dust: 30, reflWall: '90,30,70', bridge: 'stone' }
+};
+/** 屋敷の階の、橋の形（ui/span3d.js。2026-12-18）：書庫は木・時計塔は鉄・狐の社は朱塗り。ほかは大理石 */
+export const MANSION_SPAN = { library: 'wood', clock: 'iron', shrine: 'lacquer', bath: 'lacquer', garden: 'stone', greenhouse: 'wood' };
 export function realismOf(map) {
-  if (!map || map.stageId !== 'dungeon' || map.look) return null;
+  if (!map || map.look) return null;
+  if (map.stageId === 'meadow') return MEADOW_LOOKS[map.terrain] ?? null;   // ボスの庭（boss）は、これまでどおり
+  if (map.stageId === 'district') return DISTRICT_LOOKS[map.terrain] ?? null;
+  if (map.mansionLook) return MANSION_LOOKS[map.mansionLook] ?? null;   // 2026-12-18：ステージ 4
+  if (map.castleLook) return CASTLE_LOOKS[map.castleLook] ?? null;   // 2026-12-18：ステージ 5
+  if (map.stageId !== 'dungeon') return null;
   return LOOKS[map.terrain] ?? null;
 }
 
@@ -316,6 +415,8 @@ function places(map, look, T) {
   P = { T, puddles: [], shafts: [], mirrors: new Map(), water: [], sun: null };
   { const r0 = map.rooms?.[0] ?? { x: 1, y: 1 }; P.sun = { x: -T * (0.3 + 0.45 * tileHash(r0.x, r0.y, 9308)) * (tileHash(r0.y, r0.x, 9309) < 0.5 ? 1 : -1), y: -T * (0.8 + 0.3 * tileHash(r0.x, 3, 9310)) }; }   // 階ごとの光の向き
   placeUnder(map, look, T, P);
+  if (look.puddleDeco != null) puddlesFromDeco(map, look, T, P);
+  if (look.streetPuddle) streetPuddles(map, look, T, P);
   const rooms = (map.rooms ?? []).filter((r) => !r.blocker && r.w >= 3 && r.h >= 3);
   rooms.forEach((room, ri) => {
     const rd = roomDeco(map, room);
@@ -352,7 +453,7 @@ function places(map, look, T) {
         const ty = room.y + 1 + Math.floor(tileHash(room.x, room.y + t + ns * 17, 9303) * Math.max(1, room.h - 2));
         if (!floorOk(map, tx, ty, look) || P.shafts.some((q) => Math.abs(q.tx - tx) + Math.abs(q.ty - ty) < 4)) continue;
         const s = tileHash(tx, ty, 9304);
-        P.shafts.push({ tx, ty, wx: (tx + 0.5) * T, wy: (ty + 0.5) * T, w: T * (0.62 + 0.3 * s), d: T * (0.42 + 0.2 * tileHash(ty, tx, 9305)), lean: { x: P.sun.x * (0.94 + 0.12 * tileHash(tx, 1, 9306)), y: P.sun.y * (0.94 + 0.12 * tileHash(1, ty, 9307)) }, seed: s * 100, under: false, lv: 0 });   // 光は同じ空から：階の中の柱は、ほぼ平行
+        P.shafts.push({ tx, ty, wx: (tx + 0.5) * T, wy: (ty + 0.5) * T, w: T * (0.62 + 0.3 * s), d: T * (0.42 + 0.2 * tileHash(ty, tx, 9305)), lean: { x: P.sun.x * (0.94 + 0.12 * tileHash(tx, 1, 9306)), y: P.sun.y * (0.94 + 0.12 * tileHash(1, ty, 9307)) }, seed: s * 100, under: false, lv: 0, beam: look.beams ? look.beams[Math.floor(tileHash(tx, ty, 9311) * look.beams.length)] : null });   // 光は同じ空から：階の中の柱は、ほぼ平行
         break;
       }
     }
@@ -364,6 +465,7 @@ function places(map, look, T) {
         if (y < 1 || map.tiles[y * map.w + x] !== TILE.WALL || !solidAt(map, x, y) || map.deco[y * map.w + x]) continue;
         if (torchAt(map, x, y) || cryptPropAt(map, x, y)) continue;
         if (map.height && map.height[y * map.w + x] !== 0) continue;
+        if (map.mansionWindows?.has(y * map.w + x)) continue;   // 屋敷の高窓（2026-12-18）
         if (!(floorOk(map, x, y + 1, look) && floorOk(map, x, y + 2, look) && floorOk(map, x, y + 3, look))) continue;
         if (torchAt(map, x - 1, y) && torchAt(map, x + 1, y)) continue;
         cand.push(x);
@@ -376,6 +478,54 @@ function places(map, look, T) {
   });
   placeCache.set(map, P);
   return P;
+}
+/** 細い路地のぬかるみ（2026-12-18 スラム街）：部屋が小さく、3×3 の床が無い街。路地のマスに、まばらに小さな水たまり（路地の向きに長く） */
+function streetPuddles(map, look, T, P) {
+  for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+    if (!floorOk(map, x, y, look) || tileHash(x, y, 9251) >= look.streetPuddle) continue;
+    if (P.puddles.some((p) => Math.abs(p.tx - x) + Math.abs(p.ty - y) < 5)) continue;
+    const ew = floorOk(map, x - 1, y, look) && floorOk(map, x + 1, y, look);
+    const s = tileHash(x, y, 9252);
+    const cx = (x + 0.5) * T, cy = (y + 0.5) * T;
+    const blobs = [{ dx: 0, dy: 0, rx: T * (ew ? 0.46 + 0.1 * s : 0.32), ry: T * (ew ? 0.24 : 0.38 + 0.08 * s) }, { dx: T * 0.2 * (s < 0.5 ? -1 : 1), dy: T * 0.08, rx: T * 0.2, ry: T * 0.14 }];
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const b of blobs) { x0 = Math.min(x0, cx + b.dx - b.rx); x1 = Math.max(x1, cx + b.dx + b.rx); y0 = Math.min(y0, cy + b.dy - b.ry); y1 = Math.max(y1, cy + b.dy + b.ry); }
+    P.puddles.push({ tx: x, ty: y, cx, cy, blobs, x0, x1, y0, y1, seed: s, drip: 3 + 3 * s, under: false, lv: 0 });
+  }
+}
+/** 床の飾りのマス（look.puddleDeco）のかたまりごとに、1 つの水たまり（マスごとのブロブ。2026-12-18 雨の裏通り） */
+function puddlesFromDeco(map, look, T, P) {
+  const seen = new Uint8Array(map.w * map.h);
+  for (let k = 0; k < map.w * map.h; k++) {
+    if (seen[k] || map.deco[k] !== look.puddleDeco || map.tiles[k] !== TILE.FLOOR || (map.height && map.height[k] !== 0)) continue;
+    const group = [];
+    const st = [k];
+    seen[k] = 1;
+    while (st.length && group.length < 8) {
+      const j = st.pop();
+      group.push(j);
+      const x = j % map.w, y = (j - x) / map.w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h) continue;
+        const n = ny * map.w + nx;
+        if (seen[n] || map.deco[n] !== look.puddleDeco || map.tiles[n] !== TILE.FLOOR || (map.height && map.height[n] !== 0)) continue;
+        seen[n] = 1;
+        st.push(n);
+      }
+    }
+    const pts = group.map((j) => ({ x: j % map.w, y: Math.floor(j / map.w) }));
+    const cx = (pts.reduce((a, q) => a + q.x, 0) / pts.length + 0.5) * T;
+    const cy = (pts.reduce((a, q) => a + q.y, 0) / pts.length + 0.5) * T;
+    const blobs = pts.map((q, n) => {
+      const s = tileHash(q.x, q.y, 9241);
+      return { dx: (q.x + 0.5) * T - cx + (s - 0.5) * T * 0.2, dy: (q.y + 0.5) * T - cy + (tileHash(q.y, q.x, 9242) - 0.5) * T * 0.16, rx: T * (0.5 + 0.12 * s), ry: T * (0.34 + 0.08 * tileHash(n, q.x, 9243)) };
+    });
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const b of blobs) { x0 = Math.min(x0, cx + b.dx - b.rx); x1 = Math.max(x1, cx + b.dx + b.rx); y0 = Math.min(y0, cy + b.dy - b.ry); y1 = Math.max(y1, cy + b.dy + b.ry); }
+    const s = tileHash(pts[0].x, pts[0].y, 9244);
+    P.puddles.push({ tx: pts[0].x, ty: pts[0].y, cx, cy, blobs, x0, x1, y0, y1, seed: s, drip: 1.6 + 2.4 * s, under: false, lv: 0, rain: true });
+  }
 }
 /**
  * 地下（map.under。dungeon/terrainRelief.js）の水と光：水路・水槽の水面（四角）・通路の小さな水たまり・天井の格子から差しこむ光
@@ -429,7 +579,7 @@ export function drawPuddleFloor(g, map, look, T, xa, xb, ya, yb) {
 }
 function wetPatch(g, p, look, vis) {
   g.save();
-  g.fillStyle = `rgba(6,0,16,${(0.16 * vis).toFixed(3)})`;   // 湿り（石が濃く見える）
+  g.fillStyle = look.mud ? `rgba(${look.mud},${(0.42 * vis).toFixed(3)})` : `rgba(6,0,16,${(0.16 * vis).toFixed(3)})`;   // 湿り（石が濃く見える）。草原は、まわりのぬかるみの泥（2026-12-18）
   g.beginPath();
   for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx * 1.3, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx * 1.3, b.ry * 1.35, 0, 0, Math.PI * 2); }
   g.fill();
@@ -437,6 +587,30 @@ function wetPatch(g, p, look, vis) {
   g.beginPath();
   for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx, b.ry, 0, 0, Math.PI * 2); }
   g.fill();
+  if (look.glow) {   // 搾精場（2026-12-18）：こぼれた経験値の雫。桃色にほのかに光る
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = `rgba(255,120,200,${(0.16 * vis).toFixed(3)})`;
+    g.beginPath();
+    for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx * 0.7, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx * 0.7, b.ry * 0.7, 0, 0, Math.PI * 2); }
+    g.fill();
+    g.restore();
+  }
+  if (look.suds) {   // 洗濯場の石けん水（2026-12-18）：ふちに寄った泡のつぶ（白・照り）
+    for (const [bi, b] of p.blobs.entries()) {
+      const n = 5 + Math.floor(tileHash(bi, p.tx, 9261) * 5);
+      for (let k = 0; k < n; k++) {
+        const a = tileHash(p.tx + k, p.ty + bi, 9262) * Math.PI * 2;
+        const rr = 0.72 + 0.3 * tileHash(k, bi + p.ty, 9263);
+        const bx = p.cx + b.dx + Math.cos(a) * b.rx * rr, by = p.cy + b.dy + Math.sin(a) * b.ry * rr;
+        const r = 1.4 + 2.6 * tileHash(bi, k + p.tx, 9264);
+        g.fillStyle = `rgba(245,250,255,${(0.55 * vis).toFixed(3)})`;
+        g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = `rgba(255,190,230,${(0.5 * vis).toFixed(3)})`;   // 泡の虹色の照り（桃色）
+        g.beginPath(); g.arc(bx - r * 0.3, by - r * 0.35, r * 0.35, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
   g.restore();
 }
 /** 地下の床のマス（sx, sy）の絵に、そのマスにかかる水たまりのぬれを（低い床の絵。dungeonView.levelsRowPersp の capOf から） */
@@ -536,9 +710,10 @@ export function drawPuddleReflections(g, ctx) {
     gr.addColorStop(1, `rgba(${look.sheen},0.03)`);
     g.fillStyle = gr;
     g.fillRect(bx0, by0, bx1 - bx0, bh);
+    if (vis && look.outdoor && !under) outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot);   // 外：夜空と木の影（2026-12-18）
     if (vis) {
-      // 2. 奥の壁（手前を向いた面）と燭台：高さ h → 2hw − h
-      const tyMin = Math.floor(p.y0 / T) - 5, tyMax = Math.floor(p.y0 / T);
+      // 2. 奥の壁（手前を向いた面）と燭台：高さ h → 2hw − h（外の水たまりは、壁のかわりに夜空と木の影）
+      const tyMin = Math.floor(p.y0 / T) - 5, tyMax = look.outdoor && !under ? tyMin - 1 : Math.floor(p.y0 / T);
       const txMin = Math.floor(p.x0 / T) - 1, txMax = Math.floor((p.x1 - 1) / T) + 1;
       for (let y = tyMin; y <= tyMax; y++) {
         if (y < 0 || y + 1 >= map.h) continue;
@@ -554,7 +729,7 @@ export function drawPuddleReflections(g, ctx) {
           const q0 = P.ground(x * T - camX, yw, r0), q1 = P.ground((x + 1) * T - camX, yw, r0);
           const q2 = P.ground((x + 1) * T - camX, yw, r1), q3 = P.ground(x * T - camX, yw, r1);
           const wg = g.createLinearGradient(0, q0.y, 0, q3.y);
-          wg.addColorStop(0, 'rgba(70,56,100,0.5)');
+          wg.addColorStop(0, `rgba(${look.reflWall ?? '70,56,100'},0.5)`);   // 2026-12-18：草原の地下は土の色
           wg.addColorStop(0.6, 'rgba(40,30,64,0.32)');
           wg.addColorStop(1, 'rgba(20,10,40,0)');
           g.fillStyle = wg;
@@ -683,6 +858,99 @@ export function drawPuddleReflections(g, ctx) {
     if (p.rect && look.hot) hotSteam(g, P, p, camX, camYt, hw, time, fade);
   }
 }
+/**
+ * 外の水たまりの映りこみ（2026-12-18。ステージ 2）：夜空（遠い側ほど濃く・星のまたたき・月の照り）と、奥の木の影（幹と梢が、さかさに）。
+ *   ctx.treeAt：木の立つマスか（ui/meadow3d.js）。水面の形で切りぬいた中で呼ぶ
+ */
+function outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
+  const { map, P, T, camX, camYt, time } = ctx;
+  if (ctx.look?.city) { cityReflect(g, ctx, p, hw, bx0, bx1, top, bot); return; }
+  const sky = g.createLinearGradient(0, top.y, 0, bot.y);
+  sky.addColorStop(0, 'rgba(52,46,112,0.6)');
+  sky.addColorStop(0.6, 'rgba(30,26,70,0.34)');
+  sky.addColorStop(1, 'rgba(16,12,40,0.16)');
+  g.fillStyle = sky;
+  g.fillRect(bx0, top.y - 4, bx1 - bx0, bot.y - top.y + 8);
+  // 奥の木の影（水たまりの北 1〜4 行の木）
+  if (ctx.treeAt) {
+    const txa = Math.floor(p.x0 / T) - 1, txb = Math.floor((p.x1 - 1) / T) + 1;
+    for (let y = Math.floor(p.y0 / T) - 4; y <= Math.floor(p.y0 / T) - 1; y++) for (let x = txa; x <= txb; x++) {
+      if (y < 0 || !ctx.treeAt(map, x, y)) continue;
+      const wx = (x + 0.5 + (tileHash(x, y, 71) - 0.5) * 0.5) * T - camX, wy = (y + 0.8) * T - camYt;
+      const a = P.ground(wx, wy, 2 * hw), b = P.ground(wx, wy, 2 * hw - 70), c = P.ground(wx, wy, 2 * hw - 150);
+      if (a.z != null && a.z <= 1) continue;
+      g.fillStyle = 'rgba(6,12,10,0.5)';
+      const tw = 6 * a.s;
+      g.beginPath(); g.moveTo(a.x - tw, a.y); g.lineTo(a.x + tw, a.y); g.lineTo(b.x + tw * 0.7, b.y); g.lineTo(b.x - tw * 0.7, b.y); g.closePath(); g.fill();
+      g.beginPath(); g.ellipse(c.x, c.y, T * 0.85 * c.s, T * 0.6 * c.s, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  // 星のまたたき・月の照り
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 5; k++) {
+    const u = tileHash(k, Math.round(p.seed * 97), 9611), v = tileHash(Math.round(p.seed * 53), k, 9612);
+    const q = P.ground(p.x0 + (p.x1 - p.x0) * u - camX, p.y0 + (p.y1 - p.y0) * v * 0.7 - camYt, hw);
+    const tw = 0.5 + 0.5 * Math.sin(time * (1.3 + k * 0.4) + k * 2 + p.seed * 9);
+    g.fillStyle = 'rgba(230,236,255,' + (0.25 + 0.5 * tw).toFixed(3) + ')';
+    g.fillRect(q.x - 0.8, q.y - 0.8, 1.6, 1.6);
+  }
+  const m = P.ground(p.x0 + (p.x1 - p.x0) * (0.3 + 0.4 * tileHash(3, Math.round(p.seed * 31), 9613)) - camX, p.y0 + (p.y1 - p.y0) * 0.3 - camYt, hw);
+  const R = T * 0.5 * m.s;
+  const mg = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R);
+  mg.addColorStop(0, 'rgba(240,236,255,0.32)');
+  mg.addColorStop(1, 'rgba(240,236,255,0)');
+  g.fillStyle = mg;
+  g.beginPath(); g.ellipse(m.x, m.y, R, R * 0.45, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+/**
+ * 夜の街の映りこみ（2026-12-18。ステージ 3）：もやった桃色の夜空・奥の建物の影（さかさ）・窓の明かりとネオンの色が、縦ににじんで映る。
+ *   雨の水たまりは、ときどき雨粒の波紋（ripple は drawPuddleReflections の しずく）
+ */
+function cityReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
+  const { map, P, T, camX, camYt, time } = ctx;
+  const sky = g.createLinearGradient(0, top.y, 0, bot.y);
+  sky.addColorStop(0, 'rgba(90,40,110,0.55)');
+  sky.addColorStop(0.6, 'rgba(50,24,76,0.32)');
+  sky.addColorStop(1, 'rgba(20,10,40,0.14)');
+  g.fillStyle = sky;
+  g.fillRect(bx0, top.y - 4, bx1 - bx0, bot.y - top.y + 8);
+  const NEON = ['255,90,200', '120,200,255', '255,200,90', '190,120,255'];
+  const txa = Math.floor(p.x0 / T) - 1, txb = Math.floor((p.x1 - 1) / T) + 1;
+  const WH = ctx.WH ?? 128;
+  for (let y = Math.floor(p.y0 / T) - 4; y <= Math.floor(p.y0 / T) - 1; y++) for (let x = txa; x <= txb; x++) {
+    if (y < 0 || x < 0 || x >= map.w || y + 1 >= map.h) continue;
+    const i = y * map.w + x;
+    if (map.tiles[i] !== TILE.WALL || map.deco[i] || (map.height && map.height[i] < 0)) continue;
+    if (map.tiles[i + map.w] === TILE.WALL) continue;   // 通りに面した建物の面だけ
+    const yw = (y + 1) * T - camYt;
+    const q0 = P.ground(x * T - camX, yw, 2 * hw), q1 = P.ground((x + 1) * T - camX, yw, 2 * hw);
+    const q2 = P.ground((x + 1) * T - camX, yw, 2 * hw - WH), q3 = P.ground(x * T - camX, yw, 2 * hw - WH);
+    if (q0.z != null && q0.z <= 1) continue;
+    g.fillStyle = 'rgba(14,8,24,0.6)';
+    g.beginPath(); g.moveTo(q0.x, q0.y); g.lineTo(q1.x, q1.y); g.lineTo(q2.x, q2.y); g.lineTo(q3.x, q3.y); g.closePath(); g.fill();
+    // 窓の明かり・ネオン：縦ににじむ
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 2; k++) {
+      if (tileHash(x * 3 + k, y, 9621) > 0.75) continue;
+      const col = NEON[Math.floor(tileHash(x, y + k, 9622) * NEON.length)];
+      const u = 0.2 + 0.6 * tileHash(x, k, 9623);
+      const hgt = WH * (0.3 + 0.5 * tileHash(k, x + y, 9624));
+      const c = P.ground(x * T + T * u - camX, yw, 2 * hw - hgt);
+      const flick = 0.75 + 0.25 * Math.sin(time * (1.1 + k * 0.7) + x * 3 + y);
+      const rw = T * 0.16 * c.s, rh = T * 0.5 * c.s;
+      const gr = g.createLinearGradient(0, c.y - rh, 0, c.y + rh);
+      gr.addColorStop(0, `rgba(${col},0)`);
+      gr.addColorStop(0.5, `rgba(${col},${(0.62 * flick).toFixed(3)})`);
+      gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr;
+      g.fillRect(c.x - rw, c.y - rh, rw * 2, rh * 2);
+    }
+    g.restore();
+  }
+}
 /** 地下の湯の湯気（水面から、やわらかい白桃色のかたまりが、ゆらぎながら上って消える） */
 function hotSteam(g, P, p, camX, camYt, hw, time, fade) {
   const n = Math.max(4, Math.round(((p.x1 - p.x0) * (p.y1 - p.y0)) / (48 * 48)) * 3);
@@ -754,15 +1022,31 @@ export function drawShaftPools(g, map, look, T, xa, xb, ya, yb, time) {
     g.scale(1, d / w);
     const R = w * 1.55;
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
-    gr.addColorStop(0, `rgba(${look.beam},${(0.3 * br).toFixed(3)})`);
-    gr.addColorStop(0.45, `rgba(${look.beam},${(0.18 * br).toFixed(3)})`);
-    gr.addColorStop(1, `rgba(${look.beam},0)`);
+    gr.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
+    gr.addColorStop(0.45, `rgba(${s.beam ?? look.beam},${(0.18 * br).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${s.beam ?? look.beam},0)`);
     g.fillStyle = gr;
     g.fillRect(-R, -R, R * 2, R * 2);
     g.restore();
     // 割れ目の形の、くっきりした光（ふちは少しぼける）
-    g.fillStyle = `rgba(${look.beam},${(0.12 * br).toFixed(3)})`;
+    g.fillStyle = `rgba(${s.beam ?? look.beam},${(0.12 * br).toFixed(3)})`;
     for (const k of [1, 0.82]) { g.beginPath(); g.ellipse(s.wx, s.wy, w * k, d * k, 0, 0, Math.PI * 2); g.fill(); }
+    if (look.stained && look.beams) {   // 礼拝堂のステンドグラス（2026-12-18）：床の光だまりに、ひし形の色ガラスの模様と、鉛の線
+      g.save();
+      g.beginPath(); g.ellipse(s.wx, s.wy, w * 0.98, d * 0.98, 0, 0, Math.PI * 2); g.clip();
+      const cell = w * 0.42;
+      for (let j = -3; j <= 3; j++) for (let k2 = -3; k2 <= 3; k2++) {
+        const px = s.wx + (j + (k2 % 2 ? 0.5 : 0)) * cell, py = s.wy + k2 * cell * (d / w) * 0.5;
+        const c = look.beams[Math.abs(j * 3 + k2 * 5 + Math.floor(s.seed)) % look.beams.length];
+        g.fillStyle = `rgba(${c},${(0.2 * br).toFixed(3)})`;
+        g.beginPath(); g.moveTo(px, py - cell * 0.5 * (d / w)); g.lineTo(px + cell * 0.5, py); g.lineTo(px, py + cell * 0.5 * (d / w)); g.lineTo(px - cell * 0.5, py); g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.strokeStyle = `rgba(10,4,20,${(0.28 * br).toFixed(3)})`;
+      g.lineWidth = 1.2;
+      for (let j = -4; j <= 4; j++) { g.beginPath(); g.moveTo(s.wx + j * cell - w, s.wy - d); g.lineTo(s.wx + j * cell + w, s.wy + d); g.moveTo(s.wx + j * cell + w, s.wy - d); g.lineTo(s.wx + j * cell - w, s.wy + d); g.stroke(); }
+      g.restore();
+    }
     if (look.shaftBars) {   // 高窓の鉄格子の影（縦の格子 4 本と、横の桟 1 本）
       g.save();
       g.globalCompositeOperation = 'source-over';
@@ -802,7 +1086,7 @@ export function drawShaftRow(g, ctx, y) {
     if (s.ty !== y || s.under !== under || !map.explored[s.ty * map.w + s.tx]) continue;
     // 光の口（天井。地下は、地上の床の高さの格子）と、光が落ちる面（床・水面）の高さ
     const hb = s.lv * RH - (map.deco[s.ty * map.w + s.tx] === 10 ? WATER_DROP : 0);
-    const Hc = s.under ? 0 : WH * 1.08;
+    const Hc = s.under ? 0 : WH * 1.08 * (look.shaftTop ?? 1);   // shaftTop：森の梢のすき間（2026-12-18）
     const vis = map.visible[s.ty * map.w + s.tx] ? 1 : 0.35;
     const fade = (ctx.fade ? ctx.fade(y) : 1) * vis;
     if (fade <= 0) continue;
@@ -828,15 +1112,15 @@ export function drawShaftRow(g, ctx, y) {
       for (let j = 0; j <= N; j++) { const a = (j / N) * Math.PI * 2; const q = G(s.wx + Math.cos(a) * rx, s.wy + Math.sin(a) * ry, hb); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
       g.closePath();
       const pg = g.createRadialGradient(bot.x, bot.y, 0, bot.x, bot.y, rx * bot.s * 1.1);
-      pg.addColorStop(0, `rgba(${look.beam},${(0.3 * br).toFixed(3)})`);
-      pg.addColorStop(1, `rgba(${look.beam},0)`);
+      pg.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
+      pg.addColorStop(1, `rgba(${s.beam ?? look.beam},0)`);
       g.fillStyle = pg;
       g.fill();
       g.save();
       g.clip();
       g.globalCompositeOperation = 'source-over';
       g.fillStyle = `rgba(10,0,24,${(0.18 * br).toFixed(3)})`;
-      for (let j = -2; j <= 2; j++) {   // 格子の影
+      for (let j = -2; j <= (look.outdoor ? -3 : 2); j++) {   // 格子の影（草原のほら穴は、根のすき間から差すので格子は無し。2026-12-18）
         const a = G(s.wx + j * rx * 0.36, s.wy - ry, hb), b = G(s.wx + j * rx * 0.36, s.wy + ry, hb);
         const bw = Math.max(1, 2.2 * bot.s);
         g.beginPath(); g.moveTo(a.x - bw, a.y); g.lineTo(a.x + bw, a.y); g.lineTo(b.x + bw, b.y); g.lineTo(b.x - bw, b.y); g.closePath(); g.fill();
@@ -845,9 +1129,9 @@ export function drawShaftRow(g, ctx, y) {
     }
     const H0 = hull(pts);
     const gr = g.createLinearGradient(top.x, top.y, bot.x, bot.y);
-    gr.addColorStop(0, `rgba(${look.beam},${(0.3 * br).toFixed(3)})`);
-    gr.addColorStop(0.55, `rgba(${look.beam},${(0.17 * br).toFixed(3)})`);
-    gr.addColorStop(1, `rgba(${look.beam},${(0.09 * br).toFixed(3)})`);
+    gr.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
+    gr.addColorStop(0.55, `rgba(${s.beam ?? look.beam},${(0.17 * br).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${s.beam ?? look.beam},${(0.09 * br).toFixed(3)})`);
     g.fillStyle = gr;
     g.beginPath(); H0.forEach((q, k) => (k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.closePath(); g.fill();
     // 中の筋（細い光の板が 4 本。ゆっくり明るさが変わる）。鉄格子の窓からは、格子のすき間ごとに、くっきりそろった筋
@@ -914,12 +1198,12 @@ export function shaftLights(map, look, T, xa, xb, ya, yb, at, k, WH, under = fal
     if (s.under !== Boolean(under) || !inView(s, xa, xb, ya, yb) || !map.explored[s.ty * map.w + s.tx]) continue;
     const vis = map.visible[s.ty * map.w + s.tx] ? 1 : 0.4;
     const hb = s.lv * RH;
-    const Hc = s.under ? 0 : WH * 1.08;
+    const Hc = s.under ? 0 : WH * 1.08 * (look.shaftTop ?? 1);   // shaftTop：森の梢のすき間（2026-12-18）
     const f = at(s.wx, s.wy, hb);
-    out.push({ x: f.x, y: f.y, r: s.w * 1.9 * f.s * k, ry: s.d * 1.9 * f.s * k, i: 0.9 * vis, col: look.beam, glow: 0.1 * vis });
+    out.push({ x: f.x, y: f.y, r: s.w * 1.9 * f.s * k, ry: s.d * 1.9 * f.s * k, i: 0.9 * vis, col: s.beam ?? look.beam, glow: 0.1 * vis });
     for (const t of [0.25, 0.5, 0.75]) {   // 光の柱のなか（柱そのものが、闇に沈まないように）
       const m = at(s.wx + s.lean.x * t, s.wy + s.lean.y * t, hb + (Hc - hb) * t);
-      out.push({ x: m.x, y: m.y, r: s.w * 1.3 * m.s * k, i: 0.5 * vis, col: look.beam, glow: 0 });
+      out.push({ x: m.x, y: m.y, r: s.w * 1.3 * m.s * k, i: 0.5 * vis, col: s.beam ?? look.beam, glow: 0 });
     }
   }
   return out;
@@ -944,6 +1228,54 @@ function glassOutline(x0, x1, h0, h1, grow = 0) {
  * 壁の鏡（壁を描いたあと）。ctx：{ map, P, T, camX, camY, camYt, time, units, alpha, dim, heroLight }
  *   鏡の面（壁の南の面）で、前のキャラを前後に折り返して写す（奥ほど小さく・左右逆）
  */
+/** 壁の鏡に映るキャラ（鏡の面 ymR で前後に折り返す。鏡から遠い子＝鏡の奥の子から。左右逆）。cx：鏡のまん中（カメラからの座標） */
+function reflectUnits(g, P, T, units, ymR, cx, spread = 1.2) {
+  const near = units.filter((d) => d.fy > ymR - T * 0.2 && d.fy < ymR + T * 6.5 && Math.abs(d.fx - cx) < T * (spread + (d.fy - ymR) / T * 0.45));
+  near.sort((a, b) => b.fy - a.fy);
+  for (const d of near) {
+    const qm = P.ground(d.fx, 2 * ymR - d.fy, 0);
+    if (qm.z != null && qm.z <= 1) continue;
+    g.save();
+    g.globalAlpha *= 0.82;
+    g.translate(qm.x, qm.y);
+    g.scale(-qm.s, qm.s);
+    g.translate(-qm.x, -qm.y);
+    d.v.x = qm.x; d.v.y = qm.y;
+    d.v.noShadow = true;
+    try { d.v.draw(g); } finally { d.v.noShadow = false; }
+    g.restore();
+    if (d.unit.kind === 'hero') {   // 主人公の手もとの明かりも映る
+      const R = 40 * qm.s;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const lg = g.createRadialGradient(qm.x, qm.y - 30 * qm.s, 0, qm.x, qm.y - 30 * qm.s, R);
+      lg.addColorStop(0, 'rgba(255,190,225,0.22)');
+      lg.addColorStop(1, 'rgba(255,190,225,0)');
+      g.fillStyle = lg;
+      g.fillRect(qm.x - R, qm.y - 30 * qm.s - R, R * 2, R * 2);
+      g.restore();
+    }
+  }
+}
+/**
+ * 淫魔城の魔鏡（2026-12-18。ui/brothel3d.drawBrothelWallPersp の鏡の面）：ガラス（quad：四隅）の中に、前のキャラを映す。
+ *   x, y：鏡の壁のマス。ctx：{ P, T, camX, camYt, units }。映ったあとに、魔鏡の薄紫を少し重ねる
+ */
+export function reflectMirrorUnits(g, ctx, x, y, quad) {
+  if (!canMake() || !ctx?.units?.length) return;
+  const { P, T, camX, camYt, units } = ctx;
+  const ymR = (y + 1) * T - camYt + 0.6;
+  const cx = x * T - camX + T / 2;
+  if (!units.some((d) => d.fy > ymR - T * 0.2 && d.fy < ymR + T * 6.5 && Math.abs(d.fx - cx) < T * 4)) return;
+  g.save();
+  g.beginPath(); g.moveTo(quad[0].x, quad[0].y); for (let i = 1; i < quad.length; i++) g.lineTo(quad[i].x, quad[i].y); g.closePath();
+  g.clip();
+  reflectUnits(g, P, T, units, ymR, cx, 0.9);
+  g.fillStyle = 'rgba(201,184,255,0.16)';   // 魔鏡の薄紫
+  g.fill();
+  g.restore();
+}
+
 export function drawMirrorPersp(g, ctx, m) {
   const { P, T, camX, camYt, time, units } = ctx;
   if (!canMake()) return;
@@ -987,34 +1319,7 @@ export function drawMirrorPersp(g, ctx, m) {
     g.beginPath();
     for (let k = 1; k <= 5; k++) { const a = P.ground(xL - T * 2, ymR - k * T * 0.5, 0), b = P.ground(xR + T * 2, ymR - k * T * 0.5, 0); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); }
     g.stroke();
-    // 映ったキャラ（鏡の面で前後に折り返す。鏡から遠い子＝鏡の奥の子から）
-    const cx = (xL + xR) / 2;
-    const near = units.filter((d) => d.fy > ymR - T * 0.2 && d.fy < ymR + T * 6.5 && Math.abs(d.fx - cx) < T * (1.2 + (d.fy - ymR) / T * 0.45));
-    near.sort((a, b) => b.fy - a.fy);
-    for (const d of near) {
-      const qm = P.ground(d.fx, 2 * ymR - d.fy, 0);
-      if (qm.z != null && qm.z <= 1) continue;
-      g.save();
-      g.globalAlpha *= 0.82;
-      g.translate(qm.x, qm.y);
-      g.scale(-qm.s, qm.s);   // 左右逆
-      g.translate(-qm.x, -qm.y);
-      d.v.x = qm.x; d.v.y = qm.y;
-      d.v.noShadow = true;
-      try { d.v.draw(g); } finally { d.v.noShadow = false; }
-      g.restore();
-      if (d.unit.kind === 'hero') {   // 主人公の手もとの明かりも映る
-        const R = 40 * qm.s;
-        g.save();
-        g.globalCompositeOperation = 'lighter';
-        const lg = g.createRadialGradient(qm.x, qm.y - 30 * qm.s, 0, qm.x, qm.y - 30 * qm.s, R);
-        lg.addColorStop(0, 'rgba(255,190,225,0.22)');
-        lg.addColorStop(1, 'rgba(255,190,225,0)');
-        g.fillStyle = lg;
-        g.fillRect(qm.x - R, qm.y - 30 * qm.s - R, R * 2, R * 2);
-        g.restore();
-      }
-    }
+    reflectUnits(g, P, T, units, ymR, (xL + xR) / 2);   // 映ったキャラ（2026-12-18：城の魔鏡でも使う）
     // ガラスの色（ほんのり桃色）・ふちのくもり（古い鏡の銀のはがれ）
     g.fillStyle = 'rgba(255,180,225,0.07)';
     g.fillRect(gx0 - 2, gy0 - 2, gx1 - gx0 + 4, gy1 - gy0 + 4);
@@ -1109,6 +1414,38 @@ export function drawMirrorPersp(g, ctx, m) {
 }
 
 /** 地下の水面の明かり（明かりの地図に。水が闇に沈まないよう、水面がほんのり光を返す）。主人公が地下にいるときだけ */
+/**
+ * 地下の灯り（2026-12-18 ステージ 3）：街の地下には燭台が無いので、通路の壁ぎわに吊り灯（look.lamp の色）。地下にいるときだけ
+ *   灯の位置は、通路のマスのうち、となりが壁のマス（壁に掛ける）。4〜5 マスに 1 つ
+ */
+export function underLampSpots(map, look) {
+  const U = map.under;
+  if (!U || !look?.lamp) return [];
+  if (U._lamps) return U._lamps;
+  const out = [];
+  const wallN = (x, y) => y > 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL;
+  for (const q of U.walks ?? []) {
+    if (!wallN(q.x, q.y) || out.some((p) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < 3)) continue;
+    if (tileHash(q.x, q.y, 9701) < 0.75) out.push({ x: q.x, y: q.y });
+  }
+  if (!out.length && U.walks?.length) out.push(U.walks[Math.floor(U.walks.length / 2)]);
+  U._lamps = out;
+  return out;
+}
+export function underLampLights(map, look, T, xa, xb, ya, yb, at, k, RH, time) {
+  const out = [];
+  const lv = -(map.under?.depth ?? 6) * RH;
+  for (const q of underLampSpots(map, look)) {
+    if (q.x < xa - 2 || q.x > xb + 2 || q.y < ya - 2 || q.y > yb + 1 || !map.explored[q.y * map.w + q.x]) continue;
+    const flick = 1 + 0.05 * Math.sin(time * 7 + q.x * 13 + q.y) + 0.03 * Math.sin(time * 13.1 + q.x);
+    const dim = map.visible[q.y * map.w + q.x] ? 1 : 0.55;
+    const f = at((q.x + 0.5) * T, (q.y + 0.3) * T, lv);
+    out.push({ x: f.x, y: f.y, r: T * 2.8 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.9 * dim, col: look.lamp, glow: 0.1 * dim });
+    const w = at((q.x + 0.5) * T, q.y * T + 2, lv + 70);
+    out.push({ x: w.x, y: w.y, r: T * 1.5 * w.s * k * flick, i: 0.95 * dim, col: look.lamp, glow: 0.3 * dim });
+  }
+  return out;
+}
 export function waterLights(map, look, T, xa, xb, ya, yb, at, k, RH = 30) {
   const out = [];
   for (const p of waterOf(map, look, T)) {

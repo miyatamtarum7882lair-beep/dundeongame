@@ -1,7 +1,7 @@
 // File: src/ui/minimap.js
 // ミニマップ（高解像度層）。見たことのある場所だけを描く。
 // 敵は、見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ（balance.explore.searchRadius）。
-import { TILE } from '../dungeon/generate.js';
+import { TILE, DECO } from '../dungeon/generate.js';
 import { drawRiteMinimap } from './npcRiteMarks.js';
 
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
@@ -29,13 +29,75 @@ function tileLayer(exp, s) {
       } else if (t === TILE.STAIRS) {
         g.fillStyle = '#ffd36b';
       } else {
-        g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';
+        const hh = map.height?.[i] ?? 0;
+        if (map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER) g.fillStyle = seen ? '#f0e6ff' : '#c4b8e4';   // 段・梯子：明るく（2026-12-18）
+        else if (hh < 0 && map.under) g.fillStyle = seen ? '#7d86c4' : '#5c6496';   // 地下：青く暗く
+        else if (hh >= 3) g.fillStyle = seen ? '#ddd4ff' : '#aaa0d0';   // 塔・高台の上：明るく
+        else g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';
       }
       g.fillRect(x * s, y * s, s, s);
     }
   }
+  // 空中回廊・吊り橋（2026-12-18）：橋のマスを木の色で、ふちに綱の線
+  for (const sb of map.skyBridges ?? []) {
+    const { by, x0, x1 } = sb.sky;
+    let any = false;
+    for (let x = x0; x <= x1; x++) if (map.explored[by * map.w + x]) any = true;
+    if (!any) continue;
+    g.fillStyle = '#d9a86a';
+    g.fillRect(x0 * s, by * s, (x1 - x0 + 1) * s, s);
+    g.fillStyle = '#7a4a2a';
+    g.fillRect(x0 * s, by * s, (x1 - x0 + 1) * s, 1);
+    g.fillRect(x0 * s, (by + 1) * s - 1, (x1 - x0 + 1) * s, 1);
+  }
   Object.assign(layer, { map, key, at: now });
   return c;
+}
+
+/** 地下の入口のマス（地下室は、地上の床と接する段。大きな地下は entrances） */
+export function underEntrances(map) {
+  const U = map.under;
+  if (!U) return [];
+  if (U._ent) return U._ent;
+  let out = U.entrances ?? null;
+  if (!out) {
+    const inU = new Set((U.tiles ?? []).map((p) => p.y * map.w + p.x));
+    out = [];
+    for (const p of U.steps ?? []) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = p.x + dx, y = p.y + dy;
+        if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+        const k = y * map.w + x;
+        if (inU.has(k) || map.tiles[k] === TILE.WALL || (map.height?.[k] ?? 0) !== 0) continue;
+        if (!out.some((q) => q.x === p.x && q.y === p.y)) out.push({ x: p.x, y: p.y });
+      }
+    }
+  }
+  U._ent = out;
+  return out;
+}
+
+/** 地下の入口の印：下向きの三角（見たことのある入口だけ） */
+function drawUnderMarks(g, map, x0, y0, s) {
+  for (const p of underEntrances(map)) {
+    if (!map.explored[p.y * map.w + p.x]) continue;
+    const cx = x0 + p.x * s + s / 2;
+    const cy = y0 + p.y * s + s / 2;
+    const r = s + 3;
+    g.save();
+    g.fillStyle = 'rgba(20, 10, 40, 0.75)';
+    g.beginPath();
+    g.arc(cx, cy, r + 1.5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#8fe0ff';
+    g.beginPath();
+    g.moveTo(cx - r * 0.75, cy - r * 0.45);
+    g.lineTo(cx + r * 0.75, cy - r * 0.45);
+    g.lineTo(cx, cy + r * 0.6);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
 }
 
 // 高解像度層（gHires）に描く
@@ -155,6 +217,7 @@ export function drawMinimap(g, exp, B) {
     const size = u.kind === 'hero' ? s + 2 : s + 1;
     g.fillRect(x0 + u.tx * s - (size - s) / 2, y0 + u.ty * s - (size - s) / 2, size, size);
   }
+  drawUnderMarks(g, map, x0, y0, s);   // 地下の入口（2026-12-18）
   drawRiteMinimap(g, exp, x0, y0, s, t);   // 捧げの儀式の行き先（2026-12-04）
   g.restore();
 }

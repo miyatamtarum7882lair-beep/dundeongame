@@ -23,7 +23,7 @@ function setup({ join = [] } = {}) {
   const c = exp.combat;
   if (join.length) c.companionsStartRun();
   c.later = (_s, fn) => fn();
-  const open = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const open = (x, y) => { const h0 = exp.map.heightAt(x, y); for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== h0) return false; return true; };   // 平らで開けた所（段・台の上は選ばない）
   let s = null;
   for (let k = 0; k < 30 && !s; k++) {
     save.currentRun.seed = 900 + k * 7919;

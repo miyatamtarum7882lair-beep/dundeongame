@@ -59,7 +59,7 @@ function setup() {
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   c.later = (_s, fn) => fn();
-  const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
   let o = null;
   for (let y = 4; y < exp.map.h - 4 && !o; y++) for (let x = 4; x < exp.map.w - 4 && !o; x++) if (open(x, y)) o = { x, y };
   exp.hero.moveTo(o.x, o.y);

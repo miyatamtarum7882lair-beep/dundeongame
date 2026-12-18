@@ -423,8 +423,29 @@ export const BATTLE = {
         forest: { bridge: 3, loft: 2, arena: 0.6 },
         riverside: { terrace: 1.8, dais: 1.3 },
         flowerField: { dais: 1.6, ziggurat: 1.5, terrace: 1.2 },
-        meadow: { ziggurat: 1.4, bridge: 1.3 }
+        meadow: { ziggurat: 1.4, bridge: 1.3 },
+        // ステージ 3：広場＝時計塔の空中回廊（skyBridge）・渡り廊下／酒場＝中二階・梯子のロフト（2 階席）
+        plaza: { skyBridge: 2.5, bridge: 1.4, ziggurat: 0.5 },
+        tavern: { mezzanine: 2.2, loft: 1.6 },
+        // ステージ 4（2026-12-18）：部屋の種類の階ごと。書庫＝書架の塔と木の渡り橋／時計塔＝歯車の塔の鉄の渡り橋／礼拝堂＝聖歌隊席（中二階）／
+        //   舞踏室＝見物の回廊（中二階・大階段）／肖像画の回廊＝渡り廊下と空中回廊／大浴場・庭・温室は低いまま
+        mansion: {
+          library: { mezzanine: 2, loft: 1.6, skyBridge: 6 },
+          clock: { bridge: 2.4, loft: 1.8, skyBridge: 2 },   // 時計塔の部屋は丸・八角が多く、空中回廊は入りにくい（渡り廊下が多め）
+          chapel: { mezzanine: 2.4, skyBridge: 1.5 },
+          ballroom: { mezzanine: 2, imperial: 1.4 },
+          portrait: { bridge: 2.2, skyBridge: 2.5 },
+          lab: { loft: 1.8, mezzanine: 1.4 },
+          bath: { ziggurat: 0.3, imperial: 0.5 },
+          garden: { imperial: 0.4, mezzanine: 0.5 },
+          greenhouse: { imperial: 0.4, mezzanine: 0.6, loft: 1.5 }
+        },
+        // ステージ 5（2026-12-18）：城門前＝城壁の塔と、塔の上の渡り橋（空中回廊）。2 枚の階層のマップは、上の階と重なるので高い塔は出さない
+        brothel: { gate: { skyBridge: 6, terrace: 0.7 } }
       },
+      // 2026-12-18 ステージ 2：木の上の吊り橋（2 つの空き地のふちの岩の塔を、森の上で結ぶ。dungeon/terrainRelief.js の canopyBridge）。地形ごとの出る確率。
+      //   お花畑・ボスの庭は平らなまま（高い構造は出さない）
+      canopyBridge: { forest: 0.75, meadow: 0.45, riverside: 0.4, plaza: 0.6, rain: 0.55 },   // 2026-12-18 ステージ 3：屋上の渡り橋（広場・裏通り。建物の屋根の上を、塔から塔へ）
       chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
       min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
       max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
@@ -451,7 +472,51 @@ export const BATTLE = {
       // 霧の浴場：地下の湯だまり（小）／源泉の洞窟（中）／地下の湯の川（大。朱塗りの橋）
       bath: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'grotto', medium: 'spring', large: 'hotRiver' } },
       // 崩れた書庫：地下書庫（小）／封印書庫（中）／地下の書架の回廊（大）。水は無い
-      library: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'archive', medium: 'sealed', large: 'stacks' } }
+      library: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'archive', medium: 'sealed', large: 'stacks' } },
+      // ステージ 2（甘い香りの草原。2026-12-18）：木の根の下の、土と岩のほら穴。ボスの庭には無し
+      //   草原：土のほら穴（小）／洞窟の泉（中）／地下の小川（大。木の橋）
+      meadow: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'burrow', medium: 'caveSpring', large: 'creek' } },
+      //   森：根のうろ（小）／根の洞窟と湧き水（中）／根のトンネル（大。太い根の柱で 2 本の道に）
+      forest: { none: 0.2, small: 0.3, medium: 0.25, large: 0.25, kinds: { small: 'rootHollow', medium: 'rootCave', large: 'rootTunnel' } },
+      //   川辺：川辺のほら穴（小）／湧き水の洞窟（中）／地下の川（大。広い流れと木の橋）
+      riverside: { none: 0.2, small: 0.25, medium: 0.25, large: 0.3, kinds: { small: 'riverCave', medium: 'springCave', large: 'undercurrent' } },
+      //   お花畑：たいていは地下なし。ときどき球根の地下室（小）だけ
+      flowerField: { none: 0.6, small: 0.4, kinds: { small: 'bulbCellar' } },
+      // ステージ 3（淫魔の繁華街。2026-12-18）：街の下の地下。カジノの館（最後の階）には無し
+      //   噴水の広場：噴水の水槽室（小）／地下のポンプ室（中）／地下の水道（大。石橋）
+      plaza: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'fountainVault', medium: 'pumpHall', large: 'aqueduct' }, street: true },
+      //   地下のクラブ：VIP の隠し部屋（小）／檻の舞台（中。牢番も使える）／地下の抜け道（大。柱の列）
+      club: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'vipRoom', medium: 'cageStage', large: 'backTunnel' }, street: true },
+      //   雨の裏通り：雨水ます（小）／雨水の貯留槽（中）／雨水の地下水路（大。鉄の格子橋）
+      rain: { none: 0.15, small: 0.3, medium: 0.3, large: 0.25, kinds: { small: 'drainPit', medium: 'stormTank', large: 'stormDrain' }, street: true },
+      //   酒場：酒蔵（小）／樽の貯蔵庫（中）。大は無し
+      tavern: { none: 0.3, small: 0.4, medium: 0.3, kinds: { small: 'wineCellar', medium: 'aleVault' }, street: true },
+      //   スラム街：小屋とがれきばかりで、掘れる岩が無い（地下は無し）
+      slum: { none: 1, kinds: {} },
+      // ステージ 4（夢見の屋敷。2026-12-18）：部屋の種類の階ごと（大浴場・書庫は、ステージ 1 と名前が同じなので、別の表）。1 階（玄関）は basement のとおり。主の間には無し
+      mansion: {
+        bath: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'boilerRoom', medium: 'sourceSpring', large: 'hotConduit' }, street: true, forceCellar: 0.4 },   // 湯沸かしの釜場／源泉の湯殿／地下の湯の樋
+        shrine: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'foxDen', medium: 'underShrine', large: 'foxPassage' }, street: true, forceCellar: 0.4 },  // 狐の巣穴／地下の祠／稲荷の地下参道
+        lab: { none: 0.25, small: 0.4, medium: 0.35, kinds: { small: 'potionStore', medium: 'alchemyVault' }, street: true, forceCellar: 0.4 },                                 // 薬の貯蔵庫／地下の錬金室（大は無し）
+        library: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'archive', medium: 'sealed', large: 'stacks' }, street: true, forceCellar: 0.4 },          // 地下書庫／封印書庫／地下の書架の回廊
+        garden: { none: 0.3, small: 0.3, medium: 0.2, large: 0.2, kinds: { small: 'grottoFolly', medium: 'gardenCistern', large: 'gardenCanal' }, street: true, forceCellar: 0.4 },   // 庭のグロット／地下の貯水槽／地下の用水路
+        greenhouse: { none: 0.55, small: 0.45, kinds: { small: 'bulbCellar' }, street: true, forceCellar: 0.4 },                                                                // 球根の地下室（小だけ）
+        ballroom: { none: 0.4, small: 0.6, kinds: { small: 'wineCellar' }, street: true, forceCellar: 0.4 },                                                                    // 夜会の酒蔵（小だけ）
+        music: { none: 1, kinds: {}, street: true, forceCellar: 0.4 },                                                                                                          // 音楽室：地下は無し
+        chapel: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'crypt', medium: 'ossuary', large: 'catacomb' }, street: true, forceCellar: 0.4 },           // 納骨堂／地下墓所／カタコンベ
+        punish: { none: 0.15, small: 0.35, medium: 0.3, large: 0.2, kinds: { small: 'cellar', medium: 'cellblock', large: 'sewer' }, street: true },          // 地下牢／地下の独房／地下の排水路
+        kitchen: { none: 0.2, small: 0.35, medium: 0.3, large: 0.15, kinds: { small: 'pantry', medium: 'wineCellar', large: 'wellStream' }, street: true, forceCellar: 0.4 },  // 食料庫／酒蔵／井戸の地下水路
+        laundry: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'washPit', medium: 'soakTank', large: 'laundryDrain' }, street: true, forceCellar: 0.4 }, // 地下の洗い場／浸け置きの水槽／排水路
+        portrait: { none: 0.55, large: 0.45, kinds: { large: 'secretPassage' }, street: true, forceCellar: 0.4 },                                                               // 隠し通路（大だけ）
+        clock: { none: 0.55, small: 0.45, kinds: { small: 'gearPit' }, street: true, forceCellar: 0.4 },                                                                        // 歯車の地下（小だけ）
+        dining: { none: 0.3, small: 0.4, medium: 0.3, kinds: { small: 'wineCellar', medium: 'aleVault' }, street: true, forceCellar: 0.4 },                                    // 酒蔵／樽の貯蔵庫
+        throne: { none: 1, kinds: {} }                                                                                                          // 主の間（最後の階）
+      },
+      // ステージ 5（淫魔城。2026-12-18）：地面の上のマップだけ（data/brothelFloors.js の id）。第 2 階層の上から上は、城の上の階なので地下は無い
+      brothel: {
+        gate: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'moatGate', medium: 'outerCells', large: 'moatTunnel' }, street: true },   // 堀の水門室／城外の地下牢／城の下の地下水路
+        servants: { none: 0.25, small: 0.3, medium: 0.3, large: 0.15, kinds: { small: 'servantsStore', medium: 'castleWash', large: 'sewer' }, street: true }   // 使用人の食料庫／地下の洗い場／城の下水道
+      }
     },
     ambushChance: 0.6, ambushMax: 2, ambushMinLen: 7,
     sniper: { chance: 0.75, min: 1, max: 2, powerMul: 1.25, rangeAdd: 2 },

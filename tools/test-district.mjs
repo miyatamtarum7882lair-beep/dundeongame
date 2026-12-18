@@ -196,8 +196,11 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
 
 // 酒場：座っている子は、隣を通るまで動かない。隣を通ると立ち上がって、誘う
 {
-  const { exp, c } = enter({ terrain: 'tavern' });
-  const sat = enemies(exp).filter((u) => u.seated);
+  // エリートは座らないので、階の子がみなエリートだと誰も座らない（くじ）。座る子のいる階を引きなおす
+  let t = null;
+  let sat = [];
+  for (let k = 0; k < 8 && !sat.length; k++) { t = enter({ terrain: 'tavern' }); sat = enemies(t.exp).filter((u) => u.seated); }
+  const { exp, c } = t;
   assert.ok(sat.length >= 1, '座っている子がいる');
   const u = sat[0];
   let shown = 0;

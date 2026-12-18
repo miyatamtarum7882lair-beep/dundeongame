@@ -51,7 +51,10 @@ export function spanAt(map, x, y) {
   let v = null;
   if (map.tiles[k] !== TILE.WALL && !stairAt(map, x, y)) {
     const own = levelAt(map, x, y);
+    // 2026-12-18 ステージ 2：木の上の吊り橋（高さ 5 以上）は、両がわの木（壁のマス）も低い側に数える
+    const canopy = (map.stageId === 'meadow' || map.stageId === 'district') && own >= 5;   // 2026-12-18 ステージ 3：屋根の上の渡り橋も（両がわの建物）
     const low = (xx, yy) => {
+      if (canopy && inB(map, xx, yy) && map.tiles[yy * map.w + xx] === TILE.WALL && !map.height[yy * map.w + xx]) return 0;
       if (!inB(map, xx, yy) || map.tiles[yy * map.w + xx] === TILE.WALL || stairAt(map, xx, yy)) return null;
       const h = levelAt(map, xx, yy);
       return own - h >= 2 ? h : null;
@@ -230,6 +233,7 @@ function rimLineY(P, map, x, y, T, cam) {
 function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, time = 0, side = 1, endA = false, endB = false } = {}) {
   const at = (t, h) => P.ground(L.ax + (L.bx - L.ax) * t, L.ay + (L.by - L.ay) * t, h);
   const slab = style === 'rope' ? 8 : style === 'iron' || style === 'steel' ? 10 : 14;
+  if (style === 'rope' && hTop - hBot > 90) { suspension(g, at, hTop, S, L); return; }   // 2026-12-18：高い吊り橋は、下に橋脚の無い、綱で吊った板の橋
   const hs0 = hTop - slab;
   if (hs0 <= hBot + 4) {   // 低すぎる橋：桁だけ
     shade(g, [at(0, hTop), at(1, hTop), at(1, hBot), at(0, hBot)], S.face);
@@ -372,6 +376,50 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   }
   if (side < 1) shade(g, outline, `rgba(10,0,20,${(1 - side).toFixed(2)})`);
+}
+
+/**
+ * 吊り橋の面（2026-12-18。ステージ 2 の木の上の吊り橋）：板の床の厚み（板の小口が並ぶ）・床の下の横木・
+ *   床から垂れる蔦と、桃色の小さな花（下は木なので、橋脚は描かない）
+ */
+function suspension(g, at, hTop, S, L) {
+  const slab = 7;
+  // 板の小口（床の厚み）
+  shade(g, [at(0, hTop), at(1, hTop), at(1, hTop - slab), at(0, hTop - slab)], S.face);
+  g.strokeStyle = S.dark;
+  g.lineWidth = Math.max(0.6, at(0.5, hTop).s * 1.2);
+  for (let t = 0.0625; t < 1; t += 0.125) {
+    const a = at(t, hTop), b = at(t, hTop - slab);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
+  // 床の下の横木（2 本の綱が、板を下から支える）
+  g.strokeStyle = S.cap;
+  g.lineWidth = Math.max(1, at(0.5, hTop).s * 1.8);
+  const r0 = at(0, hTop - slab - 1), r1 = at(1, hTop - slab - 1);
+  g.beginPath(); g.moveTo(r0.x, r0.y); g.lineTo(r1.x, r1.y); g.stroke();
+  // 床から垂れる蔦（ゆれる）と花
+  const tm = performance.now() / 1000;
+  for (let k = 0; k < 3; k++) {
+    const t = 0.15 + 0.32 * k + 0.1 * tileHash(k, Math.round(L.ax), 4411);
+    const len = 18 + 26 * tileHash(Math.round(L.ax), k, 4412);
+    const top = at(t, hTop - slab);
+    const sway = Math.sin(tm * 1.1 + k * 2 + L.ax * 0.01) * 3 * top.s;
+    const bot = at(t, hTop - slab - len);
+    g.strokeStyle = 'rgba(70,120,60,0.9)';
+    g.lineWidth = Math.max(0.8, top.s * 1.4);
+    g.beginPath(); g.moveTo(top.x, top.y); g.quadraticCurveTo(top.x + sway, (top.y + bot.y) / 2, bot.x + sway * 1.6, bot.y); g.stroke();
+    for (let j = 1; j <= 3; j++) {   // 葉
+      const u = j / 3.4;
+      const lx = top.x + (bot.x + sway * 1.6 - top.x) * u + sway * (1 - u) * 0.5, ly = top.y + (bot.y - top.y) * u;
+      g.fillStyle = j % 2 ? '#5a9a48' : '#467e3a';
+      g.beginPath(); g.ellipse(lx + (j % 2 ? 2 : -2) * top.s, ly, 2.4 * top.s, 1.3 * top.s, j % 2 ? 0.6 : -0.6, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#ff8fc8';   // 先の花
+    const fx = bot.x + sway * 1.6, fy = bot.y;
+    for (let p = 0; p < 5; p++) { const a = (p / 5) * Math.PI * 2; g.beginPath(); g.arc(fx + Math.cos(a) * 1.8 * top.s, fy + Math.sin(a) * 1.8 * top.s, 1.3 * top.s, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#ffe6f2';
+    g.beginPath(); g.arc(fx, fy, 0.9 * top.s, 0, Math.PI * 2); g.fill();
+  }
 }
 
 /** 手すり 1 マスぶん（A → B。h0：床の高さ）。back：奥の手すり（少し暗く） */

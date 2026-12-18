@@ -41,8 +41,9 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   // 地下室（2026-12-02 に作り直し）：部屋のふちから、岩の中へ 1 マス幅の下り階段（1 マスで 2 段ずつ・stairLen マス）を掘り、
   //   その先に、6 段低い地下室を掘る。地下室の奥の壁ぞいに牢（2 マスずつ・鉄格子）。捧げの泉は、地下室のまん中（exploration.placeFountain）
   const BM = R.basement ?? {};
+  STRICT_ROCK = stageId === 'mansion' || stageId === 'brothel';   // 淫魔城も（檻・燭台・胸像・衣装棚の壁は掘らない）
   // 2026-12-18：マップ（地形）ごとの地下（R.underground）：大中小（地下水路・地下貯水槽・地下室 など）から選ぶ。地下の無い階も。決めていない地形は、これまでどおり
-  const UG = terrain ? R.underground?.[terrain] : null;
+  const UG = terrain ? (stageId === 'mansion' || stageId === 'brothel' ? R.underground?.[stageId]?.[terrain] : R.underground?.[terrain]) : null;   // 2026-12-18：淫魔城も（マップの名前で）   // 屋敷（2026-12-18）：部屋の種類の階ごと（名前がステージ 1 と重なるので、別の表）
   if (!onlyStructures && UG) out.basement = carveUnderground({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, UG, force: forceBasement && (BM[stageId] ?? 0) > 0 });
   else if (!onlyStructures && ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0))) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, small: (BM[stageId] ?? 0) >= 1 });   // 必ず出る階（淫魔城の地下牢）は、小さい地下室でも（2026-12-05）
   if (onlyBasement) { if (out.basement || baseHeight) out.height = height; return out; }   // 屋敷：地下室だけ（高さは、屋敷の高さに重ねる）
@@ -66,7 +67,7 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   const ST = R.structures ?? {};
   const W00 = ST.weights?.[stageId] ?? { dais: 1, terrace: 1, arena: 1, ziggurat: 1, mezzanine: 1, bridge: 1, imperial: 1, loft: 1 };
   // 2026-12-10：マップ（地形）ごとの出やすさの倍率（その地形らしい構造が出やすい。牢獄＝看守の渡り廊下・書庫＝中二階 など）
-  const TM = (terrain && ST.terrainMul?.[terrain]) || null;
+  const TM = (terrain && (stageId === 'mansion' || stageId === 'brothel' ? ST.terrainMul?.[stageId]?.[terrain] : ST.terrainMul?.[terrain])) || null;
   const W0 = TM ? Object.fromEntries([...new Set([...Object.keys(W00), ...Object.keys(TM)])].map((k) => [k, (W00[k] ?? 0) * (TM[k] ?? 1) + (W00[k] == null ? TM[k] : 0)])) : W00;
   const nWant = rnd() < (ST.chance?.[stageId] ?? 0.9) ? ri(ST.min?.[stageId] ?? 1, ST.max?.[stageId] ?? 3) : 0;
   const setH = (x, y, v) => { height[at(x, y)] = v; };
@@ -412,6 +413,18 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
     }
   }
   lmMode = false;
+  // 2026-12-18 ステージ 2：木の上の吊り橋（空中回廊）。2 つの空き地のふちに岩の塔（高さ 6）を立て、そのあいだの森（木のマス）の上を、
+  //   1 マス幅の高い吊り橋で結ぶ（ui/span3d.js の rope）。橋の下は木なので、地面の通り道はふさがない（塔と段で、空き地がとぎれないかも確かめる）
+  const canopyP = (terrain && ST.canopyBridge?.[terrain]) || 0;
+  if ((stageId === 'meadow' || stageId === 'district') && canopyP > 0 && rnd() < canopyP) {   // 2026-12-18 ステージ 3：建物の屋根の上の渡り橋（屋上の塔から塔へ）
+    const got = canopyBridge({ w, h, tiles, deco, height, used, start, stairs, rnd, plain, flight, setH });
+    if (got) {
+      for (const p of got.foot) used[at(p.x, p.y)] = 1;
+      const o = { kind: 'skyBridge', ...got, room: null, canopy: true };
+      out.structures.push(o);
+      out.daises.push(o);
+    }
+  }
   const nLm = out.structures.length;
   const usedKinds = new Map();
   for (const r of rooms2) {
@@ -497,7 +510,7 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
   const depth = BM.depth ?? 6;
   const per = depth / L;   // 1 マスで下りる段の数
   const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
+  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !notRock(deco[at(x, y)]) && !used[at(x, y)];
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
   const cand = [...rooms].filter((r) => r.w >= 3 && r.h >= 3 && (small || !r.hall) && !(start && inRect(r, start.x, start.y))).sort(() => rnd() - 0.5);
   // 入口のマスは、始まりから歩いて行けること（閉じた牢の中などから掘らない）
@@ -597,7 +610,85 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
   return null;
 }
 
+/**
+ * 木の上の吊り橋（2026-12-18。ステージ 2）：同じ行の、木のマスの続き（3〜12 マス）の両はしに空き地があれば、
+ *   その空き地のふちに岩の塔（tw × 3・高さ 6）を立て、木の上を 1 マス幅の橋（高さ 6）で結ぶ。塔へは、塔の南の 3 マスの階段。
+ *   塔と階段で、地面の通り道がとぎれないこと（始まりから歩ける高さ 0 の床が、ほかに減らない）を確かめる
+ */
+function canopyBridge({ w, h, tiles, deco, height, used, start, stairs, rnd, plain, flight, setH }) {
+  const at = (x, y) => y * w + x;
+  const top = 6;
+  const tree = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && deco[at(x, y)] === 0 && !used[at(x, y)];
+  // 地面（高さ 0 の床）の、始まりから歩けるマス。block：ふさぐマス
+  const groundReach = (block) => {
+    const seen = new Uint8Array(w * h);
+    if (!start) return seen;
+    const q = [at(start.x, start.y)];
+    seen[q[0]] = 1;
+    while (q.length) {
+      const k = q.pop();
+      const x = k % w, y = (k - x) / w;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = at(nx, ny);
+        if (seen[j] || block?.has(j) || tiles[j] === TILE.WALL || height[j] !== 0) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+    }
+    return seen;
+  };
+  const base = groundReach(null);
+  const cand = [];
+  for (let by = 2; by < h - 6; by++) {
+    let a = -1;
+    for (let x = 1; x < w; x++) {
+      if (x < w - 1 && tree(x, by)) { if (a < 0) a = x; continue; }
+      if (a >= 0) { const b = x - 1; if (b - a + 1 >= 3 && b - a + 1 <= 12) cand.push([a, b, by]); }
+      a = -1;
+    }
+  }
+  shuffle(cand, rnd);
+  for (const [a, b, by] of cand.slice(0, 400)) {
+    for (const tw of [3, 2]) {
+      const foot = [];
+      const towers = [];
+      for (let dy = -1; dy <= 1; dy++) for (let k = 1; k <= tw; k++) towers.push({ x: a - k, y: by + dy }, { x: b + k, y: by + dy });
+      const stA = [0, 1, 2].map((k) => ({ x: a - 2, y: by + 2 + k })), stB = [0, 1, 2].map((k) => ({ x: b + 2, y: by + 2 + k }));
+      foot.push(...towers, ...stA, ...stB);
+      if (!foot.every((p) => plain(p.x, p.y))) continue;
+      const doorA = { x: a - 2, y: by + 5 }, doorB = { x: b + 2, y: by + 5 };   // 階段の下の床
+      if (![doorA, doorB].every((p) => p.y < h - 1 && tiles[at(p.x, p.y)] === TILE.FLOOR && height[at(p.x, p.y)] === 0 && !used[at(p.x, p.y)] && base[at(p.x, p.y)])) continue;
+      if (stairs && foot.some((p) => p.x === stairs.x && p.y === stairs.y)) continue;
+      const block = new Set(foot.map((p) => at(p.x, p.y)));
+      const after = groundReach(block);
+      let ok = true;
+      for (let k = 0; k < w * h && ok; k++) if (base[k] && !block.has(k) && !after[k]) ok = false;
+      if (!ok) continue;
+      // 建てる
+      for (const p of towers) setH(p.x, p.y, top);
+      const perch = [];
+      for (let x = a; x <= b; x++) { const k = at(x, by); tiles[k] = TILE.FLOOR; deco[k] = 0; height[k] = top; perch.push({ x, y: by }); }
+      const steps = [...flight(a - 2, by + 4, 0, -1, 0, top, 3), ...flight(b + 2, by + 4, 0, -1, 0, top, 3)];
+      const x0 = a - tw, x1 = b + tw;
+      return { x: x0, y: by - 1, w: x1 - x0 + 1, h: 6, steps, perch, top, sky: { by, x0: a, x1: b }, foot: [...foot, ...perch, doorA, doorB] };
+    }
+  }
+  return null;
+}
+
 // ---------------- 2026-12-18：マップごとの地下（大中小） ----------------
+/** 掘ってはいけない「壁」（2026-12-18 ステージ 2：草原の川・生け垣・川の橋。木の壁は掘れる） */
+const NOT_ROCK = new Set([10, 11, 12]);   // DECO.WATER・BRIDGE・HEDGE（generate.js と互いに読みこむので、数で）
+// 2026-12-18 ステージ 3：街の置き物（屋台・噴水・ソファ・カウンター・テーブル・樽・がれき・小屋の壁・格子）の下も掘らない。使うときに作る
+let KEEP_DECO = null;
+let STRICT_ROCK = false;   // 屋敷（2026-12-18）：飾りのある壁（棚・肖像画・大釜 など）は、どれも掘らない
+const notRock = (d) => {
+  if (STRICT_ROCK && d) return true;
+  KEEP_DECO ??= new Set([DECO.STALL, DECO.FOUNTAIN, DECO.SOFA, DECO.COUNTER, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.RUBBLE, DECO.JUNK, DECO.SHACK_WALL, DECO.BARS].filter((v) => v != null));
+  return NOT_ROCK.has(d) || KEEP_DECO.has(d);
+};
 /** 始まりから歩いて行けるマス */
 function reachFrom(w, h, tiles, start) {
   const reach = new Uint8Array(w * h);
@@ -626,9 +717,10 @@ function boxOf(pts) {
 /**
  * 地下の種類（マップごとに、どの大きさにどれを使うかは B.relief.underground）。
  *   shape 'cellar'：地下室（carveCellar）／'chamber'：部屋（入口 1 つ。grid の図のとおり）／'tunnel'：長いトンネル（入口 2 つ。row(u, v) で中身）
- *   grid の記号（v＝行：入口の階段から奥へ・u＝列）：. 床／F 捧げの泉の床／# 岩の柱／~ 水（通れない・見通しは通す）／S 本棚／| 鉄格子／c 牢の中の床
+ *   grid の記号（v＝行：入口の階段から奥へ・u＝列）：. 床／F 捧げの泉の床／# 岩の柱／~ 水（通れない・見通しは通す）／S 本棚／| 鉄格子／c 牢の中の床／B 樽
  *   入口の階段は、1 行目のまん中の列（u = 幅の半分）に下りる
  */
+// 水（~）は、かならず四角に（水面の映りこみは、水の四角ぜんたいに描く）
 const UG_KINDS = {
   cellar: { shape: 'cellar' },
   // 石の回廊（中）：地下貯水槽。柱が 4 本と、まん中の水槽
@@ -667,8 +759,207 @@ const UG_KINDS = {
   hotRiver: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
     note: 'この階には地下の湯の川がある……どこかの細い階段の下から、湯の流れる音が聞こえる（入口は 2 つ）' },
   stacks: { shape: 'tunnel', BD: 4, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'floor' : 'shelf') : 'floor'),
-    note: 'この階には地下の書架の回廊がある……どこかの細い階段の下に、本の並ぶ長い回廊（入口は 2 つ）' }
+    note: 'この階には地下の書架の回廊がある……どこかの細い階段の下に、本の並ぶ長い回廊（入口は 2 つ）' },
+  // ---- ステージ 2（甘い香りの草原。2026-12-18）：木の根の下の、土と岩のほら穴。壁は土の壁（ui/meadowCave.js） ----
+  // 草原（小・中・大）：土のほら穴／洞窟の泉／地下の小川（木の橋）
+  burrow: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '.......', '#..#..#'],
+    ['#...#', '..F..', '.....', '#...#']
+  ], note: 'この階には土のほら穴がある……草むらの下の細い段から、甘い土の匂いと、捧げの泉の水音' },
+  caveSpring: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '..~~~~...', '..~~~~.#.', '..~~~~...', '##.....##'],
+    ['#.....#', '...F...', '.~~~~..', '.~~~~..', '#.....#']
+  ], note: 'この階には洞窟の泉がある……草むらの下の細い段から、湧き水のしたたる音が聞こえる' },
+  creek: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の小川がある……どこかの草むらの下から、さらさら流れる水の音（入口は 2 つ）' },
+  // 森（小・中・大）：根のうろ／根の洞窟と湧き水／根のトンネル（太い根の柱の列で、2 本の道に分かれる）
+  rootHollow: { shape: 'chamber', grids: [
+    ['#.....#', '.#.F.#.', '.......', '#.#.#.#', '.......'],
+    ['#...#', '..F..', '.#.#.', '.....']
+  ], note: 'この階には根のうろがある……大きな木の根もとの段から、湿った土と、捧げの泉の水音' },
+  rootCave: { shape: 'chamber', grids: [
+    ['##.....##', '#...F...#', '..#...#..', '..~~~~...', '.#~~~~.#.', '.........', '#.#...#.#'],
+    ['#.....#', '...F...', '.#~~~#.', '..~~~..', '#.....#']
+  ], note: 'この階には根の洞窟がある……大きな木の根もとの段から、根を伝う湧き水の音が聞こえる' },
+  rootTunnel: { shape: 'tunnel', BD: 4, every: 4, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'floor' : 'root') : 'floor'),
+    note: 'この階には根のトンネルがある……どこかの木の根もとの段の下で、太い根が道を分けている（入口は 2 つ）' },
+  // 川辺（小・中・大）：川辺のほら穴／湧き水の洞窟／地下の川（幅の広い流れと、木の橋）
+  riverCave: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.....']
+  ], note: 'この階には川辺のほら穴がある……土手の下の細い段から、水のしたたる音が聞こえる' },
+  springCave: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '.~~~~~~~.', '.~~~~~~~.', '.........', '#.#...#.#'],
+    ['#.....#', '...F...', '.~~~~~.', '.~~~~~.', '.......']
+  ], note: 'この階には湧き水の洞窟がある……土手の下の細い段から、こんこんと湧く水の音' },
+  undercurrent: { shape: 'tunnel', BD: 5, flow: true, row: (v, cross) => (v >= 1 && v <= 3 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の川がある……どこかの土手の下から、ごうごうと流れる水の音（入口は 2 つ）' },
+  // お花畑（小だけ）：球根の地下室（乾いた土の部屋。水は無い）
+  bulbCellar: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '.#...#.', '#.....#'],
+    ['#...#', '..F..', '#...#']
+  ], note: 'この階には球根の地下室がある……花の下の細い段から、甘い球根の匂いと、捧げの泉の水音' }
 };
+// ---- ステージ 3（淫魔の繁華街。2026-12-18）：街の下の、石とれんがの地下。壁は切り石（ui/dungeonView.js の街の地下） ----
+// 噴水の広場（小・中・大）：噴水の水槽室／地下のポンプ室（柱と水槽）／地下の水道（入口 2 つ。石橋）
+Object.assign(UG_KINDS, {
+  fountainVault: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.....']
+  ], note: 'この階には噴水の水槽室がある……広場のすみの細い階段の下から、噴水の水音が聞こえる' },
+  pumpHall: { shape: 'chamber', grids: [
+    ['.........', '.#..F..#.', '..~~~~~..', '..~~~~~..', '.#.....#.', '.........'],
+    ['.......', '.#.F.#.', '..~~~..', '.#...#.', '.......']
+  ], note: 'この階には地下のポンプ室がある……細い階段の下から、水を汲む音と、捧げの泉の水音' },
+  aqueduct: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の水道がある……どこかの細い階段の下から、流れる水の音が聞こえる（入口は 2 つ）' },
+  // 地下のクラブ（小・中・大）：VIP の隠し部屋（柱）／檻の舞台（通路の両がわに檻）／地下の抜け道（柱の列で 2 本の道に）
+  vipRoom: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '.#.....#.', '.........', '##.#.#.##'],
+    ['#.....#', '...F...', '.#...#.', '.......']
+  ], note: 'この階には VIP の隠し部屋がある……細い階段の下から、甘い香水と、低い音楽が漏れてくる' },
+  cageStage: { shape: 'chamber', grids: [
+    ['##...##', 'c|...|c', 'c|.F.|c', '##...##', 'c|...|c', '##...##'],
+    ['##...##', 'c|.F.|c', '##...##']
+  ], note: 'この階には檻の舞台がある……細い階段の下から、鎖の音と、くすくす笑う声' },
+  backTunnel: { shape: 'tunnel', BD: 3, every: 3, row: (v, cross) => (v === 1 ? (cross ? 'floor' : 'root') : 'floor'),
+    note: 'この階には地下の抜け道がある……どこかの細い階段の下で、柱の列が道を分けている（入口は 2 つ）' },
+  // 雨の裏通り（小・中・大）：雨水ます／雨水の貯留槽（柱と、広い水）／雨水の地下水路（鉄の格子橋）
+  drainPit: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.....']
+  ], note: 'この階には雨水ますがある……路地の格子の下から、雨水のしたたる音が聞こえる' },
+  stormTank: { shape: 'chamber', grids: [
+    ['.#.....#.', '....F....', '.~~~~~~~.', '.~~~~~~~.', '.#.....#.', '.........'],
+    ['.#...#.', '...F...', '.~~~~~.', '.~~~~~.', '.......'],
+    ['#...#', '..F..', '.~~~.', '.~~~.', '.....']   // 細い街区にも入る
+  ], note: 'この階には雨水の貯留槽がある……細い階段の下から、たまった雨水の、ぴちょん、という音' },
+  stormDrain: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には雨水の地下水路がある……どこかの格子の下から、ごうごうと流れる雨水の音（入口は 2 つ）' },
+  // 酒場（小・中）：酒蔵（壁ぞいに樽）／樽の貯蔵庫（樽の島）。大は無し
+  wineCellar: { shape: 'chamber', grids: [
+    ['B.....B', 'B..F..B', 'B.....B', 'BBB.BBB'],
+    ['B...B', 'B.F.B', 'B...B']
+  ], note: 'この階には酒蔵がある……細い階段の下から、甘いお酒の匂いと、捧げの泉の水音' },
+  aleVault: { shape: 'chamber', grids: [
+    ['.........', '.BB.F.BB.', '.........', '.BB...BB.', '.........'],
+    ['.......', '.B.F.B.', '.......', '.B...B.']
+  ], note: 'この階には樽の貯蔵庫がある……細い階段の下に、樽がずらりと並んでいる' },
+  // スラム街（小・中）：隠れ家／下水のたまり（いまは使っていない：スラムには掘れる岩が無い。B.relief.underground.slum）
+  hideout: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '.#...#.'],
+    ['#...#', '..F..', '.....']
+  ], note: 'この階には隠れ家がある……小屋のすき間の細い段から、ひそひそ声と、捧げの泉の水音' },
+  sewerPool: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '.~~~~~...', '.~~~~~.#.', '.........'],
+    ['#.....#', '...F...', '.~~~~..', '.......']
+  ], note: 'この階には下水のたまりがある……路地の格子の下から、よどんだ水の音が聞こえる' }
+});
+// ---- ステージ 4（夢見の屋敷。2026-12-18）：お屋敷の地下。部屋の種類の階ごと（B.relief.underground.mansion） ----
+Object.assign(UG_KINDS, {
+  // 大浴場（小・中・大）：湯沸かしの釜場（湯桶）／源泉の湯殿／地下の湯の樋（朱塗りの橋）
+  boilerRoom: { shape: 'chamber', grids: [
+    ['B.....B', '...F...', '..~~~..', 'B.....B'],
+    ['B...B', '..F..', '.~~~.', '.....']
+  ], note: 'この階には湯沸かしの釜場がある……細い階段の下から、湯の沸く音と、甘い湯気が上ってくる' },
+  sourceSpring: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '.~~~~~~..', '.~~~~~~#.', '.........', '##.....##'],
+    ['#.....#', '...F...', '.~~~~~.', '.~~~~~.', '#.....#']
+  ], note: 'この階には源泉の湯殿がある……細い階段の下から、湯の湧く音と、甘い湯気' },
+  hotConduit: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の湯の樋がある……どこかの細い階段の下から、湯の流れる音（入口は 2 つ）' },
+  // 狐の社（小・中・大）：狐の巣穴／地下の祠（柱の列）／稲荷の地下参道（柱の列で 2 本の道）
+  foxDen: { shape: 'chamber', grids: [
+    ['#.....#', '.#.F.#.', '.......', '#.#.#.#'],
+    ['#...#', '..F..', '#...#']
+  ], note: 'この階には狐の巣穴がある……石段の下から、くすくす笑う声と、捧げの泉の水音' },
+  underShrine: { shape: 'chamber', grids: [
+    ['.........', '.#..F..#.', '.........', '.#.....#.', '.........', '.#.....#.'],
+    ['.......', '.#.F.#.', '.......', '.#...#.']
+  ], note: 'この階には地下の祠がある……石段の下で、狐火がゆれている' },
+  foxPassage: { shape: 'tunnel', BD: 3, every: 3, row: (v, cross) => (v === 1 ? (cross ? 'floor' : 'root') : 'floor'),
+    note: 'この階には稲荷の地下参道がある……どこかの石段の下で、朱い柱の列が奥へ続いている（入口は 2 つ）' },
+  // 魔女の研究室（小・中）：薬の貯蔵庫（樽）／地下の錬金室（薬の水槽）。大は無し
+  potionStore: { shape: 'chamber', grids: [
+    ['B.....B', 'B..F..B', 'B.....B', 'BB...BB'],
+    ['B...B', 'B.F.B', 'B...B']
+  ], note: 'この階には薬の貯蔵庫がある……細い階段の下から、甘い薬の匂い' },
+  alchemyVault: { shape: 'chamber', grids: [
+    ['.........', '.#..F..#.', '...~~~...', '...~~~...', '.#.....#.', '.........'],
+    ['.......', '.#.F.#.', '..~~~..', '.......']
+  ], note: 'この階には地下の錬金室がある……細い階段の下で、薬の水槽がぼうっと光っている' },
+  // 庭園（小・中・大）：庭のグロット（洞窟の泉）／地下の貯水槽／地下の用水路（石橋）
+  grottoFolly: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.....']
+  ], note: 'この階には庭のグロットがある……生け垣の陰の段から、湧き水のしたたる音' },
+  gardenCistern: { shape: 'chamber', grids: [
+    ['.........', '.#..F..#.', '...~~~...', '...~~~...', '.#.....#.', '.........'],
+    ['.......', '.#.F.#.', '..~~~..', '.#...#.', '.......']
+  ], note: 'この階には庭の地下の貯水槽がある……細い階段の下から、水のしたたる音' },
+  gardenCanal: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の用水路がある……どこかの細い階段の下から、流れる水の音（入口は 2 つ）' },
+  // 礼拝堂（小・中・大）：納骨堂（石の棺）／地下墓所／カタコンベ（柱の列）
+  crypt: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '.#.#.#.', '.......', '#.#.#.#'],
+    ['#...#', '..F..', '.#.#.', '.....']
+  ], note: 'この階には納骨堂がある……祭壇の陰の段から、冷たい空気と、捧げの泉の水音' },
+  ossuary: { shape: 'chamber', grids: [
+    ['.........', '.#.#F#.#.', '.........', '.#.#.#.#.', '.........'],
+    ['.......', '.#.F.#.', '.......', '.#.#.#.']
+  ], note: 'この階には地下墓所がある……細い階段の下で、ろうそくが一本だけ燃えている' },
+  catacomb: { shape: 'tunnel', BD: 3, every: 3, row: (v, cross) => (v === 1 ? (cross ? 'floor' : 'root') : 'floor'),
+    note: 'この階にはカタコンベがある……どこかの細い階段の下に、柱の並ぶ長い墓所（入口は 2 つ）' },
+  // 厨房（小・中・大）：食料庫（樽）／酒蔵は wineCellar／井戸の地下水路
+  pantry: { shape: 'chamber', grids: [
+    ['B.....B', '...F...', '.B...B.', 'B.....B'],
+    ['B...B', '..F..', 'B...B']
+  ], note: 'この階には食料庫がある……細い階段の下から、甘いお菓子とお酒の匂い' },
+  wellStream: { shape: 'tunnel', BD: 3, flow: true, every: 4, row: (v, cross) => (v === 1 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には井戸の地下水路がある……どこかの細い階段の下から、冷たい水の流れる音（入口は 2 つ）' },
+  // 洗濯場（小・中・大）：地下の洗い場／浸け置きの水槽／排水路（鉄の格子橋）
+  washPit: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.....']
+  ], note: 'この階には地下の洗い場がある……細い階段の下から、石けんの匂いと水の音' },
+  soakTank: { shape: 'chamber', grids: [
+    ['.#.....#.', '....F....', '.~~~~~~~.', '.~~~~~~~.', '.........'],
+    ['#...#', '..F..', '.~~~.', '.~~~.', '.....']
+  ], note: 'この階には浸け置きの水槽がある……細い階段の下で、シーツが泡の中に沈んでいる' },
+  laundryDrain: { shape: 'tunnel', BD: 3, flow: true, every: 4, row: (v, cross) => (v === 1 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には洗濯場の排水路がある……どこかの格子の下から、泡まじりの水の音（入口は 2 つ）' },
+  // 肖像画の回廊（大だけ）：隠し通路（柱の列）
+  secretPassage: { shape: 'tunnel', BD: 3, every: 3, row: (v, cross) => (v === 1 ? (cross ? 'floor' : 'root') : 'floor'),
+    note: 'この階には隠し通路がある……どこかの額縁の裏の段から、長い通路が続いている（入口は 2 つ）' },
+  // 時計塔（小だけ）：歯車の地下（柱）
+  gearPit: { shape: 'chamber', grids: [
+    ['#.....#', '.#.F.#.', '.......', '#.#.#.#'],
+    ['#...#', '..F..', '.#.#.']
+  ], note: 'この階には歯車の地下がある……細い階段の下から、かちこち、と大きな歯車の音' }
+});
+// ---- ステージ 5（淫魔城。2026-12-18）：地面の上にあるマップ（城門前・使用人の区画）だけ。上の階層には地下が無い ----
+Object.assign(UG_KINDS, {
+  // 城門前（小・中・大）：堀の水門室／城外の地下牢（通路の両がわに牢）／城の下の地下水路（堀から城の下へ。入口 2 つ）
+  moatGate: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '..~~~..', '#.....#'],
+    ['#....#', '..F...', '.~~~..', '......']
+  ], note: 'この階には堀の水門室がある……生け垣の陰の段から、堀の水の音が聞こえる' },
+  outerCells: { shape: 'chamber', grids: [
+    ['##...##', 'c|...|c', 'c|.F.|c', '##...##', 'c|...|c', '##...##'],
+    ['##...##', 'c|.F.|c', '##...##']
+  ], note: 'この階には城外の地下牢がある……生け垣の陰の段から、鎖の音と、甘い笑い声' },
+  moatTunnel: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には城の下の地下水路がある……どこかの段の下から、堀へ流れる水の音（入口は 2 つ）' },
+  // 使用人の区画（小・中）：使用人の食料庫（樽）／城の地下の洗い場（水槽と柱）。大は城の下水道（sewer）
+  servantsStore: { shape: 'chamber', grids: [
+    ['B.....B', '...F...', '.B...B.', 'B.....B'],
+    ['B...B', '..F..', 'B...B']
+  ], note: 'この階には使用人の食料庫がある……細い階段の下から、甘いお菓子とお酒の匂い' },
+  castleWash: { shape: 'chamber', grids: [
+    ['.#.....#.', '....F....', '..~~~~~..', '..~~~~~..', '.........'],   // 水槽のまわりは空ける（柱は手前だけ。奥の床へ回れる）
+    ['#....#', '..F...', '.~~~..', '.~~~..', '......']
+  ], note: 'この階には城の地下の洗い場がある……細い階段の下から、泡まじりの水の音' }
+});
 export const UNDERGROUND_KINDS = Object.keys(UG_KINDS);
 
 /**
@@ -677,12 +968,14 @@ export const UNDERGROUND_KINDS = Object.keys(UG_KINDS);
  */
 function carveUnderground(args) {
   const { rnd, UG, force } = args;
-  if (force) { const got = carveCellar({ ...args, small: true }); return got && { kind: 'cellar', size: 'small', shape: 'cellar', ...got }; }
+  // 2026-12-18：forceCellar（屋敷）：パンストのお姉さんの階でも、この割合でだけ牢の地下室。ほかは、その階らしい地下（引けなければ牢の地下室）
+  const forced = () => { const got = carveCellar({ ...args, small: true }); return got && { kind: 'cellar', size: 'small', shape: 'cellar', ...got }; };
+  if (force && rnd() < (UG.forceCellar ?? 1)) return forced();
   let size = 'small';
   const list = ['none', 'small', 'medium', 'large'].map((k) => [k, UG[k] ?? 0]);
   let t = rnd() * list.reduce((a, [, v]) => a + v, 0);
   for (const [k, v] of list) { t -= v; if (t <= 0) { size = k; break; } }
-  if (size === 'none') return null;
+  if (size === 'none') return force ? forced() : null;
   const order = size === 'large' ? ['large', 'medium', 'small'] : size === 'medium' ? ['medium', 'small'] : ['small'];
   for (const sz of order) {
     const kind = UG.kinds?.[sz];
@@ -691,7 +984,7 @@ function carveUnderground(args) {
     const got = K.shape === 'tunnel' ? carveTunnel(args, K) : K.shape === 'chamber' ? carveChamber(args, K) : carveCellar({ ...args, small: false });
     if (got) return { kind, size: sz, shape: K.shape, flow: Boolean(K.flow), ...got };
   }
-  return null;
+  return force ? forced() : null;
 }
 
 /** 下り階段 1 本（L マス）：tiles の点の列を、上（高さ 0）から下へ。dir：下りる向き */
@@ -707,10 +1000,11 @@ function stairRun(pts, dir, { tiles, deco, height, meta, w }, per) {
 /** 1 マスを、記号どおりに掘る（高さは地下の床） */
 function carveTile(k, sym, { tiles, deco, height }, depth) {
   height[k] = -depth;
-  if (sym === '#') { tiles[k] = TILE.WALL; deco[k] = DECO.NONE; return; }
+  if (sym === '#' || sym === 'root') { tiles[k] = TILE.WALL; deco[k] = DECO.NONE; return; }   // root：根のトンネルの、太い根の柱（2026-12-18）
   if (sym === '~' || sym === 'water') { tiles[k] = TILE.WALL; deco[k] = DECO.WATER; return; }
   if (sym === 'S' || sym === 'shelf') { tiles[k] = TILE.WALL; deco[k] = DECO.SHELF; return; }
   if (sym === '|') { tiles[k] = TILE.WALL; deco[k] = DECO.BARS; return; }
+  if (sym === 'B' || sym === 'barrel') { tiles[k] = TILE.WALL; deco[k] = DECO.BARREL; return; }   // 酒蔵の樽（2026-12-18 ステージ 3）
   tiles[k] = TILE.FLOOR;
   deco[k] = sym === 'bridge' ? DECO.BRIDGE : DECO.NONE;
 }
@@ -719,22 +1013,31 @@ function carveTile(k, sym, { tiles, deco, height }, depth) {
  * 部屋の地下（入口 1 つ）：部屋のふちから下り階段 → K.grids の図の部屋（大きい図から。入らなければ次の図）
  *   牢（c の床のかたまり）は、となりの | を格子にして、地下室の牢と同じ形で返す（combatCellar.js の牢番が使える）
  */
-function carveChamber({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta }, K) {
+function carveChamber({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, UG }, K) {
   const at = (x, y) => y * w + x;
   const L = BM.stairLen ?? 3;
   const depth = BM.depth ?? 6;
   const per = depth / L;
-  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
+  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !notRock(deco[at(x, y)]) && !used[at(x, y)];
   const reach = reachFrom(w, h, tiles, start);
   const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
   const cand = shuffle([...rooms].filter((r) => r.w >= 3 && r.h >= 3 && !(start && inRect(r, start.x, start.y))), rnd);
+  // 入口：部屋のふちのまん中から。UG.street（ステージ 3 の街。2026-12-18）：部屋が小さい街では、通りのどこからでも（岩に面した床）
+  const entries = [];
+  for (const r of cand) for (const [fx, fy] of shuffle([[0, -1], [0, 1], [-1, 0], [1, 0]], rnd)) entries.push([fx ? (fx > 0 ? r.x + r.w - 1 : r.x) : r.x + Math.floor(r.w / 2), fy ? (fy > 0 ? r.y + r.h - 1 : r.y) : r.y + Math.floor(r.h / 2), fx, fy]);
+  if (UG?.street) {
+    const more = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (tiles[at(x, y)] !== TILE.FLOOR || height[at(x, y)] !== 0 || used[at(x, y)]) continue;
+      for (const [fx, fy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (rock(x + fx, y + fy)) more.push([x, y, fx, fy]);
+    }
+    entries.push(...shuffle(more, rnd).slice(0, 500));
+  }
   for (const grid of K.grids) {
     const BD = grid.length, BW = grid[0].length;
     const mid = Math.floor(BW / 2);
-    for (const r of cand) {
-      for (const [fx, fy] of shuffle([[0, -1], [0, 1], [-1, 0], [1, 0]], rnd)) {
-        const ex = fx ? (fx > 0 ? r.x + r.w - 1 : r.x) : r.x + Math.floor(r.w / 2);
-        const ey = fy ? (fy > 0 ? r.y + r.h - 1 : r.y) : r.y + Math.floor(r.h / 2);
+    {
+      for (const [ex, ey, fx, fy] of entries) {
         if (tiles[at(ex, ey)] !== TILE.FLOOR || height[at(ex, ey)] !== 0 || !reach[at(ex, ey)] || (stairs && stairs.x === ex && stairs.y === ey)) continue;
         const rx = -fy, ry = fx;
         const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - mid), y: ey + fy * (L + 1 + v) + ry * (u - mid) });
@@ -796,7 +1099,7 @@ function carveTunnel({ w, h, tiles, deco, start, stairs, height, used, rnd, BM, 
   const per = depth / L;
   const BD = K.BD ?? 4;
   const every = K.every ?? 5;
-  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
+  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !notRock(deco[at(x, y)]) && !used[at(x, y)];
   const reach = reachFrom(w, h, tiles, start);
   const surf = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && height[at(x, y)] === 0 && reach[at(x, y)] && !used[at(x, y)] && !(stairs && stairs.x === x && stairs.y === y) && !(start && start.x === x && start.y === y);
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];

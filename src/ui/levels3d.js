@@ -3,6 +3,8 @@
 //   drawStairPersp：階段のマス。段ごとの踏み面（明るい）と蹴上げ（暗い）の、立った段の箱
 //   drawPitPersp：一段低い床（湯船の通り道）。手前の縁より奥だけに、沈んだ床と内側の壁の面
 
+import { drawFaceTrap } from './dungeon3d.js';
+
 const STAIR_N = 4;
 
 /** 面（4 点の多角形）をぬる */
@@ -118,7 +120,8 @@ export function drawStairPersp(g, P, x0, y0, T, RH, st, { alpha = 1, dim = false
 /**
  * 一段低い床。D：深さ。cap：真上から描いた床の絵（T × T）。walls：{ n, w, e } 内側の壁の面を描くか
  */
-export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1, masonry = false } = {}) {
+export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1, masonry = false, wallArt = null } = {}) {
+  // wallArt（2026-12-18 ステージ 2）：内がわの壁の絵（幅 T・高さ D。上が地面のふち）。あれば一色の面のかわりに貼る（草原の土と岩の壁）
   g.save();
   if (!noClip) clipAboveSouth(g, P, x0, y0, T);   // noClip：地下室の中にいる（上の階は透けている）
   const h = -D;
@@ -159,15 +162,16 @@ export function drawPitPersp(g, P, x0, y0, T, D, { cap = null, walls = {}, dim =
   // 沈んだ床の陰り
   face(g, [P.ground(x0, y0, h), P.ground(x0 + T, y0, h), P.ground(x0 + T, y0 + T, h), P.ground(x0, y0 + T, h)], dim ? 'rgba(0,0,0,0.55)' : 'rgba(20,10,40,0.28)');
   if (wallsAlpha < 1) g.globalAlpha *= wallsAlpha;   // 地下室にいる：手前の土の壁は薄く（2026-12-02）
-  const wallFace = (pts) => {
+  const wallFace = (pts, sx) => {
+    if (wallArt) { P.side(g, wallArt, sx, y0, y0 + T, 0, h, { n: 4 }); face(g, pts, 'rgba(10,0,20,0.42)'); return; }
     face(g, pts, wallCol);
     face(g, pts, 'rgba(10,0,20,0.35)');
   };
-  if (walls.w && P.tx > x0) { wallFace([P.ground(x0, y0, 0), P.ground(x0, y0 + T, 0), P.ground(x0, y0 + T, h), P.ground(x0, y0, h)]); courses(x0, y0, x0, y0 + T); }
-  if (walls.e && P.tx < x0 + T) { wallFace([P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0 + T, 0), P.ground(x0 + T, y0 + T, h), P.ground(x0 + T, y0, h)]); courses(x0 + T, y0, x0 + T, y0 + T); }
+  if (walls.w && P.tx > x0) { wallFace([P.ground(x0, y0, 0), P.ground(x0, y0 + T, 0), P.ground(x0, y0 + T, h), P.ground(x0, y0, h)], x0); courses(x0, y0, x0, y0 + T); }
+  if (walls.e && P.tx < x0 + T) { wallFace([P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0 + T, 0), P.ground(x0 + T, y0 + T, h), P.ground(x0 + T, y0, h)], x0 + T); courses(x0 + T, y0, x0 + T, y0 + T); }
   if (walls.n) {
     const pts = [P.ground(x0, y0, 0), P.ground(x0 + T, y0, 0), P.ground(x0 + T, y0, h), P.ground(x0, y0, h)];
-    face(g, pts, northCol);
+    if (wallArt) { drawFaceTrap(g, wallArt, pts[0], pts[1], pts[3], pts[2], 1); face(g, pts, 'rgba(10,0,20,0.12)'); } else face(g, pts, northCol);
     courses(x0, y0, x0 + T, y0);
     const a = pts[0];
     g.fillStyle = lipCol;

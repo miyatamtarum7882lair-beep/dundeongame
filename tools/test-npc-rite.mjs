@@ -23,7 +23,7 @@ function setup() {
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.combat.later = (_s, fn) => fn();
   // 横に 9 マス、上下に 2 マス開いた場所
-  const open = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 9; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const open = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 9; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
   let s = null;
   for (let y = 3; y < exp.map.h - 3 && !s; y++) for (let x = 2; x < exp.map.w - 10 && !s; x++) if (open(x, y)) s = { x, y };
   assert.ok(s, '開けた場所がある');

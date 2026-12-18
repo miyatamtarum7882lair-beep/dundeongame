@@ -18,7 +18,7 @@ function setup(join = ['priest', 'mage'], { open = false } = {}) {
   exp.map.isVisible = () => true;
   if (open) {   // 開けた所（主人公のまわり 4 マスが、ぜんぶ歩ける）へ
     // まわり 3 マスがぜんぶ歩ける所（無ければ、階を作り直す。繁華街は細い路地が多い）
-    const ok = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+    const ok = (x, y) => { const h0 = exp.map.heightAt(x, y); for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== h0) return false; return true; };   // 平らな所（2026-12-18：広場の台・段の上は選ばない）
     let s0 = null;
     for (let k = 0; k < 20 && !s0; k++) {
       if (k) { save.currentRun.seed = 1000 + k * 7919; exp.startFloor(1); exp.map.isVisible = () => true; }

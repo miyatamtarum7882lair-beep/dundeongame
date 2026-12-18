@@ -386,10 +386,12 @@ export const VINE_GAP = { chance: 0.25, maxThick: 2 };
 export const FENCE_GAP = { chance: 0.3, maxThick: 2 };
 const FENCE_TERRAINS = new Set(['plaza', 'rain', 'slum']);
 const ROOT_OPEN_DECO = new Set([DECO.HEDGE]);
-function hedgeGaps({ w, h, tiles, deco, rnd, chance = HEDGE_GAP.chance, maxThick = HEDGE_GAP.maxThick }) {
+function hedgeGaps({ w, h, tiles, deco, rnd, chance = HEDGE_GAP.chance, maxThick = HEDGE_GAP.maxThick, height = null }) {
   const at = (x, y) => y * w + x;
-  const floor = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] !== TILE.WALL;
-  const plainWall = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && deco[at(x, y)] === DECO.NONE;
+  // 2026-12-18：地下（ほら穴・地下水路）の柱・壁と、地下と地上のあいだの壁は、帳にしない（height：高さ 0 の所だけ）
+  const flat = (x, y) => !height || !height[at(x, y)];
+  const floor = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] !== TILE.WALL && flat(x, y);
+  const plainWall = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && deco[at(x, y)] === DECO.NONE && flat(x, y);
   const used = new Uint8Array(w * h);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     for (const [dx, dy] of [[1, 0], [0, 1]]) {
@@ -800,7 +802,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     ? [...rooms].filter((r) => r !== startRoom && (r.shape ?? 'rect') === 'rect' && !r.structure && r.w >= 7 && r.h >= 7).sort((a, b) => (b.w >= 9 && b.h >= 8) - (a.w >= 9 && a.h >= 8) || b.w * b.h - a.w * a.h)[0] ?? null
     : null;
   if (keepRoom) keepRoom.structure = 'keep';
-  const preRelief = D.layout === 'mansion' && RL0 && !lastMansion ? addRelief({ w, h, tiles, deco, rooms, start, stairs: null, rnd, ri, R: RL0, stageId: 'mansion', onlyStructures: true }) : null;
+  const preRelief = D.layout === 'mansion' && RL0 && !lastMansion ? addRelief({ w, h, tiles, deco, rooms, start, stairs: null, rnd, ri, R: RL0, stageId: 'mansion', terrain, onlyStructures: true }) : null;
   if (keepRoom?.structure === 'keep') keepRoom.structure = null;
   const mansion = D.layout === 'mansion' ? buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing: mansionWingOf(floor, D.floorsPerDungeon, rnd), last: floor >= D.floorsPerDungeon, theme: terrain, reserved: preRelief?.used ?? null }) : null;
   if (mansion && preRelief?.height) {   // 高さを重ねる（屋敷の回廊・高台・湯船と、大きな立体構造は重ならない）
@@ -962,9 +964,9 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   const RL = stairHalls && RL0c ? { ...RL0c, basement: { ...RL0c.basement, brothel: 0 } } : RL0c;   // 淫魔城の 2 枚の階：地下室は無し（下は、もう 1 枚の地図）
   const hoseHere = enemySpawns.some((s) => s.species === 'hoseOnee');   // 地下室の番人（パンストのお姉さん）がいる階は、地下室を掘ってみる
   const relief = RL && mansion && !bossGarden
-    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
+    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', terrain: terrain ?? (floor >= D.floorsPerDungeon ? 'throne' : null), baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain, forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain: variant?.id ?? terrain, forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
   if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）
@@ -992,14 +994,14 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 落とし穴（上の階）：吹き抜けのまわりの回廊と、廊下に。半分は隠れている
   if (mansion) mansion.decor = mansionFloorDecor({ w, h, tiles, deco, height: relief?.height ?? mansion.height ?? null, mansion });   // 屋敷の廊下の絨毯・戸口・高窓・敷物（2026-12-08。ui/manor3d.js）
-  if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd });   // 城門前：生け垣のすき間から、向こうが少し見える
+  if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd, height: castleHeight ?? relief?.height ?? null });   // 2026-12-18：地下（堀の水門・外の牢）の壁は生け垣にしない   // 城門前：生け垣のすき間から、向こうが少し見える
   // 2026-12-10：ステージ 1（地下迷宮）：薄い壁を、ところどころ「根と蔦の帳」に（DECO.HEDGE。通れない・すき間から奥が少し見える。ui/stage1Craft.js）
   const rootGaps = (stageId ?? 'dungeon') === 'dungeon' && !brothel && !mansion && !district && !meadow && terrain !== 'boss' && !fixedMap;
-  if (rootGaps) hedgeGaps({ w, h, tiles, deco, rnd, chance: ROOT_GAP.chance, maxThick: ROOT_GAP.maxThick });
+  if (rootGaps) hedgeGaps({ w, h, tiles, deco, rnd, chance: ROOT_GAP.chance, maxThick: ROOT_GAP.maxThick, height: relief?.height ?? null });
   if (district && FENCE_TERRAINS.has(terrain) && !fixedMap) hedgeGaps({ w, h, tiles, deco, rnd, chance: FENCE_GAP.chance, maxThick: FENCE_GAP.maxThick });   // 金網のフェンス（すき間から向こうが見える）
   // 2026-12-10：ステージ 2 の森：木と木のあいだの薄い所を、ところどころ「蔦の帳」に（通れない・すき間から奥が見える。ui/voidStage2.js）
-  if (meadow && !district && terrain === 'forest') hedgeGaps({ w, h, tiles, deco, rnd, chance: VINE_GAP.chance, maxThick: VINE_GAP.maxThick });
-  return { openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
+  if (meadow && !district && terrain === 'forest') hedgeGaps({ w, h, tiles, deco, rnd, chance: VINE_GAP.chance, maxThick: VINE_GAP.maxThick, height: relief?.height ?? null });
+  return { castleVariant: variant?.id ?? null, openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
      goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? dist0?.info?.bossSpot ?? null, boss: Boolean(bossGarden),
     bossMusic: Boolean(district && SC.lastTerrain && terrain === SC.lastTerrain),   // 2026-12-15：東洋の町の楼閣の庭（ボスの曲。ボスの庭園の決まりごと＝罠なしなどは使わない）

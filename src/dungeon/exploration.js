@@ -763,7 +763,7 @@ export class Exploration extends Emitter {
   /** 地下室の番人（パンストのお姉さん。2026-12-02）：一人は、地下室の階段の下で待っている */
   placeCellarKeeper() {
     const bm = this.cellar;
-    const hose = bm && this.units.find((u) => u.kind === 'enemy' && u.speciesId === 'hoseOnee' && !u.caged && !u.cellarHome);
+    const hose = bm?.cells?.length && this.units.find((u) => u.kind === 'enemy' && u.speciesId === 'hoseOnee' && !u.caged && !u.cellarHome);   // 2026-12-18：牢のある地下だけ（牢の無い地下室・水槽室などでは待たない）
     if (!hose) return;
     const last = bm.steps[bm.steps.length - 1];
     const spot = (bm.tiles ?? []).filter((p) => this.map.heightAt(p.x, p.y) <= -bm.depth && !this.unitAt(p.x, p.y) && this.map.isWalkable(p.x, p.y))

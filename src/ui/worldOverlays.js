@@ -501,12 +501,14 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     // 2026-12-18：泉より手前（南）に立つ子・主人公は、泉の絵からその姿をくり抜く（泉は上の層に描くので、前は手前の主人公に泉が重なっていた）。
     //   泉と同じ行・泉の中に立つ子だけ、これまでどおり水盤ごと透かす
     const front = [];
+    const sunk = (exploration.map.heightAt?.(f.x, f.y) ?? 0) < 0;
     for (const u of exploration.units ?? []) {
-      if (!u || u.ty <= f.y || u.ty - f.y > 4 || Math.abs(u.tx - f.x) > 3 || !exploration.map.isVisible(u.tx, u.ty)) continue;
+      if (!u || u.ty <= f.y || u.ty - f.y > (sunk ? 10 : 4) || Math.abs(u.tx - f.x) > (sunk ? 5 : 3) || !exploration.map.isVisible(u.tx, u.ty)) continue;   // 2026-12-18：地下の泉は、もっと遠くの手前の子まで（沈めて描くので、地上の階段の主人公に重なっていた）
       const fw = combat.feetAt?.(u);
       if (!fw) continue;
       const p = battleFx.toScreen(fw.x, fw.y);
-      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;
+      const p1 = battleFx.toScreen(fw.x + T, fw.y);
+      const sc = Math.min(3, Math.hypot(p1.x - p.x, p1.y - p.y) / T);   // 2026-12-18：その子の足もとで、1 マスが画面で何ピクセルか（前は高さ 0 の床で測っていて、地下の主人公では窓が大きくなりすぎ、泉が縦に切れていた）
       front.push({ x: p.x - T * 0.42 * sc, y: p.y - B.tile.spriteH * 1.05 * sc, w: T * 0.84 * sc, h: B.tile.spriteH * 1.05 * sc + 10 * sc });
     }
     const inside = exploration.unitAt?.(f.x, f.y) || [-2, -1, 0, 1, 2].some((dx) => exploration.unitAt?.(f.x + dx, f.y));

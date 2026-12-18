@@ -24,7 +24,7 @@ function setup({ join = [] } = {}) {
   c.later = (_s, fn) => fn();
   c.schemeCfg = () => S;
   if (join.length) c.companionsStartRun();
-  const ok = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy)) return false; return true; };
+  const ok = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!exp.map.isWalkable(x + dx, y + dy) || exp.map.heightAt(x + dx, y + dy) !== exp.map.heightAt(x, y)) return false; return true; };
   let s0 = null;
   for (let k = 0; k < 30 && !s0; k++) {
     save.currentRun.seed = 500 + k * 7919;

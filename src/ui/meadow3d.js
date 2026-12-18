@@ -6,6 +6,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
+import { drawCaveFloor } from './meadowCave.js';
 // 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
 const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
@@ -380,6 +381,7 @@ export function treeAt(map, x, y) {
     if (map.tiles[y * map.w + x] !== TILE.WALL) return false;
     const d = map.deco[y * map.w + x];
     if (d === DECO.WATER || d === DECO.HEDGE || d === DECO.TABLE || d === DECO.CAMP) return false;   // CAMP：拠点の野営地のテントなど（2026-12-06）
+    if (map.height?.[y * map.w + x] < 0) return false;   // 2026-12-18：地下の柱（ほら穴の中の土の柱・太い根）は、木ではない
     // 森の奥（床にとなり合わない壁）は、ところどころ間を空ける（木が詰まりすぎないように）
     if (!map.edge[y * map.w + x] && tileHash(x, y, 63) < 0.4) return false;
     if (map.explored[y * map.w + x]) return true;
@@ -398,6 +400,11 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
   const i = y * map.w + x;
   const v = Math.floor(tileHash(x, y, 3) * GV);
+  // 2026-12-18：地下（ほら穴・洞窟・地下の小川）の床と水の下：しめった土（ui/meadowCave.js）。水面・橋は、地下の高さで別に描く
+  if (inside && map.under && map.height?.[i] <= -(map.under.depth ?? 6) && map.deco[i] !== DECO.BRIDGE) {
+    if (!map.explored[i]) { unknownGround(g, x, y, T, v); return; }
+    if (map.tiles[i] !== TILE.WALL || map.deco[i] === DECO.WATER) { drawCaveFloor(g, map.terrain, x, y, T, !map.visible[i]); return; }
+  }
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
     if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }

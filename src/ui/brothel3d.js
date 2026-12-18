@@ -485,7 +485,7 @@ function capTop(T) {
 }
 
 /** 壁 1 マス（鏡も） */
-export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false, style = 'stone' } = {}) {
+export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false, style = 'stone', reflect = null } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 31) * 6);
   // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
@@ -520,6 +520,7 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   g.fillStyle = gr;
   path(inner);
   g.fill();
+  if (reflect && !dim) reflect(g, inner);   // 2026-12-18：前に立つキャラが映る（ui/dungeonRealism.reflectMirrorUnits）
   // 光の筋（ゆっくり流れる）
   const k = ((time * 0.35 + tileHash(x, y, 3)) % 1.6) - 0.3;
   const s0 = outer[0].s;
