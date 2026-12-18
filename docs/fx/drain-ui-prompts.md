@@ -4,7 +4,7 @@
 
 | 優先 | ファイル | 中身 | 頼み先 |
 |---|---|---|---|
-| A | [drain-ui-prompts-A.md](drain-ui-prompts-A.md) | 胸元・腰まわり・足裏・くちびる・手 | 性的な表現を抑えた依頼文。画像が無くても、コードの絵（ui/squeezeParts.js）で動く |
+| A | [drain-ui-prompts-A.md](drain-ui-prompts-A.md) | 胸元・腰まわり・足裏・くちびる・手（2026-12-18 の描き直しは A-4：両手で持つ・足の裏で挟む・両手で包む） | 性的な表現を抑えた依頼文。画像が無くても、コードの絵（ui/squeezeParts.js）で動く |
 | B | [drain-ui-prompts-B.md](drain-ui-prompts-B.md) | 液体の筋・はじける輪・ガラス管・剣 | GPT |
 | C | [drain-ui-prompts-C.md](drain-ui-prompts-C.md) | 結晶のしずく・小窓の枠 | GPT |
 
@@ -13,6 +13,7 @@
 | 優先 | 素材 | ファイル名 | 使うところ |
 |---|---|---|---|
 | A | 胸元・腰まわり・足裏（左右に分けた 2 枚） | `squeeze_<部位>_l.png`・`squeeze_<部位>_r.png` | 取り出したゲージの両わき |
+| A | 踏みつけの足の裏（2026-12-18） | `squeeze_foot_stomp.png` | 上からゲージの先を踏みつける（無ければ `squeeze_foot_r.png`） |
 | A | くちびる | `squeeze_mouth.png` | ゲージの上 |
 | A | 手（奥と手前） | `squeeze_hand_back.png`・`squeeze_hand_front.png` | ゲージを握る |
 | B | 噴き上がる液体の筋 | `squirt_jet_01.png` 〜 `_04.png` | ゲージの先から噴き出す筋 |

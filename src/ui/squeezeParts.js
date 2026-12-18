@@ -102,7 +102,7 @@ export function drawStomp(g, part, o) {
       g.restore();
     }
   } else {
-    const im = img('foot_r');
+    const im = img('foot_stomp') ?? img('foot_r');   // 2026-12-18：踏みつけ専用の足の裏（かかとが下）があれば。挟む足（foot_l・r）は横向きになったので
     g.rotate(-0.08 + 0.05 * press);
     if (im) drawFxBox(g, im, 0, 0, H * 0.8, 0.5, 1);
     else {
