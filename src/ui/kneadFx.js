@@ -23,7 +23,7 @@ for (const n of ['knead_foot', 'knead_hand', 'knead_mark_01', 'knead_mark_02', '
 
 // にぎる手の絵：画像の中で、にぎっている玉の真ん中と半径（この玉を、オーブに重ねる）。手首は画像の左
 const GRIP_SETS = [
-  { back: 'knead_grip_back', front: 'knead_grip_front', press: 'knead_grip_front_press', cx: 256, cy: 256, r: 150 },   // 依頼文どおりに描かれた絵
+  { back: 'knead_grip_back', front: 'knead_grip_front', press: 'knead_grip_front_press', cx: 256, cy: 256, r: 150, dig: 0 },   // 依頼文どおりに描かれた絵（2026-12-18（3）：外から押し当てる手。指は手のひらへ寄せない）
   { back: 'squeeze_hand_back', front: 'squeeze_hand_front', press: null, cx: 330, cy: 280, r: 112 }
 ];
 /** 使えるにぎる手の絵（無ければ null） */
@@ -252,11 +252,11 @@ export class KneadFx {
       g.drawImage(G.back.im, -G.cx, -G.cy, G.back.w, G.back.h);
     } else {
       // 指：締まるほど、手のひらの側へ寄って（オーブに沈む）、わずかに巻きこむ
-      const dig = (sq ? 22 : 14) * p;
+      const dig = (sq ? 22 : 14) * p * (G.dig ?? 1);
       g.translate(-dig, 0);
       g.rotate(-0.04 * p);
       // 指が沈みこんだ絵（あれば）と、入れかえる（重ねると指が二重に見えたので、2026-12-18（2）から入れかえ）
-      const pp = G.press ? Math.max(0, Math.min(1, (p - 0.35) / 0.4)) : 0;
+      const pp = G.press ? Math.max(0, Math.min(1, (p - 0.5) / 0.08)) : 0;   // 2026-12-18（3）：ほぼ 2 コマで切りかえる（半分ずつ重なると、指がぼやけて二重に見えた）
       const a0 = g.globalAlpha;
       if (pp < 1) { g.globalAlpha = a0 * (1 - pp); g.drawImage(G.front.im, -G.cx, -G.cy, G.front.w, G.front.h); }
       if (pp > 0) { g.globalAlpha = a0 * pp; g.drawImage(G.press.im, -G.cx, -G.cy, G.press.w, G.press.h); }

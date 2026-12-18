@@ -9,8 +9,31 @@
 import { drawOnoma } from './onoma.js';
 import { fxImg } from './fxImages.js';
 fxImg('ring_hand_back'); fxImg('ring_hand_front');   // 先に読みこむ（2026-12-18（2）。依頼文は docs/fx/knead-and-extra-prompts.md の 4-3）
-// 指わっかの手の絵（512×512）：輪の中心と、横・縦の半径（画像の画素）
-const RING_IMG = { cx: 200, cy: 256, rx: 90 };
+// 指わっかの手の絵（512×512）：輪の中心と、横の半径（画像の画素。2026-12-18（3）届いた絵で測った：親指の先と人さし指の先は左の x = 92 で合わさり、輪の右は x = 280）
+const RING_IMG = { cx: 186, cy: 255, rx: 94 };
+/** 手首の切れ目（画像の右はし）を、だんだん透明に（ブラウザでだけ作る） */
+let wristFaded = null;
+function fadeWrist(I) {
+  if (wristFaded?.src === I.im) return wristFaded.cv;
+  let cv = I.im;
+  try {
+    if (typeof document !== 'undefined') {
+      cv = document.createElement('canvas');
+      cv.width = I.w;
+      cv.height = I.h;
+      const c = cv.getContext('2d');
+      c.drawImage(I.im, 0, 0);
+      c.globalCompositeOperation = 'destination-out';
+      const gr = c.createLinearGradient(I.w * 0.8, 0, I.w, 0);
+      gr.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      gr.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      c.fillStyle = gr;
+      c.fillRect(I.w * 0.8, 0, I.w * 0.2, I.h);
+    }
+  } catch { cv = I.im; }
+  wristFaded = { src: I.im, cv };
+  return cv;
+}
 const GLOVE = 'rgba(255, 255, 255, 0.82)';
 const GLOVE_SH = 'rgba(210, 200, 230, 0.75)';
 const GLOVE_LINE = 'rgba(170, 150, 205, 0.85)';
@@ -162,9 +185,8 @@ export class RingStrokeFx {
     const IB = fxImg('ring_hand_back');
     const IF = fxImg('ring_hand_front');
     if (IB && IF) {   // 絵：親指（奥）は、管に隠れる所を描かない。人さし指・手のひら・のこりの指は手前
-      const sc = rx / RING_IMG.rx;
-      const sy = ry / (RING_IMG.rx * 0.32);
-      const put = (I) => g.drawImage(I.im, cx - RING_IMG.cx * sc, y - RING_IMG.cy * sc * sy, I.w * sc, I.h * sc * sy);
+      const sc = rx / RING_IMG.rx;   // 縦横 同じ縮尺（手がつぶれない）
+      const put = (I, im = I.im) => g.drawImage(im, cx - RING_IMG.cx * sc, y - RING_IMG.cy * sc, I.w * sc, I.h * sc);
       g.save();
       g.beginPath();
       g.rect(cx - 400, y - 400, 800, 800);
@@ -172,7 +194,7 @@ export class RingStrokeFx {
       g.clip('evenodd');
       put(IB);
       g.restore();
-      put(IF);
+      put(IF, fadeWrist(IF));   // 手首の切れ目は消す
     } else {
     // 親指（奥）：上がわの半分。管に隠れる所は描かない
     g.save();

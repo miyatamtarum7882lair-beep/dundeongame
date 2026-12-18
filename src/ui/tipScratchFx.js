@@ -106,7 +106,7 @@ export class TipScratchFx {
     const flick = ph ? Math.sin(ph.p * Math.PI * 4) : 0;   // 2 往復
     const phi = 0.24 * flick;                              // 指先の振れ（関節から先だけ）
     const A = -0.78;                                       // 指の向き（先 → 根もと）：右上へ
-    const JX = 30 * K;                                     // 指先の関節（ネイルの先から）
+    const JX = (fxImg('scratch_hand') && fxImg('scratch_tip') ? (248 * 14) / 55 : 30) * K;   // 指先の関節（ネイルの先から。絵があれば、指先の絵の長さ）
     // ネイルの先（引っかく所）を、管の先っぽのふちに合わせる。関節は動かさない
     const tipX = cx;
     const tipY = top + 2;
@@ -151,12 +151,12 @@ function drawHand(g, K, phi, color) {
   const H = fxImg('scratch_hand');
   const T = fxImg('scratch_tip');
   if (H && T) {
-    const hs = (170 * K) / (H.box.x1 - H.box.x0);
-    g.drawImage(H.im, -H.box.x0 * hs, -(H.h / 2) * hs, H.w * hs, H.h * hs);
+    // 2 枚は同じ縮尺（指の太さをそろえる）。手の絵：人さし指の切れ目が x = 0・指の中心線 y = 187。指先の絵：切れ目が右はし・中心線 y = 65。指の太さは どちらも約 55px
+    const s = (14 * K) / 55;
+    g.drawImage(H.im, 0, -187 * s, H.w * s, H.h * s);
     g.save();
     g.rotate(phi);
-    const ts = (42 * K) / (T.box.x1 - T.box.x0);
-    g.drawImage(T.im, -T.box.x1 * ts, -(T.h / 2) * ts, T.w * ts, T.h * ts);
+    g.drawImage(T.im, -(T.w - 8) * s, -65 * s, T.w * s, T.h * s);   // 切れ目を 8px 重ねて、つなぎ目を隠す
     g.restore();
     return;
   }
