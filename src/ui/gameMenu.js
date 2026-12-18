@@ -79,6 +79,7 @@ function evolveConditionLines(p, B, raceId, sid, kind) {
  * @param {() => void} o.onSettings 設定を変えた（保存など）
  * @param {(sec: string) => void} [o.onTestSe]
  * @param {(spec: object) => void} o.startRecollection 模擬戦・回想を始める
+ * @param {(kind: string) => void} [o.startFxLab] 技の回想を始める（2026-12-18）
  * @param {() => boolean} o.inSandbox
  * @param {() => void} o.endRecollection
  * @param {(actionId: string, opts: object) => {ok:boolean, message:string}} o.runDebug
@@ -375,6 +376,15 @@ export function openGameMenu(o) {
       now.append(el('div', '模擬戦の最中です。終わると、始める前の状態に戻ります。', { color: '#ffe3f2' }));
       now.append(button('回想を終える', () => { close(); o.endRecollection(); }, { primary: true }));
       body.append(now);
+    }
+    // 技の回想（2026-12-18。battle/fxLab.js・ui/fxLabPanel.js）：金的・もみほぐし・おたま肥大魔法・注射を、ボタンで出して見る
+    if (o.startFxLab) {
+      const lab = card('技の回想（金的・もみほぐし・おたま肥大魔法・注射）');
+      lab.append(el('div', '女の子がとなりに立ち、右の盤のボタンで技を出します。状態異常を付ける・外すこともできます。結果は保存されません。', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
+      const row = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+      for (const [kind, label] of [['kick', '金的'], ['knead', 'もみほぐし'], ['otama', 'おたま肥大魔法'], ['syringe', '注射']]) row.append(button(label, () => { close(); o.startFxLab(kind); }, { small: true }));
+      lab.append(row);
+      body.append(lab);
     }
     // 負けた技の回想
     const memo = card('敗北の回想（負けた技を、もう一度受ける）');

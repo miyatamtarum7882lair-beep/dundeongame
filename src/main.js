@@ -43,6 +43,8 @@ import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
 import { BaseDock, dockStages } from './ui/baseDock.js';
+import { FxLabPanel } from './ui/fxLabPanel.js';
+import { fxLabKind, fxLabBoost } from './battle/fxLab.js';
 import { HeartCursor } from './ui/heartCursor.js';
 import { CharmTouchView } from './ui/charmTouchView.js';
 import { CharmBurnView } from './ui/charmBurnView.js';
@@ -221,8 +223,10 @@ const refit = () => {
   fitLayers(layers, B, save.settings.integerScaleOnly);
   mouseHud?.fit();
   baseDock?.fit();
+  fxLabPanel?.fit();
 };
 let baseDock = null;   // 拠点の用事の帯（2026-12-15。ui/baseDock.js）
+let fxLabPanel = null;   // 技の回想の操作盤（2026-12-18。ui/fxLabPanel.js）
 // マウスだけで遊ぶための、画面上の操作ボタン
 let mouseHud = null;
 refit();
@@ -382,6 +386,8 @@ eventState.on('watchdog', (owner) => {
 });
 
 const combat = exploration.combat;
+// 技の回想の操作盤（2026-12-18。combat ができてから）
+fxLabPanel = new FxLabPanel({ container: layers.container, B, combat, exploration, onEnd: () => { audio.playSE('uiClose'); endRecollection(); }, playSE: (id) => audio.playSE(id), note: (text) => floatLog.push({ text: `技の回想：${text}`, color: 'pink', mark: '✦' }) });
 let runEndTitle = null;   // 冒険の終わり方（スキルウェブの全体図の見出し。showWebRecapIfAny）
 combat.viewTilt = () => viewZoom.heightK();   // 足もとからの高さ → ワールドの北への量（傾き・遠近。2026-12-02）
 // 2026-12-03：遠近のとき、床の点 (wx, wy) から高さ h の点が、画面で重なる床の点（ワールド）。
@@ -2001,6 +2007,7 @@ function runBaseProp(p) {
     case 'debugArmory': openDebugArmory(); break;
     case 'bookshelf': openMenu('codex'); break;
     case 'memoryCrystal': openMenu('recollection'); break;
+    case 'techBasin': startFxLab(); break;   // 技の水盤（2026-12-18）：技の回想
     case 'musicBox': openMenu('settings'); break;
     case 'debugSign': openBaseDebug(); break;
     case 'debuffWipe': wipeDebuffsAtBase(); break;
@@ -2195,6 +2202,7 @@ function openMenu(tab = 'settings') {
       return res;
     },
     startRecollection,
+    startFxLab,
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
     retreat: atBase() ? null : () => retreatToBase(),
@@ -2233,6 +2241,7 @@ function startRecollection(spec) {
   flushSave(save);
   Object.defineProperty(save, 'sandboxBackup', { value: JSON.stringify(save), configurable: true, writable: true, enumerable: false });
   save.persistent.debugSettings.priestCompanion = Boolean(spec.priest);
+  if (spec.fxLab) fxLabBoost(save);   // 技の回想：こぼれる経験値とノードがあるように（2026-12-18）
   const hs = save.currentRun.hero;
   hs.hp = hs.maxHp;
   hs.mp = hs.maxMp;
@@ -2269,11 +2278,35 @@ function startRecollection(spec) {
       else combat.useSkill(e, spec.replaySkill, {});
     });
   }
+  // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は主人公のとなりで、ボタンを押すまで動かない
+  if (spec.fxLab && enemies[0]) {
+    const e = enemies[0];
+    const hero = exploration.hero;
+    e.moveTo(hero.tx + 1, hero.ty);
+    e.fromX = e.tx;
+    e.fromY = e.ty;
+    e.fxLabHold = true;
+    e.noticed = true;
+    e.setDir?.(-1, 0);
+    hero.setDir(1, 0);
+    fxLabPanel?.start(spec.fxLab.kind);
+    floatLog.push({ text: '技の回想：右の盤で、技を出して見られる（結果は残らない）', color: 'pink', mark: '✦', importance: 'major' });
+    return;
+  }
   floatLog.push({ text: spec.replaySkill ? '回想：あの瞬間に戻ってきた……（結果は残らない）' : '模擬戦を始めた（結果は残らない・左上の階段で終了）', color: 'pink', mark: '♡', importance: 'major' });
+}
+
+/** 技の回想（2026-12-18）：金的・もみほぐし・おたま肥大魔法・注射。kind の技の最初の子から */
+function startFxLab(kind = 'kick') {
+  const K = fxLabKind(kind);
+  if (!K.girls.length) return;
+  audio.playSE('musicBox');
+  startRecollection({ enemies: [{ speciesId: K.girls[0], level: Math.max(1, save.currentRun.hero.level ?? 1) }], fxLab: { kind: K.id } });
 }
 
 function endRecollection() {
   if (!save.sandboxBackup) return;
+  fxLabPanel?.stop();
   const data = JSON.parse(save.sandboxBackup);
   delete save.sandboxBackup;
   for (const key of Object.keys(save)) if (!(key in data)) delete save[key];
@@ -3074,6 +3107,7 @@ function render() {
   effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
   if (clock.reasons.has('esc')) effects.drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   baseDock?.update(Boolean(exploration.base) && !titleActive && !clock.paused && !recapView.active());
+  fxLabPanel?.update(Boolean(save.sandboxBackup && exploration.arena?.fxLab) && !titleActive && !clock.paused && !recapView.active());
   mouseHud.update({
     visible: !titleActive && !recapView.active() && !combat.bound,   // 拘束中は、メニューのボタンを出さない
     base: Boolean(exploration.base),
@@ -3453,7 +3487,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

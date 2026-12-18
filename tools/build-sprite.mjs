@@ -19,6 +19,7 @@ import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sp
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
+import { TALL_PRONE } from '../src/data/spriteStyle.js';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -85,6 +86,43 @@ function bodyHeightOf(frame, id) {
   }
   const k = ORNAMENT_TOP[id] ?? 0;
   return { h: height * (1 - k), top: k, by: k ? 'ORNAMENT_TOP' : '絵全体' };
+}
+/**
+ * 縦に伸びた絵を、idle の比率に戻す（2026-12-18）：ChatGPT が顔・体を縦長に描くことがある（ねこみみメイド など）。
+ *   比率＝体の高さ（緑の髪のてっぺん〜足の裏）÷ 頭の幅（髪のてっぺんから、体の高さの 15% までの帯の、緑の髪の幅。10% だと首をかしげたコマで狂う）。
+ *   ねこみみメイドの今の絵で測ると、正面のコマは idle の 1.02 倍まで、横は 1.14 倍まで（横顔は頭の幅がせまい）。
+ *   idle より STRETCH_TRIGGER 倍（横・背面は STRETCH_TRIGGER_SIDE 倍）以上縦長のコマだけ、縦だけを縮めて idle の比率（横・背面は少しゆるく）に戻す。縮めるのは STRETCH_FLOOR 倍まで
+ *   自動で直すのは TALL_PRONE（src/data/spriteStyle.js）の子と、scale.json に "squash": "auto" と書いた子。
+ *   手で決めるときは scale.json に "squash": { "walk_side": 0.9 }（idle も書ける）
+ */
+const STRETCH_TRIGGER = 1.08;
+const STRETCH_TRIGGER_SIDE = 1.16;
+const STRETCH_FLOOR = 0.8;
+export function headRatio(frame) {
+  const { buf, width, height } = frame;
+  const rows = new Uint32Array(height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4;
+    if (buf[i + 3] > 0 && isHairKey(buf[i], buf[i + 1], buf[i + 2])) rows[y] += 1;
+  }
+  const span = Math.max(3, Math.round(height * 0.02));
+  const need = Math.max(8, Math.round(width * 0.08));
+  let top = -1;
+  for (let y = 0; y < height && top < 0; y++) {
+    if (!rows[y]) continue;
+    let sum = 0;
+    for (let k = 0; k < span && y + k < height; k++) sum += rows[y + k];
+    if (sum >= need) top = y;
+  }
+  if (top < 0 || top / height > 0.35) return null;
+  const bodyH = height - top;
+  const band = top + Math.max(4, Math.round(bodyH * 0.15));
+  let x0 = width, x1 = -1;
+  for (let y = top; y < Math.min(height, band); y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4;
+    if (buf[i + 3] > 0 && isHairKey(buf[i], buf[i + 1], buf[i + 2])) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  }
+  return x1 >= x0 ? bodyH / (x1 - x0 + 1) : null;
 }
 const MAX_COLORS = 24;
 const KEY_DISTANCE = 90;    // マゼンタとの色の距離がこれ未満なら背景とみなす
@@ -412,13 +450,13 @@ function cropToBody(frame, scale) {
   return { buf, width: window, height: frame.height };
 }
 
-async function scaleFrame(source, scale) {
+async function scaleFrame(source, scale, sy = 1) {
   // 元絵の余白や足元の偏りで64×96から切れないよう、必要なコマだけ縮める。
   const frame = cropToBody(source, scale);
   let size = scale;
   for (let attempt = 0; attempt < 12; attempt++) {
     const w = Math.max(1, Math.round(frame.width * size));
-    const h = Math.max(1, Math.round(frame.height * size));
+    const h = Math.max(1, Math.round(frame.height * size * sy));   // sy：縦に伸びた絵を戻す（2026-12-18）
     const exact = DOT > 1 && Math.abs(size * DOT - 1) < 1e-6;   // ちょうど 1 ドット = 1 画素：最近傍でドットを崩さない
     const data = await sharp(frame.buf, { raw: { width: frame.width, height: frame.height, channels: 4 } })
       .resize(w, h, { kernel: exact ? 'nearest' : 'lanczos3' })
@@ -623,19 +661,41 @@ async function buildOne(id, dir, outId) {
   const room = FRAME_H > BODY_FRAME_H || FRAME_W > Math.round(BASE_W * RES);
   console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは体を 64×96 の大きさで描く）`);
   if (body) console.log(`  体の高さの基準：${body.by}${body.top ? `（頭の上の飾り ${Math.round(body.top * 100)}%）` : ''}${room ? '。耳・羽のぶん、コマを広げました' : ''}`);
+  // 2026-12-18：縦に伸びた絵を戻す（headRatio）
+  const squashCfg = scaleOverrides.squash ?? (TALL_PRONE.has(id) ? 'auto' : null);
+  const autoSquash = squashCfg === 'auto' || squashCfg?.auto === true;
+  const idleRatio = idleRaw && autoSquash ? headRatio(idleRaw) : null;
+  const SIDE_OR_BACK = /side|_up$|flee|skinship/;
+  const squashMemo = new Map();
+  const squashOf = (mid, src) => {
+    if (!src) return 1;
+    const manual = typeof squashCfg === 'object' && squashCfg ? squashCfg[mid] : null;
+    if (typeof manual === 'number') return manual;
+    if (!autoSquash || !idleRatio || mid === 'idle') return 1;
+    if (squashMemo.has(src)) return squashMemo.get(src);
+    const r = headRatio(src);
+    const side = SIDE_OR_BACK.test(mid);   // 横・背面は、頭の幅が正面よりせまく見えるので、ゆるく
+    const goal = idleRatio * (side ? 1.04 : 1);
+    const sy = r && r > idleRatio * (side ? STRETCH_TRIGGER_SIDE : STRETCH_TRIGGER) ? Math.max(STRETCH_FLOOR, goal / r) : 1;
+    if (sy < 1) console.log(`  縦に伸びた絵を戻しました：${mid}（縦を ${Math.round(sy * 100)}% に。頭の幅に対する体の高さ ${r.toFixed(2)} → idle ${idleRatio.toFixed(2)}）`);
+    squashMemo.set(src, sy);
+    return sy;
+  };
+  const idleSquash = squashOf('idle', idleRaw);
+  if (idleSquash !== 1) console.log(`  idle の縦を ${Math.round(idleSquash * 100)}% に（scale.json の squash.idle）`);
   const normalizeScale = (mid) => {
     if (!idleRaw || !AUTO_NORMALIZE.has(mid)) return 1;
-    const heights = (drawn.get(mid) ?? []).filter(Boolean).map((f) => f.height);
+    const heights = (drawn.get(mid) ?? []).filter(Boolean).map((f) => f.height * squashOf(mid, f));
     if (heights.length === 0) return 1;
     const avg = heights.reduce((sum, h) => sum + h, 0) / heights.length;
-    return idleRaw.height / avg;
+    return (idleRaw.height * idleSquash) / avg;
   };
 
   // 立ったままの特殊技は、元絵でコマごとに大きさが違うことがあるので、1コマずつ idle の高さに合わせる。
   // 手を上げたポーズなどで極端にならないよう、モーション全体の縮尺の PER_FRAME_RANGE 倍に収める
   const frameScale = (mid, src, scale) => {
     if (!idleRaw || !PER_FRAME_NORMALIZE.has(mid) || scaleOverrides[mid]) return scale;
-    const own = baseScale * (idleRaw.height / src.height);
+    const own = baseScale * ((idleRaw.height * idleSquash) / (src.height * squashOf(mid, src)));
     return Math.min(scale * PER_FRAME_RANGE[1], Math.max(scale * PER_FRAME_RANGE[0], own));
   };
 
@@ -660,7 +720,7 @@ async function buildOne(id, dir, outId) {
       if (override) {
         frame = override.kind === 'final'
           ? { ...override.frame, label }
-          : { ...(await scaleFrame(override.frame, scale)), label };
+          : { ...(await scaleFrame(override.frame, scale, squashOf(mid, override.frame))), label };
       } else {
         const token = m.layout[i];
         let match = null;
@@ -668,7 +728,7 @@ async function buildOne(id, dir, outId) {
           frame = idleFrame ? { ...idleFrame, measured: false } : null;
         } else if ((match = token.match(/^d(\d+)$/))) {
           const src = drawn.get(mid)?.[Number(match[1]) - 1];
-          if (src) frame = { ...(await scaleFrame(src, frameScale(mid, src, scale))), label };
+          if (src) frame = { ...(await scaleFrame(src, frameScale(mid, src, scale), mid === 'idle' ? idleSquash : squashOf(mid, src))), label };
         } else if ((match = token.match(/^=(\d+)$/))) {
           frame = local[Number(match[1]) - 1] ?? null;
         } else if ((match = token.match(/^~(\d+)$/))) {

@@ -474,6 +474,36 @@ function drawMemoryCrystal(g, G, f, T, time) {
   risingHearts(g, G, cx, cy, H - 10, 6, time, { spread: 26, rise: 70, size: 2.6, speed: 0.2 });
 }
 
+/** 技の水盤（2026-12-18。技の回想）：石の台に、桃色の水を張った浅い鉢。水面に、ゆっくり広がる輪。上を、4 つの小さなハートがめぐる */
+function drawTechBasin(g, G, f, T, time) {
+  const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
+  groundGlow(g, G(cx, cy + 6, 0), 80, '255,120,190', 0.24 + 0.05 * wob(time, 2));
+  footShadow(g, G, cx, cy + 4, 32, 14);
+  cyl(g, G, cx, cy, 22, 18, 0, 8, ['#8a7e9a', '#4e4660'], '#a59ab4', 14);
+  cyl(g, G, cx, cy, 9, 8, 8, 26, ['#8a7e9a', '#4e4660'], '#a59ab4', 12);
+  cyl(g, G, cx, cy, 11, 30, 26, 38, ['#c8bed6', '#6c6280'], '#ff8fc8', 20);
+  // 水面：中ほどが明るい桃色・ふちの白い縁
+  const H = 38.2;
+  const rim = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU; return G(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30, H); });
+  const inner = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * TAU; return G(cx + Math.cos(a) * 17, cy + Math.sin(a) * 17, H + 0.1); });
+  poly(g, inner, 'rgba(255,190,225,0.55)');
+  polyline(g, rim, '#e8dcf0', Math.max(1, 2.2 * rim[0].s), true);
+  // ゆっくり広がる輪（点滅はしない）
+  for (let k = 0; k < 3; k++) {
+    const u = (time * 0.35 + k / 3) % 1;
+    const r = 4 + 24 * u;
+    const pts = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * TAU; return G(cx + Math.cos(a) * r, cy + Math.sin(a) * r, H + 0.2); });
+    polyline(g, pts, `rgba(255,255,255,${(0.55 * (1 - u)).toFixed(3)})`, Math.max(0.6, 1.1 * pts[0].s), true);
+  }
+  airGlow(g, G(cx, cy, 62), 60, '255,110,185', 0.3);
+  // めぐる 4 つのハート（金的・もみほぐし・おたま・注射）
+  const cols = ['#ff6fb5', '#ffb36b', '#c58bff', '#e060d0'];
+  const orb = cols.map((c, i) => { const a = time * 0.5 + (i / 4) * TAU; return { c, z: Math.sin(a), p: G(cx + Math.cos(a) * 22, cy + Math.sin(a) * 22, 62 + 4 * Math.sin(time * 1.3 + i)) }; });
+  orb.sort((a, b) => a.z - b.z);
+  for (const o of orb) heart(g, o.p, 4.2 + 0.6 * o.z, o.c);
+  risingHearts(g, G, cx, cy, H, 4, time, { spread: 20, rise: 50, size: 2.2, speed: 0.22 });
+}
+
 /** 図鑑の書架：背の高い本棚。段ごとに色とりどりの背表紙。前に、開いた本が浮かぶ */
 function drawBookshelf(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
@@ -845,7 +875,7 @@ function mix(a, b, k) {
 const FIXTURES = {
   door: drawGate, weaponRack: drawWeaponRack, supplyBox: drawSupplyBox, mirror: drawMirror, board: drawBoard,
   upgradeAltar: drawUpgradeAltar, webAltar: drawWebAltar, trainPillar: drawTrainPillar, musicBox: drawMusicBox, exitPath: drawExitPath,
-  levelPotion: drawLevelPotion, memoryCrystal: drawMemoryCrystal, bookshelf: drawBookshelf, memento: (g, G, f, T, time) => drawStation(g, G, { ...f, lost: true }, T, time),
+  levelPotion: drawLevelPotion, memoryCrystal: drawMemoryCrystal, techBasin: drawTechBasin, bookshelf: drawBookshelf, memento: (g, G, f, T, time) => drawStation(g, G, { ...f, lost: true }, T, time),
   allyNook: drawAllyNook, debugSign: drawDebugSign, debugArmory: drawDebugArmory, debuffWipe: drawDebuffWipe
 };
 export const FIXTURE_KINDS = new Set(Object.keys(FIXTURES));

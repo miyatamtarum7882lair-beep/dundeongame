@@ -59,13 +59,13 @@ export const kickMethods = {
     return true;
   },
 
-  /** 構え：主人公の足もとに印。次のその子の番に蹴る */
-  kickWindup(e) {
+  /** 構え：主人公の足もとに印。次のその子の番に蹴る。forceType：技の回想で、種類を決めて出す（2026-12-18） */
+  kickWindup(e, forceType = null) {
     const hero = this.exp.hero;
     const turn = this.exp?.turnCount ?? 0;
     const color = this.theme(e)?.main ?? '#ff6fb5';
     const style = KICKERS[e.speciesId];
-    const type = pick(KICK_STYLES[style] ?? ['up']);
+    const type = KICK_TYPES[forceType] ? forceType : pick(KICK_STYLES[style] ?? ['up']);
     e.kickType = type;
     e.kickReady = turn;
     e.kickAt = turn;

@@ -51,13 +51,14 @@ export const kneadMethods = {
     return true;
   },
 
-  kneadStart(e) {
+  /** forceStyle：技の回想で、手つきを決めて出す（2026-12-18） */
+  kneadStart(e, forceStyle = null) {
     const C = K(this);
     const prev = this.kneadOn() ? this.knead : null;
     const stacks = Math.min(C.maxStacks ?? 3, (prev?.stacks ?? 0) + 1);
     const color = this.theme(e)?.main ?? '#ff8fc8';
     const kind = KNEADERS[e.speciesId];
-    const style = kind === 'foot' ? 'foot' : Math.random() < (KNEAD_SQUEEZE_CHANCE[kind] ?? 0.5) ? 'squeeze' : 'rub';
+    const style = ['squeeze', 'rub', 'foot'].includes(forceStyle) ? forceStyle : kind === 'foot' ? 'foot' : Math.random() < (KNEAD_SQUEEZE_CHANCE[kind] ?? 0.5) ? 'squeeze' : 'rub';
     this.knead = { stacks, turns: C.turns ?? 5, by: e.id, name: e.name, color, kind, style };
     e.setDir?.(Math.sign(this.exp.hero.tx - e.tx), Math.sign(this.exp.hero.ty - e.ty));
     const hb = this.body(this.exp.hero);

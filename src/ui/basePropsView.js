@@ -334,6 +334,18 @@ const DRAW = {
     g.fill();
     box(g, x - 5, y - 60, 10, 12, '#c99a5a', '#fff0c0', 2);
   },
+  techBasin(g, x, y, t) {   // 2026-12-18：技の水盤（ふだんは立体の絵。これは予備）
+    glow(g, x, y - 30, 44, '#ff9fd0', 0.22 + 0.06 * Math.sin(t * 1.4));
+    shadow(g, x, y, 22);
+    box(g, x - 8, y - 26, 16, 22, '#6c6280', '#a59ab4', 3);
+    g.fillStyle = '#ff8fc8';
+    g.strokeStyle = '#e8dcf0';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(x, y - 30, 26, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  },
   memoryCrystal(g, x, y, t) {
     glow(g, x, y - 44, 50, '#ff9fd0', 0.26 + 0.1 * Math.sin(t * 2.2));
     shadow(g, x, y, 20);

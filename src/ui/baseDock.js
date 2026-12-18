@@ -135,6 +135,7 @@ export class BaseDock {
       this.btn(st.room === 'camp' ? '◎ 面影の間へ' : '◎ 野営地へ', () => this.act('warp'), { title: st.room === 'camp' ? '面影の間（キャラ設定・回想・図鑑）へ移る' : '野営地へ戻る' }),
       this.btn('▤ 図鑑', () => this.act('bookshelf'), { title: '図鑑' }),
       this.btn('❀ 回想', () => this.act('memoryCrystal'), { title: '回想部屋' }),
+      this.btn('✦ 技の回想', () => this.act('techBasin'), { title: '技の水盤：金的・もみほぐし・おたま肥大魔法・注射を見る（状態異常の管理も）' }),
       this.btn('♪ 設定', () => this.act('musicBox'), { title: '設定（音量・表示）' })
     );
     const out = this.btn('⏏ タイトルへ', () => this.act('exitPath'), { small: true, title: 'タイトルへ戻る' });

@@ -1767,7 +1767,7 @@ export class Exploration extends Emitter {
     this.units = this.units.filter((u) => u !== unit);
     if (unit.keyHolder) this.revealDistrictExit(unit);   // 繁華街：鍵を持っていた子がいなくなった（倒れた・去った）
     // 模擬戦で敵を全員倒したら、回想を終える
-    if (this.arena && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });
+    if (this.arena && !this.arena.fxLab && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });   // 技の回想は、倒しても終わらない（2026-12-18）
   }
 
   unitAt(x, y) {
@@ -3103,6 +3103,7 @@ export class Exploration extends Emitter {
     const D = this.dcfg;
     const w = this.map.w;
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
+    if (e.fxLabHold) return;   // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は、ボタンで技を出すまで動かない
     if (this.safeRoomEnemyTurn(e, boundPhase)) return;   // セーフティルーム：主人公が結界の中なら、手を出せない
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;

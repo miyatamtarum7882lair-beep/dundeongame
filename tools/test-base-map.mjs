@@ -156,11 +156,11 @@ exp.startBase('gallery');
 const statues = exp.units.filter((u) => u.kind === 'statue');
 assert.equal(statues.length, ENEMIES.length + 4, '全キャラの立ち姿（堕ちた仲間も、堕ちる前から・エロ味方 4 人も。2026-12-12：恋人ねこちゃん）');
 assert.ok(!exp.units.some((u) => u.kind === 'buddy'), '面影の間に、仲間はいない');
-assert.deepEqual(exp.units.filter((u) => u.prop).map((u) => u.prop.kind).sort(), ['bookshelf', 'memoryCrystal'], '面影の間：回想の水晶と図鑑の書架（2026-12-11）');
+assert.deepEqual(exp.units.filter((u) => u.prop).map((u) => u.prop.kind).sort(), ['bookshelf', 'memoryCrystal', 'techBasin'], '面影の間：回想の水晶と図鑑の書架（2026-12-11）・技の水盤（2026-12-18）');
 {
   const gc = exp.map.camp.circles[0];
   for (const u of exp.units.filter((q) => q.prop)) assert.ok(Math.abs(u.ty - gc.y) <= 1 && Math.abs(u.tx - gc.x) <= 4, `${u.prop.kind} は魔法陣のそば（着いてすぐ目に入る）`);
-  assert.ok(exp.map.camp.fixtures.length === 2, '水晶と書架は、立体の絵');
+  assert.ok(exp.map.camp.fixtures.length === 3, '水晶・書架・技の水盤は、立体の絵');
 }
 // 5 人ずつのまとまり：まとまりの中は隣り合い、まとまりのあいだは 1 マス空く
 {

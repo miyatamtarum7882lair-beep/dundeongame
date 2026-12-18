@@ -26,6 +26,7 @@ export const BASE_PROPS = {
   board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },
   bookshelf: { name: '図鑑の書架', hint: '図鑑', room: 'gallery' },
   memoryCrystal: { name: '回想の水晶', hint: '回想部屋', room: 'gallery' },
+  techBasin: { name: '技の水盤', hint: '技の回想（金的・もみほぐし・おたま肥大魔法・注射を見る。状態異常の管理も）', room: 'gallery' },
   debugArmory: { name: 'デバッグの装備棚', hint: '装備を自由に付け替える（デバッグ）', room: 'camp' },
   musicBox: { name: 'オルゴール', hint: '設定（音量・表示）', room: 'camp' },
   debugSign: { name: '立て札', hint: 'デバッグ設定', room: 'camp' },
@@ -173,7 +174,7 @@ function campMap(rnd) {
 
 /** 立体で描く置き物（ui/baseFixtures3d.js。exploration が prop.fx3d を付けて、map.camp.fixtures に積む） */
 export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'trainPillar', 'musicBox', 'exitPath',
-  'levelPotion', 'memoryCrystal', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
+  'levelPotion', 'memoryCrystal', 'techBasin', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
 /** ハートのアーチ（浸食 3〜。帰り道の上）：柱のマス */
 export const HEART_ARCH = { x: 11, y: 16, w: 3, h: 1 };
 
@@ -247,7 +248,8 @@ function galleryMap(statueIds) {
   // 2026-12-11：回想の水晶と図鑑の書架も、ここ（魔法陣の左右。着いてすぐ目に入る）。奥の壁ぞいに、燭台
   const props = [
     { x: circle.x - 3, y: TOP, kind: 'bookshelf' },
-    { x: circle.x + 3, y: TOP + 1, kind: 'memoryCrystal' }   // 水晶は、広間の中に（台座のまわりを歩ける）
+    { x: circle.x + 3, y: TOP + 1, kind: 'memoryCrystal' },   // 水晶は、広間の中に（台座のまわりを歩ける）
+    { x: circle.x - 4, y: TOP + 1, kind: 'techBasin' }   // 2026-12-18：技の水盤（技の回想）。書架の左ななめ前（書架の前のマスは空けておく）
   ];
   const structures = [];
   for (const x of [2, W - 3]) { structures.push({ kind: 'candelabra', x, y: TOP, w: 1, h: 1 }); tiles[TOP * W + x] = TILE.WALL; }
