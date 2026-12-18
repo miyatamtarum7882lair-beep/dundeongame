@@ -2,13 +2,17 @@
 // 2026-12-18：技の回想（battle/fxLab.js・ui/fxLabPanel.js・面影の間の「技の水盤」）
 //   見せる子がとなりに立ち、動かない・入れ替えても模擬戦が終わらない・4 つの技がボタンで出る（模擬戦の中でも）・
 //   金的は種類を選べる・構えだけ→離れて→蹴る で空振り・ほぐしの手つきを選べる・状態異常を付ける／外す／ぜんぶ外す
+//   2026-12-18 追加：触手・必殺ゲージ吸い・カリカリ・指わっか・札・道具と魔法（分身は動かない）・搾り取り・ウェブを奪われる（回想の中でも見える）・
+//     吐息とキス・丸呑み・どの子の技でも（全員の全部の技が、エラーなく出る）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { BASE_PROPS, FIXTURE_PROPS } from '../src/dungeon/baseMap.js';
 import { ownedHeroNodes } from '../src/battle/combatSpill.js';
-import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall } from '../src/battle/fxLab.js';
+import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall, fxLabSkillsOf } from '../src/battle/fxLab.js';
+import { TENTACLE_OF } from '../src/data/tentacles.js';
+import { SKILL_OWN } from '../src/data/strikeFx.js';
 import { CORRUPTION, fallLevelOf } from '../src/data/corruption.js';
 import { KICKERS, KICK_TYPES } from '../src/data/kickLines.js';
 import { KNEADERS } from '../src/data/kneadLines.js';
@@ -29,12 +33,27 @@ function setup(kind = 'kick') {
   const e0 = exp.units.find((u) => u.kind === 'enemy');
   e0.moveTo(exp.hero.tx + 1, exp.hero.ty);
   e0.fxLabHold = true;
+  e0.fxLabMain = true;
   return { save, exp, c, hero: exp.hero, run: save.currentRun, e0 };
 }
 const listen = (c, name) => { const a = []; c.on(name, (ev) => a.push(ev)); return a; };
+/** 技の演出を最後まで（ゲームでは時間が進んで、順に出る） */
+const flush = (c) => { for (let i = 0; i < 400 && (c.director.busy() || c.stage.busy?.()); i++) { c.director.update(0.1); c.stage.update?.(0.1); } };
+/** 技を出して、演出を最後まで */
+const runSkill = (c, g, id) => { const out = fxLabRun(c, g, id); flush(c); return out; };
 
 // データ：4 種類。見せる子は実在して、その技を使う子
-assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe']);
+assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'own', 'squeeze', 'webLoss', 'sensual', 'swallow', 'skill']);
+assert.deepEqual(fxLabKind('tentacle').girls, Object.keys(TENTACLE_OF).filter((id) => ENEMIES_BY_ID[id]), '触手は、触手を使う子');
+assert.ok(fxLabKind('finSuck').girls.every((id) => ENEMIES_BY_ID[id].attr === 'mouth'), 'ゲージ吸いは、口の子');
+{
+  const owners = new Set(Object.keys(SKILL_OWN));
+  const ownGirls = Object.keys(ENEMIES_BY_ID).filter((id) => fxLabSkillsOf(id).some((sk) => owners.has(sk)));
+  assert.deepEqual(fxLabKind('own').girls, ownGirls, '道具・魔法は、その技を持つ子 ぜんぶ');
+  const seen = new Set(fxLabKind('own').girls.flatMap((id) => fxLabSkillsOf(id)).filter((sk) => owners.has(sk)).map((sk) => SKILL_OWN[sk]));
+  for (const type of new Set(Object.values(SKILL_OWN))) assert.ok(seen.has(type), `技そのものの演出「${type}」を出せる`);
+}
+assert.equal(fxLabKind('skill').girls.length, Object.keys(ENEMIES_BY_ID).filter((id) => fxLabSkillsOf(id).length).length, '技（ぜんぶ）は、技を持つ子 全員');
 assert.deepEqual(fxLabKind('kick').girls, Object.keys(KICKERS).filter((id) => ENEMIES_BY_ID[id]));
 assert.deepEqual(fxLabKind('knead').girls, Object.keys(KNEADERS).filter((id) => ENEMIES_BY_ID[id]));
 assert.deepEqual(fxLabKind('otama').girls, Object.keys(OTAMA_CASTERS).filter((id) => ENEMIES_BY_ID[id]));
@@ -204,6 +223,172 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
   fxLabClearAll(t.c);
   assert.equal(fxLabStates(t.c).length, 0, 'ぜんぶ外れる');
   assert.equal(t.c.conditions.run.statuses.length, 0);
+}
+
+// 触手：狙う → 吸いつく → ひと吸い → 吸いきる。外れる・届かない
+{
+  const t = setup('tentacle');
+  const g = t.e0;
+  const ev = listen(t.c, 'tentacle');
+  assert.match(fxLabRun(t.c, g, 'tentPulse'), /まだ吸いついていない/);
+  fxLabRun(t.c, g, 'tent:web');
+  assert.equal(ev.at(-1).phase, 'windup');
+  assert.equal(ev.at(-1).target, 'web');
+  assert.ok(fxLabStates(t.c).some((r) => r.id === 'fx:tentacle'), '触手が、状態の一覧に出る');
+  fxLabRun(t.c, g, 'tentLatch');
+  assert.deepEqual(ev.slice(-2).map((e) => e.phase), ['latch', 'pulse']);
+  fxLabRun(t.c, g, 'tentPulse');
+  assert.equal(ev.at(-1).phase, 'pulse');
+  fxLabRun(t.c, g, 'tentPulse');
+  assert.equal(ev.at(-1).phase, 'end', '3 回で吸いきる');
+  assert.ok(t.c.tentacleWeb() > 0 && fxLabStates(t.c).some((r) => r.id === 'fx:tentWeb'), 'ウェブに入った分が、一覧に出る');
+  fxLabRun(t.c, g, 'tent:level');
+  fxLabRun(t.c, g, 'tentEnd:whiff');
+  assert.equal(ev.at(-1).why, 'whiff');
+  fxLabRun(t.c, g, 'tentLatch');
+  assert.equal(ev.at(-2).target, 'level', '狙っていなければ、レベルのオーブに');
+  fxLabRemove(t.c, 'fx:tentacle');
+  assert.equal(ev.at(-1).why, 'escape');
+  assert.equal(t.c.tentacleState, null);
+}
+
+// 必殺ゲージ吸い
+{
+  const t = setup('finSuck');
+  const g = t.e0;
+  const ev = listen(t.c, 'finSuck');
+  t.run.finGauge = 0;
+  fxLabRun(t.c, g, 'finLatch');
+  assert.deepEqual(ev.map((e) => e.phase), ['latch', 'pulse'], 'ゲージが空でも、満たしてから吸いつく');
+  fxLabRun(t.c, g, 'finPulse');
+  assert.ok(fxLabStates(t.c).some((r) => r.id === 'fx:finSuck') || ev.at(-1).phase === 'end');
+  if (t.c.finSuckState) fxLabRun(t.c, g, 'finEnd');
+  assert.equal(ev.at(-1).phase, 'end');
+}
+
+// 先っぽカリカリ（もみもみを重ねてから）・指わっか・札
+{
+  const t = setup('scratch');
+  const g = t.e0;
+  const sc = listen(t.c, 'tipScratch');
+  fxLabRun(t.c, g, 'knead:rub');
+  runSkill(t.c, g, 'skill:gbScratch');
+  assert.equal(sc.length, 1, 'カリカリが出る');
+  assert.equal(sc[0].stacks, 1, 'もみもみの重なりが、引っかき跡に');
+  const r = fxLabGirl(t.exp, 'fallenPaladin');
+  const ring = listen(t.c, 'ringStroke');
+  fxLabRun(t.c, r, 'ringMore');
+  fxLabRun(t.c, r, 'ringMore');
+  assert.equal(ring.at(-1).stacks, 2);
+  fxLabRemove(t.c, 'fx:ring');
+  assert.ok(ring.at(-1).end && !t.c.ring);
+  const n = fxLabGirl(t.exp, 'sealNymph');
+  const tag = listen(t.c, 'sealTag');
+  runSkill(t.c, n, 'skill:snSeal');
+  assert.ok(t.c.sealOn() && tag.some((e) => e.phase === 'on'), '札を貼る');
+  fxLabRun(t.c, n, 'sealExt');
+  assert.equal(tag.at(-1).phase, 'extend');
+  fxLabRun(t.c, n, 'sealStrain');
+  assert.equal(tag.at(-1).phase, 'strain');
+  runSkill(t.c, n, 'skill:snPeel');
+  assert.ok(tag.some((e) => e.phase === 'tear') && !t.c.seal, '札をはがす');
+  runSkill(t.c, n, 'skill:snSeal');
+  fxLabRun(t.c, n, 'sealAsh');
+  assert.equal(tag.at(-1).phase, 'ash');
+  runSkill(t.c, n, 'skill:snBell');
+  assert.ok(t.c.bellTagOn());
+  assert.equal(fxLabRun(t.c, n, 'bellRing'), 'ちりん♪');
+  fxLabRemove(t.c, 'fx:bell');
+  assert.ok(!t.c.bellTagOn());
+}
+
+// 道具・魔法：分身は出てきても動かない・見せる子は分身にならない・分身を消せる
+{
+  const t = setup('own');
+  const girl = fxLabKind('own').girls.find((id) => fxLabSkillsOf(id).some((sk) => SKILL_OWN[sk] === 'clone'));
+  const g = fxLabGirl(t.exp, girl);
+  const sk = fxLabSkillsOf(girl).find((x) => SKILL_OWN[x] === 'clone');
+  runSkill(t.c, g, `skill:${sk}`);
+  const clones = t.exp.units.filter((u) => u.kind === 'enemy' && u !== g);
+  assert.ok(clones.length > 0, '分身が出る');
+  const at = clones.map((u) => [u.tx, u.ty]);
+  for (const u of clones) t.exp.actEnemy(u, false);
+  assert.deepEqual(clones.map((u) => [u.tx, u.ty]), at, '分身も、動かない');
+  assert.equal(fxLabGirl(t.exp, girl), g, '見せる子は、分身ではなく本体');
+  fxLabRemove(t.c, 'fx:clones');
+  assert.deepEqual(t.exp.units.filter((u) => u.kind === 'enemy'), [g], '分身を消せる（見せる子は残る）');
+  const pm = fxLabGirl(t.exp, 'pandaMaid');
+  runSkill(t.c, pm, 'skill:pmShrink');
+  assert.ok(fxLabStates(t.c).some((r) => r.id === 'fx:shrink'), '小さくされたのが、一覧に出る');
+  fxLabRemove(t.c, 'fx:shrink');
+  assert.ok(!fxLabStates(t.c).some((r) => r.id === 'fx:shrink'));
+}
+
+// 搾り取り・ウェブを奪われる（回想の中でも見える）・吐息とキス
+{
+  const t = setup('squeeze');
+  Object.defineProperty(t.save, 'sandboxBackup', { value: '{}', configurable: true, writable: true, enumerable: false });   // 回想の中
+  fxLabBoost(t.save);
+  const g = fxLabGirl(t.exp, 'tailMaw');
+  const sq = listen(t.c, 'statSqueeze');
+  for (const k of ['resist', 'big', 'atk', 'batch', 'tail', 'sink']) fxLabRun(t.c, g, `sq:${k}`);
+  assert.deepEqual(sq.map((e) => e.kind), ['resist', 'resist', 'atk', 'batch', 'resist', 'resist']);
+  assert.equal(sq[4].part, 'tail');
+  assert.ok(sq[5].before <= 0 && sq[5].after < 0, '搾りきったあと：マイナスへ');
+  const wl = listen(t.c, 'heroWebLoss');
+  for (const m of ['absorb', 'taken', 'rewrite', 'spill']) fxLabRun(t.c, g, `wl:${m}`);
+  assert.deepEqual(wl.map((e) => e.mode), ['absorb', 'taken', 'rewrite', 'spill'], '回想の中でも、ウェブを奪われる演出が出る');
+  assert.equal(wl[0].by.speciesId, 'tailMaw');
+  assert.equal(wl[3].by, null, 'こぼれるときは、相手がいない');
+  const names = ['breathPuff', 'earKissMark', 'screenKissMark', 'bodyMark'];
+  const got = Object.fromEntries(names.map((n) => [n, listen(t.c, n)]));
+  for (const a of ['breath', 'ear:L', 'ear:R', 'screenKiss', 'bodyMark', 'sweat', 'charmEyes']) fxLabRun(t.c, g, a);
+  assert.equal(got.breathPuff.length, 1);
+  assert.deepEqual(got.earKissMark.map((e) => e.side), ['L', 'R']);
+  assert.equal(got.screenKissMark.length, 1);
+  assert.equal(got.bodyMark[0].attr, 'mouth');
+  assert.ok(t.run.hero.mp <= t.run.hero.maxMp * 0.3 + 1, '汗：我慢が 3 割に');
+  assert.ok(t.c.conditions.has('charmed'), 'ハートの瞳：動けない');
+}
+
+// 丸呑み：冒険者を連れてきて、吸収 → 丸呑み
+{
+  const t = setup('swallow');
+  const g = t.e0;
+  const fx = listen(t.c, 'fx');
+  assert.equal(fxLabRun(t.c, g, 'advCall'), '冒険者が来た');
+  const a = t.exp.units.find((u) => u.kind === 'adventurer' && u.fxLabAdv);
+  assert.ok(a, '冒険者が、そばに');
+  fxLabRun(t.c, g, 'advAbsorb');
+  assert.ok(a.adv.absorb, '吸収が始まる');
+  fxLabRun(t.c, g, 'advSwallow');
+  assert.ok(fx.some((e) => e.type === 'swallow'), '丸呑みの演出');
+  assert.ok(!t.exp.units.includes(a), '呑まれて、消える');
+  assert.equal(fxLabRun(t.c, g, 'advCall'), '冒険者が来た', 'また連れてこられる');
+}
+
+// どの子の技でも：全員の全部の技が、エラーなく出る（拘束の技は拘束から、とける）
+{
+  let n = 0;
+  for (const id of fxLabKind('skill').girls) {
+    const t = setup('skill');
+    const g = fxLabGirl(t.exp, id);
+    for (const a of fxLabKind('skill').actions(id)) {
+      const out = runSkill(t.c, g, a.id);
+      assert.equal(typeof out, 'string', `${id} ${a.id}`);
+      if (t.c.bound) fxLabRun(t.c, g, 'unbind');
+      n += 1;
+    }
+    assert.ok(t.exp.units.includes(g) || g.hp <= 0, `${id}：見せる子は残る`);
+  }
+  assert.ok(n > 300, `技の数 ${n}`);
+}
+
+// ぜんぶの種類の ぜんぶのボタンが、最初の子でエラーなく動く
+for (const K of FX_LAB_KINDS) {
+  const t = setup(K.id);
+  for (const a of K.actions(t.e0.speciesId)) assert.equal(typeof runSkill(t.c, t.e0, a.id), 'string', `${K.id} ${a.id}`);
+  fxLabClearAll(t.c);
 }
 
 console.log('test-fx-lab: ok');

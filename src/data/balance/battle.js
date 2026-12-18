@@ -858,12 +858,13 @@ export const BATTLE = {
   // 触手（2026-12-17。battle/combatTentacle.js）：reach マス以内から chance で構え（1 人 cooldown ターンに 1 回）、次の番に吸いつく。turns 回吸う。
   //   宝石：1 回 levels 段・ウェブ：次の絶頂で溶けこむノード +1（1 回の吸いつきで webMax・合わせて webCap まで）。どちらも濃さ +density。とどまると堕ち度 stayFall
   tentacle: { chance: 0.24, cooldown: 8, reach: 3, turns: 3, levels: 1, webChance: 0.4, webMax: 2, webCap: 4, density: 8, stayFall: 0.3 },
-  kick: { chance: 0.26, cooldown: 7, levels: 4, nodes: 1, stayFall: 0.4, staleTurns: 2,
+  //   2026-12-18 強化：こぼれる量・濃さ・確率を上げた。当たったあと ache.steps 歩のあいだ、蹴られた所がじんじんして、歩くたびに濃くなる（ache.density。我慢に余裕があっても）
+  kick: { chance: 0.34, cooldown: 6, levels: 6, nodes: 2, stayFall: 0.5, staleTurns: 2, ache: { steps: 6, density: 4, kneeMul: 1.5 },
     types: {
-      up: { levels: 4, nodes: 1, density: 12, hits: 1 },     // 蹴り上げ：下から、甲で
-      knee: { levels: 5, nodes: 1, density: 22, hits: 1 },   // 膝ぐりぐり：膝を押し当てて、ぐりぐり（濃さがたくさん上がる）
-      toe: { levels: 2, nodes: 0, density: 8, hits: 3, lastNodes: 1 },   // つま先ちょんちょん：3 回、軽く（最後に、ノードがひとつ）
-      heel: { levels: 3, nodes: 2, density: 16, hits: 1 }    // かかとでぎゅむっ：上から踏みつけて押しつぶす（ウェブがよくこぼれる）
+      up: { levels: 6, nodes: 2, density: 20, hits: 1 },     // 蹴り上げ：横から振りこんで、甲で
+      knee: { levels: 7, nodes: 2, density: 34, hits: 1 },   // 膝ぐりぐり：膝を押し当てて、ぐりぐり（濃さがたくさん上がる・じんじんも長い）
+      toe: { levels: 3, nodes: 0, density: 12, hits: 3, lastNodes: 2 },   // つま先ちょんちょん：3 回（最後に、ノードがふたつ）
+      heel: { levels: 5, nodes: 3, density: 26, hits: 1 }    // かかとでぎゅむっ：上から踏みつけて押しつぶす（ウェブがよくこぼれる）
     } },
   // おたま肥大魔法（2026-12-15。battle/combatOtama.js・data/otamaLines.js・ui/otamaFx.js）：魔法を使う子が range マス以内から chance で唱える（1 人 cooldown ターンに 1 回）。
   //   turns ターン、レベルとウェブの玉の半径 ×(1 + swellPerStack × 重ね)。重ねは maxStacks まで（重ねると数え直し）。

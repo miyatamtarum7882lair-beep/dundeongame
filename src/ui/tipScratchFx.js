@@ -5,9 +5,15 @@
 //   ・引っかくたびに、管の白いとろみが先っぽへ寄って、ぷるっと震える（先っぽが白く光ってふくらむ）。「カリッ♡」
 //   ・もみもみが重なっているほど（stacks）、引っかき跡がピンクに濃くなる
 //   画面は揺らさない・点滅させない。間合いは combat 側の濃さの上がり（0.15 + 0.42 × i 秒）に合わせる
+//   2026-12-18（2）：手は、もみほぐしの「卵を持つ」手と同じ大きさ（r：オーブの半径から）。手は止めたまま、指先の関節から先だけが振れる（drawHand）。
+//     絵（public/assets/fx/scratch_hand.png：指先の関節より手前・scratch_tip.png：指先とネイル）があれば、それで描く。依頼文は docs/fx/knead-and-extra-prompts.md
 import { drawOnoma } from './onoma.js';
+import { fxImg } from './fxImages.js';
+fxImg('scratch_hand'); fxImg('scratch_tip');   // 先に読みこむ
 const SKIN = '#ffdccd';
 const SKIN_SH = '#f0b8a8';
+const SKIN_HI = '#fff3ec';
+const LINE = 'rgba(196, 110, 110, 0.5)';
 
 export class TipScratchFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -60,9 +66,9 @@ export class TipScratchFx {
 
   /**
    * @param {CanvasRenderingContext2D} g
-   * @param {{ tube: { x: number, y: number, w: number, h: number } }} o
+   * @param {{ tube: { x: number, y: number, w: number, h: number }, r?: number }} o  r：レベルのオーブの半径（手の大きさを、もみほぐしの手にそろえる）
    */
-  draw(g, { tube }) {
+  draw(g, { tube, r = 68 }) {
     if (!tube || !this.active()) return;
     const cx = tube.x + tube.w / 2;
     const top = tube.y + 6;
@@ -92,58 +98,36 @@ export class TipScratchFx {
       g.fill();
     }
     if (this.t < 0) return;
-    // 指：右上から、先っぽへ。ネイルが左右に 2 往復
+    // 手（2026-12-18（2）：もみほぐしの手と同じ大きさ。手は止めたまま、指先だけを動かす）
+    //   人さし指を右上からのばし、指先の関節から先（指先とネイル）だけが、左右に くいくい振れて、先っぽのふちを引っかく
+    const K = (r ?? 68) / 68;
     const inK = Math.min(1, this.t / 0.15);
     const outK = Math.max(0, Math.min(1, (this.t - (0.15 + 0.42 * this.n)) / 0.35));
-    let sx = 0;
+    const flick = ph ? Math.sin(ph.p * Math.PI * 4) : 0;   // 2 往復
+    const phi = 0.24 * flick;                              // 指先の振れ（関節から先だけ）
+    const A = -0.78;                                       // 指の向き（先 → 根もと）：右上へ
+    const JX = 30 * K;                                     // 指先の関節（ネイルの先から）
+    // ネイルの先（引っかく所）を、管の先っぽのふちに合わせる。関節は動かさない
+    const tipX = cx;
+    const tipY = top + 2;
+    const jx = tipX + Math.cos(A) * JX;
+    const jy = tipY + Math.sin(A) * JX;
+    const nailX = jx - Math.cos(A + phi) * JX;   // 振れたあとの、ネイルの先
+    const nailY = jy - Math.sin(A + phi) * JX;
     if (ph) {
-      const sw = Math.sin(ph.p * Math.PI * 4);   // 2 往復
-      sx = sw * tube.w * 0.32;
       const key = `${ph.i}`;
       if (ph.p > 0.1 && !this.done.has(key)) {
         this.done.add(key);
         this.words.push({ x: cx + tube.w / 2 + 8, y: top - 6, t: 0, text: ph.i === this.n - 1 ? 'カリカリッ♡' : 'カリッ♡' });
       }
-      if (Math.random() < 0.5) this.marks.push({ x0: cx + sx - 5, x1: cx + sx + 5, y: top + 2 + Math.random() * 6, t: 0 });
+      if (Math.random() < 0.5) this.marks.push({ x0: nailX - 5, x1: nailX + 5, y: top + 2 + Math.random() * 6, t: 0 });
     }
-    const tipX = cx + sx;
-    const tipY = top + 2;
-    const off = (1 - inK + outK) * 50;
+    const off = (1 - inK + outK) * 60 * K;
     g.save();
     g.globalAlpha *= Math.min(inK, 1 - outK);
-    g.translate(tipX + off * 0.7, tipY - off * 0.7);
-    g.rotate(-0.9);   // 指は右上から、先を左下へ
-    // 指（人さし指。のびた形）
-    const fg = g.createLinearGradient(0, -5, 0, 5);
-    fg.addColorStop(0, SKIN_SH);
-    fg.addColorStop(0.5, SKIN);
-    fg.addColorStop(1, SKIN_SH);
-    g.fillStyle = fg;
-    g.beginPath();
-    g.roundRect(4, -5, 40, 10, 5);
-    g.fill();
-    // 手の甲（指の根もと）と、ほかの指（握る）
-    g.beginPath();
-    g.ellipse(50, 2, 14, 11, 0, 0, Math.PI * 2);
-    g.fill();
-    for (let i = 0; i < 3; i++) {
-      g.beginPath();
-      g.ellipse(40 + i * 3, 8 + i * 3, 7, 4.5, 0.4, 0, Math.PI * 2);
-      g.fill();
-    }
-    // 長いネイル（色つき・つや）
-    g.fillStyle = this.color;
-    g.beginPath();
-    g.moveTo(8, -4);
-    g.lineTo(-6, -1);
-    g.quadraticCurveTo(-9, 0, -6, 1.5);
-    g.lineTo(8, 4);
-    g.closePath();
-    g.fill();
-    g.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    g.fillRect(-2, -1.6, 8, 1.2);
-    g.fillStyle = '#ff6fa8';
-    heart(g, 2, 1, 2.2);
+    g.translate(jx + off * 0.7, jy - off * 0.7);
+    g.rotate(A);   // ここから：+x が根もと（右上）、原点が指先の関節
+    drawHand(g, K, phi, this.color);
     g.restore();
     // 言葉
     g.save();
@@ -156,6 +140,104 @@ export class TipScratchFx {
     }
     g.restore();
   }
+}
+
+/**
+ * 手（原点：人さし指の、指先の関節。+x が根もと）。phi：指先の振れ。K：大きさ
+ *   絵があれば：scratch_hand.png（人さし指は左向き。指先の関節で切れた所が絵の左はし。指の中心線が画像の上下のまんなか）と
+ *   scratch_tip.png（指先とネイル。関節で切れた所が絵の右はし・ネイルの先が左はし。指の中心線が画像の上下のまんなか）
+ */
+function drawHand(g, K, phi, color) {
+  const H = fxImg('scratch_hand');
+  const T = fxImg('scratch_tip');
+  if (H && T) {
+    const hs = (170 * K) / (H.box.x1 - H.box.x0);
+    g.drawImage(H.im, -H.box.x0 * hs, -(H.h / 2) * hs, H.w * hs, H.h * hs);
+    g.save();
+    g.rotate(phi);
+    const ts = (42 * K) / (T.box.x1 - T.box.x0);
+    g.drawImage(T.im, -T.box.x1 * ts, -(T.h / 2) * ts, T.w * ts, T.h * ts);
+    g.restore();
+    return;
+  }
+  const k = K;
+  const skin = (y0, y1) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, SKIN_SH); gr.addColorStop(0.45, SKIN_HI); gr.addColorStop(1, SKIN_SH); return gr; };
+  g.lineWidth = 1;
+  g.strokeStyle = LINE;
+  // 手首のレースのそで口（右上の奥）
+  g.fillStyle = '#ffe3f0';
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(150 * k + (i % 2) * 5 * k, (-26 + i * 10) * k, 9 * k, 0, Math.PI * 2); g.fill(); }
+  // 手の甲（ふっくら。指の根もとから手首へ）
+  g.fillStyle = skin(-28 * k, 34 * k);
+  g.beginPath();
+  g.moveTo(58 * k, -9 * k);
+  g.bezierCurveTo(80 * k, -26 * k, 128 * k, -30 * k, 148 * k, -18 * k);
+  g.bezierCurveTo(158 * k, 0, 156 * k, 24 * k, 140 * k, 34 * k);
+  g.bezierCurveTo(112 * k, 40 * k, 80 * k, 30 * k, 60 * k, 12 * k);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  // にぎった 3 本の指（中指・薬指・小指：手の下がわに丸めて。ネイルが少し見える）
+  for (let i = 0; i < 3; i++) {
+    const fx = (70 + i * 17) * k;
+    const fy = (20 + i * 5) * k;
+    g.fillStyle = skin(fy - 10 * k, fy + 12 * k);
+    g.beginPath();
+    g.ellipse(fx, fy, 13 * k, 10.5 * k, 0.35, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(fx - 6 * k, fy + 6 * k, 4 * k, 3 * k, 0.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  // 親指（人さし指の上に、そっと添える）
+  g.fillStyle = skin(-24 * k, -4 * k);
+  g.beginPath();
+  g.ellipse(86 * k, -17 * k, 22 * k, 8.5 * k, 0.12, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.fillStyle = color;
+  g.beginPath();
+  g.ellipse(67 * k, -18 * k, 6 * k, 4.6 * k, 0.1, 0, Math.PI * 2);
+  g.fill();
+  // 人さし指の、根もと側と中ほど（止まっている）
+  g.fillStyle = skin(-8 * k, 8 * k);
+  g.beginPath();
+  g.roundRect(-2 * k, -7.5 * k, 66 * k, 15 * k, 7.5 * k);
+  g.fill();
+  g.stroke();
+  g.strokeStyle = 'rgba(196, 110, 110, 0.35)';   // 関節のしわ
+  g.beginPath(); g.moveTo(2 * k, -5 * k); g.quadraticCurveTo(4 * k, 0, 2 * k, 5 * k); g.stroke();
+  g.beginPath(); g.moveTo(30 * k, -6 * k); g.quadraticCurveTo(32 * k, 0, 30 * k, 6 * k); g.stroke();
+  // 指先（関節から先）とネイル：ここだけが振れる
+  g.save();
+  g.rotate(phi);
+  g.strokeStyle = LINE;
+  g.fillStyle = skin(-7 * k, 7 * k);
+  g.beginPath();
+  g.roundRect(-30 * k, -7 * k, 34 * k, 14 * k, 7 * k);
+  g.fill();
+  g.stroke();
+  // 指の腹の、ぷにっとしたふくらみ
+  g.fillStyle = 'rgba(255, 190, 200, 0.5)';
+  g.beginPath();
+  g.ellipse(-18 * k, 4 * k, 9 * k, 3 * k, 0, 0, Math.PI * 2);
+  g.fill();
+  // 長いネイル（色つき・つや）：指先の上がわ（甲の側）から、先へのびる
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(-12 * k, -6.5 * k);
+  g.lineTo(-38 * k, -2.5 * k);
+  g.quadraticCurveTo(-43 * k, 0, -38 * k, 1.6 * k);
+  g.lineTo(-12 * k, 2.5 * k);
+  g.quadraticCurveTo(-8 * k, -2 * k, -12 * k, -6.5 * k);
+  g.fill();
+  g.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  g.fillRect(-32 * k, -3.2 * k, 14 * k, 1.4 * k);
+  g.fillStyle = '#ff6fa8';
+  heart(g, -20 * k, -1.5 * k, 3.2 * k);
+  g.restore();
 }
 
 function heart(g, x, y, s) {

@@ -279,6 +279,7 @@ export const girlMethods = {
     // 2026-12-15：拠点に戻ったら、経験値の濃さは 0。おたま肥大魔法・もみほぐし・金的の構えも、持ちこまない
     if ((run.expDensity ?? 0) > 0) { const was = run.expDensity; run.expDensity = 0; this.emit('expDensity', { gain: -was, total: 0, before: was, reset: true }); }
     this.otamaClear?.();
+    if (run.kickAche) { run.kickAche = null; this.emit('kickAche', { end: true }); }   // 金的のじんじん（2026-12-18）
     if (this.knead) { this.knead = null; this.emit('kneadEnd', {}); }
     this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
     if (this.tentacleState) this.tentacleEnd?.('cancel');   // 触手（2026-12-17。combatTentacle.js）：吸いつき・ウェブに入った分も、持ちこまない

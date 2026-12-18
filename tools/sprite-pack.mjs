@@ -95,7 +95,7 @@ async function fitFrame(f, idleH, k) {
   if (!f || !idleH) return f;
   const s = (IDLE_H * k) / idleH;
   const w = Math.max(1, Math.round(f.w * s)), h = Math.max(1, Math.round(f.h * s));
-  return { data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).resize(w, h, { kernel: 'nearest' }).raw().toBuffer(), w, h };
+  return { data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).resize(w, h, { kernel: 'nearest', fit: 'fill' }).raw().toBuffer(), w, h };
 }
 
 const flop = async (f) => (f ? { ...f, data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).flop().raw().toBuffer() } : null);

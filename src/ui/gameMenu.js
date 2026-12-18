@@ -25,6 +25,7 @@ import { softHeartsEl } from './softHearts.js';
 import { treeView } from '../battle/skillTree.js';
 import { buildWebCard } from './webCard.js';
 import { withSpriteFallback, isSpriteArt } from './girlArt.js';
+import { FX_LAB_KINDS } from '../battle/fxLab.js';
 import { FALL_BLESSINGS, FALL_EXCHANGE, exchangeText, doExchange, fallLevel, fallRpMul, fallCosts } from '../data/fallBlessings.js';
 import { CORRUPTION, corruptionState, bestFallLevel } from '../data/corruption.js';
 import { PINK, el, button, card, rowGrid, fitPanel, uiScaleOf, UI_SCALES, UI_SCALE_NAMES } from './uiKit.js';
@@ -379,10 +380,10 @@ export function openGameMenu(o) {
     }
     // 技の回想（2026-12-18。battle/fxLab.js・ui/fxLabPanel.js）：金的・もみほぐし・おたま肥大魔法・注射を、ボタンで出して見る
     if (o.startFxLab) {
-      const lab = card('技の回想（金的・もみほぐし・おたま肥大魔法・注射）');
+      const lab = card('技の回想（金的・もみほぐし・触手・カリカリ……特有の演出 ぜんぶ）');
       lab.append(el('div', '女の子がとなりに立ち、右の盤のボタンで技を出します。状態異常を付ける・外すこともできます。結果は保存されません。', { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
       const row = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
-      for (const [kind, label] of [['kick', '金的'], ['knead', 'もみほぐし'], ['otama', 'おたま肥大魔法'], ['syringe', '注射']]) row.append(button(label, () => { close(); o.startFxLab(kind); }, { small: true }));
+      for (const k of FX_LAB_KINDS) if (k.girls.length) row.append(button(k.tab ?? k.name, () => { close(); o.startFxLab(k.id); }, { small: true }));   // 2026-12-18：技の種類 ぜんぶ（battle/fxLab.js の FX_LAB_KINDS）
       lab.append(row);
       body.append(lab);
     }

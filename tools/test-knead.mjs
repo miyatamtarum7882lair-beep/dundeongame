@@ -120,13 +120,14 @@ for (const [id, kind] of Object.entries(KNEADERS)) {
     fx.update(1 / 30, true);
     fx.draw(g, { circles: [{ which: 'level', x: 66, y: 600, r: 46, angles: [-2.55, -1.5] }, { which: 'web', x: 180, y: 600, r: 48, angles: [Math.PI + 1.5, Math.PI + 2.55] }], label: { x: 120, y: 380, turns: 3 } });
     const s = fx.squash('level');
-    assert.ok(s.sx <= 1 && s.sx > 0.88 && s.sy >= 1 && s.sy < 1.1, 'つぶれは小さい');
+    assert.ok(s.sx <= 1 && s.sx > 0.84 && s.sy >= 1 && s.sy < 1.12, 'つぶれは小さい');
+    assert.ok(s.dx >= 0 && fx.squash('web').dx <= 0, '外から押しこまれて、内へ寄る（2026-12-18（2））');
     fx.drawBack(g, { which: 'level', x: 66, y: 600, r: 46 });   // にぎる手の後ろ（絵が無くても、こわれない）
   }
   assert.ok(sent.includes('level') && sent.includes('web'), '宝石とウェブの両方から、管へ送る');
   for (let i = 0; i < 60; i++) fx.update(1 / 30, false);
   assert.equal(fx.active(), false, '切れたら消える');
-  assert.deepEqual(fx.squash('web'), { sx: 1, sy: 1 });
+  assert.deepEqual(fx.squash('web'), { sx: 1, sy: 1, dx: 0 });
 }
 // 2026-12-18：手は、オーブ 1 つに 1 つ（卵を持つくらいの大きさ）。ぎゅーっは、もみもみより強くにぎる
 {
@@ -148,5 +149,10 @@ for (const [id, kind] of Object.entries(KNEADERS)) {
   let sq = 1;
   for (let i = 0; i < 90; i++) { fx.update(1 / 30, true); fx.draw(g, { circles: [{ which: 'level', x: 66, y: 600, r: 46, angles: [] }, { which: 'web', x: 180, y: 600, r: 48, angles: [] }] }); sq = Math.min(sq, fx.squash('level').sx); }
   assert.ok(sq < rub, 'ぎゅーっは、もみもみより強くにぎる');
+  // 2026-12-18（2）：もみもみは、左右の手が交互に押しこむ（揉みしだく）
+  fx.start({ stacks: 1, style: 'rub' });
+  let apart = 0;
+  for (let i = 0; i < 90; i++) { fx.update(1 / 30, true); apart = Math.max(apart, Math.abs(fx.press('level', 0) - fx.press('web', 0))); }
+  assert.ok(apart > 0.5, '左右は交互');
 }
 console.log('knead: ok');

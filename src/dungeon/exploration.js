@@ -2335,6 +2335,7 @@ export class Exploration extends Emitter {
     this.combat.sigHeroStepped?.(nx, ny, dx, dy);   // 看板の攻め：ぬるぬる床で滑る・ソファに座りこむ
     this.combat.floorStep(nx, ny);   // 特別な階のマス
     this.combat.densityAction?.('move');   // 歩くと、経験値の濃さが少し抜ける（2026-11-23。自然に減るのは、歩く・攻撃するときだけ）
+    this.combat.kickAcheStep?.();   // 金的のあと、じんじん：歩くたびに濃くなる（2026-12-18。combatKick.js）
     this.combat.otamaStep?.();   // おたま肥大魔法：ふくらんだ玉が、歩くたびにこすれて濃くなる（2026-12-15。combatOtama.js）
     this.checkPickup(nx, ny);        // 床に落ちている物
     this.safeRoomStep();             // セーフティルーム：はじめて入ると、HP と我慢がいっぱいまで
@@ -3103,7 +3104,7 @@ export class Exploration extends Emitter {
     const D = this.dcfg;
     const w = this.map.w;
     if (this.combat.bound?.binders.some((b) => b.unit === e) || this.combat.defeated) return;
-    if (e.fxLabHold) return;   // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は、ボタンで技を出すまで動かない
+    if (e.fxLabHold || this.arena?.fxLab) return;   // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は、ボタンで技を出すまで動かない。技で出てきた分身・呼ばれた子も
     if (this.safeRoomEnemyTurn(e, boundPhase)) return;   // セーフティルーム：主人公が結界の中なら、手を出せない
     // 相方とチャームポイントをこすり合わせている間は、動かない
     if (e.bonding) return;

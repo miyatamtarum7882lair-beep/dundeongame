@@ -193,4 +193,47 @@ assert.ok(KICK_WHIFF_LINES.length);
   assert.ok(Math.abs(o.dx) < 0.5 && Math.abs(o.dy) < 0.5, '揺れは、収まる');
   assert.equal(fx.active(), false, '終われば消える');
 }
+// 2026-12-18（2）：当たったあと、じんじん。歩くたびに濃くなって、ache.steps 歩で消える（膝は長い）。拠点・次の階へは持ちこまない
+{
+  const A = K.ache;
+  assert.ok(A?.steps > 0 && A.density > 0, 'じんじんの数値');
+  const t = setup();
+  const e = girl(t, 'queenSucc', 1, 0);
+  const aches = listen(t.c, 'kickAche');
+  withRandom(0.5, () => t.c.kickHit(e, false, 'up'));
+  assert.equal(t.run.kickAche?.steps, A.steps, '当たると、じんじんが始まる');
+  assert.ok(aches.some((a) => a.start));
+  t.run.expDensity = 0;
+  const gain = t.c.kickAcheStep();
+  assert.ok(gain > 0 && (t.run.expDensity ?? 0) > 0, '歩くと、濃くなる');
+  assert.equal(t.run.kickAche.steps, A.steps - 1);
+  for (let i = 0; i < A.steps; i++) t.c.kickAcheStep();
+  assert.equal(t.run.kickAche, null, 'ache.steps 歩で消える');
+  assert.ok(aches.some((a) => a.end));
+  withRandom(0.5, () => t.c.kickHit(e, false, 'knee'));
+  assert.equal(t.run.kickAche.steps, Math.round(A.steps * A.kneeMul), '膝は、じんじんが長い');
+  t.c.kickFloorStart();
+  assert.equal(t.run.kickAche, null, '次の階へは持ちこまない');
+  // 強化：どの種類も、前より多くこぼれて濃くなる（2026-12-18（2））
+  for (const [type, T] of Object.entries(K.types)) assert.ok(T.levels * (T.hits ?? 1) >= 5 && T.density >= 12, `${type} は強い`);
+}
+
+// 2026-12-18（2）：脚は下から出さない。蹴り上げ・つま先・膝は右から（画面の下のふちより上）・かかとは上から
+{
+  const fx = new KickFx();
+  const geo = { lx: 66, wx: 182, y: 635, r: 42, wr: 48, tx: 124, oy: 704, labelY: 380 };
+  fx.update(0, geo);
+  for (const type of ['up', 'toe', 'knee', 'heel']) {
+    fx.type = type;
+    const c = fx.contact();
+    for (let u = 0; u <= 1.0001; u += 0.05) {
+      const p = fx.pose(type, u);
+      assert.ok(p.y < geo.oy, `${type}：画面の下のふちより上（u=${u.toFixed(2)}・y=${p.y.toFixed(0)}）`);
+      if (u < 0.5) assert.ok(p.x > c.x + 40, `${type}：構えは右から（u=${u.toFixed(2)}）`);
+    }
+    const hit = fx.pose(type, 1);
+    assert.ok(Math.hypot(hit.x - c.x, hit.y - c.y) < 2, `${type}：当たる所へ届く`);
+  }
+  assert.ok(fx.pose('heel', 0).y < geo.y - geo.r, 'かかとは上から');
+}
 console.log('kick: ok');

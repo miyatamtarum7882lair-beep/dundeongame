@@ -11,6 +11,7 @@
 //   2026-12-16：4 種類（balance の kick.types・data/kickLines.js の KICK_TYPES）。子の型（KICK_STYLES）から、構えるときに選ぶ：
 //     up 蹴り上げ／knee 膝ぐりぐり（濃さがたくさん上がる）／toe つま先ちょんちょん（3 回つつく）／heel かかとでぎゅむっ（上から押しつぶす。ウェブがよくこぼれる）
 //   どれも、こぼすだけでなく、経験値の濃さも上がる（density）
+//   2026-12-18 強化：当たったあと、蹴られた所がじんじんする（run.kickAche。ache.steps 歩のあいだ、歩くたびに濃さ +ache.density。膝は ×kneeMul 歩）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES, KICK_TYPE_LINES } from '../data/kickLines.js';
 import { OTAMA_HIT_LINES } from '../data/otamaLines.js';
@@ -155,6 +156,7 @@ export const kickMethods = {
       if (last) {
         if (!result.made && !result.nodes) this.emit('log', 'girlNote', { text: `${e.name}に、金的された……（何もこぼれなかった）` });
         this.emit('kickLanded', { by: e.id, made: result.made, nodes: result.nodes, type });
+        this.kickAcheStart(type, color);
         this.emit('persist');
       }
     };
@@ -166,8 +168,32 @@ export const kickMethods = {
     return result;
   },
 
-  /** 階をまたがない */
+  /** じんじん（2026-12-18）：蹴られた所が、しばらく うずく。歩くたびに濃くなる */
+  kickAcheStart(type = 'up', color = '#ff6fb5') {
+    const A = K(this).ache;
+    const run = this.save?.currentRun;
+    if (!A || !run || !(A.steps > 0)) return;
+    const steps = Math.round(A.steps * (type === 'knee' ? A.kneeMul ?? 1 : 1));
+    run.kickAche = { steps: Math.max(run.kickAche?.steps ?? 0, steps), color };
+    this.emit('kickAche', { steps: run.kickAche.steps, color, start: true });
+  },
+
+  /** 主人公が 1 歩あるいた（exploration.tryMove から）：じんじんして、濃くなる */
+  kickAcheStep() {
+    const run = this.save?.currentRun;
+    const a = run?.kickAche;
+    if (!a) return 0;
+    if (this.bound || this.defeated || this.climax?.isClimax?.()) return 0;
+    const gain = this.addDensity(K(this).ache?.density ?? 4, { noMpCut: true });
+    a.steps -= 1;
+    if (a.steps <= 0) { run.kickAche = null; this.emit('kickAche', { end: true }); }
+    else this.emit('kickAche', { steps: a.steps, color: a.color, gain });
+    return gain;
+  },
+
+  /** 階をまたがない（構えも、じんじんも） */
   kickFloorStart() {
     for (const u of this.exp?.units ?? []) if (u.kickReady != null) this.kickCancel(u);
+    if (this.save?.currentRun?.kickAche) { this.save.currentRun.kickAche = null; this.emit('kickAche', { end: true }); }
   }
 };

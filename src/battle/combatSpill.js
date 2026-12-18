@@ -1110,9 +1110,9 @@ export const spillMethods = {
     return prev;
   },
 
-  /** 自分のウェブが無くなった：左の演出へ（by：その子。色と名前） */
-  heroWebLoss(ids, before, mode, by = null) {
-    if (this.save.sandboxBackup) return;
+  /** 自分のウェブが無くなった：左の演出へ（by：その子。色と名前。force：回想の中でも見せる＝技の回想 battle/fxLab.js。2026-12-18） */
+  heroWebLoss(ids, before, mode, by = null, { force = false } = {}) {
+    if (this.save.sandboxBackup && !force) return;
     const names = ids.map((id) => heroNodeDef(id)?.name ?? (id.startsWith('r:') ? RARE_SKILLS[id.slice(2)]?.name : null)).filter(Boolean);
     // 2026-12-13：搾る部位：吸った子のチャームポイント（しっぽの子は口）。こぼれた（相手のいない）ときは、拘束している子（正面 → 後ろ → 横）・シーンの主役
     const lead = by ? null : this.squeezeLead?.();

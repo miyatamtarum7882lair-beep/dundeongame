@@ -460,7 +460,7 @@ async function scaleFrame(source, scale, sy = 1) {
     const h = Math.max(1, Math.round(frame.height * size * sy));   // sy：縦に伸びた絵を戻す（2026-12-18）
     const exact = DOT > 1 && Math.abs(size * DOT - 1) < 1e-6;   // ちょうど 1 ドット = 1 画素：最近傍でドットを崩さない
     const data = await sharp(frame.buf, { raw: { width: frame.width, height: frame.height, channels: 4 } })
-      .resize(w, h, { kernel: exact ? 'nearest' : 'lanczos3' })
+      .resize(w, h, { kernel: exact ? 'nearest' : 'lanczos3', fit: 'fill' })   // fill：縦横で倍率がちがっても切らない（既定の cover は、広げた子の頭と足を切っていた。2026-12-18）
       .raw()
       .toBuffer();
     cutAlpha(data);

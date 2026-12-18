@@ -3,6 +3,7 @@
 //   ・液面が札の下まで上がってくると、札のふちが内側から押し上げられて、ふるふる震える（拘束の中で底についていると、もっと強く）
 //   ・誘いを断ると、札の字が一瞬「欲」に変わって戻る（ためらい）
 //   ・はがれると、まん中から破れて、左右へ舞う（びりっ）。彼女が倒れると、灰になって崩れる
+//   2026-12-18（2）：札は小さめに（box）
 //   画面は揺らさない・点滅させない（震えるのは札のふちだけ）。管の座標は main.js（densityGauge の tube・surfY）
 const PAPER = '#fff4e6';
 const PAPER_EDGE = '#f2c8d8';
@@ -61,10 +62,10 @@ export class SealTagFx {
   }
 
   /** 札の箱（管の先端にかぶさる） */
-  box(tube) {
-    const w = tube.w + 14;
-    const h = Math.max(46, tube.w * 1.5);
-    return { x: tube.x + tube.w / 2 - w / 2, y: tube.y - 16, w, h };
+  box(tube) {   // 2026-12-18（2）：小さめに（前は 管の幅 +14・高さ 46 以上）
+    const w = Math.max(20, tube.w * 0.72 + 4);
+    const h = Math.max(30, w * 1.4);
+    return { x: tube.x + tube.w / 2 - w / 2, y: tube.y - 10, w, h };
   }
 
   /**
@@ -88,8 +89,8 @@ export class SealTagFx {
     g.scale(1 + 0.06 * this.slap, 1 - 0.05 * this.slap);
     g.translate(-cx, -b.y);
     // 札：下のふちは、内側から押し上げられて弓なり
-    const bow = 9 * press;
-    const lift = 3 * press;
+    const bow = 6 * press;
+    const lift = 2 * press;
     g.beginPath();
     g.moveTo(b.x, b.y);
     g.lineTo(b.x + b.w, b.y);
@@ -111,19 +112,21 @@ export class SealTagFx {
     // 桃色の内枠
     g.strokeStyle = 'rgba(255, 110, 170, 0.75)';
     g.lineWidth = 1;
-    g.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 8 - lift - bow * 0.5);
+    g.strokeRect(b.x + 2.5, b.y + 2.5, b.w - 5, b.h - 6 - lift - bow * 0.5);
     // 字：「禁」（ためらいで、一瞬「欲」）
     const ch = this.waverT > 0 ? '欲' : '禁';
-    const fs = Math.min(b.w - 8, 26);
+    const fs = Math.min(b.w - 6, 18);
     g.font = `900 ${fs}px ${this.font}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = this.waverT > 0 ? '#ff2d86' : INK;
-    g.fillText(ch, cx, b.y + b.h * 0.42 - lift * 0.5);
-    // 小さな文字の帯（おあずけ）
-    g.font = `bold 8px ${this.font}`;
-    g.fillStyle = 'rgba(200, 20, 70, 0.8)';
-    g.fillText('おあずけ', cx, b.y + b.h - 12 - lift - bow * 0.6);
+    g.fillText(ch, cx, b.y + b.h * 0.4 - lift * 0.5);
+    // 小さな文字の帯（おあずけ）：札が小さいときは出さない（右の札に「おあずけの札」と出ている）
+    if (b.w >= 34) {
+      g.font = `bold 7px ${this.font}`;
+      g.fillStyle = 'rgba(200, 20, 70, 0.8)';
+      g.fillText('おあずけ', cx, b.y + b.h - 8 - lift - bow * 0.6);
+    }
     // 下に垂れる鈴（札が震えると、揺れる）
     const sw = Math.sin(this.t * 3 + shiver) * 0.25 + shiver * 0.08;
     const by = b.y + b.h - lift - bow * 0.4;
@@ -131,11 +134,11 @@ export class SealTagFx {
     g.lineWidth = 1;
     g.beginPath();
     g.moveTo(cx, by);
-    g.lineTo(cx + Math.sin(sw) * 10, by + 10);
+    g.lineTo(cx + Math.sin(sw) * 7, by + 7);
     g.stroke();
     g.fillStyle = '#ffd36b';
     g.beginPath();
-    g.arc(cx + Math.sin(sw) * 10, by + 13, 3.6, 0, Math.PI * 2);
+    g.arc(cx + Math.sin(sw) * 7, by + 9.5, 2.8, 0, Math.PI * 2);
     g.fill();
     g.strokeStyle = '#7a4a10';
     g.stroke();
@@ -179,7 +182,7 @@ export class SealTagFx {
     g.globalAlpha *= a;
     for (const side of [-1, 1]) {
       g.save();
-      const ox = side * (6 + 60 * t);
+      const ox = side * (4 + 46 * t);
       const oy = -20 * t + 50 * t * t;
       g.translate(b.x + b.w / 2 + ox, b.y + b.h / 2 + oy);
       g.rotate(side * (0.3 + 2.2 * t));
@@ -202,7 +205,7 @@ export class SealTagFx {
     for (let i = 0; i < 6; i++) {
       const ang = -Math.PI / 2 + (i - 2.5) * 0.35;
       const r = 20 + 70 * t;
-      heart(g, b.x + b.w / 2 + Math.cos(ang) * r, b.y + 10 + Math.sin(ang) * r, 4);
+      heart(g, b.x + b.w / 2 + Math.cos(ang) * r, b.y + 8 + Math.sin(ang) * r, 3.4);
     }
     g.restore();
   }

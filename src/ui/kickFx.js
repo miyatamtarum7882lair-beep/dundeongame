@@ -15,6 +15,9 @@
 //     toe  つま先ちょんちょん：つま先が 3 回、軽くつつく（ちょん・ちょんっ・ちょこんっ）。つつくたびに、少しずつこぼれる
 //     heel かかとでぎゅむっ：右上から脚が下りてきて、かかとでふたつを上から押しつぶす（しばらく押さえて、離すと弾む）
 //   言葉は桃色のオノマトペ（ui/onoma.js）
+//   2026-12-18（2）：下から出すのをやめた。蹴り上げ・つま先は、右から振り子のように振りこむ（腰は右上。足の甲／つま先が、ふたつのあいだへ）。
+//     膝も右から。かかとは上から（いままでどおり）。脚は大きく（LEG_H）、ふくらはぎから先は薄く消える（fadedImg。画面のまん中で絵が切れない）。
+//     当たりは強く：大きな輪・ハートの衝撃の輪・集中線・桃色の光・雫とハートを多めに。当たったあとは、ふたつがじんじん うずく（ache。combatKick.kickAcheStep）
 import { fxImg, drawFxBox } from './fxImages.js';
 import { drawOnoma, onomaPose } from './onoma.js';
 import { KICK_TYPES } from '../data/kickLines.js';
@@ -37,6 +40,43 @@ const easeOut = (u) => 1 - (1 - u) * (1 - u);
 
 fxImg('kick_leg');   // 先に読みこむ
 fxImg('kick_knee');
+// 脚の画像（kick_leg.png・384×1024）の、当たる所の画素（2026-12-18）。靴は足の裏を上にして、つま先は左上・ヒールの先は右上
+//   2026-12-18（2）：蹴り上げは、足の甲（つま先から足首へのびる、左のふち）
+const LEG_HIT = { point: [138, 92], toe: [14, 12], heel: [308, 2] };
+const LEG_H = 420;      // 脚の絵の高さ（px。2026-12-18（2）：230 → 大きく。ふくらはぎから先は消える）
+const KNEE_H = 330;     // 膝の絵の高さ
+const LEG_FADE = [0.4, 0.66];   // 脚の絵を、上から何割から何割で消すか（足首・ふくらはぎ）
+const KNEE_FADE = [0.5, 0.92];
+// 右からの振り子（蹴り上げ・つま先）：腰（支点）は当たる所から右上（SWING.px, SWING.py）。a は真下から測った脚の角度（負：足が腰より左）
+const SWING = { px: 120, py: -290, aHit: -0.39, aBack: 1.13 };
+
+/** 絵の下のほうを、だんだん透明に（画面のまん中で、脚の絵が切れないように）。ブラウザでだけ作る */
+const faded = new Map();
+function fadedImg(name, img, [f0, f1]) {
+  const key = `${name}:${f0}:${f1}`;
+  if (faded.has(key)) return faded.get(key);
+  let out = img.im;
+  try {
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = img.w;
+      cv.height = img.h;
+      const c = cv.getContext('2d');
+      c.drawImage(img.im, 0, 0);
+      c.globalCompositeOperation = 'destination-out';
+      const y0 = img.box.y0 + (img.box.y1 - img.box.y0) * f0;
+      const y1 = img.box.y0 + (img.box.y1 - img.box.y0) * f1;
+      const gr = c.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      gr.addColorStop(1, 'rgba(0, 0, 0, 1)');
+      c.fillStyle = gr;
+      c.fillRect(0, y0, img.w, img.h - y0);
+      out = cv;
+    }
+  } catch { out = img.im; }
+  faded.set(key, out);
+  return out;
+}
 
 export class KickFx {
   /** @param {{ font?: string }} o */
@@ -54,7 +94,25 @@ export class KickFx {
     this.rings = [];       // 当たった所の輪 { x, y, t }
     this.sparks = [];      // 当たった所のハート・星 { x, y, vx, vy, t, life, s, heart }
     this.pops = [];        // 「ドスッ♡」{ x, y, t, text, size }
+    this.lines = [];       // 集中線 { x, y, t, a: [角度…] }
+    this.glows = [];       // 当たった所の桃色の光 { x, y, t, p }
+    this.ache = null;      // じんじん（2026-12-18）：{ steps, color, t }
     this.geo = null;
+  }
+
+  /** combat の 'kickAche'：{ start, steps, color } ／ { end } */
+  acheEvent(ev = {}) {
+    if (ev.end) { if (this.ache) this.ache.out = true; return; }
+    if (ev.color) this.color = ev.color;
+    this.ache = { steps: ev.steps ?? 0, t: this.ache?.t ?? 0, out: false, k: this.ache?.k ?? 0 };
+    if (!ev.start && this.geo) {
+      // 1 歩ぶん：ふたつが、ずきん、とうずいて、少し震える
+      this.nudge(0.22);
+      const G = this.geo;
+      this.pops.push({ x: G.tx + 6, y: G.y + G.r + 4, t: 0, text: Math.random() < 0.5 ? 'じんじん♡' : 'ずきん……♡', size: 17 });
+      this.glows.push({ x: G.lx, y: G.y, t: 0, p: 0.5, r: G.r });
+      this.glows.push({ x: G.wx, y: G.y, t: 0, p: 0.5, r: G.wr });
+    }
   }
 
   /** 構えた（次の番に蹴る） */
@@ -111,19 +169,22 @@ export class KickFx {
     this.rings = [];
     this.sparks = [];
     this.pops = [];
+    this.lines = [];
+    this.glows = [];
+    this.ache = null;
   }
 
   /** 描くものがある（構え・蹴り・揺れ・雫） */
   active() {
     const sw = Object.values(this.springs).some((s) => Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.vx) + Math.abs(s.vy) > 0.3 || s.imp > 0.01);
-    return this.ready > 0.01 || this.kickT != null || this.whiffT != null || sw || this.drops.length > 0 || this.pops.length > 0 || this.sparks.length > 0;
+    return this.ready > 0.01 || this.kickT != null || this.whiffT != null || sw || this.drops.length > 0 || this.pops.length > 0 || this.sparks.length > 0 || this.glows.length > 0 || Boolean(this.ache);
   }
 
   /** ぶら下がったものの、ずれとつぶれ（which：level / web） */
   offset(which) {
     const s = this.springs[which];
     if (!s) return { dx: 0, dy: 0, sx: 1, sy: 1 };
-    return { dx: s.x, dy: s.y, sx: 1 + 0.12 * s.imp, sy: 1 - 0.2 * s.imp };
+    return { dx: s.x, dy: s.y, sx: 1 + 0.16 * s.imp, sy: 1 - 0.27 * s.imp };   // 2026-12-18（2）：つぶれを強く
   }
 
   /**
@@ -179,6 +240,15 @@ export class KickFx {
     this.sparks = this.sparks.filter((p) => p.t < p.life);
     for (const p of this.pops) p.t += dt;
     this.pops = this.pops.filter((p) => p.t < 1.1);
+    for (const l of this.lines) l.t += dt;
+    this.lines = this.lines.filter((l) => l.t < 0.32);
+    for (const w of this.glows) w.t += dt;
+    this.glows = this.glows.filter((w) => w.t < 0.6);
+    if (this.ache) {
+      this.ache.t += dt;
+      this.ache.k = Math.max(0, Math.min(1, this.ache.k + (this.ache.out ? -2 : 2) * dt));
+      if (this.ache.out && this.ache.k <= 0) this.ache = null;
+    }
   }
 
   /** 当たった：ふたつが跳ね上がって、宝石から雫がこぼれる */
@@ -186,22 +256,32 @@ export class KickFx {
     const G = this.geo;
     const pw = hit.power ?? 1;
     const dn = hit.down ? -1 : 1;   // かかと：上から押しつぶす（下へ）
-    this.springs.level.vx += -95 * pw;
-    this.springs.level.vy += -560 * pw * dn * (hit.down ? 0.55 : 1);
-    this.springs.level.imp = Math.max(this.springs.level.imp, Math.min(1, 0.4 + pw));
-    this.springs.web.vx += 95 * pw;
-    this.springs.web.vy += -540 * pw * dn * (hit.down ? 0.55 : 1);
-    this.springs.web.imp = Math.max(this.springs.web.imp, Math.min(1, 0.4 + pw));
+    const side = hit.down ? 1 : 1.15;   // 2026-12-18（2）：強く。右から振りこむので、少し左へも
+    this.springs.level.vx += -120 * pw * side;
+    this.springs.level.vy += -640 * pw * dn * (hit.down ? 0.55 : 1);
+    this.springs.level.imp = Math.max(this.springs.level.imp, Math.min(1, 0.5 + pw));
+    this.springs.web.vx += 80 * pw;
+    this.springs.web.vy += -620 * pw * dn * (hit.down ? 0.55 : 1);
+    this.springs.web.imp = Math.max(this.springs.web.imp, Math.min(1, 0.5 + pw));
     if (!G) return;
     const c = this.contact();
-    this.rings.push({ x: c.x, y: c.y, t: 0 });
-    for (let i = 0; i < Math.round(14 * pw); i++) {
+    this.rings.push({ x: c.x, y: c.y, t: 0, p: pw });
+    this.glows.push({ x: c.x, y: c.y, t: 0, p: pw, r: G.r * 1.3 });
+    // 集中線（当たった所から、外へ。0.3 秒）
+    const nl = Math.round(8 + 6 * pw);
+    this.lines.push({ x: c.x, y: c.y, t: 0, p: pw, a: Array.from({ length: nl }, (_, i) => (i / nl) * Math.PI * 2 + Math.random() * 0.2) });
+    // ウェブからも、白い雫（ノードのかけら）が散る
+    for (let i = 0; i < Math.round(7 * pw); i++) {
+      const a = Math.PI * (0.1 + 0.8 * Math.random());
+      this.drops.push({ x: G.wx + Math.cos(a) * G.wr * 0.7, y: G.y + Math.sin(a) * G.wr * 0.7, vx: (Math.random() - 0.3) * 140, vy: -140 - Math.random() * 150, t: -0.08 - i * 0.04, life: 1.1 + Math.random() * 0.4, s: 2.6 + Math.random() * 3, pink: false });
+    }
+    for (let i = 0; i < Math.round(24 * pw); i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
       const v = 90 + Math.random() * 150;
       this.sparks.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.5 + Math.random() * 0.4, s: 3 + Math.random() * 4, heart: Math.random() < 0.55 });
     }
     // 宝石から、経験値の雫が、ぽろぽろ（揺れに合わせて、少しずつ遅れて）
-    for (let i = 0; i < Math.round(12 * pw); i++) {
+    for (let i = 0; i < Math.round(18 * pw); i++) {
       const a = Math.PI * (0.15 + 0.7 * Math.random());   // 下向き
       this.drops.push({
         x: G.lx + Math.cos(a) * G.r * 0.7, y: G.y + Math.sin(a) * G.r * 0.7,
@@ -210,10 +290,10 @@ export class KickFx {
       });
     }
     const w = hit.words?.[0] ?? 'ドスッ♡';
-    this.pops.push({ x: c.x + (this.hitN % 2 ? 46 : -24), y: c.y + 20 - this.hitN * 24, t: 0, text: w, size: 16 + 8 * pw });
+    this.pops.push({ x: c.x + (this.hitN % 2 ? 50 : -30), y: c.y + 14 - this.hitN * 26, t: 0, text: w, size: 22 + 12 * pw });
     if (last) {
-      this.pops.push({ x: G.wx + G.wr * 0.6, y: G.y - G.wr - 20, t: -0.3, text: hit.down ? 'むぎゅっ♡' : 'ぶるんっ♡', size: 16 });
-      this.pops.push({ x: G.lx - G.r * 0.3, y: G.y - G.r - 20, t: -0.55, text: 'ぽろっ……♡', size: 15 });
+      this.pops.push({ x: G.wx + G.wr * 0.6, y: G.y - G.wr - 20, t: -0.25, text: hit.down ? 'むぎゅっ♡' : 'ぶるるんっ♡', size: 20 });
+      this.pops.push({ x: G.lx - G.r * 0.3, y: G.y - G.r - 20, t: -0.5, text: 'ぽろぽろっ……♡', size: 18 });
     }
   }
 
@@ -252,7 +332,7 @@ export class KickFx {
         else if (t >= h.at && t < h.at + 0.2) u = Math.max(u, 1 - 0.45 * easeOut((t - h.at) / 0.2));
       }
       const back = P.end - 0.25;
-      return t > back ? u * (1 - easeOut(Math.min(1, (t - back) / 0.25))) : t < 0.02 ? 0.55 * (t / 0.02) : u;
+      return t > back ? u * (1 - easeOut(Math.min(1, (t - back) / 0.25))) : t < 0.07 ? 0.55 * easeOut(t / 0.07) : u;   // 右から寄ってくる
     }
     const at = P.hits[0].at;
     const holdEnd = (P.grind ?? P.hold ?? [at, at + 0.15])[1];
@@ -265,40 +345,81 @@ export class KickFx {
   draw(g) {
     const G = this.geo;
     if (!G || !this.active()) return;
-    // 脚（構えのあいだは、下のふちから、つま先だけがのぞく）
+    // じんじん：ふたつが、桃色に うずく（ゆっくり脈打つ。点滅はしない）
+    if (this.ache) this.drawAche(g, G);
+    // 当たった所の、桃色の光（ふたつの奥から）
+    for (const w of this.glows) {
+      const u = w.t / 0.6;
+      g.save();
+      g.globalAlpha *= (1 - u) * (1 - u) * Math.min(1, 0.5 + w.p * 0.6);
+      const gl = g.createRadialGradient(w.x, w.y, 2, w.x, w.y, w.r * (1 + 0.5 * u));
+      gl.addColorStop(0, 'rgba(255, 240, 250, 0.9)');
+      gl.addColorStop(0.35, 'rgba(255, 120, 190, 0.55)');
+      gl.addColorStop(1, 'rgba(255, 90, 170, 0)');
+      g.fillStyle = gl;
+      g.beginPath();
+      g.arc(w.x, w.y, w.r * (1 + 0.5 * u), 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    // 脚（2026-12-18（2）：下からは出さない。蹴り上げ・つま先は右から振りこむ・膝も右から・かかとは上から）
     if (this.ready > 0.01) {
-      const c = this.contact();
       const type = this.type ?? 'up';
-      const heel = type === 'heel';
-      const low = heel ? { x: G.tx + 150, y: G.y - 230 } : type === 'knee' ? { x: G.tx + 50, y: G.oy + 70 } : { x: G.tx + 30, y: G.oy + 26 };   // 構え：画面の下（かかとは右上）に沈めて、先だけ
-      const peek = this.kickT == null && this.whiffT == null ? 0.4 + 0.05 * Math.sin(this.t * 2.6) : 0;   // ゆっくり揺れて、狙っている
+      const swinging = this.kickT != null || this.whiffT != null;
+      const peek = swinging ? 0 : ({ heel: 0.4, knee: 0.22 }[type] ?? 0.1) + 0.04 * Math.sin(this.t * 2.6);   // 構え：ゆっくり揺れて、狙っている
       const u = Math.max(peek, this.lift());
-      let x = low.x + (c.x - low.x) * u;
-      let y = low.y + (c.y - low.y) * u;
+      const p = this.pose(type, u);
       const P = PLANS[type];
-      if (P?.grind && this.kickT != null && this.kickT >= P.grind[0] && this.kickT < P.grind[1]) { x += Math.cos(this.kickT * 18) * 5; y += Math.sin(this.kickT * 18) * 3.5; }   // ぐりぐり（小さく円を描く）
-      const ang = heel ? Math.PI - 0.55 + 0.25 * (1 - u) : type === 'knee' ? 0.2 * (1 - u) : 0.38 * (1 - u) + (this.kickT != null && this.kickT < LIFT ? -0.12 : 0);   // 構えは右へ傾けて引く。振り上げで、まっすぐ
+      if (P?.grind && this.kickT != null && this.kickT >= P.grind[0] && this.kickT < P.grind[1]) { p.x += Math.cos(this.kickT * 18) * 6; p.y += Math.sin(this.kickT * 18) * 4.5; }   // ぐりぐり（小さく円を描く）
       g.save();
       g.globalAlpha *= this.ready;
-      g.translate(x, y);
-      g.rotate(ang);
-      if (type === 'knee') this.drawKnee(g); else this.drawLeg(g, heel ? 'heel' : type === 'toe' ? 'toe' : 'point');
+      g.translate(p.x, p.y);
+      g.rotate(p.ang);
+      if (p.mirror) g.scale(-1, 1);
+      if (type === 'knee') this.drawKnee(g); else this.drawLeg(g, type === 'heel' ? 'heel' : type === 'toe' ? 'toe' : 'point');
+      g.restore();
+    }
+    // 集中線（当たった瞬間だけ。外から内へ、細く）
+    for (const l of this.lines) {
+      const u = l.t / 0.32;
+      g.save();
+      g.globalAlpha *= (1 - u) * 0.6;
+      for (let i = 0; i < l.a.length; i++) {
+        const a = l.a[i];
+        const r0 = 40 + 30 * u + (i % 3) * 6;
+        const r1 = r0 + 30 + 24 * l.p + (i % 2) * 12;
+        const w = (i % 2 ? 1.4 : 2.4) * (1 - u * 0.5);
+        g.fillStyle = i % 3 ? '#ffffff' : this.color;
+        g.beginPath();
+        g.moveTo(l.x + Math.cos(a) * r0, l.y + Math.sin(a) * r0);
+        g.lineTo(l.x + Math.cos(a + 0.05) * r1 + Math.cos(a + Math.PI / 2) * w, l.y + Math.sin(a + 0.05) * r1 + Math.sin(a + Math.PI / 2) * w);
+        g.lineTo(l.x + Math.cos(a - 0.05) * r1 - Math.cos(a + Math.PI / 2) * w, l.y + Math.sin(a - 0.05) * r1 - Math.sin(a + Math.PI / 2) * w);
+        g.closePath();
+        g.fill();
+      }
       g.restore();
     }
     // 当たった所の輪
     for (const r of this.rings) {
       const u = r.t / 0.5;
+      const e = 1 - (1 - u) * (1 - u);
+      const k = 0.7 + 0.5 * (r.p ?? 1);
       g.save();
-      g.globalAlpha *= 0.9 * (1 - u);
+      g.globalAlpha *= 0.95 * (1 - u);
       g.strokeStyle = '#ffffff';
-      g.lineWidth = 3 * (1 - u) + 1;
+      g.lineWidth = 4.5 * (1 - u) + 1;
       g.beginPath();
-      g.ellipse(r.x, r.y, 14 + 40 * u, 6 + 16 * u, 0, 0, Math.PI * 2);
+      g.ellipse(r.x, r.y, (18 + 78 * e) * k, (8 + 30 * e) * k, 0, 0, Math.PI * 2);
       g.stroke();
       g.strokeStyle = this.color;
-      g.lineWidth = 2;
+      g.lineWidth = 3;
       g.beginPath();
-      g.ellipse(r.x, r.y, 8 + 26 * u, 4 + 10 * u, 0, 0, Math.PI * 2);
+      g.ellipse(r.x, r.y, (10 + 46 * e) * k, (5 + 18 * e) * k, 0, 0, Math.PI * 2);
+      g.stroke();
+      // ハートの形の、衝撃の輪
+      g.lineWidth = 2.4 * (1 - u) + 0.8;
+      g.strokeStyle = '#ff9fd0';
+      heartPath(g, r.x, r.y - 6, (12 + 60 * e) * k);
       g.stroke();
       g.restore();
     }
@@ -339,9 +460,9 @@ export class KickFx {
       const q = onomaPose(p.t, 1.1, 12);   // 桃色のオノマトペ（2026-12-16）
       drawOnoma(g, p.text, p.x, p.y + q.dy, { size: p.size, alpha: q.alpha, scale: q.scale, rot: p.rot ?? (p.rot = (Math.random() - 0.5) * 0.3) });
     }
-    // 札：金的の構え（構えているあいだだけ）
-    if (this.readyOn) {
-      const text = `${KICK_TYPES[this.type ?? 'up']?.name ?? '金的'}の構え……（次の番）`;
+    // 札：金的の構え（構えているあいだだけ）・じんじん（あと N 歩）
+    if (this.readyOn || (this.ache && !this.ache.out && G.labelY != null)) {
+      const text = this.readyOn ? `${KICK_TYPES[this.type ?? 'up']?.name ?? '金的'}の構え……（次の番）` : `じんじん……（あと ${this.ache.steps} 歩）`;
       g.save();
       g.font = `bold 11px ${this.font}`;
       const w = g.measureText(text).width + 16;
@@ -360,12 +481,67 @@ export class KickFx {
     }
   }
 
+  /**
+   * 脚の置き場所と傾き（u：0 = 構え・1 = 当たった所）。2026-12-18（2）：下からは出さない
+   *   蹴り上げ・つま先：右上の腰を支点に、振り子のように右から振りこむ（足の甲／つま先が、ふたつのあいだへ。絵は鏡写し）
+   *   膝：右から、膝頭を押し当てる。かかと：右上から下ろす
+   */
+  pose(type, u) {
+    const G = this.geo;
+    const c = this.contact();
+    if (type === 'heel') {
+      const low = { x: G.tx + 190, y: G.y - 300 };
+      return { x: low.x + (c.x - low.x) * u, y: low.y + (c.y - low.y) * u, ang: Math.PI - 0.55 + 0.25 * (1 - u), mirror: false };
+    }
+    if (type === 'knee') {
+      const low = { x: c.x + 330, y: c.y - 150 };
+      return { x: low.x + (c.x - low.x) * u, y: low.y + (c.y - low.y) * u, ang: -1.12 - 0.3 * (1 - u), mirror: false };
+    }
+    const L = Math.hypot(SWING.px, SWING.py);
+    const aHit = Math.atan2(-SWING.px, -SWING.py);
+    let a;
+    if (type === 'toe') a = u <= 0.55 ? SWING.aBack + (aHit + 0.16 - SWING.aBack) * (u / 0.55) : aHit + 0.16 * ((1 - u) / 0.45);   // つつくあいだは、少しだけ引く
+    else a = SWING.aBack + (aHit - SWING.aBack) * u;
+    const x = c.x + SWING.px + Math.sin(a) * L;
+    const y = c.y + SWING.py + Math.cos(a) * L;
+    return { x, y, ang: Math.PI - a + (type === 'toe' ? 0.75 : 0), mirror: true };   // つま先は、つま先が先に来るように傾ける
+  }
+
+  /** じんじん：ふたつが、ずきん、ずきんと桃色にうずく（ゆっくり。点滅はしない） */
+  drawAche(g, G) {
+    const k = this.ache.k;
+    if (k <= 0.01) return;
+    const ph = (this.ache.t % 0.95) / 0.95;
+    const beat = Math.exp(-ph * 4.5);
+    for (const [sp, x0, r] of [[this.springs.level, G.lx, G.r], [this.springs.web, G.wx, G.wr]]) {
+      const x = x0 + sp.x;
+      const y = G.y + sp.y;
+      g.save();
+      g.globalAlpha *= k * (0.3 + 0.5 * beat);
+      const gl = g.createRadialGradient(x, y + r * 0.3, r * 0.2, x, y + r * 0.15, r * (1.08 + 0.1 * beat));
+      gl.addColorStop(0, 'rgba(255, 110, 180, 0)');
+      gl.addColorStop(0.72, 'rgba(255, 110, 180, 0.32)');
+      gl.addColorStop(1, 'rgba(255, 110, 180, 0)');
+      g.fillStyle = gl;
+      g.beginPath();
+      g.arc(x, y, r * (1.08 + 0.1 * beat), 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = Math.min(1, g.globalAlpha) * (1 - ph);
+      g.strokeStyle = this.color;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y, r * (1.02 + 0.22 * ph), Math.PI * 0.15, Math.PI * 0.85);   // 下がわ（蹴られた所）から
+      g.stroke();
+      g.restore();
+    }
+  }
+
   /** 膝（2026-12-16。2026-12-18 描き直し）：原点がひざ頭（当たる所）。曲げた脚の「へ」の字：太ももは右下へ、すねは左下へ（太ももの後ろ）。
    *   画像（public/assets/fx/kick_knee.png：ひざ頭が画像の上のふち、太ももは右下・すねは左下）があれば、それで描く */
   drawKnee(g) {
     const im = fxImg('kick_knee');
     if (im) {
-      drawFxBox(g, im, 0, -4, 270, 0.5, 0);
+      drawFxBox(g, { ...im, im: fadedImg('kick_knee', im, KNEE_FADE) }, 0, -4, KNEE_H, 0.5, 0);   // 太もも・すねの先は消える
       return;
     }
     // すね（奥。太ももの後ろから、左下へ）
@@ -441,9 +617,20 @@ export class KickFx {
   drawLeg(g, mode = 'point') {
     const im = fxImg('kick_leg');
     if (im) {
-      drawFxBox(g, im, 0, 0, 230, 0.5, 0);
+      // 当たる所（画像の画素。2026-12-18 届いた絵で測った）：蹴り上げは靴の上のふち（足の裏）・つま先はとがった先・かかとはヒールの先
+      const [hx, hy] = LEG_HIT[mode] ?? LEG_HIT.point;
+      const s = LEG_H / (im.box.y1 - im.box.y0);
+      g.drawImage(fadedImg('kick_leg', im, LEG_FADE), -hx * s, -hy * s, im.w * s, im.h * s);   // ふくらはぎから先は消える
       return;
     }
+    g.save();
+    g.scale(LEG_H / 270, LEG_H / 270);   // コードの脚も大きく（2026-12-18（2））
+    this.drawCodeLeg(g, mode);
+    g.restore();
+  }
+
+  /** コードの脚（画像が無いとき） */
+  drawCodeLeg(g, mode) {
     const heelMode = mode === 'heel';
     // 足の向き（足首 → つま先。脚の座標で）。heel は、kickFx.draw の傾き π−0.55 で、足の裏が真下を向く角度。
     // point・toe は、つま先を右へ（少し上へ）のばして描き、左右を裏返す（つま先が左・甲が上）
@@ -678,6 +865,15 @@ function pathRec() {
   for (const k of ['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'closePath']) rec[k] = (...a) => { cmds.push([k, a]); };
   rec.on = (g) => { g.beginPath(); for (const [k, a] of cmds) g[k](...a); };
   return rec;
+}
+
+/** ハートの形（なぞるだけ。stroke・fill は呼ぶ側） */
+function heartPath(g, x, y, s) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.35);
+  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
+  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
+  g.closePath();
 }
 
 function spring() {

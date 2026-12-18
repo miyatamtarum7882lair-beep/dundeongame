@@ -1054,12 +1054,13 @@ const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => a
 // もみほぐし（2026-12-15。battle/combatKnead.js・ui/kneadFx.js）：レベルの宝石と勇者のウェブを、両手でもみもみ。押しきるたびに、管へ雫が送られる
 const kneadFx = new KneadFx({ font: B.ui.fontFamily, onPress: (w) => { if (w === 'web') heroWebHud.onFeed(1); else levelHud.onFeed(1); audio.playSE('expSquish', { gain: 0.35 }); } });
 combat.on('knead', (ev) => kneadFx.start(ev));
-// 金的（2026-12-15。battle/combatKick.js・ui/kickFx.js）：構えると、画面の下からつま先がのぞく。蹴られると、ぶら下がった宝石とウェブが跳ね上がって揺れ、中身がこぼれる
+// 金的（2026-12-15。battle/combatKick.js・ui/kickFx.js）：構えると、右から足がのぞく（2026-12-18：下からは出さない）。蹴られると、ぶら下がった宝石とウェブが跳ね上がって揺れ、中身がこぼれる
 const kickFx = new KickFx({ font: B.ui.fontFamily });
 combat.on('kickWindup', ({ color, type }) => kickFx.windup(color, type));
 combat.on('kickCancel', () => kickFx.cancel());
 combat.on('kick', ({ color, type }) => kickFx.kick(color, type));
 combat.on('kickWhiff', ({ type } = {}) => kickFx.whiff(type));
+combat.on('kickAche', (ev) => kickFx.acheEvent(ev));   // 当たったあとの、じんじん（2026-12-18）
 // おたま肥大魔法（2026-12-15。battle/combatOtama.js・ui/otamaFx.js）：宝石とウェブ（2 つの玉）が、むくむくっとふくらむ。歩くたびに、こすれ合って管へ雫
 const otamaFx = new OtamaFx({ font: B.ui.fontFamily });
 combat.on('otama', ({ color, stacks }) => otamaFx.cast({ color, stacks }));
@@ -2291,6 +2292,7 @@ function startRecollection(spec) {
     e.fromX = e.tx;
     e.fromY = e.ty;
     e.fxLabHold = true;
+    e.fxLabMain = true;
     e.noticed = true;
     e.setDir?.(-1, 0);
     hero.setDir(1, 0);
@@ -3007,7 +3009,7 @@ function render() {
     onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     tentacleFx.update(inRun ? clock.realDtSec : 0);
-    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx, dy: prs.web.dy }; }
+    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0), dy: prs.web.dy }; }
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
   }
@@ -3017,7 +3019,7 @@ function render() {
         const sq0 = kneadFx.squash('level');
         const th = otamaFx.throb() * SWL;
         const tq = tentacleFx.squash('level');
-        levelHud.squash = { sx: sq0.sx * tq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx, dy: prs.level.dy };
+        levelHud.squash = { sx: sq0.sx * tq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx + (sq0.dx ?? 0), dy: prs.level.dy };   // もみほぐし：外から押しこまれて内へ（2026-12-18（2））
       }
       densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join } });
       if (kneadFx.active()) kneadFx.drawBack(gHires, kneadBackAt.level);   // にぎる手の、手のひら・手首は宝石の後ろ（2026-12-18）
@@ -3041,8 +3043,8 @@ function render() {
         const tube = densityGauge.tube;
         syringeFx.setDose(combat.eastDose?.() ?? 0);
         syringeFx.drawHud(gHires, { web: webAt, labelLeft, labelY: labelYs.dose });
-        ringStrokeFx.draw(gHires, { tube, labelLeft, labelY: labelYs.ring });
-        tipScratchFx.draw(gHires, { tube });
+        ringStrokeFx.draw(gHires, { tube, labelLeft, labelY: labelYs.ring, r: LV.r });
+        tipScratchFx.draw(gHires, { tube, r: LV.r });   // 手は、もみほぐしの手と同じ大きさ（2026-12-18（2））
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
         sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
       }

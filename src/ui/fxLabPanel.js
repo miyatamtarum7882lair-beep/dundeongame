@@ -1,6 +1,6 @@
 // File: src/ui/fxLabPanel.js
 // 技の回想の操作盤（2026-12-18。手続きは battle/fxLab.js）：回想の最中だけ、画面の右に出る。
-//   上：技の種類（金的・もみほぐし・おたま肥大魔法・注射）→ 見せる子 → 出し方のボタン
+//   上：技の種類（金的・もみほぐし・おたま肥大魔法・注射・触手・ゲージ吸い・カリカリ・指わっか・札・道具と魔法・搾り取り・ウェブ・吐息とキス・丸呑み・技 ぜんぶ）→ 見せる子 → 出し方のボタン
 //   下：状態異常の管理（いまかかっているものの一覧と ×・一時状態を付ける・ぜんぶ外す・濃さ／我慢を戻す）
 //   ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/baseDock.js と同じ）。「▸」で畳める
 import { FX_LAB_KINDS, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall } from '../battle/fxLab.js';
