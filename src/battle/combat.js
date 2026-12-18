@@ -524,6 +524,7 @@ export class Combat extends Emitter {
   endTurn() {
     this.eco.endTurn();
     this.magicTick();   // スキルのクールダウン
+    this.cloneLeash?.();   // 本体から 10 マス以上離れた分身は、消える（2026-12-17。battle/combatAppear.js）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;

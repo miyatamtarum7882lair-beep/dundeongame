@@ -1524,8 +1524,15 @@ export class BattleFx {
       const q = proj(it);
       if (LINE_KINDS.has(it.kind)) { DRAWERS[it.kind]?.(g, q, it.age / it.life); return; }
       const raw = this.toScreenRaw(it.x ?? 0, it.y ?? 0);
-      const a0 = cam3.ground(raw.x, raw.y);
-      const a1 = cam3.ground(raw.x, raw.y - 1);
+      let a0 = cam3.ground(raw.x, raw.y);
+      let a1 = cam3.ground(raw.x, raw.y - 1);
+      // 2026-12-17：地下室・すり鉢の底（カメラが床まで下りる）：大きさ・寝かせ方は、いまの床の高さ（H）で測る。
+      //   前は高さ 0 の床で測っていて、カメラのすぐそばの点になり、しぶき・輪・マスの印が画面いっぱいに大きく出ていた
+      const H = this.basePlane?.() ?? 0;
+      if (H) {
+        const gp = cam3.fromScreen(a0.x, a0.y, H);
+        if (gp) { a0 = cam3.ground(gp.x, gp.y, H); a1 = cam3.ground(gp.x, gp.y - 1, H); }
+      }
       const sc = a0.s * viewZoom.k;
       const flat = it.kind === 'glyph' || it.kind === 'tileMark' || (it.kind === 'ring' && (it.squash ?? 1) < 1);
       const sq = it.kind === 'tileMark' ? 0.55 : it.squash ?? 1;

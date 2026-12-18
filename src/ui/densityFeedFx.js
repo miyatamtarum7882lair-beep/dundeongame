@@ -7,8 +7,10 @@
 //   文字は出さない（絵だけで分かるように）。座標はすべて画面（論理 px）
 import { drawWeb, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { treeView } from '../battle/skillTree.js';
+import { fxImg, drawFxBox } from './fxImages.js';
 
-const HOLD = 2.4;        // 最後にかかってから、ウェブを出しておく秒
+const HOLD = 2.4;
+const JET_HEAD = 0.26;   // 噴き上がる筋の先が、ウェブに届くまで（寿命の割合）        // 最後にかかってから、ウェブを出しておく秒
 const FADE = 0.45;
 const FRONT_MAX = 6;     // 満ちていくノードの数（真ん中に近い、まだ開いていないノード）
 
@@ -23,10 +25,13 @@ export class DensityFeedFx {
     this.sucks = [];      // チャームポイントが吸いこむ輪 { t, life, r0 }
     this.panel = null;    // { sid, view, L, ext, front, fills, glow, left, fade }
     this.charm = null;    // { x, y, r, glow }
+    this.jets = [];       // 2026-12-17：管の口から真上のウェブへ、まっすぐ噴き上がる筋（素材 squirt_jet の絵）{ x, y0, y1, r, t, life, img, hit }
+    this.splashes = [];   // ウェブの真ん中ではじけるしぶき（素材 squirt_splash の絵）{ x, y, r, t, life }
+    for (const n of ['squirt_jet_01', 'squirt_jet_04', 'squirt_splash_01', 'squirt_splash_02', 'squirt_splash_03']) fxImg(n);   // 先に読みこんでおく（最初のぴゅっから絵で出す）
   }
 
   busy() {
-    return Boolean(this.drops.length || this.beams.length || this.panel);
+    return Boolean(this.drops.length || this.beams.length || this.panel || this.jets.length || this.splashes.length);
   }
 
   clear() {
@@ -34,6 +39,8 @@ export class DensityFeedFx {
     this.beams = [];
     this.pulses = [];
     this.sucks = [];
+    this.jets = [];
+    this.splashes = [];
     this.panel = null;
     this.charm = null;
   }
@@ -97,7 +104,7 @@ export class DensityFeedFx {
    * @param {{x:number,y:number}} from
    * @param {{ k: number, big: boolean, sid: string|null, charm: {x:number,y:number,r:number}|null, panelAt: {x:number,y:number,r:number} }} o
    */
-  launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt, bloom = 0 }) {
+  launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt, bloom = 0, jet = false }) {
     const panel = this.panelFor(sid);
     if (!panel && !charm) return;
     if (panel) {
@@ -108,16 +115,23 @@ export class DensityFeedFx {
     this.panelAt = panelAt;
     this.charm = charm ? { ...charm, glow: this.charm?.glow ?? 0 } : null;
     const to = charm ?? panelAt;
+    // 2026-12-17：真上のウェブへは、素材の絵の筋で、まっすぐ噴き上げる（雫は、その筋に乗って、まっすぐ上る）
+    const straight = !charm && to.y < from.y && Math.abs(to.x - from.x) < to.r * 0.6;
+    const useJet = straight && jet && Boolean(fxImg('squirt_jet_01'));
+    if (useJet) {
+      this.jets.push({ x: from.x, y0: from.y, y1: to.y, r: to.r, t: 0, life: big ? 1.15 : 0.9, img: big ? 4 : 1, hit: false, big });
+      if (this.jets.length > 4) this.jets.shift();
+    }
     const n = Math.round((big ? 16 : 7) + 8 * Math.min(1, k));
     for (let i = 0; i < n; i++) {
-      const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : 0.5);
-      const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : 0.5);
+      const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : straight ? 0.22 : 0.5);
+      const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : straight ? 0.3 : 0.5);
       const mx = (from.x + x1) / 2;
       const above = !charm && y1 < from.y && Math.abs(x1 - from.x) < to.r * 1.2;   // 真上のウェブへ：高く弧を描かず、まっすぐ噴き上がる
-      const lift = above ? 14 + Math.random() * 26 : 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
+      const lift = straight ? 0 : above ? 14 + Math.random() * 26 : 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
       this.drops.push({
-        x0: from.x, y0: from.y, x1, y1, cx: mx + (Math.random() - 0.5) * 80, cy: Math.min(from.y, y1) - lift,
-        t: -i * (big ? 0.022 : 0.035), life: 0.5 + Math.random() * 0.22, s: (big ? 4.2 : 3) + Math.random() * 2.4,
+        x0: from.x, y0: from.y, x1, y1, cx: mx + (Math.random() - 0.5) * (straight ? 4 : 80), cy: straight ? (from.y + y1) / 2 : Math.min(from.y, y1) - lift,
+        t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? 4.2 : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
         pink: Math.random() < 0.45, heart: Math.random() < 0.12, node: Math.random() < 0.4, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n,
         bloom: i === 0 ? bloom : 0   // 抜き取られた勇者のノード：その子のウェブで、ひとつ咲かせる
       });
@@ -178,6 +192,18 @@ export class DensityFeedFx {
       if (b.t >= b.life && !b.done) { b.done = true; this.feedWeb(b.k); }
     }
     this.beams = this.beams.filter((b) => !b.done);
+    for (const j of this.jets) {
+      j.t += dt;
+      if (!j.hit && j.t >= j.life * JET_HEAD) {   // 筋の先が、ウェブの真ん中に届いた：しぶきがはじける
+        j.hit = true;
+        this.splashes.push({ x: j.x, y: j.y1, r: j.r * (j.big ? 1.1 : 0.8), t: 0, life: j.big ? 0.7 : 0.5 });
+        if (this.splashes.length > 4) this.splashes.shift();
+        if (this.panel) this.panel.glow = Math.min(1.4, this.panel.glow + 0.5);
+      }
+    }
+    this.jets = this.jets.filter((j) => j.t < j.life);
+    for (const s of this.splashes) s.t += dt;
+    this.splashes = this.splashes.filter((s) => s.t < s.life);
     for (const s of this.sucks) s.t += dt;
     this.sucks = this.sucks.filter((s) => s.t < s.life);
     const P = this.panel;
@@ -198,7 +224,7 @@ export class DensityFeedFx {
     if (P) {
       P.glow = Math.max(0, P.glow - dt * 1.5);
       if (P.pop) P.pop.t += dt;
-      const live = this.drops.length || this.beams.length || this.pulses.length;
+      const live = this.drops.length || this.beams.length || this.pulses.length || this.jets.length;
       if (!live) P.left -= dt;
       P.fade = P.left > 0 ? Math.min(1, P.fade + dt * 4) : Math.max(0, P.fade - dt / FADE);
       if (P.left <= 0 && P.fade <= 0) { this.panel = null; this.pulses = []; }
@@ -267,7 +293,41 @@ export class DensityFeedFx {
       g.ellipse(q.x, q.y, d.s * 1.3, d.s * 0.9, Math.atan2(q.y - q0.y, q.x - q0.x), 0, Math.PI * 2);
       g.fill();
     }
+    g.globalAlpha = 1;
+    this.drawJets(g);
     g.restore();
+  }
+
+  /** 2026-12-17：まっすぐ噴き上がる筋（squirt_jet）と、ウェブの真ん中ではじけるしぶき（squirt_splash） */
+  drawJets(g) {
+    for (const j of this.jets) {
+      const im = fxImg(`squirt_jet_0${j.img}`);
+      if (!im) continue;
+      const u = j.t / j.life;
+      const head = Math.min(1, u / JET_HEAD);              // 根もとから、先が上へのびる
+      const h = (j.y0 - j.y1) + j.r * 0.18;                // 先のハートが、ウェブの真ん中に入るまで
+      const pulse = 1 + 0.08 * Math.sin(j.t * 38) * (1 - u);   // 噴き出す勢いで、筋がふるえる
+      g.save();
+      g.globalAlpha = Math.min(1, (1 - u) / 0.4);
+      g.beginPath();
+      g.rect(j.x - h, j.y0 - h * head - 2, h * 2, h * head + h * 0.12);
+      g.clip();
+      g.translate(j.x, j.y0 + h * 0.04);
+      g.scale(pulse * (j.img === 1 ? 2.2 : 1.15), 1);   // 細い筋の絵は、太らせる（小さな HUD でも見えるように）
+      g.shadowColor = '#ff6fb8';
+      g.shadowBlur = 10;
+      drawFxBox(g, im, 0, 0, h, 0.5, 1);
+      g.restore();
+    }
+    for (const s of this.splashes) {
+      const u = s.t / s.life;
+      const im = fxImg(`squirt_splash_0${u < 0.3 ? 1 : u < 0.65 ? 2 : 3}`);
+      if (!im) continue;
+      g.save();
+      g.globalAlpha = 0.95 * (1 - u * 0.8);
+      drawFxBox(g, im, s.x, s.y, s.r * (1.3 + 1.1 * u), 0.5, 0.5);
+      g.restore();
+    }
   }
 
   /** かかったチャームポイント：白く濡れて光り、吸いこむ輪が縮む */

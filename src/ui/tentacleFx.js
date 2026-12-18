@@ -65,7 +65,7 @@ export class TentacleFx {
   squash(which) {
     if (!this.j || which !== this.target || this.k < 0.9) return { sx: 1, sy: 1 };
     const p = this.pull;
-    return { sx: 1 - 0.05 * p - 0.02 * this.press, sy: 1 + 0.08 * p + 0.03 * this.press };
+    return { sx: 1 - 0.05 * p - 0.04 * this.press, sy: 1 + 0.08 * p + 0.07 * this.press };   // 吸う拍で、口のほうへ引きのばされる
   }
 
   /**
@@ -78,7 +78,8 @@ export class TentacleFx {
     if (!orb) return;
     const side = this.target === 'web' ? 1 : -1;   // 宝石は左上、ウェブは右上から
     const from = { x: orb.x + side * orb.r * (side < 0 ? 0.05 : 0.55), y: orb.y - orb.r - 132 };
-    const G = { cx: orb.x, top: orb.y - orb.r * 1.25, w: orb.r * 0.45, h: orb.r * 2, low: true, from, thin: 0.9 };   // 玉の上のほうだけを咥える（数字は隠さない）
+    const sq = this.squash(this.target);
+    const G = { cx: orb.x, top: orb.y - orb.r * 1.25, w: orb.r * 0.45, h: orb.r * 2, low: true, from, thin: 0.9, surf: orb.y - orb.r * sq.sy, suckCol: this.target === 'web' ? '#ffd98a' : '#ff8fc8' };   // 2026-12-17：玉の表面から、中身を吸い上げる（宝石は桃色・ウェブは金）   // 玉の上のほうだけを咥える（数字は隠さない）
     g.save();
     drawTailSuck(g, this.j, G, this.press, Math.max(0.03, this.k));
     g.restore();

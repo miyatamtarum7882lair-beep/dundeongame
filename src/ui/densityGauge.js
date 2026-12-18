@@ -207,10 +207,10 @@ export class DensityGauge {
   spurt(amount, big) {
     const D = this.B.expDensity;
     const k = Math.min(1, amount / Math.max(1, D.spurtRef ?? 50));   // 2026-12-16：1 周が 10 倍になっても、ぴゅっの勢いは前と同じ量で決める
-    const n = Math.round((big ? 30 : 12) + 16 * k);   // 2026-12-12：多く
+    const n = Math.round((big ? 18 : 7) + 10 * k);   // 2026-12-17：噴き上がる筋は素材の絵（ui/densityFeedFx.js）。ここは口のまわりのしぶきだけ
     for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + 0.35 + (Math.random() - 0.35) * (big ? 1.3 : 0.9);   // 少し右（画面の内側）へ
-      const v = (big ? 220 : 150) + Math.random() * (big ? 160 : 110) * (0.6 + k);
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * (big ? 0.7 : 0.45);   // 真上へ（ウェブへ、まっすぐ）
+      const v = (big ? 170 : 120) + Math.random() * (big ? 110 : 70) * (0.6 + k);   // 口のまわりのしぶき（ウェブより高くは飛ばさない）
       this.spurts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: -Math.random() * 0.08, life: 0.6 + Math.random() * 0.4, s: (big ? 4 : 2.8) + Math.random() * 2.6, pink: Math.random() < 0.45, heart: Math.random() < 0.12 });
     }
     if (this.part?.tj) { tailSuckPulse(this.part.tj, big); this.spurts.splice(Math.max(0, this.spurts.length - n), n); }   // しっぽ：外へは飛ばない（咥えた口に、吸いこまれる）
@@ -824,7 +824,7 @@ DensityGauge.prototype.drawPart = function drawPart(g, tx, ty, tubeW, tubeH) {
   const o = { cx: tx + tubeW / 2, cy: ty + tubeH / 2 + tubeH * 0.06, top: ty + tubeH * 0.1, H, gw: tubeW, press: Math.min(1, 0.3 + 0.7 * this.squeeze), k, color: P.color };
   g.save();
   g.globalAlpha = k;
-  if (P.part === 'tail' && P.tj) { drawTailSuck(g, P.tj, { cx: tx + tubeW / 2, top: ty, w: tubeW, h: tubeH, low: true }, o.press, k); g.restore(); return; }
+  if (P.part === 'tail' && P.tj) { drawTailSuck(g, P.tj, { cx: tx + tubeW / 2, top: ty, w: tubeW, h: tubeH, low: true, surf: ty + 3, suckCol: '#fff0f7' }, o.press, k); g.restore(); return; }   // 2026-12-17：管の口から、白い中身を吸い上げる
   if (P.part === 'bust' || P.part === 'hip') drawPinchPair(g, P.part, o);
   else if (P.part === 'mouth') drawLips(g, o);
   else if (P.part === 'foot') drawFeet(g, o);

@@ -19,6 +19,7 @@ export class FloorMap {
     this.deco = gen.deco ?? new Uint8Array(this.w * this.h);
     this.tallMask = gen.tallMask ?? gen.relief?.tallMask ?? null;   // 天井の高い広間のまわりの壁（2026-12-02。見た目だけ）
     this.halls = gen.relief?.halls ?? [];
+    this.under = gen.relief?.basement ?? null;   // 2026-12-18：地下（地下室・地下貯水槽・地下水路。dungeon/terrainRelief.js）：水・通路・入口の場所（見た目に使う）
     this.camp = gen.camp ?? null;   // 2026-12-06：拠点の野営地のテント・焚き火・魔法陣（ui/camp3d.js）。面影の間も魔法陣だけ持つ
     this.look = gen.look ?? null;   // 'camp'：野営地（草原と同じ描き方）
     this.scenery = (gen.relief?.structures ?? []).filter((o) => o.scenery).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.scenery }));   // 2026-12-10：名所でない景色の飾り（奈落の裂け目。ui/stage1Craft.js）

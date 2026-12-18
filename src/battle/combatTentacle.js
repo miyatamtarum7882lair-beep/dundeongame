@@ -1,5 +1,5 @@
 // File: src/battle/combatTentacle.js
-// Combat のメソッド群：触手で、レベルの宝石・勇者のウェブに吸いつく（2026-12-17。数値は balance の tentacle・言葉は data/tentacleLines.js）。
+// Combat のメソッド群：触手で、レベルのオーブ・ウェブのオーブに吸いつく（2026-12-17。数値は balance の tentacle・言葉は data/tentacleLines.js）。
 //   触手を使う子（data/tentacles.js の TENTACLE_OF）が、reach マス以内にいると、ときどき襲うかわりに、触手で狙う（予告）。
 //     ・構えた番：左下の、狙った玉（レベルの宝石・勇者のウェブ）のそばに、その子の色の魔法陣が開く
 //     ・その子の次の番：まだ reach マス以内にいれば、魔法陣から触手が伸びて、玉に吸いつく。離れていれば、届かない
@@ -76,7 +76,7 @@ export const tentacleMethods = {
     e.tentacleAt = this.exp?.turnCount ?? 0;
     e.setDir?.(Math.sign(hero.tx - e.tx), Math.sign(hero.ty - e.ty));
     this.tentacleState = { phase: 'windup', by: e.id, name: e.name, color, target, type: tentacleOf(e.speciesId), left: T(this).turns ?? 3, total: 0, web: 0, at: null };
-    const what = target === 'web' ? '勇者のウェブ' : 'レベルの宝石';
+    const what = target === 'web' ? 'ウェブのオーブ' : 'レベルのオーブ';
     this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: `触手が、${what}を狙ってる……♡`, color, size: 20, life: 1.7, wobble: 0.04 });
     this.speak?.(e, pick(TENTACLE_WINDUP_LINES[target]));
     this.emit('se', { id: 'tentacleOut', gain: 0.9 });
@@ -91,10 +91,10 @@ export const tentacleMethods = {
     st.phase = 'latch';
     st.at = { x: hero.tx, y: hero.ty };
     this.emit('anim', { unit: e, tag: 'attack' });
-    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: st.target === 'web' ? 'ウェブに、ぐぽっ♡' : '宝石に、ぐぽっ♡', color: st.color, size: 22, life: 1.5, wobble: 0.05 });
+    this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: st.target === 'web' ? 'ウェブに、ぐぽっ♡' : 'オーブに、ぐぽっ♡', color: st.color, size: 22, life: 1.5, wobble: 0.05 });
     this.speak?.(e, pick(TENTACLE_LATCH_LINES[st.target]));
     this.emit('se', { id: 'tentacleGupo', gain: 1.0 });
-    this.emit('log', 'girlNote', { text: `${e.name}の触手が、${st.target === 'web' ? '勇者のウェブ' : 'レベルの宝石'}に吸いついた……（${T(this).reach ?? 3} マスより離れれば、外れる）` });
+    this.emit('log', 'girlNote', { text: `${e.name}の触手が、${st.target === 'web' ? 'ウェブのオーブ' : 'レベルのオーブ'}に吸いついた……（${T(this).reach ?? 3} マスより離れれば、外れる）` });
     this.emit('tentacle', { phase: 'latch', target: st.target, color: st.color, type: st.type, by: e.id });
     this.tentaclePulse(e, true);
   },

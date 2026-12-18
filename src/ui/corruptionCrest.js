@@ -1,11 +1,12 @@
 // File: src/ui/corruptionCrest.js
-// 堕ち度のハートの刻印（画面左・高解像度層）。段階ごとにハートが1つずつ濃いピンクに染まり、
+// 堕ち度のハートの刻印（画面左下・経験値の濃さの管の左。高解像度層）。段階ごとにハートが1つずつ濃いピンクに染まり、
 // 今の段階の進みは、ハートの下から液が満ちていくように見せる。
 // 段階が上がると、ハートがはじけて名前が出る。画面の縁もうっすら桃色に染まっていく。
 import { CORRUPTION, corruptionState } from '../data/corruption.js';
 import { drawShape } from './fxShapes.js';
 
 const HEART = new Path2D('M0 0.9 C-1.3 0.1 -0.9 -0.9 0 -0.35 C0.9 -0.9 1.3 0.1 0 0.9 Z');
+const COL_GAP = 24;   // 縦一列のハートの間（2026-12-17）
 
 export class CorruptionCrest {
   constructor({ B, getPersistent, getSettings }) {
@@ -66,28 +67,40 @@ export class CorruptionCrest {
     g.restore();
   }
 
-  /** at.y：描く高さ（左上のスキル・アイテム・レリックの枠が多いときは、その下へずらす） */
-  draw(g, fontFamily, at = null) {
-    const x = this.cfg.x;
-    const y = at?.y ?? this.cfg.y;
+  /**
+   * 2026-12-17：経験値の濃さの管の左に、縦一列（下が 1 段目・上へ積み上がる）。
+   *   col：{ x：列の真ん中, bottom：いちばん下のハートの高さ }（HUD の座標）。ハートの位置は hearts() と同じ
+   */
+  hearts(col) {
+    return [0, 1, 2, 3, 4].map((i) => ({ x: col.x, y: col.bottom - i * COL_GAP }));
+  }
+
+  draw(g, fontFamily, col) {
     const st = this.state;
     const size = 11;
-    const gap = 26;
+    const H = this.hearts(col);
+    const topY = H[4].y;
     g.save();
-    g.font = `bold 11px ${fontFamily}`;
     g.textBaseline = 'middle';
-    g.textAlign = 'left';
+    g.textAlign = 'center';
     g.lineJoin = 'round';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30, 0, 20, 0.85)';
+    g.font = `bold 11px ${fontFamily}`;
     g.fillStyle = '#ffb3d9';
-    const label = st.level > 0 ? `堕ち度【${CORRUPTION.names[st.level]}】` : '堕ち度';
-    g.strokeText(label, x, y);
-    g.fillText(label, x, y);
+    const ly = topY - (st.level > 0 ? 36 : 22);
+    g.strokeText('堕ち度', col.x, ly);
+    g.fillText('堕ち度', col.x, ly);
+    if (st.level > 0) {   // 段の名前：「堕ち度」の下に、その段の色で
+      g.font = `bold 10px ${fontFamily}`;
+      g.fillStyle = CORRUPTION.colors[st.level];
+      g.strokeText(CORRUPTION.names[st.level], col.x, ly + 14);
+      g.fillText(CORRUPTION.names[st.level], col.x, ly + 14);
+    }
 
     for (let i = 0; i < 5; i++) {
-      const cx = x + 10 + i * gap;
-      const cy = y + 22;
+      const cx = H[i].x;
+      const cy = H[i].y;
       const filled = i < st.level;
       const current = i === st.level;
       const beat = filled && st.level >= 3 ? 1 + 0.08 * Math.max(0, Math.sin(this.time * 4 + i)) : 1;
@@ -121,8 +134,7 @@ export class CorruptionCrest {
     // 段階が上がった瞬間：はじけるハートと名前
     if (this.rise) {
       const k = this.rise.age / 2.6;
-      const cx = x + 10 + (this.rise.level - 1) * gap;
-      const cy = y + 22;
+      const { x: cx, y: cy } = H[this.rise.level - 1];
       for (const p of this.sparks) {
         g.save();
         g.translate(cx + p.x, cy + p.y);
@@ -131,15 +143,17 @@ export class CorruptionCrest {
         g.restore();
       }
       g.globalAlpha = Math.max(0, Math.min(1, (1 - k) / 0.3));
-      g.font = `900 20px ${fontFamily}`;
+      g.textAlign = 'left';
+      g.font = `900 17px ${fontFamily}`;
       g.lineWidth = 5;
       g.shadowColor = '#ff2d86';
       g.shadowBlur = 14;
       g.strokeStyle = 'rgba(40, 0, 25, 0.95)';
       g.fillStyle = CORRUPTION.colors[this.rise.level];
       const text = `堕ち度 上昇【${CORRUPTION.names[this.rise.level]}】`;
-      g.strokeText(text, x, y + 52 + 6 * (1 - Math.min(1, this.rise.age / 0.3)));
-      g.fillText(text, x, y + 52 + 6 * (1 - Math.min(1, this.rise.age / 0.3)));
+      const ry = cy - 6 * (1 - Math.min(1, this.rise.age / 0.3));   // 上がったハートの右（管の上に、しばらく重ねて）
+      g.strokeText(text, cx + 16, ry);
+      g.fillText(text, cx + 16, ry);
     }
     g.restore();
   }

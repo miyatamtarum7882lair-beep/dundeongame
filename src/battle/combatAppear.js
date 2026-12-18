@@ -7,6 +7,7 @@
 //   見えていない所で出た子（隠れた場所から駆けつける子）は、出さない。階の始まり（置かれた子）にも出さない（dungeon/exploration.js）
 const APPEAR_SEC = 2.0;
 const SPLIT_SEC = 0.95;   // 分身が分かれ出る（2026-12-17）
+const CLONE_LEASH = 10;   // 分身が、本体からこのマス数以上離れると消える（2026-12-17）
 
 export const appearMethods = {
   /** 出てきた子に、登場の演出をつける（exploration.spawnEnemy から）。呼んだ側が分身・召喚の印をつけ終わってから、演出を選ぶ */
@@ -65,5 +66,42 @@ export const appearMethods = {
       if (origin) origin.cloneShimmer = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.7 };
       this.emit('se', { id: 'cloneSplit', tx: u.tx, ty: u.ty, gain: 0.9 });
     }
+  },
+
+  /**
+   * 分身のつなぎ（2026-12-17）：本体から CLONE_LEASH マス以上離れた分身は、ふっと消える（毎ターンの終わり。combat.endTurn）。
+   *   分身：狐・東洋の町の子の分身（u.foxCloneOf）と、ボスの階のおひめさまの分身（本体がいる階だけ）。本体のいない分身は、そのまま
+   *   主人公を拘束している分身は、拘束が終わるまで消さない
+   */
+  cloneLeash() {
+    const ex = this.exp;
+    if (!ex?.units || ex.base) return 0;
+    const R = this.B.clones?.leash ?? CLONE_LEASH;
+    const binders = new Set((this.bound?.binders ?? []).map((b) => b.unit));
+    const gone = [];
+    for (const u of ex.units) {
+      if (u.kind !== 'enemy' || !(u.hp > 0) || binders.has(u)) continue;
+      let main = null;
+      if (u.foxCloneOf != null) main = ex.units.find((x) => x.id === u.foxCloneOf && x.hp > 0) ?? null;
+      else if (u.clone && u.speciesId === 'princess') main = ex.units.find((x) => x.kind === 'enemy' && x.speciesId === 'princess' && !x.clone && x.hp > 0) ?? null;
+      if (!main) continue;
+      if (Math.max(Math.abs(u.tx - main.tx), Math.abs(u.ty - main.ty)) >= R) gone.push({ u, main });
+    }
+    for (const { u, main } of gone) {
+      if (ex.map?.isVisible?.(u.tx, u.ty)) {
+        const b = this.body(u);
+        const col = this.theme(main)?.main ?? '#ff7ac0';
+        this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['heart', 'dot'], colors: [col, '#ffffff'], count: 10, speed: [30, 90], size: [3, 6], life: 0.6 });
+        this.fx({ type: 'callout', x: b.x, y: this.head(u).y - 30, text: 'ふっ……', color: col, size: 15, life: 0.9, rise: 14 });
+      }
+      u.hp = 0;
+      ex.removeUnit(u);
+    }
+    if (gone.length) {
+      const names = [...new Set(gone.map((g) => g.main.name))].join('・');
+      this.emit('log', 'girlNote', { text: `${names}の分身が、本体から離れすぎて消えた（${gone.length} 体）` });
+      ex.refresh?.();
+    }
+    return gone.length;
   }
 };

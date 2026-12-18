@@ -135,12 +135,14 @@ export class SpriteActor {
     const fx = Math.round(this.x);
     const fy = Math.round(this.y);
 
-    g.save();
-    g.fillStyle = 'rgba(0, 0, 0, 0.3)';
-    g.beginPath();
-    g.ellipse(fx, fy - 2, 18, 6, 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
+    if (!this.noShadow) {   // noShadow：水たまり・鏡に映った姿（2026-12-17。ui/dungeonRealism.js）には、足もとの影を描かない
+      g.save();
+      g.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      g.beginPath();
+      g.ellipse(fx, fy - 2, 18, 6, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
 
     const sheet = this.sheet;
     if (!sheet) {

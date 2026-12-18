@@ -119,6 +119,7 @@ import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
 import { drawSignature } from './ui/signatureView.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
+import { liftAt } from './dungeon/levels.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { openWebMap } from './ui/webMapView.js';
 import { openWebAltar } from './ui/webAltarView.js';
@@ -397,6 +398,13 @@ combat.viewPoint = (wx, wy, h, up = 0) => {
   const horizon = P.SY - (P.F * P.b) / Math.max(1e-6, P.a);
   const g = P.fromScreen(q.x, Math.max(horizon + 3, q.y - up * q.s));
   return g ? { x: wx + g.x - raw.x, y: wy + g.y - raw.y } : null;
+};
+// 演出の大きさを測る床の高さ（2026-12-17）：地下室・すり鉢の底で、上の階が見えなくなっているあいだは、主人公の床の高さ。ふだんは 0
+battleFx.basePlane = () => {
+  const h = exploration.hero;
+  const m = exploration.map;
+  if (!h || !m || (dungeonView.cellarK ?? 0) <= 0.5) return 0;
+  return Math.min(0, liftAt(m, h.tx, h.ty, B.render.persp));
 };
 // 主人公の体の位置（文字・吹き出しが重なったら薄くする。2026-12-02）
 battleFx.getHero = () => {
@@ -826,7 +834,7 @@ densityGauge.onSpurt = (k, big) => {
   // 2026-12-15：相手のウェブは、いつも管の真上（絵のチャームポイントの方へは飛ばさない）。勇者のウェブの光が、枝管から管へしぼり出される
   const panelAt = feedPanelAt ?? { x: gaugeMouth.x, y: gaugeMouth.y - 100 * hk, r: 56 * hk };
   heroWebHud.drain(k);
-  densityFeed.launch(gaugeMouth, { k, big, sid: spurtSid ?? unit?.speciesId ?? null, charm: null, panelAt, bloom: spurtBloom });
+  densityFeed.launch(gaugeMouth, { k, big, sid: spurtSid ?? unit?.speciesId ?? null, charm: null, panelAt, bloom: spurtBloom, jet: !densityGauge.part?.tj, hk });   // 触手が管の口を咥えているときは、噴き上げの絵は出さない（口に吸いこまれる）
 };
 /** 主人公の頭（画面の座標）。地図が無い・タイトルでは null（2026-12-15） */
 function heroHeadScreen() {
@@ -2891,8 +2899,6 @@ function render() {
   const hudK = hudScaleOf(save);
   withHudScale(gHires, hudK, 16, 84, () => drawPartyPanel(gHires, exploration, B));
   densityGauge.update(clock.realDtSec, combat.expDensity());
-  // 2026-11-27：左上の枠（レリックなど）が多いときは、堕ち度と濃さのゲージを、その下へずらす（重ならないように）
-  const crestY = Math.max(B.corruptionUi.y, hud.bottom + 14);
   // 2026-12-12：経験値の濃さの管の下に、レベルの宝石。細い首でつながっていて、濃くなるたびに宝石から管へ供給される（ui/levelHud.js・ui/densityGauge.js）
   // 2026-12-15：レベルの宝石（左）と勇者のウェブ（右）を同じ大きさにして、濃さの管をはさんで左右対称に置く。
   //   管の底から首が下りて、継ぎ目（join）で、左右の口からの鏡写しの枝と合わさる（Y の字。ui/hudBranch.js）
@@ -2942,7 +2948,7 @@ function render() {
   const toScr = (x, y) => ({ x: 16 + (x - 16) * hudK, y: OY + (y - OY) * hudK });
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-15：一枚絵のチャームポイントへは飛ばさない）
   gaugeMouth = toScr(TX, gaugeY + 1);
-  { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX + 120 * gv, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 管が大きくなったら、右上へ（左上の堕ち度に重ねない。2026-12-15）   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-15）
+  { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-17：管が大きくなっても、横へずらさない。まっすぐ噴き上げる）
   hudClusterRight = toScr(WX + WEB_R + 4, 0).x;   // ログは、この右から（2026-12-15）
   { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
   densityFeed.update(clock.realDtSec);
@@ -2979,6 +2985,11 @@ function render() {
       if (inRun) otamaFx.draw(gHires, { lx: LVX, ly: LVY, lr: LV.r, wx: WX + kWeb.dx, wy: gemY + kWeb.dy, wr: WEB_R, labelLeft, labelY: labelYs.otama, turns: save.currentRun?.otama?.turns ?? 0 });   // おたま肥大：張りつめた玉・雫・魔法陣（2026-12-15）
       if (inRun && tentacleFx.active()) tentacleFx.draw(gHires, { level: { x: LVX, y: LVY, r: LV.r }, web: { x: WX + kWeb.dx, y: gemY + kWeb.dy, r: WEB_R }, labelLeft, labelY: labelYs.tentacle, turns: combat.tentacleView?.()?.left, font: B.ui.fontFamily });   // 触手（2026-12-17）
       if (!exploration.base) kickFx.draw(gHires);   // 金的：脚・当たった輪・こぼれる雫（2026-12-15）
+      if (!exploration.base) {   // 堕ち度：濃さの管の左に、縦一列（下が 1 段目。2026-12-17）。拠点ではいつも 0（出さない）
+        const col = { x: Math.max(27, TX - tubeW / 2 - 18), bottom: join.y - 24 };
+        crest.draw(gHires, B.ui.fontFamily, col);
+        if (syringeFx.activeFall()) syringeFx.drawFall(gHires, { hearts: crest.hearts(col), at: Math.min(4, fallLevelOf(save.persistent)) });   // 堕ちるおくすり：ハートに注射（2026-12-15）
+      }
       if (inRun) {   // 東洋の町の子（2026-12-15）：管・ウェブの玉に、直接
         const tube = densityGauge.tube;
         syringeFx.setDose(combat.eastDose?.() ?? 0);
@@ -3015,8 +3026,6 @@ function render() {
     gHires.restore();
     statSqueeze.draw(gHires, scr);
   }
-  if (!exploration.base) crest.draw(gHires, B.ui.fontFamily, { y: crestY });
-  if (!exploration.base && syringeFx.activeFall()) syringeFx.drawFall(gHires, { hearts: [0, 1, 2, 3, 4].map((i) => ({ x: B.corruptionUi.x + 10 + i * 26, y: crestY + 22 })), at: Math.min(4, fallLevelOf(save.persistent)) });   // 堕ちるおくすり：ハートに注射（2026-12-15）   // 堕ち度：拠点ではいつも 0（2026-12-15：出さない）
   girlGrowth.update(choiceUp && !choiceWait ? 0 : clock.realDtSec);
   girlGrowth.draw(gHires, { x: 700, y: 84, xCompact: 652 });   // 2 人以上の小さなカードは、メニューのボタンと、右上のウェブの知らせ（地図の左）の間   // レベルの丸・EXP の右、右上のウェブの知らせの左
   offscreenCues.draw(gHires);   // 画面の外の気配（2026-11-29。左上・右上の HUD に隠れないように、その上）
@@ -3444,7 +3453,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

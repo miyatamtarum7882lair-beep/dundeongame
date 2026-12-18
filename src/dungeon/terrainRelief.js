@@ -41,7 +41,10 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
   // 地下室（2026-12-02 に作り直し）：部屋のふちから、岩の中へ 1 マス幅の下り階段（1 マスで 2 段ずつ・stairLen マス）を掘り、
   //   その先に、6 段低い地下室を掘る。地下室の奥の壁ぞいに牢（2 マスずつ・鉄格子）。捧げの泉は、地下室のまん中（exploration.placeFountain）
   const BM = R.basement ?? {};
-  if (!onlyStructures && ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0))) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, small: (BM[stageId] ?? 0) >= 1 });   // 必ず出る階（淫魔城の地下牢）は、小さい地下室でも（2026-12-05）
+  // 2026-12-18：マップ（地形）ごとの地下（R.underground）：大中小（地下水路・地下貯水槽・地下室 など）から選ぶ。地下の無い階も。決めていない地形は、これまでどおり
+  const UG = terrain ? R.underground?.[terrain] : null;
+  if (!onlyStructures && UG) out.basement = carveUnderground({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, UG, force: forceBasement && (BM[stageId] ?? 0) > 0 });
+  else if (!onlyStructures && ((forceBasement && (BM[stageId] ?? 0) > 0) || rnd() < (BM[stageId] ?? 0))) out.basement = carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta, small: (BM[stageId] ?? 0) >= 1 });   // 必ず出る階（淫魔城の地下牢）は、小さい地下室でも（2026-12-05）
   if (onlyBasement) { if (out.basement || baseHeight) out.height = height; return out; }   // 屋敷：地下室だけ（高さは、屋敷の高さに重ねる）
   const order = [...rooms].filter((r) => r.w >= 6 && r.h >= 5).sort(() => rnd() - 0.5);
   const place = (r, minW, maxW, minH, maxH) => {
@@ -247,6 +250,24 @@ export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R,
       const perch = [];
       for (let x = q.x + 2; x < q.x + q.w - 2; x++) perch.push({ x, y: my });
       return { ...q, steps: [...steps, lad], ladders: [lad], perch, top: 4 };
+    },
+    skyBridge(r) {
+      // 空中回廊（2026-12-18。石の回廊）：部屋の東西の端に、高さ 6 の塔（3×3）。塔の上どうしを、1 マス幅の高い橋（高さ 6）で結ぶ
+      //   （両がわが低いので、ui/span3d.js でアーチの橋に）。塔へは、塔の南の 3 マスの階段（1 マスで 2 段）。橋の上は、狙撃の位置
+      //   2026-12-18：狭い部屋（崩れた書庫の 6〜9 マスの部屋）では、塔を 2×3 に（橋は 3 マス以上）
+      const q = place(r, terrain === 'library' ? 7 : 10, 15, 6, 7);
+      if (!q) return null;
+      const top = 6;
+      const tw = q.w >= 11 ? 3 : 2;
+      if (q.w - tw * 2 < 3) return null;
+      rect(q.x, q.y, tw, 3, top);
+      rect(q.x + q.w - tw, q.y, tw, 3, top);
+      const by = q.y + 1;
+      for (let x = q.x + tw; x < q.x + q.w - tw; x++) setH(x, by, top);
+      const steps = [...flight(q.x + 1, q.y + 5, 0, -1, 0, top, 3), ...flight(q.x + q.w - 2, q.y + 5, 0, -1, 0, top, 3)];
+      const perch = [];
+      for (let x = q.x + tw; x < q.x + q.w - tw; x++) perch.push({ x, y: by });
+      return { ...q, steps, perch, top, sky: { by, x0: q.x + tw, x1: q.x + q.w - tw - 1 } };
     },
     chasm(r) {
       // 奈落の裂け目（2026-12-10）：部屋のまん中を深い裂け目（-4 段）に。東西を、1 マス幅の橋（高さ 0）が渡る（ui/span3d.js で、アーチの橋に）。
@@ -570,6 +591,272 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
         const xs = cellar.map((q) => q.x);
         const ys = cellar.map((q) => q.y);
         return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1, cx: c.x, cy: c.y, steps, cells, depth, tiles: [...steps, ...cellar], dir: [fx, fy] };
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------- 2026-12-18：マップごとの地下（大中小） ----------------
+/** 始まりから歩いて行けるマス */
+function reachFrom(w, h, tiles, start) {
+  const reach = new Uint8Array(w * h);
+  if (!start) return reach.fill(1);
+  const q = [[start.x, start.y]];
+  reach[start.y * w + start.x] = 1;
+  while (q.length) {
+    const [x, y] = q.pop();
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h || reach[ny * w + nx] || tiles[ny * w + nx] === TILE.WALL) continue;
+      reach[ny * w + nx] = 1;
+      q.push([nx, ny]);
+    }
+  }
+  return reach;
+}
+const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** 四角い範囲（マスの点の列）→ { x, y, w, h } */
+function boxOf(pts) {
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 };
+}
+
+/**
+ * 地下の種類（マップごとに、どの大きさにどれを使うかは B.relief.underground）。
+ *   shape 'cellar'：地下室（carveCellar）／'chamber'：部屋（入口 1 つ。grid の図のとおり）／'tunnel'：長いトンネル（入口 2 つ。row(u, v) で中身）
+ *   grid の記号（v＝行：入口の階段から奥へ・u＝列）：. 床／F 捧げの泉の床／# 岩の柱／~ 水（通れない・見通しは通す）／S 本棚／| 鉄格子／c 牢の中の床
+ *   入口の階段は、1 行目のまん中の列（u = 幅の半分）に下りる
+ */
+const UG_KINDS = {
+  cellar: { shape: 'cellar' },
+  // 石の回廊（中）：地下貯水槽。柱が 4 本と、まん中の水槽
+  cistern: { shape: 'chamber', grids: [
+    ['.........', '.#..F..#.', '...~~~...', '...~~~...', '...~~~...', '.#.....#.', '.........'],
+    ['.......', '.#.F.#.', '..~~~..', '..~~~..', '.#...#.', '.......']
+  ], note: 'この階には地下貯水槽がある……細い階段の下から、水のしたたる音と、捧げの泉の水音が聞こえる' },
+  // 牢獄の区画（中）：地下の独房。まん中の通路の両がわに、鉄格子の牢（2 マスずつ）
+  cellblock: { shape: 'chamber', grids: [
+    ['##...##', 'c|...|c', 'c|...|c', '##.F.##', 'c|...|c', 'c|...|c', '##...##'],
+    ['##...##', 'c|...|c', 'c|.F.|c', '##...##']
+  ], note: 'この階には地下の独房がある……細い階段の下から、鎖の音と、捧げの泉の水音が聞こえる' },
+  // 霧の浴場（小・中）：地下の湯だまり・源泉の洞窟。岩の角と、湯の溜まり
+  grotto: { shape: 'chamber', grids: [
+    ['#.....#', '...F...', '..~~~..', '#.~~~.#', '#.....#'],
+    ['#...#', '..F..', '.~~~.', '.~~~.', '.....']
+  ], note: 'この階には地下の湯だまりがある……細い階段の下から、湯のしたたる音と、甘い湯気が上ってくる' },
+  spring: { shape: 'chamber', grids: [
+    ['#.......#', '....F....', '.#~~~~~..', '..~~~~~#.', '..~~~~~..', '.......#.', '##.....##'],
+    ['#.....#', '...F...', '.~~~~~.', '.~~~~~#', '......#']
+  ], note: 'この階には源泉の洞窟がある……細い階段の下から、湯の湧く音と、甘い湯気が上ってくる' },
+  // 崩れた書庫（小・中）：地下書庫・封印書庫。本棚に囲まれた部屋
+  archive: { shape: 'chamber', grids: [
+    ['S.....S', 'S..F..S', 'S.....S', 'SSSSSSS'],
+    ['S...S', 'S.F.S', 'S...S', 'SSSSS']
+  ], note: 'この階には地下書庫がある……細い階段の下から、古い紙の匂いと、捧げの泉の水音' },
+  sealed: { shape: 'chamber', grids: [
+    ['.........', '.SSS.SSS.', '.........', '....F....', '.........', '.SSS.SSS.', '.........'],
+    ['.......', '.SS.SS.', '...F...', '.SS.SS.', '.......']
+  ], note: 'この階には封印書庫がある……細い階段の下で、本が囁いている' },
+  // 大（入口 2 つ）：v 0〜BD-1 の行。cross：橋・通り抜けの列（u = 3, 8, 13 …）
+  waterway: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下水路がある……どこかの細い階段の下から、流れる水の音が聞こえる（入口は 2 つ）' },
+  sewer: { shape: 'tunnel', BD: 3, flow: true, every: 4, row: (v, cross) => (v === 1 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の排水路がある……どこかの格子の下から、よどんだ水の流れる音が聞こえる（入口は 2 つ）' },
+  hotRiver: { shape: 'tunnel', BD: 4, flow: true, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'bridge' : 'water') : 'floor'),
+    note: 'この階には地下の湯の川がある……どこかの細い階段の下から、湯の流れる音が聞こえる（入口は 2 つ）' },
+  stacks: { shape: 'tunnel', BD: 4, row: (v, cross) => (v === 1 || v === 2 ? (cross ? 'floor' : 'shelf') : 'floor'),
+    note: 'この階には地下の書架の回廊がある……どこかの細い階段の下に、本の並ぶ長い回廊（入口は 2 つ）' }
+};
+export const UNDERGROUND_KINDS = Object.keys(UG_KINDS);
+
+/**
+ * 地下を掘る：UG = { none, small, medium, large（出る割合）, kinds: { small, medium, large }（UG_KINDS の名前） }。
+ *   大きいのが入らなければ、ひとつ小さいものを試す。force：必ず出る階（パンストのお姉さんの牢）は、牢のある地下室
+ */
+function carveUnderground(args) {
+  const { rnd, UG, force } = args;
+  if (force) { const got = carveCellar({ ...args, small: true }); return got && { kind: 'cellar', size: 'small', shape: 'cellar', ...got }; }
+  let size = 'small';
+  const list = ['none', 'small', 'medium', 'large'].map((k) => [k, UG[k] ?? 0]);
+  let t = rnd() * list.reduce((a, [, v]) => a + v, 0);
+  for (const [k, v] of list) { t -= v; if (t <= 0) { size = k; break; } }
+  if (size === 'none') return null;
+  const order = size === 'large' ? ['large', 'medium', 'small'] : size === 'medium' ? ['medium', 'small'] : ['small'];
+  for (const sz of order) {
+    const kind = UG.kinds?.[sz];
+    const K = UG_KINDS[kind];
+    if (!K) continue;
+    const got = K.shape === 'tunnel' ? carveTunnel(args, K) : K.shape === 'chamber' ? carveChamber(args, K) : carveCellar({ ...args, small: false });
+    if (got) return { kind, size: sz, shape: K.shape, flow: Boolean(K.flow), ...got };
+  }
+  return null;
+}
+
+/** 下り階段 1 本（L マス）：tiles の点の列を、上（高さ 0）から下へ。dir：下りる向き */
+function stairRun(pts, dir, { tiles, deco, height, meta, w }, per) {
+  pts.forEach((p, k) => {
+    const i = p.y * w + p.x;
+    tiles[i] = TILE.FLOOR;
+    deco[i] = DECO.STEPS;
+    height[i] = -Math.round(per * k);
+    meta?.set(i, { top: -Math.round(per * k), bot: -Math.round(per * (k + 1)), dx: dir[0], dy: dir[1] });
+  });
+}
+/** 1 マスを、記号どおりに掘る（高さは地下の床） */
+function carveTile(k, sym, { tiles, deco, height }, depth) {
+  height[k] = -depth;
+  if (sym === '#') { tiles[k] = TILE.WALL; deco[k] = DECO.NONE; return; }
+  if (sym === '~' || sym === 'water') { tiles[k] = TILE.WALL; deco[k] = DECO.WATER; return; }
+  if (sym === 'S' || sym === 'shelf') { tiles[k] = TILE.WALL; deco[k] = DECO.SHELF; return; }
+  if (sym === '|') { tiles[k] = TILE.WALL; deco[k] = DECO.BARS; return; }
+  tiles[k] = TILE.FLOOR;
+  deco[k] = sym === 'bridge' ? DECO.BRIDGE : DECO.NONE;
+}
+
+/**
+ * 部屋の地下（入口 1 つ）：部屋のふちから下り階段 → K.grids の図の部屋（大きい図から。入らなければ次の図）
+ *   牢（c の床のかたまり）は、となりの | を格子にして、地下室の牢と同じ形で返す（combatCellar.js の牢番が使える）
+ */
+function carveChamber({ w, h, tiles, deco, rooms, start, stairs, height, used, rnd, BM, meta }, K) {
+  const at = (x, y) => y * w + x;
+  const L = BM.stairLen ?? 3;
+  const depth = BM.depth ?? 6;
+  const per = depth / L;
+  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
+  const reach = reachFrom(w, h, tiles, start);
+  const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+  const cand = shuffle([...rooms].filter((r) => r.w >= 3 && r.h >= 3 && !(start && inRect(r, start.x, start.y))), rnd);
+  for (const grid of K.grids) {
+    const BD = grid.length, BW = grid[0].length;
+    const mid = Math.floor(BW / 2);
+    for (const r of cand) {
+      for (const [fx, fy] of shuffle([[0, -1], [0, 1], [-1, 0], [1, 0]], rnd)) {
+        const ex = fx ? (fx > 0 ? r.x + r.w - 1 : r.x) : r.x + Math.floor(r.w / 2);
+        const ey = fy ? (fy > 0 ? r.y + r.h - 1 : r.y) : r.y + Math.floor(r.h / 2);
+        if (tiles[at(ex, ey)] !== TILE.FLOOR || !reach[at(ex, ey)] || (stairs && stairs.x === ex && stairs.y === ey)) continue;
+        const rx = -fy, ry = fx;
+        const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - mid), y: ey + fy * (L + 1 + v) + ry * (u - mid) });
+        const P = (k) => ({ x: ex + fx * (k + 1), y: ey + fy * (k + 1) });
+        let ok = true;
+        for (let k = 0; k < L && ok; k++) { const p = P(k); if (!rock(p.x, p.y) || !rock(p.x + rx, p.y + ry) || !rock(p.x - rx, p.y - ry)) ok = false; }
+        for (let v = -1; v <= BD && ok; v++) for (let u = -1; u <= BW && ok; u++) { if (v === -1 && u === mid) continue; const q = G(u, v); if (!rock(q.x, q.y)) ok = false; }
+        if (!ok) continue;
+        const steps = Array.from({ length: L }, (_, k) => P(k));
+        stairRun(steps, [fx, fy], { tiles, deco, height, meta, w }, per);
+        const floor = [], water = [], cellIn = [], barsAt = [];
+        let fount = G(mid, 0);
+        for (let v = 0; v < BD; v++) for (let u = 0; u < BW; u++) {
+          const q = G(u, v);
+          const sym = grid[v][u];
+          carveTile(at(q.x, q.y), sym, { tiles, deco, height }, depth);
+          if (sym === '~') water.push(q);
+          else if (sym === '|') barsAt.push(q);
+          else if (sym === 'c') cellIn.push(q);
+          else if (sym === '.' || sym === 'F') floor.push(q);
+          if (sym === 'F') fount = q;
+        }
+        // 牢：c の床のつながり（上下左右）ごとに 1 つ。格子は、そのとなりの |
+        const cells = [];
+        const seen = new Set();
+        for (const c0 of cellIn) {
+          const key = (p) => `${p.x},${p.y}`;
+          if (seen.has(key(c0))) continue;
+          const inside = [];
+          const st = [c0];
+          seen.add(key(c0));
+          while (st.length) {
+            const p = st.pop();
+            inside.push(p);
+            for (const q of cellIn) if (!seen.has(key(q)) && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1) { seen.add(key(q)); st.push(q); }
+          }
+          const bars = barsAt.filter((b) => inside.some((p) => Math.abs(b.x - p.x) + Math.abs(b.y - p.y) === 1));
+          cells.push({ ...boxOf(inside), open: false, bars, inside, cellar: true });
+        }
+        for (let v = -1; v <= BD; v++) for (let u = -1; u <= BW; u++) { const q = G(u, v); used[at(q.x, q.y)] = 1; }
+        for (const p of steps) { used[at(p.x, p.y)] = 1; used[at(p.x + rx, p.y + ry)] = 1; used[at(p.x - rx, p.y - ry)] = 1; }
+        return { ...boxOf([...floor, ...water, ...cellIn]), cx: fount.x, cy: fount.y, steps, cells, depth, tiles: [...steps, ...floor, ...cellIn], dir: [fx, fy], entrances: [{ x: ex, y: ey }],
+          water: water.length ? [boxOf(water)] : [], walks: floor, bridges: [], cross: [], note: K.note };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * トンネルの地下（大・入口 2 つ）：入口 A の下り階段 → 長いトンネル（長さ 12〜20・幅 K.BD。行の中身は K.row）→ 入口 B の上り階段。
+ *   B は、A と同じ側（トンネルの上を戻る）か、反対側（トンネルが岩の下をくぐる）。橋・通り抜けは K.every マスごと。
+ *   A・B どちらも、始まりから歩いて行ける床から
+ */
+function carveTunnel({ w, h, tiles, deco, start, stairs, height, used, rnd, BM, meta }, K) {
+  const at = (x, y) => y * w + x;
+  const L = BM.stairLen ?? 3;
+  const depth = BM.depth ?? 6;
+  const per = depth / L;
+  const BD = K.BD ?? 4;
+  const every = K.every ?? 5;
+  const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !used[at(x, y)];
+  const reach = reachFrom(w, h, tiles, start);
+  const surf = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && reach[at(x, y)] && !used[at(x, y)] && !(stairs && stairs.x === x && stairs.y === y) && !(start && start.x === x && start.y === y);
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  const cand = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    if (!surf(x, y)) continue;
+    for (const [fx, fy] of DIRS) if (rock(x + fx, y + fy)) cand.push([x, y, fx, fy]);
+  }
+  shuffle(cand, rnd);
+  const lens = [20, 18, 16, 14, 12];
+  for (const [ex, ey, fx, fy] of cand) {
+    for (const rs of shuffle([1, -1], rnd)) {
+      const rx = -fy * rs, ry = fx * rs;
+      const G = (u, v) => ({ x: ex + fx * (L + 1 + v) + rx * (u - 1), y: ey + fy * (L + 1 + v) + ry * (u - 1) });
+      for (const Lw of lens) {
+        const uB = Lw - 2;
+        for (const mode of shuffle(['same', 'far'], rnd)) {
+          const SB = mode === 'same' ? { x: ex + rx * (uB - 1), y: ey + ry * (uB - 1) } : G(uB, BD + L);
+          if (!surf(SB.x, SB.y)) continue;
+          const stA = Array.from({ length: L }, (_, k) => ({ x: ex + fx * (k + 1), y: ey + fy * (k + 1) }));
+          const stB = mode === 'same' ? Array.from({ length: L }, (_, k) => ({ x: SB.x + fx * (k + 1), y: SB.y + fy * (k + 1) })) : Array.from({ length: L }, (_, k) => G(uB, BD + L - 1 - k));
+          const exitA = G(1, -1), exitB = mode === 'same' ? G(uB, -1) : G(uB, BD);
+          const isExit = (q) => (q.x === exitA.x && q.y === exitA.y) || (q.x === exitB.x && q.y === exitB.y);
+          let ok = true;
+          for (const p of [...stA, ...stB]) {
+            if (isExit(p)) continue;
+            if (!rock(p.x, p.y) || !rock(p.x + rx, p.y + ry) || !rock(p.x - rx, p.y - ry)) { ok = false; break; }
+          }
+          for (let v = -1; v <= BD && ok; v++) for (let u = -1; u <= Lw && ok; u++) { const q = G(u, v); if (!isExit(q) && !rock(q.x, q.y)) ok = false; }
+          if (!ok) continue;
+          // 掘る
+          stairRun(stA, [fx, fy], { tiles, deco, height, meta, w }, per);
+          stairRun(stB, mode === 'same' ? [fx, fy] : [-fx, -fy], { tiles, deco, height, meta, w }, per);
+          const crossU = new Set();
+          for (let u = 3; u < Lw - 1; u += every) crossU.add(u);
+          const walks = [], bridges = [], cross = [], canal = [];
+          for (let u = 0; u < Lw; u++) for (let v = 0; v < BD; v++) {
+            const q = G(u, v);
+            const sym = K.row(v, crossU.has(u));
+            carveTile(at(q.x, q.y), sym, { tiles, deco, height }, depth);
+            if (sym === 'water') canal.push({ ...q, u });
+            else if (sym === 'bridge') bridges.push(q);
+            else if (sym === 'floor') { walks.push(q); if (crossU.has(u) && K.row(v, false) !== 'floor') cross.push(q); }
+          }
+          for (let v = -1; v <= BD; v++) for (let u = -1; u <= Lw; u++) { const q = G(u, v); used[at(q.x, q.y)] = 1; }
+          for (const p of [...stA, ...stB]) { used[at(p.x, p.y)] = 1; used[at(p.x + rx, p.y + ry)] = 1; used[at(p.x - rx, p.y - ry)] = 1; }
+          used[at(SB.x, SB.y)] = 1;
+          // 水路の区切り（橋と橋のあいだ）ごとの四角
+          const water = [];
+          let run = [];
+          for (let u = 0; u <= Lw; u++) {
+            if (u < Lw && canal.some((c) => c.u === u)) { run.push(u); continue; }
+            if (run.length) water.push(boxOf(canal.filter((c) => run.includes(c.u))));
+            run = [];
+          }
+          const um = Math.floor(Lw / 2) + (crossU.has(Math.floor(Lw / 2)) ? 1 : 0);
+          const c = G(um, BD - 1);
+          return { ...boxOf([...walks, ...bridges, ...canal]), cx: c.x, cy: c.y, steps: [...stA, ...stB], cells: [], depth, tiles: [...stA, ...stB, ...walks, ...bridges], dir: [fx, fy],
+            entrances: [{ x: ex, y: ey }, { x: SB.x, y: SB.y }], water, bridges, cross, walks, axis: rx ? 'ew' : 'ns', mode, note: K.note };
+        }
       }
     }
   }

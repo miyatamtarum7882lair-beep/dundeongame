@@ -89,7 +89,7 @@ export const otamaMethods = {
     this.emit('se', { id: 'otamaCast', gain: 0.9 });
     this.emit('se', { id: 'otamaSwell', delay: 0.5, gain: 0.85 });
     const b = this.otamaKickBonus();
-    this.emit('log', 'girlNote', { text: `${e.name}に、おたま肥大の魔法をかけられた……（${run.otama.turns} ターン、レベルとウェブの玉がふくらむ${stacks > 1 ? `・×${stacks}` : ''}。金的でこぼれる量 +${b.levels}${b.nodes ? '・ノード +1' : ''}・もみほぐし ×${this.otamaKneadMul().toFixed(1)}・歩くたびに、こすれて濃くなる）` });
+    this.emit('log', 'girlNote', { text: `${e.name}に、おたま肥大の魔法をかけられた……（${run.otama.turns} ターン、レベルとウェブのオーブがふくらむ${stacks > 1 ? `・×${stacks}` : ''}。金的でこぼれる量 +${b.levels}${b.nodes ? '・ノード +1' : ''}・もみほぐし ×${this.otamaKneadMul().toFixed(1)}・歩くたびに、こすれて濃くなる）` });
     this.emit('otama', { stacks, color, name: e.name, start: !prev, swell: this.otamaSwell() });
     this.emit('persist');
   },

@@ -18,6 +18,7 @@ import { lineageOf } from '../data/lineages.js';
 import { expNeeded } from './damage.js';
 import { treeFlag, webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { hasLevels, standLow, standTop } from '../dungeon/levels.js';
 import { weakPct } from './weakness.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareOwned } from './rareSkill.js';
@@ -192,9 +193,24 @@ export const spillMethods = {
    *   loose：見ていないマスでもよい（最後の手段。落としたら spillReveal で見えるようにする）
    */
   spillSeen(x, y, loose = false) {
+    if (!this.spillLevelOk(x, y)) return false;
     if (loose) return true;
     const m = this.exp.map;
     return !m?.explored || Boolean(m.explored[y * m.w + x]);
+  },
+
+  /**
+   * 高さの上で、そこへ落ちてよいか（2026-12-17）：主人公より高い床（1 段を越えて上）には落ちない。
+   *   地下室・すり鉢の底など、低い所にいるあいだ（上の階が見えなくなる。ui/dungeonView.js の cellarK）は、低い所の床だけ。
+   *   前は、地下室の壁の向こうの上の階の床にも落ちて、雫が見えず、光る印だけが上の階の高さに浮いて出ていた
+   */
+  spillLevelOk(x, y) {
+    const m = this.exp.map;
+    const hero = this.exp.hero;
+    if (!hero || !m || !hasLevels(m)) return true;
+    if (standLow(m, x, y) > standTop(m, hero.tx, hero.ty) + 1) return false;
+    const low = m.height && !m.castleHalls && m.heightAt(hero.tx, hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2);
+    return !low || m.heightAt(x, y) < 0;
   },
 
   /** 見ていないマスに落とした：そのマスを見えるようにする（落ちた雫が、見えないまま残らないように） */

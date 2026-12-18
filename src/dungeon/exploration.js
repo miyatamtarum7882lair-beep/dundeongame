@@ -1576,7 +1576,7 @@ export class Exploration extends Emitter {
     const C = this.B.fountain;
     const bm = gen.relief?.basement;   // 地下室（2026-12-02）：あれば、必ずそのまん中に
     if (C && bm) {
-      this.combat.emit('log', 'girlNote', { text: 'この階には地下室がある……細い階段の下から、捧げの泉の水音と、牢の鎖の音が聞こえる' });
+      this.combat.emit('log', 'girlNote', { text: bm.note ?? 'この階には地下室がある……細い階段の下から、捧げの泉の水音と、牢の鎖の音が聞こえる' });   // 地下の種類ごと（2026-12-18）
       return { x: bm.cx, y: bm.cy, offered: 0, hp: C.hp ?? 4, basement: true };
     }
     if (!C || Math.random() >= (C.chance ?? 0)) return null;

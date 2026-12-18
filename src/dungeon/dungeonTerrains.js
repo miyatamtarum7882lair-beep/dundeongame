@@ -151,8 +151,11 @@ export function buildBath({ w, h, tiles, deco, rooms, rnd, T }) {
 export function buildLibrary({ w, h, tiles, deco, rooms, rnd, T }) {
   const L = T.library ?? {};
   let n = 0;
+  // 2026-12-18：閲覧室：いちばん大きい部屋（幅 9・奥行き 8 以上）を、hallChance で本棚なしに空ける（書架の塔の空中回廊・中二階が入る。dungeon/terrainRelief.js）
+  const big = [...rooms].filter((r) => r.w >= 9 && r.h >= 8).sort((p, q) => q.w * q.h - p.w * p.h)[0];
+  if (big && rnd() < (L.hallChance ?? 0.75)) big.readingHall = true;
   for (const r of rooms) {
-    if (r.w < (L.minW ?? 6) || r.h < (L.minH ?? 6)) continue;
+    if (r.w < (L.minW ?? 6) || r.h < (L.minH ?? 6) || r.readingHall) continue;
     const c = centerOf(r);
     const vertical = r.h >= r.w ? rnd() < 0.7 : rnd() < 0.3;
     const ok = tryRoom(w, h, tiles, deco, (set) => {

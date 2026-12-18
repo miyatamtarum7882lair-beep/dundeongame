@@ -385,7 +385,9 @@ export class StatSqueezeFx {
       const partK = j.phase === 'out' ? clamp01((j.t - OUT * 0.5) / (OUT * 0.5)) : j.phase === 'back' ? clamp01(1 - (j.t - squeezeEnd) / (BACK * 0.6)) : 1;
       const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.18 * press : 0.42 * press;
       if (partK > 0 && j.part === 'hand') this.drawPart(g, j, G, press, partK, 'back');   // 手のひらは、ゲージの奥
-      const Gd = j.mode === 'stomp' ? crushed(G, press) : G;   // 踏みつけ：先がつぶれる
+      // 踏みつけ：先がつぶれる。触手（2026-12-17）：吸う拍に合わせて、ゲージの頭が吸着口へ引きのばされる
+      const lift = j.part === 'tail' ? G.w * 0.55 * press : 0;
+      const Gd = j.mode === 'stomp' ? crushed(G, press) : lift ? { ...G, top: G.top - lift, h: G.h + lift } : G;
       this.drawGauge(g, j, Gd, j.mode === 'stomp' ? 0 : pinch);
       if (partK > 0) this.drawPart(g, j, Gd, press, partK, 'front', G.h);
       // 名札
@@ -676,7 +678,7 @@ export class StatSqueezeFx {
    *   口の縁からは、よだれが伝って垂れ、離れぎわに糸を引く
    */
   drawTail(g, j, G, press, k) {
-    drawTailSuck(g, j, G, press, k);
+    drawTailSuck(g, j, { ...G, suckCol: j.kind === 'atk' ? '#ffd36b' : '#9ff0e0' }, press, k);   // 吸い上げられる中身の色（ぴゅっの色と同じ）
   }
 }
 
@@ -702,7 +704,10 @@ export function drawTailSuck(g, j, G, press, k) {
       const sg = Math.sign(root.x - G.cx) || 1;   // 首は、根もとの側へ傾ける
       const th = (G.from ? 0.1 : G.low ? 0.6 : 0.2) * Math.min(1, k * 1.2);
       const dir = { x: -sg * Math.sin(th), y: Math.cos(th) };   // 首 → 口
-      IM = { s, y0, hgt, dir, neckW: neck * s, attach: { x: S.cx - dir.x * hgt, y: S.rimY - dir.y * hgt } };
+      // 2026-12-17：吸着口は、吸う相手（ゲージの頭・管の口・玉）の表面の少し上に浮かせる。そのすき間を、吸い上げられる中身の流れでつなぐ（drawSuction）
+      const surf = G.surf ?? G.top;
+      const mouth = { x: S.cx, y: surf - (G.w * 0.85 + 12) };
+      IM = { s, y0, hgt, dir, neckW: neck * s, ringW: neck * 1.08 * s, surf, mouth, attach: { x: mouth.x - dir.x * hgt, y: mouth.y - dir.y * hgt } };
     }
     const P = tailPath(G, k, press, (j.t ?? 0) * V.sway + V.ph, S, IM);
     if (k > 0.02) drawTentaclePortal(g, P, j.color ?? look.tip, base, k);   // 根もと：その子の色の魔法陣（女の子の絵からは伸ばさない）
@@ -754,6 +759,8 @@ export function drawTailSuck(g, j, G, press, k) {
       g.save();
       drawBodyStrip(g, art.body.im, mid, N, CORE_SRC[type] ?? 0.7, tt * 26);
       drawSuckGlow(g, j, mid, N, width);
+      const on = clamp01((k - 0.85) / 0.15);   // 届いてから
+      if (on > 0) drawSuction(g, j, G, IM, press, on, tt);   // 吸い上げられる中身（吸着口の下。口の中へ消える）
       drawTipImage(g, art, P, IM, press, k);
       g.restore();
       return;
@@ -860,6 +867,127 @@ function drawSuckGlow(g, j, mid, N, width) {
     drawOnoma(g, q.w, m.x + m.nx * side * (m.w + 16), m.y + m.ny * side * (m.w + 16), { size: q.big ? 22 : 17, alpha: a, scale: 0.85 + 0.3 * Math.min(1, q.age / 0.15), rot: -0.12 });
   }
 }
+
+/** '#rrggbb' → 'rgba(r,g,b,a)' */
+function hexA(col, a) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(col ?? '');
+  if (!m) return `rgba(255,159,208,${a})`;
+  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+}
+
+/**
+ * 吸い上げ（2026-12-17）：吸着口の下で、相手（ゲージ・管・玉）の中身が、ほんとうに吸われているように見せる。
+ *   ・表面が、口へ向かって吸い上げられる流れ（中身の色。まん中が、吸う力で細くくびれる）。中を、光の筋が口へ上っていく
+ *   ・まわりの粒が、渦を巻きながら口へ吸い寄せられる
+ *   ・ひと吸いごとに、明るい塊が、表面から口へ吸いこまれる（そのまま、触手のこぶになって上る）
+ *   ・表面には、吸われている所の、桃色のくぼみ
+ *   口の画像を、このあとに重ねるので、流れと粒は、口の中へ消える
+ */
+function drawSuction(g, j, G, IM, press, on, t) {
+  const col = G.suckCol ?? '#ff9fd0';
+  const x = IM.mouth.x;
+  const top = IM.mouth.y + IM.ringW * 0.08;   // 口の中へ、少し入ったところまで
+  const y0 = IM.surf + Math.min(G.w * 0.35, 10);   // 表面より少し下（中身の中）から
+  const len = y0 - top;
+  if (len <= 2) return;
+  const bw = Math.min(G.w * 1.3, IM.ringW * 0.95);    // 表面の吸われている幅
+  const tw = IM.ringW * 0.5;                           // 口へ入る所の幅
+  const nw = Math.min(bw, tw) * (0.72 - 0.32 * press); // まん中のくびれ（吸うと、細く）
+  const ym = y0 - len * 0.5;
+  g.save();
+  g.globalAlpha = on;
+  // 表面のくぼみ：吸われている所が、桃色に沈む
+  const dg = g.createRadialGradient(x, y0 - 2, 0, x, y0 - 2, bw * 0.9);
+  dg.addColorStop(0, `rgba(255,120,190,${0.35 + 0.25 * press})`);
+  dg.addColorStop(1, 'rgba(255,120,190,0)');
+  g.fillStyle = dg;
+  g.beginPath();
+  g.ellipse(x, y0 - 2, bw * 0.9, Math.max(3, bw * 0.3), 0, 0, Math.PI * 2);
+  g.fill();
+  // 吸い上げられる流れ（表面 → くびれ → 口）
+  const shape = () => {
+    g.beginPath();
+    g.moveTo(x - bw / 2, y0);
+    g.bezierCurveTo(x - bw / 2, y0 - len * 0.25, x - nw / 2, ym + len * 0.08, x - nw / 2, ym);
+    g.bezierCurveTo(x - nw / 2, ym - len * 0.18, x - tw / 2, top + len * 0.12, x - tw / 2, top);
+    g.lineTo(x + tw / 2, top);
+    g.bezierCurveTo(x + tw / 2, top + len * 0.12, x + nw / 2, ym - len * 0.18, x + nw / 2, ym);
+    g.bezierCurveTo(x + nw / 2, ym + len * 0.08, x + bw / 2, y0 - len * 0.25, x + bw / 2, y0);
+    g.closePath();
+  };
+  const fg = g.createLinearGradient(0, y0, 0, top);
+  fg.addColorStop(0, hexA(col, 0));
+  fg.addColorStop(0.18, hexA(col, 0.85));
+  fg.addColorStop(1, hexA(col, 1));
+  g.save();
+  g.shadowColor = hexA(col, 0.9);
+  g.shadowBlur = 10 + 8 * press;   // 吸われている中身が、ぼうっと光る
+  g.fillStyle = fg;
+  shape();
+  g.fill();
+  g.restore();
+  // 中の光の筋：口へ向かって、どんどん上っていく（吸う拍で速く）
+  g.save();
+  shape();
+  g.clip();
+  const sp = 70 + 120 * press;
+  for (let i = 0; i < 4; i++) {
+    const u = ((t * sp) / len + i / 4) % 1;   // 0 = 表面 → 1 = 口
+    const yy = y0 - u * len;
+    const hw = (bw + (tw - bw) * u) * 0.5;
+    const sg = g.createRadialGradient(x, yy, 0, x, yy, hw);
+    sg.addColorStop(0, `rgba(255,255,255,${0.55 * Math.sin(Math.PI * u)})`);
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sg;
+    g.beginPath();
+    g.ellipse(x, yy, hw, Math.max(2, len * 0.09), 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // ふちの照り（左）
+  g.strokeStyle = 'rgba(255,255,255,0.35)';
+  g.lineWidth = 1.4;
+  g.beginPath();
+  g.moveTo(x - bw * 0.32, y0 - len * 0.2);
+  g.quadraticCurveTo(x - nw * 0.3, ym, x - tw * 0.3, top + len * 0.1);
+  g.stroke();
+  g.restore();
+  // ひと吸いの塊：表面から口へ、ぐぽっと吸いこまれる（0.2 秒）
+  for (const q of j.sucks ?? []) {
+    if (q.age > 0.2) continue;
+    const u = easeInQ(q.age / 0.2);
+    const yy = y0 - u * len;
+    const r = Math.max(3, (bw + (tw - bw) * u) * 0.42 * (q.big ? 1.25 : 1));
+    const bg = g.createRadialGradient(x, yy, 0, x, yy, r);
+    bg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    bg.addColorStop(0.5, hexA(col, 0.85));
+    bg.addColorStop(1, hexA(col, 0));
+    g.fillStyle = bg;
+    g.beginPath();
+    g.ellipse(x, yy, r, r * 1.2, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // まわりの粒：渦を巻きながら、口へ吸い寄せられる（口に近いほど速く、小さく）
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const ph = (t * (0.9 + 0.7 * press) + i * 0.618) % 1;
+    const a0 = i * 2.39996;
+    const R = G.w * (1.1 + 0.5 * ((i * 7) % 5) / 5) + 10;
+    const sx = x + Math.cos(a0) * R;
+    const sy = y0 + Math.sin(a0) * R * 0.45 + G.w * 0.25;
+    const e = ph * ph;
+    const swirl = Math.sin(ph * Math.PI) * (1 - e) * 10 * (i % 2 ? 1 : -1);
+    const px = sx + (x - sx) * e + swirl;
+    const py = sy + (top + 4 - sy) * e;
+    const r = 1.2 + 3 * (1 - e);
+    g.globalAlpha = on * Math.min(1, ph * 4) * (1 - e * 0.6);
+    g.fillStyle = i % 3 === 0 ? '#ffffff' : hexA(col, 0.95);
+    g.beginPath();
+    g.arc(px, py, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+const easeInQ = (u) => clamp01(u) * clamp01(u);
 
 /**
  * 胴の画像（横にくり返せる帯）を、触手の曲線に沿って、細い切れはしに分けて並べる（2026-12-17）。

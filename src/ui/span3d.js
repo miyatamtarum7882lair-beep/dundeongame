@@ -320,7 +320,9 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
     g.lineWidth = Math.max(1, a.s * 3);
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   }
+  if (style === 'stone') stoneFaceDetail(g, at, hTop - slab, hBot, L, side);   // 切り石の色むら・面取り・雨だれ（2026-12-17）
   g.restore();
+  if (style === 'stone') voussoirs(g, at, arc, p, hs, hc, N, S, dark);   // 迫石の輪・アーチの奥行き（2026-12-17）
   // アーチの縁（迫石・要石）
   if (style !== 'rope') {
     g.strokeStyle = S.light;
@@ -346,6 +348,16 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
   const b0 = at(0, hTop - slab), b1 = at(1, hTop - slab);
   g.fillStyle = S.dark;
   g.fillRect(b0.x, b0.y - Math.max(1, t0.s), b1.x - b0.x, Math.max(1, 1.4 * t0.s));
+  if (style === 'stone') {   // 軒の歯飾り（桁の下の小さな石の並び）と、垂れる蔦と桃色の小花（2026-12-17）
+    const hb = hTop - slab;
+    for (let t = 0.02; t < 0.98; t += 0.07) {
+      const a = at(t, hb), b = at(t + 0.035, hb), c = at(t + 0.035, hb - 4), d = at(t, hb - 4);
+      shade(g, [a, b, c, d], S.faceLo);
+      shade(g, [a, b, at(t + 0.035, hb - 1), at(t, hb - 1)], 'rgba(255,235,255,0.18)');
+      shade(g, [d, c, at(t + 0.035, hb - 5.5), at(t, hb - 5.5)], 'rgba(8,0,18,0.35)');
+    }
+    ivy(g, at, hb - 4, hBot, L, time);
+  }
   if (style === 'steel') {   // 桁のネオンの帯
     const m0 = at(0, hTop - slab * 0.5), m1 = at(1, hTop - slab * 0.5);
     g.fillStyle = 'rgba(255,79,163,0.9)';
@@ -447,6 +459,15 @@ function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = fal
         g.lineTo(bot.x - w * 0.35, bot.y);
         g.quadraticCurveTo(mid.x - w * 0.9, mid.y, top.x - w * 0.35, top.y);
         g.fill();
+        if (style === 'stone') {   // 手すり子の丸み（左の光・右の陰。2026-12-17）
+          g.save();
+          g.clip();
+          g.fillStyle = 'rgba(10,0,24,0.32)';
+          g.fillRect(mid.x + w * 0.12, top.y, w, bot.y - top.y);
+          g.fillStyle = 'rgba(255,240,255,0.22)';
+          g.fillRect(mid.x - w * 0.55, top.y, Math.max(1, w * 0.22), bot.y - top.y);
+          g.restore();
+        }
       }
       bar(RHt - 2, 7, S.rail);
       bar(RHt + 1, 2.5, S.cap);
@@ -512,4 +533,107 @@ export function drawRiverBridgePersp(g, P, map, x, y, T, cam, { part = 'back', d
     railLine(g, P, x1 - 4, y0, x1 - 4, y1, H, S, style, { endA: !bridge(0, -1), endB: !bridge(0, 1), seed: y + 3 });
   } else railLine(g, P, x0, y1 - 4, x1, y1 - 4, H, S, style, { endA: !bridge(-1, 0), endB: !bridge(1, 0), seed: x + 7 });
   g.restore();
+}
+
+// ---------------- 石橋の作りこみ（2026-12-17。ステージ 1・石の回廊の橋） ----------------
+/** 切り石の 1 つずつの色むら・上の面取りの光・下の陰。桁の下から、雨だれの筋 */
+function stoneFaceDetail(g, at, hTop, hBot, L, side) {
+  const course = 20;
+  const key = Math.round(L.ax * 0.37 + L.ay * 0.61);
+  let row = 0;
+  for (let h = hTop; h > hBot; h -= course, row++) {
+    const h1 = Math.max(hBot, h - course);
+    for (let t = row % 2 ? -0.25 : 0; t < 1; t += 0.5) {
+      const t0 = Math.max(0, t), t1 = Math.min(1, t + 0.5);
+      const v = tileHash(key + Math.round(t * 4), row, 4411);
+      const a = at(t0, h), b = at(t1, h), c = at(t1, h1), d = at(t0, h1);
+      shade(g, [a, b, c, d], v < 0.5 ? `rgba(255,235,255,${(0.02 + 0.08 * v).toFixed(3)})` : `rgba(10,0,22,${(0.04 + 0.16 * (v - 0.5)).toFixed(3)})`);
+      shade(g, [a, b, at(t1, h - 1.6), at(t0, h - 1.6)], 'rgba(255,236,255,0.16)');   // 上の面取り
+      shade(g, [d, c, at(t1, h1 + 2), at(t0, h1 + 2)], 'rgba(8,0,18,0.22)');   // 下の陰
+    }
+  }
+  // 雨だれの筋（桁の下から、下へ薄れる）
+  for (let k = 0; k < 3; k++) {
+    const t = 0.1 + 0.8 * tileHash(key, k, 4412);
+    const len = (hTop - hBot) * (0.3 + 0.4 * tileHash(k, key, 4413));
+    const a = at(t, hTop), b = at(t, hTop - len);
+    const w = Math.max(1, (3 + 4 * tileHash(key + k, 1, 4414)) * a.s);
+    const gr = g.createLinearGradient(0, a.y, 0, b.y);
+    gr.addColorStop(0, 'rgba(14,4,28,0.34)');
+    gr.addColorStop(1, 'rgba(14,4,28,0)');
+    g.fillStyle = gr;
+    g.fillRect(a.x - w / 2, a.y, w, b.y - a.y);
+  }
+  void side;
+}
+/** 迫石（アーチのまわりの、放射状に並ぶ石の輪）と、アーチの内がわの奥行きの陰 */
+function voussoirs(g, at, arc, p, hs, hc, N, S, dark) {
+  const ring = 9;
+  const outer = [];
+  for (let k = 0; k <= N; k++) {
+    const u = k / N;
+    const t = p - 0.035 + (1 - 2 * p + 0.07) * u;
+    const hh = hs + (hc - hs + ring * 0.55) * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)) ;
+    outer.push(at(t, Math.min(hh + (k === 0 || k === N ? 0 : ring * 0.45), hc + ring * 0.5)));
+  }
+  // アーチの内がわの陰（輪の奥行き）
+  if (dark) {
+    const inner = arc.map((q, k) => {
+      const u = k / N;
+      return { x: q.x + (u - 0.5) * 2 * 2.5 * q.s, y: q.y + 5 * q.s * Math.sin(u * Math.PI) };
+    });
+    g.fillStyle = 'rgba(0,0,0,0.42)';
+    g.beginPath();
+    arc.forEach((q, k) => (k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+    for (let k = inner.length - 1; k >= 0; k--) g.lineTo(inner[k].x, inner[k].y);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = 'rgba(200,180,240,0.16)';
+  g.beginPath();
+  outer.forEach((q, k) => (k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+  for (let k = arc.length - 1; k >= 0; k--) g.lineTo(arc[k].x, arc[k].y);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = S.dark;
+  g.globalAlpha = 0.7;
+  g.lineWidth = Math.max(0.8, arc[0].s * 1.1);
+  g.beginPath();
+  for (let k = 1; k < N; k++) { g.moveTo(arc[k].x, arc[k].y); g.lineTo(outer[k].x, outer[k].y); }
+  outer.forEach((q, k) => (k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+  g.stroke();
+  g.globalAlpha = 1;
+}
+/** 桁から垂れる蔦（ゆれる）と、桃色の小花 */
+function ivy(g, at, hTop, hBot, L, time) {
+  const key = Math.round(L.ax * 0.53 + L.ay * 0.29);
+  const n = tileHash(key, 2, 4421) < 0.55 ? 2 : 1;
+  for (let k = 0; k < n; k++) {
+    const t = 0.08 + 0.84 * tileHash(key, k, 4422);
+    const len = (hTop - hBot) * (0.18 + 0.3 * tileHash(k, key, 4423));
+    const sway = Math.sin(time * 0.9 + key + k) * 2;
+    const a = at(t, hTop), b = at(t, hTop - len);
+    const s = a.s;
+    const bx = b.x + sway * s;
+    g.strokeStyle = 'rgba(60,96,62,0.9)';
+    g.lineWidth = Math.max(1, 1.6 * s);
+    g.beginPath();
+    g.moveTo(a.x, a.y);
+    g.quadraticCurveTo(a.x + 3 * s, (a.y + b.y) / 2, bx, b.y);
+    g.stroke();
+    const m = Math.max(3, Math.round((b.y - a.y) / (6 * s)));
+    for (let j = 1; j <= m; j++) {
+      const u = j / m;
+      const x = a.x + (bx - a.x) * u * u + 3 * s * 2 * u * (1 - u), y = a.y + (b.y - a.y) * u;
+      g.fillStyle = j % 2 ? 'rgba(84,130,80,0.95)' : 'rgba(60,100,60,0.95)';
+      g.beginPath();
+      g.ellipse(x + (j % 2 ? 2.2 : -2.2) * s, y, 2.4 * s, 1.4 * s, j % 2 ? 0.5 : -0.5, 0, Math.PI * 2);
+      g.fill();
+      if (tileHash(key + k, j, 4424) < 0.35) {
+        g.fillStyle = 'rgba(255,130,195,0.95)';
+        heartPath(g, x, y + 1.5 * s, 1.8 * s);
+        g.fill();
+      }
+    }
+  }
 }

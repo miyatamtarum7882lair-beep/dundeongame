@@ -411,14 +411,14 @@ export const BATTLE = {
       landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
       // 2026-12-09：毎階かならず出ると、同じ景色に見える（屋敷の高座・娼館の舞台など）。ステージごとの出る確率（淫魔城はマップごとに決めているので、いつも出る）
       landmarkChance: { dungeon: 0.55, meadow: 0.55, district: 0.55, brothel: 0.55, mansion: 0.5 },
-      maxPerKind: { loft: 1, chasm: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
+      maxPerKind: { loft: 1, chasm: 1, skyBridge: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
       // 2026-12-10：マップ（地形）ごとの出やすさの倍率。その地形らしい構造が出やすい（数値は仮）
       //   石の回廊＝奈落の石橋／牢獄＝看守の渡り廊下（鉄の橋）・地下牢の穴／浴場＝湯の裂け目と太鼓橋／書庫＝書架の中二階・梯子のロフト
       terrainMul: {
-        stone: { chasm: 2.2, bridge: 1.2 },
-        prison: { bridge: 3, chasm: 1.3, arena: 0.6 },
-        bath: { chasm: 2.4, terrace: 1.4, ziggurat: 0.5 },
-        library: { mezzanine: 2.6, loft: 1.8, chasm: 1.2, arena: 0.5 },
+        stone: { chasm: 1.6, bridge: 1.2, skyBridge: 3 },   // 2026-12-18：空中回廊（高さ 6 の塔 2 つを、高い橋で結ぶ）
+        prison: { bridge: 3, chasm: 1.3, arena: 0.6, skyBridge: 2.4 },   // 2026-12-18：監視塔の鉄の渡り橋（高さ 6 の塔 2 つ）
+        bath: { chasm: 2.4, terrace: 1.4, ziggurat: 0.5 },                 // 浴場は平らな湯殿（高い構造は出さない）
+        library: { mezzanine: 2.6, loft: 1.8, chasm: 1.2, arena: 0.5, skyBridge: 7 },   // 2026-12-18：書架の塔と、木の渡り橋
         // ステージ 2：森＝木の上の吊り橋（渡り廊下）・物見の台／川辺＝段々の土手／お花畑＝花の高台・小山／草原＝小山
         forest: { bridge: 3, loft: 2, arena: 0.6 },
         riverside: { terrace: 1.8, dais: 1.3 },
@@ -442,6 +442,17 @@ export const BATTLE = {
     //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
     basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3, viewAt: -2,
       view: { height: 215, dist: 290, focal: 830, ahead: 7, targetY: 0.64 } },   // 2026-12-03：地下室のカメラ（近く・低く。閉じこめられた感じ）   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
+    // 2026-12-18：マップ（地形）ごとの地下。none・small・medium・large：出る割合（none は地下なし）。kinds：大きさごとの地下の種類（dungeon/terrainRelief.js）
+    //   種類は dungeon/terrainRelief.js の UG_KINDS（大はどれも入口 2 つ）。決めていない地形は basement のとおり
+    underground: {
+      stone: { none: 0.15, small: 0.3, medium: 0.25, large: 0.3, kinds: { small: 'cellar', medium: 'cistern', large: 'waterway' } },
+      // 牢獄の区画：地下牢（小）／地下の独房（中。通路の両がわに牢）／地下の排水路（大。細い水路と鉄の格子橋）
+      prison: { none: 0.2, small: 0.35, medium: 0.25, large: 0.2, kinds: { small: 'cellar', medium: 'cellblock', large: 'sewer' } },
+      // 霧の浴場：地下の湯だまり（小）／源泉の洞窟（中）／地下の湯の川（大。朱塗りの橋）
+      bath: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'grotto', medium: 'spring', large: 'hotRiver' } },
+      // 崩れた書庫：地下書庫（小）／封印書庫（中）／地下の書架の回廊（大）。水は無い
+      library: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'archive', medium: 'sealed', large: 'stacks' } }
+    },
     ambushChance: 0.6, ambushMax: 2, ambushMinLen: 7,
     sniper: { chance: 0.75, min: 1, max: 2, powerMul: 1.25, rangeAdd: 2 },
     ambush: { tell: 7, lines: ['はい、通せんぼ♡', 'うしろも、ふさいだよ？', 'ふたりで、はさんであげる♡', 'どっちに逃げる？ ……どっちもだめ♡'] }
