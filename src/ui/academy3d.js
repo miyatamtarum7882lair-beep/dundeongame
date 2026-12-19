@@ -51,8 +51,19 @@ export const ACADEMY_FURN = {
   [DECO.TORIIP]: { h: 0, prop: true }
 };
 
-/** 低い置き物（高さ 0.62 まで）：主人公・行く先を、ほとんど隠さない。壁のように透かさない（dungeonView の wallAlpha0） */
-export const ACADEMY_LOW = new Set(Object.entries(ACADEMY_FURN).filter(([, F]) => !F.prop && !F.flat && F.h <= 0.62).map(([d]) => Number(d)));
+/**
+ * ほかのステージから借りている置き物の、学園での色（district3d.js が、FURN の代わりに使う。2026-12-19）
+ *   長椅子（生徒会室・応接室）：横の面が、繁華街の明るい赤紫のままで、上面のワイン色と合っていなかった
+ */
+export const ACADEMY_BORROW = {
+  [DECO.SOFA]: { h: 0.42, face: '#5e1630' }
+};
+
+/**
+ * 低い置き物（高さ 0.62 まで）：主人公・行く先を、ほとんど隠さない。壁のように透かさない（dungeonView の wallAlpha0）
+ *   借りている低い置き物（長椅子・岩）も同じ（2026-12-19。生徒会室で、机は透けないのに、長椅子だけ透けていた）
+ */
+export const ACADEMY_LOW = new Set([...Object.entries(ACADEMY_FURN).filter(([, F]) => !F.prop && !F.flat && F.h <= 0.62).map(([d]) => Number(d)), DECO.SOFA, DECO.ROCK]);
 
 // ================= いまの地図（となりのマス・部屋の種類を見る） =================
 
@@ -66,6 +77,9 @@ const zoneKind = (x, y) => INFO?.zones?.find((z) => x >= z.x && y >= z.y && x < 
 /** 区画の地面（置き物の下・飾りの無い床） */
 const GROUND_OF = { classWing: DECO.HALLWAY, clinicLab: DECO.HALLWAY, canteen: DECO.HALLWAY, bookMusic: DECO.HALLWAY, councilRoom: DECO.HALLWAY, gymField: DECO.GROUND, poolBeach: DECO.PAVE, dormShrine: DECO.MOSS };
 /** 置き物の下の床：となりの床と同じ（南 → 北 → 西 → 東） */
+/** 階段のマスか（地図が分かっているとき） */
+const stairsAtM = (x, y) => Boolean(M?.stairs) && M.stairs.x === x && M.stairs.y === y;
+
 function underDeco(x, y, terrain) {
   for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) if (floorAtM(x + dx, y + dy)) { const d = dAt(x + dx, y + dy); if (d > 0 && d !== DECO.BED && d !== DECO.BRIDGE) return d; }
   return GROUND_OF[terrain] ?? DECO.HALLWAY;
@@ -179,7 +193,7 @@ function redCarpet(g, T, px, py, x, y) {
   speck(g, px, py, T, x, y, 945, 12, 'rgba(0,0,0,0.14)', 2);
   speck(g, px, py, T, x, y, 965, 8, 'rgba(255,150,180,0.08)', 2);
   if ((x + y) % 2 === 0) heart(g, px + T / 2, py + T / 2, T * 0.08, 'rgba(255,170,190,0.16)');
-  const e = (dx, dy) => dAt(x + dx, y + dy) !== DECO.REDCARPET;
+  const e = (dx, dy) => dAt(x + dx, y + dy) !== DECO.REDCARPET && !stairsAtM(x + dx, y + dy);   // 階段のマス（飾りが無い）へは、金のふちを引かない
   g.fillStyle = '#d8b04a';
   if (e(0, -1)) g.fillRect(px, py + 3, T, 2);
   if (e(0, 1)) g.fillRect(px, py + T - 5, T, 2);
@@ -254,8 +268,9 @@ function paintFloor(g, T, x, y, deco, terrain) {
     case DECO.EBUTAI: ebutai(g, T, px, py, x, y, M); break;
     case DECO.BED: classFloor(g, T, px, py, x, y); dormBed(g, T, px, py, x, y); break;
     default: {
-      const d = GROUND_OF[terrain] ?? DECO.HALLWAY;
-      if (d !== deco) paintFloor(g, T, x, y, d, terrain); else hallway(g, T, px, py, x, y);
+      // 飾りの無い床（階段のマスなど）：となりの床と同じ床に見せる（2026-12-19。生徒会室の絨毯のまん中に、廊下の床が 1 マス見えていた）
+      const d = deco === DECO.NONE ? underDeco(x, y, terrain) : GROUND_OF[terrain] ?? DECO.HALLWAY;
+      if (d !== deco && d !== DECO.NONE) paintFloor(g, T, x, y, d, terrain); else hallway(g, T, px, py, x, y);
     }
   }
 }
@@ -480,22 +495,46 @@ function vaultCap(g, T, px, py) {
   g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(px + 5, py + 4, T - 10, 4);
 }
 
-function pianoCap(g, T, px, py) {
+/** グランドピアノのかたまり（2×2。1 マスだけでも描ける）の中での、このマスの位置 */
+function pianoBlock(x, y) {
+  const ox = dAt(x - 1, y) === DECO.GPIANO ? 1 : 0;
+  const oy = dAt(x, y - 1) === DECO.GPIANO ? 1 : 0;
+  return { ox, oy, bw: ox || dAt(x + 1, y) === DECO.GPIANO ? 2 : 1, bh: oy || dAt(x, y + 1) === DECO.GPIANO ? 2 : 1 };
+}
+function pianoCap(g, T, px, py, x, y) {
+  const b = pianoBlock(x, y);
+  const X = px - b.ox * T, Y = py - b.oy * T, W = b.bw * T, H = b.bh * T;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  // 胴（鍵盤は南。右の奥がくびれる）
   g.fillStyle = '#15131b';
   g.beginPath();
-  g.moveTo(px + T * 0.04, py + T * 0.96);
-  g.lineTo(px + T * 0.04, py + T * 0.3);
-  g.quadraticCurveTo(px + T * 0.04, py + T * 0.03, px + T * 0.36, py + T * 0.03);
-  g.quadraticCurveTo(px + T * 0.66, py + T * 0.03, px + T * 0.7, py + T * 0.32);
-  g.quadraticCurveTo(px + T * 0.74, py + T * 0.5, px + T * 0.96, py + T * 0.56);
-  g.lineTo(px + T * 0.96, py + T * 0.96);
+  g.moveTo(X + W * 0.04, Y + H * 0.96);
+  g.lineTo(X + W * 0.04, Y + H * 0.3);
+  g.quadraticCurveTo(X + W * 0.04, Y + H * 0.03, X + W * 0.36, Y + H * 0.03);
+  g.quadraticCurveTo(X + W * 0.66, Y + H * 0.03, X + W * 0.7, Y + H * 0.32);
+  g.quadraticCurveTo(X + W * 0.74, Y + H * 0.5, X + W * 0.96, Y + H * 0.56);
+  g.lineTo(X + W * 0.96, Y + H * 0.96);
   g.closePath(); g.fill();
+  // 屋根のつや
   g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(px + T * 0.12, py + T * 0.66); g.lineTo(px + T * 0.12, py + T * 0.32); g.quadraticCurveTo(px + T * 0.12, py + T * 0.12, px + T * 0.36, py + T * 0.11); g.stroke();
-  g.fillStyle = '#c8a040'; g.fillRect(px + T * 0.04, py + T * 0.72, T * 0.92, 2);
-  g.fillStyle = '#f4f2ec'; g.fillRect(px + T * 0.08, py + T * 0.8, T * 0.84, T * 0.12);
+  g.beginPath(); g.moveTo(X + W * 0.12, Y + H * 0.62); g.lineTo(X + W * 0.12, Y + H * 0.32); g.quadraticCurveTo(X + W * 0.12, Y + H * 0.12, X + W * 0.36, Y + H * 0.11); g.stroke();
+  if (b.bh > 1) {
+    g.strokeStyle = 'rgba(255,255,255,0.07)';
+    g.beginPath(); g.moveTo(X + W * 0.2, Y + H * 0.56); g.quadraticCurveTo(X + W * 0.5, Y + H * 0.5, X + W * 0.86, Y + H * 0.6); g.stroke();
+    // 譜面台と楽譜
+    g.fillStyle = '#2a2632'; g.fillRect(X + W * 0.3, Y + H * 0.61, W * 0.4, H * 0.09);
+    g.fillStyle = '#f4efe2'; g.fillRect(X + W * 0.34, Y + H * 0.62, W * 0.14, H * 0.07); g.fillRect(X + W * 0.52, Y + H * 0.62, W * 0.14, H * 0.07);
+    g.fillStyle = 'rgba(60,50,70,0.55)';
+    for (let k = 0; k < 3; k++) { g.fillRect(X + W * 0.355, Y + H * (0.632 + k * 0.018), W * 0.11, 1); g.fillRect(X + W * 0.535, Y + H * (0.632 + k * 0.018), W * 0.11, 1); }
+  }
+  // 金の帯と鍵盤
+  g.fillStyle = '#c8a040'; g.fillRect(X + W * 0.04, Y + H * 0.72, W * 0.92, 2);
+  g.fillStyle = '#f4f2ec'; g.fillRect(X + W * 0.08, Y + H * 0.8, W * 0.84, H * 0.12);
+  const nk = 11 * b.bw;
   g.fillStyle = '#15131b';
-  for (let k = 0; k < 10; k++) if (k % 7 !== 2 && k % 7 !== 6) g.fillRect(px + T * 0.08 + (k + 0.7) * (T * 0.84) / 11, py + T * 0.8, T * 0.04, T * 0.07);
+  for (let k = 0; k < nk - 1; k++) if (k % 7 !== 2 && k % 7 !== 6) g.fillRect(X + W * 0.08 + (k + 0.7) * (W * 0.84) / nk, Y + H * 0.8, Math.max(2, W * 0.04 / b.bw), H * 0.07);
+  g.restore();
 }
 
 function counterCap(g, T, px, py, x, y) {
@@ -645,13 +684,21 @@ function vaultFace(g, T, px, py) {
     g.fillStyle = '#fff6e4'; g.fillRect(px + T / 2 - 4, py + y0 + (y1 - y0) * 0.3, 8, (y1 - y0) * 0.45);
   }
 }
-function pianoFace(g, T, px, py) {
-  g.fillStyle = '#15131b'; g.fillRect(px, py, T, T * 0.34);
-  g.fillStyle = '#f4f2ec'; g.fillRect(px + T * 0.06, py + T * 0.04, T * 0.88, T * 0.1);
-  g.fillStyle = '#15131b'; for (let k = 0; k < 11; k++) if (k % 7 !== 2 && k % 7 !== 6) g.fillRect(px + T * 0.06 + (k + 0.7) * (T * 0.88) / 12, py + T * 0.04, T * 0.035, T * 0.06);
-  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(px, py + T * 0.18, T, 3);
-  g.fillStyle = '#15131b'; g.fillRect(px + T * 0.06, py + T * 0.34, T * 0.08, T * 0.66); g.fillRect(px + T * 0.86, py + T * 0.34, T * 0.08, T * 0.66);
-  g.fillStyle = '#c8a040'; g.fillRect(px + T * 0.47, py + T * 0.34, T * 0.06, T * 0.56); g.fillRect(px + T * 0.4, py + T * 0.9, T * 0.2, T * 0.06);
+function pianoFace(g, T, px, py, x, y) {
+  if (dAt(x, y + 1) === DECO.GPIANO) return;   // 奥の列：手前の列にかくれる
+  const b = pianoBlock(x, y);
+  const X = px - b.ox * T, W = b.bw * T;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  g.fillStyle = '#15131b'; g.fillRect(X + W * 0.03, py, W * 0.94, T * 0.34);
+  // 手前の面は、黒い胴と金の帯だけ（鍵盤は、上面の手前のふちに描いてある。ここにも描くと、鍵盤が 2 段に見えた）
+  g.fillStyle = '#c8a040'; g.fillRect(X + W * 0.03, py + T * 0.05, W * 0.94, 2);
+  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(X + W * 0.03, py + T * 0.18, W * 0.94, 3);
+  // 脚（両はし）と、ペダル（まん中）
+  const lw = T * 0.09;
+  g.fillStyle = '#15131b'; g.fillRect(X + W * 0.05, py + T * 0.34, lw, T * 0.66); g.fillRect(X + W * 0.95 - lw, py + T * 0.34, lw, T * 0.66);
+  g.fillStyle = '#c8a040'; g.fillRect(X + W * 0.5 - T * 0.03, py + T * 0.34, T * 0.06, T * 0.56); g.fillRect(X + W * 0.5 - T * 0.1, py + T * 0.9, T * 0.2, T * 0.06);
+  g.restore();
 }
 function counterFace(g, T, px, py, x, y) {
   g.fillStyle = '#8a5a38'; g.fillRect(px, py, T, T);
@@ -1027,7 +1074,18 @@ export function drawAcademyCeiling(g, T, x, y, unseen, terrain) {
 
 /** 屋上（真上から）：校舎は平らなコンクリートの屋上（ふちに立ち上がり）。寮は瓦 */
 export function drawAcademyRoof(g, T, x, y, unseen, time, map, terrain = map?.terrain) {
-  if (terrain === 'dormShrine') { drawEastRoof(g, T, x, y, unseen, time, map); return; }
+  if (terrain === 'dormShrine') {
+    drawEastRoof(g, T, x, y, unseen, time, map);
+    if (map) {   // 学園の置き物（机・花壇）のとなりにも、軒のふち（東洋の町の屋根は、東洋の町の置き物しか見ない。2026-12-19）
+      const furn = (dx, dy) => { const xx = x + dx, yy = y + dy; return xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.tiles[yy * map.w + xx] === TILE.WALL && Boolean(ACADEMY_FURN[map.deco[yy * map.w + xx]]); };
+      g.fillStyle = unseen ? '#15171f' : '#1e212c';
+      if (furn(0, -1)) g.fillRect(x * T, y * T, T, 5);
+      if (furn(0, 1)) g.fillRect(x * T, y * T + T - 5, T, 5);
+      if (furn(-1, 0)) g.fillRect(x * T, y * T, 5, T);
+      if (furn(1, 0)) g.fillRect(x * T + T - 5, y * T, 5, T);
+    }
+    return;
+  }
   const px = x * T;
   const py = y * T;
   const pool = terrain === 'poolBeach';

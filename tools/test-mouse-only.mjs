@@ -106,6 +106,20 @@ assert.equal(DEBUG_ENABLED, false);
   const [d] = placeBoxes([{ x: 220, y: 112, w: 150, h: 19, priority: 1 }], BASE_LABEL_AVOID);
   assert.ok(!BASE_LABEL_AVOID.some((r) => hit(box(220, 112, 150, 19, d), r)), '左上の表示と重ならない');
   assert.ok(Math.abs(d.dy) <= 64 && Math.abs(d.dx) <= 80, '近くに置く');
+  // 右上のミニマップ・場所の名前の行も避ける（2026-12-19。夢の門が 7 つになって、いちばん右の門の名札がミニマップの下にもぐっていた）
+  {
+    const { minimapAvoid } = await import('../src/ui/labelPlace.js');
+    const mm = minimapAvoid(25, 19, 3, 40, 1280);
+    assert.ok(mm.length === 2 && mm[0].x + mm[0].w === 1280 && mm[0].x <= 1280 - 25 * 3 - 16 && mm[0].y + mm[0].h >= 40 + 19 * 3, 'ミニマップの囲み');
+    const avoid = [...BASE_LABEL_AVOID, ...mm];
+    // 6 つ目の門の名札（先に置く）と、ミニマップにかかる 7 つ目の門の名札
+    const gates = [{ x: 935, y: 70, w: 150, h: 19, priority: 1 }, { x: 1112, y: 102, w: 200, h: 19, priority: 1 }];
+    const off = placeBoxes(gates, avoid);
+    const b7 = box(gates[1].x, gates[1].y, gates[1].w, gates[1].h, off[1]);
+    assert.ok(!avoid.some((r) => hit(b7, r)), '7 つ目の門の名札は、ミニマップ・場所の名前・拠点の用事と重ならない');
+    assert.ok(!hit(b7, box(gates[0].x, gates[0].y, gates[0].w, gates[0].h, off[0])), 'となりの門の名札とも重ならない');
+    assert.ok(b7.x >= 0 && b7.x + b7.w <= 1280 && b7.y >= 0, '画面の中');
+  }
   // 向いている名札（priority 2）が先に場所を取る
   const pr = placeBoxes([{ x: 500, y: 400, w: 100, h: 19 }, { x: 500, y: 400, w: 100, h: 36, priority: 2 }]);
   assert.deepEqual(pr[1], { dx: 0, dy: 0 }, '向いている置き物の名札は、元の位置');

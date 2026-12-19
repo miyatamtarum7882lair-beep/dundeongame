@@ -179,6 +179,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   let hover = null;
   let selected = selectedId;
   let richShown = 0;   // いま大きく見えているウェブの数（動かすかどうか）
+  let lastAnim = 0;    // 最後に描いた時刻（anim が、描いたばかりのコマに重ねて描かないように。2026-12-19）
   const W2S = (x, y) => ({ x: x * cam.z + cam.x, y: y * cam.z + cam.y });
   const S2W = (x, y) => ({ x: (x - cam.x) / cam.z, y: (y - cam.y) / cam.z });
   // 2 層の混ざり具合（0：1 層目・1：2 層目）。目標へ、だんだん近づく
@@ -517,6 +518,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     const h = canvas.clientHeight;
     if (!w || !h) return;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    lastAnim = performance.now();
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#0b0810';
@@ -687,7 +689,6 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   }
   // 2026-12-11：大きく見えているウェブが少ないあいだは、動かす（糸を流れる光・ノードの脈・中央の紋。webDraw.js）。多いときは、止まった絵のまま
   let alive = true;
-  let lastAnim = 0;
   let seen = false;
   const bornAt = performance.now();
   const anim = (now) => {
@@ -709,7 +710,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       if (u >= 1) flyTo = null;
       render();
     } else if (!settled() && blend != null) render();   // 層が、だんだん変わっているあいだ
-    else if (richShown > 0 && richShown <= 6 && !drag && now - lastAnim > 33) { lastAnim = now; render(); }
+    else if (richShown > 0 && richShown <= 6 && !drag && performance.now() - lastAnim > 33) render();
     requestAnimationFrame(anim);
   };
   requestAnimationFrame(anim);

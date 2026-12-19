@@ -34,13 +34,27 @@ export function drawOnoma(g, text, x, y, { size = 18, strong = null, alpha = 1, 
   g.lineWidth = Math.max(1.5, px * 0.13);
   g.strokeStyle = '#ffffff';
   g.strokeText(text, 0, 0);
-  const gr = g.createLinearGradient(0, -px * 0.55, 0, px * 0.5);
+  g.fillStyle = gradOf(g, px, color, big);
+  g.fillText(text, 0, 0);
+  g.restore();
+}
+
+/**
+ * 字の色（上から下へのグラデーション）。大きさ・色ごとに 1 つ作って、使い回す（2026-12-19）
+ *   毎回作ると、弾む字を絵にして貼るしくみ（ui/textStamp.js）が「毎コマ違う色の字」と見て、絵を毎コマ作り直してしまう
+ */
+const GRADS = new Map();
+function gradOf(g, px, color, big) {
+  const key = `${px}|${color ?? (big ? '*big' : '*')}`;
+  let gr = GRADS.get(key);
+  if (gr) return gr;
+  gr = g.createLinearGradient(0, -px * 0.55, 0, px * 0.5);
   if (color) { gr.addColorStop(0, '#ffe6f4'); gr.addColorStop(0.45, color); gr.addColorStop(1, color); }
   else if (big) { gr.addColorStop(0, '#fff0fa'); gr.addColorStop(0.4, '#ff6fc0'); gr.addColorStop(1, '#e0207e'); }
   else { gr.addColorStop(0, '#ffe2f2'); gr.addColorStop(0.5, '#ff8fcf'); gr.addColorStop(1, '#ff4fa8'); }
-  g.fillStyle = gr;
-  g.fillText(text, 0, 0);
-  g.restore();
+  if (GRADS.size > 200) GRADS.clear();
+  GRADS.set(key, gr);
+  return gr;
 }
 
 /** 出てからの経過で、弾み・浮き・薄れ */

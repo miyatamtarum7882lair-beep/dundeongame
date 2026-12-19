@@ -18,7 +18,7 @@ import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { viewZoom } from './viewZoom.js';
 import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
-import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glInvalidate, glSceneActive, glSnap, glQuad } from './glScene.js';
+import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInvalidate, glSceneActive, glSnap, glQuad, glSceneDebug } from './glScene.js';
 import { drawCryptPropPersp, drawCryptPools, drawCryptFloorDecor } from './crypt3d.js';
 import { MANSION_SPAN, reflectMirrorUnits, realismOf, waterLights, underLampLights, underLampSpots, reliefFaceArt, drawPuddleFloor, drawPuddleCap, drawPuddleReflections, drawShaftPools, drawShaftRow, shaftRowHas, shaftLights, mirrorAt, drawMirrorPersp, waterCapArt, WATER_DROP } from './dungeonRealism.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt , drawFirefliesPersp } from './meadow3d.js';
@@ -1609,7 +1609,8 @@ export class DungeonView {
       const reach = d.unit.kind === 'hero' ? 2 : 1;
       nearLow.add((row + 1) * map.w + Math.floor(cx));
       nearLow.add((row + 1) * map.w + Math.ceil(cx));
-      const deep = meadow || outdoorCity || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
+      //   2026-12-19：繁華街・東洋の町・学園の、中の区画も 4 行（天井が高いので、南へ 4 マス目の壁が透けず、主人公の胸から下を隠していた）
+      const deep = meadow || city || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
       const deepK = d.unit.kind === 'hero' && (this.camLift ?? 0) < -0.5 && (this.cellarK ?? 0) < 0.5 ? 2 : 0;   // 2026-12-03：低い所（湯船の中の通り道など）にいると、カメラが北へ寄るので、もう 2 行手前の壁まで
       for (let dy = 1; dy <= deep + deepK; dy++) for (let dx = -reach; dx <= reach; dx++) {
         near.add((row + dy) * map.w + Math.floor(cx) + dx);
@@ -1717,7 +1718,9 @@ export class DungeonView {
       for (const hl of chandeliersOf(map, Boolean(this._crypt))) rows2d.add(hl.cy);
     }
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
+    const lmOn = Boolean(map.landmarks?.length || map.scenery?.length || map.camp);
     const lmRow = (gg, y) => {
+      if (!lmOn) return;   // 名所も野営地も無いマップ：何もしない（2026-12-19）
       const ff = farFade(y);
       if (ff <= 0) return;
       gg.save();
@@ -2790,12 +2793,14 @@ export class DungeonView {
   }
 
   /** 遠近：その行のこぼれ（経験値の雫・ドレインスライム）の本体を、立つものとして描く（2026-12-02）。奥ほど小さい */
-  spillBodiesPersp(g, exp, row, camX, camY, time) {
+  spillBodiesPersp(gg, exp, row, camX, camY, time) {
     const list = exp.spills ?? [];
     if (!list.length) return;
     const T = this.B.tile.size;
+    let g = null;
     for (const [i, s] of list.entries()) {
       if (s.y !== row || !exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
+      g ??= glRaw2D(gg);   // 2026-12-19：雫は、線と塗りを何十回も重ねる。包み（glLazy2D）を外して、じかに描く（ためた面は、ここで貼られる）
       const ax = s.x * T + T / 2;
       const ay = s.y * T + T * 0.7;
       const lift = liftAt(exp.map, s.x, s.y, this.B.render.persp);   // 高い床・段・低い床の上のこぼれ
@@ -3113,7 +3118,8 @@ export class DungeonView {
     }
     this.unitsPersp(g, exp, list, camX, camY, time, y);
     const roofTh = (this.cellarK ?? 0) > 0.5 ? null : roofThemeOf(map);   // 屋上の飾り（2026-12-10。ui/voidStage3.js）：建物の箱のあと。地下にいるときは描かない（2026-12-18）
-    if (roofTh) drawVoidRow(g, { map, y, xa: xa - 3, xb: xb + 3, T, P: persp, cam, WH, time, gl: false, hero: this.heroPos, fade: this._farFade?.(y) ?? 1, theme: roofTh });
+    // 2026-12-19：屋上の飾りも GPU にためる（前は 2D で、飾りのある行ごとに、ためた壁を貼っていた。広場で 1 コマに 3〜4 回）
+    if (roofTh) drawVoidRow(g, { map, y, xa: xa - 3, xb: xb + 3, T, P: persp, cam, WH, time, gl: glSceneActive() && !glSceneDebug.eager, hero: this.heroPos, fade: this._farFade?.(y) ?? 1, theme: roofTh });
     if (!districtIndoor(terrain) && (this.cellarK ?? 0) < 0.5) drawSpansRow(g, map, terrain, y, T, persp, cam.x, cam.y, time, hp, WH);   // 細い通りの上の、提灯の綱（2026-12-08）
   }
 

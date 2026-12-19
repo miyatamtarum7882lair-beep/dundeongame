@@ -145,10 +145,15 @@ export function openWebRecap({ save, B, before, title = '冒険の終わり', su
   else finished = true;
   foot.textContent = rows.length ? '押すと、残りを一度に見せる' : '押すと閉じる（Enter・Space）';
 
+  // 2026-12-19：描き直すのは、動いているあいだだけ（カメラが飛んでいる・光の輪が広がっている・子を光らせた）。
+  //   前は、止まった全体図も毎コマ描き直していた（ウェブを全員ぶん描くので、1 回が重い）。糸を流れる光などは、ビューワーが自分で動かす（ui/webWorld.js の anim）
+  let again = 3;
   let raf = 0;
   function frame() {
     const now = performance.now();
     const t = (now - t0) / 1000;
+    const done0 = done;
+    if (fly || pulses.some((q) => now < q.t + 700)) again = 2;
     if (fly) {
       const k = Math.min(1, (now - fly.t0) / 1000 / fly.sec);
       const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -159,7 +164,8 @@ export function openWebRecap({ save, B, before, title = '冒険の終わり', su
     }
     while (!finished && done < steps.length && t >= steps[done].at) { for (const r of steps[done].rows) light(r, done); done += 1; }
     if (!finished && done >= steps.length && t >= endAt) finish();
-    viewer.render();
+    if (done !== done0 || fly) again = 2;
+    if (again > 0) { again -= 1; viewer.render(); }
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);

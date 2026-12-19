@@ -900,7 +900,8 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
     }
     // 群れの頭は、同じ階でまだ出ていない種族が出やすい。仲間は同じ種族か、関連のある敵が多い（こすり合わせ・連携が起きやすい）
     let packLeader = null;
-    let duo = floorThemePairs(theme, rnd);   // 特別な階：二人組（固有の組み合わせ技・先輩と後輩）
+    //   2026-12-19：試練の二人組は、その階に出せる組から選ぶ（前は、全部の組からひいて、出せない組なら、ふつうの子になっていた）
+    let duo = floorThemePairs(theme, rnd, (m) => (enemySpawnWeights[m] ?? D.defaultSpawnWeight ?? 1) > 0);   // 特別な階：二人組（固有の組み合わせ技・先輩と後輩）
     if (duo && !duo.members.every((m) => (enemySpawnWeights[m] ?? D.defaultSpawnWeight ?? 1) > 0)) duo = null;   // ほかのステージの子の二人組は出さない
     let mi = 0;
     for (const c of pack) {

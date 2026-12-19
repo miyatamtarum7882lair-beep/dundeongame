@@ -95,14 +95,29 @@ export function floorThemeLabel(theme) {
   return { name: def.name.replace('{attr}', a), desc: def.desc.replaceAll('{attr}', a), color: def.color };
 }
 
-/** その特別な階を作れるか（出てよい子・二人組がいるか・そのステージの階か）。子がそろっていない階は選ばない */
-function themeAvailable(id, attr, stageId = null) {
+/** 道場に出せる子（2026-12-19）。can：その階に出せる子か */
+function dojoIds(can = null) {
+  return ENEMIES.filter((e) => !e.npcOnly && !e.boss && (!can || can(e.id))).map((e) => e.id);
+}
+
+/** 試練に出せる、固有の二人組（2026-12-19）。can：そのステージに出る子か（ゲストも）。二人とも出る子の組だけ */
+function trialCombos(can = null) {
+  return can ? COMBOS.filter((c) => c.members.every(can)) : COMBOS;
+}
+
+/**
+ * その特別な階を作れるか（出てよい子・二人組がいるか・そのステージの階か）。子がそろっていない階は選ばない
+ *   2026-12-19：can（そのステージに出る子か）があれば、そのステージに出る子で数える。前は、ほかのステージにだけいる子でも「作れる」になり、
+ *   学園・東洋の町で、名前だけの特別な階になっていた（メイド屋敷にメイドがいない・試練に二人組がいない）
+ */
+function themeAvailable(id, attr, stageId = null, can = null) {
   const def = FLOOR_THEMES[id];
   if (def.stages && !def.stages.includes(stageId)) return false;
   if (def.notStages?.includes(stageId)) return false;
-  if (def.species && def.species(attr).length === 0) return false;
-  if (def.pairs === 'combo' && COMBOS.length === 0) return false;
-  if (def.pairs === 'dojo' && !ENEMIES.some((e) => !e.npcOnly)) return false;
+  if (def.species && !(can ? def.species(attr).some(can) : def.species(attr).length)) return false;
+  //   試練：そのステージに、組が 2 つ以上（1 つだけだと、同じ二人ばかりの階になる。学園は、いまはゲストの 1 組だけ）
+  if (def.pairs === 'combo' && trialCombos(can).length < (can ? 2 : 1)) return false;
+  if (def.pairs === 'dojo' && dojoIds(can).length < 2) return false;
   return true;
 }
 
@@ -113,19 +128,25 @@ export function floorThemeSpecies(theme) {
   return def.species(theme.attr);
 }
 
-/** 二人組の並べ方（固有の組み合わせ技の二人・先輩と後輩） */
-export function floorThemePairs(theme, rnd) {
+/** 二人組の並べ方（固有の組み合わせ技の二人・先輩と後輩）。can：その階に出せる子か（試練は、二人とも出せる組から選ぶ） */
+export function floorThemePairs(theme, rnd, can = null) {
   const def = FLOOR_THEMES[theme?.id];
   if (def?.pairs === 'combo') {
     if (!COMBOS.length) return null;
-    const c = COMBOS[Math.floor(rnd() * COMBOS.length)];
+    const r = rnd();   // 乱数は、組が無くても 1 回ひく（階の作りが変わらないように）
+    const list = trialCombos(can);
+    if (!list.length) return null;
+    const c = list[Math.floor(r * list.length)];
     return { members: c.members, comboId: c.id };
   }
   if (def?.pairs === 'dojo') {
-    const ids = ENEMIES.filter((e) => !e.npcOnly).map((e) => e.id);
-    if (!ids.length) return null;
-    const a = ids[Math.floor(rnd() * ids.length)];
-    let b = ids[Math.floor(rnd() * ids.length)];
+    // 2026-12-19：その階に出せる子から選ぶ（前は、全部の子からひいて、出せない子なら、ふつうの二人になっていた）
+    const ids = can ? dojoIds(can) : ENEMIES.filter((e) => !e.npcOnly).map((e) => e.id);
+    const ra = rnd();
+    const rb = rnd();
+    if (ids.length < 2) return null;
+    const a = ids[Math.floor(ra * ids.length)];
+    let b = ids[Math.floor(rb * ids.length)];
     if (b === a) b = ids[(ids.indexOf(a) + 1) % ids.length];
     return { members: [a, b], roles: ['senior', 'junior'] };
   }
@@ -134,9 +155,10 @@ export function floorThemePairs(theme, rnd) {
 
 /**
  * 階に入るとき、特別な階にするか。force（デバッグ）があればそれ
+ *   can（2026-12-19）：そのステージに出る子か。当てはまる子・二人組のいない特別な階は選ばない
  * @returns {{ id: string, attr?: string } | null}
  */
-export function pickFloorTheme(floor, B, rnd, force = null, stageId = null) {
+export function pickFloorTheme(floor, B, rnd, force = null, stageId = null, can = null) {
   const F = B.floorThemes;
   const pickAttr = () => Object.keys(ATTR_FLOOR)[Math.floor(rnd() * 5)];
   if (force && FLOOR_THEMES[force]) return { id: force, ...(FLOOR_THEMES[force].attr ? { attr: pickAttr() } : {}) };
@@ -144,7 +166,7 @@ export function pickFloorTheme(floor, B, rnd, force = null, stageId = null) {
   const chance = F.chanceByFloor[Math.min(F.chanceByFloor.length, Math.max(1, floor)) - 1] ?? 0;
   if (rnd() >= chance) return null;
   const attr = pickAttr();
-  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0 && themeAvailable(id, attr, stageId));
+  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0 && themeAvailable(id, attr, stageId, can));
   const total = ids.reduce((s, id) => s + (F.weights[id] ?? 1), 0);
   let r = rnd() * total;
   for (const id of ids) {

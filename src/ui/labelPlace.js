@@ -14,11 +14,35 @@ export const BASE_LABEL_AVOID = [
   { x: 1276, y: -1000, w: 1000, h: 3000 }
 ];
 
+/**
+ * 右上のミニマップと、その上の場所の名前の行の囲み（2026-12-19）。
+ *   夢の門が 7 つになって、いちばん右の門の名札が、ミニマップの下にもぐっていた
+ * @param {number} mapW マップの幅（マス）
+ * @param {number} mapH マップの高さ（マス）
+ * @param {number} scale ミニマップの 1 マスの大きさ
+ * @param {number} top ミニマップの上端
+ * @param {number} [W] 画面の幅（論理座標）
+ * @returns {{ x:number, y:number, w:number, h:number }[]} ミニマップ（下敷きごと）・場所の名前の行
+ */
+export function minimapAvoid(mapW, mapH, scale, top, W = 1280) {
+  const w = mapW * scale + 16 + 4;
+  return [
+    { x: W - w, y: top - 4, w, h: mapH * scale + 8 },
+    { x: W - 256, y: 0, w: 256, h: top - 4 }
+  ];
+}
+
 // ずらす候補：近い順（横は縦より目立たないので、半分の重さで数える）
 const DYS = [0, -16, 16, -32, 32, -48, 48, 64, -64, 80, 96];
 const DXS = [0, 20, -20, 40, -40, 60, -60, 80, -80, 120, -120];
 const OFFSETS = DYS.flatMap((dy) => DXS.map((dx) => ({ dx, dy })))
   .sort((a, b) => (Math.abs(a.dy) + Math.abs(a.dx) / 2) - (Math.abs(b.dy) + Math.abs(b.dx) / 2));
+
+// 上の候補のどこにも置けないときだけ使う、細かい候補（2026-12-19。8 ピクセルきざみ・横は広め）。
+//   右上のすきま（場所の名前の行の下・ミニマップの左・「拠点の用事」の上）のような、せまい所に置くため
+const FINE = [];
+for (let dy = -72; dy <= 72; dy += 8) for (let dx = -160; dx <= 160; dx += 20) FINE.push({ dx, dy });
+FINE.sort((a, b) => (Math.abs(a.dy) + Math.abs(a.dx) / 2) - (Math.abs(b.dy) + Math.abs(b.dx) / 2));
 
 const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -35,7 +59,8 @@ export function placeBoxes(items, avoid = []) {
   for (const i of order) {
     const it = items[i];
     const boxAt = ({ dx, dy }) => ({ x: it.x + dx - it.w / 2, y: it.y + dy - 9, w: it.w, h: it.h });
-    const o = OFFSETS.find((d) => !placed.some((r) => hit(boxAt(d), r))) ?? { dx: 0, dy: 0 };
+    const free = (d) => !placed.some((r) => hit(boxAt(d), r));
+    const o = OFFSETS.find(free) ?? FINE.find(free) ?? { dx: 0, dy: 0 };
     out[i] = o;
     placed.push(boxAt(o));
   }

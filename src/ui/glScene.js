@@ -49,12 +49,14 @@ const MAX_VERTS = 6 * 8192;
 const S = {
   gl: null, cv: null, prog: null, tex: null, vbo: null, loc: null, failed: false, lost: false,
   data: new Float32Array(MAX_VERTS * FLOATS), n: 0,   // ためている点
+  serial: 1,        // 貼るたびに 1 つ進む番号（絵の場所の 5 つめに書く：その絵を使う面が、まだ残っているか）
   batches: [],      // { mode, start, count }
   rects: new Map(), // 絵 → アトラスの場所
   shelf: { x: 1, y: 1, h: 0 },
   dyn: { x: 1, y: AH - DYN + 1, h: 0 },
   white: null,
-  active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0
+  active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0,
+  m0: null, alpha0: 1, op0: 'source-over'   // 描きはじめたときの 2D の変形・濃さ・重ね方（あとから貼るときに、これに戻して貼る）
 };
 
 function init() {
@@ -137,6 +139,9 @@ function rectOf(img) {
   let r = S.rects.get(img);
   if (r && dirty.has(img)) {
     dirty.delete(img);
+    // 2026-12-19：この絵を使う面が、まだ貼られずに残っているなら、先に貼る（同じ場所へ送り直すと、残っている面まで、新しい絵に変わってしまう）。
+    //   前は、2D に触れるたびに貼っていたので、残っていることが、ほとんど無かった
+    if (S.active && S.n && r[4] === S.serial) { glSceneDebug.stale += 1; flushNow(); }
     const { gl } = S;
     gl.bindTexture(gl.TEXTURE_2D, S.tex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, r[0], r[1], gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -149,7 +154,7 @@ function rectOf(img) {
   if (sh.x + w + 1 > AW) { sh.x = 1; sh.y += sh.h + 2; sh.h = 0; }
   if (sh.y + h + 1 > AH - DYN) {
     // いっぱい：ためたものを描いてから、アトラスを空にする
-    if (S.active && S.n) flush(S.g);
+    if (S.active && S.n) flushNow();
     resetAtlas();
     return rectOf(img);
   }
@@ -185,7 +190,7 @@ export function glSnap(img) {
   const d = S.dyn;
   if (d.x + w + 1 > AW) { d.x = 1; d.y += d.h + 2; d.h = 0; }
   if (d.y + h + 1 > AH) {
-    if (S.n) flush(S.g);   // ためた面が、写した絵を使い終わってから、また頭から
+    if (S.n) flushNow();   // ためた面が、写した絵を使い終わってから、また頭から
     S.dyn = { x: 1, y: AH - DYN + 1, h: 0 };
     return glSnap(img);
   }
@@ -220,7 +225,7 @@ export function glSceneBegin(g, lw, lh) {
   gl.scissor(0, 0, W, H);
   gl.useProgram(S.prog);
   gl.uniform2f(S.loc.uView, lw, lh);
-  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 } });
+  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 }, m0: m, alpha0: g.globalAlpha, op0: g.globalCompositeOperation });
   return true;
 }
 
@@ -232,7 +237,8 @@ export function glQuad(img, p0, p1, p2, p3, u0, v0, u1, v1, cols, mode = 'normal
   if (!S.active) return false;
   const r = img ? img.glRect ?? rectOf(img) : S.white;
   if (!r) return false;
-  if (S.n + 6 > MAX_VERTS) flush(S.g);
+  if (S.n + 6 > MAX_VERTS) flushNow();
+  r[4] = S.serial;   // この絵を使う面が、いまの回に残っている（rectOf の送り直し）
   const m = MODES[mode] ?? 0;
   const last = S.batches[S.batches.length - 1];
   if (!last || last.mode !== m) S.batches.push({ mode: m, start: S.n, count: 0 });
@@ -267,7 +273,14 @@ function flush(g) {
   S.n = 0;
   S.batches = [];
   S.flushes += 1;
+  S.serial += 1;
   g.drawImage(S.cv, 0, S.cv.height - S.H, S.W, S.H, 0, 0, S.lw, S.lh);
+}
+
+/** ためた面を、いま貼る（絵の置き場所を空ける・送り直す前）。2D の変形や濃さが、どうなっていても、描きはじめのものに戻して貼る */
+function flushNow() {
+  if (glSceneDebug.eager) flush(S.g);
+  else flushClean(S.g);
 }
 
 /** 1 フレームの終わり：残りを貼って、ためるのをやめる。貼った回数を返す */
@@ -279,17 +292,55 @@ export function glSceneEnd(g) {
 }
 
 /**
- * 2D の画面を包む（2026-12-04）：包んだ g に触れたとき（描く・色を決める など）、ためた面があれば、先に貼る。
- *   2D で描く置き物・演出が多い所（屋敷の部屋）で、どこで貼るかを、いちいち書かずに済む。描く順番は、そのまま守られる
+ * 2D の画面を包む（2026-12-04）：包んだ g で「描く」とき、ためた面があれば、先に貼る。
+ *   2D で描く置き物・演出が多い所（屋敷の部屋）で、どこで貼るかを、いちいち書かずに済む。描く順番は、そのまま守られる。
+ *   2026-12-19：貼るのは、ほんとうに描くとき（DRAWS）だけ。前は、触れただけ（save・restore・色や濃さを決める）でも貼っていて、
+ *     何も描かない行（名所の無いマップの lmRow の save / restore）や、GPU にためた置き物のあとの restore のたびに、
+ *     画面いっぱいの貼りつけが 1 回ずつ増えていた（学園の教室棟で、1 コマに 8〜13 回 → 2〜5 回）。
+ *     あとから貼るので、変形・濃さ・重ね方は、描きはじめたとき（glSceneBegin）のものに戻して貼る（flushClean）
  */
+const DRAWS = new Set(['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'putImageData', 'getImageData', 'clip', 'canvas', 'drawFocusIfNeeded', 'reset']);
+export const glSceneDebug = {
+  stale: 0,      // 確かめ用：絵を送り直す前に、残っていた面を貼った回数
+  eager: false,   // 確かめ用：true で、前のように、触れただけで貼る
+  pending: (g) => (S.active && S.n && (!g || g === S.g) ? S.n : 0)   // 確かめ用：ためたままの点の数（包んでいない g で描くと、順番が入れかわる）
+};
+
+function flushClean(g) {
+  g.save();
+  g.setTransform(S.m0);
+  g.globalAlpha = S.alpha0;
+  g.globalCompositeOperation = S.op0;
+  g.shadowColor = 'rgba(0, 0, 0, 0)';
+  flush(g);
+  g.restore();
+}
+
 const lazyOf = new WeakMap();
+const rawOf = new WeakMap();   // 包み → もとの画面
+
+/**
+ * 包みを外す（2026-12-19）：ためた面があれば、いま貼ってから、もとの 2D の画面を返す。
+ *   線や塗りを何十回も重ねる絵（こぼれた雫・拠点の置き物）は、包み越しだと、1 回ごとに包みの手間がかかる（拠点で 1 コマ 0.8ms ほど）。
+ *   そういう絵を描きはじめる所で呼び、返ってきた画面へ、じかに描く。描く順番は、包み越しと同じ。
+ *   ただし、返ってきた画面で描いているあいだに、GPU へためる絵（glQuad）を混ぜないこと（混ぜると、その面が、あとから上に貼られる）
+ */
+export function glRaw2D(g) {
+  const t = rawOf.get(g) ?? g;
+  if (S.active && S.n && t === S.g) flushClean(t);
+  return t;
+}
+
 export function glLazy2D(g) {
   let p = lazyOf.get(g);
   if (p) return p;
   const bound = new Map();
   p = new Proxy(g, {
     get(t, k) {
-      if (S.active && S.n) flush(t);
+      if (S.active && S.n) {
+        if (glSceneDebug.eager) flush(t);
+        else if (DRAWS.has(k)) flushClean(t);
+      }
       const v = t[k];
       if (typeof v !== 'function') return v;
       let b = bound.get(k);
@@ -297,11 +348,12 @@ export function glLazy2D(g) {
       return b;
     },
     set(t, k, v) {
-      if (S.active && S.n) flush(t);
+      if (glSceneDebug.eager && S.active && S.n) flush(t);
       t[k] = v;
       return true;
     }
   });
   lazyOf.set(g, p);
+  rawOf.set(p, g);
   return p;
 }

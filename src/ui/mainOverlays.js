@@ -7,7 +7,8 @@ import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { hasCharmSetup } from './girlCodexView.js';
 import { STAGES_BY_ID, stageUnlocked, stageLabel } from '../data/stages.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../dungeon/baseMap.js';
-import { placeLabels } from './labelPlace.js';
+import { placeLabels, BASE_LABEL_AVOID, minimapAvoid } from './labelPlace.js';
+import { MINIMAP_TOP } from './minimap.js';
 /**
  * @param {object} o
  * @param {() => boolean} o.isTitle タイトル画面を出している
@@ -122,7 +123,8 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
       labels.push({ name, color, isFacing, hint, notice: u.baseNotice ?? null, x: pt.x, y: pt.y, door: u.prop?.kind === 'door' });
     }
-    placeLabels(g, labels, B.ui.fontFamily);
+    // 2026-12-19：右上のミニマップも避ける（いちばん右の門の名札が、下にもぐっていた）
+    placeLabels(g, labels, B.ui.fontFamily, [...BASE_LABEL_AVOID, ...minimapAvoid(exploration.map.w, exploration.map.h, B.explore.minimapScale, MINIMAP_TOP, B.render.logicalWidth)]);
     for (const L of labels) {
       g.font = `bold ${L.isFacing ? 15 : 13}px ${B.ui.fontFamily}`;
       g.lineWidth = 4;

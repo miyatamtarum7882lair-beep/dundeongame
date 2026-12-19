@@ -12,6 +12,7 @@
 //   2026-12-11 拠点の改修：置き物（map.camp.fixtures）・祠・持ち場・道しるべ・燭台・天蓋・ハートのアーチは ui/baseFixtures3d.js（テントと同じ立体）
 //     テントの入口の前に、敷き布
 import { drawFixture, drawExtraStructure } from './baseFixtures3d.js';
+import { glRaw2D } from './glScene.js';
 import { glowAt } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
 
 const TAU = Math.PI * 2;
@@ -440,23 +441,24 @@ function drawHaze(g, G, map, T, time) {
  * その行に描く、野営地の飾りと魔法陣。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面
  *   飾りは、足もとのいちばん手前の行で描く（その行のキャラより先）。主人公が後ろ（奥の 1〜3 行）にいると、うすく
  */
-export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
+export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
   const C = map.camp;
   if (!C) return;
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   G.camX = camX;
   G.camX0 = P.tx + camX;   // カメラのワールドの x（ui/camp3dKit.js の box）
-  for (const c of C.circles ?? []) if (row === c.y) drawWarpCircle(g, G, c.x * T + T / 2, c.y * T + T / 2, T, time);
+  for (const c of C.circles ?? []) if (row === c.y) drawWarpCircle(gg, G, c.x * T + T / 2, c.y * T + T / 2, T, time);
   const inv = C.invasion ?? 0;
   const lw = (P.SX ?? 640) * 2;
-  if (inv >= 3 && C.fire && row === C.fire.y) drawGarlands(g, G, C, T, time, inv);
-  if (inv >= 4 && row === map.h - 1) drawHaze(g, G, map, T, time);
+  if (inv >= 3 && C.fire && row === C.fire.y) drawGarlands(gg, G, C, T, time, inv);
+  if (inv >= 4 && row === map.h - 1) drawHaze(gg, G, map, T, time);
   const offscreen = (x, w) => { const a = G(x * T, row * T, 0), b = G((x + w) * T, row * T, 0); return Math.max(a.x, b.x) < -160 || Math.min(a.x, b.x) > lw + 160; };   // 画面の外（左右）は描かない
   for (const s of C.structures ?? []) {
     const front = s.y + (s.h ?? 1) - 1;
     if (row !== front || offscreen(s.x, s.w ?? 1)) continue;
     const hidden = heroPos && heroPos.x >= s.x - 1 && heroPos.x <= s.x + (s.w ?? 1) && heroPos.y < front - 0.3 && heroPos.y >= s.y - (s.kind === 'tent' || s.kind === 'wagon' || s.kind === 'shrine' || s.kind === 'canopy' ? 3 : 2);   // 主人公が奥にいる（となりの行は透かさない）
     const dim = !map.visible?.[s.y * map.w + s.x];
+    const g = glRaw2D(gg);   // 2026-12-19：置き物は、線と塗りを何十回も重ねる。包み（ui/glScene.js の glLazy2D）を外して、じかに描く（ためた面は、ここで貼られる）
     g.save();
     if (hidden) g.globalAlpha = 0.38;
     switch (s.kind) {
@@ -478,6 +480,7 @@ export function drawCampRow(g, P, map, row, camX, camY, T, time, heroPos) {
     if (f.y !== row || offscreen(f.x, 1)) continue;
     const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'trainPillar' || f.kind === 'board' || f.kind === 'weaponRack';
     const hidden = heroPos && Math.abs(heroPos.x - f.x) <= 1 && heroPos.y < f.y - 0.3 && heroPos.y >= f.y - (tall ? 2 : 1);
+    const g = glRaw2D(gg);
     g.save();
     if (hidden) g.globalAlpha = 0.4;
     drawFixture(g, G, f, T, time);

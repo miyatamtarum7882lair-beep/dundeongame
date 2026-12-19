@@ -5,8 +5,10 @@
 //   ・はじめて入ると、HP と我慢がいっぱいまで戻る（部屋ごとに 1 回）
 //   ・まん中に、レベルもどし薬（この冒険で吸われたレベルを、ぜんぶ戻す。部屋ごとに 1 本）
 //   場所：開けた 5×5 の床があればそこ。無ければ、床のとなりの岩を掘って作る。数値は balance.safeRoom（仮）
+//   どちらも無いとき（2026-12-19。サキュバス学園の教室棟：机が 1 つおきに並び、掘れる岩も無い）：机などの、どけられる置き物を片づけて作る
 import { TILE } from './generate.js';
 import { chebyshev } from './gridMath.js';
+import { ACADEMY_TERRAINS, academyMovable } from './academyTerrains.js';
 
 export const SAFE_SIZE = 5;
 
@@ -17,10 +19,11 @@ export function safeRoomFloor(floor, B, { arena = false, boss = false } = {}) {
 }
 
 /**
- * 地図に、セーフティルームの場所を決める（gen を書きかえることがある：掘ったとき）
- *   戻り値：{ x, y, w, h, carved } または null
+ * 地図に、セーフティルームの場所を決める（gen を書きかえることがある：掘ったとき・置き物を片づけたとき）
+ *   movable：どけられる置き物（DECO の Set）。開けた床も、掘れる岩も無いときだけ使う
+ *   戻り値：{ x, y, w, h, carved, tidied? } または null
  */
-export function placeSafeRoom(gen, rnd = Math.random) {
+export function placeSafeRoom(gen, rnd = Math.random, movable = null) {
   const S = SAFE_SIZE;
   const { w, h, tiles } = gen;
   const at = (x, y) => tiles[y * w + x];
@@ -60,7 +63,7 @@ export function placeSafeRoom(gen, rnd = Math.random) {
     }
     if (door) dig.push({ x, y, door });
   }
-  if (!dig.length) return null;
+  if (!dig.length) return movable ? tidySafeRoom(gen, rnd, movable, { S, at, hallAt, near }) : null;
   const p = dig[Math.floor(rnd() * dig.length)];
   const hd = heightAt(p.door.x, p.door.y);
   for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) {
@@ -73,6 +76,46 @@ export function placeSafeRoom(gen, rnd = Math.random) {
   return { x: p.x, y: p.y, w: S, h: S, carved: true };
 }
 
+/**
+ * 3) 置き物を片づける（2026-12-19）：5×5 が、床と、どけられる置き物だけの所。置き物のいちばん少ない所から選び、置き物を床にもどす
+ *   （床の飾りは、その 5×5 の中で、いちばん多いもの）
+ */
+function tidySafeRoom(gen, rnd, movable, { S, at, hallAt, near }) {
+  const { w, h, tiles, deco } = gen;
+  if (!deco) return null;
+  const spots = [];
+  for (let y = 1; y < h - S; y++) for (let x = 1; x < w - S; x++) {
+    if (near(x, y, gen.start, 4) || near(x, y, gen.stairs, 3)) continue;
+    let n = 0;
+    let ok = true;
+    for (let dy = 0; dy < S && ok; dy++) for (let dx = 0; dx < S && ok; dx++) {
+      const t = at(x + dx, y + dy);
+      if (hallAt(x + dx, y + dy)) ok = false;
+      else if (t === TILE.FLOOR) continue;
+      else if (t === TILE.WALL && movable.has(deco[(y + dy) * w + x + dx])) n += 1;
+      else ok = false;
+    }
+    if (ok) spots.push({ x, y, n });
+  }
+  if (!spots.length) return null;
+  const least = Math.min(...spots.map((p) => p.n));
+  const best = spots.filter((p) => p.n === least);
+  const p = best[Math.floor(rnd() * best.length)];
+  const cnt = new Map();
+  for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) {
+    const i = (p.y + dy) * w + (p.x + dx);
+    if (tiles[i] === TILE.FLOOR) cnt.set(deco[i], (cnt.get(deco[i]) ?? 0) + 1);
+  }
+  const floorDeco = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) {
+    const i = (p.y + dy) * w + (p.x + dx);
+    if (tiles[i] !== TILE.WALL) continue;
+    tiles[i] = TILE.FLOOR;
+    deco[i] = floorDeco;
+  }
+  return { x: p.x, y: p.y, w: S, h: S, carved: false, tidied: true };
+}
+
 export const inRoom = (r, x, y) => Boolean(r) && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 /** Exploration のメソッド群 */
@@ -81,7 +124,7 @@ export const safeRoomMethods = {
   setupSafeRoom(gen, floor, { arena = false } = {}) {
     this.safeRoom = null;
     if (!safeRoomFloor(floor, this.B, { arena, boss: Boolean(gen.boss) })) return null;
-    const r = placeSafeRoom(gen);
+    const r = placeSafeRoom(gen, Math.random, ACADEMY_TERRAINS.has(gen.terrain) ? academyMovable() : null);   // 学園：机を片づけて作ることがある
     if (!r) return null;
     r.cx = r.x + Math.floor(r.w / 2);
     r.cy = r.y + Math.floor(r.h / 2);

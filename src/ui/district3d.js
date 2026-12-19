@@ -8,10 +8,10 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
 import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
-import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
+import { glQuad, glSceneActive, glInvalidate, glSceneDebug } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
-import { ACADEMY_FURN, drawAcademyPropPersp, drawAcademyCap, academyStill, isAcademy } from './academy3d.js';
+import { ACADEMY_FURN, ACADEMY_BORROW, drawAcademyPropPersp, drawAcademyCap, academyStill, isAcademy } from './academy3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const canMake = () => typeof document !== 'undefined';
@@ -54,21 +54,28 @@ export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
   if (!e) {
     const c = document.createElement('canvas');
     c.width = T; c.height = T;
-    paint(c, ART_PROBE[0]);
     if (eastStill(map.terrain, deco) || academyStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
+      paint(c, ART_PROBE[0]);
       e = { c, anim: false, q: -1 };
       if (m.size >= ART_MAX) m.delete(m.keys().next().value);
       m.set(key, e);
       return c;
     }
-    const base = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, T, T).data;
+    // 2026-12-19：描き比べは、GPU を使わない板（probe）どうしで。前は、1 枚目だけ、覚える板 c（GPU で描く）の画素を読んでいた：
+    //   ・GPU の板から画素を読むと、GPU が描き終わるのを待つ（1 マス 4ms ほど。新しいマスが見えるたびに、歩くのが止まった）
+    //   ・GPU と、GPU を使わない板では、ふちの画素が少し違う。なので、動かない絵も、ほぼぜんぶ「動く絵」になって、
+    //     見えている建物のマスを 1 秒に 15 回 描き直しては GPU へ送っていた（繁華街の広場で、1 コマに 90 回ほど。繁華街だけ、とびぬけて重かった）
     if (!artCache.probe || artCache.probe.width !== T) { artCache.probe = document.createElement('canvas'); artCache.probe.width = T; artCache.probe.height = T; artCache.probe.getContext('2d', { willReadFrequently: true }); }
+    const pg = artCache.probe.getContext('2d', { willReadFrequently: true });
+    paint(artCache.probe, ART_PROBE[0]);
+    const base = pg.getImageData(0, 0, T, T).data;
     let anim = false;
     for (let k = 1; k < ART_PROBE.length && !anim; k++) {
       paint(artCache.probe, ART_PROBE[k]);
-      const d = artCache.probe.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, T, T).data;
+      const d = pg.getImageData(0, 0, T, T).data;
       for (let i = 0; i < d.length; i++) if (d[i] !== base[i]) { anim = true; break; }
     }
+    paint(c, ART_PROBE[0]);
     e = { c, anim, q: -1 };
     if (m.size >= ART_MAX) m.delete(m.keys().next().value);
   } else m.delete(key);
@@ -206,6 +213,75 @@ export function hexRgb(c) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/** 屋台の日よけの、波形のたれ（8 つの山を 1 枚の絵に。GPU の面で貼るとき） */
+function awningFringe(T) {
+  const key = `fringe:${T}`;
+  let c = awnCache.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = T * 2;
+  c.height = 18;
+  const g = c.getContext('2d');
+  const w = c.width / 8;
+  for (let k = 0; k < 8; k++) {
+    g.fillStyle = Math.floor(k / 2) % 2 ? '#ffffff' : '#ff6fb5';
+    g.beginPath();
+    g.moveTo(k * w, 0);
+    g.lineTo(k * w + w, 0);
+    g.quadraticCurveTo(k * w + w / 2, c.height * 2, k * w, 0);
+    g.fill();
+  }
+  awnCache.set(key, c);
+  return c;
+}
+
+/**
+ * 屋台の日よけと柱（箱のあとに描く）
+ *   gl：GPU にためる（2026-12-19。箱を GPU にためたあと、日よけだけ 2D で描くと、屋台 1 つごとに、ためた壁を貼ることになる）。alpha：濃さ・tint：掛ける色（見えていない屋台は暗く）
+ */
+function drawStallAwning(g, P, x0, y0, T, H, { gl = false, alpha = 1, tint = null } = {}) {
+  // 屋台：しま模様の日よけ。奥の高い所から、手前へ斜めに張り出す（布の面）。手前のふちは、波形のたれ
+  const p0 = P.ground(x0 - 2, y0 + T * 0.2, H + T * 0.55);
+  const p1 = P.ground(x0 + T + 2, y0 + T * 0.2, H + T * 0.55);
+  const p2 = P.ground(x0 - 2, y0 + T * 1.12, H + T * 0.12);
+  const f0 = p2;
+  const f1 = P.ground(x0 + T + 2, y0 + T * 1.12, H + T * 0.12);
+  const drop = 9 * f0.s;
+  if (gl) {
+    const dimC = tint ?? [1, 1, 1];
+    const col = [dimC[0], dimC[1], dimC[2], alpha];
+    glQuad(awning(T), p0, p1, f1, p2, 0, 0, T, T, col);
+    const fr = awningFringe(T);
+    glQuad(fr, { x: f0.x, y: f0.y }, { x: f1.x, y: f0.y }, { x: f1.x, y: f0.y + drop }, { x: f0.x, y: f0.y + drop }, 0, 0, fr.width, fr.height, col);
+    const pc = mulC(hexRgb('#5a3a2a'), dimC);
+    for (const px of [x0 + 3, x0 + T - 5]) {
+      const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
+      const b = P.ground(px, y0 + T * 1.08, 0);
+      const w = 3 * t.s;
+      glQuad(null, { x: t.x, y: t.y }, { x: t.x + w, y: t.y }, { x: t.x + w, y: b.y }, { x: t.x, y: b.y }, 0, 0, 0, 0, [pc[0], pc[1], pc[2], alpha]);
+    }
+    return;
+  }
+  P.quad(g, awning(T), 0, 0, T, T, p0, p1, p2);
+  for (let k = 0; k < 8; k++) {
+    const ax = f0.x + ((f1.x - f0.x) * k) / 8;
+    const w = (f1.x - f0.x) / 8;
+    g.fillStyle = Math.floor(k / 2) % 2 ? '#ffffff' : '#ff6fb5';
+    g.beginPath();
+    g.moveTo(ax, f0.y);
+    g.lineTo(ax + w, f0.y);
+    g.quadraticCurveTo(ax + w / 2, f0.y + drop * 2, ax, f0.y);
+    g.fill();
+  }
+  // 柱（手前の 2 本）
+  g.fillStyle = '#5a3a2a';
+  for (const px of [x0 + 3, x0 + T - 5]) {
+    const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
+    const b = P.ground(px, y0 + T * 1.08, 0);
+    g.fillRect(t.x, t.y, 3 * t.s, b.y - t.y);
+  }
+}
+
 /**
  * drawBox を GPU で（2026-12-04。ui/glScene.js）。glScene がためているときだけ。描けたら true
  *   alpha：透明度、dim：影の濃さ（0 で無し。見えていない壁）。影・光は、面の色に影の色を掛けて表す
@@ -304,11 +380,11 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
-  const F = FURN[deco];
+  const aca = isAcademy(terrain);
+  const F = (aca && ACADEMY_BORROW[deco]) || FURN[deco];   // 学園：借りている置き物（長椅子）は、学園の色で
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
   if (F?.prop) { if (!drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim)) drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
   // サキュバス学園の置き物（2026-12-19）：上面は、箱に貼る専用の絵（drawAcademyCap。床に描く絵は、下の床と影）。inset：箱を内へ縮める・open：横の面を描かない
-  const aca = isAcademy(terrain);
   const capFn = aca && ACADEMY_FURN[deco] ? (gs) => drawAcademyCap(gs, T, x, y, deco, terrain) : (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time);
   if (F && (isEast(terrain) || aca) && !F.prop && glSceneActive()) {
     // 東洋の町の置き物（竹の垣・薬草の棚・岩・座卓）：GPU にためる（2026-12-15。2D の遠近の貼りつけは、垣が多い露天風呂で重かった）
@@ -319,7 +395,27 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const box = F.art
       ? { cap, face, sideColor: F.side ?? '#3e3024', showW: !F.open && !sameAt(-1, 0), showE: !F.open && !sameAt(1, 0), showS: !sameAt(0, 1), inset: F.inset ?? 0 }
       : { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: 2 };
-    if (drawBoxGL(P, x0, y0, T, H, box, { alpha, dim: dim ? 0.5 : 0 })) { g.restore(); return; }
+    // 濃さは 2 乗（2026-12-19）：前は、ためた箱を、この下の restore のときに「いまの濃さ」でもう 1 回掛けて貼っていた（透けた置き物は 0.28 → 0.08）。
+    //   貼るのを、ほんとうに描くときだけにしたので（ui/glScene.js の glLazy2D）、見た目が変わらないように、ここで掛けておく
+    if (drawBoxGL(P, x0, y0, T, H, box, { alpha: glSceneDebug.eager ? alpha : alpha * alpha, dim: dim ? 0.5 : 0 })) { g.restore(); return; }
+  }
+  if (F && !F.art && !F.prop && !isEast(terrain) && !aca && glSceneActive() && !glSceneDebug.eager) {
+    // 繁華街の家具（卓・長椅子・カウンター・樽・小屋の壁・がらくた・屋台の台）も、GPU にためる（2026-12-19）。
+    //   前は 2D で描いていたので、家具のある行ごとに、ためた壁を貼っていた（広場を歩くと 1 コマに 4 回。貧民街は、小屋の壁が 1 マップに 500 マスある）。
+    //   箱の作りは、下の 2D の道と同じ。見えていない家具（dim）は、箱の面の色を半分に暗くする（2D は、箱のあたりに黒い四角を重ねていたので、上面の端が明るいまま残っていた）。
+    //   屋台の日よけ・たれ・柱も、GPU の面で（drawStallAwning の gl）
+    const H = T * F.h;
+    const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
+    const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+    const box = deco === DECO.SHACK_WALL
+      ? { cap, face: tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face'), sideColor: '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) }
+      : { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 };
+    const tint = dim ? [0.5, 0.5, 0.5] : null;   // 建物の壁と同じ暗さ（前の 2D は、黒の 0.5 を重ねていた）
+    if (cap && (box.face !== null) && drawBoxGL(P, x0, y0, T, H, box, { alpha, tint })) {
+      if (deco === DECO.STALL) drawStallAwning(g, P, x0, y0, T, H, { gl: true, alpha, tint });
+      g.restore();
+      return;
+    }
   }
   if (F?.art) {
     // 竹の垣・薬草の棚：手前の面も絵で
@@ -344,33 +440,7 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     } else {
       const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
       drawBox(g, P, x0, y0, T, H, { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 });
-      if (deco === DECO.STALL) {
-        // 屋台：しま模様の日よけ。奥の高い所から、手前へ斜めに張り出す（布の面）。手前のふちは、波形のたれ
-        const p0 = P.ground(x0 - 2, y0 + T * 0.2, H + T * 0.55);
-        const p1 = P.ground(x0 + T + 2, y0 + T * 0.2, H + T * 0.55);
-        const p2 = P.ground(x0 - 2, y0 + T * 1.12, H + T * 0.12);
-        P.quad(g, awning(T), 0, 0, T, T, p0, p1, p2);
-        const f0 = p2;
-        const f1 = P.ground(x0 + T + 2, y0 + T * 1.12, H + T * 0.12);
-        const drop = 9 * f0.s;
-        for (let k = 0; k < 8; k++) {
-          const ax = f0.x + ((f1.x - f0.x) * k) / 8;
-          const w = (f1.x - f0.x) / 8;
-          g.fillStyle = Math.floor(k / 2) % 2 ? '#ffffff' : '#ff6fb5';
-          g.beginPath();
-          g.moveTo(ax, f0.y);
-          g.lineTo(ax + w, f0.y);
-          g.quadraticCurveTo(ax + w / 2, f0.y + drop * 2, ax, f0.y);
-          g.fill();
-        }
-        // 柱（手前の 2 本）
-        g.fillStyle = '#5a3a2a';
-        for (const px of [x0 + 3, x0 + T - 5]) {
-          const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
-          const b = P.ground(px, y0 + T * 1.08, 0);
-          g.fillRect(t.x, t.y, 3 * t.s, b.y - t.y);
-        }
-      }
+      if (deco === DECO.STALL) drawStallAwning(g, P, x0, y0, T, H);
     }
     if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
     g.restore();

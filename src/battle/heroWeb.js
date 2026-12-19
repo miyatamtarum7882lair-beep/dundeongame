@@ -16,8 +16,14 @@ export const HERO_SEED = HERO_LAYOUT_SEED;
 // レアスキルのノード ID は r:<レアスキルの ID>（data/rareSkills.js）。開く値段は balance.rareSkills.cost
 const rareIdOf = (id) => (id.startsWith('r:') ? id.slice(2) : null);
 
-/** ノードの中身（レイアウトの ID → data/heroWeb.js） */
+/** ノードの中身（レイアウトの ID → data/heroWeb.js）。ID ごとに覚える（2026-12-19：開けるノードを数えるときに、何万回も呼ばれる） */
+const defMemo = new Map();
 export function heroNodeDef(id) {
+  let d = defMemo.get(id);
+  if (d === undefined) { d = heroNodeDefOf(id); defMemo.set(id, d); }
+  return d;
+}
+function heroNodeDefOf(id) {
   if (id === 'c') return HERO_WEB.center;
   if (id.startsWith('r:')) return RARE_SKILLS[id.slice(2)] ?? null;
   if (id.startsWith('b:')) return HERO_WEB.bridges[id.slice(2)] ?? null;
@@ -51,7 +57,8 @@ const LW = () => B.heroWebLaps;
 const LAP_SCALE = new Set(['maxMp', 'maxHp', 'expBonus', 'attackUp', 'heartWard', 'goldSense', 'rpBonus', 'merchantDiscount', 'merchantLuck', 'pickupLuck', 'chestLuck', 'restoreUp',
   'eliteHunt', 'regenUp', 'vialUp', 'dreamDepth',   // 深層（2026-12-07）
   'finPower', 'finCharge']);   // 必殺（2026-12-16）
-const lapNodeIds = () => layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:'));
+let lapIdsMemo = null;   // 2026-12-19：1 回だけ作る（レイアウトは決まっている。前は、周を調べるたびに作り直していた）
+const lapNodeIds = () => (lapIdsMemo ??= layoutFor(HERO_SEED).nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:')));
 const zoneOf = (id) => (id.startsWith('b:') ? id.slice(2) : /^(charm|cruel|tease)/.exec(id)?.[1] ?? null);
 
 /** 回り終えた周の数（0〜max）。ぜんぶ開いていれば、ここで進める */
@@ -288,7 +295,8 @@ export function heroWebView(p, { start = null } = {}) {
  * @returns {{ ids: string[], cost: number }}
  */
 export function autoBuyHeroWeb(p, { reserve = 0, dryRun = false, center = true } = {}) {
-  const work = dryRun ? JSON.parse(JSON.stringify(p)) : p;
+  // 確認だけのとき：書きかえる所（雪辱ポイント・強化の段・周の記録・レアスキル）だけ写す（2026-12-19。前は、セーブをまるごと写していた）
+  const work = dryRun ? { ...p, baseUpgrades: { ...(p.baseUpgrades ?? {}) }, heroWebLap: { ...(p.heroWebLap ?? {}) }, rareSkills: { ...(p.rareSkills ?? {}) } } : p;
   const ids = layoutFor(HERO_SEED).nodes.map((n) => n.id);
   const rank = (id) => (id === 'c' ? 2 : id.startsWith('r:') ? 1 : 0);
   const out = [];

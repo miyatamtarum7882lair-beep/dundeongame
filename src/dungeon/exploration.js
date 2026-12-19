@@ -134,7 +134,9 @@ export class Exploration extends Emitter {
     const arena = this.arena;
     this.floorWasArena = Boolean(arena);   // 次に階を移るとき、見逃しを数えない
     // 特別な階（data/floorThemes.js）：ときどき。デバッグで決め打ちもできる
-    let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null, run.stageId ?? null);
+    //   2026-12-19：そのステージに出る子（ゲストも）で、当てはまる子・二人組がいる階だけ（学園で、メイドのいないメイド屋敷・二人組のいない試練になっていた）
+    const themeW = arena ? {} : spawnWeightsFor(save.persistent, B, run.stageId);
+    let theme = arena ? null : pickFloorTheme(floor, B, Math.random, save.persistent.debugSettings?.floorTheme ?? null, run.stageId ?? null, (id) => (themeW[id] ?? 0) > 0);
     // 草原・繁華街では、地形を変える特別な階（大広間・回廊）にはならない
     if (theme && FLOOR_THEMES[theme.id]?.layout && stageDungeon(B, run.stageId).layout) theme = null;
     // ステージ 2 の最後の階（姫の庭園）は、決まった形のボスの階：特別な階にはしない（お茶会の席の子などが出てしまう）
@@ -252,6 +254,16 @@ export class Exploration extends Emitter {
     if (!arena && !gen.boss) this.placeKissStatues(gen);
     this.fakeSos = null;   // 偽の SOS（2026-12-03。combatLossEvents.js）
     this.partAltars = arena || gen.boss ? [] : this.placePartAltars(gen);   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：運ばれる先
+    // 2026-12-19：置き物（部位の祭壇・捧げの泉・口づけの像・行商ちゃん）の下に、床の罠を残さない（罠が先に置かれるので、ときどき重なっていた）
+    //   置き物を置かない部屋（noFixture。サキュバス学園の、会長の部屋）にも、罠を置かない
+    if (this.floorTraps.length) {
+      const fix = new Set(this.partAltars.map((a) => a.y * this.map.w + a.x));
+      if (this.fountain) fix.add(this.fountain.y * this.map.w + this.fountain.x);
+      for (const u of this.units) if (u.kind === 'prop' || u.kind === 'npc') fix.add(u.ty * this.map.w + u.tx);
+      const bare = (gen.rooms ?? []).filter((r) => r.noFixture);
+      const inBare = (t) => bare.some((r) => t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h);
+      if (fix.size || bare.length) this.floorTraps = this.floorTraps.filter((t) => !fix.has(t.y * this.map.w + t.x) && !inBare(t));
+    }
     if (!arena) this.placeCellarKeeper();   // 地下室の番人（2026-12-02）：階の子がそろってから   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
     if (!arena) this.preparePursuer();     // 前の階でいちばん吸った子が、匂いを追ってくる
@@ -583,7 +595,7 @@ export class Exploration extends Emitter {
     // 寄り道「行商ちゃんの部屋」なら必ず。拠点の強化「行商ちゃんとの縁」で出やすくなる
     const chance = force || this.floorDetour === 'merchant' ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
     if (Math.random() >= chance) return null;
-    const rooms = (gen.rooms ?? []).filter((r) => !r.hall
+    const rooms = (gen.rooms ?? []).filter((r) => !r.hall && !r.noFixture
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     const onStairs = (x, y) => this.map.stairs && this.map.stairs.x === x && this.map.stairs.y === y;
     // 2026-12-01：捧げの泉（屋敷の源泉など、先に決まっている泉）と重ならない（2 マスあける）
@@ -593,15 +605,16 @@ export class Exploration extends Emitter {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + Math.floor(r.h / 2);
       if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y)) continue;   // 2026-12-01：階段の上には店を開かない（道がふさがる）・泉のそばにも
+      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、店を開かない
       this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
       return this.merchant;
     }
     // 寄り道で約束した行商ちゃんは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
     if (force || this.floorDetour === 'merchant') {
-      for (const r of [...rooms, ...(gen.rooms ?? [])]) {   // 大広間しか無い階なら、大広間でも
+      for (const r of [...rooms, ...(gen.rooms ?? []).filter((q) => !q.noFixture)]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
-            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y)) continue;
+            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y) || this.sealsFloor(x, y)) continue;
             this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
             return this.merchant;
           }
@@ -1581,7 +1594,7 @@ export class Exploration extends Emitter {
     }
     if (!C || Math.random() >= (C.chance ?? 0)) return null;
     const st = this.map.stairs;
-    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 3 && r.h >= 3 && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 3 && r.h >= 3 && !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + Math.floor(r.h / 2);
@@ -1589,6 +1602,7 @@ export class Exploration extends Emitter {
       if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
       const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）
       if (m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) continue;
+      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、置かない
       return { x, y, offered: 0, hp: C.hp ?? 4 };
     }
     return null;
@@ -1610,7 +1624,7 @@ export class Exploration extends Emitter {
       kinds.push((pool.find(([, w]) => (r -= w) < 0) ?? pool[0])[0]);
     }
     const inStart = (r) => gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h;
-    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !inStart(r));
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !r.noFixture && !inStart(r));
     const st = this.map.stairs;
     const out = [];
     const ok = (x, y) => {
@@ -1638,7 +1652,7 @@ export class Exploration extends Emitter {
     const S = this.B.trapHarvest?.statue;
     if (!S || Math.random() >= (S.chance ?? 0)) return [];
     const n = 1 + Math.floor(Math.random() * (S.max ?? 1));
-    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     const st = this.map.stairs;
     const out = [];
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
@@ -1648,6 +1662,7 @@ export class Exploration extends Emitter {
       if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
       if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
       if (this.fountain && this.fountain.x === x && this.fountain.y === y) continue;
+      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、立てない
       const u = this.spawn({ kind: 'prop', speciesId: 'kissStatue', name: '口づけの像', spriteId: null, color: '#ff4f7a' }, x, y);
       u.prop = { kind: 'kissStatue', kissStatue: true, hp: S.hp ?? 3, t: Math.random() * (S.every ?? 2.4), aim: null };
       out.push(u);
@@ -1658,7 +1673,7 @@ export class Exploration extends Emitter {
   // ---- 祭壇：調べる（上に乗る）と、その階の全域が見える ----
   placeAltar(gen) {
     if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
-    const rooms = (gen.rooms ?? []).filter((r) => !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
+    const rooms = (gen.rooms ?? []).filter((r) => !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
     for (const r of rooms.sort(() => Math.random() - 0.5)) {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + 1 + Math.floor(Math.random() * Math.max(1, r.h - 2));
@@ -1768,6 +1783,39 @@ export class Exploration extends Emitter {
     if (unit.keyHolder) this.revealDistrictExit(unit);   // 繁華街：鍵を持っていた子がいなくなった（倒れた・去った）
     // 模擬戦で敵を全員倒したら、回想を終える
     if (this.arena && !this.arena.fxLab && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });   // 技の回想は、倒しても終わらない（2026-12-18）
+  }
+
+  /**
+   * そのマスをふさぐと、歩ける床のどこかが、閉じこめられるか（2026-12-19）。
+   *   行商ちゃん・捧げの泉・口づけの像を置く前に確かめる（せまい部室や、机のあいだに置かれて、奥の床に入れなくなることがあった）。
+   *   いまある置き物（行商ちゃん・像・泉）も、ふさぎとして数える。高さは見ない（つながっていない、と出たら置かないだけなので、きびしめでよい）
+   */
+  sealsFloor(x, y) {
+    const m = this.map;
+    const W = m.w;
+    const H = m.h;
+    const block = new Set([y * W + x]);
+    for (const u of this.units) if (u.kind === 'prop' || u.kind === 'npc') block.add(u.ty * W + u.tx);
+    if (this.fountain) block.add(this.fountain.y * W + this.fountain.x);
+    // ふさぐマスのまわりの床から広げて、まわりの床ぜんぶに届けば、閉じこめていない
+    const around = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([ax, ay]) => m.isWalkable(ax, ay) && !block.has(ay * W + ax));
+    if (around.length <= 1) return false;
+    const seen = new Uint8Array(W * H);
+    const q = [around[0][1] * W + around[0][0]];
+    seen[q[0]] = 1;
+    while (q.length) {
+      const i = q.pop();
+      const cx = i % W;
+      const cy = (i - cx) / W;
+      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = ny * W + nx;
+        if (seen[j] || block.has(j) || !m.isWalkable(nx, ny)) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+    }
+    return around.some(([ax, ay]) => !seen[ay * W + ax]);
   }
 
   unitAt(x, y) {

@@ -8,10 +8,24 @@ import { refillTargets } from './refill.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { availableLewdAllies, invasionOf } from '../data/lewdAllies.js';
 
-export function baseTodo(p, B) {
-  const rp = p?.rp ?? 0;
+// 開けるノードの数は、雪辱ポイント・開いたノードが変わったときだけ数え直す（2026-12-19）。
+//   拠点の帯（ui/baseDock.js）が毎コマ baseTodo を呼ぶ。数えるには、自動振り分けを最後まで試す（1 つ開くたびに、全ノードを調べ直す）ので、
+//   ポイントがたまっているほど重かった（開ける数 × 全ノード。拠点で、止まっていても毎コマ）
+const webMemo = new WeakMap();
+function webCount(p) {
+  if (!p) return 0;
+  const key = JSON.stringify([p.rp ?? 0, p.baseUpgrades ?? null, p.heroWebLap ?? null, p.heroWebLapsDone ?? 0, p.rareSkills ?? null]);
+  const m = webMemo.get(p);
+  if (m && m.key === key) return m.web;
   let web = 0;
   try { web = autoBuyHeroWeb(p, { dryRun: true }).ids.length; } catch { web = 0; }
+  webMemo.set(p, { key, web });
+  return web;
+}
+
+export function baseTodo(p, B) {
+  const rp = p?.rp ?? 0;
+  const web = webCount(p);
   const train = p && trainReady(p) ? 1 : 0;
   const trainBy = p?.companions?.monk?.lost ? 'pillar' : 'monk';
   const supply = Object.entries(refillTargets(p, B))

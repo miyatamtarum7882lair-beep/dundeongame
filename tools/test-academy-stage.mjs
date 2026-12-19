@@ -14,9 +14,11 @@ import { ACADEMY_BOSS } from '../src/data/academyGirls.js';
 import { TERRAIN_CAST } from '../src/data/terrainCast.js';
 import { STAGE_GUESTS } from '../src/data/stageGuests.js';
 import { BGM_SONGS } from '../src/data/bgmSongs.js';
-import { ACADEMY_TERRAINS, ACADEMY_INDOOR } from '../src/dungeon/academyTerrains.js';
+import { ACADEMY_TERRAINS, ACADEMY_INDOOR, clearDoorways, academyMovable } from '../src/dungeon/academyTerrains.js';
+import { placeSafeRoom } from '../src/dungeon/safeRoom.js';
+import { pickFloorTheme, floorThemePairs } from '../src/data/floorThemes.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
-import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_LOW, drawAcademyCap, drawAcademyPropPersp, academyFrame } from '../src/ui/academy3d.js';
+import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_LOW, ACADEMY_BORROW, drawAcademyCap, drawAcademyPropPersp, academyFrame } from '../src/ui/academy3d.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from '../src/ui/districtView.js';
 import { drawStreetTile, drawRoofTile } from '../src/ui/street3d.js';
 import { persp } from '../src/ui/perspective.js';
@@ -78,7 +80,7 @@ const TRAIT = {
   gymField: (g) => count(g, DECO.TRACK) >= 80 && count(g, DECO.GYMFLOOR) >= 200 && count(g, DECO.VAULT) >= 4 && g.district.gym && g.district.track,
   poolBeach: (g) => count(g, DECO.POOLW) >= 150 && count(g, DECO.LAKE) >= 200 && count(g, DECO.SAND) >= 200 && count(g, DECO.PARASOL) >= 5 && g.district.pools.length >= 2,
   canteen: (g) => count(g, DECO.KCOUNTER) >= 8 && count(g, DECO.TDESK) >= 40 && count(g, DECO.LOCKER) >= 10,
-  bookMusic: (g) => count(g, DECO.BOOKCASE) >= 100 && count(g, DECO.GPIANO) === 1 && count(g, DECO.REDCARPET) >= 300 && count(g, DECO.BENCH) >= 20,
+  bookMusic: (g) => count(g, DECO.BOOKCASE) >= 100 && [4, 1].includes(count(g, DECO.GPIANO)) && count(g, DECO.REDCARPET) >= 300 && count(g, DECO.BENCH) >= 20,
   dormShrine: (g) => count(g, DECO.YASHIRO) === 8 && count(g, DECO.TORIIP) === 2 && count(g, DECO.BED) >= 15 && count(g, DECO.SAKURA) >= 6 && count(g, DECO.LANTERN) >= 4,
   councilRoom: (g) => count(g, DECO.PRESDESK) === 5 && count(g, DECO.SOFA) >= 12 && count(g, DECO.BOOKCASE) >= 16 && count(g, DECO.REDCARPET) >= 100
 };
@@ -191,6 +193,197 @@ for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP', 'POOLW']) assert.ok(
 {
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui/dungeonView.js', import.meta.url), 'utf8');
   assert.ok(/acaLow && ACADEMY_LOW\.has\(map\.deco\[i\]\)/.test(src) && /nearLow\.has\(i\) \? 0\.6 : 1/.test(src), '低い置き物は、奥では透けず、すぐ手前の 1 マスだけうすく');
+  // 中の区画（天井が高い）：主人公の南へ 4 マス目の壁まで透かす（3 マスまでだと、4 マス目の壁が、主人公の胸から下を隠していた）
+  assert.ok(/const deep = meadow \|\| city \|\| map\.tallMask \? 4 : 3;/.test(src), '繁華街・東洋の町・学園は、中の区画も、南へ 4 マス目の壁まで透かす');
+}
+
+// ================= 2026-12-19 の見直し（バグさがし）=================
+
+// ---- 戸のすぐ内がわに置き物が無い・教室には教卓・ピアノは 2×2 で戸の前をさける・桜は鳥居から離す ----
+{
+  const sealed = (g) => {
+    const { w, h, tiles, deco } = g;
+    const T = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? TILE.WALL : tiles[y * w + x]);
+    const D = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? DECO.NONE : deco[y * w + x]);
+    const solid = (x, y) => T(x, y) === TILE.WALL && (D(x, y) === DECO.NONE || D(x, y) === DECO.BBOARD);
+    const furn = (x, y) => T(x, y) === TILE.WALL && !solid(x, y);
+    const floor = (x, y) => T(x, y) !== TILE.WALL;
+    let n = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (!floor(x, y)) continue;
+      if (solid(x - 1, y) && solid(x + 1, y) && ((floor(x, y - 1) && furn(x, y + 1)) || (floor(x, y + 1) && furn(x, y - 1)))) n++;
+      if (solid(x, y - 1) && solid(x, y + 1) && ((floor(x - 1, y) && furn(x + 1, y)) || (floor(x + 1, y) && furn(x - 1, y)))) n++;
+    }
+    return n;
+  };
+  for (const t of [...BLOCKS, LAST]) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const last = t === LAST;
+      const g = generateFloor(1000 + seed * 7919, last ? FLOORS : 2, B, spawnWeightsFor(null, B, 'academy'), {}, null, 'academy', null, { terrain: last ? null : t });
+      assert.equal(sealed(g), 0, `${t} seed ${seed}：戸を入ってすぐが置き物、という戸は無い`);
+      if (t === 'classWing') {
+        for (const r of g.rooms) {
+          if (r.kind === 'cafe' || r.court) continue;
+          let desk = false;
+          for (let x = r.x; x < r.x + r.w; x++) if (g.deco[r.y * g.w + x] === DECO.TDESK) desk = true;
+          assert.ok(desk, `classWing seed ${seed}：教室 (${r.x},${r.y}・幅 ${r.w}) に教卓がある`);
+        }
+      }
+      if (t === 'bookMusic' && count(g, DECO.GPIANO) === 4) {
+        const cells = [];
+        for (let k = 0; k < g.deco.length; k++) if (g.deco[k] === DECO.GPIANO) cells.push({ x: k % g.w, y: Math.floor(k / g.w) });
+        const x0 = Math.min(...cells.map((c) => c.x)), y0 = Math.min(...cells.map((c) => c.y));
+        assert.ok(cells.every((c) => c.x - x0 <= 1 && c.y - y0 <= 1), 'グランドピアノは 2×2');
+        for (const dx of [0, 1]) assert.equal(g.tiles[(y0 - 1) * g.w + x0 + dx], TILE.WALL, 'ピアノの奥は壁（戸の前に置かない）');
+        assert.ok([0, 1].some((dx) => g.tiles[(y0 + 2) * g.w + x0 + dx] !== TILE.WALL), '鍵盤の前に立てる');
+      }
+      if (t === 'dormShrine') {
+        const pil = [], tree = [];
+        for (let k = 0; k < g.deco.length; k++) { if (g.deco[k] === DECO.TORIIP) pil.push({ x: k % g.w, y: Math.floor(k / g.w) }); if (g.deco[k] === DECO.SAKURA) tree.push({ x: k % g.w, y: Math.floor(k / g.w) }); }
+        for (const p of pil) for (const s of tree) assert.ok(Math.max(Math.abs(p.x - s.x), Math.abs(p.y - s.y)) >= 4, `dormShrine seed ${seed}：桜は、鳥居の柱から 4 マス以上`);
+      }
+    }
+  }
+  // 戸の前の置き物をどける部品：机はどけて、となりの床と同じ床に。水・ピアノは、動かさない
+  const w = 7, h = 7;
+  const mkMap = (furnDeco) => {
+    const tiles = new Uint8Array(w * h).fill(TILE.WALL);
+    const deco = new Uint8Array(w * h).fill(DECO.NONE);
+    for (let x = 1; x <= 5; x++) { tiles[1 * w + x] = TILE.FLOOR; deco[1 * w + x] = DECO.HALLWAY; }   // 廊下
+    tiles[2 * w + 3] = TILE.FLOOR; deco[2 * w + 3] = DECO.HALLWAY;                                      // 戸
+    for (let y = 3; y <= 5; y++) for (let x = 1; x <= 5; x++) { tiles[y * w + x] = TILE.FLOOR; deco[y * w + x] = DECO.CLASSFLOOR; }
+    tiles[3 * w + 3] = TILE.WALL; deco[3 * w + 3] = furnDeco;                                           // 戸を入ってすぐ
+    return { w, h, tiles, deco };
+  };
+  const a = mkMap(DECO.SDESK);
+  assert.equal(clearDoorways(a), 1, '戸の前の机を、1 つどける');
+  assert.ok(a.tiles[3 * w + 3] === TILE.FLOOR && a.deco[3 * w + 3] === DECO.CLASSFLOOR, 'どけた所は、部屋の床');
+  const b = mkMap(DECO.POOLW);
+  assert.equal(clearDoorways(b), 0, '水は、どけない');
+  assert.equal(b.tiles[3 * w + 3], TILE.WALL);
+}
+
+// ---- 低い置き物：借りている長椅子・岩も、壁のようには透かさない ----
+for (const k of ['SOFA', 'ROCK']) assert.ok(ACADEMY_LOW.has(DECO[k]), `${k}：低い置き物（借りもの）`);
+assert.ok(ACADEMY_BORROW[DECO.SOFA]?.face && ACADEMY_BORROW[DECO.SOFA].h <= 0.62, '長椅子の横の面は、学園の色');
+
+// ---- セーフティルーム：開けた床も岩も無いときは、机を片づけて作る ----
+{
+  const w = 11, h = 11;
+  const tiles = new Uint8Array(w * h).fill(TILE.WALL);
+  const deco = new Uint8Array(w * h).fill(DECO.NONE);
+  for (let y = 2; y <= 8; y++) for (let x = 2; x <= 8; x++) { tiles[y * w + x] = TILE.FLOOR; deco[y * w + x] = DECO.CLASSFLOOR; }
+  for (let y = 3; y <= 7; y += 2) for (let x = 3; x <= 7; x += 2) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = DECO.SDESK; }
+  const gen = () => ({ w, h, tiles: tiles.slice(), deco: deco.slice(), rooms: [], start: { x: 50, y: 50 }, stairs: { x: 60, y: 60 } });
+  assert.equal(placeSafeRoom(gen(), () => 0.5), null, '机の並ぶ部屋だけ（どける物の表が無い）：作れない');
+  const g2 = gen();
+  const r = placeSafeRoom(g2, () => 0.5, academyMovable());
+  assert.ok(r && r.tidied && r.w === 5 && r.h === 5, '机を片づけて作る');
+  for (let y = r.y; y < r.y + 5; y++) for (let x = r.x; x < r.x + 5; x++) assert.ok(g2.tiles[y * w + x] === TILE.FLOOR && g2.deco[y * w + x] === DECO.CLASSFLOOR, '中は、ぜんぶ教室の床');
+  const g3 = gen();
+  g3.deco[5 * w + 5] = DECO.BOOKCASE;   // どけられない物（本棚）が、どの 5×5 にも入る
+  assert.equal(placeSafeRoom(g3, () => 0.5, academyMovable()), null, '本棚は、どけない');
+}
+
+// ---- 本物の階（Exploration）：3 階には、どの区画でもセーフティルーム・置き物で床が閉じこめられない・置き物の下に罠が無い ----
+const runFloor = (t, floor) => {
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'academy';
+  save.persistent.stageClears = { east: 1 };
+  freshDreamHero(save);
+  const exp = new Exploration(B, save);
+  save.currentRun.eastTerrains = floor < FLOORS ? { [floor]: t } : {};
+  exp.startFloor(floor);
+  return exp;
+};
+const lostCells = (exp) => {
+  const m = exp.map;
+  const block = new Set();
+  for (const u of exp.units) if (u.kind === 'prop' || u.kind === 'npc') block.add(u.ty * m.w + u.tx);
+  if (exp.fountain) block.add(exp.fountain.y * m.w + exp.fountain.x);
+  const flood = (bl) => {
+    const seen = new Uint8Array(m.w * m.h);
+    const q = [exp.hero.ty * m.w + exp.hero.tx];
+    seen[q[0]] = 1;
+    let n = 0;
+    while (q.length) {
+      const i = q.pop();
+      n++;
+      const x = i % m.w, y = (i - x) / m.w;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        const j = ny * m.w + nx;
+        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[j] || bl.has(j) || !m.isWalkable(nx, ny)) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+    }
+    return n;
+  };
+  return flood(new Set()) - flood(block) - [...block].filter((i) => m.isWalkable(i % m.w, Math.floor(i / m.w))).length;
+};
+const underFixture = (exp) => {
+  const m = exp.map;
+  const fix = new Set((exp.partAltars ?? []).map((a) => a.y * m.w + a.x));
+  if (exp.fountain) fix.add(exp.fountain.y * m.w + exp.fountain.x);
+  for (const u of exp.units) if (u.kind === 'prop' || u.kind === 'npc') fix.add(u.ty * m.w + u.tx);
+  return (exp.floorTraps ?? []).filter((p) => fix.has(p.y * m.w + p.x)).length;
+};
+for (const t of BLOCKS) {
+  for (let k = 0; k < 8; k++) {
+    const exp = runFloor(t, 3);
+    assert.equal(exp.map.terrain, t);
+    const r = exp.safeRoom;
+    assert.ok(r, `${t}：3 階にセーフティルームがある`);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) assert.ok(exp.map.isWalkable(x, y), `${t}：セーフティルームの中は床`);
+    assert.equal(lostCells(exp), 0, `${t}：行商ちゃん・泉・像で、閉じこめられた床が無い`);
+    assert.equal(underFixture(exp), 0, `${t}：置き物の下に、罠が無い`);
+  }
+}
+
+// ---- 生徒会室：会長の部屋には、行商ちゃん・泉・像・祭壇・罠を置かない（会長の正面がふさがっていた）----
+{
+  let shops = 0;
+  for (let k = 0; k < 40; k++) {
+    const exp = runFloor(LAST, FLOORS);
+    const c = exp.map.rooms.find((q) => q.council);
+    assert.ok(c?.noFixture, '会長の部屋は、置き物を置かない部屋');
+    const inC = (x, y) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h;
+    if (exp.merchant) { shops++; assert.ok(!inC(exp.merchant.tx, exp.merchant.ty), '行商ちゃんは、会長の部屋にいない'); }
+    assert.ok(!exp.fountain || !inC(exp.fountain.x, exp.fountain.y), '捧げの泉は、会長の部屋に無い');
+    for (const u of exp.units) if (u.kind === 'prop') assert.ok(!inC(u.tx, u.ty), `${u.speciesId}：会長の部屋に無い`);
+    for (const a of exp.partAltars ?? []) assert.ok(!inC(a.x, a.y), '部位の祭壇は、会長の部屋に無い');
+    for (const a of exp.specialTiles ?? []) assert.ok(!inC(a.x, a.y), '祭壇は、会長の部屋に無い');
+    for (const a of exp.floorTraps ?? []) assert.ok(!inC(a.x, a.y), '罠は、会長の部屋に無い');
+    assert.equal(lostCells(exp), 0, '生徒会室：閉じこめられた床が無い');
+  }
+  assert.ok(shops >= 5, `行商ちゃんは、わきの部屋には来る（${shops}/40）`);
+}
+
+// ---- 特別な階：学園に当てはまる子・二人組のいないもの（口づけの雨・メイドの館・組み合わせ技の試練）は選ばない。道場の二人は、学園に出る子 ----
+{
+  const wts = spawnWeightsFor(null, B, 'academy');
+  const can = (id) => (wts[id] ?? 0) > 0;
+  const seen = new Set();
+  for (let i = 0; i < 6000; i++) { const th = pickFloorTheme(3, B, Math.random, null, 'academy', can); if (th) seen.add(th.id); }
+  for (const id of ['kissRain', 'maidManor', 'comboTrial']) assert.ok(!seen.has(id), `学園では「${id}」の階にならない`);
+  assert.ok(seen.has('dojo') && seen.size >= 5, `ほかの特別な階は出る（${[...seen].join('・')}）`);
+  for (let i = 0; i < 200; i++) {
+    const duo = floorThemePairs({ id: 'dojo' }, Math.random, can);
+    assert.ok(duo && duo.members.length === 2 && duo.members[0] !== duo.members[1] && duo.members.every(can), '道場の先輩と後輩は、学園に出る子');
+  }
+  //   学園に出る固有の二人組は、ゲストの 1 組だけ（2 組に足りないので、試練の階にはならない）。デバッグで試練にしたときも、出る子の組だけ
+  for (let i = 0; i < 40; i++) { const duo = floorThemePairs({ id: 'comboTrial' }, Math.random, can); assert.ok(!duo || duo.members.every(can), '試練の二人組は、学園に出る子'); }
+  // ほかのステージ：試練の二人は、二人ともそのステージに出る子
+  for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east']) {
+    const ws = spawnWeightsFor(null, B, st);
+    const canS = (id) => (ws[id] ?? 0) > 0;
+    for (let i = 0; i < 60; i++) {
+      const duo = floorThemePairs({ id: 'comboTrial' }, Math.random, canS);
+      if (duo) assert.ok(duo.members.every(canS), `${st}：試練の二人組は、二人とも出る子`);
+      const dj = floorThemePairs({ id: 'dojo' }, Math.random, canS);
+      if (dj) assert.ok(dj.members.every(canS), `${st}：道場の二人は、出る子`);
+    }
+  }
 }
 
 console.log('academy stage: ok');

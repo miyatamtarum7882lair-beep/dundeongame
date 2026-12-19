@@ -12,7 +12,7 @@
 //   生徒会室（councilRoom・中）：最後の階（ボスの階）。玄関ホールから、赤い絨毯の廊下が生徒会室へ。大きな机の前が、ボスの場所。出口は机の奥
 import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
-import { kit, scatter, shuffle, wrap } from './eastTerrains.js';
+import { kit, scatter, shuffle, wrap as wrapStart } from './eastTerrains.js';
 
 const mk = (x, y, w, h, extra = {}) => ({ x, y, w, h, cx: x + Math.floor(w / 2), cy: y + Math.floor(h / 2), ...extra });
 /** 部屋の種類の表（見た目 ui/academy3d.js が、机・棚の絵を選ぶ） */
@@ -137,7 +137,8 @@ function buildClassWing(o) {
   const RW = C.roomW ?? [8, 10];
   const door = (r, dy) => {
     const y = dy < 0 ? r.y - 1 : r.y + r.h;
-    for (const x of r.w >= 8 ? [r.x + 1, r.x + r.w - 2] : [r.cx]) K.carve(x, y, DECO.HALLWAY);
+    //   せまい教室（幅 8 未満）の北の戸は、西の端（まん中だと、黒板が切れて、教卓も置けなかった。2026-12-19）
+    for (const x of r.w >= 8 ? [r.x + 1, r.x + r.w - 2] : [dy < 0 ? (r.w >= 6 ? r.x + 1 : r.x) : r.cx]) K.carve(x, y, DECO.HALLWAY);
   };
   const classes = [];
   classes.push(...rowOfRooms(K, ri, X0, X1, 2, cyA - 3, RW[0], RW[1], DECO.CLASSFLOOR, (r) => door(r, 1)));
@@ -448,7 +449,7 @@ function buildBookMusic(o) {
   openDoors(K, studio, 2, DECO.HALLWAY, rnd, ['n']);
   // 図書室：本棚の列（東西にのびる棚。3 行ごと。南北の通路 2 本で切る）。まん中は、読書の広場（机）
   const xA = lib.x + Math.floor(lib.w / 3), xB = lib.x + Math.floor((lib.w * 2) / 3);
-  const rd = { y0: lib.cy - 3, y1: lib.cy + 3 };
+  const rd = { y0: lib.cy - 3, y1: lib.cy + 4 };
   const spans = [[lib.x + 1, xA - 1], [xA + 2, xB - 1], [xB + 2, lib.x + lib.w - 2]];
   for (let y = lib.y + 1; y <= lib.y + lib.h - 2; y += 3) {
     spans.forEach(([a, b], i) => {
@@ -456,11 +457,19 @@ function buildBookMusic(o) {
       if (b - a + 1 >= 2 && rnd() < 0.92) runH(K, a, y, b - a + 1, DECO.BOOKCASE);
     });
   }
-  for (const y of [lib.cy - 1, lib.cy + 1]) runH(K, xA + 3, y, Math.max(2, xB - xA - 5), DECO.TDESK);
+  //   机の列のあいだは 2 行（部屋のまん中に、捧げの泉・部位の祭壇が置かれる。1 行だと、机と置き物にはさまれた、入れない床ができた）
+  for (const y of [lib.cy - 1, lib.cy + 2]) runH(K, xA + 3, y, Math.max(2, xB - xA - 5), DECO.TDESK);
   runH(K, xA + 3, rd.y0, 3, DECO.KCOUNTER);   // 貸し出しのカウンター
   // 音楽室：北に舞台とグランドピアノ。長椅子の列（まん中に通路）
   K.rect(music.x, music.y, music.w, 3, DECO.EBUTAI);
-  K.prop(music.cx - 2, music.y + 1, DECO.GPIANO);
+  //   グランドピアノは 2×2（奥の壁ぎわ。鍵盤は南）。北の壁に戸がある所はさける。置けなければ 1 マス
+  {
+    const py0 = music.y;
+    const free = (x) => x >= music.x && x + 1 < music.x + music.w && !K.isFloor(x, py0 - 1) && !K.isFloor(x + 1, py0 - 1);
+    const ok = [music.cx - 3, music.cx + 2, music.x + 1, music.x + music.w - 3].filter(free)
+      .some((px0) => K.tryEdit((set) => { for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) set(px0 + dx, py0 + dy, TILE.WALL, DECO.GPIANO); }));
+    if (!ok) K.prop(music.cx - 2, music.y + 1, DECO.GPIANO);
+  }
   for (let y = music.y + 5; y <= music.y + music.h - 2; y += 2) {
     runH(K, music.x + 1, y, music.cx - 1 - (music.x + 1), DECO.BENCH);
     runH(K, music.cx + 1, y, music.x + music.w - 2 - music.cx, DECO.BENCH);
@@ -503,9 +512,11 @@ function buildDormShrine(o) {
   // 桜・岩・花壇
   const moss = [];
   for (let y = 4; y < yardY1; y++) for (let x = 4; x < w - 4; x++) if (K.decoAt(x, y) === DECO.MOSS && K.isFloor(x, y)) moss.push({ x, y });
-  const trees = scatter(K, moss, DECO.SAKURA, ri(8, 11), 4, rnd, lan);
-  const rocks = scatter(K, moss, DECO.ROCK, ri(3, 5), 4, rnd, [...lan, ...trees]);
-  scatter(K, moss, DECO.FLOWERBED, ri(6, 9), 2, rnd, [...lan, ...trees, ...rocks]);
+  //   鳥居の柱のそばには置かない（桜の枝が、鳥居にかぶさっていた。2026-12-19）
+  const keep = [...lan, { x: cx - 1, y: toriiY }, { x: cx + 2, y: toriiY }];
+  const trees = scatter(K, moss, DECO.SAKURA, ri(8, 11), 4, rnd, keep);
+  const rocks = scatter(K, moss, DECO.ROCK, ri(3, 5), 4, rnd, [...keep, ...trees]);
+  scatter(K, moss, DECO.FLOWERBED, ri(6, 9), 2, rnd, [...keep, ...trees, ...rocks]);
   // 2. 寮の前の道
   const py = yardY1 + 1;
   K.rect(3, py, w - 6, 2, DECO.PAVE);
@@ -539,7 +550,7 @@ function buildCouncilRoom(o) {
   const rw = 25, rh = 12, rx0 = cx - 12, ry0 = 4;
   K.rect(rx0, ry0, rw, rh, DECO.CLASSFLOOR);
   K.rect(cx - 2, ry0, 5, rh, DECO.REDCARPET);
-  const council = mk(rx0, ry0, rw, rh, { council: true });
+  const council = mk(rx0, ry0, rw, rh, { council: true, noFixture: true });   // noFixture：行商ちゃん・捧げの泉・口づけの像・祭壇・罠を置かない（exploration.js。会長の正面がふさがっていた。2026-12-19）
   const bossSpot = { x: cx, y: ry0 + 5 };
   const stairs = { x: cx, y: ry0 + 1 };   // 出口：机の奥（ボスの後ろ）
   // 2. 赤い絨毯の廊下（幅 3）・南の玄関ホール・左右の裏の廊下（生徒会室の横の戸へ）
@@ -590,6 +601,54 @@ function buildCouncilRoom(o) {
   ensureConnected(o, K, start, DECO.HALLWAY);
   return { rooms, start, info: { bossSpot, stairs, zones: zonesOf(rooms) } };
 }
+
+// （generate.js と、たがいに読みこむので、DECO を使う表は、はじめて使うときに作る）
+let movable = null;
+let doorClear = null;
+/** どけられる置き物（机・長椅子・ベッド・跳び箱・丸テーブル）。セーフティルームを作るときに、片づけてよいもの（safeRoom.js） */
+export const academyMovable = () => (movable ??= new Set([DECO.SDESK, DECO.TDESK, DECO.CAFETBL, DECO.BENCH, DECO.VAULT, DECO.SICKBED, DECO.BED]));
+// 戸の前からどける置き物（上に、カウンター・戸棚・長椅子・花壇も）。水・木・社・鳥居・ピアノ・会長の机は、動かさない
+const doorClearSet = () => (doorClear ??= new Set([...academyMovable(), DECO.KCOUNTER, DECO.LOCKER, DECO.BOOKCASE, DECO.SOFA, DECO.FLOWERBED]));
+
+/**
+ * 戸のすぐ内がわの置き物をどける（2026-12-19）。
+ *   戸＝校舎の壁（置き物の無い壁・黒板）にはさまれた床 1 マス。片がわが床で、もう片がわが置き物だと、入れない戸になっていた
+ *   （部屋に戸が 2 つあると、つながりの確かめ tryEdit を通ってしまう。保健室・購買・図書室の区画で、2〜3 割のマップに出ていた）
+ *   どけた所の床は、となりの床（戸のほかの）と同じ。戻り値：どけた数
+ */
+export function clearDoorways({ w, h, tiles, deco }) {
+  const T = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? TILE.WALL : tiles[y * w + x]);
+  const D = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? DECO.NONE : deco[y * w + x]);
+  const solid = (x, y) => T(x, y) === TILE.WALL && (D(x, y) === DECO.NONE || D(x, y) === DECO.BBOARD);
+  const CL = doorClearSet();
+  const furn = (x, y) => T(x, y) === TILE.WALL && CL.has(D(x, y));
+  const floor = (x, y) => T(x, y) !== TILE.WALL;
+  let n = 0;
+  const open = (x, y, dx, dy) => {   // 戸 (x, y) から (dx, dy) の向きへ、床に出るまで（3 マスまで）
+    for (let i = 1; i <= 3 && furn(x + dx * i, y + dy * i); i++) {
+      const fx = x + dx * i, fy = y + dy * i;
+      const side = [[fx + dx, fy + dy], [fx - dy, fy + dx], [fx + dy, fy - dx]].find(([ax, ay]) => floor(ax, ay));
+      tiles[fy * w + fx] = TILE.FLOOR;
+      deco[fy * w + fx] = side ? D(side[0], side[1]) : D(x, y);
+      n += 1;
+      if (side) break;
+    }
+  };
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    if (!floor(x, y)) continue;
+    if (solid(x - 1, y) && solid(x + 1, y)) {
+      if (floor(x, y - 1) && furn(x, y + 1)) open(x, y, 0, 1);
+      if (floor(x, y + 1) && furn(x, y - 1)) open(x, y, 0, -1);
+    }
+    if (solid(x, y - 1) && solid(x, y + 1)) {
+      if (floor(x - 1, y) && furn(x + 1, y)) open(x, y, 1, 0);
+      if (floor(x + 1, y) && furn(x - 1, y)) open(x, y, -1, 0);
+    }
+  }
+  return n;
+}
+/** 区画を作ってから：戸の前をあける → はじめの場所を、いちばん近い床へ */
+const wrap = (fn) => wrapStart((o) => { const out = fn(o); clearDoorways(o); return out; });
 
 export const ACADEMY_BUILDERS = {
   classWing: wrap(buildClassWing), clinicLab: wrap(buildClinicLab), gymField: wrap(buildGymField), poolBeach: wrap(buildPoolBeach),

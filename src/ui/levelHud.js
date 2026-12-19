@@ -382,10 +382,18 @@ export class LevelHud {
     const nsz = side ? Math.min(22, Math.floor((r * 1.7) / Math.max(1, num.length * 0.62)))
       : big ? Math.min(Math.round(r * 0.7), Math.floor((r * 1.6) / Math.max(1, num.length * 0.62))) : 27;
     g.font = `900 ${nsz}px ${fontFamily}`;
-    const numGrad = g.createLinearGradient(0, -nsz / 2, 0, nsz / 2);
     const hurt = this.down ? 1 - this.down.age / this.cfg.downSec : 0;
-    numGrad.addColorStop(0, hurt > 0 ? '#ffd0e6' : '#fffaf0');
-    numGrad.addColorStop(1, hurt > 0 ? '#ff2d86' : '#ffc6e2');
+    // 数字の色（上から下への色の移り）は、大きさと色ごとに覚える（2026-12-19。前は毎コマ作り直していたので、
+    //   数字がはずむあいだ、字を絵にして貼るしくみ（ui/textStamp.js）が「毎回ちがう塗り」と見て、字を作り直しつづけていた）
+    const gkey = nsz * 2 + (hurt > 0 ? 1 : 0);
+    let numGrad = this._numGrads?.get(gkey);
+    if (!numGrad) {
+      numGrad = g.createLinearGradient(0, -nsz / 2, 0, nsz / 2);
+      numGrad.addColorStop(0, hurt > 0 ? '#ffd0e6' : '#fffaf0');
+      numGrad.addColorStop(1, hurt > 0 ? '#ff2d86' : '#ffc6e2');
+      (this._numGrads ??= new Map()).set(gkey, numGrad);
+      if (this._numGrads.size > 64) this._numGrads.delete(this._numGrads.keys().next().value);
+    }
     g.lineWidth = 5;
     g.strokeStyle = 'rgba(40, 0, 25, 0.95)';
     g.strokeText(num, 0, 0);

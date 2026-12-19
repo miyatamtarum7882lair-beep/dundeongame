@@ -40,6 +40,8 @@ import { pickupInfo } from './battle/pickups.js';
 import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { watchGpuCanvas } from './ui/gpuReset.js';
+import { installTextStamp, textStampTick, textStampStats, setTextStampEnabled, textStampDebug } from './ui/textStamp.js';
+import { glSceneDebug } from './ui/glScene.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
@@ -222,6 +224,9 @@ const layers = createLayers(document.getElementById('game'), B);
 // 2026-12-18：GPU が落ちて戻ったら、覚えた絵をぜんぶ描き直す（前は、マップだけ真っ黒のままになった。ui/gpuReset.js）
 watchGpuCanvas(layers.pixel, '2d pixel');
 watchGpuCanvas(layers.hires, '2d hires');
+// 2026-12-19：動く字（弾む数字・揺れる呼びかけ・カメラが動くあいだのマップの字）は、絵にして貼る（そのまま描くと、字 1 つで毎コマ 1ms 以上かかっていた。ui/textStamp.js）
+installTextStamp(layers.gPixel);
+installTextStamp(layers.gHires);
 viewZoom.ky = B.render.tilt ?? 1;   // 半 3D の傾き（2026-12-02）
 viewZoom.py = B.render.logicalHeight / 2;
 const refit = () => {
@@ -2839,6 +2844,7 @@ battleFx.getObstacles = () => (titleActive ? {} : { labels: [...dungeonView.over
 function render() {
   syncLimitView();
   const { gPixel, gHires } = beginFrame(layers, B);
+  textStampTick();
   battleFx.sway = titleActive ? null : meltSway(combat, clock.time);   // 酔いの揺れ（とろけバニー・負けの証「ほろ酔い癖」）
   dungeonView.draw(gPixel, exploration, battleFx.offset);
   aim.dimPass(gHires, (g) => battleFx.drawTint(g));   // 攻撃準備のあいだは、画面の色付けも薄く
@@ -3524,7 +3530,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }
