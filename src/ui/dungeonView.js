@@ -60,6 +60,7 @@ import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { manorNoTorch } from './manor3d.js';
 import { drawStreetTile, drawRoofTile, drawSpansRow } from './street3d.js';
 import { eastStill } from './east3d.js';
+import { academyStill, academyFrame, isAcademy, ACADEMY_LOW } from './academy3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawWallGL, drawBarsPersp, drawStairwellPersp, drawStairsUpPersp, STAIRWELL_PAL, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
@@ -1409,6 +1410,7 @@ export class DungeonView {
     const cityT = city ? map.terrain : null;
     const outdoorCity = city && !districtIndoor(cityT);
     this._cityMap = outdoorCity ? map : null;   // 屋上の手すり（ui/street3d.drawRoofTile）
+    if (city && isAcademy(cityT)) academyFrame(map, map.district ?? null);   // サキュバス学園（2026-12-19。ui/academy3d.js）：となりのマス・部屋の種類を見て描く
     this._fountain = city ? exp.district?.info?.fountain ?? null : null;   // 広場の噴水（立体。ui/street3d.drawFountainPersp）
     const mansion = map.dcfg?.layout === 'mansion' && Boolean(exp.mansion);   // 夢見の屋敷（2026-12-02。ui/mansion3d.js）
     const brothel = map.dcfg?.layout === 'brothel';   // 淫魔城（2026-12-05。もとは大娼館。ui/brothel3d.js）：石の壁・魔鏡・寝室の扉
@@ -1485,7 +1487,7 @@ export class DungeonView {
           if (!inside || !map.explored[i]) continue;
           const dk = map.deco[i];
           if (map.tiles[i] === TILE.WALL && dk !== DECO.FOUNTAIN) {   // 家具の下（真上からの絵）
-            if (eastStill(cityT, dk)) {   // 東洋の町（2026-12-15）：瓦の屋根・置き物の下は動かない。覚えた絵を貼る（前は毎フレーム、屋根ごとに色の帯を 4 つ作って描いていた）
+            if (eastStill(cityT, dk) || academyStill(cityT, dk)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：瓦の屋根・置き物の下は動かない。覚えた絵を貼る（前は毎フレーム、屋根ごとに色の帯を 4 つ作って描いていた）
               const e = this.tileSlot(map, 'w' + i, dk, x, y, (cg) => drawDistrictWall(cg, T, x, y, dk, false, cityT, 0));
               if (e) { gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T); continue; }
             }
@@ -1601,9 +1603,12 @@ export class DungeonView {
     }
     // 高い壁の透過：主人公・女の子が、壁の後ろ（奥の 1〜2 行）にいると、その壁がなめらかに透ける
     const near = new Set();
+    const nearLow = new Set();   // 2026-12-19：すぐ南（手前）の 1 マス。低い置き物（学園の机・ベッド・ベンチ）は、ここだけ、うすく透ける
     for (const [row, list] of rows) for (const d of list) {
       const cx = d.feet.x / T - 0.5;
       const reach = d.unit.kind === 'hero' ? 2 : 1;
+      nearLow.add((row + 1) * map.w + Math.floor(cx));
+      nearLow.add((row + 1) * map.w + Math.ceil(cx));
       const deep = meadow || outdoorCity || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
       const deepK = d.unit.kind === 'hero' && (this.camLift ?? 0) < -0.5 && (this.cellarK ?? 0) < 0.5 ? 2 : 0;   // 2026-12-03：低い所（湯船の中の通り道など）にいると、カメラが北へ寄るので、もう 2 行手前の壁まで
       for (let dy = 1; dy <= deep + deepK; dy++) for (let dx = -reach; dx <= reach; dx++) {
@@ -1643,6 +1648,7 @@ export class DungeonView {
       return Math.max(0, Math.min(1, (persp.far + 0.5 - d) / FF));
     };
     this._farFade = farFade;
+    const acaLow = city && isAcademy(cityT);
     const wallAlpha = (i) => wallAlpha0(i) * farFade(Math.floor(i / map.w));
     // 2026-12-17：地下室・下りる階段のとなりの壁（上の階の高さ）：地下室にいても消さない（前は、階段の両脇の壁が消えて、まわりが真っ暗だった）
     const cellarRim = (i) => {
@@ -1661,7 +1667,9 @@ export class DungeonView {
     };
     const wallAlpha0 = (i) => {
       if (cellarK > 0.02 && !(map.height && map.height[i] < 0) && !cellarRim(i)) return Math.max(0, 1 - cellarK);   // 地下室：上の階の壁は透ける（2026-12-02。下りきると見えない）。地下室・階段のまわりの壁は残す（2026-12-17）
-      const target = near.has(i) ? 0.28 : ahead.has(i) ? (PC.aheadFade ?? 0.5) : 1;
+      // 2026-12-19：学園の低い置き物（机・ベッド・ベンチ・会長の机・ピアノ）は、行く先も主人公もほとんど隠さないので、奥（ahead）では透けない。すぐ手前の 1 マスだけ、うすく
+      const low = acaLow && ACADEMY_LOW.has(map.deco[i]);
+      const target = low ? (nearLow.has(i) ? 0.6 : 1) : near.has(i) ? 0.28 : ahead.has(i) ? (PC.aheadFade ?? 0.5) : 1;
       let al = this.wallFade.get(i) ?? 1;
       al += (target - al) * Math.min(1, fadeDt * 9);
       if (Math.abs(al - 1) < 0.01 && target === 1) { this.wallFade.delete(i); return 1; }

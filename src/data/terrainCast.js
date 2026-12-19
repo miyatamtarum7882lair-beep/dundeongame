@@ -29,6 +29,17 @@ export const TERRAIN_CAST = {
     sakura: { fallenPaladin: 3, veilDancer: 2, bellGirl: 1.5 },     // 夜桜の舞台：堕ちた聖騎士・舞台の踊り手・お祭りの鈴
     lakeside: { goldBikini: 3, pirate: 2 },                         // 湖畔の浜：金ビキニのギャル・船を着けた海賊
     pavilion: { sealNymph: 2, dragonMiko: 2 }                       // 楼閣の庭：楼閣の仙女・社の巫女
+  },
+  // サキュバス学園（2026-12-19。docs/academy/stage.md）：区画に合う子。学園の子は 22 人と多いので、看板の倍率は高め（×4〜5）。ゲスト（data/stageGuests.js）も、合う区画に
+  academy: {
+    classWing: { brushSensei: 4, stringSensei: 4, thighSensei: 4, pafuMaid: 4, prefect: 2, bully: 2 },                 // 教室棟：先生たちと、学園祭のメイド喫茶
+    clinicLab: { hipDropNurse: 4, pressChemist: 4, stockingHonor: 4, cleavageWitch: 4, seniorWitch: 2, dropoutMage: 2 },   // 保健室と理科室：保健の先生・化学部長・優等生・魔法薬学の魔女
+    gymField: { toeGymnast: 4, flickRunner: 4, thighClampAdventurer: 4, kissmarkCheer: 4 },                           // 体育館とグラウンド：運動部と応援団
+    poolBeach: { kneadKickSwimmer: 5, liftGal: 5, kissmarkCheer: 1.5, thighClampAdventurer: 1.5 },                    // プールと臨海の浜：水泳部・臨海学校のギャル
+    canteen: { lickClerk: 5, heartHandsMaid: 5, pafuMaid: 2, candyBunny: 2 },                                         // 購買と調理室：購買部・メイド
+    bookMusic: { heartbeatLibrarian: 4, fanserviceIdol: 4, hipSwayDancer: 4, nigiIdol: 2, seniorWitch: 1.5 },         // 図書室と音楽室：図書委員・軽音部のアイドル・舞姫
+    dormShrine: { padlockMaid: 4, candyBunny: 4, bosomMiko: 4, traineeSuccubus: 2 },                                  // 寮と裏庭の社：寮のメイド・飼育委員・狐巫女
+    councilRoom: { stockingHonor: 3, padlockMaid: 2, prefect: 3 }                                                     // 生徒会室：生徒会長のそばに、優等生と風紀委員長
   }
 };
 

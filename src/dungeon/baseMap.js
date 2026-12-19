@@ -53,7 +53,7 @@ const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
 const CW = 25;
 const CH = 20;
 const GATE_Y = 3;
-const GATE_X = [2, 6, 10, 14, 18, 22];   // 2026-12-15：6 つ目（エクストラステージ・東洋の町）を足して、並べ直した
+const GATE_X = [3, 6, 9, 12, 15, 18, 21];   // 2026-12-19：7 つ目（エクストラステージ 2・サキュバス学園）を足して、3 マスおきに並べ直した（2026-12-15：6 つ目は東洋の町）
 const FIRE = { x: 12, y: 11 };
 // テント（足もとの四角。入口は南）
 const TENTS = [

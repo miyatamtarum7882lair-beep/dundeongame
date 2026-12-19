@@ -11,6 +11,7 @@
 //   提灯の綱（立体）：細い通りの上に、建物から建物へ渡した、ハートの提灯の綱（主人公の真上は薄く）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { isEast, drawEastFloor, drawEastRoof, EAST_FURN } from './east3d.js';
+import { isAcademy, drawAcademyFloor, drawAcademyRoof, ACADEMY_FURN } from './academy3d.js';
 
 const hash = (x, y, k = 0) => {
   let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -19,7 +20,7 @@ const hash = (x, y, k = 0) => {
 };
 const OUTDOOR = new Set(['plaza', 'rain', 'slum']);
 // 家具（建物ではない壁）
-const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number)]);
+const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number), ...Object.keys(ACADEMY_FURN).map(Number)]);
 // 東洋の町（2026-12-15）：提灯の綱を渡す街区（渡り廊下はかけない）
 const EAST_SPANS = new Set(['onsen', 'apothecary', 'sakura']);
 const ROADLIKE = new Set([DECO.NONE, DECO.ROAD, DECO.EAVES, DECO.PUDDLE]);
@@ -50,6 +51,7 @@ const walkAt = (map, x, y) => roadAt(map, x, y) && (streetBuildingAt(map, x, y -
 /** 外の街区の道。描いたら true（ほかの床・中の街区は false：いままでの絵） */
 export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
   if (isEast(terrain)) return drawEastFloor(g, map, T, x, y, deco, terrain);   // 東洋の町（ui/east3d.js）
+  if (isAcademy(terrain)) return drawAcademyFloor(g, map, T, x, y, deco, terrain, info);   // サキュバス学園（ui/academy3d.js）
   if (terrain === 'club' && deco === DECO.CLUB) { drawClubTile(g, T, x * T, y * T, x, y); return true; }
   if (terrain === 'club' && deco === DECO.BOOTH) { drawVelvet(g, T, x * T, y * T, x, y); return true; }
   if (terrain === 'casino' && deco === DECO.CARPET) { drawCasinoCarpet(g, T, x * T, y * T, x, y); return true; }
@@ -315,6 +317,7 @@ function drawVelvet(g, T, px, py, x, y) {
 /** 屋上の 1 マス。map があれば、ふちの手すり（となりが建物でない辺） */
 export function drawRoofTile(g, T, x, y, unseen, time, map) {
   if (map && isEast(map.terrain)) { drawEastRoof(g, T, x, y, unseen, time, map); return; }   // 瓦の屋根（ui/east3d.js）
+  if (map && isAcademy(map.terrain)) { drawAcademyRoof(g, T, x, y, unseen, time, map); return; }   // 校舎の屋上（ui/academy3d.js）
   const px = x * T;
   const py = y * T;
   // 防水の屋根（大きな板の継ぎ目）

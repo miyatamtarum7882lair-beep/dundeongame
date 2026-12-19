@@ -42,11 +42,22 @@ export const STAGES = [
     desc: '瓦屋根と提灯の町。露天風呂・宿の座敷・薬屋通り・夜桜の舞台・湖畔の浜……と、階ごとに街区がくじで変わる。最後は楼閣の庭',
     color: '#ff8fa8', bg: '#100a08',
     unlockAfter: 'brothel'
+  },
+  {
+    // エクストラステージ 2（2026-12-19。docs/academy/stage.md）：東洋の町を抜けたあと。ランダムな区画の 4 階と、最後に生徒会室
+    id: 'academy', no: 7, name: 'サキュバス学園', short: '学園', extra: true,
+    desc: '放課後のサキュバス学園。教室棟・保健室と理科室・体育館とグラウンド・プールと臨海の浜・購買と調理室・図書室と音楽室・寮と裏庭の社……と、階ごとに区画がくじで変わる。最後は生徒会室',
+    color: '#ff9fc6', bg: '#0c0812',
+    unlockAfter: 'east'
   }
 ];
 
-/** ステージの呼び名（「ステージ3」。エクストラステージは「エクストラ」。2026-12-15） */
-export const stageLabel = (s) => (s?.extra ? 'エクストラ' : `ステージ${s?.no ?? ''}`);
+/** ステージの呼び名（「ステージ3」。エクストラステージは「エクストラ」。2 つ目からは「エクストラ2」。2026-12-19） */
+export const stageLabel = (s) => {
+  if (!s?.extra) return `ステージ${s?.no ?? ''}`;
+  const n = STAGES.filter((t) => t.extra).findIndex((t) => t.id === s.id) + 1;
+  return n > 1 ? `エクストラ${n}` : 'エクストラ';
+};
 
 /** 物語の最後のステージ（抜けると、勇者が目を覚ます。エクストラステージは数えない） */
 export const FINAL_STAGE_ID = [...STAGES].reverse().find((s) => !s.extra)?.id ?? STAGES.at(-1).id;

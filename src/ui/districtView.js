@@ -6,6 +6,8 @@
 import { DECO } from '../dungeon/generate.js';
 import { drawRichDistrictWall } from './districtWalls.js';
 import { drawEastWall, drawEastCeiling, isEast } from './east3d.js';
+import { drawAcademyWall, drawAcademyCeiling, isAcademy } from './academy3d.js';
+import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
 
 const hash = (x, y, k = 0) => {
   let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
@@ -14,7 +16,7 @@ const hash = (x, y, k = 0) => {
 };
 const STAIR_SHADES = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const NEON = ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'];
-const INDOOR = new Set(['club', 'tavern', 'casino', 'inn']);   // inn：東洋の町の宿（2026-12-15）
+const INDOOR = new Set(['club', 'tavern', 'casino', 'inn', ...ACADEMY_INDOOR]);   // inn：東洋の町の宿（2026-12-15）・サキュバス学園の中の区画（2026-12-19）
 
 /** 中の街区（屋根の下）か */
 export function districtIndoor(terrain) {
@@ -163,6 +165,7 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
 /** 壁。face：下が床（手前の面が見える）。描いたら true（建物の壁は dungeonView の drawCityWall に任せる：false） */
 export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
   if (isEast(terrain)) return drawEastWall(g, T, x, y, deco, face, terrain, time);   // 東洋の町（ui/east3d.js）
+  if (isAcademy(terrain) && drawAcademyWall(g, T, x, y, deco, face, terrain, time)) return true;   // サキュバス学園（ui/academy3d.js）
   const px = x * T;
   const py = y * T;
   const under = (a, b) => fill(g, px, py, T, a, b, x, y);
@@ -329,6 +332,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
 /** 屋内の天井（見ていない所・壁の奥） */
 export function drawDistrictCeiling(g, T, x, y, terrain, unseen) {
   if (isEast(terrain)) { drawEastCeiling(g, T, x, y, unseen); return; }
+  if (isAcademy(terrain)) { drawAcademyCeiling(g, T, x, y, unseen, terrain); return; }
   const px = x * T;
   const py = y * T;
   const c = terrain === 'club' ? ['#0e0814', '#110a18'] : terrain === 'tavern' ? ['#2a1a10', '#2e1e13'] : ['#2a0a1a', '#2e0c1d'];

@@ -269,5 +269,54 @@ export const BGM_SONGS = {
       },
       form: ['A', 'B']
     }
+  },
+  // ---- サキュバス学園（エクストラ 2。2026-12-19）：放課後の校舎。ヘ長調、オルゴールがチャイムの節（ラ・ファ・ソ・ド）を鳴らし、エレピとゆるい太鼓。少しさみしく、甘い ----
+  academy: {
+    meter: 4, bpm: { explore: 88, bound: 104, boss: 132 },
+    lead: { inst: 'musicBox', gain: 0.15, pan: 0.1 },
+    counter: { inst: 'flute', gain: 0.04, pan: -0.28 },
+    pad: { inst: 'warm', gain: 0.008 },
+    comp: { inst: 'epiano', gain: 0.02, at: [0, 6, 10], len: 3 },
+    bass: { inst: 'round', gain: 0.07, pattern: [[0, 'r', 6], [6, 'f', 2], [8, 'r', 4], [12, 'app', 4]] },
+    drums: { style: 'lofi', gain: 0.55 },
+    reverb: 0.4, echo: { time: 0.75, fb: 0.22, wet: 0.2 },
+    sections: {
+      A: {
+        chords: 'Fmaj7 | Dm7 | Bbmaj7 | C7sus4 | Fmaj7 | Am7 | Bbmaj7 | C7',
+        melody: 'A5:2 F5:2 G5:2 C5:2 | C5:2 G5:2 A5:2 F5:2 | D5:2 F5 A5 Bb5:3 A5 | G5:3 F5 E5:2 C5:2 | A5:2 F5:2 G5:2 C6:2 | C6:2 A5:2 E5:2 G5:2 | F5:2 Bb5:2 D6:3 C6 | C6:2 Bb5 A5 G5:2 E5:2',
+        play: ['lead', 'pad', 'comp', 'bass', 'drums']
+      },
+      B: {
+        chords: 'Dm7 | Bbmaj7 | Gm7 | C7 | Am7 | Dm7 | Gm7 | C7sus4 C7',
+        melody: 'F5:3 E5 D5:2 A5:2 | Bb5:2 A5 G5 F5:2 D5:2 | G5:2 Bb5:2 D6:3 C6 | Bb5:2 G5:2 E5:4 | E5:2 A5:2 C6:3 A5 | A5:2 F5:2 D5:2 F5:2 | G5:2 Bb5:2 D6:2 F6:2 | E6:3 D6 C6:4',
+        counter: 'A4:8 | D5:8 | Bb4:8 | G4:8 | C5:8 | A4:8 | Bb4:8 | G4:4 E4:4',
+        play: ALL
+      }
+    },
+    form: ['A', 'B'],
+    // 生徒会室（最後の階）：ト短調の速い 4 拍子。バイオリンの旋律・チェンバロの速い分散和音。気位の高い、生徒会長の曲
+    boss: {
+      lead: { inst: 'violin', gain: 0.07, pan: 0.1 },
+      counter: null,
+      pad: { inst: 'strings', gain: 0.014 },
+      comp: null,
+      arp: { inst: 'harpsi', gain: 0.07, oct: 0, pattern: [0, 1, 2, 1, 3, 2, 1, 2, 0, 1, 2, 1, 3, 2, 1, 0] },
+      bass: { inst: 'round', gain: 0.08, pattern: [[0, 'r', 3], [3, 'r', 3], [6, 'f', 2], [8, 'r', 4], [12, 'f', 4]] },
+      drums: { style: 'castle', gain: 0.6 },
+      reverb: 0.32, echo: null,
+      sections: {
+        A: {
+          chords: 'Gm | Ebmaj7 | Cm7 | D7sus4 | Gm | Bb | Cm7 | D7',
+          melody: 'G5:2 Bb5:2 D6:3 C6 | D6:2 Bb5:2 G5:4 | C6:2 Eb6:2 D6 C6 Bb5:2 | A5:3 G5 D5:4 | D6:2 G6:2 A6 Bb6 A6:2 | F6:2 D6:2 Bb5:2 A5:2 | G5:2 Bb5:2 C6:2 Eb6:2 | D6:6 A5:2',
+          play: ALL
+        },
+        B: {
+          chords: 'Ebmaj7 | F | Gm | Dm/F | Ebmaj7 | Cm7 | Cm/Eb | D7sus4',
+          melody: 'G6:3 F6 Eb6:2 D6:2 | C6:2 F6:2 A6:4 | Bb6:3 A6 G6:4 | F6:2 D6:2 A5:4 | Bb5:2 Eb6:2 G6:2 Bb6:2 | G6:3 Eb6 C6:2 G5:2 | G6:2 Eb6:2 C6:2 D6:2 | D6:8',
+          play: ALL
+        }
+      },
+      form: ['A', 'B']
+    }
   }
 };

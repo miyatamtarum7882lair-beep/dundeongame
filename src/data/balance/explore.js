@@ -354,6 +354,66 @@ export const EXPLORE = {
       lastFloor: { label: '楼閣の庭', desc: '灯籠の並ぶ参道の先に、楼閣がそびえる',
         dungeon: { width: 56, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
+    },
+    // エクストラステージ 2：サキュバス学園（2026-12-19。docs/academy/stage.md）。東洋の町を抜けたあと。数値は仮
+    //   5 階：はじめの 4 階は、7 つの区画からくじ（札は選ばない。同じ区画は 1 回の冒険で 1 回まで）。最後の階は生徒会室（ボスの階）
+    //   区画だけのしくみは持たない。地図の作り（dungeon/academyTerrains.js）と見た目（ui/academy3d.js）で個性を出す
+    //   作りは繁華街・東洋の町と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
+    academy: {
+      enemyLevelAdd: 26,
+      spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
+      dungeon: {
+        layout: 'district',
+        width: 64,
+        height: 42,
+        floorsPerDungeon: 5,
+        hpPerFloor: 0.22,
+        fovRadius: 8,
+        roomLit: true,
+        enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
+        packSize: { min: 2, max: 3 },
+        reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
+        aggroRange: 12
+      },
+      randomTerrains: true,   // 札を出さず、くじで。同じ区画は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）
+      refArea: 1400,
+      terrains: {
+        // 教室棟（中）：東西の廊下 2 本と南北の廊下 3 本。両がわに教室（黒板・教卓・机）。まん中に中庭。1 部屋は学園祭のメイド喫茶
+        classWing: { weight: 1, label: '教室棟', icon: '✎', color: '#ffd9a8',
+          desc: '放課後の教室が、長い廊下の両がわに並ぶ。机のあいだは見通せるが、教室の中は、戸を開けるまで見えない。まん中に、桜の中庭',
+          classWing: { roomW: [8, 10], desks: 0.85, lockers: [3, 5] },
+          dungeon: { width: 64, height: 42, fovRadius: 7 } },
+        // 保健室と理科室（中）：外まわりの廊下と十字の廊下。保健室（ベッドの列）・休養室・薬品庫・理科室（実験台）・魔法薬学の教室
+        clinicLab: { weight: 1, label: '保健室と理科室', icon: '✚', color: '#c8f0e0',
+          desc: '白いタイルの棟。ベッドの並ぶ保健室と、実験台の並ぶ理科室。薬品庫は、棚のあいだが細い',
+          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+        // 体育館とグラウンド（外）：北にグラウンド（トラックと芝）。南に体育館（板の床・舞台・跳び箱）と部室棟
+        gymField: { weight: 1, label: '体育館とグラウンド', icon: '◎', color: '#ffb48a',
+          desc: '夕焼けのグラウンドと、体育館。トラックは見晴らしがいい。体育館の中と部室は、入るまで見えない',
+          dungeon: { width: 66, height: 44, fovRadius: 10 } },
+        // プールと臨海の浜（外）：北は海（通れない・見える）と砂浜。南にプール（水の中は通れない・見える）と更衣室
+        poolBeach: { weight: 1, label: 'プールと臨海の浜', icon: '≈', color: '#8fd8ff',
+          desc: '臨海学校の浜と、学園のプール。海もプールも、水の向こうまで見渡せる。桟橋は行き止まり',
+          poolBeach: { sea: 0.2, parasols: [5, 8] },
+          dungeon: { width: 66, height: 44, fovRadius: 10 } },
+        // 購買と調理室（中）：食堂（長い机の列）・購買（カウンターと商品棚）・調理室・家庭科室・倉庫
+        canteen: { weight: 1, label: '購買と調理室', icon: '♨', color: '#ffe08a',
+          desc: '長い机の並ぶ食堂と、カウンターの購買。調理室は、台のあいだを縫って歩く',
+          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+        // 図書室と音楽室（中）：図書室（本棚の列は見通せない。まん中に読書の広場）・音楽室（舞台とグランドピアノ）・練習室
+        bookMusic: { weight: 1, label: '図書室と音楽室', icon: '♪', color: '#d8b8ff',
+          desc: '背の高い本棚が並ぶ図書室。棚の向こうは見えない。となりは、グランドピアノの音楽室',
+          dungeon: { width: 62, height: 40, fovRadius: 7 } },
+        // 寮と裏庭の社（外）：北に裏庭（芝・参道・社・灯籠・桜・池）。南に寮（まん中の廊下の両がわに、小さな部屋）
+        dormShrine: { weight: 1, label: '寮と裏庭の社', icon: '⛩', color: '#ffa8c8',
+          desc: '桜の裏庭の奥に、小さな社。参道を灯籠が照らす。南は寮。小さな部屋が、廊下の両がわに並ぶ',
+          dungeon: { width: 64, height: 44 } }
+      },
+      // 最後の階：生徒会室（ボスの階。ボスは、胸の天秤の生徒会長）
+      lastTerrain: 'councilRoom',
+      lastFloor: { label: '生徒会室', desc: '赤い絨毯の廊下の先に、生徒会室。大きな机の向こうで、生徒会長が待っている',
+        dungeon: { width: 52, height: 40, fovRadius: 9, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
+      equipChance: 0.4
     }
   },
   dungeon: {

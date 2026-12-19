@@ -11,10 +11,10 @@ import { CONDITIONS } from '../src/data/conditioning.js';
 
 // ステージの一覧と解放
 {
-  assert.equal(STAGES.length, 6);
-  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east'], '屋敷が 4、大娼館が 5（2026-12-01：夢魔の寝室を消した）・6 はエクストラの東洋の町（2026-12-15）');
-  assert.ok(STAGES.find((s) => s.id === 'east').extra && FINAL_STAGE_ID === 'brothel', 'エクストラは、物語の最後のステージに数えない');
+  assert.equal(STAGES.length, 7);
+  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy'], '屋敷が 4、大娼館が 5（2026-12-01：夢魔の寝室を消した）・6 はエクストラの東洋の町（2026-12-15）・7 はエクストラ 2 のサキュバス学園（2026-12-19）');
+  assert.ok(STAGES.find((s) => s.id === 'east').extra && STAGES.find((s) => s.id === 'academy').extra && FINAL_STAGE_ID === 'brothel', 'エクストラは、物語の最後のステージに数えない');
   const p = { stageClears: {}, debugSettings: {} };
   assert.ok(stageUnlocked(p, 'dungeon'));
   assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');

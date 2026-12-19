@@ -11,7 +11,7 @@
 import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
 
-function floorConnected(w, h, tiles) {
+export function floorConnected(w, h, tiles) {
   const walk = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
   let s = -1;
   let total = 0;
@@ -27,7 +27,8 @@ function floorConnected(w, h, tiles) {
   return n === total;
 }
 
-function kit(w, h, tiles, deco) {
+/** 掘る道具（学園の区画 dungeon/academyTerrains.js でも使う） */
+export function kit(w, h, tiles, deco) {
   const inside = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1;
   const carve = (x, y, d = DECO.NONE) => { if (inside(x, y)) { tiles[y * w + x] = TILE.FLOOR; deco[y * w + x] = d; } };
   const wall = (x, y, d = DECO.NONE) => { if (inside(x, y)) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = d; } };
@@ -75,11 +76,11 @@ function kit(w, h, tiles, deco) {
   return { inside, carve, wall, isFloor, decoAt, rect, ellipse, road, tryEdit, prop };
 }
 
-const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const shuffle = (arr, rnd) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+export const shuffle = (arr, rnd) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
 /** 置き物を、間をあけて散らす（候補のマスから。gap：ほかの同じ置き物とのあいだ） */
-function scatter(K, cells, d, n, gap, rnd, placed = []) {
+export function scatter(K, cells, d, n, gap, rnd, placed = []) {
   const out = [];
   for (const c of shuffle([...cells], rnd)) {
     if (out.length >= n) break;
@@ -473,7 +474,7 @@ function nearestFloor(w, h, tiles, p) {
   }
   return best ? { x: best.x, y: best.y } : p;
 }
-const wrap = (fn) => (o) => { const out = fn(o); out.start = nearestFloor(o.w, o.h, o.tiles, out.start); return out; };
+export const wrap = (fn) => (o) => { const out = fn(o); out.start = nearestFloor(o.w, o.h, o.tiles, out.start); return out; };
 
 export const EAST_BUILDERS = { onsen: wrap(buildOnsen), inn: wrap(buildInn), apothecary: wrap(buildApothecary), sakura: wrap(buildSakura), lakeside: wrap(buildLakeside), pavilion: wrap(buildPavilion) };
 /** 東洋の町の街区（地形の名前） */

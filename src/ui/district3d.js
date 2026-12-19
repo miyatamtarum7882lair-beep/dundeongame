@@ -11,6 +11,7 @@ import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT
 import { glQuad, glSceneActive, glInvalidate } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
+import { ACADEMY_FURN, drawAcademyPropPersp, drawAcademyCap, academyStill, isAcademy } from './academy3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const canMake = () => typeof document !== 'undefined';
@@ -54,7 +55,7 @@ export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
     const c = document.createElement('canvas');
     c.width = T; c.height = T;
     paint(c, ART_PROBE[0]);
-    if (eastStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
+    if (eastStill(map.terrain, deco) || academyStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
       e = { c, anim: false, q: -1 };
       if (m.size >= ART_MAX) m.delete(m.keys().next().value);
       m.set(key, e);
@@ -91,7 +92,8 @@ const FURN = {
   [DECO.SHACK_WALL]: { h: 1.35, face: null },
   [DECO.JUNK]: { h: 0.45, face: '#4e4436' },
   [DECO.RUBBLE]: { h: 0.55, face: '#6e604f' },
-  ...EAST_FURN   // 東洋の町（2026-12-15。ui/east3d.js）：湯・湖は平ら、桜・灯籠・日傘は立体の置き物
+  ...EAST_FURN,   // 東洋の町（2026-12-15。ui/east3d.js）：湯・湖は平ら、桜・灯籠・日傘は立体の置き物
+  ...ACADEMY_FURN   // サキュバス学園（2026-12-19。ui/academy3d.js）：机・ベッド・棚は箱（上面と手前の面を絵で）、プールは平ら、社・鳥居は立体の置き物
 };
 
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
@@ -304,15 +306,18 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   if (alpha < 1) g.globalAlpha = alpha;
   const F = FURN[deco];
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
-  if (F?.prop) { drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
-  if (F && isEast(terrain) && !F.prop && glSceneActive()) {
+  if (F?.prop) { if (!drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim)) drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
+  // サキュバス学園の置き物（2026-12-19）：上面は、箱に貼る専用の絵（drawAcademyCap。床に描く絵は、下の床と影）。inset：箱を内へ縮める・open：横の面を描かない
+  const aca = isAcademy(terrain);
+  const capFn = aca && ACADEMY_FURN[deco] ? (gs) => drawAcademyCap(gs, T, x, y, deco, terrain) : (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time);
+  if (F && (isEast(terrain) || aca) && !F.prop && glSceneActive()) {
     // 東洋の町の置き物（竹の垣・薬草の棚・岩・座卓）：GPU にためる（2026-12-15。2D の遠近の貼りつけは、垣が多い露天風呂で重かった）
     const H = T * F.h;
     const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
-    const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
+    const cap = tileArt(map, T, x, y, inside ? deco : -1, time, capFn, 'cap');
     const face = F.art ? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face') : null;
     const box = F.art
-      ? { cap, face, sideColor: F.side ?? '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) }
+      ? { cap, face, sideColor: F.side ?? '#3e3024', showW: !F.open && !sameAt(-1, 0), showE: !F.open && !sameAt(1, 0), showS: !sameAt(0, 1), inset: F.inset ?? 0 }
       : { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: 2 };
     if (drawBoxGL(P, x0, y0, T, H, box, { alpha, dim: dim ? 0.5 : 0 })) { g.restore(); return; }
   }
@@ -321,8 +326,8 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const H = T * F.h;
     const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
     const face = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face');
-    const capTop = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
-    drawBox(g, P, x0, y0, T, H, { cap: capTop, face, sideColor: F.side ?? '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) });
+    const capTop = tileArt(map, T, x, y, inside ? deco : -1, time, capFn, 'cap');
+    drawBox(g, P, x0, y0, T, H, { cap: capTop, face, sideColor: F.side ?? '#3e3024', showW: !F.open && !sameAt(-1, 0), showE: !F.open && !sameAt(1, 0), showS: !sameAt(0, 1), inset: F.inset ?? 0 });
     if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
     g.restore();
     return;

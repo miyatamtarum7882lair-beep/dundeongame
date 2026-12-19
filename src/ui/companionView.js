@@ -8,6 +8,7 @@ import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMEN
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenStageOf } from '../data/fallenWebs.js';
 import { CONFESS_LINES, CHAT_TALKS, CHAT_NOTICED } from '../data/dialogue/companionEvents.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { stageLabel } from '../data/stages.js';
 const ENEMY_ATTR = (sid) => ENEMIES_BY_ID[sid]?.attr ?? null;
 import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
@@ -452,7 +453,7 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
     borderRadius: '18px', background: 'linear-gradient(160deg, rgba(60,30,70,.96), rgba(20,10,26,.98))', border: `2px solid ${stage.color ?? '#ffb9dc'}`, boxShadow: '0 0 26px #ffb9dc44'
   });
   root.append(panel);
-  panel.append(el('div', `${stage.extra ? 'エクストラ' : `ステージ${stage.no ?? ''}`}「${stage.name ?? ''}」へ`, { fontSize: '22px', fontWeight: 'bold', color: stage.color ?? '#ffd6ec' }));
+  panel.append(el('div', `${stageLabel(stage)}「${stage.name ?? ''}」へ`, { fontSize: '22px', fontWeight: 'bold', color: stage.color ?? '#ffd6ec' }));
   panel.append(el('div', '連れていく仲間（攻撃には加わらない。守りきれないと、さらわれる。次の階で助けられなければ、もう戻らない）', { fontSize: '13px', color: '#d8c8e0' }));
   const rows = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
   panel.append(rows);

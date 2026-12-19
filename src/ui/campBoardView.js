@@ -5,7 +5,7 @@
 //   見るだけ（ここでは何も変えない）。それぞれの置き物の場所も書く（その足で行けるように）
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { LEWD_ALLIES, ALLY_OF, INVASION, lewdWebOpen } from '../data/lewdAllies.js';
-import { STAGES, stageUnlocked } from '../data/stages.js';
+import { STAGES, stageUnlocked, stageLabel } from '../data/stages.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { baseTodo } from '../battle/baseTodo.js';
 import { el, button, slideIn } from './uiKit.js';
@@ -76,7 +76,7 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
   for (const s of STAGES) {
     const open = stageUnlocked(p, s.id) && !s.planned;
     const n = p.stageClears?.[s.id] ?? 0;
-    sp.append(row(open ? (n ? '★' : '♥') : '🔒', `${s.extra ? 'エクストラ' : `ステージ${s.no}`}　${s.name}`, open ? (n ? `抜けた回数 ${n}` : 'まだ抜けていない') : (s.unlockAfter ? `${STAGES.find((q) => q.id === s.unlockAfter)?.name ?? '前のステージ'}を抜けると開く` : '前のステージを抜けると開く'), { on: open && !n }));
+    sp.append(row(open ? (n ? '★' : '♥') : '🔒', `${stageLabel(s)}　${s.name}`, open ? (n ? `抜けた回数 ${n}` : 'まだ抜けていない') : (s.unlockAfter ? `${STAGES.find((q) => q.id === s.unlockAfter)?.name ?? '前のステージ'}を抜けると開く` : '前のステージを抜けると開く'), { on: open && !n }));
   }
   left.append(sp);
 

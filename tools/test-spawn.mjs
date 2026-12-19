@@ -7,7 +7,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 
 const all = B.dungeon.enemySpecies;
-const regular = all.filter((s) => !ENEMIES_BY_ID[s].strong && !(ENEMIES_BY_ID[s].boss && !ENEMIES_BY_ID[s].cloneSpawn) && (ENEMIES_BY_ID[s].stage ?? 1) <= 6);   // 2026-12-18：サキュバス学園（ステージ 7）は、まだステージが無いので数えない   // 最後の階だけのボス（カジノのバニー）は除く
+const regular = all.filter((s) => !ENEMIES_BY_ID[s].strong && !(ENEMIES_BY_ID[s].boss && !ENEMIES_BY_ID[s].cloneSpawn) && (ENEMIES_BY_ID[s].stage ?? 1) <= 7);   // 2026-12-19：サキュバス学園（ステージ 7）もステージができたので数える   // 最後の階だけのボス（カジノのバニー）は除く
 const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
 
 // ---- まだ誰にも会っていなければ、補正は無い ----
@@ -64,17 +64,21 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   const save = createDefaultSave();
   const seenTotal = {};
   for (let r = 0; r < 36; r++) {   // 2026-11-28：繁華街は 1 階の敵が少ないので、数を多めに見る
-    for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east']) {   // 2026-12-15：東洋の町の 6 人も   // 2026-12-05：23 人は大娼館（最後のステージ）へ   // 2026-12-01：16 人は屋敷（ステージ 4）へ
+    for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy']) {   // 2026-12-19：サキュバス学園の 22 人も   // 2026-12-15：東洋の町の 6 人も   // 2026-12-05：23 人は大娼館（最後のステージ）へ   // 2026-12-01：16 人は屋敷（ステージ 4）へ
+      // 2026-12-19：サキュバス学園は 22 人と多いので、冒険 2 回ぶん（4 階 × 2）を見る。冒険ごとに、区画のくじを引き直す
+      for (let rep = 0; rep < (st === 'academy' ? 2 : 1); rep++) {
       save.currentRun.stageId = st;
       save.currentRun.speciesUsed = {};
-      save.currentRun.seed = (r * 977 + st.length * 31) >>> 0;
+      save.currentRun.seed = (r * 977 + st.length * 31 + rep * 131) >>> 0;
+      if (st === 'academy') save.currentRun.eastTerrains = {};
       const exp = new Exploration(B, save);
       // 繁華街（2026-11-28）：1 階の敵は少ないかわりに、5 階ある（5 階目のカジノの館にも、ふつうの子がいる）
-      for (let f = 1; f <= (st === 'brothel' ? 10 : st === 'district' || st === 'mansion' ? 5 : st === 'east' ? 4 : 3); f++) {   // 2026-12-06：淫魔城は 1 階の子を減らしたので、10 階ぶん見る   // 2026-12-01：大娼館は 16 人いるので、5 階ぶん見る
+      for (let f = 1; f <= (st === 'brothel' ? 10 : st === 'district' || st === 'mansion' ? 5 : st === 'east' || st === 'academy' ? 4 : 3); f++) {   // 2026-12-06：淫魔城は 1 階の子を減らしたので、10 階ぶん見る   // 2026-12-01：大娼館は 16 人いるので、5 階ぶん見る
         save.currentRun.floor = f;
         exp.startFloor(f);
         for (const u of exp.units) if (u.kind === 'enemy' && u.decoyOf == null && !u.pairSpawned && !u.dormant) seenTotal[u.speciesId] = (seenTotal[u.speciesId] ?? 0) + 1;
         for (const q of exp.waveQueue ?? []) seenTotal[q.species] = (seenTotal[q.species] ?? 0) + 1;   // 段階的に出す、待っている子（2026-12-04）
+      }
       }
     }
   }

@@ -43,7 +43,14 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   // 2026-12-15：エクストラステージ「東洋の町」（dungeon/eastTerrains.js・ui/east3d.js）
   //   壁で見える＝ONSEN 湯船の湯・ROCK 岩・LAKE 湖と池・PARASOL 浜の日傘・ZATAKU 座卓・KUSURI 薬草を干す棚／壁で見えない＝BAMBOO 竹の垣
   //   床＝STONES 飛び石・TATAMI 畳・GRAVEL 白い砂利・SAND 砂浜・EBUTAI 舞台の板・PETALS 花びらの小道・MOSS 苔
-  ONSEN: 80, ROCK: 81, STONES: 82, BAMBOO: 83, TATAMI: 84, GRAVEL: 85, LAKE: 86, SAND: 87, PARASOL: 88, EBUTAI: 89, PETALS: 90, MOSS: 91, ZATAKU: 92, KUSURI: 93 };   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
+  ONSEN: 80, ROCK: 81, STONES: 82, BAMBOO: 83, TATAMI: 84, GRAVEL: 85, LAKE: 86, SAND: 87, PARASOL: 88, EBUTAI: 89, PETALS: 90, MOSS: 91, ZATAKU: 92, KUSURI: 93,
+  // 2026-12-19：エクストラステージ「サキュバス学園」（dungeon/academyTerrains.js・ui/academy3d.js）
+  //   床＝HALLWAY 校舎の廊下・CLASSFLOOR 教室の板の床・GYMFLOOR 体育館の床・TRACK グラウンドのトラック・POOLDECK プールサイド・TILEF 白いタイル・REDCARPET 絨毯・GROUND グラウンドの土
+  //   壁で見える＝SDESK 生徒の机・TDESK 長い机（教卓・実験台・調理台・食堂の机）・SICKBED 保健室のベッド・POOLW プールの水（平ら）・VAULT 跳び箱・GPIANO グランドピアノ・KCOUNTER 購買のカウンター・FLOWERBED 花壇・BENCH ベンチ・PRESDESK 生徒会長の机
+  //   壁で見えない＝LOCKER ロッカー・戸棚・BOOKCASE 本棚・BBOARD 黒板のある壁（建物の壁）・YASHIRO 裏庭の社
+  HALLWAY: 94, CLASSFLOOR: 95, GYMFLOOR: 96, TRACK: 97, POOLDECK: 98, TILEF: 99, REDCARPET: 100, GROUND: 101,
+  SDESK: 102, TDESK: 103, SICKBED: 104, POOLW: 105, VAULT: 106, GPIANO: 107, KCOUNTER: 108, FLOWERBED: 109, BENCH: 110, PRESDESK: 111,
+  LOCKER: 112, BOOKCASE: 113, BBOARD: 114, YASHIRO: 115, CAFETBL: 116, TORIIP: 117 };   // CAFETBL 喫茶の丸テーブル・TORIIP 鳥居の柱（どちらも壁・見える）   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
 /** 淫魔城：床の上に立つ置き物と吹き抜け。となりの壁は、床に面した壁として描く（角に置き物があっても黒くならない。2026-12-05） */
 export const CASTLE_OPEN_DECO = new Set([DECO.HEDGE, DECO.CANDELA, DECO.WARDROBE, DECO.BUST, DECO.HCAGE, DECO.CAULDRON, DECO.TUB, DECO.DESK, DECO.SHELF, DECO.BARS, DECO.VOID]);
   //   // CANDELA：舞踏室の金の大燭台（壁。見通しは通す。2026-12-03）

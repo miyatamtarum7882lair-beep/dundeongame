@@ -678,3 +678,6 @@ export function drawEastPropPersp(view, g, map, x, y, T, P, cam, time, alpha, di
   g.restore();
   return true;
 }
+
+/** 床・水・岩の部品（2026-12-19：サキュバス学園 ui/academy3d.js でも使う） */
+export const EAST_PARTS = { speck, slabs, moss, petals, gravel, boards, sand, ebutai, rockTop, waterCached, glyph };

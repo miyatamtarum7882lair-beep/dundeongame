@@ -46,5 +46,12 @@ export const STAGE_GUESTS = {
     theme: '東洋の町に来た子',
     girls: ['bustFox', 'peonyFox', 'oldFox', 'shrinkWitch', 'milkMama', 'fallenSister', 'veilDancer', 'bellGirl', 'pirate', 'dragonMiko'],
     combos: []
+  },
+  // サキュバス学園（エクストラステージ 2。2026-12-19）：学園の 23 人（data/academyGirls.js）と、学園に通う・見学に来た子
+  //   区画ごとの出やすさは data/terrainCast.js の academy
+  academy: {
+    theme: '学園に通う子・見学に来た子',
+    girls: ['prefect', 'seniorWitch', 'bully', 'dropoutMage', 'traineeSuccubus', 'nigiIdol'],
+    combos: []
   }
 };
