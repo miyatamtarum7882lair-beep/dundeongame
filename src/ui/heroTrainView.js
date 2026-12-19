@@ -4,13 +4,7 @@
 //   武闘家ちゃんがいるときの稽古（いくつもの値がいっしょに上がる）は ui/companionView.js
 import { pillarChoices, previewGain, applyTrain, trainReady, STAT_LABEL } from '../battle/heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /** 鍛えた結果の 1 行（「口の耐性 +8 → +16」など） */
 export function gainLine(r) {

@@ -19,8 +19,8 @@ import { DECO } from '../dungeon/generate.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { easeWeakness } from './weakness.js';
 import { heroFloorGifts } from './heroUps.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
 export const floorMethods = {

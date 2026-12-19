@@ -171,6 +171,28 @@ export const SHOTS = {
     se: { throw: 'holyChime', fly: 'closeBreath', hit: ['heartBurst', 'holyChime'], heavy: 'thud' },
     lines: { throw: ['光を、あなたに', '祈りましょう', 'ゆっくり参ります。……よけますか？', '光よ……あの方を、包んで'], hit: ['受けとめましたね♡ ……台帳に、書いておきます', 'その光、もう抜けませんよ♡', '記帳しておきますね。……命中、と'] },
     streak: { need: 3, act: 'pull', label: '告解の呼び声' }
+  },
+  // ---- サキュバス学園（2026-12-20）：口・ハートの子が、遠くからも ----
+  kissmarkCheer: {   // 応援の投げキッス：2 つつづけて
+    label: '応援の投げキッス', kind: 'kiss', grow: 'double', growText: '投げキッスが、2 つつづけて飛んでくる（2 つ目は、よけた先へ）', everySec: 3.0, aimSec: 0.45, speedTiles: 2.7, range: 6, mpRate: 0.028, area: 0, attr: 'mouth',
+    look: { glyph: '💋', size: 1.05, color: '#ff5fa8', trail: '#ffd0e6' },
+    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    lines: { throw: ['ふれー♡ ……ちゅっ！', 'エール、とどけー♡', 'はい、応援のキス♡', 'よけたら、応援にならないよ？'], hit: ['命中♡ ……元気、出た？ 力は、抜けたみたいだけど', 'ほら、印がついた♡', 'ちゃんと受け取って、えらい♡'] },
+    streak: { need: 4, act: 'kissStorm', label: '応援のキスの嵐' }
+  },
+  fanserviceIdol: {   // ファンサの投げキッス：客席へ、いくつも
+    label: 'ファンサの投げキッス', kind: 'kiss', grow: 'volley', growText: '投げキッスが、一度にいくつも飛んでくる（まわりへ散らばる）', everySec: 3.4, aimSec: 0.5, speedTiles: 2.6, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
+    look: { glyph: '💋', size: 1.0, color: '#ffb0d8', trail: '#fff0b0' },
+    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'heartPop'] },
+    lines: { throw: ['いちばん後ろまで、とどけ♡', 'はい、投げキッス♡', 'いま、目が合ったよね？ ……ちゅっ', 'ファンサ、いくよー♡'], hit: ['受け取ってくれた♡ ……推し、決まりだね', 'いまの、きみにだけだよ？', 'えへへ、顔に出てる♡'] },
+    streak: { need: 4, act: 'pull', label: '最前列へ、おいで' }
+  },
+  heartHandsMaid: {   // 萌え萌えのハート：ゆっくり追いかけてくる
+    label: '萌え萌えのハート', kind: 'heart', grow: 'homing', growText: 'ハートが追いかけてくる（途中で、いまの場所へ曲がる）', everySec: 3.2, aimSec: 0.5, speedTiles: 2.6, range: 6, mpRate: 0.028, area: 0, attr: 'bust',
+    look: { glyph: '♥', size: 1.15, color: '#ff8fc8', trail: '#bfe8ff' },
+    se: { throw: 'heartPop', fly: 'missWhoosh', hit: ['heartBurst', 'heartPop'] },
+    lines: { throw: ['おいしくなーれ♡', 'ハート、お届けします♡', 'はい、もえもえ……♡', 'よけないでくださいね？'], hit: ['お受け取り、ありがとうございます♡', 'あ、お顔がゆるみました♡', 'ハート、ちゃんと届きましたね♡'] },
+    streak: { need: 4, act: 'pull', label: 'おかえりなさいませ' }
   }
 };
 

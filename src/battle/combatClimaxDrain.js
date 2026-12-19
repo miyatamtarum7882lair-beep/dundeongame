@@ -11,6 +11,7 @@
 //   ポップアップ：吸われるたびに、その部位の「◯◯に弱い +x%」（デバフ）。能力は statPerPulse ずつ貯まり、1 を越えた回に、その子が好きな能力を吸う（「我慢の最大値 -1」など）
 import { lineageOf } from '../data/lineages.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
+import { pick, round1 } from '../core/util.js';
 
 /** 部位ごとの動き：shapes（粒）・words（擬音）・part（その子の体の高さ。0 足もと 〜 1 頭）・heroPart（主人公の、吸われる所） */
 const CHARM = {
@@ -23,9 +24,6 @@ const CHARM = {
 };
 /** 系統ごとに、粒の形を 1 つ足す（女の子ごとに見た目が変わる） */
 const LINEAGE_SHAPE = { thief: 'coin', imp: 'fang', maid: 'ribbon', succubus: 'bat', gal: 'star', onee: 'rose', fallen: 'cross', idol: 'note', bunny: 'card', monster: 'flame' };
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const round1 = (v) => Math.round(v * 10) / 10;
 
 export const climaxDrainMethods = {
   /** その子の、絶頂のドレインの見た目（部位・形・色・言葉） */

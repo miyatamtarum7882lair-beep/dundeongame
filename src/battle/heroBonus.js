@@ -6,7 +6,6 @@
 //   ・着けている装身具（currentRun.relics。data/relics.js。呪いを含む）
 // ステータスの一覧（gameMenu）も、ここの値をそのまま出す。
 import { WEAPON_IDS } from '../data/weapons.js';
-import { skillParams } from '../data/runSkills.js';
 import { relicsOf, RELICS } from '../data/relics.js';
 import { weaponItemEff } from '../data/equipment.js';
 import { trainAtkMul } from './heroTrain.js';

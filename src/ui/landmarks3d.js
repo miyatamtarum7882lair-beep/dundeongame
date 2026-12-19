@@ -9,16 +9,9 @@
 //   canopy   屋敷「天蓋の寝台の高座」：高座の上の、天蓋つきの大きな寝台
 
 import { drawChasmRow } from './stage1Craft.js';
+import { heartPath } from './camp3dKit.js';
 
 const TAU = Math.PI * 2;
-
-function heartPath(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.9);
-  g.bezierCurveTo(x - s * 1.25, y + s * 0.05, x - s * 0.75, y - s * 0.95, x, y - s * 0.35);
-  g.bezierCurveTo(x + s * 0.75, y - s * 0.95, x + s * 1.25, y + s * 0.05, x, y + s * 0.9);
-  g.closePath();
-}
 
 function quad(g, a, b, c, d, fill) {
   g.fillStyle = fill;

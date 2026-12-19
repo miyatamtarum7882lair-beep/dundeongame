@@ -1,6 +1,5 @@
 // File: src/data/shopCatalog.js
 // アイテム・装備・拠点の強化の一覧（名前と説明）。数値は balance.js の economy / merchant / baseCamp。
-import { ENEMIES_BY_ID } from './enemies.js';
 
 // 消耗品。保存先は persistent.consumables[id]（個数）
 //   2026-11-24：安らぎの香・誘惑の香水・身代わりのお守り・解呪の札・堕落の蜜を削除（4 つに絞った）

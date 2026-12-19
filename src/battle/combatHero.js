@@ -6,9 +6,9 @@ import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
 import { recordMarkEvent } from './learning.js';
 import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
-import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
+import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
-import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff, fistTouchRate } from './heroBonus.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 
 // 武器ごとの、振る音（空振りでも鳴る。2026-12-08）

@@ -2,7 +2,6 @@
 // 最上位技：敵 1 体に 1 つ。上位技が「改」になり、その子のレベルが B.ultimate.minLevel 以上になると使ってくる。
 // ここから skills.js（定義）・defeatSkills.js（名前）・skillStages.js（演出の台本）・balance.js（数値）へ配る。
 // 演出は共通の型（ultimateStage）を、部位ごとの形と、その子の掛け声・決め台詞で変える。
-import { CONDITIONS } from './conditioning.js';
 import { ENEMIES } from './enemies.js';
 
 // [敵ID, 技名, 部位, 射程, 構えの台詞, 決め台詞, 掛け声]

@@ -1,19 +1,18 @@
 // File: src/ui/pafuFx.js
 // ぱふぱふのメイド喫茶（2026-12-19。battle/girls/academy/pafuMaid.js）の HUD の演出：
-//   左下の 2 つのオーブのすぐ上に、黒いフリルのビキニの大きな胸が浮かんで、左の胸はレベルのオーブへ、右の胸はウェブのオーブへ、
-//   交互に、ぱふっ、ぱふっ、と弾むように押しあてられる（管は、谷間の手前に立ったまま）。
+//   黒いフリルのビキニの大きな胸が、濃さの管を左右から挟んで、左下の 2 つのオーブに乗る（管は、いちばん手前。置き方は ui/tubeBust.js）。
+//   左の胸はレベルのオーブへ、右の胸はウェブのオーブへ、交互に、ぱふっ、ぱふっ、と弾むように押しあてられる。
 //   押しあてられたオーブは、やわらかさに沈んで、中身が、枝管を通って、濃さの管へ送りこまれる（レベルからは白・ウェブのノードは青）。
 //   続けるほど、リズムが速くなる。やめると、胸は上がって消えるが、溶けこんだぶんの札は残る。
 //   果てたとき：管の先から、ハートが、彼女のほうへ、まとめて流れていく。
-//   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（オーブ 1 つに、胸が 1 つ）
-import { SKIN, PINK, NODE_BLUE, Bits, ChestSway, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+//   胸は、届いた絵（ui/chestArt.js の pafu）。読みこめるまで・無いときは、色だけ合わせた仮の絵。管が約 13cm：胸は、遠近で小さめ
+import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
-const BIKINI = { fill: '#1b1420', edge: '#3a2c44', frill: '#2a2032' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const PEEK = 1.4;
 const FLOW = 0.62;      // 枝管を流れて、管へ届くまで
 const MOUTH_A = 0.8;    // オーブの口の向き（ななめ上）
-import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
 
 export class PafuFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -155,23 +154,23 @@ export class PafuFx {
     if (this.k > 0.01) {
       const a = easeOut(this.k);
       const peek = !this.act && this.peek > 0;
-      const R = Math.max(40, level.r * 1.18);
+      // 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。左の胸はレベルへ、右の胸はウェブへ、かわりばんこに、ぱふっ
+      const G = tubeBustGeo({ tube, level, web });
+      const R = G.R;
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 4 * clamp01(this.peek / PEEK) : 0;
-      const side = (o, which, s) => {
-        const p = this.press(which);
-        return { x: o.x - s * 4, y: o.y - o.r - R * 0.6 - 10 + 15 * Math.max(0, p) - 4 * Math.min(0, p) - (1 - a) * 60 - (peek ? 22 : 0) + jig * s, p };
-      };
-      const L = side(level, 'level', -1);
-      const Rr = side(web, 'web', 1);
-      {   // リズムで上下して、押しつけるたびに、遅れて、たぷん（左右は別々に）
-        const J = this.sway.follow(L.y, R, Rr.y, R * 0.15);
-        L.y += J[0].dy; L.j = J[0];
-        Rr.y += J[1].dy; Rr.j = J[1];
-      }
-      g.save();
-      tubeCutout(g, tube, join);
-      this.drawBust(g, L, Rr, R, a);
-      g.restore();
+      const y = G.top - R * 0.5 - 8 - (1 - a) * 60 - (peek ? 22 : 0);
+      const P = [this.press('level'), this.press('web')];
+      const J = this.sway.follow(y, R, y, R * 0.15);   // リズムで上下して、押しつけるたびに、遅れて、たぷん（左右は別々に）
+      const form = J.map((j, i) => clamp01(Math.max(0, P[i]) + 0.85 * Math.max(0, j.wave)));
+      drawTubeBust(g, 'pafu', { tube, join }, {
+        G, y, alpha: a, color: this.color,
+        dy: J.map((j, i) => 15 * Math.max(0, P[i]) - 4 * Math.min(0, P[i]) + jig * (i ? 1 : -1) + j.dy),
+        pinch: this.act ? J.map((j, i) => 0.3 + 0.5 * Math.max(0, j.wave) + 0.4 * Math.max(0, P[i])) : 0,
+        press: form,
+        lift: J.map((j) => 0.9 * Math.max(0, -j.wave)),
+        sx: J.map((j, i) => (1 + 0.05 * form[i]) * j.sx), sy: J.map((j, i) => (1 - 0.06 * form[i]) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
+        hands: { grip: form }
+      });
       // 速くなった：「ぱふぱふぱふ♡」の、小さな弧
       if (this.fast > 0.02) {
         g.save();
@@ -179,10 +178,10 @@ export class PafuFx {
         g.strokeStyle = '#ffffff';
         g.lineWidth = 1.6;
         g.lineCap = 'round';
-        for (const [b, s] of [[L, -1], [Rr, 1]]) {
+        for (const s of [-1, 1]) {
           for (const r of [R * 1.12, R * 1.24]) {
             g.beginPath();
-            g.arc(b.x, b.y, r, s < 0 ? Math.PI * 0.9 : -Math.PI * 0.1, s < 0 ? Math.PI * 1.1 : Math.PI * 0.1);
+            g.arc(G.cx + s * (G.tw / 2 + R * 0.9), y, r, s < 0 ? Math.PI * 0.9 : -Math.PI * 0.1, s < 0 ? Math.PI * 1.1 : Math.PI * 0.1);
             g.stroke();
           }
         }
@@ -204,131 +203,5 @@ export class PafuFx {
       const m = `×${this.mul.toFixed(2)}${this.melt > 0 ? `・ノード ${this.melt}` : ''}`;
       pill(g, { left: labelLeft, y: labelY, text: this.act ? `ぱふぱふ ${m}（あと ${Math.max(0, this.left)}）` : `溶けこみ ${m}`, color: this.color, font: this.font });
     }
-  }
-
-  /** 黒いフリルのビキニの胸。L・Rr：左右の胸の { x, y, p（押しこみ）}。上（鎖骨から上）は、薄く消える */
-  drawBust(g, L, Rr, R, alpha) {
-    if (!(alpha > 0.01)) return;
-    g.save();
-    g.globalAlpha *= alpha;
-    const cx = (L.x + Rr.x) / 2;
-    const cy = Math.min(L.y, Rr.y);
-    const art = chestArt('pafu');
-    if (art) {   // 届いた絵（2026-12-20）：土台 → 左右の胸（押しつけた瞬間は、底が平たい形へ）
-      drawChestBase(g, art, cx, cy + R * 0.55, (Rr.x - L.x) + R * 2.6);
-      for (const [b, s] of [[L, -1], [Rr, 1]]) {
-        const p = clamp01(Math.max(0, b.p) + 0.85 * Math.max(0, b.j?.wave ?? 0));
-        drawChestBreast(g, art, b.x, b.y, R, s, { press: p, sx: (1 + 0.05 * p) * (b.j?.sx ?? 1), sy: (1 - 0.06 * p) * (b.j?.sy ?? 1), glow: rgba(this.color, 0.6), glossDy: -(b.j?.lag ?? 0) * 0.3 });
-      }
-      g.restore();
-      return;
-    }
-    // 胸もとの肌（上へ薄く消える）
-    const fade = g.createLinearGradient(0, cy - R * 2.2, 0, cy + R * 0.2);
-    fade.addColorStop(0, rgba(SKIN.mid, 0));
-    fade.addColorStop(0.5, rgba(SKIN.mid, 0.95));
-    fade.addColorStop(1, rgba(SKIN.shade, 1));
-    g.fillStyle = fade;
-    g.beginPath();
-    g.moveTo(cx - R * 1.2, cy - R * 2.2);
-    g.bezierCurveTo(cx - R * 1.3, cy - R * 1.3, L.x - R * 0.98, cy - R * 0.9, L.x - R * 0.95, L.y);
-    g.lineTo(Rr.x + R * 0.95, Rr.y);
-    g.bezierCurveTo(Rr.x + R * 0.98, cy - R * 0.9, cx + R * 1.3, cy - R * 1.3, cx + R * 1.2, cy - R * 2.2);
-    g.closePath();
-    g.fill();
-    // 首もとの黒いリボン
-    g.fillStyle = BIKINI.fill;
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(cx, cy - R * 1.52);
-      g.lineTo(cx + s * R * 0.3, cy - R * 1.7);
-      g.lineTo(cx + s * R * 0.3, cy - R * 1.34);
-      g.closePath();
-      g.fill();
-    }
-    // 肩ひも（上へ薄く消える）
-    g.strokeStyle = rgba(BIKINI.fill, 0.85);
-    g.lineWidth = 2;
-    for (const [b, s] of [[L, -1], [Rr, 1]]) {
-      g.beginPath();
-      g.moveTo(b.x + s * R * 0.55, b.y - R * 0.05);
-      g.lineTo(b.x + s * R * 0.5, cy - R * 1.7);
-      g.stroke();
-    }
-    for (const [b, s] of [[L, -1], [Rr, 1]]) {
-      const p = Math.max(0, b.p);
-      const rx = R * (1 + 0.07 * p) * (b.j?.sx ?? 1);
-      const ry = R * (1 - 0.11 * p) * (b.j?.sy ?? 1);
-      const gr = g.createRadialGradient(b.x - R * 0.32, b.y - R * 0.44, R * 0.08, b.x, b.y, R * 1.04);
-      gr.addColorStop(0, SKIN.light);
-      gr.addColorStop(0.48, SKIN.mid);
-      gr.addColorStop(0.88, SKIN.shade);
-      gr.addColorStop(1, SKIN.deep);
-      g.fillStyle = gr;
-      g.shadowColor = rgba(this.color, 0.6);
-      g.shadowBlur = 10;
-      g.beginPath();
-      g.ellipse(b.x, b.y, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-      g.shadowBlur = 0;
-      // 黒いビキニのカップ（胸の下・外がわを包む）と、フリルのふち
-      g.save();
-      g.beginPath();
-      g.ellipse(b.x, b.y, rx, ry, 0, 0, Math.PI * 2);
-      g.clip();
-      const ccx = b.x + s * R * 0.34;
-      const ccy = b.y + R * 1.02;
-      const cup = g.createLinearGradient(0, b.y - R * 0.1, 0, b.y + R);
-      cup.addColorStop(0, '#332640');
-      cup.addColorStop(1, BIKINI.fill);
-      g.fillStyle = cup;
-      g.beginPath();
-      g.arc(ccx, ccy, R * 1.08, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = BIKINI.frill;
-      g.strokeStyle = BIKINI.edge;
-      g.lineWidth = 1;
-      for (let i = 0; i < 12; i++) {
-        const an = -Math.PI + (i / 11) * Math.PI;
-        g.beginPath();
-        g.arc(ccx + Math.cos(an) * R * 1.08, ccy + Math.sin(an) * R * 1.08, R * 0.11, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-      // 布のつや
-      g.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-      g.lineWidth = R * 0.07;
-      g.beginPath();
-      g.arc(b.x, b.y, R * 0.8, Math.PI * 0.25, Math.PI * 0.5);
-      g.stroke();
-      // カップのふちの、白いレースの線
-      g.strokeStyle = 'rgba(255, 240, 248, 0.55)';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.arc(ccx, ccy, R * 0.95, -Math.PI, 0);
-      g.stroke();
-      g.restore();
-      // 肌のつや
-      g.fillStyle = 'rgba(255, 255, 255, 0.55)';
-      g.beginPath();
-      g.ellipse(b.x - R * 0.34, b.y - R * 0.5, R * 0.22, R * 0.1, -0.55, 0, Math.PI * 2);
-      g.fill();
-      skinGloss(g, b.x, b.y, R, { side: s });
-      // 下のふち（オーブに当たるところ）の、桃色の照り返し
-      g.strokeStyle = rgba(PINK.soft, 0.55 + 0.4 * p);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(b.x, b.y, rx - 1.5, ry - 1.5, 0, Math.PI * 0.2, Math.PI * 0.8);
-      g.stroke();
-    }
-    // 谷間の線
-    g.strokeStyle = SKIN.line;
-    g.lineWidth = 1.8;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(cx, cy - R * 0.5);
-    g.lineTo(cx, cy + R * 0.5);
-    g.stroke();
-    g.restore();
   }
 }

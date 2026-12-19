@@ -14,6 +14,7 @@
 //   谷間にしまう：胸の大きい子が拾った雫は、谷間にしまわれる（頭上に「谷間◯」）。その子を倒すと、まとめてこぼれ出る（拾い戻せる）
 //   画面は揺らさない（揺れるのは、女の子の絵だけ）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick } from '../core/util.js';
 
 const PARTS = ['bust', 'hip'];
 // 下敷きにする技（お尻で座る・胸でのしかかる）
@@ -330,4 +331,3 @@ export const bigBodyMethods = {
   }
 };
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];

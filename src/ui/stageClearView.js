@@ -1,15 +1,10 @@
 // File: src/ui/stageClearView.js
 // ステージクリアの演出（2026-11-22）。ピンクの光が広がって「ステージクリア」、ステージの名前と、持ち帰ったもの。
 //   ハートが舞い上がり、数字が順に出る。クリック・キーで次へ（autoSec 秒でも、自動で拠点へ）
+import { el } from './uiKit.js';
+
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
 
 /**
  * @param {object} o

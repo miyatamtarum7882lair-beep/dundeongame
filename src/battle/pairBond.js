@@ -5,13 +5,13 @@
 //   段階2（stages[1] 秒）  負け癖の共有：主人公の負け癖が、二人のうち重いほうにそろう（永続）。こすり合わせた部位の技が強化
 //   完遂（durationSec 秒）  特別な能力：二人でユナイト攻撃ができるようになる。絆は永続で記録され、次からは早く結ばれる
 // こすり合わせている間、二人は動かない。主人公が攻撃すると中断する（それまでの強化は残る）。
-import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { ATTRS } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk, climbOk, levelAt } from '../dungeon/levels.js';
 
 const standOf = (map, u) => levelAt(map, u.tx, u.ty);
-import { sharedGroup, ENEMY_GROUPS } from '../data/enemyGroups.js';
+import { sharedGroup } from '../data/enemyGroups.js';
 import { conditionOfRace } from './economy.js';
 import { getMarkScore, markTier, recordMarkEvent } from './learning.js';
 import { memoryOf } from './enemyMemory.js';

@@ -7,8 +7,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { styleIdOf } from './enemyStyle.js';
 import { SKILL_DEFS } from '../data/skills.js';
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 export const skillTypeMethods = {
   /** すり抜け：主人公の背中側のマスへ一瞬で回り込む（空いていなければ、隣の空きマスへ） */

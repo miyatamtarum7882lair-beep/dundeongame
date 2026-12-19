@@ -6,18 +6,9 @@
 //   大燭台（立体）：部屋のすみの、金の五本の燭台（明かりの元）。シャンデリアは、ほかの部屋と同じ（大きな部屋の真ん中）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const ballroomRoomAt = (exp, x, y) => roomOfKindAt(exp, 'ballroom', x, y);
-
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 
 /** スポットの位置（ワールドの量。部屋の真ん中のまわりを巡る）。dungeonView の明かりの地図でも使う */
 export function ballroomSpots(r, T, time) {

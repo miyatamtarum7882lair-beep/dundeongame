@@ -15,8 +15,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { lxSyncThread } from './girls/stage4/others.js';
+import { pick } from '../core/util.js';
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const SS = (c) => c.B.senseShare;
 const REASON_TEXT = {
   watch: '見入りすぎて……',

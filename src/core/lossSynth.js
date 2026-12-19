@@ -11,8 +11,8 @@
 //   部品は synthParts（鈴・息・鼻声・泡）。音の部品の数（audio.js の maxSources）を食いすぎないよう、1 つの音で 40 個ほどまで
 import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, hum, suckReal } from './synthParts.js';
 import { jit } from './enemySynth.js';
+import { clamp01 } from './util.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 
 // ---- 部品 ----

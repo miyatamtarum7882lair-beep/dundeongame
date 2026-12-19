@@ -14,6 +14,7 @@ import { tasteOf, tasteCfg } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul, addEdgeXp, edgeTitleOf } from './edgeMastery.js';
 import { styleShowOffMul } from './enemyStyle.js';
 import { BURST_MOCK } from '../data/burstMock.js';
+import { pick } from '../core/util.js';
 
 // 感じ方（子によって違う）：頭上の短い言葉・台詞・ログの言い方
 const SENSE_KINDS = [
@@ -62,7 +63,6 @@ const HANDOFF_LINES = [
 const SNIFFER_LINES = ['くんくん……♡', 'すんすん……♡ まだ薄いかな', 'もうすぐ……♡', '……感じる♡', 'ぞわっ……♡ 濃くなってきた', 'ぺろっ……♡ あまい'];
 // 合図（全員そろって）
 const CUE_LINES = ['せーの♡', 'みんなで……せーのっ♡', 'いまっ♡ ぜんぶちょうだい♡', 'はい、解禁♡', 'ぜんぶ、出しちゃお♡'];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const scentMethods = {
   // 経験値の気配（0〜1）。MP が減るほど（絶頂が近いほど）強い

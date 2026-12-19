@@ -10,6 +10,7 @@ import { HO_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'hipOnee';
 const SYS = HO_DIALOGUE.sys;
@@ -17,7 +18,6 @@ const PUNISH = ['hoPunish', 'hoUltCrush'];
 
 const cfg = (c) => webCfg(c.p, 'hipOnee', c.B) ?? c.B.girls.hipOnee;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `ho.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;
 /** 返した回数（ふつうは階ごとに 0 に戻る。覚えておきなさい：半分残る） */
 export function counters(c) {

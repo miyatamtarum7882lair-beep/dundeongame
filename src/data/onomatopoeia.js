@@ -1,6 +1,7 @@
 // File: src/data/onomatopoeia.js
 // オノマトペ（2026-12-16。ui/onoma.js が桃色の文字で出す）：技の拍ごと・ぴゅっぴゅ・金的・もみほぐし
 //   技は、演出の型（data/strikeFx.js の motion）から選ぶ。型が分からなければ、部位（attr）から
+import { pick } from '../core/util.js';
 
 /** 技の型 → 拍ごとの言葉 */
 export const ONOMA_BY_MOTION = {
@@ -60,7 +61,6 @@ export const ONOMA_SPURT = [
   ['どぴゅるるるっ♡', 'びゅるるるっ♡', 'どっぴゅん♡']
 ];
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 /** 技の拍の言葉 */
 export function onomaForStrike(motion, attr = null) {
   return pick(ONOMA_BY_MOTION[motion] ?? ONOMA_BY_ATTR[attr] ?? ONOMA_BY_ATTR.all);

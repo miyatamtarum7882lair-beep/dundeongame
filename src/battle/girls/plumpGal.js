@@ -14,6 +14,7 @@ import { attrWeakMul } from '../weakness.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { treeSkillsOf } from '../skillTree.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'plumpGal';
 const K_THRILL = 'plumpGal.thrill';
@@ -22,7 +23,6 @@ const WATCHES = ['plumpWatch'];
 
 const cfg = (c) => webCfg(c.p, 'plumpGal', c.B) ?? c.B.girls.plumpGal;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `plump.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const thrillOf = (c) => c.meter(K_THRILL);
 const watchDist = (c) => (flag(c, 'far') ? cfg(c).watchDistFar : cfg(c).watchDist);
 /** ほかの子が主人公を拘束している（彼女は見物に回る） */

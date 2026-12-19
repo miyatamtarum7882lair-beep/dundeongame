@@ -23,8 +23,8 @@ import {
   FALLEN_ABILITIES, ADVENTURER_FAN_LINES, ADVENTURER_GIFTS, advRank,
   ADVENTURER_CAUGHT, ADVENTURER_DRAIN_LINES, ADVENTURER_WATCH_LINES, ADVENTURER_EMPTY_LINES, ADVENTURER_FALL_LINES
 } from '../data/adventurers.js';
+import { pick } from '../core/util.js';
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const between = ([a, b]) => a + Math.random() * (b - a);
 /** 堕ちた子（元・冒険者） */
 export const isFallen = (u) => Boolean(ENEMIES_BY_ID[u?.speciesId]?.npcOnly && !ENEMIES_BY_ID[u?.speciesId]?.summonOnly);   // 召喚の子（2026-12-12）は、元・冒険者ではない

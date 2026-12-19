@@ -1,5 +1,6 @@
 import { ENEMIES_BY_ID } from './enemies.js';
 import { charmAttrsOf } from './charmAttrs.js';
+import { clamp } from '../core/util.js';
 
 // 仮置き。タイトルの設定画面で敵ごとに上書きできる画像上の位置（0〜1）。
 export const ATTR_DEFAULT_POINTS = {
@@ -15,7 +16,6 @@ export const ATTR_DEFAULT_POINTS = {
 //   演出（チャームポイントに触れる的・技で果てるシーンの寄り）は、部位の位置をねらう。無ければ中心と同じ
 export const FOCUS_ATTRS = ['mouth', 'hand'];
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v, digits) => Math.round(v * 10 ** digits) / 10 ** digits;
 
 /** @param {{zoomMin:number, zoomMax:number, defaultZoom:number}} range */

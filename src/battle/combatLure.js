@@ -15,9 +15,8 @@ import { playFinisherHit } from './finisherFx.js';
 import { ATTRS } from '../data/enemies.js';
 import { loseHeroExp } from './expDrain.js';
 import { expNeeded, expScale } from './damage.js';
-import { charmAttrsOf } from '../data/charmAttrs.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FINISHER_LINES = ['ふふ、自分から来たの？♡ ……いいよ、ぜんぶあげる', 'わかってて来たんだ♡ ……じゃあ、本気で', 'その顔……食らいたかったんだね♡', '印、見えてたよね？ それでも来ちゃうんだ', '負けたくないのに、足は正直だね', 'いらっしゃい。……いちばん痛いの、あげる'];
 // 吸い取ったときの台詞
 const STEAL_LINES = {

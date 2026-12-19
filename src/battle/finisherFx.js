@@ -2,8 +2,7 @@
 // 必殺技の一撃ごとの演出。その子の型（motif：data/finisherSignatures.js）ごとに、まるで違う見せ方をする。
 //   open：最初の一撃の前に一度だけ（紋様・画面の色）／hit：一撃ごと／fin：最後の一撃に重ねる締め
 //   言葉の出し方も型ごとに変えられる（say: false なら、型の中で自分で出す）
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick, rand } from '../core/util.js';
 
 /** 演出の道具箱：位置（主人公・その子）と、よく使う fx を短く書けるように */
 function kit(c, pl, index, count) {

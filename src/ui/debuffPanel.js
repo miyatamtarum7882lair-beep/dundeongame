@@ -4,6 +4,7 @@ import { listMarks } from '../battle/defeatMarks.js';
 import { COMBO_BY_ID2 } from '../data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { round1 } from '../core/util.js';
 
 const DEEPEN_SEC = 2.4;
 const deepened = new Map();   // デバフID → 深まった時刻（clock.time）
@@ -46,8 +47,6 @@ export function debuffDesc(persistent, B, w) {
     '果てる・負けるたびに深まる。拠点で、雪辱ポイントを使って消せる'
   ];
 }
-
-const round1 = (v) => Math.round(v * 10) / 10;
 
 /** 欄に並べるもの。stage：弱さを step ごとの段に直したもの（ハートの数）。上限は無い */
 export function collectDebuffs(persistent, B) {

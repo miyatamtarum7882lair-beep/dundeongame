@@ -1,8 +1,7 @@
 // File: src/ui/treeCard.js
 // スキルツリーの見え方（図鑑・ステータス画面）。中身は battle/skillTree.js の treeView
-import { el, card } from './uiKit.js';
-import { BRANCHES, ZONES } from '../data/skillTrees.js';
-import { CLIMAX_KINDS } from '../data/climaxKinds.js';
+import { el } from './uiKit.js';
+import { ZONES } from '../data/skillTrees.js';
 
 /** ステータス画面：子ごとに 1 行（名前と、枝ごとの段） */
 export function buildTreeSummaryRow(name, color, view) {

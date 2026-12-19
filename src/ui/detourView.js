@@ -4,13 +4,7 @@
 import { DETOURS_BY_ID } from '../data/detours.js';
 import { stageCfg } from '../data/stages.js';
 import { BROTHEL_BY_ID, BROTHEL_ICONS } from '../data/brothelFloors.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /**
  * @param {{ B: object, options: string[], floor: number, terrains?: string[], exits?: object|null, stageId?: string, onChoose: (id: string, terrain: string|null) => void }} o

@@ -1,12 +1,12 @@
 // File: src/ui/bustPressFx.js
 // のしかかりの化学部長（2026-12-19。battle/girls/academy/pressChemist.js）の HUD の演出：
-//   左下の 2 つのオーブの上に、つやのある黒いラテックスに包まれた大きな胸が、上から、ずっしりと乗る（管は、谷間の手前に立ったまま）。
+//   つやのある黒いラテックスに包まれた大きな胸が、上から降りてきて、濃さの管を左右から挟み、左下の 2 つのオーブに、ずっしりと乗る（管は、いちばん手前。置き方は ui/tubeBust.js）。
 //   段ごとに、少しずつ沈んで、2 つのオーブが、むにゅっと平たく押しつぶされ、オーブの外のふちと管の根もとから、雫が押し出される。
 //   最後の段は、ぎゅうっと押しきる（大きな輪と、青いノードの雫）。そのあと、ふっと持ち上がって離れる。
 //   誘いを断ると、胸が、オーブのすぐ上で、たぷんと揺れて、帰っていく（乗せない）。
-//   胸は、届いた絵（ui/chestArt.js の press。2026-12-20）。読みこめるまで・無いときは、コードで描いた仮の絵。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
-import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
-import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
+//   胸は、届いた絵（ui/chestArt.js の press。2026-12-20）。読みこめるまで・無いときは、色だけ合わせた仮の絵。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
+import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
 const LATEX = { light: '#9585aa', mid: '#3b2d49', shade: '#1d1626', deep: '#0c0911' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
@@ -113,11 +113,9 @@ export class BustPressFx {
    */
   draw(g, { level, web, tube = null, join = null, labelLeft = null, labelY = null }) {
     if (!level || !web) return;
-    const cx = (level.x + web.x) / 2;
-    const w = (web.x + web.r) - (level.x - level.r);
-    const top = Math.min(level.y - level.r, web.y - web.r);
+    const G = tubeBustGeo({ tube, level, web });
+    const { cx, w, top, R } = G;
     this.at = { cx, w, top, level, web };
-    const R = w * 0.285;                                  // 胸の丸み
     if (this.k > 0.01) {
       const peek = !this.on && this.peek > 0;
       const a = easeOut(this.k);
@@ -125,10 +123,20 @@ export class BustPressFx {
       const hit = (this.land > 0 ? wobble(1 - this.land, 3) : 0) + (this.push > 0 ? wobble(1 - this.push, 2.6) * (this.final ? 1.4 : 1) : 0);
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 5 * clamp01(this.peek / PEEK) : 0;
       const y = top - R * 0.5 + sink + 4 * Math.max(0, hit) - (1 - a) * 70 - (peek ? 26 : 0) + jig;
-      g.save();
-      tubeCutout(g, tube, join);
-      this.drawBust(g, cx, y, R, a, hit, this.sway.follow(y, R, y, R * 0.1));
-      g.restore();
+      // 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。乗っているあいだ、段ごとに、深く挟む。体重をかけ直す拍で、底がつぶれる
+      const J = this.sway.follow(y, R, y, R * 0.1);
+      const p = this.on ? clamp01(0.3 + 0.7 * this.weight() + 0.5 * Math.max(0, hit)) : 0;
+      const flat = 1 - 0.09 * Math.max(0, hit) - 0.05 * this.weight();
+      const wide = 1 + 0.06 * Math.max(0, hit) + 0.04 * this.weight();
+      drawTubeBust(g, 'press', { tube, join }, {
+        G, y, alpha: a, color: this.color, skin: LATEX,
+        dy: J.map((j) => j.dy),
+        pinch: J.map((j) => (this.on ? 0.35 + 0.5 * this.weight() + 0.3 * Math.max(0, j.wave) + 0.4 * Math.max(0, hit) : 0)),
+        press: J.map((j) => clamp01(p + 0.25 * j.wave)),
+        lift: J.map((j) => (this.on ? 0.9 * Math.max(0, -j.wave) * (1 - p) : 0)),
+        sx: J.map((j) => j.sx * wide), sy: J.map((j) => j.sy * flat), glossDy: J.map((j) => -j.dy * 0.3),
+        hands: this.on ? { grip: J.map((j) => clamp01(p * 0.6 + 0.5 * Math.max(0, j.wave))) } : null
+      });
       // 体重をかけた瞬間の、桃色の輪
       if (this.push > 0.02) {
         const u = 1 - this.push;
@@ -144,101 +152,5 @@ export class BustPressFx {
     }
     this.bits.draw(g);
     if (this.on) pill(g, { left: labelLeft, y: labelY, text: `乳圧 ${this.stage}/${this.max} 段`, color: this.color, font: this.font });
-  }
-
-  /** 黒いラテックスの胸。(cx, cy)：2 つの胸のまん中。上（鎖骨から上）は、薄く消える。sq：つぶれ（＋で平たく） */
-  drawBust(g, cx, cy, R, alpha, sq, J = null) {
-    if (!(alpha > 0.01)) return;
-    const flat = 1 - 0.09 * Math.max(0, sq) - 0.05 * this.weight();
-    const wide = 1 + 0.06 * Math.max(0, sq) + 0.04 * this.weight();
-    g.save();
-    g.globalAlpha *= alpha;
-    g.translate(cx, cy);
-    g.scale(wide, flat);
-    const art = chestArt('press');
-    if (art) {   // 届いた絵（2026-12-20）：土台 → 左右の胸（乗っているあいだは、底が平たい形へ）
-      drawChestBase(g, art, 0, R * 0.55, R * 4.5);
-      const p = this.on ? clamp01(0.3 + 0.7 * this.weight() + 0.5 * Math.max(0, sq)) : 0;
-      for (const s of [-1, 1]) {
-        const j = J?.[s < 0 ? 0 : 1];
-        drawChestBreast(g, art, s * R * 0.95, j?.dy ?? 0, R, s, { press: clamp01(p + 0.25 * (j?.wave ?? 0)), sx: j?.sx ?? 1, sy: j?.sy ?? 1, glow: rgba(this.color, 0.7), glossDy: -(j?.dy ?? 0) * 0.3 });
-      }
-      g.restore();
-      return;
-    }
-    // 胸もとから上（薄く消える）
-    const fade = g.createLinearGradient(0, -R * 2.0, 0, R * 0.2);
-    fade.addColorStop(0, rgba(LATEX.mid, 0));
-    fade.addColorStop(0.55, rgba(LATEX.mid, 0.9));
-    fade.addColorStop(1, rgba(LATEX.shade, 1));
-    g.fillStyle = fade;
-    g.shadowColor = rgba(this.color, 0.7);
-    g.shadowBlur = 12;
-    g.beginPath();
-    g.moveTo(-R * 1.2, -R * 2.0);
-    g.bezierCurveTo(-R * 1.25, -R * 1.3, -R * 1.95, -R * 0.9, -R * 1.9, 0);
-    g.lineTo(R * 1.9, 0);
-    g.bezierCurveTo(R * 1.95, -R * 0.9, R * 1.25, -R * 1.3, R * 1.2, -R * 2.0);
-    g.closePath();
-    g.fill();
-    g.shadowBlur = 0;
-    // 左右の胸（黒いつや）
-    for (const s of [-1, 1]) {
-      const bx = s * R * 0.95;
-      const j = J?.[s < 0 ? 0 : 1];
-      g.save();
-      if (j) { g.translate(bx, j.dy); g.scale(j.sx, j.sy); g.translate(-bx, 0); }   // 遅れてゆれる（左右で、少しずれる）
-      const gr = g.createRadialGradient(bx - R * 0.34, -R * 0.42, R * 0.06, bx, 0, R * 1.04);
-      gr.addColorStop(0, LATEX.light);
-      gr.addColorStop(0.3, LATEX.mid);
-      gr.addColorStop(0.82, LATEX.shade);
-      gr.addColorStop(1, LATEX.deep);
-      g.fillStyle = gr;
-      g.beginPath();
-      g.ellipse(bx, 0, R, R * 1.02, 0, 0, Math.PI * 2);
-      g.fill();
-      // 彼女の色の、ふちの照り返し（下のふちと、上の外がわ）
-      g.strokeStyle = rgba(this.color, 0.85);
-      g.lineWidth = 1.8;
-      g.beginPath();
-      g.arc(bx, 0, R - 1, Math.PI * 0.12, Math.PI * 0.88);
-      g.stroke();
-      g.strokeStyle = rgba(this.color, 0.5);
-      g.lineWidth = 1.4;
-      g.beginPath();
-      g.arc(bx, 0, R - 1, s < 0 ? Math.PI * 1.05 : Math.PI * 1.6, s < 0 ? Math.PI * 1.4 : Math.PI * 1.95);
-      g.stroke();
-      // ラテックスのつや：細長い白い帯と、小さな点
-      g.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-      g.lineCap = 'round';
-      g.lineWidth = R * 0.11;
-      g.beginPath();
-      g.arc(bx, 0, R * 0.7, -Math.PI * 0.9, -Math.PI * 0.58);
-      g.stroke();
-      g.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      g.beginPath();
-      g.ellipse(bx - R * 0.02, -R * 0.74, R * 0.07, R * 0.045, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      g.lineWidth = R * 0.06;
-      g.beginPath();
-      g.arc(bx, 0, R * 0.82, Math.PI * 0.08, Math.PI * 0.32);
-      g.stroke();
-      g.restore();
-    }
-    // まん中のファスナー（胸もとから谷間へ）
-    g.strokeStyle = 'rgba(210, 200, 225, 0.75)';
-    g.lineWidth = 1.4;
-    g.setLineDash?.([2, 2]);
-    g.beginPath();
-    g.moveTo(0, -R * 1.7);
-    g.lineTo(0, -R * 0.62);
-    g.stroke();
-    g.setLineDash?.([]);
-    g.fillStyle = 'rgba(230, 222, 240, 0.9)';
-    g.beginPath();
-    g.roundRect(-2.2, -R * 0.66, 4.4, 9, 2);
-    g.fill();
-    g.restore();
   }
 }

@@ -11,9 +11,8 @@ import { heroNodeDef } from './heroWeb.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
+import { pick, nowSec } from '../core/util.js';
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 const C = (c) => c.B.escalation;
 
 // 我慢だけの技の作り替え：我慢の量を減らし、'exp' は経験値も吸う技に（設定は凍結されているので、作り替えた数値の写しを持つ）

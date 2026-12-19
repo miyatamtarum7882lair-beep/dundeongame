@@ -8,8 +8,8 @@
 //   夕暮れの野ばら：階に入ってから、だんだん日が暮れる。視界が狭くなり、濃いほど匂いで見つかる。野ばら（花）の香りも濃くなる
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { TILE, DECO } from '../dungeon/generate.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const CFG = (c, id) => c.B.floorThemes.themes[id] ?? {};
 
 // ---- 台詞（主人公はしゃべらない。女の子が、主人公の心の中を代わりに言う） ----

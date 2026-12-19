@@ -4,8 +4,8 @@
 //   ・すり寄る：離れていると、1 ターンに 2 歩近づく（すりすり……♡）
 //   ・搾り取る：拘束を選びやすく、吸う量も上がる
 import { markTier, getMarkScore } from './learning.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const NOTICE_LINES = [
   'あ、カモさんみーっけ♡ ……搾り取りに行くね',
   'いたいた♡ いつものカモさん……今日もいっぱい出してね',

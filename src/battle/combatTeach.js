@@ -7,8 +7,8 @@
 //     拘束で吸った経験値を分け合う（口移しのような演出つき）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { weakStageTo } from './weakness.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const TEACH_BIND = [
   'ここはね、こうやって吸うの♡ 見てて',
   'ほら、この人……ここが弱いの♡ 覚えて？',

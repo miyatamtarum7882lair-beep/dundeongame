@@ -7,9 +7,9 @@
 //   ・拘束の最中に吸うと、あの子の匂いを吸いこんでしまう：戻らず、もがいた分が抜け、吸われる間隔が詰まる
 //   数値は balance.deepBreath（仮）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick } from '../core/util.js';
 
 const DB = (c) => c.B.deepBreath ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 女の子の台詞（深呼吸を見とがめる）
 const LINES = {

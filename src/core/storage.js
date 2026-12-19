@@ -3,7 +3,6 @@ import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data
 import { B } from '../data/balance.js';
 import { settleLapPoints, stageOfPoints } from '../battle/skillTree.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
-import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { RUN_SKILLS_BY_ID, weaponTechIds } from '../data/runSkills.js';
 import { RELICS } from '../data/relics.js';

@@ -15,7 +15,7 @@ import { sceneLineFor, climaxVoiceFor, drainLinesFor } from '../data/enemyDialog
 import { recordEvoProgress } from './skillEvolution.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
-import { enemyLevelDrainMul as lvMul, unitsLevelDrainMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
+import { unitsLevelDrainMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { corruptionState, fallLevelOf, addFallPts, CORRUPTION } from '../data/corruption.js';
 import { SO_CRIT, ENCORE_AFTER, ENCORE_INVITE, SHOW_OFF_LINES, ENCORE_BEATS, ENCORE_INNER, ENCORE_REFUSE } from './combatShared.js';
 import { hasBlessing } from '../data/fallBlessings.js';

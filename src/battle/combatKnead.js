@@ -9,8 +9,8 @@
 //   2026-12-16：手つきが 2 つ（style）。squeeze 両側からぎゅーっ（かかった瞬間に、たくさん濃くなる）／rub もみもみ（毎ターン、よく濃くなる）。足でする子は foot
 import { chebyshev } from '../dungeon/gridMath.js';
 import { KNEADERS, KNEAD_LINES, KNEAD_TICK_LINES, KNEAD_CHANCE, KNEAD_SQUEEZE_CHANCE, KNEAD_SQUEEZE_LINES, KNEAD_SQUEEZE_TICK_LINES } from '../data/kneadLines.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const K = (c) => c.B.knead ?? {};
 
 export const kneadMethods = {

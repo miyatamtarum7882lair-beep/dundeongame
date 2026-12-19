@@ -3,7 +3,6 @@
 //   押している間   吸われる量が drainMul 倍。脱出の進みが戻っていき、拘束役の蓄積デバフが毎秒進む
 // 押すのをやめれば、すぐに元に戻る（拘束が早く終わることはない）。
 import { conditionOfRace } from './economy.js';
-import { ATTRS } from '../data/enemies.js';
 
 const PRESS_LINES = [
   'ふふ、自分から押し付けてきた♡',

@@ -16,6 +16,7 @@
 //   ・「わざと当たる」のボタンは外した。見とれる技は、答えられないまま時間が切れると、その場で当たる
 // 光は点滅させず、ゆっくり強まって弱まる（明滅の刺激を避ける）。
 import { registerWorldCover } from './worldCover.js';
+import { rand } from '../core/util.js';
 
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
@@ -25,7 +26,6 @@ const el = (tag, text = '') => {
 
 const style = (node, values) => Object.assign(node.style, values);
 const DPR = () => Math.min(2, window.devicePixelRatio || 1);
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const easeOut = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
 // 警告後に画面の縁に漂うハート

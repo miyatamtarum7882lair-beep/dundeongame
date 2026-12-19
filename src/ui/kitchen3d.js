@@ -6,18 +6,10 @@
 //     ところどころ、火の入ったかまど（桃色のソースが煮える鍋と、湯気）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
 
 export const kitchenRoomAt = (exp, x, y) => roomOfKindAt(exp, 'kitchen', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 const isCounter = (map, x, y) => map.decoAt?.(x, y) === DECO.TABLE && map.tileAt(x, y) === TILE.WALL;
 /** かまどのマス（明かりの地図でも使う）：調理台の列の、4 つおき（端から 1 つ目から） */

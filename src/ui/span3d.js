@@ -9,8 +9,9 @@ import { TILE } from '../dungeon/generate.js';
 import { levelAt, stairAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
+import { heartPath } from './voidScenery.js';
 
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
   let c = cache.get(key);
@@ -128,14 +129,6 @@ function deckImg(style, S, dir, v, T) {
       g.fill();
     }
   });
-}
-
-function heartPath(g, cx, cy, s) {
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
 }
 
 /**

@@ -1,4 +1,6 @@
 // File: src/battle/skillStage.js
+import { clamp } from '../core/util.js';
+
 const MAX_HITS = 40;
 const MAX_FLASH_SEC = 1;
 const MAX_DURATION_SEC = 8;   // これより長い台本は切り詰める（ゲームが固まるのを防ぐ）
@@ -6,7 +8,6 @@ const EPS = 1e-9;
 const AT = ['start', 'hit', 'end'];
 
 const num = (v, d) => (Number.isFinite(v) ? v : d);
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const asList = (v) => (Array.isArray(v)
   ? v.filter((c) => c && typeof c.id === 'string' && AT.includes(c.at))
   : []);

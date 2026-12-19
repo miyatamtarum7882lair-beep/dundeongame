@@ -4,7 +4,7 @@
 //     ①近づく気配（衣ずれ・ストッキング・吐息）→ ②当たる（肌・肉・湿り）→ ③余韻（揺れ戻し・部屋の響き）
 //   の 3 層で組む。多段の技は params.progress（0〜1）で、だんだん湿って重くなる。毎回、高さと間を少しずらす（jit）
 //   画面を揺らす音（どーん、という太鼓）は使わない。低い音は、肉の重みとして短く
-import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, boing, breath, hum, grains, suckReal } from './synthParts.js';
+import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, grains, suckReal } from './synthParts.js';
 import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu } from './enemySynth.js';
 
 const P = (rig) => Math.max(0, Math.min(1, rig.params?.progress ?? 0));

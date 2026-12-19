@@ -41,3 +41,15 @@ export class Emitter {
     }
   }
 }
+
+// ---- どこでも使う、小さな道具（2026-12-20：あちこちに同じ物があったので、ここへ） ----
+/** 並びから、でたらめに 1 つ */
+export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/** lo 以上・hi 未満の、でたらめな数 */
+export const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+/** いまの時刻（秒） */
+export const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+/** 小数 1 けたに丸める */
+export const round1 = (v) => Math.round(v * 10) / 10;
+/** キャンバスを作れるか（node のテストでは false） */
+export const canMake = () => typeof document !== 'undefined';

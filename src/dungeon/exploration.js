@@ -30,7 +30,7 @@ import { EXTRA_PROPS } from './baseMap.js';
 const HERO_TENT_INVADED = { cloth: '#f4a8cc', shade: '#c87aa0', trim: '#ffffff', flag: '#ff4fa3', inner: '255,170,210', mark: '♥' };
 import { ALTAR_ATTRS } from '../battle/combatPartAltar.js';
 import { isShooter } from '../data/girlShots.js';
-import { stairAt, climbOk, ladderAt, reachOk, hasLevels } from './levels.js';
+import { climbOk, ladderAt, reachOk, hasLevels } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { castleLevelMethods } from './castleLevels.js';

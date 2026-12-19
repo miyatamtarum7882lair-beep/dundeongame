@@ -3,8 +3,8 @@
 //   どれも短く、甘く、小さめ（ピンクとハートの世界の音色）。重さ・高さは params.k（0〜1）・params.step（0,1,2…）で変える
 //   assets/se/<ID> を置くと、そちらが優先される（data/seTable.js）
 import { tone, noise, chime, vib, heartbeat } from './synthParts.js';
+import { clamp01 } from './util.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // 長音階の段（step ごとに上がっていく）
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
 const stepF = (base, step = 0) => base * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, Math.round(step)))] / 12);

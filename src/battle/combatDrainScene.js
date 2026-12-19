@@ -3,8 +3,8 @@
 //   その子の一枚絵の帯（最上位技と同じ大きな表示）を出し、台詞を画面の下の字幕で、1 行ずつ言う。
 //   台詞のあいだは、ほかの字幕（技の最中の台詞など）を出さない（流れるログには残る）
 import { SKILL_SCENES, CARRY_SCENES, DRAIN_SCENE } from '../data/drainScenes.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const now = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 
 export const drainSceneMethods = {

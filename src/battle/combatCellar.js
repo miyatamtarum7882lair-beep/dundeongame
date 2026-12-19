@@ -6,9 +6,9 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { webCfg } from './skillTree.js';
+import { pick } from '../core/util.js';
 
 const K = (c) => ({ ...(c.B.cellar ?? {}), ...(webCfg(c.p, 'hoseOnee', c.B)?.kit?.cellar ?? {}) });
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS4 = [[0, 1], [1, 0], [-1, 0], [0, -1]];
 const LINES = {
   carry: ['下に、いいお部屋があるの♡ ……案内してあげる', 'ほら、暴れないの。……地下で、ゆっくりしよ？', 'お姉さんのお部屋、見せてあげる♡', '足置きのお部屋、地下にあるの♡ ……連れてってあげる', 'ぼく、地下室って入ったことある？ ……ふふ、これから入るの'],

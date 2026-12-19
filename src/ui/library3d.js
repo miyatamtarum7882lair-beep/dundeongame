@@ -7,7 +7,7 @@
 //   シャンデリアは無し（ランプと、壁の燭台の明かり）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { drawBox } from './district3d.js';
 import { shadeQuad } from './dungeon3d.js';
 
@@ -64,15 +64,6 @@ export function drawLibraryFloor(g, exp, map, x, y, T, stairs) {
     const S = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
     for (let s = 0; s < S.length; s++) { g.fillStyle = S[s]; g.fillRect(px + 8 + s * 3, py + 8 + s * 13, T - 16 - s * 6, 9); }
   }
-}
-/** 小さなハート（真上から） */
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
 }
 const COVERS = ['#7a1f2e', '#23365e', '#2f5a3a', '#7a5a1c', '#4a2a5e', '#c2457e', '#1e4a52', '#6a3a22'];
 /** 散らばった本：閉じた本・開いた本（桃色のしおり）・紙 */

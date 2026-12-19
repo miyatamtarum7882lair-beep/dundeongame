@@ -10,8 +10,8 @@ import { tone, noise, heartbeat, bubble, slosh, smack, chime, breath, hum, grain
 import { jit, wetBits, skinHit, roomTail, munyu, chupo, dosun, gyuu, dochu, shiko } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH as GA } from './girlAttackSynth.js';
 import { ENEMY_SYNTH as ES } from './enemySynth.js';
+import { clamp01 } from './util.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ATTR_PITCH = { mouth: 1.12, bust: 0.82, hip: 0.7, foot: 1.0, hand: 1.25, thigh: 0.9, all: 1 };
 
 /**

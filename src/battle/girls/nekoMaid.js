@@ -9,6 +9,7 @@ import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
 import { enemyLevelDrainMul as lvMul } from '../drainLevel.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'nekoMaid';
 const K_SNACK = 'nekoMaid.snack';
@@ -18,7 +19,6 @@ const ALL = ['nekoAll'];
 
 const cfg = (c) => webCfg(c.p, 'nekoMaid', c.B) ?? c.B.girls.nekoMaid;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `neko.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const snackOf = (c) => c.meter(K_SNACK);
 
 export function addSnack(c, n, e = null) {

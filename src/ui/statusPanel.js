@@ -1,4 +1,5 @@
-const clamp01 = (value) => Math.max(0, Math.min(1, value));
+import { clamp01 } from '../core/util.js';
+
 const BUFF_ICONS = { atkUp: 'sword', drainGuard: 'shield', escapeAid: 'wing' };
 
 export function buildStatusEntries({

@@ -3,8 +3,8 @@
 //   牢獄の区画：閉じた牢には女の子が入れられている（exploration.cagePrisoners）。主人公が牢の格子の隣を通ると、
 //               格子の間から手が伸びてきて、少し吸われる。ときどき、つかまれて足が止まる（1 ターン）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const GRAB = ['ねえ、こっち……♡ 格子のすきまから、さわらせて？', 'つかまえた♡ ……ちょっとだけ、ちょうだい', 'ここから出られないの……だから、きみが来て？', 'ふふ、逃げないで。指先だけでいいから♡', 'ずっとひとりで退屈だったの……遊んでくれるよね？', '格子ごしでも、届いちゃった♡ ……もうちょっと、こっち', '近くを通るから、いけないんだよ？'];
 
 export const dungeonTerrainMethods = {

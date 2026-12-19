@@ -1,5 +1,4 @@
 // File: src/data/saveSchema.js
-import { ENEMIES } from './enemies.js';
 import { selectedWeapon } from './weapons.js';
 
 export const SAVE_VERSION = 17;   // v17（2026-11-28）：敵のスキルウェブの周回。1 周目の上限を超えて貯まっていた点は、上限までにそろえる（core/storage.js）

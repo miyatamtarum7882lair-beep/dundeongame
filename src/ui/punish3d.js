@@ -4,18 +4,10 @@
 //   囲い：濃い紫のビロードの壁に、金の鋲。壁に掛けた鎖とファーの手枷・リボンの鞭・ハートの錠前の飾り
 //   ハートの鳥籠（立体）：奥のすみの、金のハート形の大きな鳥籠。中に桃色のクッション。扉が少し開いている
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const punishRoomAt = (exp, x, y) => roomOfKindAt(exp, 'punish', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 /** ハートの錠前（鍵穴つき） */
 function heartLock(g, cx, cy, s, col, dark) {
   g.strokeStyle = col;

@@ -8,10 +8,10 @@ import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { drawCaveFloor } from './meadowCave.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 // 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
 const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 function cached(key, w, h, paint) {
   let c = cache.get(key);

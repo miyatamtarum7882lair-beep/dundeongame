@@ -1,27 +1,28 @@
 // File: src/ui/thighClampFx.js
 // 太もも挟みの冒険部（2026-12-19。battle/girls/academy/thighClampAdventurer.js）の HUD の演出：
-//   左下の濃さの管（約 13cm）を、むっちりした太ももが、左右から、むにっとはさみこむ（上に黒い短パンのすそ・下に黒いニーハイの口の食いこみ）。
-//   きゅっ、と締めるたびに、太ももが内へ寄って、管のふちに重なり（管が、細く見える）、液面のあたりから、泡とハートが、ぐぐっと押し上がる。
+//   左下の濃さの管（約 13cm）を、立っている 2 本の、むっちりした太ももが、左右から、むにっとはさみこむ（上に黒い短パンのすそ・下に黒いニーハイの口）。
+//   2026-12-20（6）：奥行きを出す。太ももは管の後ろで、内ももが、管のふちより内がわまで入りこむ（管が、2 本のあいだの谷に、沈んで見える）。
+//   管のわきの肌に、押しあう濃い影と、その外に、むにっと盛り上がった明るい帯。内ももの肉が、管のふちの手前へ、少しだけ回りこむ。
+//   きゅっ、と締めるたびに、太ももが内へ寄って、管が深く沈み（細く見える）、液面のあたりから、泡とハートが、ぐぐっと押し上がる。
 //   締めつけの段が進むほど、太ももが深く寄って、管が、桃色に火照る。
 //   果てたとき：ぎゅうっと締めきって、管の先から、ハートが、彼女のほうへ流れていく。
 //   誘いを断ると、太ももが、少しだけ寄ってみせて、ひらく（はさまない）。
 //   太ももは、まるい柱の形（内がわが、管へ、ふくらんで当たる）。短パンは上へ、ニーハイは下へ、薄く消える（管の右の札と、下のオーブに、かけない）。
 //   はさまれているあいだ、左の太ももが、堕ち度のハートに重なる（ヒップドロップと同じ）。
 //   ほかの「はさむ」演出（太ももの古文教師：ui/thighPinchFx.js）は、2 つのオーブをはさむ。こちらは、管をはさむ
-//   太ももは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：太ももは、遠近で小さめ
-import { SKIN, PINK, Bits, Stroke, clamp01, easeInOut, easeOut, hill, pill, rgba } from './academyParts.js';
+//   太ももの絵は thigh_clamp_l・_press（左の太もも。内ももが右。右は、裏返す）。無いときは、コードの絵。管が約 13cm
+import { SKIN, PINK, Bits, Stroke, clamp01, easeInOut, easeOut, hill, pill, rgba, tubeCutout } from './academyParts.js';
+import { fxImg, drawFxBox, drawFxMorph } from './fxImages.js';
+
+fxImg('thigh_clamp_l'); fxImg('thigh_clamp_l_press');   // 届いた絵（2026-12-20（2）。左の太もも。内がわが右。右は、裏返す）。先に読みこむ
 
 const SHORTS = { dark: '#1d1830', mid: '#3a3156', light: '#5a4e7e' };   // 黒い短パン（暗い背景でも、形が見える明るさ）
 const SOCK = { dark: '#16131f', mid: '#2c2740', light: '#474062' };     // 黒いニーハイ
 const SQ = 0.8;       // きゅっ、の時間
 const PEEK = 1.3;
-const RX = 118;       // 太もものまん中までの、横のずれ（内がわのふちは、ここ）
-const WIDE = 104;     // 太ももの幅（遠近で小さめ）
-const BULGE = 8;      // 内がわ・外がわの、ふくらみ
-const HEM = 38;       // まん中から、短パンのすそまで（上。管の右の、2 つ目の札の下まで）
-const SOCK_Y = 50;    // ニーハイの口まで（下）
-const BAND_S = 12;    // 短パンが、見えている幅（その先は、薄く消える）
-const BAND_K = 18;    // ニーハイが、見えている幅（管の根もとの「×1.06」（濃さの倍率）に、かけない）
+const TALL = 176;     // 太ももの、見えている高さ（短パンのすそ 〜 ニーハイの口。上下は、薄く消える）
+const HEM = 38;       // 管の火照る範囲（まん中から、上へ）
+const SOCK_Y = 50;    // 同（下へ）
 
 export class ThighClampFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -141,10 +142,51 @@ export class ThighClampFx {
         g.fill();
         g.restore();
       }
-      // 2026-12-20（参考motion）：はさんだまま、左右の太ももが、たがいちがいに、すり合わせる（片方が上がると、片方が下がる）
+      // 立っている 2 本の太ももが、管の後ろで、左右から寄る。はさんだまま、たがいちがいに、上下へすり合わせる（参考motion）
       const rub = tube.h * 0.035;
-      this.drawThigh(g, tube.x - RX + inward + tremor, cy + this.rub.at(-1) * rub, 1, a);
-      this.drawThigh(g, tube.x + tube.w + RX - inward - tremor, cy + this.rub.at(1) * rub, -1, a);
+      const over = 3 + inward * 1.4;                      // 内もものふちが、管のふちより内がわへ入る量（負：離れている）
+      const press = this.on ? 0.25 + 0.75 * p : 0;
+      const L = { x: tube.x + over + tremor, y: cy + this.rub.at(-1) * rub };
+      const R = { x: tube.x + tube.w - over - tremor, y: cy + this.rub.at(1) * rub };
+      g.save();
+      tubeCutout(g, tube, null, 0);                       // 管が、手前
+      this.drawThigh(g, L.x, L.y, 1, a, press);
+      this.drawThigh(g, R.x, R.y, -1, a, press);
+      if (over > 0) {
+        // 管のわき：押しあう濃い影（谷の深さ）と、その外の、むにっと盛り上がった明るい帯
+        const wide = 15 + 10 * p;
+        const hh = TALL * 0.4;
+        const blob = (x, rx, col0, col1) => {   // 縦に長い、ふちの無い、ぼかした楕円
+          g.save();
+          g.translate(x, cy - 6);
+          g.scale(rx, hh);
+          const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+          gr.addColorStop(0, col0);
+          gr.addColorStop(1, col1);
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(0, 0, 1, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        };
+        for (const [ex, sd] of [[tube.x, -1], [tube.x + tube.w, 1]]) {
+          blob(ex, wide, rgba('#6a1238', (0.6 + 0.2 * p) * a), rgba('#8a2450', 0));
+          blob(ex + sd * (wide + 5), 7, `rgba(255, 255, 255, ${(0.2 + 0.22 * p) * a})`, 'rgba(255, 255, 255, 0)');
+        }
+      }
+      g.restore();
+      // 内ももの肉が、管のふちの手前へ、少し回りこむ（締めるほど、広く）
+      if (over > 0) {
+        const wrap = Math.min(tube.w * 0.3, 2 + 0.5 * over);
+        for (const [T, sd, x0] of [[L, 1, tube.x], [R, -1, tube.x + tube.w - wrap]]) {
+          g.save();
+          g.beginPath();
+          g.rect(x0, tube.y - 10, wrap, tube.h + 12);
+          g.clip();
+          this.drawThigh(g, T.x, T.y, sd, a * 0.6, press);
+          g.restore();
+        }
+      }
       // きゅっ、の小さな線（太ももの内がわ）と、押し上がる液面
       if (p > 0.05 && !peek) {
         g.save();
@@ -177,76 +219,46 @@ export class ThighClampFx {
   }
 
   /**
-   * 太もも（まるい柱）。(cx, cy)：太もものまん中より、RX だけ外。side：内がわの向き（1：右が内がわ ＝ 左の太もも。-1：その鏡写し）
-   *   内がわのふちが、管へ、ふくらんで当たる。上に黒い短パンのすそ、下に黒いニーハイの口（白い 2 本線。食いこみ）
+   * 立っている太もも 1 本。(x, y)：内もものふちの、まん中。side：1 左の太もも（内ももが右）・-1 右の太もも（鏡写し）
    */
-  drawThigh(g, cx, cy, side, alpha) {
+  drawThigh(g, x, y, side, alpha, press = 0) {
     if (!(alpha > 0.01)) return;
-    const inner = cx + side * RX;     // 内がわのふち（いちばんふくらんだ所）
-    const out = inner - side * WIDE;
-    const x0 = Math.min(inner, out);
-    const top = cy - HEM;
-    const bottom = cy + SOCK_Y;
-    const yA = top - BAND_S;
-    const yB = bottom + BAND_K;
-    const b = side * BULGE;
-    /** 内がわ → 外がわの、まるみの陰影。stops：[場所 0〜1, 色, 濃さ] */
-    const lin = (stops) => { const gr = g.createLinearGradient(inner, 0, out, 0); for (const [p, c, a] of stops) gr.addColorStop(p, rgba(c, a)); return gr; };
-    const round = (C) => lin([[0, C.dark, 0.97], [0.12, C.mid, 0.97], [0.42, C.light, 0.97], [0.72, C.mid, 0.97], [1, C.dark, 0.9]]);
-    /** 太ももの形（短パンの上のはしから、ニーハイの下のはしまで） */
-    const shape = () => {
-      g.beginPath();
-      g.moveTo(inner - b, yA);
-      g.lineTo(inner - b, top);
-      g.quadraticCurveTo(inner + b * 0.9, cy, inner - b, bottom);
-      g.lineTo(inner - b * 1.3, yB);
-      g.lineTo(out + b * 1.3, yB);
-      g.lineTo(out + b, bottom);
-      g.quadraticCurveTo(out - b * 0.9, cy, out + b, top);
-      g.lineTo(out + b, yA);
-      g.closePath();
-    };
     g.save();
     g.globalAlpha *= alpha;
-    g.save();
-    shape();
-    g.clip();
-    // 肌：内がわのふちは、押しあてられて濃く、まん中に、まるみの明るい帯
-    g.fillStyle = lin([[0, SKIN.deep, 0.97], [0.07, SKIN.shade, 0.98], [0.24, SKIN.mid, 0.98], [0.44, SKIN.light, 0.98], [0.7, SKIN.mid, 0.98], [0.9, SKIN.shade, 0.96], [1, SKIN.deep, 0.9]]);
-    g.fillRect(x0 - BULGE, top, WIDE + BULGE * 2, bottom - top);
-    // 短パン（上へ薄く）・ニーハイ（下へ薄く）
-    const strips = 6;
-    for (let i = 0; i < strips; i++) {
-      g.save();
-      g.globalAlpha *= 1 - (i / strips) ** 1.5;
-      g.fillStyle = round(SHORTS);
-      g.fillRect(x0 - BULGE, top - (BAND_S / strips) * (i + 1), WIDE + BULGE * 2, BAND_S / strips + 0.6);
-      g.fillStyle = round(SOCK);
-      g.fillRect(x0 - BULGE, bottom + (BAND_K / strips) * i, WIDE + BULGE * 2, BAND_K / strips + 0.6);
-      g.restore();
-    }
-    // すその、彼女の色の縁どり
-    g.fillStyle = rgba(this.color, 0.95);
-    g.fillRect(x0 - BULGE, top - 2.6, WIDE + BULGE * 2, 2.6);
-    // ニーハイの口：白い 2 本線。食いこみ：すぐ上の肌が、ぷくっと明るく、境目に影
-    g.fillStyle = 'rgba(255, 250, 252, 0.92)';
-    g.fillRect(x0 - BULGE, bottom + 3, WIDE + BULGE * 2, 2.2);
-    g.fillRect(x0 - BULGE, bottom + 7.5, WIDE + BULGE * 2, 2.2);
-    g.fillStyle = lin([[0, '#ffffff', 0], [0.12, '#ffffff', 0.75], [0.6, '#ffffff', 0.5], [1, '#ffffff', 0]]);
-    g.fillRect(x0 - BULGE, bottom - 5.5, WIDE + BULGE * 2, 3.4);
-    g.fillStyle = rgba(SKIN.deep, 0.8);
-    g.fillRect(x0 - BULGE, bottom - 1.5, WIDE + BULGE * 2, 1.6);
-    g.restore();
-    // 内がわのふちの、彼女の色の照り返し（肌の当たる所）
-    g.strokeStyle = rgba(this.color, 0.9);
+    g.translate(x, y);
+    g.scale(side, 1);
     g.shadowColor = rgba(this.color, 0.7);
     g.shadowBlur = 6;
-    g.lineWidth = 2;
-    g.lineCap = 'round';
+    const im = fxImg('thigh_clamp_l');
+    if (im) {
+      drawFxMorph(g, im, fxImg('thigh_clamp_l_press'), press, (m) => drawFxBox(g, m, 0, -TALL * 0.1, TALL * 0.8, 1, 0.5));   // 絵は、上下の薄く消える所まで入っている
+      g.restore();
+      return;
+    }
+    // 仮の絵：まるい柱。内もも（右）が濃く、まん中が明るい。上に短パン、下にニーハイ
+    const W = 118;
+    const top = -TALL / 2;
+    const gr = g.createLinearGradient(0, 0, -W, 0);
+    for (const [k, c] of [[0, SKIN.deep], [0.1, SKIN.shade], [0.3, SKIN.mid], [0.5, SKIN.light], [0.78, SKIN.mid], [1, SKIN.shade]]) gr.addColorStop(k, rgba(c, 0.98));
+    g.fillStyle = gr;
     g.beginPath();
-    g.moveTo(inner - b, top + 2);
-    g.quadraticCurveTo(inner + b * 0.9, cy, inner - b, bottom - 2);
-    g.stroke();
+    g.roundRect(-W, top, W, TALL, 18);
+    g.fill();
+    g.shadowBlur = 0;
+    g.save();
+    g.beginPath();
+    g.roundRect(-W, top, W, TALL, 18);
+    g.clip();
+    g.fillStyle = SHORTS.mid;
+    g.fillRect(-W, top, W, TALL * 0.14);
+    g.fillStyle = rgba(this.color, 0.95);
+    g.fillRect(-W, top + TALL * 0.14, W, 2.6);
+    g.fillStyle = SOCK.mid;
+    g.fillRect(-W, -top - TALL * 0.16, W, TALL * 0.16);
+    g.fillStyle = 'rgba(255, 250, 252, 0.92)';
+    g.fillRect(-W, -top - TALL * 0.16 + 3, W, 2.2);
+    g.fillRect(-W, -top - TALL * 0.16 + 7.5, W, 2.2);
+    g.restore();
     g.restore();
   }
 }

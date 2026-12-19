@@ -1,12 +1,7 @@
 // File: src/ui/pickupView.js
 // 床に落ちていた装備を調べる画面。「装備する／置いていく」。装備したらステータスがどう変わるかも出す
 //   キー：E か Enter で装備する、Esc か 0 で置いていく
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /**
  * @param {{ B: object, info: { title: string, desc: string, now: string, canBag: boolean }, rare: boolean, compare?: HTMLElement|null, onChoose: (choice: 'equip'|'bag'|'leave') => void }} o

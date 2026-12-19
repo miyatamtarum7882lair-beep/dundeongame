@@ -21,7 +21,7 @@
 //   時計塔：振り子の床にいると、時間がゆっくり（近くの子が 1 歩寄る）。鐘が鳴ると、階じゅうに知られる
 //   温室：蔓の床で、足に巻きつかれる。花の香り
 //   ※ 屋敷ぜんたいのしくみ（おもてなし・お屋敷の決まり・メイドの巡回・主の鍵）は、あとで
-import { DECO, TILE } from '../dungeon/generate.js';
+import { DECO } from '../dungeon/generate.js';
 import { lineageOf } from '../data/lineages.js';
 import { MANSION_ROOMS, MANSION_WINGS } from '../data/mansionRooms.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
@@ -30,9 +30,9 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
+import { pick } from '../core/util.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FOXES = new Set(['bustFox', 'peonyFox', 'oldFox']);
 // 鳥居で化かしたときの、狐ごとのひとこと（2026-12-16：口調をその子に合わせた）
 const TORII_FOX_LINE = { bustFox: 'こんこん♡ ……鳥居は、うちの通り道じゃ', peonyFox: 'こんこん♡ ……鳥居は、わっちの通り道でありんす', oldFox: 'こんこん♡ ……鳥居は、わらわの通り道じゃ' };

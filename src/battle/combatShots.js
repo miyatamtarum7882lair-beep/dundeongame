@@ -14,9 +14,9 @@ import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { SHOTS, streakOf, shotDef } from '../data/girlShots.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
-import { evStepTo } from './girls/girlEvent.js';
 import { webShot } from './skillTree.js';
 import { TILE, DECO } from '../dungeon/generate.js';
+import { pick } from '../core/util.js';
 
 /**
  * まっすぐ飛ぶ弾（2026-12-03）：ビーム・吐息。障害物（壁・家具・柵・格子など）に当たると、そこで止まる。
@@ -42,7 +42,6 @@ export function shotBlockOnLine(map, fx, fy, tx, ty) {
   return null;
 }
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const OPP = { left: 'right', right: 'left', front: 'back', back: 'front' };
 // 連続で当てている子：どうせ、よけないと思っている（2026-12-01）
 const STREAK_TAUNT = ['どうせ、よけないでしょ？ ……じゃあ、もっとゆっくり、おっきいの', 'ずっと当たってくれるね♡ ……次は、もっと溜めてあげる', 'ふふ、もう、よける気ないんだ？', 'ほら、こんなにゆっくりなのに……♡', 'よけなきゃって思ってるのに、足が止まってるよ？', '何回めだっけ？ ……数えるの、もうやめちゃった♡', '待っててくれるんだ……やさしいね。じっくり狙うよ', 'ほんとは、当たりたくて立ってるんでしょ？'];

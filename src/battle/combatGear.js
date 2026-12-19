@@ -6,6 +6,7 @@
 //   持っている物：currentRun.relics の { id, forced: true, by（付けた子の ID）, sp（種族）, floor（付けた階）}
 import { FORCED_GEAR, GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick as pickOne } from '../core/util.js';
 
 const C = (c) => c.B.forcedGear ?? {};
 
@@ -146,4 +147,3 @@ export const gearMethods = {
   }
 };
 
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];

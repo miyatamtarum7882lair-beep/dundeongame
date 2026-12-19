@@ -7,8 +7,7 @@ import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul } from './drainLevel.js';
 import { ATTRS } from '../data/enemies.js';
 import { hasAbility } from './combatAdventurer.js';
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 // 一枚絵のチャームポイントに触れてしまったときの、その子の声
 const TOUCH_LINES = {

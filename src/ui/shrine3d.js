@@ -5,12 +5,7 @@
 //   置き物（立体）：大きな朱の鳥居・石灯籠・桜の木（花びらが舞う）・社（切妻の屋根としめ縄）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { TILE, DECO } from '../dungeon/generate.js';
-
-const hash = (x, y, k = 0) => {
-  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
+import { hash } from './room3dKit.js';
 
 // ---------------- 部屋 ----------------
 const shrineCache = new WeakMap();

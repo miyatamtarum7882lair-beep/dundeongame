@@ -10,8 +10,6 @@ import { soloSceneFor } from '../data/soloScenes.js';
 import { cdLinesFor } from '../data/soloScenesCD.js';
 import { conditionOfRace } from './economy.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
-import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { charmAttrsOf } from '../data/charmAttrs.js';
 import { drainLinesFor } from '../data/enemyDialogue.js';
 import { BURST_MOCK, BURST_MOCK_BY_GIRL } from '../data/burstMock.js';
 import { chebyshev } from '../dungeon/gridMath.js';

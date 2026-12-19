@@ -3,8 +3,7 @@
 //   2026-12-02：一枚絵を左右から押し当てるのはやめた。動きの型（style。battle/comboStyles.js）の上に、組ならではの形・色・音を重ねる
 //   start：連撃の前（構え）／hit(i, n, u)：一撃ごと（u：その拍の子）／finish：決め
 //   画面は揺らさない・点滅させない（いつもの組み合わせ技の揺れは、固有の演出では止める）
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
+import { pick } from '../core/util.js';
 
 /** 主人公のまわりに、形を輪にして回す */
 function orbit(c, shapes, colors, { r0 = 120, r1 = 20, count = 16, turns = 1.2, life = 0.9, delay = 0 } = {}) {

@@ -4,11 +4,10 @@
 // 削られた分が濃いピンクの残像になって縮み、ハートの粒が吸い出されていく。
 // レベルが下がると、ゲージが砕けて「LEVEL DOWN」が刻まれる。
 // 2026-12-12：経験値の濃さの管の下に置く（place）。濃くなるたびに、宝石の経験値が吸い上げられて管へ供給される（onFeed）
-import { clamp01 } from '../core/util.js';
+import { clamp01, rand } from '../core/util.js';
 import { expNeeded } from '../battle/damage.js';
 import { drawShape, drawShapeAt } from './fxShapes.js';
 
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const easeOut = (t) => 1 - Math.pow(1 - t, 2);
 
 export class LevelHud {

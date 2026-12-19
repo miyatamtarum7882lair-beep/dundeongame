@@ -20,8 +20,8 @@ import { webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { STAGE5_DIALOGUE } from '../data/dialogue/stage5.js';
 import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const turnOf = (c) => c.exp?.turnCount ?? 0;
 const kitOf = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
 const alive = (c, u) => Boolean(u && u.kind === 'enemy' && u.hp > 0 && c.exp?.units.includes(u));

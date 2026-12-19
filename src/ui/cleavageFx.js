@@ -1,17 +1,14 @@
 // File: src/ui/cleavageFx.js
 // 谷間の魔女（2026-12-18。battle/girls/academy/cleavageWitch.js）の HUD の演出：
-//   レベルのオーブが、胸の谷間に、とぷん、と沈む。左右から、やわらかい胸がオーブを包み、ターンがたつほど深く（3 段）。
+//   深い V のドレスの胸が、濃さの管を左右から挟んで、左下の 2 つのオーブに乗る（2026-12-20。管は、いちばん手前。置き方は ui/tubeBust.js）。
+//   ターンがたつほど、深く沈んで、深く挟む（3 段）。レベルのオーブは、胸の下で、少しずつ沈む。
 //   毎ターン、谷間が、むにゅっと締まって（オーブが少し細く）、オーブの光（Lv の粒）が、谷間へ吸いこまれていく。
 //   終わると、ぷはっと浮かび上がる。そのあと しばらく、オーブは少し小さい（見た目だけ。'restore' で戻る）。
-//   重ね順：後ろ（胸もと・影）は drawBack（オーブの前に呼ぶ）。前（左右の胸）は drawFront（オーブのあと・EXP の札の前。ui/levelHud.js の afterOrb）。
-//   体は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、片方 8cm ほど（半径 52）
-import { SKIN, PINK, Bits, ChestSway, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+//   胸は、届いた絵（ui/chestArt.js の cleavage）。読みこめるまで・無いときは、色だけ合わせた仮の絵
+import { PINK, Bits, ChestSway, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
-const DRESS = '#4a1f5c';
-const DRESS_EDGE = '#b070ff';
-const RISE = [0, 0.3, 0.52, 0.74];   // 深さごと：胸の上のふちが、オーブのどこまで来るか（0＝オーブの下のふち・1＝上のふち）
-const SINK = [0, 5, 9, 13];          // 深さごと：オーブが下へ沈む量
-import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
+const SINK = [0, 5, 9, 13];          // 深さごと：レベルのオーブが、胸の下で、沈む量
 
 export class CleavageFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -73,8 +70,8 @@ export class CleavageFx {
       const x = a.x + Math.cos(ang) * r;
       const y = a.y + Math.sin(ang) * r * 0.7 - a.r * 0.2;
       const life = 0.7 + Math.random() * 0.4;
-      // 谷間の底（オーブの下）へ
-      this.bits.add({ kind: i % 3 === 0 ? 'heart' : 'dot', x, y, vx: (a.x - x) / life, vy: (a.y + a.r * 0.85 - y) / life, life, size: 2.4 + Math.random() * 2, delay: Math.random() * 0.25, color: i % 2 ? '#fff6c8' : PINK.soft });
+      // 谷間（管を挟んでいる所）へ
+      this.bits.add({ kind: i % 3 === 0 ? 'heart' : 'dot', x, y, vx: (a.cx - x) / life, vy: (a.top - a.r * 0.3 - y) / life, life, size: 2.4 + Math.random() * 2, delay: Math.random() * 0.25, color: i % 2 ? '#fff6c8' : PINK.soft });
     }
   }
 
@@ -108,142 +105,33 @@ export class CleavageFx {
     };
   }
 
-  /** 胸の置き場所（オーブに合わせる） */
-  geo(level) {
-    const R = Math.max(40, level.r * 1.24);
-    const d = Math.min(3, Math.max(0, this.shown));
-    const rise = lerp(RISE[Math.floor(d)], RISE[Math.min(3, Math.floor(d) + 1)], d - Math.floor(d));
-    const sq = this.squeezeT > 0 ? hill(1 - this.squeezeT) : 0;
-    const top = level.y + level.r - 2 * level.r * rise * easeOut(this.k) + (1 - easeOut(this.k)) * 40 - 3 * sq;   // 胸の上のふち
-    const gap = R * 0.93 - 6 * sq - 2 * this.tease * Math.sin(this.t * 18);   // 左右の胸の、まん中からの距離（締まると寄る）
-    const by0 = top + R + Math.sin(this.t * 2.1) * 1.2;   // ゆっくり息づく
-    const J = this.sway.follow(by0, R, by0, R * 0.1, R * 0.14);   // 参考の動き：右は、少し遅れて、少し大きく
-    // by：コードの絵（左右いっしょ）と、うしろの影の高さ。byL・byR：届いた絵の、左右べつべつの高さ
-    return { R, by: by0 + J[0].lag, byL: by0 + J[0].dy, byR: by0 + J[1].dy, J, lx: level.x - gap, rx: level.x + gap, top, sq, jx: J[0].sx, jy: J[0].sy };
-  }
-
-  /** 後ろ：胸もと（オーブの後ろに見える、肌と影）。レベルのオーブを描く前に呼ぶ */
-  drawBack(g, { level }) {
-    this.at = level ? { ...level } : null;
-    if (!level || this.k <= 0.01) return;
-    const G = this.geo(level);
-    const art = chestArt('cleavage');
-    if (art?.base) {   // 届いた絵（2026-12-20）：土台を、まるく、ふちをぼかして切りぬく（となりのウェブのオーブには、かけない）
-      const ex = level.x, ey = G.top + G.R * 0.35, ew = G.R * 1.3, eh = G.R * 1.55;
-      g.save();
-      g.globalAlpha *= this.k;
-      const ok = chestLayer(g, ex - ew, ey - eh, ew * 2, eh * 2, (c) => {
-        drawChestBase(c, art, level.x, G.by + G.R * 0.55, G.R * 4.5);
-        c.globalCompositeOperation = 'destination-in';
-        c.translate(ex, ey);
-        c.scale(ew, eh);
-        const m = c.createRadialGradient(0, 0, 0.55, 0, 0, 1);
-        m.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        m.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        c.fillStyle = m;
-        c.fillRect(-1, -1, 2, 2);
+  /**
+   * 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。深さが進むほど、深く沈んで、深く挟む。毎ターン、むにゅっと寄せる。
+   * @param {CanvasRenderingContext2D} g
+   * @param {{ level: object, web?: object, tube?: object, join?: object, labelLeft?: number, labelY?: number }} o
+   */
+  draw(g, { level, web = null, tube = null, join = null, labelLeft = null, labelY = null }) {
+    if (level && web && this.k > 0.01) {
+      const G = tubeBustGeo({ tube, level, web });
+      const { R } = G;
+      this.at = { ...level, cx: G.cx, top: G.top };
+      const a = easeOut(this.k);
+      const d = Math.min(3, Math.max(0, this.shown));
+      const sq = this.squeezeT > 0 ? hill(1 - this.squeezeT) : 0;
+      const y = G.top - R * 0.5 + 4 * d * a + 3 * this.plop - 3 * sq - (1 - a) * 70 + Math.sin(this.t * 2.1) * 1.2;
+      const J = this.sway.follow(y, R, y, R * 0.1, R * 0.14);   // 参考の動き：右は、少し遅れて、少し大きく
+      const p = clamp01(Math.max(sq, (d / 3) * 0.6) * this.k);
+      const wig = 2 * this.tease * Math.sin(this.t * 18);
+      drawTubeBust(g, 'cleavage', { tube, join }, {
+        G, y, alpha: this.k, color: this.color,
+        dy: J.map((j, n) => j.dy + (n ? wig : -wig)),
+        pinch: this.on ? J.map((j) => 0.25 + 0.2 * d / 3 + 0.25 * Math.max(0, j.wave) + 0.6 * sq) : 0,
+        squeeze: p,
+        lift: J.map((j) => 0.8 * Math.max(0, -j.wave) * (1 - p)),
+        sx: J.map((j) => (1 - 0.05 * sq) * j.sx), sy: J.map((j) => (1 + 0.04 * sq) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
+        hands: sq > 0.02 ? { grip: sq, alpha: clamp01(sq * 3) } : null   // 締めるあいだだけ、外から寄せる手
       });
-      g.restore();
-      if (ok) return;
-    }
-    g.save();
-    g.globalAlpha *= this.k;
-    // 胸もとの肌（上へ薄く消える）
-    const w = G.R * 1.18;   // となりのウェブのオーブには、かけない
-    const gr = g.createLinearGradient(0, G.top - G.R * 0.9, 0, G.top + G.R * 0.8);
-    gr.addColorStop(0, rgba(SKIN.mid, 0));
-    gr.addColorStop(0.55, rgba(SKIN.mid, 0.92));
-    gr.addColorStop(1, rgba(SKIN.shade, 0.95));
-    g.fillStyle = gr;
-    g.beginPath();
-    g.ellipse(level.x, G.top + G.R * 0.5, w, G.R * 1.3, 0, 0, Math.PI * 2);
-    g.fill();
-    // 谷間の奥の影
-    const sh = g.createRadialGradient(level.x, G.by - G.R * 0.25, 2, level.x, G.by - G.R * 0.25, G.R * 0.9);
-    sh.addColorStop(0, rgba('#a8466a', 0.55));
-    sh.addColorStop(1, rgba('#a8466a', 0));
-    g.fillStyle = sh;
-    g.beginPath();
-    g.arc(level.x, G.by - G.R * 0.25, G.R * 0.9, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-
-  /** 前：左右の胸（オーブを包む）。レベルのオーブのあと・EXP の札の前に呼ぶ */
-  drawFront(g, { level }) {
-    if (!level || this.k <= 0.01) return;
-    const G = this.geo(level);
-    const art = chestArt('cleavage');
-    if (art) {   // 届いた絵（2026-12-20）：左右の胸（深く沈むほど・締めるほど、内がわが、へこんだ形へ）
-      const p = clamp01(Math.max(G.sq, this.shown / 2) * this.k);
-      g.save();
-      g.globalAlpha *= this.k;
-      for (const [bx, side] of [[G.lx, -1], [G.rx, 1]]) {
-        const j = G.J[side < 0 ? 0 : 1];
-        drawChestBreast(g, art, bx, side < 0 ? G.byL : G.byR, G.R, side, { press: p, sx: (1 - 0.05 * G.sq) * j.sx, sy: (1 + 0.04 * G.sq) * j.sy, glow: rgba(this.color, 0.55), glossDy: -j.lag * 0.3 });
-      }
-      g.restore();
-      return;
-    }
-    g.save();
-    g.globalAlpha *= this.k;
-    for (const [bx, side] of [[G.lx, -1], [G.rx, 1]]) {
-      const squish = 1 - 0.05 * G.sq;
-      const gr = g.createRadialGradient(bx - side * G.R * 0.2 - G.R * 0.18, G.by - G.R * 0.5, G.R * 0.08, bx, G.by, G.R * 1.04);
-      gr.addColorStop(0, SKIN.light);
-      gr.addColorStop(0.5, SKIN.mid);
-      gr.addColorStop(0.88, SKIN.shade);
-      gr.addColorStop(1, SKIN.deep);
-      g.fillStyle = gr;
-      g.shadowColor = rgba(this.color, 0.55);
-      g.shadowBlur = 10;
-      g.beginPath();
-      g.ellipse(bx, G.by, G.R * squish * G.jx, G.R * (1 + 0.04 * G.sq) * G.jy, 0, 0, Math.PI * 2);
-      g.fill();
-      g.shadowBlur = 0;
-      // つや
-      g.fillStyle = 'rgba(255, 255, 255, 0.5)';
-      g.beginPath();
-      g.ellipse(bx - G.R * 0.3, G.by - G.R * 0.55, G.R * 0.22, G.R * 0.1, -0.5, 0, Math.PI * 2);
-      g.fill();
-      skinGloss(g, bx, G.by, G.R, { side });
-      // 内側のふち（オーブに押されて、やわらかく へこむ）：桃色の照り返し
-      g.strokeStyle = rgba(PINK.soft, 0.7);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(bx, G.by, G.R * squish - 1.5, side > 0 ? Math.PI * 1.02 : -Math.PI * 0.42, side > 0 ? Math.PI * 1.42 : -Math.PI * 0.02);
-      g.stroke();
-    }
-    // 魔女のドレスの胸もと（下のふち。深い V）
-    g.fillStyle = DRESS;
-    g.strokeStyle = DRESS_EDGE;
-    g.lineWidth = 1.6;
-    for (const [bx, side] of [[G.lx, -1], [G.rx, 1]]) {
-      g.beginPath();
-      g.moveTo(level.x, G.by + G.R * 1.05);
-      g.quadraticCurveTo(bx - side * G.R * 0.2, G.by + G.R * 0.42, bx + side * G.R * 1.05, G.by - G.R * 0.1);
-      g.lineTo(bx + side * G.R * 1.3, G.by + G.R * 1.3);
-      g.lineTo(level.x, G.by + G.R * 1.3);
-      g.closePath();
-      g.fill();
-      g.beginPath();
-      g.moveTo(level.x, G.by + G.R * 1.05);
-      g.quadraticCurveTo(bx - side * G.R * 0.2, G.by + G.R * 0.42, bx + side * G.R * 1.05, G.by - G.R * 0.1);
-      g.stroke();
-    }
-    // 谷間の線
-    g.strokeStyle = SKIN.line;
-    g.lineWidth = 1.8;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(level.x, G.by - G.R * 0.36 + 4);
-    g.lineTo(level.x, G.by + G.R * 0.9);
-    g.stroke();
-    g.restore();
-  }
-
-  /** 粒・札（いちばん前） */
-  draw(g, { level, labelLeft = null, labelY = null }) {
+    } else if (level) this.at = { ...level, cx: level.x + level.r, top: level.y - level.r };
     this.bits.draw(g);
     // 浮かび上がった瞬間：ぷはっ（小さな輪とハート）
     if (this.pop > 0.01 && level) {
@@ -253,7 +141,7 @@ export class CleavageFx {
       g.strokeStyle = rgba(this.color, 0.8);
       g.lineWidth = 2;
       g.beginPath();
-      g.ellipse(level.x, level.y + level.r * 0.55, level.r * (0.5 + 0.7 * k), level.r * (0.16 + 0.2 * k), 0, 0, Math.PI * 2);
+      g.ellipse(level.x, level.y - level.r * 0.75, level.r * (0.5 + 0.7 * k), level.r * (0.16 + 0.2 * k), 0, 0, Math.PI * 2);
       g.stroke();
       g.restore();
     }

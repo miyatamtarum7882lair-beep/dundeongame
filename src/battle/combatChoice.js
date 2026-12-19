@@ -14,11 +14,11 @@ import { PLEDGE, DEAL, KEPT, SELL } from '../data/teaseIdeas.js';
 import { SURRENDER, HUNGRY } from '../data/huntTricks.js';
 import { MILK } from '../data/milkBait.js';
 import { CHARGE } from '../data/heroFinisher.js';
-import { expScale } from './damage.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { weakStageTo } from './weakness.js';
 import { REF_ASKS } from './combatRefTricks.js';
 import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
+import { nowSec } from '../core/util.js';
 
 const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 // 女の子のひとこと（どの子が言ってもよい形）
@@ -27,7 +27,6 @@ const LURED_TIMEOUT_LINES = ['ずっと見とれてたね♡ ……ほら、つ�
 const AGAIN_LINES = ['もう一回、ね？♡', 'またよけないの？ ……じゃあ、もう一発♡', 'まだ見とれてる。……おかわり、いくよ', 'ふふ、ちゃんと見ててね。……もう一回♡'];
 const CHARM_CAPTURE_LINES = ['ほら……もう、つかまえた♡', '動けないなら、こっちから行くね♡', 'とろんとした顔……そのまま、おいで'];
 const streakLines = (n) => [`ふふ……${n}回も乗ってくれたね♡ もう、自分から来てるのと同じだよ？`, '断ろうと思えば、断れたのにね♡ ……つかまえた', 'また乗っちゃった。……もう、迷ってるふりはおしまい♡', '誘うたびに来てくれるんだもん。……今度は、離さないよ'];
-const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 // 選択肢を出したときに、答えを待っている誘い（取りやめたら、出さなかったのと同じに戻す）
 const PENDING_KEYS = ['refAskPending', 'companionLurePending', 'surrenderPending', 'hungryPending', 'lewdAskPending', 'milkPending', 'chargePending', 'keptPending', 'sellPending', 'pledgePending', 'dealPending', 'fallenRitePending'];
 

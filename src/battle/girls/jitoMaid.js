@@ -7,9 +7,9 @@
 //   数値は balance.js の girls.jitoMaid、台詞は data/dialogue/jitoMaid.js の sys
 import { MAID_DIALOGUE } from '../../data/dialogue/jitoMaid.js';
 import { SKILL_DEFS } from '../../data/skills.js';
-import { charmAttrsOf } from '../../data/charmAttrs.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'jitoMaid';
 const K_WATCH = 'jitoMaid.watch';
@@ -20,7 +20,6 @@ const OWN = ['foot', 'bust'];
 const cfg = (c) => webCfg(c.p, 'jitoMaid', c.B) ?? c.B.girls.jitoMaid;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `maid.${id}`, c.B);
 const watchOf = (c) => c.meter(K_WATCH);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 /** 主人公の正面（次に殴られるマス）にいるか */
 const inFront = (c, e) => {
   const h = c.exp.hero;

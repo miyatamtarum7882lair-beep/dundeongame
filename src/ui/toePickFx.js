@@ -5,6 +5,9 @@
 //   離れると、ノードは、ぷるんとオーブへ戻る。誘いを断ると、足の指をひらひら。
 //   足は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：足は、遠近で小さめ（長さ 130 ほど・親指 2cm）
 import { PINK, NODE_BLUE, Bits, clamp01, easeOut, lerp, pill, rgba, wobble } from './academyParts.js';
+import { fxImg, drawFxMorph } from './fxImages.js';
+
+fxImg('toe_pick_open'); fxImg('toe_pick_pinch');   // 届いた絵（2026-12-20（2）。512×768。親指と人さし指のあいだ（つまむ所）は、(205, 655)）。先に読みこむ
 
 const TIGHTS = { light: '#ffffff', mid: '#f6eef4', shade: '#e2cfdc', line: 'rgba(190, 150, 176, 0.7)' };
 // 指（親指 → 小指）：足のまん中からの横の位置・長さ・太さ
@@ -183,6 +186,19 @@ export class ToePickFx {
    */
   drawFoot(g, toeTip) {
     const a = easeOut(this.k);
+    const im = fxImg('toe_pick_open');
+    if (im) {   // 届いた絵：つまむ所を、ノードに合わせる。ノードをつまんでいるあいだは、指を閉じた形（_pinch）
+      const s = 0.23;
+      g.save();
+      g.globalAlpha *= a;
+      g.translate(toeTip.x, toeTip.y + 2);
+      g.rotate(0.06 + Math.sin(this.t * 1.7) * 0.02);
+      g.shadowColor = rgba(this.color, 0.6);
+      g.shadowBlur = 10;
+      drawFxMorph(g, im, fxImg('toe_pick_pinch'), this.node ? 1 - 0.5 * this.pinchT : 0, (m) => g.drawImage(m.im, -205 * s, -655 * s, m.w * s, m.h * s));
+      g.restore();
+      return;
+    }
     // 足のまん中（指のつけ根の線）：つまむ所の、上・少し右
     const fx = toeTip.x + 12;
     const fy = toeTip.y - 21;

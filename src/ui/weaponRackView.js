@@ -3,13 +3,7 @@
 //   Esc か「閉じる」で閉じる。選んだ武器は persistent.selectedWeapon（data/weapons.js）
 import { WEAPON_IDS, WEAPON_INFO, weaponUnlocked, selectedWeapon, masteryLevel } from '../data/weapons.js';
 import { BASE_UPGRADES } from '../data/shopCatalog.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /**
  * @param {{ B: object, save: object, onChange: () => void, onClose: () => void, compareFor?: (id: string) => (HTMLElement|null) }} o

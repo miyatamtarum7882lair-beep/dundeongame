@@ -14,15 +14,13 @@
 //   callout   大きな文字 / bubble 吹き出し
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
 //   swallow   冒険者を丸呑みにする触手（ui/swallowFx.js）
-import { clamp01 } from '../core/util.js';
+import { clamp01, pick, rand } from '../core/util.js';
 import { viewZoom } from './viewZoom.js';
 import { drawShape, drawShapeAt, drawGlyphCore } from './fxShapes.js';
 import { expPopupStyle, expPopupText } from './expPopupStyle.js';
 import { FONT, isStrongText, isOnomaText } from './fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { drawOnoma, onomaPose } from './onoma.js';
 import { drawSwallow, SWALLOW } from './swallowFx.js';   // 冒険者を丸呑みにする触手（2026-12-17）
-
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
 // ハートの弾ける絵（2026-12-12。public/assets/fx/heart_burst_01〜04.png。依頼文：docs/fx/mark-prompts.md）。無ければ、粒のハートで代わりに
 let heartBurstImages = [];
@@ -886,7 +884,6 @@ const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
 const lvFont = (n) => (n >= 5 ? 15 : n >= 2 ? 17 : 19);
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
 const MAX_ITEMS = 240;
 // 粒の予算（2026-12-04）：画面に生きている粒（burst・swirl・flow・particles など）がこれに近づくと、新しい演出の粒を減らす（重く・見づらくならないように）

@@ -7,6 +7,7 @@
 import { IMP_DIALOGUE } from '../../data/dialogue/pinkBreathImp.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'pinkBreathImp';
 const SYS = IMP_DIALOGUE.sys;
@@ -14,7 +15,6 @@ const OCEANS = ['impOcean'];
 
 const cfg = (c) => webCfg(c.p, 'pinkBreathImp', c.B) ?? c.B.girls.pinkBreathImp;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `imp.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
 /** 主人公が、もやの上にいるか */
 export function heroOnMist(c) {

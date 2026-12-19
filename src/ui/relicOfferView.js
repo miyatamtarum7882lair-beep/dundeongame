@@ -3,13 +3,7 @@
 //   呪いのレリックは、代償も見えている（選ばなければ付かない）
 import { relicDef, relicCount } from '../battle/relicSystem.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /**
  * @param {object} o

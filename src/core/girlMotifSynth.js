@@ -9,8 +9,8 @@
 import { tone, noise, vib, chime, heartbeat, slosh, smack, breath, hum, grains, suckReal } from './synthParts.js';
 import { jit, skinHit, roomTail } from './enemySynth.js';
 import { gulpReal } from './visceralSynth.js';
+import { clamp01 } from './util.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 
 // ---- 部品 ----

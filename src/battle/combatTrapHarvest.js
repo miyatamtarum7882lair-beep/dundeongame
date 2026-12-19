@@ -18,12 +18,12 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { ATTRS } from '../data/enemies.js';
+import { pick } from '../core/util.js';
 
 /** ここで効き目を決める罠（combatFloorTraps は、ここに無い罠だけ、いつもの効き目） */
 export const HARVEST_TRAP_IDS = new Set(['heartCage', 'pitfall', 'heartShackle', 'alarmBell', 'charmTrap', 'mirrorHall', 'slickFloor', 'warp', 'summonCircle']);
 
 const H = (c) => c.B.trapHarvest ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const liveGirls = (c) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant);
 const nearestGirl = (c, x, y, max = Infinity) => liveGirls(c)

@@ -5,8 +5,8 @@
 //   C 介抱の罠：果てたあと、看病される（休むほど回復し、堕ちていく）／お腹を空かせた子（分けてあげると、目覚めて狩人になる）
 //   約束のお守り：仲間が「誘惑に負けない」約束をくれる。誘いに乗ると、砕ける
 //   台詞はここ、数値は balance.js の huntTricks（特別な階は floorThemes.themes.huntedNight）
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export { pick as huntPick };
 
 // ---------- A 狩人が狩られる夜 ----------

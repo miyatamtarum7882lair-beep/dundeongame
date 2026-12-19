@@ -7,8 +7,8 @@
 //   どの絵も、左右のはしでつながる（となりのマスと続く）
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
   let c = cache.get(key);

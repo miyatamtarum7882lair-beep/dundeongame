@@ -1,6 +1,6 @@
 // File: src/ui/codexData.js
 // 敵図鑑に表示する内容を作る。画面に依存しない。UI（ステップ6.5）はこの結果を描くだけにする。
-import { ENEMIES, ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import {
   MARK_TIER_NAMES, markTier, getMarkScore, getRememberedSkill, applyLearning

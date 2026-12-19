@@ -9,7 +9,7 @@ import { shiftCorruption, CORRUPTION } from '../data/corruption.js';
 import { ownedHeroNodes } from './combatSpill.js';
 import { heroNodeDef } from './heroWeb.js';
 import { reachOk } from '../dungeon/levels.js';
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 // あきらめた・倒れたあとの拘束で、スキルウェブを吸い出すときの声
 const WEB_DRAIN_LINES = [

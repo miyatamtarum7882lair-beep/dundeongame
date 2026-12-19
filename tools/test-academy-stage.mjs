@@ -359,13 +359,14 @@ for (const t of BLOCKS) {
   assert.ok(shops >= 5, `行商ちゃんは、わきの部屋には来る（${shops}/40）`);
 }
 
-// ---- 特別な階：学園に当てはまる子・二人組のいないもの（口づけの雨・メイドの館・組み合わせ技の試練）は選ばない。道場の二人は、学園に出る子 ----
+// ---- 特別な階：学園に当てはまる子・二人組のいないもの（メイドの館・組み合わせ技の試練）は選ばない。2026-12-20：学園にも投げキッスの子ができたので、投げキッスの雨は出る。道場の二人は、学園に出る子 ----
 {
   const wts = spawnWeightsFor(null, B, 'academy');
   const can = (id) => (wts[id] ?? 0) > 0;
   const seen = new Set();
   for (let i = 0; i < 6000; i++) { const th = pickFloorTheme(3, B, Math.random, null, 'academy', can); if (th) seen.add(th.id); }
-  for (const id of ['kissRain', 'maidManor', 'comboTrial']) assert.ok(!seen.has(id), `学園では「${id}」の階にならない`);
+  for (const id of ['maidManor', 'comboTrial']) assert.ok(!seen.has(id), `学園では「${id}」の階にならない`);
+  assert.ok(seen.has('kissRain'), '学園でも、投げキッスの雨の階になる（応援団長・アイドル・ハートのお手々のメイド）');
   assert.ok(seen.has('dojo') && seen.size >= 5, `ほかの特別な階は出る（${[...seen].join('・')}）`);
   for (let i = 0; i < 200; i++) {
     const duo = floorThemePairs({ id: 'dojo' }, Math.random, can);

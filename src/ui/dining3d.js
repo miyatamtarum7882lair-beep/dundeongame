@@ -6,18 +6,10 @@
 //   椅子（立体）：テーブルを向いた、背の高い椅子。背もたれに、ハートの透かし
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const diningRoomAt = (exp, x, y) => roomOfKindAt(exp, 'dining', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 
 const isTable = (map, x, y) => map.decoAt?.(x, y) === DECO.TABLE && map.tileAt(x, y) === TILE.WALL;

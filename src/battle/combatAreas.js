@@ -11,8 +11,8 @@
 import { DECO } from '../dungeon/generate.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SHOW_LINES = [
   'ショータイム♡ ……ほら、目を離しちゃだめ',
   'いちばん前の席だね♡ ……ちゃんと、見てて',

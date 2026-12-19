@@ -5,6 +5,7 @@
 //   ・明かり：主人公のまわりがほんのり暖かく明るく、遠くほど暗い（地形ごとの空気の色）
 import { TILE } from '../dungeon/generate.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
 /** マスごとの決まった乱数（0〜1） */
 export function tileHash(x, y, k = 0) {
@@ -13,7 +14,6 @@ export function tileHash(x, y, k = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-const canMake = () => typeof document !== 'undefined';
 function canvasOf(w, h) {
   const c = document.createElement('canvas');
   c.width = w;

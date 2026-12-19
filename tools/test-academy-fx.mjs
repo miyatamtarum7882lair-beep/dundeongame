@@ -625,13 +625,13 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
 // =====================================================================
 // 4 回目の 5 人（2026-12-19）
 // =====================================================================
-// ---- 胸の天秤：2 つのオーブが持ち上がって、重いほうが沈む。没収で、重いほうが谷間へ寄せられて、細くつぶれる。見えないと、傾きが戻る ----
+// ---- 胸の天秤（2026-12-20：胸が、管をはさんで、オーブの上に乗る）：2 つのオーブが、乗られて少し沈み、重いほうが、もっと沈む。没収で、重いほうが谷間へ寄せられて、細くつぶれる。見えないと、傾きが戻る ----
 {
   const fx = new AcademyFx();
   fx.event({ key: 'scale', phase: 'on', heavy: 'even', tilt: 0, n: 0, max: 3, tight: 0 });
   after2(fx, 1.5);
   const even = { level: fx.squash('level'), web: fx.squash('web') };
-  assert.ok(even.level.dy < -20 && even.web.dy < -20, `乗せられて、持ち上がる（${even.level.dy.toFixed(1)}）`);
+  assert.ok(even.level.dy > 1 && even.level.dy < 8 && even.web.dy > 1, `胸に乗られて、少し沈む（持ち上げない。${even.level.dy.toFixed(1)}）`);
   assert.ok(Math.abs(even.level.dy - even.web.dy) < 0.5, '釣り合っていれば、同じ高さ');
   fx.event({ key: 'scale', phase: 'weigh', heavy: 'level', tilt: 1, n: 0, max: 3 });
   after2(fx, 3);
@@ -713,14 +713,13 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   fx.event({ clear: true });
 }
 
-// ---- 懐のぬくもり：ウェブのオーブだけが、懐へ寄って、包まれる。溶けるたびに、青い粒と、お守りのハート。出ても、札とハートは残る ----
+// ---- 懐のぬくもり（2026-12-20：胸と衣の演出は消した）：オーブは動かさない。溶けるたびに、青い粒と、お守りのハート。出ても、札とハートは残る ----
 {
   const fx = new AcademyFx();
   const Bf = fx.fx.bosom;
   fx.event({ key: 'bosom', phase: 'on', left: 6, melt: 0, max: 3 });
   after2(fx, 1.2);
-  const q = fx.squash('web');
-  assert.ok(q.dx > 5 && q.sx < 0.97, `ウェブのオーブが、懐へ寄って、包まれる（${q.dx.toFixed(1)}）`);
+  assert.deepEqual(fx.squash('web'), ONE, 'ウェブのオーブは、動かさない');
   assert.deepEqual(fx.squash('level'), ONE, 'レベルのオーブは、さわらない');
   assert.ok(draws2(fx).some((t) => t.includes('懐のぬくもり（あと 6）・溶け 0/3')));
   fx.event({ key: 'bosom', phase: 'melt', melt: 1, max: 3, made: 1, left: 4 });
@@ -731,12 +730,9 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   fx.event({ key: 'bosom', phase: 'melt', melt: 3, max: 3, made: 2, left: 2 });
   after2(fx, 1.2);
   assert.equal(Bf.lit.filter((v) => v > 0.9).length, 3);
-  assert.ok(Bf.warm > 0.5, 'あたためられて、桃色に');
-  // 懐から出る：胸は消えて、オーブは戻る。札とハートは残る
+  // 懐から出る：札とハートは残る
   fx.event({ key: 'bosom', phase: 'stop', why: 'done', keep: 8, melt: 3 });
   after2(fx, 2);
-  assert.ok(Bf.k < 0.02, '胸は、消える');
-  assert.deepEqual(fx.squash('web'), ONE, 'オーブは、戻る');
   assert.deepEqual(fx.labelKeys(), ['bosom'], '出ても、溶けたぶんの札は残る');
   assert.equal(Bf.lit.filter((v) => v > 0.9).length, 3, 'お守りのハートも、残る');
   fx.event({ key: 'bosom', phase: 'keep', keep: 5, melt: 3 });
@@ -748,13 +744,11 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   assert.deepEqual(fx.labelKeys(), []);
   after2(fx, 4);
   assert.equal(fx.active(), false);
-  // 誘いを断る：のぞくだけ（オーブは動かない）
+  // 誘いを断る：何も出さない
   fx.event({ key: 'bosom', phase: 'close' });
   after2(fx, 0.4);
-  assert.equal(fx.active(), true);
-  assert.deepEqual(fx.squash('web'), ONE);
-  after2(fx, 4);
   assert.equal(fx.active(), false);
+  assert.deepEqual(fx.squash('web'), ONE);
 }
 
 // ---- 太もも挟み：オーブは動かさない。きゅっ、で、管の中を、泡が押し上がる。管が揺れていても、札は出る。札に、上乗せ ----

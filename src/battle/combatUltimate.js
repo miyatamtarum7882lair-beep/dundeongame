@@ -6,7 +6,6 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { isEvolved } from './skillEvolution.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { conditionOfRace } from './economy.js';
-import { ATTRS } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 
 export const ultimateMethods = {

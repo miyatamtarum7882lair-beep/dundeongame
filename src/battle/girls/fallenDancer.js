@@ -7,6 +7,7 @@
 import { DANCER_DIALOGUE } from '../../data/dialogue/fallenDancer.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'fallenDancer';
 const K_FEVER = 'fallenDancer.fever';
@@ -15,7 +16,6 @@ const SHOWS = ['dancerShow'];
 
 const cfg = (c) => webCfg(c.p, 'fallenDancer', c.B) ?? c.B.girls.fallenDancer;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `dancer.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const feverOf = (c) => c.meter(K_FEVER);
 export const showAt = (c) => (flag(c, 'early') ? cfg(c).fever.showAtEarly : cfg(c).fever.showAt);
 export const captureAt = (c) => (flag(c, 'full') ? cfg(c).fever.captureAtEarly : cfg(c).fever.captureAt);

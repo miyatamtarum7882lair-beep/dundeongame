@@ -1,6 +1,6 @@
 // File: src/battle/combatDefeat.js
 // Combat のメソッド群：敗北（記録・吸い尽くし・敗北後の拘束演出・確定）。combat.js から Combat.prototype へ取り込む。
-import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { recordDefeat } from './learning.js';
@@ -10,16 +10,13 @@ import { loseHeroExp } from './expDrain.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { sceneLineFor } from '../data/enemyDialogue.js';
 import { ENEMY_HINTS, GENERAL_HINTS } from '../data/enemyHints.js';
-import { CONDITIONS, condStageLabel } from '../data/conditioning.js';
 import { themeOf } from '../data/enemyThemes.js';
-import { charmAttrsOf } from '../data/charmAttrs.js';
 import { HARVEST_LINES, bindTag } from './combatShared.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakTo } from './weakness.js';
 import { COMPANIONS } from '../data/companions.js';
 import { reachOk } from '../dungeon/levels.js';
-
-const round1 = (v) => Math.round(v * 10) / 10;
+import { round1 } from '../core/util.js';
 
 export const defeatMethods = {
   // 敗北の回想に出す内容（finalizeDefeat の中で集める）

@@ -7,18 +7,10 @@
 //   洗濯桶（立体）：部屋の手前のすみの、木の桶。石けんの泡が、ふわふわと立つ
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const laundryRoomAt = (exp, x, y) => roomOfKindAt(exp, 'laundry', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 const isSheet = (map, x, y) => map.decoAt?.(x, y) === DECO.SHEET && map.tileAt(x, y) === TILE.WALL;
 
 // ---------------- 床（真上から）----------------

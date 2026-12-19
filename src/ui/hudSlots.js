@@ -3,7 +3,7 @@
 //   レリックは同じ物をまとめて ×n、8 つで折り返し、16 種類を超えたら最後の枠を「+N」に
 //   bottom：枠のいちばん下（堕ち度・濃さのゲージは、これより下に描く）
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
-import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
+import { ITEMS } from '../data/shopCatalog.js';
 import { heldRelics, relicDef } from '../battle/relicSystem.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';

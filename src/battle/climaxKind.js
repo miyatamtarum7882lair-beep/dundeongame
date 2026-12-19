@@ -6,8 +6,7 @@
 import { CLIMAX_KINDS, DEEP_CLIMAX } from '../data/climaxKinds.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { climaxPoints, treeMul } from './skillTree.js';
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 export const climaxKindMethods = {
   /**

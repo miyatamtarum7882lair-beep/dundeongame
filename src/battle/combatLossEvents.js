@@ -13,10 +13,10 @@ import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
+import { pick } from '../core/util.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged;
 
 const DIVE_HIT = {

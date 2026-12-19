@@ -12,8 +12,8 @@ import { enemyLevelUp } from './enemyStats.js';
 import { advRank } from '../data/adventurers.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { syncToughHp } from './combatElite.js';
+import { pick } from '../core/util.js';
 
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const NA = (c) => c.B.npcAbsorb;
 const SWALLOW_COVER = 0.85;   // 丸呑みの口が、足もとまで覆いきる（秒。ui/swallowFx.js の SWALLOW.cover と同じ）
 const SWALLOW_GULP = 1.0;     // ごくん

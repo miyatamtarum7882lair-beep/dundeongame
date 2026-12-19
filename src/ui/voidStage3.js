@@ -14,9 +14,9 @@ import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } fr
 import { tileHash } from './mapRealism.js';
 import { glSceneFlush } from './glScene.js';
 import { buildingAt } from './district3d.js';
+import { canMake } from '../core/util.js';
 
 const N = 12;
-const canMake = () => typeof document !== 'undefined';
 
 // ---------------- 光る（動き） ----------------
 function pulse(fx, fy, r, rgb, base = 0.45) {

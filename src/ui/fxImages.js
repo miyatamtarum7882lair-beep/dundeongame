@@ -71,6 +71,12 @@ export function drawFxBox(g, img, ax, ay, h, fx = 0.5, fy = 0.5) {
   return { s, bw };
 }
 
+/** 絵の中の点 (px, py)（画像の画素）を、画面の点 (ax, ay) に合わせて、倍率 s で描く（形ちがいの 2 枚を、同じ点・同じ倍率で重ねるとき） */
+export function drawFxAt(g, img, ax, ay, s, px, py) {
+  const { im } = img;
+  g.drawImage(im, ax - px * s, ay - py * s, im.width * s, im.height * s);
+}
+
 /** 9 分割で伸ばして描く（四すみ c px はそのまま） */
 export function drawNineSlice(g, img, x, y, w, h, c = 64, drawC = c) {
   const { im } = img;
@@ -89,4 +95,16 @@ export function drawNineSlice(g, img, x, y, w, h, c = 64, drawC = c) {
       if (sw > 0 && sh > 0 && dw > 0 && dh > 0) g.drawImage(im, sx[k], sy[r], sw, sh, dx[k], dy[r], dw, dh);
     }
   }
+}
+
+/**
+ * 2 枚の絵を、なめらかに替える（p = 0：a、1：b。まん中では両方を濃く重ねて、うしろを透かさない）。b が無ければ、a だけ。
+ *   draw(絵)：その絵を描く（置き場所・大きさは、呼ぶ側が決める）。2026-12-20：手・足・口・太ももの演出に、同じ物があったので、ここへ
+ */
+export function drawFxMorph(g, a, b, p, draw) {
+  const q = b ? Math.max(0, Math.min(1, p)) : 0;
+  const a0 = g.globalAlpha;
+  if (q < 0.999) { g.globalAlpha = a0 * Math.min(1, 2 * (1 - q)); draw(a); }
+  if (q > 0.001) { g.globalAlpha = a0 * Math.min(1, 2 * q); draw(b); }
+  g.globalAlpha = a0;
 }

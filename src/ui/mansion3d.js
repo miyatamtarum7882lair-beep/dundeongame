@@ -32,6 +32,7 @@ import { dormRoomAt, dormWallArt, drawBunkPersp, drawWardrobePersp } from './dor
 import { clockRoomAt, clockWallArt, drawCogPersp, drawGrandClockPersp } from './clock3d.js';
 import { laundryRoomAt, laundryWallArt, drawSheetPersp, drawTubPersp } from './laundry3d.js';
 import { gardenRoomAt, gardenWallArt, drawGardenHedgePersp, drawGardenLampPersp, drawRoseArchPersp } from './garden3d.js';
+import { canMake } from '../core/util.js';
 
 /** 狐の社の立体の置き物（2026-12-03。ui/shrine3d.js）：鳥居（床）・社・石灯籠・桜（壁） */
 const SHRINE_PROPS = new Set([DECO.TORII, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA]);
@@ -56,8 +57,6 @@ function drawShrinePropPersp(view, g, map, x, y, T, P, cam, time, alpha, dim) {
   else drawSakuraPersp(g, PL, x0, y0, T, time, a, x * 7 + y * 13);
   g.restore();
 }
-
-const canMake = () => typeof document !== 'undefined';
 
 /** 立てた絵の置き物か（壁の置き物と、床の鳥居・椅子） */
 export function mansionSpriteAt(map, x, y) {

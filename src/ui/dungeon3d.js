@@ -10,10 +10,10 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
 export const RISE = 76;   // 壁の高さ（上面を持ち上げる量・手前の面の高さ。ワールドの量。傾きで画面では約 0.78 倍。2026-12-02：高くした）
 
-const canMake = () => typeof document !== 'undefined';
 function canvasOf(w, h) {
   const c = document.createElement('canvas');
   c.width = w;

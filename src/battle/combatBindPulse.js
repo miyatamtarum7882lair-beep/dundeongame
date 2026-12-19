@@ -11,7 +11,6 @@ import { getSoftness, bindersSoftness, softRhythm } from './softness.js';
 import { windupLineFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
 import { isEvolved } from './skillEvolution.js';
-import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { softCrit } from './softness.js';
@@ -19,8 +18,8 @@ import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { expFocusOf } from './combatClimax.js';
+import { pick as pickOne } from '../core/util.js';
 
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 // 女の子のひとこと（どの子が言ってもよい形）
 const BRAND_LINES = ['ふふ……これで、ずーっとわたしのもの♡', '刻んじゃった♡ ……もう、消えないよ', 'ほら、しるし。……わたしを見るたびに、うずくからね', 'もう、ほかの子じゃ満足できないね♡', 'おめでとう♡ ……今日から、わたしの'];
 const ZERO_KISS_LINES = ['この距離なら、ぜったい外さないよ……ちゅっ♡', '逃げられないところで、ちゅー♡', '唇、近いね……はい、ゼロ距離♡'];

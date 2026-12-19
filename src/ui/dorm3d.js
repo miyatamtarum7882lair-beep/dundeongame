@@ -6,19 +6,11 @@
 //   二段ベッド（立体）：木の二段ベッドに、桃色のフリルの寝具と、ハートの枕。はしご。主人公が裏（北）にいると透ける
 //   衣装棚（立体）：観音開きの扉が少し開いて、中にメイド服が並ぶ。扉の内側に鏡
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { DECO } from '../dungeon/generate.js';
+import { hash, roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
 
 export const dormRoomAt = (exp, x, y) => roomOfKindAt(exp, 'dorm', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 
 // ---------------- 床（真上から）----------------

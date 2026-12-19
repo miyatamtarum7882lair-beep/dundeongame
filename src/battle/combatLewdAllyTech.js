@@ -8,7 +8,6 @@
 //   主人公は話さない：気持ちは、頭の上のト書き（〜Hero の台詞）と、女の子たちの言葉で出す
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, LEWD_TECHS, LEWD_RELEASE, LEWD_GESTURES, LEWD_WEBS, TECH_BRANCH, lewdAllyState } from '../data/lewdAllies.js';
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 

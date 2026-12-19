@@ -4,16 +4,16 @@
 //     絵は 1 度だけ作って（2 倍の細かさ）、壁の手前の面に貼る（GPU でも 2D でも）。窪みのろうそく・水晶は、ゆらめく光を足す
 //   床の飾り：大きな部屋の古い絨毯・桃色の魔法陣・花びら・溶けたろうそく・水たまり・小石・壁ぎわの苔・排水の格子
 //     床は、覚えた絵（tileSlot）に描くので、毎フレームは描かない
-import { TILE, DECO } from '../dungeon/generate.js';
+import { TILE } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { solidAt, torchAt, SHADE01 } from './dungeon3d.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
 const PH = 212;   // 飾りを貼る高さ（ワールドの量）。天井の高い広間でも、下から PH まで。2026-12-15：176 → 212（壁を人より高くした：balance persp.dungeonWallH）
 const OFF = PH - 176;   // 176 の高さで描いた飾りを、床からの高さはそのままに、下へずらす量（旗と扉は除く：旗は上から吊る・扉は床から人より高く）
 const SC = 2;     // 絵の細かさ
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
   let c = cache.get(key);

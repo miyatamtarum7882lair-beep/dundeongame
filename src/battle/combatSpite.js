@@ -17,8 +17,8 @@ import { isBehindHero } from './combatLure.js';
 import { DECO } from '../dungeon/generate.js';
 import { combosWith } from '../data/girlCombos.js';
 import { styleIdOf } from '../data/enemyStyles.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SP = (c) => c.B.spite;
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const HERD_LINES = ['そっちは、行き止まりだよ♡', 'みんな、あっちから回って♡ ……ほら、逃げて逃げて', 'ゆっくり、追い込んであげる♡', '逃げる方向、わたしたちが決めてあげる', 'そう、そっち……いい子。すみっこまで、もうすぐ', 'どこに逃げても、だれかが待ってるよ？'];

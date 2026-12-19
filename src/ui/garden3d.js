@@ -8,20 +8,12 @@
 //   シャンデリアは無し（月の明かり・街灯）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { drawBox } from './district3d.js';
 import { gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export const gardenRoomAt = (exp, x, y) => roomOfKindAt(exp, 'garden', x, y);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 const ROSES = ['#ff5a96', '#ff86b4', '#e0284f', '#ffffff', '#ffb3d1'];
 function rose(g, cx, cy, r, col) {
   g.fillStyle = col;

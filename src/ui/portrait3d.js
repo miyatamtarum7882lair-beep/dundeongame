@@ -5,19 +5,9 @@
 //     肖像画の壁（投げキッスの罠）は、絵の後ろの壁紙だけ（額縁は mansion3d で、いままでどおり手前に立てる）
 //   胸像（立体）：手前の壁ぞいの、桃色がかった大理石の台座と、貴婦人の胸像。目を伏せて、唇に指をあてている
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const portraitRoomAt = (exp, x, y) => roomOfKindAt(exp, 'portrait', x, y);
-
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 
 /** 絨毯の列（真ん中の 2 列。高さの低い部屋は 1 列） */
 function runnerRows(r) {

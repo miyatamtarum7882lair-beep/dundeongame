@@ -17,9 +17,9 @@ import { hasCharmAttr } from '../data/charmAttrs.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { DRAIN_SCENE } from '../data/drainScenes.js';
+import { pick } from '../core/util.js';
 
 const D = (c) => c.B.carryDest ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 /** 運ばれた先の刻印（data/weaknesses.js） */
 const MARK = { fountain: 'fountainMark', cauldron: 'cauldronMark', altar: 'altarMark' };

@@ -9,7 +9,6 @@
 //                           連携行動の永続デバフ・敵の作戦の重み（＝チャームポイントの位置以外の、敵の情報すべて）
 //   消さない    チャームポイントの設定（位置）・一枚絵の見せ方（characterProfiles）・主人公のレベル・お金・アイテム・拠点の強化など
 import { saveSchema } from '../data/saveSchema.js';
-import { SLOTS } from '../data/shopCatalog.js';
 
 /** @returns {string[]} 消した項目の名前 */
 export function resetEnemyData(persistent, { withHero = false, withCodex = false, everything = false } = {}) {

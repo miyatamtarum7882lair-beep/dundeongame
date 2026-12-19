@@ -19,6 +19,7 @@ import { tentacleArt, tintedPortal, featherTop } from './tentacleArt.js';
 import { TENTACLES, tentacleLook } from '../data/tentacles.js';
 import { ONOMA_TENTACLE, ONOMA_TENTACLE_BIG } from '../data/onomatopoeia.js';
 import { drawOnoma } from './onoma.js';
+import { pick, clamp01 } from '../core/util.js';
 
 // 2026-12-13：足・お尻は、挟む（pinch）か、上から踏みつける（stomp）。踏みつけは、ゲージの先がつぶれて、横へ噴き出す
 const STOMP_PARTS = new Set(['foot', 'hip']);
@@ -62,7 +63,6 @@ const SE = {
 //   2026-12-17：しっぽ（触手）の見た目は data/tentacles.js（10 種）
 const TAIL_LOOK = TENTACLES;
 const TAIL_SUCK = 0.9;   // 吸った中身（こぶ）が、しっぽを伝って根もとへ届くまで（秒。2026-12-15：見えるように、ゆっくり）
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 /** ひと吸い：こぶ（age）と、こぶといっしょに上っていくオノマトペ（w。ぐぽっ・くぽぽっ。2026-12-17） */
 function tentSuck(big = false) {
   return { age: 0, w: pick(big ? ONOMA_TENTACLE_BIG : ONOMA_TENTACLE), big };
@@ -113,7 +113,6 @@ function drawTentaclePortal(g, P, color, base, k) {
 }
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
 export class StatSqueezeFx {
   /** @param {{ font: string, playSE?: (id: string) => void }} o */

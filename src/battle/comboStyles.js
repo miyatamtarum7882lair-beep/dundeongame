@@ -4,8 +4,7 @@
 //   start：連撃の前（構え）／hit(i, n, u)：一撃ごと（u：その拍の子）／finish：決め
 //   画面は揺らさない・点滅させない。一枚絵は出さない
 import { reachOk } from '../dungeon/levels.js';
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 const unitsOf = (combo) => [combo.a, combo.b, combo.c].filter(Boolean);
 const alive = (c, u) => u && c.exp.units.includes(u);

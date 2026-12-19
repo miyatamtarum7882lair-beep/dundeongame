@@ -8,11 +8,11 @@ import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { pick } from '../core/util.js';
 
 const T = (c) => c.B.girlTactics;
 const has = (list, u) => Boolean(list?.includes?.(u?.speciesId));
 const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const tacticsMethods = {
   // ---------------- 予告・実行の入り口 ----------------

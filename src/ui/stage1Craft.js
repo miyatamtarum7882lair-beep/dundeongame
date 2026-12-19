@@ -9,9 +9,10 @@ import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
 import { glSceneFlush } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
+import { heartPath } from './voidScenery.js';
 
 const SC = 2;
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 function art(key, w, h, paint, sc = SC) {
   let c = cache.get(key);
@@ -25,13 +26,6 @@ function art(key, w, h, paint, sc = SC) {
     cache.set(key, c);
   }
   return c;
-}
-function heartPath(g, cx, cy, s) {
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
 }
 
 /** 橋の形（地形ごと） */

@@ -7,9 +7,9 @@
 //   運ばれた先で果てた（限界のまま運ばれた：solo.offer）ときは、そちらの儀式があるので、ここでは何もしない
 import { chebyshev } from '../dungeon/gridMath.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
+import { pick } from '../core/util.js';
 
 const SC = (c) => c.B.siteClimax ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 const LINES = {
   fountain: {

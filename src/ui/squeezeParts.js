@@ -9,7 +9,8 @@
 //   2026-12-13：胸・お尻は、左右がぴったり寄ってゲージを挟みこむ（ゲージは上と下だけ見える）。押すと、合わせ目で押しつぶし合う
 //               足・お尻には「踏みつけ」もある（drawStomp）：上から降りてきて、ゲージの先を踏みつぶす
 
-import { fxImg, drawFxBox } from './fxImages.js';
+import { fxImg, drawFxBox, drawFxMorph } from './fxImages.js';
+import { clamp01 } from '../core/util.js';
 
 const SKIN_HI = '#fff3ec';
 const SKIN = '#ffdccd';
@@ -19,6 +20,7 @@ const LACE = '#ffe3f0';
 
 // ---------------- 画像（あれば。ui/fxImages.js） ----------------
 const img = (n) => fxImg(`squeeze_${n}`);
+for (const n of ['foot_l_press', 'foot_l_spread', 'foot_stomp_press', 'mouth_open', 'mouth_suck', 'bust_l_press', 'hip_l_press', 'hand_front_grip', 'hand_front_open']) img(n);   // 形ちがい（2026-12-20（2））：先に読みこむ
 
 // ---------------- 胸・お尻（左右から挟む） ----------------
 /**
@@ -42,8 +44,16 @@ export function drawPinchPair(g, part, o) {
     const dy = (H * 0.07 - H * (side < 0 ? 0.19 : 0.22) * p) * k;
     g.translate(cx + side * inner, y + dy);   // 内側の端が、ここ
     g.scale(1 - 0.13 * p, 1 + 0.07 * p);
-    if (im) drawFxBox(g, im, 0, 0, Hp, side < 0 ? 1 : 0, 0.5);
-    else {
+    if (im) {
+      // 形ちがい（2026-12-20（4）。左の絵だけ。右は、裏返す）：押しこむ拍で、ぎゅっと寄せた形へ
+      drawFxMorph(g, im, img(`${part}_l_press`), p, (m) => {
+        if (m === im) { drawFxBox(g, m, 0, 0, Hp, side < 0 ? 1 : 0, 0.5); return; }
+        g.save();
+        g.scale(-side, 1);
+        drawFxBox(g, m, 0, 0, Hp, 1, 0.5);
+        g.restore();
+      });
+    } else {
       g.translate(side * R * 0.96, 0);
       if (part === 'bust') drawBust(g, R, side, press);
       else drawHip(g, R, side, press);
@@ -109,7 +119,7 @@ export function drawStomp(g, part, o) {
     const grind = press * press * Math.sin((o.t ?? 0) * 13);
     g.translate(grind * H * 0.025, 0);
     g.rotate(-0.08 + 0.05 * press + grind * 0.06);
-    if (im) drawFxBox(g, im, 0, 0, H * 0.8, 0.5, 1);
+    if (im) drawFxMorph(g, im, img('foot_stomp') ? img('foot_stomp_press') : null, press, (m) => drawFxBox(g, m, 0, 0, H * 0.8, 0.5, 1));   // 踏みこむと、指のつけ根が、つぶれて広がった形へ
     else {
       const Hs = H * 0.8 / 0.86;
       g.translate(-Hs * 0.15, -Hs * 0.43);
@@ -300,7 +310,22 @@ export function drawFeet(g, o) {
     // 2026-12-20（参考motion）：両足が、同じ向きに、すり上げる（左が主役で大きく、右は 6 割）。握るとき、つま先が内へ丸まる
     g.translate(x, cy + H * 0.05 * k - H * 0.11 * press * (side < 0 ? 1 : 0.6) * k);
     g.rotate(side * 0.07 * press * k);
-    if (im) { g.scale(1 - 0.08 * press, 1); drawFxBox(g, im, 0, 0, H * 0.92, side < 0 ? 1 : 0, 0.5); g.restore(); continue; }
+    if (im) {
+      g.scale(1 - 0.08 * press, 1);
+      // 形ちがい（2026-12-20（2）。左足の絵だけ。右は、裏返して使う）：近づくあいだは、指をひらいた形 → 握る拍で、指を丸めた形
+      const sp = img('foot_l_spread'), pr = img('foot_l_press');
+      const put = (m) => {
+        if (m === im) { drawFxBox(g, m, 0, 0, H * 0.92, side < 0 ? 1 : 0, 0.5); return; }
+        g.save();
+        g.scale(-side, 1);   // 左足の絵：内がわ（ゲージに触れる側）が右。右足では、裏返す
+        drawFxBox(g, m, 0, 0, H * 0.92, 1, 0.5);
+        g.restore();
+      };
+      if (k < 0.98 && sp) drawFxMorph(g, sp, im, k, put);
+      else drawFxMorph(g, im, pr, press, put);
+      g.restore();
+      continue;
+    }
     g.scale(side, 1);   // 右へ向けて描く（左の足は、鏡写し）
     drawSole(g, H, press);
     g.restore();
@@ -399,7 +424,11 @@ export function drawLips(g, o) {
     g.translate(cx, y);
     g.rotate(0.09 * Math.sin(press * Math.PI) * k);
     g.scale(1 - 0.12 * press, 1 + 0.1 * press);
-    drawFxBox(g, im, 0, 0, w * 0.58, 0.5, 0.5);
+    // 形ちがい（2026-12-20（2））：近づくあいだは、少しひらいた口 → くわえる拍で、すぼめた口
+    const op = img('mouth_open'), su = img('mouth_suck');
+    const put = (m) => drawFxBox(g, m, 0, 0, w * 0.58 * (m === su ? 1.12 : 1), 0.5, 0.5);
+    if (k < 0.98 && op) drawFxMorph(g, op, im, k, put);
+    else drawFxMorph(g, im, su, press, put);
     g.restore();
     return;
   }
@@ -515,7 +544,12 @@ function handBack(g, o, x, y) {
 /** 手前（ゲージに巻きつく指と、親指）を、ゲージのあとに描く */
 export function drawHandFront(g, o) {
   const hf = img('hand_front');
-  if (hf) { handImg(g, hf, o); return; }
+  if (hf) {   // 形ちがい（2026-12-20（4））：近づくあいだは、ゆるめた形 → しごき上げる拍で、しめた形
+    const op = img('hand_front_open'), gr = img('hand_front_grip');
+    if (o.k < 0.98 && op) drawFxMorph(g, op, hf, o.k, (m) => handImg(g, m, o));
+    else drawFxMorph(g, hf, gr, o.press, (m) => handImg(g, m, o));
+    return;
+  }
   const { x, y } = handPos(o);
   g.save();
   g.translate(x, y);
@@ -590,4 +624,3 @@ function bez(x0, y0, x1, y1, x2, y2, x3, y3, u) {
 
 export const SQUEEZE_SKIN = { SKIN, SKIN_D, SKIN_MID, SKIN_HI };
 
-const clamp01 = (t) => Math.max(0, Math.min(1, t));

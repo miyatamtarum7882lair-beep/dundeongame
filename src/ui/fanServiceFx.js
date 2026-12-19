@@ -4,12 +4,18 @@
 //   EXP の札から、経験値が小さなハートになって、ふわっと浮かび上がり、レベルのオーブの左をまわって、手のひらへ吸い寄せられる。
 //   推し度は、管の右の札に、星で出す（「推し度 ★★☆☆☆」。いっぱいで「ガチ恋」）。ガチ恋の手招きは、ハートが 2 列。
 //   誘いを断ると、指ハートのまま固まって、小さなハートが、しゅんとしぼむ。
-//   手は、コードで描いた仮の絵（画像が届いたら差し替える）。ステージの上から差しのべる手なので、遠近で小さめ
+//   手の絵（2026-12-20：fan_hand_open・_curl・_heart・_point。docs/fx/motion-prompts.md の 11-2）が届いたら、それを貼る（手招きは、open ⇄ curl を、なめらかに替える）。
+//   無いあいだは、コードの絵。ステージの上から差しのべる手なので、遠近で小さめ
+import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+
+for (const n of ['open', 'curl', 'heart', 'point']) fxImg('fan_hand_' + n);   // 先に読みこむ
 import { SKIN, PINK, Bits, clamp01, easeInOut, easeOut, hill, heart, pill, quadAt, rgba } from './academyParts.js';
 
 const ACT = 1.5;      // ひとつのファンサを見せている時間
 const FLY = 0.95;     // ハートが、手のひらへ届くまで
 const WINK = 1.7;     // 固まっている時間
+// 届いた絵（768×512。4 枚とも、手首のカフスが同じ場所）：倍率（手の大きさ 1 のとき）と、手のひらのまん中（画像の画素）
+const ART = { s: 0.14, px: 425, py: 315 };
 
 export class FanServiceFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -140,6 +146,28 @@ export class FanServiceFx {
     g.scale(S, S);
     g.lineCap = 'round';
     g.lineJoin = 'round';
+    const open = fxImg('fan_hand_open');
+    const pose = kind === 'heart' ? fxImg('fan_hand_heart') : kind === 'point' ? fxImg('fan_hand_point') : open;
+    if (open && pose) {   // 届いた絵
+      if (this.glow > 0.01) {
+        const gl = g.createRadialGradient(0, 0, 2, 0, 0, 34);
+        gl.addColorStop(0, rgba(this.color, 0.7 * this.glow));
+        gl.addColorStop(1, rgba(this.color, 0));
+        g.fillStyle = gl;
+        g.beginPath();
+        g.arc(0, 0, 34, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.shadowColor = rgba(this.color, 0.7);
+      g.shadowBlur = 6;
+      const put = (m) => drawFxAt(g, m, 0, 0, ART.s, ART.px, ART.py);
+      if (kind === 'idle') { g.rotate(Math.sin(this.t * 3.2) * 0.1); put(open); }
+      else if (kind === 'beckon') drawFxMorph(g, open, fxImg('fan_hand_curl'), 0.5 - 0.5 * Math.cos(a * Math.PI * 2 * 3), put);   // おいで、おいで、を 3 回
+      else if (kind === 'point') { const kick = a < 0.18 ? hill(a / 0.18) * 3 : 0; g.translate(kick, -kick * 0.6); put(pose); }
+      else { if (frozen) g.globalAlpha *= 0.8; else g.scale(1 + 0.04 * Math.sin(this.t * 11), 1 + 0.04 * Math.sin(this.t * 11)); put(pose); }
+      g.restore();
+      return;
+    }
     const finger = (pts, w, shade = SKIN.mid) => {
       const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); };
       g.strokeStyle = SKIN.line;

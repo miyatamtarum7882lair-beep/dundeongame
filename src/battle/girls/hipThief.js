@@ -11,7 +11,7 @@ import { HTH_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
-import { escalation, escalationCap, escalateFx, evAssist, evAssistLast } from './girlEvent.js';
+import { escalation, escalationCap, escalateFx, evAssist, evAssistLast, cheb } from './girlEvent.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../../dungeon/levels.js';
 import { enemyLevelUp } from '../enemyStats.js';
@@ -24,7 +24,6 @@ const WALL = ['hthWall', 'hthUltPress'];
 
 const cfg = (c) => webCfg(c.p, 'hipThief', c.B) ?? c.B.girls.hipThief;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `hth.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;
 
 /** (x, y) のまわり 8 マスで、通れるマスの数 */
@@ -304,7 +303,6 @@ export const hthKit = {
     vanish(this, e, 0.9);
     return false;
   },
-
 
   /** ハメハメのあいだ：経験値を吸う量と、1 回の上限が大きい（拍も、絶頂の吸い上げも） */
   expBoost({ peek = false } = {}) {

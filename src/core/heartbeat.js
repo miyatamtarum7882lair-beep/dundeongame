@@ -1,5 +1,5 @@
 // File: src/core/heartbeat.js
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
+import { clamp01 } from './util.js';
 
 /**
  * 心音の速さ（拍/分）。鳴らさないときは 0。

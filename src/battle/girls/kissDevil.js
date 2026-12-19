@@ -7,6 +7,7 @@
 import { KISS_DIALOGUE } from '../../data/dialogue/kissDevil.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'kissDevil';
 const K_MARK = 'kissDevil.mark';
@@ -17,7 +18,6 @@ const MARK_GAIN = { kissPeck: 1, kissTriple: 1, kissHoming: 1, kissAsk: 1, kissP
 const cfg = (c) => webCfg(c.p, 'kissDevil', c.B) ?? c.B.girls.kissDevil;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `kiss.${id}`, c.B);
 const markMax = (c) => (flag(c, 'queen') ? cfg(c).mark.maxComplete : cfg(c).mark.max);   // くちびるの女王（ブリッジ）
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const marksOf = (c) => c.meter(K_MARK);
 
 /** 印をつける・減らす。しきい値を越えたら、ひとことと、動けない状態 */

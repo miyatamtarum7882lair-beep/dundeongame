@@ -4,12 +4,11 @@
 //     （毎ターン我慢・限界ではこぼれ）。人形に体当たりで壊せる（hp 回）。術者を倒しても崩れる。maxTurns で消える
 //   ちいさくなあれ（shrink）：遠くから、縮める魔法の玉（弾。落ちる先に印。よけられる）。当たると shrinkTurns ターン小さくなる
 //   堕落の儀式（ritual）：その場で魔法陣を描き、chantTurns ターン詠唱する（動かない）。叩くと途切れる。完成すると、永続デバフが大きく刻まれる
-import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
+import { pick } from '../core/util.js';
 
 const M = (c) => c.B.magic ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const has = (list, e) => Boolean(list?.includes(e?.speciesId));
 const LINES = {
   dollCast: ['あなたの人形、作ってあげる♡', 'ほら……そっくりでしょ？', 'この子を撫でたら、あなたも感じるのよ♡', 'はい、もうひとりのあなた。……大事にしてあげる', '髪も顔も、そっくり。ほら、もう離れてても平気'],

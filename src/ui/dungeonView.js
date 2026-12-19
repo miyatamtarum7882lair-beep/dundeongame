@@ -11,7 +11,7 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
 import { treeComplete } from '../battle/skillTree.js';
 import { drawFloorTexture, drawWallShadow, drawLighting, drawLightMap, tileHash } from './mapRealism.js';
-import { SHOTS, shotDef } from '../data/girlShots.js';
+import { shotDef } from '../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { heightK } from '../data/spriteBody.js';
 import { LINEAGES, lineageOf } from '../data/lineages.js';
@@ -27,7 +27,7 @@ import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { shrineRooms, shrineRoomAt, shrineWallAt } from './shrine3d.js';
 import { deskLampSpot } from './library3d.js';
 import { bathRoomAt, drawBathPool } from './bath3d.js';
-import { roomsOfKind } from './room3dKit.js';
+import { roomsOfKind, hash } from './room3dKit.js';
 import { GLASS_COLS } from './chapel3d.js';
 import { gardenLampSpot } from './garden3d.js';
 import { ballroomSpots, ballroomFloorAnim } from './ballroom3d.js';
@@ -55,7 +55,7 @@ import { setManorRooms } from './voidStage4.js';
 import { setCastleRooms } from './voidStage5.js';
 import { drawKissStatuePersp } from './statue3d.js';
 import { drawHeroDollPersp, drawRitualCircle } from './magic3d.js';
-import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop, climbOk } from '../dungeon/levels.js';
+import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop } from '../dungeon/levels.js';
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { manorNoTorch } from './manor3d.js';
 import { drawStreetTile, drawRoofTile, drawSpansRow } from './street3d.js';
@@ -75,7 +75,6 @@ const ANIM_TILE = { bath: (map, i) => map.height?.[i] < 0 };
 // 床の絵は覚えておいて、動くところだけ毎フレーム描く部屋（2026-12-04。時計塔は、振り子のマスだけ動く＝ANIM_DECOS）
 const FLOOR_ANIM = { music: musicFloorAnim, greenhouse: greenhouseFloorAnim, ballroom: ballroomFloorAnim };
 const ANIM_DECOS = new Set([DECO.STEAM, DECO.RUNE, DECO.PENDULUM, DECO.GLASS, DECO.TORII, DECO.DRESS, DECO.FLOWER]);
-
 
 // 草原（ステージ2）の色
 const MEADOW = {
@@ -113,11 +112,6 @@ const CITY = {
   dim: 'rgba(6, 0, 14, 0.55)'
 };
 // タイルごとに決まった乱数（毎フレーム同じ見た目にする）
-const hash = (x, y, k = 0) => {
-  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
 
 const COLORS = {
   floorA: '#2a2540',
@@ -1869,6 +1863,9 @@ export class DungeonView {
         const yy = ty + dy;
         if (yy >= map.h || !solidAt(map, tx, yy)) continue;
         const k = yy * map.w + tx;
+        // 2026-12-20：学園の低い置き物（机・ベッド・ベンチ…）は、透かさないかわりに、向こうを隠しもしない。
+        //   前は、ここで「透けていない壁」と数えられて、机の 2 マス北までの祭壇・泉・拾える物・罠が、描かれなかった
+        if (acaLow && ACADEMY_LOW.has(map.deco[k])) continue;
         if (map.explored[k] && map.edge[k] && (this.wallFade.get(k) ?? 1) > 0.9) return true;
       }
       return false;

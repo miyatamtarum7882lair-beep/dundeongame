@@ -20,9 +20,9 @@ import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { TILE } from '../dungeon/generate.js';
 import { CASTLE_MAPS, CASTLE_MIXED_SOUND } from '../data/castleMaps.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick } from '../core/util.js';
 
 const R = (c) => c.B.stages?.brothel?.rooms ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const COMBO_NAME = Object.fromEntries(GIRL_COMBOS.map((q) => [q.id, q.name]));
 // 部屋の床ごとの足音（1 階・主の間のまざった階は、いま立っている部屋の床で。2026-12-05）
 const STEP_OF_KIND = { gate: 'stepMarble', bedchamber: 'stepCarpet', mirror: 'stepMarble', audience: 'stepCarpet', bath: 'stepWet', wardrobe: 'stepCarpet', banquet: 'stepMarble', treasury: 'stepCoin', dungeon: 'stepStone', incense: 'stepCarpet', classroom: 'stepWood', chapel: 'stepStone', flesh: 'stepFlesh', womb: 'stepFlesh', milking: 'stepGrate', moan: 'stepCarpet' };

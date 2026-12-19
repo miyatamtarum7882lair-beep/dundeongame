@@ -14,8 +14,8 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { GIRL_KITS } from './girls/index.js';
 import { stageCfg } from '../data/stages.js';
 import { SHOOTERS } from '../data/girlShots.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SEAT_INVITE = ['ねえ、そこのきみ……♡ となり、空いてるよ？', '一杯だけ、付き合って？ ……ね♡', 'あ、目が合った♡ 座って座って', 'ひとりで飲むの、さみしくて……♡', 'ねえ、素通りなんてひどくない？ ……座ってって♡', 'ここ、あったかいよ？ ……肩、くっつけちゃお'];
 const DOZE_WAKE = ['んぅ……？ ……あ、泥棒さんだ♡', 'ふぁ……起こしたの、だぁれ？ ……おしおき、ね♡', 'ねぼけてないよ？ ……ずっと、待ってたの♡', 'それ、わたしのだよ？ ……返してくれないなら、きみのをもらうね♡', 'んん……あったかい手。……つかまえた♡'];
 const SHOW_LINES = ['ちゃんと見ててね……♡ 目、そらしちゃだめ', 'ほら、もっと近くで……♡', 'いい子……最後まで、見てて♡', 'ほら、見たいでしょ？ ……もうちょっとだけ♡', 'まばたき禁止だよ？ ……ふふ', 'こっち、見てるの知ってるよ♡'];

@@ -5,7 +5,24 @@
 //   structure：dungeon/baseMap.js の飾り（祠・持ち場・道しるべ・燭台・天蓋の休憩所・ハートのアーチ）
 //   点滅はさせない（光は、ゆっくり脈打つだけ）。色は桃色とハートに寄せる
 import {
-  TAU, heartPath, heart, poly, line, polyline, glowAt, groundGlow, airGlow, footShadow, box, boxRim, ring, cyl, vp, vRect, fade, label, risingHearts
+  TAU,
+  heartPath,
+  heart,
+  poly,
+  line,
+  polyline,
+  groundGlow,
+  airGlow,
+  footShadow,
+  box,
+  boxRim,
+  ring,
+  cyl,
+  vp,
+  vRect,
+  fade,
+  label,
+  risingHearts
 } from './camp3dKit.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 

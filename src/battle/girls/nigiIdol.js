@@ -8,6 +8,7 @@ import { IDOL_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT, STAGE2_ALLY_SKILL } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'nigiIdol';
 const K_WATCH = 'nigiIdol.watch';
@@ -17,7 +18,6 @@ const HAND = ['idolShake', 'idolFansa', 'idolUltLive', 'idolUltCenter', 'idolSig
 
 const cfg = (c) => webCfg(c.p, 'nigiIdol', c.B) ?? c.B.girls.nigiIdol;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `idol.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;
 export const watchOf = (c) => c.meter(K_WATCH);
 export const fansaAt = (c) => (flag(c, 'early') ? 60 : cfg(c).watch.fansaAt);

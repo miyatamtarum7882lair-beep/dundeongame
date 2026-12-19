@@ -1,8 +1,8 @@
 // File: src/ui/drainFx.js
 import { edgeAlpha, membraneEnvelope } from './drainFxMath.js';
+import { rand } from '../core/util.js';
 
 const TAU = Math.PI * 2;
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 
 function heartPath(g, s) {
   g.beginPath();

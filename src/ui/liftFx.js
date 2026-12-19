@@ -8,6 +8,10 @@
 //   誘いを断ると、つま先が、オーブを、ちょんとつつく（はずませない）。
 //   体は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：足は、遠近で小さめ（甲の幅が、オーブ 1 つぶん）
 import { PINK, NODE_BLUE, Bits, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { fxImg, drawFxMorph } from './fxImages.js';
+import { chestLayer } from './chestArt.js';
+
+fxImg('lift_foot'); fxImg('lift_foot_kick');   // 届いた絵（2026-12-20（2）。512×512。指が画像の下なので、上下を返して使う。指先の線は y = 498・466）。先に読みこむ
 
 const TAN = { light: '#fbdcc4', mid: '#efb992', shade: '#d6936e', deep: '#b06e50' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
@@ -146,7 +150,7 @@ export class LiftFx {
       } else if (a > 0.01) {
         // 素足の甲：オーブを乗せている。蹴り上げるとき、いっしょに上がって、戻る
         const follow = h.part && h.u < 1 ? (h.u < 0.25 ? h.up : h.up * clamp01(1 - (h.u - 0.25) / 0.2)) : 0;
-        this.drawFoot(g, o.x, o.y + o.r - REST * a - Math.min(follow, 16) - 5, o.r, inward, a, fadeA, fadeB);
+        this.drawFoot(g, o.x, o.y + o.r - REST * a - Math.min(follow, 16) - 5, o.r, inward, a, fadeA, fadeB, clamp01(follow / 10));
       }
       g.restore();
     }
@@ -175,8 +179,32 @@ export class LiftFx {
   }
 
   /** 素足（前から見た、つま先。親指が内がわ）。(x, top)：指のてっぺん（オーブの下のふちに、少しかかる） */
-  drawFoot(g, x, top, r, inward, alpha, fadeA, fadeB) {
+  drawFoot(g, x, top, r, inward, alpha, fadeA, fadeB, kick = 0) {
     if (!(alpha > 0.01) || !(fadeB > top)) return;
+    const im = fxImg('lift_foot');
+    if (im) {   // 届いた絵：上下を返して、指先を上に。蹴り上げるとき、指を反らせた形（_kick）へ。下は、札の手前で薄く消す
+      const s = (r * 2.0) / 400;
+      const pad = 12;
+      g.save();
+      g.globalAlpha *= alpha;
+      const ok = chestLayer(g, x - r * 1.5, top - pad, r * 3, fadeB - top + pad, (c) => {
+        c.save();
+        c.translate(x, top);
+        c.scale(inward, -1);
+        c.shadowColor = rgba(this.color, 0.6);
+        c.shadowBlur = 8;
+        drawFxMorph(c, im, fxImg('lift_foot_kick'), kick, (m) => c.drawImage(m.im, -256 * s, -(m === im ? 498 : 466) * s, m.w * s, m.h * s));
+        c.restore();
+        c.globalCompositeOperation = 'destination-in';
+        const mk = c.createLinearGradient(0, fadeA, 0, fadeB);
+        mk.addColorStop(0, 'rgba(0, 0, 0, 1)');
+        mk.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = mk;
+        c.fillRect(x - r * 1.5, top - pad, r * 3, fadeB - top + pad);
+      });
+      g.restore();
+      if (ok) return;
+    }
     const W = [21, 16, 14.5, 13, 11];     // 親指 → 小指の幅
     const H = [0, 1.5, 3.5, 6.5, 10];     // 親指より、どれだけ下がるか
     const gap = 1.2;

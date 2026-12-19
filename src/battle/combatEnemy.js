@@ -2,10 +2,9 @@
 // Combat のメソッド群：敵の行動の抽選と技の進行（段階・合図・効果・罠）。combat.js から Combat.prototype へ取り込む。
 import { escSkillNums } from './combatEscalation.js';
 import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 import { DECO } from '../dungeon/generate.js';
 import { tasteOf, tasteCfg } from '../data/expTaste.js';
-import { clamp } from '../core/util.js';
+import { clamp, pick } from '../core/util.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';

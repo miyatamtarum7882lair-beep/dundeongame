@@ -8,6 +8,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { getSoftness, softnessEffects } from './softness.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { recordSkillSeen } from './learning.js';
+import { pick } from '../core/util.js';
 
 // 絶頂を感じ取ったとき（参考資料２の言い回しを、経験値・絶頂に置き換えて）
 const SENSE_LINES = [
@@ -39,7 +40,6 @@ const DURING_LINES = [
   '果ててる顔、みんなでよく見ておこうね',
   'びくびくしてるうちに、もう一回しぼってあげる'
 ];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const squeezeMethods = {
   // 絶頂を感じ取る：吸うのを止めて、ためる

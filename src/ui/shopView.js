@@ -2,10 +2,7 @@
 // 行商ちゃんの店。夢の中で勇者の味方をしてくれる、ただひとりの子（お金だけ。値上がりも、誘惑も無い）。
 //   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／力を呼び戻す（吸われたレベルの半分）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
-import { ENEMIES, ENEMIES_BY_ID } from '../data/enemies.js';
 import { el, button, fitPanel, uiScaleOf } from './uiKit.js';
-import { ITEMS } from '../data/shopCatalog.js';
-import { corruptionState } from '../data/corruption.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';

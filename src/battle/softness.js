@@ -1,6 +1,6 @@
 // File: src/battle/softness.js
 import { clamp } from '../core/util.js';
-import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { ATTRS } from '../data/enemies.js';
 import { SOFTNESS } from '../data/softness.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 

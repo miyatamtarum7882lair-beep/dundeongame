@@ -6,18 +6,9 @@
 //   大釜（立体）：三本脚の鉄の大釜。下で火が燃え、桃色の薬がぶくぶく煮える。ハートの泡と、紫の湯気
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 
 export const labRoomAt = (exp, x, y) => roomOfKindAt(exp, 'lab', x, y);
-
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 
 /** 魔法陣の真ん中のマス（まわり 8 マスが、ぜんぶ魔法陣）。明かりの地図でも使う */
 export function runeCenterAt(map, x, y) {

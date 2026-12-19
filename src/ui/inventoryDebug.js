@@ -1,19 +1,12 @@
 // File: src/ui/inventoryDebug.js
 // デバッグ：所持金・雪辱ポイント・アイテム・装備（武器・防具・装飾品）・盗まれた物を自由に変更する。
 // タイトルのデバッグ設定と、設定画面の両方から使う。変更はすぐセーブデータに入る。
-import { ENEMIES } from '../data/enemies.js';
 import { ITEMS, BASE_UPGRADES, upgradeDesc } from '../data/shopCatalog.js';
 import { ensureEconomy } from '../battle/economy.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor, armorText } from '../data/equipment.js';
 const ACCESSORY_SLOTS = 4;   // ここで選べるレリックの数
 import { RELICS } from '../data/relics.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 function btn(label, onClick) {
   const b = el('button', label, {

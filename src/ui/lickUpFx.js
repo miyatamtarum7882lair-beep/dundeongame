@@ -1,16 +1,24 @@
 // File: src/ui/lickUpFx.js
 // 舐めあげの購買部（2026-12-19。battle/girls/academy/lickClerk.js）の HUD の演出：
-//   濃さの管の右に、くちびる。桃色の長い舌が、管のいちばん下に、ぺたりと当たって、上へ、れろ～っと舐めあげる。
-//   舌の先の上に、中のとろみが押されて盛り上がり、管の先から、とろっとあふれる。あふれた雫を、舌の先が受けて、ぺろっと舐めとる。
-//   舐めたあとの管には、ぬれたつやが残る。速さ（1〜3）が上がると、舐めあげが速くなる。誘いを断ると、舌を出したまま、首をかしげる。
-//   くちびると舌は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：舌は、管より少し幅が広い
+//   2026-12-20 に、分かりやすく作り直した：
+//   濃さの管の右下に、大きく開いた口。管より幅の広い、平たい舌が、管の根もとの手前に、べったり貼りついて、口ごと、上へ、れろ～っと舐めあげる。
+//   舌が通ったあとの管は、端から端まで、ぬれて光り（下から、舐めた高さまで）、よだれの糸が、舌の下に、のびる。舌の先の上には、押し上げられた とろみの山。
+//   管の先まで来たら、あふれた雫を、舌の先が受けて、ぺろっと舐めとり、口は、下へ戻る。舐めているあいだ、舌の横に、小さく「れろ～」。
+//   速さ（1〜3）が上がると、舐めあげが速くなる。誘いを断ると、舌を出したまま、首をかしげる。
+//   絵（lick_mouth・lick_mouth_catch。docs/fx/motion-prompts.md の 11-1）が届いたら、それを貼る。無いあいだは、コードの絵。管が約 13cm：口は、管の幅の 2 倍ほど
 import { PINK, Bits, clamp01, easeInOut, easeOut, hill, lerp, pill, rgba } from './academyParts.js';
+import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+
+fxImg('lick_mouth'); fxImg('lick_mouth_catch');   // 先に読みこむ
 
 const TONGUE = { light: '#ffc9d8', mid: '#ff8fb0', deep: '#e85c8c', line: 'rgba(190, 60, 110, 0.75)' };
 const LIPS = { light: '#ff9fc4', mid: '#f0508c', deep: '#c22868' };
 const UP = [0.95, 0.72, 0.56];   // 速さごとの、舐めあげる時間
 const CATCH = 0.42;              // 先で、雫を受ける時間
 const BACK = 0.3;                // 下へ戻る時間
+const MOUTH = 1.7;               // 口の大きさ（コードの絵）
+// 届いた絵（768×512。舌は、まっすぐ左へ出ている）：倍率（管の幅 30 のとき）・舌の先のまん中（画像の画素）・傾き（舌の先を、左上へ向ける）
+const ART = { s: 0.24, px: 150, py: 173, rot: 0.35 };
 
 export class LickUpFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -110,8 +118,20 @@ export class LickUpFx {
       gr.addColorStop(1, `rgba(255, 214, 232, ${0.22 * this.sheen})`);
       g.fillStyle = gr;
       g.beginPath();
-      g.roundRect(cx - tube.w * 0.2, top, tube.w * 0.36, yBot + 8 * S - top, tube.w * 0.16);
+      g.roundRect(tube.x + 2, top, tube.w - 4, yBot + 8 * S - top, tube.w * 0.3);
       g.fill();
+      // つやの筋（ゆっくり、下へ流れる）
+      g.save();
+      g.globalAlpha *= 0.75 * this.sheen;
+      g.strokeStyle = '#ffffff';
+      g.lineCap = 'round';
+      g.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const x = tube.x + tube.w * (0.26 + 0.24 * i);
+        const y0 = top + 10 * S + ((this.t * 14 + i * 23) % 30) * S;
+        if (y0 + 10 * S < yBot) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y0 + (7 + 3 * i) * S); g.stroke(); }
+      }
+      g.restore();
     }
     if (this.k > 0.01) {
       const a = easeOut(this.k);
@@ -144,15 +164,69 @@ export class LickUpFx {
         g.stroke();
         g.restore();
       }
-      // くちびる（管の右・舌の先より少し下。舌といっしょに上がる）
+      // 口と舌（口は、管の右下。舌の先が、管の手前に貼りつく。口ごと、上がる）
       const tilt = 0.32 * this.tiltT * hill(this.tiltT) + (this.stageT > 0 ? Math.sin(this.t * 22) * 0.03 * this.stageT : 0);
-      const mouth = { x: cx + 62 * S + enter, y: tipY + 24 * S + rest * 6 * S };
+      const mouth = { x: tip.x + 50 * S, y: tipY + 36 * S + rest * 6 * S };
+      // よだれの糸：舌の下から、管の根もとへ
+      if (this.lick && p > 0.12 && catchK === 0) {
+        g.save();
+        g.globalAlpha *= a * 0.7;
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.4;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx - 3 * S, tipY + 16 * S);
+        g.quadraticCurveTo(cx - 6 * S, lerp(tipY, yBot, 0.5) + 10 * S, cx - 2 * S, Math.min(yBot + 4 * S, tipY + 70 * S));
+        g.stroke();
+        g.restore();
+      }
       g.save();
       g.globalAlpha *= a;
-      this.drawLips(g, mouth, S, tilt, 'back');
-      this.drawTongue(g, mouth, tip, S, catchK);
-      this.drawLips(g, mouth, S, tilt, 'front');
+      const art = fxImg('lick_mouth');
+      if (art) {
+        g.translate(tip.x, tip.y);
+        g.rotate(tilt + ART.rot);
+        drawFxMorph(g, art, fxImg('lick_mouth_catch'), hill(catchK), (m) => drawFxAt(g, m, 0, 0, ART.s * S, ART.px, ART.py));
+      } else {
+        this.drawLips(g, mouth, S * MOUTH, tilt, 'back');
+        this.drawTongue(g, mouth, tip, S, catchK);
+        this.drawLips(g, mouth, S * MOUTH, tilt, 'front');
+      }
       g.restore();
+      // 舐めあげているあいだ：舌の横に、小さく「れろ～」と、上向きの小さな山形
+      if (this.lick && p > 0.05 && p < 0.99 && catchK === 0) {
+        const k = Math.min(1, p / 0.15) * Math.min(1, (0.99 - p) / 0.12);
+        g.save();
+        g.globalAlpha *= a * k;
+        g.strokeStyle = rgba('#ffffff', 0.9);
+        g.lineWidth = 2.2;
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        for (let i = 0; i < 2; i++) {
+          const y = tipY - (30 + 11 * i) * S - ((this.t * 40) % 8) * S;
+          g.globalAlpha *= 0.8;
+          g.beginPath();
+          g.moveTo(cx - 9 * S, y + 6 * S);
+          g.lineTo(cx, y);
+          g.lineTo(cx + 9 * S, y + 6 * S);
+          g.stroke();
+        }
+        g.restore();
+        g.save();
+        g.globalAlpha *= a * k;
+        g.font = `900 ${Math.round(15 * S)}px ${this.font}`;
+        g.textAlign = 'right';
+        g.textBaseline = 'middle';
+        g.lineJoin = 'round';
+        g.lineWidth = 4;
+        g.strokeStyle = 'rgba(90, 10, 50, 0.85)';
+        g.fillStyle = '#ffd6e8';
+        g.translate(tube.x - 8 * S, tipY - 2 * S);
+        g.rotate(-0.12);
+        g.strokeText('れろ～', 0, 0);
+        g.fillText('れろ～', 0, 0);
+        g.restore();
+      }
     }
     this.bits.draw(g);
     this.drawLabel(g, { labelLeft, labelY });
@@ -213,51 +287,61 @@ export class LickUpFx {
    *   catchK：先で雫を受ける（先が、管の先をくるむように、少し上へ曲がる）
    */
   drawTongue(g, m, tip, S, catchK) {
-    const w = 34 * S;
-    const wig = Math.sin(this.t * 5) * 1.5 * S * (this.lick ? 0.4 : 1);
-    const curl = hill(catchK) * 8 * S;
+    const wig = Math.sin(this.t * 5) * 1.2 * S * (this.lick ? 0.4 : 1);
+    const curl = hill(catchK) * 9 * S;
+    const HW = 27 * S;                 // 舌の先の、幅の半分（管の幅の、2 倍弱）
+    const top = tip.y - 13 * S - curl; // 舌の先の、いちばん上
+    // 舌の形：口の中（右下）から、ななめ左上へ太くのびて、先が、管の手前に、平たく広がる
     const path = () => {
       g.beginPath();
-      g.moveTo(m.x - 4 * S, m.y + 1 * S);
-      g.bezierCurveTo(m.x - 34 * S, m.y + 10 * S, tip.x + 22 * S, tip.y + 34 * S + wig, tip.x + 3 * S, tip.y + 12 * S);
-      g.quadraticCurveTo(tip.x - 2 * S, tip.y + 4 * S, tip.x - curl * 0.2, tip.y - curl);
+      g.moveTo(m.x - 6 * S, m.y - 9 * S);                                                           // 根もとの上
+      g.bezierCurveTo(m.x - 20 * S, m.y - 26 * S, tip.x + HW + 4 * S, tip.y + 6 * S + wig, tip.x + HW, tip.y - 2 * S);
+      g.bezierCurveTo(tip.x + HW, top + 2 * S, tip.x + HW * 0.6, top, tip.x - curl * 0.15, top);     // 先の右肩
+      g.bezierCurveTo(tip.x - HW * 0.75, top, tip.x - HW, top + 6 * S, tip.x - HW, tip.y + 2 * S);   // 先の左肩
+      g.bezierCurveTo(tip.x - HW, tip.y + 24 * S, tip.x - 6 * S, tip.y + 38 * S + wig, m.x - 12 * S, m.y + 12 * S);   // 下のふち
+      g.closePath();
     };
     g.save();
-    g.lineCap = 'round';
     g.lineJoin = 'round';
-    g.shadowColor = rgba(this.color, 0.6);
-    g.shadowBlur = 8;
-    g.strokeStyle = TONGUE.line;
-    g.lineWidth = w * 0.72 + 2;
-    path();
-    g.stroke();
-    g.shadowBlur = 0;
-    g.strokeStyle = TONGUE.mid;
-    g.lineWidth = w * 0.72;
-    path();
-    g.stroke();
-    // 舌の先：管より少し幅の広い、平たい面（管に、ぺたり）
-    const tg = g.createRadialGradient(tip.x - 3 * S, tip.y - 2 * S - curl, 1, tip.x, tip.y - curl * 0.6, w * 0.62);
+    const tg = g.createLinearGradient(tip.x - HW, top, m.x, m.y + 10 * S);
     tg.addColorStop(0, TONGUE.light);
-    tg.addColorStop(0.7, TONGUE.mid);
+    tg.addColorStop(0.45, TONGUE.mid);
     tg.addColorStop(1, TONGUE.deep);
     g.fillStyle = tg;
     g.strokeStyle = TONGUE.line;
-    g.lineWidth = 1;
-    g.beginPath();
-    g.ellipse(tip.x, tip.y + 2 * S - curl * 0.6, w * 0.56, w * 0.42, 0, 0, Math.PI * 2);
+    g.lineWidth = 1.6;
+    g.shadowColor = rgba(this.color, 0.7);
+    g.shadowBlur = 9;
+    path();
     g.fill();
+    g.shadowBlur = 0;
     g.stroke();
-    // まん中のくぼみと、つや
-    g.strokeStyle = rgba(TONGUE.deep, 0.8);
-    g.lineWidth = 1.4;
+    // 管に貼りついている所：管の幅で、少し明るく、へこむ（べったり）
+    g.save();
+    path();
+    g.clip();
+    const cg = g.createLinearGradient(tip.x - 13 * S, 0, tip.x + 13 * S, 0);
+    cg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    cg.addColorStop(0.2, 'rgba(255, 255, 255, 0.34)');
+    cg.addColorStop(0.8, 'rgba(255, 255, 255, 0.34)');
+    cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = cg;
+    g.fillRect(tip.x - 14 * S, top, 28 * S, 44 * S);
+    g.restore();
+    // まん中のすじと、先のつや
+    g.strokeStyle = rgba(TONGUE.deep, 0.75);
+    g.lineWidth = 1.6;
+    g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(m.x - 12 * S, m.y + 3 * S);
-    g.bezierCurveTo(m.x - 34 * S, m.y + 10 * S, tip.x + 20 * S, tip.y + 32 * S + wig, tip.x + 2 * S, tip.y + 8 * S);
+    g.moveTo(tip.x + 1 * S, top + 9 * S);
+    g.bezierCurveTo(tip.x + 3 * S, tip.y + 16 * S, tip.x + 20 * S, tip.y + 24 * S + wig, m.x - 12 * S, m.y);
     g.stroke();
-    g.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    g.fillStyle = 'rgba(255, 255, 255, 0.8)';
     g.beginPath();
-    g.ellipse(tip.x - w * 0.18, tip.y - 2 * S - curl * 0.6, w * 0.16, w * 0.08, -0.4, 0, Math.PI * 2);
+    g.ellipse(tip.x - HW * 0.42, top + 8 * S, HW * 0.3, HW * 0.12, -0.35, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(tip.x + HW * 0.5, top + 7 * S, HW * 0.14, HW * 0.07, 0.3, 0, Math.PI * 2);
     g.fill();
     g.restore();
   }

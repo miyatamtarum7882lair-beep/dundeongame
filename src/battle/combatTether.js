@@ -2,8 +2,7 @@
 // 紐付け（2026-12-05。data/tether.js）：主人公の行動と、その子の快楽が結びつけられる。
 //   その行動のたびに、いない子の囁きが字幕でよみがえり、我慢が削れて濃くなる（主人公はしゃべらない。心は、その子が代わりに言う）
 import { TETHER, TETHER_GIRLS } from '../data/tether.js';
-
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 export const tetherMethods = {
   /** 結ばれている紐（run.tethers：{ id, name, color, action, left }） */

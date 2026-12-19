@@ -8,9 +8,9 @@ import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { lineageOf, LINEAGES } from '../data/lineages.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pick } from '../core/util.js';
 
 const W = (c) => c.B.webCore ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
 export const webCoreMethods = {

@@ -4,11 +4,11 @@ import {
   beatTimes, beatScale, ringProgress, smallHeartAlpha
 } from '../core/flashbackMath.js';
 import { tintFor } from '../data/flashbackRules.js';
+import { rand } from '../core/util.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const TAU = Math.PI * 2;
 
-const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const lighten = (c, k) => c.map((v) => Math.round(v + (255 - v) * k));
 
 function svgNode(tag, attrs) {

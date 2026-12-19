@@ -23,13 +23,14 @@ import { weakPct } from './weakness.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareOwned } from './rareSkill.js';
 import { treeLap, lapsDone, webSpillSkills, webSpillAdd, webPickMul, webPickReach, webOpenCount, WEB_NODE_TOTAL } from './skillTree.js';
-import { heroSpillLocked, heroSpillSkipChance, heroReclaimRange } from './heroUps.js';
+import { heroSpillLocked, heroSpillSkipChance } from './heroUps.js';
 import { isSpillSkill, SPILL_BINDS } from '../data/spillSkills.js';
 import { socketTake } from './girlSockets.js';
 import { trainLv, setTrainLv, TRAIN_PARTS } from './heroTrain.js';
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
+import { pick, nowSec } from '../core/util.js';
 
 const ID = 'soleImp';
 // こぼれ拘束のあいだのセリフ（2026-11-29）：拾いに来る子（近づく・拾った）と、拘束している子（主人公の気持ちを代弁）が、かわるがわる
@@ -93,10 +94,8 @@ const SPILL_REPEAT_TALK = {
     '床、あなたの経験値でびしょびしょ……みんな、拾いほうだい'
   ]
 };
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const pickNew = (list, last) => { const c = list.filter((x) => x !== last); return c[Math.floor(Math.random() * c.length)] ?? list[0]; };
 const S = (c) => c.B.girls.soleImp.spill;
-const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 const flag = (c, id) => treeFlag(c.p, ID, `sole.${id}`, c.B);
 export const SPILL_LOOK = {
   exp: { color: '#ff7ab8', rgb: '255,122,184', label: 'こぼれ経験値' },

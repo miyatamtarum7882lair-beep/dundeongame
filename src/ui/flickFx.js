@@ -1,10 +1,13 @@
 // File: src/ui/flickFx.js
 // でこぴんの陸上部（2026-12-19。battle/girls/academy/flickRunner.js）の HUD の演出：
-//   2 つのオーブのあいだの上から、手がのびてきて、ねらうオーブのふちで、親指と中指の輪を、ぎりぎりと引きしぼる（しなりが強いほど、深く）。
+//   2 つのオーブのあいだの上から、手がのびてきて、ねらうオーブのふちで、親指と人さし指の輪を、ぎりぎりと引きしぼる（しなりが強いほど、深く）。
 //   ぴんっ、と弾くと、中指がのびてオーブを打ち、小さな輪が光る。オーブは、押されて、ぷるんと揺れ、上のふちから雫が飛ぶ。
 //   本気のでこぴんは、大きな輪と、たくさんの雫。次は、もう片方のオーブをねらう。誘いを断ると、指の輪をほどいて、ひらひら。
 //   手は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：中指の太さは 1.1cm ほど（手首から先は、上へ薄く消える）
 import { SKIN, PINK, Bits, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { fxImg } from './fxImages.js';
+
+fxImg('flick_hand_ready'); fxImg('flick_hand_snap');   // 届いた絵（2026-12-20（4）。人さし指で弾く右手。手首は右上・弾いた指先は、画像の (42, 468)）。先に読みこむ
 
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const SHAKE = 0.75;   // ぷるんと揺れる時間
@@ -171,6 +174,26 @@ export class FlickFx {
     const deep = pull * (0.72 + 0.14 * (this.stage - 1));       // しなりが強いほど、深く曲げる
     const loose = this.open > 0 ? hill(this.open) : 0;          // ほどいて、ひらひら
     const kick = this.snap > 0 ? hill(1 - this.snap) * 3 : 0;   // 弾いた反動
+    const ready = fxImg('flick_hand_ready');
+    const snapIm = fxImg('flick_hand_snap');
+    if (ready && snapIm) {
+      // 届いた絵：弾いた指先を、当たる所に合わせる。絵は、指先が左下・手首が右上（レベルをねらう向き）。ウェブをねらうときは、裏返す。
+      //   引きしぼるあいだは、構えの絵を、手首のほうへ少し引く。弾いた直後は、弾いた絵。ほどくときは、構えの絵を、ひらひら
+      const s = 0.2 * S;
+      const back = deep * 7 * S - kick * S;
+      g.save();
+      g.globalAlpha *= alpha;
+      g.translate(hit.x, hit.y - (1 - alpha) * 40 * S);
+      g.scale(-side, 1);
+      g.rotate(loose ? Math.sin(this.t * 15) * 0.07 * loose : 0);
+      g.translate(back * 0.72, -back * 0.69);
+      g.shadowColor = rgba(this.color, 0.6);
+      g.shadowBlur = 8;
+      const im = this.snap > 0 ? snapIm : ready;
+      g.drawImage(im.im, -42 * s, -468 * s, im.w * s, im.h * s);
+      g.restore();
+      return;
+    }
     g.save();
     g.globalAlpha *= alpha;
     g.translate(hit.x, hit.y - (1 - alpha) * 40 * S);

@@ -8,8 +8,8 @@
 //   吸いつくのは、同時にひとりだけ。拘束中・一枚絵の最中・絶頂のあいだはしない。階をまたがない
 import { chebyshev } from '../dungeon/gridMath.js';
 import { FIN_SUCK_LATCH_LINES, FIN_SUCK_LINES, FIN_SUCK_STAY_LINES, FIN_SUCK_END_LINES, FIN_SUCK_ESCAPE_LINES } from '../data/finSuckLines.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const S = (c) => c.B.finSuck ?? {};
 
 export const finSuckMethods = {

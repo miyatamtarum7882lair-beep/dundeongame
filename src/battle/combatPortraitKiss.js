@@ -8,9 +8,9 @@
 //   拘束・シーン・選択肢・絶頂・余韻のあいだは始めない。始まっていたら、ほどく（maxSec で、必ず終わる）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { pick } from '../core/util.js';
 
 const PK = (c) => c.B.portraitKiss ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const COL = '#ff4f7a';
 const LURE_LINES = ['……こっちに、おいで♡', 'ほら、もっと近くで……唇、ほしいんでしょ？', 'よけないんだ……♡ じゃあ、直接してあげる', '何回も受けてくれたね。……ご褒美、あげる', '絵のキスが、そんなに欲しかったの？', 'もう一歩。……ほら、額縁の前まで'];
 const KISS_LINES = ['ちゅ……♡ 絵の中からでも、とけちゃうでしょ', '一歩さがれば、終わるのにね？ ……さがらないんだ', '絵に唇を奪われてる顔、本物の子にも見せてあげたいな', 'ん……っ。額縁ごしでも、ちゃんと吸えるんだよ？', 'ん……離れられないね♡ 目、とろんってしてる', 'ちゅぅ……♡ ずっと、こうしてたいって顔'];

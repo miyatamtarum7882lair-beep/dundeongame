@@ -13,17 +13,10 @@
 //     テントの入口の前に、敷き布
 import { drawFixture, drawExtraStructure } from './baseFixtures3d.js';
 import { glRaw2D, glInBox } from './glScene.js';
-import { glowAt } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
+import { glowAt, heartPath } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
 
 const TAU = Math.PI * 2;
 
-function heartPath(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.9);
-  g.bezierCurveTo(x - s * 1.25, y + s * 0.05, x - s * 0.75, y - s * 0.95, x, y - s * 0.35);
-  g.bezierCurveTo(x + s * 0.75, y - s * 0.95, x + s * 1.25, y + s * 0.05, x, y + s * 0.9);
-  g.closePath();
-}
 function poly(g, pts, fill) {
   g.fillStyle = fill;
   g.beginPath();

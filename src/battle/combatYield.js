@@ -11,8 +11,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { YIELD_LINES, YIELD_TEXT } from '../data/yieldLines.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // 委ねられない子：檻の中・置き物・眠っている・分身・話すだけの子
 const NO_YIELD = ['caged', 'npcOnly', 'prop', 'dormant', 'seated', 'perch', 'decoyOf', 'sosHide', 'baitHide'];
 

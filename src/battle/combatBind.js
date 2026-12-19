@@ -27,7 +27,6 @@ import { bindTag, BOUND_TOUCH_LINES } from './combatShared.js';
 import { heroEscapeInvulnTurns } from './heroUps.js';
 import { reachOk } from '../dungeon/levels.js';
 
-import { expScale } from './damage.js';
 import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {

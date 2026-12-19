@@ -2,15 +2,9 @@
 // 敗北後の夢（画面）。甘い霧の中に、負かした子の一枚絵と台詞。三択を選ぶと返事をして、目が覚める。
 import { DREAM_CHOICES, DREAM_INTRO } from '../battle/dream.js';
 import { isSpriteArt } from './girlArt.js';
+import { el } from './uiKit.js';
 
 const PINK = '#ff4fa3';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
 
 /**
  * @param {object} o

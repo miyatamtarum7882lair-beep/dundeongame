@@ -11,9 +11,9 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
 const SC = 2;
-const canMake = () => typeof document !== 'undefined';
 const cache = gpuCache(new Map());
 /** 絵を 1 度だけ作る（SC 倍の細かさ。w, h は論理の大きさ） */
 export function voidArt(key, w, h, paint, sc = SC) {

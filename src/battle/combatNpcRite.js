@@ -12,9 +12,9 @@ import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
+import { pick } from '../core/util.js';
 
 const NR = (c) => c.B.npcRite ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 const LINES = {

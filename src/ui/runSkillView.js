@@ -1,13 +1,7 @@
 // File: src/ui/runSkillView.js
 // その冒険だけの技能を選ぶ画面。カードを 1 つ選ぶか、「選ばない」。数字キー 1〜3 でも選べる（0 で選ばない）
 import { RUN_SKILLS_BY_ID, runSkillDesc, skillHasLevels, skillLevelDiff } from '../data/runSkills.js';
-
-function el(tag, text = '', style = {}) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  Object.assign(node.style, style);
-  return node;
-}
+import { el } from './uiKit.js';
 
 /**
  * @param {object} o

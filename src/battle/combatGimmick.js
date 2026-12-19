@@ -8,9 +8,8 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { webOpenCount, WEB_NODE_TOTAL, lapsDone } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
+import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 

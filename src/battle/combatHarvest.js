@@ -12,12 +12,12 @@ import { ATTRS } from '../data/enemies.js';
 import { trainLv, setTrainLv, TRAIN_PARTS, trainAtkMul } from './heroTrain.js';
 import { ownedHeroNodes } from './combatSpill.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { pick as pickOne } from '../core/util.js';
 
 const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: '技能', node: 'スキルウェブ', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', escape: '振りほどく力' };
 // 鍛錬で上げた能力（2026-12-12：吸える能力に足した。段で持つ。battle/heroTrain.js）
 export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'escape'];
 const H = (c) => c.B.harvest;
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 // 女の子のひとこと（どの子が言ってもよい形）
 const HARVEST_LINES = ['レベルだけじゃ、もったいないでしょ？ ……ほかのも、ぜんぶもらうね♡', 'レベルのついでに、こっちも♡ ……いいよね？', '経験値だけじゃ足りないの。……あなたの力も、ちょうだい', 'ほら、ほかにも残ってる。……ぜーんぶ、わたしのもの♡'];
 const inspectFound = (label) => [`ふーん……まだ「${label}」が残ってるんだ♡ ……それも、ちょうだい`, `みーつけた♡ 「${label}」、まだこんなに`, `隠してもだめ。……「${label}」、次はそれをもらうね`];

@@ -13,8 +13,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { tentacleOf } from '../data/tentacles.js';
 import { ONOMA_TENTACLE } from '../data/onomatopoeia.js';
 import { TENTACLE_WINDUP_LINES, TENTACLE_LATCH_LINES, TENTACLE_PULSE_LINES, TENTACLE_STAY_LINES, TENTACLE_WHIFF_LINES, TENTACLE_END_LINES } from '../data/tentacleLines.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const T = (c) => c.B.tentacle ?? {};
 
 export const tentacleMethods = {

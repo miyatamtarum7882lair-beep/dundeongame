@@ -16,8 +16,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES, KICK_TYPE_LINES } from '../data/kickLines.js';
 import { OTAMA_HIT_LINES } from '../data/otamaLines.js';
 import { heroSpillLocked } from './heroUps.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const K = (c) => c.B.kick ?? {};
 /** その種類の数値（balance の kick.types。無ければ、いままでの 1 種類） */
 const typeCfg = (c, type) => ({ levels: K(c).levels ?? 3, nodes: K(c).nodes ?? 1, density: 0, hits: 1, ...(K(c).types?.[type] ?? {}) });

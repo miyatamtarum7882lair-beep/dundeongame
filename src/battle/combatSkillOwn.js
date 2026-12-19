@@ -5,6 +5,8 @@
 //   その技のしくみ（女の子のしくみの skillHit）も、終わってからではなく、演出の山で起こす（pl.castHit）。
 //   拍（吸う回数・ポップアップ）は、台本（combatEnemy.strikeStage）が、演出の山（押し子・ひっかき・着地・鎖を引く）に合わせて出す。
 //   画面は揺らさない・点滅させない。主人公の体は覆わない（鎖は首もとへ、鞭は足もとの床へ）
+import { nowSec } from '../core/util.js';
+
 const BEAT_LAG = (c) => c.B.charmStrike?.beatLag ?? 0.22;
 
 export const skillOwnMethods = {
@@ -111,4 +113,3 @@ export const skillOwnMethods = {
   }
 };
 
-const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;

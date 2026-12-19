@@ -5,27 +5,22 @@
 //   アイテム      save.persistent.consumables[id] = 個数
 //   貢いだ額      save.persistent.tributes[raceId]
 //   拠点          save.persistent.baseUpgrades[id] = 段階、雪辱ポイントは persistent.rp
-import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
+import { ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
 import { ARMORS, armorMpRate } from '../data/equipment.js';
 import { addRelic, relicDef } from './relicSystem.js';
-import { loseHeroExp } from './expDrain.js';
-import { expNeeded } from './damage.js';
-import { corruptionState } from '../data/corruption.js';
 import { applyDreamToRun } from './dream.js';
-import { hasBlessing, fallRpMul } from '../data/fallBlessings.js';
+import { fallRpMul } from '../data/fallBlessings.js';
 import { trainMaxMp } from './heroTrain.js';
 import { shiftCorruption } from '../data/corruption.js';
 import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
-import { RELICS, hasCurse } from '../data/relics.js';
-import { collectDebuffs } from '../ui/debuffPanel.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 import { heroGoldMul, heroVialMul } from './heroUps.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // 拠点で積み上げた強化を、吸い取ったときの台詞
 const UPGRADE_DRAIN_LINES = [
   'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡',
@@ -49,7 +44,6 @@ export function ensureEconomy(p) {
   p.baseUpgrades ??= {};
   return p;
 }
-
 
 export class Economy {
   /** @param {import('./combat.js').Combat} combat */

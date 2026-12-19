@@ -14,8 +14,8 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { HUNT_LINES, SURRENDER, NURSE, HUNGRY, PROMISE } from '../data/huntTricks.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { expNeeded } from './damage.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;

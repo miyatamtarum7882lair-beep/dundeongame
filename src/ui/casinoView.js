@@ -9,6 +9,7 @@ import {
   SYMBOL_LOOK, casinoState, buyChips, placeBet, settleSlot, rouletteSectors, settleRoulette,
   drawCard, highLow, loseHighLow, collectHighLow, leaveTable
 } from '../battle/casino.js';
+import { pick } from '../core/util.js';
 
 const GOLD = '#ffd36b';
 const PINK = '#ff4fa3';
@@ -20,7 +21,6 @@ const DEALER = {
   more: ['もう一回だけ♡ ……ね？', 'ここでやめるなんて、もったいないですよ？', '勝ってるうちに、やめられます？'],
   debt: ['チップが無くても……ツケで遊べますよ♡', 'お支払いは、あとで結構です。……あとで、ね？']
 };
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const SECTOR_COLORS = ['#ff4f9a', '#ffb347', '#9b6bff', '#33ccaa', '#4f9bff', '#ff6f6f', '#e0c040', '#c058d0'];
 
 /**

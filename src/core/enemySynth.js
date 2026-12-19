@@ -1,7 +1,7 @@
 // File: src/core/enemySynth.js
 // 敵の固有技と、状態異常・選択肢の合成音。audio.js の SYNTH に合流する。
 // 本番の音は public/assets/se/<SE ID>.ogg などを置くと、そちらが優先される。
-import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh, grains, suckReal, hum, breath } from './synthParts.js';
+import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh, grains, suckReal } from './synthParts.js';
 
 // 短いくすくす笑い（罠の音に添える）
 function insultGiggleLite(rig, start) {

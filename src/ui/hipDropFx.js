@@ -1,14 +1,19 @@
 // File: src/ui/hipDropFx.js
 // ヒップドロップの保健の先生（2026-12-19。battle/girls/academy/hipDropNurse.js）の HUD の演出：
-//   左下の 2 つのオーブの上に、白いナース服のお尻（後ろ姿。腰にエプロンの大きなリボン）が、上から、どすん、と落ちてくる。
+//   白いナース服のお尻（後ろ姿。腰にエプロンの大きなリボン）が、画面の上の外から、まっすぐ落ちてきて（落ちる先の影と、縦のすじ）、左下の 2 つのオーブに、どすん。
+//   座っているあいだ、お尻が、手前の管を、画面へ押しつける（管のふちに、お尻がかぶって、押しあう影）。
 //   落ちた瞬間、2 つのオーブがむぎゅっとつぶれて、しぶきのように雫が飛び散る。そのあと、座ったまま、ぐりぐり（左右にひねる。そのたびに雫）。
 //   座り終える・離れる・倒すと、お尻が上がって消える。空振りは、オーブの右へ落ちて、しりもち。
 //   管は、お尻の手前に立ったまま（濃さのゲージは隠さない）。
-//   お尻は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：お尻は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
+//   お尻の絵（hip_drop・hip_drop_press。docs/fx/motion-prompts.md の 11-4）が届いたら、それを貼る。無いあいだは、コードの絵。管が約 13cm：お尻は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
+import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+
+fxImg('hip_drop'); fxImg('hip_drop_press');   // 先に読みこむ
 import { PINK, Bits, clamp01, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
 
 const DRESS = { light: '#ffffff', mid: '#fdf1f6', shade: '#f0d3e2', deep: '#dba9c6', line: 'rgba(196, 120, 160, 0.6)' };
-const FALL = 0.26;      // 落ちてくる時間
+const FALL = 0.5;       // 落ちてくる時間（2026-12-20：0.26 → 0.5。画面の上の外から、目で追える速さで）
+const DROP = 560;       // 落ちはじめの高さ（座る所から、上へ。画面の上の外）
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 
 export class HipDropFx {
@@ -113,15 +118,44 @@ export class HipDropFx {
       let y = seatY;
       let a = this.k;
       let sq = 0;
-      if (this.fall) { const u = clamp01(this.fall.t / FALL); y = seatY - 300 * (1 - u * u); a = clamp01(u * 3); }
+      let falling = 0;   // 落ちている速さ（0〜1。すじの長さ）
+      if (this.fall) { const u = clamp01(this.fall.t / FALL); y = seatY - DROP * (1 - u * u); a = 1; falling = u; }   // 上から、まっすぐ、加速して落ちる（薄く出すのを、やめた：どこから来たか、分からなかった）
       else if (this.bounce) { const u = this.bounce.t / 0.5; y = seatY - 70 * easeOut(u); a = clamp01(1 - (u - 0.4) / 0.6); }
       else y = seatY - (1 - easeOut(this.k)) * 60;
       if (this.impact > 0) sq = wobble(1 - this.impact, 3.2);
       const gr = this.grind > 0 ? Math.sin((1 - this.grind) * Math.PI * 3) * this.grind : 0;
-      // 管は、お尻の手前に立つ（彼女は、管のすぐ後ろで、2 つのオーブに座る）：管のところだけ、お尻を描かない。濃さのゲージは、座られていても読める
+      // 落ちてくる先の影（オーブの上。近づくほど、濃く・大きく）と、落ちる向きのすじ（お尻の上に、縦の線）
+      if (falling > 0) {
+        g.save();
+        g.globalAlpha *= 0.15 + 0.45 * falling;
+        g.fillStyle = 'rgba(60, 10, 44, 1)';
+        g.beginPath();
+        g.ellipse(cx, top + 6, w * (0.2 + 0.26 * falling), 5 + 7 * falling, 0, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+        g.lineCap = 'round';
+        for (let i = 0; i < 7; i++) {
+          const lx = cx + (i - 3) * R * 0.52;
+          const len = (70 + 60 * ((i * 37) % 5) / 4) * (0.4 + falling);
+          const y0 = y - R * 1.2 - 10 - ((i * 53) % 30);
+          const sg = g.createLinearGradient(0, y0 - len, 0, y0);
+          sg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          sg.addColorStop(1, rgba(i % 2 ? this.color : '#ffffff', 0.75));
+          g.strokeStyle = sg;
+          g.lineWidth = i % 2 ? 2.4 : 1.6;
+          g.beginPath();
+          g.moveTo(lx, y0 - len);
+          g.lineTo(lx, y0);
+          g.stroke();
+        }
+        g.restore();
+      }
+      // 管は、お尻の手前に立つ（彼女は、管のすぐ後ろで、2 つのオーブに座る）：管のところだけ、お尻を描かない。濃さのゲージは、座られていても読める。
+      //   座っているあいだは、お尻が、管を、画面へ押しつける（2026-12-20）：管のふちに、お尻の肉が、少しかぶる
+      const sitK = this.fall || this.bounce ? 0 : easeOut(this.k);
       g.save();
       if (tube) {
-        const m = 3;
+        const m = 3 - 8 * sitK - 3 * Math.max(0, sq);
         const tb = tube.y + tube.h + 2;                       // 管の底
         const jb = Math.max(tb, (join?.y ?? tb) + 9);          // 口金と、枝管の合わさる所
         g.beginPath();
@@ -132,6 +166,36 @@ export class HipDropFx {
       }
       this.drawHips(g, cx + gr * 5 * this.side, y + 4 * Math.max(0, sq), R, w, a, 0.07 * gr * this.side, sq);
       g.restore();
+      // 押しつけられた管：お尻の高さのあいだ、管のふちに、押しあう影と、彼女の色の光。管の面に、押しつぶされた白い照り
+      if (tube && sitK > 0.05) {
+        const y0 = Math.max(tube.y + 6, y - R * 1.0);
+        const y1 = Math.min(tube.y + tube.h, y + R * 0.95);
+        if (y1 > y0) {
+          g.save();
+          g.globalAlpha *= sitK * a;
+          for (const sd of [-1, 1]) {
+            const ex = cx + sd * (tube.w / 2 - 5);
+            const eg = g.createLinearGradient(ex, 0, ex + sd * 10, 0);
+            eg.addColorStop(0, 'rgba(70, 12, 44, 0.7)');
+            eg.addColorStop(1, 'rgba(70, 12, 44, 0)');
+            g.fillStyle = eg;
+            g.fillRect(Math.min(ex, ex + sd * 10), y0, 10, y1 - y0);
+            g.strokeStyle = rgba(this.color, 0.9);
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.moveTo(ex, y0 + 4);
+            g.lineTo(ex, y1 - 4);
+            g.stroke();
+          }
+          const pg = g.createLinearGradient(0, y0, 0, y1);
+          pg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          pg.addColorStop(0.5, `rgba(255, 255, 255, ${0.16 + 0.2 * Math.max(0, sq) + 0.1 * Math.abs(gr)})`);
+          pg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          g.fillStyle = pg;
+          g.fillRect(cx - tube.w / 2 + 5, y0, tube.w - 10, y1 - y0);
+          g.restore();
+        }
+      }
       // どすんの波紋（桃色の輪）
       if (this.impact > 0.02) {
         const u = 1 - this.impact;
@@ -149,8 +213,8 @@ export class HipDropFx {
     if (this.miss) {
       const u = this.miss.t / 0.9;
       const fallU = clamp01(this.miss.t / FALL);
-      const y = web.y + web.r * 0.2 - 260 * (1 - fallU * fallU) - 12 * hill(clamp01((this.miss.t - FALL) / 0.3));
-      this.drawHips(g, web.x + web.r + w * 0.55, y, R, w, clamp01(fallU * 3) * clamp01(1 - (u - 0.6) / 0.4), 0, 0);
+      const y = web.y + web.r * 0.2 - DROP * (1 - fallU * fallU) - 12 * hill(clamp01((this.miss.t - FALL) / 0.3));
+      this.drawHips(g, web.x + web.r + w * 0.55, y, R, w, clamp01(1 - (u - 0.6) / 0.4), 0, 0);
     }
     this.bits.draw(g);
     if (this.on) pill(g, { left: labelLeft, y: labelY, text: `ヒップドロップ（あと ${Math.max(0, this.left)}）`, color: this.color, font: this.font });
@@ -170,6 +234,16 @@ export class HipDropFx {
     g.rotate(tilt);
     g.scale(wide, flat);
     const half = R * 1.9;
+    const art = fxImg('hip_drop');
+    if (art) {   // 届いた絵：枠の下のまん中を、お尻の下のふちのまん中に。高さは、コードの絵と同じ（腰の上で、薄く消える）
+      g.shadowColor = rgba(this.color, 0.65);
+      g.shadowBlur = 10;
+      // 768×768。お尻の幅 660px を、コードの絵の幅（R × 4）に。下のふちのまん中（座った形は、下のふちが 42px 高い）を、お尻の下に合わせる
+      const press = fxImg('hip_drop_press');
+      drawFxMorph(g, art, press, clamp01(sq), (m) => drawFxAt(g, m, 0, R * 1.05, (R * 4) / 660, 383, m === press ? 716 : 758));
+      g.restore();
+      return;
+    }
     // 腰から上（薄く消える）
     const body = () => {
       g.beginPath();

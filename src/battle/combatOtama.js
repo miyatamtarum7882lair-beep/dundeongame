@@ -8,8 +8,8 @@
 //   見た目は、左下の 2 つの玉がむくむくとふくらみ、歩くたびに、すりっとこすれ合う（ui/otamaFx.js）。拠点には持ちこまない
 import { chebyshev } from '../dungeon/gridMath.js';
 import { OTAMA_CASTERS, OTAMA_CAST_LINES, OTAMA_RUB_LINES } from '../data/otamaLines.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const O = (c) => c.B.otama ?? {};
 
 export const otamaMethods = {

@@ -3,9 +3,10 @@
 //   public/assets/fx/chest_<名前>_base.png（768×512：鎖骨と服。胸は無い）・_breast.png（512×512：左の胸 1 つ。右は、裏返して使う）・
 //   _breast_press.png（同じ位置の、つぶれた形）・_gloss.png（つやだけ。無くてもよい）。
 //   名前：press（化学部長）・pafu（メイド喫茶）・cleavage（魔女）・bosom（狐巫女）・scale（生徒会長）。
+//   2026-12-20（2）：形ちがい _breast_lift（持ち上げた）・_breast_squeeze（寄せた）、手 _hand・_hand_grip も読む（無ければ、使わない）。小物 _charm は、胸が管をはさむ形にしてから、使っていない（読まない）。
 //   _breast が読みこめるまで・無いときは null（呼ぶ側は、コードの絵で描く）。
 //   胸の絵は、512 の中に、半径 215 の丸みで入っている（まん中 256, 256）。描くときは、その丸みを R に合わせる。
-import { fxImg } from './fxImages.js';
+import { fxImg, drawFxMorph } from './fxImages.js';
 import { gpuCache } from './gpuReset.js';
 
 const SIZE = 512;
@@ -17,13 +18,13 @@ export function chestArtOff(v = true) {
   off = Boolean(v);
 }
 
-/** @returns {{ breast: object, base: object | null, press: object | null, gloss: object | null } | null} */
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip' };
+
+/** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null } | null} */
 export function chestArt(name) {
-  const breast = fxImg(`chest_${name}_breast`);
-  const base = fxImg(`chest_${name}_base`);
-  const press = fxImg(`chest_${name}_breast_press`);
-  const gloss = fxImg(`chest_${name}_gloss`);
-  return breast && !off ? { breast, base, press, gloss } : null;
+  const art = {};
+  for (const k in PARTS) art[k] = fxImg(`chest_${name}_${PARTS[k]}`);   // ぜんぶ、いっしょに読みはじめる
+  return art.breast && !off ? art : null;
 }
 
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -33,9 +34,15 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  *   press：つぶれぐあい 0〜1（_breast_press へ、なめらかに替わる）。sx・sy：ゆれの伸び縮み。
  *   glow：ふちの光の色（無ければ光らせない）。glossDy：つやを、少し遅らせる量（px）
  */
-export function drawChestBreast(g, art, bx, by, R, side, { press = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, gloss = 1, glossDy = 0 } = {}) {
+export function drawChestBreast(g, art, bx, by, R, side, { press = 0, lift = 0, squeeze = 0, soft = false, softIn = false, sx = 1, sy = 1, glow = null, glowBlur = 10, gloss = 1, glossDy = 0 } = {}) {
   const S = (R / BALL) * SIZE;
-  const p = art.press ? c01(press) : 0;
+  // 形ちがい：つぶれた・持ち上げた・寄せた、のうち、いちばん強いもの 1 つへ替わる
+  let form = null;
+  let p = 0;
+  for (const [im, v] of [[art.press, press], [art.lift, lift], [art.squeeze ?? art.press, squeeze]]) {
+    if (im && v > p) { form = im; p = c01(v); }
+  }
+  const pic = (img) => (soft || softIn ? softTop(img, art.breast, soft, softIn) : img.im);
   g.save();
   g.translate(bx, by);
   g.scale((side > 0 ? -1 : 1) * sx, sy);
@@ -45,21 +52,96 @@ export function drawChestBreast(g, art, bx, by, R, side, { press = 0, sx = 1, sy
     g.shadowBlur = glowBlur;
   }
   // もとの形 → つぶれた形：まん中あたりでは、両方を濃く重ねる（うしろが透けない）
-  if (p < 0.999) {
-    g.globalAlpha = a0 * Math.min(1, 2 * (1 - p));
-    g.drawImage(art.breast.im, -S / 2, -S / 2, S, S);
+  drawFxMorph(g, art.breast, form, p, (m) => {
+    g.drawImage(pic(m), -S / 2, -S / 2, S, S);
     g.shadowBlur = 0;
-  }
-  if (p > 0.001) {
-    g.globalAlpha = a0 * Math.min(1, 2 * p);
-    g.drawImage(art.press.im, -S / 2, -S / 2, S, S);
-    g.shadowBlur = 0;
-  }
+  });
   if (art.gloss && gloss > 0.01) {
     g.globalAlpha = a0 * c01(gloss);
     g.drawImage(art.gloss.im, -S / 2, -S / 2 + glossDy / (sy || 1), S, S);
   }
   g.restore();
+}
+
+const softTops = gpuCache(new Map());
+
+/**
+ * 胸の絵の、上のふちを、薄く消したもの（soft）。届いた絵は、ふちを一周、線で囲んだ卵の形なので、そのまま土台に重ねると、
+ *   別の物を貼ったように見える。上の 3 割を消すと、線が無くなって、胸もとの肌・服へ、なだらかにつながる。
+ *   消す範囲は、もとの形（ref）の絵のある範囲で決める（形ちがいと、同じ所で消えるように）
+ */
+function softTop(img, ref, top = true, inner = false) {
+  let per = softTops.get(img.im);
+  if (!per) softTops.set(img.im, (per = {}));
+  const key = (top ? 't' : '') + (inner ? 'i' : '');
+  let cv = per[key];
+  if (cv) return cv;
+  if (typeof document === 'undefined') return img.im;
+  cv = document.createElement('canvas');
+  cv.width = img.w;
+  cv.height = img.h;
+  const c = cv.getContext('2d');
+  c.drawImage(img.im, 0, 0);
+  c.globalCompositeOperation = 'destination-in';
+  if (top) {
+    const y0 = ref.box.y0;
+    const m = c.createLinearGradient(0, y0, 0, y0 + (ref.box.y1 - y0) * 0.34);
+    m.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    m.addColorStop(0.35, 'rgba(0, 0, 0, 0.3)');
+    m.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    c.fillStyle = m;
+    c.fillRect(0, 0, img.w, img.h);
+  }
+  if (inner) {   // 内がわ（画像の右）の、まっすぐな切り口を、薄く消す（左右の胸のあいだに、物をはさむ子。2026-12-20（4））
+    const x1 = ref.box.x1;
+    const m = c.createLinearGradient(x1 - (x1 - ref.box.x0) * 0.3, 0, x1, 0);
+    m.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    m.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    c.fillStyle = m;
+    c.fillRect(0, 0, img.w, img.h);
+  }
+  per[key] = cv;
+  return cv;
+}
+
+const softHands = gpuCache(new Map());
+
+/** 手の絵の、手首の切り口（画像の左・下のふち）を、薄く消したもの */
+function softHand(img) {
+  let cv = softHands.get(img.im);
+  if (cv) return cv;
+  if (typeof document === 'undefined') return img.im;
+  cv = document.createElement('canvas');
+  cv.width = img.w;
+  cv.height = img.h;
+  const c = cv.getContext('2d');
+  c.drawImage(img.im, 0, 0);
+  c.globalCompositeOperation = 'destination-in';
+  for (const [x1, y1] of [[img.w * 0.16, 0], [0, -img.h * 0.14]]) {
+    const m = x1 ? c.createLinearGradient(0, 0, x1, 0) : c.createLinearGradient(0, img.h, 0, img.h + y1);
+    m.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    m.addColorStop(1, 'rgba(0, 0, 0, 1)');
+    c.fillStyle = m;
+    c.fillRect(0, 0, img.w, img.h);
+  }
+  softHands.set(img.im, cv);
+  return cv;
+}
+
+/**
+ * 胸を支える手を描く（胸の絵と、同じ位置合わせ。胸の左下に添える）。胸のあとに呼ぶ。
+ *   grip：にぎりぐあい 0〜1（_hand_grip へ替わる）。dx・dy：胸に対して、手をずらす量（px。side が 1 のとき、dx は裏返る）
+ */
+export function drawChestHand(g, art, bx, by, R, side, { grip = 0, dx = 0, dy = 0, scale = 1 } = {}) {
+  if (!art.hand) return false;
+  const S = (R / BALL) * SIZE * scale;
+  const p = art.grip ? c01(grip) : 0;
+  g.save();
+  g.translate(bx, by);
+  g.scale(side > 0 ? -1 : 1, 1);
+  drawFxMorph(g, art.hand, art.grip, p, (m) => g.drawImage(softHand(m), -S / 2 + dx, -S / 2 + dy, S, S));
+  g.restore();
+  return true;
 }
 
 const softBases = gpuCache(new Map());

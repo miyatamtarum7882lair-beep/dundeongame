@@ -19,8 +19,8 @@ import { GIRL_BEG, LINEAGE_BEG, DEFAULT_BEG } from '../data/girlBegs.js';
 import { lineageOf } from '../data/lineages.js';
 import { isSpillSkill } from '../data/spillSkills.js';
 import { spawnFoxClone } from './girls/stage4/foxClones.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const L = (c) => c.B.limit;
 const ENTER_LINES = [
   'もう、限界でしょ？ ……でも、まだイかせてあげない♡',

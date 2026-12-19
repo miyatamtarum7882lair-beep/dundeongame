@@ -11,9 +11,9 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { combosWith, COMBO_BY_ID2 } from '../data/girlCombos.js';
 import { comboFormsIn } from '../data/comboHome.js';
 import { SCHEME_OF, SCHEMES, STAGE_SCHEME, TRIP_BY_ATTR, CALL_LINES, ARRIVE_LINES, CALL_BROKEN, PLAN_BROKEN, BELL_LINES } from '../data/comboSchemes.js';
+import { pick } from '../core/util.js';
 
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const bindSkillOf = (u, attr = null) => {
   const list = (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).filter((id) => SKILL_DEFS[id]);
   return (attr && list.find((id) => SKILL_DEFS[id].attr === attr)) ?? list[0] ?? null;

@@ -12,7 +12,7 @@ import { lineageOf } from '../../data/lineages.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
-import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, cheb as evCheb, evBoost, evDensity, cheb } from './girlEvent.js';
 
 const ID = 'traineeSuccubus';
 const K_CONF = 'traineeSuccubus.conf';
@@ -21,7 +21,6 @@ const FIRST = ['trnFirst'];
 
 const cfg = (c) => webCfg(c.p, 'traineeSuccubus', c.B) ?? c.B.girls.traineeSuccubus;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `trn.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const confOf = (c) => c.meter(K_CONF);
 export const boldAt = (c) => (flag(c, 'early') ? 60 : cfg(c).conf.boldAt);
 /** 段：0 控えめ・1 慣れてきた・2 大胆 */
@@ -200,7 +199,6 @@ export const trnKit = {
   expBoost(o = {}) {
     return evBoost(this, ID, ecfg(this), { ...o, extra: lessonEsc(this) });   // 実習を終えた数だけ、次の実習はもっと激しい
   },
-
 
   /** 練習：回を追うごとに、多く・速く。ものにした技：拍が多く・速く・絵が大きく・強さの段が上がる（演出が派手） */
   strikePlan(e, skillId, plan) {

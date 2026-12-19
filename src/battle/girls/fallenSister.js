@@ -6,6 +6,7 @@
 import { SISTER_DIALOGUE } from '../../data/dialogue/fallenSister.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'fallenSister';
 const K_COUNT = 'fallenSister.count';
@@ -15,7 +16,6 @@ const VIOLET = '#9a7bff';
 const cfg = (c) => webCfg(c.p, 'fallenSister', c.B) ?? c.B.girls.fallenSister;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `sister.${id}`, c.B);
 const run = (c) => c.save.currentRun;
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 export const counting = (c) => Boolean(run(c).sisterCounting);
 export const countOf = (c) => c.meter(K_COUNT);
 const zero = (c) => counting(c) && countOf(c) <= 0;

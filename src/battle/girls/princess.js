@@ -14,6 +14,7 @@ import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { bfsDistances } from '../../dungeon/gridMath.js';
 import { climbOk } from '../../dungeon/levels.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'princess';
 const SYS = HIME_DIALOGUE.sys;
@@ -21,7 +22,6 @@ const VACUUM = ['himeVacuum', 'himeFeast', 'himeUltCenter'];
 
 const cfg = (c) => webCfg(c.p, 'princess', c.B) ?? c.B.girls.princess;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `hime.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 const turn = (c) => c.exp.turnCount ?? 0;
 export const favorOf = (c) => c.save.currentRun.himeFavor ?? 0;
 export const favorMax = (c) => cfg(c).favor.max + (flag(c, 'favorMax') ? 3 : 0);

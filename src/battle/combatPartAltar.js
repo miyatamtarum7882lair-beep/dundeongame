@@ -6,9 +6,9 @@
 //     そのたびに経験値が祭壇に捧げられ（その部位の子みんなのスキルウェブが進む）、最後に「◯◯に弱い」が刻まれ、
 //     その部位の子みんなが強くなる（1 人 1 回）。限界のあいだなら、そのまま祭壇で果てさせられる（果てた分も祭壇へ）
 import { hasCharmAttr } from '../data/charmAttrs.js';
+import { pick } from '../core/util.js';
 
 const A = (c) => c.B.partAltar ?? {};
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /** 部位ごとの見た目・言葉・音 */
 export const ALTAR_LOOK = {

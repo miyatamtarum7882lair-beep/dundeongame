@@ -6,7 +6,6 @@
 //   一時状態は、脱出のクリック数を変えないもの（目が離せない・移動不能・魅了・魔力漏出・弱点看破・体勢崩し・夢の霧）だけ使う
 import { TILE } from '../dungeon/generate.js';
 import { FLOOR_TRAPS, GOOD_TRAP_IDS, BAD_TRAP_IDS } from '../data/floorTraps.js';
-import { ITEMS } from '../data/shopCatalog.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { chebyshev } from '../dungeon/gridMath.js';

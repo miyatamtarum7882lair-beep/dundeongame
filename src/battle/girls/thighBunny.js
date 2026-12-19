@@ -11,6 +11,7 @@ import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { weakMul } from '../weakness.js';
 import { addMeter, nearestOf, sayLater, pick } from './common.js';
+import { cheb } from './girlEvent.js';
 
 const ID = 'thighBunny';
 const K_MARK = 'thighBunny.mark';
@@ -45,8 +46,6 @@ export function addMark(c, n, e = null) {
   c.fx({ type: 'callout', delay: 0.6, x: hb.x, y: c.head(c.exp.hero).y - 80, text: '── 刻まれた ──', color: '#cc6688', size: 20, life: 1.6 });
   return 0;
 }
-
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
 /** 離さない：つかまえる確率（刻みの分だけ上がる。続けてつかまえるほど下がる） */
 export function holdChance(c, e) {

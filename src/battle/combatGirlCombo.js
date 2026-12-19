@@ -15,8 +15,8 @@ import { spawnFoxClone } from './girls/stage4/foxClones.js';
 import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
 import { MANSION_ROOMS, MANSION_COMBOS, MANSION_ROOM_COMBO } from '../data/mansionRooms.js';
+import { pick as pickOne } from '../core/util.js';
 
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 // 組の子のひとこと（どの子が言ってもよい形）
 const COPY_LINES = ['見てて……えいっ♡', 'わたしも、まねしちゃお♡ ……えいっ', 'さっきの技、こうでしょ？ ……それっ', 'お手本どおりに……えいっ♡'];
 const RELAY_LINES = ['はい、交代♡ ……逃がさないよ', '抜けたと思った？ ……次は、わたし♡', 'おつかれさま。……ここからは、わたしの番', 'ひと息つく暇なんて、あげないよ♡'];

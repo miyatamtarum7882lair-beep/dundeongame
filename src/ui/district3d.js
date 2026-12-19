@@ -7,14 +7,14 @@
 //   まだ見ていない外の街区の奥は、建物の屋根が並ぶ（見たマスの近くだけ）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
-import { shadeQuad, faceLight, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
+import { shadeQuad, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
 import { glQuad, glSceneActive, glInvalidate, glSceneDebug } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
 import { ACADEMY_FURN, ACADEMY_BORROW, drawAcademyPropPersp, drawAcademyCap, academyStill, isAcademy } from './academy3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
-const canMake = () => typeof document !== 'undefined';
 const scratch = {};
 /** 使い回しの小さな絵（T×T。slot ごとに 1 枚）に、マスの絵を描いて返す（すぐに貼ること。同じ slot で次に呼ぶと描きかわる） */
 export function paintTile(T, x, y, fn, slot = 'a', h = T) {

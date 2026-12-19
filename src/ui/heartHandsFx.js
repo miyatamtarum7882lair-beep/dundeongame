@@ -6,6 +6,9 @@
 //   誘いを断ると、手のまま、ちょっと下がる（しょんぼり）。
 //   手は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：ハートのまん中は、管の先がちょうど通る幅
 import { SKIN, PINK, Bits, clamp01, easeOut, heart, heartPath, hill, lerp, pill, rgba } from './academyParts.js';
+import { fxImg, drawFxMorph } from './fxImages.js';
+
+fxImg('heart_hands'); fxImg('heart_hands_close');   // 届いた絵（2026-12-20（2）。両手で 1 枚・768×512。ハートの穴は、まん中の列の y = 158〜407）。先に読みこむ
 
 const FRILL = { light: '#ffffff', shade: '#dfe8f6', line: 'rgba(140, 160, 200, 0.7)' };
 
@@ -98,7 +101,16 @@ export class HeartHandsFx {
       // 手のひらに溜まった白いとろみ（ハートの穴の中）
       if (this.fill > 0.01) this.drawPool(g);
       const open = (1 - a) * 42;   // 出てくる・ほどける：左右へ
-      for (const side of [-1, 1]) {
+      const im = fxImg('heart_hands');
+      if (im) {   // 届いた絵：穴のまん中を、コードの絵の穴（0, 9）に合わせる。ちょん、で、すぼめた形（_close）へ
+        const s = 0.165 * (1 + 0.12 * (1 - a));
+        g.save();
+        g.rotate(0.05 * this.sadT * hill(this.sadT));
+        g.shadowColor = rgba(this.color, 0.6);
+        g.shadowBlur = 8;
+        drawFxMorph(g, im, fxImg('heart_hands_close'), (1 - squeeze) / 0.1, (m) => g.drawImage(m.im, -384 * s, 9 - 283 * s, m.w * s, m.h * s));
+        g.restore();
+      } else for (const side of [-1, 1]) {
         g.save();
         g.scale(side, 1);
         g.translate(open - 22 * (1 - squeeze), 0);   // ちょん：内へ寄る

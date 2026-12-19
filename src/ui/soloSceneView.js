@@ -14,8 +14,7 @@ import { finisherStyleOf } from '../data/finisherStyles.js';
 import { charmFocus } from '../data/charmPoint.js';
 import { FONT, isStrongText } from './fonts.js';
 import { drawOnoma } from './onoma.js';
-
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
+import { clamp01 } from '../core/util.js';
 
 /**
  * 部位ごとの一枚絵の動き。t：秒、k：強さ（責め 0.35・絶頂 1）、kick：絞った瞬間の押し込み（0〜1.6）

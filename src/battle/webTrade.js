@@ -5,7 +5,7 @@
 //   ・敵のウェブのノードを開く（その子を強くするかわりに、雪辱ポイントを少しもらう）
 //     自分で開いたノードも、あとで雪辱ポイントを払えば消せる（消す値段 ≥ eraseBase なので、開いて消すをくり返しても得はしない）
 //   数値は balance.js の webTrade。ウェブの点は persistent.skillTrees[子].pts（battle/skillTree.js）
-import { BRANCH_IDS, ZONE_SIZE, MINOR_NODES, SKILL_TREES } from '../data/skillTrees.js';
+import { BRANCH_IDS, ZONE_SIZE, SKILL_TREES } from '../data/skillTrees.js';
 import { treeState, stageOfPoints, minorNeed, lapStart, webNodeOf, lapEndOf, minorsOf } from './skillTree.js';
 import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';

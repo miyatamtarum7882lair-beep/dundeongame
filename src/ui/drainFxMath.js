@@ -1,5 +1,5 @@
 // File: src/ui/drainFxMath.js
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
+import { clamp01 } from '../core/util.js';
 
 /** MP割合 → 0〜1。start 以上なら 0、MP0 なら 1 */
 export function lowMpIntensity(mpRatio, start) {

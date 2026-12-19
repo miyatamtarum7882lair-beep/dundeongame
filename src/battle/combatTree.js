@@ -13,6 +13,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { SKILL_TREES } from '../data/skillTrees.js';
 import { noteWebGain } from './defeatChoice.js';
 import { webSnapshot } from '../ui/webProgress.js';
+import { pick } from '../core/util.js';
 
 // 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
 const WANT_LINES = {
@@ -20,7 +21,6 @@ const WANT_LINES = {
   cruel: ['もっと……吸いたいな♡', 'ぜんぶ、搾り取ってあげたい', 'ちょっとじゃ足りないの。からっぽになるまで、ね？', 'レベル、まだ残ってるよね……ぜんぶ欲しいな♡', '吸われたいって顔してる。じゃあ、遠慮しないよ？'],
   tease: ['もっと、焦らしてあげたいな♡', 'ふふ、我慢してるとこ、もっと見せて？', 'すぐにはあげない。限界のちょっと手前で、止めてあげる', '「早く」って顔、もっとさせたいなぁ', 'じわじわがいいの。負けたくないのに負けそうな顔、好き♡']
 };
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export const treeMethods = {
   /**

@@ -10,8 +10,8 @@ import { STAGES_BY_ID } from '../data/stages.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { isBehindHero } from './combatLure.js';
 import { expNeeded } from './damage.js';
+import { pick } from '../core/util.js';
 
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
 
 export const teaseMethods = {

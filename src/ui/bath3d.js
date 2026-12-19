@@ -7,19 +7,10 @@
 //   シャンデリアは無し（湯の光と、壁の燭台）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt } from './room3dKit.js';
+import { hash, roomOfKindAt, cachedArt, heart } from './room3dKit.js';
 
 export const bathRoomAt = (exp, x, y) => roomOfKindAt(exp, 'bath', x, y);
 const isWater = (map, x, y) => map.tileAt(x, y) === TILE.WALL && map.decoAt?.(x, y) === DECO.WATER;
-
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy - s * 0.1, cx - s * 0.6, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.6, cy - s * 1.1, cx + s * 1.3, cy - s * 0.1, cx, cy + s * 0.9);
-  g.fill();
-}
 
 // ---------------- 床（真上から。mansionView.drawMansionFloor から）----------------
 /** 大理石の床（湯船のふち・通り道）。low：湯船の中の通り道（浅い湯の中） */

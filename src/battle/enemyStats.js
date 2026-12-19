@@ -1,5 +1,4 @@
 // File: src/battle/enemyStats.js
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 // ダンジョンに入るたびに Lv1 から。この冒険で吸って上がった分（persistent.enemyLevels。ダンジョンに入るときに消える）だけを足す
 // 敵の最大 HP は、その階で決まる（enemy.hpBase × 階の増え幅。exploration.spawnEnemy）。レベルでは増えない。

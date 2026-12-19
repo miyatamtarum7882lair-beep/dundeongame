@@ -21,7 +21,6 @@ import { conditionOfRace } from '../battle/economy.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { tasteOf } from '../data/expTaste.js';
 import { styleOf } from '../data/enemyStyles.js';
-import { expScale } from '../battle/damage.js';
 import { weakTo } from '../battle/weakness.js';
 import { withSpriteFallback, isSpriteArt } from './girlArt.js';
 

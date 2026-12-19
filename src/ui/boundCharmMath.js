@@ -1,4 +1,4 @@
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+import { clamp } from '../core/util.js';
 
 /**
  * 1枚絵からポイント中心の正方形を切り出す。中心は常にポイントのまま（画像の外にはみ出してよい）。

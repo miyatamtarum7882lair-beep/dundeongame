@@ -11,7 +11,7 @@ import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { sayLater, pick } from './common.js';
 import { climbOk } from '../../dungeon/levels.js';
-import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity, evBesideHero } from './girlEvent.js';
+import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evZone, inZone, evBoost, evDensity, evBesideHero, cheb } from './girlEvent.js';
 
 const ID = 'sexyBunny';
 const SYS = BUNNY_DIALOGUE.sys;
@@ -19,7 +19,6 @@ const ZERO = ['bunnyZero', 'bunnyUltFull', 'bunnyUltCenter'];
 
 const cfg = (c) => webCfg(c.p, 'sexyBunny', c.B) ?? c.B.girls.sexyBunny;   // 2026-12-11：スキルウェブの cfg の効果を重ねる
 const flag = (c, id) => treeFlag(c.p, ID, `bunny.${id}`, c.B);
-const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
 /** 絶頂の種類の目印（撃ち抜かれて果てる） */
 function tag(c) {

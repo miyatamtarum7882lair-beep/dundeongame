@@ -4,8 +4,8 @@
 //   構えているあいだ：唇が赤く光り、足もとに桃色の光が広がる。ひびは、柱の手前の面に入る
 import { drawBox } from './district3d.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { canMake } from '../core/util.js';
 
-const canMake = () => typeof document !== 'undefined';
 const caps = gpuCache(new Map());
 function capOf(color, T) {
   const key = `${color}:${T}`;

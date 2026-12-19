@@ -22,9 +22,9 @@ export function pincerMates(a, b) {
   return combosWith(a.speciesId).some((E) => E.members.length === 2 && E.members.includes(b.speciesId) && (E.ai === 'pincer' || E.ai === 'surround' || E.syn?.includes('pincer')));
 }
 import { TILE, DECO } from '../dungeon/generate.js';
+import { pick as pickOne } from '../core/util.js';
 
 const sign = Math.sign;
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 // 予告した行動のひとこと（どの子が言ってもよい形）
 const CHARGE_LINES = ['ふふ……ちょっと、待っててね。とっておき、溜めてるから♡', 'いまのうちに逃げる？ ……それとも、待っててくれる？', 'すごいの、いくからね。……じっとしてて♡', '溜めてるあいだに叩かれたら、困っちゃうな……叩けないよね？'];
 const CALL_LINES = ['みんなー、こっちこっち♡ いいの、見つけたよ！', 'ねえみんな、ここにいるよー♡', 'ひとりじゃもったいない♡ ……みんな、おいで！'];

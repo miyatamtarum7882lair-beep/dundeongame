@@ -18,7 +18,8 @@ import { METER_NO_GAIN, autoOuterNames } from './girlWebAuto.js';
 
 // 遠距離攻撃をする子の、系統の外周 2（2026-11-29）：拘束のかわりに「遠くからの◯◯」
 const SHOT_NAMES = { thiefChan: '特大の投げキッス・改', pinkBreathImp: '届く吐息', sexyBunny: 'ビームの集束', loveBunny: 'ハートの連射', kissDevil: '投げキッスの名手', twinAngel: '天使のキスの雨', twinDevil: '悪魔のキスの雨', kissBunny: '唇の連射',
-  dragonMiko: '吹きわたる竜の息', lickOnee: '届く舌の音', crestGal: '紋の光の矢', bellGirl: '響く鈴の輪', rainOnee: 'どしゃぶりの雨だれ', peachHorn: '甘やかしのキスの雨', pinkSaint: '祈りの光の雨' };
+  dragonMiko: '吹きわたる竜の息', lickOnee: '届く舌の音', crestGal: '紋の光の矢', bellGirl: '響く鈴の輪', rainOnee: 'どしゃぶりの雨だれ', peachHorn: '甘やかしのキスの雨', pinkSaint: '祈りの光の雨',
+  kissmarkCheer: '応援のキスの連投', fanserviceIdol: '客席いっぱいの投げキッス', heartHandsMaid: '追いかけるハート' };
 
 // 名前：[チャーム 1, チャーム 2（こぼれ）, 系統 1, 系統 2, 固有 1, 固有 2（拾い）]
 export const OUTER_NAMES = {
