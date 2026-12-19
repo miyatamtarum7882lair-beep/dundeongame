@@ -30,6 +30,15 @@ const TIERS = {
   mid: { pulses: 3, sz: 1, what: '搾り取られる', last: 'どぴゅっ♡', tag: '中', tagColor: '#ffb0d8' },
   big: { pulses: 5, sz: 1.35, what: 'たっぷり、搾り取られる……！', last: 'どぴゅるるるっ♡♡', tag: '大', tagColor: '#ff4f9a' }
 };
+// 1 回の搾りの形（2026-12-20。参考motion を測った形）：押しこむ（0〜0.4）→ 押しこんだまま止まる（〜0.6。ここで噴き出す）→ ゆるめる
+const pulseWave = (q) => (q < 0.4 ? ease(q / 0.4) : q < 0.6 ? 1 : 1 - ease((q - 0.6) / 0.4));
+// 右側の拍（左より、1 回の 12% おくれる。参考motion：右は、左より 1〜2 割おくれる）
+const LAG = 0.12;
+function lagPress(j) {
+  const t = j.t - LAG * PULSE;
+  if (j.phase !== 'squeeze' || t < OUT || t >= OUT + j.pulses * PULSE) return 0;
+  return pulseWave(((t - OUT) % PULSE) / PULSE);
+}
 const tierOf = (id) => TIERS[id] ?? TIERS.mid;
 const TIER_RANK = { small: 0, mid: 1, big: 2 };
 const modeFor = (part) => (STOMP_PARTS.has(part) && Math.random() < STOMP_CHANCE ? 'stomp' : 'pinch');
@@ -355,7 +364,7 @@ export class StatSqueezeFx {
       let press = 0;
       if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
         const q = ((j.t - OUT) % PULSE) / PULSE;
-        press = q < 0.45 ? ease(q / 0.45) : 1 - ease((q - 0.45) / 0.55);
+        press = pulseWave(q);
       }
       const show = clamp01(k * 1.6);
       g.save();
@@ -516,7 +525,7 @@ export class StatSqueezeFx {
     let press = 0;
     if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
       const q = ((j.t - OUT) % PULSE) / PULSE;
-      press = q < 0.45 ? ease(q / 0.45) : 1 - ease((q - 0.45) / 0.55);
+      press = pulseWave(q);
     }
     const show = clamp01(k * 1.6);
     const mid = j.subs.reduce((n, x) => n + x.toCx, 0) / j.subs.length;
@@ -636,7 +645,7 @@ export class StatSqueezeFx {
     g.globalAlpha = k;
     const part = j.part;
     // 2026-12-13：絵は ui/squeezeParts.js（画像があれば画像。無ければ、描き込んだコードの絵）
-    const o = { cx, cy, top: G.top, H, gw: G.w, press, k, color: j.color };
+    const o = { cx, cy, top: G.top, H, gw: G.w, press, k, color: j.color, t: j.t, pressR: lagPress(j) };
     if (layer === 'back') {
       drawHandBack(g, o);
       g.restore();

@@ -33,9 +33,11 @@ assert.ok(ALLY_ON_CAUGHT[ID]?.drain?.length && ALLY_RETORT[ID]?.climax?.length);
   exp.startBase('camp');
   const u = exp.units.find((x) => x.kind === 'buddy' && x.speciesId === ID);
   assert.ok(u, '勇者のテントの前に来た');
-  assert.ok(u.tx <= 11 && u.ty >= 13, '勇者のテントのそば');
+  assert.ok(u.baseSpot !== 'home' || (u.tx <= 11 && u.ty >= 13), '勇者のテントのそば（2026-12-19：または、野営地のほかの場所）');
+  assert.equal(u.baseSpot, 'home', 'はじめて来たときは、勇者のテントの前');
   assert.ok(exp.units.some((x) => x.kind === 'buddy' && x.speciesId === 'priest'), '仲間もいる');
   assert.ok(baseTodo(save.persistent, B).newAllies.includes(ID), '新しく来た子として知らせる');
+  { lewdAllyState(save.persistent, ID).met = true; let home = 0; for (let i = 0; i < 40; i++) { exp.startBase('camp'); if (exp.units.find((x) => x.speciesId === ID)?.baseSpot === 'home') home += 1; } assert.ok(home >= 3 && home < 40, `いつもの場所にも、ほかの場所にもいる（${home}/40）`); }
 }
 
 // ---- 場面：魔法使いちゃんを連れて、恋人ねこちゃんもついてくる ----

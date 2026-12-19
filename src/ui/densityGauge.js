@@ -832,7 +832,7 @@ DensityGauge.prototype.drawPart = function drawPart(g, tx, ty, tubeW, tubeH) {
   const k = Math.max(0, Math.min(1, P.t / PART_IN, 1 + P.left / 0.3));
   if (k <= 0) return;
   const H = tubeH * 0.8;
-  const o = { cx: tx + tubeW / 2, cy: ty + tubeH / 2 + tubeH * 0.06, top: ty + tubeH * 0.1, H, gw: tubeW, press: Math.min(1, 0.3 + 0.7 * this.squeeze), k, color: P.color };
+  const o = { cx: tx + tubeW / 2, cy: ty + tubeH / 2 + tubeH * 0.06, top: ty + tubeH * 0.1, H, gw: tubeW, press: Math.min(1, 0.3 + 0.7 * this.squeeze), k, color: P.color, t: P.t };
   g.save();
   g.globalAlpha = k;
   if (P.part === 'tail' && P.tj) { drawTailSuck(g, P.tj, { cx: tx + tubeW / 2, top: ty, w: tubeW, h: tubeH, low: true, surf: ty + 3, suckCol: '#fff0f7' }, o.press, k); g.restore(); return; }   // 2026-12-17：管の口から、白い中身を吸い上げる

@@ -8,6 +8,7 @@
 //   胸は、オーブの下の札（EXP・ウェブ）の手前で、薄く消える（札は、いつも読める）。管は、谷間の手前に立ったまま。
 //   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（オーブ 1 つに、胸が 1 つ）
 import { PINK, NODE_BLUE, Bits, clamp01, easeInOut, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
 
 const BLOUSE = { light: '#ffffff', mid: '#f4f0f9', shade: '#d3cae2', deep: '#aaa0c4' };
 const NAVY = { main: '#2a3366', dark: '#161b3c', gold: '#e2c069' };
@@ -163,7 +164,11 @@ export class BustScaleFx {
         const top = o.y + o.r - 9 - lift + (peek ? 0 : this.sinkOf(w)) + rise - 1.2 * this.shownTight;
         return { o, s, R, x: o.x + s * close, top, fadeA: o.y + o.r - 14, fadeB: o.y + o.r + 3 };
       });
-      for (const m of M) this.drawMound(g, m, a);
+      const art = chestArt('scale');
+      for (const m of M) {
+        // 届いた絵（2026-12-20）：オーブが乗るほど、上がへこんだ形へ。下は、札の手前で薄く消す
+        if (!(art && this.drawMoundArt(g, art, m, a, peek ? 0 : easeOut(this.h)))) this.drawMound(g, m, a);
+      }
       // 谷間：2 つの胸が合わさる所の影と、紺のリボン
       const yTop = Math.max(M[0].top, M[1].top) + 10;
       const yEnd = Math.min(M[0].fadeB, M[1].fadeB);
@@ -198,6 +203,25 @@ export class BustScaleFx {
       const count = this.rage ? `（本気）没収 ${this.n}` : ` 没収 ${this.n}/${this.max}`;
       pill(g, { left: labelLeft, y: labelY, text: `胸の天秤${count}${this.tight > 0 ? `・締め ${this.tight}` : ''}・重：${HEAVY[this.heavy] ?? '—'}`, color: this.color, font: this.font });
     }
+  }
+
+  /** 届いた絵の胸（オーブを乗せる皿）。描けない所（別の面を作れない）では false */
+  drawMoundArt(g, art, { s, R, x, top, fadeA, fadeB }, alpha, dent) {
+    if (!(alpha > 0.01) || !(fadeB > top)) return true;
+    const pad = 16;
+    g.save();
+    g.globalAlpha *= alpha;
+    const ok = chestLayer(g, x - R - pad, top - pad, (R + pad) * 2, fadeB - top + pad, (c) => {
+      drawChestBreast(c, art, x, top + R, R, -s, { press: dent, glow: rgba(this.color, this.rage ? 0.95 : 0.6), glowBlur: this.rage ? 12 + 6 * Math.sin(this.t * 5) : 9 });
+      c.globalCompositeOperation = 'destination-in';
+      const m = c.createLinearGradient(0, fadeA, 0, fadeB);
+      m.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      m.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      c.fillStyle = m;
+      c.fillRect(x - R - pad, top - pad, (R + pad) * 2, fadeB - top + pad);
+    });
+    g.restore();
+    return ok;
   }
 
   /** 白いブラウスの胸（オーブを乗せる皿）。上のふちが、オーブの下に当たる。下は、札の手前で薄く消える */

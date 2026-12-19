@@ -4,8 +4,9 @@
 //   段ごとに、少しずつ沈んで、2 つのオーブが、むにゅっと平たく押しつぶされ、オーブの外のふちと管の根もとから、雫が押し出される。
 //   最後の段は、ぎゅうっと押しきる（大きな輪と、青いノードの雫）。そのあと、ふっと持ち上がって離れる。
 //   誘いを断ると、胸が、オーブのすぐ上で、たぷんと揺れて、帰っていく（乗せない）。
-//   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
-import { PINK, NODE_BLUE, Bits, clamp01, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+//   胸は、届いた絵（ui/chestArt.js の press。2026-12-20）。読みこめるまで・無いときは、コードで描いた仮の絵。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
+import { PINK, NODE_BLUE, Bits, Jiggle, Stroke, clamp01, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
 
 const LATEX = { light: '#9585aa', mid: '#3b2d49', shade: '#1d1626', deep: '#0c0911' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
@@ -30,6 +31,8 @@ export class BustPressFx {
     this.final = false;
     this.peek = 0;         // 乗せずに、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
+    this.stroke = new Stroke({ period: 1.3, lag: 0.16 });   // 乗ったまま、ゆっくり体重をかけ直すリズム（2026-12-20）
+    this.jig = new Jiggle();   // 胸のゆれ（体の動きに、遅れてついてくる。2026-12-19）
     this.at = null;
   }
 
@@ -45,12 +48,13 @@ export class BustPressFx {
   event({ phase, color = null, stage = null, max = null, final = false, nodes = 0 }) {
     if (color) this.color = color;
     if (max != null && max > 0) this.max = max;
-    if (phase === 'on') { this.on = true; this.stage = stage ?? 0; this.shown = 0; this.land = 1; this.peek = 0; }
+    if (phase === 'on') { this.on = true; this.stage = stage ?? 0; this.shown = 0; this.land = 1; this.peek = 0; this.jig.kick(150); }
     else if (phase === 'stage') {
       this.on = true;
       this.stage = stage ?? this.stage + 1;
       this.push = 1;
       this.final = Boolean(final);
+      this.jig.kick(final ? 230 : 150);   // 体重をかけた：どむっ、と沈んで、たぷん
       this.squirt(final ? 12 : 3 + 2 * this.stage, nodes);
     } else if (phase === 'tease') { if (!this.on) this.peek = PEEK; }
     else if (phase === 'off') { this.on = false; this.stage = 0; }
@@ -81,6 +85,8 @@ export class BustPressFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
+    this.jig.tick(dt);
+    this.stroke.tick(dt, this.on);
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.on || this.peek > 0 ? 4 : -2.6) * dt);
     this.shown += (this.stage - this.shown) * Math.min(1, dt * 6);
@@ -123,7 +129,10 @@ export class BustPressFx {
       const y = top - R * 0.5 + sink + 4 * Math.max(0, hit) - (1 - a) * 70 - (peek ? 26 : 0) + jig;
       g.save();
       tubeCutout(g, tube, join);
-      this.drawBust(g, cx, y, R, a, hit);
+      const sL = this.stroke.at(-1) * R * 0.1;
+      const sR = this.stroke.at(1) * R * 0.1;
+      const J = this.jig.follow(y + sL, R, y + sR).map((j, i) => ({ ...j, dy: j.dy + (i ? sR : sL) }));
+      this.drawBust(g, cx, y, R, a, hit, J);
       g.restore();
       // 体重をかけた瞬間の、桃色の輪
       if (this.push > 0.02) {
@@ -143,7 +152,7 @@ export class BustPressFx {
   }
 
   /** 黒いラテックスの胸。(cx, cy)：2 つの胸のまん中。上（鎖骨から上）は、薄く消える。sq：つぶれ（＋で平たく） */
-  drawBust(g, cx, cy, R, alpha, sq) {
+  drawBust(g, cx, cy, R, alpha, sq, J = null) {
     if (!(alpha > 0.01)) return;
     const flat = 1 - 0.09 * Math.max(0, sq) - 0.05 * this.weight();
     const wide = 1 + 0.06 * Math.max(0, sq) + 0.04 * this.weight();
@@ -151,6 +160,17 @@ export class BustPressFx {
     g.globalAlpha *= alpha;
     g.translate(cx, cy);
     g.scale(wide, flat);
+    const art = chestArt('press');
+    if (art) {   // 届いた絵（2026-12-20）：土台 → 左右の胸（乗っているあいだは、底が平たい形へ）
+      drawChestBase(g, art, 0, R * 0.55, R * 4.5);
+      const p = this.on ? clamp01(0.3 + 0.7 * this.weight() + 0.5 * Math.max(0, sq)) : 0;
+      for (const s of [-1, 1]) {
+        const j = J?.[s < 0 ? 0 : 1];
+        drawChestBreast(g, art, s * R * 0.95, j?.dy ?? 0, R, s, { press: clamp01(p + 0.25 * this.stroke.at(s)), sx: j?.sx ?? 1, sy: j?.sy ?? 1, glow: rgba(this.color, 0.7), glossDy: -(j?.dy ?? 0) * 0.3 });
+      }
+      g.restore();
+      return;
+    }
     // 胸もとから上（薄く消える）
     const fade = g.createLinearGradient(0, -R * 2.0, 0, R * 0.2);
     fade.addColorStop(0, rgba(LATEX.mid, 0));
@@ -170,6 +190,9 @@ export class BustPressFx {
     // 左右の胸（黒いつや）
     for (const s of [-1, 1]) {
       const bx = s * R * 0.95;
+      const j = J?.[s < 0 ? 0 : 1];
+      g.save();
+      if (j) { g.translate(bx, j.dy); g.scale(j.sx, j.sy); g.translate(-bx, 0); }   // 遅れてゆれる（左右で、少しずれる）
       const gr = g.createRadialGradient(bx - R * 0.34, -R * 0.42, R * 0.06, bx, 0, R * 1.04);
       gr.addColorStop(0, LATEX.light);
       gr.addColorStop(0.3, LATEX.mid);
@@ -206,6 +229,7 @@ export class BustPressFx {
       g.beginPath();
       g.arc(bx, 0, R * 0.82, Math.PI * 0.08, Math.PI * 0.32);
       g.stroke();
+      g.restore();
     }
     // まん中のファスナー（胸もとから谷間へ）
     g.strokeStyle = 'rgba(210, 200, 225, 0.75)';

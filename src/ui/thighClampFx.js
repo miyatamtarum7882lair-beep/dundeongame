@@ -9,7 +9,7 @@
 //   はさまれているあいだ、左の太ももが、堕ち度のハートに重なる（ヒップドロップと同じ）。
 //   ほかの「はさむ」演出（太ももの古文教師：ui/thighPinchFx.js）は、2 つのオーブをはさむ。こちらは、管をはさむ
 //   太ももは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：太ももは、遠近で小さめ
-import { SKIN, PINK, Bits, clamp01, easeInOut, easeOut, hill, pill, rgba } from './academyParts.js';
+import { SKIN, PINK, Bits, Stroke, clamp01, easeInOut, easeOut, hill, pill, rgba } from './academyParts.js';
 
 const SHORTS = { dark: '#1d1830', mid: '#3a3156', light: '#5a4e7e' };   // 黒い短パン（暗い背景でも、形が見える明るさ）
 const SOCK = { dark: '#16131f', mid: '#2c2740', light: '#474062' };     // 黒いニーハイ
@@ -44,6 +44,7 @@ export class ThighClampFx {
     this.up = 0;          // 段が上がった瞬間（1 → 0）
     this.peek = 0;
     this.bits = new Bits();
+    this.rub = new Stroke({ period: 0.9, lag: 0.5 });   // すり合わせるリズム（左右が逆。2026-12-20）
     this.at = null;
   }
 
@@ -102,6 +103,7 @@ export class ThighClampFx {
     this.sq = Math.max(0, this.sq - dt);
     this.up = Math.max(0, this.up - dt * 1.4);
     this.bits.update(dt);
+    this.rub.tick(dt, this.on);
   }
 
   /** 締まりぐあい 0〜1（すばやく締めて、少し保って、ゆるむ） */
@@ -139,8 +141,10 @@ export class ThighClampFx {
         g.fill();
         g.restore();
       }
-      this.drawThigh(g, tube.x - RX + inward + tremor, cy, 1, a);
-      this.drawThigh(g, tube.x + tube.w + RX - inward - tremor, cy, -1, a);
+      // 2026-12-20（参考motion）：はさんだまま、左右の太ももが、たがいちがいに、すり合わせる（片方が上がると、片方が下がる）
+      const rub = tube.h * 0.035;
+      this.drawThigh(g, tube.x - RX + inward + tremor, cy + this.rub.at(-1) * rub, 1, a);
+      this.drawThigh(g, tube.x + tube.w + RX - inward - tremor, cy + this.rub.at(1) * rub, -1, a);
       // きゅっ、の小さな線（太ももの内がわ）と、押し上がる液面
       if (p > 0.05 && !peek) {
         g.save();

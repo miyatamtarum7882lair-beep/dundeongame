@@ -14,7 +14,7 @@ import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
 import { relicRpValue } from '../battle/relicSystem.js';
-import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp, FIXTURE_PROPS, POTION_SPOT } from './baseMap.js';
+import { generateBaseMap, BASE_PROPS, arrivalSpot, CAMP_BUDDY_SPOTS, furnishCamp, FIXTURE_PROPS, CANOPY, LOVER_HOME } from './baseMap.js';
 import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf, lewdAllyAvailable } from '../data/lewdAllies.js';
 import { ENEMIES } from '../data/enemies.js';
 import { makeClone, makeBoss } from '../battle/girls/princess.js';
@@ -54,7 +54,6 @@ import { eliteHas, syncToughHp } from '../battle/combatElite.js';
 import { styleCfg, ambushWaiting } from '../battle/enemyStyle.js';
 import { heroRpMul } from '../battle/heroUps.js';
 /** 恋人ねこちゃんの立つ場所（勇者のテントの入口のそば。2026-12-12） */
-const LOVER_SPOT = { x: 9, y: 14 };
 const pickLine = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 敵の番のあいだに取っておく、マウスの操作（handleEvents。2026-12-09）
@@ -304,16 +303,31 @@ export class Exploration extends Emitter {
   /**
    * 拠点（2026-12-06：野営地と面影の間の 2 つの部屋）。room：'camp' | 'gallery'。arrive：魔法陣で着いた（魔法陣のとなりから）
    */
-  /** エロ味方（2026-12-10。data/lewdAllies.js）：いなくなった仲間のテントの前（残していった物のとなり）に立つ */
-  spawnLewdAllyAtCamp(id, x, y) {
+  /**
+   * エロ味方（2026-12-10。data/lewdAllies.js）を、野営地に立たせる。(x, y)：その子の家具（いなくなった仲間のテントの前）か、いつもの場所
+   *   2026-12-19：仲間と同じく、入るたびに、いくつかの種類の場所からランダム。4 割は、自分の家具のそば（baseSpot 'home'）。まだ話していない子は、いつも home。
+   *   面影の間から戻ったときは、さっきの場所（campAllyMemo）。どこにいても、家具を調べれば話せる（本人に話しかけても同じ）
+   */
+  spawnLewdAllyAtCamp(id, x, y, { exact = false, rnd = Math.random } = {}) {
     const C = LEWD_ALLIES[id];
     if (!C) return null;
     const free = (q) => q && this.map.isWalkable(q.x, q.y) && !this.unitAt(q.x, q.y) && !(this.hero && q.x === this.hero.tx && q.y === this.hero.ty);
-    const s = [{ x: x + 1, y: y + 1 }, { x, y: y + 1 }, { x: x - 1, y: y + 1 }].find(free) ?? this.freeNear(x, y + 1);   // 2026-12-11：家具の斜め前（家具を隠さない）
+    const home = exact && free({ x, y }) ? { x, y } : [{ x: x + 1, y: y + 1 }, { x, y: y + 1 }, { x: x - 1, y: y + 1 }].find(free) ?? this.freeNear(x, y + 1);   // 2026-12-11：家具の斜め前（家具を隠さない）
+    let s = home ? { x: home.x, y: home.y, dir: [0, 1], spot: 'home' } : null;
+    const memo = this.campAllyMemo?.[id];
+    if (memo && free(memo)) s = memo;
+    else if (!free(s) || (this.save.persistent.lewdAllies?.[id]?.met && rnd() < 0.6)) {   // はじめて来た子は、自分の場所で待っている（まだ話していない）
+      const fire = this.units.filter((u) => u.kind === 'buddy' && u.baseSpot === 'fire').length;
+      const pool = CAMP_BUDDY_SPOTS.filter((sp) => !sp.owner && free(sp) && !(sp.tag === 'fire' && fire >= 2));
+      if ((this.map.camp?.invasion ?? 0) >= 2) { const q = { x: CANOPY.x - 1, y: CANOPY.y + 1, dir: [1, 0], tag: 'canopy' }; if (free(q)) pool.push(q, q); }   // 浸食の休憩所の前（天蓋があるとき。少し選ばれやすい）
+      const sp = pool[Math.floor(rnd() * pool.length)];
+      if (sp) s = { x: sp.x, y: sp.y, dir: sp.dir, spot: sp.tag };
+    }
     if (!free(s)) return null;
     const u = this.spawn({ kind: 'buddy', speciesId: id, name: C.name, spriteId: C.spriteId, color: C.color }, s.x, s.y);
-    u.setDir(0, 1);
-    u.baseSpot = null;
+    u.setDir(...(s.dir ?? [0, 1]));
+    u.baseSpot = s.spot ?? null;
+    if (this.campAllyMemo) this.campAllyMemo[id] = { x: s.x, y: s.y, dir: s.dir ?? [0, 1], spot: s.spot ?? null };
     return u;
   }
 
@@ -341,13 +355,17 @@ export class Exploration extends Emitter {
     this.travel = null;
     this.buffer = null;
     // 面影の間の立ち姿（一枚絵・チャームポイントを設定できる）：2026-12-11、堕ちた仲間は堕ちる前から・エロ味方も、会う前から並べる（前は、堕ちてから・エロ味方は無し）
-    const gen = generateBaseMap([...ENEMIES.map((e) => e.id), ...LEWD_ALLY_IDS], STAGES, room);
+    // もう一度の門（2026-12-19）：さっき行ったステージ（save.persistent.lastStageId。main.js の enterStage が書く）
+    const lastId = this.save.persistent.lastStageId;
+    const retryStageId = lastId && stageUnlocked(this.save.persistent, lastId) ? lastId : null;
+    const gen = generateBaseMap([...ENEMIES.map((e) => e.id), ...LEWD_ALLY_IDS], STAGES, room, Math.random, { retryStageId });
     if (arrive) gen.start = arrivalSpot(gen);
     // 仲間の立つ場所（2026-12-06）：拠点に戻るたびに選び直す。面影の間から野営地へ戻ったときは、そのまま
     if (room === 'camp') {
       const memo = arrive ? this.campBuddyMemo : null;
       for (const p of gen.props) if (p.kind === 'companion' && memo?.[p.id]) Object.assign(p, memo[p.id]);
       this.campBuddyMemo = Object.fromEntries(gen.props.filter((p) => p.kind === 'companion').map((p) => [p.id, { x: p.x, y: p.y, dir: p.dir, spot: p.spot }]));
+      this.campAllyMemo = arrive ? (this.campAllyMemo ?? {}) : {};   // エロ味方の場所も、同じ決まり（2026-12-19）
     }
     if (room === 'camp' && gen.camp) {   // 拠点の改修（2026-12-10）：エロ味方のテント・浸食の飾り（ui/camp3d.js）
       const pc = this.save.persistent;
@@ -373,14 +391,14 @@ export class Exploration extends Emitter {
     this.combat.resetFloor();
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
     this.hero.setDir(0, room === 'gallery' ? 1 : -1);   // 面影の間：立ち姿のほう（下）を向く
+    const allyQueue = [];   // エロ味方は、置き物と仲間を置いてから（場所がランダムなので、あとから来る仲間と重ならないように。2026-12-19）
     for (const p of gen.props) {
       if (p.kind === 'companion') {   // 仲間（2026-12-03）：さらわれて戻らなかった子は、もういない
         const C = COMPANIONS[p.id];
         if (!C) continue;
-        if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない。僧侶ちゃんの代わりに、レベルもどし薬が戻ってくる（2026-12-03）
+        if (this.save.persistent.companions?.[p.id]?.lost) {   // さらわれて戻らなかった：もういない（レベルもどし薬は、2026-12-19 から、いつも雪辱の祭壇のとなり）
           const door = p.tent ?? null;
           if (p.station) { p.x = p.station.x; p.y = p.station.y; } else if (p.tent) { p.x = p.tent.x; p.y = p.tent.y; }   // 2026-12-11：空いた場所は、その子の持ち場（テントの入口の横）
-          if (p.id === 'priest') { const q = p.station ? { ...POTION_SPOT, kind: 'levelPotion' } : { x: p.x + 1, y: p.y, kind: 'levelPotion' }; const u = this.spawn({ kind: 'prop', speciesId: 'levelPotion', name: EXTRA_PROPS.levelPotion.name, spriteId: null, color: '#ffd36b' }, q.x, q.y); u.prop = q; }
           // 空いた場所（2026-12-04）：残していった物。調べると、最後のことば
           const m = { x: p.x, y: p.y, kind: 'memento', id: p.id };
           const mu = this.spawn({ kind: 'prop', speciesId: 'memento', name: COMPANION_MEMENTOS[p.id]?.name ?? EXTRA_PROPS.memento.name, spriteId: null, color: C.ring }, p.x, p.y);
@@ -391,8 +409,8 @@ export class Exploration extends Emitter {
               const nq = { x: door.x, y: door.y, kind: 'allyNook', id: aid, camp: true };
               const nu = this.spawn({ kind: 'prop', speciesId: 'allyNook', name: LEWD_ALLIES[aid].nook?.name ?? EXTRA_PROPS.allyNook.name, spriteId: null, color: LEWD_ALLIES[aid].color }, nq.x, nq.y);
               nu.prop = nq;
-              this.spawnLewdAllyAtCamp(aid, door.x, door.y);
-            } else this.spawnLewdAllyAtCamp(aid, p.x, p.y);
+              allyQueue.push([aid, door.x, door.y]);
+            } else allyQueue.push([aid, p.x, p.y]);
           }
           continue;
         }
@@ -402,12 +420,13 @@ export class Exploration extends Emitter {
         continue;
       }
       if (p.kind === 'trainPillar' && !this.save.persistent.companions?.monk?.lost) continue;   // 鍛錬の柱は、武闘家ちゃんがさらわれたら現れる（2026-12-12）
-      const name = p.kind === 'door' ? `${p.camp ? '夢の門' : '扉'}：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? p.kind;
+      const name = p.kind === 'door' ? `${p.retry ? 'もう一度の門' : p.camp ? '夢の門' : '扉'}：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? EXTRA_PROPS[p.kind]?.name ?? p.kind;
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
     }
     // 恋人ねこちゃん（2026-12-12）：魔性の子が増えると、勇者のテントの前で待っている
-    if (room === 'camp' && lewdAllyAvailable(this.save.persistent, 'loverAlly', this.B)) this.spawnLewdAllyAtCamp('loverAlly', LOVER_SPOT.x, LOVER_SPOT.y);
+    for (const [aid, ax, ay] of allyQueue) this.spawnLewdAllyAtCamp(aid, ax, ay);
+    if (room === 'camp' && lewdAllyAvailable(this.save.persistent, 'loverAlly', this.B)) this.spawnLewdAllyAtCamp('loverAlly', LOVER_HOME.x, LOVER_HOME.y, { exact: true });   // いつもの場所は、勇者のテントの前
     this.refreshBaseFixtures();
     for (const s of gen.statues) {
       const def = ENEMIES_BY_ID[s.id];

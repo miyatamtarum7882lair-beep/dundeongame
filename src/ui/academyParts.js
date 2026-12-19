@@ -204,3 +204,125 @@ export class Bits {
     }
   }
 }
+
+/**
+ * 胸のゆれ（2026-12-19。参考の動画から）：体の動きに、少し遅れてついてくる。止まったあとも、たぷん、と 1〜2 回ゆれて落ちつく。
+ *   左右で、ばねの固さを少し変える（そろいすぎない）。速く動いているあいだは、進む向きに少しのびて、止まるところで平たくつぶれる。
+ *   使い方：update(dt) で tick(dt)。draw で follow(左の y, 丸みの半径, 右の y) → [左, 右] の { dy, sx, sy }（胸のまん中を中心に、ずらして・のばす）
+ *   kick(v)：どん、と乗った・寄せた瞬間（下向きの速さを足す）。同じコマに何度 follow しても、進むのは 1 回だけ
+ */
+export class Jiggle {
+  constructor({ k = 150, c = 7.5, spread = 0.14 } = {}) {
+    this.k = k;
+    this.c = c;
+    this.spread = spread;
+    this.reset();
+  }
+
+  reset() {
+    this.s = [{ f: null, v: 0 }, { f: null, v: 0 }];
+    this.dt = 0;
+    this.out = [{ dy: 0, sx: 1, sy: 1 }, { dy: 0, sx: 1, sy: 1 }];
+  }
+
+  tick(dt) {
+    if (dt > 0) this.dt = Math.min(0.1, this.dt + dt);
+  }
+
+  kick(v, side = 0) {
+    for (let i = 0; i < 2; i++) if (!side || (side < 0 ? i === 0 : i === 1)) this.s[i].v += v * (i ? 1.08 : 0.94);
+  }
+
+  follow(yL, R = 40, yR = yL) {
+    const ys = [yL, yR];
+    const dt = this.dt;
+    this.dt = 0;
+    for (let i = 0; i < 2; i++) {
+      const s = this.s[i];
+      const y = ys[i];
+      if (s.f == null || !Number.isFinite(s.f) || Math.abs(y - s.f) > R * 1.6) { s.f = y; s.v = 0; }   // はじめ・急に場所が変わった：その場から
+      if (dt > 0) {
+        const k = this.k * (1 + (i ? this.spread : -this.spread));
+        const n = Math.max(1, Math.ceil(dt / 0.012));
+        const h = dt / n;
+        for (let j = 0; j < n; j++) {
+          s.v += (k * (y - s.f) - this.c * s.v) * h;
+          s.f += s.v * h;
+        }
+      }
+      const lim = R * 0.22;
+      const dy = Math.max(-lim, Math.min(lim, s.f - y));
+      const stretch = Math.max(-0.07, Math.min(0.07, s.v / (R * 9)));   // 速さで、縦にのびる
+      const squash = Math.max(-0.05, Math.min(0.08, dy / R * 0.5));                                          // 下へ行きすぎたぶん、平たく
+      this.out[i] = { dy, sx: 1 - Math.abs(stretch) * 0.6 + squash, sy: 1 + Math.abs(stretch) - squash };
+    }
+    return this.out;
+  }
+}
+
+/**
+ * くり返しの波（2026-12-20。参考motion の GIF を、コマごとに測った形）。u：何往復目か（小数）。
+ *   返す値：-1（持ち上げた）〜 +1（押しつけた）。サインの波ではなく、ゆっくり押しつけて、下で止まり、すっと持ち上げて、上で止まる
+ *   （測った 1 往復 30 コマ：押しつけ 11・下で止まる 6・持ち上げ 8・上で止まる 5）
+ */
+export function strokeWave(u) {
+  u -= Math.floor(u);
+  const ss = (x) => x * x * (3 - 2 * x);
+  if (u < 0.37) return -1 + 2 * ss(u / 0.37);
+  if (u < 0.57) return 1;
+  if (u < 0.83) return 1 - 2 * ss((u - 0.57) / 0.26);
+  return -1;
+}
+
+/**
+ * 胸の、ずっと続くリズム（参考の動きは、どれも 1 往復 0.8〜1.2 秒の、一定のくり返し。右は、左より 1〜2 割おくれる）。
+ *   tick(dt, on, speed)：on のあいだ、ふり幅が 1 へ（やめると 0 へ、なめらかに）。at(side)：-1 左・1 右の、いまの波（-1〜1 × ふり幅）
+ */
+export class Stroke {
+  constructor({ period = 1.0, lag = 0.14 } = {}) {
+    this.period = period;
+    this.lag = lag;
+    this.ph = 0;
+    this.a = 0;
+  }
+
+  tick(dt, on = true, speed = 1) {
+    if (!(dt > 0)) return;
+    this.ph = (this.ph + (dt * speed) / this.period) % 1000;
+    this.a = clamp01(this.a + (on ? 1.6 : -3) * dt);
+  }
+
+  at(side = -1) {
+    return strokeWave(this.ph - (side > 0 ? this.lag : 0)) * this.a * this.a * (3 - 2 * this.a);
+  }
+}
+
+/**
+ * 肌のつや、2 つめ（参考の動画から）：大きいつやの下に、小さく強い点と、下のふちの、やわらかい照り返し。
+ *   いまある大きいつや（左上の楕円）に重ねて描く。side：-1 左・1 右
+ */
+export function skinGloss(g, bx, by, R, { side = -1, alpha = 1, tint = '#ffffff' } = {}) {
+  g.save();
+  g.globalAlpha *= alpha;
+  // 小さく強い点（大きいつやの、すぐ右下）
+  g.fillStyle = rgba(tint, 0.9);
+  g.beginPath();
+  g.ellipse(bx - R * 0.12, by - R * 0.3, R * 0.07, R * 0.045, -0.5, 0, Math.PI * 2);
+  g.fill();
+  // 広く、うすい光（丸みの上半分。張りのある肌）
+  const gr = g.createRadialGradient(bx - R * 0.28, by - R * 0.46, R * 0.04, bx - R * 0.28, by - R * 0.46, R * 0.62);
+  gr.addColorStop(0, rgba(tint, 0.26));
+  gr.addColorStop(1, rgba(tint, 0));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(bx - R * 0.28, by - R * 0.46, R * 0.62, 0, Math.PI * 2);
+  g.fill();
+  // 下のふちの照り返し（外がわ寄り）
+  g.strokeStyle = rgba(tint, 0.2);
+  g.lineWidth = Math.max(1.2, R * 0.05);
+  g.lineCap = 'round';
+  g.beginPath();
+  g.arc(bx, by, R * 0.86, side < 0 ? Math.PI * 0.55 : Math.PI * 0.18, side < 0 ? Math.PI * 0.82 : Math.PI * 0.45);
+  g.stroke();
+  g.restore();
+}

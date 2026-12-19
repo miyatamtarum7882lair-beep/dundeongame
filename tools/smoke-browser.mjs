@@ -173,7 +173,7 @@ async function main() {
     await sleep(1500);
     await shot('1-base');
     // 2026-12-06：野営地の別の場所（テント・焚き火・荷車・魔法陣）も撮る
-    for (const [name, x, y] of [['1-camp-tents', 18, 12], ['1-camp-west', 5, 12], ['1-camp-circle', 9, 17]]) {
+    for (const [name, x, y] of [['1-camp-tents', 19, 15], ['1-camp-west', 6, 9], ['1-camp-circle', 9, 18]]) {
       await evalJs(`(() => { const ex = window.__game.exploration; const h = ex.hero; h.moveTo(${x}, ${y}); h.fromX = ${x}; h.fromY = ${y}; ex.refresh(); ex.camera.snap(ex.heroFeet(), ex.map); return true; })()`);
       await sleep(700);
       await shot(name);

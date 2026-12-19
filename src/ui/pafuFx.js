@@ -6,13 +6,14 @@
 //   続けるほど、リズムが速くなる。やめると、胸は上がって消えるが、溶けこんだぶんの札は残る。
 //   果てたとき：管の先から、ハートが、彼女のほうへ、まとめて流れていく。
 //   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（オーブ 1 つに、胸が 1 つ）
-import { SKIN, PINK, NODE_BLUE, Bits, clamp01, easeOut, hill, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { SKIN, PINK, NODE_BLUE, Bits, Jiggle, Stroke, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
 
 const BIKINI = { fill: '#1b1420', edge: '#3a2c44', frill: '#2a2032' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const PEEK = 1.4;
 const FLOW = 0.62;      // 枝管を流れて、管へ届くまで
 const MOUTH_A = 0.8;    // オーブの口の向き（ななめ上）
+import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
 
 export class PafuFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -37,6 +38,8 @@ export class PafuFx {
     this.harvest = 0;      // 収穫（1 → 0）
     this.peek = 0;         // ふくれて、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
+    this.stroke = new Stroke({ period: 1.0, lag: 0.5 });   // ぱふ、ぱふ、のリズム（左右かわりばんこ。2026-12-20）
+    this.jig = new Jiggle({ k: 170, c: 8 });   // 胸のゆれ（2026-12-19）
     this.at = null;
   }
 
@@ -94,6 +97,8 @@ export class PafuFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
+    this.jig.tick(dt);
+    this.stroke.tick(dt, this.act, 1 + 0.3 * (this.speed - 1));
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.act || this.peek > 0 ? 4 : -2.8) * dt);
     const rate = 2.6 + 0.9 * (this.speed - 1);
@@ -115,7 +120,7 @@ export class PafuFx {
 
   /** 押しあてられたオーブ：やわらかさに沈んで、平たくなる */
   squash(which) {
-    const p = this.press(which);
+    const p = this.press(which);   // オーブが沈むのは、ほんとうに当たったときだけ（リズムでは、胸だけが動く）
     if (!p) return ONE;
     return { sx: 1 + 0.06 * p, sy: 1 - 0.1 * p, dx: 0, dy: 3.5 * Math.max(0, p) };
   }
@@ -153,15 +158,20 @@ export class PafuFx {
       const a = easeOut(this.k);
       const peek = !this.act && this.peek > 0;
       const R = Math.max(40, level.r * 1.18);
-      const bob = this.t * (2.4 + 1.5 * (this.speed - 1));
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 4 * clamp01(this.peek / PEEK) : 0;
       const side = (o, which, s) => {
         const p = this.press(which);
-        const idle = this.act ? Math.max(0, Math.sin(bob + (s > 0 ? Math.PI : 0))) * 3 : 0;
-        return { x: o.x - s * 4, y: o.y - o.r - R * 0.6 - 10 + idle + 15 * Math.max(0, p) - 4 * Math.min(0, p) - (1 - a) * 60 - (peek ? 22 : 0) + jig * s, p };
+        const w = this.stroke.at(s);
+        const idle = w * R * 0.15;
+        return { w, x: o.x - s * 4, y: o.y - o.r - R * 0.6 - 10 + idle + 15 * Math.max(0, p) - 4 * Math.min(0, p) - (1 - a) * 60 - (peek ? 22 : 0) + jig * s, p };
       };
       const L = side(level, 'level', -1);
       const Rr = side(web, 'web', 1);
+      {   // 押しつけるたびに、遅れて、たぷん（左右は別々に）
+        const J = this.jig.follow(L.y, R, Rr.y);
+        L.y += J[0].dy; L.j = J[0];
+        Rr.y += J[1].dy; Rr.j = J[1];
+      }
       g.save();
       tubeCutout(g, tube, join);
       this.drawBust(g, L, Rr, R, a);
@@ -207,6 +217,16 @@ export class PafuFx {
     g.globalAlpha *= alpha;
     const cx = (L.x + Rr.x) / 2;
     const cy = Math.min(L.y, Rr.y);
+    const art = chestArt('pafu');
+    if (art) {   // 届いた絵（2026-12-20）：土台 → 左右の胸（押しつけた瞬間は、底が平たい形へ）
+      drawChestBase(g, art, cx, cy + R * 0.55, (Rr.x - L.x) + R * 2.6);
+      for (const [b, s] of [[L, -1], [Rr, 1]]) {
+        const p = clamp01(Math.max(0, b.p) + 0.85 * Math.max(0, b.w ?? 0));
+        drawChestBreast(g, art, b.x, b.y, R, s, { press: p, sx: (1 + 0.05 * p) * (b.j?.sx ?? 1), sy: (1 - 0.06 * p) * (b.j?.sy ?? 1), glow: rgba(this.color, 0.6), glossDy: -(b.j?.dy ?? 0) * 0.3 });
+      }
+      g.restore();
+      return;
+    }
     // 胸もとの肌（上へ薄く消える）
     const fade = g.createLinearGradient(0, cy - R * 2.2, 0, cy + R * 0.2);
     fade.addColorStop(0, rgba(SKIN.mid, 0));
@@ -241,8 +261,8 @@ export class PafuFx {
     }
     for (const [b, s] of [[L, -1], [Rr, 1]]) {
       const p = Math.max(0, b.p);
-      const rx = R * (1 + 0.07 * p);
-      const ry = R * (1 - 0.11 * p);
+      const rx = R * (1 + 0.07 * p) * (b.j?.sx ?? 1);
+      const ry = R * (1 - 0.11 * p) * (b.j?.sy ?? 1);
       const gr = g.createRadialGradient(b.x - R * 0.32, b.y - R * 0.44, R * 0.08, b.x, b.y, R * 1.04);
       gr.addColorStop(0, SKIN.light);
       gr.addColorStop(0.48, SKIN.mid);
@@ -297,6 +317,7 @@ export class PafuFx {
       g.beginPath();
       g.ellipse(b.x - R * 0.34, b.y - R * 0.5, R * 0.22, R * 0.1, -0.55, 0, Math.PI * 2);
       g.fill();
+      skinGloss(g, b.x, b.y, R, { side: s });
       // 下のふち（オーブに当たるところ）の、桃色の照り返し
       g.strokeStyle = rgba(PINK.soft, 0.55 + 0.4 * p);
       g.lineWidth = 2;

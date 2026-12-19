@@ -33,13 +33,15 @@ export function drawPinchPair(g, part, o) {
   const open = (1 - k) * H * 0.55;
   const inner = gw * 0.12 - press * gw * 0.38 + open;   // まん中から、内側の端まで（押すと重なりあう）
   const y = cy + H * 0.03;
-  const sx = 1 - 0.13 * press;
-  const sy = 1 + 0.07 * press;
   for (const side of [-1, 1]) {
     const im = img(`${part}_${side < 0 ? 'l' : 'r'}`);
     g.save();
-    g.translate(cx + side * inner, y);   // 内側の端が、ここ
-    g.scale(sx, sy);
+    // 2026-12-20（参考motion を測った動き）：挟んだまま、下から上へ、しごき上げる。上で止まって（ここで噴き出す）、下へ戻る。
+    //   右は、左より少し遅れて、少し大きく（o.pressR：遅れた拍。無ければ、左と同じ）。幅は、部位の高さの 2 割ほど
+    const p = side < 0 ? press : (o.pressR ?? press);
+    const dy = (H * 0.07 - H * (side < 0 ? 0.19 : 0.22) * p) * k;
+    g.translate(cx + side * inner, y + dy);   // 内側の端が、ここ
+    g.scale(1 - 0.13 * p, 1 + 0.07 * p);
     if (im) drawFxBox(g, im, 0, 0, Hp, side < 0 ? 1 : 0, 0.5);
     else {
       g.translate(side * R * 0.96, 0);
@@ -103,7 +105,10 @@ export function drawStomp(g, part, o) {
     }
   } else {
     const im = img('foot_stomp') ?? img('foot_r');   // 2026-12-18：踏みつけ専用の足の裏（かかとが下）があれば。挟む足（foot_l・r）は横向きになったので
-    g.rotate(-0.08 + 0.05 * press);
+    // 2026-12-20（参考motion）：踏んだまま止まるあいだ、横へ、ぐりぐり、すりつける（かかとを軸に、つま先がゆれる）
+    const grind = press * press * Math.sin((o.t ?? 0) * 13);
+    g.translate(grind * H * 0.025, 0);
+    g.rotate(-0.08 + 0.05 * press + grind * 0.06);
     if (im) drawFxBox(g, im, 0, 0, H * 0.8, 0.5, 1);
     else {
       const Hs = H * 0.8 / 0.86;
@@ -292,7 +297,9 @@ export function drawFeet(g, o) {
     const x = cx + side * (gw / 2 + 1 - 8 * press + open);
     const im = img(`foot_${side < 0 ? 'l' : 'r'}`);
     g.save();
-    g.translate(x, cy);
+    // 2026-12-20（参考motion）：両足が、同じ向きに、すり上げる（左が主役で大きく、右は 6 割）。握るとき、つま先が内へ丸まる
+    g.translate(x, cy + H * 0.05 * k - H * 0.11 * press * (side < 0 ? 1 : 0.6) * k);
+    g.rotate(side * 0.07 * press * k);
     if (im) { g.scale(1 - 0.08 * press, 1); drawFxBox(g, im, 0, 0, H * 0.92, side < 0 ? 1 : 0, 0.5); g.restore(); continue; }
     g.scale(side, 1);   // 右へ向けて描く（左の足は、鏡写し）
     drawSole(g, H, press);
@@ -382,12 +389,15 @@ function drawSole(g, H, press) {
 // ---------------- くちびる（ゲージの先に吸いつく） ----------------
 export function drawLips(g, o) {
   const { cx, top, gw, press, k } = o;
-  const y = top - 10 - (1 - k) * 40 + press * 6;
+  // 2026-12-20（参考motion）：ゲージの先から、深く、くわえこんで（高さの 2 割）、くわえたまま止まり、すっと戻る。沈むとき、少しかしげる
+  const deep = press * (o.H ?? 0) * 0.2 * k;
+  const y = top - 10 - (1 - k) * 40 + press * 6 + deep;
   const w = Math.max(56, gw * 3) * (1 - 0.15 * press);
   const im = img('mouth');
   if (im) {   // 正面のくちびる：まん中（合わせ目）を、ゲージの先に
     g.save();
     g.translate(cx, y);
+    g.rotate(0.09 * Math.sin(press * Math.PI) * k);
     g.scale(1 - 0.12 * press, 1 + 0.1 * press);
     drawFxBox(g, im, 0, 0, w * 0.58, 0.5, 0.5);
     g.restore();
@@ -459,7 +469,8 @@ function handImg(g, im, o) {
   const { y } = handPos(o);
   const s = (o.gw * 1.15) / 60;
   const x = o.cx - (1 - o.k) * 50;
-  g.drawImage(im.im, x - 256 * s, y - 256 * s, im.w * s, im.h * s);
+  const grip = 1 - 0.07 * o.press * o.k;   // 2026-12-20（参考motion）：しごき上げる拍で、内へ握りこむ（ゆるめる拍で、ひらく）
+  g.drawImage(im.im, x - 256 * s * grip, y - 256 * s, im.w * s * grip, im.h * s);
 }
 
 export function drawHandBack(g, o) {

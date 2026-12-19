@@ -1503,7 +1503,7 @@ function showTitleScreen() {
 }
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
-//   2026-12-11 拠点の改修（docs/base-camp.md）：北の夢の門と支度（姿見・武器の棚・旅の掲示板・補充の箱）／西の雪辱の祠／東の仲間のテント（持ち場・エロ味方の家具）
+//   2026-12-19 拠点の改修 3（docs/base-camp.md）：北の夢の門／着く場所の左右に、雪辱（勇者ウェブ・レベルもどし薬）と支度の 1 列・1 歩先に、もう一度の門／東の仲間のテント（持ち場・エロ味方の家具）
 //   面影の間：立ち姿（5 人ずつ） → その子だけのキャラ設定。回想の水晶・図鑑の書架
 function atBase() {
   return titleActive || Boolean(exploration.base);
@@ -1722,7 +1722,11 @@ function showBaseCamp({ room = 'camp' } = {}) {
   }
   save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
   showWebRecapIfAny();
-  if (room === 'camp') floatLog.push({ text: '夢の入り口：右の「拠点の用事」から、出撃・支度・雪辱・仲間・記録をすぐ開ける（置き物を歩いて調べてもいい）', color: 'gold', mark: '✦', importance: 'major' });
+  if (room === 'camp') {
+    const last = STAGES_BY_ID[save.persistent.lastStageId];
+    floatLog.push({ text: last ? `夢の入り口：目の前の「もう一度の門」で、${last.name}へ入り直せる。左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度。右の「拠点の用事」からも、すぐ開ける` : '夢の入り口：左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度、奥に夢の門。右の「拠点の用事」からも、すぐ開ける', color: 'gold', mark: '✦', importance: 'major' });
+    if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（左のレベルもどし薬・右の帯の「Lv もどし」）', color: 'gold', mark: '▲', importance: 'major' });
+  }
   baseDock?.dirty();
 }
 
@@ -1748,6 +1752,7 @@ function showWebRecapIfAny() {
 /** ステージに入る（拠点の扉から） */
 function enterStage(stageId = 'dungeon') {
   save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
+  save.persistent.lastStageId = stageId;   // 2026-12-19：拠点の「もう一度の門」・帯の「もう一度」（さっきのステージへ、すぐ入り直す）
   save.currentRun.webStart = webSnapshotAll(save.persistent, B);   // この冒険で、スキルウェブがどれだけ進んだか（帰ったときに全体図で見せる）
   save.currentRun.heroWebStart = heroOwnedIds(save.persistent);   // 2026-12-16：冒険の始めに持っていた勇者のウェブのノード（吸われたノードを、割れた台座で見せる）
   bgm.setStage(stageId);               // ステージごとの BGM
@@ -1759,7 +1764,7 @@ function enterStage(stageId = 'dungeon') {
   // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
   const carried = heroCarryLevel(save.persistent, B, { enter: true });
   freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
-  if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点の僧侶ちゃんに頼めば、戻してもらえた）`, color: 'pink', mark: '♥', importance: 'major' });
+  if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点のレベルもどし薬で、戻せた）`, color: 'pink', mark: '♥', importance: 'major' });
   save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
   // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
   { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
@@ -2069,13 +2074,15 @@ function baseDockState() {
   if (room === 'camp') {
     for (const u of exploration.units) {
       if (u.kind === 'buddy') buddies.push({ id: u.speciesId, name: u.name, notice: baseNoticeOf(todo, u), color: LEWD_ALLIES[u.speciesId]?.color ?? null });
-      else if (u.prop?.kind === 'levelPotion') extras.push({ kind: 'levelPotion', id: null, name: u.name });
       else if (u.prop?.kind === 'memento') extras.push({ kind: 'memento', id: u.prop.id, name: u.name });
     }
   } else {
     for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null, color: null });
   }
-  return { room, todo, buddies, extras, stages: dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0) };
+  const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0);
+  const retry = stages.find((s) => s.id === p.lastStageId && s.open) ?? null;   // 2026-12-19：さっきのステージへ、もう一度
+  const lv = heroLevelInfo();
+  return { room, todo, buddies, extras, stages, retry, level: lv.can ? { before: lv.before, after: lv.after } : null };
 }
 
 

@@ -62,12 +62,13 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
 
   // ---- いまできること ----
   const now = paper('出かける前に', '#fff4e0', -0.6);
-  now.append(row('✦', `雪辱ポイント ${todo.rp}`, '負け・クリアでたまる。西の「雪辱の祠」で使う', { on: todo.rp > 0 }));
-  now.append(row('◈', todo.web ? `スキルウェブ：いま ${todo.web} 個開ける` : 'スキルウェブ：いまは開けない', '雪辱の祭壇（西の祠のまん中から左）', { on: todo.web > 0 }));
-  now.append(row(todo.trainBy === 'pillar' ? '柱' : '稽古', todo.train ? 'この周回は、まだ鍛えていない' : 'この周回は、もう鍛えた（冒険から戻ると、また）', todo.trainBy === 'pillar' ? '鍛錬の柱（祠の右）：耐性・攻撃力・会心・我慢の最大値などをひとつ' : '武闘家ちゃんと稽古：選んだ型で、いくつもの値がいっしょに上がる', { on: todo.train > 0 }));
-  now.append(row('箱', todo.supply.length ? `補充：${todo.supply.map((x) => `${x.name} ${x.now}→${x.target}`).join('・')}` : '補充：足りている', `補充の箱（北の広場の右）${todo.invasion.fx?.supplyCut ? `。浸食で、補充できる数が ${todo.invasion.fx.supplyCut} 減っている` : ''}`, { on: todo.supply.length > 0 }));
+  now.append(row('✦', `雪辱ポイント ${todo.rp}`, '負け・クリアでたまる。着く場所の左の「雪辱の祠」で使う', { on: todo.rp > 0 }));
+  now.append(row('◈', todo.web ? `スキルウェブ：いま ${todo.web} 個開ける` : 'スキルウェブ：いまは開けない', '雪辱の祭壇（着く場所の左。レベルもどし薬のとなり）', { on: todo.web > 0 }));
+  if (todo.level) now.append(row('▲', '吸われたレベルを戻せる', 'レベルもどし薬（着く場所のすぐ左。無料）・僧侶ちゃんに頼んでも同じ', { on: true }));
+  now.append(row(todo.trainBy === 'pillar' ? '柱' : '稽古', todo.train ? 'この周回は、まだ鍛えていない' : 'この周回は、もう鍛えた（冒険から戻ると、また）', todo.trainBy === 'pillar' ? '鍛錬の柱（祠の左はし）：耐性・攻撃力・会心・我慢の最大値などをひとつ' : '武闘家ちゃんと稽古：選んだ型で、いくつもの値がいっしょに上がる', { on: todo.train > 0 }));
+  now.append(row('箱', todo.supply.length ? `補充：${todo.supply.map((x) => `${x.name} ${x.now}→${x.target}`).join('・')}` : '補充：足りている', `補充の箱（着く場所のすぐ右）${todo.invasion.fx?.supplyCut ? `。浸食で、補充できる数が ${todo.invasion.fx.supplyCut} 減っている` : ''}`, { on: todo.supply.length > 0 }));
   const w = WEAPON_INFO[p.selectedWeapon ?? 'sword'];
-  now.append(row(w?.glyph ?? '剣', `持っていく武器：${w?.glyph ?? '剣'}（${w?.style ?? ''}）`, '武器の棚（北の広場の左）で持ち替える'));
+  now.append(row(w?.glyph ?? '剣', `持っていく武器：${w?.glyph ?? '剣'}（${w?.style ?? ''}）`, '武器の棚（補充の箱の右）で持ち替える'));
   if (todo.chat) now.append(row('♡', `${COMPANIONS[todo.chat.speaker].name}と${COMPANIONS[todo.chat.listener].name}が、ひそひそ話している`, 'どちらかに話しかけると、立ち聞きしてしまう', { on: true }));
   left.append(now);
 

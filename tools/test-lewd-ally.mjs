@@ -85,7 +85,8 @@ function setup(id = 'maidAlly', { join = true, stageId = 'district' } = {}) {
   const u = exp.units.find((x) => x.kind === 'buddy' && x.speciesId === 'maidAlly');
   assert.ok(u, '僧侶ちゃんの場所に、メイドちゃん');
   const m = exp.units.find((x) => x.prop?.kind === 'memento' && x.prop.id === 'priest');
-  assert.ok(m && Math.max(Math.abs(m.tx - u.tx), Math.abs(m.ty - u.ty)) <= 2, '残していった物のそば');
+  assert.ok(m && (Math.max(Math.abs(m.tx - u.tx), Math.abs(m.ty - u.ty)) <= 2 || u.baseSpot !== 'home'), '残していった物のそば（2026-12-19：または、野営地のほかの場所）');
+  assert.ok(exp.units.some((x) => x.prop?.kind === 'allyNook' && x.prop.id === 'maidAlly' && Math.max(Math.abs(m.tx - x.tx), Math.abs(m.ty - x.ty)) <= 2), 'その子の家具は、残していった物のそば');
   assert.ok(!exp.units.some((x) => x.speciesId === 'gyaruAlly'), 'ほかの子は、まだ');
   assert.equal(exp.combat.theme(u).main, LEWD_ALLIES.maidAlly.ring);
 }

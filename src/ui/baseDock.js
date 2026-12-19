@@ -1,6 +1,6 @@
 // File: src/ui/baseDock.js
 // 拠点の用事の帯（2026-12-15 拠点の改修 2）：画面の右に、拠点でできることを全部並べる。押すと、歩かずにすぐ開く。
-//   出撃（ステージを選ぶ小窓）・支度（武器・補充・ステータス）・雪辱（勇者のウェブ・織り直し・鍛錬）・仲間（いる子と話す）・
+//   出撃（ステージを選ぶ小窓）・もう一度（さっきのステージへ。2026-12-19）・支度（武器・補充・ステータス）・雪辱（勇者のウェブ・織り直し・鍛錬）・仲間（いる子と話す）・
 //   記録（面影の間・図鑑・回想）・そのほか（掲示板・設定・タイトルへ）。
 //   それぞれの横に、いまできることの印（battle/baseTodo.js と同じもの）。置き物を歩いて調べるのも、今までどおりできる。
 //   「▸」で細く畳める（save.settings.baseDockOpen）。ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/mouseHud.js と同じ）
@@ -38,6 +38,7 @@ export class BaseDock {
     this.panel = document.createElement('div');
     Object.assign(this.panel.style, {
       position: 'absolute', top: `${DOCK_TOP}px`, right: '10px', width: `${DOCK_W}px`, pointerEvents: 'auto', boxSizing: 'border-box',
+      maxHeight: `${lh - DOCK_TOP - 8}px`, overflowY: 'auto', scrollbarWidth: 'thin',   // 2026-12-19：仲間・空いた場所が多いと、下が画面からはみ出していた
       padding: '8px 9px 9px', borderRadius: '14px', background: 'linear-gradient(180deg, rgba(40,12,42,0.86), rgba(22,8,26,0.86))',
       border: '1px solid rgba(255,140,200,0.42)', boxShadow: '0 6px 20px rgba(0,0,0,.5), inset 0 0 18px rgba(255,79,163,0.08)', color: '#ffe9f4'
     });
@@ -63,7 +64,7 @@ export class BaseDock {
     if (this.root.style.display !== want) this.root.style.display = want;
     if (!visible) { this.closePop(); return; }
     const st = this.state();
-    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.train, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open])]);
+    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.train, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open]), st.retry?.id ?? null, st.level]);
     if (sig === this.sig) return;
     this.sig = sig;
     this.build(st);
@@ -105,6 +106,13 @@ export class BaseDock {
     const go = this.btn('⚔ 夢の門へ（出撃）', (b) => this.openStagePop(b, st.stages), { primary: true, title: 'ステージを選んで、冒険に出る（歩いて夢の門を調べても同じ）' });
     go.style.width = '100%';
     P.append(go);
+    // もう一度（2026-12-19）：さっきのステージへ、すぐ入り直す（ステージを選ぶ小窓を開かない）
+    if (st.retry) {
+      const again = this.btn(`↻ もう一度：${st.retry.name}`, () => this.act('door', st.retry.id), { title: `さっきの夢（ステージ${st.retry.no}「${st.retry.name}」）へ、もう一度（歩いて「もう一度の門」を調べても同じ）` });
+      Object.assign(again.style, { width: '100%', marginTop: '4px', textAlign: 'center', border: `1px solid ${PINK}`, font: `700 12.5px ${this.B.ui.fontFamily}` });
+      again.dataset.act = 'retry';
+      P.append(again);
+    }
 
     let g = sec('支度');
     g.append(
@@ -118,7 +126,9 @@ export class BaseDock {
     g.append(
       this.btn('✦ 勇者ウェブ', () => this.act('upgradeAltar'), { badge: todo.web > 0 ? String(todo.web) : null, title: todo.web > 0 ? `雪辱ポイントで開けるノードが ${todo.web} つ` : '雪辱ポイントで、勇者のスキルウェブを開く' }),
       this.btn('✧ 織り直し', () => this.act('webAltar'), { title: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る' }),
-      this.btn(todo.trainBy === 'monk' ? '✊ 稽古' : '✊ 鍛錬の柱', () => this.act('train'), { badge: todo.train > 0 ? '♥' : null, title: todo.trainBy === 'monk' ? '武闘家ちゃんに稽古をつけてもらう（1 周に 1 回）' : '鍛錬の柱：1 周に 1 回、ひとつ鍛える' })
+      this.btn(todo.trainBy === 'monk' ? '✊ 稽古' : '✊ 鍛錬の柱', () => this.act('train'), { badge: todo.train > 0 ? '♥' : null, title: todo.trainBy === 'monk' ? '武闘家ちゃんに稽古をつけてもらう（1 周に 1 回）' : '鍛錬の柱：1 周に 1 回、ひとつ鍛える' }),
+      // レベルもどし薬（2026-12-19）：いつも、勇者ウェブのとなり（前は、僧侶ちゃんがいなくなったときだけ）
+      this.btn('▲ Lv もどし', () => this.act('levelPotion'), { badge: st.level ? '♥' : null, title: st.level ? `吸われたレベルを戻す（Lv${st.level.before.toLocaleString()} → Lv${st.level.after.toLocaleString()}。無料）` : '吸われたレベルを戻す（いまは、吸われていない）' })
     );
 
     if (st.buddies.length || st.extras.length) {
@@ -127,7 +137,7 @@ export class BaseDock {
         const el = this.btn(`♡ ${b.name}`, () => this.act('buddy', b.id), { badge: b.notice ? '♥' : null, title: b.notice ? `${b.name}：${b.notice}` : `${b.name}と話す`, color: b.color, disabled: st.room !== 'camp' });
         g.append(el);
       }
-      for (const x of st.extras) g.append(this.btn(x.kind === 'levelPotion' ? '▲ レベルもどし' : `◇ ${x.name}`, () => this.act(x.kind, x.id), { title: x.kind === 'levelPotion' ? '吸われた開始レベルを戻す' : `${x.name}を調べる`, disabled: st.room !== 'camp' }));
+      for (const x of st.extras) g.append(this.btn(`◇ ${x.name}`, () => this.act(x.kind, x.id), { title: `${x.name}を調べる`, disabled: st.room !== 'camp' }));
     }
 
     g = sec('記録');
