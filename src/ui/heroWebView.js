@@ -3,6 +3,7 @@
 //   中央の「勇者の力の解放」から、糸をたどって開いていく。開けるノードは金色の輪。押すと、雪辱ポイントを払って開く
 //   カーソルを合わせると、名前・効果・値段。ドラッグで動かし、ホイールで拡大縮小
 import { el } from './uiKit.js';
+import { registerWorldCover } from './worldCover.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
 import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode, heroLapNow, heroLapsDone, heroNodeLap, heroLapDesc, heroLapReward, autoBuyHeroWeb } from '../battle/heroWeb.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
@@ -34,6 +35,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   root.append(wrap);
   root.append(el('div', '中央の紋章「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。宝石の色は効き目の種類（上の色分け）。五角形は必殺のノード。六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。外周の先は深層：八角形の要石と、隣のゾーンへ渡る深層の橋（ひし形）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
   document.body.append(root);
+  registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
   const cam = { x: 0, y: 0, z: 1 };
   let hover = null;

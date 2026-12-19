@@ -56,8 +56,54 @@ const S = {
   dyn: { x: 1, y: AH - DYN + 1, h: 0 },
   white: null,
   active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0,
-  m0: null, alpha0: 1, op0: 'source-over'   // 描きはじめたときの 2D の変形・濃さ・重ね方（あとから貼るときに、これに戻して貼る）
+  m0: null, alpha0: 1, op0: 'source-over', smooth0: true,   // 描きはじめたときの 2D の変形・濃さ・重ね方・なめらかさ（あとから貼るときに、これに戻して貼る）
+  occ: new Uint32Array(24), gx: 0, gy: 0,   // ためた面が、画面のどのあたりにあるか（GW × GH のマス。1 行が 32 ビット。glInBox）
+  box: null                                 // いま 2D で描いている物の四角（glInBox のあいだ）
 };
+const GW = 32, GH = 24;
+
+/** ためた面の四角に、印をつける（画面の外は切る。数でない点は、描かれないので数えない） */
+function markQuad(p0, p1, p2, p3) {
+  let x0 = p0.x, x1 = x0, y0 = p0.y, y1 = y0, v;
+  v = p1.x; if (v < x0) x0 = v; else if (v > x1) x1 = v;
+  v = p2.x; if (v < x0) x0 = v; else if (v > x1) x1 = v;
+  v = p3.x; if (v < x0) x0 = v; else if (v > x1) x1 = v;
+  v = p1.y; if (v < y0) y0 = v; else if (v > y1) y1 = v;
+  v = p2.y; if (v < y0) y0 = v; else if (v > y1) y1 = v;
+  v = p3.y; if (v < y0) y0 = v; else if (v > y1) y1 = v;
+  let c0 = Math.floor(x0 * S.gx), c1 = Math.floor(x1 * S.gx), r0 = Math.floor(y0 * S.gy), r1 = Math.floor(y1 * S.gy);
+  if (!(c1 >= 0 && c0 < GW && r1 >= 0 && r0 < GH)) return;
+  if (c0 < 0) c0 = 0;
+  if (c1 > GW - 1) c1 = GW - 1;
+  if (r0 < 0) r0 = 0;
+  if (r1 > GH - 1) r1 = GH - 1;
+  const m = c1 - c0 >= 31 ? -1 : ((1 << (c1 - c0 + 1)) - 1) << c0;
+  const o = S.occ;
+  for (let r = r0; r <= r1; r++) o[r] |= m;
+}
+
+/** その四角（[x0, y0, x1, y1]。描きはじめの画面の座標）に、ためた面がかかっているか。数でない・裏返しの四角は、かかっている扱い（貼る） */
+function boxHit(b) {
+  let c0 = Math.floor(b[0] * S.gx), r0 = Math.floor(b[1] * S.gy), c1 = Math.floor(b[2] * S.gx), r1 = Math.floor(b[3] * S.gy);
+  if (!(c0 <= c1 && r0 <= r1)) return true;
+  if (c1 < 0 || c0 >= GW || r1 < 0 || r0 >= GH) return false;
+  if (c0 < 0) c0 = 0;
+  if (c1 > GW - 1) c1 = GW - 1;
+  if (r0 < 0) r0 = 0;
+  if (r1 > GH - 1) r1 = GH - 1;
+  const m = c1 - c0 >= 31 ? -1 : ((1 << (c1 - c0 + 1)) - 1) << c0;
+  const o = S.occ;
+  for (let r = r0; r <= r1; r++) if (o[r] & m) return true;
+  return false;
+}
+
+/** 2D で描く前に、貼るか：ためた面があって、いま描いている物の四角（あれば）に、かかっている */
+function mustFlush() {
+  if (S.box === null || glSceneDebug.noBox) return true;
+  if (boxHit(S.box)) return true;
+  glSceneDebug.boxSkips += 1;
+  return false;
+}
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
@@ -225,7 +271,9 @@ export function glSceneBegin(g, lw, lh) {
   gl.scissor(0, 0, W, H);
   gl.useProgram(S.prog);
   gl.uniform2f(S.loc.uView, lw, lh);
-  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 }, m0: m, alpha0: g.globalAlpha, op0: g.globalCompositeOperation });
+  Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 }, m0: m, alpha0: g.globalAlpha, op0: g.globalCompositeOperation, smooth0: g.imageSmoothingEnabled, gx: GW / lw, gy: GH / lh, box: null });
+  S.occ.fill(0);
+  chk.inv = null;
   return true;
 }
 
@@ -248,6 +296,7 @@ export function glQuad(img, p0, p1, p2, p3, u0, v0, u1, v1, cols, mode = 'normal
   pushVert(p0, u0, v0, r, c0); pushVert(p1, u1, v0, r, c1); pushVert(p2, u1, v1, r, c2);
   pushVert(p0, u0, v0, r, c0); pushVert(p2, u1, v1, r, c2); pushVert(p3, u0, v1, r, c3);
   S.batches[S.batches.length - 1].count += 6;
+  markQuad(p0, p1, p2, p3);
   return true;
 }
 
@@ -274,6 +323,8 @@ function flush(g) {
   S.batches = [];
   S.flushes += 1;
   S.serial += 1;
+  S.occ.fill(0);
+  glSceneDebug.flushCount += 1;
   g.drawImage(S.cv, 0, S.cv.height - S.H, S.W, S.H, 0, 0, S.lw, S.lh);
 }
 
@@ -303,6 +354,11 @@ const DRAWS = new Set(['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 
 export const glSceneDebug = {
   stale: 0,      // 確かめ用：絵を送り直す前に、残っていた面を貼った回数
   eager: false,   // 確かめ用：true で、前のように、触れただけで貼る
+  noBox: false,   // 確かめ用：true で、描く物の四角（glInBox・glRaw2D の box）を見ずに、いつも貼る
+  boxSkips: 0,    // 確かめ用：四角にかかっていなかったので、貼らずに済ませた回数
+  flushCount: 0,  // 確かめ用：貼った回数（はじめからの合計）
+  checkBox: false,   // 確かめ用：true で、四角（glInBox）の中で描いた物が、ほんとうに四角に収まっているかを調べる（遅い。tools/smoke-browser.mjs が使う）
+  boxOut: new Map(),   // 確かめ用：四角の外へ描いた所（呼び出し元 → { n, px：いちばん外へ出た量 }）
   pending: (g) => (S.active && S.n && (!g || g === S.g) ? S.n : 0)   // 確かめ用：ためたままの点の数（包んでいない g で描くと、順番が入れかわる）
 };
 
@@ -312,8 +368,64 @@ function flushClean(g) {
   g.globalAlpha = S.alpha0;
   g.globalCompositeOperation = S.op0;
   g.shadowColor = 'rgba(0, 0, 0, 0)';
+  // 2026-12-19：色のフィルター（見えていない置き物を暗くする g.filter = 'brightness(0.55)' など）と、なめらかさも、描きはじめのものに。
+  //   戻さないと、暗い置き物を描く直前に貼った壁まで、暗くなった（屋敷で、見えていない置き物のまわりの壁が、暗くちらついた）
+  if (g.filter !== 'none') g.filter = 'none';
+  if (g.imageSmoothingEnabled !== S.smooth0) g.imageSmoothingEnabled = S.smooth0;
   flush(g);
   g.restore();
+}
+
+// ---- 確かめ用：四角（glInBox）の中で描いた物の外形を追う（glSceneDebug.checkBox。遅いので、ふだんは動かさない） ----
+//   道（moveTo・lineTo・arc …）の点と、四角・絵・字を、そのときの変形で画面へ写し、描きはじめの座標に直して、四角とくらべる。
+//   四角より 2 px より外へ出ていたら、呼び出し元ごとに、boxOut に書く。影のにじみ（shadowBlur）と Path2D は追わない
+const PATHS = new Set(['beginPath', 'moveTo', 'lineTo', 'rect', 'roundRect', 'arc', 'ellipse', 'quadraticCurveTo', 'bezierCurveTo', 'arcTo']);
+const chk = { inv: null, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+function chkPoint(t, x, y) {
+  const m = t.getTransform();
+  const dx = m.a * x + m.c * y + m.e, dy = m.b * x + m.d * y + m.f;
+  const i = chk.inv ?? (chk.inv = S.m0.inverse());
+  const lx = i.a * dx + i.c * dy + i.e, ly = i.b * dx + i.d * dy + i.f;
+  if (lx < chk.x0) chk.x0 = lx;
+  if (lx > chk.x1) chk.x1 = lx;
+  if (ly < chk.y0) chk.y0 = ly;
+  if (ly > chk.y1) chk.y1 = ly;
+}
+function chkReset() { chk.x0 = Infinity; chk.y0 = Infinity; chk.x1 = -Infinity; chk.y1 = -Infinity; }
+function chkRect(t, x, y, w, h) { chkPoint(t, x, y); chkPoint(t, x + w, y); chkPoint(t, x, y + h); chkPoint(t, x + w, y + h); }
+function chkJudge(pad = 0) {
+  const b = S.box;
+  if (!b || chk.x0 > chk.x1) return;
+  // 画面の外は、どうせ見えない
+  const x0 = Math.max(0, chk.x0 - pad), y0 = Math.max(0, chk.y0 - pad), x1 = Math.min(S.lw, chk.x1 + pad), y1 = Math.min(S.lh, chk.y1 + pad);
+  if (x0 >= x1 || y0 >= y1) return;
+  const out = Math.max(b[0] - x0, b[1] - y0, x1 - b[2], y1 - b[3]);
+  if (!(out > 2)) return;
+  const where = (new Error().stack ?? '').split('\n').slice(1).map((l) => (l.match(/at (\S+) .*?([\w.]+\.js)[^:]*:(\d+)/) ?? []).slice(1)).filter((x) => x.length && !/glScene\.js/.test(x[1])).slice(0, 3).map((x) => `${x[0]} ${x[1]}:${x[2]}`).join(' < ');
+  const r = glSceneDebug.boxOut.get(where) ?? { n: 0, px: 0 };
+  r.n += 1;
+  r.px = Math.max(r.px, Math.round(out));
+  glSceneDebug.boxOut.set(where, r);
+}
+function chkCall(t, k, a) {
+  if (k === 'beginPath') chkReset();
+  else if (k === 'moveTo' || k === 'lineTo') chkPoint(t, a[0], a[1]);
+  else if (k === 'rect' || k === 'roundRect') chkRect(t, a[0], a[1], a[2], a[3]);
+  else if (k === 'arc') chkRect(t, a[0] - a[2], a[1] - a[2], a[2] * 2, a[2] * 2);
+  else if (k === 'ellipse') { const r = Math.max(a[2], a[3]); chkRect(t, a[0] - (a[4] ? r : a[2]), a[1] - (a[4] ? r : a[3]), (a[4] ? r : a[2]) * 2, (a[4] ? r : a[3]) * 2); }
+  else if (k === 'quadraticCurveTo') { chkPoint(t, a[0], a[1]); chkPoint(t, a[2], a[3]); }
+  else if (k === 'bezierCurveTo') { chkPoint(t, a[0], a[1]); chkPoint(t, a[2], a[3]); chkPoint(t, a[4], a[5]); }
+  else if (k === 'arcTo') { chkPoint(t, a[0], a[1]); chkPoint(t, a[2], a[3]); }
+  else if (k === 'fill' || k === 'stroke') { if (!a.length || typeof a[0] === 'string') chkJudge(k === 'stroke' ? t.lineWidth * Math.hypot(t.getTransform().a, t.getTransform().b) / Math.hypot(S.m0.a, S.m0.b) / 2 : 0); }
+  else {
+    const keep = { ...chk };
+    chkReset();
+    if (k === 'fillRect' || k === 'strokeRect') chkRect(t, a[0], a[1], a[2], a[3]);
+    else if (k === 'drawImage') { if (a.length >= 9) chkRect(t, a[5], a[6], a[7], a[8]); else chkRect(t, a[1], a[2], a[3] ?? a[0].width, a[4] ?? a[0].height); }
+    else if (k === 'fillText' || k === 'strokeText') chkPoint(t, a[1], a[2]);
+    chkJudge();
+    Object.assign(chk, keep);
+  }
 }
 
 const lazyOf = new WeakMap();
@@ -324,11 +436,29 @@ const rawOf = new WeakMap();   // 包み → もとの画面
  *   線や塗りを何十回も重ねる絵（こぼれた雫・拠点の置き物）は、包み越しだと、1 回ごとに包みの手間がかかる（拠点で 1 コマ 0.8ms ほど）。
  *   そういう絵を描きはじめる所で呼び、返ってきた画面へ、じかに描く。描く順番は、包み越しと同じ。
  *   ただし、返ってきた画面で描いているあいだに、GPU へためる絵（glQuad）を混ぜないこと（混ぜると、その面が、あとから上に貼られる）
+ *   box（[x0, y0, x1, y1]）：これから描く物が収まる四角。ためた面が、そこにかかっていなければ、貼らない（glInBox と同じ決まり）
  */
-export function glRaw2D(g) {
+export function glRaw2D(g, box = null) {
   const t = rawOf.get(g) ?? g;
-  if (S.active && S.n && t === S.g) flushClean(t);
+  if (S.active && S.n && t === S.g) {
+    const prev = S.box;
+    S.box = box;
+    if (glSceneDebug.eager || mustFlush()) flushClean(t);
+    S.box = prev;
+  }
   return t;
+}
+
+/**
+ * これから fn の中で 2D に描く物は、box（[x0, y0, x1, y1]。描きはじめの画面の座標。persp.ground の返す座標）の中に収まる、と知らせる（2026-12-19）。
+ *   ためた面が、その四角にかかっていなければ、貼らずに描く（重ならないので、あとから貼っても同じ絵になる）。
+ *   四角は、影・光のにじみもふくめて、大きめに。四角の外へ描くと、そこにあった面が、あとから上に貼られる。
+ *   fn の中で GPU へためた面（glQuad）は、ふつうに数える（そのあと描く 2D が重なれば、貼る）
+ */
+export function glInBox(box, fn) {
+  const prev = S.box;
+  S.box = box;
+  try { return fn(); } finally { S.box = prev; }
 }
 
 export function glLazy2D(g) {
@@ -339,10 +469,11 @@ export function glLazy2D(g) {
     get(t, k) {
       if (S.active && S.n) {
         if (glSceneDebug.eager) flush(t);
-        else if (DRAWS.has(k)) flushClean(t);
+        else if (DRAWS.has(k) && mustFlush()) flushClean(t);
       }
       const v = t[k];
       if (typeof v !== 'function') return v;
+      if (glSceneDebug.checkBox && S.active && S.box !== null && (DRAWS.has(k) || PATHS.has(k))) return (...a) => { chkCall(t, k, a); return v.apply(t, a); };
       let b = bound.get(k);
       if (!b) { b = v.bind(t); bound.set(k, b); }
       return b;

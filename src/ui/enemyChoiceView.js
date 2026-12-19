@@ -15,6 +15,8 @@
 //   ・時間とともに台詞が深まり（その子の台詞 → 気持ちの代弁 → とどめ）、画面の下に主人公の胸の内が浮かぶ
 //   ・「わざと当たる」のボタンは外した。見とれる技は、答えられないまま時間が切れると、その場で当たる
 // 光は点滅させず、ゆっくり強まって弱まる（明滅の刺激を避ける）。
+import { registerWorldCover } from './worldCover.js';
+
 const el = (tag, text = '') => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -292,6 +294,7 @@ export class EnemyChoiceView {
     foreground.append(speech, inner, buttons);
     root.append(portrait, shade, fx, foreground);
     document.body.append(root);
+    registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
     const entry = {
       root, portrait, fx, line, timer, timerFill, timerHeart, buttons, speech, name, image: null, choice,

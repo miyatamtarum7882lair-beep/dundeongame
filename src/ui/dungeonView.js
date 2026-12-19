@@ -18,7 +18,7 @@ import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { viewZoom } from './viewZoom.js';
 import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
-import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInvalidate, glSceneActive, glSnap, glQuad, glSceneDebug } from './glScene.js';
+import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInBox, glInvalidate, glSceneActive, glSnap, glQuad, glSceneDebug } from './glScene.js';
 import { drawCryptPropPersp, drawCryptPools, drawCryptFloorDecor } from './crypt3d.js';
 import { MANSION_SPAN, reflectMirrorUnits, realismOf, waterLights, underLampLights, underLampSpots, reliefFaceArt, drawPuddleFloor, drawPuddleCap, drawPuddleReflections, drawShaftPools, drawShaftRow, shaftRowHas, shaftLights, mirrorAt, drawMirrorPersp, waterCapArt, WATER_DROP } from './dungeonRealism.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt , drawFirefliesPersp } from './meadow3d.js';
@@ -1711,12 +1711,9 @@ export class DungeonView {
     // 2026-12-04：ダンジョン・大娼館の壁は GPU にためて描く（ui/glScene.js）。2D で何か描く行の前でだけ、ためた壁を画面へ貼る（glFlush）
     const glWalls = persp.useGL && !persp.glWallsOff && glSceneBegin(g, lw, lh);   // glWallsOff：確かめ用（壁だけ 2D で。2026-12-08）
     const gm = glWalls ? glLazy2D(g) : g;   // 2D で描くときに、ためた面を自動で先に貼る（段・置き物・キャラ）   // 屋敷：2D の置き物・キャラを描くときに、ためた壁を自動で先に貼る
-    const rows2d = new Set(rows.keys());
-    if (glWalls) {
-      for (const s of exp.spills ?? []) rows2d.add(s.y);
-      for (const a of exp.ambushes ?? []) { rows2d.add(a.a?.y); rows2d.add(a.b?.y); }
-      for (const hl of chandeliersOf(map, Boolean(this._crypt))) rows2d.add(hl.cy);
-    }
+    // 2026-12-19：ダンジョン・大娼館も、キャラ・雫・シャンデリア・地下の橋は、包んだ画面（gm）へ描く。
+    //   前は、それらのある行ごとに、重なっていなくても貼っていた（1 コマ 4〜5 回）。いまは、ためた壁が重なるときだけ（キャラは unitBox）。
+    //   確かめ用の eager（前の描き方）では、包みが、触れただけで貼る
     const glFlush = () => { if (glWalls) glSceneFlush(g); };
     const lmOn = Boolean(map.landmarks?.length || map.scenery?.length || map.camp);
     const lmRow = (gg, y) => {
@@ -1778,10 +1775,14 @@ export class DungeonView {
           }
           if (wallAlpha(i) <= 0.01) continue;   // 地下室にいる：上の階の壁は描かない
           if (cellarK >= 0.5 && map.tiles[i] === TILE.WALL && !map.deco[i] && cellarRim(i)) { drawWallPersp(gm, map, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 184, torch: false }); continue; }   // 2026-12-18：地下にいる：地下のまわりの壁は、石の壁（部屋の壁紙ではなく）
-          if (map.deco[i] === DECO.TABLE && diningRoomAt(exp, x, y)) { drawDiningTablePersp(gm, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] }); continue; }   // 大食堂の長いテーブル（2026-12-03）
-          if (map.deco[i] === DECO.TABLE && kitchenRoomAt(exp, x, y)) { drawCounterPersp(gm, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] }); continue; }   // 厨房の調理台（2026-12-03）
-          if (map.deco[i] === DECO.TABLE) { this.teaTablePersp(gm, map, x, y, cam, time, wallAlpha(i), !map.visible[i]); continue; }
-          drawMansionPersp(this, gm, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: levelAt(map, x, y) > 0 ? levelH(map, PC) : 0 });
+          // 2026-12-19：部屋の置き物（2D の椅子・寝台・衣装だんす・手すり・卓）は、そのマスのまわり（MANSION_BOX）に収まる。
+          //   ためた壁が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox。前は、置き物のある行ごとに貼っていた）
+          const baseM = levelAt(map, x, y) > 0 ? levelH(map, PC) : 0;
+          const boxM = cellBox(persp, x, y, T, camX, camYt, { ...MANSION_BOX, h0: -T * 0.25, h1: baseM + (PC.mansionWallH ?? 184) + T });
+          if (map.deco[i] === DECO.TABLE && diningRoomAt(exp, x, y)) { glInBox(boxM, () => drawDiningTablePersp(gm, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] })); continue; }   // 大食堂の長いテーブル（2026-12-03）
+          if (map.deco[i] === DECO.TABLE && kitchenRoomAt(exp, x, y)) { glInBox(boxM, () => drawCounterPersp(gm, map, x, y, T, persp, cam, time, { alpha: wallAlpha(i), dim: !map.visible[i] })); continue; }   // 厨房の調理台（2026-12-03）
+          if (map.deco[i] === DECO.TABLE) { glInBox(boxM, () => this.teaTablePersp(gm, map, x, y, cam, time, wallAlpha(i), !map.visible[i])); continue; }
+          glInBox(boxM, () => drawMansionPersp(this, gm, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: baseM }));
           if (RL?.mirror && map.tiles[i] === TILE.WALL && !map.deco[i]) mirrorOn(x, y, i, !map.visible[i]);   // 屋敷の鏡（2026-12-18）
         }
         lmRow(gm, y);
@@ -1840,11 +1841,10 @@ export class DungeonView {
       }
       if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); }   // 天井の割れ目からの光の柱（2026-12-17）
       lmRow(gm, y);
-      if (rows2d.has(y)) glFlush();
-      this.unitsPersp(g, exp, rows.get(y), camX, camY, time, y);
+      this.unitsPersp(gm, exp, rows.get(y), camX, camY, time, y);
       if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, brothel ? 'brothel' : 'dungeon'), () => this._farFade?.(y) ?? 1);   // 橋の手前の手すり（2026-12-10）
-      if (map.under?.bridges?.length) this.underBridgesRow(g, map, y, xa, xb, cam, 'front');   // 地下水路の石橋の手前の手すり（2026-12-18）
-      this.chandelierPersp(g, map, y, camX, camYt, time, WH);   // 天井の高い広間のシャンデリア（2026-12-02）
+      if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front');   // 地下水路の石橋の手前の手すり（2026-12-18）
+      this.chandelierPersp(gm, map, y, camX, camYt, time, WH);   // 天井の高い広間のシャンデリア（2026-12-02）
     }
     for (let y = yb + 2; y <= vyb; y++) voidRow(gm, y);   // マップより手前の行
     if (glWalls) this.glFlushes = glSceneEnd(g);
@@ -2116,8 +2116,13 @@ export class DungeonView {
         this.levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf);
         g.restore();
       };
-      if (cut) this.heroWindowDraw(g, cell2D);
-      else cell2D(1);
+      // 2026-12-19：段・穴の 1 マスは、そのマスのまわり 1 マス・上下 1 段ぶんに収まる。ためた壁が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox）
+      const lv = levelAt(map, x, y);
+      const box = cellBox(persp, x, y, T, camX, camY, { h0: (Math.min(0, lv, top0) - 1) * RH, h1: (Math.max(0, lv, top0) + 1) * RH });
+      glInBox(box, () => {
+        if (cut) this.heroWindowDraw(g, cell2D);
+        else cell2D(1);
+      });
     }
   }
 
@@ -2797,14 +2802,15 @@ export class DungeonView {
     const list = exp.spills ?? [];
     if (!list.length) return;
     const T = this.B.tile.size;
-    let g = null;
     for (const [i, s] of list.entries()) {
       if (s.y !== row || !exp.map.explored?.[s.y * exp.map.w + s.x]) continue;
-      g ??= glRaw2D(gg);   // 2026-12-19：雫は、線と塗りを何十回も重ねる。包み（glLazy2D）を外して、じかに描く（ためた面は、ここで貼られる）
       const ax = s.x * T + T / 2;
       const ay = s.y * T + T * 0.7;
       const lift = liftAt(exp.map, s.x, s.y, this.B.render.persp);   // 高い床・段・低い床の上のこぼれ
       const q = persp.ground(ax - camX, ay - camY, lift);
+      // 2026-12-19：雫は、線と塗りを何十回も重ねる。包み（glLazy2D）を外して、じかに描く。
+      //   ためた壁が、雫の四角（spillBox）にかかっているときだけ、先に貼る（前は、雫のある行ごとに貼っていた。大娼館の乱戦で 1 コマ 6 回）
+      const g = glRaw2D(gg, spillBox(q, T, lift !== 0));
       if (lift !== 0) {   // 2026-12-17：高さのある床の水たまり：その床の高さに、寝かせて描く（床の絵の層は高さ 0 なので、そこには描かない）
         const q1 = persp.ground(ax - camX, ay - 1 - camY, lift);
         const ky = Math.max(0.05, (q.y - q1.y) / Math.max(0.001, q.s));
@@ -2812,8 +2818,7 @@ export class DungeonView {
         g.translate(q.x, q.y);
         g.scale(q.s, q.s * ky);
         g.translate(-ax, -ay);
-        drawGoo(g, s, T, time, i, 'ground');
-        if (s.slime) drawSlimeSpill(g, s, T, time, i, 'ground');
+        drawSpillGround(g, s, T, time, i);
         g.restore();
       }
       g.save();
@@ -2927,7 +2932,7 @@ export class DungeonView {
       v.x = q.x;
       v.y = q.y;
       if (u0 === exp.hero) this._heroBox = { x: q.x, y: q.y, s: q.s, row: Math.round(ry), lift };   // 2026-12-18：主人公の姿の窓（手前の行の段・壁が隠さないように。heroWindowDraw）
-      if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) drawLevelMark(g, q, lvDiff, time, this.B.tile.size);
+      if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) glInBox(unitBox(d.unit, q, this.B), () => drawLevelMark(g, q, lvDiff, time, this.B.tile.size));
       // 2026-12-04：ワープ（光に溶けて消える → 光から現れる）・滑る床（体が後ろへ傾く）の見た目
       const wf = d.unit.warpFx;
       const nowS = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
@@ -3000,7 +3005,8 @@ export class DungeonView {
           this.drawUnitBody(g, d, v, exp, time);
           g.restore();
         }
-      } else {
+      } else glInBox(unitBox(d.unit, q, this.B), () => {
+        // 2026-12-19：ふつうに立っている・歩いている姿は、決まった四角（unitBox）に収まる。GPU にためた壁・木が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox）
         g.save();
         if (nearFade < 1) g.globalAlpha *= nearFade;
         g.translate(q.x, q.y); g.scale(q.s, q.s);
@@ -3027,7 +3033,7 @@ export class DungeonView {
             g.restore();
           }
         }
-      }
+      });
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
       if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）
@@ -4721,6 +4727,57 @@ function drawNpcSos(g, exp, camX, camY, lw, lh, T, time, proj = null) {
 }
 
 /** 完全体（冒険者を吸収しきった子。2026-12-02）：足もとに金と桃色の二重の冠の輪・体のまわりに立ちのぼる光 */
+/**
+ * マス（x, y）のまわりの箱を、画面に写した外形（[x0, y0, x1, y1]。ui/glScene.js の glInBox に渡す）。2026-12-19
+ *   左右 mx・奥 back・手前 front（マス）だけ広げ、高さ h0〜h1（px。床が 0。穴・地下は負）。cx, cy：カメラ（マスの絵のカメラ）
+ */
+const MANSION_BOX = { mx: 1.25, back: 1.25, front: 1.25 };   // 屋敷の置き物：となりのマスへ少しはみ出す影・脚・布まで
+function cellBox(P, x, y, T, cx, cy, { mx = 1, back = 1, front = 1, h0 = 0, h1 = 0 } = {}) {
+  const xa = (x - mx) * T - cx, xb = (x + 1 + mx) * T - cx, ya = (y - back) * T - cy, yb = (y + 1 + front) * T - cy;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const p = P.ground(i & 1 ? xb : xa, i & 2 ? yb : ya, i & 4 ? h1 : h0);
+    if (p.x < bx0) bx0 = p.x;
+    if (p.x > bx1) bx1 = p.x;
+    if (p.y < by0) by0 = p.y;
+    if (p.y > by1) by1 = p.y;
+  }
+  return [bx0, by0, bx1, by1];
+}
+
+/**
+ * ふつうに描くキャラ（drawUnitBody：影・絵・オーラ・胸元の光・分身のぶれ）が収まる四角（画面の座標。ui/glScene.js の glInBox）。2026-12-19
+ *   絵は、いちばん大きい子で 幅 115・高さ 128（× 身長の倍率）。拘束で相手へ寄る（0.45 マス）・滑る床で傾く・オーラは高さの 1.35 倍まで。
+ *   足もとから、左右 2.5 マス・上 3.6 マス・下 1.2 マス（その子の遠近の大きさで）。
+ *   これより外まで描く光を足したら、ここも広げること（いまは、ももちゃんの甘い匂いのもや：半径 aura.r + 0.5 マス）
+ */
+/**
+ * こぼれた雫・ドレインスライム（drawGoo・drawSlimeSpill）が収まる四角（画面の座標）。2026-12-19
+ *   body：立つ本体だけ（平らな床。水たまり・しぶきは、床の絵の層に描く）。雫の半径は 0.6 マスまで・ふちのうねりと糸で 0.8 マス・
+ *     落ちた直後は上へ 2.3 マスまで伸びる・レアスキルの光の柱は 2.6 マス。
+ *   ground：高さのある床（段・台・窪地）の雫。水たまり・しぶき（2 マス先まで）・特大の光（1.4 マス）も、ここで描く。
+ *   足もとから、左右 rx・上 up・下 down マス（その雫の遠近の大きさで）。tools/smoke-spill-box.js が、描いた範囲と比べる。
+ *   雫の絵を大きくしたら、ここも広げること
+ */
+export const SPILL_BOX = { body: { rx: 1.25, up: 3.1, down: 0.8 }, ground: { rx: 2.1, up: 3.1, down: 1.3 } };
+export function spillBox(q, T, ground = false) {
+  const k = T * q.s;
+  const m = ground ? SPILL_BOX.ground : SPILL_BOX.body;
+  return [q.x - m.rx * k, q.y - m.up * k, q.x + m.rx * k, q.y + m.down * k];
+}
+/** 雫の、床の部分だけ（水たまり・しぶき・光）。高さのある床の雫と、確かめ（tools/smoke-spill-box.js）が使う */
+export function drawSpillGround(g, s, T, time, i) {
+  drawGoo(g, s, T, time, i, 'ground');
+  if (s.slime) drawSlimeSpill(g, s, T, time, i, 'ground');
+}
+
+function unitBox(unit, q, B) {
+  const T = B.tile.size * q.s;
+  let rx = 2.5, up = 3.6, down = 1.2;
+  if (unit.speciesId === 'peachGal') { const r = (B.girls?.peachGal?.aura?.r ?? 2) + 1; rx = Math.max(rx, r); up = Math.max(up, r); down = Math.max(down, r); }
+  return [q.x - rx * T, q.y - up * T, q.x + rx * T, q.y + down * T];
+}
+
 function drawPerfectAura(g, x, y, h, time, seed) {
   g.save();
   const beat = 0.5 + 0.5 * Math.sin(time * 3 + seed);

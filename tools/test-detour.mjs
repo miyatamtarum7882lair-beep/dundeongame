@@ -73,10 +73,11 @@ for (let i = 0; i < 10; i++) {
 }
 
 // 宝物の間：お金の山が増え、装備が必ず落ちている。敵も増える
+//   2026-12-19：10 回の合計だと、40 回に 1 回ほど 1.3 倍に届かなかった（53 → 68）。30 回に増やして、ぶれを小さく
 {
   let golds = 0;
   let base = 0;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 30; i++) {
     const a = enter();
     base += a.exp.pickups.filter((p) => p.kind === 'gold' && !p.shop).length;
     a.exp.pendingDetour = { floor: 1, options: ['treasure'] };

@@ -576,29 +576,5 @@ export const ACADEMY_GIRL_CFG = {
   liftGal: { body: { bust: true }, kit: { liftTurns: 6, perTurn: 2, bounceDrops: 1, stageEvery: 4, trapNodes: 1, leaveR: 1, bigBounces: 4 } }
 };
 
-// 絵が届くまで、似た子の絵を借りる（data/girlLooks.js）。届いたら、その子の行を消す（髪型は a・b：public/assets/sprites/<ID>.a.png）
-export const ACADEMY_ART = {
-  hipSwayDancer: 'fallenDancer',
-  brushSensei: 'seniorWitch',
-  cleavageWitch: 'witchSuccubus',
-  kissmarkCheer: 'nigiIdol',
-  toeGymnast: 'soleImp',
-  padlockMaid: 'jitoMaid',
-  heartHandsMaid: 'skirtMaid',
-  hipDropNurse: 'nurseImp',
-  lickClerk: 'lickOnee',
-  candyBunny: 'scentBunny',
-  stockingHonor: 'prefect',
-  flickRunner: 'squatBunny',
-  fanserviceIdol: 'bellGirl',
-  pressChemist: 'latexDoll',
-  pafuMaid: 'nekoMaid',
-  thighSensei: 'hoseOnee',
-  heartbeatLibrarian: 'dropoutMage',
-  stringSensei: 'milkMama',
-  bustPresident: 'secretarySucc',
-  kneadKickSwimmer: 'thighBunny',
-  bosomMiko: 'bustFox',
-  thighClampAdventurer: 'fallenPaladin',
-  liftGal: 'goldBikini'
-};
+// 絵が無い子に、似た子の絵を貸す（data/girlLooks.js）。2026-12-19：23 人とも絵が届いた（髪型 a・b：public/assets/sprites/<ID>.a.png）ので空
+export const ACADEMY_ART = {};

@@ -12,7 +12,7 @@
 //   2026-12-11 拠点の改修：置き物（map.camp.fixtures）・祠・持ち場・道しるべ・燭台・天蓋・ハートのアーチは ui/baseFixtures3d.js（テントと同じ立体）
 //     テントの入口の前に、敷き布
 import { drawFixture, drawExtraStructure } from './baseFixtures3d.js';
-import { glRaw2D } from './glScene.js';
+import { glRaw2D, glInBox } from './glScene.js';
 import { glowAt } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
 
 const TAU = Math.PI * 2;
@@ -438,6 +438,35 @@ function drawHaze(g, G, map, T, time) {
 }
 
 /**
+ * 2D で描く置き物が収まる四角（画面の座標。[x0, y0, x1, y1]）。2026-12-19：ui/glScene.js の glRaw2D・glInBox に渡す。
+ *   GPU にためた面（まわりの木）が、この四角にかかっていなければ、貼らずに描ける（拠点で 1 コマに 14 回貼っていた）。
+ *   足もとのマス（x0〜x1・y0〜y1）を、左右 mx・奥 back・手前 front（マス）だけ広げ、高さ up（マス）までの箱を、画面に写した外形。
+ *   広げる量（CAMP_BOX）は、光のにじみ・立ちのぼるハート・張り綱もふくめて、実際に描いた画素を測って決めた（tools/test-camp-box.mjs が、種類の表を見張る）
+ */
+export const CAMP_BOX = {
+  circle: { mx: 0.8, back: 0.5, front: 0.8, up: 1.7 },     // 魔法陣：地面の光（半径 1 マス）と、立ちのぼる粒
+  campfire: { mx: 4.8, back: 2.1, front: 2.9, up: 3 },     // 焚き火：地面の明かり（半径 4 マスあまり。浸食で広がる）・炎・ハートの火の粉
+  lamp: { mx: 1.3, back: 0.6, front: 0.7, up: 3.1 },       // 街灯：腕の先のランタンの光
+  tent: { mx: 1.1, back: 0.7, front: 1.1, up: 2.7 },       // テント：張り綱・入口の敷き布・旗
+  other: { mx: 0.9, back: 0.7, front: 0.9, up: 3.2 },      // そのほかの野営地の物（荷車・木箱・樽・丸太・立石・かかし・祠・道しるべ・持ち場・燭台・日よけ・ハートのアーチ）
+  door: { mx: 1.6, back: 0.8, front: 1.5, up: 3.6 },       // 夢の門：柱が、となりのマスまで張り出す
+  fixture: { mx: 1.1, back: 0.8, front: 1, up: 3.5 }       // 置き物（本棚・柱・掲示板・武器の棚・姿見・オルゴール など）
+};
+export function campItemBox(G, T, x0, y0, x1, y1, m = CAMP_BOX.other) {
+  const xs = [(x0 - m.mx) * T, (x1 + m.mx) * T];
+  const ys = [(y0 - m.back) * T, (y1 + m.front) * T];
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const p = G(xs[i & 1], ys[(i >> 1) & 1], i & 4 ? m.up * T : 0);
+    if (p.x < bx0) bx0 = p.x;
+    if (p.x > bx1) bx1 = p.x;
+    if (p.y < by0) by0 = p.y;
+    if (p.y > by1) by1 = p.y;
+  }
+  return [bx0, by0, bx1, by1];
+}
+
+/**
  * その行に描く、野営地の飾りと魔法陣。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面
  *   飾りは、足もとのいちばん手前の行で描く（その行のキャラより先）。主人公が後ろ（奥の 1〜3 行）にいると、うすく
  */
@@ -447,7 +476,7 @@ export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   G.camX = camX;
   G.camX0 = P.tx + camX;   // カメラのワールドの x（ui/camp3dKit.js の box）
-  for (const c of C.circles ?? []) if (row === c.y) drawWarpCircle(gg, G, c.x * T + T / 2, c.y * T + T / 2, T, time);
+  for (const c of C.circles ?? []) if (row === c.y) glInBox(campItemBox(G, T, c.x, c.y, c.x + 1, c.y + 1, CAMP_BOX.circle), () => drawWarpCircle(gg, G, c.x * T + T / 2, c.y * T + T / 2, T, time));
   const inv = C.invasion ?? 0;
   const lw = (P.SX ?? 640) * 2;
   if (inv >= 3 && C.fire && row === C.fire.y) drawGarlands(gg, G, C, T, time, inv);
@@ -458,7 +487,9 @@ export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
     if (row !== front || offscreen(s.x, s.w ?? 1)) continue;
     const hidden = heroPos && heroPos.x >= s.x - 1 && heroPos.x <= s.x + (s.w ?? 1) && heroPos.y < front - 0.3 && heroPos.y >= s.y - (s.kind === 'tent' || s.kind === 'wagon' || s.kind === 'shrine' || s.kind === 'canopy' ? 3 : 2);   // 主人公が奥にいる（となりの行は透かさない）
     const dim = !map.visible?.[s.y * map.w + s.x];
-    const g = glRaw2D(gg);   // 2026-12-19：置き物は、線と塗りを何十回も重ねる。包み（ui/glScene.js の glLazy2D）を外して、じかに描く（ためた面は、ここで貼られる）
+    // 2026-12-19：置き物は、線と塗りを何十回も重ねる。包み（ui/glScene.js の glLazy2D）を外して、じかに描く。
+    //   ためた面（まわりの木）は、この置き物の四角にかかっているときだけ、ここで貼られる
+    const g = glRaw2D(gg, campItemBox(G, T, s.x, s.y, s.x + (s.w ?? 1), s.y + (s.h ?? 1), CAMP_BOX[s.kind] ?? CAMP_BOX.other));
     g.save();
     if (hidden) g.globalAlpha = 0.38;
     switch (s.kind) {
@@ -480,7 +511,7 @@ export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
     if (f.y !== row || offscreen(f.x, 1)) continue;
     const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'trainPillar' || f.kind === 'board' || f.kind === 'weaponRack';
     const hidden = heroPos && Math.abs(heroPos.x - f.x) <= 1 && heroPos.y < f.y - 0.3 && heroPos.y >= f.y - (tall ? 2 : 1);
-    const g = glRaw2D(gg);
+    const g = glRaw2D(gg, campItemBox(G, T, f.x, f.y, f.x + 1, f.y + 1, CAMP_BOX[f.kind] ?? CAMP_BOX.fixture));
     g.save();
     if (hidden) g.globalAlpha = 0.4;
     drawFixture(g, G, f, T, time);

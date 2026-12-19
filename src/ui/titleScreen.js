@@ -5,6 +5,7 @@
 //   前：題字（桃色の光）・ひとこと・これまでの記録（雪辱ポイント・負けた回数・出会った子・開いたステージ）・ボタン
 //   Enter で、いちばん上のボタン（冒険を始める）
 import { el } from './uiKit.js';
+import { registerWorldCover } from './worldCover.js';
 import { installRichTheme } from './richTheme.js';
 import { loadSpriteSheet, getSpriteSheet, pickFrame, drawFrame, spriteScale } from './spriteSheet.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -98,6 +99,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
   };
   window.addEventListener('keydown', onKey);
   document.body.append(root);
+  registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
   // ---- 後ろの動く絵 ----
   const scene = createBackdrop(cv);

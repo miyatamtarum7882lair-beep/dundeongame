@@ -3,7 +3,9 @@
 //   包んだ画面で、save・restore・変形・色や濃さを決めるだけでは貼らない／描く命令（drawImage・fill・fillText…）の直前に 1 回だけ貼る／
 //   貼るときは、描きはじめたときの変形・濃さ・重ね方に戻して貼り、あとで元に戻す／包みを外す glRaw2D は、ためた面があれば先に貼る／
 //   確かめ用の eager は、前のように、触れただけで貼る／WebGL が無い所（node）では、そのまま通す／
-//   絵を同じ場所へ送り直す（glInvalidate）前に、その絵を使う面が残っていれば、先に貼る（残っている面の絵が、新しい絵に変わらないように）
+//   絵を同じ場所へ送り直す（glInvalidate）前に、その絵を使う面が残っていれば、先に貼る（残っている面の絵が、新しい絵に変わらないように）／
+//   描く物の四角（glInBox・glRaw2D の box）：ためた面が、その四角にかかっていなければ、貼らずに描く。かかっていれば貼る。
+//   貼ったら、ためた面の場所の覚えは空に／四角が無い・数でない・noBox・eager なら、いつも貼る／確かめ用の checkBox は、四角の外へ描いた所を書きとめる
 import assert from 'node:assert/strict';
 
 // ---- にせの WebGL2 と、にせの 2D ----
@@ -25,14 +27,14 @@ function fakeGL() {
 function fake2D(canvas = null) {
   const g = {
     canvas, log: [], stack: [],
-    m: { a: 1.5, b: 0, c: 0, d: 1.5, e: 0, f: 0 }, globalAlpha: 1, globalCompositeOperation: 'source-over', shadowColor: 'rgba(0, 0, 0, 0)', fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '10px sans-serif',
-    getTransform() { return { ...this.m }; },
-    setTransform(a, b, c, d, e, f) { this.m = typeof a === 'object' ? { ...a } : { a, b, c, d, e, f }; this.log.push(['setTransform']); },
-    save() { this.stack.push({ m: { ...this.m }, globalAlpha: this.globalAlpha, globalCompositeOperation: this.globalCompositeOperation, shadowColor: this.shadowColor }); this.log.push(['save']); },
+    m: { a: 1.5, b: 0, c: 0, d: 1.5, e: 0, f: 0 }, globalAlpha: 1, globalCompositeOperation: 'source-over', shadowColor: 'rgba(0, 0, 0, 0)', filter: 'none', imageSmoothingEnabled: false, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '10px sans-serif',
+    getTransform() { return { ...this.m, inverse() { return { a: 1 / this.a, b: 0, c: 0, d: 1 / this.d, e: -this.e / this.a, f: -this.f / this.d }; } }; },
+    setTransform(a, b, c, d, e, f) { this.m = typeof a === 'object' ? { a: a.a, b: a.b, c: a.c, d: a.d, e: a.e, f: a.f } : { a, b, c, d, e, f }; this.log.push(['setTransform']); },
+    save() { this.stack.push({ m: { ...this.m }, globalAlpha: this.globalAlpha, globalCompositeOperation: this.globalCompositeOperation, shadowColor: this.shadowColor, filter: this.filter, imageSmoothingEnabled: this.imageSmoothingEnabled }); this.log.push(['save']); },
     restore() { const s = this.stack.pop(); if (s) Object.assign(this, s); this.log.push(['restore']); },
     translate(x, y) { this.m.e += x; this.m.f += y; this.log.push(['translate']); },
     scale(x, y) { this.m.a *= x; this.m.d *= y; this.log.push(['scale']); },
-    drawImage(img, ...r) { this.log.push(['drawImage', img, { alpha: this.globalAlpha, op: this.globalCompositeOperation, m: { ...this.m }, shadow: this.shadowColor }, ...r]); },
+    drawImage(img, ...r) { this.log.push(['drawImage', img, { alpha: this.globalAlpha, op: this.globalCompositeOperation, m: { ...this.m }, shadow: this.shadowColor, filter: this.filter, smooth: this.imageSmoothingEnabled }, ...r]); },
     measureText: () => ({ width: 10 }),
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
@@ -55,7 +57,7 @@ globalThis.document = {
   }
 };
 
-const { glSceneBegin, glSceneEnd, glSceneFlush, glQuad, glLazy2D, glRaw2D, glSceneDebug, glSceneActive, glInvalidate } = await import('../src/ui/glScene.js');
+const { glSceneBegin, glSceneEnd, glSceneFlush, glQuad, glLazy2D, glRaw2D, glInBox, glSceneDebug, glSceneActive, glInvalidate } = await import('../src/ui/glScene.js');
 
 const screen = { width: 1920, height: 1080 };
 const g = fake2D(screen);
@@ -225,6 +227,143 @@ glSceneEnd(g);
   assert.equal(blits().at(-1)[2].alpha, 0.5, 'eager：そのときの濃さのまま貼る');
   g.globalAlpha = 1;
   glSceneDebug.eager = false;
+  glSceneEnd(g);
+}
+
+// 7b. 色のフィルター・なめらかさ（2026-12-19）：暗い置き物（g.filter = 'brightness(0.55)'）を描く直前に貼っても、壁は暗くならない
+{
+  g.stack.length = 0;
+  g.globalAlpha = 1;
+  g.m = { a: 1.5, b: 0, c: 0, d: 1.5, e: 0, f: 0 };
+  assert.equal(glSceneBegin(g, 1280, 720), true);
+  const p = glLazy2D(g);
+  quad();
+  p.save();
+  p.filter = 'brightness(0.55)';
+  p.imageSmoothingEnabled = true;
+  assert.equal(glSceneDebug.pending(g) > 0, true, 'フィルターを決めただけでは、貼らない');
+  p.drawImage({ width: 8, height: 8 }, 0, 0);
+  const blit = blits().at(-1);
+  assert.equal(blit[2].filter, 'none', '貼るときは、フィルターなし');
+  assert.equal(blit[2].smooth, false, '貼るときは、描きはじめのなめらかさ');
+  const own = g.log.filter((r) => r[0] === 'drawImage').at(-1);
+  assert.equal(own[2].filter, 'brightness(0.55)', '置き物そのものは、暗いまま描く');
+  assert.equal(own[2].smooth, true);
+  p.restore();
+  assert.equal(g.filter, 'none');
+  glSceneEnd(g);
+}
+
+// 8. 描く物の四角（2026-12-19）：ためた面が、四角にかかっていなければ、貼らない
+{
+  g.stack.length = 0;
+  g.globalAlpha = 1;
+  g.m = { a: 1.5, b: 0, c: 0, d: 1.5, e: 0, f: 0 };
+  assert.equal(glSceneBegin(g, 1280, 720), true);
+  const p = glLazy2D(g);
+  const at = (x0, y0, x1, y1) => glQuad(null, { x: x0, y: y0, z: 1 }, { x: x1, y: y0, z: 1 }, { x: x1, y: y1, z: 1 }, { x: x0, y: y1, z: 1 }, 0, 0, 1, 1, [1, 1, 1, 1]);
+  const n = () => blits().length;
+  let n0 = n();
+  glSceneDebug.boxSkips = 0;
+  // 左上に面。右下の四角で描く：貼らない
+  assert.equal(at(0, 0, 10, 10), true);
+  glInBox([500, 300, 600, 400], () => { p.fillRect(520, 320, 10, 10); p.beginPath(); p.arc(550, 350, 5, 0, 7); p.fill(); });
+  assert.equal(n(), n0, '四角にかかっていない：貼らない');
+  assert.ok(glSceneDebug.pending(g) > 0, '面は、ためたまま');
+  assert.equal(glSceneDebug.boxSkips, 2, '貼らずに済ませた回数（描く命令ごと）');
+  // 同じ面に、かかる四角：貼る
+  glInBox([5, 5, 50, 50], () => p.fillRect(20, 20, 10, 10));
+  assert.equal(n(), n0 + 1, '四角にかかっている：貼る');
+  assert.equal(glSceneDebug.pending(g), 0);
+  // 貼ったあとは、場所の覚えが空：右下の面は、左上の四角にかからない
+  n0 = n();
+  assert.equal(at(1200, 700, 1210, 710), true);
+  glInBox([0, 0, 50, 50], () => p.fillRect(20, 20, 10, 10));
+  assert.equal(n(), n0, '貼ったあとは、前の面の場所を覚えていない');
+  // となりのマス（1 マスは 40 × 30）：かからない／同じマス：かかる（大きめに見る）
+  glInBox([1100, 600, 1199, 689], () => p.fillRect(1110, 610, 5, 5));
+  assert.equal(n(), n0, 'となりのマスまで');
+  glInBox([1100, 600, 1201, 701], () => p.fillRect(1110, 610, 5, 5));
+  assert.equal(n(), n0 + 1, '同じマスに入れば、貼る');
+  // 四角の外で描く（四角なし）：いつも貼る。入れ子の null も
+  n0 = n();
+  at(0, 0, 10, 10);
+  glInBox([500, 300, 600, 400], () => glInBox(null, () => p.fillRect(520, 320, 10, 10)));
+  assert.equal(n(), n0 + 1, '四角なし（null）：いつも貼る');
+  at(0, 0, 10, 10);
+  p.fillRect(520, 320, 10, 10);
+  assert.equal(n(), n0 + 2, '四角の外：いつも貼る');
+  // glInBox のあとは、もとに戻る（例外でも）
+  at(0, 0, 10, 10);
+  assert.throws(() => glInBox([500, 300, 600, 400], () => { throw new Error('x'); }));
+  p.fillRect(520, 320, 10, 10);
+  assert.equal(n(), n0 + 3, '四角は、fn のあいだだけ');
+  // 数でない・裏返しの四角：貼る（安全なほうへ）
+  n0 = n();
+  at(0, 0, 10, 10);
+  glInBox([NaN, 300, 600, 400], () => p.fillRect(520, 320, 10, 10));
+  assert.equal(n(), n0 + 1, '数でない四角：貼る');
+  at(0, 0, 10, 10);
+  glInBox([600, 400, 500, 300], () => p.fillRect(520, 320, 10, 10));
+  assert.equal(n(), n0 + 2, '裏返しの四角：貼る');
+  // 画面の外の面は、数えない／画面の外の四角は、かからない
+  n0 = n();
+  at(-300, -300, -100, -100);
+  glInBox([0, 0, 1280, 720], () => p.fillRect(20, 20, 10, 10));
+  assert.equal(n(), n0, '画面の外の面は、どの四角にもかからない');
+  at(0, 0, 1280, 720);
+  glInBox([-500, -500, -10, -10], () => p.fillRect(-100, -100, 10, 10));
+  assert.equal(n(), n0, '画面の外の四角は、かからない');
+  glInBox([1270, 710, 1400, 800], () => p.fillRect(1275, 715, 2, 2));
+  assert.equal(n(), n0 + 1, '画面いっぱいの面は、端の四角にもかかる');
+  // 四角の中で、GPU へためた面は、ふつうに数える
+  n0 = n();
+  glInBox([500, 300, 600, 400], () => { at(510, 310, 520, 320); p.fillRect(540, 340, 10, 10); });
+  assert.equal(n(), n0 + 1, '四角の中でためた面に、あとの 2D がかかれば、貼る');
+  // glRaw2D の box
+  n0 = n();
+  at(0, 0, 10, 10);
+  assert.equal(glRaw2D(p, [500, 300, 600, 400]), g);
+  assert.equal(n(), n0, 'glRaw2D：四角にかかっていなければ、貼らない');
+  assert.equal(glRaw2D(p, [0, 0, 20, 20]), g);
+  assert.equal(n(), n0 + 1, 'glRaw2D：かかっていれば、貼る');
+  at(0, 0, 10, 10);
+  assert.equal(glRaw2D(p), g);
+  assert.equal(n(), n0 + 2, 'glRaw2D：四角なしは、いつも貼る');
+  // 確かめ用：noBox・eager は、四角を見ない
+  n0 = n();
+  glSceneDebug.noBox = true;
+  at(0, 0, 10, 10);
+  glInBox([500, 300, 600, 400], () => p.fillRect(520, 320, 10, 10));
+  assert.equal(n(), n0 + 1, 'noBox：いつも貼る');
+  glSceneDebug.noBox = false;
+  glSceneDebug.eager = true;
+  at(0, 0, 10, 10);
+  glRaw2D(p, [500, 300, 600, 400]);
+  assert.equal(n(), n0 + 2, 'eager：いつも貼る');
+  glSceneDebug.eager = false;
+  // 確かめ用の checkBox：四角の外へ描いた所を書きとめる（2 px までは見のがす）
+  glSceneDebug.checkBox = true;
+  glSceneDebug.boxOut.clear();
+  glInBox([500, 300, 600, 400], () => {
+    p.fillRect(520, 320, 10, 10);
+    p.fillRect(590, 390, 11, 11);
+    p.beginPath(); p.moveTo(510, 310); p.lineTo(590, 390); p.stroke();
+    p.save(); p.translate(100, 0); p.scale(0.5, 0.5); p.beginPath(); p.rect(900, 620, 160, 170); p.fill(); p.restore();   // 変形を掛けた道も、画面の座標に直して見る
+  });
+  assert.equal(glSceneDebug.boxOut.size, 0, '四角の中（ふちから 2 px まで）は、書きとめない');
+  glInBox([500, 300, 600, 400], () => { p.fillRect(590, 390, 40, 10); });
+  glInBox([500, 300, 600, 400], () => { p.beginPath(); p.moveTo(510, 310); p.lineTo(480, 350); p.fill(); });
+  glInBox([500, 300, 600, 400], () => { p.drawImage({ width: 64, height: 64 }, 560, 250); });
+  glInBox([500, 300, 600, 400], () => { p.beginPath(); p.ellipse(550, 350, 80, 10, 0, 0, 7); p.stroke(); });
+  const outs = [...glSceneDebug.boxOut.values()];
+  assert.equal(outs.reduce((t, r) => t + r.n, 0), 4, '四角の外へ描いた 4 回を書きとめる');
+  assert.equal(Math.max(...outs.map((r) => r.px)), 50, 'いちばん外へ出た量（px）');
+  // 四角が無いときは、調べない
+  glSceneDebug.boxOut.clear();
+  p.fillRect(-50, -50, 5000, 5000);
+  assert.equal(glSceneDebug.boxOut.size, 0);
+  glSceneDebug.checkBox = false;
   glSceneEnd(g);
 }
 

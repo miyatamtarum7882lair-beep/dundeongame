@@ -41,6 +41,7 @@ import { RELICS } from './data/relics.js';
 import { createLayers, fitLayers, beginFrame, clientToLogical } from './core/renderScale.js';
 import { watchGpuCanvas } from './ui/gpuReset.js';
 import { installTextStamp, textStampTick, textStampStats, setTextStampEnabled, textStampDebug } from './ui/textStamp.js';
+import { worldCovered, worldCoverDebug } from './ui/worldCover.js';
 import { glSceneDebug } from './ui/glScene.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
@@ -2841,12 +2842,18 @@ const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.u
 //   捕まった NPC・こすり合わせの頭上の表示も（円 → 四角）
 const hitBox = (h) => ({ x0: h.x - h.r, x1: h.x + h.r, y0: h.y - h.r, y1: h.y + h.r });
 battleFx.getObstacles = () => (titleActive ? {} : { labels: [...dungeonView.overlays.map((o) => o.box), ...npcView.hits.map(hitBox), ...pairView.hits.map(hitBox)], girls: girlSpots() });
+let worldDrawnMap = null;   // さいごにマップを描いたときの map（ui/worldCover.js）
 function render() {
   syncLimitView();
   const { gPixel, gHires } = beginFrame(layers, B);
   textStampTick();
   battleFx.sway = titleActive ? null : meltSway(combat, clock.time);   // 酔いの揺れ（とろけバニー・負けの証「ほろ酔い癖」）
-  dungeonView.draw(gPixel, exploration, battleFx.offset);
+  // 2026-12-19：透けない・画面いっぱいの画面（勇者のウェブ・ウェブの地図・全体図・タイトル・誘惑の選択。ui/worldCover.js）の下では、マップを描かない。
+  //   マップが入れかわった直後は、いちど描く（名札・女の子の位置を、新しいマップのものに）
+  if (worldDrawnMap !== exploration.map || !worldCovered()) {
+    dungeonView.draw(gPixel, exploration, battleFx.offset);
+    worldDrawnMap = exploration.map;
+  }
   aim.dimPass(gHires, (g) => battleFx.drawTint(g));   // 攻撃準備のあいだは、画面の色付けも薄く
   crest.drawVignette(gHires);
   const girls = titleActive ? [] : girlSpots();
@@ -3530,7 +3537,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

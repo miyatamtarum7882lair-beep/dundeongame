@@ -5,6 +5,7 @@
 //   3. 数え終えたら、全体を映す。押す（Enter・Space）と閉じる。途中で押すと、残りを一度に光らせる
 //   位置はすべて WEB_WORLD（lineages.js の席から自動で並ぶ）と layoutFor（子の ID）から取る。並べ方を変えても、そのまま動く
 import { el } from './uiKit.js';
+import { registerWorldCover } from './worldCover.js';
 import { createWebViewer, WEB_WORLD } from './webWorld.js';
 import { layoutFor, nodeRadius } from './webDraw.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -47,6 +48,7 @@ export function openWebRecap({ save, B, before, title = '冒険の終わり', su
   const foot = el('div', '', { padding: '6px 18px 10px', color: '#9c8aa3', fontSize: '12px' });
   root.append(top, wrap, chips, foot);
   document.body.append(root);
+  registerWorldCover(root);   // 濃さが 1 になったら、下のマップを描かない（2026-12-19）
   requestAnimationFrame(() => { root.style.opacity = '1'; });
 
   const hide = Object.fromEntries(rows.map((r) => [r.id, new Set(r.diff.fresh)]));

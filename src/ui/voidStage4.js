@@ -10,6 +10,7 @@
 //   飾りも部屋ごと：煙突（煙）・ハートの風見・灯る屋根窓・温室の鉢・狐の石像（狐火）・鐘・時計の文字盤・物干し・湯気・魔女の釜（紫の煙）
 import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } from './voidScenery.js';
 import { tileHash } from './mapRealism.js';
+import { glQuad } from './glScene.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
 
 const N = 8;
@@ -213,13 +214,26 @@ const clockSpr = () => art('m4clock', 40, 56, (g) => {
   g.strokeStyle = '#c9a24a'; g.lineWidth = 1.6; g.beginPath(); g.arc(20, 30, 10, 0, Math.PI * 2); g.stroke();
   g.fillStyle = '#2a2230'; for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.fillRect(20 + Math.cos(a) * 8 - 0.5, 30 + Math.sin(a) * 8 - 0.5, 1, 1); }
 });
+const CLOCK_HAND_RGB = [0x2a / 255, 0x22 / 255, 0x30 / 255];
+/** 時計の針 2 本（長い針・短い針）：[角度, 長さ] */
+const clockHandLines = (time) => { const t = time * 0.4; return [[t, 7], [t / 12, 4.5]]; };
 const clockHands = (c) => {   // 時計の針（動く）
-  const { g, left, top, s, a } = c;
+  const { g, gl, left, top, s, a } = c;
   const cx = left + 20 * s, cy = top + 30 * s;
-  g.save(); g.globalAlpha *= a; g.strokeStyle = '#2a2230'; g.lineWidth = Math.max(1, 1.2 * s);
-  const t = c.time * 0.4;
-  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * 7 * s, cy + Math.sin(t) * 7 * s); g.stroke();
-  g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t / 12) * 4.5 * s, cy + Math.sin(t / 12) * 4.5 * s); g.stroke();
+  const lw = Math.max(1, 1.2 * s);
+  if (gl) {
+    // 2026-12-19：GPU にためる（細い四角 2 枚）。前は 2D の線で、時計 1 つごとに、ためた面を画面いっぱいに貼っていた（時計の間で 1 コマ 3〜4 回）
+    const col = [...CLOCK_HAND_RGB, a];
+    for (const [ang, len] of clockHandLines(c.time)) {
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      const nx = -dy * lw / 2, ny = dx * lw / 2;
+      const ex = cx + dx * len * s, ey = cy + dy * len * s;
+      glQuad(null, { x: cx + nx, y: cy + ny }, { x: ex + nx, y: ey + ny }, { x: ex - nx, y: ey - ny }, { x: cx - nx, y: cy - ny }, 0, 0, 0, 0, col);
+    }
+    return;
+  }
+  g.save(); g.globalAlpha *= a; g.strokeStyle = '#2a2230'; g.lineWidth = lw;
+  for (const [ang, len] of clockHandLines(c.time)) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(ang) * len * s, cy + Math.sin(ang) * len * s); g.stroke(); }
   g.restore();
 };
 const lineSpr = (v) => art(`m4line:${v}`, 64, 40, (g) => {

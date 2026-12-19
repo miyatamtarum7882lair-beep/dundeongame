@@ -150,6 +150,15 @@ async function main() {
       return res;
     };
 
+    // 2026-12-19：四角を決めて描く 2D（ui/glScene.js の glInBox）が、四角の外へ描いていないか（開発版の glSceneDebug.checkBox）。
+    //   外へ描くと、GPU にためた壁や木が、その絵の上に貼られる。見つけたら、四角を広げる（ui/dungeonView.js の unitBox・cellBox・MANSION_BOX）
+    const boxWatch = (on) => evalJs(`(() => { const d = window.__game?.glSceneDebug; if (!d) return false; d.checkBox = ${on ? 'true' : 'false'}; return true; })()`);
+    const boxCheck = async (label) => {
+      const r = await evalJs(`(() => { const d = window.__game?.glSceneDebug; if (!d?.boxOut) return null; const o = [...d.boxOut].map(([k, v]) => k + ' ×' + v.n + '（' + v.px + ' px）'); d.boxOut.clear(); return o; })()`);
+      if (r == null) { errors.push(`四角の確かめ（${label}）：glSceneDebug.boxOut が無い`); return; }
+      for (const o of r.slice(0, 6)) errors.push(`四角の外へ描いている（${label}）：${o}`);
+    };
+
     // 3. タイトル
     await c.send('Page.navigate', { url: `http://localhost:${VITE_PORT}/` });
     for (let i = 0; i < 60 && !(await evalJs('Boolean(window.__game)').catch(() => false)); i++) await sleep(500);
@@ -160,6 +169,7 @@ async function main() {
     step('タイトル');
     const clicked = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('冒険を始める')); if (b) b.click(); return Boolean(b); })()`);
     if (!clicked) throw new Error('「冒険を始める」が無い');
+    await boxWatch(true);
     await sleep(1500);
     await shot('1-base');
     // 2026-12-06：野営地の別の場所（テント・焚き火・荷車・魔法陣）も撮る
@@ -182,8 +192,21 @@ async function main() {
     }
     await evalJs(`(() => { window.__game.showBaseCamp(); return true; })()`);
     await sleep(600);
+    await boxCheck('拠点');
+    await boxWatch(false);   // 重さを測るあいだは、確かめを止める（確かめは遅い）
     await measurePerf('拠点');
+    await boxWatch(true);
     step('拠点');
+    // 2026-12-19：拠点の置き物が、決めた四角（ui/camp3d.js の CAMP_BOX）に収まっているか（tools/smoke-camp-box.js）。
+    //   四角の外へ描くと、GPU にためた木や壁が、置き物の上に貼られる（ui/glScene.js の glRaw2D・glInBox）。8 px より内側に収まること
+    {
+      const code = fs.readFileSync(path.join(ROOT, 'tools', 'smoke-camp-box.js'), 'utf8');
+      const r = await evalJs(`(async () => { ${code} })()`);
+      for (const e of r.errs) errors.push(`置き物の四角：描けない ${e}`);
+      if (r.drawn < 30) errors.push(`置き物の四角：測れた種類が少ない（${r.drawn}）`);
+      for (const row of r.rows) if (row.n && row.out > -8) errors.push(`置き物の四角：${row.kind} が、四角の外（または、ふちから 8 px 以内）まで描いている（${row.out} px）。ui/camp3d.js の CAMP_BOX を広げる`);
+      step(`拠点の置き物の四角（${r.drawn} 種類・いちばん外でも、ふちから ${-r.worst} px 内側）`);
+    }
     // 設定（セーブデータの欄まで開いて撮る）→ 閉じる
     await evalJs(`(() => { window.__game.openMenu('settings'); return true; })()`);
     await sleep(600);
@@ -314,7 +337,19 @@ async function main() {
       })()`);
       await sleep(1200);
       await shot(`${2 + k}-${st}`);
+      await boxCheck(st);
+      // 2026-12-19：こぼれた雫が、決めた四角（ui/dungeonView.js の SPILL_BOX）に収まっているか（tools/smoke-spill-box.js。はじめのステージで 1 回）
+      if (k === 0) {
+        const code = fs.readFileSync(path.join(ROOT, 'tools', 'smoke-spill-box.js'), 'utf8');
+        const r = await evalJs(`(async () => { ${code} })()`);
+        for (const e of r.errs) errors.push(`雫の四角：描けない ${e}`);
+        if (r.drawn < 20) errors.push(`雫の四角：測れた種類が少ない（${r.drawn}）`);
+        for (const row of r.rows) if (row.n && row.out > -8) errors.push(`雫の四角：${row.kind} が、四角の外（または、ふちから 8 px 以内）まで描いている（${row.out} px）。ui/dungeonView.js の SPILL_BOX を広げる`);
+        step(`雫の四角（${r.drawn} 種類・いちばん外でも、ふちから ${-r.worst} px 内側）`);
+      }
+      await boxWatch(false);
       await measurePerf(st);
+      await boxWatch(true);
       step(`${st}：${walked} 歩`);
       // 2026-12-11：足もとをクリック → 自分のマス（足踏み）。体（胸のあたり）は、奥のマスが空いて歩けるならそのマス（奥へ行きやすく）、
       // ふさがっていれば自分のマス（12-09 の「北の壁へ歩く」を防ぐ）
@@ -594,6 +629,8 @@ async function main() {
         return true; })()`);
       await sleep(900);
       await shot('8-fx-over-girl');
+      await boxCheck('ステージのあとの場面');
+      await boxWatch(false);
       await measurePerf('演出の多い場面', 1.5);
       const fxA = base == null ? null : await evalJs(`(async () => {
         const g = window.__game;

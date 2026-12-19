@@ -3,6 +3,7 @@
 //   2 層（2026-12-12）：縮めると 1 層目（子の顔と、種族どうしのノード）、広げると 2 層目（子ごとのウェブ）。1 層目で子を押すと、その子へ寄る
 //   ドラッグで動かす・ホイール（＋－）で拡大縮小・カーソルを合わせると説明。ウェブを押すと、その子の図鑑を開く
 import { el } from './uiKit.js';
+import { registerWorldCover } from './worldCover.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer, WEB_WORLD } from './webWorld.js';
@@ -40,6 +41,7 @@ export function openWebMap({ save, B, onPick, onClose }) {
   root.append(wrap);
   root.append(el('div', 'ドラッグで動かす・ホイールで拡大縮小（縮めると顔と種族どうしのノード、広げるとウェブ）・顔を押すと、その子へ寄る・ウェブを押すと、その子の図鑑を開く', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
   document.body.append(root);
+  registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
   const viewer = createWebViewer({
     save, B, container: wrap,
