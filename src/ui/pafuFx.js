@@ -6,7 +6,7 @@
 //   続けるほど、リズムが速くなる。やめると、胸は上がって消えるが、溶けこんだぶんの札は残る。
 //   果てたとき：管の先から、ハートが、彼女のほうへ、まとめて流れていく。
 //   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（オーブ 1 つに、胸が 1 つ）
-import { SKIN, PINK, NODE_BLUE, Bits, Jiggle, Stroke, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { SKIN, PINK, NODE_BLUE, Bits, ChestSway, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
 
 const BIKINI = { fill: '#1b1420', edge: '#3a2c44', frill: '#2a2032' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
@@ -38,8 +38,7 @@ export class PafuFx {
     this.harvest = 0;      // 収穫（1 → 0）
     this.peek = 0;         // ふくれて、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.stroke = new Stroke({ period: 1.0, lag: 0.5 });   // ぱふ、ぱふ、のリズム（左右かわりばんこ。2026-12-20）
-    this.jig = new Jiggle({ k: 170, c: 8 });   // 胸のゆれ（2026-12-19）
+    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 170, c: 8 });   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -97,8 +96,7 @@ export class PafuFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.jig.tick(dt);
-    this.stroke.tick(dt, this.act, 1 + 0.3 * (this.speed - 1));
+    this.sway.tick(dt, this.act, 1 + 0.3 * (this.speed - 1));
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.act || this.peek > 0 ? 4 : -2.8) * dt);
     const rate = 2.6 + 0.9 * (this.speed - 1);
@@ -161,14 +159,12 @@ export class PafuFx {
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 4 * clamp01(this.peek / PEEK) : 0;
       const side = (o, which, s) => {
         const p = this.press(which);
-        const w = this.stroke.at(s);
-        const idle = w * R * 0.15;
-        return { w, x: o.x - s * 4, y: o.y - o.r - R * 0.6 - 10 + idle + 15 * Math.max(0, p) - 4 * Math.min(0, p) - (1 - a) * 60 - (peek ? 22 : 0) + jig * s, p };
+        return { x: o.x - s * 4, y: o.y - o.r - R * 0.6 - 10 + 15 * Math.max(0, p) - 4 * Math.min(0, p) - (1 - a) * 60 - (peek ? 22 : 0) + jig * s, p };
       };
       const L = side(level, 'level', -1);
       const Rr = side(web, 'web', 1);
-      {   // 押しつけるたびに、遅れて、たぷん（左右は別々に）
-        const J = this.jig.follow(L.y, R, Rr.y);
+      {   // リズムで上下して、押しつけるたびに、遅れて、たぷん（左右は別々に）
+        const J = this.sway.follow(L.y, R, Rr.y, R * 0.15);
         L.y += J[0].dy; L.j = J[0];
         Rr.y += J[1].dy; Rr.j = J[1];
       }
@@ -221,8 +217,8 @@ export class PafuFx {
     if (art) {   // 届いた絵（2026-12-20）：土台 → 左右の胸（押しつけた瞬間は、底が平たい形へ）
       drawChestBase(g, art, cx, cy + R * 0.55, (Rr.x - L.x) + R * 2.6);
       for (const [b, s] of [[L, -1], [Rr, 1]]) {
-        const p = clamp01(Math.max(0, b.p) + 0.85 * Math.max(0, b.w ?? 0));
-        drawChestBreast(g, art, b.x, b.y, R, s, { press: p, sx: (1 + 0.05 * p) * (b.j?.sx ?? 1), sy: (1 - 0.06 * p) * (b.j?.sy ?? 1), glow: rgba(this.color, 0.6), glossDy: -(b.j?.dy ?? 0) * 0.3 });
+        const p = clamp01(Math.max(0, b.p) + 0.85 * Math.max(0, b.j?.wave ?? 0));
+        drawChestBreast(g, art, b.x, b.y, R, s, { press: p, sx: (1 + 0.05 * p) * (b.j?.sx ?? 1), sy: (1 - 0.06 * p) * (b.j?.sy ?? 1), glow: rgba(this.color, 0.6), glossDy: -(b.j?.lag ?? 0) * 0.3 });
       }
       g.restore();
       return;

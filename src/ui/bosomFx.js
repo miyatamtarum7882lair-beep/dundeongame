@@ -8,7 +8,7 @@
 //   果てたとき：管の先から、青い粒とハートが、彼女のほうへ、まとめて流れていく。
 //   誘いを断ると、胸もとが、少しだけのぞいて、すっと閉じる（抱き入れない）。
 //   胸は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、遠近で小さめ（オーブを、両側から包む大きさ）
-import { PINK, NODE_BLUE, Bits, Jiggle, Stroke, skinGloss, clamp01, easeOut, heart, heartPath, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, ChestSway, skinGloss, clamp01, easeOut, heart, heartPath, lerp, pill, rgba, tubeCutout, wobble } from './academyParts.js';
 
 const TAN = { light: '#f3cba8', mid: '#cf9670', shade: '#a8704e', deep: '#7d4c33' };
 const ROBE = { light: '#ffffff', shade: '#e6dfee', trim: '#e2415f' };
@@ -44,8 +44,7 @@ export class BosomFx {
     this.harvest = 0;
     this.peek = 0;
     this.bits = new Bits();
-    this.stroke = new Stroke({ period: 1.5, lag: 0.2 });   // 抱いたまま、ゆっくり、あやすリズム（2026-12-20）
-    this.jig = new Jiggle({ k: 140, c: 7 });   // 胸のゆれ（2026-12-19）
+    this.sway = new ChestSway({ period: 1.5, lag: 0.2, k: 140, c: 7 });   // 抱いたまま、ゆっくり、あやすリズムと、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -64,12 +63,12 @@ export class BosomFx {
     if (melt != null) this.melt = Math.max(0, melt);
     if (max != null && max > 0) this.max = Math.min(this.lit.length, max);
     if (keep != null) this.keep = keep;
-    if (phase === 'on') { this.on = true; this.act = true; this.tuck = 1; this.peek = 0; this.jig.kick(120); }
+    if (phase === 'on') { this.on = true; this.act = true; this.tuck = 1; this.peek = 0; this.sway.kick(120); }
     else if (phase === 'warm') { this.on = true; this.act = true; }
     else if (phase === 'melt') {
       this.on = true;
       this.pop = 1;
-      this.jig.kick(-80);
+      this.sway.kick(-80);
       for (let i = 0; i < 4 * Math.max(1, made); i++) this.flows.push({ t: -0.1 - i * 0.08 });
     } else if (phase === 'stop') this.act = false;
     else if (phase === 'harvest') { this.harvest = 1; this.gather(); }
@@ -89,8 +88,7 @@ export class BosomFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.jig.tick(dt);
-    this.stroke.tick(dt, this.act);
+    this.sway.tick(dt, this.act);
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.act || this.peek > 0 ? 3.6 : -2.8) * dt);
     this.warm = clamp01(this.warm + (this.act ? 0.5 : -1.2) * dt);
@@ -171,16 +169,15 @@ export class BosomFx {
       g.save();
       tubeCutout(g, tube, join);
       const art = chestArt('bosom');
-      const so = [this.stroke.at(-1) * R * 0.14, this.stroke.at(1) * R * 0.14];
-      const J = this.jig.follow(by + so[0], R, by + so[1]);   // 抱き入れた・溶けた瞬間に、遅れて、たぷん（左右で、少しずれる）
+      const J = this.sway.follow(by, R, by, R * 0.14);   // 抱き入れた・溶けた瞬間に、遅れて、たぷん（左右で、少しずれる）
       for (const s of [-1, 1]) {
         const j = J[s < 0 ? 0 : 1];
         const bx = W.x + s * off;
         g.save();
-        g.translate(bx, by + j.dy + so[s < 0 ? 0 : 1]); g.scale(j.sx, j.sy); g.translate(-bx, -by);
+        g.translate(bx, by + j.dy); g.scale(j.sx, j.sy); g.translate(-bx, -by);
         if (art) {   // 届いた絵（2026-12-20）：抱いているあいだは、内がわが、へこんだ形へ
           g.globalAlpha *= a;
-          drawChestBreast(g, art, bx, by, R * ART_R, s, { press: peek ? 0 : hold, glow: rgba(this.color, 0.6), glowBlur: 9, glossDy: -j.dy * 0.3 });
+          drawChestBreast(g, art, bx, by, R * ART_R, s, { press: peek ? 0 : hold, glow: rgba(this.color, 0.6), glowBlur: 9, glossDy: -j.lag * 0.3 });
         } else this.drawBreast(g, bx, by, R, s, a);
         g.restore();
       }

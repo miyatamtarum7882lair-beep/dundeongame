@@ -5,7 +5,7 @@
 //   最後の段は、ぎゅうっと押しきる（大きな輪と、青いノードの雫）。そのあと、ふっと持ち上がって離れる。
 //   誘いを断ると、胸が、オーブのすぐ上で、たぷんと揺れて、帰っていく（乗せない）。
 //   胸は、届いた絵（ui/chestArt.js の press。2026-12-20）。読みこめるまで・無いときは、コードで描いた仮の絵。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
-import { PINK, NODE_BLUE, Bits, Jiggle, Stroke, clamp01, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, pill, rgba, tubeCutout, wobble } from './academyParts.js';
 import { chestArt, chestLayer, drawChestBase, drawChestBreast } from './chestArt.js';
 
 const LATEX = { light: '#9585aa', mid: '#3b2d49', shade: '#1d1626', deep: '#0c0911' };
@@ -31,8 +31,7 @@ export class BustPressFx {
     this.final = false;
     this.peek = 0;         // 乗せずに、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.stroke = new Stroke({ period: 1.3, lag: 0.16 });   // 乗ったまま、ゆっくり体重をかけ直すリズム（2026-12-20）
-    this.jig = new Jiggle();   // 胸のゆれ（体の動きに、遅れてついてくる。2026-12-19）
+    this.sway = new ChestSway({ period: 1.3, lag: 0.16 });   // 乗ったまま、ゆっくり体重をかけ直すリズムと、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -48,13 +47,13 @@ export class BustPressFx {
   event({ phase, color = null, stage = null, max = null, final = false, nodes = 0 }) {
     if (color) this.color = color;
     if (max != null && max > 0) this.max = max;
-    if (phase === 'on') { this.on = true; this.stage = stage ?? 0; this.shown = 0; this.land = 1; this.peek = 0; this.jig.kick(150); }
+    if (phase === 'on') { this.on = true; this.stage = stage ?? 0; this.shown = 0; this.land = 1; this.peek = 0; this.sway.kick(150); }
     else if (phase === 'stage') {
       this.on = true;
       this.stage = stage ?? this.stage + 1;
       this.push = 1;
       this.final = Boolean(final);
-      this.jig.kick(final ? 230 : 150);   // 体重をかけた：どむっ、と沈んで、たぷん
+      this.sway.kick(final ? 230 : 150);   // 体重をかけた：どむっ、と沈んで、たぷん
       this.squirt(final ? 12 : 3 + 2 * this.stage, nodes);
     } else if (phase === 'tease') { if (!this.on) this.peek = PEEK; }
     else if (phase === 'off') { this.on = false; this.stage = 0; }
@@ -85,8 +84,7 @@ export class BustPressFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.jig.tick(dt);
-    this.stroke.tick(dt, this.on);
+    this.sway.tick(dt, this.on);
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.on || this.peek > 0 ? 4 : -2.6) * dt);
     this.shown += (this.stage - this.shown) * Math.min(1, dt * 6);
@@ -129,10 +127,7 @@ export class BustPressFx {
       const y = top - R * 0.5 + sink + 4 * Math.max(0, hit) - (1 - a) * 70 - (peek ? 26 : 0) + jig;
       g.save();
       tubeCutout(g, tube, join);
-      const sL = this.stroke.at(-1) * R * 0.1;
-      const sR = this.stroke.at(1) * R * 0.1;
-      const J = this.jig.follow(y + sL, R, y + sR).map((j, i) => ({ ...j, dy: j.dy + (i ? sR : sL) }));
-      this.drawBust(g, cx, y, R, a, hit, J);
+      this.drawBust(g, cx, y, R, a, hit, this.sway.follow(y, R, y, R * 0.1));
       g.restore();
       // 体重をかけた瞬間の、桃色の輪
       if (this.push > 0.02) {
@@ -166,7 +161,7 @@ export class BustPressFx {
       const p = this.on ? clamp01(0.3 + 0.7 * this.weight() + 0.5 * Math.max(0, sq)) : 0;
       for (const s of [-1, 1]) {
         const j = J?.[s < 0 ? 0 : 1];
-        drawChestBreast(g, art, s * R * 0.95, j?.dy ?? 0, R, s, { press: clamp01(p + 0.25 * this.stroke.at(s)), sx: j?.sx ?? 1, sy: j?.sy ?? 1, glow: rgba(this.color, 0.7), glossDy: -(j?.dy ?? 0) * 0.3 });
+        drawChestBreast(g, art, s * R * 0.95, j?.dy ?? 0, R, s, { press: clamp01(p + 0.25 * (j?.wave ?? 0)), sx: j?.sx ?? 1, sy: j?.sy ?? 1, glow: rgba(this.color, 0.7), glossDy: -(j?.dy ?? 0) * 0.3 });
       }
       g.restore();
       return;

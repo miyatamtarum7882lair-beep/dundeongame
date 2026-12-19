@@ -32,10 +32,10 @@ const TIERS = {
 };
 // 1 回の搾りの形（2026-12-20。参考motion を測った形）：押しこむ（0〜0.4）→ 押しこんだまま止まる（〜0.6。ここで噴き出す）→ ゆるめる
 const pulseWave = (q) => (q < 0.4 ? ease(q / 0.4) : q < 0.6 ? 1 : 1 - ease((q - 0.6) / 0.4));
-// 右側の拍（左より、1 回の 12% おくれる。参考motion：右は、左より 1〜2 割おくれる）
+// いまの押しこみ 0〜1。搾り終えたあと（HOLD）は、押さない。lag：何拍ぶん遅らせるか（右側は、左より 12% おくれる。参考motion：右は 1〜2 割おくれる）
 const LAG = 0.12;
-function lagPress(j) {
-  const t = j.t - LAG * PULSE;
+function pressOf(j, lag = 0) {
+  const t = j.t - lag * PULSE;
   if (j.phase !== 'squeeze' || t < OUT || t >= OUT + j.pulses * PULSE) return 0;
   return pulseWave(((t - OUT) % PULSE) / PULSE);
 }
@@ -360,12 +360,7 @@ export class StatSqueezeFx {
       const squeezeEnd = OUT + j.pulses * PULSE + HOLD;
       const k = j.t < OUT ? j.t / OUT : j.t < squeezeEnd ? 1 : 1 - (j.t - squeezeEnd) / BACK;
       const G = this.gaugeAt(j, clamp01(k));
-      // 1 回の搾り：押しこむ（0〜0.45）→ ゆるめる
-      let press = 0;
-      if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
-        const q = ((j.t - OUT) % PULSE) / PULSE;
-        press = pulseWave(q);
-      }
+      const press = pressOf(j);
       const show = clamp01(k * 1.6);
       g.save();
       // 取り出した線（HUD とつながっている）
@@ -522,11 +517,7 @@ export class StatSqueezeFx {
   drawBatch(g, j, slots) {
     const squeezeEnd = OUT + j.pulses * PULSE + HOLD;
     const k = j.t < OUT ? j.t / OUT : j.t < squeezeEnd ? 1 : 1 - (j.t - squeezeEnd) / BACK;
-    let press = 0;
-    if (j.phase === 'squeeze' && j.t < OUT + j.pulses * PULSE) {   // 搾り終えたあと（HOLD）は、押さない
-      const q = ((j.t - OUT) % PULSE) / PULSE;
-      press = pulseWave(q);
-    }
+    const press = pressOf(j);
     const show = clamp01(k * 1.6);
     const mid = j.subs.reduce((n, x) => n + x.toCx, 0) / j.subs.length;
     const Gs = j.subs.map((sub) => {
@@ -645,7 +636,7 @@ export class StatSqueezeFx {
     g.globalAlpha = k;
     const part = j.part;
     // 2026-12-13：絵は ui/squeezeParts.js（画像があれば画像。無ければ、描き込んだコードの絵）
-    const o = { cx, cy, top: G.top, H, gw: G.w, press, k, color: j.color, t: j.t, pressR: lagPress(j) };
+    const o = { cx, cy, top: G.top, H, gw: G.w, press, k, color: j.color, t: j.t, pressR: pressOf(j, LAG) };
     if (layer === 'back') {
       drawHandBack(g, o);
       g.restore();

@@ -5,7 +5,7 @@
 //   終わると、ぷはっと浮かび上がる。そのあと しばらく、オーブは少し小さい（見た目だけ。'restore' で戻る）。
 //   重ね順：後ろ（胸もと・影）は drawBack（オーブの前に呼ぶ）。前（左右の胸）は drawFront（オーブのあと・EXP の札の前。ui/levelHud.js の afterOrb）。
 //   体は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：胸は、片方 8cm ほど（半径 52）
-import { SKIN, PINK, Bits, Jiggle, Stroke, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { SKIN, PINK, Bits, ChestSway, skinGloss, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
 
 const DRESS = '#4a1f5c';
 const DRESS_EDGE = '#b070ff';
@@ -34,8 +34,7 @@ export class CleavageFx {
     this.small = false;    // 浮かんだあと、少し小さい
     this.smallK = 0;
     this.bits = new Bits();
-    this.stroke = new Stroke({ period: 1.0, lag: 0.14 });   // はさんだまま、こすり合わせるリズム（2026-12-20）
-    this.jig = new Jiggle({ k: 130, c: 7 });   // 胸のゆれ（2026-12-19）
+    this.sway = new ChestSway({ period: 1.0, lag: 0.14, k: 130, c: 7 });   // はさんだまま、こすり合わせるリズムと、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -51,12 +50,12 @@ export class CleavageFx {
   event({ phase, color = null, depth = null, left = null, lost = 0, small = 0 }) {
     if (color) this.color = color;
     if (left != null) this.left = left;
-    if (phase === 'on') { this.on = true; this.depth = depth ?? 1; this.plop = 1; this.small = false; this.jig.kick(110); }
+    if (phase === 'on') { this.on = true; this.depth = depth ?? 1; this.plop = 1; this.small = false; this.sway.kick(110); }
     else if (phase === 'deep') { this.depth = Math.max(this.depth, depth ?? this.depth + 1); this.plop = 0.7; }
     else if (phase === 'squeeze') {
       if (depth != null) this.depth = depth;
       this.squeezeT = 1;
-      this.jig.kick(-90);   // 寄せた：ふるん、と持ち上がる
+      this.sway.kick(-90);   // 寄せた：ふるん、と持ち上がる
       this.left = Math.max(0, (left ?? this.left + 1) - 1);
       this.motes(6 + 3 * this.depth + Math.min(6, lost));
     } else if (phase === 'tease') this.tease = 1;
@@ -82,8 +81,7 @@ export class CleavageFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.jig.tick(dt);
-    this.stroke.tick(dt, this.on);
+    this.sway.tick(dt, this.on);
     this.k = clamp01(this.k + (this.on ? 3 : -3.5) * dt);
     this.shown += (this.depth - this.shown) * Math.min(1, dt * 5);
     this.squeezeT = Math.max(0, this.squeezeT - dt * 1.6);
@@ -119,11 +117,9 @@ export class CleavageFx {
     const top = level.y + level.r - 2 * level.r * rise * easeOut(this.k) + (1 - easeOut(this.k)) * 40 - 3 * sq;   // 胸の上のふち
     const gap = R * 0.93 - 6 * sq - 2 * this.tease * Math.sin(this.t * 18);   // 左右の胸の、まん中からの距離（締まると寄る）
     const by0 = top + R + Math.sin(this.t * 2.1) * 1.2;   // ゆっくり息づく
-    const sL = this.stroke.at(-1) * R * 0.1;
-    const sR = this.stroke.at(1) * R * 0.14;                // 参考の動き：右は、少し遅れて、少し大きく
-    const J = this.jig.follow(by0 + sL, R, by0 + sR);      // 遅れて、たぷん
-    const by = by0 + J[0].dy;
-    return { R, by, byL: by0 + sL + J[0].dy, byR: by0 + sR + J[1].dy, J: [{ ...J[0] }, { ...J[1] }], lx: level.x - gap, rx: level.x + gap, top, sq, jx: J[0].sx, jy: J[0].sy, jd: J[0].dy };
+    const J = this.sway.follow(by0, R, by0, R * 0.1, R * 0.14);   // 参考の動き：右は、少し遅れて、少し大きく
+    // by：コードの絵（左右いっしょ）と、うしろの影の高さ。byL・byR：届いた絵の、左右べつべつの高さ
+    return { R, by: by0 + J[0].lag, byL: by0 + J[0].dy, byR: by0 + J[1].dy, J, lx: level.x - gap, rx: level.x + gap, top, sq, jx: J[0].sx, jy: J[0].sy };
   }
 
   /** 後ろ：胸もと（オーブの後ろに見える、肌と影）。レベルのオーブを描く前に呼ぶ */
@@ -184,7 +180,7 @@ export class CleavageFx {
       g.globalAlpha *= this.k;
       for (const [bx, side] of [[G.lx, -1], [G.rx, 1]]) {
         const j = G.J[side < 0 ? 0 : 1];
-        drawChestBreast(g, art, bx, side < 0 ? G.byL : G.byR, G.R, side, { press: p, sx: (1 - 0.05 * G.sq) * j.sx, sy: (1 + 0.04 * G.sq) * j.sy, glow: rgba(this.color, 0.55), glossDy: -j.dy * 0.3 });
+        drawChestBreast(g, art, bx, side < 0 ? G.byL : G.byR, G.R, side, { press: p, sx: (1 - 0.05 * G.sq) * j.sx, sy: (1 + 0.04 * G.sq) * j.sy, glow: rgba(this.color, 0.55), glossDy: -j.lag * 0.3 });
       }
       g.restore();
       return;

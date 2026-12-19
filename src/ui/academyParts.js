@@ -298,6 +298,39 @@ export class Stroke {
 }
 
 /**
+ * 胸の動き、ひとまとめ（2026-12-20）：続くリズム（Stroke）と、遅れてついてくるゆれ（Jiggle）。胸の演出は、これを 1 つ持つ。
+ *   tick(dt, on, speed)：毎コマ。on のあいだ、リズムが続く／kick(v, side)：当たった瞬間の、はずみ／wave(side)：いまの波 -1〜1
+ *   follow(yL, R, yR, ampL, ampR)：左右の胸の、目ざす高さ（リズムを足す前）と、リズムの幅 → 左右それぞれ
+ *     { dy：目ざす高さに足す量（リズム ＋ 遅れ）・lag：そのうち、遅れのぶん（つやを遅らせるのに使う）・sx・sy：伸び縮み・wave：いまの波 }
+ */
+export class ChestSway {
+  constructor({ period = 1.0, lag = 0.14, k = 150, c = 7.5, spread = 0.14 } = {}) {
+    this.stroke = new Stroke({ period, lag });
+    this.jig = new Jiggle({ k, c, spread });
+  }
+
+  tick(dt, on = true, speed = 1) {
+    this.jig.tick(dt);
+    this.stroke.tick(dt, on, speed);
+  }
+
+  kick(v, side = 0) {
+    this.jig.kick(v, side);
+  }
+
+  wave(side = -1) {
+    return this.stroke.at(side);
+  }
+
+  follow(yL, R = 40, yR = yL, ampL = 0, ampR = ampL) {
+    const w = [this.stroke.at(-1), this.stroke.at(1)];
+    const s = [w[0] * ampL, w[1] * ampR];
+    const J = this.jig.follow(yL + s[0], R, yR + s[1]);
+    return [0, 1].map((i) => ({ dy: J[i].dy + s[i], lag: J[i].dy, sx: J[i].sx, sy: J[i].sy, wave: w[i] }));
+  }
+}
+
+/**
  * 肌のつや、2 つめ（参考の動画から）：大きいつやの下に、小さく強い点と、下のふちの、やわらかい照り返し。
  *   いまある大きいつや（左上の楕円）に重ねて描く。side：-1 左・1 右
  */

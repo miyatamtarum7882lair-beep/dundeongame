@@ -7,6 +7,7 @@
 //   ・跡（キスマーク）は、レベルの数字（オーブのまん中）に かぶらない
 import assert from 'node:assert/strict';
 import { AcademyFx, ACADEMY_FX_KEYS } from '../src/ui/academyFx.js';
+import { strokeWave, Stroke, ChestSway } from '../src/ui/academyParts.js';
 import { ACADEMY_MECHS } from '../src/battle/girls/academy/index.js';
 
 const fakeG = () => new Proxy({}, {
@@ -845,6 +846,28 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   assert.deepEqual(fx.labelKeys(), [...ACADEMY_FX_KEYS], '札は、決まった順に ぜんぶ');
   fx.event({ clear: true });
   assert.equal(fx.active(), false);
+}
+
+// ---- 胸のリズム（2026-12-20。参考の動きを測った波）
+{
+  assert.equal(strokeWave(0), -1, '波：はじめは、持ち上げた所');
+  assert.equal(strokeWave(0.45), 1, '波：下で止まる');
+  assert.equal(strokeWave(0.9), -1, '波：上で止まる');
+  assert.equal(strokeWave(3.45), 1, '波：くり返す');
+  for (let u = 0; u < 1; u += 0.01) assert.ok(Math.abs(strokeWave(u)) <= 1, '波は -1〜1');
+  const st = new Stroke({ period: 1, lag: 0.5 });
+  assert.ok(st.at(-1) === 0, 'リズム：始まる前は、動かない');
+  for (let i = 0; i < 90; i++) st.tick(1 / 60, true);
+  assert.ok(Math.abs(st.at(-1) - 1) < 1e-9 && Math.abs(st.at(1) + 1) < 1e-9, 'リズム：半拍ずれると、左右が逆');
+  for (let i = 0; i < 60; i++) st.tick(1 / 60, false);
+  assert.ok(st.at(-1) === 0, 'リズム：やめると、止まる');
+  const sw = new ChestSway({ period: 1, lag: 0.5 });
+  const rest = sw.follow(100, 40, 100, 6);
+  assert.ok(rest[0].dy === 0 && rest[1].dy === 0 && rest[0].sx === 1, 'ゆれ：始まる前は、目ざす高さのまま');
+  for (let i = 0; i < 90; i++) { sw.tick(1 / 60, true); sw.follow(100, 40, 100, 6); }
+  const J = sw.follow(100, 40, 100, 6);
+  assert.ok(J[0].dy > 2 && J[1].dy < -2, `ゆれ：リズムで、左は下・右は上（${J[0].dy.toFixed(1)}・${J[1].dy.toFixed(1)}）`);
+  assert.ok(Math.abs(J[0].dy - J[0].lag - 6 * J[0].wave) < 1e-9, 'ゆれ：dy は、リズム ＋ 遅れ');
 }
 
 console.log('academy fx ok');
