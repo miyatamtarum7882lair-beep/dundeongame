@@ -3,6 +3,7 @@ import { stage4Skills } from './stage4Girls.js';
 import { stage5Skills, STAGE5_TABLE, GIRL5_TABLE } from './stage5Girls.js';
 import { SUMMON_ENEMY } from './summonGirls.js';
 import { EAST_ENEMY } from './eastGirls.js';
+import { ACADEMY_ENEMY, ACADEMY_BOSS } from './academyGirls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -209,6 +210,15 @@ for (const [id, [name, attr, sourceAttrs]] of Object.entries(SUMMON_ENEMY)) {
 for (const [id, [name, attr, sourceAttrs]] of Object.entries(EAST_ENEMY)) {
   const s = stage5Skills(id);
   ENEMIES.push({ id, name, attr, sourceAttrs, stage: 6, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill });
+}
+
+// ---- サキュバス学園の子（2026-12-18。docs/academy/design.md・data/academyGirls.js）----
+//   2 つめのエクストラステージ「サキュバス学園」（ステージ 7）の子。ステージは、まだ無い（いまは、技の回想・模擬戦から）。生まれつきのエリートではない
+//   ボスは、胸の天秤の生徒会長（ACADEMY_BOSS。ステージができたら、最後の階にだけ出る：exploration.placeStageBoss）
+for (const [id, [name, attr, sourceAttrs]] of Object.entries(ACADEMY_ENEMY)) {
+  const s = stage5Skills(id);
+  ENEMIES.push({ id, name, attr, sourceAttrs, stage: 7, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill,
+    ...(id === ACADEMY_BOSS ? { boss: true } : {}) });
 }
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

@@ -4,6 +4,7 @@
 //     drainMul(e, skillId, flags)   技で吸う量の倍率（useSkill）
 //     bindMul(e, b, bound)          拘束で吸う量の倍率（binderPulse）
 //     skillHit(e, pl)               技が当たった（onStageEnd）
+//     skillMiss(e, skillId, dist)   予告した技が、届かなかった（予告のあいだに離れられた。enemyDecide）
 //     choice(e, skillId, answer)    誘いの答え（resolveChoice）
 //     bindStart(e, skillId)         拘束が始まった（startBound）
 //     bindSecond(e, b, bound)       拘束の 1 秒ごと（boundSecond）
@@ -284,6 +285,7 @@ export const girlMethods = {
     this.aphroClear?.();          // 媚薬（ウィッチサキュバス）
     if (this.tentacleState) this.tentacleEnd?.('cancel');   // 触手（2026-12-17。combatTentacle.js）：吸いつき・ウェブに入った分も、持ちこまない
     run.tentacleWeb = 0;
+    this.academyBaseReset?.();    // 学園の子の続いている搾り取り（2026-12-18。combatAcademy.js）
     this.eastBaseReset?.();       // おあずけの札・鈴の札・指わっか・堕ちるおくすり（2026-12-15。combatEast.js）
     for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
     this.earLockList = [];

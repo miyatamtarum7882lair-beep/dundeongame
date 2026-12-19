@@ -2,11 +2,12 @@
 // 全キャラのドット絵の依頼文を作る（2026-12-08。全員の絵を刷新するための版）。
 //   女の子 77 人（ステージ 1〜4：girlSpriteDesigns.js／最後のステージ：finalGirlDesigns.js／堕ちた仲間：companionDesigns.js）、
 //   召喚の子 7 人（summonGirlDesigns.js。2026-12-12）、東洋のステージの子 6 人（eastGirlDesigns.js。2026-12-15）、
+//   サキュバス学園の子 23 人（academyGirlDesigns.js。2026-12-18。見出しに、その子の技の名前 labels を出す）、
 //   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
 //   全員共通の決まり（同じタッチ・約 3.6頭身・むちむち・困り眉・胸の強調・髪型の見直し）は src/data/spriteStyle.js。
 //   拘束（bind_*・bound）は、参考パック（npm run sprite -- pack <ID> <モーション>）で別に作るので、ここには入れない。
 //
-//   node tools/sprite-prompts.mjs           → docs/girls/prompts/<stage1〜4|final|companions|cast>/<ID>.md と README.md を書き直す
+//   node tools/sprite-prompts.mjs           → docs/girls/prompts/<stage1〜4|final|summon|east|academy|companions|cast>/<ID>.md と README.md を書き直す
 //   npm run sprite -- prompt <ID> <モーション> → 1 つだけ画面に出す（build-sprite.mjs から spritePrompt を呼ぶ）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,7 @@ import { FINAL_DESIGNS, FINAL_WALK } from '../src/data/finalGirlDesigns.js';
 import { COMPANION_DESIGNS, COMPANION_DESIGN_PARTS as CP } from '../src/data/companionDesigns.js';
 import { SUMMON_DESIGNS } from '../src/data/summonGirlDesigns.js';
 import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
+import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
@@ -42,6 +44,7 @@ export function spriteEntry(id) {
   if (FINAL_DESIGNS[id]) return { kind: 'girl', group: 'final', d: FINAL_DESIGNS[id] };
   if (SUMMON_DESIGNS[id]) return { kind: 'girl', group: 'summon', d: SUMMON_DESIGNS[id] };
   if (EAST_DESIGNS[id]) return { kind: 'girl', group: 'east', d: EAST_DESIGNS[id] };
+  if (ACADEMY_DESIGNS[id]) return { kind: 'girl', group: 'academy', d: ACADEMY_DESIGNS[id] };
   if (COMPANION_DESIGNS[id]) {
     const d = COMPANION_DESIGNS[id];
     return { kind: d.kind === 'fallen' ? 'fallen' : 'companion', group: 'companions', d };
@@ -58,7 +61,7 @@ export function promptMotions(id) {
   return motionsFor(id).filter((mid) => MOTIONS_BY_ID[mid] && !S.isBindMotion(mid));
 }
 
-const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
+const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
 /** 待機が後ろ向き（肩越しにふり返る）の子か（2026-12-09。src/data/portraitLooks.js） */
 export const backIdle = (id) => Boolean(PORTRAIT_FACE[id] && idleIsBack(attrOf(id)));
 const hairOf = (id, d) => {
@@ -185,7 +188,7 @@ export function spritePrompt(id, mid, style = 'a') {
   if (kind !== 'man' && ATTACK_MIDS.has(mid)) L.push(S.ATTACK_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
   if (kind !== 'man') L.push(S.NO_UNDRESS);
   L.push(S.EFFECT_NOTE);
-  return L.join('\n');
+  return S.noBlush(L.join('\n'));   // 2026-12-18：頬の赤みは、依頼文から消す
 }
 
 /** 2 つ目の髪型：1 つ目の同じポーズの絵を添付して、髪だけ描き変える */
@@ -210,7 +213,7 @@ export function saveDir(id, style = 'a') {
 
 const GROUP_TITLE = {
   stage1: 'ステージ 1 の女の子', stage2: 'ステージ 2 の女の子', stage3: 'ステージ 3 の女の子', stage4: 'ステージ 4 の女の子',
-  final: '最後のステージの女の子', summon: '召喚の子', east: '東洋のステージの女の子（docs/new-girls-2/design.md）', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
+  final: '最後のステージの女の子', summon: '召喚の子', east: '東洋のステージの女の子（docs/new-girls-2/design.md）', academy: 'サキュバス学園の女の子（docs/academy/design.md）', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
 };
 
 function doc(id) {
@@ -219,10 +222,11 @@ function doc(id) {
   const mids = promptMotions(id);
   const total = mids.reduce((a, mid) => a + MOTIONS_BY_ID[mid].draw, 0);
   const twoStyles = Boolean(hairOf(id, d));
+  const labelOf = (mid) => (d.labels?.[mid] ? `${MOTIONS_BY_ID[mid].label}＝${d.labels[mid]}` : MOTIONS_BY_ID[mid].label);   // その子の技の名前（学園の子。2026-12-18）
   const extra = mids.filter((mid) => MOTIONS_BY_ID[mid].optional && /^skill_(breath|stomp|hip|kiss|cast|clone|carry|tail)$/.test(mid));
   const L = [`# ドット絵の依頼文：${d.name}（${id}）`, '',
     `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。**約 3.6頭身**（見本：\`docs/girls/prompts/ideal/\`）・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
-  if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${MOTIONS_BY_ID[mid].label}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
+  if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${labelOf(mid)}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
   L.push('## 使い方', '');
   const first = kind === 'fallen'
     ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`
@@ -246,7 +250,7 @@ function doc(id) {
   mids.forEach((mid, i) => {
     const m = MOTIONS_BY_ID[mid];
     const att = mid === 'idle' ? (kind === 'fallen' ? `※堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵を添付` : '※絵柄の見本があれば添付') : '※待機の絵を添付';
-    L.push(`### ${i + 1}. ${m.label} ${mid}（${m.draw}コマ・${S.dirShort(mid)}${m.optional ? '・任意' : ''}）→ \`${mid}.png\`　${att}`, '', '```', spritePrompt(id, mid), '```', '');
+    L.push(`### ${i + 1}. ${labelOf(mid)} ${mid}（${m.draw}コマ・${S.dirShort(mid)}${m.optional ? '・任意' : ''}）→ \`${mid}.png\`　${att}`, '', '```', spritePrompt(id, mid), '```', '');
   });
   if (twoStyles) {
     L.push(`## 2 つ目の髪型：${hairOf(id, d).b.label}`, '',
@@ -257,7 +261,7 @@ function doc(id) {
 }
 
 export function allSpriteIds() {
-  return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(EAST_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
+  return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(EAST_DESIGNS), ...Object.keys(ACADEMY_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
 }
 
 function writeAll() {
@@ -284,6 +288,7 @@ function writeAll() {
     '- **拘束は、静かに「つかまえている」絵**（2026-12-18 作り直し）：参考パックの依頼文には性的な言葉を使わない。部位ごとに、抱きしめる・耳もとに顔を寄せる・手をつかまえる・背中で寄りかかる・通せんぼ。2 コマの差は息づかいくらい（2〜4 ドット。足・体の向き・大きさは同じ）。全員分は `npm run sprite -- packs` で `work/<ID>/pack/<モーション>/` に作る（`src/data/spriteStyle.js` の `BIND_PLAIN_POSES`・`BIND_MOTION_RULE`）。',
     '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
     '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。意地悪・強気な子は、はっきり困り眉。',
+    '- **頬の赤みは描かない**（2026-12-18）：チーク・赤い丸・斜線は無し。照れ・うっとりは、眉と目と口の形で見せる。元の表に「頬が赤い」「頬を染めて」が残っていても、依頼文にするときに取りのぞく（`src/data/spriteStyle.js` の `noBlush`）。狐の隈取り・紅の線のような化粧は残す。',
     '- **縦に引きのばさない**（2026-12-18）：顔はあごをとがらせない丸みのある形、首・胴は短く。縦長に描かれやすい子（ねこみみメイド）は `TALL_PRONE` で、もっと強く言う。それでも縦に伸びた絵は、組み込み（`npm run sprite -- build`）で、idle の比率（頭の幅に対する体の高さ）に合わせて縦だけ縮めて戻す（`TALL_PRONE` の子は自動。ほかの子は `scale.json` に `"squash": "auto"`、手で決めるなら `"squash": { "walk_side": 0.9 }`）。',
     '- **髪型は一枚絵・文に忠実でなくてよい**（2026-12-18）：見やすく似合う形なら変えてよい（同じ子のコマどうしはそろえる）。',
     '- **服は体のラインが出るもの**（2026-12-18）：体に張りつく薄い布・ニット・レオタード。上着は短め、スカートはタイトか短め。',

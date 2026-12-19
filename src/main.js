@@ -150,6 +150,7 @@ import { SealTagFx } from './ui/sealTagFx.js';   // 東洋の町の子（2026-12
 import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
+import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
 import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { OnomaLayer } from './ui/onoma.js';
 import { onomaForSpurt } from './data/onomatopoeia.js';
@@ -696,7 +697,7 @@ combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(se
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
-  attack_up: ['attack_down'], skill_tell: ['skill_signature', 'charm'],
+  attack_up: ['attack_down'], skill_tell: ['skill_signature', 'charm'], skill_signature: ['charm'],   // 2026-12-19：看板のコマが無い絵は、チャームのコマで
   skill_breath: ['skill_signature', 'charm'], skill_stomp: ['attack_down', 'skill_signature'], skill_hip: ['skill_signature', 'attack_down'],
   skill_kiss: ['charm', 'skill_signature'], skill_cast: ['skill_signature', 'charm'], skill_clone: ['skill_signature', 'charm'],
   skill_carry: ['skill_signature', 'attack_down'],
@@ -1092,6 +1093,11 @@ combat.on('syringe', (ev) => {
 });
 const tipScratchFx = new TipScratchFx({ font: B.ui.fontFamily });
 combat.on('tipScratch', (ev) => tipScratchFx.start(ev));
+// サキュバス学園の子（2026-12-18。battle/combatAcademy.js・ui/academyFx.js）：続いている搾り取りを、ゲージ・オーブに直接。'aca' の 1 本を、その子の演出へ配る
+const academyFx = new AcademyFx({ font: B.ui.fontFamily });
+combat.on('aca', (ev) => academyFx.event(ev));
+let academyAt = null;   // そのコマの置き場所（管・2 つのオーブ・札の並び）
+levelHud.afterOrb = (g) => { if (academyAt) academyFx.drawOverLevel(g, academyAt); };   // 谷間の魔女の胸：オーブの前・EXP の札の後ろ
 let kneadBackAt = null;   // もみほぐしの、にぎる手の後ろ側を描く所（オーブの前に描く。2026-12-18）
 let hudShrinkK = 1;   // 小さくされているあいだ、レベルの宝石とウェブの玉も縮む（2026-12-15。チャイナメイド）
 combat.on('statSqueeze', (ev) => {
@@ -1193,6 +1199,7 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   tentacleFx.clear();
   tipScratchFx.clear();
   ringStrokeFx.clear();
+  academyFx.clear();   // 学園の子の演出（2026-12-18）
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
@@ -1686,6 +1693,7 @@ function showBaseCamp({ room = 'camp' } = {}) {
   tentacleFx.clear();   // 触手（2026-12-17）
   otamaFx.clear();   // おたま肥大
   sealTagFx.clear(); ringStrokeFx.clear(); syringeFx.clear(); tipScratchFx.clear();   // 東洋の町の子の札・指わっか・注射・カリカリ（2026-12-15）
+  academyFx.clear();   // 学園の子の演出（2026-12-18）
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
@@ -2986,7 +2994,7 @@ function render() {
   // 札（ほぐされ・おたま肥大・金的の構え）：管の上の右に、上から順に積む（相手のウェブの名札と重ねない）
   const labelLeft = TX + tubeW / 2 + 8;
   const labelYs = {};
-  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
+  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ...academyFx.labelKeys().map((k) => [`aca_${k}`, inRun]), ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
   kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: lvR, wr: webR, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
   const kLv = kickFx.offset('level');
   const kWeb = kickFx.offset('web');
@@ -3013,7 +3021,8 @@ function render() {
     onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     tentacleFx.update(inRun ? clock.realDtSec : 0);
-    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0), dy: prs.web.dy }; }
+    academyFx.update(inRun ? clock.realDtSec : 0);   // 学園の子（2026-12-18）
+    { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const aq = academyFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * aq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * aq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0) + aq.dx, dy: prs.web.dy + aq.dy }; }   // 学園の子（足指つまみ・キスマーク）も
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
   }
@@ -3023,9 +3032,16 @@ function render() {
         const sq0 = kneadFx.squash('level');
         const th = otamaFx.throb() * SWL;
         const tq = tentacleFx.squash('level');
-        levelHud.squash = { sx: sq0.sx * tq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx + (sq0.dx ?? 0), dy: prs.level.dy };   // もみほぐし：外から押しこまれて内へ（2026-12-18（2））
+        const aq = academyFx.squash('level');   // 学園の子（谷間に沈む・キスマーク。2026-12-18）
+        levelHud.squash = { sx: sq0.sx * tq.sx * aq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * aq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx + (sq0.dx ?? 0) + aq.dx, dy: prs.level.dy + aq.dy };   // もみほぐし：外から押しこまれて内へ（2026-12-18（2））
       }
-      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join } });
+      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join }, swing: inRun ? academyFx.tubeSwing() : 0 });   // swing：腰振りの舞姫（管が、振り子のように揺れる）
+      academyAt = inRun ? {
+        tube: densityGauge.tube, surfY: densityGauge.surfY, level: lvAt, web: webAt, join, labelLeft, labelYs,
+        exp: { x: LV.cx, y: gemY + LV.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）
+        fall: { hearts: crest.hearts({ x: Math.max(27, TX - tubeW / 2 - 18), bottom: join.y - 24 }), level: fallLevelOf(save.persistent) }   // 堕ち度のハートの列（心音）
+      } : null;
+      if (academyAt) academyFx.drawBack(gHires, academyAt);   // 谷間の魔女の胸もと（オーブの後ろ）
       if (kneadFx.active()) kneadFx.drawBack(gHires, kneadBackAt.level);   // にぎる手の、手のひら・手首は宝石の後ろ（2026-12-18）
       levelHud.draw(gHires, combat.hs, B.ui.fontFamily);
       if (kneadFx.active() || kneadFx.hasMarks()) kneadFx.draw(gHires, {
@@ -3051,6 +3067,7 @@ function render() {
         tipScratchFx.draw(gHires, { tube, r: LV.r });   // 手は、もみほぐしの手と同じ大きさ（2026-12-18（2））
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
         sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
+        if (academyAt) academyFx.draw(gHires, academyAt);   // 学園の子（2026-12-18）：お尻・筆と淫紋・キスマーク・足・南京錠
       }
     });
     densityFeed.draw(gHires);

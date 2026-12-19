@@ -16,11 +16,13 @@ export const KNEADERS = {
   bustFox: 'rough',
   // 東洋の町の子（2026-12-15）：ギャルは「たまたまもみもみ」（手）、チャイナメイドは「足裏ふみふみ」（黒いパンストの足の裏）
   goldBikini: 'gal',
-  pandaMaid: 'foot'
+  pandaMaid: 'foot',
+  // サキュバス学園の水泳部（2026-12-19）：もみほぐしと金的に特化（battle/girls/academy/kneadKickSwimmer.js）
+  kneadKickSwimmer: 'swim'
 };
 
 /** もみほぐしの出やすさ（balance の knead.chance の代わり。看板にしている子は、よく来る） */
-export const KNEAD_CHANCE = { goldBikini: 0.4, pandaMaid: 0.32 };
+export const KNEAD_CHANCE = { goldBikini: 0.4, pandaMaid: 0.32, kneadKickSwimmer: 0.42 };   // 水泳部：ふつう（balance の knead.chance 0.28）の 1.5 倍
 /** 足でする子（ui/kneadFx.js が、手の代わりに足の裏を描く） */
 export const KNEAD_FEET = new Set(['foot']);
 
@@ -61,6 +63,13 @@ export const KNEAD_LINES = {
     'よちよち……♡ 足の裏、あったかいでちゅか？',
     'おとなしくふまれて、いい子でちゅね♡ ……ほら、ゆるんできた'
   ],
+  swim: [
+    'はい、ストレッチの時間♡ ……もみもみ、いくよ',
+    'うわ、がちがち。……外側から、じっくりほぐすね',
+    'もみもみ……はい、ほぐれた♡ ……まだ、あるけど',
+    '力、ぬいて。……ほぐれたほうが、あとで、よく飛ぶから♡',
+    '負けたくない顔してるのに、もまれると、ふにゃってなるんだ'
+  ],
   rough: [
     'じっとしてな。……こねくり回して、ぐずぐずにしてやるよ♡',
     'ほぐれるまで逃がさない。……ほら、もう濃くなってきた',
@@ -85,7 +94,7 @@ export const KNEAD_TICK_LINES = [
  * 手つき（2026-12-16）：squeeze 両側からぎゅーっ／rub もみもみ（足でする子は foot）。
  *   言葉の型ごとの、ぎゅーっの出やすさ（残りは、もみもみ）
  */
-export const KNEAD_SQUEEZE_CHANCE = { sweet: 0.55, maid: 0.5, hand: 0.45, rough: 0.6, gal: 0.4 };
+export const KNEAD_SQUEEZE_CHANCE = { sweet: 0.55, maid: 0.5, hand: 0.45, rough: 0.6, gal: 0.4, swim: 0.5 };
 /** ぎゅーっ（両側から挟んで、しぼる）のときの言葉 */
 export const KNEAD_SQUEEZE_LINES = [
   '両側から、ぎゅーっ……♡ ほら、まんなかに寄ってきた',

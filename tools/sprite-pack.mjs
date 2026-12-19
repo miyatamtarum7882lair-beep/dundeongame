@@ -11,6 +11,7 @@
 //   ChatGPT はこちらの絵を覚えないので、絵をそろえる手がかりは、毎回添えるこの見本だけ（拘束の描き方は A：その子の絵を主人公の絵の上に重ねる）
 import fs from 'node:fs';
 import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
+import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
 import path from 'node:path';
 import sharp from 'sharp';
 import { B } from '../src/data/balance.js';
@@ -156,7 +157,7 @@ export const isBindPack = (mid) => mid.startsWith('bind_') || mid === 'bound';
 const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
 export function bindPartOf(id) {
   const isPart = (a) => a && a !== 'all' && S.BIND_PLAIN_POSES[a];
-  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
   return FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
 }
 
@@ -195,8 +196,8 @@ export function bindPrompt(id, motionId) {
   if (m.draw === 1) L.push(`- ${poses[0]}`);
   else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
   L.push(...(bound ? [S.BOUND_RULE] : S.BIND_MOTION_RULE));
-  L.push(bound ? '- 表情: 困った顔で、頬を少し赤らめる。眉は困り眉（眉尻を下げる）。' : S.BIND_FACE, S.EFFECT_NOTE);
-  return L.join('\n');
+  L.push(bound ? '- 表情: 困った顔。頬の赤みは描かない。眉は困り眉（眉尻を下げる）。' : S.BIND_FACE, S.EFFECT_NOTE);
+  return S.noBlush(L.join('\n'));
 }
 
 /** まだ絵が無いキャラ：work/ の元絵（参考画像）を探す */

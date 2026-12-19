@@ -449,5 +449,72 @@ export const SE_TABLE = {
   expSoak: { synth: 'expSoak', gain: 0.8, spatial: false, maxSame: 1 },                              // こぼれた経験値が、床にしみこんで消えた
   girlGrowTick: { synth: 'girlGrowTick', gain: 0.9, spatial: true, maxSame: 2 },                    // 女の子が育った（頭の上の「▲」札・能力を吸収した）
   girlEmpower: { synth: 'girlEmpower', gain: 1.0, spatial: false, maxSame: 1 },                     // 「女の子が、強くなった」カード
-  enemyWebBloom: { synth: 'enemyWebBloom', gain: 0.95, spatial: false, maxSame: 1 }                // 拘束中に、その子のウェブが大きく育った
+  enemyWebBloom: { synth: 'enemyWebBloom', gain: 0.95, spatial: false, maxSame: 1 },                // 拘束中に、その子のウェブが大きく育った
+  // サキュバス学園の子（2026-12-18。docs/academy/design.md）
+  hipSway: { synth: 'hipSway', gain: 0.9, spatial: false, maxSame: 2 },   // 腰振り：ふぁさっ（腰振りの舞姫）
+  bangleJingle: { synth: 'bangleJingle', gain: 0.8, spatial: false, maxSame: 2 },   // 腰の飾り：しゃらん
+  brushStroke: { synth: 'brushStroke', gain: 0.9, spatial: false, maxSame: 2 },   // 筆が、管の上をすべる（淫紋の書道教師）
+  crestPulse: { synth: 'crestPulse', gain: 0.95, spatial: false, maxSame: 2 },   // 淫紋が脈打つ
+  inkWash: { synth: 'inkWash', gain: 0.85, spatial: false, maxSame: 2 },   // 墨が流れて消える
+  cleavageSink: { synth: 'cleavageSink', gain: 0.95, spatial: false, maxSame: 2 },   // 谷間に、とぷん（谷間の魔女）
+  cleavagePop: { synth: 'cleavagePop', gain: 0.9, spatial: false, maxSame: 2 },   // 谷間から、ぷはっ
+  bustSqueeze: { synth: 'bustSqueeze', gain: 0.9, spatial: false, maxSame: 2 },   // 谷間で、むにゅっ
+  kissSuck: { synth: 'kissSuck', gain: 0.85, spatial: false, maxSame: 2 },   // キスマークが、ちゅっ、ちゅっ（キスマークの応援団長）
+  toePinch: { synth: 'toePinch', gain: 0.9, spatial: false, maxSame: 2 },   // 足の指で、きゅっ（足指の新体操部）
+  toePull: { synth: 'toePull', gain: 0.85, spatial: false, maxSame: 2 },   // とろー……（糸を引く）
+  toePluck: { synth: 'toePluck', gain: 0.95, spatial: false, maxSame: 2 },   // ぷちゅっ（抜けた）
+  padlockClick: { synth: 'padlockClick', gain: 0.95, spatial: false, maxSame: 2 },   // 南京錠：かちゃん（南京錠の地雷メイド）
+  keyTurn: { synth: 'keyTurn', gain: 0.9, spatial: false, maxSame: 2 },   // 鍵を少し回す：かちり……ちょろ
+  padlockOpen: { synth: 'padlockOpen', gain: 1, spatial: false, maxSame: 2 },   // 錠があく
+  keyDrop: { synth: 'keyDrop', gain: 0.9, spatial: false, maxSame: 2 },   // 鍵が落ちる
+  // 2 回目の 6 人（2026-12-19）
+  handsCup: { synth: 'handsCup', gain: 0.9, spatial: false, maxSame: 2 },   // ハートのお手々：手を合わせる
+  fingerPoke: { synth: 'fingerPoke', gain: 0.85, spatial: false, maxSame: 3 },   // ちょん
+  handsCatch: { synth: 'handsCatch', gain: 1, spatial: false, maxSame: 1 },   // 手のひらで受け止める
+  handsGulp: { synth: 'handsGulp', gain: 0.95, spatial: false, maxSame: 1 },   // こく、こく
+  hipDrop: { synth: 'hipDrop', gain: 1, spatial: false, maxSame: 2 },   // ヒップドロップ：どすん
+  orbSquish: { synth: 'orbSquish', gain: 0.9, spatial: false, maxSame: 2 },   // むぎゅっ
+  dropSplash: { synth: 'dropSplash', gain: 0.85, spatial: false, maxSame: 2 },   // ぱしゃっ
+  lickUp: { synth: 'lickUp', gain: 0.9, spatial: false, maxSame: 2 },   // 舐めあげ：れろ～っ
+  lickCatch: { synth: 'lickCatch', gain: 0.9, spatial: false, maxSame: 2 },   // とろっ……ぺろっ、こくん
+  candyIn: { synth: 'candyIn', gain: 0.95, spatial: false, maxSame: 2 },   // 飴玉：はむっ
+  candyRoll: { synth: 'candyRoll', gain: 0.85, spatial: false, maxSame: 2 },   // ころん
+  candyPop: { synth: 'candyPop', gain: 0.95, spatial: false, maxSame: 2 },   // ちゅぽっ
+  stockingSlip: { synth: 'stockingSlip', gain: 0.85, spatial: false, maxSame: 2 },   // ストッキング：するする
+  stockingWring: { synth: 'stockingWring', gain: 0.9, spatial: false, maxSame: 2 },   // ぎゅう
+  nodeOoze: { synth: 'nodeOoze', gain: 0.9, spatial: false, maxSame: 2 },   // にゅるっ
+  flickDraw: { synth: 'flickDraw', gain: 0.8, spatial: false, maxSame: 2 },   // でこぴん：ぎりっ
+  flickSnap: { synth: 'flickSnap', gain: 0.95, spatial: false, maxSame: 3 },   // ぴんっ
+  orbWobble: { synth: 'orbWobble', gain: 0.85, spatial: false, maxSame: 3 },   // ぷるん
+  // 3 回目の 6 人（2026-12-19）
+  fanSparkle: { synth: 'fanSparkle', gain: 0.85, spatial: false, maxSame: 2 },   // ファンサ：きらっ
+  heartFloat: { synth: 'heartFloat', gain: 0.85, spatial: false, maxSame: 2 },   // ハートが、ふわっ
+  bustLand: { synth: 'bustLand', gain: 1, spatial: false, maxSame: 2 },   // 乳圧：ずしっ（ラテックスのきしみは、前からある latexSqueak）
+  pafu: { synth: 'pafu', gain: 0.95, spatial: false, maxSame: 3 },   // ぱふっ
+  softSink: { synth: 'softSink', gain: 0.85, spatial: false, maxSame: 3 },   // むにゅ
+  pipeFlow: { synth: 'pipeFlow', gain: 0.85, spatial: false, maxSame: 2 },   // 枝管を流れる
+  thighClamp: { synth: 'thighClamp', gain: 0.95, spatial: false, maxSame: 2 },   // 太もも：むにっ
+  thighSqueeze: { synth: 'thighSqueeze', gain: 0.95, spatial: false, maxSame: 2 },   // きゅっ
+  tightsRub: { synth: 'tightsRub', gain: 0.8, spatial: false, maxSame: 2 },   // タイツが、しゅり
+  heartThump: { synth: 'heartThump', gain: 1, spatial: false, maxSame: 2 },   // 心音：とくん
+  pulseFlow: { synth: 'pulseFlow', gain: 0.85, spatial: false, maxSame: 2 },   // 脈が流れる
+  knitRub: { synth: 'knitRub', gain: 0.8, spatial: false, maxSame: 2 },   // ニットが、こすれる
+  stringPinch: { synth: 'stringPinch', gain: 0.9, spatial: false, maxSame: 2 },   // 糸引き：つまむ
+  stringStretch: { synth: 'stringStretch', gain: 0.85, spatial: false, maxSame: 2 },   // とろ～
+  stringSlurp: { synth: 'stringSlurp', gain: 0.95, spatial: false, maxSame: 2 },   // ちゅるん
+  cowbell: { synth: 'cowbell', gain: 0.85, spatial: false, maxSame: 2 },   // カウベル：からん
+  // 4 回目の 5 人（2026-12-19）
+  scaleSet: { synth: 'scaleSet', gain: 0.9, spatial: false, maxSame: 2 },   // 胸の天秤：ことん
+  bustSeize: { synth: 'bustSeize', gain: 1, spatial: false, maxSame: 2 },   // 没収：むぎゅう
+  seizeSnap: { synth: 'seizeSnap', gain: 0.9, spatial: false, maxSame: 2 },   // ぱちん
+  loosenHeart: { synth: 'loosenHeart', gain: 0.85, spatial: false, maxSame: 3 },   // ほぐれのハート：ぽわっ
+  heartBurstPop: { synth: 'heartBurstPop', gain: 0.95, spatial: false, maxSame: 2 },   // ハートが、はじける
+  bosomTuck: { synth: 'bosomTuck', gain: 0.9, spatial: false, maxSame: 2 },   // 懐：すぽっ
+  bosomMelt: { synth: 'bosomMelt', gain: 0.85, spatial: false, maxSame: 2 },   // とろ……
+  omamoriBell: { synth: 'omamoriBell', gain: 0.8, spatial: false, maxSame: 2 },   // お守りの鈴：ちりん
+  sockRub: { synth: 'sockRub', gain: 0.8, spatial: false, maxSame: 2 },   // ニーハイが、しゅりっ
+  tubeSurge: { synth: 'tubeSurge', gain: 0.85, spatial: false, maxSame: 2 },   // 液面が、ぐぐっ
+  liftPon: { synth: 'liftPon', gain: 0.9, spatial: false, maxSame: 3 },   // リフティング：ぽーん
+  liftPoyon: { synth: 'liftPoyon', gain: 0.95, spatial: false, maxSame: 2 },   // 胸でトラップ：ぽよん
+  barefootPat: { synth: 'barefootPat', gain: 0.8, spatial: false, maxSame: 3 }   // 素足：ぺた
 };

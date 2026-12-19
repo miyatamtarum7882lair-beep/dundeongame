@@ -43,7 +43,7 @@ const flush = (c) => { for (let i = 0; i < 400 && (c.director.busy() || c.stage.
 const runSkill = (c, g, id) => { const out = fxLabRun(c, g, id); flush(c); return out; };
 
 // データ：4 種類。見せる子は実在して、その技を使う子
-assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'own', 'squeeze', 'webLoss', 'sensual', 'swallow', 'skill']);
+assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'own', 'squeeze', 'webLoss', 'sensual', 'swallow', 'skill']);
 assert.deepEqual(fxLabKind('tentacle').girls, Object.keys(TENTACLE_OF).filter((id) => ENEMIES_BY_ID[id]), '触手は、触手を使う子');
 assert.ok(fxLabKind('finSuck').girls.every((id) => ENEMIES_BY_ID[id].attr === 'mouth'), 'ゲージ吸いは、口の子');
 {
@@ -382,6 +382,94 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
     assert.ok(t.exp.units.includes(g) || g.hp <= 0, `${id}：見せる子は残る`);
   }
   assert.ok(n > 300, `技の数 ${n}`);
+}
+
+// 2026-12-18：サキュバス学園の子（続いている搾り取り）：ボタンで出る・状態の一覧に出る・× で消える
+{
+  const want = {
+    hipSway: [['aca:swayOn', 'on'], ['aca:swayOnce', 'swing'], ['aca:swayFinal', 'swing'], ['aca:turn', 'swing'], ['aca:end:hipSway', 'off']],
+    crest: [['aca:crest1', 'stroke'], ['aca:crestAll', 'done'], ['aca:crestHarvest', 'harvest'], ['aca:crestAir', 'air']],
+    cleavage: [['aca:sink', 'on'], ['aca:deeper', 'deep'], ['aca:squeeze', 'squeeze'], ['aca:end:cleavage', 'off']],
+    kissMark: [['aca:kiss:level', 'kiss'], ['aca:kiss:web', 'kiss'], ['aca:suck', 'suck'], ['aca:end:kissMark', 'off']],
+    toePick: [['aca:pinch', 'pinch'], ['aca:pull', 'pull'], ['aca:pluck', 'pluck'], ['aca:snap', 'snap'], ['aca:toeWave', 'wave']],
+    padlock: [['aca:lock', 'on'], ['aca:leak', 'leak'], ['aca:lockStrain', 'strain'], ['aca:unlock', 'open']],
+    heartHands: [['aca:hands', 'on'], ['aca:poke', 'poke'], ['aca:handsSad', 'sad'], ['aca:end:heartHands', 'off'], ['aca:hands', 'on'], ['aca:handsCatch', 'catch']],
+    hipDrop: [['aca:drop', 'drop'], ['aca:grind', 'grind'], ['aca:end:hipDrop', 'off'], ['aca:dropMiss', 'miss']],
+    lickUp: [['aca:lick', 'lick'], ['aca:lickFast', 'stage'], ['aca:lickTilt', 'tilt'], ['aca:end:lickUp', 'off']],
+    candy: [['aca:candyIn', 'in'], ['aca:candyRoll', 'roll'], ['aca:candyTease', 'tease'], ['aca:candyOut', 'off']],
+    stocking: [['aca:wrap', 'wrap'], ['aca:twist', 'twist'], ['aca:wring', 'wring'], ['aca:twirl', 'twirl'], ['aca:end:stocking', 'off']],
+    flick: [['aca:flickAim', 'aim'], ['aca:flick:level', 'flick'], ['aca:flick:web', 'flick'], ['aca:flickBig', 'flick'], ['aca:flickOpen', 'open'], ['aca:end:flick', 'off']],
+    // 3 回目の 6 人（2026-12-19）
+    fanService: [['aca:fan:heart', 'fan'], ['aca:fan:beckon', 'fan'], ['aca:fan:point', 'fan'], ['aca:fanOshi:up', 'oshi'], ['aca:fanOshi:down', 'cool'], ['aca:fanWink', 'wink'], ['aca:end:fanService', 'off']],
+    bustPress: [['aca:pressOn', 'on'], ['aca:pressAdd', 'stage'], ['aca:pressTease', 'tease'], ['aca:end:bustPress', 'off']],
+    pafu: [['aca:pafu:level', 'pafu'], ['aca:pafu:web', 'pafu'], ['aca:pafuFast', 'fast'], ['aca:pafuStop', 'stop'], ['aca:pafuPout', 'pout'], ['aca:end:pafu', 'off'], ['aca:pafu:level', 'pafu'], ['aca:pafuHarvest', 'harvest']],
+    thighPinch: [['aca:thighOn', 'on'], ['aca:thighSqueeze', 'squeeze'], ['aca:thighTease', 'tease'], ['aca:end:thighPinch', 'off']],
+    heartbeat: [['aca:beatOn', 'on'], ['aca:beatSync', 'synced'], ['aca:beatOnce', 'beat'], ['aca:beatDrift', 'drift'], ['aca:beatHide', 'hide'], ['aca:end:heartbeat', 'off']],
+    stringPull: [['aca:stringOn', 'pinch'], ['aca:stringStretch', 'stretch'], ['aca:stringSlurp', 'slurp'], ['aca:stringThick', 'slurp'], ['aca:stringShh', 'shh'], ['aca:end:stringPull', 'off'], ['aca:stringOn', 'pinch'], ['aca:stringSnap', 'snap']],
+    // 4 回目（2026-12-19）
+    scale: [['aca:scaleOn', 'on'], ['aca:turn', 'weigh'], ['aca:scaleSeize:level', 'seize'], ['aca:scaleSeize:web', 'seize'], ['aca:scaleTight', 'tight'], ['aca:scaleTease', 'tease'], ['aca:scaleRage', 'rage'], ['aca:scaleSeize', 'seize'], ['aca:end:scale', 'off']],
+    bosom: [['aca:bosomOn', 'on'], ['aca:turn', 'warm'], ['aca:bosomMelt', 'melt'], ['aca:bosomStop', 'stop'], ['aca:turn', 'keep'], ['aca:bosomClose', 'close'], ['aca:end:bosom', 'off'], ['aca:bosomOn', 'on'], ['aca:bosomHarvest', 'harvest']],
+    thighClamp: [['aca:clampOn', 'on'], ['aca:clampSqueeze', 'squeeze'], ['aca:clampTight', 'tight'], ['aca:turn', 'squeeze'], ['aca:clampTease', 'tease'], ['aca:end:thighClamp', 'off'], ['aca:clampOn', 'on'], ['aca:clampHarvest', 'harvest']],
+    lift: [['aca:liftOn', 'on'], ['aca:liftBounce', 'bounce'], ['aca:liftBounce:2', 'bounce'], ['aca:liftBounce:3', 'bounce'], ['aca:turn', 'bounce'], ['aca:liftTease', 'tease'], ['aca:end:lift', 'off']]
+  };
+  for (const [kind, steps] of Object.entries(want)) {
+    const t = setup(kind);
+    fxLabBoost(t.save);
+    const g = t.e0;
+    const ev = [];
+    t.c.on('aca', (e) => { if (e.key === kind) ev.push(e.phase); });
+    for (const [id, phase] of steps) {
+      const n0 = ev.length;
+      const out = fxLabRun(t.c, g, id);
+      assert.equal(typeof out, 'string', `${kind} ${id}`);
+      assert.ok(ev.slice(n0).includes(phase), `${kind} ${id} → ${phase}（${ev.slice(n0).join(',') || 'なし'}：${out}）`);
+    }
+    assert.deepEqual(fxLabKind(kind).actions(g.speciesId).map((a) => a.id).filter((id) => !steps.some(([s]) => s === id) && !['aca:turn', 'aca:end:crest', 'aca:keyDrop'].includes(id)), [], `${kind}：ボタンは、ぜんぶ確かめた`);
+  }
+  // 状態の一覧に出て、× で消える
+  const t = setup('padlock');
+  fxLabRun(t.c, t.e0, 'aca:lock');
+  const row = fxLabStates(t.c).find((r) => r.id === 'fx:aca:padlock');
+  assert.ok(row && row.label.includes('南京錠'), '状態の一覧に、錠の行');
+  assert.equal(fxLabRemove(t.c, 'fx:aca:padlock'), '消した');
+  assert.equal(t.c.padlockOn(), false);
+  fxLabRun(t.c, t.e0, 'aca:lock');
+  assert.equal(fxLabRun(t.c, t.e0, 'aca:keyDrop'), '鍵が落ちて、錠が外れた');
+  // まとめて消す：続いている搾り取りも
+  fxLabRun(t.c, t.e0, 'aca:lock');
+  fxLabClearAll(t.c);
+  assert.equal(t.c.acaList().length, 0, 'ぜんぶ消す：学園の子の状態も');
+}
+
+// 2026-12-19：水泳部のボタンは、金的・もみほぐしの中（ほぐれのハート・ほぐし蹴り）
+{
+  for (const kind of ['kick', 'knead']) {
+    assert.ok(fxLabKind(kind).girls.includes('kneadKickSwimmer'), `${kind}：水泳部を選べる`);
+    const ids = fxLabKind(kind).actions('kneadKickSwimmer').map((a) => a.id);
+    assert.ok(ids.includes('aca:loosenAdd'), `${kind}：水泳部には「ほぐれ +1」`);
+    assert.ok(!fxLabKind(kind).actions(fxLabKind(kind).girls.find((id) => id !== 'kneadKickSwimmer')).some((a) => a.id.startsWith('aca:')), `${kind}：ほかの子には、出ない`);
+    const t = setup(kind);
+    const g = fxLabGirl(t.exp, 'kneadKickSwimmer');
+    const ev = [];
+    t.c.on('aca', (e) => { if (e.key === 'loosen') ev.push(e.phase); });
+    for (const id of ids) assert.equal(typeof runSkill(t.c, g, id), 'string', `${kind} ${id}（水泳部）`);
+    assert.ok(ev.includes('add'), `${kind}：ハートが灯る`);
+    fxLabClearAll(t.c);
+  }
+  // もむ → ハート → 蹴る → はじける
+  const t = setup('knead');
+  const g = fxLabGirl(t.exp, 'kneadKickSwimmer');
+  const ev = [];
+  t.c.on('aca', (e) => { if (e.key === 'loosen') ev.push(e.phase); });
+  fxLabRun(t.c, g, 'knead:rub');
+  assert.equal(t.c.aca('loosen')?.hearts, 1, 'もむと、ハートが 1 つ');
+  assert.ok(fxLabStates(t.c).some((r) => r.id === 'fx:aca:loosen'), '状態の一覧に、ほぐれの行');
+  fxLabRun(t.c, g, 'aca:loosenAdd');
+  assert.equal(t.c.aca('loosen')?.hearts, 2);
+  fxLabRun(t.c, g, 'aca:swimKick');
+  assert.equal(t.c.aca('loosen'), null, '蹴ると、ハートは、はじける');
+  assert.ok(ev.includes('burst'));
+  fxLabClearAll(t.c);
 }
 
 // ぜんぶの種類の ぜんぶのボタンが、最初の子でエラーなく動く

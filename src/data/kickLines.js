@@ -11,7 +11,9 @@ export const KICKERS = {
   skirtMaid: 'maid',
   hoseOnee: 'onee',
   fallenSister: 'onee',
-  queenSucc: 'queen'
+  queenSucc: 'queen',
+  // サキュバス学園の水泳部（2026-12-19）：蹴り上げ・つま先ちょんちょん（水泳で鍛えた長い脚）
+  kneadKickSwimmer: 'swim'
 };
 
 /** 金的の種類（2026-12-16）：名前・構えの札・当たりの言葉。数値は balance の kick.types */
@@ -26,7 +28,8 @@ export const KICK_STYLES = {
   imp: ['toe', 'up', 'toe'],
   maid: ['up', 'knee'],
   onee: ['toe', 'heel'],
-  queen: ['heel', 'knee', 'up']
+  queen: ['heel', 'knee', 'up'],
+  swim: ['up', 'toe', 'up']
 };
 /** 種類ごとの、当たったときの言葉（その子の型の言葉と、まぜて使う） */
 export const KICK_TYPE_LINES = {
@@ -62,6 +65,13 @@ export const KICK_TYPE_LINES = {
 
 /** 構え（予告）：次の番に蹴る。逃げるなら、いま */
 export const KICK_WINDUP_LINES = {
+  swim: [
+    '脚、ひくよ。……にげるなら、いまだよ？',
+    'ねらって……。あは、足、止まってる♡',
+    'スタートの合図、待ってるでしょ。……えい、の前に、にげなよ',
+    'ほぐれたとこ、ねらうね。……にげないんだ',
+    'いくよー。……こわい顔して、待ってるじゃん♡'
+  ],
   imp: [
     'ねえ……そこ、ぶら下がってるの、蹴っていい？ ……逃げないなら、いいってことだよね♡',
     'いち、にの……♡ ほら、逃げるなら今だよ？ ……逃げないの？',
@@ -94,6 +104,13 @@ export const KICK_WINDUP_LINES = {
 
 /** 蹴った：レベルとウェブが揺れて、こぼれる */
 export const KICK_HIT_LINES = {
+  swim: [
+    'えいっ！ ……あはは、いい音♡',
+    'ナイスキック♡ ……ほら、こぼれた',
+    '水泳部の脚、なめたらだめだよ？',
+    'やわらかいとこに、すぱーん♡',
+    'にげなかったね。……えらいえらい♡'
+  ],
   imp: [
     'こーんっ♡ ……あはっ、ぽろぽろこぼれてる♡',
     'いい音♡ ……ほら、経験値もウェブも、床にばらまいちゃった',

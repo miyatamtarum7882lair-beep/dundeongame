@@ -281,7 +281,7 @@ export class DensityGauge {
    * @param {CanvasRenderingContext2D} g
    * @param {{ x: number, y: number, mpRatio: number, time: number, font: string }} o
    */
-  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22 }) {
+  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22, swing = 0 }) {
     const D = this.B.expDensity;
     const v = Math.max(0, this.shown ?? 0);
     const layer = Math.floor(v / D.layer);
@@ -442,6 +442,12 @@ export class DensityGauge {
       g.translate(tx + tubeW / 2, ty + tubeH / 2);
       g.scale(swell, 1 + (swell - 1) * 0.4);
       g.translate(-(tx + tubeW / 2), -(ty + tubeH / 2));
+    }
+    // 2026-12-18：腰振りの舞姫（ui/hipSwayFx.js）：管が、底を支点に、振り子のように揺れる（枝管は揺れない。this.tube は、揺れる前の場所）
+    if (swing) {
+      g.translate(tx + tubeW / 2, ty + tubeH);
+      g.rotate(swing);
+      g.translate(-(tx + tubeW / 2), -(ty + tubeH));
     }
     // 管（先端は、少しふくらんだ丸い頭）
     g.fillStyle = 'rgba(0,0,0,0.55)';
@@ -748,6 +754,11 @@ export class DensityGauge {
     }
     // 2026-12-13：ぴゅっぴゅしているあいだ、相手のチャームポイントが管を搾る（胸・お尻は左右から挟む・口は吸い上げる・足は挟む・手は握る）
     if (this.part) this.drawPart(g, tx, ty, tubeW, tubeH);
+    if (swing) {   // 名前・倍率の字は、揺らさない（上の回転を戻す）
+      g.translate(tx + tubeW / 2, ty + tubeH);
+      g.rotate(-swing);
+      g.translate(-(tx + tubeW / 2), -(ty + tubeH));
+    }
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
     g.textBaseline = 'bottom';

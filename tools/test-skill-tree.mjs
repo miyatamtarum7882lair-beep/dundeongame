@@ -170,18 +170,18 @@ console.log('skill tree / climax kinds: ok');
   const keepThief = [...LINEAGES.thief.members];
   const keepBunny = [...LINEAGES.bunny.members];
   const at0 = LINEAGE_CORES.bunny.at[0];
-  LINEAGES.bunny.members.push('meltBunny', 'clingBunny', 'loveBunny', 'pleadBunny', 'nobodyYet');   // 1 つの系統に 11 人（いない ID は飛ばす）
+  LINEAGES.bunny.members.push('meltBunny', 'clingBunny', 'loveBunny', 'pleadBunny', 'nobodyYet');   // 1 つの系統に 13 人（いない ID は飛ばす）
   LINEAGES.gal.members = LINEAGES.gal.members.filter((id) => id !== 'meltBunny' && id !== 'clingBunny');
   LINEAGES.idol.members = LINEAGES.idol.members.filter((id) => id !== 'loveBunny' && id !== 'pleadBunny');
   LINEAGES.thief.members = ['hipThief'];   // 1 人だけの系統
   L.rebuildLineages();
-  assert.equal(lineageSize('bunny'), 12);   // 2026-12-05：香りのバニー・しゃがみバニーメイドが入って、もとは 8 人
+  assert.equal(lineageSize('bunny'), keepBunny.length + 4);   // 足した 4 人ぶん増える（いない ID は数えない）。もとの人数は、子が増えるたびに変わる（2026-12-19：飴玉うさぎの飼育委員で 9 人）
   assert.equal(WEB_SLOTS.filter((s) => s.lineage === 'bunny').at(-1).id, 'casinoBunny', 'ボスは、足しても最後の席');
   assert.ok(LINEAGE_CORES.bunny.at[0] > at0, '人数が増えると、段の目安も大きく');
   assert.equal(formationSize('bunny'), 8, '陣形は 8 人まで');
   assert.equal(lineageOf('meltBunny'), 'bunny');
   const W2 = buildWebWorld();
-  assert.ok(gap(W2.places) > 850, `11 人の系統でも、重ならない（${Math.round(gap(W2.places))}）`);
+  assert.ok(gap(W2.places) > 850, `13 人の系統でも、重ならない（${Math.round(gap(W2.places))}）`);
   assert.equal(W2.places.filter((x) => x.lineage === 'thief').length, 1);
   // もとに戻す
   LINEAGES.thief.members = keepThief;
@@ -225,7 +225,7 @@ console.log('skill tree / climax kinds: ok');
   assert.equal(lineageCoreLevel(q, 'gal', B).max, 4, '4 人の系統にも中央がある');
   const m0 = treeMul(q, 'jitoMaid', 'drain', B);
   addTreePoints(q, 'jitoMaid', { charm: 60, cruel: 60, tease: 30 }, B);
-  addTreePoints(q, 'nekoMaid', { charm: 30 }, B);   // 2026-12-15：メイドが 8 人になって、段の目安が上がった
+  addTreePoints(q, 'nekoMaid', { charm: 30, cruel: 30, tease: 30 }, B);   // 2026-12-19：メイドが 11 人（ハートのお手々・ぱふぱふ）になって、また上がった（tease も）   // 2026-12-18：メイドが 9 人（南京錠の地雷メイド）になって、また上がった   // 2026-12-15：メイドが 8 人になって、段の目安が上がった
   const lv = lineageCoreLevel(q, 'maid', B);
   assert.ok(lv.level >= 1, `メイドの誓い ${lv.level} 段（${lv.total}）`);
   assert.ok(treeMul(q, 'jitoMaid', 'drain', B) > m0);

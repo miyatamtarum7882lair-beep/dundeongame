@@ -23,7 +23,7 @@ export const heightK = (id) => HEIGHT_K[id] ?? 1;
 
 // 帽子・ヴェールで頭のてっぺんの髪が隠れる子：見えている緑の髪の上に、体の高さのこの割合だけ頭が続く（仮）
 export const HEAD_COVER = {
-  witchSuccubus: 0.08, shrinkWitch: 0.08, dropoutMage: 0.08, mage: 0.08, fallenMage: 0.08,
+  witchSuccubus: 0.08, shrinkWitch: 0.08, dropoutMage: 0.08, mage: 0.08, fallenMage: 0.08, cleavageWitch: 0.08,
   fallenSister: 0.06, hypnoSister: 0.06, glassSaint: 0.06, maskedNun: 0.06,
   bellGirl: 0.04, pirate: 0.04
 };

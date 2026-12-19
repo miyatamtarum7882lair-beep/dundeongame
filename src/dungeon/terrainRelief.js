@@ -577,7 +577,7 @@ function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, used, rn
         for (let v = 0; v < BD; v++) for (let u = 0; u < BW; u++) {
           const q = G(u, v);
           const k = at(q.x, q.y);
-          const part = u % 3 === 2;   // 仕切りの列
+          const part = u % 3 === 2 || (u % 3 === 0 && u === BW - 1);   // 仕切りの列。端に 1 列だけ余るときも、石の壁（2026-12-19：幅 4 の地下室で、牢にならない床が 1 マス、格子の奥に残って、どこからも行けなかった）
           if (v === BD - 1) {   // 牢の中（いちばん奥）。仕切りの列は壁
             if (part) continue;
             tiles[k] = TILE.FLOOR;

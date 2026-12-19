@@ -51,7 +51,7 @@ export const kickMethods = {
     if (e.greeter && !e.greeterFree) return false;
     if (e.intent?.skillId) return false;   // 予告した技は、そのまま使う
     const C = K(this);
-    if ((e.kickAt ?? -Infinity) + (C.cooldown ?? 8) > turn) return false;
+    if ((e.kickAt ?? -Infinity) + (this.girlHook?.('kickCooldown', e) ?? C.cooldown ?? 8) > turn) return false;   // 水泳部は、間隔が短い（2026-12-19）
     const hero = this.exp.hero;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
     if (this.kickReadyUnits().length) return false;   // 構えるのは、ひとりずつ
@@ -124,6 +124,7 @@ export const kickMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: info.hit, color, size: 26, life: 1.4, wobble: 0.1 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 6, shapes: ['heart', 'star', 'dot'], colors: [color, '#ffffff', '#ffd6ec'], count: 14, speed: [60, 150], size: [3, 8], life: 0.8, gravity: 120 });
     const swollen = this.otamaKickBonus?.() ?? { levels: 0, nodes: 0 };   // おたま肥大魔法でふくらんでいると、よけいにこぼれる（combatOtama.js）
+    const loose = this.girlHook?.('kickBonus', e, type) ?? null;   // 水泳部の「ほぐし蹴り」（2026-12-19）：ほぐれのハートがはじけて、そのぶん多くこぼれる { levels, nodes, ache }
     const big = swollen.levels > 0;
     const style = KICKERS[e.speciesId];
     const lines = big ? OTAMA_HIT_LINES : Math.random() < 0.5 && KICK_TYPE_LINES[type] ? KICK_TYPE_LINES[type] : KICK_HIT_LINES[style] ?? KICK_HIT_LINES.imp;
@@ -135,14 +136,14 @@ export const kickMethods = {
     const one = (i) => {
       const last = i === hits - 1;
       // 経験値が、まわりにこぼれる（ふくらんでいるぶんは、最後に）
-      const levels = (T.levels ?? 3) + (last ? swollen.levels : 0);
+      const levels = (T.levels ?? 3) + (last ? swollen.levels + (loose?.levels ?? 0) : 0);
       const made = this.spillFrom(e, levels, {
         label: `${info.name}……こぼれちゃった`, noCallout: !last,
         log: `金的「${info.name}」：${e.name}に、経験値が まわりにこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
       });
       result.made += made ?? 0;
       // ウェブのノードも、こぼれる（こぼれぬ器・余韻の守りがあれば、こぼれない）
-      const nn = (T.nodes ?? 0) + (last ? (T.lastNodes ?? 0) + swollen.nodes : 0);
+      const nn = (T.nodes ?? 0) + (last ? (T.lastNodes ?? 0) + swollen.nodes + (loose?.nodes ?? 0) : 0);
       if (!lockNodes) {
         for (let k = 0; k < nn; k++) {
           const t = this.spillTiles(1)[0];
@@ -156,7 +157,7 @@ export const kickMethods = {
       if (last) {
         if (!result.made && !result.nodes) this.emit('log', 'girlNote', { text: `${e.name}に、金的された……（何もこぼれなかった）` });
         this.emit('kickLanded', { by: e.id, made: result.made, nodes: result.nodes, type });
-        this.kickAcheStart(type, color);
+        this.kickAcheStart(type, color, loose?.ache ?? 0);
         this.emit('persist');
       }
     };
@@ -169,11 +170,11 @@ export const kickMethods = {
   },
 
   /** じんじん（2026-12-18）：蹴られた所が、しばらく うずく。歩くたびに濃くなる */
-  kickAcheStart(type = 'up', color = '#ff6fb5') {
+  kickAcheStart(type = 'up', color = '#ff6fb5', extra = 0) {
     const A = K(this).ache;
     const run = this.save?.currentRun;
     if (!A || !run || !(A.steps > 0)) return;
-    const steps = Math.round(A.steps * (type === 'knee' ? A.kneeMul ?? 1 : 1));
+    const steps = Math.round(A.steps * (type === 'knee' ? A.kneeMul ?? 1 : 1)) + Math.max(0, extra);   // extra：ほぐし蹴りは、当たりがやわらかく深い（水泳部）
     run.kickAche = { steps: Math.max(run.kickAche?.steps ?? 0, steps), color };
     this.emit('kickAche', { steps: run.kickAche.steps, color, start: true });
   },

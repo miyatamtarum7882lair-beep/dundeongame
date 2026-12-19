@@ -87,6 +87,7 @@ import { refTricksMethods } from './combatRefTricks.js';
 import { kneadMethods } from './combatKnead.js';   // もみほぐし（2026-12-15）
 import { kickMethods } from './combatKick.js';   // 金的（2026-12-15）
 import { finSuckMethods } from './combatFinSuck.js';   // 必殺ゲージに吸いつく（2026-12-16）
+import { academyMethods } from './combatAcademy.js';   // サキュバス学園の子：続いている搾り取り（腰振り・淫紋・谷間・キスマーク・足指・南京錠。2026-12-18）
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
 import { appearMethods } from './combatAppear.js';   // 女の子が、いきなり現れた（2026-12-17）
@@ -240,6 +241,7 @@ export class Combat extends Emitter {
   //   限界（2026-12-01。combatLimit.js）：拘束の外では、絶頂ゲージは limitFloor より下がらない（女の子はとどめを刺せない）
   mpFloor() {
     if (this.bound && this.sealOn?.()) return 1;   // おあずけの札（2026-12-15。combatEast.js）：拘束の中でも果てられない。sealOn は副作用なしの判定（札は必ず外れる）
+    if (this.bound && this.padlockOn?.()) return 1;   // 愛の南京錠（2026-12-18。battle/girls/academy/padlockMaid.js）：札と同じ。padlockOn は副作用なしの判定（錠は必ず外れる）
     if (this.bound && this.lockOn?.()) return 1;   // おあずけの鍵（2026-12-12。combatRefTricks.js）：拘束の中でも果てられない。lockOn は副作用なしの判定で、切れたら即 0 に戻る
     if (!this.bound && this.limitOn?.()) return this.limitSkillFloor?.() ?? this.limitFloor();
     return this.bound ? 0 : 1;
@@ -269,7 +271,7 @@ export class Combat extends Emitter {
   //   2026-12-01：尽きたら、まず「限界」に入る（すぐには果てない。combatLimit.js）。限界のあいだ、拘束の外では尽きない
   mpSpent() {
     if (this.hs.mp > this.mpFloor()) return false;
-    if (this.bound && (this.lockOn?.() || this.sealOn?.()) && !this.limitBypass && !this.limitEventHost?.()) return false;   // おあずけの札（2026-12-15）も   // おあずけの鍵（2026-12-12）：拘束の中では果てない。鍵は必ず切れる（combatRefTricks.js の lockOn）
+    if (this.bound && (this.lockOn?.() || this.sealOn?.() || this.padlockOn?.()) && !this.limitBypass && !this.limitEventHost?.()) return false;   // おあずけの札（2026-12-15）も   // おあずけの鍵（2026-12-12）：拘束の中では果てない。鍵は必ず切れる（combatRefTricks.js の lockOn）
     if (this.limitBypass || this.limitEventHost?.()) return true;   // 主人公が自分から受けたもの（イベント・おねだり）：今までどおり果てる
     if (this.limitOn?.()) return Boolean(this.bound) && this.hs.mp <= 0;
     if (this.B.limit?.enabled && !this.bound && !this.defeated && !this.solo && !this.climax?.isClimax?.() && !this.climax?.isAfterglow?.()) {
@@ -562,6 +564,7 @@ export class Combat extends Emitter {
     this.summonTurn?.();   // 召喚の子：召喚の器・魔法陣・召喚の詠唱（2026-12-12。combatSummon.js）
     this.refTurn?.();   // 契約の命令・おあずけの鍵・搾りの時間（2026-12-12。combatRefTricks.js）
     this.eastTurn?.();   // おあずけの札・指わっか・鈴の札・堕ちるおくすりの残り（2026-12-15。combatEast.js）
+    this.academyTurn?.();   // サキュバス学園の子：続いている搾り取りの 1 ターン（2026-12-18。combatAcademy.js）
     this.kneadTurn?.();   // もみほぐされているあいだ、少しずつ濃くなる（2026-12-15。combatKnead.js）
     this.otamaTurn?.();   // おたま肥大魔法の残りターン（2026-12-15。combatOtama.js）
     earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
@@ -649,6 +652,7 @@ mixin(Combat,
   kickMethods,
   finSuckMethods,
   eastMethods,
+  academyMethods,
   otamaMethods,
   appearMethods,
   skillOwnMethods,

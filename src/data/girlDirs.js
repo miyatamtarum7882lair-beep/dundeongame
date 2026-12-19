@@ -57,7 +57,12 @@ const FAV = {
   // 召喚の子（2026-12-12）
   tongueFiend: 'front', hornNun: 'front', goldEmpress: 'front', throneHips: 'back', roseBride: 'front', moonWolf: 'side', tailMaw: 'back',
   // 東洋の町の子（2026-12-15）
-  sealNymph: 'back', yuFox: 'front', fallenPaladin: 'front', nurseImp: 'front', pandaMaid: 'front', goldBikini: 'front'
+  sealNymph: 'back', yuFox: 'front', fallenPaladin: 'front', nurseImp: 'front', pandaMaid: 'front', goldBikini: 'front',
+  // サキュバス学園の子（2026-12-18）
+  hipSwayDancer: 'back', brushSensei: 'side', cleavageWitch: 'front', kissmarkCheer: 'front', toeGymnast: 'front', padlockMaid: 'front',
+  heartHandsMaid: 'front', hipDropNurse: 'back', lickClerk: 'front', candyBunny: 'front', stockingHonor: 'side', flickRunner: 'front',
+  fanserviceIdol: 'front', pressChemist: 'front', pafuMaid: 'front', thighSensei: 'front', heartbeatLibrarian: 'front', stringSensei: 'front',
+  bustPresident: 'front', kneadKickSwimmer: 'front', bosomMiko: 'front', thighClampAdventurer: 'front', liftGal: 'front'
 };
 
 /** その子の得意な向き（front・side・back） */

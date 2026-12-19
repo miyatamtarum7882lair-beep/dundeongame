@@ -109,7 +109,12 @@ export const PORTRAIT_HAIR_COLOR = {
   // 召喚の子（2026-12-12）
   tongueFiend: '#2a2030', hornNun: '#c83040', goldEmpress: '#f0d070', throneHips: '#4070d0', roseBride: '#f4d890', moonWolf: '#d8dce8', tailMaw: '#c8a8e8',
   // 東洋の町の子（2026-12-15）
-  sealNymph: '#ece8f4', yuFox: '#f4a0c0', fallenPaladin: '#f0d070', nurseImp: '#2a2030', pandaMaid: '#e8e8f0', goldBikini: '#f0c860'
+  sealNymph: '#ece8f4', yuFox: '#f4a0c0', fallenPaladin: '#f0d070', nurseImp: '#2a2030', pandaMaid: '#e8e8f0', goldBikini: '#f0c860',
+  // サキュバス学園の子（2026-12-18。もとの絵の髪の色）
+  hipSwayDancer: '#8a5a3a', brushSensei: '#2a2030', cleavageWitch: '#f0d070', kissmarkCheer: '#f490c0', toeGymnast: '#f0d070', padlockMaid: '#f4a0c8',
+  heartHandsMaid: '#7fd0ff', hipDropNurse: '#c8a8f0', lickClerk: '#2a2030', candyBunny: '#f0d070', stockingHonor: '#f0d070', flickRunner: '#3fc060',
+  fanserviceIdol: '#f0d070', pressChemist: '#2a2030', pafuMaid: '#f4a0c8', thighSensei: '#2a2030', heartbeatLibrarian: '#c8a8f0', stringSensei: '#2a2030',
+  bustPresident: '#e8e8f4', kneadKickSwimmer: '#e8eef8', bosomMiko: '#f0f0f8', thighClampAdventurer: '#f0c850', liftGal: '#a06a48'
 };
 
 // ステージ 1〜2：一枚絵の雰囲気で描き直す（目・髪・服・描かない物。性格・チャームポイント・ポーズは前のまま）

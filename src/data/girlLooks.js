@@ -11,6 +11,8 @@ import { SUMMON_DESIGNS } from './summonGirlDesigns.js';
 import { SUMMON_ART } from './summonGirls.js';
 import { EAST_DESIGNS } from './eastGirlDesigns.js';
 import { EAST_ART } from './eastGirls.js';
+import { ACADEMY_DESIGNS } from './academyGirlDesigns.js';
+import { ACADEMY_ART, ACADEMY_ENEMY } from './academyGirls.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -179,6 +181,13 @@ for (const [id, d] of Object.entries(SUMMON_DESIGNS)) {
 // 東洋の町の子 6 人（2026-12-15。docs/girls/prompts/east/<ID>.md）。髪型の ID は、依頼文の髪型の id（絵は public/assets/sprites/<ID>.<髪型の id>.png）
 for (const [id, d] of Object.entries(EAST_DESIGNS)) {
   GIRL_LOOKS[id] = EAST_ART[id] ? { art: EAST_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: d.hair[k].id, label: d.hair[k].label })) };
+  GIRL_NAMES[id] = d.name;
+}
+
+// サキュバス学園の子（2026-12-18。docs/girls/prompts/academy/<ID>.md）。実装した子だけ（data/academyGirls.js の ACADEMY_ENEMY）。絵が届くまで、似た子の絵を借りる（ACADEMY_ART）
+for (const id of Object.keys(ACADEMY_ENEMY)) {
+  const d = ACADEMY_DESIGNS[id];
+  GIRL_LOOKS[id] = ACADEMY_ART[id] ? { art: ACADEMY_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;
 }
 

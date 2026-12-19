@@ -31,6 +31,8 @@ import { STAGE5_KITS } from './stage5/index.js';
 import { SUMMON_KITS } from './summon/index.js';
 // 東洋の町の子（2026-12-15。docs/new-girls-2/design.md。battle/girls/east/）
 import { EAST_KITS } from './east/index.js';
+// サキュバス学園の子（2026-12-18。docs/academy/design.md。battle/girls/academy/）
+import { ACADEMY_KITS } from './academy/index.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -57,5 +59,6 @@ export const GIRL_KITS = {
   ...STAGE4_KITS,
   ...STAGE5_KITS,
   ...SUMMON_KITS,
-  ...EAST_KITS
+  ...EAST_KITS,
+  ...ACADEMY_KITS
 };

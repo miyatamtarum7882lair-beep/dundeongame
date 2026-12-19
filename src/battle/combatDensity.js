@@ -130,7 +130,7 @@ export const densityMethods = {
     const run = this.save.currentRun;
     const now = run?.expDensity ?? 0;
     if (!(now > 0) || this.bound || this.climax?.isClimax?.()) return;
-    if (this.sealOn?.()) return;   // おあずけの札のあいだは、歩いても減らない（2026-12-15）
+    if (this.sealOn?.() || this.padlockOn?.()) return;   // おあずけの札・愛の南京錠のあいだは、歩いても減らない（2026-12-15・12-18）
     const cap = (D.decayAboveMul - 1) / D.expPer;
     const above = Math.max(0, now - cap);
     const next = Math.max(0, now - now * (D.actionRate?.[kind] ?? 0) - above * (D.aboveRate?.[kind] ?? 0));
@@ -178,7 +178,7 @@ export const densityMethods = {
    */
   climaxWebCount(density = this.expDensity()) {
     const W = this.B.expDensity.webMix;
-    const dose = (this.eastDose?.() ?? 0) + (this.tentacleWeb?.() ?? 0);   // 注射の小悪魔ナースのおくすり（2026-12-15）・触手の吸いつき（2026-12-17）：1 つにつき、溶けこむノード +1・上限も +1
+    const dose = (this.eastDose?.() ?? 0) + (this.tentacleWeb?.() ?? 0) + (this.academyWebMelt?.() ?? 0);   // 淫紋の画数ぶんも（2026-12-18。combatAcademy.js）   // 注射の小悪魔ナースのおくすり（2026-12-15）・触手の吸いつき（2026-12-17）：1 つにつき、溶けこむノード +1・上限も +1
     if (!W || (!(density > 0) && !dose)) return 0;
     const mul = 1 + Math.max(0, density) * (this.B.expDensity.expPer ?? 0);
     const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5)) + dose;
@@ -189,6 +189,7 @@ export const densityMethods = {
   openClimaxPool() {
     const start = this.expDensity();
     this.climaxPool = { start, mul: this.densityExpMul(), burst: this.solo?.kind === 'burst', webN: this.climaxWebCount(start) };
+    this.academyClimaxOpen?.(this.climaxPool);   // 学園の子：淫紋の収穫（倍率）・あいた南京錠（ぜんぶ彼女へ）（2026-12-18）
     this.doseSpent?.();
     this.tentacleWebSpent?.();   // 触手でウェブに吸いつかれた分も（2026-12-17。combatTentacle.js）   // おくすりは、この絶頂で使いきる（2026-12-15。combatEast.js）
   },
@@ -196,7 +197,8 @@ export const densityMethods = {
   /** 最後のドレインで、濃さに混ざっていたウェブも、いっしょに吸われる（拘束している子へ、順に） */
   climaxWebDrain(pool, binders) {
     const n = pool?.webN ?? 0;
-    const live = binders.filter((b) => b.unit && this.exp.units.includes(b.unit));
+    const taker = pool?.nodeTaker && this.exp.units.includes(pool.nodeTaker) && pool.nodeTaker.hp > 0 ? pool.nodeTaker : null;   // 淫紋・南京錠：溶けたウェブは、ぜんぶその子へ（2026-12-18）
+    const live = taker ? [{ unit: taker }] : binders.filter((b) => b.unit && this.exp.units.includes(b.unit));
     if (!(n > 0) || !live.length || this.save.sandboxBackup) return 0;
     const W = this.B.expDensity.webMix ?? {};
     const hero = this.exp.hero;

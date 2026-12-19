@@ -55,7 +55,7 @@ export const kneadMethods = {
   kneadStart(e, forceStyle = null) {
     const C = K(this);
     const prev = this.kneadOn() ? this.knead : null;
-    const stacks = Math.min(C.maxStacks ?? 3, (prev?.stacks ?? 0) + 1);
+    const stacks = Math.min((C.maxStacks ?? 3) + (this.girlHook?.('kneadStackAdd', e) ?? 0), (prev?.stacks ?? 0) + 1);   // 水泳部は、もう 1 つ重ねられる（2026-12-19）
     const color = this.theme(e)?.main ?? '#ff8fc8';
     const kind = KNEADERS[e.speciesId];
     const style = ['squeeze', 'rub', 'foot'].includes(forceStyle) ? forceStyle : kind === 'foot' ? 'foot' : Math.random() < (KNEAD_SQUEEZE_CHANCE[kind] ?? 0.5) ? 'squeeze' : 'rub';
@@ -71,6 +71,7 @@ export const kneadMethods = {
     this.emit('log', 'girlNote', { text: `${e.name}に、${word}……（${C.turns ?? 5} ターン、経験値の濃さが上がりやすい${stacks > 1 ? `・×${stacks}` : ''}）` });
     this.emit('knead', { stacks, color, name: e.name, kind, style, start: !prev });
     this.addDensity((C.density ?? 10) * stacks * (style === 'squeeze' ? C.squeezeBurst ?? 1 : 1), { noMpCut: true });
+    this.girlHook?.('kneaded', e, this.knead);   // その子のしくみ（水泳部：ほぐれのハートが灯る。2026-12-19）
   },
 
   // ================= 主人公のターンの終わり（combat.endTurn から） =================

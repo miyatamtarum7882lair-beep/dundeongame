@@ -97,7 +97,34 @@ export const ENEMY_THEMES = {
   fallenPaladin: { main: '#ff7ab0', sub: '#ffd36b', glow: '#fff8e0', accent: '#101018' },
   nurseImp: { main: '#ff5fc8', sub: '#a050d0', glow: '#ffe6f6', accent: '#101010' },
   pandaMaid: { main: '#ff8fc8', sub: '#9fd0ff', glow: '#f0f8ff', accent: '#202028' },
-  goldBikini: { main: '#ff6fa8', sub: '#ffc23a', glow: '#fff4d0', accent: '#202020' }
+  goldBikini: { main: '#ff6fa8', sub: '#ffc23a', glow: '#fff4d0', accent: '#202020' },
+  // サキュバス学園の子（2026-12-18）
+  hipSwayDancer: { main: '#ff7ab0', sub: '#f0b040', glow: '#fff4d8', accent: '#181018' },
+  brushSensei: { main: '#ff6fa0', sub: '#3a4a8a', glow: '#ffe8f0', accent: '#d0103a' },
+  cleavageWitch: { main: '#ff7ad0', sub: '#b070ff', glow: '#f6e8ff', accent: '#181020' },
+  kissmarkCheer: { main: '#ff5fa8', sub: '#ffffff', glow: '#ffe6f2', accent: '#202020' },
+  toeGymnast: { main: '#ff8fc8', sub: '#8fd8ff', glow: '#f0faff', accent: '#3060c0' },
+  padlockMaid: { main: '#ff7ab8', sub: '#ffd6ea', glow: '#fff0f8', accent: '#c02060' },
+  // 2 回目（2026-12-19）
+  heartHandsMaid: { main: '#ff8fc0', sub: '#7fd0ff', glow: '#f0faff', accent: '#202028' },
+  hipDropNurse: { main: '#ff8fc0', sub: '#c8a8f0', glow: '#ffffff', accent: '#e04080' },
+  lickClerk: { main: '#ff6fb0', sub: '#a070e0', glow: '#ffe6f4', accent: '#201828' },
+  candyBunny: { main: '#ff8fc8', sub: '#f0d070', glow: '#fff6dc', accent: '#201820' },
+  stockingHonor: { main: '#ff7ab8', sub: '#9a6ad0', glow: '#f2e8ff', accent: '#181018' },
+  flickRunner: { main: '#ff8fb8', sub: '#7fd8f0', glow: '#fff8c8', accent: '#f0d040' },
+  // 3 回目（2026-12-19）
+  fanserviceIdol: { main: '#ff8fc0', sub: '#f0d070', glow: '#fff6dc', accent: '#3a3a80' },
+  pressChemist: { main: '#ff5f8f', sub: '#2a2030', glow: '#ffe0ea', accent: '#e02040' },
+  pafuMaid: { main: '#ff9fd0', sub: '#8fd0f0', glow: '#fff0f8', accent: '#202028' },
+  thighSensei: { main: '#e88fb0', sub: '#8a5a40', glow: '#ffeede', accent: '#402818' },
+  heartbeatLibrarian: { main: '#ff8fc8', sub: '#c8a8f0', glow: '#f6eeff', accent: '#808090' },
+  stringSensei: { main: '#ff9fc0', sub: '#f8f8ff', glow: '#fff4f8', accent: '#201820' },
+  // 4 回目（2026-12-19）
+  bustPresident: { main: '#ff8fc0', sub: '#2a3a78', glow: '#fff6dc', accent: '#e8c060' },
+  kneadKickSwimmer: { main: '#ff8fc8', sub: '#7fd8f0', glow: '#f0faff', accent: '#202028' },
+  bosomMiko: { main: '#ff8fb0', sub: '#e03a3a', glow: '#fff4ec', accent: '#a05a3a' },
+  thighClampAdventurer: { main: '#ff8fb8', sub: '#f0c850', glow: '#fff8e0', accent: '#202020' },
+  liftGal: { main: '#ff8fc0', sub: '#8fd0f0', glow: '#f0faff', accent: '#203060' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

@@ -26,6 +26,7 @@ export const soloMethods = {
   canSoloScene() {
     return !this.solo && !this.bound && !this.defeated && !this.climax.isClimax() && !this.climax.blocksBinding() && !this.choice && !this.encore
       && (!this.limitOn?.() || Boolean(this.begging))
+      && (!this.padlockOn?.() || Boolean(this.begging))   // 愛の南京錠（2026-12-18）も
       && (!this.sealOn?.() || Boolean(this.begging));   // おあずけの札（2026-12-15）：技のとどめでも果てない   // 限界のあいだは、おねだりのときだけ（女の子はとどめを刺せない。2026-12-01）
   },
 

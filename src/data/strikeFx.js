@@ -157,7 +157,9 @@ Object.assign(SKILL_FX, {
  *     tether     首輪・リード・鎖・操り糸：その子の手から主人公へ、桃色の鎖がのびて、拍ごとにくいっと引く
  *     whip       鞭：しなる鞭が、主人公のそばの床を打つ（当てない）
  *     camera     写真：カメラを構えて、ぱしゃっ（画面は光らせない。白いふちと、写真の札）
+ *     hud        HUD の演出（2026-12-18。サキュバス学園の子の看板）：左下の管・オーブに、その子のチャームポイントで直接（ui/academyFx.js）
  */
+import { ACADEMY_SKILL_OWN } from './academyGirls.js';
 export const SKILL_OWN = {
   niShot: 'inject', niBig: 'inject', niFall: 'injectFall',
   yfClone: 'clone', bfClone: 'clone', ofClone: 'clone', himeSplit: 'clone', pfSig: 'clone',
@@ -167,7 +169,8 @@ export const SKILL_OWN = {
   fpSig: 'ring', fpAlt: 'ring', fpBig: 'ring',
   geChain: 'tether', lxString: 'tether', ckSig: 'tether', mwAlt: 'tether', geAlt: 'tether', ckAsk: 'tether',
   qsWhip: 'whip',
-  mwFlash: 'camera'
+  mwFlash: 'camera',
+  ...ACADEMY_SKILL_OWN   // サキュバス学園の子の看板の技（2026-12-18。HUD に直接：型は 'hud'。ui/academyFx.js）
 };
 /**
  * 技そのものの演出の、拍の時刻。lead：始まってから 1 拍目まで（秒）・at：1 拍目からの拍・cast：1 拍目の何秒前に、その技のしくみを起こすか
@@ -184,7 +187,8 @@ export const OWN_TIMING = {
   ring: { lead: 0.5, at: [0, 0.5, 1.0], cast: 0.1, tailSec: 0.6 },
   tether: { lead: 0.6, at: [0, 0.5, 1.0], cast: 0, tailSec: 0.6 },
   whip: { lead: 0.55, at: [0, 0.55], cast: 0, tailSec: 0.6 },
-  camera: { lead: 0.6, at: [0], cast: 0, tailSec: 0.8 }
+  camera: { lead: 0.6, at: [0], cast: 0, tailSec: 0.8 },
+  hud: { lead: 0.55, at: [0, 0.45], cast: 0.1, tailSec: 0.7 }   // HUD の演出（サキュバス学園の子）：しくみは 1 拍目の少し前に起こす
 };
 /** その技が、技そのものの演出を持っていれば、その型 */
 export function ownFxOf(skillId) {

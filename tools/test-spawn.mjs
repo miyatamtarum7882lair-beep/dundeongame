@@ -7,7 +7,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 
 const all = B.dungeon.enemySpecies;
-const regular = all.filter((s) => !ENEMIES_BY_ID[s].strong && !(ENEMIES_BY_ID[s].boss && !ENEMIES_BY_ID[s].cloneSpawn));   // 最後の階だけのボス（カジノのバニー）は除く
+const regular = all.filter((s) => !ENEMIES_BY_ID[s].strong && !(ENEMIES_BY_ID[s].boss && !ENEMIES_BY_ID[s].cloneSpawn) && (ENEMIES_BY_ID[s].stage ?? 1) <= 6);   // 2026-12-18：サキュバス学園（ステージ 7）は、まだステージが無いので数えない   // 最後の階だけのボス（カジノのバニー）は除く
 const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
 
 // ---- まだ誰にも会っていなければ、補正は無い ----

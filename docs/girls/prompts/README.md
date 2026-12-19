@@ -12,6 +12,7 @@
 - **拘束は、静かに「つかまえている」絵**（2026-12-18 作り直し）：参考パックの依頼文には性的な言葉を使わない。部位ごとに、抱きしめる・耳もとに顔を寄せる・手をつかまえる・背中で寄りかかる・通せんぼ。2 コマの差は息づかいくらい（2〜4 ドット。足・体の向き・大きさは同じ）。全員分は `npm run sprite -- packs` で `work/<ID>/pack/<モーション>/` に作る（`src/data/spriteStyle.js` の `BIND_PLAIN_POSES`・`BIND_MOTION_RULE`）。
 - **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。
 - **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。意地悪・強気な子は、はっきり困り眉。
+- **頬の赤みは描かない**（2026-12-18）：チーク・赤い丸・斜線は無し。照れ・うっとりは、眉と目と口の形で見せる。元の表に「頬が赤い」「頬を染めて」が残っていても、依頼文にするときに取りのぞく（`src/data/spriteStyle.js` の `noBlush`）。狐の隈取り・紅の線のような化粧は残す。
 - **縦に引きのばさない**（2026-12-18）：顔はあごをとがらせない丸みのある形、首・胴は短く。縦長に描かれやすい子（ねこみみメイド）は `TALL_PRONE` で、もっと強く言う。それでも縦に伸びた絵は、組み込み（`npm run sprite -- build`）で、idle の比率（頭の幅に対する体の高さ）に合わせて縦だけ縮めて戻す（`TALL_PRONE` の子は自動。ほかの子は `scale.json` に `"squash": "auto"`、手で決めるなら `"squash": { "walk_side": 0.9 }`）。
 - **髪型は一枚絵・文に忠実でなくてよい**（2026-12-18）：見やすく似合う形なら変えてよい（同じ子のコマどうしはそろえる）。
 - **服は体のラインが出るもの**（2026-12-18）：体に張りつく薄い布・ニット・レオタード。上着は短め、スカートはタイトか短め。
@@ -131,6 +132,32 @@
 - [お世話係のチャイナメイド（pandaMaid）](east/pandaMaid.md)：16 種類 60 コマ
 - [金ビキニのギャル（goldBikini）](east/goldBikini.md)：13 種類 48 コマ
 
+## サキュバス学園の女の子（docs/academy/design.md）
+
+- [腰振りの舞姫（hipSwayDancer）](academy/hipSwayDancer.md)：14 種類 52 コマ
+- [淫紋の書道教師（brushSensei）](academy/brushSensei.md)：14 種類 52 コマ
+- [ハートのお手々のメイド（heartHandsMaid）](academy/heartHandsMaid.md)：14 種類 52 コマ
+- [ヒップドロップの保健の先生（hipDropNurse）](academy/hipDropNurse.md)：14 種類 52 コマ
+- [谷間の魔女（cleavageWitch）](academy/cleavageWitch.md)：14 種類 52 コマ
+- [キスマークの応援団長（kissmarkCheer）](academy/kissmarkCheer.md)：14 種類 52 コマ
+- [舐めあげの購買部（lickClerk）](academy/lickClerk.md)：14 種類 52 コマ
+- [飴玉うさぎの飼育委員（candyBunny）](academy/candyBunny.md)：14 種類 52 コマ
+- [胸の天秤の生徒会長（bustPresident）](academy/bustPresident.md)：14 種類 52 コマ
+- [ファンサの軽音部アイドル（fanserviceIdol）](academy/fanserviceIdol.md)：14 種類 52 コマ
+- [のしかかりの化学部長（pressChemist）](academy/pressChemist.md)：13 種類 48 コマ
+- [ぱふぱふのメイド喫茶（pafuMaid）](academy/pafuMaid.md)：14 種類 52 コマ
+- [足指の新体操部（toeGymnast）](academy/toeGymnast.md)：14 種類 52 コマ
+- [ストッキングの魔法薬学の優等生（stockingHonor）](academy/stockingHonor.md)：14 種類 52 コマ
+- [太ももの古文教師（thighSensei）](academy/thighSensei.md)：14 種類 52 コマ
+- [心音の図書委員（heartbeatLibrarian）](academy/heartbeatLibrarian.md)：14 種類 52 コマ
+- [ほぐし蹴りの水泳部（kneadKickSwimmer）](academy/kneadKickSwimmer.md)：14 種類 52 コマ
+- [糸引きの数学教師（stringSensei）](academy/stringSensei.md)：14 種類 52 コマ
+- [でこぴんの陸上部（flickRunner）](academy/flickRunner.md)：14 種類 52 コマ
+- [懐であたためる狐巫女（bosomMiko）](academy/bosomMiko.md)：14 種類 52 コマ
+- [太もも挟みの冒険部（thighClampAdventurer）](academy/thighClampAdventurer.md)：13 種類 48 コマ
+- [リフティングの臨海ギャル（liftGal）](academy/liftGal.md)：14 種類 52 コマ
+- [南京錠の地雷メイド（padlockMaid）](academy/padlockMaid.md)：14 種類 52 コマ
+
 ## 仲間と、堕ちた仲間
 
 - [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
@@ -158,4 +185,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 5022 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 6210 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

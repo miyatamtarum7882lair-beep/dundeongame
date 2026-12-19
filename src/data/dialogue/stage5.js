@@ -4,6 +4,7 @@
 import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';
 import { SUMMON_DIALOGUE_SPEC, SUMMON_MID } from './summon.js';   // 召喚の子（2026-12-12）も
 import { EAST_DIALOGUE_SPEC, EAST_MID } from './east.js';   // 東洋の町の子（2026-12-15）も
+import { ACADEMY_DIALOGUE_SPEC, ACADEMY_MID } from './academy.js';   // サキュバス学園の子（2026-12-18）も
 
 function skillLinesOf(id) {
   const out = {};
@@ -406,7 +407,8 @@ const MID = {
 };
 for (const [id, d] of Object.entries(SUMMON_DIALOGUE_SPEC)) RAW[id] = D(d);   // 召喚の子（2026-12-12。dialogue/summon.js）
 for (const [id, d] of Object.entries(EAST_DIALOGUE_SPEC)) RAW[id] = D(d);   // 東洋の町の子（2026-12-15。dialogue/east.js）
-Object.assign(MID, SUMMON_MID, EAST_MID);
+for (const [id, d] of Object.entries(ACADEMY_DIALOGUE_SPEC)) if (STAGE5_TABLE[id]) RAW[id] = D(d);   // サキュバス学園の子（2026-12-18。dialogue/academy.js）
+Object.assign(MID, SUMMON_MID, EAST_MID, ACADEMY_MID);
 for (const [id, list] of Object.entries(MID)) if (RAW[id]) RAW[id].lines.mid = list;
 
 export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {

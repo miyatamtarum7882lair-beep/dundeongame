@@ -393,8 +393,12 @@ export class LevelHud {
     g.fillText(num, 0, 0);
     g.restore();
     g.restore();   // オーブ（squash）ここまで
+    this.afterOrb?.(g);   // 2026-12-18：オーブの前・EXP の札の後ろに描くもの（谷間の魔女の胸。ui/academyFx.js の drawOverLevel）
 
-    // EXP の札
+    // EXP の札（字のそろえ方は、オーブの中で決めたものが restore で消えるので、ここで決め直す。2026-12-19：札の字が右へずれて、ウェブの札にかかっていた）
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
     const label = big ? `EXP  ${hero.exp} / ${need}` : `${hero.exp} / ${need}`;   // 大きく置くとき：EXP の字は札の中に
     g.font = `bold 12px ${fontFamily}`;
     let w = Math.max(84, g.measureText(label).width + 22);

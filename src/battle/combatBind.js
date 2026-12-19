@@ -425,6 +425,7 @@ export const bindMethods = {
     for (const b of [...bound.binders]) if (this.bound === bound) this.girlHook('bindSecond', b.unit, b, bound);   // 女の子ごとのしくみ
     for (const b of [...bound.binders]) if (this.bound === bound) this.webCoreBindSecond?.(b.unit);   // 魔性の力：貢がせ（2026-12-01）
     if (this.bound === bound) this.spillBindSecond?.(bound);   // こぼれ拘束：こぼれ続ける（combatSpill.js）
+    if (this.bound === bound) this.padlockBindSecond?.();   // 愛の南京錠：錠の下で濃さが溜まる・底についたまま続くと、彼女があけにくる（2026-12-18。battle/girls/academy/padlockMaid.js）
     if (this.bound === bound) this.sealBindSecond?.();   // おあずけの札：札の下で濃さが溜まる・底についたまま続くと、はがされる（2026-12-15。combatEast.js）
     if (this.bound === bound) this.refBindSecond?.();   // おあずけの鍵の見張り・二人のささやき（2026-12-12。combatRefTricks.js）
   },
@@ -596,6 +597,7 @@ export const bindMethods = {
   //   失った量（帳簿 expLedger）が足りなければ、足りない分を主人公から吸う。多ければ、敵が得る量をそこまで増やす
   // 戻り値：見せる量（主人公が失った量と同じ）
   gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null, fromHero = true } = {}) {
+    if (fromHero && !npc && !shared) enemy = this.academyHarvester?.(enemy) ?? enemy;   // あいた南京錠：絶頂の収穫は、ぜんぶ鍵の彼女へ（2026-12-18。combatAcademy.js）
     if (amount > 0 && fromHero && !npc) this.bodyOnDrain?.(enemy);   // 大きな胸・お尻が育つ（2026-12-01。combatBigBody.js）
     if (this.exhausted && !this.defeated && enemy && !npc) this.exhaustDefeat(enemy);
     if (!(amount > 0)) return;

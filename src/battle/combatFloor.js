@@ -70,6 +70,7 @@ export const floorMethods = {
     this.kickFloorStart?.();   // 金的の構えも（2026-12-15）
     this.finSuckFloorStart?.();   // 必殺ゲージに吸いつくのも（2026-12-16）
     this.tentacleFloorStart?.();   // 触手の吸いつきも（2026-12-17）
+    this.academyFloorStart?.();   // 学園の子の続いている搾り取りも、階をまたがない（2026-12-18）
     this.eastFloorStart?.();   // おあずけの札・鈴の札・指わっか・堕ちるおくすりも（おくすりは残る。2026-12-15）
     this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
     if (!theme) return;

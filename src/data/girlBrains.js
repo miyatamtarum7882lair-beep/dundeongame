@@ -127,7 +127,31 @@ export const GIRL_BRAINS = {
   fallenPaladin: { role: 'sniper', quirks: ['loner', 'tease'], line: '離れた所から指の輪でしごいて、濃くしてから口で受ける' },
   nurseImp: { role: 'trickster', quirks: ['opportunist', 'ripe'], ripeAt: 1000, line: 'ウェブに注射して、次の絶頂でノードごと搾る' },
   pandaMaid: { role: 'binder', quirks: ['opportunist', 'early'], line: '小さくして、抱っこして、足の裏でふみふみ' },
-  goldBikini: { role: 'teaser', quirks: ['tease', 'early'], line: 'たまたまをもんでから、先っぽをカリカリしてゲージを上げる' }
+  goldBikini: { role: 'teaser', quirks: ['tease', 'early'], line: 'たまたまをもんでから、先っぽをカリカリしてゲージを上げる' },
+  // サキュバス学園の子（2026-12-18）：みんな、搾り取りの名手
+  hipSwayDancer: { role: 'collector', quirks: ['hunter', 'feeder'], line: '腰を振って雫を振り出させ、踊りながら拾い集める' },
+  brushSensei: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 1000, line: '離れた所から淫紋を書き上げて、果てたときにウェブごと収穫' },
+  cleavageWitch: { role: 'trickster', quirks: ['opportunist', 'loner'], line: '見える所からレベルのオーブを谷間に沈めて、溶かしとる' },
+  kissmarkCheer: { role: 'sniper', quirks: ['loner', 'tease'], line: '投げキッスでオーブに吸い口を残して、離れたまま吸いつづける' },
+  toeGymnast: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、足の指でノードをひとつずつ抜く' },
+  padlockMaid: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 1200, line: '錠をかけて溜めさせ、鍵を少しずつ回して、最後は自分の前であける' },
+  heartHandsMaid: { role: 'support', quirks: ['ripe', 'crowd'], ripeAt: 1000, line: '管の先にハートの手を出して待ち、だれかに果てさせて、ぜんぶ受け止める' },
+  hipDropNurse: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりに来て、お尻でどすん。飛び散った雫を片づけて回る' },
+  lickClerk: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、管を下から舐めあげ、あふれたぶんを舐めとる' },
+  candyBunny: { role: 'binder', quirks: ['early', 'loner'], line: 'となりでレベルのオーブを口にふくみ、転がして溶かす' },
+  stockingHonor: { role: 'trickster', quirks: ['opportunist', 'loner'], line: '見える所からウェブのオーブをストッキングで包み、網目からノードをこし出す' },
+  flickRunner: { role: 'collector', quirks: ['hunter', 'pounce'], line: 'となりでオーブを弾いて雫を飛ばし、ダッシュで拾う' },
+  fanserviceIdol: { role: 'sniper', quirks: ['tease', 'crowd'], line: '見える所からファンサを送って、EXP をハートにして吸い寄せる。近づかれると、ハグ会' },
+  pressChemist: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりに来て、胸を乗せ、体重をかけて雫を押し出す。こぼれた雫を回収する' },
+  pafuMaid: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで、ぱふぱふして、中身を管に溶かしこみ、果てたときに、ぜんぶもらう' },
+  thighSensei: { role: 'binder', quirks: ['early', 'loner'], line: 'となりで 2 つのオーブを太ももにはさみ、きゅっ、と閉じて、ノードを押し出す' },
+  heartbeatLibrarian: { role: 'sniper', quirks: ['opportunist', 'loner'], line: '見える所から鼓動を重ねて、ひと打ちごとに経験値をくみ出す' },
+  stringSensei: { role: 'binder', quirks: ['early', 'tease'], line: 'となりで管の先をつまんで、糸を引いてのばし、すする' },
+  bustPresident: { role: 'trickster', quirks: ['opportunist', 'tease'], line: '見える所から 2 つのオーブを胸に乗せて量り、重いほうを谷間ではさんで没収する' },
+  kneadKickSwimmer: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりでオーブをもみほぐして、ほぐれたところを蹴り、こぼれた雫を泳ぐように拾う' },
+  bosomMiko: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりでウェブのオーブを懐に抱き入れて溶かし、果てたときに、溶けたノードをぜんぶもらう' },
+  thighClampAdventurer: { role: 'binder', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで濃さの管を太ももではさんで締め、濃くして、果てたときの上乗せをもらう' },
+  liftGal: { role: 'collector', quirks: ['hunter', 'tease'], line: 'となりでオーブを足の甲ではずませて雫を飛ばし、あとで拾い集める' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

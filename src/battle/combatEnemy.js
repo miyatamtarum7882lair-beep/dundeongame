@@ -112,7 +112,10 @@ export const enemyMethods = {
       const pending = e.pendingSkill;
       e.pendingSkill = null;
       const range = this.skillRangeOf(e, pending.skillId);
-      if (dist > range || (pending.category === 'bind' && dist > 1)) return 'move';
+      if (dist > range || (pending.category === 'bind' && dist > 1)) {
+        this.girlHook('skillMiss', e, pending.skillId, dist);   // 予告のあいだに離れられた（2026-12-19：ヒップドロップの空振り）
+        return 'move';
+      }
       if (pending.category === 'bind') this.startBound(e, pending.skillId, pending.ctx?.preFlashed);
       else this.useSkill(e, pending.skillId, pending.ctx);
       return null;
