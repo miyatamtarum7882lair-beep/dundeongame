@@ -23,6 +23,7 @@
 //   画面は揺らさない・点滅させない・主人公は覆わない。
 import { fxImg, drawFxAt, drawFxMorph } from './fxImages.js';
 import { drawPinchSide, drawLips, drawStomp } from './squeezeParts.js';
+import { tubeTopPath } from './tubeBust.js';
 import { Bits, PINK, pill, strokeWave, clamp01, rgba } from './academyParts.js';
 
 const PERIOD = 0.8;      // 1 往復（秒）。2026-12-20（12）：参考用です の動画 8 本を測ると、0.53〜1.13 秒（まん中は 0.8 秒）。ふたりの組は 0.73〜0.80 秒
@@ -134,6 +135,7 @@ const NEAR = { fit: 0.84, foot: 1.16, lag: 0, in: 0 };                   // 手�
 const FAR = { fit: 0.72, foot: 0.74, lag: 0.12, in: 0.1, dim: 0.8 };     // 奥の丸み（上。少し小さく・少し遅れる・少し暗い）
 const SIDE1 = { fit: 1.2, foot: 1.16, lag: 0, in: 0 };                   // 2 つの丸みを 1 枚に描いた絵
 const MUNI = { fit: 1.1, foot: 1.16, lag: 0, in: 0 };                    // 正面の胸もと・うしろ姿のお尻を、内へ寄せた絵（丸みが、横に 2 つ）
+const MUNI_PEEK = 0.36;    // _muni の絵：管の上から、ここ（管の高さの何倍か）までは、絵を切り欠いて、管の先を見せる
 const MUNI_PUSH = 0.5;     // 合わせ目が、押されて動く幅（管の太さの何倍か）
 const WRAP = { fit: 0.86, foot: 1.16, lag: 0, in: 0 };                   // 両がわからはさむ（管の上 3 割は、出したまま）
 const WORK_Y = 0.14;       // 出てきた管の先をしごく手の、にぎる所（管の上から、管の高さの何倍か）
@@ -254,7 +256,7 @@ export class DuoPinchFx {
       // むにむに：胸・お尻どうしは、合わせ目が、押すがわから、押されるがわへ動く
       const muni = lay.kind === 'duo' && round(this.L) && round(this.R);
       const seamX = muni ? (this.press(-1) - this.press(1)) * gw * MUNI_PUSH * k : 0;
-      if (muni) { o.muni = true; o.cx = cx + seamX; }
+      if (muni) { o.muni = true; o.cx = cx + seamX; o.tube = tube; }
       this.at = { cx, tw: gw, from: tube.y + H * (lay.kind === 'wrap' ? 0.4 : 0.24) };
       g.save();
       g.globalAlpha *= clamp01(k * 1.6);
@@ -296,7 +298,7 @@ export class DuoPinchFx {
   }
 
   /** 左右の 1 つ。put：丸みの置き方（NEAR・FAR・SIDE1・WRAP。無ければ、もとの置き方）・suffix：絵の名前の続き（'_side'） */
-  side(g, slot, side, { cx, cy, H, gw, k, top, muni = false }, put = null, suffix = '') {
+  side(g, slot, side, { cx, cy, H, gw, k, top, muni = false, tube = null }, put = null, suffix = '') {
     const p = (strokeWave(this.t - (side > 0 ? (this.mode === 'sync' ? SYNC_LAG : 0.5) : 0) - (put?.lag ?? 0), 'press') + 1) / 2;
     if (slot.part === 'foot' && !soft(slot)) { this.foot(g, slot, side, { cx, H, gw, k, top }, { yc: 0.5, L: H * FOOT_L, p }); return; }
     const name = artName(slot, suffix);
@@ -330,6 +332,15 @@ export class DuoPinchFx {
       px = b.x1; py = (b.y0 + b.y1) / 2;
     }
     g.save();
+    // 2026-12-20（15）：届いた _muni の絵は、肩・えりまで入った、正面の胸もと。内がわの肩と腕が、管の先を隠すので、
+    //   管の輪郭のうち、押しあう所（MUNI_PEEK）より上だけ、絵を描かない（ふたりの肩のあいだから、管の先がのぞく）
+    if (muni && tube && suffix === '_muni') {
+      const yC = top + H * MUNI_PEEK;
+      g.beginPath();
+      g.rect(-4000, -4000, 8000, 8000);
+      tubeTopPath(g, tube, yC - 5, yC - 5, yC);
+      g.clip('evenodd');
+    }
     g.translate(cx + side * inner, y);
     g.scale(-side, 1);
     if (kind === 'soft') {
