@@ -42,7 +42,7 @@ const at = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.ty + d
 
 // ---- データ：どの組も、どこかでそろう ----
 {
-  const count = { dungeon: 0, meadow: 0, district: 0, mansion: 0, brothel: 0 };
+  const count = { dungeon: 0, meadow: 0, district: 0, mansion: 0, brothel: 0, academy: 0 };   // 2026-12-20：サキュバス学園
   for (const E of GIRL_COMBOS) {
     const at2 = COMBO_HOMES[E.id];
     assert.ok(at2.length, `${E.id}：そろうステージがある（${E.members.join('・')}）`);

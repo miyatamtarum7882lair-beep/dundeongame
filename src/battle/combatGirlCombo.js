@@ -16,6 +16,7 @@ import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
 import { MANSION_ROOMS, MANSION_COMBOS, MANSION_ROOM_COMBO } from '../data/mansionRooms.js';
 import { pick as pickOne } from '../core/util.js';
+import { orbHeld } from './girls/academy/common.js';
 
 // 組の子のひとこと（どの子が言ってもよい形）
 const COPY_LINES = ['見てて……えいっ♡', 'わたしも、まねしちゃお♡ ……えいっ', 'さっきの技、こうでしょ？ ……それっ', 'お手本どおりに……えいっ♡'];
@@ -24,6 +25,7 @@ const LEASH_LINES = ['どこ行くの？ ……つながってるんだよ♡', 
 const JEALOUS_LINES = ['ちょっと！ その子ばっかり、ずるい……！', 'その子ばっかり構って……わたしも見てよ！', 'むー……次は、わたしにしてよね', 'その子に夢中なの？ ……いいもん、もっと強くなるから'];
 const SQUEEZE_IN_LINES = ['せまいから、逃げられないね♡', 'すきまがあったから、来ちゃった♡', 'ぎゅうぎゅう♡ ……もう、身動きとれないね'];
 const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
+const PINCH_WORD = { bust: '胸', hip: 'お尻', foot: '足', hand: '手', mouth: '口' };
 
 /** 組の絆の段ごとの効果（知らせの文） */
 export const COMBO_BOND_TEXT = { 1: 'この組の技 ×1.1', 2: '相方を連れてきやすい', 3: 'この組の技を構えやすい', 4: '技の効果が強い（デバフ ×1.5・ターン +2）', 5: '絆の極み：果てない組も果てる・交代搾りは 2 回・技 ×1.25' };
@@ -280,6 +282,7 @@ export const girlComboMethods = {
         this.emit('log', 'girlNote', { text: `${u.name}に、鎖でつながれた（${f.turns ?? 8} ターン）。${f.range ?? 3} マスより離れると、引っぱられて我慢が減る。${u.name}を倒すと、ほどける` });
         break;
       }
+      case 'pinch': this.duoPinchStart(combo, f); break;   // 2026-12-20：ふたりのチャームポイントで、濃さの管をはさむ
       case 'trail': {
         // 匂い・鈴の音が残る（turns ターン）：毎ターン、近くの子 n 人に、居場所を知られる
         this.exp.comboTrail = { turns: f.turns ?? 5, n: f.n ?? 1 };
@@ -470,6 +473,7 @@ export const girlComboMethods = {
       this.lureNearest?.(tr.n);
       if (tr.turns <= 0) ex.comboTrail = null;
     }
+    this.duoPinchTurn();   // ふたりはさみ（2026-12-20）
     // 嫉妬：片方が叩かれていたら、もう片方が怒って強くなる
     for (const E of GIRL_COMBOS) {
       if (!E.jealous) continue;
@@ -490,6 +494,69 @@ export const girlComboMethods = {
     this.comboAfterTurn?.();   // 組み合わせ技の余韻のイベント（2026-12-04。combatComboScene.js）
     this.comboTags();
     this.schemeTags?.();
+  },
+
+  // ---------------- ふたりはさみ（2026-12-20。サキュバス学園の組。docs/academy/combos.md） ----------------
+  /**
+   * 組の子のチャームポイント（胸・お尻・足・手）が、濃さの管を左右からはさむ（口の子は、管の先をくわえる）。
+   *   turns ターンのあいだ、毎ターン、こすって、濃さ +density（最後のターンは ×finalMul）。レベルも雫も取らない。
+   *   はさんでいる子が 2 人、range マス以内にいるあいだ続く。離れる・倒すと、ほどける（かならず、ほどける）。
+   *   効果：{ do: 'pinch', turns, density, finalMul, range, parts: [部位…]（省略：その子の部位）, tip: 管の先に回る子の番号（3 人組）, mode: 'alt' かわりばんこ・'sync' そろえて }
+   *   HUD の演出へは 'duoPinch'（ui/duoPinchFx.js）
+   */
+  duoPinchStart(combo, f) {
+    const E = this.comboEntry(combo);
+    const ex = this.exp;
+    const units = this.comboUnits(combo).filter((u) => alive(this, u));
+    if (!E || units.length < 2 || ex.duoPinch || this.defeated) return false;
+    if (orbHeld(this, 'level') || orbHeld(this, 'web')) return false;   // 学園の子が、管・オーブを押さえているあいだは、はさめない
+    const S = units.map((u) => ({ id: u.speciesId, unit: u.id, name: u.name, part: f.parts?.[E.members.indexOf(u.speciesId)] ?? this.attrOf?.(u.speciesId, 'bust') ?? 'bust', color: this.theme(u).main }));
+    // 置き方：管の先に回る子（tip。口・足・お尻）と、左右の 2 人。2 人組で片方が口なら、口が先・もう片方が、左右からはさむ
+    const ti = f.tip != null ? S.findIndex((s) => s.id === E.members[f.tip]) : (S.length === 2 ? S.findIndex((s) => s.part === 'mouth') : -1);
+    const tip = ti >= 0 ? S[ti] : null;
+    const rest = S.filter((_, i) => i !== ti);
+    const [left, right] = rest.length >= 2 ? rest : [rest[0], rest[0]];
+    if (!left || left.part === 'mouth' || right.part === 'mouth') return false;   // 口は、横からは、はさめない
+    const G = this.B.girlCombo?.pinch ?? {};
+    const turns = f.turns ?? G.turns ?? 4;
+    ex.duoPinch = { id: E.id, name: E.name, owners: [...new Set(S.filter((s) => s === tip || s === left || s === right).map((s) => s.unit))], turns, total: turns, n: 0,
+      density: f.density ?? G.density ?? 6, finalMul: f.finalMul ?? G.finalMul ?? 1.5, range: f.range ?? G.range ?? 2, left, right, tip, mode: f.mode ?? 'alt', sum: 0 };
+    this.emit('duoPinch', { phase: 'on', name: E.name, left, right, tip, turns, mode: f.mode ?? 'alt' });
+    this.emit('se', { id: 'pafuBounce', gain: 0.8 });
+    const hero = ex.hero;
+    this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 130, text: `${PINCH_WORD[left.part] ?? ''}と${PINCH_WORD[right.part] ?? ''}に、管をはさまれた……♡`, color: left.color, size: 18, life: 1.6 });
+    this.emit('log', 'girlNote', { text: `${E.name}……${S.map((s) => s.name).join('と')}に、経験値の濃さの管をはさまれた（${turns} ターン）。こすられるたびに、濃くなる。2 人から ${ex.duoPinch.range} マスより離れるか、どちらかを倒すと、ほどける` });
+    return true;
+  },
+
+  duoPinchTurn() {
+    const ex = this.exp;
+    const dp = ex?.duoPinch;
+    if (!dp) return;
+    const hero = ex.hero;
+    const near = dp.owners.map((id) => ex.units.find((u) => u.id === id)).filter((u) => alive(this, u) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= dp.range);
+    if (this.defeated || near.length < 2) { this.duoPinchEnd(near.length ? 'away' : 'gone'); return; }
+    dp.turns -= 1;
+    dp.n += 1;
+    const last = dp.turns <= 0;
+    const gain = this.addDensity(dp.density * (last ? dp.finalMul : 1), { noMpCut: true }) ?? 0;
+    dp.sum += gain;
+    this.densityPopup?.(gain, 1);
+    this.emit('duoPinch', { phase: 'rub', n: dp.n, left: dp.turns, gain, last });
+    this.emit('se', { id: dp.n % 2 ? 'pafuBounce' : 'heartPop', gain: 0.6 });
+    const E = COMBO_BY_ID2[dp.id];
+    if (E?.chant?.length && (last || Math.random() < 0.5)) this.speak(pickOne(near), last ? E.finish : pickOne(E.chant));
+    if (last) this.duoPinchEnd('done');
+  },
+
+  /** ほどける（why：'done' さいごまで・'away' 離れた・'gone' 倒した／いない） */
+  duoPinchEnd(why = 'done') {
+    const ex = this.exp;
+    const dp = ex?.duoPinch;
+    if (!dp) return;
+    ex.duoPinch = null;
+    this.emit('duoPinch', { phase: 'off', why });
+    this.emit('log', 'girlNote', { text: why === 'done' ? `${dp.name}：はさんでいた管が、はなされた（濃さ +${Math.round(dp.sum)}）` : `${dp.name}：はさんでいた管が、ほどけた${why === 'away' ? '（離れた）' : ''}` });
   },
 
   /** 頭の上の「♥組」の札：その階に、組の相方がいる子（2026-12-01：相方は、生きていて・眠っていない子だけ。表示のたびにも確かめる：comboTagLive） */

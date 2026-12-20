@@ -52,6 +52,6 @@ export const STAGE_GUESTS = {
   academy: {
     theme: '学園に通う子・見学に来た子',
     girls: ['prefect', 'seniorWitch', 'bully', 'dropoutMage', 'traineeSuccubus', 'nigiIdol'],
-    combos: []
+    combos: ['dressCheck', 'witchLesson', 'libraryTutor', 'nurseIntern', 'idolUnit', 'patrolTrio']   // 2026-12-20：学園のゲストとの組（data/academyCombos.js）。いじめっ子は、組に入らない
   }
 };

@@ -5,6 +5,7 @@
 //   着いた先（altarRite）：祭壇に寝かされ、その部位で beats 回責められる。
 //     そのたびに経験値が祭壇に捧げられ（その部位の子みんなのスキルウェブが進む）、最後に「◯◯に弱い」が刻まれ、
 //     その部位の子みんなが強くなる（1 人 1 回）。限界のあいだなら、そのまま祭壇で果てさせられる（果てた分も祭壇へ）
+//   管から捧げる（2026-12-20）：儀式のあいだ altar.rite ＝ true（ui/worldOverlays.js：寝かされた姿・祭壇の管）。捧げるたびに 'offerDrain'（ui/offerDrainFx.js：濃さの管から、祭壇へ吸い出される HUD の演出）
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { pick } from '../core/util.js';
 
@@ -109,6 +110,9 @@ export const partAltarMethods = {
     const hy = () => this.head(hero).y;
     this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
     ex.holdBusy(total);
+    const altar0 = spot.altar ?? this.partAltars().find((a) => a.x === spot.at?.x && a.y === spot.at?.y);
+    if (altar0) { altar0.rite = true; this.later(total + 0.4, () => { altar0.rite = false; }); }
+    this.emit('offerDrain', { site: 'altar', attr: spot.attr, color: L.color, label: L.label, hold: true, sec: total });
     // ①寝かされる：祭壇の紋様がひらく
     this.fx({ type: 'glyph', x: ap.x, y: ap.y + 34, style: 'heart', color: L.color, sub: '#ffd6ec', r: 96, life: total, spin: 1.2 });
     this.fx({ type: 'ring', x: ap.x, y: ap.y + 20, r: 80, squash: 0.45, color: L.color, width: 5, alpha: 0.9, life: 0.7 });
@@ -217,7 +221,11 @@ export const partAltarMethods = {
     const amount = this.expForLevels(Math.max(1, Math.round(this.spillLevels() * drops)));
     const res = this.drainHeroExp(0, { exact: amount, quiet: true });
     const lost = res?.lost ?? 0;
-    if (lost > 0) this.altarAdd(spot, lost, { from: this.body(this.exp.hero), final, by: e });
+    if (lost > 0) {
+      this.altarAdd(spot, lost, { from: this.body(this.exp.hero), final, by: e });
+      const L = this.altarLook(spot.attr);
+      this.emit('offerDrain', { site: 'altar', attr: spot.attr, color: L.color, label: L.label, n: drops, exp: lost, last: final, sec: 1.4 });
+    }
     return lost;
   },
 

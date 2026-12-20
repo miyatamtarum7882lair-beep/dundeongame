@@ -32,6 +32,7 @@
 import { GIRL_KITS } from './girls/index.js';
 import { kitIdOf } from '../data/enemies.js';
 import { earLickRealtime, lickAttackMul } from './girls/stage4/earLick.js';
+import { slimeSleeveRealtime } from './girls/slimeSleeve.js';
 import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
 import { treeEffects, webSkillMul } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -73,6 +74,7 @@ export const girlMethods = {
     this.portraitKissRealtime?.(dt, paused);   // 肖像画のキス（2026-12-14。combatPortraitKiss.js）
     for (const kit of this.girlKitsHere()) if (!(paused && kit.rangedRealtime)) kit.realtime?.call(this, dt);
     earLickRealtime(this, dt, paused);   // 遠隔耳舐め（止まっても、なめている音は鳴り続ける）
+    slimeSleeveRealtime(this, dt, paused);   // 遠隔スライム操作魔法（2026-12-20）：筒のスライムが、濃さの管を包んで上下する
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
     if (!paused) this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）。止まるあいだは、飛んでいる弾も宙で止まる
     this.trapRealtime?.(dt, paused);      // ハートの檻・口づけの像（2026-12-01。combatTrapHarvest.js）

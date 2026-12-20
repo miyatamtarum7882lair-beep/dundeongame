@@ -64,18 +64,41 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   assert.equal(t.save.currentRun.hero.exp ?? 0, exp0, 'となりでは、経験値も減らない');
   assert.equal(t.f.offered, 0, '捧げものは増えない');
 }
-// ---- 泉を叩く（2026-12-02）：入れない・ぶつかると叩く・hp 回で壊れる・近くの子が寄ってくる ----
+// ---- 泉は、壊せない・歩いて入れる（2026-12-20）：入ると、泉の中で搾られる。管から捧げる合図（offerDrain）が出る ----
 {
   const t = setup();
   const g = t.exp.spawnEnemy('kissDevil', t.hero.tx - 4, t.hero.ty, 30);
-  t.f.hp = B.fountain.hp;
+  assert.equal(typeof t.c.hitFountain, 'undefined', '泉を叩く処理は、無い');
+  assert.equal(t.f.hp, undefined, '泉に、硬さは無い');
   t.hero.moveTo(t.f.x - 1, t.f.y);
+  const evs = [];
+  t.c.on('offerDrain', (ev) => evs.push(ev));
+  const lv0 = t.save.currentRun.hero.level;
+  const exp0 = t.save.currentRun.hero.exp ?? 0;
+  const fall0 = t.save.currentRun.fall ?? 0;
   t.exp.doMove(1, 0);
-  assert.equal(t.hero.tx, t.f.x - 1, '泉には入れない（叩く）');
-  assert.equal(t.f.hp, B.fountain.hp - 1, 'ひびが入る');
+  assert.equal(t.hero.tx, t.f.x, '泉に、歩いて入れる');
+  assert.ok(t.exp.fountain === t.f, '泉は、壊れない');
+  assert.ok(t.f.offered > 0, '入ったターンに、泉へ搾り出される');
+  assert.ok(t.save.currentRun.hero.level < lv0 || (t.save.currentRun.hero.exp ?? 0) < exp0, '経験値が減る');
+  assert.ok(evs.some((ev) => ev.site === 'fountain' && ev.n >= B.fountain.onDrip + B.fountain.enterDrip), '管から捧げる合図（入ったターンは、多い）');
   assert.ok(g.lured, '水音で、近くの子が寄ってくる');
-  for (let i = 1; i < B.fountain.hp; i++) t.c.hitFountain(t.f);
-  assert.equal(t.exp.fountain, null, '壊れた');
+  assert.ok((t.save.currentRun.fall ?? 0) >= fall0, '堕ち度は、減らない');
+  const off1 = t.f.offered;
+  evs.length = 0;
+  t.c.fountainTurn();
+  assert.ok(t.f.offered > off1, '中にいるあいだ、毎ターン搾られる');
+  assert.ok(evs.some((ev) => ev.site === 'fountain' && ev.n === B.fountain.onDrip), '2 ターン目からは、onDrip つぶん');
+  t.hero.moveTo(t.f.x - 1, t.f.y);
+  const off2 = t.f.offered;
+  t.c.fountainTurn();
+  assert.equal(t.f.offered, off2, '出れば、止まる');
+  // まかせ歩きは、泉の手前で止まる
+  t.exp.travel = { path: [] };
+  const turn0 = t.exp.turnCount;
+  assert.equal(t.exp.doMove(1, 0), false, 'まかせ歩きでは、入らない');
+  assert.equal(t.hero.tx, t.f.x - 1);
+  assert.equal(t.exp.turnCount, turn0, 'ターンも進まない');
 }
 // ---- 泉の近くでは、運ばれやすい（どの子でも運ぶ） ----
 {
@@ -127,7 +150,7 @@ const webPts = (save, id) => JSON.stringify(treeState(save.persistent, id).pts);
   t.exp.turnCount = e.tactic.at;
   const lv0 = t.save.currentRun.hero.level;
   t.c.tacticAct(e, 1);
-  assert.ok(Math.max(Math.abs(t.hero.tx - t.f.x), Math.abs(t.hero.ty - t.f.y)) <= 1, '泉まで運ばれた');
+  assert.ok(t.hero.tx === t.f.x && t.hero.ty === t.f.y, '泉の中まで運ばれた（2026-12-20）');
   assert.ok(t.save.currentRun.hero.level < lv0, '泉の中で絞られて、レベルが下がる');
   assert.ok(t.f.offered >= (B.fountain.squeeze.pulses ?? 4), '絞られた分は、ぜんぶ泉へ');
   assert.equal(t.f.squeezing, false, '絞り終わる');

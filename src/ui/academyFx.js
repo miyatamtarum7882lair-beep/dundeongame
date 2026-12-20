@@ -29,6 +29,7 @@ import { LoosenFx } from './loosenFx.js';
 import { BosomFx } from './bosomFx.js';
 import { ThighClampFx } from './thighClampFx.js';
 import { LiftFx } from './liftFx.js';
+import { CleavageDrips, lastBust } from './tubeBust.js';
 
 // key（しくみ）→ 演出。並びは、札を積む順
 const MAKE = {
@@ -67,6 +68,15 @@ const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 export class AcademyFx {
   constructor({ font = 'sans-serif' } = {}) {
     this.fx = Object.fromEntries(Object.entries(MAKE).map(([k, make]) => [k, make({ font })]));
+    this.drips = new CleavageDrips();   // 胸で管をはさんでいるあいだに絶頂した：谷間に、雫が残って、たれる（2026-12-20（12））
+    this.wasClimax = false;
+    this.dripStamp = -1;
+  }
+
+  /** いま、絶頂の最中か（main.js が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
+  climax(on) {
+    if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(6);
+    this.wasClimax = Boolean(on);
   }
 
   /** combat の 'aca' */
@@ -78,10 +88,13 @@ export class AcademyFx {
 
   clear() {
     for (const f of Object.values(this.fx)) f.clear();
+    this.drips.clear();
+    this.wasClimax = false;
   }
 
   update(dt) {
     for (const f of Object.values(this.fx)) f.update(dt);
+    this.drips.update(dt);
   }
 
   active() {
@@ -151,6 +164,12 @@ export class AcademyFx {
         g.restore();
         f.drawLabel?.(g, o);
       } else f.draw(g, o);
+    }
+    // 谷間に残った雫：このコマに、胸が描かれたときだけ（胸が帰ったら、いっしょに消える）
+    if (this.drips.length) {
+      if (lastBust.stamp !== this.dripStamp && lastBust.shut > 0.5) this.drips.draw(g);
+      else if (lastBust.stamp === this.dripStamp) this.drips.clear();
+      this.dripStamp = lastBust.stamp;
     }
   }
 }

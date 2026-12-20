@@ -29,7 +29,7 @@ export class CleavageFx {
     this.pop = 0;          // 谷間から出た瞬間（1 → 0）
     this.tease = 0;
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.0, lag: 0.14, k: 130, c: 7 });   // はさんだまま、こすり合わせるリズムと、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.0, lag: 0.05, k: 130, c: 7, shape: 'press' });   // 2026-12-20（13）：左右は、ほぼ同時・下で長く押しつける形。   // はさんだまま、こすり合わせるリズムと、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -111,9 +111,11 @@ export class CleavageFx {
           dy: J.map((j, n) => j.dy + (n ? wig : -wig)),
           pinch: this.on ? J.map((j) => 0.35 + 0.25 * d / 3 + 0.2 * Math.max(0, j.wave) + 0.5 * sq) : 0,
           squeeze: p,
+          press: J.map((j) => 0.9 * Math.max(0, j.wave) * (1 - p)),   // 2026-12-20（14）：下ろした拍の形・下で止まっているあいだの、沈みきった形
+          deep: J.map((j) => j.deep * (1 - p)),
           lift: J.map((j) => 0.8 * Math.max(0, -j.wave) * (1 - p)),
           sx: J.map((j) => (1 - 0.05 * sq) * j.sx), sy: J.map((j) => (1 + 0.04 * sq) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
-          hands: sq > 0.02 ? { grip: sq, alpha: clamp01(sq * 3) } : null   // 締めるあいだだけ、外から寄せる手
+          hands: this.on ? { grip: J.map((j) => clamp01(Math.max(sq, 0.2 + 0.45 * Math.max(0, j.wave)))) } : null   // 外から寄せる手（2026-12-20（12）：はさんでいるあいだ、ずっと。押す拍と、締めるときに、指が沈む）
         });
       }
     }

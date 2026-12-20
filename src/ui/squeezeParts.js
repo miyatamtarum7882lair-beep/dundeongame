@@ -36,6 +36,7 @@ export function drawPinchPair(g, part, o) {
   const inner = gw * 0.12 - press * gw * 0.38 + open;   // まん中から、内側の端まで（押すと重なりあう）
   const y = cy + H * 0.03;
   for (const side of [-1, 1]) {
+    if (o.only && o.only !== side) continue;   // 片がわだけ（drawPinchSide）
     const im = img(`${part}_${side < 0 ? 'l' : 'r'}`);
     g.save();
     // 2026-12-20（参考motion を測った動き）：挟んだまま、下から上へ、しごき上げる。上で止まって（ここで噴き出す）、下へ戻る。
@@ -61,7 +62,7 @@ export function drawPinchPair(g, part, o) {
     g.restore();
   }
   // 合わせ目：押しつぶし合う所の陰と、赤み
-  if (k > 0.5) {
+  if (k > 0.5 && !o.only) {
     const a = clamp01((k - 0.5) * 2);
     g.save();
     g.globalAlpha *= a;
@@ -78,7 +79,7 @@ export function drawPinchPair(g, part, o) {
     g.fillRect(cx - Hp * 0.35, y - Hp * 0.35, Hp * 0.7, Hp * 0.7);
     g.restore();
   }
-  if (part === 'bust' && !img('bust_l')) drawRibbon(g, cx, y - R * 0.62, R * 0.22, o.color);
+  if (part === 'bust' && !img('bust_l') && !o.only) drawRibbon(g, cx, y - R * 0.62, R * 0.22, o.color);
 }
 
 /**
@@ -304,6 +305,7 @@ export function drawFeet(g, o) {
   const { cx, cy, H, gw, press, k } = o;
   const open = (1 - k) * 60;
   for (const side of [-1, 1]) {
+    if (o.only && o.only !== side) continue;   // 片がわだけ（drawPinchSide）
     const x = cx + side * (gw / 2 + 1 - 8 * press + open);
     const im = img(`foot_${side < 0 ? 'l' : 'r'}`);
     g.save();
@@ -620,6 +622,24 @@ function bez(x0, y0, x1, y1, x2, y2, x3, y3, u) {
   const c = 3 * (1 - u) * u * u;
   const d = u ** 3;
   return { x: a * x0 + b * x1 + c * x2 + d * x3, y: a * y0 + b * y1 + c * y2 + d * y3 };
+}
+
+/**
+ * 片がわだけ（2026-12-20。組み合わせの「ふたりはさみ」ui/duoPinchFx.js）：左（side -1）と右（side 1）で、ちがう部位が、1 本のゲージをはさむ。
+ *   part：'bust'・'hip'・'foot'・'hand'。o は、drawPinchPair・drawFeet・drawHandFront と同じ（press は、その側の押しこみ）
+ */
+export function drawPinchSide(g, part, side, o) {
+  const q = { ...o, only: side, pressR: o.press };
+  if (part === 'bust' || part === 'hip') drawPinchPair(g, part, q);
+  else if (part === 'foot') drawFeet(g, q);
+  else if (part === 'hand') {
+    if (side < 0) { drawHandFront(g, q); return; }
+    g.save();
+    g.translate(2 * o.cx, 0);
+    g.scale(-1, 1);
+    drawHandFront(g, q);
+    g.restore();
+  }
 }
 
 export const SQUEEZE_SKIN = { SKIN, SKIN_D, SKIN_MID, SKIN_HI };

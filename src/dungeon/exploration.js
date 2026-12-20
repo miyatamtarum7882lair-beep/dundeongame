@@ -1609,7 +1609,7 @@ export class Exploration extends Emitter {
     const bm = gen.relief?.basement;   // 地下室（2026-12-02）：あれば、必ずそのまん中に
     if (C && bm) {
       this.combat.emit('log', 'girlNote', { text: bm.note ?? 'この階には地下室がある……細い階段の下から、捧げの泉の水音と、牢の鎖の音が聞こえる' });   // 地下の種類ごと（2026-12-18）
-      return { x: bm.cx, y: bm.cy, offered: 0, hp: C.hp ?? 4, basement: true };
+      return { x: bm.cx, y: bm.cy, offered: 0, basement: true };
     }
     if (!C || Math.random() >= (C.chance ?? 0)) return null;
     const st = this.map.stairs;
@@ -1622,7 +1622,7 @@ export class Exploration extends Emitter {
       const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）
       if (m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) continue;
       if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、置かない
-      return { x, y, offered: 0, hp: C.hp ?? 4 };
+      return { x, y, offered: 0 };
     }
     return null;
   }
@@ -2322,15 +2322,11 @@ export class Exploration extends Emitter {
       this.emit('casinoTable', other);
       return false;
     }
-    // 捧げの泉を叩く（2026-12-02。combatFountain.js）：主人公は泉に入れない。ぶつかると叩いて、hp 回で壊れる
+    // 捧げの泉（2026-12-20：壊せない。歩いて入れる ＝ 泉の中で、搾られる。combatFountain.fountainTurn）。まかせ歩きは、泉の手前で止まる（知らずに入らない）
     const fo = this.fountain;
-    if (fo && fo.x === nx && fo.y === ny && !(fo.hp <= 0)) {
-      if (this.travel) this.stopTravel('泉');
-      this.beginTurn();
-      hero.setDir(dx, dy);
-      this.combat.hitFountain(fo);
-      this.endHeroAction(null);
-      return true;
+    if (fo && fo.x === nx && fo.y === ny && this.travel) {
+      this.stopTravel('泉');
+      return false;
     }
     // 身代わり人形に体当たり（2026-12-02。combatMagic.js）
     if (other && other.kind === 'prop' && other.prop?.doll) {

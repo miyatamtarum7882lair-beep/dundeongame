@@ -1310,6 +1310,12 @@ export class DungeonView {
   /** キャラの体：オーラ・絵（透明化・残像・小さくされた主人公）・胸元の光。v.x, v.y は足もと（いまの座標） */
   drawUnitBody(g, d, v, exp, time) {
     const B = this.B;
+    // 2026-12-20：捧げの泉の中・部位の祭壇の上の子は、ここでは描かない。泉・祭壇の絵（ui/worldOverlays.js。キャラの上の層）が、
+    //   水に浸かった姿・寝台に乗った姿で、描き直す（ここでも描くと、二重に見える）
+    if (exp && !d.unit.cloaked && exp.map?.isVisible?.(d.unit.tx, d.unit.ty)) {
+      const fo = exp.fountain;
+      if ((fo && fo.x === d.unit.tx && fo.y === d.unit.ty) || exp.partAltars?.some((p) => p.x === d.unit.tx && p.y === d.unit.ty)) return;
+    }
     const fx = v.x;
     const fy = v.y;
     if (d.unit.kind === 'statue') drawStatuePedestal(g, fx, fy, d.unit.color);

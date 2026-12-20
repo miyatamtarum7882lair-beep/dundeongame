@@ -146,7 +146,7 @@ export const ACADEMY_TABLE = {
     skills: [
       ['hnForehead', 'おでこぴた', 'bust', 'atk', ['あら、お熱？', 'ぴた♡', 'じっとしててね', 'はい、診せて']],
       ['hnNurse', '添い寝の看病', 'bust', 'bind', 'はーい、横になって。……先生が、添い寝で看てあげる♡'],
-      ['hnDrop', 'ヒップドロップ', 'hip', 'single', 'はーい、じっとしてて……どすんっ♡', '白いナース服のお尻が、左下の 2 つのオーブの上に、どすん、と落ちてくる……'],
+      ['hnDrop', 'ヒップドロップ', 'hip', 'single', 'はーい、じっとしてて……どすんっ♡', '白いナース服のお尻が、左下の濃さの管へ、どすん、と落ちてくる……'],
       ['hnBump', 'お尻でどーん', 'hip', 'single', 'どーん♡', '振り向きざまに、まるいお尻が、どーん、とぶつかってくる……'],
       ['hnShow', 'おしり見せ', 'hip', 'pose', 'あら、どこを診てほしいの？ ……ふふ、目は、うそをつかないのね'],
       ['hnBig', 'おしりの診察', 'hip', 'big', '診察のお時間よ♡ ……はい、もう一回、どすん'],
@@ -154,7 +154,7 @@ export const ACADEMY_TABLE = {
       ['hnSig', '保健室のベッド', 'hip', 'sig'],
       ['hnAlt', 'お尻でとん', 'hip', 'alt', 'とん♡', 'すれ違いざまに、白いお尻が、腰を、とん、と押していく……'],
       ['hnUlt', '保健室の全員診察', 'hip', 'ult', 'みんな、手伝って。……この子、お尻で診ると、すぐ出しちゃうの'],
-      ['hnCenter', 'ヒップドロップの保健の先生・どかないお尻', 'hip', 'center', 'もう、どいてあげない♡ ……ずっと、先生の下で、こぼしていなさい']
+      ['hnCenter', 'ヒップドロップの保健の先生・どかないお尻', 'hip', 'center', 'もう、どいてあげない♡ ……ずっと、先生のお尻で、こすられていなさい']
     ]
   },
   // #8 舐めあげの購買部：濃さの管を、下から上へ舐めあげる。先からあふれた雫を、舌で舐めとる（経験値）
@@ -525,7 +525,7 @@ export const ACADEMY_SKILL_MOTIONS = {
 //   padlockMaid：lockTurns 錠のターン・leakR 鍵を回しに来るマス・leakEvery 何ターンに 1 回・leak 1 回で漏れる経験値（1 つぶんの何倍か）・leakDensity そのときの濃さ・
 //     heldSec 拘束の中で、底についたまま何秒であけるか・heldDensity その毎秒の濃さ・askFall 誘いを受けたときの堕ち度
 //   heartHandsMaid：handsTurns 手が待つターン・pokeDensity 1 回つつく濃さ・catchMul 手の中で果てたときの吸われる量・askTurns 誘いでのびるターン・askDensity 誘いを受けたときの濃さ・bigPokes お手々でご奉仕の回数
-//   hipDropNurse：dropDrops どすんでこぼれる数 [少, 多]・dropNodes どすんのノード・sitTurns 座っているターン・sitDrops ぐりぐり 1 回の数・leaveR 離れると、どくマス・dropEvery 次のどすんまでのターン
+//   hipDropNurse：dropDensity どすんで濃くなる量・grindDensity ぐりぐり 1 回で濃くなる量・sitTurns 押しつけているターン・leaveR 離れると、どくマス・dropEvery 次のどすんまでのターン
 //   lickClerk：lickEvery 段ごとの、何ターンに 1 回・lick 1 回で舐めとる経験値（1 つぶんの何倍か）・stageMul 段ごとの倍率・densityK 濃さの倍率 1 つぶんで、どれだけ増えるか・densityCap その上限・
 //     lickDensity 舐めあげの濃さ・stageEvery 何回で 1 段速くなるか・lickMax おなかいっぱいになる回数・waitTurns となりにいないまま待つターン・bigLicks 味見の時間・askLicks 誘い
 //   candyBunny：candyTurns ふくんでいるターン・roll 1 回転がして溶けるレベル（1 つぶんの何倍か）・leaveR 離れると出すマス・smallTurns 出したあと、小さく見えるターン（見た目だけ）・askTurns 誘いでのびるターン・bigRolls おくちの中
@@ -558,7 +558,7 @@ export const ACADEMY_GIRL_CFG = {
   toeGymnast: { kit: { pullTurns: 2, pickMax: 3, leaveR: 3 } },
   padlockMaid: { body: { bust: true }, kit: { lockTurns: 10, leakR: 4, leakEvery: 2, leak: 0.5, leakDensity: 6, heldSec: 8, heldDensity: 3, askFall: 0.5 } },
   heartHandsMaid: { body: { bust: true }, kit: { handsTurns: 6, pokeDensity: 6, catchMul: 1.4, askTurns: 4, askDensity: 20, bigPokes: 2 } },
-  hipDropNurse: { body: { bust: true, hip: true, bounce: 'back' }, kit: { dropDrops: [3, 4], dropNodes: 1, sitTurns: 2, sitDrops: 1, leaveR: 1, dropEvery: 4 } },
+  hipDropNurse: { body: { bust: true, hip: true, bounce: 'back' }, kit: { dropDensity: 20, grindDensity: 8, sitTurns: 2, leaveR: 1, dropEvery: 4 } },
   lickClerk: { body: { bust: true }, kit: { lickEvery: [2, 2, 1], lick: 0.3, stageMul: [1, 1.3, 1.6], densityK: 0.5, densityCap: 1.5, lickDensity: 4, stageEvery: 2, lickMax: 7, waitTurns: 3, bigLicks: 2, askLicks: 2 } },
   candyBunny: { body: { bust: true }, kit: { candyTurns: 4, roll: 0.8, leaveR: 3, smallTurns: 8, askTurns: 2, bigRolls: 2 } },
   stockingHonor: { body: { bust: true }, kit: { wringEvery: 2, wringMax: 3, leaveR: 4 } },

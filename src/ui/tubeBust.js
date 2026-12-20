@@ -49,17 +49,130 @@ export function tubeBustGeo({ tube = null, level, web }) {
 /**
  * 管のうち、谷間より上（見えている所）だけを、描かない所にする。下のふちは、谷間の V 字（左右のふちの高さ yL・yR から、まん中 yC へ下がる）
  */
-function tubeTopPath(g, tube, yL, yR, yC) {
+export function tubeTopPath(g, tube, yL, yR, yC) {
+  // 2026-12-20（12。参考用です）：管の先の丸みも、谷間に沈む。前は、谷間のふちが、どれだけ上がっても、先の丸みだけは、いつも出ていた。
+  //   いまは、見えるのは「管の輪郭の中」で「谷間の V 字より上」の所だけ。こすり上げた拍（胸が上）で、先が沈み、下ろした拍で、先がのぞく
   const r = tube.w / 2 + 1;
   const cx = tube.x + tube.w / 2;
   const top = tube.y - 10;
-  g.moveTo(cx - r, Math.max(top + r, yL));
-  g.lineTo(cx - r, top + r);
-  g.arc(cx, top + r, r, Math.PI, 0);
-  g.lineTo(cx + r, Math.max(top + r, yR));
-  g.quadraticCurveTo(cx + r * 0.35, yC, cx, yC);
-  g.quadraticCurveTo(cx - r * 0.35, yC, cx - r, Math.max(top + r, yL));
+  const N = 14;
+  const up = [];
+  const down = [];
+  for (let i = 0; i <= N; i++) {
+    const u = (i / N) * 2 - 1;                                   // -1（左のふち）〜 1（右のふち）
+    const yt = top + r - Math.sqrt(Math.max(0, 1 - u * u)) * r;   // 管の上の輪郭
+    const e = u < 0 ? yL : yR;
+    const yb = yC + (e - yC) * u * u;                             // 谷間の V 字
+    if (yb > yt) { up.push([cx + u * r, yt]); down.push([cx + u * r, yb]); }
+  }
+  if (up.length < 2) return;                                      // ぜんぶ、谷間の中
+  g.moveTo(up[0][0], up[0][1]);
+  for (const p of up) g.lineTo(p[0], p[1]);
+  for (let i = down.length - 1; i >= 0; i--) g.lineTo(down[i][0], down[i][1]);
   g.closePath();
+}
+
+/** 最後に描いた胸の場所（谷間に残る雫 CleavageDrips が、ここに付く）。stamp：描いた順の番号 */
+export const lastBust = { cx: 0, notch: 0, R: 0, stamp: 0, shut: 0 };
+
+/** 寄せる手の、指が沈んだ所（2026-12-20（12）。参考用です：外から寄せる手の指は、胸に沈み、指のまわりが、盛り上がる）。grip が大きいほど、深い */
+function fingerSink(g, bx, by, R, side, grip) {
+  if (!(grip > 0.03)) return;
+  const x = bx + side * R * 0.5;
+  const y = by + R * 0.3;
+  g.save();
+  g.translate(x, y);
+  g.rotate(side * 0.5);
+  g.scale(R * 0.34, R * 0.26);
+  const sh = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  sh.addColorStop(0, `rgba(110, 24, 60, ${0.34 * grip})`);
+  sh.addColorStop(1, 'rgba(110, 24, 60, 0)');
+  g.fillStyle = sh;
+  g.beginPath();
+  g.arc(0, 0, 1, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // 指の内がわに、押されて盛り上がった所のつや
+  g.save();
+  g.globalAlpha *= 0.3 * grip;
+  g.translate(bx + side * R * 0.16, by + R * 0.02);
+  g.rotate(side * 0.6);
+  g.scale(R * 0.1, R * 0.3);
+  const hl = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  hl.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  hl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = hl;
+  g.beginPath();
+  g.arc(0, 0, 1, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+const HAND_IN = 0.07;   // にぎるほど、手が、内へ押しこむ（丸みの半径の何倍か）
+
+/**
+ * 谷間に残る雫（2026-12-20（12）。参考用です：出したあと、谷間に筋が残って、たれる）。胸で管をはさんでいるあいだに絶頂すると、谷間の上のふちから、
+ *   白い桃色の筋が、いくつか、胸の丸みにそって、ゆっくりたれて、数秒で消える。場所は lastBust（胸といっしょに動く）
+ */
+export class CleavageDrips {
+  constructor() { this.list = []; }
+  clear() { this.list.length = 0; }
+  get length() { return this.list.length; }
+  splash(n = 5) {
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.list.push({ age: -i * 0.12, life: 5 + Math.random() * 2.5, dir, off: (0.04 + Math.random() * 0.22) * dir, len: 0.28 + Math.random() * 0.5, lean: 0.15 + Math.random() * 0.55, w: 1.6 + Math.random() * 1.6 });
+    }
+    if (this.list.length > 14) this.list.splice(0, this.list.length - 14);
+  }
+  update(dt) {
+    if (!(dt > 0)) return;
+    for (const d of this.list) d.age += dt;
+    this.list = this.list.filter((d) => d.age < d.life);
+  }
+  draw(g, at = lastBust) {
+    if (!this.list.length || !(at.R > 0)) return;
+    const { cx, notch, R } = at;
+    g.save();
+    g.lineCap = 'round';
+    g.shadowColor = 'rgba(255, 120, 180, 0.7)';
+    g.shadowBlur = 4;
+    for (const d of this.list) {
+      if (d.age <= 0) continue;
+      const run = Math.min(1, d.age / 1.6);
+      const grow = run * (2 - run);                               // はじめは速く、だんだん止まる
+      const a = Math.min(1, (d.life - d.age) / 1.5) * 0.85;
+      const x0 = cx + d.off * R;
+      const y0 = notch + R * 0.04;
+      const L = d.len * R * grow;
+      const x1 = x0 + d.dir * d.lean * L;
+      const y1 = y0 + L;
+      g.globalAlpha = a;
+      // 筋は、上が薄く、先が濃い（たれた跡は、薄く残る）
+      const lg = g.createLinearGradient(0, y0, 0, y1 + 0.01);
+      lg.addColorStop(0, 'rgba(255, 228, 240, 0.3)');
+      lg.addColorStop(1, 'rgba(255, 246, 251, 0.95)');
+      g.strokeStyle = lg;
+      g.lineWidth = d.w;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(x0 + d.dir * d.lean * L * 0.2, y0 + L * 0.6, x1, y1);
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(x1, y1, d.w * 0.95, d.w * 1.3, 0, 0, Math.PI * 2);   // 筋の先の、まるい雫
+      g.fill();
+    }
+    // 谷間の上のふちの、小さな溜まり
+    const k = Math.min(1, this.list.length / 4) * Math.min(1, Math.max(...this.list.map((d) => (d.life - d.age) / 1.5)));
+    if (k > 0.01) {
+      g.globalAlpha = 0.8 * k;
+      g.fillStyle = 'rgba(255, 244, 250, 0.95)';
+      g.beginPath();
+      g.ellipse(cx, notch + R * 0.03, R * 0.16, R * 0.045, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
 }
 
 function tubeTopCutout(g, tube, yL, yR, yC) {
@@ -78,6 +191,7 @@ function tubeTopCutout(g, tube, yL, yR, yC) {
  *   dy・pinch・press・lift・squeeze・sx・sy・glossDy：数、または [左, 右]
  *     pinch 0〜1：挟みぐあい（CLOSE から上で、管の手前で合わさる。大きいほど、谷間の線が濃い）
  *     press：底がつぶれた形／lift：持ち上げた形／squeeze：寄せた形
+ *   deep：下で止まっているあいだの、沈みぐあい 0〜1（数、または [左, 右]。はさんだ形の絵 _pair_deep へ替わる。ChestSway.follow の deep）
  *   hands：null、または { grip: 数 | [左, 右], alpha }（外・下から添える手）
  *   base：胸もとの土台を描くか（既定 true）／skin：仮の絵の色 { light, mid, shade, deep }
  */
@@ -111,13 +225,16 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const mean = (v) => (v[0] + v[1]) / 2;
   if (whole) {
     drawChestPair(g, art, cx, y + mean(dy), R, {
-      lift: mean(lift), press: mean(press), alt: (dy[1] - dy[0]) / (2 * PAIR_ALT * R),
+      lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: (dy[1] - dy[0]) / (2 * PAIR_ALT * R),
       sx: mean(sx) * (1 - 0.03 * clamp01(mean(squeeze))), sy: mean(sy) * (1 + 0.02 * clamp01(mean(squeeze))), glow: rgba(color, 0.65), glowBlur
     });
     if (hands) {
       const grip = pair(hands.grip, 0);
       g.globalAlpha *= hands.alpha ?? 1;
-      for (const i of [0, 1]) drawChestHand(g, art, cx + (i ? 1 : -1) * R, y + dy[i], R, i ? 1 : -1, { grip: grip[i], dy: -R * 0.14 });
+      for (const i of [0, 1]) {
+        if (art.hand) fingerSink(g, cx + (i ? 1 : -1) * R, y + dy[i], R, i ? 1 : -1, clamp01(grip[i]));
+        drawChestHand(g, art, cx + (i ? 1 : -1) * R, y + dy[i], R, i ? 1 : -1, { grip: grip[i], dx: R * HAND_IN * clamp01(grip[i]), dy: -R * 0.14 });
+      }
     }
   } else if (art) {
     for (const i of [0, 1]) {
@@ -129,7 +246,10 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     if (hands) {
       const grip = pair(hands.grip, 0);
       g.globalAlpha *= hands.alpha ?? 1;
-      for (const i of [0, 1]) drawChestHand(g, art, bxOf(i), y + dy[i], R, i ? 1 : -1, { grip: grip[i], dy: -R * 0.14 });
+      for (const i of [0, 1]) {
+        if (art.hand) fingerSink(g, bxOf(i), y + dy[i], R, i ? 1 : -1, clamp01(grip[i]));
+        drawChestHand(g, art, bxOf(i), y + dy[i], R, i ? 1 : -1, { grip: grip[i], dx: R * HAND_IN * clamp01(grip[i]), dy: -R * 0.14 });
+      }
     }
   } else {
     const C = skin ?? { light: '#ffe9e2', mid: '#ffd0c4', shade: '#f0a59c', deep: '#d9807f' };
@@ -156,6 +276,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     }
   }
   g.restore();
+  if (tube && alpha > 0.5) { lastBust.cx = cx; lastBust.notch = notch; lastBust.R = R; lastBust.shut = shut; lastBust.stamp += 1; }
   if (!tube) return;
   // 合わさった所：谷間の線（まん中）と、その両わきの、やわらかい影。挟みぐあいが強いほど、濃い
   // 管が、谷間へ入っていく所（参考motion：はさまれた物の根もとは、左右の胸のふくらみの影に沈み、ふくらみの肩に、つやが乗る）

@@ -1,20 +1,20 @@
 // File: src/battle/girls/academy/hipDropNurse.js
-// #4 ヒップドロップの保健の先生（docs/academy/design.md 2-4）　胸・お尻　こぼし型
-//   看板「ヒップドロップ」：左下の 2 つのオーブの上に、白いナース服のお尻が、どすん、と落ちてくる。
-//     落ちた瞬間：2 つのオーブがむぎゅっとつぶれて、しぶきのように雫が飛び散る（経験値の雫 dropDrops・ノードの雫 dropNodes が、床へ。踏めば拾い戻せる）。
-//     そのあと sitTurns ターン、オーブの上に座ったまま、ぐりぐり（そのたびに雫 sitDrops）。座り終えたら、立つ。
-//     次のどすんまで dropEvery ターン。
-//   逃げ道：予告のあいだに離れれば、空振り（床にしりもち。1 ターン動けない）。座られているあいだに leaveR マスより離れれば、お尻の下から抜ける
-//   オーブを、ほかの子が押さえているとき（谷間・口の中・足の指・ストッキング）は、座らずに、ぶつかるだけ（雫は飛ぶ）
-//   HUD の演出は ui/hipDropFx.js（落ちてくるお尻・つぶれるオーブ・飛び散る雫）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, spillNodes, face, orbHeld } from './common.js';
+// #4 ヒップドロップの保健の先生（docs/academy/design.md 2-4）　胸・お尻　濃くする型（2026-12-20：オーブに座って雫をこぼす型から、管にこすりつける型へ）
+//   看板「ヒップドロップ」：白いナース服のお尻が、上から、どすん、と落ちてきて、左下の濃さの管を、画面へ押しつける（オーブには、座らない）。
+//     落ちた瞬間：管が、お尻に、むぎゅっと押しつけられて、経験値が濃くなる（濃さ +dropDensity）。
+//     そのあと sitTurns ターン、お尻を管に押しつけたまま、ぐりぐりと、こすりつける（そのたびに、濃さ +grindDensity）。終わったら、立つ。
+//     次のどすんまで dropEvery ターン。雫・ノードは、こぼれない。
+//   逃げ道：予告のあいだに離れれば、空振り（床にしりもち。1 ターン動けない）。こすりつけられているあいだに leaveR マスより離れれば、抜ける
+//   お尻が、管の根もと（2 つのオーブの手前）をふさぐ。オーブを、ほかの子が押さえているとき（谷間・口の中・足の指・ストッキング）は、居すわらずに、ぶつかるだけ（濃くはなる）
+//   HUD の演出は ui/hipDropFx.js（落ちてくるお尻・押しつけられる管・こすりつけ・管をのぼるハート）
+import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
 
 const ID = 'hipDropNurse';
 const KEY = 'hipDrop';
 
 export const hipDropMech = {
   key: KEY, girl: ID, name: 'ヒップドロップ',
-  status: (st) => ({ label: `ヒップドロップ（あと ${Math.max(0, st.left)}）`, detail: `ぐりぐり ${st.n} 回` }),
+  status: (st) => ({ label: `ヒップドロップ（あと ${Math.max(0, st.left)}）`, detail: `ぐりぐり ${st.n} 回・濃さ +${Math.round(st.gain ?? 0)}` }),
   turn(st, girl) {
     if (busy(this)) return;
     const C = cfg(this, ID);
@@ -25,55 +25,50 @@ export const hipDropMech = {
   },
   end(st, why) {
     hud(this, KEY, 'off', { why });
-    if (why === 'away') { note(this, 'お尻の下から、抜け出した', '#cfc4dc', { size: 15 }); log(this, `${st.name}から離れて、お尻の下から抜け出した`); }
+    if (why === 'away') { note(this, 'お尻から、抜け出した', '#cfc4dc', { size: 15 }); log(this, `${st.name}から離れて、押しつけられたお尻から抜け出した`); }
     if (why === 'killed') log(this, `${st.name}が倒れて、お尻がどいた`);
-    if (why === 'done') log(this, `${st.name}が、オーブの上から立った（どすん 1 回・ぐりぐり ${st.n} 回）`);
+    if (why === 'done') log(this, `${st.name}が、お尻を離した（ぐりぐり ${st.n} 回・濃さ +${Math.round(st.gain ?? 0)}）`);
   },
   methods: {
-    /** どすん：2 つのオーブの上に、お尻が落ちる。雫が飛び散る。{ made, nodes, sat }（sat：座った） */
+    /** どすん：お尻が落ちてきて、濃さの管を押しつける。経験値が濃くなる。{ gain, sat }（sat：そのまま、居すわった） */
     hipDropLand(e) {
-      if (!alive(this, e) || this.defeated) return { made: 0, nodes: 0, sat: false };
+      if (!alive(this, e) || this.defeated) return { gain: 0, sat: false };
       const C = cfg(this, ID);
       const color = colorOf(this, e, '#ff8fc0');
       const cur = this.aca(KEY);
-      if (cur && cur.by !== e.id) return { made: 0, nodes: 0, sat: false };   // ほかの先生が、もう座っている
-      const [lo, hi] = C.dropDrops ?? [3, 4];
-      const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+      if (cur && cur.by !== e.id) return { gain: 0, sat: false };   // ほかの先生が、もう押しつけている
       const free = !orbHeld(this, 'level', KEY) && !orbHeld(this, 'web', KEY);
       face(this, e, 'attack');
       e.hipDropAt = turnOf(this);
       let st = cur;
-      if (st) st.left = Math.max(st.left, C.sitTurns ?? 2);   // 座ったまま、もう一回 はずむ
-      else if (free) st = this.acaStart(KEY, e, { left: C.sitTurns ?? 2, n: 0 });
+      if (st) st.left = Math.max(st.left, C.sitTurns ?? 2);   // 押しつけたまま、もう一回 はずむ
+      else if (free) st = this.acaStart(KEY, e, { left: C.sitTurns ?? 2, n: 0, gain: 0 });
       hud(this, KEY, 'drop', { color, left: st?.left ?? 0, sit: Boolean(st), again: Boolean(cur) });
       this.emit('se', { id: 'hipDrop', gain: 1.0 });
-      this.emit('se', { id: 'orbSquish', delay: 0.26, gain: 0.9 });
-      this.emit('se', { id: 'dropSplash', delay: 0.3, gain: 0.8 });
-      const made = this.spillFrom(e, n, {
-        label: 'ヒップドロップ……飛び散った',
-        log: `${e.name}のヒップドロップ：2 つのオーブがつぶれて、経験値の雫が床に飛び散った（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
-      }) ?? 0;
-      const nodes = spillNodes(this, e, C.dropNodes ?? 1);
+      this.emit('se', { id: 'expSquish', delay: 0.5, gain: 0.8 });
+      const gain = this.addDensity(C.dropDensity ?? 20, { noMpCut: true }) ?? 0;
+      if (st) st.gain = (st.gain ?? 0) + gain;
+      note(this, 'ヒップドロップ……押しつけられて、濃くなる', color, { size: 18 });
       say(this, e, 'drop');
-      if (nodes) log(this, `ヒップドロップ：ウェブのノードも ${nodes} つ、床にこぼれた（拾われると戻らない）`);
-      if (st && !cur) log(this, `${e.name}が、オーブの上に座った（${st.left} ターン。ぐりぐりするたびに、雫がこぼれる。${C.leaveR ?? 1} マスより離れれば、抜け出せる）`);
-      return { made, nodes, sat: Boolean(st) };
+      log(this, `${e.name}のヒップドロップ：濃さの管が、お尻に、むぎゅっと押しつけられて、経験値が濃くなった（濃さ +${Math.round(gain)}）`);
+      if (st && !cur) log(this, `${e.name}が、お尻を、管に押しつけたまま、居すわった（${st.left} ターン。ぐりぐりと、こすりつけられるたびに、濃くなる。${C.leaveR ?? 1} マスより離れれば、抜け出せる）`);
+      this.emit('persist');
+      return { gain, sat: Boolean(st) };
     },
 
-    /** ぐりぐり：座ったまま、お尻を回す。雫が、ひと粒 */
+    /** ぐりぐり：お尻を、管にこすりつける。濃くなった量を返す */
     hipDropGrind(e) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id || !alive(this, e) || this.defeated) return 0;
       const C = cfg(this, ID);
       st.n += 1;
-      hud(this, KEY, 'grind', { color: st.color, left: st.left });
-      this.emit('se', { id: 'orbSquish', gain: 0.7 });
-      const made = this.spillFrom(e, C.sitDrops ?? 1, {
-        label: 'ぐりぐり……こぼれた', noCallout: true,
-        log: `${e.name}が、オーブの上でぐりぐり：経験値の雫が床にこぼれた`
-      }) ?? 0;
+      const gain = this.addDensity(C.grindDensity ?? 8, { noMpCut: true }) ?? 0;
+      st.gain = (st.gain ?? 0) + gain;
+      hud(this, KEY, 'grind', { color: st.color, left: st.left, gain });
+      this.emit('se', { id: 'expSquish', gain: 0.6 });
       if (Math.random() < 0.55) say(this, e, 'grind');
-      return made;
+      log(this, `${e.name}が、お尻を、管に、ぐりぐりと、こすりつけた（濃さ +${Math.round(gain)}）`);
+      return gain;
     },
 
     /** 空振り：予告のあいだに離れられた。床に、しりもち（1 ターン動けない） */
@@ -106,7 +101,7 @@ export const hipDropNurseKit = {
     if (skillId !== 'hnAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       const r = this.hipDropLand(e);
-      if (r.made || r.sat) log(this, 'お願いして、自分から、お尻の下へ（すぐ、ヒップドロップ）');
+      if (r.gain || r.sat) log(this, 'お願いして、自分から、お尻へ（すぐ、ヒップドロップ）');
     } else if (answer === 'resist') {
       note(this, '腰に手をあてて、ちょっと残念そうに笑う', '#ff8fc0', { size: 16 });
       waver(this, e);

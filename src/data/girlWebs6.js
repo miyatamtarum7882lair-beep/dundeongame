@@ -208,7 +208,7 @@ const MECH = {
   toeGymnast: [N('器用な足の指', '抜き取るノードの上限 +1', cfgAdd('kit.pickMax', 1, { max: 5 })), N('のびる脚', '離れても、ノードが戻らないマス +1', cfgAdd('kit.leaveR', 1, { max: 5 }))],
   padlockMaid: [N('重い錠', '南京錠が 2 ターン長い', cfgAdd('kit.lockTurns', 2, { max: 16 })), N('よく回る鍵', '鍵を回す 1 回で漏れる量 +30%', cfgAdd('kit.leak', 0.15, { max: 1.1 })), N('離さない', '鍵を回しに来るマス +1', cfgAdd('kit.leakR', 1, { max: 7 }))],
   heartHandsMaid: [N('待てるお手々', 'ハートのお手々が 1 ターン長い', cfgAdd('kit.handsTurns', 1, { max: 10 })), N('上手なちょん', '1 回つつく濃さ +2', cfgAdd('kit.pokeDensity', 2, { max: 14 })), N('こぼさない手', '手の中で果てたときの吸う量 +0.1 倍', cfgAdd('kit.catchMul', 0.1, { max: 1.9 }))],
-  hipDropNurse: [N('長い診察', '座っているターン +1', cfgAdd('kit.sitTurns', 1, { max: 4 })), N('次の患者', '次のどすんまでのターン -1', cfgAdd('kit.dropEvery', -1, { min: 2 })), N('重いお尻', 'ぐりぐり 1 回でこぼれる数 +1', cfgAdd('kit.sitDrops', 1, { max: 3 }))],
+  hipDropNurse: [N('長い診察', '押しつけているターン +1', cfgAdd('kit.sitTurns', 1, { max: 4 })), N('次の患者', '次のどすんまでのターン -1', cfgAdd('kit.dropEvery', -1, { min: 2 })), N('重いお尻', 'ぐりぐり 1 回で濃くなる量 +2', cfgAdd('kit.grindDensity', 2, { max: 14 }))],
   lickClerk: [N('大きなひと舐め', '1 回で舐めとる量 +20%', cfgAdd('kit.lick', 0.06, { max: 0.6 })), N('底なしのおなか', 'おなかいっぱいになるまでの回数 +1', cfgAdd('kit.lickMax', 1, { max: 10 })), N('待てる舌', 'となりにいないまま待つターン +1', cfgAdd('kit.waitTurns', 1, { max: 6 }))],
   candyBunny: [N('長いおやつ', '飴玉が 1 ターン長い', cfgAdd('kit.candyTurns', 1, { max: 7 })), N('離さないおくち', '離れても、出さないマス +1', cfgAdd('kit.leaveR', 1, { max: 5 }))],
   stockingHonor: [N('もうひと絞り', '絞る回数 +1', cfgAdd('kit.wringMax', 1, { max: 5 })), N('のびる生地', '離れても、ほどけないマス +1', cfgAdd('kit.leaveR', 1, { max: 6 }))],

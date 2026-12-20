@@ -37,7 +37,10 @@
 //   density { n }                  経験値が n 濃くなる
 //   leash { who, turns, range, drain } その子と鎖でつながる。range マスより離れると、毎ターン引っぱられて我慢 drain（2026-12-10）
 //   trail { turns, n }             匂い・鈴の音が残る。毎ターン、近くの子 n 人に居場所を知られる（2026-12-10）
+//   pinch { turns, density, finalMul, range, parts, tip, mode } ふたりはさみ：組の子のチャームポイントが、濃さの管を左右からはさんで、毎ターン、濃くする（2026-12-20。学園の組）
 //   jealous（組の項目）             片方を叩くと、もう片方が嫉妬して強くなる（その階のあいだ）
+
+import { ACADEMY_COMBOS } from './academyCombos.js';
 
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
 const narr = (t) => (t && !/^[「（]/.test(t) ? `（${t}）` : t);
@@ -1611,7 +1614,9 @@ export const GIRL_COMBOS = [
       after: '「その紋が光るたびに、ここへ戻ってくるのよ」',
       fx: [{ do: 'density', n: 40 }, W('foot', 21), W('tempt', 14)]
     }
-  })
+  }),
+  // ================= サキュバス学園（2026-12-20。data/academyCombos.js・docs/academy/combos.md）=================
+  ...ACADEMY_COMBOS.map(P)
 ];
 
 

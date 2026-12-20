@@ -9,6 +9,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earLickDamaged } from './girls/stage4/earLick.js';
+import { slimeSleeveDamaged } from './girls/slimeSleeve.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
@@ -466,6 +467,7 @@ export const intentPlusMethods = {
   /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
   onEnemyDamaged(e, dmg) {
     if (dmg > 0) earLickDamaged(this, e);   // 遠隔耳舐め（2026-12-03）：叩くと途切れる
+    if (dmg > 0) slimeSleeveDamaged(this, e);   // 遠隔スライム操作魔法（2026-12-20）：叩くと、筒がほどける
     if (!(dmg > 0) || !e) return;
     e.hitByHero = true;
     this.escDamaged?.(e);   // 予約を取り消す（combatEscalation.js）

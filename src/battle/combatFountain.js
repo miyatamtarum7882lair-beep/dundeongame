@@ -3,9 +3,10 @@
 //   女の子に捧げるための泉。主人公にとっては、損しかない置き物（調べても、得るものは無い）
 //   ・吸い寄せ：泉のまわり pull マスの雫（こぼれた経験値・能力のかたまり）は、毎ターン 1 マスずつ、ずるずると泉へ這っていく
 //   ・捧げもの：雫が泉に入ると、その階にいる女の子みんなのスキルウェブが進む（経験値の雫は大きさぶん。能力・スキル・ノードは、もう戻らない）
-//   ・泉のそば：となりに立つと、毎ターン雫が 1 つぶん泉へしたたる。泉の中に立つと、もっとこぼれ、我慢も削られる
+//   ・泉の中（2026-12-20）：泉は、壊せない。主人公は、歩いて入れる。入ると、泉の中で搾られる（毎ターン、経験値が泉へ・我慢も削られる）。となりに立つだけでは、こぼれない
+//   ・管から捧げる（2026-12-20）：主人公から泉へ入るぶんは、'offerDrain' を出す（ui/offerDrainFx.js：濃さの管から、泉へ吸い出される HUD の演出）
 //   ・蹴り飛ばし（combatSpite）：泉が届く所にあれば、女の子は雫を泉へ蹴りこむ
-//   ・泉へ運ぶ（combatTactics の抱えて運ぶ）：主人公を運べる子は、予告のあと、主人公を泉まで運び、泉の中で思いっきり絞る（fountainSqueeze）
+//   ・泉へ運ぶ（combatTactics の抱えて運ぶ）：主人公を運べる子は、予告のあと、主人公を泉の中まで運び、泉の中で思いっきり絞る（fountainSqueeze）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { pick } from '../core/util.js';
 
@@ -15,6 +16,7 @@ const LINES = {
   offer: ['泉が、またひとくち飲んだ♡', 'ほら、あなたの分……みんなのものになったよ', 'いい音♡ ……泉が、喜んでる', 'ぽたっ……また、こぼれちゃったね♡', '泉のそばって、こぼれやすいの。……知ってた？', 'あなたの経験値で、みんな強くなっていくね♡'],
   carry: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡', '泉が、あなたを待ってるよ♡ ……行こ？', 'はい、だっこ♡ ……みんなのところまで、運んであげる'],
   squeeze: ['ほら、泉に注いで♡ ……もっと、もっと', 'ぎゅーっ♡ ……一滴も、残さないで', 'あなたの全部、泉に捧げようね♡', 'みんなのために、出しきって？', '泉の中だと、ぜんぶ溶けちゃうね♡', 'ほら、まだ出る。……泉がもっとって言ってる', 'みんなに見られながら、泉に捧げるの。……どんな気分？'],
+  inside: ['自分から入っちゃったの？ ……泉が、喜んでる♡', 'そこにいるだけで、搾られてくよ？ ……出なくていいの？', 'ふふ、泉の中、あったかいでしょ。……もう少し、浸かってく？', '出たいのに、足が動かないんだ♡ ……かわいい', 'みんなのために、自分から浸かってくれるなんて。……いい子♡'],
   done: ['からっぽ♡ ……泉は、いっぱい', 'ごちそうさま♡ みんな、強くなっちゃった', 'また連れてきてあげるね♡', 'あなたのぶんで、泉がいっぱい♡ ……えらいえらい', 'ずぶ濡れだね。……しばらく、我慢がゆるんだままだよ♡']
 };
 
@@ -147,12 +149,28 @@ export const fountainMethods = {
     const on = d === 0;
     const n = on ? C.onDrip ?? 2 : C.nearDrip ?? 1;
     const hb = this.body(hero);
+    let first = 0;
     if (!f.warned) {
+      // 入ったターン：ざぶん。自分から、泉に入った（堕ちていく音。combatClimax.fallSting）
       f.warned = true;
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 96, text: on ? '泉に浸かってしまった……（こぼれた分は、泉が飲む）' : '泉のそばで、体からしたたる……（離れないと、泉に捧げてしまう）', color: '#ff9fd0', size: 17, life: 2.0 });
-      this.emit('log', 'girlNote', { text: '捧げの泉：そばにいると、毎ターン経験値が泉へしたたる。泉の中に立つと、もっとこぼれて、我慢も削られる（主人公には、損しかない）' });
+      first = on ? C.enterDrip ?? 0 : 0;
+      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 96, text: on ? '捧げの泉に、入ってしまった……（泉の中で、搾られる）' : '泉のそばで、体からしたたる……（離れないと、泉に捧げてしまう）', color: '#ff9fd0', size: 17, life: 2.0 });
+      this.emit('log', 'girlNote', { text: '捧げの泉：泉の中にいるあいだ、毎ターン、経験値が管から泉へ搾り出されて、我慢も削られる（主人公には、損しかない。出れば止まる）' });
+      if (on) {
+        const at = this.fountainPoint();
+        this.fx({ type: 'ring', x: at.x, y: at.y + 6, r: 80, squash: 0.5, color: '#ff9fd0', width: 4, alpha: 0.85, life: 0.8 });
+        this.fx({ type: 'burst', x: at.x, y: at.y - 10, shapes: ['drop', 'bubble', 'heart'], colors: ['#ffffff', '#ffd6ec', '#ff7ab8'], count: 22, speed: [80, 220], size: [4, 9], life: 0.9, gravity: 380, glow: true });
+        this.emit('se', { id: 'fountainPlunge', gain: 0.7 });
+        this.fallSting?.(0.5);
+        for (const u of ex.units.filter((g) => g.kind === 'enemy' && g.hp > 0 && !g.decoyOf && !g.dormant).sort((a, b) => chebyshev(a.tx, a.ty, f.x, f.y) - chebyshev(b.tx, b.ty, f.x, f.y)).slice(0, 3)) u.lured = true;   // 水音で、近くの子が寄ってくる
+      }
     }
-    this.fountainDrain(null, n, { quiet: true });
+    if (on) this.emit('offerDrain', { site: 'fountain', color: '#ff9fd0', label: '捧げの泉', n: n + first, sec: 1.6 });
+    this.fountainDrain(null, n + first, { quiet: true });
+    if (on && Math.random() < 0.3) {
+      const near = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && ex.map.isVisible?.(u.tx, u.ty));
+      if (near.length) this.speak(pick(near), pick(LINES.inside));
+    }
     if (on && (C.onMpRate ?? 0) > 0) {
       const owner = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf);
       if (owner) this.gimmickDrain?.(owner, C.onMpRate, 'all', '泉に浸かった', { quiet: true });
@@ -181,34 +199,6 @@ export const fountainMethods = {
     if (!x || !S) return null;
     const amt = this.harvestAmount?.(x.kind, x.attr, S) ?? 0;
     return amt > 0 ? this.spillStatDrop?.(x.kind, x.attr, amt, { quiet: true, near: true }) : null;
-  },
-
-  /**
-   * 泉を叩いた（2026-12-02。exploration.doMove から）：ひびが入り、近くの子が気づいて寄ってくる。hp 回で壊れる（その階では、もう捧げられない）
-   */
-  hitFountain(f) {
-    const C = F(this);
-    f.hp = (f.hp ?? C.hp ?? 4) - 1;
-    const T = this.B.tile.size;
-    const p = this.spot(f.x, f.y, 20);
-    this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['dot', 'bubble', 'heart'], colors: ['#ffd6ec', '#ffffff', '#ff9fd0'], count: 16, speed: [60, 160], size: [3, 7], life: 0.7, gravity: 280 });
-    this.emit('se', { id: 'statueCrack', tx: f.x, ty: f.y, gain: 0.95 });
-    const hero = this.exp.hero;
-    const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.dormant).sort((a, b) => chebyshev(a.tx, a.ty, f.x, f.y) - chebyshev(b.tx, b.ty, f.x, f.y));
-    girls.slice(0, C.lure ?? 3).forEach((u) => { u.lured = true; });
-    if (f.hp > 0) {
-      this.fx({ type: 'callout', x: p.x, y: p.y - 50, text: `捧げの泉に、ひびが入った（あと ${f.hp}）……水音で、女の子が集まってくる`, color: '#ff9fd0', size: 15, life: 1.4 });
-      const near = girls.find((u) => chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 6);
-      if (near && Math.random() < 0.6) this.later(0.4, () => { if (this.exp.units.includes(near)) this.speak(near, pick(['あっ、泉になにしてるの！', 'だめ、それ、わたしたちのなのに♡', 'こわしちゃう子には、おしおき♡', 'ひびが入っちゃった……もう、許さないから', 'その泉、みんなの宝物なの。……さわらないで♡'])); });
-      return;
-    }
-    // 壊れた
-    this.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['bubble', 'heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#cfe6ff'], count: 40, speed: [80, 260], size: [4, 10], life: 1.2, gravity: 240 });
-    this.fx({ type: 'ring', x: p.x, y: p.y + 24, r: 90, squash: 0.45, color: '#cfe6ff', width: 6, alpha: 0.9, life: 1.0 });
-    this.fx({ type: 'callout', x: p.x, y: p.y - 60, text: '捧げの泉が、崩れた', color: '#9fe3ff', size: 22, life: 1.8 });
-    this.emit('log', 'girlNote', { text: '捧げの泉を壊した（この階では、もう泉に捧げられない・運ばれない）' });
-    this.exp.fountain = null;
-    this.exp.refresh?.();
   },
 
   // ---------------- 泉へ運ぶ（抱えて運ぶ の泉版） ----------------
@@ -257,8 +247,9 @@ export const fountainMethods = {
     if (!f) return 0;
     const limit = Boolean(this.limitOn?.());
     this.speak(e, pick(LINES.carry));
-    // 2026-12-02：泉のとなり（主人公からいちばん近い空いた床）へ。泉の中に立つと、大きな水盤に隠れて見えなくなるので
-    const side = this.fountainSide?.() ?? { x: f.x, y: f.y };
+    // 2026-12-20：泉の中へ（泉の絵が、中の主人公を、水に浸かった姿で描く。ui/worldOverlays.js）。泉の中がふさがっているときだけ、となり
+    const u0 = this.exp.unitAt?.(f.x, f.y);
+    const side = !u0 || u0 === this.exp.hero ? { x: f.x, y: f.y } : this.fountainSide?.() ?? { x: f.x, y: f.y };
     return this.carryHeroTo(e, side, { label: '捧げの泉へ', color: this.theme(e).main, dest: 'fountain', destAt: this.fountainPoint(), limit, arrive: () => this.fountainSqueeze(e, { limit }) });
   },
 
@@ -295,6 +286,7 @@ export const fountainMethods = {
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: '泉の中で、ぜんぶ絞られる（経験値・能力・技能……すべて泉へ）', color: '#ff9fd0', size: 18, life: 2.6 });
     this.emit('se', { id: 'fountainPlunge', gain: 1.2 });
     this.carryRiteOpen?.('fountain', at, { color: '#ff7ab8', label: '捧げの泉' }, visit, '― 捧げの儀 ―　泉の中で、ぜんぶ絞られる');
+    this.emit('offerDrain', { site: 'fountain', color: '#ff9fd0', label: '捧げの泉', hold: true, sec: 0.5 + gap * pulses + 1.0 });
     this.emit('anim', { unit: e, tag: 'skill_signature' });
     this.charmStrike?.(e, 'bust', { beats: pulses, gapSec: gap, size: 500, firstBeat: 0.5, power: 3, motion: 'smother', press: 0.25, sound: false });
     // 階の女の子みんなが、泉のまわりに集まって見ている（気づく）
@@ -314,6 +306,7 @@ export const fountainMethods = {
         this.fx({ type: 'callout', delay: 0.1, x: hb.x + (i % 2 ? 60 : -60), y: hy - 60 - 8 * i, text: pick(['ぎゅうっ♡', 'ざぶん', 'しぼって♡', '一滴残らず', 'ごぽっ', '泉へ♡']), color: th.main, size: 22 + 2 * i, life: 0.9, rise: 12 });
         const stat = (S.statPulses ?? [2, 5]).includes(i);
         total += this.fountainDrain(e, drops, { quiet: true, stat, delay: 0.3 });
+        this.emit('offerDrain', { site: 'fountain', color: '#ff9fd0', label: '捧げの泉', n: drops, total: Math.round(total), last, sec: 1.2 });
         // 2026-12-02：捧げられている描写（主人公から泉へ、経験値の雫がまっすぐ流れこむ・泉のそばに、捧げものの数）
         this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: at, shapes: ['dot', 'drop', 'heart'], colors: ['#9fe3ff', '#ff7ab8', '#ffffff'], count: 10 + 2 * i, size: [4, 8], life: 0.4, arc: 50, glow: true });
         this.fx({ type: 'callout', delay: 0.45, x: at.x + 70, y: at.y - 40 - 6 * i, text: `捧げもの +${drops}（ぜんぶで ${Math.round(total)}）`, color: '#ffd6ec', size: 14 + i, life: 0.9, rise: 8 });

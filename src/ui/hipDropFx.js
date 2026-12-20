@@ -1,11 +1,11 @@
 // File: src/ui/hipDropFx.js
 // ヒップドロップの保健の先生（2026-12-19。battle/girls/academy/hipDropNurse.js）の HUD の演出：
-//   白いナース服のお尻（後ろ姿。腰にエプロンの大きなリボン）が、画面の上の外から、まっすぐ落ちてきて（落ちる先の影と、縦のすじ）、左下の 2 つのオーブに、どすん。
-//   座っているあいだ、お尻が、手前の管を、画面へ押しつける（管のふちに、お尻がかぶって、押しあう影）。
-//   落ちた瞬間、2 つのオーブがむぎゅっとつぶれて、しぶきのように雫が飛び散る。そのあと、座ったまま、ぐりぐり（左右にひねる。そのたびに雫）。
-//   座り終える・離れる・倒すと、お尻が上がって消える。空振りは、オーブの右へ落ちて、しりもち。
-//   管は、お尻の手前に立ったまま（濃さのゲージは隠さない）。
-//   お尻の絵（hip_drop・hip_drop_press。docs/fx/motion-prompts.md の 11-4）が届いたら、それを貼る。無いあいだは、コードの絵。管が約 13cm：お尻は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
+//   白いナース服のお尻（後ろ姿。腰にエプロンの大きなリボン）が、画面の上の外から、まっすぐ落ちてきて（落ちる先の影と、縦のすじ）、濃さの管に、どすん。
+//   2026-12-20：オーブには、座らない。お尻は、管の根もとの高さで止まって、手前の管を、画面へ押しつける（管のふちに、お尻がかぶって、押しあう影）。
+//   押しつけたまま、ゆっくり上下に、こすりつける。ぐりぐりの拍で、左右にひねる。そのたびに、管の中を、ハートがのぼる（濃くなる）。
+//   終わる・離れる・倒すと、お尻が上がって消える。空振りは、オーブの右へ落ちて、しりもち。
+//   管は、お尻の手前に立ったまま（濃さのゲージは隠さない）。オーブは、動かない・つぶれない。
+//   お尻の絵（hip_drop・hip_drop_press。docs/fx/motion-prompts.md の 11-4）が届いたら、それを貼る。無いあいだは、コードの絵
 import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
 
 fxImg('hip_drop'); fxImg('hip_drop_press');   // 先に読みこむ
@@ -14,7 +14,7 @@ import { PINK, Bits, clamp01, easeOut, hill, pill, rgba, wobble } from './academ
 const DRESS = { light: '#ffffff', mid: '#fdf1f6', shade: '#f0d3e2', deep: '#dba9c6', line: 'rgba(196, 120, 160, 0.6)' };
 const FALL = 0.5;       // 落ちてくる時間（2026-12-20：0.26 → 0.5。画面の上の外から、目で追える速さで）
 const DROP = 560;       // 落ちはじめの高さ（座る所から、上へ。画面の上の外）
-const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
+const RUB = 1.1;        // こすりつけの 1 往復（秒）
 
 export class HipDropFx {
   constructor({ font = 'sans-serif' } = {}) {
@@ -51,7 +51,7 @@ export class HipDropFx {
     if (color) this.color = color;
     if (left != null) this.left = left;
     if (phase === 'drop') {
-      if (again && this.on) { this.impact = 1; this.splash(9); }   // 座ったまま、もう一回 はずむ
+      if (again && this.on) { this.impact = 1; this.splash(9); }   // 押しつけたまま、もう一回 はずむ
       else { this.fall = { t: 0, sit: Boolean(sit) }; this.bounce = null; this.miss = null; }
       if (sit) this.on = true;
     } else if (phase === 'grind') { this.grind = 1; this.side = -this.side; this.splash(3); }
@@ -59,15 +59,13 @@ export class HipDropFx {
     else if (phase === 'off') { this.on = false; }
   }
 
-  /** しぶき：お尻とオーブのあいだから、外・上へ */
+  /** こすられて、濃くなる：お尻に押しつけられた管の中を、ハートが、上へのぼる */
   splash(n) {
     const A = this.at;
     if (!A) return;
     for (let i = 0; i < n; i++) {
-      const side = i % 2 ? 1 : -1;
-      const a = -Math.PI / 2 + side * (0.35 + Math.random() * 0.95);
-      const sp = 90 + Math.random() * 150;
-      this.bits.add({ kind: i % 4 === 3 ? 'heart' : 'drop', x: A.cx + side * A.w * (0.12 + Math.random() * 0.36), y: A.top + 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 420, life: 0.7 + Math.random() * 0.4, size: 2.8 + Math.random() * 2.4, color: i % 3 ? '#fff6fb' : PINK.soft });
+      const life = 0.6 + Math.random() * 0.4;
+      this.bits.add({ kind: i % 3 === 2 ? 'dot' : 'heart', delay: i * 0.03, x: A.cx + (Math.random() - 0.5) * A.tw * 0.7, y: A.from - Math.random() * 10, vx: (Math.random() - 0.5) * 16, vy: (A.tip - A.from) / life * (0.6 + Math.random() * 0.4), life, size: 2.8 + Math.random() * 2.4, color: i % 3 ? '#fff6fb' : PINK.soft });
     }
   }
 
@@ -92,16 +90,6 @@ export class HipDropFx {
     this.bits.update(dt);
   }
 
-  /** 2 つのオーブ：どすんで、むぎゅっとつぶれる。座られているあいだ、少し平たい。ぐりぐりで、左右にこねられる */
-  squash() {
-    const sit = this.fall || this.bounce ? 0 : this.k;
-    const hit = this.impact > 0 ? wobble(1 - this.impact, 3.2) : 0;
-    const gr = this.grind > 0 ? Math.sin((1 - this.grind) * Math.PI * 3) * this.grind : 0;
-    if (!(sit > 0.001) && !hit && !gr) return ONE;
-    const press = 0.07 * sit + 0.17 * hit;
-    return { sx: 1 + press * 0.55, sy: 1 - press, dx: 3.5 * gr * this.side, dy: 2.5 * sit + 5 * Math.max(0, hit) };
-  }
-
   /**
    * @param {CanvasRenderingContext2D} g
    * @param {{ level: { x: number, y: number, r: number }, web: { x: number, y: number, r: number }, tube?: { x: number, y: number, w: number, h: number }, join?: { x: number, y: number }, labelLeft?: number, labelY?: number }} o
@@ -111,9 +99,10 @@ export class HipDropFx {
     const cx = (level.x + web.x) / 2;
     const w = (web.x + web.r) - (level.x - level.r);      // 2 つのオーブに またがる幅
     const top = Math.min(level.y - level.r, web.y - web.r);
-    this.at = { cx, w, top };
     const R = w * 0.27;                                    // ほっぺの丸み
-    const seatY = top - R * 0.42;                          // 座ったときの、ほっぺのまん中
+    const foot = tube ? Math.min(top - 6, tube.y + tube.h) : top - 18;   // 管の根もと
+    const seatY = foot + 6 - R * 1.05;                     // 押しつけているときの、ほっぺのまん中（お尻の下のふちが、管の根もと。オーブには、かからない）
+    this.at = { cx: tube ? tube.x + tube.w / 2 : cx, tw: tube?.w ?? 26, tip: tube ? tube.y + 6 : seatY - R * 2, from: seatY };
     if (this.k > 0.01 || this.fall || this.bounce) {
       let y = seatY;
       let a = this.k;
@@ -121,7 +110,7 @@ export class HipDropFx {
       let falling = 0;   // 落ちている速さ（0〜1。すじの長さ）
       if (this.fall) { const u = clamp01(this.fall.t / FALL); y = seatY - DROP * (1 - u * u); a = 1; falling = u; }   // 上から、まっすぐ、加速して落ちる（薄く出すのを、やめた：どこから来たか、分からなかった）
       else if (this.bounce) { const u = this.bounce.t / 0.5; y = seatY - 70 * easeOut(u); a = clamp01(1 - (u - 0.4) / 0.6); }
-      else y = seatY - (1 - easeOut(this.k)) * 60;
+      else y = seatY - (1 - easeOut(this.k)) * 60 + (this.on ? Math.sin((this.t / RUB) * Math.PI * 2) * R * 0.13 * easeOut(this.k) : 0);   // 押しつけたまま、ゆっくり上下に、こすりつける
       if (this.impact > 0) sq = wobble(1 - this.impact, 3.2);
       const gr = this.grind > 0 ? Math.sin((1 - this.grind) * Math.PI * 3) * this.grind : 0;
       // 落ちてくる先の影（オーブの上。近づくほど、濃く・大きく）と、落ちる向きのすじ（お尻の上に、縦の線）
@@ -130,7 +119,7 @@ export class HipDropFx {
         g.globalAlpha *= 0.15 + 0.45 * falling;
         g.fillStyle = 'rgba(60, 10, 44, 1)';
         g.beginPath();
-        g.ellipse(cx, top + 6, w * (0.2 + 0.26 * falling), 5 + 7 * falling, 0, 0, Math.PI * 2);
+        g.ellipse(cx, foot + 4, w * (0.14 + 0.2 * falling), 4 + 6 * falling, 0, 0, Math.PI * 2);
         g.fill();
         g.globalAlpha = 1;
         g.lineCap = 'round';
@@ -204,7 +193,7 @@ export class HipDropFx {
         g.strokeStyle = rgba(this.color, 0.9);
         g.lineWidth = 2.4;
         g.beginPath();
-        g.ellipse(cx, top + 6, w * (0.3 + 0.42 * u), 8 + 16 * u, 0, 0, Math.PI * 2);
+        g.ellipse(cx, seatY, w * (0.16 + 0.36 * u), 8 + 16 * u, 0, 0, Math.PI * 2);
         g.stroke();
         g.restore();
       }

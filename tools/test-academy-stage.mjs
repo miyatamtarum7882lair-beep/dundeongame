@@ -365,7 +365,14 @@ for (const t of BLOCKS) {
   const can = (id) => (wts[id] ?? 0) > 0;
   const seen = new Set();
   for (let i = 0; i < 6000; i++) { const th = pickFloorTheme(3, B, Math.random, null, 'academy', can); if (th) seen.add(th.id); }
-  for (const id of ['maidManor', 'comboTrial']) assert.ok(!seen.has(id), `学園では「${id}」の階にならない`);
+  for (const id of ['maidManor']) assert.ok(!seen.has(id), `学園では「${id}」の階にならない`);
+  // 2026-12-20：学園にも二人組ができた（data/academyCombos.js）ので、組み合わせ技の試練も出る。出るのは、学園に出る子の組
+  assert.ok(seen.has('comboTrial'), '学園でも、組み合わせ技の試練の階になる');
+  for (let i = 0; i < 200; i++) {
+    const duo = floorThemePairs({ id: 'comboTrial', pairs: 'combo' }, Math.random, can);
+    assert.ok(duo?.comboId, '試練の二人組が決まる');
+    for (const m of duo.members) assert.ok(can(m), `試練の二人は、学園に出る子（${m}）`);
+  }
   assert.ok(seen.has('kissRain'), '学園でも、投げキッスの雨の階になる（応援団長・アイドル・ハートのお手々のメイド）');
   assert.ok(seen.has('dojo') && seen.size >= 5, `ほかの特別な階は出る（${[...seen].join('・')}）`);
   for (let i = 0; i < 200; i++) {

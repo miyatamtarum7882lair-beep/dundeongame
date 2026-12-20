@@ -20,7 +20,7 @@ export function chestArtOff(v = true) {
   off = Boolean(v);
 }
 
-const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt' };
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep' };
 const PAIR = { w: 1024, h: 768, cx: 512, cy: 430 };   // はさんだ形の絵：谷間の線と、丸みのまん中の高さ
 /** はさんだ形の絵で、たがいちがいの形（_pair_alt）が、片方を上げ下げしている量（丸みの半径の何倍か） */
 export const PAIR_ALT = 40 / BALL;
@@ -38,13 +38,18 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * 左右の胸を、はさんだ形のまま 1 枚で描く（art.pair があるとき）。(cx, y)：谷間の線と、丸みのまん中の高さ。R：丸みの半径。
  *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
  */
-export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, sx = 1, sy = 1, glow = null, glowBlur = 10 } = {}) {
+export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10 } = {}) {
   const k = R / BALL;
   let form = null;
   let p = 0;
   for (const [im, v] of [[art.pairPress, press], [art.pairLift, lift], [art.pairAlt, Math.abs(alt)]]) {
     if (im && v > p) { form = im; p = c01(v); }
   }
+  // 2026-12-20（14）：沈みきった形 _pair_deep（下で止まっているあいだ、こすり下ろした形から、じわっと替わる）。絵が無ければ、こすり下ろした形のまま、少し平たく
+  let base = art.pair;
+  const d = c01(deep);
+  if (d > 0.01 && form === art.pairPress && art.pairDeep) { base = art.pairPress; form = art.pairDeep; p = d * c01(press * 2); }
+  else if (d > 0.01) { sx *= 1 + 0.03 * d; sy *= 1 - 0.035 * d; }
   g.save();
   g.translate(cx, y);
   g.scale(sx, sy);
@@ -52,7 +57,7 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
     g.shadowColor = glow;
     g.shadowBlur = glowBlur;
   }
-  drawFxMorph(g, art.pair, form, p, (m) => {
+  drawFxMorph(g, base, form, p, (m) => {
     const flip = m === art.pairAlt && alt < 0;
     if (flip) g.scale(-1, 1);
     g.drawImage(m.im, -PAIR.cx * k, -PAIR.cy * k, PAIR.w * k, PAIR.h * k);

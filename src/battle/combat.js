@@ -4,6 +4,7 @@
 // メソッドの多くは combat*.js に分けてあり、末尾の mixin で Combat.prototype へ取り込む。
 import { Emitter } from '../core/util.js';
 import { earLickTurnEnd } from './girls/stage4/earLick.js';
+import { slimeSleeveTurnEnd } from './girls/slimeSleeve.js';
 import { fallLevelOf } from '../data/corruption.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -568,6 +569,7 @@ export class Combat extends Emitter {
     this.kneadTurn?.();   // もみほぐされているあいだ、少しずつ濃くなる（2026-12-15。combatKnead.js）
     this.otamaTurn?.();   // おたま肥大魔法の残りターン（2026-12-15。combatOtama.js）
     earLickTurnEnd(this);   // 遠隔耳舐め：耳とろけが戻る（2026-12-03。だれが使っても）
+    slimeSleeveTurnEnd(this);   // 遠隔スライム操作魔法：とろみが戻る（2026-12-20）
     this.teaseTurn?.();   // すき・真面目な子・思い出の上書き・約束・おねだり（2026-12-05。combatTease.js）
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）

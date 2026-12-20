@@ -31,7 +31,7 @@ export class BustPressFx {
     this.final = false;
     this.peek = 0;         // はさまずに、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.2, lag: 0.16 });   // はさんだまま、こすり上げるリズム（右が少し遅れる）と、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.0, lag: 0.04, shape: 'press' });   // 2026-12-20（13）：左右は、ほぼ同時（測ると、ひとりの左右の胸は、ずれ 0）。すとんと下ろして、下で長く押しつける形。   // 2026-12-20（12）：1.2 → 1.0 秒（参考用です の動画は、まん中が 0.8 秒。段が進むと、ここから 1.5 倍まで速くなる）。   // はさんだまま、こすり上げるリズム（右が少し遅れる）と、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -81,7 +81,7 @@ export class BustPressFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.sway.tick(dt, this.on, 1 + 0.5 * this.weight());   // 段が進むほど、速く
+    this.sway.tick(dt, this.on, 1 + 0.8 * this.weight());   // 2026-12-20（13）：いちばん速いとき 1 往復 0.56 秒（測った、中盤の速さ 0.4〜0.57 秒）。   // 段が進むほど、速く
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.on || this.peek > 0 ? 4 : -2.6) * dt);
     this.shown += (this.stage - this.shown) * Math.min(1, dt * 6);
@@ -120,7 +120,8 @@ export class BustPressFx {
         G, y, alpha: a, color: this.color, skin: LATEX,
         dy: J.map((j) => j.dy),
         pinch: J.map((j) => (this.on ? 0.4 + 0.4 * wt + 0.2 * Math.max(0, j.wave) + 0.3 * Math.max(0, hit) : 0)),
-        press: J.map((j) => clamp01(0.5 * Math.max(0, j.wave) * (0.5 + 0.5 * wt))),
+        press: J.map((j) => clamp01(Math.max(0, j.wave) * (0.6 + 0.4 * wt))),   // 2026-12-20（14）：下ろした拍は、こすり下ろした形へ、しっかり替える（前は、半分まで）
+        deep: J.map((j) => j.deep),
         squeeze: p,
         lift: J.map((j) => (this.on ? 0.9 * Math.max(0, -j.wave) * (1 - 0.5 * p) : 0)),
         sx: J.map((j) => j.sx * (1 - 0.04 * p)), sy: J.map((j) => j.sy * (1 + 0.03 * p)), glossDy: J.map((j) => -j.lag * 0.3),

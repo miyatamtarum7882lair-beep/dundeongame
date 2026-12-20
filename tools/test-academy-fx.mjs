@@ -337,24 +337,22 @@ const draws = (fx) => {
   assert.equal(fx.active(), false);
 }
 
-// ---- ヒップドロップ：落ちてくるあいだは つぶれない。どすんで、2 つのオーブが つぶれる（縦に低く・横に広く）。座っているあいだ、沈んだまま ----
+// ---- ヒップドロップ（2026-12-20：管にこすりつける）：オーブは、つぶれない・動かない。どすんと、ぐりぐりで、ハートが管をのぼる ----
 {
+  const ONE0 = { sx: 1, sy: 1, dx: 0, dy: 0 };
   const fx = new AcademyFx();
+  const H = fx.fx.hipDrop;
   fx.event({ key: 'hipDrop', phase: 'drop', sit: true, left: 2 });
-  after(fx, 0.05);
-  assert.deepEqual(fx.squash('level'), { sx: 1, sy: 1, dx: 0, dy: 0 }, '落ちてくるあいだは、まだ つぶれない');
-  let low = { level: 1, web: 1 };
-  for (let i = 0; i < 40; i++) { fx.update(1 / 30); for (const w of ['level', 'web']) low[w] = Math.min(low[w], fx.squash(w).sy); }
-  assert.ok(low.level < 0.9 && low.web < 0.9, `どすんで、2 つとも つぶれる（${low.level.toFixed(3)}・${low.web.toFixed(3)}）`);
+  draws(fx);
+  let most = 0;
+  for (let i = 0; i < 40; i++) { fx.update(1 / 30); draws(fx); most = Math.max(most, H.bits.length); for (const w of ['level', 'web']) assert.deepEqual(fx.squash(w), ONE0, 'どすんでも、オーブは つぶれない'); }
+  assert.ok(most >= 6, `どすんで、ハートが出る（${most}）`);
   after(fx, 2);
-  const q = fx.squash('level');
-  assert.ok(q.sy < 1 && q.sx > 1 && q.dy > 0, '座っているあいだ、沈んだまま');
   assert.deepEqual(fx.labelKeys(), ['hipDrop']);
-  // ぐりぐり：左右に ずれる
+  // ぐりぐり：ハートが、管をのぼる。オーブは、動かない
   fx.event({ key: 'hipDrop', phase: 'grind' });
-  let side = 0;
-  for (let i = 0; i < 20; i++) { fx.update(1 / 30); side = Math.max(side, Math.abs(fx.squash('web').dx)); }
-  assert.ok(side > 1, `ぐりぐりで、左右に ずれる（${side.toFixed(2)}）`);
+  assert.ok(H.bits.length >= 3 && H.bits.list.every((b) => b.vy < 0), 'ぐりぐりで、ハートが、上へ');
+  for (let i = 0; i < 20; i++) { fx.update(1 / 30); draws(fx); assert.deepEqual(fx.squash('web'), ONE0); }
   fx.event({ key: 'hipDrop', phase: 'off' });
   after(fx, 3);
   assert.equal(fx.active(), false);

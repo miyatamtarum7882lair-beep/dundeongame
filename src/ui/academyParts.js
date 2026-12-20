@@ -265,9 +265,18 @@ export class Jiggle {
  *   返す値：-1（持ち上げた）〜 +1（押しつけた）。サインの波ではなく、ゆっくり押しつけて、下で止まり、すっと持ち上げて、上で止まる
  *   （測った 1 往復 30 コマ：押しつけ 11・下で止まる 6・持ち上げ 8・上で止まる 5）
  */
-export function strokeWave(u) {
+export function strokeWave(u, shape = null) {
   u -= Math.floor(u);
   const ss = (x) => x * x * (3 - 2 * x);
+  if (shape) {
+    // 2026-12-20（13）：参考用です の動画 8 本を、1 秒 30 コマ・ます目ごとに測った形（STROKE_SHAPES）
+    const S = STROKE_SHAPES[shape] ?? STROKE_SHAPES.ref;
+    const a = S.down, b = a + S.bottom, c = b + S.up;
+    if (u < a) { const x = u / a; return -1 + 2 * S.land * (S.drop ? x * x : ss(x)); }          // 下ろす（drop：だんだん速く、すとん）
+    if (u < b) return 2 * (S.land + (1 - S.land) * ss((u - a) / S.bottom)) - 1;                  // 下で止まる（そのあいだ、じわっと、もう少し沈む）
+    if (u < c) return 1 - 2 * ss((u - b) / S.up);                                                // 持ち上げる
+    return -1;                                                                                   // 上で止まる
+  }
   if (u < 0.37) return -1 + 2 * ss(u / 0.37);
   if (u < 0.57) return 1;
   if (u < 0.83) return 1 - 2 * ss((u - 0.57) / 0.26);
@@ -275,13 +284,29 @@ export function strokeWave(u) {
 }
 
 /**
+ * 胸のリズムの形（2026-12-20（13）。参考用です の動画 8 本・24 場面を測った。docs/fx/drain-cue-prompts.md の 1）。1 往復を 1 として、
+ *   down：下ろす・bottom：下で止まる（押しつけている。管の先が、谷間の上にのぞく）・up：持ち上げる・残り：上で止まる（先は、谷間に沈む）
+ *   land：下ろしきった瞬間の深さ（1 より小さいと、止まっているあいだに、じわっと、残りを沈む）・drop：下ろすとき、だんだん速く（すとん、と落とす）
+ *   測った形は、どれも、動いている時間（下ろす ＋ 持ち上げる）が 4 割ほどで、止まっている時間のほうが長い。型は 2 つ：
+ *     press（押しつける型。ふたりの組・吸う場面）：すとんと下ろして、下で長く押しつける
+ *     lift（持ち上げる型。ひとりで、こすり上げる場面）：上で長く止まって、下は短い
+ *     ref：ぜんぶの、まん中
+ */
+export const STROKE_SHAPES = {
+  ref: { down: 0.2, bottom: 0.27, up: 0.22, land: 0.9, drop: false },
+  press: { down: 0.14, bottom: 0.36, up: 0.22, land: 0.84, drop: true },
+  lift: { down: 0.2, bottom: 0.18, up: 0.22, land: 1, drop: false }
+};
+
+/**
  * 胸の、ずっと続くリズム（参考の動きは、どれも 1 往復 0.8〜1.2 秒の、一定のくり返し。右は、左より 1〜2 割おくれる）。
  *   tick(dt, on, speed)：on のあいだ、ふり幅が 1 へ（やめると 0 へ、なめらかに）。at(side)：-1 左・1 右の、いまの波（-1〜1 × ふり幅）
  */
 export class Stroke {
-  constructor({ period = 1.0, lag = 0.14 } = {}) {
+  constructor({ period = 1.0, lag = 0.14, shape = null } = {}) {
     this.period = period;
     this.lag = lag;
+    this.shape = shape;   // 波の形（STROKE_SHAPES の名前。無ければ、参考motion の GIF から測った、もとの形）
     this.ph = 0;
     this.a = 0;
   }
@@ -293,7 +318,31 @@ export class Stroke {
   }
 
   at(side = -1) {
-    return strokeWave(this.ph - (side > 0 ? this.lag : 0)) * this.a * this.a * (3 - 2 * this.a);
+    return strokeWave(this.ph - (side > 0 ? this.lag : 0), this.shape) * this.a * this.a * (3 - 2 * this.a);
+  }
+
+  /** 下で止まっているあいだの、沈みぐあい 0〜1（2026-12-20（14））：下ろしきった瞬間 0 → 止まりの終わり 1 → 持ち上げはじめると、すぐ 0 へ。形（shape）が無ければ 0 */
+  deep(side = -1) {
+    const S = this.shape ? STROKE_SHAPES[this.shape] ?? STROKE_SHAPES.ref : null;
+    if (!S) return 0;
+    let u = this.ph - (side > 0 ? this.lag : 0);
+    u -= Math.floor(u);
+    const a = S.down, b = a + S.bottom;
+    const k = u < a ? 0 : u < b ? (u - a) / S.bottom : Math.max(0, 1 - (u - b) / (S.up * 0.4));
+    return k * k * (3 - 2 * k) * this.a;
+  }
+
+  /** この tick で、下ろしきった（+1）・上がりきった（-1）・どちらでもない（0）。形（shape）が無ければ 0。prev：tick の前の ph */
+  landed(side, prev) {
+    const S = this.shape ? STROKE_SHAPES[this.shape] ?? STROKE_SHAPES.ref : null;
+    if (!S || this.a < 0.5) return 0;
+    const off = side > 0 ? this.lag : 0;
+    const f = (x) => x - Math.floor(x);
+    const u0 = f(prev - off), u1 = f(this.ph - off);
+    const cross = (t) => (u0 <= u1 ? u0 < t && u1 >= t : u0 < t || u1 >= t);
+    if (cross(S.down)) return 1;
+    if (cross(S.down + S.bottom + S.up)) return -1;
+    return 0;
   }
 }
 
@@ -303,15 +352,25 @@ export class Stroke {
  *   follow(yL, R, yR, ampL, ampR)：左右の胸の、目ざす高さ（リズムを足す前）と、リズムの幅 → 左右それぞれ
  *     { dy：目ざす高さに足す量（リズム ＋ 遅れ）・lag：そのうち、遅れのぶん（つやを遅らせるのに使う）・sx・sy：伸び縮み・wave：いまの波 }
  */
+const LAND_KICK = 6;   // 下ろしきった瞬間のはずみ（リズムの幅 1px あたりの速さ px/秒）
+const LIFT_KICK = 3;   // 上がりきった瞬間
 export class ChestSway {
-  constructor({ period = 1.0, lag = 0.14, k = 150, c = 7.5, spread = 0.14 } = {}) {
-    this.stroke = new Stroke({ period, lag });
+  constructor({ period = 1.0, lag = 0.14, k = 150, c = 7.5, spread = 0.14, shape = null } = {}) {
+    this.stroke = new Stroke({ period, lag, shape });
     this.jig = new Jiggle({ k, c, spread });
   }
 
   tick(dt, on = true, speed = 1) {
     this.jig.tick(dt);
+    const prev = this.stroke.ph;
     this.stroke.tick(dt, on, speed);
+    // 2026-12-20（14）：すとん、と下ろしきった瞬間に、たぷん（下へ、はずむ）。上がりきった瞬間に、小さく、ふるん（測った動きは、止まっているあいだも、少し揺れている）
+    if (dt > 0 && this.amp) {
+      for (const side of [-1, 1]) {
+        const hit = this.stroke.landed(side, prev);
+        if (hit) this.jig.kick((hit > 0 ? LAND_KICK : -LIFT_KICK) * this.amp[side > 0 ? 1 : 0], side);
+      }
+    }
   }
 
   kick(v, side = 0) {
@@ -325,8 +384,11 @@ export class ChestSway {
   follow(yL, R = 40, yR = yL, ampL = 0, ampR = ampL) {
     const w = [this.stroke.at(-1), this.stroke.at(1)];
     const s = [w[0] * ampL, w[1] * ampR];
+    this.amp = [Math.abs(ampL), Math.abs(ampR)];   // はずみの大きさ（tick が使う）
+    const dp = [ampL ? this.stroke.deep(-1) : 0, ampR ? this.stroke.deep(1) : 0];
     const J = this.jig.follow(yL + s[0], R, yR + s[1]);
-    return [0, 1].map((i) => ({ dy: J[i].dy + s[i], lag: J[i].dy, sx: J[i].sx, sy: J[i].sy, wave: w[i] }));
+    // 2026-12-20（13）：押しつけた拍で、横に広がって、少し平たく・持ち上げた拍で、細く、縦に（測った幅の変わり方：±1.5〜4%）。リズムの幅が 0 なら、変えない
+    return [0, 1].map((i) => { const q = s[i] ? w[i] : 0; return { dy: J[i].dy + s[i], lag: J[i].dy, sx: J[i].sx * (1 + 0.025 * q), sy: J[i].sy * (1 - 0.02 * q), wave: w[i], deep: dp[i] }; });
   }
 }
 

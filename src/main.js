@@ -152,6 +152,9 @@ import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
 import { pinchTubeH } from './ui/tubeBust.js';
+import { SlimeSleeveFx } from './ui/slimeSleeveFx.js';   // 遠隔スライム操作魔法（2026-12-20）
+import { OfferDrainFx } from './ui/offerDrainFx.js';   // 管から捧げる（捧げの泉・部位の祭壇。2026-12-20）
+import { DuoPinchFx } from './ui/duoPinchFx.js';   // 組み合わせの「ふたりはさみ」（2026-12-20）
 import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
 import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { OnomaLayer } from './ui/onoma.js';
@@ -950,6 +953,7 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
   if (enemy?.bonding) return;   // こすり合わせ中に得た経験値は、ポップアップしない（うるさくなるので）
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
+  world.noteDrain(enemy, Boolean(big));   // 吸った子の合図：目の光・立ちのぼる気とハート・舌なめずり（2026-12-20）
   const cur = pendingExpPopups.get(enemy);
   if (cur) {
     cur.amount += amount;
@@ -1101,6 +1105,15 @@ combat.on('tipScratch', (ev) => tipScratchFx.start(ev));
 // サキュバス学園の子（2026-12-18。battle/combatAcademy.js・ui/academyFx.js）：続いている搾り取りを、ゲージ・オーブに直接。'aca' の 1 本を、その子の演出へ配る
 const academyFx = new AcademyFx({ font: B.ui.fontFamily });
 combat.on('aca', (ev) => academyFx.event(ev));
+// 組み合わせの「ふたりはさみ」（2026-12-20。battle/combatGirlCombo.js の duoPinch・ui/duoPinchFx.js）：組の子のチャームポイントが、濃さの管を左右からはさむ
+const duoPinchFx = new DuoPinchFx({ font: B.ui.fontFamily });
+combat.on('duoPinch', (ev) => duoPinchFx.event(ev));
+// 遠隔スライム操作魔法（2026-12-20。battle/girls/slimeSleeve.js・ui/slimeSleeveFx.js）：筒のスライムが、濃さの管を包んで上下する
+const slimeSleeveFx = new SlimeSleeveFx({ font: B.ui.fontFamily, len: B.slimeSleeve?.len ?? 0.7 });
+combat.on('slime', (ev) => slimeSleeveFx.event(ev));
+// 管から捧げる（2026-12-20。battle/combatFountain.js・combatPartAltar.js・ui/offerDrainFx.js）：濃さの管から、泉・祭壇の器へ、吸い出される
+const offerDrainFx = new OfferDrainFx({ font: B.ui.fontFamily });
+combat.on('offerDrain', (ev) => offerDrainFx.event(ev));
 let academyAt = null;   // そのコマの置き場所（管・2 つのオーブ・札の並び）
 levelHud.afterOrb = (g) => { if (academyAt) academyFx.drawOverLevel(g, academyAt); };   // 谷間の魔女の胸：オーブの前・EXP の札の後ろ
 let kneadBackAt = null;   // もみほぐしの、にぎる手の後ろ側を描く所（オーブの前に描く。2026-12-18）
@@ -1206,6 +1219,9 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   tipScratchFx.clear();
   ringStrokeFx.clear();
   academyFx.clear();   // 学園の子の演出（2026-12-18）
+  duoPinchFx.clear();
+  slimeSleeveFx.clear();
+  offerDrainFx.clear();
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
@@ -1700,6 +1716,9 @@ function showBaseCamp({ room = 'camp' } = {}) {
   otamaFx.clear();   // おたま肥大
   sealTagFx.clear(); ringStrokeFx.clear(); syringeFx.clear(); tipScratchFx.clear();   // 東洋の町の子の札・指わっか・注射・カリカリ（2026-12-15）
   academyFx.clear();   // 学園の子の演出（2026-12-18）
+  duoPinchFx.clear();
+  slimeSleeveFx.clear();
+  offerDrainFx.clear();
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
   combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
   boundCharm.clear();
@@ -2783,7 +2802,7 @@ const aim = createAimMode({ B, exploration, combat, battleFx, viewZoom, effects,
 Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26 });
 
 // マップの上に描くもの（ui/worldOverlays.js）
-const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive });
+const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive, unitView: (u) => dungeonView.viewFor(u) });
 
 // 左上の HUD の枠（スキル・アイテム・レリック。ui/hudSlots.js）
 const hud = createHudSlots({ B, save, combat, clock, input, isTitle: () => titleActive, atBase });
@@ -2931,6 +2950,7 @@ function render() {
   world.drawWarnTiles(g);    // 予告のマス（シーフちゃんの背中 など）
   world.drawHeroBadges(g);
   { const h = heroHeadScreen(); if (h) sensual.drawWorld(g, h); }   // 汗・ハートの瞳・吐息（2026-12-15）
+  world.drawDrainGlow(g);   // 吸った子の合図（2026-12-20）
   world.drawGearOwners(g);   // 付けられ物を付けた子の印・リードの紐（2026-12-02）   // 主人公の頭の上の札（女の子の内部値）
   world.drawDreamFog(g);   // 夢の霧（視界を奪う技）
   });
@@ -2991,7 +3011,7 @@ function render() {
   const vol = inRun ? densityGauge.volume() : 1;
   const tsc = tubeScale(vol);
   // 2026-12-20（10）：胸が管をはさんでいるあいだ（乳圧・ぱふぱふ・谷間・天秤）は、管を小さくする：濃さでふくらんだ分は無しにして、谷間の上に、管の上 1 割だけが出る高さへ（ui/tubeBust.js の pinchTubeH）
-  tubePinchK += ((inRun && academyFx.tubePinched() ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
+  tubePinchK += ((inRun && (academyFx.tubePinched() || duoPinchFx.pinching()) ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
   densityGauge.pinchK = tubePinchK;
   const pinchH = pinchTubeH(2 * (LV.r + 16) + WEB_R + LV.r);
   const tubeH = 150 * tsc.h + (Math.min(150 * tsc.h, pinchH) - 150 * tsc.h) * tubePinchK;   // 2026-12-20：×1.00（濃さ 0）のときの高さを、少し低く（170 → 150）
@@ -3018,7 +3038,7 @@ function render() {
   // 札（ほぐされ・おたま肥大・金的の構え）：管の上の右に、上から順に積む（相手のウェブの名札と重ねない）
   const labelLeft = TX + tubeW / 2 + 8;
   const labelYs = {};
-  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ...academyFx.labelKeys().map((k) => [`aca_${k}`, inRun]), ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
+  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ...academyFx.labelKeys().map((k) => [`aca_${k}`, inRun]), ['duo', inRun && duoPinchFx.labelOn()], ['slime', inRun && slimeSleeveFx.labelOn()], ['offer', inRun && offerDrainFx.labelOn()], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
   kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: lvR, wr: webR, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
   const kLv = kickFx.offset('level');
   const kWeb = kickFx.offset('web');
@@ -3045,6 +3065,10 @@ function render() {
     onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
     tentacleFx.update(inRun ? clock.realDtSec : 0);
+    duoPinchFx.update(inRun ? clock.realDtSec : 0);
+    slimeSleeveFx.update(inRun ? clock.realDtSec : 0);
+    offerDrainFx.update(inRun ? clock.realDtSec : 0);
+    academyFx.climax(inRun && combat.climax.isClimax());   // 胸で管をはさんでいるあいだの絶頂：谷間に雫が残る（2026-12-20）
     academyFx.update(inRun ? clock.realDtSec : 0);   // 学園の子（2026-12-18）
     { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const aq = academyFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * aq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * aq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0) + aq.dx, dy: prs.web.dy + aq.dy }; }   // 学園の子（足指つまみ・キスマーク）も
     heroWebHud.frame = { k: hudK, oy: OY };
@@ -3092,6 +3116,9 @@ function render() {
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
         sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
         if (academyAt) academyFx.draw(gHires, academyAt);
+        duoPinchFx.draw(gHires, { tube, labelLeft, labelY: labelYs.duo });   // ふたりはさみ（2026-12-20）
+        slimeSleeveFx.draw(gHires, { tube, labelLeft, labelY: labelYs.slime });   // 遠隔スライム操作魔法（2026-12-20）
+        offerDrainFx.draw(gHires, { tube, labelLeft, labelY: labelYs.offer });   // 管から捧げる（2026-12-20）
         densityGauge.drawMulAt(gHires, TX, gaugeY - 12, B.ui.fontFamily, tubePinchK);   // 胸が管をはさんでいるあいだ：倍率は、谷間から出た管の先の上に   // 学園の子（2026-12-18）：お尻・筆と淫紋・キスマーク・足・南京錠
       }
     });
@@ -3549,7 +3576,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { academyFx, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

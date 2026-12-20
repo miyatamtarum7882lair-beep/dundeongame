@@ -547,7 +547,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(pool2.harvester, undefined);
 }
 
-// ---- ヒップドロップの保健の先生：どすんで雫が飛び散り、座って ぐりぐり。離れれば抜ける・予告のあいだに離れれば空振り ----
+// ---- ヒップドロップの保健の先生（2026-12-20：管にこすりつけて濃くする）：どすんで濃くなり、押しつけたまま ぐりぐり。雫はこぼれない。離れれば抜ける・予告のあいだに離れれば空振り ----
 {
   const t = setup();
   const e = girl(t, 'hipDropNurse', 1, 0);
@@ -555,18 +555,20 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const ev = listen(t.c, 'hipDrop');
   const s0 = spillsOf(t);
   const hx0 = heroExp(t);
+  const n0 = ownedHeroNodes(t.c.p).length;
+  t.run.expDensity = 0;
   ACADEMY_KITS.hipDropNurse.skillHit.call(t.c, e, { skillId: 'hnDrop' });
   const st = t.c.aca('hipDrop');
-  assert.ok(st && st.by === e.id && st.left === C.sitTurns, 'どすん、と座る');
+  assert.ok(st && st.by === e.id && st.left === C.sitTurns, 'どすん、と押しつけて、居すわる');
   assert.equal(ev[0].phase, 'drop');
   assert.ok(ev[0].sit === true);
-  const s1 = spillsOf(t);
-  const hx1 = heroExp(t);
-  assert.ok(s1 > s0 && hx1 < hx0, `雫が、飛び散る（${s1 - s0}）`);
-  // 座っているあいだ、ぐりぐり（そのたびに雫）
+  const d1 = t.run.expDensity;
+  assert.ok(d1 > 0, `どすんで、濃くなる（+${d1}）`);
+  // 押しつけているあいだ、ぐりぐり（そのたびに濃くなる）
   turn(t, 1);
   assert.equal(ev.at(-1).phase, 'grind');
-  assert.ok(heroExp(t) < hx1, 'ぐりぐりで、雫');
+  assert.ok(t.run.expDensity > d1 && ev.at(-1).gain > 0, 'ぐりぐりで、濃くなる');
+  assert.ok(spillsOf(t) === s0 && heroExp(t) === hx0 && ownedHeroNodes(t.c.p).length === n0, '雫もノードも、こぼれない・経験値は減らない');
   turn(t, C.sitTurns - 1);
   assert.equal(st.n, C.sitTurns);
   turn(t, 1);
@@ -594,12 +596,12 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   kill(t, e);
   assert.equal(t.c.aca('hipDrop'), null);
   assert.equal(ev.at(-1).why, 'killed');
-  // オーブを、ほかの子が押さえているときは、座らない（雫は飛ぶ）
+  // オーブを、ほかの子が押さえているときは、居すわらない（濃くはなる）
   const w = girl(t, 'cleavageWitch', 0, 2);
   const e2 = girl(t, 'hipDropNurse', 1, 1);
   t.c.cleavageSink(w, 1);
   const r = t.c.hipDropLand(e2);
-  assert.ok(r.made >= 1 && r.sat === false, '谷間に沈んだオーブの上には、座らない');
+  assert.ok(r.gain > 0 && r.sat === false, '谷間に沈んでいるあいだは、居すわらない');
   assert.equal(t.c.aca('hipDrop'), null);
   // 座っているあいだは、ほかの子は、オーブを持っていけない
   t.c.acaEnd('cleavage', 'done');

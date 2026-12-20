@@ -136,7 +136,7 @@ export const GIRL_BRAINS = {
   toeGymnast: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、足の指でノードをひとつずつ抜く' },
   padlockMaid: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 1200, line: '錠をかけて溜めさせ、鍵を少しずつ回して、最後は自分の前であける' },
   heartHandsMaid: { role: 'support', quirks: ['ripe', 'crowd'], ripeAt: 1000, line: '管の先にハートの手を出して待ち、だれかに果てさせて、ぜんぶ受け止める' },
-  hipDropNurse: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりに来て、お尻でどすん。飛び散った雫を片づけて回る' },
+  hipDropNurse: { role: 'striker', quirks: ['pounce', 'ripe'], ripeAt: 1000, line: 'となりに来て、お尻でどすん。濃さの管に、ぐりぐりこすりつけて濃くし、熟したら収穫する' },
   lickClerk: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、管を下から舐めあげ、あふれたぶんを舐めとる' },
   candyBunny: { role: 'binder', quirks: ['early', 'loner'], line: 'となりでレベルのオーブを口にふくみ、転がして溶かす' },
   stockingHonor: { role: 'trickster', quirks: ['opportunist', 'loner'], line: '見える所からウェブのオーブをストッキングで包み、網目からノードをこし出す' },

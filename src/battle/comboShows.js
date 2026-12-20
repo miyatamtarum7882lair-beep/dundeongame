@@ -505,3 +505,54 @@ Object.assign(COMBO_SHOWS, {
   dragonClaw: castleShow({ style: 'pincer', ring: ['star','heart'], ringColors: ['#ff9a60','#8020a0','#ffd36b'], start: '見つけた……狩りの時間', hit: [[['star'],['#ff9a60','#ffd36b']], [['heart'],['#8020a0','#ff9fd0']]], se: ['soleStep','smugBuzz'], finish: '獲物は、宝物庫へ', color: '#ff9a60' }),
   crestSeal: castleShow({ style: 'tether', ring: ['heart','star'], ringColors: ['#ff40a0','#8020a0','#ffd36b'], start: 'ひざまずきなさい', hit: [[['heart'],['#ff40a0','#ffd6ec']], [['star'],['#8020a0','#ffd36b']]], se: ['soleStep','domainSway'], finish: '刻印、完了', color: '#ff40a0' })
 });
+
+// サキュバス学園の組（2026-12-20。data/academyCombos.js・docs/academy/combos.md）：その子たちの形・色・音で。
+//   ふたりはさみ（管をはさむ HUD の演出）は、ui/duoPinchFx.js
+Object.assign(COMBO_SHOWS, {
+  // 実験台と診察台：左から胸・右からお尻（泡とハート）
+  bustHipPress: castleShow({style: 'pincer',ring: ['heart','bubble'],ringColors: ['#ff9fd0','#a0e0d0','#ffffff'],start: '左から胸、右からお尻',hit: [[['bubble'],['#a0e0d0','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']]],se: ['pafuBounce','bodyUnder'],finish: '実験成功……♡',color: '#ff9fd0'}),
+  // 太ももの関所：左右から閉じる帯
+  thighGate: castleShow({style: 'pincer',ring: ['heartLine','heart'],ringColors: ['#c9a0ff','#ff9a60','#ffffff'],start: 'ここは、太ももの関所',hit: [[['heartLine'],['#c9a0ff','#ffffff']],[['heart'],['#ff9a60','#ffd6ec']]],se: ['bodyUnder','pafuBounce'],finish: '関所は、開きません♡',color: '#c9a0ff'}),
+  // 応援と味見：キスマークと、舌の雫
+  cheerTasting: castleShow({style: 'heartbeat',ring: ['lips','heart'],ringColors: ['#ff4f7a','#ffd040','#ffffff'],start: 'フレー、フレー♡',hit: [[['lips'],['#ff4f7a','#ffd6ec']],[['drop'],['#ffd6ec','#ffffff']]],se: ['heartPop','wetSplash'],finish: '負けるほうを、応援♡',color: '#ff4f7a'}),
+  // おかえりなさいませの二人：リボンとハート
+  cafeWelcome: castleShow({style: 'bloom',ring: ['ribbon','heart'],ringColors: ['#ffb3d9','#ffffff','#ff6fb5'],start: 'おかえりなさいませ♡',hit: [[['heart'],['#ff6fb5','#ffd6ec']],[['ribbon'],['#ffb3d9','#ffffff']]],se: ['pafuBounce','heartPop'],finish: 'おいしくなぁれ♡',color: '#ff6fb5'}),
+  // 鍵と糸の宿題：鍵の音と、のびる糸
+  lockString: castleShow({style: 'tether',ring: ['heartLine','star'],ringColors: ['#ff5f9f','#c0c0e0','#ffffff'],start: 'かちゃ。……宿題です',hit: [[['heartLine'],['#ff5f9f','#ffd6ec']],[['star'],['#c0c0e0','#ffffff']]],se: ['leashTug','smugBuzz'],finish: '鍵は、また明日♡',color: '#ff5f9f'}),
+  // 舞台と最前列：星のライトと、ハート
+  stageFront: castleShow({style: 'waltz',ring: ['star','heart'],ringColors: ['#ffd36b','#ff6fb5','#ffffff'],start: '最前列へ、どうぞ♡',hit: [[['star'],['#ffd36b','#fff0b0']],[['heart'],['#ff6fb5','#ffd6ec']]],se: ['domainSway','heartPop'],finish: 'アンコール♡',color: '#ffd36b'}),
+  // 部活のはしご：星（でこぴん）と、水しぶき
+  clubHopping: castleShow({style: 'relay',ring: ['star','drop'],ringColors: ['#ffb040','#80c8ff','#ffffff'],start: '一本目、いくよ',hit: [[['star'],['#ffb040','#fff0b0']],[['drop'],['#80c8ff','#ffffff']]],se: ['smugBuzz','wetSplash'],finish: 'はしご、完走！',color: '#ffb040',gravity: 220}),
+  // 浜辺のつま先あそび：泡と、はずむハート
+  beachJuggle: castleShow({style: 'rain',ring: ['bubble','heart'],ringColors: ['#80e0ff','#ffb040','#ffffff'],start: 'いくよー、ぽーん♡',hit: [[['bubble'],['#80e0ff','#ffffff']],[['heart'],['#ffb040','#ffd6ec']]],se: ['soleStep','pafuBounce'],finish: 'ないすー♡',color: '#80e0ff'}),
+  // 谷間の調合実習：紫の泡と、採点の星
+  potionCleavage: castleShow({style: 'spiral',ring: ['bubble','star'],ringColors: ['#b080ff','#60d0a0','#ffffff'],start: '材料は、あなた♡',hit: [[['bubble'],['#b080ff','#e0d0ff']],[['star'],['#60d0a0','#ffffff']]],se: ['pafuBounce','soleStep'],finish: '調合、完成♡',color: '#b080ff'}),
+  // 静かな懐：月と、ゆっくりの鼓動
+  quietBosom: castleShow({style: 'heartbeat',ring: ['moon','heart'],ringColors: ['#ffe0a0','#ff9fd0','#ffffff'],start: 'しー……おいで',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['moon'],['#ffe0a0','#ffffff']]],se: ['pamperPat','heartPop'],finish: '……静かに、濃く♡',color: '#ffe0a0'}),
+  // お習字と飴玉：墨の点と、くちびる
+  inkCandy: castleShow({style: 'spiral',ring: ['dot','lips'],ringColors: ['#503060','#ff9fd0','#ffffff'],start: '筆を入れますよ',hit: [[['dot'],['#503060','#c080d0']],[['lips'],['#ff9fd0','#ffd6ec']]],se: ['domainSway','heartPop'],finish: 'はらい……♡',color: '#c080d0'}),
+  // 保健室の居残り：白いカーテンと、ハート
+  infirmaryStay: castleShow({style: 'pincer',ring: ['heart','cross'],ringColors: ['#ffffff','#ff9fd0','#c9a0ff'],start: 'カーテン、閉めますね',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['heartLine'],['#c9a0ff','#ffffff']]],se: ['bodyUnder','pamperPat'],finish: '今日は、お泊まり♡',color: '#ff9fd0'}),
+  // 文化祭のメイド喫茶：リボン・ハート・鍵の音
+  maidFestival: castleShow({style: 'bloom',ring: ['ribbon','heart'],ringColors: ['#ffb3d9','#ff5f9f','#ffffff'],start: 'いらっしゃいませ♡',hit: [[['heart'],['#ff6fb5','#ffd6ec']],[['ribbon'],['#ffb3d9','#ffffff']],[['heartLine'],['#ff5f9f','#ffffff']]],se: ['pafuBounce','heartPop','leashTug'],finish: '閉店です♡ お帰りには、なれません',color: '#ff6fb5'}),
+  // 体育祭の三人四脚：星・水しぶき・足あと
+  sportsDay: castleShow({style: 'relay',ring: ['star','drop'],ringColors: ['#ffb040','#80c8ff','#ff9fd0'],start: '位置について！',hit: [[['star'],['#ffb040','#fff0b0']],[['drop'],['#80c8ff','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']]],se: ['smugBuzz','wetSplash','soleStep'],finish: 'ゴール！',color: '#ffb040',gravity: 220}),
+  // 職員室の三者面談：採点の札と、くちびる
+  facultyMeeting: castleShow({style: 'pincer',ring: ['card','lips'],ringColors: ['#c9a0ff','#ff9fd0','#ffffff'],start: '面談を始めます',hit: [[['heartLine'],['#c9a0ff','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']],[['lips'],['#ff4f7a','#ffd6ec']]],se: ['bodyUnder','pafuBounce','heartPop'],finish: '成績表：よく濃くなりました',color: '#c9a0ff'}),
+  // 風紀と優等生の服装検査：違反の札と、星
+  dressCheck: castleShow({style: 'pincer',ring: ['card','star'],ringColors: ['#a0a0c0','#60d0a0','#ffffff'],start: '服装検査です',hit: [[['card'],['#a0a0c0','#ffffff']],[['star'],['#60d0a0','#ffffff']]],se: ['smugBuzz','soleStep'],finish: '違反の数だけ、濃く',color: '#a0a0c0'}),
+  // 先輩魔女の谷間の手ほどき：黒板の星と、紫の泡
+  witchLesson: castleShow({style: 'pincer',ring: ['star','bubble'],ringColors: ['#ffffff','#b080ff','#8a2040'],start: 'では、実演します',hit: [[['star'],['#ffffff','#ffd36b']],[['bubble'],['#b080ff','#e0d0ff']]],se: ['pafuBounce','smugBuzz'],finish: '合格です♡',color: '#b080ff'}),
+  // 図書室の補習：月と、失敗魔法の星
+  libraryTutor: castleShow({style: 'waltz',ring: ['moon','star'],ringColors: ['#ffe0a0','#b080ff','#ffffff'],start: '……静かにね',hit: [[['moon'],['#ffe0a0','#ffffff']],[['star'],['#b080ff','#e0d0ff']]],se: ['heartPop','shrinkDown'],finish: '……鼓動、聴いてて',color: '#ffe0a0'}),
+  // 保健室の教育実習：ハートと、実習の星
+  nurseIntern: castleShow({style: 'relay',ring: ['heart','star'],ringColors: ['#ff9fd0','#ff6fb5','#ffffff'],start: '見本を見せるわね♡',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['star'],['#ffffff','#ff9fd0']]],se: ['bodyUnder','smugBuzz'],finish: '実習、合格♡',color: '#ff9fd0'}),
+  // 放課後のアイドルユニット：星のライトと、握手のハート
+  idolUnit: castleShow({style: 'waltz',ring: ['star','heart'],ringColors: ['#ffd36b','#ff5fd2','#80e0ff'],start: 'ふたりで握手会♡',hit: [[['star'],['#ffd36b','#fff0b0']],[['heart'],['#ff5fd2','#ffd6ec']]],se: ['heartPop','pamperPat'],finish: 'きみだけ、延長♡',color: '#ff5fd2'}),
+  // 見回りの三人：違反の札・キスマーク・星
+  patrolTrio: castleShow({style: 'spiral',ring: ['card','lips'],ringColors: ['#a0a0c0','#ff4f7a','#ffb040'],start: 'そこ、止まりなさい',hit: [[['card'],['#a0a0c0','#ffffff']],[['lips'],['#ff4f7a','#ffd6ec']],[['star'],['#ffb040','#fff0b0']]],se: ['smugBuzz','heartPop','soleStep'],finish: '印、つけおわりました',color: '#ff4f7a'}),
+  // 生徒会の計量：金の星と、ハート
+  councilWeigh: castleShow({style: 'heartbeat',ring: ['star','heart'],ringColors: ['#ffd36b','#ff9fd0','#ffffff'],start: '計量を始めます',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['star'],['#ffd36b','#fff0b0']]],se: ['pafuBounce','royalBell'],finish: '計量、完了♡',color: '#ffd36b'}),
+  // 生徒会の監査：金の星・はんこの札・鼓動
+  councilAudit: castleShow({style: 'pincer',ring: ['star','card'],ringColors: ['#ffd36b','#60d0a0','#ff9fd0'],start: '監査を行います',hit: [[['star'],['#ffd36b','#fff0b0']],[['card'],['#60d0a0','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']]],se: ['royalBell','soleStep','heartPop'],finish: '全額、没収ですわ',color: '#ffd36b'}),
+});

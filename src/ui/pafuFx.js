@@ -36,7 +36,7 @@ export class PafuFx {
     this.harvest = 0;      // 収穫（1 → 0）
     this.peek = 0;         // ふくれて、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 170, c: 8 });   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 170, c: 8, shape: 'lift' });   // 2026-12-20（13）：こすり上げて、上で長く止まる形。   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -164,7 +164,8 @@ export class PafuFx {
         G, y, alpha: a, color: this.color,
         dy: J.map((j, i) => -R * 0.2 * Math.max(0, P[i]) + 3 * Math.min(0, P[i]) + jig * (i ? 1 : -1) + j.dy),
         pinch: this.act ? J.map((j, i) => 0.4 + 0.3 * Math.max(0, -j.wave) + 0.3 * Math.max(0, P[i])) : 0,
-        press: J.map((j) => 0.5 * Math.max(0, j.wave)),
+        press: J.map((j) => 0.8 * Math.max(0, j.wave)),
+        deep: J.map((j) => j.deep),
         lift: form.map((f) => 0.9 * f),
         squeeze: this.act ? 0.4 : 0,
         sx: J.map((j, i) => (1 - 0.03 * form[i]) * j.sx), sy: J.map((j, i) => (1 + 0.04 * form[i]) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),

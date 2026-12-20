@@ -589,6 +589,18 @@ export const BATTLE = {
   // ドレインスライムの呪文（2026-12-01。battle/combatDrainSlime.js）：魔女（casters）が、主人公の体内にスライムを植えつける
   //   chance・range・cdTurns：唱える／turns：大噴出までのターン／expPerTurn：毎ターン吸う経験値（こぼれ 1 つぶんの割合）／everyStat・stat：能力を吸う間と量
   //   大噴出：burstDrops（特大のスライムの数）・burstSpill（さらにまき散らす つぶん。技能・ノードも）・burstPinned・burstBoost（女の子が強くなる）・burstDensity・burstWeak（こぼし癖）
+  // 遠隔スライム操作魔法（2026-12-20。battle/girls/slimeSleeve.js・data/slimeCasters.js。リアルタイム。仮）
+  //   range：届くマス／aimSec：詠唱（予告）の秒／recastSec：かけ直しまでの秒／tickSec：何秒ごとに効くか
+  //   mpRate：1 回の我慢の削れ（× (1 + stageMul × 段) × (1 + とろみ / meltSoft)）／densityPer：1 回の濃さ（× (1 + densityStage × 段)）
+  //   stageEvery：何秒で 1 段速くなるか・stageMax：段の上限／meltPer：1 回のとろみ（100 で、我慢が尽きると、筒だけで果てる）
+  //   lostSec：彼女から見えない・range + lostRange より遠い所に、この秒数いると、筒が抜ける／decay：包まれていないとき、ターンごとに戻るとろみ／climaxCool：果てたあと下がるとろみ
+  //   len：筒の長さ（管の長さの何倍か。ui/slimeSleeveFx.js）
+  slimeSleeve: {
+    range: 6, aimSec: 1.2, recastSec: 3, tickSec: 0.5,
+    mpRate: 0.012, stageMul: 0.35, meltSoft: 60, densityPer: 0.8, densityStage: 0.25,
+    stageEvery: 4, stageMax: 4, meltPer: 2.5,
+    lostSec: 2.5, lostRange: 2, decay: 4, climaxCool: 60, len: 0.7
+  },
   drainSlime: {
     // casters の glassSaint：ドレインスライムの魔女（2026-12-01。casterChance でよく唱える）
     casters: ['witchSuccubus', 'glassSaint'], casterChance: { glassSaint: 0.5 }, chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
@@ -633,9 +645,10 @@ export const BATTLE = {
   //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・stepSec・maxSec（距離の上限は無し。2026-12-01）・cdTurns
   //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
   fountain: {
-    // 2026-12-02：となりにいても、自動では捧げない（nearDrip は使わない）。主人公は泉に入れない（ぶつかると叩く。hp 回で壊れる）
+    // 2026-12-02：となりにいても、自動では捧げない（nearDrip は使わない）。
+    // 2026-12-20：泉は、壊せない（hp・lure は無くした）。主人公は、歩いて泉に入れる：入ると、泉の中で搾られる（毎ターン onDrip つぶん・我慢 onMpRate。入ったターンに enterDrip つぶん）。運ばれる先も、泉の中
     //   nearCarry：泉の近く（range マス以内）では、運ばれやすい（近いほど chance に近づく）。anyGirl マス以内なら、どの子でも運ぶ
-    chance: 0.5, pull: 3, nearDrip: 0, onDrip: 2, onMpRate: 0.03, hp: 4, lure: 3,
+    chance: 0.5, pull: 3, nearDrip: 0, onDrip: 2, onMpRate: 0.03, enterDrip: 2,
     nearCarry: { range: 6, chance: 0.85, anyGirl: 3 },
     offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
     carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
@@ -978,6 +991,8 @@ export const BATTLE = {
     weakMul: 1, comboWeakPct: 10, markPer: 0.2, markMax: 5,
     shrinkSpillMul: 2, shrinkStrikeChanceMul: 2, shrinkPieceChance: 0.3,
     jealousMul: 1.15, jealousMax: 3,
+    // ふたりはさみ（2026-12-20。学園の組。効果 pinch）：はさんでいるターン・1 ターンの濃さ・最後のターンの倍率・はさんでいられる距離（マス）。仮
+    pinch: { turns: 4, density: 6, finalMul: 1.5, range: 2 },
     ai: { chance: 0.75, range: 9, mateRange: 10, keepAway: 3, ambushRange: 3 },
     invite: { maxPerFloor: 2, sisterChance: 0.9, pairChance: 0.65, trioChance: 0.55 },   // 2026-11-30：pairChance・trioChance（組の相方・3 人組の残りの二人を連れてくる確率。前は 0.35・0.2 で、相方がいないことが多かった）   // sisterChance：姉妹（data/lineages.js の SISTERS）は、片方が湧くと、もう片方もこの確率で一緒に（組の数には入らない）
     // 狭い場所（2026-11-29）：主人公のまわり 8 マスのうち、歩ける床が openMax 以下なら「狭い」。

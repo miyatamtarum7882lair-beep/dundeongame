@@ -45,7 +45,7 @@ for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
     assert.ok(S?.start && S.hit && S.finish && COMBO_STYLES[S.style], `${cid}：固有の演出と動きの型`);
   }
 }
-assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 25, 'ゲストとの組 25（2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
+assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 31, 'ゲストとの組 31（2026-12-20：サキュバス学園 6。2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
 // 淫魔城：ゲストとの組は、部屋の組にも入っている
 for (const cid of STAGE_GUESTS.brothel.combos) assert.ok(Object.values(CASTLE_COMBOS).some((l) => l.includes(cid)), `${cid}：城の部屋の組`);
 

@@ -9,7 +9,7 @@ import { FORCED_GEAR } from '../data/forcedGear.js';
 /** #rrggbb に透明度を付けた rgba（部位の祭壇。2026-12-03） */
 const hexA = (hex, a) => { const n = parseInt(String(hex).slice(1, 7), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a))})`; };
 
-export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle }) {
+export function createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle, unitView = null }) {
   // マス (tx, ty) の床の高さ（高い床・段・地下）のぶん、ワールドの点 (wx, wy) を持ち上げる（2026-12-03：台の上の拾い物・罠・冒険者の札が、下の床に出ていた）
   const liftXY = (tx, ty, wx, wy) => {
     const map = exploration.map;
@@ -36,6 +36,64 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.translate(p.x, p.y);
     g.scale(k, k);
     g.translate(-p.x, -p.y);
+  };
+  /**
+   * キャラの絵を、この面に、もう一度描く（2026-12-20）。泉・祭壇は、キャラの上の層に描くので、中にいる子・乗っている子は、置き物を描いたあとに、描き直す
+   *   （前は、置き物ごと透かしていて、「中にいる・乗っている」ように見えなかった）。変換は、ループの前のもの（画面の座標）で呼ぶ。
+   *   o：ox・oy（画面のずれ px）・lie（寝かせる：頭が右）・clipBelow（足もとから、背の何割を描かないか：水に沈んだ足）・alpha
+   *   返り値 { x, y（描いた足もと）, sc, H（背の高さ px） }。絵が無ければ null
+   */
+  const redrawUnit = (g, u, o = {}) => {
+    const v = unitView?.(u);
+    const fw = combat.feetAt?.(u);
+    if (!v || !fw || typeof v.draw !== 'function') return null;
+    const T = B.tile.size;
+    const p = battleFx.toScreen(fw.x, fw.y);
+    const p1 = battleFx.toScreen(fw.x + T, fw.y);
+    const sc = Math.min(3, Math.hypot(p1.x - p.x, p1.y - p.y) / T);
+    const H = B.tile.spriteH * sc;
+    const x = p.x + (o.ox ?? 0);
+    const y = p.y + (o.oy ?? 0);
+    const x0 = v.x;
+    const y0 = v.y;
+    const ns = v.noShadow;
+    g.save();
+    if (o.alpha != null) g.globalAlpha *= o.alpha;
+    if (o.clipBelow) { g.beginPath(); g.rect(x - 600, y - 1200, 1200, 1200 - o.clipBelow * H); g.clip(); }
+    g.imageSmoothingEnabled = false;
+    if (o.lie) { g.translate(x - H * 0.5, y); g.rotate(Math.PI / 2); } else g.translate(x, y);
+    g.scale(sc, sc);
+    v.x = 0; v.y = 0; v.noShadow = true;
+    try { v.draw(g); } finally { v.x = x0; v.y = y0; v.noShadow = ns; }
+    g.restore();
+    return { x, y, sc, H };
+  };
+  /** (cx, cy) のまわり（横 ±rx・縦 y0〜y1 マス）にいる、見えている子を、奥から順に */
+  const unitsAround = (cx, cy, rx, y0, y1) => (exploration.units ?? [])
+    .filter((u) => u && u.hp !== 0 && !u.cloaked && Math.abs(u.tx - cx) <= rx && u.ty - cy >= y0 && u.ty - cy <= y1 && exploration.map.isVisible(u.tx, u.ty))
+    .sort((a, b) => a.ty - b.ty);
+  /** たるんだホース（p0 → p3。まん中が sag 下がる）。中を、粒が p0 から p3 へ流れる（flow 0〜1 で濃く） */
+  const hose = (g, p0, p3, sag, col, t, flow) => {
+    const p1 = { x: p0.x + (p3.x - p0.x) * 0.3, y: p0.y + (p3.y - p0.y) * 0.3 + sag };
+    const p2 = { x: p0.x + (p3.x - p0.x) * 0.7, y: p0.y + (p3.y - p0.y) * 0.7 + sag };
+    const path = () => { g.beginPath(); g.moveTo(p0.x, p0.y); g.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y); };
+    g.save();
+    g.lineCap = 'round';
+    path(); g.strokeStyle = 'rgba(70, 10, 45, 0.6)'; g.lineWidth = 7; g.stroke();
+    path(); g.strokeStyle = 'rgba(255, 228, 242, 0.9)'; g.lineWidth = 5; g.stroke();
+    path(); g.strokeStyle = hexA(col, 0.35 + 0.5 * flow); g.lineWidth = 3; g.stroke();
+    if (flow > 0.01) {
+      for (let i = 0; i < 6; i++) {
+        const u = (t * 0.8 + i / 6) % 1;
+        const a = (1 - u) ** 3; const b = 3 * (1 - u) ** 2 * u; const c = 3 * (1 - u) * u * u; const d = u ** 3;
+        g.globalAlpha = flow * Math.sin(Math.PI * u);
+        g.fillStyle = i % 2 ? '#ffffff' : col;
+        g.beginPath();
+        g.arc(a * p0.x + b * p1.x + c * p2.x + d * p3.x, a * p0.y + b * p1.y + c * p2.y + d * p3.y, 2.2, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.restore();
   };
   function drawNightTint(g) {
     const n = exploration.night;
@@ -511,7 +569,9 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const sc = Math.min(3, Math.hypot(p1.x - p.x, p1.y - p.y) / T);   // 2026-12-18：その子の足もとで、1 マスが画面で何ピクセルか（前は高さ 0 の床で測っていて、地下の主人公では窓が大きくなりすぎ、泉が縦に切れていた）
       front.push({ x: p.x - T * 0.42 * sc, y: p.y - B.tile.spriteH * 1.05 * sc, w: T * 0.84 * sc, h: B.tile.spriteH * 1.05 * sc + 10 * sc });
     }
-    const inside = exploration.unitAt?.(f.x, f.y) || [-2, -1, 0, 1, 2].some((dx) => exploration.unitAt?.(f.x + dx, f.y));
+    // 2026-12-20：泉の中に誰かがいるあいだは、透かさない。泉を描いたあと、中の子を、水に浸かった姿で描き直す（下の fountainInside）
+    const dweller = exploration.unitAt?.(f.x, f.y) ?? null;
+    const inside = !dweller && [-2, -1, 1, 2].some((dx) => exploration.unitAt?.(f.x + dx, f.y));
     const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
@@ -872,31 +932,76 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     lamp(c.x - RX * 1.5, c.y + RY * 1.75);
     lamp(c.x + RX * 1.5, c.y + RY * 1.75);
     g.globalAlpha = A;
-    // ひび（2026-12-02：叩くたびに増える）
-    const cracks = Math.max(0, (B.fountain?.hp ?? 4) - (f.hp ?? B.fountain?.hp ?? 4));
-    if (cracks > 0) {
-      g.strokeStyle = 'rgba(70, 20, 50, 0.9)';
-      g.lineWidth = 2;
-      for (let i = 0; i < cracks; i++) {
-        const sx = c.x + (i % 2 ? 1 : -1) * (RX * (0.3 + 0.18 * i));
-        const sy = c.y + RY * 0.35;
-        g.beginPath();
-        g.moveTo(sx, sy);
-        g.lineTo(sx + (i % 2 ? -8 : 8), sy - 9);
-        g.lineTo(sx + (i % 2 ? -3 : 3), sy - 18);
-        g.lineTo(sx + (i % 2 ? -11 : 11), sy - 26);
-        g.stroke();
-      }
-    }
     // 名札
     if (vis) {
       g.globalAlpha = 0.92;
       g.font = `bold 12px ${B.ui.fontFamily}`;
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
-      g.strokeText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY * 1.45 + 26);
+      const name = (f.offered ?? 0) > 0 ? `捧げの泉（捧げもの ${Math.round(f.offered)}）` : '捧げの泉';
+      g.strokeText(name, c.x, c.y + RY * 1.45 + 26);
       g.fillStyle = '#ffd6ec';
-      g.fillText(cracks > 0 ? `捧げの泉（あと ${f.hp}）` : '捧げの泉', c.x, c.y + RY * 1.45 + 26);
+      g.fillText(name, c.x, c.y + RY * 1.45 + 26);
+    }
+    g.restore();
+    if (dweller) fountainInside(g, f, c, dweller, t, k, { RX, RY, heartY: hy });
+  }
+
+  /**
+   * 泉の中（2026-12-20）：泉を描いたあとに呼ぶ。まわりの子を描き直し、中の子は、手前の池に、腰まで浸かった姿で。
+   *   水面の輪・はねる雫・体から水へ溶けだす桃色。主人公なら、腰から、水晶のハートへ、捧げの管（絞られているあいだは、中を粒が流れる）
+   */
+  function fountainInside(g, f, c, dweller, t, k, { RX, RY, heartY }) {
+    const T = B.tile.size;
+    const kd = depthS(f.x * T + T / 2, f.y * T + T / 2 + 8);
+    const hero = exploration.hero;
+    for (const u of unitsAround(f.x, f.y, 2, -1, 0)) if (u !== dweller) redrawUnit(g, u);   // 奥・横の子は、泉の手前に（前は、泉ごと透かしていた）
+    const sink = 0.34;
+    const r = redrawUnit(g, dweller, { oy: RY * 0.95 * kd, clipBelow: sink });
+    if (!r) return;
+    const wy = r.y - sink * r.H;   // 水面
+    const squeeze = Boolean(f.squeezing);
+    g.save();
+    // 体から、水へ溶けだす桃色
+    const mg = g.createRadialGradient(r.x, wy, 2, r.x, wy, r.H * 0.5);
+    mg.addColorStop(0, `rgba(255, 90, 170, ${squeeze ? 0.6 : 0.4})`);
+    mg.addColorStop(1, 'rgba(255, 90, 170, 0)');
+    g.fillStyle = mg;
+    g.beginPath(); g.ellipse(r.x, wy + 2, r.H * 0.5, r.H * 0.17, 0, 0, Math.PI * 2); g.fill();
+    // 水面の輪（体のまわりから、ゆっくり広がる）
+    for (let i = 0; i < 3; i++) {
+      const u = (t * (squeeze ? 0.9 : 0.45) + i / 3) % 1;
+      g.strokeStyle = `rgba(255, 255, 255, ${0.75 * (1 - u)})`;
+      g.lineWidth = 2.2 * (1 - u) + 0.6;
+      g.beginPath(); g.ellipse(r.x, wy + 1, r.H * (0.16 + 0.3 * u), r.H * (0.055 + 0.1 * u), 0, 0, Math.PI * 2); g.stroke();
+    }
+    // 腰のまわりの、水のふち（体の手前を、水が横切る）
+    g.fillStyle = 'rgba(255, 200, 228, 0.85)';
+    g.beginPath(); g.ellipse(r.x, wy + 2, r.H * 0.17, r.H * 0.045, 0, 0, Math.PI); g.fill();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(r.x, wy + 1, r.H * 0.17, r.H * 0.045, 0, 0.15, Math.PI - 0.15); g.stroke();
+    // はねる雫とハート
+    const n = squeeze ? 7 : 3;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let i = 0; i < n; i++) {
+      const u = (t * (squeeze ? 1.1 : 0.5) + i / n) % 1;
+      const ang = i * 2.4;
+      const px = r.x + Math.cos(ang) * r.H * (0.14 + 0.16 * u);
+      const py = wy - Math.sin(Math.PI * u) * r.H * (0.18 + 0.05 * (i % 3));
+      g.globalAlpha = Math.sin(Math.PI * u) * 0.9;
+      if (i % 2) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 2.2, 0, Math.PI * 2); g.fill(); } else { g.fillStyle = '#ff7ab8'; g.font = `bold ${Math.round(10 + 3 * (i % 3))}px ${B.ui.fontFamily}`; g.fillText('♥', px, py); }
+    }
+    g.globalAlpha = 1;
+    // 捧げの管：主人公の腰から、水晶のハートへ
+    if (dweller === hero && Number.isFinite(heartY)) {
+      const hx = c.x + (heartY - c.y) * 0;   // 水晶のハートは、泉のまん中の上
+      const top = { x: c.x + (hx - c.x) * kd, y: c.y + (heartY - c.y) * kd + 8 * kd };
+      hose(g, { x: r.x + r.H * 0.05, y: wy - r.H * 0.08 }, top, -r.H * 0.22, '#ff7ab8', t, squeeze ? 1 : 0.45);
+      g.fillStyle = '#ff4fa3';
+      g.font = `bold ${Math.round(12 * r.sc / 1.6 + 6)}px ${B.ui.fontFamily}`;
+      g.fillText('♥', r.x + r.H * 0.05, wy - r.H * 0.08);
     }
     g.restore();
   }
@@ -929,14 +1034,32 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
       const wx = a.x * T + T / 2;
       const wy = a.y * T + T / 2 + 12;
       const c = battleFx.toScreen(...liftXY(a.x, a.y, wx, wy));
+      // 2026-12-20：祭壇の上に誰かがいるあいだは、透かさない。祭壇を描いたあと、上の子を、寝台に乗った（儀式のあいだは、寝かされた）姿で描き直す
+      const rider = exploration.unitAt?.(a.x, a.y) ?? null;
       let busy = false;
-      for (let dy = -3; dy <= 1 && !busy; dy++) for (let dx = -1; dx <= 1; dx++) if (exploration.unitAt?.(a.x + dx, a.y + dy)) { busy = true; break; }
+      //   手前（南）の子も、透かさずに、祭壇の上へ描き直す。透かすのは、奥・横に誰かいるときだけ（祭壇のかげに隠れるので）
+      if (!rider) for (let dy = -3; dy <= 0 && !busy; dy++) for (let dx = -1; dx <= 1; dx++) if (exploration.unitAt?.(a.x + dx, a.y + dy)) { busy = true; break; }
       const hero = exploration.hero;
-      if (hero && hero.ty > a.y && hero.ty - a.y <= 3 && Math.abs(hero.tx - a.x) <= 1) busy = true;   // 手前に主人公（名札・台が、頭にかかる）
+      const kOff = Math.min(1, (a.offered ?? 0) / 12);
       g.save();
       depthAt(g, m0, c, wx, wy);
-      drawAltarBody(g, c.x, c.y, t, L, Math.min(1, (a.offered ?? 0) / 12), busy, a);
+      drawAltarBody(g, c.x, c.y, t, L, kOff, busy, a, Boolean(rider));
       g.restore();
+      g.setTransform(m0);
+      const kd = depthS(wx, wy);
+      let on = null;
+      if (rider) {
+        for (const u of unitsAround(a.x, a.y, 2, -2, -1)) redrawUnit(g, u);   // 奥の子
+        const lie = Boolean(a.rite) && rider === hero;
+        on = redrawUnit(g, rider, lie ? { oy: -30 * kd, lie: true } : { oy: -18 * kd });
+        for (const u of unitsAround(a.x, a.y, 2, 0, 0)) if (u !== rider) redrawUnit(g, u);
+      }
+      g.save();
+      depthAt(g, m0, c, wx, wy);
+      drawAltarFront(g, c.x, c.y, t, L, kOff, busy, a, on && { x: c.x + (on.x - c.x) / kd, y: c.y + (on.y - c.y) / kd, H: on.H / kd, lie: Boolean(a.rite) && rider === hero, hero: rider === hero });
+      g.restore();
+      g.setTransform(m0);
+      for (const u of unitsAround(a.x, a.y, 2, 1, 3)) redrawUnit(g, u);   // 手前の子
     }
     g.setTransform(m0);
   }
@@ -947,7 +1070,7 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
    *   左右には、くびれた女神像（頭の上にハートの灯り）と、像の手からかかる薄いヴェールの天蓋。
    *   寝台はハートの形のサテン（レースの縁・ハートの枕二つ・口紅のキスの痕・ガーターのリボン）。上には、ハートの瞳の「魅了の眼」と、香水の靄
    */
-  function drawAltarBody(g, x, y, t, L, k, busy, a) {
+  function drawAltarBody(g, x, y, t, L, k, busy, a, ridden = false) {
     const col = L.color;
     const A = busy ? 0.35 : 1;
     const RX = 84;
@@ -1400,7 +1523,8 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
         g.fillRect(x - 18, gy + 20, 36, by - gy - 20);
       }
     }
-    // ---- リボンの名札 ----
+    // ---- リボンの名札 ----（上に誰かいるあいだは、描かない：寝かされた姿に、かからないように）
+    if (ridden) return;
     g.globalAlpha = 0.95 * A;
     g.font = `bold 15px ${B.ui.fontFamily}`;
     const label = (a.offered ?? 0) > 0 ? `♥ ${L.label}（捧げもの ${a.offered}） ♥` : `♥ ${L.label} ♥`;
@@ -1422,6 +1546,136 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(label, x, ny + 1);
+  }
+
+  /**
+   * 祭壇の手前（2026-12-20）：祭壇と、上の子を描いたあとに呼ぶ。
+   *   捧げの器：寝台の左手前に立つ、ガラスの管（金のふた・ハートの栓）。捧げもの（k）が多いほど、中身がたまる。
+   *   捧げの管：器から寝台へのびる、細いホース。誰も乗っていないときは、先の吸い口が、寝台の上に置いてある。
+   *     主人公が乗ると、腰につながって、中を、粒が、器へ流れる（儀式のあいだは、速く・濃く）。
+   *   乗っている子（on）：足もとに光の輪・立ちのぼるハート。儀式のあいだは、女神像の手から、桃色のリボンが、体を寝台にとめる。
+   */
+  function drawAltarFront(g, x, y, t, L, k, busy, a, on) {
+    const col = L.color;
+    const A = busy ? 0.35 : 1;
+    const TAU = Math.PI * 2;
+    g.save();
+    g.globalAlpha = A;
+    if (on) {
+      const cy = on.lie ? on.y : on.y - on.H * 0.02;
+      // 足もと（寝かされているときは、体の下）の光の輪
+      for (let i = 0; i < 2; i++) {
+        const u = (t * 0.5 + i / 2) % 1;
+        g.strokeStyle = hexA(col, 0.7 * (1 - u));
+        g.lineWidth = 2.5;
+        g.beginPath(); g.ellipse(x, y - 14, 40 + 46 * u, 15 + 17 * u, 0, 0, TAU); g.stroke();
+      }
+      if (on.lie) {
+        // 女神像の手から、リボンが、体を寝台にとめる（胸と、腰）
+        for (const [sd, bx] of [[-1, -on.H * 0.2], [1, on.H * 0.18]]) {
+          const hx = x + sd * 84 * 0.98;
+          const hy0 = y - 33 * 0.5 - 100;
+          g.strokeStyle = hexA(col, 0.95);
+          g.lineWidth = 5;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(hx, hy0);
+          g.quadraticCurveTo(hx - sd * 10, cy - 50, on.x + bx, cy - on.H * 0.13);
+          g.stroke();
+          g.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          g.lineWidth = 1.4;
+          g.stroke();
+          // 体をまたぐ帯
+          g.strokeStyle = hexA(col, 0.95);
+          g.lineWidth = 6;
+          g.beginPath();
+          g.moveTo(on.x + bx, cy - on.H * 0.14);
+          g.quadraticCurveTo(on.x + bx + 3, cy, on.x + bx, cy + on.H * 0.13);
+          g.stroke();
+          g.fillStyle = '#ffd36b';
+          g.beginPath(); g.arc(on.x + bx, cy - on.H * 0.14, 3.2, 0, TAU); g.fill();
+        }
+      }
+      // 立ちのぼるハート
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const n = on.lie ? 8 : 4;
+      for (let i = 0; i < n; i++) {
+        const u = (t * (on.lie ? 0.5 : 0.3) + i / n) % 1;
+        g.globalAlpha = A * Math.sin(Math.PI * u) * 0.9;
+        g.fillStyle = i % 2 ? '#ffffff' : col;
+        g.font = `bold ${10 + (i % 3) * 3}px ${B.ui.fontFamily}`;
+        g.fillText('♥', x + Math.sin(i * 2.1 + t * 0.6) * 58, y - 10 - 90 * u);
+      }
+      g.globalAlpha = A;
+    }
+    // ---- 捧げの器（寝台の左手前） ----
+    const vx = x - 84 * 0.86;
+    const vb = y + 46;          // 底
+    const vh = 58;
+    const vw = 17;
+    g.fillStyle = 'rgba(60, 10, 40, 0.35)';
+    g.beginPath(); g.ellipse(vx, vb + 2, 15, 5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#e8b84f';     // 台
+    g.fillRect(vx - 12, vb - 5, 24, 6);
+    g.fillRect(vx - 9, vb - 9, 18, 4);
+    const top = vb - 9 - vh;
+    g.fillStyle = 'rgba(50, 8, 36, 0.78)';   // ガラスの中（空の所）
+    g.beginPath(); g.roundRect(vx - vw / 2, top, vw, vh, vw / 2); g.fill();
+    g.save();
+    g.beginPath(); g.roundRect(vx - vw / 2, top, vw, vh, vw / 2); g.clip();
+    const lv = top + vh * (1 - (0.1 + 0.88 * k));
+    const lg = g.createLinearGradient(0, lv, 0, top + vh);
+    lg.addColorStop(0, '#ffd6ec');
+    lg.addColorStop(0.2, hexA(col, 1));
+    lg.addColorStop(1, 'rgba(150, 20, 90, 1)');
+    g.fillStyle = lg;
+    g.fillRect(vx - vw / 2, lv + Math.sin(t * 2.2) * 1.2, vw, vh);
+    for (let i = 0; i < 3; i++) {   // 泡
+      const u = (t * 0.4 + i / 3) % 1;
+      g.fillStyle = `rgba(255, 255, 255, ${0.7 * Math.sin(Math.PI * u)})`;
+      g.beginPath(); g.arc(vx + (i - 1) * 3.5, top + vh - (vh - (lv - top)) * u, 1.6, 0, TAU); g.fill();
+    }
+    g.restore();
+    g.strokeStyle = 'rgba(255, 214, 120, 0.95)';
+    g.lineWidth = 1.8;
+    g.beginPath(); g.roundRect(vx - vw / 2, top, vw, vh, vw / 2); g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, 0.55)';   // つや
+    g.fillRect(vx - vw / 2 + 3, top + 8, 2.2, vh - 18);
+    g.fillStyle = '#e8b84f';     // ふた
+    g.fillRect(vx - vw / 2 - 2, top - 3, vw + 4, 5);
+    g.fillStyle = col;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('♥', vx, top - 9);
+    // ---- 捧げの管 ----
+    const from = on?.hero ? { x: on.x - (on.lie ? 0 : 2), y: on.lie ? on.y - 4 : on.y - on.H * 0.42 } : { x: x - 30, y: y - 6 };
+    hose(g, from, { x: vx, y: top - 4 }, on?.hero ? 26 : 14, col, t, on?.hero ? (on.lie ? 1 : 0.5) : 0);
+    // 吸い口
+    g.fillStyle = '#fff0f8';
+    g.beginPath(); g.ellipse(from.x, from.y, 7, 5, 0, 0, TAU); g.fill();
+    g.strokeStyle = hexA(col, 0.95);
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = col;
+    g.font = `bold 9px ${B.ui.fontFamily}`;
+    g.fillText('♥', from.x, from.y + 0.5);
+    g.restore();
+    if (!on) return;
+    // 名札（乗っているあいだは、下の端に小さく）
+    g.save();
+    g.globalAlpha = 0.9;
+    g.font = `bold 13px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const label = on.lie ? `♥ ${L.label}に、寝かされている ♥` : `♥ ${L.label}の上 ♥`;
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(60, 0, 40, 0.85)';
+    g.strokeText(label, x, y + 33 + 40);
+    g.fillStyle = '#ffe3f0';
+    g.fillText(label, x, y + 33 + 40);
+    g.restore();
   }
 
   /** 祭壇の紋：その部位の、記号の形（線と面だけ） */
@@ -2052,6 +2306,109 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
   /**
    * 付けた子の印（2026-12-02）：付けられ物を付けた子の頭の上に「⛓ 倒すと外れる」。首輪とリードは、その子まで紐を描く
    */
+  /**
+   * 吸った子の合図（2026-12-20。参考用です：吸っている瞬間、目が光って、舌なめずり。体から、色のついた気が、立ちのぼる）。
+   *   経験値を吸った子（combat の 'enemyExperience'）の、目もとに光・体から桃色の気とハート・頭の横に「ぺろっ」。2 秒ほどで消える。続けて吸うと、のびる。
+   *   主人公は覆わない（その子の体の上だけ）。画面は揺らさない・点滅させない
+   */
+  const drainGlow = new Map();   // 子 → { t0（始まった時刻）, until, big, lick（ぺろっ、を出した時刻） }
+  const DRAIN_GLOW_SEC = 2.2;
+  function noteDrain(u, big = false) {
+    if (!u) return;
+    const now = clock.time;
+    const cur = drainGlow.get(u);
+    if (cur && cur.until > now) { cur.until = now + DRAIN_GLOW_SEC; cur.big ||= big; return; }
+    drainGlow.set(u, { t0: now, until: now + DRAIN_GLOW_SEC, big, seed: Math.random() * 10 });
+  }
+  function drawDrainGlow(g) {
+    if (!drainGlow.size) return;
+    if (isTitle() || !exploration.map) { drainGlow.clear(); return; }
+    const now = clock.time;
+    g.save();
+    for (const [u, s] of drainGlow) {
+      if (s.until <= now || !exploration.units.includes(u) || !(u.hp > 0)) { drainGlow.delete(u); continue; }
+      if (u.cloaked || !exploration.map.isVisible(u.tx, u.ty)) continue;
+      const age = now - s.t0;
+      const k = Math.min(1, age / 0.25) * Math.min(1, (s.until - now) / 0.6);
+      const body = battleFx.toScreen(combat.body(u).x, combat.body(u).y);
+      const head = battleFx.toScreen(combat.body(u).x, combat.head(u).y);
+      const h = Math.max(24, body.y - head.y);
+      const col = combat.theme?.(u)?.main ?? '#ff7ac0';
+      // 立ちのぼる気：体の両わきから、ゆらゆらと、頭の上へ
+      g.lineCap = 'round';
+      const n = s.big ? 7 : 5;
+      for (let i = 0; i < n; i++) {
+        const ph = (now * 0.55 + i / n + s.seed) % 1;
+        const side = i % 2 ? 1 : -1;
+        const bx = body.x + side * h * (0.28 + 0.22 * ((i * 0.37) % 1));
+        const y0 = body.y + h * 0.5 - ph * h * 2.1;
+        const len = h * 0.42;
+        g.globalAlpha = k * 0.85 * Math.sin(Math.PI * ph);
+        g.strokeStyle = i % 3 ? hexA(col, 0.95) : 'rgba(255, 236, 246, 0.95)';
+        g.shadowColor = col;
+        g.shadowBlur = 6;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(bx + Math.sin(now * 3 + i) * 3, y0);
+        g.quadraticCurveTo(bx + side * 5 + Math.sin(now * 3 + i + 1) * 4, y0 - len * 0.5, bx + Math.sin(now * 3 + i + 2) * 3, y0 - len);
+        g.stroke();
+      }
+      g.shadowBlur = 0;
+      // 小さなハートが、体から上へ
+      for (let i = 0; i < 4; i++) {
+        const ph = (now * 0.7 + i / 4 + s.seed * 0.3) % 1;
+        g.globalAlpha = k * 0.85 * Math.sin(Math.PI * ph);
+        g.fillStyle = i % 2 ? '#ffd6ea' : col;
+        heartPath(g, body.x + Math.sin(i * 2.4 + s.seed) * h * 0.4 + Math.sin(now * 2 + i) * 3, body.y - ph * h * 1.9, 3.2 + (s.big ? 1 : 0));
+        g.fill();
+      }
+      // 目もとの光：吸いはじめの 1.2 秒。きらっ、と 2 つ
+      const eye = Math.max(0, 1 - age / 1.2);
+      if (eye > 0.01) {
+        const ey = head.y + h * 0.26;
+        const r = (3.5 + 2.5 * Math.sin(Math.min(1, age / 0.3) * Math.PI)) * (s.big ? 1.25 : 1);
+        g.globalAlpha = k * eye;
+        g.shadowColor = col;
+        g.shadowBlur = 8;
+        for (const ex of [head.x - h * 0.09, head.x + h * 0.09]) {
+          // 色のついた光の玉の上に、白いきらめき（白い髪・明るい肌の上でも見えるように）
+          const halo = g.createRadialGradient(ex, ey, 0, ex, ey, r * 1.7);
+          halo.addColorStop(0, hexA(col, 0.85));
+          halo.addColorStop(1, hexA(col, 0));
+          g.fillStyle = halo;
+          g.beginPath();
+          g.arc(ex, ey, r * 1.7, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.moveTo(ex, ey - r * 2);
+          g.quadraticCurveTo(ex, ey, ex + r * 2, ey);
+          g.quadraticCurveTo(ex, ey, ex, ey + r * 2);
+          g.quadraticCurveTo(ex, ey, ex - r * 2, ey);
+          g.quadraticCurveTo(ex, ey, ex, ey - r * 2);
+          g.fill();
+        }
+        g.shadowBlur = 0;
+      }
+      // 舌なめずり：頭の横に「ぺろっ」
+      if (age > 0.25 && age < 1.5) {
+        const u2 = (age - 0.25) / 1.25;
+        g.globalAlpha = k * Math.min(1, u2 * 5) * Math.min(1, (1 - u2) * 3);
+        g.font = `bold ${s.big ? 15 : 13}px ${B.ui.fontFamily}`;
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.lineWidth = 3;
+        g.strokeStyle = 'rgba(70, 10, 45, 0.85)';
+        const tx = head.x + h * 0.34;
+        const ty = head.y + h * 0.3 - u2 * 6;
+        g.strokeText('ぺろっ♥', tx, ty);
+        g.fillStyle = '#ffd6ea';
+        g.fillText('ぺろっ♥', tx, ty);
+      }
+    }
+    g.restore();
+  }
+
   function drawGearOwners(g) {
     if (isTitle() || !exploration.map || exploration.base) return;
     const gears = (save.currentRun.relics ?? []).filter((r) => r.forced && FORCED_GEAR[r.id]);
@@ -2367,5 +2724,5 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     g.restore();
   }
 
-  return { drawEarLocks, drawNightTint, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawGearOwners, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
+  return { noteDrain, drawDrainGlow, drawEarLocks, drawNightTint, drawFloorTraps, drawPickups, drawSpecialTiles, drawWarnTiles, drawHeroBadges, drawGearOwners, drawDusk, drawDarkness, drawDreamFog, drawTraps, drawPairBonds };
 }

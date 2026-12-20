@@ -1,7 +1,7 @@
 // File: src/data/comboHome.js
 // 組み合わせの「本拠地」（2026-12-10 組み合わせの改革。docs/combo-reform.md）
 //   組は、そろうステージでだけ組む。相方を連れてくる（combatSynergy.synergyInvite）・呼び寄せ（combatPlot.schemeTryCall）は、ここを見る
-//   ステージ 1〜3：組の全員が、そのステージの子か、そのステージのゲスト（data/stageGuests.js）で、そのステージの子が 1 人以上
+//   ステージ 1〜3・サキュバス学園：組の全員が、そのステージの子か、そのステージのゲスト（data/stageGuests.js）で、そのステージの子が 1 人以上
 //   屋敷：部屋の組（data/mansionRooms.js の MANSION_COMBOS）に入っている組
 //   淫魔城：地図の組（data/castleCast.js の combos）に入っている組
 //   ボスの組（メイド長・カジノのバニーなど）：ボス戦で組む。どこでも可
@@ -11,7 +11,7 @@ import { STAGE_GUESTS } from './stageGuests.js';
 import { MANSION_COMBOS } from './mansionRooms.js';
 import { CASTLE_CAST } from './castleCast.js';
 
-const FIELD = { 1: 'dungeon', 2: 'meadow', 3: 'district' };
+const FIELD = { 1: 'dungeon', 2: 'meadow', 3: 'district', 7: 'academy' };   // 2026-12-20：サキュバス学園の組（学園の子どうし・学園のゲストと）
 const ROSTER = {};
 const BOSS = new Set();
 for (const e of ENEMIES) {
