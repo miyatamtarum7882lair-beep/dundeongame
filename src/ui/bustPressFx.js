@@ -1,15 +1,15 @@
 // File: src/ui/bustPressFx.js
 // のしかかりの化学部長（2026-12-19。battle/girls/academy/pressChemist.js）の HUD の演出：
-//   つやのある黒いラテックスに包まれた大きな胸が、上から降りてきて、濃さの管を左右から挟み、左下の 2 つのオーブに、ずっしりと乗る（管は、いちばん手前。置き方は ui/tubeBust.js）。
-//   段ごとに、少しずつ沈んで、2 つのオーブが、むにゅっと平たく押しつぶされ、オーブの外のふちと管の根もとから、雫が押し出される。
-//   最後の段は、ぎゅうっと押しきる（大きな輪と、青いノードの雫）。そのあと、ふっと持ち上がって離れる。
-//   誘いを断ると、胸が、オーブのすぐ上で、たぷんと揺れて、帰っていく（乗せない）。
-//   胸は、届いた絵（ui/chestArt.js の press。2026-12-20）。読みこめるまで・無いときは、色だけ合わせた仮の絵。管が約 13cm：胸は、遠近で小さめ（2 つのオーブに、ちょうどまたがる幅）
-import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
+//   つやのある黒いラテックスに包まれた大きな胸が、上から降りてきて、濃さの管の下のほうを、左右から包む（置き方は ui/tubeBust.js。オーブには、乗せない。2026-12-20）。
+//   はさんだ所の管は、胸に隠れる。はさんでいない上のほうは、そのまま見える。胸は、管を包んだまま、上下にこすり上げる。
+//   段ごとに、こする幅が大きく・速くなって、谷間の上から、ハートが、管をのぼっていく（管の中身が、濃くなる）。
+//   最後の段は、ぎゅうっと、しごききる（大きな輪）。そのあと、ふっと持ち上がって離れる。
+//   誘いを断ると、胸が、管の両わきで、たぷんと揺れて、帰っていく（はさまない）。
+//   胸は、届いた絵（ui/chestArt.js の press）。読みこめるまで・無いときは、色だけ合わせた仮の絵
+import { PINK, Bits, ChestSway, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
 const LATEX = { light: '#9585aa', mid: '#3b2d49', shade: '#1d1626', deep: '#0c0911' };
-const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const PEEK = 1.4;
 
 export class BustPressFx {
@@ -25,13 +25,13 @@ export class BustPressFx {
     this.color = '#ff5f8f';
     this.stage = 0;
     this.max = 3;
-    this.shown = 0;        // 沈みぐあい（段へ、なめらかに）
-    this.land = 0;         // 乗った瞬間（1 → 0）
-    this.push = 0;         // 体重をかけた瞬間（1 → 0）
+    this.shown = 0;        // こする強さ（段へ、なめらかに）
+    this.land = 0;         // はさんだ瞬間（1 → 0）
+    this.push = 0;         // 1 段強くした瞬間（1 → 0）
     this.final = false;
-    this.peek = 0;         // 乗せずに、揺らすだけ（PEEK → 0）
+    this.peek = 0;         // はさまずに、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.3, lag: 0.16 });   // 乗ったまま、ゆっくり体重をかけ直すリズムと、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.2, lag: 0.16 });   // はさんだまま、こすり上げるリズム（右が少し遅れる）と、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -39,12 +39,17 @@ export class BustPressFx {
     return this.k > 0.01 || this.bits.length > 0 || this.push > 0.01;
   }
 
+  /** 管を、はさんでいる（そのあいだ、管は小さくなる。ui/tubeBust.js の pinchTubeH） */
+  pinching() {
+    return this.on;
+  }
+
   labelOn() {
     return this.on;
   }
 
   /** combat の 'aca'（key: bustPress。phase：on・stage・tease・off） */
-  event({ phase, color = null, stage = null, max = null, final = false, nodes = 0 }) {
+  event({ phase, color = null, stage = null, max = null, final = false }) {
     if (color) this.color = color;
     if (max != null && max > 0) this.max = max;
     if (phase === 'on') { this.on = true; this.stage = stage ?? 0; this.shown = 0; this.land = 1; this.peek = 0; this.sway.kick(150); }
@@ -53,38 +58,30 @@ export class BustPressFx {
       this.stage = stage ?? this.stage + 1;
       this.push = 1;
       this.final = Boolean(final);
-      this.sway.kick(final ? 230 : 150);   // 体重をかけた：どむっ、と沈んで、たぷん
-      this.squirt(final ? 12 : 3 + 2 * this.stage, nodes);
+      this.sway.kick(final ? -230 : -150);   // 強くこすり上げた：ぐいっ、と上がって、たぷん
+      this.rise(final ? 14 : 4 + 2 * this.stage);
     } else if (phase === 'tease') { if (!this.on) this.peek = PEEK; }
     else if (phase === 'off') { this.on = false; this.stage = 0; }
   }
 
-  /** 押し出される雫：オーブの外のふちと、管の根もとから */
-  squirt(n, nodes = 0) {
+  /** こすられて、濃くなる：谷間の上から、ハートが、管をのぼっていく */
+  rise(n) {
     const A = this.at;
     if (!A) return;
     for (let i = 0; i < n; i++) {
-      const side = i % 2 ? 1 : -1;
-      const o = side < 0 ? A.level : A.web;
-      const mid = i % 5 === 4;   // ときどき、管の根もとから
-      const a = mid ? -Math.PI / 2 + (Math.random() - 0.5) * 0.9 : (side < 0 ? Math.PI : 0) - side * (0.25 + Math.random() * 0.7);
-      const sp = 70 + Math.random() * 120;
+      const life = 0.6 + Math.random() * 0.4;
       this.bits.add({
-        kind: i % 4 === 3 ? 'heart' : 'drop',
-        x: mid ? A.cx + (Math.random() - 0.5) * 16 : o.x + side * o.r * 0.92,
-        y: mid ? A.top + 2 : o.y - o.r * (0.25 + Math.random() * 0.35),
-        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, g: 430, life: 0.7 + Math.random() * 0.4, size: 2.8 + Math.random() * 2.4, color: i % 3 ? '#fff6fb' : PINK.soft
+        kind: i % 3 === 2 ? 'dot' : 'heart', delay: i * 0.04,
+        x: A.cx + (Math.random() - 0.5) * A.tw * 0.7, y: A.out + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 16, vy: (A.tip - A.out - 6) / life, life, size: 2.8 + Math.random() * 2.4, color: i % 3 ? '#fff6fb' : PINK.soft
       });
-    }
-    for (let i = 0; i < nodes; i++) {
-      this.bits.add({ kind: 'dot', x: A.web.x + A.web.r * 0.8, y: A.web.y - A.web.r * 0.5, vx: 90 + Math.random() * 60, vy: -150 - Math.random() * 50, g: 420, life: 1.0, size: 4.5, color: NODE_BLUE });
     }
   }
 
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
-    this.sway.tick(dt, this.on);
+    this.sway.tick(dt, this.on, 1 + 0.5 * this.weight());   // 段が進むほど、速く
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.on || this.peek > 0 ? 4 : -2.6) * dt);
     this.shown += (this.stage - this.shown) * Math.min(1, dt * 6);
@@ -93,18 +90,9 @@ export class BustPressFx {
     this.bits.update(dt);
   }
 
-  /** 体重のかかりぐあい 0〜1 */
+  /** こする強さ 0〜1 */
   weight() {
     return clamp01(this.shown / Math.max(1, this.max));
-  }
-
-  /** 2 つのオーブ：乗られて、段ごとに平たくなる。体重をかけた瞬間、むにゅっ */
-  squash() {
-    if (!this.on && this.push <= 0.01) return ONE;
-    const rest = this.on ? 0.035 * easeOut(this.k) + 0.085 * this.weight() : 0;
-    const hit = (this.land > 0 ? 0.07 * wobble(1 - this.land, 3) : 0) + (this.push > 0 ? (this.final ? 0.12 : 0.07) * wobble(1 - this.push, 2.6) : 0);
-    const press = rest + hit;
-    return { sx: 1 + press * 0.55, sy: 1 - press, dx: 0, dy: 20 * rest + 6 * Math.max(0, hit) };
   }
 
   /**
@@ -114,30 +102,31 @@ export class BustPressFx {
   draw(g, { level, web, tube = null, join = null, labelLeft = null, labelY = null }) {
     if (!level || !web) return;
     const G = tubeBustGeo({ tube, level, web });
-    const { cx, w, top, R } = G;
-    this.at = { cx, w, top, level, web };
+    const { cx, w, R } = G;
+    const tipY = tube ? tube.y : G.rest - R * 2.4;
+    this.at = { cx, tw: G.tw, tip: tipY, out: Math.max(tipY + 8, G.rest - R * 0.7) };
     if (this.k > 0.01) {
       const peek = !this.on && this.peek > 0;
       const a = easeOut(this.k);
-      const sink = 15 * this.weight();                    // 段ごとに沈む
+      const wt = this.weight();
       const hit = (this.land > 0 ? wobble(1 - this.land, 3) : 0) + (this.push > 0 ? wobble(1 - this.push, 2.6) * (this.final ? 1.4 : 1) : 0);
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 5 * clamp01(this.peek / PEEK) : 0;
-      const y = top - R * 0.5 + sink + 4 * Math.max(0, hit) - (1 - a) * 70 - (peek ? 26 : 0) + jig;
-      // 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。乗っているあいだ、段ごとに、深く挟む。体重をかけ直す拍で、底がつぶれる
-      const J = this.sway.follow(y, R, y, R * 0.1);
-      const p = this.on ? clamp01(0.3 + 0.7 * this.weight() + 0.5 * Math.max(0, hit)) : 0;
-      const flat = 1 - 0.09 * Math.max(0, hit) - 0.05 * this.weight();
-      const wide = 1 + 0.06 * Math.max(0, hit) + 0.04 * this.weight();
+      const y = G.rest - 5 * Math.max(0, hit) - (1 - a) * 70 - (peek ? 26 : 0) + jig;
+      // 管の下のほうを包んで、こすり上げる（ui/tubeBust.js）。段ごとに、こする幅が大きい。上がる拍で、持ち上げた形・下がる拍で、底がつぶれた形
+      const amp = R * (0.12 + 0.12 * wt);
+      const J = this.sway.follow(y, R, y, amp, amp * 1.15);
+      const p = this.on ? clamp01(0.35 + 0.65 * wt + 0.4 * Math.max(0, hit)) : 0;
       drawTubeBust(g, 'press', { tube, join }, {
         G, y, alpha: a, color: this.color, skin: LATEX,
         dy: J.map((j) => j.dy),
-        pinch: J.map((j) => (this.on ? 0.35 + 0.5 * this.weight() + 0.3 * Math.max(0, j.wave) + 0.4 * Math.max(0, hit) : 0)),
-        press: J.map((j) => clamp01(p + 0.25 * j.wave)),
-        lift: J.map((j) => (this.on ? 0.9 * Math.max(0, -j.wave) * (1 - p) : 0)),
-        sx: J.map((j) => j.sx * wide), sy: J.map((j) => j.sy * flat), glossDy: J.map((j) => -j.dy * 0.3),
-        hands: this.on ? { grip: J.map((j) => clamp01(p * 0.6 + 0.5 * Math.max(0, j.wave))) } : null
+        pinch: J.map((j) => (this.on ? 0.4 + 0.4 * wt + 0.2 * Math.max(0, j.wave) + 0.3 * Math.max(0, hit) : 0)),
+        press: J.map((j) => clamp01(0.5 * Math.max(0, j.wave) * (0.5 + 0.5 * wt))),
+        squeeze: p,
+        lift: J.map((j) => (this.on ? 0.9 * Math.max(0, -j.wave) * (1 - 0.5 * p) : 0)),
+        sx: J.map((j) => j.sx * (1 - 0.04 * p)), sy: J.map((j) => j.sy * (1 + 0.03 * p)), glossDy: J.map((j) => -j.lag * 0.3),
+        hands: this.on ? { grip: J.map((j) => clamp01(p * 0.6 + 0.5 * Math.max(0, -j.wave))) } : null
       });
-      // 体重をかけた瞬間の、桃色の輪
+      // 1 段強くした瞬間の、桃色の輪（谷間）
       if (this.push > 0.02) {
         const u = 1 - this.push;
         g.save();
@@ -145,7 +134,7 @@ export class BustPressFx {
         g.strokeStyle = rgba(this.color, 0.9);
         g.lineWidth = this.final ? 3 : 2;
         g.beginPath();
-        g.ellipse(cx, top + 8, w * (0.3 + 0.36 * u), 7 + (this.final ? 20 : 12) * u, 0, 0, Math.PI * 2);
+        g.ellipse(cx, y - R * 0.2, w * (0.12 + 0.3 * u), 7 + (this.final ? 20 : 12) * u, 0, 0, Math.PI * 2);
         g.stroke();
         g.restore();
       }

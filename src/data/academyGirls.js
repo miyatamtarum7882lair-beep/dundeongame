@@ -61,7 +61,7 @@ export const ACADEMY_TABLE = {
     skills: [
       ['cwPoke', '魔女のひとさし指', 'hand', 'atk', ['つん♡', 'あら、見てたでしょう', 'ふふ、どこを見ているの？', 'ほら、指先よ']],
       ['cwCape', 'ケープの包みこみ', 'bust', 'bind', 'ケープの中へ、いらっしゃい。……レースごしに、胸の音が聞こえるでしょう'],
-      ['cwSink', '谷間の夜', 'bust', 'single', 'とぷん……♡ ほら、奥へ、奥へ', 'レベルのオーブが、胸の谷間に、上からとぷん、と沈められる……'],
+      ['cwSink', '谷間の夜', 'bust', 'single', 'とぷん……♡ ほら、奥へ、奥へ', '左下の濃さの管が、胸の谷間に、上からとぷん、と沈められる……'],
       ['cwHug', '谷間の抱擁', 'bust', 'single', 'ここが、いちばんやわらかいのよ♡', '黒いビキニの谷間が、目の前いっぱいに近づいてくる……'],
       ['cwHat', '帽子のつばを上げる', 'bust', 'pose', '帽子の下、のぞいてみる？ ……その前に、目が胸で止まっているわよ'],
       ['cwBig', '夜の帳', 'bust', 'big', '夜の帳を下ろしましょう♡ ……もう一段、深く'],
@@ -248,15 +248,15 @@ export const ACADEMY_TABLE = {
     skills: [
       ['pcPoke', '手袋のつん', 'bust', 'atk', ['反応を見る', 'つん', '……動かないで', '測定中']],
       ['pcHug', 'ラテックスの抱きしめ', 'bust', 'bind', '捕獲。……ラテックスごしでも、体温はわかるでしょう'],
-      ['pcPress', '乳圧', 'bust', 'single', '荷重、開始。……ほら、乗せるわよ', '前かがみの胸が、左下の管と 2 つのオーブの上に、ずっしりと乗ってくる……'],
+      ['pcPress', '乳圧', 'bust', 'single', '荷重、開始。……ほら、乗せるわよ', '前かがみの胸が、左下の濃さの管を、左右から、ずっしりと包んでくる……'],
       ['pcLean', 'のしかかり', 'bust', 'single', '……重い？', '黒いラテックスの胸が、顔の上に、ゆっくりとのしかかってくる……'],
       ['pcLift', '胸を持ち上げる', 'bust', 'pose', '……見ているわね。重さは、このくらい。想像できる？'],
-      ['pcBig', '最大荷重', 'bust', 'big', '最大荷重。……押し出されるものを、ぜんぶ記録するわ'],
-      ['pcAsk', 'もう少し、体重かけていい？', 'bust', 'ask', 'もう少し、体重かけていい？ ……うなずけば、乗せてあげる'],
+      ['pcBig', '最大荷重', 'bust', 'big', '最大荷重。……濃くなっていくのを、ぜんぶ記録するわ'],
+      ['pcAsk', 'もう少し、体重かけていい？', 'bust', 'ask', 'もう少し、体重かけていい？ ……うなずけば、もっと、こすってあげる'],
       ['pcSig', '最大荷重の実験', 'bust', 'sig'],
       ['pcAlt', '白衣のひるがえし', 'bust', 'alt', '……ふふ', '腰に巻いた白衣がひるがえって、黒いつやが、目の前を横切る……'],
-      ['pcUlt', '化学部の合同実験', 'bust', 'ult', '全員、観察を。……この被験体、乗せるだけで出すから'],
-      ['pcCenter', 'のしかかりの化学部長・押しきる荷重', 'bust', 'center', '実験は、終わらないわ。……下で、ずっと押し出されていなさい']
+      ['pcUlt', '化学部の合同実験', 'bust', 'ult', '全員、観察を。……この被験体、はさむだけで濃くなるから'],
+      ['pcCenter', 'のしかかりの化学部長・押しきる荷重', 'bust', 'center', '実験は、終わらないわ。……胸のあいだで、ずっと、こすられていなさい']
     ]
   },
   // #12 ぱふぱふのメイド喫茶：2 つのオーブに、胸が交互に、ぱふっ。中身が管へ溶けこんで、果てたときに、ぜんぶ彼女へ（溜めて収穫）
@@ -265,7 +265,7 @@ export const ACADEMY_TABLE = {
     skills: [
       ['paMenu', 'メニューでぽふ', 'bust', 'atk', ['ぽふっ♡', 'ご注文は？', 'いらっしゃいませ', 'はい、ぽふ']],
       ['paHug', 'おかえりなさいのハグ', 'bust', 'bind', 'おかえりなさいませ、ご主人さま♡ ……ぎゅーっ、です'],
-      ['paPafu', 'ぱふぱふ', 'bust', 'single', 'ぱふっ、ぱふっ♡ ……ご主人さまの中身、ふわふわで溶かしてあげますね', '両手で持った胸が、左下の 2 つのオーブへ、ぱふっ、ぱふっと、交互に弾んでくる……'],
+      ['paPafu', 'ぱふぱふ', 'bust', 'single', 'ぱふっ、ぱふっ♡ ……ご主人さまの中身、ふわふわで溶かしてあげますね', '両手で持った胸が、左下の濃さの管をはさんで、ぱふっ、ぱふっと、交互に弾んでくる……'],
       ['paSpell', 'おいしくなるおまじない', 'bust', 'single', 'おいしくなーれ、おいしくなーれ♡', '指のハートが、胸の前で、くるりと回る。甘い声が、耳に残る……'],
       ['paBow', 'ご奉仕の前かがみ', 'bust', 'pose', 'ご注文、うかがいます♡ ……どこを、見ているんですか？'],
       ['paBig', '特製ぱふぱふ', 'bust', 'big', '特製ぱふぱふ、入りまーす♡ ……ぱふぱふぱふぱふっ'],
@@ -333,7 +333,7 @@ export const ACADEMY_TABLE = {
     skills: [
       ['bpPaper', '書類でぺしっ', 'hand', 'atk', ['ぺしっ', '規則違反です', '静粛に', 'はい、そこまで']],
       ['bpHug', '会長の抱きしめ', 'bust', 'bind', '確保しました。……胸の中で、おとなしくしていてください'],
-      ['bpScale', '胸の天秤', 'bust', 'single', '重いほうから、没収します。……規則ですので', '腕を組んで、胸を持ち上げる。左下の 2 つのオーブが、左右の胸の上に、ひとつずつ乗せられる……'],
+      ['bpScale', '胸の天秤', 'bust', 'single', '重いほうから、没収します。……規則ですので', '腕を組んで、胸を持ち上げる。左下の濃さの管が、左右の胸のあいだに、はさまれる……'],
       ['bpVote', '指先の採決', 'hand', 'single', '賛成多数。……可決です', '白い指先が、目の前で、すっと上がる。視線が、指から離れない……'],
       ['bpArms', '腕組み', 'bust', 'pose', '何か、ご意見は？ ……どこを見て、おっしゃっているのかしら'],
       ['bpBig', '生徒会の決定', 'bust', 'big', '生徒会の決定です。……ただちに、没収します'],
@@ -518,7 +518,7 @@ export const ACADEMY_SKILL_MOTIONS = {
 //   hipSwayDancer：swayTurns 揺れるターン・swayR 離れると止まるマス・swayDrops 1 回でこぼれる数 [少, 多]・finalDrops 決めの一振りの数・finalNodes 決めの一振りのノード・askTurns 誘いでのびるターン
 //   brushSensei：strokes 完成までの画数・strokeEvery 何ターンに 1 画・crestR 書けるマス（見えていること）・strokeDensity 1 画の濃さ・nodeEvery 何画ごとに、溶けこむノード +1・
 //     harvestMul 完成した紋で果てたときの吸われる量・dryTurns 書きかけが乾くターン・bigStrokes 一筆入魂の画数
-//   cleavageWitch：sinkTurns 沈んでいるターン・levels 深さごとの、1 ターンに溶けるレベル（1 つぶんの何倍か）・deepEvery 何ターンごとに 1 段深く・smallTurns 浮かんだあと、小さく見えるターン（見た目だけ）
+//   cleavageWitch：sinkTurns 沈んでいるターン・rubDensity 1 ターンに、こすられて濃くなる量・levels 深さごとの、その倍率・deepEvery 何ターンごとに 1 段深く
 //   kissmarkCheer：markMax キスマークの上限（2 つのオーブで）・fadeTurns 薄れて消えるターン・suck レベルのオーブの跡 1 つが、1 ターンに吸う経験値（1 つぶんの何倍か）・
 //     nodeEvery ウェブのオーブの跡が、何ターンに 1 つノードを吸うか・bigMarks キスの雨・askMarks 誘い
 //   toeGymnast：pullTurns 1 つ抜くのにかかるターン・pickMax 抜き取る上限（続くのは pullTurns × pickMax ターン）・leaveR 離れると戻るマス
@@ -532,7 +532,7 @@ export const ACADEMY_SKILL_MOTIONS = {
 //   stockingHonor：wringEvery 何ターンに 1 回絞るか・wringMax 絞る回数（1 回でノード 1 つ）・leaveR 離れると、ほどけるマス
 //   fanserviceIdol：fanEvery 何ターンに 1 回ファンサ・fan 1 回で吸い寄せる経験値（1 つぶんの何倍か）・oshiMax 推し度の上限・oshiMul 推し度 1 つの倍率・coolEvery 何ターンで 1 つ冷めるか・
 //     fanR 届くマス（見えていること）・askOshi 誘いの推し度・bigFans アンコールの回数
-//   pressChemist：stages 体重をかける段・finalNodes 押しきったときのノード・leaveR 離れると持ち上がるマス・bigStages 最大荷重の段・pressEvery 次に乗せるまでのターン（こぼれる雫は、段の数）
+//   pressChemist：stages こする段・pressDensity 1 段の濃さ（× 段）・finalMul 最後の段の倍率・leaveR 離れると持ち上がるマス・bigStages 最大荷重の段・pressEvery 次にはさむまでのターン
 //   pafuMaid：pafuTurns 続けるターン・perTurn 1 ターンの回数・pafuDensity 1 回の濃さ・pafuMul 1 回で増える、果てたときの吸われる量・mulCap その上限・nodeEvery 何回ごとに、溶けこむノード +1・nodeMax その上限・
 //     keepTurns やめたあと、溶けこんだぶんが残るターン・leaveR 離れると、やめるマス・bigPafu 特製ぱふぱふ・askPafu 誘い
 //   thighSensei：pinchEvery 何ターンに 1 回閉じるか・pinchMax 閉じる回数（1 回でノード 1 つ）・trickle 1 回で伝う経験値（1 つぶんの何倍か）・leaveR 離れると、ひざを開くマス・askExtra 誘いでのびる回数
@@ -540,7 +540,7 @@ export const ACADEMY_SKILL_MOTIONS = {
 //     beatR 届くマス・askTurns 誘いでのびるターン・bigBeats 閉館まで
 //   stringSensei：pullTurns 手袋をはめなおすまでのターン・stringEvery 何ターンに 1 本・slurp 1 本ですする経験値（1 つぶんの何倍か）・densityK 濃さの倍率 1 つぶんで、どれだけ増えるか・densityCap その上限・
 //     slurpDensity つまむ濃さ・snapR 離れると切れるマス・askMul 誘いの太い糸
-//   bustPresident：seizeEvery 何ターンに 1 回没収・seizeMax 没収の回数・seize 1 回で搾るレベル（1 つぶんの何倍か）・evenK 釣り合っているときの倍率・evenBand 釣り合いとみなす差（割合）・
+//   bustPresident：seizeEvery 何ターンに 1 回没収・seizeMax 没収の回数・seizeDensity 1 回の没収で濃くなる量（レベルが重いとき）・evenK 釣り合っているときの倍率・evenBand 釣り合いとみなす差（割合）・
 //     tightMax 締めつけの段・tightMul 段ごとの没収の倍率・rageEvery ボスの体力が半分を切ったあとの間隔（おろさない）・scaleR 量れるマス（見えていること）・unseenTurns 見えないまま、何ターンでおろすか
 //   kneadKickSwimmer：heartMax ほぐれのハートの上限・heartTurns ハートが消えるまでのターン（もまれるたびに数え直し）・heartDrops ハート 1 つで増える雫・nodeEvery ハート何個で、ノードの雫 +1・
 //     acheAdd ほぐし蹴りのあとの「じんじん」がのびる歩数・kickEvery 金的の間隔（ふつうは balance の kick.cooldown）・stackAdd もみほぐしを重ねられる数の上乗せ・askFall 誘いを受けたときの堕ち度
@@ -553,7 +553,7 @@ export const ACADEMY_SKILL_MOTIONS = {
 export const ACADEMY_GIRL_CFG = {
   hipSwayDancer: { body: { hip: true, bounce: 'back' }, kit: { swayTurns: 4, swayR: 4, swayDrops: [1, 2], finalDrops: 2, finalNodes: 1, askTurns: 2 } },
   brushSensei: { body: { bust: true }, kit: { strokes: 5, strokeEvery: 2, crestR: 6, strokeDensity: 8, nodeEvery: 2, harvestMul: 1.5, dryTurns: 12, bigStrokes: 2 } },
-  cleavageWitch: { body: { bust: true, bounce: 'front' }, kit: { sinkTurns: 5, levels: [0.6, 1, 1.5], deepEvery: 2, smallTurns: 8 } },
+  cleavageWitch: { body: { bust: true, bounce: 'front' }, kit: { sinkTurns: 5, rubDensity: 8, levels: [0.6, 1, 1.5], deepEvery: 2 } },
   kissmarkCheer: { body: { bust: true }, kit: { markMax: 4, fadeTurns: 8, suck: 0.2, nodeEvery: 4, bigMarks: 2, askMarks: 2 } },
   toeGymnast: { kit: { pullTurns: 2, pickMax: 3, leaveR: 3 } },
   padlockMaid: { body: { bust: true }, kit: { lockTurns: 10, leakR: 4, leakEvery: 2, leak: 0.5, leakDensity: 6, heldSec: 8, heldDensity: 3, askFall: 0.5 } },
@@ -564,12 +564,12 @@ export const ACADEMY_GIRL_CFG = {
   stockingHonor: { body: { bust: true }, kit: { wringEvery: 2, wringMax: 3, leaveR: 4 } },
   flickRunner: { kit: { flickDrops: [1, 2], bigEvery: 3, bigNodes: 1, stageEvery: 2, flickMax: 6, waitTurns: 3, bigFlicks: 3 } },
   fanserviceIdol: { body: { bust: true }, kit: { fanEvery: 2, fan: 0.25, oshiMax: 5, oshiMul: 1.2, coolEvery: 8, fanR: 7, askOshi: 2, bigFans: 2 } },
-  pressChemist: { body: { bust: true, bounce: 'front' }, kit: { stages: 3, finalNodes: 1, leaveR: 1, bigStages: 2, pressEvery: 5 } },
+  pressChemist: { body: { bust: true, bounce: 'front' }, kit: { stages: 3, pressDensity: 8, finalMul: 1.5, leaveR: 1, bigStages: 2, pressEvery: 5 } },
   pafuMaid: { body: { bust: true, bounce: 'front' }, kit: { pafuTurns: 8, perTurn: 2, pafuDensity: 3, pafuMul: 0.03, mulCap: 0.6, nodeEvery: 6, nodeMax: 3, keepTurns: 8, leaveR: 1, bigPafu: 4, askPafu: 4 } },
   thighSensei: { kit: { pinchEvery: 2, pinchMax: 3, trickle: 0.4, leaveR: 1, askExtra: 1 } },
   heartbeatLibrarian: { body: { bust: true }, kit: { syncTurns: 2, beatTurns: 6, beat: 0.3, fallMul: 1.15, driftTurns: 2, beatR: 6, askTurns: 3, bigBeats: 2 } },
   stringSensei: { body: { bust: true }, kit: { pullTurns: 8, stringEvery: 2, slurp: 0.5, densityK: 0.5, densityCap: 1.5, slurpDensity: 5, snapR: 3, askMul: 1.6 } },
-  bustPresident: { body: { bust: true, bounce: 'front' }, kit: { seizeEvery: 3, seizeMax: 3, seize: 1.5, evenK: 0.5, evenBand: 0.06, tightMax: 3, tightMul: 1.25, rageEvery: 2, scaleR: 6, unseenTurns: 4 } },
+  bustPresident: { body: { bust: true, bounce: 'front' }, kit: { seizeEvery: 3, seizeMax: 3, seizeDensity: 30, evenK: 0.5, evenBand: 0.06, tightMax: 3, tightMul: 1.25, rageEvery: 2, scaleR: 6, unseenTurns: 4 } },
   kneadKickSwimmer: { kit: { heartMax: 4, heartTurns: 6, heartDrops: 1, nodeEvery: 2, acheAdd: 2, kickEvery: 4, stackAdd: 1, askFall: 0.4 } },
   bosomMiko: { body: { bust: true, bounce: 'front' }, kit: { bosomTurns: 6, meltEvery: 2, meltMax: 3, harvestMul: 1.2, keepTurns: 8, leaveR: 3, bigMelt: 1, askMelt: 2 } },
   thighClampAdventurer: { kit: { clampTurns: 8, clampDensity: 6, stageEvery: 3, stageMax: 3, stageMul: 1.25, clampMul: 0.04, mulCap: 0.3, leaveR: 1, bigClamps: 2, askClamps: 2 } },

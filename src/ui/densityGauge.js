@@ -55,10 +55,13 @@ const MILK = [   // 白が基調：層が重なるほど、ほんのりクリー
 const milkColor = (i) => MILK[Math.min(MILK.length - 1, Math.max(0, i))];
 /** 濃さの管の体積の上限（倍率 ×VOL_MAX で、体積が VOL_MAX 倍。2026-12-15） */
 export const VOL_MAX = 10;
-/** 体積 v 倍の管の、太さ・長さの倍率（太さ² × 長さ = v） */
+/** 体積 v 倍の管の、太さ・長さの倍率（いちばん大きいとき：太さ ×1.74・長さ ×1.26。見た目の体積は、4 倍ほど） */
 export function tubeScale(v) {
   const k = Math.max(1, Math.min(VOL_MAX, v));
-  return { w: Math.pow(k, 0.425), h: Math.pow(k, 0.15) };
+  // 2026-12-20：いちばん太いときを、細く（太さ ×2.66 → ×2.40 → ×2.29）。
+  // 2026-12-20（8）：いちばん大きいときの長さを、低く（×1.91 → ×1.35）。太さは、そのまま。見た目の体積は、10 倍 → 7 倍ほどに減る（濃さの数字は、変わらない）
+  // 2026-12-20（9）：濃さがたまったときの、ふくれ具合を落とす（太さ ×2.29 → ×1.74・長さ ×1.35 → ×1.26）。もとの太さも、細く（main.js：30 → 26）
+  return { w: Math.pow(k, 0.24), h: Math.pow(k, 0.10) };
 }
 // 2026-12-13：濃くなる順番。宝石のハートが上の口へ集まる（GATHER 秒）→ 光のかたまりが首を上る（RISE 秒）→ 管の底に届いて、液面が下から上がる
 const GATHER = 0.28;
@@ -281,6 +284,26 @@ export class DensityGauge {
    * @param {CanvasRenderingContext2D} g
    * @param {{ x: number, y: number, mpRatio: number, time: number, font: string }} o
    */
+  /** いまの倍率を、(x, y) を下のまん中にして描く（胸が管をはさんでいるあいだ。管の先の上に） */
+  drawMulAt(g, x, y, font, alpha = 1) {
+    if (!(alpha > 0.01)) return;
+    const D = this.B.expDensity;
+    const v = Math.max(0, this.shown);
+    g.save();
+    g.globalAlpha *= alpha;
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    g.lineJoin = 'round';
+    g.font = `bold 17px ${font}`;
+    g.lineWidth = 3.5;
+    g.strokeStyle = 'rgba(0,0,0,0.85)';
+    const t = `×${(1 + v * D.expPer).toFixed(2)}`;
+    g.strokeText(t, x, y);
+    g.fillStyle = layerColor(Math.floor(v / D.layer))[0];
+    g.fillText(t, x, y);
+    g.restore();
+  }
+
   draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22, swing = 0 }) {
     const D = this.B.expDensity;
     const v = Math.max(0, this.shown ?? 0);
@@ -759,6 +782,8 @@ export class DensityGauge {
       g.rotate(-swing);
       g.translate(-(tx + tubeW / 2), -(ty + tubeH));
     }
+    // 胸が管をはさんでいるあいだ（this.pinchK。main.js が入れる）：名前と倍率は、胸に隠れるので薄くして、倍率は、演出のあとに drawMulAt で、谷間の上に描く
+    g.globalAlpha *= Math.max(0, 1 - (this.pinchK || 0) * 1.5);
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
     g.textBaseline = 'bottom';

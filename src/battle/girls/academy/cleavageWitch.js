@@ -1,12 +1,13 @@
 // File: src/battle/girls/academy/cleavageWitch.js
-// #6 谷間の魔女（docs/academy/design.md 2-5）　胸　レベルを搾る型
-//   看板「谷間の夜」：レベルのオーブが、彼女の胸の谷間に、とぷん、と沈められる（sinkTurns ターン）。
-//     沈んでいるあいだ、毎ターン、谷間でむにゅっと締めつけられて、レベルが少しずつ溶けとられる（その場で彼女へ）。
-//     ターンがたつほど深く沈む（3 段。deepEvery ターンごと）。深いほど多く溶ける（levels[深さ]。こぼれの 1 つぶんの何倍か）。
-//     終わると、ぷはっと浮かび上がる。オーブは、しばらく少し小さく見える（見た目だけ。smallTurns ターン）
-//   逃げ道：彼女から見えない所にいると、オーブが浮かび上がる。彼女を倒すと、すぐ浮かぶ
-//   HUD の演出は ui/cleavageFx.js（谷間・沈んでいくオーブ・谷間へ吸いこまれる「Lv」の光）
-import { cfg, alive, seen, say, note, log, busy, waver, colorOf, hud, siphon, face, orbHeld } from './common.js';
+// #6 谷間の魔女（docs/academy/design.md 2-5）　胸　濃くする型（2026-12-20：レベルのオーブを沈めて溶かす型から、管を谷間でこする型へ）
+//   看板「谷間の夜」：左下の濃さの管が、彼女の胸の谷間に、とぷん、と沈められる（sinkTurns ターン。オーブには、さわらない）。
+//     沈んでいるあいだ、毎ターン、谷間でむにゅっと締めつけられ、こすり上げられて、経験値が濃くなる（濃さ +rubDensity × levels[深さ]）。
+//     ターンがたつほど深く沈む（3 段。deepEvery ターンごと）。深いほど、濃くなる。
+//     終わると、ぷはっと、管が谷間から出る
+//   逃げ道：彼女から見えない所にいると、管が谷間から出る。彼女を倒すと、すぐ出る
+//   胸が、管の根もと（レベルのオーブの手前）をふさぐので、レベルのオーブを、ほかの子が押さえているときは、沈められない
+//   HUD の演出は ui/cleavageFx.js（管を包む谷間・深さ・管をのぼるハート）
+import { cfg, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
 
 const ID = 'cleavageWitch';
 const KEY = 'cleavage';
@@ -29,16 +30,15 @@ export const cleavageMech = {
     if (st.left <= 0) this.acaEnd(KEY, 'done');
   },
   end(st, why) {
-    const C = cfg(this, ID);
     const girl = this.acaUnit(st);
-    hud(this, KEY, 'off', { why, small: why === 'floor' ? 0 : C.smallTurns ?? 8 });
-    if (why !== 'floor') { this.acaLinger(KEY, C.smallTurns ?? 8); this.emit('se', { id: 'cleavagePop', gain: 0.9 }); }
-    if (why === 'done') { if (girl) say(this, girl, 'rise'); log(this, `レベルのオーブが、${st.name}の谷間から浮かび上がった（谷間の夜で、レベル −${st.total}）`); }
-    if (why === 'unseen') { note(this, 'オーブが、谷間から浮かび上がった（彼女から、見えない）', '#cfc4dc', { size: 15 }); if (girl) say(this, girl, 'unseen'); log(this, `${st.name}から見えない所へ逃れて、オーブが浮かび上がった`); }
-    if (why === 'killed') { note(this, 'オーブが、ぷはっと浮かび上がった', '#cfc4dc', { size: 15 }); log(this, `${st.name}が倒れて、オーブが谷間から浮かび上がった`); }
+    hud(this, KEY, 'off', { why });
+    if (why !== 'floor') this.emit('se', { id: 'cleavagePop', gain: 0.9 });
+    if (why === 'done') { if (girl) say(this, girl, 'rise'); log(this, `濃さの管が、${st.name}の谷間から出た（谷間の夜で、濃さ +${Math.round(st.total)}）`); }
+    if (why === 'unseen') { note(this, '管が、谷間から出た（彼女から、見えない）', '#cfc4dc', { size: 15 }); if (girl) say(this, girl, 'unseen'); log(this, `${st.name}から見えない所へ逃れて、管が谷間から出た`); }
+    if (why === 'killed') { note(this, '管が、ぷはっと、谷間から出た', '#cfc4dc', { size: 15 }); log(this, `${st.name}が倒れて、管が谷間から出た`); }
   },
   methods: {
-    /** レベルのオーブが、谷間に沈む。depth：始めの深さ（1〜3）。もう沈んでいれば、その深さまで沈めて、ターンを数え直す */
+    /** 濃さの管が、谷間に沈む。depth：始めの深さ（1〜3）。もう沈んでいれば、その深さまで沈めて、ターンを数え直す */
     cleavageSink(e, depth = 1) {
       if (!alive(this, e) || this.defeated) return null;
       const C = cfg(this, ID);
@@ -46,7 +46,7 @@ export const cleavageMech = {
       depth = Math.max(1, Math.min(MAX_DEPTH, depth));
       let st = this.aca(KEY);
       if (st && st.by !== e.id) return null;   // ほかの魔女の谷間に、もう沈んでいる
-      if (!st && orbHeld(this, 'level', KEY)) return null;   // ほかの子が、レベルのオーブを押さえている（口の中・お尻の下）
+      if (!st && orbHeld(this, 'level', KEY)) return null;   // ほかの子が、管の根もと・レベルのオーブを押さえている（口の中・お尻の下・ほかの胸）
       face(this, e);
       if (st) {
         st.left = Math.max(st.left, C.sinkTurns ?? 5);
@@ -54,30 +54,28 @@ export const cleavageMech = {
         return st;
       }
       st = this.acaStart(KEY, e, { left: C.sinkTurns ?? 5, depth, push: depth - 1, n: 0, total: 0 });
-      this.acaLingerClear(KEY);
       hud(this, KEY, 'on', { color, depth, left: st.left });
       this.emit('se', { id: 'cleavageSink', gain: 1.0 });
-      note(this, `谷間の夜（${st.left} ターン）……レベルのオーブが、谷間に沈む`, color, { size: 19, dy: 110, life: 2.2 });
+      note(this, `谷間の夜（${st.left} ターン）……濃さの管が、谷間に沈む`, color, { size: 19, dy: 110, life: 2.2 });
       say(this, e, 'sink');
-      log(this, `${e.name}に、レベルのオーブを胸の谷間に沈められた（${st.left} ターン。毎ターン、レベルが溶けとられる。深く沈むほど多い。彼女から見えない所へ行けば、浮かび上がる）`);
+      log(this, `${e.name}に、濃さの管を胸の谷間に沈められた（${st.left} ターン。毎ターン、谷間でこすられて、経験値が濃くなる。深く沈むほど、濃くなる。彼女から見えない所へ行けば、谷間から出る）`);
       return st;
     },
 
-    /** 谷間で、むにゅっ：レベルが溶けとられる（その場で彼女へ）。溶けた段数を返す */
+    /** 谷間で、むにゅっ、とこすり上げる：経験値が濃くなる。濃くなった量を返す */
     cleavageSqueeze(e) {
       const st = this.aca(KEY);
       if (!st || !alive(this, e) || this.defeated) return 0;
       const C = cfg(this, ID);
       const k = (C.levels ?? [0.6, 1, 1.5])[st.depth - 1] ?? 1;
-      const res = siphon(this, e, k, { focus: true });
-      const lost = res.levelsLost ?? 0;
-      st.total += lost;
-      hud(this, KEY, 'squeeze', { depth: st.depth, lost, color: st.color, left: st.left });
+      const gain = this.addDensity((C.rubDensity ?? 8) * k, { noMpCut: true }) ?? 0;
+      st.total += gain;
+      hud(this, KEY, 'squeeze', { depth: st.depth, gain, color: st.color, left: st.left });
       this.emit('se', { id: 'bustSqueeze', gain: 0.6 + 0.15 * st.depth });
       if (Math.random() < 0.5) say(this, e, 'squeeze');
-      log(this, `${e.name}の谷間で、レベルが溶けた（−${lost}。深さ ${st.depth}）`);
+      log(this, `${e.name}の谷間で、管をこすられて、経験値が濃くなった（濃さ +${Math.round(gain)}。深さ ${st.depth}）`);
       this.emit('persist');
-      return lost;
+      return gain;
     },
 
     /** もう一段、深く（夜の帳・誘い）。沈んでいなければ、その深さで沈める */
@@ -112,7 +110,7 @@ export const cleavageWitchKit = {
     if (skillId !== 'cwAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       const st = this.cleavageDeeper(e, MAX_DEPTH);
-      if (st) { note(this, 'いちばん奥まで、沈んだ……', colorOf(this, e, '#b070ff'), { size: 18 }); log(this, 'いちばん奥まで、自分から沈んだ（深さ 3：いちばん多く溶ける）'); }
+      if (st) { note(this, 'いちばん奥まで、沈んだ……', colorOf(this, e, '#b070ff'), { size: 18 }); log(this, 'いちばん奥まで、自分から沈んだ（深さ 3：いちばん濃くなる）'); }
     } else if (answer === 'resist') {
       hud(this, KEY, 'tease', {});
       note(this, '胸もとから、指が離れる（「……残念」）', '#b070ff', { size: 16 });

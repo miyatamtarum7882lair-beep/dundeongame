@@ -239,18 +239,25 @@ for (const key of ACADEMY_FX_KEYS) {
   assert.ok(texts.some((s) => s.includes('淫紋')), `淫紋の札が出る（${texts.join('／')}）`);
 }
 
-// ---- 谷間：深いほど、レベルのオーブが沈む（下へ）。ウェブのオーブは動かさない ----
+// ---- 管を胸ではさむ 4 つ（谷間・乳圧・ぱふぱふ・天秤。2026-12-20）：オーブには、乗せない。こすっているあいだも、2 つのオーブは、動かない・つぶれない ----
 {
-  const at = (depth) => {
-    const fx = new AcademyFx();
-    fx.event({ key: 'cleavage', phase: 'on', depth });
-    for (let i = 0; i < 90; i++) fx.update(1 / 30);
-    return fx;
+  const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
+  const RUB = {
+    cleavage: [{ phase: 'on', depth: 1 }, { phase: 'squeeze', depth: 2, gain: 8 }, { phase: 'deep', depth: 3 }, { phase: 'squeeze', depth: 3, gain: 12 }, { phase: 'off' }],
+    bustPress: [{ phase: 'on', stage: 0, max: 3 }, { phase: 'stage', stage: 1, max: 3 }, { phase: 'stage', stage: 3, max: 3, final: true }, { phase: 'off' }],
+    pafu: [{ phase: 'on' }, { phase: 'pafu', which: 'level', n: 1 }, { phase: 'pafu', which: 'web', n: 2, node: true }, { phase: 'stop' }, { phase: 'off' }],
+    scale: [{ phase: 'on', heavy: 'level', tilt: 1 }, { phase: 'seize', heavy: 'level', n: 1, tight: 1 }, { phase: 'seize', heavy: 'web', n: 2, tight: 2, node: true }, { phase: 'off' }]
   };
-  const d1 = at(1).squash('level');
-  const d3 = at(3).squash('level');
-  assert.ok(d1.dy > 0 && d3.dy > d1.dy, `深いほど沈む（${d1.dy.toFixed(1)} → ${d3.dy.toFixed(1)}）`);
-  assert.deepEqual(at(3).squash('web'), { sx: 1, sy: 1, dx: 0, dy: 0 });
+  for (const [key, list] of Object.entries(RUB)) {
+    const fx = new AcademyFx();
+    for (const ev of list) {
+      fx.event({ key, ...ev });
+      for (let n = 0; n < 24; n++) {
+        fx.update(1 / 30);
+        for (const w of ['level', 'web']) assert.deepEqual(fx.squash(w), ONE, `${key}（${ev.phase}）：${w} のオーブは、動かない`);
+      }
+    }
+  }
 }
 
 // ---- 足指：引っぱるほど、ウェブのオーブが 上へ伸びる。レベルのオーブは動かさない ----
@@ -471,29 +478,30 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   assert.equal(w.active(), false, '固まった手は、ひとりでに消える');
 }
 
-// ---- 乳圧：乗ると、2 つのオーブが平たくなる。段が進むほど、もっと。持ち上がれば、元どおり ----
+// ---- 乳圧（2026-12-20：管をはさんで、こする）：段が進むほど、強くこする。段ごとに、ハートが、管をのぼる。オーブは、つぶれない ----
 {
   const fx = new AcademyFx();
+  const P = fx.fx.bustPress;
   fx.event({ key: 'bustPress', phase: 'on', stage: 0, max: 3 });
   after2(fx, 1.5);
-  const s0 = fx.squash('level').sy;
+  const w0 = P.weight();
+  assert.equal(P.bits.length, 0, 'はさんだだけでは、ハートは出ない');
   fx.event({ key: 'bustPress', phase: 'stage', stage: 1, max: 3 });
+  const b1 = P.bits.length;
+  assert.ok(b1 >= 4, 'こすられると、ハートが、管をのぼる');
+  assert.ok(P.bits.list.every((b) => b.vy < 0), 'ハートは、上へ');
   after2(fx, 1.5);
-  const s1 = fx.squash('level').sy;
-  fx.event({ key: 'bustPress', phase: 'stage', stage: 3, max: 3, final: true, nodes: 1 });
-  let low = 1;
-  for (let i = 0; i < 60; i++) { fx.update(1 / 30); draws2(fx); low = Math.min(low, fx.squash('level').sy); }
-  const s3 = fx.squash('level').sy;
-  assert.ok(s0 < 1 && s1 < s0 && s3 < s1, `段が進むほど、平たい（${s0.toFixed(3)} → ${s1.toFixed(3)} → ${s3.toFixed(3)}）`);
-  assert.ok(low < s3, '体重をかけた瞬間が、いちばん');
-  assert.ok(low > 0.7, 'つぶれすぎない');
-  assert.ok(fx.squash('web').sy < 1, 'ウェブのオーブも');
+  const w1 = P.weight();
+  fx.event({ key: 'bustPress', phase: 'stage', stage: 3, max: 3, final: true });
+  assert.ok(P.bits.length > b1, '最後の段は、ハートが多い');
+  for (let i = 0; i < 60; i++) { fx.update(1 / 30); draws2(fx); assert.deepEqual(fx.squash('level'), ONE, 'オーブは、つぶれない'); assert.deepEqual(fx.squash('web'), ONE); }
+  const w3 = P.weight();
+  assert.ok(w0 === 0 && w1 > w0 && w3 > w1 && w3 > 0.95, `段が進むほど、強くこする（${w0.toFixed(2)} → ${w1.toFixed(2)} → ${w3.toFixed(2)}）`);
   assert.ok(draws2(fx).some((t) => t.includes('乳圧 3/3 段')), '札に、段');
   fx.event({ key: 'bustPress', phase: 'off' });
   after2(fx, 4);
-  assert.deepEqual(fx.squash('level'), ONE, '持ち上がれば、元どおり');
-  assert.equal(fx.active(), false);
-  // 揺らすだけ：乗せない（つぶれない）
+  assert.equal(fx.active(), false, '持ち上がれば、消える');
+  // 揺らすだけ：はさまない
   const t = new AcademyFx();
   t.event({ key: 'bustPress', phase: 'tease' });
   for (let i = 0; i < 20; i++) { t.update(1 / 30); draws2(t); assert.deepEqual(t.squash('level'), ONE, '揺らすだけでは、つぶれない'); }
@@ -502,21 +510,23 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   assert.equal(t.active(), false);
 }
 
-// ---- ぱふぱふ：押しあてられたオーブだけが沈む。やめても、溶けこみの札は残る。消えたら、札も消える ----
+// ---- ぱふぱふ（2026-12-20：管をはさんで、こする）：ぱふっ、の側の胸だけが、こすり上げる。オーブは沈まない。やめても、溶けこみの札は残る。消えたら、札も消える ----
 {
-  const low = (which) => {
+  const top = (which) => {
     const fx = new AcademyFx();
     fx.event({ key: 'pafu', phase: 'on', left: 8 });
     after2(fx, 0.5);
     fx.event({ key: 'pafu', phase: 'pafu', which, n: 1, mul: 1.03 });
-    const out = { level: 1, web: 1 };
-    for (let i = 0; i < 20; i++) { fx.update(1 / 30); draws2(fx); for (const k of ['level', 'web']) out[k] = Math.min(out[k], fx.squash(k).sy); }
+    assert.ok(fx.fx.pafu.bits.length >= 3, 'ぱふっ、で、ハートが、管をのぼる');
+    assert.equal(fx.fx.pafu.flows.length, 0, 'ノードが溶けこまない回は、枝管を流れない');
+    const out = { level: 0, web: 0 };
+    for (let i = 0; i < 20; i++) { fx.update(1 / 30); draws2(fx); for (const k of ['level', 'web']) { out[k] = Math.max(out[k], fx.fx.pafu.press(k)); assert.deepEqual(fx.squash(k), ONE, 'オーブは、沈まない'); } }
     return out;
   };
-  const lv = low('level');
-  const wb = low('web');
-  assert.ok(lv.level < 0.97 && lv.web === 1, `レベルへ、ぱふっ：レベルだけ沈む（${lv.level.toFixed(3)}）`);
-  assert.ok(wb.web < 0.97 && wb.level === 1, `ウェブへ、ぱふっ：ウェブだけ沈む（${wb.web.toFixed(3)}）`);
+  const lv = top('level');
+  const wb = top('web');
+  assert.ok(lv.level > 0.9 && lv.web === 0, `左へ、ぱふっ：左の胸だけ、こすり上げる（${lv.level.toFixed(2)}）`);
+  assert.ok(wb.web > 0.9 && wb.level === 0, `右へ、ぱふっ：右の胸だけ、こすり上げる（${wb.web.toFixed(2)}）`);
   const fx = new AcademyFx();
   fx.event({ key: 'pafu', phase: 'on', left: 8 });
   fx.event({ key: 'pafu', phase: 'pafu', which: 'web', n: 6, node: true, melt: 1, mul: 1.18, left: 5 });
@@ -625,52 +635,48 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
 // =====================================================================
 // 4 回目の 5 人（2026-12-19）
 // =====================================================================
-// ---- 胸の天秤（2026-12-20：胸が、管をはさんで、オーブの上に乗る）：2 つのオーブが、乗られて少し沈み、重いほうが、もっと沈む。没収で、重いほうが谷間へ寄せられて、細くつぶれる。見えないと、傾きが戻る ----
+// ---- 胸の天秤（2026-12-20：胸が、濃さの管をはさむ。オーブには、乗せない）：重いほうの側の胸が下がる。没収で、しごき上げて、ハートが管をのぼる。オーブは、動かない ----
 {
   const fx = new AcademyFx();
+  const S = fx.fx.scale;
+  const still = () => { assert.deepEqual(fx.squash('level'), ONE, 'オーブは、動かない'); assert.deepEqual(fx.squash('web'), ONE); };
   fx.event({ key: 'scale', phase: 'on', heavy: 'even', tilt: 0, n: 0, max: 3, tight: 0 });
   after2(fx, 1.5);
-  const even = { level: fx.squash('level'), web: fx.squash('web') };
-  assert.ok(even.level.dy > 1 && even.level.dy < 8 && even.web.dy > 1, `胸に乗られて、少し沈む（持ち上げない。${even.level.dy.toFixed(1)}）`);
-  assert.ok(Math.abs(even.level.dy - even.web.dy) < 0.5, '釣り合っていれば、同じ高さ');
+  assert.ok(Math.abs(S.sinkOf('level') - S.sinkOf('web')) < 0.5, '釣り合っていれば、同じ高さ');
+  still();
   fx.event({ key: 'scale', phase: 'weigh', heavy: 'level', tilt: 1, n: 0, max: 3 });
   after2(fx, 3);
-  const lv = { level: fx.squash('level'), web: fx.squash('web') };
-  assert.ok(lv.level.dy > lv.web.dy + 10, `重いほう（レベル）が、沈む（${lv.level.dy.toFixed(1)}・${lv.web.dy.toFixed(1)}）`);
+  assert.ok(S.sinkOf('level') > S.sinkOf('web') + 10, `重いほう（レベル：左）の胸が、下がる（${S.sinkOf('level').toFixed(1)}・${S.sinkOf('web').toFixed(1)}）`);
   assert.ok(draws2(fx).some((t) => t.includes('没収 0/3') && t.includes('重：レベル')), '札に、回数と、重いほう');
-  // 没収：重いほうが、谷間（内がわ）へ寄せられて、細くつぶれる。軽いほうは、動かない
-  fx.event({ key: 'scale', phase: 'seize', heavy: 'level', n: 1, max: 3, tight: 1, lost: 30 });
-  assert.ok(fx.fx.scale.bits.length >= 6, '光が、谷間へ吸いこまれる');
-  const peak = { level: { ...ONE }, web: { ...ONE } };
-  for (let i = 0; i < 30; i++) { fx.update(1 / 30); draws2(fx); for (const k of ['level', 'web']) if (Math.abs(fx.squash(k).dx) > Math.abs(peak[k].dx)) peak[k] = fx.squash(k); }
-  assert.ok(peak.level.dx > 6 && peak.level.sx < 0.9 && peak.level.sy > 1, `重いほうが、谷間へ寄せられて、細くつぶれる（${peak.level.dx.toFixed(1)}）`);
-  assert.equal(peak.web.dx, 0, '軽いほうは、寄せられない');
+  // 没収：しごき上げて、ハートが、管をのぼる
+  fx.event({ key: 'scale', phase: 'seize', heavy: 'level', n: 1, max: 3, tight: 1, gain: 30 });
+  assert.ok(S.bits.length >= 6 && S.bits.list.every((b) => b.vy < 0), 'ハートが、管をのぼる');
+  let peak = 0;
+  for (let i = 0; i < 30; i++) { fx.update(1 / 30); draws2(fx); peak = Math.max(peak, S.press()); still(); }
+  assert.ok(peak > 0.95, 'むぎゅっ、と締まる');
   assert.ok(draws2(fx).some((t) => t.includes('没収 1/3') && t.includes('締め 1')), '札に、締めつけ');
-  // ウェブが重い：ウェブの側が沈む。青いノードが、谷間へ
+  // ウェブが重い：右の胸が下がる。青いノードが、ウェブのオーブから谷間へ
   fx.event({ key: 'scale', phase: 'weigh', heavy: 'web', tilt: -1, n: 1, max: 3 });
   after2(fx, 3);
-  assert.ok(fx.squash('web').dy > fx.squash('level').dy + 10, '重いほう（ウェブ）が、沈む');
+  assert.ok(S.sinkOf('web') > S.sinkOf('level') + 10, '重いほう（ウェブ：右）の胸が、下がる');
   fx.event({ key: 'scale', phase: 'seize', heavy: 'web', n: 2, max: 3, tight: 2, node: true });
-  assert.ok(fx.fx.scale.bits.list.some((b) => b.kind === 'dot'), 'ノードは、青い粒');
+  assert.ok(S.bits.list.some((b) => b.kind === 'dot' && b.size === 5), 'ノードは、青い粒');
   after2(fx, 1.5);
-  // 釣り合い：両方が、寄せられる
   fx.event({ key: 'scale', phase: 'seize', heavy: 'even', n: 3, max: 3, tight: 3, node: true });
-  after2(fx, 0.25);
-  assert.ok(fx.squash('level').dx > 3 && fx.squash('web').dx < -3, '釣り合っていれば、両方が、谷間へ');
-  after2(fx, 1.5);
+  after2(fx, 1.75);
+  still();
   // 見えない所：傾きが、戻る
   fx.event({ key: 'scale', phase: 'pause' });
   after2(fx, 3);
-  assert.ok(Math.abs(fx.squash('level').dy - fx.squash('web').dy) < 1, '見えないあいだは、天秤が止まる（水平）');
+  assert.ok(Math.abs(S.sinkOf('level') - S.sinkOf('web')) < 1, '見えないあいだは、天秤が止まる（水平）');
   // 本気：札に「本気」
   fx.event({ key: 'scale', phase: 'rage', n: 3, max: 0, tight: 3 });
   fx.event({ key: 'scale', phase: 'seize', heavy: 'level', n: 4, max: 0, tight: 3, rage: true });
   assert.ok(draws2(fx).some((t) => t.includes('（本気）没収 4')), '本気の札');
   fx.event({ key: 'scale', phase: 'off', why: 'killed' });
   after2(fx, 4);
-  assert.deepEqual(fx.squash('level'), ONE);
-  assert.deepEqual(fx.squash('web'), ONE);
-  // 誘いを断る（乗せていない）：胸がのぞくだけで、オーブは動かない
+  still();
+  // 誘いを断る（はさんでいない）：胸がのぞくだけ
   fx.event({ key: 'scale', phase: 'tease' });
   after2(fx, 0.4);
   assert.equal(fx.active(), true);

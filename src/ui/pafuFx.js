@@ -1,15 +1,14 @@
 // File: src/ui/pafuFx.js
 // ぱふぱふのメイド喫茶（2026-12-19。battle/girls/academy/pafuMaid.js）の HUD の演出：
-//   黒いフリルのビキニの大きな胸が、濃さの管を左右から挟んで、左下の 2 つのオーブに乗る（管は、いちばん手前。置き方は ui/tubeBust.js）。
-//   左の胸はレベルのオーブへ、右の胸はウェブのオーブへ、交互に、ぱふっ、ぱふっ、と弾むように押しあてられる。
-//   押しあてられたオーブは、やわらかさに沈んで、中身が、枝管を通って、濃さの管へ送りこまれる（レベルからは白・ウェブのノードは青）。
+//   黒いフリルのビキニの大きな胸が、濃さの管の下のほうを、左右から包む（置き方は ui/tubeBust.js。オーブには、乗せない。2026-12-20）。
+//   左の胸、右の胸が、かわりばんこに、ぱふっ、ぱふっ、と弾みながら、管をこすり上げる（管の中身が、濃くなる。谷間の上から、ハート）。
+//   ウェブのノードが溶けこむ回は、青い粒が、ウェブの枝管を通って、濃さの管へ送りこまれる。
 //   続けるほど、リズムが速くなる。やめると、胸は上がって消えるが、溶けこんだぶんの札は残る。
 //   果てたとき：管の先から、ハートが、彼女のほうへ、まとめて流れていく。
-//   胸は、届いた絵（ui/chestArt.js の pafu）。読みこめるまで・無いときは、色だけ合わせた仮の絵。管が約 13cm：胸は、遠近で小さめ
+//   胸は、届いた絵（ui/chestArt.js の pafu）。読みこめるまで・無いときは、色だけ合わせた仮の絵
 import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
-const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const PEEK = 1.4;
 const FLOW = 0.62;      // 枝管を流れて、管へ届くまで
 const MOUTH_A = 0.8;    // オーブの口の向き（ななめ上）
@@ -45,6 +44,11 @@ export class PafuFx {
     return this.k > 0.01 || this.flows.length > 0 || this.bits.length > 0 || this.harvest > 0.01;
   }
 
+  /** 管を、はさんでいる（そのあいだ、管は小さくなる。ui/tubeBust.js の pinchTubeH） */
+  pinching() {
+    return this.act;
+  }
+
   labelOn() {
     return this.on;
   }
@@ -63,7 +67,7 @@ export class PafuFx {
       this.act = true;
       const w = which === 'web' ? 'web' : 'level';
       this.hit[w] = 1;
-      for (let i = 0; i < (node ? 5 : 3); i++) this.flows.push({ t: -0.12 - i * 0.07, which: w, node: Boolean(node) });
+      if (node) for (let i = 0; i < 5; i++) this.flows.push({ t: -0.12 - i * 0.07, which: 'web', node: true });   // ノードが溶けこむ回だけ、青い粒が流れる
       this.puff(w);
     } else if (phase === 'fast') this.fast = 1;
     else if (phase === 'stop') this.act = false;
@@ -72,14 +76,14 @@ export class PafuFx {
     else if (phase === 'off') { this.on = false; this.act = false; }
   }
 
-  /** ぱふっ：胸とオーブのあいだから、小さなハートと、白いふわふわ */
+  /** ぱふっ：こすり上げた側の谷間から、小さなハートと、白いふわふわが、管をのぼる */
   puff(which) {
-    const o = this.at?.[which];
-    if (!o) return;
+    const A = this.at?.rub;
+    if (!A) return;
+    const s = which === 'web' ? 1 : -1;
     for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
-      const sp = 40 + Math.random() * 70;
-      this.bits.add({ kind: i % 2 ? 'heart' : 'dot', x: o.x + (Math.random() - 0.5) * o.r * 1.5, y: o.y - o.r * 0.86, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 90, life: 0.5 + Math.random() * 0.3, size: i % 2 ? 3.2 : 2.2, color: i % 2 ? PINK.soft : '#ffffff' });
+      const life = 0.5 + Math.random() * 0.3;
+      this.bits.add({ kind: i % 2 ? 'heart' : 'dot', x: A.cx + s * Math.random() * A.tw * 0.4, y: A.out + Math.random() * 6, vx: s * (4 + Math.random() * 14), vy: (A.tip - A.out - 4) / life * (0.6 + Math.random() * 0.4), life, size: i % 2 ? 3.2 : 2.2, color: i % 2 ? PINK.soft : '#ffffff' });
     }
   }
 
@@ -108,18 +112,11 @@ export class PafuFx {
     this.bits.update(dt);
   }
 
-  /** ぱふっ、の押しこみ（＋で沈む）：すばやく沈んで、ぷるんと戻る */
+  /** ぱふっ、のこすり上げ（＋で上がる）：すばやく上がって、ぷるんと戻る */
   press(which) {
     if (!(this.hit[which] > 0)) return 0;
     const u = 1 - this.hit[which];
     return u < 0.16 ? easeOut(u / 0.16) : wobble((u - 0.16) / 0.84, 2.2);
-  }
-
-  /** 押しあてられたオーブ：やわらかさに沈んで、平たくなる */
-  squash(which) {
-    const p = this.press(which);   // オーブが沈むのは、ほんとうに当たったときだけ（リズムでは、胸だけが動く）
-    if (!p) return ONE;
-    return { sx: 1 + 0.06 * p, sy: 1 - 0.1 * p, dx: 0, dy: 3.5 * Math.max(0, p) };
   }
 
   /**
@@ -129,8 +126,9 @@ export class PafuFx {
   draw(g, { level, web, tube = null, join = null, labelLeft = null, labelY = null }) {
     if (!level || !web) return;
     const tip = tube ? { x: tube.x + tube.w / 2, y: tube.y } : { x: (level.x + web.x) / 2, y: level.y - level.r - 180 };
-    this.at = { level, web, tip };
-    // 枝管を流れる、白と青
+    const G0 = tubeBustGeo({ tube, level, web });
+    this.at = { level, web, tip, rub: { cx: G0.cx, tw: G0.tw, tip: tip.y, out: Math.max(tip.y + 8, G0.rest - G0.R * 0.7) } };
+    // 枝管を流れる、青い粒（溶けこむノード）
     const J = join ?? { x: (level.x + web.x) / 2, y: level.y - level.r - 6 };
     for (const f of this.flows) {
       if (f.t < 0) continue;
@@ -154,21 +152,22 @@ export class PafuFx {
     if (this.k > 0.01) {
       const a = easeOut(this.k);
       const peek = !this.act && this.peek > 0;
-      // 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。左の胸はレベルへ、右の胸はウェブへ、かわりばんこに、ぱふっ
-      const G = tubeBustGeo({ tube, level, web });
+      // 管の下のほうを包んで（ui/tubeBust.js）、左の胸、右の胸が、かわりばんこに、ぱふっ、と、こすり上げる
+      const G = G0;
       const R = G.R;
       const jig = peek ? Math.sin((PEEK - this.peek) * 9) * 4 * clamp01(this.peek / PEEK) : 0;
-      const y = G.top - R * 0.5 - 8 - (1 - a) * 60 - (peek ? 22 : 0);
+      const y = G.rest - (1 - a) * 60 - (peek ? 22 : 0);
       const P = [this.press('level'), this.press('web')];
-      const J = this.sway.follow(y, R, y, R * 0.15);   // リズムで上下して、押しつけるたびに、遅れて、たぷん（左右は別々に）
-      const form = J.map((j, i) => clamp01(Math.max(0, P[i]) + 0.85 * Math.max(0, j.wave)));
+      const J = this.sway.follow(y, R, y, R * 0.2);   // リズムで上下して、こすり上げるたびに、遅れて、たぷん（左右は別々に）
+      const form = J.map((j, i) => clamp01(Math.max(0, P[i]) + 0.85 * Math.max(0, -j.wave)));
       drawTubeBust(g, 'pafu', { tube, join }, {
         G, y, alpha: a, color: this.color,
-        dy: J.map((j, i) => 15 * Math.max(0, P[i]) - 4 * Math.min(0, P[i]) + jig * (i ? 1 : -1) + j.dy),
-        pinch: this.act ? J.map((j, i) => 0.3 + 0.5 * Math.max(0, j.wave) + 0.4 * Math.max(0, P[i])) : 0,
-        press: form,
-        lift: J.map((j) => 0.9 * Math.max(0, -j.wave)),
-        sx: J.map((j, i) => (1 + 0.05 * form[i]) * j.sx), sy: J.map((j, i) => (1 - 0.06 * form[i]) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
+        dy: J.map((j, i) => -R * 0.2 * Math.max(0, P[i]) + 3 * Math.min(0, P[i]) + jig * (i ? 1 : -1) + j.dy),
+        pinch: this.act ? J.map((j, i) => 0.4 + 0.3 * Math.max(0, -j.wave) + 0.3 * Math.max(0, P[i])) : 0,
+        press: J.map((j) => 0.5 * Math.max(0, j.wave)),
+        lift: form.map((f) => 0.9 * f),
+        squeeze: this.act ? 0.4 : 0,
+        sx: J.map((j, i) => (1 - 0.03 * form[i]) * j.sx), sy: J.map((j, i) => (1 + 0.04 * form[i]) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
         hands: { grip: form }
       });
       // 速くなった：「ぱふぱふぱふ♡」の、小さな弧

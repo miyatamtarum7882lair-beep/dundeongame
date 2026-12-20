@@ -1,17 +1,16 @@
 // File: src/ui/bustScaleFx.js
 // 胸の天秤の生徒会長（2026-12-19。battle/girls/academy/bustPresident.js）の HUD の演出：
-//   白いブラウスの左右の胸が、濃さの管を左右から挟んで、左下の 2 つのオーブに、ひとつずつ乗る（2026-12-20。管は、いちばん手前。置き方は ui/tubeBust.js）。
-//   重いほうのオーブが、胸ごと、ゆっくり沈む（軽いほうは、上がる）。釣り合っていれば、同じ高さ。
-//   没収：重いほうのオーブが、谷間のほうへ引き寄せられて、むぎゅっと細くつぶれ、光（ハートと雫。ノードなら青い粒）が、谷間へ吸いこまれる。
+//   白いブラウスの左右の胸が、濃さの管の下のほうを、左右から包む（置き方は ui/tubeBust.js。オーブには、乗せない。2026-12-20）。
+//   天秤：重いほう（左：レベル・右：ウェブ）の胸が、ゆっくり下がり、軽いほうが上がる。釣り合っていれば、同じ高さ。量っているあいだ、左右が、たがいちがいに、ゆっくり管をこする。
+//   没収：左右の胸が、むぎゅっと寄って、管をしごき上げる。谷間の上から、ハートが、管をのぼる（管の中身が、濃くなる）。ノードなら、青い粒が、ウェブのオーブから谷間へ。
 //   没収のたびに、腕組みが締まって、左右の胸が、少しずつ寄って、盛り上がる。本気（ボス）のあいだは、胸のふちが、彼女の色に脈打つ。
-//   見えない所：胸が薄くなって、天秤が止まる。誘いを断ると、胸が、下から少しのぞいて、帰っていく（乗せない）。
+//   見えない所：胸が薄くなって、天秤が止まる。誘いを断ると、胸が、管の両わきに少しのぞいて、帰っていく（はさまない）。
 //   胸は、届いた絵（ui/chestArt.js の scale）。読みこめるまで・無いときは、色だけ合わせた仮の絵
-import { PINK, NODE_BLUE, Bits, clamp01, easeInOut, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeInOut, easeOut, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 
 const BLOUSE = { light: '#ffffff', mid: '#f4f0f9', shade: '#d3cae2', deep: '#aaa0c4' };
-const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
-const TILT = 8;       // 重いほうが、沈む量
+const TILT = 9;       // 重いほうの胸が、下がる量
 const SEIZE = 1.05;   // 没収の時間
 const PEEK = 1.3;
 const HEAVY = { level: 'レベル', web: 'ウェブ', even: '釣り合い' };
@@ -25,7 +24,7 @@ export class BustScaleFx {
   clear() {
     this.on = false;
     this.k = 0;            // 胸の見えぐあい
-    this.h = 0;            // オーブが、乗っているぐあい
+    this.h = 0;            // はさんでいるぐあい
     this.t = 0;
     this.color = '#ff8fc0';
     this.heavy = 'even';
@@ -39,15 +38,21 @@ export class BustScaleFx {
     this.paused = false;
     this.seize = 0;        // 没収（SEIZE → 0）
     this.who = 'level';    // 没収されたほう
-    this.land = 0;         // 乗った瞬間（1 → 0）
+    this.land = 0;         // はさんだ瞬間（1 → 0）
     this.pulse = 0;        // 締まった瞬間（1 → 0）
     this.peek = 0;
     this.bits = new Bits();
+    this.sway = new ChestSway({ period: 1.6, lag: 0.5 });   // 量っているあいだ、左右たがいちがいに、ゆっくり、こする
     this.at = null;
   }
 
   active() {
     return this.k > 0.01 || this.h > 0.01 || this.bits.length > 0 || this.seize > 0;
+  }
+
+  /** 管を、はさんでいる（そのあいだ、管は小さくなる。ui/tubeBust.js の pinchTubeH） */
+  pinching() {
+    return this.on;
   }
 
   labelOn() {
@@ -71,6 +76,7 @@ export class BustScaleFx {
       this.seize = SEIZE;
       this.who = heavy ?? this.heavy;
       this.pulse = 1;
+      this.sway.kick(-170);   // しごき上げた：ぐいっ、と上がって、たぷん
       this.suck(this.who, Boolean(node));
     } else if (phase === 'tight') this.pulse = 1;
     else if (phase === 'rage') { this.rage = true; this.pulse = 1; }
@@ -79,21 +85,14 @@ export class BustScaleFx {
     else if (phase === 'off') { this.on = false; this.rage = false; this.paused = false; }
   }
 
-  /** 没収：オーブの光が、谷間へ吸いこまれる */
+  /** 没収：しごき上げられて、谷間の上から、ハートが、管をのぼる（濃くなる）。ノードは、青い粒が、ウェブのオーブから谷間へ */
   suck(who, node) {
     const A = this.at;
     if (!A) return;
-    const from = who === 'even' ? ['level', 'web'] : [who];
-    for (const w of from) {
-      const o = A[w];
-      const s = w === 'level' ? 1 : -1;
-      const n = who === 'even' ? 5 : 9;
-      for (let i = 0; i < n; i++) {
-        const x = o.x + s * o.r * (0.45 + Math.random() * 0.35);
-        const y = o.y - o.r * (0.5 + Math.random() * 0.4);
-        const T = 0.5 + Math.random() * 0.2;
-        this.bits.add({ kind: i % 3 === 2 ? 'drop' : 'heart', delay: 0.16 + i * 0.045, x, y, vx: (A.cx - x) / T, vy: (A.cy - y) / T - 20, g: 80, life: T, size: 2.8 + Math.random() * 2.2, color: i % 2 ? '#fff6fb' : PINK.soft });
-      }
+    const n = who === 'web' ? 5 : who === 'even' ? 8 : 12;
+    for (let i = 0; i < n; i++) {
+      const life = 0.55 + Math.random() * 0.35;
+      this.bits.add({ kind: i % 3 === 2 ? 'dot' : 'heart', delay: 0.16 + i * 0.045, x: A.cx + (Math.random() - 0.5) * A.tw * 0.7, y: A.out + Math.random() * 6, vx: (Math.random() - 0.5) * 16, vy: (A.tip - A.out - 6) / life, life, size: 2.8 + Math.random() * 2.2, color: i % 2 ? '#fff6fb' : PINK.soft });
     }
     if (node) {
       const o = A.web;
@@ -106,6 +105,7 @@ export class BustScaleFx {
   update(dt) {
     if (!(dt > 0)) return;
     this.t += dt;
+    this.sway.tick(dt, this.on && !this.paused);
     this.peek = Math.max(0, this.peek - dt);
     this.k = clamp01(this.k + (this.on || this.peek > 0 ? 3.6 : -2.6) * dt);
     this.h = clamp01(this.h + (this.on ? 3 : -3.4) * dt);
@@ -124,19 +124,9 @@ export class BustScaleFx {
     return u < 0.18 ? easeOut(u / 0.18) : u < 0.62 ? 1 : 1 - easeInOut((u - 0.62) / 0.38);
   }
 
-  /** その側の、沈み（＋で下）。レベルが重ければ、レベルの側が沈む */
+  /** その側の胸の、下がり（＋で下）。レベルが重ければ、左（レベルの側）の胸が下がる */
   sinkOf(which) {
     return (which === 'level' ? 1 : -1) * TILT * this.shownTilt * easeOut(this.h);
-  }
-
-  /** 胸を乗せられたオーブ：重いほうが沈む。没収のとき、谷間へ寄せられて、細くつぶれる */
-  squash(which) {
-    if (!(this.h > 0.001) && !(this.seize > 0)) return ONE;
-    const a = easeOut(this.h);
-    const bounce = this.land > 0 ? wobble(1 - this.land, 3) * 5 : 0;
-    const hit = this.who === 'even' || this.who === which ? this.press() : 0;
-    const inward = which === 'level' ? 1 : -1;
-    return { sx: 1 - 0.13 * hit, sy: 1 + 0.07 * hit, dx: inward * 9 * hit, dy: 3 * a + this.sinkOf(which) + bounce + 5 * hit };
   }
 
   /**
@@ -147,24 +137,26 @@ export class BustScaleFx {
     if (!level || !web) return;
     const G = tubeBustGeo({ tube, level, web });
     const { cx, R } = G;
-    this.at = { level, web, cx, cy: G.top - R * 0.15 };
+    const tipY = tube ? tube.y : G.rest - R * 2.4;
+    this.at = { level, web, cx, cy: G.rest - R * 0.2, tw: G.tw, tip: tipY, out: Math.max(tipY + 8, G.rest - R * 0.7) };
     if (this.k > 0.01) {
       const a = easeOut(this.k) * (this.paused ? 0.55 : 1);
       const peek = !this.on && this.peek > 0;
       const p = this.press();
       const h = peek ? 0 : easeOut(this.h);
       const rise = (1 - easeOut(this.k)) * 60 + (peek ? 26 - Math.sin(clamp01((PEEK - this.peek) / PEEK) * Math.PI) * 8 : 0);
-      const y = G.top - R * 0.5 + 5 * h - rise + (this.land > 0 ? wobble(1 - this.land, 3) * 4 : 0);
+      const y = G.rest - rise - R * 0.22 * p + (this.land > 0 ? wobble(1 - this.land, 3) * 4 : 0);
       const tight = clamp01(this.shownTight / 3);
-      // 管を左右から挟んで、2 つのオーブに乗る（ui/tubeBust.js）。重いほうの側が、オーブごと沈む。没収・締めで、深く挟む
+      // 管の下のほうを包む（ui/tubeBust.js）。重いほうの側の胸が下がる。量っているあいだ、たがいちがいに、ゆっくりこする。没収・締めで、深く挟んで、しごき上げる
+      const J = this.sway.follow(y, R, y, R * 0.08 * h);
       drawTubeBust(g, 'scale', { tube, join }, {
         G, y, alpha: a, color: this.color, skin: BLOUSE,
         glowBlur: this.rage ? 12 + 6 * Math.sin(this.t * 5) : 9,
-        dy: peek ? 0 : [this.sinkOf('level') * 1.2, this.sinkOf('web') * 1.2],
-        pinch: peek ? 0 : 0.25 + 0.35 * tight + 0.6 * p + 0.25 * this.pulse,
-        press: 0.35 * h,
+        dy: peek ? 0 : [this.sinkOf('level') + J[0].dy, this.sinkOf('web') + J[1].dy],
+        pinch: peek ? 0 : 0.35 * h + 0.3 * tight + 0.5 * p + 0.2 * this.pulse,
+        lift: 0.8 * p,
         squeeze: clamp01(p + 0.3 * tight),
-        sx: 1 - 0.04 * p, sy: 1 + 0.03 * p
+        sx: J.map((j) => (1 - 0.04 * p) * j.sx), sy: J.map((j) => (1 + 0.03 * p) * j.sy)
       });
       // 没収の瞬間：谷間の、桃色の輪
       if (p > 0.02) {

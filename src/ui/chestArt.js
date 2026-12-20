@@ -4,6 +4,8 @@
 //   _breast_press.png（同じ位置の、つぶれた形）・_gloss.png（つやだけ。無くてもよい）。
 //   名前：press（化学部長）・pafu（メイド喫茶）・cleavage（魔女）・bosom（狐巫女）・scale（生徒会長）。
 //   2026-12-20（2）：形ちがい _breast_lift（持ち上げた）・_breast_squeeze（寄せた）、手 _hand・_hand_grip も読む（無ければ、使わない）。小物 _charm は、胸が管をはさむ形にしてから、使っていない（読まない）。
+//   2026-12-20（3）：管をはさんだ形 _pair（1024×768：左右の胸を、押しあわせた形のまま 1 枚に。谷間の線は x = 512・丸みのまん中は (297, 430) と (727, 430)・半径 215）と、
+//     形ちがい _pair_lift（こすり上げた）・_pair_press（こすり下ろした）・_pair_alt（左が上・右が下。逆は、裏返す）。胸が管をはさむ 4 人（press・pafu・cleavage・scale）にある。drawChestPair
 //   _breast が読みこめるまで・無いときは null（呼ぶ側は、コードの絵で描く）。
 //   胸の絵は、512 の中に、半径 215 の丸みで入っている（まん中 256, 256）。描くときは、その丸みを R に合わせる。
 import { fxImg, drawFxMorph } from './fxImages.js';
@@ -18,7 +20,10 @@ export function chestArtOff(v = true) {
   off = Boolean(v);
 }
 
-const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip' };
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt' };
+const PAIR = { w: 1024, h: 768, cx: 512, cy: 430 };   // はさんだ形の絵：谷間の線と、丸みのまん中の高さ
+/** はさんだ形の絵で、たがいちがいの形（_pair_alt）が、片方を上げ下げしている量（丸みの半径の何倍か） */
+export const PAIR_ALT = 40 / BALL;
 
 /** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null } | null} */
 export function chestArt(name) {
@@ -28,6 +33,34 @@ export function chestArt(name) {
 }
 
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+/**
+ * 左右の胸を、はさんだ形のまま 1 枚で描く（art.pair があるとき）。(cx, y)：谷間の線と、丸みのまん中の高さ。R：丸みの半径。
+ *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
+ */
+export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, sx = 1, sy = 1, glow = null, glowBlur = 10 } = {}) {
+  const k = R / BALL;
+  let form = null;
+  let p = 0;
+  for (const [im, v] of [[art.pairPress, press], [art.pairLift, lift], [art.pairAlt, Math.abs(alt)]]) {
+    if (im && v > p) { form = im; p = c01(v); }
+  }
+  g.save();
+  g.translate(cx, y);
+  g.scale(sx, sy);
+  if (glow) {
+    g.shadowColor = glow;
+    g.shadowBlur = glowBlur;
+  }
+  drawFxMorph(g, art.pair, form, p, (m) => {
+    const flip = m === art.pairAlt && alt < 0;
+    if (flip) g.scale(-1, 1);
+    g.drawImage(m.im, -PAIR.cx * k, -PAIR.cy * k, PAIR.w * k, PAIR.h * k);
+    if (flip) g.scale(-1, 1);
+    g.shadowBlur = 0;
+  });
+  g.restore();
+}
 
 /**
  * 胸を 1 つ描く。(bx, by)：丸みのまん中。R：丸みの半径。side：-1 左（絵のまま）・1 右（裏返し）。

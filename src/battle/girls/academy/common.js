@@ -52,8 +52,10 @@ export function spillNodes(c, e, n) {
 }
 /**
  * そのオーブ（'level'・'web'）を、ほかのしくみが押さえているか。1 つのオーブを、2 つの演出が同時に持たない
- *   （谷間に沈んだオーブを、口にふくめない。足の指がつまんでいるオーブを、ストッキングで包めない。お尻が乗っているあいだは、どちらも）
- *   2 つとも押さえるもの：お尻（hipDrop）・乳圧（bustPress）・ぱふぱふ（pafu。しているあいだ）・太もも（thighPinch）
+ *   （口にふくんだオーブを、足の指でつまめない。足の指がつまんでいるオーブを、ストッキングで包めない。お尻が乗っているあいだは、どちらも）
+ *   2 つとも押さえるもの：お尻（hipDrop）・太もも（thighPinch）・リフティング（lift）と、濃さの管を胸ではさむもの
+ *     （乳圧 bustPress・ぱふぱふ pafu・天秤 scale。2026-12-20：オーブには乗せないが、胸が、管の根もと＝ 2 つのオーブの手前をふさぐ。管を、2 人の胸が同時にはさむこともない）
+ *   谷間（cleavage）も、管をはさむ。レベルのオーブの側だけ、ふさぐ扱い（前からの決まりを、そのまま）
  */
 const BOTH = ['hipDrop', 'bustPress', 'pafu', 'thighPinch', 'scale', 'lift'];
 const ORB_HOLD = { level: ['cleavage', 'candy', ...BOTH], web: ['toePick', 'stocking', 'bosom', ...BOTH] };

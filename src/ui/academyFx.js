@@ -98,6 +98,11 @@ export class AcademyFx {
     return this.fx.hipSway.tubeSwing();
   }
 
+  /** 胸が、濃さの管をはさんでいる（乳圧・ぱふぱふ・谷間・天秤）。main.js が、そのあいだ、管を小さくする */
+  tubePinched() {
+    return Object.values(this.fx).some((f) => f.pinching?.());
+  }
+
   /** オーブの伸び縮み・ずれ（which：'level'・'web'）：演出ぜんぶを掛け合わせる */
   squash(which) {
     const out = { ...ONE };

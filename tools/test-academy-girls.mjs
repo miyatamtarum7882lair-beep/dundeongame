@@ -205,41 +205,41 @@ for (const id of ['hipSway', 'bangleJingle', 'brushStroke', 'crestPulse', 'inkWa
   assert.equal(t.c.aca('crest'), null, '断っても、何も失わない');
 }
 
-// ---- 谷間の魔女：沈んでいるあいだ、毎ターン、レベルが溶ける（深いほど多い）。見えない所・倒す・ターンで浮かぶ ----
+// ---- 谷間の魔女：濃さの管が谷間に沈んでいるあいだ、毎ターン、こすられて濃くなる（深いほど多い）。レベルは取られない。見えない所・倒す・ターンで出る ----
 {
   const t = setup();
   const e = girl(t, 'cleavageWitch', 2, 0);
   const C = live(t, 'cleavageWitch');
   const ev = listen(t.c, 'cleavage');
   const lv0 = t.c.hs.level;
-  const exp0 = e.exp + e.level * 1e9;
+  t.run.expDensity = 0;
   ACADEMY_KITS.cleavageWitch.skillHit.call(t.c, e, { skillId: 'cwSink' });
   const st = t.c.aca('cleavage');
   assert.ok(st && st.depth === 1 && st.left === C.sinkTurns);
   assert.equal(ev[0].phase, 'on');
+  assert.equal(t.run.expDensity, 0, '沈めただけでは、濃くならない');
   turn(t, 1);
-  const lost1 = lv0 - t.c.hs.level;
-  assert.ok(lost1 >= 1, `谷間で、レベルが溶ける（−${lost1}）`);
-  assert.ok(e.exp + e.level * 1e9 > exp0, '溶けたぶんは、彼女へ');
+  const g1 = t.run.expDensity;
+  assert.ok(g1 > 0, `谷間でこすられて、濃くなる（+${g1}）`);
+  assert.equal(t.c.hs.level, lv0, 'レベルは、取られない（2026-12-20：管をこする技に）');
+  assert.ok(ev.at(-1).phase === 'squeeze' && ev.at(-1).gain > 0);
   turn(t, C.deepEvery);
   assert.ok(st.depth >= 2, 'ターンがたつほど、深く');
-  const lvA = t.c.hs.level;
+  const dA = t.run.expDensity;
   turn(t, 1);
-  assert.ok(lvA - t.c.hs.level >= lost1, '深いほど、多く溶ける');
+  assert.ok(t.run.expDensity - dA > g1, '深いほど、濃くなる');
   turn(t, C.sinkTurns);
-  assert.equal(t.c.aca('cleavage'), null, 'ターンで浮かび上がる');
+  assert.equal(t.c.aca('cleavage'), null, 'ターンで、谷間から出る');
   assert.equal(ev.at(-1).phase, 'off');
-  assert.equal(ev.at(-1).small, C.smallTurns, '浮かんだあと、しばらく小さく見える');
-  turn(t, C.smallTurns);
-  assert.equal(ev.at(-1).phase, 'restore', '見た目は、元に戻る');
+  assert.equal(t.c.hs.level, lv0);
 
   // 見えない所へ行けば、浮かぶ
   t.c.cleavageSink(e, 1);
   t.exp.map.isVisible = () => false;
-  const lvB = t.c.hs.level;
+  const dB = t.run.expDensity;
   turn(t, 1);
-  assert.equal(t.c.aca('cleavage'), null, '見えない所では、浮かぶ');
-  assert.equal(t.c.hs.level, lvB, '見えない所では、溶けない');
+  assert.equal(t.c.aca('cleavage'), null, '見えない所では、谷間から出る');
+  assert.equal(t.run.expDensity, dB, '見えない所では、濃くならない');
   t.exp.map.isVisible = () => true;
   // 誘い：受けると、いちばん深く
   t.c.cleavageSink(e, 1);
@@ -907,7 +907,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(ev.at(-1).why, 'killed');
 }
 
-// ---- のしかかりの化学部長：乗せて、ターンごとに 1 段。段の数だけ雫。最後の段は、ノードも。離れれば、抜け出せる ----
+// ---- のしかかりの化学部長：濃さの管をはさんで、ターンごとに 1 段。段が進むほど、強くこすられて濃くなる。雫はこぼれない。離れれば、抜け出せる ----
 {
   const t = setup();
   const e = girl(t, 'pressChemist', 1, 0);
@@ -915,25 +915,26 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const ev = listen(t.c, 'bustPress');
   const s0 = spillsOf(t);
   const px0 = heroExp(t);
+  t.run.expDensity = 0;
   ACADEMY_KITS.pressChemist.skillHit.call(t.c, e, { skillId: 'pcPress' });
   const st = t.c.aca('bustPress');
-  assert.ok(st && st.by === e.id && st.stage === 0 && st.max === C.stages, '胸が、管と 2 つのオーブの上に乗る');
+  assert.ok(st && st.by === e.id && st.stage === 0 && st.max === C.stages, '胸が、濃さの管をはさむ');
   assert.equal(ev[0].phase, 'on');
-  assert.equal(spillsOf(t), s0, '乗っただけでは、こぼれない');
+  assert.equal(t.run.expDensity, 0, 'はさんだだけでは、濃くならない');
   turn(t, 1);
   assert.equal(st.stage, 1, 'ターンごとに、1 段');
-  const s1 = spillsOf(t);
-  const px1 = heroExp(t);
-  assert.ok(s1 > s0, '雫が、押し出される');
+  const d1 = t.run.expDensity;
+  assert.ok(d1 > 0, 'こすられて、濃くなる');
   turn(t, 1);
-  // 雫の粒は、同じマスに落ちるとまとまる（粒の数は当てにならない）。押し出された経験値の量で確かめる
-  assert.ok(px1 - heroExp(t) > px0 - px1, '段が進むほど、雫が多い');
+  assert.ok(t.run.expDensity - d1 > d1, '段が進むほど、濃くなる');
+  assert.equal(spillsOf(t), s0, '雫は、こぼれない（2026-12-20：管をこする技に）');
+  assert.equal(heroExp(t), px0, '経験値は、減らない');
   // 離れると、持ち上がる
   e.moveTo(t.hero.tx + C.leaveR + 1, t.hero.ty);
   turn(t, 1);
   assert.equal(t.c.aca('bustPress'), null, '離れると、抜け出せる');
   assert.equal(ev.at(-1).why, 'away');
-  // stages 段で、押しきって、持ち上がる（ノードの雫も）
+  // stages 段で、しごききって、持ち上がる
   e.moveTo(t.hero.tx + 1, t.hero.ty);
   t.c.bustPressStart(e);
   const st2 = t.c.aca('bustPress');
@@ -941,7 +942,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(t.c.aca('bustPress'), null, 'かならず終わる');
   assert.equal(st2.stage, st2.max);
   const last = ev.filter((x) => x.phase === 'stage').at(-1);
-  assert.ok(last.final && last.nodes >= 1, '最後の段は、ノードの雫も');
+  assert.ok(last.final && last.gain > C.pressDensity * st2.max, '最後の段は、しごききる（濃さ ×finalMul）');
   assert.equal(ev.at(-1).why, 'done');
   // 押しきったあとは、しばらく乗せない
   const a = [{ skillId: 'pcPress', weight: 1 }];
@@ -959,10 +960,10 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const uev = listen(u.c, 'bustPress');
   ACADEMY_KITS.pressChemist.choice.call(u.c, g, 'pcAsk', 'accept');
   assert.equal(u.c.aca('bustPress').stage, 1, '受けると、すぐ 1 段');
-  const us = spillsOf(u);
+  const ud = u.run.expDensity;
   ACADEMY_KITS.pressChemist.choice.call(u.c, g, 'pcAsk', 'resist');
   assert.equal(uev.at(-1).phase, 'tease');
-  assert.equal(spillsOf(u), us);
+  assert.equal(u.run.expDensity, ud, '断っても、濃くならない');
   // オーブを、ほかの子が押さえているときは、乗せられない（その逆も）
   kill(u, g);
   assert.equal(u.c.aca('bustPress'), null, '倒すと、どく');
@@ -1282,7 +1283,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
 // =====================================================================
 // 4 回目の 5 人（2026-12-19）
 // =====================================================================
-// ---- 胸の天秤の生徒会長【ボス】：seizeEvery ターンごとに、重いほうを没収。締めつけが強くなる。seizeMax 回でおろす。見えなければ量れない。ボスは、体力が半分で本気 ----
+// ---- 胸の天秤の生徒会長【ボス】（2026-12-20：レベルが重ければ、管をしごき上げられて濃くなる。レベルは取られない）：seizeEvery ターンごとに、重いほうを没収。締めつけが強くなる。seizeMax 回でおろす。見えなければ量れない。ボスは、体力が半分で本気 ----
 {
   assert.equal(ACADEMY_BOSS, 'bustPresident');
   assert.equal(ENEMIES_BY_ID.bustPresident.boss, true, '生徒会長は、ボス');
@@ -1302,40 +1303,42 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(ev.at(-1).heavy, 'level', 'レベルのほうが重い');
   assert.ok(ev.at(-1).tilt > 0);
   const x0 = heroExp(t);
-  const g0 = girlExp(e);
+  const d0 = t.run.expDensity;
   const n0 = ownedHeroNodes(t.c.p).length;
   turn(t, C.seizeEvery - 1);
   assert.equal(st.n, 1, `${C.seizeEvery} ターンで、没収`);
   const s1 = ev.filter((x) => x.phase === 'seize').at(-1);
   assert.equal(s1.heavy, 'level');
-  assert.ok(heroExp(t) < x0 && s1.lost > 0, '重いほうのレベルが、搾られる');
-  assert.ok(girlExp(e) > g0, '搾ったぶんは、彼女へ');
+  assert.ok(t.run.expDensity > d0 && s1.gain > 0, 'レベルが重い：管をしごき上げられて、濃くなる');
+  assert.equal(heroExp(t), x0, 'レベルは、取られない');
   assert.equal(ownedHeroNodes(t.c.p).length, n0, 'ウェブは、取られない');
   assert.equal(st.tight, 1, '没収のたびに、締めつけが強くなる');
   // ウェブのほうが重い
   st.lv0 = t.c.hs.level * 2;
   st.web0 = ownedHeroNodes(t.c.p).length;
   const x1 = heroExp(t);
+  const d1 = t.run.expDensity;
   turn(t, C.seizeEvery);
   const s2 = ev.filter((x) => x.phase === 'seize').at(-1);
   assert.equal(s2.heavy, 'web');
   assert.equal(s2.node, true, '重いほうのウェブから、ノードが彼女へ');
   assert.ok(ownedHeroNodes(t.c.p).length < n0);
   assert.equal(heroExp(t), x1, 'レベルは、取られない');
+  assert.equal(t.run.expDensity, d1, 'ウェブが重いときは、濃くならない');
   // 釣り合っている：両方から、少しずつ
   st.lv0 = t.c.hs.level;
   st.web0 = ownedHeroNodes(t.c.p).length;
-  const x2 = heroExp(t);
+  const x2 = t.run.expDensity;
   const n2 = ownedHeroNodes(t.c.p).length;
   turn(t, C.seizeEvery);
   const s3 = ev.filter((x) => x.phase === 'seize').at(-1);
   assert.equal(s3.heavy, 'even');
-  assert.ok(heroExp(t) < x2 && ownedHeroNodes(t.c.p).length < n2, '釣り合っていれば、両方から');
+  assert.ok(t.run.expDensity > x2 && ownedHeroNodes(t.c.p).length < n2, '釣り合っていれば、両方から（少し濃くなって、ノードも）');
   // seizeMax 回で、おろす
   assert.equal(st.n, st.max);   // 上限は、乗せたときの数（ノードを吸って彼女のウェブが育つと、次からの上限が増える）
   assert.equal(t.c.aca('scale'), null, `${st.max} 回で、おろす`);
   assert.equal(ev.at(-1).why, 'done');
-  // 締めつけが強いほど、多く搾る
+  // 締めつけが強いほど、濃くなる
   {
     const a = setup();
     const ea = girl(a, 'bustPresident', 2, 0);
@@ -1343,7 +1346,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
     const r0 = a.c.scaleSeize(ea, { force: 'level', extra: true });
     sa.tight = C.tightMax;
     const r1 = a.c.scaleSeize(ea, { force: 'level', extra: true });
-    assert.ok(r1.lost > r0.lost, '締めつけが強いほど、多い');
+    assert.ok(r1.gain > r0.gain, '締めつけが強いほど、多い');
     assert.equal(sa.n, 0, '誘いの没収は、回数に数えない');
   }
   // 見えない所では、量れない。unseenTurns ターンで、おろす
@@ -1351,13 +1354,13 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const st2 = t.c.aca('scale');
   const vis = t.exp.map.isVisible;
   t.exp.map.isVisible = () => false;
-  const x3 = heroExp(t);
+  const x3 = t.run.expDensity;
   turn(t, 1);
   assert.equal(ev.at(-1).phase, 'pause', '見えないと、量れない');
   turn(t, C.unseenTurns - 2);
   assert.ok(t.c.aca('scale'));
   assert.equal(st2.n, 0);
-  assert.equal(heroExp(t), x3, '見えないあいだは、没収されない');
+  assert.equal(t.run.expDensity, x3, '見えないあいだは、没収されない');
   turn(t, 1);
   assert.equal(t.c.aca('scale'), null, `${C.unseenTurns} ターン見えなければ、おろす`);
   assert.equal(ev.at(-1).why, 'unseen');
@@ -1385,16 +1388,16 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.ok(t.c.scaleStart(e2));
   assert.ok(!t.c.cleavageSink(w, 1), '天秤に乗っているあいだは、谷間に沈められない');
   // 誘い：受けると、両方を 1 回ずつ。断ると、何も失わない。生徒会の決定：すぐ没収
-  const x4 = heroExp(t);
+  const x4 = t.run.expDensity;
   const n4 = ownedHeroNodes(t.c.p).length;
   ACADEMY_KITS.bustPresident.choice.call(t.c, e2, 'bpAsk', 'accept');
-  assert.ok(heroExp(t) < x4 && ownedHeroNodes(t.c.p).length < n4, '受けると、レベルもウェブも');
+  assert.ok(t.run.expDensity > x4 && ownedHeroNodes(t.c.p).length < n4, '受けると、レベルのぶん（濃くなる）もウェブも');
   assert.equal(t.c.aca('scale').n, 0);
-  const x5 = heroExp(t);
+  const x5 = t.run.expDensity;
   const n5 = ownedHeroNodes(t.c.p).length;
   ACADEMY_KITS.bustPresident.choice.call(t.c, e2, 'bpAsk', 'resist');
   assert.equal(ev.at(-1).phase, 'tease');
-  assert.ok(heroExp(t) === x5 && ownedHeroNodes(t.c.p).length === n5, '断っても、何も失わない');
+  assert.ok(t.run.expDensity === x5 && ownedHeroNodes(t.c.p).length === n5, '断っても、何も失わない');
   ACADEMY_KITS.bustPresident.skillHit.call(t.c, e2, { skillId: 'bpBig' });
   assert.equal(t.c.aca('scale').n, 1, '生徒会の決定で、すぐ没収');
   assert.ok(t.c.scaleTighten(e2));

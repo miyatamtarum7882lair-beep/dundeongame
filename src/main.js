@@ -151,6 +151,7 @@ import { SealTagFx } from './ui/sealTagFx.js';   // 東洋の町の子（2026-12
 import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
+import { pinchTubeH } from './ui/tubeBust.js';
 import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
 import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { OnomaLayer } from './ui/onoma.js';
@@ -1103,6 +1104,7 @@ combat.on('aca', (ev) => academyFx.event(ev));
 let academyAt = null;   // そのコマの置き場所（管・2 つのオーブ・札の並び）
 levelHud.afterOrb = (g) => { if (academyAt) academyFx.drawOverLevel(g, academyAt); };   // 谷間の魔女の胸：オーブの前・EXP の札の後ろ
 let kneadBackAt = null;   // もみほぐしの、にぎる手の後ろ側を描く所（オーブの前に描く。2026-12-18）
+let tubePinchK = 0;   // 胸が、濃さの管をはさんでいるぐあい（0〜1。そのあいだ、管を小さくする。2026-12-20）
 let hudShrinkK = 1;   // 小さくされているあいだ、レベルの宝石とウェブの玉も縮む（2026-12-15。チャイナメイド）
 combat.on('statSqueeze', (ev) => {
   // 2026-12-13：何人もに拘束されているときは、正面の子 → 後ろ → 横の順に、その子のチャームポイントで搾る（combat.squeezeLead）
@@ -2988,8 +2990,12 @@ function render() {
   const webR = WEB_R * SWL;
   const vol = inRun ? densityGauge.volume() : 1;
   const tsc = tubeScale(vol);
-  const tubeH = 170 * tsc.h;
-  const tubeW = 30 * tsc.w;
+  // 2026-12-20（10）：胸が管をはさんでいるあいだ（乳圧・ぱふぱふ・谷間・天秤）は、管を小さくする：濃さでふくらんだ分は無しにして、谷間の上に、管の上 1 割だけが出る高さへ（ui/tubeBust.js の pinchTubeH）
+  tubePinchK += ((inRun && academyFx.tubePinched() ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
+  densityGauge.pinchK = tubePinchK;
+  const pinchH = pinchTubeH(2 * (LV.r + 16) + WEB_R + LV.r);
+  const tubeH = 150 * tsc.h + (Math.min(150 * tsc.h, pinchH) - 150 * tsc.h) * tubePinchK;   // 2026-12-20：×1.00（濃さ 0）のときの高さを、少し低く（170 → 150）
+  const tubeW = 26 * (tsc.w + (1 - tsc.w) * tubePinchK);   // 2026-12-20：もとの太さを、少し細く（30 → 26）
   // 次の絶頂で吸われるウェブ：管の中に溶けたノード。2026-12-16：増えたときは、勇者のウェブの窓からノードがとろけて、枝管を通って管へ届いてから（heroWebHud.meltNodes）
   {
     const want = inRun ? (combat.climaxWebCount?.() ?? 0) : 0;
@@ -3085,7 +3091,8 @@ function render() {
         tipScratchFx.draw(gHires, { tube, r: LV.r });   // 手は、もみほぐしの手と同じ大きさ（2026-12-18（2））
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
         sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
-        if (academyAt) academyFx.draw(gHires, academyAt);   // 学園の子（2026-12-18）：お尻・筆と淫紋・キスマーク・足・南京錠
+        if (academyAt) academyFx.draw(gHires, academyAt);
+        densityGauge.drawMulAt(gHires, TX, gaugeY - 12, B.ui.fontFamily, tubePinchK);   // 胸が管をはさんでいるあいだ：倍率は、谷間から出た管の先の上に   // 学園の子（2026-12-18）：お尻・筆と淫紋・キスマーク・足・南京錠
       }
     });
     densityFeed.draw(gHires);

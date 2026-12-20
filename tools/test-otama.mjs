@@ -184,7 +184,10 @@ const casterId = Object.keys(OTAMA_CASTERS)[0];
   const a = tubeScale(1);
   const z = tubeScale(VOL_MAX);
   assert.equal(a.w * a.w * a.h, 1);
-  assert.ok(Math.abs(z.w * z.w * z.h - VOL_MAX) < 0.05, `体積（太さ² × 長さ）が 10 倍（${(z.w * z.w * z.h).toFixed(2)}）`);
+  // 2026-12-20：いちばん大きいとき、長さは 1.3 倍ほど・太さは 1.7 倍ほど（ふくれ具合は、ひかえめ）
+  assert.ok(z.h > 1.15 && z.h < 1.35, `いちばん大きいときの長さ（×${z.h.toFixed(2)}）`);
+  assert.ok(z.w > 1.6 && z.w < 1.85, `いちばん大きいときの太さ（×${z.w.toFixed(2)}）`);
+  { const m = tubeScale(4); assert.ok(m.w > a.w && m.w < z.w && m.h > a.h && m.h < z.h, '濃いほど、太く・長く'); }
   gauge.webMix = 3;
   gauge.frags = [{}, {}, {}];
   gauge.resetLevel();
