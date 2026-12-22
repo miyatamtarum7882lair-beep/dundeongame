@@ -117,7 +117,7 @@ export class BustPressFx {
       const J = this.sway.follow(y, R, y, amp, amp * 1.15);
       const p = this.on ? clamp01(0.35 + 0.65 * wt + 0.4 * Math.max(0, hit)) : 0;
       drawTubeBust(g, 'press', { tube, join }, {
-        G, y, alpha: a, color: this.color, skin: LATEX,
+        G, y, alpha: a, color: this.color, skin: LATEX, pattern: 'press',
         dy: J.map((j) => j.dy),
         pinch: J.map((j) => (this.on ? 0.4 + 0.4 * wt + 0.2 * Math.max(0, j.wave) + 0.3 * Math.max(0, hit) : 0)),
         press: J.map((j) => clamp01(Math.max(0, j.wave) * (0.6 + 0.4 * wt))),   // 2026-12-20（14）：下ろした拍は、こすり下ろした形へ、しっかり替える（前は、半分まで）

@@ -3128,7 +3128,7 @@ function render() {
         const aq = academyFx.squash('level');   // 学園の子（谷間に沈む・キスマーク。2026-12-18）
         levelHud.squash = { sx: sq0.sx * tq.sx * aq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * aq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx + (sq0.dx ?? 0) + aq.dx, dy: prs.level.dy + aq.dy };   // もみほぐし：外から押しこまれて内へ（2026-12-18（2））
       }
-      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join }, swing: inRun ? academyFx.tubeSwing() : 0 });   // swing：腰振りの舞姫（管が、振り子のように揺れる）
+      densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join }, swing: inRun ? academyFx.tubeSwing() : 0, flex: inRun ? academyFx.tubeFlex() : null });   // swing：腰振りの舞姫（管が、振り子のように揺れる）／flex：胸にはさまれて、管の先が弾む（2026-12-22）
       academyAt = inRun ? {
         tube: densityGauge.tube, surfY: densityGauge.surfY, level: lvAt, web: webAt, join, labelLeft, labelYs,
         exp: { x: LV.cx, y: gemY + LV.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）

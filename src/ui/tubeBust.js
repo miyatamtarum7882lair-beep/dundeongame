@@ -17,7 +17,7 @@ const BALL = 215;   // 届いた絵（512×512）の中の、丸みの半径
 const HALF = 256;
 const CLOSE = 0.22; // pinch が、ここまで来ると、左右の胸が、管の手前で合わさる
 const pair = (v, d) => (Array.isArray(v) ? v : [v ?? d, v ?? d]);
-const R_OF = 0.24;        // 胸の丸みの半径（2 つのオーブに、またがる幅の何倍か）
+const R_OF = 0.31;        // 胸の丸みの半径（2 つのオーブに、またがる幅の何倍か）
 /** はさんでいるあいだ、谷間の上に見えている管の割合（2026-12-20（10）：管の上 1 割だけが、谷間から出る） */
 export const PINCH_SHOW = 0.1;
 /**
@@ -108,6 +108,8 @@ function fingerSink(g, bx, by, R, side, grip) {
   g.restore();
 }
 const HAND_IN = 0.07;   // にぎるほど、手が、内へ押しこむ（丸みの半径の何倍か）
+const PRESS_IN = 0.14;  // 外側プレス（press）の押しこみ（HAND_IN より大きい。締めつけの位相で 0.5〜1 倍）
+const ROCK_ALT = 1.6;   // 交互ロッキング（rock）で、たがいちがいの形（_pair_alt）へ渡す左右差の倍率
 
 /**
  * 谷間に残る雫（2026-12-20（12）。参考用です：出したあと、谷間に筋が残って、たれる）。胸で管をはさんでいるあいだに絶頂すると、谷間の上のふちから、
@@ -193,10 +195,12 @@ function tubeTopCutout(g, tube, yL, yR, yC) {
  *     press：底がつぶれた形／lift：持ち上げた形／squeeze：寄せた形
  *   deep：下で止まっているあいだの、沈みぐあい 0〜1（数、または [左, 右]。はさんだ形の絵 _pair_deep へ替わる。ChestSway.follow の deep）
  *   hands：null、または { grip: 数 | [左, 右], alpha }（外・下から添える手）
+ *   pattern：手の位置と連動の型（2026-12-23。参考資料の分類から）'lift'（下から持ち上げ。既定）／'press'（外側プレス）／'rock'（交互ロッキング）／'drape'（上から押さえ）。
+ *     どの型でも、手は胸の dy（遅れ）に追随して一体で動く（手だけ滑らない）。絵が無い型は、通常の手（art.hand）で、配置と動きだけ型に合わせる
  *   base：胸もとの土台を描くか（既定 true）／skin：仮の絵の色 { light, mid, shade, deep }
  */
 export function drawTubeBust(g, name, { tube = null, join = null }, o) {
-  const { G, y, alpha = 1, color = '#ff8fc0', glowBlur = 10, hands = null, base = true, skin = null } = o;
+  const { G, y, alpha = 1, color = '#ff8fc0', glowBlur = 10, hands = null, base = true, skin = null, pattern = 'lift' } = o;
   if (!(alpha > 0.01)) return;
   const dy = pair(o.dy, 0), pinch = pair(o.pinch, 0), press = pair(o.press, 0), lift = pair(o.lift, 0), squeeze = pair(o.squeeze, 0);
   const sx = pair(o.sx, 1), sy = pair(o.sy, 1), glossDy = pair(o.glossDy, 0);
@@ -214,28 +218,56 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const foot = tube ? tube.y + tube.h + 14 : 0;
   const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut;          // 谷間の上のふち（左・右）
   const notch = Math.max(edge(0), edge(1)) + R * 0.26 * shut;               // V 字の底
+  // 手を描く（axOf：その側の、手と胸の基準 x）。型（pattern）で、使う絵・置き場所・押しこみ方が替わる。縦は、どの型でも胸の dy に追随（rock だけ、相手側の逆位相を混ぜる）
+  const drawHands = (axOf) => {
+    const grip = pair(hands.grip, 0);
+    const meanGrip = (clamp01(grip[0]) + clamp01(grip[1])) / 2;
+    g.globalAlpha *= hands.alpha ?? 1;
+    for (const i of [0, 1]) {
+      const gr = clamp01(grip[i]);
+      let pic = null, dx, dyH;
+      if (pattern === 'press') {          // 外側プレス：外側・中段から、締めつけの位相に合わせて、強く内へ
+        if (art.handSide) pic = { hand: art.handSide };
+        dx = -R * 0.35 + R * PRESS_IN * (0.5 + 0.5 * gr);
+        dyH = -R * 0.05;
+      } else if (pattern === 'rock') {    // 交互ロッキング：外側グリップ。縦は相手側と逆位相（下の follow）
+        if (art.handSide) pic = { hand: art.handSide };
+        dx = -R * 0.3 + R * HAND_IN * gr;
+        dyH = R * 0.15;
+      } else if (pattern === 'drape') {   // 上から押さえ：上のふち。押しこみは小さく、grip の平均へ持続的に寄せる
+        if (art.handTop) pic = { hand: art.handTop };
+        dx = -R * 0.1 + R * HAND_IN * meanGrip;
+        dyH = -R * 0.55;
+      } else {                            // lift（現行）：下から持ち上げ。にぎるほど手が上がる
+        dx = R * HAND_IN * gr;
+        dyH = R * 0.35 - R * 0.22 * gr;
+      }
+      const follow = pattern === 'rock' ? dy[i] * 0.4 - dy[1 - i] * 0.6 : dy[i];   // rock：自分の dy ×0.4 ＋ 相手の dy ×(−0.6)
+      if (pic ? pic.hand : art.hand) fingerSink(g, axOf(i), y + dy[i], R, i ? 1 : -1, gr);
+      drawChestHand(g, art, axOf(i), y + follow, R, i ? 1 : -1, { grip: grip[i], dx, dy: dyH, ...(pic ? { pic } : {}) });
+    }
+  };
   g.save();
   g.globalAlpha *= alpha;
   if (tube) {
     if (shut > 0.02) tubeTopCutout(g, tube, edge(0), edge(1), notch);
     else tubeCutout(g, tube, join, Math.min(0, open - tw / 2));
   }
-  if (art && base) drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40));
   const whole = Boolean(art?.pair) && shut > 0.6;   // はさんだ形の絵 1 枚で描く
   const mean = (v) => (v[0] + v[1]) / 2;
+  const pairSx = mean(sx) * (1 - 0.03 * clamp01(mean(squeeze)));
+  const pairSy = mean(sy) * (1 + 0.02 * clamp01(mean(squeeze)));
+  if (art && base) {
+    // はさんだ形では、土台も同じ平均の伸び縮みを、pair と同じ基点（丸みの上のふち）で受ける。つなぎ目が変形のたびに滑らないように
+    drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40),
+      whole ? { sx: pairSx, sy: pairSy, pivot: { x: cx, y: y + mean(dy) - R } } : undefined);
+  }
   if (whole) {
     drawChestPair(g, art, cx, y + mean(dy), R, {
-      lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: (dy[1] - dy[0]) / (2 * PAIR_ALT * R),
-      sx: mean(sx) * (1 - 0.03 * clamp01(mean(squeeze))), sy: mean(sy) * (1 + 0.02 * clamp01(mean(squeeze))), glow: rgba(color, 0.65), glowBlur
+      lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R),
+      sx: pairSx, sy: pairSy, glow: rgba(color, 0.65), glowBlur
     });
-    if (hands) {
-      const grip = pair(hands.grip, 0);
-      g.globalAlpha *= hands.alpha ?? 1;
-      for (const i of [0, 1]) {
-        if (art.hand) fingerSink(g, cx + (i ? 1 : -1) * R, y + dy[i], R, i ? 1 : -1, clamp01(grip[i]));
-        drawChestHand(g, art, cx + (i ? 1 : -1) * R, y + dy[i], R, i ? 1 : -1, { grip: grip[i], dx: R * HAND_IN * clamp01(grip[i]), dy: -R * 0.14 });
-      }
-    }
+    if (hands) drawHands((i) => cx + (i ? 1 : -1) * R);
   } else if (art) {
     for (const i of [0, 1]) {
       g.save();
@@ -243,14 +275,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
       drawChestBreast(g, art, bxOf(i), y + dy[i], R, i ? 1 : -1, { soft: true, press: press[i], lift: lift[i], squeeze: squeeze[i], sx: sx[i], sy: sy[i], glow: rgba(color, 0.65), glowBlur, glossDy: glossDy[i] });
       g.restore();
     }
-    if (hands) {
-      const grip = pair(hands.grip, 0);
-      g.globalAlpha *= hands.alpha ?? 1;
-      for (const i of [0, 1]) {
-        if (art.hand) fingerSink(g, bxOf(i), y + dy[i], R, i ? 1 : -1, clamp01(grip[i]));
-        drawChestHand(g, art, bxOf(i), y + dy[i], R, i ? 1 : -1, { grip: grip[i], dx: R * HAND_IN * clamp01(grip[i]), dy: -R * 0.14 });
-      }
-    }
+    if (hands) drawHands(bxOf);
   } else {
     const C = skin ?? { light: '#ffe9e2', mid: '#ffd0c4', shade: '#f0a59c', deep: '#d9807f' };
     for (const i of [0, 1]) {

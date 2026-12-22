@@ -63,6 +63,8 @@ const MAKE = {
 export const ACADEMY_FX_KEYS = Object.keys(MAKE);
 // 管に付く演出（管が揺れたら、いっしょに揺れる）
 const ON_TUBE = new Set(['crest', 'padlock', 'heartHands', 'lickUp', 'stringPull', 'thighClamp']);
+// 胸で管をはさむ演出（管の弾力の元）
+const PINCH_KEYS = ['bustPress', 'pafu', 'cleavage', 'scale'];
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 
 export class AcademyFx {
@@ -71,6 +73,7 @@ export class AcademyFx {
     this.drips = new CleavageDrips();   // 胸で管をはさんでいるあいだに絶頂した：谷間に、雫が残って、たれる（2026-12-20（12））
     this.wasClimax = false;
     this.dripStamp = -1;
+    this.flex = { x: 0, vx: 0, tip: 0, vtip: 0 };   // 管の弾力（2026-12-22）：先端の横ずれ・縦ずれと、その速さ
   }
 
   /** いま、絶頂の最中か（main.js が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
@@ -84,17 +87,63 @@ export class AcademyFx {
     if (!ev) return;
     if (ev.clear) { this.clear(); return; }
     this.fx[ev.key]?.event(ev);
+    if (PINCH_KEYS.includes(ev.key)) {   // こすられる拍：管の先を、はじく（2026-12-22）
+      this.flex.vtip += 9;
+      if (ev.which === 'web') this.flex.vx += 14;
+      else if (ev.which === 'level') this.flex.vx -= 14;
+    }
   }
 
   clear() {
     for (const f of Object.values(this.fx)) f.clear();
     this.drips.clear();
     this.wasClimax = false;
+    this.flex.x = 0; this.flex.vx = 0; this.flex.tip = 0; this.flex.vtip = 0;
   }
 
   update(dt) {
     for (const f of Object.values(this.fx)) f.update(dt);
     this.drips.update(dt);
+    this.updateFlex(dt);
+  }
+
+  /**
+   * 管の弾力（2026-12-22）：胸が管をはさんでいるあいだ、各演出の ChestSway の遅れ（Jiggle の lag）と波から、
+   *   管の先の目標のずれを合成し、ばね（k 120・c は横 4.2／縦 5.0。減衰比 約 0.2）で追う。拍ごとに行きすぎて、2〜3 回ゆれて静まる。
+   *   演出が終われば目標は 0 に戻り、ゆれながら静まる。横ずれは最大 ±10px・縦ずれは最大 ±6px に抑える
+   */
+  updateFlex(dt) {
+    if (!(dt > 0)) return;
+    const F = this.flex;
+    let gx = 0, gy = 0, any = false;
+    for (const key of PINCH_KEYS) {
+      const f = this.fx[key];
+      if (!f?.pinching?.() || !f.sway) continue;
+      any = true;
+      const env = f.sway.stroke?.a ?? 1;
+      const lagL = f.sway.jig.out[0]?.dy ?? 0;
+      const lagR = f.sway.jig.out[1]?.dy ?? 0;
+      gx += ((f.sway.wave(1) - f.sway.wave(-1)) * 1.1 + (lagR - lagL) * 0.12) * env;
+      gy += ((lagL + lagR) / 2) * env;
+    }
+    const tx = any ? Math.max(-10, Math.min(10, gx)) : 0;
+    const ty = any ? Math.max(-5, Math.min(5, gy * 0.18)) : 0;   // 胸の遅れのうち、管へ伝わるのは一部だけ
+    const n = Math.max(1, Math.ceil(dt / 0.012));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      F.vx += (120 * (tx - F.x) - 4.2 * F.vx) * h;
+      F.x += F.vx * h;
+      F.vtip += (120 * (ty - F.tip) - 5.0 * F.vtip) * h;   // 縦は、横より少しだけ早く静まる
+      F.tip += F.vtip * h;
+    }
+    if (!Number.isFinite(F.x) || !Number.isFinite(F.tip)) { F.x = 0; F.vx = 0; F.tip = 0; F.vtip = 0; return; }
+    F.x = Math.max(-12, Math.min(12, F.x));
+    F.tip = Math.max(-8, Math.min(8, F.tip));
+  }
+
+  /** 管の先の弾み（main.js が densityGauge.draw へ渡す）。{ x：先端の横ずれ px・tip：先端の縦ずれ px（＋で下） } */
+  tubeFlex() {
+    return { x: this.flex.x, tip: this.flex.tip };
   }
 
   active() {

@@ -6,6 +6,7 @@
 //   2026-12-20（2）：形ちがい _breast_lift（持ち上げた）・_breast_squeeze（寄せた）、手 _hand・_hand_grip も読む（無ければ、使わない）。小物 _charm は、胸が管をはさむ形にしてから、使っていない（読まない）。
 //   2026-12-20（3）：管をはさんだ形 _pair（1024×768：左右の胸を、押しあわせた形のまま 1 枚に。谷間の線は x = 512・丸みのまん中は (297, 430) と (727, 430)・半径 215）と、
 //     形ちがい _pair_lift（こすり上げた）・_pair_press（こすり下ろした）・_pair_alt（左が上・右が下。逆は、裏返す）。胸が管をはさむ 4 人（press・pafu・cleavage・scale）にある。drawChestPair
+//   2026-12-23：腕組み _arm（768×256。scale のみ。胸の下で組んで支える。描くのは bustScaleFx）も読む。
 //   _breast が読みこめるまで・無いときは null（呼ぶ側は、コードの絵で描く）。
 //   胸の絵は、512 の中に、半径 215 の丸みで入っている（まん中 256, 256）。描くときは、その丸みを R に合わせる。
 import { fxImg, drawFxMorph } from './fxImages.js';
@@ -20,12 +21,16 @@ export function chestArtOff(v = true) {
   off = Boolean(v);
 }
 
-const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep' };
+/** 手の表示（2026-12-23：ユーザーの指示で一時的にオフ。素材と配置コードは残してあるので、戻すときは true にするだけ） */
+export const HANDS_ON = false;
+
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', handSide: 'hand_side', handTop: 'hand_top', arm: 'arm', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep' };
 const PAIR = { w: 1024, h: 768, cx: 512, cy: 430 };   // はさんだ形の絵：谷間の線と、丸みのまん中の高さ
+const PAIR_PIVOT_Y = 215;   // 伸び縮みの基点（丸みの上のふち）。ここより上を土台との受け渡し帯として、ほぼ動かさない
 /** はさんだ形の絵で、たがいちがいの形（_pair_alt）が、片方を上げ下げしている量（丸みの半径の何倍か） */
 export const PAIR_ALT = 40 / BALL;
 
-/** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null } | null} */
+/** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null, handSide: object | null, handTop: object | null, arm: object | null } | null} */
 export function chestArt(name) {
   const art = {};
   for (const k in PARTS) art[k] = fxImg(`chest_${name}_${PARTS[k]}`);   // ぜんぶ、いっしょに読みはじめる
@@ -51,7 +56,8 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
   if (d > 0.01 && form === art.pairPress && art.pairDeep) { base = art.pairPress; form = art.pairDeep; p = d * c01(press * 2); }
   else if (d > 0.01) { sx *= 1 + 0.03 * d; sy *= 1 - 0.035 * d; }
   g.save();
-  g.translate(cx, y);
+  // 基点は、丸みのまん中ではなく上のふち（画像 y=215／画面では y-R）。変形しても受け渡し帯が滑らず、伸び縮みは下へ逃げる
+  g.translate(cx, y - R);
   g.scale(sx, sy);
   if (glow) {
     g.shadowColor = glow;
@@ -60,7 +66,7 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
   drawFxMorph(g, base, form, p, (m) => {
     const flip = m === art.pairAlt && alt < 0;
     if (flip) g.scale(-1, 1);
-    g.drawImage(m.im, -PAIR.cx * k, -PAIR.cy * k, PAIR.w * k, PAIR.h * k);
+    g.drawImage(m.im, -PAIR.cx * k, -PAIR_PIVOT_Y * k, PAIR.w * k, PAIR.h * k);
     if (flip) g.scale(-1, 1);
     g.shadowBlur = 0;
   });
@@ -169,15 +175,20 @@ function softHand(img) {
 /**
  * 胸を支える手を描く（胸の絵と、同じ位置合わせ。胸の左下に添える）。胸のあとに呼ぶ。
  *   grip：にぎりぐあい 0〜1（_hand_grip へ替わる）。dx・dy：胸に対して、手をずらす量（px。side が 1 のとき、dx は裏返る）
+ *   pic：{ hand, grip }（2026-12-23。手の位置のパターンで使う絵を選ぶ。渡すと art.hand／art.grip の代わりに使う。grip が無ければ、形は替わらない）
  */
-export function drawChestHand(g, art, bx, by, R, side, { grip = 0, dx = 0, dy = 0, scale = 1 } = {}) {
-  if (!art.hand) return false;
+export function drawChestHand(g, art, bx, by, R, side, { grip = 0, dx = 0, dy = 0, scale = 1, rot = 0, pic = null } = {}) {
+  if (!HANDS_ON) return false;
+  const handIm = pic ? pic.hand : art.hand;
+  if (!handIm) return false;
+  const gripIm = pic ? (pic.grip ?? null) : art.grip;
   const S = (R / BALL) * SIZE * scale;
-  const p = art.grip ? c01(grip) : 0;
+  const p = gripIm ? c01(grip) : 0;
   g.save();
   g.translate(bx, by);
   g.scale(side > 0 ? -1 : 1, 1);
-  drawFxMorph(g, art.hand, art.grip, p, (m) => g.drawImage(softHand(m), -S / 2 + dx, -S / 2 + dy, S, S));
+  if (rot) g.rotate(rot);
+  drawFxMorph(g, handIm, gripIm, p, (m) => g.drawImage(softHand(m), -S / 2 + dx, -S / 2 + dy, S, S));
   g.restore();
   return true;
 }
@@ -215,11 +226,24 @@ function softBase(base) {
   return cv;
 }
 
-/** 土台（鎖骨と服）を描く。(cx, bottom)：下のふちのまん中。W：幅（高さは 2/3）。左右・上下のふちは、薄く消える */
-export function drawChestBase(g, art, cx, bottom, W) {
+/**
+ * 土台（鎖骨と服）を描く。(cx, bottom)：下のふちのまん中。W：幅（高さは 2/3）。左右・上下のふちは、薄く消える
+ *   sx・sy・pivot（画面座標 { x, y }）：任意。渡すと、その基点を動かさずに土台も伸び縮みさせる（はさんだ形の絵と連動させるため）
+ */
+export function drawChestBase(g, art, cx, bottom, W, { sx = 1, sy = 1, pivot = null } = {}) {
   if (!art.base) return false;
   const H = (W * art.base.h) / art.base.w;
-  g.drawImage(softBase(art.base), cx - W / 2, bottom - H, W, H);
+  const img = softBase(art.base);
+  if (pivot && (sx !== 1 || sy !== 1)) {
+    g.save();
+    g.translate(pivot.x, pivot.y);
+    g.scale(sx, sy);
+    g.translate(-pivot.x, -pivot.y);
+    g.drawImage(img, cx - W / 2, bottom - H, W, H);
+    g.restore();
+  } else {
+    g.drawImage(img, cx - W / 2, bottom - H, W, H);
+  }
   return true;
 }
 

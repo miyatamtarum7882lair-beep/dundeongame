@@ -333,7 +333,8 @@ export class DensityGauge {
     g.restore();
   }
 
-  draw(g, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22, swing = 0 }) {
+  draw(g0, { x, y, mpRatio, time, font, tubeH: tubeH0 = 132, tubeX = null, source = null, branch = null, tubeW: tubeW0 = 22, swing = 0, flex = null }) {
+    let g = g0;   // 管の弾力で曲げるときだけ、途中で描く先を差し替える（tubeBody の中）
     const D = this.B.expDensity;
     const v = Math.max(0, this.shown ?? 0);
     const layer = Math.floor(v / D.layer);
@@ -345,6 +346,10 @@ export class DensityGauge {
     const ty = y;
     const mul = 1 + v * D.expPer;
     const charging = mpRatio <= D.mpAt;
+    // 管の弾力（2026-12-22。ui/academyFx.js の tubeFlex）：根もと（下）は固定で、先端（上）ほど大きくたわむ。flex が無ければ、まっすぐなまま
+    const flexX = flex && Number.isFinite(flex.x) ? Math.max(-10, Math.min(10, flex.x)) : 0;
+    const flexTip = flex && Number.isFinite(flex.tip) ? Math.max(-6, Math.min(6, flex.tip)) : 0;
+    const flexing = (Math.abs(flexX) > 0.3 || Math.abs(flexTip) > 0.3) && typeof document !== 'undefined';
     g.save();
     // 2026-12-16：管の先端は、少しふくらんだ丸い頭（tubePath）。bulge：片側のふくらみ
     const bulge = tubeBulge(tubeW);
@@ -481,6 +486,10 @@ export class DensityGauge {
         }
       }
     }
+    // 管の本体（細くなる・ふくらむ・揺れる変形ごと）。弾力で曲げるときは、別紙に描いてから帯ごとにずらして貼る（下の tubeBody の呼び出し）
+    let inner = null;
+    let fh = 0;
+    const tubeBody = () => {
     // 噴き出す瞬間：管が、きゅっと細くなる
     if (this.squeeze > 0.01) {
       const q = 1 - 0.14 * Math.sin(Math.PI * this.squeeze);
@@ -510,7 +519,7 @@ export class DensityGauge {
     g.beginPath();
     tubePath(g, tx + 2.5, ty + 2.5, tubeW - 5, tubeH - 5, 8, bulge);
     g.clip();
-    const inner = { x: tx + 2.5, y: ty + 2.5, w: tubeW - 5, h: tubeH - 5 };
+    inner = { x: tx + 2.5, y: ty + 2.5, w: tubeW - 5, h: tubeH - 5 };
     const wide = { x: inner.x - bulge, w: inner.w + bulge * 2 };   // ふくらんだ頭まで塗る（はみ出しは clip で切れる）
     // 2026-12-15：中の液は、白が基調のとろとろ（層が深いほど、桃色のクリームへ）。
     //   円柱らしく、左右のふちは少し翳り、真ん中が明るい。液面は重たく、ゆっくり波打ち、壁ぎわは上へ吸いつく。
@@ -558,7 +567,7 @@ export class DensityGauge {
       cyl(inner.y, inner.h);
     }
     // いまの層：重たい液面（壁ぎわは上へ吸いつく）
-    const fh = inner.h * frac;
+    fh = inner.h * frac;
     const surf = inner.y + inner.h - fh;
     this.surfY = surf;   // 液面の高さ（HUD の演出が使う。2026-12-15：おあずけの札・先っぽカリカリ・指わっか）
     if (fh > 0.5) {
@@ -810,6 +819,34 @@ export class DensityGauge {
       g.translate(tx + tubeW / 2, ty + tubeH);
       g.rotate(-swing);
       g.translate(-(tx + tubeW / 2), -(ty + tubeH));
+    }
+    };
+    if (!flexing) tubeBody();
+    else {
+      // 弾力で曲げる（2026-12-22）：本体を別紙（この実寸のキャンバス）に描いて、縦の帯に分けて貼る。
+      //   帯ごとのずれは、高さ比 u（根もと 0・先端 1）の 2 乗に比例（先端ほど大きくたわむ）。枝管・首は根もとなので、曲げない（上の方で描き済み）
+      const rx = tx - 210, ry = ty - 180, rw = tubeW + 420, rh = tubeH + 200;
+      const cv = this.flexCv ?? (this.flexCv = document.createElement('canvas'));
+      if (cv.width !== Math.ceil(rw) || cv.height !== Math.ceil(rh)) { cv.width = Math.ceil(rw); cv.height = Math.ceil(rh); }
+      const oc = cv.getContext('2d');
+      oc.setTransform(1, 0, 0, 1, 0, 0);
+      oc.clearRect(0, 0, cv.width, cv.height);
+      oc.translate(-rx, -ry);
+      g = oc;
+      tubeBody();
+      g = g0;
+      const N = 24;
+      for (let i = 0; i < N; i++) {
+        const y0 = ry + (rh * i) / N;
+        const y1 = ry + (rh * (i + 1)) / N + 0.75;
+        const u = Math.max(0, Math.min(1, (ty + tubeH - (y0 + y1) / 2) / tubeH));
+        g.save();
+        g.beginPath();
+        g.rect(rx - 24, y0, rw + 48, y1 - y0);
+        g.clip();
+        g.drawImage(cv, rx + flexX * u * u, ry + flexTip * u * u);
+        g.restore();
+      }
     }
     // 胸が管をはさんでいるあいだ（this.pinchK。main.js が入れる）：名前と倍率は、胸に隠れるので薄くして、倍率は、演出のあとに drawMulAt で、谷間の上に描く
     g.globalAlpha *= Math.max(0, 1 - (this.pinchK || 0) * 1.5);

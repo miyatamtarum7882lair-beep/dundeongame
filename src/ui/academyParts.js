@@ -208,11 +208,16 @@ export class Bits {
 /**
  * 胸のゆれ（2026-12-19。参考の動画から）：体の動きに、少し遅れてついてくる。止まったあとも、たぷん、と 1〜2 回ゆれて落ちつく。
  *   左右で、ばねの固さを少し変える（そろいすぎない）。速く動いているあいだは、進む向きに少しのびて、止まるところで平たくつぶれる。
+ *   2026-12-22：重みを足した。重力で常に少し下にぶら下がり、落ちるのは速く・戻るのは遅い（非対称なばね）。下へ沈んだぶんは、強く平たくなる。
  *   使い方：update(dt) で tick(dt)。draw で follow(左の y, 丸みの半径, 右の y) → [左, 右] の { dy, sx, sy }（胸のまん中を中心に、ずらして・のばす）
  *   kick(v)：どん、と乗った・寄せた瞬間（下向きの速さを足す）。同じコマに何度 follow しても、進むのは 1 回だけ
  */
+const SAG = 0.04;      // 重力でぶら下がる量（丸みの半径の割合。静止すると、目標より SAG×R だけ下に沈む）
+const FALL_C = 0.72;   // 落ちる向きの減衰の倍率（弱い：速く落ちる）
+const RISE_C = 1.38;   // 戻る向きの減衰の倍率（強い：ゆっくり持ち直す）
+const LOW_K = 0.88;    // 下へ行きすぎた所での、持ち直す力の倍率（弱い：行きすぎは下で大きい）
 export class Jiggle {
-  constructor({ k = 150, c = 7.5, spread = 0.14 } = {}) {
+  constructor({ k = 80, c = 3.6, spread = 0.22 } = {}) {   // 2026-12-22：もっと柔らかく（減衰比 約 0.2。行きすぎが 2〜3 回見える）
     this.k = k;
     this.c = c;
     this.spread = spread;
@@ -243,17 +248,22 @@ export class Jiggle {
       if (s.f == null || !Number.isFinite(s.f) || Math.abs(y - s.f) > R * 1.6) { s.f = y; s.v = 0; }   // はじめ・急に場所が変わった：その場から
       if (dt > 0) {
         const k = this.k * (1 + (i ? this.spread : -this.spread));
+        const grav = SAG * R * k;   // 2026-12-22：重力（下向きの加速度）。静止すると、目標より少し下にぶら下がる
         const n = Math.max(1, Math.ceil(dt / 0.012));
         const h = dt / n;
         for (let j = 0; j < n; j++) {
-          s.v += (k * (y - s.f) - this.c * s.v) * h;
+          // 2026-12-22：非対称なばね。落ちるほうは減衰を弱く（速く落ちて、下で大きく行きすぎる）、戻るほうは強く（ゆっくり持ち直す）
+          const cc = this.c * (s.v > 0 ? FALL_C : RISE_C);
+          const kk = s.f > y ? k * LOW_K : k;
+          s.v += (kk * (y - s.f) - cc * s.v + grav) * h;
           s.f += s.v * h;
         }
       }
-      const lim = R * 0.22;
+      const lim = R * 0.30;
       const dy = Math.max(-lim, Math.min(lim, s.f - y));
-      const stretch = Math.max(-0.07, Math.min(0.07, s.v / (R * 9)));   // 速さで、縦にのびる
-      const squash = Math.max(-0.05, Math.min(0.08, dy / R * 0.5));                                          // 下へ行きすぎたぶん、平たく
+      const stretch = Math.max(-0.13, Math.min(0.13, s.v / (R * 6.5)));   // 速さで、縦にのびる（2026-12-22：強く）
+      const sq = dy / R;
+      const squash = sq > 0 ? Math.min(0.16, sq * 1.1) : Math.max(-0.08, sq * 0.8);   // 2026-12-22：下へ沈んだぶんは、強く平たく（体積が下に集まる）。上は今までどおり
       this.out[i] = { dy, sx: 1 - Math.abs(stretch) * 0.6 + squash, sy: 1 + Math.abs(stretch) - squash };
     }
     return this.out;
@@ -354,14 +364,28 @@ export class Stroke {
  */
 const LAND_KICK = 6;   // 下ろしきった瞬間のはずみ（リズムの幅 1px あたりの速さ px/秒）
 const LIFT_KICK = 3;   // 上がりきった瞬間
+const SINK_KICK = 46;        // 止めた瞬間の沈み（速さ px/秒。すとんと沈んで、小さく弾んで静まる）
+const SWELL_PERIOD = 2.4;    // 待機中の、重いうねりの周期（秒）
+const SWELL_AMP = 0.02;      // うねりの振幅（丸みの半径の割合）
+const SWELL_LAG = 0.7;       // うねりで、右が左に遅れる量（秒）
 export class ChestSway {
-  constructor({ period = 1.0, lag = 0.14, k = 150, c = 7.5, spread = 0.14, shape = null } = {}) {
+  constructor({ period = 1.0, lag = 0.14, k = 80, c = 3.6, spread = 0.22, shape = null } = {}) {
     this.stroke = new Stroke({ period, lag, shape });
     this.jig = new Jiggle({ k, c, spread });
+    this.swellT = 0;     // うねりの時計（秒）
+    this.swellA = 0;     // うねりの強さ 0〜1（挟んでいるあいだに、じわっと出る）
+    this.wasOn = false;  // 前のコマの on（止めた瞬間の沈みに使う）
   }
 
   tick(dt, on = true, speed = 1) {
     this.jig.tick(dt);
+    // 2026-12-22：止めた瞬間に、すとんと沈む（重み）。待機中のうねりも、ここで進める（挟んでいるあいだだけ、じわっと出る）
+    if (dt > 0) {
+      if (this.wasOn && !on) this.jig.kick(SINK_KICK);
+      this.wasOn = on;
+      this.swellA = Math.max(0, Math.min(1, this.swellA + (on ? dt * 1.4 : -dt * 2.2)));
+      if (on || this.swellA > 0.001) this.swellT += dt;
+    }
     const prev = this.stroke.ph;
     this.stroke.tick(dt, on, speed);
     // 2026-12-20（14）：すとん、と下ろしきった瞬間に、たぷん（下へ、はずむ）。上がりきった瞬間に、小さく、ふるん（測った動きは、止まっているあいだも、少し揺れている）
@@ -387,8 +411,11 @@ export class ChestSway {
     this.amp = [Math.abs(ampL), Math.abs(ampR)];   // はずみの大きさ（tick が使う）
     const dp = [ampL ? this.stroke.deep(-1) : 0, ampR ? this.stroke.deep(1) : 0];
     const J = this.jig.follow(yL + s[0], R, yR + s[1]);
+    // 2026-12-22：待機中の、重いうねり（低周波・左右で位相ずれ）。dy と lag の両方に同量を足す（dy ＝ リズム ＋ 遅れ、の関係を保つ）
+    const uw = (Math.PI * 2) / SWELL_PERIOD;
+    const sw = (i) => (this.swellA > 0.001 ? this.swellA * R * SWELL_AMP * Math.sin(this.swellT * uw - i * SWELL_LAG * uw) : 0);
     // 2026-12-20（13）：押しつけた拍で、横に広がって、少し平たく・持ち上げた拍で、細く、縦に（測った幅の変わり方：±1.5〜4%）。リズムの幅が 0 なら、変えない
-    return [0, 1].map((i) => { const q = s[i] ? w[i] : 0; return { dy: J[i].dy + s[i], lag: J[i].dy, sx: J[i].sx * (1 + 0.025 * q), sy: J[i].sy * (1 - 0.02 * q), wave: w[i], deep: dp[i] }; });
+    return [0, 1].map((i) => { const q = s[i] ? w[i] : 0; const u = sw(i); return { dy: J[i].dy + s[i] + u, lag: J[i].dy + u, sx: J[i].sx * (1 + 0.05 * q), sy: J[i].sy * (1 - 0.04 * q), wave: w[i], deep: dp[i] }; });   // 2026-12-22：幅・高さの変わり方を倍に（縦に伸びたら横に細く、潰れたら横に広がる）
   }
 }
 

@@ -8,6 +8,7 @@
 //   胸は、届いた絵（ui/chestArt.js の scale）。読みこめるまで・無いときは、色だけ合わせた仮の絵
 import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeInOut, easeOut, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
+import { chestArt, HANDS_ON } from './chestArt.js';
 
 const BLOUSE = { light: '#ffffff', mid: '#f4f0f9', shade: '#d3cae2', deep: '#aaa0c4' };
 const TILT = 9;       // 重いほうの胸が、下がる量
@@ -149,15 +150,31 @@ export class BustScaleFx {
       const tight = clamp01(this.shownTight / 3);
       // 管の下のほうを包む（ui/tubeBust.js）。重いほうの側の胸が下がる。量っているあいだ、たがいちがいに、ゆっくりこする。没収・締めで、深く挟んで、しごき上げる
       const J = this.sway.follow(y, R, y, R * 0.08 * h);
+      const dys = peek ? [0, 0] : [this.sinkOf('level') + J[0].dy, this.sinkOf('web') + J[1].dy];
       drawTubeBust(g, 'scale', { tube, join }, {
-        G, y, alpha: a, color: this.color, skin: BLOUSE,
+        G, y, alpha: a, color: this.color, skin: BLOUSE, pattern: 'rock',
         glowBlur: this.rage ? 12 + 6 * Math.sin(this.t * 5) : 9,
-        dy: peek ? 0 : [this.sinkOf('level') + J[0].dy, this.sinkOf('web') + J[1].dy],
+        dy: dys,
         pinch: peek ? 0 : 0.35 * h + 0.3 * tight + 0.5 * p + 0.2 * this.pulse,
         lift: 0.8 * p,
         squeeze: clamp01(p + 0.3 * tight),
         sx: J.map((j) => (1 - 0.04 * p) * j.sx), sy: J.map((j) => (1 + 0.03 * p) * j.sy)
       });
+      // 腕組み（届いた絵 _arm。2026-12-23）：胸の下で組んで、下から支える。胸のあと・管より手前には出ない（この描画の枠の中だけ）。
+      //   左右差（重いほうの下がり＋たがいちがいのこすり）で、わずかに傾け、平均の上下に追随させる（天秤が傾くように）
+      const arm = HANDS_ON ? chestArt('scale')?.arm : null;
+      if (arm) {
+        const W = R * 3.8;                          // 胸の幅（2R）の、約 1.9 倍
+        const H = (W * arm.h) / arm.w;
+        const ay = y + (dys[0] + dys[1]) / 2 + R * 0.72;
+        const rot = Math.max(-0.03, Math.min(0.03, ((dys[1] - dys[0]) / R) * 0.1));
+        g.save();
+        g.globalAlpha *= a;
+        g.translate(cx, ay);
+        if (rot) g.rotate(rot);
+        g.drawImage(arm.im, -W / 2, -H / 2, W, H);
+        g.restore();
+      }
       // 没収の瞬間：谷間の、桃色の輪
       if (p > 0.02) {
         g.save();

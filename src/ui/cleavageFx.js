@@ -29,7 +29,7 @@ export class CleavageFx {
     this.pop = 0;          // 谷間から出た瞬間（1 → 0）
     this.tease = 0;
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.0, lag: 0.05, k: 130, c: 7, shape: 'press' });   // 2026-12-20（13）：左右は、ほぼ同時・下で長く押しつける形。   // はさんだまま、こすり合わせるリズムと、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.0, lag: 0.05, k: 85, c: 3.8, shape: 'press' });   // 2026-12-22：柔らかく（減衰比 約 0.21）   // 2026-12-20（13）：左右は、ほぼ同時・下で長く押しつける形。   // はさんだまま、こすり合わせるリズムと、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -107,7 +107,7 @@ export class CleavageFx {
         const p = clamp01(Math.max(sq, (d / 3) * 0.6) * this.k);
         const wig = 2 * this.tease * Math.sin(this.t * 18);
         drawTubeBust(g, 'cleavage', { tube, join }, {
-          G, y, alpha: this.k, color: this.color,
+          G, y, alpha: this.k, color: this.color, pattern: 'drape',
           dy: J.map((j, n) => j.dy + (n ? wig : -wig)),
           pinch: this.on ? J.map((j) => 0.35 + 0.25 * d / 3 + 0.2 * Math.max(0, j.wave) + 0.5 * sq) : 0,
           squeeze: p,

@@ -36,7 +36,7 @@ export class PafuFx {
     this.harvest = 0;      // 収穫（1 → 0）
     this.peek = 0;         // ふくれて、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 170, c: 8, shape: 'lift' });   // 2026-12-20（13）：こすり上げて、上で長く止まる形。   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 95, c: 4.2, shape: 'lift' });   // 2026-12-22：柔らかく（減衰比 約 0.22）   // 2026-12-20（13）：こすり上げて、上で長く止まる形。   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
     this.at = null;
   }
 
@@ -161,7 +161,7 @@ export class PafuFx {
       const J = this.sway.follow(y, R, y, R * 0.2);   // リズムで上下して、こすり上げるたびに、遅れて、たぷん（左右は別々に）
       const form = J.map((j, i) => clamp01(Math.max(0, P[i]) + 0.85 * Math.max(0, -j.wave)));
       drawTubeBust(g, 'pafu', { tube, join }, {
-        G, y, alpha: a, color: this.color,
+        G, y, alpha: a, color: this.color, pattern: 'lift',
         dy: J.map((j, i) => -R * 0.2 * Math.max(0, P[i]) + 3 * Math.min(0, P[i]) + jig * (i ? 1 : -1) + j.dy),
         pinch: this.act ? J.map((j, i) => 0.4 + 0.3 * Math.max(0, -j.wave) + 0.3 * Math.max(0, P[i])) : 0,
         press: J.map((j) => 0.8 * Math.max(0, j.wave)),
