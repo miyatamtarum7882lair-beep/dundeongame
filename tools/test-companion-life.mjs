@@ -29,6 +29,24 @@ function setup(join = ['monk'], { floor = 1 } = {}) {
 const unitOf = (t, id) => t.exp.units.find((u) => u.adv?.companion === id);
 /** 献上の儀式（くじ 0 だと必ず始まる）を外す */
 const noRite = (t, e) => { if (e?.fallenRite) { t.c.fallenRiteEnd(e); e.fallenRite = null; } e.lured = true; return e; };
+/** 2026-12-22：u から、ほかの子のいない道で n 歩はなれた、空いたマス（主人公のそばに置くと、細い通路を仲間がふさいで、歩けないことがあった） */
+function openAway(t, u, n, self) {
+  const ex = t.exp;
+  const free = (x, y) => ex.walk(x, y) && (!ex.unitAt(x, y) || ex.unitAt(x, y) === self);
+  const seen = new Set([`${u.tx},${u.ty}`]);
+  let ring = [[u.tx, u.ty]];
+  for (let d = 1; d <= n && ring.length; d++) {
+    const next = [];
+    for (const [x, y] of ring) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (seen.has(k) || !free(x + dx, y + dy)) continue;
+      seen.add(k);
+      next.push([x + dx, y + dy]);
+    }
+    ring = next;
+  }
+  return ring.length ? { x: ring[0][0], y: ring[0][1] } : null;
+}
 /** 主人公のとなりの、空いた歩けるマスへ */
 function besideHero(t, a) {
   const h = t.hero;
@@ -215,7 +233,7 @@ function besideHero(t, a) {
   assert.equal(t.c.fallenTributeReady(e), false, '吸っている最中は、行かない');
   t.c.bound = null;
   assert.ok(t.c.fallenTributeReady(e), '拘束が終わったら、献上しに行く');
-  { const sp = t.exp.freeNear(t.hero.tx, t.hero.ty); e.moveTo(sp.x, sp.y); }   // 主から離れたところで（儀式の準備で、となりに置かれていることがある）
+  { const sp = openAway(t, m, 3, e) ?? t.exp.freeNear(t.hero.tx, t.hero.ty); e.moveTo(sp.x, sp.y); }   // 主から離れたところで（儀式の準備で、となりに置かれていることがある）
   const boost0 = m.girlBoost ?? 1;
   const p0 = [e.tx, e.ty];
   assert.ok(t.c.companionFallenAct(e), 'この番は、献上しに行く');

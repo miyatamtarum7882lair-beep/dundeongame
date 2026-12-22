@@ -60,5 +60,59 @@ export const HERO_ATTACK_SYNTH = {
   pressBounce(rig) {
     noise(rig, { filter: 'lowpass', f0: j(460), f1: 130, q: 1.5, dur: 0.32, gain: 0.22, attack: 0.08 });
     boing(rig, { start: 0.1, f0: 260, f1: 150, dur: 0.28, gain: 0.08 });
+  },
+  // ---- 2026-12-21：手応え・封印・攻撃の向きのます目・画面の切り替わり ----
+  // 当たった芯（どの武器でも）：短く重い「どっ」
+  hitBody(rig) {
+    tone(rig, { type: 'sine', f0: j(150), f1: 58, dur: 0.11, gain: 0.26, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 220, q: 0.9, dur: 0.07, gain: 0.16, attack: 0.002 });
+  },
+  // 倒した一撃：重い芯・はじける高い粒・上っていくきらめき
+  killBlow(rig) {
+    tone(rig, { type: 'triangle', f0: 170, f1: 40, dur: 0.36, gain: 0.42, attack: 0.002 });
+    noise(rig, { filter: 'lowpass', f0: 1800, f1: 160, q: 0.8, dur: 0.22, gain: 0.28, attack: 0.002 });
+    noise(rig, { filter: 'highpass', f0: 5200, f1: 2600, q: 0.6, start: 0.02, dur: 0.14, gain: 0.1, attack: 0.001 });
+    for (const [i, f] of [1319, 1760, 2349].entries()) chime(rig, { f, start: 0.08 + 0.07 * i, dur: 0.5, gain: 0.05, bright: 1.3 });
+  },
+  // つぎつぎに当たる（2 人目から）：少しずつ高くなる、短い「たん」（params.n：何人目）
+  hitChain(rig) {
+    const n = Math.min(6, rig.params?.n ?? 1);
+    tone(rig, { type: 'triangle', f0: 300 * 2 ** (n / 12 * 2), f1: 180, dur: 0.08, gain: 0.14, attack: 0.002 });
+    chime(rig, { f: 1568 * 2 ** (n / 12 * 2), dur: 0.22, gain: 0.035, bright: 1.4 });
+  },
+  // 封印の錠が、スキルの枠に落ちる：がしゃん
+  sealSlam(rig) {
+    noise(rig, { filter: 'lowpass', f0: 2200, f1: 240, q: 1, dur: 0.16, gain: 0.3, attack: 0.001 });
+    tone(rig, { type: 'square', f0: 110, f1: 52, dur: 0.22, gain: 0.12, attack: 0.002 });
+    for (let i = 0; i < 4; i++) noise(rig, { filter: 'bandpass', f0: 3400 - 300 * i, f1: 2000, q: 7, start: 0.03 + 0.035 * i, dur: 0.03, gain: 0.08, attack: 0.001 });
+    tone(rig, { type: 'triangle', f0: 233, f1: 228, start: 0.1, dur: 0.6, gain: 0.04, attack: 0.01 });
+  },
+  // 封印されているスキルを押した：鎖が引っぱられて、びくともしない「がちっ、がちっ」
+  sealDeny(rig) {
+    for (let i = 0; i < 2; i++) {
+      noise(rig, { filter: 'bandpass', f0: 2600, f1: 1800, q: 6, start: 0.09 * i, dur: 0.035, gain: 0.14, attack: 0.001 });
+      tone(rig, { type: 'square', f0: 150, f1: 120, start: 0.09 * i, dur: 0.05, gain: 0.07, attack: 0.002 });
+    }
+  },
+  // 封印が解けた：錠がはずれる「かちゃ」・鎖がほどけて落ちる・明るい上りの鈴
+  sealBreak(rig) {
+    noise(rig, { filter: 'highpass', f0: 3800, f1: 2600, q: 1, dur: 0.03, gain: 0.14, attack: 0.001 });
+    for (let i = 0; i < 6; i++) noise(rig, { filter: 'bandpass', f0: 2400 + 300 * (i % 3), f1: 1500, q: 6, start: 0.05 + 0.04 * i, dur: 0.03, gain: 0.06 - 0.006 * i, attack: 0.001 });
+    for (const [i, f] of [784, 988, 1175, 1568].entries()) chime(rig, { f, start: 0.12 + 0.08 * i, dur: 0.6, gain: 0.05, bright: 1.4 });
+  },
+  // ます目の上で、向きが変わった：小さな「こっ」
+  padTick(rig) {
+    tone(rig, { type: 'sine', f0: j(880), f1: 660, dur: 0.035, gain: 0.07, attack: 0.001 });
+  },
+  // まん中へ戻して、やめた：下がる 2 音
+  padCancel(rig) {
+    tone(rig, { type: 'triangle', f0: 520, f1: 500, dur: 0.06, gain: 0.07, attack: 0.002 });
+    tone(rig, { type: 'triangle', f0: 392, f1: 370, start: 0.06, dur: 0.1, gain: 0.07, attack: 0.002 });
+  },
+  // 画面の切り替わり：幕がひらく、やわらかい風と、上っていく鈴
+  irisOpen(rig) {
+    whoosh(rig, { dur: 0.55, f0: 500, f1: 2400, gain: 0.07, q: 0.9 });
+    tone(rig, { type: 'sine', f0: 196, f1: 392, dur: 0.5, gain: 0.04, attack: 0.15 });
+    for (const [i, f] of [1047, 1319, 1568].entries()) chime(rig, { f, start: 0.22 + 0.09 * i, dur: 0.7, gain: 0.035, bright: 1.3 });
   }
 };

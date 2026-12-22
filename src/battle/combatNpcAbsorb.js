@@ -291,7 +291,8 @@ export const npcAbsorbMethods = {
       const fy = this.feetY(a);
       const hy = this.head(a).y;
       const color = e ? this.theme(e).main : '#ff6fb8';
-      this.fx({ type: 'swallow', x: ab.x, y: fy, h: Math.max(60, fy - hy + 22), color });
+      this.fx({ type: 'swallow', x: this.feetAt(a).x, y: fy,   // 2026-12-21：横の位置も、足もとの点で（腰の高さの点 ab.x は、遠近で、画面の端ほど外へずれる。触手が、冒険者の横に下りていた）
+        h: Math.max(60, fy - hy + 22), color });
       this.emit('se', { id: 'tentacleOut', delay: 0.15, gain: 0.8 });
       this.emit('se', { id: 'tentacleGupo', delay: SWALLOW_COVER, gain: 0.9 });
       this.emit('se', { id: 'npcGulp', delay: SWALLOW_GULP, tx, ty, gain: 1.0, params: { attr: e?.npcAttr, k: 1 } });

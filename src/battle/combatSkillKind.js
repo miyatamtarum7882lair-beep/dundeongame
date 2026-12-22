@@ -87,6 +87,14 @@ export const skillKindMethods = {
     this.fx({ type: 'shake', delay: 0.6, power: 0.5 });
     this.emit('se', { id: 'sealLock', gain: 1 });
     this.emit('anim', { unit: hero, tag: 'hit', delay: 0.6 });
+    // 2026-12-21：もっと分かりやすく。鎖が四方から主人公へ走る・紫の輪が 3 つ・スキルの枠に錠が落ちる（HUD。main.js の 'heroSealHud'）
+    for (const [i, [ax, ay]] of [[-1, -1], [1, -1], [-1, 1], [1, 1]].entries()) {
+      this.fx({ type: 'flow', delay: 0.08 * i, from: { x: hb.x + ax * 190, y: hb.y - 24 + ay * 120 }, to: { x: hb.x, y: hb.y - 24 }, shapes: ['chain', 'chain', 'dot'], colors: [color, '#e8dcff'], count: 10, size: [6, 10], life: 0.45, spread: 4, glow: true });
+    }
+    for (let i = 0; i < 3; i++) this.fx({ type: 'ring', delay: 0.62 + 0.12 * i, x: hb.x, y: hb.y - 20, r: 46 + 26 * i, color: i === 1 ? '#ffffff' : color, width: 5 - i, alpha: 0.9 - 0.2 * i, life: 0.5 });
+    this.fx({ type: 'wash', delay: 0.6, color: '#5a2d9c', alpha: 0.34, mode: 'edge', life: 1.6, inSec: 0.05 });
+    this.emit('se', { id: 'sealSlam', delay: 0.6, gain: 1 });
+    this.emit('heroSealHud', { phase: 'on', turns, delay: 0.6 });
   },
 
   /** 結界が張られた（placeBarrier から）：壁のマスから光の柱・主人公のまわりの輪 */

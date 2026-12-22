@@ -34,7 +34,7 @@ export function worldSlots() {
 }
 const bondable = (p) => p.id && (p.kind ?? 'girl') === 'girl';
 
-export const WORLD_SPACING = 1150;   // 隣り合うウェブの真ん中どうしの間（ウェブの半径はおよそ 455。間の結びのノードが、両方のウェブから離れる）
+export const WORLD_SPACING = 1450;   // 隣り合うウェブの真ん中どうしの間（ウェブの半径はおよそ 455。間の結びのノードが、両方のウェブから離れる）
 const ASPECT = 1.45;                 // 横長に敷く（画面に合わせる）
 const JITTER = 55;                   // 規則正しく並びすぎないよう、少しずらす
 

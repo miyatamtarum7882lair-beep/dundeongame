@@ -174,7 +174,7 @@ export const GIRL_WEB_EXTRAS = {
     N('耳の奥まで', '耳とろけ 1 あたりの吸う量 +0.2%', cfgAdd('kit.earDrain', 0.002, { max: 0.012 })),
     N('早いざこ呼び', '「ざこ」と呼びはじめるのが 10 早い', cfgAdd('kit.zakoAt', -10, { min: 40 })),
     N('届く舌', '耳なめの魔法の届く距離 +1', cfgAdd('kit.lick.range', 1, { max: 9 })),
-    N('両耳なめ', '両耳なめが 10 早い', cfgAdd('kit.lick.bothAt', -10, { min: 20 })),
+    N('両耳なめ', 'もう片方の耳へ、ほかの耳舐めの子を呼ぶのが 10 早い', cfgAdd('kit.lick.bothAt', -10, { min: 20 })),
     N('拘束の耳なめ', '拘束のあいだの耳とろけ +2', cfgAdd('kit.bindEar', 2, { max: 12 }))
   ],
   wetMaid: [

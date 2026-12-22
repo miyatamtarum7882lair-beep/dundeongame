@@ -50,13 +50,26 @@ function isChoke(map, x, y) {
  * その階に隠すトラップ（良い効果 goodRate、残りは悪い効果とイベント）。
  * 踏まれやすいように置く：onPath の割合は、来た階段から下りの階段までの道の上。残りは、通路・出入り口を onChoke の重みで選びやすく
  */
+/** トラップを置けるマス（拾える物・キャラ・来た階段のそば・下りの階段のとなりを避ける） */
+function trapOk(exp, gen, T, extra = []) {
+  const map = exp.map;
+  const taken = new Set([...(exp.pickups ?? []), ...extra].map((p) => `${p.x},${p.y}`));
+  return (x, y) => map.tileAt(x, y) === TILE.FLOOR && !exp.unitAt(x, y) && !taken.has(`${x},${y}`)
+    && Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) >= T.minStartDist
+    && !(gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2);
+}
+const trapId = (T) => Math.random() < T.goodRate ? pickOf(GOOD_TRAP_IDS) : pickOf(BAD_TRAP_IDS);
+/** 重みつきで 1 つ（通路・出入り口が onChoke 倍） */
+function pickWeighted(pool) {
+  let r = Math.random() * pool.reduce((t, c) => t + c.w, 0);
+  for (const c of pool) { r -= c.w; if (r <= 0) return c; }
+  return pool[0];
+}
+
 export function makeFloorTraps(exp, gen, floor, B) {
   const T = B.floorTraps;
   const map = exp.map;
-  const taken = new Set((exp.pickups ?? []).map((p) => `${p.x},${p.y}`));
-  const ok = (x, y) => map.tileAt(x, y) === TILE.FLOOR && !exp.unitAt(x, y) && !taken.has(`${x},${y}`)
-    && Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) >= T.minStartDist
-    && !(gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2);
+  const ok = trapOk(exp, gen, T);
   const cells = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (ok(x, y)) cells.push({ x, y, w: isChoke(map, x, y) ? T.onChoke : 1 });
   const n = Math.min(cells.length, T.perFloor.min + Math.floor(Math.random() * (T.perFloor.max - T.perFloor.min + 1)) + Math.floor((floor - 1) * T.perFloorAdd));
@@ -64,8 +77,7 @@ export function makeFloorTraps(exp, gen, floor, B) {
   const used = new Set();
   const put = (c) => {
     used.add(`${c.x},${c.y}`);
-    const id = Math.random() < T.goodRate ? pickOf(GOOD_TRAP_IDS) : pickOf(BAD_TRAP_IDS);
-    out.push({ x: c.x, y: c.y, id, revealed: false });
+    out.push({ x: c.x, y: c.y, id: trapId(T), revealed: false });
   };
   // 道の上（間を空けて）
   const path = shortestPath(map, gen.start, gen.stairs).filter((c) => ok(c.x, c.y));
@@ -78,10 +90,25 @@ export function makeFloorTraps(exp, gen, floor, B) {
   while (out.length < n) {
     const pool = cells.filter((c) => !used.has(`${c.x},${c.y}`));
     if (!pool.length) break;
-    let r = Math.random() * pool.reduce((t, c) => t + c.w, 0);
-    let pick = pool[0];
-    for (const c of pool) { r -= c.w; if (r <= 0) { pick = c; break; } }
-    put(pick);
+    put(pickWeighted(pool));
+  }
+  return out;
+}
+
+/**
+ * 置き物の下から取りのぞいた分を、ほかのマスに置き直す（2026-12-22：トラップが先に置かれるので、部位の祭壇・泉の下になった分だけ、階の数が perFloor.min より少なくなっていた）
+ */
+export function moreFloorTraps(exp, gen, k, B) {
+  const T = B.floorTraps;
+  const map = exp.map;
+  const ok = trapOk(exp, gen, T, exp.floorTraps ?? []);
+  const pool = [];
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (ok(x, y) && !exp.fixtureAt(x, y)) pool.push({ x, y, w: isChoke(map, x, y) ? T.onChoke : 1 });
+  const out = [];
+  while (out.length < k && pool.length) {
+    const c = pickWeighted(pool);
+    pool.splice(pool.indexOf(c), 1);
+    out.push({ x: c.x, y: c.y, id: trapId(T), revealed: false });
   }
   return out;
 }

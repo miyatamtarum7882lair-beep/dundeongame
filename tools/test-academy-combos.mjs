@@ -18,7 +18,6 @@ import { stageRoster } from '../src/data/stages.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
 import { COMBO_STYLES } from '../src/battle/comboStyles.js';
 import { orbHeld } from '../src/battle/girls/academy/common.js';
-import { DuoPinchFx } from '../src/ui/duoPinchFx.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -162,20 +161,11 @@ for (const id of ACADEMY_PINCH_COMBOS) {
 {
   const t = setup();
   pinchOf(t, 'bustHipPress');
-  assert.equal(orbHeld(t.c, 'level'), true, 'はさんでいるあいだ、学園の子は、オーブ・管を押さえられない');
-  assert.equal(orbHeld(t.c, 'web'), true);
-  assert.equal(orbHeld(t.c, 'level', 'duoPinch'), false);
+  assert.equal(orbHeld(t.c, 'level'), false, '管の演出は消した：学園の子のしくみを、ふさがない（2026-12-21）');
   const again = pinchOf(t, 'cafeWelcome');
   assert.equal(again.ok, false, 'はさんでいるあいだ、ほかの組は、はさめない');
   assert.equal(t.exp.duoPinch.id, 'bustHipPress');
 }
-{
-  const t = setup();
-  t.c.acaStates = { ...(t.c.acaStates ?? {}), bustPress: { active: true } };
-  assert.equal(pinchOf(t, 'cafeWelcome').ok, false, '学園の子が管をはさんでいるあいだは、はさめない');
-  assert.equal(t.exp.duoPinch ?? null, null);
-}
-
 // ---- 技を通しで：組み合わせ技のあと、はさまれている ----
 {
   const t = setup();
@@ -184,55 +174,6 @@ for (const id of ACADEMY_PINCH_COMBOS) {
   t.c.comboAttack(us[0], us[1], {});
   assert.equal(t.exp.duoPinch?.id, 'thighGate', '技の決めで、はさむ');
   assert.equal(t.exp.duoPinch.mode, 'sync');
-}
-
-// ---- 演出（ui/duoPinchFx.js） ----
-{
-  const fakeG = () => new Proxy({}, {
-    get: (o, k) => (k === 'measureText' ? () => ({ width: 10 }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : (k in o ? o[k] : () => {})),
-    set: (o, k, v) => { o[k] = v; return true; }
-  });
-  const A = { tube: { x: 109, y: 380, w: 26, h: 82 }, labelLeft: 147, labelY: 300 };
-  const slot = (id, part) => ({ id, part, color: '#ff6fb5' });
-  const LAYOUTS = [
-    [slot('pressChemist', 'bust'), slot('hipDropNurse', 'hip'), null],
-    [slot('thighSensei', 'foot'), slot('thighClampAdventurer', 'foot'), null],
-    [slot('fanserviceIdol', 'hand'), slot('nigiIdol', 'hand'), null],
-    [slot('stockingHonor', 'foot'), slot('stockingHonor', 'foot'), slot('prefect', 'mouth')],
-    [slot('bustPresident', 'bust'), slot('heartbeatLibrarian', 'bust'), slot('stockingHonor', 'foot')],
-    [slot('thighSensei', 'foot'), slot('hipDropNurse', 'hip'), slot('hipSwayDancer', 'hip')]
-  ];
-  for (const [left, right, tip] of LAYOUTS) for (const mode of ['alt', 'sync']) {
-    const fx = new DuoPinchFx({});
-    const g = fakeG();
-    assert.equal(fx.active(), false);
-    assert.equal(fx.pinching(), false);
-    fx.draw(g, A);
-    fx.event({ phase: 'on', name: 'ためし', left, right, tip, turns: 3, mode });
-    assert.equal(fx.pinching(), true, 'はさんでいるあいだ、管を小さくする');
-    assert.equal(fx.labelOn(), true);
-    for (let n = 1; n <= 3; n++) {
-      for (let i = 0; i < 30; i++) { fx.update(1 / 30); fx.draw(g, A); for (const s of [-1, 0, 1]) assert.ok(fx.press(s) >= 0 && fx.press(s) <= 1, '押しこみは 0〜1'); }
-      fx.event({ phase: 'rub', n, left: 3 - n, gain: 6, last: n === 3 });
-      assert.ok(fx.bits.length > 0, 'こするたびに、ハートが、管をのぼる');
-      assert.ok(fx.bits.list.every((b) => b.vy < 0), 'ハートは、上へ');
-    }
-    fx.event({ phase: 'off', why: 'done' });
-    assert.equal(fx.pinching(), false, 'ほどけたら、管は戻る');
-    for (let i = 0; i < 120; i++) { fx.update(1 / 30); fx.draw(g, A); }
-    assert.equal(fx.active(), false, 'しばらくして、消える');
-  }
-  // かわりばんこ：左が押しこむとき、右はゆるむ。そろえて：ほぼ同じ
-  const alt = new DuoPinchFx({});
-  alt.event({ phase: 'on', name: 'x', left: LAYOUTS[0][0], right: LAYOUTS[0][1], turns: 3, mode: 'alt' });
-  const syn = new DuoPinchFx({});
-  syn.event({ phase: 'on', name: 'x', left: LAYOUTS[0][0], right: LAYOUTS[0][1], turns: 3, mode: 'sync' });
-  let dAlt = 0, dSyn = 0;
-  for (let i = 0; i < 60; i++) { alt.update(1 / 30); syn.update(1 / 30); dAlt += Math.abs(alt.press(-1) - alt.press(1)); dSyn += Math.abs(syn.press(-1) - syn.press(1)); }
-  assert.ok(dAlt > dSyn * 2, `かわりばんこは、左右がずれる（${dAlt.toFixed(1)}・${dSyn.toFixed(1)}）`);
-  // clear
-  alt.event({ clear: true });
-  assert.equal(alt.active(), false);
 }
 
 console.log('academy combos: ok');

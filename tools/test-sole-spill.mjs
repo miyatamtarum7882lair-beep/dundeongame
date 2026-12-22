@@ -31,7 +31,22 @@ function setup() {
   exp.combat.on('se', (x) => ses.push(x.id));
   return { save, exp, c: exp.combat, hero: exp.hero, ses };
 }
-const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.hero.ty + dy); return t.exp.spawnEnemy(id, p.x, p.y, 30); };
+//   2026-12-22：となり（1 マス）を頼んだのに、ふさがっていて 2 マス先になると、こぼれ技・こぼれ拘束が、ときどきしか決まらない。となりは、となりへ
+const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.hero.ty + dy); const e = t.exp.spawnEnemy(id, p.x, p.y, 30); return Math.max(Math.abs(dx), Math.abs(dy)) <= 1 ? besideHero(t, e) : e; };
+/** 2026-12-22：主人公のとなりの空いたマスへ（freeNear だと、となりがふさがっていると 2 マス先になり、離れたこぼれ技は、ときどきしかこぼれない） */
+//   高台の上と下は、となりでも体が届かない（bindReachOk）ので、同じ高さのマス
+const besideHero = (t, e) => {
+  const h = t.hero;
+  const level = (x, y) => t.exp.map.heightAt?.(x, y) ?? 0;
+  const ok = (x, y) => Math.max(Math.abs(x - h.tx), Math.abs(y - h.ty)) <= 1 && level(x, y) === level(h.tx, h.ty);
+  if (ok(e.tx, e.ty)) return e;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const x = h.tx + dx;
+    const y = h.ty + dy;
+    if (ok(x, y) && t.exp.walk(x, y) && !t.exp.unitAt(x, y)) { e.moveTo(x, y); return e; }
+  }
+  return e;
+};
 const far = (t, e) => { const q = t.exp.freeNear(t.hero.tx + 12, t.hero.ty + 8); e.moveTo(q.x, q.y); };
 const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?? {}).reduce((a, b) => a + b, 0);
 
@@ -420,12 +435,14 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.ok(count() > n0 && n0 > 0, `こぼれ続ける（${n0} → ${count()}）`);
   assert.ok(t.c.hs.level < lv0, '経験値がこぼれた');
   // 拘束に加わっていない子は、雫を拾いに来る
-  const d0 = Math.min(...t.c.spills().map((x) => Math.max(Math.abs(x.x - g.tx), Math.abs(x.y - g.ty))));
+  //   2026-12-22：拾う先は、いちばん近い雫とは限らない（経験値でない、かけらを先に拾う）。どれかの雫に近づいたか、拾ったか
+  const dist = (x) => Math.max(Math.abs(x.x - g.tx), Math.abs(x.y - g.ty));
+  const before = new Map(t.c.spills().map((x) => [x, dist(x)]));
   const sp0 = t.c.spills().length;
   let moved = false;
   for (let i = 0; i < 6; i++) moved = t.c.spillBindAct(g) || moved;
-  const d1 = t.c.spills().length ? Math.min(...t.c.spills().map((x) => Math.max(Math.abs(x.x - g.tx), Math.abs(x.y - g.ty)))) : 0;
-  assert.ok(moved && (d1 < d0 || t.c.spills().length < sp0), 'ほかの子が拾いに来る');
+  const closer = t.c.spills().some((x) => before.has(x) && dist(x) < before.get(x));
+  assert.ok(moved && (closer || t.c.spills().length < sp0), 'ほかの子が拾いに来る');
   assert.equal(t.c.spillBindAct(e), false, '拘束している子は、拾いに行かない');
   for (let i = 0; i < 4 && t.c.bound; i++) { t.c.boundUpdate(1); t.c.boundSecond(); }
   assert.ok(!t.c.bound, `${K.maxSec} 秒で、満足して離す`);

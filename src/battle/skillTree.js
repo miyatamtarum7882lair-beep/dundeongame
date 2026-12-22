@@ -6,6 +6,7 @@ import { SKILL_TREES, BRANCH_IDS, BRIDGES, ZONE_SIZE, MINOR_NODES, lapReward } f
 import { minorNodesOf } from '../data/girlWebAuto.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
 import { outerNodes } from '../data/girlOuter.js';
+import { rimNodes, EDGE_SIZE, RIM_SIZE } from '../data/girlWebRim.js';
 import { socketEffects, socketsView } from './girlSockets.js';
 import { knotsOf } from './webWorldLayout.js';
 
@@ -19,6 +20,15 @@ export function webNodeOf(speciesId, branch, i) {
 }
 /** 開いた外周の数（段 → 0〜OUTER_SIZE） */
 const outerOpen = (stage) => Math.max(0, Math.min(OUTER_SIZE, stage - ZONE_SIZE - 1));
+
+// ---- 尖りと縁（2026-12-20。data/girlWebRim.js）：周の中の、そのゾーンの点が、決まった点に届くと開く（小さなノードと同じ数え方。段は変えない） ----
+const EDGE_NEED = (B) => B.skillTree.edgeNeed ?? [11.5, 23, 39];
+const RIM_NEED = (B) => B.skillTree.rimNeed ?? [70, 74, 77, 80];
+/** 開いた尖り・縁の数（local：周の中の点。1 周目は、点そのまま） */
+export const edgeOpen = (local, B) => EDGE_NEED(B).filter((n) => local >= n).length;
+export const rimOpen = (local, B) => RIM_NEED(B).filter((n) => local >= n).length;
+/** その子の、そのゾーンの尖り・縁（無ければ、空） */
+const rimOf = (speciesId, branch) => rimNodes(speciesId)?.[branch] ?? { edges: [], rims: [] };
 
 export function treeDefOf(speciesId) {
   return SKILL_TREES[speciesId] ?? null;
@@ -149,6 +159,7 @@ export function addTreePoints(p, speciesId, points, B) {
   const openBefore = new Set(openBridges(p, speciesId, B).map((x) => x.id));
   const lapBefore = lapSnapshot(st, B);
   const raw0s = Object.fromEntries(BRANCH_IDS.map((b) => [b, stageOfPoints(st.pts[b], B).stage]));
+  const rim0 = Object.fromEntries(BRANCH_IDS.map((b) => [b, { e: edgeOpen(st.pts[b], B), r: rimOpen(st.pts[b], B) }]));
   let any = false;
   for (const [branch, n] of Object.entries(points ?? {})) {
     if (!BRANCH_IDS.includes(branch) || !(n > 0)) continue;
@@ -163,6 +174,12 @@ export function addTreePoints(p, speciesId, points, B) {
     const after = Math.min(ZONE_SIZE, raw1);
     for (let s = before + 1; s <= after; s++) events.push({ kind: 'treeStage', speciesId, branch, stage: s, node: def[branch]?.[s - 1] ?? null });
     for (let s = Math.max(raw0, ZONE_SIZE + 1) + 1; s <= raw1; s++) events.push({ kind: 'treeStage', speciesId, branch, stage: s, outer: true, node: webNodeOf(speciesId, branch, s - 1) });   // 外周
+  }
+  // 尖り・縁（2026-12-20）：1 周目で開いたもの
+  for (const branch of BRANCH_IDS) {
+    const R = rimOf(speciesId, branch);
+    for (let i = rim0[branch].e; i < edgeOpen(st.pts[branch], B); i++) if (R.edges[i]) events.push({ kind: 'treeStage', speciesId, branch, stage: `尖り ${i + 1}`, rim: true, node: R.edges[i] });
+    for (let i = rim0[branch].r; i < rimOpen(st.pts[branch], B); i++) if (R.rims[i]) events.push({ kind: 'treeStage', speciesId, branch, stage: `縁 ${i + 1}`, rim: true, node: R.rims[i] });
   }
   // ブリッジ：隣り合う 2 つのゾーンが、両方とも伸びきった
   for (const br of openBridges(p, speciesId, B)) {
@@ -190,6 +207,9 @@ export function treeEffects(p, speciesId, B) {
     for (let i = 0; i < m; i++) out.push(...(minorsOf(speciesId)[b]?.[i]?.effects ?? []));
     const o = outerOpen(stageOfPoints(st.pts?.[b] ?? 0, B).stage);   // 外周
     for (let i = 0; i < o; i++) out.push(...(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects ?? []));
+    const R = rimOf(speciesId, b);   // 尖り・縁（2026-12-20）
+    for (let i = 0; i < edgeOpen(st.pts?.[b] ?? 0, B); i++) out.push(...(R.edges[i]?.effects ?? []));
+    for (let i = 0; i < rimOpen(st.pts?.[b] ?? 0, B); i++) out.push(...(R.rims[i]?.effects ?? []));
   }
   for (const br of openBridges(p, speciesId, B)) out.push(...(def[br.a]?.[ZONE_SIZE]?.effects ?? []));   // ブリッジ
   if (st.complete) out.push(...(def.complete?.effects ?? []));   // 中央
@@ -206,6 +226,12 @@ export function treeEffects(p, speciesId, B) {
       for (let i = 0; i < outerOpen(raw); i++) out.push(...boostEffects(webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects, f));   // 外周
       const m = lapMinorOpen(pts, k, B);
       for (let i = 0; i < m; i++) out.push(...boostEffects(minorsOf(speciesId)[b]?.[i]?.effects, f));
+      if (pts > lapStart(k, B)) {   // 尖り・縁
+        const R = rimOf(speciesId, b);
+        const local = lapLocal(pts, k, B);
+        for (let i = 0; i < edgeOpen(local, B); i++) out.push(...boostEffects(R.edges[i]?.effects, f));
+        for (let i = 0; i < rimOpen(local, B); i++) out.push(...boostEffects(R.rims[i]?.effects, f));
+      }
       if (n || m) any = true;
     }
     if (!any) break;
@@ -253,6 +279,8 @@ function boostEffects(effects, f) {
     else if (e.kind === 'shot') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, every: 1 - (1 - (e.every ?? 1)) * f, grow: (e.grow ?? 0) * f });
     else if (e.kind === 'spillAdd' || e.kind === 'pickReach') out.push({ ...e, add: e.add * f });
     else if (e.kind === 'onHit') out.push({ ...e, chance: (e.chance ?? 1) * f });
+    else if (e.kind === 'art') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, speed: 1 + ((e.speed ?? 1) - 1) * f });
+    else if (e.kind === 'learn') out.push({ kind: 'art', art: e.art, power: 1 + 0.2 * f, speed: 1 + 0.1 * f });   // 習得：周では、その技が、少し強くなる
     else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });
     else if (e.kind === 'cfg' && e.mul != null) out.push({ ...e, mul: 1 + (e.mul - 1) * f });
   }
@@ -285,13 +313,13 @@ export function openBridges(p, speciesId, B) {
 }
 
 /** ノードの総数（ゾーン 3 × 大 4・小 4、ブリッジ 3、中央 1） */
-export const WEB_NODE_TOTAL = BRANCH_IDS.length * (ZONE_SIZE * 2 + OUTER_SIZE) + BRIDGES.length + 1;   // 外周（2026-11-29）を足して 34
+export const WEB_NODE_TOTAL = BRANCH_IDS.length * (ZONE_SIZE * 2 + OUTER_SIZE + EDGE_SIZE + RIM_SIZE) + BRIDGES.length + 1;   // 外周（2026-11-29）を足して 34・尖りと縁（2026-12-20）を足して 55
 
 /** 開いたノードの数（全体図の進み具合） */
 export function webOpenCount(p, speciesId, B) {
   const st = p?.skillTrees?.[speciesId];
   if (!st) return 0;
-  const zones = BRANCH_IDS.reduce((n, b) => { const s = stageOfPoints(st.pts?.[b] ?? 0, B).stage; return n + Math.min(ZONE_SIZE, s) + minorOpenCount(st.pts?.[b] ?? 0, B) + outerOpen(s); }, 0);
+  const zones = BRANCH_IDS.reduce((n, b) => { const s = stageOfPoints(st.pts?.[b] ?? 0, B).stage; return n + Math.min(ZONE_SIZE, s) + minorOpenCount(st.pts?.[b] ?? 0, B) + outerOpen(s) + edgeOpen(st.pts?.[b] ?? 0, B) + rimOpen(st.pts?.[b] ?? 0, B); }, 0);
   return zones + openBridges(p, speciesId, B).length + (st.complete ? 1 : 0);
 }
 
@@ -403,7 +431,9 @@ export function treeView(p, speciesId, B) {
       id: b, label: def.branchNames?.[b] ?? null, pts, stage: s.stage, zoneStage: Math.min(ZONE_SIZE, s.stage), next: s.next, from: s.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...node, got: i < s.stage })),   // ゾーンの大きなノード
       minors: (minorsOf(speciesId)[b] ?? []).map((node, i) => ({ ...node, got: pts >= minorNeed(i, B), need: minorNeed(i, B) })),   // 小さなノード
-      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...node, got: s.stage > ZONE_SIZE + 1 + i } : null))   // 外周
+      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...node, got: s.stage > ZONE_SIZE + 1 + i } : null)),   // 外周
+      edges: rimOf(speciesId, b).edges.map((node, i) => ({ ...node, got: pts >= EDGE_NEED(B)[i], need: EDGE_NEED(B)[i] })),   // 尖り
+      rims: rimOf(speciesId, b).rims.map((node, i) => ({ ...node, got: pts >= RIM_NEED(B)[i], need: RIM_NEED(B)[i] }))        // 縁
     };
   });
   const open = new Set(openBridges(p, speciesId, B).map((x) => x.id));
@@ -425,7 +455,9 @@ export function treeView(p, speciesId, B) {
       id: b, label: def.branchNames?.[b] ?? null, pts: local, stage: ls.stage, zoneStage: Math.min(ZONE_SIZE, ls.stage), next: ls.next, from: ls.from,
       nodes: (def[b] ?? []).slice(0, ZONE_SIZE).map((node, i) => ({ ...tag(node), got: i < ls.stage })),
       minors: (minorsOf(speciesId)[b] ?? []).map((node, i) => ({ ...tag(node), got: local >= minorNeed(i, B), need: minorNeed(i, B) })),
-      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...tag(node), got: ls.stage > ZONE_SIZE + 1 + i } : null))
+      outers: Array.from({ length: OUTER_SIZE }, (_, i) => webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)).map((node, i) => (node ? { ...tag(node), got: ls.stage > ZONE_SIZE + 1 + i } : null)),
+      edges: rimOf(speciesId, b).edges.map((node, i) => ({ ...tag(node), got: pts > lapStart(k, B) && local >= EDGE_NEED(B)[i], need: EDGE_NEED(B)[i] })),
+      rims: rimOf(speciesId, b).rims.map((node, i) => ({ ...tag(node), got: pts > lapStart(k, B) && local >= RIM_NEED(B)[i], need: RIM_NEED(B)[i] }))
     };
   });
   const lapOpen = new Set(lapBridges(st, k, B).map((x) => x.id));
@@ -532,3 +564,26 @@ function lapEvents(st, speciesId, def, before, B) {
 /** 周ごとの、開いたノードの色（1 周目 赤・2 周目 桃色・3 周目 金。回り終えた周の数で） */
 // 2026-11-29：10 周まで（4 周目から 水色・若草・紫・橙・白・濃い桃・淡い金）
 export const LAP_COLORS = ['#ff2a3d', '#ff5fd2', '#ffd36b', '#7fd8ff', '#9fffb8', '#b46bff', '#ff9a4a', '#ffffff', '#ff4f9a', '#ffe9a0', '#ffe9a0'];
+
+// ---- 習った技（2026-12-20。縁のいちばん遠いノード。data/girlWebRim.js）：遠隔耳舐め魔法 lick・金的 kick・もみほぐし knead ----
+const artCache = new WeakMap();
+/** その子の、ウェブで習った技と、技の強さ：{ learned: Set, lick: { power, speed }, kick: …, knead: … }。点が変わるまで、覚えておく */
+export function webArts(p, speciesId, B) {
+  const st = p?.skillTrees?.[speciesId];
+  if (!st) return NO_ARTS;
+  const key = BRANCH_IDS.map((b) => st.pts?.[b] ?? 0).join(',');
+  const hit = artCache.get(st);
+  if (hit && hit.key === key) return hit.val;
+  const val = { learned: new Set(), lick: { power: 1, speed: 1 }, kick: { power: 1, speed: 1 }, knead: { power: 1, speed: 1 } };
+  for (const e of treeEffects(p, speciesId, B)) {
+    if (e.kind === 'learn') val.learned.add(e.art);
+    else if (e.kind === 'art' && val[e.art]) { val[e.art].power *= e.power ?? 1; val[e.art].speed *= e.speed ?? 1; }
+  }
+  artCache.set(st, { key, val });
+  return val;
+}
+const NO_ARTS = Object.freeze({ learned: new Set(), lick: { power: 1, speed: 1 }, kick: { power: 1, speed: 1 }, knead: { power: 1, speed: 1 } });
+/** その子が、ウェブで、その技を習ったか */
+export function webLearned(p, speciesId, art, B) {
+  return webArts(p, speciesId, B).learned.has(art);
+}

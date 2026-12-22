@@ -7,8 +7,8 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { weakPct } from '../src/battle/weakness.js';
-import { earLickRealtime, lickDeep } from '../src/battle/girls/stage4/earLick.js';
-import { EAR_LICKERS } from '../src/data/earLickers.js';
+import { earLickRealtime, lickDeep, isStereo, earLickDamaged, lickBoth } from '../src/battle/girls/stage4/earLick.js';
+import { EAR_LICKERS, DUO_STEREO, TWIN_STEREO } from '../src/data/earLickers.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 
 const K = GIRL_KITS.brattyMaid;
@@ -45,7 +45,7 @@ assert.ok(charmAttrsOf('brattyMaid').includes('mouth'), 'チャームポイン�
   assert.equal(t.c.bmLick?.phase, 'lick', '30 秒たっても、なめ続ける');
   assert.ok(t.c.hs.mp < mp0, '我慢が削れる');
   assert.ok(t.c.meter('brattyMaid.ear') >= L.bothAt, '耳とろけがたまる');
-  assert.ok(t.c.bmLick.both, '耳とろけが高いと、両耳');
+  assert.ok(!t.c.bmLick.both && (t.c.bmLick2 ?? null) === null, 'ひとりでは、耳とろけが高くても、片耳だけ（2026-12-20）');
   assert.ok(weakPct(t.save.persistent, 'ear') > w0, '永続デバフ「耳が弱い」');
 }
 // 詠唱のあいだに見えないところへ逃げると外れる。見えるところに戻ると、かけ直す
@@ -174,5 +174,60 @@ for (const [id, D] of Object.entries(EAR_LICKERS)) {
   const mp0 = t.c.hs.mp;
   run(t, 5);
   assert.ok(t.c.hs.mp < mp0, id + '：我慢が削れる');
+}
+// ---- 2026-12-20：ひとりは片耳だけ。ふたり目（だれでも）が、空いているほうの耳へ：ふたりがかりの両耳なめ ----
+{
+  const t = setup();
+  toLick(t);
+  const side = t.c.bmLick.side;
+  // 片耳のときの削れ方（3 秒）
+  const s0 = t.c.hs.mp; run(t, 3); const solo = s0 - t.c.hs.mp;
+  // 同じ側に、ふたり目（別の種の耳舐めの子）：それでも、空いているほうの耳へ
+  const p = t.exp.freeNear(t.hero.tx + 2, t.hero.ty + 1);
+  const b = t.exp.spawnEnemy('smugAngel', p.x, p.y, 20);
+  run(t, 5);
+  assert.equal(t.c.bmLick2?.owner, b.id, 'ふたり目が、2 つめの枠で');
+  assert.equal(t.c.bmLick2.phase, 'lick');
+  assert.notEqual(t.c.bmLick2.side, side, 'ふたり目は、空いているほうの耳');
+  assert.ok(isStereo(t.c), 'ふたりがかりの両耳なめ');
+  t.c.setMeter('brattyMaid.ear', 0);
+  const d0 = t.c.hs.mp; const e0 = t.c.meter('brattyMaid.ear'); run(t, 3); const duo = d0 - t.c.hs.mp;
+  assert.ok(duo > solo * 2.5, `ふたりがかりは、片耳の 2 人ぶんより、ずっと強い（${Math.round(duo)} > ${Math.round(solo)} × 2.5）`);
+  assert.ok(t.c.meter('brattyMaid.ear') - e0 > 0, '耳とろけも進む');
+  assert.ok(DUO_STEREO.mpMul >= 2 && TWIN_STEREO.mpMul > DUO_STEREO.mpMul, '双子は、もっと強い');
+  // 3 人目は、来られない
+  const p3 = t.exp.freeNear(t.hero.tx - 2, t.hero.ty);
+  const c3 = t.exp.spawnEnemy('brattyMaid', p3.x, p3.y, 20);
+  run(t, 5);
+  assert.ok(![t.c.bmLick, t.c.bmLick2].some((q) => q.owner === c3.id), '同時は、2 人まで');
+  // ひとりを叩くと、片耳に戻る。3 人目が、空いた耳へ
+  earLickDamaged(t.c, b);
+  assert.ok(!isStereo(t.c), '叩くと、ほどける');
+  run(t, 5);
+  assert.ok(isStereo(t.c), '空いた耳へ、また、だれかが来る');
+}
+// 呼ぶ（lickBoth）：近くの耳舐めの子が、すぐに、もう片方の耳へ。いなければ、何も起きない
+{
+  const t = setup();
+  toLick(t);
+  assert.equal(lickBoth(t.c, t.e), false, 'ほかに、いない');
+  const p = t.exp.freeNear(t.hero.tx - 2, t.hero.ty);
+  const b = t.exp.spawnEnemy('brattyMaid', p.x, p.y, 20);
+  assert.equal(lickBoth(t.c, t.e), true, '呼べた');
+  assert.equal(t.c.bmLick2?.owner, b.id);
+  run(t, 0.6);
+  assert.ok(isStereo(t.c), 'すぐに届く');
+}
+// 棒立ちで受けると、強い（我慢 ×lickMul・耳とろけ ×lickEarMul）
+{
+  const SS = B.shots.self;
+  assert.ok(SS.lickMul >= 3 && SS.lickEarMul > 1 && B.shots.density.lickSelfMul > B.shots.density.selfMul);
+  const lose = (still) => {
+    const t = setup(); toLick(t); t.c.setMeter('brattyMaid.ear', 0); t.c.heroStill = still;
+    const m0 = t.c.hs.mp; run(t, 2); return [m0 - t.c.hs.mp, t.c.meter('brattyMaid.ear')];
+  };
+  const [m1, e1] = lose(0); const [m2, e2] = lose(10);
+  assert.ok(m2 > m1 * 2.5, `棒立ちは、我慢が大きく削れる（${Math.round(m2)} > ${Math.round(m1)} × 2.5）`);
+  assert.ok(e2 > e1 * 1.3, '棒立ちは、耳とろけも早い');
 }
 console.log('ear lick: ok');

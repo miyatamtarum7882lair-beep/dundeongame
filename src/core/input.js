@@ -12,6 +12,12 @@ function isTypingTarget(target) {
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
 }
 
+/** 押した所からのずれ (vx, vy) が、3×3 のます目の、どのますか（dx・dy は −1・0・1。まん中は 0, 0）。size：1 ますの大きさ */
+export function padCell(vx, vy, size) {
+  const c = (v) => Math.max(-1, Math.min(1, Math.round(v / size)));
+  return { dx: c(vx), dy: c(vy) };
+}
+
 export class Input {
   constructor(target = window) {
     this.target = target;
@@ -28,7 +34,7 @@ export class Input {
     // 2026-12-08：左クリックの身ぶり（探索中だけ。main.js が gestures を立てる）
     //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
     this.gestures = false;
-    this.gesture = { flickPx: 26 };
+    this.gesture = { flickPx: 26, padPx: 0 };   // padPx（2026-12-21）：0 より大きいと、押した所の 3×3 のます目で向きを決める（1 ますの大きさ）
     this.press = null;   // { x, y, t, aim }
 
     this.onKeyDown = this.onKeyDown.bind(this);
@@ -122,6 +128,13 @@ export class Input {
     const dist = Math.hypot(vx, vy);
     const G = this.gesture;
     if (pr.aim) this.queue.push({ action: 'aimRelease', shift: false, repeat: false, source: 'pointer', x: p.x, y: p.y, moved: dist >= G.flickPx });
+    else if (G.padPx > 0) {
+      // 3×3 のます目（2026-12-21）：離した所のますの向きへ攻撃。まん中のますで離す：いちど外へ出ていれば「やめる」・出ていなければ、ふつうのクリック
+      const c = padCell(vx, vy, G.padPx);
+      if (c.dx || c.dy) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx: c.dx, vy: c.dy });
+      else if ((pr.maxD ?? 0) >= G.padPx / 2) this.queue.push({ action: 'flickCancel', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
+      else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
+    }
     else if (dist >= G.flickPx) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx, vy });
     else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
   }

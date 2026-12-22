@@ -66,10 +66,10 @@ export const SYSTEMS = {
   // overload（2026-12-13）：当たるたび熱 +1（自分からは selfHeat）。climaxAt で、最後に当てた子のシーン（限界の外で果てる）。最後に当たって holdSec 秒たつと decaySec 秒に 1 ずつ冷める
   // density（2026-12-13）：当たるたび、経験値が gain × 威力 濃くなる（我慢が多くても）。自分からは ×selfMul。耳舐めは 1 秒に lickPerSec
   shots: { firstAimSec: 5, aimMul: 1.3,
-    self: { intoMul: 2.2, stillMul: 1.6, stillSlack: 0.2, fall: 0.25, lickStillSec: 2.5, lickMul: 2.0, lickHeatPerSec: 0.5 },
+    self: { intoMul: 2.2, stillMul: 1.6, stillSlack: 0.2, fall: 0.25, lickStillSec: 2.5, lickMul: 3.2, lickHeatPerSec: 0.9, lickEarMul: 1.4 },   // 2026-12-20：棒立ちの耳舐めを強く（前は ×2.0・熱 0.5）。lickEarMul：耳とろけ
     //   2026-12-14：limitOnly：熱がたまるのは限界のあいだだけ（限界に入るときは 0 から）。熱に弾の威力は掛けない。climaxAt 8 → 12・selfHeat 2 → 1.5
     overload: { limitOnly: true, climaxAt: 12, holdSec: 3, decaySec: 5, warnAt: 0.6, selfHeat: 1.5 },
-    density: { gain: 6, selfMul: 1.8, lickPerSec: 1.5 },
+    density: { gain: 6, selfMul: 1.8, lickPerSec: 1.5, lickSelfMul: 3.0 },
     love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
     multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
@@ -154,6 +154,10 @@ export const SYSTEMS = {
   skillTree: {
     stageNeed: [3, 6, 10, 15, 20, 12, 16],   // 各段に上がるのに要る点（1 段目から）。1〜4 段：ゾーン・5 段：ブリッジ・6〜7 段：外周（2026-11-29）。合計 82 点で 1 周
     completeAt: 5,                    // 3 本とも、この段に届くと魔性
+    // 尖りと縁（2026-12-20。data/girlWebRim.js）：周の中の、そのゾーンの点が、ここに届くと開く（段は変えない。仮）
+    //   尖り 3 つ：大きなノード 2・3・4 と、小さなノード 2・3・4 のあいだ／縁 4 つ：外周 1（66 点）と外周 2（82 点）のあいだ。4 つ目が「習得」
+    edgeNeed: [11.5, 23, 39],
+    rimNeed: [70, 74, 77, 80],
     // 周回（2026-11-28）：魔性のあとも、同じウェブを 2 周目・3 周目と育てる。周の点は 1 周目の needMul 倍。
     //   周で開いたノードは、1 周目の効果をもう一段（boost 倍ぶん）強くする。周の中央は、その周のごほうび（data/skillTrees.js の lapReward）
     //   2026-11-29：10 周まで。周で開いたノードの上乗せは、2〜3 周目 boost・4 周目から boostLate（少し低め）

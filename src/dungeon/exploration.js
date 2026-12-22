@@ -9,7 +9,7 @@ import { pickTreat } from '../battle/girls/stage4/domainGirls.js';
 import { Emitter, clamp } from '../core/util.js';
 import { resetRun, noteHeroReturnLevel } from '../core/storage.js';
 import { makeFloorPickups } from '../battle/pickups.js';
-import { makeFloorTraps } from '../battle/combatFloorTraps.js';
+import { makeFloorTraps, moreFloorTraps } from '../battle/combatFloorTraps.js';
 import { onDungeonClear, recordEncounter } from '../battle/learning.js';
 import { enemyLevel } from '../battle/enemyStats.js';
 import { relicEff, floorHpMul } from '../battle/heroBonus.js';
@@ -255,13 +255,11 @@ export class Exploration extends Emitter {
     this.partAltars = arena || gen.boss ? [] : this.placePartAltars(gen);   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：運ばれる先
     // 2026-12-19：置き物（部位の祭壇・捧げの泉・口づけの像・行商ちゃん）の下に、床の罠を残さない（罠が先に置かれるので、ときどき重なっていた）
     //   置き物を置かない部屋（noFixture。サキュバス学園の、会長の部屋）にも、罠を置かない
+    this.bareRooms = (gen.rooms ?? []).filter((r) => r.noFixture);
     if (this.floorTraps.length) {
-      const fix = new Set(this.partAltars.map((a) => a.y * this.map.w + a.x));
-      if (this.fountain) fix.add(this.fountain.y * this.map.w + this.fountain.x);
-      for (const u of this.units) if (u.kind === 'prop' || u.kind === 'npc') fix.add(u.ty * this.map.w + u.tx);
-      const bare = (gen.rooms ?? []).filter((r) => r.noFixture);
-      const inBare = (t) => bare.some((r) => t.x >= r.x && t.x < r.x + r.w && t.y >= r.y && t.y < r.y + r.h);
-      if (fix.size || bare.length) this.floorTraps = this.floorTraps.filter((t) => !fix.has(t.y * this.map.w + t.x) && !inBare(t));
+      const n0 = this.floorTraps.length;
+      this.floorTraps = this.floorTraps.filter((t) => !this.fixtureAt(t.x, t.y));
+      if (this.floorTraps.length < n0) this.floorTraps.push(...moreFloorTraps(this, gen, n0 - this.floorTraps.length, B));   // 2026-12-22：取りのぞいた分は、ほかへ置き直す
     }
     if (!arena) this.placeCellarKeeper();   // 地下室の番人（2026-12-02）：階の子がそろってから   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.floorStart = { x: gen.start.x, y: gen.start.y };   // 来た階段（大物・追ってくる子は、ここから来る）
@@ -1689,6 +1687,14 @@ export class Exploration extends Emitter {
     return out;
   }
 
+  /** 置き物（部位の祭壇・捧げの泉・置き物・行商ちゃん）のマスか、置き物を置かない部屋（noFixture）の中か。床の罠を置かない所（2026-12-22：あとから置く罠も、ここで避ける） */
+  fixtureAt(x, y) {
+    if ((this.partAltars ?? []).some((a) => a.x === x && a.y === y)) return true;
+    if (this.fountain && this.fountain.x === x && this.fountain.y === y) return true;
+    if (this.units.some((u) => (u.kind === 'prop' || u.kind === 'npc') && u.tx === x && u.ty === y)) return true;
+    return (this.bareRooms ?? []).some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  }
+
   // ---- 祭壇：調べる（上に乗る）と、その階の全域が見える ----
   placeAltar(gen) {
     if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
@@ -2008,6 +2014,9 @@ export class Exploration extends Emitter {
     if (this.turnLockSec > 0) {
       // 自分のターンになった直後：連打の残りを捨てる
       this.turnLockSec = Math.max(0, this.turnLockSec - dtSec);
+      // 2026-12-21：連打を捨てているあいだも、動きの残り時間は減らす。前は止まっていたので、相手が動かないとき、捨てる時間（0.4 秒）と動きの残り（0.22 秒）が足し算になり、
+      //   取っておいたクリック・フリック（heldPointer）も、明けたあとの 0.2 秒の期限に、0.02 秒とどかずに捨てられていた
+      this.busySec = Math.max(0, this.busySec - dtSec);
       this.buffer = null;
       this.holdSec = 0;
       this.camera.update(dtSec, this.heroFeet(), this.map);

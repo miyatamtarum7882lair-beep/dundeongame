@@ -7,6 +7,7 @@
 //   ・長押しで入った：離すと、その向きへ攻撃（主人公の上で離すと、取り消し）
 //   ・スキルで入った：クリック（またはフリック・同じキー）で発動。右クリック・Esc で取り消し
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { padCell } from '../core/input.js';
 import { hasLevels, stairAt, standTop, standLow, reachOk } from '../dungeon/levels.js';
 
 const DIRS8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];   // 右から時計回り（画面の角度の順）
@@ -343,13 +344,67 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const p = input.pointer;
     const vx = p.x - pr.x;
     const vy = p.y - pr.y;
+    const S = A().padPx ?? 0;
+    if (S > 0) { const c = padCell(vx, vy, S); return c.dx || c.dy ? dir8(c.dx, c.dy) : null; }   // 3×3 のます目（2026-12-21）
     if (Math.hypot(vx, vy) < (A().flickPx ?? 26)) return null;
     return dir8(vx, vy);
   }
 
+  /**
+   * 押した所の 3×3 のます目（2026-12-21）：なぞったますの向きへ攻撃。まん中へ戻して離すと、やめる。
+   *   押してすぐ（padShowMs）か、少し動かしたら出る。長押しの攻撃準備に入ったら、消える
+   */
+  function padInfo() {
+    const pr = input.press;
+    const S = A().padPx ?? 0;
+    if (!(S > 0) || st.active || !pr || pr.aim || !input.gestures) return null;
+    const p = input.pointer;
+    const c = padCell(p.x - pr.x, p.y - pr.y, S);
+    const left = (pr.maxD ?? 0) >= S / 2;   // いちど、まん中から出た
+    const age = (performance.now() - pr.t) / 1000;
+    if (!left && age < (A().padShowMs ?? 90) / 1000) return null;
+    return { pr, S, c, left, age };
+  }
+  function drawPad(g, pv) {
+    const I = padInfo();
+    if (!I) return;
+    const { pr, S, c, left, age } = I;
+    const GLYPH = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘'];
+    const ok = pv && !pv.why;
+    const pop = Math.min(1, age / 0.1);
+    g.save();
+    g.translate(pr.x, pr.y);
+    g.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
+    g.globalAlpha = 0.25 + 0.75 * pop;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const on = c.dx === i && c.dy === j;
+      const mid = i === 0 && j === 0;
+      const x = i * S - S / 2 + 2;
+      const y = j * S - S / 2 + 2;
+      g.beginPath(); g.roundRect(x, y, S - 4, S - 4, 7);
+      g.fillStyle = mid ? (on && left ? 'rgba(255, 90, 120, 0.5)' : 'rgba(30, 16, 40, 0.5)') : on ? (ok ? 'rgba(61, 255, 122, 0.42)' : 'rgba(201, 195, 217, 0.4)') : 'rgba(30, 16, 40, 0.42)';
+      g.fill();
+      g.lineWidth = on ? 3 : 1.2;
+      g.strokeStyle = mid ? (on && left ? '#ff5a78' : 'rgba(255, 255, 255, 0.45)') : on ? (ok ? '#3dff7a' : '#c9c3d9') : 'rgba(255, 255, 255, 0.4)';
+      g.stroke();
+      g.fillStyle = on ? '#ffffff' : 'rgba(255, 255, 255, 0.7)';
+      if (mid) {
+        g.font = `bold ${left ? 11 : 10}px ${B.ui.fontFamily}`;
+        g.fillText(left ? '✕ やめる' : '・', 0, 0);
+      } else {
+        g.font = `bold ${on ? 20 : 15}px ${B.ui.fontFamily}`;
+        g.fillText(GLYPH[(j + 1) * 3 + (i + 1)], i * S, j * S);
+      }
+    }
+    g.restore();
+  }
+
   function drawDrag(g) {
     const d = dragDir();
-    if (!d) return;
+    if (!d) { drawPad(g, null); return; }
+    drawPad(g, combat.aimPreview(null, d.dx, d.dy));
     const pr = input.press;
     const p = input.pointer;
     const pv = combat.aimPreview(null, d.dx, d.dy);

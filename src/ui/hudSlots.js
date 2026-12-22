@@ -26,8 +26,16 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
   const SLOT = { size: 28, gap: 6, x: 16, y: 54 };   // 2026-12-15：HP・我慢を上に詰めた分、上へ
   const FIN_W = 168;   // 必殺ゲージの幅（2026-12-16：横長のカプセルに作り直し。ui/finGauge.js）
   const finGauge = new FinGauge({ font: B.ui.fontFamily });
+  // 封印の見た目（2026-12-21）：錠が落ちてくる（slam）・押しても開かない（deny：横にゆれる）・解けた（open：錠がはずれて光る）。秒は実時間
+  const sealAt = { slam: -9, deny: -9, open: -9 };
+  const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+  function sealEvent({ phase, delay = 0 } = {}) {
+    const key = phase === 'on' ? 'slam' : phase === 'off' ? 'open' : phase === 'deny' ? 'deny' : null;
+    if (key) sealAt[key] = nowSec() + delay;
+  }
   function drawSlot(g, x, y, o) {
     const size = SLOT.size;
+    if (o.sealed) { const a = nowSec() - sealAt.deny; if (a >= 0 && a < 0.32) x += Math.sin(a * 60) * 4 * (1 - a / 0.32); }
     const ready = o.ready;
     const pulse = ready && o.glow ? 0.5 + 0.5 * Math.sin(clock.time * 3) : 0;
     g.save();
@@ -100,6 +108,40 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
       g.font = `bold 10px ${B.ui.fontFamily}`;
       g.fillStyle = '#ffffff';
       g.fillText(String(o.sealed), x + size / 2, y + size - 8);
+      // 紫のふちが、ゆっくり脈打つ（封印のあいだ、ずっと）
+      const pz = 0.5 + 0.5 * Math.sin(nowSec() * 4);
+      g.save();
+      g.strokeStyle = `rgba(180, 155, 255, ${0.55 + 0.4 * pz})`;
+      g.lineWidth = 2 + pz;
+      g.shadowColor = '#b49bff';
+      g.shadowBlur = 6 + 8 * pz;
+      g.beginPath(); g.roundRect(x - 1, y - 1, size + 2, size + 2, 8); g.stroke();
+      // 錠が落ちてくる：大きな錠が、上から枠へ（0.35 秒）。着いた瞬間に、白い輪
+      const a = nowSec() - sealAt.slam;
+      if (a >= 0 && a < 0.7) {
+        const k = Math.min(1, a / 0.35);
+        const e = k * k;
+        g.shadowBlur = 0;
+        g.globalAlpha = Math.min(1, a / 0.08) * (a < 0.35 ? 1 : 1 - (a - 0.35) / 0.35);
+        g.font = `bold ${Math.round(15 + 26 * (1 - e))}px ${B.ui.fontFamily}`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = '#ffffff';
+        g.fillText('🔒', x + size / 2, y + size / 2 - 4 - 46 * (1 - e));
+        if (a >= 0.35) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.arc(x + size / 2, y + size / 2, size * (0.5 + 1.2 * (a - 0.35) / 0.35), 0, Math.PI * 2); g.stroke(); }
+      }
+      g.restore();
+    } else if (o.glow) {
+      // 解けた：錠がはずれて、金色に光る（0.7 秒）
+      const a = nowSec() - sealAt.open;
+      if (a >= 0 && a < 0.7) {
+        g.save();
+        g.globalAlpha = 1 - a / 0.7;
+        g.strokeStyle = '#ffe066'; g.lineWidth = 3; g.shadowColor = '#ffe066'; g.shadowBlur = 12;
+        g.beginPath(); g.arc(x + size / 2, y + size / 2, size * (0.5 + a), 0, Math.PI * 2); g.stroke();
+        g.font = `bold 15px ${B.ui.fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff';
+        g.fillText('🔓', x + size / 2, y + size / 2 - 14 * (a / 0.7));
+        g.restore();
+      }
     }
     // 右下：キー / 個数
     if (o.corner) {
@@ -327,6 +369,8 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase 
     slotAt,
     /** 必殺ゲージに吸いつかれた（battle/combatFinSuck.js の 'finSuck'） */
     finSuck: (ev) => finGauge.event(ev),
+    /** 封印の見た目（'heroSealHud'：on 錠が落ちる・off 解けた・deny 押しても開かない） */
+    sealEvent,
     get bottom() { return bottom; }
   };
 }

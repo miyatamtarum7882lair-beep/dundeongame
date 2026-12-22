@@ -393,13 +393,16 @@ export const VINE_GAP = { chance: 0.25, maxThick: 2 };
 export const FENCE_GAP = { chance: 0.3, maxThick: 2 };
 const FENCE_TERRAINS = new Set(['plaza', 'rain', 'slum']);
 const ROOT_OPEN_DECO = new Set([DECO.HEDGE]);
-function hedgeGaps({ w, h, tiles, deco, rnd, chance = HEDGE_GAP.chance, maxThick = HEDGE_GAP.maxThick, height = null }) {
+function hedgeGaps({ w, h, tiles, deco, rnd, chance = HEDGE_GAP.chance, maxThick = HEDGE_GAP.maxThick, height = null, min = 0 }) {
   const at = (x, y) => y * w + x;
   // 2026-12-18：地下（ほら穴・地下水路）の柱・壁と、地下と地上のあいだの壁は、帳にしない（height：高さ 0 の所だけ）
   const flat = (x, y) => !height || !height[at(x, y)];
   const floor = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] !== TILE.WALL && flat(x, y);
   const plainWall = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && deco[at(x, y)] === DECO.NONE && flat(x, y);
   const used = new Uint8Array(w * h);
+  const put = ({ x, y, dx, dy, k }) => { for (let i = 0; i < k; i++) { deco[at(x + dx * i, y + dy * i)] = DECO.HEDGE; used[at(x + dx * i, y + dy * i)] = 1; } };
+  const skipped = [];
+  let made = 0;
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     for (const [dx, dy] of [[1, 0], [0, 1]]) {
       if (!floor(x - dx, y - dy) || !plainWall(x, y)) continue;
@@ -407,9 +410,19 @@ function hedgeGaps({ w, h, tiles, deco, rnd, chance = HEDGE_GAP.chance, maxThick
       while (k < maxThick && plainWall(x + dx * k, y + dy * k)) k++;
       if (!k || !floor(x + dx * k, y + dy * k)) continue;
       // となりに、もうすき間があれば作らない（すき間は、ところどころ）
-      if (used[at(x - dy, y - dx)] || used[at(x + dy, y + dx)] || rnd() >= chance) continue;
-      for (let i = 0; i < k; i++) { deco[at(x + dx * i, y + dy * i)] = DECO.HEDGE; used[at(x + dx * i, y + dy * i)] = 1; }
+      if (used[at(x - dy, y - dx)] || used[at(x + dy, y + dx)]) continue;
+      if (rnd() >= chance) { skipped.push({ x, y, dx, dy, k }); continue; }
+      put({ x, y, dx, dy, k });
+      made++;
     }
+  }
+  // 2026-12-22：薄い壁が少ない間取り（厚い壁で部屋が分かれた城門前）では、1 つもできないことがあった。min までは、残った所から作る
+  while (made < min && skipped.length) {
+    const c = skipped.splice(Math.floor(rnd() * skipped.length), 1)[0];
+    const cells = Array.from({ length: c.k }, (_, i) => [c.x + c.dx * i, c.y + c.dy * i]);
+    if (cells.some(([x, y]) => used[at(x, y)] || !plainWall(x, y))) continue;
+    put(c);
+    made++;
   }
 }
 
@@ -1002,7 +1015,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   }
   // 落とし穴（上の階）：吹き抜けのまわりの回廊と、廊下に。半分は隠れている
   if (mansion) mansion.decor = mansionFloorDecor({ w, h, tiles, deco, height: relief?.height ?? mansion.height ?? null, mansion });   // 屋敷の廊下の絨毯・戸口・高窓・敷物（2026-12-08。ui/manor3d.js）
-  if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd, height: castleHeight ?? relief?.height ?? null });   // 2026-12-18：地下（堀の水門・外の牢）の壁は生け垣にしない   // 城門前：生け垣のすき間から、向こうが少し見える
+  if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd, height: castleHeight ?? relief?.height ?? null, min: 1 });   // 2026-12-18：地下（堀の水門・外の牢）の壁は生け垣にしない   // 城門前：生け垣のすき間から、向こうが少し見える
   // 2026-12-10：ステージ 1（地下迷宮）：薄い壁を、ところどころ「根と蔦の帳」に（DECO.HEDGE。通れない・すき間から奥が少し見える。ui/stage1Craft.js）
   const rootGaps = (stageId ?? 'dungeon') === 'dungeon' && !brothel && !mansion && !district && !meadow && terrain !== 'boss' && !fixedMap;
   if (rootGaps) hedgeGaps({ w, h, tiles, deco, rnd, chance: ROOT_GAP.chance, maxThick: ROOT_GAP.maxThick, height: relief?.height ?? null });

@@ -128,6 +128,7 @@ export const heroMethods = {
 
     // ヒットストップ（2026-12-13）：当たった瞬間に、時間が一瞬止まる（会心・倒した一撃は長く）
     if (!touched && !dodged && dmg > 0) this.hitStopAt(td, enemy.hp <= 0 ? 'kill' : crit ? 'crit' : splash ? 'splash' : 'normal');
+    if (!touched && !dodged && dmg > 0) this.heroHitFx?.(enemy, { td, d, crit, kill: enemy.hp <= 0, splash, weapon, dx, dy });   // 当たりの演出と手応えの音（2026-12-21。heroSkillFx.js）
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
       // 槍：2 マス先の子は、ときどき 1 マス押し返す

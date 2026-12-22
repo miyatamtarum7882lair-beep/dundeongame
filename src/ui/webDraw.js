@@ -7,7 +7,9 @@
 import { ZONES, ZONE_SIZE, BRIDGES } from '../data/skillTrees.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { drawHeroWeb } from './heroWebDraw.js';
+import { FOCUS_NAMES } from '../data/girlWebRim.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
+import { webShapeOf, shapeRadius, shapeRot, shapeOutline } from '../data/webShapes.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
 const NEXT = { charm: 'cruel', cruel: 'tease', tease: 'charm' };
@@ -46,6 +48,7 @@ const BASE = (() => {
 
 // 女の子のウェブの外周（2026-11-29）：各ゾーンの線の先（大きなノード 4 の外）に、X0・X1
 const GIRL_OUTER_R = [368, 432];
+const RIM_OFF = [-24, 24, -48, 48];   // 縁のノードの向き（ゾーンの線から。度）：縁 1・2 は、外周 2 のすぐ横。縁 3・4（習得）は、その先
 const GIRL_BASE = (() => {
   const nodes = [...BASE.nodes];
   const edges = [...BASE.edges];
@@ -57,8 +60,22 @@ const GIRL_BASE = (() => {
     // 奪った力の枠（2026-11-29。battle/girlSockets.js）：ゾーンの線の少し横。大きなノード 3 につながる
     nodes.push({ id: `${z}S0`, kind: 'socket', zone: z, i: 0, deg: DIR[z] - 30, r: 235 });
     edges.push([`${z}M2`, `${z}S0`]);
+    // 尖り（2026-12-20。data/girlWebRim.js）：輪の糸の上（大きなノード 2・3・4 と、小さなノード 2・3・4 のあいだ）。その糸を、2 本に分ける
+    for (let i = 0; i < 3; i++) {
+      const a = `${z}M${i + 1}`;
+      const b = `${z}m${i + 1}`;
+      const k = edges.findIndex((e) => e[0] === a && e[1] === b);
+      if (k >= 0) edges.splice(k, 1);
+      nodes.push({ id: `${z}E${i}`, kind: 'edge', zone: z, i, deg: DIR[z] + 30, r: RING[i + 1] * 0.84 });
+      edges.push([a, `${z}E${i}`], [`${z}E${i}`, b]);
+    }
+    // 縁（2026-12-20）：外枠（data/webShapes.js の形）の線の上。外周 2 の左右に 2 つずつ（遠さは layoutFor が、形から決める）。4 つ目が「習得」
+    RIM_OFF.forEach((off, i) => nodes.push({ id: `${z}R${i}`, kind: i === 3 ? 'rimKey' : 'rim', zone: z, i, deg: DIR[z] + off, r: 0, onRim: true }));
+    //   糸は、外周 1 から、縁 1・2 へ。縁どうしは、外枠の線そのものが、つなぐ（となり合う 2 つが開くと、そのあいだの外枠が光る。drawWeb）
+    edges.push([`${z}X0`, `${z}R0`], [`${z}X0`, `${z}R1`]);
   }
-  return { nodes, edges };
+  for (const n of nodes) if (n.kind === 'outer' && n.i === GIRL_OUTER_R.length - 1) n.onRim = true;   // 外周 2 は、外枠の線の上へ
+  return { nodes: nodes.map((n) => ({ ...n })), edges };
 })();
 
 // 勇者のウェブだけ：ブリッジの先に、レアスキルのノードが 2 つずつ（data/rareSkills.js）
@@ -125,15 +142,19 @@ const cache = new Map();
 /** その子のウェブの形（seed：子の ID など）。{ nodes:[{id, kind, x, y, ...}], edges, byId, radius } */
 export function layoutFor(seed = '') {
   if (cache.has(seed)) return cache.get(seed);
-  const rot = (seeded(seed, 'rot') - 0.5) * 30;
   const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : GIRL_BASE;
+  // 2026-12-20：女の子のウェブは、外枠が、その子の形（ハート・星・花……）。縁のノードが、とがった先に乗る向きに回す（形の決まっていない子は、前のとおり、ばらばらに）
+  const shape = base === GIRL_BASE ? webShapeOf(seed) : null;
+  const rot = shape && shape !== 'round' ? shapeRot(shape) : (seeded(seed, 'rot') - 0.5) * 30;
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
+    if (n.onRim && shape) return { ...n, ...at(n.deg + rot, shapeRadius(shape, n.deg + rot)) };   // 外枠の線の上（ゆらさない）
+    if (n.kind === 'edge') return { ...n, ...at(n.deg + rot + (seeded(seed, `d${k}`) - 0.5) * 5, n.r + (seeded(seed, `r${k}`) - 0.5) * 8) };
     const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' || n.kind === 'fin' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
     return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455 };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455, shape, outline: shape ? shapeOutline(shape) : null };
   cache.set(seed, out);
   return out;
 }
@@ -150,7 +171,7 @@ export function iconKindOf(n, node) {
   if (eff.some((e) => e.kind === 'flag')) return 'passive';
   return 'stat';
 }
-export const ICON_LABEL = { rare: 'レアスキル', skill: '技', ult: '必殺技', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '結び', knot: '三つ結び', lineage: '系統の強化', weapon: '武器', item: '道具' };
+export const ICON_LABEL = { edge: '尖り', dense: '濃くする', lick: '耳舐め魔法', kick: '金的', knead: 'もみほぐし', rare: 'レアスキル', skill: '技', ult: '必殺技', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '結び', knot: '三つ結び', lineage: '系統の強化', weapon: '武器', item: '道具' };
 
 /** 各ノードの中身と、開いているか（view：battle/skillTree.js の treeView。無ければ影＝まだいない子） */
 export function webNodeInfo(view, id, seed = '') {
@@ -177,11 +198,11 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(br?.open), node: br?.node ?? null, color: '#ffd36b', head: `ブリッジ（${la} × ${lb}）` };
   } else {
     const b = view?.branches?.find((x) => x.id === n.zone);
-    const list = n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : n.kind === 'fin' ? b?.fins : b?.minors;
+    const list = n.kind === 'edge' ? b?.edges : n.kind === 'rim' || n.kind === 'rimKey' ? b?.rims : n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : n.kind === 'fin' ? b?.fins : b?.minors;
     const item = list?.[n.i] ?? null;
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
-    const head = n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : n.kind === 'fin' ? `・必殺 ${n.i + 1}` : '（小）';
+    const head = n.kind === 'edge' ? `・尖り ${n.i + 1}（${FOCUS_NAMES[item?.focus] ?? '持ち味'}）` : n.kind === 'rimKey' ? '・縁の果て' : n.kind === 'rim' ? `・縁 ${n.i + 1}` : n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : n.kind === 'fin' ? `・必殺 ${n.i + 1}` : '（小）';
     const extra = item?.extra ? '・★その子のしくみ' : '';   // あとから足したしくみのノード（data/girlWebExtras.js）
     out = { ...n, got: Boolean(item?.got), lost: Boolean(item?.lost), node: item, color: item?.color ?? view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
   }
@@ -227,6 +248,28 @@ export function drawIcon(g, kind, x, y, r, col) {
   } else if (kind === 'knot') {   // 三つの輪の結び目（2026-12-11）
     for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3; g.moveTo(Math.cos(a) * 0.38 * s + 0.36 * s, Math.sin(a) * 0.38 * s); g.arc(Math.cos(a) * 0.38 * s, Math.sin(a) * 0.38 * s, 0.36 * s, 0, Math.PI * 2); }
     g.stroke();
+  } else if (kind === 'edge') {   // 尖り：細い、とがったひし形
+    g.moveTo(0, -0.85 * s); g.lineTo(0.3 * s, 0); g.lineTo(0, 0.85 * s); g.lineTo(-0.3 * s, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-0.7 * s, 0); g.lineTo(-0.42 * s, 0); g.moveTo(0.42 * s, 0); g.lineTo(0.7 * s, 0); g.stroke();
+  } else if (kind === 'dense') {   // 濃くする：管（中身が、下にたまっている）
+    g.lineWidth = Math.max(1, r * 0.16);
+    g.moveTo(-0.3 * s, -0.7 * s); g.lineTo(-0.3 * s, 0.4 * s); g.arc(0, 0.4 * s, 0.3 * s, Math.PI, 0, true); g.lineTo(0.3 * s, -0.7 * s); g.stroke();
+    g.beginPath(); g.moveTo(-0.3 * s, 0); g.lineTo(-0.3 * s, 0.4 * s); g.arc(0, 0.4 * s, 0.3 * s, Math.PI, 0, true); g.lineTo(0.3 * s, 0); g.closePath(); g.fill();
+  } else if (kind === 'lick') {   // 耳舐め魔法：耳と、音の波
+    g.lineWidth = Math.max(1, r * 0.2);
+    g.arc(-0.1 * s, -0.1 * s, 0.5 * s, -Math.PI * 0.95, Math.PI * 0.35); g.quadraticCurveTo(0.05 * s, 0.75 * s, -0.35 * s, 0.6 * s); g.stroke();
+    g.beginPath(); g.arc(-0.1 * s, -0.1 * s, 0.2 * s, -Math.PI * 0.8, Math.PI * 0.3); g.stroke();
+    g.beginPath(); g.arc(0.55 * s, -0.1 * s, 0.3 * s, -0.9, 0.9); g.stroke();
+  } else if (kind === 'kick') {   // 金的：下から突き上げる山形と、はじける点
+    g.lineWidth = Math.max(1, r * 0.24);
+    g.moveTo(-0.55 * s, 0.6 * s); g.lineTo(0, 0.05 * s); g.lineTo(0.55 * s, 0.6 * s); g.stroke();
+    g.beginPath(); g.arc(0, -0.45 * s, 0.24 * s, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(-0.5 * s, -0.5 * s, 0.1 * s, 0, Math.PI * 2); g.arc(0.5 * s, -0.5 * s, 0.1 * s, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'knead') {   // もみほぐし：両がわから、はさむ手（かっこ 2 つ）と、まん中の玉
+    g.lineWidth = Math.max(1, r * 0.22);
+    g.arc(-0.2 * s, 0, 0.6 * s, Math.PI * 0.62, Math.PI * 1.38); g.stroke();
+    g.beginPath(); g.arc(0.2 * s, 0, 0.6 * s, -Math.PI * 0.38, Math.PI * 0.38); g.stroke();
+    g.beginPath(); g.arc(0, 0, 0.26 * s, 0, Math.PI * 2); g.fill();
   } else if (kind === 'lineage') {   // かんむり
     g.moveTo(-0.7 * s, 0.45 * s); g.lineTo(-0.7 * s, -0.35 * s); g.lineTo(-0.35 * s, 0.05 * s); g.lineTo(0, -0.6 * s); g.lineTo(0.35 * s, 0.05 * s); g.lineTo(0.7 * s, -0.35 * s); g.lineTo(0.7 * s, 0.45 * s); g.closePath(); g.fill();
   }
@@ -235,7 +278,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'socket' ? 19 : kind === 'fin' ? 18 : 14;
+  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'rimKey' ? 25 : kind === 'socket' ? 19 : kind === 'fin' || kind === 'rim' ? 18 : kind === 'edge' ? 16 : 14;
 }
 
 /**
@@ -288,6 +331,48 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
       if (k) g.lineTo(px, py); else g.moveTo(px, py);
     }
     g.stroke();
+  }
+  // ---- 外枠（2026-12-20）：その子の形（ハート・星・花……）。縁のノードが、ぜんぶ開くと、金色に光る ----
+  if (L.outline) {
+    const rimIds = L.nodes.filter((n) => n.onRim).map((n) => n.id);
+    const gotN = ghost ? 0 : rimIds.filter((id) => info[id]?.got).length;
+    const full = gotN === rimIds.length;
+    g.save();
+    g.lineJoin = 'round';
+    g.beginPath();
+    L.outline.forEach((q, k) => { const px = x + q.x * scale; const py = y + q.y * scale; if (k) g.lineTo(px, py); else g.moveTo(px, py); });
+    g.closePath();
+    if (rich && !ghost) {
+      g.fillStyle = full ? 'rgba(255,211,107,0.05)' : `${RED}0a`;
+      g.fill();
+      g.strokeStyle = full ? 'rgba(255,211,107,0.3)' : `${RED}22`;
+      g.lineWidth = lw(full ? 16 : 10);
+      g.stroke();
+    }
+    g.strokeStyle = ghost ? 'rgba(255,255,255,0.05)' : full ? '#ffd36b' : 'rgba(255,214,236,0.22)';
+    g.lineWidth = lw(full ? 3 : 2);
+    g.stroke();
+    // となり合う縁のノードが、両方開いていれば、そのあいだの外枠が、光る
+    if (!ghost && gotN && !full) {
+      const ring = L.nodes.filter((n) => n.onRim).map((n) => ({ id: n.id, a: (Math.atan2(n.y, n.x) * 180) / Math.PI })).sort((p, q) => p.a - q.a);
+      g.beginPath();
+      ring.forEach((p, k) => {
+        const q = ring[(k + 1) % ring.length];
+        if (!info[p.id]?.got || !info[q.id]?.got) return;
+        const end = q.a > p.a ? q.a : q.a + 360;
+        for (let d = p.a; d <= end + 0.01; d += Math.min(2, Math.max(0.5, end - d) || 2)) {
+          const rr = shapeRadius(L.shape, d) * scale;
+          const px = x + Math.cos(rad(d)) * rr;
+          const py = y + Math.sin(rad(d)) * rr;
+          if (d === p.a) g.moveTo(px, py); else g.lineTo(px, py);
+          if (d >= end) break;
+        }
+      });
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = RED; g.globalAlpha = 0.3; g.lineWidth = lw(9); g.stroke();
+      g.globalAlpha = 0.95; g.strokeStyle = '#ffd0dc'; g.lineWidth = lw(2); g.stroke();
+    }
+    g.restore();
   }
   // ---- 糸：たわんだ曲線（中央へ少したるむ） ----
   const curve = (pa, pb, sag) => {

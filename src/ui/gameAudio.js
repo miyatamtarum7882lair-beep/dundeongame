@@ -7,7 +7,7 @@ import { isKissBind } from '../data/kissSounds.js';
 import { bindSideOf } from './boundCharmMath.js';
 import { bindVoiceMix } from './bindVoiceMix.js';
 import { SE_LAYERS, SE_LAYER_NEAR } from '../data/seLayers.js';
-import { lickDeep, isStereo } from '../battle/girls/stage4/earLick.js';
+import { lickDeep } from '../battle/girls/stage4/earLick.js';
 
 /**
  * @param {object} o
@@ -53,7 +53,6 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
         if (L.both || L.side === 'R') lick.R = 1;
         if (L.both || L.side === 'L') lick.L = 1;
       }
-      if (isStereo(combat)) center = Math.max(center, 0.35);
       const d = lickDeep(combat);   // 2026-12-03：継続の段 3 から、真ん中の「くちゅくちゅ」も重なる（段ほど大きく）
       if (d >= 3) center = Math.max(center, 0.3 * (d - 2));
     }
@@ -67,7 +66,17 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     //   → その側に子がいるときだけ、その側のチャンネルを鳴らす（右だけなら、右の子の声だけが右の耳に）。両側なら、録音どおり 2 人
     const A = B.audio;
     const on = (o) => (o.L || o.R ? 1 : 0);
-    audio.setStream('earLick', 'assets/stream/voice/earLick.wav', on(lick) * A.earLickGain, { left: lick.L, right: lick.R });
+// 耳舐めの録音（2026-12-20。もとは 耳舐め音声/。tools/prep-ear-lick-audio.mjs で作る）：
+    //   片耳だけ：その耳の側の録音（左用・右用の 2 本ずつ）。継続の段で、ゆっくり（Slow）→ 息まじり（Breath。段 2 から）→ あえぎ（Moan。段 4 から）
+    //   左右の耳を、ふたりに：W 耳舐め（両耳から、ふたり）の 1 本だけ
+    const two = Boolean(lick.L && lick.R);
+    const deep = on(lick) ? lickDeep(combat) : 0;
+    const tier = deep >= (A.earLickMoanDeep ?? 4) ? 'Moan' : deep >= (A.earLickBreathDeep ?? 2) ? 'Breath' : 'Slow';
+    const want = !on(lick) ? null : two ? 'W' : tier + (lick.R ? 'R' : 'L');
+    const mix = A.earLickMix ?? {};
+    for (const id of ['W', 'SlowL', 'SlowR', 'BreathL', 'BreathR', 'MoanL', 'MoanR']) {
+      audio.setStream('earLick' + id, `assets/stream/voice/earLick${id}.wav`, want === id ? A.earLickGain * (mix[id.replace(/[LR]$/, '')] ?? 1) : 0, { fadeSec: 0.8 });
+    }
     if (!on(earKiss)) earKissFile = null;
     else earKissFile ??= Math.random() < 0.5 ? 'earKiss1' : 'earKiss2';   // 耳キスの録音は 2 つ。キスが始まるたびに、どちらか
     for (const f of ['earKiss1', 'earKiss2']) audio.setStream(f, `assets/stream/voice/${f}.wav`, earKissFile === f ? A.earKissGain : 0, { left: earKiss.L, right: earKiss.R });

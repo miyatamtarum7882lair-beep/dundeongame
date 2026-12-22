@@ -45,6 +45,33 @@ export const heroSkillFxMethods = {
     this.fx({ type: 'wash', color: col, alpha: 0.1, mode: 'edge', life: 0.6, inSec: 0.06 });
   },
 
+  /**
+   * 武器の攻撃が当たった瞬間（combatHero.heroAttack から。2026-12-21）：武器の向きの衝撃・輪・粒。会心は集中線、倒した一撃は大きな輪と星
+   *   画面ぜんたいは光らせない・揺らさない（当たった子のまわりだけ）
+   */
+  heroHitFx(u, { td, d, crit, kill, splash, weapon, dx, dy }) {
+    const b = this.body(u);
+    const col = { sword: '#ffe9a8', spear: '#bfe8ff', fist: '#ffc48a', bow: '#c8f7a8', staff: '#d9b8ff' }[weapon] ?? '#ffe9a8';
+    const k = splash ? 0.6 : 1;
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    // 振り抜く線：主人公から、その子へ（近い武器だけ）
+    if (!splash && (weapon === 'sword' || weapon === 'spear' || weapon === 'fist')) {
+      const hb = this.body(this.exp.hero);
+      this.fx({ type: 'flow', delay: Math.max(0, d - 0.02), from: { x: hb.x + sx * 10, y: hb.y - 22 + sy * 6 }, to: { x: b.x, y: b.y - 18 }, shapes: ['dot', 'star'], colors: [col, '#ffffff'], count: 8, size: [2, 5], life: 0.14, spread: 6, glow: true });
+    }
+    this.fx({ type: 'impact', delay: td, x: b.x, y: b.y - 16, size: (crit ? 58 : 42) * k, color: col, life: 0.22 });
+    this.fx({ type: 'ring', delay: td, x: b.x, y: b.y - 14, r: (crit ? 62 : 44) * k, color: col, width: crit ? 6 : 4, alpha: 0.9, life: 0.28 });
+    this.fx({ type: 'burst', delay: td + 0.01, x: b.x + sx * 8, y: b.y - 20 + sy * 6, shapes: ['star', 'dot'], colors: [col, '#ffffff'], count: Math.round((crit ? 14 : 8) * k), speed: [80, crit ? 260 : 190], size: [2, crit ? 7 : 5], life: 0.4, glow: true });
+    this.fx({ type: 'ring', delay: td + 0.04, x: b.x, y: b.y + 18, r: 56 * k, squash: 0.45, color: '#ffffff', width: 2.5, alpha: 0.6, life: 0.34 });   // 足もとの波
+    if (crit) this.fx({ type: 'speedLines', delay: td, x: b.x, y: b.y - 16, color: col, count: 26, alpha: 0.55, life: 0.3 });
+    if (kill) {
+      this.fx({ type: 'ring', delay: td + 0.06, x: b.x, y: b.y - 14, r: 104, color: col, width: 7, alpha: 0.85, life: 0.45 });
+      this.fx({ type: 'burst', delay: td + 0.05, x: b.x, y: b.y - 22, shapes: ['star', 'heart', 'dot'], colors: [col, '#ffffff', '#ff9bd0'], count: 20, speed: [110, 300], size: [3, 8], life: 0.7, glow: true });
+      this.emit('se', { id: 'killBlow', tx: u.tx, ty: u.ty, delay: td });
+    } else if (!splash) this.emit('se', { id: 'hitBody', tx: u.tx, ty: u.ty, delay: td, gain: crit ? 1 : 0.8 });
+  },
+
   /** スキルが子に当たった瞬間（combatSkills.skillHit から） */
   skillHitFx(u, dmg, delay, color) {
     const b = this.body(u);

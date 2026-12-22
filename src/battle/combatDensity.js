@@ -8,6 +8,7 @@ import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 import { heroDensityMul } from './heroUps.js';
+import { treeMul } from './skillTree.js';
 import { ownedHeroNodes } from './combatSpill.js';
 
 // 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
@@ -71,7 +72,8 @@ export const densityMethods = {
     const skill = unit ? edgeMasteryMul(edgeLevelOf(this.p, unit.speciesId), this.B).hitDensity : 1;   // 焦らしの上手な子ほど、よく濃くする
     const fin = finisher ? (D.finisherMul ?? 1) : 1;
     const ed = edge ? (D.edgeHitMul ?? 1) : 1;   // 焦らしの技：しっかり濃くなる
-    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low * skill * fin * ed) / Math.max(1, hitCount);
+    const web = unit?.speciesId ? treeMul(this.p, unit.speciesId, 'density', this.B) : 1;   // 2026-12-20：スキルウェブの縁「濃くする腕」
+    const gain = (D.hitGain * this.densifyMulOf(skillId, def) * low * skill * fin * ed * web) / Math.max(1, hitCount);
     return this.addDensity(gain, { full: edge });
   },
 

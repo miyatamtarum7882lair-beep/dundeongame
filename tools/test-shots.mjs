@@ -76,7 +76,8 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
   t.c.on('screenKissMark', (x) => marks.push(x));
   t.hero.setDir(1, 0);   // 彼女のほうを向いている：正面
   const mp0 = t.c.hs.mp;
-  run(t, SHOTS.loveBunny.everySec + 0.6 + 4 / SHOTS.loveBunny.speedTiles);
+  //   2026-12-22：構え（aimSec × aimMul）と弾の速さ（speedTiles × speedMul）は、いまの数字で待つ（前は 0.6 秒・speedMul なしで、くじが小さいと、届く前に見ていた）
+  { const L = SHOTS.loveBunny; run(t, L.everySec + L.aimSec * (B.shots.aimMul ?? 1) + 0.3 + 4 / (L.speedTiles * (B.shots.speedMul ?? 1))); }
   assert.ok(t.c.hs.mp < mp0, '当たると、我慢が削れる');
   assert.ok(marks.some((m) => m.scale > 1), '正面：大きなキスマーク');
   assert.equal(t.c.shotDir(e), 'front');

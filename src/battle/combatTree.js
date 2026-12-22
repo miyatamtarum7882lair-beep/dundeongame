@@ -14,6 +14,7 @@ import { SKILL_TREES } from '../data/skillTrees.js';
 import { noteWebGain } from './defeatChoice.js';
 import { webSnapshot } from '../ui/webProgress.js';
 import { pick } from '../core/util.js';
+import { ART_NAMES } from '../data/girlWebRim.js';
 
 // 伸ばしたい枝を、口にする（主人公は話さない。女の子が言う）
 const WANT_LINES = {
@@ -143,7 +144,24 @@ export const treeMethods = {
   },
 
   /** 段・ブリッジがいくつも進んだ：その子の上に 1 つ・ログ 1 行 */
+  /** 縁のいちばん遠いノード（2026-12-20）：新しい技を習った知らせ（ログは、いつも。その子が見えていれば、頭の上にも） */
+  announceLearn(evs, unit) {
+    for (const ev of evs) {
+      const art = ev.node?.effects?.find((x) => x.kind === 'learn')?.art;
+      if (!art || ev.lap) continue;
+      const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
+      this.emit('log', 'girlNote', { text: `${name}が、${ART_NAMES[art]}を習得した（スキルウェブの縁）` });
+      if (unit && this.exp.units.includes(unit)) {
+        const b = this.body(unit);
+        const h = this.head(unit);
+        this.fx({ type: 'callout', delay: 0.5, x: b.x, y: h.y - 92, text: `${ART_NAMES[art]}を習得♡`, color: '#ffd36b', size: 24, life: 2.6, rise: 16 });
+        this.fx({ type: 'burst', delay: 0.5, x: b.x, y: h.y, shapes: ['heart', 'star'], colors: ['#ffd36b', '#ff4fa3', '#ffffff'], count: 22, speed: [70, 200], size: [5, 10], life: 1.1, gravity: -45, glow: true });
+      }
+    }
+  },
+
   showWebSummary(speciesId, evs, unit) {
+    this.announceLearn(evs, unit);
     const name = ENEMIES_BY_ID[speciesId]?.name ?? speciesId;
     const nodes = evs.map((ev) => `「${ev.node?.name ?? ''}」`);
     this.emit('log', 'webSummary', { name, n: evs.length, nodes: nodes.length > 5 ? `${nodes.slice(0, 5).join('')} ほか ${nodes.length - 5} つ` : nodes.join('') });
@@ -230,11 +248,12 @@ export const treeMethods = {
       if (shown) {
         const b = this.body(unit);
         const h = this.head(unit);
-        this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `${lapTag}${branchLabel(ev.speciesId, ev.branch)} ${ev.stage}段「${ev.node?.name ?? ''}」${ev.lap ? '＋' : ''}`, color: br.color, size: 20, life: 2.2, rise: 14 });
+        this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `${lapTag}${branchLabel(ev.speciesId, ev.branch)} ${ev.rim ? ev.stage : `${ev.stage}段`}「${ev.node?.name ?? ''}」${ev.lap ? '＋' : ''}`, color: br.color, size: 20, life: 2.2, rise: 14 });
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 60, squash: 0.45, color: br.color, width: 5, alpha: 0.85, life: 0.8 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
       }
       if (se) this.emit('se', { id: 'webNode' });
+      this.announceLearn([ev], unit);
     } else if (ev.kind === 'webBridge') {
       this.emit('log', 'webBridge', { name, node: lapTag + (ev.node?.name ?? ''), desc: ev.node?.desc ?? '' });
       if (shown) {

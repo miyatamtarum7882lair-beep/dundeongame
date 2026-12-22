@@ -143,7 +143,8 @@ export const heroFinisherMethods = {
     const mul = (F.mul ?? 4.5) * (1 + bonus) * (1 + this.finUp('finPower'));   // 必殺の心得・冴え（2026-12-16）
     if (kept > 0) this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 22, text: `残り火 ${Math.round((kept / this.finNeed()) * 100)}%`, color: '#ffd23f', size: 14, life: 1.4 });
     this.hitStopAt(0.45, 'finisher');
-    for (const [i, u] of targets.entries()) this.skillHit(u, this.weaponSkillDmg(mul), 0.45 + i * 0.06, f.color);
+    this.skillSeq = 0;   // 必殺技も、ひとりずつ順番に当たる（2026-12-21。combatSkills.js の skillHit）
+    try { for (const u of targets) this.skillHit(u, this.weaponSkillDmg(mul), 0.45, f.color); } finally { this.skillSeq = null; }
     this.emit('log', 'girlNote', { text: FIN.log(f, targets.length) });
     this.emit('persist');
   },

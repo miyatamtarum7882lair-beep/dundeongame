@@ -51,8 +51,23 @@ function setup(id = 'maidAlly') {
   exp.refresh?.();
   exp.safeRoomStep();   // はじめて入った：回復
   // 部屋の外、ふちのそばに出す
+  //   2026-12-22：上下のふちしか探していなかったので、左右にしか出入り口のない部屋で見つからなかった。部屋の中から歩いて、いちばん近い外のマス
   let spot = null;
-  for (let d = 1; d <= 4 && !spot; d++) for (let x = r.x - d; x < r.x + r.w + d && !spot; x++) for (const y of [r.y - d, r.y + r.h - 1 + d]) if (!spot && exp.map.isWalkable(x, y) && !exp.unitAt(x, y) && !exp.inSafeRoom(x, y)) spot = { x, y };
+  {
+    const seen = new Set([`${exp.hero.tx},${exp.hero.ty}`]);
+    const q = [[exp.hero.tx, exp.hero.ty]];
+    while (q.length && !spot) {
+      const [x0, y0] = q.shift();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = x0 + dx;
+        const y = y0 + dy;
+        if (seen.has(`${x},${y}`) || !exp.map.isWalkable(x, y)) continue;
+        seen.add(`${x},${y}`);
+        if (!exp.inSafeRoom(x, y) && !exp.unitAt(x, y)) { spot = { x, y }; break; }
+        q.push([x, y]);
+      }
+    }
+  }
   assert.ok(spot, '外の空きマス');
   const a = c.lewdAllySpawn(id, spot.x, spot.y);
   assert.ok(a);

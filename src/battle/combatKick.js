@@ -17,6 +17,8 @@ import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPE
 import { OTAMA_HIT_LINES } from '../data/otamaLines.js';
 import { heroSpillLocked } from './heroUps.js';
 import { pick } from '../core/util.js';
+import { webArts } from './skillTree.js';
+import { learnedStyle } from '../data/girlWebRim.js';
 
 const K = (c) => c.B.kick ?? {};
 /** その種類の数値（balance の kick.types。無ければ、いままでの 1 種類） */
@@ -25,7 +27,17 @@ const typeCfg = (c, type) => ({ levels: K(c).levels ?? 3, nodes: K(c).nodes ?? 1
 export const kickMethods = {
   /** その子が、金的をする子か */
   kicker(e) {
-    return Boolean(e && e.kind === 'enemy' && KICKERS[e.speciesId]);
+    return Boolean(e && e.kind === 'enemy' && (KICKERS[e.speciesId] || webArts(this.p, e.speciesId, this.B).learned.has('kick')));   // 2026-12-20：スキルウェブの縁で、習った子も
+  },
+
+  /** その子の金的の型（もとからの子は data/kickLines.js。習った子は、その子に合った型） */
+  kickStyleOf(e) {
+    return KICKERS[e.speciesId] ?? learnedStyle(e.speciesId, 'kick');
+  },
+
+  /** スキルウェブの「金的」の強さ（効き目 power・出やすさ speed） */
+  kickArt(e) {
+    return webArts(this.p, e.speciesId, this.B).kick;
   },
 
   /** 構えている子（予告が出ている） */
@@ -55,7 +67,7 @@ export const kickMethods = {
     const hero = this.exp.hero;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
     if (this.kickReadyUnits().length) return false;   // 構えるのは、ひとりずつ
-    if (Math.random() >= (C.chance ?? 0.2)) return false;
+    if (Math.random() >= (C.chance ?? 0.2) * this.kickArt(e).speed) return false;
     this.kickWindup(e);
     return true;
   },
@@ -65,7 +77,7 @@ export const kickMethods = {
     const hero = this.exp.hero;
     const turn = this.exp?.turnCount ?? 0;
     const color = this.theme(e)?.main ?? '#ff6fb5';
-    const style = KICKERS[e.speciesId];
+    const style = this.kickStyleOf(e);
     const type = KICK_TYPES[forceType] ? forceType : pick(KICK_STYLES[style] ?? ['up']);
     e.kickType = type;
     e.kickReady = turn;
@@ -74,7 +86,7 @@ export const kickMethods = {
     e.setDir?.(Math.sign(hero.tx - e.tx), Math.sign(hero.ty - e.ty));
     this.warnTile({ x: hero.tx, y: hero.ty, color, label: KICK_TYPES[type]?.name ?? '金的', owner: `kick${e.id}`, turns: 1 });
     this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 70, text: KICK_TYPES[type]?.windup ?? '金的の構え……♡', color, size: 21, life: 1.6, wobble: 0.04 });
-    this.speak?.(e, pick(KICK_WINDUP_LINES[KICKERS[e.speciesId]] ?? KICK_WINDUP_LINES.imp));
+    this.speak?.(e, pick(KICK_WINDUP_LINES[this.kickStyleOf(e)] ?? KICK_WINDUP_LINES.imp));
     this.emit('se', { id: 'kickWindup', gain: 0.9 });
     this.emit('log', 'girlNote', { text: `${e.name}が、構えた……（次の番に、金的「${KICK_TYPES[type]?.name ?? '蹴り上げ'}」。となりから離れれば、よけられる）` });
     this.emit('kickWindup', { color, name: e.name, by: e.id, type });
@@ -126,7 +138,7 @@ export const kickMethods = {
     const swollen = this.otamaKickBonus?.() ?? { levels: 0, nodes: 0 };   // おたま肥大魔法でふくらんでいると、よけいにこぼれる（combatOtama.js）
     const loose = this.girlHook?.('kickBonus', e, type) ?? null;   // 水泳部の「ほぐし蹴り」（2026-12-19）：ほぐれのハートがはじけて、そのぶん多くこぼれる { levels, nodes, ache }
     const big = swollen.levels > 0;
-    const style = KICKERS[e.speciesId];
+    const style = this.kickStyleOf(e);
     const lines = big ? OTAMA_HIT_LINES : Math.random() < 0.5 && KICK_TYPE_LINES[type] ? KICK_TYPE_LINES[type] : KICK_HIT_LINES[style] ?? KICK_HIT_LINES.imp;
     this.speak?.(e, pick(lines));
     const hits = Math.max(1, T.hits ?? 1);
@@ -136,7 +148,8 @@ export const kickMethods = {
     const one = (i) => {
       const last = i === hits - 1;
       // 経験値が、まわりにこぼれる（ふくらんでいるぶんは、最後に）
-      const levels = (T.levels ?? 3) + (last ? swollen.levels + (loose?.levels ?? 0) : 0);
+      const artLv = (T.levels ?? 3) * this.kickArt(e).power;   // スキルウェブ：効き目のぶん、多くこぼれる（端数は、確率）
+      const levels = Math.floor(artLv) + (Math.random() < artLv - Math.floor(artLv) ? 1 : 0) + (last ? swollen.levels + (loose?.levels ?? 0) : 0);
       const made = this.spillFrom(e, levels, {
         label: `${info.name}……こぼれちゃった`, noCallout: !last,
         log: `金的「${info.name}」：${e.name}に、経験値が まわりにこぼれた（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
@@ -152,7 +165,7 @@ export const kickMethods = {
         }
       }
       // 濃さも上がる（2026-12-16 強化。我慢に余裕があっても）
-      if ((T.density ?? 0) > 0) this.addDensity(T.density, { noMpCut: true });
+      if ((T.density ?? 0) > 0) this.addDensity(T.density * this.kickArt(e).power, { noMpCut: true });
       if (i > 0) this.emit('se', { id: 'kickUp', gain: last ? 0.8 : 0.5 });
       if (last) {
         if (!result.made && !result.nodes) this.emit('log', 'girlNote', { text: `${e.name}に、金的された……（何もこぼれなかった）` });

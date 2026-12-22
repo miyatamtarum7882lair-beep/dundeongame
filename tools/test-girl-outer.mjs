@@ -15,7 +15,7 @@ const all = (n) => ({ charm: n, cruel: n, tease: n });
 
 // ---- データ：ウェブのある子は、みんな外周 6 つ ----
 {
-  assert.equal(WEB_NODE_TOTAL, 34, 'ノード 28 → 34');
+  assert.equal(WEB_NODE_TOTAL, 55, 'ノード 28 → 34 → 55（2026-12-20：尖り 9・縁 12）');
   for (const id of Object.keys(SKILL_TREES)) {
     const o = outerNodes(id);
     assert.ok(o && OUTER_NAMES[id], `${id}：外周`);
@@ -38,11 +38,11 @@ const all = (n) => ({ charm: n, cruel: n, tease: n });
 {
   const p = createDefaultSave().persistent;
   addTreePoints(p, 'kissDevil', all(54), B);
-  assert.equal(webOpenCount(p, 'kissDevil', B), 28, '段 5 まで：外周は、まだ');
+  assert.equal(webOpenCount(p, 'kissDevil', B), 37, '段 5 まで：外周は、まだ（28 ＋ 尖り 9。縁は、外周 1 の先）');
   assert.equal(lapsDone(p, 'kissDevil', B), 0, '外周を開くまで、1 周目のまま');
   const ev = addTreePoints(p, 'kissDevil', all(ONE - 54), B);
   assert.equal(ev.filter((e) => e.outer).length, 6, '外周 6 つが開いた知らせ');
-  assert.equal(webOpenCount(p, 'kissDevil', B), 34, '34 ぜんぶ');
+  assert.equal(webOpenCount(p, 'kissDevil', B), 55, '55 ぜんぶ');
   assert.equal(lapsDone(p, 'kissDevil', B), 1, '外周まで開いて、1 周');
   const v = treeView(p, 'kissDevil', B);
   assert.ok(v.branches.every((b) => b.outers.length === 2), '画面にも外周');
@@ -55,8 +55,8 @@ const all = (n) => ({ charm: n, cruel: n, tease: n });
   assert.equal(webSpillSkills(p, 'kissDevil', B).has(learn), false);
   addTreePoints(p, 'kissDevil', { charm: 82, tease: 82 }, B);
   assert.ok(webSpillSkills(p, 'kissDevil', B).has(learn), `「${learn}」がこぼれ技になった`);
-  assert.equal(webPickMul(p, 'kissDevil', B), 1.5);
-  assert.equal(webPickReach(p, 'kissDevil', B), 3);
+  assert.ok(Math.abs(webPickMul(p, 'kissDevil', B) - 1.5 * 1.15) < 1e-9, '拾い ×1.5（2026-12-20：縁「拾い上手」×1.15 も）');
+  assert.equal(webPickReach(p, 'kissDevil', B), 4, '3 マス（2026-12-20：縁「鼻のきく縁」+1 も）');
   addTreePoints(p, 'soleImp', { charm: 82 }, B);
   assert.equal(webSpillAdd(p, 'soleImp', B), 1, 'あしうら小悪魔：こぼし上手 +1');
 }

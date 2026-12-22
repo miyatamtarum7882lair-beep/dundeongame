@@ -126,6 +126,8 @@ import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { liftAt } from './dungeon/levels.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
 import { openWebMap } from './ui/webMapView.js';
+import { playIris } from './ui/screenIris.js';   // 画面の切り替わり（2026-12-21）
+import { padCell } from './core/input.js';
 import { openWebAltar } from './ui/webAltarView.js';
 import { openHeroWeb } from './ui/heroWebView.js';
 import { HeroWebHud } from './ui/heroWebHud.js';
@@ -154,7 +156,6 @@ import { TipScratchFx } from './ui/tipScratchFx.js';
 import { pinchTubeH } from './ui/tubeBust.js';
 import { SlimeSleeveFx } from './ui/slimeSleeveFx.js';   // 遠隔スライム操作魔法（2026-12-20）
 import { OfferDrainFx } from './ui/offerDrainFx.js';   // 管から捧げる（捧げの泉・部位の祭壇。2026-12-20）
-import { DuoPinchFx } from './ui/duoPinchFx.js';   // 組み合わせの「ふたりはさみ」（2026-12-20）
 import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
 import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女の子の言葉・オノマトペ・強い言葉
 import { OnomaLayer } from './ui/onoma.js';
@@ -702,6 +703,7 @@ combat.on('enemyChoiceStart', (info) => {
 combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
 // ヒットストップ（2026-12-13。core/timer.js）：主人公の攻撃が当たった瞬間に、時間を一瞬止める
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
+combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
@@ -752,6 +754,14 @@ const soloView = new SoloSceneView({
   playSE: (id, opts) => audio.playSE(id, opts),
   getPoint: (speciesId, attr) => getCharmPointsForAttr(save.persistent, speciesId, attr, B.charm)?.[0] ?? null   // その技の部位のチャームポイント
 });
+/** だれかのシーンのあいだで、管・オーブにかかっている演出が、そのシーンの子のものでない（止めておく） */
+function hudFxFrozen() {
+  const s = combat.solo;
+  if (!s) return false;
+  const ids = new Set(s.units.map((u) => u.id));
+  const owners = [...(combat.acaList?.() ?? []).map((st) => st.by), combat.slSleeve?.owner, combat.knead?.by];
+  return !owners.some((id) => id != null && ids.has(id));
+}
 combat.on('soloScene', (info) => {
   charmTouch.invite = null;
   soloView.show(info);
@@ -845,6 +855,11 @@ let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使�
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
 let spurtSid = null;       // ノードを抜き取った子（そのぴゅっは、この子のウェブへ。2026-12-15）
 let spurtBloom = 0;        // そのぴゅっで、その子のウェブに咲かせるノードの数
+// 絶頂のぴゅっを、射精音に合わせる（2026-12-21）：射精音（climaxBurst・climaxLevelDown）が鳴るたび、音の山（cumBeatSec 秒後）で、管から、ぴゅっ。
+//   拍が来ないまま、使われた濃さがたまったら、管のほうから射精音を頼む（onCumCall）
+const cumBeatLater = (delay = 0) => (densityGauge.cumCalled = true) && later(Math.max(0.01, delay + (B.expDensity.cumBeatSec ?? 0.3)), () => densityGauge.cumBeat());   // 音と同じ時計（ui/gameAudio.js も later）
+combat.on('se', ({ id, delay = 0 }) => { if (id === 'climaxBurst' || id === 'climaxLevelDown') cumBeatLater(delay); });
+densityGauge.onCumCall = () => { audio.playSE('climaxLevelDown', { gain: B.expDensity.cumCallGain ?? 0.8, exact: true }); cumBeatLater(0); };
 densityGauge.onSpurt = (k, big) => {
   if (!gaugeMouth || exploration.base) return;
   const sf = soloView.feedTarget?.() ?? null;
@@ -883,6 +898,17 @@ function feedHost() {
 }
 // 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
 const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
+let feedAcc = 0;   // まだ演出にしていない、小さな濃さの増え（2026-12-21）
+/** 濃さの増えを、演出 1 回ぶんにまとめる。増え以外（使われた・冷えた・薄れた）は、そのまま通す。まだ足りなければ null */
+function feedBatched(ev) {
+  if (!(ev.gain > 0) || ev.cooled || ev.decay || ev.spent) return ev;
+  const min = B.expDensity.feedBatch ?? 1;
+  feedAcc += ev.gain;
+  if (feedAcc < min) return null;
+  const gain = feedAcc;
+  feedAcc = 0;
+  return { ...ev, gain };
+}
 combat.on('expDensity', (ev) => {
   // 2026-12-13：濃さが使われて、ぴゅっぴゅするとき：相手（正面 → 後ろ → 横・シーンの主役）のチャームポイントが、管を搾る
   if (ev.spent) { const L = combat.squeezeLead?.(); feedLead = L?.unit ?? combat.climaxBinders?.()[0]?.unit ?? combat.climaxBy ?? combat.solo?.units?.[0] ?? feedLead; if (L) ev = { ...ev, part: L.tail ? 'tail' : L.part, tail: L.tail ?? null, partColor: combat.theme(L.unit)?.main ?? '#ff6fb8' }; }
@@ -892,7 +918,10 @@ combat.on('expDensity', (ev) => {
     onomaLayer.push({ text: sp.text, x: gaugeMouth.x + 170 + sp.lv * 24, y: gaugeMouth.y + 92, size: 20 + sp.lv * 6, strong: sp.lv >= 1, life: 1.1 + 0.25 * sp.lv, rise: 20 });
     if (sp.lv >= 1 && exploration.hero) { const q = battleFx.toScreen(combat.body(exploration.hero).x, combat.head(exploration.hero).y - 40); onomaLayer.push({ text: sp.text, x: q.x + 90, y: q.y - 36, size: 22 + sp.lv * 6, strong: true, life: 1.3, delay: 0.12, rise: 26 }); }
   }
-  densityGauge.onChange(ev); if (ev.gain > 0 && !ev.cooled && !ev.decay && !ev.spent) { levelHud.onFeed(ev.gain); heroWebHud.onFeed(ev.gain); } lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
+  // 2026-12-21：小さな増え方（ためられているあいだ、毎コマ +0.1 ほど）は、ためておいて、合わせて feedBatch（1）になったら、1 回ぶんの演出にする。
+  //   前は、1 コマごとに「濃さが届いた」演出が最小の数で出て、火花も雫も、上限に張りついていた（コマ数が倍なら、出る回数も倍）。大きく増えたときは、すぐ出す
+  const fed = feedBatched(ev);
+  if (fed) { densityGauge.onChange(fed); if (fed.gain > 0 && !fed.cooled && !fed.decay && !fed.spent) { levelHud.onFeed(fed.gain); heroWebHud.onFeed(fed.gain); } } lossAudio.onDensity(ev, { live: !exploration.base && !clock.paused }); });
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
   boundCharm.addSkillShow(unit, { title, sub, color, kind }, B.ui.fontFamily);
@@ -1105,9 +1134,6 @@ combat.on('tipScratch', (ev) => tipScratchFx.start(ev));
 // サキュバス学園の子（2026-12-18。battle/combatAcademy.js・ui/academyFx.js）：続いている搾り取りを、ゲージ・オーブに直接。'aca' の 1 本を、その子の演出へ配る
 const academyFx = new AcademyFx({ font: B.ui.fontFamily });
 combat.on('aca', (ev) => academyFx.event(ev));
-// 組み合わせの「ふたりはさみ」（2026-12-20。battle/combatGirlCombo.js の duoPinch・ui/duoPinchFx.js）：組の子のチャームポイントが、濃さの管を左右からはさむ
-const duoPinchFx = new DuoPinchFx({ font: B.ui.fontFamily });
-combat.on('duoPinch', (ev) => duoPinchFx.event(ev));
 // 遠隔スライム操作魔法（2026-12-20。battle/girls/slimeSleeve.js・ui/slimeSleeveFx.js）：筒のスライムが、濃さの管を包んで上下する
 const slimeSleeveFx = new SlimeSleeveFx({ font: B.ui.fontFamily, len: B.slimeSleeve?.len ?? 0.7 });
 combat.on('slime', (ev) => slimeSleeveFx.event(ev));
@@ -1219,12 +1245,13 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   tipScratchFx.clear();
   ringStrokeFx.clear();
   academyFx.clear();   // 学園の子の演出（2026-12-18）
-  duoPinchFx.clear();
   slimeSleeveFx.clear();
   offerDrainFx.clear();
   bodyMarks.clearNow();
   floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
+  // 2026-12-21：画面の切り替わり。暗い桃色の幕が、まん中から丸くひらく（階の名前は、もとからある題字が出すので、幕には書かない）
+  if (!exploration.base && !titleActive) { audio.playSE('irisOpen'); playIris(); }
   bgm.setBoss(Boolean(exploration.map?.boss || exploration.map?.bossMusic));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
@@ -1702,6 +1729,7 @@ function startStageWithConfirm(s) {
 }
 
 function showBaseCamp({ room = 'camp' } = {}) {
+  if (!titleActive && !exploration.base) { audio.playSE('irisOpen'); playIris(); }   // 冒険から戻った（2026-12-21）
   closeTitle();
   titleActive = false;
   bgm.setStage(null);   // 拠点は、いつもの曲
@@ -1716,7 +1744,6 @@ function showBaseCamp({ room = 'camp' } = {}) {
   otamaFx.clear();   // おたま肥大
   sealTagFx.clear(); ringStrokeFx.clear(); syringeFx.clear(); tipScratchFx.clear();   // 東洋の町の子の札・指わっか・注射・カリカリ（2026-12-15）
   academyFx.clear();   // 学園の子の演出（2026-12-18）
-  duoPinchFx.clear();
   slimeSleeveFx.clear();
   offerDrainFx.clear();
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
@@ -2456,6 +2483,13 @@ function aimFrame() {
   input.gestures = gesturesOk();
   const pr = input.press;
   const now = performance.now();
+  // ます目の上で、向きが変わるたびに、小さな音（2026-12-21）
+  if (pr && !pr.aim && input.gesture.padPx > 0) {
+    const c = padCell(input.pointer.x - pr.x, input.pointer.y - pr.y, input.gesture.padPx);
+    const key = `${c.dx},${c.dy}`;
+    if (pr.padKey != null && pr.padKey !== key) audio.playSE('padTick');
+    pr.padKey = key;
+  }
   holdCue = null;
   const holdMs = (B.aim?.holdMs ?? 280) * holdMul();
   const holding = pr && !pr.aim && !aim.active()
@@ -2516,6 +2550,7 @@ function aimSkillEnter(ev) {
   const ok = dirs.some(([dx, dy]) => (dx || dy) && !combat.aimPreview(id, dx, dy).why);
   if (!ok) {
     floatLog.push({ text: combat.skillBlocked(id) ?? '今は使えない', color: 'white', mark: '✦', key: 'magicFail' });
+    if (combat.heroSealed?.()) { audio.playSE('sealDeny'); hud.sealEvent({ phase: 'deny' }); }   // 封印：押しても開かない（2026-12-21）
     return true;
   }
   aim.enter(id, false);
@@ -2626,6 +2661,7 @@ function handleInput() {
       continue;
     }
     if (ev.action === 'aimCancel') continue;
+    if (ev.action === 'flickCancel') { audio.playSE('padCancel'); continue; }   // ます目のまん中へ戻して離した：やめる（2026-12-21）
     if (ev.action === 'pause') {
       clock.togglePause('esc');
       continue;
@@ -2799,7 +2835,7 @@ const effects = createScreenEffects({
 
 // 攻撃準備（2026-12-08。ui/aimMode.js）：左クリックの長押し・スキル。時間を止めて、当たる場所とだれがどこにいるかを見せる
 const aim = createAimMode({ B, exploration, combat, battleFx, viewZoom, effects, clock, input });
-Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26 });
+Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26, padPx: B.aim?.padPx ?? 0 });   // padPx（2026-12-21）：押した所の 3×3 のます目で、攻撃の向きを決める
 
 // マップの上に描くもの（ui/worldOverlays.js）
 const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => titleActive, unitView: (u) => dungeonView.viewFor(u) });
@@ -2990,6 +3026,7 @@ function render() {
   drainFx.drawParticles(gHires);
   const hudK = hudScaleOf(save);
   withHudScale(gHires, hudK, 16, 84, () => drawPartyPanel(gHires, exploration, B));
+  densityGauge.cumSync = !titleActive && !exploration.base && Boolean(combat.climax?.isClimax?.());   // 絶頂の最中：ぴゅっは、射精音の拍で（2026-12-21）
   densityGauge.update(clock.realDtSec, combat.expDensity());
   // 2026-12-12：経験値の濃さの管の下に、レベルの宝石。細い首でつながっていて、濃くなるたびに宝石から管へ供給される（ui/levelHud.js・ui/densityGauge.js）
   // 2026-12-15：レベルの宝石（左）と勇者のウェブ（右）を同じ大きさにして、濃さの管をはさんで左右対称に置く。
@@ -3011,7 +3048,7 @@ function render() {
   const vol = inRun ? densityGauge.volume() : 1;
   const tsc = tubeScale(vol);
   // 2026-12-20（10）：胸が管をはさんでいるあいだ（乳圧・ぱふぱふ・谷間・天秤）は、管を小さくする：濃さでふくらんだ分は無しにして、谷間の上に、管の上 1 割だけが出る高さへ（ui/tubeBust.js の pinchTubeH）
-  tubePinchK += ((inRun && (academyFx.tubePinched() || duoPinchFx.pinching()) ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
+  tubePinchK += ((inRun && academyFx.tubePinched() ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
   densityGauge.pinchK = tubePinchK;
   const pinchH = pinchTubeH(2 * (LV.r + 16) + WEB_R + LV.r);
   const tubeH = 150 * tsc.h + (Math.min(150 * tsc.h, pinchH) - 150 * tsc.h) * tubePinchK;   // 2026-12-20：×1.00（濃さ 0）のときの高さを、少し低く（170 → 150）
@@ -3038,7 +3075,7 @@ function render() {
   // 札（ほぐされ・おたま肥大・金的の構え）：管の上の右に、上から順に積む（相手のウェブの名札と重ねない）
   const labelLeft = TX + tubeW / 2 + 8;
   const labelYs = {};
-  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ...academyFx.labelKeys().map((k) => [`aca_${k}`, inRun]), ['duo', inRun && duoPinchFx.labelOn()], ['slime', inRun && slimeSleeveFx.labelOn()], ['offer', inRun && offerDrainFx.labelOn()], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
+  { let i = 0; for (const [k, on] of [['knead', Boolean(combat.knead)], ['otama', Boolean(save.currentRun?.otama) && inRun], ['seal', inRun && Boolean(combat.sealOn?.())], ['ring', inRun && ringStrokeFx.active()], ['dose', inRun && (combat.eastDose?.() ?? 0) > 0], ['tentacle', inRun && tentacleFx.active()], ...academyFx.labelKeys().map((k) => [`aca_${k}`, inRun]), ['slime', inRun && slimeSleeveFx.labelOn()], ['offer', inRun && offerDrainFx.labelOn()], ['kick', true]]) if (on) labelYs[k] = gaugeY + 12 + 22 * i++; }
   kickFx.update(titleActive || exploration.base ? 0 : clock.realDtSec, { lx: LV.cx, wx: WX, y: gemY, r: lvR, wr: webR, tx: TX, oy: OY, labelLeft, labelY: labelYs.kick });   // 札は、管の上の右（相手のウェブの名札と重ねない）
   const kLv = kickFx.offset('level');
   const kWeb = kickFx.offset('web');
@@ -3061,15 +3098,17 @@ function render() {
   const webOn = !titleActive;
   if (webOn) {
     heroWebHud.place({ cx: WX + kWeb.dx, cy: gemY + kWeb.dy, r: WEB_R, mouthA: -Math.PI - MOUTH_A, join });
-    kneadFx.update(clock.realDtSec, Boolean(combat.kneadOn?.()) && !exploration.base);
+    // 2026-12-21：だれかのシーン（その子の絶頂）のあいだは、管・オーブにかかっている、ほかの子の演出を止めておく（前は、耳舐めで果てるシーンのうしろで、
+    //   胸・スライムの筒・もみほぐし・触手が、動き続けていた）。シーンの子が、自分でかけている演出は、そのまま動く
+    const hudFxDt = hudFxFrozen() ? 0 : clock.realDtSec;
+    kneadFx.update(hudFxDt, Boolean(combat.kneadOn?.()) && !exploration.base);
     onomaLayer.update(clock.realDtSec);
     sealTagFx.update(clock.realDtSec); ringStrokeFx.update(clock.realDtSec); syringeFx.update(clock.realDtSec); tipScratchFx.update(clock.realDtSec);   // 東洋の町の子（2026-12-15）
-    tentacleFx.update(inRun ? clock.realDtSec : 0);
-    duoPinchFx.update(inRun ? clock.realDtSec : 0);
-    slimeSleeveFx.update(inRun ? clock.realDtSec : 0);
+    tentacleFx.update(inRun ? hudFxDt : 0);
+    slimeSleeveFx.update(inRun ? hudFxDt : 0);
     offerDrainFx.update(inRun ? clock.realDtSec : 0);
     academyFx.climax(inRun && combat.climax.isClimax());   // 胸で管をはさんでいるあいだの絶頂：谷間に雫が残る（2026-12-20）
-    academyFx.update(inRun ? clock.realDtSec : 0);   // 学園の子（2026-12-18）
+    academyFx.update(inRun ? hudFxDt : 0);   // 学園の子（2026-12-18）
     { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const aq = academyFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * aq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * aq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0) + aq.dx, dy: prs.web.dy + aq.dy }; }   // 学園の子（足指つまみ・キスマーク）も
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
@@ -3116,7 +3155,6 @@ function render() {
         sealTagFx.turns = combat.sealLeft?.() ?? sealTagFx.turns;
         sealTagFx.draw(gHires, { tube, surfY: densityGauge.surfY, labelLeft, labelY: labelYs.seal });
         if (academyAt) academyFx.draw(gHires, academyAt);
-        duoPinchFx.draw(gHires, { tube, labelLeft, labelY: labelYs.duo });   // ふたりはさみ（2026-12-20）
         slimeSleeveFx.draw(gHires, { tube, labelLeft, labelY: labelYs.slime });   // 遠隔スライム操作魔法（2026-12-20）
         offerDrainFx.draw(gHires, { tube, labelLeft, labelY: labelYs.offer });   // 管から捧げる（2026-12-20）
         densityGauge.drawMulAt(gHires, TX, gaugeY - 12, B.ui.fontFamily, tubePinchK);   // 胸が管をはさんでいるあいだ：倍率は、谷間から出た管の先の上に   // 学園の子（2026-12-18）：お尻・筆と淫紋・キスマーク・足・南京錠

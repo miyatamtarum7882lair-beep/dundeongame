@@ -571,7 +571,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       for (const k of WEB_WORLD.knots) if (near(k.x, k.y, 24)) return { type: 'knot', k };
       for (const lin of LINEAGE_IDS) { const c = WEB_WORLD.cores[lin]; if (c && near(c.x, c.y, 52)) return { type: 'core', lin }; }
     }
-    const place = WEB_WORLD.places.find((s) => Math.hypot(wpt.x - s.x, wpt.y - s.y) <= 455) ?? null;
+    const place = WEB_WORLD.places.find((s) => Math.hypot(wpt.x - s.x, wpt.y - s.y) <= 700) ?? null;
     if (!place) return null;
     const q = W2S(place.x, place.y);
     if (isAllyPlace(place)) {

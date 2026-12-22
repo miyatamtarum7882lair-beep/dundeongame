@@ -595,7 +595,7 @@ export const signatureMethods = {
           break;
         case 'ear':
           earUp(this, h.n);
-          if (isEarLicker(owner) && lickFree(this, owner)) lickAim(this, owner, { fast: true });
+          if (isEarLicker(owner, this) && lickFree(this, owner)) lickAim(this, owner, { fast: true });
           notes.push('耳がとろける');
           break;
         case 'lure': {

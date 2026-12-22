@@ -49,7 +49,8 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
     assert.equal(m.kind, 'skillMul', '間の小さなノード 1 つ：その子の誘いの技が伸びる（2026-12-11：全員おなじ +2% はやめた）');
     assert.ok(Math.abs(webSkillMul(p, 'kissDevil', m.skills[0], B) - m.value) < 1e-9); }
   ev = addTreePoints(p, 'kissDevil', { cruel: 60 }, B);
-  assert.equal(ev.filter((e) => !e.lap).length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
+  assert.equal(ev.filter((e) => !e.lap && !e.rim).length, 4, '一度に何段でも上がる（ゾーンは 4 つまで）');
+  assert.equal(ev.filter((e) => e.rim).length, 3, '2026-12-20：あいだの尖り 3 つも開く');
   assert.equal(ev.filter((e) => e.lap === 2).length, 0, '外周（段 6・7）を開くまで、2 周目には行かない（2026-11-29）');
   assert.equal(branchStage(p, 'kissDevil', 'cruel', B), 5);
   assert.equal(treeComplete(p, 'kissDevil'), false);

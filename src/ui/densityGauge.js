@@ -84,6 +84,11 @@ export class DensityGauge {
     this.spurts = [];      // 管の口から噴き出した雫 { x, y, vx, vy, t, life, s }（口からの位置）
     this.spentAcc = 0;     // まだ噴き出していない、使われた濃さ
     this.spurtCd = 0;
+    // 絶頂のあいだ（2026-12-21）：ぴゅっは、射精音の拍に合わせる（cumBeat）。使われた分は、拍までためておく
+    this.cumSync = false;  // main.js が、毎コマ入れる（絶頂の最中か）
+    this.cumWait = 0;      // ためたまま、拍を待っている秒
+    this.cumCalled = false; // 自分で射精音を頼んで、その拍を待っている
+    this.onCumCall = null; // 拍が来ないので、射精音を頼む（main.js が鳴らして、拍で cumBeat を呼ぶ）
     this.squeeze = 0;      // 噴き出す瞬間：管が、きゅっと細くなる
     this.jet = 0;          // 口から立つ白い筋
     this.jetBig = false;   // どぴゅっ：筋が太く、高い（2026-12-12）
@@ -230,6 +235,23 @@ export class DensityGauge {
     this.onSpurt?.(k, big);   // 2026-12-14：相手（ウェブ・一枚絵のチャームポイント）へ雫を飛ばす（ui/densityFeedFx.js）
   }
 
+  /**
+   * 射精音の拍（2026-12-21）：音の山に合わせて、ぴゅっ。ためていた分を、いちどに出す（ためが無くても、小さく出る）
+   */
+  cumBeat() {
+    const D = this.B.expDensity;
+    const now = typeof performance !== 'undefined' ? performance.now() / 1000 : Date.now() / 1000;
+    if (now - (this.cumBeatAt ?? -9) < 0.15) return;   // 射精音が重なって鳴った：ぴゅっは 1 回
+    this.cumBeatAt = now;
+    const big = Boolean(this.finalSpurt);
+    this.spurt(Math.max(this.spentAcc, (D.spurtRef ?? 50) * (D.cumBeatMin ?? 0.5)), big);
+    this.spentAcc = 0;
+    this.finalSpurt = false;
+    this.cumWait = 0;
+    this.cumCalled = false;
+    this.spurtCd = big ? 0.5 : 0.32;
+  }
+
   update(dt, value) {
     for (const q of this.incoming) q.t += dt;
     for (const q of this.incoming.filter((x) => x.t >= GATHER + RISE)) this.arrive(q);
@@ -253,7 +275,14 @@ export class DensityGauge {
     this.drops = this.drops.filter((d) => d.t < d.life);
     // ぴゅっ：使われた分を、間をおいて噴き出す（細かく何度も使われても、ぴゅっ、ぴゅっ、と区切って）
     this.spurtCd = Math.max(0, this.spurtCd - dt);
-    if (this.spentAcc > 0.05 && this.spurtCd <= 0) {
+    if (this.cumSync) {
+      // 絶頂の最中：だらだら出さない。射精音の拍（cumBeat）で、ぴゅっ。拍が cumSyncWaitSec 来なければ、射精音を頼む
+      if (this.spentAcc > 0.05) {
+        this.cumWait += dt;
+        if (!this.cumCalled && this.cumWait >= (this.B.expDensity.cumSyncWaitSec ?? 0.6)) { this.cumCalled = true; this.onCumCall?.(); }
+        if (this.cumWait > 2) this.cumBeat();   // 音が鳴らせなかったとき：ためこまない
+      }
+    } else if (this.spentAcc > 0.05 && this.spurtCd <= 0) {
       const big = Boolean(this.finalSpurt);
       this.spurt(this.spentAcc, big);
       this.spentAcc = 0;

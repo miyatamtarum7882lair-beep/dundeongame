@@ -19,7 +19,7 @@
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { pick } from '../common.js';
-import { registerLickHook, lickEnd, lickAim, lickBoth, earOf, earUp, EAR } from './earLick.js';
+import { registerLickHook, lickEnd, lickAim, lickFree, lickBoth, earOf, earUp, EAR } from './earLick.js';
 import { DIRS8, canStep, chebyshev } from '../../../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../../../dungeon/levels.js';
 import { ATTR_WEAKNESS } from '../../../data/weaknesses.js';
@@ -49,15 +49,14 @@ function soften(c, e, n) {
   if (before < (cfg(c).zakoAt ?? 70) && earOf(c) >= (cfg(c).zakoAt ?? 70)) zakoCall(c, e);
 }
 
-/** 耳そうじ・耳かして？：すぐに魔法が届く（両耳なら、そのまま両耳に） */
+/** 耳そうじ・耳かして？：すぐに魔法が届く（片耳。both：近くの耳舐めの子を、もう片方の耳へ呼ぶ。2026-12-20：ひとりでは、両耳にならない） */
 function lickNow(c, e, { both = false } = {}) {
-  const cur = c.bmLick;
-  if (cur?.phase === 'lick') {
-    if (both || cur.owner !== e.id) lickBoth(c, c.exp.units.find((u) => u.id === cur.owner) ?? e);
+  if (lickFree(c, e)) {
+    lickAim(c, e, { fast: true });
+    if (both) c.later(0.8, () => { if (c.exp.units.includes(e) && e.hp > 0) lickBoth(c, e); });
     return;
   }
-  lickAim(c, e, { fast: true });
-  if (both) c.bmLick.wantBoth = true;
+  if (both) lickBoth(c, e);
 }
 
 // ---------------- 間合い（2026-12-03） ----------------
@@ -213,7 +212,6 @@ export function pickBrattyBait(c, pk) {
 
 // 遠隔耳舐め魔法（2026-12-03：毎フレームの処理は combatGirls.girlRealtime → earLick.earLickRealtime）。なめるたびに：両耳・ざこ実況
 registerLickHook(ID, (c, e) => {
-  if (c.bmLick?.wantBoth) { c.bmLick.wantBoth = false; lickBoth(c, e); }
   if (earOf(c) >= (cfg(c).zakoAt ?? 70)) zakoCall(c, e);
 });
 

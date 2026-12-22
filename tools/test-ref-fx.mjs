@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { tubeTopPath, CleavageDrips } from '../src/ui/tubeBust.js';
 import { AcademyFx } from '../src/ui/academyFx.js';
-import { DuoPinchFx } from '../src/ui/duoPinchFx.js';
 
 // ---- 管の先：谷間のふちが、管の先より上なら、何も見えない。下なら、先から、谷間の V 字までが見える ----
 {
@@ -58,21 +57,6 @@ import { DuoPinchFx } from '../src/ui/duoPinchFx.js';
   assert.equal(fx.drips.length, 0);
 }
 
-// ---- むにむにし合う：かわりばんこの組は、左右の押しこみが、半拍ずれる（合わせ目が、左右に行き来する）。そろえての組は、ほぼ同じ ----
-{
-  const slot = (id, part) => ({ id, part, color: '#ff80c0' });
-  const alt = new DuoPinchFx({});
-  alt.event({ phase: 'on', name: 't', left: slot('cleavageWitch', 'bust'), right: slot('seniorWitch', 'bust'), turns: 3, mode: 'alt' });
-  let lo = 1; let hi = -1;
-  for (let i = 0; i < 80; i++) { alt.update(0.02); const d = alt.press(-1) - alt.press(1); lo = Math.min(lo, d); hi = Math.max(hi, d); }
-  assert.ok(lo < -0.6 && hi > 0.6, `かわりばんこ：合わせ目が、左右へ動く（${lo.toFixed(2)}〜${hi.toFixed(2)}）`);
-  const sync = new DuoPinchFx({});
-  sync.event({ phase: 'on', name: 't', left: slot('cleavageWitch', 'bust'), right: slot('seniorWitch', 'bust'), turns: 3, mode: 'sync' });
-  let worst = 0;
-  for (let i = 0; i < 80; i++) { sync.update(0.02); worst = Math.max(worst, Math.abs(sync.press(-1) - sync.press(1))); }
-  assert.ok(worst < 0.75, `そろえて：左右は、ほぼいっしょ（${worst.toFixed(2)}）`);
-  assert.equal(alt.layout().kind, 'duo');
-}
 console.log('ref fx: ok');
 
 // ---- 波の形（2026-12-20（13）。参考用です を測った形）：-1〜1・くり返す・止まっている時間のほうが長い・型ごとに、下と上の止まり方がちがう ----

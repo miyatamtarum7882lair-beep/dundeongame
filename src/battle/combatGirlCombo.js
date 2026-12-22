@@ -502,14 +502,13 @@ export const girlComboMethods = {
    *   turns ターンのあいだ、毎ターン、こすって、濃さ +density（最後のターンは ×finalMul）。レベルも雫も取らない。
    *   はさんでいる子が 2 人、range マス以内にいるあいだ続く。離れる・倒すと、ほどける（かならず、ほどける）。
    *   効果：{ do: 'pinch', turns, density, finalMul, range, parts: [部位…]（省略：その子の部位）, tip: 管の先に回る子の番号（3 人組）, mode: 'alt' かわりばんこ・'sync' そろえて }
-   *   HUD の演出へは 'duoPinch'（ui/duoPinchFx.js）
+   *   2026-12-21：管をはさむ HUD の演出（ui/duoPinchFx.js）は、消した。しくみ（ふたりがそばにいるあいだ、ターンごとに濃くなる）と、札・ログだけ
    */
   duoPinchStart(combo, f) {
     const E = this.comboEntry(combo);
     const ex = this.exp;
     const units = this.comboUnits(combo).filter((u) => alive(this, u));
     if (!E || units.length < 2 || ex.duoPinch || this.defeated) return false;
-    if (orbHeld(this, 'level') || orbHeld(this, 'web')) return false;   // 学園の子が、管・オーブを押さえているあいだは、はさめない
     const S = units.map((u) => ({ id: u.speciesId, unit: u.id, name: u.name, part: f.parts?.[E.members.indexOf(u.speciesId)] ?? this.attrOf?.(u.speciesId, 'bust') ?? 'bust', color: this.theme(u).main }));
     // 置き方：管の先に回る子（tip。口・足・お尻）と、左右の 2 人。2 人組で片方が口なら、口が先・もう片方が、左右からはさむ
     const ti = f.tip != null ? S.findIndex((s) => s.id === E.members[f.tip]) : (S.length === 2 ? S.findIndex((s) => s.part === 'mouth') : -1);
@@ -524,8 +523,8 @@ export const girlComboMethods = {
     this.emit('duoPinch', { phase: 'on', name: E.name, left, right, tip, turns, mode: f.mode ?? 'alt' });
     this.emit('se', { id: 'pafuBounce', gain: 0.8 });
     const hero = ex.hero;
-    this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 130, text: `${PINCH_WORD[left.part] ?? ''}と${PINCH_WORD[right.part] ?? ''}に、管をはさまれた……♡`, color: left.color, size: 18, life: 1.6 });
-    this.emit('log', 'girlNote', { text: `${E.name}……${S.map((s) => s.name).join('と')}に、経験値の濃さの管をはさまれた（${turns} ターン）。こすられるたびに、濃くなる。2 人から ${ex.duoPinch.range} マスより離れるか、どちらかを倒すと、ほどける` });
+    this.fx({ type: 'callout', delay: 0.3, x: this.body(hero).x, y: this.head(hero).y - 130, text: `${PINCH_WORD[left.part] ?? ''}と${PINCH_WORD[right.part] ?? ''}で、ふたりがかり……♡`, color: left.color, size: 18, life: 1.6 });
+    this.emit('log', 'girlNote', { text: `${E.name}……${S.map((s) => s.name).join('と')}に、ふたりがかりで責められている（${turns} ターン）。ターンごとに、経験値が濃くなる。2 人から ${ex.duoPinch.range} マスより離れるか、どちらかを倒すと、ほどける` });
     return true;
   },
 
@@ -556,7 +555,7 @@ export const girlComboMethods = {
     if (!dp) return;
     ex.duoPinch = null;
     this.emit('duoPinch', { phase: 'off', why });
-    this.emit('log', 'girlNote', { text: why === 'done' ? `${dp.name}：はさんでいた管が、はなされた（濃さ +${Math.round(dp.sum)}）` : `${dp.name}：はさんでいた管が、ほどけた${why === 'away' ? '（離れた）' : ''}` });
+    this.emit('log', 'girlNote', { text: why === 'done' ? `${dp.name}：ふたりがかりが、終わった（濃さ +${Math.round(dp.sum)}）` : `${dp.name}：ふたりがかりが、ほどけた${why === 'away' ? '（離れた）' : ''}` });
   },
 
   /** 頭の上の「♥組」の札：その階に、組の相方がいる子（2026-12-01：相方は、生きていて・眠っていない子だけ。表示のたびにも確かめる：comboTagLive） */

@@ -78,7 +78,7 @@ const openAll = (p, id) => { const st = treeState(p, id); st.pts = { charm: 54, 
   // meterGain：溜まりやすい
   openAll(t.p, 'hypnoSister');
   const h = addMeter(t.c, 'hypnoSister.hypno', 10, { max: 100 });
-  assert.ok(Math.abs(h - 10 * 1.3 * 1.12) < 1e-9, '導き手：催眠 ×1.3（2026-12-11：小さなノード「催眠の育ち」×1.12 も）');
+  assert.ok(Math.abs(h - 10 * 1.3 * 1.12 * 1.1 * 1.15 * 1.2) < 1e-9, '導き手：催眠 ×1.3（2026-12-11：小さなノード「催眠の育ち」×1.12 も。2026-12-20：尖り 3 つ ×1.1・×1.15・×1.2 も）');
   // onHit：当たると一時状態
   openAll(t.p, 'bigHipBunny');
   const bh = t.exp.spawnEnemy('bigHipBunny', t.hero.tx - 1, t.hero.ty, 30);

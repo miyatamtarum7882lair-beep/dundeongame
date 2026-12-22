@@ -64,6 +64,32 @@ export const skillMethods = {
       hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * breath)));
     }
     for (const u of this.exp.units ?? []) if (u.kind === 'enemy' && u.sealTurns > 0) u.sealTurns -= 1;
+    this.heroSealTurnFx();
+  },
+
+  /**
+   * 封印のあいだ、ターンの終わりごとに（2026-12-21）：主人公の頭の上に、小さな鎖と「封印（あと n）」。解けるターンには「封印が、解けた」と音
+   */
+  heroSealTurnFx() {
+    const s = this.save.currentRun.heroSeal;
+    const hero = this.exp?.hero;
+    if (!s || s.ended || !hero) return;
+    const left = this.heroSealed();   // つぎの行動で、まだ封じられているか（ターンの数は、行動のはじめに進んでいる）   // このターンが終わったあと、残るターン
+    const hb = this.body(hero);
+    const hy = this.head(hero).y;
+    const col = '#b49bff';
+    if (left > 0) {
+      this.fx({ type: 'swirl', x: hb.x, y: hy - 6, shapes: ['chain', 'talisman'], colors: [col, '#e8dcff'], count: 6, r0: 30, r1: 12, turns: 0.6, life: 0.7, size: [5, 8], glow: true });
+      this.fx({ type: 'callout', x: hb.x, y: hy - 34, text: `🔒 封印（あと ${left}）`, color: col, size: 13, life: 1.1, rise: 4 });
+      return;
+    }
+    s.ended = true;
+    this.fx({ type: 'burst', x: hb.x, y: hb.y - 24, shapes: ['chain', 'star', 'dot'], colors: [col, '#ffffff', '#ffe066'], count: 22, speed: [70, 200], size: [4, 9], life: 0.8, gravity: 120, glow: true });
+    this.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 80, color: '#ffe066', width: 5, alpha: 0.9, life: 0.5 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 70, text: '🔓 封印が、解けた', color: '#ffe066', size: 22, life: 1.6, wobble: 0.04 });
+    this.emit('se', { id: 'sealBreak', gain: 1 });
+    this.emit('heroSealHud', { phase: 'off' });
+    this.emit('log', 'girlNote', { text: '封印が解けた（スキルが、また使える）' });
   },
 
   /** 封印の印の的（射程内の、見えている、いちばん近い敵） */
@@ -176,7 +202,8 @@ export const skillMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 60, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 26, life: 1.3, wobble: 0.06 });
     this.heroSkillCastFx?.(s, id, hero, hb, hy);   // 使った瞬間の演出（2026-12-13。heroSkillFx.js）
     if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
-    this[`skill_${id}`]?.(s, hero, hb, hy);
+    this.skillSeq = 0;   // 2026-12-21：何人にも当たるスキルは、1 人ずつ順番に当たる（skillHit が、当たるたびに間をあける）
+    try { this[`skill_${id}`]?.(s, hero, hb, hy); } finally { this.skillSeq = null; }
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
     this.tetherFire?.('skill');   // 紐付け：技を使うたびに、あの子の声（2026-12-05）
     if (s.weapon) this.techUsed(id);
@@ -221,6 +248,12 @@ export const skillMethods = {
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
     u = this.coverFor(u);   // かばう
+    if (this.skillSeq != null) {   // 順番に当たる（2026-12-21）：2 人目からは、seqGap 秒ずつ遅れて当たる
+      const H = this.B.hitStop ?? {};
+      const n = this.skillSeq++;
+      delay += Math.min(H.seqMax ?? 0.9, n * (H.seqGap ?? 0.12));
+      if (n > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n } });
+    }
     const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
     dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));

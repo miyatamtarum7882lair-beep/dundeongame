@@ -211,7 +211,8 @@ export const drainSlimeMethods = {
     if (!can) return;
     run.slimeClimaxAt = turn;
     this.fx({ type: 'wash', color: '#7a4fd0', alpha: 0.35, mode: 'full', life: 1.6, inSec: 0.2 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: 'お腹のスライムだけで……果てさせられる', color: '#c9ff9f', size: 26, life: 2.2, wobble: 0.1 });
+    // 2026-12-22：札は、0.6 秒後のシーンが始まるころに消す（前は 2.2 秒残って、シーンの題と、同じ文が 2 つ並んでいた。npm run proof -- drainSlime）
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 140, text: 'お腹のスライムだけで……果てさせられる', color: '#c9ff9f', size: 26, life: 1.1, wobble: 0.1 });
     this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['bubble', 'heart', 'dot'], colors: ['#c9ff9f', '#b48cff', '#ff9fd0'], count: 30, r0: 160, r1: 8, turns: 1.4, life: 1.2, size: [4, 9], glow: true });
     this.emit('se', { id: 'slimeCrawl', gain: 1.1 });
     this.emit('log', 'girlNote', { text: 'お腹のドレインスライムがうごめいて、スライムだけで果てた（スライムイキ）' });

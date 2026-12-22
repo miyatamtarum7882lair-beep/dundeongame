@@ -153,7 +153,7 @@ const LA = { ...B.girls.brattyMaid.kit.lick, ...EAR_LICKERS.twinAngel.lick };
   assert.ok(lost > solo * 1.3, `両耳なめは、片耳より強く削る（${Math.round(lost)} > ${Math.round(solo)}）`);
   assert.ok(TWIN_STEREO.mpMul > 1);
 }
-// ほかの耳舐めの子（ネコメイド）がなめていると、双子は 2 つめの枠に入れない（同時は双子だけ）
+// ネコメイドが右耳をなめていると、右耳と決まっている妹は、来られない（2026-12-20：空いている耳なら、だれでも来られる。tools/test-ear-lick.mjs）
 {
   const t = twins();
   t.exp.units = t.exp.units.filter((u) => u.kind === 'hero');
@@ -165,7 +165,7 @@ const LA = { ...B.girls.brattyMaid.kit.lick, ...EAR_LICKERS.twinAngel.lick };
   const pd = t.exp.freeNear(t.hero.tx - 3, t.hero.ty);
   t.exp.spawnEnemy('twinDevil', pd.x, pd.y, 20);
   run(t, 5);
-  assert.equal(t.c.bmLick2 ?? null, null, 'ネコメイドの相方ではないので、来ない');
+  assert.equal(t.c.bmLick2 ?? null, null, '妹の耳（右）が、ふさがっているので、来ない');
 }
 // ---- 2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子）・部屋の地の利 ----
 {

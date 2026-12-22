@@ -61,8 +61,8 @@ const BOTH = ['hipDrop', 'bustPress', 'pafu', 'thighPinch', 'scale', 'lift'];
 const ORB_HOLD = { level: ['cleavage', 'candy', ...BOTH], web: ['toePick', 'stocking', 'bosom', ...BOTH] };
 /** その状態が、オーブを押さえているか（ぱふぱふは、やめたあと、溶けこんだぶんが残っているだけなら、押さえていない） */
 const holding = (st) => Boolean(st) && st.active !== false;
-//   2026-12-20：組み合わせの「ふたりはさみ」（combatGirlCombo.js の duoPinch）も、管の根もとをふさぐ
-export const orbHeld = (c, which, me = null) => (me !== 'duoPinch' && Boolean(c.exp?.duoPinch)) || (ORB_HOLD[which] ?? []).some((k) => k !== me && holding(c.aca?.(k)));
+//   2026-12-21：組み合わせの「ふたりはさみ」は、管の演出を消したので、ふさがない
+export const orbHeld = (c, which, me = null) => (ORB_HOLD[which] ?? []).some((k) => k !== me && holding(c.aca?.(k)));
 /** いまの濃さの倍率（×1.00 から）。濃いほど、あふれる */
 export const densityMul = (c) => 1 + (c.save?.currentRun?.expDensity ?? 0) * (c.B?.expDensity?.expPer ?? 0);
 /** その子が、主人公のほうを向いて、見せる動き */

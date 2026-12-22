@@ -24,13 +24,15 @@ export function buildWebCard(view, { save, B, id, title = 'スキルウェブ', 
     tools.append(b);
   };
   let viewer = null;
+  // 外枠（半径 680）まで、ちょうど入る倍率（2026-12-20：形の外枠が付いて、ウェブが大きくなった）
+  const fit = () => Math.max(0.3, Math.min(0.62, (Math.min(area.clientWidth, area.clientHeight) - 28) / 1400));
   // 図鑑の DOM に入ってから作る（大きさが決まってから）
   requestAnimationFrame(() => {
-    viewer = createWebViewer({ save, B, container: area, focusId: id, zoom: 0.62 });
+    viewer = createWebViewer({ save, B, container: area, focusId: id, zoom: fit() });
   });
   mk('＋', () => viewer?.zoomBy(1.3));
   mk('－', () => viewer?.zoomBy(1 / 1.3));
-  mk('この子へ戻る', () => viewer?.focus(id, 0.62));
+  mk('この子へ戻る', () => viewer?.focus(id, fit()));
   tools.append(el('span', 'ドラッグで動かす・ホイールで拡大縮小・カーソルを合わせると説明（となりの子との連携技も見られる）'));
   if (view.favorite?.length) {
     box.append(el('div', `得意な果て方：${view.favorite.map((k) => CLIMAX_KINDS[k]?.label ?? k).join('・')}（その果て方をすると、よく伸びる）`, { fontSize: '12px', color: '#ffb9dc', marginTop: '8px' }));

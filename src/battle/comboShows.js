@@ -507,7 +507,7 @@ Object.assign(COMBO_SHOWS, {
 });
 
 // サキュバス学園の組（2026-12-20。data/academyCombos.js・docs/academy/combos.md）：その子たちの形・色・音で。
-//   ふたりはさみ（管をはさむ HUD の演出）は、ui/duoPinchFx.js
+//   ふたりはさみの、管をはさむ HUD の演出は、2026-12-21 に消した
 Object.assign(COMBO_SHOWS, {
   // 実験台と診察台：左から胸・右からお尻（泡とハート）
   bustHipPress: castleShow({style: 'pincer',ring: ['heart','bubble'],ringColors: ['#ff9fd0','#a0e0d0','#ffffff'],start: '左から胸、右からお尻',hit: [[['bubble'],['#a0e0d0','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']]],se: ['pafuBounce','bodyUnder'],finish: '実験成功……♡',color: '#ff9fd0'}),

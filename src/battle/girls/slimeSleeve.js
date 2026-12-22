@@ -107,7 +107,8 @@ function sleeveClimax(c, e, cur) {
   if (c.bound || c.solo || c.defeated || !c.exp.units.includes(e)) return;
   const hero = c.exp.hero;
   const col = colOf(e);
-  c.fx({ type: 'callout', x: c.body(hero).x, y: c.head(hero).y - 140, text: 'スライムの筒だけで……果てさせられる', color: col, size: 26, life: 2.2, wobble: 0.12 });
+  // 2026-12-22：札は、0.6 秒後のシーンが始まるころに消す（前は 2.2 秒残って、シーンの題と、同じ文が 2 つ並んでいた。npm run proof -- sleeve）
+  c.fx({ type: 'callout', x: c.body(hero).x, y: c.head(hero).y - 140, text: 'スライムの筒だけで……果てさせられる', color: col, size: 26, life: 1.1, wobble: 0.12 });
   c.emit('log', 'girlNote', { text: `${e.name}に、遠くから、スライムの筒をあやつられただけで果てた` });
   say(c, e, 'climax');
   cur.phase = 'finish';

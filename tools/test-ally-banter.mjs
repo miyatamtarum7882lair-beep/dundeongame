@@ -87,8 +87,11 @@ function setup() {
   assert.ok(added.some((l) => l.includes('メイドちゃん「')), `メイドちゃんが、からかう（${added.length}）`);
   assert.ok(added.some((l) => l.startsWith('魔法使いちゃん「')), '魔法使いちゃんの喘ぎ・言い返し');
   // ト書きは喘ぎの合間に、ときどき（ランダム）。出るまで、もう少し待つ（2026-12-11：ときどき落ちていた）
-  for (let i = 0; i < 60 && !t.logs.slice(n1).some((l) => l.startsWith('（魔法使いちゃん')) && t.c.npcBindStatus().some((x) => x.unit === t.m); i++) t.c.adventurerUpdate(0.5);
-  assert.ok(t.logs.slice(n1).some((l) => l.startsWith('（魔法使いちゃん')), 'ト書き（からだの様子）');
+  //   2026-12-22：ト書きは「（魔法使いちゃん…」で始まるとは限らない（「（帽子が、ずれて落ちる）」など）。ト書きの台詞そのものと照らす
+  const narrs = new Set(COMPANION_MOANS.mage.narr.flat());
+  const narrated = () => t.logs.slice(n1).some((l) => narrs.has(l));
+  for (let i = 0; i < 60 && !narrated() && t.c.npcBindStatus().some((x) => x.unit === t.m); i++) t.c.adventurerUpdate(0.5);
+  assert.ok(narrated(), 'ト書き（からだの様子）');
   const st = t.c.npcBindStatus().find((x) => x.unit === t.m);
   assert.ok(st.sec > 0 && st.lv > 0, '帯は、果てるまでの秒');
 }
