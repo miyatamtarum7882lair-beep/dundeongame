@@ -7,6 +7,8 @@
 //   ブラウザの場所：環境変数 SMOKE_BROWSER（無ければ、Edge・Chrome のふつうの場所を探す）
 //   引数：--no-companions（仲間の場面を飛ばす）・--stages dungeon,meadow（既定は全ステージ）・--steps 40（1 ステージで歩く数）・--keep（ブラウザを閉じない）・--self-check（わざと例外を起こして、拾えるか確かめる）
 //     --max-ms 50（1 コマの処理の時間の上限。遅いコマ 5% の速さがこれを越えたら失敗）
+//     --cpu 20（CPU を 20 倍遅くして流す。遅い PC・仮想マシンでだけ落ちるときの再現用。重さの上限は見ない。2026-12-23。--stages , --no-rite と合わせると、拠点の場面だけ）
+//   画面が出る・閉じるのは、決まった秒数でなく、出た・閉じたのを確かめて待つ（waitFor・closeScreen。2026-12-23：遅い環境で、文字送りが終わらないうちに Esc を押して、前の画面が残っていた）
 //   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（main.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
@@ -21,6 +23,7 @@ const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return
 const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel').split(',').filter(Boolean);
 const STEPS = Number(arg('steps', 40));
 const MAX_MS = Number(arg('max-ms', 50));
+const CPU = Math.max(1, Number(arg('cpu', 1)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 空いているポート（前の回のブラウザ・サーバーが残っていても、ぶつからない） */
 const freePort = () => new Promise((resolve) => { const srv = net.createServer(); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); }); });
@@ -123,6 +126,7 @@ async function main() {
     await c.send('Runtime.enable');
     await c.send('Log.enable');
     await c.send('Page.enable');
+    if (CPU > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     const evalJs = async (expr) => {
       const r = await c.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(`評価に失敗：${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
@@ -132,7 +136,35 @@ async function main() {
       const r = await c.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(r.data, 'base64'));
     };
-    const step = (label) => console.log(`  ${label}${errors.length ? `（エラー ${errors.length}）` : ''}`);
+    const T0 = Date.now();
+    let shownErrors = 0;
+    const step = (label) => {
+      console.log(`  ${label}${errors.length ? `（エラー ${errors.length}）` : ''}　[${((Date.now() - T0) / 1000).toFixed(0)} 秒]`);
+      for (; shownErrors < errors.length; shownErrors++) console.log(`    ! ${errors[shownErrors].slice(0, 400)}`);   // 途中で止まっても、何が起きたか残るように
+    };
+    // 条件が成り立つまで待つ（2026-12-23）。遅い環境では、決まった秒数では足りない。成り立ったら true、ms を過ぎたら false
+    const waitFor = async (expr, ms = 20000) => {
+      const until = Date.now() + ms;
+      for (;;) {
+        if (await evalJs(`Boolean(${expr})`)) return true;
+        if (Date.now() > until) return false;
+        await sleep(100);
+      }
+    };
+    /** いま時間を止めている画面の名前（main.js の openBaseOverlay・clock.pause の理由） */
+    const pausedBy = () => evalJs(`[...window.__game.clock.reasons].join('・')`);
+    const ESC = `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return true; })()`;   // 実際のキーと同じく body から（window に直接送ると、画面を閉じたあとゲームにも届いてポーズになる）
+    /** 開いている画面（reason）を Esc で閉じて、閉じたのを確かめる。文字送りの途中の Esc は早送りだけなので、閉じるまで 3 回まで押す */
+    const closeScreen = async (reason) => {
+      const gone = `!window.__game.clock.reasons.has('${reason}')`;
+      for (let i = 0; i < 3; i++) {
+        if (await evalJs(gone)) return true;   // 閉じたあとの Esc は、ポーズになる
+        await evalJs(ESC);
+        if (await waitFor(gone, 1500)) return true;
+      }
+      errors.push(`画面（${reason}）が、Esc を 3 回押しても閉じない`);
+      return false;
+    };
     // 動きの重さ（2026-12-04）：sec 秒のあいだのコマを読む。work：1 コマの処理（ミリ秒）・fps：コマの速さ
     const perfLog = [];
     const measurePerf = async (label, sec = 2.5) => {
@@ -146,12 +178,12 @@ async function main() {
       const res = { label, frames: r.w.length, fps: Math.round(1000 / Math.max(1, avg(r.gp))), workAvg: +avg(r.w).toFixed(1), workP95: +sorted[Math.floor(sorted.length * 0.95)].toFixed(1), workMax: +sorted.at(-1).toFixed(1) };
       perfLog.push(res);
       step(`重さ（${label}）：${res.fps} fps・1 コマ 平均 ${res.workAvg} ms・遅いコマ ${res.workP95} ms・最大 ${res.workMax} ms`);
-      if (res.workP95 > MAX_MS) errors.push(`重い（${label}）：遅いコマ 5% が ${res.workP95} ms（上限 ${MAX_MS} ms）`);
+      if (res.workP95 > MAX_MS && CPU === 1) errors.push(`重い（${label}）：遅いコマ 5% が ${res.workP95} ms（上限 ${MAX_MS} ms）`);
       return res;
     };
 
     // 2026-12-19：四角を決めて描く 2D（ui/glScene.js の glInBox）が、四角の外へ描いていないか（開発版の glSceneDebug.checkBox）。
-    //   外へ描くと、GPU にためた壁や木が、その絵の上に貼られる。見つけたら、四角を広げる（ui/dungeonView.js の unitBox・cellBox・MANSION_BOX）
+    //   外へ描くと、GPU にためた壁や木が、その絵の上に貼られる。見つけたら、四角を広げる（ui/cellBox.js・ui/dungeonView.js の unitBox・MANSION_BOX）
     const boxWatch = (on) => evalJs(`(() => { const d = window.__game?.glSceneDebug; if (!d) return false; d.checkBox = ${on ? 'true' : 'false'}; return true; })()`);
     const boxCheck = async (label) => {
       const r = await evalJs(`(() => { const d = window.__game?.glSceneDebug; if (!d?.boxOut) return null; const o = [...d.boxOut].map(([k, v]) => k + ' ×' + v.n + '（' + v.px + ' px）'); d.boxOut.clear(); return o; })()`);
@@ -161,7 +193,8 @@ async function main() {
 
     // 3. タイトル
     await c.send('Page.navigate', { url: `http://localhost:${VITE_PORT}/` });
-    for (let i = 0; i < 60 && !(await evalJs('Boolean(window.__game)').catch(() => false)); i++) await sleep(500);
+    const loadUntil = Date.now() + 180000;   // はじめての読みこみ（遅い PC では 1 分近くかかる）
+    while (Date.now() < loadUntil && !(await evalJs('Boolean(window.__game)').catch(() => false))) await sleep(500);
     if (!(await evalJs('Boolean(window.__game)'))) throw new Error('ゲームが起動しない（window.__game が無い）');
     await sleep(1500);
     await shot('0-title');
@@ -182,12 +215,12 @@ async function main() {
     {
       const stepOn = `(() => { const ex = window.__game.exploration; const c = ex.map.camp.circles[0]; const h = ex.hero; h.moveTo(c.x + 1, c.y); h.fromX = h.tx; h.fromY = h.ty; ex.busySec = 0; ex.doMove(-1, 0, false); return ex.baseRoom; })()`;
       await evalJs(stepOn);
-      await sleep(1200);
-      if ((await evalJs(`window.__game.exploration.baseRoom`)) !== 'gallery') errors.push('野営地の魔法陣に乗っても、面影の間へ移らない');
+      if (!(await waitFor(`window.__game.exploration.baseRoom === 'gallery'`))) errors.push('野営地の魔法陣に乗っても、面影の間へ移らない');
+      await sleep(900);
       await shot('1-warp-gallery');
       await evalJs(stepOn);
-      await sleep(1200);
-      if ((await evalJs(`window.__game.exploration.baseRoom`)) !== 'camp') errors.push('面影の間の魔法陣に乗っても、野営地へ戻らない');
+      if (!(await waitFor(`window.__game.exploration.baseRoom === 'camp'`))) errors.push('面影の間の魔法陣に乗っても、野営地へ戻らない');
+      await sleep(900);
       step('魔法陣（野営地 ↔ 面影の間）');
     }
     await evalJs(`(() => { window.__game.showBaseCamp(); return true; })()`);
@@ -225,34 +258,41 @@ async function main() {
     step('チャームポイントの編集');
     // 仲間（2026-12-04）：武闘家ちゃんに話しかける → 見た目 → 閉じる。堕ちたことにして、拠点の空いた場所・堕ちた子の立ち姿（一枚絵の設定）・堕ちた子が出てくる場面
     if (!process.argv.includes('--no-companions')) {
-      const esc = `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return true; })()`;   // 実際のキーと同じく body から（window に直接送ると、画面を閉じたあとゲームにも届いてポーズになる）
-      const interact = (pred) => evalJs(`(() => { const ex = window.__game.exploration; const u = ex.units.find(${pred}); if (u) ex.emit('baseInteract', u); return Boolean(u); })()`);
+      /** 拠点の相手を調べる。前の画面が残っていると、ゲームは調べるのを無視するので（main.js の baseInteract）、それを、調べた先の不具合と取りちがえないように、分けて出す */
+      const interact = async (pred) => {
+        const by = await pausedBy();
+        if (by) errors.push(`前の画面（${by}）が残っていて、調べられない`);
+        return evalJs(`(() => { const ex = window.__game.exploration; const u = ex.units.find(${pred}); if (u) ex.emit('baseInteract', u); return Boolean(u); })()`);
+      };
+      const hasText = (how, text) => `[...document.querySelectorAll('div')].some((d) => d.textContent.${how}('${text}'))`;
       if (!(await interact(`(u) => u.kind === 'buddy' && u.speciesId === 'monk'`))) errors.push('拠点に武闘家ちゃんがいない');
       await sleep(900);
       await shot('1-monk-talk');
       await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('見た目を変える')); b?.click(); return Boolean(b); })()`).then((ok) => { if (!ok) errors.push('武闘家ちゃんの「見た目を変える」が無い'); });
       await sleep(600);
       await shot('1-monk-looks');
-      await evalJs(esc);
+      await closeScreen('companion:monk');
       await sleep(400);
       await evalJs(`(() => { const g = window.__game; g.debug('fallCompanions'); g.showBaseCamp(); return true; })()`);
       await sleep(1200);
       if (!(await interact(`(u) => u.prop?.kind === 'memento'`))) errors.push('拠点に空いた場所が無い');
-      await sleep(2500);
-      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.includes('最後のことば'))`))) errors.push('空いた場所を調べても、最後のことばの画面が出ない');
-      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('――あちら側で、育ったもの'))`))) errors.push('空いた場所に、堕ちた子のウェブが出ない');
+      const lastWords = `window.__game.save.persistent.companions.monk.lastWords`;
+      if (!(await waitFor(`${lastWords} && [...document.querySelectorAll('div')].some((d) => d.textContent === '「' + ${lastWords} + '」')`))) errors.push('空いた場所の、最後のことばが、最後まで出ない');   // 文字送りが終わるまで
+      await sleep(600);
+      if (!(await evalJs(hasText('includes', '最後のことば')))) errors.push('空いた場所を調べても、最後のことばの画面が出ない');
+      if (!(await evalJs(hasText('startsWith', '――あちら側で、育ったもの')))) errors.push('空いた場所に、堕ちた子のウェブが出ない');
       await shot('1-memento');
-      await evalJs(esc);   // 文字送りが終わっていれば、1 回で閉じる
+      await closeScreen('memento');
       await sleep(400);
       // 2026-12-06：立ち姿は、面影の間（野営地の魔法陣から）
       await evalJs(`(() => { window.__game.exploration.startBase('gallery', { arrive: true }); return true; })()`);
       await sleep(1200);
       await shot('1-gallery');
       if (!(await interact(`(u) => u.kind === 'statue' && u.speciesId === 'fallenMonk'`))) errors.push('堕ちた武闘家ちゃんの立ち姿が無い');
+      if (!(await waitFor(hasText('startsWith', 'キャラ設定（一枚絵'), 5000))) errors.push('堕ちた子の立ち姿から、一枚絵の設定が開かない');
       await sleep(1200);
-      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('キャラ設定（一枚絵'))`))) errors.push('堕ちた子の立ち姿から、一枚絵の設定が開かない');
       await shot('1-fallen-charm');
-      await evalJs(esc);
+      await closeScreen('charm');
       await sleep(400);
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('dungeon'); return true; })()`);
       await sleep(1500);
@@ -304,19 +344,19 @@ async function main() {
       await evalJs(`(() => { const g = window.__game; g.debug('restoreCompanions'); g.showBaseCamp(); return true; })()`);
       await sleep(1000);
       // 冒険の終わりのスキルウェブ（2026-12-09。ui/webRecapView.js）：拠点へ戻ると出て、閉じるまで時間が止まる（話しかけられない）。出ていたら閉じる
-      if (await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('冒険の終わり'))`)) {
-        await evalJs(esc);
+      if (await evalJs(`window.__game.clock.reasons.has('webRecap')`)) {
+        await closeScreen('webRecap');
         await sleep(600);
       }
       // 仲間どうしの会話（2026-12-05）：話しかけると、立ち聞きしてしまう
       await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.mage.kegare = 60; p.companionChat = { speaker: 'mage', listener: 'priest' }; return true; })()`);
       if (!(await interact(`(u) => u.kind === 'buddy' && u.speciesId === 'priest'`))) errors.push('拠点に僧侶ちゃんがいない');
       await sleep(900);
-      if (!(await evalJs(`[...document.querySelectorAll('div')].some((d) => d.textContent.startsWith('……ふたりが、ひそひそ話している'))`))) errors.push('仲間どうしの会話が出ない');
+      if (!(await waitFor(hasText('startsWith', '……ふたりが、ひそひそ話している'), 5000))) errors.push('仲間どうしの会話が出ない');
       await shot('1-chat');
-      for (let i = 0; i < 24; i++) { await evalJs(`(() => { const r = [...document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && (d.textContent.includes('ひそひそ話している（立ち聞き') || d.textContent.includes('……気づかれた'))); r?.click(); return Boolean(r); })()`); await sleep(120); }
+      for (let i = 0; i < 60 && (await pausedBy()).includes('companionChat'); i++) { await evalJs(`(() => { const r = [...document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && (d.textContent.includes('ひそひそ話している（立ち聞き') || d.textContent.includes('……気づかれた'))); r?.click(); return Boolean(r); })()`); await sleep(120); }
       await sleep(400);
-      if (await evalJs(`[...document.querySelectorAll('div')].some((d) => d.style.position === 'fixed' && d.textContent.includes('……気づかれた'))`)) errors.push('仲間どうしの会話が閉じない');
+      if ((await pausedBy()).includes('companionChat')) errors.push('仲間どうしの会話が閉じない');
       await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.priest.kegare = 0; p.companions.mage.kegare = 0; p.companionChat = null; return true; })()`);
     }
     // 4. ステージごと

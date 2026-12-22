@@ -20,6 +20,7 @@ import { viewZoom } from './viewZoom.js';
 import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
 import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInBox, glInvalidate, glSceneActive, glSnap, glQuad, glSceneDebug } from './glScene.js';
+import { cellBox, levelCellBox } from './cellBox.js';   // マスの絵が収まる四角（2026-12-23 に切り出し）
 import { drawCryptPropPersp, drawCryptPools, drawCryptFloorDecor } from './crypt3d.js';
 import { MANSION_SPAN, reflectMirrorUnits, realismOf, waterLights, underLampLights, underLampSpots, reliefFaceArt, drawPuddleFloor, drawPuddleCap, drawPuddleReflections, drawShaftPools, drawShaftRow, shaftRowHas, shaftLights, mirrorAt, drawMirrorPersp, waterCapArt, WATER_DROP } from './dungeonRealism.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt , drawFirefliesPersp } from './meadow3d.js';
@@ -2200,8 +2201,7 @@ export class DungeonView {
         g.restore();
       };
       // 2026-12-19：段・穴の 1 マスは、そのマスのまわり 1 マス・上下 1 段ぶんに収まる。ためた壁が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox）
-      const lv = levelAt(map, x, y);
-      const box = cellBox(persp, x, y, T, camX, camY, { h0: (Math.min(0, lv, top0) - 1) * RH, h1: (Math.max(0, lv, top0) + 1) * RH });
+      const box = levelCellBox(persp, map, x, y, T, camX, camY, RH);
       glInBox(box, () => {
         if (cut) this.heroWindowDraw(g, cell2D);
         else cell2D(1);
@@ -4813,23 +4813,7 @@ function drawNpcSos(g, exp, camX, camY, lw, lh, T, time, proj = null) {
 }
 
 /** 完全体（冒険者を吸収しきった子。2026-12-02）：足もとに金と桃色の二重の冠の輪・体のまわりに立ちのぼる光 */
-/**
- * マス（x, y）のまわりの箱を、画面に写した外形（[x0, y0, x1, y1]。ui/glScene.js の glInBox に渡す）。2026-12-19
- *   左右 mx・奥 back・手前 front（マス）だけ広げ、高さ h0〜h1（px。床が 0。穴・地下は負）。cx, cy：カメラ（マスの絵のカメラ）
- */
 const MANSION_BOX = { mx: 1.25, back: 1.25, front: 1.25 };   // 屋敷の置き物：となりのマスへ少しはみ出す影・脚・布まで
-function cellBox(P, x, y, T, cx, cy, { mx = 1, back = 1, front = 1, h0 = 0, h1 = 0 } = {}) {
-  const xa = (x - mx) * T - cx, xb = (x + 1 + mx) * T - cx, ya = (y - back) * T - cy, yb = (y + 1 + front) * T - cy;
-  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    const p = P.ground(i & 1 ? xb : xa, i & 2 ? yb : ya, i & 4 ? h1 : h0);
-    if (p.x < bx0) bx0 = p.x;
-    if (p.x > bx1) bx1 = p.x;
-    if (p.y < by0) by0 = p.y;
-    if (p.y > by1) by1 = p.y;
-  }
-  return [bx0, by0, bx1, by1];
-}
 
 /**
  * ふつうに描くキャラ（drawUnitBody：影・絵・オーラ・胸元の光・分身のぶれ）が収まる四角（画面の座標。ui/glScene.js の glInBox）。2026-12-19
