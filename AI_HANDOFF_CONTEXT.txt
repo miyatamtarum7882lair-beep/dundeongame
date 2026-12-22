@@ -1,5 +1,9 @@
+【旧世代の抜粋・2026-12-22 注記】このファイルは作り直し（リワーク）前の世代のコード抜粋です。正本ではありません。
+現行の正本は src/ の実コードと docs/README.md / docs/rework-plan.md です。作業前に必ず AI_HANDOFF_CURRENT.md を読んでください。
+以下に残る旧ロスター・種族能力・上位技の永続習得などは、リワークで撤廃・再構成された仕組みを含みます。
+
 AI HANDOFF: current source excerpts for battle integration
-Extracted from the current workspace. Use these as the source of truth; line numbers may change.
+Extracted from the former workspace (old generation). Do NOT use these as the source of truth; line numbers may change.
 Important: releaseBound() does not exist; escapeBound() releases the bind.
 
 ===== combat.js: touchCheck / enemyDecide / prepareSkill / binding =====

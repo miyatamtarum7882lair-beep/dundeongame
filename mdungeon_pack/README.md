@@ -1,5 +1,8 @@
 # M_dangeon 敵キャラ設定アーカイブ
 
+> **【正本ではありません・2026-12-22 注記】** このパックは旧世代の設定アーカイブです。ゲームが読み込むデータの正本は `src/`（数値は `src/data/balance/*.js`、敵IDは `src/data/enemies.js` 系）です。正本ルールの詳細はルートの `AI_HANDOFF_CURRENT.md` の「データの正本」を参照してください。
+> このパックの内容を採用する場合は、ここを編集せず、転記先の `src/data/` と docs に移した時点で採用とします。パック自体は原則として編集しません。
+
 - 敵キャラ18体のコンセプトシート（`enemies/*.yaml`）
 - 敵ID一覧：`enemy_ids.csv`（Excel向けUTF-8 BOM）と `enemy_ids.txt`
 - 共通戦闘仕様：`COMMON_RULES.md`

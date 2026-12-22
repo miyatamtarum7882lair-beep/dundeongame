@@ -252,7 +252,14 @@ export class DungeonView {
         const attr = ENEMIES_BY_ID[unit.speciesId]?.attr;
         v.jiggleK = attr === 'bust' ? 1 : attr === 'hip' ? 0.9 : 0.5;
         v.jiggleBand = attr === 'hip' ? [0.5, 0.57, 0.65] : [0.33, 0.42, 0.5];
+        // 待機の揺れ（2026-12-22）：胸の子は大きめ。お尻の子は帯がお尻なので控えめ。ほかの子は胸の帯で控えめ
+        v.idleSway = attr === 'bust' ? 1.1 : attr === 'hip' ? 0.3 : 0.5;
         v.heightK = heightK(unit.speciesId);   // 子ごとの身長の差（2026-12-08）
+      } else {
+        // 仲間 3 人（2026-12-22）：歩行・はずみの揺れ（jiggleK）は付けず、待機の揺れだけ。胸がチャームの僧侶・武闘家は大きめ、魔法使いは控えめ
+        const cid = unit.adv?.companion ?? (unit.kind === 'buddy' ? unit.speciesId : null);
+        const sway = { priest: 1.0, mage: 0.5, monk: 1.0 }[cid];
+        if (sway) v.idleSway = sway;
       }
       this.views.set(unit.id, v);
     }

@@ -1,5 +1,9 @@
+【旧世代の抜粋・2026-12-22 注記】このファイルは作り直し（リワーク）前の世代のコード抜粋です。正本ではありません。
+現行の正本は src/ の実コードと docs/README.md / docs/rework-plan.md です。作業前に必ず AI_HANDOFF_CURRENT.md を読んでください。
+※ 抜粋の一部（climaxController.js など）は現行コードと対応する部分もありますが、世代が混在しているため、必ず実コードで確認してください。
+
 AI HANDOFF: integration source excerpts
-Extracted from the current workspace. Original source files are not changed.
+Extracted from the former workspace (old generation). Original source files are not changed.
 
 ===== src/battle/climaxController.js (complete file) =====
 // File: src/battle/climaxController.js

@@ -80,8 +80,8 @@ function girlAttack(id, mid, poses) {
   const soft = poses.map((p) => p.replace(/ぶつける/g, '押しつける').replace(/ぶつけ/g, '押しつけ'));
   if (!soft.some((p) => S.STRIKE_RE.test(p))) return soft;
   const attr = attrOf(id) ?? 'all';
-  if (mid === 'attack_up') return S.ATTACK_UP_POSES[attr] ?? S.ATTACK_UP_POSES.all;
-  return (S.ATTACK_POSES[attr] ?? S.ATTACK_POSES.all)[mid];
+  if (mid === 'attack_up') return S.pickVariant(id, mid, S.ATTACK_UP_VARIANTS, attr);
+  return S.pickVariant(id, mid, S.ATTACK_VARIANTS, attr)[mid];
 }
 
 function posesOf(id, entry, mid) {
@@ -97,9 +97,15 @@ function basePoses(id, entry, mid) {
   if (own) return own.map(S.fixLook);
   if (kind === 'companion' && CP.COMPANION_POSES[mid]) return CP.COMPANION_POSES[mid];
   if (kind === 'fallen' && CP.FALLEN_POSES[mid]) return CP.FALLEN_POSES[mid].map(S.fixLook);
+  // 2026-12-22：歩きは部位ごとのバリエーションを先に使う（FINAL_WALK は全員同じ文なので、後だと部位別表に届かなかった）
+  if (kind !== 'man' && mid.startsWith('walk_')) return S.pickVariant(id, mid, S.WALK_VARIANTS, attrOf(id))[mid];
   if (kind !== 'man' && FINAL_WALK[mid]) return FINAL_WALK[mid];
-  if (mid === 'attack_up' && kind !== 'man') return S.ATTACK_UP_POSES[attrOf(id)] ?? S.ATTACK_UP_POSES.all;
-  if (mid === 'skill_tell') return S.SKILL_TELL_POSES[attrOf(id)] ?? S.SKILL_TELL_POSES.all;
+  // 2026-12-22：誘惑・攻撃（背面）・技の予告は、部位ごとのバリエーション（その子の poses 等が無いとき。子ごとに選ぶ）
+  if (kind !== 'man' && mid === 'charm') return S.pickVariant(id, mid, S.CHARM_VARIANTS, attrOf(id));
+  if (mid === 'attack_up' && kind !== 'man') return S.pickVariant(id, mid, S.ATTACK_UP_VARIANTS, attrOf(id));
+  if (mid === 'skill_tell') return S.pickVariant(id, mid, S.SKILL_TELL_VARIANTS, attrOf(id));
+  // 2026-12-22：待機・被弾・命乞い・倒れ・必殺技も、部位ごとのバリエーション（固有ポーズが無いモーションの受け皿）
+  if (kind !== 'man' && S.POSE_VARIANTS[mid]) return S.pickVariant(id, mid, S.POSE_VARIANTS[mid], attrOf(id));
   return MOTIONS_BY_ID[mid].poses.map(S.fixLook);
 }
 
@@ -186,6 +192,8 @@ export function spritePrompt(id, mid, style = 'a') {
   else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
   if (mid === 'idle' && kind !== 'man' && kind !== 'castGirl' && !idleBackNow) L.push(`- 立ち姿のポーズ: ${IDLE_STANCE[attrOf(id)] ?? IDLE_STANCE.all}。`);
   if (kind !== 'man' && ATTACK_MIDS.has(mid)) L.push(S.ATTACK_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
+  if (kind !== 'man' && mid.startsWith('walk_')) L.push(S.WALK_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
+  if (kind !== 'man' && mid === 'charm') L.push(S.CHARM_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
   if (kind !== 'man') L.push(S.NO_UNDRESS);
   L.push(S.EFFECT_NOTE);
   return S.noBlush(L.join('\n'));   // 2026-12-18：頬の赤みは、依頼文から消す
@@ -293,6 +301,7 @@ function writeAll() {
     '- **髪型は一枚絵・文に忠実でなくてよい**（2026-12-18）：見やすく似合う形なら変えてよい（同じ子のコマどうしはそろえる）。',
     '- **服は体のラインが出るもの**（2026-12-18）：体に張りつく薄い布・ニット・レオタード。上着は短め、スカートはタイトか短め。',
     '- **お尻の子のポーズは子ごとに別**（2026-12-18）：後ろ向きの待機・技の予告・攻撃が全員同じだったので、`HIP_POSES` で一人ずつ変えた。',
+    '- **部位別ポーズは子ごとにバリエーション**（2026-12-22）：固有ポーズが無いモーション（待機・歩き・攻撃・誘惑・被弾・命乞い・倒れ・必殺技・技の予告）は、部位ごとに 3 通りのバリエーションから、キャラ ID とモーションのハッシュで 1 つ選ぶ（`src/data/spriteStyle.js` の `*_VARIANTS`・`pickVariant`）。同じ部位の子どうしでもポーズが被りにくい。固有ポーズがある子は今までどおり固有が勝つ。',
     '- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。',
     '- **髪型**：くせ毛・ウェーブを減らし、前髪あり・ストレートを増やした（`HAIR_REVISIONS`。絵の置き場所の名前は前のまま）。',
     '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',

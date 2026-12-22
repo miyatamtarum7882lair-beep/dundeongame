@@ -1,6 +1,7 @@
 // File: tools/check-free-names.mjs
 // main.js から切り出したファイルが、main.js の変数を宣言せずに使っていないか確かめる（2026-12-04）
 //   node tools/check-free-names.mjs src/ui/gameAudio.js …
+//   ファイルを渡さなければ、src/ の全 .js（main.js 自身を除く）を対象にする（2026-12-22。npm run test:logic の前段からもこの形で呼ばれる）
 //   切り出した各ファイルで「使っている名前」−「そのファイルで宣言した名前」のうち、main.js のトップレベルで宣言されている名前があれば、渡し忘れ
 import fs from 'node:fs';
 import { parseSync } from 'rolldown/experimental';
@@ -11,10 +12,12 @@ function walk(node, fn, parent = null) {
   if (typeof node.type === 'string') fn(node, parent);
   for (const k of Object.keys(node)) if (k !== 'parent') walk(node[k], fn, typeof node.type === 'string' ? node : parent);
 }
-/** 名前として使っている（obj.prop の prop・{ key: … } の key・ラベルは除く） */
+/** 名前として使っている（obj.prop の prop・{ key: … } の key・ラベル・import/export の元の名前は除く） */
 const isRef = (n, p) => !(p && ((p.type === 'MemberExpression' || p.type === 'StaticMemberExpression') && p.property === n && !p.computed)
   && true) && !(p && (p.type === 'Property' || p.type === 'MethodDefinition' || p.type === 'PropertyDefinition') && p.key === n && !p.computed && !p.shorthand)
-  && !(p && (p.type === 'LabeledStatement' || p.type === 'BreakStatement' || p.type === 'ContinueStatement'));
+  && !(p && (p.type === 'LabeledStatement' || p.type === 'BreakStatement' || p.type === 'ContinueStatement'))
+  && !(p && p.type === 'ImportSpecifier' && p.imported === n)
+  && !(p && p.type === 'ExportSpecifier' && p.exported === n);
 function names(file) {
   const ast = parseSync(file, fs.readFileSync(file, 'utf8'), { sourceType: 'module' }).program;
   const declared = new Set();
@@ -45,11 +48,18 @@ function topLevel(file) {
   return top;
 }
 const mainTop = topLevel('src/main.js');
+const targets = process.argv.slice(2);
+if (!targets.length) {
+  const collect = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? collect(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []));
+  targets.push(...collect('src').filter((f) => f !== 'src/main.js').sort());
+}
+const verbose = process.argv.length > 2;
 let bad = 0;
-for (const f of process.argv.slice(2)) {
+for (const f of targets) {
   const { declared, used } = names(f);
   const miss = [...used].filter((n) => !declared.has(n) && mainTop.has(n));
   if (miss.length) { bad += 1; console.log(`${f}：main.js の名前を、宣言せずに使っている → ${miss.join(', ')}`); }
-  else console.log(`${f}：ok`);
+  else if (verbose) console.log(`${f}：ok`);
 }
+if (!verbose) console.log(`check-free-names：${targets.length} ファイルを確認、違反 ${bad} 件`);
 process.exit(bad ? 1 : 0);

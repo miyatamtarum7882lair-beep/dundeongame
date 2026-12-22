@@ -29,8 +29,10 @@ export class SpriteActor {
     this.previewIndex = -1;    // M / N で再生しているモーションの位置
     this.ai = {};              // 僧侶・kitten の動き用
     // 揺れ（2026-11-30）：jiggleK（0〜1。胸の大きい子ほど）・jiggleBand（揺れる帯）・jig（はずみ：強さと、経った秒）
+    // idleSway（2026-12-22）：待機中の揺れの振幅（px）。歩行・はずみとは別に、止まっているときも柔らかく揺れる
     this.jiggleK = 0;
     this.jiggleBand = [0.33, 0.42, 0.5];
+    this.idleSway = 0;
     this.jig = null;
     this.squash = null;        // 当たったときの弾み（2026-12-23）：{ power, age }
     this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
@@ -57,13 +59,21 @@ export class SpriteActor {
     return q.power * Math.exp(-q.age * S.decay) * Math.cos(q.age * S.freq);
   }
 
-  /** いまの揺れ（px）：はずみ（減っていく揺れ）＋歩き・息づかいの小さな揺れ */
+  /** いまの揺れ（px）：はずみ（減っていく揺れ）＋歩きの揺れ＋待機の柔らかい揺れ */
   jiggleNow() {
-    if (!(this.jiggleK > 0)) return 0;
-    let d = this.moving ? Math.sin(this.walkTime * 13) * 0.9 : Math.sin(this.time * 2.4) * 0.35;
-    const j = this.jig;
-    if (j) d += j.power * 3.2 * Math.exp(-j.age * 3.2) * Math.sin(j.age * 17);
-    return d * this.jiggleK;
+    let d = 0;
+    if (this.jiggleK > 0) {
+      if (this.moving) d = Math.sin(this.walkTime * 13) * 0.9;
+      const j = this.jig;
+      if (j) d += j.power * 3.2 * Math.exp(-j.age * 3.2) * Math.sin(j.age * 17);
+      d *= this.jiggleK;
+    }
+    if (!this.moving && this.idleSway > 0) {
+      // 待機の揺れ（2026-12-22）：ゆったりした主波（周期 約2秒）に、小さな余韻の波を重ねる。振幅の上限は idleSway（px）
+      const t = this.time;
+      d += this.idleSway * (Math.sin(t * 3.1) + 0.3 * Math.sin(t * 5.9 + 1.2)) / 1.3;
+    }
+    return d;
   }
 
   get sheet() {
