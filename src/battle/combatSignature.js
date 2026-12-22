@@ -1010,7 +1010,7 @@ export const signatureMethods = {
     const d = this.declare;
     if (!d || !owner || d.owner !== owner.id || this.bound || this.defeated || this.solo) return;
     // 焦らしの技の最中：宣言の最後の 1 回は、まだ使わない（焦らしでは果てさせない）
-    if (d.left <= 1 && this.edgeHeldBy?.(owner)) return;
+    if (d.left <= 1 && !d.begged && this.edgeHeldBy?.(owner)) return;   // おねだりした宣言（2026-12-22）は、数えたとおりに
     d.left -= 1;
     const hb = this.body(this.exp.hero);
     if (d.left > 0) {
@@ -1039,11 +1039,24 @@ export const signatureMethods = {
     this.emit('log', 'sigDeclareFire', { name: owner.name });
     this.speak(owner, ['宣言どおり、だね♡', 'ほら、言ったでしょ？ 我慢なんて、できないって', 'いい子……そのまま、ぜんぶ出しちゃお♡', 'ちゃんと数えたとおり。ぴったりだったね', '抗うって言ってたの、だれだっけ？', '離れれば逃げられたのに……待っててくれたんだ'][Math.floor(Math.random() * 6)]);
     if (d.awake) this.sigAwakeFlourish(owner);
+    const from = this.hs.mp;
     const mp = this.afterglowCut(this.mpRoom());
     if (mp > 0) {
       this.hs.mp -= mp;
       this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 1 });
+    }
+    // 限界のとどめ（2026-12-22。combatLimit.js）：絶頂ゲージが半分を切っているか、自分から数えてもらった宣言なら、拘束の外でも、宣言どおりに果てる
+    const begged = Boolean(d.begged && this.limitOn?.());
+    if (begged || this.limitFinishReady?.(from)) {
+      this.later(0.6, () => {
+        if (this.bound || this.solo || this.defeated || !this.exp.units.includes(owner) || !this.limitOn()) return;
+        this.lastDeclareFire = this.exp.turnCount;
+        const go = () => this.limitFinish(() => this.startSoloScene([owner], { skillName: d.label, kind: 'gaze' }));
+        if (begged) this.begScene(go);
+        else go();
+      });
+      return;
     }
     if (this.mpSpent()) this.gimmickFinish(owner, d.label);
   },

@@ -243,11 +243,15 @@ export const SYSTEMS = {
   //   density・spill：どんな技でも、濃くなり、こぼれる／bindSpillSec・bindDensity：拘束の中でも、この秒ごとに
   //   holdLineSec・holdLineChance：なかなか果てさせてくれない一言／zoom：画面の寄り
   //   beg：おねだり（rateMul：おねだりした拘束の削る速さ・drainPerSec：その子が自分から削る量（1 秒に最大の割合）・weakPct：その部位の弱さ・density：濃さ）
+  //   finish（2026-12-22）：限界のとどめ。拘束の外でも、その技が始まったときの絶頂ゲージが最大の at 以下なら、連携・最上位技・宣言が決まると果てる。
+  //     ultCap：最上位技 1 回で削られる上限（ふつうの技は skillCap）
+  //   beg の ultDensityMul：最上位技をおねだりしたときの、濃くなる量の倍率・comboRange：ふたりでを頼めるとき、相方がいてよいマス・declareCount：数えてもらう回数
   limit: {
+    finish: { enabled: true, at: 0.5, ultCap: 0.2 },
     enabled: true, floorRate: 0.3, skillCap: 0.05, bindRatePerSec: 0.03, bindBudgetMax: 0.08,
     density: 6, spill: 1, bindSpillSec: 3, bindDensity: 4, holdLineSec: 9, holdLineChance: 0.25, zoom: 1.06,
     stallSec: 8, stallDrainPerSec: 0.02,   // 拘束されたまま絶頂ゲージが stallSec 秒減らなければ、女の子が自分から削る（もがけないので、止まらないように）
-    beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20, charmWeakMul: 2, spamTurns: 3, refuseSpill: 2 }   // 2026-12-01：charmWeakMul（チャームポイントで、を選ぶと、その部位に ×倍 弱く）・spamTurns（聞いてもらえないと、こぼれ技の連発）・refuseSpill（こぼれ技が無い子）
+    beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20, charmWeakMul: 2, spamTurns: 3, refuseSpill: 2, ultDensityMul: 2, comboRange: 3, declareCount: 3 }   // 2026-12-01：charmWeakMul（チャームポイントで、を選ぶと、その部位に ×倍 弱く）・spamTurns（聞いてもらえないと、こぼれ技の連発）・refuseSpill（こぼれ技が無い子）
   },
   // ハメの追加と、いちばん嫌な行動（2026-11-30。battle/combatSpite.js・docs/hame-ideas.md）
   //   kick：蹴り飛ばし（主人公が heroNear マス以内に近づいた雫のそばの子が chance で予告。dist マス先へ蹴る。蹴った瞬間、主人公から spill つぶん。重なった雫は splitMax まで飛び散る）

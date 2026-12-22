@@ -495,9 +495,8 @@ export const climaxMethods = {
       });
     }
     // 数えられて果てる：「さん・に・いち」／罠にかかって果てる：足もとの罠が締まっていく
-    const kind = this.climaxKind?.kind;
-    if (kind === 'counted') this.countedChargeFx(sec);
-    else if (kind === 'trapped') this.trappedChargeFx(sec);
+    if (this.climaxIs('counted')) this.countedChargeFx(sec);
+    else if (this.climaxIs('trapped')) this.trappedChargeFx(sec);
     // 最後の一瞬：画面がじわっと白み、息を止めたように静まる
     this.later(Math.max(0, sec - 0.45), () => {
       if (!this.climax.isClimax()) return;
@@ -545,19 +544,19 @@ export const climaxMethods = {
     if (!hero) return;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
-    const kind = this.climaxKind?.kind;
-    if (kind === 'counted') {
+    const counted = this.climaxIs('counted');
+    if (counted) {
       this.fx({ type: 'callout', x: hb.x, y: hy - 128, text: 'ゼロ', color: '#c9b6ff', size: 84, wobble: 0.08, life: 1.6, pace: false });
       this.emit('se', { id: 'countBell', gain: 1.1 });
       const s = this.climaxBy;
       if (s && this.exp.units.includes(s)) this.later(0.2, () => this.speak(s, '……ゼロ。'));
-    } else if (kind === 'trapped') {
+    } else if (this.climaxIs('trapped')) {
       const color = this.climaxTrap?.color ?? '#ff6f91';
       this.fx({ type: 'burst', x: hb.x, y: hb.y + 36, shapes: ['heart', 'dot'], colors: [color, '#ffffff'], count: 30, speed: [120, 300], size: [5, 10], life: 1.0, glow: true });
     }
     if (this.solo) return;   // その子のシーンは、画面がもう一枚絵を見せている
     const b = this.climaxBinders()[0];
-    const unit = kind === 'counted' && this.climaxBy ? this.climaxBy : b?.unit;
+    const unit = counted && this.climaxBy ? this.climaxBy : b?.unit;
     if (unit && this.exp.units.includes(unit)) this.charmGlimpse(unit, unit === b?.unit ? b.attr : null, 'climax');
   },
 

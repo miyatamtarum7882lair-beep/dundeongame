@@ -136,6 +136,8 @@ export const weaknessMethods = {
     // 二人以上に拘束されて果てた：果て方が「拘束で果てる」でも、囲まれると弱い
     if (!kindWeak && (this.bound?.binders?.length ?? 0) >= 2) kindWeak = 'crowd';
     if (kindWeak) out.push(this.gainWeakness(kindWeak, undefined, { delay: 0.8 }));
+    const subWeak = CLIMAX_KIND_WEAKNESS[ck?.sub];   // 重なった 2 つめの果て方（2026-12-22）：半分だけ
+    if (subWeak && subWeak !== kindWeak) out.push(this.gainWeakness(subWeak, this.B.weakness.step * this.B.climaxPair.weak, { delay: 0.95 }));
     const attrs = new Set();
     for (const b of this.climaxBinders()) {
       const a = b.attr === 'all' ? null : (b.attr ?? this.solo?.attr ?? null);

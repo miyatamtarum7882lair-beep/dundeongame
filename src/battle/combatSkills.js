@@ -257,6 +257,7 @@ export const skillMethods = {
     const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
     dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));
+    const was = u.hp;
     u.hp = Math.max(0, u.hp - dmg);
     this.onEnemyDamaged(u, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds?.interrupt?.(u);
@@ -268,7 +269,7 @@ export const skillMethods = {
     this.hitStopAt(delay, u.hp <= 0 ? 'skillKill' : 'skill', this.skillSeq > 1 ? Math.min(1, w) : w);
     this.hitSquashAt(u, delay, w, { big: u.hp <= 0 });
     if (u.hp > 0) this.emit('anim', { unit: u, tag: 'hit', delay });
-    else this.killEnemy(u, delay + 0.1);
+    else this.killEnemy(u, delay + 0.1, was);
     if (countered && u.hp > 0) this.counterShowOff(u, delay + 0.1);
   },
 

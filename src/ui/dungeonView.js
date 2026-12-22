@@ -6,6 +6,7 @@ import { drawBaseProp, drawStatuePedestal } from './basePropsView.js';
 import { drawCampRow } from './camp3d.js';
 import { zoneTiles } from '../battle/girls/girlEvent.js';
 import { SpriteActor } from './spriteActor.js';
+import { drawHeroOutline } from './heroOutline.js';
 import { loadSpriteSheet } from './spriteSheet.js';
 import { TILE, DECO } from '../dungeon/generate.js';
 import { tileFeet, depthRow, visibleRange } from '../dungeon/gridMath.js';
@@ -223,7 +224,9 @@ export class DungeonView {
   constructor(B) {
     this.B = B;
     this.views = new Map();   // ユニットID → SpriteActor
+    this.fallen = [];         // 倒したが、まだ当たっていない・弾けている子（2026-12-22。addFallen）
     this.overlays = [];
+    this.heroSpot = null;
     // 2026-12-18：GPU が落ちて戻ったら、覚えた床のページ・吹き抜けの壁・地下の床の絵を作り直す（ui/gpuReset.js）
     onGpuReset(() => { this.mfCache = null; this._atriumWallImgs = null; this._belowFloorImgs = null; gardenFogCache.ctx = null; });
   }
@@ -256,13 +259,50 @@ export class DungeonView {
     return v;
   }
 
+  /**
+   * 倒した子の姿を、当たるまで残す（2026-12-22）。しくみの上では、倒した瞬間に、もういない（exp.units に無い）。
+   *   スキルは順番に当たるので、前は、当たりの演出が届く前（最大 1.3 秒）に、消えていた。
+   *   unit の写し（Object.create）を描く：場所はそのまま・予告は無し・HP は、当たるまで、前の値
+   */
+  addFallen(unit, hitAt = 0, was = 0) {
+    if (!unit || unit.cloaked || this.isFallen(unit)) return;
+    const u = Object.assign(Object.create(unit), {
+      fromX: unit.tx, fromY: unit.ty, dir: { ...unit.dir }, walkLinger: 0, intent: null, stanceMark: null, windupMark: null, timed: null, loan: null, bonding: false,
+      glide: null, warpFx: null, appearFx: null, hp: Math.max(0, was), fallK: 0
+    });
+    this.fallen.push({ unit: u, t: 0, hit: hitAt, landed: false });
+  }
+
+  isFallen(unit) {
+    return this.fallen.some((f) => f.unit.id === unit?.id);
+  }
+
+  updateFallen(dtSec, map) {
+    if (this.fallenMap && this.fallenMap !== map) this.fallen = [];   // 階が変わった
+    this.fallenMap = map;
+    if (!this.fallen.length) return;
+    const P = this.B.hitSquash ?? {};
+    for (const f of this.fallen) {
+      f.t += dtSec;
+      if (f.t >= f.hit && !f.landed) { f.landed = true; f.unit.hp = 0; this.viewFor(f.unit).play('hit', { once: true }); }
+      f.unit.fallK = Math.max(0, (f.t - f.hit - (P.popAt ?? 0.1)) / (P.popSec ?? 0.22));
+    }
+    this.fallen = this.fallen.filter((f) => f.unit.fallK < 1);
+  }
+
+  /** 描くキャラ：いる子と、弾けて消える途中の子 */
+  drawnUnits(exp) {
+    return this.fallen.length ? [...exp.units, ...this.fallen.map((f) => f.unit)] : exp.units;
+  }
+
   // dtSec は共通タイマーの値（ポーズ中は 0）
   update(dtSec, exp) {
-    const alive = new Set(exp.units.map((u) => u.id));
+    this.updateFallen(dtSec, exp.map);
+    const alive = new Set(this.drawnUnits(exp).map((u) => u.id));
     for (const id of [...this.views.keys()]) {
       if (!alive.has(id)) this.views.delete(id);
     }
-    for (const u of exp.units) {
+    for (const u of this.drawnUnits(exp)) {
       if (u.kind === 'prop') continue;   // 拠点の置き物は、絵ではなく basePropsView が描く
       const v = this.viewFor(u);
       v.moving = u.walkLinger > 0;
@@ -1318,6 +1358,21 @@ export class DungeonView {
     }
     const fx = v.x;
     const fy = v.y;
+    if (d.unit.fallK > 0) {   // 倒した子（2026-12-22）：横へふくらんで、白く光りながら、弾けて消える
+      const k = Math.min(1, d.unit.fallK);
+      const e = 1 - (1 - k) * (1 - k);
+      g.save();
+      g.translate(fx, fy);
+      g.scale(1 + 0.3 * e, 1 + 0.16 * e);
+      g.translate(-fx, -fy);
+      g.globalAlpha *= 1 - e;
+      v.draw(g);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha *= 0.8;
+      v.draw(g);
+      g.restore();
+      return;
+    }
     if (d.unit.kind === 'statue') drawStatuePedestal(g, fx, fy, d.unit.color);
     // 透明化しているあいだは、オーラも出さない（場所がばれないように）
     const elite = d.unit.kind === 'enemy' && d.unit.elite && !d.unit.cloaked;
@@ -1345,11 +1400,9 @@ export class DungeonView {
       g.globalAlpha = Math.max(0.2, 1 - 0.75 * k) * (0.85 + 0.15 * Math.sin(time * 9 + d.unit.id));
       v.draw(g);
       g.restore();
-    } else if (d.unit.kind === 'hero' && (exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
+    } else if (d.unit.kind === 'hero' && this.heroShrinkK(exp) !== 1) {
       // 小さくする魔女：主人公が小さい（足元を中心に、0.6 倍）。ミルクのお姉さんのバブ度が高いと、もっと小さい（2026-12-02）
-      const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
-      const MK = B.girls?.milkMama?.kit ?? {};
-      const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
+      const sc = this.heroShrinkK(exp);
       g.save();
       g.translate(fx, fy);
       g.scale(sc, sc);
@@ -1362,12 +1415,8 @@ export class DungeonView {
       const sl = exp.save?.currentRun?.drainSlime;
       if (sl && !sl.burst) {
         g.save();
-        if ((exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0)) {
-          const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
-          const MK = B.girls?.milkMama?.kit ?? {};
-          const sc = MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
-          g.translate(fx, fy); g.scale(sc, sc); g.translate(-fx, -fy);
-        }
+        const sc = this.heroShrinkK(exp);
+        if (sc !== 1) { g.translate(fx, fy); g.scale(sc, sc); g.translate(-fx, -fy); }
         drawBellySlime(g, fx, fy, sl, time);
         g.restore();
       }
@@ -1422,6 +1471,7 @@ export class DungeonView {
     this._castleMap = map;
     this.castleLevelFrame(exp, map, brothel);   // 吹き抜け・落とし穴（2026-12-05）
     this.overlays = [];
+    this.heroSpot = null;
     this.advOverlays = [];
     // カメラ：主人公の足もとを見る
     const hr = exp.hero ? exp.hero.renderTile(p) : { x: map.w / 2, y: map.h / 2 };
@@ -1591,7 +1641,8 @@ export class DungeonView {
 
     // 2. キャラを、足もとの行ごとに
     const rows = new Map();
-    for (const u of exp.units) {
+    this._drawn = [];   // このコマで描いたキャラ（奥 → 手前。主人公の輪郭。2026-12-22）
+    for (const u of this.drawnUnits(exp)) {
       const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
       if (!seen) continue;
       const r = u.renderTile(p);
@@ -1876,6 +1927,7 @@ export class DungeonView {
       }
       return false;
     };
+    const unitM = g.getTransform?.();   // キャラを描いたときの変換
     g.restore();
     // 明かり：主人公のまわりは明るく、遠くほど暗い
     if (exp.hero && ((!meadow && !city) || (city && (this.cellarK ?? 0) >= 0.5))) {   // 2026-12-18：街の地下は、明かりの地図で（吊り灯・水面・格子の光だけが明るい）
@@ -1886,6 +1938,7 @@ export class DungeonView {
       const lc = viewZoom.apply({ x: persp.tx, y: persp.ty - T * 0.4 });
       drawLighting(g, meadow ? 'meadow' : city ? 'city' : mansion || brothel ? 'brothel' : 'dungeon', lc.x, lc.y, lw, lh, T, time);
     }
+    this.heroOutlinePass(g, exp, unitM);
     drawChaseMarkers(g, exp, camX, camY, lw, lh, T, time);
     // 捕まっている冒険者の居場所（2026-12-02）。遠近：描いている範囲（手前 near・奥 far）の外は、画面の外として、ふちに矢印
     const sosProj = (u) => {
@@ -1898,7 +1951,27 @@ export class DungeonView {
     };
     drawRiteMarks(g, exp, camX, camY, lw, lh, T, time, sosProj);   // 捧げの儀式の行き先（2026-12-04。ui/npcRiteMarks.js）
     drawNpcSos(g, exp, camX, camY, lw, lh, T, time, sosProj);
-    layoutOverlays(this.overlays, B);
+    layoutOverlays(this.overlays, B, this.heroSpot);
+  }
+
+  /** 手前の子に隠れた主人公の、輪郭（2026-12-22。ui/heroOutline.js）。拘束・シーンの最中は出さない（わざと重ねて描いている） */
+  heroOutlinePass(g, exp, unitM) {
+    const c = exp.combat;
+    if (!unitM || !exp.hero || c?.bound || c?.solo || c?.defeated || c?.sandwich) return;
+    const d = this._drawn?.find((x) => x.unit === exp.hero);
+    if (!d) return;
+    g.save();
+    g.setTransform(unitM);
+    drawHeroOutline(g, { ...d, k: this.heroShrinkK(exp) }, this._drawn, this.B);
+    g.restore();
+  }
+
+  /** 小さくされた主人公の倍率（小さくする魔女・ミルクのお姉さん）。ふつうは 1 */
+  heroShrinkK(exp) {
+    if (!((exp.save?.currentRun?.shrinkUntil ?? -1) >= (exp.turnCount ?? 0))) return 1;
+    const baby = exp.save?.currentRun?.girlMeters?.['milkMama.baby'] ?? 0;
+    const MK = this.B.girls?.milkMama?.kit ?? {};
+    return MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
   }
 
   /** その階のいちばん高い台の高さ（px。マスを選ぶ範囲に使う。階ごとに 1 回だけ数える） */
@@ -2934,6 +3007,7 @@ export class DungeonView {
       const v = this.viewFor(d.unit);
       v.x = q.x;
       v.y = q.y;
+      this._drawn?.push({ unit: u0, v, q: { x: q.x, y: q.y, s: q.s } });
       if (u0 === exp.hero) this._heroBox = { x: q.x, y: q.y, s: q.s, row: Math.round(ry), lift };   // 2026-12-18：主人公の姿の窓（手前の行の段・壁が隠さないように。heroWindowDraw）
       if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) glInBox(unitBox(d.unit, q, this.B), () => drawLevelMark(g, q, lvDiff, time, this.B.tile.size));
       // 2026-12-04：ワープ（光に溶けて消える → 光から現れる）・滑る床（体が後ろへ傾く）の見た目
@@ -3039,8 +3113,9 @@ export class DungeonView {
       });
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
-      if (d.unit.kind === 'enemy' && !d.unit.cloaked) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）
+      if (d.unit.kind === 'enemy' && !d.unit.cloaked && !(d.unit.fallK > 0)) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）
       else if (d.unit.kind === 'adventurer') this.advOverlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh });
+      else if (d.unit.kind === 'hero') this.heroSpot = { x: o.x, y: o.y, h: oh };   // 名札が、主人公の顔にかからないように（layoutOverlays。2026-12-22）
     }
   }
 
@@ -3153,6 +3228,7 @@ export class DungeonView {
     const y1 = Math.min(map.h - 1, Math.floor((camY + spanB - 1) / T) + 2);
     const p = exp.progress();
     this.overlays = [];
+    this.heroSpot = null;
     this.advOverlays = [];   // 冒険者の頭上の表示（ui/adventurerLabels.js）
 
     g.save();
@@ -3239,7 +3315,7 @@ export class DungeonView {
 
     // 2. キャラを、足元の行ごとに分ける
     const rows = new Map();
-    for (const u of exp.units) {
+    for (const u of this.drawnUnits(exp)) {
       // 敵と冒険者は、見えているときだけ
       const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
       if (!seen) continue;
@@ -5071,9 +5147,11 @@ function drawEliteAura(g, x, y, h, time, seed, front, tint = null) {
  * 敵の頭上の札（名前・HP・予告）が重ならないように、上へずらす量（o.ly）を決める。
  * 手前（画面の下）の子から順に置き、先に置いた札と重なる札は、重ならなくなるまで上へ。
  * 幅は名前の長さからの目安（描く前なので測れない）。ずれた札には、enemyLabels が体まで細い線を引く
+ * hero：主人公の足もとの画面座標と背の高さ { x, y, h }。すぐ手前の子の札は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。render.faceClear）
  */
-export function layoutOverlays(overlays, B) {
+export function layoutOverlays(overlays, B, hero = null) {
   const placed = [];
+  const F = B.render?.faceClear;
   const sorted = [...overlays].sort((a, b) => b.y - a.y);
   for (const o of sorted) {
     const u = o.unit;
@@ -5085,7 +5163,12 @@ export function layoutOverlays(overlays, B) {
     const height = (intent ? 74 : 36) + (u.elite ? 16 : 0) + (stance ? 50 : 0);   // 名前と HP（＋予告の札・エリートの印・構えの札）
     const box = { x0: o.x - w / 2, x1: o.x + w / 2, y0: bottom - height, y1: bottom };
     let ly = 0;
-    for (let guard = 0; guard < 12; guard++) {
+    if (F?.enabled && hero && o.y > hero.y + 1 && Math.abs(o.x - hero.x) < hero.h * (F.near + (u.labelLow ? F.keep : 0)) && box.y1 > hero.y - hero.h && box.y0 < hero.y - hero.h * F.chin) {
+      ly = o.y + F.below - box.y0;   // 足もとの下へ。ほかの札に当たるなら、いつもの所（頭の上）のまま
+      if (placed.some((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 + ly < p.y1 && box.y1 + ly > p.y0)) ly = 0;
+    }
+    u.labelLow = ly > 0;
+    for (let guard = 0; guard < 12 && ly <= 0; guard++) {
       const hit = placed.find((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 + ly < p.y1 && box.y1 + ly > p.y0);
       if (!hit) break;
       ly -= (box.y1 + ly) - hit.y0 + 2;                 // 重なった札の上へ

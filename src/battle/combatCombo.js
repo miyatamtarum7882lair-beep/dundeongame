@@ -83,6 +83,7 @@ export const comboMethods = {
       u.actedPhase = this.phaseSerial;
       u.uniteReadyTurn = this.exp.turnCount + B.unite.cooldownTurns;
     }
+    combo.gaugeFrom = this.hs.mp;   // 限界のとどめ（2026-12-22。combatLimit.limitFinishReady）：始まったときの絶頂ゲージで決める
     this.comboRoomBonus?.(combo);   // 部屋の地の利（2026-12-04。屋敷で、その組の部屋なら）
     this.comboFx?.(combo, 'start');   // 女の子の組：連撃の前の効果（ハートの檻・目隠し・小さくする など）
     combo.show = COMBO_SHOWS[this.comboEntry?.(combo)?.show] ?? null;   // 組ごとの固有の演出（2026-12-01。battle/comboShows.js）
@@ -227,14 +228,19 @@ export const comboMethods = {
     this.emit('log', 'comboFinish', { skill: def.name, mp: Math.round(total.mp), exp: Math.round(total.exp), density: Math.round(total.density) });
     if (this.mpSpent()) this.emit('log', 'mpEmpty', {});
     // 限界のあいだ、おねだりした組み合わせ技（2026-12-01。combatLimit.js）：限界の決まりを外して、二人で果てさせてもらう
+    //   2026-12-22：おねだりでなくても、絶頂ゲージが半分を切ってから始まった組み合わせ技は、とどめになる（果てない組は、寸前で止める）
     const begged = this.limitBegCombo?.(combo);
-    const prevB = this.limitBypass;
-    if (begged) { this.limitBypass = true; this.hs.mp = Math.min(this.hs.mp, 1); }
-    try {
-      if (this.bound) this.checkClimaxStart();
-      else if (this.comboAfterFinish) this.comboAfterFinish(combo);   // 女の子の組：果てるなら専用のイベント／果てないなら、我慢 1 で止まる
-      else this.soloAfterCombo(combo);   // 連携技で MP が尽きた：二人のシーン（技で果てる）
-    } finally { this.limitBypass = prevB; }
+    const finish = !begged && !this.comboKeepsMp?.(combo) && this.limitFinishReady?.(combo.gaugeFrom);
+    const after = () => (this.comboAfterFinish ? this.comboAfterFinish(combo) : this.soloAfterCombo(combo));   // 女の子の組：果てるなら専用のイベント／果てないなら、我慢 1 で止まる。ほかは二人のシーン（連携で果てる）
+    if (this.bound) {
+      const prevB = this.limitBypass;
+      if (begged) { this.limitBypass = true; this.hs.mp = Math.min(this.hs.mp, 1); }
+      try { this.checkClimaxStart(); } finally { this.limitBypass = prevB; }
+    } else if (begged) {
+      this.begScene(() => this.limitFinish(() => (!this.comboKeepsMp?.(combo) && after()) || this.soloAfterCombo(combo)));   // おねだり：果てない組でも、叶えてくれる（2026-12-22：前は、寸前で止められたままだった）
+    } else if (finish) {
+      if (this.limitFinish(after)) this.emit('log', 'girlNote', { text: `限界のとどめ：${a.name}と${b.name}の組み合わせ技「${def.name}」で、果てさせられた` });
+    } else after();
     this.emit('persist');
   },
 

@@ -35,6 +35,7 @@ async function shotsAfterMark(p, id, { maxSec = 20 } = {}) {
   }
 }
 const HERO = { x: 660, y: 380, width: 600, height: 480 };   // 主人公のまわり
+const WIDE = { x: 310, y: 300, width: 1300, height: 560 };   // 主人公のまわり（札・吹き出しが切れない広さ）
 const HUD_TOP = { x: 0, y: 0, width: 520, height: 150 };     // 左上：HP・我慢・スキルの枠
 const HUD_TUBE = { x: 0, y: 460, width: 700, height: 620 };  // 左下：濃さの管・オーブ
 
@@ -79,6 +80,32 @@ export const SCENES = [
       await p.step(0.2);
       await p.run(`${p.G} g.save.currentRun.skillCd = {}; return String(c.heroSkill('whirl'));`);
       for (let i = 0; i < 8; i++) { await p.step(0.12); await p.shot(`${i}`); }
+    }
+  },
+  {
+    id: 'front', title: '手前に立っている子と、主人公の顔（名札・予告は足もとへ／小さくされたら、頭の輪郭。2026-12-22）', stage: 'dungeon', clip: { ...HERO, height: HERO.height + 90 }, scale: 1,
+    async run(p) {
+      await p.run(`${p.G} ${ring([[0, 1, 9999]])}`);
+      await p.step(0.3);
+      await p.shot('1south');
+      await p.run(`${p.G} c.planIntents?.(); return '';`);
+      await p.step(0.3);
+      await p.shot('2intent');
+      await p.run(`${p.G} ${ring([[0, 1, 9999], [1, 1, 9999], [-1, 1, 9999], [0, -1, 9999]])}`);
+      await p.step(0.3);
+      await p.shot('3three');
+      await p.run(`${p.G} g.save.currentRun.shrinkUntil = 9999; return '';`);
+      await p.step(0.3);
+      await p.shot('4small');
+    }
+  },
+  {
+    id: 'mow', title: '旋風斬りで、5 人をまとめて倒す（当たる順に、弾けて消える。2026-12-22）', stage: 'dungeon', clip: HERO, scale: 1,
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, 1], [1, -1, 1], [0, -1, 1], [-1, 0, 1], [0, 1, 1]])}`);
+      await p.step(0.2);
+      await p.run(`${p.G} g.save.currentRun.skillCd = {}; return String(c.heroSkill('whirl'));`);
+      for (let i = 0; i < 12; i++) { await p.step(0.12); await p.shot(String(i).padStart(2, '0')); }
     }
   },
   {
@@ -176,6 +203,52 @@ export const SCENES = [
       await p.step(0.2);
       await p.run(`${p.G} const e = ex.units.find((u) => u.kind === 'enemy'); window.__mark = window.__vt.now; c.releaseAnswer(e, { answer: 'accept' }); return 1;`);
       await shotsAfterMark(p, 'release', { maxSec: 1 });
+    }
+  },
+  {
+    id: 'brink', title: '限界のとどめ：ゲージの線と♥・「あと、ひと押し」・「受けると、果てる」の予告（2026-12-22）', stage: 'dungeon',
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, BIG], [-1, 0, BIG]], { species: 'plumpGal' })}`);
+      await p.run(`${p.G} c.enterLimit(); return 1;`);
+      await p.step(3);
+      await p.run(`${p.G} c.hs.mp = Math.round(c.hs.maxMp * 0.7); return 1;`);
+      await p.step(0.6);
+      await p.shot('1line-hud', { clip: HUD_TOP, scale: 1 });
+      await p.run(`${p.G} c.hs.mp = Math.round(c.hs.maxMp * 0.45); return 1;`);
+      for (const [name, sec] of [['2a', 0.3], ['2b', 0.5], ['2c', 0.9]]) { await p.step(sec); await p.shot(`${name}-hud`, { clip: HUD_TOP, scale: 1 }); await p.shot(`${name}-hero`, { clip: WIDE, scale: 0.8 }); }
+      const ok = await p.run(`${p.G} return Boolean(g.save.currentRun.limit?.brink);`);
+      if (!ok) p.problems.push({ kind: '場面', text: 'brink：「あと、ひと押し」が出なかった' });
+      await p.step(3);
+      // 連携の構え：札に「受けると、果てる」
+      await p.run(`${p.G} const [a, b] = ex.units.filter((u) => u.kind === 'enemy'); a.intent = { kind: 'combo', partnerId: b.id, mark: null, comboName: c.comboOf(a, b).def.name, unique: true }; c.markIntentEdge?.(a); return Boolean(a.intent.finish);`);
+      await p.step(0.3);
+      await p.shot('3intent', { clip: WIDE, scale: 0.8 });
+    }
+  },
+  {
+    id: 'beg', title: 'おねだりの 5 択 → 「ふたりで」 → 〈連携で・自分から〉（2026-12-22）', stage: 'dungeon',
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, BIG]], { species: 'plumpGal' })}`);
+      await p.run(`${p.G} const T = await import('/src/battle/skillTree.js'); T.addTreePoints(g.save.persistent, 'plumpGal', { charm: 60, cruel: 60, tease: 60 }, c.B);
+        const m = ex.spawnEnemy('bustSuccubus', ex.hero.tx - 1, ex.hero.ty, 1); m.noticed = true; m.hp = m.maxHp = 1e9;
+        for (const u of ex.units) u.dormant = false;   // 眠っている子には、おねだりできない（敵の番は、飛ばしてある）
+        ex.hero.setDir(1, 0); c.enterLimit(); return 1;`);
+      await p.step(3);
+      const n = await p.run(`${p.G} return c.begOptions(c.begTarget()).length;`);
+      if (n !== 5) p.problems.push({ kind: '場面', text: `beg：選択肢が ${n} つ（5 つのはず）` });
+      await p.key('b', 'KeyB', 66);
+      await p.step(0.3);
+      await p.shot('1panel');
+      await p.key('5', 'Digit5', 53);
+      await p.step(1.5);
+      await p.shot('2answer');
+      await p.key('Enter', 'Enter', 13);
+      let on = false;
+      for (let i = 0; i < 40 && !on; i++) { await p.step(0.35); await p.key('Enter', 'Enter', 13); on = await p.run(`${p.G} return Boolean(c.climaxKind);`); }   // 台詞を送って、果てるまで
+      if (!on) p.problems.push({ kind: '場面', text: 'beg：果てなかった' });
+      const label = await p.run(`${p.G} return JSON.stringify(c.climaxKind);`);
+      if (!/combo/.test(label ?? '') || !/selfAccept/.test(label ?? '')) p.problems.push({ kind: '場面', text: `beg：名乗りが ${label}` });
+      for (const [name, sec] of [['3a', 0.3], ['3b', 0.5], ['3c', 1.0], ['3d', 0.7], ['3e', 0.7], ['3f', 0.7], ['3g', 0.7]]) { await p.step(sec); await p.shot(name); }
     }
   },
   {

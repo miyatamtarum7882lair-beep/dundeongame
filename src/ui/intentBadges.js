@@ -468,6 +468,7 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
     else if (u.telegraph?.kind === 'area') sub = sub ? `${sub}（塗られたマスの外へ）` : '塗られたマスの外へ出れば外れる';
     if (it.tasteEdge) sub = `♡ 好み：まだ薄い（濃くなるまで焦らす）${sub ? `　${sub}` : ''}`;
     let base = it.label ?? (it.edge ? `${st.label}（焦らし）` : it.toLimit ? `${st.label}（限界へ）` : st.label);   // 限界へ（2026-12-01）：尽きても果てず、限界に入る
+    if (it.finish) base = `${it.label ?? st.label}（受けると、果てる）`;   // 限界のとどめ（2026-12-22）：連携・最上位技
     if (!it.label && it.kind === 'bind' && it.skillId && isSpillBind(it.skillId)) base = 'こぼれ拘束';   // 2026-11-29：こぼれ拘束は、名前で
     else if (!it.label && it.skillId && (it.spill || isSpillSkill(it.skillId))) base = `${base}（こぼれ）`;   // こぼれ技（2026-11-29）：経験値・能力がこぼれる
     const text = it.pending ? `${base}（構え）` : base;

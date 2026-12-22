@@ -4,9 +4,10 @@
 //     ・BGM が限界の曲に変わり、画面が少し寄る（main.js：combat.limitOn() を見る）
 //     ・どんな技でも、経験値が濃くなり、こぼれる（収穫の時間）。リアルタイムの遠距離攻撃も、限界のあいだだけこぼれる
 //     ・女の子はとどめを刺せない：拘束の外では、絶頂ゲージは最大の floorRate より下がらない。技 1 回で削られるのは最大の skillCap まで
+//       例外（2026-12-22。limitFinish）：絶頂ゲージが最大の finish.at を切ったあとは、連携・最上位技・宣言が決まると、拘束の外でも果てる
 //     ・拘束の中では、焦らしながら、ゆっくり削る（1 秒に最大の bindRatePerSec まで）。0 になると、いつもの焦らし → 絶頂へ
 //     ・女の子は、なかなか果てさせてくれない（すぐ果てると、収穫の時間が短くなるから）
-//   おねだり（beg*）：限界のあいだ、目の前の子に「果てさせ方」をおねだりできる（拘束で・その子の技で・見とれて）。
+//   おねだり（beg*）：限界のあいだ、目の前の子に「果てさせ方」をおねだりできる（拘束で・その子の技で・見とれて・最上位技で・ふたりで・数えて）。
 //     受けると、その子が承知して、そのやり方で果てさせてくれる（早く終わるが、濃く・その部位に弱くなる。受け入れると損）
 //   絶頂が始まると、限界は終わる（絶頂のあと、我慢は満タンに戻る：climaxController.restoreMp）
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -17,6 +18,7 @@ import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { evRunning, eventHostOf } from './girls/girlEvent.js';
 import { GIRL_BEG, LINEAGE_BEG, DEFAULT_BEG } from '../data/girlBegs.js';
 import { lineageOf } from '../data/lineages.js';
+import { treeSkillsOf } from './skillTree.js';
 import { isSpillSkill } from '../data/spillSkills.js';
 import { spawnFoxClone } from './girls/stage4/foxClones.js';
 import { pick } from '../core/util.js';
@@ -29,6 +31,14 @@ const ENTER_LINES = [
   '限界の顔……♡ そのまま、ずっと、ぎりぎりでいてね',
   'ほら、もう我慢、残ってないよ？ ……ここから先は、わたしたち次第',
   '負けちゃったね♡ ……でも、果てるのは、もうちょっと先'
+];
+// 絶頂ゲージが finish.at を切った（2026-12-22）：つぎに強いのが決まると、果てる
+const BRINK_LINES = [
+  'もう、あとひと押しだね♡ ……だれが、押してあげよっか',
+  'びくびくしてる……♡ つぎに、すごいのが来たら、終わっちゃうね',
+  'まだ逃げるの？ ……それとも、逃げてるふり？♡',
+  'ここから先は、ふたりで来たら、もう無理だよね♡',
+  '果てたくないなら、いま離れないと……♡ 足、動く？'
 ];
 const HOLD_LINES = [
   'まだだめ♡ ……もうちょっと、こぼしてから',
@@ -135,6 +145,79 @@ export const limitMethods = {
     return true;
   },
 
+  /**
+   * 限界のとどめ（2026-12-22）：拘束の外でも、強いもの（連携・最上位技・宣言）なら果てさせられるか。
+   *   from：その技が始まったときの絶頂ゲージ。最大の finish.at 以下から始まった技だけ（限界に入ってすぐは、今までどおり果てない＝収穫の時間）
+   *   おあずけ（鍵・札・南京錠）のあいだは、だめ
+   */
+  limitFinishReady(from = this.hs.mp) {
+    const F = L(this).finish;
+    return Boolean(F?.enabled && this.limitOn() && !this.bound && !this.solo && !this.defeated && from <= this.hs.maxMp * F.at
+      && !this.lockOn?.() && !this.sealOn?.() && !this.padlockOn?.());
+  },
+
+  /** その最上位技は、とどめになる種類か（捕まえる技・仕込みの技は、ならない） */
+  limitUltKind(def) {
+    return Boolean(def?.ultimate && def.category !== 'bind' && !def.setup);
+  },
+
+  /** その予告を受けると、果てるか（予告の札「受けると、果てる」。果てさせない組・捕まえる最上位技には、付けない） */
+  limitIntentFinishes(e, it) {
+    if (!it || !this.limitFinishReady()) return false;
+    if (it.kind !== 'combo') return this.limitUltKind(SKILL_DEFS[it.skillId]);
+    const p = this.exp.units.find((u) => u.id === it.partnerId && u.hp > 0);
+    return Boolean(p && !this.comboKeepsMp?.(this.comboOf(e, p)));
+  },
+
+  /** とどめを刺す：限界の決まりを外して go（シーンを始める）を呼ぶ。始まらなければ、ゲージを元に戻す @returns {boolean} 果てる */
+  limitFinish(go) {
+    const prev = this.limitBypass;
+    const mp = this.hs.mp;
+    this.limitBypass = true;
+    this.hs.mp = Math.min(mp, 1);
+    let ok = false;
+    try { ok = Boolean(go()); } finally { this.limitBypass = prev; }
+    if (!ok) this.hs.mp = mp;
+    return ok;
+  },
+
+  /**
+   * 自分から頼んで果てるシーン（おねだり・肖像画のキス など）：限界の決まりを外し、「自分から」の印を付ける。
+   *   begging だけなら「限界の決まりの外」の意味（耳・お腹のスライムなど、女の子が果てさせるものも使う）なので、分けてある（2026-12-22）
+   */
+  begScene(go) {
+    const prev = [this.begging, this.begWish];
+    this.begging = true;
+    this.begWish = true;
+    try { return go(); } finally { [this.begging, this.begWish] = prev; }
+  },
+
+  /** 最上位技が決まった（onStageEnd から）：とどめ */
+  limitUltFinish(e, pl) {
+    if (!this.limitUltKind(pl?.def) || !this.limitFinishReady(pl.limitStart ?? this.hs.mp)) return false;
+    const lead = e.decoyOf != null ? this.exp.units.find((u) => u.id === e.decoyOf) ?? e : e;
+    if (!this.limitFinish(() => this.startSoloScene([lead], { skillId: pl.skillId, kind: 'ultimate' }))) return false;
+    this.emit('log', 'girlNote', { text: `限界のとどめ：${e.name}の最上位技「${this.skillLabel(pl.skillId, e)}」で、果てさせられた` });
+    return true;
+  },
+
+  /** 絶頂ゲージが finish.at を切った：1 度だけ知らせる（girlRealtime から。limitUpdate は、拘束の最中しか回らない） */
+  limitBrink() {
+    const run = this.save.currentRun.limit;
+    if (!run || run.brink || !this.limitFinishReady()) return;
+    run.brink = true;
+    const hero = this.exp?.hero;
+    if (!hero) return;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 118, text: 'あと、ひと押し……', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.08 });
+    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 88, text: 'つぎに連携・最上位技・宣言を受けると、果てる', color: '#ffd6ec', size: 16, life: 2.8 });
+    this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.22, mode: 'edge', life: 1.4, inSec: 0.08 });
+    this.emit('se', { id: 'limitEnter', gain: 0.5 });
+    this.emit('log', 'girlNote', { text: '限界：絶頂ゲージが半分を切った。ここからは、組み合わせ技・最上位技・宣言どおりの一撃を受けると、拘束されていなくても果てる' });
+    const g = this.limitSpeaker();
+    if (g) this.later(0.7, () => { if (this.exp.units.includes(g)) this.speak(g, pick(BRINK_LINES)); });
+  },
+
   /** 限界が終わる（絶頂が始まった） */
   exitLimit() {
     const run = this.save.currentRun;
@@ -167,7 +250,13 @@ export const limitMethods = {
     const pl = this.limitPl;
     if (!pl) return base;
     pl.limitStart ??= this.hs.mp;
-    return Math.max(base, pl.limitStart - Math.round(this.hs.maxMp * (L(this).skillCap ?? 0.05)));
+    return Math.max(base, pl.limitStart - Math.round(this.hs.maxMp * this.limitCapRate(pl)));
+  },
+
+  /** 技 1 回で削られる上限（最大の割合）。最上位技は、ふつうの技より大きい（2026-12-22） */
+  limitCapRate(pl) {
+    const C = L(this);
+    return pl?.def?.ultimate && C.finish?.enabled ? C.finish.ultCap : C.skillCap ?? 0.05;
   },
 
   /** 拘束の中で削ってよい量（1 秒あたりの持ち分。焦らしながら、ゆっくり） */
@@ -183,7 +272,8 @@ export const limitMethods = {
   /** 女の子の技 1 回で削られる量（拘束の外。stageHitBody から） */
   limitSkillLoss(pl, mpLoss) {
     if (!(mpLoss > 0) || !this.limitOn() || this.bound) return mpLoss;
-    const cap = Math.round(this.hs.maxMp * (L(this).skillCap ?? 0.05)) - (pl.limitMp ?? 0);
+    pl.limitStart ??= this.hs.mp;
+    const cap = Math.round(this.hs.maxMp * this.limitCapRate(pl)) - (pl.limitMp ?? 0);
     const n = Math.max(0, Math.min(mpLoss, cap));
     pl.limitMp = (pl.limitMp ?? 0) + n;
     return n;
@@ -319,6 +409,7 @@ export const limitMethods = {
       return [{ kind: 'hurry', skillId: b?.skillId ?? null, way: 'このまま、果てさせて', desc: '拘束したまま、その子が自分から絶頂ゲージを削って、早く果てさせてくれる', attr: b?.attr ?? this.attrOf(e.speciesId) }];
     }
     // 2026-12-01：選択肢は 3 つ（① 拘束で ② チャームポイントでイかせてほしい ③ その子の固有。data/girlBegs.js）
+    // 2026-12-22：できるときだけ、④ 最上位技で（ウェブで覚えていれば） ⑤ ふたりで（組める相方が、そばにいれば）
     const def = ENEMIES_BY_ID[e.speciesId];
     const out = [];
     const attrName = (a) => ATTRS[a]?.label ?? '';
@@ -331,19 +422,36 @@ export const limitMethods = {
     }
     // ② チャームポイントで：その子の部位の技（部位が合う大技があれば、それ）
     const charm = def?.attr && def.attr !== 'all' ? def.attr : pick(def?.sourceAttrs ?? ['bust']);
-    const ult = ULTIMATE_BY_RACE[e.speciesId];
-    const skills = [ult?.id, ...(def?.skills ?? []).filter((s) => /Big$/.test(s)), ...(def?.skills ?? [])].filter(valid).filter((s) => SKILL_DEFS[s].category !== 'bind');
+    const skills = [...(def?.skills ?? []).filter((s) => /Big$/.test(s)), ...(def?.skills ?? [])].filter(valid).filter((s) => SKILL_DEFS[s].category !== 'bind');
     const charmSkill = skills.find((s) => SKILL_DEFS[s].attr === charm) ?? skills[0] ?? null;
     out.push({ kind: charmSkill ? 'skill' : 'gaze', skillId: charmSkill, way: `${attrName(charm)}で、イかせてほしい`, desc: `その子の${attrName(charm)}で、責められて果てる（${attrName(charm)}に、とても弱くなる）`, attr: charm, charm: true });
     // ③ その子の固有
     const U = this.begUniqueOf(e);
     if (U) {
       const uSkill = U.kind === 'skill' ? (valid(U.skillId) ? U.skillId : skills.find((s) => /Big$/.test(s)) ?? skills[0] ?? null) : U.kind === 'bind' ? (valid(U.skillId) ? U.skillId : bindId) : null;
-      const kind = U.kind === 'skill' && !uSkill ? 'gaze' : U.kind === 'bind' && !uSkill ? 'gaze' : U.kind;
+      const kind = U.kind === 'skill' && !uSkill ? 'gaze' : U.kind === 'bind' && !uSkill ? 'gaze' : U.kind === 'declare' && this.declare ? 'gaze' : U.kind;   // もう宣言されている：見とれて
       const a = uSkill ? SKILL_DEFS[uSkill].attr ?? charm : charm;
-      out.push({ kind, skillId: uSkill, way: U.label, desc: U.desc, attr: a, unique: true, pre: U.pre ?? [] });
+      out.push({ kind, skillId: uSkill, way: U.label, desc: U.desc, attr: a, unique: true, pre: U.pre ?? [], tag: U.tag ?? null });
+    }
+    // ④ 最上位技で
+    const ult = this.begUltOf(e);
+    if (ult) {
+      const a = SKILL_DEFS[ult].attr ?? charm;
+      out.push({ kind: 'skill', ult: true, skillId: ult, way: `最上位技で（${this.skillLabel(ult, e)}）`, desc: 'その子のいちばん強い技で、ひと息に搾り尽くされて果てる（いちばん濃くなる）', attr: a });
+    }
+    // ⑤ ふたりで
+    const mate = this.comboPartnerOf?.(e, L(this).beg.comboRange ?? 3);
+    if (mate) {
+      const combo = this.comboOf(e, mate);
+      out.push({ kind: 'combo', skillId: null, mateId: mate.id, way: `ふたりで（${mate.name}と「${combo.def.name}」）`, desc: `${mate.name}も呼んで、組み合わせ技で、いっしょに果てさせてもらう（ふたりの部位に弱くなる）`, attr: this.attrOf(e.speciesId), attr2: this.attrOf(mate.speciesId) });
     }
     return out;
+  },
+
+  /** その子がウェブで覚えた最上位技（拘束でない、その場で決まるもの。いちばん奥で覚えたもの）。無ければ null（2026-12-22：前は、空の古い表だけを見ていて、選べなかった） */
+  begUltOf(e) {
+    const known = treeSkillsOf(this.p, e?.speciesId, this.B).filter((id) => SKILL_DEFS[id]?.ultimate && SKILL_DEFS[id].category === 'special' && !SKILL_DEFS[id].setup);
+    return known.at(-1) ?? ULTIMATE_BY_RACE[e?.speciesId]?.id ?? null;
   },
 
   /** その子の固有のおねだり（data/girlBegs.js。無ければ系統の・ふつうの） */
@@ -389,14 +497,17 @@ export const limitMethods = {
       const spot = this.carryDestFor?.(e);   // 運ぶ先（泉・大釜。combatCarryDest.js）
       if (spot) {
         this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 106, text: 'そのまま、抱え上げられて……', color: th.main, size: 18, life: 2.0 });
-        e.tactic = spot.dest === 'fountain' ? { kind: 'carry', fountain: true } : { kind: 'carry', dest: spot.dest, target: spot.target };
+        // 2026-12-22：運ぶまでの 0.6 秒のあいだに、予告の取り消し（tacticSync）で e.tactic が消えて、落ちていた。手は、ここで持っておく。
+        //   そのあいだに自分の番で運んだなら（tac.done）、二度は運ばない。部位の祭壇は、どの部位かも渡す（前は、祭壇へ運ばれなかった）
+        const tac = spot.dest === 'fountain' ? { kind: 'carry', fountain: true } : { kind: 'carry', dest: spot.dest, attr: spot.attr, target: spot.target };
+        e.tactic = tac;
         this.later(0.6, () => {
-          if (!this.exp.units.includes(e) || this.bound || this.defeated) return;
+          if (tac.done || !this.exp.units.includes(e) || this.bound || this.defeated) return;
+          if (e.tactic === tac) e.tactic = null;
           if (spot.dest === 'fountain') this.fountainCarry?.(e);
-          else this.carryDestAct?.(e, e.tactic);
-          e.tactic = null;
+          else this.carryDestAct?.(e, tac);
         });
-        this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……そのまま、${spot.dest === 'fountain' ? '捧げの泉' : '魔女の大釜'}へ運ばれる` });
+        this.emit('log', 'girlNote', { text: `${e.name}に、おねだりを聞いてもらえなかった……そのまま、${spot.dest === 'fountain' ? '捧げの泉' : spot.dest === 'altar' ? this.altarLook(spot.attr).label : '魔女の大釜'}へ運ばれる` });
         return true;
       }
       mode = 'spill';   // 運ぶ先が無い：こぼれ技の連発に
@@ -482,9 +593,11 @@ export const limitMethods = {
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: this.body(e).x, y: this.head(e).y + 10 }, shapes: ['heart', 'heartLine'], colors: ['#ff2d86', th.main, '#ffffff'], count: 18, size: [4, 8], life: 0.7, glow: true });
     this.emit('se', { id: 'begPlead', gain: 0.9 });
     // 受け入れると損：濃くなり、その部位に弱くなる（チャームポイントで、を選ぶと、とても弱く）
-    this.addDensity?.(C.density);
+    this.addDensity?.(C.density * (opt.ult ? C.ultDensityMul ?? 2 : 1));
     const wid = ATTR_WEAKNESS[opt.attr];
     if (wid) this.gainWeakness(wid, C.weakPct * (opt.charm ? C.charmWeakMul ?? 2 : 1), { delay: 0.9 });
+    const wid2 = ATTR_WEAKNESS[opt.attr2];   // ふたりで：相方の部位にも
+    if (wid2 && wid2 !== wid) this.gainWeakness(wid2, C.weakPct, { delay: 1.2 });
     // 聞いてもらえない子（2026-12-01）：運ばれる・こぼれ技を連発される
     if (opt.kind !== 'hurry' && this.begRefuse(e, opt.refused ?? null)) {
       this.actedThisTurn = true;
@@ -497,6 +610,7 @@ export const limitMethods = {
     this.drainSlimeFeed?.('accept');   // おねだりした：ドレインスライムが育つ（2026-12-01）
     this.emit('log', 'girlNote', { text: `おねだり：${e.name}に「${opt.way}」をおねだりした（${e.name}が承知した。早く果てるが、濃く・${ATTRS[opt.attr]?.label ?? ''}に弱くなる）` });
     this.actedThisTurn = true;
+    if (opt.tag) this.save.currentRun.girlClimaxTag = { kind: opt.tag, turn: this.exp.turnCount ?? 0, by: e.speciesId };   // その子ならではの果て方（撃ち抜かれて・返されて・追いつめられて・分身に）
     let ok = false;
     if (opt.kind === 'hurry') {
       run.begged = true;   // 拘束したまま、その子が自分から削っていく（limitUpdate）
@@ -505,6 +619,10 @@ export const limitMethods = {
       run.begged = true;
       this.startBound(e, opt.skillId);
       ok = Boolean(this.bound);
+    } else if (opt.kind === 'declare') {
+      // 数えて（2026-12-22）：その場では果てない。その子の攻めが declareCount 回決まると、限界でも果てる。離れて耐えれば、まだ取り消せる
+      ok = Boolean(this.startDeclare(e, { count: C.declareCount ?? 3, label: '数えて、果てさせて' }));
+      if (ok) this.declare.begged = true;
     } else if (opt.kind === 'combo') {
       const m = this.exp.units.find((u) => u.id === opt.mateId && u.hp > 0);
       if (m) {
@@ -514,13 +632,11 @@ export const limitMethods = {
         ok = true;
       }
     } else {
-      this.begging = true;
-      try {
-        ok = this.startSoloScene([e], opt.kind === 'gaze' ? { kind: 'gaze' } : { skillId: opt.skillId, kind: 'skill' });
-      } finally { this.begging = false; }
+      ok = this.begScene(() => this.startSoloScene([e], opt.kind === 'gaze' ? { kind: 'gaze' } : { skillId: opt.skillId, kind: opt.ult ? 'ultimate' : 'skill' }));
     }
     if (!ok) run.begged = false;
     run.beggedBind = run.begged ? this.bound : null;
+    if (run.beggedBind) this.bound.begged = true;   // 絶頂のしかたに「自分から」が重なる（climaxKind.js）
     this.emit('persist');
     return ok;
   }

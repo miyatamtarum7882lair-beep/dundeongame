@@ -193,9 +193,7 @@ export const fallenPaladinKit = {
     if (answer === 'accept') {
       this.later(0.6, () => {
         if (this.bound || this.solo || this.defeated || !this.exp.units.includes(e)) return;
-        const prev = this.begging;
-        this.begging = true;   // 自分から（限界の決まり・札の外）
-        try { this.startSoloScene([e], { skillId: 'fpAsk', kind: 'skill', caption: 'しゃがんで、舌を出して待っている口へ' }); } finally { this.begging = prev; }
+        this.begScene(() => this.startSoloScene([e], { skillId: 'fpAsk', kind: 'skill', caption: 'しゃがんで、舌を出して待っている口へ' }));   // 自分から（限界の決まり・札の外）
       });
       this.fallSting?.(0.5);   // 受けた分の 0.6 に足して、大きく
     } else if (answer === 'resist') {

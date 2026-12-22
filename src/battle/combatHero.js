@@ -88,6 +88,7 @@ export const heroMethods = {
     const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
     const crit = !dodged && !touched && (heroKeyBladeCrit(p, B) || Math.random() < trainCritRate(p, B));   // 鍛錬の会心率（2026-12-12）   // 深層の要石「勇者の覚醒」（2026-12-07）
     const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? critMulOf(p, B) : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
+    const was = enemy.hp;
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds.interrupt(enemy);
@@ -143,7 +144,7 @@ export const heroMethods = {
     if (!touched && !dodged && enemy.hp > 0) this.bodyBounceAfter?.(enemy, d); else if (enemy) enemy.bodyBounced = false;   // 弾力：押し戻され、こぼれる   // エリートの甘い棘
     if (touched) this.touchCheck(enemy, d, touchGear, true);
     if (touched) this.sigPresentTouched?.(enemy);   // 見せつけている子に触れてしまった
-    if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, d + 0.1);
+    if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, td + 0.1, was);
     else if (countered) this.counterShowOff(enemy, d + 0.1);
     return { dmg, touched, dodged };
   },
@@ -422,7 +423,8 @@ export const heroMethods = {
     });
   },
 
-  killEnemy(enemy, d) {
+  /** d：弾けて消える時刻（当たりの 0.1 秒あと）。was：この一撃の前の HP（消えるまでのあいだの、名札の HP） */
+  killEnemy(enemy, d, was = 0) {
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
@@ -440,6 +442,7 @@ export const heroMethods = {
     this.emit('log', 'enemyDown', { name: enemy.name, exp });
     this.uniqueOnKill?.(enemy);   // ユニーク：雪辱ポイント（combatUnique.js）
     this.companionFallenKilled?.(enemy);   // 堕ちた仲間（2026-12-04）：また会いに来る
+    this.emit('enemyFell', { unit: enemy, hitAt: Math.max(0, d - 0.1), was });   // 2026-12-22：しくみの上では、もういない。絵は、当たるまで残す（ui/dungeonView.js の addFallen）
     this.exp.removeUnit(enemy);
     // 技能「勝利の一息」：倒すたびに MP が戻る
     const heal = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * killHealRate(this.save, B) * pamperHealMul(this)));   // ひとりじめのお姉さんの依存

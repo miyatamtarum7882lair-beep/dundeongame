@@ -702,7 +702,8 @@ combat.on('enemyChoiceStart', (info) => {
 });
 combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
 // ヒットストップ（2026-12-13。core/timer.js）：主人公の攻撃が当たった瞬間に、時間を一瞬止める
-combat.on('hitSquash', ({ unit, delay = 0, power }) => later(delay, () => { if (exploration.units.includes(unit)) dungeonView.viewFor(unit).hitSquash(power); }));   // 当たった子の体が弾む（2026-12-23）
+combat.on('hitSquash', ({ unit, delay = 0, power }) => later(delay, () => { if (exploration.units.includes(unit) || dungeonView.isFallen(unit)) dungeonView.viewFor(unit).hitSquash(power); }));   // 当たった子の体が弾む（2026-12-23）
+combat.on('enemyFell', ({ unit, hitAt, was }) => dungeonView.addFallen(unit, hitAt, was));   // 倒した子は、当たるまで残って、弾けて消える（2026-12-22）
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
@@ -3384,7 +3385,7 @@ function openBegView() {
   const el = (tag, text = '', style = {}) => { const n = document.createElement(tag); if (text) n.textContent = text; Object.assign(n.style, style); return n; };
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '945', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
     background: 'radial-gradient(ellipse at center, rgba(120, 10, 70, 0.78), rgba(10, 2, 10, 0.92))' });
-  const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: '920px' });
+  const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: opts.length > 4 ? '1160px' : '920px' });
   root.append(panel);
   // 2026-12-14：会話をはさむ。その子が、主人公の気持ちを代弁して聞いてくる（主人公は話さない）
   const pickL = (a) => a[Math.floor(Math.random() * a.length)];
@@ -3396,7 +3397,7 @@ function openBegView() {
     talk,
     begHint
   );
-  const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(180px, 220px))`, gap: '12px' });
+  const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(${opts.length > 4 ? 150 : 180}px, 220px))`, gap: '12px' });   // 2026-12-22：最上位技・ふたりで が足されて、5 つまで
   panel.append(row);
   let done = false;
   const close = (opt) => {

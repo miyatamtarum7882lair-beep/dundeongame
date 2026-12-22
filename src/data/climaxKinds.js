@@ -86,6 +86,24 @@ export const CLIMAX_KINDS = {
   }
 };
 
+/**
+ * 重ねて名乗る 2 つめ（2026-12-22）。いちばん上の種類は、今までどおり上から順（battle/climaxKind.js の climaxKindMatches）。
+ *   2 つめは、その冒険でまだ少ないほうを選ぶ。同じ数なら、この順（めずらしいほうが先。寸止めの決壊は、拘束の絶頂ではほとんどいつも当てはまるので、うしろのほう）。
+ *   「拘束で」は、言わない
+ */
+export const CLIMAX_SUB_ORDER = [
+  'counted', 'declared', 'trapped', 'beamed', 'countered', 'cornered', 'cloned', 'ultimate', 'combo', 'showTouch',
+  'selfAccept', 'crowd', 'afterglow', 'edgeBreak', 'gaze', 'burst', 'skill', 'allyHand'
+];
+
+/** 名乗り：ひとつなら今までどおり「技で果てる」、ふたつ重なったら〈追い絶頂・技で〉のように短く */
+export function climaxLabel(kind, sub = null) {
+  const label = CLIMAX_KINDS[kind]?.label ?? kind;
+  if (!sub) return label;
+  const short = (k) => (CLIMAX_KINDS[k]?.label ?? k).replace(/果てる$/, '');
+  return `${short(kind)}・${short(sub)}`;
+}
+
 // 深い絶頂（どの種類にも重なる）：経験値がいちばん濃いときに果てる
 export const DEEP_CLIMAX = {
   label: '深い絶頂', color: '#b85cff', glow: '#ffd6ec', shapes: ['heart', 'heartLine', 'star', 'dot'],

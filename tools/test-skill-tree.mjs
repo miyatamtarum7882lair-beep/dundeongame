@@ -87,7 +87,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
     expDensity: () => density
   });
   const bind = (n = 1, extra = {}) => ({ binders: Array.from({ length: n }, () => ({})), ...extra });
-  assert.deepEqual(make({ bound: bind() }).classifyClimax(), { kind: 'bind', deep: false });
+  assert.deepEqual(make({ bound: bind() }).classifyClimax(), { kind: 'bind', sub: null, deep: false });
   assert.equal(make({ solo: { kind: 'gaze' } }).classifyClimax().kind, 'gaze');
   assert.equal(make({ solo: { kind: 'burst' } }).classifyClimax().kind, 'burst');
   assert.equal(make({ bound: bind(1, { answer: 'accept' }) }).classifyClimax().kind, 'selfAccept', '誘惑を受け入れて捕まった');
@@ -102,7 +102,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.equal(make({ bound: bind(), run: { lastShowTouchTurn: 9 } }).classifyClimax().kind, 'showTouch');
   assert.equal(make({ bound: bind(B.climaxKinds.crowd.binders, { answer: 'accept' }) }).classifyClimax().kind, 'selfAccept', '自分からが、いちばん先');
   // 深い絶頂は、どの種類にも重なる
-  assert.deepEqual(make({ bound: bind(1, { answer: 'accept' }), density: B.deepClimax.densityAt }).classifyClimax(), { kind: 'selfAccept', deep: true });
+  assert.deepEqual(make({ bound: bind(1, { answer: 'accept' }), density: B.deepClimax.densityAt }).classifyClimax(), { kind: 'selfAccept', sub: null, deep: true });
   assert.equal(make({ solo: { kind: 'skill' }, density: B.deepClimax.densityAt - 1 }).classifyClimax().deep, false);
   // 吸い上げの倍率
   const c = make({ bound: bind(1) });

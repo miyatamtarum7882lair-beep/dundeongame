@@ -15,7 +15,8 @@
     "test:logic": "node tools/run-tests.mjs",
     "smoke": "node tools/smoke-browser.mjs",
     "proof": "node tools/proof.mjs",
-    "sweep": "node tools/fps-sweep.mjs"
+    "sweep": "node tools/fps-sweep.mjs",
+    "audit": "node tools/climax-audit.mjs"
   },
   "keywords": [],
   "author": "",

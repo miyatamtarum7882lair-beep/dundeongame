@@ -849,7 +849,8 @@ export const BATTLE = {
   hitStop: { enabled: true, normal: 0.08, crit: 0.14, kill: 0.16, splash: 0.04, skill: 0.1, skillKill: 0.17, finisher: 0.26, seqGap: 0.12, seqMax: 0.9,   // 2026-12-21：長く（前は normal 0.055・crit 0.11・kill 0.12・skill 0.075）。seqGap：スキルが何人にも当たるとき、1 人ごとの間（秒。seqMax まで）
     byDmg: { min: 0.75, max: 1.5, full: 0.4 } },   // 2026-12-23：相手の最大 HP の何割を削ったかで、長さを ×min〜×max に（full 割で、いちばん長い）。順番に当たる 2 人目からは ×1 まで
   // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
-  hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, max: 0.24, decay: 9, freq: 24, sec: 0.5 },
+  hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, max: 0.24, decay: 9, freq: 24, sec: 0.5,
+    popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）
   // 必殺（2026-12-13：溜めをやめて、必殺ゲージに）：gaugeTurns ターンで満タン。満タンなら T で、すぐ放つ。満タンのあいだは、そばの子に誘われることがある
   heroFinisher: { enabled: true, gaugeTurns: 150, range: 3, mul: 4.5, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
   heelCond: { enabled: true, maxMarks: 3, mpPerMark: 0.008, calloutEvery: 4, decayFloors: 2 },   // ヒールの足で果てさせられた子の足音（2026-12-08）

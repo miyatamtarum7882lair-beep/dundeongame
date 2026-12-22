@@ -266,4 +266,24 @@ const L = B.limit;
   assert.ok(off, '限界の曲・寄りも、もどる（limitChange）');
   assert.ok(!exp.combat.limitOn());
 }
+// ---- おねだりを断られて、抱え上げられる（2026-12-22）：0.6 秒のあいだに予告が取り消されても、落ちずに運ぶ。祭壇なら、その部位へ。自分の番で運んだあとは、二度運ばない ----
+for (const mode of ['cleared', 'kept', 'acted']) {
+  const t = setup();
+  const e = t.exp.spawnEnemy('milkMama', t.hero.tx + 1, t.hero.ty, 30);
+  const target = { x: t.hero.tx + 3, y: t.hero.ty };
+  t.c.enterLimit();
+  t.c.begUniqueOf = () => ({ refuse: { chance: 1, mode: 'carry', line: '……' } });
+  t.c.carryDestFor = () => ({ dest: 'altar', attr: 'bust', target });
+  const went = [];
+  t.c.carryDestAct = (u, tac) => went.push(tac);
+  const wait = [];
+  t.c.later = (sec, fn) => wait.push(fn);
+  assert.ok(t.c.begRefuse(e, true));
+  if (mode === 'cleared') { e.intent = null; t.c.tacticSync(); assert.equal(e.tactic, null, '予告が取り消された'); }
+  if (mode === 'acted') { t.c.tacticAct(e, 1); assert.equal(went.length, 1, '自分の番で運んだ'); }
+  for (const fn of wait) fn();
+  assert.equal(went.length, 1, `${mode}：1 回だけ運ぶ`);
+  assert.deepEqual([went[0].dest, went[0].attr], ['altar', 'bust'], '祭壇は、どの部位かも渡る');
+  assert.equal(e.tactic, null);
+}
 console.log('test-limit: ok');

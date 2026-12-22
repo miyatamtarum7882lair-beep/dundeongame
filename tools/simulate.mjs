@@ -15,6 +15,8 @@
 //   npm run sim -- --skills           … 主人公もスキルを使い、技能・宝箱（レリック・レアスキル）を選ぶ（2026-11-27。数値を決めるため）
 //   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
 //   npm run sim -- --web-lap 3        … すべての子のスキルウェブを、その周まで回り終えた状態で始める（0〜3。2026-11-28 の周回を確かめる）
+//   npm run sim -- --persona waver    … 遊ぶ人の性格（tools/sim/personas.mjs。resist ／ waver ／ tempted ／ seek。2026-12-22）：誘い・「触って？」・おかわり・身を委ねる・押し付け・おねだりを、画面と同じ入口で
+//   npm run sim -- --story 1          … その回の冒険を、できごと順に書き出す（--persona といっしょに）
 //   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
 //   npm run sim -- --no-plots         … 組み合わせの企み（battle/combatPlot.js）を止める（2026-12-07。企みのあり・なしを比べる）
 //
@@ -30,6 +32,8 @@ import { RELICS } from '../src/data/relics.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
 import { SKILL_TREES } from '../src/data/skillTrees.js';
 import { lapStart } from '../src/battle/skillTree.js';
+import { createPersona, PERSONAS } from './sim/personas.mjs';
+import { createTally } from './sim/tally.mjs';
 
 // ---- 引数 ----
 const args = process.argv.slice(2);
@@ -49,6 +53,9 @@ const CPS = Number(opt('cps', 5));
 const CHOICE = String(opt('choice', 'resist'));
 const MINUTES = Number(opt('minutes', 15));
 const JSON_OUT = opt('json', null);
+const PERSONA = opt('persona', null);   // 性格。無ければ、前と同じ（--choice の答えだけ）
+if (PERSONA && !PERSONAS[PERSONA]) { console.error(`そんな性格は無い：${PERSONA}（${Object.keys(PERSONAS).join('・')}）`); process.exit(2); }
+const STORY = Number(opt('story', 0));
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
@@ -154,6 +161,8 @@ function runOnce(save, index) {
     combat.on('skillName', ({ key } = {}) => { if (key) GIRL_TALLY.skills[key] = (GIRL_TALLY.skills[key] ?? 0) + 1; });
     combat.on('log', (kind, p) => { if (kind === 'girlNote') GIRL_TALLY.notes[p.text] = (GIRL_TALLY.notes[p.text] ?? 0) + 1; });
   }
+  const tally = PERSONA ? createTally({ exp, combat, stat, story: STORY === index + 1 }) : null;
+  const me = PERSONA ? createPersona(PERSONA, { exp, combat, tally }) : null;
   combat.on('enemyChoiceStart', () => { stat.choices += 1; choiceT = 0.8; });
   combat.on('heroExpDrained', ({ amount } = {}) => { stat.expLost += amount ?? 0; });
   combat.on('log', (kind, p) => {
@@ -218,6 +227,7 @@ function runOnce(save, index) {
   const limit = MINUTES * 60;
   while (!ended && stat.sec < limit) {
     stat.sec += DT;
+    tally?.tick(DT);
     for (const tm of timers.splice(0)) { tm.t -= DT; if (tm.t <= 0) tm.fn(); else timers.push(tm); }
     const bound = combat.bound;
     if (!bound) { boundClock.move = 0; boundClock.tick = 0; boundClock.sec = 0; }
@@ -230,28 +240,30 @@ function runOnce(save, index) {
       while (combat.bound && boundClock.tick >= ts) { boundClock.tick -= ts; exp.boundTick(); }
     }
     if (bound) {
-      combat.selfPress.update(DT, false);
+      combat.selfPress.update(DT, me?.pressing(DT) ?? false);
       combat.boundUpdate(DT);
       // 2026-12-01：拘束の 1 秒ごと（ゲームでは timeMode の boundSecond）。こぼれ拘束の終わり・女の子の拘束のしくみ
       boundClock.sec += DT;
       while (combat.bound && boundClock.sec >= 1) { boundClock.sec -= 1; combat.boundSecond(); }
       // もがく（絶頂中・焦らしの合図のあとなどは、関数の中で無視される）
-      if (CPS > 0 && !combat.climax.isClimax()) {
-        clickCarry += CPS * DT;
+      const cps = me ? CPS * me.struggle(DT) : CPS;
+      if (cps > 0 && !combat.climax.isClimax()) {
+        clickCarry += cps * DT;
         while (clickCarry >= 1) { clickCarry -= 1; combat.struggle(); if (!combat.bound) break; }
       }
       if (combat.defeated) exp.handleDefeat();
     }
     combat.climax.update(DT);
     combat.encoreUpdate(DT);
-    if (combat.encore) { combat.answerEncore('refuse'); stat.encores += 1; }
+    if (combat.encore && me) { if (me.encore(DT)) stat.encores += 1; } else if (combat.encore) { combat.answerEncore('refuse'); stat.encores += 1; }
     if (combat.defeated && !exp.defeatSeq) exp.handleDefeat();
     combat.bonds.update(DT);
     combat.adventurerUpdate(DT);
     combat.girlRealtime(DT);   // ターンを待たない、女の子ごとのしくみ（ゲームと同じ）
     // 濃さは、時間では減らない（2026-11-23。歩く・攻撃するときだけ）   // 捕まっている冒険者は、リアルタイムで吸われる
     combat.flashback.update(DT);
-    if (combat.choice && choiceT >= 0) {
+    if (me) me.choice(DT);
+    else if (combat.choice && choiceT >= 0) {
       choiceT -= DT;
       if (choiceT < 0 && !combat.choice.prelude) combat.resolveChoice(CHOICE);
       else if (choiceT < 0) choiceT = 0.1;
@@ -260,7 +272,7 @@ function runOnce(save, index) {
     combat.stage.update(DT);
     exp.updatePhase();
     const canAct = !combat.bound && !combat.climax.isClimax() && !combat.choice && !combat.encore && !exp.phaseBusy();
-    if (canAct && exp.busySec <= 0 && !exp.buffer && !exp.travel) botAct(exp);
+    if (canAct && exp.busySec <= 0 && !exp.buffer && !exp.travel && !me?.act(DT)) botAct(exp);
     exp.update(DT, input, canAct);
     stat.maxDensity = Math.max(stat.maxDensity, combat.expDensity());
     stat.peakLevel = Math.max(stat.peakLevel, save.currentRun.hero.level ?? 1);
@@ -279,6 +291,7 @@ function runOnce(save, index) {
     console.log(`  拘束=${Boolean(combat.bound)} 絶頂=${combat.climax.isClimax()} 選択肢=${Boolean(combat.choice)} おかわり=${Boolean(combat.encore)} 敵の番=${Boolean(exp.enemyPhase)} 敗北中=${Boolean(exp.defeatSeq)} 引き寄せ=${Boolean(combat.rangedPull)}`);
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }
+  tally?.finish();
   stat.endLevel = save.currentRun.hero.level ?? 1;
   stat.rpGain = (save.persistent.rp ?? 0) - rp0;   // この冒険でもらった雪辱ポイント（クリア・敗北・お金・レリック）
   if (!stat.relicsEnd) stat.relicsEnd = (save.currentRun.relics ?? []).length;   // 時間切れ：まだポイントになっていない
@@ -289,7 +302,7 @@ function runOnce(save, index) {
 
 // ---- ボット：隣の敵を攻撃。いなければ、階段へ1歩 ----
 // 攻撃が空振りした（壁の角をはさんだ斜めなど）ターン：次は足踏みする
-const bot = { triedTurn: -1 };
+const bot = { triedTurn: -1, key: null, tries: 0 };
 function botAct(exp) {
   const hero = exp.hero;
   if (!hero) return;
@@ -347,6 +360,12 @@ function botAct(exp) {
   const step = nextStepToward(exp, goal) ?? (stuck ? null : nextStepToward(exp, goal, true));
   const blocker = step ? exp.unitAt(hero.tx + step.dx, hero.ty + step.dy) : null;
   if (blocker && blocker.kind !== 'enemy' && blocker.kind !== 'ally') { exp.buffer = { kind: 'wait', age: 0 }; return; }   // 2026-12-05：階段の上に冒険者（捧げの儀式の途中）など。どくまで待つ
+  // 2026-12-22：同じ番に、同じ一歩が何度も通らない（限界で叩けない子が道をふさいでいる・罠で動けない）：足踏みして、番を進める。前は、時間切れまで押し続けていた
+  const key = step ? `${exp.turnCount}:${hero.tx},${hero.ty}:${step.dx},${step.dy}` : null;
+  bot.tries = key && key === bot.key ? bot.tries + 1 : 0;
+  bot.key = key;
+  if (bot.tries >= 3 / DT) {   // 3 秒。番の始めの 0.4 秒は、入力が捨てられる（それを「通らない」と数えない）
+    bot.tries = 0; exp.buffer = { kind: 'wait', age: 0 }; return; }
   if (step && (step.dx || step.dy)) {   // 繁華街：出口の場所に着いても、夜までは足踏み
     if (exp.unitAt(hero.tx + step.dx, hero.ty + step.dy)?.kind === 'enemy') bot.triedTurn = exp.turnCount;
     move(step.dx, step.dy);
@@ -570,6 +589,10 @@ if (ONLY) {
 }
 if (Object.keys(HUNT_TALLY).length) console.log(`誘惑して狩る：${Object.entries(HUNT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
 if (Object.keys(PLOT_TALLY).length) console.log(`組み合わせの企み：${Object.entries(PLOT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
+if (PERSONA) {
+  const { summary, printSummary } = await import('./sim/tally.mjs');
+  printSummary(summary(stats));
+}
 if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));
   console.log(`1回ごとの結果：${JSON_OUT}`);

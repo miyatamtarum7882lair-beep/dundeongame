@@ -77,6 +77,7 @@ export const girlMethods = {
     slimeSleeveRealtime(this, dt, paused);   // 遠隔スライム操作魔法（2026-12-20）：筒のスライムが、濃さの管を包んで上下する
     this.earLockRealtime?.(dt);   // 耳拘束（combatEarLock.js）
     if (!paused) this.shotsUpdate?.(dt);       // リアルタイムの遠距離攻撃（combatShots.js）。止まるあいだは、飛んでいる弾も宙で止まる
+    if (!paused) this.limitBrink?.();   // 限界：絶頂ゲージが半分を切った知らせ（2026-12-22。combatLimit.js）
     this.trapRealtime?.(dt, paused);      // ハートの檻・口づけの像（2026-12-01。combatTrapHarvest.js）
     if (!paused) this.districtRealtime?.(dt);  // 地下のクラブのスポットライト（combatDistrict.js）
   },

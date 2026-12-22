@@ -488,6 +488,9 @@ export const ECONOMY = {
   },
   // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
   //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
+  // 絶頂のしかたが、2 つ重なったとき（2026-12-22。battle/climaxKind.js）：吸い上げは、2 つのうち強いほう。
+  //   points：2 つめの種類の点（隠れていても、その子の得意な果て方なら、同じだけ入る）／weak：2 つめの「◯◯に弱い」の付く量（どちらも、いちばん上の種類に対する割合。仮）
+  climaxPair: { points: 0.5, weak: 0.5 },
   // 絶頂のしかた（battle/climaxKind.js・data/climaxKinds.js）。絶頂した瞬間に、どの種類かを決める
   //   drainMul：絶頂の瞬間の吸い上げの倍率 / points：絶頂させた子のスキルツリーに入る点（charm 魅力・cruel 凶悪・tease 意地悪）
   climaxKinds: {

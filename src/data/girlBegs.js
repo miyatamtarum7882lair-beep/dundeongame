@@ -1,11 +1,26 @@
 // File: src/data/girlBegs.js
 // 限界のときの「おねだり」の、女の子ごとの固有の選択肢と、聞いてもらえないとき（2026-12-01。battle/combatLimit.js）
 //   選択肢は 3 つ：① 拘束で ② チャームポイントで（その子の部位でイかせてほしい） ③ その子の固有（ここ）
-//   固有の選択肢：label（おねだりの言葉）・desc・kind（bind 拘束 / skill その子の技 / gaze 見とれて）・skillId・pre（先に起きる損：下の do）
+//     2026-12-22：できるときだけ、④ 最上位技で（ウェブで覚えていれば） ⑤ ふたりで（組める相方が 3 マス以内にいれば）が足される
+//   固有の選択肢：label（おねだりの言葉）・desc・kind（bind 拘束 / skill その子の技 / gaze 見とれて / declare 数えてもらう）・skillId・pre（先に起きる損：下の do）
+//     tag：その子ならではの果て方（data/climaxKinds.js の beamed・countered・cornered・cloned）になる
+//     declare：その場では果てない。その子の攻めが 3 回決まると、宣言どおりに果てる。離れて耐えれば、まだ取り消せる
 //     pre の do：shrink { turns }（小さくされる）・meter { key, n, max }（その子のしくみの値）・gear { id }（付けられ物）・clone { n }（狐の分身）・gold { pct }（お金）
 //   refuse：おねだりしても聞いてもらえない確率（chance）と、そのときにされること（mode：carry 運ばれる / spill こぼれ技の連発）・line（台詞）
 //   ここに無い子は、系統（LINEAGE_BEG）の選択肢
 export const GIRL_BEG = {
+  // 2026-12-22：限界ができてから入り口の無かった果て方（撃ち抜かれて・返されて・追いつめられて・分身に・宣言どおり）
+  sexyBunny: { label: 'ゼロ距離で、撃ち抜いて', desc: '逃げない距離で、ビームをまっすぐ受けて果てる', kind: 'skill', skillId: 'bunnyZero', tag: 'beamed' },
+  hipOnee: { label: 'お仕置きで、果てさせて', desc: '手を出した罰として、お尻のお仕置きを返されて果てる', kind: 'skill', skillId: 'hoPunish', tag: 'countered',
+    refuse: { chance: 0.3, mode: 'spill', line: 'お仕置きは、いい子へのごほうびじゃないの。……もう少し、こぼして反省なさい' } },
+  hipThief: { label: '壁ぎわに追いつめて、果てさせて', desc: '逃げ場をなくされて、壁とお尻のあいだで果てる', kind: 'skill', skillId: 'hthWall', tag: 'cornered',
+    refuse: { chance: 0.35, mode: 'spill', line: 'おねだり？ ……その前に、こぼれた分は、いただき♡' } },
+  princess: { label: '分身に囲まれて、果てさせて', desc: '本物に触れてもらえないまま、分身に吸われて果てる', kind: 'skill', skillId: 'himeVacuum', tag: 'cloned' },
+  jitoMaid: { label: 'あと何回で果てるか、数えて', desc: '宣言される。攻めが 3 回決まると、宣言どおりに果てる（離れて耐えれば、まだ取り消せる）', kind: 'declare' },
+  queenSucc: { label: '踏まれる数を、数えさせて', desc: '宣言される。攻めが 3 回決まると、数えたとおりに果てる（離れて耐えれば、まだ取り消せる）', kind: 'declare',
+    refuse: { chance: 0.35, mode: 'spill', line: '数えるのは、わたくしが許してから。……まずは、こぼしなさい' } },
+  lickOnee: { label: '舌で、果てるまで数えて', desc: '宣言される。攻めが 3 回決まると、数えたとおりに果てる（離れて耐えれば、まだ取り消せる）', kind: 'declare' },
+  kissmarkCheer: { label: '応援で、カウントダウンして', desc: '宣言される。攻めが 3 回決まると、声援どおりに果てる（離れて耐えれば、まだ取り消せる）', kind: 'declare' },
   headMaid: { label: 'お屋敷の召使いにして、果てさせて', desc: '召使いの首輪を付けられてから、メイド長の大技で果てる', kind: 'skill', skillId: 'hmBig', pre: [{ do: 'gear', id: 'servantCollar' }],
     refuse: { chance: 0.35, mode: 'carry', line: 'おねだりなど、召使いには十年早い。……まずは、お仕置きです' } },
   brattyMaid: { label: '耳だけで、ざこご主人さまに', desc: '耳とろけを 100 にされて、耳だけで果てさせられる', kind: 'skill', skillId: 'bmBig', pre: [{ do: 'meter', key: 'brattyMaid.ear', n: 100, max: 100 }],

@@ -446,6 +446,7 @@ export const enemyMethods = {
   /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */
   markIntentEdge(e) {
     const it = e.intent;
+    if (it) it.finish = Boolean(this.limitIntentFinishes?.(e, it));   // 限界のとどめ（2026-12-22）：札に「（受けると果てる）」
     if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
     const mp = this.estimateSkillMp(e, it.skillId);
     it.edge = this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(it.skillId));   // 受けても MP が残る：果てない（焦らされるだけ）
@@ -668,7 +669,7 @@ export const enemyMethods = {
       e.windupMark = {
         skillId, color: def.ultimate ? '#ffb000' : '#ff3d6e', warn: false,
         title: `${def.ultimate ? '奥義' : '次の番'}：${this.skillLabel(skillId, e)}`,
-        sub: range <= 1 ? '離れれば、届かない' : `${range} マスまで届く`
+        sub: `${this.limitUltKind?.(def) && this.limitFinishReady?.() ? '受けると、果てる！　' : ''}${range <= 1 ? '離れれば、届かない' : `${range} マスまで届く`}`
       };
     }
     this.emit('log', 'enemyWindup', { name: e.name, skill: this.skillLabel(skillId, e) });
@@ -1170,6 +1171,7 @@ export const enemyMethods = {
       return;
     }
     // とどめ：必殺技で MP が残りわずか（finish.below を切った）なら、焦らさずに残りも吸い切って、その子のシーンへ
+    if (!cancelled && !pl.blocked && !this.defeated && this.limitUltFinish?.(e, pl)) { this.emit('persist'); return; }   // 限界：最上位技は、とどめになる（2026-12-22。combatLimit.js）
     if (!cancelled && !pl.blocked && !this.defeated && total.mp > 0) this.trySkillFinish(e, pl);
     // 拘束技以外で MP が尽きた。とどめが見とれる軽い技なら C（見とれて果てる）、必殺技・奥義なら B（その子のシーン）。普通の攻撃なら、捕まって拘束 → 絶頂へ
     if (pl.def?.category !== 'bind' && (total.mp > 0 || pl.mpTried) && this.mpSpent()) {

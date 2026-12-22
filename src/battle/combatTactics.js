@@ -101,6 +101,7 @@ export const tacticsMethods = {
       if (turn < tac.at) { e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty); e.intent = null; return null; }
       e.tactic = null;
       e.intent = null;
+      tac.done = dist <= 1;   // 運んだ（おねだりを断って抱え上げる途中なら、二度は運ばない。combatLimit.begRefuse）
       e.tacticCd = turn + C.carry.cdTurns;
       if (dist > 1) return 'move';   // 離れていた：寄ってくる
       if (tac.dest) this.carryDestAct(e, tac);   // 大釜（combatCarryDest.js）

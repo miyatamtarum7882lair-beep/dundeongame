@@ -138,10 +138,15 @@ function makeParticles(n, speedLo, speedHi, sizeLo, sizeHi, colors, base = 0, sp
 
 // ---- 描画（it.age は経過秒、t は 0〜1 の進み具合）----
 /** 数字が重なったときの、ずらす先（左右・上へ、交互に） */
-const DAMAGE_SLOTS = [[0, 0], [-74, -20], [74, -20], [-38, -50], [38, -50], [-112, -46], [112, -46], [0, -80], [-76, -84], [76, -84]];
+//   2026-12-22：近い順。数字は昇るので、出てから消えるまでの場所で、重ならない所を選ぶ（BattleFx.damageSlot）
+const DAMAGE_SLOTS = [[0, 0], [-48, -8], [48, -8], [-74, -20], [74, -20], [-38, -50], [38, -50], [-112, -46], [112, -46], [0, -80], [-76, -84], [76, -84], [0, 44], [-60, 40], [60, 40]];
+/** 数字が、出てから t（0〜1）で、どれだけ昇ったか */
+const damageRise = (it, t) => (it.icon && it.big ? 20 : 48) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように）
+/** 数字の幅の半分（目安。測らない：描く前に決めるので） */
+const damageHalfW = (it) => { let n = 0; for (const ch of String(it.text)) n += ch.charCodeAt(0) < 256 ? 0.62 : 1; return (n * (it.big ? 30 : 24)) / 2 + (it.icon ? 18 : 0) + 3; };
 
 function drawDamage(g, it, t) {
-  const rise = (it.icon && it.big ? 20 : 48) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように。2026-12-02）
+  const rise = damageRise(it, t);
   const pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.6 : 1.2 - 0.2 * clamp01((t - 0.12) / 0.1);
   const alpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
   g.save();
@@ -957,6 +962,50 @@ export class BattleFx {
     this.partCount = (this.partCount ?? 0) + partsOf(item);
   }
 
+  /** 画面での大きさの倍率（遠近で、奥ほど小さい） */
+  scaleAt(wx, wy) {
+    if (!viewZoom.persp.on) return viewZoom.k ?? 1;
+    const r = this.toScreenRaw(wx, wy);
+    return viewZoom.persp.ground(r.x, r.y).s * (viewZoom.k ?? 1);
+  }
+
+  /**
+   * 数字の置き場所（2026-12-22）：いま出ている数字と、消えるまで重ならない、いちばん近いずらし先 [ox, oy]。
+   *   前は、出た瞬間の、マップの上での近さだけを見ていた（縦に並んだ 2 人の数字が、遠近で寄って、昇るうちに重なっていた）。
+   *   どこも空いていなければ、重なりのいちばん少ない所
+   */
+  damageSlot(it) {
+    const DT = 0.12;
+    const track = (d, ox, oy) => {   // これから先の四角（DT 秒ごと。消えかけは数えない）
+      const p = this.toScreen(d.x + ox, d.y + oy);
+      const s = this.scaleAt(d.x + ox, d.y + oy);
+      const hw = damageHalfW(d) * s;
+      const hh = (d.big ? 17 : 14) * s;
+      const out = [];
+      for (let a = d.age; a < d.life * 0.85; a += DT) out.push({ x: p.x + d.dx * s, y: p.y - damageRise(d, a / d.life) * s, hw, hh });
+      return out;
+    };
+    const live = this.items.filter((d) => d.kind === 'damage' && d.age < d.life * 0.85 && Math.abs(d.x - it.x) < 420 && Math.abs(d.y - it.y) < 420).map((d) => track(d, 0, 0));
+    if (!live.length) return DAMAGE_SLOTS[0];
+    let best = DAMAGE_SLOTS[0];
+    let least = Infinity;
+    for (const slot of DAMAGE_SLOTS) {
+      const me = track(it, slot[0], slot[1]);
+      let sum = 0;
+      for (const o of live) {
+        for (let i = 0; i < Math.min(o.length, me.length); i++) {
+          const w = o[i].hw + me[i].hw - Math.abs(o[i].x - me[i].x);
+          const h = o[i].hh + me[i].hh - Math.abs(o[i].y - me[i].y);
+          if (w > 0 && h > 0) sum += w * h;
+        }
+        if (sum >= least) break;
+      }
+      if (sum === 0) return slot;
+      if (sum < least) { least = sum; best = slot; }
+    }
+    return best;
+  }
+
   // ワールド座標 → 画面の論理座標
   toScreen(wx, wy) {
     return viewZoom.apply(this.toScreenRaw(wx, wy));   // 限界の寄り（2026-12-01。ui/viewZoom.js）
@@ -976,17 +1025,17 @@ export class BattleFx {
     const c = this.cfg;
     switch (e.type) {
       case 'damage': {
-        // 2026-12-04：たくさん吸われて数字が重なると読めないので、近くにまだ残っている数字があれば、空いている場所へばらす
-        const used = new Set(this.items.filter((it) => it.kind === 'damage' && it.age < it.life * 0.75 && Math.abs(it.x0 - e.x) < 80 && Math.abs(it.y0 - e.y) < 60).map((it) => it.slot));
-        let slot = 0;
-        while (used.has(slot)) slot += 1;
-        const [ox, oy] = slot < DAMAGE_SLOTS.length ? DAMAGE_SLOTS[slot] : [rand(-120, 120), rand(-110, -30)];
-        this.push({
-          kind: 'damage', x: e.x + ox, y: e.y + oy, x0: e.x, y0: e.y, slot, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
+        // 2026-12-04：たくさん吸われて数字が重なると読めないので、近くにまだ残っている数字があれば、空いている場所へばらす（2026-12-22：damageSlot）
+        const it = {
+          kind: 'damage', x: e.x, y: e.y, x0: e.x, y0: e.y, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
           color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
           icon: e.icon ?? STYLE_ICON[e.style] ?? null, attr: e.attr ?? null, big: Boolean(e.big),   // 失った能力のアイコン（2026-11-30）
           font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' || e.style === 'rp' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
-        });
+        };
+        const [ox, oy] = this.damageSlot(it);
+        it.x += ox;
+        it.y += oy;
+        this.push(it);
         break;
       }
       case 'slash': {
@@ -1107,7 +1156,7 @@ export class BattleFx {
         // 2026-12-02：出すぎない。同じ文字はまとめ、重なるなら上へずらし、多すぎるときは古いものから早く消す
         //   2026-12-16：オノマトペらしい言葉は桃色のオノマトペの書体・絶頂にかかわる強い言葉は太い書体で大きく
         const onoma = e.onoma ?? isOnomaText(e.text);
-        const strong = !onoma && (e.strong ?? isStrongText(e.text));
+        const strong = !onoma && (e.strong ?? ((e.size ?? 30) >= 20 && isStrongText(e.text)));   // 2026-12-22：20px より小さい説明の札は、太い書体にしない（白いふちで、つぶれて読めなかった）
         const size = Math.round((e.size ?? 30) * (strong ? 1.22 : onoma ? 1.1 : 1));
         const live = this.items.filter((it) => it.kind === 'callout' && it.age < it.life * 0.8);
         if (live.some((it) => it.text === e.text && it.age < it.life * 0.6)) break;

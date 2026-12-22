@@ -207,10 +207,7 @@ export const portraitKissMethods = {
     const g = k?.girl;
     this.portraitKiss = null;
     if (!g || !this.exp.units.includes(g) || this.bound || this.solo || this.defeated || this.choice || this.climax?.isClimax?.()) return false;
-    const prev = this.begging;
-    this.begging = true;   // 限界の決まりの外（自分から受けた）
-    let ok = false;
-    try { ok = this.startSoloScene([g], { skillName: '肖像画のキス', kind: 'skill', caption: '絵に夢中のところを、うしろから……' }); } finally { this.begging = prev; }
+    const ok = this.begScene(() => this.startSoloScene([g], { skillName: '肖像画のキス', kind: 'skill', caption: '絵に夢中のところを、うしろから……' }));   // 限界の決まりの外（自分から受けた）
     if (!ok) this.gimmickDrain(g, (PK(this).mpRate ?? 0.035) * 3, 'mouth', '肖像画のキス', { noFinish: true });
     return ok;
   },

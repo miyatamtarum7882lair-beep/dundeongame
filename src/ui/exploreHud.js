@@ -5,6 +5,7 @@ import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
 import { clamp01 } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
+import { drawShape } from './fxShapes.js';
 import { heroTitle, hasMark, heroRelations } from '../battle/defeatMarks.js';
 
 
@@ -182,6 +183,20 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.strokeStyle = `rgba(255, 60, 160, ${(0.55 + pulse).toFixed(3)})`;
     g.lineWidth = 2;
     g.strokeRect(15, 31, 202, 12);
+    // とどめの線（2026-12-22）：ここから下は、連携・最上位技・宣言を受けると、拘束の外でも果てる
+    const at = B.limit?.finish?.enabled ? B.limit.finish.at : 0;
+    if (at > 0) {
+      // 数字に重ならないよう、線はバーの上と下のふちだけ。♥は、バーとスキルの枠のあいだ（10px）に収める
+      const x = Math.round(16 + 200 * at);
+      const low = hero.mp <= hero.maxMp * at;
+      g.fillStyle = '#ffffff';
+      g.fillRect(x - 1, 28, 2, 4);
+      g.fillRect(x - 1, 42, 2, 3);
+      g.save();
+      g.translate(x, 49);
+      drawShape(g, 'heart', low ? 9 : 7, low ? `rgba(255, 225, 240, ${(0.5 + pulse).toFixed(3)})` : '#ff8fc8');   // 切ったあとは、白く脈打つ
+      g.restore();
+    }
     g.restore();
   }
   // 負けの証「媚薬漬け」：我慢のバーが、桃色ににじむ（ゆっくり脈打つ）

@@ -56,7 +56,8 @@ export const soloMethods = {
     const lines = own ?? (sudden ? cdLinesFor(lead.speciesId, farCaption ? 'burst' : kind) : flow ? flow.lines : soloSceneFor(lead.speciesId, attr));
     const partner = sudden ? null : units[1] ?? null;
     if (sudden) units = [lead];
-    this.solo = { units, skillId, kind, attr, phase: 'scene', auto: !this.handlers.get('soloScene')?.size,
+    this.solo = { units, skillId, kind, attr, phase: 'scene', begged: Boolean(this.begWish),   // begged：自分から頼んで（絶頂のしかたに「自分から」が重なる。2026-12-22。combatLimit.begScene）
+      auto: !this.handlers.get('soloScene')?.size,
       flow: flow ? { type: flow.type, beats: flow.steps, done: 0, climaxMul: release ? 1 : null } : null };
     // 相手の子は、勇者の前に向き直る
     for (const u of units) u.setDir?.(this.exp.hero.tx - u.tx, this.exp.hero.ty - u.ty);
