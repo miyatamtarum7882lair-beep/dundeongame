@@ -85,6 +85,7 @@
 | `npm run test:logic` | ロジックのテスト（`tools/run-tests.mjs`。`tools/test-*.mjs` をすべて）。1 本ごとに乱数の種を選び、落ちたら種を出す（`--seed`・`--seeds 1-60`。docs/proof.md） |
 | `npm run proof` | 撮り直せる確認：決まった場面を、決まった時刻に撮って、直す前と比べる（`tools/proof.mjs`。docs/proof.md） |
 | `npm run sweep` | コマ数の総ざらい：女の子のしくみを 30・120 コマ/秒で進めて、コマ数に左右される数を探す（`tools/fps-sweep.mjs`。docs/proof.md） |
-| `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`）。動きの重さ（fps・1 コマの処理の時間）も測って `tools/out/smoke/perf.json` に書く（`--max-ms 50` を越えたら失敗） |
+| `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`）。動きの重さ（fps・1 コマの処理の時間）も測って `tools/out/smoke/perf.json` に書く（`--max-ms 50` を越えたら失敗）。遅い PC でだけ落ちるときは `-- --stages , --no-rite --cpu 20` で、CPU を遅くして拠点の場面だけ流す |
+| `npm run check:sprites` | ドット絵の不足コマの一覧（`tools/sprite-missing.mjs`。登録表 `src/data/motions.js` にあって、シートに無いコマ。`-- --all` で子ごと）。`npm run test:logic` のはじめにも出る。不足は失敗にしない |
 | `npm run sim` | バランスのシミュレーター（`tools/simulate.mjs`。既定は Lv5000） |
 | `node tools/check-free-names.mjs <ファイル>` | `main.js` から切り出したファイルが、`main.js` の変数を渡し忘れていないか |
