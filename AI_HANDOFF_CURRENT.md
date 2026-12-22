@@ -1,6 +1,6 @@
 # AI引き継ぎ（現行入口）
 
-最終更新: 2026-12-22（Muse の全体レビューに基づく初版）
+最終更新: 2026-12-23（Claude Code：CLAUDE_CODE_TASK.md の作業 1〜3 と、作業 4 の 1 回め）
 
 このファイルが、AI（Muse / Claude Code など）が作業を始める際の入口です。
 古い引き継ぎファイルより先に、必ずこのファイルを読んでください。
@@ -43,13 +43,15 @@
 
 - 参考資料（ルートの `参考*.txt`、`シチュエーション.txt` など、および参考用フォルダ群）はローカル専用。GitHub にプッシュしない。動画資料は数GBあるため、必要なフォルダだけ確認する。
 - 同じファイルを複数の担当（ユーザー / Muse / Claude Code）が同時に編集しない。作業の区切りでコミットしてから次へ渡す。
-- 変更後は関係する確認を行う: `npm run test:logic`（ロジック）、`npm run smoke`（ブラウザ実起動）、`npm run proof`（描画の証跡）。どれを実行したかを作業報告に書く。
+- 変更後は関係する確認を行う: `npm run test:logic`（ロジック。はじめに、ドット絵の不足コマの一覧も出る）、`npm run smoke`（ブラウザ実起動）、`npm run proof`（描画の証跡）。どれを実行したかを作業報告に書く。
 - 分担の目安: 設計・レビュー・資料整理は Muse、VS Code 上での実装とターミナル実行は Claude Code、という分担も可能。担当が変わるたびに、このファイル末尾の作業ログへ1行残す。
 
 ## 既知の残件（2026-12-22 レビュー時点）
 
 - 敵の追加は目標に対して途中（docs 記載ではステージ1の実キャラ5人から一人ずつ追加中）。最新の実装状況は実コードで確認すること。
-- 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は未着手。
+- 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`src/ui/cellBox.js` を切り出し）。1 回に 1 つのまとまりだけ。
+- ドット絵の不足コマ：`npm run check:sprites`（子ごとは `-- --all`）。
+- 使われていないドット絵（2026-12-23 に発見・未対応。ユーザーの判断待ち）：主人公の `hero.a`・`hero.b` と行商ちゃんの `gyousyoumaid.a`・`gyousyoumaid.b` は、12-11 に作った細かい絵が組み込まれているが、髪型の表（`src/data/girlLooks.js`）に載っていないので、ゲームは 12-08 の前の絵（`hero`・`gyousyoumaid`）を出している。`hero.a`・`hero.b` には `bound`（拘束された姿）が無い。
 - 全体レビューの全文は Muse 側の goal ファイル `REVIEW-2026-12-22.md` にある。
 
 ## 作業ログ
@@ -61,3 +63,13 @@
 - 2026-12-22: ユーザーの許可を得て Muse が VM 側コピーで実行確認。初回は違反1件（combatEnemy.js の expNeeded）と出たが、別名インポート（expNeeded as expNeededAt）の元の名前を拾う検査側の誤検出と判明し、isRef で import/export の元の名前を除外して解消。最終結果: チェックは718ファイル・違反0件、`test:logic` は245本すべて通過（約310秒）。誤検出の修正はローカル側にも反映済み。
 - 2026-12-22: Muse が理解ドキュメント `GAME_UNDERSTANDING.md` を作成（素材2系統の経路と表示先の地図）。ユーザーの確認待ち。
 - 2026-12-22: Muse がプロンプト改善を実施。`src/data/spriteStyle.js` に部位別の歩行・誘惑ポーズ表（WALK_POSES／CHARM_POSES）と決まり文（WALK_RULE／CHARM_RULE）を新設し、`tools/sprite-prompts.mjs` の basePoses とポーズ節に組み込み。依頼文を再生成し、差分は歩行・誘惑の決まり文の追加のみ（121ファイル・削除0件）であることと、test-sprite-prompts の通過を確認。注意: ローカルへの spriteStyle.js の反映は PC の設定で .js 書き込みが拒否されたため、`src/data/spriteStyle.js.txt` として置いてある（差し替え待ち）。
+- 2026-12-23: Claude Code が、CLAUDE_CODE_TASK.md の作業を実施（手の表示 `HANDS_ON` は false のまま）。
+  - **作業 1（スモークの失敗）**：原因はテスト側の待ち時間。「空いた場所」の画面は、文字送りの途中の Esc では早送りだけして閉じない（作りどおり）。遅い環境では、決め打ちの 2.5 秒で文字送りが終わらず、画面が残って時間が止まったまま立ち姿を調べたので、ゲームが無視していた。CPU を 20 倍遅くすると同じ 1 件だけが再現し、直したあとは通る。`tools/smoke-browser.mjs` は、画面が出た・閉じたのを確かめて進むようにし（waitFor・closeScreen）、前の画面が残っていれば、その名前を出す。遅い環境の再現用に `--cpu 20` を追加。
+  - 同じ調べで見つけて直したもの：(a) 地下への階段の絵が、決めた四角から 8 px まで外へ出ていた（スモークがたまに「四角の外へ描いている」と出す。壁の絵が、段の端に重なる）。`src/ui/cellBox.js` に切り出して、下の段まで見込むようにした。テスト `tools/test-cell-box.mjs`。(b) 開発サーバーが `work/` や素材のフォルダまで見張っていて、最初の画面まで 40 秒かかっていた。`vite.config.js` で、見張る場所を絞って 4 秒に。**ルートに、ゲームが読む場所を足したら、`vite.config.js` の WATCH にも足すこと。**
+  - **作業 2（依頼文の再生成）**：`node tools/sprite-prompts.mjs` を実行。コミット済みの内容と完全に同じ（131 人分）。12-22 の変更の前後（275cdbf の前と後）を、全員・全モーション・髪型 2 つの 3,482 件で比べ、固有ポーズの消失は 0 件。ポーズが変わったのは、前に部位ごとの共通文だった所だけ。ポーズ以外が変わったのは、ステージ 1〜2 の 11 人のキャラクター説明（飾りの差し替え）だけ。`test-sprite-prompts` は通過。
+  - 作業 2 で気づいた残り（直していない）：歩きの部位別ポーズ（WALK_VARIANTS）が、ステージ 1〜4 の子にほとんど届いていない。`src/data/girlSpriteDesigns.js` の `poses.walk_down`・`walk_side` に「歩き。右足を前に出した瞬間」のような決まり文句が入っていて、固有ポーズとして優先されるため（この表の 50 人のうち、正面は 47 人・横は 48 人が、一字一句同じ文）。
+  - **作業 3（不足コマの検出）**：`npm run check:sprites`（`tools/sprite-missing.mjs`）を追加し、`npm run test:logic` のはじめに出るようにした。不足は失敗にしない。いまの不足：拘束 3 向きが 46 人（シート 92 枚）、`yuFox` の `skill_clone`（髪型 2 つとも）、行商ちゃんの `beg`（元の絵は `work/gyousyoumaid/beg.png` にあり、組み込んでいないだけ）。12-22 の「47 人」には、だれも拘束しない行商ちゃんが入っていた。
+  - 拘束コマが無い 46 人：thiefChan・kissDevil・peachGal・jitoMaid・sweetOnee・fallenSister・fallenDancer・pinkBreathImp・bustSuccubus・plumpGal・witchSuccubus・kissBunny・hypnoSister・twinAngel・twinDevil・meltBunny・bigHipBunny・pleadBunny・backBunny・loveBunny・pamperOnee・shrinkWitch・clingBunny・casinoBunny・headMaid・brattyMaid・wetMaid・skirtMaid・maskedNun・glassSaint・tamer・hoseOnee・milkMama・secretarySucc・latexDoll・smugAngel・veilDancer・bustFox・peonyFox・oldFox・sealNymph・yuFox・fallenPaladin・nurseImp・pandaMaid・goldBikini。
+  - **作業 4（分割）の 1 回め**：`src/main.js` から、拠点の小さな用事（掛け合い・浄化の泉・レベルもどし薬）を `src/ui/baseTools.js` へ。動きは変えていない。テスト `tools/test-base-tools.mjs`。
+  - 型の静的チェック（未導入）の目安：`tsc --checkJs` をそのまま掛けると 1,334 件（ui 463・battle 321・dungeon 309・main.js 184・ほか 57）。不具合の印になりやすい種類を拾い読みした範囲では、本物の不具合は無かった。
+  - **確認**：`npm run test:logic` 249 本すべて通過・`vite build` 成功・`npm run smoke` 全体で通過・`npm run proof` は直す前（ce8c7db）と 12 場面を比べて、すべて「変わっていない」（絶頂・ウェブ・もう一度・おねだり・お腹のスライムの 5 場面は、比べていない）。

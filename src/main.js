@@ -23,7 +23,6 @@ import { LEWD_ALLIES, availableLewdAllies, invasionOf } from './data/lewdAllies.
 import { openLewdAllyTalk } from './ui/lewdAllyView.js';
 import { openCampBoard } from './ui/campBoardView.js';
 import { baseTodo, baseNoticeOf } from './battle/baseTodo.js';
-import { CAMP_BANTER, BANTER_TEMPTED_AT } from './data/dialogue/campBanter.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
 import { createAimMode, dir8 } from './ui/aimMode.js';
@@ -87,6 +86,7 @@ import { HudBarFx } from './ui/hudBarFx.js';
 import { LossAudio } from './ui/lossAudio.js';
 import { GirlGrowthView } from './ui/girlGrowthView.js';
 import { createCharmArt } from './ui/charmArt.js';
+import { createBaseTools } from './ui/baseTools.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
 import { drawRiteHover } from './ui/npcRiteMarks.js';
@@ -134,14 +134,13 @@ import { HeroWebHud } from './ui/heroWebHud.js';
 import { heroOwnedIds } from './battle/heroWeb.js';
 import { refillItems, refillTargets } from './battle/refill.js';
 import { CORRUPTION, resetFall, fallLevelOf } from './data/corruption.js';
-import { wipePermanentDebuffs } from './data/saveSchema.js';
 import { openGameMenu } from './ui/gameMenu.js';
 import { openShop } from './ui/shopView.js';
 import { PairBondView } from './ui/pairBondView.js';
 import { rubAttrsOf, membersOf } from './battle/pairBond.js';
 import { CONDITIONS } from './data/conditioning.js';
 import { hasBlessing } from './data/fallBlessings.js';
-import { ITEMS, ITEM_IDS, BASE_UPGRADES } from './data/shopCatalog.js';
+import { ITEMS, ITEM_IDS } from './data/shopCatalog.js';
 import { heroStartLevel, attackPower } from './battle/heroBonus.js';
 import { drawHeroStats, HERO_STATS_W } from './ui/heroStatsHud.js';
 import { KneadFx } from './ui/kneadFx.js';
@@ -517,6 +516,8 @@ boundCharm.getSoft = (u, attr) => {
   return { hearts: softHearts(v, B), melting: softnessTier(v, B) === 'melting' };
 };
 const later = (sec, fn) => (sec > 0 ? clock.after(sec, fn) : fn());
+// 拠点の小さな用事：掛け合い・浄化の泉・レベルもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
+const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero });
 // 敵どうしのこすり合わせのカットイン
 const pairView = new PairBondView({
   loadPortrait: loadEnemyPortrait,
@@ -1909,24 +1910,6 @@ function refreshBaseNotices() {
   }
 }
 
-/**
- * 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：残っている仲間と、代わりに来たエロ味方。拠点に戻ったとき、ときどき 1 組だけ
- *   仲間の穢れが濃いと、揺れている台詞（負けたくない／負けたい）
- */
-function campBanter(t0) {
-  const here = exploration.units.filter((u) => u.kind === 'buddy');
-  const pairs = [];
-  for (const c of here) for (const a of here) { const set = CAMP_BANTER[c.speciesId]?.[a.speciesId]; if (set) pairs.push({ c, a, set }); }
-  if (!pairs.length || Math.random() > (B.lewdAllies?.banterChance ?? 0.6)) return t0;
-  const { c, a, set } = pairs[Math.floor(Math.random() * pairs.length)];
-  const kg = save.persistent.companions?.[c.speciesId]?.kegare ?? 0;
-  const pool = kg >= BANTER_TEMPTED_AT && set.tempted?.length ? set.tempted : set.wary;
-  const [lc, la] = pool[Math.floor(Math.random() * pool.length)];
-  later(t0, () => { if (exploration.base) combat.speak(c, lc); });
-  later(t0 + 2.6, () => { if (exploration.base) { combat.speak(a, la); audio.playSE('heartPop'); } });
-  return t0 + 5.2;
-}
-
 function openWeaponRack() {
   audio.playSE('heartPop');
   openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, compareFor: rackCompare, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
@@ -1948,67 +1931,6 @@ function openBaseDebug() {
     Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
     document.body.append(editor);
   });
-}
-
-/** 浄化の泉（デバッグ）：永続デバフをすべて消す。2 回調べると確定 */
-let wipeArmedAt = -Infinity;
-function wipeDebuffsAtBase() {
-  const n = Object.keys(save.persistent.weak ?? {}).length;
-  if (clock.time - wipeArmedAt > 3) {
-    wipeArmedAt = clock.time;
-    audio.playSE('tick');
-    floatLog.push({ text: `浄化の泉（デバッグ）：永続デバフ ${n} 個をすべて消す？ もう一度調べると消える`, color: 'cyan', mark: '◇', importance: 'major' });
-    return;
-  }
-  wipeArmedAt = -Infinity;
-  wipePermanentDebuffs(save.persistent);
-  combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1;   // 重なる堕落を数え直す
-  const hero = exploration.hero;
-  const hb = combat.body(hero);
-  combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 130, color: '#9fe3ff', width: 8, alpha: 0.95, life: 0.9 });
-  audio.playSE('holyChime');
-  floatLog.push({ text: `浄化の泉で、永続デバフ ${n} 個がすべて消えた（デバッグ）`, color: 'cyan', mark: '✧', importance: 'major' });
-  scheduleSave(save);
-}
-
-/**
- * 拠点で戻せるレベル（2026-12-11）：
- *   carry：冒険で吸われたまま持ち帰ったレベル（p.heroReturnLevel。storage.heroCarryLevel）
- *   drained：敵に吸われた「勇者の力の解放」の段（p.heroPowerDrained）
- *   before：いまのレベル・after：戻したあとのレベル・can：戻すものがある
- */
-function heroLevelInfo() {
-  const p = save.persistent;
-  const n = p.heroPowerDrained ?? 0;
-  const start = heroStartLevel(p, B);
-  const before = heroCarryLevel(p, B);
-  const after = n > 0 ? heroStartLevel({ ...p, baseUpgrades: { ...p.baseUpgrades, heroPower: Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n) } }, B) : start;
-  return { drained: n, carry: before < start ? start - before : 0, before, after, can: after > before };
-}
-
-/** レベルもどし薬：吸われたまま持ち帰ったレベルと、敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
-function drinkLevelPotion() {
-  const p = save.persistent;
-  const info = heroLevelInfo();
-  const { drained: n, before } = info;
-  const hero = exploration.hero;
-  const hb = combat.body(hero);
-  if (!info.can) {
-    audio.playSE('tick');
-    floatLog.push({ text: `レベルもどし薬：吸われた力は無い（Lv${before} のまま）`, color: 'white', mark: '◇' });
-    return;
-  }
-  if (n > 0) p.baseUpgrades.heroPower = Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n);
-  p.heroPowerDrained = 0;
-  delete p.heroReturnLevel;
-  refreshBaseHero();
-  const after = heroStartLevel(p, B);
-  combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 110, color: '#ffd36b', width: 7, alpha: 0.95, life: 0.9 });
-  combat.fx({ type: 'burst', x: hb.x, y: combat.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffd36b', '#ffffff', '#fff0b2'], count: 28, speed: [80, 220], size: [4, 8], life: 1.0, gravity: -60, glow: true });
-  combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 80, text: `Lv${before} → Lv${after}`, color: '#ffe066', size: 34, life: 1.8, wobble: 0.06 });
-  audio.playSE('learn');
-  floatLog.push({ text: `吸われていた力が戻った（Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
-  scheduleSave(save);
 }
 
 // 2026-12-06：拠点の魔法陣（野営地 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ
