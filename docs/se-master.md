@@ -61,6 +61,12 @@
   数字（HP）は、すぐに減っている。遅れるのは、当たりの演出・ダメージの字・音・ヒットストップ。
 - 通常攻撃の当たり（battle/heroSkillFx.js の heroHitFx）：主人公から相手へ走る筋・当たった所の輪と火花。会心は、集中線。とどめは、大きな輪。
 
+- 長さは、ダメージでも変わる（2026-12-23。hitStop.byDmg・combatSkills.js の hitWeight）：相手の最大 HP の 4 割以上を削ると ×1.5、かすり傷は ×0.75。
+  順番に当たるスキルの 2 人目からは、×1 より長くしない（止まる時間が、人数ぶん、のびていかないように）。必殺技の 0.26 秒は、そのまま。
+- 当たったときの弾み（2026-12-23。battle.js の hitSquash・combat の 'hitSquash'・ui/spriteActor.js）：足もとを止めたまま、体がつぶれて、伸びて、戻る（0.5 秒）。
+  つぶれるのは 13% × ダメージの重さ、会心は +5%、いちばん大きくて 24%。ひらり・触れてしまったときは、弾まない。倒した子は、その場で消えるので、見えない。
+- 必殺技の光（2026-12-23。heroSkillFx.js の finFireFx）：柱は、頭の上から、細く・うすく。相手への光も、頭の上まで。当たる順番に、ひとりずつ。
+
 ### 封印（battle/combatSkillKind.js の sealFx・battle/combatSkills.js の heroSealTurnFx・ui/hudSlots.js の sealEvent）
 
 - かかった瞬間：鎖が集まる・輪が 3 つ・音 sealSlam・スキルの枠に、錠が落ちてくる。

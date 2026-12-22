@@ -523,9 +523,10 @@ function drawBeam(g, it, t) {
   const dy = it.to.y - it.from.y;
   const len = Math.hypot(dx, dy) || 1;
   const grow = Math.min(1, t / 0.12);
-  const fade = t > 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.4) : 1;
+  const out = t > 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.4) : 1;
+  const fade = out * (it.alpha ?? 1);   // alpha（2026-12-23）：うすい光
   const wob = 1 + 0.12 * Math.sin(it.age * 60) + 0.06 * Math.sin(it.age * 23);
-  const w = it.width * wob * (0.35 + 0.65 * fade);
+  const w = it.width * wob * (0.35 + 0.65 * out);
   const L = len * grow;
   g.save();
   g.translate(it.from.x, it.from.y);
@@ -1083,7 +1084,7 @@ export class BattleFx {
         break;
       case 'beam':
         this.push({
-          kind: 'beam', from: e.from, to: e.to, color: e.color ?? '#ff3d7a', width: e.width ?? 14,
+          kind: 'beam', from: e.from, to: e.to, color: e.color ?? '#ff3d7a', width: e.width ?? 14, alpha: e.alpha ?? 1,
           age: 0, life: e.life ?? 1.0
         });
         break;

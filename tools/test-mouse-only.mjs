@@ -256,4 +256,77 @@ assert.equal(DEBUG_ENABLED, false);
   assert.equal(ex.buffer?.kind, 'wait', '新しいクリックを優先（自分をクリック＝足踏み）');
 }
 
+// ---- 自分の番の始め（連打を捨てる 0.4 秒）に押したキー（2026-12-23）：最後の 1 つを、明けた瞬間に使う ----
+{
+  const { B } = await import('../src/data/balance.js');
+  const { createDefaultSave } = await import('../src/data/saveSchema.js');
+  const { freshDreamHero } = await import('../src/core/storage.js');
+  const { Exploration } = await import('../src/dungeon/exploration.js');
+  const save = createDefaultSave();
+  freshDreamHero(save);
+  const ex = new Exploration(B, save);
+  ex.startBase();
+  const key = (action, o = {}) => ({ action, source: 'key', shift: false, repeat: false, ...o });
+  const lock = () => { ex.buffer = null; ex.startHeroTurn(true); assert.ok(ex.turnLockSec > 0); };
+  const open = (evs = []) => { ex.turnLockSec = 0; ex.handleEvents(evs, true); };
+  lock();
+  ex.handleEvents([key('guard'), key('wait')], true);
+  assert.equal(ex.buffer, null, '捨てる時間のあいだは、まだ動かない');
+  open();
+  assert.equal(ex.buffer?.kind, 'wait', '最後のキーを使う');
+  ex.buffer = null;
+  ex.handleEvents([], true);
+  assert.equal(ex.buffer, null, '使うのは 1 回だけ');
+  // Q（向いている方へ攻撃）
+  lock();
+  ex.handleEvents([key('weaponSwitch')], true);
+  open();
+  assert.equal(ex.buffer?.kind, 'attack');
+  // 続けて押した 2 つの方向は、斜め
+  lock();
+  ex.handleEvents([key('up'), key('right')], true);
+  assert.equal(ex.heldKeys.evs.length, 2);
+  open();
+  assert.ok(ex.buffer?.dx === 1 && ex.buffer?.dy === -1, '斜めになる');
+  // 押しっぱなしの繰り返しは、取っておかない
+  lock();
+  ex.handleEvents([key('wait', { repeat: true })], true);
+  open();
+  assert.equal(ex.buffer, null, '押しっぱなしは、取っておかない');
+  // 明けたときに新しいキーがあれば、そちら
+  lock();
+  ex.handleEvents([key('wait')], true);
+  open([key('guard')]);
+  assert.equal(ex.buffer?.kind, 'guard');
+  // あとから押したほう（キー → フリック・フリック → キー）
+  const flick = { action: 'attackDir', dx: 1, dy: 0, source: 'pointer', shift: false, repeat: false };
+  lock();
+  ex.handleEvents([key('wait')], true); ex.handleEvents([flick], true);
+  open();
+  assert.equal(ex.buffer?.kind, 'attack', 'あとのフリック');
+  lock();
+  ex.handleEvents([flick], true); ex.handleEvents([key('wait')], true);
+  open();
+  assert.equal(ex.buffer?.kind, 'wait', 'あとのキー');
+  // 選択肢・シーンが入った・古い・次の番になった：捨てる
+  lock();
+  ex.handleEvents([key('wait')], true); ex.handleEvents([], false);
+  open();
+  assert.equal(ex.buffer, null, 'シーンが入ったら捨てる');
+  lock();
+  ex.handleEvents([key('wait')], true); ex.heldKeys.at -= (B.explore.keyHoldSec + 1) * 1000;
+  open();
+  assert.equal(ex.buffer, null, '古いキーは捨てる');
+  lock();
+  ex.handleEvents([key('wait')], true); lock();
+  open();
+  assert.equal(ex.buffer, null, '前の番のキーは、持ちこさない');
+  // 動けない番
+  ex.combat.stunTurns = 1;
+  lock();
+  ex.handleEvents([key('wait')], true);
+  assert.equal(ex.heldKeys, null, '動けない番のキーは、取っておかない');
+  assert.ok(B.explore.keyHoldSec > B.turn.inputLockSec, '捨てる時間の始めに押しても、明けるまで持つ');
+}
+
 console.log('test-mouse-only: ok');

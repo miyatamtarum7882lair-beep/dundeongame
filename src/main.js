@@ -702,6 +702,7 @@ combat.on('enemyChoiceStart', (info) => {
 });
 combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
 // ヒットストップ（2026-12-13。core/timer.js）：主人公の攻撃が当たった瞬間に、時間を一瞬止める
+combat.on('hitSquash', ({ unit, delay = 0, power }) => later(delay, () => { if (exploration.units.includes(unit)) dungeonView.viewFor(unit).hitSquash(power); }));   // 当たった子の体が弾む（2026-12-23）
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）

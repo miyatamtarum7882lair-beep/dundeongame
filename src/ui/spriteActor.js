@@ -32,6 +32,7 @@ export class SpriteActor {
     this.jiggleK = 0;
     this.jiggleBand = [0.33, 0.42, 0.5];
     this.jig = null;
+    this.squash = null;        // 当たったときの弾み（2026-12-23）：{ power, age }
     this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
@@ -41,6 +42,19 @@ export class SpriteActor {
     if (!(this.jiggleK > 0)) return;
     const left = this.jig ? this.jig.power * Math.exp(-this.jig.age * 3) : 0;
     this.jig = { power: Math.max(left, power), age: 0 };
+  }
+
+  /** 攻撃が当たった：足もとを止めたまま、つぶれて、伸びて、戻る（power：つぶれる割合） */
+  hitSquash(power) {
+    if (power > 0) this.squash = { power, age: 0 };
+  }
+
+  /** いまの弾み：つぶれた割合（＋ つぶれ・− 伸び）。当たった瞬間がいちばん大きいので、ヒットストップのあいだは、つぶれたまま止まる */
+  squashNow() {
+    const q = this.squash;
+    if (!q) return 0;
+    const S = B.hitSquash;
+    return q.power * Math.exp(-q.age * S.decay) * Math.cos(q.age * S.freq);
   }
 
   /** いまの揺れ（px）：はずみ（減っていく揺れ）＋歩き・息づかいの小さな揺れ */
@@ -107,6 +121,7 @@ export class SpriteActor {
     this.time += dt;
     this.walkTime = this.moving ? this.walkTime + dt : 0;
     if (this.jig) { this.jig.age += dt; if (this.jig.age > 2) this.jig = null; }
+    if (this.squash) { this.squash.age += dt; if (this.squash.age > B.hitSquash.sec) this.squash = null; }
     const a = this.action;
     if (!a) return;
     a.elapsed += dt;
@@ -193,7 +208,15 @@ export class SpriteActor {
     }
 
     const d = this.jiggleNow();
+    const q = this.squashNow();
+    if (q) {
+      g.save();
+      g.translate(fx + offX, fy + offY);
+      g.scale(1 + q * 0.8, 1 - q);
+      g.translate(-(fx + offX), -(fy + offY));
+    }
     drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK });
+    if (q) g.restore();
   }
 
   // 高解像度層（gHires）に描く。名前と、いま再生中のモーション名

@@ -264,18 +264,37 @@ export const skillMethods = {
     this.fx({ type: 'burst', delay, x: b.x, y: b.y - 20, shapes: ['star', 'dot'], colors: [color, '#ffffff'], count: 12, speed: [70, 180], size: [3, 7], life: 0.55 });
     this.fx({ type: 'damage', delay: delay + 0.02, x: b.x, y: this.head(u).y - 10, text: String(dmg), style: 'enemy' });
     this.skillHitFx?.(u, dmg, delay, color);   // 当たりの演出を強く（2026-12-13。heroSkillFx.js）
-    this.hitStopAt(delay, u.hp <= 0 ? 'skillKill' : 'skill');
+    const w = this.hitWeight(u, dmg);
+    this.hitStopAt(delay, u.hp <= 0 ? 'skillKill' : 'skill', this.skillSeq > 1 ? Math.min(1, w) : w);
+    this.hitSquashAt(u, delay, w, { big: u.hp <= 0 });
     if (u.hp > 0) this.emit('anim', { unit: u, tag: 'hit', delay });
     else this.killEnemy(u, delay + 0.1);
     if (countered && u.hp > 0) this.counterShowOff(u, delay + 0.1);
   },
 
   /** ヒットストップ（2026-12-13）：delay 秒後（演出の当たる瞬間）に、kind の長さだけ時間を止める（main.js が clock.hitStop へ） */
-  hitStopAt(delay, kind = 'normal') {
+  //   scale（2026-12-23）：与えたダメージの重さ（hitWeight）
+  hitStopAt(delay, kind = 'normal', scale = 1) {
     const H = this.B.hitStop;
     if (!H?.enabled || this.finSilent) return;
-    const sec = H[kind] ?? H.normal ?? 0;
+    const sec = (H[kind] ?? H.normal ?? 0) * scale;
     if (sec > 0) this.emit('hitStop', { delay: Math.max(0, delay), sec, kind });
+  },
+
+  /** 一撃の重さ（2026-12-23）：相手の最大 HP の何割を削ったかで、byDmg.min〜max */
+  hitWeight(u, dmg) {
+    const D = this.B.hitStop?.byDmg;
+    if (!D) return 1;
+    const k = Math.min(1, Math.max(0, dmg / Math.max(1, u.maxHp || dmg)) / D.full);
+    return D.min + (D.max - D.min) * k;
+  },
+
+  /** 当たった子の体が、つぶれて伸びる（2026-12-23）。main.js が、その子の絵（ui/spriteActor.js）へ */
+  hitSquashAt(u, delay, weight = 1, { big = false, splash = false } = {}) {
+    const Q = this.B.hitSquash;
+    if (!Q || this.finSilent) return;
+    const power = Math.min(Q.max, (Q.amount * weight + (big ? Q.big : 0)) * (splash ? Q.splash : 1));
+    this.emit('hitSquash', { unit: u, delay: Math.max(0, delay), power });
   },
 
   // 敵をひるませる（動けない）

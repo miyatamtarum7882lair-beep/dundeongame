@@ -91,21 +91,20 @@ export const heroSkillFxMethods = {
     const hy = this.head(hero).y;
     const col = f.color;
     // 構え：画面のふち・集中線・閃光
-    this.fx({ type: 'wash', color: col, alpha: 0.26, mode: 'full', life: 0.8, inSec: 0.05 });
-    this.fx({ type: 'flash', color: '#ffffff', alpha: 0.35, life: 0.22 });
+    this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'full', life: 0.8, inSec: 0.05 });
+    this.fx({ type: 'flash', color: '#ffffff', alpha: 0.2, life: 0.18 });
     this.fx({ type: 'speedLines', x: hb.x, y: hb.y - 20, color: col, count: 72, alpha: 0.7, life: 0.7 });
-    // 足もとの大きな魔法陣と、天を突く柱
+    // 足もとの大きな魔法陣と、天を突く柱（2026-12-23：柱は頭の上から。細く、うすく。前は、足もとからの太い白い柱が、主人公をほとんど隠していた）
     this.fx({ type: 'glyph', x: hb.x, y: hb.y + 26, style: 'star', color: col, sub: '#ffffff', r: 70 + 36 * R, life: 1.6, spin: 3.2 });
-    this.fx({ type: 'beam', from: { x: hb.x, y: hb.y + 24 }, to: { x: hb.x, y: hy - 260 }, color: '#ffffff', width: 46, life: 0.55 });
-    this.fx({ type: 'beam', delay: 0.04, from: { x: hb.x, y: hb.y + 24 }, to: { x: hb.x, y: hy - 260 }, color: col, width: 26, life: 0.7 });
+    this.fx({ type: 'beam', from: { x: hb.x, y: hy - 14 }, to: { x: hb.x, y: hy - 260 }, color: col, width: 14, alpha: 0.5, life: 0.6 });
     for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.1 + 0.1 * k, x: hb.x, y: hb.y + 10, r: 60 + 48 * k + 20 * R, squash: 0.5, color: k % 2 ? '#ffffff' : col, width: 9 - k * 1.5, alpha: 0.9, life: 0.6 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart', 'dot'], colors: [col, '#ffffff', '#ff9bd0'], count: 44, speed: [140, 360], size: [5, 11], life: 1.1, glow: true });
-    // 範囲の子それぞれに、天から光が落ちる
+    // 範囲の子それぞれに、天から光が落ちる（2026-12-23：順番に当たる時刻に合わせて、ひとりずつ。頭の上まで。細く、うすく）
+    const H = this.B.hitStop ?? {};
     for (const [i, u] of targets.entries()) {
       const b = this.body(u);
-      const d = 0.3 + i * 0.06;
-      this.fx({ type: 'beam', delay: d, from: { x: b.x, y: b.y - 300 }, to: { x: b.x, y: b.y + 10 }, color: '#ffffff', width: 30, life: 0.4 });
-      this.fx({ type: 'beam', delay: d + 0.03, from: { x: b.x, y: b.y - 300 }, to: { x: b.x, y: b.y + 10 }, color: col, width: 16, life: 0.55 });
+      const d = 0.33 + Math.min(H.seqMax ?? 0.9, i * (H.seqGap ?? 0.12));
+      this.fx({ type: 'beam', delay: d, from: { x: b.x, y: b.y - 300 }, to: { x: b.x, y: this.head(u).y - 4 }, color: col, width: 10, alpha: 0.55, life: 0.35 });
       this.fx({ type: 'impact', delay: d + 0.12, x: b.x, y: b.y - 16, size: 78, color: col, life: 0.32 });
       this.fx({ type: 'glyph', delay: d, x: b.x, y: b.y + 24, style: 'star', color: col, sub: '#ffffff', r: 50, life: 0.9, spin: 4 });
     }

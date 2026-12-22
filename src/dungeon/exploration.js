@@ -57,6 +57,8 @@ import { heroRpMul } from '../battle/heroUps.js';
 const pickLine = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 敵の番のあいだに取っておく、マウスの操作（handleEvents。2026-12-09）
+// 自分の番の始め（連打を捨てる 0.4 秒）に押したキーのうち、取っておくもの（2026-12-23）。方向キーは ACTION_DIRS
+const HOLD_KEYS = /^(wait|guard|magic|skill[1-5]|interact|weaponSwitch|finisher)$/;
 const HOLD_POINTER = new Set(['clickTile', 'attackDir', 'skill', 'finisher']);
 
 const ALLY_INFO = {
@@ -1927,9 +1929,17 @@ export class Exploration extends Emitter {
       // 2026-12-09：敵の番・自分の番の始めにしたクリック・フリックは、捨てずに最後の 1 つを取っておく（マウスは押しっぱなしで繰り返さないので、消えると「動かない」になる）
       if (soon || enabled) {
         const ev = lastPointer(events);
-        if (ev) this.heldPointer = { ev, at: now };
+        if (ev) { this.heldPointer = { ev, at: now }; this.heldKeys = null; }
       } else this.heldPointer = null;   // 選択肢・シーンなど：取っておかない
+      // 2026-12-23：キーも、自分の番になってから押した最後の 1 つは、捨てる時間が明けた瞬間に使う（敵の番に押した分は、今までどおり捨てる）
+      if (enabled && !this.turnStun) this.holdKeys(events, now); else this.heldKeys = null;
       return;
+    }
+    if (this.heldKeys) {
+      const hk = this.heldKeys;
+      this.heldKeys = null;
+      const fresh = events.some((e) => !e.repeat && (e.source === 'key' || e.source === 'pointer'));
+      if (now - hk.at <= (this.B.explore.keyHoldSec ?? 0.6) * 1000 && !fresh) events = [...hk.evs, ...events];
     }
     if (this.heldPointer) {
       const hp = this.heldPointer;
@@ -1974,6 +1984,19 @@ export class Exploration extends Emitter {
         this.combat.heroFaced?.();   // 背中を向けた（後ろを向いて♡）
       }
       if (ev.source === 'key') this.travel = null;   // キーを押したら、自動の歩きは止める
+    }
+  }
+
+  /** 捨てる時間に押されたキー：最後の 1 つだけ覚える。続けて押した 2 つの方向キーは、斜めになるよう 2 つとも */
+  holdKeys(events, now) {
+    for (const ev of events) {
+      if (ev.source !== 'key' || ev.repeat) continue;
+      const dir = Boolean(ACTION_DIRS[ev.action]);
+      if (!dir && !HOLD_KEYS.test(ev.action)) continue;
+      const hk = this.heldKeys;
+      const pair = dir && hk?.evs.length === 1 && ACTION_DIRS[hk.evs[0].action] && now - hk.at < this.B.explore.mergeSec * 1000;
+      this.heldKeys = { evs: pair ? [hk.evs[0], ev] : [ev], at: now };
+      this.heldPointer = null;   // あとから押したほうを使う
     }
   }
 
@@ -2476,6 +2499,7 @@ export class Exploration extends Emitter {
     this.turnBannerSec = this.B.turn.bannerSec + (stunned ? this.B.turn.stunShowSec : 0);
     this.turnLabel = label;
     this.buffer = null;
+    this.heldKeys = null;   // 前の番に押したキーは、持ちこさない
     this.travel = null;
     this.faceArmed = false;
     this.emit('heroTurn', { label, force });
