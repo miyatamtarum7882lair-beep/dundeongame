@@ -1,7 +1,7 @@
 // File: src/core/enemySynth.js
 // 敵の固有技と、状態異常・選択肢の合成音。audio.js の SYNTH に合流する。
 // 本番の音は public/assets/se/<SE ID>.ogg などを置くと、そちらが優先される。
-import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh, grains, suckReal } from './synthParts.js';
+import { tone, noise, vib, chime, sparkle, syllables, heartbeat, whoosh, boing, smack, bubble, slosh, grains, suckReal, breath, pluck, mallet, glass, pad } from './synthParts.js';
 
 // 短いくすくす笑い（罠の音に添える）
 function insultGiggleLite(rig, start) {
@@ -548,9 +548,9 @@ export const ENEMY_SYNTH = {
   },
   // 女の子のレベルが 100 の区切りを越えた：ふわっと上がる鈴と、ハートのはじける音
   enemyLvMilestone(rig) {
-    [988, 1245, 1480, 1976].forEach((f, i) => chime(rig, { f, start: i * 0.06, dur: 0.7, gain: 0.06, bright: 1.3 }));
-    tone(rig, { type: 'triangle', f0: 660, f1: 1320, start: 0.02, dur: 0.18, gain: 0.08, attack: 0.01 });
-    sparkle(rig, { start: 0.2, count: 6, spread: 0.4, base: 2093, gain: 0.04 });
+    // 2026-12-22：木をころころっと上って、ぷくっ（その子が育った。よく鳴るので短く）
+    [392, 523, 698].forEach((f, i) => mallet(rig, { f, start: i * 0.055, dur: 0.2, gain: 0.13 }));
+    bubble(rig, { start: 0.19, f: 480, rise: 2.0, dur: 0.07, gain: 0.1 });
   },
   // ---- イベント（battle/combatEvents.js）----
   // 敵の力が目覚めた：低く沈むうなりから、妖しい和音が開いて、鼓動とハートのきらめきが降る（約 2.6 秒）
@@ -865,8 +865,8 @@ export const ENEMY_SYNTH = {
   // ---- 追加18体・後半10体 ----
   // 王家の鈴：澄んだ高い鐘が、静かに重なる
   royalBell(rig) {
-    [2093, 2637, 3136].forEach((f, i) => chime(rig, { f, start: i * 0.1, dur: 1.1, gain: 0.06 }));
-    vib(rig, { type: 'sine', f0: 523, f1: 523, start: 0.1, dur: 0.9, gain: 0.04, attack: 0.3, vibHz: 4, vibDepth: 4 });
+    // 2026-12-22：手に持った呼び鈴。同じ高さで、ちりちりちりん
+    for (let i = 0; i < 6; i++) glass(rig, { f: i % 2 ? 2230 : 2090, start: i * 0.062, dur: i === 5 ? 0.9 : 0.22, gain: i === 5 ? 0.075 : 0.05 });
   },
   // アイドルのきらめき
   idolSparkle(rig) {
@@ -973,9 +973,10 @@ export const ENEMY_SYNTH = {
   },
   // アイテムを使った
   itemUse(rig) {
-    sparkle(rig, { gain: 0.07 });
-    chime(rig, { f: 1319, dur: 0.6, gain: 0.07 });
-    chime(rig, { f: 1760, start: 0.08, dur: 0.6, gain: 0.05 });
+    // 2026-12-22：弦を 2 つはじいて、ぽんっ（使った）
+    pluck(rig, { f: 659, dur: 0.35, gain: 0.12 });
+    pluck(rig, { f: 988, start: 0.09, dur: 0.5, gain: 0.12 });
+    bubble(rig, { start: 0.17, f: 620, rise: 1.7, gain: 0.09 });
   },
   // 行商ちゃんの店のベル
   shopBell(rig) {
@@ -1042,7 +1043,10 @@ export const ENEMY_SYNTH = {
   },
   // 永続デバフの回復
   conditionRecover(rig) {
-    [784, 988, 1175, 1568].forEach((f, i) => chime(rig, { f, start: i * 0.06, dur: 0.6, gain: 0.08 }));
+    // 2026-12-22：下りてきて、落ち着く 3 音と、ほっとした息（治った）
+    [1175, 988, 784].forEach((f, i) => pluck(rig, { f, start: i * 0.13, dur: 0.6, gain: 0.1 }));
+    breath(rig, { start: 0.3, dur: 0.5, gain: 0.05, mouth: 0.4 });
+    pad(rig, { f: 392, start: 0.26, dur: 0.7, gain: 0.03 });
   },
   // 経験値を吸われた（きらめきが下へ吸い出される）
   expDrained(rig) {
@@ -1115,8 +1119,9 @@ export const ENEMY_SYNTH = {
   },
   // 天使ちゃん：聖なる鐘（明るい和音）
   holyChime(rig) {
-    [1047, 1319, 1568, 2093].forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 1.0, gain: 0.07 }));
-    noise(rig, { filter: 'highpass', f0: 4000, f1: 7000, dur: 0.8, gain: 0.05, attack: 0.3 });
+    // 2026-12-22：礼拝堂の大きな鐘を、ゆっくり 2 つ。うしろで、声のような響き
+    for (const [f, t] of [[523, 0], [784, 0.32]]) { glass(rig, { f, start: t, dur: 1.3, gain: 0.09 }); tone(rig, { type: 'sine', f0: f / 2, start: t, dur: 1.0, gain: 0.05, attack: 0.01 }); }
+    pad(rig, { f: 392, start: 0.1, dur: 1.2, gain: 0.028, attack: 0.4 });
   },
   // 子守唄のハープ
   harpLullaby(rig) {
@@ -1322,9 +1327,11 @@ export const ENEMY_SYNTH = {
   },
   // 移った力を使った：きらっと弾ける、短い決めの音（金の鈴と、甘い上昇）
   powerUse(rig) {
-    [784, 988, 1319].forEach((f, i) => chime(rig, { f, start: 0.05 * i, dur: 0.7, gain: 0.09, bright: 1.3 }));
-    tone(rig, { type: 'triangle', f0: 440, f1: 1320, dur: 0.3, gain: 0.06, attack: 0.01 });
-    sparkle(rig, { start: 0.1, count: 5, spread: 0.3, base: 2093, gain: 0.05 });
+    // 2026-12-22：下からせり上がって、どんっと決まる（力を使う）
+    tone(rig, { type: 'sawtooth', f0: 110, f1: 440, dur: 0.26, gain: 0.05, attack: 0.12 });
+    noise(rig, { filter: 'bandpass', f0: 300, f1: 2400, q: 1.4, dur: 0.26, gain: 0.1, attack: 0.16 });
+    tone(rig, { type: 'triangle', f0: 180, f1: 62, start: 0.26, dur: 0.24, gain: 0.26, attack: 0.002 });
+    pad(rig, { f: 330, start: 0.27, dur: 0.6, gain: 0.05, attack: 0.02 });
   },
   // 数える（2026-11-22。にぎにぎアイドルの握手会）：どくん、どくん……と鼓動が二つ。数が減るほど速く・強く・低く、
   //   うしろで張りつめた唸りが高くなっていく（ドキドキ）。params.n：残りの数（10〜0）／back：数を戻された（ふっと緩む）
@@ -1743,7 +1750,7 @@ export const ENEMY_SYNTH = {
   ribbonTouch(rig) {
     noise(rig, { filter: 'highpass', f0: 2200, f1: 4200, dur: 0.18, gain: 0.16, attack: 0.05 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 400, dur: 0.07, gain: 0.18, attack: 0.002 });
-    chime(rig, { f: 1047, start: 0.08, dur: 0.6, gain: 0.08 });
+    for (const [i, f] of [784, 1047].entries()) pluck(rig, { f, start: 0.09 + 0.09 * i, dur: 0.4, gain: 0.08 });   // 2026-12-22：結び目を、ちょん、ちょん
   },
   // 桃色の吐息：長い吐息＋ガラスのような甘いきらめき
   peachBreath(rig) {
@@ -2076,9 +2083,9 @@ export const ENEMY_SYNTH = {
   // ---- 3 回目の 6 人（2026-12-19） ----
   // ファンサ：きらっ
   fanSparkle(rig) {
-    [2093, 2637, 3136].forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 0.6, gain: 0.05, bright: 1.5 }));
-    sparkle(rig, { start: 0.04, count: 6, spread: 0.3, base: 3136, gain: 0.04 });
-    noise(rig, { filter: 'highpass', f0: 7000, f1: 5000, dur: 0.08, gain: 0.05, attack: 0.002 });
+    // 2026-12-22：客席の光が、ちらちらまたたく（高いガラスの粒）
+    for (let i = 0; i < 9; i++) glass(rig, { f: 1700 * 2 ** (Math.floor(Math.random() * 8) / 12), start: i * 0.045 + Math.random() * 0.02, dur: 0.16, gain: 0.035 });
+    noise(rig, { filter: 'highpass', f0: 7000, f1: 5000, dur: 0.3, gain: 0.03, attack: 0.05 });
   },
   // ハートが、ふわっと浮かんで、吸い寄せられる
   heartFloat(rig) {

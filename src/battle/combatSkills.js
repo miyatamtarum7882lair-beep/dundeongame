@@ -248,15 +248,17 @@ export const skillMethods = {
   // 敵にダメージ（スキル）。倒したら killEnemy
   skillHit(u, dmg, delay = 0.25, color = '#ffe066') {
     u = this.coverFor(u);   // かばう
+    let chain = 0;
     if (this.skillSeq != null) {   // 順番に当たる（2026-12-21）：2 人目からは、seqGap 秒ずつ遅れて当たる
       const H = this.B.hitStop ?? {};
       const n = this.skillSeq++;
       delay += Math.min(H.seqMax ?? 0.9, n * (H.seqGap ?? 0.12));
-      if (n > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n } });
+      chain = n;
     }
     const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
     dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));
+    if (chain > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n: chain, w: this.hitWeight(u, dmg) } });
     const was = u.hp;
     u.hp = Math.max(0, u.hp - dmg);
     this.onEnemyDamaged(u, dmg);   // 溜め・呼ぶ・おめかしは、崩れる

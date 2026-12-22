@@ -1,7 +1,7 @@
 // File: src/core/heroAttackSynth.js
 // 主人公の攻撃の音（2026-12-08）。振る音（空振りでも鳴る）・当たった手応え・会心・かわされた・胸で止められた。
 // 武器ごとに振る音が違う。仮の合成音（assets/se/<ID> があれば、そちらが鳴る）。
-import { tone, noise, vib, chime, whoosh, boing } from './synthParts.js';
+import { tone, noise, vib, chime, whoosh, boing, pluck, mallet, glass } from './synthParts.js';
 
 const j = (v, k = 0.06) => v * (1 + (Math.random() * 2 - 1) * k);   // 毎回少しずつ違う
 
@@ -37,17 +37,21 @@ export const HERO_ATTACK_SYNTH = {
   },
   // 刃が当たった手応え：布を裂くような短いこすれと、鈍い芯
   hitCut(rig) {
-    noise(rig, { filter: 'bandpass', f0: j(1800), f1: j(3200), q: 2.4, dur: 0.07, gain: 0.14, attack: 0.002 });
-    noise(rig, { filter: 'bandpass', f0: j(2600), f1: 1500, q: 3, start: 0.03, dur: 0.06, gain: 0.08, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: j(1800), f1: j(3200), q: 2.4, dur: 0.07, gain: 0.15, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: j(2600), f1: 1100, q: 2.2, start: 0.03, dur: 0.3, gain: 0.13, attack: 0.004 });   // 布を引く、尾
     tone(rig, { type: 'sine', f0: j(160), f1: 70, dur: 0.12, gain: 0.18, attack: 0.002 });
   },
   // 会心：重い一撃と、高く伸びるきらめき
   critHit(rig) {
-    tone(rig, { type: 'triangle', f0: 190, f1: 46, dur: 0.3, gain: 0.4, attack: 0.002 });
-    noise(rig, { filter: 'lowpass', f0: 1400, f1: 180, q: 0.8, dur: 0.18, gain: 0.3, attack: 0.002 });
-    noise(rig, { filter: 'highpass', f0: 6000, f1: 2400, q: 0.6, dur: 0.12, gain: 0.12, attack: 0.001 });
-    chime(rig, { f: 1760, start: 0.05, dur: 0.6, gain: 0.07, bright: 1.2 });
-    chime(rig, { f: 2637, start: 0.12, dur: 0.5, gain: 0.05, bright: 1.2 });
+    // 2026-12-22：割れるような立ち上がり・沈む芯・長い余韻
+    const w = Math.min(1.5, Math.max(0.8, rig.params?.w ?? 1));
+    noise(rig, { filter: 'highpass', f0: 6000, f1: 2000, q: 0.6, dur: 0.05, gain: 0.2, attack: 0.0008 });
+    tone(rig, { type: 'triangle', f0: 230, f1: 44, dur: 0.3 + 0.06 * w, gain: 0.42, attack: 0.0015 });
+    tone(rig, { type: 'square', f0: 330, f1: 110, dur: 0.06, gain: 0.07, attack: 0.001 });
+    noise(rig, { filter: 'lowpass', f0: 1800, f1: 170, q: 0.8, dur: 0.2, gain: 0.3, attack: 0.0015 });
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 140, q: 0.8, start: 0.08, dur: 0.85, gain: 0.26 * w, attack: 0.02 });
+    glass(rig, { f: 1320, start: 0.03, dur: 0.7, gain: 0.05 });
+    glass(rig, { f: 1980, start: 0.09, dur: 0.6, gain: 0.035 });
   },
   // ひらり：刃が空を切り、スカートがふわっと翻る。小さく笑うような鈴
   dodgeFlit(rig) {
@@ -64,21 +68,41 @@ export const HERO_ATTACK_SYNTH = {
   // ---- 2026-12-21：手応え・封印・攻撃の向きのます目・画面の切り替わり ----
   // 当たった芯（どの武器でも）：短く重い「どっ」
   hitBody(rig) {
-    tone(rig, { type: 'sine', f0: j(150), f1: 58, dur: 0.11, gain: 0.26, attack: 0.002 });
-    noise(rig, { filter: 'lowpass', f0: 900, f1: 220, q: 0.9, dur: 0.07, gain: 0.16, attack: 0.002 });
+    // 2026-12-22：最初の「カッ」・重い芯・短い余韻。params.w：一撃の重さ（combatSkills.hitWeight。0.75〜1.5）・params.weapon：武器ごとの響き
+    const w = Math.min(1.5, Math.max(0.6, rig.params?.w ?? 1));
+    const p = 1.12 - 0.12 * w;   // 重いほど、低い
+    noise(rig, { filter: 'highpass', f0: 2600, f1: 1500, q: 0.7, dur: 0.02, gain: 0.16, attack: 0.0008 });
+    tone(rig, { type: 'sine', f0: j(190) * p, f1: 54 * p, dur: 0.24 + 0.1 * w, gain: 0.32 * w ** 0.6, attack: 0.0015 });
+    tone(rig, { type: 'triangle', f0: j(300) * p, f1: 120 * p, dur: 0.07, gain: 0.16, attack: 0.001 });   // 小さなスピーカーでも聞こえる芯
+    noise(rig, { filter: 'lowpass', f0: 1300, f1: 220, q: 0.9, dur: 0.1, gain: 0.22, attack: 0.0015 });
+    noise(rig, { filter: 'lowpass', f0: 760, f1: 170, q: 0.8, start: 0.04, dur: 0.36 + 0.16 * w, gain: 0.26 * w, attack: 0.012 });   // 余韻（指数で減るので、聞こえるのは半分ほど）
+    const kind = rig.params?.weapon;
+    if (kind === 'sword' || kind === 'spear') { tone(rig, { type: 'sine', f0: kind === 'sword' ? 2140 : 1620, f1: kind === 'sword' ? 2090 : 1580, start: 0.01, dur: 0.24, gain: 0.022, attack: 0.001 }); noise(rig, { filter: 'bandpass', f0: 3400, f1: 2400, q: 3, dur: 0.05, gain: 0.07, attack: 0.001 }); }
+    else if (kind === 'fist') noise(rig, { filter: 'bandpass', f0: j(760), f1: 380, q: 1.3, dur: 0.08, gain: 0.2, attack: 0.001 });
+    else if (kind === 'bow') mallet(rig, { f: j(410), dur: 0.09, gain: 0.12 });   // 矢が、とすっ
+    else if (kind === 'staff') glass(rig, { f: j(980), dur: 0.35, gain: 0.03 });   // 魔力がはじける
   },
   // 倒した一撃：重い芯・はじける高い粒・上っていくきらめき
   killBlow(rig) {
-    tone(rig, { type: 'triangle', f0: 170, f1: 40, dur: 0.36, gain: 0.42, attack: 0.002 });
-    noise(rig, { filter: 'lowpass', f0: 1800, f1: 160, q: 0.8, dur: 0.22, gain: 0.28, attack: 0.002 });
-    noise(rig, { filter: 'highpass', f0: 5200, f1: 2600, q: 0.6, start: 0.02, dur: 0.14, gain: 0.1, attack: 0.001 });
-    for (const [i, f] of [1319, 1760, 2349].entries()) chime(rig, { f, start: 0.08 + 0.07 * i, dur: 0.5, gain: 0.05, bright: 1.3 });
+    // 2026-12-22：重い芯が二段（どっ・どん）で落ちて、破片が散って、ふしが上っていく
+    const w = Math.min(1.5, Math.max(0.8, rig.params?.w ?? 1));
+    noise(rig, { filter: 'highpass', f0: 5200, f1: 2200, q: 0.6, dur: 0.05, gain: 0.18, attack: 0.0008 });
+    tone(rig, { type: 'triangle', f0: 200, f1: 46, dur: 0.28, gain: 0.42, attack: 0.0015 });
+    tone(rig, { type: 'sine', f0: 96, f1: 36, start: 0.09, dur: 0.42, gain: 0.26 * w ** 0.5, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 2000, f1: 160, q: 0.8, dur: 0.24, gain: 0.28, attack: 0.0015 });
+    noise(rig, { filter: 'lowpass', f0: 620, f1: 120, q: 0.8, start: 0.12, dur: 1.0, gain: 0.26 * w, attack: 0.03 });
+    for (let i = 0; i < 5; i++) noise(rig, { filter: 'bandpass', f0: j(2800, 0.3), f1: 1500, q: 5, start: 0.06 + 0.035 * i, dur: 0.03, gain: 0.05 - 0.006 * i, attack: 0.001 });
+    for (const [i, f] of [660, 880, 1320].entries()) pluck(rig, { f, start: 0.1 + 0.065 * i, dur: 0.5, gain: 0.06 });
   },
   // つぎつぎに当たる（2 人目から）：少しずつ高くなる、短い「たん」（params.n：何人目）
   hitChain(rig) {
+    // 2026-12-22：当たるごとに、どすっと当たって、音が一段ずつ上がる（params.n：何人目・params.w：一撃の重さ）
     const n = Math.min(6, rig.params?.n ?? 1);
-    tone(rig, { type: 'triangle', f0: 300 * 2 ** (n / 12 * 2), f1: 180, dur: 0.08, gain: 0.14, attack: 0.002 });
-    chime(rig, { f: 1568 * 2 ** (n / 12 * 2), dur: 0.22, gain: 0.035, bright: 1.4 });
+    const w = Math.min(1.5, Math.max(0.6, rig.params?.w ?? 1));
+    noise(rig, { filter: 'highpass', f0: 3000, f1: 1800, q: 0.7, dur: 0.02, gain: 0.1, attack: 0.0008 });
+    tone(rig, { type: 'triangle', f0: 230, f1: 70, dur: 0.2, gain: 0.22 * w ** 0.5, attack: 0.0015 });
+    noise(rig, { filter: 'lowpass', f0: 1100, f1: 200, q: 0.8, dur: 0.24, gain: 0.16 * w, attack: 0.002 });
+    pluck(rig, { f: 523 * 2 ** (n / 6), dur: 0.35, gain: 0.07 });
   },
   // 封印の錠が、スキルの枠に落ちる：がしゃん
   sealSlam(rig) {

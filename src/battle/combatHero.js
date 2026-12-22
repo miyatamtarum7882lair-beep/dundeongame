@@ -121,7 +121,7 @@ export const heroMethods = {
       this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx, ty: hero.ty, delay: Math.max(0, d - 0.04), gain: 0.7 });   // 振る音（2026-12-08）
     }
     // 手応え（2026-12-08）：会心・ひらり・胸で止められた・刃が入った
-    if (crit) this.emit('se', { id: 'critHit', tx: enemy.tx, ty: enemy.ty, delay: td });
+    if (crit) this.emit('se', { id: 'critHit', tx: enemy.tx, ty: enemy.ty, delay: td, params: { w: this.hitWeight(enemy, dmg) } });
     else if (pressed) this.emit('se', { id: 'pressBounce', tx: enemy.tx, ty: enemy.ty, delay: td });
     else if (dodged) this.emit('se', { id: 'dodgeFlit', tx: enemy.tx, ty: enemy.ty, delay: td - 0.04 });
     else if (!touched && (weapon === 'sword' || weapon === 'spear')) this.emit('se', { id: 'hitCut', tx: enemy.tx, ty: enemy.ty, delay: d + 0.03, gain: splash ? 0.5 : 0.8 });
@@ -133,7 +133,7 @@ export const heroMethods = {
       this.hitStopAt(td, enemy.hp <= 0 ? 'kill' : crit ? 'crit' : splash ? 'splash' : 'normal', w);
       this.hitSquashAt(enemy, td, w, { big: crit || enemy.hp <= 0, splash });
     }
-    if (!touched && !dodged && dmg > 0) this.heroHitFx?.(enemy, { td, d, crit, kill: enemy.hp <= 0, splash, weapon, dx, dy });   // 当たりの演出と手応えの音（2026-12-21。heroSkillFx.js）
+    if (!touched && !dodged && dmg > 0) this.heroHitFx?.(enemy, { td, d, crit, kill: enemy.hp <= 0, splash, weapon, dx, dy, w: this.hitWeight(enemy, dmg) });   // 当たりの演出と手応えの音（2026-12-21。heroSkillFx.js）
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
       // 槍：2 マス先の子は、ときどき 1 マス押し返す

@@ -2,7 +2,7 @@
 // 主人公のスキル（data/runSkills.js の汎用スキル・拳の技）と、深呼吸の音（2026-12-09）。
 //   スキルごとに違う音にする（前は「敵の技が強化された」悪い知らせの音や、ただの「カチッ」を使い回していた）。
 //   SE の ID は hs_<スキルの ID>（battle/combatSkills.js の heroSkill が鳴らす）。仮の合成音（assets/se/<ID> があれば、そちらが鳴る）
-import { tone, noise, vib, chime, whoosh, heartbeat, breath, sparkle } from './synthParts.js';
+import { tone, noise, vib, chime, whoosh, heartbeat, breath, sparkle, pluck, glass, pad } from './synthParts.js';
 
 const j = (v, k = 0.05) => v * (1 + (Math.random() * 2 - 1) * k);
 
@@ -50,8 +50,11 @@ export const HERO_SKILL_SYNTH = {
   // ---- 整える ----
   // 癒しの祈り：澄んだ和音がふわっと広がる
   hs_heal(rig) {
-    [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: i * 0.06, dur: 1.0, gain: 0.06, bright: 0.6 }));
-    noise(rig, { filter: 'bandpass', f0: 2000, f1: 3200, q: 1.5, dur: 0.6, gain: 0.04, attack: 0.25 });
+    // 2026-12-22：あたたかい響きが、ふわっとふくらんで上がる（鐘は使わない）
+    pad(rig, { f: 294, dur: 0.8, gain: 0.05, attack: 0.2 });
+    pad(rig, { f: 440, start: 0.22, dur: 0.95, gain: 0.05, attack: 0.25 });
+    breath(rig, { start: 0.1, dur: 0.6, gain: 0.03, inhale: true, mouth: 0.4 });
+    pluck(rig, { f: 880, start: 0.5, dur: 0.6, gain: 0.05 });
   },
   // 冷や水：ばしゃっ と水がかかり、しゅう と冷える
   hs_coolSplash(rig) {
@@ -74,9 +77,11 @@ export const HERO_SKILL_SYNTH = {
   },
   // 聖なる結界：きらきらと立ち上がる光の膜
   hs_barrier(rig) {
-    noise(rig, { filter: 'bandpass', f0: 800, f1: 3000, q: 2, dur: 0.5, gain: 0.07, attack: 0.3 });
-    [784, 988, 1175, 1568].forEach((f, i) => chime(rig, { f, start: 0.1 + i * 0.08, dur: 0.9, gain: 0.05, bright: 0.8 }));
-    vib(rig, { type: 'sine', f0: 392, start: 0.2, dur: 0.8, gain: 0.03, attack: 0.2, vibHz: 6, vibDepth: 3 });
+    // 2026-12-22：ガラスの覆いが、下から閉じて、きぃんと張る
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 3600, q: 3, dur: 0.24, gain: 0.1, attack: 0.18 });
+    tone(rig, { type: 'sine', f0: 200, f1: 400, dur: 0.24, gain: 0.07, attack: 0.1 });
+    glass(rig, { f: 1245, start: 0.23, dur: 1.0, gain: 0.09 });
+    tone(rig, { type: 'triangle', f0: 156, f1: 150, start: 0.23, dur: 0.5, gain: 0.09, attack: 0.003 });
   },
   // ---- 止める・攻める ----
   // 閃光：ぱしっ と白くはじける
@@ -113,8 +118,10 @@ export const HERO_SKILL_SYNTH = {
 
   // 武器技のレベルが上がった（使いこなしてきた）：明るく駆け上がる鈴と、きらめき（前は敵の「悪い知らせ」の音だった）
   hs_levelUp(rig) {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => chime(rig, { f, start: i * 0.07, dur: 0.9, gain: 0.06, bright: 0.8 }));
-    sparkle(rig, { start: 0.3, count: 5, spread: 0.3, base: 2093, gain: 0.04 });
+    // 2026-12-22：弦が駆け上がって、和音で決まる（武器技が育った）
+    [392, 494, 587, 784, 988].forEach((f, i) => pluck(rig, { f, start: i * 0.055, dur: 0.35, gain: 0.09 }));
+    for (const f of [587, 784, 1175]) pluck(rig, { f, start: 0.33, dur: 0.9, gain: 0.075 });
+    pad(rig, { f: 392, start: 0.33, dur: 0.8, gain: 0.03, attack: 0.05 });
   },
 
   // ---- 深呼吸（battle/combatBreath.js） ----

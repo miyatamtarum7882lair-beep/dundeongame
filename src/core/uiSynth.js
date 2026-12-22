@@ -2,7 +2,7 @@
 // 2026-12-11：画面（UI）の音。開く（heartPop）と対になる「閉じる」・タブ・行が出る・数が増える・選んだ など。
 //   どれも短く、甘く、小さめ（ピンクとハートの世界の音色）。重さ・高さは params.k（0〜1）・params.step（0,1,2…）で変える
 //   assets/se/<ID> を置くと、そちらが優先される（data/seTable.js）
-import { tone, noise, chime, vib, heartbeat } from './synthParts.js';
+import { tone, noise, chime, vib, heartbeat, mallet, glass } from './synthParts.js';
 import { clamp01 } from './util.js';
 
 // 長音階の段（step ごとに上がっていく）
@@ -80,8 +80,11 @@ export const UI_SYNTH = {
   },
   /** 新しく開いた（ステージの解放・目覚め）：上る三和音 */
   uiUnlock(rig) {
-    [1047, 1319, 1568].forEach((f, i) => chime(rig, { f, start: i * 0.09, dur: 0.9, gain: 0.06 }));
-    noise(rig, { filter: 'highpass', f0: 5000, f1: 8000, start: 0.2, dur: 0.5, gain: 0.03, attack: 0.05 });
+    // 2026-12-22：錠がかちゃりと外れて、木の音が 2 つ上がる（新しく開いた）
+    for (const t of [0, 0.07]) noise(rig, { filter: 'bandpass', f0: 2600, f1: 1700, q: 5, start: t, dur: 0.03, gain: 0.16, attack: 0.001 });
+    mallet(rig, { f: 587, start: 0.17, dur: 0.3, gain: 0.13 });
+    mallet(rig, { f: 880, start: 0.29, dur: 0.45, gain: 0.13 });
+    glass(rig, { f: 1760, start: 0.3, dur: 0.7, gain: 0.025 });
   },
   /** 特別な階：甘い霧がひろがるような、ゆっくりふくらむ和音と、ひとつの鼓動（ここは、ふつうの階じゃない） */
   floorTheme(rig) {

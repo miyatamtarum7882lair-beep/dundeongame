@@ -1,10 +1,11 @@
 // File: src/core/audio.js
 // Web Audio による SE 再生。assets/se/<ID>.(ogg|mp3|wav) があればそれを、無ければ合成音を鳴らす。
 import { SE_TABLE } from '../data/seTable.js';
+import { SE_TRIM, SE_LOW } from '../data/seTrim.js';   // 2026-12-22：大きさをそろえる倍率（tools/se-level.mjs）
 import { clamp } from './util.js';
 
 // 合成音の部品は synthParts.js、敵の固有技の音は enemySynth.js
-import { tone, noise, vib, chime, heartbeat } from './synthParts.js';
+import { tone, noise, vib, chime, heartbeat, pluck } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
 import { VISCERAL_SYNTH } from './visceralSynth.js';
@@ -190,9 +191,9 @@ export const SYNTH = {
   },
   // 技の発光：ハートがはじけるきらめき
   skillFlash(rig) {
-    tone(rig, { type: 'triangle', f0: 700, f1: 1800, dur: 0.18, gain: 0.1, attack: 0.02 });
-    chime(rig, { f: 2093, start: 0.06, dur: 0.4, gain: 0.06 });
-    noise(rig, { filter: 'highpass', f0: 3000, f1: 5000, dur: 0.15, gain: 0.06, attack: 0.03 });
+    // 2026-12-22：しゅっと光って、弦を 2 本いっしょに、ぱんっ（heartPop・ribbonTouch・peekWink と聞き分けられるように）
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 5200, q: 1.6, dur: 0.16, gain: 0.12, attack: 0.09 });
+    for (const f of [1175, 1760]) pluck(rig, { f, start: 0.1, dur: 0.4, gain: 0.07 });
   },
   climaxStart(rig) {
     tone(rig, { f0: 80, f1: 220, dur: 1.2, gain: 0.35, attack: 0.4 });
@@ -504,7 +505,7 @@ export class AudioEngine {
     const variantRate = vh ? 0.84 + 0.3 * ((vh % 1000) / 1000) : 1;   // 技ごとに音の高さが違う
     const rate = exact ? 1 : jitter * variantRate * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));
     const F = B.audio.fx ?? {};
-    let level = (def.gain ?? 1) * gain * (ally ? B.audio.allyGain : 1);
+    let level = (def.gain ?? 1) * (B.audio.seTrim ? SE_TRIM[id] ?? 1 : 1) * gain * (ally ? B.audio.allyGain : 1);
     if (!exact && F.gainJitter) level *= 1 + (Math.random() * 2 - 1) * F.gainJitter;   // 毎回すこし違う大きさ（機械的に聞こえない）
     // 同じ音が、ほぼ同時に重なった：大きくなりすぎ・位相で「ビーン」と鳴るのを防ぐ（2026-11-29）
     this.lastPlay ??= new Map();
@@ -528,6 +529,19 @@ export class AudioEngine {
     voiceGain.gain.value = level;
     let node = voiceGain;
     const extra = [];
+    // 低音の譲り合い（2026-12-22）：低い音が主の SE は、低音だけを下げられる棚（lowshelf）を通す。重なったとき、弱いほうが下がる（yieldLow）
+    let low = null;
+    const Y = A.lowYield;
+    if (Y?.enabled && SE_LOW[id] != null) {
+      const shelf = ctx.createBiquadFilter();
+      shelf.type = 'lowshelf';
+      shelf.frequency.value = Y.hz;
+      shelf.gain.value = 0;
+      node.connect(shelf);
+      node = shelf;
+      extra.push(shelf);
+      low = { gain: shelf.gain, power: SE_LOW[id][0] + 20 * Math.log10(Math.max(0.01, level / ((def.gain ?? 1) * (A.seTrim ? SE_TRIM[id] ?? 1 : 1)))) - Math.min(7.5, Math.max(0, (dist ?? 0) - 1) * (Y.distDb ?? 0)), end: now + SE_LOW[id][1] / rate, until: 0 };
+    }
     let revMul = 1;
     const placed = pan !== 0 || behind || vertical !== 0 || dist != null || near > 0;
     if (placed && this.ear3dOn()) {
@@ -603,6 +617,7 @@ export class AudioEngine {
       durationSec = Math.max(durationSec, layer.end);
     }
     voice.endAt = now + durationSec;
+    if (low) { voice.low = low; this.yieldLow(voice, now); }
     this.voices.push(voice);
     voice.timer = window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
     // 音の部品（発振器・ノイズ）の数の上限（合成音は 1 つで何十もの部品を使う。多すぎると処理が追いつかず、音が途切れる）
@@ -615,6 +630,26 @@ export class AudioEngine {
       this.stealVoice(v);
     }
     return true;
+  }
+
+  /**
+   * 低音の譲り合い（2026-12-22）：低い音が主の SE が重なったら、弱いほうの低音だけを db 下げて、holdSec あとに戻す。
+   *   同じ強さなら、あとから鳴ったほうを聞かせる。高い音（音の形）は、そのまま残る。低い音がもう消えかけている音（low.end をすぎた）には、譲らない
+   */
+  yieldLow(voice, now) {
+    const Y = this.B.audio.lowYield;
+    const dip = (v, until, atOnce = false) => {
+      v.low.until = Math.max(v.low.until, until);
+      const g = v.low.gain;
+      g.cancelScheduledValues(now);
+      if (atOnce) g.setValueAtTime(Y.db, now); else g.setTargetAtTime(Y.db, now, 0.012);
+      g.setTargetAtTime(0, v.low.until, Y.recover);
+    };
+    for (const v of this.voices) {
+      if (!v.low || v.low.end <= now + 0.03) continue;
+      if (voice.low.power >= v.low.power) dip(v, Math.min(voice.low.end, now + Y.holdSec));
+      else dip(voice, Math.min(v.low.end, now + Y.holdSec), true);
+    }
   }
 
   /** 止める音を選ぶ：いちばん早く鳴り終わる音（keep は除く） */

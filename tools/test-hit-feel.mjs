@@ -8,6 +8,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
+import { HERO_ATTACK_SYNTH } from '../src/core/heroAttackSynth.js';
 
 const save = createDefaultSave();
 save.currentRun.stageId = 'dungeon';
@@ -44,6 +45,10 @@ assert.equal(stops.length, 3);
 near(stops[0].sec, H.skill * D.max, '1 人目');
 near(stops[1].sec, H.skill, '2 人目');
 assert.deepEqual(sq.map((s) => s.unit), girls, '3 人とも弾む');
+// 順番に当たる音（2026-12-22）：2 人目から。何人目か・重さを、音へ渡す
+const chains = evs.filter(([k, p]) => k === 'se' && p.id === 'hitChain').map(([, p]) => p);
+assert.deepEqual(chains.map((p) => p.params.n), [1, 2]);
+chains.forEach((p, i) => { near(p.params.w, D.max, '重さ'); near(p.delay, stops[i + 1].delay, '当たる時刻に鳴る'); });
 sq.forEach((s, i) => { near(s.delay, stops[i].delay, '止まる時刻に弾む'); assert.ok(s.power > 0 && s.power <= B.hitSquash.max); });
 c.skillSeq = 0; take('');
 c.skillHit(girls[0], 10, 0);
@@ -59,12 +64,42 @@ near(take('hitStop')[0].sec, H.finisher, '必殺技');
     for (const g of girls) { g.hp = g.maxHp = 1e7; }
     take('');
     const res = c.heroAttack(girls[0], { noTouch: true });
-    if (!res.dodged && !res.touched && res.dmg > 0) assert.equal(take('hitSquash').length, 1);
+    if (!res.dodged && !res.touched && res.dmg > 0) {
+      const body = got.find(([k, p]) => k === 'se' && p.id === 'hitBody')?.[1];   // 当たりの音：重さと武器
+      assert.ok(body, '当たりの音が鳴る');
+      near(body.params.w, c.hitWeight(girls[0], res.dmg), '重さを渡す');
+      assert.ok(typeof body.params.weapon === 'string', '武器を渡す');
+      assert.equal(take('hitSquash').length, 1);
+    }
   } finally { Math.random = r; }
   take('');
   c.hitSquashAt(e, 0, 1); c.hitSquashAt(e, 0, 1, { splash: true }); c.hitSquashAt(e, 0, 1, { big: true }); c.hitSquashAt(e, 0, 99);
   const [n, s, b, m] = take('hitSquash').map((x) => x.power);
   assert.ok(s < n && n < b && m === B.hitSquash.max);
+}
+
+// ---- 音：重い一撃ほど、長くて大きい・武器で変わる（2026-12-22） ----
+{
+  const play = (id, params) => {
+    const freqs = [], gains = [];
+    const param = (log) => ({ value: 0, setValueAtTime(v) { log?.push(v); }, linearRampToValueAtTime(v) { log?.push(v); }, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+    const node = (f, g) => ({ connect: (x) => x, start() {}, stop() {}, gain: param(g), frequency: param(f), detune: param(), Q: param() });
+    const ctx = { currentTime: 0, sampleRate: 8000, createGain: () => node(null, gains), createOscillator: () => node(freqs), createBiquadFilter: () => node(), createBufferSource: () => node() };
+    const rig = { ctx, out: node(), t0: 0, rate: 1, noiseBuffer: { duration: 3 }, sources: [], end: 0, params };
+    const r = Math.random; Math.random = () => 0.5;
+    try { HERO_ATTACK_SYNTH[id](rig); } finally { Math.random = r; }
+    return { end: rig.end, sum: gains.reduce((a, b) => a + b, 0), low: Math.min(...freqs), high: Math.max(...freqs), n: rig.sources.length };
+  };
+  for (const id of ['hitBody', 'critHit', 'killBlow', 'hitChain']) {
+    const light = play(id, { w: D.min }), heavy = play(id, { w: D.max });
+    assert.ok(heavy.sum > light.sum, `${id}：重いほど大きい`);
+    assert.ok(heavy.end >= light.end && heavy.end >= 0.25, `${id}：余韻がある（${heavy.end}）`);
+    assert.ok(Number.isFinite(play(id, {}).sum), `${id}：重さが無くても鳴る`);
+    assert.ok(heavy.n <= 24, `${id}：部品が多すぎない（${heavy.n}）`);
+  }
+  assert.ok(play('hitBody', { w: D.max }).low < play('hitBody', { w: D.min }).low, '重いほど低い');
+  const kinds = ['sword', 'spear', 'fist', 'bow', 'staff'].map((weapon) => { const p = play('hitBody', { w: 1, weapon }); return `${p.n}/${p.sum.toFixed(4)}/${p.high.toFixed(0)}`; });
+  assert.equal(new Set(kinds).size, 5, '武器ごとに違う響き');
 }
 
 // ---- 絵：つぶれて、伸びて、戻る ----

@@ -92,6 +92,31 @@ export function chime(rig, { f, start = 0, dur = 0.8, gain = 0.12, bright = 1 })
   tone(rig, { type: 'sine', f0: base * 1.004, f1: base * 0.99, start: start + 0.01, dur: dur * 1.05, gain: gain * 0.22, attack: att * 1.2 });
 }
 
+// ---- 2026-12-22：きらきらした音を聞き分けられるように、鐘（chime）のほかの楽器 ----
+//   chime は 700 Hz より高い音を 1 オクターブずつ下げるので、書いてあるふしが違っても同じように聞こえる。ふしの高さをそのまま使いたい音は、こちらで
+// 弦：はじいて、すぐ細くなる（ハープ）
+export function pluck(rig, { f, start = 0, dur = 0.5, gain = 0.1 }) {
+  tone(rig, { type: 'triangle', f0: f * 1.006, f1: f, start, dur, gain, attack: 0.002 });
+  tone(rig, { type: 'sine', f0: f * 2, start, dur: dur * 0.45, gain: gain * 0.35, attack: 0.002 });
+  noise(rig, { filter: 'bandpass', f0: f * 3, f1: f * 2, q: 2, start, dur: 0.02, gain: gain * 0.5, attack: 0.001 });
+}
+// 木：こつん、ころん（木琴）
+export function mallet(rig, { f, start = 0, dur = 0.22, gain = 0.14 }) {
+  tone(rig, { type: 'sine', f0: f, start, dur, gain, attack: 0.001 });
+  tone(rig, { type: 'sine', f0: f * 3.93, start, dur: dur * 0.25, gain: gain * 0.3, attack: 0.001 });
+  noise(rig, { filter: 'bandpass', f0: 1800, f1: 900, q: 1.2, start, dur: 0.014, gain: gain * 0.6, attack: 0.001 });
+}
+// ガラス：澄んで、長く残る（割り切れない倍音）
+export function glass(rig, { f, start = 0, dur = 0.9, gain = 0.06 }) {
+  tone(rig, { type: 'sine', f0: f, start, dur, gain, attack: 0.002 });
+  tone(rig, { type: 'sine', f0: f * 2.32, start, dur: dur * 0.55, gain: gain * 0.4, attack: 0.002 });
+  tone(rig, { type: 'sine', f0: f * 4.25, start, dur: dur * 0.2, gain: gain * 0.2, attack: 0.001 });
+}
+// 声のような響き：ゆっくりふくらむ、やわらかい重なり
+export function pad(rig, { f, start = 0, dur = 1, gain = 0.05, attack = 0.25 }) {
+  for (const [k, g] of [[0.996, 1], [1.004, 1], [2.001, 0.3]]) vib(rig, { type: 'triangle', f0: f * k, start, dur, gain: gain * g, attack, vibHz: 4.6, vibDepth: f * 0.006, release: 0.55 });
+}
+
 // きらめき。高い鈴をばらばらに鳴らす
 // きらめき → 甘い吐息のもや（高い鈴の粒ではなく、ふわっと広がって沈む）
 export function sparkle(rig, { start = 0, count = 4, spread = 0.25, base = 2093, gain = 0.06 }) {

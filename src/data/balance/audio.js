@@ -20,6 +20,9 @@ export const AUDIO = {
       exciter: 0.3, drive: 1.4, shelfHighDb: 1.5, mudCutDb: -1.5, lowCutHz: 35, makeup: 1.1,
       comp: { threshold: -18, knee: 12, ratio: 3, attack: 0.004, release: 0.24 }, limiter: { threshold: -3, ratio: 20, attack: 0.001, release: 0.15 },   // 2026-11-29：release を長く（重なったとき、ざらつかない）
       gainJitter: 0.06, dupWindowSec: 0.035, dupGainMul: 0.55, noiseCorr: 0.7 },
+    // 低音の譲り合い（2026-12-22。core/audio.js の yieldLow）：低い音が主の SE（data/seTrim.js の SE_LOW）が重なったら、弱いほうの、hz より下を db 下げる（低い音が響いているあいだだけ）。holdSec まで。recover：戻る速さ。distDb：1 マス離れるごとに、弱いとみなす
+    lowYield: { enabled: true, hz: 240, db: -10, holdSec: 0.5, recover: 0.12, distDb: 0.8 },
+    seTrim: true,             // 2026-12-22：効果音の大きさをそろえる（data/seTrim.js）。false で、前の大きさに戻る
     muffleMinHz: 650,         // 両耳をふさがれたときに、周りの音がここまでこもる
     pitchJitter: 0.06,
     allyGain: 0.7,

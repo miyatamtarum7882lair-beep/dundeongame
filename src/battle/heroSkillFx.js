@@ -49,7 +49,7 @@ export const heroSkillFxMethods = {
    * 武器の攻撃が当たった瞬間（combatHero.heroAttack から。2026-12-21）：武器の向きの衝撃・輪・粒。会心は集中線、倒した一撃は大きな輪と星
    *   画面ぜんたいは光らせない・揺らさない（当たった子のまわりだけ）
    */
-  heroHitFx(u, { td, d, crit, kill, splash, weapon, dx, dy }) {
+  heroHitFx(u, { td, d, crit, kill, splash, weapon, dx, dy, w = 1 }) {
     const b = this.body(u);
     const col = { sword: '#ffe9a8', spear: '#bfe8ff', fist: '#ffc48a', bow: '#c8f7a8', staff: '#d9b8ff' }[weapon] ?? '#ffe9a8';
     const k = splash ? 0.6 : 1;
@@ -68,8 +68,8 @@ export const heroSkillFxMethods = {
     if (kill) {
       this.fx({ type: 'ring', delay: td + 0.06, x: b.x, y: b.y - 14, r: 104, color: col, width: 7, alpha: 0.85, life: 0.45 });
       this.fx({ type: 'burst', delay: td + 0.05, x: b.x, y: b.y - 22, shapes: ['star', 'heart', 'dot'], colors: [col, '#ffffff', '#ff9bd0'], count: 20, speed: [110, 300], size: [3, 8], life: 0.7, glow: true });
-      this.emit('se', { id: 'killBlow', tx: u.tx, ty: u.ty, delay: td });
-    } else if (!splash) this.emit('se', { id: 'hitBody', tx: u.tx, ty: u.ty, delay: td, gain: crit ? 1 : 0.8 });
+      this.emit('se', { id: 'killBlow', tx: u.tx, ty: u.ty, delay: td, params: { w } });
+    } else if (!splash) this.emit('se', { id: 'hitBody', tx: u.tx, ty: u.ty, delay: td, gain: crit ? 1 : 0.8, params: { w, weapon } });
   },
 
   /** スキルが子に当たった瞬間（combatSkills.skillHit から） */
