@@ -319,6 +319,7 @@ export const climaxMethods = {
       this.overwriteMark?.();   // 思い出の上書き（2026-12-05。combatTease.js）
     }
     if (name === 'climaxEnd') {
+      this.webFlushAfterClimax?.();   // スキルウェブの知らせ（2026-12-22：絶頂のあいだは、ためておく。combatTree.js）
       this.academyClimaxEnd?.();   // 学園の子：淫紋は流れて消える・南京錠は外れる（2026-12-18。combatAcademy.js）
       this.lewdReleaseEnd?.();   // こっそり出しちゃお：ウェブに点（combatLewdAllyTech.js）
       this.later?.(0.6, () => this.gearClimaxEnd?.());

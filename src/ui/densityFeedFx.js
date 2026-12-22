@@ -5,13 +5,18 @@
 //   一枚絵の絶頂（その子のシーン）：雫は、絵の上のチャームポイントにかかる → 部位が吸いこむ（脈打つ・吸いこむ輪）→
 //           吸いこんだ光が、絵の横に出したその子のウェブへ流れこみ、ノードが満ちていく（その子の力になる）
 //   文字は出さない（絵だけで分かるように）。座標はすべて画面（論理 px）
+//   絶頂のあいだ（2026-12-22）：ぴゅっの拍ごとに、その子のウェブが、本当に進む（ui/webClimax.js）。糸が次のノードへ伸び、届いたら咲いて、名前が出る。窓は、少し大きくなる
 import { drawWeb, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
-import { treeView } from '../battle/skillTree.js';
+import { treeView, webPoints } from '../battle/skillTree.js';
 import { fxImg, drawFxBox } from './fxImages.js';
+import { WebClimaxTrack, drawClimaxThreads, OPEN_SEC, NAME_SEC, WAVE_SEC } from './webClimax.js';
+import { drawWeaveIn, drawWebWave } from './webGrowFx.js';
+import { webLapSize } from './webProgress.js';
 
 const HOLD = 2.4;
 const JET_HEAD = 0.26;   // 噴き上がる筋の先が、ウェブに届くまで（寿命の割合）        // 最後にかかってから、ウェブを出しておく秒
 const FADE = 0.45;
+const BEAT_LAND = 0.26;  // 絶頂の拍：ぴゅっから、ウェブに届くまでの秒
 const FRONT_MAX = 6;     // 満ちていくノードの数（真ん中に近い、まだ開いていないノード）
 
 export class DensityFeedFx {
@@ -25,6 +30,10 @@ export class DensityFeedFx {
     this.sucks = [];      // チャームポイントが吸いこむ輪 { t, life, r0 }
     this.panel = null;    // { sid, view, L, ext, front, fills, glow, left, fade }
     this.charm = null;    // { x, y, r, glow }
+    this.climax = null;   // 絶頂のあいだ（2026-12-22）：{ from: { [子]: 果てる直前の点 }, tracks: Map, beats: [届くまでの拍], n, over }
+    this.climaxSeen = new Set();   // 拍ごとに見せた子（終わったあとの、右上の知らせは、いらない）
+    this.grow = 0;        // 窓の大きさ（0〜1。絶頂のあいだ、少し大きく）
+    this.playSE = () => {};
     this.jets = [];       // 2026-12-17：管の口から真上のウェブへ、まっすぐ噴き上がる筋（素材 squirt_jet の絵）{ x, y0, y1, r, t, life, img, hit }
     this.splashes = [];   // ウェブの真ん中ではじけるしぶき（素材 squirt_splash の絵）{ x, y, r, t, life }
     for (const n of ['squirt_jet_01', 'squirt_jet_04', 'squirt_splash_01', 'squirt_splash_02', 'squirt_splash_03']) fxImg(n);   // 先に読みこんでおく（最初のぴゅっから絵で出す）
@@ -43,6 +52,65 @@ export class DensityFeedFx {
     this.splashes = [];
     this.panel = null;
     this.charm = null;
+    this.climax = null;
+    this.climaxSeen.clear();
+    this.grow = 0;
+  }
+
+  /**
+   * 果てた瞬間（2026-12-22）：その子たちの、果てる直前の点を覚える。ここから、拍ごとに、いまの点まで進めて見せる
+   * @param {{ from: { [sid: string]: { pts: object, complete: boolean } }, sec?: number }} o  sec：絶頂の長さ（拍の数の目安。1 秒に 0.8 回ほど）
+   */
+  beginClimax({ from, sec = 11 }) {
+    this.climax = { from, tracks: new Map(), beats: [], n: Math.max(4, Math.min(12, Math.round(sec * 0.8))), over: false };
+    this.climaxSeen.clear();
+    if (this.panel) this.attachTrack(this.panel);
+  }
+
+  /** 絶頂が終わった（毎コマ呼んでよい）：残りを見せきる */
+  endClimax() {
+    const C = this.climax;
+    if (!C || C.over) return;
+    C.over = true;
+    C.beats = [];
+    for (const t of C.tracks.values()) t.finish();
+    if (this.panel) this.panel.left = Math.max(this.panel.left, HOLD);
+  }
+
+  /** この子のウェブの進みは、拍ごとに見せた（か、見せている）。1 回だけ true（右上の知らせを、出さない） */
+  takeClimaxSeen(sid) {
+    return this.climaxSeen.delete(sid);
+  }
+
+  /** その窓を、拍ごとに進む形にする */
+  attachTrack(P) {
+    const C = this.climax;
+    const from = C?.from?.[P.sid];
+    if (!from) return;
+    let t = C.tracks.get(P.sid);
+    if (!t) {
+      t = new WebClimaxTrack({ sid: P.sid, from: P.at ?? from, getP: this.getP, B: this.getB(), beats: C.n });   // 窓が前から出ていれば、その見えている形から
+      if (C.over) t.finish();
+      C.tracks.set(P.sid, t);
+      this.climaxSeen.add(P.sid);
+    }
+    P.track = t;
+    this.syncTrack(P);
+    this.pulses = [];
+  }
+
+  /** 窓の中身を、いま見せている点のウェブに */
+  syncTrack(P) {
+    P.view = P.track.view;
+    P.color = P.view?.lapColor ?? P.color;
+    P.front = P.track.next.filter((f) => f.from);
+    P.fills = new Map(P.track.next.map((f) => [f.id, f.v]));
+  }
+
+  /** 窓の真ん中と半径（絶頂のあいだは、少し大きく。下のふちは動かさない） */
+  panelBox(at) {
+    const k = 0.22 * this.grow;
+    return { x: at.x, y: at.y - at.r * k, r: at.r * (1 + k) };
   }
 
   /**
@@ -67,11 +135,11 @@ export class DensityFeedFx {
 
   /** その子のウェブが進んだ：描き直す（光・出ぐあいは、そのまま） */
   refresh(sid) {
-    if (!this.panel || this.panel.sid !== sid) return;
+    if (!this.panel || this.panel.sid !== sid || this.panel.track) return;   // 絶頂のあいだは、拍が進める
     const old = this.panel;
     const P = this.panelFor(sid, true);
     if (!P) return;
-    Object.assign(P, { glow: old.glow, left: old.left, fade: old.fade });
+    Object.assign(P, { glow: old.glow, left: old.left, fade: old.fade, zoom: old.zoom });
     this.panel = P;
     this.pulses = [];
   }
@@ -85,6 +153,7 @@ export class DensityFeedFx {
     if (!view) return null;
     const L = layoutFor(sid);
     if (!L?.nodes?.length) return null;
+    const at = webPoints(this.getP(), sid);   // この窓に見えている点 { pts, complete }
     const got = (id) => id === 'c' || Boolean(webNodeInfo(view, id, sid)?.got);
     // 満ちていく先：開いているノードの隣の、まだ開いていないノード（真ん中に近い順）
     const front = [];
@@ -96,7 +165,9 @@ export class DensityFeedFx {
     front.sort((a, b) => a.d - b.d);
     const ext = Math.max(...L.nodes.map((n) => Math.hypot(n.x, n.y) + nodeRadius(n.kind))) + 10;
     const color = view.lapColor ?? '#ff4fa3';
-    return { sid, view, L, ext, color, front: front.slice(0, FRONT_MAX), fills: new Map(), glow: 0, left: HOLD, fade: 0 };
+    const P = { sid, view, at, L, ext, color, front: front.slice(0, FRONT_MAX), fills: new Map(), glow: 0, left: HOLD, fade: 0, zoom: ext };
+    if (this.climax?.from?.[sid]) { P.at = null; this.attachTrack(P); }
+    return P;
   }
 
   /**
@@ -114,15 +185,17 @@ export class DensityFeedFx {
     }
     this.panelAt = panelAt;
     this.charm = charm ? { ...charm, glow: this.charm?.glow ?? 0 } : null;
-    const to = charm ?? panelAt;
+    const to = charm ?? this.panelBox(panelAt);
+    if (panel?.track && !this.climax?.over) this.climax.beats.push({ t: BEAT_LAND, big, sid: panel.sid });   // 絶頂の拍：届いたら、ウェブが進む
     // 2026-12-17：真上のウェブへは、素材の絵の筋で、まっすぐ噴き上げる（雫は、その筋に乗って、まっすぐ上る）
     const straight = !charm && to.y < from.y && Math.abs(to.x - from.x) < to.r * 0.6;
-    const useJet = straight && jet && Boolean(fxImg('squirt_jet_01'));
+    const track = Boolean(panel?.track);   // 絶頂のあいだ：ウェブの進みが見えるように、窓の上には、筋もしぶきも出さない。上るのは、ノードの形の光とハートだけ
+    const useJet = !track && straight && jet && Boolean(fxImg('squirt_jet_01'));
     if (useJet) {
       this.jets.push({ x: from.x, y0: from.y, y1: to.y, r: to.r, t: 0, life: big ? 1.15 : 0.9, img: big ? 4 : 1, hit: false, big });
       if (this.jets.length > 4) this.jets.shift();
     }
-    const n = Math.round((big ? 16 : 7) + 8 * Math.min(1, k));
+    const n = track ? (big ? 9 : 5) : Math.round((big ? 16 : 7) + 8 * Math.min(1, k));
     for (let i = 0; i < n; i++) {
       const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : straight ? 0.22 : 0.5);
       const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : straight ? 0.3 : 0.5);
@@ -132,7 +205,7 @@ export class DensityFeedFx {
       this.drops.push({
         x0: from.x, y0: from.y, x1, y1, cx: mx + (Math.random() - 0.5) * (straight ? 4 : 80), cy: straight ? (from.y + y1) / 2 : Math.min(from.y, y1) - lift,
         t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? 4.2 : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
-        pink: Math.random() < 0.45, heart: Math.random() < 0.12, node: Math.random() < 0.4, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n,
+        pink: Math.random() < 0.45, heart: Math.random() < (track ? 0.3 : 0.12), node: track || Math.random() < 0.4, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n,
         bloom: i === 0 ? bloom : 0   // 抜き取られた勇者のノード：その子のウェブで、ひとつ咲かせる
       });
     }
@@ -160,8 +233,10 @@ export class DensityFeedFx {
     P.glow = 1.4;
     for (const f of P.front) {
       if (n <= 0) break;
-      if ((P.fills.get(f.id) ?? 0) >= 1) continue;
-      P.fills.set(f.id, 1);
+      if (!P.track) {   // 絶頂のあいだは、輪は、本当の進みを見せる（咲くのは、点が届いたとき）
+        if ((P.fills.get(f.id) ?? 0) >= 1) continue;
+        P.fills.set(f.id, 1);
+      }
       P.pop = { id: f.id, t: 0 };
       this.pulses.push({ from: f.from, to: f.id, t: 0, life: 0.5, k: 1 });
       n -= 1;
@@ -211,12 +286,12 @@ export class DensityFeedFx {
       p.t += dt;
       if (p.t >= p.life && !p.done && P) {
         p.done = true;
-        const v = Math.min(1, (P.fills.get(p.to) ?? 0) + 0.12 + p.k * 1.2);
-        P.fills.set(p.to, v);
+        if (!P.track) P.fills.set(p.to, Math.min(1, (P.fills.get(p.to) ?? 0) + 0.12 + p.k * 1.2));
         P.pop = { id: p.to, t: 0 };
       }
     }
     this.pulses = this.pulses.filter((p) => !p.done);
+    this.updateClimax(dt);
     if (this.charm) {
       this.charm.glow = Math.max(0, this.charm.glow - dt * 1.2);
       if (!this.drops.length && !this.beams.length && this.charm.glow <= 0 && !this.sucks.length) this.charm = null;
@@ -224,10 +299,48 @@ export class DensityFeedFx {
     if (P) {
       P.glow = Math.max(0, P.glow - dt * 1.5);
       if (P.pop) P.pop.t += dt;
-      const live = this.drops.length || this.beams.length || this.pulses.length || this.jets.length;
+      const live = this.drops.length || this.beams.length || this.pulses.length || this.jets.length || P.track;
       if (!live) P.left -= dt;
       P.fade = P.left > 0 ? Math.min(1, P.fade + dt * 4) : Math.max(0, P.fade - dt / FADE);
       if (P.left <= 0 && P.fade <= 0) { this.panel = null; this.pulses = []; }
+    }
+  }
+
+  /** 絶頂の拍（2026-12-22）：届いた拍で、その子のウェブを進める。開いたら、音が一段ずつ上がる */
+  updateClimax(dt) {
+    const C = this.climax;
+    const on = Boolean(this.panel?.track);
+    this.grow += ((on ? 1 : 0) - this.grow) * (1 - Math.exp(-6 * dt));
+    if (this.grow < 0.002) this.grow = 0;
+    if (this.panel) {   // 進んでいる所に寄る・終わったら、全体に戻る
+      const P = this.panel;
+      const want = P.track ? Math.min(P.ext, Math.max(P.ext * 0.34, P.track.extent())) : P.ext;
+      P.zoom = Math.abs(want - P.zoom) < 0.5 ? want : P.zoom + (want - P.zoom) * (1 - Math.exp(-3.5 * dt));
+    }
+    if (!C) return;
+    for (const b of C.beats) {
+      b.t -= dt;
+      if (b.t > 0) continue;
+      const t = C.tracks.get(b.sid);
+      if (t?.beat(b.big) && this.panel?.track === t) this.panel.glow = Math.min(1.4, this.panel.glow + 0.6);
+    }
+    C.beats = C.beats.filter((b) => b.t > 0);
+    for (const t of C.tracks.values()) {
+      const shown = this.panel?.track === t;
+      const wave = t.waveT;
+      const fresh = t.update(dt);
+      if (!shown) continue;
+      if (fresh.length || t.settled() === false) this.syncTrack(this.panel);
+      if (fresh.length) {
+        this.panel.pop = { id: fresh[0].id, t: 0 };
+        this.playSE('enemyWebStep', { params: { step: Math.min(t.count, 10) }, gain: 0.85 });
+      }
+      if (wave < 0 && t.waveT >= 0) { this.syncTrack(this.panel); if (t.count) this.playSE('enemyWebBloom', { gain: 0.8 }); }   // 出しきった
+    }
+    if (C.over && [...C.tracks.values()].every((t) => t.done())) {   // 見せ終わった：ふつうの窓に戻す
+      this.climax = null;
+      const P = this.panel;
+      if (P?.track) { P.track = null; this.refresh(P.sid); }
     }
   }
 
@@ -235,11 +348,11 @@ export class DensityFeedFx {
     if (!this.busy() && !this.charm) return;
     g.save();
     if (this.charm) this.drawCharm(g, this.charm);
-    if (this.panel && this.panelAt) this.drawPanel(g, this.panel, this.panelAt);
+    if (this.panel && this.panelAt) this.drawPanel(g, this.panel, this.panelBox(this.panelAt));
     // チャームポイント → ウェブへ流れる光（吸いこんだ力）
     if (this.charm && this.panel && this.panelAt) {
       const a = this.charm;
-      const b = this.panelAt;
+      const b = this.panelBox(this.panelAt);
       g.globalCompositeOperation = 'lighter';
       for (const m of this.beams) {
         if (m.t < 0) continue;
@@ -362,7 +475,7 @@ export class DensityFeedFx {
     const A = P.fade;
     if (A <= 0) return;
     const R = at.r;
-    const sc = (R * 0.92) / P.ext;
+    const sc = (R * 0.92) / P.zoom;   // zoom：映す広さ（ふつうは全体。絶頂のあいだは、進んでいる所に寄る）
     g.save();
     g.globalAlpha = A;
     g.fillStyle = 'rgba(18,10,24,0.82)';
@@ -393,6 +506,7 @@ export class DensityFeedFx {
       g.fill();
       g.globalCompositeOperation = 'source-over';
     }
+    if (P.track) { g.globalAlpha = A; drawClimaxThreads(g, P.track, cam, P.color, P.track.age); }   // 絶頂の拍ごとに、次のノードへ伸びていく糸
     // 糸を走る光
     g.globalCompositeOperation = 'lighter';
     for (const p of this.pulses) {
@@ -435,13 +549,19 @@ export class DensityFeedFx {
         g.fill();
       }
     }
+    if (P.track) {   // 開いたノードが咲く・出しきったら、中央から輪
+      g.globalAlpha = A;
+      for (const o of P.track.opened) if (o.t >= 0 && o.t < OPEN_SEC) drawWeaveIn(g, { seed: P.sid, id: o.id, from: null, cam, k: o.t, color: P.color });
+      if (P.track.waveT >= 0 && P.track.count) drawWebWave(g, { x: at.x, y: at.y, R, k: P.track.waveT / WAVE_SEC, color: P.color, time: P.track.age });
+    }
     g.restore();
+    if (P.track) this.drawClimaxRim(g, P, at, A);
     // その子の名前（窓の下のふち）：だれのウェブになっていくのか
     const name = this.names?.[P.sid];
     if (name) {
       g.save();
       g.globalAlpha = A;
-      const text = `${name}のウェブ`;
+      const text = `${name}のウェブ${P.track?.count ? ` +${P.track.count}` : ''}`;
       g.font = `bold ${Math.max(10, Math.round(R * 0.2))}px ${this.font ?? 'sans-serif'}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -458,6 +578,55 @@ export class DensityFeedFx {
       g.fillText(text, at.x, at.y + R + 1);
       g.restore();
     }
+  }
+
+  /** 絶頂のあいだ（2026-12-22）：窓のふちに、いまの周の進み（弧）・右に、開いたノードの名前 */
+  drawClimaxRim(g, P, at, A) {
+    const R = at.r;
+    const size = Math.max(1, webLapSize(P.sid));
+    const n = Math.min(size, [...P.track.got].filter((id) => id !== 'c').length);
+    g.save();
+    g.lineCap = 'round';
+    g.lineWidth = Math.max(3, R * 0.05);
+    const r = R + g.lineWidth * 1.6;
+    const a0 = Math.PI * 0.72;   // 下の名札をさけて、左下から右下まで
+    const span = Math.PI * 1.56;
+    g.globalAlpha = A * 0.5;
+    g.strokeStyle = 'rgba(28, 6, 21, 0.9)';
+    g.beginPath();
+    g.arc(at.x, at.y, r, a0, a0 + span);
+    g.stroke();
+    g.globalAlpha = A;
+    if (n > 0) {
+      g.strokeStyle = P.color;
+      g.beginPath();
+      g.arc(at.x, at.y, r, a0, a0 + span * (n / size));
+      g.stroke();
+      const m = Math.min(n, P.track.count);
+      if (m > 0) {   // この絶頂で進んだ分は、明るく
+        g.strokeStyle = '#ffe4f2';
+        g.beginPath();
+        g.arc(at.x, at.y, r, a0 + span * ((n - m) / size), a0 + span * (n / size));
+        g.stroke();
+      }
+    }
+    const fs = Math.max(13, Math.round(R * 0.19));
+    g.font = `bold ${fs}px ${this.font ?? 'sans-serif'}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 4;
+    const list = P.track.opened.filter((o) => o.t >= 0 && o.name).slice(-3).reverse();
+    list.forEach((o, i) => {
+      g.globalAlpha = A * Math.min(1, o.t / 0.15, (NAME_SEC - o.t) / 0.4);
+      const x = at.x + r + 10 + 8 * (1 - Math.min(1, o.t / 0.2));
+      const y = at.y - R * 0.35 - i * (fs + 6);
+      g.strokeStyle = 'rgba(30, 0, 18, 0.92)';
+      g.strokeText(`♡ ${o.name}`, x, y);
+      g.fillStyle = '#ffd6ec';
+      g.fillText(`♡ ${o.name}`, x, y);
+    });
+    g.restore();
   }
 }
 

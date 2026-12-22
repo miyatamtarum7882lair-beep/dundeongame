@@ -48,6 +48,12 @@ export function treeState(p, speciesId) {
   return st;
 }
 
+/** その子の、いまの点の写し { pts, complete }（2026-12-22：絶頂の拍ごとに進めて見せる。ui/webClimax.js） */
+export function webPoints(p, speciesId) {
+  const st = p?.skillTrees?.[speciesId];
+  return { pts: Object.fromEntries(BRANCH_IDS.map((b) => [b, Math.max(0, Number(st?.pts?.[b]) || 0)])), complete: Boolean(st?.complete) };
+}
+
 /** 点の累計 → 段（0〜5）。next：次の段までの累計点（5 段なら null） */
 export function stageOfPoints(pts, B) {
   const need = B.skillTree.stageNeed;

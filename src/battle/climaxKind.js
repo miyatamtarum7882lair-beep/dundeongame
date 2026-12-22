@@ -5,7 +5,7 @@
 //   種類の名前・台詞は data/climaxKinds.js、数値は balance.js の climaxKinds・deepClimax
 import { CLIMAX_KINDS, DEEP_CLIMAX, CLIMAX_SUB_ORDER, climaxLabel } from '../data/climaxKinds.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
-import { climaxPoints, treeDefOf, treeMul } from './skillTree.js';
+import { climaxPoints, treeDefOf, treeMul, webPoints } from './skillTree.js';
 import { pick } from '../core/util.js';
 
 export const climaxKindMethods = {
@@ -124,6 +124,8 @@ export const climaxKindMethods = {
     this.showClimaxKind(ck, units);
     // スキルツリー：絶頂させた子（同じ子が二人いても、その子の木に 1 回）
     const seen = new Set();
+    // 2026-12-22：絶頂の拍ごとに、ウェブが進んで見えるように、入る前の点を渡しておく（ui/webClimax.js）。回想・模擬戦では育たないので、渡さない
+    if (!this.save.sandboxBackup && !this.exp?.arena) this.emit('climaxWebFrom', { sec: this.climax?.duration, from: Object.fromEntries(units.map((u) => [u.speciesId, webPoints(this.p, u.speciesId)])) });
     for (const u of units) {
       if (seen.has(u.speciesId)) continue;
       seen.add(u.speciesId);

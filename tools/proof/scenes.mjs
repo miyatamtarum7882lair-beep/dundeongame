@@ -157,6 +157,46 @@ export const SCENES = [
       }
     }
   },
+  {
+    id: 'webbeat', title: '絶頂の拍ごとに、その子のスキルウェブが進む（2026-12-22）', stage: 'dungeon', clip: { x: 60, y: 200, width: 620, height: 330 }, scale: 1,
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, BIG]], { freeze: false })}`);
+      await p.run(`${p.G} c.addDensity?.(600);
+        const e = ex.units.find((u) => u.kind === 'enemy');
+        (g.save.persistent.skillTrees ??= {})[e.speciesId] = { pts: { charm: 12, cruel: 12, tease: 12 }, complete: false };
+        window.__web = 0; const t = g.densityFeed; const o = t.launch.bind(t); t.launch = (...a) => { window.__web += 1; return o(...a); };
+        c.startBound(e, 'kissHug', true, { answer: 'resist', drainMul: 1 });
+        return Boolean(c.bound);`);
+      let on = false;
+      for (let i = 0; i < 120 && !on; i++) {
+        await p.run(`${p.G} if (!c.climax.isClimax()) c.hs.mp = 0; return 1;`);
+        await p.step(0.25);
+        on = await p.run(`${p.G} return c.climax.isClimax();`);
+      }
+      if (!on) { p.problems.push({ kind: '場面', text: 'webbeat：絶頂に入らなかった' }); return; }
+      await p.step(2.4);
+      await p.shot('00before');
+      let seen = await p.run('return window.__web;');
+      let n = 0;
+      const counts = [];
+      for (let i = 0; i < 20 * 14 && n < 9; i++) {   // 拍ごとに：届いて咲くところ（0.45 秒後）
+        await p.step(0.05);
+        const k = await p.run('return window.__web;');
+        if (k === seen) continue;
+        seen = k;
+        n += 1;
+        await p.step(0.45);
+        await p.shot(`beat${n}`);
+        counts.push(await p.run(`${p.G} return g.densityFeed.panel?.track?.count ?? 0;`));
+      }
+      for (let i = 0; i < 40 && on; i++) { await p.step(0.2); on = await p.run(`${p.G} return c.climax.isClimax();`); }
+      await p.step(0.5);
+      await p.shot('90end');
+      if (!(counts.at(-1) > counts[0])) p.problems.push({ kind: '場面', text: `webbeat：拍ごとに進まなかった（${counts.join('・')}）` });
+      await p.step(2.5);
+      await p.shot('91after');
+    }
+  },
   // ---- 2026-12-22：札を出して、0.6 秒後にシーン（4 か所） ----
   {
     id: 'sleeve', title: 'スライムの筒だけで果てる（札 → 0.6 秒でシーン）', stage: 'dungeon',

@@ -854,6 +854,8 @@ let gaugeMouth = null;     // 管の口（画面の座標。毎フレーム、�
 let hudClusterRight = 0;  // 左下の、レベル・濃さ・ウェブの右はし（画面の座標。ログはこの右から）
 let feedPanelAt = null;    // ぴゅっぴゅの行き先の、相手のウェブを出す所（勇者のウェブの右。2026-12-15）
 let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使われた瞬間の、正面 → 後ろ → 横・シーンの主役）
+densityFeed.playSE = (id, o) => audio.playSE(id, o);
+combat.on('climaxWebFrom', (o) => densityFeed.beginClimax(o));   // 絶頂の拍ごとに、その子のウェブが進む（2026-12-22。ui/webClimax.js）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
 let spurtSid = null;       // ノードを抜き取った子（そのぴゅっは、この子のウェブへ。2026-12-15）
 let spurtBloom = 0;        // そのぴゅっで、その子のウェブに咲かせるノードの数
@@ -1073,6 +1075,7 @@ combat.on('webProgress', (info) => {
     merge: (mini) => { mini.merge({ after: info.after, rank: info.rank }); return true; }
   };
   densityFeed.refresh(info.speciesId);   // 管の上のその子のウェブも、描き直す（2026-12-15）
+  if (densityFeed.takeClimaxSeen(info.speciesId)) return;   // 絶頂の拍ごとに、管の上で見せた子（2026-12-22）
   if (binder && boundCharm.addWebShow(binder, make)) return;
   webToast.push(info);
 });
@@ -3095,6 +3098,7 @@ function render() {
   { const gv = (vol - 1) / 9; feedPanelAt = { ...toScr(TX, gaugeY - 96 - 30 * gv), r: 56 * hudK }; }   // 相手のウェブ：管の真上（ぴゅっぴゅの行き先。2026-12-17：管が大きくなっても、横へずらさない。まっすぐ噴き上げる）
   hudClusterRight = toScr(Math.max(WX + WEB_R, webAt.x + webR) + 4, 0).x;   // ログは、この右から（2026-12-15）
   { const h = feedHost(); densityFeed.setHost(h?.speciesId ?? null, feedPanelAt, h?.name ?? null); }
+  if (!combat.climax.isClimax()) densityFeed.endClimax();
   densityFeed.update(clock.realDtSec);
   // 2026-12-15：勇者のスキルウェブを、レベルの宝石の右に。ウェブから濃さの管へ、管がのびる（ui/heroWebHud.js）
   const webOn = !titleActive;

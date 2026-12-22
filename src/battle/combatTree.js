@@ -105,12 +105,22 @@ export const treeMethods = {
   queueWebEvents(events, unit = null, wait = 1.6) {
     if (!events?.length) return;
     (this.webQueue ??= []).push(...events.map((ev) => ({ ev, unit: unit && unit.speciesId === ev.speciesId ? unit : null })));   // 伝わった先の子の知らせを、ほかの子の上に出さない
-    if (this.webFlushSet) return;
+    if (this.webFlushSet && !(this.webFlushHeld && !this.climax?.isClimax?.())) return;   // 絶頂が、途中で打ち切られたとき：ためたままにしない
+    this.webFlushHeld = false;
     this.webFlushSet = true;
     this.later(wait, () => this.flushWebQueue());
   },
 
+  /** 絶頂が終わった：ためておいた知らせを出す（2026-12-22） */
+  webFlushAfterClimax() {
+    if (!this.webFlushHeld) return;
+    this.webFlushHeld = false;
+    this.later(0.7, () => this.flushWebQueue());
+  },
+
   flushWebQueue() {
+    // 2026-12-22：絶頂のあいだは、拍ごとに、管の上のウェブが進んで見える（ui/webClimax.js）。「ウェブ +N」や中央の大きな演出は、果て終わってから
+    if (this.climax?.isClimax?.()) { this.webFlushHeld = true; return; }
     const q = this.webQueue ?? [];
     this.webQueue = [];
     this.webFlushSet = false;
