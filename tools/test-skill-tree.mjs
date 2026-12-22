@@ -92,7 +92,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
   assert.equal(make({ solo: { kind: 'burst' } }).classifyClimax().kind, 'burst');
   assert.equal(make({ bound: bind(1, { answer: 'accept' }) }).classifyClimax().kind, 'selfAccept', '誘惑を受け入れて捕まった');
   assert.equal(make({ bound: bind(1, { giveUp: true }) }).classifyClimax().kind, 'selfAccept', 'あきらめた');
-  assert.equal(make({ bound: bind(1, { condense: B.climaxKinds.edgeBreak.condenseAt }) }).classifyClimax().kind, 'edgeBreak');
+  assert.equal(make({ bound: bind(1, { edgeRounds: B.climaxKinds.edgeBreak.rounds }) }).classifyClimax().kind, 'edgeBreak');
   assert.equal(make({ bound: bind(), declare: 10 }).classifyClimax().kind, 'declared');
   assert.equal(make({ bound: bind(), declare: 5 }).classifyClimax().kind, 'bind', '宣言から時間が経っている');
   assert.equal(make({ bound: bind(), run: { afterglowTurns: 2 } }).classifyClimax().kind, 'afterglow');

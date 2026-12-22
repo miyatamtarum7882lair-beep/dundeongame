@@ -67,7 +67,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
     g.textBaseline = 'middle';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(0,0,0,0.85)';
-    const text = cue ? `せーの♡　凝縮 ×${(1 + edgeGauge.condense).toFixed(1)} を一気に` : `焦らし中♡${edgeGauge.taste ? `（${edgeGauge.taste}）` : ''}　経験値凝縮 ×${(1 + edgeGauge.condense).toFixed(1)}`;
+    const text = cue ? `せーの♡　凝縮 ×${(1 + edgeGauge.condense).toFixed(1)} を一気に` : `焦らし中♡${edgeGauge.round > 1 ? ` ${edgeGauge.round} 回め` : ''}${edgeGauge.taste ? `（${edgeGauge.taste}）` : ''}　経験値凝縮 ×${(1 + edgeGauge.condense).toFixed(1)}`;
     g.strokeText(text, W / 2, y + h / 2 + 1);
     g.fillStyle = '#fff3fa';
     g.fillText(text, W / 2, y + h / 2 + 1);

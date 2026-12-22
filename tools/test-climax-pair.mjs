@@ -40,16 +40,16 @@ const gauge = (t, k) => { t.c.hs.mp = Math.round(t.c.hs.maxMp * k); };
   const of = (o) => { const c = make(o).classifyClimax(); return [c.kind, c.sub]; };
   assert.deepEqual(of({ bound: bind() }), ['bind', null], '拘束だけ');
   assert.deepEqual(of({ bound: bind(1, { answer: 'accept' }) }), ['selfAccept', null], '「拘束で」は、重ねて言わない');
-  assert.deepEqual(of({ bound: bind(3, { answer: 'accept', condense: 1.5 }) }), ['selfAccept', 'crowd'], '寸止めの決壊より、めずらしいほう');
-  assert.deepEqual(of({ bound: bind(1, { answer: 'accept', condense: 1.5 }) }), ['selfAccept', 'edgeBreak']);
-  assert.deepEqual(of({ bound: bind(3, { condense: 1.5 }), run: { afterglowTurns: 2 } }), ['edgeBreak', 'crowd']);
+  assert.deepEqual(of({ bound: bind(3, { answer: 'accept', edgeRounds: 2 }) }), ['selfAccept', 'crowd'], '寸止めの決壊より、めずらしいほう');
+  assert.deepEqual(of({ bound: bind(1, { answer: 'accept', edgeRounds: 2 }) }), ['selfAccept', 'edgeBreak']);
+  assert.deepEqual(of({ bound: bind(3, { edgeRounds: 2 }), run: { afterglowTurns: 2 } }), ['edgeBreak', 'crowd']);
   assert.deepEqual(of({ solo: { kind: 'skill' }, run: { afterglowTurns: 2 } }), ['afterglow', 'skill']);
   assert.deepEqual(of({ solo: { kind: 'skill' } }), ['skill', null]);
   assert.deepEqual(of({ solo: { kind: 'combo' }, run: { afterglowTurns: 2 } }), ['combo', 'afterglow'], '連携は、追い絶頂の下に隠れない');
   assert.deepEqual(of({ solo: { kind: 'ultimate', begged: true } }), ['ultimate', 'selfAccept'], 'おねだりした最上位技');
   assert.deepEqual(of({ solo: { kind: 'gaze', begged: true } }), ['selfAccept', 'gaze']);
   assert.deepEqual(of({ solo: { kind: 'gaze' }, declare: 10 }), ['declared', 'gaze']);
-  assert.deepEqual(of({ bound: bind(3, { answer: 'accept', condense: 1.5 }), run: { climaxShown: { crowd: 1 } } }), ['selfAccept', 'edgeBreak'], 'その冒険で、まだ名乗っていないほう');
+  assert.deepEqual(of({ bound: bind(3, { answer: 'accept', edgeRounds: 2 }), run: { climaxShown: { crowd: 1 } } }), ['selfAccept', 'edgeBreak'], 'その冒険で、まだ名乗っていないほう');
   assert.deepEqual(of({ bound: bind(2, { combo: {} }) }), ['combo', null], '連携拘束のまま果てた');
   assert.equal(climaxLabel('skill'), '技で果てる', 'ひとつなら、今までどおり');
   assert.equal(climaxLabel('afterglow', 'skill'), '追い絶頂・技で');
@@ -250,5 +250,42 @@ for (const [k, want] of [[1, 0], [F.at - 0.05, 1]]) {
   always(0.99, () => t.c.beg(e, t.c.begOptions(e)[0]));
   assert.ok(t.c.bound.begged);
   assert.ok(t.c.climaxKindMatches().includes('selfAccept'));
+}
+// ---- 寸止めの決壊：果てる寸前で、2 回以上止められてから（人が多いだけでは、ならない） ----
+{
+  const A = B.scent.again;
+  const start = (n, taste) => {
+    const t = setup();
+    const e = put(t, 'kissDevil');
+    t.c.stage.live = () => true;
+    t.c.enterLimit();
+    t.c.startBound(e, 'kissHug', true, { answer: 'resist', drainMul: 1 });
+    for (let i = 1; i < n; i++) t.c.bound.binders.push({ ...t.c.bound.binders[0], unit: put(t, 'kissDevil', 0, i % 2 ? 1 : -1) });
+    t.c.startEdge();
+    t.c.bound.edge.taste = { ...t.c.bound.edge.taste, id: taste };
+    return t;
+  };
+  const p = (n, taste) => {   // もう一度、止められる割合（境目の乱数を、二分で探す）
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; const t = start(n, taste); if (always(m, () => t.c.edgeAgain())) lo = m; else hi = m; }
+    return lo;
+  };
+  assert.ok(Math.abs(p(1, 'rich') - p(4, 'rich')) < 1e-3, '囲む人数には、よらない');
+  assert.ok(p(1, 'rich') > p(1, 'aged') && p(1, 'aged') > p(1, 'sweet') && p(1, 'sweet') > p(1, 'fresh'), '濃いめ好きほど、止める');
+  assert.ok(p(1, 'rich') < 0.5, '止められないことのほうが多い');
+
+  const t = start(4, 'rich');
+  t.c.bound.condense = B.scent.condenseMax;
+  assert.ok(!t.c.climaxKindMatches().includes('edgeBreak'), '4 人に囲まれて、凝縮が上限でも、1 回だけなら、決壊ではない');
+  const ed = t.c.bound.edge;
+  const dur = ed.dur;
+  ed.t = dur;
+  assert.ok(always(0, () => t.c.edgeAgain()), '合図の瞬間に、また止められる');
+  assert.ok(ed.phase === 'edge' && ed.t === 0 && Math.abs(ed.dur - dur * A.secMul) < 1e-9, '2 回めは、短い');
+  assert.ok(t.ev.texts.some((x) => /もう一度、寸止め.*2 回め/.test(x)));
+  assert.ok(t.c.climaxKindMatches().includes('edgeBreak'), '2 回止められてからなら、決壊');
+  assert.ok(always(0, () => t.c.edgeAgain()), '3 回めまでは、ある');
+  assert.ok(Math.abs(ed.dur - dur * A.secMul) < 1e-9, '3 回めは、2 回めと同じ長さ');
+  assert.ok(!always(0, () => t.c.edgeAgain()), `${A.max} 回で、おしまい（いつまでも止められない）`);
 }
 console.log('climax-pair: all ok');

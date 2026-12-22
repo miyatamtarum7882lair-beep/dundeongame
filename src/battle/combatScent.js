@@ -52,6 +52,16 @@ const EDGE_LINES = [
   'もうちょっと我慢して？ そのほうが、濃いのが出るから♡',
   'あと少しだったのにね♡ ……もう一回、ためよっか'
 ];
+// もう一度、寸止め（2026-12-22）：果てると思った瞬間に、また止められる
+const AGAIN_LINES = [
+  'いま、いけるって思ったでしょ？ ……まだ♡',
+  'はい、ストップ♡ ……もう一回、最初から',
+  'あと 1 秒だったのにね♡ ……おあずけ',
+  '止められるの、好きになってきたんじゃない？♡',
+  'こんなに震えて……♡ でも、まだ出しちゃだめ',
+  '果てたくない、って言ってたよね？ ……じゃあ、止めてあげる♡',
+  '残念そうな顔♡ ……負けたいのか、負けたくないのか、どっち？'
+];
 // 焦らし役の交代（連携）
 const HANDOFF_LINES = [
   'つぎ、わたしね♡',
@@ -236,8 +246,8 @@ export const scentMethods = {
         const hb = this.body(this.exp.hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 100, text: `（寸止め……経験値が、濃く……　凝縮 ×${(1 + bound.condense).toFixed(1)}）`, color: '#ffd36b', size: 16, life: 1.3 });
       }
-      this.emit('edgeState', { phase: 'edge', condense: bound.condense, left: Math.max(0, ed.dur - ed.t), taste: ed.taste.label });
-      if (ed.t >= ed.dur) this.edgeCue();
+      this.emit('edgeState', { phase: 'edge', condense: bound.condense, left: Math.max(0, ed.dur - ed.t), taste: ed.taste.label, round: ed.round });
+      if (ed.t >= ed.dur && !this.edgeAgain()) this.edgeCue();
     }
   },
 
@@ -255,7 +265,8 @@ export const scentMethods = {
     const masterLv = Math.max(0, ...bound.binders.map((b) => edgeLevelOf(this.p, b.unit.speciesId)));   // いちばん上手な子が仕切る
     const specialK = Math.max(1, ...bound.binders.map((b) => this.densitySpecialist(b.unit)?.edgeSecMul ?? 1));   // 焦らしの名人がいると、長い
     const skillK = edgeMasteryMul(masterLv, B).sec * (this.floorCfg().edgeSecMul ?? 1) * specialK;   // 寸止めの回廊
-    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv };
+    bound.edge = { phase: 'edge', t: 0, dur: (S.edgeSec + S.edgeSecPerBinder * (n - 1)) * (T.edgeSecMul ?? 1) * skillK * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)), role: 0, roleT: 0, lineT: 0.6, taste, masterLv, round: 1 };
+    bound.edgeRounds = 1;
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 130, text: pick(['絶頂の気配を、感じ取られた……♡', '絶頂の匂いを、嗅ぎつけられた……♡', '果てそうなのが、ぜんぶ伝わってる……♡']), color: '#ff2d86', size: 26, life: 1.8, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.12, mode: 'edge', life: 2.0, inSec: 0.3 });
@@ -275,6 +286,42 @@ export const scentMethods = {
     if (masterLv >= B.edgeMastery.announceFrom) this.emit('log', 'edgeMasterLead', { level: masterLv, title: edgeTitleOf(masterLv, B), mul: skillK.toFixed(2) });
     this.emit('se', { id: 'temptPrelude', gain: 0.8 });
     this.emit('log', 'edgeStart', { names: bound.binders.map((b) => b.unit.name).join('・') });
+  },
+
+  /**
+   * もう一度、寸止め（2026-12-22）：焦らしが終わって、果てると思った瞬間に、また止められる。2 回以上止められてから果てると「寸止めの決壊」（climaxKind.js）
+   *   起きやすさは、焦らしている子の好み・腕前・意地悪に育った子・寸止めの回廊で決まる（囲む人数には、よらない）。数値は balance の scent.again
+   *   @returns {boolean} 止められた（もう 1 回ぶん、焦らしが続く）
+   */
+  edgeAgain() {
+    const bound = this.bound;
+    const ed = bound?.edge;
+    const A = this.B.scent.again;
+    if (!A?.enabled || !ed || ed.phase !== 'edge' || bound.defeatShow || bound.squeeze || (ed.round ?? 1) >= A.max) return false;
+    const base = tasteCfg(this.B, ed.taste).againChance ?? 0;
+    const k = Math.min(A.mulMax, (this.floorCfg().edgeSecMul ?? 1) * this.treeEdgeSecMul(bound.binders.map((b) => b.unit)));
+    const p = Math.min(A.chanceMax, (base * k + Math.min(A.masterMax, A.masterPer * (ed.masterLv ?? 0))) * Math.pow(A.decay, ed.round - 1));
+    if (Math.random() >= p) return false;
+    ed.first ??= ed.dur;
+    ed.dur = ed.first * A.secMul;
+    ed.t = 0;
+    ed.lineT = 1.4;
+    ed.round += 1;
+    bound.edgeRounds = ed.round;
+    const u = bound.binders[ed.role % Math.max(1, bound.binders.length)]?.unit ?? bound.binders[0]?.unit;
+    const th = this.theme(u);
+    const hero = this.exp.hero;
+    const hb = this.body(hero);
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: `もう一度、寸止め……♡（${ed.round} 回め）`, color: '#ffd36b', size: 26, life: 1.9, wobble: 0.07, pace: false });
+    this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.2, mode: 'edge', life: 1.6, inSec: 0.06 });
+    // 出かかったものが、押し戻される：外から主人公へ、輪が縮む
+    this.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['heart', 'heartLine'], colors: ['#ffd36b', th.main, '#ffffff'], count: 20, r0: 130, r1: 14, turns: 0.8, life: 0.8, size: [4, 8] });
+    this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hb.y - 10, r: 70, color: '#ffd36b', width: 5, alpha: 0.85, life: 0.7 });
+    this.emit('boundSkillShow', { unit: u, title: 'まだ、だーめ♡', sub: `果てる寸前で、もう一度止められた（${ed.round} 回め）`, color: th.main, kind: 'edge' });
+    if (u) this.speak(u, pick(AGAIN_LINES));
+    this.emit('se', { id: 'edgeAgain', gain: 0.9 });
+    this.emit('log', 'edgeAgain', { name: u?.name ?? '', n: ed.round });
+    return true;
   },
 
   // 合図：全員そろって、一気に吸う

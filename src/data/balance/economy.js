@@ -202,10 +202,10 @@ export const ECONOMY = {
     // 味の好み（焦らし方と、濃さのおいしさ）
     tastes: {
       // holdUntil：この濃さに届くまでは、MP が少なくても果てさせずに焦らす（holdChance で。0 なら焦らさない）
-      rich: { holdUntil: 160, holdChance: 0.55, edgeSecMul: 1.8, edgeAtAdd: 0.03, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
-      fresh: { holdUntil: 0, holdChance: 0, edgeSecMul: 0.35, edgeAtAdd: -0.04, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
-      aged: { holdUntil: 120, holdChance: 0.5, edgeSecMul: 1.5, edgeAtAdd: 0.02, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
-      sweet: { holdUntil: 90, holdChance: 0.4, edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
+      rich: { againChance: 0.32, holdUntil: 160, holdChance: 0.55, edgeSecMul: 1.8, edgeAtAdd: 0.03, condenseMul: 1.5, edgeMpMul: 1.0, teaseBindMul: 0.4, showOffMul: 1.0, likePer: 0.004 },
+      fresh: { againChance: 0.06, holdUntil: 0, holdChance: 0, edgeSecMul: 0.35, edgeAtAdd: -0.04, condenseMul: 0.6, edgeMpMul: 1.6, teaseBindMul: 3.0, showOffMul: 0.6, lightBonus: 0.4, lightUntil: 60 },
+      aged: { againChance: 0.26, holdUntil: 120, holdChance: 0.5, edgeSecMul: 1.5, edgeAtAdd: 0.02, condenseMul: 1.2, edgeMpMul: 0.5, teaseBindMul: 0.7, showOffMul: 1.0, likePer: 0.002, perBinderMul: 2.0 },
+      sweet: { againChance: 0.2, holdUntil: 90, holdChance: 0.4, edgeSecMul: 1.1, edgeAtAdd: 0, condenseMul: 1.0, edgeMpMul: 1.0, teaseBindMul: 0.8, showOffMul: 1.8, sweetBonus: 0.5, sweetCenter: 100, sweetWidth: 90 }
     }
   },
   scent: {
@@ -237,7 +237,11 @@ export const ECONOMY = {
     condensePerSec: 0.12,   // 凝縮：1秒ごとに、搾り取りで吸われる量 +12%（人数が多いほど速い）
     condensePerBinder: 0.3,
     condenseMax: 1.5,       // 凝縮の上限（×2.5）
-    cueMpMul: 4.0           // 合図のあと、全員そろって吸う MP の倍率（一気に絶頂させる）
+    cueMpMul: 4.0,          // 合図のあと、全員そろって吸う MP の倍率（一気に絶頂させる）
+    // もう一度、寸止め（2026-12-22。combatScent.edgeAgain）：合図の瞬間に、また止められる。max 回めまで。2 回以上で「寸止めの決壊」
+    //   起きやすさ ＝（好みの againChance ×（寸止めの回廊・意地悪に育った子の倍率。mulMax まで）＋ 腕前 Lv × masterPer（masterMax まで））× decay ^（回数 − 1）。chanceMax まで
+    //   secMul：2 回めからの長さ（1 回めの何倍か）
+    again: { enabled: true, max: 3, decay: 0.5, secMul: 0.6, masterPer: 0.004, masterMax: 0.08, mulMax: 1.6, chanceMax: 0.5 }
   },
   // 絶頂の搾り取り（combatSqueeze.js）。MP が尽きると、拘束している子たちが感じ取って吸うのを止め、
   // ためのあと全員が技を繰り出す。最初の一撃で絶頂し、絶頂の間も技を重ねてくる
@@ -501,7 +505,7 @@ export const ECONOMY = {
     gaze:       { drainMul: 1.0, points: { charm: 2 } },                     // 見とれ
     burst:      { drainMul: 1.0, points: { tease: 2 } },                     // 暴発
     declared:   { drainMul: 1.2, points: { tease: 2 }, withinTurns: 1 },     // 宣言どおり（宣言が決まってから withinTurns ターン以内）
-    edgeBreak:  { drainMul: 1.4, points: { tease: 3 }, condenseAt: 1.2 },    // 寸止めの決壊（焦らしの凝縮がこれ以上。上限は scent.condenseMax）
+    edgeBreak:  { drainMul: 1.4, points: { tease: 3 }, rounds: 2 },          // 寸止めの決壊（果てる寸前で、これだけの回数、止められてから。2026-12-22：前は凝縮 1.2 以上で、囲む人数が多いと、ほとんどこれになった）
     showTouch:  { drainMul: 1.2, points: { charm: 2 }, withinTurns: 3 },     // 見せつけに触れて（触れてから withinTurns ターン以内）
     selfAccept: { drainMul: 1.6, points: { charm: 3 } },                     // 自分から（誘惑を受け入れて捕まった・あきらめた）
     crowd:      { drainMul: 1.3, points: { charm: 1, cruel: 2 }, binders: 3 }, // 何人かに同時に（binders 人以上に拘束されて）

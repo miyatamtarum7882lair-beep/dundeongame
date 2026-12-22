@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { safeRoomFloor, SAFE_SIZE } from '../src/dungeon/safeRoom.js';
-import { TILE } from '../src/dungeon/generate.js';
+import { safeRoomFloor, SAFE_SIZE, placeSafeRoom, movableFor } from '../src/dungeon/safeRoom.js';
+import { TILE, DECO } from '../src/dungeon/generate.js';
 
 assert.equal(SAFE_SIZE, 5);
 assert.ok(safeRoomFloor(3, B) && safeRoomFloor(6, B) && safeRoomFloor(9, B));
@@ -57,6 +57,24 @@ for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel']) {
   }
 }
 assert.ok(seen >= 8, `部屋のある階を確かめた（${seen}）`);
+
+// ---- カジノの館：テーブルの列で、開けた 5×5 が無くても、テーブルを片づけて作る（2026-12-22） ----
+{
+  const w = 30;
+  const h = 20;
+  const gen = { w, h, tiles: new Array(w * h).fill(TILE.WALL), deco: new Array(w * h).fill(0), rooms: [], start: { x: 3, y: 10 }, stairs: { x: 27, y: 10 } };
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const table = y % 4 === 0 && x > 3 && x < w - 4;
+    gen.tiles[y * w + x] = table ? TILE.WALL : TILE.FLOOR;
+    if (table) gen.deco[y * w + x] = DECO.CTABLE;
+  }
+  // 両はしの通路も、5 マスより狭い。岩は 2 マスぶんしか無いので、掘れない
+  assert.equal(placeSafeRoom(structuredClone(gen), Math.random, null), null, '片づけなければ、置けない');
+  const r = placeSafeRoom(gen, Math.random, movableFor('casino'));
+  assert.ok(r?.tidied, 'テーブルを片づけて作った');
+  for (let y = r.y; y < r.y + 5; y++) for (let x = r.x; x < r.x + 5; x++) assert.equal(gen.tiles[y * w + x], TILE.FLOOR, '中は、ぜんぶ床');
+  assert.equal(movableFor('plaza'), null, 'ほかの街区では、置き物をどけない');
+}
 
 // ---- 結界・回復・薬 ----
 {

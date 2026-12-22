@@ -6,11 +6,19 @@
 //   ・まん中に、レベルもどし薬（この冒険で吸われたレベルを、ぜんぶ戻す。部屋ごとに 1 本）
 //   場所：開けた 5×5 の床があればそこ。無ければ、床のとなりの岩を掘って作る。数値は balance.safeRoom（仮）
 //   どちらも無いとき（2026-12-19。サキュバス学園の教室棟：机が 1 つおきに並び、掘れる岩も無い）：机などの、どけられる置き物を片づけて作る
-import { TILE } from './generate.js';
+//     繁華街のカジノの館も（2026-12-22）：テーブルの列のあいだが 3〜4 マスで、並び方によっては開けた 5×5 が無く、100 回に 1 回ほど、部屋が無かった
+import { TILE, DECO } from './generate.js';
 import { chebyshev } from './gridMath.js';
 import { ACADEMY_TERRAINS, academyMovable } from './academyTerrains.js';
 
 export const SAFE_SIZE = 5;
+
+/** 開けた床も、掘れる岩も無いときに、片づけてよい置き物（地形ごと。無ければ null） */
+export function movableFor(terrain) {
+  if (ACADEMY_TERRAINS.has(terrain)) return academyMovable();   // 学園：机・寝台など
+  if (terrain === 'casino') return new Set([DECO.CTABLE]);      // カジノの館：テーブル
+  return null;
+}
 
 /** この階に、セーフティルームがあるか */
 export function safeRoomFloor(floor, B, { arena = false, boss = false } = {}) {
@@ -124,7 +132,7 @@ export const safeRoomMethods = {
   setupSafeRoom(gen, floor, { arena = false } = {}) {
     this.safeRoom = null;
     if (!safeRoomFloor(floor, this.B, { arena, boss: Boolean(gen.boss) })) return null;
-    const r = placeSafeRoom(gen, Math.random, ACADEMY_TERRAINS.has(gen.terrain) ? academyMovable() : null);   // 学園：机を片づけて作ることがある
+    const r = placeSafeRoom(gen, Math.random, movableFor(gen.terrain));   // 学園の机・カジノのテーブルは、片づけて作ることがある
     if (!r) return null;
     r.cx = r.x + Math.floor(r.w / 2);
     r.cy = r.y + Math.floor(r.h / 2);

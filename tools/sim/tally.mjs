@@ -47,7 +47,7 @@ export function createTally({ exp, combat, stat, story = false }) {
     const units = combat.climaxBinders?.() ?? [];
     const row = {
       kind, sub, deep, begged: Boolean(combat.solo?.begged || combat.bound?.begged), all: combat._climaxMatches ?? [kind], attr: (combat.bound ? units[0]?.attr : combat.solo?.attr) ?? units[0]?.attr ?? null, way: combat.solo ? (scene.name || combat.solo.kind) : combat.bound ? label(combat.bound.binders?.[0]?.skillId, units[0]?.unit) : null, by: units[0]?.unit?.speciesId ?? null, name: units[0]?.unit?.name ?? null, n: units.length,
-      scene: combat.bound ? 'bind' : combat.solo ? 'solo' : 'other', density: Math.round(combat.expDensity()), condense: Number((combat.bound?.condense ?? 0).toFixed(2)), floor: stat.floor,
+      scene: combat.bound ? 'bind' : combat.solo ? 'solo' : 'other', density: Math.round(combat.expDensity()), condense: Number((combat.bound?.condense ?? 0).toFixed(2)), rounds: combat.bound?.edgeRounds ?? 0, binders: combat.bound?.binders?.length ?? 0, floor: stat.floor,
       led: open.filter((o) => YES.has(o.answer)).map((o) => o.kind)
     };
     stat.climaxList.push(row);

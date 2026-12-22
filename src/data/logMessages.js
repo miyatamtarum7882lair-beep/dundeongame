@@ -315,6 +315,10 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '絶頂が近いのを感じ取られた……{names}が、経験値を凝縮させるために焦らしてくる'
   },
+  edgeAgain: {
+    mark: '♥', color: 'pink', importance: 'major', se: null,
+    text: '果てる寸前で、もう一度止められた（{n} 回め）……{name}は、まだ許してくれない'
+  },
   edgeCue: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '「せーの♡」……凝縮した経験値（×{condense}）を、みんなでそろって吸いにくる'

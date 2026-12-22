@@ -41,7 +41,7 @@ export const climaxKindMethods = {
     add('allyHand', this.lewdReleasing && !bound && !this.solo);   // エロ味方の「こっそり出しちゃお」
     add('selfAccept', bound && (bound.answer === 'accept' || bound.giveUp));
     add('counted', !burst && this.countedBy());
-    add('edgeBreak', bound && (bound.condense ?? 0) >= K.edgeBreak.condenseAt);
+    add('edgeBreak', bound && (bound.edgeRounds ?? 0) >= K.edgeBreak.rounds);
     add('declared', this.lastDeclareFire != null && turn - this.lastDeclareFire <= K.declared.withinTurns);
     add('trapped', !burst && run.trapCaught && turn - run.trapCaught.turn <= K.trapped.withinTurns);
     const tag = burst ? null : this.girlTagKind();   // ステージ 2 の子の果て方（撃ち抜かれて・返されて・追いつめられて・分身に）

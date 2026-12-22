@@ -305,7 +305,9 @@ export const EXPLORE = {
     //   街区だけのしくみは持たない。地図の作り（dungeon/eastTerrains.js）と見た目（ui/east3d.js）で個性を出す
     //   作りは繁華街と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
     east: {
-      enemyLevelAdd: 22,
+      // 2026-12-22：本編より易しかったので（断る人で、クリア 5 割）、はじめから出そろう人数を増やして、援軍を早く。HP とレベルは、少しだけ（docs/proof.md の測った結果）
+      enemyLevelAdd: 25,          // 前は 22
+      floorWaves: { minStart: 5, every: 10 },   // 前は、はじめに 3 人・33 ターンごと（balance.floorWaves）
       spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
       dungeon: {
         layout: 'district',
@@ -313,11 +315,12 @@ export const EXPLORE = {
         height: 42,
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
+        hpMul: 1.1,
         fovRadius: 8,
         roomLit: true,
-        enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
+        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.25 },   // 前は 6〜8（床が狭い区画では、少し減る）
         packSize: { min: 2, max: 3 },
-        reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
+        reinforce: { everyTurns: 23, maxEnemies: 13, minPathDist: 9 },   // 前は 27 ターンごと・12 人まで
         aggroRange: 12
       },
       randomTerrains: true,   // 札を出さず、くじで。同じ街区は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）
@@ -360,7 +363,9 @@ export const EXPLORE = {
     //   区画だけのしくみは持たない。地図の作り（dungeon/academyTerrains.js）と見た目（ui/academy3d.js）で個性を出す
     //   作りは繁華街・東洋の町と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
     academy: {
-      enemyLevelAdd: 26,
+      // 2026-12-22：本編より易しかったので（断る人で、クリア 4 割）、はじめから出そろう人数を増やして、援軍を早く。HP とレベルは、少しだけ（docs/proof.md の測った結果）
+      enemyLevelAdd: 29,          // 前は 26
+      floorWaves: { minStart: 5, every: 10 },   // 前は、はじめに 3 人・33 ターンごと（balance.floorWaves）
       spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
       dungeon: {
         layout: 'district',
@@ -368,11 +373,12 @@ export const EXPLORE = {
         height: 42,
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
+        hpMul: 1.1,
         fovRadius: 8,
         roomLit: true,
-        enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
+        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.25 },   // 前は 6〜8（床が狭い区画では、少し減る）
         packSize: { min: 2, max: 3 },
-        reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
+        reinforce: { everyTurns: 23, maxEnemies: 13, minPathDist: 9 },   // 前は 27 ターンごと・12 人まで
         aggroRange: 12
       },
       randomTerrains: true,   // 札を出さず、くじで。同じ区画は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）

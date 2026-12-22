@@ -603,6 +603,14 @@ export const ENEMY_SYNTH = {
     heartbeat(rig, { gain: 0.6 });
     chime(rig, { f: 1245, start: 0.06, dur: 0.5, gain: 0.05, bright: 1.2 });
   },
+  // もう一度、寸止め（2026-12-22）：のぼりつめていく音が、頂上の手前で、ぷつっと切れる。間をおいて、どくん。意地悪な鈴
+  edgeAgain(rig) {
+    noise(rig, { filter: 'bandpass', f0: 400, f1: 2600, q: 5, dur: 0.34, gain: 0.22, attack: 0.26 });
+    tone(rig, { type: 'triangle', f0: 330, f1: 880, dur: 0.34, gain: 0.1, attack: 0.24 });
+    tone(rig, { type: 'sine', f0: 880, f1: 196, start: 0.35, dur: 0.16, gain: 0.12, attack: 0.003 });
+    heartbeat(rig, { start: 0.62, gain: 0.6 });
+    [1175, 988].forEach((f, i) => chime(rig, { f, start: 0.7 + i * 0.13, dur: 0.7, gain: 0.055, bright: 1.1 }));
+  },
   // 宣言どおり：吸い上げのうねりが一気に上がって、鐘が降る
   sigDeclareFire(rig) {
     noise(rig, { filter: 'bandpass', f0: 200, f1: 2400, q: 3, dur: 0.9, gain: 0.3, attack: 0.25 });

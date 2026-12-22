@@ -112,7 +112,7 @@ export const limitMethods = {
     hs.mp = hs.maxMp;   // 我慢のゲージが、絶頂ゲージになる（満タンから）
     this.shotHeat = 0;   // 2026-12-14：遠距離攻撃の当たりすぎの熱も、0 から（combatShots.shotHeatAdd）
     // 拘束されたまま限界に入った（2026-12-02）：焦らしは、ここから先の「絶頂の直前」にやり直す（前の焦らしが残っていると、最後に焦らされなかった）
-    if (this.bound && !this.bound.giveUp) { this.bound.edge = null; this.bound.edged = false; }
+    if (this.bound && !this.bound.giveUp) { this.bound.edge = null; this.bound.edged = false; this.bound.edgeRounds = 0; }
     const hero = this.exp?.hero;
     if (hero) {
       const hb = this.body(hero);

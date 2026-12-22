@@ -8,7 +8,7 @@
 const ring = (cells, { freeze = true, species = 'fallenSister' } = {}) => `
   const h = ex.hero; const sp = ${JSON.stringify(species)};   // 階の顔ぶれに左右されないよう、相手は決めておく
   ex.units = ex.units.filter((u) => u.kind === 'hero');
-  ${freeze ? 'ex.enemiesAct = (a, done) => done();' : ''}
+  ${freeze ? 'ex.enemiesAct = (a, done) => done?.();' : ''}
   for (const [dx, dy, hp] of ${JSON.stringify(cells)}) { const e = ex.spawnEnemy(sp, h.tx + dx, h.ty + dy, 1); e.dormant = ${freeze}; e.noticed = true; if (hp) { e.hp = hp; e.maxHp = Math.max(hp, e.maxHp); } }
   return sp;`;
 const BIG = 1e9;
@@ -223,6 +223,27 @@ export const SCENES = [
       await p.run(`${p.G} const [a, b] = ex.units.filter((u) => u.kind === 'enemy'); a.intent = { kind: 'combo', partnerId: b.id, mark: null, comboName: c.comboOf(a, b).def.name, unique: true }; c.markIntentEdge?.(a); return Boolean(a.intent.finish);`);
       await p.step(0.3);
       await p.shot('3intent', { clip: WIDE, scale: 0.8 });
+    }
+  },
+  {
+    id: 'again', title: 'もう一度、寸止め（2 回め）→ 決壊（〈寸止めの決壊〉。2026-12-22）', stage: 'dungeon',
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, BIG]], { species: 'plumpGal' })}`);
+      // くじは、1 回だけ、かならず当てる
+      await p.run(`${p.G} const e = ex.units.find((u) => u.kind === 'enemy'); e.dormant = false;
+        const o = c.edgeAgain.bind(c); let used = false; window.__mark = null;
+        c.edgeAgain = () => { if (used) return false; used = true; const r = Math.random; Math.random = () => 0; try { const ok = o(); if (ok) window.__mark = window.__vt.now; return ok; } finally { Math.random = r; } };
+        c.enterLimit(); c.startBound(e, 'plumpHold', true, { answer: 'resist', drainMul: 1 }); return Boolean(c.bound);`);
+      await p.step(2.5);
+      await p.run(`${p.G} c.hs.mp = 5; return 1;`);
+      let ok = false;
+      for (let i = 0; i < 60 * 14 && !ok; i++) { await p.step(1 / 60); ok = await p.run('return window.__mark != null;'); }
+      if (!ok) { p.problems.push({ kind: '場面', text: 'again：もう一度の寸止めが、起きなかった' }); return; }
+      for (const [name, sec] of [['1a', 0.1], ['1b', 0.4], ['1c', 0.7], ['1d', 1.0]]) { await p.step(sec); await p.shot(name); }
+      let kind = null;
+      for (let i = 0; i < 60 * 16 && !kind; i++) { await p.step(1 / 60); kind = await p.run(`${p.G} return c.climax.isClimax() ? JSON.stringify(c.climaxKind) : null;`); }
+      if (!/edgeBreak/.test(kind ?? '')) p.problems.push({ kind: '場面', text: `again：名乗りが ${kind}` });
+      for (const [name, sec] of [['2a', 0.5], ['2b', 2.7], ['2c', 0.6]]) { await p.step(sec); await p.shot(name); }   // 溜めの 3 秒のあと、弾けた瞬間に名乗る
     }
   },
   {

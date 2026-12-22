@@ -81,6 +81,7 @@ export const SE_TABLE = {
   sigDark: { synth: 'sigDark', gain: 0.9, spatial: false },
   sigDeclare: { synth: 'sigDeclare', gain: 1.0, spatial: false },
   sigTick: { synth: 'sigTick', gain: 0.8, spatial: false },
+  edgeAgain: { synth: 'edgeAgain', gain: 0.95, spatial: false },   // もう一度、寸止め（2026-12-22。battle/combatScent.js の edgeAgain）
   sigDeclareFire: { synth: 'sigDeclareFire', gain: 1.1, spatial: false },
   sigAwake: { synth: 'sigAwake', gain: 0.8, spatial: false },
   // 演出の強化（enemySynth.js）。大量に吸われる・重い衝撃・吸い上げのうねり
