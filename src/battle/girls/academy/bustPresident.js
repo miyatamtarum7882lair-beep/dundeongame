@@ -10,7 +10,7 @@
 //   逃げ道：彼女から見えない所では、量れない（没収が止まる。unseenTurns ターン見えなければ、おろす）。彼女を倒すと、天秤は消える。階を移っても消える
 //   胸が、管の根もと（2 つのオーブの手前）をふさぐので、オーブを、ほかの子が押さえているときは、はさめない
 //   HUD の演出は ui/bustScaleFx.js（管を包む、白と紺の制服の胸・下がる側・しごき上げ・管をのぼるハート）
-import { cfg, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { cfg, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
 import { ownedHeroNodes } from '../../combatSpill.js';
 
 const ID = 'bustPresident';
@@ -111,6 +111,7 @@ export const scaleMech = {
         st.evenN += 1;
         if (st.evenN % 2 === 1 && ownedHeroNodes(this.p).length) node = Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
       }
+      rubMp(this, C.seizeMp ?? 3);   // しごき上げるたびに、我慢も少し減る（2026-12-23）
       if (!extra) { st.n += 1; st.wait = 0; }
       const tight0 = st.tight;
       st.tight = Math.min(C.tightMax ?? 3, st.tight + 1);

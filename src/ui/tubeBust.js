@@ -20,11 +20,15 @@ const pair = (v, d) => (Array.isArray(v) ? v : [v ?? d, v ?? d]);
 const R_OF = 0.31;        // 胸の丸みの半径（2 つのオーブに、またがる幅の何倍か）
 /** はさんでいるあいだ、谷間の上に見えている管の割合（2026-12-20（10）：管の上 1 割だけが、谷間から出る） */
 export const PINCH_SHOW = 0.1;
+/** 包みこみの深さ（子ごと。2026-12-23 再読：大きい子ほど、根もとまで沈んで、胸が上からかぶさる）。chest-prompts.md 11 の _pair_wrap と対 */
+export const PINCH_SHOW_BY_NAME = { press: 0.06, cleavage: 0.08, bosom: 0.08 };
 /**
  * はさんでいるあいだの、管の高さ（main.js が、管を、この高さまで縮める）。w：2 つのオーブに、またがる幅
- *   胸の下のふちが、管の根もと（＋2）・谷間の上のふちが、胸のまん中から 0.5R 上 → 見えているのは、高さ − 1.5R ＋ 2。これが、高さの PINCH_SHOW 倍になる高さ
+ *   胸の下のふちが、管の根もと（＋2）・谷間の上のふちが、胸のまん中から 0.5R 上 → 見えているのは、高さ − 1.5R ＋ 2。これが、高さの show 倍になる高さ
  */
-export const pinchTubeH = (w) => (1.5 * R_OF * w - 2) / (1 - PINCH_SHOW);
+export const pinchTubeH = (w, show = PINCH_SHOW) => (1.5 * R_OF * w - 2) / (1 - show);
+/** 絶頂のあいだの、はさむ力の上乗せ（2026-12-23。academyFx が 0〜1 をなめらかに出し入れする。pinch に +0.12 × v） */
+export const climaxPinch = { v: 0 };
 
 /**
  * 置き場所：cx（管のまん中）・w（2 つのオーブに、またがる幅）・top（オーブの上のふち）・R（胸の丸み）・tw（管の太さ）
@@ -92,20 +96,22 @@ function fingerSink(g, bx, by, R, side, grip) {
   g.arc(0, 0, 1, 0, Math.PI * 2);
   g.fill();
   g.restore();
-  // 指の内がわに、押されて盛り上がった所のつや
-  g.save();
-  g.globalAlpha *= 0.3 * grip;
-  g.translate(bx + side * R * 0.16, by + R * 0.02);
-  g.rotate(side * 0.6);
-  g.scale(R * 0.1, R * 0.3);
-  const hl = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-  hl.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  hl.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  g.fillStyle = hl;
-  g.beginPath();
-  g.arc(0, 0, 1, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
+  // 押されて盛り上がった所のつや（指の内がわ＋指と指のあいだ。2026-12-23 再読：参考は、指のあいだから肉が逃げて盛り上がる。絵の _hand_grip 側にも同じ盛り上がりを頼む：chest-prompts.md 12）
+  for (const [mx, my, ma, ms] of [[0.16, 0.02, 0.3, 1], [0.34, -0.06, 0.22, 0.8]]) {
+    g.save();
+    g.globalAlpha *= ma * grip;
+    g.translate(bx + side * R * mx, by + R * my);
+    g.rotate(side * 0.6);
+    g.scale(R * 0.1 * ms, R * 0.3 * ms);
+    const hl = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    hl.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    hl.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    g.fillStyle = hl;
+    g.beginPath();
+    g.arc(0, 0, 1, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
 }
 const HAND_IN = 0.07;   // にぎるほど、手が、内へ押しこむ（丸みの半径の何倍か）
 const PRESS_IN = 0.14;  // 外側プレス（press）の押しこみ（HAND_IN より大きい。締めつけの位相で 0.5〜1 倍）
@@ -119,10 +125,11 @@ export class CleavageDrips {
   constructor() { this.list = []; }
   clear() { this.list.length = 0; }
   get length() { return this.list.length; }
-  splash(n = 5) {
+  splash(n = 5, big = false) {
+    // big（絶頂の拍。2026-12-23 再読）：参考は「かかる → 筋になって、丸みに沿って下端まで流れ落ちる」。筋を長く・太くする
     for (let i = 0; i < n; i++) {
       const dir = i % 2 ? 1 : -1;
-      this.list.push({ age: -i * 0.12, life: 5 + Math.random() * 2.5, dir, off: (0.04 + Math.random() * 0.22) * dir, len: 0.28 + Math.random() * 0.5, lean: 0.15 + Math.random() * 0.55, w: 1.6 + Math.random() * 1.6 });
+      this.list.push({ age: -i * 0.12, life: 5 + Math.random() * 2.5 + (big ? 1.5 : 0), dir, off: (0.04 + Math.random() * 0.22) * dir, len: big ? 0.55 + Math.random() * 0.6 : 0.28 + Math.random() * 0.5, lean: 0.15 + Math.random() * 0.55, w: 1.6 + Math.random() * 1.6 + (big ? 1.2 : 0) });
     }
     if (this.list.length > 14) this.list.splice(0, this.list.length - 14);
   }
@@ -202,7 +209,8 @@ function tubeTopCutout(g, tube, yL, yR, yC) {
 export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const { G, y, alpha = 1, color = '#ff8fc0', glowBlur = 10, hands = null, base = true, skin = null, pattern = 'lift' } = o;
   if (!(alpha > 0.01)) return;
-  const dy = pair(o.dy, 0), pinch = pair(o.pinch, 0), press = pair(o.press, 0), lift = pair(o.lift, 0), squeeze = pair(o.squeeze, 0);
+  const dy = pair(o.dy, 0), press = pair(o.press, 0), lift = pair(o.lift, 0), squeeze = pair(o.squeeze, 0);
+  const pinch = pair(o.pinch, 0).map((v) => Math.min(1, v + climaxPinch.v * 0.12));   // 2026-12-23：絶頂のあいだ、はさむ力が一段強まる
   const sx = pair(o.sx, 1), sy = pair(o.sy, 1), glossDy = pair(o.glossDy, 0);
   const { cx, R, tw } = G;
   const art = chestArt(name);
@@ -263,8 +271,10 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
       whole ? { sx: pairSx, sy: pairSy, pivot: { x: cx, y: y + mean(dy) - R } } : undefined);
   }
   if (whole) {
+    const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
     drawChestPair(g, art, cx, y + mean(dy), R, {
-      lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R),
+      lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: altV,
+      rot: Math.max(-1, Math.min(1, altV)) * 0.028,   // 2026-12-23：左右差で、上体ごと、わずかに傾く（±1.6° まで。基点は上のふち）
       sx: pairSx, sy: pairSy, glow: rgba(color, 0.65), glowBlur
     });
     if (hands) drawHands((i) => cx + (i ? 1 : -1) * R);

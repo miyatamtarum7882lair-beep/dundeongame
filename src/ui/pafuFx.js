@@ -36,7 +36,7 @@ export class PafuFx {
     this.harvest = 0;      // 収穫（1 → 0）
     this.peek = 0;         // ふくれて、揺らすだけ（PEEK → 0）
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.0, lag: 0.5, k: 95, c: 4.2, shape: 'lift' });   // 2026-12-22：柔らかく（減衰比 約 0.22）   // 2026-12-20（13）：こすり上げて、上で長く止まる形。   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
+    this.sway = new ChestSway({ period: 1.3, lag: 0.5, k: 95, c: 4.2, shape: 'lift', ampLag: 0.7 });   // 2026-12-23：周期 1.0 → 1.3 秒（テンポを落とす）。ampLag 0.7：相方は 7 割で追随（完全交互にしない）   // 2026-12-22：柔らかく（減衰比 約 0.22）   // 2026-12-20（13）：こすり上げて、上で長く止まる形。   // ぱふ、ぱふ、のリズム（左右かわりばんこ）と、遅れてついてくるゆれ
     this.at = null;
   }
 

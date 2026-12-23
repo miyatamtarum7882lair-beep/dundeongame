@@ -8,7 +8,7 @@
 //   逃げ道：となり（leaveR マス）から離れると、やめる。溶けこんだぶんは、keepTurns ターン残って、果てなければ、元に戻る。彼女を倒すと、すぐ戻る
 //   オーブを、ほかの子が押さえているときは、始められない
 //   HUD の演出は ui/pafuFx.js（左右のオーブに交互に弾む胸・沈むオーブ・枝管を流れる白と青）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
 import { ownedHeroNodes } from '../../combatSpill.js';
 
 const ID = 'pafuMaid';
@@ -101,6 +101,7 @@ export const pafuMech = {
       const speed0 = speedOf(st);
       st.n += 1;
       this.addDensity(C.pafuDensity ?? 3, { noMpCut: true });
+      rubMp(this, C.pafuMp ?? 1);   // ぱふっ、のたびに、我慢も少し減る（2026-12-23）
       let node = false;
       if (st.n % Math.max(1, C.nodeEvery ?? 6) === 0 && st.melt < (C.nodeMax ?? 3) && ownedHeroNodes(this.p).length > st.melt) { st.melt += 1; node = true; }
       hud(this, KEY, 'pafu', { color: st.color, which: w, n: st.n, melt: st.melt, node, mul: mulOf(this, st), speed: speedOf(st), left: st.left });
@@ -122,7 +123,7 @@ export const pafuMech = {
     pafuMany(e, n, { quiet = false } = {}) {
       const st = this.aca(KEY)?.active ? this.aca(KEY) : this.pafuStart(e);
       if (!st || st.by !== e?.id) return 0;
-      const gap = 0.42 / speedOf(st) + 0.12;
+      const gap = 0.55 / speedOf(st) + 0.15;   // 2026-12-23：上下のテンポを落として、ドレイン感を出す
       for (let i = 0; i < n; i++) {
         if (i === 0) this.pafuOnce(e);
         else this.later(gap * i, () => { if (!this.defeated && this.aca(KEY) === st) this.pafuOnce(e); });

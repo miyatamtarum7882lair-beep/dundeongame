@@ -43,7 +43,7 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * 左右の胸を、はさんだ形のまま 1 枚で描く（art.pair があるとき）。(cx, y)：谷間の線と、丸みのまん中の高さ。R：丸みの半径。
  *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
  */
-export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10 } = {}) {
+export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0 } = {}) {
   const k = R / BALL;
   let form = null;
   let p = 0;
@@ -58,6 +58,7 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
   g.save();
   // 基点は、丸みのまん中ではなく上のふち（画像 y=215／画面では y-R）。変形しても受け渡し帯が滑らず、伸び縮みは下へ逃げる
   g.translate(cx, y - R);
+  if (rot) g.rotate(rot);   // 2026-12-23：左右差で、上体ごと、わずかに傾く（基点は上のふち＝付け根は動かない）
   g.scale(sx, sy);
   if (glow) {
     g.shadowColor = glow;
@@ -102,7 +103,12 @@ export function drawChestBreast(g, art, bx, by, R, side, { press = 0, lift = 0, 
   });
   if (art.gloss && gloss > 0.01) {
     g.globalAlpha = a0 * c01(gloss);
-    g.drawImage(art.gloss.im, -S / 2, -S / 2 + glossDy / (sy || 1), S, S);
+    // 2026-12-23：つやも、形といっしょに動く（押し下げで横にのび、持ち上げで縦にのびる。参考の見直しから）
+    g.save();
+    g.translate(0, glossDy / (sy || 1));
+    g.scale(1 + 0.06 * press - 0.04 * lift, 1 - 0.04 * press + 0.06 * lift);
+    g.drawImage(art.gloss.im, -S / 2, -S / 2, S, S);
+    g.restore();
   }
   g.restore();
 }

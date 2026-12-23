@@ -12,6 +12,7 @@ import { fxImg, drawFxBox } from './fxImages.js';
 import { WebClimaxTrack, drawClimaxThreads, OPEN_SEC, NAME_SEC, WAVE_SEC } from './webClimax.js';
 import { drawWeaveIn, drawWebWave } from './webGrowFx.js';
 import { webLapSize } from './webProgress.js';
+import { lastBust } from './tubeBust.js';   // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだの、谷間の場所
 
 const HOLD = 2.4;
 const JET_HEAD = 0.26;   // 噴き上がる筋の先が、ウェブに届くまで（寿命の割合）        // 最後にかかってから、ウェブを出しておく秒
@@ -30,6 +31,9 @@ export class DensityFeedFx {
     this.sucks = [];      // チャームポイントが吸いこむ輪 { t, life, r0 }
     this.panel = null;    // { sid, view, L, ext, front, fills, glow, left, fade }
     this.charm = null;    // { x, y, r, glow }
+    this.chest = null;    // 胸ドレイン（2026-12-23）：{ x, y, r, glow }。管を胸ではさんでいるあいだ、液はウェブの窓でなく、胸にかかる
+    this.isPinched = () => false;   // main.js が差す：いま、管を胸ではさんでいるか
+    this.onChestHit = () => {};     // main.js が差す：雫が胸にかかった（谷間の雫を残す）
     this.climax = null;   // 絶頂のあいだ（2026-12-22）：{ from: { [子]: 果てる直前の点 }, tracks: Map, beats: [届くまでの拍], n, over }
     this.climaxSeen = new Set();   // 拍ごとに見せた子（終わったあとの、右上の知らせは、いらない）
     this.grow = 0;        // 窓の大きさ（0〜1。絶頂のあいだ、少し大きく）
@@ -40,7 +44,7 @@ export class DensityFeedFx {
   }
 
   busy() {
-    return Boolean(this.drops.length || this.beams.length || this.panel || this.jets.length || this.splashes.length);
+    return Boolean(this.drops.length || this.beams.length || this.panel || this.jets.length || this.splashes.length || this.chest);
   }
 
   clear() {
@@ -52,6 +56,7 @@ export class DensityFeedFx {
     this.splashes = [];
     this.panel = null;
     this.charm = null;
+    this.chest = null;
     this.climax = null;
     this.climaxSeen.clear();
     this.grow = 0;
@@ -178,6 +183,10 @@ export class DensityFeedFx {
   launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt, bloom = 0, jet = false }) {
     const panel = this.panelFor(sid);
     if (!panel && !charm) return;
+    // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだは、ウェブの窓へ飛ばさない。管の口の液は、そのまま胸にかかり、
+    //   谷間でドレインされる。ウェブの進み（絶頂の拍・満ちる輪）は、窓を出さずに、中で進める
+    const chestMode = !charm && this.isPinched() && lastBust.R > 0;
+    if (chestMode) this.chest = { x: lastBust.cx, y: lastBust.notch + lastBust.R * 0.12, r: lastBust.R * 0.6, glow: this.chest?.glow ?? 0 };
     if (panel) {
       if (this.panel !== panel) this.pulses = [];
       this.panel = panel;
@@ -185,10 +194,10 @@ export class DensityFeedFx {
     }
     this.panelAt = panelAt;
     this.charm = charm ? { ...charm, glow: this.charm?.glow ?? 0 } : null;
-    const to = charm ?? this.panelBox(panelAt);
+    const to = charm ?? (chestMode ? { x: this.chest.x, y: this.chest.y, r: this.chest.r } : this.panelBox(panelAt));
     if (panel?.track && !this.climax?.over) this.climax.beats.push({ t: BEAT_LAND, big, sid: panel.sid });   // 絶頂の拍：届いたら、ウェブが進む
     // 2026-12-17：真上のウェブへは、素材の絵の筋で、まっすぐ噴き上げる（雫は、その筋に乗って、まっすぐ上る）
-    const straight = !charm && to.y < from.y && Math.abs(to.x - from.x) < to.r * 0.6;
+    const straight = !chestMode && !charm && to.y < from.y && Math.abs(to.x - from.x) < to.r * 0.6;
     const track = Boolean(panel?.track);   // 絶頂のあいだ：ウェブの進みが見えるように、窓の上には、筋もしぶきも出さない。上るのは、ノードの形の光とハートだけ
     const useJet = !track && straight && jet && Boolean(fxImg('squirt_jet_01'));
     if (useJet) {
@@ -197,15 +206,15 @@ export class DensityFeedFx {
     }
     const n = track ? (big ? 9 : 5) : Math.round((big ? 16 : 7) + 8 * Math.min(1, k));
     for (let i = 0; i < n; i++) {
-      const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : straight ? 0.22 : 0.5);
-      const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : straight ? 0.3 : 0.5);
+      const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : chestMode ? 1.1 : straight ? 0.22 : 0.5);
+      const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : chestMode ? 0.35 : straight ? 0.3 : 0.5);
       const mx = (from.x + x1) / 2;
       const above = !charm && y1 < from.y && Math.abs(x1 - from.x) < to.r * 1.2;   // 真上のウェブへ：高く弧を描かず、まっすぐ噴き上がる
       const lift = straight ? 0 : above ? 14 + Math.random() * 26 : 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
       this.drops.push({
-        x0: from.x, y0: from.y, x1, y1, cx: mx + (Math.random() - 0.5) * (straight ? 4 : 80), cy: straight ? (from.y + y1) / 2 : Math.min(from.y, y1) - lift,
-        t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? 4.2 : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
-        pink: Math.random() < 0.45, heart: Math.random() < (track ? 0.3 : 0.12), node: track || Math.random() < 0.4, kind: charm ? 'charm' : 'web', k: (big ? 1.4 : 1) / n,
+        x0: from.x, y0: from.y, x1, y1, cx: chestMode ? mx + (Math.random() - 0.5) * 16 : mx + (Math.random() - 0.5) * (straight ? 4 : 80), cy: chestMode ? (from.y + y1) / 2 + 8 : straight ? (from.y + y1) / 2 : Math.min(from.y, y1) - lift,
+        t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: chestMode ? 0.38 + Math.random() * 0.16 : (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? 4.2 : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
+        pink: Math.random() < 0.45, heart: Math.random() < (track ? 0.3 : 0.12), node: track || Math.random() < 0.4, kind: charm ? 'charm' : chestMode ? 'chest' : 'web', k: (big ? 1.4 : 1) / n,
         bloom: i === 0 ? bloom : 0   // 抜き取られた勇者のノード：その子のウェブで、ひとつ咲かせる
       });
     }
@@ -214,7 +223,14 @@ export class DensityFeedFx {
 
   /** 雫がかかった */
   land(d) {
-    if (d.kind === 'charm' && this.charm) {
+    if (d.kind === 'chest' && this.chest) {
+      // 胸ドレイン：谷間にかかって、吸いこまれる。ウェブの満ちは、窓を出さずに進める（feedWeb は窓の中身だけを進める）
+      this.chest.glow = Math.min(1.4, this.chest.glow + 0.22);
+      if (Math.random() < 0.35 || !this.sucks.length) this.sucks.push({ t: 0, life: 0.6, r0: this.chest.r * 1.1, chest: true });
+      this.onChestHit?.(d.k);
+      this.feedWeb(d.k);
+      if (d.bloom) this.bloomWeb(d.bloom);
+    } else if (d.kind === 'charm' && this.charm) {
       this.charm.glow = Math.min(1.4, this.charm.glow + 0.25);
       if (Math.random() < 0.3 || !this.sucks.length) this.sucks.push({ t: 0, life: 0.55, r0: this.charm.r * 1.6 });
       this.onCharmHit?.(d.k);
@@ -296,10 +312,15 @@ export class DensityFeedFx {
       this.charm.glow = Math.max(0, this.charm.glow - dt * 1.2);
       if (!this.drops.length && !this.beams.length && this.charm.glow <= 0 && !this.sucks.length) this.charm = null;
     }
+    if (this.chest) {
+      this.chest.glow = Math.max(0, this.chest.glow - dt * 1.1);
+      if (!this.isPinched() || (!this.drops.length && this.chest.glow <= 0 && !this.sucks.some((s) => s.chest))) this.chest = null;
+      else { this.chest.x = lastBust.cx; this.chest.y = lastBust.notch + lastBust.R * 0.12; this.chest.r = lastBust.R * 0.6; }   // 胸といっしょに動く
+    }
     if (P) {
       P.glow = Math.max(0, P.glow - dt * 1.5);
       if (P.pop) P.pop.t += dt;
-      const live = this.drops.length || this.beams.length || this.pulses.length || this.jets.length || P.track;
+      const live = this.drops.length || this.beams.length || this.pulses.length || this.jets.length || P.track || this.chest;   // 胸ドレインのあいだも、窓は消さない（中身は進む）
       if (!live) P.left -= dt;
       P.fade = P.left > 0 ? Math.min(1, P.fade + dt * 4) : Math.max(0, P.fade - dt / FADE);
       if (P.left <= 0 && P.fade <= 0) { this.panel = null; this.pulses = []; }
@@ -345,10 +366,11 @@ export class DensityFeedFx {
   }
 
   draw(g) {
-    if (!this.busy() && !this.charm) return;
+    if (!this.busy() && !this.charm && !this.chest) return;
     g.save();
     if (this.charm) this.drawCharm(g, this.charm);
-    if (this.panel && this.panelAt) this.drawPanel(g, this.panel, this.panelBox(this.panelAt));
+    if (this.chest) this.drawChestDrain(g, this.chest);   // 胸ドレイン：窓の代わりに、谷間の光と、吸いこむ輪
+    if (this.panel && this.panelAt && !this.chest) this.drawPanel(g, this.panel, this.panelBox(this.panelAt));
     // チャームポイント → ウェブへ流れる光（吸いこんだ力）
     if (this.charm && this.panel && this.panelAt) {
       const a = this.charm;
@@ -409,6 +431,34 @@ export class DensityFeedFx {
     g.globalAlpha = 1;
     this.drawJets(g);
     g.restore();
+  }
+
+  /** 胸ドレイン（2026-12-23）：谷間が白く濡れて光り、吸いこむ輪が、谷間へ縮む。ウェブの窓は出さない */
+  drawChestDrain(g, c) {
+    const A = Math.min(1, c.glow);
+    if (A > 0) {
+      const gr = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r * 1.5);
+      gr.addColorStop(0, `rgba(255,240,250,${0.5 * A})`);
+      gr.addColorStop(0.5, `rgba(255,111,181,${0.28 * A})`);
+      gr.addColorStop(1, 'rgba(255,111,181,0)');
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = gr;
+      g.beginPath();
+      g.ellipse(c.x, c.y, c.r * 1.5, c.r * 1.1, 0, 0, Math.PI * 2);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+    for (const s of this.sucks) {
+      if (!s.chest) continue;
+      const u = s.t / s.life;
+      g.globalAlpha = 0.75 * (1 - u);
+      g.strokeStyle = '#ff9fd0';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.ellipse(c.x, c.y, Math.max(3, s.r0 * (1 - u * u)), Math.max(2, s.r0 * 0.7 * (1 - u * u)), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   /** 2026-12-17：まっすぐ噴き上がる筋（squirt_jet）と、ウェブの真ん中ではじけるしぶき（squirt_splash） */

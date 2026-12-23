@@ -6,7 +6,7 @@
 //   逃げ道：となり（leaveR マス）から離れると、持ち上がる。彼女を倒すと、どく
 //   胸が、管の根もと（2 つのオーブの手前）をふさぐので、オーブを、ほかの子が押さえているときは、はさめない
 //   HUD の演出は ui/bustPressFx.js（管を包む胸・こすり上げ・管をのぼるハート）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
 
 const ID = 'pressChemist';
 const KEY = 'bustPress';
@@ -59,6 +59,7 @@ export const bustPressMech = {
         st.stage += 1;
         const final = st.stage >= st.max;
         const gain = this.addDensity((C.pressDensity ?? 8) * st.stage * (final ? C.finalMul ?? 1.5 : 1), { noMpCut: true }) ?? 0;
+        rubMp(this, C.pressMp ?? 2);   // こすられるたびに、我慢も少し減る（2026-12-23）
         total += gain;
         st.gain += gain;
         hud(this, KEY, 'stage', { color: st.color, stage: st.stage, max: st.max, final, gain });

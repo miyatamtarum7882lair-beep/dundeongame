@@ -303,9 +303,10 @@ export function strokeWave(u, shape = null) {
  *     ref：ぜんぶの、まん中
  */
 export const STROKE_SHAPES = {
-  ref: { down: 0.2, bottom: 0.27, up: 0.22, land: 0.9, drop: false },
-  press: { down: 0.14, bottom: 0.36, up: 0.22, land: 0.84, drop: true },
-  lift: { down: 0.2, bottom: 0.18, up: 0.22, land: 1, drop: false }
+  // 2026-12-23（再読）：参考の本編は、止まっている時間のほうが、ずっと長い。下で止まる（press・ref は bottom、lift は上の残り）を広げた
+  ref: { down: 0.18, bottom: 0.36, up: 0.2, land: 0.9, drop: false },
+  press: { down: 0.12, bottom: 0.46, up: 0.2, land: 0.84, drop: true },
+  lift: { down: 0.18, bottom: 0.14, up: 0.2, land: 1, drop: false }
 };
 
 /**
@@ -313,9 +314,10 @@ export const STROKE_SHAPES = {
  *   tick(dt, on, speed)：on のあいだ、ふり幅が 1 へ（やめると 0 へ、なめらかに）。at(side)：-1 左・1 右の、いまの波（-1〜1 × ふり幅）
  */
 export class Stroke {
-  constructor({ period = 1.0, lag = 0.14, shape = null } = {}) {
+  constructor({ period = 1.0, lag = 0.14, shape = null, ampLag = 1 } = {}) {
     this.period = period;
     this.lag = lag;
+    this.ampLag = ampLag;   // 2026-12-23：遅れる側（右）の振れ幅の倍率。参考の「かわりばんこ」は、相方が 6〜7 割で追随する（完全交互にしない）
     this.shape = shape;   // 波の形（STROKE_SHAPES の名前。無ければ、参考motion の GIF から測った、もとの形）
     this.ph = 0;
     this.a = 0;
@@ -328,7 +330,7 @@ export class Stroke {
   }
 
   at(side = -1) {
-    return strokeWave(this.ph - (side > 0 ? this.lag : 0), this.shape) * this.a * this.a * (3 - 2 * this.a);
+    return strokeWave(this.ph - (side > 0 ? this.lag : 0), this.shape) * (side > 0 ? this.ampLag : 1) * this.a * this.a * (3 - 2 * this.a);
   }
 
   /** 下で止まっているあいだの、沈みぐあい 0〜1（2026-12-20（14））：下ろしきった瞬間 0 → 止まりの終わり 1 → 持ち上げはじめると、すぐ 0 へ。形（shape）が無ければ 0 */
@@ -369,8 +371,8 @@ const SWELL_PERIOD = 2.4;    // 待機中の、重いうねりの周期（秒）
 const SWELL_AMP = 0.02;      // うねりの振幅（丸みの半径の割合）
 const SWELL_LAG = 0.7;       // うねりで、右が左に遅れる量（秒）
 export class ChestSway {
-  constructor({ period = 1.0, lag = 0.14, k = 80, c = 3.6, spread = 0.22, shape = null } = {}) {
-    this.stroke = new Stroke({ period, lag, shape });
+  constructor({ period = 1.0, lag = 0.14, k = 80, c = 3.6, spread = 0.22, shape = null, ampLag = 1 } = {}) {
+    this.stroke = new Stroke({ period, lag, shape, ampLag });
     this.jig = new Jiggle({ k, c, spread });
     this.swellT = 0;     // うねりの時計（秒）
     this.swellA = 0;     // うねりの強さ 0〜1（挟んでいるあいだに、じわっと出る）

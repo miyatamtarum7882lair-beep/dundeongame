@@ -63,6 +63,15 @@ const ORB_HOLD = { level: ['cleavage', 'candy', ...BOTH], web: ['toePick', 'stoc
 const holding = (st) => Boolean(st) && st.active !== false;
 //   2026-12-21：組み合わせの「ふたりはさみ」は、管の演出を消したので、ふさがない
 export const orbHeld = (c, which, me = null) => (ORB_HOLD[which] ?? []).some((k) => k !== me && holding(c.aca?.(k)));
+/** 管を胸でこすられるたびの、我慢の減り（2026-12-23。少しずつ。底（mpFloor）は守り、尽きたら mpSpent で、いつもの限界の流れへ） */
+export function rubMp(c, amount) {
+  if (!(amount > 0) || c.defeated || !c.hs) return 0;
+  const cut = Math.min(c.mpRoom(), Math.round(amount));
+  if (cut <= 0) return 0;
+  c.hs.mp -= cut;
+  c.mpSpent?.();
+  return cut;
+}
 /** いまの濃さの倍率（×1.00 から）。濃いほど、あふれる */
 export const densityMul = (c) => 1 + (c.save?.currentRun?.expDensity ?? 0) * (c.B?.expDensity?.expPer ?? 0);
 /** その子が、主人公のほうを向いて、見せる動き */

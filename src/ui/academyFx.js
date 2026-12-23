@@ -29,7 +29,7 @@ import { LoosenFx } from './loosenFx.js';
 import { BosomFx } from './bosomFx.js';
 import { ThighClampFx } from './thighClampFx.js';
 import { LiftFx } from './liftFx.js';
-import { CleavageDrips, lastBust } from './tubeBust.js';
+import { CleavageDrips, lastBust, climaxPinch } from './tubeBust.js';
 
 // key（しくみ）→ 演出。並びは、札を積む順
 const MAKE = {
@@ -78,7 +78,8 @@ export class AcademyFx {
 
   /** いま、絶頂の最中か（main.js が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
   climax(on) {
-    if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(6);
+    if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(6, true);   // 絶頂の拍は、筋を長く（2026-12-23）
+    this.climaxOn = on;   // 絶頂のあいだ、はさむ力の上乗せ（tubeBust の climaxPinch。update で出し入れ）
     this.wasClimax = Boolean(on);
   }
 
@@ -104,6 +105,10 @@ export class AcademyFx {
   update(dt) {
     for (const f of Object.values(this.fx)) f.update(dt);
     this.drips.update(dt);
+    // 2026-12-23：絶頂のあいだ、はさむ力が一段強まる（入りは速く、戻りは 1 秒ほどかけて）
+    const target = this.climaxOn && this.tubePinched() ? 1 : 0;
+    climaxPinch.v += (target - climaxPinch.v) * (1 - Math.exp(-dt * (target ? 5 : 1.1)));
+    if (Math.abs(climaxPinch.v) < 0.002 && !target) climaxPinch.v = 0;
     this.updateFlex(dt);
   }
 
@@ -163,6 +168,12 @@ export class AcademyFx {
   /** 胸が、濃さの管をはさんでいる（乳圧・ぱふぱふ・谷間・天秤）。main.js が、そのあいだ、管を小さくする */
   tubePinched() {
     return Object.values(this.fx).some((f) => f.pinching?.());
+  }
+
+  /** いま管をはさんでいる子の、絵の名前（press・pafu・cleavage・scale。いなければ null）。包みこみの深さ（PINCH_SHOW_BY_NAME）に使う */
+  pinchArtName() {
+    for (const [key, f] of Object.entries(this.fx)) if (f.pinching?.()) return key === 'bustPress' ? 'press' : key;
+    return null;
   }
 
   /** オーブの伸び縮み・ずれ（which：'level'・'web'）：演出ぜんぶを掛け合わせる */

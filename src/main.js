@@ -146,7 +146,7 @@ import { SealTagFx } from './ui/sealTagFx.js';   // 東洋の町の子（2026-12
 import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
-import { pinchTubeH } from './ui/tubeBust.js';
+import { pinchTubeH, PINCH_SHOW_BY_NAME } from './ui/tubeBust.js';
 import { SlimeSleeveFx } from './ui/slimeSleeveFx.js';   // 遠隔スライム操作魔法（2026-12-20）
 import { OfferDrainFx } from './ui/offerDrainFx.js';   // 管から捧げる（捧げの泉・部位の祭壇。2026-12-20）
 import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
@@ -857,6 +857,8 @@ let feedLead = null;       // ぴゅっぴゅをかける相手（濃さが使�
 densityFeed.playSE = (id, o) => audio.playSE(id, o);
 combat.on('climaxWebFrom', (o) => densityFeed.beginClimax(o));   // 絶頂の拍ごとに、その子のウェブが進む（2026-12-22。ui/webClimax.js）
 densityFeed.onCharmHit = (k) => soloView.onFed(Math.min(1, k * 6));
+densityFeed.isPinched = () => academyFx.tubePinched();   // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだ、ぴゅっはウェブの窓でなく胸へ
+densityFeed.onChestHit = () => academyFx.drips.splash(2);   // かかった液は、谷間に残って、たれる
 let spurtSid = null;       // ノードを抜き取った子（そのぴゅっは、この子のウェブへ。2026-12-15）
 let spurtBloom = 0;        // そのぴゅっで、その子のウェブに咲かせるノードの数
 // 絶頂のぴゅっを、射精音に合わせる（2026-12-21）：射精音（climaxBurst・climaxLevelDown）が鳴るたび、音の山（cumBeatSec 秒後）で、管から、ぴゅっ。
@@ -2690,7 +2692,7 @@ function render() {
   // 2026-12-20（10）：胸が管をはさんでいるあいだ（乳圧・ぱふぱふ・谷間・天秤）は、管を小さくする：濃さでふくらんだ分は無しにして、谷間の上に、管の上 1 割だけが出る高さへ（ui/tubeBust.js の pinchTubeH）
   tubePinchK += ((inRun && academyFx.tubePinched() ? 1 : 0) - tubePinchK) * Math.min(1, clock.realDtSec * 7);
   densityGauge.pinchK = tubePinchK;
-  const pinchH = pinchTubeH(2 * (LV.r + 16) + WEB_R + LV.r);
+  const pinchH = pinchTubeH(2 * (LV.r + 16) + WEB_R + LV.r, PINCH_SHOW_BY_NAME[academyFx.pinchArtName()] ?? undefined);   // 2026-12-23：包みこみの深さは、子ごと（大きい子は、根もとまで沈む）
   const tubeH = 150 * tsc.h + (Math.min(150 * tsc.h, pinchH) - 150 * tsc.h) * tubePinchK;   // 2026-12-20：×1.00（濃さ 0）のときの高さを、少し低く（170 → 150）
   const tubeW = 26 * (tsc.w + (1 - tsc.w) * tubePinchK);   // 2026-12-20：もとの太さを、少し細く（30 → 26）
   // 次の絶頂で吸われるウェブ：管の中に溶けたノード。2026-12-16：増えたときは、勇者のウェブの窓からノードがとろけて、枝管を通って管へ届いてから（heroWebHud.meltNodes）

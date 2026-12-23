@@ -43,7 +43,7 @@ export class BustScaleFx {
     this.pulse = 0;        // 締まった瞬間（1 → 0）
     this.peek = 0;
     this.bits = new Bits();
-    this.sway = new ChestSway({ period: 1.6, lag: 0.5 });   // 量っているあいだ、左右たがいちがいに、ゆっくり、こする
+    this.sway = new ChestSway({ period: 1.85, lag: 0.5 });   // 2026-12-23：周期 1.6 → 1.85 秒。もともとゆっくりな分、少しだけ   // 量っているあいだ、左右たがいちがいに、ゆっくり、こする
     this.at = null;
   }
 

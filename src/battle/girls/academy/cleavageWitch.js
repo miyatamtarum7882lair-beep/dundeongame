@@ -7,7 +7,7 @@
 //   逃げ道：彼女から見えない所にいると、管が谷間から出る。彼女を倒すと、すぐ出る
 //   胸が、管の根もと（レベルのオーブの手前）をふさぐので、レベルのオーブを、ほかの子が押さえているときは、沈められない
 //   HUD の演出は ui/cleavageFx.js（管を包む谷間・深さ・管をのぼるハート）
-import { cfg, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { cfg, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
 
 const ID = 'cleavageWitch';
 const KEY = 'cleavage';
@@ -69,6 +69,7 @@ export const cleavageMech = {
       const C = cfg(this, ID);
       const k = (C.levels ?? [0.6, 1, 1.5])[st.depth - 1] ?? 1;
       const gain = this.addDensity((C.rubDensity ?? 8) * k, { noMpCut: true }) ?? 0;
+      rubMp(this, C.rubMp ?? 2);   // こすられるたびに、我慢も少し減る（2026-12-23）
       st.total += gain;
       hud(this, KEY, 'squeeze', { depth: st.depth, gain, color: st.color, left: st.left });
       this.emit('se', { id: 'bustSqueeze', gain: 0.6 + 0.15 * st.depth });
