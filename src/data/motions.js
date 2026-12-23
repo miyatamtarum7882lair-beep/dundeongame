@@ -70,7 +70,7 @@ export const MOTIONS = [
   { id: 'skill_stomp', label: '踏みつけ', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 8, loop: false, optional: true,
     poses: ['片脚をひざの高さまで上げて、足の裏をこちらへ向ける（ため）', '上げた足を、前の床へ踏み下ろす（つま先から）。太ももがむっちりと張る'] },
   { id: 'skill_hip', label: 'お尻で迫る', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 7, loop: false, optional: true,
-    poses: ['くるりと後ろを向き、ひざに手をついて、お尻を後ろへ突き出す（ため）。肩ごしにこちらを見る', '腰を落として、お尻をこちらへ押しつける。お尻の丸みがいちばん大きく見える形'] },
+    poses: ['くるりと後ろを向き、片手を腰に当て、腰をひねってお尻の丸みを見せる（ため）。肩ごしにこちらを見る', '背すじを伸ばしたまま、腰をくねらせて、お尻をこちらへ押し出す。お尻の丸みがいちばん大きく見える形'] },
   { id: 'skill_kiss', label: '投げキッス', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['指先を唇に当てて、目を閉じる（ため）', '唇から離した手のひらを、こちらへ向けて投げる。片目を閉じて笑う'] },
   { id: 'skill_cast', label: '魔法', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
@@ -81,7 +81,7 @@ export const MOTIONS = [
   { id: 'skill_tail', label: 'しっぽで吸う', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
     poses: ['背を少しこちらへ向けて、しっぽを体の前へ大きくしならせる（ため）', 'しっぽの先をこちらへまっすぐ伸ばし、先で何かに吸いつく形（しっぽの先は空。ゲームの中で絵を重ねる）。うっとりした顔'] },
   { id: 'skill_carry', label: '抱え上げ', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 6, loop: false, optional: true,
-    poses: ['両腕を前へ大きく広げて、ひざを曲げる（ため）', '両腕で何かを胸に抱きかかえる形（腕の中は空。ゲームの中で相手の絵を重ねる）。胸に押しつけて微笑む'] },
+    poses: ['両腕を前へ大きく広げる（ため）', '両腕で何かを胸に抱きかかえる形（腕の中は空。ゲームの中で相手の絵を重ねる）。胸に押し当てて微笑む'] },
 
   // 2026-12-04：仲間の穢れ（data/companions.js）。穢れが溜まると、待機の絵がこちらに替わる。ポーズは子ごと（companionDesigns.js の poses）
   { id: 'idle_k2', label: '待機（穢れ・中）', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true, optional: true,
@@ -98,7 +98,7 @@ export const MOTIONS = [
     poses: ['横向きで、右にいる人の腕に、笑顔で両腕を回して抱きつく', '横向きで、右にいる人の肩を、片手でばしっと叩いて、歯を見せて笑う'] },
 
   { id: 'bound', label: '拘束された姿（主人公）', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: true, optional: true,
-    poses: ['体を縮めて動けず、顔を赤らめてうつむく'] },
+    poses: ['力を抜いて、その場に立ち尽くして動けずにいる。顔を赤らめてうつむく'] },
   { id: 'down', label: '倒れ（敗北）', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 6, loop: false, optional: true,
     poses: ['膝をついてうなだれる'] },
   { id: 'bind_down', label: '拘束中の敵（正面）', dir: '正面（下向き）', draw: 2, layout: ['d1', 'd2'], fps: 3, loop: true, optional: true,
