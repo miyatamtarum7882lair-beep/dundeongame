@@ -98,6 +98,11 @@ export class FlashbackFx {
     return { x: lw / 2, y: lh / 2 - this.cfg.art.sizePx * (a.scale ?? 1) * 0.22 };
   }
 
+  /** いまの強さ（0〜1。演出が無ければ 0） */
+  strength() {
+    return this.active ? Math.max(0, Math.min(1, this.level(this.active))) : 0;
+  }
+
   cancel() {
     this.active = null;
     for (const [el, prev] of this.saved) {

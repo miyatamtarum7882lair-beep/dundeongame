@@ -306,6 +306,7 @@ export const girlMethods = {
       ex.hazards = [];
       ex.witchSteam = [];
     }
+    this.wipeRunState();          // 残りの、冒険のあいだに付いた値 ぜんぶ（2026-12-23。combat.js）。上は、演出を止める知らせを出すため
   },
 
   setMeter(key, n) {

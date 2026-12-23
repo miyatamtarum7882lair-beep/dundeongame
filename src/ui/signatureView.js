@@ -8,6 +8,30 @@ import { IMPACTS } from '../data/strikeStyles.js';
 
 const GOLD = '#ffd36b';
 
+/**
+ * 組の札（型の名前と「あと ○」）の置き場所（2026-12-23）：だれの体にも、ほかの札にも重ならないマスの、上か下。
+ *   前は、まん中のマスの上に決まっていて、そこ（と、手前のマス）に立っている子・主人公の胴に重なっていた。どこも空いていなければ、もとの所
+ *   tiles：その組のマス・from：もとのマス・half：札の幅の半分（画面の px）・toScreen(x, y, dy)：マスのまん中から、縦に dy マスずらした所の画面の座標・taken：よける四角
+ */
+export function groupLabelSpot({ tiles, from, half, toScreen, taken, ok = () => true }) {
+  const base = { x: from.x, y: from.y, up: true };
+  const rect = (t, up) => {
+    const a = toScreen(t.x, t.y, up ? -0.78 : 0.54);
+    const b = toScreen(t.x, t.y, up ? -0.42 : 0.86);
+    return { x0: a.x - half, x1: a.x + half, y0: Math.min(a.y, b.y) - 11, y1: Math.max(a.y, b.y) + 11 };
+  };
+  const free = (r) => !taken.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
+  const list = [from, ...tiles.filter((t) => ok(t.x, t.y) && (t.x !== from.x || t.y !== from.y))
+    .sort((a, b) => (Math.abs(a.x - from.x) + Math.abs(a.y - from.y)) - (Math.abs(b.x - from.x) + Math.abs(b.y - from.y)) || b.y - a.y || a.x - b.x)];
+  for (const t of list) {
+    for (const up of [true, false]) {
+      const r = rect(t, up);
+      if (free(r)) return { x: t.x, y: t.y, up, rect: r };
+    }
+  }
+  return { ...base, rect: rect(base, true) };
+}
+
 function heartPath(g, x, y, s) {
   g.beginPath();
   g.moveTo(x, y + s * 0.35);
@@ -53,13 +77,20 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
   // 1・2（地面）は、寄り・傾きを掛けた中で描く（2026-12-02）。座標は寄っていない画面のもの
   const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
   const mid = (x, y) => fx.toScreenRaw(x * T + T / 2, y * T + T / 2);
-  const labelUp = (gg, BB, text, x, y, color, size) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }); };
+  const labelUp = (gg, BB, text, x, y, color, size, o) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }, o); };
+  const standing = (x, y) => (x === hero.tx && y === hero.ty) || Boolean(exp.unitAt?.(x, y));   // だれか立っているマスの数字は、足の上に出す（ほかのマスの数字は、体のうしろ）
   const dark = (combat?.darkTurns ?? 0) > 0;
   const sight = combat?.darkSight ?? B.signature.dark.sight;
   const near = (x, y) => !dark || Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) <= sight;
   // 主人公の足もと（画面の座標）
   const ho = overlays.find((o) => o.unit === hero);
   const heroFeet = ho ? { x: ho.x, y: ho.y } : viewZoom.apply(mid(hero.tx, hero.ty));
+  // 組の札が、よける所：立っている子と主人公の体・もう置いた札
+  const sh = viewZoom.persp?.on ? viewZoom.persp.tileShift ?? 0 : 0;
+  const at = (x, y, dy) => { const c = mid(x, y); return viewZoom.apply({ x: c.x, y: c.y + dy * T + sh }); };
+  const bodyAt = (p, s) => ({ x0: p.x - 24 * s, x1: p.x + 24 * s, y0: p.y - B.tile.spriteH * s, y1: p.y });
+  const heroPt = at(hero.tx, hero.ty, 0);
+  const taken = [bodyAt(heroPt, viewZoom.scaleAt(mid(hero.tx, hero.ty))), ...overlays.map((o) => bodyAt(o, o.s ?? 1))];
   g.save();
   const g0 = g;
   g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面（寄り・傾き・遠近）
@@ -251,7 +282,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
         g.stroke();
       } else if (k.pattern === 'timed' || k.order) {
         g.globalAlpha = 0.95;
-        labelUp(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)));
+        labelUp(g, B, String(k.delay), c.x, c.y, urgent ? '#ffffff' : '#ffd6ec', Math.round(T * (urgent ? 0.42 : 0.34)), { low: !standing(t.x, t.y) });
       } else if (k.reflected || t.reflected) {
         g.globalAlpha = 0.8;
         g.fillStyle = '#ffffff';
@@ -296,7 +327,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.strokeRect(p.x + 4, p.y + 4, T - 8, T - 8);
       g.setLineDash([]);
       g.globalAlpha = 0.8;
-      labelUp(g, B, '段', c.x, c.y, '#e8f6ff', Math.round(T * 0.26));
+      labelUp(g, B, '段', c.x, c.y, '#e8f6ff', Math.round(T * 0.26), { low: true });
     }
     // 安全地帯の穴：白いハート
     for (const h of k.holes ?? []) {
@@ -332,10 +363,13 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     // 組の札：型の名前と残りターン（最初のマスの上）
     const first = k.center ?? k.tiles[0];
     if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
-      const c = mid(first.x, first.y);
+      const name = `${P.mark} ${k.label}${k.fake || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`;
+      const spot = groupLabelSpot({ tiles: k.tiles, from: first, half: Math.max(30, name.length * 7), toScreen: at, taken, ok: (x, y) => vis(x, y) && near(x, y) });
+      taken.push(spot.rect);
+      const c = mid(spot.x, spot.y);
       g.globalAlpha = 0.95;
-      labelUp(g, B, `${P.mark} ${k.label}${k.fake || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`, c.x, c.y - T * 0.78, k.awake ? GOLD : '#ffd6ec', 14);
-      if (!k.fake) labelUp(g, B, `あと ${k.delay}`, c.x, c.y - T * 0.42, k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18);
+      labelUp(g, B, name, c.x, c.y + T * (spot.up ? -0.78 : 0.86), k.awake ? GOLD : '#ffd6ec', 14);
+      if (!k.fake) labelUp(g, B, `あと ${k.delay}`, c.x, c.y + T * (spot.up ? -0.42 : 0.54), k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18);
     }
   }
 

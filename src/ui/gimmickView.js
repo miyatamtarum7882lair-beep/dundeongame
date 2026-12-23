@@ -9,9 +9,9 @@ import { foxDoomView, DOOM_NAME } from '../battle/girls/stage4/foxDoom.js';
 
 // 半 3D の傾き（2026-12-02）：文字は縮みを打ち消して、まっすぐ
 //   遠近（2026-12-02）：地面の絵の中の文字は、画面に、あとから（そのときの書き方を写しておく）
-function textUp(g, method, text, x, y) {
+function textUp(g, method, text, x, y, o) {
   const st = { font: g.font, fillStyle: g.fillStyle, strokeStyle: g.strokeStyle, lineWidth: g.lineWidth, textAlign: g.textAlign, textBaseline: g.textBaseline, globalAlpha: g.globalAlpha, lineJoin: g.lineJoin };
-  viewZoom.textAt(g, x, y, (gc, px, py) => { Object.assign(gc, st); gc[method](text, px, py); });
+  viewZoom.textAt(g, x, y, (gc, px, py) => { Object.assign(gc, st); gc[method](text, px, py); }, o);
 }
 
 function heartPath(g, x, y, s) {
@@ -198,12 +198,12 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       if (g.__ground) {
         // 遠近：辺の両端を、それぞれ画面へ（あとから、画面に描く）
         const G = g.__ground;
-        G.texts.push(() => {
+        G.texts.push((to) => {
           const A = viewZoom.apply({ x: E.ax, y: E.ay + (G.sh ?? 0) });
           const Bp = viewZoom.apply({ x: E.bx, y: E.by + (G.sh ?? 0) });
           const hA = wallH * viewZoom.scaleAt({ x: E.ax, y: E.ay }) * viewZoom.k;
           const hB = wallH * viewZoom.scaleAt({ x: E.bx, y: E.by }) * viewZoom.k;
-          G.g.save(); paint(G.g, A, Bp, hA, hB); G.g.restore();
+          to.save(); paint(to, A, Bp, hA, hB); to.restore();
         });
       } else paint(g, { x: E.ax, y: E.ay }, { x: E.bx, y: E.by }, wallH, wallH);
     }
@@ -279,11 +279,12 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const t = l.kinds.map((k) => SYNERGY_KINDS[k]?.label ?? k).join('・');
+    const ty = Math.max(a.y, b.y) + 24;   // 2026-12-23：二人の足もとの床に（前は、二人のあいだに立っている子・主人公の胴に重なっていた）
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
-    textUp(g, 'strokeText', t, mx, my + 10);
+    textUp(g, 'strokeText', t, mx, ty, { low: true });
     g.fillStyle = '#ffffff';
-    textUp(g, 'fillText', t, mx, my + 10);
+    textUp(g, 'fillText', t, mx, ty, { low: true });
     g.restore();
   }
 

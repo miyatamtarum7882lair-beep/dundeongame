@@ -685,6 +685,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     }
     viewZoom.groundEnd(g0, g);
     g = g0;
+    if (lifted.length) viewZoom.drawUnder(g0, (g) => {   // 2026-12-23：高い床のマスも、キャラの足の下に
     for (const { s, foe, lift } of lifted) {
       g.save();
       viewZoom.liftedRectPath(g, s.x + 4, s.y + 4, T - 8, T - 8, lift);
@@ -697,6 +698,7 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
       g.stroke();
       g.restore();
     }
+    });
     // 予想ダメージ・さわり率は、攻撃準備の名札へ移した（2026-12-13。ui/aimMode.js）
   }
 
@@ -806,9 +808,13 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     g.globalAlpha = pulse;
     g.shadowColor = color;
     g.shadowBlur = 10;
-    if (lift) viewZoom.liftedRectPath(g, s.x + 3, s.y + 3, T - 6, T - 6, lift);
-    else { g.beginPath(); g.roundRect(s.x + 3, s.y + 3, T - 6, T - 6, 10); }
-    g.stroke();
+    const edge = (gc) => {
+      if (lift) viewZoom.liftedRectPath(gc, s.x + 3, s.y + 3, T - 6, T - 6, lift);
+      else { gc.beginPath(); gc.roundRect(s.x + 3, s.y + 3, T - 6, T - 6, 10); }
+      gc.stroke();
+    };
+    if (lift) viewZoom.drawUnder(g, (gc) => { gc.save(); Object.assign(gc, { lineWidth: 2.5, strokeStyle: color, globalAlpha: pulse, shadowColor: color, shadowBlur: 10 }); edge(gc); gc.restore(); });   // 2026-12-23：キャラの足の下に
+    else edge(g);
     g.globalAlpha = 1;
     g.shadowBlur = 0;
     if (label) {

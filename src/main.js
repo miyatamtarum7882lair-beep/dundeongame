@@ -1169,7 +1169,11 @@ combat.on('girlGrowth', (info) => girlGrowth.push(info));
 const hudBarFx = new HudBarFx();
 //   2026-12-17：我慢のしずくをチャームポイントへ吸い寄せる流れ（pullTo・siphon）は外した。しずくはふつうにこぼれる
 // 台詞の順番を作るための、少し遅れた処理
-combat.on('later', ({ sec, fn }) => later(sec, fn));
+// 「あとで」：待っているあいだに拠点へ戻った・次の冒険に入ったら、動かさない（2026-12-23。前の冒険の技の続きが、次の冒険に届かないように）
+combat.on('later', ({ sec, fn }) => {
+  const run = combat.runEpoch;
+  later(sec, () => { if (combat.runEpoch === run) fn(); });
+});
 combat.on('defeatRecap', (info) => {
   if (!exploration.arena && combat.defeated) runEndTitle = 'ゲームオーバー';
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
@@ -2543,8 +2547,12 @@ function syncLimitView() {
   viewZoom.update(lim ? (B.limit?.zoom ?? 1.06) : 1, center, dt);
 }
 
-// 女の子のドット絵を、煙・霧・技の演出で隠さない（2026-12-04。ui/spriteClear.js）
-const spriteClear = createSpriteClear();
+// 主人公・女の子・仲間のドット絵を、床の印・煙・霧・技の演出で隠さない（2026-12-04・2026-12-23。ui/spriteClear.js）
+const spriteClear = createSpriteClear({
+  B, viewZoom,
+  getDrawn: () => (titleActive ? [] : (dungeonView._drawn ?? []).map((d) => (d.unit === exploration.hero ? { ...d, k: dungeonView.heroShrinkK(exploration) } : d)))
+});
+viewZoom.under = (g, draw) => spriteClear.under(g, draw);   // 予告のマス・攻撃のマスなど、床の印は、足の下に
 const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.unit.hiding);
 // 大きな文字・吹き出しがよける相手（battleFx.layoutText。2026-12-04）：敵の名札・HP・予告の札と、女の子の体
 //   捕まった NPC・こすり合わせの頭上の表示も（円 → 四角）
@@ -2562,11 +2570,14 @@ function render() {
     dungeonView.draw(gPixel, exploration, battleFx.offset);
     worldDrawnMap = exploration.map;
   }
-  aim.dimPass(gHires, (g) => battleFx.drawTint(g));   // 攻撃準備のあいだは、画面の色付けも薄く
+  spriteClear.frame();
+  spriteClear.redraw(gHires, flashbackFx.strength() * B.render.charMask.keep);   // フラッシュバック：ぼけるのは景色だけ。キャラは、くっきり（2026-12-23）
+  const CLEAR = B.render.charMask;
+  aim.dimPass(gHires, (g) => spriteClear.pass(g, Boolean(battleFx.tint || battleFx.washes.length), (f) => battleFx.drawTint(f), CLEAR.tint));   // 攻撃準備のあいだは、画面の色付けも薄く
   crest.drawVignette(gHires);
   const girls = titleActive ? [] : girlSpots();
-  spriteClear.pass(gHires, exploration.halls?.length ? girls : [], drawHallMist);   // 演出が無いときは、裏の絵を使わない
-  world.drawTraps(gHires);
+  spriteClear.pass(gHires, Boolean(exploration.halls?.length), drawHallMist);   // 演出が無いときは、裏の絵を使わない
+  if (exploration.traps?.length) spriteClear.under(gHires, (f) => world.drawTraps(f));
   aim.dimPass(gHires, (g) => {   // 攻撃準備のあいだは薄く（投げキッス・分身・予告など。2026-12-08）
   drawGimmicks(g, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);   // 強敵の仕掛け（結界・場・罠・投げキッス・分身の目印）
   drawSignature(g, exploration, combat, battleFx, B, clock.time, dungeonView.overlays);
@@ -2621,12 +2632,11 @@ function render() {
   if (!combat.bound && !combat.defeated && !combat.intentsHidden?.()) drawIntentBadges(g, combat.darkTurns > 0 ? { ...dungeonView, overlays: dungeonView.overlays.filter((o) => !combat.intentHiddenFor?.(o.unit)) } : dungeonView, B, clock.time, (u) => (u.intent?.skillId ? combat.skillLabel(u.intent.skillId, u) : ''), hudScaleOf(save));
   world.drawPairBonds(g);
   world.drawEarLocks(g);   // 耳拘束：吸い付いている子の演出
-  pairView.draw(g, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back');
+  spriteClear.pass(g, Boolean(pairView.fades?.size), (f) => pairView.draw(f, pairAnchor, (u) => combat.theme(u), (pr) => combat.bonds.progress(pr), (pr) => combat.bonds.remainingSec(pr), pairMarks, 'back'), CLEAR.vision);   // 2026-12-23：うしろの子・主人公が、丸い絵の下に隠れない
   if (rubGaze) drawRubGazeVeil(g, rubGaze.k);
   drawNpcLabels(g);
   drawBaseLabels(g);   // 拠点の置き物・立ち姿の名札
-  effects.drawDrainAuras(g);
-  effects.drawHeroDensityAura(g);
+  spriteClear.pass(g, !titleActive, (f) => { effects.drawDrainAuras(f); effects.drawHeroDensityAura(f); });   // 足もとの光・立ちのぼる粒は、体のうしろに（2026-12-23）
   world.drawDarkness(g);
   world.drawDusk(g);   // 夕暮れの野ばら
   world.drawWarnTiles(g);    // 予告のマス（シーフちゃんの背中 など）
@@ -2644,13 +2654,15 @@ function render() {
   charmBurn.draw(g);   // 目に焼き付いたチャームポイント（見せつけ返し）
   for (const v of Object.values(charmDocks)) v.draw(g);   // 焼き付いた胸・見物しているむちむちギャル
   // 2026-11-24：主人公にかかるハートの演出で、チャームポイントの絵が隠れていた。ハート・火花を先に描き、絵はその上（数字・吹き出しは、さらに上）
-  spriteClear.pass(g, battleFx.items.length || heartFx.items.length ? girls : [], (g) => { battleFx.drawWorld(g, 'fx'); heartFx.draw(g); });
+  //   2026-12-23：床のもの（魔法陣など）は足の下・ハートや煙は体のうしろに。当たった一瞬の印だけ、体の上に
+  spriteClear.pass(g, Boolean(battleFx.items.length || heartFx.items.length), (f, cut) => { battleFx.drawWorld(f, 'under'); cut(1); battleFx.drawWorld(f, 'over'); heartFx.draw(f); });
+  battleFx.drawWorld(g, 'hit');
   flashbackFx.drawArt(g);   // チャームポイントの一瞬（フラッシュバック）
   charmStrike.draw(g);   // チャームポイントで、直接責められる
   soloView.draw(g);   // 技で果てる「その子のシーン」：一枚絵と台詞（経験値のポップアップは、この上に）
   battleFx.drawWorld(g, 'text');
   skillHud.drawFlash(g);
-  spriteClear.pass(g, battleFx.screen?.length ? girls : [], (g) => battleFx.drawScreen(g));
+  spriteClear.pass(g, Boolean(battleFx.screen?.length), (f) => battleFx.drawScreen(f), CLEAR.tint);
   if (surroundK > 0.01) drawSurroundVignette(g, surroundK);   // 包囲：画面が狭く暗く（2026-11-30。HUD の下）
   bodyMarks.draw(g);   // 体の痕（キスマークの下に）
   kissMarks.draw(g);
@@ -2842,7 +2854,7 @@ function render() {
   skillHud.drawBanner(gHires);
   if (!soloView.active() && !aim.active()) skillHud.drawSubtitle(gHires);   // 技の最中の台詞（2026-12-05）
   effects.drawTurnBanner(gHires);
-  flashbackFx.drawOverlay(gHires);
+  spriteClear.pass(gHires, Boolean(flashbackFx.active), (f) => flashbackFx.drawOverlay(f), CLEAR.vision);
   onomaLayer.draw(gHires);   // ぴゅっぴゅのオノマトペ（いちばん上。2026-12-16）
   if (!soloView.active() && !skillHud.subtitleActive()) floatLog.draw(gHires, logRect());   // 字幕の間も、重ならないように   // その子のシーンの間は、台詞と重ならないように隠す
   // 状態アイコンにカーソルを合わせたら、名前と状態
@@ -3141,7 +3153,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { academyFx, duoPinchFx, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { academyFx, duoPinchFx, battleFx, heartFx, flashbackFx, kissMarks, bodyMarks, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

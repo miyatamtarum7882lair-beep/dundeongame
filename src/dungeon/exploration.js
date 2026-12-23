@@ -119,6 +119,10 @@ export class Exploration extends Emitter {
     this.blindLeft = 0;          // 目隠しの手（エリート）は、階をまたがない
     this.hiddenTiles = [];
     this.comboAfters = [];      // 組み合わせ技の余韻のイベント（2026-12-04。combatComboScene.js）。階をまたがない
+    this.stairsForgetUntil = 0;  // 階段の場所を忘れた（香り。combatTease.js）：その階のターンの数なので、階をまたがない（2026-12-23。前は、次の階・次の冒険でも忘れたままだった）
+    this.scheme = null;          // 組の企み（combatPlot.js）：動いている企み・その階で使った組・駆けつけた人数。「その階で 1 回だけ」なのに、消していなかった（2026-12-23）
+    this.schemeUsed = {};
+    this.schemeSpawned = 0;
     const { B, save } = this;
     const run = save.currentRun;
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;
@@ -354,6 +358,18 @@ export class Exploration extends Emitter {
     this.pendingDetour = null;
     this.travel = null;
     this.buffer = null;
+    this.scheme = null;           // 組の企み・「動けない」の帯・援軍や草むらの待ち時間は、冒険をまたがない（2026-12-23）
+    this.schemeReady = 0;
+    this.turnStun = false;
+    this.turnLabel = null;
+    this.turnBannerSec = 0;
+    this.turnLockSec = 0;
+    this.bindCallReadyTurn = 0;
+    this.grassAmbushReadyTurn = 0;
+    this.waveQueue = [];
+    this.prisonCells = [];
+    this.fountain = null;
+    this.huntNight = null;
     // 面影の間の立ち姿（一枚絵・チャームポイントを設定できる）：2026-12-11、堕ちた仲間は堕ちる前から・エロ味方も、会う前から並べる（前は、堕ちてから・エロ味方は無し）
     // もう一度の門（2026-12-19）：さっき行ったステージ（save.persistent.lastStageId。ui/stageFlow.js の enterStage が書く）
     const lastId = this.save.persistent.lastStageId;
@@ -3572,6 +3588,7 @@ export class Exploration extends Emitter {
     const c = this.combat;
     if (c.defeated || this.defeatSeq) return '負けている最中は戻れない';
     if (c.bound) return '拘束されている間は戻れない';
+    if (c.solo || c.climax?.isClimax?.()) return '果てている最中は戻れない';   // 2026-12-23：ひとりの場面が、途中のまま拠点に残っていた
     if (c.encore || c.choice || c.inviteSequence) return '誘われている最中は戻れない';
     if (this.enemyPhase) return '敵の番が終わるまで待って';
     return null;
@@ -3584,11 +3601,13 @@ export class Exploration extends Emitter {
     const p = this.save.persistent;
     p.runCount += 1;
     this.cashOutGold('retreat');
-    noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：拠点の画面（retreat の受け手）より前に、いまのレベルを持ち帰る
-    this.emit('retreat');
     this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
+    noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：いまのレベルを持ち帰る
     resetRun(this.save);
     this.combat.eco.applyNewRun();
+    // 2026-12-23：拠点の画面は、負け・クリアと同じく、片付けたあとで。前は先に出していたので、精算が 2 回走り、
+    //   2 回めの結果が残って、次の冒険の精算（さらわれた仲間）が飛ばされていた
+    this.emit('retreat');
     return null;
   }
 

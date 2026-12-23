@@ -141,9 +141,11 @@ function makeParticles(n, speedLo, speedHi, sizeLo, sizeHi, colors, base = 0, sp
 //   2026-12-22：近い順。数字は昇るので、出てから消えるまでの場所で、重ならない所を選ぶ（BattleFx.damageSlot）
 const DAMAGE_SLOTS = [[0, 0], [-48, -8], [48, -8], [-74, -20], [74, -20], [-38, -50], [38, -50], [-112, -46], [112, -46], [0, -80], [-76, -84], [76, -84], [0, 44], [-60, 40], [60, 40]];
 /** 数字が、出てから t（0〜1）で、どれだけ昇ったか */
-const damageRise = (it, t) => (it.icon && it.big ? 20 : 48) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように）
+const damageRise = (it, t) => (it.style?.rise ?? (it.icon && it.big ? 20 : 48)) * (1 - Math.pow(1 - t, 2));   // 失った能力（アイコンつき）は、あまり昇らない（並んだものが重ならないように）
 /** 数字の幅の半分（目安。測らない：描く前に決めるので） */
-const damageHalfW = (it) => { let n = 0; for (const ch of String(it.text)) n += ch.charCodeAt(0) < 256 ? 0.62 : 1; return (n * (it.big ? 30 : 24)) / 2 + (it.icon ? 18 : 0) + 3; };
+const damageHalfW = (it) => { let n = 0; for (const ch of String(it.text)) n += ch.charCodeAt(0) < 256 ? 0.62 : 1; return (n * (it.style?.size ?? (it.big ? 30 : 24))) / 2 + (it.icon ? 18 : 0) + 3; };
+/** 数字が顔にかかるのを、ほかの数字と重なるのにくらべて、どれだけ嫌うか（2026-12-23） */
+const FACE_COST = 0.6;
 
 function drawDamage(g, it, t) {
   const rise = damageRise(it, t);
@@ -323,16 +325,24 @@ function drawFlow(g, it) {
   g.restore();
 }
 
+/** 演出の、置き場所（ワールドの座標）：中心のあるものは中心、両端しか無いものは、着く先 */
+function anchorOf(it) {
+  if (it.x != null) return { x: it.x, y: it.y };
+  if (it.cx != null) return { x: it.cx, y: it.cy };
+  return it.to ?? it.from ?? { x: 0, y: 0 };
+}
+
 function drawCloud(g, it) {
+  const sc = it.sc ?? 1;   // 奥行きの大きさ（遠近のとき。drawWorldPersp）
   g.save();
   for (const p of it.puffs) {
     const local = it.age - p.delay;
     if (local < 0 || local > p.life) continue;
     const k = local / p.life;
     const tr = easeOut(Math.min(1, k * 1.25));
-    const x = it.from.x + (it.to.x - it.from.x) * tr + p.ox * k;
-    const y = it.from.y + (it.to.y - it.from.y) * tr + p.oy * k - p.lift * k;
-    const r = p.r0 + (p.r1 - p.r0) * k;
+    const x = it.from.x + (it.to.x - it.from.x) * tr + p.ox * k * sc;
+    const y = it.from.y + (it.to.y - it.from.y) * tr + (p.oy - p.lift) * k * sc;
+    const r = (p.r0 + (p.r1 - p.r0) * k) * sc;
     g.globalAlpha = it.alpha * Math.sin(Math.min(1, k * 1.15) * Math.PI) * 0.9;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
     grad.addColorStop(0, p.color);
@@ -886,9 +896,17 @@ const DRAWERS = {
 };
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
+//   2026-12-23：HIT_KINDS は、当たった一瞬の印。キャラの体の上に、そのまま描く（ほかの演出は、体のうしろに見えるように抜く。ui/spriteClear.js）
 const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
 const lvFont = (n) => (n >= 5 ? 15 : n >= 2 ? 17 : 19);
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
+const HIT_KINDS = new Set(['impact', 'slash']);
+/** 描く順の組：under（床）→ over（体にかかる）→ hit（一瞬の印）→ text（文字） */
+export function fxLayerOf(it) {
+  if (GROUND_KINDS.has(it.kind)) return 'under';
+  if (TOP_KINDS.has(it.kind)) return 'text';
+  return HIT_KINDS.has(it.kind) || it.hit ? 'hit' : 'over';
+}
 
 const range = (v, lo, hi) => (Array.isArray(v) ? rand(v[0], v[1]) : (v ?? rand(lo, hi)));
 const MAX_ITEMS = 240;
@@ -973,6 +991,7 @@ export class BattleFx {
    * 数字の置き場所（2026-12-22）：いま出ている数字と、消えるまで重ならない、いちばん近いずらし先 [ox, oy]。
    *   前は、出た瞬間の、マップの上での近さだけを見ていた（縦に並んだ 2 人の数字が、遠近で寄って、昇るうちに重なっていた）。
    *   どこも空いていなければ、重なりのいちばん少ない所
+   *   2026-12-23：主人公と女の子の顔も、よける（だれがどこにいるか、分かるように）。「+○ EXP」の数字も、同じ置き方
    */
   damageSlot(it) {
     const DT = 0.12;
@@ -980,13 +999,14 @@ export class BattleFx {
       const p = this.toScreen(d.x + ox, d.y + oy);
       const s = this.scaleAt(d.x + ox, d.y + oy);
       const hw = damageHalfW(d) * s;
-      const hh = (d.big ? 17 : 14) * s;
+      const hh = (d.style ? d.style.size * 0.55 : d.big ? 17 : 14) * s;
       const out = [];
-      for (let a = d.age; a < d.life * 0.85; a += DT) out.push({ x: p.x + d.dx * s, y: p.y - damageRise(d, a / d.life) * s, hw, hh });
+      for (let a = d.age; a < d.life * 0.85; a += DT) out.push({ x: p.x + (d.dx ?? 0) * s, y: p.y - damageRise(d, a / d.life) * s, hw, hh });
       return out;
     };
-    const live = this.items.filter((d) => d.kind === 'damage' && d.age < d.life * 0.85 && Math.abs(d.x - it.x) < 420 && Math.abs(d.y - it.y) < 420).map((d) => track(d, 0, 0));
-    if (!live.length) return DAMAGE_SLOTS[0];
+    const faces = this.faceRects();
+    const live = this.items.filter((d) => (d.kind === 'damage' || d.kind === 'expGain') && d.age < d.life * 0.85 && Math.abs(d.x - it.x) < 420 && Math.abs(d.y - it.y) < 420).map((d) => track(d, 0, 0));
+    if (!live.length && !faces.length) return DAMAGE_SLOTS[0];
     let best = DAMAGE_SLOTS[0];
     let least = Infinity;
     for (const slot of DAMAGE_SLOTS) {
@@ -1000,10 +1020,31 @@ export class BattleFx {
         }
         if (sum >= least) break;
       }
+      for (const f of faces) {
+        if (sum >= least) break;
+        for (const m of me) {
+          const w = Math.min(m.x + m.hw, f.x1) - Math.max(m.x - m.hw, f.x0);
+          const h = Math.min(m.y + m.hh, f.y1) - Math.max(m.y - m.hh, f.y0);
+          if (w > 0 && h > 0) sum += w * h * FACE_COST;
+        }
+      }
       if (sum === 0) return slot;
       if (sum < least) { least = sum; best = slot; }
     }
     return best;
+  }
+
+  /** 主人公と、見えている女の子の顔のあたり（画面の四角） */
+  faceRects() {
+    const out = (this.getObstacles?.().girls ?? []).map((o) => { const s = o.s ?? 1; return { x0: o.x - 15 * s, x1: o.x + 15 * s, y0: o.y - 92 * s, y1: o.y - 56 * s }; });
+    const h = this.getHero?.();
+    if (h) {
+      const a = this.toScreen(h.x, h.top);
+      const b = this.toScreen(h.x, h.feet);
+      const tall = b.y - a.y;
+      out.push({ x0: a.x - tall * 0.16, x1: a.x + tall * 0.16, y0: a.y + tall * 0.08, y1: a.y + tall * 0.46 });
+    }
+    return out;
   }
 
   // ワールド座標 → 画面の論理座標
@@ -1054,7 +1095,7 @@ export class BattleFx {
         break;
       case 'sparks':
         this.push({
-          kind: 'particles', x: e.x, y: e.y, gravity: 380, alpha: 1, age: 0, life: 0.38,
+          kind: 'particles', hit: true, x: e.x, y: e.y, gravity: 380, alpha: 1, age: 0, life: 0.38,
           parts: makeParticles(e.count ?? 8, 90, 240, 2, 4, [e.color ?? '#fff0b8', '#ffffff'])
         });
         break;
@@ -1094,10 +1135,14 @@ export class BattleFx {
       }
       case 'expGain': {
         const style = expPopupStyle(e.amount, e.ref, { lowRatio: e.low ?? 0.01, tMax: e.tMax ?? 1 });
-        this.push({
+        const got = {
           kind: 'expGain', x: e.x, y: e.y, text: expPopupText(e.amount), style,
           font: `900 ${style.size}px ${this.fontFamily}`, age: 0, life: style.life
-        });
+        };
+        const [ox, oy] = this.damageSlot(got);
+        got.x += ox;
+        got.y += oy;
+        this.push(got);
         if (style.t > 0.55) {
           this.fireBurst({
             x: e.x, y: e.y, shapes: ['heart', 'heartLine'], colors: [style.color, '#e6d6ff', '#ff4fa3'],
@@ -1515,6 +1560,7 @@ export class BattleFx {
 
   // ワールド座標の演出（ダメージ数字・斬撃・火花など）
   //   part（2026-11-24）：'fx' はハート・火花など、'text' は数字と吹き出し（チャームポイントの絵を、そのあいだに描く）。'all' は両方
+  //   2026-12-23：'fx' を分けて描くときは 'under'（床）・'over'（体にかかる）・'hit'（当たった一瞬の印）。fxLayerOf
   drawWorld(g, part = 'all') {
     if (viewZoom.persp.on) { this.drawWorldPersp(g, part); return; }
     const cam = this.getCam();
@@ -1522,9 +1568,11 @@ export class BattleFx {
     viewZoom.transform(g);   // 限界の寄り（2026-12-01）
     g.translate(-Math.round(cam.x + this.offset.x), -Math.round(cam.y + this.offset.y));
     if (part !== 'text') {
-      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
-      for (const it of this.items) {
-        if (GROUND_KINDS.has(it.kind) || TOP_KINDS.has(it.kind)) continue;
+      if (part !== 'over' && part !== 'hit') for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
+      if (part !== 'under') for (const it of this.items) {
+        const layer = fxLayerOf(it);
+        if (layer !== 'over' && layer !== 'hit') continue;
+        if ((part === 'over' || part === 'hit') && layer !== part) continue;
         if (it.kind === 'swallow') {   // 丸呑みの触手：主人公より奥なら、主人公の姿の所は描かない（ワールドの座標で）
           const h = this.getHero?.();
           g.save();
@@ -1537,7 +1585,7 @@ export class BattleFx {
       }
     }
     // 文字（数字・吹き出し）は、半 3D の傾きの縮みを打ち消して、まっすぐ（2026-12-02）
-    if (part !== 'fx') {
+    if (part === 'text' || part === 'all') {
       this.layoutText();   // 2026-12-04：重ならないように並べ直す
       for (const it of this.items) {
         if (!TOP_KINDS.has(it.kind)) continue;
@@ -1558,19 +1606,26 @@ export class BattleFx {
   drawWorldPersp(g, part) {
     const P = (pt) => (pt && typeof pt.x === 'number' ? { ...pt, ...this.toScreen(pt.x, pt.y) } : pt);
     const proj = (it) => {
-      const q = this.toScreen(it.x ?? 0, it.y ?? 0);
+      const at = anchorOf(it);
+      const q = this.toScreen(at.x, at.y);
       const o = { ...it, x: q.x, y: q.y };
+      if (it.cx != null) { o.cx = q.x; o.cy = q.y; }   // 斬撃（2026-12-23：前は、写していなくて、画面の外に描かれていた）
       if (it.from) o.from = P(it.from);
       if (it.to) o.to = P(it.to);
       return o;
     };
     // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
     const cam3 = viewZoom.persp;
-    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck', 'tether']);   // 両端の点を写すもの：大きさは変えない
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck', 'tether', 'cloud']);   // 両端の点を写すもの：大きさは変えない
     const draw = (it) => {
       const q = proj(it);
-      if (LINE_KINDS.has(it.kind)) { DRAWERS[it.kind]?.(g, q, it.age / it.life); return; }
-      const raw = this.toScreenRaw(it.x ?? 0, it.y ?? 0);
+      const at = anchorOf(it);
+      const raw = this.toScreenRaw(at.x, at.y);
+      if (LINE_KINDS.has(it.kind)) {
+        if (it.kind === 'cloud') q.sc = cam3.ground(raw.x, raw.y).s * viewZoom.k;   // 煙：玉の大きさだけ、奥行きに合わせる
+        DRAWERS[it.kind]?.(g, q, it.age / it.life);
+        return;
+      }
       let a0 = cam3.ground(raw.x, raw.y);
       let a1 = cam3.ground(raw.x, raw.y - 1);
       // 2026-12-17：地下室・すり鉢の底（カメラが床まで下りる）：大きさ・寝かせ方は、いまの床の高さ（H）で測る。
@@ -1593,11 +1648,11 @@ export class BattleFx {
       g.restore();
     };
     g.save();
-    if (part !== 'text') {
-      for (const it of this.items) if (GROUND_KINDS.has(it.kind)) draw(it);
-      for (const it of this.items) if (!GROUND_KINDS.has(it.kind) && !TOP_KINDS.has(it.kind)) draw(it);
+    for (const layer of ['under', 'over', 'hit']) {
+      if (part !== layer && part !== 'fx' && part !== 'all') continue;
+      for (const it of this.items) if (fxLayerOf(it) === layer) draw(it);
     }
-    if (part !== 'fx') {
+    if (part === 'text' || part === 'all') {
       // 主人公の体に重なる文字・吹き出しは、薄く（2026-12-02。主人公が見えなくならないように）
       const hr = this.heroRect();
       this.layoutText();   // 2026-12-04：重ならないように並べ直す

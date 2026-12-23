@@ -689,7 +689,7 @@ async function main() {
       }
       if (!clear) errors.push('演出の下の女の子：何もかぶっていない場面を、4 回とも作れなかった');
       else {
-        // 大きな粒を、体の真ん中に重ねる（cloud は、いま正しい場所に描かれない：AI_HANDOFF_CURRENT.md の既知の残件）
+        // 大きな粒を、体の真ん中に重ねる
         await evalJs(`(() => { const c = window.__game.combat; const b = c.body(window.__fxGirl); c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['dot'], colors: ['#ffb3d9', '#ffffff'], count: 70, speed: [4, 40], size: [22, 40], life: 3, gravity: 0 }); return true; })()`);
         await sleep(500);
         await shot('8-fx-over-girl');
@@ -702,6 +702,30 @@ async function main() {
         if (!(fxA.off > 0.15)) errors.push(`演出の下の女の子：煙が、女の子にかかっていない（${fxA.off}）`);
         else if (!(fxA.on < fxA.off * 0.6)) errors.push(`演出が女の子を隠している（体のところの濃さ：抜く ${fxA.on}・抜かない ${fxA.off}）`);
         step(`演出の層の濃さ（女の子の体）：抜く ${fxA.on}・抜かない ${fxA.off}`);
+        // 2026-12-23：主人公も・床の予告のマスも・フラッシュバックのあいだも（どれも、体の真ん中の、演出の層の濃さで）
+        const both = await evalJs(`(async () => {
+          const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero; const out = {};
+          const top = [...document.querySelectorAll('#game canvas, .game canvas')].filter((q) => q.width > 0).pop(); const ctx = top.getContext('2d'); const k = top.width / g.B.render.logicalWidth;
+          const at = (o, hgt) => { const d = ctx.getImageData(Math.round(o.x * k) - 4, Math.round((o.y - hgt * 0.45) * k) - 4, 9, 9).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i]; return Math.round(a / (d.length / 4) / 255 * 100) / 100; };
+          const hero = () => at(g.dungeonView.heroSpot, g.dungeonView.heroSpot.h);
+          const pair = () => { g.renderOnce(); const on = hero(); g.spriteClear.enabled = false; g.renderOnce(); const off = hero(); g.spriteClear.enabled = true; return { on, off }; };
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          g.battleFx.items.length = 0; g.heartFx.items.length = 0; const b = c.body(h);
+          c.fx({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['dot'], colors: ['#ffb3d9', '#ffffff'], count: 70, speed: [4, 40], size: [22, 40], life: 3 }); await wait(400); out['粒（主人公）'] = pair();
+          g.battleFx.items.length = 0; const tiles = []; for (let y = -3; y <= 1; y++) for (let x = -2; x <= 2; x++) tiles.push({ x: h.tx + x, y: h.ty + y });
+          const keep = ex.strikes; ex.strikes = [{ id: 9901, group: 9901, pattern: 'area', label: '確認', tiles, center: { x: h.tx, y: h.ty }, delay: 1, total: 3, color: '#ff4fa3', style: {} }]; out['予告のマス（主人公）'] = pair(); ex.strikes = keep;
+          return out;
+        })()`);
+        for (const [name, v] of Object.entries(both)) {
+          if (!(v.off > 0.15)) errors.push(`演出の下のキャラ：${name}：何もかかっていない（${v.off}）`);
+          else if (!(v.on < v.off * 0.6)) errors.push(`演出がキャラを隠している：${name}（抜く ${v.on}・抜かない ${v.off}）`);
+        }
+        step(`演出の層の濃さ：${Object.entries(both).map(([n, v]) => `${n} ${v.on}（抜かない ${v.off}）`).join('・')}`);
+        await evalJs(`(() => { const g = window.__game; g.flashbackFx.start({ kind: 'strong', attr: 'bust', mode: 'full', durationSec: 2 }); return true; })()`);
+        await sleep(450);
+        await shot('8-flashback');
+        const keepK = await evalJs(`(() => { const g = window.__game; g.renderOnce(); return g.flashbackFx.strength() > 0.3 && g.spriteClear.debug().count >= 2; })()`);
+        if (!keepK) errors.push('フラッシュバック：キャラを、くっきり描き直していない');
       }
       step('演出の下の女の子');
     }

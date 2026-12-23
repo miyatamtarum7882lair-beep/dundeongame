@@ -2,12 +2,15 @@
 // 拠点へ戻る・ステージに入る（2026-12-23 main.js から切り出し。動きは変えていない）：
 //   showBaseCamp：題名から・冒険のあと（クリア・撤退・ゲームオーバー）・回想のあとに、拠点（野営地／面影の間）を始める。仲間の精算・出迎え・スキルウェブの進み
 //   enterStage：ステージに入る前の支度（種・レベル・道具・その冒険だけの記録を最初から）をして、1 階を始める
-//   片づけと支度の順番に意味がある（先に演出と戦闘の状態を消す → 仲間の精算 → 拠点を作る → 出迎え）。並べ替えるときは、テストも見る
+//   片づけと支度の順番に意味がある（先に演出と戦闘の状態を消す → 仲間の精算 → 冒険の記録を新品に → 拠点を作る → 出迎え）。並べ替えるときは、テストも見る
+//   2026-12-23：冒険の記録（currentRun）は、拠点に戻るとき・入るとき、どちらも丸ごと新品に（値を選んで消していたので、封印・必殺ゲージ などが次の冒険に残っていた）。
+//     戦闘の側の値は combat.baseReset が、ページを開いた直後の姿に戻す。だから、新しい値を足しても、ここに書き足さなくてよい
 //   テスト：tools/test-stage-flow.mjs
+import { applyDreamToRun } from '../battle/dream.js';
 import { refillItems } from '../battle/refill.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
 import { heroOwnedIds } from '../battle/heroWeb.js';
-import { freshDreamHero, heroCarryLevel, scheduleSave } from '../core/storage.js';
+import { blankRun, freshDreamHero, heroCarryLevel, resetRun, scheduleSave } from '../core/storage.js';
 import { COMPANIONS } from '../data/companions.js';
 import { resetFall } from '../data/corruption.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -37,7 +40,6 @@ export function createStageFlow({
     combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
     boundCharm.clear();
     audio.setMuffle(0);
-    refreshBaseHero();
     resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
     refreshCorruption();
     // 2026-12-11：負けた・撤退・クリアのときは、冒険の記録を消す前に決めてある（exploration.settleRunParty）。それ以外は、ここで
@@ -45,6 +47,9 @@ export function createStageFlow({
     combat.pendingSettle = null;
     const lewdWent = pend?.lewdWent ?? combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
     const settle = pend?.settle ?? combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
+    // 冒険は、ここで終わり（2026-12-23）：負け・クリア・撤退では、もう消してある。冒険の途中でページを読み直した・ゲームを終えたときは、ここで消す
+    resetRun(save);
+    refreshBaseHero();
     exploration.startBase(room, { arrive: room !== 'camp' });
     clearNormalDebuffs();
     scheduleSave(save);
@@ -77,6 +82,9 @@ export function createStageFlow({
 
   /** ステージに入る（拠点の扉から） */
   function enterStage(stageId = 'dungeon') {
+    combat.baseReset?.();   // 拠点の掛け合いの続き・（拠点を通らずに入ったときの）前の冒険の残り
+    combat.pendingSettle = null;
+    blankRun(save);   // 冒険の記録は、まっさらから（2026-12-23）
     save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
     save.persistent.lastStageId = stageId;   // 2026-12-19：拠点の「もう一度の門」・帯の「もう一度」（さっきのステージへ、すぐ入り直す）
     save.currentRun.webStart = webSnapshotAll(save.persistent, B);   // この冒険で、スキルウェブがどれだけ進んだか（帰ったときに全体図で見せる）
@@ -86,37 +94,21 @@ export function createStageFlow({
     save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
     delete save.persistent.dreamEnemyLevels;
     save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
-    save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
     // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
     const carried = heroCarryLevel(save.persistent, B, { enter: true });
     freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
     if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点のレベルもどし薬で、戻せた）`, color: 'pink', mark: '♥', importance: 'major' });
-    save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
     // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
     { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
     combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
+    // 敗北後の夢で選んだこと（2026-12-23：前は、ここで勇者を作り直したときに消えて、効いていなかった）
+    const dream = applyDreamToRun(save.persistent, save.currentRun);
+    if (dream?.mpMul) floatLog.push({ text: `夢の約束：我慢の最大値 ×${dream.mpMul}（この冒険だけ）`, color: 'pink', mark: '♥', importance: 'major' });
+    if (dream?.gold) floatLog.push({ text: `夢の約束：所持金 +${dream.gold}G`, color: 'pink', mark: '♥', importance: 'major' });
     // ダンジョンに入るときは、HP と MP を全回復
     save.currentRun.hero.hp = save.currentRun.hero.maxHp;
     save.currentRun.hero.mp = save.currentRun.hero.maxMp;
     const h0 = save.currentRun.hero;
-    // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶・装身具・追ってくる子）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
-    save.currentRun.kills = 0;
-    // 身を委ねる（2026-12-08）：このランで委ねた・迷って引き返した回数
-    save.currentRun.yielded = 0;
-    save.currentRun.yieldBacked = 0;
-    save.currentRun.yieldBackedTotal = 0;
-    save.currentRun.yieldHinted = false;
-    save.currentRun.runSkills = {};
-    save.currentRun.runSkillOffer = null;
-    save.currentRun.runSkillOfferTitle = null;
-    save.currentRun.skillSlots = [];
-    save.currentRun.skillCd = {};
-    save.currentRun.skillTaken = {};   // 補習で取り上げられたスキル（2026-12-05）
-    save.currentRun.pirateCargo = [];   // 女海賊の積み荷（2026-12-05）
-    save.currentRun.detour = null;
-    save.currentRun.temptMemory = {};
-    save.currentRun.relics = [];
-    save.currentRun.pursuer = null;
     // 装備は床で拾う（デバッグの装備棚で選んでいれば、それを着けて始まる）
     save.persistent.equipment ??= {};
     save.persistent.equipment.armor = null;

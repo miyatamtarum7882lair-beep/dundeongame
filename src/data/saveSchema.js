@@ -121,6 +121,15 @@ export const saveSchema = {
     entryHero: null,        // ステージに入ったときのレベル・経験値（技能「取り戻す」）
     skillSlots: [],         // 覚えたスキル（押して使う技能）の、左上の枠の順
     skillCd: {},            // スキルのクールダウン（ID → 残りターン）
+    skillTaken: {},         // 補習で取り上げられたスキル（2026-12-05）
+    runSkillOfferTitle: null,
+    yielded: 0,             // 身を委ねる（2026-12-08）：この冒険で委ねた・迷って引き返した回数
+    yieldBacked: 0,
+    yieldBackedTotal: 0,
+    yieldHinted: false,
+    pirateCargo: [],        // 女海賊の積み荷（2026-12-05）
+    detour: null,           // 寄り道で選んだ部屋
+    temptMemory: {},        // 誘いの記憶
     erosion: 0,
     floorTheme: null,       // いまの階が特別な階なら { id, attr }（data/floorThemes.js）
     floorMarkRp: 0,         // 必殺技の印の床：帰りにもらえる雪辱ポイント

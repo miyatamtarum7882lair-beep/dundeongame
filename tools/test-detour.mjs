@@ -19,6 +19,7 @@ function enter(stageId = 'dungeon') {
   let first = true;
   Math.random = () => { if (first) { first = false; return 0.999; } return r(); };   // 特別な階にしない
   try { exp.startFloor(1); } finally { Math.random = r; }
+  exp.combat.stairToll = () => false;   // まれに出る「階段番のエリート」に引き止められると、降りられない（2026-12-23）
   return { save, exp, c: exp.combat };
 }
 const enemies = (exp) => exp.units.filter((u) => u.kind === 'enemy' && !u.eventSpawn).length;   // イベント（採用面接の階）で増えた子は数えない

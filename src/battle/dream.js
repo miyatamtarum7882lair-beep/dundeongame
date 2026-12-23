@@ -1,7 +1,7 @@
 // File: src/battle/dream.js
 // 敗北後の夢：HP が 0 になって吸い尽くされたあと、拠点に戻る前に、負かした子が夢に出てくる。
 // 三択に答えると、選んだ内容で次の冒険の始まりが少し変わる（どれを選んでも代償がある）。
-//   persistent.dreamNext = { raceId, choice, mpMul?, gold? }  次の冒険の始まりに economy.applyNewRun が反映して消す
+//   persistent.dreamNext = { raceId, choice, mpMul?, gold? }  次の冒険の始まりに ui/stageFlow.js の enterStage が反映して消す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
@@ -63,7 +63,7 @@ export function applyDream(p, B, raceId, choice) {
   return notes;
 }
 
-/** 次の冒険の始まりに反映して消す（economy.applyNewRun から） */
+/** 次の冒険の始まりに反映して消す（ui/stageFlow.js の enterStage から。2026-12-23：前は冒険の終わりに反映して、入るときに作り直されて消えていた） */
 export function applyDreamToRun(p, run) {
   const d = p.dreamNext;
   if (!d) return null;

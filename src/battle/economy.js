@@ -10,7 +10,6 @@ import { CONDITIONS } from '../data/conditioning.js';
 import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
 import { ARMORS, armorMpRate } from '../data/equipment.js';
 import { addRelic, relicDef } from './relicSystem.js';
-import { applyDreamToRun } from './dream.js';
 import { fallRpMul } from '../data/fallBlessings.js';
 import { trainMaxMp } from './heroTrain.js';
 import { shiftCorruption } from '../data/corruption.js';
@@ -464,7 +463,6 @@ export class Economy {
     const vials = u.startVial ?? 0;   // 小瓶の持ち込み
     if ((p.consumables.manaVial ?? 0) < vials) p.consumables.manaVial = vials;
     this.applyBaseStats();
-    applyDreamToRun(p, this.run);   // 敗北後の夢で選んだこと
   }
 
   /**

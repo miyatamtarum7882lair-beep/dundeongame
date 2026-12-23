@@ -2229,14 +2229,18 @@ export function createWorldOverlays({ B, save, combat, exploration, battleFx, cl
     viewZoom.groundEnd(g0, g);
     for (const { t, s, lift } of lifted) {
       g0.save();
-      viewZoom.liftedRectPath(g0, s.x + 3, s.y + 3, T - 6, T - 6, lift);
-      g0.globalAlpha = 0.25 + 0.3 * pulse;
-      g0.fillStyle = t.color;
-      g0.fill();
-      g0.globalAlpha = 0.6 + 0.4 * pulse;
-      g0.strokeStyle = t.color;
-      g0.lineWidth = 3;
-      g0.stroke();
+      viewZoom.drawUnder(g0, (gc) => {   // 2026-12-23：キャラの足の下に
+        gc.save();
+        viewZoom.liftedRectPath(gc, s.x + 3, s.y + 3, T - 6, T - 6, lift);
+        gc.globalAlpha = 0.25 + 0.3 * pulse;
+        gc.fillStyle = t.color;
+        gc.fill();
+        gc.globalAlpha = 0.6 + 0.4 * pulse;
+        gc.strokeStyle = t.color;
+        gc.lineWidth = 3;
+        gc.stroke();
+        gc.restore();
+      });
       if (t.label) {
         const q = viewZoom.liftedAt(s.x + T / 2, s.y + T / 2, lift);
         g0.globalAlpha = 1;

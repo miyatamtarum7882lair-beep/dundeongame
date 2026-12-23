@@ -11,6 +11,9 @@ export const VIEW = {
     //   bind_side：横から（相手より手前に描く）／bind_down：奥から（相手の後ろ）／bind_up：手前から（背中を向けて、相手より手前）
     // 主人公の輪郭（2026-12-22。ui/heroOutline.js）：手前の子に、頭（体の上から head 割）の minShare 以上が隠れたら、頭と肩の、隠れた所にだけ出す。fill：中のうすい色。faceY・faceR：手前の子の顔（足もとからの高さ・半径。背の高さの割合）には、かけない
     heroOutline: { enabled: true, head: 0.42, minShare: 0.4, color: '#bfe9ff', width: 1.4, alpha: 0.85, fill: 0.16, faceY: 0.76, faceR: 0.26 },
+    // キャラの形の型紙（2026-12-23。ui/spriteClear.js）：床の印・演出を、主人公・女の子・仲間・冒険者の体の形で抜く。
+    //   floor：床のもの（予告のマスなど）を抜く強さ（1 で、足の下に見える）／fx：体にかかる演出／tint：画面の色付け・集中線／vision：フラッシュバックの光とハート・こすり合わせの丸い絵／keep：フラッシュバックで景色がぼけるあいだ、キャラをくっきり描き直す濃さ／halo：形を太らせる px（体のまわりに、細いすきま）
+    charMask: { enabled: true, floor: 1, fx: 0.82, tint: 0.65, vision: 0.7, keep: 0.9, halo: 1.5 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）
     faceClear: { enabled: true, near: 0.3, keep: 0.08, chin: 0.5, below: 8 },
     bindPull: { bind_side: 0.45, bind_down: 0.35, bind_up: 0.35 },

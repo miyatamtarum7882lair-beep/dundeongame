@@ -33,11 +33,13 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
 // 1. 入る：その冒険だけの記録は最初から。残るもの（図鑑・雪辱ポイントなど）は、そのまま
 {
   const s = setup();
-  const { persistent: p, currentRun: run } = s.save;
-  Object.assign(run, { floor: 9, gold: 500, kills: 12, yielded: 3, yieldBacked: 2, yieldBackedTotal: 4, yieldHinted: true, runSkills: { a: 1 }, runSkillOffer: ['a'], runSkillOfferTitle: 'x', skillSlots: ['a'], skillCd: { a: 2 }, skillTaken: { a: 1 }, pirateCargo: [1], detour: {}, temptMemory: { a: 1 }, relics: ['r'], pursuer: {} });
+  const { persistent: p, currentRun: old } = s.save;
+  Object.assign(old, { floor: 9, gold: 500, kills: 12, yielded: 3, yieldBacked: 2, yieldBackedTotal: 4, yieldHinted: true, runSkills: { a: 1 }, runSkillOffer: ['a'], runSkillOfferTitle: 'x', skillSlots: ['a'], skillCd: { a: 2 }, skillTaken: { a: 1 }, pirateCargo: [1], detour: {}, temptMemory: { a: 1 }, relics: ['r'], pursuer: {} });
   Object.assign(p, { rp: 34, enemyLevels: { thiefChan: 99 }, dreamEnemyLevels: { jitoMaid: 12 }, equipment: { armor: { id: 'x' } }, fall: 80 });
   p.consumables = {};
   s.enterStage('meadow');
+  const run = s.save.currentRun;
+  assert.notEqual(run, old, '冒険の記録は、新品に取り替える（前の冒険の演出が遅れて届いても、古いほうに書かれるだけ）');
   assert.deepEqual([run.stageId, p.lastStageId, run.floor, run.gold, run.kills], ['meadow', 'meadow', 1, 0, 0]);
   assert.deepEqual([run.yielded, run.yieldBacked, run.yieldBackedTotal, run.yieldHinted], [0, 0, 0, false]);
   assert.deepEqual([run.runSkills, run.runSkillOffer, run.runSkillOfferTitle, run.skillSlots, run.skillCd, run.skillTaken, run.pirateCargo, run.detour, run.temptMemory, run.relics, run.pursuer], [{}, null, null, [], {}, {}, [], null, {}, [], null]);
@@ -58,7 +60,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   // 全体図の画面は、ここでは作らない：回想の最中（sandboxBackup）と同じ扱いにして、別に見る
   Object.defineProperty(s.save, 'sandboxBackup', { value: '{}', configurable: true, enumerable: false });
   s.showBaseCamp();
-  inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshBaseHero', 'refreshCorruption', 'lewdAllySettle', 'companionsSettle', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'lewdAllyWelcome(,3)', 'campBanter(5.6)', 'dock.dirty']);
+  inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshCorruption', 'lewdAllySettle', 'companionsSettle', 'refreshBaseHero', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'lewdAllyWelcome(,3)', 'campBanter(5.6)', 'dock.dirty']);
   assert.ok(!s.calls.includes('timeMode.leave') && !s.calls.includes('clearRecapFx') && s.endTitle === '撤退', '回想の最中は、全体図を出さない（見出しも、使わない）');
   assert.ok(s.log[0].includes('もう一度の門') && s.log[1].startsWith('吸われたレベルを戻せる'));
 }

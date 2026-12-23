@@ -23,6 +23,10 @@ const groundCanvas = { c: null };
 
 export const viewZoom = {
   persp,
+  /** 床の印を、キャラの足の下に見せる（main.js が、ui/spriteClear.js の under を入れる）。無ければ、そのまま描く */
+  under: null,
+  /** 床のものを g に描く（under があれば、キャラの形で抜いて）。高い床のマスのように、groundBegin を通さないものは、これを通す */
+  drawUnder(g, draw) { if (this.under) this.under(g, draw); else draw(g); },
   k: 1,
   cx: 0,
   cy: 0,
@@ -115,7 +119,7 @@ export const viewZoom = {
     groundCanvas.dirty = false;
     const sh = persp.tileShift ?? 0;   // 2026-12-03：マスの絵は半マス南（キャラはマスの真ん中に立つ。dungeonView.drawPersp）
     gg.setTransform(k, 0, 0, k, -bd.x0 * k, (sh - bd.y0) * k);
-    gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [], sh };
+    gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [], low: [], sh };
     return gg;
   },
   /** 地面の重ね描きを終える（遠近なら、床の絵を g に貼って、あとから文字） */
@@ -124,13 +128,16 @@ export const viewZoom = {
     const G = gg.__ground;
     gg.__ground = null;
     // 2026-12-04：何も描かれていなければ、貼らない（前は、空の床の絵でも、画面の 1 行ずつ貼っていた。重かった）
-    if (groundCanvas.dirty) {
-      g.save();
-      if (this.k !== 1) { g.translate(this.cx, this.cy); g.scale(this.k, this.k); g.translate(-this.cx, -this.cy); }
-      persp.projectGround(g, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, { overlay: true });   // 2D で（GPU の同期を避ける。2026-12-08）
-      g.restore();
+    if (groundCanvas.dirty || G.low.length) {
+      this.drawUnder(g, (f) => {   // 2026-12-23：キャラの形で抜く（予告のマスは床の絵。前は、立っている子の上に、マスが重なっていた）
+        f.save();
+        if (this.k !== 1) { f.translate(this.cx, this.cy); f.scale(this.k, this.k); f.translate(-this.cx, -this.cy); }
+        if (groundCanvas.dirty) persp.projectGround(f, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, { overlay: true });   // 2D で（GPU の同期を避ける。2026-12-08）
+        f.restore();
+        for (const fn of G.low) fn(f);
+      });
     }
-    for (const fn of G.texts) fn();
+    for (const fn of G.texts) fn(g);
   },
   /**
    * 遠近：高さ lift の床（高い床・段・地下）の上の点 → 画面（寄りまで。x, y は groundBegin の ctx と同じ、寄っていない画面の座標）。
@@ -148,11 +155,14 @@ export const viewZoom = {
     });
     g.closePath();
   },
-  /** 地面の重ね描きの中の文字：まっすぐ（傾きは縮みを打ち消す。遠近は画面に、あとから） */
-  textAt(g, x, y, fn) {
+  /**
+   * 地面の重ね描きの中の文字：まっすぐ（傾きは縮みを打ち消す。遠近は画面に、あとから）
+   *   low（2026-12-23）：床に書いた文字（マスの数字など）。キャラの体のうしろに見える
+   */
+  textAt(g, x, y, fn, { low = false } = {}) {
     if (g.__ground) {
       const G = g.__ground;
-      G.texts.push(() => { const p = this.apply({ x, y: y + (G.sh ?? 0) }); G.g.save(); fn(G.g, p.x, p.y); G.g.restore(); });
+      (low ? G.low : G.texts).push((to) => { const p = this.apply({ x, y: y + (G.sh ?? 0) }); to.save(); fn(to, p.x, p.y); to.restore(); });
       return;
     }
     g.save();

@@ -141,6 +141,9 @@ import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { heroRegenMul, heroAfterglowAdd } from './heroUps.js';
 
+// 冒険と冒険のあいだも残す値（wipeRunState）：画面から付けた印・精算の結果（このあと拠点が使う）・通し番号（同じ番号を 2 度使わない）
+const KEEP_BETWEEN_RUNS = new Set(['obeyUi', 'pointerTile', 'pendingSettle', 'spillSerial', 'growthSeq', 'phaseSerial']);
+
 // 絶頂の溜めのあいだ、取っておいて弾けた瞬間に出すもの（docs/burst.md 4 章）
 const HELD_ON_CHARGE = new Set(['fx', 'se', 'log', 'later', 'debuffDeepen']);
 
@@ -232,6 +235,28 @@ export class Combat extends Emitter {
       onHit: (perf, index) => this.onStageHit(perf, index),
       onEnd: (perf, cancelled) => this.onStageEnd(perf, cancelled)
     });
+    this.runEpoch = 0;   // いくつめの冒険か（baseReset で進む）。前の冒険の「あとで」（later）を、次の冒険で動かさないため（main.js）
+    this.bornKeys = null;
+    this.bornKeys = new Set(Object.keys(this));   // 作ったときからある値。ここに無いものは、遊んでいるうちに付いた値（wipeRunState）
+  }
+
+  /**
+   * 冒険のあいだに付いた値（this.〇〇 = …）を、ページを開いた直後の姿に戻す（2026-12-23。combatGirls.baseReset から）。
+   *   1 つずつ消す書き方だと、しくみを足すたびに消し忘れて、次の冒険に残っていた（ひとりの場面・なめる舌・触手の袖・熱の残り など 100 以上）
+   *   関数（main.js が付けた viewPoint など）と、KEEP_BETWEEN_RUNS は残す
+   */
+  wipeRunState() {
+    for (const k of Object.keys(this)) {
+      if (this.bornKeys.has(k) || KEEP_BETWEEN_RUNS.has(k) || typeof this[k] === 'function') continue;
+      delete this[k];
+    }
+    this.bound = null;
+    this.defeated = null;
+    this.stunTurns = 0;
+    this.escapeInvulnTurns = 0;
+    this.stage.clear();   // 並んでいた大きな演出
+    this.stage.newTurn();
+    this.runEpoch += 1;
   }
 
   get hs() {

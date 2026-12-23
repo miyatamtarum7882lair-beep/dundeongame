@@ -258,13 +258,23 @@ export function flushSave(save) {
   return saveNow(save);
 }
 
+/**
+ * 冒険の記録（currentRun）を、まっさらな新品に取り替える（2026-12-23）。
+ *   前は、ステージに入るときに、値を 1 つずつ選んで消していた。消し忘れた物（封印・必殺ゲージ・足の縛り など 70 ほど）が、
+ *   冒険の途中でページを読み直したあと、次の冒険にそのまま残っていた（「あと何ターン」は通し番号なので、読み直すと何百ターンも続いた）。
+ *   新しい値を足しても、ここで必ず消える。中身を書き換えずに取り替えるので、前の冒険の演出が遅れて届いても、古いほうに書かれるだけ
+ */
+export function blankRun(save) {
+  save.currentRun = structuredClone(saveSchema.currentRun);
+  return save.currentRun;
+}
+
 // 冒険の終わり（敗北・クリア・撤退）。夢魔の夢：拠点に戻ると、勇者は毎回同じレベル（勇者の力の解放で上がる）に戻る。
 // 所持金は 0 から（余ったお金は、終わるときに雪辱ポイントに換えてある）。拾った武器も、その冒険だけ。
 // 敵の種族レベルは戻る（累計で吸った経験値・負け癖・記憶などは残る）
 export function resetRun(save) {
   const webStart = save.currentRun?.webStart ?? null;   // 2026-12-11：拠点で、この冒険のスキルウェブの進みを見せるまで残す（前はここで消えて、ゲームオーバー・クリアのあとに出なかった）
-  save.currentRun = structuredClone(saveSchema.currentRun);
-  save.currentRun.webStart = webStart;
+  blankRun(save).webStart = webStart;
   save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroCarryLevel(save.persistent, B));
   save.currentRun.gold = 0;
   save.persistent.enemyLevels = {};
