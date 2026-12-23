@@ -62,6 +62,25 @@ export const SCENES = [
     }
   },
   {
+    id: 'cast', title: '主人公・行商ちゃんの姿（向き・歩き・攻撃・捕まった姿・逃げる。となりの子と、大きさを比べる。2026-12-23）', stage: 'dungeon', clip: HERO, scale: 1,
+    async run(p) {
+      await p.run(`${p.G} ${ring([[1, 0, BIG]], { species: 'jitoMaid' })}`);
+      await p.run(`${p.G} const h = ex.hero; ex.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, h.tx - 1, h.ty); return 1;`);
+      await p.step(0.6);
+      for (const [name, x, y] of [['down', 0, 1], ['right', 1, 0], ['up', 0, -1], ['left', -1, 0]]) {
+        await p.run(`${p.G} ex.hero.setDir(${x}, ${y}); return 1;`);
+        await p.step(0.1); await p.shot(`0-${name}`);
+      }
+      await p.run(`${p.G} ex.hero.setDir(0, 1); return 1;`);
+      for (const tag of ['attack_side', 'attack_up', 'guard', 'hit', 'bound', 'flee', 'down']) {
+        await p.run(`${p.G} c.emit('anim', { unit: ex.hero, tag: ${JSON.stringify(tag)} }); return 1;`);
+        await p.step(0.2); await p.shot(`1-${tag}`);
+        await p.run(`${p.G} c.emit('anim', { unit: ex.hero, tag: 'stop' }); return 1;`);
+        await p.step(0.1);
+      }
+    }
+  },
+  {
     id: 'hit', title: '通常攻撃の当たり・とどめ', stage: 'dungeon', clip: HERO, scale: 1,
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, BIG], [0, -1, 1]])}`);

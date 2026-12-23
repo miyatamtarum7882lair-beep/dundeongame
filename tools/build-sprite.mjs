@@ -62,6 +62,8 @@ function setRoom(needW, needH) {   // needW：足元の中心から左右の遠�
 // 耳・角・羽・カチューシャ・浮いた輪は緑でないので数えない。緑が無い子は data/spriteBody.js の ORNAMENT_TOP、無ければ絵全体
 const isHairKey = (r, g, b) => g >= 100 && g > r * 1.5 + 30 && g > b * 1.5 + 30;
 function bodyHeightOf(frame, id) {
+  const orn = ORNAMENT_TOP[id];
+  if (orn !== undefined) return { h: frame.height * (1 - orn), top: orn, by: 'ORNAMENT_TOP' };   // 髪を緑で描かない子（2026-12-23）：緑を探さない（行商ちゃんは、緑の目を髪とまちがえて、体が 1.4 倍に組み込まれていた）
   const { buf, width, height } = frame;
   const rows = new Uint32Array(height);
   for (let y = 0; y < height; y++) {
@@ -85,8 +87,7 @@ function bodyHeightOf(frame, id) {
       return { h, top: 1 - h / height, by: cover ? '緑の髪＋帽子・ヴェールの下の頭（HEAD_COVER）' : '緑の髪' };
     }
   }
-  const k = ORNAMENT_TOP[id] ?? 0;
-  return { h: height * (1 - k), top: k, by: k ? 'ORNAMENT_TOP' : '絵全体' };
+  return { h: height, top: 0, by: '絵全体' };
 }
 /**
  * 縦に伸びた絵を、idle の比率に戻す（2026-12-18）：ChatGPT が顔・体を縦長に描くことがある（ねこみみメイド など）。
@@ -422,6 +423,19 @@ function calcFeetX(data, w, h) {
 
 const BODY_COLUMN_RATIO = 0.35;   // 縦に画素がこの割合以上ある列を「体」とみなす
 
+// 走っていて、片足の先しか地面に着いていないコマ（2026-12-23）：足もとで合わせると、体が 1/4 マス後ろへずれるので、体の真ん中で合わせる
+const CENTER_BY_BODY = new Set(['flee']);
+function bodyCenterX(data, w, h) {
+  const counts = new Uint32Array(w);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 0) counts[x] += 1;
+  const min = Math.max(...counts) * BODY_COLUMN_RATIO;
+  let a = 0, b = w - 1;
+  while (a < b && counts[a] < min) a += 1;
+  while (b > a && counts[b] < min) b -= 1;
+  return (a + b) / 2;
+}
+const anchorX = (mid, data, w, h) => (CENTER_BY_BODY.has(mid) ? bodyCenterX : calcFeetX)(data, w, h);
+
 // 横に長い絵（吐息・差し出したハートなど）は、縮めずに体のまわりだけを残す。
 // 体の大きさが他のコマとそろい、はみ出した効果の先だけがコマの端で切れる
 function cropToBody(frame, scale) {
@@ -451,7 +465,7 @@ function cropToBody(frame, scale) {
   return { buf, width: window, height: frame.height };
 }
 
-async function scaleFrame(source, scale, sy = 1) {
+async function scaleFrame(source, scale, sy = 1, mid = null) {
   // 元絵の余白や足元の偏りで64×96から切れないよう、必要なコマだけ縮める。
   const frame = cropToBody(source, scale);
   let size = scale;
@@ -464,7 +478,7 @@ async function scaleFrame(source, scale, sy = 1) {
       .raw()
       .toBuffer();
     cutAlpha(data);
-    const feetX = calcFeetX(data, w, h);
+    const feetX = anchorX(mid, data, w, h);
     const dx = Math.round(FEET_TARGET - feetX);
     if (w <= FRAME_W && h <= FRAME_H && dx >= 0 && dx + w <= FRAME_W) {
       return { data, w, h, feetX, measured: true };
@@ -712,7 +726,7 @@ async function buildOne(id, dir, outId) {
       for (const fr of list ?? []) {
         if (!fr) continue;
         const sc = frameScale(mid, fr, baseScale * normalizeScale(mid) * (scaleOverrides[mid] ?? 1)) * SX;
-        const f2 = calcFeetX(fr.buf, fr.width, fr.height);
+        const f2 = anchorX(mid, fr.buf, fr.width, fr.height);
         needHalf = Math.max(needHalf, (f2 + 1) * sc, (fr.width - f2) * sc);
       }
     }
@@ -743,7 +757,7 @@ async function buildOne(id, dir, outId) {
       if (override) {
         frame = override.kind === 'final'
           ? { ...override.frame, label }
-          : { ...(await scaleFrame(override.frame, scale, squashOf(mid, override.frame))), label };
+          : { ...(await scaleFrame(override.frame, scale, squashOf(mid, override.frame), mid)), label };
       } else {
         const token = m.layout[i];
         let match = null;
@@ -751,7 +765,7 @@ async function buildOne(id, dir, outId) {
           frame = idleFrame ? { ...idleFrame, measured: false } : null;
         } else if ((match = token.match(/^d(\d+)$/))) {
           const src = drawn.get(mid)?.[Number(match[1]) - 1];
-          if (src) frame = { ...(await scaleFrame(src, frameScale(mid, src, scale), mid === 'idle' ? idleSquash : squashOf(mid, src))), label };
+          if (src) frame = { ...(await scaleFrame(src, frameScale(mid, src, scale), mid === 'idle' ? idleSquash : squashOf(mid, src), mid)), label };
         } else if ((match = token.match(/^=(\d+)$/))) {
           frame = local[Number(match[1]) - 1] ?? null;
         } else if ((match = token.match(/^~(\d+)$/))) {

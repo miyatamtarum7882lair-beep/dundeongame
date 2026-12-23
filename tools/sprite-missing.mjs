@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { ADVENTURERS } from '../src/data/adventurers.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { GIRL_NAMES, artIdOf, hairStylesFor, sheetIdFor } from '../src/data/girlLooks.js';
+import { CAST_STYLE, GIRL_NAMES, artIdOf, hairStylesFor, sheetIdFor } from '../src/data/girlLooks.js';
 import { CHARACTER_MOTIONS, MOTIONS_BY_ID, SPRITE_SOURCES, motionsFor } from '../src/data/motions.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,7 +31,7 @@ export const allCharacterIds = () => [...new Set([...Object.keys(CHARACTER_MOTIO
 /** その子が使うシート [{ sheet, dir }]（dir：work/ の中の、元の絵の置き場所） */
 export function sheetsOf(id) {
   const styles = hairStylesFor(id);
-  if (!styles.length) return [{ sheet: id, dir: SPRITE_SOURCES[id] ?? id }];
+  if (!styles.length) return [{ sheet: sheetIdFor(id), dir: CAST_STYLE[id] ? `${id}/${CAST_STYLE[id]}` : SPRITE_SOURCES[id] ?? id }];
   return styles.map((s) => ({ sheet: sheetIdFor(id, s.id), dir: `${artIdOf(id)}/${s.id}` }));
 }
 

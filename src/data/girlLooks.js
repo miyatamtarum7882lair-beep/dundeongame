@@ -212,6 +212,10 @@ for (const [id, styles] of Object.entries(COMPANION_STYLES)) GIRL_LOOKS[id] = { 
 for (const [id, base] of Object.entries(LOOK_ALIAS)) GIRL_LOOKS[id] = { styles: COMPANION_STYLES[base], companion: true };
 Object.assign(GIRL_NAMES, { maidAlly: 'ご奉仕メイドちゃん', gyaruAlly: 'おっぱいギャルちゃん', chinaAlly: '黒チャイナのおねえさん', loverAlly: '恋人ねこちゃん', priest: '僧侶ちゃん', mage: '魔法使いちゃん', monk: '武闘家ちゃん', fallenPriest: '堕ちた僧侶ちゃん', fallenMage: '堕ちた魔法使いちゃん', fallenMonk: '堕ちた武闘家ちゃん' });
 
+// 主人公・行商ちゃん（2026-12-23）：髪型は選べず、髪の色も塗り替えない（hasLooks は false のまま）。絵は、12-11 に描き直した髪型つきのシートのうち、ここに書いた 1 枚を使う。
+//   もう 1 つの髪型（hero.b：前髪を分けた髪・gyousyoumaid.b：ツインテール）に替えるときは、ここを 'b' に
+export const CAST_STYLE = { hero: 'a', gyousyoumaid: 'a' };
+
 /** 仲間・堕ちた仲間か（髪型のシートが無ければ、前のシート（髪型なし）や仮の絵で出す） */
 export function isCompanionArt(id) {
   return Boolean(GIRL_LOOKS[id]?.companion);
@@ -231,10 +235,10 @@ export function hairStylesFor(girlId) {
   return GIRL_LOOKS[artIdOf(girlId)]?.styles ?? [];
 }
 
-/** 髪型のシートのID。髪型が無い・知らない髪型なら、その子の初期の髪型 */
+/** 髪型のシートのID。知らない髪型なら、その子の初期の髪型。髪型を選べない子は、決まったシート（CAST_STYLE）か、ID そのまま */
 export function sheetIdFor(girlId, styleId = null) {
   const styles = hairStylesFor(girlId);
-  if (styles.length === 0) return girlId;
+  if (styles.length === 0) return CAST_STYLE[girlId] ? `${girlId}.${CAST_STYLE[girlId]}` : girlId;
   const fallback = GIRL_LOOKS[girlId]?.defaultStyle;
   const style = styles.find((s) => s.id === styleId) ?? styles.find((s) => s.id === fallback) ?? styles[0];
   return `${artIdOf(girlId)}.${style.id}`;

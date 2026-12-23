@@ -29,5 +29,5 @@ export const HEAD_COVER = {
 };
 
 export const ORNAMENT_TOP = {
-  gyousyoumaid: 0.06   // 頭の上に浮いた金の輪
+  gyousyoumaid: 0.08   // 髪（ピンク）の上に出ている、白いヘッドドレス（2026-12-23：12-11 の絵で測った。前の絵は、浮いた輪で 0.06）
 };

@@ -91,6 +91,12 @@ async function refFrame(id, sheet, tag) {
   return (await sourceFrame(id, tag)) ?? (sheet ? await frameOf(sheet, tag) : null);
 }
 
+/**
+ * 立ち姿と同じ組（同じフォルダ）の絵だけを使う（2026-12-23）：work/<ID>/ に、前の世代の小さい絵が残っていると、新しい立ち姿の倍率で縮めてしまい、
+ *   主人公が 1/3 の大きさで見本に入っていた（bound）。「ドットの大きさを同じに」の指示とも食い違う
+ */
+export const sameSet = (f, idle) => (f?.src && idle?.src && path.dirname(f.src) !== path.dirname(idle.src) ? null : f);
+
 /** 大きさをそろえる：立ち姿の高さが IDLE_H × k になるように（最近傍） */
 async function fitFrame(f, idleH, k) {
   if (!f || !idleH) return f;
@@ -222,8 +228,9 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   const who = target === 'hero' ? '主人公' : '相手';
   // 1. そのキャラ（元絵。2×2 画素で 1 ドットなので、2 倍で見せる）
   const selfIdle = await refFrame(id, self, 'idle');
+  const now = sameSet(await sourceFrame(id, motionId), selfIdle);   // いまの同じモーション（あれば）
   if (selfIdle) {
-    const frames = [selfIdle, ...(await Promise.all(near.map((t) => refFrame(id, self, t)))), await sourceFrame(id, motionId)];
+    const frames = [selfIdle, ...(await Promise.all(near.map((t) => refFrame(id, self, t)))), now];
     const native = Boolean(selfIdle.src);
     if (await writeRow(path.join(out, '1-self.png'), frames, 16, native ? 2 : SCALE)) attach.push(['1-self.png', `このキャラの確定済みのドット絵（左から 立ち姿${near.length ? '・近い向きのコマ' : ''}${frames.at(-1) ? '・いまの同じモーション' : ''}）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに`]);
   } else {
@@ -234,12 +241,14 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   const tSheet = sheetOf(target);
   const tIdle = tag ? await refFrame(target, tSheet, 'idle') : null;
   if (tag && tIdle) {
-    const tFrame = (await refFrame(target, tSheet, tag)) ?? tIdle;
+    // その姿の絵がまだ無ければ、ゲームで代わりに出る姿（main.js の ANIM_FALLBACK と同じ順）
+    let tFrame = tIdle, shown = 'idle';
+    for (const t of [tag, 'beg', 'hit']) { const f = sameSet(await refFrame(target, tSheet, t), tIdle); if (f) { tFrame = f; shown = t; break; } }
     await writeRow(path.join(out, '2-target.png'), [tIdle, tFrame], 8, tIdle.w <= 80 ? SCALE : 2);
-    attach.push(['2-target.png', `${who}のドット絵（立ち姿と、このとき${who}が見せるコマ「${tag}」）。${who}は描かない。大きさを比べるための見本`]);
+    attach.push(['2-target.png', `${who}のドット絵（立ち姿と、このとき${who}が見せるコマ「${shown}」）。${who}は描かない。大きさを比べるための見本`]);
     if (motionId.startsWith('bind_')) {
       // 大きさは、組み込むときと同じ決まり（立ち姿の高さを IDLE_H に）で、元絵の大きさ（× K）にそろえる
-      const girl0 = (await sourceFrame(id, motionId)) ?? (await refFrame(id, self, { bind_side: 'walk_side', bind_up: 'walk_up' }[motionId] ?? 'walk_down')) ?? selfIdle;
+      const girl0 = now ?? (await refFrame(id, self, { bind_side: 'walk_side', bind_up: 'walk_up' }[motionId] ?? 'walk_down')) ?? selfIdle;
       const girl = await fitFrame(girl0, selfIdle?.h, K);
       const body = await fitFrame(tFrame, tIdle.h, K);
       await writePlacement(path.join(out, '3-placement.png'), motionId, body, girl);

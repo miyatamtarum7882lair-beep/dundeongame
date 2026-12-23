@@ -707,7 +707,7 @@ combat.on('hitSquash', ({ unit, delay = 0, power }) => later(delay, () => { if (
 combat.on('enemyFell', ({ unit, hitAt, was }) => dungeonView.addFallen(unit, hitAt, was));   // 倒した子は、当たるまで残って、弾けて消える（2026-12-22）
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
-// 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で）
+// 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で。主人公の捕まった姿は、絵が届くまで、身をすくめた姿（hit）で：2026-12-23）
 const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
   attack_up: ['attack_down'], skill_tell: ['skill_signature', 'charm'], skill_signature: ['charm'],   // 2026-12-19：看板のコマが無い絵は、チャームのコマで

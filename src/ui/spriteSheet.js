@@ -73,7 +73,7 @@ export async function loadSpriteSheet(id, { force = false } = {}) {
     if (isCompanionArt(id) && !hairStylesFor(id).some((s) => sheets.get(sheetIdFor(id, s.id)))) await loadSheetById(id, force);   // 髪型の絵がまだ無い仲間：前の絵（髪型なし）
     return getSpriteSheet(id);
   }
-  return loadSheetById(id, force);
+  return loadSheetById(sheetIdFor(id), force);   // 主人公・行商ちゃんは、決まった髪型のシート（girlLooks.js の CAST_STYLE）
 }
 
 async function loadSheetById(id, force) {
@@ -98,7 +98,7 @@ export function getSpriteSheet(id) {
     if (own) return tintedSheet(own, look.hairColor ?? null);
     return STANDINS[id] ? robeTintedSheet(getSpriteSheet(STANDINS[id].from), STANDINS[id].tint) : null;
   }
-  const own = sheets.get(id) ?? null;
+  const own = sheets.get(sheetIdFor(id)) ?? null;
   if (!own && STANDINS[id]) return robeTintedSheet(sheets.get(STANDINS[id].from) ?? null, STANDINS[id].tint);
   return own;
 }
