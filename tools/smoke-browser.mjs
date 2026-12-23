@@ -619,8 +619,11 @@ async function main() {
         let p = null;
         for (let r = 2; r < 6 && !p; r++) for (let dy = -r; dy <= r && !p; dy++) for (let dx = -r; dx <= r && !p; dx++) if (free(h.tx + dx, h.ty + dy) && free(h.tx + dx + 1, h.ty + dy)) p = { x: h.tx + dx, y: h.ty + dy };
         if (!p) return 'no spot';
+        // 祭壇は、歩いて 5〜12 歩の所に（2026-12-23：直線の近さで選ぶと、壁の向こうになって、連れていける範囲（npcRite.destRange）を越えることがあった）
+        const { bfsDistances } = await import('/src/dungeon/gridMath.js');
+        const walk = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), p.x + 1, p.y);
         let al = null;
-        for (let r = 5; r < 12 && !al; r++) for (let dy = -r; dy <= r && !al; dy++) for (let dx = -r; dx <= r && !al; dx++) if (free(p.x + dx, p.y + dy) && Math.max(Math.abs(dx), Math.abs(dy)) === r) al = { x: p.x + dx, y: p.y + dy };
+        for (let d = 5; d <= 12 && !al; d++) for (let i = 0; i < walk.length && !al; i++) if (walk[i] === d && free(i % ex.map.w, Math.floor(i / ex.map.w))) al = { x: i % ex.map.w, y: Math.floor(i / ex.map.w) };
         if (!al) return 'no altar spot';
         ex.partAltars = [{ x: al.x, y: al.y, attr: 'bust', offered: 0 }];
         const a = ex.spawnAdventurer(ADVENTURERS_BY_ID.npcWarrior, p.x, p.y);
@@ -643,16 +646,31 @@ async function main() {
       await sleep(2500);
       await shot('7-rite-hunger');
       step('捧げの儀式');
+      // 演出の多い場面の重さ：儀式の続き（捕まった冒険者・技の途中）に、濃い煙をかぶせて
+      const CLOUDS = `(e) => { const g = window.__game; const c = g.combat; const b = c.body(e);
+        for (let i = 0; i < 3; i++) c.fx({ type: 'cloud', from: { x: b.x, y: b.y - 40 }, colors: ['#ffb3d9', '#ffffff'], count: 18, r: [30, 70], spread: 40, life: 3, alpha: 0.9 });
+        c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['heart'], colors: ['#ff4fa3'], count: 40, speed: [10, 60], size: [8, 14], life: 3 });
+        return true; }`;
+      await evalJs(`(() => { const g = window.__game; const ex = g.exploration;
+        const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.hiding && ex.map.isVisible(u.tx, u.ty)); return e ? (${CLOUDS})(e) : false; })()`);
+      await sleep(900);
+      await shot('8-fx-busy');
+      await boxCheck('ステージのあとの場面');
+      await boxWatch(false);
+      await measurePerf('演出の多い場面', 1.5);
       // 女の子のドット絵が、煙・技の演出で隠れない（2026-12-04。ui/spriteClear.js）：濃い煙を女の子にかぶせて撮り、体のところの演出の層の濃さを比べる
-      //   煙の前にも測る（吹き出し・名札が重なっている所は、比べられないので飛ばす）
-      const base = await evalJs(`(async () => {
-        const g = window.__game; const ex = g.exploration;
-        const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.hiding && ex.map.isVisible(u.tx, u.ty) && g.dungeonView.overlays.some((o) => o.unit === u));   // 隠れている子（巣の仲間など）は描かれないので、比べない
-        if (!e) return null;
+      //   2026-12-23：新しい階で、動かない子を 1 人だけ置いて測る（前は、儀式の続きの場面で測っていて、吹き出し・擬音がその点に重なると、たまに落ちた）
+      const placeGirl = () => evalJs(`(() => {
+        const g = window.__game; const ex = g.exploration; const h = ex.hero;
+        ex.units = ex.units.filter((u) => u.kind === 'hero');
+        ex.enemiesAct = (a, done) => done?.();
+        const at = [[2, 0], [-2, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [0, 1]].map(([x, y]) => ({ x: h.tx + x, y: h.ty + y })).find((q) => ex.walk(q.x, q.y));
+        if (!at) return false;
+        const e = ex.spawnEnemy('fallenSister', at.x, at.y, 1); e.dormant = true; e.noticed = true; ex.refresh();
         window.__fxGirl = e;
         window.__fxAlpha = () => {
           const o = g.dungeonView.overlays.find((x) => x.unit === window.__fxGirl); if (!o) return null;
-          const cvs = [...document.querySelectorAll('canvas')].filter((c) => c.width > 0);
+          const cvs = [...document.querySelectorAll('#game canvas, .game canvas')].filter((c) => c.width > 0);   // 演出の層（#game の中の、上の canvas）。前は、ページの最後の canvas（あとから足した小窓）を読んでいた
           const top = cvs[cvs.length - 1]; const ctx = top.getContext('2d'); if (!ctx) return null;
           const k = top.width / g.B.render.logicalWidth;
           const d = ctx.getImageData(Math.round(o.x * k) - 4, Math.round((o.y - 48 * (o.s ?? 1)) * k) - 4, 9, 9).data;
@@ -660,26 +678,31 @@ async function main() {
           return Math.round(a / (d.length / 4) / 255 * 100) / 100;
         };
         window.__frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        await window.__frame();
-        return window.__fxAlpha();
+        return true;
       })()`);
-      await evalJs(`(() => { const g = window.__game; const c = g.combat; const e = window.__fxGirl; if (!e) return false; const b = c.body(e);
-        for (let i = 0; i < 3; i++) c.fx({ type: 'cloud', from: { x: b.x, y: b.y - 40 }, colors: ['#ffb3d9', '#ffffff'], count: 18, r: [30, 70], spread: 40, life: 3, alpha: 0.9 });
-        c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['heart'], colors: ['#ff4fa3'], count: 40, speed: [10, 60], size: [8, 14], life: 3 });
-        return true; })()`);
-      await sleep(900);
-      await shot('8-fx-over-girl');
-      await boxCheck('ステージのあとの場面');
-      await boxWatch(false);
-      await measurePerf('演出の多い場面', 1.5);
-      const fxA = base == null ? null : await evalJs(`(async () => {
-        const g = window.__game;
-        await window.__frame(); const on = window.__fxAlpha();
-        g.spriteClear.enabled = false; await window.__frame(); const off = window.__fxAlpha(); g.spriteClear.enabled = true;
-        return { on, off };
-      })()`);
-      if (fxA && base < 0.3 && fxA.off > 0.15 && !(fxA.on < fxA.off * 0.6)) errors.push(`演出が女の子を隠している（体のところの濃さ：煙の前 ${base}・抜く ${fxA.on}・抜かない ${fxA.off}）`);
-      step(`演出の層の濃さ（女の子の体）：煙の前 ${base ?? '-'}・抜く ${fxA?.on ?? '-'}・抜かない ${fxA?.off ?? '-'}${base >= 0.3 ? '（吹き出しなどが重なっていて、比べない）' : ''}`);
+      // 階の名前などが消えて、その子の上に何も無くなるまで待つ。暗い階・霧の階（特別な階）は、ずっと膜がかかっているので、階を作り直す
+      let clear = false;
+      for (let i = 0; i < 4 && !clear; i++) {
+        await evalJs(`(() => { const g = window.__game; g.enterStage('dungeon'); return true; })()`);
+        await sleep(1500);
+        clear = (await placeGirl()) && (await waitFor('(window.__fxAlpha() ?? 1) < 0.05', 7000));
+      }
+      if (!clear) errors.push('演出の下の女の子：何もかぶっていない場面を、4 回とも作れなかった');
+      else {
+        // 大きな粒を、体の真ん中に重ねる（cloud は、いま正しい場所に描かれない：AI_HANDOFF_CURRENT.md の既知の残件）
+        await evalJs(`(() => { const c = window.__game.combat; const b = c.body(window.__fxGirl); c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['dot'], colors: ['#ffb3d9', '#ffffff'], count: 70, speed: [4, 40], size: [22, 40], life: 3, gravity: 0 }); return true; })()`);
+        await sleep(500);
+        await shot('8-fx-over-girl');
+        const fxA = await evalJs(`(async () => {
+          const g = window.__game;
+          await window.__frame(); const on = window.__fxAlpha();
+          g.spriteClear.enabled = false; await window.__frame(); const off = window.__fxAlpha(); g.spriteClear.enabled = true;
+          return { on, off };
+        })()`);
+        if (!(fxA.off > 0.15)) errors.push(`演出の下の女の子：煙が、女の子にかかっていない（${fxA.off}）`);
+        else if (!(fxA.on < fxA.off * 0.6)) errors.push(`演出が女の子を隠している（体のところの濃さ：抜く ${fxA.on}・抜かない ${fxA.off}）`);
+        step(`演出の層の濃さ（女の子の体）：抜く ${fxA.on}・抜かない ${fxA.off}`);
+      }
       step('演出の下の女の子');
     }
     if (perfLog.length) fs.writeFileSync(path.join(OUT, 'perf.json'), JSON.stringify({ at: new Date().toISOString(), maxMs: MAX_MS, results: perfLog }, null, 2));
