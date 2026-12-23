@@ -1010,17 +1010,21 @@ async function allPacks(only) {
   const rows = ['# 拘束の参考パック（全キャラ）', '', `npm run sprite -- packs で作り直せる（${new Date().toISOString().slice(0, 10)}）。依頼文に性的な言葉は使わない。2 コマの差は息づかいくらいの小さな動き（src/data/spriteStyle.js の BIND_PLAIN_POSES・BIND_MOTION_RULE）。`, '',
     '使い方：フォルダの prompt.txt を ChatGPT に貼り、prompt.txt の「添付する画像」の順に、同じフォルダの画像を添付する。できた絵は、そのキャラの work フォルダに <モーション>.png で保存して npm run sprite -- build <ID>。', ''];
   let n = 0;
-  for (const id of ids) {
+  const lines = [];
+  async function one(id, at) {
     const mids = motionsFor(id).filter(isBindPack);
-    if (!mids.length) continue;
+    if (!mids.length) return;
     const made = [];
     for (const mid of mids) {
       const r = await buildPack({ id, motionId: mid, workDir: workDir(id), prompt: '', companion: Boolean(COMPANION_DESIGNS[id]) });
       made.push(`[${mid}](${path.relative('work', r.out).replace(/\\/g, '/')}/prompt.txt)（添付 ${r.attach.length} 枚${r.attach.includes('1-self.png') ? '' : '・確定済みの絵が無い'}）`);
       n++;
     }
-    rows.push(`- ${spriteEntry(id)?.d?.name ?? id}（${id}）：${made.join('・')}`);
+    lines[at] = `- ${spriteEntry(id)?.d?.name ?? id}（${id}）：${made.join('・')}`;
   }
+  const jobs = ids.map((id, at) => () => one(id, at));
+  await Promise.all(Array.from({ length: 8 }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await j(); }));   // 8 人ずつ、同時に（2026-12-23）
+  rows.push(...lines.filter(Boolean));
   if (!only.length) fs.writeFileSync(path.join('work', 'bind-packs.md'), rows.join('\n') + '\n');
   console.log(`拘束の参考パックを ${n} 個作りました${only.length ? '' : '（一覧：work/bind-packs.md）'}`);
 }

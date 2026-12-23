@@ -16,6 +16,7 @@ function setup() {
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   exp.map.isVisible = () => true;
   exp.combat.on('later', ({ fn }) => fn());
+  exp.combat.bindReachOk = () => true;   // 高台の上と下では拘束できない決まり（combatBind.js）は、ここでは見ない：隣のマスが、まれに段ちがいになり、落ちていた（2026-12-23）
   const e = exp.spawnEnemy('nekoMaid', exp.hero.tx + 1, exp.hero.ty, 30);
   return { save, exp, c: exp.combat, hero: exp.hero, e };
 }

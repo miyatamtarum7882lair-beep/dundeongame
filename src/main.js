@@ -86,6 +86,7 @@ import { createBaseTools } from './ui/baseTools.js';
 import { createBegTools } from './ui/begTools.js';
 import { createBaseActions } from './ui/baseActions.js';
 import { createStageFlow } from './ui/stageFlow.js';
+import { merchantPlea } from './ui/merchantPlea.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
 import { drawRiteHover } from './ui/npcRiteMarks.js';
@@ -714,7 +715,7 @@ const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['i
   skill_sexyPose: ['skill_signature', 'charm'], skill_blowKiss: ['charm'], skill_pinkBreath: ['skill_signature'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-combat.on('anim', ({ unit, tag, alt, delay = 0, hold = false }) =>
+combat.on('anim', ({ unit, tag, alt, delay = 0, hold = false, sec = 0 }) =>
   later(delay, () => {
     const view = dungeonView.viewFor(unit);
     if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
@@ -728,6 +729,7 @@ combat.on('anim', ({ unit, tag, alt, delay = 0, hold = false }) =>
     const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま
     view.play(shown, { once: !loop });
     if (loop && view.action) view.action.loop = true;
+    if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
     view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
   })
 );
@@ -2073,9 +2075,10 @@ exploration.on('merchant', (npc) => {
     fake: null,
     loadPortrait: loadEnemyPortrait,
     playSe: (id) => audio.playSE(id),
-    onClose: () => {
+    onClose: ({ bought, affordable }) => {
       shopView = null;
       clock.resume('shop');
+      merchantPlea({ npc, bought, affordable, combat, exploration, later });   // 何も買わずに閉じた：引き止める（2026-12-23）
       scheduleSave(save);
     }
   });

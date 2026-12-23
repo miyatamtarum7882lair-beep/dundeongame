@@ -86,6 +86,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     bubble.textContent = `「${line}」`;
   };
 
+  let bought = false;   // 店を開いてから、何か買った・お願いした（閉じたときの引き止め。ui/merchantPlea.js）
   const cost = (gold) => `${gold} G`;
 
   function afterPay(res, okLine) {
@@ -95,6 +96,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
       render();
       return false;
     }
+    bought = true;
     say(okLine);
     playSe('coinTribute');
     render();
@@ -165,7 +167,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     closed = true;
     window.removeEventListener('keydown', onKey, true);
     root.remove();
-    onClose?.();
+    onClose?.({ bought, affordable: eco.canBuyAny() });
   }
   say(line);
   render();

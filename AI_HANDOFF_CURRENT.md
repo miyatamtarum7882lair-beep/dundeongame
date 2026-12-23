@@ -1,6 +1,6 @@
 # AI引き継ぎ（現行入口）
 
-最終更新: 2026-12-23（Claude Code：`src/main.js` の分割の第2弾・第3弾。その前に、主人公・行商ちゃんの新しいドット絵と、CLAUDE_CODE_TASK.md の作業 1〜3・作業 4 の 1 回め）
+最終更新: 2026-12-23（Claude Code：仲間 3 人のドット絵の組み直し・行商ちゃんの引き止め・足りない拘束コマの依頼書。その前に、`src/main.js` の分割の第2弾・第3弾）
 
 このファイルが、AI（Muse / Claude Code など）が作業を始める際の入口です。
 古い引き継ぎファイルより先に、必ずこのファイルを読んでください。
@@ -52,7 +52,8 @@
 - 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`cellBox.js`・`begTools.js`・`baseActions.js`・`stageFlow.js` を切り出し。`main.js` は 3,136 行）。1 回に 1 つのまとまりだけ。次の候補：拠点の仲間との会話と出迎え（`companionsWelcome`〜`startStageWithConfirm`、約 125 行）。
 - ドット絵の不足コマ：`npm run check:sprites`（子ごとは `-- --all`）。
 - **霧・吐息（`cloud`）と剣の軌跡（`slash`）が、正しい場所に描かれない**（2026-12-23 に発見・未対応）：`src/ui/battleFx.js` の drawWorldPersp は `it.x`・`it.y` で大きさと位置を決めるが、`cloud` は `from`／`to`、`slash` は `cx`・`cy` しか持っていないので、マップの左上（0, 0）が基準になる（半 3D にした 2026-12-02 から）。直すと、剣と槍の攻撃・霧を使う 15 か所の見た目が変わるので、見比べながら直すこと。
-- 主人公の `bound`（拘束された姿）の新しい絵が無い（2026-12-23〜）。届くまでは、身をすくめた姿（`hit`）で代わりに出る。依頼パック：`work/hero/pack/bound/`。絵は `work/hero/a/bound.png` に置いて `npm run sprite -- build hero`。そのあと `npm run sprite -- packs` で、女の子の拘束パックの見本も新しくなる。
+- **絵を待っている拘束コマ**：主人公の `bound` 1 枚（届くまでは `hit` で代わりに出る）と、46 人の `bind_side`・`bind_down`・`bind_up`。**依頼文と見本は `docs/girls/prompts/bind/README.md`**（描く順番もここ）。前に渡した参考パックは使わない。
+- **歩きの部位別ポーズ**：届いていなかった原因は、Muse が 2026-12-23 に `tools/sprite-prompts.mjs` で直した。依頼文（`docs/girls/prompts/` の 49 ファイル）への反映はまだで、`node tools/sprite-prompts.mjs` を 1 回実行する（Muse の担当）。歩きの絵は全員分あるので、描き直すまで見た目は変わらない。
 - 全体レビューの全文は Muse 側の goal ファイル `REVIEW-2026-12-22.md` にある。
 
 ## 作業ログ
@@ -81,10 +82,20 @@
   - 気づいた残り（直していない）：僧侶・魔法使い・武闘家の `flee`（逃げる）も、12-18 より前の道具で組んだままで、立ち姿の 54〜66% に縮んでいる。`npm run sprite -- build <ID>` で組み直せば直る見込み（ほかのコマも変わるので、見比べてから）。
   - スモークの「演出が女の子を隠している」の検査を直した：ページの最後の canvas（あとから足された 220×168 の小窓）を読んでいて、演出の層を測っていなかった（たまに落ちたり、たまたま通ったりしていた）。演出の層を読み、動かない子を 1 人だけ置いた場面で測る。抜くしくみを止めると落ちることも確認。「捧げの儀式を用意できなかった：no dest」も、祭壇を歩く距離で選ぶようにして解消。
   - 確認：`npm run test:logic` 250 本・`vite build`・`npm run smoke` 全体。`tools/test-cast-sheets.mjs` を追加・`npm run proof` に場面 cast を追加。
-- 2026-12-23: Claude Code が、CLAUDE_CODE_TASK.md の「追加指示（2026-12-23）」第2弾・第3弾を実施。`src/main.js` は 3,548 行 → 3,136 行。動きは変えていない（手の表示 `HANDS_ON` は false のまま）。未コミット。
+- 2026-12-23: Claude Code が、CLAUDE_CODE_TASK.md の「追加指示（2026-12-23）」第2弾・第3弾を実施。`src/main.js` は 3,548 行 → 3,136 行。動きは変えていない（手の表示 `HANDS_ON` は false のまま）。
   - **第2弾**：深呼吸とおねだりを `src/ui/begTools.js` へ（`createBegTools` → `tryBreath`・`begReady`・`openBegView`）。指示の依存の一覧に無かった `audio`（決定・返事の音）と `input`（B キーの割り当て）も渡している。`exploration.on('begRequest', …)` は main.js のまま。テスト `tools/test-beg-tools.mjs`。
   - **第3弾の前半**：置き物・面影・仲間を調べたときの用事、用事の帯、魔法陣、拠点の画面を開く間の停止を `src/ui/baseActions.js` へ（`createBaseActions`）。`baseStart`・`baseWarp`・`baseInteract` の登録は、順番を変えないために main.js に残した。テスト `tools/test-base-actions.mjs`。
   - **第3弾の後半**：`showBaseCamp`・`enterStage`・冒険の終わりの全体図を `src/ui/stageFlow.js` へ（`createStageFlow`）。main.js に残した状態には、`isTitleActive`・`leaveTitle`・`takeRunEndTitle` で触る。画面に残った演出の片づけは、main.js の `clearRunFx`・`clearRecapFx`（演出を足したら、片づけもここへ足す）。テスト `tools/test-stage-flow.mjs`。
   - 初期化の順番：`createStageFlow` は、起動のときに呼ばれる `showTitleScreen()` より前に置く。`createBaseActions` は `createBaseTools` のすぐあと。
   - **確認**：`npm run test:logic` 253 本・`vite build`・`npm run smoke` 全体（第2弾のあとと、第3弾のあと）。`npm run proof` の 4 場面（beg・brink・again・climax）は、切り出し前（567cd03）と同じ絵（第2弾のあとに確認）。
   - 切り出し前と、同じ種・同じ時計で並べて動かして比べた（画面の文字・ログ・音・時間を止める理由・セーブの中身・呼び出しの順番。違いは 0）：拠点の置き物・仲間・面影・用事の帯のボタンの全部／7 つのステージすべてへの入り／撤退・クリア・ゲームオーバー（回想 → 夢）・回想部屋から拠点への戻り。
+- 2026-12-23: Claude Code が、絵まわりの残りを実施（ユーザーの了承ずみ）。
+  - **仲間 3 人（僧侶・魔法使い・武闘家）を組み直した**：`flee` が立ち姿の 53〜73% に縮んでいたのを、同じ大きさに。いっしょに、魔法使いの `cast`・`gesture_pure` と、武闘家（髪型 b）の `hit`・`panic`・`trance` も 90% → 100%。元の絵（`work/`）は変えていない。いまのゲームで `flee` を再生するのは主人公だけで、仲間が使う場面は、まだ無い。
+  - **行商ちゃんの `beg` を使う場面**（`src/ui/merchantPlea.js`）：買えるものがあるのに何も買わずに店を閉じると、座りこんで両手を合わせ、ひとことお願いする。1 つの階で 1 回。お金が足りないときは、姿は出さず、気づかう言葉だけ。損得は変わらない。`combat.emit('anim', { …, sec })` で、1 回だけのコマを見せる秒数を決められるようにした。
+  - **足りない拘束コマの依頼書**（`npm run bind-docs` → `docs/girls/prompts/bind/`）：参考パックのある `work/` は git に入れない決まりなので、リポジトリを見て描く人（GPT）からは、パックが見えていなかった。足りない 47 人ぶんの依頼文と見本の絵を、リポジトリに置いた。絵が届いて組み込んだら、もう一度流すと、その子の分は消える。
+  - 参考パックの見本の倍率を直した（`tools/sprite-pack.mjs` の `rowScale`）：その子が 4 倍、主人公が 2 倍で書き出されることがあり、「大きさを比べる見本」の大きさが食い違っていた。手元の `work/*/pack/` も作り直した。
+  - 拘束のコマは、まず主人公の `bound` と 3 人（thiefChan・kissDevil・fallenDancer）を描いて、ゲームに入れて位置を確かめてから、残りへ進む。
+  - **していないこと**：歩きの部位別ポーズ（このあと Muse が道具を直した。依頼文への反映は、上の「既知の残件」）。
+  - たまに落ちる検査を 1 本直した（`tools/test-web-deeds.mjs`）：女の子を置く隣のマスが、まれに高台の段ちがいになり、拘束できずに落ちていた（検査側だけの問題）。
+  - 確認：`npm run test:logic` 255 本・`vite build`・`npm run smoke` 全体（分けて実行。ほかのアプリで PC が重いときは、重さと演出の検査が落ちることがあり、その組だけ単独で流して通過）・`npm run proof -- merchant`（引き止めの場面。新しい場面）。
+- 2026-12-23: Muse が「歩きの部位別ポーズが届いていない」を実施。`tools/sprite-prompts.mjs` の basePoses で、LEGACY_DESIGNS の walk_* のうち 5 人以上で一字一句共有されている文（walk_down 47人・walk_side 48人・walk_up 43人）を「固有ポーズとして扱わない」ようにした（STOCK_WALK）。1〜2人だけの文（「腕を元気に振る」「羽としっぽが見える」等）は特徴として残してある。検証（VM側）: 再生成の前後で変わったのは 49 ファイル・歩きの節のみ、test-sprite-prompts 通過。**ローカルでは `node tools/sprite-prompts.mjs` の再実行が必要**（依頼文への反映はまだ）。

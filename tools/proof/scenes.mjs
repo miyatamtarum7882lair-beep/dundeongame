@@ -81,6 +81,17 @@ export const SCENES = [
     }
   },
   {
+    id: 'merchant', title: '行商ちゃんの引き止め：何も買わずに店を閉じる → 座りこんで、両手を合わせる（2026-12-23）', stage: 'dungeon', clip: HERO,
+    async run(p) {
+      await p.run(`${p.G} for (const u of [...ex.units]) if (u.kind === 'enemy') ex.removeUnit(u); g.save.currentRun.gold = 9999; const h = ex.hero; window.__m = ex.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, h.tx - 1, h.ty); return 1;`);
+      await p.step(0.6); await p.shot('0-before');
+      await p.run(`${p.G} ex.emit('merchant', window.__m); return 1;`);
+      await p.step(0.3); await p.shot('1-shop', { clip: { x: 0, y: 0, width: 1920, height: 1080 }, scale: 0.4 });
+      await p.key('Escape', 'Escape', 27);
+      for (const [i, sec] of [0.2, 0.3, 1.2, 1.4].entries()) { await p.step(sec); await p.shot(`2-${i}`); }
+    }
+  },
+  {
     id: 'hit', title: '通常攻撃の当たり・とどめ', stage: 'dungeon', clip: HERO, scale: 1,
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, BIG], [0, -1, 1]])}`);

@@ -28,6 +28,22 @@ import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
+/** 歩きの決まり文句（2026-12-23）：LEGACY_DESIGNS の walk_* には、大勢の子で一字一句同じ文
+ *   （「歩き。右足を前に出した瞬間…」など）が固有ポーズとして入っていて、部位別のバリエーション表
+ *   （WALK_VARIANTS）に届かなかった。5 人以上で共有されている文は「その子だけのポーズ」ではないので、
+ *   歩きに限って固有ポーズとして扱わない。1〜2 人だけの文（「羽としっぽが見える」等）は特徴として残す。 */
+const STOCK_WALK = (() => {
+  const count = new Map();
+  for (const d of Object.values(LEGACY_DESIGNS)) {
+    for (const mid of ['walk_down', 'walk_side', 'walk_up']) {
+      const poses = d.poses?.[mid];
+      if (Array.isArray(poses)) { const k = `${mid}|${JSON.stringify(poses)}`; count.set(k, (count.get(k) ?? 0) + 1); }
+    }
+  }
+  return new Set([...count].filter(([, n]) => n >= 5).map(([k]) => k));
+})();
+const isStockWalk = (mid, poses) => STOCK_WALK.has(`${mid}|${JSON.stringify(poses)}`);
+
 /** 一枚絵をもとにした描き直し（src/data/portraitRefs.js）を重ねる。髪は ID を残して文だけ替える */
 function withPortrait(id, d) {
   const r = PORTRAIT_REDESIGN[id];
@@ -94,7 +110,7 @@ function basePoses(id, entry, mid) {
   const hip = S.HIP_POSES[id]?.[mid];   // 2026-12-18：お尻の子は、子ごとに別のポーズ（みんな同じだった）
   if (Array.isArray(hip)) return hip;
   const own = d.poses?.[mid];
-  if (own) return own.map(S.fixLook);
+  if (own && !(mid.startsWith('walk_') && isStockWalk(mid, own))) return own.map(S.fixLook);
   if (kind === 'companion' && CP.COMPANION_POSES[mid]) return CP.COMPANION_POSES[mid];
   if (kind === 'fallen' && CP.FALLEN_POSES[mid]) return CP.FALLEN_POSES[mid].map(S.fixLook);
   // 2026-12-22：歩きは部位ごとのバリエーションを先に使う（FINAL_WALK は全員同じ文なので、後だと部位別表に届かなかった）
@@ -307,7 +323,7 @@ function writeAll() {
     '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',
     '- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。',
     '- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。',
-    '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', ''];
+    '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));

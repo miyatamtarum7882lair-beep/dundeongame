@@ -407,6 +407,12 @@ export class Economy {
     return Math.max(1, Math.round(base * this.priceMul()));
   }
 
+  /** いまの所持金で、買える・お願いできるものが、ひとつでもあるか（閉じたときの引き止め。ui/merchantPlea.js） */
+  canBuyAny() {
+    const r = this.restoreInfo();
+    return this.merchantStock().some((s) => !s.sold && this.price(s.base) <= this.run.gold) || (!r.used && r.n > 0 && r.price <= this.run.gold);
+  }
+
   pay(gold) {
     if (this.run.gold < gold) return { ok: false, message: 'お金が足りない' };
     this.run.gold -= gold;

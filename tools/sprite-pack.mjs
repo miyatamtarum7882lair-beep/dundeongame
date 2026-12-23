@@ -108,6 +108,12 @@ async function fitFrame(f, idleH, k) {
 const flop = async (f) => (f ? { ...f, data: await sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).flop().raw().toBuffer() } : null);
 const png = (f) => sharp(f.data, { raw: { width: f.w, height: f.h, channels: 4 } }).png().toBuffer();
 
+/**
+ * 見本の拡大の倍率（整数。ドットの形を崩さない）：立ち姿が、どの子も、ほぼ同じ高さに写るように（2026-12-23）
+ *   前は、その子が 4 倍・主人公が 2 倍で書き出されることがあり、「大きさを比べる見本」どうしの大きさが、食い違っていた
+ */
+export const rowScale = (idle) => Math.max(1, Math.round((IDLE_H * K * 2) / (idle?.h || IDLE_H * K)));
+
 /** コマを横に並べて、拡大して書く */
 async function writeRow(file, frames, gap = 8, scale = SCALE) {
   frames = frames.filter(Boolean);
@@ -212,6 +218,14 @@ function sourceImages(workDir) {
   return fs.readdirSync(workDir).filter((n) => /^(ref|reference|source|元|参考).*\.(png|jpe?g|webp)$/i.test(n) || /^idle\.(png|jpe?g|webp)$/i.test(n)).map((n) => path.join(workDir, n));
 }
 
+/** 1 枚のシート（髪型ちがい など）の見本だけを書く：立ち姿と、頼むコマに近い向き（tools/bind-docs.mjs） */
+export async function writeSheetRow(file, sheetId, tags) {
+  const sheet = sheetOf(sheetId);
+  const idle = sheet && await frameOf(sheet, 'idle');
+  if (!idle) return false;
+  return writeRow(file, [idle, ...(await Promise.all(tags.map((t) => frameOf(sheet, t))))], 16, rowScale(idle));
+}
+
 /**
  * 参考パックを作る
  * @param {{ id: string, motionId: string, workDir: string, prompt: string, companion: boolean, target?: string }} o
@@ -231,8 +245,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   const now = sameSet(await sourceFrame(id, motionId), selfIdle);   // いまの同じモーション（あれば）
   if (selfIdle) {
     const frames = [selfIdle, ...(await Promise.all(near.map((t) => refFrame(id, self, t)))), now];
-    const native = Boolean(selfIdle.src);
-    if (await writeRow(path.join(out, '1-self.png'), frames, 16, native ? 2 : SCALE)) attach.push(['1-self.png', `このキャラの確定済みのドット絵（左から 立ち姿${near.length ? '・近い向きのコマ' : ''}${frames.at(-1) ? '・いまの同じモーション' : ''}）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに`]);
+    if (await writeRow(path.join(out, '1-self.png'), frames, 16, rowScale(selfIdle))) attach.push(['1-self.png', `このキャラの確定済みのドット絵（左から 立ち姿${near.length ? '・近い向きのコマ' : ''}${frames.at(-1) ? '・いまの同じモーション' : ''}）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに`]);
   } else {
     for (const [i, f] of sourceImages(workDir).entries()) { const n = `1-source-${i + 1}${path.extname(f)}`; fs.copyFileSync(f, path.join(out, n)); attach.push([n, 'このキャラの元絵（参考画像）']); }
   }
@@ -244,7 +257,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
     // その姿の絵がまだ無ければ、ゲームで代わりに出る姿（main.js の ANIM_FALLBACK と同じ順）
     let tFrame = tIdle, shown = 'idle';
     for (const t of [tag, 'beg', 'hit']) { const f = sameSet(await refFrame(target, tSheet, t), tIdle); if (f) { tFrame = f; shown = t; break; } }
-    await writeRow(path.join(out, '2-target.png'), [tIdle, tFrame], 8, tIdle.w <= 80 ? SCALE : 2);
+    await writeRow(path.join(out, '2-target.png'), [tIdle, tFrame], 8, rowScale(tIdle));
     attach.push(['2-target.png', `${who}のドット絵（立ち姿と、このとき${who}が見せるコマ「${shown}」）。${who}は描かない。大きさを比べるための見本`]);
     if (motionId.startsWith('bind_')) {
       // 大きさは、組み込むときと同じ決まり（立ち姿の高さを IDLE_H に）で、元絵の大きさ（× K）にそろえる
@@ -262,7 +275,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   // 4. 絵柄の見本（元絵）
   const refIds = (companion ? STYLE_REFS.companion : STYLE_REFS.girl).filter((r) => r.split('.')[0] !== id);
   const styleFrames = await Promise.all(refIds.map((r) => refFrame(r.split('.')[0], sheetOf(r), 'idle')));
-  if (await writeRow(path.join(out, '4-style.png'), styleFrames, 16, 2)) {
+  if (await writeRow(path.join(out, '4-style.png'), styleFrames, 16, rowScale(styleFrames.find(Boolean)))) {
     attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : `絵柄の見本（理想の体つきの女の子：${IDEAL_REFS.map((r) => r.name).join('・')}。リポジトリの ${IDEAL_CHART} にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）`]);
   }
   const rules = [

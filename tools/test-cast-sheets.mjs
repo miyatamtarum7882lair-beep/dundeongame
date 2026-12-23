@@ -65,10 +65,19 @@ for (const [id, tags] of Object.entries(NEEDS)) for (const st of ['a', 'b']) {
   // 4. 走って逃げるコマ：片足しか地面に着かないが、体が後ろへずれない（道具の CENTER_BY_BODY）
   if (frames.flee) assert.ok(Math.abs(frames.flee[0].bodyMid) < 10, `${sheet}：逃げるコマの体の真ん中 ${frames.flee[0].bodyMid.toFixed(1)}`);
 }
+// 仲間 3 人（2026-12-23 に組み直し）：逃げるコマが、立ち姿の 53〜73% に縮んでいた。立ったコマは、立ち姿と同じ大きさで、端で切れない
+for (const id of ['priest', 'mage', 'monk']) for (const st of ['a', 'b']) {
+  const { frames } = await measure(`${id}.${st}`);
+  assert.ok(frames.flee && frames.hit && frames.panic, `${id}.${st}`);
+  for (const [t, list] of Object.entries(frames)) list.forEach((f, i) => {
+    assert.ok(f.feet && !f.cut, `${id}.${st} ${t} ${i + 1}：足もと・コマの端`);
+    if (!SITTING.has(t)) assert.ok(f.h > frames.idle[0].h * 0.88 && f.h < frames.idle[0].h * 1.12, `${id}.${st} ${t} ${i + 1}：高さ ${f.h}（立ち姿 ${frames.idle[0].h}）`);
+  });
+}
 // 5. 依頼パック：立ち姿と別のフォルダ（前の世代）の絵は、見本に使わない。組み込んだ絵（src なし）は、そのまま
 const idle = { src: 'work/hero/a/idle.png' };
 assert.equal(sameSet({ src: 'work/hero/bound.png' }, idle), null, '前の世代の小さい絵');
 assert.ok(sameSet({ src: 'work/hero/a/bound.png' }, idle), '同じ組の絵');
 assert.ok(sameSet({ w: 1 }, idle) && sameSet({ src: 'work/hero/a/hit.png' }, { w: 1 }), 'シートから取った絵');
 assert.equal(sameSet(null, idle), null);
-console.log('cast sheets: ok（主人公・行商ちゃん × 髪型 2 つ）');
+console.log('cast sheets: ok（主人公・行商ちゃん・仲間 3 人 × 髪型 2 つ）');
