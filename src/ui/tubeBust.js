@@ -261,7 +261,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     if (shut > 0.02) tubeTopCutout(g, tube, edge(0), edge(1), notch);
     else tubeCutout(g, tube, join, Math.min(0, open - tw / 2));
   }
-  const whole = Boolean(art?.pair) && shut > 0.6;   // はさんだ形の絵 1 枚で描く
+  const whole = Boolean(art?.pair || art?.pairDeepgrip || art?.pairWrap || art?.pairMound || art?.pairSoft || art?.pairFirm || art?.pairCloth || art?.pairSkin) && shut > 0.6;   // はさんだ形の絵 1 枚で描く（パターン集の形だけでも可）
   const mean = (v) => (v[0] + v[1]) / 2;
   const pairSx = mean(sx) * (1 - 0.03 * clamp01(mean(squeeze)));
   const pairSy = mean(sy) * (1 + 0.02 * clamp01(mean(squeeze)));
@@ -274,7 +274,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
     drawChestPair(g, art, cx, y + mean(dy), R, {
       lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: altV,
-      rot: Math.max(-1, Math.min(1, altV)) * 0.028,   // 2026-12-23：左右差で、上体ごと、わずかに傾く（±1.6° まで。基点は上のふち）
+      rot: Math.max(-1, Math.min(1, altV)) * 0.02,   // 2026-12-23：左右差で、上体ごと、わずかに傾く（基点は谷間の高さ。なめらかにするのは drawChestPair 側）
       sx: pairSx, sy: pairSy, glow: rgba(color, 0.65), glowBlur
     });
     if (hands) drawHands((i) => cx + (i ? 1 : -1) * R);

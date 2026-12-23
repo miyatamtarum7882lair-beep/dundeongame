@@ -50,6 +50,8 @@ const PULSE = 0.85;   // 1 回搾る
 const BACK = 0.75;    // 戻す
 const HOLD = 0.5;     // 搾り終えたあと、減った値を見せて止まる
 const SINGLE_PULSES = 3;   // 1 つの能力でも、3 回に分けて搾る（ぎゅっ → ぴゅっ → どぴゅっ）
+/** ぴゅっぴゅの表示（噴き出す筋・しぶき・はじける輪と、ぴゅっ系の擬音）は出さない（2026-12-23：ユーザーの希望）。搾る部位の絵・ゲージの減り・減った量（−数）だけ出す */
+const SPURT_FX = false;
 const MAX_PULSES = 6;
 const SCALE = 2.3;    // 取り出したゲージの大きさ
 // 取り出したゲージを置くところ。2026-12-15：画面の右（能力の欄の下。主人公より右）
@@ -237,7 +239,7 @@ export class StatSqueezeFx {
       const last = j.done >= j.pulses;
       const G = this.gaugeAt(j.subs[0], 1);
       if (j.part === 'tail') j.sucks.push(tentSuck(last));
-      this.texts.push({ x: last ? STAGE.x - 90 : STAGE.x + 150, y: last ? G.top - 120 : G.top + 30 + 34 * (j.done % 3), text: last ? 'まとめて、どっぴゅん♡' : j.done === 1 ? 'ぎゅうっ……♡' : 'ぴゅっ、ぴゅるっ♡', color: last ? '#ffffff' : '#ffd6ec', life: last ? 1.6 : 1.0, max: last ? 1.6 : 1.0, size: last ? 30 : 20 });
+      if (SPURT_FX || j.done === 1) this.texts.push({ x: last ? STAGE.x - 90 : STAGE.x + 150, y: last ? G.top - 120 : G.top + 30 + 34 * (j.done % 3), text: last ? 'まとめて、どっぴゅん♡' : j.done === 1 ? 'ぎゅうっ……♡' : 'ぴゅっ、ぴゅるっ♡', color: last ? '#ffffff' : '#ffd6ec', life: last ? 1.6 : 1.0, max: last ? 1.6 : 1.0, size: last ? 30 : 20 });
       if (last) {
         const total = j.subs.reduce((n, x) => n + Math.max(0, x.before - x.after), 0);
         this.texts.push({ x: STAGE.x - 40, y: G.top + G.h + 46, text: `耐性 ぜんぶで −${Math.round(total)}`, color: '#ff6fa8', life: 1.6, max: 1.6, size: 20 });
@@ -279,15 +281,18 @@ export class StatSqueezeFx {
       const last = j.done >= j.pulses;
       const k = (last ? 1.5 : 1) * (j.sz ?? 1);
       const ty = tip.y + g.h * CRUSH;
-      for (let i = 0; i < Math.round(22 * k); i++) {
-        const side = i % 2 ? 1 : -1;
-        const a = side * (Math.PI / 2 - 0.15 - Math.random() * 0.55);   // 0 = 真上。横向きで、少し上へ
-        const sp = (260 + Math.random() * 240) * (last ? 1.2 : 1);
-        this.drops.push({ x: tip.x + side * 6, y: ty, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, g: 900, life: 0.7 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 7 === 0, streak: true });
+      if (SPURT_FX) {
+        for (let i = 0; i < Math.round(22 * k); i++) {
+          const side = i % 2 ? 1 : -1;
+          const a = side * (Math.PI / 2 - 0.15 - Math.random() * 0.55);   // 0 = 真上。横向きで、少し上へ
+          const sp = (260 + Math.random() * 240) * (last ? 1.2 : 1);
+          this.drops.push({ x: tip.x + side * 6, y: ty, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, g: 900, life: 0.7 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 7 === 0, streak: true });
+        }
+        for (const side of [-1, 1]) this.jets.push({ x: tip.x + side * 8, y: ty, ang: side * (1.15 + Math.random() * 0.2), age: 0, life: 0.36, h: (90 + Math.random() * 40) * k, bend: 0, w: 5 * k, color: '#ffffff', img: last ? 4 : 2 + (Math.random() < 0.5 ? 1 : 0) });
+        this.splats.push({ x: tip.x, y: ty, age: 0, life: 0.45, r: 34 * k, color: col });
       }
-      for (const side of [-1, 1]) this.jets.push({ x: tip.x + side * 8, y: ty, ang: side * (1.15 + Math.random() * 0.2), age: 0, life: 0.36, h: (90 + Math.random() * 40) * k, bend: 0, w: 5 * k, color: '#ffffff', img: last ? 4 : 2 + (Math.random() < 0.5 ? 1 : 0) });
-      this.splats.push({ x: tip.x, y: ty, age: 0, life: 0.45, r: 34 * k, color: col });
-      if (!j.quietText) this.texts.push({ x: g.cx + 50, y: g.top + 20 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? `ぐりぐりっ、${T.last}` : Math.random() < 0.5 ? 'ぎゅむっ♡' : 'ぴゅるっ♡'}${minus}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 22 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
+      const stText = SPURT_FX ? `${last && j.pulses > 1 ? `ぐりぐりっ、${T.last}` : Math.random() < 0.5 ? 'ぎゅむっ♡' : 'ぴゅるっ♡'}${minus}` : (amt ? `−${amt}` : '');
+      if (!j.quietText && stText) this.texts.push({ x: g.cx + 50, y: g.top + 20 + 24 * (this.texts.length % 3), text: stText, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 22 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
       if (last) this.tierFinale(j, g, tip.x, ty);
       return;
     }
@@ -296,29 +301,34 @@ export class StatSqueezeFx {
     const col = j.kind === 'atk' ? '#ffd36b' : '#9ff0e0';
     const last = j.done >= j.pulses;   // 最後の 1 回：どぴゅっ（いちばん多く・高く）
     const k = (last ? 1.5 : 1) * (j.sz ?? 1);
-    const n = Math.round((up ? 14 : 20) * k);
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 0.5 : 1.4);
-      const s = (up ? 170 + Math.random() * 90 : 300 + Math.random() * 260) * (last ? 1.2 : 1);
-      this.drops.push({ x: tip.x + (Math.random() - 0.5) * 6, y: tip.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: up ? -200 : 900, life: up ? 0.38 : 0.85 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 6 === 0, streak: !up });
+    if (SPURT_FX) {
+      const n = Math.round((up ? 14 : 20) * k);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * (up ? 0.5 : 1.4);
+        const s = (up ? 170 + Math.random() * 90 : 300 + Math.random() * 260) * (last ? 1.2 : 1);
+        this.drops.push({ x: tip.x + (Math.random() - 0.5) * 6, y: tip.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: up ? -200 : 900, life: up ? 0.38 : 0.85 + Math.random() * 0.25, r: 2.5 + Math.random() * 3 * k, color: i % 4 === 0 ? '#ffffff' : i % 5 === 1 ? '#ff9fd0' : col, heart: i % 6 === 0, streak: !up });
+      }
+      // 太い筋が、何本も噴き上がる
+      if (!up && fxImg('squirt_jet_01')) this.jets.push({ x: tip.x, y: tip.y, ang: (Math.random() - 0.5) * 0.25, age: 0, life: 0.42, h: (130 + Math.random() * 40) * k, bend: 0, w: 6 * k, color: '#ffffff', img: last ? 4 : 1 + Math.floor(Math.random() * 3) });   // 画像の筋（2026-12-13）
+      for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: ((up ? 3 : 5) * k - i * 0.8) * (!up && fxImg('squirt_jet_01') ? 0.5 : 1), color: i === 0 ? '#ffffff' : col, up });
+      this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
     }
-    // 太い筋が、何本も噴き上がる
-    if (!up && fxImg('squirt_jet_01')) this.jets.push({ x: tip.x, y: tip.y, ang: (Math.random() - 0.5) * 0.25, age: 0, life: 0.42, h: (130 + Math.random() * 40) * k, bend: 0, w: 6 * k, color: '#ffffff', img: last ? 4 : 1 + Math.floor(Math.random() * 3) });   // 画像の筋（2026-12-13）
-    for (let i = 0; i < (last ? 4 : 3); i++) this.jets.push({ x: tip.x, y: tip.y, age: -i * 0.035, life: 0.32, h: (up ? 70 : 110 + Math.random() * 50) * k, bend: (Math.random() - 0.5) * (up ? 10 : 40), w: ((up ? 3 : 5) * k - i * 0.8) * (!up && fxImg('squirt_jet_01') ? 0.5 : 1), color: i === 0 ? '#ffffff' : col, up });
-    this.splats.push({ x: tip.x, y: tip.y, age: 0, life: 0.4, r: 30 * k, color: col });
-    if (!j.quietText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: `${last && j.pulses > 1 ? T.last : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'}${minus}`, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 24 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
+    const puText = SPURT_FX ? `${last && j.pulses > 1 ? T.last : Math.random() < 0.5 ? 'ぴゅっ♡' : 'ぴゅるっ♡'}${minus}` : (amt ? `−${amt}` : '');
+    if (!j.quietText && puText) this.texts.push({ x: g.cx + 44, y: g.top + 10 + 24 * (this.texts.length % 3), text: puText, color: last ? '#ffffff' : '#ffd6ec', life: 1.4, max: 1.4, size: (last ? 24 : 19) * (j.sz > 1 && last ? 1.2 : 1) });
     if (last) this.tierFinale(j, g, tip.x, tip.y);
   }
 
   /** 最後の 1 回（大・中・小）：大は、ハートがはじけて、まわりが桃色に光る（画面は揺らさない） */
   tierFinale(j, g, x, y) {
     if (j.quietText || j.tier !== 'big') return;
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2;
-      const sp = 160 + Math.random() * 160;
-      this.drops.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, g: 500, life: 0.9 + Math.random() * 0.3, r: 4 + Math.random() * 3, color: i % 3 ? '#ff7ab8' : '#ffffff', heart: true });
+    if (SPURT_FX) {
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2;
+        const sp = 160 + Math.random() * 160;
+        this.drops.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, g: 500, life: 0.9 + Math.random() * 0.3, r: 4 + Math.random() * 3, color: i % 3 ? '#ff7ab8' : '#ffffff', heart: true });
+      }
+      this.splats.push({ x, y, age: 0, life: 0.6, r: 70, color: '#ff4f9a' });
     }
-    this.splats.push({ x, y, age: 0, life: 0.6, r: 70, color: '#ff4f9a' });
     this.glow = { age: 0, life: 0.9, x, y };
     this.texts.push({ x: g.cx, y: g.top - 128, text: 'たっぷり、搾り取られた……♡', color: '#ff4f9a', life: 1.8, max: 1.8, size: 24 });
   }

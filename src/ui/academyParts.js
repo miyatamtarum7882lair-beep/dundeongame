@@ -282,7 +282,7 @@ export function strokeWave(u, shape = null) {
     // 2026-12-20（13）：参考用です の動画 8 本を、1 秒 30 コマ・ます目ごとに測った形（STROKE_SHAPES）
     const S = STROKE_SHAPES[shape] ?? STROKE_SHAPES.ref;
     const a = S.down, b = a + S.bottom, c = b + S.up;
-    if (u < a) { const x = u / a; return -1 + 2 * S.land * (S.drop ? x * x : ss(x)); }          // 下ろす（drop：だんだん速く、すとん）
+    if (u < a) { const x = u / a; return -1 + 2 * S.land * (S.drop ? x * x * x * (x * (x * 6 - 15) + 10) : ss(x)); }          // 下ろす（drop：だんだん速く、すとん。2026-12-23：x^2 は底への角（速度の段差）でカクつくので、両端なめらかな5次へ）
     if (u < b) return 2 * (S.land + (1 - S.land) * ss((u - a) / S.bottom)) - 1;                  // 下で止まる（そのあいだ、じわっと、もう少し沈む）
     if (u < c) return 1 - 2 * ss((u - b) / S.up);                                                // 持ち上げる
     return -1;                                                                                   // 上で止まる

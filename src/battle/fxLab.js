@@ -410,6 +410,19 @@ export const FX_LAB_KINDS = [
     ]
   },
   {
+    // 管まわりの演出を、まとめて見るための盤（2026-12-23）。出す技は、各子の盤と同じもの（fxLabAcademy の tube〜）
+    id: 'tube', name: '濃さの管（管まわりの演出）', tab: '管', girls: ['pressChemist', 'pafuMaid', 'cleavageWitch', 'bustPresident'].filter(has),
+    note: '管そのものを見るための、まとめの盤。子を選んで「管をはさむ」と、その子の胸が管をはさみ、管は小さくなる。「果てる」は本物の絶頂：はさんでいるあいだは、液がウェブの窓でなく、胸へ流れこむ（胸ドレイン）。濃さで、管の太さと長さが変わる',
+    actions: () => [
+      { id: 'aca:tubeOn', label: '管をはさむ', hint: '選んだ子の胸で' },
+      { id: 'aca:tubeBeat', label: 'こする・締める', hint: 'その子の拍（乳圧は体重・ぱふぱふは、ぱふっ・谷間は、ひと締め・天秤は没収）' },
+      { id: 'aca:tubeClimax', label: '果てる', hint: 'はさんでいれば胸ドレイン・いなければ、ふつうの絶頂' },
+      { id: 'aca:tubeDense', label: '濃さを変える', hint: '薄い → 中 → 濃い → 最大 → 薄い。管が太く・長くなる' },
+      { id: 'aca:turn', label: '1 ターンぶん' },
+      { id: 'aca:tubeEnd', label: 'はなす' }
+    ]
+  },
+  {
     id: 'own', name: '道具・魔法の技', tab: '道具・魔法', girls: ALL_GIRLS.filter((id) => ownSkillsOf(id).length),
     note: '分身・小さくする魔法・鎖・鞭・写真など、チャームポイントの絵を出さずに、その道具・魔法の演出が技になるもの',
     actions: (girl) => ownSkillsOf(girl).map(skillAct)
@@ -424,6 +437,17 @@ export const FX_LAB_KINDS = [
       { id: 'sq:batch', label: '耐性をまとめて' },
       { id: 'sq:tail', label: tentacleOf(girl) ? 'しっぽで搾る' : 'しっぽ（触手）で搾る' },
       { id: 'sq:sink', label: '搾りきったあと', hint: 'もう搾れない：かわりに弱さを注ぎこまれる' }
+    ]
+  },
+  {
+    // 汎用の部位の絵（搾り取り。ui/squeezeParts.js）を、部位ごとに見るための盤（2026-12-23）。子は部位の代表で、その子の部位が出る
+    id: 'parts', name: '汎用の部位（搾り取りの絵）', tab: '汎用部位', girls: ['bustSuccubus', 'nigiIdol', 'soleImp', 'hipOnee', 'kissDevil'].filter(has),
+    note: 'どの子の搾り取りでも使う、汎用の部位の絵。子を選ぶと、その部位になる（胸・手・足・尻・口）。足と尻は、踏みつけもある。ふだんは、はさむか踏みつけるかは、その場で決まる',
+    actions: (girl) => [
+      { id: 'parts:pinch', label: 'はさんで搾る', hint: '胸・尻は左右から／手は握る／足は両足で／口は吸いつく' },
+      ...(['foot', 'hip'].includes(ENEMIES_BY_ID[girl]?.attr ?? '') ? [{ id: 'parts:stomp', label: '踏みつける', hint: '上から降りてきて、ゲージの先をつぶす' }] : []),
+      { id: 'parts:big', label: '大きく搾る', hint: '押しこみが深い' },
+      { id: 'parts:batch', label: 'まとめて搾る', hint: '拍が 3 回つづく' }
     ]
   },
   {
@@ -659,6 +683,13 @@ export function fxLabRun(combat, girl, actionId, lab = {}) {
     // ---- 搾り取り（見た目だけ） ----
     case 'sq':
       return fxLabSqueeze(combat, girl, arg);
+    case 'parts': {
+      // 汎用の部位（2026-12-23）：はさむか踏みつけるかは、ボタンで決める。statSqueezeFx の modeFor が Math.random を見るので、出す瞬間だけ寄せる（fxLabFlickSolo と同じやり方）
+      const r = Math.random;
+      Math.random = () => (arg === 'stomp' ? 0 : 0.99);
+      try { return fxLabSqueeze(combat, girl, arg === 'big' ? 'big' : arg === 'batch' ? 'batch' : 'resist'); }
+      finally { Math.random = r; }
+    }
     // ---- ウェブを奪われる（見た目だけ） ----
     case 'wl': {
       const ids = ownedHeroNodes(combat.p);
@@ -1008,6 +1039,40 @@ export function fxLabAcademy(combat, girl, what, arg = null) {
     case 'scaleTease':
       combat.emit('aca', { key: 'scale', phase: 'tease', color: combat.theme(girl).main });
       return '腕組みを、ほどく';
+    // 濃さの管（まとめ盤。2026-12-23）：選んだ子の、はさむ技へ振り分ける
+    case 'tubeOn': case 'tubeBeat': case 'tubeEnd': {
+      const TUBE = {
+        pressChemist: { key: 'bustPress', start: () => combat.bustPressStart(girl), beat: () => combat.bustPressAdd(girl, 1) },
+        pafuMaid: { key: 'pafu', start: () => combat.pafuStart(girl), beat: () => combat.pafuOnce(girl, { which: 'level' }) },
+        cleavageWitch: { key: 'cleavage', start: () => combat.cleavageSink(girl, 1), beat: () => combat.cleavageSqueeze(girl) },
+        bustPresident: { key: 'scale', start: () => combat.scaleStart(girl), beat: () => combat.scaleSeize(girl, {}) }
+      };
+      const t = TUBE[girl.speciesId];
+      if (!t) return '管をはさむ子ではない';
+      if (what === 'tubeOn') return t.start() ? '管をはさんだ' : 'はさめない（オーブを、ほかの子が押さえている）';
+      if (what === 'tubeEnd') return combat.acaEnd(t.key, 'floor') ? 'はなした' : 'はさんでいない';
+      if (!mine(t.key)) return 'はさんでいない（先に「管をはさむ」）';
+      t.beat();
+      return 'こすった・締めた';
+    }
+    case 'tubeDense': {
+      const run = combat.save.currentRun;
+      const per = combat.B.expDensity.expPer ?? 0.01;
+      const vols = [1, 2, 3.5, 5, 8];
+      const cur = 1 + (run.expDensity ?? 0) * per;
+      const next = vols.find((v) => v > cur + 0.05) ?? 1;
+      const before = run.expDensity ?? 0;
+      run.expDensity = Math.max(0, (next - 1) / per);
+      combat.emit('expDensity', { gain: run.expDensity - before, total: run.expDensity, before });
+      return `濃さ：管のふくらみ ×${next}`;
+    }
+    case 'tubeClimax': {
+      if (combat.climax.isClimax()) return '絶頂の最中';
+      const pool = { start: combat.expDensity(), mul: combat.densityExpMul(), webN: 0 };
+      combat.academyClimaxOpen(pool);
+      combat.climax.startForced(6);
+      return '果てた（はさんでいれば、胸ドレイン）';
+    }
     // ほぐし蹴りの水泳部
     case 'loosenAdd': { const st = combat.loosenAdd(girl, 1); return st ? `ほぐれ ♥${st.hearts}/${st.max}` : ''; }
     case 'swimKick': { const r = combat.swimKick(girl, 'up'); return r ? `蹴り上げ：雫 ${r.made}・ノード ${r.nodes}` : ''; }

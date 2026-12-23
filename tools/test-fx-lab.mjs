@@ -43,7 +43,7 @@ const flush = (c) => { for (let i = 0; i < 400 && (c.director.busy() || c.stage.
 const runSkill = (c, g, id) => { const out = fxLabRun(c, g, id); flush(c); return out; };
 
 // データ：4 種類。見せる子は実在して、その技を使う子
-assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'own', 'squeeze', 'webLoss', 'sensual', 'swallow', 'skill']);
+assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'tube', 'own', 'squeeze', 'parts', 'webLoss', 'sensual', 'swallow', 'skill']);
 assert.deepEqual(fxLabKind('tentacle').girls, Object.keys(TENTACLE_OF).filter((id) => ENEMIES_BY_ID[id]), '触手は、触手を使う子');
 assert.ok(fxLabKind('finSuck').girls.every((id) => ENEMIES_BY_ID[id].attr === 'mouth'), 'ゲージ吸いは、口の子');
 {

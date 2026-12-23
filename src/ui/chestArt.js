@@ -24,7 +24,7 @@ export function chestArtOff(v = true) {
 /** 手の表示（2026-12-23：ユーザーの指示で一時的にオフ。素材と配置コードは残してあるので、戻すときは true にするだけ） */
 export const HANDS_ON = false;
 
-const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', handSide: 'hand_side', handTop: 'hand_top', arm: 'arm', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep' };
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', handSide: 'hand_side', handTop: 'hand_top', arm: 'arm', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep', pairDeepgrip: 'pair_deepgrip', pairWrap: 'pair_wrap', pairMound: 'pair_mound', pairSoft: 'pair_soft', pairFirm: 'pair_firm', pairCloth: 'pair_cloth', pairSkin: 'pair_skin', pairOpen: 'pair_open', pairLean: 'pair_lean' };   // pair_〜（パターン集。docs/fx/chest-prompts.md 11）：無い子は null のまま（読み込み失敗は無視される）
 const PAIR = { w: 1024, h: 768, cx: 512, cy: 430 };   // はさんだ形の絵：谷間の線と、丸みのまん中の高さ
 const PAIR_PIVOT_Y = 215;   // 伸び縮みの基点（丸みの上のふち）。ここより上を土台との受け渡し帯として、ほぼ動かさない
 /** はさんだ形の絵で、たがいちがいの形（_pair_alt）が、片方を上げ下げしている量（丸みの半径の何倍か） */
@@ -43,29 +43,49 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * 左右の胸を、はさんだ形のまま 1 枚で描く（art.pair があるとき）。(cx, y)：谷間の線と、丸みのまん中の高さ。R：丸みの半径。
  *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
  */
+const pairFormMemo = new WeakMap();   // 形の奪い合いの、前の勝者（子ごと）。僅差の行ったり来たりで、絵がパッと切り替わるのを防ぐ
 export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0 } = {}) {
   const k = R / BALL;
+  // 2026-12-23：パターン集の割り当て。体つきの形（deepgrip・wrap・mound・soft・firm・cloth・skin）があれば、それが基準の形。lean は たがいちがい（alt）、open は こすり下ろし（press）の代わり
+  const pairBase = art.pairDeepgrip || art.pairWrap || art.pairMound || art.pairSoft || art.pairFirm || art.pairCloth || art.pairSkin || art.pair;
+  const pairPressE = art.pairOpen || art.pairPress;
+  const pairAltE = art.pairLean || art.pairAlt;
   let form = null;
   let p = 0;
-  for (const [im, v] of [[art.pairPress, press], [art.pairLift, lift], [art.pairAlt, Math.abs(alt)]]) {
+  for (const [im, v] of [[pairPressE, press], [art.pairLift, lift], [pairAltE, Math.abs(alt)]]) {
     if (im && v > p) { form = im; p = c01(v); }
   }
+  // 2026-12-23：僅差（0.12 以内）なら、前の形を保つ。press と alt が競る所で、形がコマごとに切り替わってカクつくのを止める
+  const memo = pairFormMemo.get(art);
+  if (memo && form && memo !== form) {
+    const mv = memo === pairPressE ? press : memo === art.pairLift ? lift : Math.abs(alt);
+    if (mv > 0.01 && p - c01(mv) < 0.12) { form = memo; p = c01(mv); }
+  }
+  if (form) pairFormMemo.set(art, form);
   // 2026-12-20（14）：沈みきった形 _pair_deep（下で止まっているあいだ、こすり下ろした形から、じわっと替わる）。絵が無ければ、こすり下ろした形のまま、少し平たく
-  let base = art.pair;
+  let base = pairBase;
   const d = c01(deep);
-  if (d > 0.01 && form === art.pairPress && art.pairDeep) { base = art.pairPress; form = art.pairDeep; p = d * c01(press * 2); }
+  if (d > 0.01 && form === pairPressE && art.pairDeep) { base = pairPressE; form = art.pairDeep; p = d * c01(press * 2); }
   else if (d > 0.01) { sx *= 1 + 0.03 * d; sy *= 1 - 0.035 * d; }
   g.save();
   // 基点は、丸みのまん中ではなく上のふち（画像 y=215／画面では y-R）。変形しても受け渡し帯が滑らず、伸び縮みは下へ逃げる
   g.translate(cx, y - R);
-  if (rot) g.rotate(rot);   // 2026-12-23：左右差で、上体ごと、わずかに傾く（基点は上のふち＝付け根は動かない）
+  if (rot) {
+    // 2026-12-23：傾きは、谷間の高さを基点に（管との接点が滑らない）、前の値から、なめらかに追う（左右差は、ばね同士の差で細かく震えるため）
+    const prev = art._rotSm || 0;
+    const r = prev + (rot - prev) * 0.35;
+    art._rotSm = r;
+    g.translate(0, R * 0.5);
+    g.rotate(r);
+    g.translate(0, -R * 0.5);
+  }
   g.scale(sx, sy);
   if (glow) {
     g.shadowColor = glow;
     g.shadowBlur = glowBlur;
   }
   drawFxMorph(g, base, form, p, (m) => {
-    const flip = m === art.pairAlt && alt < 0;
+    const flip = m === pairAltE && alt < 0;
     if (flip) g.scale(-1, 1);
     g.drawImage(m.im, -PAIR.cx * k, -PAIR_PIVOT_Y * k, PAIR.w * k, PAIR.h * k);
     if (flip) g.scale(-1, 1);
