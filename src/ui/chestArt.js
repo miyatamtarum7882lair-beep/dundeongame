@@ -32,7 +32,7 @@ export const PAIR_ALT = 40 / BALL;
 
 /** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null, handSide: object | null, handTop: object | null, arm: object | null } | null} */
 export function chestArt(name) {
-  const art = {};
+  const art = { _name: name };
   for (const k in PARTS) {
     art[k] = fxImg(`chest_${name}_${PARTS[k]}`);   // ぜんぶ、いっしょに読みはじめる
     if (art[k] && art[k].seamOff === undefined) art[k].seamOff = PAIR_SEAM[`chest_${name}_${PARTS[k]}`] ?? 0;
@@ -52,7 +52,10 @@ const PAIR_SEAM = { chest_pafu_pair_lean: 65, chest_scale_pair: -22, chest_scale
 export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0 } = {}) {
   const k = R / BALL;
   // 2026-12-23：パターン集の割り当て。体つきの形（deepgrip・wrap・mound・soft・firm・cloth・skin）があれば、それが基準の形。lean は たがいちがい（alt）、open は こすり下ろし（press）の代わり
-  const pairBase = art.pairDeepgrip || art.pairWrap || art.pairMound || art.pairSoft || art.pairFirm || art.pairCloth || art.pairSkin || art.pair;
+  //   子ごとに固定の指定があれば、それを最優先にする（cleavage は skin：deepgrip・mound もあるが、ユーザーが skin を選んだ。2026-12-23）
+  const PAIR_BASE_FIXED = { cleavage: 'pairSkin' };
+  const fixedBase = PAIR_BASE_FIXED[art._name] ? art[PAIR_BASE_FIXED[art._name]] : null;
+  const pairBase = fixedBase || art.pairDeepgrip || art.pairWrap || art.pairMound || art.pairSoft || art.pairFirm || art.pairCloth || art.pairSkin || art.pair;
   const pairPressE = art.pairOpen || art.pairPress;
   const pairAltE = art.pairLean || art.pairAlt;
   let form = null;

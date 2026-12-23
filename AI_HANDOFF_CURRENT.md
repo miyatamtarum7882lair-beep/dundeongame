@@ -139,3 +139,20 @@
 - 草原の不具合を直した：川辺（riverside）の階で、野原 1 つ・敵 0 人になることがあった（草原の階の約 2%）。`src/dungeon/meadowTerrains.js` の carveRiver が、川で切れた野原のうち「最初の野原」の側だけを残していた。いちばん多くつながっている側を残すように直した（mainClearing）。見張りは `tools/test-river-floors.mjs`。`test-meadow-floors` が、たまに落ちるのも、これで直った。
 - **注意（巻き戻り）**：`.js.txt` の差し替えは、ファイルを丸ごと入れかえる。古い版をもとに作ると、あいだに入ったほかの作業が消える（`src/main.js` で 1 回、この引き継ぎファイルで 2 回あった）。作業の前に GitHub の最新の main を取り直し、引き継ぎは最新の版の末尾に足す。差し替え前の版は `tools/out/muse-txt-backup/` に残っている。
 - 気づいたこと（直していない）：谷間の魔女の基準の絵は deepgrip が優先されるので、`_pair_mound`・`_pair_skin` は出ない（`ui/chestArt.js` の pairBase の並び順）。`pinch_any_hip.png` は、左のふちが、まっすぐ切れている。
+
+### 2026-12-23 夜（Muse）コミット報告への返答と、進め方の直し
+
+- Claude Code への伝言への返答：全体を入れかえる届け方で、古い版をもとに作ると他の作業が消える件。main.js の件は作業ルールに記録済みだが、引き継ぎファイルでも 2 回あったとのこと。以後は、引き継ぎファイルは「PC の最新を読み直してから、末尾に追記して書き戻す」方式に変える（この節から実施）。コードも、GitHub の最新の main を取り直してから作る。※ 2026-12-23 22:50 時点で GitHub の main は f965df1 のまま（今夜のコミットは未プッシュ）。プッシュされたら、こちらも取り直す。
+- pinch_any_hip.png の左の切り口：左の端 110px をなめらかに薄くして、切り口が見えないようにした（PC へ反映済み）。
+- 谷間の魔女のパターン：deepgrip・mound・skin の 3 枚がそろっていて、今は優先順で deepgrip だけが出る。どれを出すかはユーザーの判断待ち（固定か、出るたびに替えるか）。
+
+### 2026-12-23 夜（Muse）谷間の魔女の基準の絵を skin に固定
+
+- ユーザーの決定：谷間の魔女（cleavage）は、3 枚（deepgrip・mound・skin）のうち skin を基準の形に固定する。
+- chestArt.js の drawChestPair に、子ごとの固定指定 PAIR_BASE_FIXED = { cleavage: 'pairSkin' } を追加（art に _name を持たせた）。deepgrip・mound の絵は残してあるが、通常は出ない。他の子の優先順は従来どおり。
+- 検証：test-academy-fx・test-ref-fx 通過。撮影で、谷間の夜の絵が skin（長い V）になっていることを確認。PC 反映済み（未コミット）。
+
+### 2026-12-23 夜（Claude Code）GitHub の main について・上の 2 つの節をコミット
+
+- 「22:50 時点で main は f965df1 のまま」は、見えていた版が古い。GitHub に直接きくと（`git ls-remote origin refs/heads/main`）、main は 22:47 に `b4613b8` まで進んでいた。取り直したあとは、`git log -1` の番号が ls-remote の番号と同じかを見てから作業する。
+- 谷間の魔女の skin 固定と、`pinch_any_hip.png` の左の切り口の直しは、中身を確かめてコミットした（test:logic 257 本・vite build・学園の smoke 通過）。
