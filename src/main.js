@@ -154,6 +154,7 @@ import { loadGameFonts } from './ui/fonts.js';   // 書体（2026-12-16）：女
 import { OnomaLayer } from './ui/onoma.js';
 import { onomaForSpurt } from './data/onomatopoeia.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
+import { DuoPinchFx } from './ui/duoPinchFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
 import { createWebProgressToast } from './ui/webProgressToast.js';
 import { createMainOverlays } from './ui/mainOverlays.js';
@@ -1101,6 +1102,9 @@ combat.on('heroWebLoss', (info) => {
 });
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
 const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });
+// ふたりはさみ（2026-12-23 復活。ui/duoPinchFx.js）：組の 2 人が、濃さの管を左右からはさむ。しくみは combatGirlCombo の duoPinch
+const duoPinchFx = new DuoPinchFx();
+combat.on('duoPinch', (ev) => duoPinchFx.event(ev));
 // もみほぐし（2026-12-15。battle/combatKnead.js・ui/kneadFx.js）：レベルの宝石と勇者のウェブを、両手でもみもみ。押しきるたびに、管へ雫が送られる
 const kneadFx = new KneadFx({ font: B.ui.fontFamily, onPress: (w) => { if (w === 'web') heroWebHud.onFeed(1); else levelHud.onFeed(1); audio.playSE('expSquish', { gain: 0.35 }); } });
 combat.on('knead', (ev) => kneadFx.start(ev));
@@ -2752,6 +2756,7 @@ function render() {
     offerDrainFx.update(inRun ? clock.realDtSec : 0);
     academyFx.climax(inRun && combat.climax.isClimax());   // 胸で管をはさんでいるあいだの絶頂：谷間に雫が残る（2026-12-20）
     academyFx.update(inRun ? hudFxDt : 0);   // 学園の子（2026-12-18）
+    duoPinchFx.update(inRun ? hudFxDt : 0);   // ふたりはさみ（2026-12-23）
     { const q = kneadFx.squash('web'); const tq = tentacleFx.squash('web'); const aq = academyFx.squash('web'); const th = otamaFx.throb() * SWL; heroWebHud.squash = { sx: q.sx * tq.sx * aq.sx * kWeb.sx * th * prs.web.sx, sy: q.sy * tq.sy * aq.sy * kWeb.sy * th * prs.web.sy, dx: prs.web.dx + (q.dx ?? 0) + aq.dx, dy: prs.web.dy + aq.dy }; }   // 学園の子（足指つまみ・キスマーク）も
     heroWebHud.frame = { k: hudK, oy: OY };
     heroWebHud.update(clock.realDtSec);
@@ -2766,6 +2771,7 @@ function render() {
         levelHud.squash = { sx: sq0.sx * tq.sx * aq.sx * kLv.sx * th * prs.level.sx, sy: sq0.sy * tq.sy * aq.sy * kLv.sy * th * prs.level.sy, dx: prs.level.dx + (sq0.dx ?? 0) + aq.dx, dy: prs.level.dy + aq.dy };   // もみほぐし：外から押しこまれて内へ（2026-12-18（2））
       }
       densityGauge.draw(gHires, { x: 16, y: gaugeY, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily, tubeH, tubeW, tubeX: TX - tubeW / 2, branch: { from: levelHud.mouth(), join }, swing: inRun ? academyFx.tubeSwing() : 0, flex: inRun ? academyFx.tubeFlex() : null });   // swing：腰振りの舞姫（管が、振り子のように揺れる）／flex：胸にはさまれて、管の先が弾む（2026-12-22）
+      if (inRun) duoPinchFx.draw(gHires, densityGauge.tube);   // ふたりはさみ：管の上に、はさむ部位を重ねる（2026-12-23）
       academyAt = inRun ? {
         tube: densityGauge.tube, surfY: densityGauge.surfY, level: lvAt, web: webAt, join, labelLeft, labelYs,
         exp: { x: LV.cx, y: gemY + LV.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）
@@ -3135,7 +3141,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { academyFx, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { academyFx, duoPinchFx, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

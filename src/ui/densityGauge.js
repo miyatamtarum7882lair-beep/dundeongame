@@ -613,6 +613,23 @@ export class DensityGauge {
       g.quadraticCurveTo(inner.x + inner.w * 0.88, surf - wave * 0.3, inner.x + inner.w, surf - cling);
       g.stroke();
     }
+    // 先端の頭の中にも、濃さを見せる（2026-12-23：ユーザーの希望）。胸にはさんでいるとき、見えるのは先端だけなので、
+    //   頭の中で、いまの層の液が、その分だけ満ちていく。層をまたいでいれば、下の層の色で頭まで満ちている（上の塗りで、その状態）
+    {
+      const headH = Math.min(inner.h, tubeW * 1.05);
+      const fillH = headH * frac;
+      if (fillH > 0.5) {
+        const [ha, hb] = milkColor(layer);
+        const hg = g.createLinearGradient(0, inner.y + headH, 0, inner.y);
+        hg.addColorStop(0, hb);
+        hg.addColorStop(1, '#ffffff');
+        g.fillStyle = hg;
+        g.globalAlpha = 0.92;
+        g.fillRect(wide.x, inner.y + headH - fillH, wide.w, fillH);
+        g.globalAlpha = 1;
+        cyl(inner.y, headH);
+      }
+    }
     // 内壁にまとわりついて、垂れていく液の筋（先に、ぷくっとした雫）
     for (const f of this.film) {
       const a = Math.min(1, f.t / 0.3) * Math.min(1, (f.life - f.t) / 0.8);

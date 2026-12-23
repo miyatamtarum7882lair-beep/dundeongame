@@ -33,7 +33,10 @@ export const PAIR_ALT = 40 / BALL;
 /** @returns {{ breast: object, base: object | null, press: object | null, lift: object | null, squeeze: object | null, gloss: object | null, hand: object | null, grip: object | null, handSide: object | null, handTop: object | null, arm: object | null } | null} */
 export function chestArt(name) {
   const art = {};
-  for (const k in PARTS) art[k] = fxImg(`chest_${name}_${PARTS[k]}`);   // ぜんぶ、いっしょに読みはじめる
+  for (const k in PARTS) {
+    art[k] = fxImg(`chest_${name}_${PARTS[k]}`);   // ぜんぶ、いっしょに読みはじめる
+    if (art[k] && art[k].seamOff === undefined) art[k].seamOff = PAIR_SEAM[`chest_${name}_${PARTS[k]}`] ?? 0;
+  }
   return art.breast && !off ? art : null;
 }
 
@@ -44,6 +47,8 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
  *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
  */
 const pairFormMemo = new WeakMap();   // 形の奪い合いの、前の勝者（子ごと）。僅差の行ったり来たりで、絵がパッと切り替わるのを防ぐ
+/** 谷間の線の、絵のまん中（x=512）からのずれ（px。2026-12-23 実測。ずれた絵は、描くときに逆へ寄せて、管と谷間を合わせる。メイドの lean は +65 で、管から谷間が外れて見えた） */
+const PAIR_SEAM = { chest_pafu_pair_lean: 65, chest_scale_pair: -22, chest_scale_pair_alt: -22, chest_scale_pair_lift: -21, chest_scale_pair_press: -23, chest_scale_pair_cloth: 19, chest_scale_pair_deep: 23 };
 export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0 } = {}) {
   const k = R / BALL;
   // 2026-12-23：パターン集の割り当て。体つきの形（deepgrip・wrap・mound・soft・firm・cloth・skin）があれば、それが基準の形。lean は たがいちがい（alt）、open は こすり下ろし（press）の代わり
@@ -86,9 +91,12 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
   }
   drawFxMorph(g, base, form, p, (m) => {
     const flip = m === pairAltE && alt < 0;
+    const comp = (m.seamOff || 0) * k * (flip ? 1 : -1);   // 谷間の線が、管のまん中に来るように寄せる（裏返した形は、ずれも逆になる）
+    if (comp) g.translate(comp, 0);
     if (flip) g.scale(-1, 1);
     g.drawImage(m.im, -PAIR.cx * k, -PAIR_PIVOT_Y * k, PAIR.w * k, PAIR.h * k);
     if (flip) g.scale(-1, 1);
+    if (comp) g.translate(-comp, 0);
     g.shadowBlur = 0;
   });
   g.restore();

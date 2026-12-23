@@ -150,7 +150,11 @@ export class BustScaleFx {
       const tight = clamp01(this.shownTight / 3);
       // 管の下のほうを包む（ui/tubeBust.js）。重いほうの側の胸が下がる。量っているあいだ、たがいちがいに、ゆっくりこする。没収・締めで、深く挟んで、しごき上げる
       const J = this.sway.follow(y, R, y, R * 0.08 * h);
-      const dys = peek ? [0, 0] : [this.sinkOf('level') + J[0].dy, this.sinkOf('web') + J[1].dy];
+      // 2026-12-23：左右対称に（ユーザーの希望）。重いほうの下がり・たがいちがいの位相差は、どちらも胸の左右差になるので、左右は平均の動きでそろえる
+      const dyM = peek ? 0 : (this.sinkOf('level') + this.sinkOf('web') + J[0].dy + J[1].dy) / 2;
+      const dys = [dyM, dyM];
+      const sxM = (J[0].sx + J[1].sx) / 2;
+      const syM = (J[0].sy + J[1].sy) / 2;
       drawTubeBust(g, 'scale', { tube, join }, {
         G, y, alpha: a, color: this.color, skin: BLOUSE, pattern: 'rock',
         glowBlur: this.rage ? 12 + 6 * Math.sin(this.t * 5) : 9,
@@ -158,7 +162,7 @@ export class BustScaleFx {
         pinch: peek ? 0 : 0.35 * h + 0.3 * tight + 0.5 * p + 0.2 * this.pulse,
         lift: 0.8 * p,
         squeeze: clamp01(p + 0.3 * tight),
-        sx: J.map((j) => (1 - 0.04 * p) * j.sx), sy: J.map((j) => (1 + 0.03 * p) * j.sy)
+        sx: [(1 - 0.04 * p) * sxM, (1 - 0.04 * p) * sxM], sy: [(1 + 0.03 * p) * syM, (1 + 0.03 * p) * syM]
       });
       // 腕組み（届いた絵 _arm。2026-12-23）：胸の下で組んで、下から支える。胸のあと・管より手前には出ない（この描画の枠の中だけ）。
       //   左右差（重いほうの下がり＋たがいちがいのこすり）で、わずかに傾け、平均の上下に追随させる（天秤が傾くように）

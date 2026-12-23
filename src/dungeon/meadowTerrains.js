@@ -261,6 +261,22 @@ export function buildForest({ w, h, tiles, deco, rnd, ri, T }) {
   return { rooms, deadEnds };
 }
 
+/** 歩いて行ける野原が、いちばん多い所の野原を 1 つ返す（同じ数なら、先に作った野原の側。野原が無ければ null） */
+export function mainClearing(w, h, tiles, rooms) {
+  const walk = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
+  const seen = new Set();
+  let best = null;
+  let bestN = 0;
+  for (const r of rooms) {
+    if (seen.has(r)) continue;
+    const dist = bfsDistances(w, h, walk, r.cx, r.cy);
+    const group = rooms.filter((o) => o === r || dist[o.cy * w + o.cx] >= 0);
+    for (const o of group) seen.add(o);
+    if (group.length > bestN) { best = r; bestN = group.length; }
+  }
+  return best;
+}
+
 /**
  * 川辺：野原と小道（すでに掘ってある）を、蛇行する川が横切る。橋を bridges 本かける
  *   川のマスは壁（通れない）で、DECO.WATER（見通しは通す。FloorMap.isOpaque）
@@ -317,7 +333,9 @@ export function carveRiver({ w, h, tiles, deco, rnd, ri, rooms, T }) {
   for (let tries = 0; bridges.length < R.bridges[0] && tries < 4; tries++) place(ri(3, len - 4), len);   // 足りなければ、川じゅうから
   // 部屋（野原）の真ん中が川に沈んだら、その部屋は外す
   const kept = rooms.filter((r) => deco[r.cy * w + r.cx] !== DECO.WATER && tiles[r.cy * w + r.cx] !== TILE.WALL);
-  if (kept.length) pruneUnreachable(w, h, tiles, deco, kept[0].cx, kept[0].cy);
+  // 2026-12-23：残すのは、野原がいちばん多くつながっている側（前は、最初の野原の側。そこが川で切り離されていると、大きい側が消えて、野原 1 つ・敵 0 人の階になっていた）
+  const main = mainClearing(w, h, tiles, kept);
+  if (main) pruneUnreachable(w, h, tiles, deco, main.cx, main.cy);
   const alive = kept.filter((r) => tiles[r.cy * w + r.cx] !== TILE.WALL);   // 向こう岸に取り残された野原は、外す
   return { rooms: alive, bridges: bridges.filter((b) => deco[b.y * w + b.x] === DECO.BRIDGE) };
 }

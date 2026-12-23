@@ -204,7 +204,7 @@ export class DensityFeedFx {
       this.jets.push({ x: from.x, y0: from.y, y1: to.y, r: to.r, t: 0, life: big ? 1.15 : 0.9, img: big ? 4 : 1, hit: false, big });
       if (this.jets.length > 4) this.jets.shift();
     }
-    const n = track ? (big ? 9 : 5) : Math.round((big ? 16 : 7) + 8 * Math.min(1, k));
+    const n = chestMode ? (big ? 30 : 14) : track ? (big ? 9 : 5) : Math.round((big ? 16 : 7) + 8 * Math.min(1, k));   // 胸ドレインは、たっぷり（2026-12-23：ユーザーの希望）
     for (let i = 0; i < n; i++) {
       const x1 = to.x + (Math.random() - 0.5) * to.r * (charm ? 0.9 : chestMode ? 1.1 : straight ? 0.22 : 0.5);
       const y1 = to.y + (Math.random() - 0.5) * to.r * (charm ? 0.7 : chestMode ? 0.35 : straight ? 0.3 : 0.5);
@@ -213,7 +213,7 @@ export class DensityFeedFx {
       const lift = straight ? 0 : above ? 14 + Math.random() * 26 : 90 + Math.abs(x1 - from.x) * 0.25 + Math.random() * 60;
       this.drops.push({
         x0: from.x, y0: from.y, x1, y1, cx: chestMode ? mx + (Math.random() - 0.5) * 16 : mx + (Math.random() - 0.5) * (straight ? 4 : 80), cy: chestMode ? (from.y + y1) / 2 + 8 : straight ? (from.y + y1) / 2 : Math.min(from.y, y1) - lift,
-        t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: chestMode ? 0.38 + Math.random() * 0.16 : (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? 4.2 : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
+        t: -i * (big ? 0.022 : 0.035) - (useJet ? 0.05 : 0), life: chestMode ? 0.38 + Math.random() * 0.16 : (straight ? 0.32 : 0.5) + Math.random() * (straight ? 0.14 : 0.22), s: ((big ? (chestMode ? 5.2 : 4.2) : 3) + Math.random() * 2.4) * (useJet ? 0.7 : 1),
         pink: Math.random() < 0.45, heart: Math.random() < (track ? 0.3 : 0.12), node: track || Math.random() < 0.4, kind: charm ? 'charm' : chestMode ? 'chest' : 'web', k: (big ? 1.4 : 1) / n,
         bloom: i === 0 ? bloom : 0   // 抜き取られた勇者のノード：その子のウェブで、ひとつ咲かせる
       });
@@ -221,15 +221,30 @@ export class DensityFeedFx {
     if (this.drops.length > 120) this.drops.splice(0, this.drops.length - 120);
   }
 
+  /** 胸ドレインの吸収（2026-12-23）：かかってから 0.85 秒置くか、はさむのが終わったら、溜まった分を、まとめて吸いこむ */
+  flushChest(dt) {
+    const c = this.chest;
+    if (!c || !(c.pool > 0)) return;
+    c.since = (c.since ?? 0) + dt;
+    if (c.since < 0.85 && this.isPinched()) return;
+    c.glow = Math.min(1.4, c.glow + Math.min(1.2, 0.35 + c.pool));
+    this.sucks.push({ t: 0, life: 0.7, r0: c.r * 1.15, chest: true });
+    this.feedWeb(c.pool);
+    if (c.bloom) this.bloomWeb(c.bloom);
+    c.pool = 0;
+    c.bloom = 0;
+  }
+
   /** 雫がかかった */
   land(d) {
     if (d.kind === 'chest' && this.chest) {
-      // 胸ドレイン：谷間にかかって、吸いこまれる。ウェブの満ちは、窓を出さずに進める（feedWeb は窓の中身だけを進める）
-      this.chest.glow = Math.min(1.4, this.chest.glow + 0.22);
-      if (Math.random() < 0.35 || !this.sucks.length) this.sucks.push({ t: 0, life: 0.6, r0: this.chest.r * 1.1, chest: true });
+      // 胸ドレイン（2026-12-23 見直し）：まず、たっぷりかかる（谷間の筋は、その場で残す）。吸いこみと、ウェブの満ちは、
+      //   かかり終わって少し置いてから、溜まった分をまとめて行う（update の flushChest）。参考動画の「かかる → 広がる → 吸われる」の順
       this.onChestHit?.(d.k);
-      this.feedWeb(d.k);
-      if (d.bloom) this.bloomWeb(d.bloom);
+      const c = this.chest;
+      c.pool = (c.pool ?? 0) + d.k;
+      if (d.bloom) c.bloom = (c.bloom ?? 0) + d.bloom;
+      c.since = 0;
     } else if (d.kind === 'charm' && this.charm) {
       this.charm.glow = Math.min(1.4, this.charm.glow + 0.25);
       if (Math.random() < 0.3 || !this.sucks.length) this.sucks.push({ t: 0, life: 0.55, r0: this.charm.r * 1.6 });
@@ -314,7 +329,8 @@ export class DensityFeedFx {
     }
     if (this.chest) {
       this.chest.glow = Math.max(0, this.chest.glow - dt * 1.1);
-      if (!this.isPinched() || (!this.drops.length && this.chest.glow <= 0 && !this.sucks.some((s) => s.chest))) this.chest = null;
+      this.flushChest(dt);
+      if (!this.isPinched() || (!this.drops.length && this.chest.glow <= 0 && !(this.chest.pool > 0) && !this.sucks.some((s) => s.chest))) this.chest = null;
       else { this.chest.x = lastBust.cx; this.chest.y = lastBust.notch + lastBust.R * 0.12; this.chest.r = lastBust.R * 0.6; }   // 胸といっしょに動く
     }
     if (P) {

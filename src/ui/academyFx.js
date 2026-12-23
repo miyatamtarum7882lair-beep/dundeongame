@@ -64,6 +64,8 @@ export const ACADEMY_FX_KEYS = Object.keys(MAKE);
 // 管に付く演出（管が揺れたら、いっしょに揺れる）
 const ON_TUBE = new Set(['crest', 'padlock', 'heartHands', 'lickUp', 'stringPull', 'thighClamp']);
 // 胸で管をはさむ演出（管の弾力の元）
+/** 管の先の弾み（2026-12-23：ユーザーの指示でオフ。管は、まっすぐ固定して見せる。計算と、はじく処理は残してある） */
+const TUBE_FLEX_ON = false;
 const PINCH_KEYS = ['bustPress', 'pafu', 'cleavage', 'scale'];
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 
@@ -78,7 +80,7 @@ export class AcademyFx {
 
   /** いま、絶頂の最中か（main.js が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
   climax(on) {
-    if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(6, true);   // 絶頂の拍は、筋を長く（2026-12-23）
+    if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(9, true);   // 絶頂の拍は、筋を長く・多く（2026-12-23）
     this.climaxOn = on;   // 絶頂のあいだ、はさむ力の上乗せ（tubeBust の climaxPinch。update で出し入れ）
     this.wasClimax = Boolean(on);
   }
@@ -88,7 +90,7 @@ export class AcademyFx {
     if (!ev) return;
     if (ev.clear) { this.clear(); return; }
     this.fx[ev.key]?.event(ev);
-    if (PINCH_KEYS.includes(ev.key)) {   // こすられる拍：管の先を、はじく（2026-12-22）
+    if (TUBE_FLEX_ON && PINCH_KEYS.includes(ev.key)) {   // こすられる拍：管の先を、はじく（2026-12-22）
       this.flex.vtip += 9;
       if (ev.which === 'web') this.flex.vx += 14;
       else if (ev.which === 'level') this.flex.vx -= 14;
@@ -148,7 +150,7 @@ export class AcademyFx {
 
   /** 管の先の弾み（main.js が densityGauge.draw へ渡す）。{ x：先端の横ずれ px・tip：先端の縦ずれ px（＋で下） } */
   tubeFlex() {
-    return { x: this.flex.x, tip: this.flex.tip };
+    return TUBE_FLEX_ON ? { x: this.flex.x, tip: this.flex.tip } : { x: 0, tip: 0 };
   }
 
   active() {

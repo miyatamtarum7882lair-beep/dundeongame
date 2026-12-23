@@ -47,12 +47,12 @@ import { AcademyFx } from '../src/ui/academyFx.js';
   fx.event({ key: 'bustPress', phase: 'on', stage: 0, max: 3 });
   assert.ok(fx.tubePinched());
   fx.climax(true);
-  assert.equal(fx.drips.length, 6, 'はさんでいる：残る');
+  assert.equal(fx.drips.length, 9, 'はさんでいる：残る');
   fx.climax(true);
-  assert.equal(fx.drips.length, 6, '絶頂が続いているあいだは、足さない');
+  assert.equal(fx.drips.length, 9, '絶頂が続いているあいだは、足さない');
   fx.climax(false);
   fx.climax(true);
-  assert.equal(fx.drips.length, 12, '次の絶頂で、また');
+  assert.equal(fx.drips.length, 14, '次の絶頂で、また（ためすぎない上限 14 で止まる）');
   fx.clear();
   assert.equal(fx.drips.length, 0);
 }

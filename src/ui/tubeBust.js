@@ -266,9 +266,9 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const pairSx = mean(sx) * (1 - 0.03 * clamp01(mean(squeeze)));
   const pairSy = mean(sy) * (1 + 0.02 * clamp01(mean(squeeze)));
   if (art && base) {
-    // はさんだ形では、土台も同じ平均の伸び縮みを、pair と同じ基点（丸みの上のふち）で受ける。つなぎ目が変形のたびに滑らないように
-    drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40),
-      whole ? { sx: pairSx, sy: pairSy, pivot: { x: cx, y: y + mean(dy) - R } } : undefined);
+    // 2026-12-23：土台（胴体・肩・服）は、動かさない（ユーザーの指摘）。動くのは胸（pair）だけ。pair の伸び縮みの基点は上のふち（y−R）で、
+    //   土台との受け渡し帯は、その上にあるため、土台を止めても、つなぎ目は滑らない
+    drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40));
   }
   if (whole) {
     const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
