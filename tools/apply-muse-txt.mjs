@@ -5,7 +5,8 @@
 //   node tools/apply-muse-txt.mjs --apply  … 実際に差し替える
 //
 // 安全策:
-// - 対象は src/ 配下の *.js.txt だけ。対応する .js が無いものは触らない。
+// - 対象は src/ 配下の *.js.txt だけ。対応する .js が無いものは、新規ファイルとして
+//   そのまま .js の名前で置く（2026-12-23 拡張。ユーザーの指示。見張り道具とそろえた）。
 // - .js の方が .js.txt より新しい場合は、差し替え後に手で編集した可能性があるため止める
 //   （上書きしてよいと分かっているときだけ --force を付ける）。
 // - 差し替え前の .js は tools/out/muse-txt-backup/<日時>/ の下に同じ相対パスで残す
@@ -43,15 +44,22 @@ let blocked = 0;
 for (const txt of candidates) {
   const js = txt.slice(0, -'.txt'.length);
   const rel = relative(root, js);
-  let jsStat;
+  let jsStat = null;
   try {
     jsStat = await stat(js);
   } catch {
-    console.log(`- ${rel}: 対応する .js が無いので触りません`);
-    blocked++;
-    continue;
+    jsStat = null; // 対応する .js が無い＝新規ファイル
   }
   const txtStat = await stat(txt);
+  if (!jsStat) {
+    if (!apply) {
+      console.log(`- ${rel}: 新規ファイルとして置きます（${txtStat.size} bytes）`);
+      continue;
+    }
+    await rename(txt, js);
+    console.log(`- ${rel}: 新規ファイルとして置きました（${txtStat.size} bytes）`);
+    continue;
+  }
   if (!force && jsStat.mtimeMs > txtStat.mtimeMs) {
     console.log(`- ${rel}: .js の方が新しいので止めました（手編集を上書きしないため）。上書きしてよければ --force`);
     blocked++;

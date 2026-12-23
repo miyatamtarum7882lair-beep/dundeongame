@@ -6,7 +6,9 @@
 // 別途 .vscode/tasks.json に書く（初回だけ VS Code が自動タスクの許可を聞いてくる）。
 //
 // 安全策（apply-muse-txt.mjs と同じ考え方）:
-// - 対象は src/ 配下の *.js.txt だけ。対応する .js が無いものは触らない。
+// - 対象は src/ 配下の *.js.txt だけ。対応する .js が無いものは、新規ファイルとして
+//   そのまま .js の名前で置く（2026-12-23 拡張。ユーザーの指示。duoPinchFx.js.txt が
+//   差し替えられず残った件を受けて）。
 // - 書き込み途中のファイルを掴まないよう、サイズと更新時刻が
 //   2回続けて同じになってから差し替える。
 // - .js の方が .js.txt より新しい場合は、手編集を上書きしないよう差し替えず、
@@ -47,14 +49,19 @@ async function tick() {
   for (const txt of candidates) {
     const js = txt.slice(0, -'.txt'.length);
     const rel = relative(root, js);
-    let jsStat, txtStat;
+    let txtStat;
     try {
-      jsStat = await stat(js);
       txtStat = await stat(txt);
     } catch {
-      continue; // 対応する .js が無い、または消えた直後
+      continue; // 消えた直後
     }
-    if (jsStat.mtimeMs > txtStat.mtimeMs) {
+    let jsStat = null;
+    try {
+      jsStat = await stat(js);
+    } catch {
+      jsStat = null; // 対応する .js が無い＝新規ファイル
+    }
+    if (jsStat && jsStat.mtimeMs > txtStat.mtimeMs) {
       if (!warned.has(txt)) {
         warned.add(txt);
         console.log(`- ${rel}: .js の方が新しいので自動差し替えしません（手編集保護）。上書きするなら node tools/apply-muse-txt.mjs --apply --force`);
@@ -69,11 +76,15 @@ async function tick() {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const backup = join(root, 'tools', 'out', 'muse-txt-backup', stamp, rel);
     try {
-      await mkdir(dirname(backup), { recursive: true });
-      await copyFile(js, backup);
+      if (jsStat) {
+        await mkdir(dirname(backup), { recursive: true });
+        await copyFile(js, backup);
+      }
       await rename(txt, js);
       seen.delete(txt);
-      console.log(`- ${rel}: 自動で差し替えました（${jsStat.size} → ${txtStat.size} bytes、元は tools/out/muse-txt-backup/${stamp}/${rel}）`);
+      console.log(jsStat
+        ? `- ${rel}: 自動で差し替えました（${jsStat.size} → ${txtStat.size} bytes、元は tools/out/muse-txt-backup/${stamp}/${rel}）`
+        : `- ${rel}: 新規ファイルとして置きました（${txtStat.size} bytes）`);
     } catch (err) {
       console.log(`- ${rel}: 差し替えに失敗しました（${err.code ?? err.message}）。次の巡回で再試行します`);
     }
