@@ -1,6 +1,6 @@
 # AI引き継ぎ（現行入口）
 
-最終更新: 2026-12-23（Claude Code：主人公・行商ちゃんを新しいドット絵に。その前に、CLAUDE_CODE_TASK.md の作業 1〜3 と、作業 4 の 1 回め）
+最終更新: 2026-12-23（Claude Code：`src/main.js` の分割の第2弾・第3弾。その前に、主人公・行商ちゃんの新しいドット絵と、CLAUDE_CODE_TASK.md の作業 1〜3・作業 4 の 1 回め）
 
 このファイルが、AI（Muse / Claude Code など）が作業を始める際の入口です。
 古い引き継ぎファイルより先に、必ずこのファイルを読んでください。
@@ -49,7 +49,7 @@
 ## 既知の残件（2026-12-22 レビュー時点）
 
 - 敵の追加は目標に対して途中（docs 記載ではステージ1の実キャラ5人から一人ずつ追加中）。最新の実装状況は実コードで確認すること。
-- 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`src/ui/cellBox.js` を切り出し）。1 回に 1 つのまとまりだけ。
+- 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`cellBox.js`・`begTools.js`・`baseActions.js`・`stageFlow.js` を切り出し。`main.js` は 3,136 行）。1 回に 1 つのまとまりだけ。次の候補：拠点の仲間との会話と出迎え（`companionsWelcome`〜`startStageWithConfirm`、約 125 行）。
 - ドット絵の不足コマ：`npm run check:sprites`（子ごとは `-- --all`）。
 - **霧・吐息（`cloud`）と剣の軌跡（`slash`）が、正しい場所に描かれない**（2026-12-23 に発見・未対応）：`src/ui/battleFx.js` の drawWorldPersp は `it.x`・`it.y` で大きさと位置を決めるが、`cloud` は `from`／`to`、`slash` は `cx`・`cy` しか持っていないので、マップの左上（0, 0）が基準になる（半 3D にした 2026-12-02 から）。直すと、剣と槍の攻撃・霧を使う 15 か所の見た目が変わるので、見比べながら直すこと。
 - 主人公の `bound`（拘束された姿）の新しい絵が無い（2026-12-23〜）。届くまでは、身をすくめた姿（`hit`）で代わりに出る。依頼パック：`work/hero/pack/bound/`。絵は `work/hero/a/bound.png` に置いて `npm run sprite -- build hero`。そのあと `npm run sprite -- packs` で、女の子の拘束パックの見本も新しくなる。
@@ -81,3 +81,10 @@
   - 気づいた残り（直していない）：僧侶・魔法使い・武闘家の `flee`（逃げる）も、12-18 より前の道具で組んだままで、立ち姿の 54〜66% に縮んでいる。`npm run sprite -- build <ID>` で組み直せば直る見込み（ほかのコマも変わるので、見比べてから）。
   - スモークの「演出が女の子を隠している」の検査を直した：ページの最後の canvas（あとから足された 220×168 の小窓）を読んでいて、演出の層を測っていなかった（たまに落ちたり、たまたま通ったりしていた）。演出の層を読み、動かない子を 1 人だけ置いた場面で測る。抜くしくみを止めると落ちることも確認。「捧げの儀式を用意できなかった：no dest」も、祭壇を歩く距離で選ぶようにして解消。
   - 確認：`npm run test:logic` 250 本・`vite build`・`npm run smoke` 全体。`tools/test-cast-sheets.mjs` を追加・`npm run proof` に場面 cast を追加。
+- 2026-12-23: Claude Code が、CLAUDE_CODE_TASK.md の「追加指示（2026-12-23）」第2弾・第3弾を実施。`src/main.js` は 3,548 行 → 3,136 行。動きは変えていない（手の表示 `HANDS_ON` は false のまま）。未コミット。
+  - **第2弾**：深呼吸とおねだりを `src/ui/begTools.js` へ（`createBegTools` → `tryBreath`・`begReady`・`openBegView`）。指示の依存の一覧に無かった `audio`（決定・返事の音）と `input`（B キーの割り当て）も渡している。`exploration.on('begRequest', …)` は main.js のまま。テスト `tools/test-beg-tools.mjs`。
+  - **第3弾の前半**：置き物・面影・仲間を調べたときの用事、用事の帯、魔法陣、拠点の画面を開く間の停止を `src/ui/baseActions.js` へ（`createBaseActions`）。`baseStart`・`baseWarp`・`baseInteract` の登録は、順番を変えないために main.js に残した。テスト `tools/test-base-actions.mjs`。
+  - **第3弾の後半**：`showBaseCamp`・`enterStage`・冒険の終わりの全体図を `src/ui/stageFlow.js` へ（`createStageFlow`）。main.js に残した状態には、`isTitleActive`・`leaveTitle`・`takeRunEndTitle` で触る。画面に残った演出の片づけは、main.js の `clearRunFx`・`clearRecapFx`（演出を足したら、片づけもここへ足す）。テスト `tools/test-stage-flow.mjs`。
+  - 初期化の順番：`createStageFlow` は、起動のときに呼ばれる `showTitleScreen()` より前に置く。`createBaseActions` は `createBaseTools` のすぐあと。
+  - **確認**：`npm run test:logic` 253 本・`vite build`・`npm run smoke` 全体（第2弾のあとと、第3弾のあと）。`npm run proof` の 4 場面（beg・brink・again・climax）は、切り出し前（567cd03）と同じ絵（第2弾のあとに確認）。
+  - 切り出し前と、同じ種・同じ時計で並べて動かして比べた（画面の文字・ログ・音・時間を止める理由・セーブの中身・呼び出しの順番。違いは 0）：拠点の置き物・仲間・面影・用事の帯のボタンの全部／7 つのステージすべてへの入り／撤退・クリア・ゲームオーバー（回想 → 夢）・回想部屋から拠点への戻り。

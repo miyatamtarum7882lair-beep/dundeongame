@@ -355,7 +355,7 @@ export class Exploration extends Emitter {
     this.travel = null;
     this.buffer = null;
     // 面影の間の立ち姿（一枚絵・チャームポイントを設定できる）：2026-12-11、堕ちた仲間は堕ちる前から・エロ味方も、会う前から並べる（前は、堕ちてから・エロ味方は無し）
-    // もう一度の門（2026-12-19）：さっき行ったステージ（save.persistent.lastStageId。main.js の enterStage が書く）
+    // もう一度の門（2026-12-19）：さっき行ったステージ（save.persistent.lastStageId。ui/stageFlow.js の enterStage が書く）
     const lastId = this.save.persistent.lastStageId;
     const retryStageId = lastId && stageUnlocked(this.save.persistent, lastId) ? lastId : null;
     const gen = generateBaseMap([...ENEMIES.map((e) => e.id), ...LEWD_ALLY_IDS], STAGES, room, Math.random, { retryStageId });
@@ -495,7 +495,7 @@ export class Exploration extends Emitter {
     this.refresh();
     this.busyTotal = this.B.explore.moveSec;
     this.busySec = this.busyTotal;
-    // 2026-12-06：魔法陣に乗った：もう一方の部屋へ（main.js の baseWarp）
+    // 2026-12-06：魔法陣に乗った：もう一方の部屋へ（ui/baseActions.js の warpRoom）
     const circle = this.map.camp?.circles?.find((c) => c.x === nx && c.y === ny);
     if (circle) { this.travel = null; this.emit('baseWarp', { to: circle.to, from: this.baseRoom }); }
     return true;

@@ -16,7 +16,7 @@ export const DOCK_TOP = 104;
  * @param {HTMLElement} o.container ゲーム画面の入れ物（layers.container）
  * @param {object} o.B
  * @param {object} o.save
- * @param {(kind: string, arg?: any) => void} o.act  用事を開く（main.js の baseDockAction）
+ * @param {(kind: string, arg?: any) => void} o.act  用事を開く（ui/baseActions.js の baseDockAction）
  * @param {() => object} o.state  いまの拠点の様子：{ room, todo, buddies: [{ id, name, notice, color }], extras: [{ kind, id, name }], stages: [{ id, no, name, open, why, cleared }] }
  * @param {(id: string) => void} o.playSE
  */

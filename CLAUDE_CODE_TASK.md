@@ -25,3 +25,36 @@
 
 - 変更は小さく分け、各作業ごとに `npm run test:logic`（check:free-names 込み）が通ることを確認してください。
 - 作業結果は `AI_HANDOFF_CURRENT.md` の末尾に日付つきで追記してください（Muse 側と共有するため）。
+
+---
+
+# 追加指示（2026-12-23、モジュール分割の続き）
+
+第1弾（baseTools.js への切り出し）は確認済みです。きれいな切り出しでした。同じ進め方で次をお願いします。
+
+## 第2弾：命乞い（beg）まわりを `src/ui/begTools.js` へ切り出す
+
+対象は main.js の約3238〜3410行の一群です。
+
+- `begBtn` のクリック配線、`let begView` の状態、`tryBreath`、`begReady`、`openBegView`、末尾のキー処理（beg キー）
+- `exploration.on('begRequest', ...)` の接続は main.js 側に残し、返り値の `openBegView` を呼ぶ形でよいです
+
+この一群が良い理由： 状態変数 `begView` の参照がこの一群の中だけに閉じています（main.js の他所からは参照されていません。Muse が確認済み）。
+
+進め方：
+
+- baseTools と同じ factory 方式（`createBegTools({ ... })` が `{ tryBreath, begReady, openBegView }` を返す）にしてください
+- `begView` の状態は新しいモジュールの中に閉じ込めてください
+- 注入する依存： B、clock、combat、exploration、floatLog、timeMode、inputGate、aim、recapView、begBtn。`titleActive` と `atBase` と `canExplore` は main.js 側の状態・関数なので、関数として渡してください（`isTitleActive()` など）
+- 呼び出し側の差し替え： handleInput 内の breath 処理（約2617行）、HUD のボタン（約2792行）、begRequest の接続（約3304行）
+- 挙動は変えないでください。台詞データ（BEG_OPEN／BEG_THINK）は combatLimit.js からの import のままです
+
+## 第3弾（第2弾のあとで）：拠点まわり
+
+`showBaseCamp` から `baseDockState` までの一群（約1737〜2065行、約330行）が次の候補です。ただし画面遷移（タイトル・ステージ入場）との相互参照が多いので、第2弾より慎重に。相互参照はコールバック注入で解いてください。無理に1回で終わらせず、分割して構いません。
+
+## 確認
+
+- 各弾ごとに `npm run test:logic` と `npm run smoke` を通してください
+- 結果は `AI_HANDOFF_CURRENT.md` の末尾に日付つきで追記してください
+- 手の表示（`HANDS_ON = false`）は戻さないでください（再開はユーザーの指示時のみ）

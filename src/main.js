@@ -1,6 +1,5 @@
 // File: src/main.js
 import { tamerObeyChoose } from './battle/girls/stage4/domainGirls.js';
-import { BEG_OPEN, BEG_THINK } from './battle/combatLimit.js';
 import { B } from './data/balance.js';
 import { viewZoom } from './ui/viewZoom.js';
 import { stageRoster } from './data/stages.js';
@@ -12,17 +11,15 @@ import { getCharmPointsForAttr, getCharmPoints } from './data/charmPoint.js';
 import { DEFEAT_SKILLS } from './data/defeatSkills.js';
 import { SKILL_DEFS as SKILL_DEFS_DEBUG } from './data/skills.js';
 import { expNeeded } from './battle/damage.js';
-import { loadSave, saveNow, scheduleSave, flushSave, freshDreamHero, heroCarryLevel } from './core/storage.js';
+import { loadSave, saveNow, scheduleSave, flushSave, freshDreamHero } from './core/storage.js';
 import { openPickupView } from './ui/pickupView.js';
 import { snapshot, withChange, compareBox, gearResist, statusTable } from './ui/heroStatus.js';
 import { openStatusView } from './ui/statusView.js';
 import { openGuideCatView } from './ui/guideCatView.js';
-import { openCompanionTalk, openStageConfirm, openMementoView, openCompanionChat, setCompanionKegareOf } from './ui/companionView.js';
+import { openCompanionTalk, openStageConfirm, openCompanionChat, setCompanionKegareOf } from './ui/companionView.js';
 import { COMPANIONS, COMPANION_IDS } from './data/companions.js';
 import { LEWD_ALLIES, availableLewdAllies, invasionOf } from './data/lewdAllies.js';
 import { openLewdAllyTalk } from './ui/lewdAllyView.js';
-import { openCampBoard } from './ui/campBoardView.js';
-import { baseTodo, baseNoticeOf } from './battle/baseTodo.js';
 import { WEAPON_ITEMS, ARMORS, makeWeaponItem, makeArmor } from './data/equipment.js';
 import { createHudSlots } from './ui/hudSlots.js';
 import { createAimMode, dir8 } from './ui/aimMode.js';
@@ -44,7 +41,7 @@ import { glSceneDebug } from './ui/glScene.js';
 import { GameClock } from './core/timer.js';
 import { Input } from './core/input.js';
 import { MouseHud } from './ui/mouseHud.js';
-import { BaseDock, dockStages } from './ui/baseDock.js';
+import { BaseDock } from './ui/baseDock.js';
 import { FxLabPanel } from './ui/fxLabPanel.js';
 import { fxLabKind, fxLabBoost } from './battle/fxLab.js';
 import { HeartCursor } from './ui/heartCursor.js';
@@ -74,7 +71,6 @@ import { openTitleDebugPanel } from './ui/titleDebugPanel.js';
 import { installRichTheme } from './ui/richTheme.js';
 import { openTitleScreen } from './ui/titleScreen.js';
 installRichTheme();   // 2026-12-15：画面（DOM）の共通の見た目（ボタンの光・パネルの登場・スクロールバー）
-import { openGirlCodex, hasCharmSetup } from './ui/girlCodexView.js';
 import { Exploration } from './dungeon/exploration.js';
 import { DungeonView } from './ui/dungeonView.js';
 import { drawMinimap, MINIMAP_TOP } from './ui/minimap.js';
@@ -87,6 +83,9 @@ import { LossAudio } from './ui/lossAudio.js';
 import { GirlGrowthView } from './ui/girlGrowthView.js';
 import { createCharmArt } from './ui/charmArt.js';
 import { createBaseTools } from './ui/baseTools.js';
+import { createBegTools } from './ui/begTools.js';
+import { createBaseActions } from './ui/baseActions.js';
+import { createStageFlow } from './ui/stageFlow.js';
 import { createNpcTurnBanner } from './ui/npcTurnBanner.js';
 import { createSpriteClear } from './ui/spriteClear.js';
 import { drawRiteHover } from './ui/npcRiteMarks.js';
@@ -108,7 +107,7 @@ import { getSpriteSheet, setLookProvider } from './ui/spriteSheet.js';
 import { drawPartyPanel } from './ui/partyPanel.js';
 import { DensityGauge, tubeScale } from './ui/densityGauge.js';
 import { DensityFeedFx } from './ui/densityFeedFx.js';
-import { STAGES, stageOf, STAGES_BY_ID, stageUnlocked, stairsVerb, FINAL_STAGE_ID, stageLabel } from './data/stages.js';
+import { STAGES, stageOf, stairsVerb, FINAL_STAGE_ID, stageLabel } from './data/stages.js';
 import { markDebuffDeepen, markDebuffFire, debuffPanelWidth, collectDebuffs } from './ui/debuffPanel.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from './ui/statusPanel.js';
 import { SkillHud } from './ui/skillHud.js';
@@ -116,8 +115,6 @@ import { EnemyChoiceView } from './ui/enemyChoiceView.js';
 import { LevelHud } from './ui/levelHud.js';
 import { drawDensityDanger, densityTierOf } from './ui/densityAura.js';
 import { hudScaleOf, withHudScale } from './ui/uiKit.js';
-import { openWeaponRackView } from './ui/weaponRackView.js';
-import { openHeroTrainView } from './ui/heroTrainView.js';
 import { createOffscreenCues } from './ui/offscreenCues.js';
 import { drawIntentBadges } from './ui/intentBadges.js';
 import { drawGimmicks } from './ui/gimmickView.js';
@@ -125,23 +122,19 @@ import { drawSignature } from './ui/signatureView.js';
 import { CorruptionCrest } from './ui/corruptionCrest.js';
 import { liftAt } from './dungeon/levels.js';
 import { DefeatRecapView } from './ui/defeatRecapView.js';
-import { openWebMap } from './ui/webMapView.js';
 import { playIris } from './ui/screenIris.js';   // 画面の切り替わり（2026-12-21）
 import { padCell } from './core/input.js';
-import { openWebAltar } from './ui/webAltarView.js';
 import { openHeroWeb } from './ui/heroWebView.js';
 import { HeroWebHud } from './ui/heroWebHud.js';
 import { heroOwnedIds } from './battle/heroWeb.js';
-import { refillItems, refillTargets } from './battle/refill.js';
-import { CORRUPTION, resetFall, fallLevelOf } from './data/corruption.js';
+import { CORRUPTION, fallLevelOf } from './data/corruption.js';
 import { openGameMenu } from './ui/gameMenu.js';
 import { openShop } from './ui/shopView.js';
 import { PairBondView } from './ui/pairBondView.js';
 import { rubAttrsOf, membersOf } from './battle/pairBond.js';
 import { CONDITIONS } from './data/conditioning.js';
-import { hasBlessing } from './data/fallBlessings.js';
 import { ITEMS, ITEM_IDS } from './data/shopCatalog.js';
-import { heroStartLevel, attackPower } from './battle/heroBonus.js';
+import { attackPower } from './battle/heroBonus.js';
 import { drawHeroStats, HERO_STATS_W } from './ui/heroStatsHud.js';
 import { KneadFx } from './ui/kneadFx.js';
 import { SensualFx } from './ui/sensualFx.js';
@@ -161,9 +154,7 @@ import { OnomaLayer } from './ui/onoma.js';
 import { onomaForSpurt } from './data/onomatopoeia.js';
 import { StatSqueezeFx } from './ui/statSqueezeFx.js';
 import { installGameAudio } from './ui/gameAudio.js';
-import { webSnapshotAll } from './ui/webProgress.js';
 import { createWebProgressToast } from './ui/webProgressToast.js';
-import { openWebRecap } from './ui/webRecapView.js';
 import { createMainOverlays } from './ui/mainOverlays.js';
 import {
   getMarkScore, markTier, MARK_TIER_NAMES
@@ -518,6 +509,12 @@ boundCharm.getSoft = (u, attr) => {
 const later = (sec, fn) => (sec > 0 ? clock.after(sec, fn) : fn());
 // 拠点の小さな用事：掛け合い・浄化の泉・レベルもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
 const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero });
+// 拠点の用事：置き物・面影・用事の帯・魔法陣（ui/baseActions.js。2026-12-23 切り出し）。画面を開く関数は、下で宣言したものを渡す
+const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState } = createBaseActions({
+  B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
+  heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
+  openGuideCat, openDebugArmory, startFxLab
+});
 // 敵どうしのこすり合わせのカットイン
 const pairView = new PairBondView({
   loadPortrait: loadEnemyPortrait,
@@ -1518,6 +1515,12 @@ exploration.on('dungeonClear', (info) => {
   });
 });
 exploration.startBase();   // タイトルの裏も、拠点マップ（ダンジョンの階のログを出さない）
+// 拠点へ戻る・ステージに入る（ui/stageFlow.js。2026-12-23 切り出し）
+const { showBaseCamp, enterStage } = createStageFlow({
+  B, save, clock, audio, bgm, floatLog, exploration, combat, timeMode, boundCharm, offers, dock: () => baseDock, isTitleActive: () => titleActive,
+  leaveTitle: () => { closeTitle(); titleActive = false; }, takeRunEndTitle: () => { const t = runEndTitle; runEndTitle = null; return t; }, clearRunFx, clearRecapFx, playIris,
+  refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, lewdAllyWelcome, campBanter, heroLevelInfo
+});
 showTitleScreen();
 
 
@@ -1734,13 +1737,8 @@ function startStageWithConfirm(s) {
   });
 }
 
-function showBaseCamp({ room = 'camp' } = {}) {
-  if (!titleActive && !exploration.base) { audio.playSE('irisOpen'); playIris(); }   // 冒険から戻った（2026-12-21）
-  closeTitle();
-  titleActive = false;
-  bgm.setStage(null);   // 拠点は、いつもの曲
-  if (timeMode.mode !== 'TURN') timeMode.leave();
-  combat.climax.reset();
+/** 拠点へ戻るとき：冒険の画面に残った演出を消す（ui/stageFlow.js の showBaseCamp から） */
+function clearRunFx() {
   kissMarks.clearNow();
   bodyMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
   sensual.clear();   // 吐息・汗・つや（2026-12-15）
@@ -1753,41 +1751,9 @@ function showBaseCamp({ room = 'camp' } = {}) {
   slimeSleeveFx.clear();
   offerDrainFx.clear();
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
-  combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
-  boundCharm.clear();
-  audio.setMuffle(0);
-  refreshBaseHero();
-  resetFall(save.persistent);   // 拠点では、堕ち度は 0（雪辱ポイントは、敗北・クリアのときの段で計算済み）
-  refreshCorruption();
-  // 2026-12-11：負けた・撤退・クリアのときは、冒険の記録を消す前に決めてある（exploration.settleRunParty）。それ以外は、ここで
-  const pend = combat.pendingSettle;
-  combat.pendingSettle = null;
-  const lewdWent = pend?.lewdWent ?? combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
-  const settle = pend?.settle ?? combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
-  exploration.startBase(room, { arrive: room !== 'camp' });
-  clearNormalDebuffs();
-  scheduleSave(save);
-  if (room === 'camp') {
-    const t = companionsWelcome(settle);
-    const t2 = lewdAllyWelcome(lewdWent, settle, save.persistent.lewdInvasionSeen ?? 0, t);
-    campBanter(Math.max(t ?? 0, t2 ?? 0) + 0.6);
-  }
-  save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
-  showWebRecapIfAny();
-  if (room === 'camp') {
-    const last = STAGES_BY_ID[save.persistent.lastStageId];
-    floatLog.push({ text: last ? `夢の入り口：目の前の「もう一度の門」で、${last.name}へ入り直せる。左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度。右の「拠点の用事」からも、すぐ開ける` : '夢の入り口：左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度、奥に夢の門。右の「拠点の用事」からも、すぐ開ける', color: 'gold', mark: '✦', importance: 'major' });
-    if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（左のレベルもどし薬・右の帯の「Lv もどし」）', color: 'gold', mark: '▲', importance: 'major' });
-  }
-  baseDock?.dirty();
 }
-
-// 冒険の終わり（クリア・撤退・ゲームオーバー）に、スキルウェブの全体図で、この冒険で進んだ分を見せる（2026-12-09。ui/webRecapView.js）
-function showWebRecapIfAny() {
-  const before = save.currentRun.webStart;
-  if (!before || save.sandboxBackup) return;
-  save.currentRun.webStart = null;
-  scheduleSave(save);
+/** 冒険の終わりの全体図（スキルウェブの進み）を出す前に：知らせの演出を消す（ui/stageFlow.js から） */
+function clearRecapFx() {
   webToast.clear();
   densityFeed.clear(); feedLead = null;
   heroWebHud.clearOuts();
@@ -1795,268 +1761,12 @@ function showWebRecapIfAny() {
   girlGrowth.clear();
   hudBarFx.reset();
   lossAudio.reset();
-  const title = runEndTitle ?? '冒険の終わり';
-  runEndTitle = null;
-  clock.pause('webRecap');
-  openWebRecap({ save, B, before, title, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily, onClose: () => clock.resume('webRecap') });
 }
 
-/** ステージに入る（拠点の扉から） */
-function enterStage(stageId = 'dungeon') {
-  save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
-  save.persistent.lastStageId = stageId;   // 2026-12-19：拠点の「もう一度の門」・帯の「もう一度」（さっきのステージへ、すぐ入り直す）
-  save.currentRun.webStart = webSnapshotAll(save.persistent, B);   // この冒険で、スキルウェブがどれだけ進んだか（帰ったときに全体図で見せる）
-  save.currentRun.heroWebStart = heroOwnedIds(save.persistent);   // 2026-12-16：冒険の始めに持っていた勇者のウェブのノード（吸われたノードを、割れた台座で見せる）
-  bgm.setStage(stageId);               // ステージごとの BGM
-  // ダンジョンに入るたびに、敵は Lv1 から（吸った累計・負け癖・記憶などは残る）
-  save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
-  delete save.persistent.dreamEnemyLevels;
-  save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
-  save.currentRun.floor = 1;   // ダンジョンは毎回 1 階から
-  // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
-  const carried = heroCarryLevel(save.persistent, B, { enter: true });
-  freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
-  if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点のレベルもどし薬で、戻せた）`, color: 'pink', mark: '♥', importance: 'major' });
-  save.currentRun.gold = 0;   // 所持金は 0 から（床に落ちているのを拾う）
-  // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
-  { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
-  combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
-  // ダンジョンに入るときは、HP と MP を全回復
-  save.currentRun.hero.hp = save.currentRun.hero.maxHp;
-  save.currentRun.hero.mp = save.currentRun.hero.maxMp;
-  const h0 = save.currentRun.hero;
-  // その冒険だけのもの（技能・スキルの枠とクールダウン・寄り道・誘いの記憶・装身具・追ってくる子）は、入るたびに最初から。スキルは入ったあとで、また 1 つ手に入る
-  save.currentRun.kills = 0;
-  // 身を委ねる（2026-12-08）：このランで委ねた・迷って引き返した回数
-  save.currentRun.yielded = 0;
-  save.currentRun.yieldBacked = 0;
-  save.currentRun.yieldBackedTotal = 0;
-  save.currentRun.yieldHinted = false;
-  save.currentRun.runSkills = {};
-  save.currentRun.runSkillOffer = null;
-  save.currentRun.runSkillOfferTitle = null;
-  save.currentRun.skillSlots = [];
-  save.currentRun.skillCd = {};
-  save.currentRun.skillTaken = {};   // 補習で取り上げられたスキル（2026-12-05）
-  save.currentRun.pirateCargo = [];   // 女海賊の積み荷（2026-12-05）
-  save.currentRun.detour = null;
-  save.currentRun.temptMemory = {};
-  save.currentRun.relics = [];
-  save.currentRun.pursuer = null;
-  // 装備は床で拾う（デバッグの装備棚で選んでいれば、それを着けて始まる）
-  save.persistent.equipment ??= {};
-  save.persistent.equipment.armor = null;
-  applyDebugLoadout();
-  save.currentRun.hero.mp = save.currentRun.hero.maxMp;
-  resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（自分から負けに向かうたびに上がる。2026-12-06）
-  refreshCorruption();
-  save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
-  // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
-  if (hasBlessing(save.persistent, 'fallenGrace')) {
-    const ids = ITEM_IDS;
-    const id = ids[Math.floor(Math.random() * ids.length)];
-    save.persistent.consumables[id] = (save.persistent.consumables[id] ?? 0) + 1;
-    floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
-  }
-  const went = combat.companionsStartRun?.() ?? [];   // 同行する仲間（2026-12-03。combatCompanion.js）
-  if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた（守りきれないと、さらわれる）`, color: '#ffe9a8', mark: '◆', importance: 'major' });
-  const lewdWent = combat.lewdAllyStartRun?.() ?? [];   // エロ味方（2026-12-10）
-  if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた（戦いでは助けない。そばで、ずっと誘惑してくる）`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
-  exploration.startFloor(1);
-  clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージも消す）
-  scheduleSave(save);
-  // 入った瞬間に、ランダムなスキルを 1 つ（選べるなら、すぐに選ぶ画面。選ぶまで時間は止まる）
-  combat.grantEntrySkill();
-  offers.showNext();
-  scheduleSave(save);
-}
-
-// 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
-/** 立ち姿の図鑑ページ。「チャームポイントを設定し直す」でキャラ設定へ（閉じると、図鑑に戻る） */
-function openStatueCodex(id, done) {
-  openGirlCodex({
-    save, B, id,
-    loadPortrait: (x) => loadEnemyPortrait(x),
-    onRecharm: () => openCharmEditor(id, () => openStatueCodex(id, done)),
-    onMap: () => openWebMap({ save, B, onPick: (x) => openStatueCodex(x, done), onClose: done }),
-    onClose: done
-  });
-}
-
-function openBaseOverlay(reason, open) {
-  clock.pause(reason);
-  open(() => {
-    audio.playSE('uiClose');   // 2026-12-11：閉じる音（どの画面も、閉じるときは無音だった）
-    clock.resume(reason);
-    refreshBaseHero();
-    refreshBaseNotices();   // 2026-12-11：置き物の絵（持っていく武器 など）と、名札の「できること」の印を、入れ直す
-    baseDock?.dirty();
-    scheduleSave(save);
-  });
-}
-
-/**
- * 拠点の改修（2026-12-11）：置き物・仲間の名札に、いまできることの印（battle/baseTodo.js）。置き物の立体の絵の値も入れ直す
- *   u.baseNotice：ui/mainOverlays.js の drawBaseLabels が出す。prop.notice：立体の絵（補充の箱の光 など）
- */
-function refreshBaseNotices() {
-  if (!exploration.base) return;
-  exploration.refreshBaseFixtures?.();
-  const todo = baseTodo(save.persistent, B);
-  for (const u of exploration.units) {
-    if (u.kind !== 'prop' && u.kind !== 'buddy') continue;
-    u.baseNotice = baseNoticeOf(todo, u);
-    if (u.prop) u.prop.notice = Boolean(u.baseNotice);
-  }
-}
-
-function openWeaponRack() {
-  audio.playSE('heartPop');
-  openBaseOverlay('rack', (done) => openWeaponRackView({ B, save, compareFor: rackCompare, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done }));
-}
-
-/** 拠点を作り直す（立て札で仲間を連れ戻したとき：その子を、拠点に戻す）。主人公は、いた所のまま */
-function rebuildBaseKeepHero() {
-  const h = exploration.hero;
-  const at = h ? { x: h.tx, y: h.ty, dx: h.dir?.dx, dy: h.dir?.dy } : null;
-  exploration.startBase();
-  const n = exploration.hero;
-  if (at && n && exploration.map.isWalkable(at.x, at.y) && !exploration.unitAt(at.x, at.y)) { n.tx = at.x; n.ty = at.y; n.fromX = at.x; n.fromY = at.y; n.setDir?.(at.dx ?? 0, at.dy ?? 1); exploration.refresh?.(); }
-  scheduleSave(save);
-}
-
-function openBaseDebug() {
-  openBaseOverlay('debug', (done) => {
-    const editor = openTitleDebugPanel({ save, B, resistOffset: (a) => combat.eco.resistOffset(a), resistClamp: (v) => combat.eco.clampResistShown(v), onClose: (ch) => { editor.remove(); done(); if (ch?.companions) rebuildBaseKeepHero(); else refreshBaseHero(); scheduleSave(save); } });
-    Object.assign(editor.style, { position: 'fixed', zIndex: '960' });
-    document.body.append(editor);
-  });
-}
-
-// 2026-12-06：拠点の魔法陣（野営地 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ
 // 拠点に入るたび（野営地・面影の間・作り直し）：名札の印と、置き物の絵の値（2026-12-11）
 exploration.on('baseStart', () => refreshBaseNotices());
-
-exploration.on('baseWarp', ({ to }) => {
-  if (!exploration.base) return;
-  audio.playSE('heroWarp', { gain: 0.8 });
-  const hb0 = combat.body(exploration.hero);
-  combat.fx({ type: 'ring', x: hb0.x, y: hb0.y - 10, r: 90, color: '#ff9fd0', width: 6, alpha: 0.9, life: 0.5 });
-  later(0.3, () => {
-    if (!exploration.base) return;
-    exploration.startBase(to, { arrive: true });
-    const hb = combat.body(exploration.hero);
-    combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#ffd0e6'], count: 22, speed: [60, 180], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-    floatLog.push({ text: to === 'gallery' ? '面影の間：夢で出会った子たちの面影が並ぶ。前に立って調べると、キャラ設定（一枚絵・チャームポイント・見た目）。魔法陣の左に図鑑の書架、右に回想の水晶。魔法陣から、野営地へ戻れる' : '野営地に戻った', color: 'gold', mark: '✦' });
-  });
-});
-
-exploration.on('baseInteract', (u) => {
-  if (!exploration.base || clock.paused) return;
-  if (u.kind === 'statue') {
-    audio.playSE('heartPop');
-    // チャームポイントを設定した子は、図鑑ページ（そこから設定し直せる）。まだの子は、キャラ設定
-    //   エロ味方（2026-12-11）は図鑑が無いので、いつもキャラ設定
-    if (!LEWD_ALLIES[u.speciesId] && hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
-    else openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
-    return;
-  }
-  if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
-  if (u.prop?.kind === 'allyNook') { openLewdAllyTalkAt(u.prop.id); return; }   // エロ味方の家具（2026-12-11）：その子と話す
-  if (u.prop?.kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: u.prop.id, playSE: (x) => audio.playSE(x), onClose: done })); return; }   // 空いた場所（2026-12-04）
-  runBaseProp(u.prop);
-});
-
-/** 置き物の用事（歩いて調べたとき・拠点の用事の帯から。2026-12-15：帯からも同じ処理を呼べるように、取り出した） */
-function runBaseProp(p) {
-  switch (p?.kind) {
-    case 'door': {
-      const s = STAGES_BY_ID[p.stageId];
-      if (!s || s.planned) {
-        audio.playSE('uiDeny');
-        floatLog.push({ text: 'この扉の先は、まだ準備中', color: 'white', mark: '◇' });
-      } else if (!stageUnlocked(save.persistent, s.id)) {
-        const need = s.unlockAfter ? STAGES_BY_ID[s.unlockAfter] : null;
-        audio.playSE('uiDeny');
-        floatLog.push({ text: `扉は閉ざされている（ステージ${need?.no}「${need?.name}」をクリアすると開く）`, color: 'white', mark: '🔒' });
-      } else {
-        audio.playSE('holyChime');
-        startStageWithConfirm(s);   // 仲間を連れていくか、確かめてから（2026-12-03）
-      }
-      break;
-    }
-    case 'weaponRack': openWeaponRack(); break;
-    case 'trainPillar': audio.playSE('heartPop'); openBaseOverlay('train', (done) => openHeroTrainView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done, playSE: (id) => audio.playSE(id) })); break;
-    case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
-    case 'webAltar': audio.playSE('heartPop'); openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
-    case 'levelPotion': drinkLevelPotion(); break;
-    case 'supplyBox': {
-      const got = refillItems(save.persistent, B);
-      if (got.length) {
-        audio.playSE('learn');
-        floatLog.push({ text: `補充の箱：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join('・')}`, color: 'gold', mark: '▲', importance: 'major' });
-        scheduleSave(save);
-      } else {
-        audio.playSE('tick');
-        const tg = refillTargets(save.persistent, B);
-        floatLog.push({ text: `補充の箱：もう足りている（${Object.entries(tg).map(([id, n]) => `${ITEMS[id]?.name ?? id} ${n}`).join('・')} まで。勇者のスキルウェブ「補充の心得」で増える）`, color: 'white', mark: '◇' });
-      }
-      break;
-    }
-    case 'mirror': openStatus(); break;
-    case 'board': openBaseOverlay('board', (done) => openCampBoard({ B, save, playSE: (x) => audio.playSE(x), onClose: done })); break;   // 旅の掲示板（2026-12-11）
-    case 'guideCat': openGuideCat(); break;
-    case 'debugArmory': openDebugArmory(); break;
-    case 'bookshelf': openMenu('codex'); break;
-    case 'memoryCrystal': openMenu('recollection'); break;
-    case 'techBasin': startFxLab(); break;   // 技の水盤（2026-12-18）：技の回想
-    case 'musicBox': openMenu('settings'); break;
-    case 'debugSign': openBaseDebug(); break;
-    case 'debuffWipe': wipeDebuffsAtBase(); break;
-    case 'exitPath': audio.playSE('uiClose'); showTitleScreen(); break;
-    default: break;
-  }
-}
-
-/**
- * 拠点の用事の帯（2026-12-15。ui/baseDock.js）：押した用事を、歩かずにすぐ開く
- *   kind：置き物の種類（runBaseProp と同じ）・'door'（arg：ステージ）・'train'・'buddy'（arg：仲間の ID）・'memento'・'warp'
- */
-function baseDockAction(kind, arg) {
-  if (!exploration.base || clock.paused) return;
-  if (kind === 'door') { runBaseProp({ kind: 'door', stageId: arg }); return; }
-  if (kind === 'train') {
-    if (!save.persistent.companions?.monk?.lost && exploration.units.some((u) => u.kind === 'buddy' && u.speciesId === 'monk')) openCompanionTalkAt('monk');   // 武闘家ちゃんがいれば、稽古
-    else runBaseProp({ kind: 'trainPillar' });
-    return;
-  }
-  if (kind === 'buddy') { openCompanionTalkAt(arg); return; }
-  if (kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: arg, playSE: (x) => audio.playSE(x), onClose: done })); return; }
-  if (kind === 'warp') { exploration.emit('baseWarp', { to: exploration.baseRoom === 'gallery' ? 'camp' : 'gallery' }); return; }
-  if (kind === 'supplyBox' || kind === 'levelPotion') { runBaseProp({ kind }); baseDock?.dirty(); return; }
-  runBaseProp({ kind });
-}
-
-/** 帯に出す、いまの拠点の様子 */
-function baseDockState() {
-  const todo = baseTodo(save.persistent, B);
-  const room = exploration.baseRoom ?? 'camp';
-  const buddies = [];
-  const extras = [];
-  const p = save.persistent;
-  if (room === 'camp') {
-    for (const u of exploration.units) {
-      if (u.kind === 'buddy') buddies.push({ id: u.speciesId, name: u.name, notice: baseNoticeOf(todo, u), color: LEWD_ALLIES[u.speciesId]?.color ?? null });
-      else if (u.prop?.kind === 'memento') extras.push({ kind: 'memento', id: u.prop.id, name: u.name });
-    }
-  } else {
-    for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null, color: null });
-  }
-  const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0);
-  const retry = stages.find((s) => s.id === p.lastStageId && s.open) ?? null;   // 2026-12-19：さっきのステージへ、もう一度
-  const lv = heroLevelInfo();
-  return { room, todo, buddies, extras, stages, retry, level: lv.can ? { before: lv.before, after: lv.after } : null };
-}
+exploration.on('baseWarp', warpRoom);       // 魔法陣（野営地 ↔ 面影の間）
+exploration.on('baseInteract', interact);   // 調べた相手の用事（ui/baseActions.js）
 
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
@@ -3235,29 +2945,11 @@ Object.assign(begBtn.style, {
   border: '2px solid #ff8fc8', boxShadow: '0 0 18px rgba(255,45,134,.6)', cursor: 'pointer', display: 'none'
 });
 begBtn.title = '目の前の子に、果てさせ方をおねだりする（早く終わるが、濃く・その部位に弱くなる）';
-begBtn.addEventListener('click', () => openBegView());
 document.body.append(begBtn);
-let begView = null;
-/**
- * 深呼吸（2026-12-09。battle/combatBreath.js）：ターンを使わない。主人公の番（敵の番・演出・イベントの最中ではない）か、拘束の最中だけ
- *   使えないときは、理由を出す
- */
-function tryBreath() {
-  if (titleActive || clock.paused || atBase() || recapView.active() || begView || !combat.breathKnown?.()) return false;
-  const fail = (why) => { floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' }); return false; };
-  if (combat.bound) {
-    if (timeMode.mode !== 'BOUND') return fail('今は使えない');
-  } else if (!canExplore() || !inputGate.canAct() || exploration.phaseBusy?.() || exploration.enemyPhase || aim.active() || combat.choice || combat.encore) {
-    return fail('今は使えない（自分の番に）');
-  }
-  const why = combat.heroBreath();
-  if (why) return fail(why);
-  return true;
-}
-function begReady() {
-  if (titleActive || clock.paused || begView || !combat.begTarget?.()) return false;
-  return Boolean(combat.bound) || (!exploration.phaseBusy?.() && !exploration.enemyPhase);   // 拘束の最中も、おねだりできる（2026-12-01）
-}
+// 深呼吸・おねだりの画面・B キー・ボタンの配線（ui/begTools.js。2026-12-23 に切り出し）
+const { tryBreath, begReady, openBegView } = createBegTools({
+  B, clock, combat, exploration, audio, input, floatLog, timeMode, inputGate, aim, recapView, begBtn, isTitleActive: () => titleActive, atBase, canExplore
+});
 // しつけ（2026-12-01。なつかせ上手のトレーナー。battle/girls/stage4/domainGirls.js）：なつき度が満タンになると、3 つから選ばされる（どれも損）
 combat.obeyUi = true;
 combat.on('tamerObey', ({ unit, options }) => {
@@ -3302,110 +2994,6 @@ combat.on('tamerObey', ({ unit, options }) => {
 });
 
 exploration.on('begRequest', () => openBegView());   // 限界のあいだの攻撃は、おねだりに（2026-12-01）
-function openBegView() {
-  if (!begReady()) return;
-  const e = combat.begTarget();
-  const opts = combat.begOptions(e);
-  if (!opts.length) return;
-  clock.pause('beg');
-  const el = (tag, text = '', style = {}) => { const n = document.createElement(tag); if (text) n.textContent = text; Object.assign(n.style, style); return n; };
-  const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '945', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
-    background: 'radial-gradient(ellipse at center, rgba(120, 10, 70, 0.78), rgba(10, 2, 10, 0.92))' });
-  const panel = el('div', '', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', padding: '20px', maxWidth: opts.length > 4 ? '1160px' : '920px' });
-  root.append(panel);
-  // 2026-12-14：会話をはさむ。その子が、主人公の気持ちを代弁して聞いてくる（主人公は話さない）
-  const pickL = (a) => a[Math.floor(Math.random() * a.length)];
-  const talk = el('div', `${e.name}「${pickL(BEG_OPEN)}」`, { fontSize: '20px', fontWeight: 'bold', color: '#fff', padding: '12px 20px', borderRadius: '14px', maxWidth: '760px', lineHeight: '1.5',
-    background: 'rgba(40, 6, 30, 0.85)', border: '2px solid #ff6fb5', boxShadow: '0 0 18px rgba(255,45,134,.35)' });
-  const begHint = el('div', '果てさせ方を選んで、おねだりする。濃くなり、その部位に弱くなる（子によっては、聞いてもらえない）', { fontSize: '14px', color: '#ffd6ec' });
-  panel.append(
-    el('div', `${e.name}に、おねだり……♡`, { fontSize: '28px', fontWeight: 'bold', color: '#ff8fc8', textShadow: '0 0 16px rgba(255,45,134,.7)' }),
-    talk,
-    begHint
-  );
-  const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${opts.length}, minmax(${opts.length > 4 ? 150 : 180}px, 220px))`, gap: '12px' });   // 2026-12-22：最上位技・ふたりで が足されて、5 つまで
-  panel.append(row);
-  let done = false;
-  const close = (opt) => {
-    window.removeEventListener('keydown', onKey, true);
-    root.remove();
-    begView = null;
-    clock.resume('beg');
-    if (opt) exploration.doBeg(e, opt);
-  };
-  // 2026-12-14：選んだら、その子の答えを見せてから（会話 → 間 → 「いいよ♡」か「だーめ♡」）
-  const finish = (opt) => {
-    if (done) return;
-    done = true;
-    if (!opt) { close(null); return; }
-    const refused = combat.begWillRefuse?.(e, opt) ?? false;
-    const R = combat.begUniqueOf?.(e)?.refuse;
-    row.remove();
-    cancel.remove();
-    begHint.remove();
-    talk.textContent = `${e.name}「${pickL(BEG_THINK).replace('{way}', o2way(opt))}」`;
-    const stamp = el('div', '', { fontSize: '44px', fontWeight: '900', minHeight: '58px', letterSpacing: '4px', transition: 'transform .25s, opacity .25s', opacity: '0', transform: 'scale(1.6)' });
-    const answer = el('div', '', { fontSize: '18px', color: '#ffe0f0', minHeight: '26px', maxWidth: '760px', textAlign: 'center', lineHeight: '1.5' });
-    const next = el('div', '', { fontSize: '13px', color: '#d9b3c9', minHeight: '18px' });
-    panel.append(stamp, answer, next);
-    audio.playSE('begPlead', { gain: 0.8 });
-    const going = { opt: { ...opt, refused, shown: true } };
-    setTimeout(() => {
-      stamp.textContent = refused ? '✕ だーめ♡' : '♡ いいよ♡';
-      stamp.style.color = refused ? '#c9b8c8' : '#ff4f9a';
-      stamp.style.textShadow = refused ? '0 0 14px rgba(90,58,80,.9)' : '0 0 18px rgba(255,45,134,.9)';
-      stamp.style.opacity = '1';
-      stamp.style.transform = 'scale(1)';
-      answer.textContent = refused ? `${e.name}「${R?.line ?? 'だーめ♡ ……まだ、イかせてあげない'}」` : `${e.name}「しかたないなあ……♡ おねだりどおりに、果てさせてあげる」`;
-      next.textContent = 'クリック・Enter で つづける';
-      audio.playSE(refused ? 'smugBuzz' : 'heartPop', { gain: 0.8 });
-      going.ready = true;
-    }, 1100);
-    const go = () => { if (!going.ready || going.done) return; going.done = true; close(going.opt); };
-    root.addEventListener('click', go);
-    going.key = (ev) => { if (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); go(); } };
-    window.addEventListener('keydown', going.key, true);
-    setTimeout(go, 4200);   // 置いておいても、つづく
-    going.cleanup = () => window.removeEventListener('keydown', going.key, true);
-    const origRemove = root.remove.bind(root);
-    root.remove = () => { going.cleanup(); origRemove(); };
-  };
-  const o2way = (o) => String(o.way ?? '').replace(/（.*?）/g, '');
-  opts.forEach((o, i) => {
-    const card = el('button', '', { padding: '14px 12px', borderRadius: '14px', cursor: 'pointer', color: '#fff', font: 'inherit', textAlign: 'left',
-      background: 'linear-gradient(160deg, rgba(255,45,134,.35), rgba(60,10,50,.92))', border: '2px solid #ff6fb5', boxShadow: '0 0 18px rgba(255,45,134,.35)',
-      display: 'flex', flexDirection: 'column', gap: '6px', minHeight: '120px' });
-    card.type = 'button';
-    card.append(el('div', `${i + 1}`, { fontSize: '12px', color: '#ff8fc8', fontWeight: 'bold' }),
-      el('div', `「${o.way}」`, { fontSize: '18px', fontWeight: 'bold' }),
-      el('div', o.desc, { fontSize: '13px', color: '#ffe0f0', lineHeight: '1.5' }));
-    card.addEventListener('click', () => finish(o));
-    row.append(card);
-  });
-  const cancel = el('button', 'おねだりしない（0）', { padding: '8px 24px', borderRadius: '12px', cursor: 'pointer', color: '#ddd', font: 'inherit', fontSize: '14px',
-    background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,255,255,.25)' });
-  cancel.type = 'button';
-  cancel.addEventListener('click', () => finish(null));
-  panel.append(cancel);
-  const onKey = (ev) => {
-    if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(null); return; }
-    const m = /^(?:Digit|Numpad)([0-9])$/.exec(ev.code);
-    if (!m) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const k = Number(m[1]);
-    if (k === 0) finish(null);
-    else if (opts[k - 1]) finish(opts[k - 1]);
-  };
-  window.addEventListener('keydown', onKey, true);
-  document.body.append(root);
-  begView = { root };
-}
-window.addEventListener('keydown', (ev) => {
-  if (!input.is('beg', ev.code) || ev.repeat || !begReady()) return;
-  ev.preventDefault();
-  openBegView();
-});
 
 function updateFastForward() {
   begBtn.style.display = begReady() ? 'block' : 'none';
