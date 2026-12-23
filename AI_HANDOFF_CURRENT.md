@@ -136,5 +136,6 @@
 ### 2026-12-23 夜（Claude Code）上の「未コミット」の分と、草原の修正をコミット
 
 - 中身を確かめて、コミットした（胸パターンの絵 4 枚・汎用部位の絵 6 枚・ふたりはさみの管演出・天秤の対称・雫の量・見張り道具の新規ファイル対応など）。test:logic 257 本・vite build・smoke 全ステージ通過。
+- 草原の不具合を直した：川辺（riverside）の階で、野原 1 つ・敵 0 人になることがあった（草原の階の約 2%）。`src/dungeon/meadowTerrains.js` の carveRiver が、川で切れた野原のうち「最初の野原」の側だけを残していた。いちばん多くつながっている側を残すように直した（mainClearing）。見張りは `tools/test-river-floors.mjs`。`test-meadow-floors` が、たまに落ちるのも、これで直った。
 - **注意（巻き戻り）**：`.js.txt` の差し替えは、ファイルを丸ごと入れかえる。古い版をもとに作ると、あいだに入ったほかの作業が消える（`src/main.js` で 1 回、この引き継ぎファイルで 2 回あった）。作業の前に GitHub の最新の main を取り直し、引き継ぎは最新の版の末尾に足す。差し替え前の版は `tools/out/muse-txt-backup/` に残っている。
 - 気づいたこと（直していない）：谷間の魔女の基準の絵は deepgrip が優先されるので、`_pair_mound`・`_pair_skin` は出ない（`ui/chestArt.js` の pairBase の並び順）。`pinch_any_hip.png` は、左のふちが、まっすぐ切れている。
