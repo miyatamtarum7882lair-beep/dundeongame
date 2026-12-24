@@ -9,7 +9,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { drawHeroWeb } from './heroWebDraw.js';
 import { FOCUS_NAMES } from '../data/girlWebRim.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
-import { webShapeOf, shapeRadius, shapeRot, shapeOutline } from '../data/webShapes.js';
+import { webShapeOf, shapeRadius, shapeRot, shapeOutline, shapeStretch } from '../data/webShapes.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
 const NEXT = { charm: 'cruel', cruel: 'tease', tease: 'charm' };
@@ -74,6 +74,8 @@ const GIRL_BASE = (() => {
     //   糸は、外周 1 から、縁 1・2 へ。縁どうしは、外枠の線そのものが、つなぐ（となり合う 2 つが開くと、そのあいだの外枠が光る。drawWeb）
     edges.push([`${z}X0`, `${z}R0`], [`${z}X0`, `${z}R1`]);
   }
+  // 2026-12-25：縁 3・4 は、すぐ内がわのブリッジへ（前は、内がわと、つながっていなかった）
+  for (const br of BRIDGES) edges.push([`b:${br.id}`, `${br.a}R3`], [`b:${br.id}`, `${br.b}R2`]);
   for (const n of nodes) if (n.kind === 'outer' && n.i === GIRL_OUTER_R.length - 1) n.onRim = true;   // 外周 2 は、外枠の線の上へ
   return { nodes: nodes.map((n) => ({ ...n })), edges };
 })();
@@ -146,17 +148,38 @@ export function layoutFor(seed = '') {
   // 2026-12-20：女の子のウェブは、外枠が、その子の形（ハート・星・花……）。縁のノードが、とがった先に乗る向きに回す（形の決まっていない子は、前のとおり、ばらばらに）
   const shape = base === GIRL_BASE ? webShapeOf(seed) : null;
   const rot = shape && shape !== 'round' ? shapeRot(shape) : (seeded(seed, 'rot') - 0.5) * 30;
+  // 2026-12-25：内がわのノードも、外枠の形に合わせて、外へ広げる（外枠とのあいだが、どの形でも、同じくらいになる）
+  //   倍率は、ゆらす前の向きで決める（同じ道のノードは、同じ倍率。となりどうしが、近づきすぎない）
+  const inner = (n, dd, dr) => at(n.deg + rot + dd, (n.r + dr) * (shape ? shapeStretch(shape, n.deg + rot) : 1));
   const nodes = base.nodes.map((n, k) => {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
     if (n.onRim && shape) return { ...n, ...at(n.deg + rot, shapeRadius(shape, n.deg + rot)) };   // 外枠の線の上（ゆらさない）
-    if (n.kind === 'edge') return { ...n, ...at(n.deg + rot + (seeded(seed, `d${k}`) - 0.5) * 5, n.r + (seeded(seed, `r${k}`) - 0.5) * 8) };
+    if (n.kind === 'edge') return { ...n, ...inner(n, (seeded(seed, `d${k}`) - 0.5) * 5, (seeded(seed, `r${k}`) - 0.5) * 8) };
     const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' || n.kind === 'fin' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
-    return { ...n, ...at(n.deg + rot + dd, n.r + dr) };
+    return { ...n, ...inner(n, dd, dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455, shape, outline: shape ? shapeOutline(shape) : null };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455, shape, outline: shape ? shapeOutline(shape) : null, silk: shape ? silkOf(nodes) : null };
   cache.set(seed, out);
   return out;
+}
+
+/**
+ * 地の糸（2026-12-25）：外枠と、内がわのくもの巣のあいだを埋める、うすい糸。縁のノードへ伸びる縦糸と、外枠を縮めた形の横糸（中央へ少したるむ）。
+ *   ノードをつなぐ糸ではないので、光らない。{ spokes: [[外の点, 内の点] …], rings: [[点, たるみの点, 点] …] }（ウェブの座標）
+ */
+const SILK_RINGS = [0.9, 0.79, 0.67, 0.54, 0.4];
+function silkOf(nodes) {
+  const rim = nodes.filter((n) => n.onRim).sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x));
+  const mul = (p, f) => ({ x: p.x * f, y: p.y * f });
+  const rings = [];
+  for (const f of SILK_RINGS) {
+    rim.forEach((p, k) => {
+      const q = rim[(k + 1) % rim.length];
+      rings.push([mul(p, f), mul({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, f * 0.93), mul(q, f)]);
+    });
+  }
+  return { spokes: rim.map((p) => [p, mul(p, 0.3)]), rings };
 }
 
 /** ノードのアイコンの種類：skill 技・ult 必殺技・passive パッシブ・debuff デバフ関係・stat 数値・core 中央 */
@@ -309,14 +332,24 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
   g.lineCap = 'round';
   // ---- うしろ：桃色のもや・螺旋の捕らえ糸 ----
   if (rich) {
-    const haze = g.createRadialGradient(x, y, 0, x, y, screenR * 1.05);
+    const hazeR = screenR * (L.silk ? 1.4 : 1.05);
+    const haze = g.createRadialGradient(x, y, 0, x, y, hazeR);
     haze.addColorStop(0, `${RED}2e`);
     haze.addColorStop(0.45, 'rgba(255,79,163,0.07)');
     haze.addColorStop(1, 'rgba(255,79,163,0)');
     g.fillStyle = haze;
     g.beginPath();
-    g.arc(x, y, screenR * 1.05, 0, Math.PI * 2);
+    g.arc(x, y, hazeR, 0, Math.PI * 2);
     g.fill();
+  }
+  if (L.silk && !ghost && screenR >= 40) {   // 地の糸：外枠まで張る（2026-12-25。前は、内がわだけの、まるい螺旋）
+    g.beginPath();
+    for (const [p, q] of L.silk.spokes) { g.moveTo(x + p.x * scale, y + p.y * scale); g.lineTo(x + q.x * scale, y + q.y * scale); }
+    for (const [p, c, q] of L.silk.rings) { g.moveTo(x + p.x * scale, y + p.y * scale); g.quadraticCurveTo(x + c.x * scale, y + c.y * scale, x + q.x * scale, y + q.y * scale); }
+    g.strokeStyle = 'rgba(255,206,230,0.13)';
+    g.lineWidth = lw(1.4);
+    g.stroke();
+  } else if (rich) {
     g.strokeStyle = 'rgba(255,214,236,0.07)';
     g.lineWidth = lw(1.2);
     const turns = 5;

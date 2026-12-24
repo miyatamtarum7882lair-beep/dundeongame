@@ -12,6 +12,7 @@ import { LINEAGES, LINEAGE_IDS, LINEAGE_CORES, formationSize, formationName } fr
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { treeView, webOpenCount, lineageCoreLevel, WEB_NODE_TOTAL, linkReadyOf } from '../battle/skillTree.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, ICON_LABEL, seeded } from './webDraw.js';
+import { webShapeOf, shapeRadius } from '../data/webShapes.js';
 import { buildWorldLayout, WEB_GROUPS, WEB_GROUP_IDS } from '../battle/webWorldLayout.js';
 import { getSpriteSheet, loadSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenWebOpen } from '../data/fallenWebs.js';
@@ -480,7 +481,9 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       }
       const has = Boolean(s.id);
       const sel = selected && selected === s.id;
-      label(g, has ? placeName(s) : '？？？', q.x, q.y - 450 * z, Math.max(8, Math.min(22, 46 * z)), sel ? '#ffffff' : has ? '#fff0f7' : '#6f6178', has ? 0.95 : 0.6);
+      // 2026-12-25：名前は、外枠の上に（前は、外枠が付く前の位置で、ノードに重なっていた）
+      const topR = isGirlPlace(s) ? shapeRadius(webShapeOf(s.id), -90) + 62 : 450;
+      label(g, has ? placeName(s) : '？？？', q.x, q.y - topR * z, Math.max(8, Math.min(22, 46 * z)), sel ? '#ffffff' : has ? '#fff0f7' : '#6f6178', has ? 0.95 : 0.6);
       if (sel) {
         g.save();
         g.setLineDash([8, 6]);

@@ -100,6 +100,28 @@ export function shapeRadius(shape, deg) {
   return RIM_MAX * (t[i] * (1 - f) + t[(i + 1) % STEPS] * f);
 }
 
+const STRETCH_WIN = 12;   // 内がわを広げるときに、ならす幅（度。左右に）
+const stretchTables = new Map();
+/**
+ * 内がわのくもの巣を、外枠の形に合わせて、外へ広げる倍率（2026-12-25。いちばん近い所 ＝ ×1）。
+ *   前は、内がわが、どの子も同じ大きさの六角形で、ハート・花・四つ葉などは、外枠とのあいだが、大きく空いていた。
+ *   細いとがり（星の先・うさ耳）には、少しだけ寄せる：左右 STRETCH_WIN 度の平均と、その向きの遠さの、小さいほう
+ */
+export function shapeStretch(shape, deg) {
+  if (!stretchTables.has(shape)) {
+    const t = tableOf(shape);
+    stretchTables.set(shape, t.map((own, i) => {
+      let sum = 0;
+      for (let k = -STRETCH_WIN; k <= STRETCH_WIN; k++) sum += t[(i + k + STEPS) % STEPS];
+      return Math.min(own, sum / (STRETCH_WIN * 2 + 1)) / MIN_F;
+    }));
+  }
+  const s = stretchTables.get(shape);
+  const d = ((deg % 360) + 360) % 360;
+  const i = Math.floor(d);
+  return s[i] * (1 - (d - i)) + s[(i + 1) % STEPS] * (d - i);
+}
+
 /** その形の輪郭（ウェブの座標の点の並び。描くのに使う） */
 export function shapeOutline(shape, step = 3) {
   const out = [];

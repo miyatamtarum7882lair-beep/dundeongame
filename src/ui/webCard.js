@@ -22,15 +22,16 @@ export function buildWebCard(view, { save, B, id, title = 'ウェブ', fill = fa
     tools.append(button(label, fn, { small: true }));
   };
   let viewer = null;
-  // 外枠（半径 680）まで、ちょうど入る倍率（2026-12-20：形の外枠が付いて、ウェブが大きくなった）
-  const fit = () => Math.max(0.3, Math.min(0.62, (Math.min(area.clientWidth, area.clientHeight) - 28) / 1400));
+  // 外枠（半径 680）まで、ちょうど入る倍率（2026-12-20：形の外枠が付いて、ウェブが大きくなった。小さな枠でも、上下が切れない。倍率が小さいと、顔の層に替わるので、開くとき・戻るときは、ウェブの層に決める：2026-12-25）
+  const fit = () => Math.max(0.16, Math.min(0.62, (Math.min(area.clientWidth, area.clientHeight) - 28) / 1400));
   // 図鑑の DOM に入ってから作る（大きさが決まってから）
   requestAnimationFrame(() => {
     viewer = createWebViewer({ save, B, container: area, focusId: id, zoom: fit() });
+    viewer.showLayer(2);
   });
   mk('拡大', () => viewer?.zoomBy(1.3));
   mk('縮小', () => viewer?.zoomBy(1 / 1.3));
-  mk('この子へ戻る', () => viewer?.focus(id, fit()));
+  mk('この子へ戻る', () => { viewer?.focus(id, fit()); viewer?.showLayer(2); });
   if (view.favorite?.length) {
     box.append(el('div', `得意な果て方：${view.favorite.map((k) => CLIMAX_KINDS[k]?.label ?? k).join('・')}（その果て方をすると、よく伸びる）`, { fontSize: '13px', color: '#ffb9dc', marginTop: '8px' }));
   }

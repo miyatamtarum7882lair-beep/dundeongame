@@ -6,10 +6,10 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_TREES } from '../src/data/skillTrees.js';
-import { SHAPE_IDS, shapeRadius, shapeRot, webShapeOf, RIM_MAX, MIN_F } from '../src/data/webShapes.js';
+import { SHAPE_IDS, shapeRadius, shapeRot, shapeStretch, webShapeOf, RIM_MAX, MIN_F } from '../src/data/webShapes.js';
 import { rimNodes, focusOf, nativeArt, learnedStyle, EDGE_SIZE, RIM_SIZE, FOCUS_NAMES } from '../src/data/girlWebRim.js';
 import { addTreePoints, treeView, treeEffects, webOpenCount, WEB_NODE_TOTAL, webArts, webLearned, edgeOpen, rimOpen, treeMul, lapsDone } from '../src/battle/skillTree.js';
-import { layoutFor, webNodeInfo } from '../src/ui/webDraw.js';
+import { layoutFor, webNodeInfo, nodeRadius, edgeNeighbors } from '../src/ui/webDraw.js';
 import { isEarLicker } from '../src/battle/girls/stage4/earLick.js';
 import { kickMethods } from '../src/battle/combatKick.js';
 import { kneadMethods } from '../src/battle/combatKnead.js';
@@ -105,10 +105,10 @@ for (const id of GIRLS) {
     const deg = (Math.atan2(n.y, n.x) * 180) / Math.PI;
     assert.ok(Math.abs(Math.hypot(n.x, n.y) - shapeRadius('heart', deg)) < 1.5, `${n.id}：外枠の線の上`);
   }
-  // ノードどうしが、重ならない
-  for (const id of ['kissDevil', 'nigiIdol', 'sexyBunny', 'nekoMaid', 'queenSucc', 'twinAngel', 'roseBride']) {
+  // ノードどうしが、重ならない（2026-12-25：みんな）
+  for (const id of GIRLS) {
     const N = layoutFor(id).nodes;
-    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) assert.ok(Math.hypot(N[i].x - N[j].x, N[i].y - N[j].y) > 34, `${id}：${N[i].id} と ${N[j].id} が、近すぎない`);
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) assert.ok(Math.hypot(N[i].x - N[j].x, N[i].y - N[j].y) > Math.max(34, nodeRadius(N[i].kind) + nodeRadius(N[j].kind) - 6), `${id}：${N[i].id} と ${N[j].id} が、近すぎない`);
   }
   for (const id of L.nodes.map((n) => n.id)) assert.ok(webNodeInfo(null, id, 'kissDevil'), `${id}：中身を引ける`);
   const p = createDefaultSave().persistent;
@@ -118,5 +118,27 @@ for (const id of GIRLS) {
   assert.equal(webNodeInfo(v, 'charmE0', 'kissDevil').icon, 'edge');
   assert.ok(webNodeInfo(v, 'charmE0', 'kissDevil').got);
   assert.equal(layoutFor('hero').nodes.some((n) => n.kind === 'rim' || n.kind === 'edge'), false, '勇者のウェブは、変えていない');
+}
+
+// ---- 外枠と、内がわのあいだ（2026-12-25）：内がわのくもの巣も、外枠の形に広がる。どの子も、空きすぎない・くっつかない ----
+{
+  for (const s of SHAPE_IDS) for (let d = 0; d < 360; d += 3) {
+    const k = shapeStretch(s, d);
+    assert.ok(k >= 1 - 1e-9 && k <= 1 / MIN_F + 1e-9, `${s} ${d} 度：広げる倍率 ${k.toFixed(2)}`);
+    assert.ok(k * RIM_MAX * MIN_F <= shapeRadius(s, d) + 1e-6, `${s} ${d} 度：外枠を越えない`);
+  }
+  for (const id of GIRLS) {
+    const L = layoutFor(id);
+    const gaps = [];
+    for (const n of L.nodes) {
+      if (n.onRim || n.kind === 'center') continue;
+      const gap = shapeRadius(L.shape, (Math.atan2(n.y, n.x) * 180) / Math.PI) - Math.hypot(n.x, n.y);
+      assert.ok(gap > nodeRadius(n.kind) + 4, `${id}：${n.id} が、外枠に近すぎる（${gap.toFixed(0)}）`);
+      if (n.kind === 'bridge' || n.kind === 'outer') gaps.push(gap);   // 内がわの、いちばん外の 6 つ
+    }
+    const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    assert.ok(avg < 190, `${id}（${L.shape}）：外枠とのあいだが、空きすぎない（平均 ${avg.toFixed(0)}。前は 295 の子がいた）`);
+    for (const n of L.nodes) if (n.kind === 'rim' || n.kind === 'rimKey') assert.ok(edgeNeighbors(id, n.id).length, `${id}：${n.id} が、内がわと糸でつながる`);
+  }
 }
 console.log('web rim: ok');
