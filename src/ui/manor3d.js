@@ -15,6 +15,7 @@
 //   決まった場所は dungeon/mansionRooms.mansionFloorDecor（廊下の絨毯・戸口・窓・月明かり・敷物）
 import { TILE } from '../dungeon/generate.js';
 import { hash, cachedArt, wallOfKindAt, roomOfKindAt } from './room3dKit.js';
+import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）
 
 const GOLD = '#d9a441';
 const GOLD_D = '#8a6420';
@@ -50,7 +51,7 @@ export function drawManorFloor(g, exp, map, x, y, T, kind) {
   }
   if (!kind && D.runner?.[i]) drawRunner(g, px, py, T, map, D, x, y);
   const mo = D.moon?.[i] ?? 0;
-  if (mo) drawMoon(g, px, py, T, mo);
+  if (mo && !winSky.on) drawMoon(g, px, py, T, mo);   // 2026-12-24：窓の光は、ui/windowLight.js が時刻に合わせて描く
   const s = D.sill?.[i] ?? 0;
   if (s) drawSill(g, px, py, T, s);
   return true;
@@ -372,7 +373,7 @@ function goldFrame(g, x, y, w, h, t = 4) {
   g.fillStyle = GOLD_D; g.fillRect(x - 1, y - 1, w + 2, h + 2);
 }
 function corridorFace(T, WH, v, s) {
-  return cachedArt(`manor:corr:${T}:${WH}:${v}:${v === 'plain' ? 0 : s}`, T, WH, (g) => {
+  return cachedArt(`manor:corr:${T}:${WH}:${v}:${v === 'plain' ? 0 : s}${v === 'win' ? `:${winSky.id}` : ''}`, T, WH, (g) => {
     damask(g, T, WH, '#4a1a3a', '#3a1230', 'rgba(255,170,210,0.09)', CROWN, WH - WAINS);
     // 壁紙の縦のつなぎ目と、上の陰り
     g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, CROWN, 1, WH - WAINS - CROWN);
@@ -531,17 +532,20 @@ function windowArt(g, T, WH, style) {
   g.beginPath(); g.moveTo(x0 - 3, yb + 3); g.lineTo(x0 - 3, yt + w / 2); g.arc(T / 2, yt + w / 2, w / 2 + 3, Math.PI, 0); g.lineTo(x1 + 3, yb + 3); g.closePath(); g.fill();
   // 夜空
   const sky = g.createLinearGradient(0, yt, 0, yb);
-  sky.addColorStop(0, '#120e30'); sky.addColorStop(0.7, '#2a2050'); sky.addColorStop(1, '#4a2a5a');
+  sky.addColorStop(0, winSky.sky[0]); sky.addColorStop(0.6, winSky.sky[1]); sky.addColorStop(1, winSky.sky[2]);
   g.fillStyle = sky;
   g.beginPath(); g.moveTo(x0, yb); g.lineTo(x0, yt + w / 2); g.arc(T / 2, yt + w / 2, w / 2, Math.PI, 0); g.lineTo(x1, yb); g.closePath(); g.fill();
-  // 月（窓ごとに少しずれる）と星
-  g.fillStyle = '#fff6d8';
-  g.beginPath(); g.arc(T / 2 + 6, yt + w * 0.5, 7, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(255,246,216,0.18)'; g.beginPath(); g.arc(T / 2 + 6, yt + w * 0.5, 13, 0, Math.PI * 2); g.fill();
+  // 月（窓ごとに少しずれる。欠けた月は、欠けて）と星
+  if (winSky.orb) {
+    const mx = T / 2 + 6, my = yt + w * 0.5;
+    g.fillStyle = 'rgba(255,246,216,0.18)'; g.beginPath(); g.arc(mx, my, 13, 0, Math.PI * 2); g.fill();
+    g.fillStyle = winSky.orb; g.beginPath(); g.arc(mx, my, 7, 0, Math.PI * 2); g.fill();
+    if (winSky.phase < 0.9) { g.fillStyle = winSky.sky[1]; g.beginPath(); g.arc(mx - 5, my - 2, 6.4, 0, Math.PI * 2); g.fill(); }
+  }
   g.fillStyle = '#fff';
-  for (let k = 0; k < 7; k++) g.fillRect(x0 + 3 + hash(k, 5) * (w - 6), yt + 8 + hash(5, k) * (yb - yt - 20), 1.2, 1.2);
+  for (let k = 0; k < 7 * winSky.stars; k++) g.fillRect(x0 + 3 + hash(k, 5) * (w - 6), yt + 8 + hash(5, k) * (yb - yt - 20), 1.2, 1.2);
   // 遠くの庭の木立
-  g.fillStyle = '#140c1e';
+  g.fillStyle = winSky.sil;
   g.beginPath(); g.moveTo(x0, yb); for (let k = 0; k <= 6; k++) g.lineTo(x0 + (w * k) / 6, yb - 10 - hash(k, 8) * 14); g.lineTo(x1, yb); g.closePath(); g.fill();
   // 格子
   g.strokeStyle = style === 'guest' ? '#f4e6ee' : '#2a1218'; g.lineWidth = 2;
@@ -586,7 +590,7 @@ function windowArt(g, T, WH, style) {
 
 // ---- 玄関ホールの壁 ----
 function hallFace(T, WH, v, x) {
-  return cachedArt(`manor:hall:${T}:${WH}:${v}`, T, WH, (g) => {
+  return cachedArt(`manor:hall:${T}:${WH}:${v}${v === 'win' ? `:${winSky.id}` : ''}`, T, WH, (g) => {
     // 深紅の絹の壁
     const gr = g.createLinearGradient(0, 0, 0, WH);
     gr.addColorStop(0, '#4a0e22'); gr.addColorStop(1, '#5e1430');
@@ -631,7 +635,7 @@ function hallFace(T, WH, v, x) {
 
 // ---- 客室の壁 ----
 function guestFace(T, WH, v, s) {
-  return cachedArt(`manor:guest:${T}:${WH}:${v}`, T, WH, (g) => {
+  return cachedArt(`manor:guest:${T}:${WH}:${v}${v === 'win' ? `:${winSky.id}` : ''}`, T, WH, (g) => {
     const gr = g.createLinearGradient(0, 0, 0, WH);
     gr.addColorStop(0, '#d48aa8'); gr.addColorStop(1, '#c07094');
     g.fillStyle = gr; g.fillRect(0, CROWN, T, WH - CROWN);

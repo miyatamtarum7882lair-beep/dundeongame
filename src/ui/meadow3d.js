@@ -396,7 +396,7 @@ export function treeAt(map, x, y) {
 }
 
 /** 草原の床 1 マス（真上から。裏の絵に） */
-export function drawMeadowGround(g, map, x, y, T, time) {
+export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // softDim：見えていない所の暗さは、あとでまとめて（ui/atmosphere.js。2026-12-24）
   if (!canMake()) return;
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
   const i = y * map.w + x;
@@ -411,7 +411,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
     if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }
     if (inside && d === DECO.CAMP) { g.drawImage(grassTile(T, v), x * T, y * T); return; }   // 野営地のテント・焚き火の下（2026-12-06）：ふつうの芝
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
-    g.drawImage(grassTile(T, v, 1), x * T, y * T);   // 森の地面
+    g.drawImage(grassTile(T, v, softDim ? 0 : 1), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
     if (treeAt(map, x, y)) {
       // 木の影（右下へ）
       const cx = x * T + T * 0.55 + (tileHash(x, y, 71) - 0.5) * T * 0.5;
@@ -446,7 +446,7 @@ export function drawMeadowGround(g, map, x, y, T, time) {
   }
   const inv = map.camp?.invasion ?? 0;   // 拠点の浸食（2026-12-11）：花びらは、地面の絵の上に
   if (inv >= 1 && tileHash(x, y, 907) < [0, 0.18, 0.3, 0.45, 0.6][Math.min(4, inv)]) g.drawImage(petalTile(T, Math.min(4, inv), Math.floor(tileHash(x, y, 911) * 6)), px, py);
-  if (!map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
+  if (!softDim && !map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
 }
 
 /** まだ行っていない草地（2026-12-02）：暗い草に、うっすら霧。道や階段は描かない */
@@ -506,7 +506,7 @@ export function drawMeadowSky(g, lw, top, camX, time) {
 }
 
 // ---------------- 立つもの ----------------
-const TREE_W = 120;
+const TREE_W = 152;   // 2026-12-24：梢のかたまりは、中心から左右 75 まで届く。前は 120 で、梢のはしが縦にまっすぐ切れていた
 const TREE_H = 190;
 const TREE_SCALE = 1.45;
 const TREE_KINDS = ['oak', 'oak2', 'blossom', 'pine', 'oak3', 'blossom2'];

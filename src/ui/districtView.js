@@ -50,7 +50,7 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       g.globalAlpha = 1;
       break;
     }
-    case DECO.CLUB: fill(g, px, py, T, '#1e1427', '#1b1223', x, y); break;
+    case DECO.CLUB: fill(g, px, py, T, '#33224a', '#2c1d41', x, y); break;   // 2026-12-24：床を明るく（照明の色が乗る。前は、ほとんど黒で、何を当てても暗いままだった）
     case DECO.CSTAGE: {   // 地下のクラブのステージ（2026-11-29）：黒いつやの板と、ふちの桃色の灯り
       fill(g, px, py, T, '#2a1030', '#26102c', x, y);
       g.fillStyle = 'rgba(255,255,255,0.06)';
@@ -307,7 +307,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
   if (!INDOOR.has(terrain)) return false;
   // 屋内の壁：クラブは黒い壁にネオン管、酒場は板張り、カジノは金の壁紙
   if (face) {
-    const c = terrain === 'club' ? ['#1a1022', '#140c1a'] : terrain === 'tavern' ? ['#4a3020', '#3a2418'] : ['#4a1a30', '#3a1426'];
+    const c = terrain === 'club' ? ['#34224a', '#281a3a'] : terrain === 'tavern' ? ['#4a3020', '#3a2418'] : ['#4a1a30', '#3a1426'];
     g.fillStyle = c[0];
     g.fillRect(px, py, T, T);
     g.fillStyle = c[1];

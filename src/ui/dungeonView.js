@@ -24,7 +24,7 @@ import { cellBox, levelCellBox } from './cellBox.js';   // マスの絵が収ま
 import { drawCryptPropPersp, drawCryptPools, drawCryptFloorDecor } from './crypt3d.js';
 import { MANSION_SPAN, reflectMirrorUnits, realismOf, waterLights, underLampLights, underLampSpots, reliefFaceArt, drawPuddleFloor, drawPuddleCap, drawPuddleReflections, drawShaftPools, drawShaftRow, shaftRowHas, shaftLights, mirrorAt, drawMirrorPersp, waterCapArt, WATER_DROP } from './dungeonRealism.js';
 import { drawMeadowGround, drawMeadowSky, drawTreePersp, drawHedgePersp, drawGrassPersp, treeAt , drawFirefliesPersp } from './meadow3d.js';
-import { drawDistrictPersp, buildingAt, paintTile, drawBox, drawBoxGL, hexRgb as hexRgb01 } from './district3d.js';
+import { drawDistrictPersp, buildingAt, furnOf, paintTile, drawBox, drawBoxGL, hexRgb as hexRgb01 } from './district3d.js';
 import { drawMansionPersp, mansionSpriteAt } from './mansion3d.js';
 import { shrineRooms, shrineRoomAt, shrineWallAt } from './shrine3d.js';
 import { deskLampSpot } from './library3d.js';
@@ -61,11 +61,14 @@ import { hasLevels, levelAt, levelH, stairAt, liftAt, standTop } from '../dungeo
 import { drawMansionFloor, drawMansionWall } from './mansionView.js';
 import { manorNoTorch } from './manor3d.js';
 import { drawStreetTile, drawRoofTile, drawSpansRow } from './street3d.js';
-import { eastStill } from './east3d.js';
+import { eastStill, isEast } from './east3d.js';
 import { academyStill, academyFrame, isAcademy, ACADEMY_LOW } from './academy3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawWallGL, drawBarsPersp, drawStairwellPersp, drawStairsUpPersp, STAIRWELL_PAL, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
+import { atmosFrame, drawFloorAtmos, drawSky, drawHaze, drawGroundMist, drawUnitShadows, drawAir, drawRain, drawLightField, solidOf, fogTown } from './atmosphere.js';   // 天候・時刻・光（2026-12-24）
+import { windowsOf, drawWindowPools, drawWindowRow, windowLights } from './windowLight.js';   // 窓から差す光（2026-12-24）
+import { lampLights, lampRow, campLights } from './lampSources.js';   // 街灯・窓の灯り・提灯（2026-12-24）
 import { gpuCache, gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 // 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
 const FLOOR_PAGE = 8;
@@ -220,6 +223,9 @@ function cellarCapMask(map) {
   map._capMaskH = map.height;
   return mask;
 }
+
+/** キャラの手もとの明かりの要る度合い（0〜1）：まわりが暗いほど要る（2026-12-24） */
+const lightNeed = (A, cellarK) => { const m = (A.amb[0] + A.amb[1] + A.amb[2]) / 3; return Math.max(cellarK, A.indoor ? 0.75 : 0.08, Math.min(1, (214 - m) / 52)); };
 
 export class DungeonView {
   constructor(B) {
@@ -874,6 +880,7 @@ export class DungeonView {
   }
 
   dim(g, x, y, meadow = false) {
+    if (this._softDim) return;   // 2026-12-24：あとでまとめて、なめらかに（ui/atmosphere.js の drawFloorAtmos）
     const T = this.B.tile.size;
     g.fillStyle = meadow === 'city' ? CITY.dim : meadow ? MEADOW.dim : COLORS.dim;
     g.fillRect(x * T, y * T, T, T);
@@ -1108,15 +1115,17 @@ export class DungeonView {
     const T = this.B.tile.size;
     const px = x * T;
     const py = y * T;
+    // 2026-12-24：湯気の玉を 1 枚の絵にして、マスをまたいで大きく（前は、マスの四角で切れて、床に格子の模様が出ていた）
+    const im = steamPuff();
     g.save();
+    g.imageSmoothingEnabled = true;
     for (let i = 0; i < 2; i++) {
-      const sx = px + T * (0.3 + 0.4 * i) + Math.sin(time * 0.7 + x * 1.3 + i * 2) * T * 0.15;
-      const sy = py + T * 0.5 + Math.cos(time * 0.5 + y * 1.1 + i) * T * 0.15;
-      const gr = g.createRadialGradient(sx, sy, 2, sx, sy, T * 0.6);
-      gr.addColorStop(0, 'rgba(255, 240, 250, 0.32)');
-      gr.addColorStop(1, 'rgba(255, 240, 250, 0)');
-      g.fillStyle = gr;
-      g.fillRect(px - T * 0.2, py - T * 0.2, T * 1.4, T * 1.4);
+      if (tileHash(x, y, 1201 + i) < 0.4) continue;
+      const sx = px + T * (0.3 + 0.4 * i) + Math.sin(time * 0.4 + x * 1.3 + i * 2) * T * 0.3;
+      const sy = py + T * 0.5 + Math.cos(time * 0.3 + y * 1.1 + i) * T * 0.2;
+      const r = T * (0.8 + 0.5 * tileHash(y, x, 1203 + i));
+      g.globalAlpha = 0.5 + 0.25 * Math.sin(time * 0.5 + x * 2.1 + y * 1.7 + i);
+      g.drawImage(im, sx - r, sy - r * 0.62, r * 2, r * 1.24);
     }
     g.restore();
   }
@@ -1474,6 +1483,11 @@ export class DungeonView {
     const grand = exp.brothel?.grandMirror ?? null;
     const garden = brothel && exp.brothelVariant?.id === 'gate';
     this._crypt = !meadow && !city && !mansion && !brothel && map.stageId !== 'castle';   // ステージ 1 の地下迷宮の飾り（2026-12-08。ui/crypt3d.js）   // 城門前（2026-12-06）：外。黒で埋めず、夜空と芝
+    // 天候・時刻・光（2026-12-24。data/atmosphere.js・ui/atmosphere.js）：マップと階で決まる。表に無いマップは null（前の明かりのまま）
+    const A = this._atmos = atmosFrame(map, exp.save?.currentRun?.floor ?? 1);
+    const openAir = Boolean(A?.outdoor);
+    const skyOn = openAir && (meadow || garden || outdoorCity);   // 空の見えるマップ（屋敷の中庭は、空は見えない）
+    this._softDim = Boolean(A);   // 見えていない所の暗さは、あとでまとめて、なめらかに（drawFloorAtmos）
     this._real = this._crypt || (meadow && map.stageId === 'meadow') || (map.dcfg?.layout === 'district' && map.stageId === 'district') || (mansion && map.mansionLook) || (brothel && map.castleLook) ? realismOf(map) : null;   // 2026-12-18：ステージ 5（淫魔城）も   // 2026-12-18：ステージ 4（屋敷）も   // 2026-12-18：ステージ 3（繁華街）も   // 2026-12-18：ステージ 2（草原）も（地形ごと。水たまり・木漏れ月・地下の水）   // マップの作りこみ（2026-12-17。ui/dungeonRealism.js）：段の面の石積み・水たまり・光の差しこみ・古い鏡
     this._castle = brothel ? exp.brothel?.castle ?? null : null;   // 淫魔城の部屋（2026-12-05。ui/castleView.js）
     this._castleMap = map;
@@ -1522,9 +1536,11 @@ export class DungeonView {
     const gf = fc.getContext('2d');
     gf.setTransform(1, 0, 0, 1, 0, 0);
     gf.imageSmoothingEnabled = false;
-    gf.fillStyle = '#000';
+    const fogRgb = skyOn ? (meadow ? [22, 40, 34] : garden ? [17, 34, 26] : [22, 16, 40]) : [0, 0, 0];   // まだ見ていない地面（2026-12-24：外は、黒く抜かず、暗い地面に）
+    gf.fillStyle = `rgb(${fogRgb.join(',')})`;
     gf.fillRect(0, 0, fc.width, fc.height);
     gf.setTransform(1, 0, 0, 1, -(bd.x0 + camX), -(bd.y0 + camYt));
+    if (skyOn && city) fogTown(gf, isEast(cityT) ? 'old' : isAcademy(cityT) ? 'campus' : 'city', bd.x0 + camX, bd.y0 + camYt, bd.x1 - bd.x0, bd.y1 - bd.y0);   // まだ見ていない街並み（2026-12-24）：屋根の並びが、もやの中にうっすら
     if (garden) gardenFogFill(gf, bd, camX, camYt, T);   // 2026-12-08：城門前の暗い芝は、模様で 1 回に（前は 1 マスずつ 7 回。毎コマ 2500 回ほど塗っていた）
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
@@ -1534,7 +1550,7 @@ export class DungeonView {
           const t = map.tiles[i];
           const dk = map.deco[i];
           if (map.under && map.height?.[i] < 0 && (t !== TILE.WALL || dk === DECO.WATER)) { drawStoneFloor(gf, x, y, T); if (!map.visible[i]) this.dim(gf, x, y, false); continue; }   // 2026-12-18：屋敷の地下は石の床（部屋の床の絵ではなく。水は水面の絵が上に）
-          if (t === TILE.WALL && dk === DECO.WATER) { (bathRoomAt(exp, x, y) ? drawBathPool : drawPoolTile)(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 湯船：一段低い水面（大浴場は薔薇の湯。2026-12-03）
+          if (t === TILE.WALL && dk === DECO.WATER) { (bathRoomAt(exp, x, y) ? drawBathPool : drawPoolTile)(gf, map, x, y, T, time, { dim: !A && !map.visible[i] }); continue; }   // 湯船：一段低い水面（大浴場は薔薇の湯。2026-12-03）
           this.mansionFloorTile(gf, map, exp, x, y, t, dk, time);   // 2026-12-04：動かない床は、覚えた絵を貼る（軽くする）
           if (!map.visible[i]) this.dim(gf, x, y, false);
           continue;
@@ -1565,7 +1581,7 @@ export class DungeonView {
           continue;
         }
         if (meadow) {
-          drawMeadowGround(gf, map, x, y, T, time);
+          drawMeadowGround(gf, map, x, y, T, time, this._softDim);
           continue;
         }
         const i = y * map.w + x;
@@ -1574,8 +1590,8 @@ export class DungeonView {
         if (brothel) {
           if (map.under && map.height?.[i] < 0 && (map.tiles[i] !== TILE.WALL || map.deco[i] === DECO.WATER)) { drawStoneFloor(gf, x, y, T); if (!map.visible[i]) this.dim(gf, x, y, false); continue; }   // 2026-12-18：城の地下は石の床
           if (map.tiles[i] === TILE.WALL) {
-            if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 下の階は、あとで遠近で（castleVoidPersp）   // 上の階の吹き抜け（2026-12-05）
-            if (map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }   // 淫魔の浴場の湯船（2026-12-05）
+            if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !A && !map.visible[i] }); continue; }   // 下の階は、あとで遠近で（castleVoidPersp）   // 上の階の吹き抜け（2026-12-05）
+            if (map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !A && !map.visible[i] }); continue; }   // 淫魔の浴場の湯船（2026-12-05）
             if (!castlePropAt(map, x, y)) continue;   // 置き物の下の床は描く
           }
           // 2026-12-04：動かない床は、覚えた絵を貼る（屋敷と同じ tileSlot。前は毎フレーム描き直していた）
@@ -1587,7 +1603,7 @@ export class DungeonView {
           continue;
         }
         if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER && map.height && map.height[i] < 0) continue;   // 地下の水路・水槽（2026-12-18）：地下の高さで、段といっしょに（levelCell2D）
-        if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !map.visible[i] }); continue; }
+        if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { drawPoolTile(gf, map, x, y, T, time, { dim: !A && !map.visible[i] }); continue; }
         // 2026-12-04：動かない床（敷石・回廊・段の影）は、覚えた絵を貼る。下り階段（光がゆれる）・湯気・壁の下は、これまでどおり毎フレーム
         const t0 = map.tiles[i];
         const d0 = map.deco[i];
@@ -1605,6 +1621,12 @@ export class DungeonView {
         if (hasLevels(map)) { shadeUnder(gf, map, x, y, T); levelShade(gf, map, x, y, T); }   // 高い所・段の下（上は立体で）・となりの高い所の影（2026-12-03）
       }
     }
+    // 影（太陽・月の向き）・雲の影・木漏れ・見えていない所の暗さ（2026-12-24）。灯りの光だまりは、この上に
+    if (A) drawFloorAtmos(gf, A, { map, xa, xb, ya, yb, T, time, fog: fogRgb, outdoor: openAir && (this.cellarK ?? 0) < 0.5, solid: solidOf(map, { treeAt: meadow ? treeAt : null, furnOf: city ? furnOf : null }), orb: this._orb, scaleAt: (wy) => persp.scaleAtY(wy - camYt), cx: persp.tx + camX, sx: persp.SX, shade: meadow ? (i) => (map.tiles[i] === TILE.WALL && treeAt(map, i % map.w, Math.floor(i / map.w)) ? 0.5 : 0) : null });
+    // 窓の光（2026-12-24。ui/windowLight.js）：北の壁の窓から、窓の形の光が床に落ちる
+    const winL = this._wins = A && !A.outdoor && !meadow && (this.cellarK ?? 0) < 0.5 ? windowsOf(map, exp, { T, WH: city ? PC.cityWallH ?? 236 : mansion ? PC.mansionWallH ?? 184 : PC.brothelWallH ?? 184, mirrored: this._real ? (x, y) => mirrorAt(map, this._real, T, x, y) : null }) : null;
+    if (winL) drawWindowPools(gf, map, A, winL, { T, xa, xb, ya, yb, time });
+    const winRow = (y) => { if (winL?.rows.has(y)) drawWindowRow(g, map, A, winL, y, { T, P: persp, camX, camY: camYt, time, alphaOf: (i) => wallAlpha(i) }); };
     if (!meadow && !city && !mansion) drawTorchPools(gf, map, xa, xb, ya, yb, T, time);
     if (this._crypt) drawCryptPools(gf, map, xa, xb, ya, yb, T, time);   // 窪みのろうそく・水晶・扉の下の光（2026-12-08）
     if (this._real && (this.cellarK ?? 0) < 0.5) { drawPuddleFloor(gf, map, this._real, T, xa, xb, ya, yb); drawShaftPools(gf, map, this._real, T, xa, xb, ya, yb, time); }   // 水たまりのぬれ・光だまり（2026-12-17）
@@ -1625,7 +1647,17 @@ export class DungeonView {
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
     g.imageSmoothingEnabled = true;
-    if (meadow || garden) {
+    const hzY = Math.max(0, persp.ground(persp.tx, persp.ty - persp.far * T).y);   // 地平（床の奥の端）の画面の高さ
+    let orb = null;
+    if (!skyOn) this._orb = null;
+    if (skyOn) {
+      // 外のマップ（2026-12-24）：時刻と天候の空・遠くの景色・地平のもや（前は、草原と城門前のほかは、黒だった）
+      orb = drawSky(g, A, lw, hzY, camX, time, { silhouette: !garden });
+      if (garden) drawCastleSilhouette(g, lw, hzY, camX, time);
+      persp.projectGround(g, fc, bd.x0, bd.y0, 1, lw, lh, { fade: null });
+      drawHaze(g, A, lw, lh, hzY);
+      this._orb = orb;   // 次のコマの水面の光の道（ui/atmosphere.js の waterLight）
+    } else if (meadow || garden) {
       // 草原（2026-12-02）・城門前（2026-12-06）：奥を黒で埋めない。夜空・遠い森・地平のもや（城門前は、見上げる城の影も）
       const top = persp.ground(persp.tx, persp.ty - persp.far * T).y;
       drawMeadowSky(g, lw, top, camX, time);
@@ -1644,6 +1676,8 @@ export class DungeonView {
       g.fillRect(-lw, -lh, lw * 3, lh * 3);
     }
 
+    if (A && (this.cellarK ?? 0) < 0.5) drawGroundMist(g, A, { P: persp, hero: hr, camX, camY: camYt, T, time });   // 低い霧・湯気（キャラの下）
+
     if (brothel) this.castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time);   // 淫魔城の上の階：吹き抜けから、下の階（2026-12-05 作り直し 2）
     if (brothel) this.castleSkylightPersp(g, exp, map, xa, xb, ya, yb, camX, camYt, time);   // 淫魔城の下の階：吹き抜けから落ちる光（2026-12-08）
 
@@ -1660,6 +1694,15 @@ export class DungeonView {
       if (!rows.has(row)) rows.set(row, []);
       rows.get(row).push({ unit: u, feet });
     }
+    if (openAir && (this.cellarK ?? 0) < 0.5) {   // キャラの長い影（日・月の向き。2026-12-24）
+      const sh = [];
+      for (const list of rows.values()) for (const d of list) {
+        if (d.unit.kind === 'prop') continue;
+        const hf = map.height ? liftAt(map, d.unit.tx, d.unit.ty, PC) : 0;
+        if (hf === 0) sh.push({ fx: d.feet.x - camX, fy: d.feet.y - camY, h: 0 });
+      }
+      drawUnitShadows(g, A, sh, persp, T);
+    }
     // 高い壁の透過：主人公・女の子が、壁の後ろ（奥の 1〜2 行）にいると、その壁がなめらかに透ける
     const near = new Set();
     const nearLow = new Set();   // 2026-12-19：すぐ南（手前）の 1 マス。低い置き物（学園の机・ベッド・ベンチ）は、ここだけ、うすく透ける
@@ -1671,7 +1714,15 @@ export class DungeonView {
       //   2026-12-19：繁華街・東洋の町・学園の、中の区画も 4 行（天井が高いので、南へ 4 マス目の壁が透けず、主人公の胸から下を隠していた）
       const deep = meadow || city || map.tallMask ? 4 : 3;   // 2026-12-03：壁が高くなったので 3 行（天井の高い広間・外は 4 行）
       const deepK = d.unit.kind === 'hero' && (this.camLift ?? 0) < -0.5 && (this.cellarK ?? 0) < 0.5 ? 2 : 0;   // 2026-12-03：低い所（湯船の中の通り道など）にいると、カメラが北へ寄るので、もう 2 行手前の壁まで
-      for (let dy = 1; dy <= deep + deepK; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      let deepW = 0;   // 2026-12-24：壁の上の端が、主人公の足もとより上に来る行まで透かす（天井の高い部屋では、4 行手前の壁が、主人公の胸から下を隠していた）
+      if (d.unit.kind === 'hero' && !meadow && (this.cellarK ?? 0) < 0.5) {
+        const WHn = mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : city ? PC.cityWallH ?? 128 : WH;
+        const hx0 = d.feet.x - camX;
+        const lf = map.height ? liftAt(map, d.unit.tx, d.unit.ty, PC) : 0;
+        const fy0 = persp.ground(hx0, d.feet.y - camY, lf).y - 4;
+        for (let dy = deep + deepK + 1; dy <= 7 && persp.ground(hx0, (row + dy) * T - camYt, WHn).y < fy0; dy++) deepW = dy - deep - deepK;
+      }
+      for (let dy = 1; dy <= deep + deepK + deepW; dy++) for (let dx = -reach; dx <= reach; dx++) {
         near.add((row + dy) * map.w + Math.floor(cx) + dx);
         near.add((row + dy) * map.w + Math.ceil(cx) + dx);
       }
@@ -1729,7 +1780,7 @@ export class DungeonView {
       if (cellarK > 0.02 && !(map.height && map.height[i] < 0) && !cellarRim(i)) return Math.max(0, 1 - cellarK);   // 地下室：上の階の壁は透ける（2026-12-02。下りきると見えない）。地下室・階段のまわりの壁は残す（2026-12-17）
       // 2026-12-19：学園の低い置き物（机・ベッド・ベンチ・会長の机・ピアノ）は、行く先も主人公もほとんど隠さないので、奥（ahead）では透けない。すぐ手前の 1 マスだけ、うすく
       const low = acaLow && ACADEMY_LOW.has(map.deco[i]);
-      const target = low ? (nearLow.has(i) ? 0.6 : 1) : near.has(i) ? 0.28 : ahead.has(i) ? (PC.aheadFade ?? 0.5) : 1;
+      const target = low ? (nearLow.has(i) ? 0.6 : 1) : near.has(i) ? (this._atmos ? 0.16 : 0.28) : ahead.has(i) ? (PC.aheadFade ?? 0.5) : 1;
       let al = this.wallFade.get(i) ?? 1;
       al += (target - al) * Math.min(1, fadeDt * 9);
       if (Math.abs(al - 1) < 0.01 && target === 1) { this.wallFade.delete(i); return 1; }
@@ -1802,8 +1853,8 @@ export class DungeonView {
     for (let y = ya; y <= yb + 1; y++) {
       voidRow(gm, y);
       if (cellarK >= 0.5 && map.height) this.cellarCapRow(gm, map, y, xa, xb, camX, camYt, meadow);   // 2026-12-18：地下にいる：手前の地面の切り口
-      if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.meadow); lmRow(gm, y); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front'); if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); } if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, 'meadow'), () => this._farFade?.(y) ?? 1); continue; }   // 高台・窪地（2026-12-02）
-      if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); if (cellarK < 0.5) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city); lmRow(gm, y); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front'); if (RL?.lamp && RLunder) this.underLampsRow(gm, map, y, camX, camYt, time); if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); } if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, 'city'), () => this._farFade?.(y) ?? 1); continue; }
+      if (meadow) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow'); this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.meadow); lmRow(gm, y); this.meadowRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha); if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front'); if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { hero: this.heroPos, map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); } if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, 'meadow'), () => this._farFade?.(y) ?? 1); continue; }   // 高台・窪地（2026-12-02）
+      if (city) { this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT); if (cellarK < 0.5) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city); lmRow(gm, y); this.cityRowPersp(gm, map, exp, y, xa, xb, rows.get(y), cam, time, camX, camY, wallAlpha, cityT); if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front'); if (RL?.lamp && RLunder) this.underLampsRow(gm, map, y, camX, camYt, time); if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { hero: this.heroPos, map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); } if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, 'city'), () => this._farFade?.(y) ?? 1); continue; }
       if (mansion) {
         // 屋敷：壁・置き物（カメラから遠い列から）→ こぼれ・キャラ
         // 高い床（回廊・高台。2026-12-02）：一段上がった床の箱。手前と横（低い側）に段の面
@@ -1844,11 +1895,12 @@ export class DungeonView {
           glInBox(boxM, () => drawMansionPersp(this, gm, map, exp, x, y, T, persp, cam, { time, alpha: wallAlpha(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 120, base: baseM }));
           if (RL?.mirror && map.tiles[i] === TILE.WALL && !map.deco[i]) mirrorOn(x, y, i, !map.visible[i]);   // 屋敷の鏡（2026-12-18）
         }
+        winRow(y);   // 窓の光（2026-12-24）
         lmRow(gm, y);
         if (map.under?.bridges?.length) this.underBridgesRow(gm, map, y, xa, xb, cam, 'front');   // 2026-12-18：地下の橋
         if (RL?.lamp && RLunder) this.underLampsRow(gm, map, y, camX, camYt, time);   // 地下の吊り灯
         this.unitsPersp(gm, exp, rows.get(y), camX, camY, time, y);
-        if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH: PC.mansionWallH ?? 184, under: RLunder, fade: farFade }, y); }   // 光の柱（礼拝堂のステンドグラス など）
+        if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { hero: this.heroPos, map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH: PC.mansionWallH ?? 184, under: RLunder, fade: farFade }, y); }   // 光の柱（礼拝堂のステンドグラス など）
         if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, 'mansion'), () => this._farFade?.(y) ?? 1);
         this.chandelierPersp(gm, map, y, camX, camYt, time, PC.mansionWallH ?? 184);   // 部屋のシャンデリア（2026-12-03）
         continue;
@@ -1898,7 +1950,8 @@ export class DungeonView {
           if (y < map.h && map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) glFlush(), drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: wallAlpha(i), dim: !map.visible[i] });
         }
       }
-      if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); }   // 天井の割れ目からの光の柱（2026-12-17）
+      winRow(y);   // 窓の光（2026-12-24）
+      if (RL && shaftRowHas(map, RL, T, y, RLunder)) { glFlush(); drawShaftRow(g, { hero: this.heroPos, map, look: RL, P: persp, T, RH: RHr, camX, camYt, time, WH, under: RLunder, fade: farFade }, y); }   // 天井の割れ目からの光の柱（2026-12-17）
       lmRow(gm, y);
       this.unitsPersp(gm, exp, rows.get(y), camX, camY, time, y);
       if (map.height) drawSpanFrontRow(gm, persp, map, y, xa, xb, T, cam, levelH(map, PC), () => this.spanStyle(map, brothel ? 'brothel' : 'dungeon'), () => this._farFade?.(y) ?? 1);   // 橋の手前の手すり（2026-12-10）
@@ -1919,7 +1972,11 @@ export class DungeonView {
       drawShots(g, exp, T, time, 'air', place, liftOf);
     }
     if (city && (this.cellarK ?? 0) < 0.5) drawDistrictOver(g, exp, T, 0, 0, lw, lh, time);   // 雨の裏通り：雨（画面の座標で）。地下にいるときは降らない（2026-12-18）
-    if (meadow && map.look !== 'camp' && (this.cellarK ?? 0) < 0.5) drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 2026-12-18：地下（ほら穴）では蛍を出さない   // 草原の蛍（2026-12-08。ui/meadow3d.js）
+    if (A && (this.cellarK ?? 0) < 0.5) {   // 舞うもの・雨（2026-12-24）
+      if (openAir) drawRain(g, A, { P: persp, hero: hr, camX, camY: camYt, T, time, lw, lh });
+      drawAir(g, A, { P: persp, hero: hr, camX, camY: camYt, T, time });
+    }
+    if (!A && meadow && map.look !== 'camp' && (this.cellarK ?? 0) < 0.5) drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 2026-12-18：地下（ほら穴）では蛍を出さない   // 草原の蛍（2026-12-08。ui/meadow3d.js）
     // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
     viewZoom.pickTile = (sx, sy) => this.pickTilePersp(map, sx, sy, camX, camYt);
     viewZoom.hiddenAt = (tx, ty) => {
@@ -1937,8 +1994,22 @@ export class DungeonView {
     };
     const unitM = g.getTransform?.();   // キャラを描いたときの変換
     g.restore();
-    // 明かり：主人公のまわりは明るく、遠くほど暗い
-    if (exp.hero && ((!meadow && !city) || (city && (this.cellarK ?? 0) >= 0.5))) {   // 2026-12-18：街の地下は、明かりの地図で（吊り灯・水面・格子の光だけが明るい）
+    // 明かり（2026-12-24）：まわりの明るさ × 灯りの色（ui/atmosphere.js の光の場）
+    if (A && exp.hero) {
+      const ck2 = this.cellarK ?? 0;
+      const WHa = mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : WH;
+      const lights = this.lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, WHa, time);
+      if (city && ck2 < 0.5) for (const L of lampLights(map, cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: PC.cityWallH ?? 128, view: this, hero: this.heroPos, fadeY: (y) => this._farFade?.(y) ?? 1 })) lights.push(L);
+      this.unitLights(exp, rows, camX, camY, lights, A);
+      const UN = meadow ? [120, 118, 150] : [98, 88, 134];   // 地下の明るさ（外の光は届かない）
+      drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * ck2), orb: skyOn && ck2 < 0.5 ? orb : null });
+      if (ck2 < 0.5) {   // 光るもの（蛍・光の中のほこり）は、明かりのあとに
+        g.save();
+        viewZoom.transform(g);
+        drawAir(g, A, { P: persp, hero: hr, camX, camY: camYt, T, time, glow: true });
+        g.restore();
+      }
+    } else if (exp.hero && ((!meadow && !city) || (city && (this.cellarK ?? 0) >= 0.5))) {   // 2026-12-18：街の地下は、明かりの地図で（吊り灯・水面・格子の光だけが明るい）
       // 2026-12-03：明かりの地図。部屋は暗く、燭台・シャンデリア・主人公の手もとだけが明るい
       const WHl = mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : WH;
       drawLightMap(g, mansion ? 'mansion' : brothel ? 'brothel' : 'dungeon', this.lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, WHl, time), lw, lh, time);
@@ -1960,6 +2031,21 @@ export class DungeonView {
     drawRiteMarks(g, exp, camX, camY, lw, lh, T, time, sosProj);   // 捧げの儀式の行き先（2026-12-04。ui/npcRiteMarks.js）
     drawNpcSos(g, exp, camX, camY, lw, lh, T, time, sosProj);
     layoutOverlays(this.overlays, B, this.heroSpot);
+  }
+
+  /** キャラのまわりの、やわらかい明かり（2026-12-24）：どんな時刻・場所でも、キャラの姿と顔が、闇に沈まない */
+  unitLights(exp, rows, camX, camY, out, A) {
+    const T = this.B.tile.size;
+    const PCq = this.B.render.persp;
+    const map = exp.map;
+    const k = viewZoom.k;
+    const need = lightNeed(A, this.cellarK ?? 0);
+    for (const list of rows.values()) for (const d of list) {
+      if (d.unit === exp.hero || d.unit.kind === 'prop') continue;
+      const hf = map.height ? liftAt(map, d.unit.tx, d.unit.ty, PCq) : 0;
+      const q = viewZoom.zoomOnly(persp.ground(d.feet.x - camX, d.feet.y - camY, hf + 46));
+      out.push({ x: q.x, y: q.y, r: T * 1.15 * q.s * k, ry: T * 1.35 * q.s * k, i: (A.outdoor ? 0.5 : 0.56) * need, col: '255,234,240', glow: 0 });
+    }
   }
 
   /** 手前の子に隠れた主人公の、輪郭（2026-12-22。ui/heroOutline.js）。拘束・シーンの最中は出さない（わざと重ねて描いている） */
@@ -2480,16 +2566,18 @@ export class DungeonView {
     const out = [];
     const at = (wx, wy, h = 0) => viewZoom.zoomOnly(persp.ground(wx - camX, wy - camYt, h));
     const k = viewZoom.k;
+    const noTorch = map.dcfg?.layout === 'district' || map.stageId === 'meadow' || map.look === 'camp';   // 街・草原の壁には、燭台は無い
+    const tCol = this._atmos?.torch ?? '255,140,200';   // 燭台の光の色（マップごと。2026-12-24）
     for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
       for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {
         const i = y * map.w + x;
-        if (!map.explored[i] || !torchAt(map, x, y) || shrineWallAt(exp, map, x, y) || manorNoTorch(exp, map, x, y)) continue;   // 狐の社の土塀には、燭台が無い（2026-12-03）。屋敷の窓・扉の上も（2026-12-08）
+        if (noTorch || !map.explored[i] || !torchAt(map, x, y) || shrineWallAt(exp, map, x, y) || manorNoTorch(exp, map, x, y)) continue;   // 狐の社の土塀には、燭台が無い（2026-12-03）。屋敷の窓・扉の上も（2026-12-08）
         const flick = 1 + 0.06 * Math.sin(time * 9 + x * 31 + y) + 0.04 * Math.sin(time * 15.3 + x * 7);
         const dim = map.visible[i] ? 1 : 0.6;
         const f = at(x * T + T / 2, (y + 1) * T + T * 0.6);   // 床の光だまり
-        out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.95 * dim, col: '255,140,200', glow: 0.16 * dim });
+        out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.95 * dim, col: tCol, glow: 0.16 * dim });
         const w = at(x * T + T / 2, (y + 1) * T, Math.min(WH * 0.6, 110));   // 燭台のまわりの壁
-        out.push({ x: w.x, y: w.y, r: T * 1.7 * w.s * k * flick, i: 0.9 * dim, col: '255,170,215', glow: 0.2 * dim });
+        out.push({ x: w.x, y: w.y, r: T * 1.7 * w.s * k * flick, i: 0.9 * dim, col: tCol, glow: 0.2 * dim });
       }
     }
     // 2026-12-10：景色の灯（水晶・篝火・ろうそく。ui/voidScenery.js）・橋の親柱の灯・裂け目の底の光
@@ -2520,7 +2608,9 @@ export class DungeonView {
       }
     }
     // 屋敷の高窓（2026-12-08。dungeon/mansionRooms.mansionFloorDecor）：窓の手前の床に、青白い月の光
-    const mw = exp?.mansion?.decor?.windows;
+    const mw = this._atmos ? null : exp?.mansion?.decor?.windows;   // 2026-12-24：窓の光は windowLights が、時刻の色で
+    if (map.camp && this._atmos) for (const L of campLights(map, { T, at, k, time })) out.push(L);   // 野営地の焚き火・ランタン（2026-12-24）
+    if (this._wins) for (const L of windowLights(map, this._atmos, this._wins, { T, xa, xb, ya, yb, at, k })) out.push(L);
     if (mw?.size) for (const wi of mw) {
       const x = wi % map.w; const y = Math.floor(wi / map.w);
       if (x < xa - 2 || x > xb + 2 || y < ya - 2 || y > yb + 1 || !map.explored[wi]) continue;
@@ -2697,14 +2787,15 @@ export class DungeonView {
         out.push({ x: f.x, y: f.y, r: T * 1.1 * f.s * k, ry: T * 0.75 * f.s * k, i: 0.7, col: s.col, glow: 0.18 });
       }
     }
-    for (const ch of chandeliersOf(map, Boolean(this._crypt))) {
+    for (const ch of noTorch && this._atmos ? [] : chandeliersOf(map, Boolean(this._crypt))) {   // 街・草原には、シャンデリアは無い（部屋のまん中に、光だけが出ていた。2026-12-24）
       if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
       const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
       const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2, fH);
       const R = T * (ch.big ? 7 : ch.hall ? 5.2 : 4.2) * f.s * k;
-      out.push({ x: f.x, y: f.y, r: R, ry: R * 0.55, i: 1, col: '255,190,215', glow: 0.14 });
+      const lampC = this._atmos?.lamp ?? '255,190,215';   // シャンデリアの光の色（マップごと。2026-12-24）
+      out.push({ x: f.x, y: f.y, r: R, ry: R * 0.55, i: 1, col: lampC, glow: 0.14 });
       const c = at(ch.cx * T + T / 2, ch.cy * T + T / 2, ch.H(WH) * 0.8);
-      out.push({ x: c.x, y: c.y, r: R * 0.55, i: 0.85, col: '255,210,230', glow: 0.18 });
+      out.push({ x: c.x, y: c.y, r: R * 0.55, i: 0.85, col: lampC, glow: 0.18 });
     }
     // 淫魔城の下の階：吹き抜けの真下は、上からの光で明るい（2026-12-08）
     if (exp.castleLv?.level === 'lower') for (const r of map.rooms ?? []) {
@@ -2718,8 +2809,16 @@ export class DungeonView {
     // 主人公の手もと（小さな明かり。足もとが見えるくらい）
     if (exp.hero) {
       const p = this.heroPos ?? { x: exp.hero.tx, y: exp.hero.ty };
-      const h = at(p.x * T + T / 2, p.y * T + T * 0.6);
-      out.push({ x: h.x, y: h.y - T * 0.4 * h.s * k, r: T * 2.6 * h.s * k, ry: T * 2.0 * h.s * k, i: 0.8, col: '255,200,180', glow: 0.05 });
+      const At = this._atmos;
+      const hl = At && map.height ? Math.max(liftAt(map, exp.hero.tx, exp.hero.ty, this.B.render.persp), -9999) : 0;   // 2026-12-24：高い所・地下でも、主人公の所に
+      const h = at(p.x * T + T / 2, p.y * T + T * 0.6, hl);
+      if (At) {
+        const ck3 = this.cellarK ?? 0;
+        const out2 = At.outdoor && ck3 < 0.5;
+        const need = lightNeed(At, ck3);   // 明るい時刻（西日・朝）の外では、手もとの明かりは要らない（白い丸に見えてしまう）
+        out.push({ x: h.x, y: h.y - T * 0.3 * h.s * k, r: T * 2.9 * h.s * k, ry: T * 2.0 * h.s * k, i: (out2 ? 0.13 : 0.5) * need, col: '255,214,196', glow: out2 ? 0 : 0.035 * need });
+        out.push({ x: h.x, y: h.y - T * 0.85 * h.s * k, r: T * 1.2 * h.s * k, ry: T * 1.5 * h.s * k, i: 0.6 * need, col: '255,236,232', glow: 0 });   // 主人公の姿
+      } else out.push({ x: h.x, y: h.y - T * 0.4 * h.s * k, r: T * 2.6 * h.s * k, ry: T * 2.0 * h.s * k, i: 0.8, col: '255,200,180', glow: 0.05 });
     }
     return out;
   }
@@ -3150,7 +3249,7 @@ export class DungeonView {
     for (const t of things) {
       const i = y * map.w + t.x;
       let alpha = (inside(t.x) ? wallAlpha(i) : this._farFade?.(y) ?? 1) * up;
-      if (t.kind === 'tree' && y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.16 : 0.32);
+      if (t.kind === 'tree' && y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.1 : 0.2);
       const dim = !inside(t.x) || !map.visible[i];
       if (t.kind === 'scenery') { if (y > hp.y + 0.2) alpha = Math.min(alpha, Math.abs(t.x - hp.x) <= 3.5 ? 0.25 : 0.5); drawMeadowSceneryPersp(g, t.sc, t.x, y, T, persp, cam, { alpha, dim, time }); }
       else if (t.kind === 'hedge' && map.terrain === 'forest') drawVineCurtainPersp(g, map, t.x, y, T, persp, cam, { alpha, dim });   // 森の蔦の帳（2026-12-10）
@@ -3207,7 +3306,11 @@ export class DungeonView {
       drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
       if (inside(x) && districtIndoor(terrain) && this._real?.mirror) this._mirrorOn?.(x, y, i, !map.visible[i]);   // 店の中の壁の鏡（2026-12-18）
     }
+    const lampO = this._atmos && (this.cellarK ?? 0) < 0.5 ? { T, P: persp, camX: cam.x, camY: cam.y, hero: this.heroPos, fade: this._farFade?.(y) ?? 1 } : null;   // 足した灯り（2026-12-24。ui/lampSources.js）：壁の街灯はキャラの前に、卓の上の吊り灯はあとに
+    if (this._wins?.rows.has(y)) drawWindowRow(g, map, this._atmos, this._wins, y, { T, P: persp, camX: cam.x, camY: cam.y, time, alphaOf: wallAlpha });   // 教室・宿の窓の光（2026-12-24）
+    if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: true });
     this.unitsPersp(g, exp, list, camX, camY, time, y);
+    if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: false });
     const roofTh = (this.cellarK ?? 0) > 0.5 ? null : roofThemeOf(map);   // 屋上の飾り（2026-12-10。ui/voidStage3.js）：建物の箱のあと。地下にいるときは描かない（2026-12-18）
     // 2026-12-19：屋上の飾りも GPU にためる（前は 2D で、飾りのある行ごとに、ためた壁を貼っていた。広場で 1 コマに 3〜4 回）
     if (roofTh) drawVoidRow(g, { map, y, xa: xa - 3, xb: xb + 3, T, P: persp, cam, WH, time, gl: glSceneActive() && !glSceneDebug.eager, hero: this.heroPos, fade: this._farFade?.(y) ?? 1, theme: roofTh });
@@ -5173,6 +5276,24 @@ export function layoutOverlays(overlays, B, hero = null) {
 // 城門前の暗い芝（2026-12-08）：8×8 マスの絵を 1 枚作って、模様（パターン）で、床の絵ぜんぶを 1 回で塗る。
 //   マップの外・まだ見ていない所は、その上に何も描かない（見えている所は、ふつうの床がその上に描かれる）
 const gardenFogCache = { T: 0, pat: null, ctx: null };
+/** 湯気の玉（2026-12-24） */
+const steamCache = gpuCache(new Map());
+function steamPuff() {
+  let c = steamCache.get('puff');
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const cg = c.getContext('2d');
+  const gr = cg.createRadialGradient(24, 24, 1, 24, 24, 24);
+  gr.addColorStop(0, 'rgba(255, 226, 240, 0.34)');
+  gr.addColorStop(0.5, 'rgba(255, 226, 240, 0.16)');
+  gr.addColorStop(1, 'rgba(255, 226, 240, 0)');
+  cg.fillStyle = gr;
+  cg.fillRect(0, 0, 48, 48);
+  steamCache.set('puff', c);
+  return c;
+}
+
 function gardenFogFill(g, bd, camX, camY, T) {
   if (gardenFogCache.T !== T || gardenFogCache.ctx !== g) {
     const N = 8;

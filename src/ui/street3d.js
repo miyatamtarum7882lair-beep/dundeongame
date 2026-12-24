@@ -252,12 +252,12 @@ function drawMud(g, T, px, py, x, y, debris) {
 
 /** 地下のクラブの床：黒い鏡のようなタイル（2 マスで 1 枚）・ネオンの映りこみ・グラスの跡 */
 function drawClubTile(g, T, px, py, x, y) {
-  g.fillStyle = '#0c0812';
+  g.fillStyle = '#1a1230';   // 2026-12-24：床を明るい紫に（前は、ほとんど黒で、照明の色を当てても見えなかった）
   g.fillRect(px, py, T, T);
   const S = T / 2;
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
     const k = hash(x * 2 + i, y * 2 + j, 401);
-    g.fillStyle = k < 0.5 ? '#181020' : '#1c1226';
+    g.fillStyle = k < 0.5 ? '#3a2a56' : '#443064';
     g.fillRect(px + i * S + 1, py + j * S + 1, S - 2, S - 2);
     // つや（斜めの光）
     g.fillStyle = 'rgba(255,255,255,0.04)';

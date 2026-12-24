@@ -524,6 +524,9 @@ const FACES = {
   }
 };
 
+/** 宿の座敷の壁が、障子か（襖でない。ui/windowLight.js） */
+export const innShojiAt = (x, y) => hash(x, y, 760) >= 0.28;
+
 /** 置き物の上面・建物の正面（face）。描いたら true */
 export function drawEastWall(g, T, x, y, deco, face, terrain, time) {
   if (!isEast(terrain)) return false;

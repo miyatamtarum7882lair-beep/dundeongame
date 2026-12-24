@@ -103,6 +103,9 @@ const FURN = {
   ...ACADEMY_FURN   // サキュバス学園（2026-12-19。ui/academy3d.js）：机・ベッド・棚は箱（上面と手前の面を絵で）、プールは平ら、社・鳥居は立体の置き物
 };
 
+/** 置き物の高さ・平らか・立体の置き物か（影の長さに使う。2026-12-24 ui/atmosphere.js の solidOf） */
+export const furnOf = (deco) => FURN[deco] ?? null;
+
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
 const awnCache = gpuCache(new Map());
 function awning(T) {

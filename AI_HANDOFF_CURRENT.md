@@ -183,3 +183,29 @@
 **確認**：test:logic 259 本（新しく `test-run-leftovers`・`test-char-clear`）・vite build・smoke 全ステージ＋仲間＋儀式、すべて通過。本物の画面で、封印 → 撤退／読み込み直し → 入り直し、のあとに封印が無いことを確かめた。1 コマの重さは +0.5 ミリ秒ほど。
 
 - 注意：`src/main.js` をまた丸ごと入れかえるときは、`spriteClear`・`runEpoch` が残っているかを見る。
+
+### 2026-12-24 未明（Claude Code）ステージ 3 の 15 人の新しいドット絵を組み込んだ
+
+- 元絵 492 枚（15 人 × 髪型 2 つ。`stage3_v2_motions.zip`）が `work/` に入っていたので、`npm run sprite -- build <ID>` で `public/assets/sprites/` のシート 30 枚を作り直した。拘束のコマ（bind_side・bind_down・bind_up）も入った。髪型は 30 種類とも依頼文どおり（loveBunny・kissBunny は、**前の絵のほうが** 2 つ逆だった）。
+- 組み込み道具（`tools/build-sprite.mjs`・新しい `tools/sprite-fit.mjs`）に、64×96 ちょうどの絵の調整を足した。元絵は書きかえない（シートに出すときに直す）：
+  - 体の大きさ：新しい絵は、耳まで 64×96 に収めてあり、体がほかの子より約 15% 小さく、足の下に 4 画素の余白があった → 同じ大きさ・同じ足の高さに。
+  - 腕を広げたコマ（charm の 4 コマ目・bind_up の 1 コマ目など）は、体ごと 1〜3 割小さく描かれていた → 同じ動きのほかのコマとそろえた。
+  - 背景（マゼンタ）といっしょにピンク・紫の明るい所が抜けて、体に小さな穴があいていた（ほぼ全部のコマ。shrinkWitch の帽子・手袋、twinAngel のショートパンツ、bigHipBunny のタイツが多い）→ まわりの色で埋めた。輪郭に混ざったマゼンタも抜いた。
+- **絵を作る側へのお願い**（次に作る絵・作り直しのとき）：
+  1. 背景を抜いてから縮めるとき、**ピンク・紫の服を背景とまちがえて抜かない**（背景の色を広く取りすぎている）。
+  2. 腕を広げるコマは、**体を小さくせずに、コマの横幅を広げる**（1 コマが 64 より広くてもよいかは、先に決める）。
+  3. **待機（idle）だけ、ほかの動きより頭が小さい**（頭の幅で平均 1 割。loveBunny/curl・pleadBunny/twin は 3 割、kissBunny/high・gooGirl/long は 2 割強）。歩き出すと頭が大きくなって見える。道具では直せないので、idle を、ほかの動きと同じ頭身で描き直すのがよい。
+  4. shrinkWitch/long の skill_signature の 2 コマ目に、白い光が描きこまれている（エフェクトは絵に描かない決まり）。
+
+### 2026-12-24（Claude Code）全ステージのマップに、天候・時刻・光を入れた
+
+ユーザーの依頼：「マップの作りこみを上げる。1 ステージの 1 マップずつ。天候や時刻、光源や光の差し込み方も考える」。
+
+- 前は、どのマップも「暗い幕に、灯りの形の穴」で、同じ紫の暗さだった。マップと階から時刻・天候を決めて、「まわりの明るさ × 灯りの色」を画面に掛ける形に作り直した。全ステージ（1〜5・東洋の町・学園）と拠点の、すべてのマップに、1 つずつ場面を決めた。
+- **色・時刻・天気の表は `src/data/atmosphere.js` だけ**。見た目だけで、強さ・敵の出方・数値は変えていない。説明と決まりは `docs/map-look.md` の「天候・時刻・光」。
+- 新しいファイル：`src/data/atmosphere.js`・`src/ui/atmosphere.js`（空・影・霧・雨・舞うもの・光の絵）・`src/ui/windowLight.js`（窓の形の光）・`src/ui/lampSources.js`（街灯・店の窓・ネオン・提灯・焚き火）・`tools/map-tour.mjs`（同じ条件で全マップを撮る）・`tools/test-atmosphere.mjs`。
+- 直したファイル：`src/ui/` の dungeonView・dungeonRealism・manor3d・castleView・brothel3d・academy3d・east3d・districtView・district3d・street3d・meadow3d。
+- いっしょに直したもの：草原の木の葉が左右でまっすぐ切れていた（`TREE_W`）／クラブの床と壁の絵が、ほとんど真っ黒だった。
+- **注意**：`src/ui/dungeonView.js` を丸ごと入れかえるときは、`atmosFrame`・`drawLightField`・`windowsOf`・`lampLights` の呼び出しが残っているかを見る。消えると、前の「同じ紫の暗さ」に戻る。
+- **新しいマップ・窓のある壁を足すとき**：`ATMOS` に 1 行足す（無いと `test-atmosphere` が落ちる）。窓の位置の計算は `windowLight.js` にも合わせる。
+- **確認**：test:logic 261 本（新しく `test-atmosphere`）・check:free-names・check:sprites・vite build・smoke（全ステージ・拠点・仲間・儀式・演出の下のキャラ）、すべて通過。重さは、どのステージも約 60 fps（1 コマ平均 2.5〜6.8 ミリ秒）。コマ数の総ざらい（`npm run sweep`）は、見た目だけの変更なので、3 場面（control・bound・climax）だけ。

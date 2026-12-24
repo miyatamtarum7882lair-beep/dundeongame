@@ -409,6 +409,7 @@ function places(map, look, T) {
   if (P && P.T === T) return P;
   P = { T, puddles: [], shafts: [], mirrors: new Map(), water: [], sun: null };
   { const r0 = map.rooms?.[0] ?? { x: 1, y: 1 }; P.sun = { x: -T * (0.3 + 0.45 * tileHash(r0.x, r0.y, 9308)) * (tileHash(r0.y, r0.x, 9309) < 0.5 ? 1 : -1), y: -T * (0.8 + 0.3 * tileHash(r0.x, 3, 9310)) }; }   // 階ごとの光の向き
+  if (map.light) P.sun = { x: map.light.sun.x * T * (0.85 + 0.3 * tileHash(3, map.w, 9308)), y: map.light.sun.y * T };   // 2026-12-24：時刻の光の向き（ui/atmosphere.js。その階の光は、ぜんぶ同じ向き）
   placeUnder(map, look, T, P);
   if (look.puddleDeco != null) puddlesFromDeco(map, look, T, P);
   if (look.streetPuddle) streetPuddles(map, look, T, P);
@@ -1012,20 +1013,29 @@ export function drawShaftPools(g, map, look, T, xa, xb, ya, yb, time) {
     const vis = map.visible[s.ty * map.w + s.tx] ? 1 : 0.4;
     const br = (0.9 + 0.1 * Math.sin(time * 0.35 + s.seed)) * vis;
     const w = s.w * 0.62, d = s.d * 0.62;
+    const col = beamOf(map, look, s);
     g.save();
     g.translate(s.wx, s.wy);
     g.scale(1, d / w);
-    const R = w * 1.55;
+    const R = w * 2.1;   // 2026-12-24：まわりの石に、広くやわらかく照り返す
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
-    gr.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
-    gr.addColorStop(0.45, `rgba(${s.beam ?? look.beam},${(0.18 * br).toFixed(3)})`);
-    gr.addColorStop(1, `rgba(${s.beam ?? look.beam},0)`);
+    gr.addColorStop(0, `rgba(${col},${(0.34 * br).toFixed(3)})`);
+    gr.addColorStop(0.35, `rgba(${col},${(0.2 * br).toFixed(3)})`);
+    gr.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gr;
     g.fillRect(-R, -R, R * 2, R * 2);
     g.restore();
-    // 割れ目の形の、くっきりした光（ふちは少しぼける）
-    g.fillStyle = `rgba(${s.beam ?? look.beam},${(0.12 * br).toFixed(3)})`;
-    for (const k of [1, 0.82]) { g.beginPath(); g.ellipse(s.wx, s.wy, w * k, d * k, 0, 0, Math.PI * 2); g.fill(); }
+    if (!look.stained) {   // 光の落ちた形（天井の割れ目・窓の形。ふちは少しぼける）。光の向きへ、ななめにのびる
+      const pa = poolArt(look.shaftBars ? 'bars' : look.outdoor ? 'leaf' : 'crack', Math.floor(s.seed) % 3, col);
+      const sk = -(s.lean.x / Math.max(1, Math.abs(s.lean.y))) * 0.55;
+      g.save();
+      g.imageSmoothingEnabled = true;
+      g.translate(s.wx, s.wy);
+      g.transform(1, 0, sk, 1, 0, 0);
+      g.globalAlpha = 0.62 * br;
+      g.drawImage(pa, -w * 1.5, -d * 1.55, w * 3, d * 3.1);
+      g.restore();
+    }
     if (look.stained && look.beams) {   // 礼拝堂のステンドグラス（2026-12-18）：床の光だまりに、ひし形の色ガラスの模様と、鉛の線
       g.save();
       g.beginPath(); g.ellipse(s.wx, s.wy, w * 0.98, d * 0.98, 0, 0, Math.PI * 2); g.clip();
@@ -1042,28 +1052,44 @@ export function drawShaftPools(g, map, look, T, xa, xb, ya, yb, time) {
       for (let j = -4; j <= 4; j++) { g.beginPath(); g.moveTo(s.wx + j * cell - w, s.wy - d); g.lineTo(s.wx + j * cell + w, s.wy + d); g.moveTo(s.wx + j * cell + w, s.wy - d); g.lineTo(s.wx + j * cell - w, s.wy + d); g.stroke(); }
       g.restore();
     }
-    if (look.shaftBars) {   // 高窓の鉄格子の影（縦の格子 4 本と、横の桟 1 本）
-      g.save();
-      g.globalCompositeOperation = 'source-over';
-      g.beginPath(); g.ellipse(s.wx, s.wy, w * 1.05, d * 1.05, 0, 0, Math.PI * 2); g.clip();
-      g.fillStyle = `rgba(8,4,20,${(0.32 * br).toFixed(3)})`;
-      for (let j = -2; j <= 1; j++) g.fillRect(s.wx + (j + 0.5) * w * 0.42 - 2, s.wy - d * 1.1, 4, d * 2.2);
-      g.fillRect(s.wx - w * 1.1, s.wy - 2, w * 2.2, 3.5);
-      g.restore();
-    }
   }
   g.restore();
 }
 
-function hull(pts) {
-  const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const lo = [];
-  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-  const up = [];
-  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-  return lo.slice(0, -1).concat(up.slice(0, -1));
+/** 光の色（2026-12-24）：色ガラスは、その色。ほかは、その階の時刻の光（map.light）、無ければマップの表の色 */
+const beamOf = (map, look, s) => s.beam ?? map.light?.beam ?? look.beam;
+/** 床に落ちた光の形（96×64。白に近い光の色。ふちはぼける）：crack 天井の割れ目・bars 鉄格子の窓・leaf 梢のすき間 */
+function poolArt(kind, v, col) {
+  return art(`pool:${kind}:${v}:${col}`, 96, 64, (g) => {
+    const soft = (paint) => { for (const [b, a] of [[5, 0.35], [2, 0.75]]) { g.save(); g.filter = `blur(${b}px)`; g.globalAlpha = a; g.fillStyle = `rgb(${col})`; paint(); g.restore(); } };
+    if (kind === 'bars') soft(() => { for (let j = 0; j < 4; j++) { g.fillRect(21 + j * 14, 15, 10, 15); g.fillRect(21 + j * 14, 34, 10, 15); } });
+    else if (kind === 'leaf') soft(() => { for (let k = 0; k < 11; k++) { g.beginPath(); g.ellipse(48 + (tileHash(k, v, 9651) - 0.5) * 54, 32 + (tileHash(v, k, 9652) - 0.5) * 30, 4 + 9 * tileHash(k, v, 9653), 3 + 5 * tileHash(k, v, 9654), tileHash(k, 2, 9655) * 3, 0, Math.PI * 2); g.fill(); } });
+    else soft(() => { g.beginPath(); for (let k = 0; k < 11; k++) { const a = (k / 11) * Math.PI * 2; const r = 0.72 + 0.34 * tileHash(k, v, 9656); const x = 48 + Math.cos(a) * 27 * r, y = 32 + Math.sin(a) * 17 * r; if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); g.fill(); });
+  });
 }
+/**
+ * 光の柱の絵（64×128。上が濃く、下へ消える・左右のふちはぼける・中に、ほこりの濃淡の筋）。bars：鉄格子のすき間ごとの筋
+ */
+function beamArt(kind, v, col) {
+  return art(`beam:${kind}:${v}:${col}`, 64, 128, (g, w = 64, h = 128) => {
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w;
+      const e = Math.min(1, u / 0.3, (1 - u) / 0.3);
+      let a = e * e * (3 - 2 * e);
+      if (kind === 'bars') a *= 0.35 + 0.65 * Math.max(0, Math.sin(u * Math.PI * 8 - 0.4)) ** 0.7;
+      else a *= 0.62 + 0.24 * Math.sin(u * 17 + v * 2) + 0.2 * Math.sin(u * 39 + v * 5);
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, `rgba(${col},0)`);   // 上の口：闇からにじみ出る（前は、横一文字に切れていた）
+      gr.addColorStop(0.1, `rgba(${col},${(a * 0.72).toFixed(3)})`);
+      gr.addColorStop(0.5, `rgba(${col},${(a * 0.4).toFixed(3)})`);
+      gr.addColorStop(0.85, `rgba(${col},${(a * 0.2).toFixed(3)})`);
+      gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr;
+      g.fillRect(x, 0, 1, h);
+    }
+  });
+}
+
 /** その行に、光の柱があるか */
 export function shaftRowHas(map, look, T, y, under = false) {
   return look ? shaftsOf(map, look, T).some((s) => s.ty === y && s.under === under) : false;
@@ -1083,7 +1109,9 @@ export function drawShaftRow(g, ctx, y) {
     const hb = s.lv * RH - (map.deco[s.ty * map.w + s.tx] === 10 ? WATER_DROP : 0);
     const Hc = s.under ? 0 : WH * 1.08 * (look.shaftTop ?? 1);   // shaftTop：森の梢のすき間（2026-12-18）
     const vis = map.visible[s.ty * map.w + s.tx] ? 1 : 0.35;
-    const fade = (ctx.fade ? ctx.fade(y) : 1) * vis;
+    // 主人公が光の柱のなか・すぐ後ろにいるときは、薄く（姿が白くかすまないように。2026-12-24）
+    const hd = ctx.hero && ctx.hero.y < s.ty + 0.6 && ctx.hero.y > s.ty - 3.5 ? Math.abs(ctx.hero.x + 0.5 - s.wx / T) : 9;
+    const fade = (ctx.fade ? ctx.fade(y) : 1) * vis * (0.16 + 0.84 * Math.max(0, Math.min(1, (hd - 1) / 1.2)));
     if (fade <= 0) continue;
     const tcx = s.wx + s.lean.x, tcy = s.wy + s.lean.y;
     const G = (wx, wy, h) => P.ground(wx - camX, wy - camYt, h);
@@ -1107,8 +1135,8 @@ export function drawShaftRow(g, ctx, y) {
       for (let j = 0; j <= N; j++) { const a = (j / N) * Math.PI * 2; const q = G(s.wx + Math.cos(a) * rx, s.wy + Math.sin(a) * ry, hb); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
       g.closePath();
       const pg = g.createRadialGradient(bot.x, bot.y, 0, bot.x, bot.y, rx * bot.s * 1.1);
-      pg.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
-      pg.addColorStop(1, `rgba(${s.beam ?? look.beam},0)`);
+      pg.addColorStop(0, `rgba(${beamOf(map, look, s)},${(0.3 * br).toFixed(3)})`);
+      pg.addColorStop(1, `rgba(${beamOf(map, look, s)},0)`);
       g.fillStyle = pg;
       g.fill();
       g.save();
@@ -1122,27 +1150,26 @@ export function drawShaftRow(g, ctx, y) {
       }
       g.restore();
     }
-    const H0 = hull(pts);
-    const gr = g.createLinearGradient(top.x, top.y, bot.x, bot.y);
-    gr.addColorStop(0, `rgba(${s.beam ?? look.beam},${(0.3 * br).toFixed(3)})`);
-    gr.addColorStop(0.55, `rgba(${s.beam ?? look.beam},${(0.17 * br).toFixed(3)})`);
-    gr.addColorStop(1, `rgba(${s.beam ?? look.beam},${(0.09 * br).toFixed(3)})`);
-    g.fillStyle = gr;
-    g.beginPath(); H0.forEach((q, k) => (k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.closePath(); g.fill();
-    // 中の筋（細い光の板が 4 本。ゆっくり明るさが変わる）。鉄格子の窓からは、格子のすき間ごとに、くっきりそろった筋
+    // 2026-12-24：前は、くっきりした外形を塗った「ガラスの筒」に見えた。ふちのぼけた光の絵を、上の口から床へ、ななめに貼る（広い淡い光 ＋ 中の濃い光 ＋ ゆっくり動く筋）
     const bars = look.shaftBars && !s.under;
-    for (let k = 0; k < (bars ? 5 : 4); k++) {
-      const u = bars ? 0.1 + 0.2 * k : 0.15 + 0.7 * tileHash(k, s.tx, 9601);
-      const wv = bars ? 0.07 : 0.06 + 0.08 * tileHash(s.ty, k, 9602);
-      const a = (bars ? 0.13 + 0.03 * Math.sin(time * 0.5 + k) : 0.08 + 0.06 * Math.sin(time * (0.4 + 0.2 * k) + k * 1.7 + s.seed)) * br;
-      if (a <= 0.005) continue;
-      const q = [corner(u - wv, 0.5, 0), corner(u + wv, 0.5, 0), corner(u + wv * 1.3, 0.5, 1), corner(u - wv * 1.3, 0.5, 1)];
-      const sg = g.createLinearGradient(top.x, top.y, bot.x, bot.y);
-      sg.addColorStop(0, `rgba(255,240,250,${(a * 1.3).toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(255,240,250,0)');
-      g.fillStyle = sg;
-      g.beginPath(); q.forEach((p, j) => (j ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill();
-    }
+    const kind = bars ? 'bars' : 'soft';
+    const shaft = (im, u0, u1, a) => {
+      if (a <= 0.004) return;
+      const tl = corner(u0, 0.5, 0), tr = corner(u1, 0.5, 0), bl = corner(u0, 0.5, 1), br2 = corner(u1, 0.5, 1);
+      const m0 = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 }, m1 = { x: (bl.x + br2.x) / 2, y: (bl.y + br2.y) / 2 };
+      const wd = ((tr.x - tl.x) + (br2.x - bl.x)) / 2;
+      g.save();
+      g.globalAlpha = Math.min(1, a);
+      g.imageSmoothingEnabled = true;
+      g.transform(wd / 64, 0, (m1.x - m0.x) / 128, (m1.y - m0.y) / 128, m0.x - wd / 2, m0.y);
+      g.drawImage(im, 0, 0);
+      g.restore();
+    };
+    const bc = beamOf(map, look, s);
+    const v = Math.floor(s.seed) % 3;
+    shaft(beamArt('soft', v, bc), -0.65, 1.65, 0.3 * br);
+    shaft(beamArt(kind, v, bc), -0.12, 1.12, 0.62 * br);
+    if (!bars) for (let k = 0; k < 2; k++) { const c0 = 0.5 + 0.34 * Math.sin(time * (0.11 + 0.05 * k) + k * 2.6 + s.seed); shaft(beamArt('soft', (v + k + 1) % 3, '255,244,248'), c0 - 0.14, c0 + 0.14, (0.16 + 0.07 * Math.sin(time * (0.4 + 0.2 * k) + s.seed)) * br); }
     // 湯気の中の光（霧の浴場）：光の中を、やわらかい湯気のかたまりが、ゆっくり上る
     if (look.mist && !s.under) {
       for (let k = 0; k < 9; k++) {
@@ -1195,10 +1222,12 @@ export function shaftLights(map, look, T, xa, xb, ya, yb, at, k, WH, under = fal
     const hb = s.lv * RH;
     const Hc = s.under ? 0 : WH * 1.08 * (look.shaftTop ?? 1);   // shaftTop：森の梢のすき間（2026-12-18）
     const f = at(s.wx, s.wy, hb);
-    out.push({ x: f.x, y: f.y, r: s.w * 1.9 * f.s * k, ry: s.d * 1.9 * f.s * k, i: 0.9 * vis, col: s.beam ?? look.beam, glow: 0.1 * vis });
+    const bc = beamOf(map, look, s);
+    out.push({ x: f.x, y: f.y, r: s.w * 2.4 * f.s * k, ry: s.d * 2.2 * f.s * k, i: 0.95 * vis, col: bc, glow: 0.12 * vis });
+    out.push({ x: f.x, y: f.y - T * 0.3 * f.s * k, r: T * 4.2 * f.s * k, ry: T * 2.4 * f.s * k, i: 0.26 * vis, col: bc, glow: 0.03 * vis });   // 2026-12-24：まわりへの照り返し
     for (const t of [0.25, 0.5, 0.75]) {   // 光の柱のなか（柱そのものが、闇に沈まないように）
       const m = at(s.wx + s.lean.x * t, s.wy + s.lean.y * t, hb + (Hc - hb) * t);
-      out.push({ x: m.x, y: m.y, r: s.w * 1.3 * m.s * k, i: 0.5 * vis, col: s.beam ?? look.beam, glow: 0 });
+      out.push({ x: m.x, y: m.y, r: s.w * 1.3 * m.s * k, i: 0.5 * vis, col: bc, glow: 0 });
     }
   }
   return out;

@@ -6,6 +6,7 @@
 import { CASTLE_ROOMS, CASTLE_ROOM_BY_ID } from '../data/castleRooms.js';
 import { tileHash } from './mapRealism.js';
 import { TILE, DECO } from '../dungeon/generate.js';
+import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）。窓の光は ui/windowLight.js
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 const roomOf = (castle, w, x, y) => {
@@ -235,7 +236,7 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
     if (rug) drawRugTile(g, T, px, py, rug, x, y);
   }
   const mo = castle.moon?.[i] ?? 0;
-  if (mo && !cellar) drawMoonPatch(g, T, px, py, mo, x, y);
+  if (mo && !cellar && !winSky.on) drawMoonPatch(g, T, px, py, mo, x, y);
   const rn = castle.runner?.[i] ?? 0;
   if (rn && !cellar) drawRunnerTile(g, T, px, py, castle, map, x, y, rn);
   const m = markAt(castle, x, y);

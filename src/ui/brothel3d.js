@@ -5,6 +5,7 @@
 //   寝室の扉（閉じている）：立った両開きの扉（奥ほど小さい）。黒紫の木に、黒い鉄の帯
 import { TILE, DECO } from '../dungeon/generate.js';
 import { RISE, drawWallPersp, drawWallGL } from './dungeon3d.js';
+import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）
 import { glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
@@ -204,7 +205,7 @@ export function castleFaceImg(T, v, style) { return canMake() ? roomWall(T, v, s
 function roomWall(T, v, style) {
   if (style === 'stone' || !style) return wallpaper(T, v);
   if (style === 'banner') return wallpaper(T, v % 3 === 0 ? 0 : v === 5 ? 5 : 1);
-  return cached(`bWall:${style}:${T}:${v}`, T, RISE, (g) => {
+  return cached(`bWall:${style}:${T}:${v}${style === 'window' ? `:${winSky.id}` : ''}`, T, RISE, (g) => {
     const H = RISE;
     const fleshy = style === 'flesh' || style === 'womb';
     if (!fleshy && style !== 'hedge') g.drawImage(wallpaper(T, 1), 0, 0);
@@ -339,7 +340,7 @@ function roomWall(T, v, style) {
         g.beginPath(); g.moveTo(wx, bot); g.lineTo(wx, top + ww / 2); g.arc(wx + ww / 2, top + ww / 2, ww / 2, Math.PI, 0); g.lineTo(wx + ww, bot); g.closePath();
         g.clip();
         const sky = g.createLinearGradient(0, top, 0, bot);
-        sky.addColorStop(0, '#2a2f6e'); sky.addColorStop(0.6, '#3a2a68'); sky.addColorStop(1, '#5a2a6a');
+        sky.addColorStop(0, winSky.sky[0]); sky.addColorStop(0.55, winSky.sky[1]); sky.addColorStop(1, winSky.sky[2]);
         g.fillStyle = sky; g.fillRect(wx, top, ww, bot - top);
         if (v % 2 === 0) { const mg = g.createRadialGradient(wx + ww * 0.65, top + 14, 1, wx + ww * 0.65, top + 14, 12); mg.addColorStop(0, 'rgba(255,250,235,0.95)'); mg.addColorStop(0.35, 'rgba(230,220,255,0.6)'); mg.addColorStop(1, 'rgba(200,190,255,0)'); g.fillStyle = mg; g.fillRect(wx, top, ww, 30); }
         g.fillStyle = 'rgba(255,255,255,0.8)';

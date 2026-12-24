@@ -852,6 +852,12 @@ const BASES = {
   bookMusic: { plaster: '#5a4030', wain: '#3e2a1e', rail: '#2a1a12' },
   councilRoom: { plaster: '#5e1c30', wain: '#3a2218', rail: '#d8b04a', split: 0.66 }
 };
+/** 建物の中の壁の、窓のあるマス（窓の光。ui/windowLight.js）：FACES の、窓を描く所と同じ決め方。hw：幅の半分・v0・v1：壁の上からの割合 */
+const WIN_AT = { classWing: [1300, 0.28, 0.34, 0.14, 0.54], clinicLab: [1310, 0.24, 0.31, 0.14, 0.54], canteen: [1321, 0.24, 0.34, 0.14, 0.54], bookMusic: [1330, 0.22, 0.25, 0.11, 0.59], councilRoom: [1340, 0.2, 0.25, 0.14, 0.58] };
+export function academyWindowAt(terrain, x, y) {
+  const W = WIN_AT[terrain];
+  return W && hash(x, y, W[0]) < W[1] ? { hw: W[2], v0: W[3], v1: W[4] } : null;
+}
 const FACES = {
   classWing(g, T, px, py, x, y, plain) {
     wallBase(g, T, px, py, x, BASES.classWing);
