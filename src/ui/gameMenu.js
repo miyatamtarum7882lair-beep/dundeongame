@@ -636,6 +636,11 @@ export function openGameMenu(o) {
       c.addEventListener('change', () => { s[key] = c.checked; o.onSettings(); });
       frow(label, c);
     }
+    const lensC = el('input');   // 2026-12-24：data/lens.js の表
+    lensC.type = 'checkbox';
+    lensC.checked = s.mapLens !== false;
+    lensC.addEventListener('change', () => { s.mapLens = lensC.checked; o.onSettings(); });
+    frow('遠くのぼけと灯りのにじみ', lensC, undefined, '遠くの景色をぼかし、灯りをにじませます。切ると、くっきり見えて、動きも少し軽くなります。');
     body.append(fx);
 
     // セーブデータ（2026-12-04）：ファイルに書き出す・読み込む（長く遊んだデータの控え）

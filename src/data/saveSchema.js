@@ -48,6 +48,7 @@ export const saveSchema = {
     integerScaleOnly: false,
     codexShowNumbers: true,       // 敵図鑑でカモ度の数値を表示する
     showMinimap: true,
+    mapLens: true,                // 遠くのぼけと灯りのにじみ（2026-12-24。data/lens.js）
     holdSpeed: 'normal',          // 'short' | 'normal' | 'long'：長押し（攻撃準備・敵を調べる）とみなすまでの長さ（2026-12-09。balance.aim.holdSpeedMul）
     fullscreen: false,            // 全画面で遊んでいたか。アプリでは、次に起動したときも全画面で始める（2026-12-09）
     // 強さの設定（脱出に必要なクリック数・与えるダメージには触れない）

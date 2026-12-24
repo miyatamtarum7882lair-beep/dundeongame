@@ -9,7 +9,8 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
-import { glSceneActive, glQuad } from './glScene.js';
+import { glSceneActive, glQuad, glFx } from './glScene.js';
+import { meltAt } from './wallMelt.js';
 import { districtIndoor, drawDistrictWall } from './districtView.js';
 
 // ---------------- 壁の絵の、光っている所 ----------------
@@ -184,8 +185,9 @@ export function lampRow(g, map, terrain, y, { T, P, camX, camY, hero, fade = 1, 
     const im = lampArt(L.kind);
     const s = q.s * 1.15;
     const near = !L.wall && hero && Math.abs(hero.x - L.x) < 1.6 && hero.y < L.y + 0.6 && hero.y > L.y - 3;
-    const south = L.wall && hero && L.y > hero.y + 0.2 && Math.abs(L.x - hero.x) < 4;   // 主人公より手前の壁は透けている
-    const a = fade * (near || south ? 0.28 : !L.wall && hero && L.y > hero.y + 0.6 ? 0.45 : 1);   // 主人公より手前に下がる灯りも、薄く
+    // 2026-12-24：手前の壁の灯りは、その壁といっしょに、主人公のまわりだけ溶ける（ui/wallMelt.js）
+    if (L.wall) glFx(L.y, 0, 0);
+    const a = fade * (L.wall ? (glSceneActive() ? 1 : meltAt(q.x, q.y, L.y, 0)) : near ? 0.28 : Math.max(0.4, meltAt(q.x, q.y, L.y, 0)));   // 主人公より手前に下がる灯りも、薄く
     const vis = map.visible[i] || map.visible[Math.min(map.visible.length - 1, i + map.w)] ? 1 : 0.62;
     const x0 = q.x - 14 * s, y0 = q.y - 20 * s, x1 = q.x + 14 * s, y1 = q.y + 14 * s;
     if (!L.wall) {   // 吊りひも
@@ -196,6 +198,7 @@ export function lampRow(g, map, terrain, y, { T, P, camX, camY, hero, fade = 1, 
     }
     if (glSceneActive()) glQuad(im, { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, 0, 0, 28, 34, [vis, vis, vis, a]);
     else { g.save(); g.globalAlpha *= a; g.imageSmoothingEnabled = false; g.drawImage(im, x0, y0, x1 - x0, y1 - y0); g.restore(); }
+    glFx();
   }
 }
 
@@ -226,7 +229,13 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
   if (!canMake()) return out;
   const at = (wx, wy, h = 0) => zoom(P.ground(wx - camX, wy - camY, h));
   const indoor = districtIndoor(terrain);
-  const far = (y) => { const f = fadeY(y); return hero && y > hero.y + 0.5 ? f * 0.22 : f; };   // 遠くで消えていく壁・主人公より手前の透けた壁の灯りは、弱く（光だけが宙に浮かない）
+  // 遠くで消えていく壁・主人公の手前で溶けている壁の灯りは、弱く（光だけが宙に浮かない）
+  const far = (x, y) => {
+    const f = fadeY(y);
+    if (!hero || y <= hero.y) return f;
+    const q = P.ground((x + 0.5) * T - camX, (y + 1) * T - camY, 90);
+    return f * Math.max(0.22, meltAt(q.x, q.y, y, 0));
+  };
   const story = indoor ? WH * 0.85 : WH / 2;
   const pool = (wx, wy, r, col, i, glow, s1 = 1) => {
     const f = at(wx, wy);
@@ -241,7 +250,7 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
     if (!map.explored[i]) continue;
     const d = map.deco[i];
     const wall = map.tiles[i] === TILE.WALL;
-    const vis = (map.visible[i] ? 1 : 0.62) * (wall ? far(y) : fadeY(y));
+    const vis = (map.visible[i] ? 1 : 0.62) * (wall ? far(x, y) : fadeY(y));
     if (vis < 0.03) continue;
     const Pr = PROP[d];
     if (Pr && Boolean(Pr.floor) === !wall && (x + y * 2) % Pr.each === 0) {
@@ -279,7 +288,7 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
     if (L.x < xa - 3 || L.x > xb + 3 || L.y < ya - 3 || L.y > yb + 2) continue;
     const i = L.y * map.w + Math.round(L.x);
     if (!map.explored[i]) continue;
-    const vis = (map.visible[i] ? 1 : 0.62) * (L.wall ? far(L.y) : fadeY(L.y));
+    const vis = (map.visible[i] ? 1 : 0.62) * (L.wall ? far(L.x, L.y) : fadeY(L.y));
     if (vis < 0.03) continue;
     const fl = 1 + 0.03 * Math.sin(time * 5 + L.x * 7) + (L.kind === 'bulb' ? 0.05 * Math.sin(time * 11 + L.y) : 0);
     const w = L.wall ? at((L.x + 0.5) * T, (L.y + 1) * T + 3, L.h) : at((L.x + 0.5) * T, (L.y + 0.5) * T, L.h - 6);

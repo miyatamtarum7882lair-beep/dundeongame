@@ -105,6 +105,8 @@ const FURN = {
 
 /** 置き物の高さ・平らか・立体の置き物か（影の長さに使う。2026-12-24 ui/atmosphere.js の solidOf） */
 export const furnOf = (deco) => FURN[deco] ?? null;
+/** 低い置き物か（机・ベッド・長椅子・花壇・卓…）：手前の壁のようには溶かさない。主人公・女の子の体にかかる所だけ溶ける（ui/wallMelt.js。2026-12-24） */
+export const isLowFurn = (F) => Boolean(F && !F.prop && (F.h ?? 0) <= 0.8);
 
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
 const awnCache = gpuCache(new Map());

@@ -1435,6 +1435,7 @@ export function drawMirrorPersp(g, ctx, m) {
   path([sh3, sh2, P.ground(xR + 4, ymR + 7, MIRROR.h0 - 13), P.ground(xL - 4, ymR + 7, MIRROR.h0 - 13)]);
   g.fill();
   g.restore();
+  g.restore();   // 2026-12-24：外がわの分（前は抜けていて、鏡の濃さが残り、鏡より手前の壁・主人公まで薄くなっていた）
 }
 
 /** 地下の水面の明かり（明かりの地図に。水が闇に沈まないよう、水面がほんのり光を返す）。主人公が地下にいるときだけ */

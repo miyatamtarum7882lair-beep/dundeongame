@@ -359,6 +359,8 @@ async function main() {
       if ((await pausedBy()).includes('companionChat')) errors.push('仲間どうしの会話が閉じない');
       await evalJs(`(() => { const p = window.__game.save.persistent; p.companions.priest.kegare = 0; p.companions.mage.kegare = 0; p.companionChat = null; return true; })()`);
     }
+    // だれが時計を止めたか（止まったままだと、あとの検査がまとめて落ちるので、理由と、そのときの検査の名前を残す。2026-12-24）
+    await evalJs(`(() => { const c = window.__game.clock; const f = c.pause; window.__pauseLog = []; c.pause = function (r = 'manual') { window.__pauseLog.push(r + '@' + Math.round(performance.now() / 1000) + 's focus=' + document.hasFocus()); return f.call(this, r); }; return true; })()`);
     // 4. ステージごと
     for (const [k, st] of STAGES.entries()) {
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('${st}'); return true; })()`);
@@ -396,6 +398,8 @@ async function main() {
       const selfClick = await evalJs(`(() => {
         const g = window.__game; const ex = g.exploration; const h = ex.hero; if (!h || g.combat.defeated) return 'skip';
         // 2026-12-24：誘惑の選択が画面を覆っているあいだは、マップを描かない（ui/worldCover.js）ので、前のカメラの床を見て、たまに落ちた。いまのカメラで 1 回描いてから測る
+        // 歩いている途中だと、足の絵は、まだ前のマスにある（測ると、必ず 1 マス手前になった）。着いたことにしてから描く
+        h.fromX = h.tx; h.fromY = h.ty;
         g.worldCover.off = true; g.renderOnce(); g.worldCover.off = false;
         const fw = g.combat.feetAt(h); const f = g.toScreen(fw.x, fw.y);
         const feet = g.tileAtPointer(f.x, f.y - 4);
@@ -563,7 +567,7 @@ async function main() {
           const sh = ex.castleLv.halls[0];
           const r = ex.doMove(0, -1);
           return 'moved=' + r;
-        })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; const c = ex.combat; const why = ex.castlePending ? ' 待ち：' + JSON.stringify({ busy: ex.busySec > 0, phase: Boolean(ex.phaseBusy?.()), enemyPhase: Boolean(ex.enemyPhase), bound: Boolean(c.bound), choice: c.choice?.kind ?? Boolean(c.choice), climax: Boolean(c.climax?.isClimax?.()), defeat: Boolean(c.defeated || ex.defeatSeq) }) : ''; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty + why; })()`); })());
+        })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; const c = ex.combat; const why = ex.castlePending ? ' 待ち：' + JSON.stringify({ paused: [...window.__game.clock.reasons].join('・'), log: (window.__pauseLog ?? []).slice(-4), busy: ex.busySec > 0, phase: Boolean(ex.phaseBusy?.()), enemyPhase: Boolean(ex.enemyPhase), bound: Boolean(c.bound), choice: c.choice?.kind ?? Boolean(c.choice), climax: Boolean(c.climax?.isClimax?.()), defeat: Boolean(c.defeated || ex.defeatSeq) }) : ''; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty + why; })()`); })());
         await shot(`${2 + k}-${st}-upper-arrive`);
         step(`${st}：上りきって上の階へ（${arrived}）`);
         if (!String(arrived).includes('upper')) errors.push('大階段を上りきっても上の階にならない（' + arrived + '）');

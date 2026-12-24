@@ -131,10 +131,10 @@ export const persp = {
       g.drawImage(src, sx0, syy, rw * k, sh, 0, sy, lw, step);
     }
     if (fade) {
-      // 奥ほど暗い（遠くの闇）
+      // 奥ほど暗い（遠くの闇）。2026-12-24：床の終わりでは、すっかり闇に（前は 0.9 から始まり、明るい部屋では、そこに線が見えた）
       const gr = g.createLinearGradient(0, yStart, 0, yStart + (lh - yStart) * 0.55);
-      gr.addColorStop(0, fade);
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      const c = fade.replace(/,[\d.]+\)$/, '');
+      for (const [s, a] of [[0, 1], [0.05, 0.94], [0.2, 0.68], [0.42, 0.38], [0.7, 0.13], [1, 0]]) gr.addColorStop(s, `${c},${a})`);
       g.fillStyle = gr;
       g.fillRect(0, 0, lw, yStart + (lh - yStart) * 0.55);
       g.fillStyle = fade.replace(/[\d.]+\)$/, '1)');

@@ -6,15 +6,23 @@
 //   点は、画面の座標（論理ピクセル）と奥行き w（persp.ground の z。遠近で正しく絵を貼るため。画面に平らな四角は 1）で渡す。
 //   色：c = [r, g, b, a]（0〜1。絵の色に掛ける。a は透明度）。影（乗算）は、絵に影の色を掛けて表す。
 //   使えないとき（WebGL2 が無い・文脈が失われた）は begin が false を返す（呼び出し側が 2D で描く）
+//   穴ともや（2026-12-24。ui/wallMelt.js）：
+//     穴　＝ キャラの手前の壁は、マスごとに薄くせず、不透明のまま描いて、キャラのまわりの楕円の中だけを、点ごとに溶かす（glHoles）
+//     もや ＝ 床の終わりに近い面は、透明にせず、もやの色へ溶かす（glFx の fog。色は glHoles の 2 つめ）
+//     面の行と種類は、glFx(行, 種類, もや) で決めてから積む（行が -1000 なら、穴を受けない）
+export const HOLES = 16;       // 穴の数の上限（シェーダーの配列の大きさ）
+export const HOLE_IN = 0.5;   // 楕円の、まん中からこの割合までは、すっかり溶ける。そこから縁へ、なめらかに戻る
 const VS = `#version 300 es
 in vec3 aPos;      // 画面の x, y（論理ピクセル）と w
 in vec2 aUv;       // 絵の中の座標（ピクセル。くり返すときは、絵の大きさを超える）
 in vec4 aRect;     // アトラスの中の、絵の場所（x, y, w, h）
 in vec4 aCol;
+in vec3 aFx;       // 行（-1000 なら、穴を受けない）・種類（0 壁、0.25 薄い壁、1 置き物）・もや（0〜1）
 uniform vec2 uView;   // 論理の幅・高さ
 out vec2 vUv;
 flat out vec4 vRect;
 out vec4 vCol;
+flat out vec3 vFx;
 void main() {
   float w = max(aPos.z, 0.0001);
   vec2 ndc = vec2(aPos.x / uView.x * 2.0 - 1.0, 1.0 - aPos.y / uView.y * 2.0);
@@ -22,6 +30,7 @@ void main() {
   vUv = aUv;
   vRect = aRect;
   vCol = aCol;
+  vFx = aFx;
 }`;
 
 const FS = `#version 300 es
@@ -30,12 +39,39 @@ uniform sampler2D uAtlas;
 in vec2 vUv;
 flat in vec4 vRect;
 in vec4 vCol;
+flat in vec3 vFx;
+uniform vec3 uPx;               // 画面の 1 点 → 論理の座標（横・縦の倍率、論理の高さ）
+uniform vec4 uHoleA[${HOLES}];  // 穴：中心 x, y、1/横の半径, 1/縦の半径
+uniform vec4 uHoleB[${HOLES}];  // 穴：効きはじめる行、行の数、強さ、種類（0 壁だけ、1 置き物だけ、2 どれでも、3 薄い壁だけ）
+uniform int uHoles;
+uniform vec3 uFog;              // もやの色（地面の近く）
+uniform vec3 uFogTop;           // もやの色（空のまん中）
+uniform vec3 uFogUp;            // もやの色（画面の上の端。空の、いちばん高い所）
+uniform vec2 uFogY;             // 画面の高さ：地平（uFog）・空のまん中（uFogTop）。そこから画面の上の端（uFogUp）へ
+uniform float uAdd;             // 足し算の面（もやでは、色を足さずに消える）
 out vec4 outColor;
 void main() {
   vec2 l = mod(vUv, vRect.zw);
   ivec2 p = ivec2(floor(vRect.xy + clamp(l, vec2(0.0), vRect.zw - 0.001)));
   vec4 t = texelFetch(uAtlas, p, 0);
-  outColor = t * vec4(vCol.rgb * vCol.a, vCol.a);
+  vec4 c = t * vec4(vCol.rgb * vCol.a, vCol.a);
+  vec2 q = vec2(gl_FragCoord.x * uPx.x, uPx.z - gl_FragCoord.y * uPx.y);
+  if (vFx.z > 0.0) {   // 空のぬり（ui/atmosphere.js の drawSky）と同じ 3 色の並び。もやになりきった壁は、うしろの空と見分けがつかない
+    vec3 f = q.y > uFogY.y ? mix(uFogTop, uFog, smoothstep(uFogY.y, uFogY.x, q.y)) : mix(uFogUp, uFogTop, clamp(q.y / max(uFogY.y, 1.0), 0.0, 1.0));
+    c.rgb = mix(c.rgb, f * c.a * (1.0 - uAdd), vFx.z);
+  }
+  if (vFx.x > -999.0) {
+    float k = 1.0;
+    for (int i = 0; i < uHoles; i++) {
+      vec4 b = uHoleB[i];
+      if (b.w < 1.5 ? abs(b.w - vFx.y) > 0.5 : b.w > 2.5 && (vFx.y < 0.1 || vFx.y > 0.5)) continue;
+      float r = clamp(vFx.x - b.x, 0.0, 1.0) * clamp(b.x + b.y + 1.0 - vFx.x, 0.0, 1.0);
+      if (r <= 0.0) continue;
+      k *= 1.0 - b.z * r * (1.0 - smoothstep(${HOLE_IN}, 1.0, length((q - uHoleA[i].xy) * uHoleA[i].zw)));
+    }
+    c *= k;
+  }
+  outColor = c;
 }`;
 
 import { gpuResetNow, onGpuReset } from './gpuReset.js';
@@ -43,7 +79,7 @@ import { gpuResetNow, onGpuReset } from './gpuReset.js';
 let AW = 4096;   // アトラスの幅（2026-12-04：繁華街の建物の絵を覚えるので、広げた。GPU が 4096 に足りなければ 2048）
 const AH = 2048;
 const DYN = 512;   // アトラスの下の 512 行：毎フレーム描き直す絵（使い回しのキャンバス）を、そのつど写す所
-const FLOATS = 13;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a
+const FLOATS = 16;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a, 行, 種類, もや
 const MAX_VERTS = 6 * 8192;
 
 const S = {
@@ -58,7 +94,8 @@ const S = {
   active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0,
   m0: null, alpha0: 1, op0: 'source-over', smooth0: true,   // 描きはじめたときの 2D の変形・濃さ・重ね方・なめらかさ（あとから貼るときに、これに戻して貼る）
   occ: new Uint32Array(24), gx: 0, gy: 0,   // ためた面が、画面のどのあたりにあるか（GW × GH のマス。1 行が 32 ビット。glInBox）
-  box: null                                 // いま 2D で描いている物の四角（glInBox のあいだ）
+  box: null,                                // いま 2D で描いている物の四角（glInBox のあいだ）
+  row: -1000, kind: 0, fog: 0               // これから積む面の、行・種類・もや（glFx）
 };
 const GW = 32, GH = 24;
 
@@ -137,6 +174,7 @@ function init() {
     attr('aUv', 2, 3);
     attr('aRect', 4, 5);
     attr('aCol', 4, 9);
+    attr('aFx', 3, 13);
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < AW) AW = 2048;
@@ -144,7 +182,10 @@ function init() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    const loc = { uView: gl.getUniformLocation(prog, 'uView'), uAtlas: gl.getUniformLocation(prog, 'uAtlas') };
+    const loc = {};
+    for (const n of ['uView', 'uAtlas', 'uPx', 'uHoles', 'uFog', 'uFogTop', 'uFogUp', 'uFogY', 'uAdd']) loc[n] = gl.getUniformLocation(prog, n);
+    loc.uHoleA = gl.getUniformLocation(prog, 'uHoleA[0]');
+    loc.uHoleB = gl.getUniformLocation(prog, 'uHoleB[0]');
     gl.uniform1i(loc.uAtlas, 0);
     gl.enable(gl.BLEND);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; S.active = false; });
@@ -222,7 +263,38 @@ function pushVert(p, u, v, r, c) {
   d[o++] = u; d[o++] = v;
   d[o++] = r[0]; d[o++] = r[1]; d[o++] = r[2]; d[o++] = r[3];
   d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = c[3];
+  d[o++] = S.row; d[o++] = S.kind; d[o++] = S.fog;
   S.n += 1;
+}
+
+/**
+ * これから積む面の、行・種類・もやを決める（2026-12-24。ui/wallMelt.js の穴と、床の終わりのもや）。
+ *   row：マップの行（-1000 なら、穴を受けない）、kind：0 壁・木・建物、0.25 薄い壁（裏に床がある）、1 台や置き物、fog：0〜1（1 で、もやの色になりきる）。引数なしで、もとに戻す
+ */
+export function glFx(row = -1000, kind = 0, fog = 0) {
+  S.row = row; S.kind = kind; S.fog = fog;
+}
+
+const holeA = new Float32Array(HOLES * 4), holeB = new Float32Array(HOLES * 4);
+/** このコマの穴（{ x, y, rx, ry, y0, rows, k, kind }。画面の論理の座標）と、もやの色を送る。glSceneBegin のあとに、1 コマ 1 回
+ *   fog：{ rgb（地平）, top（空のまん中）, up（画面の上の端）：[r, g, b] 0〜1, y0・y1：地平と、空のまん中の、画面の高さ } */
+export function glHoles(holes, { rgb = [0, 0, 0], top = rgb, up = top, y0 = 1, y1 = 0 } = {}) {
+  if (!S.active) return false;
+  const n = Math.min(HOLES, holes.length);
+  for (let i = 0; i < n; i++) {
+    const h = holes[i];
+    holeA.set([h.x, h.y, 1 / h.rx, 1 / h.ry], i * 4);
+    holeB.set([h.y0, h.rows, h.k, h.kind], i * 4);
+  }
+  const { gl, loc } = S;
+  gl.useProgram(S.prog);
+  gl.uniform1i(loc.uHoles, n);
+  if (n) { gl.uniform4fv(loc.uHoleA, holeA); gl.uniform4fv(loc.uHoleB, holeB); }
+  gl.uniform3f(loc.uFog, rgb[0], rgb[1], rgb[2]);
+  gl.uniform3f(loc.uFogTop, top[0], top[1], top[2]);
+  gl.uniform3f(loc.uFogUp, up[0], up[1], up[2]);
+  gl.uniform2f(loc.uFogY, y0, Math.min(y1, y0 - 1));
+  return true;
 }
 
 /**
@@ -271,6 +343,9 @@ export function glSceneBegin(g, lw, lh) {
   gl.scissor(0, 0, W, H);
   gl.useProgram(S.prog);
   gl.uniform2f(S.loc.uView, lw, lh);
+  gl.uniform3f(S.loc.uPx, lw / W, lh / H, lh);
+  gl.uniform1i(S.loc.uHoles, 0);   // 穴は、呼ぶ側が毎コマ送る（glHoles）。送らない画面（拠点など）には、開かない
+  glFx();
   Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 }, m0: m, alpha0: g.globalAlpha, op0: g.globalCompositeOperation, smooth0: g.imageSmoothingEnabled, gx: GW / lw, gy: GH / lh, box: null });
   S.occ.fill(0);
   chk.inv = null;
@@ -317,6 +392,7 @@ function flush(g) {
   for (const b of S.batches) {
     if (b.mode === 1) gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(S.loc.uAdd, b.mode);
     gl.drawArrays(gl.TRIANGLES, b.start, b.count);
   }
   S.n = 0;

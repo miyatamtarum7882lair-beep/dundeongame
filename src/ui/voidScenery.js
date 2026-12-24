@@ -142,7 +142,7 @@ export function drawVoidRow(g, ctx) {
     if (hp) {
       const dy = y - hp.y;
       const dx = Math.abs(x - hp.x);
-      if (dy > 0.2 && dy < 5.2 && dx < 2.8) a *= dx <= 1.7 ? 0.22 : 0.22 + (dx - 1.7) * 0.7;
+      if (!gl && dy > 0.2 && dy < 5.2 && dx < 2.8) a *= dx <= 1.7 ? 0.22 : 0.22 + (dx - 1.7) * 0.7;   // GPU では、点ごとに溶ける（ui/wallMelt.js。行と種類は、呼ぶ側が glFx で決める）
     }
     return a;
   };
@@ -165,11 +165,13 @@ export function drawVoidRow(g, ctx) {
     }
     }
     // 飾り（そのマスに 1 つまで）。主人公より手前（カメラの近く）の行には置かない（大きく映って、画面をふさぐ）
-    if (hp && y > hp.y + 0.5) continue;
+    //   2026-12-24：1 行ぶんで、なめらかに消える（前は、行をまたいだとたんに消えた）
+    const pa = hp ? a * Math.max(0, Math.min(1, hp.y + 1 - y)) : a;
+    if (pa <= 0.01) continue;
     for (const pr of th.props ?? []) {
       if (tileHash(x, y, pr.salt) >= pr.rate) continue;
       if (pr.need && !pr.need(map, x, y)) continue;
-      props.push({ x, d, k, a, pr });
+      props.push({ x, d, k, a: pa, pr });
       break;
     }
   }

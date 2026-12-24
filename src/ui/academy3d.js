@@ -10,6 +10,8 @@ import { TILE, DECO } from '../dungeon/generate.js';
 import { ACADEMY_TERRAINS, ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
 import { EAST_PARTS, drawEastRoof } from './east3d.js';
 import { drawShrineHallPersp } from './shrine3d.js';
+import { cellBox } from './cellBox.js';
+import { meltLayer } from './meltLayer.js';
 import { gpuCache } from './gpuReset.js';
 
 export { ACADEMY_TERRAINS };
@@ -58,12 +60,6 @@ export const ACADEMY_FURN = {
 export const ACADEMY_BORROW = {
   [DECO.SOFA]: { h: 0.42, face: '#5e1630' }
 };
-
-/**
- * 低い置き物（高さ 0.62 まで）：主人公・行く先を、ほとんど隠さない。壁のように透かさない（dungeonView の wallAlpha0）
- *   借りている低い置き物（長椅子・岩）も同じ（2026-12-19。生徒会室で、机は透けないのに、長椅子だけ透けていた）
- */
-export const ACADEMY_LOW = new Set([...Object.entries(ACADEMY_FURN).filter(([, F]) => !F.prop && !F.flat && F.h <= 0.62).map(([d]) => Number(d)), DECO.SOFA, DECO.ROCK]);
 
 // ================= いまの地図（となりのマス・部屋の種類を見る） =================
 
@@ -1150,16 +1146,14 @@ export function drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, alpha,
   const d = map.deco[y * map.w + x];
   if (d !== DECO.YASHIRO && d !== DECO.TORIIP) return false;
   const at = (xx, yy) => map.decoAt?.(xx, yy) === d;
-  const hp = view?.heroPos;
-  g.save();
-  if (dim) g.filter = 'brightness(0.6)';
+  // 主人公・女の子が後ろにいると、その姿の所だけ溶ける（ui/meltLayer.js。2026-12-24）
+  const put = (box, draw) => meltLayer(g, box, y, alpha, draw, dim ? 0.4 : 0);
   if (d === DECO.TORIIP) {
     // 西の柱のマスで、まるごと 1 つ（東の柱は、3 マス東）
     let xr = -1;
     for (let k = 2; k <= 4; k++) if (at(x + k, y)) { xr = x + k; break; }
     if (xr >= 0 && !at(x - 2, y) && !at(x - 3, y) && !at(x - 4, y)) {
-      const behind = hp && hp.x >= x - 1 && hp.x <= xr + 1 && hp.y <= y + 0.2 && hp.y >= y - 2.4;
-      drawTorii(g, P, (x + 0.5) * T - cam.x, (xr + 0.5) * T - cam.x, (y + 0.6) * T - cam.y, alpha * (behind ? 0.45 : 1));
+      put(cellBox(P, (x + xr) / 2, y, T, cam.x, cam.y, { mx: (xr - x) / 2 + 1.2, h1: 260 }), (c, a) => drawTorii(c, P, (x + 0.5) * T - cam.x, (xr + 0.5) * T - cam.x, (y + 0.6) * T - cam.y, a));
     }
   } else if (!at(x, y + 1) && !at(x - 1, y)) {
     // 社：かたまりの南西のマスで、まるごと 1 つ。屋敷の社の絵を、かたまりの幅に合わせて大きく
@@ -1170,9 +1164,7 @@ export function drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, alpha,
     const k = Math.max(1, (bw * T) / 108);
     const kh = k * 0.68;   // 高さは、ひかえめに（そのままだと、屋根が 2 階建ての寮より高く、画面の上へはみ出す）
     const PS = { ...P, tx: C.x + (P.tx - C.x) / k, ground: (wx, wy, h = 0) => P.ground(C.x + (wx - C.x) * k, C.y + (wy - C.y) * k, h * kh) };
-    const behind = hp && Math.abs(hp.x - (x + bw / 2 - 0.5)) <= bw / 2 + 0.6 && hp.y <= y + 0.2 && hp.y >= y - bh - 2.2;
-    drawShrineHallPersp(g, PS, C.x - T / 2, C.y - T / 2, T, time, alpha * (behind ? 0.42 : 1));
+    put(cellBox(P, x + (bw - 1) / 2, y - (bh - 1) / 2, T, cam.x, cam.y, { mx: (bw + 1) / 2, back: (bh + 1) / 2, front: (bh + 1) / 2, h1: 200 * kh + 20 }), (c, a) => drawShrineHallPersp(c, PS, C.x - T / 2, C.y - T / 2, T, time, a));
   }
-  g.restore();
   return true;
 }

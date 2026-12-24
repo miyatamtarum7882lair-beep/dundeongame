@@ -13,6 +13,8 @@ import { glSceneActive, glSnap } from './glScene.js';
 import { drawBoxGL } from './district3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 import { liftAt } from '../dungeon/levels.js';
+import { cellBox } from './cellBox.js';
+import { meltLayer } from './meltLayer.js';
 import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSakuraPersp, drawShrineHallPersp } from './shrine3d.js';
 import { libraryRoomAt, libraryWallArt, drawBookcasePersp, drawDeskPersp } from './library3d.js';
 import { bathRoomAt, bathWallArt, drawBathSteamPersp } from './bath3d.js';
@@ -42,20 +44,15 @@ function drawShrinePropPersp(view, g, map, x, y, T, P, cam, time, alpha, dim) {
   // 高台（社の奥の半分）の上に立つ：自分のマスの高さ（2026-12-03：壁の置き物にも高さを持たせ、下に台を描く。前は手前の床の高さで、下が空いて浮いていた）
   const lift = Math.max(0, liftAt(map, x, y, PC));
   const PL = lift ? { ...P, ground: (wx, wy, h = 0) => P.ground(wx, wy, h + lift) } : P;
-  // 主人公が後ろ（北）・下にいると、透ける（姿を隠さない）
-  const hp = view.heroPos;
-  const wide = d === DECO.TORII || d === DECO.SAKURA ? 1.8 : 0.8;
-  const behind = hp && Math.abs(hp.x - x) <= wide && hp.y <= y + 0.2 && hp.y >= y - (d === DECO.LANTERN ? 1.2 : 2.4);
-  const a = alpha * (behind ? 0.42 : 1);
+  // 主人公・女の子が後ろにいると、その姿の所だけ溶ける（ui/meltLayer.js。2026-12-24）
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
-  g.save();
-  if (dim) g.filter = 'brightness(0.6)';
-  if (d === DECO.TORII) drawToriiPersp(g, PL, x0, y0, T, time, a);
-  else if (d === DECO.SHRINE) drawShrineHallPersp(g, PL, x0, y0, T, time, a);
-  else if (d === DECO.LANTERN) drawLanternPersp(g, PL, x0, y0, T, time, a);
-  else drawSakuraPersp(g, PL, x0, y0, T, time, a, x * 7 + y * 13);
-  g.restore();
+  meltLayer(g, cellBox(PL, x, y, T, cam.x, cam.y, { mx: 1.25, back: 1.25, front: 1.25, h1: 230 }), y, alpha, (c, a) => {
+    if (d === DECO.TORII) drawToriiPersp(c, PL, x0, y0, T, time, a);
+    else if (d === DECO.SHRINE) drawShrineHallPersp(c, PL, x0, y0, T, time, a);
+    else if (d === DECO.LANTERN) drawLanternPersp(c, PL, x0, y0, T, time, a);
+    else drawSakuraPersp(c, PL, x0, y0, T, time, a, x * 7 + y * 13);
+  }, dim ? 0.4 : 0);
 }
 
 /** 立てた絵の置き物か（壁の置き物と、床の鳥居・椅子） */
@@ -66,6 +63,20 @@ export function mansionSpriteAt(map, x, y) {
   return d === DECO.TORII || d === DECO.CHAIR;
 }
 const isProp = (map, x, y) => mansionSpriteAt(map, x, y) || map.deco[y * map.w + x] === DECO.LANTERN || map.deco[y * map.w + x] === DECO.SAKURA || map.deco[y * map.w + x] === DECO.DESK || map.deco[y * map.w + x] === DECO.ALTAR || map.deco[y * map.w + x] === DECO.GLAMP || map.deco[y * map.w + x] === DECO.CANDELA || map.deco[y * map.w + x] === DECO.HARP || map.deco[y * map.w + x] === DECO.TUB || map.deco[y * map.w + x] === DECO.GCLOCK || map.deco[y * map.w + x] === DECO.BUST || map.deco[y * map.w + x] === DECO.HCAGE;
+
+/** 壁紙の壁か（GPU で描く壁。2026-12-24）：肖像画・本棚・生け垣・手すり・置き物は、ちがう */
+export function mansionWallGLAt(map, exp, x, y) {
+  const i = y * map.w + x;
+  const d = map.deco[i];
+  if (map.tiles[i] !== TILE.WALL || isProp(map, x, y) || NOT_PAPER.has(d)) return false;
+  return Boolean(d) || !gardenCorridorWallAt(exp, map, x, y);
+}
+const NOT_PAPER = new Set([DECO.PORTRAIT, DECO.SHELF, DECO.HEDGE, DECO.RAIL, DECO.WATER, DECO.TABLE, DECO.CONFESS, DECO.ARCH, DECO.BARS, DECO.BARREL]);
+/** 2D で描く、背の高い壁の仲間か（肖像画の壁・本棚・生け垣）：主人公の手前では、置き物より広く溶ける */
+export function mansionTallAt(map, exp, x, y) {
+  const d = map.deco[y * map.w + x];
+  return d === DECO.PORTRAIT || d === DECO.SHELF || d === DECO.HEDGE || (!d && gardenCorridorWallAt(exp, map, x, y));
+}
 
 /**
  * 絵の下の端（絵のある一番下の行。0〜1）。置き物の種類ごとに一度だけ調べる（2026-12-03）
@@ -220,7 +231,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   // 2026-12-04：GPU が使えれば、壁紙の壁は GPU にためる（ui/glScene.js）。肖像画の壁は 2D のまま
   //   使い回しのキャンバス（paintTile）の絵は、いまの中身を写してから（glSnap）
   if (!portrait && glSceneActive()) {
-    const al = alpha < 1 ? (roomArt?.bright ? alpha * alpha * 0.5 : alpha) : 1;
+    const al = alpha;   // 2026-12-24：主人公の手前は、点ごとに溶ける（ui/wallMelt.js）。alpha は、地下にいるとき・いちばん奥の行だけ
     const fromScratch = !roomArt && !court && !plain;
     const fA = fromScratch ? glSnap(faceAll) : faceAll;
     const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;

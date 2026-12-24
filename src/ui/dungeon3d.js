@@ -130,6 +130,26 @@ function floorTile(T, v) {
 }
 
 /** 敷石の床 */
+/** 壁の足もと（2026-12-24）：手前の壁が溶けたとき（ui/wallMelt.js）に見える、壁の切り口。前は、床を描かず、黒い四角の穴に見えた。床に面したふちだけ、少し明るい */
+export const WALL_FOOT = { dungeon: { body: '#1d1426', rim: '#4a3850', lit: 'rgba(214,170,206,0.22)' }, brothel: { body: '#24101e', rim: '#5e3348', lit: 'rgba(255,196,170,0.24)' } };
+export function drawWallFoot(g, map, x, y, T, pal = WALL_FOOT.dungeon) {
+  const wall = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL; };
+  const X = x * T, Y = y * T, r = 5;
+  g.fillStyle = pal.body;
+  g.fillRect(X, Y, T, T);
+  const n = !wall(0, -1), s = !wall(0, 1), w = !wall(-1, 0), e = !wall(1, 0);
+  if (!(n || s || w || e)) return;
+  g.fillStyle = pal.rim;
+  if (n) g.fillRect(X, Y, T, r);
+  if (s) g.fillRect(X, Y + T - r, T, r);
+  if (w) g.fillRect(X, Y, r, T);
+  if (e) g.fillRect(X + T - r, Y, r, T);
+  g.fillStyle = pal.lit;
+  if (n) g.fillRect(X, Y, T, 1.5);
+  if (s) g.fillRect(X, Y + T - 1.5, T, 1.5);
+  if (w) g.fillRect(X, Y, 1.5, T);
+  if (e) g.fillRect(X + T - 1.5, Y, 1.5, T);
+}
 export function drawStoneFloor(g, x, y, T) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 9) * FLOOR_VARIANTS);
@@ -1293,7 +1313,7 @@ export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 }
 }
 
 /** 遠近の燭台の明かり（画面の座標で、足し合わせ）と昇る粒 */
-export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH = 110, skip = null) {
+export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH = 110, alphaOf = () => 1) {
   if (!canMake()) return;
   g.save();
   g.globalCompositeOperation = 'lighter';
@@ -1302,6 +1322,9 @@ export function drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, P, cam, time, WH =
       if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
       const i = y * map.w + x;
       if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
+      const al = alphaOf(x, y);   // 手前で溶けている壁・遠くの端の燭台は、光も弱く（2026-12-24）
+      if (al <= 0.02) continue;
+      g.globalAlpha = al;
       const seed = x * 31 + y;
       const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
       const c = P.ground(x * T - cam.x + T / 2, (y + 1) * T - cam.y, Math.min(WH * 0.62, 112));   // 燭台と同じ高さ（2026-12-15：壁を高くしたので）

@@ -7,6 +7,8 @@
 import { DECO } from '../dungeon/generate.js';
 import { EAST_TERRAINS, EAST_INDOOR } from '../dungeon/eastTerrains.js';
 import { drawLanternPersp, drawSakuraPersp } from './shrine3d.js';
+import { cellBox } from './cellBox.js';
+import { meltLayer } from './meltLayer.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 
 export { EAST_TERRAINS };
@@ -663,22 +665,17 @@ function drawParasolPersp(g, P, x0, y0, T, time, alpha, seed) {
   g.restore();
 }
 
-/** 立体の置き物（桜・石灯籠・日傘）を描く。描いたら true。主人公が後ろにいると透ける */
+/** 立体の置き物（桜・石灯籠・日傘）を描く。描いたら true。主人公・女の子の所だけ溶ける（ui/meltLayer.js。2026-12-24） */
 export function drawEastPropPersp(view, g, map, x, y, T, P, cam, time, alpha, dim) {
   const d = map.deco[y * map.w + x];
   if (d !== DECO.SAKURA && d !== DECO.LANTERN && d !== DECO.PARASOL) return false;
-  const hp = view.heroPos;
-  const wide = d === DECO.LANTERN ? 0.8 : 1.8;
-  const behind = hp && Math.abs(hp.x - x) <= wide && hp.y <= y + 0.2 && hp.y >= y - (d === DECO.LANTERN ? 1.2 : 2.4);
-  const a = alpha * (behind ? 0.42 : 1);
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
-  g.save();
-  if (dim) g.filter = 'brightness(0.6)';
-  if (d === DECO.LANTERN) drawLanternPersp(g, P, x0, y0, T, time, a);
-  else if (d === DECO.SAKURA) drawSakuraPersp(g, P, x0, y0, T, time, a, x * 7 + y * 13);
-  else drawParasolPersp(g, P, x0, y0, T, time, a, x + y);
-  g.restore();
+  meltLayer(g, cellBox(P, x, y, T, cam.x, cam.y, { mx: 1.25, back: 1.25, front: 1.25, h1: 230 }), y, alpha, (c, a) => {
+    if (d === DECO.LANTERN) drawLanternPersp(c, P, x0, y0, T, time, a);
+    else if (d === DECO.SAKURA) drawSakuraPersp(c, P, x0, y0, T, time, a, x * 7 + y * 13);
+    else drawParasolPersp(c, P, x0, y0, T, time, a, x + y);
+  }, dim ? 0.4 : 0);
   return true;
 }
 

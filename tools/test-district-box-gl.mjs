@@ -45,7 +45,7 @@ const { glSceneBegin, glSceneEnd, glSceneFlush, glSceneDebug } = await import('.
 const { drawBoxGL, hexRgb } = await import('../src/ui/district3d.js');
 const { SHADE01, LIGHT_STOPS } = await import('../src/ui/dungeon3d.js');
 
-const FLOATS = 13;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a
+const FLOATS = 16;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a, 行, 種類, もや（2026-12-24：ui/glScene.js の glFx）
 const T = 32;
 // にせの遠近：地面の点を、そのまま画面へ（高さは上へ）。tx：カメラの x
 const persp = (tx) => ({ tx, ground: (wx, wy, h = 0) => ({ x: wx, y: wy - h, z: 1, s: 1 }) });

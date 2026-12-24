@@ -18,7 +18,8 @@ import { ACADEMY_TERRAINS, ACADEMY_INDOOR, clearDoorways, academyMovable } from 
 import { placeSafeRoom } from '../src/dungeon/safeRoom.js';
 import { pickFloorTheme, floorThemePairs } from '../src/data/floorThemes.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
-import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_LOW, ACADEMY_BORROW, drawAcademyCap, drawAcademyPropPersp, academyFrame } from '../src/ui/academy3d.js';
+import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_BORROW, drawAcademyCap, drawAcademyPropPersp, academyFrame } from '../src/ui/academy3d.js';
+import { furnOf, isLowFurn } from '../src/ui/district3d.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from '../src/ui/districtView.js';
 import { drawStreetTile, drawRoofTile } from '../src/ui/street3d.js';
 import { persp } from '../src/ui/perspective.js';
@@ -187,14 +188,16 @@ for (let k = 0; k < 8; k++) {
 }
 assert.ok(seenBlocks.size >= 5, `くじで、いろいろな区画が出る（${seenBlocks.size}）`);
 
-// ---- 低い置き物は、壁のように透かさない（dungeonView の wallAlpha0。机・ベッド・会長の机・ピアノが、近づくと消えて見えた） ----
-for (const k of ['SDESK', 'CAFETBL', 'TDESK', 'SICKBED', 'VAULT', 'GPIANO', 'KCOUNTER', 'FLOWERBED', 'BENCH', 'PRESDESK']) assert.ok(ACADEMY_LOW.has(DECO[k]), `${k}：低い置き物`);
-for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP', 'POOLW']) assert.ok(!ACADEMY_LOW.has(DECO[k]), `${k}：高い・平ら・立体の置き物は、いままでどおり`);
+// ---- 低い置き物は、壁のように溶かさない（ui/wallMelt.js。机・ベッド・会長の机・ピアノが、近づくと消えて見えた） ----
+for (const k of ['SDESK', 'CAFETBL', 'TDESK', 'SICKBED', 'VAULT', 'GPIANO', 'KCOUNTER', 'FLOWERBED', 'BENCH', 'PRESDESK']) assert.ok(isLowFurn(furnOf(DECO[k])), `${k}：低い置き物`);
+for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP']) assert.ok(!isLowFurn(furnOf(DECO[k])), `${k}：高い・立体の置き物は、低い置き物ではない`);
 {
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui/dungeonView.js', import.meta.url), 'utf8');
-  assert.ok(/acaLow && ACADEMY_LOW\.has\(map\.deco\[i\]\)/.test(src) && /nearLow\.has\(i\) \? 0\.6 : 1/.test(src), '低い置き物は、奥では透けず、すぐ手前の 1 マスだけうすく');
+  assert.ok(/isLowFurn\(F\)\) AL\.fxLow\(y\)/.test(src), '低い置き物は、主人公・女の子の体にかかる所だけ溶ける（2026-12-24）');
   // 中の区画（天井が高い）：主人公の南へ 4 マス目の壁まで透かす（3 マスまでだと、4 マス目の壁が、主人公の胸から下を隠していた）
-  assert.ok(/const deep = meadow \|\| city \|\| map\.tallMask \? 4 : 3;/.test(src), '繁華街・東洋の町・学園は、中の区画も、南へ 4 マス目の壁まで透かす');
+  //   2026-12-24：何マス手前の壁でも、主人公にかかれば溶ける
+  const { MELT } = await import('../src/ui/wallMelt.js');
+  assert.ok(MELT.hero.rows >= 8 && MELT.body.rows >= 8, '南へ 4 マス目より手前の壁も溶ける');
 }
 
 // ================= 2026-12-19 の見直し（バグさがし）=================
@@ -264,7 +267,7 @@ for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP', 'POOLW']) assert.ok(
 }
 
 // ---- 低い置き物：借りている長椅子・岩も、壁のようには透かさない ----
-for (const k of ['SOFA', 'ROCK']) assert.ok(ACADEMY_LOW.has(DECO[k]), `${k}：低い置き物（借りもの）`);
+for (const k of ['SOFA', 'ROCK']) assert.ok(isLowFurn(furnOf(DECO[k])), `${k}：低い置き物（借りもの）`);
 assert.ok(ACADEMY_BORROW[DECO.SOFA]?.face && ACADEMY_BORROW[DECO.SOFA].h <= 0.62, '長椅子の横の面は、学園の色');
 
 // ---- セーフティルーム：開けた床も岩も無いときは、机を片づけて作る ----

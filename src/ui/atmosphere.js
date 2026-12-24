@@ -634,16 +634,29 @@ export function drawSky(g, A, lw, hz, camX, time, { silhouette = true } = {}) {
 }
 
 /** 地平のもや：遠い地面を、空の色へ溶かす */
+//   2026-12-24：帯は、地平の少し上から始まる。床の終わりと、遠くの景色のすそが、どちらも同じ色のもやに消える
+//     （前は、床の側だけにかけていて、床がそこで切れ、すぐうしろから背景が始まって見えた）
 export function drawHaze(g, A, lw, lh, hz, k = 1) {
-  const c = css(lifted(A, A.haze)).replace(/^rgba\((.*),1\)$/, '$1');
-  const len = (lh - hz) * (0.3 + 0.3 * A.fog);
+  const c = hazeRgb(A).join(',');
   const y0 = Math.max(0, hz);
-  const m = g.createLinearGradient(0, y0, 0, y0 + len);
-  m.addColorStop(0, `rgba(${c},${((0.7 + 0.25 * A.fog) * k).toFixed(3)})`);
-  m.addColorStop(0.4, `rgba(${c},${((0.24 + 0.2 * A.fog) * k).toFixed(3)})`);
-  m.addColorStop(1, `rgba(${c},0)`);
+  const up = Math.max(30, y0 * 0.42), len = (lh - y0) * (0.34 + 0.26 * A.fog);
+  const H = up + len;
+  const m = g.createLinearGradient(0, y0 - up, 0, y0 + len);
+  const stop = (dy, a) => m.addColorStop(Math.max(0, Math.min(1, (up + dy) / H)), `rgba(${c},${(a * k).toFixed(3)})`);
+  stop(-up, 0);
+  stop(-up * 0.45, 0.24 + 0.2 * A.fog);
+  stop(-up * 0.12, 0.8);
+  stop(0, 0.97);
+  stop(len * 0.07, 0.86);
+  stop(len * 0.24, 0.5 + 0.2 * A.fog);
+  stop(len * 0.52, 0.18 + 0.16 * A.fog);
+  stop(len, 0);
   g.fillStyle = m;
-  g.fillRect(0, y0, lw, len);
+  g.fillRect(0, y0 - up, lw, H);
+}
+/** もやの色（[r, g, b] 0〜255）。奥の数行の壁・木・建物も、この色へ溶ける（dungeonView の farRgb） */
+export function hazeRgb(A, c = A.haze) {
+  return lifted(A, c).slice(0, 3).map(Math.round);
 }
 
 // ---------------- 低い霧・キャラの影 ----------------

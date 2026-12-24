@@ -11,6 +11,8 @@
 //   提灯の綱（立体）：細い通りの上に、建物から建物へ渡した、ハートの提灯の綱（主人公の真上は薄く）
 import { TILE, DECO } from '../dungeon/generate.js';
 import { isEast, drawEastFloor, drawEastRoof, EAST_FURN } from './east3d.js';
+import { cellBox } from './cellBox.js';
+import { meltLayer } from './meltLayer.js';
 import { isAcademy, drawAcademyFloor, drawAcademyRoof, ACADEMY_FURN } from './academy3d.js';
 
 const hash = (x, y, k = 0) => {
@@ -562,11 +564,16 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     const vis = map.visible[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0];
     // 2026-12-10：ところどころ、綱でなく屋根つきの渡り廊下（建物と建物をつなぐ空中の橋。窓が桃色に灯る）
     if (!isEast(terrain) && hash(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
-      g.save();
-      g.globalAlpha = (under ? 0.3 : 1) * (vis ? 1 : 0.55);
-      if (q.kind === 'v') skyBridge(g, P, (q.x + 0.18) * T - camX, q.y0 * T - camY, (q.x + 0.82) * T - camX, (q.y1 + 1) * T - camY, WH, time, false, terrain, q.x + q.y0);
-      else skyBridge(g, P, q.x0 * T - camX, (q.y + 0.2) * T - camY, (q.x1 + 1) * T - camX, (q.y + 0.8) * T - camY, WH, time, true, terrain, q.x0 + q.y);
-      g.restore();
+      // 2026-12-24：下をくぐる主人公・女の子の所だけ溶ける（ui/meltLayer.js。前は、渡り廊下ごと 0.3 に薄くしていて、足もとが隠れていた）
+      const v = q.kind === 'v';
+      const box = cellBox(P, v ? q.x : (q.x0 + q.x1) / 2, v ? (q.y0 + q.y1) / 2 : q.y, T, camX, camY, { mx: v ? 0.3 : (q.x1 - q.x0) / 2 + 0.3, back: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, front: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, h1: WH * 1.1 });
+      meltLayer(g, box, row + 1, vis ? 1 : 0.55, (c, al) => {
+        c.save();
+        c.globalAlpha *= al;
+        if (v) skyBridge(c, P, (q.x + 0.18) * T - camX, q.y0 * T - camY, (q.x + 0.82) * T - camX, (q.y1 + 1) * T - camY, WH, time, false, terrain, q.x + q.y0);
+        else skyBridge(c, P, q.x0 * T - camX, (q.y + 0.2) * T - camY, (q.x1 + 1) * T - camX, (q.y + 0.8) * T - camY, WH, time, true, terrain, q.x0 + q.y);
+        c.restore();
+      });
       continue;
     }
     g.save();
