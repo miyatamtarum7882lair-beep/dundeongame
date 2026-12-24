@@ -116,7 +116,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
     const write = (target) => { const t = clampResist(target); p.resistances[a] = Math.round(t - off()); };
     const num = numberControl(shown(), -100, 100, (v) => { write(v); num.value = String(shown()); }, '90px');
     const set = (v) => () => { write(v); num.value = String(shown()); };
-    const note = make('span', off() ? `（装備・技能などの ${off() > 0 ? '+' : '−'}${Math.abs(off())} 込み）` : '');
+    const note = make('span', off() ? `（装備・スキルなどの ${off() > 0 ? '+' : '−'}${Math.abs(off())} 込み）` : '');
     Object.assign(note.style, { color: '#c9a8c0', fontSize: '12px' });
     addRow(trSec, `　${ATTRS[a]?.label ?? a}の耐性`, num, button('-100', set(-100)), button('0', set(0)), button('+100', set(100)), note);
   }
@@ -202,14 +202,14 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   spawnSec.append(hint);
 
   // ---- 女の子のスキルウェブ（2026-12-06）----
-  const webSec = section(panel, '女の子のスキルウェブ');
+  const webSec = section(panel, '女の子のウェブ');
   const webMsg = make('p');
   Object.assign(webMsg.style, { margin: '4px 0 0', fontSize: '12px', color: '#ffd36b', minHeight: '16px' });
   const webRun = (id, ask) => () => {
     if (ask && !window.confirm(ask)) return;
     webMsg.textContent = runDebugAction(id, save, B).message;
   };
-  addRow(webSec, 'すべての子', button('スキルウェブをすべて消す', webRun('clearGirlWebsAll', '女の子のスキルウェブを、すべて消しますか？')),
+  addRow(webSec, 'すべての子', button('ウェブをすべて消す', webRun('clearGirlWebsAll', '女の子のウェブを、すべて消しますか？')),
     button('全員を魔性にする', webRun('perfectGirlsAll', null)));
   webSec.append(webMsg);
 

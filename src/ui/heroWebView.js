@@ -1,39 +1,38 @@
 // File: src/ui/heroWebView.js
-// 拠点の「雪辱の祭壇」：プレイヤー（勇者）のスキルウェブ（battle/heroWeb.js）。
+// 拠点の「勇者のウェブ」：雪辱ポイントで、勇者を強くする（battle/heroWeb.js）。
 //   中央の「勇者の力の解放」から、糸をたどって開いていく。開けるノードは金色の輪。押すと、雪辱ポイントを払って開く
 //   カーソルを合わせると、名前・効果・値段。ドラッグで動かし、ホイールで拡大縮小
-import { el } from './uiKit.js';
+import { el, button, closeButton, helpTip, fitBar, uiScaleOf } from './uiKit.js';
 import { registerWorldCover } from './worldCover.js';
 import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
 import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode, heroLapNow, heroLapsDone, heroNodeLap, heroLapDesc, heroLapReward, autoBuyHeroWeb } from '../battle/heroWeb.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { HERO_CATS } from '../data/heroWeb.js';
 
-export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = () => {}, onOldMenu = null }) {
+export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = () => {}, onExchange = null }) {
   const p = save.persistent;
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: 'radial-gradient(ellipse at center, #141a3a 0%, #07080f 75%)', color: '#fff', fontSize: '14px' });
-  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #ffcf5a88', background: 'linear-gradient(#2a1e0a, #120c06)', flexWrap: 'wrap' });
+  // 上：名前・ポイント・進みぐあい ／ 操作（右）。下：色の見方と、押した結果のことば（どちらも高さを変えない）
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '18px', padding: '10px 16px', borderBottom: '1px solid #ffcf5a55', background: '#17110a', whiteSpace: 'nowrap' });
   const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
-  const countLabel = el('div', '', { fontSize: '13px', color: '#d9c4e0' });
-  const rareLabel = el('div', '', { fontSize: '13px', color: '#7ff0ff', fontWeight: 'bold' });
-  const msg = el('div', '', { color: '#ffd6ec', fontSize: '13px' });
-  top.append(el('div', '雪辱の祭壇　勇者のスキルウェブ', { fontSize: '22px', fontWeight: 'bold', color: '#ffd36b', textShadow: '0 0 8px #ffb30066' }), rpLabel, countLabel, rareLabel, msg);
-  const legend = el('div', '', { display: 'flex', gap: '10px', fontSize: '12px' });
+  const countLabel = el('div', '', { fontSize: '14px', color: '#e6d8ea' });
+  const rareLabel = el('div', '', { fontSize: '14px', color: '#e6d8ea' });
+  const tools = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' });
+  top.append(el('div', '勇者のウェブ', { fontSize: '22px', fontWeight: 'bold', color: '#ffd36b' }), rpLabel, countLabel, rareLabel, tools);
+  const foot = el('div', '', { display: 'flex', alignItems: 'center', gap: '18px', padding: '8px 16px', minHeight: '38px', boxSizing: 'border-box', borderTop: '1px solid #ffffff14' });
+  const msg = el('div', '', { flex: '1', minWidth: '0', textAlign: 'right', color: '#ffd6ec', fontSize: '14px' });
+  const legend = el('div', '', { display: 'flex', gap: '12px', fontSize: '13px', whiteSpace: 'nowrap' });
   // 色分け（2026-12-16）：効き目の種類ごとの宝石の色
   for (const c of Object.values(HERO_CATS)) if (c.label !== '勇者の力') legend.append(el('span', `◆ ${c.label}`, { color: c.color }));
-  top.append(legend, el('div', '', { flex: '1' }));
-  const mk = (label, fn) => {
-    const b = el('button', label, { padding: '6px 12px', borderRadius: '10px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
-    b.addEventListener('click', fn);
-    top.append(b);
-  };
+  foot.append(legend, msg);
+  const mk = (label, fn) => { const b = button(label, fn, { small: true }); tools.append(b); return b; };
   root.append(top);
   const wrap = el('div', '', { flex: '1', position: 'relative', overflow: 'hidden' });
   const canvas = el('canvas', '', { position: 'absolute', inset: '0', width: '100%', height: '100%', cursor: 'grab' });
   const tip = el('div', '', { position: 'absolute', pointerEvents: 'none', display: 'none', maxWidth: '320px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(18,12,24,.95)', border: '1px solid #9fe3ff88', color: '#fff0f7', fontSize: '12px', lineHeight: '1.5' });
   wrap.append(canvas, tip);
   root.append(wrap);
-  root.append(el('div', '中央の紋章「勇者の力の解放」から、糸をたどって開いていく（開けるノードは金色の輪）。宝石の色は効き目の種類（上の色分け）。五角形は必殺のノード。六角形はレアスキル（冒険に持っていけるのは 1 つ。開いたものを押すと持ち替え）。外周の先は深層：八角形の要石と、隣のゾーンへ渡る深層の橋（ひし形）。押すと開く・カーソルを合わせると説明・ドラッグで動かす・ホイールで拡大縮小', { padding: '6px 16px', color: '#9c8aa3', fontSize: '12px', borderTop: '1px solid #ffffff14' }));
+  root.append(foot);
   document.body.append(root);
   registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
@@ -41,13 +40,15 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   let hover = null;
   let drag = null;
   let view = heroWebView(p);
+  let refitTop = () => {};   // 周回やごほうびで、上の帯の文字が長くなったら、合わせ直す
   const fit = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     // 2026-12-07：深層の分、ノードの四角に合わせる（ウェブは縦に長い）
     const ns = layoutFor(HERO_SEED).nodes;
-    const x0 = Math.min(...ns.map((n) => n.x)) - 50, x1 = Math.max(...ns.map((n) => n.x)) + 50;
-    const y0 = Math.min(...ns.map((n) => n.y)) - 50, y1 = Math.max(...ns.map((n) => n.y)) + 50;
+    const R = layoutFor(HERO_SEED).radius + 15;   // 外周の金の輪も、切れずに入る（2026-12-24）
+    const x0 = Math.min(-R, ...ns.map((n) => n.x - 50)), x1 = Math.max(R, ...ns.map((n) => n.x + 50));
+    const y0 = Math.min(-R, ...ns.map((n) => n.y - 50)), y1 = Math.max(R, ...ns.map((n) => n.y + 50));
     cam.z = Math.min(w / (x1 - x0), h / (y1 - y0));
     cam.x = w / 2 - ((x0 + x1) / 2) * cam.z;
     cam.y = h / 2 - ((y0 + y1) / 2) * cam.z;
@@ -66,10 +67,9 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     const done = heroLapsDone(p);
     const lapMax = B.heroWebLaps?.max ?? 1;
     const rw = heroLapReward(p);
-    countLabel.textContent = `${done >= lapMax ? `${lapMax} 周 回り終えた` : `${heroLapNow(p)} 周目`}　開いたノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}${rw ? `　ごほうび「${rw.name}」` : ''}`;
-    countLabel.style.color = view.lapColor ?? '#d9c4e0';
+    countLabel.textContent = `${done >= lapMax ? `${lapMax} 周 回り終えた` : `${heroLapNow(p)} 周目`}　ノード ${heroOpenCount(p)} / ${layoutFor(HERO_SEED).nodes.length}${rw ? `　「${rw.name}」` : ''}`;
     const opened = Object.keys(RARE_SKILLS).filter((rid) => p.rareSkills?.[rid]).length;
-    rareLabel.textContent = `開いたレアスキル ${opened} / ${Object.keys(RARE_SKILLS).length}（冒険の中の金の宝箱から出る。持てるのは 1 回の冒険で 1 つ）`;
+    rareLabel.textContent = `レアスキル ${opened} / ${Object.keys(RARE_SKILLS).length}`;
     drawWeb(g, view, { x: cam.x, y: cam.y, scale: cam.z, seed: HERO_SEED, hover });
     const L = layoutFor(HERO_SEED);
     // 黒い粘液の子に吸われた穴（負けの証。2026-11-27）：黒く染まり、紫のふちから粘液が垂れる
@@ -167,6 +167,7 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     playSE(res.ok ? 'holyChime' : 'tick');
     if (res.ok) { view = heroWebView(p); onChange(); }
     render();
+    refitTop();
     showTip(id, m.x, m.y);
   }
   window.addEventListener('mouseup', onUp);
@@ -213,12 +214,23 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
     view = heroWebView(p);
     onChange();
     render();
+    refitTop();
   });
-  if (onOldMenu) mk('強化の一覧（前の画面）', () => { close(); onOldMenu(); });
-  mk('閉じる（Esc）', () => { close(); onClose?.(); });
+  if (onExchange) mk('堕ちた者の交換所', () => { close(); onExchange(); });
+  tools.append(helpTip([
+    '中央の「勇者の力の解放」から、糸をたどって開いていきます。金色の輪が付いたノードを押すと、雪辱ポイントを払って開きます。',
+    '宝石の色は、効き目の種類です（下の色分け）。',
+    '五角形は必殺、六角形はレアスキルです。レアスキルは、開いておくと、冒険の中の金の宝箱から出ます。1 回の冒険で持てるのは 1 つです。',
+    '外周の先は深層です。八角形の要石と、隣のゾーンへ渡る橋（ひし形）があります。',
+    'ドラッグで動かし、ホイールで拡大・縮小します。'
+  ].join('\n\n'), { label: '勇者のウェブの見方', width: 420 }));
+  const cb = closeButton(() => { close(); onClose?.(); });
+  cb.style.marginLeft = '8px';
+  tools.append(cb);
   const onKey = (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
+    ev.stopPropagation();   // ゲームの操作まで届くと、閉じたあとに、ポーズが開いてしまう
     close();
     onClose?.();
   };
@@ -231,6 +243,9 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   }
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('resize', onResize);
+  render();   // 上の帯に、数字を入れてから、大きさを合わせる
+  refitTop = fitBar(top, uiScaleOf(save));
+  fitBar(foot, uiScaleOf(save));
   requestAnimationFrame(() => { fit(); render(); });
   void drawIcon;
   return { close };

@@ -75,7 +75,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   assert.ok(s.calls.includes('lewdAllyWelcome(maidAlly,3)') && !s.calls.includes('companionsSettle') && !s.calls.includes('lewdAllySettle'));
   assert.equal(s.combat.pendingSettle, null);
   assert.ok(!s.calls.includes('playIris'), '拠点から拠点へは、幕を下ろさない');
-  assert.match(s.log[0], /^夢の入り口：左に雪辱/, 'まだ、どこにも入っていない');
+  assert.match(s.log[0], /^夢の入り口/, 'まだ、どこにも入っていない');
 }
 
 // 4. 題名から（幕なし）・面影の間へ（出迎えなし・魔法陣のとなりに着く）

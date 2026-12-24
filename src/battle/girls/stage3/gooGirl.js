@@ -37,9 +37,9 @@ export function absorbNode(c, e) {
   e.girlBoost = (e.girlBoost ?? 1) * 1.1;   // 吸い込むほど、強くなる
   const hb = c.body(c.exp.hero);
   c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: c.head(e), shapes: ['dot', 'star'], colors: ['#7fd8ff', '#8a6a9e'], count: 16, size: [4, 8], life: 0.6, glow: true });
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 100, text: `スキルウェブ「${name}」を吸い込まれた……`, color: '#8a6a9e', size: 20, life: 2.0, wobble: 0.06 });
+  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 100, text: `ノード「${name}」を吸い込まれた……`, color: '#8a6a9e', size: 20, life: 2.0, wobble: 0.06 });
   c.fx({ type: 'wash', color: '#3a2040', alpha: 0.25, mode: 'edge', life: 1.0, inSec: 0.05 });
-  c.emit('log', 'girlNote', { text: `${e.name}に、スキルウェブ「${name}」を吸い込まれた（その階のうちに叩いて吐き出させるか、倒せば戻る。倒せないまま階を移ると、永久になくなる）` });
+  c.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブの「${name}」を吸い込まれた（その階のうちに叩いて吐き出させるか、倒せば戻る。倒せないまま階を移ると、永久になくなる）` });
   c.speak(e, pick(SYS.absorb));
   c.emit('persist');
   return true;

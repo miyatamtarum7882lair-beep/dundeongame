@@ -350,7 +350,7 @@ export function openCasino({ save, B, combat, table = 'slot', roster = [], playS
 
   function onKey(ev) {
     if (ev.code === 'Space' && tab === 'slot') { ev.preventDefault(); stopNext(); }
-    if (ev.code === 'Escape' && !busy()) close();
+    if (ev.code === 'Escape') { ev.preventDefault(); ev.stopPropagation(); if (!busy()) close(); }   // ゲームの操作まで届くと、閉じたあとに、ポーズが開いてしまう
   }
 
   function close() {

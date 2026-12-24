@@ -389,7 +389,7 @@ export class Economy {
   stockInfo(slot) {
     if (slot.kind === 'item') return { name: ITEMS[slot.id].name, desc: ITEMS[slot.id].desc, icon: ITEMS[slot.id].icon ?? '◇' };
     if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・我慢を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
-    if (slot.kind === 'cure') return { name: `癖ほどき「${slot.name}」`, desc: `永続デバフ「${slot.name}」を 1 段浅くする`, icon: '❀' };
+    if (slot.kind === 'cure') return { name: `癖ほどき：${slot.name}`, desc: 'この永続デバフを、1 段浅くする', icon: '❀' };
     const s = RUN_SKILLS_BY_ID[slot.id];
     const n = this.run.runSkills?.[s.id] ?? 0;
     const lvTag = s.max > 1 && n > 0 ? ` Lv${n}→${n + 1}` : '';
@@ -434,7 +434,7 @@ export class Economy {
 
   restoreLevels() {
     const r = this.restoreInfo();
-    if (r.used) return { ok: false, message: 'この階では、もう呼び戻してもらった' };
+    if (r.used) return { ok: false, message: 'この階では、もうレベルを戻してもらった' };
     if (r.n <= 0) return { ok: false, message: '吸われたレベルは無い' };
     const res = this.pay(r.price);
     if (!res.ok) return res;

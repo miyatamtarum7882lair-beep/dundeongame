@@ -725,8 +725,8 @@ async function main() {
         step(`演出の層の濃さ：${Object.entries(both).map(([n, v]) => `${n} ${v.on}（抜かない ${v.off}）`).join('・')}`);
         await evalJs(`(() => { const g = window.__game; g.flashbackFx.start({ kind: 'strong', attr: 'bust', mode: 'full', durationSec: 2 }); return true; })()`);
         await sleep(450);
-        await shot('8-flashback');
         const keepK = await evalJs(`(() => { const g = window.__game; g.renderOnce(); return g.flashbackFx.strength() > 0.3 && g.spriteClear.debug().count >= 2; })()`);
+        await shot('8-flashback');   // 測ってから撮る（2026-12-24：撮るのに時間がかかると、2 秒の演出が先に終わっていた）
         if (!keepK) errors.push('フラッシュバック：キャラを、くっきり描き直していない');
       }
       step('演出の下の女の子');

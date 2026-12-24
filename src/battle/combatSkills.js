@@ -162,7 +162,7 @@ export const skillMethods = {
 
   skillBlocked(id) {
     const s = RUN_SKILLS_BY_ID[id];
-    if (!s?.active || !this.hasSkill(id)) return s ? `まだ「${s.name}」は使えない（敵を倒して、技能で選ぶと覚える）` : '使えない';
+    if (!s?.active || !this.hasSkill(id)) return s ? `まだ「${s.name}」は使えない（敵を倒して、選ぶと覚える）` : '使えない';
     if (this.bound || this.defeated) return '今は使えない';
     const sealed = this.heroSealed();
     if (sealed) return `${this.save.currentRun.heroSeal.label}で、スキルが使えない（あと ${sealed} ターン）`;

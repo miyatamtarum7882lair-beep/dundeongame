@@ -23,10 +23,10 @@ import { DEBUG_ENABLED } from '../core/debugFlag.js';
 // 置き物（id → 名前・何をするか・どの部屋）
 export const BASE_PROPS = {
   weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ', room: 'camp' },
-  upgradeAltar: { name: '雪辱の祭壇', hint: '雪辱ポイントで、勇者のスキルウェブを開く', room: 'camp' },
-  supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のスキルウェブで増える）', room: 'camp' },
+  upgradeAltar: { name: '勇者のウェブ', hint: '雪辱ポイントで、勇者を強くする', room: 'camp' },
+  supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のウェブで増える）', room: 'camp' },
   trainPillar: { name: '鍛錬の柱', hint: '1 周に 1 回、耐性・攻撃力・会心・我慢の最大値などをひとつ鍛える（武闘家ちゃんがいなくなると現れる）', room: 'camp' },
-  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さ・敵のウェブを消す／敵のウェブを開いてポイントを得る', room: 'camp' },
+  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さや女の子のウェブを消す', room: 'camp' },
   mirror: { name: '姿見', hint: 'ステータス', room: 'camp' },
   board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },
   bookshelf: { name: '図鑑の書架', hint: '図鑑', room: 'gallery' },

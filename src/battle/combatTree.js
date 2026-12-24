@@ -160,7 +160,7 @@ export const treeMethods = {
       const art = ev.node?.effects?.find((x) => x.kind === 'learn')?.art;
       if (!art || ev.lap) continue;
       const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
-      this.emit('log', 'girlNote', { text: `${name}が、${ART_NAMES[art]}を習得した（スキルウェブの縁）` });
+      this.emit('log', 'girlNote', { text: `${name}が、${ART_NAMES[art]}を習得した（ウェブの縁）` });
       if (unit && this.exp.units.includes(unit)) {
         const b = this.body(unit);
         const h = this.head(unit);
@@ -180,7 +180,7 @@ export const treeMethods = {
     const col = bridge ? '#ffd36b' : BRANCHES[evs[evs.length - 1].branch]?.color ?? '#ff7ab8';
     const b = this.body(unit);
     const h = this.head(unit);
-    this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `スキルウェブ +${evs.length}${bridge ? '（ブリッジも）' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
+    this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `ウェブ +${evs.length}${bridge ? '（ブリッジも）' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
     this.fx({ type: 'callout', delay: 0.25, x: b.x, y: h.y - 38, text: evs.slice(-2).map((ev) => `「${ev.node?.name ?? ''}」`).join(''), color: '#ffd6ec', size: 14, life: 2.0, rise: 10 });
     this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 70, squash: 0.45, color: col, width: 5, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [col, '#ff4fa3', '#ffffff'], count: 18 + 3 * Math.min(6, evs.length), speed: [60, 200], size: [5, 10], life: 1.1, gravity: -45, glow: true });
@@ -297,7 +297,7 @@ export const treeMethods = {
         const hy = this.head(hero).y;
         this.fx({ type: 'wash', color: ev.lap >= 3 ? '#5a3a0f' : '#5a0f4a', alpha: 0.45, mode: 'full', life: 2.6, inSec: 0.25 });
         this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine', 'star'], colors: [col, '#ff9fd0', '#ffffff'], count: 52, r0: 260, r1: 10, turns: 1.8, life: 1.8, size: [5, 12], glow: true });
-        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}のスキルウェブ、${ev.lap} 周目を回り終えた……「${ev.node?.name ?? ''}」`, color: col, size: 26, life: 3.4, wobble: 0.05 });
+        this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 160, text: `${name}のウェブ、${ev.lap} 周目を回り終えた……「${ev.node?.name ?? ''}」`, color: col, size: 26, life: 3.4, wobble: 0.05 });
         if (ev.node?.desc) this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: hy - 126, text: ev.node.desc, color: '#ffd6ec', size: 15, life: 3.2 });
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, ev.lap >= 3 ? pick(['これが、わたしの極み……もう、戻れないね♡', 'ここまで来たら、もう誰にも止められないよ', '極めちゃった……ぜんぶ、あなたのおかげ♡']) : pick(['まだ、上があったみたい……♡', 'もう一周、回っちゃった。まだまだ伸びるよ？', 'あなたから吸うたびに、また強くなるの♡'])); });

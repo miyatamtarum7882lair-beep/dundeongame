@@ -197,7 +197,7 @@ export const LOG_KINDS = {
   },
   treeStage: {
     mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}のスキルウェブ：{branch}のゾーン {stage}つ目「{node}」がひらいた（{desc}）'
+    text: '{name}のウェブ：{branch}のゾーン {stage}つ目「{node}」がひらいた（{desc}）'
   },
   uniqueHere: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -217,19 +217,19 @@ export const LOG_KINDS = {
   },
   webBridge: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '{name}のスキルウェブ：ブリッジ「{node}」がひらいた（{desc}）'
+    text: '{name}のウェブ：ブリッジ「{node}」がひらいた（{desc}）'
   },
   webSummary: {   // 2026-12-02：一度にいくつも進んだときは、1 行にまとめる
     mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}のスキルウェブが {n} つ進んだ：{nodes}'
+    text: '{name}のウェブが {n} つ進んだ：{nodes}'
   },
   webSpreadMany: {
     mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}の目覚めが、{to}にも伝わった（スキルウェブが進んだ）'
+    text: '{name}の目覚めが、{to}にも伝わった（{to}のウェブが進んだ）'
   },
   webSpread: {
     mark: '★', color: 'purple', importance: 'major', se: null,
-    text: '{name}の目覚めが、{to}にも伝わった（スキルウェブが進んだ）'
+    text: '{name}の目覚めが、{to}にも伝わった（{to}のウェブが進んだ）'
   },
   treeCompleteSeen: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -237,7 +237,7 @@ export const LOG_KINDS = {
   },
   lapComplete: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '{name}のスキルウェブ、{lap} 周目を回り終えた……「{node}」（{desc}）'
+    text: '{name}のウェブ、{lap} 周目を回り終えた……「{node}」（{desc}）'
   },
   treeComplete: {
     mark: '★', color: 'gold', importance: 'major', se: null,
@@ -920,7 +920,7 @@ export const LOG_KINDS = {
   },
   merchantRestore: {
     mark: '▲', color: 'gold', importance: 'major', se: null,
-    text: '行商ちゃんが、吸われた力を呼び戻してくれた（+{levels} → Lv{level}）'
+    text: '行商ちゃんが、吸われたレベルを戻してくれた（+{levels} → Lv{level}）'
   },
   merchantHere: {
     mark: '◇', color: 'gold', importance: 'minor', se: null,
@@ -1057,15 +1057,15 @@ export const LOG_KINDS = {
   },
   runSkillOffer: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '敵を {kills} 体倒した！ この冒険だけの技能を選べる'
+    text: '敵を {kills} 体倒した！ この冒険だけのスキルを選べる'
   },
   runSkillGet: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '技能「{name}」を身につけた（{stack}）'
+    text: 'スキル「{name}」を身につけた（{stack}）'
   },
   runSkillSkip: {
     mark: '・', color: 'white', importance: 'minor', se: null,
-    text: '技能は選ばなかった'
+    text: 'スキルは選ばなかった'
   },
   entrySkill: {
     mark: '✦', color: 'gold', importance: 'major', se: 'skillBuff',

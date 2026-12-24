@@ -55,10 +55,10 @@ export const BASE_UPGRADES = {
   startDrop: { name: '雫の持ち込み', desc: '冒険を始めるとき、浄めの雫を 1 つ持っていく', max: 2, cost: (lv) => 40 + lv * 40 },
   merchantDiscount: { name: '常連さん', desc: '行商ちゃんの値段 -5%', max: 6, cost: (lv) => 30 + lv * 25 },
   entryPick: { name: '夢の選び手', desc: 'ダンジョンに入るときのスキルを、候補から選べる（1 段で 2 つから、2 段で 3 つから）', max: 2, cost: (lv) => 60 + lv * 60 },
-  battleSense: { name: '戦いの勘', desc: '技能を選べるまでの撃破数 -1（15 体 → 14 体 → 13 体）', max: 2, cost: (lv) => 80 + lv * 70 },
+  battleSense: { name: '戦いの勘', desc: 'スキルを選べるまでの撃破数 -1（15 体 → 14 体 → 13 体）', max: 2, cost: (lv) => 80 + lv * 70 },
   merchantLuck: { name: '行商ちゃんとの縁', desc: '行商ちゃんが店を開いている確率 +10%', max: 3, cost: (lv) => 30 + lv * 25 },
   pickupLuck: { name: '落とし物の勘', desc: '床に装備が落ちている確率 +12%', max: 3, cost: (lv) => 35 + lv * 30 },
-  restoreUp: { name: '呼び戻しの心得', desc: '行商ちゃんの「力を呼び戻す」で戻るレベル +10%（吸われた分の 50% → 60%…）', max: 3, cost: (lv) => 40 + lv * 35 },
+  restoreUp: { name: '呼び戻しの心得', desc: '行商ちゃんが戻してくれるレベル +10%（吸われた分の 50% → 60%…）', max: 3, cost: (lv) => 40 + lv * 35 },
   detourPlus: { name: '道しるべ', desc: '階段を降りるときの寄り道の選択肢 +1（3 つ → 4 つ）', max: 1, cost: () => 120 },
   // 探索（勇者のスキルウェブの、道具と探索のゾーン）
   searchSense: { name: '索敵', desc: (lv, B) => `ミニマップに、まわり ${B.explore.searchRadius[Math.min(3, lv + 1)] === Infinity ? '階のすべて' : `${B.explore.searchRadius[Math.min(3, lv + 1)]} マス`}の敵が映る`, max: 3, cost: (lv) => 50 + lv * 45 },
@@ -67,7 +67,7 @@ export const BASE_UPGRADES = {
   chestLuck: { name: '宝探しの勘', desc: '宝箱が置かれている確率 +10%', max: 3, cost: (lv) => 40 + lv * 35 },
   // ---- 勇者のウェブの深層（2026-12-07。data/heroWeb.js の deep・battle/heroUps.js）。値は balance.baseUpgradeValues・heroWebDeep ----
   eliteHunt: { name: '狩りの心得', desc: 'エリート・強敵への攻撃のダメージ +8%', max: 5, cost: (lv) => 60 + lv * 45 },
-  skillOffer: { name: '技能の目利き', desc: '技能を選ぶときの候補 +1', max: 1, cost: () => 260 },
+  skillOffer: { name: 'スキルの目利き', desc: 'スキルを選ぶときの候補 +1', max: 1, cost: () => 260 },
   relicOffer: { name: '宝の目利き', desc: '宝箱のレリックの候補 +1', max: 1, cost: () => 240 },
   statusWard: { name: '惑わされぬ心', desc: '一時状態（魅了・油断など）のターン -1（1 ターンより短くはならない）', max: 2, cost: (lv) => 120 + lv * 110 },
   patienceWard: { name: '我慢の耐え', retired: true, noDrain: true, desc: '（効果なし。2026-12-16 から、吸われる量を減らすノードはない）', max: 5, cost: (lv) => 60 + lv * 45 },

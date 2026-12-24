@@ -95,7 +95,7 @@ export const fountainMethods = {
       }
       this.exp.refresh?.();
     });
-    if (!quiet) this.emit('log', 'girlNote', { text: `泉に、雫 ${take.length} つが捧げられた（この階の女の子 ${seen.size} 人のスキルウェブが進んだ）` });
+    if (!quiet) this.emit('log', 'girlNote', { text: `泉に、雫 ${take.length} つが捧げられた（この階の女の子 ${seen.size} 人のウェブが進んだ）` });
     return mul;
   },
 
@@ -283,7 +283,7 @@ export const fountainMethods = {
     for (let k = 0; k < 3; k++) this.fx({ type: 'ring', delay: 0.15 * k, x: at.x, y: at.y + 6, r: 90 + 70 * k, squash: 0.5, color: k % 2 ? '#ffffff' : '#ff4fa3', width: 6 - k, alpha: 0.9, life: 1.1 });
     this.fx({ type: 'wash', color: '#ff7ab8', alpha: 0.3, mode: 'edge', life: pulses * gap + 1.2, inSec: 0.2 });
     this.fx({ type: 'callout', x: hb.x, y: hy - 160, text: '捧げの泉に、沈められた――', color: '#ffd6ec', size: 34, life: 2.4, wobble: 0.04 });
-    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: '泉の中で、ぜんぶ絞られる（経験値・能力・技能……すべて泉へ）', color: '#ff9fd0', size: 18, life: 2.6 });
+    this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 120, text: '泉の中で、ぜんぶ絞られる（経験値・能力・スキル……すべて泉へ）', color: '#ff9fd0', size: 18, life: 2.6 });
     this.emit('se', { id: 'fountainPlunge', gain: 1.2 });
     this.carryRiteOpen?.('fountain', at, { color: '#ff7ab8', label: '捧げの泉' }, visit, '― 捧げの儀 ―　泉の中で、ぜんぶ絞られる');
     this.emit('offerDrain', { site: 'fountain', color: '#ff9fd0', label: '捧げの泉', hold: true, sec: 0.5 + gap * pulses + 1.0 });
@@ -291,7 +291,7 @@ export const fountainMethods = {
     this.charmStrike?.(e, 'bust', { beats: pulses, gapSec: gap, size: 500, firstBeat: 0.5, power: 3, motion: 'smother', press: 0.25, sound: false });
     // 階の女の子みんなが、泉のまわりに集まって見ている（気づく）
     for (const u of ex.units) if (u.kind === 'enemy' && u.hp > 0 && u !== e) u.lured = true;
-    this.emit('log', 'girlNote', { text: `${e.name}に捧げの泉へ沈められ、泉の中で絞られた（経験値・能力・技能が、ぜんぶ泉へ。この階の女の子みんなのウェブが進み、強くなる）` });
+    this.emit('log', 'girlNote', { text: `${e.name}に捧げの泉へ沈められ、泉の中で絞られた（経験値・能力・スキルが、ぜんぶ泉へ。この階の女の子みんなのウェブが進み、強くなる）` });
     let total = 0;
     for (let i = 0; i < pulses; i++) {
       this.later(0.5 + gap * i, () => {

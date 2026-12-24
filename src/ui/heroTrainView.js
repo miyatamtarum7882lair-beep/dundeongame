@@ -4,7 +4,7 @@
 //   武闘家ちゃんがいるときの稽古（いくつもの値がいっしょに上がる）は ui/companionView.js
 import { pillarChoices, previewGain, applyTrain, trainReady, STAT_LABEL } from '../battle/heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
-import { el } from './uiKit.js';
+import { UI, el, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 
 /** 鍛えた結果の 1 行（「口の耐性 +8 → +16」など） */
 export function gainLine(r) {
@@ -20,27 +20,22 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
     background: 'radial-gradient(ellipse at center, rgba(40, 20, 50, 0.72), rgba(8, 5, 12, 0.9))'
   });
   const panel = el('div', '', {
-    display: 'flex', flexDirection: 'column', gap: '10px', padding: '20px 24px', width: 'min(720px, 94vw)', maxHeight: '92vh', overflowY: 'auto', borderRadius: '18px',
-    background: 'linear-gradient(160deg, rgba(50,30,70,.96), rgba(18,10,26,.98))', border: '2px solid #c9a0ff', boxShadow: '0 0 26px #c9a0ff55'
+    display: 'flex', flexDirection: 'column', gap: '10px', padding: '20px 24px', overflowY: 'auto', borderRadius: '18px',
+    boxSizing: 'border-box', background: 'rgba(28,16,36,.97)', border: `1px solid ${UI.panelLine}`
   });
   root.append(panel);
-  const head = el('div', '', { display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' });
-  const state = el('div', '', { fontSize: '14px', marginLeft: 'auto', fontWeight: 'bold' });
-  head.append(el('div', '鍛錬の柱', { fontSize: '24px', fontWeight: 'bold', color: '#c9a0ff' }),
-    el('div', '稽古をつけてくれた子は、もういない。……ひとりで、ひとつだけ鍛える（1 周に 1 回）', { fontSize: '13px', color: '#cbbbd0' }), state);
+  fitPanel(panel, { scale: uiScaleOf(save), w: 720, h: 0 });
+  panel.style.maxHeight = `calc((100vh - 32px) / ${uiScaleOf(save)})`;
+  const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px' });
+  const state = el('div', '', { fontSize: '14px', color: '#cbbbd0', marginBottom: '4px' });
+  head.append(el('div', '鍛錬の柱', { fontSize: '22px', fontWeight: 'bold', color: '#c9a0ff', flex: '1' }), closeButton(() => finish()));
   const list = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' });
   const msg = el('div', '', { minHeight: '1.3em', color: '#ff9fd0', fontSize: '14px', fontWeight: 'bold' });
-  const close = el('button', '閉じる（Esc）', {
-    alignSelf: 'flex-end', padding: '8px 18px', borderRadius: '12px', cursor: 'pointer', font: 'inherit', fontWeight: 'bold',
-    color: '#eee', background: 'rgba(255,255,255,.08)', border: '1px solid rgba(255,255,255,.3)'
-  });
-  close.type = 'button';
-  panel.append(head, list, msg, close);
+  panel.append(head, state, list, msg);
 
   const render = () => {
     const ready = trainReady(p);
-    state.textContent = ready ? '♥ この周回は、まだ鍛えられる' : 'この周回は、もう鍛えた（冒険から戻ると、また）';
-    state.style.color = ready ? '#ffd6ec' : '#8a7a90';
+    state.textContent = ready ? '稽古をつけてくれた子は、もういない。……ひとりで、ひとつだけ鍛える' : 'もう鍛えた。次の冒険から戻ると、また鍛えられる';
     list.textContent = '';
     for (const c of pillarChoices(B)) {
       const rows = previewGain(p, B, c.gain);
@@ -51,7 +46,7 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
       const b = el('button', '', {
         display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', padding: '8px 12px', borderRadius: '12px', textAlign: 'left',
         font: 'inherit', color: on ? '#fff' : '#8a7a90', cursor: on ? 'pointer' : 'default',
-        background: on ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.02)', border: `1px solid ${on ? color : '#ffffff22'}`
+        background: on ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.02)', border: 'none'
       });
       b.type = 'button';
       b.disabled = !on;
@@ -63,7 +58,7 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
         b.addEventListener('click', () => {
           const got = applyTrain(p, B, c.gain);
           if (!got.length) return;
-          msg.textContent = `鍛えた：${got.map(gainLine).join('・')}`;
+          msg.textContent = `鍛えた：${got.map(gainLine).join('、')}`;
           playSE('learn');
           onChange?.();
           render();
@@ -88,7 +83,6 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
     ev.stopPropagation();
     finish();
   };
-  close.addEventListener('click', finish);
   root.addEventListener('pointerdown', (ev) => { if (ev.target === root) finish(); });
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);

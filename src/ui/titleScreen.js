@@ -75,9 +75,8 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
     b.type = 'button';
     b.classList.add('rich-btn');
     if (primary) {
-      b.classList.add('rich-primary', 'rich-pulse');
+      b.classList.add('rich-title');
       const h = el('span', '♥', { marginRight: '10px', color: '#ffe3f2' });
-      h.classList.add('rich-heart');
       b.append(h);
     }
     b.append(document.createTextNode(label));

@@ -2,7 +2,7 @@
 // 拠点の案内猫：ゲームの仕組みの Q&A。左の話題を選ぶと、猫が答える（主人公は話さない。話題を選ぶだけ）。
 //   数値は balance.js から読むので、調整しても答えがずれない。Esc で閉じる
 import { CORRUPTION } from '../data/corruption.js';
-import { PINK, el, button } from './uiKit.js';
+import { PINK, UI, el, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 
 const pc = (v) => `${Math.round(v * 100)}%`;
 
@@ -23,10 +23,10 @@ export function guideTopics(B) {
       `じっくり狙いたいときは、その場で長押しにゃ。輪が満ちると時間が止まって、当たるマスが見えるにゃ。マウスを向けた方向へ、離すと攻撃するにゃ。`,
       'スキルは、左上の枠をクリックにゃ。時間が止まるから、マウスで向きを選んで、もう一度クリックで発動にゃ。右クリックで取り消せるにゃ。',
       '右クリックは、その方向を向くだけにゃ。敵の上で右ボタンを長押しすると、その子のことを調べられるにゃ。',
-      '右下の ▶▶ で早送り、上の「♥ ステータス」（M）でアイテム・能力・永続デバフ・ログ・地図。アイテムは、ステータスで押すか数字キーで、すぐ使えるにゃ。設定の「画面・操作」で、長押しの長さや選択肢の制限時間も変えられるにゃ。'
+      '右下の ▶▶ で早送り、上の「ステータス」（M）でアイテム・能力・永続デバフ・ログ・地図。アイテムは、ステータスで押すか数字キーで、すぐ使えるにゃ。設定の「画面・操作」で、長押しの長さや選択肢の制限時間も変えられるにゃ。'
     ] },
     { id: 'fall', q: '堕ち度', a: [
-      `ダンジョンに入るたびに 0 から。絶頂するたびに 1 段深くなるにゃ（${names}）。`,
+      `ダンジョンに入るたびに 0 から。誘いに乗ったり、自分から負けに向かったりするたびに深くなるにゃ（${names}）。`,
       `1 段ごとに、吸われる経験値が +${pc(F.drainPerLevel)}、削られる我慢が +${pc(F.mpPerLevel)}。一度に吸われる上限も増えるにゃ。`,
       `絶頂で減る HP も、段が深いほど増えるにゃ（最大HPの ${pc(F.climaxHp[0])}〜${pc(F.climaxHp[CORRUPTION.max])}）。HP が 0 になったら、負けにゃ。`,
       '深く堕ちた冒険ほど、雪辱ポイントは多めにもらえるにゃ。……ほどほどにするにゃ？'
@@ -78,16 +78,16 @@ export function guideTopics(B) {
       '宝箱には、ときどき呪いのレリックが混ざっているにゃ。大きな得と、重い代償。選んだら、自分では外せないにゃ。',
       '代償は、選ぶ前から見えているにゃ。いらなければ、選ばなければいいにゃ。'
     ] },
-    { id: 'skill', q: '技能', a: [
-      `敵を ${B.runSkills.everyKills} 体倒すごとに、その冒険だけの技能を 1 つ選べるにゃ。ステータス画面の「次の技能まで」が目安にゃ。`,
-      '押して使うスキルは 4 枠にゃ。武器技 2 つ（固有技と範囲技。はじめから持っていて、使うほど・技能を選ぶほどレベルが上がる）と、汎用スキル 2 つにゃ。'
+    { id: 'skill', q: 'スキル', a: [
+      `敵を ${B.runSkills.everyKills} 体倒すごとに、その冒険だけのスキルを 1 つ選べるにゃ。ステータス画面の「次のスキルまで」が目安にゃ。`,
+      '押して使うスキルは 4 枠にゃ。武器技 2 つ（固有技と範囲技。はじめから持っていて、使うほど・同じスキルを選ぶほどレベルが上がる）と、汎用スキル 2 つにゃ。'
     ] },
     { id: 'rp', q: '雪辱ポイント', a: [
       '負けたとき・ステージをクリアしたときにもらえるにゃ。冒険で余ったお金も、雪辱ポイントに換わるにゃ。',
-      '雪辱の祭壇で、我慢の最大値や耐性などを強化できるにゃ。武器の棚で、新しい武器の開放にも使うにゃ。'
+      '勇者のウェブで、我慢の最大値や攻撃力などを強くできるにゃ。武器の棚で、新しい武器の開放にも使うにゃ。'
     ] },
     { id: 'merchant', q: '行商ちゃん', a: [
-      'ダンジョンのどこかに、行商ちゃんがいることがあるにゃ。道具を買ったり、吸われた力を少し呼び戻してもらえたりするにゃ。',
+      'ダンジョンのどこかに、行商ちゃんがいることがあるにゃ。道具を買ったり、吸われたレベルを少し戻してもらえたりするにゃ。',
       '盗まれた道具の買い戻しもしてくれるにゃ。お金は大事にするにゃ。'
     ] },
     { id: 'detour', q: '寄り道', a: [
@@ -104,7 +104,7 @@ export function guideTopics(B) {
 /**
  * @param {{ B: object, save: object, onClose: () => void }} o
  */
-export function openGuideCatView({ B, onClose }) {
+export function openGuideCatView({ B, save = null, onClose }) {
   const topics = guideTopics(B);
   let cur = null;
   const root = el('div', '', {
@@ -112,19 +112,20 @@ export function openGuideCatView({ B, onClose }) {
     background: 'radial-gradient(ellipse at center, rgba(40, 20, 50, 0.5), rgba(8, 5, 12, 0.8))', backdropFilter: 'blur(3px)'
   });
   const panel = el('div', '', {
-    display: 'grid', gridTemplateColumns: '220px 1fr', gap: '16px', padding: '18px 22px', width: 'min(900px, 94vw)', height: 'min(560px, 90vh)', boxSizing: 'border-box',
-    borderRadius: '18px', background: 'linear-gradient(160deg, rgba(60,30,70,.96), rgba(20,10,26,.98))', border: '2px solid #ffb9dc', boxShadow: '0 0 26px #ffb9dc55'
+    display: 'grid', gridTemplateColumns: '220px 1fr', gap: '16px', padding: '18px 22px', boxSizing: 'border-box',
+    borderRadius: '18px', background: 'rgba(28,16,36,.97)', border: `1px solid ${UI.panelLine}`
   });
   root.append(panel);
+  fitPanel(panel, { scale: uiScaleOf(save), w: 900, h: 560 });
   const list = el('div', '', { display: 'flex', flexDirection: 'column', gap: '5px', overflowY: 'auto', paddingRight: '4px' });
   const right = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '0' });
   panel.append(list, right);
 
   const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px' });
   const face = el('div', '🐈', { fontSize: '44px', lineHeight: '1' });
-  head.append(face, el('div', '案内猫', { fontSize: '22px', fontWeight: 'bold', color: '#ffd6ec' }), el('div', '', { flex: '1' }), button('閉じる（Esc）', () => finish(), { small: true }));
+  head.append(face, el('div', '案内猫', { fontSize: '22px', fontWeight: 'bold', color: '#ffd6ec' }), el('div', '', { flex: '1' }), closeButton(() => finish()));
   const bubble = el('div', '', {
-    flex: '1', overflowY: 'auto', padding: '16px 18px', borderRadius: '16px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,190,225,.3)',
+    flex: '1', overflowY: 'auto', padding: '16px 18px', borderRadius: '16px', background: 'rgba(255,255,255,.05)',
     fontSize: '16px', lineHeight: '1.8', color: '#fff0f7'
   });
   right.append(head, bubble);
@@ -133,7 +134,7 @@ export function openGuideCatView({ B, onClose }) {
   for (const t of topics) {
     const b = el('button', t.q, {
       textAlign: 'left', padding: '8px 12px', borderRadius: '10px', cursor: 'pointer', font: 'inherit', fontSize: '14px', fontWeight: 'bold',
-      color: '#fff', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,190,225,.2)'
+      color: '#fff', background: 'transparent', border: 'none'
     });
     b.type = 'button';
     b.addEventListener('click', () => show(t.id));
@@ -145,8 +146,7 @@ export function openGuideCatView({ B, onClose }) {
     cur = id;
     const t = topics.find((x) => x.id === id);
     for (const [k, b] of btns) {
-      b.style.background = k === id ? `${PINK}55` : 'rgba(255,255,255,.06)';
-      b.style.borderColor = k === id ? PINK : 'rgba(255,190,225,.2)';
+      b.style.background = k === id ? `${PINK}44` : 'transparent';
     }
     bubble.textContent = '';
     bubble.append(el('div', t.q, { fontSize: '18px', fontWeight: 'bold', color: '#ffb9dc', marginBottom: '8px' }));

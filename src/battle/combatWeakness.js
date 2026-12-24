@@ -71,7 +71,7 @@ export const weaknessMethods = {
       run.gooHeld = [];
       const p = this.p;
       p.gooLost = [...(p.gooLost ?? []), ...held.map((n) => n.id)];
-      this.emit('log', 'girlNote', { text: `黒い粘液の子に吸い込まれたまま、階を移った……スキルウェブ「${held.map((n) => n.name).join('・')}」は、もう戻らない` });
+      this.emit('log', 'girlNote', { text: `黒い粘液の子に吸い込まれたまま、階を移った……勇者のウェブの「${held.map((n) => n.name).join('・')}」は、もう戻らない` });
       this.gainMark('gooGirl', held.length, { delay: 0.8 });
     }
     if ((run.floor ?? 1) <= 1 && markAdd(this.p, 'shrinkTurns') > 0) run.shrinkUntil = (this.exp?.turnCount ?? 0) + 9999;   // 1 階のあいだ小さいまま

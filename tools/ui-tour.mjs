@@ -1,0 +1,88 @@
+// 画面（メニュー・店・図鑑など）を、同じ中身のセーブで、つづけて撮る（docs/ui-rules.md の 7 章）
+//   node tools/ui-tour.mjs 出力先 [--ui normal|large|xlarge] [--only 02,05,20] [--part base|stage]
+//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜17：拠点、20〜25：ステージ）。部分ごとに分けて、同時に走らせるとよい
+import fs from 'node:fs';
+import { launch } from './proof/harness.mjs';
+
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
+const out = args[0] && !args[0].startsWith('--') ? args[0] : 'tools/out/ui';
+const ui = opt('ui', 'large');
+const only = opt('only', '').split(',').filter(Boolean);
+const part = opt('part', '');
+const want = (name) => !only.length || only.some((x) => name.startsWith(x));
+fs.mkdirSync(out, { recursive: true });
+
+const H = await launch({ width: 1280, height: 720 });
+let p;
+const click = async (label, exact = false) => {
+  const hit = exact ? `x.textContent.trim() === ${JSON.stringify(label)}` : `x.textContent.includes(${JSON.stringify(label)})`;
+  const ok = await p.run(`const b = [...document.querySelectorAll('button')].filter((x) => x.getClientRects().length && ${hit}).at(-1); b?.click(); return Boolean(b);`);
+  if (!ok) console.log(`  ボタンが無い：${label}`);
+};
+const shot = async (name, sec = 0.6) => { await p.step(sec); if (want(name)) await p.shot(name); };
+const esc = async () => { await p.key('Escape', 'Escape', 27); await p.step(0.3); };
+/** 画面をひとつ：開く → 撮る → （中を動かして撮る）→ Esc で閉じる → ポーズが開いていないか見る */
+const page = async (name, open, more = null) => {
+  if (!want(name)) return;
+  await open();
+  await shot(name);
+  await more?.();
+  await esc();
+  if (await p.run(`${p.G} return g.clock.reasons.has('esc');`)) { console.log(`  Esc で閉じたあとに、ポーズが開いた：${name}`); await esc(); }
+};
+const view = (file, call) => p.run(`${p.G} const m = await import('/src/ui/${file}.js'); ${call} return 1;`);
+
+/** 出会い・敗北・弱さ・雪辱ポイントが、少しずつあるセーブにする */
+const fill = () => p.run(`${p.G} const P = g.save.persistent; g.save.settings.uiScale = '${ui}';
+  const W = await import('/src/battle/weakness.js'); const D = await import('/src/battle/defeatMarks.js'); const E = await import('/src/data/enemies.js');
+  const MD = await import('/src/data/defeatMarks.js'); const T = await import('/src/battle/webTrade.js');
+  W.addWeakness(P, g.B, 'foot', 7);
+  D.addMark(P, MD.DEFEAT_MARK_IDS[0], 2);
+  const ids = (window.__ids = E.ENEMIES.slice(0, 9).map((e) => e.id));
+  ids.forEach((id, i) => {
+    const d = E.ENEMIES_BY_ID[id];
+    const lost = i % 3;
+    P.codex.entries[id] = { seen: true, encounters: 6 + i, kills: 3 + i, defeats: lost, seenSkills: d.skills.slice(0, 1), defeatsBySkill: lost ? { [d.bindSkills[0]]: lost } : {}, defeatFloors: lost ? { 'dungeon:3': lost } : {} };
+  });
+  P.stageClears = { ...(P.stageClears ?? {}), dungeon: 2, meadow: 2 };
+  P.consumables.manaVial = 3;
+  for (let i = 0; i < 6; i++) T.sellWebNode(P, ids[0], 'charm', g.B);
+  P.rp = 640;
+  return 1;`);
+
+try {
+  if (part !== 'stage' && (!only.length || only.some((x) => x < '20'))) {
+    p = await H.open({ seed: 7, stage: null, outDir: out, scale: 1 });
+    await fill();
+    await p.run(`${p.G} g.showBaseCamp(); return 1;`);
+    await p.step(1.5);
+    await shot('00_base');
+    if (want('01')) { await click('夢の門へ'); await shot('01_gate'); await click('夢の門へ'); await p.step(0.2); }
+    await page('02_rack', () => click('武器の棚'), async () => { await p.run(`[...document.querySelectorAll('div')].filter((d) => d.style.minHeight === '220px')[1]?.dispatchEvent(new MouseEvent('mouseenter')); return 1;`); await shot('02_rack_compare'); });
+    await page('03_status', () => click('ステータス', true));
+    await page('04_board', () => click('旅の掲示板'));
+    await page('05_web', () => click('勇者のウェブ'));
+    await page('06_exchange', async () => { await click('勇者のウェブ'); await p.step(0.5); await click('堕ちた者の交換所'); });
+    await page('07_altar', () => click('織り直しの祭壇'));
+    await page('08_codex', () => click('図鑑', true), async () => { for (const [i, t] of ['技', 'ウェブ'].entries()) { await click(t, true); await shot(`08_codex${i + 1}`); } });
+    await page('09_recollection', () => click('回想部屋'));
+    await page('10_settings', () => click('設定', true), async () => { await p.run(`for (const d of document.querySelectorAll('div')) if (d.scrollHeight > d.clientHeight + 40 && getComputedStyle(d).overflowY === 'auto') d.scrollTop = 99999; return 1;`); await shot('10_settings_end'); });
+    await page('11_priest', () => click('僧侶ちゃん'));
+    await page('12_train', () => view('heroTrainView', 'm.openHeroTrainView({ B: g.B, save: g.save });'));
+    await page('14_girl', () => p.run(`${p.G} g.openStatueCodex(window.__ids[1], () => {}); return 1;`));
+    await page('15_map', () => view('webMapView', 'm.openWebMap({ B: g.B, save: g.save, onPick() {}, onClose() {} });'), async () => { await p.run(`document.querySelector('button[aria-label="全体図の見方"]')?.click(); return 1;`); await shot('15_map_help'); });
+    await page('16_charm', () => p.run(`${p.G} g.openCharmEditor(window.__ids[1], () => {}); return 1;`));
+  }
+  if (part !== 'base' && (!only.length || only.some((x) => x >= '20'))) {
+    p = await H.open({ seed: 7, stage: 'dungeon', warmSec: 2.5, outDir: out, scale: 1 });
+    await fill();
+    await p.run(`${p.G} const R = await import('/src/data/runSkills.js'); const run = g.save.currentRun; run.gold = 180; run.runSkills = { ...run.runSkills };
+      for (const s of R.RUN_SKILLS.filter((x) => x.active).slice(0, 3)) run.runSkills[s.id] = 1;
+      run.quests = [{ thief: 'シーフちゃん', items: ['気付けの小瓶'], state: 'active' }]; return 1;`);
+    await page('20_shop', () => p.run(`${p.G} g.openShop(); return 1;`));
+    await page('21_status', () => click('ステータス', true), async () => { for (const [i, t] of ['装備', '能力・デバフ', 'スキル', '記録'].entries()) { await click(t, true); await shot(`21_status${i + 1}`); } });
+    await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.speciesId && x.kind !== 'prop')); return 1;`));
+  }
+  if (H.problems.length) console.log(H.problems.slice(0, 8));
+} finally { await H.close(); }

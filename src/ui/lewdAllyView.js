@@ -6,7 +6,7 @@ import { LEWD_ALLIES, LEWD_WEBS, LEWD_TECHS, LEWD_RELEASE, LEWD_GESTURES, TECH_B
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { figureOf, choiceCard } from './companionView.js';
-import { el, button, typewriter, floatAnim } from './uiKit.js';
+import { el, button, closeButton, typewriter, floatAnim } from './uiKit.js';
 
 const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 
@@ -21,7 +21,7 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     position: 'fixed', inset: '0', zIndex: '940', fontFamily: B.ui.fontFamily, color: '#fff', overflow: 'hidden',
     background: `radial-gradient(ellipse at 24% 45%, ${C.ring}33, transparent 55%), radial-gradient(ellipse at center, rgba(50, 14, 42, 0.86), rgba(10, 4, 12, 0.96))`, backdropFilter: 'blur(6px)'
   });
-  const close = button('閉じる（Esc）', () => finish(), { small: true });
+  const close = closeButton(() => finish());
   Object.assign(close.style, { position: 'absolute', top: '18px', right: '22px' });
   // 左：立ち絵と名札
   const left = el('div', '', { position: 'absolute', left: '4vw', top: '4vh', bottom: '30vh', width: '34vw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' });

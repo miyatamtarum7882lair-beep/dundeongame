@@ -62,8 +62,8 @@ export function createStageFlow({
     showWebRecapIfAny();
     if (room === 'camp') {
       const last = STAGES_BY_ID[save.persistent.lastStageId];
-      floatLog.push({ text: last ? `夢の入り口：目の前の「もう一度の門」で、${last.name}へ入り直せる。左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度。右の「拠点の用事」からも、すぐ開ける` : '夢の入り口：左に雪辱（勇者ウェブ・レベルもどし薬）、右に支度、奥に夢の門。右の「拠点の用事」からも、すぐ開ける', color: 'gold', mark: '✦', importance: 'major' });
-      if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（左のレベルもどし薬・右の帯の「Lv もどし」）', color: 'gold', mark: '▲', importance: 'major' });
+      floatLog.push({ text: last ? `夢の入り口：目の前の「もう一度の門」で、${last.name}へ入り直せる` : '夢の入り口：できることは、右の「拠点の用事」から', color: 'gold', mark: '✦', importance: 'major' });
+      if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（レベルもどし薬）', color: 'gold', mark: '▲', importance: 'major' });
     }
     dock()?.dirty();
   }

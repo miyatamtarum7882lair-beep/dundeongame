@@ -213,7 +213,7 @@ export const densityMethods = {
         this.absorbHeroNode?.(u, { points: W.points, talk: i === 0 ? 0.5 : 0 });
       });
     }
-    this.emit('log', 'girlNote', { text: `濃さに混ざっていたスキルウェブが、${n} つ、いっしょに吸われた（そのノードは閉じる。吸った子のウェブの「奪った力の枠」に宿る）` });
+    this.emit('log', 'girlNote', { text: `濃さに混ざっていた勇者のウェブのノードが、${n} つ、いっしょに吸われた（そのノードは閉じる。吸った子のウェブの「奪った力の枠」に宿る）` });
     return n;
   },
 

@@ -166,7 +166,7 @@ export class HeroWebLossFx {
     g.lineJoin = 'round';
     g.font = `900 11px ${this.font}`;
     g.fillStyle = '#9fd0ff';
-    g.fillText('あなたのスキルウェブ', x + 9, y + 7);
+    g.fillText('勇者のウェブ', x + 9, y + 7);
     // 開いているノードの数（右上）
     {
       const n1 = c.count1 ?? 0;

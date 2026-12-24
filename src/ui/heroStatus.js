@@ -104,10 +104,11 @@ export function resistChips(now, before = null) {
 const armorLabel = (s) => (s.armor ? `${s.armor.name}（${s.armor.text}）` : 'なし');
 const accLabel = (s) => s.accessories.filter(Boolean).map((r) => r.name).join('・') || 'なし';
 
-/** 比べ表（before → now。変わったところに色） */
-export function statusTable(now, before = null) {
+/** 比べ表（before → now。変わったところに色）。changedOnly：変わる行だけ出す */
+export function statusTable(now, before = null, { changedOnly = false } = {}) {
   const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '7px 16px', fontSize: '15px', alignItems: 'center' });
   const row = (label, text, { num = null, prev = null, color = '#fff0f7' } = {}) => {
+    if (changedOnly && (prev === null || prev === text)) return;
     grid.append(el('div', label, { color: '#cbbbd0' }));
     const v = el('div', '', { fontWeight: 'bold', color });
     if (before && prev !== null && prev !== text) {
@@ -124,14 +125,15 @@ export function statusTable(now, before = null) {
   row('与えるダメージ', dmg(now), { prev: before ? dmg(before) : null, num: before ? { now: now.dmgMax, before: before.dmgMax } : null, color: '#ffe066' });
   row('最大HP', String(now.maxHp), { prev: before ? String(before.maxHp) : null, num: before ? { now: now.maxHp, before: before.maxHp } : null });
   row('我慢の最大値', String(now.maxMp), { prev: before ? String(before.maxMp) : null, num: before ? { now: now.maxMp, before: before.maxMp } : null });
-  grid.append(el('div', '耐性', { color: '#cbbbd0' }), resistChips(now.resist, before?.resist ?? null));
+  if (!changedOnly || PARTS.some((a) => now.resist[a] !== before?.resist?.[a])) grid.append(el('div', '耐性', { color: '#cbbbd0' }), resistChips(now.resist, before?.resist ?? null));
   return grid;
 }
 
 /** 装備を変える画面に添える「ステータスの変化」 */
 export function compareBox(before, after, { title = 'ステータスの変化' } = {}) {
-  const box = el('div', '', { padding: '10px 14px', borderRadius: '12px', background: 'rgba(0,0,0,.28)', border: '1px solid rgba(255,190,225,.25)' });
+  const box = el('div', '', { padding: '10px 14px', borderRadius: '12px', background: 'rgba(0,0,0,.28)' });
   box.append(el('div', title, { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginBottom: '6px' }));
-  box.append(statusTable(after, before));
+  const table = statusTable(after, before, { changedOnly: true });   // 変わらない行は、出さない（何が変わるかだけを見せる）
+  box.append(table.childElementCount ? table : el('div', 'いまと同じ', { fontSize: '14px', color: '#cbbbd0' }));
   return box;
 }

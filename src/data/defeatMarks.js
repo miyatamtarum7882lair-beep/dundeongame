@@ -12,7 +12,7 @@ export const MARK_PLACES = {
   relation: 'ステータス欄（関係）',
   title: '肩書き',
   screen: '画面のふち',
-  web: 'スキルウェブの画面',
+  web: '勇者のウェブの画面',
   mpBar: '我慢のバー',
   sprite: '主人公の姿',
   minimap: 'ミニマップ',
@@ -42,7 +42,7 @@ export const DEFEAT_MARKS = {
   },
   gooGirl: {
     girls: ['gooGirl'], place: 'web', icon: '黒', color: '#8a6a9e', maxStacks: 20,
-    text: 'スキルウェブの黒く染まった穴',
+    text: '勇者のウェブの黒く染まった穴',
     debuff: { name: '粘液の染み', desc: '黒い粘液の子に、ノードを吸い込まれる確率 +10%（穴 1 つごと）', key: 'gooAbsorb', per: 0.1 }
   },
   witchSuccubus: {

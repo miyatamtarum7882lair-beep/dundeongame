@@ -105,7 +105,7 @@ export function createBaseActions({
       exploration.startBase(to, { arrive: true });
       const hb = combat.body(exploration.hero);
       combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#ffd0e6'], count: 22, speed: [60, 180], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-      floatLog.push({ text: to === 'gallery' ? '面影の間：夢で出会った子たちの面影が並ぶ。前に立って調べると、キャラ設定（一枚絵・チャームポイント・見た目）。魔法陣の左に図鑑の書架、右に回想の水晶。魔法陣から、野営地へ戻れる' : '野営地に戻った', color: 'gold', mark: '✦' });
+      floatLog.push({ text: to === 'gallery' ? '面影の間：面影の前に立って調べると、その子の設定を変えられる' : '野営地に戻った', color: 'gold', mark: '✦' });
     });
   }
 
@@ -146,7 +146,7 @@ export function createBaseActions({
       }
       case 'weaponRack': openWeaponRack(); break;
       case 'trainPillar': audio.playSE('heartPop'); openBaseOverlay('train', (done) => openHeroTrainView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done, playSE: (id) => audio.playSE(id) })); break;
-      case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onOldMenu: () => { done(); openMenu('base'); } })); break;
+      case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onExchange: () => { done(); openMenu('exchange'); } })); break;
       case 'webAltar': audio.playSE('heartPop'); openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
       case 'levelPotion': drinkLevelPotion(); break;
       case 'supplyBox': {
@@ -158,7 +158,7 @@ export function createBaseActions({
         } else {
           audio.playSE('tick');
           const tg = refillTargets(save.persistent, B);
-          floatLog.push({ text: `補充の箱：もう足りている（${Object.entries(tg).map(([id, n]) => `${ITEMS[id]?.name ?? id} ${n}`).join('・')} まで。勇者のスキルウェブ「補充の心得」で増える）`, color: 'white', mark: '◇' });
+          floatLog.push({ text: `補充の箱：もう足りている（${Object.entries(tg).map(([id, n]) => `${ITEMS[id]?.name ?? id} ${n}`).join('・')} まで。勇者のウェブ「補充の心得」で増える）`, color: 'white', mark: '◇' });
         }
         break;
       }

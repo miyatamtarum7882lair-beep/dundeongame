@@ -12,7 +12,7 @@ export const DETOURS = [
   },
   {
     id: 'temptation', icon: '❤', name: '誘惑の小部屋', color: '#ff6fb5',
-    desc: '甘い香りの部屋。その場で技能を 1 つ選べる', risk: '経験値の濃さが上がる。次の階の敵が増える'
+    desc: '甘い香りの部屋。その場でスキルを 1 つ選べる', risk: '経験値の濃さが上がる。次の階の敵が増える'
   },
   {
     id: 'treasure', icon: '◆', name: '宝物の間', color: '#ffe066',

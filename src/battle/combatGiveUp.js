@@ -173,7 +173,7 @@ export const giveUpMethods = {
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(u), shapes: ['star', 'heart', 'dot'], colors: ['#7ff0ff', th.main, '#ffffff'], count: 18, size: [4, 9], life: 0.8, spread: 20, glow: true });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `「${name}」を吸い出された……`, color: '#9fe3ff', size: 18, life: 1.6, rise: 12 });
     this.emit('se', { id: 'succubusSuck', tx: u.tx, ty: u.ty, gain: 0.7 });
-    this.emit('log', 'girlNote', { text: `${u.name}に、スキルウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。祭壇で取り返せる）` });
+    this.emit('log', 'girlNote', { text: `${u.name}に、勇者のウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。織り直しの祭壇で取り返せる）` });
     if (Math.random() < talk) this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
     this.emit('persist');
     return true;

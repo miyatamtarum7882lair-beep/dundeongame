@@ -123,7 +123,7 @@ export class DefeatRecapView {
       box.append(h);
       return box;
     };
-    const lost = card('♥ 奪われたもの', '#ff9fd0');
+    const lost = card('奪われたもの', '#ff9fd0');
     const stats = el('div');
     style(stats, { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '5px 18px', fontSize: '15px' });
     const row = (label, value, color = '#fff0f7') => {
@@ -133,7 +133,7 @@ export class DefeatRecapView {
       style(b, { color, fontWeight: 'bold' });
       stats.append(a, b);
     };
-    row('奪われた経験値', `${info.expLost.toLocaleString()} EXP`, '#c08bff');
+    row('経験値', info.expLost.toLocaleString(), '#c08bff');
     row('絶頂させられた回数', `${info.climaxes} 回`, '#ff9fd0');
     row('到達レベル', `Lv${info.peakLevel} → Lv${info.level}`);
     row(`${info.name}に負けた回数`, `${info.defeats} 回`, theme.main);
@@ -141,7 +141,7 @@ export class DefeatRecapView {
     // 倒れたあとの搾取
     const hv = info.harvest;
     if (hv) {
-      if (hv.expLost > 0) row('倒れたあと吸い尽くされた', `${hv.expLost.toLocaleString()} EXP（${hv.enemies.length}人がかり）`, '#c08bff');
+      if (hv.expLost > 0) row('倒れたあと吸い尽くされた', `経験値 ${hv.expLost.toLocaleString()}（${hv.enemies.length} 人がかり）`, '#c08bff');
       for (const text of hv.debuffs) row('刻まれた癖', text, '#ff4fa3');
       if (hv.gold > 0) row('貢がされたお金', `${hv.gold.toLocaleString()} G`, '#ffd36b');
     }
@@ -151,12 +151,12 @@ export class DefeatRecapView {
 
     // さらわれた仲間（2026-12-04）
     const comps = info.companions ?? [];
-    const taken = comps.length ? card('◇ 連れ去られた仲間', '#ff6a8f') : null;
+    const taken = comps.length ? card('連れ去られた仲間', '#ff6a8f') : null;
     for (const c of comps) {
       const r = el('div');
       style(r, {
         display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 10px', marginTop: '4px', borderRadius: '10px',
-        background: 'linear-gradient(90deg, rgba(255, 45, 106, .16), rgba(255, 45, 106, 0))', borderLeft: `3px solid ${c.color}`
+        background: 'rgba(255, 45, 106, .12)'
       });
       const n = el('div', c.name);
       style(n, { fontWeight: 'bold', fontSize: '16px', color: c.color, whiteSpace: 'nowrap' });
@@ -181,7 +181,7 @@ export class DefeatRecapView {
     style(said, { fontWeight: 'bold', color: theme.glow ?? '#ffd6ec', fontSize: '15px' });
     hints.append(said);
     for (const h of info.hints ?? []) {
-      const t = el('div', `♡ ${h}`);
+      const t = el('div', h);
       style(t, { fontSize: '12px', color: '#d9b3ce', marginTop: '2px' });
       hints.append(t);
     }
@@ -246,7 +246,7 @@ export class DefeatRecapView {
       position: 'absolute', left: 'clamp(16px, 5vw, 64px)', top: '50%', transform: 'translateY(-50%)',
       width: 'min(600px, 90vw)', maxHeight: '92vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px'
     });
-    const title = el('div', '♥ 奪われたもの');
+    const title = el('div', '奪われたもの');
     style(title, { fontSize: 'clamp(30px, 5vw, 52px)', fontWeight: '900', letterSpacing: '.12em', color: '#ff9fd0', textShadow: '0 0 20px #ff4fa3, 0 3px 0 rgba(40, 0, 25, .9)' });
     const sub = el('div', 'この冒険で、誰に、何を差し出したか');
     style(sub, { fontSize: '15px', color: '#ffd6ec' });
@@ -269,12 +269,12 @@ export class DefeatRecapView {
     const shown = L.girls.slice(0, 6);
     for (const g of shown) {
       const r = el('div');
-      style(r, { padding: '6px 8px', borderRadius: '10px', borderLeft: `3px solid ${g.color}`, background: 'linear-gradient(90deg, rgba(255, 79, 163, .12), rgba(255, 79, 163, 0))' });
+      style(r, { padding: '6px 8px', borderRadius: '10px', background: 'rgba(255, 79, 163, .08)' });
       const line1 = el('div');
       style(line1, { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' });
       const n = el('span', g.name);
       style(n, { fontWeight: 'bold', fontSize: '16px', color: g.color });
-      const ex = el('span', g.exp > 0 ? `EXP ${g.exp.toLocaleString()}` : '');
+      const ex = el('span', g.exp > 0 ? `経験値 ${g.exp.toLocaleString()}` : '');
       style(ex, { fontSize: '14px', color: '#e0c4ff', fontWeight: 'bold' });
       const cl = el('span', g.climaxes > 0 ? `果てさせられた ${g.climaxes} 回` : '');
       style(cl, { fontSize: '13px', color: '#ff9fd0' });
@@ -296,7 +296,7 @@ export class DefeatRecapView {
     }
     if (L.girls.length > shown.length) {
       const rest = L.girls.slice(shown.length);
-      const more = el('div', `ほか ${rest.length} 人に、EXP ${rest.reduce((a, g) => a + g.exp, 0).toLocaleString()}`);
+      const more = el('div', `ほか ${rest.length} 人に、経験値 ${rest.reduce((a, g) => a + g.exp, 0).toLocaleString()}`);
       style(more, { fontSize: '13px', color: '#d9b3ce', paddingLeft: '8px' });
       list.append(more);
     }
@@ -306,14 +306,14 @@ export class DefeatRecapView {
       const box = el('div');
       style(box, { padding: '8px 12px 10px', borderRadius: '14px', background: 'rgba(30, 6, 30, .72)', border: '1px solid #ff4fa366' });
       if (L.weak.length) {
-        const h = el('div', '♥ 刻まれた弱さ（この冒険で）');
+        const h = el('div', 'この冒険で刻まれた弱さ');
         style(h, { fontSize: '13px', fontWeight: 'bold', color: '#ff4fa3', margin: '2px 0 2px' });
         const w = el('div');
         for (const x of L.weak.slice(0, 10)) w.append(chip(`${x.label} +${Math.round(x.pct * 10) / 10}%`, x.color));
         box.append(h, w);
       }
       if (L.stats.length) {
-        const h = el('div', '◇ 失った能力（戻らない）');
+        const h = el('div', '失った能力（戻らない）');
         style(h, { fontSize: '13px', fontWeight: 'bold', color: '#9fe3ff', margin: '8px 0 2px' });
         const w = el('div');
         for (const x of L.stats) w.append(chip(`${x.label} -${x.amt}${x.unit ?? ''}`, '#9fe3ff'));

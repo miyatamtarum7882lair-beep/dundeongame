@@ -3,6 +3,7 @@
 // チャームポイントは、敵ごとに「チャームポイントの数だけ」枠が固定で並ぶ（追加・削除・「全」は無い）。
 // 画像の隅にあるチャームポイントも中心に置ける（はみ出した部分は透明）。
 // 口・手は、切り出しの中心とは別に「部位の位置」を決められる（少し引いた構図で切り出すとき用。data/charmPoint.js）
+import { closeButton, UI } from './uiKit.js';
 import { buildCharmCanvas } from './charmCanvas.js';
 import { charmCrop } from './boundCharmMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
@@ -15,6 +16,7 @@ import { FOCUS_ATTRS, charmFocus } from '../data/charmPoint.js';
 
 const SRC = 520;       // 1枚絵の表示領域（正方形）
 const PREVIEW = 256;
+const BTN = { padding: '8px 12px', cursor: 'pointer', borderRadius: '9px', color: '#fff', border: `1px solid ${UI.btnLine}`, background: UI.btnBg, font: 'inherit', fontWeight: '600' };
 
 function el(tag, style = {}, props = {}) {
   const node = document.createElement(tag);
@@ -60,7 +62,8 @@ export function openCharmPointEditor({
   const side = el('div', { flex: '1', minWidth: '0', borderLeft: '1px solid #444', padding: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignContent: 'start', gap: '14px', overflowY: 'auto', overflowX: 'hidden', boxSizing: 'border-box' });
   const colA = el('div', { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' });
   const colB = el('div', { display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '0' });
-  side.append(colA, colB);
+  const closeRow = el('div', { gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' });
+  side.append(closeRow, colA, colB);
   root.append(list, center, side);
   if (enemies.length <= 1) list.style.display = 'none';   // 立ち姿から開いた：その子だけ（一覧は出さない）
 
@@ -102,16 +105,16 @@ export function openCharmPointEditor({
   const sizeIn = el('input', { width: '100%' }, {
     type: 'range', min: '0.7', max: '1.8', step: '0.05', value: String(cfg.sizeMul ?? 1)
   });
-  const resetBtn = el('button', { padding: '6px' }, { textContent: 'この敵を初期値に戻す' });
+  const resetBtn = el('button', BTN, { textContent: 'この敵を初期値に戻す' });
   // チャームポイントごとの別の画像（2026-12-01）：その部位だけ、ほかの絵から切り出す
-  const variantBtn = el('button', { padding: '6px' }, { textContent: 'この部位だけ、別の画像を選ぶ' });
-  const variantClearBtn = el('button', { padding: '6px' }, { textContent: 'この部位の別の画像をやめる（一枚絵に戻す）' });
+  const variantBtn = el('button', BTN, { textContent: 'この部位だけ、別の画像を選ぶ' });
+  const variantClearBtn = el('button', BTN, { textContent: 'この部位の別の画像をやめる（一枚絵に戻す）' });
   const variantInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
   const variantNote = el('div', { color: '#cbbbd0', fontSize: '12px' });
-  const portraitBtn = el('button', { padding: '6px' }, { textContent: 'この敵の画像を選ぶ' });
+  const portraitBtn = el('button', BTN, { textContent: 'この敵の画像を選ぶ' });
   const portraitInput = el('input', { display: 'none' }, { type: 'file', accept: 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp' });
-  const exportBtn = el('button', { padding: '6px' }, { textContent: '設定した一枚絵を、まとめてファイルに書き出す' });
-  const closeBtn = el('button', { padding: '6px' }, { textContent: '閉じる（Esc）' });
+  const exportBtn = el('button', BTN, { textContent: '設定した一枚絵を、まとめてファイルに書き出す' });
+  closeRow.append(closeButton(() => close()));
   const message = el('div', { color: '#ff9ccf', minHeight: '1.2em' });
   // その子の立ち姿（ドット絵の待機モーション）と性格
   const who = el('div', { display: 'grid', gridTemplateColumns: '120px 1fr', gap: '10px', alignItems: 'start' });
@@ -120,7 +123,7 @@ export function openCharmPointEditor({
   who.append(sprite, profile);
   colA.append(who, looksBox, slotTitle, slotBar, focusBar, previewTitle, preview);
   colB.append(zoomLabel, zoom, transparencyLabel, transparency,
-    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, variantNote, variantBtn, variantClearBtn, variantInput, resetBtn, ...(exportPortraits ? [exportBtn] : []), closeBtn, message);
+    innerLabel, inner, sizeLabel, sizeIn, portraitBtn, portraitInput, variantNote, variantBtn, variantClearBtn, variantInput, resetBtn, ...(exportPortraits ? [exportBtn] : []), message);
 
   const buttons = new Map();
   for (const e of enemies) {
@@ -266,7 +269,7 @@ export function openCharmPointEditor({
         b.addEventListener('click', () => { mode = m; syncPointControls(); redraw(); });
         return b;
       };
-      const back = el('button', { padding: '5px 12px', cursor: 'pointer', borderRadius: '6px' }, { textContent: label + 'の位置を中心に戻す' });
+      const back = el('button', { ...BTN, padding: '5px 12px' }, { textContent: label + 'の位置を中心に戻す' });
       back.addEventListener('click', () => {
         delete point.fx;
         delete point.fy;
@@ -320,8 +323,8 @@ export function openCharmPointEditor({
       return;
     }
     profile.append(el('div', { fontWeight: 'bold', margin: '2px 0 4px' }, { textContent: `性格：${pr.archetype}` }));
-    for (const t of pr.traits.slice(0, 4)) profile.append(el('div', { color: '#d9c4e0' }, { textContent: `♡ ${t}` }));
-    const speech = [pr.firstPerson && `一人称「${pr.firstPerson}」`, pr.heroCall && `呼び方「${pr.heroCall}」`].filter(Boolean).join('・');
+    for (const t of pr.traits.slice(0, 4)) profile.append(el('div', { color: '#d9c4e0' }, { textContent: t }));
+    const speech = [pr.firstPerson && `一人称「${pr.firstPerson}」`, pr.heroCall && `呼び方「${pr.heroCall}」`].filter(Boolean).join('　');
     if (speech) profile.append(el('div', { marginTop: '4px', color: '#ffd6ec' }, { textContent: speech }));
     if (pr.tone) profile.append(el('div', { color: '#cbbbd0', fontSize: '12px' }, { textContent: `口調：${pr.tone}` }));
   }
@@ -593,7 +596,6 @@ export function openCharmPointEditor({
     root.remove();
     onClose?.();
   }
-  closeBtn.addEventListener('click', close);
 
   document.body.append(root);
   // 拠点の立ち姿から開いたときは、その子を最初に

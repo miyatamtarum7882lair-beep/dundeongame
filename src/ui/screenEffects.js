@@ -54,8 +54,8 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     g.strokeText('ポーズ（ESC か ▶再開 で戻る）', x, y);   // 暗転は使わない（3.4）
     g.fillText('ポーズ（ESC か ▶再開 で戻る）', x, y);
     g.font = `bold 18px ${B.ui.fontFamily}`;
-    g.strokeText('M：メニュー（ステータス・図鑑・回想部屋・設定）', x, y + 44);
-    g.fillText('M：メニュー（ステータス・図鑑・回想部屋・設定）', x, y + 44);
+    g.strokeText('M：ステータス', x, y + 44);
+    g.fillText('M：ステータス', x, y + 44);
     g.restore();
   }
 

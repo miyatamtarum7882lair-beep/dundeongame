@@ -15,7 +15,7 @@ import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
-import { el, button, typewriter, floatAnim, slideIn } from './uiKit.js';
+import { el, button, closeButton, typewriter, floatAnim, slideIn } from './uiKit.js';
 import { MONK_COURSES, previewGain, applyTrain, trainReady } from '../battle/heroTrain.js';
 import { gainLine } from './heroTrainView.js';
 
@@ -68,7 +68,7 @@ export function mageTopics(B) {
     .replace(/にゃ。/g, 'わ。')
     .replace(/にゃ/g, 'わ');
   return guideTopics(B).map((t) => ({ ...t, a: t.a.map(voice) }))
-    .map((t) => (t.id === 'base' ? { ...t, a: ['ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、ステージを攻略していくしかないの。', '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。祭壇でスキルウェブ、織り直しの祭壇で弱さを消す、柱で鍛錬。オルゴールは勇者のテントの横よ。', '僧侶ちゃんは、弱さを清めたり、吸われた力を呼び戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
+    .map((t) => (t.id === 'base' ? { ...t, a: ['ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、ステージを攻略していくしかないの。', '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。勇者のウェブで強くなって、織り直しの祭壇で弱さを消す。となりの柱で鍛錬もできるわ。オルゴールは勇者のテントの横よ。', '僧侶ちゃんは、弱さを清めたり、吸われたレベルを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
 }
 
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
@@ -146,7 +146,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     background: `radial-gradient(ellipse at 24% 45%, ${C.ring}2e, transparent 55%), radial-gradient(ellipse at center, rgba(40, 20, 50, 0.86), rgba(8, 5, 12, 0.96))`, backdropFilter: 'blur(6px)'
   });
   // 上：閉じる
-  const close = button('閉じる（Esc）', () => finish(), { small: true });
+  const close = closeButton(() => finish());
   Object.assign(close.style, { position: 'absolute', top: '18px', right: '22px' });
   // 左：立ち絵と名札
   const left = el('div', '', { position: 'absolute', left: '4vw', top: '4vh', bottom: '30vh', width: '34vw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: '10px' });
@@ -200,7 +200,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       const li = levelInfo?.();
       const cr = st.confessReady !== false;
       add('✟', '告解する', cr ? 'この冒険で受けた負けを、僧侶ちゃんが読み上げる（勇者さまは、うなずくだけ）。いちばん強い弱さが薄れ、僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
-      add('↺', 'レベルを戻してもらう', li?.can ? `吸われた力を呼び戻す：Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われた力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
+      add('↺', 'レベルを戻してもらう', li?.can ? `Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われたレベルは無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
     if (id === 'monk') {   // 稽古（2026-12-12）：1 周に 1 回。型を選ぶと、いくつもの値がいっしょに上がる（battle/heroTrain.js）

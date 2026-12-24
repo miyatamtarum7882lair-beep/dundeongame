@@ -21,7 +21,7 @@ export function openRunSkillView({ B, options, kills, have, onChoose, title = nu
   root.append(panel);
   panel.append(
     el('div', title ?? `★ 敵を ${kills} 体倒した ★`, { fontSize: '30px', fontWeight: 'bold', color: '#ffe066', textShadow: '0 0 16px rgba(255,224,102,.6)' }),
-    el('div', 'この冒険のあいだだけの技能を、1 つ選べる（拠点に戻ると消える）', { fontSize: '15px', color: '#ffe9c0' })
+    el('div', 'この冒険だけのスキルを、1 つ選ぶ', { fontSize: '15px', color: '#ffe9c0' })
   );
   const row = el('div', '', { display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(220px, 280px))`, gap: '14px' });
   panel.append(row);

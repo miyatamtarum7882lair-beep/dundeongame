@@ -142,22 +142,22 @@ export const DEBUG_ACTIONS = [
   },
   {
     // 2026-12-04：スキルウェブ（persistent.skillTrees）と、ウェブの中央「魔性の力」の記録（webTrophies）を消す。いま階にいる子は、次に出てきたときから
-    id: 'clearGirlWeb', group: 'race', needsRace: true, label: 'この敵のスキルウェブを消す',
+    id: 'clearGirlWeb', group: 'race', needsRace: true, label: 'この敵のウェブを消す',
     run(save, B, { raceId }) {
       const p = save.persistent;
       delete p.skillTrees?.[raceId];
       delete p.webTrophies?.[raceId];
-      return `${ENEMIES_BY_ID[raceId].name} のスキルウェブを消した（いまの階にいる子は、次に出てきたときから）`;
+      return `${ENEMIES_BY_ID[raceId].name} のウェブを消した（いまの階にいる子は、次に出てきたときから）`;
     }
   },
   {
-    id: 'clearGirlWebsAll', group: 'all', label: '女の子のスキルウェブを全て消す',
+    id: 'clearGirlWebsAll', group: 'all', label: '女の子のウェブを全て消す',
     run(save) {
       const p = save.persistent;
       const n = Object.keys(p.skillTrees ?? {}).length;
       p.skillTrees = {};
       p.webTrophies = {};
-      return `女の子のスキルウェブを全て消した（${n} 人分。いまの階にいる子は、次に出てきたときから）`;
+      return `女の子のウェブを全て消した（${n} 人分。いまの階にいる子は、次に出てきたときから）`;
     }
   },
   {

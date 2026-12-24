@@ -3,7 +3,7 @@
 // 開いている間はゲームの時間が止まる。Esc か「閉じる」で戻る。
 // 2026-12-15：スクロールを減らす 2 段組み（左：絵・記録・柔らかさ／右：技）。名前と「閉じる」は上の帯に
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
-import { el, card as kitCard, fitPanel, uiScaleOf } from './uiKit.js';
+import { el, card as kitCard, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 const card = (title) => kitCard(title, { compact: true });
 import { SKILL_DEFS } from '../data/skills.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
@@ -87,8 +87,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   root.classList.add('rich-backdrop');
   const panel = el('div', '', {
     overflowY: 'auto', boxSizing: 'border-box',
-    padding: '14px 18px', borderRadius: '14px', border: `1px solid ${th.main}`, boxShadow: `0 0 30px ${th.main}55`,
-    background: `radial-gradient(ellipse at 12% 0%, ${th.main}26, transparent 50%), rgba(18,13,27,.96)`
+    padding: '14px 18px', borderRadius: '14px', border: `1px solid ${th.main}`, background: 'rgba(18,13,27,.97)'
   });
   root.append(panel);
   {
@@ -99,12 +98,12 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
 
   // 上の帯：名前・レベル・HP・閉じる
   const bar = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '10px', paddingBottom: '8px', borderBottom: `1px solid ${th.main}55` });
-  bar.append(el('div', def?.name ?? race, { fontSize: '22px', fontWeight: '900', color: th.main, textShadow: `0 0 12px ${th.main}88` }));
+  bar.append(el('div', def?.name ?? race, { fontSize: '22px', fontWeight: '900', color: th.main }));
   bar.append(el('div', `Lv${unit.fakeLevel ?? unit.level}`, { fontSize: '16px', fontWeight: 'bold', color: '#ffd36b' }));
   {
     const hpW = el('div', '', { display: 'flex', alignItems: 'center', gap: '6px', color: th.glow, fontSize: '13px' });
     const track = el('div', '', { width: '120px', height: '8px', borderRadius: '4px', background: 'rgba(0,0,0,.5)', overflow: 'hidden', border: '1px solid #ffffff22' });
-    track.append(el('div', '', { width: `${Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))}%`, height: '100%', background: `linear-gradient(90deg, ${th.main}, #ff9dcc)` }));
+    track.append(el('div', '', { width: `${Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100))}%`, height: '100%', background: th.main }));
     hpW.append(el('span', 'HP'), track, el('span', `${Math.max(0, Math.round(unit.hp))} / ${unit.maxHp}`));
     bar.append(hpW);
   }
@@ -116,7 +115,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   cols.append(leftCol, rightCol);
   // 見出し：一枚絵と記録
   const head = el('div', '', { display: 'flex', gap: '12px', alignItems: 'flex-start', marginBottom: '10px' });
-  const art = el('canvas', '', { width: '120px', height: '156px', flexShrink: '0', borderRadius: '10px', border: `2px solid ${th.main}`, background: `radial-gradient(ellipse at 50% 70%, ${th.main}33, #110c16 70%)`, boxShadow: `0 0 16px ${th.main}44` });
+  const art = el('canvas', '', { width: '120px', height: '156px', flexShrink: '0', borderRadius: '10px', background: '#1a1222' });
   art.width = 120;
   art.height = 156;
   void withSpriteFallback(loadPortrait)(race).then((img) => {
@@ -136,10 +135,10 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   const info = el('div', '', { flex: '1', minWidth: '0' });
   if (unit.elite) {
     const ids = unit.elite.traits ?? [unit.elite.trait];
-    info.append(el('div', `★ エリート個体：タフ（HP ×${(1 / B.elite.toughMul).toFixed(1)}）`, { color: '#ffd36b', fontWeight: 'bold' }));
+    info.append(el('div', `エリート個体：タフ（HP ×${(1 / B.elite.toughMul).toFixed(1)}）`, { color: '#ffd36b', fontWeight: 'bold' }));
     for (const id of ids) {
       const T = B.elite.traits[id];
-      if (T) info.append(el('div', `・${T.name}：${T.desc}`, { color: '#ffe9b0', fontSize: '12px' }));
+      if (T) info.append(el('div', `${T.name}：${T.desc}`, { color: '#ffe9b0', fontSize: '12px' }));
     }
     info.append(el('div', '', { marginBottom: '8px' }));
   }
@@ -196,18 +195,12 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
       el('span', `${CAT_NAMES[sdef.category] ?? ''}${learned}`, { fontSize: '12px', color: '#cbbbd0' })
     );
     box.append(top);
-    for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B))) box.append(el('div', `└ ${line}`, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));
+    for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B))) box.append(el('div', line, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));
     skills.append(box);
   }
   rightCol.append(skills);
 
-  const close = el('button', '閉じる（Esc）', {
-    padding: '7px 16px', cursor: 'pointer', color: '#fff', borderRadius: '999px',
-    border: '1px solid #ff9dcc', background: 'linear-gradient(135deg, #c2478b, #6c397f)', font: `600 13px ${B.ui.fontFamily}`
-  });
-  close.type = 'button';
-  close.classList.add('rich-btn', 'rich-primary');
-  bar.append(close);
+  bar.append(closeButton(() => done()));
   const done = () => {
     window.removeEventListener('keydown', onKey, true);
     root.remove();
@@ -220,7 +213,6 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
       done();
     }
   };
-  close.addEventListener('click', done);
   root.addEventListener('pointerdown', (ev) => { if (ev.target === root) done(); });
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);

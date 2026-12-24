@@ -192,7 +192,7 @@ export const escalationMethods = {
         this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `ノード「${name}」が、${e.name}の色に……`, color: th.main, size: 19, life: 2.0, wobble: 0.06 });
         this.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'edge', life: 1.0, inSec: 0.05 });
         this.emit('se', { id: 'debuffDeepen', gain: 0.8 });
-        this.emit('log', 'girlNote', { text: `${e.name}に、スキルウェブのノード「${name}」を書き換えられた（この階のあいだ閉じる。階を移ると戻る）` });
+        this.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブのノード「${name}」を書き換えられた（この階のあいだ閉じる。階を移ると戻る）` });
         this.emit('persist');
         break;
       }

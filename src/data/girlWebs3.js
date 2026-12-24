@@ -56,7 +56,7 @@ export const SOLE_TREE = {
     { name: 'にゅっこ連打', desc: 'ほぐれの上がり方 ×1.5', effects: [flag('sole.fast')] },
     { name: 'ほぐれたまま', desc: 'ほぐれの下がり方が半分', effects: [flag('sole.sticky'), mul('drain', 1.1)] },
     { name: 'こぼれやすい体', desc: 'ほぐれ 50・80 で、踏みこぼしがさらに +1 粒ずつ', effects: [flag('sole.leaky')] },
-    { name: '加護までぽろり', desc: 'にゅっこにゅっこでも、ときどきスキルかスキルウェブのノードがこぼれる（15%）。こぼれるのは、1 階に 2 つまで', effects: [flag('sole.blessing'), mul('climaxDrain', 1.2)] },
+    { name: '加護までぽろり', desc: 'にゅっこにゅっこでも、ときどきスキルか勇者のウェブのノードがこぼれる（15%）。こぼれるのは、1 階に 2 つまで', effects: [flag('sole.blessing'), mul('climaxDrain', 1.2)] },
     { name: '止めてあげない', desc: 'にゅっこにゅっこの拍が、さらに +3', effects: [flag('sole.endless'), mul('drain', 1.15)] }
   ],
   complete: { name: '小悪魔の足踏み大合唱', desc: '新しい技「小悪魔の足踏み大合唱」を覚える。吸う量 ×1.5・絶頂の瞬間 ×1.5',

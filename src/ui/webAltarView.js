@@ -3,7 +3,7 @@
 //   左：永続デバフ「◯◯に弱い」を消す（7% ずつ）
 //   右：上に全体図（2026-12-12：はじめは 1 層目＝子の顔と種族どうしのノード。広げると 2 層目＝ウェブ）。図の子を押して選ぶと、
 //       下に、ゾーンごとの「最後のノードを消す（払う）」「次のノードを開く（少しもらう・消せなくなる）」
-import { el, card } from './uiKit.js';
+import { el, button, card, closeButton, helpTip, fitBar, uiScaleOf } from './uiKit.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
@@ -12,7 +12,7 @@ import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, era
 import { socketsOf, socketReclaim, socketReclaimCost, socketDesc } from '../battle/girlSockets.js';
 import { listMarks } from '../battle/defeatMarks.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
-import { createWebViewer, placeName, sectorOf } from './webWorld.js';
+import { createWebViewer, placeName } from './webWorld.js';
 
 export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = () => {} }) {
   const p = save.persistent;
@@ -20,12 +20,12 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   let message = '';
   let viewer = null;
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column', background: 'rgba(12,8,18,0.97)', color: '#fff', fontSize: '14px' });
-  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '2px solid #9fe3ff55', flexWrap: 'wrap' });
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px', padding: '10px 16px', borderBottom: '1px solid #ffffff22', whiteSpace: 'nowrap' });
   const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
-  const msg = el('div', '', { color: '#ffd6ec', fontSize: '13px' });
-  const closeBtn = el('button', '閉じる（Esc）', { padding: '6px 14px', borderRadius: '10px', border: '1px solid #6b5a75', background: '#2a2030', color: '#fff', cursor: 'pointer', font: 'inherit' });
-  closeBtn.addEventListener('click', () => { close(); onClose?.(); });
-  top.append(el('div', '織り直しの祭壇', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, msg, el('div', '', { flex: '1' }), closeBtn);
+  const msg = el('div', '', { flex: '1', minWidth: '0', color: '#ffd6ec', fontSize: '14px' });
+  top.append(el('div', '織り直しの祭壇', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, msg,
+    helpTip('雪辱ポイントで、あなたの永続デバフと、女の子のウェブを消します。\n\n図で子を押すと、その子のウェブを選べます。消すのは、いちばん後に開いたノードから 1 つずつです。後ろのノードほど、高くなります。\n\n反対に、次のノードをあなたの手で開くと、その子が強くなるかわりに、雪辱ポイントをもらえます。開いたノードは、あとで消せます。\n\n図は、ドラッグで動かし、ホイールで拡大・縮小します。縮めると顔、広げるとウェブが見えます。', { label: '織り直しの祭壇の説明', width: 420 }),
+    closeButton(() => { close(); onClose?.(); }));
   root.append(top);
   const body = el('div', '', { flex: '1', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gap: '16px', padding: '14px 16px', alignItems: 'start' });
   root.append(body);
@@ -33,17 +33,13 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   const right = el('div', '', { display: 'flex', flexDirection: 'column', gap: '12px' });
   body.append(leftBox, right);
   // 全体図（作るのは 1 回だけ。選び直しても、カメラはそのまま）
-  const area = el('div', '', { position: 'relative', height: '62vh', minHeight: '360px', borderRadius: '12px', border: '1px solid #ffffff1a' });
-  const tools = el('div', '', { position: 'absolute', right: '8px', top: '44px', display: 'flex', gap: '6px', zIndex: '3' });
-  const hint = el('div', '縮めると顔と種族どうしのノード、広げるとウェブ。子を押すと選ぶ', { position: 'absolute', left: '10px', bottom: '8px', fontSize: '11px', color: '#9c8aa3', zIndex: '3', pointerEvents: 'none' });
+  const area = el('div', '', { position: 'relative', height: '50vh', minHeight: '340px', borderRadius: '12px', border: '1px solid #ffffff1a' });
+  const tools = el('div', '', { position: 'absolute', right: '8px', bottom: '8px', display: 'flex', gap: '6px', zIndex: '3' });
   const zc = el('div', '');
   right.append(area, zc);
 
-  const btn = (label, fn, { disabled = false, color = '#ff6fb5' } = {}) => {
-    const b = el('button', label, { padding: '5px 10px', borderRadius: '9px', border: `1px solid ${disabled ? '#4a3d52' : color}`, background: disabled ? '#1e1824' : `${color}26`, color: disabled ? '#6f6178' : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', font: 'inherit', fontSize: '12px' });
-    if (!disabled) b.addEventListener('click', fn);
-    return b;
-  };
+  const btn = (label, fn, { disabled = false, color = null } = {}) => button(label, fn, { small: true, disabled, color });
+  const rowStyle = { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: 'rgba(255,255,255,.04)', marginBottom: '6px' };
   const after = (res, okText, se = null) => {
     message = res.ok ? okText : res.message;
     playSE(se ?? (res.ok ? 'holyChime' : 'tick'));
@@ -57,27 +53,29 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
     leftBox.replaceChildren();
     zc.replaceChildren();
     // ---- 左：永続デバフ ----
-    const left = card('永続デバフを消す');
-    left.append(el('div', `「◯◯に弱い」を ${B.weakness.step}% ずつ消す（${eraseWeakCost(B)} ポイント）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px' }));
     const ws = listWeaknesses(p);
-    if (!ws.length) left.append(el('div', 'いまは、永続デバフは無い', { color: '#9c8aa3', fontSize: '13px' }));
+    const marks = listMarks(p);
+    const has = ws.length + marks.length > 0;   // 消すものが無ければ、左の列ごと出さない（図を広く使う）
+    body.style.gridTemplateColumns = has ? `${Math.round(320 * Math.min(1.25, uiScaleOf(save)))}px 1fr` : '1fr';
+    leftBox.style.display = has ? '' : 'none';
+    const left = el('div');
+    if (ws.length) left.append(el('div', '弱さを消す', { fontSize: '16px', fontWeight: 'bold', color: '#ffb9dc', marginBottom: '8px' }));
     for (const w of ws) {
-      const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: '10px', background: 'rgba(255,255,255,.04)', marginBottom: '6px' });
+      const row = el('div', '', rowStyle);
       row.append(el('div', `${w.label} +${Math.round(w.pct * 10) / 10}%`, { flex: '1', color: w.color, fontWeight: 'bold' }));
-      row.append(btn(`−${B.weakness.step}%（${eraseWeakCost(B)}）`, () => after(eraseWeakStep(p, w.id, B), `${w.label}を ${B.weakness.step}% 消した`), { disabled: (p.rp ?? 0) < eraseWeakCost(B), color: '#9fe3ff' }));
+      row.append(btn(`${B.weakness.step}% 消す：${eraseWeakCost(B)} ポイント`, () => after(eraseWeakStep(p, w.id, B), `${w.label}を ${B.weakness.step}% 消した`), { disabled: (p.rp ?? 0) < eraseWeakCost(B) }));
       left.append(row);
     }
     // 負けの証（2026-11-27）：1 つずつ消す。デバフもいっしょに消える
-    const marks = listMarks(p);
     if (marks.length) {
-      left.append(el('div', `負けの証を 1 つずつ消す（${eraseMarkCost(B)} ポイント。対応するデバフも消える）`, { fontSize: '12px', color: '#cbbbd0', margin: '12px 0 8px' }));
+      left.append(el('div', '負けの証を消す', { fontSize: '16px', fontWeight: 'bold', color: '#ffb9dc', margin: ws.length ? '16px 0 8px' : '0 0 8px' }));
       for (const m of marks) {
-        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: '10px', background: 'rgba(255,255,255,.04)', marginBottom: '6px' });
+        const row = el('div', '', rowStyle);
         const info = el('div', '', { flex: '1' });
         info.append(el('div', `${m.def.icon} ${m.def.text}${m.stacks > 1 ? ` ×${m.stacks}` : ''}`, { color: m.def.color, fontWeight: 'bold' }),
-          el('div', `${m.def.debuff.name}：${m.def.debuff.desc}`, { fontSize: '11px', color: '#cbbbd0' }));
+          el('div', `${m.def.debuff.name}：${m.def.debuff.desc}`, { fontSize: '12px', color: '#cbbbd0' }));
         row.append(info);
-        row.append(btn(`消す（${eraseMarkCost(B)}）`, () => after(eraseMarkStep(p, m.id, B), `証「${m.def.debuff.name}」を 1 つ消した`), { disabled: (p.rp ?? 0) < eraseMarkCost(B), color: '#9fe3ff' }));
+        row.append(btn(`消す：${eraseMarkCost(B)} ポイント`, () => after(eraseMarkStep(p, m.id, B), `証「${m.def.debuff.name}」を 1 つ消した`), { disabled: (p.rp ?? 0) < eraseMarkCost(B) }));
         left.append(row);
       }
     }
@@ -85,24 +83,24 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
     // ---- 右：選んだ子のウェブを織り直す ----
     const id = selected?.id ?? null;
     const kind = selected?.kind ?? 'girl';
-    const zcard = card(id ? `${placeName(selected)}（${sectorOf(selected.lineage).name}）のウェブを織り直す${kind === 'girl' && ENEMIES_BY_ID[id] ? `　${webOpenCount(p, id, B)} / ${WEB_NODE_TOTAL}` : ''}` : '敵のウェブを織り直す');
+    const zcard = card(id ? `${placeName(selected)}のウェブ${kind === 'girl' && ENEMIES_BY_ID[id] ? `　${webOpenCount(p, id, B)} / ${WEB_NODE_TOTAL}` : ''}` : '');
     const zcAppend = (...xs) => zcard.append(...xs);
-    if (!id) zcAppend(el('div', '上の全体図で、子を押して選ぶ', { color: '#9c8aa3', fontSize: '13px' }));
-    else if (kind !== 'girl' || !ENEMIES_BY_ID[id]) zcAppend(el('div', kind === 'fallenAlly' ? '堕ちた仲間のウェブは、サキュバスに献上するたびに伸びる。祭壇では織り直せない' : 'エロ仲間のウェブは、誘惑に乗るたびに伸びる。祭壇では織り直せない', { color: '#cbbbd0', fontSize: '12px' }));
-    if (id && kind === 'girl' && ENEMIES_BY_ID[id]) zcAppend(el('div', `消す：いちばん後に開いたノードから 1 つずつ（払う。後ろほど高い）　開く：その子が強くなるかわりに、雪辱ポイント +${B.webTrade.sellGain}（自分で開いたノードも、あとで消せる）`, { fontSize: '12px', color: '#cbbbd0', marginBottom: '8px', lineHeight: '1.5' }));
+    if (!id) zcAppend(el('div', '図の子を押すと、その子のウェブを織り直せる', { color: '#cbbbd0', fontSize: '14px' }));
+    else if (kind !== 'girl' || !ENEMIES_BY_ID[id]) zcAppend(el('div', kind === 'fallenAlly' ? '堕ちた仲間のウェブは、サキュバスに献上するたびに伸びる。祭壇では織り直せない' : 'エロ仲間のウェブは、誘惑に乗るたびに伸びる。祭壇では織り直せない', { color: '#cbbbd0', fontSize: '14px' }));
+    if (id && kind === 'girl' && ENEMIES_BY_ID[id]) zcAppend(el('div', `開くと、${placeName(selected)}が強くなるかわりに、${B.webTrade.sellGain} ポイントもらえる`, { fontSize: '14px', color: '#ff9fd0', marginBottom: '8px' }));
     if (id && kind === 'girl' && ENEMIES_BY_ID[id]) {
       const selected = id;   // 下の処理は、子の ID で
       for (const zone of BRANCH_IDS) {
         const z = zoneState(p, selected, zone, B);
         const cost = eraseNodeCost(p, selected, zone, B);
-        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: `${ZONES[zone].color}14`, border: `1px solid ${ZONES[zone].color}44`, marginBottom: '6px', flexWrap: 'wrap' });
+        const row = el('div', '', rowStyle);
         const info = el('div', '', { flex: '1', minWidth: '220px' });
         info.append(el('div', `${ZONES[zone].label}（${branchLabel(selected, zone)}）　${z.lap > 1 ? `${z.lap} 周目 ` : ''}${Math.min(z.inLap, z.perLap)} / ${z.perLap}`, { fontWeight: 'bold', color: ZONES[zone].color }));
-        info.append(el('div', [z.last ? `最後に開いた：「${z.last}」` : 'まだ開いていない', z.next ? `次：「${z.next}」` : '伸びきっている'].filter(Boolean).join('　'), { fontSize: '12px', color: '#d9c4e0' }));
+        info.append(el('div', [z.last ? `最後に開いた：${z.last}` : 'まだ開いていない', z.next ? `次：${z.next}` : '伸びきっている'].filter(Boolean).join('　'), { fontSize: '12px', color: '#d9c4e0' }));
         row.append(info);
         const canErase = z.opened > 0;
-        row.append(btn(`消す（${cost}）`, () => after(eraseWebNode(p, selected, zone, B), `「${z.last}」を消した`), { disabled: !canErase || (p.rp ?? 0) < cost, color: '#9fe3ff' }));
-        row.append(btn(`開く（+${B.webTrade.sellGain}）`, () => {
+        row.append(btn(`消す：${cost} ポイント`, () => after(eraseWebNode(p, selected, zone, B), `「${z.last}」を消した`), { disabled: !canErase || (p.rp ?? 0) < cost }));
+        row.append(btn(`開く：+${B.webTrade.sellGain} ポイント`, () => {
           const res = sellWebNode(p, selected, zone, B);
           // 戦闘でウェブが進んだときと同じ音（ノード・ブリッジ・中央）
           const se = webOpenSe(res, z.opened, z.total);
@@ -113,18 +111,18 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
       // 一周分消す（2026-11-29）：いまの周のノードを、3 つのゾーンともまとめて
       const plan = eraseLapPlan(p, selected, B);
       if (plan) {
-        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#9fe3ff14', border: '1px solid #9fe3ff44', flexWrap: 'wrap' });
-        row.append(el('div', plan.n ? `一周分消す：${plan.lap} 周目のノード ${plan.n} 個を、3 つのゾーンともまとめて（1 つずつ消すより ${Math.round((1 - (B.webTrade.lapEraseMul ?? 1)) * 100)}% 安い）` : '一周分消す：消せるノードが無い', { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9c4e0' }));
-        row.append(btn(`一周分消す（${plan.cost}）`, () => after(eraseWebLap(p, selected, B), `${plan.lap} 周目のノード ${plan.n} 個を消した`), { disabled: !plan.n || (p.rp ?? 0) < plan.cost, color: '#9fe3ff' }));
+        const row = el('div', '', rowStyle);
+        row.append(el('div', plan.n ? `${plan.lap} 周目のノード ${plan.n} 個を、まとめて消す（1 つずつより ${Math.round((1 - (B.webTrade.lapEraseMul ?? 1)) * 100)}% 安い）` : '一周分をまとめて消す', { flex: '1', minWidth: '220px', fontSize: '13px', color: '#e6d8ea' }));
+        row.append(btn(`一周分消す：${plan.cost} ポイント`, () => after(eraseWebLap(p, selected, B), `${plan.lap} 周目のノード ${plan.n} 個を消した`), { disabled: !plan.n || (p.rp ?? 0) < plan.cost }));
         zcAppend(row);
       }
       // 奪った力の枠（2026-11-29）：宿っている力を、取り返す
       socketsOf(p, selected).forEach((s, i) => {
         if (!s) return;
         const cost = socketReclaimCost(s, B);
-        const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 10px', borderRadius: '10px', background: '#7ff0ff14', border: '1px solid #7ff0ff44', marginTop: '6px', flexWrap: 'wrap' });
-        row.append(el('div', socketDesc(s, i), { flex: '1', minWidth: '220px', fontSize: '12px', color: '#d9f6ff' }));
-        row.append(btn(`取り返す（${cost}）`, () => after(socketReclaim(p, selected, i, B), `奪われた「${s.name}」を取り返した`), { disabled: (p.rp ?? 0) < cost, color: '#7ff0ff' }));
+        const row = el('div', '', rowStyle);
+        row.append(el('div', socketDesc(s, i), { flex: '1', minWidth: '220px', fontSize: '13px', color: '#d9f6ff' }));
+        row.append(btn(`取り返す：${cost} ポイント`, () => after(socketReclaim(p, selected, i, B), `奪われた「${s.name}」を取り返した`), { disabled: (p.rp ?? 0) < cost }));
         zcAppend(row);
       });
     }
@@ -135,6 +133,7 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   const onKey = (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
+    ev.stopPropagation();   // ゲームの操作まで届くと、閉じたあとに、ポーズが開いてしまう
     close();
     onClose?.();
   };
@@ -151,15 +150,17 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   });
   viewer.setClickHint('押すと選ぶ');
   const tbtn = (label, fn) => {
-    const b = el('button', label, { padding: '4px 10px', borderRadius: '9px', border: '1px solid #6b5a75', background: '#2a2030dd', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
-    b.addEventListener('click', fn);
-    tools.append(b);
+    tools.append(button(label, fn, { small: true }));
   };
-  tbtn('＋', () => viewer.zoomBy(1.3));
-  tbtn('－', () => viewer.zoomBy(1 / 1.3));
+  tbtn('拡大', () => viewer.zoomBy(1.3));
+  tbtn('縮小', () => viewer.zoomBy(1 / 1.3));
   tbtn('全体', () => viewer.fitAll());
   tbtn('選んだ子に寄る', () => { if (selected?.id) viewer.flyFocus(selected.id, 0.42); });
-  area.append(tools, hint);
+  area.append(tools);
   render();
+  const sc = uiScaleOf(save);
+  fitBar(top, sc);
+  leftBox.style.zoom = String(sc);
+  zc.style.zoom = String(sc);
   return { close };
 }

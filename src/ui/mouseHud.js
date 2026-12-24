@@ -31,7 +31,7 @@ export class MouseHud {
 
     this.buttons = {};
     const defs = [
-      ['menu', '♥ ステータス', 'M：アイテム・装備・能力・永続デバフ・ログ・地図'],
+      ['menu', 'ステータス', 'M：アイテム・装備・能力・永続デバフ・ログ・地図'],
       ['interact', '階段', 'E：階段を上る・降りる'],
       ['pause', '▶ 再開', 'Esc：一時停止を解く']
     ];

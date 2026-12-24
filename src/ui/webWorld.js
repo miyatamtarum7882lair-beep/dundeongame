@@ -158,11 +158,11 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
   container.style.position = container.style.position || 'relative';
   container.style.overflow = 'hidden';
   container.append(canvas, tip);
-  // 右上：層の切りかえ（2026-12-12）
+  // 左下：層の切りかえ（2026-12-12。2026-12-24：右上だと、せまい図で、その子の名前に重なっていた）
   let forced = 0;   // 0：倍率まかせ・1／2：その層
-  const layerBar = el('div', '', { position: 'absolute', right: '8px', top: '8px', display: layers ? 'flex' : 'none', gap: '6px', zIndex: '3' });
+  const layerBar = el('div', '', { position: 'absolute', left: '8px', bottom: '8px', display: layers ? 'flex' : 'none', gap: '6px', zIndex: '3' });
   const layerBtns = [1, 2].map((n) => {
-    const b = el('button', `${n} 層目を表示`, { padding: '4px 10px', borderRadius: '9px', border: '1px solid #6b5a75', background: '#2a2030dd', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
+    const b = el('button', n === 1 ? '顔を表示' : 'ウェブを表示', { padding: '4px 10px', borderRadius: '9px', border: '1px solid #6b5a75', background: '#2a2030dd', color: '#fff', cursor: 'pointer', font: 'inherit', fontSize: '12px' });
     b.addEventListener('click', () => { forced = n; hover = null; tip.style.display = 'none'; render(); });
     layerBar.append(b);
     return b;
@@ -636,7 +636,11 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     tip.style.top = `${sy + 14}px`;
   }
 
-  const local = (ev) => { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+  const local = (ev) => {   // 拡大した画面（zoom）の中でも、押した所と絵が合うように、絵の座標へ直す
+    const r = canvas.getBoundingClientRect();
+    const k = r.width / (canvas.clientWidth || r.width) || 1;
+    return { x: (ev.clientX - r.left) / k, y: (ev.clientY - r.top) / k };
+  };
   canvas.addEventListener('mousedown', (ev) => { const m = local(ev); drag = { x: m.x, y: m.y, cx: cam.x, cy: cam.y, moved: false }; canvas.style.cursor = 'grabbing'; });
   function onUp(ev) {
     if (!drag) return;

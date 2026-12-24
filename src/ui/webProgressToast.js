@@ -53,7 +53,7 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
       fontFamily, opacity: '0', transform: 'translateX(24px)', transition: 'opacity .2s, transform .2s'
     });
     const title = document.createElement('div');
-    title.textContent = `♡ ${name}のスキルウェブ`;
+    title.textContent = `${name}のウェブ`;
     Object.assign(title.style, { fontSize: '13px', fontWeight: 'bold', color: accent, marginBottom: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
     const canvas = document.createElement('canvas');
     const dpr = window.devicePixelRatio || 1;

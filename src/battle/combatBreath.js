@@ -59,7 +59,7 @@ export const breathMethods = {
 
   /** 吸えないなら、その理由（吸えるなら null）。限界・香り・拘束では、吸える（効き目が違うだけ） */
   breathBlocked() {
-    if (!this.breathKnown()) return 'まだ「深呼吸」を覚えていない（拠点の祭壇・勇者のウェブで開く）';
+    if (!this.breathKnown()) return 'まだ「深呼吸」を覚えていない（拠点の「勇者のウェブ」で開く）';
     if (!this.exp?.hero || this.exp.base) return '今は使えない';
     if (this.defeated || this.exp.defeatSeq) return '今は使えない';
     if (this.climax?.isClimax?.()) return '果てている最中は、息を整えられない';

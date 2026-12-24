@@ -601,7 +601,7 @@ export const spillMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 150, text: D.web ? 'こぼれ拘束……覚えたことまで、こぼれていく' : 'こぼれ拘束……抜け出さないと、こぼれ続ける', color: '#ff7ab8', size: 24, life: 2.2, wobble: 0.08 });
     this.fx({ type: 'wash', color: '#ff7ab8', alpha: 0.18, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.later(0.7, () => { if (this.bound === bound && this.exp.units.includes(e)) this.speak(e, D.line); });
-    this.emit('log', 'girlNote', { text: `${e.name}の「こぼれ拘束」：果てないかわりに、抜け出すまで経験値${D.web ? 'とスキルウェブ' : ''}がこぼれ続ける。まわりの子が拾いに来る` });
+    this.emit('log', 'girlNote', { text: `${e.name}の「こぼれ拘束」：果てないかわりに、抜け出すまで経験値${D.web ? 'と勇者のウェブ' : ''}がこぼれ続ける。まわりの子が拾いに来る` });
   },
 
   /**
@@ -1148,7 +1148,7 @@ export const spillMethods = {
     this.spills().push(s);
     (p.spillRarePending ??= []).push({ id, equipped: wasEquipped });
     this.spillRareFx(t, def.name);
-    this.emit('log', 'girlNote', { text: `レアスキル「${def.name}」がこぼれた！（踏めば拾い戻せる。女の子に拾われると、もう戻らない。拾った子のスキルウェブが 1 周分進む。拾われなければ、階を移ると戻る）` });
+    this.emit('log', 'girlNote', { text: `レアスキル「${def.name}」がこぼれた！（踏めば拾い戻せる。女の子に拾われると、もう戻らない。拾った子のウェブが 1 周分進む。拾われなければ、階を移ると戻る）` });
     return s;
   },
 
@@ -1209,11 +1209,11 @@ export const spillMethods = {
     this.fx({ type: 'burst', x: to.x, y: this.head(u).y, shapes: ['star', 'heart'], colors: RAINBOW, count: 50, speed: [100, 320], size: [5, 12], life: 1.4, gravity: -60, glow: true });
     this.fx({ type: 'callout', delay: 0.2, x: to.x, y: this.head(u).y - 70, text: `レアスキル「${s.name}」を、飲み込まれた……`, color: '#7ff0ff', size: 26, life: 2.8, wobble: 0.1 });
     const done = lapsDone(this.p, u.speciesId, B);
-    this.fx({ type: 'callout', delay: 0.9, x: to.x, y: this.head(u).y - 38, text: `${u.name}のスキルウェブが、1 周分進んだ（${done} 周 回り終えた）`, color: '#ffd36b', size: 20, life: 2.8 });
+    this.fx({ type: 'callout', delay: 0.9, x: to.x, y: this.head(u).y - 38, text: `${u.name}のウェブが、1 周分進んだ（${done} 周 回り終えた）`, color: '#ffd36b', size: 20, life: 2.8 });
     this.fx({ type: 'shake', power: 1.4 });
     this.emit('se', { id: 'ultimateBoom', gain: 0.9 });
     this.speak(u, pick(['これ、すっごく大事なものだったんでしょ？ ……もう、わたしのだよ♡', 'こんなにきれいなの、こぼしちゃうんだ……返さないよ', '飲みこんじゃった。あなたの切り札、わたしが使ってあげる']));
-    this.emit('log', 'girlNote', { text: `${u.name}が、こぼれたレアスキル「${s.name}」を拾った（もう戻らない。ウェブで開き直す）。${u.name}のスキルウェブが 1 周分進んだ` });
+    this.emit('log', 'girlNote', { text: `${u.name}が、こぼれたレアスキル「${s.name}」を拾った（もう戻らない。勇者のウェブで開き直す）。${u.name}のウェブが 1 周分進んだ` });
   },
 
   /** スキル・ノードがこぼれた：大きく知らせる（画面のふち・文字・その種類の音） */
@@ -1228,8 +1228,8 @@ export const spillMethods = {
       b.armed = false;
       if (!names.length) return;
       const list = names.map((nm) => `「${nm}」`).join('');
-      this.emit('log', 'girlNote', { text: `踏みこぼし：スキルウェブのノード${list}${names.length > 1 ? `（${names.length} つ）` : ''}がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
-      this.spillPieceFx('node', names.length > 1 ? `スキルウェブが ${names.length} つ、こぼれた！` : `スキルウェブ「${names[0]}」がこぼれた！`);
+      this.emit('log', 'girlNote', { text: `踏みこぼし：勇者のウェブのノード${list}${names.length > 1 ? `（${names.length} つ）` : ''}がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
+      this.spillPieceFx('node', names.length > 1 ? `勇者のウェブのノードが ${names.length} つ、こぼれた！` : `ノード「${names[0]}」がこぼれた！`);
     });
   },
 

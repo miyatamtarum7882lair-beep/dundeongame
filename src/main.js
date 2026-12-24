@@ -2449,6 +2449,7 @@ let rubGaze = null;   // こすり合わせに見とれている { pair, k, sec 
 function logRect() {
   const { logicalWidth: w, logicalHeight: h } = B.render;
   const x = Math.max(0, Math.round(hudClusterRight));   // 2026-12-15：左下の、レベル・濃さ・ウェブの右から（重ならないように）
+  if (exploration.base) return { x, y: 0, w: (baseDock?.leftEdge() ?? w) - x - 8, h };   // 2026-12-24：「拠点の用事」の帯の下に、文字がもぐらないように
   return { x, y: 0, w: w - x - 120, h };
 }
 
@@ -3032,7 +3033,8 @@ function updateFastForward() {
   clock.speed = on ? B.fastForward?.speed ?? 3 : 1;
   // ボタンはプレイ中ずっと出す（拘束・回想などで効かない間は、入れたままでも薄く）。
   //   2026-12-09：止まっている間（メニュー・画面を開いている・一時停止）は隠す（メニューの上に重なっていた）
-  ffBadge.style.display = !titleActive && !recapView.active() && !clock.paused ? 'block' : 'none';
+  //   2026-12-24：拠点でも隠す（早送りする演出が無い。「拠点の用事」の帯に重なっていた）
+  ffBadge.style.display = !titleActive && !recapView.active() && !clock.paused && !exploration.base ? 'block' : 'none';
   setFfLook(want, on);
 }
 

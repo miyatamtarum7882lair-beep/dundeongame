@@ -38,7 +38,7 @@ export function openWebRecap({ save, B, before, title = '冒険の終わり', su
 
   const root = el('div', '', { position: 'fixed', inset: '0', zIndex: '1200', display: 'flex', flexDirection: 'column', background: '#0b0810', color: '#fff', fontFamily, opacity: '0', transition: 'opacity .35s' });
   const top = el('div', '', { display: 'flex', alignItems: 'baseline', gap: '16px', padding: '12px 18px', borderBottom: '2px solid #ff6fb555', flexWrap: 'wrap' });
-  const head = el('div', `${title}　スキルウェブ`, { fontSize: '24px', fontWeight: 'bold', color: '#ffb9dc' });
+  const head = el('div', `${title}　女の子のウェブ`, { fontSize: '24px', fontWeight: 'bold', color: '#ffb9dc' });
   const counter = el('div', '', { fontSize: '18px', color: '#ffd6ec' });
   const plus = el('div', '', { fontSize: '26px', fontWeight: 'bold', color: '#ff4fa3', textShadow: '0 0 12px #ff2d8688' });
   top.append(head, counter, plus);

@@ -5,7 +5,7 @@
 //   左：一枚絵と、設定したチャームポイントの印・性格
 //   右：戦いの記録（負けた回数・負けた階）・スキルウェブ（大きく。ノードを選ぶと効果）・技
 //   上の帯：「全体図」「チャームポイントを設定し直す」「閉じる（Esc）」
-import { el, card, rowGrid } from './uiKit.js';
+import { el, button, card, closeButton, rowGrid, fitBar, uiScaleOf } from './uiKit.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
@@ -41,21 +41,18 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
 
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column',
-    background: `radial-gradient(ellipse at 18% 30%, ${th.main}22, transparent 55%), radial-gradient(ellipse at 80% 90%, #7a3fa022, transparent 60%), rgba(12,8,18,0.97)`, color: '#fff', fontSize: '14px'
+    background: 'rgba(12,8,18,0.97)', color: '#fff', fontSize: '14px'
   });
   root.classList.add('rich-backdrop');
   // ---- 上の帯 ----
-  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px', borderBottom: `2px solid ${th.main}66`, flexWrap: 'wrap', background: `linear-gradient(90deg, ${th.main}26, rgba(0,0,0,0) 60%)`, boxShadow: `0 6px 20px rgba(0,0,0,.35)` });
-  top.append(el('div', '敵図鑑', { color: '#cbbbd0', fontSize: '13px' }));
-  top.append(el('div', def?.name ?? id, { fontSize: '26px', fontWeight: '900', color: th.main, letterSpacing: '.04em', textShadow: `0 0 14px ${th.main}99` }));
-  top.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a]?.label ?? a).join('・')}`, { color: th.glow }));
-  top.append(el('div', '', { flex: '1' }));
+  const top = el('div', '', { display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px', borderBottom: `1px solid ${th.main}66`, whiteSpace: 'nowrap' });
+  top.append(el('div', def?.name ?? id, { fontSize: '24px', fontWeight: '900', color: th.main }));
   const lin = lineageOf(id);
-  if (lin) top.append(el('div', `系統：${LINEAGES[lin].name}`, { color: LINEAGES[lin].color, fontSize: '13px' }));
-  if (onMap) top.append(pill('全体図', '#8a6bb0', () => { close(); onMap(); }));
-  const recharm = pill('チャームポイントを設定し直す', th.main, () => { close(); onRecharm(); });
-  const closeBtn = pill('閉じる（Esc）', '#6b5a75', () => { close(); onClose(); });
-  top.append(recharm, closeBtn);
+  if (lin) top.append(el('div', LINEAGES[lin].name, { color: '#e6d8ea' }));
+  top.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a]?.label ?? a).join('・')}`, { color: '#e6d8ea' }), el('div', '', { flex: '1' }));
+  top.append(button('チャームポイントを設定し直す', () => { close(); onRecharm(); }, { small: true }));
+  if (onMap) top.append(button('女の子のウェブ 全体図', () => { close(); onMap(); }, { small: true }));
+  top.append(closeButton(() => { close(); onClose(); }));
   root.append(top);
 
   const body = el('div', '', {
@@ -63,6 +60,8 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     gridTemplateColumns: 'minmax(220px, 300px) minmax(380px, 1fr) minmax(300px, 400px)', gridTemplateRows: 'minmax(0, 1fr)'
   });
   root.append(body);
+  const sc = Math.min(uiScaleOf(save), Math.max(1, innerWidth / 1060));   // 3 段が横に入るまで
+  body.style.zoom = String(sc);
   const column = () => el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0', minHeight: '0', overflowY: 'auto', paddingRight: '2px' });
 
   // ---- 左：一枚絵とチャームポイント・性格 ----
@@ -70,8 +69,8 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   const W = 320;
   const H = 440;
   const art = el('canvas', '', {
-    width: '100%', maxWidth: `${W}px`, maxHeight: 'calc(100vh - 300px)', objectFit: 'contain', alignSelf: 'center', flexShrink: '0', boxSizing: 'border-box',
-    borderRadius: '14px', background: `radial-gradient(ellipse at 50% 70%, ${th.main}33, #110c16 70%)`, border: `2px solid ${th.main}`, boxShadow: `0 0 24px ${th.main}55`
+    width: '100%', maxWidth: `${W}px`, maxHeight: `calc((100vh - 300px) / ${sc})`, objectFit: 'contain', alignSelf: 'center', flexShrink: '0', boxSizing: 'border-box',
+    borderRadius: '14px', background: '#1a1222'
   });
   art.width = W;
   art.height = H;
@@ -81,8 +80,8 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   if (pr) {
     const prof = card('性格', { compact: true });
     prof.append(el('div', pr.archetype, { fontWeight: 'bold', color: '#ffd6ec', marginBottom: '4px' }));
-    for (const t of pr.traits) prof.append(el('div', `♡ ${t}`, { color: '#d9c4e0', fontSize: '13px' }));
-    prof.append(el('div', `一人称「${pr.firstPerson}」・呼び方「${pr.heroCall}」`, { color: '#bba', fontSize: '12px', marginTop: '4px' }));
+    for (const t of pr.traits) prof.append(el('div', t, { color: '#d9c4e0', fontSize: '13px', lineHeight: '1.6' }));
+    prof.append(el('div', `一人称「${pr.firstPerson}」　呼び方「${pr.heroCall}」`, { color: '#bba', fontSize: '12px', marginTop: '4px' }));
     left.append(prof);
   }
   body.append(left);
@@ -97,12 +96,12 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   const tiles = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', marginBottom: '8px' });
   tiles.append(tile('出会った', entry.encounters ?? 0, '#cbbbd0'), tile('倒した', entry.kills ?? 0, '#9fe3ff'), tile('負けた', entry.defeats ?? 0, PINK));
   rec.append(tiles);
-  rec.append(el('div', '負けた階', { fontWeight: 'bold', color: PINK, margin: '4px 0' }));
+  if ((entry.defeats ?? 0) > 0) rec.append(el('div', '負けた階', { fontWeight: 'bold', color: PINK, margin: '4px 0' }));
   const floors = Object.entries(entry.defeatFloors ?? {})
     .map(([k, n]) => { const [st, f] = k.split(':'); return { st, f: Number(f), n, no: STAGES_BY_ID[st]?.no ?? 99 }; })
     .sort((a, b) => a.no - b.no || a.f - b.f);
   if (!floors.length) {
-    rec.append(el('div', (entry.defeats ?? 0) > 0 ? '（負けた階の記録は、これから残ります）' : 'まだ負けていない', { color: '#cbbbd0', fontSize: '13px' }));
+    if ((entry.defeats ?? 0) > 0) rec.append(el('div', '次に負けたときから残る', { color: '#cbbbd0', fontSize: '13px' }));
   } else {
     const max = Math.max(...floors.map((x) => x.n));
     const list = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px 10px', alignItems: 'center', fontSize: '13px' });
@@ -110,7 +109,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
       const s = STAGES_BY_ID[x.st];
       list.append(el('span', `${s ? stageLabel(s) : 'ステージ?'}「${s?.short ?? x.st}」${x.f}階`, { color: '#ffd6ec' }));
       const track = el('div', '', { height: '10px', borderRadius: '5px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' });
-      track.append(el('div', '', { width: `${Math.round((x.n / max) * 100)}%`, height: '100%', background: `linear-gradient(90deg, ${th.main}, ${PINK})` }));
+      track.append(el('div', '', { width: `${Math.round((x.n / max) * 100)}%`, height: '100%', background: th.main }));
       list.append(track, el('span', `${x.n} 回`, { color: PINK, fontWeight: 'bold' }));
     }
     rec.append(list);
@@ -121,7 +120,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   const drained = Math.round(p.drainedBy?.[id] ?? 0);
   row('あなたから吸った経験値', drained ? drained.toLocaleString() : 'まだ吸われていない', drained ? '#d7b5ff' : '#fff0f7');
   const score = getMarkScore(p, id);
-  row('カモだと思われている度合い', `${score}（${MARK_TIER_NAMES[markTier(score, B)] ?? ''}）`, th.main);
+  row('カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)] ?? ''}）`, th.main);
   const wk = weakTo(p, id);
   row('この子への弱さ', wk > 1.0001 ? `吸われる量 ×${wk.toFixed(2)}` : 'なし', wk > 1.0001 ? PINK : '#fff0f7');
   const condId = Object.keys(CONDITIONS).find((c) => CONDITIONS[c].source === id);
@@ -131,7 +130,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   }
   right.append(rec);
 
-  // スキルウェブ
+  // その子のウェブ
   const tv = treeView(p, id, B);
   if (tv) {
     const want = wantBranch(p, id, B);
@@ -150,7 +149,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   // 組み合わせ（2026-11-28。data/girlCombos.js）：その子の入った組・組の絆・組の癖
   const mine = combosWith(id);
   if (mine.length) {
-    const cb = card(`組み合わせ（${mine.length} 組）`, { compact: true });
+    const cb = card(`組み合わせ　${mine.length} 組`, { compact: true, help: 'その組の組み合わせ技を受けるほど、絆が深まります。\n1 段：技 ×1.1\n2 段：相方を連れてきやすい\n3 段：構えやすい\n4 段：効果が強い\n5 段：極み（果てない組も果てる。交代搾り 2 回。技 ×1.25）' });
     const G = B.girlCombo ?? {};
     const need = G.bond?.need ?? [];
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 8px', fontSize: '12px', alignItems: 'center' });
@@ -170,9 +169,6 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
       grid.append(sub);
     }
     cb.append(grid);
-    const note = el('div', '絆の効果（カーソルを合わせると説明）', { color: '#9c8aa3', fontSize: '11px', marginTop: '6px', cursor: 'help' });
-    note.title = '絆：その組の組み合わせ技を受けるほど深まる。1 段 技 ×1.1／2 段 相方を連れてきやすい／3 段 構えやすい／4 段 効果が強い／5 段 極み（果てない組も果てる・交代搾り 2 回・技 ×1.25）';
-    cb.append(note);
     right.append(cb);
   }
 
@@ -199,6 +195,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   const onKey = (ev) => {
     if (ev.key !== 'Escape') return;
     ev.preventDefault();
+    ev.stopPropagation();   // ゲームの操作まで届くと、閉じたあとに、ポーズが開いてしまう
     close();
     onClose();
   };
@@ -208,24 +205,14 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   }
   window.addEventListener('keydown', onKey, true);
   document.body.append(root);
+  fitBar(top, uiScaleOf(save));
   return { close };
 }
 
-function pill(label, color, onClick) {
-  const b = el('button', label, {
-    padding: '8px 16px', borderRadius: '999px', cursor: 'pointer', color: '#fff', font: 'inherit', fontSize: '14px', fontWeight: 'bold',
-    background: `${color}55`, border: `1px solid ${color}`
-  });
-  b.type = 'button';
-  b.classList.add('rich-btn');
-  b.addEventListener('click', onClick);
-  return b;
-}
-
 function tile(label, n, color) {
-  const t = el('div', '', { padding: '6px 8px', borderRadius: '10px', background: `linear-gradient(180deg, ${color}1f, rgba(255,255,255,.03))`, border: `1px solid ${color}55`, textAlign: 'center' });
-  t.append(el('div', label, { fontSize: '11px', color: '#cbbbd0' }));
-  t.append(el('div', `${n} 回`, { fontSize: '20px', fontWeight: 'bold', color, textShadow: `0 0 10px ${color}66` }));
+  const t = el('div', '', { padding: '6px 8px', borderRadius: '10px', background: 'rgba(0,0,0,.3)', textAlign: 'center' });
+  t.append(el('div', label, { fontSize: '12px', color: '#cbbbd0' }));
+  t.append(el('div', `${n} 回`, { fontSize: '20px', fontWeight: 'bold', color }));
   return t;
 }
 

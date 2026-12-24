@@ -5,7 +5,7 @@
 import { WEAPON_ITEMS, ARMORS, armorText } from '../data/equipment.js';
 const ACCESSORY_SLOTS = 4;   // デバッグの装備棚で選べるレリックの数
 import { RELICS } from '../data/relics.js';
-import { PINK, el, button } from './uiKit.js';
+import { PINK, el, button, closeButton } from './uiKit.js';
 
 /**
  * @param {object} o
@@ -53,7 +53,7 @@ export function openDebugLoadoutView({ B, save, apply, status, onClose }) {
     const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px' });
     head.append(el('div', '🛠 デバッグの装備棚', { fontSize: '22px', fontWeight: 'bold', color: '#ffd36b' }), el('div', '', { flex: '1' }),
       button('全部外す', () => { lo.weapon = null; lo.armor = null; lo.relics = []; changed(); }, { small: true }),
-      button('閉じる（Esc）', finish, { small: true }));
+      closeButton(finish));
     panel.append(head, el('div', '選んだ装備は、ステージに入るたびに着けて始まる（拾わなくても試せる）。「全部外す」で、ふだんどおりに戻る', { fontSize: '13px', color: '#cbbbd0' }));
 
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: '90px 1fr', gap: '8px 12px', alignItems: 'center' });
