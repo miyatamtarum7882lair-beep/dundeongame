@@ -1080,6 +1080,7 @@ combat.on('webProgress', (info) => {
   densityFeed.refresh(info.speciesId);   // 管の上のその子のウェブも、描き直す（2026-12-15）
   if (densityFeed.takeClimaxSeen(info.speciesId)) return;   // 絶頂の拍ごとに、管の上で見せた子（2026-12-22）
   if (binder && boundCharm.addWebShow(binder, make)) return;
+  if (info.carded) return;   // 上の真ん中の「強くなった」カードに、同じウェブが出る（捧げの泉など。2026-12-25）
   webToast.push(info);
 });
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
@@ -1163,7 +1164,7 @@ combat.on('statSqueeze', (ev) => {
   statSqueeze.push({ ...e, by: e.by ? { name: e.by.name } : null, color: e.by ? combat.theme(e.by)?.main ?? '#ff6fb8' : '#ff6fb8' });
 });
 // 2026-12-11：女の子が、どれだけ強くなったか（捧げの泉・祭壇・儀式・拘束。battle/combatGrowth.js）：画面の上の真ん中にカード
-const girlGrowth = new GirlGrowthView({ font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
+const girlGrowth = new GirlGrowthView({ save, B, font: B.ui.fontFamily, playSE: (id, o) => audio.playSE(id, o) });
 combat.on('girlGrowth', (info) => girlGrowth.push(info));
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 const hudBarFx = new HudBarFx();

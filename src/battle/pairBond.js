@@ -418,7 +418,7 @@ export class PairBonds {
     const n = pair.overtimeBeats;
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 70 + 14 * n, color: '#ff2d86', width: 5, alpha: 0.85, life: 0.7 });
     c.fx({ type: 'burst', x: mid.x, y: mid.y - 30, shapes: ['heart', 'star'], colors: ['#ff2d86', th.main, '#ffd36b'], count: 14 + 2 * n, speed: [60, 180], size: [4, 9], life: 0.8 });
-    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120 - 6 * Math.min(4, n), text: `見せつけの延長 ${n}：Lv+${O.levelPerBeat}・HP ×${O.hpMulPerBeat}♡`, color: '#ff2d86', size: 18 + Math.min(6, n), life: 1.4, wobble: 0.06 });
+    c.fx({ type: 'callout', x: mid.x, y: mid.y - 120 - 6 * Math.min(4, n), text: `見せつけの延長 ${n}：もっと強くなる♡ HP ×${O.hpMulPerBeat}`, color: '#ff2d86', size: 18 + Math.min(6, n), life: 1.4, wobble: 0.06 });
     c.emit('se', { id: 'pairStage', tx: pair.a.tx, ty: pair.a.ty, gain: 0.6 + 0.05 * n });
     if (n === 1) c.emit('log', 'note', { text: `${pair.a.name}と${pair.b.name}の見せつけが延びた……見とれている間、二人がぐんぐん強くなっていく` });
   }
@@ -775,8 +775,8 @@ export class PairBonds {
         enemyLevelUp(u, gain, c.B);
         u.bondPower = Math.max(u.bondPower ?? 1, B.powerMul * (pair.twin ? 1.1 : 1));
       }
-      c.emit('log', 'pairStage1', { a: a.name, b: b.name, gain });
-      c.fx({ type: 'callout', x: mid.x, y: mid.y + 60, text: `能力上昇 Lv+${gain}♡`, color: ta.main, size: 22, life: 1.5 });
+      c.emit('log', 'pairStage1', { a: a.name, b: b.name });
+      c.fx({ type: 'callout', x: mid.x, y: mid.y + 60, text: '能力上昇♡', color: ta.main, size: 22, life: 1.5 });
     } else if (stage === 2) {
       // こすり合わせた部位の技の強化（負け癖は共有しない：負け癖は、主人公が手を出された子にだけつく）
       const shared = 0;
@@ -851,7 +851,7 @@ export class PairBonds {
     c.fx({ type: 'shake', power: 1.0 });
     c.fx({ type: 'hearts', x: mid.x, y: mid.y - 60, count: 24, size: 1.4 });
     c.fx({ type: 'swirl', x: mid.x, y: mid.y - 30, shapes: ['heart', 'heartLine', 'ribbon'], colors: [ta.main, tb.main, '#ffd6ec'], count: 30, r0: 160, r1: 10, turns: 1.6, life: 1.2, size: [6, 11], glow: true });
-    c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y + 124, text: `完遂の高揚♡　Lv+${lvGain}・HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
+    c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y + 124, text: `完遂の高揚♡　HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
     c.emit('se', { id: 'climaxExtend', delay: 0.5, gain: 0.9 });
     c.later(0.4, () => {
       if (c.exp.units.includes(a)) c.speak(a, pickLine(['す〜……きっ♡ すきすきすきすき……♡', 'はぁ……♡ いっぱい、混ざっちゃった', 'ん……とけちゃった。ふたりで、ひとつみたい']));

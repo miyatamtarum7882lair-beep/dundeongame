@@ -492,7 +492,7 @@ export const huntMethods = {
       if (!alive(this, host)) return;
       this.fx({ type: 'burst', x: h.x, y: h.y, shapes: ['heart', 'star'], colors: [th.main, '#ffffff', '#ff7ab8'], count: 24, speed: [60, 180], size: [4, 9], life: 0.9, glow: true });
       this.fx({ type: 'ring', x: h.x, y: h.y + 20, r: 90, color: th.main, width: 6, alpha: 0.9, life: 0.6 });
-      this.fx({ type: 'callout', x: h.x, y: h.y - 70, text: `目覚めた……Lv${host.level}`, color: '#ff7ab8', size: 22, life: 2.4, wobble: 0.05 });
+      this.fx({ type: 'callout', x: h.x, y: h.y - 70, text: `目覚めた……♡ ${this.webWord(host.speciesId)}`.trim(), color: '#ff7ab8', size: 22, life: 2.4, wobble: 0.05 });
       this.skillSay(host, pick(HUNGRY.awake), 3);
       this.emit('se', { id: 'hungryAwake', tx: host.tx, ty: host.ty });
       this.emit('log', 'girlNote', { text: HUNGRY.awakeLog(host.name) });

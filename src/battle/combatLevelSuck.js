@@ -51,7 +51,7 @@ export const levelSuckMethods = {
     const arrive = 0.28 + 0.55 + Math.max(0, shown - 1) * gap;
     if (n > 0) {
       this.fx({ type: 'heartBurst', delay: arrive - 0.05, x: to.x, y: to.y, size: Math.min(220, 90 + 18 * shown), life: 0.8 });
-      this.fx({ type: 'callout', delay: arrive, x: to.x + 34, y: to.y - 30, text: n >= 3 ? `ごくっ♡ Lv +${n}` : 'ごくっ♡', color: th.main, size: n >= 3 ? 18 : 15, life: 1.1, rise: 16 });
+      this.fx({ type: 'callout', delay: arrive, x: to.x + 34, y: to.y - 30, text: n >= 3 ? `ごくっ♡ ${this.webWord?.(e.speciesId) ?? ''}`.trim() : 'ごくっ♡', color: th.main, size: n >= 3 ? 18 : 15, life: 1.1, rise: 16 });
       this.emit('se', { id: 'spillGulp', delay: arrive, tx: e.tx, ty: e.ty, gain: 0.55 });
     } else {
       this.fx({ type: 'burst', delay: arrive, x: to.x, y: to.y, shapes: ['heart'], colors: [th.main, '#ffd6ec'], count: 5, speed: [30, 80], size: [3, 6], life: 0.6, gravity: -60, glow: true });

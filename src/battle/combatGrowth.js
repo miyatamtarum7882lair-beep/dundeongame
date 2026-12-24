@@ -1,19 +1,24 @@
 // File: src/battle/combatGrowth.js
 // Combat のメソッド群：女の子が「どれだけ強くなったか」を見せる（2026-12-11）
 //   捧げの泉・部位の祭壇・捧げの儀式・拘束（吸われた）など、女の子が育つ場面の前後で、その子の強さを写して比べる：
-//     ・Lv（吸って上がったレベル）
+//     ・ウェブ（いまの周の進み・開いたノードの数・新しく開いたノードの名前）。2026-12-25：見せるのは、レベルではなく、これ
 //     ・吸う力（レベルの伸び × ウェブの「吸う量」× 祭壇の加護などの girlBoost）
 //     ・絶頂で吸う力（ウェブの climaxDrain）
-//     ・ウェブ（開いたノードの数。周をまたいだ分も足す）と、新しく開いたノードの名前
+//     ・Lv は、数えるだけ（画面には出さない）
+//   育ったことを、そのほかの所で書くときは webWord（「ウェブ 23/55」）・growWord（「強くなった♡ ウェブ 23/55」）を使う（「Lv +N」とは書かない）
 //   growthMark(key, …)：その場面の窓を開ける（開いていなければ、いまの強さを写す）。closeIn 秒後に閉じて、変わった子だけ 'girlGrowth' で知らせる
 //     → ui/girlGrowthView.js（画面の上の「強くなった」カード）と、その子の頭の上の「▲」の札
 //   窓を開けるのは、育つ処理（treeGain など）より前に呼ぶこと
 import { treeMul } from './skillTree.js';
 import { enemyLevelDrainMul } from './drainLevel.js';
-import { webSnapshot, webTotalOf } from '../ui/webProgress.js';
+import { webStatus, webStatusText, webMoved } from '../ui/webProgress.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
+const pctUp = ([b, a]) => Math.round((a / Math.max(1e-6, b) - 1) * 100);
 const aliveGirls = (c) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf);
+
+/** ウェブの伸び（周で数える。1 周 ＝ 1） */
+const webGain = (r) => (r.web ? r.web[1].laps - r.web[0].laps + r.web[1].frac - r.web[0].frac : 0);
 
 export const growthMethods = {
   /** その子（種族）のいまの強さ */
@@ -23,8 +28,23 @@ export const growthMethods = {
     const boost = Math.max(1, ...us.map((u) => u.girlBoost ?? 1));
     const drain = enemyLevelDrainMul(lv, this.B) * treeMul(this.p, sid, 'drain', this.B) * boost;
     const climax = treeMul(this.p, sid, 'climaxDrain', this.B);
-    const nodes = webTotalOf(webSnapshot(this.p, sid, this.B), sid);
-    return { lv, drain, climax, nodes };
+    const web = webStatus(this.p, sid, this.B);
+    return { lv, drain, climax, nodes: web?.total ?? 0, web };
+  },
+
+  /** その子（種族）のウェブの、いまの進み（webProgress.webStatus）。育つ前に取っておいて、webWord に渡すと「18→23」になる */
+  webNow(sid) {
+    return webStatus(this.p, sid, this.B);
+  },
+
+  /** 「ウェブ 23/55」（before があれば「ウェブ 18→23/55」）。ウェブの無い子は '' */
+  webWord(sid, before = null) {
+    return webStatusText(this.webNow(sid), before);
+  },
+
+  /** 女の子が育ったときの、ひとこと：「強くなった♡ ウェブ 23/55」 */
+  growWord(sid, before = null) {
+    return `強くなった♡ ${this.webWord(sid, before)}`.trim();
   },
 
   /**
@@ -39,7 +59,7 @@ export const growthMethods = {
     const ids = [...new Set(sids ?? aliveGirls(this).map((u) => u.speciesId))];
     if (!ids.length) return;
     const before = new Map(ids.map((sid) => [sid, this.growthPower(sid)]));
-    this.growthWins.set(key, { label, color, before, nodes: new Map(), card, from });
+    this.growthWins.set(key, { label, color, before, nodes: new Map(), card, from, brief: card && closeIn != null });
     if (closeIn != null) this.later(closeIn, () => this.growthClose(key));   // null：閉じるのは呼んだ側（拘束の終わり など）
   },
 
@@ -77,39 +97,44 @@ export const growthMethods = {
     const rows = [];
     for (const [sid, b] of w.before) {
       const a = this.growthPower(sid);
-      const dLv = a.lv - b.lv;
-      const dNodes = a.nodes - b.nodes;
-      const dDrain = a.drain / Math.max(1e-6, b.drain);
-      const dClimax = a.climax / Math.max(1e-6, b.climax);
-      if (dLv <= 0 && dNodes <= 0 && dDrain < 1.001 && dClimax < 1.001) continue;
+      // 2026-12-25：レベルだけが上がった子は、出さない（見せるのは、ウェブの進みと、吸う力）
+      if (!webMoved(b.web, a.web) && pctUp([b.drain, a.drain]) < 1 && pctUp([b.climax, a.climax]) < 1) continue;
       const unit = aliveGirls(this).find((u) => u.speciesId === sid) ?? null;
       rows.push({
         sid, spriteId: unit?.spriteId ?? sid, name: unit?.name ?? ENEMIES_BY_ID[sid]?.name ?? sid, color: unit ? this.theme(unit).main : '#ff7ab8',
-        lv: [b.lv, a.lv], drain: [b.drain, a.drain], climax: [b.climax, a.climax], nodes: [b.nodes, a.nodes],
+        lv: [b.lv, a.lv], drain: [b.drain, a.drain], climax: [b.climax, a.climax], nodes: [b.nodes, a.nodes], web: a.web ? [b.web, a.web] : null,
         newNodes: [...new Set(w.nodes.get(sid) ?? [])], unit
       });
     }
     if (!rows.length) return;
-    rows.sort((x, y) => (y.drain[1] / y.drain[0]) - (x.drain[1] / x.drain[0]) || (y.nodes[1] - y.nodes[0]) - (x.nodes[1] - x.nodes[0]));
+    // ほんの少し点が入っただけ（ノードは開かず、周の 4% 未満）なら、知らせない：泉に立っているあいだ、毎ターン出てしまう
+    const worth = (r) => r.nodes[1] > r.nodes[0] || pctUp(r.drain) >= 1 || pctUp(r.climax) >= 1 || webGain(r) >= 0.04;
+    if (!rows.some(worth)) return;
+    rows.sort((x, y) => webGain(y) - webGain(x) || pctUp(y.drain) - pctUp(x.drain));
     // その子の頭の上に「▲」の札（見えている子だけ。多すぎるときは、伸びの大きい子から 6 人）
-    rows.filter((r) => r.unit && this.exp.map.isVisible?.(r.unit.tx, r.unit.ty)).slice(0, 6).forEach((r, i) => this.growthTag(r, 0.1 + 0.12 * i));
+    rows.filter((r) => worth(r) && r.unit && this.exp.map.isVisible?.(r.unit.tx, r.unit.ty)).slice(0, 6).forEach((r, i) => this.growthTag(r, 0.1 + 0.12 * i));
     if (w.card) {
+      for (const r of rows) (this.growthCarded ??= new Map()).set(r.sid, r.nodes[1]);
       this.emit('girlGrowth', { label: w.label, color: w.color, rows: rows.map(({ unit, ...r }) => r) });
       this.emit('se', { id: 'girlEmpower', gain: 0.9, params: { k: Math.min(1, rows.length / 5) } });
     }
   },
 
-  /** 頭の上の札：「Lv 12→18 ▲ 吸う力 +7%」（その子の色・下から上へ昇る光） */
+  /** その子のウェブの進みを、カード（growthClose）で見せる・見せたところか（右上の小さな知らせを、重ねて出さないため。combatTree.flushWebQueue） */
+  growthCovers(sid) {
+    for (const w of this.growthWins?.values() ?? []) if (w.brief && w.before.has(sid)) return true;
+    return this.growthCarded?.has(sid) && this.growthCarded.get(sid) === this.webNow(sid)?.total;
+  },
+
+  /** 頭の上の札：「▲ ウェブ 18→23/55・吸う力 +7%」（その子の色・下から上へ昇る光） */
   growthTag(r, delay = 0) {
     const u = r.unit;
     const b = this.body(u);
     const h = this.head(u);
     const parts = [];
-    if (r.lv[1] > r.lv[0]) parts.push(`Lv ${r.lv[0]}→${r.lv[1]}`);
-    const dp = Math.round((r.drain[1] / r.drain[0] - 1) * 100);
+    if (r.web) parts.push(webStatusText(r.web[1], r.web[0]));
+    const dp = pctUp(r.drain);
     if (dp > 0) parts.push(`吸う力 +${dp}%`);
-    const dn = r.nodes[1] - r.nodes[0];
-    if (dn > 0 && parts.length < 2) parts.push(`ウェブ +${dn}`);
     if (!parts.length) return;
     this.fx({ type: 'callout', delay, x: b.x, y: h.y - 92, text: `▲ ${parts.join('・')}`, color: r.color, size: 17, life: 2.2, rise: 22 });
     this.fx({ type: 'beam', delay, from: { x: b.x, y: b.y + 20 }, to: { x: b.x, y: h.y - 70 }, color: r.color, width: 16, life: 0.6 });

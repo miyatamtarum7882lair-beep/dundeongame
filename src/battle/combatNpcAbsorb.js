@@ -339,10 +339,11 @@ export const npcAbsorbMethods = {
     syncToughHp(this, e);
     // スキルウェブ：大きく進む（完全体の子は、このあとも webMul 倍で伸びる：combatTree.treeGain）
     const pts = scale(P.web, (rank.growMul ?? 1) * (first ? 1 : P.againMul));
+    const web0 = this.webNow(e.speciesId);
     e.perfectWebBusy = true;   // この一回は、webMul を掛けない
     this.treeGain(e, pts, e);
     e.perfectWebBusy = false;
-    this.emit('log', 'girlNote', { text: `${e.name}は、${a.name}を吸収して「完全体」になった（Lv ${e.level}・HP・吸う力が大きく上がり、ウェブが大きく進んだ。このあとも、ウェブの伸びが ${P.webMul} 倍）` });
+    this.emit('log', 'girlNote', { text: `${e.name}は、${a.name}を吸収して「完全体」になった（HP・吸う力が大きく上がり、${this.webWord(e.speciesId, web0) || 'ウェブ'}と、大きく進んだ。このあとも、ウェブの伸びが ${P.webMul} 倍）` });
     if (!this.exp.map.isVisible(e.tx, e.ty)) { this.emit('se', { id: 'webCore', gain: 0.6 }); return; }
     const th = this.theme(e);
     const b = this.body(e);
@@ -351,7 +352,7 @@ export const npcAbsorbMethods = {
     this.fx({ type: 'glyph', delay: 0.4, x: b.x, y: b.y + 30, style: 'heart', color: '#ffd36b', sub: th.main, r: 110, life: 2.2, spin: 2 });
     for (let k = 0; k < 4; k++) this.fx({ type: 'ring', delay: 0.5 + 0.12 * k, x: b.x, y: b.y + 20, r: 60 + 35 * k, squash: 0.45, color: k % 2 ? '#ffd36b' : th.main, width: 5, alpha: 0.9, life: 0.7 });
     this.fx({ type: 'callout', delay: 0.7, x: b.x, y: h - 90, text: '完全体――♡', color: '#ffd36b', size: 34, life: 2.6, wobble: 0.1 });
-    this.fx({ type: 'callout', delay: 1.2, x: b.x, y: h - 56, text: `Lv ${e.level}・ウェブが大きく進んだ`, color: '#ffd6ec', size: 16, life: 2.4 });
+    this.fx({ type: 'callout', delay: 1.2, x: b.x, y: h - 56, text: this.webWord(e.speciesId, web0) || '大きく、強くなった', color: '#ffd6ec', size: 16, life: 2.4 });
     this.fx({ type: 'burst', delay: 0.7, x: b.x, y: h, shapes: ['heart', 'star'], colors: [th.main, '#ffd36b', '#ffffff'], count: 36, speed: [80, 260], size: [5, 11], life: 1.3, gravity: -40, glow: true });
     this.fx({ type: 'wash', delay: 0.6, color: '#ffd36b', alpha: 0.18, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.emit('anim', { unit: e, tag: 'skill_sexyPose', delay: 0.6 });

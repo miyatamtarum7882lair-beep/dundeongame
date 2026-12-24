@@ -186,11 +186,11 @@ export const sandwichMethods = {
       }
     }
     this.gainWeakness('tempt', S.temptPct, { delay: 1.2 });   // 自分から間に入った：誘惑に弱い
-    this.fx({ type: 'callout', x: hb.x, y: hy - 175, text: `挟まれたまま、二人が強くなった……Lv+${gain}`, color: '#ffd36b', size: 22, life: 2.4, wobble: 0.06 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 175, text: `挟まれたまま、二人が、ぐんと強くなった……♡`, color: '#ffd36b', size: 22, life: 2.4, wobble: 0.06 });
     if (notes.length) this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 140, text: notes.join('／'), color: ta.main, size: 17, life: 2.6 });
     this.later(0.5, () => { if (this.exp.units.includes(pair.a)) this.speak(pair.a, LINES.out[0]); });
     this.later(1.4, () => { if (this.exp.units.includes(pair.b)) this.speak(pair.b, LINES.out[1]); });
-    this.emit('log', 'girlNote', { text: `「プレイヤーを挟んでこすり合わせ」が終わった（果てていない）。${mem.map((u) => u.name).join('と')}が Lv+${gain}・強さ ×${(S.powerMul * mul).toFixed(2)}。${notes.join('・')}` });
+    this.emit('log', 'girlNote', { text: `「プレイヤーを挟んでこすり合わせ」が終わった（果てていない）。${mem.map((u) => u.name).join('と')}が、強くなった（強さ ×${(S.powerMul * mul).toFixed(2)}）。${notes.join('・')}` });
     this.emit('persist');
   },
 

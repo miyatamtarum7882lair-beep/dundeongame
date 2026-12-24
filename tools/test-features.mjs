@@ -78,7 +78,9 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const { combat, enemies, logs } = setup();
   const pops = [];
   const ses = [];
-  combat.on('fx', (e) => { if (e.type === 'callout' && /^Lv \d+ UP/.test(String(e.text))) pops.push(e); });
+  const webs = [];
+  combat.on('fx', (e) => { if (e.type === 'callout' && /^強くなった♡/.test(String(e.text))) pops.push(e); });
+  combat.on('fx', (e) => { if (e.type === 'callout' && /^ウェブ (\d+ 周目 )?\d+\/\d+$/.test(String(e.text))) webs.push(e); });
   combat.on('se', (e) => { if (e.id === 'enemyLvMilestone') ses.push(e); });
   const lv0 = enemies[0].level;
   combat.gainDrainExperience(enemies[0], 5000);
@@ -91,10 +93,12 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   enemies[0].level = 99;
   enemies[0].exp = 0;
   pops.length = 0;
+  webs.length = 0;
   combat.gainDrainExperience(enemies[0], 5000000, { fromHero: false });
   assert.ok(enemies[0].level >= 100);
   assert.equal(pops.length, 1, '100 を越えた');
-  assert.ok(pops[0].text.startsWith(`Lv ${Math.floor(enemies[0].level / 100) * 100} UP`));
+  assert.equal(pops[0].text, '強くなった♡');
+  assert.equal(webs.length, 1, 'レベルではなく、ウェブの進みを、下に小さく（2026-12-25）');
   assert.ok(pops[0].size >= 30, '大きめ');
 }
 

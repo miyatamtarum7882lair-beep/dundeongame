@@ -12,7 +12,7 @@ import { lineageMates } from '../data/lineages.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SKILL_TREES } from '../data/skillTrees.js';
 import { noteWebGain } from './defeatChoice.js';
-import { webSnapshot } from '../ui/webProgress.js';
+import { webSnapshot, webDiff } from '../ui/webProgress.js';
 import { pick } from '../core/util.js';
 import { ART_NAMES } from '../data/girlWebRim.js';
 
@@ -139,7 +139,11 @@ export const treeMethods = {
       const major = items.filter((x) => x.ev.kind !== 'treeStage' && x.ev.kind !== 'webBridge').map((x) => x.ev);
       for (const x of items) top = Math.max(top, RANK[x.ev.kind] ?? 1);
       if (minor.length === 1) this.later(at, () => this.showTreeEvent(minor[0], unit, { se: false }));
-      else if (minor.length > 1) this.later(at, () => this.showWebSummary(sid, minor, unit));
+      else if (minor.length > 1) {
+        const b0 = this.webSnap?.get(sid);   // 2026-12-25：数は、小さなノードも入れて数える（カード・右上の知らせと同じ数）
+        const gained = b0 ? webDiff(b0, webSnapshot(this.p, sid, this.B), sid).gained : 0;
+        this.later(at, () => this.showWebSummary(sid, minor, unit, gained));
+      }
       major.forEach((ev, k) => this.later(at + 1.0 + 1.4 * k, () => this.showTreeEvent(ev, unit, { se: false })));
       at += 0.7 + (major.length ? 1.4 * major.length : 0);
     }
@@ -149,7 +153,7 @@ export const treeMethods = {
       const before = this.webSnap?.get(sid) ?? null;
       this.webSnap?.delete(sid);
       const rank = Math.max(...items.map((x) => RANK[x.ev.kind] ?? 1));
-      this.emit('webProgress', { speciesId: sid, before, after: webSnapshot(this.p, sid, this.B), rank, quiet: top >= 2 });
+      this.emit('webProgress', { speciesId: sid, before, after: webSnapshot(this.p, sid, this.B), rank, quiet: top >= 2, carded: Boolean(this.growthCovers?.(sid)) });   // carded：画面の上の「強くなった」カードで見せる（2026-12-25）
     }
   },
 
@@ -170,17 +174,19 @@ export const treeMethods = {
     }
   },
 
-  showWebSummary(speciesId, evs, unit) {
+  showWebSummary(speciesId, evs, unit, gained = 0) {
     this.announceLearn(evs, unit);
     const name = ENEMIES_BY_ID[speciesId]?.name ?? speciesId;
+    const n = Math.max(evs.length, gained);
     const nodes = evs.map((ev) => `「${ev.node?.name ?? ''}」`);
-    this.emit('log', 'webSummary', { name, n: evs.length, nodes: nodes.length > 5 ? `${nodes.slice(0, 5).join('')} ほか ${nodes.length - 5} つ` : nodes.join('') });
+    this.emit('log', 'webSummary', { name, n, nodes: `${nodes.slice(0, 5).join('')}${n > Math.min(5, nodes.length) ? ` ほか ${n - Math.min(5, nodes.length)} つ` : ''}` });
     if (!unit || !this.exp.units.includes(unit)) return;
     const bridge = evs.some((ev) => ev.kind === 'webBridge');
     const col = bridge ? '#ffd36b' : BRANCHES[evs[evs.length - 1].branch]?.color ?? '#ff7ab8';
     const b = this.body(unit);
     const h = this.head(unit);
-    this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `ウェブ +${evs.length}${bridge ? '（ブリッジも）' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
+    const now = this.webNow?.(speciesId);   // 2026-12-25：いくつ開いたかと、いまの進み（「ウェブ +5（23/55）」）
+    if (!this.growthCovers?.(speciesId)) this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `ウェブ +${n}${now ? `（${now.open}/${now.size}）` : ''}${bridge ? '・ブリッジも' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
     this.fx({ type: 'callout', delay: 0.25, x: b.x, y: h.y - 38, text: evs.slice(-2).map((ev) => `「${ev.node?.name ?? ''}」`).join(''), color: '#ffd6ec', size: 14, life: 2.0, rise: 10 });
     this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 70, squash: 0.45, color: col, width: 5, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [col, '#ff4fa3', '#ffffff'], count: 18 + 3 * Math.min(6, evs.length), speed: [60, 200], size: [5, 10], life: 1.1, gravity: -45, glow: true });

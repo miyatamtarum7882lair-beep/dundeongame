@@ -53,7 +53,7 @@ export const choiceMethods = {
     }
     if (skillId === 'hungryAsk') {   // お腹を空かせた子（2026-12-07。combatHunt.js）
       const H = B.huntTricks?.hungry ?? {};
-      return { skill: 'お腹を空かせた子の、おねだり', resist: `断る（ついてきて、${H.asks ?? 3} 回までねだってくる）`, accept: `経験値を分ける。${enemy.name}は目覚めて、強い狩人になる（Lv +${H.awakeLevels ?? 0}）。堕ち度が上がる`, timeout: '答えないと、分けたことになる' };
+      return { skill: 'お腹を空かせた子の、おねだり', resist: `断る（ついてきて、${H.asks ?? 3} 回までねだってくる）`, accept: `経験値を分ける。${enemy.name}は目覚めて、強い狩人になる。堕ち度が上がる`, timeout: '答えないと、分けたことになる' };
     }
     if (enemy?.adv?.lewdAlly) return this.lewdChoiceNotes?.(enemy, skillId);   // エロ味方の誘い（2026-12-10。combatLewdAlly.js）
     if (skillId === 'milkAsk') {   // ママのミルク（2026-12-08。combatMilk.js）

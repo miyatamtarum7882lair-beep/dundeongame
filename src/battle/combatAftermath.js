@@ -15,7 +15,7 @@ export const aftermathMethods = {
   /** 絶頂の始まり：吸った子と、そのときのレベルを覚える（onClimaxEvent の climaxStart から） */
   aftermathBegin() {
     const units = this.climaxBinders().map((b) => b.unit).filter(Boolean);
-    this.afterState = { taken: new Map(), lv: new Map(units.map((u) => [u, u.level])), units, shifted: null };
+    this.afterState = { taken: new Map(), lv: new Map(units.map((u) => [u, u.level])), web: new Map(units.map((u) => [u, this.webNow?.(u.speciesId) ?? null])), units, shifted: null };
   },
 
   /** 吸った量を数える（gainDrainExperience から） */
@@ -23,7 +23,7 @@ export const aftermathMethods = {
     const st = this.afterState;
     if (!st || !(amount > 0) || !enemy) return;
     st.taken.set(enemy, (st.taken.get(enemy) ?? 0) + amount);
-    if (!st.lv.has(enemy)) st.lv.set(enemy, enemy.level);
+    if (!st.lv.has(enemy)) { st.lv.set(enemy, enemy.level); st.web?.set(enemy, this.webNow?.(enemy.speciesId)); }
   },
 
   /** いちばん多く吸った子（生きている子） */
@@ -77,13 +77,15 @@ export const aftermathMethods = {
     this.fx({ type: 'ring', delay: t, x: eb.x, y: eb.y + 20, r: 110, squash: 0.45, color: GOLD, width: 7, alpha: 0.95, life: 0.9 });
     this.fx({ type: 'burst', delay: t, x: eb.x, y: eh.y, shapes: ['star', 'heart', 'dot'], colors: [GOLD, '#ffffff', th.main], count: 30, speed: [60, 220], size: [4, 10], life: 1.1, glow: true });
     this.fx({ type: 'swirl', delay: t, x: eb.x, y: eb.y - 20, shapes: ['star', 'dot'], colors: [GOLD, '#fff3c4'], count: 16, r0: 70, r1: 30, turns: 1.4, life: 1.2, size: [3, 6], glow: true });
-    const lvText = info.levels > 0 ? `Lv ${info.before} → ${info.after}↑` : '勇者の力が、宿った';
+    // 2026-12-25：レベルではなく、この絶頂で、その子のウェブがどれだけ進んだか
+    const web = this.webWord(u.speciesId, st.web?.get(u) ?? null);
+    const lvText = web ? `勇者の力が、宿った♡ ${web}` : '勇者の力が、宿った';
     this.fx({ type: 'callout', delay: t + 0.1, x: eb.x, y: eh.y - 56, text: lvText, color: GOLD, size: 26 + Math.round(8 * info.k), wobble: 0.08, life: 2.2 });
     this.emit('se', { id: 'powerShift', delay: d, gain: 0.9 + 0.3 * info.k, params: { k: info.k } });
     const line = afterLine(u.speciesId, 'take');
     if (line) this.later(t + 0.3, () => { if (this.exp.units.includes(u)) this.speak(u, line); });
     u.heroPower = { left: A.auraTurns, k: info.k };   // 勇者の力の印（dungeonView が、金の火の粉の輪を描く）
-    this.emit('log', 'girlNote', { text: `主人公の力が、${u.name}に移った……${info.levels > 0 ? `（Lv ${info.before} → ${info.after}）` : ''}` });
+    this.emit('log', 'girlNote', { text: `主人公の力が、${u.name}に移った……${web ? `（${web}）` : ''}` });
     return u;
   },
 

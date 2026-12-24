@@ -936,7 +936,7 @@ export const LOG_KINDS = {
   },
   pairStage1: {
     mark: '▲', color: 'gold', importance: 'major', se: 'enemyGrow',
-    text: '{a}と{b}の能力が上がった！（Lv+{gain}）'
+    text: '{a}と{b}の能力が上がった！'
   },
   pairStage2: {
     mark: '▲', color: 'gold', importance: 'major', se: null,
@@ -996,7 +996,7 @@ export const LOG_KINDS = {
   },
   dojoTeach: {
     mark: '♡', color: 'gold', importance: 'minor', se: null,
-    text: '{senior}に教わって、{junior}が強くなった（Lv{level}）'
+    text: '{senior}に教わって、{junior}が強くなった'
   },
   darkSmell: {
     mark: '♡', color: 'pink', importance: 'minor', se: null,

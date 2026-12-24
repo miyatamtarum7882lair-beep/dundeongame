@@ -88,8 +88,7 @@ export const fountainMethods = {
         this.fx({ type: 'flow', delay: 0.15, from: at, to: { x: this.body(u).x, y: this.head(u).y + 10 }, shapes: ['heart'], colors: [this.theme(u).main, '#ffffff'], count: 5, size: [3, 6], life: 0.6, arc: 70, glow: true });
       }
       if (!quiet) {
-        const sum = Object.values(pts).reduce((a, b) => a + b, 0);
-        this.fx({ type: 'callout', x: at.x, y: at.y - 64, text: `泉に捧げられた……（女の子 ${seen.size} 人のウェブ +${Math.round(sum)}）`, color: '#ff9fd0', size: 16, life: 1.6, rise: 8 });
+        this.fx({ type: 'callout', x: at.x, y: at.y - 64, text: `泉に捧げられた……（女の子 ${seen.size} 人のウェブが進む）`, color: '#ff9fd0', size: 16, life: 1.6, rise: 8 });
         const near = girls.filter((u) => this.exp.map.isVisible?.(u.tx, u.ty));
         if (near.length && Math.random() < 0.35) this.speak(pick(near), pick(LINES.offer));
       }

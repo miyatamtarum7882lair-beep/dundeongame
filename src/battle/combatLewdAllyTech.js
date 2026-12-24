@@ -645,13 +645,13 @@ export const lewdTechMethods = {
     this.fx({ type: 'flow', delay: 0.2, from: { x: hb.x, y: hb.y - 30 }, to: { x: ab.x, y: ab.y - 30 }, shapes: ['dot', 'heart'], colors: [C.glow, C.ring, '#ffffff'], count: 14, life: 0.6, spanSec: 0.6, arc: 16, size: [3, 6], glow: true });
     this.fx({ type: 'flow', delay: 0.9, from: { x: ab.x, y: ab.y - 30 }, to: { x: gb.x, y: gb.y - 30 }, shapes: ['dot', 'star', 'heart'], colors: ['#ffd36b', C.ring, C.glow], count: 18, life: 0.7, spanSec: 0.7, arc: 40, size: [4, 7], glow: true });
     this.fx({ type: 'burst', delay: 1.5, x: gb.x, y: this.head(g).y, shapes: ['star', 'heart'], colors: ['#ffd36b', this.theme(g).main, C.ring], count: 18, speed: [50, 140], size: [4, 9], life: 1.0, glow: true });
-    this.fx({ type: 'callout', delay: 1.6, x: gb.x, y: this.head(g).y - 30, text: `Lv${g.level}`, color: '#ffd36b', size: 16, life: 1.2, rise: 10 });
+    this.fx({ type: 'callout', delay: 1.6, x: gb.x, y: this.head(g).y - 30, text: this.growWord(g.speciesId), color: '#ffd36b', size: 16, life: 1.2, rise: 10 });
     this.emit('se', { id: 'qiFlow', tx: a.tx, ty: a.ty, gain: 1.0, ally: true });
     this.emit('se', { id: 'enemyGrow', delay: 1.5, tx: g.tx, ty: g.ty, gain: 0.6 });
     this.lewdSay(a, 'qiDraw', { g: g.name });
     this.lewdGirlSay(g, this.lewdLine(id, 'qiGirlReply'), 1.9);
     this.lewdHeroThought(id, 'qiHero', 0.7);
-    this.emit('log', 'girlNote', { text: `${C.name}に気を吸い出され、${g.name}へ流しこまれた（我慢 -${r.mp}・${g.name}：Lv +${lv}・吸う力 ×${(T.boost ?? 1.04).toFixed(2)}${fx.qiLeak ? `・${fx.qiLeak} ターン、我慢がしみ出す` : ''}）` });
+    this.emit('log', 'girlNote', { text: `${C.name}に気を吸い出され、${g.name}へ流しこまれた（我慢 -${r.mp}・${g.name}：吸う力 ×${(T.boost ?? 1.04).toFixed(2)}${fx.qiLeak ? `・${fx.qiLeak} ターン、我慢がしみ出す` : ''}）` });
     return true;
   },
   /** 内功：吸い出されたあと、我慢がしみ出す（lewdAllyTurn から） */

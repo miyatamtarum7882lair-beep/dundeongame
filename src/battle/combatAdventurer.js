@@ -311,7 +311,7 @@ export const adventurerMethods = {
     return Math.max(1, Math.round(full * rate));
   },
 
-  /** 冒険者を吸って、レベルが上がった（その子だけ。見えていれば、頭上に「Lv UP」） */
+  /** 冒険者を吸って、レベルが上がった（その子だけ。見えていれば、体の横に「強くなった♡ ウェブ 23/55」。2026-12-25：レベルではなく、ウェブの進み） */
   adventurerLevelUp(e, n) {
     const lvBefore = e.level;
     enemyLevelUp(e, n, this.B);
@@ -320,7 +320,7 @@ export const adventurerMethods = {
     if (Math.floor(e.level / step) <= Math.floor(lvBefore / step)) return;   // 100 の区切りを越えたときだけ
     const th = this.theme(e);
     const b = this.body(e);
-    this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: `Lv ${Math.floor(e.level / step) * step} UP♡`, color: th.main, size: 18, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
+    this.fx({ type: 'callout', x: b.x + 34, y: b.y - 6, text: this.growWord(e.speciesId), color: th.main, size: 17, life: 1.0, rise: 10 });   // 体の横（頭上の表示と重ならないように）
     this.emit('se', { id: 'enemyLvMilestone', tx: e.tx, ty: e.ty, gain: 0.6 });   // 2026-12-11：SE（前は無音）
     this.fx({ type: 'burst', x: b.x, y: this.head(e).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 6, speed: [50, 110], size: [4, 7], life: 0.7, gravity: -50 });
   },
@@ -374,7 +374,7 @@ export const adventurerMethods = {
     }
     const e = st.binders[0];
     if (!e) return;
-    const text = S.kind === 'level' ? `能力上昇 Lv+${S.gain}♡` : S.kind === 'power' ? '吸う力が強くなった♡'
+    const text = S.kind === 'level' ? '能力上昇♡' : S.kind === 'power' ? '吸う力が強くなった♡'
       : S.kind === 'guard' ? 'HP が増えた♡' : `${{ mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' }[e.npcAttr] ?? ''}の技が強化♡`;
     labels.push(text);
     this.emit('log', 'advStage', { enemy: st.binders.map((u) => u.name).join('と'), name: a.name, n, effect: text.replace('♡', '') });

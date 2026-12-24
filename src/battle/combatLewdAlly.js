@@ -678,7 +678,7 @@ const lewdCommonMethods = {
     this.fx({ type: 'burst', x: mid.x, y: mid.y - 40, shapes: s.rub.look.shapes, colors: [C.ring, th.main, '#ffd36b'], count: 16, speed: [40, 120], size: [5, 9], life: 0.9, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 70, color: C.ring, width: 4, alpha: 0.8, life: 0.6 });
     this.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pick(s.rub.look.texts), color: th.main, size: 22, life: 1.0, rise: 14 });
-    this.fx({ type: 'callout', delay: 0.3, x: gb.x, y: this.head(g).y - 30, text: `Lv${g.level}`, color: '#ffd36b', size: 15, life: 1.0, rise: 10 });
+    this.fx({ type: 'callout', delay: 0.3, x: gb.x, y: this.head(g).y - 30, text: this.growWord(g.speciesId), color: '#ffd36b', size: 15, life: 1.0, rise: 10 });
     this.emit('se', { id: 'pairRub', tx: g.tx, ty: g.ty, gain: 0.8 });
     // 見せつけ：見えていると、我慢が削れる（自分では果てさせない）
     if (ex.map.isVisible(g.tx, g.ty)) {
@@ -706,13 +706,13 @@ const lewdCommonMethods = {
     if (fx.rubDoneStack) this.lewdStackAdd(id, fx.rubDoneStack);   // ウェブ（なかよしの 5 段目）
     const gb = this.body(g);
     const th = this.theme(g);
-    this.emit('skillName', { key: 'allyRubDone', title: `${look.verb}の完遂`, sub: `${g.name}が、${C.name}の力をもらった（Lv${g.level}）`, attr: look.attr, color: '#ffd36b', holdSec: 1.6 });
+    this.emit('skillName', { key: 'allyRubDone', title: `${look.verb}の完遂`, sub: `${g.name}が、${C.name}の力をもらった${this.webWord(g.speciesId) ? `（${this.webWord(g.speciesId)}）` : ''}`, attr: look.attr, color: '#ffd36b', holdSec: 1.6 });
     this.fx({ type: 'burst', x: gb.x, y: this.head(g).y, shapes: ['heart', 'star'], colors: [th.main, C.ring, '#ffd36b', '#ffffff'], count: 30, speed: [80, 220], size: [5, 10], life: 1.1, glow: true });
     this.fx({ type: 'ring', x: gb.x, y: gb.y - 10, r: 110, color: '#ffd36b', width: 6, alpha: 0.9, life: 0.8 });
     this.emit('se', { id: 'pairComplete', tx: g.tx, ty: g.ty });
     this.later(0.5, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'rubDone'); });
     this.lewdWebPoint(a, { rub: 1 });
-    this.emit('log', 'girlNote', { text: `${C.name}と${g.name}の${look.verb}が、終わってしまった（${g.name}：Lv${g.level}・吸う力 ×${(g.girlBoost ?? 1).toFixed(2)}${affinity ? '。なかよしの二人：次は組み合わせ技が来る' : ''}）` });
+    this.emit('log', 'girlNote', { text: `${C.name}と${g.name}の${look.verb}が、終わってしまった（${g.name}：吸う力 ×${(g.girlBoost ?? 1).toFixed(2)}${affinity ? '。なかよしの二人：次は組み合わせ技が来る' : ''}）` });
   },
 
   /** こすり合わせをやめる（主人公の攻撃：pairBond.interrupt から・相手がいなくなった） */

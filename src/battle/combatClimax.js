@@ -287,7 +287,7 @@ export const climaxMethods = {
     const k = Math.min(5, chain);
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.25 + 0.06 * k, mode: 'full', life: 1.4 + 0.2 * k, inSec: 0.05 });
     this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 150, text: `連続絶頂 ×${chain}！`, color: '#ffd36b', size: 40 + 6 * k, wobble: 0.14, life: 2.8 });
-    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 108, text: `ボーナス：吸われる量 ×${this.climax.chainMul.toFixed(2)}・あの子たち Lv+${lv}`, color: '#ffd6ec', size: 17, life: 2.6 });
+    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: hy - 108, text: `ボーナス：吸われる量 ×${this.climax.chainMul.toFixed(2)}・あの子たちが、もっと強くなる`, color: '#ffd6ec', size: 17, life: 2.6 });
     for (let i = 0; i < k; i++) {
       this.fx({ type: 'ring', delay: 0.1 * i, x: hb.x, y: hb.y - 20, r: 90 + 50 * i, color: i % 2 ? '#ffd36b' : '#ff2d86', width: 6, alpha: 0.9, life: 0.9 });
       this.fx({ type: 'burst', delay: 0.12 * i, x: hb.x, y: hb.y - 30, shapes: ['heart', 'star', 'heartLine'], colors: ['#ff2d86', '#ffd36b', '#ffffff', '#ff9fd0'], count: 24 + 8 * i, speed: [120, 320], size: [5, 12], life: 1.2, glow: true });
@@ -297,7 +297,7 @@ export const climaxMethods = {
     this.emit('se', { id: 'heartBurst', gain: 1 });
     this.emit('se', { id: 'impactBoom', delay: 0.1, gain: 0.8 + 0.05 * k });
     this.emit('se', { id: 'megaDrain', delay: 0.3, gain: 0.5 + 0.1 * k });
-    this.emit('log', 'note', { text: `連続絶頂 ×${chain}！ 吸われる量 ×${this.climax.chainMul.toFixed(2)}、あの子たちのレベル +${lv}（解放されてから ${C.chainTurns} ターン以内に、また果てた）` });
+    this.emit('log', 'note', { text: `連続絶頂 ×${chain}！ 吸われる量 ×${this.climax.chainMul.toFixed(2)}、あの子たちが強くなった（解放されてから ${C.chainTurns} ターン以内に、また果てた）` });
     return chain;
   },
 

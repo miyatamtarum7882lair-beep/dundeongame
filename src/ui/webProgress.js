@@ -19,9 +19,37 @@ export function webSnapshot(p, speciesId, B) {
   if (!SKILL_TREES[speciesId]) return null;
   const view = treeView(p, speciesId, B);
   if (!view) return null;
-  const L = layoutFor(speciesId);
-  const ids = L.nodes.filter((n) => counted(n) && webNodeInfo(view, n.id, speciesId)?.got).map((n) => n.id);
-  return { laps: lapsDone(p, speciesId, B), ids };
+  return { laps: lapsDone(p, speciesId, B), ids: openIds(view, speciesId) };
+}
+const openIds = (view, speciesId) => layoutFor(speciesId).nodes.filter((n) => counted(n) && webNodeInfo(view, n.id, speciesId)?.got).map((n) => n.id);
+
+/**
+ * いまのウェブの進み（1 人分。2026-12-25）：女の子が育ったことを、レベルではなく、ウェブで見せるため
+ *   laps 回り終えた周・lap いまの周・ids 開いているノード・open その数・size 1 周のノードの数・
+ *   frac いまの周の進み（0〜1。点で数えるので、ノードが開かなくても、少しずつ増える）・total 周をまたいだ、開いたノードの合計
+ *   ウェブの無い子は null
+ */
+export function webStatus(p, speciesId, B) {
+  if (!SKILL_TREES[speciesId]) return null;
+  const view = treeView(p, speciesId, B);
+  if (!view) return null;
+  const ids = openIds(view, speciesId);
+  const size = webLapSize(speciesId);
+  const need = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);
+  const done = view.lapsDone >= view.lapMax;
+  const frac = done ? 1 : view.branches.reduce((n, b) => n + Math.max(0, Math.min(need, b.pts)), 0) / (need * view.branches.length);
+  return { laps: view.lapsDone, lap: view.lap, ids, open: ids.length, size, frac, total: Math.min(view.lapsDone, view.lapMax - 1) * size + ids.length };
+}
+
+/** 前とくらべて、ウェブが進んだか（ノードが開いていなくても、点が入っていれば true） */
+export const webMoved = (before, now) => Boolean(now && (!before || now.laps > before.laps || now.frac > before.frac + 1e-6 || now.total > before.total));
+
+/** 進みの、短いことば：「ウェブ 18→23/55」・開いていなければ「ウェブ 23/55」・周をまたいだら「ウェブ 1 周！ 4/55」（ウェブの無い子は ''） */
+export function webStatusText(now, before = null) {
+  if (!now) return '';
+  const lap = now.lap > 1 ? `${now.lap} 周目 ` : '';
+  if (before && now.laps > before.laps) return `ウェブ ${now.laps} 周！ ${now.open}/${now.size}`;
+  return before && now.open > before.open ? `ウェブ ${lap}${before.open}→${now.open}/${now.size}` : `ウェブ ${lap}${now.open}/${now.size}`;
 }
 
 /** 全員分 { [子のID]: snapshot } */

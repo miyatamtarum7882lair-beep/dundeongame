@@ -591,6 +591,46 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
   g.restore();
 }
 
+/**
+ * とても小さなウェブ（半径 30px まで。2026-12-25）：外枠の形・開いた糸・開いたノードの点だけ。細かい絵（drawWeb）を縮めると、何も見えなくなるので
+ *   R：半径・hide：まだ光らせないノード（Set）
+ */
+export function drawWebTiny(g, view, { x, y, R, seed = '', hide = null }) {
+  const L = layoutFor(seed);
+  const s = R / Math.max(...L.nodes.map((n) => Math.hypot(n.x, n.y)));
+  const got = new Set(L.nodes.filter((n) => (n.kind === 'center' || webNodeInfo(view, n.id, seed)?.got) && !hide?.has(n.id)).map((n) => n.id));
+  const col = view?.lapColor ?? '#ff2a3d';
+  const line = (a, b) => { g.moveTo(x + a.x * s, y + a.y * s); g.lineTo(x + b.x * s, y + b.y * s); };
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  if (L.outline) {
+    g.beginPath();
+    L.outline.forEach((q, k) => { if (k) g.lineTo(x + q.x * s, y + q.y * s); else g.moveTo(x + q.x * s, y + q.y * s); });
+    g.closePath();
+    g.fillStyle = `${col}1c`;
+    g.fill();
+    g.strokeStyle = 'rgba(255,190,222,0.75)';
+    g.lineWidth = R * 0.05;
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(255,214,236,0.2)';
+  g.lineWidth = R * 0.03;
+  g.beginPath();
+  for (const [a, b] of L.edges) if (!(got.has(a) && got.has(b))) line(L.byId[a], L.byId[b]);
+  g.stroke();
+  g.strokeStyle = col;
+  g.lineWidth = R * 0.085;
+  g.beginPath();
+  for (const [a, b] of L.edges) if (got.has(a) && got.has(b)) line(L.byId[a], L.byId[b]);
+  g.stroke();
+  g.fillStyle = '#ffd9e8';
+  g.beginPath();
+  for (const id of got) { const n = L.byId[id]; const r = R * (id === 'c' ? 0.1 : 0.06); g.moveTo(x + n.x * s + r, y + n.y * s); g.arc(x + n.x * s, y + n.y * s, r, 0, Math.PI * 2); }
+  g.fill();
+  g.restore();
+}
+
 /** 糸のたわみ（drawWeb と同じ形）：a→b の糸の制御点。演出で、糸の上を動かすのに使う */
 export function edgeCurve(seed, a, b, { x, y, scale = 1 }) {
   const L = layoutFor(seed);

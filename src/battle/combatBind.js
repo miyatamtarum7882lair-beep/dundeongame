@@ -574,17 +574,16 @@ export const bindMethods = {
     }
   },
 
-  /** 吸って育った子の頭の上の、小さな「Lv ▲」（まとめて出す。combatGrowth の札より小さく） */
-  drainLvTag(unit, lvBefore) {
+  /** 吸って育った子の頭の上の、小さな札「▲ ウェブ 18→23/55」（まとめて出す。combatGrowth の札より小さく。2026-12-25：前は「Lv ▲」） */
+  drainLvTag(unit) {
     const now = Date.now();
-    unit.lvTagFrom ??= lvBefore;
     if (now - (unit.lvTagAt ?? 0) < 1500) return;
-    const from = unit.lvTagFrom;
-    unit.lvTagFrom = null;
     unit.lvTagAt = now;
+    const from = unit.webTagFrom ?? null;   // 前の札のときの進み
+    unit.webTagFrom = this.webNow(unit.speciesId);
     const b = this.body(unit);
     const th = this.theme(unit);
-    this.fx({ type: 'callout', x: b.x + 26, y: this.head(unit).y - 56, text: `Lv ${unit.level} ▲+${unit.level - from}`, color: th.main, size: 15, life: 1.3, rise: 18 });
+    this.fx({ type: 'callout', x: b.x + 26, y: this.head(unit).y - 56, text: `▲ ${this.webWord(unit.speciesId, from) || '強くなった♡'}`, color: th.main, size: 15, life: 1.3, rise: 18 });
     this.fx({ type: 'burst', x: b.x, y: this.head(unit).y - 6, shapes: ['heart', 'star'], colors: [th.main, '#ffffff'], count: 5, speed: [30, 70], size: [3, 5], life: 0.7, gravity: -140, glow: true });
     this.emit('se', { id: 'girlGrowTick', tx: unit.tx, ty: unit.ty, gain: 0.45 });
   },
@@ -649,8 +648,8 @@ export const bindMethods = {
         // ポップアップと音は、100 の区切り（Lv100・200・……）を越えたときだけ（何度も鳴らないように）
         const step = this.B.enemy.levelPopupStep ?? 100;
         if (Math.floor(unit.level / step) <= Math.floor(lvBefore / step)) {
-          // 2026-12-11：区切りでなくても、吸った本人には小さな札（「Lv 132 ▲+4」。1.5 秒にいちど、そのあいだの分をまとめて）
-          if (unit === enemy && this.exp.map.isVisible?.(unit.tx, unit.ty)) this.drainLvTag(unit, lvBefore);
+          // 2026-12-11：区切りでなくても、吸った本人には小さな札（1.5 秒にいちど、そのあいだの分をまとめて）
+          if (unit === enemy && this.exp.map.isVisible?.(unit.tx, unit.ty)) this.drainLvTag(unit);
           continue;
         }
         this.emit('anim', { unit, tag: 'skill_sexyPose' });
@@ -660,7 +659,9 @@ export const bindMethods = {
         const big = Math.min(3, gained);
         this.fx({ type: 'burst', x: pos.x, y: this.head(unit).y, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow, th.accent], count: 10 + 6 * big, speed: [60, 140 + 30 * big], size: [5, 8 + big], life: 0.9, gravity: -50, glow: true });
         this.fx({ type: 'ring', x: pos.x, y: pos.y + 40, r: 50 + 8 * big, squash: 0.45, color: th.main, width: 5, alpha: 0.7, life: 0.5 });
-        this.fx({ type: 'callout', x: pos.x, y: this.head(unit).y - 34, text: `Lv ${Math.floor(unit.level / step) * step} UP♡`, color: th.main, size: 30 + 4 * big, life: 1.6, rise: 16, wobble: 0.06 });
+        this.fx({ type: 'callout', x: pos.x, y: this.head(unit).y - 34, text: '強くなった♡', color: th.main, size: 28 + 3 * big, life: 1.6, rise: 16, wobble: 0.06 });
+        const web = this.webWord(unit.speciesId);   // 2026-12-25：「Lv 300 UP♡」をやめて、ウェブの進みを下に小さく
+        if (web) this.fx({ type: 'callout', delay: 0.1, x: pos.x, y: this.head(unit).y - 4, text: web, color: '#ffd6ec', size: 16, life: 1.5, rise: 16 });
       }
       // レベルが上がっただけのログは流さない（ポップアップで見せる）。永続能力など、レベルに関わる出来事のログは別に流れる
     }
