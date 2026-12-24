@@ -8,7 +8,7 @@
 //   髪型ごとの絵（作り直しの女の子）: work/<キャラID>/<髪型ID>/ に置くと、髪型ごとに
 //   public/assets/sprites/<キャラID>.<髪型ID>.png / .json を作る（例: thiefChan.straight.png）
 // 背景は単色マゼンタ（#ff00ff）。透過PNGならそのまま使う。
-// 1コマ 64×96 ちょうどで描かれた絵（idle.png が 64×96）は、縮小せずにそのまま並べる。
+// 1コマ 64×96 ちょうどで描かれた絵（idle.png が 64×96）は、縮小せずにそのまま並べる（緑の髪の子は、体の大きさをほかの子とそろえる。fitFinalFrames）。
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -20,6 +20,7 @@ import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
+import { FIT_DOT, despillEdge, enlarge, fillHoles, fitScales, isHairKey, measureFinal } from './sprite-fit.mjs';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -60,7 +61,6 @@ function setRoom(needW, needH) {   // needW：足元の中心から左右の遠�
 
 // 体の高さ（足元から頭のてっぺんまで）：髪は緑の目印の色で描くので、緑のいちばん上の行を頭のてっぺんとみなす。
 // 耳・角・羽・カチューシャ・浮いた輪は緑でないので数えない。緑が無い子は data/spriteBody.js の ORNAMENT_TOP、無ければ絵全体
-const isHairKey = (r, g, b) => g >= 100 && g > r * 1.5 + 30 && g > b * 1.5 + 30;
 function bodyHeightOf(frame, id) {
   const orn = ORNAMENT_TOP[id];
   if (orn !== undefined) return { h: frame.height * (1 - orn), top: orn, by: 'ORNAMENT_TOP' };   // 髪を緑で描かない子（2026-12-23）：緑を探さない（行商ちゃんは、緑の目を髪とまちがえて、体が 1.4 倍に組み込まれていた）
@@ -622,6 +622,47 @@ async function collectFinalFrames(dir, motionIds) {
   return { frames, tags, missing };
 }
 
+// 64×96 ちょうどの絵の、体の大きさをそろえる（2026-12-24。測る・広げる計算は tools/sprite-fit.mjs）
+/** 並べるコマを、体の大きさをそろえた縮尺に変える。そろえない絵（緑の髪が無い）なら、そのまま返す */
+function fitFinalFrames(id, frames, tags) {
+  const idle = frames[tags.idle.from];
+  const m0 = measureFinal(idle);
+  const body = bodyHeightOf(cropBox({ data: idle.data, width: idle.w, height: idle.h }, 0, idle.w - 1), id);
+  if (!m0 || !body.by.startsWith('緑の髪')) return frames;
+  const foot = idle.h - 1 - m0.bottom;
+  let holes = 0, spill = 0;
+  frames = frames.map((f) => { const c = { ...f, data: Buffer.from(f.data) }; holes += fillHoles(c); spill += despillEdge(c); return c; });
+  const grown = [];
+  const out = [];
+  for (const [mid, t] of Object.entries(tags)) {
+    const list = frames.slice(t.from, t.to + 1);
+    const ms = list.map(measureFinal);
+    const ks = fitScales(mid, ms);
+    list.forEach((f, i) => {
+      if (ks[i] !== 1) grown.push(`${mid} の${i + 1}コマ目 ${Math.round(ks[i] * 100)}%`);
+      // 広げるコマは、そのコマの足の裏を地面に。ほかは idle と同じ地面で（跳ねたコマは、浮いたまま）
+      out[t.from + i] = enlarge(f, FIT_DOT * ks[i], ks[i] !== 1 ? f.h - 1 - ms[i].bottom : foot);
+    });
+  }
+  setRes(FIT_DOT * body.h / BASE_IDLE_H);
+  let half = 0, tall = 0;
+  for (const f of out) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.data[(y * f.w + x) * 4 + 3] > 0) { half = Math.max(half, Math.abs(x - f.feetX) + 1); tall = Math.max(tall, f.h - y); }
+  setRoom(2 * half, tall);
+  // コマの枠に合わせて、まわりの透明な所を切る（左右は真ん中から同じだけ・上だけ）
+  const cut = out.map((f) => {
+    const cx = Math.max(0, Math.ceil((f.w - FRAME_W) / 2)), cy = Math.max(0, f.h - FRAME_H);
+    if (!cx && !cy) return f;
+    const w = f.w - cx * 2, h = f.h - cy;
+    const data = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) f.data.copy(data, y * w * 4, ((y + cy) * f.w + cx) * 4, ((y + cy) * f.w + cx + w) * 4);
+    return { ...f, data, w, h, feetX: (w - 1) / 2 };
+  });
+  console.log(`  体の高さ ${body.h.toFixed(0)}（${body.by}）を ${BASE_IDLE_H} にそろえます。足の下の余白 ${foot} 行を落としました`);
+  if (holes || spill) console.log(`  背景といっしょに抜けた穴を ${holes} 画素埋め、輪郭に混ざったマゼンタを ${spill} 画素抜きました`);
+  if (grown.length) console.log(`  小さく描かれたコマを広げました：${grown.join('・')}`);
+  return cut;
+}
+
 // dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
 async function buildOne(id, dir, outId) {
   buildingId = id;
@@ -632,7 +673,7 @@ async function buildOne(id, dir, outId) {
   if (await isPixelFinal(dir)) {
     console.log(`  ${dir}: 64×96 の絵をそのまま使います`);
     const { frames, tags, missing } = await collectFinalFrames(dir, motionIds);
-    await writeSheet(dir, outId, frames, tags, missing);
+    await writeSheet(dir, outId, fitFinalFrames(id, frames, tags), tags, missing);
     return;
   }
   const scaleOverrides = readJson(path.join(dir, 'scale.json'));   // 例: { "skill_blowKiss": 0.9 }

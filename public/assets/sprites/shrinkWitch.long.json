@@ -1,9 +1,9 @@
 {
-  "frameW": 128,
-  "frameH": 198,
-  "scale": 2,
-  "padTop": 6,
-  "frameCount": 36,
+  "frameW": 158,
+  "frameH": 172,
+  "scale": 1.75,
+  "padTop": 4,
+  "frameCount": 42,
   "tags": {
     "idle": {
       "from": 0,
@@ -94,6 +94,24 @@
       "to": 35,
       "fps": 6,
       "loop": false
+    },
+    "bind_side": {
+      "from": 36,
+      "to": 37,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_down": {
+      "from": 38,
+      "to": 39,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_up": {
+      "from": 40,
+      "to": 41,
+      "fps": 3,
+      "loop": true
     }
   }
 }

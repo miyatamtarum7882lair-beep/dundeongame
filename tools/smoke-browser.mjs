@@ -395,6 +395,8 @@ async function main() {
       // ふさがっていれば自分のマス（12-09 の「北の壁へ歩く」を防ぐ）
       const selfClick = await evalJs(`(() => {
         const g = window.__game; const ex = g.exploration; const h = ex.hero; if (!h || g.combat.defeated) return 'skip';
+        // 2026-12-24：誘惑の選択が画面を覆っているあいだは、マップを描かない（ui/worldCover.js）ので、前のカメラの床を見て、たまに落ちた。いまのカメラで 1 回描いてから測る
+        g.worldCover.off = true; g.renderOnce(); g.worldCover.off = false;
         const fw = g.combat.feetAt(h); const f = g.toScreen(fw.x, fw.y);
         const feet = g.tileAtPointer(f.x, f.y - 4);
         if (!(feet && feet.tx === h.tx && feet.ty === h.ty)) return 'feet ' + (feet && feet.tx) + ',' + (feet && feet.ty) + '・主人公 ' + h.tx + ',' + h.ty;
