@@ -174,6 +174,18 @@ export const SHOULDER_FIX = '- 肩（この子はとくに注意）: 肩幅を�
 //   work/<キャラ>/<髪型>/scale.json に "widen": 1.1 と書けば、その髪型だけ変えられる
 export const SPRITE_WIDEN = {};
 
+// ---- 服が、背景とまったく同じマゼンタで塗られている元絵（2026-12-24）：組むときに、囲まれた所をこの色で塗る（そのままだと、服ごと抜けて床が透ける） ----
+//   { <キャラ>: { <モーション>: { color: ほかの動きの服の色, min: これより小さい穴は塗らない（元絵の画素）, pink: まわりがピンク・紫の割合,
+//     brush: 服の線のとぎれをふさぐ太さ, below: ふさぐのは、絵の高さのこの割合より下だけ } } }
+//   絵を描き直すときは、服に #ff00ff に近い明るい桃紫を使わない（少し暗い紫か、白っぽい桃色に）
+export const CLOTH_FILL = {
+  goldEmpress: { idle: { color: [148, 36, 156], min: 12, pink: 0.3, brush: 2, below: 0.5 } }
+};
+// 透けたレースの羽などで、囲まれた所も背景のまま透けるのが正しい子（2026-12-24）
+export const LACE_IDS = new Set(['whiteSucc']);
+// 紫の帽子・手袋・リボン・目隠しの飾りが、背景の色に近くて抜けやすい子（2026-12-24）：黒い輪郭で囲まれた穴も、まわりが紫なら、服の色で埋める
+export const CLOTH_LOOSE = new Set(['shrinkWitch', 'glassSaint', 'throneHips', 'cleavageWitch', 'jitoMaid', 'tongueFiend', 'witchSuccubus', 'dropoutMage']);
+
 // ---- 顔や体が縦長に描かれやすい子（2026-12-18）：もっと強く言う。絵を見て、縦に伸びる子の ID をここに足して作り直す ----
 export const TALL_PRONE = new Set(['nekoMaid']);
 export const TALL_FIX = [

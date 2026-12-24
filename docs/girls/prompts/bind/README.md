@@ -17,42 +17,7 @@
 
 - [主人公（hero）](hero.md)：bound
 
-## 2. つぎに：3 人で試す
-
-つかまえ方が、ひとりずつ違う 3 人。ゲームに入れて、位置と大きさを確かめてから、残りへ進む。
-
-- [シーフちゃん（thiefChan）](thiefChan.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [キス小悪魔（kissDevil）](kissDevil.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [堕ちた踊り子（fallenDancer）](fallenDancer.md)：bind_side・bind_down・bind_up・髪型 2 つ
-
 ## 3. 残り
-
-### stage1
-
-- [ももちゃん（peachGal）](peachGal.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [メイドさん（jitoMaid）](jitoMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [甘やかしお姉さん（sweetOnee）](sweetOnee.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [堕ちたシスター（fallenSister）](fallenSister.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [桃色吐息小悪魔（pinkBreathImp）](pinkBreathImp.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [おっぱいサキュバス（bustSuccubus）](bustSuccubus.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [むちむちギャル（plumpGal）](plumpGal.md)：bind_side・bind_down・bind_up・髪型 2 つ
-
-### stage3
-
-- [ウィッチサキュバス（witchSuccubus）](witchSuccubus.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [投げキッスのバニー（kissBunny）](kissBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [清楚なシスター（hypnoSister）](hypnoSister.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ささやきの双子・甘いほう（twinAngel）](twinAngel.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ささやきの双子・意地悪なほう（twinDevil）](twinDevil.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [とろけバニー（meltBunny）](meltBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [大きなお尻のバニー（bigHipBunny）](bigHipBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [おねだりバニー（pleadBunny）](pleadBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [背後のバニー（backBunny）](backBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [両想いのバニー（loveBunny）](loveBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ひとりじめのお姉さん（pamperOnee）](pamperOnee.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [小さくする魔女（shrinkWitch）](shrinkWitch.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [くっつきバニー（clingBunny）](clingBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [カジノのバニー（casinoBunny）](casinoBunny.md)：bind_side・bind_down・bind_up・髪型 2 つ
 
 ### stage4
 

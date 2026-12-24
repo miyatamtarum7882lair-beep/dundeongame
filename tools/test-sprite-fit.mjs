@@ -1,7 +1,7 @@
 // File: tools/test-sprite-fit.mjs
 // ドット絵の組み込みの、コマの大きさ・穴・輪郭の計算（tools/sprite-fit.mjs。2026-12-24）
 import assert from 'node:assert/strict';
-import { despillEdge, enlarge, fillHoles, findHoles, fitScales, measureFinal } from './sprite-fit.mjs';
+import { despillEdge, dropHalo, enlarge, fillCloth, fillHoles, findHoles, fitScales, isDamage, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 const GREEN = [0, 200, 0], PINK = [250, 120, 180], GOLD = [230, 190, 60], BLACK = [20, 10, 20];
 const make = (w, h) => ({ data: Buffer.alloc(w * h * 4), w, h, feetX: (w - 1) / 2 });
@@ -58,5 +58,69 @@ const at = (f, x, y) => [...f.data.subarray((y * f.w + x) * 4, (y * f.w + x) * 4
   assert.ok(Math.min(r, b) - g <= 10, `紫みが残っている（${r},${g},${b}）`);
   const p = box(make(12, 12), 2, 2, 9, 9, PINK);
   assert.equal(despillEdge(p), 0);
+}
+
+// ---- 大きい元絵（216×324 など。2026-12-24） ----
+const KEY = [255, 0, 255], PURPLE = [130, 30, 140], CLOTH = [225, 60, 215];
+const mix = (c, t) => c.map((v, i) => Math.round(v * (1 - t) + KEY[i] * t));
+const purple = (c) => Math.min(c[0], c[2]) - c[1];
+
+// 6. 背景を抜く：外側と、囲まれた「背景の色そのもの」は抜く。背景に近いだけのピンクの服は残す。レースの子は、囲まれた近い色も抜く
+{
+  const paint = () => { const f = box(make(40, 40), 0, 0, 39, 39, KEY); box(f, 6, 6, 33, 33, BLACK); box(f, 9, 9, 18, 30, CLOTH); box(f, 22, 9, 30, 30, KEY); return f; };
+  const f = paint();
+  assert.ok(keyBackground(f) > 0, '背景に近い色の服を残した数を返す');
+  assert.equal(at(f, 1, 1)[3], 0); assert.equal(at(f, 26, 20)[3], 0, '腕と体の間の背景');
+  assert.deepEqual(at(f, 13, 20), [...CLOTH, 255], '背景に近い色の服は残す');
+  const g = paint();
+  keyBackground(g, { lace: true });
+  assert.equal(at(g, 13, 20)[3], 0, '透けたレースの子は、囲まれた所も背景');
+}
+
+// 7. ふちに混ざったマゼンタを抜いて、混ざる前の色に戻す。ピンクの服のふちは、ピンクのまま
+{
+  const LINE = [40, 30, 35];
+  const f = box(make(30, 30), 5, 5, 24, 24, LINE);
+  box(f, 5, 5, 24, 5, mix(LINE, 0.5));
+  assert.ok(unmixRim(f) >= 20);
+  const c = at(f, 14, 5);
+  assert.ok(purple(c) < 12 && LINE.every((v, i) => Math.abs(c[i] - v) < 12), `元の黒い輪郭に戻る（${c}）`);
+  const p = box(make(30, 30), 5, 5, 24, 24, PINK);
+  unmixRim(p);
+  assert.deepEqual(at(p, 14, 5), [...PINK, 255]);
+}
+
+// 8. 黒い輪郭の外に付いた、明るい桃色の点を消す。輪郭の外でも、同じ色の面が続く所（しっぽのハートなど）は消さない
+{
+  const f = box(make(30, 30), 6, 6, 23, 23, BLACK);
+  box(f, 8, 8, 21, 21, GOLD); box(f, 12, 5, 12, 5, [240, 90, 220]);
+  assert.equal(dropHalo(f), 1); assert.equal(at(f, 12, 5)[3], 0); assert.equal(at(f, 12, 6)[3], 255);
+  const h = box(make(30, 30), 6, 14, 23, 23, BLACK);
+  box(h, 10, 6, 18, 13, [240, 90, 220]);
+  assert.equal(dropHalo(h), 0);
+}
+
+// 9. 大きい絵の穴：服の色とじかに接していれば服の抜け。ぐるりと黒い輪郭で囲まれていれば、本当のすき間
+{
+  const k = (324 / 110) ** 2;
+  const f = box(make(80, 80), 2, 2, 77, 77, PURPLE);
+  box(f, 10, 10, 29, 29, null);                                  // 紫の面の、400 画素の抜け
+  box(f, 40, 40, 63, 63, BLACK); box(f, 43, 43, 60, 60, null);   // 輪郭に囲まれた、324 画素のすき間
+  const [cloth, gap] = findHoles(f, Math.round(Math.sqrt(k))).sort((a, b) => b.size - a.size);
+  assert.equal(cloth.lined, 0); assert.equal(gap.lined, 1);
+  assert.equal(isDamage(cloth, k), true); assert.equal(isDamage(gap, k), false);
+  assert.equal(fillHoles(f, k, [cloth, gap]), 400);
+  assert.deepEqual(at(f, 20, 20), [...PURPLE, 255]); assert.equal(at(f, 50, 50)[3], 0);
+  const lined = { size: 100, dark: 0.6, pink: 0.35, lined: 1 };   // 輪郭で囲まれた、目隠しのハート
+  assert.equal(isDamage(lined, k), false); assert.equal(isDamage(lined, k, true), true, '紫の飾りが多い子（CLOTH_LOOSE）だけ埋める');
+  assert.equal(isDamage({ size: 100, dark: 0.2, pink: 0.1, lined: 0.2 }, k), false, '白い服・肌に囲まれたすき間は残す');
+}
+
+// 10. 背景と同じ色で塗られた服（CLOTH_FILL）
+{
+  const f = box(make(40, 40), 5, 5, 34, 34, PURPLE);
+  box(f, 10, 10, 19, 19, null);
+  assert.equal(fillCloth(f, { color: [148, 36, 156], min: 12, pink: 0.3 }), 100);
+  assert.deepEqual(at(f, 15, 15), [148, 36, 156, 255]);
 }
 console.log('test-sprite-fit: ok');

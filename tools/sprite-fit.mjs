@@ -65,11 +65,22 @@ const HOLE_MAX = 120;
 const spillOf = (d, i) => Math.min(d[i], d[i + 2]) - d[i + 1];   // マゼンタ・紫・ピンクの強さ
 const isDark = (d, i) => Math.max(d[i], d[i + 1], d[i + 2]) < 95;
 
-/** 穴を埋めるか：size 画素の数・dark まわりの黒い輪郭の割合・pink まわりのピンク・紫の面の割合。腕と体・脚のすき間は、輪郭に囲まれているので埋めない */
-export const isDamage = ({ size, dark, pink }) => (size <= SPECK ? dark < 0.7 : size <= HOLE_MAX && dark <= 0.3 && pink >= 0.66);
+/**
+ * 穴を埋めるか：size 画素の数・dark まわりの黒い輪郭の割合・pink まわりのピンク・紫の面の割合。腕と体・脚のすき間は、輪郭に囲まれているので埋めない
+ * k：64×96 の絵の 1 画素が、この絵では何画素ぶんか（面積の比）。大きい絵では、同じ傷でも画素の数が増える（2026-12-24）
+ *   大きい絵（k > 1）では、lined（すぐ外側に黒い輪郭がある割合）も見る：腕と体の間・しっぽの輪の中は、ぐるりと輪郭で囲まれている。服の抜けは、どこかで服の色とじかに接している
+ */
+export const isDamage = ({ size, dark, pink, lined = 1 }, k = 1, loose = false) => {
+  if (k <= 1) return size <= SPECK ? dark < 0.7 : size <= HOLE_MAX && dark <= 0.3 && pink >= 0.66;
+  if (size <= SPECK) return dark < 0.7;
+  if (size > HOLE_MAX * k * 3) return false;
+  if (loose) return pink >= 0.3;   // 紫の帽子・手袋・リボンの人（spriteStyle.js の CLOTH_LOOSE）：抜けも黒い輪郭で囲まれている
+  // 小さい抜け（目・帽子の飾りなど）は、少しあまく見る：細いすき間を埋めても目立たないが、目が透けると目立つ
+  return (dark <= 0.3 && pink >= 0.66) || (pink >= 0.6 && lined < 0.9) || (pink >= 0.45 && lined < 0.75) || (pink >= 0.3 && lined < 0.55) || (size <= 5 * k && pink >= 0.32 && lined < 0.7);
+};
 
-/** 体の中の穴（外とつながっていない透明）を探す → [{ cells: [番号…], size, dark, pink }] */
-export function findHoles({ data, w, h }) {
+/** 体の中の穴（外とつながっていない透明）を探す → [{ cells: [番号…], size, dark, pink, lined }]。reach：lined を見るとき、穴のふちから何画素まで輪郭を探すか */
+export function findHoles({ data, w, h }, reach = 1) {
   const seen = new Uint8Array(w * h);
   const clear = (n) => data[n * 4 + 3] === 0;
   const holes = [];
@@ -92,17 +103,27 @@ export function findHoles({ data, w, h }) {
     if (open) continue;
     let dark = 0, pink = 0;
     for (const m of rim) { if (isDark(data, m * 4)) dark += 1; else if (spillOf(data, m * 4) > 25) pink += 1; }
-    holes.push({ cells, size: cells.length, dark: dark / rim.size, pink: pink / rim.size });
+    const inside = new Set(cells);
+    let sides = 0, lined = 0;
+    for (const n of cells) {
+      const x = n % w;
+      for (const [ok, d] of [[x > 0, -1], [x < w - 1, 1], [n >= w, -w], [n + w < w * h, w]]) {
+        if (!ok || inside.has(n + d)) continue;
+        sides += 1;
+        for (let r = 1; r <= reach; r++) { const m = n + d * r; if (m >= 0 && m < w * h && !clear(m) && isDark(data, m * 4)) { lined += 1; break; } }
+      }
+    }
+    holes.push({ cells, size: cells.length, dark: dark / rim.size, pink: pink / rim.size, lined: sides ? lined / sides : 1 });
   }
   return holes;
 }
 
 /** 傷の穴を、まわりの色で、外側から埋める（ピンク・紫の面の穴は、その色だけで。飾りの金色などをにじませない。輪郭の黒は、ほかに色があれば使わない）。data を書きかえて、埋めた画素の数を返す */
-export function fillHoles(f) {
+export function fillHoles(f, k = 1, holes = findHoles(f), loose = false) {   // holes：先に見つけてある穴（ふちの混ざりを抜いた絵で見分けて、もとの絵の色で埋めるとき）
   const { data, w, h } = f;
   let filled = 0;
-  for (const hole of findHoles(f)) {
-    if (!isDamage(hole)) continue;
+  for (const hole of holes) {
+    if (!isDamage(hole, k, loose)) continue;
     let rest = hole.cells;
     let pinkOnly = hole.pink >= 0.5;
     while (rest.length) {
@@ -145,4 +166,147 @@ export function despillEdge({ data, w, h }) {
   }
   for (const [i, over] of fix) { data[i] -= over; data[i + 2] -= over; }
   return fix.length;
+}
+
+// ---- 大きい元絵（1 コマ 216×324 など）の背景を抜く（2026-12-24） ----
+//   元絵の大きさのまま、傷とマゼンタの混ざりを直してから縮める。縮めたあとより、混ざった割合が正しく分かる
+const KEY_NEAR = 90;          // 背景の色との距離が、これ未満なら背景の候補
+const KEY_CORE = 30;          // これ未満なら、背景そのもの
+const KEY_REACH = 2;          // 背景そのものから、この画素数までは、にじんだふちとして抜く
+const RIM = 2;                // 背景の色が混ざるふちの幅
+const keyDist = (d, i) => Math.hypot(d[i] - 255, d[i + 1], d[i + 2] - 255);
+
+/**
+ * マゼンタの背景を透明にする。絵の外とつながった所は、近い色もぜんぶ抜く。
+ *   体の中に囲まれた所は、背景そのものの色と、そのふちだけを抜く（しっぽの先のハート・ステンドグラスのヴェールなど、背景に近いピンク・紫の面が、服ごと抜けていた）
+ *   lace：透けたレースの羽などの子。囲まれた所も、近い色までぜんぶ抜く
+ */
+export function keyBackground({ data, w, h }, { lace = false } = {}) {
+  const n = w * h;
+  const near = new Uint8Array(n);   // 1 候補・2 外とつながった候補
+  for (let p = 0; p < n; p++) if (keyDist(data, p * 4) < KEY_NEAR) near[p] = 1;
+  const flood = (stack) => {
+    while (stack.length) {
+      const p = stack.pop(), x = p % w;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < n && near[q] === 1) { near[q] = 2; stack.push(q); }
+    }
+  };
+  const start = [];
+  for (let p = 0; p < n; p++) if (near[p] === 1 && (p % w === 0 || p % w === w - 1 || p < w || p >= n - w)) { near[p] = 2; start.push(p); }
+  flood(start);
+  let kept = 0;
+  let front = [];
+  const cut = new Uint8Array(n);
+  for (let p = 0; p < n; p++) if (near[p] === 1 && keyDist(data, p * 4) < KEY_CORE) { cut[p] = 1; front.push(p); }
+  for (let r = 0; r < KEY_REACH; r++) {
+    const next = [];
+    for (const p of front) { const x = p % w; for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < n && near[q] === 1 && !cut[q]) { cut[q] = 1; next.push(q); } }
+    front = next;
+  }
+  for (let p = 0; p < n; p++) { if (near[p] === 2 || cut[p] || (lace && near[p])) data[p * 4 + 3] = 0; else if (near[p] === 1) kept += 1; }
+  return kept;
+}
+
+/**
+ * ふち（透明から RIM 画素まで）に混ざったマゼンタを抜いて、混ざる前の色に戻す：混ざった割合 t ＝ 内側より紫みが強いぶん。元の色 ＝（いまの色 − t × マゼンタ）÷（1 − t）
+ *   内側が無い細い物（ひも・しっぽ）は、近くの画素のうち、紫みの弱いほうを元の色とみなす（ピンクのひもは、ピンクのまま）。data を書きかえて、直した画素の数を返す
+ */
+export function unmixRim({ data, w, h }) {
+  const n = w * h;
+  const depth = new Uint8Array(n).fill(9);   // 透明からの近さ（斜めも 1）
+  let front = [];
+  for (let p = 0; p < n; p++) if (data[p * 4 + 3] === 0) { depth[p] = 0; front.push(p); }
+  const around = (p, r, fn) => { const x = p % w, y = (p - x) / w; for (let Y = Math.max(0, y - r); Y <= Math.min(h - 1, y + r); Y++) for (let X = Math.max(0, x - r); X <= Math.min(w - 1, x + r); X++) fn(Y * w + X); };
+  // 細いすき間（脚の間など）は、背景の色が薄まって、透明な画素が 1 つも無いことがある：透明な所から続く「濃いマゼンタの細い筋」も、ふちとして扱う
+  const lineOf = (p) => { const i = p * 4, m = Math.min(data[i], data[i + 2]); return data[i + 3] > 0 && m > 95 && data[i + 1] < m * 0.2 && Math.abs(data[i] - data[i + 2]) < 50; };
+  const plain = (p) => data[p * 4 + 3] > 0 && spillOf(data, p * 4) < 45;
+  const slit = (p) => { const x = p % w; let a = false, b = false; for (let k = 1; k <= 4; k++) { if (x - k >= 0 && plain(p - k)) a = true; if (x + k < w && plain(p + k)) b = true; } if (a && b) return true; a = b = false; for (let k = 1; k <= 4; k++) { if (p - k * w >= 0 && plain(p - k * w)) a = true; if (p + k * w < n && plain(p + k * w)) b = true; } return a && b; };
+  const line = [];
+  const stack = front.slice();
+  while (stack.length) around(stack.pop(), 1, (q) => { if (depth[q] === 9 && lineOf(q) && slit(q)) { depth[q] = 1; line.push(q); stack.push(q); } });
+  front = front.concat(line);
+  for (let r = 1; r <= RIM; r++) {
+    const next = [];
+    for (const p of front) around(p, 1, (q) => { if (depth[q] === 9) { depth[q] = r; next.push(q); } });
+    front = next;
+  }
+  const fix = [];
+  const share = new Float32Array(n);   // 混ざった割合
+  for (let p = 0; p < n; p++) {
+    if (depth[p] < 1 || depth[p] > RIM) continue;
+    const s = spillOf(data, p * 4);
+    if (s < 12) continue;
+    let inner = -1;
+    const thin = [];
+    around(p, RIM + 1, (q) => { if (depth[q] === 9) inner = Math.max(inner, spillOf(data, q * 4), 0); });
+    if (inner < 0 && depth[p] > 1) continue;   // 細い物のしん：外側だけ直す（黒い輪郭にはさまれた紫のしっぽを、茶色にしない）
+    if (inner < 0) { around(p, 2, (q) => { if (depth[q] > 0) thin.push(spillOf(data, q * 4)); }); thin.sort((a, b) => a - b); inner = Math.max(0, thin[thin.length >> 2]); }
+    if (s - inner < 12) continue;
+    share[p] = Math.min(0.9, (s - inner) / (255 - inner));
+  }
+  // 混ざりは、外側ほど強い：すぐ外側の画素が混ざっていなければ、その内側の紫は、もともとの色（黒い輪郭にはさまれた、細い紫のしっぽ・ひも）
+  for (let p = 0; p < n; p++) {
+    if (!share[p]) continue;
+    let t = share[p];
+    if (depth[p] > 1) { let outer = 0; around(p, 1, (q) => { if (depth[q] < depth[p]) outer = Math.max(outer, share[q]); }); t = Math.min(t, outer); }
+    if (t > 0) fix.push([p * 4, t]);
+  }
+  for (const [i, t] of fix) for (let c = 0; c < 3; c++) data[i + c] = Math.max(0, Math.min(255, Math.round((data[i + c] - (c === 1 ? 0 : 255 * t)) / (1 - t))));
+  return fix.length;
+}
+
+/**
+ * 黒い輪郭のさらに外に付いた、明るい桃色の画素を消す（減色のときに、輪郭と背景の間の色が、服の桃色に化けたもの。足うら悪魔など）。外側から、なくなるまで（3 回まで）
+ *   すぐ内側に同じ色の面があれば、絵の一部なので残す。消した画素の数を返す
+ */
+export function dropHalo({ data, w, h }) {
+  let total = 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : (y * w + x) * 4);
+  for (let pass = 0; pass < 3; pass++) {
+    const drop = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = at(x, y);
+      if (data[i + 3] === 0 || spillOf(data, i) <= 45 || data[i + 1] < 55) continue;
+      let out = false, dark = false, kin = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const j = at(x + dx, y + dy);
+        if (j < 0 || j === i) continue;
+        const next = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        if (data[j + 3] === 0) { if (next && (!dx || !dy)) out = true; continue; }   // 斜めだけなら、輪郭の内側（リボンの角など）
+        if (next && isDark(data, j)) dark = true;
+        if (Math.abs(data[j] - data[i]) + Math.abs(data[j + 1] - data[i + 1]) + Math.abs(data[j + 2] - data[i + 2]) < 90) kin += 1;
+      }
+      if (out && dark && kin <= 6) drop.push(i);
+    }
+    for (const i of drop) data[i + 3] = 0;
+    total += drop.length;
+    if (!drop.length) break;
+  }
+  return total;
+}
+
+/** 囲まれた穴のうち、服が背景と同じ色で塗られていた所を、その服の色で塗る（data/spriteStyle.js の CLOTH_FILL）。塗った画素の数を返す */
+export function fillCloth(f, { color, min = 0, pink = 0.4, brush = 0, below = 0 }) {
+  let filled = 0;
+  let holes = findHoles(f);
+  if (brush) {
+    // 服の線がとぎれて、外とつながっている所：太さ brush の筆で外側をなぞり、筆が届かない透明な所も、服とみなす（below：この高さより下だけ。髪のすき間は塗らない）
+    const { data, w, h } = f;
+    const wall = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 0) for (let Y = Math.max(0, y - brush); Y <= Math.min(h - 1, y + brush); Y++) for (let X = Math.max(0, x - brush); X <= Math.min(w - 1, x + brush); X++) wall[Y * w + X] = 1;
+    const reach = new Uint8Array(w * h), stack = [0];
+    reach[0] = 1;
+    while (stack.length) { const p = stack.pop(), x = p % w; for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < w * h && !wall[q] && !reach[q]) { reach[q] = 1; stack.push(q); } }
+    const c = Buffer.from(data);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (reach[y * w + x]) for (let Y = Math.max(0, y - brush); Y <= Math.min(h - 1, y + brush); Y++) for (let X = Math.max(0, x - brush); X <= Math.min(w - 1, x + brush); X++) reach[Y * w + X] ||= 2;
+    // 筆が届いた所を「外」にして、残った透明を、もう一度かたまりに分ける
+    for (let p = 0; p < w * h; p++) if (reach[p]) { c[p * 4 + 3] = 255; c[p * 4] = c[p * 4 + 1] = c[p * 4 + 2] = 0; }
+    holes = holes.concat(findHoles({ data: c, w, h }).filter((q) => Math.min(...q.cells) >= below * h * w).map((q) => ({ ...q, pink: 1 })));
+  }
+  for (const hole of holes) {
+    if (hole.size < min || hole.pink < pink) continue;
+    for (const p of hole.cells) { f.data[p * 4] = color[0]; f.data[p * 4 + 1] = color[1]; f.data[p * 4 + 2] = color[2]; f.data[p * 4 + 3] = 255; }
+    filled += hole.size;
+  }
+  return filled;
 }

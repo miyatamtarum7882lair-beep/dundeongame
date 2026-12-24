@@ -19,8 +19,8 @@ import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sp
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
-import { TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
-import { FIT_DOT, despillEdge, enlarge, fillHoles, fitScales, isHairKey, measureFinal } from './sprite-fit.mjs';
+import { CLOTH_FILL, CLOTH_LOOSE, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
+import { FIT_DOT, despillEdge, enlarge, fillCloth, fillHoles, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -127,7 +127,6 @@ export function headRatio(frame) {
   return x1 >= x0 ? bodyH / (x1 - x0 + 1) : null;
 }
 const MAX_COLORS = 24;
-const KEY_DISTANCE = 90;    // マゼンタとの色の距離がこれ未満なら背景とみなす
 const ALPHA_CUT = 128;      // 縮小後の半透明をはっきり分ける境目
 const FEET_ROWS_RATIO = 0.1;
 const COLUMN_MIN_PIXELS = 3;   // コマの切り分けで、ノイズとみなす縦の画素数
@@ -153,6 +152,8 @@ const args = process.argv.slice(2);
 const command = COMMANDS.includes(args[0]) ? args.shift() : 'build';
 const [characterId, motionArg] = args;
 
+/** 出力先。ふだんは public/assets/sprites。環境変数 SPRITE_OUT で、別の場所に試し作りができる（2026-12-24） */
+const OUT_DIR = process.env.SPRITE_OUT || path.join('public', 'assets', 'sprites');
 const workDir = (id) => path.join('work', SPRITE_SOURCES[id] ?? id);   // 置き場所が別のキャラ（冒険者など）
 
 let buildingId = null;   // いま作っているキャラ（buildOne が決める）
@@ -187,6 +188,7 @@ function cutAlpha(data) {
 }
 
 // ---- 画像の読み込み ----
+const mend = { rim: 0, filled: 0, kept: 0 };   // 直した画素の数（buildOne が最後に知らせる）
 // 透過がなければ、マゼンタを背景として透過にする
 async function readKeyed(file) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -194,13 +196,28 @@ async function readKeyed(file) {
   let clear = 0;
   for (let i = 3; i < data.length; i += 4) if (data[i] < 250) clear += 1;
   const hadAlpha = clear > width * height * 0.01;
+  let rgb = null;
   if (!hadAlpha) {
-    for (let i = 0; i < data.length; i += 4) {
-      const dist = Math.hypot(data[i] - 255, data[i + 1], data[i + 2] - 255);
-      if (dist < KEY_DISTANCE) data[i + 3] = 0;
+    const f = { data, w: width, h: height };
+    const lace = LACE_IDS.has(buildingId);
+    const kept = keyBackground(f, { lace });
+    if (height > BASE_H) {
+      // 2026-12-24：背景を抜いた傷を直す。大きさを測るところは、直す前の絵のまま（前と同じ縮尺になる）。描くときだけ、直した色（rgb）を使う
+      const cloth = CLOTH_FILL[buildingId]?.[path.basename(file).split('.')[0]];
+      const c = { data: Buffer.from(data), w: width, h: height };
+      // 穴かすき間かは、ふちの混ざりを抜いた絵で見分ける（混ざったままだと、黒い輪郭が紫に見えて、すき間を服の穴とまちがえる）。埋める色は、もとの絵から
+      const look = { ...c, data: Buffer.from(c.data) };
+      dropHalo(look);
+      unmixRim(look);
+      const k = (height / 110) ** 2;
+      const filled = (cloth ? fillCloth(c, cloth) : 0) + (lace ? 0 : fillHoles(c, k, findHoles(look, Math.round(Math.sqrt(k))), CLOTH_LOOSE.has(buildingId)));
+      const rim = (lace ? 0 : dropHalo(c)) + unmixRim(c);
+      if (filled) for (let i = 3; i < data.length; i += 4) if (data[i] === 0 && c.data[i] > 0) c.data.copy(data, i - 3, i - 3, i + 1);
+      rgb = c.data;
+      mend.rim += rim; mend.filled += filled; mend.kept += kept;
     }
   }
-  return { data, width, height, hadAlpha };
+  return { data, width, height, hadAlpha, rgb };
 }
 
 // 列 x0〜x1 の中のキャラの外接矩形で切り出す。何もなければ null
@@ -222,12 +239,18 @@ function cropBox(raw, x0, x1) {
   if (maxX < 0) return null;
   const w = maxX - minX + 1;
   const h = maxY - minY + 1;
-  const buf = Buffer.alloc(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    const src = ((minY + y) * width + minX) * 4;
-    data.copy(buf, y * w * 4, src, src + w * 4);
-  }
-  return { buf, width: w, height: h };
+  const cut = (from) => {
+    const out = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const src = ((minY + y) * width + minX) * 4;
+      from.copy(out, y * w * 4, src, src + w * 4);
+    }
+    return out;
+  };
+  const buf = cut(data);
+  const clean = raw.rgb ? cut(raw.rgb) : null;   // ふちのマゼンタを抜いた色
+  if (clean) for (let i = 3; i < buf.length; i += 4) clean[i] = Math.min(clean[i], buf[i]);   // どちらかで透明なら、透明（離れた効果を消した所・ふちの外の桃色）
+  return { buf, clean, width: w, height: h };
 }
 
 // 縦に何もない隙間で区切って、コマの範囲を求める
@@ -465,7 +488,8 @@ function cropToBody(frame, scale) {
   return { buf, width: window, height: frame.height };
 }
 
-async function scaleFrame(source, scale, sy = 1, mid = null) {
+async function scaleFrame(raw, scale, sy = 1, mid = null) {
+  const source = raw.clean ? { ...raw, buf: raw.clean } : raw;   // 描くときは、ふちのマゼンタを抜いた色で（2026-12-24）
   // 元絵の余白や足元の偏りで64×96から切れないよう、必要なコマだけ縮める。
   const frame = cropToBody(source, scale);
   let size = scale;
@@ -666,6 +690,7 @@ function fitFinalFrames(id, frames, tags) {
 // dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
 async function buildOne(id, dir, outId) {
   buildingId = id;
+  mend.rim = mend.filled = mend.kept = 0;
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
   setRes(1);
   DOT = 1;
@@ -835,6 +860,7 @@ async function buildOne(id, dir, outId) {
     frames.push(...local);
   }
 
+  if (mend.rim || mend.filled || mend.kept) console.log(`  元絵の傷を直しました：ふちに混ざったマゼンタ ${mend.rim} 画素・背景といっしょに抜けた穴 ${mend.filled} 画素・背景に近い色の服など ${mend.kept} 画素を残しました`);
   await writeSheet(dir, outId, frames, tags, missing);
   checkSizes(dir, measuredHeights, idleFrame, scaleOverrides);
 }
@@ -867,7 +893,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     }
   });
 
-  const outDir = path.join('public', 'assets', 'sprites');
+  const outDir = OUT_DIR;
   fs.mkdirSync(outDir, { recursive: true });
   await sharp(sheet, { raw: { width: sheetW, height: FRAME_H, channels: 4 } })
     .png({ palette: true, colours: MAX_COLORS, dither: 0 })   // シート全体で1回だけ減色
