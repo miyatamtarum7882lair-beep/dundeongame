@@ -113,4 +113,4 @@ for (const r of report) {
   for (const e of r.errs.slice(0, 5)) { console.log(`    ✗ ${e.kind}: ${e.text}`); bad++; }
 }
 console.log(`一覧の絵：${path.resolve(outDir)}${path.sep}<場面>.jpg`);
-process.exit(bad ? 1 : 0);
+if (bad) process.exitCode = 1;

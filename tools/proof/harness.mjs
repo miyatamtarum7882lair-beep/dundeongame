@@ -1,10 +1,9 @@
 // File: tools/proof/harness.mjs
 // 撮り直せる確認（2026-12-21）：開発サーバーと Chrome（画面なし）を立てて、止められる時計（virtualTime.js）でゲームを動かし、決まった時刻の絵を撮る。
 //   使うのは tools/proof.mjs。場面は tools/proof/scenes.mjs。
-import { spawn } from 'node:child_process';
+import { browserRun } from '../browser-run.mjs';
 import net from 'node:net';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,24 +17,32 @@ const freePort = () => new Promise((resolve, reject) => { const srv = net.create
 
 export async function launch({ vitePort = 0, cdpPort = 0, width = 1920, height = 1080, chromePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = {}) {
   if (!vitePort) vitePort = await freePort();
-  if (!cdpPort) cdpPort = await freePort();
+  const session = browserRun('mdproof-');
+  try {
+    return await connect(session, { vitePort, cdpPort, width, height, chromePath });
+  } catch (error) {
+    await session.close();
+    throw error;
+  }
+}
+
+async function connect(session, { vitePort, cdpPort, width, height, chromePath }) {
   // 2026-12-22：ファイルを見張らない開発サーバー（viteServer.mjs）。測っているあいだに src を直しても、ページが読み直されない
-  const vite = spawn(process.execPath, ['tools/proof/viteServer.mjs', String(vitePort)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const vite = await session.start(process.execPath, ['tools/proof/viteServer.mjs', String(vitePort)], { stdio: ['ignore', 'pipe', 'pipe'] });
   let viteLog = '';
   vite.stdout.on('data', (d) => { viteLog += d; });
   vite.stderr.on('data', (d) => { viteLog += d; });
   for (let i = 0; i < 80 && !/Local/.test(viteLog); i++) await sleep(250);
-  if (!/Local/.test(viteLog)) { vite.kill(); throw new Error(`開発サーバーが立たない（ポート ${vitePort}）：${viteLog.slice(-300)}`); }
+  if (!/Local/.test(viteLog)) throw new Error(`開発サーバーが立たない（ポート ${vitePort}）：${viteLog.slice(-300)}`);
 
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mdproof-'));
-  const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`,
-    '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  cdpPort = await session.startBrowser(chromePath, ['--headless=new', `--window-size=${width},${height}`,
+    '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', 'about:blank'], cdpPort);
   let target = null;
   for (let i = 0; i < 80 && !target; i++) {
     await sleep(250);
     try { target = (await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* まだ */ }
   }
-  if (!target) { vite.kill(); chrome.kill(); throw new Error('Chrome に接続できない'); }
+  if (!target) throw new Error('Chrome に接続できない');
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let seq = 0;
@@ -141,10 +148,7 @@ export async function launch({ vitePort = 0, cdpPort = 0, width = 1920, height =
 
   async function close() {
     try { ws.close(); } catch { /* もう閉じている */ }
-    chrome.kill();
-    vite.kill();
-    await sleep(400);
-    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome がまだ握っている：一時フォルダなので、残っても害はない */ }
+    await session.close();
   }
   return { open, close, problems, width, height };
 }

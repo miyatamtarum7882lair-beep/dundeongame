@@ -10,10 +10,9 @@
 //     --cpu 20（CPU を 20 倍遅くして流す。遅い PC・仮想マシンでだけ落ちるときの再現用。重さの上限は見ない。2026-12-23。--stages , --no-rite と合わせると、拠点の場面だけ）
 //   画面が出る・閉じるのは、決まった秒数でなく、出た・閉じたのを確かめて待つ（waitFor・closeScreen。2026-12-23：遅い環境で、文字送りが終わらないうちに Esc を押して、前の画面が残っていた）
 //   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（main.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
-import { spawn, spawnSync } from 'node:child_process';
+import { browserRun } from './browser-run.mjs';
 import net from 'node:net';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,13 +26,6 @@ const CPU = Math.max(1, Number(arg('cpu', 1)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** 空いているポート（前の回のブラウザ・サーバーが残っていても、ぶつからない） */
 const freePort = () => new Promise((resolve) => { const srv = net.createServer(); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); }); });
-/** 子プロセスを、その子ごと止める（ブラウザは中で何本も立つ） */
-function killTree(p) {
-  if (!p?.pid || p.exitCode != null) return;
-  if (process.platform === 'win32') spawnSync('taskkill', ['/T', '/F', '/PID', String(p.pid)], { stdio: 'ignore' });
-  else { try { process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch {} } }
-}
-
 function findBrowser() {
   const cands = [
     process.env.SMOKE_BROWSER,
@@ -87,35 +79,19 @@ async function main() {
   const browser = findBrowser();
   if (!browser) { console.log('smoke: Edge / Chrome が見つからない（SMOKE_BROWSER で場所を指定できる）'); process.exit(2); }
   fs.mkdirSync(OUT, { recursive: true });
-  const procs = [];
   const errors = [];
-  let profile = null;
-  const cleanup = () => {
-    for (const p of procs) killTree(p);
-    procs.length = 0;
-    // Edge・Chrome は、起動したプロセスから別のプロセスへ引き継ぐことがある：使い捨ての設定フォルダの名前で見分けて、残りも止める
-    if (profile && process.platform === 'win32') {
-      const tag = path.basename(profile);
-      spawnSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '${tag}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: 'ignore' });
-    } else if (profile) spawnSync('pkill', ['-f', path.basename(profile)], { stdio: 'ignore' });
-    if (profile) { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} profile = null; }
-  };
   const VITE_PORT = await freePort();
-  const CDP_PORT = await freePort();
-  process.on('exit', cleanup);
+  const session = browserRun('mdungeon-smoke-');
   try {
     // 1. 開発サーバー
     const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-    const vite = spawn(process.execPath, [viteBin, '--port', String(VITE_PORT), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
-    procs.push(vite);
+    const vite = await session.start(process.execPath, [viteBin, '--port', String(VITE_PORT), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     await waitOutput(vite, /ready|Local:/i, 30000);
     // 2. ブラウザ（見えない状態・使い捨ての設定フォルダ）
-    profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mdungeon-smoke-'));
-    const br = spawn(browser, [
-      '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720',
+    const CDP_PORT = await session.startBrowser(browser, [
+      '--headless=new', '--window-size=1280,720',
       '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--no-default-browser-check', 'about:blank'
-    ], { stdio: 'ignore', detached: process.platform !== 'win32' });
-    procs.push(br);
+    ]);
     const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
     const page = targets.find((t) => t.type === 'page');
     const c = cdp(page.webSocketDebuggerUrl);
@@ -741,7 +717,7 @@ async function main() {
   } catch (e) {
     errors.push(`進められなかった：${e.message}`);
   } finally {
-    cleanup();
+    await session.close();
   }
   console.log(`画面：${path.relative(ROOT, OUT)}`);
   if (errors.length) {
@@ -749,8 +725,7 @@ async function main() {
     for (const e of [...new Set(errors)].slice(0, 30)) console.log(`  - ${e.slice(0, 400)}`);
     process.exit(1);
   }
-  console.log('smoke: ok');
-  process.exit(0);
+  if (!process.exitCode) console.log('smoke: ok');
 }
 
 main();
