@@ -501,6 +501,8 @@ export const DISPLAY = {
 
   debug: {
     heroLevelMax: 9999,
+    goldDefault: 1000,   // デバッグの「所持金を増やす」の、はじめの値
+    rpDefault: 100,      // デバッグの「雪辱ポイントを増やす」の、はじめの値
     spatialLog: false,
     bindLog: false
   }

@@ -1064,7 +1064,7 @@ export function drawTorchGlow(g, map, x0, x1, y0, y1, T, time) {
     for (let x = x0 - 2; x <= x1 + 2; x++) {
       if (x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
       const i = y * map.w + x;
-      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y) || skip?.(x, y)) continue;
+      if (!map.explored[i] || !map.visible[i] || !torchAt(map, x, y)) continue;
       const seed = x * 31 + y;
       const f = 1 + 0.07 * Math.sin(time * 9 + seed) + 0.05 * Math.sin(time * 15.3 + seed * 2);
       const cx = x * T + T / 2;

@@ -512,7 +512,7 @@ const later = (sec, fn) => (sec > 0 ? clock.after(sec, fn) : fn());
 // 拠点の小さな用事：掛け合い・浄化の泉・レベルもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
 const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero });
 // 拠点の用事：置き物・面影・用事の帯・魔法陣（ui/baseActions.js。2026-12-23 切り出し）。画面を開く関数は、下で宣言したものを渡す
-const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState } = createBaseActions({
+const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero } = createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
   heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
   openGuideCat, openDebugArmory, startFxLab

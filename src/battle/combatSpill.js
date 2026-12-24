@@ -725,7 +725,8 @@ export const spillMethods = {
     const K = S(this).spillBind;
     const binder = bound.binders.find((b) => b.unit.id === bound.spill.by)?.unit;
     const call = (binder ? this.girlHook('spillBindMod', binder)?.callRange ?? 0 : 0) + (bound.spill.boost?.callAdd ?? 0);   // とろけバニー：遠くの子まで呼ぶ・ウェブ・壁ぎわ
-    const t = this.spills().filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= K.seekRange + call + webPickReach(this.p, e.speciesId, this.B))
+    const reach = K.seekRange + call + webPickReach(this.p, e.speciesId, this.B);   // 雫ごとに数え直さない（2026-12-24：雫が多いと、1 手で 1 秒止まっていた）
+    const t = this.spills().filter((s) => chebyshev(s.x, s.y, e.tx, e.ty) <= reach)
       .sort((a, b) => (b.kind !== 'exp' && b.kind !== 'npc') - (a.kind !== 'exp' && a.kind !== 'npc') || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!t) return false;
     e.spillStepWait = (e.spillStepWait ?? 0) + 1;

@@ -35,6 +35,21 @@ export const walkMethods = {
   },
 
   /**
+   * (x, y) を空ける：主人公が運ばれてくるマスに、あとから入った子がいたら、となりの空いた床へよける（2026-12-24。同じマスに重ならないように）
+   *   空いていれば true。よけられない（置き物・捕まっている冒険者・空いた床が無い）なら false
+   */
+  makeWay(x, y) {
+    const ex = this.exp;
+    const u = ex.unitAt(x, y);
+    if (!u || u === ex.hero) return true;
+    if (!['enemy', 'ally', 'adventurer'].includes(u.kind) || u.adv?.binders?.length) return false;
+    const p = ex.freeNear(x, y);
+    if (p.x === x && p.y === y) return false;
+    this.walkUnitTo(u, p.x, p.y, { maxSec: 0.4 });
+    return !ex.unitAt(x, y);
+  },
+
+  /**
    * 相方のいる予告（こすり合わせ・その相方）の、相方が離れた・いなくなったものを消す（2026-12-08）。
    *   運び技・引きずり・歩いて寄るなど、ターンの外で子が動いたあとに。前は、運んだ子の頭上に、まわりに誰もいないのに「こすり合わせ」が残っていた
    */

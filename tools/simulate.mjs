@@ -18,6 +18,8 @@
 //   npm run sim -- --persona waver    … 遊ぶ人の性格（tools/sim/personas.mjs。resist ／ waver ／ tempted ／ seek。2026-12-22）：誘い・「触って？」・おかわり・身を委ねる・押し付け・おねだりを、画面と同じ入口で
 //   npm run sim -- --story 1          … その回の冒険を、できごと順に書き出す（--persona といっしょに）
 //   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
+//   npm run sim -- --check            … 見張り（tools/sim/watch.mjs。2026-12-24）：数が壊れた・壁の中・同じマスに 2 人・進めない・例外を記録する。見つかれば終了コード 1
+//   npm run sim -- --allies           … 仲間 3 人を連れていく
 //   npm run sim -- --no-plots         … 組み合わせの企み（battle/combatPlot.js）を止める（2026-12-07。企みのあり・なしを比べる）
 //
 // ボットの動き：階段までの道を地図から計算して1歩ずつ進み、隣に敵がいれば攻撃する。おかわりの誘いは断る。
@@ -34,6 +36,7 @@ import { SKILL_TREES } from '../src/data/skillTrees.js';
 import { lapStart } from '../src/battle/skillTree.js';
 import { createPersona, PERSONAS } from './sim/personas.mjs';
 import { createTally } from './sim/tally.mjs';
+import { createWatch } from './sim/watch.mjs';
 
 // ---- 引数 ----
 const args = process.argv.slice(2);
@@ -63,6 +66,8 @@ const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街�
 const TERRAIN_TALLY = {};
 const COMBO_NAMES = {};   // 組み合わせ技の名前ごとの回数   // 街区・出口の条件ごとの、着いた回数と負けた回数
 const DEBUG = Boolean(opt('debug', false));
+const watcher = args.includes('--check') ? createWatch() : null;
+const ALLIES = args.includes('--allies');
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
 const BOUND_MOVE = !args.includes('--no-bound-move');   // 拘束中の、まわりの子の動き（ゲームでは main.js の timeMode が動かす）
@@ -118,6 +123,7 @@ function runOnce(save, index) {
     save.persistent.skillTrees = Object.fromEntries(Object.keys(SKILL_TREES).map((id) => [id, { pts: { charm: pts, cruel: pts, tease: pts }, complete: WEB_LAP > 0 }]));
   }
   if (RARES) save.persistent.rareSkills = Object.fromEntries(['rareBlade', 'rareEndure', 'rareReason', 'rareSeal', 'rareVow', 'rareGuide'].map((id) => [id, true]));
+  if (ALLIES) for (const c of Object.values(save.persistent.companions ?? {})) { c.join = true; c.lost = false; }
   const rp0 = save.persistent.rp ?? 0;
   save.currentRun.floor = 1;
   if (LEVEL > 1) save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, LEVEL);   // ゲームと同じ作り方（最大MPもレベルの分）
@@ -225,9 +231,11 @@ function runOnce(save, index) {
 
   const input = { heldCodes: new Set(), pointer: {}, isDown: () => false, drain: () => [], drainRaw: () => [] };
   const limit = MINUTES * 60;
+  const watch = watcher?.start({ exp, combat, save, run: index + 1 });
   while (!ended && stat.sec < limit) {
     stat.sec += DT;
     tally?.tick(DT);
+    watch?.tick(DT);
     for (const tm of timers.splice(0)) { tm.t -= DT; if (tm.t <= 0) tm.fn(); else timers.push(tm); }
     const bound = combat.bound;
     if (!bound) { boundClock.move = 0; boundClock.tick = 0; boundClock.sec = 0; }
@@ -512,7 +520,13 @@ const t0 = Date.now();
 for (let i = 0; i < RUNS; i++) {
   if (!CARRY) save = createDefaultSave();
   else resetRun(save);
-  const s = runOnce(save, i);
+  let s;
+  try { s = runOnce(save, i); } catch (e) {
+    if (!watcher) throw e;
+    watcher.crash(e, i + 1);
+    if (CARRY) save = createDefaultSave();
+    continue;
+  }
   stats.push(s);
   process.stdout.write(`\r${i + 1}/${RUNS} 回目 … ${s.outcome === 'clear' ? 'クリア' : s.outcome === 'defeat' ? `敗北（${s.floor}階）` : `時間切れ（${s.floor}階）`}        `);
 }
@@ -597,3 +611,4 @@ if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));
   console.log(`1回ごとの結果：${JSON_OUT}`);
 }
+if (watcher && watcher.print()) process.exitCode = 1;

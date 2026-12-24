@@ -301,7 +301,7 @@ export const limitMethods = {
       run.lastGauge = this.hs.mp;
       return;
     }
-    if (run.begged && run.beggedBind && run.beggedBind !== this.bound) { run.begged = false; run.beggedBind = null; }   // おねだりした拘束が終わった（2026-12-01）
+    if (run.begged && this.beggedBind !== this.bound) { run.begged = false; this.beggedBind = null; }   // おねだりした拘束が終わった（2026-12-01）
     const hs = this.hs;
     const rate = C.bindRatePerSec * (run.begged ? C.beg.rateMul : 1);
     run.budget = Math.min(hs.maxMp * C.bindBudgetMax, run.budget + hs.maxMp * rate * dt);
@@ -635,8 +635,8 @@ export const limitMethods = {
       ok = this.begScene(() => this.startSoloScene([e], opt.kind === 'gaze' ? { kind: 'gaze' } : { skillId: opt.skillId, kind: opt.ult ? 'ultimate' : 'skill' }));
     }
     if (!ok) run.begged = false;
-    run.beggedBind = run.begged ? this.bound : null;
-    if (run.beggedBind) this.bound.begged = true;   // 絶頂のしかたに「自分から」が重なる（climaxKind.js）
+    this.beggedBind = run.begged ? this.bound : null;   // 拘束そのものは、セーブ（currentRun）に入れない（2026-12-24）
+    if (this.beggedBind) this.bound.begged = true;   // 絶頂のしかたに「自分から」が重なる（climaxKind.js）
     this.emit('persist');
     return ok;
   }

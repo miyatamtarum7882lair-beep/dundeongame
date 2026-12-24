@@ -217,5 +217,5 @@ export function createBaseActions({
     return { room, todo, buddies, extras, stages, retry, level: lv.can ? { before: lv.before, after: lv.after } : null };
   }
 
-  return { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState };
+  return { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero };
 }

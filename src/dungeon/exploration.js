@@ -2723,7 +2723,7 @@ export class Exploration extends Emitter {
     for (const d of DIRS8) {
       const nx = unit.tx + d.dx;
       const ny = unit.ty + d.dy;
-      if (!this.map.inBounds(nx, ny)) continue;
+      if (!this.map.inBounds(nx, ny) || (nx === this.hero.tx && ny === this.hero.ty)) continue;   // となりまで来たら、主人公のマスへは入らない（2026-12-24）
       const nd = dist[ny * w + nx];
       if (nd < 0 || nd >= bestDist) continue;
       if (!canStep(walkable, unit.tx, unit.ty, d.dx, d.dy) || !climbOk(this.map, unit.tx, unit.ty, nx, ny)) continue;

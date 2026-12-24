@@ -94,11 +94,23 @@ export function browserRun(prefix) {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
   }
 
+  // Edge・Chrome は、起動したプロセスから別のプロセスへ引き継ぐことがあり、PID のツリーでは止まらない。
+  // 専用フォルダの名前は、この回だけのものなので、それを使っているプロセスだけを止める（2026-12-24）
+  function stopByProfile() {
+    const tag = path.basename(profile);
+    if (windows) {
+      spawnSync('powershell', ['-NoProfile', '-Command',
+        `Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${tag}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`],
+      { windowsHide: true, stdio: 'ignore', timeout: 20000 });
+    } else spawnSync('pkill', ['-f', tag], { stdio: 'ignore', timeout: 5000 });
+  }
+
   // PC が混んでいると、ロックが removeOnce の待ち（約 7 秒）より長く残る。その間だけ、間をあけてやり直す。
   async function removeWhenUnlocked() {
     for (let i = 0; i < 5; i++) {
       try { removeOnce(); return; } catch (e) {
         if (!['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) return;   // 最後の remove() が知らせる
+        if (i === 0) stopByProfile();
         await delay(1000);
       }
     }

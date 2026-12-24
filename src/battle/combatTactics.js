@@ -197,9 +197,10 @@ export const tacticsMethods = {
         if (this.defeated || this.bound) return;
         const fx0 = hero.tx;
         const fy0 = hero.ty;
-        hero.fromX = p.x;
-        hero.fromY = p.y;
-        hero.moveTo(p.x, p.y);
+        const to1 = this.makeWay(p.x, p.y) ? p : { x: fx0, y: fy0 };   // 運ばれているあいだに、だれかが入ってきた：よけてもらう（よけられなければ、この 1 歩は待つ）
+        hero.fromX = to1.x;
+        hero.fromY = to1.y;
+        hero.moveTo(to1.x, to1.y);
         hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
         // 女の子は、主人公がいたマスへ（そばについて歩く）
         if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {

@@ -53,7 +53,6 @@ export const uniteMethods = {
     const add = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), a, null);
     switch (type.effect) {
       case 'chorus':   // メイド隊：呼び鈴で仲間が集まり、声をそろえる
-        this.callMaids(a);
         this.emit('se', { id: 'maidChorus', clear: true });
         add('exhausted', 3);
         break;
