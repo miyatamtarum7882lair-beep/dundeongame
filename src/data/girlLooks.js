@@ -25,7 +25,7 @@ export const GIRL_LOOKS = {
   kissDevil: {
     styles: [
       { id: 'long', label: 'ロング' },
-      { id: 'short', label: 'ショート' }
+      { id: 'short', label: 'ハイポニーテール' }
     ]
   },
   peachGal: {
@@ -36,7 +36,7 @@ export const GIRL_LOOKS = {
   },
   jitoMaid: {
     styles: [
-      { id: 'short', label: 'ショート' },
+      { id: 'short', label: 'ボブ' },
       { id: 'long', label: 'ロング' }
     ]
   },
@@ -50,7 +50,7 @@ export const GIRL_LOOKS = {
   fallenSister: {
     styles: [
       { id: 'long', label: 'ロング' },
-      { id: 'short', label: 'ショート' }
+      { id: 'short', label: 'ボブ' }
     ]
   },
   fallenDancer: {
@@ -62,12 +62,12 @@ export const GIRL_LOOKS = {
   pinkBreathImp: {
     styles: [
       { id: 'braids', label: '三つ編み' },
-      { id: 'twin', label: 'ツイン' }
+      { id: 'twin', label: 'ロング' }
     ]
   },
   bustSuccubus: {
     styles: [
-      { id: 'long', label: 'ロング' },
+      { id: 'long', label: 'ツインテール' },
       { id: 'short', label: 'ショート' }
     ]
   },
@@ -115,22 +115,23 @@ export const GIRL_NAMES = {
 };
 
 // ステージ 3（docs/girls/prompts/stage3/<ID>.md）。2026-11-28 に絵が届いた。髪型の ID は work/<ID>/<髪型ID>/ のフォルダ名
+//   2026-12-24：名前（label）を、いまの絵に合わせた。ID は保存とファイル名に使うので、前の絵のときのまま（絵と合わないものがある）
 Object.assign(GIRL_LOOKS, {
-  witchSuccubus: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'wave', label: 'ウェーブ' }] },
-  kissBunny: { styles: [{ id: 'high', label: 'ハイポニーテール' }, { id: 'short', label: 'ショート' }] },
+  witchSuccubus: { styles: [{ id: 'bob', label: '低い結び' }, { id: 'wave', label: 'ストレートロング' }] },
+  kissBunny: { styles: [{ id: 'high', label: 'ミディアム' }, { id: 'short', label: 'ツインテール' }] },
   hypnoSister: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'long', label: 'ロング' }] },
-  twinAngel: { styles: [{ id: 'low', label: '低めの結び' }, { id: 'wave', label: 'ウェーブ' }] },
-  twinDevil: { styles: [{ id: 'low', label: '低めの結び' }, { id: 'wave', label: 'ウェーブ' }] },
-  meltBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'wave', label: 'ウェーブ' }] },
-  bigHipBunny: { styles: [{ id: 'long', label: 'ロング' }, { id: 'updo', label: 'まとめ髪' }] },
-  pleadBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'twin', label: 'ツインテール' }] },
-  backBunny: { styles: [{ id: 'pony', label: 'ポニーテール' }, { id: 'short', label: 'ショート' }] },
-  loveBunny: { styles: [{ id: 'curl', label: 'ゆるふわカール' }, { id: 'long', label: 'ロング' }] },
-  pamperOnee: { styles: [{ id: 'braid', label: '三つ編み' }, { id: 'wave', label: 'ウェーブ' }] },
-  shrinkWitch: { styles: [{ id: 'bun', label: 'おだんご' }, { id: 'long', label: 'ロング' }] },
-  gooGirl: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'long', label: 'ロング' }] },
-  clingBunny: { styles: [{ id: 'bob', label: 'ボブ' }, { id: 'pony', label: 'ポニーテール' }] },
-  casinoBunny: { styles: [{ id: 'roll', label: '縦ロール' }, { id: 'updo', label: 'まとめ髪' }] }
+  twinAngel: { styles: [{ id: 'low', label: 'ロング（小さな結び）' }, { id: 'wave', label: '三つ編み' }] },
+  twinDevil: { styles: [{ id: 'low', label: 'ショート' }, { id: 'wave', label: 'ミディアム' }] },
+  meltBunny: { styles: [{ id: 'bob', label: 'ハイポニーテール' }, { id: 'wave', label: 'ストレートロング' }] },
+  bigHipBunny: { styles: [{ id: 'long', label: 'ストレートロング' }, { id: 'updo', label: '三つ編み' }] },
+  pleadBunny: { styles: [{ id: 'bob', label: 'ロング' }, { id: 'twin', label: 'ゆるいおさげ' }] },
+  backBunny: { styles: [{ id: 'pony', label: 'ストレートロング' }, { id: 'short', label: 'ハーフアップ' }] },
+  loveBunny: { styles: [{ id: 'curl', label: 'ロング' }, { id: 'long', label: 'ツインテール' }] },
+  pamperOnee: { styles: [{ id: 'braid', label: 'まとめ髪' }, { id: 'wave', label: 'ウェーブロング' }] },
+  shrinkWitch: { styles: [{ id: 'bun', label: '低めのツインテール' }, { id: 'long', label: '低い結び' }] },
+  gooGirl: { styles: [{ id: 'bob', label: 'ショートのツインテール' }, { id: 'long', label: 'ボブ' }] },
+  clingBunny: { styles: [{ id: 'bob', label: 'ストレートロング' }, { id: 'pony', label: 'ハイポニーテール' }] },
+  casinoBunny: { styles: [{ id: 'roll', label: '三つ編み' }, { id: 'updo', label: 'まとめ髪' }] }
 });
 Object.assign(GIRL_NAMES, {
   witchSuccubus: 'ウィッチサキュバス', kissBunny: '投げキッスのバニー', hypnoSister: '清楚なシスター', twinAngel: 'ささやきの双子', twinDevil: 'ささやきの双子（妹）',

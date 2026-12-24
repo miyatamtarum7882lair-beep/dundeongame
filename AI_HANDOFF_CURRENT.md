@@ -48,11 +48,11 @@
 
 ## 既知の残件（2026-12-22 レビュー時点）
 
-- 敵の追加は目標に対して途中（docs 記載ではステージ1の実キャラ5人から一人ずつ追加中）。最新の実装状況は実コードで確認すること。
+- 敵の女の子は 113 人を登録済み（2026-12-24。ステージ 1〜5・東洋の町・学園の 103 人、召喚 7 人、堕ちた仲間 3 人）。最新の実装状況は実コードで確認すること。
 - 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`cellBox.js`・`begTools.js`・`baseActions.js`・`stageFlow.js` を切り出し。`main.js` は 3,136 行）。1 回に 1 つのまとまりだけ。次の候補：拠点の仲間との会話と出迎え（`companionsWelcome`〜`startStageWithConfirm`、約 125 行）。
 - ドット絵の不足コマ：`npm run check:sprites`（子ごとは `-- --all`）。
 - **霧・吐息（`cloud`）と剣の軌跡（`slash`）が、正しい場所に描かれない**（2026-12-23 に発見 → 同日の深夜に対応。末尾の節）：`src/ui/battleFx.js` の drawWorldPersp は `it.x`・`it.y` で大きさと位置を決めるが、`cloud` は `from`／`to`、`slash` は `cx`・`cy` しか持っていないので、マップの左上（0, 0）が基準になる（半 3D にした 2026-12-02 から）。直すと、剣と槍の攻撃・霧を使う 15 か所の見た目が変わるので、見比べながら直すこと。
-- **絵を待っている拘束コマ**：主人公の `bound` 1 枚（届くまでは `hit` で代わりに出る）と、46 人の `bind_side`・`bind_down`・`bind_up`。**依頼文と見本は `docs/girls/prompts/bind/README.md`**（描く順番もここ）。前に渡した参考パックは使わない。
+- **絵を待っている拘束コマ**：主人公の `bound` 1 枚（届くまでは `hit` で代わりに出る）と、22 人の `bind_side`・`bind_down`・`bind_up`（2026-12-24。ステージ 1・3 の分は届いて、組み込み済み）。**依頼文と見本は `docs/girls/prompts/bind/README.md`**（描く順番もここ）。前に渡した参考パックは使わない。
 - **歩きの部位別ポーズ**：道具（`tools/sprite-prompts.mjs`）は Muse が直し、依頼文（ステージ 1〜4 の 49 ファイル）への反映も 2026-12-23 に済んだ。歩きの絵は全員分あるので、描き直すまで見た目は変わらない。
 - 全体レビューの全文は Muse 側の goal ファイル `REVIEW-2026-12-22.md` にある。
 
@@ -260,7 +260,7 @@
 2. 腕を広げるコマは、体を小さくせずに、コマの横幅を広げる。
 3. shrinkWitch/long の skill_signature に、光を描きこまない。
 
-**髪型の名前と絵のちがい（前からある）**：ステージ 3 は、選ぶ画面の名前（`girlLooks.js` の label）と、絵の髪型がちがう子が多い（絵は依頼文どおり）。例：kissBunny の「ハイポニーテール」はボブ、「ショート」はツインテール。gooGirl の「ボブ」はツインテール、「ロング」はボブ。名前は、まだ直していない。
+**髪型の名前と絵のちがい（前からある）**：ステージ 3 は、選ぶ画面の名前（`girlLooks.js` の label）と、絵の髪型がちがう子が多い（絵は依頼文どおり）。例：kissBunny の「ハイポニーテール」はボブ、「ショート」はツインテール。gooGirl の「ボブ」はツインテール、「ロング」はボブ。→ 2026-12-24 に、名前を絵に合わせて直した（末尾の節）。
 
 ## 2026-12-24（Claude Code）遠くのピントぼけ・灯りのにじみの試作（森・雨の裏通りの 2 か所だけ）
 
@@ -306,3 +306,18 @@
 - 主人公を隠しうる 2D の置き物を足したら、`dungeonView.js` の `propA` か、`MELT_PROPS`（`meltLayer.js`）を通す。
 - 決まりの全部は `docs/map-look.md` の先頭。
 - 残り：夢見の屋敷の庭は、生け垣の絵が前から重い（今回とは無関係。未着手）。
+
+## 2026-12-24 夜（ChatGPT（Codex）・Claude Code）テストの一時フォルダをためない・髪型の名前を絵に合わせた
+
+**1. テストの一時フォルダ（ユーザーが Codex に依頼。この変更は、残したまま進める）**
+
+- SSD に、ブラウザを使うテストの一時フォルダが約 112 GB たまっていた。`tools/browser-run.mjs`（新）が、起動したブラウザ・サーバーと、専用の一時フォルダを、終わったとき・エラー・Ctrl+C のどれでも片付ける。`smoke-browser`・`browser-check`・`proof/harness`（proof・sweep・map-tour・ui-tour・hero-visible の土台）が使う。テストは `tools/test-browser-run.mjs`。
+- Claude Code が 1 か所だけ足した：パソコンが混んでいると、Chrome のロックが片付けの待ち（約 7 秒）より長く残り、proof がフォルダを 1 つ残して、場面は正しく撮れたのに失敗（終了コード 1）で終わった。ロックのあいだは、間をあけてやり直す（`removeWhenUnlocked`）。
+- もう 1 か所：`browser-check` が、いつも「開発サーバーが起動しない」で止まっていた。サーバーの出力は、色の記号が `Local` と `:` の間にはさまるので、`Local:` では見つからない。`Local` だけを探すように直した（前からあった待ち損ねで、前は 15 秒むだに待ってから進んでいた）。
+- **ブラウザを使う道具を足すとき**：自分で `mkdtemp` と `spawn` をせずに、`browserRun` を使う。`tools/se-level.mjs` は、まだ自前の片付けのまま。
+
+**2. 髪型の名前（`src/data/girlLooks.js` の label）**
+
+- ステージ 3 の 14 人（hypnoSister のほか全員）と、ステージ 1 の 5 人（kissDevil・jitoMaid・fallenSister・pinkBreathImp・bustSuccubus）の名前を、いまの絵に合わせた。絵・ID・セーブは変えていない（選んである髪型は、そのまま）。
+- ID は前の絵のときのまま（例：kissBunny の `high` はミディアム、`short` はツインテール）。ファイル名とセーブに使うので、変えない。
+- `tools/test-girl-looks.mjs` が、画面の名前と、依頼文の髪型の種類がちがうと落ちる。**絵を入れかえて髪型が変わったときは、label も直す。**

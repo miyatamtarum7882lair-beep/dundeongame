@@ -34,6 +34,21 @@ import { getCharmPoints, setCharmPoints, charmFocus, FOCUS_ATTRS } from '../src/
   assert.deepEqual(getGirlLook(p, 'kissDevil'), { style: 'long', hairColor: DEFAULT_HAIR.kissDevil }, '壊れた値は初期値');
 }
 
+// ---- 髪型の名前：絵の依頼文と、同じ種類の髪型（2026-12-24：絵だけが入れかわって、名前が前の絵のまま残っていた） ----
+{
+  const { LEGACY_DESIGNS } = await import('../src/data/girlSpriteDesigns.js');
+  const { PORTRAIT_REDESIGN } = await import('../src/data/portraitRefs.js');
+  const KINDS = ['ツイン', 'ポニー', 'サイドテール', 'おさげ', '編み', 'まとめ', '結い', 'だんご', '結び', 'ハーフアップ', 'ロール', 'ボブ', 'ショート', 'ミディアム', 'ロング', 'ストレート', 'ウェーブ'];
+  for (const [id, d] of Object.entries(LEGACY_DESIGNS)) {
+    const styles = hairStylesFor(id);
+    assert.notEqual(styles[0].label, styles[1].label, `${id}：2 つの髪型の名前が同じ`);
+    ['a', 'b'].forEach((k, i) => {
+      const want = PORTRAIT_REDESIGN[id]?.hair?.[k]?.label ?? d.hair[k].label;
+      assert.ok(KINDS.some((w) => want.includes(w) && styles[i].label.includes(w)), `${id}.${styles[i].id}：画面の名前「${styles[i].label}」が、依頼文の髪型「${want}」とちがう`);
+    });
+  }
+}
+
 // ---- 口・手の位置（切り出しの中心とは別） ----
 {
   const p = createDefaultSave().persistent;
