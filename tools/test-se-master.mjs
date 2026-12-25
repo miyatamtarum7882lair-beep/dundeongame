@@ -37,7 +37,7 @@ function fakeCtx() {
   const e = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += L[i] * L[i]; return s; };
   assert.ok(e(0, 2000) > e(L.length - 2000, L.length) * 10, '減衰する');
 }
-// ノイズ：左右が corr くらい似ていて、端はフェード
+// ノイズ：左右が corr くらい似ていて、端も同じ大きさ（2026-12-25：前は両端をフェードしていて、くり返す音に、3 秒ごとの穴があいていた）
 {
   const ctx = fakeCtx();
   const nb = makeStereoNoise(ctx, { sec: 2, corr: 0.7 });
@@ -47,7 +47,9 @@ function fakeCtx() {
   for (let i = 0; i < L.length; i++) { lr += L[i] * R[i]; ll += L[i] * L[i]; rr += R[i] * R[i]; }
   const corr = lr / Math.sqrt(ll * rr);
   assert.ok(corr > 0.6 && corr < 0.8, `左右の似かた ${corr.toFixed(2)}`);
-  assert.ok(Math.abs(L[0]) === 0 && Math.abs(R[R.length - 1]) === 0, '端はフェード');
+  const rms = (d, a, b) => { let s = 0; for (let i = a; i < b; i++) s += d[i] * d[i]; return Math.sqrt(s / (b - a)); };
+  const edge = Math.min(200, L.length >> 2);
+  for (const d of [L, R]) assert.ok(Math.min(rms(d, 0, edge), rms(d, d.length - edge, d.length)) > rms(d, 0, d.length) * 0.7, '端に、穴がない');
 }
 // 段：入り口 → … → 出口、響きの送り口がある・コンプとリミッター
 {

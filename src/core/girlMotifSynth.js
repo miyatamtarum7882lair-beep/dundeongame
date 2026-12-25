@@ -67,6 +67,7 @@ export const GIRL_MOTIF_SYNTH = {
   girlClaim(rig) {
     const k = K(rig, 0.5);
     rig.rate = 1;   // 合図の形は崩さない（高さの揺らぎをかけない）
+    rig.fixed = true;   // 作り置き（core/seBake.js）で鳴らすときも、揺らさない
     breath(rig, { dur: 0.16, gain: 0.07 + 0.03 * k, inhale: true, mouth: 0.4 });
     smack(rig, { start: 0.12, gain: 0.2 + 0.08 * k, pitch: 1.05 });
     grains(rig, { src: 'kiss', start: 0.16, dur: 0.12, count: 1 + Math.round(2 * k), len: [0.02, 0.045], rate: [0.8, 1.1], gain: 0.1 + 0.06 * k, filter: 'bandpass', f: 1500, q: 0.8 });   // 唾の粒
@@ -159,6 +160,7 @@ export const GIRL_MOTIF_SYNTH = {
     const voice = rig.params?.voice;
     const base = (voice === 'mage' ? 370 : voice === 'monk' ? 345 : 315) * (1 + 0.18 * k);
     rig.rate = 1;
+    rig.fixed = true;
     // 警報：低い二音が交互に（危機が深いほど、濁って速い）
     const beats = kind === 'pulse' ? 2 : 3 + Math.round(2 * k);
     const gap = 0.3 - 0.12 * k;

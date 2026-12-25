@@ -153,7 +153,8 @@ export const DISPLAY = {
   climaxSe: { delays: [0, 0.5] },   // 絶頂の音（climaxBurst）を鳴らすタイミング（秒）。重ねて鳴らす
   bgm: {
     threatFrom: 0.3,   // 危険度がこれ以上で、緊張の層（core/bgm.js。2026-11-29）
-    fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76 },   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
+    fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76,   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
+    aheadSec: 1.1, layerAheadSec: 0.8 },   // 2026-12-25：この秒数だけ先まで、音を予約しておく（画面の処理が止まっても、曲が途切れない）
   footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },
   // 緊迫感（2026-11-29。battle/combatThreat.js・ui/offscreenCues.js）
   //   危険度 = 気づいて迫ってくる子 awareW × (近いほど 1。range マスで 0) ＋ 遠距離攻撃を構えている子 aimW ＋ 我慢が mpFrom を切ったぶん mpW（0〜1）

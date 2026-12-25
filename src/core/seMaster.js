@@ -79,9 +79,8 @@ export function makeStereoNoise(ctx, { sec = 3, corr = 0.7 } = {}) {
     L[i] = a;
     R[i] = corr * a + k * b;
   }
-  // つなぎ目で「プツッ」と鳴らないように、端を短くフェード
-  const f = Math.min(len >> 1, Math.floor(ctx.sampleRate * 0.01));
-  for (let i = 0; i < f; i++) { const w = i / f; L[i] *= w; R[i] *= w; L[len - 1 - i] *= w; R[len - 1 - i] *= w; }
+  // 端はフェードしない（2026-12-25）。となりどうしが無関係なノイズなので、つなぎ目も、ほかの所と同じように聞こえる。
+  //   前は両端を 10ms ずつ 0 にしていて、くり返して鳴らす音（吸われ続けている音など）に、3 秒ごとの小さな穴があいていた
   return buf;
 }
 

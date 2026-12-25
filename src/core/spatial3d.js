@@ -51,8 +51,11 @@ export function earParams(pos = {}, cfg = {}) {
 /**
  * 立体定位の段を組む。input（声の音量の段）→ … → dest（SE の母線）。
  *   戻り値：{ out（響きへの送りをつなぐ所）, nodes（あとで切るもの）, update(pos)（なめらかに動かす）, reverbMul }
+ *   moving: false（2026-12-25）：鳴っているあいだ動かさない音（playSE の短い音）。効いていない段（素通しのフィルタ・時間差 0 など）を作らない。
+ *     1 つの音に 14 個の部品がつき、戦闘で重なると、音の処理が間に合わなくなっていた。聞こえ方の差は、12 kHz より上で 1.6 dB まで（測った値）
  */
-export function buildEarChain(ctx, input, dest, pos, cfg) {
+export function buildEarChain(ctx, input, dest, pos, cfg, { moving = true } = {}) {
+  if (!moving) return buildStillChain(ctx, input, dest, earParams(pos, cfg));
   const nodes = [];
   const mk = (n) => { nodes.push(n); return n; };
   const p0 = earParams(pos, cfg);
@@ -104,4 +107,53 @@ export function buildEarChain(ctx, input, dest, pos, cfg) {
     params: p0,
     update(pos2) { const p = earParams(pos2, cfg); apply(p, true); this.params = p; return p; }
   };
+}
+
+const OPEN = 19000;   // これより高いローパスは、素通しとみなす
+
+/** 動かさない音の段：効いているものだけを、値を決めてつなぐ */
+function buildStillChain(ctx, input, dest, p) {
+  const nodes = [];
+  const mk = (n) => { nodes.push(n); return n; };
+  const filter = (from, type, hz, set) => {
+    const f = mk(ctx.createBiquadFilter());
+    f.type = type;
+    f.frequency.value = hz;
+    set(f);
+    from.connect(f);
+    return f;
+  };
+  let node = input;
+  if (p.lowpass < OPEN) node = filter(node, 'lowpass', Math.max(200, p.lowpass), (f) => { f.Q.value = 0.5; });
+  if (Math.abs(p.notchDb) > 0.3) node = filter(node, 'peaking', 8200, (f) => { f.Q.value = 2.2; f.gain.value = p.notchDb; });
+  if (Math.abs(p.lowDb) > 0.3) node = filter(node, 'lowshelf', p.lowHz, (f) => { f.gain.value = p.lowDb; });
+  if (Math.abs(p.highDb) > 0.3) node = filter(node, 'highshelf', p.highHz, (f) => { f.gain.value = p.highDb; });
+  const dist = mk(ctx.createGain());
+  dist.gain.value = p.gain;
+  node.connect(dist);
+  const merger = mk(ctx.createChannelMerger(2));
+  for (const [ch, q] of [[0, p.L], [1, p.R]]) {
+    let n = dist;
+    if (q.delay > 1e-5) {
+      const d = mk(ctx.createDelay(0.01));
+      d.delayTime.value = q.delay;
+      n.connect(d);
+      n = d;
+    }
+    if (q.hz < OPEN) n = filter(n, 'lowpass', Math.max(200, q.hz), (f) => { f.Q.value = 0.6; });
+    const g = mk(ctx.createGain());
+    g.gain.value = q.gain * (1 - p.width);
+    n.connect(g);
+    g.connect(merger, 0, ch);
+  }
+  const out = mk(ctx.createGain());
+  merger.connect(out);
+  if (p.width > 0.005) {   // 広がり（真ん中の音だけ）
+    const wide = mk(ctx.createGain());
+    wide.gain.value = p.width;
+    dist.connect(wide);
+    wide.connect(out);
+  }
+  out.connect(dest);
+  return { out, nodes, reverbMul: p.reverbMul, params: p, update() { return p; } };
 }

@@ -20,6 +20,8 @@ import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
 import { buildEarChain } from './spatial3d.js';
 import { createDrainBed } from './drainBed.js';
+import { createSeBake, bakeParams } from './seBake.js';
+import { hasAudioFile } from './audioFiles.js';
 
 const SYNTH_BUDGET_MS = 5;   // 1 コマで合成音に使ってよい時間（ms）。こえた分は次のコマへ
 
@@ -315,6 +317,9 @@ function signatureLayer(rig, h) {
   } else heartbeat(rig, { start: at + 0.05, gain: 0.25 });
 }
 
+/** 技ごと（params.variant）の、音の高さ */
+const variantRateOf = (vh) => (vh ? 0.84 + 0.3 * ((vh % 1000) / 1000) : 1);
+
 export class AudioEngine {
   constructor(B) {
     this.B = B;
@@ -329,6 +334,7 @@ export class AudioEngine {
     this.spatial = true;
     this.streams = new Map();   // 長い録音（拘束中のキスの音など）。id → { el, node, gain }
     this.drainBed = createDrainBed(this);   // 2026-12-15：吸われ続けている音（core/drainBed.js）
+    this.bake = createSeBake(this, (o) => this.buildSynth(o));   // 2026-12-25：合成音の作り置き（core/seBake.js）
   }
 
   /** 経験値を吸われた：下に敷く「じゅるる……どくん」を強める（k：0〜1 吸われた多さ） */
@@ -349,7 +355,8 @@ export class AudioEngine {
         console.warn('Web Audio に未対応のため、音を出せません');
         return null;
       }
-      this.ctx = new Ctor();
+      // 2026-12-25：いちばん短い 10ms ずつの受け渡しだと、少しの遅れで音が途切れる。少しだけまとめて渡す（数値は balance.audio.latencySec）
+      this.ctx = new Ctor({ latencyHint: this.B.audio.latencySec ?? 'interactive' });
       this.master = this.ctx.createGain();
       this.seBus = this.ctx.createGain();
       this.bgmBus = this.ctx.createGain();
@@ -387,11 +394,18 @@ export class AudioEngine {
 
   applyVolume() {
     if (!this.ctx) return;
-    this.master.gain.value = this.volume.master;
     const se = this.seSilenced ? 0 : this.volume.se;
-    this.seBus.gain.value = se;
-    this.clearBus.gain.value = se;
-    this.bgmBus.gain.value = this.volume.bgm;
+    // 2026-12-25：鳴っている途中に音量が飛ぶと「プツッ」と鳴るので、なめらかに（はじめの 1 回は、そのまま）
+    const t = this.ctx.currentTime;
+    const set = (param, v) => {
+      if (this.volumeSet) param.setTargetAtTime(v, t, 0.015);
+      else param.value = v;
+    };
+    set(this.master.gain, this.volume.master);
+    set(this.seBus.gain, se);
+    set(this.clearBus.gain, se);
+    set(this.bgmBus.gain, this.volume.bgm);
+    this.volumeSet = true;
   }
 
   /** 効果音を止める・戻す（敗北の「目を閉じる」：飛ばしている間の音を鳴らさない） */
@@ -440,6 +454,7 @@ export class AudioEngine {
   async preload() {
     await Promise.all(Object.keys(SE_TABLE).map((id) => this.loadFile(id)));
     this.grainBank = buildGrainBank(this.buffers);   // 2026-12-02：本物の録音の粒（core/grainBank.js）
+    this.bake.clear();   // 粒の入っていない作り置きは、作り直す
   }
 
   /** 立体定位を使うか（2026-12-02。core/spatial3d.js） */
@@ -449,8 +464,10 @@ export class AudioEngine {
 
   async loadFile(id) {
     for (const ext of this.B.audio.fileExts) {
+      const file = `${SE_TABLE[id]?.file ?? id}.${ext}`;
+      if (!hasAudioFile('se', file)) continue;
       try {
-        const res = await fetch(`assets/se/${SE_TABLE[id]?.file ?? id}.${ext}`);
+        const res = await fetch(`assets/se/${file}`);
         if (!res.ok) continue;
         const type = res.headers.get('content-type') ?? '';
         if (type.includes('text/html')) continue;   // 開発サーバーが index.html を返したとき
@@ -462,6 +479,19 @@ export class AudioEngine {
       }
     }
     return false;
+  }
+
+  /** 合成音を組み立てる（その場で鳴らすときも、作り置きを書き出すときも、ここを通る） */
+  buildSynth({ ctx, out, id, params, t0, rate = 1, sources = [] }) {
+    const synth = SYNTH[SE_TABLE[id]?.synth];
+    if (!synth) return null;
+    const vh = params?.variant ? hashString(params.variant) : 0;
+    const base = { ctx, out, t0, noiseBuffer: this.noiseBuffer, sources, end: 0, params, grains: this.grainBank ?? null };   // grains：本物の録音の粒（2026-12-02）
+    const rig = { ...base, rate: rate * variantRateOf(vh) };
+    synth(rig);
+    const layer = { ...base, rate: 1, end: 0 };
+    if (vh) signatureLayer(layer, vh);   // 技ごとの色を重ねる
+    return { end: Math.max(rig.end, layer.end), fixed: Boolean(rig.fixed) };
   }
 
   // opts: { pan: -1〜1, gain: 0〜, behind: 背後ならこもらせる, ally: 仲間なら音量を下げる, vertical: 前後定位, params: 合成音用 }
@@ -479,11 +509,15 @@ export class AudioEngine {
       return false;
     }
     if (!this.ctx || this.ctx.state !== 'running') return false;
+    // 2026-12-25：作り置き（core/seBake.js）があれば、録音と同じように部品 1 つで鳴らす
+    const file = this.buffers.get(id);
+    const bakedParams = file ? null : bakeParams(params);
+    const baked = file ? null : this.bake.take(id, bakedParams);
     // 2026-12-14：合成音は、鳴らすたびに音の部品をたくさん作る。こぼれ・連携の決めなどで同じ瞬間に何十も重なると、
     //   1 コマで 30ms ほど止まっていた。1 コマ（16ms）のあいだに合成へ使った時間が SYNTH_BUDGET_MS をこえたら、残りは次のコマへ回す（最大 4 コマ）
     const tMs = performance.now();
     if (tMs - (this.synthWin ?? -1e9) > 16) { this.synthWin = tMs; this.synthMs = 0; }
-    if (!this.buffers.has(id) && this.synthMs > SYNTH_BUDGET_MS && (opts.deferN ?? 0) < 4) {
+    if (!file && !baked && this.synthMs > SYNTH_BUDGET_MS && (opts.deferN ?? 0) < 4) {
       // 2026-12-15 直し：次のコマへ回した音は、まだ鳴っていないので「同じ音がほぼ同時」の間引きをすり抜けていた（10 回 → 10 回鳴る）。
       //   待っている同じ音と、鳴っている同じ音を合わせて 2 つまで
       this.deferring ??= new Map();
@@ -492,6 +526,24 @@ export class AudioEngine {
       this.deferring.set(id, pend + 1);
       setTimeout(() => { this.deferring.set(id, Math.max(0, (this.deferring.get(id) ?? 1) - 1)); this.playSE(id, { ...opts, deferN: (opts.deferN ?? 0) + 1 }); }, 16);
       return true;
+    }
+    // 2026-12-25：はじめて鳴る音で、いま鳴っている部品が多いとき：先に書き出して（別のスレッドで作られる）、できたら鳴らす
+    if (!file && !baked && !opts.baking) {
+      //   静かなとき（鳴っている部品が liveMax の 1/4 まで）は、部品の多い大きな音（段が下がる音など）も、待たせずにその場で鳴らす
+      const size = this.bake.size(id, bakedParams);
+      const playing = this.voices.reduce((s, v) => s + v.sources.length, 0);
+      const liveMax = (this.B.audio.bake?.liveMax ?? Infinity) * (playing <= (this.B.audio.bake?.liveMax ?? 0) / 4 ? 2.5 : 1);
+      if (size > 0 && playing + size > liveMax) {
+        this.deferring ??= new Map();
+        const pend = this.deferring.get(id) ?? 0;
+        if (pend + this.voices.filter((v) => v.id === id).length >= 2) return false;
+        this.deferring.set(id, pend + 1);
+        const st = performance.now();
+        const made = this.bake.now(id, bakedParams);
+        this.synthMs = (this.synthMs ?? 0) + (performance.now() - st);
+        void made.then(() => { this.deferring.set(id, Math.max(0, (this.deferring.get(id) ?? 1) - 1)); this.playSE(id, { ...opts, baking: true }); });
+        return true;
+      }
     }
     // キスの音は、両耳をふさがれてもこもらせない（耳元で鳴っているので）
     if (def.clear || KISS_SE.has(id)) clear = true;
@@ -502,8 +554,8 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const jitter = exact ? 1 : 1 + (Math.random() * 2 - 1) * B.audio.pitchJitter;
     const vh = params?.variant ? hashString(params.variant) : 0;
-    const variantRate = vh ? 0.84 + 0.3 * ((vh % 1000) / 1000) : 1;   // 技ごとに音の高さが違う
-    const rate = exact ? 1 : jitter * variantRate * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));
+    const wobble = exact ? 1 : jitter * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));   // 毎回の高さの揺らぎ・前後の高さ
+    const rate = exact ? 1 : wobble * variantRateOf(vh);   // 技ごとに音の高さが違う
     const F = B.audio.fx ?? {};
     let level = (def.gain ?? 1) * (B.audio.seTrim ? SE_TRIM[id] ?? 1 : 1) * gain * (ally ? B.audio.allyGain : 1);
     if (!exact && F.gainJitter) level *= 1 + (Math.random() * 2 - 1) * F.gainJitter;   // 毎回すこし違う大きさ（機械的に聞こえない）
@@ -546,7 +598,7 @@ export class AudioEngine {
     const placed = pan !== 0 || behind || vertical !== 0 || dist != null || near > 0;
     if (placed && this.ear3dOn()) {
       // 2026-12-02：両耳の時間差・頭の影・距離・背後・耳元（core/spatial3d.js）
-      const chain = buildEarChain(ctx, node, clear ? this.clearBus : this.seBus, { pan, vertical: behind && vertical >= 0 ? -1 : vertical, dist: dist ?? 1, near }, B.spatial.ear3d);
+      const chain = buildEarChain(ctx, node, clear ? this.clearBus : this.seBus, { pan, vertical: behind && vertical >= 0 ? -1 : vertical, dist: dist ?? 1, near }, B.spatial.ear3d, { moving: false });
       extra.push(...chain.nodes);
       node = chain.out;
       revMul = chain.reverbMul;
@@ -578,43 +630,35 @@ export class AudioEngine {
 
     const voice = { voiceGain, extra, sources: [], id, at: now, endAt: now };
     let durationSec = 0;
-    const buffer = this.buffers.get(id);
+    const buffer = file ?? baked?.buffer;
     if (buffer) {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      src.playbackRate.value = rate;
+      const speed = file ? rate : baked.fixed ? 1 : wobble;   // 作り置きには、技ごとの高さ（variant）が、もう入っている
+      src.playbackRate.value = speed;
       src.connect(voiceGain);
-      src.start(now);
+      src.start(now);   // 録音・作り置きは、組み立てが少し遅れても、頭から鳴る（出だしが欠けない）
       voice.sources.push(src);
-      durationSec = buffer.duration / rate;
+      durationSec = buffer.duration / speed;
+      if (file && vh) {
+        const layer = { ctx, out: voiceGain, t0: now, rate: 1, noiseBuffer: this.noiseBuffer, sources: voice.sources, end: 0, params, grains: this.grainBank ?? null };
+        signatureLayer(layer, vh);   // 技ごとの色を重ねる
+        durationSec = Math.max(durationSec, layer.end);
+      }
     } else {
-      const synth = SYNTH[def.synth];
-      if (!synth) {
+      // その場で合成する（はじめて鳴る音）。2026-12-25：組み立てているあいだに時計が進むので、少し先（lead）から鳴らす。
+      //   前は「いま」から鳴らしていて、半分くらいの音で、鳴り始めの時刻をすぎてから届き、出だしが欠けて「プツッ」と鳴っていた
+      const lead = Math.min(0.05, (ctx.baseLatency || 0.01) + 0.008);
+      const st0 = performance.now();
+      const made = this.buildSynth({ ctx, out: voiceGain, id, params, t0: now + lead, rate: wobble, sources: voice.sources });
+      this.synthMs = (this.synthMs ?? 0) + (performance.now() - st0);
+      if (!made) {
         console.warn(`合成音が未定義です: ${def.synth}`);
         return false;
       }
-      const rig = {
-        ctx,
-        out: voiceGain,
-        t0: now,
-        rate,
-        noiseBuffer: this.noiseBuffer,
-        sources: voice.sources,
-        end: 0,
-        params,
-        grains: this.grainBank ?? null   // 2026-12-02：本物の録音の粒
-      };
-      const st0 = performance.now();
-      synth(rig);
-      this.synthMs = (this.synthMs ?? 0) + (performance.now() - st0);
-      durationSec = rig.end;
-    }
-
-    // 技ごとの色を重ねる
-    if (vh) {
-      const layer = { ctx, out: voiceGain, t0: now, rate: 1, noiseBuffer: this.noiseBuffer, sources: voice.sources, end: 0, params, grains: this.grainBank ?? null };
-      signatureLayer(layer, vh);
-      durationSec = Math.max(durationSec, layer.end);
+      voice.startAt = now + lead;
+      durationSec = lead + made.end;
+      this.bake.want(id, bakedParams);   // 次からは、作り置きで
     }
     voice.endAt = now + durationSec;
     if (low) { voice.low = low; this.yieldLow(voice, now); }
@@ -771,7 +815,7 @@ export class AudioEngine {
         s.level = 0;
         ramp(s.gain.gain, 0);
         const el = s.el;
-        s.pauseTimer = window.setTimeout(() => { if (s.level <= 0) el.pause(); }, (fadeSec + 0.1) * 1000);
+        s.pauseTimer = window.setTimeout(() => { if (s.level <= 0) { el.pause(); s.gain.disconnect(); s.off = true; } }, (fadeSec + 0.1) * 1000);   // 2026-12-25：止めているあいだは、つなぎを外す（つながっているだけで、処理を食う）
       }
       return;
     }
@@ -813,6 +857,7 @@ export class AudioEngine {
     }
     if (s.level <= 0) {
       window.clearTimeout(s.pauseTimer);
+      if (s.off) { s.gain.connect(this.clearBus); s.off = false; }
       const el = s.el;
       const begin = () => {
         if (Number.isFinite(el.duration) && el.duration > 10) el.currentTime = Math.random() * (el.duration - 10);
@@ -835,12 +880,12 @@ export class AudioEngine {
     const now = this.ctx.currentTime;
     try {
       voice.voiceGain.gain.cancelScheduledValues(now);
-      voice.voiceGain.gain.setTargetAtTime(0, now, 0.025);   // 古い音を止めるときも、すっと消す（プツッと切れない）
-      for (const src of voice.sources) src.stop(now + 0.12);
+      voice.voiceGain.gain.setTargetAtTime(0, now, 0.035);   // 古い音を止めるときも、すっと消す（プツッと切れない）
+      for (const src of voice.sources) src.stop(now + 0.25);
     } catch (error) {
       // すでに止まっている音は無視する
     }
-    window.setTimeout(() => this.disconnectVoice(voice), 200);
+    window.setTimeout(() => this.disconnectVoice(voice), 330);
   }
 
   releaseVoice(voice) {

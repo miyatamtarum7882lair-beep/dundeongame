@@ -2484,7 +2484,7 @@ function debugLines() {
     `時間 ${clock.time.toFixed(1)}s  ポーズ ${clock.paused ? [...clock.reasons].join(',') : 'なし'}`,
     `モード ${timeMode.mode}${decisionText}${boundText}`,
     `イベント ${eventState.state}（所有者 ${eventState.ownerId ?? '-'}）  我慢下限 ${eventState.mpFloor()}  終了待ち絶頂 ${eventState.pendingClimax}`,
-    `音 ${audio.state}  同時発音 ${audio.voices.length}  SEファイル ${audio.buffers.size}件`,
+    `音 ${audio.state}  同時発音 ${audio.voices.length}  SEファイル ${audio.buffers.size}件  作り置き ${audio.bake.stats().sounds}  途切れ ${audio.ctx?.playbackStats?.underrunEvents ?? '-'}回`,
     `ログ 表示 ${floatLog.lines.length}  待ち ${floatLog.queue.length}`,
     `仮の子（口） カモ度 ${kittenScore}（${MARK_TIER_NAMES[markTier(kittenScore, B)]}）`,
     `探索 ${save.currentRun.floor}F 位置(${exploration.hero.tx},${exploration.hero.ty}) ターン ${exploration.turnCount} 敵 ${exploration.units.filter((u) => u.kind === 'enemy').length} シード ${save.currentRun.seed}`,

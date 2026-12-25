@@ -4,6 +4,12 @@
 export const AUDIO = {
   // ---- 音 ----
   audio: {
+    // 2026-12-25（音がぶつぶつする）：docs/se-master.md の「途切れ」
+    //   latencySec：音をまとめて渡す長さ。短いほど早く鳴るが、少しの遅れで途切れる（'interactive' だと 0.01）
+    //   bake：合成音の作り置き（core/seBake.js）。variants：1 つの音につき何通り作るか／maxSec：合計の上限（1 秒で約 0.35 MB）／maxLenSec：これより長い音は作り置かない
+    //     liveMax：その場で組み立てて鳴らす部品の合計の上限。こえるときは、先に書き出してから鳴らす／gapMs：裏で書き出す間隔／idleTimeoutMs：作り足し（2 通り目から）を、手が空くまで待つ長さ
+    latencySec: 0.025,
+    bake: { enabled: true, variants: 3, maxSec: 200, maxLenSec: 6, liveMax: 150, gapMs: 25, idleTimeoutMs: 3000 },
     maxVoices: 28,   // 2026-11-29：16 → 28（重なる SE が多く、古い音が途中で切れていた）
     // 2026-11-29（まき散らしなどで、音がぶつぶつになる）：
     //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない

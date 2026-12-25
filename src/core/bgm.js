@@ -11,6 +11,7 @@
 //   mood（堕ち度 0〜1）が深いほど、パッドが厚く甘くなり、吐息が増え、探索中にも鼓動が混じる
 import { BGM_SONGS } from '../data/bgmSongs.js';
 import { buildPlan, stepInPlan, bassMidi, parseMelody } from './bgmTheory.js';
+import { hasAudioFile } from './audioFiles.js';
 
 export { BGM_SONGS, parseMelody };
 
@@ -323,6 +324,7 @@ export class BgmPlayer {
     this.loading.add(id);
     let buffer = null;
     for (const ext of this.B.audio.fileExts) {
+      if (!hasAudioFile('bgm', `${id}.${ext}`)) continue;
       try {
         const res = await fetch(`assets/bgm/${id}.${ext}`);
         if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) continue;
@@ -341,7 +343,7 @@ export class BgmPlayer {
 
   ensureTimer() {
     if (this.timer) return;
-    this.timer = window.setInterval(() => this.schedule(), 100);
+    this.timer = window.setInterval(() => this.schedule(), 100);   // 100ms ごとに、aheadSec 先までを予約する
   }
 
   // 合成の曲：先読みして、16 分音符ごとに音を予約する
@@ -353,8 +355,18 @@ export class BgmPlayer {
     for (const entry of list) {
       const s = entry.synth;
       if (entry.stopping && s.nextStep > ctx.currentTime + this.cfg.fadeSec) continue;
-      if (s.nextStep < ctx.currentTime - 1) s.nextStep = ctx.currentTime + 0.05;   // 裏に回っていた（タブが隠れていた）：追いつこうとして一度に鳴らさない
-      while (s.nextStep < ctx.currentTime + 0.3) {
+      // 間に合わなかった分（画面の処理が長く止まった・タブが隠れていた）は、鳴らさずに飛ばす。拍は、ずらさない
+      //   2026-12-25：前は、すぎた音をまとめて一度に鳴らしていて、「ブツッ」というかたまりになっていた
+      const soon = ctx.currentTime + 0.03;
+      if (s.nextStep < soon) {
+        const n = Math.ceil((soon - s.nextStep) / s.sps);
+        s.step += n;
+        s.nextStep += n * s.sps;
+      }
+      // 2026-12-25：0.3 秒先まで → aheadSec。階の切り替わりなどで画面が 0.5 秒くらい止まると、曲が途切れていた
+      //   一度に作りすぎると、こんどは画面が止まるので、余裕があるときは 1 回に 4 つまで
+      const ahead = this.cfg.aheadSec ?? 0.3;
+      for (let i = 0; s.nextStep < ctx.currentTime + ahead && (i < 4 || s.nextStep < ctx.currentTime + 0.3); i++) {
         this.playStep(entry, s.step, s.nextStep, s.sps);
         s.step += 1;
         s.nextStep += s.sps;
@@ -375,7 +387,12 @@ export class BgmPlayer {
     const spb = 60 / (this.cfg.layerBpm ?? 76);
     this.layerClock ??= { next: ctx.currentTime + 0.1, beat: 0 };
     const c = this.layerClock;
-    while (c.next < ctx.currentTime + 0.35) {
+    if (c.next < ctx.currentTime + 0.03) {   // 間に合わなかった拍は、飛ばす（上の曲と同じ）
+      const n = Math.ceil((ctx.currentTime + 0.03 - c.next) / spb);
+      c.beat += n;
+      c.next += n * spb;
+    }
+    while (c.next < ctx.currentTime + (this.cfg.layerAheadSec ?? 0.35)) {
       this.playLayerBeat(c.beat, c.next, spb);
       c.beat += 1;
       c.next += spb;

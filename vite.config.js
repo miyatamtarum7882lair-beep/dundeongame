@@ -1,4 +1,5 @@
 // File: vite.config.js
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
@@ -9,7 +10,12 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const WATCH = new Set(['', 'src', 'public', 'index.html', 'sprite-check.html', 'vite.config.js', 'package.json']);
 const topOf = (file) => path.relative(ROOT, file).split(/[\\/]/)[0];
 
+// 音のファイルの一覧（2026-12-25。src/core/audioFiles.js）：無いファイルを 1500 回もたずねないように、名前だけを渡す。
+//   開発サーバーを動かしたまま音を足したときは、サーバーを起動し直す
+const audioFiles = (dir) => { try { return fs.readdirSync(path.join(ROOT, 'public', 'assets', dir)); } catch { return []; } };
+
 export default defineConfig({
   base: './',
+  define: { __AUDIO_FILES__: JSON.stringify({ se: audioFiles('se'), bgm: audioFiles('bgm') }) },
   server: { port: 5173, watch: { ignored: (file) => !WATCH.has(topOf(file)) } }
 });

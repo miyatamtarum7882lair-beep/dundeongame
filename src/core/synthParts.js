@@ -33,6 +33,7 @@ export function noise(rig, { filter = 'bandpass', f0 = 1000, f1 = f0, q = 1, sta
   const filt = ctx.createBiquadFilter();
   filt.type = filter;
   filt.Q.value = q;
+  filt.frequency.automationRate = 'k-rate';   // 2026-12-25：フィルタの動きは 3ms ごとでよい（1 サンプルごとに計算し直すと、重い）
   filt.frequency.setValueAtTime(f0 * rate, t);
   if (f1 !== f0) filt.frequency.exponentialRampToValueAtTime(f1 * rate, t + dur);
   const g = ctx.createGain();
