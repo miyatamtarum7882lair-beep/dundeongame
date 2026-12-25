@@ -159,6 +159,7 @@ export class BustScaleFx {
         G, y, alpha: a, color: this.color, skin: BLOUSE, pattern: 'rock',
         glowBlur: this.rage ? 12 + 6 * Math.sin(this.t * 5) : 9,
         dy: dys,
+        wave: [(J[0].wave + J[1].wave) / 2, (J[0].wave + J[1].wave) / 2], waveAt: (i, dl) => (this.sway.waveLag(-1, dl) + this.sway.waveLag(1, dl)) / 2,   // 2026-12-25：帯変形用（左右対称を保つため、波も平均でそろえる）
         pinch: peek ? 0 : 0.35 * h + 0.3 * tight + 0.5 * p + 0.2 * this.pulse,
         lift: 0.8 * p,
         squeeze: clamp01(p + 0.3 * tight),

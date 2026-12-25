@@ -166,6 +166,7 @@ export class PafuFx {
         pinch: this.act ? J.map((j, i) => 0.4 + 0.3 * Math.max(0, -j.wave) + 0.3 * Math.max(0, P[i])) : 0,
         press: J.map((j) => 0.8 * Math.max(0, j.wave)),
         deep: J.map((j) => j.deep),
+        wave: J.map((j) => j.wave), waveAt: (i, dl) => this.sway.waveLag(i ? 1 : -1, dl),   // 2026-12-25：帯変形用（符号付き波と、遅れ評価）
         lift: form.map((f) => 0.9 * f),
         squeeze: this.act ? 0.4 : 0,
         sx: J.map((j, i) => (1 - 0.03 * form[i]) * j.sx), sy: J.map((j, i) => (1 + 0.04 * form[i]) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),

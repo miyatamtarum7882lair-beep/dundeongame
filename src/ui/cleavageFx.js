@@ -113,6 +113,7 @@ export class CleavageFx {
           squeeze: p,
           press: J.map((j) => 0.9 * Math.max(0, j.wave) * (1 - p)),   // 2026-12-20（14）：下ろした拍の形・下で止まっているあいだの、沈みきった形
           deep: J.map((j) => j.deep * (1 - p)),
+          wave: J.map((j) => j.wave), waveAt: (i, dl) => this.sway.waveLag(i ? 1 : -1, dl),   // 2026-12-25：帯変形用（符号付き波と、遅れ評価）
           lift: J.map((j) => 0.8 * Math.max(0, -j.wave) * (1 - p)),
           sx: J.map((j) => (1 - 0.05 * sq) * j.sx), sy: J.map((j) => (1 + 0.04 * sq) * j.sy), glossDy: J.map((j) => -j.lag * 0.3),
           hands: this.on ? { grip: J.map((j) => clamp01(Math.max(sq, 0.2 + 0.45 * Math.max(0, j.wave)))) } : null   // 外から寄せる手（2026-12-20（12）：はさんでいるあいだ、ずっと。押す拍と、締めるときに、指が沈む）

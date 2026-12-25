@@ -333,6 +333,12 @@ export class Stroke {
     return strokeWave(this.ph - (side > 0 ? this.lag : 0), this.shape) * (side > 0 ? this.ampLag : 1) * this.a * this.a * (3 - 2 * this.a);
   }
 
+  /** delaySec 秒だけ遅れた波（2026-12-25：一枚絵の帯変形で、中心から離れた肌が遅れてついてくるのを、位相をずらして評価する） */
+  atDelayed(side = -1, delaySec = 0) {
+    const dPh = this.period > 0 ? delaySec / this.period : 0;
+    return strokeWave(this.ph - (side > 0 ? this.lag : 0) - dPh, this.shape) * (side > 0 ? this.ampLag : 1) * this.a * this.a * (3 - 2 * this.a);
+  }
+
   /** 下で止まっているあいだの、沈みぐあい 0〜1（2026-12-20（14））：下ろしきった瞬間 0 → 止まりの終わり 1 → 持ち上げはじめると、すぐ 0 へ。形（shape）が無ければ 0 */
   deep(side = -1) {
     const S = this.shape ? STROKE_SHAPES[this.shape] ?? STROKE_SHAPES.ref : null;
@@ -405,6 +411,11 @@ export class ChestSway {
 
   wave(side = -1) {
     return this.stroke.at(side);
+  }
+
+  /** delaySec 秒だけ遅れた波（帯変形の摩擦遅れ用。Stroke.atDelayed への素通し） */
+  waveLag(side = -1, delaySec = 0) {
+    return this.stroke.atDelayed(side, delaySec);
   }
 
   follow(yL, R = 40, yR = yL, ampL = 0, ampR = ampL) {

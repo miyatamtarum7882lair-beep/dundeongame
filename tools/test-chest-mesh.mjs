@@ -1,0 +1,103 @@
+// File: tools/test-chest-mesh.mjs
+// 胸の帯変形（chestArt.chestMeshField）の連続性の検査（2026-12-25）。
+//   変位場は「しきい値・分岐のない連続関数」であることが設計の要点：位相を細かく刻んで、隣り合う位相での変位の段差が小さいことを確かめる。
+//   形の絵の差し替え（旧経路）のような不連続があれば、どこかの位相で段差が跳ねる。
+import { chestMeshField, CHEST_MESH } from '../src/ui/chestArt.js';
+
+let fails = 0;
+const ok = (c, m) => { if (!c) { console.log('FAIL', m); fails++; } };
+
+const T = 1.3;   // cleavage の周期（ChestSway period）
+const LAG = 0.13;   // 左右の位相差（サイクル）
+// Stroke と同じ形の波：右は位相が遅れ、振幅が少し小さい。delaySec 秒だけ遅れた評価もできる
+const mkWaveAt = (ph) => (i, dl) => Math.sin(2 * Math.PI * (ph - dl / T - (i ? LAG : 0))) * (i ? 0.85 : 1);
+const drive = (ph, over = {}) => ({ waveAt: mkWaveAt(ph), wave: [0, 0], deep: 0.4, alt: 0.6, shut: 1, R: 120, sigma: 0.42, ...over });
+
+const US = [-1, -0.5, 0, 0.5, 1];
+const VS = [0, 0.25, 0.5, 0.83, 1];
+
+// 1) 位相方向の連続性：1 周期を 1440 刻みで回し、変位（dy・dx・sy）の最大段差を見る
+{
+  const STEPS = 1440;
+  let maxDy = 0, maxDx = 0, maxSy = 0;
+  let prev = new Map();
+  for (let s = 0; s <= STEPS; s++) {
+    const ph = s / STEPS;
+    const d = drive(ph);
+    for (const u of US) for (const v of VS) {
+      const f = chestMeshField(u, v, d);
+      const key = `${u},${v}`;
+      const p = prev.get(key);
+      if (p) {
+        maxDy = Math.max(maxDy, Math.abs(f.dy - p.dy));
+        maxDx = Math.max(maxDx, Math.abs(f.dx - p.dx));
+        maxSy = Math.max(maxSy, Math.abs(f.sy - p.sy));
+      }
+      prev.set(key, f);
+    }
+  }
+  // 段差の目安：振幅 A・R = 0.13・120 ≒ 15.6px、波の最大傾き ≒ 2π/1.3 /秒、1 刻み = 1.3/1440 秒 → dy で ≒0.07px。しきい値は、その 10 倍でも余裕で下回るはず
+  ok(maxDy < 0.6, `phase continuity dy: max step ${maxDy.toFixed(3)}px`);
+  ok(maxDx < 0.6, `phase continuity dx: max step ${maxDx.toFixed(3)}px`);
+  ok(maxSy < 0.01, `phase continuity sy: max step ${maxSy.toFixed(4)}`);
+}
+
+// 2) 横方向（帯の並び）の連続性：隣り合う帯（Δu = 2/N）の変位差が小さい
+{
+  const du = 2 / CHEST_MESH.N;
+  let maxDy = 0, maxDx = 0;
+  for (const ph of [0, 0.18, 0.37, 0.55, 0.73, 0.9]) {
+    const d = drive(ph);
+    for (let i = 0; i < CHEST_MESH.N; i++) {
+      const u0 = (i / CHEST_MESH.N) * 2 - 1;
+      const u1 = u0 + du;
+      for (const v of VS) {
+        const a = chestMeshField(u0, v, d);
+        const b = chestMeshField(u1, v, d);
+        maxDy = Math.max(maxDy, Math.abs(b.dy - a.dy));
+        maxDx = Math.max(maxDx, Math.abs(b.dx - a.dx));
+      }
+    }
+  }
+  ok(maxDy < 1.5, `strip continuity dy: max step ${maxDy.toFixed(3)}px`);
+  ok(maxDx < 1.5, `strip continuity dx: max step ${maxDx.toFixed(3)}px`);
+}
+
+// 3) shut = 0 では変形が消える（はさんでいない間は、ただの 1 枚絵）
+{
+  const f = chestMeshField(0, 1, drive(0.25, { shut: 0 }));
+  ok(f.dy === 0 && f.dx === 0 && f.sy === 1 && f.wF === 1, `shut=0 is identity: dy=${f.dy} dx=${f.dx} sy=${f.sy} wF=${f.wF}`);
+}
+
+// 4) 体積保存の向き：押しつけ（s>0）では縦が縮んで横が広がり、持ち上げ（s<0）では逆
+{
+  const flat = (s) => ({ waveAt: null, wave: [s, s], deep: 0, alt: 0, shut: 1, R: 120, sigma: 0.42 });
+  const press = chestMeshField(0, 1, flat(1));
+  const lift = chestMeshField(0, 1, flat(-1));
+  ok(press.sy < 1 && press.wF > 1, `press: sy=${press.sy.toFixed(3)} wF=${press.wF.toFixed(3)} (expect sy<1, wF>1)`);
+  ok(lift.sy > 1 && lift.wF < 1, `lift: sy=${lift.sy.toFixed(3)} wF=${lift.wF.toFixed(3)} (expect sy>1, wF<1)`);
+  // 面積（sy × wF）は、つぶれ（squash）を除けば ≒1 に保たれる
+  const mid = chestMeshField(0, 0.5, flat(1));
+  ok(Math.abs(mid.sy * mid.wF - 1) < 0.02, `area preserved at v=0.5: sy*wF=${(mid.sy * mid.wF).toFixed(4)}`);
+}
+
+// 5) 基点（v=0）は動かない（土台との受け渡し帯が滑らない）
+{
+  const f = chestMeshField(0, 0, drive(0.25));
+  ok(f.dy === 0 && f.sy === 1, `pivot anchored: dy=${f.dy} sy=${f.sy}`);
+}
+
+// 6) 摩擦遅れ：遅れ評価が正しく効く（中心 u=0 は遅れ 0、外側 |u|=1 は τ 秒遅れた波になる）。左右差の無い単一の波で確かめる
+{
+  const ph = 0.1;
+  const single = { waveAt: (i, dl) => Math.sin(2 * Math.PI * (ph - dl / T)), wave: [0, 0], deep: 0, alt: 0, shut: 1, R: 120, sigma: 0.42 };
+  const c = chestMeshField(0, 1, single);
+  const e = chestMeshField(1, 1, single);
+  const wantC = Math.sin(2 * Math.PI * ph);
+  const wantE = Math.sin(2 * Math.PI * (ph - CHEST_MESH.TAU / T));
+  ok(Math.abs(c.sD - wantC) < 0.05, `lag at center: sD=${c.sD.toFixed(3)} want ${wantC.toFixed(3)}`);
+  ok(Math.abs(e.sD - wantE) < 0.05, `lag at edge: sD=${e.sD.toFixed(3)} want ${wantE.toFixed(3)}`);
+}
+
+console.log(fails ? `chest-mesh: ${fails} FAIL` : 'chest-mesh: ok');
+process.exit(fails ? 1 : 0);

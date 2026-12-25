@@ -122,6 +122,7 @@ export class BustPressFx {
         pinch: J.map((j) => (this.on ? 0.4 + 0.4 * wt + 0.2 * Math.max(0, j.wave) + 0.3 * Math.max(0, hit) : 0)),
         press: J.map((j) => clamp01(Math.max(0, j.wave) * (0.6 + 0.4 * wt))),   // 2026-12-20（14）：下ろした拍は、こすり下ろした形へ、しっかり替える（前は、半分まで）
         deep: J.map((j) => j.deep),
+        wave: J.map((j) => j.wave), waveAt: (i, dl) => this.sway.waveLag(i ? 1 : -1, dl),   // 2026-12-25：帯変形用（符号付き波と、遅れ評価）
         squeeze: p,
         lift: J.map((j) => (this.on ? 0.9 * Math.max(0, -j.wave) * (1 - 0.5 * p) : 0)),
         sx: J.map((j) => j.sx * (1 - 0.04 * p)), sy: J.map((j) => j.sy * (1 + 0.03 * p)), glossDy: J.map((j) => -j.lag * 0.3),

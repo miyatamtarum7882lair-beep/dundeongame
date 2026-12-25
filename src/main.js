@@ -147,6 +147,7 @@ import { RingStrokeFx } from './ui/ringStrokeFx.js';
 import { SyringeFx } from './ui/syringeFx.js';
 import { TipScratchFx } from './ui/tipScratchFx.js';
 import { pinchTubeH, PINCH_SHOW_BY_NAME } from './ui/tubeBust.js';
+import { chestMeshOn, setChestMesh } from './ui/chestArt.js';   // 2026-12-25：管の胸の帯変形（新経路）の切り替え（撮影の A/B 比較用）
 import { SlimeSleeveFx } from './ui/slimeSleeveFx.js';   // 遠隔スライム操作魔法（2026-12-20）
 import { OfferDrainFx } from './ui/offerDrainFx.js';   // 管から捧げる（捧げの泉・部位の祭壇。2026-12-20）
 import { AcademyFx } from './ui/academyFx.js';   // サキュバス学園の子（2026-12-18）：腰振り・淫紋・谷間・キスマーク・足指つまみ・南京錠
@@ -3185,7 +3186,7 @@ requestAnimationFrame(loop);
 
 // 開発中は、コンソールから触れるようにする
 if (import.meta.env?.DEV) {
-  window.__game = { academyFx, duoPinchFx, battleFx, heartFx, flashbackFx, kissMarks, bodyMarks, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
+  window.__game = { academyFx, duoPinchFx, chestMesh: { on: chestMeshOn, set: setChestMesh }, battleFx, heartFx, flashbackFx, kissMarks, bodyMarks, world, B, save, charmStrike, skillHud, dungeonView, spriteClear, perf, textStamp: { stats: textStampStats, enable: setTextStampEnabled, debug: textStampDebug }, glSceneDebug, worldCover: worldCoverDebug, renderOnce: () => render(), clock, audio, bgm, offscreenCues, toScreen: (x, y) => battleFx.toScreen(x, y), tileAtPointer: (x, y, o) => effects.tileAtPointer(x, y, o), eventState, timeMode, floatLog, exploration, combat, charmTouch, boundCharm, openShop: () => exploration.emit('merchant'), openMenu, startRecollection, startFxLab, fxLabPanel, endRecollection, openCharmEditor, debug: debugAction, DEBUG_ACTIONS, showBaseCamp, enterStage, castNextSkill: debugKeys.debugCastNextSkill, openStatueCodex, inspectEnemy: (u) => inspectEnemy(u), recapView, openHeroWeb, aim, soloView, densityFeed, densityGauge, crest, statSqueeze, heroWebHud, kneadFx, kickFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, sensual, pairViewHits: () => pairView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r })) };
   window.__npcHits = () => npcView.hits.map((h) => ({ x: h.x, y: h.y, r: h.r }));
   window.__statusHits = () => { const k = statusHud.k || 1; const ax = B.render.logicalWidth - 16; const ay = B.render.logicalHeight - 16; return statusHud.hits.map((h) => ({ id: h.entry.id, x: ax + (h.x + h.w / 2 - ax) * k, y: ay + (h.y + h.h / 2 - ay) * k })); };
 }

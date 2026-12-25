@@ -11,7 +11,7 @@
 //   まだ挟んでいないとき（pinch が小さい。のぞくだけ・近づく途中）：左右の胸は、管の両わきに離れていて、管が、あいだに見える。
 //   絵は、届いた絵（ui/chestArt.js）。読みこめるまで・無いときは、色だけ合わせた、まるい仮の絵。
 import { clamp01, rgba, tubeCutout } from './academyParts.js';
-import { chestArt, drawChestBase, drawChestBreast, drawChestHand, drawChestPair, PAIR_ALT } from './chestArt.js';
+import { chestArt, drawChestBase, drawChestBreast, drawChestHand, drawChestPair, PAIR_ALT, chestMeshOn, chestMeshField } from './chestArt.js';
 
 const BALL = 215;   // 届いた絵（512×512）の中の、丸みの半径
 const HALF = 256;
@@ -201,6 +201,8 @@ function tubeTopCutout(g, tube, yL, yR, yC) {
  *     pinch 0〜1：挟みぐあい（CLOSE から上で、管の手前で合わさる。大きいほど、谷間の線が濃い）
  *     press：底がつぶれた形／lift：持ち上げた形／squeeze：寄せた形
  *   deep：下で止まっているあいだの、沈みぐあい 0〜1（数、または [左, 右]。はさんだ形の絵 _pair_deep へ替わる。ChestSway.follow の deep）
+ *   wave：符号付きの波 [左, 右]（ChestSway.follow の wave）／waveAt(side01, delaySec)：遅れた波を返す関数（ChestSway.waveLag）。
+ *     2026-12-25：帯変形（新経路）は、この 2 つと deep から変位場を作る（press・lift への分解はしない）
  *   hands：null、または { grip: 数 | [左, 右], alpha }（外・下から添える手）
  *   pattern：手の位置と連動の型（2026-12-23。参考資料の分類から）'lift'（下から持ち上げ。既定）／'press'（外側プレス）／'rock'（交互ロッキング）／'drape'（上から押さえ）。
  *     どの型でも、手は胸の dy（遅れ）に追随して一体で動く（手だけ滑らない）。絵が無い型は、通常の手（art.hand）で、配置と動きだけ型に合わせる
@@ -222,9 +224,23 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const bxOf = (i) => cx + (i ? 1 : -1) * (slit(i) + inner - R * 0.2 * close(i));
   const shut = Math.min(close(0), close(1));
   const open = Math.min(slit(0), slit(1));
+  // 2026-12-25：帯変形（新経路）の駆動。基準絵がある子は、はさみぐあい（shut）によらず常時 1 枚絵で、振幅を shut で連続に絞る（whole の真偽切り替えを廃止）
+  const hasPair = Boolean(art?.pair || art?.pairDeepgrip || art?.pairWrap || art?.pairMound || art?.pairSoft || art?.pairFirm || art?.pairCloth || art?.pairSkin);
+  const useMesh = Boolean(art) && hasPair && chestMeshOn();
+  const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
+  let meshDrive = null;
+  let meshDyC = 0;
+  if (useMesh) {
+    const deepP = pair(o.deep, 0);
+    meshDrive = {
+      waveAt: o.waveAt || null, wave: pair(o.wave, 0), deep: (deepP[0] + deepP[1]) / 2, alt: altV, shut, R,
+      sigma: (tw / 2 + R * 0.25) / (512 * (R / BALL))   // 接触重み W の広がり：管の幅＋少し外側まで（DESIGN §2.2）
+    };
+    meshDyC = chestMeshField(0, 0.39, meshDrive).dy;   // 中心（u=0）の変位。谷間の V 字は、これに追随する
+  }
   // 管が見えるのは、谷間の上のふちより上だけ（合わさるまでは、管ぜんぶが手前）。胸もとの土台と、左右の胸を、同じ切り抜きで、ひと続きに描く
   const foot = tube ? tube.y + tube.h + 14 : 0;
-  const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut;          // 谷間の上のふち（左・右）
+  const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut + meshDyC;          // 谷間の上のふち（左・右）
   const notch = Math.max(edge(0), edge(1)) + R * 0.26 * shut;               // V 字の底
   // 手を描く（axOf：その側の、手と胸の基準 x）。型（pattern）で、使う絵・置き場所・押しこみ方が替わる。縦は、どの型でも胸の dy に追随（rock だけ、相手側の逆位相を混ぜる）
   const drawHands = (axOf) => {
@@ -261,7 +277,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     if (shut > 0.02) tubeTopCutout(g, tube, edge(0), edge(1), notch);
     else tubeCutout(g, tube, join, Math.min(0, open - tw / 2));
   }
-  const whole = Boolean(art?.pair || art?.pairDeepgrip || art?.pairWrap || art?.pairMound || art?.pairSoft || art?.pairFirm || art?.pairCloth || art?.pairSkin) && shut > 0.6;   // はさんだ形の絵 1 枚で描く（パターン集の形だけでも可）
+  const whole = hasPair && shut > 0.6;   // はさんだ形の絵 1 枚で描く（旧経路のみ。帯変形が有効なときは useMesh が先に取る）
   const mean = (v) => (v[0] + v[1]) / 2;
   const pairSx = mean(sx) * (1 - 0.03 * clamp01(mean(squeeze)));
   const pairSy = mean(sy) * (1 + 0.02 * clamp01(mean(squeeze)));
@@ -270,8 +286,15 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     //   土台との受け渡し帯は、その上にあるため、土台を止めても、つなぎ目は滑らない
     drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40));
   }
-  if (whole) {
-    const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
+  if (useMesh) {
+    // 2026-12-25：帯変形。符号付き wave と deep をそのまま渡し、形の選択はしない（drawChestPair の新経路）
+    drawChestPair(g, art, cx, y + mean(dy), R, {
+      meshDrive,
+      rot: Math.max(-1, Math.min(1, altV)) * 0.02,
+      sx: pairSx, sy: pairSy, glow: rgba(color, 0.65), glowBlur
+    });
+    if (hands) drawHands((i) => cx + (i ? 1 : -1) * R);
+  } else if (whole) {
     drawChestPair(g, art, cx, y + mean(dy), R, {
       lift: mean(lift), press: mean(press), deep: mean(pair(o.deep, 0)), alt: altV,
       rot: Math.max(-1, Math.min(1, altV)) * 0.02,   // 2026-12-23：左右差で、上体ごと、わずかに傾く（基点は谷間の高さ。なめらかにするのは drawChestPair 側）

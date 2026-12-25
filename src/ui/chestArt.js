@@ -24,7 +24,7 @@ export function chestArtOff(v = true) {
 /** 手の表示（2026-12-23：ユーザーの指示で一時的にオフ。素材と配置コードは残してあるので、戻すときは true にするだけ） */
 export const HANDS_ON = false;
 
-const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', handSide: 'hand_side', handTop: 'hand_top', arm: 'arm', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep', pairDeepgrip: 'pair_deepgrip', pairWrap: 'pair_wrap', pairMound: 'pair_mound', pairSoft: 'pair_soft', pairFirm: 'pair_firm', pairCloth: 'pair_cloth', pairSkin: 'pair_skin', pairOpen: 'pair_open', pairLean: 'pair_lean' };   // pair_〜（パターン集。docs/fx/chest-prompts.md 11）：無い子は null のまま（読み込み失敗は無視される）
+const PARTS = { breast: 'breast', base: 'base', press: 'breast_press', lift: 'breast_lift', squeeze: 'breast_squeeze', gloss: 'gloss', hand: 'hand', grip: 'hand_grip', handSide: 'hand_side', handTop: 'hand_top', arm: 'arm', pair: 'pair', pairLift: 'pair_lift', pairPress: 'pair_press', pairAlt: 'pair_alt', pairDeep: 'pair_deep', pairDeepgrip: 'pair_deepgrip', pairWrap: 'pair_wrap', pairMound: 'pair_mound', pairSoft: 'pair_soft', pairFirm: 'pair_firm', pairCloth: 'pair_cloth', pairSkin: 'pair_skin', pairOpen: 'pair_open', pairLean: 'pair_lean', mesh: 'mesh' };   // pair_〜（パターン集。docs/fx/chest-prompts.md 11）：無い子は null のまま（読み込み失敗は無視される）。mesh（_mesh）は帯変形専用の基準絵（同 13 章）：あれば帯変形の基準に最優先で使う
 const PAIR = { w: 1024, h: 768, cx: 512, cy: 430 };   // はさんだ形の絵：谷間の線と、丸みのまん中の高さ
 const PAIR_PIVOT_Y = 215;   // 伸び縮みの基点（丸みの上のふち）。ここより上を土台との受け渡し帯として、ほぼ動かさない
 /** はさんだ形の絵で、たがいちがいの形（_pair_alt）が、片方を上げ下げしている量（丸みの半径の何倍か） */
@@ -42,6 +42,144 @@ export function chestArt(name) {
 
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 2026-12-25：一枚絵の連続変形（帯／ストリップ変形）。設計は DESIGN（帯変形の変位場）。
+//   基準絵 1 枚だけを縦の帯に切り、各帯を drawImage のソース矩形切り出しで描く。形の絵（lift／press／alt／deep）は使わない。
+//   変位はすべて駆動量（符号付き wave・deep・alt）の連続関数で、しきい値・分岐を持たない＝形の差し替えによるカクつきが構造ごと消える。
+let meshOn = true;
+/** 帯変形を使うか（撮影での A/B 比較用。window.__game.chestMesh から切り替える） */
+export function chestMeshOn() { return meshOn; }
+export function setChestMesh(v = true) { meshOn = Boolean(v); }
+
+/** 帯変形の調整値（A＝振幅（R の割合）／SIGMA＝接触重み W の広がり（u 単位）／TAU＝摩擦の位相遅れ（秒。中心から端で最大）） */
+export const CHEST_MESH = { N: 72, BANDS: 3, AMP: 0.13, SIGMA: 0.42, TAU: 0.07, VEL_NORM: 4.5, STRETCH: 0.08, VOL: 0.055, DEEP_SY: 0.035 };
+
+/**
+ * 変位場の評価（純粋関数。テストから直接呼べる）。u ∈ [−1, 1]（0 が谷間）、v ∈ [0, 1]（0 が基点＝上のふち、1 が下端）。
+ *   drive: { waveAt(side01, delaySec) | null, wave: [左, 右], deep, alt, shut, R, sigma }
+ *   返り値: { dy, dx（px）, sy（帯の縦の伸び縮み）, wF（帯の横の広がり。体積保存で sy の縦分と連動）, sD, W }
+ *   体積保存: 押しつけ（s>0）で縦が縮む分だけ横が広がり、持ち上げ（s<0）で縦が伸びる分だけ横が狭まる（wF ≒ 1／(volH・stretch)）。
+ *   摩擦遅れ: 中心（u=0）が先に動き、外側ほど τ·|u| 秒遅れた波で引っ張られる。
+ */
+export function chestMeshField(u, v, d) {
+  const M = CHEST_MESH;
+  const sigma = d.sigma || M.SIGMA;
+  const W = Math.exp(-((u / sigma) ** 2));                       // 接触重み：管のまわり（中央）ほど強く引っ張られる
+  const delay = M.TAU * Math.abs(u);                             // 摩擦の位相遅れ（秒）
+  const b = (u + 1) / 2;                                         // 左右の波の混ぜぐあい（左端 0 → 右端 1）
+  const sAt = (dl) => {
+    if (d.waveAt) { const l = d.waveAt(0, dl); const r = d.waveAt(1, dl); return l + (r - l) * b; }
+    const w = d.wave || [0, 0]; return w[0] + (w[1] - w[0]) * b;
+  };
+  const sD = sAt(delay);                                         // 遅れた波（この場所の肌が感じる波）
+  const hh = 0.04;
+  const vel = (sAt(Math.max(0, delay - hh)) - sAt(delay + hh)) / (2 * hh);   // 波の時間微分（遅れの向きを戻す）
+  const vN = Math.max(-1, Math.min(1, vel / M.VEL_NORM));        // 速さの正規化（−1〜1）
+  const shut = d.shut ?? 1;
+  const deep = d.deep || 0;
+  const gv = Math.min(1, v / 0.25);                              // 基点（v=0）の受け渡し帯は動かさない：縦・横の係数は v とともに効いてくる
+  const wMix = 0.35 + 0.65 * W;                                  // 体積の連動は、接触の強い所ほど強い
+  const volH = 1 + (-M.VOL * sD - M.DEEP_SY * deep) * wMix * shut * gv;   // 縦の係数：押しつけで縮み、持ち上げで伸びる。沈み（deep）でも少し平たく
+  const stretch = 1 + M.STRETCH * vN * W * shut * gv;            // 動いている向きへの伸び（Jiggle の stretch と同じ発想）
+  const sq = v > 0.75 ? (v - 0.75) / 0.25 : 0;
+  const squash = 1 - 0.06 * Math.max(0, sD) * sq * sq * shut;   // 下端のつぶれ（底で止まる拍）
+  const sy = volH * stretch * squash;
+  const wF = 1 / (volH * stretch);                               // 横の広がり（面積保存：縦の逆数）
+  const R = d.R || 1;
+  const altC = Math.max(-1, Math.min(1, d.alt || 0));
+  const altShape = Math.max(-1.2, Math.min(1.2, u / 0.6)) * Math.min(1, v / 0.39);   // たがいちがい：丸みのまん中（|u|≒0.42）で効きが 7 割、端で満ちる、せん断（傾きを緩くして帯の段差を抑える）
+  const dy = (M.AMP * R * sD * W * Math.pow(v, 0.7) + altC * R * PAIR_ALT * altShape + deep * R * 0.03 * v) * shut;
+  const halfW = PAIR.cx * (R / BALL);
+  const dx = u * (wF - 1) * halfW * (0.35 + 0.65 * v);           // 横ずれ（描画側は帯幅の積み上げで同じ量になる。ここは評価・管の追随用）
+  return { dy, dx, sy, wF, sD, W };
+}
+
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+/**
+ * 傾き（rot）の平滑（2026-12-25：DESIGN §4-1。コマ数依存の 0.35 固定をやめ、実時間の exp 型にした。
+ *   描画のたびに前の値から寄せるのは同じだが、寄せぐあいが経過時間で決まるので、フレームレートで動きが変わらない）
+ */
+function smoothRot(art, rot) {
+  const t = nowMs();
+  const dt = Math.min(0.05, Math.max(0, (t - (art._rotSmT ?? t)) / 1000));
+  art._rotSmT = t;
+  const prev = art._rotSm || 0;
+  const r = prev + (rot - prev) * (1 - Math.exp(-dt * 14));
+  art._rotSm = r;
+  return r;
+}
+
+const pairGlows = gpuCache(new Map());
+
+/** glow 用：基準絵を単色化したシルエット（1 回だけ作って覚える。帯ごとに shadowBlur を掛けないための下敷き） */
+function pairSilhouette(base, color) {
+  let per = pairGlows.get(base.im);
+  if (!per) pairGlows.set(base.im, (per = {}));
+  if (per[color]) return per[color];
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas');
+  cv.width = base.w || PAIR.w;
+  cv.height = base.h || PAIR.h;
+  const c = cv.getContext('2d');
+  c.drawImage(base.im, 0, 0, cv.width, cv.height);
+  c.globalCompositeOperation = 'source-in';
+  c.fillStyle = color;
+  c.fillRect(0, 0, cv.width, cv.height);
+  per[color] = cv;
+  return cv;
+}
+
+/**
+ * 基準絵 1 枚を帯変形で描く（drawChestPair の新経路）。呼び出し側で translate（基点）・scale まで済ませた座標で描く。
+ *   帯は左から右へ、帯幅の積み上げ（wF）で置くので、横の広がりは面積保存のまま絵全体へ伝わる。
+ */
+function drawChestPairMesh(g, base, R, { glow = null, glowBlur = 10, drive }) {
+  const k = R / BALL;
+  const iw = base.w || PAIR.w;
+  const ih = base.h || PAIR.h;
+  const comp = -(base.seamOff || 0) * k;   // 基準絵の谷間のずれだけを、定数として畳む（形ごとの差は無いので跳ばない）
+  if (glow) {
+    const sil = pairSilhouette(base, glow);
+    if (sil) {
+      g.save();
+      g.globalAlpha *= 0.55;
+      g.shadowColor = glow;
+      g.shadowBlur = glowBlur;
+      g.drawImage(sil, -PAIR.cx * k + comp, -PAIR_PIVOT_Y * k, PAIR.w * k, PAIR.h * k);
+      g.restore();
+    }
+  }
+  const N = CHEST_MESH.N;
+  const BANDS = CHEST_MESH.BANDS;
+  const sw = iw / N;
+  const pivotImg = PAIR_PIVOT_Y * (ih / PAIR.h);   // 基点は設計寸（1024×768）基準なので、絵の実寸へ換算する
+  let xCur = -PAIR.cx * k + comp;
+  for (let i = 0; i < N; i++) {
+    const u = ((i + 0.5) / N) * 2 - 1;
+    const fW = chestMeshField(u, 0.5, drive);
+    const adv = sw * k * fW.wF;                       // この帯の進み（横の広がりぶんを含む）
+    const wDest = adv;                                // 帯の境目は左右で共有する（重ねると、帯ごとの dy の差が縦の線になって見える。2026-12-25）
+    // バンドの境目は上下で共有する：帯ごとに dy が違っても、境目で横のすき間が開かない（2026-12-25：大きい表示で帯の間に下地が線になって見えた対策）
+    const tops = [];
+    let yAcc = -PAIR_PIVOT_Y * k;
+    for (let b = 0; b < BANDS; b++) {
+      const v0 = b / BANDS;
+      const v1 = (b + 1) / BANDS;
+      const vcImg = ((v0 + v1) / 2) * ih;
+      const vc = Math.max(0, Math.min(1, (vcImg - pivotImg) / (ih - pivotImg)));   // 場の v は基点から下端まで
+      const f = chestMeshField(u, vc, drive);
+      tops.push(yAcc + f.dy);
+      yAcc += (v1 - v0) * ih * k * f.sy;
+    }
+    tops.push(yAcc + chestMeshField(u, 1, drive).dy);
+    for (let b = 0; b < BANDS; b++) {
+      const srcH = ih / BANDS;
+      g.drawImage(base.im, i * sw, b * srcH, sw, srcH, xCur, tops[b], wDest, Math.max(0.1, tops[b + 1] - tops[b]));
+    }
+    xCur += adv;
+  }
+}
+
 /**
  * 左右の胸を、はさんだ形のまま 1 枚で描く（art.pair があるとき）。(cx, y)：谷間の線と、丸みのまん中の高さ。R：丸みの半径。
  *   lift：こすり上げた形・press：こすり下ろした形（0〜1）／alt：たがいちがい（-1〜1。＋：左が上・右が下。−：その逆＝裏返し）。いちばん強いもの 1 つへ替わる
@@ -49,13 +187,30 @@ const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const pairFormMemo = new WeakMap();   // 形の奪い合いの、前の勝者（子ごと）。僅差の行ったり来たりで、絵がパッと切り替わるのを防ぐ
 /** 谷間の線の、絵のまん中（x=512）からのずれ（px。2026-12-23 実測。ずれた絵は、描くときに逆へ寄せて、管と谷間を合わせる。メイドの lean は +65 で、管から谷間が外れて見えた） */
 const PAIR_SEAM = { chest_pafu_pair_lean: 65, chest_scale_pair: -22, chest_scale_pair_alt: -22, chest_scale_pair_lift: -21, chest_scale_pair_press: -23, chest_scale_pair_cloth: 19, chest_scale_pair_deep: 23 };
-export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0 } = {}) {
+export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, deep = 0, sx = 1, sy = 1, glow = null, glowBlur = 10, rot = 0, meshDrive = null } = {}) {
   const k = R / BALL;
   // 2026-12-23：パターン集の割り当て。体つきの形（deepgrip・wrap・mound・soft・firm・cloth・skin）があれば、それが基準の形。lean は たがいちがい（alt）、open は こすり下ろし（press）の代わり
   //   子ごとに固定の指定があれば、それを最優先にする（cleavage は skin：deepgrip・mound もあるが、ユーザーが skin を選んだ。2026-12-23）
   const PAIR_BASE_FIXED = { cleavage: 'pairSkin' };
   const fixedBase = PAIR_BASE_FIXED[art._name] ? art[PAIR_BASE_FIXED[art._name]] : null;
   const pairBase = fixedBase || art.pairDeepgrip || art.pairWrap || art.pairMound || art.pairSoft || art.pairFirm || art.pairCloth || art.pairSkin || art.pair;
+  // 2026-12-25：帯変形専用の基準絵（_mesh）があれば、それを最優先にする（位置は実測で規格にそろえてあるので、谷間のずれ補正は 0 のまま）
+  const meshBase = (art.mesh && art.mesh.im) ? art.mesh : pairBase;
+  // 2026-12-25：帯変形（新経路）。基準絵は一度だけ決めて替えない。形の絵は描画に使わず、動きは全部、変位場（chestMeshField）で付ける
+  if (meshOn && meshDrive && meshBase && meshBase.im) {
+    g.save();
+    g.translate(cx, y - R);
+    if (rot) {
+      const r = smoothRot(art, rot);
+      g.translate(0, R * 0.5);
+      g.rotate(r);
+      g.translate(0, -R * 0.5);
+    }
+    g.scale(sx, sy);
+    drawChestPairMesh(g, meshBase, R, { glow, glowBlur, drive: meshDrive });
+    g.restore();
+    return;
+  }
   const pairPressE = art.pairOpen || art.pairPress;
   const pairAltE = art.pairLean || art.pairAlt;
   let form = null;
@@ -79,10 +234,8 @@ export function drawChestPair(g, art, cx, y, R, { lift = 0, press = 0, alt = 0, 
   // 基点は、丸みのまん中ではなく上のふち（画像 y=215／画面では y-R）。変形しても受け渡し帯が滑らず、伸び縮みは下へ逃げる
   g.translate(cx, y - R);
   if (rot) {
-    // 2026-12-23：傾きは、谷間の高さを基点に（管との接点が滑らない）、前の値から、なめらかに追う（左右差は、ばね同士の差で細かく震えるため）
-    const prev = art._rotSm || 0;
-    const r = prev + (rot - prev) * 0.35;
-    art._rotSm = r;
+    // 傾きは、谷間の高さを基点に（管との接点が滑らない）。平滑は実時間の exp 型（smoothRot。2026-12-25）
+    const r = smoothRot(art, rot);
     g.translate(0, R * 0.5);
     g.rotate(r);
     g.translate(0, -R * 0.5);
