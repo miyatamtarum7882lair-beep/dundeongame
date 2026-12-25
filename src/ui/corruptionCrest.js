@@ -6,8 +6,9 @@
 //   もう いっぱいなら、ハートが肥大する（setSwell：ひとまわりずつ大きく、張りつめたつや・速い鼓動。ハートどうしが押し合う）
 import { CORRUPTION, corruptionState } from '../data/corruption.js';
 import { drawShape } from './fxShapes.js';
+import { shapePath } from './drawnBox.js';
 
-const HEART = new Path2D('M0 0.9 C-1.3 0.1 -0.9 -0.9 0 -0.35 C0.9 -0.9 1.3 0.1 0 0.9 Z');
+const HEART = shapePath('M0 0.9 C-1.3 0.1 -0.9 -0.9 0 -0.35 C0.9 -0.9 1.3 0.1 0 0.9 Z');
 const COL_GAP = 24;   // 縦一列のハートの間（2026-12-17）
 
 export class CorruptionCrest {

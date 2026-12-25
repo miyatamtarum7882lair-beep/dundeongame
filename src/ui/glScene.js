@@ -255,7 +255,8 @@ function rectOf(img) {
   return r;
 }
 
-const MODES = { normal: 0, add: 1 };
+// add：ためた面の上では足し算。何も無い所（床）では、ふつうの重ね（燭台の光など）／light：床の上でも足し算（濃さを書かない。2D の 'lighter' と同じ。光の柱）
+const MODES = { normal: 0, add: 1, light: 2 };
 function pushVert(p, u, v, r, c) {
   const d = S.data;
   let o = S.n * FLOATS;
@@ -321,6 +322,8 @@ export function glSnap(img) {
   return r;
 }
 
+/** 帳・蔦の格子・光の柱も、GPU へためてよいか（2026-12-25。確かめ用に、2D へ戻せる） */
+export const glPlates = () => S.active && glSceneDebug.plates;
 /** いま GPU でためているか */
 export function glSceneActive() {
   return S.active;
@@ -390,19 +393,30 @@ function flush(g) {
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindTexture(gl.TEXTURE_2D, S.tex);
   for (const b of S.batches) {
-    if (b.mode === 1) gl.blendFunc(gl.ONE, gl.ONE);
+    if (b.mode === 2) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    else if (b.mode === 1) gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform1f(S.loc.uAdd, b.mode);
+    gl.uniform1f(S.loc.uAdd, b.mode ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, b.start, b.count);
   }
+  // 2026-12-25：重ねるのは、面のある所だけ（occ の、印のついたマスを包む四角。1 行だけためた回は、画面の一部で済む）
+  let cols = 0, r0 = GH, r1 = -1;
+  for (let r = 0; r < GH; r++) if (S.occ[r]) { cols |= S.occ[r]; if (r < r0) r0 = r; r1 = r; }
+  if (glSceneDebug.fullPaste) { cols = -1; r0 = 0; r1 = GH - 1; }
   S.n = 0;
   S.batches = [];
   S.flushes += 1;
   S.serial += 1;
   S.occ.fill(0);
   glSceneDebug.flushCount += 1;
-  g.drawImage(S.cv, 0, S.cv.height - S.H, S.W, S.H, 0, 0, S.lw, S.lh);
+  if (r1 < 0) return;   // どの面も、画面の外
+  const x0 = Math.floor((ctz(cols) * S.W) / GW), x1 = Math.ceil(((GW - Math.clz32(cols)) * S.W) / GW);
+  const y0 = Math.floor((r0 * S.H) / GH), y1 = Math.ceil(((r1 + 1) * S.H) / GH);
+  const kx = S.lw / S.W, ky = S.lh / S.H;
+  g.drawImage(S.cv, x0, S.cv.height - S.H + y0, x1 - x0, y1 - y0, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky);
 }
+/** いちばん下の、立っているビットの位置 */
+const ctz = (v) => 31 - Math.clz32(v & -v);
 
 /** ためた面を、いま貼る（絵の置き場所を空ける・送り直す前）。2D の変形や濃さが、どうなっていても、描きはじめのものに戻して貼る */
 function flushNow() {
@@ -431,6 +445,8 @@ export const glSceneDebug = {
   stale: 0,      // 確かめ用：絵を送り直す前に、残っていた面を貼った回数
   eager: false,   // 確かめ用：true で、前のように、触れただけで貼る
   noBox: false,   // 確かめ用：true で、描く物の四角（glInBox・glRaw2D の box）を見ずに、いつも貼る
+  plates: true,   // 確かめ用：false で、帳・蔦の格子・光の柱を、2D で描く（2026-12-25 より前の描き方）
+  fullPaste: false,   // 確かめ用：true で、面のある所だけでなく、画面いっぱいに貼る（2026-12-25 より前の貼り方）
   boxSkips: 0,    // 確かめ用：四角にかかっていなかったので、貼らずに済ませた回数
   flushCount: 0,  // 確かめ用：貼った回数（はじめからの合計）
   checkBox: false,   // 確かめ用：true で、四角（glInBox）の中で描いた物が、ほんとうに四角に収まっているかを調べる（遅い。tools/smoke-browser.mjs が使う）

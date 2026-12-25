@@ -7,7 +7,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
-import { glSceneFlush } from './glScene.js';
+import { glPlates, glQuad, glSceneFlush } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
@@ -103,12 +103,22 @@ function curtainImg(T, v, terrain) {
 /** 根と蔦の帳 1 マス（壁の行で。g は 2D） */
 export function drawRootCurtainPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = CH } = {}) {
   if (!canMake()) return;
-  glSceneFlush(g);
   const v = Math.floor(tileHash(x, y, 8102) * 4);
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL || map.decoAt?.(x + dx, y + dy) === DECO.HEDGE;
   const ew = open(0, -1) && open(0, 1);   // 北と南が通り道 → 東西にのびる帳
   const img = curtainImg(T, v, map.terrain ?? 'stone');
   const x0 = x * T - cam.x, y0 = y * T - cam.y;
+  if (glPlates()) {   // 2026-12-25：壁といっしょに GPU へためる（前は、帳 1 枚ごとに、ためた壁を画面いっぱいに貼り直していた。1 コマ 3 回）
+    const k = dim ? 0.5 : 1;
+    const c = [k, k, k, alpha];
+    if (ew) {
+      const tl = P.ground(x0, y0 + T / 2, WH), br = P.ground(x0 + T, y0 + T / 2, 0);
+      glQuad(img, { x: tl.x, y: tl.y }, { x: br.x, y: tl.y }, { x: br.x, y: br.y }, { x: tl.x, y: br.y }, 0,   // 奥行き（z）は渡さない：画面に平らな板
+        0, img.width, img.height, c);
+    } else glQuad(img, P.ground(x0 + T / 2, y0, WH), P.ground(x0 + T / 2, y0 + T, WH), P.ground(x0 + T / 2, y0 + T, 0), P.ground(x0 + T / 2, y0, 0), 0, 0, img.width, img.height, c);
+    return;
+  }
+  glSceneFlush(g);
   g.save();
   if (alpha < 1) g.globalAlpha *= alpha;
   g.imageSmoothingEnabled = true;

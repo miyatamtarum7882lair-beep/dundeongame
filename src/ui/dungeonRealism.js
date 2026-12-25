@@ -15,6 +15,7 @@ import { torchAt, solidAt } from './dungeon3d.js';
 import { cryptPropAt, roomDeco } from './crypt3d.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { glFx, glPlates, glQuad, glSceneFlush } from './glScene.js';
 import { heartPath } from './voidScenery.js';
 
 const cache = gpuCache(new Map());
@@ -1070,8 +1071,8 @@ function poolArt(kind, v, col) {
 /**
  * 光の柱の絵（64×128。上が濃く、下へ消える・左右のふちはぼける・中に、ほこりの濃淡の筋）。bars：鉄格子のすき間ごとの筋
  */
-function beamArt(kind, v, col) {
-  return art(`beam:${kind}:${v}:${col}`, 64, 128, (g, w = 64, h = 128) => {
+function beamArt(kind, v, col) {   // GPU は、なめらかに引きのばさない（ui/glScene.js は、画素をそのまま写す）ので、2D の 2 倍の細かさで
+  return art(`beam:${kind}:${v}:${col}`, BEAM_W, BEAM_H, (g, w = BEAM_W, h = BEAM_H) => {
     for (let x = 0; x < w; x++) {
       const u = (x + 0.5) / w;
       const e = Math.min(1, u / 0.3, (1 - u) / 0.3);
@@ -1090,6 +1091,18 @@ function beamArt(kind, v, col) {
   });
 }
 
+const BEAM_W = 128, BEAM_H = 256;
+/** まるい光（真ん中が濃く、ふちで消える。createRadialGradient の 0 → R と同じ）：GPU で貼る用 */
+function glowArt(col) {
+  return art(`shaftGlow:${col}`, 128, 128, (g) => {
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, `rgba(${col},1)`);
+    rg.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 128, 128);
+  });
+}
+
 /** その行に、光の柱があるか */
 export function shaftRowHas(map, look, T, y, under = false) {
   return look ? shaftsOf(map, look, T).some((s) => s.ty === y && s.under === under) : false;
@@ -1103,6 +1116,10 @@ export function drawShaftRow(g, ctx, y) {
   if (!canMake() || !look) return;
   const under = Boolean(ctx.under);
   const RH = ctx.RH ?? 30;
+  // 2026-12-25：地上の柱は、壁といっしょに GPU へためる（前は、柱のある行ごとに、ためた壁を画面いっぱいに貼ってから、2D で描いていた。1 コマ 2 回）。
+  //   地下の柱（床の光だまり・格子の影の縞）は、2D のまま
+  const gl = !under && glPlates();
+  if (!gl) glSceneFlush(g); else glFx();
   for (const s of shaftsOf(map, look, T)) {
     if (s.ty !== y || s.under !== under || !map.explored[s.ty * map.w + s.tx]) continue;
     // 光の口（天井。地下は、地上の床の高さの格子）と、光が落ちる面（床・水面）の高さ
@@ -1158,12 +1175,24 @@ export function drawShaftRow(g, ctx, y) {
       const tl = corner(u0, 0.5, 0), tr = corner(u1, 0.5, 0), bl = corner(u0, 0.5, 1), br2 = corner(u1, 0.5, 1);
       const m0 = { x: (tl.x + tr.x) / 2, y: (tl.y + tr.y) / 2 }, m1 = { x: (bl.x + br2.x) / 2, y: (bl.y + br2.y) / 2 };
       const wd = ((tr.x - tl.x) + (br2.x - bl.x)) / 2;
+      if (gl) {
+        glQuad(im, { x: m0.x - wd / 2, y: m0.y }, { x: m0.x + wd / 2, y: m0.y }, { x: m1.x + wd / 2, y: m1.y }, { x: m1.x - wd / 2, y: m1.y }, 0, 0, BEAM_W, BEAM_H, [1, 1, 1, Math.min(1, a)], 'light');
+        return;
+      }
       g.save();
       g.globalAlpha = Math.min(1, a);
       g.imageSmoothingEnabled = true;
-      g.transform(wd / 64, 0, (m1.x - m0.x) / 128, (m1.y - m0.y) / 128, m0.x - wd / 2, m0.y);
+      g.transform(wd / BEAM_W, 0, (m1.x - m0.x) / BEAM_H, (m1.y - m0.y) / BEAM_H, m0.x - wd / 2, m0.y);
       g.drawImage(im, 0, 0);
       g.restore();
+    };
+    const glow = (x, y1, R, col, a) => {
+      if (gl) { glQuad(glowArt(col), { x: x - R, y: y1 - R }, { x: x + R, y: y1 - R }, { x: x + R, y: y1 + R }, { x: x - R, y: y1 + R }, 0, 0, 128, 128, [1, 1, 1, a], 'light'); return; }
+      const rg = g.createRadialGradient(x, y1, 0, x, y1, R);
+      rg.addColorStop(0, `rgba(${col},${a.toFixed(3)})`);
+      rg.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = rg;
+      g.fillRect(x - R, y1 - R, R * 2, R * 2);
     };
     const bc = beamOf(map, look, s);
     const v = Math.floor(s.seed) % 3;
@@ -1179,11 +1208,7 @@ export function drawShaftRow(g, ctx, y) {
         const R = (14 + 12 * tileHash(k, 5, 9625)) * c0.s;
         const al = 0.12 * Math.sin(kk * Math.PI) * br;
         if (al <= 0.01) continue;
-        const rg = g.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, R);
-        rg.addColorStop(0, `rgba(255,240,248,${al.toFixed(3)})`);
-        rg.addColorStop(1, 'rgba(255,240,248,0)');
-        g.fillStyle = rg;
-        g.fillRect(c0.x - R, c0.y - R, R * 2, R * 2);
+        glow(c0.x, c0.y, R, '255,240,248', al);
       }
     }
     // 舞うほこり（光の中だけ、ゆっくり漂う）
@@ -1199,16 +1224,13 @@ export function drawShaftRow(g, ctx, y) {
       const al = 0.6 * tw * edge * br;
       if (al <= 0.02) continue;
       const r = Math.max(0.8, 1.4 * c0.s);
+      const l = c0.x - r / 2, t = c0.y - r / 2;
+      if (gl) { glQuad(null, { x: l, y: t }, { x: l + r, y: t }, { x: l + r, y: t + r }, { x: l, y: t + r }, 0, 0, 0, 0, [1, 0.965, 0.988, al], 'light'); continue; }
       g.fillStyle = `rgba(255,246,252,${al.toFixed(3)})`;
-      g.fillRect(c0.x - r / 2, c0.y - r / 2, r, r);
+      g.fillRect(l, t, r, r);
     }
     // 天井の割れ目（窓）の光
-    const R = 26 * top.s;
-    const cg = g.createRadialGradient(top.x, top.y, 0, top.x, top.y, R);
-    cg.addColorStop(0, `rgba(255,246,252,${(0.45 * br).toFixed(3)})`);
-    cg.addColorStop(1, 'rgba(255,246,252,0)');
-    g.fillStyle = cg;
-    g.fillRect(top.x - R, top.y - R, R * 2, R * 2);
+    glow(top.x, top.y, 26 * top.s, '255,246,252', 0.45 * br);
     g.restore();
   }
 }

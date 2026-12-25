@@ -12,10 +12,14 @@ const topOf = (file) => path.relative(ROOT, file).split(/[\\/]/)[0];
 
 // 音のファイルの一覧（2026-12-25。src/core/audioFiles.js）：無いファイルを 1500 回もたずねないように、名前だけを渡す。
 //   開発サーバーを動かしたまま音を足したときは、サーバーを起動し直す
-const audioFiles = (dir) => { try { return fs.readdirSync(path.join(ROOT, 'public', 'assets', dir)); } catch { return []; } };
+const assetFiles = (dir) => { try { return fs.readdirSync(path.join(ROOT, 'public', 'assets', dir)); } catch { return []; } };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: './',
-  define: { __AUDIO_FILES__: JSON.stringify({ se: audioFiles('se'), bgm: audioFiles('bgm') }) },
+  define: {
+    __AUDIO_FILES__: JSON.stringify({ se: assetFiles('se'), bgm: assetFiles('bgm') }),
+    // 同梱の一枚絵（src/ui/portraitLoader.js）：ビルドのときだけ。開発中は、足した絵がすぐ出るように、たずねて探す
+    __PORTRAIT_FILES__: command === 'build' ? JSON.stringify(assetFiles('portraits')) : 'null'
+  },
   server: { port: 5173, watch: { ignored: (file) => !WATCH.has(topOf(file)) } }
-});
+}));

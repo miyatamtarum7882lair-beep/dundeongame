@@ -72,7 +72,7 @@ import { installRichTheme } from './ui/richTheme.js';
 import { openTitleScreen } from './ui/titleScreen.js';
 installRichTheme();   // 2026-12-15：画面（DOM）の共通の見た目（ボタンの光・パネルの登場・スクロールバー）
 import { Exploration } from './dungeon/exploration.js';
-import { DungeonView } from './ui/dungeonView.js';
+import { DungeonView, unitBox } from './ui/dungeonView.js';
 import { drawMinimap, MINIMAP_TOP } from './ui/minimap.js';
 import { WEAPON_BUTTON, drawExploreHud } from './ui/exploreHud.js';
 import { initPortraitLoader } from './ui/portraitLoader.js';
@@ -2580,9 +2580,10 @@ function syncLimitView() {
 // 主人公・女の子・仲間のドット絵を、床の印・煙・霧・技の演出で隠さない（2026-12-04・2026-12-23。ui/spriteClear.js）
 const spriteClear = createSpriteClear({
   B, viewZoom,
-  getDrawn: () => (titleActive ? [] : (dungeonView._drawn ?? []).map((d) => (d.unit === exploration.hero ? { ...d, k: dungeonView.heroShrinkK(exploration) } : d)))
+  getDrawn: () => (titleActive ? [] : (dungeonView._drawn ?? []).map((d) => (d.unit === exploration.hero ? { ...d, k: dungeonView.heroShrinkK(exploration) } : d))),
+  boxOf: unitBox
 });
-viewZoom.under = (g, draw) => spriteClear.under(g, draw);   // 予告のマス・攻撃のマスなど、床の印は、足の下に
+viewZoom.under = (g, draw, boxes) => spriteClear.under(g, draw, boxes);   // 予告のマス・攻撃のマスなど、床の印は、足の下に
 const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.unit.hiding);
 // 大きな文字・吹き出しがよける相手（battleFx.layoutText。2026-12-04）：敵の名札・HP・予告の札と、女の子の体
 //   捕まった NPC・こすり合わせの頭上の表示も（円 → 四角）

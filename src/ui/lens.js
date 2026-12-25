@@ -4,8 +4,26 @@
 //     手前の壁・木・建物は、そのあとに描くので、くっきりしたまま重なる（画面の上の方を、まとめてぼかすのではない）
 //   キャラ：遠くにいても、ぼかさない（そこだけ、ぼかす前の絵を残す）。にじみの元にもしない（肌・白い服が光って、姿が見えにくくならない）
 //   にじみ：小さな灯りだけ。白い床・昼の空のような、広く明るい面は、光らせない（床の模様が、白く飛ばない）
-//   重さ：小さな絵（1/2・1/4・1/8）で作って、引きのばして重ねる。写すのは、1 コマに 2〜3 回
+//   重さ：小さな絵（1/2・1/4・1/8）で作って、引きのばして重ねる
+//     2026-12-25：裏の絵を作っては写す回数が、1 コマに 15 回あり、描く時間のいちばん大きな所だった（1 回ごとに、GPU の区切りが入る）。
+//     カメラが止まっているあいだ（戦っているときの、ほとんど）は、ぼけとにじみを、1 コマおきに交代で作り、休みのコマは、前のコマの絵を重ねる。
+//     カメラが動いたコマは、かならず作り直す（絵が、景色からずれないように）
+import { gpuEpoch } from './gpuReset.js';
+
 const S = {};
+const made = {};   // 'far'・'lit' → { key, tick }：さいごに作ったコマ
+export const lensDebug = { still: true, skips: 0 };   // 確かめ用：still を false で、毎コマ作る・skips：休んだ回数
+/**
+ * 前のコマの絵を、そのまま使ってよいか。cam：{ key（カメラ・寄り・マップ。同じなら、止まっている）, tick（描いたコマの番号） }。turn：作る番（0 偶数・1 奇数のコマ）
+ */
+function rests(kind, cam, turn, ...size) {
+  if (!cam) return false;
+  const key = [cam.key, gpuEpoch(), ...size].join();
+  const m = made[kind];
+  if (lensDebug.still && m && m.key === key && cam.tick - m.tick === 1 && cam.tick % 2 !== turn) { lensDebug.skips += 1; return true; }
+  made[kind] = { key, tick: cam.tick };
+  return false;
+}
 const canMake = () => typeof document !== 'undefined';
 /** 使い回しの絵。大きさが変わったときだけ、作り直す */
 function sheet(key, w, h) {
@@ -62,9 +80,9 @@ function boxOf(d, m, tile) {
 
 /**
  * 遠くのピントぼけ：いま画面にある絵のうち、line（床の境目の、画面の高さ。g の変換の前）より上を、ぼかす
- *   k：濃さ（0〜1）。units：もう描いた（奥にいる）キャラ
+ *   k：濃さ（0〜1）。units：もう描いた（奥にいる）キャラ。cam：rests を見る（1 コマに 2 行ぼかすときは、渡さない）
  */
-export function blurFar(g, spec, line, k, units, tile) {
+export function blurFar(g, spec, line, k, units, tile, cam = null) {
   const cv = g.canvas;
   if (!canMake() || !cv || !(k > 0.01)) return;
   const m = g.getTransform();
@@ -73,36 +91,7 @@ export function blurFar(g, spec, line, k, units, tile) {
   if (!(y1 > 8)) return;
   const px = m.a;   // 寄っているとき・細かい画面では、そのぶん大きくぼかす
   const w2 = Math.ceil(W / 2), h2 = y1 / 2, w4 = Math.ceil(W / 4), h4 = y1 / 4, HH = Math.ceil(cv.height / 2) + 2, HQ = Math.ceil(cv.height / 4) + 1;
-  const a = sheet('far2', w2, HH);
-  soften(a, cv, 0, 0, W, y1, w2, h2, spec.soft * px / 2);
-  const b = sheet('far4', w4, HQ);
-  soften(b, S.far2, 0, 0, w2, h2, w4, h4, spec.deep * px / 4);
-  b.globalCompositeOperation = 'destination-in';   // 地平へ近いほど、強いぼけに
-  let gr = b.createLinearGradient(0, 0, 0, h4);
-  gr.addColorStop(0, 'rgba(0,0,0,1)');
-  gr.addColorStop(0.45, 'rgba(0,0,0,0.85)');
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  b.fillStyle = gr;
-  b.fillRect(0, 0, w4, HQ);
-  a.drawImage(S.far4, 0, 0, w4, h4, 0, 0, w2, h2);
-  if (spec.spark > 0) {   // 遠くの灯り（月・窓明かり・ネオン）：ただぼかすと、まわりの闇に溶けて消える。明るい所だけを取り出して、光の玉として足す
-    const c = sheet('hot4', w4, HQ);
-    c.drawImage(cv, 0, 0, W, y1, 0, 0, w4, h4);
-    gateLight('hot4', w4, HQ, 2, spec.vivid);
-    a.globalCompositeOperation = 'lighter';
-    a.globalAlpha = Math.min(1, spec.spark);
-    a.drawImage(S.hot4, 0, 0, w4, h4, 0, 0, w2, h2);
-    a.globalAlpha = 1;
-  }
-  a.globalCompositeOperation = 'destination-in';   // 境目は、床が急にぼけないように、だんだん
-  const soft = Math.min(h2 * 0.6, 26 * px);
-  gr = a.createLinearGradient(0, h2 - soft, 0, h2);
-  gr.addColorStop(0, 'rgba(0,0,0,1)');
-  gr.addColorStop(1, 'rgba(0,0,0,0)');
-  a.fillStyle = gr;
-  a.fillRect(0, 0, w2, HH);
-  a.globalCompositeOperation = 'destination-out';
-  for (const d of units ?? []) { const q = boxOf(d, m, tile); if (q.y < y1) a.drawImage(dab(), q.x / 2, q.y / 2, q.w / 2, q.h / 2); }
+  if (!rests('far', cam, 0, W, cv.height, y1, m.a, m.e, m.f)) paintFar();
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = k;
@@ -110,45 +99,51 @@ export function blurFar(g, spec, line, k, units, tile) {
   g.imageSmoothingEnabled = true;
   g.drawImage(S.far2, 0, 0, w2, h2, 0, 0, W, y1);
   g.restore();
+
+  function paintFar() {
+    const a = sheet('far2', w2, HH);
+    soften(a, cv, 0, 0, W, y1, w2, h2, spec.soft * px / 2);
+    const b = sheet('far4', w4, HQ);
+    soften(b, S.far2, 0, 0, w2, h2, w4, h4, spec.deep * px / 4);
+    b.globalCompositeOperation = 'destination-in';   // 地平へ近いほど、強いぼけに
+    let gr = b.createLinearGradient(0, 0, 0, h4);
+    gr.addColorStop(0, 'rgba(0,0,0,1)');
+    gr.addColorStop(0.45, 'rgba(0,0,0,0.85)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    b.fillStyle = gr;
+    b.fillRect(0, 0, w4, HQ);
+    a.drawImage(S.far4, 0, 0, w4, h4, 0, 0, w2, h2);
+    if (spec.spark > 0) {   // 遠くの灯り（月・窓明かり・ネオン）：ただぼかすと、まわりの闇に溶けて消える。明るい所だけを取り出して、光の玉として足す
+      const c = sheet('hot4', w4, HQ);
+      c.drawImage(cv, 0, 0, W, y1, 0, 0, w4, h4);
+      gateLight('hot4', w4, HQ, 2, spec.vivid);
+      a.globalCompositeOperation = 'lighter';
+      a.globalAlpha = Math.min(1, spec.spark);
+      a.drawImage(S.hot4, 0, 0, w4, h4, 0, 0, w2, h2);
+      a.globalAlpha = 1;
+    }
+    a.globalCompositeOperation = 'destination-in';   // 境目は、床が急にぼけないように、だんだん
+    const soft = Math.min(h2 * 0.6, 26 * px);
+    gr = a.createLinearGradient(0, h2 - soft, 0, h2);
+    gr.addColorStop(0, 'rgba(0,0,0,1)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    a.fillStyle = gr;
+    a.fillRect(0, 0, w2, HH);
+    a.globalCompositeOperation = 'destination-out';
+    for (const d of units ?? []) { const q = boxOf(d, m, tile); if (q.y < y1) a.drawImage(dab(), q.x / 2, q.y / 2, q.w / 2, q.h / 2); }
+  }
 }
 
 /**
  * 灯りのにじみ：画面の明るい所（灯り・ネオン・窓・空）だけを取り出して、まわりへ、ふわっと広げる。明かり（光の場）のあとに呼ぶ
  *   amb：まわりの明るさ（暗い時刻ほど、感度を上げる。目が闇になれるのと同じ）
  */
-export function lampBloom(g, spec, units, m, tile, k = 1, amb = null) {
+export function lampBloom(g, spec, units, m, tile, k = 1, amb = null, cam = null) {
   const cv = g.canvas;
   if (!canMake() || !cv || !(spec.bloom * k > 0.01)) return;
   const W = cv.width, H = cv.height;
   const w4 = Math.ceil(W / 4), h4 = Math.ceil(H / 4), w8 = Math.ceil(W / 8), h8 = Math.ceil(H / 8);
-  const a = sheet('lit4', w4, h4);
-  a.imageSmoothingQuality = 'medium';
-  a.drawImage(cv, 0, 0, W, H, 0, 0, w4, h4);
-  a.globalAlpha = 0.86;
-  if (m) for (const d of units ?? []) { const q = boxOf(d, m, tile); a.drawImage(dab(), q.x / 4, q.y / 4, q.w / 4, q.h / 4); }
-  const gain = amb ? Math.min(1.7, 230 / Math.max(1, (amb[0] + amb[1] + amb[2]) / 3)) : 1;
-  if (gain > 1.02) { a.globalCompositeOperation = 'lighter'; a.globalAlpha = Math.min(1, gain - 1); a.drawImage(S.lit4, 0, 0); }
-  gateLight('lit4', w4, h4, spec.gate, spec.vivid);
-  // 広く明るい面（白い床・昼の空・湯の面）は、にじませない：まわりの明るさの平均を、ひっくり返してかける。小さな灯りは、まわりが暗いので、そのまま残る
-  const e = sheet('even8', w8, h8);
-  soften(e, S.lit4, 0, 0, w4, h4, w8, h8, 9);
-  e.globalCompositeOperation = 'lighter';
-  e.drawImage(S.even8, 0, 0);
-  e.globalCompositeOperation = 'difference';   // 白 − 平均
-  e.fillStyle = '#fff';
-  e.fillRect(0, 0, w8, h8);
-  a.globalAlpha = 1;
-  a.globalCompositeOperation = 'multiply';
-  a.drawImage(S.even8, 0, 0, w8, h8, 0, 0, w4, h4);
-  const b = sheet('lit8', w8, h8);
-  soften(b, S.lit4, 0, 0, w4, h4, w8, h8, 2);
-  const c = sheet('lit16', w8, h8);
-  soften(c, S.lit8, 0, 0, w8, h8, w8, h8, 7);
-  for (const o of [b, c]) {   // キャラの上では、光を弱める（顔や姿が、白くかすまない）
-    o.globalCompositeOperation = 'destination-out';
-    o.globalAlpha = 0.7;
-    if (m) for (const d of units ?? []) { const q = boxOf(d, m, tile); o.drawImage(dab(), q.x / 8, q.y / 8, q.w / 8, q.h / 8); }
-  }
+  if (!rests('lit', cam, 1, W, H)) paintLit();
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.imageSmoothingEnabled = true;
@@ -158,4 +153,35 @@ export function lampBloom(g, spec, units, m, tile, k = 1, amb = null) {
   g.globalAlpha = Math.min(1, spec.bloom * spec.wide * k);
   g.drawImage(S.lit16, 0, 0, W, H);
   g.restore();
+
+  function paintLit() {
+    const a = sheet('lit4', w4, h4);
+    a.imageSmoothingQuality = 'medium';
+    a.drawImage(cv, 0, 0, W, H, 0, 0, w4, h4);
+    a.globalAlpha = 0.86;
+    if (m) for (const d of units ?? []) { const q = boxOf(d, m, tile); a.drawImage(dab(), q.x / 4, q.y / 4, q.w / 4, q.h / 4); }
+    const gain = amb ? Math.min(1.7, 230 / Math.max(1, (amb[0] + amb[1] + amb[2]) / 3)) : 1;
+    if (gain > 1.02) { a.globalCompositeOperation = 'lighter'; a.globalAlpha = Math.min(1, gain - 1); a.drawImage(S.lit4, 0, 0); }
+    gateLight('lit4', w4, h4, spec.gate, spec.vivid);
+    // 広く明るい面（白い床・昼の空・湯の面）は、にじませない：まわりの明るさの平均を、ひっくり返してかける。小さな灯りは、まわりが暗いので、そのまま残る
+    const e = sheet('even8', w8, h8);
+    soften(e, S.lit4, 0, 0, w4, h4, w8, h8, 9);
+    e.globalCompositeOperation = 'lighter';
+    e.drawImage(S.even8, 0, 0);
+    e.globalCompositeOperation = 'difference';   // 白 − 平均
+    e.fillStyle = '#fff';
+    e.fillRect(0, 0, w8, h8);
+    a.globalAlpha = 1;
+    a.globalCompositeOperation = 'multiply';
+    a.drawImage(S.even8, 0, 0, w8, h8, 0, 0, w4, h4);
+    const b = sheet('lit8', w8, h8);
+    soften(b, S.lit4, 0, 0, w4, h4, w8, h8, 2);
+    const c = sheet('lit16', w8, h8);
+    soften(c, S.lit8, 0, 0, w8, h8, w8, h8, 7);
+    for (const o of [b, c]) {   // キャラの上では、光を弱める（顔や姿が、白くかすまない）
+      o.globalCompositeOperation = 'destination-out';
+      o.globalAlpha = 0.7;
+      if (m) for (const d of units ?? []) { const q = boxOf(d, m, tile); o.drawImage(dab(), q.x / 8, q.y / 8, q.w / 8, q.h / 8); }
+    }
+  }
 }

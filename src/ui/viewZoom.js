@@ -8,25 +8,21 @@
 //   ワールドを描くところ（dungeonView.draw・battleFx.drawWorld）は transform を、ワールド → 画面は apply を、
 //   画面 → ワールド（マウスのマス・絵の位置）は invert を通す
 import { persp } from './perspective.js';
+import { watchDrawn } from './drawnBox.js';
 
-/** 地面の重ね描きの裏の絵に、何か描かれたか（2026-12-04：描く命令に印をつける。空なら貼らない） */
-function markDirty(holder) {
-  const ctx = holder.c.getContext('2d');
-  for (const name of ['fill', 'fillRect', 'stroke', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'putImageData']) {
-    const orig = ctx[name];
-    ctx[name] = function (...a) { holder.dirty = true; return orig.apply(this, a); };
-  }
-  holder.dirty = true;
-}
-
-const groundCanvas = { c: null };
+/** 地面の重ね描きの裏の絵。drawn：どこに描いたか（2026-12-25。空なら貼らない・描いた所だけ貼る） */
+const groundCanvas = { c: null, drawn: null };
 
 export const viewZoom = {
   persp,
   /** 床の印を、キャラの足の下に見せる（main.js が、ui/spriteClear.js の under を入れる）。無ければ、そのまま描く */
   under: null,
-  /** 床のものを g に描く（under があれば、キャラの形で抜いて）。高い床のマスのように、groundBegin を通さないものは、これを通す */
-  drawUnder(g, draw) { if (this.under) this.under(g, draw); else draw(g); },
+  /**
+   * 床のものを g に描く（under があれば、キャラの形で抜いて）。高い床のマスのように、groundBegin を通さないものは、これを通す
+   *   boxes（2026-12-25）：これから描くものが収まる四角（画面の座標）の一覧。分かっているときだけ渡す（キャラに重ならなければ、抜く手間をはぶく）
+   */
+  drawUnder(g, draw, boxes = null) { if (this.under) this.under(g, draw, boxes); else draw(g); },
+  parts: true,   // 確かめ用：false で、前のとおり、画面のはばいっぱいに貼る
   k: 1,
   cx: 0,
   cy: 0,
@@ -110,13 +106,13 @@ export const viewZoom = {
     const k = 1;
     const w = Math.ceil((bd.x1 - bd.x0) * k);
     const h = Math.ceil((bd.y1 - bd.y0) * k);
-    if (!groundCanvas.c) { groundCanvas.c = document.createElement('canvas'); markDirty(groundCanvas); }
+    if (!groundCanvas.c) { groundCanvas.c = document.createElement('canvas'); groundCanvas.drawn = watchDrawn(groundCanvas.c.getContext('2d')); }
     const c = groundCanvas.c;
     if (c.width < w || c.height < h) { c.width = Math.max(c.width, Math.ceil(w / 128) * 128); c.height = Math.max(c.height, Math.ceil(h / 128) * 128); }   // 2026-12-14：128 px きざみで広げる（引いていくあいだ、毎コマ作り直さない）
     const gg = c.getContext('2d');
     gg.setTransform(1, 0, 0, 1, 0, 0);
-    if (groundCanvas.dirty) gg.clearRect(0, 0, c.width, c.height);   // 2026-12-04：何も描かれていなければ、消さない
-    groundCanvas.dirty = false;
+    if (groundCanvas.drawn.dirty) gg.clearRect(0, 0, c.width, c.height);   // 2026-12-04：何も描かれていなければ、消さない
+    groundCanvas.drawn.clear();
     const sh = persp.tileShift ?? 0;   // 2026-12-03：マスの絵は半マス南（キャラはマスの真ん中に立つ。dungeonView.drawPersp）
     gg.setTransform(k, 0, 0, k, -bd.x0 * k, (sh - bd.y0) * k);
     gg.__ground = { g, ox: bd.x0, oy: bd.y0, k, lw, lh, texts: [], low: [], sh };
@@ -128,16 +124,26 @@ export const viewZoom = {
     const G = gg.__ground;
     gg.__ground = null;
     // 2026-12-04：何も描かれていなければ、貼らない（前は、空の床の絵でも、画面の 1 行ずつ貼っていた。重かった）
-    if (groundCanvas.dirty || G.low.length) {
+    const drawn = groundCanvas.drawn;
+    if (drawn?.dirty || G.low.length) {
+      const parts = drawn?.dirty && this.parts ? drawn.boxes(6) : null;   // 6：四角どうしのあいだに、貼るときのふちの分を残す
+      const boxes = parts && !G.low.length ? parts.map((b) => this.partBox(b, G)) : null;
       this.drawUnder(g, (f) => {   // 2026-12-23：キャラの形で抜く（予告のマスは床の絵。前は、立っている子の上に、マスが重なっていた）
         f.save();
         if (this.k !== 1) { f.translate(this.cx, this.cy); f.scale(this.k, this.k); f.translate(-this.cx, -this.cy); }
-        if (groundCanvas.dirty) persp.projectGround(f, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, { overlay: true });   // 2D で（GPU の同期を避ける。2026-12-08）
+        // 2D で（GPU の同期を避ける。2026-12-08）。描いた所だけ（2026-12-25）
+        if (parts) persp.projectParts(f, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, parts);
+        else if (drawn?.dirty) persp.projectGround(f, gg.canvas, G.ox, G.oy, G.k, G.lw, G.lh, { overlay: true });
         f.restore();
         for (const fn of G.low) fn(f);
-      });
+      }, boxes);
     }
     for (const fn of G.texts) fn(g);
+  },
+  /** 床の絵の四角 → 画面で収まる四角（寄りまで。奥の辺がせまい台形を、包む） */
+  partBox([x0, y0, x1, y1], G) {
+    const p = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => this.zoomOnly(persp.ground(G.ox + x / G.k, G.oy + y / G.k)));
+    return [Math.min(...p.map((q) => q.x)) - 2, Math.min(...p.map((q) => q.y)) - 2, Math.max(...p.map((q) => q.x)) + 2, Math.max(...p.map((q) => q.y)) + 2];
   },
   /**
    * 遠近：高さ lift の床（高い床・段・地下）の上の点 → 画面（寄りまで。x, y は groundBegin の ctx と同じ、寄っていない画面の座標）。

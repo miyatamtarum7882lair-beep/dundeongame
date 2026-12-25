@@ -150,6 +150,63 @@ export const persp = {
   },
 
   /**
+   * 真上から描いた床の絵のうち、parts（絵の画素の四角 [x0, y0, x1, y1]。重ならないこと）だけを、遠近で画面に貼る（2026-12-25）。床の印（viewZoom.groundEnd）用。
+   *   前は projectGround（overlay）で、マスを 1 つ描いただけでも、画面の 2 行ずつ、はばいっぱいに 265 本貼っていた。
+   *   四角ごとに、帯を「まん中の線」に合わせてかたむけて貼る。ずれるのは、四角のはばの分だけなので、小さな印ほど、太い帯で済む（マス 1 つなら 2〜5 本）。
+   *   帯の太さ：横のずれ（帯の上と下で、大きさが変わる）も、縦のずれ（奥ほど縮む）も、画面で半ピクセルまで。
+   *     大きさ s は、画面の高さに比例する（s = c × (sy − 地平)）ので、式で決まる。帯の境目は、画面の画素にそろえる（すき間も、二重も出ない）
+   *     横：帯の両はしで c × 帯 × はば ÷ 4。縦：帯の真ん中で 帯² ÷ (4 × (sy − 地平))
+   */
+  projectParts(g, src, ox, oy, k, lw, lh, parts) {
+    const base = g.getTransform();
+    const up = base.d > 0 && !base.b && !base.c ? base : { d: 1, f: 0 };   // 回っている画面では、画素にそろえない（いまは無い）
+    const pxOf = (y) => y * up.d + up.f;
+    const rowOf = (p) => (p - up.f) / up.d;
+    const hy = this.SY - (this.F * this.b) / this.a;   // 地平の高さ
+    const c = this.a / Math.max(1, this.H + (this.th ?? 0));   // s = c × (sy − hy)
+    const tail = this.fromScreen(this.SX, lh);
+    const yMax = Math.min(tail ? tail.y : Infinity, this.ty + this.near * this.T);
+    const yMin = this.ty - this.far * this.T;
+    for (const [bx0, by0, bx1, by1] of parts) {
+      const gy0 = Math.max(yMin, oy + by0 / k), gy1 = Math.min(yMax, oy + by1 / k);
+      if (!(gy1 > gy0)) continue;
+      const top = this.ground(this.tx, gy0), end = this.ground(this.tx, gy1);
+      // 横：見える所だけ（奥のはばが、いちばん広い）
+      const seen = this.SX / top.s + 2;
+      const gx0 = Math.max(this.tx - seen, ox + bx0 / k), gx1 = Math.min(this.tx + seen, ox + bx1 / k);
+      if (!(gx1 > gx0) || end.y <= 0 || top.y >= lh) continue;
+      const w = gx1 - gx0;
+      const mid = (gx0 + gx1) / 2 - this.tx;
+      const p1 = Math.min(pxOf(end.y), pxOf(lh));
+      const tolX = Math.min(0.5, 0.25 + w / 1000);
+      let sy = Math.max(top.y, 0);
+      while (pxOf(sy) < p1 - 1e-6) {
+        const r = Math.max(1, sy - hy);
+        const wide = Math.min(w, (this.SX * 2) / (c * r));   // 画面に入っているはば
+        const most = Math.min((4 * tolX) / (c * wide), 2 * Math.sqrt(0.15 * r)) * up.d;
+        // 次の境目：画素にそろえる。残りが少しなら、終わりまで
+        let next = Math.floor(pxOf(sy) + Math.max(2 * up.d, most));   // いちばん細くて、2 行（前と同じ）
+        if (next >= p1 - 1) next = p1;
+        const ny = rowOf(next);
+        const a = this.fromScreen(this.SX, sy), b = this.fromScreen(this.SX, ny);
+        if (a && b) {
+          const sa = this.scaleAtY(a.y), sb = this.scaleAtY(b.y);
+          const iw = w * k, ih = (b.y - a.y) * k;   // 絵の画素
+          const ax = (sa + sb) / 2 / k;
+          const cx = (mid * (sb - sa)) / ih;
+          const dy = (ny - sy) / ih;
+          const ex = this.SX + mid * sa - (ax * iw) / 2;
+          g.setTransform(base);
+          g.transform(ax, 0, cx, dy, ex, sy);
+          g.drawImage(src, (gx0 - ox) * k, (a.y - oy) * k, iw, ih, 0, 0, iw, ih);
+        }
+        sy = ny;
+      }
+    }
+    g.setTransform(base);
+  },
+
+  /**
    * 平らな面（高さ h）の [x0, x1]×[y0, y1] に、画像の一部（sx, sy, sw, sh）を貼る（2026-12-04）。
    *   前は細切れの平行四辺形を並べていて、遠近で奥ほど狭くなる辺に、ギザギザの段が出ていた（遠くの壁ほど目立つ）。
    *   いまは面の外形（4 つの角）で切りぬいてから、細切れを「広いほうの辺」に合わせて描く（はみ出しは切りぬきで消える。すき間は出ない）。

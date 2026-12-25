@@ -367,4 +367,28 @@ glSceneEnd(g);
   glSceneEnd(g);
 }
 
+// 2026-12-25：貼るのは、面のある所だけ（画面の外の面だけなら、貼らない）
+{
+  const L = 1280, H = 720;
+  const kept = [];
+  const di = g.drawImage;
+  g.drawImage = function (img, ...r) { if (img === glCanvas[0]) kept.push(r); return di.call(this, img, ...r); };
+  const put = (x0, y0, x1, y1) => glQuad(null, { x: x0, y: y0, z: 1 }, { x: x1, y: y0, z: 1 }, { x: x1, y: y1, z: 1 }, { x: x0, y: y1, z: 1 }, 0, 0, 1, 1, [1, 1, 1, 1]);
+  const paste = (...quads) => { kept.length = 0; glSceneBegin(g, L, H); for (const q of quads) put(...q); glSceneFlush(g); glSceneEnd(g); return kept.map((r) => r.slice(4)); };
+  for (const quads of [[[300, 200, 420, 260]], [[0, 0, L, H]], [[-50, -50, 30, 30], [1250, 690, 1400, 800]], [[640, 0, 641, 720]]]) {
+    const [r, ...rest] = paste(...quads);
+    assert.equal(rest.length, 0);
+    const [x, y, w, h] = r;
+    for (const [x0, y0, x1, y1] of quads) assert.ok(x <= Math.max(0, x0) + 1e-6 && y <= Math.max(0, y0) + 1e-6 && x + w >= Math.min(L, x1) - 1e-6 && y + h >= Math.min(H, y1) - 1e-6, `面が、貼る四角からはみ出す：${quads} / ${r}`);
+    const [sx, , sw] = kept[0];
+    assert.ok(Math.abs(sx / sw - x / w) < 1e-6, '絵と画面の、同じ所を写す');
+  }
+  const [small] = paste([300, 200, 420, 260]);
+  assert.ok(small[2] * small[3] < (L * H) / 20, `小さな面なのに、広く貼っている：${small}`);
+  assert.deepEqual(paste([-500, 0, -300, 100]), [], '画面の外の面だけ');
+  glSceneDebug.fullPaste = true;
+  assert.deepEqual(paste([300, 200, 420, 260])[0], [0, 0, L, H], '確かめ用：画面いっぱい');
+  glSceneDebug.fullPaste = false;
+  g.drawImage = di;
+}
 console.log('gl lazy flush: ok');

@@ -6,7 +6,14 @@ const EXT_PATTERN = /\.(png|jpe?g|webp)$/i;
 const cache = new Map();   // キャラID → { image, source: 'user' | 'asset' | 'none' }
 const pending = new Map();
 const generations = new Map();
-let cfg = { maxSide: 4096, jpegQuality: 0.95, exts: ['png', 'jpg', 'jpeg', 'webp'] };
+const misses = new Map();   // 探したけれど無かったキャラID → もう一度探してよい時刻（ミリ秒）
+let cfg = { maxSide: 4096, jpegQuality: 0.95, exts: ['png', 'jpg', 'jpeg', 'webp'], retrySec: 10 };
+
+/**
+ * 同梱の一枚絵のファイル名（2026-12-25）。vite.config.js が、ビルドのときだけ public/assets/portraits/ を見て入れる。
+ *   開発サーバーとテストでは null＝たずねてみる（動かしたまま絵を足しても、出るように）
+ */
+const PORTRAIT_FILES = typeof __PORTRAIT_FILES__ === 'undefined' ? null : __PORTRAIT_FILES__;
 
 /**
  * チャームポイントごとの別の画像（2026-12-01）：<キャラID>~<部位>（例 headMaid~bust）の名前で保存する。
@@ -20,6 +27,7 @@ export async function removePortrait(id) {
   generations.set(id, (generations.get(id) ?? 0) + 1);
   cache.get(id)?.image?.close?.();
   cache.delete(id);
+  misses.delete(id);
 }
 
 // 起動時に1回呼ぶ
@@ -41,10 +49,11 @@ export function loadImage(url, { quiet = false } = {}) {
 }
 
 // 拡張子を順に試して、最初に見つかった画像を返す（例: assets/portraits/kitten.jpg）
-async function loadFirstImage(basePath) {
+async function loadFirstImage(id) {
   const tried = [];
   for (const ext of cfg.exts) {
-    const relative = `${basePath}.${ext}`;
+    if (PORTRAIT_FILES && !PORTRAIT_FILES.includes(`${id}.${ext}`)) continue;   // 無いと分かっているファイルは、たずねない
+    const relative = `assets/portraits/${id}.${ext}`;
     // Resolve assets from the deployment root, including when hosted under a subpath.
     // Route-relative fallbacks can hit an SPA index.html response instead of the image.
     const url = new URL(`${import.meta.env.BASE_URL}${relative}`, document.baseURI).href;
@@ -91,14 +100,14 @@ async function prepare(file) {
   return blob;
 }
 
-// 今の階に出る敵や、設定部屋で選んだキャラについて呼ぶ
+/**
+ * 今の階に出る敵や、設定部屋で選んだキャラについて呼ぶ。描く側が毎フレーム呼んでもよい。
+ *   無かった子は、cfg.retrySec のあいだ、探し直さない（2026-12-25。前は、一枚絵の無い子がいるあいだ、毎フレーム、保存領域とファイル 4 種類をたずね続けていた）。
+ *   ずっと覚えておかないのは、開発サーバーの起動中などに、たまたま読めないことがあるため
+ */
 export async function preloadPortrait(id) {
-  // A failed asset load is transient (for example during dev-server startup).
-  // Do not let a cached null permanently prevent a later retry.
-  if (cache.has(id)) {
-    if (cache.get(id)?.image) return;
-    cache.delete(id);
-  }
+  if (cache.has(id)) return;
+  if (performance.now() < (misses.get(id) ?? -Infinity)) return;
   const generation = generations.get(id) ?? 0;
   const active = pending.get(id);
   if (active?.generation === generation) return active.promise;
@@ -116,11 +125,12 @@ export async function preloadPortrait(id) {
       console.warn('差し替え画像の読み込みに失敗したため、標準の絵を使います', error);
     }
     if (!result) {
-      const image = await loadFirstImage(`assets/portraits/${id}`);
+      const image = await loadFirstImage(id);
       result = image ? { image, source: 'asset' } : { image: null, source: 'none' };
     }
-    if ((generations.get(id) ?? 0) === generation && result.image) cache.set(id, result);
-    else result.image?.close?.();
+    if ((generations.get(id) ?? 0) !== generation) result.image?.close?.();   // 探しているあいだに、設定された・消された
+    else if (result.image) { cache.set(id, result); misses.delete(id); }
+    else misses.set(id, performance.now() + cfg.retrySec * 1000);
   })();
   pending.set(id, { generation, promise: task });
   try {
@@ -147,8 +157,11 @@ export async function importPortrait(id, file) {
     if (!stored || stored.size !== blob.size) throw new Error('画像をブラウザー保存領域から確認できませんでした');
     // Request persistent quota after the image is safely written and read back.
     void requestPersistentImageStorage();
+    const image = await createImageBitmap(stored);
+    generations.set(id, (generations.get(id) ?? 0) + 1);   // 探している最中のものは、捨てる
     cache.get(id)?.image?.close?.();
-    cache.set(id, { image: await createImageBitmap(stored), source: 'user' });
+    cache.set(id, { image, source: 'user' });
+    misses.delete(id);
     return { ok: true };
   } catch (error) {
     console.warn('画像の取り込みに失敗しました', error);

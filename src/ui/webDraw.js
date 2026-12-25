@@ -304,6 +304,8 @@ export function nodeRadius(kind) {
   return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'rimKey' ? 25 : kind === 'socket' ? 19 : kind === 'fin' || kind === 'rim' ? 18 : kind === 'edge' ? 16 : 14;
 }
 
+/** 画面でこの半径より小さいウェブは、軽い描き方（動かない）。動かないので、絵にして使い回せる（ui/densityFeedFx.js の窓） */
+export const RICH_R = 70;
 /**
  * 1 人分のウェブを描く（文字は描かない）。o.x, o.y：中央の位置（画面）。o.scale：大きさ。o.ghost：まだいない子（暗い影）
  * o.seed：形のゆらぎ（子の ID）。o.hover：カーソルの下のノードの ID
@@ -326,7 +328,7 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
   const RED = view?.lapColor ?? '#ff2a3d';   // 開いたノードの色（周回：1 周目 赤・2 周目 桃色・3 周目 金）
   const PREV = view?.lapPrevColor ?? null;    // 回り終えた周の色（まだ開いていないノードの縁に、うっすら）
   const screenR = L.radius * scale;
-  const rich = !ghost && screenR >= 70;       // 大きく見えているときだけ、凝った描き方
+  const rich = !ghost && screenR >= RICH_R;       // 大きく見えているときだけ、凝った描き方
   const lw = (v) => Math.max(0.8, v * scale);
   g.save();
   g.lineCap = 'round';

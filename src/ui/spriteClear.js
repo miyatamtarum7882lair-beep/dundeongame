@@ -10,6 +10,9 @@
 //   数値は data/balance/view.js の render.charMask
 //   使い方：spriteClear.frame()（毎コマ、マップを描いたあと）→ pass(g, on, (f, cut) => { …f に描く… }, strength)・under(g, draw)
 //     cut(k)：そこまでに描いたものだけを、k の強さで抜く（床のものを先に描いて、ぜんぶ抜いてから、体にかかる演出を描く）
+//   2026-12-25（軽く）：何も描かれなかったら、抜かない・重ねない。型紙は、はじめて抜くときに作り、キャラのいる所だけを写す。
+//     描く所が分かっている床の印（under の boxes）は、キャラにかからなければ、そのまま描く。かかるときも、その所だけを重ねる
+import { joinBoxes, touches, watchDirty } from './drawnBox.js';
 
 /** 型紙に入れる子か（隠れている・透明・倒れて消えていくところ・現れるところ・置き物は、入れない。居場所がばれないように） */
 export function maskable(unit, nowSec = 0) {
@@ -19,39 +22,70 @@ export function maskable(unit, nowSec = 0) {
   return !moving(unit.appearFx) && !moving(unit.warpFx);
 }
 
-export function createSpriteClear({ B, viewZoom, getDrawn }) {
+/** boxOf：キャラの絵が、かならず収まる四角（画面の座標。寄りの前。ui/dungeonView.js の unitBox）。渡さなければ、画面ぜんぶ、とみなす */
+export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
   const C = () => B.render.charMask;
   let layer = null;    // 演出を描く裏の絵
+  let drawn = null;    // 裏の絵に、何か描いたか
   let shapes = null;   // キャラの形
   let mask = null;     // 型紙（形を、halo だけ太らせたもの）
-  let stale = true;
-  let count = 0;       // 型紙に入っている数
+  let list = null;     // 型紙に入れるキャラ（null：このコマは、まだ集めていない）
+  let bodies = [];     // キャラのいる四角（まとめて、重ならないように。画面の座標・整数）
+  let made = 0;        // このコマで作ったもの（1：形・2：型紙）
   let busy = false;
-  const api = { enabled: true, frame, pass, under, redraw, debug: () => ({ count, mask: mask?.canvas ?? null }) };   // enabled：確かめ用（スモークで、抜く・抜かないを比べる）
+  const api = {
+    enabled: true,   // 確かめ用（スモークで、抜く・抜かないを比べる）
+    thrift: true,    // 確かめ用：false で、画面ぜんぶを写す・重ねる（はぶかない。絵が同じかを比べる）
+    frame, pass, under, redraw,
+    debug: () => ({ count: gather() ? build(true) : 0, mask: mask?.canvas ?? null, bodies })
+  };
 
   const make = () => document.createElement('canvas').getContext('2d');
 
-  function reset(x, w, h) {
+  function reset(x, w, h, clean = false) {
     if (x.canvas.width !== w || x.canvas.height !== h) { x.canvas.width = w; x.canvas.height = h; }
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.globalAlpha = 1;
     x.globalCompositeOperation = 'source-over';
-    x.clearRect(0, 0, w, h);
+    if (!clean) x.clearRect(0, 0, w, h);
     return x;
   }
 
   /** 新しいコマ（マップを描いたあとに呼ぶ）。型紙は、使うときに 1 回だけ作る */
-  function frame() { stale = true; }
+  function frame() { list = null; }
 
-  /** 型紙を作る（論理の大きさ。ドット層と同じ細かさ） */
-  function build() {
-    if (!stale) return count;
-    stale = false;
+  /** 型紙に入れるキャラと、いる四角を集める（まだ描かない） */
+  function gather() {
+    if (list) return list.length;
     const nowSec = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
-    const list = (getDrawn() ?? []).filter((d) => maskable(d.unit, nowSec));
-    count = list.length;
-    if (!count) return 0;
+    list = (getDrawn() ?? []).filter((d) => maskable(d.unit, nowSec));
+    made = 0;
     const { logicalWidth: w, logicalHeight: h } = B.render;
+    const pad = C().halo + 1;
+    const whole = !api.thrift || !boxOf || !viewZoom.persp?.on;
+    bodies = whole ? (list.length ? [[0, 0, w, h]] : []) : joinBoxes(list.map((d) => {
+      const [x0, y0, x1, y1] = boxOf(d.unit, d.q, B);
+      const a = viewZoom.zoomOnly({ x: x0, y: y0 }), b = viewZoom.zoomOnly({ x: x1, y: y1 });
+      return [Math.max(0, Math.floor(a.x - pad)), Math.max(0, Math.floor(a.y - pad)), Math.min(w, Math.ceil(b.x + pad)), Math.min(h, Math.ceil(b.y + pad))];
+    }).filter((b) => b[2] > b[0] && b[3] > b[1]));
+    return list.length;
+  }
+
+  /** キャラの形を描く（withMask なら、型紙も）。論理の大きさ＝ドット層と同じ細かさ */
+  function build(withMask = false) {
+    const { logicalWidth: w, logicalHeight: h } = B.render;
+    if (made < 1) { made = 1; drawShapes(w, h); }
+    if (!withMask || made > 1) return list.length;
+    made = 2;
+    mask = reset(mask ?? make(), w, h);
+    const r = C().halo;
+    for (const [dx, dy] of r > 0 ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[0, 0]]) {
+      for (const [x0, y0, x1, y1] of bodies) mask.drawImage(shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0 + dx, y0 + dy, x1 - x0, y1 - y0);
+    }
+    return list.length;
+  }
+
+  function drawShapes(w, h) {
     shapes = reset(shapes ?? make(), w, h);
     shapes.imageSmoothingEnabled = false;
     shapes.save();
@@ -69,39 +103,61 @@ export function createSpriteClear({ B, viewZoom, getDrawn }) {
       shapes.restore();
     }
     shapes.restore();
-    mask = reset(mask ?? make(), w, h);
-    const r = C().halo;
-    for (const [dx, dy] of r > 0 ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[0, 0]]) mask.drawImage(shapes.canvas, dx, dy);
-    return count;
   }
 
-  /** f に描いたものを、型紙で k だけ抜く */
-  function cutOn(f, k) {
+  /** 四角の一覧を包む、1 つの四角 */
+  const around = (boxes) => boxes.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+
+  /** f に描いたものを、型紙で k だけ抜く（area：描いたものが収まる四角。分かっているときだけ） */
+  function cutOn(f, k, area) {
+    if (!drawn.dirty) return;   // 何も描いていない
+    build(true);
     f.save();
     f.globalCompositeOperation = 'destination-out';
     f.globalAlpha = Math.max(0, Math.min(1, k));
     f.imageSmoothingEnabled = false;
     f.shadowBlur = 0;
-    f.drawImage(mask.canvas, 0, 0, B.render.logicalWidth, B.render.logicalHeight);
+    for (const b of bodies) {
+      const x0 = area ? Math.max(b[0], Math.floor(area[0])) : b[0], y0 = area ? Math.max(b[1], Math.floor(area[1])) : b[1];
+      const cw = (area ? Math.min(b[2], Math.ceil(area[2])) : b[2]) - x0, ch = (area ? Math.min(b[3], Math.ceil(area[3])) : b[3]) - y0;
+      if (cw > 0 && ch > 0) f.drawImage(mask.canvas, x0, y0, cw, ch, x0, y0, cw, ch);
+    }
     f.restore();
   }
 
-  /** 演出を描く。on が偽（演出が無い）・だれもいない・入れ子のときは、裏の絵を使わず、そのまま描く（重くしない） */
-  function pass(g, on, draw, strength = C().fx) {
-    if (!on || !api.enabled || !C().enabled || busy || !build()) { draw(g, () => {}); return; }
-    layer = reset(layer ?? make(), g.canvas.width, g.canvas.height);
+  /**
+   * 演出を描く。on が偽（演出が無い）・だれもいない・入れ子のときは、裏の絵を使わず、そのまま描く（重くしない）
+   *   boxes：描くものが収まる四角（画面の座標）の一覧。分かっているときだけ。キャラにかからなければ、そのまま描く
+   */
+  function pass(g, on, draw, strength = C().fx, boxes = null) {
+    if (!on || !api.enabled || !C().enabled || busy || !gather() || !bodies.length) { draw(g, () => {}); return; }
+    if (!api.thrift) boxes = null;
+    if (boxes && !boxes.some((b) => bodies.some((q) => touches(b, q)))) { draw(g, () => {}); return; }
+    const { width: W, height: H } = g.canvas;
+    const area = boxes ? around(boxes) : null;
+    if (!layer) { layer = make(); drawn = watchDirty(layer); }
+    reset(layer, W, H, !drawn.dirty && layer.canvas.width === W && layer.canvas.height === H);
+    drawn.clear();
     const f = layer;
     f.setTransform(g.getTransform());
     f.imageSmoothingEnabled = g.imageSmoothingEnabled;
     f.imageSmoothingQuality = g.imageSmoothingQuality;
     busy = true;
-    try { draw(f, (k = 1) => cutOn(f, k)); } finally { busy = false; }
-    cutOn(f, strength);
+    try { draw(f, (k = 1) => cutOn(f, k, area)); } finally { busy = false; }
+    if (!drawn.dirty) return;   // 何も出なかった（光・粒が、いま 1 つも無い など）
+    cutOn(f, strength, area);
+    let [x0, y0, x1, y1] = [0, 0, W, H];   // 重ねる所（g の画素）
+    if (area) {
+      const m = g.getTransform();
+      [x0, y0, x1, y1] = [Math.max(0, Math.floor(area[0] * m.a + m.e)), Math.max(0, Math.floor(area[1] * m.d + m.f)), Math.min(W, Math.ceil(area[2] * m.a + m.e)), Math.min(H, Math.ceil(area[3] * m.d + m.f))];
+      if (!(x1 > x0 && y1 > y0)) return;
+    }
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
-    g.drawImage(f.canvas, 0, 0);
+    if (area) g.drawImage(f.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    else g.drawImage(f.canvas, 0, 0);
     g.restore();
   }
 
@@ -110,16 +166,17 @@ export function createSpriteClear({ B, viewZoom, getDrawn }) {
    *   前は、だれがどこにいるのか分からなくなっていた。ぼけるのは、まわりの景色だけに
    */
   function redraw(g, alpha) {
-    if (!(alpha > 0.01) || !api.enabled || !C().enabled || !build()) return;
+    if (!(alpha > 0.01) || !api.enabled || !C().enabled || !gather()) return;
+    build();
     g.save();
     g.globalAlpha = Math.min(1, alpha);
     g.imageSmoothingEnabled = false;
-    g.drawImage(shapes.canvas, 0, 0, B.render.logicalWidth, B.render.logicalHeight);
+    for (const [x0, y0, x1, y1] of bodies) g.drawImage(shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     g.restore();
   }
 
   /** 床のもの：キャラの足の下に見えるように（ui/viewZoom.js の groundEnd が、床の印を貼るときに通す） */
-  function under(g, draw) { pass(g, true, draw, C().floor); }
+  function under(g, draw, boxes = null) { pass(g, true, draw, C().floor, boxes); }
 
   return api;
 }

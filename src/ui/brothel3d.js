@@ -6,7 +6,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { RISE, drawWallPersp, drawWallGL } from './dungeon3d.js';
 import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）
-import { glSceneActive, glSceneFlush } from './glScene.js';
+import { glPlates, glQuad, glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
@@ -172,16 +172,24 @@ function ivyScreen(T, v) {
 /** 蔦の格子 1 マス（城門前の生け垣のすき間。2026-12-06）：マスのまん中に立つ、透けるついたて。根もとに土の帯 */
 export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = 184 } = {}) {
   if (!canMake()) return;
-  glSceneFlush(g);
   const v = Math.floor(tileHash(x, y, 33) * 4);
   const x0 = x * T - cam.x;
   const yc = y * T + T / 2 - cam.y;
   const tl = P.ground(x0, yc, WH);
   const br = P.ground(x0 + T, yc, 0);
-  g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
   // 根もとの土と、低い植えこみ
   const soil = [P.ground(x0, yc - 6, 0), P.ground(x0 + T, yc - 6, 0), P.ground(x0 + T, yc + 6, 0), P.ground(x0, yc + 6, 0)];
+  if (glPlates()) {   // 2026-12-25：壁といっしょに GPU へためる（前は、1 マスごとに、ためた壁を画面いっぱいに貼り直していた。城門前で 1 コマ 3〜4 回）
+    const k = dim ? 0.5 : 1;
+    const img = ivyScreen(T, v);
+    glQuad(null, ...soil, 0, 0, 0, 0, [0.165 * k, 0.11 * k, 0.078 * k, alpha]);   // #2a1c14
+    glQuad(img, { x: tl.x, y: tl.y }, { x: br.x, y: tl.y }, { x: br.x, y: br.y }, { x: tl.x, y: br.y }, 0,   // 奥行き（z）は渡さない：画面に平らな板
+      0, img.width, img.height, [k, k, k, alpha]);
+    return;
+  }
+  glSceneFlush(g);
+  g.save();
+  if (alpha < 1) g.globalAlpha = alpha;
   g.fillStyle = '#2a1c14';
   g.beginPath(); g.moveTo(soil[0].x, soil[0].y); for (const q of soil.slice(1)) g.lineTo(q.x, q.y); g.closePath(); g.fill();
   g.imageSmoothingEnabled = true;

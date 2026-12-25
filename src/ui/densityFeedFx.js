@@ -6,12 +6,13 @@
 //           吸いこんだ光が、絵の横に出したその子のウェブへ流れこみ、ノードが満ちていく（その子の力になる）
 //   文字は出さない（絵だけで分かるように）。座標はすべて画面（論理 px）
 //   絶頂のあいだ（2026-12-22）：ぴゅっの拍ごとに、その子のウェブが、本当に進む（ui/webClimax.js）。糸が次のノードへ伸び、届いたら咲いて、名前が出る。窓は、少し大きくなる
-import { drawWeb, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
+import { drawWeb, RICH_R, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { treeView, webPoints } from '../battle/skillTree.js';
 import { fxImg, drawFxBox } from './fxImages.js';
 import { WebClimaxTrack, drawClimaxThreads, OPEN_SEC, NAME_SEC, WAVE_SEC } from './webClimax.js';
 import { drawWeaveIn, drawWebWave } from './webGrowFx.js';
 import { webLapSize } from './webProgress.js';
+import { gpuEpoch } from './gpuReset.js';
 import { lastBust } from './tubeBust.js';   // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだの、谷間の場所
 
 const HOLD = 2.4;
@@ -21,6 +22,7 @@ const BEAT_LAND = 0.26;  // 絶頂の拍：ぴゅっから、ウェブに届く�
 const FRONT_MAX = 6;     // 満ちていくノードの数（真ん中に近い、まだ開いていないノード）
 
 export class DensityFeedFx {
+  static keepPanel = true;   // 確かめ用：false で、窓の下地を毎コマ描く（pastePanelBase）
   /** @param {{ getP: () => any, getB: () => any }} o */
   constructor({ getP, getB }) {
     this.getP = getP;
@@ -536,6 +538,52 @@ export class DensityFeedFx {
     g.globalAlpha = 1;
   }
 
+  /** 窓の下地（ふち・暗い円・ウェブ） */
+  drawPanelBase(g, P, x, y, R, sc) {
+    g.fillStyle = 'rgba(18,10,24,0.82)';
+    g.strokeStyle = P.color;
+    g.lineWidth = 2;
+    g.shadowColor = P.color;
+    g.shadowBlur = 10 + 14 * P.glow;
+    g.beginPath();
+    g.arc(x, y, R, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.shadowBlur = 0;
+    g.beginPath();
+    g.arc(x, y, R - 1, 0, Math.PI * 2);
+    g.clip();
+    drawWeb(g, P.view, { x, y, scale: sc, seed: P.sid });
+  }
+
+  /**
+   * 下地が動いていないとき（光っていない・絶頂でない・置き場所も大きさも同じ）は、いちど描いた絵を貼る（2026-12-25）。
+   *   相手がいるあいだ出しっぱなしの窓で、毎コマ 200 回ほど、線と丸を描いていた。戻り値：貼ったか
+   */
+  pastePanelBase(g, P, at, sc) {
+    if (!DensityFeedFx.keepPanel || P.fade < 1 || P.glow > 0 || P.track || P.L.radius * sc >= RICH_R) return false;
+    const m = g.getTransform?.();
+    if (!m || m.b || m.c || m.a !== m.d || !(m.a > 0)) return false;
+    const x = at.x * m.a + m.e, y = at.y * m.d + m.f;   // 画素のどこに真ん中が来るか（端数まで同じ絵にする）
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const key = [at.r, sc, P.color, m.a, (x - ix).toFixed(3), (y - iy).toFixed(3), gpuEpoch()].join();
+    if (P.base?.key !== key || P.base.view !== P.view) { P.base = { key, view: P.view, cv: null }; return false; }   // 変わったばかり：次も同じなら、絵にする
+    const half = Math.ceil(at.r * m.a) + 20;   // 20：ふちの線と光（shadowBlur 10。画素の量）の分
+    if (!P.base.cv) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = half * 2 + 1;
+      const c = cv.getContext('2d');
+      c.setTransform(m.a, 0, 0, m.d, half + x - ix - at.x * m.a, half + y - iy - at.y * m.d);
+      this.drawPanelBase(c, P, at.x, at.y, at.r, sc);
+      P.base.cv = cv;
+    }
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(P.base.cv, ix - half, iy - half);
+    g.restore();
+    return true;
+  }
+
   /** その子のウェブ（丸い窓）：真ん中が光り、糸を光が走り、ノードの輪が満ちていく */
   drawPanel(g, P, at) {
     const A = P.fade;
@@ -544,20 +592,11 @@ export class DensityFeedFx {
     const sc = (R * 0.92) / P.zoom;   // zoom：映す広さ（ふつうは全体。絶頂のあいだは、進んでいる所に寄る）
     g.save();
     g.globalAlpha = A;
-    g.fillStyle = 'rgba(18,10,24,0.82)';
-    g.strokeStyle = P.color;
-    g.lineWidth = 2;
-    g.shadowColor = P.color;
-    g.shadowBlur = 10 + 14 * P.glow;
-    g.beginPath();
-    g.arc(at.x, at.y, R, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.shadowBlur = 0;
-    g.beginPath();
-    g.arc(at.x, at.y, R - 1, 0, Math.PI * 2);
-    g.clip();
-    drawWeb(g, P.view, { x: at.x, y: at.y, scale: sc, seed: P.sid });
+    if (this.pastePanelBase(g, P, at, sc)) {
+      g.beginPath();
+      g.arc(at.x, at.y, R - 1, 0, Math.PI * 2);
+      g.clip();
+    } else this.drawPanelBase(g, P, at.x, at.y, R, sc);
     const cam = { x: at.x, y: at.y, scale: sc };
     // 真ん中の光
     if (P.glow > 0) {
