@@ -8,6 +8,7 @@ import { el } from './uiKit.js';
 import { registerWorldCover } from './worldCover.js';
 import { installRichTheme } from './richTheme.js';
 import { loadSpriteSheet, getSpriteSheet, pickFrame, drawFrame, spriteScale } from './spriteSheet.js';
+import { Life } from './spriteLife.js';
 import { ENEMIES } from '../data/enemies.js';
 import { STAGES, stageUnlocked } from '../data/stages.js';
 
@@ -330,7 +331,7 @@ function createBackdrop(cv) {
       g.scale(k, k);
       g.imageSmoothingEnabled = spriteScale(sheet) > 1;
       g.globalAlpha = Math.min(1, (t - P.born) * 1.5);
-      drawFrame(g, sheet, frame, 0, 0, { flip: fx > W / 2 });
+      drawFrame(g, sheet, frame, 0, 0, { flip: fx > W / 2, life: (P.life ??= new Life()).at(t) });
       g.restore();
       // ときどき頭の上にハート
       const beat = (t * 0.35 + P.ph) % 4;

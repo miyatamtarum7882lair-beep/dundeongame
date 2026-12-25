@@ -3,6 +3,7 @@
 import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
 import { getSpriteSheet, pickFrame, pickFrameOnce, drawFrame } from './spriteSheet.js';
+import { Life } from './spriteLife.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
@@ -36,6 +37,8 @@ export class SpriteActor {
     this.jig = null;
     this.squash = null;        // 当たったときの弾み（2026-12-23）：{ power, age }
     this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
+    this.life = new Life();    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）
+    this.still = false;        // 石像など：まばたきも、髪の揺れも無し
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
 
@@ -155,6 +158,13 @@ export class SpriteActor {
     return this.facing === 'down' ? 'walk_down' : 'walk_side';
   }
 
+  /** まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ */
+  lifeNow() {
+    const a = this.action;
+    if (this.still || this.moving || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
+    return this.life.at(this.time);
+  }
+
   // ドット層（gPixel）に描く
   draw(g) {
     const fx = Math.round(this.x);
@@ -225,7 +235,7 @@ export class SpriteActor {
       g.scale(1 + q * 0.8, 1 - q);
       g.translate(-(fx + offX), -(fy + offY));
     }
-    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK });
+    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK, life: this.lifeNow() });
     if (q) g.restore();
   }
 

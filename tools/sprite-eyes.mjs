@@ -1,0 +1,378 @@
+// File: tools/sprite-eyes.mjs
+// ドット絵から目の場所を探して、シートの JSON（public/assets/sprites/<ID>.json）に書く（2026-12-25。まばたき ui/spriteLife.js が使う）
+//   node tools/sprite-eyes.mjs                … 全部のシート
+//   node tools/sprite-eyes.mjs thiefChan.straight,hero.a … その絵だけ
+//   node tools/sprite-eyes.mjs --check        … 書かずに、いまの JSON と違うものを言う
+//   node tools/sprite-eyes.mjs --sheet 出す先.png [ID,…] … 目を開けた・半分・閉じた顔を並べた絵（目で確かめる）
+//   npm run sprite -- build も、シートを作ったあとに、これを呼ぶ（新しい絵が届いても、書き忘れない）
+//   書くもの：eyes { コマの番号: [[左, 上, 右, 下], …] }（端を含む。画素）・face [r, g, b]（顔の肌）・hair（髪を緑で塗っていない絵の、髪の色の決まり）
+//   自動でうまくいかない子は、下の HINT に、だいたいの目のまん中 [x, y] を書く（4 画素までのずれは、自動で合わせる）。
+//   口もとを布で隠した子などは、枠 [左, 上, 右, 下] を、そのまま書く。目の見えない子は none
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import sharp from 'sharp';
+import { clearHair, hairMaskOf, lidPixels } from '../src/ui/spriteLife.js';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
+
+// 自動で見つけられない子の、手入れ。idle 待機・side 横向きの立ち姿（拘束は、下の BIND）：[だいたいの、目のまん中 x, y] か、[左, 上, 右, 下]（この枠のまま）。none：目が見えない・目隠し。face：顔の肌の色
+const HINT = {
+  'hero.a': { idle: [[59, 46, 71, 56], [81, 46, 94, 56]], side: [[83, 45, 93, 55]] }, 'hero.b': { idle: [[58, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
+  'fallenDancer.bun': { idle: [[77, 53, 83, 59], [90, 51, 103, 58]] }, 'fallenDancer.pony': { idle: [[69, 55, 76, 61], [82, 53, 96, 60]] },
+  'hypnoSister.bob': { idle: [[76, 42, 88, 50], [95, 40, 108, 47]] },
+  'witchSuccubus.wave': { idle: [[62, 57, 72, 65], [78, 52, 88, 58]] },
+  'shrinkWitch.long': { idle: [[70, 49, 78, 56], [82, 44, 94, 53]] },
+  'fallenMage.a': { idle: [[73, 56], [91, 53]], side: [[92, 52]] }, 'fallenMage.b': { idle: [[73, 56], [91, 53]], side: [[80, 42, 90, 52]] },
+  'fallenSister.short': { idle: [[70, 45], [90, 45]], side: [[97, 46]] },
+  'scentBunny.a': { idle: [[63, 45], [73, 47]] }, 'scentBunny.b': { idle: [[68, 43], [80, 46]], side: [[88, 49]] },
+  'seniorWitch.a': { idle: [[79, 38]], side: 'none' }, 'seniorWitch.b': { idle: [[82, 38]], side: 'none' },
+  'squatBunny.a': { idle: [[64, 42], [77, 40]] }, 'squatBunny.b': { idle: [[65, 53], [77, 51]] },
+  'pressChemist.a': { idle: [[64, 36, 77, 43], [84, 36, 96, 43]] }, 'pressChemist.b': { idle: [[77, 36, 90, 43], [96, 36, 108, 43]] },
+  'maskedNun.a': { idle: [[64, 45, 78, 53], [87, 43, 98, 51]], side: [[81, 38, 99, 46]] }, 'maskedNun.b': { idle: [[65, 45, 78, 53], [87, 43, 98, 52]], side: [[82, 40, 100, 48]] },
+  'gyousyoumaid.a': { idle: [[66, 54], [91, 54]], side: [[90, 51]] }, 'gyousyoumaid.b': { idle: [[66, 56], [91, 56]], side: [[92, 51]] },
+  'veilDancer.a': { idle: [[71, 35, 83, 41], [92, 35, 105, 41]] }, 'veilDancer.b': { idle: [[71, 35, 85, 41], [93, 35, 106, 41]], face: [249, 220, 216] },
+  'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
+  'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] }, 'pafuMaid.b': { side: [[87, 47]] },
+  'nekoMaid.bob': { side: [[106, 46]] },
+  'thighBunny.low': { side: [[116, 48]] },
+  'throneHips.a': { idle: 'none', side: 'none' }, 'throneHips.b': { idle: 'none', side: 'none' },
+  // 顔の色を、ほほの赤みから取っていた子（まぶただけ濃く見えた）
+  'meltBunny.wave': { face: [252, 194, 196] },
+  'bellGirl.b': { side: [[86, 42]] }, 'cleavageWitch.a': { side: [[101, 60]] }, 'cleavageWitch.b': { side: [[101, 57]] },
+  'dragonMiko.b': { idle: [[75, 38, 87, 44]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none' }, 'clawFiend.b': { side: 'none' }, 'gooGirl.bob': { side: 'none' }, 'gooGirl.long': { side: 'none' },
+  'whiteSucc.a': { side: 'none' }, 'whiteSucc.b': { side: 'none' },
+  'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] }, 'gyaruAlly.b': { side: [[79, 40]] }, 'hipThief.short': { side: [[108, 40]] },
+  'mage.a': { side: [[100, 81]] }, 'mage.b': { side: [[101, 81]] }, 'pafuMaid.a': { side: [[96, 43]] },
+  'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] }, 'soleImp.long': { side: [[120, 38]] }, 'soleImp.side': { side: [[119, 37]] }, 'thighBunny.fluffy': { side: [[115, 49]] },
+  'brattyMaid.a': { side: [[109, 51]] }, 'brattyMaid.b': { side: [[117, 52]] },
+  // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し
+  ...Object.fromEntries(['npcArcher', 'npcCleric', 'npcMartialArtist', 'npcPerformer'].map((id) => [id, { idle: [[22, 31, 29, 36], [36, 31, 43, 36]], side: [[38, 30, 44, 35]] }])),
+  npcNoble: { idle: [[22, 32, 29, 36], [36, 32, 43, 36]], side: [[38, 30, 45, 35]] }, npcWarrior: { idle: [[22, 30, 29, 35], [36, 30, 43, 35]], side: [[38, 30, 44, 35]] },
+  npcTank: { idle: [[23, 29, 29, 34], [36, 29, 42, 34]], side: [[38, 29, 44, 33]] },
+  npcThief: { idle: [[24, 30, 29, 35], [36, 30, 41, 35]], side: [[38, 30, 43, 34]] }
+};
+// 拘束の絵の、手入れ（書き方は同じ）。正面・横の目の高さと違いすぎて、自動では書かない子
+const BIND = {
+  'bustSuccubus.long': { bind_down: [[80, 49], [99, 49]] }, 'clingBunny.bob': { bind_down: [[70, 73], [91, 72]] },
+  'crowdOnee.a': { bind_down: [[55, 58], [72, 58]] }, 'crowdOnee.b': { bind_down: [[53, 59], [69, 59]] },
+  'dragonMiko.b': { bind_down: [[80, 48]] }, 'dropoutMage.a': { bind_side: [[85, 55]] }, 'dropoutMage.b': { bind_down: [[52, 54, 62, 62], [71, 50, 83, 57]], bind_side: [[80, 53]] },
+  'fallenMage.a': { bind_side: [[94, 48]] }, 'fallenMage.b': { bind_side: [[90, 47]] }, 'fallenSister.short': { bind_down: [[72, 46], [89, 46]] },
+  'hipOnee.updo': { bind_down: [[94, 45], [109, 43]] }, 'hipOnee.long': { bind_side: [[115, 36]] }, 'hipThief.short': { bind_down: [[90, 45], [108, 45]] },
+  'hushCat.b': { bind_down: [[60, 60], [77, 57]], bind_side: [[74, 57]] }, 'prefect.a': { bind_down: [[56, 53], [74, 53]] },
+  'pressChemist.a': { bind_down: [[63, 37, 75, 43], [83, 37, 95, 43]], bind_side: [[77, 36, 89, 44]] }, 'pressChemist.b': { bind_down: [[75, 40, 88, 47], [97, 40, 110, 47]] },
+  'princess.drill': { bind_down: [[100, 45], [116, 45]] }, 'queenSucc.b': { bind_down: [[59, 52], [77, 51]] },
+  'shrinkWitch.bun': { bind_down: [[76, 64], [93, 63]], bind_side: [[99, 54]] }, 'shrinkWitch.long': { bind_down: [[81, 70], [98, 70]], bind_side: [[93, 57]] },
+  'whiteSucc.a': { bind_down: [[81, 35]] }, 'cleavageWitch.b': { bind_side: [[101, 56]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
+  'nigiIdol.bob': { bind_side: [[107, 37]] }, 'pafuMaid.a': { bind_side: [[86, 37, 97, 47]] }, 'soleImp.side': { bind_side: [[117, 32]] },
+  'thighBunny.low': { bind_side: [[120, 43]], bind_down: [[94, 43, 104, 50], [110, 43, 121, 50]] },
+  'fallenDancer.pony': { bind_down: [[63, 40, 73, 49], [80, 39, 92, 49]] }, 'pafuMaid.b': { bind_side: [[75, 40, 87, 51]] }, 'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] },
+  'nekoMaid.bob': { bind_down: [[83, 44, 95, 53], [102, 44, 114, 53]] }
+};
+// 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
+const HAIR = {
+  'hero.a': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 }, 'hero.b': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 },
+  'gyousyoumaid.a': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }, 'gyousyoumaid.b': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }
+};
+const OLD = 100;   // コマの高さがこれ以下：前の小さな絵（冒険者）。目は、上の表にある子だけ
+
+const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+
+/** シート 1 枚を読む */
+export async function readSheet(id, dir = DIR) {
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8'));
+  const { data, info } = await sharp(path.join(dir, `${id}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { id, meta, data, W: info.width };
+}
+
+export function cutFrame({ meta: { frameW: w, frameH: h }, data, W }, f) {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) d.set(data.subarray((y * W + f * w) * 4, (y * W + f * w + w) * 4), y * w * 4);
+  return { w, h, d };
+}
+
+/** 画素を分ける：0 なし・1 髪・2 肌・3 白・4 暗い・5 そのほかの色 */
+function sortPixels({ w, h, d }, rule) {
+  const hair = hairMaskOf(d, w, h, rule);
+  let hy0 = 0;
+  for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) n += hair[y * w + x]; if (n >= 16) { hy0 = y; break; } }
+  // 顔の肌：髪の下の、いちばん多い、肌らしい色
+  const mid = Math.floor(w / 2);
+  const F = commonest(d, w, h, hair, [mid - 26, hy0 + 24, mid + 34, hy0 + 66], 30, (r, g, b) => r > 130 && r >= g - 6 && g >= b - 22 && r - b > 6 && (r - b) / r < 0.55 && lum(r, g, b) > 120)?.c ?? [250, 220, 205];
+  const FL = lum(...F);
+  const clear = clearHair(d, hair, w, h);
+  const cls = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (!d[i * 4 + 3]) continue;
+    if (hair[i] && (rule || clear[i])) { cls[i] = 1; continue; }
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], L = lum(r, g, b), mn = Math.min(r, g, b);
+    if (L < FL * 0.42) cls[i] = 4;
+    else if (Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(b - F[2]) < 42) cls[i] = 2;
+    else if (mn > 200 && Math.max(r, g, b) - mn < 22 && L > FL + 4) cls[i] = 3;
+    else if (r >= g && r >= b && r - F[0] > -48 && Math.abs((g - b) - (F[1] - F[2])) < 34 && L > FL - 52) cls[i] = 2;
+    else cls[i] = 5;
+  }
+  return { w, h, d, hair, cls, hy0, F };
+}
+
+/** 四角の中で、いちばん多い色（近い色はまとめて数える） */
+function commonest(d, w, h, hair, [x0, y0, x1, y1], near, ok) {
+  const bins = new Map();
+  for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) {
+    const i = y * w + x, r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    if (!d[i * 4 + 3] || hair[i] || !ok(r, g, b)) continue;
+    const k = (r >> 3) << 10 | (g >> 3) << 5 | (b >> 3);
+    const q = bins.get(k) ?? [0, 0, 0, 0];
+    q[0]++; q[1] += r; q[2] += g; q[3] += b; bins.set(k, q);
+  }
+  const list = [...bins.values()].map((q) => [q[0], q[1] / q[0], q[2] / q[0], q[3] / q[0]]);
+  let best = null;
+  for (const c of list) {
+    let n = 0; const s = [0, 0, 0];
+    for (const p of list) if (Math.abs(p[1] - c[1]) + Math.abs(p[2] - c[2]) + Math.abs(p[3] - c[3]) < near) { n += p[0]; for (let q = 0; q < 3; q++) s[q] += p[q + 1] * p[0]; }
+    if (!best || n > best.n) best = { n, c: s.map((v) => Math.round(v / n)) };
+  }
+  return best;
+}
+
+/** 目の下のほほの色（まぶたを塗る色）。取れなければ顔の色 */
+function cheek(a, boxes) {
+  let best = null;
+  for (const [x0, , x1, y1] of boxes) {
+    const c = commonest(a.d, a.w, a.h, a.hair, [x0 - 1, y1 + 1, x1 + 2, y1 + 8], 26, (r, g, b) => r >= 90 && r >= g - 4 && lum(r, g, b) >= 70);
+    if (c && (!best || c.n > best.n)) best = c;
+  }
+  return best && best.n >= 12 ? best.c : a.F;
+}
+
+/** 種類 kinds の画素の数を、どの四角でも、すぐ数えられるようにする */
+function summed({ w, h, cls }, ...kinds) {
+  const I = new Int32Array((w + 1) * (h + 1)), on = new Uint8Array(8);
+  for (const k of kinds) on[k] = 1;
+  for (let y = 0, i = 0, o = w + 2; y < h; y++, o++) for (let x = 0, s = 0; x < w; x++, i++, o++) { s += on[cls[i]]; I[o] = I[o - w - 1] + s; }
+  return (x0, y0, x1, y1) => {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1);
+    return x1 <= x0 || y1 <= y0 ? 0 : I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+  };
+}
+
+/** 目を探す。side：横顔（1 つ）。hint：だいたいのまん中。返す：{ boxes, score } か null */
+export function findEyes(a, side, hint = null) {
+  const { w, h, cls, hy0 } = a;
+  if (hint?.every((q) => q.length === 4)) return { score: 9, boxes: hint };
+  const n = (...k) => summed(a, ...k);
+  const E = n(3, 4, 5), D = n(4), S = n(2), H = n(1), O = n(0), WC = n(3, 5);
+  // 目らしさ：上に濃いまつげ・中に白目とひとみ・下はほほの肌
+  const like = (cx, cy, bw, bh) => {
+    const x0 = cx - (bw >> 1), y0 = cy - (bh >> 1), x1 = x0 + bw, y1 = y0 + bh, A = bw * bh;
+    return Math.min(0.8, D(x0, y0, x1, y0 + 3) / (bw * 3)) * 1.3 + Math.min(0.75, E(x0, y0, x1, y1) / A) * 1.2 + Math.min(0.45, WC(x0, y0 + 2, x1, y1) / A) * 2
+      + (S(x0 + 1, y1, x1 - 1, y1 + 3) / ((bw - 2) * 3)) * 1.2 + (S(x0 - 2, y1, x1 + 2, y1 + 6) / ((bw + 4) * 6)) * 1.6
+      - (H(x0, y0, x1, y1) / A) * 1.8 - (O(x0 - 1, y0, x1 + 1, y1) / A) * 3 - (S(x0, y0, x1, y1) / A) * 0.5 - Math.max(0, D(x0, y0, x1, y1) / A - 0.5) * 4;
+  };
+  const [bw, bh] = side ? [9, 10] : [12, 9];
+  if (hint) return { score: 9, boxes: hint.map((q) => {
+    if (q.length === 4) return q;
+    const [hx, hy] = q;
+    let best = null;
+    for (let y = hy - 4; y <= hy + 4; y++) for (let x = hx - 4; x <= hx + 4; x++) { const s = like(x, y, bw, bh) - (Math.abs(x - hx) + Math.abs(y - hy)) * 0.12; if (!best || s > best[0]) best = [s, x, y]; }
+    return tighten(a, best[1], best[2], bw, bh);
+  }) };
+  const prior = (cy) => -(((cy - (hy0 + 35)) / 13) ** 2) * 0.9;
+  const ya = Math.max(6, hy0 + 18), yb = Math.min(h - 14, hy0 + 64), mid = Math.floor(w / 2);
+  let best = null;
+  if (side) {
+    for (let cy = ya; cy < yb; cy++) for (let cx = Math.floor(w * 0.3); cx < w - 6; cx++) {
+      const s0 = like(cx, cy, bw, bh);
+      let fx = 0;   // 顔の前の輪郭まで
+      for (let x = cx + 4; x < Math.min(w, cx + 16); x++) if (cls[cy * w + x] === 0) { fx = x - cx; break; }
+      const s = s0 * 2 + (fx ? (fx >= 5 && fx <= 13 ? 0.8 : 0.2) : -1) * 1.4 + prior(cy) * 2;
+      if (!best || s > best.s) best = { s, at: [[cx, cy, s0]] };
+    }
+  } else {
+    const memo = new Map();
+    const at = (x, y) => { const k = y * 1000 + x; let v = memo.get(k); if (v === undefined) memo.set(k, v = like(x, y, bw, bh)); return v; };
+    for (let cy = ya; cy < yb; cy++) for (let cx = mid - 26; cx <= mid + 26; cx++) for (let g = 7; g <= 13; g++) for (let t = -3; t <= 3; t++) {
+      const L = at(cx - g, cy - t), R = at(cx + g, cy + t);
+      const s = Math.max(1.2, Math.min(L, R)) * 1.1 + Math.max(L, R) * 0.9 + (S(cx - 2, cy - 2, cx + 3, cy + 5) / 35) * 1.2 + prior(cy) * 2 - Math.abs(t) * 0.12 - Math.abs(cx - mid) * 0.012;
+      if (!best || s > best.s) best = { s, at: [[cx - g, cy - t, L], [cx + g, cy + t, R]] };
+    }
+    if (best) { const top = Math.max(best.at[0][2], best.at[1][2]); best.at = best.at.filter((q) => q[2] > 2.7 || q[2] > top * 0.72); }   // 片目が、髪で隠れている・つぶっている
+  }
+  return best && { score: Math.min(...best.at.map((q) => q[2])), boxes: best.at.map(([cx, cy]) => tighten(a, cx, cy, bw, bh)) };
+}
+
+/** 枠を、まつげの上・目の下・左右の端に合わせる */
+function tighten({ w, cls }, cx, cy, bw, bh) {
+  const e = (x, y) => cls[y * w + x] >= 3;
+  let x0 = cx - (bw >> 1), x1 = x0 + bw - 1, y0 = cy - (bh >> 1), y1 = y0 + bh - 1;
+  const row = (y) => { let n = 0; for (let x = x0 + 2; x <= x1 - 2; x++) n += e(x, y); return n / (x1 - x0 - 3); };
+  const col = (x) => { let n = 0; for (let y = y0; y <= y1; y++) n += e(x, y); return n / (y1 - y0 + 1); };
+  for (let k = 0; k < 7 && row(y1 + 1) > 0.3; k++) y1++;
+  while (y1 > y0 + 4 && row(y1) < 0.18) y1--;
+  for (let k = 0; k < 3 && row(y0 - 1) > 0.45; k++) y0--;
+  while (y0 < y1 - 4 && row(y0) < 0.3) y0++;
+  for (let k = 0; k < 3 && col(x0 - 1) > 0.25; k++) x0--;
+  while (x0 < x1 - 6 && col(x0) < 0.15) x0++;
+  for (let k = 0; k < 3 && col(x1 + 1) > 0.25; k++) x1++;
+  while (x1 > x0 + 6 && col(x1) < 0.15) x1--;
+  return [x0, y0, x1, y1];
+}
+
+/** 同じ顔を、別のコマの中で探す（待機の 2 コマ目・拘束の 2 コマ目のように、少しだけ動いた絵）。返す：[dx, dy, 違いの大きさ] */
+function follow(from, to, boxes, reach = 5) {
+  const x0 = Math.min(...boxes.map((b) => b[0])) - 2, x1 = Math.max(...boxes.map((b) => b[2])) + 2, y0 = Math.min(...boxes.map((b) => b[1])) - 2, y1 = Math.max(...boxes.map((b) => b[3])) + 3;
+  let best = null;
+  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+    let s = 0, n = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * from.w + x) * 4, j = ((y + dy) * to.w + x + dx) * 4;
+      for (let q = 0; q < 3; q++) s += Math.abs((from.d[i + q] ?? 0) - (to.d[j + q] ?? 0));
+      n += 3;
+    }
+    s = s / n + (Math.abs(dx) + Math.abs(dy)) * 0.05;
+    if (!best || s < best[2]) best = [dx, dy, s];
+  }
+  return best;
+}
+
+/** シート 1 枚の、目の場所・肌の色。コマ：待機・横向きの立ち姿・拘束（動かないで長く映るもの） */
+export function eyesOfSheet(sheet) {
+  const { id, meta } = sheet;
+  const rule = HAIR[id] ?? (meta.frameH <= OLD ? { none: true } : null);   // 前の小さな絵は、髪を緑で塗っていない（緑の服・フードを、髪とまちがえない）
+  const out = { eyes: {}, face: null, ...(rule ? { hair: rule } : {}) };
+  if (meta.frameH <= OLD && !HINT[id]) return out;
+  const hint = { ...HINT[id], ...BIND[id] };
+  const seen = new Map();
+  const get = (f) => { let a = seen.get(f); if (!a) seen.set(f, a = sortPixels(cutFrame(sheet, f), rule)); return a; };
+  const put = (f, boxes) => { out.eyes[f] = boxes; };
+  /** コマの並び from〜to：はじめのコマで見つけて、ほかは、ずれを追う（大きく違えば、書かない） */
+  const run = (range, side, hintAt, min) => {
+    if (!range || hintAt === 'none') return null;
+    const a = get(range.from);
+    const e = findEyes(a, side, hintAt);
+    if (!e || e.score < min) return null;
+    put(range.from, e.boxes);
+    for (let f = range.from + 1; f <= range.to; f++) {
+      const [dx, dy, s] = follow(a, get(f), e.boxes);
+      if (s < 14) { put(f, e.boxes.map((b) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy])); continue; }
+      const again = min > 0 ? findEyes(get(f), side) : null;   // 描き直された 2 コマ目：はじめから探す
+      if (again && again.score >= min && again.boxes.length === e.boxes.length && Math.abs(again.boxes[0][1] - get(f).hy0 - (e.boxes[0][1] - a.hy0)) <= 6) put(f, again.boxes);
+    }
+    return { e, a };
+  };
+  const T = meta.tags;
+  const front = run(T.idle, false, hint.idle, 0);
+  const side = run(T.walk_side && { from: T.walk_side.from, to: T.walk_side.from }, true, hint.side, 0);
+  out.face = hint.face ?? (front ? cheek(front.a, front.e.boxes) : side ? cheek(side.a, side.e.boxes) : null);
+  // 拘束の絵・仲間の穢れた待機：正面・横の、髪の上からの目の高さと、近いときだけ
+  const near = (r, base) => r && base && Math.abs((r.e.boxes[0][1] - r.a.hy0) - (base.e.boxes[0][1] - base.a.hy0)) <= 7;
+  const more = (tag, isSide, base) => {
+    const r = T[tag]; if (!r || (!base && !hint[tag])) return;
+    const got = run(r, isSide, hint[tag] ?? null, hint[tag] ? 0 : 2.6);
+    if (got && !hint[tag] && (!near(got, base) || got.e.boxes.length !== base.e.boxes.length)) for (let f = r.from; f <= r.to; f++) delete out.eyes[f];
+  };
+  more('idle_k2', false, front); more('idle_k4', false, front);
+  more('bind_side', true, side); more('bind_down', false, front);
+  return out;
+}
+
+/** JSON の書き方：目の枠は 1 コマ 1 行 */
+export function sheetJson(meta) {
+  const { eyes, face, hair, ...rest } = meta;
+  const add = [];
+  if (hair) add.push(`"hair": ${JSON.stringify(hair)}`);
+  if (face) add.push(`"face": ${JSON.stringify(face)}`);
+  if (eyes && Object.keys(eyes).length) add.push(`"eyes": {\n${Object.entries(eyes).sort((a, b) => a[0] - b[0]).map(([f, b]) => `    "${f}": ${JSON.stringify(b)}`).join(',\n')}\n  }`);
+  const s = JSON.stringify(rest, null, 2);
+  return add.length ? `${s.slice(0, -2)},\n  ${add.join(',\n  ')}\n}` : s;
+}
+
+/**
+ * 透けた瞳を埋める（2026-12-25）：紫・桃色の瞳は、背景のマゼンタに近く、シートを作るときに、背景といっしょに抜けることがある（うしろの景色が見えていた）。
+ *   目の枠の中の、外とつながっていない穴を、同じシートにある紫で（上ほど暗く）。色の数を増やさないので、ほかの画素は変わらない。返す：埋めた画素の数
+ */
+export function fillIris(sheet, eyes) {
+  const { meta: { frameW: w, frameH: h }, data, W } = sheet;
+  let shades = null, filled = 0;
+  for (const [f, boxes] of Object.entries(eyes)) {
+    const at = (x, y) => (y * W + f * w + x) * 4;
+    const open = new Uint8Array(w * h), list = [];
+    const seep = (x, y) => { if (x >= 0 && y >= 0 && x < w && y < h && !open[y * w + x] && !data[at(x, y) + 3]) { open[y * w + x] = 1; list.push(x, y); } };
+    for (let x = 0; x < w; x++) { seep(x, 0); seep(x, h - 1); }
+    for (let y = 0; y < h; y++) { seep(0, y); seep(w - 1, y); }
+    while (list.length) { const y = list.pop(), x = list.pop(); seep(x + 1, y); seep(x - 1, y); seep(x, y + 1); seep(x, y - 1); }
+    for (const [x0, y0, x1, y1] of boxes) for (let y = y0 - 1; y <= y1 + 3; y++) for (let x = x0; x <= x1; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h || data[at(x, y) + 3] || open[y * w + x]) continue;
+      shades ??= irisShades(data);
+      const c = shades[Math.max(0, Math.min(shades.length - 1, Math.floor(((y - y0) / Math.max(1, y1 - y0 + 1)) * shades.length)))];
+      data[at(x, y)] = c[0]; data[at(x, y) + 1] = c[1]; data[at(x, y) + 2] = c[2]; data[at(x, y) + 3] = 255;
+      filled++;
+    }
+  }
+  return filled;
+}
+
+/** シートの中の色から、瞳に使う紫を、暗い順に 4 つ */
+function irisShades(data) {
+  const seen = new Map();
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3]) seen.set((data[i] << 16) | (data[i + 1] << 8) | data[i + 2], [data[i], data[i + 1], data[i + 2]]);
+  const all = [...seen.values()];
+  return [[96, 24, 116], [136, 36, 164], [172, 56, 200], [204, 104, 226]].map((t) => all.reduce((a, b) => (gap(b, t) < gap(a, t) ? b : a)));
+}
+const gap = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+/** シートの JSON に、目の場所を書き足す（透けた瞳があれば、絵も直す）。変わったら true */
+export async function writeEyes(id, { dir = DIR, dry = false } = {}) {
+  const sheet = await readSheet(id, dir);
+  const { eyes: e0, face: f0, hair: h0, ...meta } = sheet.meta;
+  let got = eyesOfSheet({ ...sheet, meta });
+  const filled = fillIris(sheet, got.eyes);
+  if (filled) got = eyesOfSheet({ ...sheet, meta });
+  const next = sheetJson({ ...meta, ...got });
+  const file = path.join(dir, `${id}.json`);
+  if (!filled && next === fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')) return false;
+  if (dry) return true;
+  if (filled) {
+    const png = path.join(dir, `${id}.png`);
+    const out = await sharp(sheet.data, { raw: { width: sheet.W, height: meta.frameH, channels: 4 } }).png({ palette: true, colours: 256, quality: 100, dither: 0 }).toBuffer();
+    const back = await sharp(out).ensureAlpha().raw().toBuffer();
+    let off = 0; for (let i = 0; i < back.length; i += 4) if (back[i + 3] !== sheet.data[i + 3] || (back[i + 3] && (back[i] !== sheet.data[i] || back[i + 1] !== sheet.data[i + 1] || back[i + 2] !== sheet.data[i + 2]))) off++;
+    fs.writeFileSync(png, off ? await sharp(sheet.data, { raw: { width: sheet.W, height: meta.frameH, channels: 4 } }).png({ compressionLevel: 9 }).toBuffer() : out);   // 色が変わるなら、減色しないで書く
+    console.log(`  ${id}：透けた瞳を ${filled} 画素うめました${off ? '（減色しないで保存）' : ''}`);
+  }
+  fs.writeFileSync(file, next);
+  return true;
+}
+
+/** 目を開けた・半分・閉じた顔を並べる（tag：idle・walk_side・bind_side…） */
+async function contactSheet(file, list, tag, zoom = 3, cols = 15) {
+  const cells = [];
+  const W = 46, H = 38;
+  for (const id of list) {
+    const s = await readSheet(id); const f = s.meta.tags[tag]?.from; const boxes = s.meta.eyes?.[f];
+    if (!boxes) continue;
+    const fr = cutFrame(s, f); const mask = clearHair(fr.d, hairMaskOf(fr.d, fr.w, fr.h, s.meta.hair), fr.w, fr.h, s.meta.hair);
+    const cx = Math.round(boxes.reduce((q, b) => q + (b[0] + b[2]) / 2, 0) / boxes.length), cy = boxes[0][1];
+    for (const k of [0, 1, 2]) {
+      const d = new Uint8ClampedArray(fr.d);
+      if (k) for (const b of boxes) { const p = lidPixels(fr.d, fr.w, fr.h, b, s.meta.face, k, mask); if (p) for (let y = 0; y < p.h; y++) d.set(p.data.subarray(y * p.w * 4, (y + 1) * p.w * 4), ((p.y + y) * fr.w + p.x) * 4); }
+      const c = new Uint8ClampedArray(W * H * 4);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = cx - 23 + x, Y = cy - 14 + y; if (X >= 0 && Y >= 0 && X < fr.w && Y < fr.h) c.set(d.subarray((Y * fr.w + X) * 4, (Y * fr.w + X) * 4 + 4), (y * W + x) * 4); }
+      cells.push(await sharp(c, { raw: { width: W, height: H, channels: 4 } }).resize({ width: W * zoom, kernel: 'nearest' }).png().toBuffer());
+    }
+  }
+  const cw = W * zoom + 3, ch = H * zoom + 3;
+  await sharp({ create: { width: cols * cw, height: Math.max(1, Math.ceil(cells.length / cols)) * ch, channels: 4, background: '#4a4658' } }).composite(cells.map((input, i) => ({ input, left: (i % cols) * cw, top: Math.floor(i / cols) * ch }))).png().toFile(file);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2); const flag = (k) => args.includes(k); const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
+  const file = val('--sheet'), tag = val('--tag') ?? 'idle', zoom = Number(val('--zoom') ?? 3), cols = Number(val('--cols') ?? 15), range = val('--range');
+  const ids = args.find((a) => !a.startsWith('--'))?.split(',') ?? fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+  if (file) await contactSheet(file, range ? ids.slice(...range.split('-').map(Number)) : ids, tag, zoom, cols);
+  else {
+    const changed = []; for (const id of ids) if (await writeEyes(id, { dry: flag('--check') })) changed.push(id);
+    console.log(`目の場所：${ids.length} 枚を見て、${changed.length} 枚を${flag('--check') ? '書き直す必要があります' : '書きました'}${changed.length && changed.length < 12 ? `：${changed.join('・')}` : ''}`);
+    if (flag('--check') && changed.length) process.exitCode = 1;
+  }
+}

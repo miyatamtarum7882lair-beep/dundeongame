@@ -72,6 +72,7 @@ import { academyStill, academyFrame, isAcademy } from './academy3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictCeiling, drawDistrictUnder, drawDistrictOver, districtIndoor } from './districtView.js';
 import { drawStoneFloor, drawWallFoot, WALL_FOOT, drawFloorOcclusion, drawStairsDown, drawWallBlock, drawTorchPools, drawBarsBlock, drawRailBlock, drawPoolTile, drawBalconyTile, drawStepsTile, drawTorchGlow, drawBalconyDrop, drawWallPersp, drawWallGL, drawBarsPersp, drawStairwellPersp, drawStairsUpPersp, STAIRWELL_PAL, drawRailPersp, drawTorchGlowPersp, solidAt, torchAt } from './dungeon3d.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
+import { setBreeze } from './spriteLife.js';   // まばたきと髪の揺れ（2026-12-25）
 import { atmosFrame, drawFloorAtmos, drawSky, drawHaze, hazeRgb, drawGroundMist, drawUnitShadows, drawAir, drawRain, drawLightField, solidOf, fogTown } from './atmosphere.js';   // 天候・時刻・光（2026-12-24）
 import { windowsOf, drawWindowPools, drawWindowRow, windowLights } from './windowLight.js';   // 窓から差す光（2026-12-24）
 import { lampLights, lampRow, campLights } from './lampSources.js';   // 街灯・窓の灯り・提灯（2026-12-24）
@@ -208,6 +209,7 @@ export class DungeonView {
         const sway = { priest: 1.0, mage: 0.5, monk: 1.0 }[cid];
         if (sway) v.idleSway = sway;
       }
+      v.still = unit.kind === 'statue';   // 像は、まばたきも、髪の揺れも無し（2026-12-25）
       this.views.set(unit.id, v);
     }
     return v;
@@ -1432,6 +1434,7 @@ export class DungeonView {
     this._crypt = !meadow && !city && !mansion && !brothel && map.stageId !== 'castle';   // ステージ 1 の地下迷宮の飾り（2026-12-08。ui/crypt3d.js）   // 城門前（2026-12-06）：外。黒で埋めず、夜空と芝
     // 天候・時刻・光（2026-12-24。data/atmosphere.js・ui/atmosphere.js）：マップと階で決まる。表に無いマップは null（前の明かりのまま）
     const A = this._atmos = atmosFrame(map, exp.save?.currentRun?.floor ?? 1);
+    setBreeze((this.cellarK ?? 0) >= 0.5 ? 0.1 : A?.indoor ? 0.2 : A?.wind);   // 髪の揺れ（2026-12-25。ui/spriteLife.js）：風のある所ほど大きい。地下・屋内は少しだけ
     const openAir = Boolean(A?.outdoor);
     const skyOn = openAir && (meadow || garden || outdoorCity);   // 空の見えるマップ（屋敷の中庭は、空は見えない）
     this._softDim = Boolean(A);   // 見えていない所の暗さは、あとでまとめて、なめらかに（drawFloorAtmos）

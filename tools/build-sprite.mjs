@@ -18,6 +18,7 @@ import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
+import { writeEyes } from './sprite-eyes.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { CLOTH_FILL, CLOTH_LOOSE, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
 import { FIT_DOT, despillEdge, enlarge, fillCloth, fillHoles, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
@@ -903,6 +904,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: BODY_FRAME_H / BASE_H } : {}), ...(FRAME_H > BODY_FRAME_H ? { padTop: FRAME_H - BODY_FRAME_H } : {}), frameCount: frames.length, tags }, null, 2)
   );
 
+  await writeEyes(id, { dir: outDir });   // まばたき用の目の場所（2026-12-25）。見つけ違えた子は、tools/sprite-eyes.mjs の HINT に書く
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
   console.table(Object.entries(tags).map(([tag, t]) => ({ モーション: tag, コマ: `${t.from}〜${t.to}` })));
   if (missing.length) console.log(`未作成（ゲームでは idle で代用されます）: ${missing.join(', ')}`);

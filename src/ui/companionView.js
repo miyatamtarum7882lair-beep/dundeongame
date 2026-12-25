@@ -15,6 +15,7 @@ import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { guideTopics } from './guideCatView.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
+import { Life } from './spriteLife.js';
 import { el, button, closeButton, typewriter, floatAnim, slideIn } from './uiKit.js';
 import { MONK_COURSES, previewGain, applyTrain, trainReady } from '../battle/heroTrain.js';
 import { gainLine } from './heroTrainView.js';
@@ -84,6 +85,7 @@ export function figureOf(id, scale = 4, C = COMPANIONS[id]) {   // C：仲間で
   g.imageSmoothingEnabled = false;
   let raf = 0;
   const t0 = performance.now();
+  const life = new Life();   // まばたきと髪の揺れ（2026-12-25）
   const draw = () => {
     g.clearRect(0, 0, cv.width, cv.height);
     const sheet = getSpriteSheet(C.spriteId);   // 見た目を変えたら、すぐ替わる（2026-12-04）
@@ -92,7 +94,8 @@ export function figureOf(id, scale = 4, C = COMPANIONS[id]) {   // C：仲間で
       g.scale(scale, scale);
       const k = figureOf.kegareOf?.(id) ?? 0;   // 穢れで、待機の絵が乱れる（絵があれば）
       const tag = k >= 80 && sheet.meta.tags.idle_k4 ? 'idle_k4' : k >= 40 && sheet.meta.tags.idle_k2 ? 'idle_k2' : 'idle';
-      drawFrame(g, sheet, pickFrame(sheet, tag, (performance.now() - t0) / 1000), fw / 2, fh);
+      const t = (performance.now() - t0) / 1000;
+      drawFrame(g, sheet, pickFrame(sheet, tag, t), fw / 2, fh, { life: life.at(t) });
       g.restore();
     } else {
       g.fillStyle = C.color;

@@ -5,6 +5,7 @@
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasLooks, hairStylesFor, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
 import { tintedSheet, robeTintedSheet } from './hairTint.js';
+import { lifeFrame } from './spriteLife.js';
 
 // ドット絵がまだ無いキャラの、仮の見た目（2026-12-03）：from の絵の、白い服を tint の色に
 //   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
@@ -134,7 +135,8 @@ export function bodyTop(sheet) {
   return sheet?.meta?.padTop ?? 0;
 }
 
-export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1 } = {}) {
+//   life（2026-12-25）：立っているときの、まばたきと髪の揺れ { sway, amp, lid }（ui/spriteLife.js）
+export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1, life = null } = {}) {
   const { frameW, frameH } = sheet.meta;
   const s = spriteScale(sheet) / size;
   const W = frameW / s;
@@ -149,15 +151,18 @@ export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle 
   }
   if (flip) { g.translate(feetX, 0); g.scale(-1, 1); }
   const x0 = flip ? -W / 2 : feetX - W / 2;
-  const sx = frame * frameW;
+  const alive = life ? lifeFrame(sheet, frame, life) : null;
+  const image = alive?.image ?? sheet.image;
+  const sx = alive?.image ? 0 : frame * frameW;
   // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）
   if (jiggle && Math.abs(jiggle.d) > 0.05) {
     const [a, m, b] = jiggle.band.map((k) => Math.round(pad + (frameH - pad) * k));   // 帯は、体の高さの割合（上の余白を除く）
     const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d * s));   // シートの画素で
     const segs = [[0, a, 0, a], [a, m - a, a, m - a + d], [m, b - m, m + d, b - m - d], [b, frameH - b, b, frameH - b]];
-    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(sheet.image, sx, sy, frameW, sh, x0, top + dy / s, W, dh / s);
+    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(image, sx, sy, frameW, sh, x0, top + dy / s, W, dh / s);
   } else {
-    g.drawImage(sheet.image, sx, 0, frameW, frameH, x0, top, W, H);
+    g.drawImage(image, sx, 0, frameW, frameH, x0, top, W, H);
   }
+  if (alive?.lids) for (const l of alive.lids) g.drawImage(l.image, x0 + l.x / s, top + l.y / s, l.w / s, l.h / s);
   g.restore();
 }

@@ -51,5 +51,6 @@
       "fps": 6,
       "loop": false
     }
-  }
+  },
+  "hair": {"none":true}
 }

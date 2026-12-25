@@ -123,7 +123,7 @@ export function tintedSheet(sheet, hex) {
     const img = g.getImageData(0, 0, canvas.width, canvas.height);
     tintPixels(img.data, key);
     g.putImageData(img, 0, 0);
-    byColor.set(key, { image: canvas, meta: sheet.meta });
+    byColor.set(key, { image: canvas, meta: sheet.meta, base: sheet.base ?? sheet });   // base：色を替える前の絵（髪の場所が分かる。ui/spriteLife.js）
   }
   return byColor.get(key);
 }
@@ -162,7 +162,7 @@ export function robeTintedSheet(sheet, hex) {
       d[i + 2] = Math.min(255, Math.round(tb * k));
     }
     g.putImageData(img, 0, 0);
-    byColor.set(key, { image: canvas, meta: sheet.meta });
+    byColor.set(key, { image: canvas, meta: sheet.meta, base: sheet.base ?? sheet });
   }
   return byColor.get(key);
 }
