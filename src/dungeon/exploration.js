@@ -34,6 +34,7 @@ import { climbOk, ladderAt, reachOk, hasLevels } from './levels.js';
 import { rollBrothelOrder, brothelFloorOf, brothelChoices, chooseBrothelFloor } from '../data/brothelFloors.js';
 import { FloorMap } from './floorMap.js';
 import { castleLevelMethods } from './castleLevels.js';
+import { clickWalkMethods } from './clickWalk.js';
 import { safeRoomMethods } from './safeRoom.js';
 import { Unit } from './unit.js';
 import { Camera } from './camera.js';
@@ -1106,7 +1107,8 @@ export class Exploration extends Emitter {
         sp = this.randomSpecies();
         if (!ENEMIES_BY_ID[sp]?.strong) break;
       }
-      const e = this.spawnEnemy(sp, g.x, g.y);
+      const at = this.unitAt(g.x, g.y) ? this.freeNear(g.x, g.y) : g;   // 2026-12-25：先に出てきた相方の子がいるマスに、重ねない
+      const e = this.spawnEnemy(sp, at.x, at.y);
       if (e) { e.greeter = true; e.setDir?.(0, 1); }
     }
     // 囚われの客の間：接客中の部屋で、冒険者（NPC）が吸われている。助けると、お礼
@@ -1989,7 +1991,7 @@ export class Exploration extends Emitter {
         const d = this.hero.dir ?? { dx: 0, dy: 1 };
         if (d.dx || d.dy) this.buffer = { kind: 'attack', dx: Math.sign(d.dx), dy: Math.sign(d.dy), age: 0, aimed: true };
       } else if (ev.action === 'clickTile') {
-        this.clickTile(ev.tx, ev.ty);
+        this.clickTile(ev.tx, ev.ty, { wall: ev.wall, unitId: ev.unitId ?? null, heroAt: ev.heroAt ?? null });
       } else if (ev.action === 'faceTile') {
         this.travel = null;
         const dx = Math.sign(ev.tx - this.hero.tx);
@@ -2061,6 +2063,7 @@ export class Exploration extends Emitter {
       this.camera.update(dtSec, this.heroFeet(), this.map);
       return;
     }
+    const wasBusy = this.busySec > 0;
     this.busySec = Math.max(0, this.busySec - dtSec);
     this.bannerSec = Math.max(0, this.bannerSec - dtSec);
     if (this.castlePending) this.castleTick();   // 淫魔城：落とし穴・吹き抜けの縁から、下の階へ（2026-12-05）
@@ -2068,7 +2071,8 @@ export class Exploration extends Emitter {
 
     if (this.buffer) {
       this.buffer.age += dtSec;
-      if (this.buffer.age > E.tapWindowSec) this.buffer = null;
+      // 2026-12-25：クリックの 1 歩は、動きの残り（0.22 秒）のあいだ、待つ。前は 0.2 秒で消えて、押したのに動かないことがあった
+      if (this.buffer.age > E.tapWindowSec && !(this.buffer.pointer && wasBusy && this.buffer.age < (E.pointerHoldSec ?? 1.2))) this.buffer = null;
     }
 
     const held = this.heldVector(input);
@@ -2121,130 +2125,6 @@ export class Exploration extends Emitter {
       return this.doMove(held.dx, held.dy, held.shift);
     }
     if (this.travel) return this.travelStep();
-    return false;
-  }
-
-  // ---- マウス操作 ----
-  // クリックしたマス：自分 → 足踏み（階段の上なら降りる）、隣 → 1歩（敵なら攻撃・行商ちゃんなら話す）、遠く → そこまで歩く
-  clickTile(tx, ty) {
-    const hero = this.hero;
-    this.travel = null;
-    if (tx < 0 || ty < 0 || tx >= this.map.w || ty >= this.map.h) return;
-    if (tx === hero.tx && ty === hero.ty) {
-      this.buffer = { kind: this.onStairs ? 'interact' : 'wait', age: 0 };
-      return;
-    }
-    const d = chebyshev(tx, ty, hero.tx, hero.ty);
-    // 2026-12-08：クリックは移動だけ。隣の敵をクリックしたら、向くだけ（攻撃は、フリックか攻撃準備で）
-    const foe = this.unitAt(tx, ty);
-    if (d === 1 && foe?.kind === 'enemy' && this.map.isVisible(tx, ty)) {
-      hero.setDir(tx - hero.tx, ty - hero.ty);
-      this.emit('magicFail', '攻撃は、その方向へ素早くなぞる（フリック）か、長押しの「攻撃準備」で');
-      return;
-    }
-    if (d === 1) {
-      this.buffer = { kind: 'move', dx: tx - hero.tx, dy: ty - hero.ty, shift: false, age: this.B.explore.diagonalGraceSec, pointer: true };
-      return;
-    }
-    if (!this.map.explored[ty * this.map.w + tx] || !this.walk(tx, ty)) {
-      // 2026-12-09：まだ見ていない暗がり・壁をクリックしても、何も起きなかった（マウスで探索しにくい）。
-      //   行ける所のうち、そこにいちばん近いマスまで歩く（いまより近づけないなら、何もしない）
-      const near = this.nearestReachableToward(tx, ty);
-      if (!near) return;
-      tx = near.tx;
-      ty = near.ty;
-    }
-    this.travel = { tx, ty, seen: new Set(this.visibleEnemyIds()), steps: 0 };
-  }
-
-  /** 行ける所（見たことがある・歩ける・だれもいない）のうち、(tx, ty) にいちばん近いマス。主人公の今の場所より近くなければ null */
-  nearestReachableToward(tx, ty) {
-    const hero = this.hero;
-    const w = this.map.w;
-    const pass = (x, y) => {
-      if (!this.walk(x, y) || !this.map.explored[y * w + x]) return false;
-      const u = this.unitAt(x, y);
-      return !u || u === hero || u.kind === 'ally';
-    };
-    const dist = this.climbDistances(pass, hero.tx, hero.ty);
-    const d2 = (x, y) => (x - tx) ** 2 + (y - ty) ** 2;
-    let best = null;
-    for (let i = 0; i < dist.length; i++) {
-      if (dist[i] <= 0) continue;
-      const x = i % w;
-      const y = (i - x) / w;
-      const k = d2(x, y);
-      if (!best || k < best.k || (k === best.k && dist[i] < best.steps)) best = { tx: x, ty: y, k, steps: dist[i] };
-    }
-    return best && best.k < d2(hero.tx, hero.ty) ? best : null;
-  }
-
-  visibleEnemyIds() {
-    return this.units.filter((u) => u.kind === 'enemy' && this.map.isVisible(u.tx, u.ty)).map((u) => u.id);
-  }
-
-  // 目的地へ1歩。新しい敵が見えた・敵がすぐ近くにいる・道がふさがれたら止まる
-  travelStep() {
-    const t = this.travel;
-    const hero = this.hero;
-    const c = this.combat;
-    if (c.bound || c.choice || c.defeated) return this.stopTravel();
-    const newEnemy = this.visibleEnemyIds().some((id) => !t.seen.has(id));
-    const near = this.units.some((u) => u.kind === 'enemy' && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1);
-    if (t.steps > 0 && (newEnemy || near)) return this.stopTravel('enemy');
-    const targetUnit = this.unitAt(t.tx, t.ty);
-    const w = this.map.w;
-    const pass = (x, y) => {
-      if (!this.walk(x, y) || !this.map.explored[y * w + x]) return false;
-      if (x === t.tx && y === t.ty) return true;
-      const u = this.unitAt(x, y);
-      return !u || u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0)) || u === hero;
-    };
-    const dist = this.climbDistances(pass, t.tx, t.ty);   // 2026-12-03：段差（上るのは段・梯子から）を守る道
-    let best = null;
-    for (const dir of DIRS8) {
-      const nx = hero.tx + dir.dx;
-      const ny = hero.ty + dir.dy;
-      if (nx < 0 || ny < 0 || nx >= w || ny >= this.map.h) continue;
-      const dv = dist[ny * w + nx];
-      if (dv < 0 || !canStep(this.walk, hero.tx, hero.ty, dir.dx, dir.dy) || !climbOk(this.map, hero.tx, hero.ty, nx, ny)) continue;
-      // 同じ歩数なら、目的地へまっすぐ向かう向き（直線上なら斜めを挟まない）
-      const ex = (t.tx - nx) ** 2 + (t.ty - ny) ** 2;
-      if (!best || dv < best.dv || (dv === best.dv && ex < best.ex)) best = { dx: dir.dx, dy: dir.dy, dv, ex };
-    }
-    if (!best) return this.stopTravel('blocked');
-    const arriving = hero.tx + best.dx === t.tx && hero.ty + best.dy === t.ty;
-    // 目的地に誰かいる（敵・行商ちゃん）なら、隣まで来たところで止まる（もう一度クリックで攻撃・話す）
-    if (arriving && targetUnit && targetUnit.kind !== 'ally') {
-      hero.setDir(best.dx, best.dy);
-      this.stopTravel();
-      // 拠点の置き物・仲間・立ち姿（2026-12-09）：敵はいないので、着いたらそのまま調べる（クリック 1 回で）
-      if (this.base && ['prop', 'statue', 'buddy'].includes(targetUnit.kind)) this.emit('baseInteract', targetUnit);
-      return false;
-    }
-    t.steps += 1;
-    const bx = hero.tx;
-    const by = hero.ty;
-    const before = chebyshev(bx, by, t.tx, t.ty);
-    const moved = this.doMove(best.dx, best.dy, false, { noAttack: true });
-    if (!moved || arriving) this.travel = null;
-    // 2026-12-03：滑る床で、目的地を通り過ぎる → 戻る → また滑る、を繰り返していた。
-    //   滑って（2 マス以上動いて）目的地から遠ざかった・同じマスに 3 度目に来た：自動の歩きは、そこで止める
-    if (moved && this.travel) {
-      const slid = Math.max(Math.abs(hero.tx - bx), Math.abs(hero.ty - by)) > 1;
-      const key = hero.ty * w + hero.tx;
-      t.visits ??= new Map();
-      const v = (t.visits.get(key) ?? 0) + 1;
-      t.visits.set(key, v);
-      if (hero.tx === t.tx && hero.ty === t.ty) this.travel = null;
-      else if ((slid && chebyshev(hero.tx, hero.ty, t.tx, t.ty) >= before) || v >= 3) this.stopTravel('slid');
-    }
-    return moved;
-  }
-
-  stopTravel(reason = null) {
-    this.travel = null;
-    if (reason) this.emit('travelStop', reason);
     return false;
   }
 
@@ -2372,7 +2252,7 @@ export class Exploration extends Emitter {
     }
     // 捧げの泉（2026-12-20：壊せない。歩いて入れる ＝ 泉の中で、搾られる。combatFountain.fountainTurn）。まかせ歩きは、泉の手前で止まる（知らずに入らない）
     const fo = this.fountain;
-    if (fo && fo.x === nx && fo.y === ny && this.travel) {
+    if (fo && fo.x === nx && fo.y === ny && this.travel && !this.travel.ok?.has('捧げの泉')) {
       this.stopTravel('泉');
       return false;
     }
@@ -2498,10 +2378,33 @@ export class Exploration extends Emitter {
     return true;
   }
 
-  // 接敵しているか：見えている敵が近くにいる
+  // 接敵しているか：見えている敵が、R 歩以内で、となりまで来られる
+  //   2026-12-25：前は、まっすぐの距離だけを見ていて、上の階・下の階・壁や水の向こうの子でも、1 歩ごとに「自分のターン」の間（0.4 秒）が入っていた
   engaged() {
     const R = this.B.turn.engageRange;
-    return this.units.some((u) => u.kind === 'enemy' && this.map.isVisible(u.tx, u.ty) && chebyshev(u.tx, u.ty, this.hero.tx, this.hero.ty) <= R);
+    return this.units.some((u) => u.kind === 'enemy' && this.unitShown(u) && chebyshev(u.tx, u.ty, this.hero.tx, this.hero.ty) <= R && this.canReachSoon(u, R));
+  }
+
+  /** その子が、R 歩で主人公のとなり（触れられるマス）まで来られるか（段差・壁を守る。ほかの子は、よけるとみる） */
+  canReachSoon(u, R) {
+    const hero = this.hero;
+    const touch = (x, y) => chebyshev(x, y, hero.tx, hero.ty) <= 1 && reachOk(this.map, x, y, hero.tx, hero.ty);
+    let edge = [[u.tx, u.ty]];
+    const seen = new Set([u.ty * this.map.w + u.tx]);
+    for (let n = 0; n <= R; n++) {
+      const next = [];
+      for (const [x, y] of edge) {
+        if (touch(x, y)) return true;
+        for (const d of DIRS8) {
+          const k = (y + d.dy) * this.map.w + x + d.dx;
+          if (seen.has(k) || this.walkEdge(x, y, d.dx, d.dy) < 0) continue;
+          seen.add(k);
+          next.push([x + d.dx, y + d.dy]);
+        }
+      }
+      edge = next;
+    }
+    return false;
   }
 
   // 自分のターンが来た：接敵中（または強制）なら表示して、直後の入力（連打の残り）を捨てる
@@ -2510,6 +2413,19 @@ export class Exploration extends Emitter {
     // 行動不能（魅了・転倒など）：このターンは動けないことを、はっきり見せてから流す
     const stunned = this.combat.stunTurns > 0 && !this.combat.encore;
     this.turnStun = stunned;
+    // 2026-12-25：クリックで歩いている途中なら、止める理由（触られた・新しい子・となり・予告）が無いかぎり、歩きつづける
+    //   前は、見えている子が 2 マス以内にいるだけで、1 歩ごとに歩きを消していた（離れていくときも、何度も押し直しになった）
+    if (this.travel && !force && !stunned) {
+      const why = this.travelBreak();
+      if (!why) {
+        this.turnLockSec = this.B.turn.walkLockSec;
+        this.turnBannerSec = 0;
+        this.buffer = null;
+        this.heldKeys = null;
+        return true;
+      }
+      this.stopTravel(why === 'aimed' ? why : null);
+    }
     if (stunned) label = `動けない……（あと${this.combat.stunTurns}ターン）`;
     this.turnLockSec = this.B.turn.inputLockSec + (stunned ? this.B.turn.stunShowSec : 0);
     this.turnBannerSec = this.B.turn.bannerSec + (stunned ? this.B.turn.stunShowSec : 0);
@@ -2659,6 +2575,7 @@ export class Exploration extends Emitter {
   // 主人公の行動のあと、仲間 → 敵の順に動く
   endHeroAction(swappedAlly) {
     if (this.enemyPhase) return;
+    if (this.travel) this.travel.at = { x: this.hero.tx, y: this.hero.ty };   // 自分で歩いて（滑って）着いたマス。相手の番のあとで違っていたら、動かされた（clickWalk.travelBreak）
     this.combat.earIdleReset?.();   // 耳拘束：動いた・攻撃した（耳キスで果てるまでの時間を、数え直す）
     this.turnCount += 1;
     if ((this.blindLeft ?? 0) > 0) this.blindLeft -= 1;   // 目隠しの手
@@ -3655,5 +3572,6 @@ export class Exploration extends Emitter {
   }
 }
 
+Object.assign(Exploration.prototype, clickWalkMethods);   // クリックで歩く（2026-12-25。dungeon/clickWalk.js）
 Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 枚の地図（2026-12-05）
 Object.assign(Exploration.prototype, safeRoomMethods);   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）

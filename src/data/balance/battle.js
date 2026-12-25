@@ -687,7 +687,7 @@ export const BATTLE = {
   },
   bound: {
     // 抜け出した直後：脱出の連打（クリック・Enter）が、移動に化けないよう捨てる。連打が止まって idleSec たつまで（最初は少なくとも sec）
-    releaseGuard: { sec: 0.6, idleSec: 0.35 },
+    releaseGuard: { sec: 0.6, idleSec: 0.35, maxSec: 1.4 },
     // 壁際の拘束：上下左右のうち壁に面している方向ごとに、吸う量 +perSide（囲める子が少ないぶん。抜け出しのクリック数は変えない）
     wall: { perSide: 0.4, maxMul: 2.4 },
     tickSec: 2,               // 拘束中の1ターン（状態異常・バフの経過）
@@ -843,7 +843,7 @@ export const BATTLE = {
   //   （1 人 cooldown ターンに 1 回・1 つの階で perFloor 回まで）。のむと 我慢 +最大の heal・「ママのにおい」+1（maxScent まで）・堕ち度 fall
   //   においがあって、missRange マス以内にママがいないと、毎ターン 我慢 −最大の missMp × におい。満ちると、ママの隣で収穫（拘束・吸われる量 ×harvestDrainMul）
   //   においは階を移るたびに decayPerFloor 薄れる
-  aim: { holdMs: 280, holdSlopPx: 10, flickPx: 26, padPx: 42, padShowMs: 90, dimAlpha: 0.15, holdCueDelayMs: 70, holdCueR: 18, holdSpeedMul: { short: 0.75, normal: 1, long: 1.6 } },   // 攻撃準備・フリック（2026-12-08。ui/aimMode.js）：長押しの秒・長押しとみなす揺れの幅・なぞったとみなす長さ・攻撃準備で演出を薄くする濃さ・長押しの輪を出し始めるまで（ふつうのクリックでは出ない）・輪の半径・設定「長押しの長さ」の倍率（敵を調べる長押しにも掛かる）
+  aim: { holdMs: 280, lateClickMs: 160, holdSlopPx: 10, flickPx: 26, padPx: 42, padShowMs: 90, dimAlpha: 0.15, holdCueDelayMs: 70, holdCueR: 18, holdSpeedMul: { short: 0.75, normal: 1, long: 1.6 } },   // 攻撃準備・フリック（2026-12-08。ui/aimMode.js）：長押しの秒・長押しとみなす揺れの幅・なぞったとみなす長さ・攻撃準備で演出を薄くする濃さ・長押しの輪を出し始めるまで（ふつうのクリックでは出ない）・輪の半径・設定「長押しの長さ」の倍率（敵を調べる長押しにも掛かる）
   inspectHold: { holdMs: 420, slopPx: 12, cueDelayMs: 120 },   // 敵の上で右ボタンを長押し：調べる（2026-12-09。main.js の inspectHoldFrame）：長押しの秒・揺れの幅・輪を出し始めるまで（ふつうの右クリックでは出ない）
   // ヒットストップ（2026-12-13。core/timer.js の hitStop）：主人公の攻撃が当たった瞬間、ゲーム内の時間を止める秒（実時間）
   hitStop: { enabled: true, normal: 0.08, crit: 0.14, kill: 0.16, splash: 0.04, skill: 0.1, skillKill: 0.17, finisher: 0.26, seqGap: 0.12, seqMax: 0.9,   // 2026-12-21：長く（前は normal 0.055・crit 0.11・kill 0.12・skill 0.075）。seqGap：スキルが何人にも当たるとき、1 人ごとの間（秒。seqMax まで）

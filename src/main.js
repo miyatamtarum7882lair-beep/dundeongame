@@ -307,6 +307,7 @@ const charmDocks = {
 };
 const gazeHover = { unit: null, sec: 0 };
 let lastStruggleAt = -Infinity;
+let releaseGuardEnd = -Infinity;     // 捨てるのは、ここまで（2026-12-25：前は、続けて押しているかぎり捨てつづけて、逃げようとしたクリックまで消えていた）
 let releaseGuardUntil = -Infinity;   // 拘束から抜けた直後：脱出の連打を、移動にしない（balance.bound.releaseGuard）
 function updateGazeAndTouch(dt) {
   charmBurn.update(clock.realDtSec);
@@ -1239,6 +1240,7 @@ combat.on('boundChanged', ({ binders }) => {
 combat.on('boundEnd', ({ defeated } = {}) => {
   // 脱出の連打の残りが、クリック移動・攻撃に化けないように
   releaseGuardUntil = clock.time + B.bound.releaseGuard.sec;
+  releaseGuardEnd = clock.time + B.bound.releaseGuard.maxSec;
   exploration.travel = null;
   exploration.buffer = null;
   if (!defeated) exploration.startHeroTurn(true);
@@ -2094,8 +2096,20 @@ exploration.on('merchant', (npc) => {
     }
   });
 });
-exploration.on('travelStop', (reason) => {
+// クリックの歩きが止まった・歩きださなかった（dungeon/clickWalk.js）：わけを、短く
+const WALK_NOTE = {
+  contact: () => 'その先は、女の子のすぐそば。もう一度クリックで進む',
+  hazard: (what) => `その先に、${what}。もう一度クリックで進む`,
+  blocked: (name) => `${name}が、道をふさいでいる`,
+  boxed: () => '囲まれていて、通れない',
+  unknown: () => 'そこへ行く道が、まだ見つかっていない',
+  aimed: () => '狙われていて、足が止まった……',
+  detour: (n) => `${n} 歩の遠回りになる。もう一度クリックで向かう`,
+  nowhere: () => 'そこへは、行けない'
+};
+exploration.on('travelStop', (reason, note) => {
   if (reason === 'enemy') floatLog.push({ text: '甘い気配がして、足が止まった……', color: 'pink', mark: '♡' });
+  else if (WALK_NOTE[reason]) floatLog.push({ text: WALK_NOTE[reason](note), color: 'white', mark: '◇' });
 });
 exploration.on('arenaExit', ({ reason }) => {
   const text = { clear: '模擬戦：全員を倒した！', defeat: '模擬戦：負けてしまった……', exit: '模擬戦を終える' }[reason] ?? '';
@@ -2154,6 +2168,7 @@ function aimFrame() {
   }
   if (holding && now - pr.t >= holdMs) {
     pr.aim = true;
+    pr.aimAt = now;
     aim.enter(null, true);
     audio.playSE('tick', { gain: 0.6 });
   }
@@ -2226,6 +2241,12 @@ function aimEvent(ev, out) {
     if (!aim.fromHold()) return;
     const d = aim.dir();
     if (!d) { aim.exit(); return; }
+    // 2026-12-25：クリックを離すのが少し遅れただけ（攻撃準備に入ってすぐ・動かしていない・その向きにだれもいない）：空振りにせず、ふつうのクリック（移動）
+    if (!ev.moved && ev.heldMs <= (B.aim?.lateClickMs ?? 0) && !combat.aimPreview(null, d.dx, d.dy).targets.length) {
+      aim.exit();
+      out.push({ ...clickedTile(ev), action: 'clickTile', source: 'pointer' });
+      return;
+    }
     fire(d);
     return;
   }
@@ -2354,7 +2375,7 @@ function handleInput() {
     }
     // 抜け出した直後の連打（クリック・Enter）：捨てる。連打が続くあいだは、捨て続ける
     if (clock.time < releaseGuardUntil && (ev.action === 'click' || ev.action === 'struggle')) {
-      releaseGuardUntil = Math.max(releaseGuardUntil, clock.time + B.bound.releaseGuard.idleSec);
+      releaseGuardUntil = Math.min(releaseGuardEnd, Math.max(releaseGuardUntil, clock.time + B.bound.releaseGuard.idleSec));
       continue;
     }
     // おかわりの誘いの答えをクリック
@@ -2387,8 +2408,7 @@ function handleInput() {
       continue;
     }
     if (ev.action === 'click' || ev.action === 'look') {
-      const tile = effects.tileAtPointer(ev.x, ev.y);
-      if (tile) exploreActions.push({ action: ev.action === 'click' ? 'clickTile' : 'faceTile', tx: tile.tx, ty: tile.ty, source: 'pointer' });
+      exploreActions.push({ ...clickedTile(ev), action: ev.action === 'click' ? 'clickTile' : 'faceTile', source: 'pointer' });
       continue;
     }
     if (ev.action === 'map') {
@@ -2399,8 +2419,8 @@ function handleInput() {
     exploreActions.push(ev);
   }
   const canAct = canExplore() && inputGate.canAct();
-  // soon：敵の番・演出の最中（もうすぐ自分の番）。マウスの操作を少しのあいだ取っておく（2026-12-09）
-  exploration.handleEvents(exploreActions, canAct && !exploration.phaseBusy(), { soon: canAct && exploration.phaseBusy() });
+  // soon：敵の番・演出の最中・入力の間（inputGate）で、もうすぐ自分の番。マウスの操作を少しのあいだ取っておく（2026-12-09。2026-12-25：入力の間も）
+  exploration.handleEvents(exploreActions, canAct && !exploration.phaseBusy(), { soon: canExplore() && (!inputGate.canAct() || exploration.phaseBusy()) });
 
   for (const code of input.drainRaw()) {
     // 拘束中のおねだりへの答え（1: 受け入れる / 2: 拒む / 3: お金を差し出す）
@@ -2478,6 +2498,8 @@ function debugLines() {
 // 画面の演出（ui/screenEffects.js）
 const effects = createScreenEffects({
   B, save, combat, exploration, battleFx, clock, input, boundCharm,
+  getDrawn: () => (titleActive ? null : dungeonView._drawn),
+  scaleOf: (u) => (u === exploration.hero ? dungeonView.heroShrinkK(exploration) : 1),
   isTitle: () => titleActive,
   canExplore: () => canExplore(),
   getEmblem: () => sameAttrEmblem,
@@ -2487,6 +2509,12 @@ const effects = createScreenEffects({
 
 // 攻撃準備（2026-12-08。ui/aimMode.js）：左クリックの長押し・スキル。時間を止めて、当たる場所とだれがどこにいるかを見せる
 const aim = createAimMode({ B, exploration, combat, battleFx, viewZoom, effects, clock, input });
+/** 押した瞬間のマス（2026-12-25）：離すまで・自分の番が来るまでに、画面や女の子が動いても、押したマス（押した子）へ */
+input.pickAt = (x, y) => (titleActive || !exploration.hero ? null : { ...effects.tileAtPointer(x, y), map: exploration.map, heroAt: { tx: exploration.hero.tx, ty: exploration.hero.ty } });
+function clickedTile(ev) {
+  const p = ev.pick?.map === exploration.map ? ev.pick : { ...effects.tileAtPointer(ev.x, ev.y), heroAt: null };
+  return { tx: p.tx, ty: p.ty, wall: Boolean(p.wall), unitId: p.unit && p.unit !== exploration.hero ? p.unit.id : null, heroAt: p.heroAt };
+}
 Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26, padPx: B.aim?.padPx ?? 0 });   // padPx（2026-12-21）：押した所の 3×3 のます目で、攻撃の向きを決める
 
 // マップの上に描くもの（ui/worldOverlays.js）

@@ -35,7 +35,8 @@ export class Input {
     //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
     this.gestures = false;
     this.gesture = { flickPx: 26, padPx: 0 };   // padPx（2026-12-21）：0 より大きいと、押した所の 3×3 のます目で向きを決める（1 ますの大きさ）
-    this.press = null;   // { x, y, t, aim }
+    this.press = null;   // { x, y, t, aim, pick }
+    this.pickAt = null;  // 2026-12-25：(x, y) → 押した瞬間に、そこにあったマス（main.js が入れる）。離すまでに画面が動いても、押したマスへ歩く
 
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -127,16 +128,16 @@ export class Input {
     const vy = p.y - pr.y;
     const dist = Math.hypot(vx, vy);
     const G = this.gesture;
-    if (pr.aim) this.queue.push({ action: 'aimRelease', shift: false, repeat: false, source: 'pointer', x: p.x, y: p.y, moved: dist >= G.flickPx });
+    if (pr.aim) this.queue.push({ action: 'aimRelease', shift: false, repeat: false, source: 'pointer', x: p.x, y: p.y, moved: (pr.maxD ?? dist) >= G.flickPx / 2, heldMs: now() - (pr.aimAt ?? 0), pick: pr.pick });   // heldMs：攻撃準備に入ってからの長さ
     else if (G.padPx > 0) {
       // 3×3 のます目（2026-12-21）：離した所のますの向きへ攻撃。まん中のますで離す：いちど外へ出ていれば「やめる」・出ていなければ、ふつうのクリック
       const c = padCell(vx, vy, G.padPx);
       if (c.dx || c.dy) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx: c.dx, vy: c.dy });
       else if ((pr.maxD ?? 0) >= G.padPx / 2) this.queue.push({ action: 'flickCancel', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
-      else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
+      else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y, pick: pr.pick });
     }
     else if (dist >= G.flickPx) this.queue.push({ action: 'flick', shift: false, repeat: false, source: 'pointer', x: pr.x, y: pr.y, vx, vy });
-    else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y });
+    else for (const action of ['click', 'struggle']) this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: pr.x, y: pr.y, pick: pr.pick });
   }
 
   // 押していた指・ボタンを、離したと分からないまま失った：長押しの攻撃準備は取り消す（撃たない）
@@ -203,16 +204,17 @@ export class Input {
     const p = this.mapPointer(e.clientX, e.clientY);
     this.pointer.x = p.x;
     this.pointer.y = p.y;
+    const pick = this.pickAt?.(p.x, p.y) ?? null;
     // 身ぶりを見るとき：離したときに、クリック・フリック・攻撃準備のどれかにする
     if (this.gestures && (typeof HTMLCanvasElement === 'undefined' || e.target instanceof HTMLCanvasElement)) {
-      this.press = { x: p.x, y: p.y, t: now(), aim: false, id: e.pointerId };
+      this.press = { x: p.x, y: p.y, t: now(), aim: false, id: e.pointerId, pick };
       // 離すまで、このキャンバスが受け取る（ウィンドウの外で離しても pointerup が届く）
       try { e.target.setPointerCapture?.(e.pointerId); } catch { /* 捕まえられない環境では、そのまま */ }
       return;
     }
     // 左クリックは、決定（click）と脱出連打（struggle）の両方として届く
     for (const action of ['click', 'struggle']) {
-      this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: p.x, y: p.y });
+      this.queue.push({ action, shift: e.shiftKey, repeat: false, source: 'pointer', x: p.x, y: p.y, pick });
     }
   }
 

@@ -215,8 +215,8 @@ assert.equal(DEBUG_ENABLED, false);
   assert.ok(ex.map.explored[ex.travel.ty * w + ex.travel.tx], '行き先は、見たことのあるマス');
   ex.travel = null;
   // 自分のすぐ裏の、自分より近づけない所：何もしない
-  const none = ex.nearestReachableToward(hero.tx, hero.ty);
-  assert.equal(none, null, '今の場所がいちばん近いなら、歩かない');
+  const none = ex.planWalk(hero.tx, hero.ty);
+  assert.equal(none.path.length, 0, '今の場所がいちばん近いなら、歩かない');
 }
 
 // ---- 敵の番のあいだのクリック・フリック：最後の 1 つを取っておいて、自分の番に使う ----

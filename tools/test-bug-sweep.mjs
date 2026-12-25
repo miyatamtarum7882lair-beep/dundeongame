@@ -98,6 +98,23 @@ for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -
   assert.equal(many, few, `雫の数だけ、数え直している（2 個 ${few} 回・400 個 ${many} 回）`);
 }
 
+// ---- 城のお出迎え：先にほかの子が立っているマスに、重ならない（2026-12-25） ----
+{
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'brothel';
+  const ex = new Exploration(B, save);
+  const setupBrothel = ex.setupBrothel;
+  let spots = 0;
+  ex.setupBrothel = function (gen, v) {
+    for (const g of gen.brothel.greeters) if (!this.unitAt(g.x, g.y) && this.spawnEnemy('kissDevil', g.x, g.y)) spots += 1;
+    return setupBrothel.call(this, gen, v);
+  };
+  ex.startFloor(1);
+  assert.ok(spots > 0, 'お出迎えの場所がある');
+  const girls = ex.units.filter((u) => u.kind === 'enemy');
+  assert.equal(new Set(girls.map((u) => `${u.tx},${u.ty}`)).size, girls.length, '同じマスに、2 人いない');
+}
+
 // ---- デバッグ：数を入れなくても、壊れた数にならない ----
 for (const a of DEBUG_ACTIONS.filter((x) => x.input)) assert.ok(Number.isFinite(a.input.def(B)), `${a.id} の既定値が、数でない（${a.input.def(B)}）`);
 {

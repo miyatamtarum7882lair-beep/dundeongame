@@ -9,8 +9,10 @@ import { drawDensityAura, densityTierOf } from './densityAura.js';
 import { ATTRS } from '../data/enemies.js';
 import { markStacks } from '../battle/defeatMarks.js';
 import { stairsVerb } from '../data/stages.js';
+import { createTilePick } from './tilePick.js';
 
-export function createScreenEffects({ B, save, combat, exploration, battleFx, clock, input, boundCharm, isTitle, canExplore, getEmblem, clearEmblem, getBindFormation }) {
+export function createScreenEffects({ B, save, combat, exploration, battleFx, clock, input, boundCharm, isTitle, canExplore, getEmblem, clearEmblem, getBindFormation, getDrawn = () => null, scaleOf }) {
+  const { tileAtPointer } = createTilePick({ B, exploration, combat, battleFx, viewZoom, getDrawn, scaleOf });   // 画面の点 → マス（ui/tilePick.js）
   // ---- 敗北の暗転：倒れたらだんだん暗くなり、吸い尽くされたあと真っ暗になってから回想へ ----
   const blackout = { a: 0, target: 0, rate: 0, hold: 0, then: null };
   exploration.on('defeatStart', () => {
@@ -603,57 +605,6 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
   }
 
 
-  // マウスの位置（論理座標）→ マス。キャラの絵（足元より上）を押しても、そのキャラのマスにする
-  // 2026-12-06：カーソルの下の子の選び方を直した。前は、絵の枠に入った子のうち、いちばん手前の子を選んでいたので、
-  //   奥の子を指していても、手前の子・置き物の枠に吸われていた。いまは：
-  //   ・選べるのは、女の子・行商ちゃん・冒険者・仲間だけ（置き物・像は、絵の枠では選ばない。そのマスを指せば選べる）
-  //   ・枠は細め（からだの幅）。枠に入った子のうち、からだの中心にいちばん近い子（手前かどうかは問わない）
-  //   ・指しているマスにいる子は、少し有利（足もとを指していれば、その子）
-  /** カーソルの下のマス。人の体の上なら、その人のマス。self：主人公の体も見る（攻撃準備の向きは、床だけで決めるので false） */
-  function tileAtPointer(x, y, { self = true } = {}) {
-    const T = B.tile.size;
-    const ground = groundTileAt(x, y);
-    let best = null;
-    for (const u of exploration.units) {
-      if (!exploration.map.isVisible(u.tx, u.ty) || (!self && u === exploration.hero)) continue;
-      // 2026-12-09：主人公（自分をクリック＝足踏み）・拠点の仲間・立ち姿も、体のどこを押しても、その子のマス。
-      //   前は足もとの床しか見ていなかったので、頭や胸を押すと 1 つ北のマスになり、足踏みのつもりが北へ歩いていた
-      if (u.kind !== 'enemy' && u.kind !== 'npc' && u.kind !== 'adventurer' && u !== exploration.hero && u.kind !== 'buddy' && u.kind !== 'statue') continue;
-      // 2026-12-11：主人公の体は、すぐ奥（1〜2 マス北）の床に重なって見える。そこを指したら、主人公ではなく、その床へ歩く
-      //   主人公を選ぶのは、指した床が主人公のマスか、歩けない・だれかがいる所のときだけ（足踏み・自分を指すのは、足もとで）。拠点では、主人公は選ばない
-      if (u === exploration.hero) {
-        if (exploration.base) continue;
-        if (ground && !(ground.tx === u.tx && ground.ty === u.ty) && exploration.map.isWalkable(ground.tx, ground.ty) && !exploration.unitAt(ground.tx, ground.ty)) continue;
-      }
-      const fw = combat.feetAt(u);   // 足もと（高い床・段の上なら、その上。2026-12-03：前は、台の上の子を押しても当たらなかった）
-      const f = battleFx.toScreen(fw.x, fw.y);
-      const sc = viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k;   // 遠近：奥ほど小さい（2026-12-02）
-      const hw = T * 0.3 * sc;
-      const hh = B.tile.spriteH * 0.85 * sc;
-      if (x < f.x - hw || x > f.x + hw || y < f.y - hh || y > f.y + 6 * sc) continue;
-      const nx = (x - f.x) / hw;
-      const ny = (y - (f.y - hh * 0.5)) / (hh * 0.5);
-      let d = nx * nx + ny * ny;
-      if (ground && ground.tx === u.tx && ground.ty === u.ty) d *= 0.5;
-      if (!best || d < best.d) best = { tx: u.tx, ty: u.ty, d };
-    }
-    if (best) return { tx: best.tx, ty: best.ty };
-    return ground;
-  }
-
-  /** カーソルの下の床のマス（人は見ない） */
-  function groundTileAt(x, y) {
-    const T = B.tile.size;
-    const o = battleFx.toScreenRaw(0, 0);   // 限界の寄り（2026-12-01）：寄った画面 → 寄っていない画面へ戻してから
-    if (viewZoom.persp.on && viewZoom.pickTile) {   // 2026-12-03：高い床・段の上も、その高さで選ぶ（dungeonView.pickTile）
-      const t = viewZoom.pickTile(x, y);
-      if (t) return t;
-    }
-    const q = viewZoom.invert({ x, y });
-    const sh = viewZoom.persp.on ? viewZoom.persp.tileShift ?? 0 : 0;   // マスの絵は半マス南（2026-12-03）
-    return { tx: Math.floor((q.x - o.x) / T), ty: Math.floor((q.y - o.y - sh) / T) };
-  }
-
   // 自分のターン（接敵中）：いま攻撃できるマスを緑で示す（剣は正面と斜め前の 3 マス、拳は正面）
   function drawAttackTiles(g) {
     if (isTitle() || !canExplore() || exploration.phaseBusy() || combat.bound || combat.defeated) return;
@@ -771,30 +722,39 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
 
   // マウスの下のマスを、ハートの枠で示す（敵なら攻撃、行商ちゃんなら話す、遠くなら歩く）
   function drawPointerTile(g) {
-    if (isTitle() || !canExplore() || exploration.phaseBusy()) return;
+    if (isTitle() || !canExplore()) return;
+    if (exploration.phaseBusy() || exploration.turnLockSec > 0) { drawHeldClick(g); return; }
     const p = input.pointer;
     const { logicalWidth: lw, logicalHeight: lh } = B.render;
     if (p.x <= 0 || p.y <= 0 || p.x >= lw || p.y >= lh) return;
-    const tile = tileAtPointer(p.x, p.y);
+    let tile = tileAtPointer(p.x, p.y);
     const map = exploration.map;
-    if (tile.tx < 0 || tile.ty < 0 || tile.tx >= map.w || tile.ty >= map.h) return;
-    if (!map.explored[tile.ty * map.w + tile.tx]) return;
+    if (!map.inBounds(tile.tx, tile.ty)) return;
+    // 2026-12-25：押したときと同じ決まり（dungeon/clickWalk.js の planWalk）で、行き先と道を見せる。壁・暗がり・段差の上なら、実際に着くマスに枠を出す
     const hero = exploration.hero;
-    const unit = exploration.unitAt(tile.tx, tile.ty);
-    const self = tile.tx === hero.tx && tile.ty === hero.ty;
-    if (!self && !map.isWalkable(tile.tx, tile.ty)) return;
+    const pv = exploration.walkPreview(tile.tx, tile.ty, tile);
+    const unit = pv.unit;
+    const self = pv.kind === 'self';
+    const seen = map.explored[tile.ty * map.w + tile.tx] && map.isWalkable(tile.tx, tile.ty);
+    if (pv.kind === 'none' && (!seen || tile.wall)) return;
     const d = Math.max(Math.abs(tile.tx - hero.tx), Math.abs(tile.ty - hero.ty));
+    if (pv.kind === 'walk') {
+      if (!pv.plan.exact) tile = { tx: pv.plan.tx, ty: pv.plan.ty };
+      drawWalkPath(g, unit ? pv.plan.path : pv.plan.path.slice(0, -1));
+    }
     let label = '';
     let color = '#ffd6ec';
     if (self) label = exploration.onStairs ? `階段を${stairsVerb(save.currentRun?.stageId)}` : '足踏み';
     else if (unit?.kind === 'enemy') {
-      label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : `${unit.name}に${d === 1 ? '攻撃' : '近づく'}`;   // 2026-12-06：だれを選んでいるか、名前で
+      label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : d === 1 ? `${unit.name}（なぞって攻撃）` : `${unit.name}に近づく`;   // 2026-12-06：だれを選んでいるか、名前で
       color = PINK_HOVER;
       drawGazeRing(g, unit);
       drawTargetMark(g, unit);
     }
-    else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '近づく'; color = '#ffd36b'; }
+    else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '話しに行く'; color = '#ffd36b'; }
+    else if (pv.kind === 'none') { label = '行けない'; color = '#b9a7c8'; }
     else if (exploration.travel && exploration.travel.tx === tile.tx && exploration.travel.ty === tile.ty) label = '移動中';
+    else if (!exploration.base && pv.kind === 'walk' && pv.plan.path.length - d >= B.explore.walk.detour) label = `遠回り（${pv.plan.path.length} 歩）`;
     const T = B.tile.size;
     const s = battleFx.toScreenRaw(tile.tx * T, tile.ty * T);
     const pulse = 0.55 + 0.25 * Math.sin(clock.time * 6);
@@ -839,6 +799,35 @@ export function createScreenEffects({ B, save, combat, exploration, battleFx, cl
     else viewZoom.groundEnd(g0, g);
   }
   const PINK_HOVER = '#ff4fa3';
+
+  /** 歩く道の下見（2026-12-25）：通るマスのまん中に、小さな点。床のものなので、キャラの足の下に。手前の壁に隠れるマスには出さない */
+  function drawWalkPath(g, path) {
+    if (!path.length || !viewZoom.persp.on) return;
+    const T = B.tile.size;
+    viewZoom.drawUnder(g, (f) => {
+      f.save();
+      f.fillStyle = '#ffd6ec';
+      for (const t of path) {
+        if (viewZoom.hiddenAt?.(t.x, t.y)) continue;
+        const s = battleFx.toScreenRaw(t.x * T, t.y * T);
+        const q = viewZoom.liftedAt(s.x + T / 2, s.y + T / 2, combat.liftOf({ tx: t.x, ty: t.y }));
+        const k = viewZoom.scaleAt({ x: s.x + T / 2, y: s.y + T / 2 }) * viewZoom.k;
+        f.globalAlpha = 0.6;
+        f.beginPath();
+        f.ellipse(q.x, q.y, 5 * k, 3 * k, 0, 0, Math.PI * 2);
+        f.fill();
+      }
+      f.restore();
+    });
+  }
+
+  /** 相手の番・演出のあいだに押したマス（2026-12-25）：自分の番まで取っておいている、と分かるように、枠を出す */
+  function drawHeldClick(g) {
+    const hp = exploration.heldPointer;
+    const now = globalThis.performance?.now?.() ?? Date.now();
+    if (hp?.ev.action !== 'clickTile' || now - hp.at > (B.explore.pointerHoldSec ?? 1.2) * 1000 || !exploration.map.inBounds(hp.ev.tx, hp.ev.ty)) return;
+    drawTiles(g, [{ tx: hp.ev.tx, ty: hp.ev.ty }], { color: '#ffd6ec', fillA: 0.08, lineA: 0.6, width: 2, inset: 5 });
+  }
 
   /**
    * 選んでいる子の印（2026-12-06）：足もとの楕円・頭の上の下向きの矢じりと名前。手前に人や置き物がいても、だれを選んでいるか分かるように

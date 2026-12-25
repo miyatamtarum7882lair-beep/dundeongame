@@ -1989,6 +1989,18 @@ export class DungeonView {
     if (!A && meadow && map.look !== 'camp' && (this.cellarK ?? 0) < 0.5) drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 2026-12-18：地下（ほら穴）では蛍を出さない   // 草原の蛍（2026-12-08。ui/meadow3d.js）
     // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
     viewZoom.pickTile = (sx, sy) => this.pickTilePersp(map, sx, sy, camX, camYt);
+    // その壁の高さ（向こうの床を隠す、背の高い壁だけ。低い置き物・水・格子は 0）：壁を押したら、裏の床ではなく、その壁（2026-12-25）
+    const wallTopAt = (x, y) => {
+      const i = y * map.w + x;
+      if (!map.explored[i] || !(map.edge[i] || map.deco[i]) || !solidAt(map, x, y) || (map.height && map.height[i] < 0)) return 0;
+      const d = map.deco[i];
+      if (meadow) return d === DECO.HEDGE ? (map.terrain === 'forest' ? 110 : T * 0.62) : treeAt(map, x, y) ? 170 : 0;
+      if (city) return furnOf(d) || d === DECO.HEDGE ? 0 : wallHs;
+      if (d === DECO.SHELF) return wallHs * (PC.shelfK ?? 0.6);
+      if (mansion) return !d || mansionTallAt(map, exp, x, y) ? wallHs : 0;
+      return d && d !== DECO.MIRROR && d !== DECO.HEDGE ? 0 : wallHs * (map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1);
+    };
+    viewZoom.pickWall = (sx, sy, floor) => this.pickWallPersp(map, sx, sy, camX, camYt, floor, wallTopAt, kindOf);
     viewZoom.hiddenAt = (tx, ty) => {
       if ((this.cellarK ?? 0) > 0.5 && !(map.height && map.heightAt(tx, ty) < 0)) return true;   // 地下室にいる：上の階の物は見えない（2026-12-02）
       for (let dy = 1; dy <= 2; dy++) {
@@ -2081,17 +2093,6 @@ export class DungeonView {
     return MK.smallScale?.[baby >= (MK.fallAt ?? 100) ? 2 : baby >= (MK.toddleAt ?? 60) ? 1 : 0] ?? 0.6;
   }
 
-  /** その階のいちばん高い台の高さ（px。マスを選ぶ範囲に使う。階ごとに 1 回だけ数える） */
-  liftMaxOf(map) {
-    if (this.liftMaxMap === map) return this.liftMax;
-    const PCq = this.B.render.persp;
-    let mx = 0;
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y * map.w + x] !== TILE.WALL) mx = Math.max(mx, liftAt(map, x, y, PCq));
-    this.liftMaxMap = map;
-    this.liftMax = mx;
-    return mx;
-  }
-
   /**
    * 画面の点 → マス（2026-12-03）：高い床・段の上面に当たるマスを、手前（画面の下）のものから選ぶ。高さの無い階は null（床の高さで選ぶ）
    */
@@ -2101,10 +2102,6 @@ export class DungeonView {
     const PCq = this.B.render.persp;
     const x0 = viewZoom.k === 1 ? sx : (sx - viewZoom.cx) / viewZoom.k + viewZoom.cx;
     const y0 = viewZoom.k === 1 ? sy : (sy - viewZoom.cy) / viewZoom.k + viewZoom.cy;
-    const g0 = persp.fromScreen(x0, y0);
-    if (!g0) return null;
-    const bx = Math.floor((g0.x + camX) / T);
-    const by = Math.floor((g0.y + camYt) / T);
     const inside = (q, pts) => {
       let c = false;
       for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) {
@@ -2114,56 +2111,104 @@ export class DungeonView {
     };
     const floorAt = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] !== TILE.WALL;
     const q = { x: x0, y: y0 };
-    const quad = (x, y, h0, h1, face) => face === 'top'
-      ? [[0, 0], [T, 0], [T, T], [0, T]].map(([ax, ay]) => persp.ground(x * T + ax - camX, y * T + ay - camYt, h1))
-      : [persp.ground(x * T - camX, (y + 1) * T - camYt, h1), persp.ground((x + 1) * T - camX, (y + 1) * T - camYt, h1), persp.ground((x + 1) * T - camX, (y + 1) * T - camYt, h0), persp.ground(x * T - camX, (y + 1) * T - camYt, h0)];
-    // カメラからの視線は、南の高い所から北へ下りてくる：床（高さ 0）で当たるマスより手前（南）の高い台に、先に当たる
-    // 2026-12-03：カメラのすぐ手前（描いていない行）の台と、主人公を隠さないよう透かしている台は、選ばない。
-    //   前は、カメラの近くの台が画面いっぱいに大きく映る計算になって、台の裏（北）の見えている床を押しても、手前の台が選ばれていた
-    const hp = this.heroPos;
-    const rowMax = hp ? Math.round(hp.y) + (persp.near ?? 3) : Infinity;
-    const heroTop = hp && map.heightAt ? standTop(map, Math.round(hp.x), Math.round(hp.y)) : 0;
-    const faded = (x, y, top) => hp && y > hp.y + 0.2 && top > heroTop && meltAt(x0, y0, y, 1) < 0.5;   // 2026-12-24：台は、主人公の体のまわりだけ溶けている（ui/wallMelt.js）。そこを押したら、裏の床
+    const quad = (x, y, h) => [[0, 0], [T, 0], [T, T], [0, T]].map(([ax, ay]) => persp.ground(x * T + ax - camX, y * T + ay - camYt, h));
     const near = (pts) => pts.some((pt) => pt.z < 40);
-    const inCellar = (this.cellarK ?? 0) > 0.5;   // 地下室にいる：上の階の台は見えない
-    if (inCellar && this.heroPos) return this.pickCellarTile(map, x0, y0, camX, camYt);
-    // 2026-12-03：探す範囲は、いちばん高い台の面で当たる点（手前・外側）から、床で当たる点まで。
-    //   前は床で当たるマスの左右 2・手前 6 マスだけで、台の上に立つと、奥や画面の端の台のマスが範囲の外になり、下の床が選ばれていた
-    const gTop = persp.fromScreen(x0, y0, this.liftMaxOf(map) + 1) ?? g0;
-    const tx1 = Math.floor((gTop.x + camX) / T);
-    const ty1 = Math.floor((gTop.y + camYt) / T);
-    const xLo = Math.min(bx, tx1) - 1;
-    const xHi = Math.max(bx, tx1) + 1;
-    for (let y = inCellar ? by - 1 : Math.min(Math.max(ty1 + 1, by + 1), rowMax); y >= by; y--) {
-      for (let x = xLo; x <= xHi; x++) {
-        if (!floorAt(x, y)) continue;
-        const h = liftAt(map, x, y, PCq);
-        if (h <= 0) continue;
-        if (faded(x, y, stairAt(map, x, y)?.top ?? levelAt(map, x, y))) continue;
-        const topQ = quad(x, y, 0, h, 'top');
-        if (near(topQ)) continue;
-        if (inside(q, topQ)) return { tx: x, ty: y };
-        const south = floorAt(x, y + 1) ? liftAt(map, x, y + 1, PCq) : h;
-        if (south < h && inside(q, quad(x, y, Math.max(0, south), h, 'face'))) return { tx: x, ty: y };   // 台の手前の面：その台のマス
-      }
-    }
+    if ((this.cellarK ?? 0) > 0.5 && this.heroPos) return this.pickCellarTile(map, x0, y0, camX, camYt);   // 地下室にいる：上の階の台は見えない
+    const hi = this.pickHighTile(map, x0, y0, camX, camYt);
+    if (hi) return hi;
+    const g0 = persp.fromScreen(x0, y0);
+    if (!g0) return null;
+    const bx = Math.floor((g0.x + camX) / T);
+    const by = Math.floor((g0.y + camYt) / T);
     // 低い所（窪地・地下室）：床の高さで当たったマスの奥の、沈んだ床
     //   2026-12-03：前は「床の高さで当たったマスが低いとき」だけ探していて、地下室では 2〜3 マス南のマス（上の階の床・壁）になっていた。
     //   地下室にいる（上の階は見えない）・当たったマスが床でない・低い：沈んだ床を、手前（南）の行から探す
-    const cellarView = (this.cellarK ?? 0) > 0.5;
-    if (cellarView || !floorAt(bx, by) || liftAt(map, bx, by, PCq) < 0) {
+    if (!floorAt(bx, by) || liftAt(map, bx, by, PCq) < 0) {
       for (let y = by + 2; y >= by - 10; y--) {
         for (const dx of [0, -1, 1, -2, 2, -3, 3]) {
           const x = bx + dx;
           if (!floorAt(x, y)) continue;
           const h = liftAt(map, x, y, PCq);
           if (h >= 0) continue;
-          const tq = quad(x, y, h, h, 'top');
+          const tq = quad(x, y, h);
           if (!near(tq) && inside(q, tq)) return { tx: x, ty: y };   // 2026-12-18：カメラのすぐ近く・後ろのマス（画面いっぱいに大きく映る計算になる）は選ばない
         }
       }
     }
     return { tx: bx, ty: by };
+  }
+
+  /**
+   * 画面の点に見えている、高い床・段のマス（2026-12-25）：カメラからの視線を、手前の行から 1 マスずつたどり、台の面（前・横・上）に当たったマス。無ければ null
+   *   前は、いちばん高い面で当たる点から探す行を決めていて、城の大階段・高い台のように、その面がカメラより高いと、床の 1 行しか探さず、ずっと奥のマスを選んでいた
+   */
+  pickHighTile(map, px, py, camX, camYt) {
+    const T = this.B.tile.size;
+    const PCq = this.B.render.persp;
+    const { o, d } = persp.ray(px, py);
+    if (d.y >= -1e-6) return null;
+    const hp = this.heroPos;
+    // カメラのすぐ手前（描いていない行）の台と、主人公を隠さないよう溶けている台（ui/wallMelt.js）は、選ばない：その向こうの床
+    const south = hp ? Math.min(map.h - 1, Math.round(hp.y) + (persp.near ?? 3)) : map.h - 1;
+    const heroTop = hp && map.heightAt ? standTop(map, Math.round(hp.x), Math.round(hp.y)) : 0;
+    const faded = (x, y, top) => hp && y > hp.y + 0.2 && top > heroTop && meltAt(px, py, y, 1) < 0.5;
+    const tOf = (y) => (y * T - camYt - o.y) / d.y;
+    for (let y = south; y >= 0; y--) {
+      const t0 = Math.max(40, tOf(y + 1));
+      const t1 = tOf(y);
+      if (t1 <= t0) continue;
+      if (o.h + d.h * t0 <= 0) return null;   // もう、床に当たっている
+      const xa = (o.x + d.x * t0 + camX) / T;
+      const xb = (o.x + d.x * t1 + camX) / T;
+      const step = xb >= xa ? 1 : -1;
+      for (let x = Math.floor(xa); step > 0 ? x <= Math.floor(xb) : x >= Math.floor(xb); x += step) {
+        if (x < 0 || x >= map.w || map.tiles[y * map.w + x] === TILE.WALL) continue;
+        const h = liftAt(map, x, y, PCq);
+        if (h <= 0) continue;
+        const inAt = Math.abs(d.x) < 1e-6 ? t0 : Math.max(t0, (((step > 0 ? x : x + 1) * T) - camX - o.x) / d.x);
+        const outAt = Math.abs(d.x) < 1e-6 ? t1 : Math.min(t1, (((step > 0 ? x + 1 : x) * T) - camX - o.x) / d.x);
+        if (outAt < inAt || o.h + d.h * outAt > h || o.h + d.h * inAt < 0) continue;   // ずっと台の上・もう床より下
+        if (!faded(x, y, stairAt(map, x, y)?.top ?? levelAt(map, x, y))) return { tx: x, ty: y };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 画面の点に、溶けていない壁が見えていれば、その壁のマス（2026-12-25）。床 floor より手前にある壁だけ
+   *   手前（南）の行から：前の面・上面。主人公・女の子のまわりで溶けて、向こうが見えている所は、壁とみない（ui/wallMelt.js の meltAt）
+   */
+  pickWallPersp(map, sx, sy, camX, camYt, floor, wallTopAt, kindOf) {
+    if (!map || !floor || (this.cellarK ?? 0) > 0.5) return null;
+    const T = this.B.tile.size;
+    const px = viewZoom.k === 1 ? sx : (sx - viewZoom.cx) / viewZoom.k + viewZoom.cx;
+    const py = viewZoom.k === 1 ? sy : (sy - viewZoom.cy) / viewZoom.k + viewZoom.cy;
+    const { o, d } = persp.ray(px, py);
+    if (d.y >= -1e-6) return null;
+    const hp = this.heroPos;
+    const south = hp ? Math.round(hp.y) + (persp.near ?? 3) : map.h - 1;
+    const tOf = (y) => (y * T - camYt - o.y) / d.y;   // 視線が、床の y の線（マス）を通る所
+    // 手前の行から：視線がその行を横切るあいだに、壁の箱（高さ H）に入るか
+    for (let y = Math.min(map.h - 1, south); y > floor.ty && y >= 0; y--) {
+      const t0 = Math.max(40, tOf(y + 1));   // 40：カメラのすぐ前は、描いていない
+      const t1 = tOf(y);
+      if (t1 <= t0) continue;
+      const xa = (o.x + d.x * t0 + camX) / T;
+      const xb = (o.x + d.x * t1 + camX) / T;
+      const step = xb >= xa ? 1 : -1;
+      for (let x = Math.floor(xa); step > 0 ? x <= Math.floor(xb) : x >= Math.floor(xb); x += step) {
+        if (x < 0 || x >= map.w) continue;
+        const H = wallTopAt(x, y);
+        if (!H) continue;
+        // このマスの中にいるあいだの、視線の高さ（奥へ行くほど下がる）
+        const inAt = Math.abs(d.x) < 1e-6 ? t0 : Math.max(t0, (((step > 0 ? x : x + 1) * T) - camX - o.x) / d.x);
+        const outAt = Math.abs(d.x) < 1e-6 ? t1 : Math.min(t1, (((step > 0 ? x + 1 : x) * T) - camX - o.x) / d.x);
+        if (outAt < inAt) continue;
+        if (o.h + d.h * outAt > H || o.h + d.h * inAt < 0) continue;   // ずっと壁の上・もう床より下
+        if (meltAt(px, py, y, kindOf(y * map.w + x)) > 0.55) return { x, y };
+      }
+    }
+    return null;
   }
 
   /**
@@ -2199,10 +2244,18 @@ export class DungeonView {
         if (shown(tx, ty) && Math.abs(liftAt(map, tx, ty, PCq) - h) < 0.5 && (pass || !ghost(tx, ty))) return { tx, ty };
       }
     }
-    // どれにも当たらない（地下室の奥の壁・天井の辺り）：主人公の床の高さで当たるマス（壁なら、歩きは、そこにいちばん近い行ける所まで）
+    // どれにも当たらない（地下室の奥の壁・まわりの土）：主人公の床の高さで当たる所に、いちばん近い、地下の床
+    //   2026-12-25：前は、当たったマスをそのまま返していて、そこが上の階の床だと、階段をのぼって、地下の外へ出ていった
     const g = persp.fromScreen(sx, sy, heroH);
-    if (!g) return { tx: hx, ty: Math.max(0, hy - 1) };
-    return { tx: Math.max(0, Math.min(map.w - 1, Math.floor((g.x + camX) / T))), ty: Math.max(0, Math.min(map.h - 1, Math.floor((g.y + camYt) / T))) };
+    const gx = g ? (g.x + camX) / T - 0.5 : hx;
+    const gy = g ? (g.y + camYt) / T - 0.5 : hy - 16;
+    let best = null;
+    for (let y = hy - 16; y <= hy + 8; y++) for (let x = hx - 12; x <= hx + 12; x++) {
+      if (!shown(x, y) || levelAt(map, x, y) >= 0 || stairAt(map, x, y)) continue;
+      const far = (x - gx) ** 2 + (y - gy) ** 2;
+      if (!best || far < best.far) best = { x, y, far };
+    }
+    return { tx: best?.x ?? hx, ty: best?.y ?? hy, wall: true };
   }
 
   /**

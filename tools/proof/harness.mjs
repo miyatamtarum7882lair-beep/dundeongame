@@ -28,12 +28,13 @@ export async function launch({ vitePort = 0, cdpPort = 0, width = 1920, height =
 
 async function connect(session, { vitePort, cdpPort, width, height, chromePath }) {
   // 2026-12-22：ファイルを見張らない開発サーバー（viteServer.mjs）。測っているあいだに src を直しても、ページが読み直されない
-  const vite = await session.start(process.execPath, ['tools/proof/viteServer.mjs', String(vitePort)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const vite = await session.start(process.execPath, [path.join(HERE, 'viteServer.mjs'), String(vitePort)], { cwd: path.join(HERE, '..', '..'), stdio: ['ignore', 'pipe', 'pipe'] });
   let viteLog = '';
   vite.stdout.on('data', (d) => { viteLog += d; });
   vite.stderr.on('data', (d) => { viteLog += d; });
-  for (let i = 0; i < 80 && !/Local/.test(viteLog); i++) await sleep(250);
-  if (!/Local/.test(viteLog)) throw new Error(`開発サーバーが立たない（ポート ${vitePort}）：${viteLog.slice(-300)}`);
+  // 「Local」では見ない：失敗の文にも、フォルダの名前（AppData/Local）が入っていて、立っていないのに進んでいた（2026-12-25）
+  for (let i = 0; i < 80 && !/localhost:/.test(viteLog); i++) await sleep(250);
+  if (!/localhost:/.test(viteLog)) throw new Error(`開発サーバーが立たない（ポート ${vitePort}）：${viteLog.slice(-300)}`);
 
   cdpPort = await session.startBrowser(chromePath, ['--headless=new', `--window-size=${width},${height}`,
     '--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', 'about:blank'], cdpPort);

@@ -70,6 +70,13 @@ export const persp = {
     return { x: this.tx + dx * t, y: this.ty + this.D + dy * t };
   },
 
+  /** 画面の点を通る視線（寄っていない画面の座標）：カメラの点 o と、向き d（点 = o + d·t。2026-12-25：壁を押したかを調べる） */
+  ray(sx, sy) {
+    const u = (sx - this.SX) / this.F;
+    const w = -(sy - this.SY) / this.F;
+    return { o: { x: this.tx, y: this.ty + this.D, h: this.H + (this.th ?? 0) }, d: { x: u, y: -this.a - w * this.b, h: -this.b + w * this.a } };
+  },
+
   /** その奥行き（床の y）の大きさ */
   scaleAtY(y) {
     return this.ground(this.tx, y).s;
