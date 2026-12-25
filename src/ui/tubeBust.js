@@ -230,17 +230,21 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   const altV = ((dy[1] - dy[0]) * (pattern === 'rock' ? ROCK_ALT : 1)) / (2 * PAIR_ALT * R);
   let meshDrive = null;
   let meshDyC = 0;
+  const meanDy = (dy[0] + dy[1]) / 2;
   if (useMesh) {
     const deepP = pair(o.deep, 0);
     meshDrive = {
       waveAt: o.waveAt || null, wave: pair(o.wave, 0), deep: (deepP[0] + deepP[1]) / 2, alt: altV, shut, R,
-      sigma: (tw / 2 + R * 0.25) / (512 * (R / BALL))   // 接触重み W の広がり：管の幅＋少し外側まで（DESIGN §2.2）
+      sigma: (tw / 2 + R * 0.25) / (512 * (R / BALL)),   // 接触重み W の広がり：管の幅＋少し外側まで（DESIGN §2.2）
+      grip: shut * (tw / 2 + R * 0.05),   // 2026-12-25（夜）：はさむ力。内がわを管の半幅＋少しだけ中心へ寄せ、谷間が管に密着するようにする
+      dyM: dy, sxM: sx, syM: sy   // 2026-12-25（夜2）：胸そのものの揺れ（Jiggle の dy・sx・sy）。場の側で丸みの中心まわりの bump として受ける（胴体は動かない）
     };
     meshDyC = chestMeshField(0, 0.39, meshDrive).dy;   // 中心（u=0）の変位。谷間の V 字は、これに追随する
   }
   // 管が見えるのは、谷間の上のふちより上だけ（合わさるまでは、管ぜんぶが手前）。胸もとの土台と、左右の胸を、同じ切り抜きで、ひと続きに描く
   const foot = tube ? tube.y + tube.h + 14 : 0;
-  const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut + meshDyC;          // 谷間の上のふち（左・右）
+  // 帯変形のとき、pair は全体の上下（mean(dy)）で動かさず場の dy だけで動く（胴体まで揺らさないため）。V 字も同じだけ引いて、pair との位置を保つ
+  const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut + meshDyC - (useMesh ? meanDy : 0);          // 谷間の上のふち（左・右）
   const notch = Math.max(edge(0), edge(1)) + R * 0.26 * shut;               // V 字の底
   // 手を描く（axOf：その側の、手と胸の基準 x）。型（pattern）で、使う絵・置き場所・押しこみ方が替わる。縦は、どの型でも胸の dy に追随（rock だけ、相手側の逆位相を混ぜる）
   const drawHands = (axOf) => {
@@ -288,10 +292,11 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   }
   if (useMesh) {
     // 2026-12-25：帯変形。符号付き wave と deep をそのまま渡し、形の選択はしない（drawChestPair の新経路）
-    drawChestPair(g, art, cx, y + mean(dy), R, {
+    // 2026-12-25（夜）：全体の上下・拡縮・傾きは場（chestMeshField）の囲いの内側だけで付ける。ここで絵全体を動かすと、_mesh 素材に含まれる胴体まで動いてしまう（ユーザーの指摘）
+    drawChestPair(g, art, cx, y, R, {
       meshDrive,
-      rot: Math.max(-1, Math.min(1, altV)) * 0.02,
-      sx: pairSx, sy: pairSy, glow: rgba(color, 0.65), glowBlur
+      rot: 0,
+      sx: 1, sy: 1, glow: rgba(color, 0.65), glowBlur
     });
     if (hands) drawHands((i) => cx + (i ? 1 : -1) * R);
   } else if (whole) {

@@ -59,7 +59,8 @@ const VS = [0, 0.25, 0.5, 0.83, 1];
       }
     }
   }
-  ok(maxDy < 1.5, `strip continuity dy: max step ${maxDy.toFixed(3)}px`);
+  // dy の上限は 2.0：囲い（E）の落ち際では、場の勾配そのものが段差になる（動く量が半分ほどに落ちた場所での 1.5px 程度は、帯の境目でも段には見えない）
+  ok(maxDy < 2.0, `strip continuity dy: max step ${maxDy.toFixed(3)}px`);
   ok(maxDx < 1.5, `strip continuity dx: max step ${maxDx.toFixed(3)}px`);
 }
 
@@ -69,11 +70,11 @@ const VS = [0, 0.25, 0.5, 0.83, 1];
   ok(f.dy === 0 && f.dx === 0 && f.sy === 1 && f.wF === 1, `shut=0 is identity: dy=${f.dy} dx=${f.dx} sy=${f.sy} wF=${f.wF}`);
 }
 
-// 4) 体積保存の向き：押しつけ（s>0）では縦が縮んで横が広がり、持ち上げ（s<0）では逆
+// 4) 体積保存の向き：押しつけ（s>0）では縦が縮んで横が広がり、持ち上げ（s<0）では逆（囲いの内側＝丸みの高さで見る）
 {
   const flat = (s) => ({ waveAt: null, wave: [s, s], deep: 0, alt: 0, shut: 1, R: 120, sigma: 0.42 });
-  const press = chestMeshField(0, 1, flat(1));
-  const lift = chestMeshField(0, 1, flat(-1));
+  const press = chestMeshField(0, 0.5, flat(1));
+  const lift = chestMeshField(0, 0.5, flat(-1));
   ok(press.sy < 1 && press.wF > 1, `press: sy=${press.sy.toFixed(3)} wF=${press.wF.toFixed(3)} (expect sy<1, wF>1)`);
   ok(lift.sy > 1 && lift.wF < 1, `lift: sy=${lift.sy.toFixed(3)} wF=${lift.wF.toFixed(3)} (expect sy>1, wF<1)`);
   // 面積（sy × wF）は、つぶれ（squash）を除けば ≒1 に保たれる
@@ -97,6 +98,51 @@ const VS = [0, 0.25, 0.5, 0.83, 1];
   const wantE = Math.sin(2 * Math.PI * (ph - CHEST_MESH.TAU / T));
   ok(Math.abs(c.sD - wantC) < 0.05, `lag at center: sD=${c.sD.toFixed(3)} want ${wantC.toFixed(3)}`);
   ok(Math.abs(e.sD - wantE) < 0.05, `lag at edge: sD=${e.sD.toFixed(3)} want ${wantE.toFixed(3)}`);
+}
+
+// 7) 囲い（E）：胴体（下端 v=1・中心）は波が強くても動かず、谷間（v=0.39・中心）はしっかり動く
+{
+  const b = chestMeshField(0, 1, drive(0.25));
+  ok(b.dy === 0 && b.sy === 1 && b.E === 0, `torso anchored: dy=${b.dy} sy=${b.sy} E=${b.E}`);
+  const c = chestMeshField(0, 0.39, drive(0.25));
+  ok(c.dy > 4, `valley driven: dy=${c.dy.toFixed(2)}px (expect > 4)`);
+  const s = chestMeshField(0.42, 0.39, drive(0.25));
+  ok(s.E === 1, `breast center full: E=${s.E}`);
+}
+
+// 8) はさむ力（grip）：内がわが中心へ寄り、中心そのものと外側は動かない
+{
+  const g = (u) => chestMeshField(u, 0.45, { waveAt: null, wave: [0, 0], deep: 0, alt: 0, shut: 1, R: 120, sigma: 0.42, grip: 30 });
+  ok(g(0.2).dx < -10, `grip right inner: dx=${g(0.2).dx.toFixed(1)} (expect < -10)`);
+  ok(g(-0.2).dx > 10, `grip left inner: dx=${g(-0.2).dx.toFixed(1)} (expect > 10)`);
+  ok(g(0).dx === 0, `grip center stays: dx=${g(0).dx}`);
+  ok(g(0.9).dx === 0, `grip outer stays: dx=${g(0.9).dx}`);
+}
+
+// 9) 反り（warp）の単調性：grip を強めにかけても、帯の境目が前後しない（幅が潰れきらない）
+{
+  const R = 200, k = R / 215, N = CHEST_MESH.N, nominal = (1024 / N) * k;
+  let minGap = Infinity;
+  for (let s = 0; s < 24; s++) {
+    const d = drive(s / 24, { R, grip: 45 });
+    let prevX = -Infinity;
+    for (let i = 0; i <= N; i++) {
+      const uE = (i / N) * 2 - 1;
+      const x = i * (1024 / N) * k + chestMeshField(uE, 0.45, d).dx;
+      if (prevX > -Infinity) minGap = Math.min(minGap, x - prevX);
+      prevX = x;
+    }
+  }
+  ok(minGap > nominal * 0.3, `warp monotone: min gap ${minGap.toFixed(2)}px vs nominal ${nominal.toFixed(2)}px`);
+}
+
+// 10) 質量の揺れ（dyM）：丸みの中心は Jiggle の dy どおりに動き、胴体（下端）は両側同位相でも動かない
+{
+  const m = (u, v, dyM) => chestMeshField(u, v, { waveAt: null, wave: [0, 0], deep: 0, alt: 0, shut: 1, R: 120, sigma: 0.42, dyM });
+  ok(Math.abs(m(0.42, 0.39, [12, -12]).dy - -12) < 2.5, `mass right follows: dy=${m(0.42, 0.39, [12, -12]).dy.toFixed(2)} (expect ≈ -12)`);
+  ok(Math.abs(m(-0.42, 0.39, [12, -12]).dy - 12) < 2.5, `mass left follows: dy=${m(-0.42, 0.39, [12, -12]).dy.toFixed(2)} (expect ≈ 12)`);
+  ok(Math.abs(m(0, 1, [12, 12]).dy) < 1, `mass torso still: dy=${m(0, 1, [12, 12]).dy.toFixed(3)} (expect ≈ 0)`);
+  ok(Math.abs(m(0, 0.39, [12, 12]).dy - 12) < 2.5, `mass valley follows average: dy=${m(0, 0.39, [12, 12]).dy.toFixed(2)} (expect ≈ 12)`);
 }
 
 console.log(fails ? `chest-mesh: ${fails} FAIL` : 'chest-mesh: ok');
