@@ -1394,9 +1394,11 @@ export const ENEMY_SYNTH = {
     chime(rig, { f: 2093, start: 0.32, dur: 0.5, gain: 0.06 });
   },
   // ハンターのキス（素早く吸う）
+  //   part（2026-12-25）：'in' 風の「ひゅっ」だけ／'kiss' 「ちゅっ」だけ（頭から）。投げキッスは、「ひゅっ」を着く前に鳴らして、着く瞬間に「ちゅっ」を合わせる（battle/blownKiss.js）。無ければ、続けて両方
   hunterKiss(rig) {
-    noise(rig, { f0: 700, f1: 3600, q: 4, dur: 0.3, gain: 0.2, attack: 0.18 });
-    smack(rig, { start: 0.28, gain: 0.2, pitch: 1.1 });
+    const part = rig.params?.part;
+    if (part !== 'kiss') noise(rig, { f0: 700, f1: 3600, q: 4, dur: 0.3, gain: 0.2, attack: 0.18 });
+    if (part !== 'in') smack(rig, { start: part === 'kiss' ? 0 : 0.28, gain: 0.2, pitch: 1.1 });
   },
   // 追いかけてくるハート（ひゅんひゅん）
   homingHeart(rig) {

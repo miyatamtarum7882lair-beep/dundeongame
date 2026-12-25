@@ -33,13 +33,14 @@ function setup(balance = B) {
   return t;
 }
 /** id の子が dist マス先から 1 発投げて、着くまで回す。dodge：途中でよける */
-function throwOne(id, { balance = B, dist = 4, dodge = false, dt = 0.05 } = {}) {
+function throwOne(id, { balance = B, dist = 4, dodge = false, dt = 0.05, hitId = null, dodgeLeft = null } = {}) {
   const t = setup(balance);
   const e = t.exp.spawnEnemy(id, t.hero.tx + dist, t.hero.ty, 30);
   t.c.shotLaunch(e, SHOTS[id], null);
   const dur = t.exp.shots[0].dur;
+  if (hitId) t.exp.shots[0].hitId = hitId;
   if (dodge) t.hero.moveTo(t.hero.tx - 1, t.hero.ty - 2);
-  while (t.exp.shots.length) { t.sec += dt; e.shotTimer = -99; t.c.shotsUpdate(dt); }
+  while (t.exp.shots.length) { if (dodgeLeft != null && dur - t.sec <= dodgeLeft) { dodgeLeft = null; t.hero.moveTo(t.hero.tx - 1, t.hero.ty - 2); } t.sec += dt; e.shotTimer = -99; t.c.shotsUpdate(dt); }
   return { ...t, dur, of: (x) => t.ses.filter((s) => s.id === x) };
 }
 
@@ -94,10 +95,43 @@ for (const id of ['thiefChan', 'kissDevil', 'wetMaid']) {
   assert.equal(m.of('missWhoosh')[0].gain, K.missGain, 'よけた音は、はっきり');
   assert.equal(throwOne('loveBunny', { dodge: true }).ses.filter((x) => x.id === 'missWhoosh').at(-1).gain, 0.4, 'ハートは、前のまま');
   const pickHit = (id, i) => { const r0 = Math.random; const t = setup(); const e = t.exp.spawnEnemy(id, t.hero.tx + 3, t.hero.ty, 30); try { Math.random = () => (i + 0.5) / SHOTS[id].se.hit.length; t.c.shotHit(e, id, null); } finally { Math.random = r0; } return t.ses.find((x) => x.id === SHOTS[id].se.hit[i]); };
-  const echo = (id) => { const t = setup(); t.hero.setDir(0, 1); const e = t.exp.spawnEnemy(id, t.hero.tx + 3, t.hero.ty, 30); t.c.shotHit(e, id, null); return t.ses.filter((x) => x.ear && x.delay >= 0.35)[0]; };
+  const echo = (id) => { const t = setup(); t.hero.setDir(0, 1); const e = t.exp.spawnEnemy(id, t.hero.tx + 3, t.hero.ty, 30); t.c.shotHit(e, id, null); return t.ses.filter((x) => x.ear && x.delay > 0)[0]; };
   assert.ok(Math.abs(echo('twinDevil').gain - 0.55 * K.hitGain.hunterKiss) < 1e-6 && echo('twinDevil').id === 'hunterKiss', '双子の悪魔：耳に残る余韻も、聞こえる');
   assert.ok(Math.abs(echo('kissDevil').gain - 0.55) < 1e-6 && echo('kissDevil').id === 'lipSmack', 'ほかの子の余韻は、前のまま');
   assert.ok(Math.abs(pickHit('twinDevil', 0).gain / pickHit('twinDevil', 1).gain - K.hitGain.hunterKiss) < 1e-6, '双子の悪魔：小さい hunterKiss を持ち上げる。lipSmack は、そのまま');
+}
+
+// ---- 着く瞬間に「ちゅっ」：「ひゅっ、ちゅっ」と鳴る hunterKiss は、「ひゅっ」だけを着く前に。直前でよけたら、「ちゅっ」は鳴らない ----
+{
+  const lead = K.hitLead.hunterKiss;
+  const r = throwOne('twinDevil', { hitId: 'hunterKiss', dt: 0.01 });
+  const h = r.of('hunterKiss').filter((x) => !(x.delay > 0));
+  assert.deepEqual(h.map((x) => x.params.part), ['in', 'kiss'], '「ひゅっ」と「ちゅっ」を、分けて 1 回ずつ');
+  assert.ok(Math.abs(r.dur - h[0].at - lead) < 0.021, `「ひゅっ」は、着く ${lead} 秒前`);
+  assert.ok(Math.abs(h[1].at - r.dur) < 0.021, '「ちゅっ」は、着く瞬間');
+  assert.equal(h[0].gain, h[1].gain, '大きさは、続けて鳴らすときと同じ');
+  assert.deepEqual([h[0].ear, h[0].tx], [h[1].ear, h[1].tx], '同じ所から');
+  const late = throwOne('twinDevil', { hitId: 'hunterKiss', dt: 0.01, dodgeLeft: 0.15 });
+  assert.deepEqual(late.of('hunterKiss').map((x) => x.params.part), ['in'], '直前でよけた：「ちゅっ」は鳴らない');
+  assert.equal(late.of('missWhoosh').length, 1, 'よけた音になる');
+  assert.equal(throwOne('twinDevil', { hitId: 'hunterKiss', dodge: true }).of('hunterKiss').length, 0, '早くによけていれば、「ひゅっ」も鳴らない');
+  const lip = throwOne('twinDevil', { hitId: 'lipSmack' }).of('lipSmack')[0];
+  assert.equal(lip.params.part, undefined, 'ほかの当たりの音は、前のまま');
+  // 耳に残る余韻も、「ちゅっ」の間が、ほかの子とそろう
+  const echoAt = (id) => { const t = setup(); t.hero.setDir(0, 1); const e = t.exp.spawnEnemy(id, t.hero.tx + 3, t.hero.ty, 30); t.c.shotHit(e, id, null); return t.ses.filter((x) => x.ear && x.delay > 0).map((x) => x.delay + (x.id === 'hunterKiss' ? lead : 0)); };
+  const a = echoAt('twinDevil');
+  const b = echoAt('kissDevil');
+  b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= 0.051, `余韻 ${i + 1}：${a[i].toFixed(2)} と ${v.toFixed(2)} 秒`));
+  // 切ると、続けて鳴る 1 つの音に戻る
+  const off = throwOne('twinDevil', { balance: OFF, dt: 0.01 });
+  assert.ok(off.of('hunterKiss').every((x) => x.params?.part === undefined));
+  // バニーの 3 連目も
+  const t = setup();
+  const kb = t.exp.spawnEnemy('kissBunny', t.hero.tx + 4, t.hero.ty, 30);
+  t.exp.kbStreak = { n: 2, sec: 0 };
+  t.exp.kbKisses = [{ owner: kb.id, fx: kb.tx, fy: kb.ty, tx: t.hero.tx, ty: t.hero.ty, t: 0, dur: 1, size: 1 }];
+  for (let i = 0; i < 52; i++) { kb.kbTimer = 0; GIRL_KITS.kissBunny.realtime.call(t.c, 0.02); }
+  assert.deepEqual(t.ses.filter((x) => x.id === 'hunterKiss').map((x) => x.params.part), ['in', 'kiss'], 'バニーの 3 連目');
 }
 
 // ---- 投げキッスのバニーも同じ。よけると音がする（床にキスが残るのは、前のまま） ----

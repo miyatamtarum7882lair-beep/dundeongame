@@ -10,7 +10,7 @@ import { webCfg, treeFlag } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
 import { webShot } from '../../skillTree.js';
-import { blownKissCfg, kissApproach, kissPitch } from '../../blownKiss.js';
+import { blownKissCfg, hitPart, kissApproach, kissLeadIn, kissPitch } from '../../blownKiss.js';
 
 const ID = 'kissBunny';
 const K_LIPS = 'kissBunny.lips';
@@ -41,6 +41,8 @@ const HIT_SE = [
   [{ id: 'vacuumKiss' }, { id: 'lipSmack', delay: 0.2 }],
   [{ id: 'deepDrainKiss' }, { id: 'kissLayer', delay: 0.08, double: true }]
 ];
+const hitSeOf = (s) => HIT_SE[Math.min(HIT_SE.length - 1, s - 1)] ?? HIT_SE[0];
+const hitGainOf = (s) => 0.9 + 0.08 * s;
 const STREAK_LINES = ['', 'もういっこ♡', 'ほら、また当たった♡', 'よけないの？ ……キス、好きなんだ', 'もう、唇だらけ♡', 'ぜんぶ、うちのキスでいっぱい♡'];
 
 /** 連続で当たった数（streakSec 秒のうち。外れると切れる） */
@@ -86,7 +88,8 @@ function kissHitFx(c, e, s, C) {
   // 音：連続の数で変わる・投げた子の方向から
   const ear = c.shotEarOf?.(from) ?? null;   // 左右から：その耳からだけ（2026-11-29）
   const at = ear ? { ear } : from ? { tx: from.tx, ty: from.ty } : {};
-  for (const x of HIT_SE[Math.min(HIT_SE.length - 1, s - 1)] ?? HIT_SE[0]) c.emit('se', { ...at, id: x.id, delay: x.delay ?? 0, gain: 0.9 + 0.08 * s, params: { double: Boolean(x.double) } });
+  const BK = blownKissCfg(c.B);
+  for (const x of hitSeOf(s)) c.emit('se', { ...at, id: x.id, delay: x.delay ?? 0, gain: hitGainOf(s), params: { double: Boolean(x.double), ...hitPart(BK, x.id) } });
   // まき散らし（2026-11-29）：当たると、経験値がこぼれる。連続 2 回ごとに +1・4 連から能力も
   c.spillFrom?.(from ?? e, (C.spill ?? 1) + Math.floor((s - 1) / 2), { piece: s >= 4 && Math.random() < 0.3, label: s >= 2 ? `投げキッスで、こぼれた（連続 ×${s}）` : '投げキッスで、こぼれた', log: `投げキッスが当たって、経験値がこぼれた${s >= 2 ? `（連続 ×${s}）` : ''}` });
   // 連続の効果
@@ -118,7 +121,16 @@ export const kissBunnyKit = {
       // 飛んでいるあいだ：近づいてくる音（そのキスのいる方向から。2026-11-29）
       const u = Math.min(1, k.t / k.dur);
       const BK = blownKissCfg(this.B);   // 2026-12-25：「ちゅっ」のかわりに、近づく合図（battle/blownKiss.js）
-      if (BK) { kissApproach(this, BK, k, kissPitch(BK, THROW_PITCH, k.size)); k.sfx1 = k.sfx2 = true; }
+      if (BK) {
+        kissApproach(this, BK, k, kissPitch(BK, THROW_PITCH, k.size));
+        k.sfx1 = k.sfx2 = true;
+        const s = Math.min(C.streakMax ?? 8, (st?.n ?? 0) + 1);   // 当たったら、何連になるか
+        if (!k.leadIn && BK.hitLead?.[hitSeOf(s)[0].id]) {
+          const from = this.exp.units.find((x) => x.id === k.owner) ?? null;
+          const on = Boolean(hero) && hero.tx === k.tx && hero.ty === k.ty && !this.bound && !this.defeated && !this.climax.isAfterglow?.();
+          kissLeadIn(this, BK, k, { id: hitSeOf(s)[0].id, gain: hitGainOf(s) }, this.shotHitAt(from), on);
+        }
+      }
       if (!k.sfx1 && u >= 0.45) { k.sfx1 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.45 }); }
       if (!k.sfx2 && u >= 0.8) { k.sfx2 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.6 }); }
       if (k.t < k.dur) continue;
