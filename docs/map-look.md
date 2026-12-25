@@ -88,7 +88,7 @@ HD-2D 風の見せ方。**全ステージの全マップと拠点**。表は `sr
 | 地下へ下りる階段の入口は、**高さ 0 の床**だけ（段の上の高さは 0 から下りる） | `carveCellar`・`carveChamber`・`carveTunnel` の入口の条件 | 屋敷の高い床（高さ 1）から高さ 0 の段を掘っていて、下りると上がれなかった |
 | 行けるマスは、どれも始まりへ**歩いて戻れる** | `tools/test-stair-return.mjs`（全ステージ） | ―（一方通行の段差を作ったら落ちる） |
 | 地下にいるときのマスの選び方は、**視線と高さの平面の交わり**（高い面から順に）。主人公より手前の、土の中として薄く描く段は、足もとより下を押したときだけ | `dungeonView.pickCellarTile` | カメラのすぐ近くの段の四角が画面いっぱいになり、地下室の奥を押しても段が選ばれた |
-| 主人公より手前（カメラ側）に描く段・台・壁は、**主人公の姿の所をくり抜く**（ふちはぼかす） | `dungeonView.heroWindowDraw`（`levelsRowPersp` の透かす段・地下の手前の壁） | 手前の段・壁の面が主人公の足や体に重なって見えなくなった |
+| 主人公より手前（カメラ側）に描く段・台・壁は、**主人公の姿の所をくり抜く**（ふちはぼかす） | 地下の壁・柱は、地上の壁と同じく溶ける（`dungeonView.underWallGL` と `ui/wallMelt.js`。2026-12-25）。階段と、WebGL の無い PC は `dungeonView.heroWindowDraw`（`levelsRowPersp` の透かす段） | 手前の段・壁の面が主人公の足や体に重なって見えなくなった |
 | 床の上の層に描く大きな物（捧げの泉）は、手前に立つ子の姿をくり抜く | `worldOverlays.drawFountain` | 泉より手前の主人公に、泉が重なって描かれていた |
 | 2 段より高い所では、**カメラごと上がる**（高さ − 1 段） | `dungeonView.drawPersp` の `camLiftWant`・`liftK` | 塔の上の主人公が画面の上の端で切れた |
 | 高い塔・橋のある部屋には、シャンデリアを吊らない | `chandeliersOf(map, towers)` | 橋より低いシャンデリアの鎖が、橋と主人公の前を貫いていた |
@@ -111,7 +111,7 @@ HD-2D 風の見せ方。**全ステージの全マップと拠点**。表は `sr
 - 森の蔦の帳・ステージ 1 の根の帳（`generate.js` の `hedgeGaps`）は、高さ 0 の所だけ（地下の柱を帳にしない）
 - 木の上の吊り橋（`terrainRelief.js` の `canopyBridge`）：同じ行の木のマス 3〜12 の両はしの空き地に、岩の塔（高さ 6）と段。橋の下は木なので地面の道はふさがない（塔と段で、地面の道がとぎれないことも確かめる）。出る確率は `B.relief.structures.canopyBridge`。絵は `span3d.js` の `suspension`（橋脚の無い板の吊り橋・垂れる蔦と桃色の花）。`spanAt` は、草原の高さ 5 以上の橋のとなりの木を、低い側に数える
 - 見た目（`dungeonRealism.js` の `MEADOW_LOOKS`）：外なので鏡は無い。水たまりには、壁・燭台のかわりに夜空・星・月の照りと、奥の木の影が映る（`outdoorReflect`）。まわりは泥のぬかるみ（`mud`）。地下の光は、格子ではなく根のすき間から
-- 土と岩の絵（`ui/meadowCave.js`）：地下の壁・窪地の内がわ（`drawPitPersp` の `wallArt`）、高台・塔の面（`earthFaceArt`）、地下の床（`drawCaveFloor`）、地下の柱（`dungeonView.cavePillar2D`）。地形ごとに色・根の多さ・ぬれた筋（川辺）・球根（お花畑）
+- 土と岩の絵（`ui/meadowCave.js`）：地下の壁・窪地の内がわ（`drawPitPersp` の `wallArt`）、高台・塔の面（`earthFaceArt`）、地下の床（`drawCaveFloor`）、地下の柱（`dungeonView.cavePillar2D`。地下の穴と柱は、GPU では `ui/pitGL.js`）。地形ごとに色・根の多さ・ぬれた筋（川辺）・球根（お花畑）
 - 地下にいるあいだは、地上の木・生け垣・草むら・景色・蛍を消す（`meadowRowPersp` の `up`）
 - テスト：`tools/test-meadow-realism.mjs`（地形ごとの地下・水たまり・吊り橋・行けるか）。`tools/test-stair-return.mjs` に草原も
 - 確かめ：`node work/map-shot.mjs --stage meadow --terrain forest --want sky --only sky,skyTop,shaft,under`・`node work/ug-tour.mjs --stage meadow --list meadow:caveSpring,forest:rootCave`
@@ -131,7 +131,7 @@ HD-2D 風の見せ方。**全ステージの全マップと拠点**。表は `sr
 
 - 掘らない物（`terrainRelief.js` の `notRock`）：屋台・噴水・ソファ・カウンター・テーブル・樽・がれき・がらくた・小屋の壁・鉄格子。家具の上は掘らない
 - 地下の灯り（`dungeonRealism.js` の `underLampSpots`・`underLampLights`、`dungeonView.underLampsRow`）：北に壁のある通路に、3 マスおきに腕木と小さなランタン。街区は地下にいるあいだだけ、主人公のまわりの丸い灯りではなく灯りの地図（`drawLightMap`）で照らす
-- 地下の樽（`dungeonView.js` の `drawCellarBarrels`）：たが・ふた・呑み口。3 つにひとつ、ピンクのハートの焼き印
+- 地下の樽（`ui/cellarProps.js` の `drawCellarBarrelsGL`。WebGL が無いときは `drawCellarBarrels`。絵を変えるときは両方）：たが・ふた・呑み口。3 つにひとつ、ピンクのハートの焼き印
 - 地下にいるあいだは、屋根・渡り橋・雨の重ね絵を描かない
 - **土の切り口**（`dungeonView.cellarCapRow`。全ステージ）：地下にいるとき、地下の北がわ（8 行ぶん）の地上のマスを、高さ 0 の暗い土の面でふさぐ。階段の両わきや壁のすき間から地上が透けて見えるのを隠し、奥の地下が見やすくなる。**主人公より手前（南）の行はふさがない**（カメラの目の前の面が画面いっぱいになる）。地下のふちには、ステージの色の細い線
 - 手前の行の、透かす段の幽霊の階段は薄く（0.12）。地下に下りた泉は、手前の子をくり抜く範囲を広く（`drawFountain` の `sunk`）

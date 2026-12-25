@@ -10,6 +10,7 @@
 //     穴　＝ キャラの手前の壁は、マスごとに薄くせず、不透明のまま描いて、キャラのまわりの楕円の中だけを、点ごとに溶かす（glHoles）
 //     もや ＝ 床の終わりに近い面は、透明にせず、もやの色へ溶かす（glFx の fog。色は glHoles の 2 つめ）
 //     面の行と種類は、glFx(行, 種類, もや) で決めてから積む（行が -1000 なら、穴を受けない）
+//   切る高さ（2026-12-25。地下）：glClipBelow(画面の y) のあとに積む面は、その高さより下（手前の床に隠れる所）を描かない
 export const HOLES = 16;       // 穴の数の上限（シェーダーの配列の大きさ）
 export const HOLE_IN = 0.5;   // 楕円の、まん中からこの割合までは、すっかり溶ける。そこから縁へ、なめらかに戻る
 const VS = `#version 300 es
@@ -17,12 +18,12 @@ in vec3 aPos;      // 画面の x, y（論理ピクセル）と w
 in vec2 aUv;       // 絵の中の座標（ピクセル。くり返すときは、絵の大きさを超える）
 in vec4 aRect;     // アトラスの中の、絵の場所（x, y, w, h）
 in vec4 aCol;
-in vec3 aFx;       // 行（-1000 なら、穴を受けない）・種類（0 壁、0.25 薄い壁、1 置き物）・もや（0〜1）
+in vec4 aFx;       // 行（-1000 なら、穴を受けない）・種類（0 壁、0.25 薄い壁、1 置き物）・もや（0〜1）・切る高さ（論理の y。これより下は描かない）
 uniform vec2 uView;   // 論理の幅・高さ
 out vec2 vUv;
 flat out vec4 vRect;
 out vec4 vCol;
-flat out vec3 vFx;
+flat out vec4 vFx;
 void main() {
   float w = max(aPos.z, 0.0001);
   vec2 ndc = vec2(aPos.x / uView.x * 2.0 - 1.0, 1.0 - aPos.y / uView.y * 2.0);
@@ -39,7 +40,7 @@ uniform sampler2D uAtlas;
 in vec2 vUv;
 flat in vec4 vRect;
 in vec4 vCol;
-flat in vec3 vFx;
+flat in vec4 vFx;
 uniform vec3 uPx;               // 画面の 1 点 → 論理の座標（横・縦の倍率、論理の高さ）
 uniform vec4 uHoleA[${HOLES}];  // 穴：中心 x, y、1/横の半径, 1/縦の半径
 uniform vec4 uHoleB[${HOLES}];  // 穴：効きはじめる行、行の数、強さ、種類（0 壁だけ、1 置き物だけ、2 どれでも、3 薄い壁だけ）
@@ -56,6 +57,7 @@ void main() {
   vec4 t = texelFetch(uAtlas, p, 0);
   vec4 c = t * vec4(vCol.rgb * vCol.a, vCol.a);
   vec2 q = vec2(gl_FragCoord.x * uPx.x, uPx.z - gl_FragCoord.y * uPx.y);
+  if (q.y > vFx.w) discard;
   if (vFx.z > 0.0) {   // 空のぬり（ui/atmosphere.js の drawSky）と同じ 3 色の並び。もやになりきった壁は、うしろの空と見分けがつかない
     vec3 f = q.y > uFogY.y ? mix(uFogTop, uFog, smoothstep(uFogY.y, uFogY.x, q.y)) : mix(uFogUp, uFogTop, clamp(q.y / max(uFogY.y, 1.0), 0.0, 1.0));
     c.rgb = mix(c.rgb, f * c.a * (1.0 - uAdd), vFx.z);
@@ -79,7 +81,8 @@ import { gpuResetNow, onGpuReset } from './gpuReset.js';
 let AW = 4096;   // アトラスの幅（2026-12-04：繁華街の建物の絵を覚えるので、広げた。GPU が 4096 に足りなければ 2048）
 const AH = 2048;
 const DYN = 512;   // アトラスの下の 512 行：毎フレーム描き直す絵（使い回しのキャンバス）を、そのつど写す所
-const FLOATS = 16;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a, 行, 種類, もや
+export const FLOATS = 17;   // 1 点：x, y, w, u, v, rx, ry, rw, rh, r, g, b, a, 行, 種類, もや, 切る高さ
+const NO_CLIP = 1e6;
 const MAX_VERTS = 6 * 8192;
 
 const S = {
@@ -95,7 +98,8 @@ const S = {
   m0: null, alpha0: 1, op0: 'source-over', smooth0: true,   // 描きはじめたときの 2D の変形・濃さ・重ね方・なめらかさ（あとから貼るときに、これに戻して貼る）
   occ: new Uint32Array(24), gx: 0, gy: 0,   // ためた面が、画面のどのあたりにあるか（GW × GH のマス。1 行が 32 ビット。glInBox）
   box: null,                                // いま 2D で描いている物の四角（glInBox のあいだ）
-  row: -1000, kind: 0, fog: 0               // これから積む面の、行・種類・もや（glFx）
+  row: -1000, kind: 0, fog: 0,              // これから積む面の、行・種類・もや（glFx）
+  clip: NO_CLIP                             // これから積む面の、切る高さ（glClipBelow）
 };
 const GW = 32, GH = 24;
 
@@ -174,7 +178,7 @@ function init() {
     attr('aUv', 2, 3);
     attr('aRect', 4, 5);
     attr('aCol', 4, 9);
-    attr('aFx', 3, 13);
+    attr('aFx', 4, 13);
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < AW) AW = 2048;
@@ -264,7 +268,7 @@ function pushVert(p, u, v, r, c) {
   d[o++] = u; d[o++] = v;
   d[o++] = r[0]; d[o++] = r[1]; d[o++] = r[2]; d[o++] = r[3];
   d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = c[3];
-  d[o++] = S.row; d[o++] = S.kind; d[o++] = S.fog;
+  d[o++] = S.row; d[o++] = S.kind; d[o++] = S.fog; d[o++] = S.clip;
   S.n += 1;
 }
 
@@ -274,6 +278,11 @@ function pushVert(p, u, v, r, c) {
  */
 export function glFx(row = -1000, kind = 0, fog = 0) {
   S.row = row; S.kind = kind; S.fog = fog;
+}
+
+/** これから積む面を、画面の高さ y（論理の座標）より下では描かない（2026-12-25。地面の穴：手前のふちより下は、床に隠れる）。引数なしで、もとに戻す */
+export function glClipBelow(y = NO_CLIP) {
+  S.clip = y;
 }
 
 const holeA = new Float32Array(HOLES * 4), holeB = new Float32Array(HOLES * 4);
@@ -324,6 +333,8 @@ export function glSnap(img) {
 
 /** 帳・蔦の格子・光の柱も、GPU へためてよいか（2026-12-25。確かめ用に、2D へ戻せる） */
 export const glPlates = () => S.active && glSceneDebug.plates;
+/** 地下の壁・床・水も、GPU へためてよいか（2026-12-25。ui/pitGL.js） */
+export const glUnder = () => S.active && glSceneDebug.under;
 /** いま GPU でためているか */
 export function glSceneActive() {
   return S.active;
@@ -349,6 +360,7 @@ export function glSceneBegin(g, lw, lh) {
   gl.uniform3f(S.loc.uPx, lw / W, lh / H, lh);
   gl.uniform1i(S.loc.uHoles, 0);   // 穴は、呼ぶ側が毎コマ送る（glHoles）。送らない画面（拠点など）には、開かない
   glFx();
+  glClipBelow();
   Object.assign(S, { active: true, g, lw, lh, W, H, n: 0, batches: [], flushes: 0, dyn: { x: 1, y: AH - DYN + 1, h: 0 }, m0: m, alpha0: g.globalAlpha, op0: g.globalCompositeOperation, smooth0: g.imageSmoothingEnabled, gx: GW / lw, gy: GH / lh, box: null });
   S.occ.fill(0);
   chk.inv = null;
@@ -446,6 +458,7 @@ export const glSceneDebug = {
   eager: false,   // 確かめ用：true で、前のように、触れただけで貼る
   noBox: false,   // 確かめ用：true で、描く物の四角（glInBox・glRaw2D の box）を見ずに、いつも貼る
   plates: true,   // 確かめ用：false で、帳・蔦の格子・光の柱を、2D で描く（2026-12-25 より前の描き方）
+  under: true,    // 確かめ用：false で、地下の壁・床・水を、2D で描く（2026-12-25 より前の描き方）
   fullPaste: false,   // 確かめ用：true で、面のある所だけでなく、画面いっぱいに貼る（2026-12-25 より前の貼り方）
   boxSkips: 0,    // 確かめ用：四角にかかっていなかったので、貼らずに済ませた回数
   flushCount: 0,  // 確かめ用：貼った回数（はじめからの合計）

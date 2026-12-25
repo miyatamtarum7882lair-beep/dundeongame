@@ -7,7 +7,7 @@
 import { TILE, DECO } from '../dungeon/generate.js';
 import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
-import { glPlates, glQuad, glSceneFlush } from './glScene.js';
+import { glPlates, glQuad, glSceneFlush, glUnder } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
@@ -158,6 +158,7 @@ export function drawChasmFloor(g, map, x, y, T, time, fill) {
   const x0 = x * T, y0 = y * T;
   const v = Math.floor(tileHash(x, y, 8201) * 4);
   g.drawImage(chasmBase(T, fill, v), x0, y0, T, T);
+  if (time == null) return;   // 動かない所だけ（動く光は、chasmGlowGL で。2026-12-25）
   if (fill === 'abyss') {   // 底の、ゆっくり明滅する桃色の光
     const k = 0.5 + 0.5 * Math.sin(time * 1.3 + x * 0.9 + y * 1.7);
     const gr = g.createRadialGradient(x0 + T / 2, y0 + T / 2, 2, x0 + T / 2, y0 + T / 2, T * 0.7);
@@ -173,6 +174,29 @@ export function drawChasmFloor(g, map, x, y, T, time, fill) {
       g.beginPath(); g.ellipse(cx, cy, 3 + u * 14, 2 + u * 9, 0, 0, Math.PI * 2); g.stroke();
     }
     g.globalAlpha = 1;
+  }
+}
+
+/** 裂け目の底の、動く光・波紋を GPU で（2026-12-25。上の drawChasmFloor の time のある所と同じ絵。底の絵を毎コマ送らないように）。h：底の高さ */
+export function chasmGlowGL(P, x0, y0, T, h, { x, y, time, fill }, alpha = 1) {
+  const quad = (img, ax, ay, bx, by, u0, v0, u1, v1, a) => glQuad(img, P.ground(x0 + ax, y0 + ay, h), P.ground(x0 + bx, y0 + ay, h), P.ground(x0 + bx, y0 + by, h), P.ground(x0 + ax, y0 + by, h), u0, v0, u1, v1, [1, 1, 1, a * alpha]);
+  if (fill === 'abyss') {
+    const k = 0.5 + 0.5 * Math.sin(time * 1.3 + x * 0.9 + y * 1.7);
+    const img = art(`s1chasmGlow:${T}`, T, T, (g) => {
+      const gr = g.createRadialGradient(T / 2, T / 2, 2, T / 2, T / 2, T * 0.7);
+      gr.addColorStop(0, 'rgba(255,80,170,1)'); gr.addColorStop(1, 'rgba(255,80,170,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, T, T);
+    });
+    quad(img, 0, 0, T, T, 0, 0, img.width, img.height, 0.18 + 0.16 * k);
+  } else if (fill === 'spring') {
+    const img = art('s1chasmRing', 72, 48, (g) => { g.strokeStyle = 'rgba(255,220,240,0.35)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(36, 24, 34, 22, 0, 0, Math.PI * 2); g.stroke(); });
+    for (let k = 0; k < 2; k++) {
+      const u = ((time * 0.4 + tileHash(x, y, 8202 + k)) % 1);
+      const cx = tileHash(x, y, 8204 + k) * T, cy = tileHash(x, y, 8206 + k) * T, rx = 3.5 + u * 14, ry = 2.5 + u * 9;
+      const ax = Math.max(0, cx - rx), bx = Math.min(T, cx + rx), ay = Math.max(0, cy - ry), by = Math.min(T, cy + ry);   // マスの外へは出さない
+      const U = (v) => ((v - cx + rx) / (2 * rx)) * img.width, V = (v) => ((v - cy + ry) / (2 * ry)) * img.height;   // art は、絵を細かく焼くことがある（画素の数は img から）
+      if (bx > ax && by > ay) quad(img, ax, ay, bx, by, U(ax), V(ay), U(bx), V(by), 1 - u);
+    }
   }
 }
 
@@ -226,10 +250,22 @@ function chasmBase(T, fill, v) {
   }, 1);
 }
 
+const MOTE = { page: [0xe8 / 255, 0xdc / 255, 0xc0 / 255], red: [1, 90 / 255, 110 / 255], pink: [1, 130 / 255, 200 / 255] };
+/** 裂け目から昇る粒 1 つを GPU で：q まん中（画面）・rx, ry 半分の大きさ・rot 傾き */
+function moteGL(kind, q, rx, ry, rot, a) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const p = (x, y) => ({ x: q.x + x * c - y * s, y: q.y + x * s + y * c });
+  const img = kind === 'mist' ? art('s1mist', 32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,226,240,1)'); gr.addColorStop(1, 'rgba(255,226,240,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); })
+    : kind === 'heart' ? art('s1moteHeart', 32, 32, (g) => { g.fillStyle = 'rgb(255,130,200)'; heartPath(g, 16, 16, 8); g.fill(); }) : null;
+  const col = MOTE[kind] ?? [1, 1, 1];
+  glQuad(img, p(-rx, -ry), p(rx, -ry), p(rx, ry), p(-rx, ry), 0, 0, img?.width ?? 0, img?.height ?? 0, [...col, a], kind === 'page' ? 'normal' : 'light');
+}
+
 /** 裂け目から昇るもの（landmarks3d の行ごと）。G：(wx, wy, h) → 画面 */
 export function drawChasmRow(g, G, lm, row, T, RH, time, seen) {
   if (row < lm.y || row >= lm.y + lm.h || row === lm.by) return;
   const fill = lm.fill ?? 'abyss';
+  const onGpu = glUnder(), al0 = onGpu ? g.globalAlpha : 1;   // 2026-12-25：GPU にためる（前は、行ごとに 2D で描くので、そのたびに、ためた壁を貼っていた）
   g.save();
   g.globalCompositeOperation = fill === 'books' ? 'source-over' : 'lighter';
   for (let x = lm.x; x < lm.x + lm.w; x++) {
@@ -244,12 +280,14 @@ export function drawChasmRow(g, G, lm, row, T, RH, time, seen) {
       const al = Math.sin(u * Math.PI);
       if (fill === 'spring') {   // やわらかい湯気（ふちのぼけた丸）
         const R = Math.min(40, (5 + u * 10) * q.s);
+        if (onGpu) { moteGL('mist', q, R, R, 0, al * 0.16 * al0); continue; }
         const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
         gr.addColorStop(0, `rgba(255,226,240,${(al * 0.16).toFixed(3)})`);
         gr.addColorStop(1, 'rgba(255,226,240,0)');
         g.fillStyle = gr;
         g.fillRect(q.x - R, q.y - R, R * 2, R * 2);
       } else if (fill === 'books') {   // 舞う頁
+        if (onGpu) { moteGL('page', q, 4 * q.s, 5 * q.s, Math.sin(time * 2 + x + k) * 0.8, al * 0.85 * al0); continue; }
         g.save(); g.translate(q.x, q.y); g.rotate(Math.sin(time * 2 + x + k) * 0.8);
         g.globalAlpha = al * 0.85;
         g.fillStyle = '#e8dcc0'; g.fillRect(-4 * q.s, -5 * q.s, 8 * q.s, 10 * q.s);
@@ -258,6 +296,7 @@ export function drawChasmRow(g, G, lm, row, T, RH, time, seen) {
         const col = fill === 'oubliette' ? '255,90,110' : '255,130,200';
         g.fillStyle = `rgba(${col},${(al * 0.75).toFixed(3)})`;
         const sz = Math.max(1, 2.2 * q.s);
+        if (onGpu) { if (k === 0 && fill === 'abyss') moteGL('heart', q, sz * 3.2, sz * 3.2, 0, al * 0.75 * al0); else moteGL(fill === 'oubliette' ? 'red' : 'pink', q, sz / 2, sz / 2, 0, al * 0.75 * al0); continue; }
         if (k === 0 && fill === 'abyss') { heartPath(g, q.x, q.y, sz * 1.6); g.fill(); } else g.fillRect(q.x - sz / 2, q.y - sz / 2, sz, sz);
       }
     }

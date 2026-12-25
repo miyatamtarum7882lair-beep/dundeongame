@@ -21,7 +21,9 @@ import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { viewZoom } from './viewZoom.js';
 import { drawRiteMarks } from './npcRiteMarks.js';
 import { persp } from './perspective.js';
-import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInBox, glInvalidate, glSceneActive, glSnap, glQuad, glFx, glSceneDebug } from './glScene.js';
+import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glRaw2D, glInBox, glInvalidate, glSceneActive, glSnap, glQuad, glFx, glUnder, glClipBelow, glSceneDebug } from './glScene.js';
+import { drawCellarBarrels, drawCellarBarrelsGL, drawBarsGL, hangLampGL } from './cellarProps.js';   // 地下の樽・鉄格子（2026-12-25 に分けた）
+import { drawPitGL, tint01 } from './pitGL.js';   // 地下の床・壁・水面を GPU で（2026-12-25）
 import { MELT_PROPS } from './meltLayer.js';
 import { MELT, THIN, meltBegin, meltHole, meltAt, meltNear } from './wallMelt.js';   // 手前の壁を、キャラのまわりだけ溶かす（2026-12-24）
 import { cellBox, levelCellBox } from './cellBox.js';   // マスの絵が収まる四角（2026-12-23 に切り出し）
@@ -54,7 +56,7 @@ import { drawLandmarksRow } from './landmarks3d.js';
 import { spanAt, spanAbove, drawSpanPersp, drawSpanFrontRow, drawSpanDeck, drawRiverBridgePersp } from './span3d.js';
 import { drawVoidRow, voidLights, voidThemeOf } from './voidScenery.js';
 import './voidStage1.js';
-import { drawRootCurtainPersp, chasmAt, drawChasmFloor, stage1SpanStyle } from './stage1Craft.js';
+import { drawRootCurtainPersp, chasmAt, drawChasmFloor, chasmGlowGL, stage1SpanStyle } from './stage1Craft.js';
 import { meadowSceneryAt, drawMeadowSceneryPersp, drawVineCurtainPersp } from './voidStage2.js';
 import { roofThemeOf, drawFencePersp } from './voidStage3.js';
 import { setManorRooms } from './voidStage4.js';
@@ -133,73 +135,6 @@ const COLORS = {
   dim: 'rgba(0, 0, 0, 0.55)'
 };
 const STAIR_SHADES = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
-
-/**
- * 酒蔵の樽（2026-12-18 ステージ 3）：マスに、立てた大樽 1 つと、その上に寝かせた小樽。木の板（樽板）の筋・鉄のたが・ふたの木目。
- *   P は地下の床の高さにずらしたもの。左から右へ、丸みの陰影
- */
-function drawCellarBarrels(g, P, x0, y0, T, dim, seed) {
-  const G = (wx, wy, h) => P.ground(x0 + wx, y0 + wy, h);
-  const cx = T / 2, cy = T * 0.55;
-  const H = T * 0.95, r = T * 0.36;
-  const b = G(cx, cy, 0), t = G(cx, cy, H);
-  if (b.z != null && b.z <= 1) return;
-  const side = (p, k) => ({ x: p.x + r * k * p.s, y: p.y });
-  const bulge = (k) => { const m = G(cx, cy, H / 2); return { x: m.x + r * 1.16 * k * m.s, y: m.y }; };
-  // 胴（丸みの陰影）
-  const gr = g.createLinearGradient(b.x - r * b.s, 0, b.x + r * b.s, 0);
-  const wood = ['#5a3418', '#8a5428', '#a86a36', '#7a4822', '#3e220e'];
-  wood.forEach((c, k) => gr.addColorStop(k / (wood.length - 1), c));
-  g.save();
-  g.fillStyle = gr;
-  g.beginPath();
-  const lb = side(b, -1), rb = side(b, 1), lt = side(t, -1), rt = side(t, 1), lm = bulge(-1), rm = bulge(1);
-  g.moveTo(lb.x, lb.y);
-  g.quadraticCurveTo(lm.x * 2 - (lb.x + lt.x) / 2, lm.y * 2 - (lb.y + lt.y) / 2, lt.x, lt.y);
-  g.lineTo(rt.x, rt.y);
-  g.quadraticCurveTo(rm.x * 2 - (rb.x + rt.x) / 2, rm.y * 2 - (rb.y + rt.y) / 2, rb.x, rb.y);
-  g.closePath();
-  g.fill();
-  // 樽板の筋
-  g.strokeStyle = 'rgba(40,20,8,0.45)';
-  g.lineWidth = Math.max(1, b.s);
-  for (const k of [-0.6, -0.2, 0.2, 0.6]) {
-    const p0 = side(b, k), p1 = side(t, k), pm = G(cx, cy, H / 2);
-    g.beginPath(); g.moveTo(p0.x, p0.y); g.quadraticCurveTo(pm.x + r * 1.16 * k * pm.s, pm.y, p1.x, p1.y); g.stroke();
-  }
-  // 鉄のたが
-  for (const u of [0.14, 0.4, 0.6, 0.86]) {
-    const p = G(cx, cy, H * u);
-    const bw = r * (1 + 0.16 * Math.sin(Math.PI * u)) * p.s;
-    g.strokeStyle = '#2a2026';
-    g.lineWidth = Math.max(1.5, 2.6 * p.s);
-    g.beginPath(); g.ellipse(p.x, p.y, bw, bw * 0.32, 0, 0, Math.PI); g.stroke();
-    g.strokeStyle = 'rgba(200,180,200,0.35)';
-    g.lineWidth = Math.max(1, p.s);
-    g.beginPath(); g.ellipse(p.x, p.y - 1.5 * p.s, bw * 0.9, bw * 0.28, 0, Math.PI * 0.15, Math.PI * 0.55); g.stroke();
-  }
-  // ふた
-  g.fillStyle = '#9a6634';
-  g.beginPath(); g.ellipse(t.x, t.y, r * t.s, r * 0.36 * t.s, 0, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = 'rgba(60,30,10,0.5)';
-  g.lineWidth = Math.max(1, t.s);
-  for (const k of [-0.4, 0, 0.4]) { g.beginPath(); g.moveTo(t.x - r * 0.9 * t.s * Math.sqrt(1 - k * k), t.y + r * 0.36 * k * t.s); g.lineTo(t.x + r * 0.9 * t.s * Math.sqrt(1 - k * k), t.y + r * 0.36 * k * t.s); g.stroke(); }
-  g.strokeStyle = '#2a2026';
-  g.lineWidth = Math.max(1.5, 2 * t.s);
-  g.beginPath(); g.ellipse(t.x, t.y, r * t.s, r * 0.36 * t.s, 0, 0, Math.PI * 2); g.stroke();
-  // 栓と、こぼれたお酒のしみ（ハートの形の焼き印）
-  const sp = G(cx, cy + r * 0.9, H * 0.3);
-  g.fillStyle = '#c08048';
-  g.beginPath(); g.arc(sp.x, sp.y, 2.2 * sp.s, 0, Math.PI * 2); g.fill();
-  if ((seed % 3) === 0) {
-    const hp = G(cx, cy + r, H * 0.62);
-    g.fillStyle = 'rgba(255,120,190,0.55)';
-    const s2 = 4 * hp.s;
-    g.beginPath(); g.moveTo(hp.x, hp.y + s2 * 0.9); g.bezierCurveTo(hp.x - s2 * 1.3, hp.y - s2 * 0.1, hp.x - s2 * 0.6, hp.y - s2 * 1.1, hp.x, hp.y - s2 * 0.35); g.bezierCurveTo(hp.x + s2 * 0.6, hp.y - s2 * 1.1, hp.x + s2 * 1.3, hp.y - s2 * 0.1, hp.x, hp.y + s2 * 0.9); g.fill();
-  }
-  if (dim) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(lb.x - 4, t.y - 20, (rb.x - lb.x) + 8, b.y - t.y + 30); }
-  g.restore();
-}
 
 /**
  * 地面の切り口を描くマス（2026-12-18。cellarCapRow）：地上（高さ 0 以上）のマスのうち、北の 8 行・左右 2 列のどこかに地下があるもの。地図ごとに 1 度だけ作る
@@ -1885,11 +1820,12 @@ export class DungeonView {
           const i = y * map.w + x;
           if (map.height && map.height[i] < 0 && map.tiles[i] === TILE.WALL) {   // 地下室の格子・仕切り（2026-12-02）
             const wb = map.height[i] * levelH(map, PC);
+            if (map.deco[i] === DECO.WATER) continue;   // 地下の水（水面は床の絵。2026-12-18）
+            if (glWalls && this.underWallGL(map, x, y, cam, wb, { alpha: farCut(y), dim: !map.visible[i], time, shelf: false, WH: map.deco[i] === DECO.SHELF ? Math.min(WH, -wb) * (PC.shelfK ?? 0.6) : WH })) continue;
             gm.save();
             if (cellarK < 0.5) clipBelowFloor(gm, persp, x * T - camX, y * T - camYt, T);   // 2026-12-03：上の階からは、床の下に隠れる（部屋の床に、格子が透けて見えていた）
             const Pw = { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) };
             if (cellarK >= 0.5 && this._heroBox && y > this._heroBox.row) gm.globalAlpha *= 0.35;   // 地下にいる：主人公より手前の柱・樽は薄く（2026-12-18）
-            if (map.deco[i] === DECO.WATER) { gm.restore(); continue; }   // 地下の水（水面は床の絵。2026-12-18）
             if (map.deco[i] === DECO.BARS) drawBarsPersp(gm, map, x, y, T, persp, cam, { dim: !map.visible[i], base: wb });
             else if (map.deco[i] === DECO.BARREL) drawCellarBarrels(gm, Pw, x * T - camX, y * T - camYt, T, !map.visible[i], x * 31 + y * 17);   // 酒蔵・湯沸かしの湯桶・食料庫（2026-12-18）
             else drawWallPersp(gm, map, x, y, T, Pw, cam, { time, dim: !map.visible[i], WH: Math.min(WH, -wb) * (map.deco[i] === DECO.SHELF ? PC.shelfK ?? 0.6 : 1) });
@@ -1900,6 +1836,7 @@ export class DungeonView {
           const glw = glWalls && mansionWallGLAt(map, exp, x, y);   // 壁紙の壁（GPU）。ほかは 2D：背の高い壁の仲間（肖像画・本棚・生け垣）と、置き物
           const mA = glw ? wallA(i) : map.tiles[i] === TILE.WALL && mansionTallAt(map, exp, x, y) ? solidA(i) : propA(i);
           if (glw) fxWall(i, y); else glFx();
+          if (cellarK >= 0.5 && map.tiles[i] === TILE.WALL && !map.deco[i] && cellarRim(i) && glUnder()) { fxWall(i, y); const ok = drawWallGL(map, x, y, T, persp, cam, { time, alpha: wallA(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 184, torch: false }); glFx(); if (ok) continue; }
           if (cellarK >= 0.5 && map.tiles[i] === TILE.WALL && !map.deco[i] && cellarRim(i)) { drawWallPersp(gm, map, x, y, T, persp, cam, { time, alpha: solidA(i), dim: !map.visible[i], WH: PC.mansionWallH ?? 184, torch: false }); continue; }   // 2026-12-18：地下にいる：地下のまわりの壁は、石の壁（部屋の壁紙ではなく）
           // 2026-12-19：部屋の置き物（2D の椅子・寝台・衣装だんす・手すり・卓）は、そのマスのまわり（MANSION_BOX）に収まる。
           //   ためた壁が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox。前は、置き物のある行ごとに貼っていた）
@@ -1947,8 +1884,9 @@ export class DungeonView {
         const wb = map.height && map.height[i] < 0 ? map.height[i] * levelH(map, PC) : 0;   // 地下室の中の格子・仕切り
         const shelfK = dk === DECO.SHELF ? PC.shelfK ?? 0.6 : 1;   // 2026-12-10：本棚の列は、壁より低く（狭い通路の奥が見えるように）
         const cutW = cellarK > 0.5 && this._heroBox && y > this._heroBox.row;   // 2026-12-18：地下にいる：主人公より手前の壁は、主人公の姿の所をくり抜く（2D で描く。heroWindowDraw）
+        if (glWalls && (wb || dk === DECO.BARS) && this.underWallGL(map, x, y, cam, wb, { alpha: wallA(i), dim, time, WH: WH * shelfK })) continue;   // 2026-12-25：地下の壁・格子・樽も GPU で（手前の壁は、地上と同じように、主人公のまわりだけ溶ける）
         fxWall(i, y);
-        if (glWalls && !cutW && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallA(i), WH: WH * tallK * shelfK })) { glFx(); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: solidA(i, WH), dim, time }); mirrorOn(x, y, i, dim); continue; }
+        if (glWalls && (!cutW || glUnder()) && dk !== DECO.BARS && !wb && dk !== DECO.RAIL && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf: dk === DECO.SHELF, alpha: wallA(i), WH: WH * tallK * shelfK })) { glFx(); if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: solidA(i, WH), dim, time }); mirrorOn(x, y, i, dim); continue; }
         glFx();
         glFlush();
         const wA = dk === DECO.RAIL || dk === DECO.BARREL ? propA(i) : solidA(i, WH * tallK * shelfK);
@@ -2311,9 +2249,10 @@ export class DungeonView {
         if (e && !an) return e;
         if (e) return paintTile(T, x, y, (gs) => { gs.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T); gs.translate((x - sx) * T, (y - sy) * T); an(gs, exp, map, sx, sy, T, time); }, 'raised');
       }
-      if (!mansion && this.keepCaps && this.capStill(map, kind, k)) {   // 2026-12-25：城・迷宮・草原・街の、動かない高台と地下の床も（前は、見えている段のマスを 1 コマに 30 枚ほど描き直して、GPU へ送り直していた）
+      const glow = under && kind === 'dungeon' && chasmAt(map, sx, sy);   // 奈落の裂け目の底：動く光は、GPU で別に重ねる（chasmGlowGL）。絵は覚えておける
+      if (!mansion && this.keepCaps && (glow || this.capStill(map, kind, k))) {   // 2026-12-25：城・迷宮・草原・街の、動かない高台と地下の床も（前は、見えている段のマスを 1 コマに 30 枚ほど描き直して、GPU へ送り直していた）
         const seen = kind === 'meadow' ? `:${map.explored[k]}${map.visible[k]}${map.camp?.invasion ?? 0}` : '';   // 草原は、見えていない所の暗さまで、床の絵に入っている
-        const e = this.tileSlot(map, `c${y * map.w + x}:${k}`, this.floorSig(map, sx, sy) + seen, x, y, (gs) => paintCap(gs, 0));
+        const e = this.tileSlot(map, `c${y * map.w + x}:${k}`, this.floorSig(map, sx, sy) + seen, x, y, (gs) => paintCap(gs, glow ? null : 0));
         if (e) return e;
       }
       return paintTile(T, x, y, (gs) => paintCap(gs, time), 'raised');
@@ -2349,21 +2288,27 @@ export class DungeonView {
     const heroTop = exp.hero ? standTop(map, exp.hero.tx, exp.hero.ty) : 0;
     const fadeFront = (x, top) => hp && y > hp.y + 0.2 && y <= hp.y + 1 + Math.max(1, (top - heroTop) / 2) && Math.abs(x - hp.x) <= 1.6 + (top - heroTop) / 3 && top > heroTop;
     // 2026-12-04：高い所の箱は、GPU が使えれば GPU にためる（ui/glScene.js）。段・穴・梯子は 2D（g が包まれていれば、ためた面を先に貼ってから）
-    const onGpu = glSceneActive();
+    const onGpu = glSceneActive(), under = glUnder();
     for (const x of xs) {
       const i = y * map.w + x;
       const pillar = kind === 'meadow' && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.NONE && map.height?.[i] < 0;   // 草原の地下の柱（上は地面の高さ）
       const top0 = pillar ? 0 : stairAt(map, x, y)?.top ?? levelAt(map, x, y);
       const ghost = ghostRow && top0 > heroLv;
       // 2026-12-24：主人公より手前の高い台・段も、不透明のまま。GPU の箱は、主人公の体のまわりだけ溶ける（ui/wallMelt.js）。2D の段は、姿の所をくり抜く
-      if (onGpu && !ghost && !spanAt(map, x, y) && !stairAt(map, x, y) && levelAt(map, x, y) > 0) {
+      if (onGpu && (!ghost || under) && !spanAt(map, x, y) && !stairAt(map, x, y) && levelAt(map, x, y) > 0) {
         glFx(y, 1, this._farFog?.(y) ?? 0);
-        const done = this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, this._farCut?.(y) ?? 1);
+        const done = this.raisedBoxGL(map, exp, x, y, camX, camY, kind, PAL, RH, solid, inside, capOf, (ghost ? 0.22 : 1) * (this._farCut?.(y) ?? 1));
         glFx();
         if (done) continue;
       }
       const al = (ghost ? (stairAt(map, x, y) ? 0.12 : 0.22) : !onGpu && fadeFront(x, top0) ? 0.32 : 1) * (this._farFade?.(y) ?? 1);   // 2026-12-18：手前の段は、もっと薄く（前は、白っぽい段の塊が画面の下をふさいでいた）   // 主人公より高いものだけ。遠くの端は薄く（2026-12-06）
       const cut = ghost || fadeFront(x, top0);   // 2026-12-18：透かす段・台は、主人公の姿の所をくり抜く（薄くても、足や体に段の面が重なっていた）
+      if (under && !spanAt(map, x, y) && !stairAt(map, x, y) && levelAt(map, x, y) < 0) {   // 2026-12-25：地下の床・壁・水・土の柱も、GPU の面で（前は 2D。地下の 1 コマの半分が、ここだった）
+        if (cut) glFx(y, 1, this._farFog?.(y) ?? 0); else glFx(-1000, 0, this._farFog?.(y) ?? 0);   // くり抜くのは、透かす行だけ
+        this.levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf, (ghost ? 0.22 : 1) * (this._farCut?.(y) ?? 1), time);
+        glFx();
+        continue;
+      }
       if (spanAt(map, x, y)) {   // 立体の橋（2026-12-10。ui/span3d.js）：箱ではなく、アーチの橋と手すり
         g.save();
         g.globalAlpha *= al;
@@ -2400,6 +2345,7 @@ export class DungeonView {
       if (a.z != null && a.z <= 1) continue;
       const s = c.s;
       const flick = 0.85 + 0.15 * Math.sin(time * 7 + q.x * 13);
+      if (glUnder()) { hangLampGL(a, b, c, flick, col, this._farFade?.(y) ?? 1); continue; }
       g.save();
       g.globalAlpha *= this._farFade?.(y) ?? 1;
       g.strokeStyle = '#2a1e18';
@@ -2438,6 +2384,22 @@ export class DungeonView {
     const fill = meadow ? '#15110b' : city ? '#110c18' : '#120c1a';
     const lip = meadow ? 'rgba(120, 160, 84, 0.45)' : city ? 'rgba(255, 120, 200, 0.35)' : 'rgba(150, 128, 190, 0.4)';   // 街：歩道のふちに、ネオンの照り返し
     const low = (x, yy) => x >= 0 && yy >= 0 && x < map.w && yy < map.h && !mask[yy * map.w + x] && (map.height[yy * map.w + x] < 0 || (stairAt(map, x, yy)?.bot ?? 0) < 0);
+    if (glUnder()) {   // 2026-12-25：GPU の面で（前は、1 行ごとに 2D で描くので、そのたびに、ためた面を貼っていた）
+      const al = k * 0.88 * (this._farFade?.(y) ?? 1);
+      const cells = [];
+      for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) if (mask[y * map.w + x]) cells.push(x);
+      const at = (x) => { const x0 = x * T - camX, y0 = y * T - camYt; return [persp.ground(x0, y0, 0), persp.ground(x0 + T, y0, 0), persp.ground(x0 + T, y0 + T, 0), persp.ground(x0, y0 + T, 0)]; };
+      const F = tint01(fill, al), L = tint01(lip, al);
+      for (const x of cells) glQuad(null, ...at(x), 0, 0, 0, 0, F);
+      const line = (p, q, dx, dy) => glQuad(null, { x: p.x - dx, y: p.y - dy }, { x: (dx ? p : q).x + dx, y: (dx ? p : q).y - dy }, { x: q.x + dx, y: q.y + dy }, { x: (dx ? q : p).x - dx, y: (dx ? q : p).y + dy }, 0, 0, 0, 0, L);   // 太さ 1.5 の線（横は上下に、縦は左右に広げる）
+      for (const x of cells) {
+        const [A, B, C, D] = at(x);
+        if (low(x, y - 1)) line(A, B, 0, 0.75);
+        if (low(x - 1, y)) line(A, D, 0.75, 0);
+        if (low(x + 1, y)) line(B, C, 0.75, 0);
+      }
+      return;
+    }
     const draw = (a) => {
       g.save();
       g.globalAlpha *= a * k * 0.88 * (this._farFade?.(y) ?? 1);   // 少しだけ透かす：奥の地下が、土ごしにうっすら分かる（下りる先の見当がつく）
@@ -2497,8 +2459,18 @@ export class DungeonView {
     }
   }
 
-  /** 段・高い所・穴の 1 マス（2D） */
-  levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf) {
+  /** 穴 1 マス（levels3d の drawPitPersp と同じ引数）。glA：GPU にためるときの濃さ（null なら 2D） */
+  pit(g, P, x0, y0, T, D, opts, glA = null) {
+    if (glA == null) { drawPitPersp(g, P, x0, y0, T, D, opts); return; }
+    if (drawPitGL(P, x0, y0, T, D, opts, glA)) return;
+    g.save();   // 床の絵が、アトラスに入りきらない：2D で
+    g.globalAlpha = glA;
+    drawPitPersp(g, P, x0, y0, T, D, opts.water ? { ...opts, cap: waterCapArt(opts.water.look, T, opts.water.x, opts.water.y, opts.water.time) } : opts);
+    g.restore();
+  }
+
+  /** 段・高い所・穴の 1 マス（2D）。glA：GPU にためるときの濃さ（低い床・水・草原の地下の柱だけ。null なら 2D） */
+  levelCell2D(g, map, exp, x, y, i, camX, camY, kind, mansion, PAL, RH, solid, inside, capOf, glA = null, time = 0) {
     const T = this.B.tile.size;
     const hall = castleHallCell(map, x, y);   // 淫魔城の大階段（2026-12-05）：どの階でも赤い絨毯の段。カメラが段の中まで下りるので、穴の口で切らない
     if (hall) PAL = RELIEF_PAL.brothel;
@@ -2506,7 +2478,7 @@ export class DungeonView {
       const x0 = x * T - camX;
       const y0 = y * T - camY;
       const dim = !map.visible[i];
-      if (kind === 'meadow' && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.NONE && map.height?.[i] < 0) { this.cavePillar2D(g, map, x, y, i, x0, y0, T, RH, PAL, inside, capOf, dim); return; }
+      if (kind === 'meadow' && map.tiles[i] === TILE.WALL && map.deco[i] === DECO.NONE && map.height?.[i] < 0) { this.cavePillar2D(g, map, x, y, i, x0, y0, T, RH, PAL, inside, capOf, dim, glA); return; }
       const st = stairAt(map, x, y);
       if (st && st.bot < 0) {   // 下る段（窪地・地下室への階段）：穴の内側の壁を先に
         const higherS = (dx, dy) => { const nx = x + dx; const ny = y + dy; if (!inside(nx, ny)) return true; return map.tiles[ny * map.w + nx] === TILE.WALL || levelAt(map, nx, ny) > st.bot; };
@@ -2557,37 +2529,74 @@ export class DungeonView {
         if (map.tiles[k2] === TILE.WALL && map.deco[k2] === DECO.WATER && map.height?.[k2] < 0) return false;   // 地下の水路・水槽（2026-12-18）：水面は通路より低い
         return s2 ? s2.bot > lv : levelAt(map, nx, ny) > lv || map.tiles[ny * map.w + nx] === TILE.WALL;
       };
-      if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { this.canalCell2D(g, map, x, y, i, lv, x0, y0, T, RH, PAL, higher, inside, kind); return; }
-      drawPitPersp(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL) && !spanAbove(map, x, y), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: hall || (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: (this.cellarK ?? 0) > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1, masonry: kind !== 'meadow', wallArt: kind === 'meadow' ? caveWallArt(map.terrain, T, -lv * RH, Math.floor(tileHash(x, y, 7301) * 3)) : null });   // 2026-12-15：石積みの目地   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
+      if (map.tiles[i] === TILE.WALL && map.deco[i] === DECO.WATER) { this.canalCell2D(g, map, x, y, i, lv, x0, y0, T, RH, PAL, higher, inside, kind, glA); return; }
+      const cf = glA != null && kind === 'dungeon' ? chasmAt(map, x, y) : null;
+      this.pit(g, persp, x0, y0, T, -lv * RH, { cap: capOf(x), over: cf ? (h, a) => chasmGlowGL(persp, x0, y0, T, h, { x, y, time, fill: cf }, a) : null, walls: { n: higher(0, -1) && !(map.height[(y - 1) * map.w + x] < 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL) && !spanAbove(map, x, y), w: higher(-1, 0), e: higher(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: hall || (this.cellarK ?? 0) > 0.5 || (inside(x, y + 1) && map.tiles[(y + 1) * map.w + x] !== TILE.WALL && (stairAt(map, x, y + 1) ? stairAt(map, x, y + 1).bot <= lv : levelAt(map, x, y + 1) <= lv)), wallsAlpha: (this.cellarK ?? 0) > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1, masonry: kind !== 'meadow', wallArt: kind === 'meadow' ? caveWallArt(map.terrain, T, -lv * RH, Math.floor(tileHash(x, y, 7301) * 3)) : null }, glA);   // 2026-12-15：石積みの目地   // 2026-12-03：南も同じ低さ（縦に続く溝）なら、手前のふちで切らない（前は、細い溝の底が見えず真っ黒）
       if (map.deco[i] === DECO.BRIDGE && lv < 0) this.underBridgesRow(g, map, y, x, x, { x: camX, y: camY }, 'back');   // 地下水路の石橋（2026-12-18）：アーチと奥の手すり
     }
   }
 
+  /**
+   * 地下の壁・本棚・鉄格子・樽の 1 マスを、GPU で（2026-12-25）。ためられたら true（false なら、呼んだ所が 2D で描く）
+   *   wb：地下の床の高さ（0 なら地上。地上の鉄格子も、ここで）。地上から見るとき（cellarK < 0.5）は、手前の床のふちより下を描かない
+   *   前は、主人公より手前の壁を、姿の所をくり抜くために、2D で 3 回重ねて描いていた（heroWindowDraw）。GPU なら、点ごとに溶ける
+   */
+  underWallGL(map, x, y, cam, wb, { alpha = 1, dim = false, time = 0, WH = 110, h = null, shelf = map.deco[y * map.w + x] === DECO.SHELF } = {}) {
+    if (!glUnder()) return false;
+    const T = this.B.tile.size;
+    const i = y * map.w + x;
+    const dk = map.deco[i];
+    const x0 = x * T - cam.x, y0 = y * T - cam.y;
+    const P = wb ? { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) } : persp;
+    const thing = dk === DECO.BARS || dk === DECO.BARREL;
+    glFx(y, thing ? 1 : this._alphas?.kindOf(i) ?? 0, this._farFog?.(y) ?? 0);
+    if (wb && (this.cellarK ?? 0) < 0.5) glClipBelow(persp.ground(x0, y0 + T, 0).y);
+    const ok = dk === DECO.BARS ? drawBarsGL(map, x, y, T, P, cam, { dim, alpha, h })
+      : dk === DECO.BARREL ? drawCellarBarrelsGL(P, x0, y0, T, x * 31 + y * 17, { dim, alpha })
+      : drawWallGL(map, x, y, T, P, cam, { time, dim, shelf, alpha, WH: wb ? Math.min(WH, -wb) : WH });
+    glClipBelow();
+    glFx();
+    return ok;
+  }
+
   /** 草原の地下の柱（2026-12-18）：ほら穴の中の、土と岩の柱・根のトンネルの太い根の柱。地下の床から地面の高さまで（上は草） */
-  cavePillar2D(g, map, x, y, i, x0, y0, T, RH, PAL, inside, capOf, dim) {
+  cavePillar2D(g, map, x, y, i, x0, y0, T, RH, PAL, inside, capOf, dim, glA = null) {
     const base = map.height[i] * RH;
     const P2 = Object.create(persp);
     P2.ground = (wx, wy, hh = 0) => persp.ground(wx, wy, hh + base);
     const open = (dx, dy) => { const nx = x + dx, ny = y + dy; if (!inside(nx, ny)) return false; const k = ny * map.w + nx; return (map.tiles[k] !== TILE.WALL || map.deco[k] === DECO.WATER) && map.height[k] < 0; };
     const ef = earthFaceArt(map.terrain, T, RH, -map.height[i], Math.floor(tileHash(x, y, 7302) * 3));
-    drawBox(g, P2, x0, y0, T, -base, { cap: capOf(x), faceColor: PAL.face, sideColor: PAL.side, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), ...(ef ? { face: ef, sideImg: ef, stories: 1, lit: true } : {}) });
+    const c0 = capOf(x);
+    const opts = { cap: c0, faceColor: PAL.face, sideColor: PAL.side, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), ...(ef ? { face: ef, sideImg: ef, stories: 1, lit: true } : {}) };
+    if (glA != null) {
+      const cap = c0?.img ? c0 : glSnap(c0);   // 覚えた絵のページ（tileSlot）はそのまま。使い回しのキャンバスは、いまの中身を写す
+      if (cap && drawBoxGL(P2, x0, y0, T, -base, { ...opts, cap }, { alpha: glA, tint: dim ? [0.5, 0.5, 0.5] : null })) return;
+      g.save();
+      g.globalAlpha = glA;
+      this.cavePillar2D(g, map, x, y, i, x0, y0, T, RH, PAL, inside, capOf, dim);
+      g.restore();
+      return;
+    }
+    drawBox(g, P2, x0, y0, T, -base, opts);
     if (dim) shadeBoxPersp(g, P2, x0, y0, x0 + T, y0 + T, 0, -base, 'rgba(0,0,0,0.5)');
   }
 
   /**
    * 地下の水路・水槽の 1 マス（2026-12-18）：通路の高さまでの穴（まわりの岩の面）→ その底から、さらに WATER_DROP 低い水面（水路のふちの石の面）
    */
-  canalCell2D(g, map, x, y, i, lv, x0, y0, T, RH, PAL, higher, inside, kind = 'dungeon') {
+  canalCell2D(g, map, x, y, i, lv, x0, y0, T, RH, PAL, higher, inside, kind = 'dungeon', glA = null) {
     const dim = !map.visible[i];
     const D0 = -lv * RH;
     const rockAt = (dx, dy) => { const nx = x + dx, ny = y + dy; if (!inside(nx, ny)) return true; const k = ny * map.w + nx; return map.tiles[k] === TILE.WALL && map.deco[k] !== DECO.WATER; };
     const waterAt = (dx, dy) => { const nx = x + dx, ny = y + dy; if (!inside(nx, ny)) return false; const k = ny * map.w + nx; return map.tiles[k] === TILE.WALL && map.deco[k] === DECO.WATER; };
     const cellar = (this.cellarK ?? 0) > 0.5;
-    drawPitPersp(g, persp, x0, y0, T, D0, { walls: { n: rockAt(0, -1) && !(map.height[(y - 1) * map.w + x] < 0), w: rockAt(-1, 0), e: rockAt(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: cellar || waterAt(0, 1) || !rockAt(0, 1), wallsAlpha: cellar && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1, masonry: kind !== 'meadow', wallArt: kind === 'meadow' ? caveWallArt(map.terrain, T, D0, Math.floor(tileHash(x, y, 7301) * 3)) : null });   // 2026-12-18：草原の地下の水は、土と岩の壁
+    this.pit(g, persp, x0, y0, T, D0, { walls: { n: rockAt(0, -1) && !(map.height[(y - 1) * map.w + x] < 0), w: rockAt(-1, 0), e: rockAt(1, 0) }, dim, wallCol: PAL.pitWall, northCol: PAL.pitNorth, lipCol: PAL.edge, noClip: cellar || waterAt(0, 1) || !rockAt(0, 1), wallsAlpha: cellar && this.heroPos && y > Math.round(this.heroPos.y) ? 0.18 : 1, masonry: kind !== 'meadow', wallArt: kind === 'meadow' ? caveWallArt(map.terrain, T, D0, Math.floor(tileHash(x, y, 7301) * 3)) : null }, glA);   // 2026-12-18：草原の地下の水は、土と岩の壁
     const P2 = Object.create(persp);
     P2.ground = (wx, wy, hh = 0) => persp.ground(wx, wy, hh - D0);
-    const cap = this._real ? waterCapArt(this._real, T, x, y, performance.now() / 1000) : null;
-    drawPitPersp(g, P2, x0, y0, T, WATER_DROP, { cap, walls: { n: !waterAt(0, -1), w: !waterAt(-1, 0), e: !waterAt(1, 0) }, dim, wallCol: this._real?.canalWall ?? '#4a3c64', northCol: this._real?.canalNorth ?? '#5a4a78', lipCol: 'rgba(230,214,255,0.55)', noClip: waterAt(0, 1), masonry: false });
+    const time = performance.now() / 1000;
+    const water = glA != null && this._real ? { look: this._real, x, y, time } : null;   // GPU：水の絵を毎コマ送らない（ui/pitGL.js の waterGL）
+    const cap = !water && this._real ? waterCapArt(this._real, T, x, y, time) : null;
+    this.pit(g, P2, x0, y0, T, WATER_DROP, { cap, water, walls: { n: !waterAt(0, -1), w: !waterAt(-1, 0), e: !waterAt(1, 0) }, dim, wallCol: this._real?.canalWall ?? '#4a3c64', northCol: this._real?.canalNorth ?? '#5a4a78', lipCol: 'rgba(230,214,255,0.55)', noClip: waterAt(0, 1), masonry: false }, glA);
     void higher;
   }
 
@@ -3417,6 +3426,7 @@ export class DungeonView {
         const Pb = { ...persp, ground: (wx, wy, hh = 0) => persp.ground(wx, wy, hh + wb) };
         const dim = !map.visible[i];
         const al = cellarK > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) + 0.5 ? 0.35 : 1;
+        if (this.underWallGL(map, x, y, cam, wb, { alpha: this._farCut?.(y) ?? 1, dim, time, shelf: false, WH: -wb })) continue;
         g.save();
         if (cellarK < 0.5) clipBelowFloor(g, persp, x * T - cam.x, y * T - cam.y, T);
         if (al < 1) g.globalAlpha *= al;
