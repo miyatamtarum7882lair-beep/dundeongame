@@ -10,12 +10,14 @@ import { webCfg, treeFlag } from '../../skillTree.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, pick } from '../common.js';
 import { webShot } from '../../skillTree.js';
+import { blownKissCfg, kissApproach, kissPitch } from '../../blownKiss.js';
 
 const ID = 'kissBunny';
 const K_LIPS = 'kissBunny.lips';
 const SYS = STAGE3_DIALOGUE[ID].sys;
 const cfg = (c) => webCfg(c.p, ID, c.B);   // スキルウェブの cfg の効果を重ねた数値（battle/skillTree.js）
 const AIM_SEC = 0.4;
+const THROW_PITCH = 1.02;   // 投げた音の高さ（2026-12-25。ほかの子は data/girlShots.js の se.pitch）
 
 export const lipsOf = (c) => c.meter(K_LIPS);
 
@@ -115,6 +117,8 @@ export const kissBunnyKit = {
       k.t += dt;
       // 飛んでいるあいだ：近づいてくる音（そのキスのいる方向から。2026-11-29）
       const u = Math.min(1, k.t / k.dur);
+      const BK = blownKissCfg(this.B);   // 2026-12-25：「ちゅっ」のかわりに、近づく合図（battle/blownKiss.js）
+      if (BK) { kissApproach(this, BK, k, kissPitch(BK, THROW_PITCH, k.size)); k.sfx1 = k.sfx2 = true; }
       if (!k.sfx1 && u >= 0.45) { k.sfx1 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.45 }); }
       if (!k.sfx2 && u >= 0.8) { k.sfx2 = true; this.emit('se', { id: 'kissAir', tx: k.fx + (k.tx - k.fx) * u, ty: k.fy + (k.ty - k.fy) * u, gain: 0.6 }); }
       if (k.t < k.dur) continue;
@@ -126,6 +130,7 @@ export const kissBunnyKit = {
         if (this.exp.kbStreak?.n >= 2 && owner) this.speak(owner, 'あ、よけた……連続、切れちゃった');
         if (this.exp.kbStreak) this.exp.kbStreak.n = 0;   // 外れた：連続が切れる
         this.shotStreakMiss?.(owner);   // 連続ヒット（2026-12-01）も切れる
+        if (BK && !this.bound && !this.defeated && this.exp.map.isVisible(k.tx, k.ty)) this.emit('se', { id: 'missWhoosh', tx: k.tx, ty: k.ty, gain: BK.missGain });   // 2026-12-25：よけた音（前は無音）
         (this.exp.kbLips ??= []).push({ x: k.tx, y: k.ty, until: (this.exp.turnCount ?? 0) + 3 });
         if (owner && Math.random() < 0.3) this.speak(owner, pick(SYS.miss));
       }
@@ -141,7 +146,8 @@ export const kissBunnyKit = {
         const dist = Math.max(1, Math.hypot(hero.tx - e.tx, hero.ty - e.ty));
         const SM = this.shotStreakMods?.(e) ?? { k: 0, sizeMul: 1, speedMul: 1 };   // 連続ヒット（2026-12-01）：大きく・遅く
         kisses.push({ owner: e.id, fx: e.tx, fy: e.ty, tx: hero.tx, ty: hero.ty, t: 0, size: SM.sizeMul, dur: dist / (C.speedTiles * webShot(this.p, ID, this.B).speed * (this.B.shots?.speedMul ?? 1) * SM.speedMul) });
-        this.emit('se', { id: 'kittenBlowKiss', tx: e.tx, ty: e.ty, gain: 0.8 });   // 投げた音（彼女の方向から）
+        const BK = blownKissCfg(this.B);
+        this.emit('se', { id: 'kittenBlowKiss', tx: e.tx, ty: e.ty, gain: 0.8, ...(BK ? { pitch: kissPitch(BK, THROW_PITCH, SM.sizeMul) } : {}) });   // 投げた音（彼女の方向から。2026-12-25：大きいほど低く）
         this.emit('anim', { unit: e, tag: 'attack_down' });
         if (Math.random() < 0.4) this.speak(e, pick(SYS.throw));
         continue;

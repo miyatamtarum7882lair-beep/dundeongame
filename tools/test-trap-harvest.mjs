@@ -49,10 +49,11 @@ const H = B.trapHarvest;
   t.exp.spawnEnemy('kissDevil', t.hero.tx + 4, t.hero.ty, 30);
   t.exp.floorTraps = [{ x: t.hero.tx, y: t.hero.ty, id: 'pitfall', revealed: false }];
   t.c.stepFloorTrap(t.hero.tx, t.hero.ty);
-  const n0 = t.c.spills().length;
+  const spilt = () => t.c.spills().reduce((a, x) => a + x.exp, 0);   // 2026-12-25：同じマスに落ちた雫は 1 つにまとまるので、数でなく量で見る（たまに落ちていた）
+  const n0 = spilt();
   assert.ok(n0 > 0, 'はまった瞬間に、こぼれる');
   t.c.trapTurn();
-  assert.ok(t.c.spills().length > n0, '毎ターン、こぼれる');
+  assert.ok(spilt() > n0, '毎ターン、こぼれる');
 }
 // ---- 引き寄せの鎖：毎ターン引き寄せられ、着いたら拘束 ----
 {

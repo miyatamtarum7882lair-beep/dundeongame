@@ -584,6 +584,15 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 900, f1: 2400, q: 1, start: 0.06, dur: 0.22, gain: 0.05, attack: 0.08 });
     chime(rig, { f: 2093, start: 0.08, dur: 0.5, gain: 0.025, bright: 1.3 });
   },
+  // 投げキッスが近づいてくる合図（2026-12-25。battle/blownKiss.js）：口の音ではなく、やわらかい風と、小さな鈴。step 0 → 2 で、ミ・ソ・ド と上がって「ちゅっ」に着く
+  kissDrift(rig) {
+    const k = Math.max(0, Math.min(2, Math.round(rig.params?.step ?? 0)));
+    const f = [659, 784, 1047][k];
+    noise(rig, { filter: 'bandpass', f0: 420 + 110 * k, f1: 900 + 260 * k, q: 0.9, dur: 0.26, gain: 0.11, attack: 0.14 });
+    tone(rig, { type: 'sine', f0: f, start: 0.04, dur: 0.28, gain: 0.075, attack: 0.012 });
+    tone(rig, { type: 'triangle', f0: f * 1.004, start: 0.04, dur: 0.2, gain: 0.03, attack: 0.016 });
+    tone(rig, { type: 'sine', f0: f * 2, start: 0.045, dur: 0.12, gain: 0.014, attack: 0.006 });
+  },
   // 像にひび：石が、ぴしっ
   statueCrack(rig) {
     noise(rig, { filter: 'highpass', f0: 2600, f1: 1800, q: 1, dur: 0.03, gain: 0.2, attack: 0.001 });

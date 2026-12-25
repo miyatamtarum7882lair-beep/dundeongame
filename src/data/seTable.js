@@ -181,6 +181,7 @@ export const SE_TABLE = {
   // ---- 敵の固有技・状態異常・選択肢（enemySynth.js）----
   heartPop: { synth: 'heartPop', gain: 0.8, spatial: true },
   missWhoosh: { synth: 'missWhoosh', gain: 0.8, spatial: true },
+  kissDrift: { synth: 'kissDrift', gain: 0.9, spatial: true },   // 投げキッスが近づいてくる合図（2026-12-25。battle/blownKiss.js）
   skillEvolve: { synth: 'skillEvolve', gain: 0.9, spatial: false },
   ultimateCharge: { synth: 'ultimateCharge', gain: 1.0, spatial: true },
   ultimateBoom: { synth: 'ultimateBoom', gain: 1.0, spatial: false },

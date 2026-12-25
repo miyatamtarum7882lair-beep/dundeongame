@@ -43,6 +43,12 @@ export const AUDIO = {
     //   everySec ごと（深いほど短く）に、警報と鼓動と仲間の声。brinkAt で「果てる寸前」の声
     companionPeril: { from: 0.45, everySec: 3.4, minSec: 1.6, moanBoost: 0.9, maxDist: 3, brinkAt: 0.8, gain: 1.0 },
     kissSeMul: 1.8,         // キスの効果音（合成音・録音）全般の音量倍率
+    // 投げキッスの鳴らし方（2026-12-25。battle/blownKiss.js・docs/shots.md）。「ちゅっ」の音そのものは変えない。enabled: false で、前の鳴り方に戻る
+    //   sizePitch・pitchMin：キスが大きいほど、投げた音を低く（大きさの −sizePitch 乗。pitchMin まで）
+    //   leftSec：近づく合図（kissDrift）を鳴らす、着くまでの残りの秒。nearGain：その大きさ／afterThrowSec：投げてからこの秒数までは鳴らさない／sideMul：一度に何個も飛ぶときの、まわりの弾
+    //   hitGain：小さすぎる当たりの音だけ、持ち上げる倍率（耳に残る余韻にも）／missGain：よけた音の大きさ（前は 0.4）
+    blownKiss: { enabled: true, sizePitch: 0.2, pitchMin: 0.74, leftSec: [1.35, 0.8, 0.35], nearGain: [0.42, 0.6, 0.8], afterThrowSec: 0.3, sideMul: 0.6,
+      hitGain: { hunterKiss: 3.5, heartPop: 2.2, deepDrainKiss: 1.2 }, missGain: 1.0 },
     muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
     squishIntervalSec: 0.12,  // 「ぐにっ」が重なりすぎない間隔

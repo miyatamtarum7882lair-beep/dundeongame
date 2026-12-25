@@ -5,6 +5,7 @@
 //   kind：kiss 投げキッス／heart ハート／breath 吐息（着いた先のまわりにも当たる）／beam ビーム（速い。予告に線）
 //   look：glyph（飛ぶ形）・size（大きさの倍率）・color・trail（軌跡の色）
 //   se：throw 投げた音（彼女の方向から）・fly 飛んでいる音・hit 当たった音（投げた子の方向から。並びの中から）
+//     投げキッス（isBlownKiss）は、fly のかわりに、近づく合図を鳴らす（2026-12-25。battle/blownKiss.js。設定を切ると fly）。pitch：投げた音の高さ（無ければ 1。特大は低く、速い子は高く）
 //   スキルウェブで強くなる（battle/skillTree.js の webShot：開いたノード・周回・外周の「遠くからの◯◯」）。速さは変わらない。
 //   grow（2026-11-29）：育ち方（育ち具合 g＝webShot().grow で、子ごとに違う形で強くなる）
 //     size   ：弾が大きくなる（×1 + 0.5g）。g が sizeAreaAt 以上で、まわり 1 マスにも当たる。画面のキスマークも大きい
@@ -21,7 +22,7 @@ export const SHOTS = {
   thiefChan: {
     label: '特大の投げキッス', kind: 'kiss', grow: 'size', growText: '特大の♡が、もっと大きくなる（大きくなると、まわりにも当たる）', everySec: 6.5, aimSec: 0.9, speedTiles: 1.5, range: 7, mpRate: 0.06, area: 0, attr: 'mouth',
     look: { glyph: '♥', size: 2.2, color: '#ff3d7f', trail: '#ffb3d0' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['deepDrainKiss', 'kissLayer'] },
+    se: { throw: 'kittenBlowKiss', pitch: 0.82, fly: 'kissAir', hit: ['deepDrainKiss', 'kissLayer'] },
     lines: { throw: ['とっておき、あげる♡', 'よけてみて？ ……おっきいよ♡', 'おにーさんのハート、ねらい撃ち♡', 'はい、特大のいくよ〜♡'], hit: ['命中♡ 心、いただき♡', 'あは、命中じゃん♡ ……ぼーっとしてる', 'よけないとか、カモすぎ♡'] },
     streak: { need: 3, act: 'snatch', label: '飛びついてスリ' }
   },
@@ -49,21 +50,21 @@ export const SHOTS = {
   kissDevil: {
     label: '投げキッス', kind: 'kiss', grow: 'size', growText: '唇が大きくなる（画面のキスマークも大きい）', everySec: 2.9, aimSec: 0.4, speedTiles: 2.8, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1, color: '#ff4f7a', trail: '#ffb3c8' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'kissSample'] },
+    se: { throw: 'kittenBlowKiss', pitch: 1.06, fly: 'kissAir', hit: ['kissLayer', 'kissSample'] },
     lines: { throw: ['ちゅっ♡', 'えいっ、キス♡', 'ちゅ〜っ、えいっ♡', 'くちびる、飛んでけ♡'], hit: ['当たり♡', 'ほっぺに、ちゅ♡ ……とれないよ？', 'また印、ふえた♡'] },
     streak: { need: 4, act: 'kissStorm', label: 'キスの嵐' }
   },
   twinAngel: {
     label: '天使の投げキッス', kind: 'kiss', grow: 'homing', growText: 'キスが追いかけてくる（途中で、いまの場所へ曲がる）', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 6, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 0.95, color: '#ff9fd0', trail: '#cfeaff' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    se: { throw: 'kittenBlowKiss', pitch: 1.03, fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
     lines: { throw: ['いい子には、キス♡', 'ちゅ……♡', 'がんばったから、ごほうび♡', 'ほら、逃げなくていいよ？'], hit: ['えらいね、ちゃんと受け取った', 'ちゃんとこっち向いてて、いい子♡', 'ふふ、キスのあと、ついてるよ'] },
     streak: { need: 3, act: 'callTwin', label: '妹を呼ぶ' }
   },
   twinDevil: {
     label: '悪魔の投げキッス', kind: 'kiss', grow: 'echo', growText: '左右から当たると、耳にずっと残る（耳に弱いが深い）', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 6, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 0.95, color: '#ff5c9d', trail: '#2a1018' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['hunterKiss', 'lipSmack'] },
+    se: { throw: 'kittenBlowKiss', pitch: 0.95, fly: 'kissAir', hit: ['hunterKiss', 'lipSmack'] },
     lines: { throw: ['はい、意地悪なキス♡', 'よけたら、お仕置き', 'くすくす……よけられる？', 'はい、もう一回♡'], hit: ['くすくす……当たった', 'ほら、また当たった。……わざと？', 'よけるの、へたくそ♡'] },
     streak: { need: 3, act: 'earWhisper', label: '耳元のいじわる' }
   },
@@ -71,7 +72,7 @@ export const SHOTS = {
   wetMaid: {
     label: '濡れたハートの投げキッス', kind: 'kiss', grow: 'homing', growText: '濡れたキスが、途中で曲がって追いかけてくる', everySec: 1.9, aimSec: 0.35, speedTiles: 3, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.05, color: '#ff7ab8', trail: '#9fdcff' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    se: { throw: 'kittenBlowKiss', pitch: 1.1, fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
     lines: { throw: ['ちゅっ♡', 'はい、もう一つ♡', 'よけないんですか？', '濡れたキス、お届けします♡'], hit: ['あ、当たっちゃった♡', 'お顔、濡れてしまいましたね♡', '乾くまで、わたしのことを考えてくださいね'] },
     streak: { need: 4, act: 'kissStorm', label: 'ハートのしぶきの嵐' }
   },
@@ -160,7 +161,7 @@ export const SHOTS = {
   peachHorn: {   // 投げキッス
     label: '甘やかしの投げキッス', kind: 'kiss', grow: 'double', growText: '投げキッスが、2 つつづけて飛んでくる', everySec: 3.2, aimSec: 0.45, speedTiles: 2.6, range: 7, mpRate: 0.03, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.1, color: '#ff88c0', trail: '#ffe0f0' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    se: { throw: 'kittenBlowKiss', pitch: 0.92, fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
     lines: { throw: ['ちゅっ♡ ……届いた？', 'おねえちゃんのキス♡', 'もう一つ、おまけ♡', 'ほら、こっちおいで〜♡'], hit: ['えらいえらい、受けとめたね♡', 'ほら、ぎゅーってしたくなったでしょ？', 'ほっぺに、おねえちゃんの印♡'] },
     streak: { need: 3, act: 'pull', label: 'おいでのキス' }
   },
@@ -176,7 +177,7 @@ export const SHOTS = {
   kissmarkCheer: {   // 応援の投げキッス：2 つつづけて
     label: '応援の投げキッス', kind: 'kiss', grow: 'double', growText: '投げキッスが、2 つつづけて飛んでくる（2 つ目は、よけた先へ）', everySec: 3.0, aimSec: 0.45, speedTiles: 2.7, range: 6, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.05, color: '#ff5fa8', trail: '#ffd0e6' },
-    se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
+    se: { throw: 'kittenBlowKiss', pitch: 1.08, fly: 'kissAir', hit: ['kissLayer', 'lipSmack'] },
     lines: { throw: ['ふれー♡ ……ちゅっ！', 'エール、とどけー♡', 'はい、応援のキス♡', 'よけたら、応援にならないよ？'], hit: ['命中♡ ……元気、出た？ 力は、抜けたみたいだけど', 'ほら、印がついた♡', 'ちゃんと受け取って、えらい♡'] },
     streak: { need: 4, act: 'kissStorm', label: '応援のキスの嵐' }
   },
@@ -230,6 +231,10 @@ export const SHOT_EXTRA = {
 };
 /** 弾の決まり（子の弾・子の弾ではない弾） */
 export const shotDef = (sp) => SHOTS[sp] ?? SHOT_EXTRA[sp] ?? null;
+
+/** 投げキッスの弾か（2026-12-25）：投げる音が「ちゅっ」のもの（女の子・口づけの像）。見せなめの舌の音・ハートは、ちがう */
+const BLOWN_THROW = new Set(['kittenBlowKiss', 'statueKiss']);
+export const isBlownKiss = (D) => D?.kind === 'kiss' && BLOWN_THROW.has(D.se?.throw);
 
 /** リアルタイムの遠距離攻撃をする子（投げキッスのバニーも） */
 export const SHOOTERS = new Set([...Object.keys(SHOTS), 'kissBunny']);

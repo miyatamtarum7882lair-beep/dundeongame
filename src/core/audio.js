@@ -500,8 +500,9 @@ export class AudioEngine {
   // clear: true で、こもりフィルタを通さない（耳元で鳴る音）
   // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
   //   dist（マス）・near（耳元 0〜1。2026-12-02）：立体定位（core/spatial3d.js）
+  // pitch（2026-12-25）：全体の高さの倍率（作り置き・録音は、低いほどゆっくりにもなる）。音の中身は同じまま、大きい・小さいを聞かせる
   playSE(id, opts = {}) {
-    let { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0 } = opts;
+    let { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0, pitch = 1 } = opts;
     this.seCalls = (this.seCalls ?? 0) + 1;   // 2026-12-11：鳴らそうとした回数（main.js のボタンの音：押した処理が音を鳴らさなかったときだけ鳴らす）
     const def = SE_TABLE[id];
     if (!def) {
@@ -554,8 +555,8 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const jitter = exact ? 1 : 1 + (Math.random() * 2 - 1) * B.audio.pitchJitter;
     const vh = params?.variant ? hashString(params.variant) : 0;
-    const wobble = exact ? 1 : jitter * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04));   // 毎回の高さの揺らぎ・前後の高さ
-    const rate = exact ? 1 : wobble * variantRateOf(vh);   // 技ごとに音の高さが違う
+    const wobble = pitch * (exact ? 1 : jitter * (1 + clamp(vertical, -1, 1) * (B.spatial.verticalPitch ?? 0.04)));   // 毎回の高さの揺らぎ・前後の高さ
+    const rate = exact ? pitch : wobble * variantRateOf(vh);   // 技ごとに音の高さが違う
     const F = B.audio.fx ?? {};
     let level = (def.gain ?? 1) * (B.audio.seTrim ? SE_TRIM[id] ?? 1 : 1) * gain * (ally ? B.audio.allyGain : 1);
     if (!exact && F.gainJitter) level *= 1 + (Math.random() * 2 - 1) * F.gainJitter;   // 毎回すこし違う大きさ（機械的に聞こえない）
@@ -634,7 +635,7 @@ export class AudioEngine {
     if (buffer) {
       const src = ctx.createBufferSource();
       src.buffer = buffer;
-      const speed = file ? rate : baked.fixed ? 1 : wobble;   // 作り置きには、技ごとの高さ（variant）が、もう入っている
+      const speed = file ? rate : baked.fixed ? pitch : wobble;   // 作り置きには、技ごとの高さ（variant）が、もう入っている
       src.playbackRate.value = speed;
       src.connect(voiceGain);
       src.start(now);   // 録音・作り置きは、組み立てが少し遅れても、頭から鳴る（出だしが欠けない）

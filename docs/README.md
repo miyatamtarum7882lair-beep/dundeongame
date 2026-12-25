@@ -22,7 +22,7 @@
 | [ear-lock.md](ear-lock.md) | 耳拘束 | 2026-11-28 |
 | [pair-rub.md](pair-rub.md) | こすり合わせ | 2026-11-29 |
 | [direction.md](direction.md) | 攻撃の向き | 2026-11-29 |
-| [shots.md](shots.md) | リアルタイムの遠距離攻撃・沼・結界のウェブ | 2026-12-01 |
+| [shots.md](shots.md) | リアルタイムの遠距離攻撃・沼・結界のウェブ | 2026-12-25 |
 | [skill-kinds.md](skill-kinds.md) | 技の種類 | 2026-12-01 |
 | [escalation.md](escalation.md) | 子ごとの技のテコ入れ（第 3 段） | 2026-11-30 |
 | [enemy-scheme.md](enemy-scheme.md) | 敵の意地悪な作戦 | 2026-11-29 |

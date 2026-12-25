@@ -130,7 +130,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   // 合図の音（2026-12-07）：続けて鳴らない最短の間（捕まった合図が、重ねて何度も鳴ると、形が崩れて覚えられない）
   const MIN_GAP = { girlClaim: 0.9, girlMock: 0.7, companionPeril: 0.8 };
   const lastAt = new Map();
-  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null }) =>
+  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null, pitch = 1 }) =>
     later(delay, () => {
       const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
       if (MIN_GAP[id]) {
@@ -152,6 +152,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
         ally,
         params,
         exact,
+        pitch,
         clear: clear || Boolean(earAt),
         behind: behind || position.behind
       });
