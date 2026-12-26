@@ -4,6 +4,7 @@ import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
 import { getSpriteSheet, pickFrame, pickFrameOnce, drawFrame, spriteScale } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
+import { standMove } from './standMove.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
@@ -42,6 +43,7 @@ export class SpriteActor {
     this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
     this.life = new Life();    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）
     this.still = false;        // 石像など：まばたきも、髪の揺れも無し
+    this.stood = 0;            // 立ち止まってからの秒（立ち方の動きを、だんだん大きくする。2026-12-26。ui/standMove.js）
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
 
@@ -197,16 +199,20 @@ export class SpriteActor {
     if (this.leap && (this.leap.age += dt) >= this.leap.sec) this.leap = null;
     if (this.squash) { this.squash.age += dt; if (this.squash.age > B.hitSquash.sec) this.squash = null; }
     const a = this.action;
+    this.stood = this.moving || a ? 0 : this.stood + dt;
     if (!a) return;
     a.elapsed += dt;
     if (!a.loop && a.elapsed >= a.duration) this.action = null;
   }
 
-  // 止まっているときのコマ。向きに応じて、歩きの立ち姿のコマを使う
+  // 止まっているときのコマ。向きに応じて、立ち方の絵（stand_side・stand_up。tools/sprite-stand.mjs）か、歩きの立ち姿のコマを使う
   standingFrame(sheet) {
     const tags = sheet.meta.tags;
-    const own = this.facing !== 'down' && tags[this.walkTag(tags)];
-    if (own) return own.from;
+    if (this.facing !== 'down') {
+      const drawn = this.facing !== 'up' && this.diag && tags[`stand_diag_${this.diag}`];   // 斜めの歩きがまだ無い子でも、斜めの立ち姿があれば使う（2026-12-27）
+      const tag = this.walkTag(tags), own = drawn || (tags[tag.replace('walk_', 'stand_')] ?? tags[tag]);
+      if (own) return own.from;
+    }
     return pickFrame(sheet, tags[this.idleTag] ? this.idleTag : 'idle', this.time);
   }
 
@@ -223,6 +229,12 @@ export class SpriteActor {
     const a = this.action;
     if (this.still || this.moving || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
     return this.life.at(this.time);
+  }
+
+  /** 立ち方の、頭と腰の動き（2026-12-26。ui/standMove.js）。立って、何もしていないあいだだけ */
+  leanNow() {
+    if (this.still || this.moving || this.action || this.leap) return null;
+    return standMove(this.id, this.facing === 'up' ? 'up' : this.facing === 'down' ? 'front' : 'side', this.time, this.stood, this.life.seed);
   }
 
   // ドット層（gPixel）に描く
@@ -295,7 +307,7 @@ export class SpriteActor {
       g.scale(1 + q * 0.8, 1 - q);
       g.translate(-(fx + offX), -(fy + offY));
     }
-    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK, life: this.lifeNow() });
+    drawFrame(g, sheet, frame, fx + offX, fy + offY, { flip, jiggle: d ? { d, band: this.jiggleBand } : null, size: this.heightK, life: this.lifeNow(), lean: this.leanNow() });
     if (q) g.restore();
   }
 

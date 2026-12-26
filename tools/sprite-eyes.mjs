@@ -270,6 +270,7 @@ export function eyesOfSheet(sheet) {
   const T = meta.tags;
   const front = run(T.idle, false, hint.idle, 0);
   const side = run(T.walk_side && { from: T.walk_side.from, to: T.walk_side.from }, true, hint.side, 0);
+  if (T.stand_side && !T.stand_side.made && out.eyes[T.walk_side?.from]) put(T.stand_side.from, out.eyes[T.walk_side.from]);   // 足を置き直した立ち姿（tools/sprite-stand.mjs）：頭は同じ
   out.face = hint.face ?? (front ? cheek(front.a, front.e.boxes) : side ? cheek(side.a, side.e.boxes) : null);
   // 拘束の絵・仲間の穢れた待機：正面・横の、髪の上からの目の高さと、近いときだけ
   const near = (r, base) => r && base && Math.abs((r.e.boxes[0][1] - r.a.hy0) - (base.e.boxes[0][1] - base.a.hy0)) <= 7;
@@ -281,6 +282,8 @@ export function eyesOfSheet(sheet) {
   more('idle_k2', false, front); more('idle_k4', false, front);
   more('bind_side', true, side); more('bind_down', false, front);
   more('walk_diag_down', false, front, true);   // 斜め前の立ち姿（2026-12-26。歩いているあいだは、まばたきしない）
+  if (T.stand_side?.made) more('stand_side', true, side);   // 頼んで描いてもらった立ち姿（2026-12-27。tools/idle-pose-docs.mjs）
+  for (const tag of ['stand_diag_down', 'cute_a', 'cute_a_diag', 'cute_b', 'cute_b_diag']) more(tag, false, front);
   return out;
 }
 

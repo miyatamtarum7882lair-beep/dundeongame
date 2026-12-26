@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
+import { MOTIONS_BY_ID, motionsFor, POSE_SHEETS, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, SOURCE_FRAME, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
@@ -22,6 +22,7 @@ import { diagPrompt } from './walk8-docs.mjs';
 import { isDiagMotion } from '../src/data/spriteStyle.js';
 import { writeEyes } from './sprite-eyes.mjs';
 import { writeWalk } from './sprite-walk.mjs';
+import { writeStand } from './sprite-stand.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { CLOTH_FILL, CLOTH_LOOSE, KEY_PAINT, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
 import { FIT_DOT, despillEdge, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
@@ -143,11 +144,16 @@ const AUTO_NORMALIZE = new Set([
   'walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up', 'hit', 'guard',
   'attack_down', 'attack_side', 'cast', 'flee',
   'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose', 'panic', 'trance',
-  'charm', 'bind_down', 'bind_side'
+  'charm', 'bind_down', 'bind_side', 'stand_dirs'
 ]);
 // コマごとに idle の高さへ合わせるモーション（立ったままのポーズ）
 const PER_FRAME_NORMALIZE = new Set(['skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose']);
 const PER_FRAME_RANGE = [0.8, 1.4];
+/** シートに入れたコマに、名前（タグ）をつける。split のあるもの（立ち姿の追加）は、1 コマずつ別の名前に。made：描いた絵の印（tools/sprite-stand.mjs が、作った絵で上書きしない） */
+function putTags(tags, m, from, count) {
+  if (m.split) m.split.forEach((tag, i) => { tags[tag] = { from: from + i, to: from + i, fps: m.fps, loop: m.loop, made: true }; });
+  else tags[m.id] = { from, to: from + count - 1, fps: m.fps, loop: m.loop };
+}
 const SIZE_TOLERANCE = 0.15;   // idle との高さの差がこの割合を超えたら警告
 const IMAGE_EXTS = ['png', 'webp', 'jpg', 'jpeg'];
 const COMMANDS = ['list', 'prompt', 'build', 'watch', 'pack', 'packs'];
@@ -646,7 +652,7 @@ async function collectFinalFrames(dir, motionIds) {
       missing.push(mid);
       continue;
     }
-    tags[mid] = { from: frames.length, to: frames.length + local.length - 1, fps: m.fps, loop: m.loop };
+    putTags(tags, m, frames.length, local.length);
     frames.push(...local);
   }
   return { frames, tags, missing };
@@ -698,7 +704,7 @@ async function buildOne(id, dir, outId) {
   buildingId = id;
   buildingOut = outId;
   mend.rim = mend.filled = mend.kept = 0;
-  const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
+  const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle'), ...POSE_SHEETS.filter((m) => findImage(dir, m))];
   setRes(1);
   DOT = 1;
   SX = 1;
@@ -776,6 +782,10 @@ async function buildOne(id, dir, outId) {
   const idleSquash = squashOf('idle', idleRaw);
   if (idleSquash !== 1) console.log(`  idle の縦を ${Math.round(idleSquash * 100)}% に（scale.json の squash.idle）`);
   const normalizeScale = (mid) => {
+    if (idleRaw && mid === 'cute') {   // かわいいポーズ：手を頭の上へ上げるポーズがあるので、絵の高さではなく、正面のコマの体の高さ（髪のてっぺんから）で合わせる
+      const hs = [0, 2].map((i) => drawn.get(mid)?.[i]).filter(Boolean).map((f) => bodyHeightOf(f, id).h);
+      return hs.length ? body.h / (hs.reduce((a, b) => a + b, 0) / hs.length) : 1;
+    }
     if (!idleRaw || !AUTO_NORMALIZE.has(mid)) return 1;
     const heights = (drawn.get(mid) ?? []).filter(Boolean).map((f) => f.height * squashOf(mid, f));
     if (heights.length === 0) return 1;
@@ -794,16 +804,17 @@ async function buildOne(id, dir, outId) {
   // コマの幅（2026-12-18）：idle だけでなく、全部のコマ（羽・しっぽ・腕を広げたポーズ・座りこみ）が、実際に描く大きさで収まる幅に（ROOM_MAX_W まで）。
   //   前は idle の幅だけで決めていて、幅のあるコマがコマの端で切れていた
   if (idleRaw) {
-    let needHalf = idleHalf;
+    let needHalf = idleHalf, tall = idleRaw.height * baseScale;
     for (const [mid, list] of drawn) {
       for (const fr of list ?? []) {
         if (!fr) continue;
         const sc = frameScale(mid, fr, baseScale * normalizeScale(mid) * (scaleOverrides[mid] ?? 1)) * SX;
         const f2 = anchorX(mid, fr.buf, fr.width, fr.height);
         needHalf = Math.max(needHalf, (f2 + 1) * sc, (fr.width - f2) * sc);
+        if (mid === 'cute') tall = Math.max(tall, fr.height * sc);   // 頭の上へ上げた手が切れないように、コマを上へ広げる（2026-12-27）
       }
     }
-    setRoom(2 * needHalf, idleRaw.height * baseScale);
+    setRoom(2 * needHalf, tall);
   }
   const room = FRAME_H > BODY_FRAME_H || FRAME_W > Math.round(BASE_W * RES);
   console.log(`  ${dir}: 元絵の 1 ドット ${DOT} 画素 → シートは ${FRAME_W}×${FRAME_H}（ゲームでは体を 64×96 の大きさで描く）`);
@@ -863,7 +874,7 @@ async function buildOne(id, dir, outId) {
     if (measured.length) {
       measuredHeights.set(mid, measured.reduce((sum, f) => sum + f.h, 0) / measured.length);
     }
-    tags[mid] = { from: frames.length, to: frames.length + local.length - 1, fps: m.fps, loop: m.loop };
+    putTags(tags, m, frames.length, local.length);
     frames.push(...local);
   }
 
@@ -912,6 +923,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
 
   await writeWalk(id, { dir: outDir });   // 歩きのコマの、左右のずれ（2026-12-26）
   await writeEyes(id, { dir: outDir });   // まばたき用の目の場所（2026-12-25）。見つけ違えた子は、tools/sprite-eyes.mjs の HINT に書く
+  await writeStand(id, { dir: outDir });  // 横・後ろの、立ち方の絵（2026-12-26。data/standPoses.js）。描き直した絵は、tools/sprite-stand.mjs の GEOM（脚の場所）も見直す
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
   console.table(Object.entries(tags).map(([tag, t]) => ({ モーション: tag, コマ: `${t.from}〜${t.to}` })));
   if (missing.length) console.log(`未作成（ゲームでは idle で代用されます）: ${missing.join(', ')}`);

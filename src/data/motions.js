@@ -29,6 +29,11 @@ export const MOTIONS = [
     poses: ['斜め前（右下）向きの立ち姿', '斜め前（右下）へ歩く。右足を前に出した瞬間', '斜め前（右下）へ歩く。左足を前に出した瞬間'] },
   { id: 'walk_diag_up', label: '歩き（斜め後ろ）', dir: '右上向き（斜め後ろ）', draw: 3, layout: ['d1', 'd2', '=1', 'd3'], fps: 6, loop: true, optional: true,
     poses: ['斜め後ろ（右上）向きの立ち姿', '斜め後ろ（右上）へ歩く。右足を前に出した瞬間', '斜め後ろ（右上）へ歩く。左足を前に出した瞬間'] },
+  // 2026-12-27：立ち姿の追加（POSE_SHEETS）。1 枚の絵を、split のタグへ 1 コマずつ分ける。依頼書は docs/girls/prompts/idle-pose/（tools/idle-pose-docs.mjs）
+  { id: 'stand_dirs', label: '向きちがいの立ち姿', dir: '斜め前・右・斜め後ろ・背面', draw: 4, layout: ['d1', 'd2', 'd3', 'd4'], split: ['stand_diag_down', 'stand_side', 'stand_diag_up', 'stand_up'], fps: 1, loop: true, optional: true,
+    poses: ['斜め前から見た、待機のポーズ', '真横から見た、待機のポーズ', '斜め後ろから見た、待機のポーズ', '後ろから見た、待機のポーズ'] },
+  { id: 'cute', label: 'かわいいポーズ', dir: '正面・斜め前', draw: 4, layout: ['d1', 'd2', 'd3', 'd4'], split: ['cute_a', 'cute_a_diag', 'cute_b', 'cute_b_diag'], fps: 1, loop: true, optional: true,
+    poses: ['かわいいポーズ 1', 'かわいいポーズ 1（斜め前）', 'かわいいポーズ 2', 'かわいいポーズ 2（斜め前）'] },
   { id: 'hit', label: '被弾', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 8, loop: false,
     poses: ['のけぞって驚いた顔'] },
 
@@ -231,6 +236,9 @@ for (const [id, extra] of Object.entries(GIRL_SKILL_MOTIONS)) CHARACTER_MOTIONS[
 // 2026-12-26：斜めの歩き（8 方向）を、敵の女の子・堕ちた仲間・冒険者にも（無くても動く：横の絵のまま。依頼書は docs/girls/prompts/walk8/）
 export const DIAG_WALKS = ['walk_diag_down', 'walk_diag_up'];
 for (const [id, list] of Object.entries(CHARACTER_MOTIONS)) if (!list.includes(DIAG_WALKS[0])) CHARACTER_MOTIONS[id] = [...list, ...DIAG_WALKS];
+
+// 2026-12-27：待機のポーズを増やす絵。motionsFor には入れない（足りない絵として数えない・ふだんの依頼文に出さない）。元の絵があるときだけ組み込む
+export const POSE_SHEETS = ['stand_dirs', 'cute'];
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', ...DIAG_WALKS, 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',

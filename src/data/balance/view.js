@@ -17,6 +17,8 @@ export const VIEW = {
     // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkEvery 次のまばたきまでの秒［最短, 最長］・blinkSec 閉じる／閉じている／開く秒・blinkTwice 続けて 2 回する割合
     //   swayPx 長い髪の先の揺れ幅（シートの画素。［風の無い所, 強い所］）・swaySec 1 周りの秒（同じ順）。風は data/atmosphere.js の wind
     spriteLife: { enabled: true, blinkEvery: [2, 6.5], blinkSec: [0.05, 0.09, 0.06], blinkTwice: 0.2, swayPx: [2, 4.5], swaySec: [4, 2.6] },
+    // 立ち方の動き（2026-12-26。ui/standMove.js・data/standPoses.js）：enabled false で止まる（足の置き方の絵は、そのまま）・easeSec 立ち止まってから、ふつうの大きさになるまでの秒
+    standMove: { enabled: true, easeSec: 0.9 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）
     faceClear: { enabled: true, near: 0.3, keep: 0.08, chin: 0.5, below: 8 },
     bindPull: { bind_side: 0.45, bind_down: 0.35, bind_up: 0.35 },

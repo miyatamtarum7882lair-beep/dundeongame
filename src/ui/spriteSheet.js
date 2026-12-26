@@ -6,6 +6,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasLooks, hairStylesFor, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
 import { tintedSheet, robeTintedSheet } from './hairTint.js';
 import { lifeFrame } from './spriteLife.js';
+import { leanLine } from './standMove.js';
 
 // ドット絵がまだ無いキャラの、仮の見た目（2026-12-03）：from の絵の、白い服を tint の色に
 //   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
@@ -135,8 +136,25 @@ export function bodyTop(sheet) {
   return sheet?.meta?.padTop ?? 0;
 }
 
+/** 折れ線 [[行, 値], …] の、行 y での値 */
+const along = (line, y) => {
+  for (let i = 1; i < line.length; i++) if (y <= line[i][0]) { const [a, p] = line[i - 1], [b, q] = line[i]; return b > a ? p + ((q - p) * (y - a)) / (b - a) : q; }
+  return line[line.length - 1][1];
+};
+
+/** 2 本の折れ線の、曲がる行だけ（まっすぐ続く所では切らない。描く回数を減らす） */
+function bends(a, b) {
+  const rows = [...new Set([...a, ...(b ?? [])].map(([y]) => y))].sort((p, q) => p - q), lines = b ? [a, b] : [a], out = [rows[0]];
+  for (let i = 1; i < rows.length - 1; i++) {
+    const y = rows[i], p = out[out.length - 1], q = rows[i + 1];
+    if (lines.some((l) => Math.abs(along(l, y) - (along(l, p) + ((along(l, q) - along(l, p)) * (y - p)) / (q - p))) > 0.02)) out.push(y);
+  }
+  return [...out, rows[rows.length - 1]];
+}
+
 //   life（2026-12-25）：立っているときの、まばたきと髪の揺れ { sway, amp, lid }（ui/spriteLife.js）
-export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1, life = null } = {}) {
+//   lean（2026-12-26）：立ち方の、頭と腰の左右のずれ { head, hip }（シートの画素。ui/standMove.js）
+export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1, life = null, lean = null } = {}) {
   const { frameW, frameH } = sheet.meta;
   const s = spriteScale(sheet) / size;
   const W = frameW / s;
@@ -155,14 +173,38 @@ export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle 
   const image = alive?.image ?? sheet.image;
   const sx = alive?.image ? 0 : frame * frameW;
   // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）
+  let down = null;   // 行 → 描く行（揺れの帯の折れ線）
   if (jiggle && Math.abs(jiggle.d) > 0.05) {
     const [a, m, b] = jiggle.band.map((k) => Math.round(pad + (frameH - pad) * k));   // 帯は、体の高さの割合（上の余白を除く）
     const d = Math.max(-(m - a) + 1, Math.min(b - m - 1, jiggle.d * s));   // シートの画素で
-    const segs = [[0, a, 0, a], [a, m - a, a, m - a + d], [m, b - m, m + d, b - m - d], [b, frameH - b, b, frameH - b]];
-    for (const [sy, sh, dy, dh] of segs) if (sh > 0 && dh > 0) g.drawImage(image, sx, sy, frameW, sh, x0, top + dy / s, W, dh / s);
+    down = [[0, 0], [a, a], [m, m + d], [b, b], [frameH, frameH]];
+  }
+  const side = lean && Math.abs(lean.head) + Math.abs(lean.hip) > 0.05 ? leanLine(lean, frameH, pad) : null;   // 行 → 左右のずれ
+  if (side) {
+    // 立ち方の動き：体の節で切って、行ごとに少しずつ、左右へずらす（斜めの変形。段が付かない）。下から描いて、上の帯を 1 行だけ下へ重ねる（つなぎ目が透けない）。
+    //   うすく描くとき（透明化・分身）は、重ねると、そこだけ濃くなるので、重ねない
+    const cut = bends(side, down), more = g.globalAlpha < 1 ? 0 : 1;
+    for (let i = cut.length - 2; i >= 0; i--) {
+      const ya = cut[i], yb = cut[i + 1], da = down ? along(down, ya) : ya, db = down ? along(down, yb) : yb;
+      if (yb <= ya || db <= da) continue;
+      const xa = along(side, ya), slope = (along(side, yb) - xa) / (db - da), extra = yb < frameH ? more : 0, Y = top + da / s;
+      g.save();
+      g.transform(1, 0, slope, 1, xa / s - slope * Y, 0);
+      g.drawImage(image, sx, ya, frameW, yb - ya + extra, x0, Y, W, ((db - da) * (yb - ya + extra)) / (yb - ya) / s);
+      g.restore();
+    }
+  } else if (down) {
+    for (let i = 1; i < down.length; i++) { const [ya, da] = down[i - 1], [yb, db] = down[i]; if (yb > ya && db > da) g.drawImage(image, sx, ya, frameW, yb - ya, x0, top + da / s, W, (db - da) / s); }
   } else {
     g.drawImage(image, sx, 0, frameW, frameH, x0, top, W, H);
   }
-  if (alive?.lids) for (const l of alive.lids) g.drawImage(l.image, x0 + l.x / s, top + l.y / s, l.w / s, l.h / s);
+  if (alive?.lids) for (const l of alive.lids) {
+    if (!side) { g.drawImage(l.image, x0 + l.x / s, top + l.y / s, l.w / s, l.h / s); continue; }
+    const xa = along(side, l.y), slope = (along(side, l.y + l.h) - xa) / l.h, Y = top + l.y / s;   // まぶたも、顔といっしょに
+    g.save();
+    g.transform(1, 0, slope, 1, xa / s - slope * Y, 0);
+    g.drawImage(l.image, x0 + l.x / s, Y, l.w / s, l.h / s);
+    g.restore();
+  }
   g.restore();
 }
