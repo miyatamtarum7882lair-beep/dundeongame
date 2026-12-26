@@ -21,7 +21,7 @@ import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
-import { canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
+import { canvasSpec, FEET_LINE_PCT, SOURCE_FRAME } from '../src/data/characterDesigns.js';
 import * as S from '../src/data/spriteStyle.js';
 import { PORTRAIT_FACE, PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
 import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, idleIsBack } from '../src/data/portraitLooks.js';
@@ -162,6 +162,9 @@ function characterLines(id, entry, style) {
   return L;
 }
 
+// 2026-12-08：耳・羽のある子が小さく描かれないように（身長は頭のてっぺんまで。飾りは数えない）
+export const HEIGHT_RULE = '- 身長は、足元から頭のてっぺん（髪の上）までで測る。うさぎ・猫・狐の耳、角、羽、カチューシャ、帽子、浮いた輪は身長に数えず、その上・横にはみ出してよい（画像の端には触れない）。耳や羽があっても、体を小さくしない。羽は体の幅の1.5倍まで。';
+
 /** 1 モーションの依頼文（style：髪型 a / b。b は「髪だけ描き変える」の文を別に使う） */
 export function spritePrompt(id, mid, style = 'a') {
   const entry = spriteEntry(id);
@@ -183,9 +186,8 @@ export function spritePrompt(id, mid, style = 'a') {
   L.push('', '【背景】', ...S.STYLE_BACKGROUND, '', '【絵柄】', ...S.STYLE_PIXEL,
     ...(kind === 'man' ? S.BODY_MAN : kind === 'fallen' ? [...S.BODY_GIRL, ...S.BODY_FALLEN_EXTRA] : S.BODY_GIRL),
     ...characterLines(id, entry, style),
-    '', '【レイアウト】', `- 画像サイズ: ${spec.shape}。`);
-  // 2026-12-08：耳・羽のある子が小さく描かれないように（身長は頭のてっぺんまで。飾りは数えない）
-  const heightRule = '- 身長は、足元から頭のてっぺん（髪の上）までで測る。うさぎ・猫・狐の耳、角、羽、カチューシャ、帽子、浮いた輪は身長に数えず、その上・横にはみ出してよい（画像の端には触れない）。耳や羽があっても、体を小さくしない。羽は体の幅の1.5倍まで。';
+    '', '【レイアウト】', ...spec.lines);
+  const heightRule = HEIGHT_RULE;
   if (m.draw === 1) {
     L.push(`- キャラは1体だけ。左右の中央に置く。立った場合の身長が画像の高さの${spec.heightPct}%になる大きさ（しゃがむ・座る・倒れるときは、実際は低くなる）。`, heightRule,
       `- 足元は、画像の下端から${FEET_LINE_PCT}%の高さ。キャラは画像の端に触れない。`);
@@ -222,6 +224,7 @@ export function spriteStyle2Prompt(id) {
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- 添付のドット絵と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの粗さ・同じ頭身（約 3.6頭身）で描く。',
     '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
+    `- 仕上がりの画像サイズ（ピクセル数）も、添付の絵と同じにする（1コマは横${SOURCE_FRAME.w}×縦${SOURCE_FRAME.h}ピクセル。これより小さい画像に縮めない）。`,
     ...S.STYLE_BACKGROUND,
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
     '', '【新しい髪型】', `- 髪: ${hairOf(id, d).b.text}`, ...S.HAIR_KEY,
@@ -263,8 +266,8 @@ function doc(id) {
   } else {
     L.push('1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。', `   - ${first}`, ...(backNote ? [`   - ${backNote}`] : []), `   - 保存先：\`work/${saveDir(id)}/<ファイル名>\``);
   }
-  L.push('3. 横に並べたコマが崩れたら、1 コマずつ縦長の画像で頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
-    '4. 大きい絵のまま入れてよい（高さ 300px 前後がいちばんきれいに縮む）。',
+  L.push('3. 横に並べたコマが崩れたら、1 コマずつ（1 枚を横 216×縦 324 ピクセルで）頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。',
+    '4. 絵の大きさは、**1 コマが横 216×縦 324 ピクセル**（2 コマなら 432×324、3 コマなら 648×324、4 コマなら 864×324）。64×96 などの小さい絵で届いたら、組み込まずに、この大きさで描き直してもらう（小さい絵を引きのばしても、細かさは戻らない）。',
     '5. 待機の絵ができたら、まず `docs/girls/prompts/ideal/proportions.png` と並べて、**頭身（約 3.6）・顔の幅・胸とお尻と太ももの太さ**が見本の 3 人と同じかを確かめる。頭が大きければ「頭を少し小さく（頭の高さは身長の約28%、顔の幅は頭の高さの3/4）」、脚が長く細ければ「脚を短く太く（股は身長の約30%の高さ）」と足す。');
   if (kind !== 'man') L.push('6. 体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。',
     '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
@@ -321,10 +324,11 @@ function writeAll() {
     '- **胸の大きい子を強調**：胸がいちばんの魅力の子は爆乳で、歩き・攻撃のコマで胸がゆれる。ほかに胸も魅力の子は「胸も大きい」。',
     '- **髪型**：くせ毛・ウェーブを減らし、前髪あり・ストレートを増やした（`HAIR_REVISIONS`。絵の置き場所の名前は前のまま）。',
     '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',
+    '- **元絵の大きさ**（2026-12-26）：1 コマは、横 216×縦 324 ピクセル。コマの数だけ横につなぐ（2 コマ 432×324・3 コマ 648×324・4 コマ 864×324）。身長は 324 の 70%、足元は下から 15%。64×96 は、ゲームの中で描く大きさで、元絵の大きさではない（数は `src/data/characterDesigns.js` の `SOURCE_FRAME`）。',
     '- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。',
     '- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。',
     '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。',
-    '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、ポーズの見本の人形を添えて頼む。[walk8/hero.md](walk8/hero.md)（`node tools/walk8-docs.mjs` で作り直せる）。まず主人公だけ。', ''];
+    '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公は組み込み済み。次は仲間 7 人。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));

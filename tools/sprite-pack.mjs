@@ -199,7 +199,7 @@ export function bindPrompt(id, motionId) {
     '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), '- 目の描き方・表情のくせは、1-self.png のとおり。',
     ...(['girl', 'companion', 'fallen'].includes(kind) ? ['- 髪の色:', ...S.HAIR_KEY] : []),
     '- 顔・首・胴・脚を縦に引きのばさない（1-self.png の立ち姿と同じ比率・同じ大きさ）。',
-    '', '【レイアウト】', `- 画像サイズ: ${spec.shape}。`];
+    '', '【レイアウト】', ...spec.lines];
   if (m.draw === 1) L.push(`- キャラは1体だけ。左右の中央に置く。立った場合の身長が画像の高さの${spec.heightPct}%になる大きさ。`, `- 足元は、画像の下端から${FEET_LINE_PCT}%の高さ。キャラは画像の端に触れない。`);
   else L.push(`- 同じキャラ1体を、${m.draw}回、横一列に等間隔で並べる（左から順）。身長は画像の高さの${spec.heightPct}%。`,
     `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,

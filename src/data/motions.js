@@ -166,6 +166,8 @@ export const CHARACTER_MOTIONS = {
 };
 // 2026-12-04：仲間の穢れの待機・しぐさ（なくても動く。絵があれば使う）
 for (const id of ['priest', 'mage', 'monk']) CHARACTER_MOTIONS[id].push('idle_k2', 'idle_k4', 'gesture_pure', 'gesture_lewd');
+// 2026-12-26：斜めの歩き（8 方向）。主人公の次は、いつもいっしょに歩く仲間 7 人（無くても動く。docs/sprite-walk.md）
+for (const id of ['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']) CHARACTER_MOTIONS[id].push('walk_diag_down', 'walk_diag_up');
 
 // 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで
 const NPC_MAN_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit', 'trance', 'bound', 'down'];

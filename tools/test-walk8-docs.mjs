@@ -9,7 +9,7 @@ import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
 import { isDiagMotion } from '../src/data/spriteStyle.js';
 import { drawDoll, TALL } from './pose-doll.mjs';
 import { promptMotions } from './sprite-prompts.mjs';
-import { diagPrompt } from './walk8-docs.mjs';
+import { diagIds, diagPrompt, diagStyle2Prompt } from './walk8-docs.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'girls', 'prompts', 'walk8');
 const mids = motionsFor('hero').filter(isDiagMotion);
@@ -39,7 +39,31 @@ for (const mid of mids) {
   assert.equal(MOTIONS_BY_ID[mid].draw, 3);
   assert.ok(p.includes('必ず反対') && p.includes('2-guide.png') && !/頬[^。、）」\n]{0,12}(赤|染)/.test(p));
   const m = await sharp(path.join(DIR, 'img', 'hero', `${mid}-guide.png`)).metadata();
-  assert.deepEqual([m.width, m.height], [1536, 1024], '見本は、頼む絵と同じ形');
+  assert.deepEqual([m.width, m.height], [1296, 648], '見本は、頼む絵（648×324）の 2 倍');
   for (const [, rel] of doc.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
-console.log('test-walk8-docs：OK');
+
+// 3. 仲間 7 人（2026-12-26）：人形は使わず、できあがった主人公の斜めの絵を、向きと足の出し方の見本にする
+const others = diagIds().filter((id) => id !== 'hero');
+assert.deepEqual([...others].sort(), ['chinaAlly', 'gyaruAlly', 'loverAlly', 'mage', 'maidAlly', 'monk', 'priest']);
+const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
+const BODY = /谷間|おっぱい|お尻|むちむち|むっちり|色っぽ|太もも|爆乳|誘惑|エロ|性的|頬[^。、）」\n]{0,12}(赤|染)/;   // 体つき・色気の説明は書かない（見た目は、1-self.png のとおり）
+for (const id of others) {
+  const text = fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8');
+  assert.ok(readme.includes(`(${id}.md)`), `${id}：README に載っている`);
+  assert.ok(!promptMotions(id).some(isDiagMotion), `${id}：ふだんの依頼文には、斜めを入れない`);
+  for (const mid of mids) {
+    const p = diagPrompt(id, mid);
+    assert.ok(text.includes(p), `${id} ${mid}：依頼書が古い（node tools/walk8-docs.mjs で作り直す）`);
+    assert.ok(p.includes('横648×縦324ピクセル') && p.includes('必ず反対') && p.includes('2-pose.png') && p.includes('大人の女性') && !/人形|1024|1536/.test(p), `${id} ${mid}：決まり`);
+    assert.ok(!BODY.test(p), `${id} ${mid}：${p.match(BODY)?.[0]}`);
+    assert.ok(text.includes(`work/${id}/a/${mid}.png`) && text.includes(`work/${id}/b/${mid}.png`), `${id} ${mid}：保存先`);
+  }
+  assert.ok(text.includes(diagStyle2Prompt()) && diagStyle2Prompt().includes('横648×縦324ピクセル'), `${id}：2 つ目の髪型`);
+  for (const [, rel] of text.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
+}
+for (const mid of mids) {
+  const m = await sharp(path.join(DIR, 'img', 'common', `${mid}-pose.png`)).metadata();
+  assert.ok(Math.abs(m.width / m.height - 2) < 0.01, '見本は、頼む絵（648×324）と同じ縦横の比');
+}
+console.log(`test-walk8-docs：OK（主人公と ${others.length} 人）`);

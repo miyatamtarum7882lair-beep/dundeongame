@@ -987,7 +987,7 @@ function printPrompt(id, motionId) {
     '',
     '【出力】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・Excel・CSV・スプレッドシート・コード・文字での出力は禁止。説明文や感想も不要。',
-    `- 画像サイズ: ${spec.shape}。`,
+    ...spec.lines,
     '',
     '【レイアウト】'
   );

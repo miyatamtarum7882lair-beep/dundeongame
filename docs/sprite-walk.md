@@ -17,10 +17,11 @@
 ## 8 方向
 
 - 絵は `walk_diag_down`（斜め前・右下向き）と `walk_diag_up`（斜め後ろ・右上向き）の 2 枚。左向きは反転。1 枚に 3 コマ（立ち姿・右足が前・左足が前）。
-- 主人公は、2 枚とも組み込み済み（2026-12-26。GPT の絵）。ほかの子は、まだ無い。
+- 主人公は、2 枚とも組み込み済み（2026-12-26。GPT の絵）。次は仲間 7 人（僧侶・魔法使い・武闘家・ご奉仕メイド・ギャル・黒チャイナ・恋人ねこ）で、依頼書までできている（[入口](girls/prompts/walk8/README.md)）。はじめに武闘家の 2 枚だけを試す。敵の女の子・冒険者は、そのあと。
 - **無くても動く**：無い子・無い向きは、横の絵のまま。攻撃などのほかの動きは、いままでどおり 4 方向。
-- 増やすとき：`src/data/motions.js` の `CHARACTER_MOTIONS` に 2 つ足す → `node tools/walk8-docs.mjs <ID>` で依頼書（`docs/girls/prompts/walk8/`）→ 届いた絵を `work/<ID>/…/` に置いて `npm run sprite -- build <ID>`。
-- 依頼書の見本の人形は `tools/pose-doll.mjs`。比率は主人公に合わせてある（`--check 出す先.png` で、いまの絵に重ねて確かめる）。
+- 増やすとき：`src/data/motions.js` の `CHARACTER_MOTIONS` に 2 つ足す → `node tools/walk8-docs.mjs` で依頼書（`docs/girls/prompts/walk8/`）→ 届いた絵を `work/<ID>/…/` に置いて `npm run sprite -- build <ID>`。
+- 向きと足の出し方の見本：主人公は人形、ほかの子は、できあがった主人公の斜めの絵（人形は、女の子には使わない）。依頼文に、体つきの説明は書かない（見た目は、いまの絵のとおり）。
+- 見本の人形は `tools/pose-doll.mjs`。比率は主人公に合わせてある（`--check 出す先.png` で、いまの絵に重ねて確かめる）。
 - 届いたら確かめること：右足と左足が替わっているか・頭の大きさが横の絵と同じか・斜め前の立ち姿のまばたき（`node tools/sprite-eyes.mjs --sheet`）。
 
 ## 続く姿と、スキルの姿（2026-12-26）
