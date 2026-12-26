@@ -19,7 +19,7 @@ import { PairBonds } from './pairBond.js';
 import { Economy } from './economy.js';
 import { Gaze } from './gaze.js';
 import { SelfPress } from './selfPress.js';
-import { mixin, ALLY_NAMES } from './combatShared.js';
+import { mixin, ALLY_NAMES, bindTag } from './combatShared.js';
 import { ShowStage } from './showStage.js';
 import { heroMethods } from './combatHero.js';
 import { choiceMethods } from './combatChoice.js';
@@ -402,6 +402,20 @@ export class Combat extends Emitter {
     if (this.bound?.binders?.some((b) => b.unit === u)) return true;
     if (u.pendingSkill?.category === 'bind') return true;
     return Boolean(u.npcHold || u.npcAbsorb);
+  }
+
+  /**
+   * その子が、いま続けているはずの姿（2026-12-26）。無ければ null。
+   *   拘束・倒れの姿は続くもの、被弾・誘惑などは 1 回きりの動き。前は、1 回きりの動きが終わると、続く姿が消えて、平然とした立ち姿に戻っていた。
+   *   見た目の側（ui/dungeonView.js）が、動きの終わった子をここで聞いて、姿へ戻す
+   */
+  holdTag(u) {
+    const hero = this.exp?.hero;
+    if (!u || !hero) return null;
+    if (u === hero) return this.bound ? 'bound' : !this.defeated && (this.exp.nurse || this.exp.scheme?.trip) ? 'down' : null;
+    if (u.adv) return u.adv.down > 0 ? 'down' : u.adv.binders?.length ? 'bound' : null;
+    const held = this.bound?.binders?.some((b) => b.unit === u) ? hero : u.npcHold;
+    return held ? bindTag(held.tx - u.tx, held.ty - u.ty) : null;
   }
 
   attrOf(raceId, fallback = 'mouth') {

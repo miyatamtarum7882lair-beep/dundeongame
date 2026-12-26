@@ -114,6 +114,7 @@ export class SpriteActor {
     g.y = y;
     if (!walks || d > GAIT.jump) { this.moving = false; return; }
     if (d > 1e-4) {
+      if (this.actionTail()) this.action = null;
       // 足を替えるのは、次に動いたとき（1 歩の終わりで替えると、ちょうど止まる所で、反対の足が一瞬だけ出る）
       if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t >= GAIT.sec)) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; }
       g.d += d;
@@ -125,6 +126,19 @@ export class SpriteActor {
     }
   }
 
+  /** 攻撃・構え・座る姿の、余韻（最後のコマで止まっているあいだ）か。歩き出したら、そこで終わる（2026-12-26。前は、殴った姿のまま、滑っていた）。のけぞり（hit）は、押されて動くことがあるので、そのまま */
+  actionTail() {
+    const a = this.action;
+    if (!a || a.loop || a.missing || !/^(attack|guard|down)/.test(a.tag)) return false;
+    const r = this.sheet?.meta.tags[a.tag];
+    return Boolean(r) && a.elapsed >= (r.to - r.from + 1) / (r.fps ?? 8);
+  }
+
+  /** 跳ねる（2026-12-26）：足もとの影を残して、体が弧を描く。height px・sec 秒 */
+  hop(height, sec) {
+    if (height > 0 && sec > 0) this.leap = { height, sec, age: 0 };
+  }
+
   /** いまの向きの、歩きのモーション（立ち姿も、この 1 枚目） */
   walkTag(tags) {
     if (this.facing === 'up') return 'walk_up';
@@ -133,14 +147,14 @@ export class SpriteActor {
     return diag && tags[diag] ? diag : 'walk_side';
   }
 
-  /** 歩きのコマ：足を出した絵（右・左）か、立ち姿 */
+  /** 歩きのコマ：足を出した絵（右・左）か、立ち姿。跳んでいるあいだは、足を開いたまま */
   walkFrame(sheet) {
     const tags = sheet.meta.tags;
     const tag = this.walkTag(tags);
     const g = this.gait;
     const r = tags[tag];
     if (!g || !r) return pickFrame(sheet, tag, this.walkTime);
-    const out = g.d < GAIT.tiles * GAIT.out || g.t < GAIT.sec * GAIT.out;
+    const out = this.leap || g.d < GAIT.tiles * GAIT.out || g.t < GAIT.sec * GAIT.out;
     return out ? Math.min(r.to, r.from + (g.leg ? 3 : 1)) : r.from;
   }
 
@@ -180,6 +194,7 @@ export class SpriteActor {
     this.time += dt;
     this.walkTime = this.moving ? this.walkTime + dt : 0;
     if (this.jig) { this.jig.age += dt; if (this.jig.age > 2) this.jig = null; }
+    if (this.leap && (this.leap.age += dt) >= this.leap.sec) this.leap = null;
     if (this.squash) { this.squash.age += dt; if (this.squash.age > B.hitSquash.sec) this.squash = null; }
     const a = this.action;
     if (!a) return;
@@ -271,6 +286,7 @@ export class SpriteActor {
       frame = this.standingFrame(sheet);
     }
 
+    if (this.leap) offY -= Math.sin((this.leap.age / this.leap.sec) * Math.PI) * this.leap.height;
     const d = this.jiggleNow();
     const q = this.squashNow();
     if (q) {

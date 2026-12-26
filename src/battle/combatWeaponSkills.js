@@ -170,7 +170,7 @@ export const weaponSkillMethods = {
       this.fx({ type: 'burst', x: hb0.x, y: hb0.y - 10, shapes: ['dot'], colors: ['#ffe066', '#ffffff'], count: 12, speed: [40, 120], size: [3, 6], life: 0.4 });
       this.heroJumpTo(last.x, last.y);
     }
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     this.emit('se', { id: 'slash', gain: 1 });
     for (const u of this.enemiesOn(front3(dx, dy).map(([x, y]) => ({ x: hero.tx + x, y: hero.ty + y })))) {
       const b = this.body(u);
@@ -183,7 +183,7 @@ export const weaponSkillMethods = {
   /** 範囲技：旋風斬り（まわり 8 マス） */
   skill_whirl(s, hero, hb) {
     const A = this.skillA('whirl');
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: s.color, width: 9, alpha: 0.85, life: 0.4 });
     this.emit('se', { id: 'slash' });
     for (const [dx, dy] of AROUND) {
@@ -225,7 +225,7 @@ export const weaponSkillMethods = {
   skill_thrust(s, hero, hb) {
     const A = this.skillA('thrust');
     const [dx, dy] = this.heroFacing();
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     const tiles = this.lineTiles(dx, dy, A.len);
     const end = tiles[tiles.length - 1];
     if (end) {
@@ -243,7 +243,7 @@ export const weaponSkillMethods = {
   skill_sweep(s, hero, hb) {
     const A = this.skillA('sweep');
     const [dx, dy] = this.heroFacing();
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     this.fx({ type: 'ring', x: hb.x + dx * 40, y: hb.y - 10 + dy * 30, r: 90, squash: 0.6, color: s.color, width: 7, alpha: 0.85, life: 0.4 });
     this.emit('se', { id: 'slash', gain: 1 });
     for (const u of this.enemiesOn(this.sweepTiles())) {
@@ -259,7 +259,7 @@ export const weaponSkillMethods = {
   skill_pierceShot(s, hero, hb) {
     const A = this.skillA('pierceShot');
     const [dx, dy] = this.heroFacing();
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     this.emit('se', { id: 'bowShot', gain: 1 });
     this.lineEnemies(dx, dy, A.range).forEach((u, i) => {
       const b = this.body(u);
@@ -273,7 +273,7 @@ export const weaponSkillMethods = {
   skill_spreadShot(s, hero, hb) {
     const A = this.skillA('spreadShot');
     const [dx, dy] = this.heroFacing();
-    this.emit('anim', { unit: hero, tag: 'attack_side' });
+    this.swingPose();
     this.emit('se', { id: 'bowShot', gain: 1 });
     spreadDirs(dx, dy, A.side).forEach(([x, y], i) => {
       const hit = this.lineTarget(x, y, weaponRange(this.save, this.B));

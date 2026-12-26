@@ -11,6 +11,19 @@
 import { weaponPoolIds } from './weapons.js';
 import { B as BAL } from './balance.js';
 
+/**
+ * スキルを使ったときの、主人公の姿（2026-12-26。battle/combatSkills.js の heroSkillPose）。前は、17 のスキルで、棒立ちのままだった
+ *   tag：'attack' は、向いているほうへ手を突き出す（放つ技）／guard 腕を組んで構える（守り・集中）／down ひざをついて目を閉じる（祈り）／hit のけぞる／flee 走る（横を向いているときだけ）
+ *   sec：見せる秒（歩き出したら、そこで終わる）／hop：足を開いて跳ぶ高さ（px）。武器技は、それぞれの技が、自分で振る
+ *   専用の絵（祈り・魔法の構え・跳ぶ）が届いたら、ここの tag を替える
+ */
+export const SKILL_POSE = {
+  flamePillar: { tag: 'attack' }, purgeLight: { tag: 'attack' }, flash: { tag: 'attack' }, seal: { tag: 'attack' }, thunder: { tag: 'attack' },
+  barrier: { tag: 'guard', sec: 0.7 }, steadfast: { tag: 'guard', sec: 0.7 }, mikiri: { tag: 'guard', sec: 0.6 }, stealth: { tag: 'guard', sec: 0.6 }, blink: { tag: 'guard', sec: 0.45 },
+  heal: { tag: 'down', sec: 0.9 }, pressSelf: { tag: 'down', sec: 0.9 }, coolSplash: { tag: 'hit', sec: 0.5 },
+  sprint: { tag: 'flee' }, backstep: { hop: 12 }, vault: { hop: 30 }, swap: { hop: 16 }
+};
+
 export const RUN_SKILLS = [
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}（どの武器でも）` },
   { id: 'mpUp', name: '忍耐の泉', icon: '◆', max: 3, desc: (v) => `我慢の最大値 +${v.mpUp}（この冒険のあいだ）。我慢も ${v.mpUp} 回復する` },

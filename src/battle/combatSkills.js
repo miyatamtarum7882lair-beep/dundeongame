@@ -2,9 +2,10 @@
 // Combat のメソッド群：スキル（押して使う技能。data/runSkills.js の active）。
 //   ・クールダウンは currentRun.skillCd[id]（主人公のターンごとに 1 減る）。値は balance.runSkills.active
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
-import { RUN_SKILLS_BY_ID, activeSkillIds, skillParams } from '../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, SKILL_POSE, activeSkillIds, skillParams } from '../data/runSkills.js';
 import { relicEff } from './heroBonus.js';
 import { chebyshev } from '../dungeon/gridMath.js';
+import { attackTag } from './combatShared.js';
 import { TILE } from '../dungeon/generate.js';
 import { damageTakenMul } from './combatElite.js';
 import { treeFlag } from './skillTree.js';
@@ -204,11 +205,28 @@ export const skillMethods = {
     if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
     this.skillSeq = 0;   // 2026-12-21：何人にも当たるスキルは、1 人ずつ順番に当たる（skillHit が、当たるたびに間をあける）
     try { this[`skill_${id}`]?.(s, hero, hb, hy); } finally { this.skillSeq = null; }
+    this.heroSkillPose(id);
     this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
     this.tetherFire?.('skill');   // 紐付け：技を使うたびに、あの子の声（2026-12-05）
     if (s.weapon) this.techUsed(id);
     this.emit('persist');
     return null;
+  },
+
+  /** スキルの姿（2026-12-26。data/runSkills.js の SKILL_POSE）：絵のある動きと、跳ねる動き */
+  heroSkillPose(id) {
+    const P = SKILL_POSE[id];
+    if (!P || this.bound || this.defeated) return;
+    const hero = this.exp.hero;
+    if (P.hop) this.emit('hop', { unit: hero, height: P.hop, sec: this.B.explore.combatSec });
+    if (P.tag === 'attack') this.swingPose();
+    else if (P.tag === 'flee') { if (hero.dir.dx) this.emit('anim', { unit: hero, tag: 'flee', sec: this.B.explore.combatSec }); }   // 走る絵は、横向きだけ。上下は、歩きの足
+    else if (P.tag) this.emit('anim', { unit: hero, tag: P.tag, sec: P.sec ?? 0 });
+  },
+
+  /** 主人公が、向いているほう（dx, dy を渡せば、そのほう）へ、手を振る。前は、どこを向いていても横の絵だった（2026-12-26） */
+  swingPose(dx = this.exp.hero.dir.dx, dy = this.exp.hero.dir.dy) {
+    this.emit('anim', { unit: this.exp.hero, tag: attackTag(dx, dy) });
   },
 
   /**

@@ -276,6 +276,7 @@ export class DungeonView {
       const a = v.action;
       if (a?.loop && u.kind === 'enemy' && /^bind_/.test(a.tag) && a.elapsed > 1.2 && this.bindPoseOk && !this.bindPoseOk(u)) v.action = null;
       v.update(dtSec);
+      if (!v.action) this.holdPose?.(u, v);   // 被弾などが終わったら、続けているはずの姿（拘束・倒れ）へ戻す（main.js。2026-12-26）
     }
   }
 

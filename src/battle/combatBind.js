@@ -716,7 +716,7 @@ export const bindMethods = {
     this.sameAttrAftermath(aftermath);
     for (const [id, def] of Object.entries(STATUSES)) if (def.consumeOnBind) this.conditions.consume(id);
     this.emit('bindFormation', { formation: null });
-    this.emit('anim', { unit: hero, tag: 'idle' });
+    this.emit('anim', { unit: hero, tag: 'stop' });   // 2026-12-26：前は正面の待機を 1 秒あまり見せていて、すぐ歩き出すと、立ったまま滑って見えた
     this.emit('boundEnd', { escaped: true, reason: byClimax ? 'climax' : 'escape' });
     this.growthFinish?.('bind', 0.6);
     this.comboRelay?.(bound, byClimax);   // 交代搾り：抜けた瞬間、相方がすぐに拘束し直す（combatGirlCombo.js）

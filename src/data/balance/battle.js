@@ -852,7 +852,7 @@ export const BATTLE = {
   //   out：1 歩のうち、足を出した絵を見せる割合（残りは立ち姿）／restSec：止まってから、立ち姿に戻るまでの秒（マスとマスのあいだで、足がそろってしまわないように）／jump：1 コマでこれより遠くへ動いたら、歩きではない（ワープ・階の移動）
   gait: { tiles: 1, sec: 0.2, out: 0.7, restSec: 0.07, jump: 1.6 },
   // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
-  hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, max: 0.24, decay: 9, freq: 24, sec: 0.5,
+  hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, held: 0.06 /* 捕まっているあいだに吸われた・叩かれた（2026-12-26） */, max: 0.24, decay: 9, freq: 24, sec: 0.5,
     popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）
   // 必殺（2026-12-13：溜めをやめて、必殺ゲージに）：gaugeTurns ターンで満タン。満タンなら T で、すぐ放つ。満タンのあいだは、そばの子に誘われることがある
   heroFinisher: { enabled: true, gaugeTurns: 150, range: 3, mul: 4.5, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）

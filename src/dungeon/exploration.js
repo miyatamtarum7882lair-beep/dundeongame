@@ -1163,7 +1163,7 @@ export class Exploration extends Emitter {
     this.beginTurn();
     const hits = (this.brothel.mirrorHits[k] = (this.brothel.mirrorHits[k] ?? 0) + 1);
     const p = c.body({ tx: x, ty: y });
-    c.emit('anim', { unit: this.hero, tag: 'attack_side' });
+    c.swingPose?.(x - this.hero.tx, y - this.hero.ty);
     c.emit('se', { id: 'thud', tx: x, ty: y });
     if (hits < (S.mirrorHits ?? 2)) {
       c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 40, color: '#e8e0ff' });
@@ -1362,7 +1362,7 @@ export class Exploration extends Emitter {
     this.district.rubbleHits ??= {};
     const hits = (this.district.rubbleHits[k] = (this.district.rubbleHits[k] ?? 0) + 1);
     const p = c.body({ tx: x, ty: y });
-    c.emit('anim', { unit: this.hero, tag: 'attack_side' });
+    c.swingPose?.(x - this.hero.tx, y - this.hero.ty);
     c.emit('se', { id: 'thud', tx: x, ty: y });
     if (hits < R.hits) {
       c.fx({ type: 'impact', x: p.x, y: p.y - 20, size: 40, color: '#c8a27a' });

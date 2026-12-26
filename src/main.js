@@ -705,6 +705,7 @@ combat.on('enemyChoiceStart', (info) => {
 combat.on('enemyChoiceEnd', () => { choiceWait = null; enemyChoiceView.clear(); });
 // ヒットストップ（2026-12-13。core/timer.js）：主人公の攻撃が当たった瞬間に、時間を一瞬止める
 combat.on('hitSquash', ({ unit, delay = 0, power }) => later(delay, () => { if (exploration.units.includes(unit) || dungeonView.isFallen(unit)) dungeonView.viewFor(unit).hitSquash(power); }));   // 当たった子の体が弾む（2026-12-23）
+combat.on('hop', ({ unit, height, sec }) => dungeonView.viewFor(unit).hop(height, sec));   // 跳ぶ・飛び退くスキル（2026-12-26。data/runSkills.js の SKILL_POSE）
 combat.on('enemyFell', ({ unit, hitAt, was }) => dungeonView.addFallen(unit, hitAt, was));   // 倒した子は、当たるまで残って、弾けて消える（2026-12-22）
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
@@ -718,24 +719,35 @@ const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['i
   skill_sexyPose: ['skill_signature', 'charm'], skill_blowKiss: ['charm'], skill_pinkBreath: ['skill_signature'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-combat.on('anim', ({ unit, tag, alt, delay = 0, hold = false, sec = 0 }) =>
-  later(delay, () => {
-    const view = dungeonView.viewFor(unit);
-    if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
-      view.action = null;
-      return;
-    }
-    const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
-    const shown = tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag;
-    if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
-    // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
-    const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま
-    view.play(shown, { once: !loop });
-    if (loop && view.action) view.action.loop = true;
-    if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
-    view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
-  })
-);
+function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
+  const view = dungeonView.viewFor(unit);
+  if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
+    view.action = null;
+    return;
+  }
+  const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
+  const shown = tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag;
+  if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
+  // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
+  const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま
+  view.play(shown, { once: !loop });
+  if (loop && view.action) view.action.loop = true;
+  if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
+  view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
+}
+combat.on('anim', ({ delay = 0, ...a }) => later(delay, () => {
+  playAnim(a);
+  if (a.tag === 'hit' && combat.holdTag(a.unit)) dungeonView.viewFor(a.unit).hitSquash(B.hitSquash.held);   // 捕まっているあいだは、姿が変わらないので、体がびくっと弾む（2026-12-26）
+}));
+// 続けているはずの姿（拘束・倒れ）へ戻す（2026-12-26。battle/combat.js の holdTag）。寄っていく動き・はずみは、はじめの 1 回だけ
+dungeonView.holdPose = (unit, view) => {
+  const tag = combat.holdTag(unit);
+  if (!tag) return;
+  const jig = view.jig;
+  playAnim({ unit, tag, hold: true });
+  view.jig = jig;
+  if (view.action) view.action.elapsed = Math.max(1, view.action.duration);
+};
 // 効果音・キスの音・録音の受け口（ui/gameAudio.js）
 const { updateKissBindStreams } = installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive: () => charmStrike.active, fxHandle: (e) => battleFx.handle(e) });
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));

@@ -22,6 +22,14 @@
 - 依頼書の見本の人形は `tools/pose-doll.mjs`。比率は主人公に合わせてある（`--check 出す先.png` で、いまの絵に重ねて確かめる）。
 - 届いたら確かめること：右足と左足が替わっているか・頭の大きさが横の絵と同じか・斜め前の立ち姿のまばたき（`node tools/sprite-eyes.mjs --sheet`）。
 
+## 続く姿と、スキルの姿（2026-12-26）
+
+- **続く姿**：拘束（`bound`）・抱きつき（`bind_*`）・倒れている姿は、状態から決まる。`src/battle/combat.js` の `holdTag(子)` が答える。被弾などの 1 回きりの動きが終わると、見た目の側（`src/ui/dungeonView.js` の `update` → `src/main.js` の `holdPose`）が、同じコマのうちにその姿へ戻す。続く姿を新しく足すときは、`holdTag` に条件を足す。
+- 続く姿のあいだに被弾したら、体がびくっと弾む（`balance/battle.js` の `hitSquash.held`）。
+- **スキルの姿**：`src/data/runSkills.js` の `SKILL_POSE`。いまは、ある絵の使い回し（放つ技＝手を突き出す、守り・集中＝腕を組む、祈り＝座って目を閉じる、冷や水＝のけぞる、駆け抜け＝走る、跳ぶ技＝足を開いて跳ねる）。専用の絵が届いたら、表の `tag` を替える。新しいスキルを足したら、この表にも足す（武器技は、自分で `swingPose()` を呼ぶ）。
+- 主人公が手を振る絵は、`swingPose(dx, dy)` で出す（向いているほうの絵になる）。`attack_side` を直に書かない。`heroSwing` は別もの（空振りの一撃。ターンを使う）。
+- 攻撃・構え・座る姿の余韻は、歩き出したらそこで終わる。のけぞり（`hit`）は、押されて動くことがあるので、そのまま。
+
 ## テスト
 
-`tools/test-walk-view.mjs`（足の出方・左右のずれ）・`tools/test-walk8-docs.mjs`（依頼書と人形）。
+`tools/test-walk-view.mjs`（足の出方・左右のずれ）・`tools/test-walk8-docs.mjs`（依頼書と人形）・`tools/test-hero-pose.mjs`（続く姿・スキルの姿・跳ぶ弧）。

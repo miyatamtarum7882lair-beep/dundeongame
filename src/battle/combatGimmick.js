@@ -274,7 +274,7 @@ export const gimmickMethods = {
     if (!b) return false;
     b.hp -= 1;
     const p = this.body({ tx: x, ty: y });
-    this.emit('anim', { unit: this.exp.hero, tag: 'attack_side' });
+    this.swingPose(x - this.exp.hero.tx, y - this.exp.hero.ty);
     this.emit('se', { id: 'thud', tx: x, ty: y });
     this.fx({ type: 'impact', x: p.x, y: p.y - 10, size: 40, color: b.color });
     if (b.hp <= 0) {
