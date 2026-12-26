@@ -8,7 +8,8 @@ import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
 import { HAIR_KEY, NO_KEY_COLOR, isDiagMotion } from '../src/data/spriteStyle.js';
 import { drawDoll, TALL } from './pose-doll.mjs';
-import { allSpriteIds, backIdle, promptMotions, spriteEntry } from './sprite-prompts.mjs';
+import { faceSize } from '../src/data/faceSize.js';
+import { allSpriteIds, backIdle, needsRedraw, promptMotions, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { diagIds, diagPrompt, diagStyle2Prompt, isSmallArt, stylesOf } from './walk8-docs.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'girls', 'prompts', 'walk8');
@@ -52,7 +53,7 @@ const BODY = /谷間|おっぱい|お尻|むちむち|むっちり|色っぽ|太
 const tagsOf = (sheet) => JSON.parse(fs.readFileSync(`public/assets/sprites/${sheet}.json`, 'utf8')).tags;
 const state = { done: [], small: [], todo: [] };
 for (const id of others) {
-  const text = fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8'), styles = stylesOf(id), { kind } = spriteEntry(id);
+  const text = fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8'), styles = stylesOf(id), { kind } = spriteEntry(id), redraw = needsRedraw(id);
   const st = styles.every((s) => mids.every((mid) => tagsOf(s.sheet)[mid])) ? 'done' : isSmallArt(id) ? 'small' : 'todo';
   state[st].push(id);
   assert.ok(section({ done: '済んだ子', small: '先に、ふつうの絵を描き直す子', todo: 'これから頼む子' }[st]).includes(`(${id}.md)`), `${id}：README の、いまの状態の所に載っている（node tools/walk8-docs.mjs で作り直す）`);
@@ -66,12 +67,15 @@ for (const id of others) {
     assert.ok(p.includes(kind === 'man' ? '成人の男性' : '大人の女性（成人）') && p.includes('きちんと着たまま'), `${id} ${mid}：大人として、服は着たまま`);
     assert.equal(p.includes(HAIR_KEY[0]), !['man', 'castGirl'].includes(kind), `${id} ${mid}：髪を緑で頼むのは、ゲームで髪の色を塗り替える子だけ`);
     assert.ok(!p.includes('変える所'), `${id} ${mid}：いまの絵から変える所は、無い`);
-    assert.ok(!BODY.test(p), `${id} ${mid}：${p.match(BODY)?.[0]}`);
-    for (const s of styles) assert.ok(text.includes(`work/${s.dir}/${mid}.png`), `${id} ${mid}：保存先 ${s.dir}`);
+    assert.ok(!BODY.test(p.replace(/太ももまで届く/g, '')), `${id} ${mid}：${p.match(BODY)?.[0]}`);   // 「太ももまで届く」は、髪の長さ
+    // 描き直す子（2026-12-27）は、新しい立ち絵が見本。前の絵は、服の横と後ろだけ
+    assert.equal(p.includes('1-base.png とまったく同じ人物') && p.includes('3-self.png は、同じ人物の、描き直す前の絵') && p.includes(`あごの先まで）: ${faceSize(id).head}（`), redraw, `${id} ${mid}：描き直しの見本`);
+    for (const s of styles) assert.ok(text.includes(`work/${redraw ? 'redraw/' : ''}${s.dir}/${mid}.png`), `${id} ${mid}：保存先 ${s.dir}`);
   }
   assert.ok(text.includes(`npm run sprite -- build ${[id, styles.map((s) => s.key).filter(Boolean).join(',')].filter(Boolean).join(' ')}\``), `${id}：組み込みの命令（髪型の名前つき）`);
   assert.equal(text.includes('## 2 つ目の髪型'), styles.length === 2, `${id}：2 つ目の髪型`);
-  if (styles[1]) assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル') && diagStyle2Prompt(id).includes(NO_KEY_COLOR), `${id}：2 つ目の髪型の文`);
+  if (styles[1] && redraw) assert.ok(text.includes(spriteStyle2Prompt(id)), `${id}：2 つ目の髪型の文`);
+  else if (styles[1]) assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル') && diagStyle2Prompt(id).includes(NO_KEY_COLOR), `${id}：2 つ目の髪型の文`);
   for (const [, rel] of text.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
 // 仲間 7 人は、新しい絵で組み込み済み（2026-12-26）。冒険者 9 人は、いまの絵が小さい（1 コマ 64×96）ので、先にふつうの絵から

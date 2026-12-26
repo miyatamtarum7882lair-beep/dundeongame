@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
+import { fixHairWords } from '../src/data/hairPlan.js';   // 髪型を替えた子は、ポーズの中の髪型の名前も言いかえる（2026-12-27）
 import { spritePrompt, spriteEntry, promptMotions, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
 import { bindPartOf } from './sprite-pack.mjs';
 import { MOTIONS_BY_ID, GIRL_SKILL_MOTIONS } from '../src/data/motions.js';
@@ -48,7 +49,7 @@ for (const id of ids) {
     if (!own) { assert.ok(NO_WALK.includes(mid), `${id}：${mid} のポーズがある`); continue; }
     assert.equal(own.length, m.draw, `${id}：${mid} は ${m.draw} コマ`);
     const p = spritePrompt(id, mid);
-    for (const t of own) assert.ok(p.includes(t), `${id}：${mid} のポーズが、依頼文にそのまま出る（${t.slice(0, 20)}…）`);
+    for (const t of own) assert.ok(p.includes(fixHairWords(id, t)), `${id}：${mid} のポーズが、依頼文にそのまま出る（${t.slice(0, 20)}…）`);
     assert.ok(!/undefined/.test(p), `${id}：${mid} に undefined が無い`);
   }
 }
