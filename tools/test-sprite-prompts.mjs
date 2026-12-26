@@ -54,4 +54,19 @@ assert.ok(neko.includes('縦長にしない（この子はとくに注意'), '�
 assert.ok(neko.includes('小さなメイドのカチューシャ'), 'ねこみみメイド：カチューシャは小さく');
 const girl = spritePrompt('thiefChan', 'idle');
 assert.ok(girl.includes('縦に引きのばさない') && girl.includes('髪型は、下の文や一枚絵に忠実でなくてよい') && girl.includes('服は、体のラインが出るもの'), '全員の決まり（縦に伸ばさない・髪型・服）');
+// 2026-12-26（利用者の指定）：エロ味方 4 人は「甘サド」・恋人ねこの服に猫のマークなし・ギャルの髪は毛先まで緑
+for (const id of ['maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']) for (const mid of promptMotions(id)) {
+  const p = spritePrompt(id, mid);
+  assert.ok(p.includes('雰囲気は「甘サド」'), `${id} ${mid}：甘サド`);
+  assert.ok(!/はにか|むくれた顔|口を大きく開け|もじもじ|女の子座り/.test(p), `${id} ${mid}：甘サドと食い違う顔が残っていない`);
+}
+for (const mid of promptMotions('loverAlly')) {
+  const p = spritePrompt('loverAlly', mid);
+  assert.ok(p.includes('猫のマーク') && p.includes('一切付けない') && !/猫の顔の形|猫の耳の形|のぞく胸/.test(p), `loverAlly ${mid}：服に猫のマークなし`);
+}
+for (const st of ['a', 'b']) {
+  const p = spritePrompt('gyaruAlly', 'idle', st);
+  assert.ok(p.includes('根もとから毛先まで全部を、緑の3色だけで塗る') && !/d8508a|f8e08a|fffaf0|緑ではなく/.test(p), `gyaruAlly ${st}：髪は毛先まで緑`);
+}
+assert.ok(['maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly', 'priest', 'mage', 'monk'].every((id) => spritePrompt(id, 'idle').includes('甘サド') === /Ally$/.test(id)), 'ふつうの仲間 3 人には付けない');
 console.log(`sprite prompts: ok（拘束 ${packs} 個・後ろ向きの待機 ${back.length} 人・頬の赤み無し ${blushChecked} 個）`);

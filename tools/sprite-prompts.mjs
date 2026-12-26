@@ -130,6 +130,7 @@ function characterLines(id, entry, style) {
   const L = ['', '【キャラクター】', `- ${S.fixLook(d.who)}`];
   if (d.charm) L.push(`- ${S.fixLook(d.charm)}`);
   if (d.eyes) L.push(`- ${d.eyes}`);
+  if (d.mood) L.push(...d.mood);   // その子たちに共通の雰囲気（2026-12-26。エロ味方の「甘サド」）
   if (kind === 'man') {
     L.push(...d.look.map(S.fixOutfit));
   } else {
@@ -254,6 +255,7 @@ function doc(id) {
   const L = [`# ドット絵の依頼文：${d.name}（${id}）`, '',
     `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。**約 3.6頭身**（見本：\`docs/girls/prompts/ideal/\`）・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
   if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${labelOf(mid)}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
+  if (d.revise) L.push('**2026-12-26 に変えた所**（いまの絵は、変える前のもの。描き直すときは、待機の絵から作り直し、前の絵を見本にしない）：', '', ...d.revise.map((x) => `- ${x.replace(/（1-self\.png [^）]*）/g, '').replace('1-self.png にある所は、', '前の絵にあった所は、')}。`), '');
   L.push('## 使い方', '');
   const first = kind === 'fallen'
     ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`

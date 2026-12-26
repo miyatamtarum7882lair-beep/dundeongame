@@ -174,7 +174,7 @@
 - 依頼文は `docs/girls/prompts/companions/maidAlly.md`・`gyaruAlly.md`・`chinaAlly.md` にある（`node tools/sprite-prompts.mjs` で `src/data/companionDesigns.js` から作る）。
 - 絵が届くまでは、堕ちた仲間の絵を染めて出す（`ui/spriteSheet.js` の STANDINS）。
 - ギャルちゃんの絵：
-  - からし色のベストと、金からピンクへ変わる髪。
+  - からし色のベストと、毛先まで明るい金の髪（2026-12-26。前の毛先はピンク。元絵は全部を緑で描き、ゲームが色を付ける）。
   - 「cast」は、指で作ったハートの中に光の玉をともす（感度の魔法）。
   - トランプ・カードは描かない。
 

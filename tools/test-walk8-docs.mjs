@@ -59,9 +59,11 @@ for (const id of others) {
     assert.ok(!BODY.test(p), `${id} ${mid}：${p.match(BODY)?.[0]}`);
     assert.ok(text.includes(`work/${id}/a/${mid}.png`) && text.includes(`work/${id}/b/${mid}.png`), `${id} ${mid}：保存先`);
   }
-  assert.ok(text.includes(diagStyle2Prompt()) && diagStyle2Prompt().includes('横648×縦324ピクセル'), `${id}：2 つ目の髪型`);
+  assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル'), `${id}：2 つ目の髪型`);
   for (const [, rel] of text.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
+assert.ok(diagPrompt('loverAlly', 'walk_diag_up').includes('猫のマーク') && diagPrompt('gyaruAlly', 'walk_diag_up').includes('毛先まで全部を、緑') && diagStyle2Prompt('gyaruAlly').includes('毛先まで全部を、緑'), '変えた見た目は、斜めの依頼文にも');
+assert.ok(diagPrompt('maidAlly', 'walk_diag_down').includes('甘サド') && !diagPrompt('maidAlly', 'walk_diag_up').includes('甘サド') && !diagPrompt('monk', 'walk_diag_down').includes('変える所'), '表情は、顔の見える斜め前だけ');
 for (const mid of mids) {
   const m = await sharp(path.join(DIR, 'img', 'common', `${mid}-pose.png`)).metadata();
   assert.ok(Math.abs(m.width / m.height - 2) < 0.01, '見本は、頼む絵（648×324）と同じ縦横の比');

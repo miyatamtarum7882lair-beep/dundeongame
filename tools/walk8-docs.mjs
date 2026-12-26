@@ -44,7 +44,7 @@ const hasDiag = (id, style, mid) => { const f = sheetPath(id, style, 'json'); re
 /** 依頼文。体の見た目は文で書かず、添付の 1-self.png に合わせてもらう（拘束の依頼文と同じ考え方） */
 export function diagPrompt(id, mid) {
   const m = MOTIONS_BY_ID[mid], D = DIAG[mid], spec = canvasSpec(m.draw), kind = spriteEntry(id)?.kind, man = kind === 'man';
-  if (!usesDoll(id)) return poseCopyPrompt(D, spec, kind);
+  if (!usesDoll(id)) return poseCopyPrompt(D, spec, kind, spriteEntry(id)?.d ?? {}, mid);
   return S.noBlush(['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
@@ -69,22 +69,26 @@ export function diagPrompt(id, mid) {
     S.EFFECT_NOTE].join('\n'));
 }
 
-const tipNote = (png) => `  （${png} で、毛先などが緑でない子は、その所だけ、${png} の色のとおり）`;
+const tipNote = (png, d = {}) => d.hairTip ? `  ★${d.hairTip}（${png} の毛先の色は、まねしない）。` : `  （${png} で、毛先などが緑でない子は、その所だけ、${png} の色のとおり）`;
 /** 主人公のほかの子の依頼文：見本は、できあがった主人公の斜めの絵。使うのは、向きと、手足の動きだけ */
-function poseCopyPrompt(D, spec, kind) {
+function poseCopyPrompt(D, spec, kind, d, mid) {
   const man = kind === 'man';
+  // いまの絵から変える所（companionDesigns.js の revise。2026-12-26）。顔は、斜め後ろでは見えない
+  const change = (d.revise ?? []).filter((x) => mid !== 'walk_diag_up' || !x.startsWith('表情')), face = change.some((x) => x.startsWith('表情'));
   return S.noBlush(['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
     '- 1-self.png のキャラクターが、斜めの向きで、ふつうに歩いている絵を描く。',
     '- キャラクターは、1-self.png とまったく同じ人物（顔・髪型・服・持ち物・配色・頭身・体つき・ドットの粗さを変えない）。服は 1-self.png のとおり、きちんと着たまま。',
+    ...(change.length ? ['- ただし、下の【1-self.png から変える所】だけは、1-self.png ではなく、文のとおりに描く。'] : []),
     man ? '- 成人の男性として描く。' : '- 大人の女性（成人）として描く。子どもに見せない。',
     '- 添付の 2-pose.png は、向きと足の出し方の見本（別の人物。このゲームの主人公の、できあがった絵が 3 コマ）。この 3 コマと、同じ向き・同じ足の出し方・同じ順番にする。',
     '- 2-pose.png の人物の顔・髪・服・体つき・頭身は、まねしない。使うのは、体の向きと、手足の動きだけ。',
     '', '【背景】', ...S.STYLE_BACKGROUND,
-    '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), '- 目の描き方・表情は、1-self.png のとおり。',
-    ...(['girl', 'companion', 'fallen'].includes(kind) ? ['- 髪の色:', ...S.HAIR_KEY, tipNote('1-self.png')] : []),
+    '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), face ? '- 目の描き方は、1-self.png のとおり（表情は、下の文のとおり）。' : '- 目の描き方・表情は、1-self.png のとおり。',
+    ...(['girl', 'companion', 'fallen'].includes(kind) ? ['- 髪の色:', ...S.HAIR_KEY, tipNote('1-self.png', d)] : []),
     '- 顔・首・胴・脚を縦に引きのばさない（1-self.png の立ち姿と同じ比率・同じ大きさ）。',
+    ...(change.length ? ['', '【1-self.png から変える所】', ...change.map((x) => `- ${x}。`)] : []),
     '', '【レイアウト】', ...spec.lines,
     `- 同じキャラ1体を、3回、横一列に等間隔で並べる（左から順。2-pose.png と同じ場所）。身長は画像の高さの${spec.heightPct}%。`, HEIGHT_RULE,
     `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,
@@ -101,12 +105,12 @@ function poseCopyPrompt(D, spec, kind) {
 }
 
 /** 2 つ目の髪型：1 つ目でできた斜めの絵の、髪だけを描き変える */
-export function diagStyle2Prompt() {
+export function diagStyle2Prompt(id) {
   return ['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- 1-base.png の 3 コマの、髪型（リボンなどの髪飾りも）だけを、2-hair.png のキャラクターの髪型に変える（2-hair.png は、同じ人物の、髪型ちがいの絵）。',
     '- ポーズ・体の大きさ・頭の大きさと位置・足元の高さ・顔・服・帽子・コマの並びは、1-base.png から1ドットも変えない。',
-    '- 髪の色:', ...S.HAIR_KEY, tipNote('2-hair.png'),
+    '- 髪の色:', ...S.HAIR_KEY, tipNote('2-hair.png', spriteEntry(id)?.d),
     ...canvasSpec(3).lines, ...S.STYLE_BACKGROUND,
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。'].join('\n');
 }
@@ -177,20 +181,21 @@ export async function writeDocs(id = 'hero') {
     L.push('## 2 つ目の髪型', '', '1 つ目の髪型の絵が 2 枚ともできてから頼む。**できた絵（1-base.png）** と、下の見本（2-hair.png）を見せて、**髪だけ**描き変えてもらう（斜め前と斜め後ろで、1 回ずつ。文は同じ）。', '',
       `保存先：${mids.map((mid) => `\`work/${dirOf('b')}/${mid}.png\``).join(' と ')}`, '',
       '| 2-hair.png（同じ人の、2 つ目の髪型） |', '|---|', `| ![2-hair.png](img/${id}/self-b.png) |`, '',
-      '```', diagStyle2Prompt(), '', '■ 添付する画像（この順に、2 枚とも添付してください）',
+      '```', diagStyle2Prompt(id), '', '■ 添付する画像（この順に、2 枚とも添付してください）',
       `1. 1-base.png：1 つ目の髪型でできた、同じ向きの絵（${mids.map((mid) => `work/${dirOf('a')}/${mid}.png`).join(' または ')}）`,
       `2. 2-hair.png（リポジトリの ${REL}/img/${id}/self-b.png）：同じ人物の、2 つ目の髪型の確定済みのドット絵`, '```', '');
   }
   fs.writeFileSync(path.join(out, `${id}.md`), L.join('\n'));
   console.log(`斜めの歩きの依頼文：${REL}/${id}.md（${mids.length * styles.length} 枚ぶん${have ? '・済み' : ''}）`);
-  return { id, have, text: `- [${name}（${id}）](${id}.md)：${mids.length * styles.length} 枚${styles[1] ? '（髪型 2 つ）' : ''}` };
+  const revised = !doll && Boolean(spriteEntry(id)?.d?.revise);
+  return { id, have, revised, text: `- [${name}（${id}）](${id}.md)：${mids.length * styles.length} 枚${styles[1] ? '（髪型 2 つ）' : ''}` };
 }
 
 /** 全員分と、入口の README */
 export async function writeAllDocs() {
   const rows = [];
   for (const id of diagIds()) rows.push(await writeDocs(id));
-  const { w, h } = canvasSpec(3), todo = rows.filter((r) => !r.have), ok = rows.filter((r) => r.have);
+  const { w, h } = canvasSpec(3), todo = rows.filter((r) => !r.have && !r.revised), later = rows.filter((r) => !r.have && r.revised), ok = rows.filter((r) => r.have);
   fs.writeFileSync(path.join(ROOT, REL, 'README.md'), ['# 斜めの歩きの依頼文（8 方向）', '',
     '`node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。', '',
     '## 頼みかた', '',
@@ -199,6 +204,7 @@ export async function writeAllDocs() {
     `3. **はじめに ${spriteEntry(FIRST)?.d?.name ?? FIRST}（[${FIRST}.md](${FIRST}.md)）の 1 つ目の髪型 2 枚だけを頼み、組み込んで、向きと大きさを確かめる**（足が帽子やマントで隠れないので、確かめやすい）。よければ、残りの子へ進む。`,
     '4. 1 つ目の髪型の 2 枚ができてから、2 つ目の髪型を頼む（髪だけ描き変える）。', '',
     '## これから頼む子', '', ...(todo.length ? todo.map((r) => r.text) : ['（いまは無い）']), '',
+    ...(later.length ? ['## 先に、ふつうの絵を描き直す子', '', '見た目を変えた子（2026-12-26。`src/data/companionDesigns.js` の `revise`）。斜めの絵だけを先に新しくすると、正面・横・背面の絵と食い違う。先に `docs/girls/prompts/companions/<ID>.md` の待機から描き直し、組み込んで、`node tools/walk8-docs.mjs` で見本を作り直してから、斜めを頼む。', '', ...later.map((r) => r.text), ''] : []),
     '## 済んだ子', '', ...ok.map((r) => r.text), ''].join('\n'));
 }
 
