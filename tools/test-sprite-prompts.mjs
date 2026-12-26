@@ -2,8 +2,10 @@
 // 2026-12-18：ドット絵の依頼文の決まり
 //   拘束の参考パックの依頼文（全員分）に、性的な言葉が入っていない。2 コマの差を小さくする決まりがある
 //   頬の赤みは、どの依頼文にも無い（2026-12-18。元の表に残っていても、依頼文にするときに取りのぞく。化粧の線は残す）
+//   立ち姿の身長は、組み込むときの高さ（build-sprite.mjs の BASE_IDLE_H = 92）と同じ数で頼む（2026-12-26。前は「約96個」で、96 の絵が届いていた）
 //   お尻の子の待機（後ろ向き）・技の予告が、子ごとにちがう／眉は全員、困り眉ぎみ／縦に伸ばさない／ねこみみメイドは、とくに縦長に注意
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { allSpriteIds, spritePrompt, backIdle, promptMotions, spriteEntry } from './sprite-prompts.mjs';
 import { motionsFor } from '../src/data/motions.js';
@@ -23,11 +25,13 @@ assert.ok(packs >= 280, `拘束のパックは全員分（${packs}）`);
 const BLUSH = /頬[^。、）」\n]{0,12}(赤|染)|赤ら|真っ赤|チーク/;
 const BLUSH_OK = /頬の赤み（チーク・赤い丸・斜線）は描かない|頬の赤い丸・幼い表情にしない|頬の赤みは描かない|頬に、?赤い紅の線|頬に赤い隈取り/g;
 let blushChecked = 0;
+const TALL = fs.readFileSync(new URL('./build-sprite.mjs', import.meta.url), 'utf8').match(/const BASE_IDLE_H = (\d+);/)[1];
 for (const id of allSpriteIds()) {
   const mids = [...promptMotions(id), ...motionsFor(id).filter(isBindPack)];
   for (const mid of mids) {
     const p = isBindPack(mid) ? bindPrompt(id, mid) : spritePrompt(id, mid);
     blushChecked++;
+    assert.ok(p.includes(`縦${TALL}個のドットになる粗さ`) && !p.includes('約96個'), `${id} ${mid}：立ち姿の身長は ${TALL}`);
     if (spriteEntry(id).kind !== 'man' || isBindPack(mid)) assert.ok(p.includes('頬の赤み'), `${id} ${mid}：頬の赤みは描かない、の決まり`);   // 男の立ち絵には、目・頬の決まりを入れていない
     const hit = p.replace(BLUSH_OK, '').match(BLUSH);
     assert.ok(!hit, `${id} ${mid}：頬の赤み（${hit?.[0]}）が残っていない`);
