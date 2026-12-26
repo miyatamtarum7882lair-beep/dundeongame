@@ -2,7 +2,7 @@
 // 胸の帯変形（chestArt.chestMeshField）の連続性の検査（2026-12-25）。
 //   変位場は「しきい値・分岐のない連続関数」であることが設計の要点：位相を細かく刻んで、隣り合う位相での変位の段差が小さいことを確かめる。
 //   形の絵の差し替え（旧経路）のような不連続があれば、どこかの位相で段差が跳ねる。
-import { chestMeshField, CHEST_MESH } from '../src/ui/chestArt.js';
+import { chestMeshField, CHEST_MESH, meshGate } from '../src/ui/chestArt.js';
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { console.log('FAIL', m); fails++; } };
@@ -105,7 +105,8 @@ const VS = [0, 0.25, 0.5, 0.83, 1];
   const b = chestMeshField(0, 1, drive(0.25));
   ok(b.dy === 0 && b.sy === 1 && b.E === 0, `torso anchored: dy=${b.dy} sy=${b.sy} E=${b.E}`);
   const c = chestMeshField(0, 0.39, drive(0.25));
-  ok(c.dy > 4, `valley driven: dy=${c.dy.toFixed(2)}px (expect > 4)`);
+  // 2026-12-26：AMP を 0.13→0.075 に下げた（全体の上下動を抑え、締めとつぶれを主役にする）ため、谷間の滑りの絶対量も下がった
+  ok(c.dy > 3.2, `valley driven: dy=${c.dy.toFixed(2)}px (expect > 3.2)`);
   const s = chestMeshField(0.42, 0.39, drive(0.25));
   ok(s.E === 1, `breast center full: E=${s.E}`);
 }
@@ -143,6 +144,40 @@ const VS = [0, 0.25, 0.5, 0.83, 1];
   ok(Math.abs(m(-0.42, 0.39, [12, -12]).dy - 12) < 2.5, `mass left follows: dy=${m(-0.42, 0.39, [12, -12]).dy.toFixed(2)} (expect ≈ 12)`);
   ok(Math.abs(m(0, 1, [12, 12]).dy) < 1, `mass torso still: dy=${m(0, 1, [12, 12]).dy.toFixed(3)} (expect ≈ 0)`);
   ok(Math.abs(m(0, 0.39, [12, 12]).dy - 12) < 2.5, `mass valley follows average: dy=${m(0, 0.39, [12, 12]).dy.toFixed(2)} (expect ≈ 12)`);
+}
+
+// 11) 胴体の完全な静止（2026-12-26・続き12）：質量・grip を含む最大の駆動でも、丸みの外（下端の帯・両端）は場が恒等になる。
+//   旧い囲いでは dxVol が囲いの外にあり、質量の裾と sy の積み上げで胴体が数 px 動いていた（実機で確認された不具合の再発防止）
+{
+  const full = (ph) => drive(ph, { grip: 40, dyM: [14, -10], sxM: [1.08, 0.94], syM: [1.1, 0.92] });
+  let worst = 0;
+  for (let s = 0; s < 24; s++) {
+    const d = full(s / 24);
+    for (const u of [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1]) {
+      for (const v of [0.95, 1]) {
+        const f = chestMeshField(u, v, d);
+        worst = Math.max(worst, Math.abs(f.dy), Math.abs(f.dx), Math.abs(f.sy - 1), Math.abs(f.wF - 1));
+      }
+    }
+    for (const v of [0.2, 0.39, 0.6]) {
+      for (const u of [-1, 1]) {
+        const f = chestMeshField(u, v, d);
+        worst = Math.max(worst, Math.abs(f.dy), Math.abs(f.dx), Math.abs(f.sy - 1), Math.abs(f.wF - 1));
+      }
+    }
+  }
+  ok(worst < 0.01, `torso/sides identity under full drive: worst deviation ${worst.toFixed(4)} (expect < 0.01)`);
+  // 胸の中心は、同じ駆動でしっかり動く（静止と動きの両立の確認）
+  const c = chestMeshField(0.42, 0.39, full(0.25));
+  ok(Math.abs(c.dy) > 2 || Math.abs(c.sy - 1) > 0.02, `breast still driven: dy=${c.dy.toFixed(2)} sy=${c.sy.toFixed(3)}`);
+}
+
+// 12) 描画側の門（meshGate）：丸みの中心と谷間では全開、丸みの下端（v≈0.80）より下と体の両端では完全に閉じる
+{
+  ok(meshGate(0.42, 0.39) === 1 && meshGate(0.2, 0.45) === 1 && meshGate(-0.42, 0.39) === 1, 'gate open at breast centers');
+  ok(meshGate(0, 0.39) < 0.2, `gate nearly closed at the rim circle (valley center): ${meshGate(0, 0.39).toFixed(3)}`);
+  ok(meshGate(0.42, 0.85) === 0 && meshGate(0, 0.9) === 0 && meshGate(0.3, 1) === 0, 'gate closed below the bust');
+  ok(meshGate(1, 0.39) === 0 && meshGate(-1, 0.5) === 0 && meshGate(0.9, 0.2) === 0, 'gate closed at body sides/shoulders');
 }
 
 console.log(fails ? `chest-mesh: ${fails} FAIL` : 'chest-mesh: ok');

@@ -11,7 +11,7 @@
 //   まだ挟んでいないとき（pinch が小さい。のぞくだけ・近づく途中）：左右の胸は、管の両わきに離れていて、管が、あいだに見える。
 //   絵は、届いた絵（ui/chestArt.js）。読みこめるまで・無いときは、色だけ合わせた、まるい仮の絵。
 import { clamp01, rgba, tubeCutout } from './academyParts.js';
-import { chestArt, drawChestBase, drawChestBreast, drawChestHand, drawChestPair, PAIR_ALT, chestMeshOn, chestMeshField } from './chestArt.js';
+import { chestArt, drawChestBase, drawChestBreast, drawChestHand, drawChestPair, PAIR_ALT, chestMeshOn, chestMeshField, CHEST_VALLEY, PAIR_CY } from './chestArt.js';
 
 const BALL = 215;   // 届いた絵（512×512）の中の、丸みの半径
 const HALF = 256;
@@ -231,21 +231,49 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   let meshDrive = null;
   let meshDyC = 0;
   const meanDy = (dy[0] + dy[1]) / 2;
+  const meanSx = (sx[0] + sx[1]) / 2;
+  const meanSy = (sy[0] + sy[1]) / 2;
   if (useMesh) {
     const deepP = pair(o.deep, 0);
+    const waveP = pair(o.wave, 0);
+    const waveM = (waveP[0] + waveP[1]) / 2;
     meshDrive = {
-      waveAt: o.waveAt || null, wave: pair(o.wave, 0), deep: (deepP[0] + deepP[1]) / 2, alt: altV, shut, R,
+      // 2026-12-25（夜3）：帯変形の動きは、基本的に左右対称にする（ユーザーの指示）。駆動側の左右差（位相の遅れ・たがいちがい・揺れの差）は、ここで平均して対称化する（旧経路の動きは従来どおり）
+      waveAt: o.waveAt ? (i, dl) => (o.waveAt(0, dl) + o.waveAt(1, dl)) / 2 : null,
+      wave: [waveM, waveM], deep: (deepP[0] + deepP[1]) / 2, alt: 0, shut, R,
       sigma: (tw / 2 + R * 0.25) / (512 * (R / BALL)),   // 接触重み W の広がり：管の幅＋少し外側まで（DESIGN §2.2）
-      grip: shut * (tw / 2 + R * 0.05),   // 2026-12-25（夜）：はさむ力。内がわを管の半幅＋少しだけ中心へ寄せ、谷間が管に密着するようにする
-      dyM: dy, sxM: sx, syM: sy   // 2026-12-25（夜2）：胸そのものの揺れ（Jiggle の dy・sx・sy）。場の側で丸みの中心まわりの bump として受ける（胴体は動かない）
+      grip: shut * (tw / 2 + R * 0.05) * 1.3,   // 2026-12-25（夜）：はさむ力。内がわを管の半幅＋少しだけ中心へ寄せ、谷間が管に密着するようにする。2026-12-26：滑り（AMP）を弱めた分、締めを 1.3 倍に強めた（動きの主役を上下動から締め・つぶれへ）
+      dyM: [meanDy, meanDy], sxM: [meanSx, meanSx], syM: [meanSy, meanSy]   // 2026-12-25（夜2）：胸そのものの揺れ（Jiggle の dy・sx・sy）。場の側で丸みの中心まわりの bump として受ける（胴体は動かない）
     };
     meshDyC = chestMeshField(0, 0.39, meshDrive).dy;   // 中心（u=0）の変位。谷間の V 字は、これに追随する
   }
   // 管が見えるのは、谷間の上のふちより上だけ（合わさるまでは、管ぜんぶが手前）。胸もとの土台と、左右の胸を、同じ切り抜きで、ひと続きに描く
   const foot = tube ? tube.y + tube.h + 14 : 0;
-  // 帯変形のとき、pair は全体の上下（mean(dy)）で動かさず場の dy だけで動く（胴体まで揺らさないため）。V 字も同じだけ引いて、pair との位置を保つ
-  const edge = (i) => foot + (y + dy[i] - R * 0.5 - foot) * shut + meshDyC - (useMesh ? meanDy : 0);          // 谷間の上のふち（左・右）
+  // 帯変形のとき、pair は全体の上下（mean(dy)）で動かさず場の dy だけで動く（胴体まで揺らさないため）。V 字も同じだけ引いて、pair との位置を保つ。ふちの高さも対称（平均）で取る
+  const edge = (i) => foot + (y + (useMesh ? meanDy : dy[i]) - R * 0.5 - foot) * shut + meshDyC - (useMesh ? meanDy : 0);          // 谷間の上のふち（左・右）
   const notch = Math.max(edge(0), edge(1)) + R * 0.26 * shut;               // V 字の底
+  // 2026-12-26（続き11）：帯変形のとき、管の窓の下のふちは、基準絵の谷間の実測（CHEST_VALLEY）に合わせる。
+  //   幾何の決め打ち（ふち＝y−R/2、底＝+0.26R）だと、絵の谷間より高い所で窓が切れて、管が谷間の手前に
+  //   黒い島のように浮いて見えた（利用者の実機指摘「管周りがおかしい」）。中心は谷間の底の少し上、
+  //   管の両端は谷間の壁が管のふちと交わる高さに置き、胸の絵が管の下のほうを手前から覆うようにする
+  let winL = edge(0), winR = edge(1), winC = notch;
+  let pairY = y;
+  if (useMesh) {
+    const val = CHEST_VALLEY[name];
+    if (val) {
+      const k = R / BALL;
+      // 絵の谷間の底が、昔の絵の谷間の底（中心 −0.24R）の高さに来るよう、絵を持ち上げる。
+      //   新しい基準絵は谷間が深く、そのまま置くと管の見える部分が開いた谷間の平らな所に乗り、
+      //   肉に挟まれず浮いて見えるため。持ち上げ量は 0.35R で頭打ち（天秤は合わせ目が長いので）
+      const lift = Math.min((val.vb - (PAIR_CY - 0.24 * BALL)) * k, R * 0.35);
+      pairY = y - lift;
+      const yC1 = pairY + (val.vb - PAIR_CY) * k + meshDyC - 3 * k;
+      const yL1 = yC1 - (tw / 2 + 1) / val.slope;
+      winL = foot + (yL1 - foot) * shut;
+      winR = winL;
+      winC = foot + (yC1 - foot) * shut;
+    }
+  }
   // 手を描く（axOf：その側の、手と胸の基準 x）。型（pattern）で、使う絵・置き場所・押しこみ方が替わる。縦は、どの型でも胸の dy に追随（rock だけ、相手側の逆位相を混ぜる）
   const drawHands = (axOf) => {
     const grip = pair(hands.grip, 0);
@@ -278,22 +306,23 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   g.save();
   g.globalAlpha *= alpha;
   if (tube) {
-    if (shut > 0.02) tubeTopCutout(g, tube, edge(0), edge(1), notch);
+    if (shut > 0.02) tubeTopCutout(g, tube, winL, winR, winC);
     else tubeCutout(g, tube, join, Math.min(0, open - tw / 2));
   }
   const whole = hasPair && shut > 0.6;   // はさんだ形の絵 1 枚で描く（旧経路のみ。帯変形が有効なときは useMesh が先に取る）
   const mean = (v) => (v[0] + v[1]) / 2;
   const pairSx = mean(sx) * (1 - 0.03 * clamp01(mean(squeeze)));
   const pairSy = mean(sy) * (1 + 0.02 * clamp01(mean(squeeze)));
-  if (art && base) {
+  if (art && base && !useMesh) {
     // 2026-12-23：土台（胴体・肩・服）は、動かさない（ユーザーの指摘）。動くのは胸（pair）だけ。pair の伸び縮みの基点は上のふち（y−R）で、
     //   土台との受け渡し帯は、その上にあるため、土台を止めても、つなぎ目は滑らない
+    // 2026-12-25（夜3）：帯変形のときは土台を描かない。_mesh 素材は胴体まで含んだ 1 枚絵なので、後ろに旧い土台の絵（谷間つき）が残って二重に見えた（ユーザーの指摘）
     drawChestBase(g, art, cx, y + R * 0.55, R * 4.5 + Math.min(tw, 40));
   }
   if (useMesh) {
     // 2026-12-25：帯変形。符号付き wave と deep をそのまま渡し、形の選択はしない（drawChestPair の新経路）
     // 2026-12-25（夜）：全体の上下・拡縮・傾きは場（chestMeshField）の囲いの内側だけで付ける。ここで絵全体を動かすと、_mesh 素材に含まれる胴体まで動いてしまう（ユーザーの指摘）
-    drawChestPair(g, art, cx, y, R, {
+    drawChestPair(g, art, cx, pairY, R, {
       meshDrive,
       rot: 0,
       sx: 1, sy: 1, glow: rgba(color, 0.65), glowBlur
@@ -339,7 +368,7 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     }
   }
   g.restore();
-  if (tube && alpha > 0.5) { lastBust.cx = cx; lastBust.notch = notch; lastBust.R = R; lastBust.shut = shut; lastBust.stamp += 1; }
+  if (tube && alpha > 0.5) { lastBust.cx = cx; lastBust.notch = winC; lastBust.R = R; lastBust.shut = shut; lastBust.stamp += 1; }
   if (!tube) return;
   // 合わさった所：谷間の線（まん中）と、その両わきの、やわらかい影。挟みぐあいが強いほど、濃い
   // 管が、谷間へ入っていく所（参考motion：はさまれた物の根もとは、左右の胸のふくらみの影に沈み、ふくらみの肩に、つやが乗る）
@@ -348,20 +377,20 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
     const deep = R * 0.5;
     g.save();
     g.beginPath();
-    tubeTopPath(g, tube, edge(0), edge(1), notch);
+    tubeTopPath(g, tube, winL, winR, winC);
     g.clip();
-    const sh = g.createLinearGradient(0, notch - deep, 0, notch);
+    const sh = g.createLinearGradient(0, winC - deep, 0, winC);
     sh.addColorStop(0, 'rgba(70, 12, 44, 0)');
     sh.addColorStop(0.6, `rgba(70, 12, 44, ${0.22 * k})`);
     sh.addColorStop(1, `rgba(70, 12, 44, ${0.62 * k})`);
     g.fillStyle = sh;
-    g.fillRect(cx - tw, notch - deep, tw * 2, deep + 2);
+    g.fillRect(cx - tw, winC - deep, tw * 2, deep + 2);
     g.restore();
     // ふくらみの肩の、つや（管の両わき。管に押されて、盛り上がった所）
     for (const i of [0, 1]) {
       const s = i ? 1 : -1;
       const hx = cx + s * (tw / 2 + R * 0.2);
-      const hy = edge(i) + R * 0.12;
+      const hy = (i ? winR : winL) + R * 0.12;
       g.save();
       g.globalAlpha *= k * 0.34;
       g.translate(hx, hy);
@@ -380,8 +409,8 @@ export function drawTubeBust(g, name, { tube = null, join = null }, o) {
   if (shut > 0.02) {
     const p = clamp01((pinch[0] + pinch[1]) / 2);
     const k = shut * (0.7 + 0.3 * p);
-    const yc = y + (dy[0] + dy[1]) / 2;
-    const y0 = Math.max(tube.y + 4, notch - 3);
+    const yc = pairY + (dy[0] + dy[1]) / 2;
+    const y0 = Math.max(tube.y + 4, winC - 3);
     const y1 = yc + R * 0.82;
     if (y1 > y0) {
       g.save();

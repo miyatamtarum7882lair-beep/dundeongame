@@ -43,16 +43,34 @@ export function chestArt(name) {
 const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2026-12-25：一枚絵の連続変形（帯／ストリップ変形）。設計は DESIGN（帯変形の変位場）。
-//   基準絵 1 枚だけを縦の帯に切り、各帯を drawImage のソース矩形切り出しで描く。形の絵（lift／press／alt／deep）は使わない。
-//   変位はすべて駆動量（符号付き wave・deep・alt）の連続関数で、しきい値・分岐を持たない＝形の差し替えによるカクつきが構造ごと消える。
+// 2026-12-25：一枚絵の連続変形。設計は DESIGN（変位場）。基準絵 1 枚だけを変位場（chestMeshField）で変形して描く。
+//   形の絵（lift／press／alt／deep）は使わない。変位はすべて駆動量（符号付き wave・deep・alt）の連続関数で、
+//   しきい値・分岐を持たない＝形の差し替えによるカクつきが構造ごと消える。
+// 2026-12-26：描き方を「縦の帯（矩形の切り出し）」から「三角形の網目」へ変更。帯方式は帯ごとの段差で輪郭が階段状になり、
+//   実機で「途切れ途切れ」に見えた（ユーザーの指摘）。網目は頂点を隣と共有するので、輪郭も陰影も連続する。
+//   あわせて光の下敷き（シルエット）も同じ網目で変形させる：静止した下敷きの上で胸だけが動くと、後ろに絵が残って見えた。
 let meshOn = true;
 /** 帯変形を使うか（撮影での A/B 比較用。window.__game.chestMesh から切り替える） */
 export function chestMeshOn() { return meshOn; }
 export function setChestMesh(v = true) { meshOn = Boolean(v); }
 
-/** 帯変形の調整値（A＝振幅（R の割合）／SIGMA＝接触重み W の広がり（u 単位）／TAU＝摩擦の位相遅れ（秒。中心から端で最大）） */
-export const CHEST_MESH = { N: 72, BANDS: 3, AMP: 0.13, SIGMA: 0.42, TAU: 0.07, VEL_NORM: 4.5, STRETCH: 0.08, VOL: 0.055, DEEP_SY: 0.035 };
+/** 変形の調整値（AMP＝滑りの振幅（R の割合）／SIGMA＝接触重み W の広がり（u 単位）／TAU＝摩擦の位相遅れ（秒。中心から端で最大））。
+ *   N は場の連続性の物差し（テスト用。描画の網目は COLS×ROWS）。2026-12-26：全体の上下動が目立ち「上下に動いているだけ」に
+ *   見えたため（ユーザーの実機指摘）、AMP を下げ、代わりに締め（grip は tubeBust 側）・つぶれ（VOL）・遅れ（TAU）を強めた */
+export const CHEST_MESH = { N: 72, BANDS: 3, COLS: 24, ROWS: 16, AMP: 0.075, SIGMA: 0.42, TAU: 0.10, VEL_NORM: 4.5, STRETCH: 0.11, VOL: 0.09, DEEP_SY: 0.035 };
+
+export const PAIR_CY = PAIR.cy;
+
+// 2026-12-26（続き11）：基準絵ごとの谷間の実測（PAIR 座標。素材の絵から実測した）
+//   vb：谷間の底の y／slope：谷間の壁の開き（横 ÷ 縦）。管の窓（tubeBust の tubeTopPath）の下のふちを、
+//   幾何の決め打ちではなく絵の谷間そのものに合わせるために使う（管が谷間に沈んで見えるように）
+//   scale はブラウス越しで肌の谷間が無いため、ボタン列の合わせ目を谷間とみなす（底は丸みの下端近く）
+export const CHEST_VALLEY = {
+  cleavage: { vb: 445, slope: 0.66 },
+  pafu: { vb: 472, slope: 1.3 },
+  press: { vb: 474, slope: 0.45 },
+  scale: { vb: 640, slope: 0.25 }
+};
 
 /**
  * 変位場の評価（純粋関数。テストから直接呼べる）。u ∈ [−1, 1]（0 が谷間）、v ∈ [0, 1]（0 が基点＝上のふち、1 が下端）。
@@ -77,20 +95,25 @@ export function chestMeshField(u, v, d) {
   const vN = Math.max(-1, Math.min(1, vel / M.VEL_NORM));        // 速さの正規化（−1〜1）
   const shut = d.shut ?? 1;
   const deep = d.deep || 0;
-  // 2026-12-25（夜）：影響範囲の囲い E。動くのは丸み 2 つと、そのすぐ周囲だけ（参考資料の共通点：肩・首・胴体は固定アンカー）。
-  //   丸みの中心は (u=±0.42, v=0.39)。中心からの距離（x は半経 0.52、y は 0.42 で割った楕円距離）が 0.8 以内は全開、1.3 で 0。
-  //   これが無いと、胴体（腰・服の下部）まで伸び縮みと縦滑りに巻き込まれて「胴体が動く」見え方になった（ユーザーの指摘）
+  // 2026-12-26（続き12）：影響範囲の囲い E を、丸みの円盤そのもの基準に作り替えた。
+  //   旧い囲い（楕円距離・落ち際が緩い）と質量の縦の落ち際（MV）では、胴体が実際には動いていた：
+  //   (1) 横ずれ dxVol が囲いの外にあり、(2) 縦の伸び sy の積み上げが胴体の帯まで届き、
+  //   (3) bump の裾と緩い落ち際で腰・服の横線が数 px 波打っていた（実機の位相差で胴体の帯の
+  //   24〜35% の画素が動いていることを実測。利用者の指摘「胴体がぐにゃぐにゃ動く」が正しかった）。
+  //   新しい囲い：近いほうの丸みの中心（|u|=0.42, yU=0.84）からの距離を丸みの半径 0.42 で割った dB で、
+  //   dB 0.95 までは全開、1.30 で完全に 0。場の全ての項（滑り・質量・体積・grip・横ずれ）に掛け、
+  //   描画側（meshVerts）でも積み上げぶんを同じ囲いで絞るので、丸みの外は構造として動かない
   const yU = 0.42 + 1.08 * v;                                    // v を、絵全体の縦（u と同じ物差し。全体 1.5）へ直した位置
-  const ddE = Math.hypot((Math.abs(u) - 0.42) / 0.52, (yU - 0.84) / 0.42);
-  const et = Math.max(0, Math.min(1, (ddE - 0.65) / 0.85));      // 落ち方は緩く（帯ごとの段差を抑える。テストの strip continuity が見る）
+  const dB = Math.hypot(Math.abs(u) - 0.42, yU - 0.84) / 0.42;
+  const et = Math.max(0, Math.min(1, (dB - 0.95) / 0.35));
   const E = 1 - et * et * (3 - 2 * et);
-  // 2026-12-25（夜2）：胸そのものの揺れ（質量の移動）の受け口。丸みの中心まわりの bump で、駆動側（Jiggle）の dy・sx・sy を受ける。
-  //   谷間の滑りだけでは胸全体の「ふるん」が無かった（ユーザーの指摘）。bump の裾は胴体・肩へ届く前に落ちるので、胴体は動かない
+  // 胸そのものの揺れ（質量の移動）の受け口。丸みの中心まわりの bump で、駆動側（Jiggle）の dy・sx・sy を受ける。
+  //   谷間の滑りだけでは胸全体の「ふるん」が無かった（ユーザーの指摘）。効く範囲は囲い E で丸みの中に閉じる
   const wL = Math.exp(-(((u + 0.42) / 0.46) ** 2) - (((yU - 0.84) / 0.34) ** 2));
   const wR = Math.exp(-(((u - 0.42) / 0.46) ** 2) - (((yU - 0.84) / 0.34) ** 2));
   const wDen = Math.max(1, wL + wR);
-  const dyMass = d.dyM ? (d.dyM[0] * wL + d.dyM[1] * wR) / wDen : 0;
-  const syMass = d.syM ? 1 + ((d.syM[0] - 1) * wL + (d.syM[1] - 1) * wR) / wDen : 1;
+  const dyMass = d.dyM ? (d.dyM[0] * wL + d.dyM[1] * wR) / wDen * E : 0;
+  const syMass = d.syM ? 1 + ((d.syM[0] - 1) * wL + (d.syM[1] - 1) * wR) / wDen * E : 1;
   const gv = Math.min(1, v / 0.25);                              // 基点（v=0）の受け渡し帯は動かさない：縦・横の係数は v とともに効いてくる
   const wMix = 0.35 + 0.65 * W;                                  // 体積の連動は、接触の強い所ほど強い
   const volH = 1 + (-M.VOL * sD - M.DEEP_SY * deep) * wMix * shut * gv * E;   // 縦の係数：押しつけで縮み、持ち上げで伸びる。沈み（deep）でも少し平たく
@@ -101,11 +124,13 @@ export function chestMeshField(u, v, d) {
   const wF = 1 / (volH * stretch);                               // 横の広がり（面積保存：縦の逆数）
   const R = d.R || 1;
   const altC = Math.max(-1, Math.min(1, d.alt || 0));
-  const altShape = Math.max(-1.2, Math.min(1.2, u / 0.6)) * Math.min(1, v / 0.39);   // たがいちがい：丸みのまん中（|u|≒0.42）で効きが 7 割、端で満ちる、せん断（傾きを緩くして帯の段差を抑える）
+  const altT = Math.max(0, Math.min(1, (Math.abs(u) - 0.5) / 0.5));
+  const altFade = 1 - altT * altT * (3 - 2 * altT);
+  const altShape = Math.max(-1.2, Math.min(1.2, u / 0.6)) * Math.min(1, v / 0.39) * altFade;   // たがいちがい：丸みのまん中（|u|≒0.42）で効きが 7 割の、せん断。2026-12-26：外側（|u|>0.55）では落とす（囲いの落ち際と重なると、丸みの外の斜面で場の勾配が急になりすぎたため。帯変形の実駆動では alt は 0）
   const dy = (M.AMP * R * sD * W * Math.pow(v, 0.7) + altC * R * PAIR_ALT * altShape + deep * R * 0.03 * v) * shut * E + dyMass;
   const halfW = PAIR.cx * (R / BALL);
-  const dxVol = u * (wF - 1) * halfW * (0.35 + 0.65 * v);        // 体積保存ぶんの横ずれ
-  const dxMass = d.sxM ? ((d.sxM[0] - 1) * (u + 0.42) * wL + (d.sxM[1] - 1) * (u - 0.42) * wR) / wDen * halfW : 0;   // 揺れの横のつぶれ（丸みの中心まわり）
+  const dxVol = u * (wF - 1) * halfW * (0.35 + 0.65 * v) * E * Math.exp(-(((Math.abs(u) - 0.42) / 0.55) ** 2));        // 体積保存ぶんの横ずれ（2026-12-26：囲いの外だったのを内側へ。胴体の横揺れの主因の 1 つだった。あわせて丸みの中心まわりに窓を絞り、端ほど効かせない）
+  const dxMass = d.sxM ? ((d.sxM[0] - 1) * (u + 0.42) * wL + (d.sxM[1] - 1) * (u - 0.42) * wR) / wDen * halfW * E : 0;   // 揺れの横のつぶれ（丸みの中心まわり。囲い E の内側だけ）
   // 2026-12-25（夜）：はさむ力（grip）。基準絵は「寄せていない中立の形」なので、そのままでは管が谷間に乗っているだけで、はさまって見えない（ユーザーの指摘）。
   //   内がわを中心へ寄せる。中心（u=0）では 0 から立ち上がる ramp にする：両側から寄せた分は、まん中の肉が圧縮されて受け止める（＝谷間が閉じる）。
   //   立ち上がりの幅 uc は寄せ量に比例させ、帯が裏返らない範囲に収める。外側は 0.55 で 0 へ落とす。押しつけの拍（sD>0）で少し強まる（離す拍でも接触は保つ）
@@ -134,82 +159,165 @@ function smoothRot(art, rot) {
   return r;
 }
 
-const pairGlows = gpuCache(new Map());
+const meshSrcs = gpuCache(new Map());
 
-/** glow 用：基準絵を単色化したシルエット（1 回だけ作って覚える。帯ごとに shadowBlur を掛けないための下敷き） */
-function pairSilhouette(base, color) {
-  let per = pairGlows.get(base.im);
-  if (!per) pairGlows.set(base.im, (per = {}));
-  if (per[color]) return per[color];
+/** 変形用の描画元（基準絵を 1024 幅までに縮めたキャンバス。表示は最大でも 800px ほどなので十分で、三角形ごとの描画が軽くなる） */
+function meshSrc(base) {
+  let e = meshSrcs.get(base.im);
+  if (e) return e;
   if (typeof document === 'undefined') return null;
+  const iw = base.w || PAIR.w;
+  const ih = base.h || PAIR.h;
+  const w = Math.min(1024, iw);
+  const h = Math.round(ih * (w / iw));
   const cv = document.createElement('canvas');
-  cv.width = base.w || PAIR.w;
-  cv.height = base.h || PAIR.h;
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(base.im, 0, 0, w, h);
+  e = { cv, w, h, sils: {} };
+  meshSrcs.set(base.im, e);
+  return e;
+}
+
+/** glow 用：描画元を単色化したシルエット（色ごとに 1 回だけ作る） */
+function meshSilhouette(base, color) {
+  const e = meshSrc(base);
+  if (!e) return null;
+  if (e.sils[color]) return e.sils[color];
+  const cv = document.createElement('canvas');
+  cv.width = e.w; cv.height = e.h;
   const c = cv.getContext('2d');
-  c.drawImage(base.im, 0, 0, cv.width, cv.height);
+  c.drawImage(e.cv, 0, 0);
   c.globalCompositeOperation = 'source-in';
   c.fillStyle = color;
   c.fillRect(0, 0, cv.width, cv.height);
-  per[color] = cv;
+  e.sils[color] = cv;
   return cv;
 }
 
 /**
- * 基準絵 1 枚を帯変形で描く（drawChestPair の新経路）。呼び出し側で translate（基点）・scale まで済ませた座標で描く。
- *   帯の境目は、場の dx で置く反り（warp）で共有する。描く大きさは設計寸（PAIR）基準（素材の実寸は切り出し側だけ）。
+ * 変形の網目の頂点（cols×rows）。頂点ごとに場（chestMeshField）の dx・dy を受け、縦の伸び（sy）は列ごとに積み上げる
+ *   （帯方式の tops と同じ考え方。ただし頂点は隣の三角形と共有するので、境目で段にならない）。
+ *   pad：中心から外へ広げる量（下敷きシルエットの、はみ出し分）。
  */
-function drawChestPairMesh(g, base, R, { glow = null, glowBlur = 10, drive }) {
+/**
+ * 描画側の門（2026-12-26・続き12）：頂点の変位のうち、積み上げ（S）と横ずれ（dx）に掛ける最終の絞り。
+ *   場の囲い E（0.95→1.30）だけでは、丸みの下端直下の帯（アンダーバスト〜腰）に積み上げの残りが
+ *   数 px 届いて服が波打った（実測で確認）。門は丸みの半径の 0.80 から落とし始め、1.05 で完全に 0 にする：
+ *   丸みの外周から少し外側でもう止まる。grip や体積の横ずれは dB の小さい所（谷間・丸みの中心）に
+ *   効くので、門で絞っても挟む動きは落ちない。テストから直接呼べるよう export する
+ */
+export function meshGate(u, v) {
+  const yU = 0.42 + 1.08 * v;
+  const dB = Math.hypot(Math.abs(u) - 0.42, yU - 0.84) / 0.42;
+  const t = Math.max(0, Math.min(1, (dB - 0.80) / 0.25));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+function meshVerts(base, srcW, srcH, R, drive, cols, rows, pad) {
   const k = R / BALL;
   const iw = base.w || PAIR.w;
   const ih = base.h || PAIR.h;
-  const comp = -(base.seamOff || 0) * k;   // 基準絵の谷間のずれだけを、定数として畳む（形ごとの差は無いので跳ばない）
-  if (glow) {
-    const sil = pairSilhouette(base, glow);
-    if (sil) {
-      g.save();
-      g.globalAlpha *= 0.55;
-      g.shadowColor = glow;
-      g.shadowBlur = glowBlur;
-      g.drawImage(sil, -PAIR.cx * k + comp, -PAIR_PIVOT_Y * k, PAIR.w * k, PAIR.h * k);
-      g.restore();
+  const pivotImg = PAIR_PIVOT_Y * (ih / PAIR.h);
+  const comp = -(base.seamOff || 0) * k;
+  const destW = PAIR.w * k;
+  const destH = PAIR.h * k;
+  const rowH = destH / rows;
+  const cx0 = 0;
+  const cy0 = (PAIR.cy - PAIR_PIVOT_Y) * k;
+  const verts = [];
+  for (let j = 0; j <= rows; j++) {
+    const imgY = (j / rows) * ih;
+    const fv = Math.max(0, Math.min(1, (imgY - pivotImg) / (ih - pivotImg)));
+    const row = [];
+    for (let i = 0; i <= cols; i++) {
+      const u = (i / cols) * 2 - 1;
+      const f = chestMeshField(u, fv, drive);
+      const gate = meshGate(u, fv);
+      row.push({ sx: (i / cols) * srcW, syPx: (j / rows) * srcH, x: -PAIR.cx * k + comp + (i / cols) * destW + f.dx * gate, dy: f.dy, sy: f.sy, gate });
     }
+    verts.push(row);
   }
-  const N = CHEST_MESH.N;
-  const BANDS = CHEST_MESH.BANDS;
-  const sw = iw / N;
-  const pivotImg = PAIR_PIVOT_Y * (ih / PAIR.h);   // 基点は設計寸（1024×768）基準なので、絵の実寸へ換算する
-  // 2026-12-25（夜2）：描く大きさは設計寸（PAIR）で決める。素材の実寸（_mesh は 2048×1536）を設計寸と取り違えると、絵が 2 倍に広がり、谷間が管からずれて「手前に大きく・管が見えない」状態になった（ユーザーの指摘）。素材の画素は切り出し（source）側でのみ使う
-  const destSw = (PAIR.w / N) * k;
-  const destBandH = (PAIR.h / BANDS) * k;
-  // 2026-12-25（夜）：横の置き方は「左端からの積み上げ」をやめ、帯の境目ごとに場の dx（体積＋はさむ力）を置く反り（warp）にした。
-  //   積み上げだと横の変化が左端基準になり、谷間が横へ流れた。境目は隣の帯と共有するので、すき間も重なりも出ない。反りは丸みの高さ（v=0.45）で評価する
-  const X = [];
-  for (let i = 0; i <= N; i++) {
-    const uE = (i / N) * 2 - 1;
-    X.push(-PAIR.cx * k + comp + i * destSw + chestMeshField(uE, 0.45, drive).dx);
-  }
-  for (let i = 1; i <= N; i++) if (X[i] < X[i - 1] + 0.5) X[i] = X[i - 1] + 0.5;   // 反りが強すぎて帯が裏返るのを防ぐ下限
-  for (let i = 0; i < N; i++) {
-    const u = ((i + 0.5) / N) * 2 - 1;
-    const wDest = X[i + 1] - X[i];
-    // バンドの境目は上下で共有する：帯ごとに dy が違っても、境目で横のすき間が開かない（2026-12-25：大きい表示で帯の間に下地が線になって見えた対策）
-    const tops = [];
+  for (let i = 0; i <= cols; i++) {
     let yAcc = -PAIR_PIVOT_Y * k;
-    for (let b = 0; b < BANDS; b++) {
-      const v0 = b / BANDS;
-      const v1 = (b + 1) / BANDS;
-      const vcImg = ((v0 + v1) / 2) * ih;
-      const vc = Math.max(0, Math.min(1, (vcImg - pivotImg) / (ih - pivotImg)));   // 場の v は基点から下端まで
-      const f = chestMeshField(u, vc, drive);
-      tops.push(yAcc + f.dy);
-      yAcc += destBandH * f.sy;
-    }
-    tops.push(yAcc + chestMeshField(u, 1, drive).dy);
-    for (let b = 0; b < BANDS; b++) {
-      const srcH = ih / BANDS;
-      g.drawImage(base.im, i * sw, b * srcH, sw, srcH, X[i], tops[b], wDest, Math.max(0.1, tops[b + 1] - tops[b]));
+    let baseY = -PAIR_PIVOT_Y * k;
+    for (let j = 0; j <= rows; j++) {
+      const vt = verts[j][i];
+      // 縦の伸びの積み上げ（S）は、門（gate）で絞ってから足す。積み上げをそのまま下まで引くと、
+      //   胸の伸び縮みの合計ぶん胴体全体が上下に汲み上げられて「胴体がぐにゃぐにゃ動く」見え方に
+      //   なった（実測で確認）。門の外（gate=0）では S が落ち、頂点は元の位置に exactly 戻る
+      const S = yAcc - baseY;
+      vt.y = baseY + S * vt.gate + vt.dy;
+      if (pad) {
+        const px = vt.x - cx0, py = vt.y - cy0;
+        const len = Math.hypot(px, py) || 1;
+        vt.x += (px / len) * pad;
+        vt.y += (py / len) * pad;
+      }
+      if (j < rows) { yAcc += rowH * (vt.sy + verts[j + 1][i].sy) / 2; baseY += rowH; }
     }
   }
+  return verts;
+}
+
+/** 三角形 1 枚を、元の絵の対応する三角形から affine で写して描く（dest は境目のすき間防止に少しだけ広げる） */
+function meshTri(g, img, a, b, c, grow) {
+  const denom = (b.sx - a.sx) * (c.syPx - a.syPx) - (c.sx - a.sx) * (b.syPx - a.syPx);
+  if (!denom) return;
+  let ax = a.x, ay = a.y, bx = b.x, by = b.y, cx = c.x, cy = c.y;
+  if (grow) {
+    const gx = (ax + bx + cx) / 3, gy = (ay + by + cy) / 3;
+    const push = (x, y) => { const dx = x - gx, dy = y - gy; const l = Math.hypot(dx, dy) || 1; return [x + (dx / l) * grow, y + (dy / l) * grow]; };
+    [ax, ay] = push(ax, ay); [bx, by] = push(bx, by); [cx, cy] = push(cx, cy);
+  }
+  const A = ((bx - ax) * (c.syPx - a.syPx) - (cx - ax) * (b.syPx - a.syPx)) / denom;
+  const B = ((by - ay) * (c.syPx - a.syPx) - (cy - ay) * (b.syPx - a.syPx)) / denom;
+  const C = ((cx - ax) * (b.sx - a.sx) - (bx - ax) * (c.sx - a.sx)) / denom;
+  const D = ((cy - ay) * (b.sx - a.sx) - (by - ay) * (c.sx - a.sx)) / denom;
+  const E = ax - A * a.sx - C * a.syPx;
+  const F = ay - B * a.sx - D * a.syPx;
+  g.save();
+  g.beginPath();
+  g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx, cy);
+  g.closePath();
+  g.clip();
+  g.transform(A, B, C, D, E, F);
+  g.drawImage(img, 0, 0);
+  g.restore();
+}
+
+function meshPass(g, img, verts, cols, rows, grow) {
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const a = verts[j][i], b = verts[j][i + 1], c = verts[j + 1][i], d = verts[j + 1][i + 1];
+      meshTri(g, img, a, b, c, grow);
+      meshTri(g, img, b, d, c, grow);
+    }
+  }
+}
+
+/**
+ * 基準絵 1 枚を網目変形で描く（drawChestPair の新経路）。呼び出し側で translate（基点）・scale まで済ませた座標で描く。
+ *   2026-12-26：帯（矩形）方式は輪郭が階段状になるため、三角形の網目に替えた（ユーザーの実機指摘「途切れ途切れ」）。
+ *   光の下敷き（シルエット）も同じ場で変形させて一緒に動かす：止まった下敷きの上で胸が動くと、後ろに絵が残って見えた。
+ */
+function drawChestPairMesh(g, base, R, { glow = null, glowBlur = 10, drive }) {
+  const src = meshSrc(base);
+  if (!src) return;
+  const M = CHEST_MESH;
+  if (glow) {
+    const sil = meshSilhouette(base, glow);
+    if (sil) {
+      for (const [padMul, al] of [[0.55, 0.30], [1, 0.25]]) {
+        const verts = meshVerts(base, src.w, src.h, R, drive, 12, 8, glowBlur * padMul);
+        g.save();
+        g.globalAlpha *= al;
+        meshPass(g, sil, verts, 12, 8, 0.8);
+        g.restore();
+      }
+    }
+  }
+  const verts = meshVerts(base, src.w, src.h, R, drive, M.COLS, M.ROWS, 0);
+  meshPass(g, src.cv, verts, M.COLS, M.ROWS, 0.7);
 }
 
 /**
