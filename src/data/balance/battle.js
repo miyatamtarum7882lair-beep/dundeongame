@@ -848,6 +848,9 @@ export const BATTLE = {
   // ヒットストップ（2026-12-13。core/timer.js の hitStop）：主人公の攻撃が当たった瞬間、ゲーム内の時間を止める秒（実時間）
   hitStop: { enabled: true, normal: 0.08, crit: 0.14, kill: 0.16, splash: 0.04, skill: 0.1, skillKill: 0.17, finisher: 0.26, seqGap: 0.12, seqMax: 0.9,   // 2026-12-21：長く（前は normal 0.055・crit 0.11・kill 0.12・skill 0.075）。seqGap：スキルが何人にも当たるとき、1 人ごとの間（秒。seqMax まで）
     byDmg: { min: 0.75, max: 1.5, full: 0.4 } },   // 2026-12-23：相手の最大 HP の何割を削ったかで、長さを ×min〜×max に（full 割で、いちばん長い）。順番に当たる 2 人目からは ×1 まで
+  // 歩きの足の出し方（2026-12-26。ui/spriteActor.js の gaitStep）：進んだ距離で足を出す。1 歩は、tiles マス進み、sec 秒たったら終わり（速いときは、1 歩で 2 マス近く進む）。
+  //   out：1 歩のうち、足を出した絵を見せる割合（残りは立ち姿）／restSec：止まってから、立ち姿に戻るまでの秒（マスとマスのあいだで、足がそろってしまわないように）／jump：1 コマでこれより遠くへ動いたら、歩きではない（ワープ・階の移動）
+  gait: { tiles: 1, sec: 0.2, out: 0.7, restSec: 0.07, jump: 1.6 },
   // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
   hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, max: 0.24, decay: 9, freq: 24, sec: 0.5,
     popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）

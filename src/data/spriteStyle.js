@@ -869,6 +869,8 @@ export const BIND_FACE = '- 表情: やさしくほほえむ・目を細める�
 // ---- コマの向き ----
 export const BACK_MOTIONS = new Set(['walk_up', 'attack_up']);
 export const SIDE_MOTIONS = new Set(['walk_side', 'attack_side', 'flee', 'skinship']);
-export const dirShort = (mid) => (BACK_MOTIONS.has(mid) ? '背面' : SIDE_MOTIONS.has(mid) ? '右向き' : '正面');
+export const dirShort = (mid) => (BACK_MOTIONS.has(mid) ? '背面' : SIDE_MOTIONS.has(mid) ? '右向き' : isDiagMotion(mid) ? '斜め' : '正面');
+// 斜めの歩き（walk_diag_*。2026-12-26）は、ポーズの見本の人形を添えて、別に頼む（tools/walk8-docs.mjs → docs/girls/prompts/walk8/）。ふだんの依頼文には入れない
+export const isDiagMotion = (mid) => mid.startsWith('walk_diag_');
 // 拘束（bind_*・bound）は、参考パック（npm run sprite -- pack）で別に作る。ここの依頼文には入れない
 export const isBindMotion = (mid) => mid.startsWith('bind_') || mid === 'bound';

@@ -72,9 +72,9 @@ export function spriteEntry(id) {
   return null;
 }
 
-/** 依頼文を作るコマ（拘束は別に作るので除く） */
+/** 依頼文を作るコマ（拘束と、斜めの歩きは、別に作るので除く） */
 export function promptMotions(id) {
-  return motionsFor(id).filter((mid) => MOTIONS_BY_ID[mid] && !S.isBindMotion(mid));
+  return motionsFor(id).filter((mid) => MOTIONS_BY_ID[mid] && !S.isBindMotion(mid) && !S.isDiagMotion(mid));
 }
 
 const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
@@ -323,7 +323,8 @@ function writeAll() {
     '- **コマを足した**：全員に「上向きの攻撃（attack_up）」と「技の予告（skill_tell）」。技に合わせて、吐息・踏みつけ・お尻・キス・魔法・分身・運ぶのコマを、その技を持つ子だけに（`src/data/motions.js` の `SKILL_MOTIONS`）。絵が無いあいだは、前のコマで代わりに見せる。',
     '- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。',
     '- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。',
-    '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。', ''];
+    '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。',
+    '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、ポーズの見本の人形を添えて頼む。[walk8/hero.md](walk8/hero.md)（`node tools/walk8-docs.mjs` で作り直せる）。まず主人公だけ。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));

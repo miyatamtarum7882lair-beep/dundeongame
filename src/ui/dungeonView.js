@@ -167,6 +167,9 @@ function cellarCapMask(map) {
 /** キャラの手もとの明かりの要る度合い（0〜1）：まわりが暗いほど要る（2026-12-24） */
 const lightNeed = (A, cellarK) => { const m = (A.amb[0] + A.amb[1] + A.amb[2]) / 3; return Math.max(cellarK, A.indoor ? 0.75 : 0.08, Math.min(1, (214 - m) / 52)); };
 
+/** 自分の足で歩いていない動き（足を出さない）：ワープ・床を滑る・主人公が、運ばれる・引き寄せられる・押しやられる（道すじに沿って歩くときは、足を出す） */
+const carried = (u) => Boolean(u.warpFx || u.glide?.ease === 'out' || (u.kind === 'hero' && u.glide && !u.glide.path));
+
 export class DungeonView {
   constructor(B) {
     this.B = B;
@@ -223,7 +226,7 @@ export class DungeonView {
   addFallen(unit, hitAt = 0, was = 0) {
     if (!unit || unit.cloaked || this.isFallen(unit)) return;
     const u = Object.assign(Object.create(unit), {
-      fromX: unit.tx, fromY: unit.ty, dir: { ...unit.dir }, walkLinger: 0, intent: null, stanceMark: null, windupMark: null, timed: null, loan: null, bonding: false,
+      fromX: unit.tx, fromY: unit.ty, dir: { ...unit.dir }, intent: null, stanceMark: null, windupMark: null, timed: null, loan: null, bonding: false,
       glide: null, warpFx: null, appearFx: null, hp: Math.max(0, was), fallK: 0
     });
     this.fallen.push({ unit: u, t: 0, hit: hitAt, landed: false });
@@ -254,6 +257,7 @@ export class DungeonView {
   // dtSec は共通タイマーの値（ポーズ中は 0）
   update(dtSec, exp) {
     this.updateFallen(dtSec, exp.map);
+    const p = exp.progress();
     const alive = new Set(this.drawnUnits(exp).map((u) => u.id));
     for (const id of [...this.views.keys()]) {
       if (!alive.has(id)) this.views.delete(id);
@@ -261,7 +265,10 @@ export class DungeonView {
     for (const u of this.drawnUnits(exp)) {
       if (u.kind === 'prop') continue;   // 拠点の置き物は、絵ではなく basePropsView が描く
       const v = this.viewFor(u);
-      v.moving = u.walkLinger > 0;
+      // 歩き（2026-12-26）：見た目の場所が動いたぶんだけ、足を出す（前は「動いてから 0.1 秒」の印で、1 歩 0.12 秒の途中で切れて、足の出た絵が、ほとんど出なかった）
+      const own = !carried(u);   // renderTile は、終わった動きの印を消すので、先に見る
+      const at = u.renderTile(p);
+      v.gaitStep(at.x, at.y, dtSec, own);
       v.face(u.dir.dx, u.dir.dy);
       const cid = u.adv?.companion ?? (u.kind === 'buddy' ? u.speciesId : null);   // 仲間の穢れ（2026-12-04）：濃いほど、待機の絵が乱れる
       if (cid) { const k = this.kegareOf?.(cid) ?? 0; v.idleTag = k >= 80 ? 'idle_k4' : k >= 40 ? 'idle_k2' : 'idle'; }

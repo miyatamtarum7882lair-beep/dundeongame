@@ -18,7 +18,6 @@ export class Unit {
     this.fromX = tx;             // 今のターンの開始位置（移動の見た目に使う）
     this.fromY = ty;
     this.dir = { dx: 0, dy: 1 };
-    this.walkLinger = 0;         // 歩きのアニメを続ける残り時間
     this.level = level;
     this.maxHp = maxHp;          // 敵のHP。主人公・仲間は save 側の値を使う
     this.hp = maxHp;
@@ -48,7 +47,6 @@ export class Unit {
     this.setDir(x - this.tx, y - this.ty);
     this.tx = x;
     this.ty = y;
-    this.walkLinger = 0.1;
     this.warpFx = null;   // ワープの見た目（2026-12-04）も、ふつうに動いたら消す
     this.glide = null;   // ゆっくり歩く見た目は、動くたびに消す（拾いに来る子は、動いたあとで付け直す。2026-11-29）
   }

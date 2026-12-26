@@ -266,22 +266,24 @@ export function eyesOfSheet(sheet) {
   out.face = hint.face ?? (front ? cheek(front.a, front.e.boxes) : side ? cheek(side.a, side.e.boxes) : null);
   // 拘束の絵・仲間の穢れた待機：正面・横の、髪の上からの目の高さと、近いときだけ
   const near = (r, base) => r && base && Math.abs((r.e.boxes[0][1] - r.a.hy0) - (base.e.boxes[0][1] - base.a.hy0)) <= 7;
-  const more = (tag, isSide, base) => {
-    const r = T[tag]; if (!r || (!base && !hint[tag])) return;
+  const more = (tag, isSide, base, stand = false) => {
+    const r = T[tag] && (stand ? { from: T[tag].from, to: T[tag].from } : T[tag]); if (!r || (!base && !hint[tag])) return;
     const got = run(r, isSide, hint[tag] ?? null, hint[tag] ? 0 : 2.6);
     if (got && !hint[tag] && (!near(got, base) || got.e.boxes.length !== base.e.boxes.length)) for (let f = r.from; f <= r.to; f++) delete out.eyes[f];
   };
   more('idle_k2', false, front); more('idle_k4', false, front);
   more('bind_side', true, side); more('bind_down', false, front);
+  more('walk_diag_down', false, front, true);   // 斜め前の立ち姿（2026-12-26。歩いているあいだは、まばたきしない）
   return out;
 }
 
 /** JSON の書き方：目の枠は 1 コマ 1 行 */
 export function sheetJson(meta) {
-  const { eyes, face, hair, ...rest } = meta;
+  const { eyes, face, hair, walkDx, ...rest } = meta;
   const add = [];
   if (hair) add.push(`"hair": ${JSON.stringify(hair)}`);
   if (face) add.push(`"face": ${JSON.stringify(face)}`);
+  if (walkDx && Object.keys(walkDx).length) add.push(`"walkDx": ${JSON.stringify(walkDx)}`);   // 歩きのコマの左右のずれ（tools/sprite-walk.mjs）
   if (eyes && Object.keys(eyes).length) add.push(`"eyes": {\n${Object.entries(eyes).sort((a, b) => a[0] - b[0]).map(([f, b]) => `    "${f}": ${JSON.stringify(b)}`).join(',\n')}\n  }`);
   const s = JSON.stringify(rest, null, 2);
   return add.length ? `${s.slice(0, -2)},\n  ${add.join(',\n  ')}\n}` : s;

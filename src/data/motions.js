@@ -24,6 +24,11 @@ export const MOTIONS = [
     poses: ['背面の立ち姿', '背面で歩く。右足を前に出した瞬間'] },
   { id: 'walk_side', label: '歩き（横）', dir: '右向き', draw: 3, layout: ['d1', 'd2', '=1', 'd3'], fps: 6, loop: true,
     poses: ['横向きの立ち姿', '横向きで歩く。右足を前に出した瞬間', '横向きで歩く。左足を前に出した瞬間'] },
+  // 2026-12-26：8 方向（斜め）。右を向いた 2 枚だけ描けば、左は反転して使う。無い子は、いままでどおり横の絵（ui/spriteActor.js の walkTag）。1 コマ目は、斜めを向いて止まっている立ち姿にも使う
+  { id: 'walk_diag_down', label: '歩き（斜め前）', dir: '右下向き（斜め前）', draw: 3, layout: ['d1', 'd2', '=1', 'd3'], fps: 6, loop: true, optional: true,
+    poses: ['斜め前（右下）向きの立ち姿', '斜め前（右下）へ歩く。右足を前に出した瞬間', '斜め前（右下）へ歩く。左足を前に出した瞬間'] },
+  { id: 'walk_diag_up', label: '歩き（斜め後ろ）', dir: '右上向き（斜め後ろ）', draw: 3, layout: ['d1', 'd2', '=1', 'd3'], fps: 6, loop: true, optional: true,
+    poses: ['斜め後ろ（右上）向きの立ち姿', '斜め後ろ（右上）へ歩く。右足を前に出した瞬間', '斜め後ろ（右上）へ歩く。左足を前に出した瞬間'] },
   { id: 'hit', label: '被弾', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 8, loop: false,
     poses: ['のけぞって驚いた顔'] },
 
@@ -143,7 +148,7 @@ export const MOTIONS_BY_ID = Object.fromEntries(MOTIONS.map((m) => [m.id, m]));
 // キャラごとに作るモーション。書かれていないキャラは DEFAULT_MOTIONS
 export const CHARACTER_MOTIONS = {
   // 2026-12-03：ゲームで実際に再生するモーション（attack_up：上向きの攻撃／flee：逃げる／bound：拘束／down：敗北）
-  hero: ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'attack_up', 'guard', 'hit',
+  hero: ['idle', 'walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up', 'attack_down', 'attack_side', 'attack_up', 'guard', 'hit',
          'flee', 'bound', 'down'],
   // 同行する仲間（2026-12-03。data/companions.js）：攻撃しない。加護・魔法（cast）・捕まって吸われる（bound）・さらわれる（down）
   priest: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',

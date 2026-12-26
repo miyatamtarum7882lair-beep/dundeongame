@@ -39,7 +39,7 @@ async function check(id) {
   }
   // 髪の揺れ：動くのは、髪のかたまり（と、その先が通る所）だけ。いちばん大きな揺れで
   const reach = Math.ceil(L.swayPx[1]);
-  for (const tag of ['idle', 'walk_side', 'walk_up']) {
+  for (const tag of ['idle', 'walk_side', 'walk_up', 'walk_diag_down', 'walk_diag_up']) {
     if (!tags[tag]) continue;
     const f = tags[tag].from, { d } = cutFrame(sheet, f), mask = hairMaskOf(d, w, h, rule);
     const top = swayTop(mask, w, h, eyes[f], rule), runs = hairRuns(d, mask, w, h, top), bottom = swayBottom(runs);

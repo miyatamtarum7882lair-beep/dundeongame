@@ -2067,7 +2067,6 @@ export class Exploration extends Emitter {
     this.busySec = Math.max(0, this.busySec - dtSec);
     this.bannerSec = Math.max(0, this.bannerSec - dtSec);
     if (this.castlePending) this.castleTick();   // 淫魔城：落とし穴・吹き抜けの縁から、下の階へ（2026-12-05）
-    for (const u of this.units) u.walkLinger = Math.max(0, u.walkLinger - dtSec);
 
     if (this.buffer) {
       this.buffer.age += dtSec;

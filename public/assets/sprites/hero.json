@@ -76,5 +76,6 @@
       "loop": false
     }
   },
-  "hair": {"none":true}
+  "hair": {"none":true},
+  "walkDx": {"11":3}
 }

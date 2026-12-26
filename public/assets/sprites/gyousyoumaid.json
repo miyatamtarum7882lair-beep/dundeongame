@@ -52,5 +52,6 @@
       "loop": false
     }
   },
-  "hair": {"none":true}
+  "hair": {"none":true},
+  "walkDx": {"3":2,"9":-5,"13":-3}
 }

@@ -2,13 +2,14 @@
 // スプライトシートで動くキャラ1体。向き・歩き・1回再生のモーションを管理する。
 import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
-import { getSpriteSheet, pickFrame, pickFrameOnce, drawFrame } from './spriteSheet.js';
+import { getSpriteSheet, pickFrame, pickFrameOnce, drawFrame, spriteScale } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
 const ATTACK_MISSING_SEC = 0.28;
 const SIDE_TAGS = /_side$|^flee$/;   // 右向きで描いてあり、左向きでは反転するモーション
+const GAIT = B.gait;
 // 拘束の絵を、相手のほうへ寄せる量（マスの割合。2026-12-07）。絵は、この位置で相手を抱き寄せるように描く（tools/sprite-pack.mjs の置き方の図）
 export const BIND_PULL = B.render.bindPull;
 const FACINGS = ['down', 'left', 'up', 'right'];
@@ -23,9 +24,11 @@ export class SpriteActor {
     this.speed = speed;        // 1秒あたりの移動量（px）
     this.color = color;        // シートが無いときの仮の色
     this.facing = 'down';      // 'down' | 'up' | 'left' | 'right'
+    this.diag = null;          // 斜めを向いているとき 'down'（手前）| 'up'（奥）。facing は、横のまま（斜めの絵 walk_diag_* が無い子は、横の絵。2026-12-26）
     this.moving = false;
     this.time = 0;
     this.walkTime = 0;
+    this.gait = null;          // 歩き（gaitStep）：{ x, y いまの場所, leg 出している足 0/1, d この 1 歩で進んだマス, t この 1 歩の秒, rest 止まってからの秒 }
     this.action = null;        // { tag, elapsed, loop, missing, duration }
     this.previewIndex = -1;    // M / N で再生しているモーションの位置
     this.ai = {};              // 僧侶・kitten の動き用
@@ -96,6 +99,49 @@ export class SpriteActor {
     if (dx === 0 && dy === 0) return;
     if (Math.abs(dx) >= Math.abs(dy)) this.facing = dx < 0 ? 'left' : 'right';
     else this.facing = dy < 0 ? 'up' : 'down';
+    this.diag = Math.abs(dx) === Math.abs(dy) ? (dy < 0 ? 'up' : 'down') : null;
+  }
+
+  /**
+   * 歩き（2026-12-26）：見た目の場所（マス）が動いたぶんだけ、足を出す。1 歩ごとに、右足・左足を替える。
+   *   1 マスだけ動くときも、すぐ足が出る。次の 1 マスでは、反対の足
+   *   walks：自分の足で歩いているか（運ばれる・滑る・ワープは false。場所だけ覚える）
+   */
+  gaitStep(x, y, dt, walks = true) {
+    const g = (this.gait ??= { x, y, leg: 1, d: 0, t: 0, rest: 0 });
+    const d = Math.max(Math.abs(x - g.x), Math.abs(y - g.y));   // 斜めの 1 マスも、1 マス
+    g.x = x;
+    g.y = y;
+    if (!walks || d > GAIT.jump) { this.moving = false; return; }
+    if (d > 1e-4) {
+      // 足を替えるのは、次に動いたとき（1 歩の終わりで替えると、ちょうど止まる所で、反対の足が一瞬だけ出る）
+      if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t >= GAIT.sec)) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; }
+      g.d += d;
+      g.t += dt;
+      g.rest = 0;
+    } else if (this.moving) {
+      g.rest += dt;
+      if (g.rest > GAIT.restSec) this.moving = false;
+    }
+  }
+
+  /** いまの向きの、歩きのモーション（立ち姿も、この 1 枚目） */
+  walkTag(tags) {
+    if (this.facing === 'up') return 'walk_up';
+    if (this.facing === 'down') return 'walk_down';
+    const diag = this.diag && `walk_diag_${this.diag}`;
+    return diag && tags[diag] ? diag : 'walk_side';
+  }
+
+  /** 歩きのコマ：足を出した絵（右・左）か、立ち姿 */
+  walkFrame(sheet) {
+    const tags = sheet.meta.tags;
+    const tag = this.walkTag(tags);
+    const g = this.gait;
+    const r = tags[tag];
+    if (!g || !r) return pickFrame(sheet, tag, this.walkTime);
+    const out = g.d < GAIT.tiles * GAIT.out || g.t < GAIT.sec * GAIT.out;
+    return out ? Math.min(r.to, r.from + (g.leg ? 3 : 1)) : r.from;
   }
 
   // (dirX, dirY) の向きへ1フレーム進む。0,0 なら止まる
@@ -144,8 +190,8 @@ export class SpriteActor {
   // 止まっているときのコマ。向きに応じて、歩きの立ち姿のコマを使う
   standingFrame(sheet) {
     const tags = sheet.meta.tags;
-    if (this.facing === 'up' && tags.walk_up) return tags.walk_up.from;
-    if ((this.facing === 'left' || this.facing === 'right') && tags.walk_side) return tags.walk_side.from;
+    const own = this.facing !== 'down' && tags[this.walkTag(tags)];
+    if (own) return own.from;
     return pickFrame(sheet, tags[this.idleTag] ? this.idleTag : 'idle', this.time);
   }
 
@@ -154,8 +200,7 @@ export class SpriteActor {
     const a = this.action;
     if (a) return a.missing ? `${a.tag}（未作成）` : a.tag;
     if (!this.moving) return 'idle';
-    if (this.facing === 'up') return 'walk_up';
-    return this.facing === 'down' ? 'walk_down' : 'walk_side';
+    return this.walkTag(this.sheet.meta.tags);
   }
 
   /** まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ */
@@ -220,9 +265,8 @@ export class SpriteActor {
         offY = -Math.round(Math.sin(p * Math.PI) * 8);
       }
     } else if (this.moving) {
-      const side = this.facing === 'left' || this.facing === 'right';
-      const tag = side ? 'walk_side' : this.facing === 'up' ? 'walk_up' : 'walk_down';
-      frame = pickFrame(sheet, tag, this.walkTime);
+      frame = this.walkFrame(sheet);
+      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip ? -1 : 1);   // コマごとの左右のずれを戻す（tools/sprite-walk.mjs）
     } else {
       frame = this.standingFrame(sheet);
     }

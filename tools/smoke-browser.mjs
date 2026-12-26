@@ -379,6 +379,7 @@ async function main() {
         g.worldCover.off = true; g.renderOnce(); g.worldCover.off = false;
         const fw = g.combat.feetAt(h); const f = g.toScreen(fw.x, fw.y);
         const feet = g.tileAtPointer(f.x, f.y - 4);
+        if (feet && feet.unit && feet.unit !== h && feet.unit.ty > h.ty) return 'ok（すぐ手前の子の体が、足もとに重なっている：その子になるのが正しい）';   // 2026-12-26：たまたま手前に立たれると、落ちていた
         if (!(feet && feet.tx === h.tx && feet.ty === h.ty)) return 'feet ' + (feet && feet.tx) + ',' + (feet && feet.ty) + '・主人公 ' + h.tx + ',' + h.ty;
         const t = g.tileAtPointer(f.x, f.y - 40);
         const floor = g.tileAtPointer(f.x, f.y - 40, { self: false });

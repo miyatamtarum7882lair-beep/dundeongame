@@ -18,7 +18,10 @@ import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
 import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
+import { diagPrompt } from './walk8-docs.mjs';
+import { isDiagMotion } from '../src/data/spriteStyle.js';
 import { writeEyes } from './sprite-eyes.mjs';
+import { writeWalk } from './sprite-walk.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { CLOTH_FILL, CLOTH_LOOSE, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
 import { FIT_DOT, despillEdge, enlarge, fillCloth, fillHoles, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
@@ -132,12 +135,12 @@ const ALPHA_CUT = 128;      // 縮小後の半透明をはっきり分ける境�
 const FEET_ROWS_RATIO = 0.1;
 const COLUMN_MIN_PIXELS = 3;   // コマの切り分けで、ノイズとみなす縦の画素数
 const GROUP_MIN_WIDTH = 8;
-const SIZE_CHECK_MOTIONS = ['walk_down', 'walk_up', 'walk_side'];   // idle と同じ高さになるはずのモーション
+const SIZE_CHECK_MOTIONS = ['walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up'];   // idle と同じ高さになるはずのモーション
 // 描いた絵の中のキャラの大きさは、モーションごとに違うことがある。
 // 次のモーションは、描いたコマの高さの平均が idle と同じになるよう、縮尺を自動で決める。
 // しゃがみ・倒れ・拘束・攻撃（武器で高さが変わる）は対象外。scale.json で手動調整する
 const AUTO_NORMALIZE = new Set([
-  'walk_down', 'walk_up', 'walk_side', 'hit', 'guard',
+  'walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up', 'hit', 'guard',
   'attack_down', 'attack_side', 'cast', 'flee',
   'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose', 'panic', 'trance',
   'charm', 'bind_down', 'bind_side'
@@ -904,6 +907,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: BODY_FRAME_H / BASE_H } : {}), ...(FRAME_H > BODY_FRAME_H ? { padTop: FRAME_H - BODY_FRAME_H } : {}), frameCount: frames.length, tags }, null, 2)
   );
 
+  await writeWalk(id, { dir: outDir });   // 歩きのコマの、左右のずれ（2026-12-26）
   await writeEyes(id, { dir: outDir });   // まばたき用の目の場所（2026-12-25）。見つけ違えた子は、tools/sprite-eyes.mjs の HINT に書く
   console.log(`出力しました: ${outDir}/${id}.png / ${id}.json（${frames.length}コマ、${sheetW}×${FRAME_H}）`);
   console.table(Object.entries(tags).map(([tag, t]) => ({ モーション: tag, コマ: `${t.from}〜${t.to}` })));
@@ -960,6 +964,7 @@ function list(id) {
 
 // ---- ChatGPT に貼る依頼文 ----
 function printPrompt(id, motionId) {
+  if (isDiagMotion(motionId)) { console.log(diagPrompt(id, motionId)); console.log('\n→ 見本の絵つきの依頼文は node tools/walk8-docs.mjs（docs/girls/prompts/walk8/）'); return; }   // 2026-12-26：斜めの歩き
   if (isBindPack(motionId)) { console.log(bindPrompt(id, motionId)); console.log(`\n→ 参考パック（添える見本の絵つき）は npm run sprite -- pack ${id} ${motionId}`); return; }   // 2026-12-18：拘束は、性的な言葉を使わない依頼文
   // 2026-12-08：全キャラ（女の子・仲間・主人公・冒険者・行商ちゃん）の依頼文は tools/sprite-prompts.mjs。拘束（bind_*・bound）だけ、下の古い形（pack が足す）
   const entry = spriteEntry(id);

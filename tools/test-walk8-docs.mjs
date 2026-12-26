@@ -1,0 +1,45 @@
+// File: tools/test-walk8-docs.mjs
+// 斜めの歩き（8 方向。2026-12-26）の依頼書と、ポーズの見本の人形（tools/walk8-docs.mjs・tools/pose-doll.mjs）
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
+import { isDiagMotion } from '../src/data/spriteStyle.js';
+import { drawDoll, TALL } from './pose-doll.mjs';
+import { promptMotions } from './sprite-prompts.mjs';
+import { diagPrompt } from './walk8-docs.mjs';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'girls', 'prompts', 'walk8');
+const mids = motionsFor('hero').filter(isDiagMotion);
+assert.deepEqual(mids, ['walk_diag_down', 'walk_diag_up']);
+assert.ok(!promptMotions('hero').some(isDiagMotion), 'ふだんの依頼文には、斜めを入れない');
+
+// 1. 人形：いちばん手前の足・手足の見え方。右＝だいだい・左＝青
+const count = (d, test) => { let n = 0, x = 0; for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] && test(d.data[i], d.data[i + 1], d.data[i + 2])) { n++; x += (i / 4) % d.w; } return { n, x: n ? x / n - d.mid : null }; };
+const orange = (r, g, b) => r > b + 90 && g < r * 0.75, blue = (r, g, b) => b > r + 60;
+for (const [yaw, side] of [[0, -1], [45, -1], [135, 1], [180, 1]]) {
+  const d = drawDoll('stand', yaw, 3), R = count(d, orange), L = count(d, blue);
+  assert.ok(R.x * side > 0 && L.x * side < 0, `向き ${yaw}：この人の右手・右足は、画面の${side < 0 ? '左' : '右'}`);
+  if (yaw === 45 || yaw === 135) assert.ok(R.n > L.n * 1.2, `向き ${yaw}：右の手足のほうが手前（大きく見える） ${R.n} ${L.n}`);
+}
+const eyes = (yaw) => count(drawDoll('stand', yaw, 3), (r, g, b) => r === 40 && g === 30 && b === 34).n;
+assert.ok(eyes(0) > eyes(45) && eyes(45) > eyes(90) && eyes(135) === 0, '正面・斜め前・横の順に、目が隠れていく。斜め後ろでは見えない');
+for (const yaw of [45, 135]) {
+  const top = (p) => { const d = drawDoll(p, yaw, 3); let y = 0; while (y < d.h && !d.data.subarray(y * d.w * 4, (y + 1) * d.w * 4).some((v, i) => i % 4 === 3 && v)) y++; return (d.feet - y) / 3; };
+  for (const p of ['stand', 'right', 'left']) assert.ok(Math.abs(top(p) - TALL) <= 5, `向き ${yaw}・${p}：背の高さ ${top(p).toFixed(1)}（${TALL}）`);
+}
+
+// 2. 依頼書：置いてある文と絵が、いまの道具のとおり
+const doc = fs.readFileSync(path.join(DIR, 'hero.md'), 'utf8');
+for (const mid of mids) {
+  const p = diagPrompt('hero', mid);
+  assert.ok(doc.includes(p), `${mid}：依頼書が古い（node tools/walk8-docs.mjs で作り直す）`);
+  assert.equal(MOTIONS_BY_ID[mid].draw, 3);
+  assert.ok(p.includes('必ず反対') && p.includes('2-guide.png') && !/頬[^。、）」\n]{0,12}(赤|染)/.test(p));
+  const m = await sharp(path.join(DIR, 'img', 'hero', `${mid}-guide.png`)).metadata();
+  assert.deepEqual([m.width, m.height], [1536, 1024], '見本は、頼む絵と同じ形');
+  for (const [, rel] of doc.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
+}
+console.log('test-walk8-docs：OK');
