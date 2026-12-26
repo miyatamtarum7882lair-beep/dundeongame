@@ -226,7 +226,7 @@ export function spriteStyle2Prompt(id) {
     '- 添付のドット絵と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの粗さ・同じ頭身（約 3.6頭身）で描く。',
     '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
     `- 仕上がりの画像サイズ（ピクセル数）も、添付の絵と同じにする（1コマは横${SOURCE_FRAME.w}×縦${SOURCE_FRAME.h}ピクセル。これより小さい画像に縮めない）。`,
-    ...S.STYLE_BACKGROUND,
+    ...S.STYLE_BACKGROUND, S.NO_KEY_COLOR,
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
     '', '【新しい髪型】', `- 髪: ${hairOf(id, d).b.text}`, ...S.HAIR_KEY,
     '- 後ろ姿・横向きのコマでは、この髪型の後ろ・横から見た形を描く。'].join('\n');
@@ -239,7 +239,7 @@ export function saveDir(id, style = 'a') {
   return `${id}/${hairDir(id, entry.d, style)}`;
 }
 
-const GROUP_TITLE = {
+export const GROUP_TITLE = {
   stage1: 'ステージ 1 の女の子', stage2: 'ステージ 2 の女の子', stage3: 'ステージ 3 の女の子', stage4: 'ステージ 4 の女の子',
   final: '最後のステージの女の子', summon: '召喚の子', east: '東洋のステージの女の子（docs/new-girls-2/design.md）', academy: 'サキュバス学園の女の子（docs/academy/design.md）', companions: '仲間と、堕ちた仲間', cast: '主人公・冒険者・行商ちゃん'
 };
@@ -330,7 +330,7 @@ function writeAll() {
     '- **耳・羽・帽子は身長に数えない**：依頼文で「身長は頭のてっぺんまで」と頼む。組み込み（npm run sprite -- build）は、緑の髪のてっぺんから足元までを体の高さとして大きさを決め、耳・羽のぶんはコマを上・横へ広げる（体は小さくならない）。帽子・ヴェールで髪が隠れる子は `src/data/spriteBody.js` の HEAD_COVER、緑の髪でない子は ORNAMENT_TOP。',
     '- **身長の差はゲームで付ける**：依頼は全員同じ身長。子ごとの倍率（0.94〜1.06）は `src/data/spriteBody.js` の HEIGHT_K（足元はそのまま、等身も崩れない）。',
     '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。',
-    '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公は組み込み済み。次は仲間 7 人。', ''];
+    '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公と仲間 7 人は組み込み済み。敵の女の子・堕ちた仲間・行商ちゃん・冒険者の依頼書も、全員分ある。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));

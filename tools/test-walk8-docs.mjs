@@ -6,10 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
-import { isDiagMotion } from '../src/data/spriteStyle.js';
+import { HAIR_KEY, NO_KEY_COLOR, isDiagMotion } from '../src/data/spriteStyle.js';
 import { drawDoll, TALL } from './pose-doll.mjs';
-import { promptMotions } from './sprite-prompts.mjs';
-import { diagIds, diagPrompt, diagStyle2Prompt } from './walk8-docs.mjs';
+import { allSpriteIds, backIdle, promptMotions, spriteEntry } from './sprite-prompts.mjs';
+import { diagIds, diagPrompt, diagStyle2Prompt, isSmallArt, stylesOf } from './walk8-docs.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'girls', 'prompts', 'walk8');
 const mids = motionsFor('hero').filter(isDiagMotion);
@@ -43,32 +43,43 @@ for (const mid of mids) {
   for (const [, rel] of doc.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
 
-// 3. 仲間 7 人（2026-12-26）：人形は使わず、できあがった主人公の斜めの絵を、向きと足の出し方の見本にする
+// 3. 主人公のほかの全員（2026-12-26）：人形は使わず、できあがった主人公の斜めの絵を、向きと足の出し方の見本にする
 const others = diagIds().filter((id) => id !== 'hero');
-assert.deepEqual([...others].sort(), ['chinaAlly', 'gyaruAlly', 'loverAlly', 'mage', 'maidAlly', 'monk', 'priest']);
+assert.deepEqual([...others].sort(), allSpriteIds().filter((id) => id !== 'hero').sort(), '依頼書は、全員分ある');
 const readme = fs.readFileSync(path.join(DIR, 'README.md'), 'utf8');
+const section = (title) => readme.split(`## ${title}`)[1]?.split('\n## ')[0] ?? '';
 const BODY = /谷間|おっぱい|お尻|むちむち|むっちり|色っぽ|太もも|爆乳|誘惑|エロ|性的|頬[^。、）」\n]{0,12}(赤|染)/;   // 体つき・色気の説明は書かない（見た目は、1-self.png のとおり）
+const tagsOf = (sheet) => JSON.parse(fs.readFileSync(`public/assets/sprites/${sheet}.json`, 'utf8')).tags;
+const state = { done: [], small: [], todo: [] };
 for (const id of others) {
-  const text = fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8');
-  assert.ok(readme.includes(`(${id}.md)`), `${id}：README に載っている`);
+  const text = fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8'), styles = stylesOf(id), { kind } = spriteEntry(id);
+  const st = styles.every((s) => mids.every((mid) => tagsOf(s.sheet)[mid])) ? 'done' : isSmallArt(id) ? 'small' : 'todo';
+  state[st].push(id);
+  assert.ok(section({ done: '済んだ子', small: '先に、ふつうの絵を描き直す子', todo: 'これから頼む子' }[st]).includes(`(${id}.md)`), `${id}：README の、いまの状態の所に載っている（node tools/walk8-docs.mjs で作り直す）`);
+  assert.equal(text.includes('この依頼は、済んでいる'), st === 'done', `${id}：済みの印`);
+  assert.equal(text.includes('先に、ふつうの絵を描き直す'), st === 'small', `${id}：先に描き直す、の印`);
   assert.ok(!promptMotions(id).some(isDiagMotion), `${id}：ふだんの依頼文には、斜めを入れない`);
   for (const mid of mids) {
     const p = diagPrompt(id, mid);
     assert.ok(text.includes(p), `${id} ${mid}：依頼書が古い（node tools/walk8-docs.mjs で作り直す）`);
-    assert.ok(p.includes('横648×縦324ピクセル') && p.includes('必ず反対') && p.includes('2-pose.png') && p.includes('大人の女性') && !/人形|1024|1536/.test(p), `${id} ${mid}：決まり`);
+    assert.ok(p.includes('横648×縦324ピクセル') && p.includes('必ず反対') && p.includes('2-pose.png') && p.includes(NO_KEY_COLOR) && !/人形|1024|1536|undefined/.test(p), `${id} ${mid}：決まり`);
+    assert.ok(p.includes(kind === 'man' ? '成人の男性' : '大人の女性（成人）') && p.includes('きちんと着たまま'), `${id} ${mid}：大人として、服は着たまま`);
+    assert.equal(p.includes(HAIR_KEY[0]), !['man', 'castGirl'].includes(kind), `${id} ${mid}：髪を緑で頼むのは、ゲームで髪の色を塗り替える子だけ`);
+    assert.ok(!p.includes('変える所'), `${id} ${mid}：いまの絵から変える所は、無い`);
     assert.ok(!BODY.test(p), `${id} ${mid}：${p.match(BODY)?.[0]}`);
-    assert.ok(text.includes(`work/${id}/a/${mid}.png`) && text.includes(`work/${id}/b/${mid}.png`), `${id} ${mid}：保存先`);
+    for (const s of styles) assert.ok(text.includes(`work/${s.dir}/${mid}.png`), `${id} ${mid}：保存先 ${s.dir}`);
   }
-  assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル'), `${id}：2 つ目の髪型`);
+  assert.ok(text.includes(`npm run sprite -- build ${[id, styles.map((s) => s.key).filter(Boolean).join(',')].filter(Boolean).join(' ')}\``), `${id}：組み込みの命令（髪型の名前つき）`);
+  assert.equal(text.includes('## 2 つ目の髪型'), styles.length === 2, `${id}：2 つ目の髪型`);
+  if (styles[1]) assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル') && diagStyle2Prompt(id).includes(NO_KEY_COLOR), `${id}：2 つ目の髪型の文`);
   for (const [, rel] of text.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
-// 仲間 7 人は、新しい絵で組み込み済み（2026-12-26）：1-self.png が新しい絵なので、「1-self.png から変える所」は無い。斜めの絵は、2 つの髪型ともシートにある
-for (const id of others) {
-  assert.ok(!mids.some((mid) => diagPrompt(id, mid).includes('変える所')), `${id}：変える所は、もう無い`);
-  for (const style of ['a', 'b']) { const { tags } = JSON.parse(fs.readFileSync(`public/assets/sprites/${id}.${style}.json`, 'utf8')); assert.ok(mids.every((mid) => tags[mid]), `${id}.${style}：斜めの絵`); }
-}
+// 仲間 7 人は、新しい絵で組み込み済み（2026-12-26）。冒険者 9 人は、いまの絵が小さい（1 コマ 64×96）ので、先にふつうの絵から
+for (const id of ['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']) assert.ok(state.done.includes(id), `${id}：斜めの絵は、2 つの髪型ともシートにある`);
+assert.ok(state.small.every((id) => id.startsWith('npc')), '小さい絵のままなのは、冒険者だけ');
+for (const id of others.filter(backIdle)) assert.ok(!/立ち姿（正面/.test(fs.readFileSync(path.join(DIR, `${id}.md`), 'utf8')), `${id}：待機が後ろ向きの子の見本に、待機を入れない`);
 for (const mid of mids) {
   const m = await sharp(path.join(DIR, 'img', 'common', `${mid}-pose.png`)).metadata();
   assert.ok(Math.abs(m.width / m.height - 2) < 0.01, '見本は、頼む絵（648×324）と同じ縦横の比');
 }
-console.log(`test-walk8-docs：OK（主人公と ${others.length} 人）`);
+console.log(`test-walk8-docs：OK（主人公と ${others.length} 人。残り ${state.todo.length} 人・先に描き直す ${state.small.length} 人・済み ${state.done.length + 1} 人）`);

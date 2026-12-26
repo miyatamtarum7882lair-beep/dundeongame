@@ -184,7 +184,7 @@ export const SPRITE_SOURCES = {
   npcArcher: 'npcMan/08_archer',
   npcScholar: 'npcMan/09_scholar'
 };
-for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = NPC_MAN_MOTIONS;
+for (const id of Object.keys(SPRITE_SOURCES)) CHARACTER_MOTIONS[id] = NPC_MAN_MOTIONS;   // 斜めの歩きは、下の DIAG_WALKS で足す
 
 // 作り直しの女の子（docs/rework-plan.md 3-4）。絵は髪型ごとに work/<キャラID>/<髪型ID>/ に置く
 // 2026-12-08：上向きの攻撃（attack_up。前は絵が無く、仮の動きだった）と、技の予告（skill_tell）を足した
@@ -228,7 +228,11 @@ export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":[
   "kneadKickSwimmer":["skill_stomp"],"stringSensei":["skill_kiss"],"flickRunner":["skill_kiss"],"bosomMiko":["skill_kiss"],"thighClampAdventurer":[],"liftGal":["skill_carry"],"padlockMaid":["skill_cast"]};
 for (const [id, extra] of Object.entries(GIRL_SKILL_MOTIONS)) CHARACTER_MOTIONS[id] = [...GIRL_MOTIONS.slice(0, GIRL_MOTIONS.indexOf('skill_signature') + 1), ...extra, ...GIRL_MOTIONS.slice(GIRL_MOTIONS.indexOf('skill_signature') + 1)];
 
-export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit',
+// 2026-12-26：斜めの歩き（8 方向）を、敵の女の子・堕ちた仲間・冒険者にも（無くても動く：横の絵のまま。依頼書は docs/girls/prompts/walk8/）
+export const DIAG_WALKS = ['walk_diag_down', 'walk_diag_up'];
+for (const [id, list] of Object.entries(CHARACTER_MOTIONS)) if (!list.includes(DIAG_WALKS[0])) CHARACTER_MOTIONS[id] = [...list, ...DIAG_WALKS];
+
+export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', ...DIAG_WALKS, 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',
                                 'beg', 'bind_down', 'bind_side', 'bind_up'];
 

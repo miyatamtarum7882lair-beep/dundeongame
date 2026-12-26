@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { allSpriteIds, spritePrompt, backIdle, promptMotions, spriteEntry } from './sprite-prompts.mjs';
 import { MOTIONS_BY_ID, motionsFor } from '../src/data/motions.js';
+import { NO_KEY_COLOR } from '../src/data/spriteStyle.js';
 
 const BAD = /谷間|おっぱい|お尻|吸い取|吸い上げ|精気|押しつけ|押し当て|むちむち|むっちり|色っぽ|太もも|密着|食いこ|爆乳|胸を寄せ|誘惑|エロ|性的/;
 let packs = 0;
@@ -32,6 +33,7 @@ for (const id of allSpriteIds()) {
     assert.ok(p.includes(`仕上がりの画像サイズ: 横${216 * MOTIONS_BY_ID[mid].draw}×縦324ピクセル`), `${id} ${mid}：画像の大きさ`);
     assert.ok(!/1024|1536|縦約?9[26]個/.test(p) && p.includes('身長が画像の高さの70%') !== p.includes('身長は画像の高さの70%'), `${id} ${mid}：ほかの大きさが混ざっていない`);
     if (spriteEntry(id).kind !== 'man' || isBindPack(mid)) assert.ok(p.includes('頬の赤み'), `${id} ${mid}：頬の赤みは描かない、の決まり`);   // 男の立ち絵には、目・頬の決まりを入れていない
+    assert.ok(p.includes(NO_KEY_COLOR), `${id} ${mid}：紫やピンクを、背景と同じ色で塗らない（透けて見えるため。2026-12-26）`);
     const hit = p.replace(BLUSH_OK, '').match(BLUSH);
     assert.ok(!hit, `${id} ${mid}：頬の赤み（${hit?.[0]}）が残っていない`);
     assert.ok(!/、、|。。|、。|（）/.test(p), `${id} ${mid}：取りのぞいたあとの句読点`);
