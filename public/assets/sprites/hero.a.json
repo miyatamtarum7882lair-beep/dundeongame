@@ -1,8 +1,8 @@
 {
-  "frameW": 152,
+  "frameW": 148,
   "frameH": 192,
   "scale": 2,
-  "frameCount": 24,
+  "frameCount": 33,
   "tags": {
     "idle": {
       "from": 0,
@@ -28,55 +28,74 @@
       "fps": 6,
       "loop": true
     },
-    "attack_down": {
+    "walk_diag_down": {
       "from": 14,
-      "to": 15,
+      "to": 17,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 18,
+      "to": 21,
+      "fps": 6,
+      "loop": true
+    },
+    "attack_down": {
+      "from": 22,
+      "to": 23,
       "fps": 8,
       "loop": false
     },
     "attack_side": {
-      "from": 16,
-      "to": 17,
+      "from": 24,
+      "to": 25,
       "fps": 8,
       "loop": false
     },
     "attack_up": {
-      "from": 18,
-      "to": 19,
+      "from": 26,
+      "to": 27,
       "fps": 8,
       "loop": false
     },
     "guard": {
-      "from": 20,
-      "to": 20,
+      "from": 28,
+      "to": 28,
       "fps": 8,
       "loop": false
     },
     "hit": {
-      "from": 21,
-      "to": 21,
+      "from": 29,
+      "to": 29,
       "fps": 8,
       "loop": false
     },
     "flee": {
-      "from": 22,
-      "to": 22,
+      "from": 30,
+      "to": 30,
+      "fps": 6,
+      "loop": true
+    },
+    "bound": {
+      "from": 31,
+      "to": 31,
       "fps": 6,
       "loop": true
     },
     "down": {
-      "from": 23,
-      "to": 23,
+      "from": 32,
+      "to": 32,
       "fps": 6,
       "loop": false
     }
   },
-  "hair": {"hue":[12,34],"sat":0.45,"maxY":70,"top":34},
-  "face": [251,213,178],
-  "walkDx": {"3":9,"5":-8,"7":6,"9":-7,"13":3},
+  "hair": {"hue":[0,34],"sat":0.45,"maxY":59,"top":36},
+  "face": [254,223,208],
+  "walkDx": {"3":-6,"5":5,"7":-3,"9":2,"11":-3,"15":6,"17":11,"19":-4,"21":-8},
   "eyes": {
-    "0": [[59,46,71,56],[81,46,94,56]],
-    "1": [[59,46,71,56],[81,46,94,56]],
-    "10": [[83,45,93,55]]
+    "0": [[62,40,71,46],[78,40,87,46]],
+    "1": [[62,40,71,46],[78,40,87,46]],
+    "10": [[77,41,85,48]],
+    "14": [[71,41,81,47],[87,41,93,47]]
   }
 }

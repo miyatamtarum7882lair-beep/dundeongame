@@ -9,7 +9,7 @@
 | 見本 | 絵 |
 |---|---|
 | 1-self.png | ![1-self.png](img/goldBikini/bind_side-self.png) |
-| 2-target.png | ![2-target.png](img/common/hero-51c9c1.png) |
+| 2-target.png | ![2-target.png](img/common/hero-b2177d.png) |
 | 3-placement.png | ![3-placement.png](img/goldBikini/bind_side-place.png) |
 | 4-style.png | ![4-style.png](img/common/style-1980d9.png) |
 
@@ -59,7 +59,7 @@
 
 ■ 添付する画像（この順に、すべて添付してください）
 1. 1-self.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_side-self.png）：このキャラの確定済みのドット絵（左から 立ち姿・近い向きのコマ）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに
-2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-51c9c1.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「hit」）。主人公は描かない。大きさを比べるための見本
+2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-b2177d.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「bound」）。主人公は描かない。大きさを比べるための見本
 3. 3-placement.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_side-place.png）：ゲームでの置き方（マス目つき）：左がこのキャラ、右が主人公。この位置（主人公に半マスほど寄った所）で、主人公を抱き寄せる。このキャラは主人公の手前に重なって描かれる。体が主人公に触れる位置と、二人の大きさの比を、この図に合わせる
 4. 4-style.png（リポジトリの docs/girls/prompts/bind/img/common/style-1980d9.png）：絵柄の見本（理想の体つきの女の子：たくし上げのメイド・千年の狐・なつかせ上手のトレーナー。リポジトリの docs/girls/prompts/ideal/proportions.png にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）
 
@@ -77,7 +77,7 @@
 | 見本 | 絵 |
 |---|---|
 | 1-self.png | ![1-self.png](img/goldBikini/bind_down-self.png) |
-| 2-target.png | ![2-target.png](img/common/hero-51c9c1.png) |
+| 2-target.png | ![2-target.png](img/common/hero-b2177d.png) |
 | 3-placement.png | ![3-placement.png](img/goldBikini/bind_down-place.png) |
 | 4-style.png | ![4-style.png](img/common/style-1980d9.png) |
 
@@ -127,7 +127,7 @@
 
 ■ 添付する画像（この順に、すべて添付してください）
 1. 1-self.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_down-self.png）：このキャラの確定済みのドット絵（左から 立ち姿・近い向きのコマ）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに
-2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-51c9c1.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「hit」）。主人公は描かない。大きさを比べるための見本
+2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-b2177d.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「bound」）。主人公は描かない。大きさを比べるための見本
 3. 3-placement.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_down-place.png）：ゲームでの置き方（マス目つき）：奥がこのキャラ、手前が主人公。このキャラは主人公の後ろに描かれる（主人公に隠れる所は見えない）。主人公の肩の上から顔・腕が見えるように
 4. 4-style.png（リポジトリの docs/girls/prompts/bind/img/common/style-1980d9.png）：絵柄の見本（理想の体つきの女の子：たくし上げのメイド・千年の狐・なつかせ上手のトレーナー。リポジトリの docs/girls/prompts/ideal/proportions.png にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）
 
@@ -145,7 +145,7 @@
 | 見本 | 絵 |
 |---|---|
 | 1-self.png | ![1-self.png](img/goldBikini/bind_up-self.png) |
-| 2-target.png | ![2-target.png](img/common/hero-51c9c1.png) |
+| 2-target.png | ![2-target.png](img/common/hero-b2177d.png) |
 | 3-placement.png | ![3-placement.png](img/goldBikini/bind_up-place.png) |
 | 4-style.png | ![4-style.png](img/common/style-1980d9.png) |
 
@@ -195,7 +195,7 @@
 
 ■ 添付する画像（この順に、すべて添付してください）
 1. 1-self.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_up-self.png）：このキャラの確定済みのドット絵（左から 立ち姿・近い向きのコマ）。顔・髪・服・配色・ドットの大きさを、これとまったく同じに
-2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-51c9c1.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「hit」）。主人公は描かない。大きさを比べるための見本
+2. 2-target.png（リポジトリの docs/girls/prompts/bind/img/common/hero-b2177d.png）：主人公のドット絵（立ち姿と、このとき主人公が見せるコマ「bound」）。主人公は描かない。大きさを比べるための見本
 3. 3-placement.png（リポジトリの docs/girls/prompts/bind/img/goldBikini/bind_up-place.png）：ゲームでの置き方（マス目つき）：手前がこのキャラ（背中を見せる）、奥が主人公。このキャラは主人公の手前に重なって描かれる。主人公の顔が、このキャラの肩の上に見えるように
 4. 4-style.png（リポジトリの docs/girls/prompts/bind/img/common/style-1980d9.png）：絵柄の見本（理想の体つきの女の子：たくし上げのメイド・千年の狐・なつかせ上手のトレーナー。リポジトリの docs/girls/prompts/ideal/proportions.png にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）
 

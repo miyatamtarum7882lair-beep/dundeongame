@@ -38,7 +38,10 @@ async function measure(sheet) {
         if (!data[(y * info.width + f * m.frameW + x) * 4 + 3]) continue;
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); top = Math.min(top, y); bottom = y;
       }
-      frames[tag].push({ h: (m.frameH - top) / s, bodyMid: ((x0 + x1) / 2 - (m.frameW - 1) / 2) / s, cut: x0 === 0 || x1 === m.frameW - 1, feet: bottom === m.frameH - 1 });
+      // 頭の幅：髪の上から 10〜20（ゲームの大きさ）の、いちばん広い所
+      let head = 0;
+      for (let y = top + 10 * s; y < top + 20 * s; y++) { let a = Infinity, b = -1; for (let x = 0; x < m.frameW; x++) { const i = (y * info.width + f * m.frameW + x) * 4; if (data[i + 3] > 60 && data[i] > data[i + 2]) { a = Math.min(a, x); b = x; } } head = Math.max(head, b - a + 1); }
+      frames[tag].push({ head: head / s, h: (m.frameH - top) / s, bodyMid: ((x0 + x1) / 2 - (m.frameW - 1) / 2) / s, cut: x0 === 0 || x1 === m.frameW - 1, feet: bottom === m.frameH - 1 });
     }
   }
   return { m, frames };
@@ -52,7 +55,7 @@ const SITTING = new Set(['down', 'beg', 'bound']);
 for (const [id, tags] of Object.entries(NEEDS)) for (const st of ['a', 'b']) {
   const sheet = `${id}.${st}`;
   const { frames } = await measure(sheet);
-  for (const t of tags) assert.ok(frames[t], `${sheet}：${t} がある（bound は、絵が届くまで、main.js の ANIM_FALLBACK で hit）`);
+  for (const t of tags) assert.ok(frames[t], `${sheet}：${t} がある`);
   // 2. 体の大きさ：立ち姿は、頭の上の飾りを除いて 92（tools/build-sprite.mjs の BASE_IDLE_H）
   const body = frames.idle[0].h * (1 - (ORNAMENT_TOP[id] ?? 0));
   assert.ok(Math.abs(body - 92) <= 2, `${sheet}：体の高さ ${body.toFixed(1)}（92）`);
@@ -60,7 +63,9 @@ for (const [id, tags] of Object.entries(NEEDS)) for (const st of ['a', 'b']) {
   for (const [t, list] of Object.entries(frames)) list.forEach((f, i) => {
     assert.ok(f.feet, `${sheet} ${t} ${i + 1}：足もと`);
     assert.ok(!f.cut, `${sheet} ${t} ${i + 1}：コマの端で切れない`);
-    if (!SITTING.has(t)) assert.ok(f.h > frames.idle[0].h * 0.94 && f.h < frames.idle[0].h * 1.06, `${sheet} ${t} ${i + 1}：高さ ${f.h}（立ち姿 ${frames.idle[0].h}）`);
+    // 前かがみで走る絵（2026-12-26 の主人公）は、背が低くてよい。頭の大きさが、横向きの立ち姿と同じなら、縮んではいない
+    const lean = t === 'flee' && f.h > frames.idle[0].h * 0.75 && Math.abs(f.head / frames.walk_side[0].head - 1) < 0.08;
+    if (!SITTING.has(t) && !lean) assert.ok(f.h > frames.idle[0].h * 0.94 && f.h < frames.idle[0].h * 1.06, `${sheet} ${t} ${i + 1}：高さ ${f.h}（立ち姿 ${frames.idle[0].h}）・頭の幅 ${f.head}`);
   });
   // 4. 走って逃げるコマ：片足しか地面に着かないが、体が後ろへずれない（道具の CENTER_BY_BODY）
   if (frames.flee) assert.ok(Math.abs(frames.flee[0].bodyMid) < 10, `${sheet}：逃げるコマの体の真ん中 ${frames.flee[0].bodyMid.toFixed(1)}`);

@@ -85,7 +85,12 @@ export async function writeDocs(id = 'hero') {
   const mids = motionsFor(id).filter(S.isDiagMotion);
   if (!mids.length) throw new Error(`${id} には、斜めの歩きがありません（src/data/motions.js の CHARACTER_MOTIONS に walk_diag_down・walk_diag_up を足す）`);
   await writeSelf(path.join(img, 'self.png'), id);
+  // もう組み込んである子は、はじめに、そう書く（2026-12-26：主人公）
+  const sheet = path.join(ROOT, 'public', 'assets', 'sprites', `${id}.a.json`);
+  const have = fs.existsSync(sheet) && mids.every((m) => JSON.parse(fs.readFileSync(sheet, 'utf8')).tags[m]);
+  const done = have ? ['**この依頼は、済んでいる（2 枚とも組み込み済み）。** 描き直しを頼むときは、先に、見本の人形の比率（`tools/pose-doll.mjs` の `BODY`）が、いまの絵に合っているかを確かめる。', ''] : [];
   const L = [`# 斜めの歩きの依頼文：${name}（${id}）`, '',
+    ...done,
     'ゲームのキャラは 8 方向に歩く。いまは正面・背面・横の絵しか無く、斜めに歩くときも横の絵を使っている。**斜め前と斜め後ろの 2 枚**が欲しい。右を向いた絵だけでよい（左向きは、ゲームが左右を反転して使う）。', '',
     '## 頼みかた', '',
     '1. 1 回に、絵を 1 枚だけ頼む（全部で 2 回）。依頼文といっしょに、**見本の絵 2 枚（1-self.png・2-guide.png）を、必ず見てもらう**。',

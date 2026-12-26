@@ -729,7 +729,7 @@ function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
   const shown = tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag;
   if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
   // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
-  const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold);   // hold（2026-12-07）：転ばされた主人公は、倒れたまま
+  const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold) && !sec;   // hold（2026-12-07）：転ばされた主人公は、倒れたまま。sec（2026-12-26）：秒を決めた姿は、1 回だけ（祈り）
   view.play(shown, { once: !loop });
   if (loop && view.action) view.action.loop = true;
   if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）

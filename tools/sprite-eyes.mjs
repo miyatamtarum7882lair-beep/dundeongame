@@ -18,7 +18,7 @@ const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 
 // 自動で見つけられない子の、手入れ。idle 待機・side 横向きの立ち姿（拘束は、下の BIND）：[だいたいの、目のまん中 x, y] か、[左, 上, 右, 下]（この枠のまま）。none：目が見えない・目隠し。face：顔の肌の色
 const HINT = {
-  'hero.a': { idle: [[59, 46, 71, 56], [81, 46, 94, 56]], side: [[83, 45, 93, 55]] }, 'hero.b': { idle: [[58, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
+  'hero.a': { idle: [[62, 40, 71, 46], [78, 40, 87, 46]], side: [[77, 41, 85, 48]], walk_diag_down: [[71, 41, 81, 47], [87, 41, 93, 47]] }, 'hero.b': { idle: [[58, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
   'fallenDancer.bun': { idle: [[77, 53, 83, 59], [90, 51, 103, 58]] }, 'fallenDancer.pony': { idle: [[69, 55, 76, 61], [82, 53, 96, 60]] },
   'hypnoSister.bob': { idle: [[76, 42, 88, 50], [95, 40, 108, 47]] },
   'witchSuccubus.wave': { idle: [[62, 57, 72, 65], [78, 52, 88, 58]] },
@@ -71,7 +71,8 @@ const BIND = {
 };
 // 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
 const HAIR = {
-  'hero.a': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 }, 'hero.b': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 },
+  'hero.a': { hue: [0, 34], sat: 0.45, maxY: 59, top: 36 },   // 2026-12-26：新しい絵（赤茶の混ざった髪・小さめの頭）
+  'hero.b': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 },
   'gyousyoumaid.a': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }, 'gyousyoumaid.b': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }
 };
 const OLD = 100;   // コマの高さがこれ以下：前の小さな絵（冒険者）。目は、上の表にある子だけ

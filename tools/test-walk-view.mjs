@@ -64,12 +64,14 @@ for (const sec of [B.explore.moveSec, 0.22, 0.15]) for (const fps of [30, 60, 12
 // 4. 斜め：斜めの絵があれば使い、無ければ横の絵。攻撃などの向き（facing）は 4 方向のまま
 {
   const v = actor();
-  const diag = { meta: { ...hero.meta, tags: { ...T, walk_diag_down: { from: 90, to: 93, fps: 6, loop: true }, walk_diag_up: { from: 94, to: 97, fps: 6, loop: true } } } };
+  const { walk_diag_down: _d, walk_diag_up: _u, ...four } = T;
+  const none = { meta: { ...hero.meta, tags: four } };   // 斜めの絵がまだ無い子
+  const diag = { meta: { ...hero.meta, tags: { ...four, walk_diag_down: { from: 90, to: 93, fps: 6, loop: true }, walk_diag_up: { from: 94, to: 97, fps: 6, loop: true } } } };
   for (const [dx, dy, facing, from] of [[1, 1, 'right', 90], [-1, 1, 'left', 90], [1, -1, 'right', 94], [-1, -1, 'left', 94], [1, 0, 'right', T.walk_side.from], [0, -1, 'up', T.walk_up.from], [0, 1, 'down', null]]) {
     v.face(dx, dy);
     assert.equal(v.facing, facing);
     if (from != null) assert.equal(v.standingFrame(diag), from, `向き ${dx},${dy} の立ち姿`);
-    assert.equal(v.standingFrame(hero), dx ? T.walk_side.from : dy < 0 ? T.walk_up.from : v.standingFrame(hero), '斜めの絵が無ければ、横の絵');
+    assert.equal(v.standingFrame(none), dx ? T.walk_side.from : dy < 0 ? T.walk_up.from : v.standingFrame(none), '斜めの絵が無ければ、横の絵');
     v.gaitStep(0, 0, 0.016); v.gaitStep(0.1, 0, 0.016);
     if (from != null) assert.ok([from + 1, from + 3].includes(v.walkFrame(diag)), `向き ${dx},${dy} の歩き`);
     v.moving = false; v.gait = null;

@@ -11,12 +11,6 @@
 3. できた絵は `work/<ID>/<髪型>/<コマ>.png` に置いて、`npm run sprite -- build <ID>`。
 4. `npm run check:sprites` で、足りないコマが減ったのを確かめて、`npm run bind-docs` を流す。
 
-## 1. はじめに：主人公のつかまった姿
-
-いまは、被弾の絵（hit）で代わりに出している。1 枚で、すべての拘束の場面に効く。
-
-- [主人公（hero）](hero.md)：bound
-
 ## 3. 残り
 
 ### stage4
