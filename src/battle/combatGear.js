@@ -135,7 +135,7 @@ export const gearMethods = {
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'ガーターで、足がもつれた……', color: '#ff9fd0', size: 15, life: 1.0, rise: 8 });
       this.emit('se', { id: 'garterTrip', gain: 0.9 });
-      this.emit('anim', { unit: hero, tag: 'hit' });
+      this.emit('anim', { unit: hero, tag: 'down', sec: 0.5 });   // もつれて、ひざをつく（2026-12-26）
       return 'wait';
     }
     return null;

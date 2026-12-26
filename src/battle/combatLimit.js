@@ -349,7 +349,7 @@ export const limitMethods = {
     if (!hero) return;
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '足が、もつれる……（もう 1 ターン）', color: '#ff8fc8', size: 16, life: 1.0, rise: 8 });
-    this.emit('anim', { unit: hero, tag: 'hit' });
+    this.emit('anim', { unit: hero, tag: 'bound', delay: this.B.explore.combatSec, sec: 0.45 });   // 1 歩のあと、うなだれて足が止まる（2026-12-26）
     const run = this.save.currentRun.limit;
     if (run && !run.slowNoted) {
       run.slowNoted = true;

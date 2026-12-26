@@ -372,7 +372,7 @@ export const bindPulseMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '（足がもつれて……）', color: '#c58bff', size: 20, life: 1.2 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 30, shapes: ['heart', 'dot'], colors: ['#c58bff', '#ff9fd0'], count: 10, speed: [40, 120], size: [4, 7], life: 0.7 });
     if (res.lost > 0) this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 30, text: `EXP -${res.lost}`, style: 'exp' });
-    this.emit('anim', { unit: hero, tag: 'hit' });
+    this.emit('anim', { unit: hero, tag: 'down', sec: 0.6 });   // 転ぶ：ひざと手をつく（2026-12-26）
     this.emit('se', { id: 'bindHeavy', gain: 0.6 });
     this.emit('log', 'stumble', { amount: res.lost });
     return true;

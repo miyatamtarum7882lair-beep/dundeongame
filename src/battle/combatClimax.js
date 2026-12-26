@@ -424,6 +424,7 @@ export const climaxMethods = {
       this.emit('log', 'climaxExtend', { addSec: payload.addSec ?? 0 });
     } else if (name === 'climaxEnd') {
       this.fx({ type: 'sparkle', x: hb.x, y: this.head(hero).y });
+      if (!this.bound && !this.solo && !this.defeated) this.emit('anim', { unit: hero, tag: 'down', sec: 0.9 });   // ひざをつく（2026-12-26。歩き出したら、そこで終わる）
       this.emit('log', 'climaxEnd', { turns: payload.afterglowTurns ?? 0 });
     } else if (name === 'afterglowEnd') {
       this.emit('log', 'afterglowEnd', {});

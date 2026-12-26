@@ -94,6 +94,30 @@ for (const [id, P] of Object.entries(SKILL_POSE)) {
   assert.equal(c.holdTag(adv), 'down');
   e.npcHold = adv;
   assert.match(c.holdTag(e), /^bind_/, '冒険者を捕まえている子');
+  c.climax.isClimax = () => true;
+  assert.equal(c.holdTag(hero), 'bound', '果てている最中は、うなだれたまま');
+  c.climax.isClimax = () => false;
+  assert.equal(c.holdTag(hero), null);
+  c.heroCarry(5);
+  assert.equal(c.holdTag(hero), 'bound', '抱えて運ばれているあいだ');
+  c.carryUntil = 0;
+  c.defeated = true;
+  exp.nurse = { id: e.id };
+  assert.equal(c.holdTag(hero), null, '敗北の姿は、敗北の場面が決める');
+}
+
+// 4b. 場面に合う姿：転ぶ・足が止まる・封印・果て終わり（前は、ぜんぶ、のけぞる絵）
+for (const [name, tag, run] of [
+  ['転ぶ', 'down', (c) => { c.conditions.addStatus('footTamed', 3); c.lastFootTameLevel = 99; assert.equal(c.stumbleCheck(), true); }],
+  ['足がもつれて止まる', 'bound', (c) => c.limitSlowFx()],
+  ['封印', 'guard', (c) => c.sealFx({ turns: 3 })],
+  ['果て終わり', 'down', (c) => c.onClimaxEvent('climaxEnd', {})]
+]) {
+  const t = setup();
+  run(t.combat);
+  const seen = t.anims.filter((a) => a.tag !== 'stop');
+  assert.ok(seen.some((a) => a.tag === tag && a.sec > 0), `${name}：${tag} が出ない（${seen.map((a) => a.tag)}）`);
+  assert.ok(!seen.some((a) => a.tag === 'hit'), `${name}：のけぞる絵のまま`);
 }
 
 // 5. 見た目：被弾が終わったら、拘束の姿へ戻る（同じコマのうちに。立ち姿が挟まらない）
@@ -103,7 +127,7 @@ const actor = () => { const v = new SpriteActor({ id: 'hero', x: 0, y: 0, speed:
   const v = actor();
   const view = Object.assign(Object.create(DungeonView.prototype), { views: new Map([[1, v]]), fallen: [], drawnUnits: () => [u], updateFallen() {}, kegareOf: null, viewFor: () => v });
   let held = true;
-  view.holdPose = (_, w) => { if (!held) return; w.play('hit', { once: false }); w.action.loop = true; w.action.back = true; };
+  view.holdPose = (_, w) => { if (w.action || !held) return; w.play('hit', { once: false }); w.action.loop = true; w.action.back = true; };
   v.play('hit', { once: true });
   for (let i = 0; i < 90; i++) { view.update(1 / 60, { map: null, progress: () => 1 }); assert.ok(v.action, `${i} コマ目に、立ち姿が見えた`); }
   assert.ok(v.action.back, '続く姿へ戻った');
@@ -114,7 +138,7 @@ const actor = () => { const v = new SpriteActor({ id: 'hero', x: 0, y: 0, speed:
 }
 
 // 6. 歩き出したら、攻撃・構え・座る姿の余韻は終わる。振っている途中と、のけぞり・逃げる姿は、そのまま
-for (const [tag, wait, cut] of [['attack_side', 0.3, true], ['guard', 0.2, true], ['down', 0.3, true], ['attack_side', 0.05, false], ['hit', 0.2, false], ['flee', 0.2, false]]) {
+for (const [tag, wait, cut] of [['attack_side', 0.3, true], ['guard', 0.2, true], ['down', 0.3, true], ['attack_side', 0.05, false], ['bound', 0.3, true], ['hit', 0.2, false], ['flee', 0.2, false]]) {
   const v = actor();
   v.gaitStep(0, 0, 0.016);
   v.play(tag, { once: true });

@@ -126,10 +126,10 @@ export class SpriteActor {
     }
   }
 
-  /** 攻撃・構え・座る姿の、余韻（最後のコマで止まっているあいだ）か。歩き出したら、そこで終わる（2026-12-26。前は、殴った姿のまま、滑っていた）。のけぞり（hit）は、押されて動くことがあるので、そのまま */
+  /** 攻撃・構え・座る・うなだれる姿の、余韻（最後のコマで止まっているあいだ）か。歩き出したら、そこで終わる（2026-12-26。前は、殴った姿のまま、滑っていた）。のけぞり（hit）は、押されて動くことがあるので、そのまま */
   actionTail() {
     const a = this.action;
-    if (!a || a.loop || a.missing || !/^(attack|guard|down)/.test(a.tag)) return false;
+    if (!a || a.loop || a.missing || !/^(attack|guard|down|bound)/.test(a.tag)) return false;
     const r = this.sheet?.meta.tags[a.tag];
     return Boolean(r) && a.elapsed >= (r.to - r.from + 1) / (r.fps ?? 8);
   }

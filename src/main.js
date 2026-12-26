@@ -736,17 +736,26 @@ function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
   view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
 }
 combat.on('anim', ({ delay = 0, ...a }) => later(delay, () => {
+  if (a.tag === 'hit' && combat.holdTag(a.unit)) {   // 続く姿（拘束・果てている最中）のあいだの被弾：体がびくっと弾む。のけぞる絵は、間をあけて、ときどき（2026-12-26）
+    const view = dungeonView.viewFor(a.unit);
+    view.hitSquash(B.hitSquash.held);
+    if (view.time - (view.flinchAt ?? -Infinity) < B.hitSquash.heldGap) return;
+    view.flinchAt = view.time;
+  }
   playAnim(a);
-  if (a.tag === 'hit' && combat.holdTag(a.unit)) dungeonView.viewFor(a.unit).hitSquash(B.hitSquash.held);   // 捕まっているあいだは、姿が変わらないので、体がびくっと弾む（2026-12-26）
 }));
-// 続けているはずの姿（拘束・倒れ）へ戻す（2026-12-26。battle/combat.js の holdTag）。寄っていく動き・はずみは、はじめの 1 回だけ
+// 続けているはずの姿（拘束・倒れ）へ戻す・もう続けないなら、やめる（2026-12-26。battle/combat.js の holdTag）。寄っていく動き・はずみは、はじめの 1 回だけ
 dungeonView.holdPose = (unit, view) => {
+  const a = view.action;
+  if (a && !a.held) return;   // ほかの動きの途中
   const tag = combat.holdTag(unit);
+  if (a?.held === tag) return;
+  view.action = null;
   if (!tag) return;
   const jig = view.jig;
   playAnim({ unit, tag, hold: true });
   view.jig = jig;
-  if (view.action) view.action.elapsed = Math.max(1, view.action.duration);
+  if (view.action) Object.assign(view.action, { held: tag, elapsed: Math.max(1, view.action.duration) });
 };
 // 効果音・キスの音・録音の受け口（ui/gameAudio.js）
 const { updateKissBindStreams } = installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive: () => charmStrike.active, fxHandle: (e) => battleFx.handle(e) });

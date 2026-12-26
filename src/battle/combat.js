@@ -412,7 +412,12 @@ export class Combat extends Emitter {
   holdTag(u) {
     const hero = this.exp?.hero;
     if (!u || !hero) return null;
-    if (u === hero) return this.bound ? 'bound' : !this.defeated && (this.exp.nurse || this.exp.scheme?.trip) ? 'down' : null;
+    if (u === hero) {
+      if (this.bound) return 'bound';
+      if (this.defeated) return null;
+      if (this.exp.nurse || this.exp.scheme?.trip) return 'down';
+      return this.climax.isClimax() || this.heroCarried() ? 'bound' : null;   // 果てている最中・運ばれているあいだは、うなだれたまま（前は、のけぞる絵を、何百回も出し直していた）
+    }
     if (u.adv) return u.adv.down > 0 ? 'down' : u.adv.binders?.length ? 'bound' : null;
     const held = this.bound?.binders?.some((b) => b.unit === u) ? hero : u.npcHold;
     return held ? bindTag(held.tx - u.tx, held.ty - u.ty) : null;

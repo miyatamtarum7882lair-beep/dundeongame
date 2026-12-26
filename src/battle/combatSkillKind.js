@@ -86,7 +86,7 @@ export const skillKindMethods = {
     this.fx({ type: 'callout', delay: 0.8, x: hb.x, y: hy - 60, text: `${items ? 'スキルとアイテム' : 'スキル'}が使えない（${turns} ターン）`, color: '#e8dcff', size: 16, life: 1.8 });
     this.fx({ type: 'shake', delay: 0.6, power: 0.5 });
     this.emit('se', { id: 'sealLock', gain: 1 });
-    this.emit('anim', { unit: hero, tag: 'hit', delay: 0.6 });
+    this.emit('anim', { unit: hero, tag: 'guard', delay: 0.6, sec: 0.7 });   // 鎖で、腕を固められる（2026-12-26）
     // 2026-12-21：もっと分かりやすく。鎖が四方から主人公へ走る・紫の輪が 3 つ・スキルの枠に錠が落ちる（HUD。main.js の 'heroSealHud'）
     for (const [i, [ax, ay]] of [[-1, -1], [1, -1], [-1, 1], [1, 1]].entries()) {
       this.fx({ type: 'flow', delay: 0.08 * i, from: { x: hb.x + ax * 190, y: hb.y - 24 + ay * 120 }, to: { x: hb.x, y: hb.y - 24 }, shapes: ['chain', 'chain', 'dot'], colors: [color, '#e8dcff'], count: 10, size: [6, 10], life: 0.45, spread: 4, glow: true });
