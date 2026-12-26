@@ -135,3 +135,10 @@ export function idleIsBack(attr) {
  *   描いた 1 コマ（右足を前）とその左右反転だけで歩かせる（tools/build-sprite.mjs）
  */
 export const BACK_IDLE_WALK_DOWN = ['d1', '=1', '~1', '~1'];
+/** 待機の手が、歩きの手とちがう子（2026-12-26 に描き直した仲間）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
+export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']);
+/**
+ * 髪・帽子が左右でちがう絵（<ID>.<髪型>）：歩き（正面・背面）の反対の足のコマは、腰から下だけを左右反転する（全部を反転すると、横で結んだ髪や帽子の先が、1 歩ごとに左右へ入れ替わる）
+ *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり
+ */
+export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b': [0.58, 0.72], 'gyaruAlly.b': [0.58, 0.7] };

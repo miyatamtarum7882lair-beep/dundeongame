@@ -42,8 +42,14 @@ const HINT = {
   'bellGirl.b': { side: [[86, 42]] }, 'cleavageWitch.a': { side: [[101, 60]] }, 'cleavageWitch.b': { side: [[101, 57]] },
   'dragonMiko.b': { idle: [[75, 38, 87, 44]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none' }, 'clawFiend.b': { side: 'none' }, 'gooGirl.bob': { side: 'none' }, 'gooGirl.long': { side: 'none' },
   'whiteSucc.a': { side: 'none' }, 'whiteSucc.b': { side: 'none' },
-  'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] }, 'gyaruAlly.b': { side: [[79, 40]] }, 'hipThief.short': { side: [[108, 40]] },
-  'mage.a': { side: [[100, 81]] }, 'mage.b': { side: [[101, 81]] }, 'pafuMaid.a': { side: [[96, 43]] },
+  'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] }, 'hipThief.short': { side: [[108, 40]] },
+  'pafuMaid.a': { side: [[96, 43]] },
+  // 仲間（2026-12-26 に描き直した絵）。武闘家の穢れた待機（idle_k4）は、はじめから目を閉じている
+  'priest.a': { side: [[87, 41]], walk_diag_down: [[77, 41], [91, 41]] }, 'priest.b': { side: [[86, 40]], walk_diag_down: [[75, 41], [89, 41]] },
+  'mage.a': { side: [[86, 48]], walk_diag_down: [[73, 47, 83, 54], [88, 47, 94, 54]] }, 'mage.b': { side: [[85, 48]], walk_diag_down: [[71, 48, 81, 55], [86, 48, 91, 54]] },
+  'monk.a': { idle_k4: 'none', walk_diag_down: [[82, 37, 92, 44], [98, 37, 104, 44]] }, 'monk.b': { idle_k4: 'none', walk_diag_down: [[83, 42, 93, 49], [97, 42, 103, 49]] },
+  'maidAlly.a': { walk_diag_down: [[68, 38, 77, 45], [82, 37, 88, 44]] }, 'maidAlly.b': { walk_diag_down: [[65, 38, 75, 45], [82, 36, 88, 43]] },
+  'gyaruAlly.a': { side: [[85, 37]], walk_diag_down: [[77, 37], [92, 37]] }, 'gyaruAlly.b': { walk_diag_down: [[69, 41, 79, 47], [85, 41, 91, 46]] },
   'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] }, 'soleImp.long': { side: [[120, 38]] }, 'soleImp.side': { side: [[119, 37]] }, 'thighBunny.fluffy': { side: [[115, 49]] },
   'brattyMaid.a': { side: [[109, 51]] }, 'brattyMaid.b': { side: [[117, 52]] },
   // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し

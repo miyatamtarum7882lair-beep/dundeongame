@@ -62,8 +62,11 @@ for (const id of others) {
   assert.ok(text.includes(diagStyle2Prompt(id)) && diagStyle2Prompt(id).includes('横648×縦324ピクセル'), `${id}：2 つ目の髪型`);
   for (const [, rel] of text.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
 }
-assert.ok(diagPrompt('loverAlly', 'walk_diag_up').includes('猫のマーク') && diagPrompt('gyaruAlly', 'walk_diag_up').includes('毛先まで全部を、緑') && diagStyle2Prompt('gyaruAlly').includes('毛先まで全部を、緑'), '変えた見た目は、斜めの依頼文にも');
-assert.ok(diagPrompt('maidAlly', 'walk_diag_down').includes('甘サド') && !diagPrompt('maidAlly', 'walk_diag_up').includes('甘サド') && !diagPrompt('monk', 'walk_diag_down').includes('変える所'), '表情は、顔の見える斜め前だけ');
+// 仲間 7 人は、新しい絵で組み込み済み（2026-12-26）：1-self.png が新しい絵なので、「1-self.png から変える所」は無い。斜めの絵は、2 つの髪型ともシートにある
+for (const id of others) {
+  assert.ok(!mids.some((mid) => diagPrompt(id, mid).includes('変える所')), `${id}：変える所は、もう無い`);
+  for (const style of ['a', 'b']) { const { tags } = JSON.parse(fs.readFileSync(`public/assets/sprites/${id}.${style}.json`, 'utf8')); assert.ok(mids.every((mid) => tags[mid]), `${id}.${style}：斜めの絵`); }
+}
 for (const mid of mids) {
   const m = await sharp(path.join(DIR, 'img', 'common', `${mid}-pose.png`)).metadata();
   assert.ok(Math.abs(m.width / m.height - 2) < 0.01, '見本は、頼む絵（648×324）と同じ縦横の比');

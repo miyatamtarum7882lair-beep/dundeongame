@@ -10,7 +10,7 @@
 //   'd1' 'd2' …  このモーションの画像の、1コマ目・2コマ目…
 //   'idle'       待機の1コマ目
 //   '=2'         この layout の2番目と同じコマ（コピー）
-//   '~2'         この layout の2番目を左右反転したコマ
+//   '~2'         この layout の2番目を左右反転したコマ（髪・帽子が左右でちがう子は、腰から下だけ。data/portraitLooks.js の HALF_FLOP）
 //
 // fps: 再生の速さ / loop: false は1回だけ再生（攻撃・特殊攻撃・被弾）/ optional: なくても警告しない
 import { EAST_SKILL_MOTIONS } from './eastGirls.js';

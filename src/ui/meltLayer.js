@@ -34,8 +34,9 @@ export function meltLayer(g, box, row, alpha, draw, dim = 0) {
   if ((!holes.length && !dim) || typeof document === 'undefined') { draw(g, alpha); return; }
   const m = g.getTransform();
   const cw = g.canvas?.width ?? 0, ch = g.canvas?.height ?? 0;
-  const X = Math.max(0, Math.floor(box[0] * m.a + m.e) - 2), Y = Math.max(0, Math.floor(box[1] * m.d + m.f) - 2);
-  const w = Math.min(cw, Math.ceil(box[2] * m.a + m.e) + 2) - X, h = Math.min(ch, Math.ceil(box[3] * m.d + m.f) + 2) - Y;
+  // 紙のふちの余白は 1 画素（2026-12-26）：2 だと、端数と合わせて 3 画素、置き物の四角（glInBox）の外へ出る（出てよいのは 2 まで。何も描いていない所なので、見た目は同じ）
+  const X = Math.max(0, Math.floor(box[0] * m.a + m.e) - 1), Y = Math.max(0, Math.floor(box[1] * m.d + m.f) - 1);
+  const w = Math.min(cw, Math.ceil(box[2] * m.a + m.e) + 1) - X, h = Math.min(ch, Math.ceil(box[3] * m.d + m.f) + 1) - Y;
   if (!(w > 0 && h > 0)) return;
   const { c, g: s } = paper(w, h);
   s.save();

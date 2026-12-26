@@ -310,3 +310,66 @@ export function fillCloth(f, { color, min = 0, pink = 0.4, brush = 0, below = 0 
   }
   return filled;
 }
+
+/**
+ * 瞳・服が、背景とまったく同じ色で塗られている子の、囲まれた穴を、本来の色に戻す（data/spriteStyle.js の KEY_PAINT。2026-12-26）。塗った画素の数を返す
+ *   frames：横に並んだコマの数（高さの割合は、コマごとに測る）。reach：findHoles と同じ
+ */
+export function fillKeyPaint(f, { iris = null, eye = 0.31, max = 40, cloth = null, body = [0.36, 0.74] }, frames = 1, reach = 1) {
+  const { data, w, h } = f;
+  const fw = w / frames;
+  const span = Array.from({ length: frames }, () => [h, -1]);   // コマごとの、絵の上と下
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 0) { const s = span[Math.min(frames - 1, Math.floor(x / fw))]; if (y < s[0]) s[0] = y; if (y > s[1]) s[1] = y; }
+  const eyeMax = max * (h / 324) ** 2, tiny = 12 * (h / 324) ** 2, wide = 60 * (h / 324) ** 2;
+  // 髪がすぐそばにある、輪郭で囲まれた小さな穴は、瞳ではなく、髪と首・手のすき間
+  const nearHair = (hole) => hole.cells.some((p) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const i = (p + dy * w + dx) * 4; if (i >= 0 && i < data.length && data[i + 3] > 0 && isHairKey(data[i], data[i + 1], data[i + 2])) return true; } return false; });
+  let filled = 0;
+  for (const hole of findHoles(f, reach)) {
+    const x = hole.cells[0] % w;
+    const [top, bottom] = span[Math.min(frames - 1, Math.floor(x / fw))];
+    const y = hole.cells.reduce((s, p) => s + (p - (p % w)) / w, 0) / hole.size;
+    const at = (y - top) / Math.max(1, bottom - top);
+    const soft = hole.lined < 0.9;   // 黒い輪郭で、ぐるりと囲まれてはいない
+    let tone = null;
+    if (at < eye) { if (iris && (soft ? hole.size <= eyeMax : hole.size <= tiny && !nearHair(hole))) tone = () => iris; }
+    else if (cloth && (soft || (at >= body[0] && at <= body[1]))) {
+      const inside = new Set(hole.cells);
+      const edge = (p) => [p + 1, p + 2, p + w, p + 2 * w].some((q) => !inside.has(q));
+      tone = (p) => (hole.size >= wide && edge(p) ? cloth[1] : cloth[0]);
+    }
+    if (!tone) continue;
+    for (const p of hole.cells) { const c = tone(p); data[p * 4] = c[0]; data[p * 4 + 1] = c[1]; data[p * 4 + 2] = c[2]; data[p * 4 + 3] = 255; }
+    filled += hole.size;
+  }
+  return filled;
+}
+
+/**
+ * 腰から下だけを、足元の中心で左右反転したコマ（2026-12-26。data/portraitLooks.js の HALF_FLOP）：横で結んだ髪・帽子の先・顔を動かさずに、反対の足を出させる
+ *   band：つなぎ目を探す高さ（絵のてっぺん 0〜足の裏 1）。上の段と、反転した下の段が、いちばんなめらかにつながる高さと、左右の位置（腰の中心は、足元の中心と少しちがう）を選ぶ
+ */
+export function flopLegs(f, [from, to]) {
+  const { data, w, h, feetX } = f;
+  const REACH = Math.max(2, Math.round(h * 0.05));
+  const half = Math.ceil(Math.max(feetX, w - 1 - feetX)) + REACH;
+  const W = half * 2 + 1, left = Math.round(half - feetX), right = Math.round(half + feetX);   // 元の絵は x + left、反転は right − x
+  const px = (x, y) => (x >= 0 && x < w && data[(y * w + x) * 4 + 3] > 0 ? (y * w + x) * 4 : null);
+  let top = 0;
+  while (top < h && !Array.from({ length: w }, (_, x) => px(x, top)).some((i) => i !== null)) top++;
+  let cut = Math.round(top + (h - top) * from), move = 0, best = Infinity;
+  for (let s = -REACH; s <= REACH; s++) for (let y = Math.round(top + (h - top) * from); y <= Math.min(h - 1, Math.round(top + (h - top) * to)); y++) {
+    let cost = Math.abs(s) * 0.15;
+    for (let X = 0; X < W; X++) {
+      const a = px(X - left, y - 1), b = px(right - X + s, y);
+      if (a === null && b === null) continue;
+      cost += a === null || b === null ? 1 : Math.min(1, (Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2])) / 300);
+    }
+    if (cost < best) { best = cost; cut = y; move = s; }
+  }
+  const out = Buffer.alloc(W * h * 4);
+  for (let y = 0; y < h; y++) for (let X = 0; X < W; X++) {
+    const i = y < cut ? px(X - left, y) : px(right - X + move, y);
+    if (i !== null) data.copy(out, (y * W + X) * 4, i, i + 4);
+  }
+  return { ...f, data: out, w: W, feetX: half };
+}

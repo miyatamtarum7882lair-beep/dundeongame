@@ -11,19 +11,15 @@
 
 ## これから頼む子
 
-- [僧侶ちゃん（priest）](priest.md)：4 枚（髪型 2 つ）
-- [魔法使いちゃん（mage）](mage.md)：4 枚（髪型 2 つ）
-- [武闘家ちゃん（monk）](monk.md)：4 枚（髪型 2 つ）
-
-## 先に、ふつうの絵を描き直す子
-
-見た目を変えた子（2026-12-26。`src/data/companionDesigns.js` の `revise`）。斜めの絵だけを先に新しくすると、正面・横・背面の絵と食い違う。先に `docs/girls/prompts/companions/<ID>.md` の待機から描き直し、組み込んで、`node tools/walk8-docs.mjs` で見本を作り直してから、斜めを頼む。
-
-- [ご奉仕メイドちゃん（maidAlly）](maidAlly.md)：4 枚（髪型 2 つ）
-- [おっぱいギャルちゃん（gyaruAlly）](gyaruAlly.md)：4 枚（髪型 2 つ）
-- [黒チャイナのおねえさん（chinaAlly）](chinaAlly.md)：4 枚（髪型 2 つ）
-- [恋人ねこちゃん（loverAlly）](loverAlly.md)：4 枚（髪型 2 つ）
+（いまは無い）
 
 ## 済んだ子
 
 - [主人公（hero）](hero.md)：2 枚
+- [僧侶ちゃん（priest）](priest.md)：4 枚（髪型 2 つ）
+- [魔法使いちゃん（mage）](mage.md)：4 枚（髪型 2 つ）
+- [武闘家ちゃん（monk）](monk.md)：4 枚（髪型 2 つ）
+- [ご奉仕メイドちゃん（maidAlly）](maidAlly.md)：4 枚（髪型 2 つ）
+- [おっぱいギャルちゃん（gyaruAlly）](gyaruAlly.md)：4 枚（髪型 2 つ）
+- [黒チャイナのおねえさん（chinaAlly）](chinaAlly.md)：4 枚（髪型 2 つ）
+- [恋人ねこちゃん（loverAlly）](loverAlly.md)：4 枚（髪型 2 つ）

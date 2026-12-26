@@ -13,18 +13,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
-import { DESIGNS, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
+import { DESIGNS, SOURCE_FRAME, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
-import { BACK_IDLE_WALK_DOWN } from '../src/data/portraitLooks.js';
+import { BACK_IDLE_WALK_DOWN, HALF_FLOP, POSED_IDLE } from '../src/data/portraitLooks.js';
 import { buildPack, bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { diagPrompt } from './walk8-docs.mjs';
 import { isDiagMotion } from '../src/data/spriteStyle.js';
 import { writeEyes } from './sprite-eyes.mjs';
 import { writeWalk } from './sprite-walk.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
-import { CLOTH_FILL, CLOTH_LOOSE, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
-import { FIT_DOT, despillEdge, enlarge, fillCloth, fillHoles, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
+import { CLOTH_FILL, CLOTH_LOOSE, KEY_PAINT, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
+import { FIT_DOT, despillEdge, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -160,12 +160,13 @@ const [characterId, motionArg] = args;
 const OUT_DIR = process.env.SPRITE_OUT || path.join('public', 'assets', 'sprites');
 const workDir = (id) => path.join('work', SPRITE_SOURCES[id] ?? id);   // 置き場所が別のキャラ（冒険者など）
 
+let buildingOut = null;   // いま作っているシート（<ID>.<髪型>）
 let buildingId = null;   // いま作っているキャラ（buildOne が決める）
 function getMotion(motionId) {
   const m = MOTIONS_BY_ID[motionId];
   if (!m) throw new Error(`未定義のモーションです: ${motionId}（src/data/motions.js を確認してください）`);
   // 2026-12-09：待機が後ろ向きの子（お尻がチャームポイント）は、歩き（正面）に待機の絵を混ぜない（描いた 1 コマと、その左右反転で歩く）
-  if (motionId === 'walk_down' && buildingId && backIdle(buildingId)) return { ...m, layout: BACK_IDLE_WALK_DOWN };
+  if (motionId === 'walk_down' && buildingId && (backIdle(buildingId) || POSED_IDLE.has(buildingId))) return { ...m, layout: BACK_IDLE_WALK_DOWN };
   return m;
 }
 
@@ -214,7 +215,8 @@ async function readKeyed(file) {
       dropHalo(look);
       unmixRim(look);
       const k = (height / 110) ** 2;
-      const filled = (cloth ? fillCloth(c, cloth) : 0) + (lace ? 0 : fillHoles(c, k, findHoles(look, Math.round(Math.sqrt(k))), CLOTH_LOOSE.has(buildingId)));
+      const filled = (cloth ? fillCloth(c, cloth) : 0) + (lace ? 0 : fillHoles(c, k, findHoles(look, Math.round(Math.sqrt(k))), CLOTH_LOOSE.has(buildingId)))
+        + (KEY_PAINT[buildingId] ? fillKeyPaint(c, KEY_PAINT[buildingId], Math.max(1, Math.round(width / height / (SOURCE_FRAME.w / SOURCE_FRAME.h))), Math.round(Math.sqrt(k))) : 0);   // 瞳・服の紫が、背景と同じ色の子（2026-12-26）
       const rim = (lace ? 0 : dropHalo(c)) + unmixRim(c);
       if (filled) for (let i = 3; i < data.length; i += 4) if (data[i] === 0 && c.data[i] > 0) c.data.copy(data, i - 3, i - 3, i + 1);
       rgb = c.data;
@@ -694,6 +696,7 @@ function fitFinalFrames(id, frames, tags) {
 // dir の絵から、public/assets/sprites/<outId>.png / .json を作る。モーションの一覧は id（キャラID）で決まる
 async function buildOne(id, dir, outId) {
   buildingId = id;
+  buildingOut = outId;
   mend.rim = mend.filled = mend.kept = 0;
   const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle')];
   setRes(1);
@@ -840,7 +843,7 @@ async function buildOne(id, dir, outId) {
           frame = local[Number(match[1]) - 1] ?? null;
         } else if ((match = token.match(/^~(\d+)$/))) {
           const src = local[Number(match[1]) - 1];
-          if (src) frame = flopFrame(src);
+          if (src) frame = HALF_FLOP[buildingOut] && /^walk_(down|up)$/.test(mid) ? flopLegs(src, HALF_FLOP[buildingOut]) : flopFrame(src);
         } else {
           throw new Error(`layout の書き方が不正です: ${mid} → ${token}`);
         }

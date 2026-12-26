@@ -1,7 +1,7 @@
 // File: tools/test-sprite-fit.mjs
 // ドット絵の組み込みの、コマの大きさ・穴・輪郭の計算（tools/sprite-fit.mjs。2026-12-24）
 import assert from 'node:assert/strict';
-import { despillEdge, dropHalo, enlarge, fillCloth, fillHoles, findHoles, fitScales, isDamage, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
+import { despillEdge, dropHalo, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, findHoles, fitScales, isDamage, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 const GREEN = [0, 200, 0], PINK = [250, 120, 180], GOLD = [230, 190, 60], BLACK = [20, 10, 20];
 const make = (w, h) => ({ data: Buffer.alloc(w * h * 4), w, h, feetX: (w - 1) / 2 });
@@ -122,5 +122,40 @@ const purple = (c) => Math.min(c[0], c[2]) - c[1];
   box(f, 10, 10, 19, 19, null);
   assert.equal(fillCloth(f, { color: [148, 36, 156], min: 12, pink: 0.3 }), 100);
   assert.deepEqual(at(f, 15, 15), [148, 36, 156, 255]);
+}
+
+// 11. 瞳・服が、背景と同じ色で塗られている子（KEY_PAINT。2026-12-26）：瞳と服だけを埋め、足の間・髪と首のすき間は残す
+{
+  const SKIN = [255, 220, 205], VIOLET = [168, 92, 214], CLOTH = [161, 75, 174], SHADE = [115, 52, 114];
+  const f = make(200, 324);
+  for (const x of [0, 100]) {                                                        // 2 コマ横並び（2 コマ目は、座って低い）
+    const y0 = x ? 160 : 20;
+    box(f, x + 20, y0, x + 79, 319, SKIN); box(f, x + 20, y0, x + 79, y0 + 9, GREEN);
+  }
+  box(f, 40, 80, 43, 82, null);                                                      // 瞳（高さ 0.2）
+  box(f, 57, 77, 62, 82, BLACK); box(f, 59, 79, 60, 80, null); box(f, 57, 75, 62, 76, GREEN);   // 髪のそばの、輪郭で囲まれたすき間（同じ高さ）
+  box(f, 37, 157, 62, 182, BLACK); box(f, 40, 160, 59, 179, null);                   // 輪郭で囲まれた服（高さ 0.5）
+  box(f, 45, 287, 54, 306, BLACK); box(f, 48, 290, 51, 303, null);                   // 足の間（高さ 0.92）
+  box(f, 140, 190, 143, 192, null);                                                  // 座ったコマの瞳（コマごとの高さで測る）
+  const n = fillKeyPaint(f, { iris: VIOLET, eye: 0.31, cloth: [CLOTH, SHADE], body: [0.36, 0.74] }, 2, 3);
+  assert.equal(n, 12 + 400 + 12);
+  assert.deepEqual(at(f, 41, 81), [...VIOLET, 255]); assert.deepEqual(at(f, 141, 191), [...VIOLET, 255]);
+  assert.equal(at(f, 59, 79)[3], 0, '髪のそばのすき間'); assert.equal(at(f, 49, 295)[3], 0, '足の間');
+  assert.deepEqual(at(f, 45, 165), [...CLOTH, 255]); assert.deepEqual(at(f, 59, 170), [...SHADE, 255], '服の右のふちは、影の色');
+  const g = make(100, 324); box(g, 20, 20, 79, 319, SKIN); box(g, 40, 160, 59, 179, null);
+  assert.equal(fillKeyPaint(g, { iris: VIOLET }, 1, 3), 0, '服の色の無い子は、服の高さを埋めない');
+}
+
+// 12. 腰から下だけの左右反転（HALF_FLOP。2026-12-26）：横の髪は動かず、足だけが入れ替わる。腰の中心が足元の中心とずれていても、段がつかない
+{
+  const f = make(60, 100); f.feetX = 32;                                             // 足元の中心は 32、腰の中心は 30
+  box(f, 22, 10, 38, 29, PINK); box(f, 39, 12, 46, 40, GREEN);                       // 頭・右だけの横の髪
+  box(f, 20, 30, 40, 69, PINK);                                                      // 胴
+  box(f, 22, 70, 28, 85, GOLD); box(f, 32, 70, 38, 99, GOLD);                        // 右の足が前（長い）
+  const g = flopLegs(f, [0.4, 0.75]), d = Math.round(g.feetX - f.feetX);
+  assert.deepEqual(at(g, 42 + d, 20), [...GREEN, 255], '横の髪は、同じ側'); assert.equal(at(g, 18 + d, 20)[3], 0);
+  const wide = (y) => { let n0 = -1, n1 = -1; for (let x = 0; x < g.w; x++) if (at(g, x, y)[3]) { if (n0 < 0) n0 = x; n1 = x; } return [n0 - d, n1 - d]; };
+  assert.deepEqual(wide(35), [20, 46]); assert.deepEqual(wide(68), [20, 40], '胴の幅も位置も、そのまま');
+  assert.deepEqual(wide(95), [22, 28], '長い足が、反対側へ');
 }
 console.log('test-sprite-fit: ok');
