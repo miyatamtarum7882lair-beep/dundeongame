@@ -18,6 +18,7 @@ import * as S from '../src/data/spriteStyle.js';
 import { cutFrame, readSheet } from './sprite-eyes.mjs';
 import { KEEP_BOB, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import { faceSize } from '../src/data/faceSize.js';
+import { faceOf } from '../src/data/faceTypes.js';
 import { GROUP_TITLE, HEIGHT_RULE, allSpriteIds, backIdle, needsRedraw, promptMotions, redrawBuild, redrawDir, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { DIAG, EARS_NOTE, OLD_ART, diagStyle2Prompt, redrawLines, stylesOf, tipNote, turnedNote } from './walk8-docs.mjs';
 
@@ -68,7 +69,7 @@ function cuteLines(id) {
 /** 依頼文（向きちがいの立ち姿・かわいいポーズ） */
 export function posePrompt(id, mid) {
   const spec = canvasSpec(DRAW), { kind, d } = spriteEntry(id), stand = mid === 'stand_dirs', redraw = needsRedraw(id), { png, pose } = baseOf(id);
-  const eyes = stand ? `- 目の描き方・表情は、${png} のとおり。` : `- 目の描き方は、${png} のとおり（表情は、下の文のとおり）。`;
+  const eyes = stand ? `- 目の描き方・表情は、${png} のとおり。` : `- 目の描き方は、${png} のとおり（表情は、下の文のとおり）。${faceOf(id) ? `どの表情でも、この人らしさを残す：性格は、${faceOf(id).nature}（${faceOf(id).label}）。眉は、${faceOf(id).brows}。` : ''}`;
   return S.noBlush(['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
@@ -141,7 +142,7 @@ function keepDoc(id, one, two) {
 function redrawDoc(id, one, two) {
   const size = canvasSpec(DRAW), s = faceSize(id), { kind, d, group } = spriteEntry(id), dir = redrawDir(one.dir), keep = keepsHair(id), oldB = two && (keep || KEEP_BOB.has(id));
   const L = ['**絵を描き直す**（2026-12-27）。1 番の新しい立ち絵を作り、それを見本にして、2 番から先を頼む。', '',
-    `- ポーズ・服・持ち物は、いまの絵のまま。${keep ? '髪型も、いまのまま' : '髪型は、新しい形'}（描きこみは増やす）。目と、頭と顔の大きさは、文と数字のとおりに描き直す。`, '',
+    `- ポーズ・服・持ち物は、いまの絵のまま。${keep ? '髪型も、いまのまま' : '髪型は、新しい形'}（描きこみは増やす）。目と、頭と顔の大きさは、文と数字のとおりに描き直す。`, `- 表情は、この子の性格に合わせる：**${faceOf(id).label}**（${faceOf(id).nature}）。目は、${faceOf(id).eyes}。口は、${faceOf(id).mouth}。`, '',
     '| 順 | 絵 | 中身 | ファイル |', '|---|---|---|---|',
     '| 1 | 新しい立ち絵 | いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ | `idle.png` |',
     '| 2 | 向きちがいの立ち姿 | 1 番と同じポーズで、斜め前・横・斜め後ろ・後ろを向いた 4 コマ | `stand_dirs.png` |',
@@ -171,7 +172,7 @@ function redrawDoc(id, one, two) {
     `2. 2-hair.png：2 つ目の髪型の立ち絵（${redrawDir(two.dir)}/idle.png）。はじめの立ち絵のときは、${oldB ? `リポジトリの docs/girls/prompts/walk8/img/${id}/self-b.png（髪の形だけを見る）` : '無し（文だけで描く）'}`, '```', '');
   return L;
 }
-const HOW = ['`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。かわいいポーズの文は `src/data/cutePoses.js`、髪型は `src/data/hairPlan.js`、大きさは `src/data/faceSize.js`。'];
+const HOW = ['`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。かわいいポーズの文は `src/data/cutePoses.js`、髪型は `src/data/hairPlan.js`、大きさは `src/data/faceSize.js`、表情は `src/data/faceTypes.js`。'];
 const dirsTable = (mid) => [`| 2-dirs.png（体の向きの見本。${GUIDE_NOTE[mid]}） |`, '|---|', `| ![2-dirs.png](img/common/${mid}.png) |`, ''];
 
 /** 1 人分の依頼書。返すのは README の行 */
@@ -197,11 +198,12 @@ export async function writeAllDocs() {
   fs.writeFileSync(path.join(ROOT, REL, 'README.md'), ['# 立ち姿の依頼文（絵の描き直しは、ここから）', '',
     '`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。', '',
     `斜めの立ち絵を作るときに、女の子の絵を描き直す（2026-12-27。${redraw.length} 人）。仲間 7 人は 12-26 に描き直したばかりで、顔の大きさもそろっているので、いまの絵のまま、立ち姿だけを足す。`, '',
-    '**ポーズは、いまの待機が基準**。変えるのは、次の 3 つ。', '',
+    '**ポーズは、いまの待機が基準**。変えるのは、次の 4 つ。', '',
     '| 変える所 | どうするか | 決めている所 |', '|---|---|---|',
     '| 顔の大きさ | 頭の高さ・顔の幅・両目の間を、画素数でそろえる。顔の形（卵形・丸顔・面長・あごの小さい顔）は、少しちがってよい | `src/data/faceSize.js` |',
     '| 髪型 | 形・長さ・前髪を 1 人ずつ決めて、同じステージでかぶらないようにする。短い髪・外はね・ばさばさの毛先は無し。満員のお姉さんは、いまのまま | `src/data/hairPlan.js` |',
-    '| 目と髪の描きこみ | 虹彩 3 段・瞳孔・光 2 つ・二重の線。髪は 5 色で、束・すじ・光の帯 | `src/data/portraitLooks.js`・`src/data/spriteStyle.js` |', '',
+    '| 目と髪の描きこみ | 虹彩 3 段・瞳孔・光 2 つ・二重の線。髪は 5 色で、束・すじ・光の帯 | `src/data/portraitLooks.js`・`src/data/spriteStyle.js` |',
+    '| 表情 | 性格に合わせる。11 の型ごとに目・眉・口を決めて、1 人ずつのくせを重ねる（[表](../../../face-table.md)） | `src/data/faceTypes.js` |', '',
     '## 頼みかた', '',
     `1. **はじめに ${spriteEntry(FIRST).d.name}（[${FIRST}.md](${FIRST}.md)）の 1 番（新しい立ち絵）だけを頼み、顔の大きさ・髪・目を確かめる。** よければ 2 番から先へ進み、それから、ほかの子へ。`,
     '2. その子の .md を開き、番号の順に頼む（1 回に絵 1 枚）。「添付する画像」の絵も、必ずいっしょに見てもらう。**1 番の絵が、その子のほかの絵ぜんぶの見本**になるので、大きさが数字と合うまで直してもらう。',

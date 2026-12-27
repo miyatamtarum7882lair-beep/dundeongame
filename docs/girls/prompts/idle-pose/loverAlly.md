@@ -13,7 +13,7 @@
 2. 保存先：`work/loverAlly/a/stand_dirs.png` と `work/loverAlly/a/cute.png`（1 枚に 4 コマ、横並びのまま。横 864×縦 324 ピクセル）。
 3. `npm run sprite -- build loverAlly a` で組み込む。向きちがいの立ち姿は、すぐゲームに出る。かわいいポーズは、シートに入るだけ（ゲームでの出し方は、まだ決めていない）。
 
-`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。かわいいポーズの文は `src/data/cutePoses.js`、髪型は `src/data/hairPlan.js`、大きさは `src/data/faceSize.js`。
+`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。かわいいポーズの文は `src/data/cutePoses.js`、髪型は `src/data/hairPlan.js`、大きさは `src/data/faceSize.js`、表情は `src/data/faceTypes.js`。
 
 | 1-now.png（左端が、基準にする、いまのポーズ） |
 |---|

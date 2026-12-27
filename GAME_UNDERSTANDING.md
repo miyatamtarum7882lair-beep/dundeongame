@@ -46,14 +46,15 @@
 共通スタイルと上書き層（`src/data/spriteStyle.js`）：
 - 共通の決まり文：`STYLE_BACKGROUND`（背景は単色マゼンタ #ff00ff）、`STYLE_PIXEL`（ドット均一・輪郭は暗色1ドット・陰影3段・24色以内など）、`BODY_GIRL`（約3.6頭身・頭28%・あご〜股1.5／股〜足1.1・顔幅＝頭高の約3/4・胸幅≈顔幅・ウエスト≈顔幅0.7・腰と尻＝顔幅1.2〜1.4倍・太もも1本≈顔幅1/2・服は体に沿わせる）、`HAIR_KEY`（髪は緑3色のみ、他に緑を使わない）、`NO_UNDRESS`、`EFFECT_NOTE`
 - 見本：`IDEAL_REFS`（skirtMaid／oldFox／tamer、`docs/girls/prompts/ideal/*.png`）、`IDEAL_CHART`（proportions.png）、`IDEAL_NOTE`
-- 子ごとの見直し：`HAIR_REVISIONS`、`MEAN_GIRLS`（意地悪な子も困り眉）、`NARROW_SHOULDERS`、`TALL_PRONE`（縦長化しやすい子）＋`TALL_FIX`、`EMPHASIS`（チャームポイント強調文）
+- 子ごとの見直し：`HAIR_REVISIONS`、`NARROW_SHOULDERS`、`TALL_PRONE`（縦長化しやすい子）＋`TALL_FIX`、`EMPHASIS`（チャームポイント強調文）
 - 部位別ポーズ表：`ATTACK_POSES[attr]`、`ATTACK_UP_POSES[attr]`、`SKILL_TELL_POSES[attr]`、`ATTACK_REVISIONS[id]`（打撃だった子の個別書き換え）、`HIP_POSES[id]`（お尻の子専用）、`PART_NAME`、`ATTACK_RULE(part)`、`STRIKE_RE`（打撃表現の検出）
 - 拘束用：`BIND_PLAIN_POSES[attr]`、`BIND_MOTION_RULE`、`BOUND_RULE`、`BIND_FACE`
 - 向き判定：`BACK_MOTIONS`、`SIDE_MOTIONS`
 
 一枚絵由来の層（ドット絵の依頼文にだけ効く。系統Bの素材そのものではない）：
-- `src/data/portraitRefs.js`：`PORTRAIT_FACE[id]`（表情3要素）、`PORTRAIT_HAIR_COLOR`、`PORTRAIT_REDESIGN[id]`（ステージ1〜2のみ。eyes／look 等を一枚絵寄りに差し替える上書き）
-- `src/data/portraitLooks.js`：`PORTRAIT_EYES[id]`、`EYE_RULES`、`OUTFIT_RULES`、`OUTFIT_MOTIF[attr]`、`IDLE_STANCE[attr]`（待機ポーズ。hip は `IDLE_BACK`＝後ろ向き）、`idleIsBack(attr)`
+- `src/data/portraitRefs.js`：`PORTRAIT_HAIR_COLOR`、`PORTRAIT_REDESIGN[id]`（ステージ1〜2のみ。eyes／look 等を一枚絵寄りに差し替える上書き）
+- `src/data/portraitLooks.js`：`PORTRAIT_EYES[id]`、`EYE_RULES`、`OUTFIT_RULES`、`OUTFIT_MOTIF[attr]`、`IDLE_STANCE`（待機ポーズ）、`IDLE_BACK`・`BACK_IDLE`（待機が後ろ向きの 11 人）
+- `src/data/faceTypes.js`：性格の型（`FACE_TYPES`。11）と、子ごとの表情（`FACE_OF[id]`）。`faceLines(id)`・`bindFaceLine(id)`（2026-12-28。前の `PORTRAIT_FACE`・`MEAN_BROWS` のかわり。表は `docs/face-table.md`）
 
 モーション登録表（`src/data/motions.js`）：
 - `MOTIONS[]`：id／dir／draw（描くコマ数）／layout／fps／loop／poses（汎用ポーズ文）
@@ -72,7 +73,7 @@
 ### 2-2. 依頼文の生成（`tools/sprite-prompts.mjs`）
 
 - 入口：`npm run sprite -- prompt <ID> <モーション>`、または `node tools/sprite-prompts.mjs` で全員分の文書（`docs/girls/prompts/<group>/<ID>.md`）を再生成。
-- `spritePrompt(id, mid, style)` の構成：共通指示 → 添付絵の扱い（idle は見本、他は「添付の立ち姿とまったく同じキャラで」）→ 見本の指示（`IDEAL_NOTE`）→ 背景・絵柄・体つき → キャラ詳細（who／charm／eyes／髪＋`HAIR_KEY`／look／強調文／`PORTRAIT_FACE`／`PORTRAIT_EYES`／飾りどころ／描かない物／cover）→ レイアウト（`canvasSpec`）→ ポーズ（向き指定＋ポーズ文＋idle は `IDLE_STANCE`、攻撃は `ATTACK_RULE`）。最後に `noBlush`（頬の赤みを除去）を全文に適用。
+- `spritePrompt(id, mid, style)` の構成：共通指示 → 添付絵の扱い（idle は見本、他は「添付の立ち姿とまったく同じキャラで」）→ 見本の指示（`IDEAL_NOTE`）→ 背景・絵柄・体つき → キャラ詳細（who／charm／eyes／髪＋`HAIR_KEY`／look／強調文／`faceLines`（性格の型の表情）／`PORTRAIT_EYES`／飾りどころ／描かない物／cover）→ レイアウト（`canvasSpec`）→ ポーズ（向き指定＋ポーズ文＋idle は `IDLE_STANCE`、攻撃は `ATTACK_RULE`）。最後に `noBlush`（頬の赤みを除去）を全文に適用。
 - 髪型2は別文（`spriteStyle2Prompt`）：1つ目の絵を添付し「髪だけ描き変える」専用。
 - 拘束モーションは依頼文の対象外（第2-5節のパック方式）。
 

@@ -5,7 +5,7 @@
 //   サキュバス学園の子 23 人（academyGirlDesigns.js。2026-12-18。見出しに、その子の技の名前 labels を出す）、
 //   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
 //   全員共通の決まり（同じタッチ・むちむち・困り眉・胸の強調）は src/data/spriteStyle.js。
-//   頭と顔の大きさ（画素数）は src/data/faceSize.js、髪型は 1 人ずつ src/data/hairPlan.js（2026-12-27）。
+//   頭と顔の大きさ（画素数）は src/data/faceSize.js、髪型は 1 人ずつ src/data/hairPlan.js（2026-12-27）。表情は、性格の型で src/data/faceTypes.js（2026-12-28。表 docs/face-table.md も書き出す）。
 //   拘束（bind_*・bound）は、参考パック（npm run sprite -- pack <ID> <モーション>）で別に作るので、ここには入れない。
 //
 //   node tools/sprite-prompts.mjs           → docs/girls/prompts/<stage1〜4|final|summon|east|academy|companions|cast>/<ID>.md と README.md を書き直す
@@ -21,13 +21,15 @@ import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
 import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
+import { STAGES } from '../src/data/stages.js';
 import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
 import { canvasSpec, FEET_LINE_PCT, SOURCE_FRAME } from '../src/data/characterDesigns.js';
 import { faceSize, sizeLines } from '../src/data/faceSize.js';
 import { KEEP_HAIR, fixHairWords, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import * as S from '../src/data/spriteStyle.js';
-import { PORTRAIT_FACE, PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
-import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, idleIsBack } from '../src/data/portraitLooks.js';
+import { PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
+import { FACE_OF, FACE_TYPES, faceLines, faceOf } from '../src/data/faceTypes.js';
+import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, BACK_IDLE } from '../src/data/portraitLooks.js';
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
@@ -82,7 +84,7 @@ export function promptMotions(id) {
 
 const attrOf = (id) => ENEMY_BY_ID[id]?.attr ?? SUMMON_DESIGNS[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr ?? (COMPANION_DESIGNS[id] ? 'bust' : 'all');
 /** 待機が後ろ向き（肩越しにふり返る）の子か（2026-12-09。src/data/portraitLooks.js） */
-export const backIdle = (id) => Boolean(PORTRAIT_FACE[id] && idleIsBack(attrOf(id)));
+export const backIdle = (id) => BACK_IDLE.has(id);
 const hairOf = (id, d) => {
   if (!d.hair || typeof d.hair !== 'object') return null;
   const h = S.revisedHair(id, d.hair);
@@ -147,15 +149,11 @@ function characterLines(id, entry, style) {
     L.push(...hairLines(id, d, style), ...(d.extra ?? []).map((x) => fixHairWords(id, `- ${S.fixLook(x)}`)), ...d.look.map((x) => fixHairWords(id, S.fixOutfit(x))));
     const emph = d.emphasis ? d.emphasis.map((k) => S.EMPHASIS[k]) : S.emphasisLines(id, ENEMY_BY_ID[id]);
     L.push(...emph);
-    if (PORTRAIT_FACE[id]) {
-      const [eyes, mouth, gesture] = PORTRAIT_FACE[id];
-      L.push('- この子だけの表情（ほかの子と同じ笑顔にしない。立ち姿は、ポーズの文より、この顔としぐさを優先する。ほかのコマでも、目と口の形のくせは残す）:',
-        `  ・目つき: ${eyes}。`, `  ・口: ${mouth}。`, `  ・しぐさ・顔の向き: ${gesture}${backIdle(id) ? '（待機だけは後ろ向き。ふり返る形を優先する）' : ''}。`);
-    }
+    L.push(...faceLines(id));   // 2026-12-28：性格の型と、その子のくせ（data/faceTypes.js）
     // 2026-12-09：その子だけの目のタッチ（一枚絵から）。誰が誰か、目で分かるように
     if (PORTRAIT_EYES[id]) {
       const [shape, iris, mark] = PORTRAIT_EYES[id];
-      L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
+      L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。${faceOf(id) ? '形だけの指定。どのくらい開くか・どこを見るかは、上の表情のとおり。' : ''}`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
     }
     if (kind !== 'man') {
       L.push(...EYE_RULES, ...OUTFIT_RULES);
@@ -163,7 +161,6 @@ function characterLines(id, entry, style) {
     }
     if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);
     if (S.TALL_PRONE.has(id)) L.push(...S.TALL_FIX);   // 顔や体が縦長に描かれやすい子（2026-12-18）   // 肩幅が広く描かれやすい子（2026-12-10）
-    if (S.MEAN_GIRLS.has(id) || kind === 'castGirl') L.push(S.MEAN_BROWS);
   }
   L.push(`- 描かない物: ${Array.isArray(d.none) ? d.none.join('、') : d.none}`);
   if (d.cover) L.push(`- ${d.cover}`);
@@ -200,7 +197,7 @@ export function spritePrompt(id, mid, style = 'a') {
   }
   const now = mid === 'idle' ? nowPose(id) : null;
   if (now) L.push('- 添付の now.png（いまの待機の絵）の左端が、ポーズの基準。手の形と位置・持ち物・足の置き方・体の傾き・首のかしげ方は、その絵のとおりに描く。下に書いたポーズの文と絵が違うときは、絵のとおり。',
-    `- now.png から引きつぐのは、ポーズ・服・持ち物・肌の色・耳や角や羽やしっぽ${keepsHair(id) ? '・髪型' : ''}。${keepsHair(id) ? '' : '髪型・'}髪の塗り方・目の描き方・頭と顔の大きさ・ドットの細かさは、now.png をまねしないで、下の文と数字のとおりに、新しく描き直す。`);
+    `- now.png から引きつぐのは、ポーズ・服・持ち物・肌の色・耳や角や羽やしっぽ${keepsHair(id) ? '・髪型' : ''}。${keepsHair(id) ? '' : '髪型・'}髪の塗り方・目の描き方・表情・頭と顔の大きさ・ドットの細かさは、now.png をまねしないで、下の文と数字のとおりに、新しく描き直す。`);
   L.push(...(kind === 'man' ? S.IDEAL_NOTE_MAN : S.IDEAL_NOTE));
   L.push('', '【背景】', ...S.STYLE_BACKGROUND, '', '【絵柄】', ...S.STYLE_PIXEL,
     ...(kind === 'man' ? S.BODY_MAN : kind === 'fallen' ? [...S.BODY_GIRL, ...S.BODY_FALLEN_EXTRA] : S.BODY_GIRL),
@@ -301,6 +298,7 @@ function doc(id) {
     id === 'hero' ? '5. 待機の絵ができたら、いまの絵と並べて、頭の大きさと身長が同じかを確かめる。'
       : `5. 待機の絵ができたら、まず**大きさ**を確かめる（1 コマ 216×324 の中の画素数。2 画素までのずれはよい）：身長 ${size.body}・頭の高さ ${backIdle(id) ? `${size.turned}〜${size.head}（背中を向けてふり返る姿なので、顔が少し小さく見えてよい。下の 2 つは、歩き（正面）の絵で確かめる）` : size.head}・顔の幅 ${size.width}${kind === 'man' ? '' : `・左右の黒目の間 ${size.eyeGap}`}。ちがっていたら、「頭の高さを ${size.head} 画素、顔の幅を ${size.width} 画素に直す」のように、数字で頼む。ほかのコマは、この待機の絵が見本になるので、ここで必ずそろえる。脚が長く細ければ「脚を短く（股は身長の約30%の高さ）」と足す。`);
   if (kind !== 'man') L.push('6. 体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。',
+    ...(faceOf(id) ? [`   - 表情が弱い・ほかの子と同じ笑顔に見えたら、「この子の表情の、目・眉・口を、もっとはっきり」と足す（この子は「${faceOf(id).label}」。型の表：\`docs/face-table.md\`）。`] : []),
     '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
     '   - 飾りが多すぎたら「飾りを減らして、服の形と色だけに」と足す。');
   L.push(redraw ? `7. ${redrawBuild(id)}` : `7. そろったら \`npm run sprite -- build ${id}\`。`, '', '---', '');
@@ -320,6 +318,28 @@ function doc(id) {
 
 export function allSpriteIds() {
   return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(EAST_DESIGNS), ...Object.keys(ACADEMY_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
+}
+
+/** 出る場所（表の見出し用） */
+const placeOf = (id) => {
+  const st = STAGES.find((x) => x.id === ENEMY_BY_ID[id]?.stage || (x.no && x.no === ENEMY_BY_ID[id]?.stage)), g = spriteEntry(id).group;
+  return { summon: '召喚の子', companions: '堕ちた仲間', cast: '行商人' }[g] ?? (st ? (st.no <= 5 ? `ステージ ${st.no}・${st.name}` : st.name) : g);
+};
+/** 性格の型と表情の表（docs/face-table.md） */
+export function faceTable() {
+  const of = (type) => Object.keys(FACE_OF).filter((id) => FACE_OF[id][0] === type), n = Object.keys(FACE_OF).length;
+  return ['# 性格の型と表情', '',
+    '`node tools/sprite-prompts.mjs` で作り直せる（手で直さない）。もとは `src/data/faceTypes.js`。', '',
+    '- 利用者が決めたこと（2026-12-28）：シーフちゃんの甘サドの顔は、この強さでよい。ほかの子は、全員を甘サドにせず、**その子の性格に合わせる**。下の 11 の型と表情で進める。',
+    `- ${n} 人（敵の女の子・堕ちた仲間・行商ちゃん）。仲間 7 人は 12-26 に描き直したばかりで、表情も決まっているので入れない。`,
+    '- 効くのは、**これから描く絵の依頼文だけ**（立ち姿・歩き・攻撃・技・拘束）。いまの絵は変わらない。シーフちゃんは、もうこの顔になっている。',
+    '- 顔は、型の目・眉・口に、1 人ずつの「くせ」を重ねる。同じ型でも、同じ顔にしない。太字は、型の文のかわりに使う、その子だけの形。',
+    '- 全員に共通：眉尻は下げる（強さだけ、型で変える）。にらむ顔・見下ろす顔にしない。頬の赤みは描かない。',
+    '- かわいいポーズ（`src/data/cutePoses.js`）の表情は、いつもとちがう顔を見せるための文なので、そのまま。', '',
+    '## 型と表情', '', '| 型 | どんな子 | 人数 | 目 | 眉 | 口 |', '|---|---|---|---|---|---|',
+    ...Object.entries(FACE_TYPES).map(([k, t]) => `| **${t.label}** | ${t.of} | ${of(k).length} | ${t.eyes} | ${t.brows} | ${t.mouth} |`), '',
+    ...Object.entries(FACE_TYPES).flatMap(([k, t]) => [`## ${t.label}（${of(k).length} 人）`, '', '| 子 | 出る場所 | 性格 | この子だけのくせ |', '|---|---|---|---|',
+      ...of(k).map((id) => { const [, nature, own, o = {}] = FACE_OF[id], all = { ...o, ...o.hide }; return `| ${spriteEntry(id).d.name}（${id}） | ${placeOf(id)} | ${nature} | ${own}${[['eyes', '目'], ['brows', '眉'], ['mouth', '口']].filter(([x]) => all[x]).map(([x, w]) => `。**${w}：${all[x]}**`).join('')} |`; }), ''])].join('\n');
 }
 
 function writeAll() {
@@ -347,7 +367,8 @@ function writeAll() {
     '- **攻撃は打撃にしない**：殴る・蹴る・叩く・ひっかく・武器で打つのは主人公と冒険者だけ。女の子の攻撃のコマは、チャームポイント（胸・お尻・脚・唇・手）を見せつけて押し当てる・触れる・キスしに行く形（`ATTACK_POSES`・`ATTACK_UP_POSES`・打撃だった子の直し `ATTACK_REVISIONS`）。',
     '- **拘束は、静かに「つかまえている」絵**（2026-12-18 作り直し）：参考パックの依頼文には性的な言葉を使わない。部位ごとに、抱きしめる・耳もとに顔を寄せる・手をつかまえる・背中で寄りかかる・通せんぼ。2 コマの差は息づかいくらい（2〜4 ドット。足・体の向き・大きさは同じ）。全員分は `npm run sprite -- packs` で `work/<ID>/pack/<モーション>/` に作る（`src/data/spriteStyle.js` の `BIND_PLAIN_POSES`・`BIND_MOTION_RULE`）。',
     '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
-    '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。意地悪・強気な子は、はっきり困り眉。',
+    '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。',
+    `- **表情は性格に合わせる**（2026-12-28。\`src/data/faceTypes.js\`・表は [docs/face-table.md](../../face-table.md)）：${Object.keys(FACE_TYPES).length} の型（${Object.values(FACE_TYPES).map((t) => t.label).join('・')}）ごとに目・眉・口を決めて、1 人ずつのくせを重ねる。甘サドの顔は「${FACE_TYPES.tease.label}」の子だけ。仲間 7 人は、いまの表情のまま。`,
     '- **頬の赤みは描かない**（2026-12-18）：チーク・赤い丸・斜線は無し。照れ・うっとりは、眉と目と口の形で見せる。元の表に「頬が赤い」「頬を染めて」が残っていても、依頼文にするときに取りのぞく（`src/data/spriteStyle.js` の `noBlush`）。狐の隈取り・紅の線のような化粧は残す。',
     '- **縦に引きのばさない**（2026-12-18）：顔はあごをとがらせない丸みのある形、首・胴は短く。縦長に描かれやすい子（ねこみみメイド）は `TALL_PRONE` で、もっと強く言う。それでも縦に伸びた絵は、組み込み（`npm run sprite -- build`）で、idle の比率（頭の幅に対する体の高さ）に合わせて縦だけ縮めて戻す（`TALL_PRONE` の子は自動。ほかの子は `scale.json` に `"squash": "auto"`、手で決めるなら `"squash": { "walk_side": 0.9 }`）。',
     '- **髪型は 1 人ずつ決めてある**（2026-12-27。`src/data/hairPlan.js`）：形（30 種類あまり）・長さ・前髪を決めて、同じステージでかぶらないようにした。短くても、あごより下まで。耳とえり足の出る短い髪・外はね・ばさばさの毛先にしない。髪は 5 色で、束・すじ・光の帯まで描く（`HAIR_SHAPE_RULES`・`HAIR_PAINT_RULES`）。仲間 7 人・堕ちた仲間・行商ちゃん・満員のお姉さんは、いまの髪型のまま。',
@@ -368,6 +389,7 @@ function writeAll() {
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));
+  fs.writeFileSync(path.join(root, '..', '..', 'face-table.md'), faceTable());
   console.log(`docs/girls/prompts/ に ${allSpriteIds().length} 人分を書きました（合計 ${all} コマ）`);
 }
 

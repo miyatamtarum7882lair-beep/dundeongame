@@ -50,6 +50,7 @@
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
 | [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段） | 2026-11-29 |
+| [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 | [girls/prompts/bind/README.md](girls/prompts/bind/README.md) | いま足りない拘束コマの依頼文と見本の絵（`npm run bind-docs` で作り直す） | 2026-12-23 |
 
@@ -59,7 +60,6 @@
 
 | メモ | 中身 | 日付 |
 |---|---|---|
-| [face-table.md](face-table.md) | 性格の型（11）と、型ごとの表情。描き直す子の顔を決めるため | 2026-12-28 |
 | [new-systems-1201.md](new-systems-1201.md) | 戦闘のしくみを変える新しいシステム案 | 2026-12-01 |
 | [new-ideas-1130.md](new-ideas-1130.md) | 新しいアイデア集（3・4・8・14・47 は [tactics.md](tactics.md) で実装済み） | 2026-11-30 |
 | [girl-web-escalation.md](girl-web-escalation.md) | 女の子の技のテコ入れ：設計案 | 2026-11-30 |

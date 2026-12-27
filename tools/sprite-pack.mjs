@@ -21,6 +21,7 @@ import { spriteEntry } from './sprite-prompts.mjs';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import * as S from '../src/data/spriteStyle.js';
+import { bindFaceLine } from '../src/data/faceTypes.js';
 const { IDEAL_REFS, IDEAL_CHART } = S;
 
 const SPRITES = path.join('public', 'assets', 'sprites');
@@ -208,7 +209,7 @@ export function bindPrompt(id, motionId) {
   if (m.draw === 1) L.push(`- ${poses[0]}`);
   else poses.slice(0, m.draw).forEach((p, i) => L.push(`  ${i + 1}コマ目: ${p}`));
   L.push(...(bound ? [S.BOUND_RULE] : S.BIND_MOTION_RULE));
-  L.push(bound ? '- 表情: 困った顔。頬の赤みは描かない。眉は困り眉（眉尻を下げる）。' : S.BIND_FACE, S.EFFECT_NOTE);
+  L.push(bound ? '- 表情: 困った顔。頬の赤みは描かない。眉は困り眉（眉尻を下げる）。' : bindFaceLine(id) ?? S.BIND_FACE, S.EFFECT_NOTE);
   return S.noBlush(L.join('\n'));
 }
 
