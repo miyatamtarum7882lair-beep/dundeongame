@@ -59,6 +59,7 @@
 
 | メモ | 中身 | 日付 |
 |---|---|---|
+| [face-table.md](face-table.md) | 性格の型（11）と、型ごとの表情。描き直す子の顔を決めるため | 2026-12-28 |
 | [new-systems-1201.md](new-systems-1201.md) | 戦闘のしくみを変える新しいシステム案 | 2026-12-01 |
 | [new-ideas-1130.md](new-ideas-1130.md) | 新しいアイデア集（3・4・8・14・47 は [tactics.md](tactics.md) で実装済み） | 2026-11-30 |
 | [girl-web-escalation.md](girl-web-escalation.md) | 女の子の技のテコ入れ：設計案 | 2026-11-30 |
