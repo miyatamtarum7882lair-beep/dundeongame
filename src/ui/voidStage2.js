@@ -7,10 +7,11 @@
 //   boss       姫の庭園：ハートの形の植え込み・大理石の壺の台・庭の灯（街灯）・薔薇のアーチ
 //   もう 1 つ：森の「蔦の帳」（DECO.HEDGE。木と木のあいだに垂れる蔦。すき間から奥が見える）
 import { tileHash } from './mapRealism.js';
-import { glQuad, glSceneActive, glSceneFlush } from './glScene.js';
+import { glQuad, glSceneActive } from './glScene.js';
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
 import { artCache } from './drawKit.js';
+import { drawGapScreen } from './gapScreen.js';
 import { TILE } from '../dungeon/tiles.js';
 
 const SC = 2;
@@ -311,20 +312,8 @@ function vineCurtain(T, v) {
 /** 森の蔦の帳 1 マス（壁の行・木と同じ所で） */
 export function drawVineCurtainPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
   if (!canMake()) return;
-  glSceneFlush(g);
   const v = Math.floor(tileHash(x, y, 9302) * 4);
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
   const ew = open(0, -1) || open(0, 1);
-  const img = vineCurtain(T, v);
-  const x0 = x * T - cam.x, y0 = y * T - cam.y;
-  g.save();
-  if (alpha < 1) g.globalAlpha *= alpha;
-  g.imageSmoothingEnabled = true;
-  if (ew) {
-    const yc = y0 + T / 2;
-    const tl = P.ground(x0, yc, VH), br = P.ground(x0 + T, yc, 0);
-    g.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-    if (dim) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y); }
-  } else P.side(g, img, x0 + T / 2, y0, y0 + T, VH, 0, { reps: 1, n: 6 });
-  g.restore();
+  drawGapScreen(g, P, vineCurtain(T, v), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: VH, ew, alpha, k: dim ? 0.55 : 1 });
 }

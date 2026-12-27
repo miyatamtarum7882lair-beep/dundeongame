@@ -9,6 +9,7 @@
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
+import { poly } from './drawKit.js';
 import { dimPen } from './dimPen.js';
 
 export const clockRoomAt = (exp, x, y) => roomOfKindAt(exp, 'clock', x, y);
@@ -249,21 +250,16 @@ export function drawGrandClockPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
   g.beginPath(); g.moveTo(fc.x, fc.y); g.lineTo(fc.x + Math.sin(am) * R * 0.78, fc.y - Math.cos(am) * R * 0.78); g.stroke();
   heart(g, fc.x + Math.sin(am) * R * 0.78, fc.y - Math.cos(am) * R * 0.78, 2 * fc.s, '#ff5ea8');
   // 振り子の窓（ガラス越しに、金の振り子が揺れる）
-  const w0 = P.ground(cx - 10, cy + D + 0.6, 76);
-  const w1 = P.ground(cx + 10, cy + D + 0.6, 20);
-  g.fillStyle = '#1a100a';
-  g.fillRect(w0.x, w0.y, w1.x - w0.x, w1.y - w0.y);
+  poly(g, P.front(cx - 10, cx + 10, cy + D + 0.6, 76, 20), '#1a100a');
   const pv = P.ground(cx, cy + D + 0.8, 74);
-  const sw = Math.sin(time * 2.2) * 0.32;
-  const L = (w1.y - w0.y) * 0.78;
-  const bx = pv.x + Math.sin(sw) * L;
-  const by = pv.y + Math.cos(sw) * L;
+  const L = 44;   // 振り子の長さ
+  const sw = Math.sin(time * 2.2) * 0.13;   // 錘が、窓の中におさまる振れはば（前は、箱の外まで出ていた。2026-12-27）
+  const bob = P.ground(cx + Math.sin(sw) * L, cy + D + 0.8, 74 - Math.cos(sw) * L);
   g.strokeStyle = '#c9a24a';
   g.lineWidth = Math.max(1, 1.2 * pv.s);
-  g.beginPath(); g.moveTo(pv.x, pv.y); g.lineTo(bx, by); g.stroke();
+  g.beginPath(); g.moveTo(pv.x, pv.y); g.lineTo(bob.x, bob.y); g.stroke();
   g.fillStyle = '#e0bc62';
-  g.beginPath(); g.arc(bx, by, 5 * pv.s, 0, Math.PI * 2); g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.15)';
-  g.fillRect(w0.x + 2, w0.y + 2, (w1.x - w0.x) * 0.3, w1.y - w0.y - 4);
+  g.beginPath(); g.arc(bob.x, bob.y, 4 * bob.s, 0, Math.PI * 2); g.fill();
+  poly(g, P.front(cx - 9, cx - 3, cy + D + 1, 75, 21), 'rgba(255,255,255,0.15)');
   g.restore();
 }

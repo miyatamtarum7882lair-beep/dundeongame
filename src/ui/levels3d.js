@@ -3,6 +3,7 @@
 //   drawStairPersp：階段のマス。段ごとの踏み面（明るい）と蹴上げ（暗い）の、立った段の箱
 //   drawPitPersp：一段低い床（湯船の通り道）。手前の縁より奥だけに、沈んだ床と内側の壁の面
 import { drawFaceTrap } from './stone/light.js';
+import { line } from './drawKit.js';
 
 const STAIR_N = 4;
 
@@ -238,10 +239,10 @@ export function drawLadderPersp(g, P, x0, y0, T, RH, st, { dim = false, rail = '
   const R = railsAt(1);
   g.save();
   // 影（床に、細い帯）
-  const s0 = P.ground(L.foot.x, L.foot.y, hb);
-  const s1 = P.ground(R.foot.x, R.foot.y, hb);
-  g.fillStyle = 'rgba(20,0,20,0.35)';
-  g.fillRect(Math.min(s0.x, s1.x) - 3 * s0.s, s0.y - 2 * s0.s, Math.abs(s1.x - s0.x) + 6 * s0.s, 5 * s0.s);
+  const wide = wallY != null ? { x: 3, y: 0 } : { x: 0, y: 3 };   // 足もとから、左右へ 3 ずつ
+  const s0 = P.ground(L.foot.x - wide.x, L.foot.y - wide.y, hb);
+  const s1 = P.ground(R.foot.x + wide.x, R.foot.y + wide.y, hb);
+  line(g, s0, s1, 'rgba(20,0,20,0.35)', 5 * s0.s);
   const at = (side, v) => {   // 柱の上の点（v：0 足もと 〜 1 上）
     const fx = side.foot.x + (side.top.x - side.foot.x) * v;
     const fy = side.foot.y + (side.top.y - side.foot.y) * v;

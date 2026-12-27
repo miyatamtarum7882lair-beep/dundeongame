@@ -244,7 +244,7 @@ export function drawWindowRow(g, map, A, L, y, { T, P, camX, camY, time, alphaOf
         const im = frameArt(w, A);
         const d = map.visible[w.i] ? 1 : 0.55;
         if (glSceneActive()) glQuad(im, tl, tr, br, bl, 0, 0, im.width, im.height, [d, d, d, al]);
-        else { g.save(); g.globalAlpha *= al * d; g.drawImage(im, tl.x, tl.y, br.x - tl.x, br.y - tl.y); g.restore(); }
+        else { g.save(); g.globalAlpha *= al * d; P.board(g, im, cx - w.hw - pad, cx + w.hw + pad, yW, w.h1 + pad, w.h0 - pad); g.restore(); }
       }
     }
     // 光の帯：窓の中ほどから、床の光のまん中へ

@@ -6,6 +6,7 @@ import { cached, RISE, solidAt } from '../dungeon3d.js';
 import { tileHash } from '../mapRealism.js';
 import { drawShelfFace, faceTile, FACE_VARIANTS, capTile, CAP_VARIANTS, paintCapEdge, torchAt } from './walls.js';
 import { canMake } from '../../core/util.js';
+import { poly, leaning } from '../drawKit.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
 import { shadeQuad, drawFaceTrap, faceLightTrap, drawSconce } from './light.js';
 
@@ -147,21 +148,23 @@ export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false, base = 0, 
     const top = P.ground(bx, yb, hb);
     const bot = P.ground(bx, yb, 0);
     const w = 6 * bot.s;
-    const gr = g.createLinearGradient(top.x, 0, top.x + w, 0);
+    const gr = g.createLinearGradient(bot.x, 0, bot.x + w, 0);
     gr.addColorStop(0, '#2c2638');
     gr.addColorStop(0.3, '#b4aad0');
     gr.addColorStop(0.55, '#6c6286');
     gr.addColorStop(1, '#1a1622');
-    g.fillStyle = gr;
-    g.fillRect(top.x, top.y, w, bot.y - top.y);
     // 錆の筋（格子ごとに決まった位置）：下ほど濃い
     const rh = tileHash(x * 7 + i, y, 1501);
     const ry0 = top.y + (bot.y - top.y) * (0.35 + 0.4 * rh);
     const rg = g.createLinearGradient(0, ry0, 0, bot.y);
     rg.addColorStop(0, 'rgba(150,70,50,0)');
     rg.addColorStop(1, 'rgba(150,70,50,0.55)');
-    g.fillStyle = rg;
-    g.fillRect(top.x + w * 0.25, ry0, w * 0.5, bot.y - ry0);
+    leaning(g, top, bot, () => {
+      g.fillStyle = gr;
+      g.fillRect(bot.x, top.y, w, bot.y - top.y);
+      g.fillStyle = rg;
+      g.fillRect(bot.x + w * 0.25, ry0, w * 0.5, bot.y - ry0);
+    });
     // 根もとの台座（床に埋めた鉄）
     g.fillStyle = '#16121c';
     g.fillRect(bot.x - w * 0.3, bot.y - 4 * bot.s, w * 1.6, 4 * bot.s);
@@ -170,10 +173,7 @@ export function drawBarsPersp(g, map, x, y, T, P, cam, { dim = false, base = 0, 
   rail(hb * 0.52, 6);
   rail(16, 7);
   if (dim) {
-    const a = P.ground(x0, yb, hb);
-    const b = P.ground(x0 + T, yb, 0);
-    g.fillStyle = 'rgba(0,0,0,0.5)';
-    g.fillRect(a.x, a.y - 8 * a.s, b.x - a.x, b.y - a.y + 8 * a.s);
+    poly(g, P.front(x0, x0 + T, yb, hb + 8), 'rgba(0,0,0,0.5)');
   }
   g.restore();
 }
@@ -190,12 +190,11 @@ export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 }
     const top = P.ground(wx, wy, h);
     const bot = P.ground(wx, wy, 0);
     const w = 7 * bot.s;
-    const gr = g.createLinearGradient(top.x - w / 2, 0, top.x + w / 2, 0);
+    const gr = g.createLinearGradient(bot.x - w / 2, 0, bot.x + w / 2, 0);
     gr.addColorStop(0, '#d79bb8');
     gr.addColorStop(0.4, '#f6d2e2');
     gr.addColorStop(1, '#a8668a');
-    g.fillStyle = gr;
-    g.fillRect(top.x - w / 2, top.y, w, bot.y - top.y);
+    leaning(g, top, bot, () => { g.fillStyle = gr; g.fillRect(bot.x - w / 2, top.y, w, bot.y - top.y); });
   };
   const coping = (ax, ay, bx, by) => {
     const a = P.ground(ax, ay, h);
@@ -219,10 +218,7 @@ export function drawRailPersp(g, map, x, y, T, P, cam, { dim = false, base = 0 }
     coping(x0, yb, x0 + T, yb);
   }
   if (dim) {
-    const a = P.ground(x0, y0 + T * 0.7, h);
-    const b = P.ground(x0 + T, y0 + T * 0.7, 0);
-    g.fillStyle = 'rgba(0,0,0,0.45)';
-    g.fillRect(a.x, a.y - 6, b.x - a.x, b.y - a.y + 6);
+    poly(g, P.front(x0, x0 + T, y0 + T * 0.7, h + 5), 'rgba(0,0,0,0.45)');
   }
   g.restore();
 }

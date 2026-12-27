@@ -9,6 +9,7 @@
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { poly } from './drawKit.js';
 import { dimPen } from './dimPen.js';
 
 export const laundryRoomAt = (exp, x, y) => roomOfKindAt(exp, 'laundry', x, y);
@@ -240,8 +241,7 @@ export function drawTubPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false } =
   g.lineTo(t.x - R * t.s, t.y);
   g.ellipse(t.x, t.y, R * t.s, R * 0.42 * t.s, 0, Math.PI, 0, true);
   g.closePath(); g.fill();
-  g.fillStyle = 'rgba(60,40,20,0.35)';
-  for (let k = -3; k <= 3; k++) { const u = (k / 4) * rx; g.fillRect(b.x + u, t.y, 1.2, b.y - t.y); }
+  for (let k = -3; k <= 3; k++) { const u = (k / 4) * R, p = t.x + u * t.s, q = b.x + u * b.s; poly(g, [{ x: p, y: t.y }, { x: p + 1.2, y: t.y }, { x: q + 1.2, y: b.y }, { x: q, y: b.y }], 'rgba(60,40,20,0.35)'); }
   for (const hh of [0.25, 0.75]) {
     const q = P.ground(cx, cy, H * hh);
     g.strokeStyle = '#6a6e78';

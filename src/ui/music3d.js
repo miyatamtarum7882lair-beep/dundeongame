@@ -7,6 +7,7 @@
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
+import { poly, line } from './drawKit.js';
 import { dimPen } from './dimPen.js';
 
 export const musicRoomAt = (exp, x, y) => roomOfKindAt(exp, 'music', x, y);
@@ -275,21 +276,15 @@ export function drawPianoPersp(g, P, x0, y0, T, time, span = 2, { alpha = 1, dim
       g.lineWidth = Math.max(0.5, 0.5 * a.s);
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
       if ([1, 2, 4, 5, 6].includes(k % 7)) {
-        const c = P.ground(kx - 1.4, ky0 + 4, KH + 0.5);
-        const d = P.ground(kx + 1.4, ky0 + 11, KH + 0.5);
-        g.fillStyle = '#16101a';
-        g.fillRect(c.x, c.y, Math.max(1, d.x - c.x), Math.max(1, d.y - c.y));
+        const on = (dx, wy) => P.ground(kx + dx, wy, KH + 0.5);
+        poly(g, [on(-1.4, ky0 + 4), on(1.4, ky0 + 4), on(1.4, ky0 + 11), on(-1.4, ky0 + 11)], '#16101a');
       }
     }
     // 譜面台と、桃色の楽譜
     box(g, P, ax + (bx - ax) * 0.3, ky0 - 4, ax + (bx - ax) * 0.7, ky0 - 1, H1, H1 + 16, BK, BK3, BK2);
-    const s0 = P.ground(ax + (bx - ax) * 0.36, ky0 - 1, H1 + 14);
-    const s1 = P.ground(ax + (bx - ax) * 0.64, ky0 - 1, H1 + 2);
-    g.fillStyle = '#fbe8f0';
-    g.fillRect(s0.x, s0.y, s1.x - s0.x, s1.y - s0.y);
-    g.strokeStyle = 'rgba(120,60,90,0.5)';
-    g.lineWidth = 0.7;
-    for (let s = 0; s < 4; s++) { const yy = s0.y + (s1.y - s0.y) * (0.2 + s * 0.2); g.beginPath(); g.moveTo(s0.x + 2, yy); g.lineTo(s1.x - 2, yy); g.stroke(); }
+    const sx0 = ax + (bx - ax) * 0.36, sx1 = ax + (bx - ax) * 0.64;
+    poly(g, P.front(sx0, sx1, ky0 - 1, H1 + 14, H1 + 2), '#fbe8f0');
+    for (let s = 0; s < 4; s++) { const h = H1 + 14 - 12 * (0.2 + s * 0.2); line(g, P.ground(sx0 + 1.5, ky0 - 1, h), P.ground(sx1 - 1.5, ky0 - 1, h), 'rgba(120,60,90,0.5)', 0.7); }
   }
   // 開いたふた：左の長い辺が蝶番。右へ上がって、突き上げ棒で支える
   {

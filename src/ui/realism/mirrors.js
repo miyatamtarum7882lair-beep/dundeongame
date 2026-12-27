@@ -133,20 +133,21 @@ export function drawMirrorPersp(g, ctx, m) {
     }
     // 流れる照り（斜めの光の帯）
     const ph = ((time * 0.08 + m.x * 0.13) % 1.6) - 0.3;
-    const sx = gx0 + (gx1 - gx0) * ph;
+    const at = P.ground(xL + (xR - xL) * ph, ymR, (MIRROR.h0 + MIRROR.h1) / 2);   // 帯のまん中と太さは、鏡の面の上で決める（囲む四角で決めると、画面の端で太くなっていた。2026-12-27）
+    const gw = (xR - xL) * at.s, tall = (MIRROR.h1 - MIRROR.h0) * at.s;
     g.save();
     g.globalCompositeOperation = 'lighter';
-    g.translate(sx, (gy0 + gy1) / 2);
+    g.translate(at.x, at.y);
     g.rotate(-0.5);
-    const bw = (gx1 - gx0) * 0.18;
+    const bw = gw * 0.18;
     const sh = g.createLinearGradient(-bw, 0, bw, 0);
     sh.addColorStop(0, 'rgba(255,240,250,0)');
     sh.addColorStop(0.5, 'rgba(255,240,250,0.16)');
     sh.addColorStop(1, 'rgba(255,240,250,0)');
     g.fillStyle = sh;
-    g.fillRect(-bw, -(gy1 - gy0), bw * 2, (gy1 - gy0) * 2);
+    g.fillRect(-bw, -tall, bw * 2, tall * 2);
     g.fillStyle = 'rgba(255,240,250,0.06)';
-    g.fillRect(bw * 1.4, -(gy1 - gy0), bw * 0.5, (gy1 - gy0) * 2);
+    g.fillRect(bw * 1.4, -tall, bw * 0.5, tall * 2);
     g.restore();
   }
   // ふちの内がわの陰（ガラスの厚み）

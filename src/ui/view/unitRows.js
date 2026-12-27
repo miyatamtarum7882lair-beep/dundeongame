@@ -6,6 +6,7 @@ import { drawCompleteAura, drawPerfectAura, drawEliteAura, eliteTint, drawGirlGl
 import { drawBellySlime, drawLipMarks, drawGoo, drawSlimeSpill } from './goo.js';
 import { drawHeroOutline } from '../heroOutline.js';
 import { persp } from '../perspective.js';
+import { shadeBoxPersp } from '../levels3d.js';
 import { liftAt, hasLevels, levelH } from '../../dungeon/levels.js';
 import { glRaw2D, glFx, glInBox } from '../glScene.js';
 import { spillBox, drawSpillGround, drawLevelMark, drawWarpColumn, drawWarpOrb } from './spills.js';
@@ -213,12 +214,7 @@ export const unitRowMethods = {
     g.save();
     if (alpha < 1) g.globalAlpha = alpha;
     drawBox(g, persp, x * T - cam.x, y * T - cam.y, T, T * 0.48, { cap, faceColor: '#f4ecf0', sideColor: '#d6c6d0', showW: !same(-1, 0), showE: !same(1, 0), showS: !same(0, 1), inset: 3 });
-    if (dim) {
-      const a = persp.ground(x * T - cam.x, y * T - cam.y, T * 0.48);
-      const b = persp.ground((x + 1) * T - cam.x, (y + 1) * T - cam.y, 0);
-      g.fillStyle = 'rgba(0,0,0,0.45)';
-      g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    }
+    if (dim) shadeBoxPersp(g, persp, x * T - cam.x, y * T - cam.y, (x + 1) * T - cam.x, (y + 1) * T - cam.y, 0, T * 0.48, 'rgba(0,0,0,0.45)');
     g.restore();
   },
 

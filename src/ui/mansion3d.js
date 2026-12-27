@@ -11,6 +11,7 @@ import { drawBoxGL } from './district3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 import { liftAt, levelH } from '../dungeon/levels.js';
 import { cellBox } from './cellBox.js';
+import { poly } from './drawKit.js';
 import { meltLayer } from './meltLayer.js';
 import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawShrineHallPersp } from './shrine3d.js';
 import { drawSakuraPersp } from './sakura3d.js';
@@ -274,8 +275,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
         g.save();
         g.shadowColor = '#ff2d86';
         g.shadowBlur = 22 * tl.s * k;
-        g.fillStyle = 'rgba(255,60,140,0.5)';
-        g.fillRect(tl.x - 2, tl.y - 2, tr.x - tl.x + 4, bl.y - tl.y + 4);
+        poly(g, P.front(ax - 2, bx + 2, fy, ht + 2, hb - 2), 'rgba(255,60,140,0.5)');
         g.restore();
       }
       g.save();

@@ -8,7 +8,8 @@ import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の
 import { glPlates, glQuad, glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
 import { canMake } from '../core/util.js';
-import { artCache } from './drawKit.js';
+import { artCache, poly } from './drawKit.js';
+import { drawGapScreen } from './gapScreen.js';
 import { ROOM_WALLS, leafLayer } from './brothelWalls.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { drawWallPersp } from './stone/persp.js';
@@ -156,33 +157,20 @@ function ivyScreen(T, v) {
 export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = 184 } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 33) * 4);
-  const x0 = x * T - cam.x;
-  const yc = y * T + T / 2 - cam.y;
-  const tl = P.ground(x0, yc, WH);
-  const br = P.ground(x0 + T, yc, 0);
+  const x0 = x * T - cam.x, y0 = y * T - cam.y;
+  const yc = y0 + T / 2;
   // 根もとの土と、低い植えこみ
   const soil = [P.ground(x0, yc - 6, 0), P.ground(x0 + T, yc - 6, 0), P.ground(x0 + T, yc + 6, 0), P.ground(x0, yc + 6, 0)];
-  if (glPlates()) {   // 2026-12-25：壁といっしょに GPU へためる（前は、1 マスごとに、ためた壁を画面いっぱいに貼り直していた。城門前で 1 コマ 3〜4 回）
-    const k = dim ? 0.5 : 1;
-    const img = ivyScreen(T, v);
-    glQuad(null, ...soil, 0, 0, 0, 0, [0.165 * k, 0.11 * k, 0.078 * k, alpha]);   // #2a1c14
-    glQuad(img, { x: tl.x, y: tl.y }, { x: br.x, y: tl.y }, { x: br.x, y: br.y }, { x: tl.x, y: br.y }, 0,   // 奥行き（z）は渡さない：画面に平らな板
-      0, img.width, img.height, [k, k, k, alpha]);
-    return;
+  const k = dim ? 0.5 : 1;
+  if (glPlates()) glQuad(null, ...soil, 0, 0, 0, 0, [0.165 * k, 0.11 * k, 0.078 * k, alpha]);   // #2a1c14
+  else {
+    glSceneFlush(g);
+    g.save();
+    if (alpha < 1) g.globalAlpha *= alpha;
+    poly(g, soil, dim ? '#150e0a' : '#2a1c14');
+    g.restore();
   }
-  glSceneFlush(g);
-  g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
-  g.fillStyle = '#2a1c14';
-  g.beginPath(); g.moveTo(soil[0].x, soil[0].y); for (const q of soil.slice(1)) g.lineTo(q.x, q.y); g.closePath(); g.fill();
-  g.imageSmoothingEnabled = true;
-  g.drawImage(ivyScreen(T, v), tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-  if (dim) {   // 見えていない：葉の形のまま、暗く
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = 'rgba(0,0,0,0.5)';
-    g.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-  }
-  g.restore();
+  drawGapScreen(g, P, ivyScreen(T, v), { x0, y0, T, H: WH, ew: true, alpha, k });
 }
 
 /** 吹き抜けの下の部屋の壁の絵（2026-12-06。ui/dungeonView.castleVoidPersp）：部屋の種類の壁 */
@@ -252,8 +240,6 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   g.fill();
   const iy = Math.min(inner[0].y, inner[1].y);
   const ih = Math.max(inner[2].y, inner[3].y) - iy;
-  const ix = Math.min(inner[0].x, inner[3].x);
-  const iw = Math.max(inner[1].x, inner[2].x) - ix;
   const gr = g.createLinearGradient(0, iy, 0, iy + ih);
   gr.addColorStop(0, '#ffe6f3');
   gr.addColorStop(0.5, '#c9b8ff');
@@ -269,10 +255,8 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   path(inner);
   g.clip();
   g.fillStyle = 'rgba(255,255,255,0.45)';
-  const lx = ix + k * iw * 1.4;
-  g.beginPath();
-  g.moveTo(lx, iy); g.lineTo(lx + 8 * s0, iy); g.lineTo(lx - 12 * s0, iy + ih); g.lineTo(lx - 20 * s0, iy + ih);
-  g.closePath();
+  const lx = x0 + 10 + k * (T - 20) * 1.4;   // 鏡の面の上の位置（前は、鏡を囲む四角のはばから決めていて、画面の端の鏡ほど、ずれていた。2026-12-27）
+  path([P.ground(lx, yF, top - 4), P.ground(lx + 8, yF, top - 4), P.ground(lx - 12, yF, bot + 4), P.ground(lx - 20, yF, bot + 4)]);
   g.fill();
   g.restore();
   if (grand) {
@@ -318,13 +302,7 @@ function doorSprite(T) {
     g.fillRect(T / 2 - 5, 1, 4, 3); g.fillRect(T / 2 + 1, 1, 4, 3);
   });
 }
+/** 扉は、壁と同じ、正面の面（前は、カメラを向いた四角の絵で、画面の端では、かたむいて見える壁とのあいだに、すき間ができていた。2026-12-27） */
 export function drawRoomDoorPersp(g, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
-  const q = P.ground(x * T + T / 2 - cam.x, y * T + T * 0.55 - cam.y);
-  const w = T * q.s;
-  const h = 96 * q.s * 1.1;
-  g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
-  g.drawImage(doorSprite(T), q.x - w / 2, q.y - h, w, h);
-  if (dim) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(q.x - w / 2, q.y - h, w, h); }
-  g.restore();
+  drawGapScreen(g, P, doorSprite(T), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: 130, ew: true, alpha, k: dim ? 0.5 : 1 });
 }

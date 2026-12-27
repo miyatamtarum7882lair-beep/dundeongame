@@ -7,7 +7,7 @@
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
-import { poly } from './drawKit.js';
+import { poly, rim } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { dimPen } from './dimPen.js';
 
@@ -364,15 +364,11 @@ export function drawDiningChairPersp(g, P, x0, y0, T, time, face, { alpha = 1, d
     // 背もたれ：2 本の柱と、ハートの透かしの板
     for (const dx of [-SW + 2, SW - 6]) box(g, P, cx + dx, backY, cx + dx + 4, backY + 4, 0, SH + 44, W1, W2, W3);
     box(g, P, cx - SW + 2, backY, cx + SW - 2, backY + 4, SH + 38, SH + 48, '#d9b45a', W1, W3);
-    const a = P.ground(cx - SW + 6, backY + 2, SH + 38);
-    const b = P.ground(cx + SW - 6, backY + 2, SH + 6);
-    g.fillStyle = '#a8324a';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    const back = P.front(cx - SW + 6, cx + SW - 6, backY + 2, SH + 38, SH + 6);
+    poly(g, back, '#a8324a');
     const m = P.ground(cx, backY + 2, SH + 23);
     heart(g, m.x, m.y, 7 * m.s, face > 0 ? '#ff8ac0' : 'rgba(255,140,190,0.8)');
-    g.strokeStyle = '#d9b45a';
-    g.lineWidth = Math.max(0.8, m.s);
-    g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    rim(g, back, '#d9b45a', Math.max(0.8, m.s));
   };
   if (face > 0) drawBack();   // 背もたれが奥：先に
   // 脚と座面（赤いビロード）

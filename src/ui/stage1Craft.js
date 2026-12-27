@@ -6,9 +6,10 @@
 //   ・橋の形（地形ごと）：石橋／鉄の渡り廊下／朱塗りの太鼓橋／木の橋
 import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
-import { glPlates, glQuad, glSceneFlush, glUnder } from './glScene.js';
+import { glQuad, glUnder } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { drawGapScreen } from './gapScreen.js';
 import { heartPath } from './voidScenery.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
@@ -107,32 +108,7 @@ export function drawRootCurtainPersp(g, map, x, y, T, P, cam, { alpha = 1, dim =
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL || map.decoAt?.(x + dx, y + dy) === DECO.HEDGE;
   const ew = open(0, -1) && open(0, 1);   // 北と南が通り道 → 東西にのびる帳
   const img = curtainImg(T, v, map.terrain ?? 'stone');
-  const x0 = x * T - cam.x, y0 = y * T - cam.y;
-  if (glPlates()) {   // 2026-12-25：壁といっしょに GPU へためる（前は、帳 1 枚ごとに、ためた壁を画面いっぱいに貼り直していた。1 コマ 3 回）
-    const k = dim ? 0.5 : 1;
-    const c = [k, k, k, alpha];
-    if (ew) {
-      const tl = P.ground(x0, y0 + T / 2, WH), br = P.ground(x0 + T, y0 + T / 2, 0);
-      glQuad(img, { x: tl.x, y: tl.y }, { x: br.x, y: tl.y }, { x: br.x, y: br.y }, { x: tl.x, y: br.y }, 0,   // 奥行き（z）は渡さない：画面に平らな板
-        0, img.width, img.height, c);
-    } else glQuad(img, P.ground(x0 + T / 2, y0, WH), P.ground(x0 + T / 2, y0 + T, WH), P.ground(x0 + T / 2, y0 + T, 0), P.ground(x0 + T / 2, y0, 0), 0, 0, img.width, img.height, c);
-    return;
-  }
-  glSceneFlush(g);
-  g.save();
-  if (alpha < 1) g.globalAlpha *= alpha;
-  g.imageSmoothingEnabled = true;
-  if (ew) {
-    const yc = y0 + T / 2;
-    const tl = P.ground(x0, yc, WH), br = P.ground(x0 + T, yc, 0);
-    g.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-    if (dim) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y); }
-  } else {
-    const xc = x0 + T / 2;
-    P.side(g, img, xc, y0, y0 + T, WH, 0, { reps: 1, n: 6 });
-    if (dim) { g.globalCompositeOperation = 'source-atop'; const a = P.ground(xc, y0, WH), b = P.ground(xc, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(Math.min(a.x, b.x) - 4, a.y, Math.abs(b.x - a.x) + 8, b.y - a.y); }
-  }
-  g.restore();
+  drawGapScreen(g, P, img, { x0: x * T - cam.x, y0: y * T - cam.y, T, H: WH, ew, alpha, k: dim ? 0.5 : 1 });
 }
 
 // ---------------- 奈落の裂け目 ----------------

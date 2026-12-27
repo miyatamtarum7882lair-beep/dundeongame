@@ -269,6 +269,66 @@ export const persp = {
     g.restore();
   },
 
+  // ---- 正面（カメラの側）を向いた縦の面（世界の y が一定。2026-12-27） ----
+  //   高い所ほどカメラに近く、大きく映るので、画面では上が広い台形になる（画面のまん中から離れるほど、外へ傾く）。
+  //   左上と右下の 2 点だけで四角を作らないこと：はばが、主人公のいる場所で変わる（tools/test-front-planes.mjs が見張る）
+  /** 正面の面の 4 つの角 [左上, 右上, 右下, 左下]。glQuad にも、drawKit の poly にも、そのまま渡せる */
+  front(x0, x1, y, hTop, hBot = 0) {
+    return [this.ground(x0, y, hTop), this.ground(x1, y, hTop), this.ground(x1, y, hBot), this.ground(x0, y, hBot)];
+  },
+
+  /** 立った細い棒（柱・手すり子）の外形。(x, y) 足もとのまん中・w 太さ。上ほど、画面の外へ少し傾く */
+  post(x, y, w, hTop, hBot = 0) {
+    return this.front(x - w / 2, x + w / 2, y, hTop, hBot);
+  },
+
+  /** 正面の面に、画像（の一部）を貼る（2D）。GPU では、glQuad(img, ...P.front(…)) で済む */
+  board(g, img, x0, x1, y, hTop, hBot = 0, part) {
+    this.slope(g, img, x0, x1, y, hTop, y, hBot, part);
+  },
+
+  /**
+   * 左右の辺が奥行きの向きに並ぶ面（正面の板・斜めの屋根）に、画像（の一部）を貼る（2D）。上の辺は (yA, hA)、下の辺は (yB, hB)。
+   *   横の帯に分けて、帯ごとに「まん中の線」に合わせてかたむける（projectParts と同じ）。ずれは半ピクセルまで。
+   *   帯の境目は、画面の画素にそろえる（すき間も、二重も出ない。透ける絵でも、筋が出ない）
+   */
+  slope(g, img, x0, x1, yA, hA, yB, hB, { sx = 0, sy = 0, sw = img.width, sh = img.height } = {}) {
+    const A = this.ground(this.tx, yA, hA), B = this.ground(this.tx, yB, hB);
+    if (A.z <= 1 || B.z <= 1 || !(B.y > A.y)) return;
+    // 横：画面に入っている所だけ
+    const seen = (this.SX + 4) / Math.min(A.s, B.s);
+    const l = Math.max(x0, this.tx - seen), r = Math.min(x1, this.tx + seen);
+    if (!(r > l)) return;
+    const u = sx + ((l - x0) / (x1 - x0)) * sw, uw = ((r - l) / (x1 - x0)) * sw;
+    const mid = (l + r) / 2 - this.tx, w = r - l;
+    const base = g.getTransform();
+    const up = base.d > 0 && !base.b && !base.c ? base : { d: 1, f: 0 };
+    const n = Math.min(64, Math.max(1, Math.ceil((w * Math.abs(A.s - B.s)) / 1.6), Math.ceil((B.y - A.y) / 48)));
+    // 画面の高さ q の、面の上での位置 t（0 上の辺 〜 1 下の辺）と、大きさ s
+    const cA = ((this.SY - A.y) * A.z) / this.F, cB = ((this.SY - B.y) * B.z) / this.F;
+    const at = (q) => {
+      const k = (this.SY - q) / this.F;
+      const t = (k * A.z - cA) / (cB - cA - k * (B.z - A.z));
+      return { t, s: this.F / (A.z + (B.z - A.z) * t) };
+    };
+    const p0 = A.y * up.d + up.f, p1 = B.y * up.d + up.f;
+    let q = A.y, a = { t: 0, s: A.s };
+    for (let k = 1; k <= n; k++) {
+      const nq = k === n ? B.y : (Math.round(p0 + ((p1 - p0) * k) / n) - up.f) / up.d;
+      if (!(nq > q)) continue;
+      const b = k === n ? { t: 1, s: B.s } : at(nq);
+      const vh = (b.t - a.t) * sh;
+      if (vh > 0.001) {
+        const ax = (w * (a.s + b.s)) / 2 / uw;
+        g.setTransform(base);
+        g.transform(ax, 0, (mid * (b.s - a.s)) / vh, (nq - q) / vh, this.SX + mid * a.s - (ax * uw) / 2, q);
+        g.drawImage(img, u, sy + a.t * sh, uw, vh, 0, 0, uw, vh);
+      }
+      q = nq; a = b;
+    }
+    g.setTransform(base);
+  },
+
   /** 画像の一部（sx, sy, sw, sh）を、画面の平行四辺形（左上 p0・右上 p1・左下 p2）に貼る */
   quad(g, img, sx, sy, sw, sh, p0, p1, p2) {
     g.save();

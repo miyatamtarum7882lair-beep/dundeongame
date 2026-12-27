@@ -198,9 +198,8 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
     const a = G(ax, ty0, h + rise); const b = G(bx, ty0, h + rise);
     g.fillStyle = `rgba(240,220,255,${(0.7 * (1 - kk * 0.7)).toFixed(3)})`;
     g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, 1.4 * a.s));
-    const c0 = G(ax + (bx - ax) * 0.3, ty0, h); const c1 = G(ax + (bx - ax) * 0.7, ty1, h);
-    g.fillStyle = `rgba(0,0,0,${(0.08 + 0.05 * tileHash(seed, k, 1601)).toFixed(3)})`;
-    g.fillRect(c0.x, c0.y, c1.x - c0.x, c1.y - c0.y);
+    const m0 = ax + (bx - ax) * 0.3, m1 = ax + (bx - ax) * 0.7;
+    poly([G(m0, ty0, h), G(m1, ty0, h), G(m1, ty1, h), G(m0, ty1, h)], `rgba(0,0,0,${(0.08 + 0.05 * tileHash(seed, k, 1601)).toFixed(3)})`);
   }
   // 段の下の闇：手前ほど深く沈む
   {

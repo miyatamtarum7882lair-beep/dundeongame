@@ -12,6 +12,8 @@ import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
 import { ACADEMY_FURN, ACADEMY_BORROW, academyStill, isAcademy } from './academy3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { poly } from './drawKit.js';
+import { shadeBoxPersp } from './levels3d.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { drawAcademyCap } from './academy/caps.js';
 import { drawAcademyPropPersp } from './academy/props.js';
@@ -230,13 +232,12 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
       g.lineTo(bl.x, bl.y);
       g.closePath();
       g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.18)';
-      g.fillRect(tl.x, tl.y, br.x - tl.x, Math.max(1, 2 * tl.s));
-      const ao = g.createLinearGradient(0, br.y - 8 * tl.s, 0, br.y);
+      poly(g, P.front(ax, bx, by, H, Math.max(baseS, H - 2)), 'rgba(255,255,255,0.18)');
+      const foot = P.front(ax, bx, by, Math.min(H, baseS + 10), baseS);
+      const ao = g.createLinearGradient(0, foot[0].y, 0, br.y);
       ao.addColorStop(0, 'rgba(0,0,0,0)');
       ao.addColorStop(1, 'rgba(0,0,0,0.45)');
-      g.fillStyle = ao;
-      g.fillRect(tl.x, br.y - 8 * tl.s, br.x - tl.x, 8 * tl.s);
+      poly(g, foot, ao);
     }
   }
 }
@@ -290,15 +291,10 @@ function drawStallAwning(g, P, x0, y0, T, H, { gl = false, alpha = 1, tint = nul
     const fr = awningFringe(T);
     glQuad(fr, { x: f0.x, y: f0.y }, { x: f1.x, y: f0.y }, { x: f1.x, y: f0.y + drop }, { x: f0.x, y: f0.y + drop }, 0, 0, fr.width, fr.height, col);
     const pc = mulC(hexRgb('#5a3a2a'), dimC);
-    for (const px of [x0 + 3, x0 + T - 5]) {
-      const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
-      const b = P.ground(px, y0 + T * 1.08, 0);
-      const w = 3 * t.s;
-      glQuad(null, { x: t.x, y: t.y }, { x: t.x + w, y: t.y }, { x: t.x + w, y: b.y }, { x: t.x, y: b.y }, 0, 0, 0, 0, [pc[0], pc[1], pc[2], alpha]);
-    }
+    for (const px of [x0 + 3, x0 + T - 5]) glQuad(null, ...P.front(px, px + 3, y0 + T * 1.08, H + T * 0.12), 0, 0, 0, 0, [pc[0], pc[1], pc[2], alpha]);
     return;
   }
-  P.quad(g, awning(T), 0, 0, T, T, p0, p1, p2);
+  P.slope(g, awning(T), x0 - 2, x0 + T + 2, y0 + T * 0.2, H + T * 0.55, y0 + T * 1.12, H + T * 0.12, { sw: T, sh: T });
   for (let k = 0; k < 8; k++) {
     const ax = f0.x + ((f1.x - f0.x) * k) / 8;
     const w = (f1.x - f0.x) / 8;
@@ -310,12 +306,7 @@ function drawStallAwning(g, P, x0, y0, T, H, { gl = false, alpha = 1, tint = nul
     g.fill();
   }
   // 柱（手前の 2 本）
-  g.fillStyle = '#5a3a2a';
-  for (const px of [x0 + 3, x0 + T - 5]) {
-    const t = P.ground(px, y0 + T * 1.08, H + T * 0.12);
-    const b = P.ground(px, y0 + T * 1.08, 0);
-    g.fillRect(t.x, t.y, 3 * t.s, b.y - t.y);
-  }
+  for (const px of [x0 + 3, x0 + T - 5]) poly(g, P.front(px, px + 3, y0 + T * 1.08, H + T * 0.12), '#5a3a2a');
 }
 
 /**
@@ -473,7 +464,7 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const face = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face');
     const capTop = tileArt(map, T, x, y, inside ? deco : -1, time, capFn, 'cap');
     drawBox(g, P, x0, y0, T, H, { cap: capTop, face, sideColor: F.side ?? '#3e3024', showW: !F.open && !sameAt(-1, 0), showE: !F.open && !sameAt(1, 0), showS: !sameAt(0, 1), inset: F.inset ?? 0 });
-    if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+    if (dim) shadeBoxPersp(g, P, x0, y0, x0 + T, y0 + T, 0, H, 'rgba(0,0,0,0.5)');
     g.restore();
     return;
   }
@@ -491,7 +482,7 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
       drawBox(g, P, x0, y0, T, H, { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 });
       if (deco === DECO.STALL) drawStallAwning(g, P, x0, y0, T, H);
     }
-    if (dim) { const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y); }
+    if (dim) shadeBoxPersp(g, P, x0, y0, x0 + T, y0 + T, 0, H, 'rgba(0,0,0,0.5)');
     g.restore();
     return;
   }
@@ -513,10 +504,6 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     g.fillStyle = '#3a2d52';
     g.fillRect(a.x, a.y - 3 * a.s, b.x - a.x, 3 * a.s);
   }
-  if (dim) {
-    const a = P.ground(x0, y0, H), b = P.ground(x0 + T, y0 + T, 0);
-    g.fillStyle = 'rgba(4,0,10,0.5)';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  }
+  if (dim) shadeBoxPersp(g, P, x0, y0, x0 + T, y0 + T, 0, H, 'rgba(4,0,10,0.5)');
   g.restore();
 }

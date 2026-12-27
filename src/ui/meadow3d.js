@@ -6,6 +6,7 @@
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { drawCaveFloor } from './meadowCave.js';
+import { shadeBoxPersp } from './levels3d.js';
 import { canMake } from '../core/util.js';
 import { artCache } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
@@ -707,11 +708,7 @@ export function drawHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false
     if (!hedge(-1, 0) && P.tx < x0) side(x0);
     if (!hedge(1, 0) && P.tx > x1) side(x1);
     glQuad(hedgeTop(T), P.ground(x0, y0, H), P.ground(x1, y0, H), P.ground(x1, y1, H), P.ground(x0, y1, H), 0, 0, T, T, [t, t, t, alpha]);
-    if (!hedge(0, 1)) {
-      const tl = P.ground(x0, y1, H);
-      const br = P.ground(x1, y1, 0);
-      glQuad(hedgeFace(T), ...R(tl.x, tl.y, br.x - tl.x, br.y - tl.y), 0, 0, T, 40, [t, t, t, alpha]);
-    }
+    if (!hedge(0, 1)) glQuad(hedgeFace(T), ...P.front(x0, x1, y1, H), 0, 0, T, 40, [t, t, t, alpha]);
     return;
   }
   g.save();
@@ -727,16 +724,8 @@ export function drawHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false
   const top = hedgeTop(T);
   P.flat(g, top, 0, 0, T, T, x0, y0, x1, y1, H);   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
   // 手前の面
-  if (!hedge(0, 1)) {
-    const tl = P.ground(x0, y1, H);
-    const br = P.ground(x1, y1, 0);
-    g.drawImage(hedgeFace(T), tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-  }
-  if (dim) {
-    const a = P.ground(x0, y0, H), b = P.ground(x1, y1, 0);
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  }
+  if (!hedge(0, 1)) P.board(g, hedgeFace(T), x0, x1, y1, H);
+  if (dim) shadeBoxPersp(g, P, x0, y0, x1, y1, 0, H, 'rgba(0,0,0,0.4)');
   g.restore();
 }
 

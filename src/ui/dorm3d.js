@@ -8,7 +8,7 @@
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
-import { poly } from './drawKit.js';
+import { poly, rim } from './drawKit.js';
 import { DECO } from '../dungeon/tiles.js';
 import { dimPen } from './dimPen.js';
 
@@ -267,38 +267,24 @@ export function drawWardrobePersp(g, P, x0, y0, T, time, { alpha = 1, dim = fals
   heart(g, ct.x, ct.y, 7 * ct.s, '#ff6fae');
   // 開いた中（右の扉が開いている）：暗い中に、メイド服が 3 着
   const mx = (ax + bx) / 2;
-  const i0 = P.ground(mx + 1, by, H - 10);
-  const i1 = P.ground(bx - 3, by, 14);
-  g.fillStyle = '#2a1a1e';
-  g.fillRect(i0.x, i0.y, i1.x - i0.x, i1.y - i0.y);
-  const iw = i1.x - i0.x;
+  poly(g, P.front(mx + 1, bx - 3, by, H - 10, 14), '#2a1a1e');
   for (let k = 0; k < 3; k++) {
-    const dx = i0.x + iw * (0.2 + k * 0.3);
-    const dy = i0.y + 6 * i0.s;
-    const s = i0.s;
-    g.fillStyle = '#1e1a2a';
-    g.beginPath(); g.moveTo(dx - 4 * s, dy + 4 * s); g.lineTo(dx + 4 * s, dy + 4 * s); g.lineTo(dx + 8 * s, dy + 40 * s); g.lineTo(dx - 8 * s, dy + 40 * s); g.closePath(); g.fill();
-    g.fillStyle = '#ffffff';
-    g.fillRect(dx - 3 * s, dy + 10 * s, 6 * s, 26 * s);
-    g.fillStyle = '#b8b8c0';
-    g.fillRect(dx - 0.5 * s, dy, 1 * s, 4 * s);
+    const wx = mx + 1 + (bx - mx - 4) * (0.2 + k * 0.3), hy = H - 16;   // 服のまん中・つるした高さ
+    poly(g, [P.ground(wx - 4, by, hy - 4), P.ground(wx + 4, by, hy - 4), P.ground(wx + 8, by, hy - 40), P.ground(wx - 8, by, hy - 40)], '#1e1a2a');
+    poly(g, P.front(wx - 3, wx + 3, by, hy - 10, hy - 36), '#ffffff');
+    poly(g, P.front(wx - 0.5, wx + 0.5, by, hy, hy - 4), '#b8b8c0');
   }
   // 左の扉（閉じている。鏡）と、開いた右の扉（手前へ斜めに）
-  const l0 = P.ground(ax + 3, by + 0.5, H - 8);
-  const l1 = P.ground(mx - 1, by + 0.5, 12);
-  g.strokeStyle = '#c9a24a';
-  g.lineWidth = Math.max(1, l0.s);
-  g.strokeRect(l0.x, l0.y, l1.x - l0.x, l1.y - l0.y);
-  const m0 = P.ground(ax + 8, by + 0.6, H - 22);
-  const m1 = P.ground(mx - 6, by + 0.6, 40);
-  const mg = g.createLinearGradient(m0.x, m0.y, m1.x, m1.y);
+  const door = P.front(ax + 3, mx - 1, by + 0.5, H - 8, 12);
+  rim(g, door, '#c9a24a', Math.max(1, door[0].s));
+  const glass = P.front(ax + 8, mx - 6, by + 0.6, H - 22, 40);
+  const mg = g.createLinearGradient(glass[0].x, glass[0].y, glass[2].x, glass[2].y);
   mg.addColorStop(0, '#e8f0f8');
   mg.addColorStop(0.5, '#c8d4e4');
   mg.addColorStop(1, '#f6e6f0');
-  g.fillStyle = mg;
-  g.fillRect(m0.x, m0.y, m1.x - m0.x, m1.y - m0.y);
-  g.fillStyle = 'rgba(255,255,255,0.6)';
-  g.beginPath(); g.moveTo(m0.x + 3, m1.y - 6); g.lineTo(m0.x + (m1.x - m0.x) * 0.5, m0.y + 4); g.lineTo(m0.x + (m1.x - m0.x) * 0.7, m0.y + 4); g.lineTo(m0.x + 6, m1.y - 6); g.closePath(); g.fill();
+  poly(g, glass, mg);
+  const gw = mx - ax - 14, on = (u, h) => P.ground(ax + 8 + u, by + 0.7, h);   // 鏡の照り（鏡の面の上で決める）
+  poly(g, [on(2, 45), on(gw * 0.5, H - 25), on(gw * 0.7, H - 25), on(4.5, 45)], 'rgba(255,255,255,0.6)');
   const dEdge = bx + 2;
   poly(g, [P.ground(bx - 1, by, H - 8), P.ground(dEdge + 8, by + 18, H - 8), P.ground(dEdge + 8, by + 18, 12), P.ground(bx - 1, by, 12)], W2);
   const kn = P.ground(dEdge + 4, by + 10, H * 0.5);

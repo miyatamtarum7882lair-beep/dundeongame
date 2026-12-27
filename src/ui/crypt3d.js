@@ -481,7 +481,7 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
   } else {
     g.save();
     if (alpha < 1) g.globalAlpha = alpha;
-    g.drawImage(dim ? dimImg(img, `crypt:${kind}:${v}:${T}`) : img, tl.x, tl.y, tr.x - tl.x, bl.y - tl.y);
+    P.board(g, dim ? dimImg(img, `crypt:${kind}:${v}:${T}`) : img, x0, x0 + T, y1, PH);
     g.restore();
   }
   if (dim) return;
@@ -491,9 +491,8 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
     : kind === 'door' ? [[T / 2, PH - 3, 18, '255,130,195', 0.35 + 0.1 * Math.sin(time * 1.1 + x)]]
     : null;
   if (!lights) return;
-  const sx = (tr.x - tl.x) / T; const sy = (bl.y - tl.y) / PH;
   for (const [lx, ly, lr, col, a] of lights) {
-    const cx = tl.x + lx * sx; const cy = tl.y + ly * sy; const R = lr * sx;
+    const { x: cx, y: cy, s } = P.ground(x0 + lx, y1, PH - ly); const R = lr * s;   // 飾りの絵の、その所に（前は、面の左上からの割合で決めていて、画面の端の飾りほど、光がずれていた。2026-12-27）
     const gi = glowImg(col);
     if (gl) glQuad(gi, { x: cx - R, y: cy - R }, { x: cx + R, y: cy - R }, { x: cx + R, y: cy + R }, { x: cx - R, y: cy + R }, 0, 0, gi.width, gi.height, [1, 1, 1, a * alpha], 'add');
     else { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * alpha; g.drawImage(gi, cx - R, cy - R, R * 2, R * 2); g.restore(); }

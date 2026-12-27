@@ -179,9 +179,7 @@ export function drawPewPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false }
   g.globalAlpha *= alpha;
   if (dim) g = dimPen(g);
   // 影
-  const s0 = P.ground(ax, sy0 + 6), s1 = P.ground(bx, sy1 + 10);
-  g.fillStyle = 'rgba(15,5,20,0.35)';
-  g.fillRect(s0.x, s0.y, s1.x - s0.x, s1.y - s0.y);
+  poly(g, [P.ground(ax, sy0 + 6), P.ground(bx, sy0 + 6), P.ground(bx, sy1 + 10), P.ground(ax, sy1 + 10)], 'rgba(15,5,20,0.35)');
   // 脚（座面の下の板）
   box(g, P, ax + 2, sy0 + 4, bx - 2, sy1 - 4, 0, 24, null, '#2e1a0e', '#2a160c');
   // 座面

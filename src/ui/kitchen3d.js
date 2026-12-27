@@ -7,7 +7,7 @@
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
 import { hashRoom } from './cellHash.js';
-import { poly } from './drawKit.js';
+import { poly, rim } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { dimPen } from './dimPen.js';
 
@@ -174,27 +174,20 @@ export function drawCounterPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim
   // 戸棚（下）：木。かまどは、黒い鉄と、火の窓
   if (stove) {
     box(g, P, ax, ay, bx, by, 0, H - 4, null, '#3a3036', wE ? null : '#2a2228', eE ? null : '#221c20');
-    const a = P.ground(x0 + T * 0.25, by, H * 0.62);
-    const b = P.ground(x0 + T * 0.75, by, H * 0.18);
+    const win = P.front(x0 + T * 0.25, x0 + T * 0.75, by, H * 0.62, H * 0.18);
     const fl = 0.7 + 0.3 * Math.sin(time * 9 + x);
-    const gr = g.createLinearGradient(0, b.y, 0, a.y);
+    const gr = g.createLinearGradient(0, win[2].y, 0, win[0].y);
     gr.addColorStop(0, `rgba(255,${120 + 60 * fl},80,1)`);
     gr.addColorStop(1, 'rgba(255,90,140,0.9)');
-    g.fillStyle = '#1a1418';
-    g.fillRect(a.x - 2, a.y - 2, b.x - a.x + 4, b.y - a.y + 4);
-    g.fillStyle = gr;
-    g.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    g.fillStyle = 'rgba(40,20,20,0.6)';
-    for (let k = 1; k < 4; k++) g.fillRect(a.x + ((b.x - a.x) * k) / 4, a.y, 1.5, b.y - a.y);
+    poly(g, P.front(x0 + T * 0.25 - 1.6, x0 + T * 0.75 + 1.6, by, H * 0.62 + 1.6, H * 0.18 - 1.6), '#1a1418');
+    poly(g, win, gr);
+    for (let k = 1; k < 4; k++) { const wx = x0 + T * (0.25 + k / 8); poly(g, P.front(wx, wx + 1.2, by, H * 0.62, H * 0.18), 'rgba(40,20,20,0.6)'); }
   } else {
     box(g, P, ax, ay, bx, by, 0, H - 4, null, '#a8744a', wE ? null : '#8a5a36', eE ? null : '#7a4e2e');
     // 戸棚の扉（2 枚）と、桃色のつまみ
     for (const [u0, u1] of [[0.08, 0.48], [0.52, 0.92]]) {
-      const a = P.ground(x0 + T * u0, by, H - 10);
-      const b = P.ground(x0 + T * u1, by, 6);
-      g.strokeStyle = 'rgba(80,40,20,0.6)';
-      g.lineWidth = Math.max(1, a.s);
-      g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      const door = P.front(x0 + T * u0, x0 + T * u1, by, H - 10, 6);
+      rim(g, door, 'rgba(80,40,20,0.6)', Math.max(1, door[0].s));
     }
     const kn = P.ground(x0 + T / 2, by, H - 16);
     g.fillStyle = '#ff8ac0';

@@ -78,9 +78,14 @@ export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0) {
   g.imageSmoothingEnabled = true;
   const b = P.ground(cx, cy, 0), sh = shadowArt();
   g.drawImage(sh, b.x - 80 * b.s * size, b.y - 24 * b.s * (P.b ?? 0.6) * size, 160 * b.s * size, 52 * b.s * (P.b ?? 0.6) * size);
-  const put = (img, w, h, y, hBottom, flip) => {   // 立てた板：下のはしの高さ hBottom から、上へ h
-    const lo = P.ground(cx, y, hBottom), hi = P.ground(cx, y, hBottom + h * size), ww = w * size * (lo.s + hi.s) / 2;
-    if (flip) { g.save(); g.translate(lo.x * 2, 0); g.scale(-1, 1); g.drawImage(img, lo.x - ww / 2, hi.y, ww, lo.y - hi.y); g.restore(); } else g.drawImage(img, lo.x - ww / 2, hi.y, ww, lo.y - hi.y);
+  // 立てた板：下のはしの高さ hBottom から、上へ h。2026-12-27：まん中の線を、上は hi・下は lo に通す
+  //   （前は上も下も lo.x で、画面の端の木ほど、幹と梢が左右にずれていた）
+  const put = (img, w, h, y, hBottom, flip) => {
+    const lo = P.ground(cx, y, hBottom), hi = P.ground(cx, y, hBottom + h * size), ww = w * size * (lo.s + hi.s) / 2, f = flip ? -1 : 1;
+    g.save();
+    g.transform((f * ww) / img.width, 0, (lo.x - hi.x) / img.height, (lo.y - hi.y) / img.height, hi.x - (f * ww) / 2, hi.y);
+    g.drawImage(img, 0, 0);
+    g.restore();
   };
   const flip = hashRoom(seed, 3, 29) < 0.5;
   put(canopyArt(v, false), W, H, cy - 16, 72 * size, flip);

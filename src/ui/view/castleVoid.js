@@ -76,9 +76,9 @@ export const castleVoidMethods = {
       gr.addColorStop(0, 'rgba(14,2,14,0.78)'); gr.addColorStop(0.35, 'rgba(14,2,14,0.3)'); gr.addColorStop(0.85, 'rgba(14,2,14,0.12)'); gr.addColorStop(1, 'rgba(14,2,14,0.45)');
       quad(pts, gr);
     };
-    // 奥の壁（y 一定 → 画面では長方形）。2026-12-08（軽量化）：部屋ごとに 1 枚の絵（壁の絵を並べ、陰も焼きこむ）にしまって、1 回で貼る
+    // 奥の壁（正面を向いた面）。2026-12-08（軽量化）：部屋ごとに 1 枚の絵（壁の絵を並べ、陰も焼きこむ）にしまって貼る
     const farImg = face ? this.castleAtriumWallImg(bm, face, r, T, 'far') : null;
-    if (farImg) { const tl = G(x0, y0, 0); const br = G(x1, y0, -H); g.drawImage(farImg, tl.x, tl.y, br.x - tl.x + 0.6, br.y - tl.y + 0.6); }
+    if (farImg) persp.board(g, farImg, x0 - camX, x1 - camX, y0 - camYt, 0, -H);
     else { quad([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)], '#3c1834'); wallShade([G(x0, y0, 0), G(x1, y0, 0), G(x1, y0, -H), G(x0, y0, -H)]); }
     // 横の壁（見える側だけ）
     for (const [wx, show] of [[x0, persp.tx > x0 - camX], [x1, persp.tx < x1 - camX]]) {
@@ -162,7 +162,7 @@ export const castleVoidMethods = {
   },
 
   /** 吹き抜けのまわりの欄干 */
-  atriumRails({ g, camX, camYt, T, isVoid, cells, G }) {
+  atriumRails({ g, camX, camYt, T, isVoid, cells }) {
     // 吹き抜けのまわりの欄干（2026-12-06：台座・ずらりと並ぶ手すり子・笠木。穴のふちから少し内側）
     const IN = 3;
     const rails = [];
@@ -191,19 +191,19 @@ export const castleVoidMethods = {
     }
     const order = { far: 0, side: 1, near: 2 };
     runs.sort((u, v) => order[u[2]] - order[v[2]] || u[0][1] - v[0][1]);
-    // 欄干は、1 本ずつ、しまっておいた絵（台座・手すり子・笠木）を貼る。奥・手前の辺は画面で長方形、横の辺は遠近の縦の面
+    // 欄干は、1 本ずつ、しまっておいた絵（台座・手すり子・笠木）を貼る。奥・手前の辺は正面の面、横の辺は横向きの縦の面
     for (const [a, b, kind] of runs) {
       const near = kind === 'near';
       const nT = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / T));
       const img = castleRailImg(nT, near, T, RAIL_H);
       if (!img) continue;
       if (kind === 'side') persp.side(g, img, a[0] - camX, a[1] - camYt, b[1] - camYt, RAIL_H + 1, 0, { reps: 1, n: Math.max(2, nT) });
-      else { const tl = G(a[0], a[1], RAIL_H + 1); const br = G(b[0], b[1], 0); g.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y); }
+      else persp.board(g, img, a[0] - camX, b[0] - camX, a[1] - camYt, RAIL_H + 1);
     }
   },
 
   /** 欄干の角の親柱 */
-  atriumPosts({ g, T, isVoid, cells, G, quad }) {
+  atriumPosts({ g, camX, camYt, T, isVoid, cells, G, quad }) {
     // 欄干の角の親柱
     const posts = new Set();
     for (const c of cells) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
@@ -214,9 +214,8 @@ export const castleVoidMethods = {
     for (const k of posts) {
       const [gx, gy] = k.split(',').map(Number);
       const cx = gx * T; const cy = gy * T;
-      const b0 = G(cx - 4, cy + 4, 0); const b1 = G(cx + 4, cy + 4, RAIL_H + 6);
-      quad([b0, { x: b1.x, y: b0.y }, b1, { x: b0.x, y: b1.y }], '#7a2c64');
-      quad([{ x: b0.x - 1, y: b1.y }, { x: b1.x + 1, y: b1.y }, { x: b1.x + 1, y: b1.y + 3 }, { x: b0.x - 1, y: b1.y + 3 }], '#ffd36b');
+      quad(persp.post(cx - camX, cy + 4 - camYt, 8, RAIL_H + 6), '#7a2c64');
+      quad(persp.post(cx - camX, cy + 4 - camYt, 9.4, RAIL_H + 6, RAIL_H + 3.6), '#ffd36b');
       const tip = G(cx, cy + 4, RAIL_H + 12);
       g.fillStyle = '#ff8fc0'; g.beginPath(); g.arc(tip.x, tip.y, 3 * tip.s, 0, Math.PI * 2); g.fill();
     }
@@ -270,8 +269,8 @@ export const castleVoidMethods = {
     }
     this.atriumSlabs({ camX, T, isVoid, cells, G, quad });
     g.restore();
-    this.atriumRails({ g, camX, camYt, T, isVoid, cells, G });
-    this.atriumPosts({ g, T, isVoid, cells, G, quad });
+    this.atriumRails({ g, camX, camYt, T, isVoid, cells });
+    this.atriumPosts({ g, camX, camYt, T, isVoid, cells, G, quad });
   },
 
   /** 吹き抜けの下の部屋の壁の絵（2026-12-08）：壁の絵を横に並べ・縦に 2 段。上（天井の際）ほど暗い陰を焼きこむ。横の壁は、さらに暗く */

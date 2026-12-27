@@ -11,7 +11,7 @@
 //   金網のフェンス（DECO.HEDGE。外の街区の薄い壁のところどころ）：すき間から奥が見える
 import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } from './voidScenery.js';
 import { tileHash } from './mapRealism.js';
-import { glSceneFlush } from './glScene.js';
+import { drawGapScreen } from './gapScreen.js';
 import { buildingAt } from './district3d.js';
 import { canMake } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
@@ -376,20 +376,8 @@ function fenceImg(T, v, terrain) {
 /** 金網のフェンス 1 マス（建物の行で） */
 export function drawFencePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, terrain = 'slum' } = {}) {
   if (!canMake()) return;
-  glSceneFlush(g);
   const v = Math.floor(tileHash(x, y, 9602) * 4);
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
   const ew = open(0, -1) || open(0, 1);
-  const img = fenceImg(T, v, terrain);
-  const x0 = x * T - cam.x, y0 = y * T - cam.y;
-  g.save();
-  if (alpha < 1) g.globalAlpha *= alpha;
-  if (dim) g.globalAlpha *= 0.65;
-  g.imageSmoothingEnabled = true;
-  if (ew) {
-    const yc = y0 + T / 2;
-    const tl = P.ground(x0, yc, FH), br = P.ground(x0 + T, yc, 0);
-    g.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
-  } else P.side(g, img, x0 + T / 2, y0, y0 + T, FH, 0, { reps: 1, n: 6 });
-  g.restore();
+  drawGapScreen(g, P, fenceImg(T, v, terrain), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: FH, ew, alpha: alpha * (dim ? 0.65 : 1) });
 }

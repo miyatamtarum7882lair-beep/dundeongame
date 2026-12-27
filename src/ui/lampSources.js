@@ -9,6 +9,7 @@ import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
 import { glSceneActive, glQuad, glFx } from './glScene.js';
+import { poly } from './drawKit.js';
 import { meltAt } from './wallMelt.js';
 import { districtIndoor, drawDistrictWall } from './districtView.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
@@ -193,8 +194,9 @@ export function lampRow(g, map, terrain, y, { T, P, camX, camY, hero, fade = 1, 
     if (!L.wall) {   // 吊りひも
       const t = P.ground((L.x + 0.5) * T - camX, (L.y + 0.5) * T - camY, L.h + 170);
       const w = Math.max(1, 1.4 * q.s);
-      if (glSceneActive()) glQuad(null, { x: q.x - w / 2, y: t.y }, { x: q.x + w / 2, y: t.y }, { x: q.x + w / 2, y: y0 + 2 }, { x: q.x - w / 2, y: y0 + 2 }, 0, 0, 0, 0, [0.14, 0.1, 0.12, a]);
-      else { g.save(); g.globalAlpha *= a; g.fillStyle = '#241a1e'; g.fillRect(q.x - w / 2, t.y, w, y0 + 2 - t.y); g.restore(); }
+      const cord = [{ x: t.x - w / 2, y: t.y }, { x: t.x + w / 2, y: t.y }, { x: q.x + w / 2, y: y0 + 2 }, { x: q.x - w / 2, y: y0 + 2 }];   // ひもの上は、天井の点から（前は灯りの真上へ、まっすぐ。2026-12-27）
+      if (glSceneActive()) glQuad(null, ...cord, 0, 0, 0, 0, [0.14, 0.1, 0.12, a]);
+      else { g.save(); g.globalAlpha *= a; poly(g, cord, '#241a1e'); g.restore(); }
     }
     if (glSceneActive()) glQuad(im, { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, 0, 0, 28, 34, [vis, vis, vis, a]);
     else { g.save(); g.globalAlpha *= a; g.imageSmoothingEnabled = false; g.drawImage(im, x0, y0, x1 - x0, y1 - y0); g.restore(); }

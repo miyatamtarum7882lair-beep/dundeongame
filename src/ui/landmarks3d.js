@@ -10,7 +10,8 @@
 
 import { drawChasmRow } from './stage1Craft.js';
 import { heartPath } from './camp3dKit.js';
-import { line } from './drawKit.js';
+import { line, leaning } from './drawKit.js';
+import { dimPen } from './dimPen.js';
 
 const TAU = Math.PI * 2;
 
@@ -67,6 +68,7 @@ export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time, heroPo
 
 // ---- ダンジョン：篝火 ----
 function drawBeacon(g, G, wx, wy, H, time, dim) {
+  if (dim) g = dimPen(g, 0.65);   // 前は、灯台のまわりの四角ごと、うしろの景色まで暗くしていた（2026-12-27）
   const base = G(wx, wy, H);
   const s = base.s;
   // 石の台座（八角の柱）
@@ -130,10 +132,6 @@ function drawBeacon(g, G, wx, wy, H, time, dim) {
   g.fillStyle = '#ffe0f0';
   heartPath(g, pt.x + 28 * s, pt.y + 21 * s + wave * 0.6, 8 * s);
   g.fill();
-  if (dim) {
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(base.x - 60 * s, pt.y - 10 * s, 140 * s, base.y - pt.y + 14 * s);
-  }
 }
 
 // ---- 草原：滝つぼの水面（その行の分） ----
@@ -320,11 +318,13 @@ function drawPole(g, G, wx, wy, H, time) {
   gr.addColorStop(0, '#8a8aa0');
   gr.addColorStop(0.45, '#ffffff');
   gr.addColorStop(1, '#6a6a80');
-  g.fillStyle = gr;
-  g.fillRect(b.x - 3.5 * s, t.y, 7 * s, b.y - t.y);
-  const u = (time * 0.5) % 1;
-  g.fillStyle = 'rgba(255,190,230,0.7)';
-  g.fillRect(b.x - 3.5 * s, t.y + (b.y - t.y) * u, 7 * s, 10 * s);
+  leaning(g, t, b, () => {   // 上の輪（t）と床の台（b）を結ぶ
+    g.fillStyle = gr;
+    g.fillRect(b.x - 3.5 * s, t.y, 7 * s, b.y - t.y);
+    const u = (time * 0.5) % 1;
+    g.fillStyle = 'rgba(255,190,230,0.7)';
+    g.fillRect(b.x - 3.5 * s, t.y + (b.y - t.y) * u, 7 * s, 10 * s);
+  });
   // 上の輪とハート
   g.strokeStyle = '#ff6fb5';
   g.lineWidth = Math.max(1.5, 3 * s);

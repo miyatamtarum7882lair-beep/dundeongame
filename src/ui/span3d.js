@@ -10,6 +10,7 @@ import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
+import { leaning } from './drawKit.js';
 import { inMap } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/tiles.js';
 
@@ -338,14 +339,12 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
   }
   // 桁（床の厚み）
   shade(g, [at(0, hTop), at(1, hTop), at(1, hTop - slab), at(0, hTop - slab)], S.face);
-  const t0 = at(0, hTop), t1 = at(1, hTop);
-  g.fillStyle = S.light;
+  // ふちの帯は、面の上の高さで決める（左右の端で奥行きがちがう橋もある。前は左の端の高さの横線で、右の端で、桁から外れていた。2026-12-27）
+  const strip = (h1, h0, col) => shade(g, [at(0, h1), at(1, h1), at(1, h0), at(0, h0)], col);
   g.globalAlpha = 0.7;
-  g.fillRect(t0.x, t0.y, t1.x - t0.x, Math.max(1, 1.6 * t0.s));
+  strip(hTop, hTop - 1.8, S.light);
   g.globalAlpha = 1;
-  const b0 = at(0, hTop - slab), b1 = at(1, hTop - slab);
-  g.fillStyle = S.dark;
-  g.fillRect(b0.x, b0.y - Math.max(1, t0.s), b1.x - b0.x, Math.max(1, 1.4 * t0.s));
+  strip(hTop - slab + 1.2, hTop - slab - 0.4, S.dark);
   if (style === 'stone') {   // 軒の歯飾り（桁の下の小さな石の並び）と、垂れる蔦と桃色の小花（2026-12-17）
     const hb = hTop - slab;
     for (let t = 0.02; t < 0.98; t += 0.07) {
@@ -357,9 +356,7 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
     ivy(g, at, hb - 4, hBot, L, time);
   }
   if (style === 'steel') {   // 桁のネオンの帯
-    const m0 = at(0, hTop - slab * 0.5), m1 = at(1, hTop - slab * 0.5);
-    g.fillStyle = 'rgba(255,79,163,0.9)';
-    g.fillRect(m0.x, m0.y - t0.s, m1.x - m0.x, Math.max(1, 2 * t0.s));
+    strip(hTop - slab * 0.5 + 1.1, hTop - slab * 0.5 - 1.1, 'rgba(255,79,163,0.9)');
   }
   // 端（となりが橋でない）：縦の陰
   for (const [on, t] of [[endA, 0], [endB, 1]]) {
@@ -426,10 +423,12 @@ function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = fal
   const post = (t, w, hgt, col) => {
     const top = at(t, hgt), bot = at(t, 0);
     const pw = w * bot.s;
-    g.fillStyle = col;
-    g.fillRect(top.x - pw / 2, top.y, pw, bot.y - top.y);
-    g.fillStyle = 'rgba(255,255,255,0.18)';
-    g.fillRect(top.x - pw / 2, top.y, Math.max(1, pw * 0.3), bot.y - top.y);
+    leaning(g, top, bot, () => {
+      g.fillStyle = col;
+      g.fillRect(bot.x - pw / 2, top.y, pw, bot.y - top.y);
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      g.fillRect(bot.x - pw / 2, top.y, Math.max(1, pw * 0.3), bot.y - top.y);
+    });
   };
   const bar = (h, w, col) => {
     const a = at(0, h), b = at(1, h);
@@ -504,10 +503,12 @@ function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = fal
         if (style === 'stone') {   // 手すり子の丸み（左の光・右の陰。2026-12-17）
           g.save();
           g.clip();
-          g.fillStyle = 'rgba(10,0,24,0.32)';
-          g.fillRect(mid.x + w * 0.12, top.y, w, bot.y - top.y);
-          g.fillStyle = 'rgba(255,240,255,0.22)';
-          g.fillRect(mid.x - w * 0.55, top.y, Math.max(1, w * 0.22), bot.y - top.y);
+          leaning(g, top, bot, () => {
+            g.fillStyle = 'rgba(10,0,24,0.32)';
+            g.fillRect(bot.x + w * 0.12, top.y, w, bot.y - top.y);
+            g.fillStyle = 'rgba(255,240,255,0.22)';
+            g.fillRect(bot.x - w * 0.55, top.y, Math.max(1, w * 0.22), bot.y - top.y);
+          });
           g.restore();
         }
       }
@@ -603,8 +604,7 @@ function stoneFaceDetail(g, at, hTop, hBot, L, side) {
     const gr = g.createLinearGradient(0, a.y, 0, b.y);
     gr.addColorStop(0, 'rgba(14,4,28,0.34)');
     gr.addColorStop(1, 'rgba(14,4,28,0)');
-    g.fillStyle = gr;
-    g.fillRect(a.x - w / 2, a.y, w, b.y - a.y);
+    leaning(g, a, b, () => { g.fillStyle = gr; g.fillRect(b.x - w / 2, a.y, w, b.y - a.y); });
   }
   void side;
 }

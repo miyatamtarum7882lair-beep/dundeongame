@@ -170,7 +170,7 @@ function mirrorUnits({ p, g, P, T, camX, camYt, time, units, RH, vis, base, hw }
 }
 
 /** 水の色（映りこみを沈める）と、ゆらぐ照りの筋 */
-function waterShine({ p, g, look, P, T, camX, camYt, time, hw, top, bot, bx0, bx1, by0, bh }) {
+function waterShine({ p, g, look, P, T, camX, camYt, time, hw, bx0, bx1, by0, bh }) {
   // 4. 水の色（映りこみを沈める）・ゆらぐ照りの筋
   g.fillStyle = `rgba(${look.water},${p.rect ? 0.12 : 0.16})`;
   g.fillRect(bx0, by0, bx1 - bx0, bh);
@@ -196,9 +196,11 @@ function waterShine({ p, g, look, P, T, camX, camYt, time, hw, top, bot, bx0, bx
     }
   } else {
     for (let k = 0; k < 3; k++) {
-      const yy = top.y + (bot.y - top.y) * (0.2 + 0.25 * k) + Math.sin(time * 0.9 + k * 2 + p.seed * 5) * 1.5;
+      // 筋の両はしは、水面の上の点で決める（前は、画面で水を囲む四角の割合。水の形がななめになる画面の端ほど、筋が長くなって、ずれていた。2026-12-27）
+      const wy = p.y0 + (p.y1 - p.y0) * (0.2 + 0.25 * k) - camYt, wx = p.x0 + (p.x1 - p.x0) * (0.15 + 0.1 * k) - camX;
+      const qa = P.ground(wx, wy, hw), qb = P.ground(wx + (p.x1 - p.x0) * (0.4 - 0.08 * k), wy, hw);
       g.fillStyle = `rgba(255,230,250,${(0.05 + 0.03 * Math.sin(time * 1.3 + k)).toFixed(3)})`;
-      g.fillRect(bx0 + (bx1 - bx0) * (0.15 + 0.1 * k), yy, (bx1 - bx0) * (0.4 - 0.08 * k), Math.max(1, top.s * 1.2));
+      g.fillRect(qa.x, qa.y + Math.sin(time * 0.9 + k * 2 + p.seed * 5) * 1.5, qb.x - qa.x, Math.max(1, qa.s * 1.2));
     }
   }
   g.restore();
@@ -292,7 +294,7 @@ function reflectOne({ p, g, ctx, map, look, P, T, camX, camYt, time, WH, units, 
   if (vis && look.outdoor && !under) outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot);   // 外：夜空と木の影（2026-12-18）
   mirrorWalls({ p, g, map, look, P, T, camX, camYt, time, WH, under, vis, base, hw });
   mirrorUnits({ p, g, P, T, camX, camYt, time, units, RH, vis, base, hw });
-  waterShine({ p, g, look, P, T, camX, camYt, time, hw, top, bot, bx0, bx1, by0, bh });
+  waterShine({ p, g, look, P, T, camX, camYt, time, hw, bx0, bx1, by0, bh });
   rippleRings({ p, g, P, T, camX, camYt, time, hw, top });
   g.restore();
   rimLight({ p, g, P, camX, camYt, hw, fade, top });

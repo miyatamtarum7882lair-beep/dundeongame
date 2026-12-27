@@ -4,6 +4,7 @@
 //   GPU が使えないときの 2D は、樽が下の drawCellarBarrels、格子が dungeon3d.js の drawBarsPersp。見た目を直すときは、格子は両方を直す
 import { glQuad, glUnder } from './glScene.js';
 import { gpuCache } from './gpuReset.js';
+import { dimPen } from './dimPen.js';
 import { tileHash } from './mapRealism.js';
 
 const cache = gpuCache(new Map());
@@ -117,11 +118,12 @@ export function drawCellarBarrels(g, P, x0, y0, T, dim, seed) {
   if (b.z != null && b.z <= 1) return;
   const side = (p, k) => ({ x: p.x + r * k * p.s, y: p.y });
   const bulge = (k) => { const m = G(cx, cy, H / 2); return { x: m.x + r * 1.16 * k * m.s, y: m.y }; };
+  g.save();
+  if (dim) g = dimPen(g);
   // 胴（丸みの陰影）
   const gr = g.createLinearGradient(b.x - r * b.s, 0, b.x + r * b.s, 0);
   const wood = ['#5a3418', '#8a5428', '#a86a36', '#7a4822', '#3e220e'];
   wood.forEach((c, k) => gr.addColorStop(k / (wood.length - 1), c));
-  g.save();
   g.fillStyle = gr;
   g.beginPath();
   const lb = side(b, -1), rb = side(b, 1), lt = side(t, -1), rt = side(t, 1), lm = bulge(-1), rm = bulge(1);
@@ -168,6 +170,5 @@ export function drawCellarBarrels(g, P, x0, y0, T, dim, seed) {
     const s2 = 4 * hp.s;
     g.beginPath(); g.moveTo(hp.x, hp.y + s2 * 0.9); g.bezierCurveTo(hp.x - s2 * 1.3, hp.y - s2 * 0.1, hp.x - s2 * 0.6, hp.y - s2 * 1.1, hp.x, hp.y - s2 * 0.35); g.bezierCurveTo(hp.x + s2 * 0.6, hp.y - s2 * 1.1, hp.x + s2 * 1.3, hp.y - s2 * 0.1, hp.x, hp.y + s2 * 0.9); g.fill();
   }
-  if (dim) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(lb.x - 4, t.y - 20, (rb.x - lb.x) + 8, b.y - t.y + 30); }
   g.restore();
 }

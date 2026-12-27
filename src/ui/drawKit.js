@@ -71,6 +71,28 @@ export function line(g, a, b, col, w) {
   g.lineTo(b.x, b.y);
   g.stroke();
 }
+/** 点の並びを、つないで閉じて、ふちだけなぞる */
+export function rim(g, pts, col, w) {
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+  g.closePath();
+  g.stroke();
+}
+/**
+ * 立っている柱の、画面でのかたむき。fn の中で bot の真上へまっすぐ立てて描くと、上の端が top を通る。
+ *   高い所ほど手前にあるので、柱の上は、画面の中心から外へ開く。上も下も同じ x で描くと、画面の端で、上か下が床・天井から外れる（2026-12-27）
+ * @param {{x:number,y:number}} top 柱の上の端（persp.ground の答え）
+ * @param {{x:number,y:number}} bot 柱の下の端
+ */
+export function leaning(g, top, bot, fn) {
+  const dy = top.y - bot.y, k = Math.abs(dy) > 0.01 ? (top.x - bot.x) / dy : 0;
+  g.save();
+  g.transform(1, 0, k, 1, -k * bot.y, 0);
+  fn();
+  g.restore();
+}
 /** 角の丸い四角（なぞる） */
 export function roundRect(g, x, y, w, h, r) {
   g.beginPath();
