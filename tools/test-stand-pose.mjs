@@ -19,6 +19,10 @@ const DIRS = ['front', 'side', 'up'];
 // 1. 表：いる子・ある立ち方
 for (const [id, s] of Object.entries(STAND_OF)) { assert.ok(ENEMIES_BY_ID[id], `${id}：いない子`); assert.ok(STAND_KINDS[s.kind], `${id}：無い立ち方 ${s.kind}`); assert.ok(s.tempo > 0.5 && s.tempo < 1.6, `${id}：速さ`); }
 assert.ok(new Set(Object.values(STAND_OF).map((s) => s.kind)).size >= 4, '全員を同じ立ち方にしない');
+// 絵のある女の子は、全員、立ち方が決まっている（2026-12-28。docs/stand-table.md）
+{ const drawn = new Set(fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.split('.')[0])); for (const id of Object.keys(ENEMIES_BY_ID)) if (drawn.has(id)) assert.ok(STAND_OF[id], `${id}：立ち方が決まっていない（src/data/standPoses.js）`); }
+// 動かない子：頭も腰も、ずっと 0
+for (const dir of DIRS) for (let i = 0; i < 40; i++) { const p = standAt('still', dir, i / 40); assert.ok(Math.abs(p.head) + Math.abs(p.hip) === 0, '動かない'); }
 
 // 2. 動き：1 往復で元へ戻る・決めた幅まで・急に飛ばない。片脚に体重の子の腰は、体重を乗せた脚のほうへだけ
 for (const kind of Object.keys(STAND_KINDS)) for (const dir of DIRS) {

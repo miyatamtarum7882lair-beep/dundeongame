@@ -1,6 +1,6 @@
 // File: tools/sprite-stand.mjs
 // 立ち方の絵（2026-12-26）：横・後ろの立ち姿（walk_side・walk_up の 1 コマ目。両脚をそろえている）から、足を置き直した絵を作って、シートの後ろに足す。
-// 新しい絵は頼まない。立ち方は src/data/standPoses.js（open・one・toe だけ。prim・sleepy は、いまの絵のまま）
+// 新しい絵は頼まない。立ち方は src/data/standPoses.js（open・one・toe・knees だけ。prim・sleepy・still は、いまの絵のまま）
 //   node tools/sprite-stand.mjs                       … 全部のシート
 //   node tools/sprite-stand.mjs thiefChan.straight,…   … その絵だけ
 //   node tools/sprite-stand.mjs --check               … 書かずに、いまの絵と違うものを言う
@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { cutFrame, readSheet, sheetJson } from './sprite-eyes.mjs';
 import { hairMaskOf } from '../src/ui/spriteLife.js';
 import { STAND_OF } from '../src/data/standPoses.js';
+import { GEOM_MORE } from './sprite-stand-geom.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
 
@@ -22,7 +23,8 @@ const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 const PLACE = {
   open: { side: { a: -5, b: 9, ka: 0, kb: 1, hip: 0 }, up: { a: -6, b: 6, ka: 0, kb: 0, hip: 0 } },
   one: { side: { a: -1, b: 10, ka: 0, kb: 3, hip: 0 }, up: { a: -6, b: 1, ka: 3, kb: 0, hip: 3 } },
-  toe: { side: { a: -1, b: 11, ka: 0, kb: 3, hip: 0, lift: 20 }, up: { a: 2, b: 0, ka: 2, kb: 0, hip: 2, up: 4 } }
+  toe: { side: { a: -1, b: 11, ka: 0, kb: 3, hip: 0, lift: 20 }, up: { a: 2, b: 0, ka: 2, kb: 0, hip: 2, up: 4 } },
+  knees: { side: { a: -2, b: 6, ka: 2, kb: 4, hip: 0 }, up: { a: -4, b: 4, ka: 4, kb: -4, hip: 0 } }
 };
 
 // 脚の場所：cut 服のすそ・手の下（ここから下が脚）・ank 足首・x 脚のある左右の範囲・over 脚の手前にある物（手など）の多角形・legs 脚の多角形（x で分けられないとき）
@@ -41,7 +43,8 @@ export const GEOM = {
   'peachGal.long': { size: [140, 192], side: { cut: 129, ank: 173, x: [44, 98] }, up: { cut: 130, ank: 175, x: [38, 100] } },
   'peachGal.short': { size: [142, 192], side: { cut: 130, ank: 173, x: [44, 98], near: [[130, 89], [135, 86], [145, 82], [155, 79], [165, 76], [171, 78], [175, 86], [180, 88]] }, up: { cut: 131, ank: 173, x: [38, 104] } },
   'plumpGal.long': { size: [172, 192], side: { cut: 137, ank: 178, x: [56, 118] }, up: { cut: 136, ank: 177, x: [49, 126] } },
-  'plumpGal.twin': { size: [162, 192], side: { cut: 138, ank: 178, x: [46, 110] }, up: { cut: 134, ank: 179, x: [42, 120] } }
+  'plumpGal.twin': { size: [162, 192], side: { cut: 138, ank: 178, x: [46, 110] }, up: { cut: 134, ank: 179, x: [42, 120] } },
+  ...GEOM_MORE
 };
 const TAGS = { side: ['walk_side', 'stand_side'], up: ['walk_up', 'stand_up'] };
 const FILL = 7;          // 手前の物に隠れた所を、近くの色で埋める幅
@@ -88,13 +91,29 @@ function layer(src, part, w, h, k) {
   return out;
 }
 
+/** 2 倍に広げる（Scale2x：となりの色が同じ所だけ、角をなめらかに）。回すとき、線がちぎれないように */
+function twice(im, w, h) {
+  const out = new Uint32Array(w * h * 4), at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : im[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = at(x, y), a = at(x, y - 1), b = at(x + 1, y), c = at(x - 1, y), d = at(x, y + 1), i = y * 2 * w * 2 + x * 2, W = w * 2; out[i] = c === a && c !== d && a !== b ? a : p; out[i + 1] = a === b && a !== c && b !== d ? b : p; out[i + W] = d === c && d !== b && c !== a ? c : p; out[i + W + 1] = b === d && b !== a && d !== c ? d : p; }
+  return out;
+}
+
+/** 動かしたせいで離れた、小さなゴミ（もとの絵に無い、14 画素までの離れ小島と、肌や服の中の黒い 1 点）を消す。from：この行から下だけ（すその上は、触らない） */
+function tidy(im, src, w, h, from) {
+  const small = (a) => { const seen = new Uint8Array(w * h), list = []; for (let i = 0; i < w * h; i++) { if (!a[i] || seen[i]) continue; const q = [i]; seen[i] = 1; for (let k = 0; k < q.length; k++) { const x = q[k] % w; for (let dy = -w; dy <= w; dy += w) for (let dx = -1; dx <= 1; dx++) { const j = q[k] + dy + dx; if (j >= 0 && j < w * h && x + dx >= 0 && x + dx < w && a[j] && !seen[j]) { seen[j] = 1; q.push(j); } } } if (q.length <= 14) list.push(q); } return list; };
+  const was = new Set(small(src).flat()); for (const q of small(im)) if (q.every((i) => i >= from * w && !was.has(i))) for (const i of q) im[i] = 0;
+  const alone = (a, i) => a[i] && lum(a[i]) < DARK && [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1].every((j) => a[j] && lum(a[j]) >= DARK * 1.6);
+  for (let i = Math.max(1, from) * w + 1; i < w * h - w - 1; i++) if (alone(im, i) && !alone(src, i)) im[i] = im[i - 1];
+}
+
 /**
  * 1 コマの、足を置き直した絵。d：シートの画素（緑の髪のまま）・kind：立ち方・side：横向きか・palette：使ってよい色（奥の脚の影の色を、ここから選ぶ。肌は、灰色にならないように、赤みを残す）
  *   頭のてっぺん・足の裏の高さは変わらない
  */
 export function restand(d, w, h, G, kind, side, palette, rule = null) {
-  const P = PLACE[kind][side ? 'side' : 'up'], src = new Uint32Array(d.buffer, d.byteOffset, w * h), out = new Uint32Array(w * h);
+  const P = { ...PLACE[kind][side ? 'side' : 'up'] }, src = new Uint32Array(d.buffer, d.byteOffset, w * h), out = new Uint32Array(w * h);
   const part = parts(src, d, w, h, G, rule), { cut, ank } = G;
+  if (!side) { const k = clamp((ank - cut) / 36, 0.35, 1); for (const q of ['a', 'b', 'ka', 'kb', 'hip']) P[q] = Math.round(P[q] * k); }   // 長いすそで、脚が少ししか見えない子：動く量も、その分だけ（急に折れて見えない）
   let feet = h - 1; while (feet > ank && !src.subarray(feet * w, feet * w + w).some((p, x) => p && part[feet * w + x] === 1)) feet--;
   let top = 0; while (!src.subarray(top * w, top * w + w).some(Boolean)) top++;
   const put = (x, y, p) => { if (p && x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = p; };
@@ -106,9 +125,10 @@ export function restand(d, w, h, G, kind, side, palette, rule = null) {
   // 行ごとの境目：脚の間に、すき間があれば、そこ。くっついていれば、まん中の線（両方の脚が持つ）
   const gapAt = new Int16Array(h).fill(-1);
   if (!side) for (let y = 0; y < h; y++) for (let r = 0; r <= 5 && gapAt[y] < 0; r++) for (const x of [mid - r, mid + r]) if (gapAt[y] < 0 && !legs[y * w + x] && legs.subarray(y * w, y * w + x).some(Boolean) && legs.subarray(y * w + x, y * w + w).some(Boolean)) gapAt[y] = x;
+  gapAt.fill(gapAt[feet - 2], feet - 1);   // 足の裏の線の、小さな切れ目は、境目ではない
   const own = side ? () => legs : (left) => legs.map((p, i) => { const x = i % w, g = gapAt[(i / w) | 0], line = p && lum(p) < DARK ? 1 : 0; if (g >= 0) return (left ? x < g : x > g) ? p : 0; return left ? (x <= mid + line ? p : 0) : (x >= mid + 1 - line * 2 ? p : 0); });
   /** 1 本の脚。足は形のまま動かし、すそから足首までは、なめらかに寄せる */
-  const leg = (im, move, knee, { dark = false, lift = 0, up = 0 } = {}) => {
+  const leg = (im, move, knee, { dark = false, lift = 0, up = 0, root = 0 } = {}) => {
     for (let r = 0; r < 6; r++) for (let x = 0; x < w; x++) { const i = (cut - 1 - r) * w + x; if (!im[i] && (part[i] === 2 || part[i] > 2)) im[i] = im[i + w]; }   // 服の下へ、少しのばす（ずれても、すき間が出ない）
     const paint = dark ? shade : (p) => p;
     let ax = 0, n = 0, toe = 0; for (let x = 0; x < w; x++) { if (im[ank * w + x]) { ax += x; n++; } if (im[(feet - 2) * w + x]) toe = Math.max(toe, x); } ax /= n || 1; toe -= 3;
@@ -116,17 +136,24 @@ export function restand(d, w, h, G, kind, side, palette, rule = null) {
     const ox = lift ? toe + (ax - toe) * cs - (ank - feet) * sn - ax : 0, oy = lift ? feet + (ax - toe) * sn + (ank - feet) * cs - ank : -up;   // 足首が動く量
     const anky = ank + oy;
     for (let y = cut - 6; y <= Math.min(h - 1, Math.round(anky) + (lift ? 1 : 0)); y++) {
-      const u = clamp((anky - y) / (anky - cut)), dx = Math.round(P.hip * u + (move + ox) * (1 - u) + knee * Math.sin(Math.PI * Math.pow(u, 0.9))), sy = y < cut ? y : Math.round(ank - u * (ank - cut));
+      const u = clamp((anky - y) / (anky - cut)), dx = Math.round((P.hip + root) * u + (move + ox) * (1 - u) + knee * Math.sin(Math.PI * Math.pow(u, 0.9))), sy = y < cut ? y : Math.round(ank - u * (ank - cut));
       for (let x = 0; x < w; x++) { const X = x - dx; if (X >= 0 && X < w && im[sy * w + X]) put(x, y, paint(im[sy * w + X])); }
     }
-    if (lift) { for (let y = cut; y <= feet; y++) for (let x = 0; x < w; x++) { const rx = x - move - toe, ry = y - feet, sx = Math.round(toe + rx * cs + ry * sn), sy = Math.round(feet - rx * sn + ry * cs); if (sy >= ank - 5 && sy <= feet && sx >= 0 && sx < w && im[sy * w + sx]) put(x, y, paint(im[sy * w + sx])); } }
+    if (lift) {   // かかとを上げる：足だけを 8 倍に広げてから、つま先を軸に回す
+      const y0 = ank - 7, n0 = feet - y0 + 1; let big = im.slice(y0 * w, (feet + 1) * w); for (let k = 0; k < 3; k++) big = twice(big, w << k, n0 << k);
+      for (let y = cut; y <= feet; y++) for (let x = 0; x < w; x++) { const rx = x - move - toe, ry = y - feet, sx = toe + rx * cs + ry * sn + 0.5, sy = feet - rx * sn + ry * cs + 0.5; if (sy < ank - 5 || sy >= feet + 1 || sx < 0 || sx >= w) continue; const p = big[Math.floor((sy - y0) * 8) * w * 8 + Math.floor(sx * 8)]; if (p) put(x, y, paint(p)); }
+    }
     else for (let y = ank; y <= feet; y++) for (let x = 0; x < w; x++) { const X = x - move; if (X >= 0 && X < w && im[y * w + X]) put(x, y - up, paint(im[y * w + X])); }
   };
-  if (side) { leg(own().slice(), P.b, P.kb, { dark: true, lift: P.lift }); leg(own().slice(), P.a, P.ka); }
-  else { leg(own(true), P.a, P.ka, { up: P.up }); leg(own(false), P.b, P.kb); }
+  // もともと奥の脚がある絵：写した脚の付け根を、消した奥の脚の右の端に合わせる（段が付かない）
+  let root = 0;
+  if (side && G.near) { const y = cut + 1, end = (ok) => { let b = -1; for (let x = 0; x < w; x++) if (ok(y * w + x)) b = x; return b; }, wide = G.legs ? (x) => inside(G.legs, x + 0.5, y + 0.5) : (x) => x >= G.x[0] && x <= G.x[1]; const was = end((i) => src[i] >>> 24 && part[i] !== 3 && wide(i % w)), now = end((i) => part[i] === 1); if (was > now && now >= 0) root = Math.min(10, was - now); }
+  if (side) { leg(own().slice(), Math.max(P.b, root), P.kb, { dark: true, lift: P.lift, root }); leg(own().slice(), P.a, P.ka); }
+  else { const other = own(false); let end = feet; while (P.up && end > ank && !other.subarray(end * w, end * w + w).some(Boolean)) end--; leg(own(true), P.a, P.ka, { up: P.up }); leg(other, P.b, P.kb, { up: end - feet }); }   // 片足を上げる子：立っている足が、もとの絵で 1 画素短くても、床まで届かせる
   // 体（腰が寄るときは、頭へ向かって、だんだん戻す）・髪・手前の物。後ろ向きの髪は、腰までの髪だけ、少しついて行く
   const waist = top + (feet - top) * 0.4;
-  for (const k of [2, 3, 4]) { const im = layer(src, part, w, h, k); for (let y = 0; y < h; y++) { const dx = k === 3 ? Math.round(P.hip * 0.5 * smooth((y - waist) / 40)) : Math.round(P.hip * smooth((y - waist) / Math.max(1, cut - waist))); for (let x = 0; x < w; x++) if (im[y * w + x]) put(x + (y >= cut && k === 2 ? 0 : dx), y, im[y * w + x]); } }
+  for (const k of [2, 3, 4]) { const im = layer(src, part, w, h, k); for (let y = 0; y < h; y++) { const dx = k === 3 ? Math.round(P.hip * 0.5 * smooth((y - waist) / 40)) : Math.round(P.hip * smooth((y - waist) / Math.max(1, cut - waist))); for (let x = 0; x < w; x++) if (im[y * w + x]) put(x + (y >= cut && k === 2 ? Math.round(P.hip * clamp(1 - (y - cut) / (ank - cut))) : dx), y, im[y * w + x]); } }
+  tidy(out, src, w, h, cut - 5);
   return new Uint8ClampedArray(out.buffer);
 }
 

@@ -53,6 +53,8 @@
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
 | [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段） | 2026-11-29 |
 | [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
+| [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
+| [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 | [girls/prompts/bind/README.md](girls/prompts/bind/README.md) | いま足りない拘束コマの依頼文と見本の絵（`npm run bind-docs` で作り直す） | 2026-12-23 |
 
