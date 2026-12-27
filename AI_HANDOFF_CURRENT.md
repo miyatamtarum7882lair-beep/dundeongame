@@ -1,6 +1,6 @@
 # AI引き継ぎ（現行入口）
 
-最終更新: 2026-12-23（Claude Code：仲間 3 人のドット絵の組み直し・行商ちゃんの引き止め・足りない拘束コマの依頼書。その前に、`src/main.js` の分割の第2弾・第3弾）
+最終更新: 2026-12-27（Claude Code：続き 31。軽量化・ソースの分け直し・画面・おかわりの誘惑・マップの立体）
 
 このファイルが、AI（Muse / Claude Code など）が作業を始める際の入口です。
 古い引き継ぎファイルより先に、必ずこのファイルを読んでください。
@@ -49,7 +49,7 @@
 ## 既知の残件（2026-12-22 レビュー時点）
 
 - 敵の女の子は 113 人を登録済み（2026-12-24。ステージ 1〜5・東洋の町・学園の 103 人、召喚 7 人、堕ちた仲間 3 人）。最新の実装状況は実コードで確認すること。
-- 巨大モジュール（`src/main.js`、`src/ui/dungeonView.js`、`src/dungeon/exploration.js` など）の分割は、少しずつ進めている途中（2026-12-23：`src/ui/baseTools.js`・`cellBox.js`・`begTools.js`・`baseActions.js`・`stageFlow.js` を切り出し。`main.js` は 3,136 行）。1 回に 1 つのまとまりだけ。次の候補：拠点の仲間との会話と出迎え（`companionsWelcome`〜`startStageWithConfirm`、約 125 行）。
+- 巨大モジュールの分割は、2026-12-27 に一通り終えた（`src/main.js` 26 行・`src/ui/dungeonView.js` 175 行・`src/dungeon/exploration.js` 273 行）。どこに何があるかは `docs/README.md` の「ソースの分け方」。残る大きなファイルは、体の部位の演出（`densityGauge.js` など。Muse の担当）と、画面を作る入れもの（中は小さな関数に分かれている）。
 - ドット絵の不足コマ：`npm run check:sprites`（子ごとは `-- --all`）。
 - **霧・吐息（`cloud`）と剣の軌跡（`slash`）が、正しい場所に描かれない**（2026-12-23 に発見 → 同日の深夜に対応。末尾の節）：`src/ui/battleFx.js` の drawWorldPersp は `it.x`・`it.y` で大きさと位置を決めるが、`cloud` は `from`／`to`、`slash` は `cx`・`cy` しか持っていないので、マップの左上（0, 0）が基準になる（半 3D にした 2026-12-02 から）。直すと、剣と槍の攻撃・霧を使う 15 か所の見た目が変わるので、見比べながら直すこと。
 - **絵を待っている拘束コマ**：主人公の `bound` 1 枚（届くまでは `hit` で代わりに出る）と、22 人の `bind_side`・`bind_down`・`bind_up`（2026-12-24。ステージ 1・3 の分は届いて、組み込み済み）。**依頼文と見本は `docs/girls/prompts/bind/README.md`**（描く順番もここ）。前に渡した参考パックは使わない。
@@ -791,3 +791,48 @@
 - 見張り：新しい `tools/test-hair-plan.mjs`（髪型の被り・顔の大きさ・依頼文に入っているか）。
 - 分量：114 人ぜんぶで約 4,000 枚（1 人あたり、髪型 1 つにつき約 18 枚）。どこまで描き直すかは、はじめの 1 枚を見てから利用者が決める。
 - 確認：テスト 282 本全通過・`check:free-names` 違反 0。`smoke` は、全部を通した 1 回で「主人公の体のクリック」が 1 件落ちた。同じ所だけを 7 回くり返すと、7 回とも通った（毎回ちがうマップになる。落ちたときの場面は再現できていない）。今回変えたのは依頼文だけで、クリックの処理とは関係が無い。
+
+## 2026-12-27（続き 31）：軽量化・ソースの分け直し・画面・おかわりの誘惑・マップの立体（Claude。コミットはまだ）
+
+- 利用者（寝る前の依頼）：①軽量化を、マップごと・敵ごとに調べて進める ②プログラム全体のリファクタリング ③画面の改善（スキルの選択が小さすぎる・カーソルを合わせたら分かるように） ④おかわりの誘惑が淡泊 ⑤マップの作りこみ（高低差のある所がのっぺり。1 ステージごとに）。許可がいるものは飛ばす。**コミットしていない**（変わったファイルが 400 を超えるので、`git status` を見てから触ること）。
+
+**軽量化**（表と決まりは `docs/webgl-plan.md` の 3l）
+
+- 1 コマの時間（コミット済みの版 → いま。全マップの平均）：部屋の中 10.5 → 7.8 ms。部屋を出たあと 14.4 → 8.0 ms（いちばん重かった屋敷の食堂は 99.8 → 9.5 ms）。
+- ドット絵は、使う子の分だけを縮めた形で持つ（`src/ui/spriteStore.js`）。髪の色替えは別の糸（`src/ui/hairTintWorker.js`）。演出を裏の絵に描いて貼る形をやめた（`spriteClear.first`）。
+- 見えない所の置き物を暗くする `g.filter = brightness` が、1 回描くごとに GPU の層を作っていた → 塗る色そのものを暗くする筆 `src/ui/dimPen.js`（見張り `tools/test-dim-pen.mjs`）。
+- 床：止まっている物は、前のコマの分を 1 枚に覚えて 1〜4 回で貼る（`src/ui/view/floorRing.js`。見張り `tools/test-floor-ring.mjs`）。動く物は、部屋ぶんをまとめて描く（`src/ui/poolWater.js`・`floorLayer.js` の `F.moving`）。
+- 影の形は、影を落とすマスが変わったときだけ作り直す（`src/ui/atmosphere.js` の `castShadows`）。繁華街の「動く絵か」の調べは、1 コマ 1.5 ms までに分けた（`src/ui/district3d.js` の `tileArt`）。
+
+**ソースの分け直し**（場所の表は `docs/README.md` の「ソースの分け方」）
+
+- `src/main.js` は起動だけ。本体は `src/app/`。大きなファイルを、役目ごとに分けた。メニューの 4 ページは `src/ui/menu/`、屋敷の部屋の置き物は `src/dungeon/mansionFurnish.js`、城の部屋の壁は `src/ui/brothelWalls.js`。
+- **動き・数字・乱数の順番は変えていない**：同じ種の自動対戦・階の地図・部屋の置き物が、前と 1 つもちがわないことを確かめた。
+
+**画面・おかわり・マップ**
+
+- スキルの選択を大きなカードに（`src/ui/offerCards.js`）。ボタン・カード・マスに、合わせたときの手ごたえ（光るふち・少し大きく・説明）。決まりは `docs/ui-rules.md`。
+- おかわりの誘惑を全画面の場面に（`src/ui/encore/`・`src/battle/climax/encore.js`・台詞 `src/data/dialogue/encoreLines.js`）。
+- 立体の部品 `src/ui/relief/`：高い床の面・ふち石・段・梯子（全ステージ）、壁の軒・柱・土台、家具、水ぎわ、桜の木（`src/ui/sakura3d.js`）。決まりは `docs/map-look.md` の「立体の部品」。
+
+**直した不具合**
+
+- 地下室の子の誘いで、番をしている子が持ち場から動いて、戻らなくなっていた（`cellarHome`）。
+- 奥のマスが壁のとき、主人公の足の間をクリックすると、壁を指したことになっていた（`src/ui/tilePick.js` の `betweenLegs`。起動確認で、ときどき落ちていた「主人公の体のクリック」の原因）。
+- 城の吹き抜けの下で、天窓の光が、うすい四角に切れて床に見えていた（`src/ui/view/castleVoid.js` の `beamOfLight`・`poolOfLight`）。
+- `npm run smoke` と `tools/browser-check.mjs` は、確かめている途中で誰かが `src` を変えると、ページが読み直されて落ちた → ファイルを見張らないサーバー（`tools/proof/viteServer.mjs`）を使う形に。**2 人が同時に作業していても、流してよい**。
+
+**確認**：テスト 286 本全通過・`check:free-names` 違反 0・`smoke` 全 7 ステージ エラーなし・`proof` 15 場面 変わりなし。
+
+**配布版（exe）**：`release/` は 12-26 21:58 の版のまま（続き 31 の変更は、1 つも入っていない）。12-27 の夜に Codex が音の素材を足した版を作ったが、同じ夜に、音・配布版・この記録を、元に戻している。遊んで確かめるときは `npm run dev` か、`npm run exe` で作り直してから。
+
+**利用者の返事を待っているもの**：描き直す絵の 1 枚目（シーフちゃん）・立ち方の表（`docs/stand-table.md`）。コミット・exe・音声の圧縮・使われていないファイルは、続き 32 で済んだ。
+
+## 2026-12-27（続き 32）：音声の圧縮・使われていないファイル・exe（Claude）
+
+- 利用者：続き 31 をコミットしてプッシュし、main にも入れて、exe も作り直す。音声の圧縮と、使われていないファイルの削除もしてよい。
+- **音声の圧縮**：`public/assets/stream/voice/` の wav を Ogg Opus（192 kbps）にした。314 → 33 MB。長さは 1 サンプルも同じ・聞こえる高さの波形の一致 0.99 以上（`tools/compress-voice.mjs` が、読み戻して確かめる）。**もとの wav は `work/voice-wav/`**。`earLick.wav` は 12-20 から使っていなかったので、変換していない。mp3 は、そのまま。
+- 録音を切り出し直すときは：`node tools/prep-ear-lick-audio.mjs` → `node tools/compress-voice.mjs`。
+- **exe の不具合を直した**：exe では、長い録音を途中から読めず、耳舐め・拘束中のボイスが毎回頭から始まっていた（`electron/main.cjs` の `serve` が Range に応えていなかった）。exe と同じ読み方で、途中から始まる・くり返すことを確かめた。
+- **削除**：`src/ui/heroWebLossFx.js`。`src/proto/spriteCheck.js` は**残した**：続き 31 で「使われていない」と書いたのは誤りで、ドット絵の確認ページ（`npm run dev` のあと `/sprite-check.html`。髪型・髪の色・動き）が使っている。新しい絵を入れるときに役に立つ。
+- **GPT への絵の依頼**：依頼書は `docs/girls/prompts/idle-pose/README.md`。はじめはシーフちゃんの 1 枚目（新しい立ち絵）だけ。できた絵は `work/redraw/<ID>/<髪型>/` へ。

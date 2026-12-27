@@ -1,8 +1,8 @@
 // File: src/ui/gameAudio.js
 // main.js から切り出した音の受け口（2026-12-04）：効果音（combat の 'se'）・重ねたキスの音・演出の重ね音（data/seLayers.js）・
-//   キス攻撃の録音（kissSound）・耳拘束のバキューム（earLockSound）・拘束中のキスの環境音（updateKissBindStreams。毎フレーム main.js のループから）
+//   キス攻撃の録音（kissSound）・耳拘束のバキューム（earLockSound）・拘束中のキスの環境音（updateKissBindStreams。毎フレーム ui/gameAudio.js のループから）
 //   2026-12-06：耳舐め魔法・耳拘束の耳舐め／耳キスの録音、拘束中のボイス（assets/stream/voice/。git には入れない）
-//   main.js の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
+//   src/app の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
 import { isKissBind } from '../data/kissSounds.js';
 import { bindSideOf } from './boundCharmMath.js';
 import { bindVoiceMix } from './bindVoiceMix.js';
@@ -43,7 +43,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     }
     // ネコメイドの遠隔耳舐め魔法（2026-12-02。girls/stage4/earLick.js）：なめられている耳から、口の拘束と同じ録音
     //   2026-12-03：双子は 2 人で片耳ずつ（combat.bmLick2）。両耳そろうと、真ん中の「くちゅくちゅ」も少し重なる
-    //   2026-12-06：なめている耳の側の子の、耳舐めの録音（assets/stream/voice/earLick.wav の、その側のチャンネル）
+    //   2026-12-06：なめている耳の側の子の、耳舐めの録音（assets/stream/voice/earLick〜.ogg の、その側のチャンネル）
     const lick = { L: 0, R: 0 };
     const earKiss = { L: 0, R: 0 };
     const live = !clock.paused && !combat.defeated;
@@ -62,6 +62,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
       if (lock.style === 'lick') lick[lock.side] = 1;
       else earKiss[lock.side] = 1;
     }
+    // 2026-12-27：wav を Ogg Opus へ小さくした（314 → 33 MB。tools/compress-voice.mjs。もとは work/voice-wav/）
     // 録音（assets/stream/voice/）は、どれも「左の耳元の子」と「右の耳元の子」の 2 人。左チャンネル＝左の子、右チャンネル＝右の子（2026-12-06）
     //   → その側に子がいるときだけ、その側のチャンネルを鳴らす（右だけなら、右の子の声だけが右の耳に）。両側なら、録音どおり 2 人
     const A = B.audio;
@@ -75,11 +76,11 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
     const want = !on(lick) ? null : two ? 'W' : tier + (lick.R ? 'R' : 'L');
     const mix = A.earLickMix ?? {};
     for (const id of ['W', 'SlowL', 'SlowR', 'BreathL', 'BreathR', 'MoanL', 'MoanR']) {
-      audio.setStream('earLick' + id, `assets/stream/voice/earLick${id}.wav`, want === id ? A.earLickGain * (mix[id.replace(/[LR]$/, '')] ?? 1) : 0, { fadeSec: 0.8 });
+      audio.setStream('earLick' + id, `assets/stream/voice/earLick${id}.ogg`, want === id ? A.earLickGain * (mix[id.replace(/[LR]$/, '')] ?? 1) : 0, { fadeSec: 0.8 });
     }
     if (!on(earKiss)) earKissFile = null;
     else earKissFile ??= Math.random() < 0.5 ? 'earKiss1' : 'earKiss2';   // 耳キスの録音は 2 つ。キスが始まるたびに、どちらか
-    for (const f of ['earKiss1', 'earKiss2']) audio.setStream(f, `assets/stream/voice/${f}.wav`, earKissFile === f ? A.earKissGain : 0, { left: earKiss.L, right: earKiss.R });
+    for (const f of ['earKiss1', 'earKiss2']) audio.setStream(f, `assets/stream/voice/${f}.ogg`, earKissFile === f ? A.earKissGain : 0, { left: earKiss.L, right: earKiss.R });
     // 拘束中のボイス（2026-12-06）：はじめは「我慢」と誘惑 → 我慢が減ると、あえぎ → 限界・絶頂で、フィニッシュ
     //   拘束している子が右にいれば右の子の声、左なら左の子の声。正面・背後の子は、両方を少し小さく
     //   2026-12-11：向き（斜めもなめらかに）・前後（後ろの子はこもる）・拘束している部位（足・お尻は低く遠く）で、声の来る所を作る（ui/bindVoiceMix.js）

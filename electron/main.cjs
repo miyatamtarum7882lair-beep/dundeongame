@@ -25,7 +25,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ]);
 
-function serve(request) {
+// 2026-12-27：音の途中からの読み出し（Range）に応える。応えないと、長い録音の長さが分からず、毎回ちがう所から始める・くり返すことができない
+async function serve(request) {
   const url = new URL(request.url);
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
@@ -33,8 +34,15 @@ function serve(request) {
   // dist の外は読ませない
   if (!file.startsWith(ROOT)) return new Response('forbidden', { status: 403 });
   try {
-    const body = fs.readFileSync(file);
-    return new Response(body, { status: 200, headers: { 'content-type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' } });
+    const body = await fs.promises.readFile(file);
+    const size = body.length;
+    const headers = { 'content-type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'accept-ranges': 'bytes' };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
+    if (!m || (!m[1] && !m[2])) return new Response(body, { status: 200, headers: { ...headers, 'content-length': String(size) } });
+    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start > end) return new Response(null, { status: 416, headers: { ...headers, 'content-range': `bytes */${size}` } });
+    return new Response(body.subarray(start, end + 1), { status: 206, headers: { ...headers, 'content-length': String(end - start + 1), 'content-range': `bytes ${start}-${end}/${size}` } });
   } catch {
     return new Response('not found', { status: 404 });
   }

@@ -1,12 +1,13 @@
 // File: tools/prep-ear-lick-audio.mjs
-// 耳舐めの録音（耳舐め音声/。git には入れない）を、ゲーム用に小さくして public/assets/stream/voice/ へ置く（2026-12-20）
+// 耳舐めの録音（耳舐め音声/。git には入れない）を、ゲーム用に切り出して work/voice-wav/ へ置く（2026-12-20）
+//   このあと node tools/compress-voice.mjs で、Ogg にして public/assets/stream/voice/ へ（2026-12-27）
 //   24 bit → 16 bit・頭から SEC 秒ぶんを切り出し、終わりと頭を FADE 秒でつないで、とぎれずにループさせる
 //   使い方： node tools/prep-ear-lick-audio.mjs [秒数（既定 180。0 なら全部）]
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = '耳舐め音声';
-const OUT = 'public/assets/stream/voice';
+const OUT = 'work/voice-wav';
 const SEC = Number(process.argv[2] ?? 180);
 const FADE = 2;
 const SKIP = 5;   // 頭の 5 秒は飛ばす（録音の入りを避ける）
