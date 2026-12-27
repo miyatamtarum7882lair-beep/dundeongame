@@ -50,7 +50,7 @@ export const world = createWorldOverlays({ B, save, combat, exploration, battleF
 export const hud = createHudSlots({ B, save, combat, clock, input, isTitle: () => app.titleActive, atBase, onHover: () => audio.playSE('uiHover') });
 
 // 右下の状態アイコン（当たり判定）
-export const statusHud = { hits: [], k: 1 };
+export const statusHud = { hits: [], k: 1, ay: 0 };
 
 // 主人公・女の子・仲間のドット絵を、床の印・煙・霧・技の演出で隠さない（2026-12-04・2026-12-23。ui/spriteClear.js）
 export const spriteClear = createSpriteClear({

@@ -426,8 +426,10 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   const guards = t.exp.units.filter((u) => u.rescueGuard);
   assert.ok(guards.length >= 1, `見張り（${guards.length} 人）`);
   // 遠ければ、見張りは持ち場に
-  const H = t.hero;
-  if (Math.max(Math.abs(H.tx - cap.tx), Math.abs(H.ty - cap.ty)) > 6) assert.ok(t.c.rescueGuardHold(guards[0]), '見張りは持ち場に');
+  const H = t.exp.hero;   // 階を降りると、勇者のユニットは作り直される。t.hero は前の階の位置のまま（まれに落ちていた原因。2026-12-28）
+  // 見張りは、さらった子から 3 マスまで離れて立つので、見張りとの距離も見る
+  const farFrom = (u, n) => Math.max(Math.abs(H.tx - u.tx), Math.abs(H.ty - u.ty)) > n;
+  if (farFrom(cap, 6) && farFrom(guards[0], B.companions.rescue?.guardWake ?? 4)) assert.ok(t.c.rescueGuardHold(guards[0]), '見張りは持ち場に');
   // 時間では進まない（儀式で進む）
   const lv0 = t.c.companionLevel('priest');
   for (let i = 0; i < 100; i++) t.c.adventurerUpdate(0.5);
@@ -435,10 +437,15 @@ const near1 = (t, id) => { const a = unitOf(t, id); const p = t.exp.freeNear(t.h
   // 儀式：ritualTurns ターンで 1 回果てる
   const logs = [];
   t.c.on('log', (k, x) => logs.push(x?.text ?? ''));
-  for (let i = 0; i < cap.rescueRitual.total; i++) { t.exp.turnCount += 1; t.c.companionRescueTurn(); }
+  let heard = false;   // 声が聞こえるはずの番があったか
+  for (let i = 0; i < cap.rescueRitual.total; i++) {
+    t.exp.turnCount += 1;
+    if (farFrom(cap, 6) && t.exp.turnCount % (B.companions.rescue?.clueEvery ?? 3) === 0) heard = true;
+    t.c.companionRescueTurn();
+  }
   assert.equal(t.c.companionLevel('priest'), lv0 - 1000, `儀式で果てさせられた（Lv\${lv0} → Lv\${t.c.companionLevel('priest')}）`);
   assert.equal(t.run.companions.priest.status, 'RESCUE', 'まだ救える');
-  assert.ok(logs.some((x) => x.includes('声')) || Math.max(Math.abs(H.tx - cap.tx), Math.abs(H.ty - cap.ty)) <= 6, '声の手がかり');
+  assert.equal(logs.some((x) => x.includes('の声……')), heard, '遠いときだけ、声の手がかり');
   // さらった子を叩く → 取り戻す → とろけている
   cap.hp -= 1;
   t.c.adventurerCheckHolds();

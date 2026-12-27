@@ -56,7 +56,9 @@ for (const terrain of Object.keys(WANT)) {
   const W = WANT[terrain];
   const kinds = { none: 0 };
   let surf = 0, under = 0, shafts = 0, mirrors = 0, sky = 0, cells = 0, shelves = 0;
-  for (let s = 1; s <= 20; s++) {
+  // 地下の種類は、くじで決まる。20 階で出そろわなければ、出そろうまで、100 階まで見る（2026-12-28：前は 20 階だけで、20 回に 1 回ほど落ちた）
+  const short = () => [...Object.values(UG[terrain].kinds), 'none'].some((k) => !kinds[k]);
+  for (let s = 1; s <= 20 || (short() && s <= 100); s++) {
     let exp = enter(terrain, s * 4099);
     for (let t = 1; t < 12 && exp.map.terrain !== terrain; t++) exp = enter(terrain, s * 4099 + t);   // 特別な階（地形なし）を引いたら、引き直す
     const map = exp.map;

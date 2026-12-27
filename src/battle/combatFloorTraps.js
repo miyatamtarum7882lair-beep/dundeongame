@@ -216,9 +216,11 @@ export const floorTrapMethods = {
         break;
       }
       case 'warp': {
-        const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null);
+        // 2026-12-28：歩いて行ける所にいる子のそばだけ（閉じた牢の子を選ぶと、牢に閉じこめられて、出られなくなっていた）
+        const spots = (u) => this.freeTilesAround(u.tx, u.ty, 1, 1, true).filter((p) => this.exp.walkableFromHero(p.x, p.y));
+        const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.caged && spots(u).length);
         const g = girls.length ? pick(girls) : null;
-        const cell = g ? pick(this.freeTilesAround(g.tx, g.ty, 1, 1, true)) : null;
+        const cell = g ? pick(spots(g)) : null;
         if (!cell) { status('dreamFog', T.fogTurns); break; }
         const from = this.body(hero);
         const fx0 = hero.tx;

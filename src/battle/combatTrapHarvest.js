@@ -253,9 +253,10 @@ export const trapHarvestMethods = {
       }
       case 'warp': {
         // 女の子がいちばん集まっている所へ
-        const girls = liveGirls(this);
+        const spots = (u) => (this.freeTilesAround(u.tx, u.ty, 1, 1, true) ?? []).filter((p) => this.exp.walkableFromHero(p.x, p.y));   // 2026-12-28：閉じた牢の中へは、飛ばさない
+        const girls = liveGirls(this).filter((u) => !u.caged && spots(u).length);
         const best = girls.map((g) => ({ g, n: girls.filter((o) => chebyshev(o.tx, o.ty, g.tx, g.ty) <= 3).length })).sort((a, b) => b.n - a.n)[0]?.g;
-        const cell = best ? pick(this.freeTilesAround(best.tx, best.ty, 1, 1, true) ?? []) : null;
+        const cell = best ? pick(spots(best)) : null;
         if (!cell) return false;
         const from = this.body(hero);
         const fx0 = hero.tx;

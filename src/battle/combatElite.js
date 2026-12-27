@@ -9,6 +9,7 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasAbility } from './combatAdventurer.js';
 import { conditionOfRace } from './economy.js';
 import { styleToughMul } from './enemyStyle.js';
+import { stageCfg } from '../data/stages.js';
 
 // 階段番が引き止めるときの、ひとこと（どの子が言ってもよい形）
 const TOLL_LINES = ['だーめ♡ ここを通るなら、通行料をもらわないと', 'もう次の階？ ……払うもの、払ってからね♡', '階段は、わたしの前を通らないと行けないよ？', 'ただで通れると思った？ ……ひとくち、ちょうだい'];
@@ -126,9 +127,14 @@ export const eliteMethods = {
     return mul;
   },
 
+  /** エリートの出やすさ（2026-12-28：ステージごとに、balance.stages[id].elite で floorChance・perFloor・secondMul・maxPerFloor・reinforceChance を上書き） */
+  eliteFloorCfg() {
+    return { ...this.B.elite, ...(stageCfg(this.B, this.save.currentRun?.stageId)?.elite ?? {}) };
+  },
+
   /** 階の始まり：出た子のなかから、ときどきエリートを選ぶ（深い階ほど出やすい） */
   rollFloorElites(enemies) {
-    const E = this.B.elite;
+    const E = this.eliteFloorCfg();
     const floor = this.save.currentRun?.floor ?? 1;
     const pool = enemies.filter((e) => e && !e.elite && !e.dojoRole && !e.comboId);
     let n = 0;
@@ -144,7 +150,7 @@ export const eliteMethods = {
 
   /** 援軍・声を聞きつけた子：まれにエリート（階の上限まで） */
   rollReinforceElite(e) {
-    const E = this.B.elite;
+    const E = this.eliteFloorCfg();
     if (!e || e.elite) return false;
     const now = this.exp.units.filter((u) => u.kind === 'enemy' && u.elite).length;
     if (now >= E.maxPerFloor || Math.random() >= E.reinforceChance) return false;

@@ -242,7 +242,7 @@ export const mansionMethods = {
     const cell = withGirl.length ? withGirl.sort((a, b) => chebyshev(a.r.x, a.r.y, x, y) - chebyshev(b.r.x, b.r.y, x, y))[0] : rooms.length ? pick(rooms) : null;
     if (!cell) return;
     const owner = cell.g?.[0] ?? null;
-    const inside = (p) => inRect(cell.r, p.x, p.y) && ex.map.isWalkable(p.x, p.y) && !ex.unitAt(p.x, p.y) && !this.barrierAt?.(p.x, p.y);
+    const inside = (p) => inRect(cell.r, p.x, p.y) && ex.walkableFromHero(p.x, p.y) && ex.map.isWalkable(p.x, p.y) && !ex.unitAt(p.x, p.y) && !this.barrierAt?.(p.x, p.y);
     let to = owner ? (this.freeTilesAround(owner.tx, owner.ty, 1, 2, true) ?? []).filter(inside) : [];
     if (!to.length) { to = []; for (let yy = cell.r.y; yy < cell.r.y + cell.r.h; yy++) for (let xx = cell.r.x; xx < cell.r.x + cell.r.w; xx++) if (inside({ x: xx, y: yy })) to.push({ x: xx, y: yy }); }
     if (!to.length) return;
@@ -532,7 +532,7 @@ export const mansionMethods = {
     let tricked = null;
     if (foxes.length && Math.random() < (C.toriiFoxChance ?? 0.4)) {
       const f = pick(foxes);
-      const cell = pick(this.freeTilesAround(f.tx, f.ty, 1, 1, true) ?? []);
+      const cell = pick((this.freeTilesAround(f.tx, f.ty, 1, 1, true) ?? []).filter((p) => ex.walkableFromHero(p.x, p.y)));
       if (cell) { to = cell; tricked = f; }
     }
     if (!to || ex.unitAt(to.x, to.y)) return;

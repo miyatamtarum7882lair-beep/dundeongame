@@ -226,11 +226,13 @@ for (const answer of ['accept', 'resist']) {
   assert.equal(t.p.companions.priest.kegare, 20, '穢れが清められた');
   assert.equal(t.run.companions.priest.saintOf, 'whiteSucc', '彼女を慕う');
   t.run.companions.priest.buffT = -99;   // 加護をかける番と重ならないように
-  const d0 = Math.max(Math.abs(a.tx - w.tx), Math.abs(a.ty - w.ty));
+  // 角を回り込む一歩は、まっすぐの距離では縮まらない。歩く道のりで比べる（2026-12-28）
+  const steps = () => t.exp.climbDistances((x, y) => t.exp.walk(x, y) && (!t.exp.unitAt(x, y) || t.exp.unitAt(x, y) === a || t.exp.unitAt(x, y) === w), w.tx, w.ty)[a.ty * t.exp.map.w + a.tx];
+  const d0 = steps();
   const r = Math.random;
   Math.random = () => 0;
   try { t.c.companionTurn(a); } finally { Math.random = r; }
-  const d1 = Math.max(Math.abs(a.tx - w.tx), Math.abs(a.ty - w.ty));
+  const d1 = steps();
   assert.ok(d1 < d0 || d0 <= 1, `聖女さまのほうへ寄っていく（${d0}→${d1}・仲間(${a.tx},${a.ty})・聖女(${w.tx},${w.ty})・主人公(${t.hero.tx},${t.hero.ty})）`);
 }
 console.log('companion events: ok');

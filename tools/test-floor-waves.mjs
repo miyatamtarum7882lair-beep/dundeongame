@@ -47,20 +47,23 @@ const enemies = (t) => t.exp.units.filter((u) => u.kind === 'enemy');
 
 // ---- 敵を段階的に出す ----
 {
-  const W = floorWaveCfg(enter().exp);
-  assert.ok(W?.enabled);
+  // ステージ 1 は 1 階に 2〜4 人なので、待たせる子がいない。人数の多い草原で確かめる（2026-12-28）
+  const Wm = floorWaveCfg(enter('meadow', 1).exp);
+  assert.ok(Wm?.enabled);
   let held = 0;
   let total = 0;
   for (let s = 1; s <= 8; s++) {
-    const t = enter('dungeon', s * 7919);
+    const t = enter('meadow', s * 7919);
     held += t.exp.waveQueue.length;
-    total += t.exp.waveQueue.length + enemies(t).length;
-    assert.ok(enemies(t).length >= Math.min(W.minStart, total), '最初から少しはいる');
+    const here = t.exp.waveQueue.length + enemies(t).length;   // この階の人数
+    total += here;
+    assert.ok(enemies(t).length >= Math.min(Wm.minStart, here), '最初から少しはいる');
   }
   assert.ok(held > 0 && held < total, `待たせる子がいる（${held} / ${total}）`);
 
   // 時が来ると、perWave 人ずつ入ってくる。強敵は strongAfter から
   const t = enter('dungeon', 4242);
+  const W = floorWaveCfg(t.exp);
   t.exp.map.isVisible = () => false;
   t.exp.waveQueue.push({ species: enemies(t)[0]?.speciesId ?? t.exp.waveQueue[0].species, level: 10, x: -1, y: -1, strong: true, elite: [] });   // 階の始めにエリートになった子
   t.exp.waveQueue.unshift({ species: 'kissDevil', level: 10, x: -1, y: -1, strong: false, elite: null });   // 2026-12-10：待っている子が強い子だけの階もあるので、ふつうの子も 1 人

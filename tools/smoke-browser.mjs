@@ -142,6 +142,13 @@ async function main() {
       errors.push(`画面（${reason}）が、Esc を 3 回押しても閉じない`);
       return false;
     };
+    /** 1 つ選ぶ画面（お礼のスキル・レリックなど。ui/offerCards.js）が開いていたら、選ばないで閉じる。開いたままだと時間が止まって、あとの確認が 0 になる（2026-12-28） */
+    const closeOffers = async () => {
+      for (let i = 0; i < 4; i++) {
+        if (!(await evalJs(`(() => { const b = document.querySelector('.oc-skip') ?? document.querySelector('.oc-card'); b?.click(); return Boolean(b); })()`))) return;
+        await sleep(900);
+      }
+    };
     // 動きの重さ（2026-12-04）：sec 秒のあいだのコマを読む。work：1 コマの処理（ミリ秒）・fps：コマの速さ
     const perfLog = [];
     const measurePerf = async (label, sec = 2.5) => {
@@ -626,6 +633,7 @@ async function main() {
       })()`);
       if (rite !== 'ok') errors.push(`捧げの儀式を用意できなかった：${rite}`);
       await sleep(2500);
+      await closeOffers();
       await shot('7-rite-drag');
       await evalJs(`(() => { const g = window.__game; const c = g.combat; const a = g.exploration.units.find((u) => u.adv?.rite); if (a) { const r = a.adv.rite; c.npcRiteBegin(r.by, a, r.dest); c.npcRiteTurn(); } return true; })()`);
       await sleep(1500);
@@ -643,6 +651,7 @@ async function main() {
       await evalJs(`(() => { const g = window.__game; const ex = g.exploration;
         const e = ex.units.find((u) => u.kind === 'enemy' && u.hp > 0 && !u.hiding && ex.map.isVisible(u.tx, u.ty)); return e ? (${CLOUDS})(e) : false; })()`);
       await sleep(900);
+      await closeOffers();
       await shot('8-fx-busy');
       await boxCheck('ステージのあとの場面');
       await boxWatch(false);
@@ -674,6 +683,7 @@ async function main() {
       for (let i = 0; i < 4 && !clear; i++) {
         await evalJs(`(() => { const g = window.__game; g.enterStage('dungeon'); return true; })()`);
         await sleep(1500);
+        await closeOffers();
         clear = (await placeGirl()) && (await waitFor('(window.__fxAlpha() ?? 1) < 0.05', 7000));
       }
       if (!clear) errors.push('演出の下の女の子：何もかぶっていない場面を、4 回とも作れなかった');

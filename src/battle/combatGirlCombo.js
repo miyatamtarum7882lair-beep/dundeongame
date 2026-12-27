@@ -225,7 +225,7 @@ export const girlComboMethods = {
           else {
             // 相方（または、その子）のとなりへ、運ばれる／呼び出される
             // 2026-12-12：その子と、高さの上で触れ合えるマス
-            const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.filter((p) => reachOk(this.exp.map, u.tx, u.ty, p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
+            const cell = this.freeTilesAround(u.tx, u.ty, 1, 1, true)?.filter((p) => reachOk(this.exp.map, u.tx, u.ty, p.x, p.y) && this.exp.walkableFromHero(p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, hero.tx, hero.ty) - chebyshev(q.x, q.y, hero.tx, hero.ty))[0];
             if (!cell) return;
             const from = this.body(hero);
             const fx0 = hero.tx;

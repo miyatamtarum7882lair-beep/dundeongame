@@ -24,7 +24,7 @@ import { TILE, DECO } from '../src/dungeon/tiles.js';
   assert.ok(!stageUnlocked(p, 'stage4'), '準備中のステージには入れない');
   assert.ok(stageUnlocked({ debugSettings: { allStages: true } }, 'meadow'), 'デバッグなら選べる');
   assert.equal(stageDungeon(B, 'meadow').layout, 'meadow');
-  assert.equal(stageDungeon(B, 'dungeon'), B.dungeon);
+  assert.deepEqual(stageDungeon(B, 'dungeon'), { ...B.dungeon, ...B.stages.dungeon.dungeon }, 'ステージ 1 も、上書きを重ねる（2026-12-28）');
 }
 
 // 草原の地形（2026-11-21 から、草原・森・川辺のくじ。くわしくは test-stage2-terrain.mjs）：全部つながっていて、地形ごとの飾りがある

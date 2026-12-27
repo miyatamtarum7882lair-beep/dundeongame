@@ -141,7 +141,7 @@ export const domainMethods = {
   warpHero(to, { label = 'ワープ', color = '#ff9fd0', by = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !to || this.bound || this.solo || this.defeated) return false;
-    const free = (x, y) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && !this.barrierAt?.(x, y);
+    const free = (x, y) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && !this.barrierAt?.(x, y) && this.exp.walkableFromHero(x, y);
     const spot = free(to.x, to.y) ? to : this.freeTilesAround?.(to.x, to.y, 1, 2, true)?.find((t) => free(t.x, t.y));
     if (!spot) return false;
     const from = this.body(hero);

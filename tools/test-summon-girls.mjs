@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
+import { expTotal } from '../src/battle/damage.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
@@ -60,6 +61,7 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   const save = createDefaultSave();
   save.currentRun.stageId = stageId;
   save.currentRun.floor = floor;
+  save.currentRun.summon = { count: 0, used: [], seenLost: 0, open: true };   // 召喚の子が出る冒険
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   save.currentRun.gold = 1000;
   const exp = new Exploration(B, save);
@@ -100,7 +102,7 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   t.c.summonTurn();
   t.c.runStats().expLost += 1e12;
   t.c.summonTurn();
-  assert.equal(t.c.meter('summon.vessel'), B.summon.vesselLevels, '器が満ちた');
+  assert.equal(t.c.meter('summon.vessel'), 100, '器が満ちた');
   t.c.summonTurn();
   const circle = t.c.summonFloor.circle;
   assert.ok(circle, '魔法陣が開いた');
@@ -109,6 +111,36 @@ function setup({ floor = 1, stageId = 'brothel' } = {}) {
   for (let i = 0; i < B.summon.circleTurns; i++) t.c.summonTurn();
   assert.equal(t.c.summonAlive().length, 1, '3 ターンの予告のあと、出た');
   assert.equal(t.c.meter('summon.vessel'), 0, '器は空');
+}
+// ---- 器の大きさは、入ったときの経験値の割合：レベルが 30 でも 5000 でも、同じ割合を吸われると満ちる（2026-12-28） ----
+for (const level of [1, 30, 300, 5000]) {
+  const t = setup();
+  t.run.entryHero = { level, exp: 0 };
+  const base = expTotal(Math.max(level, B.summon.vesselMinLevel), 0, B);
+  t.c.summonTurn();
+  t.c.runStats().expLost += base * B.summon.vesselRate * 0.5;
+  t.c.summonTurn();
+  assert.ok(Math.abs(t.c.meter('summon.vessel') - 50) < 0.1, `Lv${level}：半分（${t.c.meter('summon.vessel')}）`);
+  // 小さく吸われても、切り捨てられない
+  for (let i = 0; i < 1000; i++) { t.c.runStats().expLost += base * B.summon.vesselRate * 0.0002; t.c.summonTurn(); }
+  assert.ok(Math.abs(t.c.meter('summon.vessel') - 70) < 0.3, `Lv${level}：少しずつでも溜まる（${t.c.meter('summon.vessel')}）`);
+}
+// ---- 召喚の子が出るのは、くじに当たった冒険だけ（2026-12-28。3 回に 1 回くらい）。外れたら、器も・詠唱も・罠の召喚も無い ----
+{
+  const t = setup();
+  t.run.summon.open = false;
+  t.c.runStats().expLost += 1e12;
+  t.c.summonTurn();
+  assert.equal(t.c.meter('summon.vessel'), 0, '外れた冒険：器は見えない');
+  const w = t.exp.spawnEnemy('seniorWitch', t.hero.tx + 3, t.hero.ty, 30);
+  w.noticed = true;
+  withRandom(0, () => t.c.summonChantTurn());
+  assert.ok(!w.summonChant, '外れた冒険：詠唱しない');
+  assert.equal(t.c.summonByTrap(), null, '外れた冒険：罠は、いつもの子を呼ぶ');
+  let open = 0;
+  for (let i = 0; i < 2000; i++) { t.run.summon = null; open += t.c.summonState().open ? 1 : 0; }
+  assert.ok(Math.abs(open / 2000 - B.summon.runChance) < 0.05, `当たるのは ${open / 20}%`);
+  assert.ok(B.summon.runChance >= 0.3 && B.summon.runChance <= 0.42, '3 回に 1 回くらい');
 }
 // ---- 2 召喚陣の罠：見えない所に、居場所を知っている召喚の子 ----
 {

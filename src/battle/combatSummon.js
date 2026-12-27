@@ -1,10 +1,11 @@
 // File: src/battle/combatSummon.js
 // Combat のメソッド群：召喚の子 7 人の出かた（2026-12-12。docs/summon-girls/design.md 2・3 章）。数値は balance.summon（仮）
-//   1 吸われた経験値で召喚：この冒険で吸われた経験値が「召喚の器」に溜まる（右下の状態一覧。girlMeters の 'summon.vessel'）。
+//   1 吸われた経験値で召喚：この冒険で吸われた経験値が「召喚の器」に溜まる（大きさは、入ったときの経験値の合計の vesselRate。右下の状態一覧。girlMeters の 'summon.vessel'）。
 //     満ちると、主人公から 6〜10 マス先に魔法陣が開き、3 ターンの予告のあと、7 人のうちの 1 人が出る。屋敷の「大釜の召喚」もこの 7 人を呼ぶ
 //   2 召喚陣の罠：踏むと、見えない所に 1 人（居場所は知られている。combatFloorTraps.js・combatTrapHarvest.js）
 //   3 女の子が召喚する：魔女・サキュバスなど、詠唱する子が「召喚の詠唱」を宣言する（3 ターン）。詠唱中に叩くと崩せる。崩せなければ、となりに 1 人
 //   4 深い階にたまに出る：各ステージの後半の階（ボスの階は除く）に deepChance で、はじめから遠くにいる
+//   2026-12-28：召喚の子が出るのは、冒険のはじめのくじ（runChance）に当たったときだけ（3 回に 1 回くらい。前は、ほぼ毎回出ていた）
 //   どれも、1 つの階に 1 人まで・1 回の冒険で maxPerRun 人まで。ボス級（レベル +levelAdd・HP ×hpMul・エリートの能力 traits 個）。
 //   倒すと、レアスキル（開いていなければ大きなお金）。器は空になる。階をまたいで追ってこない（exploration.rememberPursuer）
 import { SUMMON_IDS, isSummonGirl } from '../data/summonGirls.js';
@@ -12,12 +13,13 @@ import { STAGE5_DIALOGUE } from '../data/dialogue/stage5.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { lineageOf } from '../data/lineages.js';
 import { chebyshev } from '../dungeon/gridMath.js';
-import { expNeeded } from './damage.js';
+import { expTotal } from './damage.js';
 import { webCfg } from './skillTree.js';
 import { rareChestCandidates } from './rareSkill.js';
 import { pick } from '../core/util.js';
 
-const VESSEL = 'summon.vessel';
+const VESSEL = 'summon.vessel';   // 0〜100（%）
+const FULL = 100;
 const S = (c) => c.B.summon ?? {};
 /** 詠唱する子（魔女・サキュバス・魔導師・聖女など） */
 export const isSummonCaster = (id) => !isSummonGirl(id) && !ENEMIES_BY_ID[id]?.npcOnly && (lineageOf(id) === 'succubus' || /witch|Witch|Mage|Saint|Succ/.test(id));
@@ -26,6 +28,7 @@ export const summonMethods = {
   summonState() {
     const run = this.save.currentRun;
     run.summon ??= { count: 0, used: [], seenLost: this.runStats?.().expLost ?? 0 };
+    run.summon.open ??= Math.random() < (S(this).runChance ?? 1);   // この冒険に、召喚の子が出るか
     return run.summon;
   },
 
@@ -34,11 +37,11 @@ export const summonMethods = {
     return this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.summonGirl);
   },
 
-  /** 召喚できるか（1 つの階に 1 人・1 回の冒険で maxPerRun 人まで。練習では出ない） */
+  /** 召喚できるか（くじに当たった冒険だけ・1 つの階に 1 人・1 回の冒険で maxPerRun 人まで。練習では出ない） */
   summonCanSpawn() {
     if (!this.exp || this.exp.arena || this.defeated) return false;
     const st = this.summonState();
-    if (st.count >= (S(this).maxPerRun ?? 3)) return false;
+    if (!st.open || st.count >= (S(this).maxPerRun ?? 3)) return false;
     if (this.summonFloor?.spawned || this.summonAlive().length) return false;
     return true;
   },
@@ -127,9 +130,12 @@ export const summonMethods = {
   },
 
   // ---------- 1 召喚の器 ----------
-  /** 器の大きさ（吸われた経験値を、そのときのレベルの「レベル何個ぶん」で数える） */
+  /** 器の大きさ（経験値）：冒険に入ったときの経験値の合計の、vesselRate */
   summonVesselNeed() {
-    return S(this).vesselLevels ?? 25;
+    const C = S(this);
+    const h = this.save.currentRun.entryHero ?? this.hs;
+    const base = (this.summonState().base ??= expTotal(h.level, h.exp, this.B));
+    return Math.max(1, (C.vesselRate ?? 0.6) * Math.max(base, expTotal(C.vesselMinLevel ?? 15, 0, this.B)));
   },
 
   // ---------- 階のはじまり ----------
@@ -178,14 +184,18 @@ export const summonMethods = {
     const lost = this.runStats?.().expLost ?? 0;
     const d = lost - (st.seenLost ?? lost);
     st.seenLost = lost;
-    const need = this.summonVesselNeed();
-    if (d > 0 && st.count < (C.maxPerRun ?? 3)) {
-      const add = d / Math.max(1, expNeeded(Math.max(1, this.hs.level), this.B));
-      this.setMeter(VESSEL, Math.min(need, this.meter(VESSEL) + add));
+    if (d > 0 && st.open && st.count < (C.maxPerRun ?? 3)) {
+      if (!st.told) {   // この冒険には、器がある（はじめて吸われたとき、1 回だけ知らせる）
+        st.told = true;
+        this.emit('log', 'girlNote', { text: '吸われた経験値の一部が、どこかの「召喚の器」へ流れていく……（満ちると、とても強い子が呼ばれる）' });
+      }
+      // ゲージは 0.01 きざみなので、それより小さい分は、次まで取っておく
+      st.rest = (st.rest ?? 0) + FULL * d / this.summonVesselNeed();
+      if (st.rest >= 0.01) { this.setMeter(VESSEL, Math.min(FULL, this.meter(VESSEL) + st.rest)); st.rest = 0; }
     }
     const fl = (this.summonFloor ??= { spawned: false, circle: null });
     // 器が満ちた：魔法陣が開く（3 ターンの予告）
-    if (!fl.circle && this.meter(VESSEL) >= need && this.summonCanSpawn() && !this.bound && !this.solo) {
+    if (!fl.circle && this.meter(VESSEL) >= FULL && this.summonCanSpawn() && !this.bound && !this.solo) {
       const c = this.summonCell(C.circleMin ?? 6, C.circleMax ?? 10);
       if (c) {
         fl.circle = { x: c.x, y: c.y, left: C.circleTurns ?? 3 };

@@ -5,9 +5,12 @@ import { ENEMIES } from '../enemies.js';
 export const EXPLORE = {
   // ---- 探索（ステップ1）----
   // ステージ（data/stages.js）。dungeon は balance.dungeon に重ねる（地形・視界・敵の数など）
+  //   難しさの順番（2026-12-28。docs/difficulty.md）：断る遊び方（Lv5000）で抜けられる割合が、奥のステージほど下がるように。測り方と、効いた数字・効かなかった数字も、そこに
+  //   elite：エリートの出やすさの上書き（balance.elite の floorChance・perFloor・secondMul・maxPerFloor・reinforceChance。combatElite.eliteFloorCfg）
   stages: {
     meadow: {
       enemyLevelAdd: 4,          // 敵のレベル（ダンジョンより強い）
+      floorWaves: { minStart: 4, every: 26 },   // 2026-12-28：ステージ 1 より少し難しく（前は、はじめに 3 人・33 ターンごと）
       dungeon: {
         layout: 'meadow',
         width: 74,
@@ -20,9 +23,9 @@ export const EXPLORE = {
         pathWander: 0.3,         // 小道の曲がりやすさ
         extraCorridorRate: 0.45,
         treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
-        enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 },
+        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.5 },   // 2026-12-28：4〜6 → 5〜7（森だけ、もとのまま）
         packSize: { min: 1, max: 3 },
-        reinforce: { everyTurns: 58, maxEnemies: 8, minPathDist: 10 },
+        reinforce: { everyTurns: 48, maxEnemies: 9, minPathDist: 10 },   // 前は 58 ターンごと・8 人まで
         aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
       },
       // 草むら：奥は seeRange マス以内に来ないと見えない（隠れている敵も）。主人公が入っていると、敵が気づく距離が hideAggro まで縮む
@@ -62,6 +65,14 @@ export const EXPLORE = {
     },
     // ステージ 1：桃色の地下迷宮（2026-11-23。dungeon/dungeonTerrains.js・docs/stage1/design.md 1 章）。地形のくじ（階段で 4 つから 2 つ選ぶ）
     dungeon: {
+      // 2026-12-28：はじめのステージなのに、いちばん抜けにくかった（断る人で 6%）ので、人数・待ち伏せ・声を聞きつけて来る子を減らした（前は balance.dungeon の値のまま：3〜4 人・待ち伏せ 3〜5 人・援軍 68 ターンごと 7 人まで・声 25%）
+      dungeon: {
+        hpPerFloor: 0.1,   // 前は 0.2（2 階から、倒すのに 1 手多くかかっていた）
+        enemiesPerFloor: { min: 2, max: 3, perFloor: 0.4 },
+        ambush: { min: 1, max: 1, minDistance: 4, mpRestore: 0.4 },
+        bindCall: { chance: 0.1, min: 1, max: 1, cooldownTurns: 60, minPathDist: 5, maxPathDist: 12 },
+        reinforce: { everyTurns: 95, maxEnemies: 5, minPathDist: 10 }
+      },
       terrainChoices: 2,
       terrains: {
         stone: { weight: 1, label: '石の回廊', icon: '▦', color: '#ff9dcc', desc: 'いつもの部屋と通路。大広間には、甘い霧' },
@@ -80,12 +91,13 @@ export const EXPLORE = {
       // 最後の階：吹き抜けの大広間（dungeonTerrains.js の buildAtrium。docs/stage1/design.md 2 章）。ボスはいない。援軍・冒険者・行商・罠も無し
       //   perch：2 階の回廊に置く、遠くの技を持つ子の数（上から撃つだけで、降りてこない。主人公が上がってくると、ふつうに戦う）／ground：1 階の子の数
       bossMap: { kind: 'atrium', label: '吹き抜けの大広間', desc: '2 階の回廊から、女の子たちが見下ろしている。上がる階段は 2 つだけ。出口は 2 階の奥',
-        perch: { min: 5, max: 7 }, ground: { min: 3, max: 4 },
+        perch: { min: 3, max: 4 }, ground: { min: 2, max: 3 },   // 2026-12-28：5〜7 人・3〜4 人から。ここまで来た人の 4 割が、ここで負けていた
         dungeon: { width: 48, height: 34, fovRadius: 14, roomLit: true, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
     // ステージ3：淫魔の繁華街（2026-11-28 作り直し。docs/stage3/district.md）。5 階：ランダムな街区の 4 階 ＋ 最後の階はカジノの館
     district: {
       enemyLevelAdd: 20,
+      floorWaves: { minStart: 4, every: 20 },   // 2026-12-28：草原より抜けやすかったので、出そろうのを早く（前は、はじめに 3 人・33 ターンごと）
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
       spawnBias: {
         mul: 2,   // よく出る子（前は ×4。ほかの子がほとんど出なくなるので弱めた）
@@ -187,7 +199,7 @@ export const EXPLORE = {
       // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
       //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
       revealStairsTurns: 50, pressureMul: 1.6,
-      floorWaves: { every: 36, strongAfter: 180 },   // 2026-12-04：前は every 16・strongAfter 110
+      floorWaves: { every: 45, strongAfter: 180 },   // 2026-12-28：every 36 → 45（2026-12-04：前は every 16・strongAfter 110）
       // 部屋のしくみ（battle/combatMansion.js）
       //   noboseMax：のぼせの満タン（大浴場の湯気の 1 歩で +1。湯気の外で 1 ターン noboseCool 下がる）・noboseTurns：湯あたりで動けない・noboseLure：気づく子
       //   runeCool：魔法陣が効くまでの間・runeShrink：小さくなるターン・runeDensity：経験値の濃さ／toriiFoxChance：鳥居で狐のそばへ化かされる
@@ -230,22 +242,25 @@ export const EXPLORE = {
         clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 13 }, roomShapes: ['octagon', 'round', 'cross'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
         dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 7, max: 10, attempts: 260, minW: 13, maxW: 18, minH: 9, maxH: 12 }, corridorWidth: { min: 2, max: 2 }, corridorStyle: 'hub', extraCorridorRate: 0.25 } }
       },
-      // 強敵：大娼館と同じく、1 階から、1 階に 2 体まで
-      strong: { minFloor: 1, maxPerFloor: 2, guarantee: [], guaranteeChance: 0.5 },
+      // 強敵：1 階から、1 階に 1 体まで（2026-12-28：2 体から。城は 2 体のまま）
+      strong: { minFloor: 1, maxPerFloor: 1, guarantee: [], guaranteeChance: 0.5 },
       dungeon: {
         layout: 'mansion',   // （階段の気配・長居・段階的に出す：stages.mansion の revealStairsTurns・pressureMul・floorWaves）
         width: 84,    // 2026-12-03：大階段・中二階を置けるよう、広く（前は 64 × 46）
         height: 60,
         floorsPerDungeon: 6,
-        hpPerFloor: 0.2,
+        hpPerFloor: 0.1,   // 2026-12-28：0.2 → 0.1
         fovRadius: 7,
         rooms: { min: 11, max: 15, attempts: 220, minSize: 7, maxSize: 12 },
         halls: { min: 1, max: 2, minW: 14, maxW: 18, minH: 11, maxH: 13 },   // 2026-12-03：大階段の広間
         corridorWidth: { min: 2, max: 2 },
         extraCorridorRate: 0.35,
-        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.4 },   // 部屋が多いので、大娼館より少し多め（2026-12-03：広くなったぶん +2）
+        // 2026-12-28：城より抜けにくかった（断る人で 0〜3%）ので、人数（前は 7〜9・+0.4/階）・待ち伏せ（3〜5 人）・声（25%・40 ターンに 1 回）・援軍（58 ターンごと 10 人まで）を減らした
+        enemiesPerFloor: { min: 4, max: 6, perFloor: 0.2 },
+        ambush: { min: 1, max: 1, minDistance: 4, mpRestore: 0.4 },
+        bindCall: { chance: 0.1, min: 1, max: 1, cooldownTurns: 60, minPathDist: 5, maxPathDist: 12 },
         packSize: { min: 1, max: 2 },
-        reinforce: { everyTurns: 58, maxEnemies: 10, minPathDist: 10 },
+        reinforce: { everyTurns: 90, maxEnemies: 7, minPathDist: 10 },
         aggroRange: 9
       }
     },
@@ -307,7 +322,9 @@ export const EXPLORE = {
     east: {
       // 2026-12-22：本編より易しかったので（断る人で、クリア 5 割）、はじめから出そろう人数を増やして、援軍を早く。HP とレベルは、少しだけ（docs/proof.md の測った結果）
       enemyLevelAdd: 25,          // 前は 22
-      floorWaves: { minStart: 5, every: 10 },   // 前は、はじめに 3 人・33 ターンごと（balance.floorWaves）
+      // 2026-12-28：城に近い難しさに。レベル・HP・人数を盛っても効かず、エリート（城の子は全員エリート）と、大きな群れが効いた
+      floorWaves: { minStart: 6, every: 8, holdStrong: false },   // 前は、はじめに 5 人・10 ターンごと。強敵とエリートも、はじめからいる
+      elite: { floorChance: 1, perFloor: 0, secondMul: 1, maxPerFloor: 4, reinforceChance: 0.4 },   // どの階にも、エリートが 4 人（ほかのステージは 1 人か 2 人）
       spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
       dungeon: {
         layout: 'district',
@@ -315,13 +332,14 @@ export const EXPLORE = {
         height: 42,
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
-        hpMul: 1.1,
+        hpMul: 1.5,              // 2026-12-28：1.1 → 1.5
         fovRadius: 8,
         roomLit: true,
-        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.25 },   // 前は 6〜8（床が狭い区画では、少し減る）
-        packSize: { min: 2, max: 3 },
+        enemiesPerFloor: { min: 9, max: 11, perFloor: 0.25 },   // 2026-12-28：7〜9 → 9〜11（床が狭い区画では、少し減る）
+        packSize: { min: 3, max: 4 },   // 前は 2〜3
         reinforce: { everyTurns: 23, maxEnemies: 13, minPathDist: 9 },   // 前は 27 ターンごと・12 人まで
-        aggroRange: 12
+        bindCall: { chance: 0.5, min: 1, max: 1, cooldownTurns: 20, minPathDist: 5, maxPathDist: 12 },   // 2026-12-28：拘束の声で、来やすい（ほかのステージは 25%・40 ターンに 1 回）
+        aggroRange: 16           // 2026-12-28：12 → 16
       },
       randomTerrains: true,   // 札を出さず、くじで。同じ街区は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）
       refArea: 1400,
@@ -365,7 +383,9 @@ export const EXPLORE = {
     academy: {
       // 2026-12-22：本編より易しかったので（断る人で、クリア 4 割）、はじめから出そろう人数を増やして、援軍を早く。HP とレベルは、少しだけ（docs/proof.md の測った結果）
       enemyLevelAdd: 29,          // 前は 26
-      floorWaves: { minStart: 5, every: 10 },   // 前は、はじめに 3 人・33 ターンごと（balance.floorWaves）
+      // 2026-12-28：城に近い難しさに。レベル・HP・人数を盛っても効かず、エリート（城の子は全員エリート）と、大きな群れが効いた
+      floorWaves: { minStart: 6, every: 8, holdStrong: false },   // 前は、はじめに 5 人・10 ターンごと。強敵とエリートも、はじめからいる
+      elite: { floorChance: 1, perFloor: 0, secondMul: 1, maxPerFloor: 4, reinforceChance: 0.4 },   // どの階にも、エリートが 4 人（ほかのステージは 1 人か 2 人）
       spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
       dungeon: {
         layout: 'district',
@@ -373,13 +393,14 @@ export const EXPLORE = {
         height: 42,
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
-        hpMul: 1.1,
+        hpMul: 1.5,              // 2026-12-28：1.1 → 1.5
         fovRadius: 8,
         roomLit: true,
-        enemiesPerFloor: { min: 7, max: 9, perFloor: 0.25 },   // 前は 6〜8（床が狭い区画では、少し減る）
-        packSize: { min: 2, max: 3 },
+        enemiesPerFloor: { min: 9, max: 11, perFloor: 0.25 },   // 2026-12-28：7〜9 → 9〜11（床が狭い区画では、少し減る）
+        packSize: { min: 3, max: 4 },   // 前は 2〜3
         reinforce: { everyTurns: 23, maxEnemies: 13, minPathDist: 9 },   // 前は 27 ターンごと・12 人まで
-        aggroRange: 12
+        bindCall: { chance: 0.5, min: 1, max: 1, cooldownTurns: 20, minPathDist: 5, maxPathDist: 12 },   // 2026-12-28：拘束の声で、来やすい（ほかのステージは 25%・40 ターンに 1 回）
+        aggroRange: 16           // 2026-12-28：12 → 16
       },
       randomTerrains: true,   // 札を出さず、くじで。同じ区画は 1 回の冒険で 1 回まで（exploration.pickEastTerrain）
       refArea: 1400,

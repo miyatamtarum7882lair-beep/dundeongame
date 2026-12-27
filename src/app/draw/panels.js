@@ -7,6 +7,7 @@ import { debuffPanelWidth } from '../../ui/debuffPanel.js';
 import { drawHeroStats, HERO_STATS_W } from '../../ui/heroStatsHud.js';
 import { buildStatusEntries, drawStatusPanel, drawStatusTooltip } from '../../ui/statusPanel.js';
 import { hudScaleOf, withHudScale } from '../../ui/uiKit.js';
+import { ffBadgeLift } from '../holdButtons.js';
 import { app } from '../state.js';
 import { audio, clock, combat, eventState, exploration, floatLog, input, layers, save, timeMode } from '../core.js';
 import { baseDock } from '../docks.js';
@@ -29,8 +30,9 @@ export function drawStatusIcons(g) {
     buffTurns: B.buffs.durationTurns
   }).concat(combat.conditions.entries());
   statusHud.k = hudScaleOf(save);
-  withHudScale(g, statusHud.k, W - 16, H - 16, () => {
-    statusHud.hits = drawStatusPanel(g, entries, { width: W, height: H, fontFamily: font, maxWidth: debuffPanelWidth(B), size: B.debuffPanel.iconSize, gap: B.debuffPanel.iconGap });
+  statusHud.ay = H - 16 - ffBadgeLift();   // 早送りのボタンの、すぐ上から積む
+  withHudScale(g, statusHud.k, W - 16, statusHud.ay, () => {
+    statusHud.hits = drawStatusPanel(g, entries, { width: W, height: statusHud.ay + 16, fontFamily: font, maxWidth: debuffPanelWidth(B), size: B.debuffPanel.iconSize, gap: B.debuffPanel.iconGap });
   });
 }
 
@@ -40,9 +42,9 @@ export function drawStatusHover(g) {
   if (!p.overCanvas || app.titleActive) return;
   const k = statusHud.k || 1;
   const x = W - 16 + (p.x - (W - 16)) / k;
-  const y = H - 16 + (p.y - (H - 16)) / k;
+  const y = statusHud.ay + (p.y - statusHud.ay) / k;
   const hit = statusHud.hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
-  if (hit) withHudScale(g, k, W - 16, H - 16, () => drawStatusTooltip(g, hit, { fontFamily: font, width: W }));
+  if (hit) withHudScale(g, k, W - 16, statusHud.ay, () => drawStatusTooltip(g, hit, { fontFamily: font, width: W }));
 }
 
 let statsVis = 0;   // 攻撃力・耐性の欄の見え方（0〜1）

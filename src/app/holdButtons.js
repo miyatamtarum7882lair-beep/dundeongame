@@ -5,18 +5,20 @@ import { createBegTools } from '../ui/begTools.js';
 import { uiScaleOf } from '../ui/uiKit.js';
 import { keyNote } from '../data/keys.js';
 import { app } from './state.js';
-import { audio, exploration, clock, combat, input, floatLog, save, timeMode } from './core.js';
+import { audio, exploration, clock, combat, input, floatLog, layers, save, timeMode } from './core.js';
 import { atBase, canExplore } from './scene.js';
 import { inputGate, recapView } from './battleViews.js';
 import { effects, aim } from './mapViews.js';
 
 // 演出の早送り：右下のボタンで入・切（2026-12-09：マウスだけでも）、または Ctrl を押している間（拘束・選択肢・敗北の回想の最中は等速）
 let ffToggle = false;
+const FF_H = 38;       // ボタンの高さと、画面のはしからのすき間（CSS の画素）
+const FF_EDGE = 16;
 const ffBadge = document.createElement('button');
 ffBadge.type = 'button';
 ffBadge.title = '早送り：押すたびに入・切（Ctrl を押している間も早送り）';
 Object.assign(ffBadge.style, {
-  position: 'fixed', right: '16px', bottom: '16px', zIndex: '960', padding: '6px 14px', borderRadius: '12px', cursor: 'pointer',
+  position: 'fixed', right: `${FF_EDGE}px`, bottom: `${FF_EDGE}px`, height: `${FF_H}px`, boxSizing: 'border-box', zIndex: '960', padding: '0 14px', borderRadius: '12px', cursor: 'pointer',
   font: `bold 16px ${B.ui.fontFamily}`, display: 'none'
 });
 ffBadge.addEventListener('pointerdown', (ev) => ev.stopPropagation());
@@ -26,6 +28,17 @@ ffBadge.addEventListener('click', (ev) => {
   ffToggle = !ffToggle;
   audio.playSE('tick', { gain: 0.4 });
 });
+/**
+ * 右下の状態の印を、早送りのボタンの上へずらす高さ（論理画素。2026-12-28：印がボタンの下に隠れて、召喚の器などが読めなかった）。
+ * ボタンは窓のかどに、印はゲームの画面のかどに付くので、黒い余白が広いときは重ならない
+ */
+export function ffBadgeLift() {
+  const s = layers.scale || 1;
+  const gapX = (window.innerWidth - B.render.logicalWidth * s) / 2;
+  const gapY = (window.innerHeight - B.render.logicalHeight * s) / 2;
+  if (gapX >= FF_EDGE + 120) return 0;   // 「▶▶ 早送り」の幅まで、余白に収まる
+  return Math.max(0, (FF_EDGE + FF_H + 6 - gapY) / s - 16);
+}
 let ffLook = null;
 function setFfLook(on, active) {
   const look = `${on}|${active}`;

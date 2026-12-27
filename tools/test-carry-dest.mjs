@@ -95,6 +95,7 @@ console.log('carry dest: ok');
   for (let dy = -1; dy <= 1; dy++) for (let dx = 2; dx <= 4; dx++) t.exp.map.deco[(t.hero.ty + dy) * t.exp.map.w + t.hero.tx + dx] = DECO.RUNE;
   const spot = { at: { x: t.hero.tx - 4, y: t.hero.ty } };
   const pot = t.c.cauldronPot(spot);
+  t.c.summonState().open = true;   // 召喚の子が出る冒険（2026-12-28 のくじ）
   const before = t.exp.units.filter((u) => u.kind === 'enemy').length;
   t.c.cauldronAdd(spot, pot.need - 1);
   assert.equal(t.exp.units.filter((u) => u.kind === 'enemy').length, before, 'まだ満ちていない：召喚されない');

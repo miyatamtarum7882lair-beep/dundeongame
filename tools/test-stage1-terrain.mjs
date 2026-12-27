@@ -91,6 +91,31 @@ function enter(terrain) {
   assert.ok(tried > 0, '牢の子を確かめた');
 }
 {
+  // 2026-12-28：女の子のそばへ飛ばすしかけは、閉じた牢の中へは飛ばさない（出られなくなっていた）
+  let tried = 0;
+  for (let i = 0; i < 8 && tried < 2; i++) {
+    const { exp, c } = enter('prison');
+    const caged = exp.units.filter((u) => u.caged);
+    if (!caged.length) continue;
+    tried += 1;
+    const start = { x: exp.hero.tx, y: exp.hero.ty };
+    const ok = () => { const d = bfsDistances(exp.map.w, exp.map.h, exp.walk, exp.hero.tx, exp.hero.ty); return d[exp.map.stairs.y * exp.map.w + exp.map.stairs.x] >= 0; };
+    assert.ok(ok(), '階段まで歩ける');
+    exp.units = exp.units.filter((u) => u === exp.hero || u.caged);   // 牢の子しかいない
+    exp.waveQueue = [];
+    exp.refresh();
+    for (let k = 0; k < 12; k++) {
+      exp.hero.moveTo(start.x, start.y);
+      exp.refresh();
+      c.triggerFloorTrap({ id: 'warp' });
+      assert.ok(ok(), '転移陣：階段まで歩ける所にいる');
+      c.warpHero({ x: caged[0].tx, y: caged[0].ty });
+      assert.ok(ok(), 'ワープ：階段まで歩ける所にいる');
+    }
+  }
+  assert.ok(tried > 0, '牢のある階で確かめた');
+}
+{
   // 浴場：湯気の中は 2 マスまで
   const { exp } = enter('bath');
   const m = exp.map;

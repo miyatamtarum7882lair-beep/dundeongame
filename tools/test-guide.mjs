@@ -28,6 +28,8 @@ assert.ok(of('skill').includes(`${B.runSkills.everyKills} 体`));
 assert.ok(of('fall').includes(CORRUPTION.names.at(-1)) && of('fall').includes(`+${Math.round(B.fall.drainPerLevel * 100)}%`));
 assert.ok(of('merchant').includes(`${Math.round(B.merchant.restore.share * 100)}%`));
 assert.ok(of('stairs').includes(`${B.detour.offer} つから`));
+assert.ok(of('elite').includes('東洋の町とサキュバス学園では、どの階にも 4 人まで'), of('elite'));
+assert.ok(of('summon').includes('3 回に 1 回くらい') && of('summon').includes(`${B.summon.circleTurns} ターン後`) && of('summon').includes(`${B.summon.maxPerRun} 人まで`), of('summon'));
 assert.equal(B.expDensity.floorKeep, 1, '「階段を降りても、薄まらない」と書いてある。変えたら、本文も直す');
 assert.ok(of('keys').includes('我慢が、半分になる') === (B.battle.guardMul === 0.5));
 // 4. キーは、いまの割り当てで書く

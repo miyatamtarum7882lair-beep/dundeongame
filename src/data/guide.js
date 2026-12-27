@@ -6,8 +6,11 @@
 import { CORRUPTION } from './corruption.js';
 import { DETOURS } from './detours.js';
 import { keyName, walkKeys } from './keys.js';
+import { STAGES } from './stages.js';
 
 const pc = (v) => `${Math.round(v * 100)}%`;
+/** エリートの多いステージの名前（balance.stages[id].elite があるもの） */
+const eliteStages = (B) => STAGES.filter((s) => B.stages[s.id]?.elite).map((s) => s.name).join('と');
 const byKey = (action) => keyName(action) || '（キーなし）';
 
 /** 話題の組（左の一覧の見出し） */
@@ -88,7 +91,14 @@ export function guideTopics(B) {
     ]),
     topic('fight', 'elite', 'エリートと、追ってくる子', [
       `オーラをまとった子は、エリート。HP が多く、特別な能力を 1〜3 つ持つ。能力は、名札に出る。倒したときの経験値とお金は ${E.expMul} 倍。`,
+      `淫魔城に住む子は、全員がエリート。${eliteStages(B)}では、どの階にも ${B.stages.east.elite.maxPerFloor} 人までいる。`,
       'その階でいちばん経験値を吸った子は、次の階まで追ってくることがある。追ってきた子は、エリートの能力を 1 つ身につけている。'
+    ]),
+    topic('fight', 'summon', '召喚の子', [
+      `ふだんはいない、とても強い子。出てくるのは、${Math.round(1 / B.summon.runChance)} 回に 1 回くらいの冒険だけ。1 回の冒険で ${B.summon.maxPerRun} 人まで。`,
+      `召喚の器：吸われた経験値が、右下の「召喚の器」にたまる。満ちると魔法陣が開いて、${B.summon.circleTurns} ターン後に出てくる。`,
+      '召喚の詠唱：女の子が、呼び寄せることもある。唱えているあいだに叩けば、止められる。',
+      '倒すと、レアスキルを 1 つ選べる。逃げてもいい。次の階までは、追ってこない。'
     ]),
     topic('fight', 'duo', '連携行動', [
       '二人が、チャームポイントの組み合わせごとに、段取りを組んでくる。ひとりが気を引いて、もうひとりが責める。',

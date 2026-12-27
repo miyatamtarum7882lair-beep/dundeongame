@@ -71,7 +71,8 @@ const passTurns = (t, n) => {
   passTurns(t, F.warnTurn - 1);
   assert.ok(!has(t.logs, 'floorWarn'), 'まだ警告しない');
   const calmSpawns = reinforced;
-  assert.ok(calmSpawns <= Math.ceil((F.warnTurn) / (B.dungeon.reinforce.everyTurns * F.calmMul)), `序盤はかなり抑える（${calmSpawns} 人）`);
+  const every = t.exp.dcfg.reinforce.everyTurns;   // ステージ 1 の値（2026-12-28：いちばんやさしくした。docs/difficulty.md）
+  assert.ok(calmSpawns <= Math.ceil(F.warnTurn / (every * F.calmMul)), `序盤はかなり抑える（${calmSpawns} 人）`);
   passTurns(t, 1);
   assert.ok(has(t.logs, 'floorWarn'), '100 ターンで警告');
   assert.ok(has(t.logs, 'stairsRevealed'), '階段の場所も分かる');
@@ -79,7 +80,8 @@ const passTurns = (t, n) => {
   assert.ok(has(t.logs, 'floorSurge'), '120 ターンから、敵がよく湧く');
   const before = reinforced;
   passTurns(t, 30);
-  assert.ok(reinforced - before >= 3, `長居すると次々と来る（30 ターンで ${reinforced - before} 人）`);
+  const want = Math.floor(30 / Math.max(1, Math.round(every * F.surgeMul)));
+  assert.ok(want >= 1 && reinforced - before >= want, `長居すると次々と来る（30 ターンで ${reinforced - before} 人／ねらい ${want} 人）`);
   for (const u of t.exp.units.filter((x) => x.kind === 'enemy')) t.exp.removeUnit(u);
   let big = null;
   t.exp.on('bigPursuer', ({ enemy }) => { big = enemy; });
@@ -138,13 +140,15 @@ const passTurns = (t, n) => {
 {
   assert.equal(floorHpMul(B.dungeon, 1), 1);
   assert.ok(Math.abs(floorHpMul(B.dungeon, 2) - 1.2) < 1e-9);
+  const d1 = stageDungeon(B, 'dungeon');
+  assert.ok(Math.abs(floorHpMul(d1, 3) - 1.2) < 1e-9, 'ステージ 1 は、増え幅が半分（2026-12-28）');
   const d3 = stageDungeon(B, 'district');
   assert.equal(d3.floorsPerDungeon, 5);
   assert.ok(d3.hpPerFloor > B.dungeon.hpPerFloor, '繁華街は、1 階ごとの増え幅が少し大きい');
   const t = enter();
-  t.save.currentRun.floor = 2;
+  t.save.currentRun.floor = 3;
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 2, t.hero.ty, 1);
-  assert.equal(e.maxHp, 120, '2 階は 120');
+  assert.equal(e.maxHp, 120, '3 階は 120');
   // 拳 55 で HP 120 なら、3 回
   t.save.currentRun.hero.weapon = 'fist';
   t.c.hs.weapon = 'fist';

@@ -31,6 +31,7 @@
 | [npc-rite.md](npc-rite.md) | NPC 拘束の「あなたの番」と、祭壇・泉への捧げの儀式 | 2026-12-04 |
 | [threat.md](threat.md) | 緊迫感（画面の外の気配） | 2026-11-30 |
 | [traps.md](traps.md) | 床のトラップ | 2026-11-19 |
+| [difficulty.md](difficulty.md) | 難しさの順番（ステージごとの抜けられる割合）と、召喚の子の出番。測り方・効いた数字と効かなかった数字 | 2026-12-28 |
 | [ai-conflicts.md](ai-conflicts.md) | 敵の行動 AI の競合と、行動予告の確かめ | 2026-11-30 |
 
 ### 成長・デバフ
@@ -91,6 +92,7 @@
 | `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`）。動きの重さ（fps・1 コマの処理の時間）も測って `tools/out/smoke/perf.json` に書く（`--max-ms 50` を越えたら失敗）。遅い PC でだけ落ちるときは `-- --stages , --no-rite --cpu 20` で、CPU を遅くして拠点の場面だけ流す |
 | `npm run check:sprites` | ドット絵の不足コマの一覧（`tools/sprite-missing.mjs`。登録表 `src/data/motions.js` にあって、シートに無いコマ。`-- --all` で子ごと）。`npm run test:logic` のはじめにも出る。不足は失敗にしない |
 | `npm run sim` | バランスのシミュレーター（`tools/simulate.mjs`。既定は Lv5000） |
+| `npm run difficulty` | 難しさの順番：全ステージを並べて自動プレイして、抜けられる割合と、召喚の子の出番を出す（1 分ほど。`--set` で、値を差し替えて試せる。docs/difficulty.md） |
 | `node tools/check-free-names.mjs [ファイル…]` | 宣言の無い名前・取り込みの間違い・`const` への代入・同じ名前の 2 回の宣言を、動かさずに見つける（渡さなければ `src/` 全部。`npm run test:logic` のはじめにも流れる） |
 | `node tools/map-tour.mjs --out 出す先 --maps east:sakura --views a,k,l` | マップを、同じ種・同じ立ち位置で撮る（a・b：大きな部屋、h：高い所、j：段、k：置き物、l：水ぎわ、w：窓、u：地下）。見た目を直す前と後を見くらべる |
 | `node tools/ui-tour.mjs 出す先 --only 02,05` | 画面をひととおり撮る（docs/ui-rules.md の 7） |

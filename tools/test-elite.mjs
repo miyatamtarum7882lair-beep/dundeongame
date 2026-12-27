@@ -136,6 +136,15 @@ const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)
   assert.ok(!withRandom(0, () => t.c.rollReinforceElite(t.exp.spawnEnemy('thiefChan', 4, 4, 10))), '上限を超えない');
   for (const e of list) e.elite = null;
   assert.ok(withRandom(0, () => t.c.rollReinforceElite(t.exp.spawnEnemy('thiefChan', 4, 5, 10))), '援軍がエリート');
+  // 2026-12-28：ステージごとの上書き（東洋の町・学園は、どの階にも 4 人）
+  for (const id of ['east', 'academy']) {
+    const s = setup();
+    s.save.currentRun.stageId = id;
+    const girls = [0, 1, 2, 3, 4, 5].map((i) => s.exp.spawnEnemy('kissDevil', 8 + i, 9, 10));
+    for (const e of girls) e.elite = null;
+    assert.equal(s.c.rollFloorElites(girls), B.stages[id].elite.maxPerFloor, `${id}：エリートの数`);
+    assert.ok(B.stages[id].elite.maxPerFloor > E.maxPerFloor && B.stages[id].floorWaves.holdStrong === false, `${id}：ほかのステージより多い・はじめからいる`);
+  }
   // 実際の階：何階も作れば、エリートが現れる階がある
   let floors = 0;
   for (let i = 0; i < 30; i++) {

@@ -20,7 +20,8 @@
     "smoke": "node tools/smoke-browser.mjs",
     "proof": "node tools/proof.mjs",
     "sweep": "node tools/fps-sweep.mjs",
-    "audit": "node tools/climax-audit.mjs"
+    "audit": "node tools/climax-audit.mjs",
+    "difficulty": "node tools/difficulty.mjs"
   },
   "keywords": [],
   "author": "",

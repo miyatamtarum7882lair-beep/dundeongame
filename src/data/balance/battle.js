@@ -243,10 +243,12 @@ export const BATTLE = {
   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）：every の倍数の階に、5×5 の部屋が 1 つ。結界で女の子は入れない。
   //   はじめて入ると HP と我慢がいっぱいまで・まん中にレベルもどし薬。lines：結界の外で待つ子のひとこと（仮）
   // 召喚の子 7 人（2026-12-12。docs/summon-girls/design.md・battle/combatSummon.js）。数値は仮
+  //   runChance：召喚の子が出る冒険の割合（2026-12-28。冒険のはじめのくじ。外れた冒険では、器も見えず、詠唱も始まらない。罠と大釜は、いつもの子を呼ぶ）
   //   maxPerRun：1 回の冒険で出る数（1 つの階には 1 人まで）・levelAdd：その階のふつうの子のレベルへの上乗せ（ボスと同じ）・hpMul：HP（ボスと同じ ×3）・traits：エリートの能力
-  //   vesselLevels：召喚の器（吸われた経験値を、そのときのレベル何個ぶんで数える）・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
+  //   vesselRate：召喚の器の大きさ（冒険に入ったときの経験値の合計の、この割合を吸われると満ちる。前は「レベル 25 個ぶん」で、最初の絶頂で満ちていた）・
+  //   vesselMinLevel：経験値の少ないうちは、このレベルの合計で数える・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
   //   chantChance：詠唱する子が召喚の詠唱を始める確率（1 ターン）・chantTurns・chantRange ／ deepChance：後半の階にはじめからいる確率 ／ goldReward：倒したときのお金（レアスキルが無いとき）
-  summon: { maxPerRun: 3, levelAdd: 8, hpMul: 3, traits: 3, vesselLevels: 25, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
+  summon: { runChance: 0.36, maxPerRun: 2, levelAdd: 8, hpMul: 3, traits: 3, vesselRate: 0.6, vesselMinLevel: 15, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
   //   lounge（2026-12-14。battle/combatSafeLounge.js）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
   //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
   //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・

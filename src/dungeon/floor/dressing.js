@@ -8,6 +8,7 @@ import { CASTLE_CAST, CASTLE_CAST_CFG } from '../../data/castleCast.js';
 import { DECO, TILE, CASTLE_OPEN_DECO, ROOT_OPEN_DECO } from '../tiles.js';
 import { MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE } from '../../data/mansionRooms.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
+import { openAround8 } from '../meadowTerrains.js';
 import { mansionMix } from './spawns.js';
 import { addRelief } from '../terrainRelief.js';
 import { stairHallHeights } from '../stairHalls.js';
@@ -137,13 +138,22 @@ export function openGaps(F) {
   Object.assign(F, { rootGaps });
 }
 
+/** 行き止まりの奥のまわりで、通れるマスはここまで（お尻シーフの wall.deadAt と同じ） */
+const DEAD_END_OPEN = 2;
+
+/**
+ * まだ行き止まりか。あとから隣の小道・泉などが掘られて、まれに抜けられるようになる（500 階に 4 つほど）。
+ * そういう所は、行き止まりの一覧に入れない（お尻シーフの待ち伏せ・イベントが、開けた所に出てしまうので。2026-12-28）
+ */
+const isDeadEnd = (F, end) => openAround8(F.tiles, F.w, F.h, end.x, end.y) <= DEAD_END_OPEN;
+
 /** できあがった階 */
 export function floorResult(F) {
   const { variant, brothel, rootGaps, castleLevel, atrium, stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs, enemySpawns, theme, specialTiles,
     stageId, D, district1, mansion, castleHeight, relief, stairMeta, terrain, prisonCells, deadEnds, bridges, bossGarden, dist0, district, SC } = F;
   return { castleVariant: variant?.id ?? null, openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
-     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? dist0?.info?.bossSpot ?? null, boss: Boolean(bossGarden),
+     goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.filter((d) => isDeadEnd(F, d.end)).map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? dist0?.info?.bossSpot ?? null, boss: Boolean(bossGarden),
     bossMusic: Boolean(district && SC.lastTerrain && terrain === SC.lastTerrain),   // 2026-12-15：東洋の町の楼閣の庭（ボスの曲。ボスの庭園の決まりごと＝罠なしなどは使わない）
     atrium: bossGarden?.perch ? { perch: bossGarden.perch, ground: bossGarden.ground, steps: bossGarden.steps } : null };
 }

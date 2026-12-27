@@ -142,8 +142,11 @@ function runOnce(save, index) {
   const stat = {
     run: index + 1, outcome: 'timeout', floor: 1, sec: 0, turns: 0, binds: 0, traps: 0, escapes: 0, climaxes: 0, combos: 0, comboKinds: {},
     edges: 0, maxDensity: 0, expLost: 0, peakLevel: save.currentRun.hero.level, endLevel: 0, defeatBy: null, choices: 0, encores: 0,
-    chests: 0, goldChests: 0, relicsEnd: 0, relicRp: 0, rareRp: 0, skillUses: 0, techLv: 0
+    chests: 0, goldChests: 0, relicsEnd: 0, relicRp: 0, rareRp: 0, skillUses: 0, techLv: 0, summons: []
   };
+  // 召喚の子（2026-12-28）：どの経路（器・罠・詠唱・深い階・大釜・尾に呑まれて）で、何階に出たか
+  const summonSpawn = combat.summonSpawn.bind(combat);
+  combat.summonSpawn = (x, y, o = {}) => { const u = summonSpawn(x, y, o); if (u) stat.summons.push({ via: o.via ?? 'vessel', id: u.speciesId, floor: save.currentRun.floor }); return u; };
   let ended = false;
   let choiceT = -1;
   let clickCarry = 0;
@@ -318,7 +321,7 @@ function runOnce(save, index) {
 
 // ---- ボット：隣の敵を攻撃。いなければ、階段へ1歩 ----
 // 攻撃が空振りした（壁の角をはさんだ斜めなど）ターン：次は足踏みする
-const bot = { triedTurn: -1, key: null, tries: 0 };
+const bot = { triedTurn: -1, key: null, tries: 0, chest: null, skip: new WeakSet() };
 function botAct(exp) {
   const hero = exp.hero;
   if (!hero) return;
@@ -370,12 +373,18 @@ function botAct(exp) {
     const h = exp.hero;
     const chests = (exp.pickups ?? []).filter((p) => p.kind === 'chest' && exp.map.isVisible(p.x, p.y));
     chests.sort((a, b) => (Math.abs(a.x - h.tx) + Math.abs(a.y - h.ty)) - (Math.abs(b.x - h.tx) + Math.abs(b.y - h.ty)));
-    const reach = chests.find((p) => nextStepToward(exp, p));   // 届かない宝箱は、あきらめる
-    if (reach) goal = reach;
+    // 2026-12-28：1 つ決めたら、見えなくなっても取りに行く（見えたり隠れたりする所で、行ったり来たりして時間切れになっていた）。80 ターンたっても取れなければ、あきらめる
+    if (bot.chest && (bot.chest.exp !== exp || bot.chest.floor !== exp.save.currentRun.floor || !(exp.pickups ?? []).includes(bot.chest.p))) bot.chest = null;
+    if (bot.chest && exp.turnCount - bot.chest.at > 80) { bot.skip.add(bot.chest.p); bot.chest = null; }
+    if (!bot.chest) {
+      const p = chests.find((c) => !bot.skip.has(c) && nextStepToward(exp, c));   // 届かない宝箱は、あきらめる
+      if (p) bot.chest = { p, at: exp.turnCount, floor: exp.save.currentRun.floor, exp };
+    }
+    if (bot.chest && nextStepToward(exp, bot.chest.p)) goal = bot.chest.p;
   }
   const step = nextStepToward(exp, goal) ?? (stuck ? null : nextStepToward(exp, goal, true));
   const blocker = step ? exp.unitAt(hero.tx + step.dx, hero.ty + step.dy) : null;
-  if (blocker && blocker.kind !== 'enemy' && blocker.kind !== 'ally') { exp.buffer = { kind: 'wait', age: 0 }; return; }   // 2026-12-05：階段の上に冒険者（捧げの儀式の途中）など。どくまで待つ
+  if (blocker && blocker.kind !== 'enemy' && !passable(blocker)) { exp.buffer = { kind: 'wait', age: 0 }; return; }   // 2026-12-05：階段の上に冒険者（捧げの儀式の途中）など。どくまで待つ
   // 2026-12-22：同じ番に、同じ一歩が何度も通らない（限界で叩けない子が道をふさいでいる・罠で動けない）：足踏みして、番を進める。前は、時間切れまで押し続けていた
   const key = step ? `${exp.turnCount}:${hero.tx},${hero.ty}:${step.dx},${step.dy}` : null;
   bot.tries = key && key === bot.key ? bot.tries + 1 : 0;
@@ -413,6 +422,10 @@ function botSkill(exp) {
   return false;
 }
 
+// 位置を入れ替えて通れる相手（仲間・捕まっても倒れてもいない冒険者。explore/heroActions.moveBump と同じ）
+//   2026-12-28：前は、冒険者を通れないと思っていて、戸口に立たれると、時間切れまで足踏みしていた
+const passable = (u) => u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv?.binders?.length && !(u.adv?.down > 0));
+
 // 幅優先探索で、目的地への最初の1歩
 function nextStepToward(exp, goal, throughEnemies = false) {
   const { hero, map } = exp;
@@ -439,7 +452,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
         if (prev.has(k)) continue;
         if (fakes.has(k) && k !== target) continue;   // 夢魔の寝室：偽の出口は避けて通る（出口が灯る前の「出口」は、みな偽物）
         const occ = exp.unitAt(nx, ny);
-        if (occ && occ.kind !== 'ally' && !(throughEnemies && occ.kind === 'enemy') && k !== target) continue;   // 仲間とは入れ替われる
+        if (occ && !passable(occ) && !(throughEnemies && occ.kind === 'enemy') && k !== target) continue;   // 仲間とは入れ替われる
         prev.set(k, cur);
         queue.push(k);
       }
@@ -609,6 +622,13 @@ if (ONLY) {
   console.log('技（名前が出た回数）：', Object.entries(GIRL_TALLY.skills).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('・'));
   for (const [k, list] of Object.entries(GIRL_TALLY.meters)) console.log(`冒険の終わりの ${k}：平均 ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}・最大 ${Math.max(...list)}（${list.length} 回）`);
   for (const [t, n] of Object.entries(GIRL_TALLY.notes)) console.log(`${t}：${n} 回`);
+}
+{
+  const VIA = { vessel: '器', trap: '罠', chant: '詠唱', deep: '深い階', cauldron: '大釜', carry: '尾に呑まれて' };
+  const seen = stats.filter((s) => s.summons.length);
+  const via = {};
+  for (const s of stats) for (const x of s.summons) via[x.via] = (via[x.via] ?? 0) + 1;
+  console.log(`召喚の子：出た冒険 ${pct(seen.length)}・合わせて ${stats.reduce((n, s) => n + s.summons.length, 0)} 人（${Object.entries(via).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${VIA[k] ?? k} ${n}`).join('・') || 'なし'}）`);
 }
 if (Object.keys(HUNT_TALLY).length) console.log(`誘惑して狩る：${Object.entries(HUNT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);
 if (Object.keys(PLOT_TALLY).length) console.log(`組み合わせの企み：${Object.entries(PLOT_TALLY).map(([k, n]) => `${k} ${n}`).join("・")}`);

@@ -138,6 +138,11 @@ export class Exploration extends Emitter {
     return { x, y };
   }
 
+  /** 主人公が、いまの場所から歩いて行けるマスか（女の子が立っていても、よい）。飛ばす先に使う：閉じた牢の中へ飛ばされて、出られなくなっていた（2026-12-28） */
+  walkableFromHero(x, y) {
+    return !this.heroDist || this.heroDist[y * this.map.w + x] >= 0;
+  }
+
   // 主人公が動いたあとに呼ぶ。視界・歩数地図・階段の判定・図鑑への登録を更新する
   refresh() {
     const h = this.hero;
