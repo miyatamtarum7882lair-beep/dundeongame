@@ -6,16 +6,17 @@
 //   ・部屋の壁の絵に、もともと窓があるところ（玄関・礼拝堂・厨房・洗濯場・研究室・音楽室・城の高窓・学園の教室…）は、その窓から。
 //     窓の無い部屋（図書室・舞踏室・大食堂・肖像の間・時計の間・大浴場・お仕置き部屋）には、部屋に合う窓を足す（NEW。絵もここ）
 //   光の床への落ち方：窓の高さ h の点は、床の「影の向き × h」の所に落ちる。だから、窓の下は壁ぎわ、窓の上は遠くに映る
-import { TILE } from '../dungeon/generate.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
 import { glSceneActive, glQuad } from './glScene.js';
-import { torchAt } from './dungeon3d.js';
-import { hash, wallOfKindAt } from './room3dKit.js';
+import { wallOfKindAt } from './room3dKit.js';
 import { chapelWindowAt, GLASS_COLS } from './chapel3d.js';
 import { castleWallStyle } from './castleView.js';
-import { academyWindowAt } from './academy3d.js';
 import { innShojiAt } from './east3d.js';
+import { hashRoom } from './cellHash.js';
+import { TILE } from '../dungeon/tiles.js';
+import { academyWindowAt } from './academy/walls.js';
+import { torchAt } from './stone/walls.js';
 
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
@@ -150,7 +151,7 @@ function castArt(shape, col, seed) {
       outline();
       g.clip();
       if (shape === 'stained') {   // 色ガラス：ひし形の色の面と、上の薔薇窓
-        for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) { g.fillStyle = `rgb(${GLASS_COLS[Math.floor(hash(i * 3 + seed, j, 5) * GLASS_COLS.length)]})`; g.fillRect(X + (i * W) / 6, Y + (j * H) / 12, W / 6 + 0.5, H / 12 + 0.5); }
+        for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++) { g.fillStyle = `rgb(${GLASS_COLS[Math.floor(hashRoom(i * 3 + seed, j, 5) * GLASS_COLS.length)]})`; g.fillRect(X + (i * W) / 6, Y + (j * H) / 12, W / 6 + 0.5, H / 12 + 0.5); }
         g.fillStyle = 'rgb(255,120,180)'; g.beginPath(); g.ellipse(X + W / 2, Y + 24, 20, 16, 0, 0, Math.PI * 2); g.fill();
         g.fillStyle = 'rgb(255,220,238)'; for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; g.beginPath(); g.ellipse(X + W / 2 + Math.cos(a) * 11, Y + 24 + Math.sin(a) * 9, 4.4, 3.6, 0, 0, Math.PI * 2); g.fill(); }
       } else { g.fillStyle = `rgb(${col})`; g.fillRect(X, Y, W, H); }
@@ -305,7 +306,7 @@ function frameArt(w, A) {
     const sky = g.createLinearGradient(0, y0, 0, y1);
     sky.addColorStop(0, A.sky[0]); sky.addColorStop(0.5, A.sky[1]); sky.addColorStop(1, A.sky[2]);
     g.fillStyle = sky; g.fillRect(x0, y0, cw, ch);
-    g.fillStyle = '#ffffff'; for (let k = 0; k < 14 * A.stars; k++) g.fillRect(x0 + hash(k, 1, 3) * cw, y0 + hash(k, 2, 3) * ch * 0.7, 1.2, 1.2);
+    g.fillStyle = '#ffffff'; for (let k = 0; k < 14 * A.stars; k++) g.fillRect(x0 + hashRoom(k, 1, 3) * cw, y0 + hashRoom(k, 2, 3) * ch * 0.7, 1.2, 1.2);
     if (A.orb) {
       const r = Math.min(9, cw * 0.17), mx = cx + cw * 0.14, my = y0 + ch * (A.orb.kind === 'sun' ? 0.62 : 0.34);
       const gl = g.createRadialGradient(mx, my, 0, mx, my, r * 3.4);
@@ -315,8 +316,8 @@ function frameArt(w, A) {
       if ((A.orb.phase ?? 1) < 0.9) { g.fillStyle = A.sky[1]; g.beginPath(); g.arc(mx - r * 0.7, my - r * 0.3, r * 0.92, 0, Math.PI * 2); g.fill(); }
     }
     g.fillStyle = A.sil[1];   // 庭の木立
-    g.beginPath(); g.moveTo(x0, y1); for (let k = 0; k <= 7; k++) g.lineTo(x0 + (cw * k) / 7, y1 - ch * (0.1 + 0.13 * hash(k, 8))); g.lineTo(x1, y1); g.closePath(); g.fill();
-    if (A.rain) { g.strokeStyle = 'rgba(200,214,255,0.4)'; g.lineWidth = 1; for (let k = 0; k < 16; k++) { const rx = x0 + hash(k, 4) * cw, ry = y0 + hash(k, 5) * ch; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 1.5, ry + 9); g.stroke(); } }
+    g.beginPath(); g.moveTo(x0, y1); for (let k = 0; k <= 7; k++) g.lineTo(x0 + (cw * k) / 7, y1 - ch * (0.1 + 0.13 * hashRoom(k, 8))); g.lineTo(x1, y1); g.closePath(); g.fill();
+    if (A.rain) { g.strokeStyle = 'rgba(200,214,255,0.4)'; g.lineWidth = 1; for (let k = 0; k < 16; k++) { const rx = x0 + hashRoom(k, 4) * cw, ry = y0 + hashRoom(k, 5) * ch; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - 1.5, ry + 9); g.stroke(); } }
     g.fillStyle = 'rgba(255,255,255,0.16)';   // ガラスの照り
     g.beginPath(); g.moveTo(x0 + 2, y1); g.lineTo(x0 + cw * 0.5, y0); g.lineTo(x0 + cw * 0.72, y0); g.lineTo(x0 + cw * 0.22, y1); g.closePath(); g.fill();
     g.fillStyle = w.frame; g.strokeStyle = w.frame;   // 桟

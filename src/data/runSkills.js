@@ -177,13 +177,22 @@ export function skillParams(B, id, level = 1) {
   return out;
 }
 
-/** 説明文（数値入り。スキルはクールダウンも）。level：そのレベルの数値で（候補では、次のレベル） */
-export function runSkillDesc(skill, B, level = 1) {
+/** スキルの種類の名前：固有技・範囲技（拳は武器技）・汎用・汎用・動き・武器の能力 */
+export function skillKindName(s) {
+  if (!s.active) return s.weapon ? '武器の能力' : '';
+  if (s.tech) return s.tech === 'sig' ? '固有技' : s.weapon === 'fist' ? '武器技' : '範囲技';
+  return s.move ? '汎用・動き' : '汎用';
+}
+/** 効き目の文（数値入り）。level：そのレベルの数値で（候補では、次のレベル） */
+export function skillEffect(skill, B, level = 1) {
   const R = B.runSkills;
-  const a = skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active;
-  const text = skill.desc(R.values, a);
-  const tag = skill.active ? (skill.tech === 'sig' ? '【固有技】' : skill.tech ? (skill.weapon === 'fist' ? '【武器技】' : '【範囲技】') : skill.move ? '【汎用・動き】' : '【汎用】') : (skill.weapon ? '【武器の能力】' : '');
-  return skill.active ? `${tag}${text}。使うと ${a[skill.id].cooldown} ターン使えない` : `${tag}${text}`;
+  return skill.desc(R.values, skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active);
+}
+/** 説明文：種類・効き目・クールダウンを 1 行に（店・ログ） */
+export function runSkillDesc(skill, B, level = 1) {
+  const kind = skillKindName(skill);
+  const text = `${kind ? `【${kind}】` : ''}${skillEffect(skill, B, level)}`;
+  return skill.active ? `${text}。使うと ${skillParams(B, skill.id, level).cooldown} ターン使えない` : text;
 }
 
 // 次のレベルで変わるものの名前（skillLevelDiff）。fmt：値の見せ方

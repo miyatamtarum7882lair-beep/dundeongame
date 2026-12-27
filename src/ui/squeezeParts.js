@@ -9,7 +9,7 @@
 //   2026-12-13：胸・お尻は、左右がぴったり寄ってゲージを挟みこむ（ゲージは上と下だけ見える）。押すと、合わせ目で押しつぶし合う
 //               足・お尻には「踏みつけ」もある（drawStomp）：上から降りてきて、ゲージの先を踏みつぶす
 
-import { fxImg, drawFxBox, drawFxMorph } from './fxImages.js';
+import { fxImg, fxPreload, drawFxBox, drawFxMorph } from './fxImages.js';
 import { clamp01 } from '../core/util.js';
 
 const SKIN_HI = '#fff3ec';
@@ -20,7 +20,7 @@ const LACE = '#ffe3f0';
 
 // ---------------- 画像（あれば。ui/fxImages.js） ----------------
 const img = (n) => fxImg(`squeeze_${n}`);
-for (const n of ['foot_l_press', 'foot_l_spread', 'foot_stomp_press', 'mouth_open', 'mouth_suck', 'bust_l_press', 'hip_l_press', 'hand_front_grip', 'hand_front_open']) img(n);   // 形ちがい（2026-12-20（2））：先に読みこむ
+for (const n of ['foot_l_press', 'foot_l_spread', 'foot_stomp_press', 'mouth_open', 'mouth_suck', 'bust_l_press', 'hip_l_press', 'hand_front_grip', 'hand_front_open']) fxPreload(`squeeze_${n}`);   // 形ちがい（2026-12-20（2））：先に読みこむ
 
 // ---------------- 胸・お尻（左右から挟む） ----------------
 /**

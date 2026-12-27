@@ -5,13 +5,14 @@
 //       乗る：ゲージが空になる。「刷り込み」が 1 つ重なり、次に満タンになっても必ず誘われる（続けて使われる）
 //       断る：ゲージはそのまま、次の一撃の威力が上がる。しばらくは誘ってこない。刷り込みが 1 つ薄れる
 //   ・刷り込み：構えるたびに、我慢が削れる（あの子の声がよみがえる）
-//   ・ヒールの音：ヒールを履いた子に「足」で果てさせられると、ヒールの足音が聞こえるだけで我慢が削れる（main.js の足音から heelStepHeard）
+//   ・ヒールの音：ヒールを履いた子に「足」で果てさせられると、ヒールの足音が聞こえるだけで我慢が削れる（app/wire/explore.js の足音から heelStepHeard）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { CHARGE, FIN, HEEL, HEEL_GIRLS, finisherOf, pick } from '../data/heroFinisher.js';
+import { CHARGE, FIN, HEEL, HEEL_GIRLS, finisherOf } from '../data/heroFinisher.js';
+import { pick } from '../core/util.js';
+import { alive } from './unitQuery.js';
 
 // 役目のある子は、溜めの最中に誘ってこない
 const BUSY_KEYS = ['caged', 'seated', 'dormant', 'perch', 'npcOnly', 'decoyOf', 'prop', 'sosHide', 'baitHide', 'bait', 'hungry', 'huntFleeing', 'npcHold', 'bonding', 'greeter', 'stairsGuard', 'rescueGuard', 'hiding'];
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
 export const heroFinisherMethods = {
   finCfg() {
@@ -292,7 +293,7 @@ export const heroFinisherMethods = {
   },
 
   /**
-   * ヒールの足音が聞こえた（main.js の足音から。敵の 1 歩ごと）：印があれば、1 ターンに 1 回、我慢が削れる。
+   * ヒールの足音が聞こえた（app/wire/explore.js の足音から。敵の 1 歩ごと）：印があれば、1 ターンに 1 回、我慢が削れる。
    *   削れたら true（足音を少し大きく鳴らす）
    */
   heelStepHeard(u) {

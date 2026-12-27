@@ -9,8 +9,7 @@
 import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { BURST_AIM, RELEASE_LINES } from '../data/burstRelease.js';
-
-const pickOf = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
+import { pickLine } from '../core/util.js';
 
 export const releaseMethods = {
   /** その子の負けぐせ（永続） */
@@ -87,7 +86,7 @@ export const releaseMethods = {
     const L = BURST_AIM[e.speciesId];
     if (!L?.again || !this.burstHabitOf(e.speciesId) || e.habitGreeted) return;
     e.habitGreeted = true;
-    this.speak(e, pickOf(L.again));
+    this.speak(e, pickLine(L.again));
   },
 
   /** 主人公のターンの終わり：出しきりの誘い（暴発のあと、余韻が明けて、濃さが残っていれば） */

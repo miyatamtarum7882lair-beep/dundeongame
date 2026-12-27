@@ -5,7 +5,9 @@
 //     完成：次の絶頂で、吸われる量 ×harvestMul。溶けこんだノードもぜんぶ、彼女へ（近くにいなくても、紋を伝って届く）。果てると、墨が流れるように消える。
 //   書きかけの淫紋は、dryTurns ターン書き足されないと、乾いて薄れる。見えない所では書けない。彼女を倒すと、紋は流れて消える
 //   HUD の演出は ui/brushCrestFx.js（管をなぞる筆・一画ずつ増える紋・完成して脈打つ紋）
-import { cfg, turnOf, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, face } from './common.js';
+import { seen, say, busy, waver, colorOf, hud, face } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'brushSensei';
 const KEY = 'crest';
@@ -15,18 +17,18 @@ export const crestMech = {
   status: (st) => ({ label: st.done ? '淫紋（完成）' : `淫紋 ${st.strokes}/${st.max} 画`, detail: st.done ? '次の絶頂で収穫' : '' }),
   /** 絶頂で吸われるノードの上乗せ（combatDensity.climaxWebCount） */
   webMelt(st) {
-    return Math.floor(st.strokes / Math.max(1, cfg(this, ID).nodeEvery ?? 2));
+    return Math.floor(st.strokes / Math.max(1, kitOf(this, ID).nodeEvery ?? 2));
   },
   /** 完成した紋の上で果てると、吸われる量が増える */
   climaxMul(st) {
-    return st.done ? cfg(this, ID).harvestMul ?? 1.5 : 1;
+    return st.done ? kitOf(this, ID).harvestMul ?? 1.5 : 1;
   },
   /** 完成した紋：溶けこんだノードは、ぜんぶ彼女へ */
   nodeTaker(st) {
     return st.done ? this.acaUnit(st) : null;
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (st.done || busy(this)) return;
     const turn = turnOf(this);
     // 見えていれば、strokeEvery ターンに 1 画（番は使わない。離れた所から、筆だけがのびてくる）
@@ -41,7 +43,7 @@ export const crestMech = {
     this.emit('se', { id: 'crestPulse', gain: 1.0 });
     note(this, '淫紋が光る……吸われる量が増えて、溶けたウェブも、紋を伝って', st.color, { size: 19, dy: 150, life: 2.4 });
     if (girl) this.later(0.6, () => say(this, girl, 'harvest'));
-    log(this, `書き上がった淫紋の上で果てた（吸われる量 ×${cfg(this, ID).harvestMul ?? 1.5}。濃さに溶けこんだウェブは、${st.name}へ）`);
+    log(this, `書き上がった淫紋の上で果てた（吸われる量 ×${kitOf(this, ID).harvestMul ?? 1.5}。濃さに溶けこんだウェブは、${st.name}へ）`);
   },
   /** 果て終わった：墨が流れて消える（書きかけも） */
   climaxEnd(st) {
@@ -59,7 +61,7 @@ export const crestMech = {
     /** n 画書く（紋が無ければ、書きはじめる）。書いた画数を返す */
     crestStroke(e, n = 1) {
       if (!alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff6fa0');
       let st = this.aca(KEY);
       if (st && st.by !== e.id) return 0;   // ほかの先生の紋が、もうある
@@ -108,7 +110,7 @@ export const brushSenseiKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'brCrest') this.crestStroke(e, 1);
-    if (pl.skillId === 'brBig') this.crestStroke(e, cfg(this, ID).bigStrokes ?? 2);
+    if (pl.skillId === 'brBig') this.crestStroke(e, kitOf(this, ID).bigStrokes ?? 2);
   },
   /** 誘い：受けると、すぐ一画。断ると、筆先で、宙に「ざこ」と書いて消す */
   choice(e, skillId, answer) {

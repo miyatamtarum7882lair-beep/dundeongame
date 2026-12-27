@@ -1,15 +1,16 @@
 // File: src/ui/hudBarFx.js
-// 左上の HP・我慢のバーの、減ったときの演出（2026-12-11）。バーそのものは ui/exploreHud.js（毎フレーム、いまの値で描く）。
+// 左上の HP・我慢のバーの、減ったときの演出（2026-12-11）。バーそのものは ui/hud/heroBars.js（毎フレーム、いまの値で描く）。
 //   ここは毎フレーム値を見て、減ったら：減った分が白っぽい「なごり」で残ってから追いつく・バーのふちが光る・
 //   減った所から欠片（HP はハートのかけら・我慢はしずく）がこぼれる・「-N」が浮かぶ。増えたときは何もしない
 //   HP は絶頂のときだけ減る（大きな出来事）ので、我慢より強く。点滅はしない
 //   2026-12-15：チャームポイントで直接責められているあいだは、我慢のしずくが、その子のチャームポイントへ吸い寄せられる（pullTo）。
 //     減ったことは onDrop で知らせる（吸われる流れ：ui/charmStrikeView.js siphon）
 import { drawShape } from './fxShapes.js';
+import { HERO_BARS } from './hud/heroBars.js';
 
 const BARS = {
-  hp: { x: 16, y: 16, w: 200, h: 10, ghost: '#fff0f6', glow: '#ff4f86', chip: '#ff6b8a', text: '#ff9fb6', label: 'HP' },
-  mp: { x: 16, y: 32, w: 200, h: 10, ghost: '#e3f4ff', glow: '#7ecbff', chip: '#8fd3ff', text: '#bfe6ff', label: '我慢' }
+  hp: { ...HERO_BARS.hp, ghost: '#fff0f6', glow: '#ff4f86', chip: '#ff6b8a', text: '#ff9fb6', label: 'HP' },
+  mp: { ...HERO_BARS.mp, ghost: '#e3f4ff', glow: '#7ecbff', chip: '#8fd3ff', text: '#bfe6ff', label: '我慢' }
 };
 const HOLD = 0.35;      // なごりが残る秒
 const CATCH = 0.55;     // なごりが追いつく秒

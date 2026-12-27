@@ -6,10 +6,11 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES_BY_ID, stageUnlocked, spawnWeightsFor, FINAL_STAGE_ID, stageRoster } from '../src/data/stages.js';
 import { BGM_SONGS } from '../src/data/bgmSongs.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 const SC = B.stages.east;
 const FLOORS = SC.dungeon.floorsPerDungeon;

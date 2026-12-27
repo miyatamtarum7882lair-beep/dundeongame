@@ -18,10 +18,11 @@
 //   2026-12-18（2）：下から出すのをやめた。蹴り上げ・つま先は、右から振り子のように振りこむ（腰は右上。足の甲／つま先が、ふたつのあいだへ）。
 //     膝も右から。かかとは上から（いままでどおり）。脚は大きく（LEG_H）、ふくらはぎから先は薄く消える（fadedImg。画面のまん中で絵が切れない）。
 //     当たりは強く：大きな輪・ハートの衝撃の輪・集中線・桃色の光・雫とハートを多めに。当たったあとは、ふたつがじんじん うずく（ache。combatKick.kickAcheStep）
-import { fxImg, drawFxBox } from './fxImages.js';
+import { fxImg, fxPreload, drawFxBox } from './fxImages.js';
 import { drawOnoma, onomaPose } from './onoma.js';
 import { KICK_TYPES } from '../data/kickLines.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { heart, star } from './drawKit.js';
 
 const PLANS = {
   up: { end: 0.95, hits: [{ at: 0.13, power: 1, words: ['ドスッ♡'] }] },
@@ -33,14 +34,12 @@ const PLANS = {
 const LIFT = 0.13;      // 振り上げにかかる秒（ここで当たる）
 const HOLD = 0.3;       // 蹴り上げたまま
 const BACK = 0.78;      // 引っこめ終わる
-const END = 0.95;
 const SPRING = 150;     // ぶら下がったものを戻す強さ
 const DAMP = 4.6;       // 揺れの収まり
 const easeIn = (u) => u * u * u;
 const easeOut = (u) => 1 - (1 - u) * (1 - u);
 
-fxImg('kick_leg');   // 先に読みこむ
-fxImg('kick_knee');
+fxPreload('kick_leg', 'kick_knee');   // 先に読みこむ
 // 脚の画像（kick_leg.png・384×1024）の、当たる所の画素（2026-12-18）。靴は足の裏を上にして、つま先は左上・ヒールの先は右上
 //   2026-12-18（2）：蹴り上げは、足の甲（つま先から足首へのびる、左のふち）。（3）描き直した絵で測りなおし
 const LEG_HIT = { point: [148, 110], toe: [20, 35], heel: [320, 6] };
@@ -881,21 +880,3 @@ function spring() {
   return { x: 0, y: 0, vx: 0, vy: 0, imp: 0 };
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}
-
-function star(g, x, y, s) {
-  g.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-    const r = i % 2 ? s * 0.35 : s;
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fill();
-}

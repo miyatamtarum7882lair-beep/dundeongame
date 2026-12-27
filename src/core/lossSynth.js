@@ -10,8 +10,8 @@
 //     ・拘束中に、その子のウェブが進んだ：低いうなりの上で、短調の音が一段ずつ上っていく（相手が育つ＝こちらの損）
 //   部品は synthParts（鈴・息・鼻声・泡）。音の部品の数（audio.js の maxSources）を食いすぎないよう、1 つの音で 40 個ほどまで
 import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, hum, suckReal } from './synthParts.js';
-import { jit } from './enemySynth.js';
 import { clamp01 } from './util.js';
+import { jit } from './synth/parts.js';
 
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 

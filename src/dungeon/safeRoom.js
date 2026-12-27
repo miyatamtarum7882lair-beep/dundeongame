@@ -7,9 +7,9 @@
 //   場所：開けた 5×5 の床があればそこ。無ければ、床のとなりの岩を掘って作る。数値は balance.safeRoom（仮）
 //   どちらも無いとき（2026-12-19。サキュバス学園の教室棟：机が 1 つおきに並び、掘れる岩も無い）：机などの、どけられる置き物を片づけて作る
 //     繁華街のカジノの館も（2026-12-22）：テーブルの列のあいだが 3〜4 マスで、並び方によっては開けた 5×5 が無く、100 回に 1 回ほど、部屋が無かった
-import { TILE, DECO } from './generate.js';
 import { chebyshev } from './gridMath.js';
 import { ACADEMY_TERRAINS, academyMovable } from './academyTerrains.js';
+import { TILE, DECO } from './tiles.js';
 
 export const SAFE_SIZE = 5;
 

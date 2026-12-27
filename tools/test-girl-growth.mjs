@@ -125,7 +125,7 @@ function setup(species) {
   const allow = [
     /combatCarryDest\.js/,        // 大釜：召喚された子の強さ（育ちではない）
     /girls\/summon\/index\.js/,   // レベルが目の前で移る技（移った数そのものが、技の中身）
-    /combatCompanion\.js|plumpGal\.js|combatRunSkill\.js|combatSkills\.js|combatScent\.js/,   // 仲間・冒険者・勇者のスキル・焦らしの腕前
+    /companion\/\w+\.js|plumpGal\.js|combatRunSkill\.js|combatSkills\.js|combatScent\.js/,   // 仲間・冒険者・勇者のスキル・焦らしの腕前
     /combatDistrict\.js/          // 街の子が「この階のあいだ」強くなる
   ];
   const bad = [];

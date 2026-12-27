@@ -6,8 +6,9 @@
 //   最後の段は、ぎゅうっと、しごききる（大きな輪）。そのあと、ふっと持ち上がって離れる。
 //   誘いを断ると、胸が、管の両わきで、たぷんと揺れて、帰っていく（はさまない）。
 //   胸は、届いた絵（ui/chestArt.js の press）。読みこめるまで・無いときは、色だけ合わせた仮の絵
-import { PINK, Bits, ChestSway, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { PINK, Bits, ChestSway, easeOut, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
+import { clamp01 } from '../core/util.js';
 
 const LATEX = { light: '#9585aa', mid: '#3b2d49', shade: '#1d1626', deep: '#0c0911' };
 const PEEK = 1.4;

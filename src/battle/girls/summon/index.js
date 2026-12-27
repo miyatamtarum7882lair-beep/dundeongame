@@ -6,27 +6,16 @@
 //   主人公は自分では歩かない：運ぶ・引く・ワープは、どれも女の子がする（warpArm・pullHeroToward）
 //   まとめてどっぴゅん♡（2026-12-12。全員の技。予告 1 ターン）：耐性をぜんぶまとめて、束ごと搾る（ui/statSqueezeFx.js の「まとめて」）。
 //     ウェブで、鍛えた能力（攻撃力・会心率）もいっしょに搾るようになる。数値は kit の doppyun*（data/summonGirls.js の SUMMON_KIT_COMMON）
-import { webCfg } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
 import { SUMMON_TABLE, SUMMON_COMMON, DOPPYUN_SKILLS } from '../../../data/summonGirls.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
-import { pick, addMeter } from '../common.js';
+import { addMeter, turnOf, heroOf, distTo, kitOf, log, note, sayFrom } from '../common.js';
 import { expNeeded } from '../../damage.js';
 import { tentacleOf } from '../../../data/tentacles.js';   // 触手（2026-12-17）
 
-const turnOf = (c) => c.exp.turnCount ?? 0;
-const say = (c, e, key) => { const l = STAGE5_DIALOGUE[e.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
-const cfg = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
-const hero = (c) => c.exp.hero;
-const distTo = (c, e) => chebyshev(e.tx, e.ty, hero(c).tx, hero(c).ty);
+const say = sayFrom(STAGE5_DIALOGUE);
 const alive = (c, sp) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.speciesId === sp);
-const log = (c, text) => c.emit('log', 'girlNote', { text });
-function note(c, text, color = '#ff9fd0', { delay = 0, size = 16, dy = 96 } = {}) {
-  const h = hero(c);
-  if (!h) return;
-  c.fx({ type: 'callout', delay, x: c.body(h).x, y: c.head(h).y - dy, text, color, size, life: 1.8 });
-}
 /** 果てさせた子たち（拘束していた子・ひとりで果てさせた子） */
 function climaxers(c) {
   return [...(c.climaxBinders?.() ?? []).map((b) => b.unit), c.climaxBy, ...(c.solo?.units ?? [])].filter(Boolean);
@@ -44,7 +33,7 @@ export function squeezeResist(c, e, { mul = 1, attr = null, tail } = {}) {
   const parts = attr ? [attr] : (ENEMIES_BY_ID[e.speciesId]?.sourceAttrs ?? [ENEMIES_BY_ID[e.speciesId]?.attr ?? 'bust']);
   const a = parts.find((p) => (c.p.resistances[p] ?? 0) > floor) ?? null;
   if (!a) return 0;
-  const amt = Math.max(1, Math.round((SUMMON_COMMON.resistPer ?? 3) * (SUMMON_COMMON.resistMul ?? 2) * mul * (cfg(c, e.speciesId).squeezeMul ?? 1)));
+  const amt = Math.max(1, Math.round((SUMMON_COMMON.resistPer ?? 3) * (SUMMON_COMMON.resistMul ?? 2) * mul * (kitOf(c, e.speciesId).squeezeMul ?? 1)));
   return c.harvestTake(e, 'resist', a, Math.min(amt, (c.p.resistances[a] ?? 0) - floor), { quiet: true, delay: 0.35, tail });
 }
 
@@ -63,7 +52,7 @@ export function levelTransfer(c, e, n, label = 'レベル') {
   const moved = Math.max(0, lv0 - hs.level);
   if (!moved) return 0;
   e.level += moved;
-  const h = hero(c);
+  const h = heroOf(c);
   const hb = c.body(h);
   const eb = c.body(e);
   // 続けて移ったときは、数字が重ならないよう少しずつ上へ
@@ -85,7 +74,7 @@ export function levelTransfer(c, e, n, label = 'レベル') {
  */
 export function doppyun(c, e) {
   if (!e || !c.p?.resistances || !c.harvestTake) return 0;
-  const K = cfg(c, e.speciesId);
+  const K = kitOf(c, e.speciesId);
   const floor = c.B.resist?.floor ?? -100;
   const per = Math.max(1, Math.round((K.doppyunPer ?? 6) * (K.squeezeMul ?? 1)));
   const tl = tentacleOf(e.speciesId);
@@ -125,7 +114,7 @@ function withCommon(kit) {
       else if (pl?.skillId && !pl.blocked) {
         squeezeResist(this, e);
         // ウェブ：技が当たるたびに、レベルもひと口（levelSip：確率）
-        const sip = cfg(this, e.speciesId).levelSip ?? 0;
+        const sip = kitOf(this, e.speciesId).levelSip ?? 0;
         if (sip > 0 && Math.random() < sip) levelTransfer(this, e, 1, 'ひと口');
       }
       return own.skillHit?.call(this, e, pl);
@@ -135,7 +124,7 @@ function withCommon(kit) {
       return own.strikeHit?.call(this, e, k);
     },
     bindStart(e, skillId) {
-      const n = Math.max(1, Math.round(cfg(this, e.speciesId).bindSqueeze ?? 1));
+      const n = Math.max(1, Math.round(kitOf(this, e.speciesId).bindSqueeze ?? 1));
       for (let i = 0; i < n; i++) squeezeResist(this, e);
       return own.bindStart?.call(this, e, skillId);
     }
@@ -148,7 +137,7 @@ const tongueFiendKit = {
   id: TF,
   /** 拘束のあいだ、1 秒ごとにレベルが移る（舌巻きのキス・深いキス） */
   bindSecond(e, b) {
-    const K = cfg(this, TF);
+    const K = kitOf(this, TF);
     b.tfAcc = (b.tfAcc ?? 0) + this.hs.level * (K.levelPerSec ?? 0.004);
     if (b.tfAcc < 1) return;
     const n = Math.floor(b.tfAcc);
@@ -157,7 +146,7 @@ const tongueFiendKit = {
   },
   /** 舐めとりの雨：彼女のまわりのこぼれ経験値を、ぜんぶ舐めとる */
   strikeHit(e) {
-    const r = cfg(this, TF).lickR ?? 3;
+    const r = kitOf(this, TF).lickR ?? 3;
     const near = (this.spills?.() ?? []).filter((s) => (s.kind === 'exp' || s.kind === 'npc') && chebyshev(s.x, s.y, e.tx, e.ty) <= r);
     for (const s of near) this.spillPick?.(e, s);
     if (near.length) { note(this, `こぼれた経験値 ${near.length} つを、ぜんぶ舐めとられた……`, '#e0307a'); say(this, e, 'lick'); }
@@ -167,7 +156,7 @@ const tongueFiendKit = {
   },
   choice(e, skillId, answer) {
     if (skillId !== 'tfAsk') return;
-    const K = cfg(this, TF);
+    const K = kitOf(this, TF);
     if (answer === 'accept') {
       const keep = Math.max(1, this.mpFloor?.() ?? 1);
       const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * (K.askMpRate ?? 0.25)), this.hs.mp - keep));
@@ -180,7 +169,7 @@ const tongueFiendKit = {
   },
   /** 舌の届く間合い：2〜3 マスでも、舌で舐めてくる */
   weights(e, actions, dist) {
-    const reach = cfg(this, TF).reach ?? 3;
+    const reach = kitOf(this, TF).reach ?? 3;
     for (const a of actions) {
       if (a.skillId === 'tfReach' || a.skillId === 'tfSlurp') a.weight = dist >= 2 && dist <= reach ? a.weight * 4 : a.weight * 0.5;
     }
@@ -195,14 +184,14 @@ const tongueFiendKit = {
 // ---------------- 2 角の背教シスター：罪・告解・赦し ----------------
 const HN = 'hornNun';
 const SIN = `${HN}.sin`;
-const addSin = (c, n) => addMeter(c, SIN, n, { max: cfg(c, HN).sinMax ?? 20, label: '罪', color: '#b01838', popupAt: 1 });
+const addSin = (c, n) => addMeter(c, SIN, n, { max: kitOf(c, HN).sinMax ?? 20, label: '罪', color: '#b01838', popupAt: 1 });
 const hornNunKit = {
   id: HN,
-  drainMul() { return 1 + (cfg(this, HN).sinMul ?? 0.05) * this.meter(SIN); },
+  drainMul() { return 1 + (kitOf(this, HN).sinMul ?? 0.05) * this.meter(SIN); },
   /** 告解室：我慢が 0 に近いほど、深く（長く）吸われる */
   bindMul(e) {
     const low = this.hs.mp <= this.hs.maxMp * 0.3;
-    return low ? cfg(this, HN).confessLowMul ?? 1.6 : 1;
+    return low ? kitOf(this, HN).confessLowMul ?? 1.6 : 1;
   },
   /** 告解室（拘束）が終わると、罪 +1 */
   bindEnd(e) { addSin(this, 1); say(this, e, 'sin'); },
@@ -216,7 +205,7 @@ const hornNunKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'hnAsk' || answer !== 'accept') return;
     const hs = this.hs;
-    const heal = Math.round(hs.maxHp * (cfg(this, HN).forgiveHp ?? 0.05));
+    const heal = Math.round(hs.maxHp * (kitOf(this, HN).forgiveHp ?? 0.05));
     hs.hp = Math.min(hs.maxHp, hs.hp + heal);
     addSin(this, 2);
     this.fallSting?.(0.8);   // 赦されるほど、堕ちる
@@ -229,7 +218,7 @@ const hornNunKit = {
     if (!alive(this, HN).length) return;
     addSin(this, 1);
     if (!byHer(this, HN)) return;
-    const at = cfg(this, HN).sinWeakAt ?? 5;
+    const at = kitOf(this, HN).sinWeakAt ?? 5;
     const n = Math.floor(this.meter(SIN) / at);
     if (n <= 0) return;
     for (let i = 0; i < n; i++) this.gainWeakness?.('bust', 1, { delay: 0.6 + 0.2 * i });
@@ -247,13 +236,13 @@ const GE = 'goldEmpress';
 const PAID = `${GE}.paid`;
 function geBoost(c, e) {
   const n = addMeter(c, PAID, 1, { max: 30, label: '買い取り', color: '#d0a020', popupAt: 1 });
-  e.girlBoost = Math.min(2.5, (e.girlBoost ?? 1) * (1 + (cfg(c, GE).boostPer ?? 0.04)));
+  e.girlBoost = Math.min(2.5, (e.girlBoost ?? 1) * (1 + (kitOf(c, GE).boostPer ?? 0.04)));
   return n;
 }
 /** 払わせる：お金 → 装備（レリック） → レベル。払ったものの名前 */
 function gePay(c, e) {
   const run = c.save.currentRun;
-  const K = cfg(c, GE);
+  const K = kitOf(c, GE);
   const g = Math.floor((run.gold ?? 0) * (K.buyGold ?? 0.2));
   if (g > 0) {
     run.gold -= g;
@@ -276,7 +265,7 @@ function gePay(c, e) {
 const goldEmpressKit = {
   id: GE,
   skillHit(e, pl) {
-    if (pl.skillId === 'geChain') this.pullHeroToward?.(e, cfg(this, GE).pullN ?? 2);
+    if (pl.skillId === 'geChain') this.pullHeroToward?.(e, kitOf(this, GE).pullN ?? 2);
   },
   bindStart(e) {
     if (this.save.currentRun.geOwned && this.bound) this.bound.styleEscapeMul = (this.bound.styleEscapeMul ?? 1) * 1.4;   // 持ち物は、逃げる足が遅い
@@ -293,7 +282,7 @@ const goldEmpressKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'geAsk' || answer !== 'accept') return;
     const run = this.save.currentRun;
-    const add = Math.max(50, Math.round((run.gold ?? 0) * (cfg(this, GE).ownedGold ?? 0.15)) + 100);
+    const add = Math.max(50, Math.round((run.gold ?? 0) * (kitOf(this, GE).ownedGold ?? 0.15)) + 100);
     run.gold = (run.gold ?? 0) + add;
     run.geOwned = true;
     e.lured = true;
@@ -332,9 +321,9 @@ function placeThrone(c, e) {
   for (let i = 0; i < 120 && !at; i++) {
     const x = e.tx + Math.floor(Math.random() * 9) - 4;
     const y = e.ty + Math.floor(Math.random() * 9) - 4;
-    if (map.isWalkable(x, y) && !c.exp.unitAt(x, y) && chebyshev(x, y, hero(c).tx, hero(c).ty) >= 3) at = { x, y };
+    if (map.isWalkable(x, y) && !c.exp.unitAt(x, y) && chebyshev(x, y, heroOf(c).tx, heroOf(c).ty) >= 3) at = { x, y };
   }
-  return c.domainPlace(e, 'seat', { r: cfg(c, TH).throneR ?? 1, turns: 999, label: '玉座', at: at ?? { x: e.tx, y: e.ty }, attr: 'hip' });
+  return c.domainPlace(e, 'seat', { r: kitOf(c, TH).throneR ?? 1, turns: 999, label: '玉座', at: at ?? { x: e.tx, y: e.ty }, attr: 'hip' });
 }
 function carryToThrone(c, e, label = '玉座へ') {
   const t = throneOf(c, e) ?? placeThrone(c, e);
@@ -351,7 +340,7 @@ const throneHipsKit = {
       if (!throneOf(this, e)) placeThrone(this, e);
       // 主人公が玉座にいる：そばへ寄って、上に座る
       const t = throneOf(this, e);
-      if (t && chebyshev(hero(this).tx, hero(this).ty, t.cx, t.cy) <= t.r) { e.lured = true; e.noticed = true; }
+      if (t && chebyshev(heroOf(this).tx, heroOf(this).ty, t.cx, t.cy) <= t.r) { e.lured = true; e.noticed = true; }
     }
   },
   skillHit(e, pl) {
@@ -361,7 +350,7 @@ const throneHipsKit = {
   strikeHit(e) { carryToThrone(this, e, '手さぐりで、玉座へ'); },
   /** 押しつぶし：押すたびに、数字が入れ替わる */
   bindSecond(e, b) {
-    b.thAcc = (b.thAcc ?? 0) + this.hs.level * (cfg(this, TH).levelPerPress ?? 0.003);
+    b.thAcc = (b.thAcc ?? 0) + this.hs.level * (kitOf(this, TH).levelPerPress ?? 0.003);
     if (b.thAcc < 1) return;
     const n = Math.floor(b.thAcc);
     b.thAcc -= n;
@@ -370,11 +359,11 @@ const throneHipsKit = {
   /** 玉座の上では、押しつぶしが重い */
   bindMul(e) {
     const t = throneOf(this, e);
-    return t && chebyshev(hero(this).tx, hero(this).ty, t.cx, t.cy) <= t.r ? 1.5 : 1;
+    return t && chebyshev(heroOf(this).tx, heroOf(this).ty, t.cx, t.cy) <= t.r ? 1.5 : 1;
   },
   weights(e, actions, dist) {
     const t = throneOf(this, e);
-    const onSeat = t && chebyshev(hero(this).tx, hero(this).ty, t.cx, t.cy) <= t.r;
+    const onSeat = t && chebyshev(heroOf(this).tx, heroOf(this).ty, t.cx, t.cy) <= t.r;
     for (const a of actions) {
       if (a.skillId === 'thCrush' && onSeat) a.weight *= 4;
       if (a.skillId === 'thCarry') a.weight = onSeat || dist > 1 ? 0 : a.weight * 2;
@@ -390,9 +379,9 @@ const throneHipsKit = {
 // ---------------- 5 薔薇園の花嫁：メロメロ・ハートの檻 ----------------
 const RB = 'roseBride';
 const MERO = `${RB}.mero`;
-const addMero = (c, n) => addMeter(c, MERO, n, { max: cfg(c, RB).meroMax ?? 10, label: 'メロメロ', color: '#ff6fa8', popupAt: 1 });
+const addMero = (c, n) => addMeter(c, MERO, n, { max: kitOf(c, RB).meroMax ?? 10, label: 'メロメロ', color: '#ff6fa8', popupAt: 1 });
 function meroOverflow(c, e) {
-  const K = cfg(c, RB);
+  const K = kitOf(c, RB);
   c.setMeter(MERO, 0);
   c.placeBarrier?.(e, { shape: 'cage', r: 1, hp: 3, turns: K.cageTurns ?? 3, label: 'ハートの檻' });
   e.lured = true;
@@ -405,21 +394,21 @@ const roseBrideKit = {
   id: RB,
   /** そばにいるだけで、メロメロ +1。溢れると、ハートの檻 */
   turnEnd() {
-    const K = cfg(this, RB);
+    const K = kitOf(this, RB);
     const e = alive(this, RB).find((u) => distTo(this, u) <= (K.near ?? 2));
     if (!e) return;
     if (addMero(this, 1) >= (K.meroMax ?? 10)) meroOverflow(this, e);
   },
   bindStart(e, skillId) {
     if (skillId !== 'rbVow') return;
-    if (addMero(this, cfg(this, RB).vowAdd ?? 3) >= (cfg(this, RB).meroMax ?? 10)) this.later?.(1.0, () => meroOverflow(this, e));
-    const hb = this.body(hero(this));
-    for (let i = 0; i < 3; i++) this.fx({ type: 'burst', delay: 0.3 * i, x: hb.x + (i - 1) * 70, y: this.head(hero(this)).y - 140, shapes: ['heart'], colors: ['#ff6fa8', '#ffffff'], count: 6, speed: [20, 60], size: [6, 10], life: 1.2, gravity: -30 });
+    if (addMero(this, kitOf(this, RB).vowAdd ?? 3) >= (kitOf(this, RB).meroMax ?? 10)) this.later?.(1.0, () => meroOverflow(this, e));
+    const hb = this.body(heroOf(this));
+    for (let i = 0; i < 3; i++) this.fx({ type: 'burst', delay: 0.3 * i, x: hb.x + (i - 1) * 70, y: this.head(heroOf(this)).y - 140, shapes: ['heart'], colors: ['#ff6fa8', '#ffffff'], count: 6, speed: [20, 60], size: [6, 10], life: 1.2, gravity: -30 });
   },
   drainMul(e, skillId) {
     const run = this.save.currentRun;
     const up = skillId === 'rbAsk' ? run.rbAskUp ?? 1 : 1;
-    return (1 + (cfg(this, RB).meroDrain ?? 0.03) * this.meter(MERO)) * up;
+    return (1 + (kitOf(this, RB).meroDrain ?? 0.03) * this.meter(MERO)) * up;
   },
   choice(e, skillId, answer) {
     if (skillId !== 'rbAsk') return;
@@ -429,7 +418,7 @@ const roseBrideKit = {
       addMero(this, 99);
       this.later?.(0.8, () => meroOverflow(this, e));
     } else {
-      run.rbAskUp = Math.min(3, (run.rbAskUp ?? 1) * (cfg(this, RB).askUp ?? 1.3));   // 泣きそうな顔：次の誘いが強い
+      run.rbAskUp = Math.min(3, (run.rbAskUp ?? 1) * (kitOf(this, RB).askUp ?? 1.3));   // 泣きそうな顔：次の誘いが強い
       this.later?.(0.8, () => say(this, e, 'sad'));
     }
   },
@@ -446,11 +435,11 @@ const roseBrideKit = {
 // ---------------- 6 夜の銀狼：写し・見せびらかし ----------------
 const MW = 'moonWolf';
 const PHOTO = `${MW}.photo`;
-const addPhoto = (c, n) => addMeter(c, PHOTO, n, { max: cfg(c, MW).photoMax ?? 30, label: '写し', color: '#a0b0e0', popupAt: 1 });
+const addPhoto = (c, n) => addMeter(c, PHOTO, n, { max: kitOf(c, MW).photoMax ?? 30, label: '写し', color: '#a0b0e0', popupAt: 1 });
 function flash(c, e) {
-  const hb = c.body(hero(c));
+  const hb = c.body(heroOf(c));
   c.fx({ type: 'wash', color: '#ffffff', alpha: 0.25, mode: 'edge', life: 0.35, inSec: 0.02 });
-  c.fx({ type: 'callout', x: hb.x + 60, y: c.head(hero(c)).y - 60, text: 'ぱしゃっ♡', color: '#a0b0e0', size: 18, life: 1.0 });
+  c.fx({ type: 'callout', x: hb.x + 60, y: c.head(heroOf(c)).y - 60, text: 'ぱしゃっ♡', color: '#a0b0e0', size: 18, life: 1.0 });
   c.emit('se', { id: 'hs_flash', tx: e.tx, ty: e.ty });
 }
 const moonWolfKit = {
@@ -473,7 +462,7 @@ const moonWolfKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'mwAsk') return;
     if (answer === 'accept') { addPhoto(this, 2); flash(this, e); }
-    else { this.save.currentRun.mwCamera = turnOf(this) + (cfg(this, MW).cameraTurns ?? 1); this.later?.(0.8, () => say(this, e, 'camera')); }
+    else { this.save.currentRun.mwCamera = turnOf(this) + (kitOf(this, MW).cameraTurns ?? 1); this.later?.(0.8, () => say(this, e, 'camera')); }
   },
   /** カメラを向けたまま：次のターン、彼女の技が当たりやすい（強く吸う） */
   drainMul() { return (this.save.currentRun.mwCamera ?? -1) >= turnOf(this) ? 1.3 : 1; },
@@ -494,7 +483,7 @@ const moonWolfKit = {
 // ---------------- 7 尾の口のサキュバス：尾の丸呑み・ふたつの口 ----------------
 const TM = 'tailMaw';
 function swallow(c, e, { long = false } = {}) {
-  c.pullHeroToward?.(e, cfg(c, TM).swallowR ?? 4);
+  c.pullHeroToward?.(e, kitOf(c, TM).swallowR ?? 4);
   if (distTo(c, e) > 1) return false;
   c.save.currentRun.tmLong = long;
   c.later?.(0.5, () => { if (c.exp.units.includes(e) && e.hp > 0 && !c.bound) c.startBound(e, 'tmKiss', true); });
@@ -511,7 +500,7 @@ const tailMawKit = {
   },
   /** ふたつの口：尾で呑んだまま、本体もキスしてくる（吸う量 ×2） */
   bindMul() {
-    const K = cfg(this, TM);
+    const K = kitOf(this, TM);
     return (K.twinMul ?? 2) * (this.save.currentRun.tmLong ? K.askSec ?? 1.5 : 1);
   },
   bindSecond(e, b) {
@@ -524,7 +513,7 @@ const tailMawKit = {
     swallow(this, e, { long: true });
   },
   weights(e, actions, dist) {
-    const r = cfg(this, TM).swallowR ?? 4;
+    const r = kitOf(this, TM).swallowR ?? 4;
     for (const a of actions) if (a.skillId === 'tmSwallow') a.weight = dist >= 2 && dist <= r ? a.weight * 4 : 0;
   },
   /** 彼女で果てると、尾に呑まれたまま、次の階へ運ばれる */

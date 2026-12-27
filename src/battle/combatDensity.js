@@ -9,7 +9,8 @@ import { tasteOf, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
 import { heroDensityMul } from './heroUps.js';
 import { treeMul } from './skillTree.js';
-import { ownedHeroNodes } from './combatSpill.js';
+import { pickLine } from '../core/util.js';
+import { ownedHeroNodes } from './spill/common.js';
 
 // 最後のドレイン：溜めの台詞と、絞るときの言葉（部位ごと）
 const FINAL_LINES = {
@@ -19,7 +20,6 @@ const FINAL_LINES = {
   hip: ['逃がさないよ……お尻で押し潰して、最後の一滴まで搾り出してあげる♡', 'ずっしり座って……残ってるの、ぜんぶ押し出してあげる', 'お尻の下で、ぺしゃんこ。……まだ、出せるでしょ？', '重たいでしょ？ ……この重さで、最後までしぼるね♡'],
   foot: ['まだ残ってるの？ ……足で踏んで、最後の一滴まで搾ってあげる♡', '足の裏で、ぐりぐり……残ってるぶん、踏み出してあげる', '踏まれて出しちゃうんだ？ ……ほら、もうひと踏み♡', 'つま先で、きゅっ。……最後まで、ちゃんと出しきってね']
 };
-const pickLine = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
 const DENSE_BIND_LINES = {
   top: ['うわ……こんなに濃いの、はじめて♡ ぜーんぶ、いただくね', 'こんなに溜めこんで……わたしに捕まるの、待ってたの？', 'とろっとろ♡ ……これ、ひとりじめしていいんだよね'],
   ripe: ['すっごい濃い匂い……♡ 捕まえちゃった、もう離さない', 'いい感じに熟れてる♡ ……いちばんおいしいところで、つかまえた', '溜めすぎだよ？ ……そのぶん、たっぷり吸ってあげる']

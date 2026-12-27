@@ -7,9 +7,6 @@
 import { buildCharmCanvas } from './charmCanvas.js';
 import { ATTRS } from '../data/enemies.js';
 
-const CX = 186;            // 中心（画面左）
-const CY = 360;
-
 export class PairBondView {
   /**
    * @param {object} o

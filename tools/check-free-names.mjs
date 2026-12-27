@@ -1,65 +1,57 @@
 // File: tools/check-free-names.mjs
-// main.js から切り出したファイルが、main.js の変数を宣言せずに使っていないか確かめる（2026-12-04）
-//   node tools/check-free-names.mjs src/ui/gameAudio.js …
-//   ファイルを渡さなければ、src/ の全 .js（main.js 自身を除く）を対象にする（2026-12-22。npm run test:logic の前段からもこの形で呼ばれる）
-//   切り出した各ファイルで「使っている名前」−「そのファイルで宣言した名前」のうち、main.js のトップレベルで宣言されている名前があれば、渡し忘れ
+// 名前の渡し忘れ・取り込みの間違いを、動かさずに見つける（2026-12-04。2026-12-27：調べ方を作り直した）
+//   node tools/check-free-names.mjs [ファイル…]   渡さなければ、src/ の全ファイル。npm run test:logic のはじめにも流れる
+//   違反（終了コード 1）
+//     1. どこにも宣言が無く、ブラウザの組み込みでもない名前を使っている（切り出したファイルへの、渡し忘れ）
+//     2. 取り込んだ名前を、相手のファイルが書き出していない・相手のファイルが無い
+//     3. const・取り込んだ名前へ代入している（動かすと必ず落ちる。画面をまたいで変わる値は src/app/state.js の app に）
+//     4. 同じ名前を、同じ所で 2 回宣言している・自分自身を取り込んでいる
+//   知らせだけ：使っていない取り込み
 import fs from 'node:fs';
-import { parseSync } from 'rolldown/experimental';
+import path from 'node:path';
+import { analyze, lineOf, sourceFiles } from './code/scope.mjs';
 
-function walk(node, fn, parent = null) {
-  if (!node || typeof node !== 'object') return;
-  if (Array.isArray(node)) { for (const n of node) walk(n, fn, parent); return; }
-  if (typeof node.type === 'string') fn(node, parent);
-  for (const k of Object.keys(node)) if (k !== 'parent') walk(node[k], fn, typeof node.type === 'string' ? node : parent);
+/** ブラウザ・ワーカーの組み込み（Node にもあるものは globalThis から） */
+const BROWSER = new Set(`window document navigator location localStorage sessionStorage indexedDB history screen self caches
+  requestAnimationFrame cancelAnimationFrame requestIdleCallback cancelIdleCallback getComputedStyle matchMedia devicePixelRatio innerWidth innerHeight
+  Worker Image Audio HTMLElement HTMLCanvasElement HTMLImageElement Element Node KeyboardEvent MouseEvent PointerEvent CustomEvent
+  OffscreenCanvas ImageData ImageBitmap createImageBitmap Path2D DOMMatrix DOMPoint FontFace CanvasRenderingContext2D WebGL2RenderingContext
+  AudioContext webkitAudioContext OfflineAudioContext AudioWorkletNode MediaRecorder SpeechSynthesisUtterance speechSynthesis
+  FileReader File ResizeObserver MutationObserver IntersectionObserver alert confirm prompt postMessage undefined NaN Infinity
+  __AUDIO_FILES__ __PORTRAIT_FILES__`.split(/\s+/));   // さいごの行は、vite.config.js の define
+const known = (name) => BROWSER.has(name) || name in globalThis;
+
+const cache = new Map();
+const read = (file) => { if (!cache.has(file)) cache.set(file, analyze(file)); return cache.get(file); };
+const resolve = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.replace(/\?.*$/, '')));
+/** file が、name を書き出しているか（export * の先も見る） */
+function hasExport(file, name, seen = new Set()) {
+  if (seen.has(file)) return false;
+  seen.add(file);
+  return read(file).exports.some((e) => e.name === name || (e.name === '*' && e.from?.startsWith('.') && hasExport(resolve(file, e.from), name, seen)));
 }
-/** 名前として使っている（obj.prop の prop・{ key: … } の key・ラベル・import/export の元の名前は除く） */
-const isRef = (n, p) => !(p && ((p.type === 'MemberExpression' || p.type === 'StaticMemberExpression') && p.property === n && !p.computed)
-  && true) && !(p && (p.type === 'Property' || p.type === 'MethodDefinition' || p.type === 'PropertyDefinition') && p.key === n && !p.computed && !p.shorthand)
-  && !(p && (p.type === 'LabeledStatement' || p.type === 'BreakStatement' || p.type === 'ContinueStatement'))
-  && !(p && p.type === 'ImportSpecifier' && p.imported === n)
-  && !(p && p.type === 'ExportSpecifier' && p.exported === n);
-function names(file) {
-  const ast = parseSync(file, fs.readFileSync(file, 'utf8'), { sourceType: 'module' }).program;
-  const declared = new Set();
-  const used = new Set();
-  const addPattern = (p) => walk(p, (n) => { if (n.type === 'Identifier' || n.type === 'BindingIdentifier') declared.add(n.name); });
-  walk(ast, (n) => {
-    if (n.type === 'VariableDeclarator') addPattern(n.id);
-    else if ((n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') ) { if (n.id) declared.add(n.id.name); for (const p of n.params?.items ?? n.params ?? []) addPattern(p); if (n.params?.rest) addPattern(n.params.rest); }
-    else if (n.type === 'ClassDeclaration' && n.id) declared.add(n.id.name);
-    else if (n.type === 'ImportSpecifier' || n.type === 'ImportDefaultSpecifier' || n.type === 'ImportNamespaceSpecifier') declared.add(n.local.name);
-    else if (n.type === 'CatchClause' && n.param) addPattern(n.param);
-    else if (n.type === 'IdentifierReference') used.add(n.name);
-  });
-  // oxc の古い形（Identifier のみ）にも対応：参照っぽい Identifier を拾う
-  walk(ast, (n, p) => { if (n.type === 'Identifier' && isRef(n, p)) used.add(n.name); });
-  return { ast, declared, used };
-}
-function topLevel(file) {
-  const { ast } = names(file);
-  const top = new Set();
-  for (const st of ast.body) {
-    const d = st.type === 'ExportNamedDeclaration' ? st.declaration : st;
-    if (!d) continue;
-    if (d.type === 'VariableDeclaration') for (const x of d.declarations) walk(x.id, (n) => { if (n.type === 'Identifier' || n.type === 'BindingIdentifier') top.add(n.name); });
-    else if ((d.type === 'FunctionDeclaration' || d.type === 'ClassDeclaration') && d.id) top.add(d.id.name);
-    else if (d.type === 'ImportDeclaration') for (const s of d.specifiers ?? []) top.add(s.local.name);
-  }
-  return top;
-}
-const mainTop = topLevel('src/main.js');
-const targets = process.argv.slice(2);
-if (!targets.length) {
-  const collect = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? collect(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []));
-  targets.push(...collect('src').filter((f) => f !== 'src/main.js').sort());
-}
-const verbose = process.argv.length > 2;
+
+const given = process.argv.slice(2).map((f) => f.replaceAll('\\', '/'));
+const targets = given.length ? given : sourceFiles('src').sort();
 let bad = 0;
-for (const f of targets) {
-  const { declared, used } = names(f);
-  const miss = [...used].filter((n) => !declared.has(n) && mainTop.has(n));
-  if (miss.length) { bad += 1; console.log(`${f}：main.js の名前を、宣言せずに使っている → ${miss.join(', ')}`); }
-  else if (verbose) console.log(`${f}：ok`);
+let unused = 0;
+for (const file of targets) {
+  const a = read(file);
+  const notes = [];
+  for (const [name, at] of a.free) if (!known(name)) notes.push(`${lineOf(a.src, at[0])} 行目：宣言の無い名前 ${name}`);
+  for (const w of a.constWrites) notes.push(`${lineOf(a.src, w.at)} 行目：${w.kind === 'import' ? '取り込んだ名前' : 'const'} ${w.name} へ代入している`);
+  for (const t of a.twice) notes.push(`${lineOf(a.src, t.at)} 行目：${t.name} を 2 回宣言している`);
+  for (const i of [...a.imports, ...a.exports.filter((e) => e.from).map((e) => ({ from: e.from, imported: e.name === '*' ? '*' : e.imported }))]) {
+    if (!i.from.startsWith('.')) continue;
+    const to = resolve(file, i.from);
+    if (to === file) { notes.push(`自分自身を取り込んでいる ${i.from}`); continue; }
+    if (!fs.existsSync(to)) notes.push(`相手のファイルが無い ${i.from}`);
+    else if (i.imported && i.imported !== '*' && /\.m?js$/.test(to) && !hasExport(to, i.imported)) notes.push(`${i.from} は ${i.imported} を書き出していない`);
+  }
+  for (const n of notes) console.log(`${file}：${n}`);
+  if (notes.length) bad += 1;
+  else if (given.length) console.log(`${file}：ok`);
+  for (const i of a.imports) if (i.local && !i.local.refs && !a.exports.some((e) => !e.from && e.name === i.local.name)) { unused += 1; console.log(`  （知らせ）${file}：使っていない取り込み ${i.local.name}`); }
 }
-if (!verbose) console.log(`check-free-names：${targets.length} ファイルを確認、違反 ${bad} 件`);
+console.log(`check-free-names：${targets.length} ファイルを確認、違反 ${bad} 件${unused ? `・使っていない取り込み ${unused} 件` : ''}`);
 process.exit(bad ? 1 : 0);

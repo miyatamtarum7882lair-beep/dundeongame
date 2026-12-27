@@ -4,17 +4,12 @@
 //   数値は B.girls.<子>.after（data/stage2Girls.js）、台詞は data/aftermathLines.js
 //   型：生み出す（おひめさま）・溜める（セクシーバニー・むちももバニー）・刻む（あしうら小悪魔）・配る（ねこみみメイド・にぎにぎアイドル）・
 //       化ける（見習いサキュバス）・持ち逃げ（お尻シーフ）・分け合う（お尻お姉さん）・包む（おっぱいお姉さん）
-import { afterLine } from '../../data/aftermathLines.js';
 import { spawnClone } from './princess.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { reachOk } from '../../dungeon/levels.js';
-import { AFTERMATHS1 } from './aftermath1.js';
+import { AFTERMATHS1, girlsNear, say, callout } from './aftermath1.js';
 
 const GOLD = '#ffd36b';
-const say = (c, e, key, delay = 0) => {
-  const line = afterLine(e.speciesId, key);
-  if (line) c.later(delay, () => { if (c.exp.units.includes(e)) c.speak(e, line); });
-};
 /** 勇者の光が、その子から相手へ渡る */
 const passFx = (c, from, to, color = GOLD) => {
   const a = c.body(from);
@@ -22,8 +17,6 @@ const passFx = (c, from, to, color = GOLD) => {
   c.fx({ type: 'flow', from: { x: a.x, y: a.y - 20 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'heart', 'dot'], colors: [GOLD, '#ffffff', color], count: 16, size: [4, 8], life: 0.6, arc: 30, glow: true });
   c.fx({ type: 'burst', delay: 0.5, x: b.x, y: c.head(to).y, shapes: ['star', 'heart'], colors: [GOLD, color], count: 12, speed: [40, 140], size: [3, 7], life: 0.8, glow: true });
 };
-const girlsNear = (c, e, r, self = false) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && (self || u !== e) && !u.decoyOf && chebyshev(u.tx, u.ty, e.tx, e.ty) <= r);
-const callout = (c, u, text, size = 22, color = GOLD, delay = 0.2) => c.fx({ type: 'callout', delay, x: c.body(u).x, y: c.head(u).y - 60, text, color, size, wobble: 0.08, life: 2.0 });
 
 export const AFTERMATHS = {
   ...AFTERMATHS1,   // ステージ 1 の 10 人（girls/aftermath1.js）

@@ -18,13 +18,12 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { ATTRS } from '../data/enemies.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
 
 /** ここで効き目を決める罠（combatFloorTraps は、ここに無い罠だけ、いつもの効き目） */
 export const HARVEST_TRAP_IDS = new Set(['heartCage', 'pitfall', 'heartShackle', 'alarmBell', 'charmTrap', 'mirrorHall', 'slickFloor', 'warp', 'summonCircle']);
 
 const H = (c) => c.B.trapHarvest ?? {};
-const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const liveGirls = (c) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant);
 const nearestGirl = (c, x, y, max = Infinity) => liveGirls(c)
   .filter((u) => chebyshev(u.tx, u.ty, x, y) <= max)
@@ -164,7 +163,7 @@ export const trapHarvestMethods = {
     hero.fromX = fx0;
     hero.fromY = fy0;
     hero.moveTo(fx0 + step[0], fy0 + step[1]);
-    hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.3 };
+    hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: 0.3 };
     this.fx({ type: 'callout', x: hero.tx * T + T / 2, y: this.head(hero).y - 70, text: `鎖に、引き寄せられる……（${e.name}のほうへ）`, color: '#ffb020', size: 16, life: 1.0, rise: 6 });
     ex.refresh?.();
   },

@@ -7,7 +7,9 @@
 //   逃げ道：予告のあいだに離れれば、空振り（床にしりもち。1 ターン動けない）。こすりつけられているあいだに leaveR マスより離れれば、抜ける
 //   お尻が、管の根もと（2 つのオーブの手前）をふさぐ。オーブを、ほかの子が押さえているとき（谷間・口の中・足の指・ストッキング）は、居すわらずに、ぶつかるだけ（濃くはなる）
 //   HUD の演出は ui/hipDropFx.js（落ちてくるお尻・押しつけられる管・こすりつけ・管をのぼるハート）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'hipDropNurse';
 const KEY = 'hipDrop';
@@ -17,7 +19,7 @@ export const hipDropMech = {
   status: (st) => ({ label: `ヒップドロップ（あと ${Math.max(0, st.left)}）`, detail: `ぐりぐり ${st.n} 回・濃さ +${Math.round(st.gain ?? 0)}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     if (st.left <= 0) { say(this, girl, 'off'); this.acaEnd(KEY, 'done'); return; }
     this.hipDropGrind(girl);
@@ -33,7 +35,7 @@ export const hipDropMech = {
     /** どすん：お尻が落ちてきて、濃さの管を押しつける。経験値が濃くなる。{ gain, sat }（sat：そのまま、居すわった） */
     hipDropLand(e) {
       if (!alive(this, e) || this.defeated) return { gain: 0, sat: false };
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc0');
       const cur = this.aca(KEY);
       if (cur && cur.by !== e.id) return { gain: 0, sat: false };   // ほかの先生が、もう押しつけている
@@ -60,7 +62,7 @@ export const hipDropMech = {
     hipDropGrind(e) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id || !alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.n += 1;
       const gain = this.addDensity(C.grindDensity ?? 8, { noMpCut: true }) ?? 0;
       st.gain = (st.gain ?? 0) + gain;
@@ -86,7 +88,7 @@ export const hipDropMech = {
 };
 
 /** 次のどすんまで、まだ間がある */
-const cooling = (c, e) => e.hipDropAt != null && turnOf(c) - e.hipDropAt < (cfg(c, ID).dropEvery ?? 4);
+const cooling = (c, e) => e.hipDropAt != null && turnOf(c) - e.hipDropAt < (kitOf(c, ID).dropEvery ?? 4);
 
 export const hipDropNurseKit = {
   id: ID,

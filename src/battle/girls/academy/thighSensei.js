@@ -8,8 +8,10 @@
 //   逃げ道：となり（leaveR マス）から離れると、ひざを開く。彼女を倒すと、ひざを開く
 //   オーブを、ほかの子が押さえているときは、はさめない
 //   HUD の演出は ui/thighPinchFx.js（左右からはさむ太もも・寄せられてつぶれるオーブ・押し出されるノード・伝う雫）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, siphon, face, orbHeld } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, siphon, face, orbHeld } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'thighSensei';
 const KEY = 'thighPinch';
@@ -21,7 +23,7 @@ export const thighPinchMech = {
   status: (st) => ({ label: `太もも ${st.n}/${st.max}`, detail: `ノード ${st.nodes}` }),
   turn(st, girl) {
     if (busy(this) || st.done) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     st.wait += 1;
     if (st.wait >= (C.pinchEvery ?? 2)) this.thighPinchSqueeze(girl);
@@ -40,7 +42,7 @@ export const thighPinchMech = {
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
       if (!free(this)) return null;   // オーブを、ほかの子が押さえている
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#e88fb0');
       face(this, e);
       const st = this.acaStart(KEY, e, { n: 0, max: C.pinchMax ?? 3, wait: 0, nodes: 0, done: false });
@@ -58,7 +60,7 @@ export const thighPinchMech = {
       if (!alive(this, e) || this.defeated) return { node: false, lost: 0 };
       const st = this.aca(KEY) ?? this.thighPinchStart(e);
       if (!st || st.by !== e.id || st.done) return { node: false, lost: 0 };
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.n += 1;
       st.wait = 0;
       const node = ownedHeroNodes(this.p).length > 0 && Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
@@ -92,7 +94,7 @@ export const thighSenseiKit = {
     if (answer === 'accept' || answer === 'timeout') {
       const st0 = this.aca(KEY) ?? this.thighPinchStart(e);
       if (!st0 || st0.by !== e.id) return;
-      const extra = cfg(this, ID).askExtra ?? 1;
+      const extra = kitOf(this, ID).askExtra ?? 1;
       if (!st0.done) st0.max += extra;
       this.thighPinchSqueeze(e);
       log(this, `はさんでほしいと、自分から（すぐ、きゅっ。もう ${extra} 回ぶん、のびる）`);

@@ -80,7 +80,7 @@ export const breathMethods = {
 
   /**
    * 深呼吸（ターンを使わない）。吸えなかったら理由の文字列、吸えたら null。
-   *   呼ぶ側（main.js）は、主人公の番（敵の番・演出の最中ではない）か、拘束の最中にだけ呼ぶ
+   *   呼ぶ側（src/app）は、主人公の番（敵の番・演出の最中ではない）か、拘束の最中にだけ呼ぶ
    */
   heroBreath() {
     const why = this.breathBlocked();

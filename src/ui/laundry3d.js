@@ -6,8 +6,10 @@
 //     列の端には、木の柱。主人公が裏（北）にいると、透ける（シーツの陰に入っても、見失わない）
 //   洗濯桶（立体）：部屋の手前のすみの、木の桶。石けんの泡が、ふわふわと立つ
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const laundryRoomAt = (exp, x, y) => roomOfKindAt(exp, 'laundry', x, y);
 
@@ -24,7 +26,7 @@ export function drawLaundryFloor(g, exp, map, x, y, T, stairs, time) {
   for (let k = 0; k < 4; k++) {
     const sx = (k % 2) * (T / 2);
     const sy = (k >> 1) * (T / 2);
-    const v = hash(x * 2 + (k % 2), y * 2 + (k >> 1));
+    const v = hashRoom(x * 2 + (k % 2), y * 2 + (k >> 1));
     g.fillStyle = v < 0.33 ? '#7a8b9a' : v < 0.66 ? '#748594' : '#82929f';
     g.fillRect(px + sx + 1.5, py + sy + 1.5, T / 2 - 3, T / 2 - 3);
     g.fillStyle = 'rgba(255,255,255,0.12)';
@@ -45,19 +47,19 @@ export function drawLaundryFloor(g, exp, map, x, y, T, stairs, time) {
     }
   }
   // 水たまり（空の映りこみ）と、石けんの泡
-  if (hash(x, y, 5) < 0.22) {
-    const cx = px + 14 + hash(x, y, 6) * (T - 28);
-    const cy = py + 14 + hash(y, x, 6) * (T - 28);
+  if (hashRoom(x, y, 5) < 0.22) {
+    const cx = px + 14 + hashRoom(x, y, 6) * (T - 28);
+    const cy = py + 14 + hashRoom(y, x, 6) * (T - 28);
     g.fillStyle = 'rgba(200,230,255,0.4)';
-    g.beginPath(); g.ellipse(cx, cy, 14, 8, hash(x, y, 7), 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, cy, 14, 8, hashRoom(x, y, 7), 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.5)';
     g.fillRect(cx - 6, cy - 3, 6, 1.5);
   }
-  if (hash(x, y, 9) < 0.18) {
+  if (hashRoom(x, y, 9) < 0.18) {
     for (let k = 0; k < 4; k++) {
-      const bx = px + 8 + hash(x + k, y, 10) * (T - 16);
-      const by = py + 8 + hash(x, y + k, 10) * (T - 16);
-      const rr = 2 + hash(k, x + y) * 3;
+      const bx = px + 8 + hashRoom(x + k, y, 10) * (T - 16);
+      const by = py + 8 + hashRoom(x, y + k, 10) * (T - 16);
+      const rr = 2 + hashRoom(k, x + y) * 3;
       g.strokeStyle = 'rgba(255,255,255,0.65)';
       g.lineWidth = 1;
       g.beginPath(); g.arc(bx, by, rr, 0, Math.PI * 2); g.stroke();
@@ -76,7 +78,7 @@ function laundryWallFace(T, WH, v) {
     g.fillStyle = '#eef0f2';
     g.fillRect(0, 0, T, WH);
     g.fillStyle = 'rgba(160,170,180,0.15)';
-    for (let k = 0; k < 12; k++) g.fillRect(hash(k, v) * T, hash(v, k) * WH * 0.55, 6 + hash(k, k) * 10, 2);
+    for (let k = 0; k < 12; k++) g.fillRect(hashRoom(k, v) * T, hashRoom(v, k) * WH * 0.55, 6 + hashRoom(k, k) * 10, 2);
     // 腰：水色のタイル
     const ty = Math.round(WH * 0.62);
     g.fillStyle = '#a8d4e4';
@@ -165,7 +167,7 @@ export function drawSheetPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim =
   const BOT = 14;
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.3 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   // 柱（列の端）
   for (const [edge, px] of [[!wE, x0 + 3], [!eE, x0 + T - 3]]) {
     if (!edge) continue;
@@ -176,7 +178,7 @@ export function drawSheetPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim =
   const ra = P.ground(x0 + (wE ? 0 : 3), cy, ROPE);
   const rb = P.ground(x0 + T - (eE ? 0 : 3), cy, ROPE);
   // 布：マスの中に 1 枚（端は柱から少し離す）。下の端が、風で手前と奥へ揺れる
-  const cols = SHEET_COLS[Math.floor(hash(x, y, 1) * SHEET_COLS.length)];
+  const cols = SHEET_COLS[Math.floor(hashRoom(x, y, 1) * SHEET_COLS.length)];
   const u0 = x0 + (wE ? 1 : 7);
   const u1 = x0 + T - (eE ? 1 : 7);
   const N = 6;
@@ -225,7 +227,7 @@ export function drawTubPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false } =
   const H = 30;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, R + 4, R * 0.45, 0.35);
   // 胴（板の縦じまと、たが）
   const b = P.ground(cx, cy, 0);
@@ -254,7 +256,7 @@ export function drawTubPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false } =
   g.fillStyle = '#ffffff';
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * Math.PI * 2;
-    g.beginPath(); g.arc(t.x + Math.cos(a) * R * 0.5 * t.s, t.y + Math.sin(a) * R * 0.2 * t.s - 2 * t.s, (4 + hash(k, 3) * 3) * t.s, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(t.x + Math.cos(a) * R * 0.5 * t.s, t.y + Math.sin(a) * R * 0.2 * t.s - 2 * t.s, (4 + hashRoom(k, 3) * 3) * t.s, 0, Math.PI * 2); g.fill();
   }
   // 立ちのぼるシャボン玉
   for (let k = 0; k < 5; k++) {

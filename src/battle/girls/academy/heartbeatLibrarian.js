@@ -8,8 +8,10 @@
 //   逃げ道：彼女から見えない所（beatR マスより遠く）にいると、鼓動がずれていく（driftTurns ターンで外れる）。彼女を倒すと、すぐ外れる
 //   拘束（ニットの抱きしめ）：鼓動が、すぐ重なる
 //   HUD の演出は ui/heartbeatFx.js（彼女の鼓動のハート・重なっていく堕ち度のハートの輪・EXP からハートへ、ハートから彼女へ流れる脈）
-import { cfg, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, siphon, face } from './common.js';
+import { seen, say, busy, waver, colorOf, hud, siphon, face } from './common.js';
 import { fallLevelOf } from '../../../data/corruption.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'heartbeatLibrarian';
 const KEY = 'heartbeat';
@@ -21,7 +23,7 @@ export const heartbeatMech = {
     return { label: `心音のポンプ（あと ${Math.max(0, st.left)}）`, detail: `${st.beats} 打ち${st.drift > 0 ? `・ずれ ${st.drift}` : ''}` };
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const reach = seen(this, girl) && distTo(this, girl) <= (C.beatR ?? 6);
     if (!reach) { this.heartbeatDrift(girl); return; }   // 見えない所：鼓動が、ずれていく
     if (st.drift > 0) { st.drift = 0; hud(this, KEY, 'back', { color: st.color, synced: st.synced }); }
@@ -47,7 +49,7 @@ export const heartbeatMech = {
     /** 聴かせる：彼女の鼓動のハートが出る。instant：すぐ重なる。extra：重なっているターンをのばす */
     heartbeatStart(e, { instant = false, extra = 0 } = {}) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       let st = this.aca(KEY);
       if (st && st.by !== e.id) return null;   // ほかの図書委員の鼓動に、もう合わされている
       if (!st) {
@@ -88,7 +90,7 @@ export const heartbeatMech = {
       const st = this.aca(KEY) ?? this.heartbeatStart(e, { instant: true });
       if (!st || st.by !== e.id) return 0;
       if (!st.synced) this.heartbeatSync(e);
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const fall = fallLevelOf(this.p);
       const lost = siphon(this, e, (C.beat ?? 0.3) * Math.pow(C.fallMul ?? 1.15, fall)).lost ?? 0;
       st.beats += 1;
@@ -106,7 +108,7 @@ export const heartbeatMech = {
     heartbeatDrift(e) {
       const st = this.aca(KEY);
       if (!st || (e && st.by !== e.id)) return false;
-      const need = cfg(this, ID).driftTurns ?? 2;
+      const need = kitOf(this, ID).driftTurns ?? 2;
       st.drift += 1;
       if (st.drift >= need) { this.acaEnd(KEY, 'unseen'); return true; }
       hud(this, KEY, 'drift', { color: st.color, k: st.drift / Math.max(1, need) });
@@ -125,7 +127,7 @@ export const heartbeatLibrarianKit = {
     if (pl.skillId === 'hlBeat') this.heartbeatStart(e);
     if (pl.skillId === 'hlKnit') this.heartbeatStart(e, { instant: true });   // ニットの抱きしめ：鼓動が、すぐ重なる
     if (pl.skillId === 'hlBig') {   // 閉館まで：ふた打ちぶん
-      const n = cfg(this, ID).bigBeats ?? 2;
+      const n = kitOf(this, ID).bigBeats ?? 2;
       const st = this.heartbeatStart(e, { instant: true });
       if (!st) return;
       for (let i = 0; i < n; i++) this.later(0.2 + 0.75 * i, () => { if (!this.defeated && this.aca(KEY) === st) this.heartbeatBeat(e, { quiet: i > 0 }); });
@@ -135,7 +137,7 @@ export const heartbeatLibrarianKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'hlAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askTurns ?? 3;
+      const n = kitOf(this, ID).askTurns ?? 3;
       const st = this.heartbeatStart(e, { instant: true, extra: n });
       if (st) log(this, `自分から、胸に耳をあてた（鼓動が、すぐ重なる。${n} ターンのびる）`);
     } else if (answer === 'resist') {

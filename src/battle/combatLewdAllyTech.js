@@ -10,8 +10,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, LEWD_TECHS, LEWD_RELEASE, LEWD_GESTURES, LEWD_WEBS, TECH_BRANCH, lewdAllyState } from '../data/lewdAllies.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
+import { pickSafe } from '../core/util.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const TB = (c) => c.B.lewdAllies?.tech ?? {};
 const CFG = { maidAlly: 'maid', gyaruAlly: 'gyaru', chinaAlly: 'china', loverAlly: 'lover' };
 const HANDS = ['グー', 'チョキ', 'パー'];
@@ -30,7 +30,7 @@ export const lewdTechMethods = {
   },
   /** その子の台詞（{g} などを埋める）。lines：その子の台詞の表 */
   lewdLine(id, key, vars) {
-    const line = pick(LEWD_ALLIES[id]?.lines?.[key]);
+    const line = pickSafe(LEWD_ALLIES[id]?.lines?.[key]);
     return line ? fillLine(line, vars) : null;
   },
   /** 主人公の胸の内（話さないので、頭の上のト書き） */
@@ -158,7 +158,7 @@ export const lewdTechMethods = {
     const lines = LEWD_ALLIES[id].lines;
     const deep = this.lewdDeep(id) && Math.random() < 0.5;
     const ok = this.lewdAskOffer(a, 'allyReleaseAsk', {
-      intro: pick(deep ? lines.releaseIntroDeep : lines.releaseIntro), acceptLine: pick(lines.releaseAccept), resistLine: pick(lines.releaseResist), timeoutLine: pick(lines.releaseTimeout),
+      intro: pickSafe(deep ? lines.releaseIntroDeep : lines.releaseIntro), acceptLine: pickSafe(lines.releaseAccept), resistLine: pickSafe(lines.releaseResist), timeoutLine: pickSafe(lines.releaseTimeout),
       acceptLabel: 'こっそり出してもらう', resistLabel: 'がまんする'
     }, (res) => this.lewdReleaseAnswer(a, res));
     if (!ok) return false;
@@ -175,7 +175,7 @@ export const lewdTechMethods = {
     const R = TB(this).release ?? {};
     const s = this.lewdRun(id);
     if (answer === 'resist') {
-      this.speak(a, pick(C.lines.releaseResist), { bubble: true });
+      this.speak(a, pickSafe(C.lines.releaseResist), { bubble: true });
       if (s) s.pout = 2;
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       const r = this.lewdErode(this.hs.maxMp * (R.resistMpPct ?? 0.03), { delay: 0.5 });
@@ -183,8 +183,8 @@ export const lewdTechMethods = {
       return;
     }
     if (!this.exp.units.includes(a) || this.bound || this.solo || this.climax?.isClimax?.() || this.defeated) return;
-    if (!((this.fallClimaxHpLoss?.() ?? this.hs.hp) < this.hs.hp)) { this.speak(a, pick(C.lines.releaseResist), { bubble: true }); return; }
-    this.speak(a, pick(answer === 'timeout' ? C.lines.releaseTimeout : C.lines.releaseAccept), { bubble: true });
+    if (!((this.fallClimaxHpLoss?.() ?? this.hs.hp) < this.hs.hp)) { this.speak(a, pickSafe(C.lines.releaseResist), { bubble: true }); return; }
+    this.speak(a, pickSafe(answer === 'timeout' ? C.lines.releaseTimeout : C.lines.releaseAccept), { bubble: true });
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -266,7 +266,7 @@ export const lewdTechMethods = {
     this.emit('se', { id: 'breathScent', gain: 0.7 });
     if (ex.units.includes(a)) this.later(0.8, () => { if (ex.units.includes(a)) this.lewdSay(a, 'releaseBetray'); });
     const near = girls.filter((g) => ex.map.isVisible(g.tx, g.ty));
-    if (near[0]) this.lewdGirlSay(near[0], pick(['……この匂い♡ だれか、出したでしょ', 'あ〜、いい匂い……♡ そっちにいるんだ', 'ずるーい、こっそり出したの？ ……残りは、わたしたちのね♡', 'くんくん……♡ ねえ、だれ？ いま、すっきりしたの', 'もう出したばっかり？ ……じゃあ、とろとろのうちに、ね♡']), 1.8);
+    if (near[0]) this.lewdGirlSay(near[0], pickSafe(['……この匂い♡ だれか、出したでしょ', 'あ〜、いい匂い……♡ そっちにいるんだ', 'ずるーい、こっそり出したの？ ……残りは、わたしたちのね♡', 'くんくん……♡ ねえ、だれ？ いま、すっきりしたの', 'もう出したばっかり？ ……じゃあ、とろとろのうちに、ね♡']), 1.8);
     this.emit('log', 'girlNote', { text: `「こっそり」はうそだった：匂いで、${girls.length} 人の女の子が気づいて寄ってきた（吸う力 ×${(R.boost ?? 1.06).toFixed(2)}）` });
   },
 
@@ -348,7 +348,7 @@ export const lewdTechMethods = {
     const lines = LEWD_ALLIES.maidAlly.lines;
     const deep = this.lewdDeep('maidAlly') && Math.random() < 0.5;
     return this.lewdAskOffer(a, 'allyTeaAsk', {
-      intro: pick(deep ? lines.teaIntroDeep : lines.teaIntro), acceptLine: pick(lines.teaAccept), resistLine: pick(lines.teaResist), timeoutLine: pick(lines.teaTimeout),
+      intro: pickSafe(deep ? lines.teaIntroDeep : lines.teaIntro), acceptLine: pickSafe(lines.teaAccept), resistLine: pickSafe(lines.teaResist), timeoutLine: pickSafe(lines.teaTimeout),
       acceptLabel: 'お茶会に座る', resistLabel: '断る'
     }, (res) => this.techTeaAnswer(a, res));
   },
@@ -361,13 +361,13 @@ export const lewdTechMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     if (answer === 'resist') {
-      this.speak(a, pick(C.lines.teaResist), { bubble: true });
+      this.speak(a, pickSafe(C.lines.teaResist), { bubble: true });
       if (s) s.pout = 2;
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       this.lewdErode(this.hs.maxMp * 0.02, { delay: 0.5 });
       return;
     }
-    this.speak(a, pick(answer === 'timeout' ? C.lines.teaTimeout : C.lines.teaAccept), { bubble: true });
+    this.speak(a, pickSafe(answer === 'timeout' ? C.lines.teaTimeout : C.lines.teaAccept), { bubble: true });
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.emit('anim', { unit: a, tag: 'cast' });
@@ -537,7 +537,7 @@ export const lewdTechMethods = {
     const lines = LEWD_ALLIES.gyaruAlly.lines;
     const deep = this.lewdDeep('gyaruAlly') && Math.random() < 0.5;
     return this.lewdAskOffer(a, 'allyDareAsk', {
-      intro: pick(deep ? lines.dareIntroDeep : lines.dareIntro), acceptLine: pick(lines.dareAccept), resistLine: pick(lines.dareResist), timeoutLine: pick(lines.dareTimeout),
+      intro: pickSafe(deep ? lines.dareIntroDeep : lines.dareIntro), acceptLine: pickSafe(lines.dareAccept), resistLine: pickSafe(lines.dareResist), timeoutLine: pickSafe(lines.dareTimeout),
       acceptLabel: 'じゃんけんする', resistLabel: 'しない'
     }, (res) => this.techDareAnswer(a, res));
   },
@@ -549,12 +549,12 @@ export const lewdTechMethods = {
     const fx = this.lewdFx(id);
     const s = this.lewdRun(id);
     if (answer === 'resist') {
-      this.speak(a, pick(C.lines.dareResist), { bubble: true });
+      this.speak(a, pickSafe(C.lines.dareResist), { bubble: true });
       if (s) s.pout = G.poutTurns ?? 2;
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       return;
     }
-    this.speak(a, pick(answer === 'timeout' ? C.lines.dareTimeout : C.lines.dareAccept), { bubble: true });
+    this.speak(a, pickSafe(answer === 'timeout' ? C.lines.dareTimeout : C.lines.dareAccept), { bubble: true });
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -692,7 +692,7 @@ export const lewdTechMethods = {
     const lines = LEWD_ALLIES.chinaAlly.lines;
     const deep = this.lewdDeep('chinaAlly') && Math.random() < 0.5;
     return this.lewdAskOffer(a, 'allySparAsk', {
-      intro: pick(deep ? lines.sparIntroDeep : lines.sparIntro), acceptLine: pick(lines.sparAccept), resistLine: pick(lines.sparResist), timeoutLine: pick(lines.sparTimeout),
+      intro: pickSafe(deep ? lines.sparIntroDeep : lines.sparIntro), acceptLine: pickSafe(lines.sparAccept), resistLine: pickSafe(lines.sparResist), timeoutLine: pickSafe(lines.sparTimeout),
       acceptLabel: '稽古をつけてもらう', resistLabel: '断る'
     }, (res) => this.techSparAnswer(a, res));
   },
@@ -702,7 +702,7 @@ export const lewdTechMethods = {
     const T = this.lewdTechCfg(id, 'spar');
     const fx = this.lewdFx(id);
     if (answer === 'resist') { this.chinaTaunt(a, { key: 'sparResist' }); return; }
-    this.speak(a, pick(answer === 'timeout' ? C.lines.sparTimeout : C.lines.sparAccept), { bubble: true });
+    this.speak(a, pickSafe(answer === 'timeout' ? C.lines.sparTimeout : C.lines.sparAccept), { bubble: true });
     const ex = this.exp;
     const hero = ex.hero;
     const hb = this.body(hero);
@@ -740,7 +740,7 @@ export const lewdTechMethods = {
     const id = a.adv.lewdAlly;
     const deep = this.lewdDeep(id);
     const list = (LEWD_GESTURES[id] ?? []).filter((g) => (!g.deepOnly || deep) && g.key !== s.gestLast);
-    const g = pick(list);
+    const g = pickSafe(list);
     if (!g) return false;
     s.gestTurn = turn;
     s.gestLast = g.key;

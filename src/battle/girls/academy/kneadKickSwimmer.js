@@ -10,7 +10,9 @@
 //   技として：もみほぐし（ksKnead。となり）・蹴り上げ（ksKick。予告 1 ターン。離れれば空振り）・ほぐし蹴り（ksBig。もんで、すぐ蹴る）。模擬戦でも出る
 //   逃げ道：いまの金的・もみほぐしと同じ（構えのあいだに離れれば空振り）。ハートは、ターンで消える。彼女を倒しても消える。雫は、自分で踏めば取り戻せる
 //   HUD の演出は ui/loosenFx.js（オーブのふちで脈打つ、ほぐれのハート・蹴られた瞬間に、はじけて雫に）。手と脚は、いまのもみほぐし・金的の演出
-import { cfg, turnOf, alive, say, note, log, busy, waver, colorOf, hud, pick } from './common.js';
+import { say, busy, waver, colorOf, hud, pick } from './common.js';
+import { turnOf, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'kneadKickSwimmer';
 const KEY = 'loosen';
@@ -18,7 +20,7 @@ const KEY = 'loosen';
 export const loosenMech = {
   key: KEY, girl: ID, name: 'ほぐれ',
   status(st) {
-    return { label: `ほぐれ ♥${st.hearts}（あと ${Math.max(0, st.left)}）`, detail: `蹴られると、雫 +${st.hearts * (cfg(this, ID).heartDrops ?? 1)}` };
+    return { label: `ほぐれ ♥${st.hearts}（あと ${Math.max(0, st.left)}）`, detail: `蹴られると、雫 +${st.hearts * (kitOf(this, ID).heartDrops ?? 1)}` };
   },
   turn(st, girl) {
     if (busy(this)) return;
@@ -35,7 +37,7 @@ export const loosenMech = {
     /** ほぐれのハートが灯る（彼女にもまれた） */
     loosenAdd(e, n = 1) {
       if (!alive(this, e) || this.defeated || e.speciesId !== ID) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc8');
       const cur = this.aca(KEY);
       if (cur && cur.by !== e.id) { cur.by = e.id; cur.name = e.name; }   // ほかの水泳部がもんだ：ハートは、そのまま引きつぐ
@@ -59,7 +61,7 @@ export const loosenMech = {
     loosenBurst(e) {
       const st = this.aca(KEY);
       if (!st || !(st.hearts > 0) || e?.speciesId !== ID || !alive(this, e)) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const h = st.hearts;
       const out = { levels: h * (C.heartDrops ?? 1), nodes: Math.floor(h / Math.max(1, C.nodeEvery ?? 2)), ache: C.acheAdd ?? 2, hearts: h };
       hud(this, KEY, 'burst', { color: st.color, hearts: h });
@@ -123,11 +125,11 @@ export const kneadKickSwimmerKit = {
   },
   /** もみほぐしを、もう stackAdd つ重ねられる */
   kneadStackAdd() {
-    return cfg(this, ID).stackAdd ?? 1;
+    return kitOf(this, ID).stackAdd ?? 1;
   },
   /** 金的の間隔（ふつうの子より短い） */
   kickCooldown() {
-    return cfg(this, ID).kickEvery ?? 4;
+    return kitOf(this, ID).kickEvery ?? 4;
   },
   /** 彼女が蹴った：ほぐれのハートが、はじける */
   kickBonus(e) {
@@ -138,7 +140,7 @@ export const kneadKickSwimmerKit = {
     if (skillId !== 'ksAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       if (this.swimCombo(e)) {
-        this.fallSting?.(cfg(this, ID).askFall ?? 0.4, 'choice');
+        this.fallSting?.(kitOf(this, ID).askFall ?? 0.4, 'choice');
         log(this, 'うなずいて、自分から、ほぐし蹴りをねだった（もんで、すぐ蹴られる）');
       }
     } else if (answer === 'resist') {
@@ -151,7 +153,7 @@ export const kneadKickSwimmerKit = {
     this.academyKilled?.(e);
   },
   weights(e, actions, dist) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const st = this.aca(KEY);
     const hearts = st?.hearts ?? 0;
     const full = hearts >= (C.heartMax ?? 4);

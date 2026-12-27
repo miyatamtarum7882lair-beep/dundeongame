@@ -1,9 +1,6 @@
 // File: src/battle/climaxController.js
 import { B } from '../data/balance.js';
-
-function clamp01(v) {
-  return Math.max(0, Math.min(1, v));
-}
+import { clamp01 } from '../core/util.js';
 
 /** countBefore = これまでの絶頂回数（今回を含まない）。 */
 export function climaxDurationSec(countBefore) {

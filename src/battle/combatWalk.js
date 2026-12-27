@@ -3,10 +3,8 @@
 //   前は、席に着いた・仲間を呼んだ・儀式の場所・組み合わせ技などで、離れた子がパッと隣に現れていた（不自然）。
 //   道なりに 1 マスずつ歩く見た目（unit.walkAlong）にする。いる場所はすぐ着いたマスになるので、あとの処理はそのまま。
 //   戻り値は歩く秒数（その分だけ、あとの演出を遅らせる）
-import { bfsDistances } from '../dungeon/gridMath.js';
+import { bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { climbOk } from '../dungeon/levels.js';
-
-const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export const walkMethods = {
   /**
@@ -86,7 +84,7 @@ export const walkMethods = {
     let cy = u.ty;
     for (let guard = 0; guard < 200 && at(cx, cy) > 0; guard++) {
       let best = null;
-      for (const [dx, dy] of D8) {
+      for (const [dx, dy] of AROUND8) {
         const d = at(cx + dx, cy + dy);
         if (d < 0 || d >= at(cx, cy)) continue;
         if (climb && map.height && !climbOk(map, cx, cy, cx + dx, cy + dy)) continue;

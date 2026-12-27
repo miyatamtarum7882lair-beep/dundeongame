@@ -446,7 +446,7 @@ const draws = (fx) => {
 
 // ================= 3 回目の 6 人 =================
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
-// EXP の札・堕ち度のハートの場所も渡したとき（main.js が渡す形）
+// EXP の札・堕ち度のハートの場所も渡したとき（src/app が渡す形）
 const A2 = { ...A, exp: { x: 66, y: 580 }, fall: { hearts: [0, 1, 2, 3, 4].map((i) => ({ x: 91, y: 452 - i * 24 })), level: 3 } };
 const draws2 = (fx) => { const texts = []; const g = fakeG(); g.fillText = (t) => { texts.push(String(t)); }; fx.drawBack(g, A2); fx.drawOverLevel(g, A2); fx.draw(g, A2); return texts; };
 const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(1 / 30); draws2(fx); } };

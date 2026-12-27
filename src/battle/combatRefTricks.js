@@ -20,11 +20,10 @@ import { GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { levelTransfer } from './girls/summon/index.js';
 import { PACT, PACT_ORDERS, PACT_BREACH, PACT_SLAVE, CHEER, LOCK, TRIBUTE, TRIBUTE_REFUSE, VETERAN, MILK_TIME, SWITCH_PART, SWITCH_ON, PREY } from '../data/refTricks.js';
 import { pick } from '../core/util.js';
+import { alive, bindSkillOf } from './unitQuery.js';
+import { turnOf } from './girls/common.js';
 
-const alive = (c, u) => Boolean(u && u.kind === 'enemy' && u.hp > 0 && c.exp?.units.includes(u));
 const R = (c) => c.B.refTricks ?? {};
-const turnOf = (c) => c.exp?.turnCount ?? 0;
-const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 const partOf = (a) => SWITCH_PART[a] ?? 'その部位';
 
 /** このしかけの誘い（combatChoice：前置きで振り払っても、断ったことにする） */

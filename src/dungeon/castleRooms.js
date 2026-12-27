@@ -2,12 +2,13 @@
 // 淫魔城の部屋づくり（2026-12-05。data/castleRooms.js・docs/final-girls/castle-rooms.md）。generate.js から、城の扉・鏡（buildBrothel）のあとに呼ぶ
 //   部屋ごとに種類を決め（棟の重み）、種類ごとの印（寝台・絨毯・机・搾りの台など）を床に置く。印は地形を変えない（歩ける床のまま）
 //   kindMap：マスごとの部屋の番号（CASTLE_ROOMS の index + 1。0 は廊下）。床と壁の絵・部屋のしくみに使う
-import { TILE, DECO } from './generate.js';
 import { tryRoom as tryRoomBase } from './dungeonTerrains.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { CASTLE_WINGS, CASTLE_ROOM_BY_ID, CASTLE_MIX, CASTLE_ROOMS, CASTLE_FAVORITES, CASTLE_FAV_CHANCE, CASTLE_COMBOS } from '../data/castleRooms.js';
-import { GIRL_COMBOS } from '../data/girlCombos.js';
+import { COMBO_BY_ID2 } from '../data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { inRect } from './gridMath.js';
+import { TILE, DECO } from './tiles.js';
 
 function pickWeighted(table, rnd) {
   const list = Object.entries(table).filter(([, v]) => v > 0);
@@ -16,8 +17,6 @@ function pickWeighted(table, rnd) {
   for (const [id, v] of list) { r -= v; if (r <= 0) return id; }
   return list[0][0];
 }
-
-const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 /**
  * 部屋に種類を付けて、印を置く
@@ -265,8 +264,6 @@ export function castleKindOf(castle, w, x, y) {
   return castleRoomOf(castle, w, x, y) ?? (castle?.corridor ? CASTLE_ROOM_BY_ID[castle.corridor] ?? null : null);
 }
 
-// 部屋が得意な子と、部屋の組み合わせ（data/castleRooms.js の CASTLE_FAVORITES・CASTLE_COMBOS。数値は balance.stages.brothel.mix）
-const COMBO_OF = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 const mixOk = (sp, weights) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].unique && !ENEMIES_BY_ID[sp].npcOnly && !ENEMIES_BY_ID[sp].cloneSpawn && (weights?.[sp] ?? 1) > 0);
 export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = null, signature = [], sigN = 0 }) {
   const roomOf = (s) => castleRoomOf(castle, w, s.x, s.y)?.id ?? null;
@@ -288,7 +285,7 @@ export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = 
   };
   // 看板の組（2026-12-05。data/castleCast.js）：その地図では、そろえられる組のうち sigN 組は必ず
   const sigOk = (sp) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].npcOnly && (weights?.[sp] ?? 1) > 0);
-  const sigs = signature.map((id) => COMBO_OF[id]).filter((c) => c && c.members.every(sigOk)).sort(() => rnd() - 0.5);
+  const sigs = signature.map((id) => COMBO_BY_ID2[id]).filter((c) => c && c.members.every(sigOk)).sort(() => rnd() - 0.5);
   for (const c of sigs.slice(0, sigN)) {
     const slots = enemySpawns.filter(free);
     if (!slots.length) break;
@@ -298,7 +295,7 @@ export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = 
   for (const s of enemySpawns.filter(free).sort(() => rnd() - 0.5)) {
     if (made >= roomMax) break;
     if (!free(s)) continue;
-    const combos = (CASTLE_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_OF[id]).filter((c) => c && c.members.every((sp) => mixOk(sp, weights)));
+    const combos = (CASTLE_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_BY_ID2[id]).filter((c) => c && c.members.every((sp) => mixOk(sp, weights)));
     if (!combos.length || rnd() >= (MX.comboChance ?? 0.35)) continue;
     place(combos[ri(0, combos.length - 1)], s);
   }

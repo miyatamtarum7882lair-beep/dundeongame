@@ -6,9 +6,9 @@
 
 import { branchCurve, branchPoint, drawGlassBranch } from './hudBranch.js';
 import { drawMeltNode } from './meltNode.js';
-import { fxImg } from './fxImages.js';
+import { fxImg, fxPreload } from './fxImages.js';
 
-for (const n of [1, 2, 3]) fxImg(`gauge_drip_0${n}`);   // 先に読みこむ
+fxPreload('gauge_drip_01', 'gauge_drip_02', 'gauge_drip_03');   // 先に読みこむ
 
 /**
  * 垂れる雫の画像（gauge_drip_0N：上が細い糸・下がふくらんだ雫）を、管の横の top から bottom まで。
@@ -30,6 +30,7 @@ function drawDripImage(g, img, x, top, bottom, w) {
 }
 import { drawPinchPair, drawFeet, drawLips, drawHandBack, drawHandFront } from './squeezeParts.js';
 import { drawTailSuck, tailSuckPulse, tailSuckUpdate } from './statSqueezeFx.js';
+import { heart } from './drawKit.js';
 
 // 層ごとの色（浅い → 深い）。それより先は、いちばん深い色のまま輝きが増す
 const LAYERS = [
@@ -60,7 +61,7 @@ export function tubeScale(v) {
   const k = Math.max(1, Math.min(VOL_MAX, v));
   // 2026-12-20：いちばん太いときを、細く（太さ ×2.66 → ×2.40 → ×2.29）。
   // 2026-12-20（8）：いちばん大きいときの長さを、低く（×1.91 → ×1.35）。太さは、そのまま。見た目の体積は、10 倍 → 7 倍ほどに減る（濃さの数字は、変わらない）
-  // 2026-12-20（9）：濃さがたまったときの、ふくれ具合を落とす（太さ ×2.29 → ×1.74・長さ ×1.35 → ×1.26）。もとの太さも、細く（main.js：30 → 26）
+  // 2026-12-20（9）：濃さがたまったときの、ふくれ具合を落とす（太さ ×2.29 → ×1.74・長さ ×1.35 → ×1.26）。もとの太さも、細く（src/app：30 → 26）
   return { w: Math.pow(k, 0.24), h: Math.pow(k, 0.10) };
 }
 // 2026-12-13：濃くなる順番。宝石のハートが上の口へ集まる（GATHER 秒）→ 光のかたまりが首を上る（RISE 秒）→ 管の底に届いて、液面が下から上がる
@@ -85,10 +86,10 @@ export class DensityGauge {
     this.spentAcc = 0;     // まだ噴き出していない、使われた濃さ
     this.spurtCd = 0;
     // 絶頂のあいだ（2026-12-21）：ぴゅっは、射精音の拍に合わせる（cumBeat）。使われた分は、拍までためておく
-    this.cumSync = false;  // main.js が、毎コマ入れる（絶頂の最中か）
+    this.cumSync = false;  // src/app が、毎コマ入れる（絶頂の最中か）
     this.cumWait = 0;      // ためたまま、拍を待っている秒
     this.cumCalled = false; // 自分で射精音を頼んで、その拍を待っている
-    this.onCumCall = null; // 拍が来ないので、射精音を頼む（main.js が鳴らして、拍で cumBeat を呼ぶ）
+    this.onCumCall = null; // 拍が来ないので、射精音を頼む（src/app が鳴らして、拍で cumBeat を呼ぶ）
     this.squeeze = 0;      // 噴き出す瞬間：管が、きゅっと細くなる
     this.jet = 0;          // 口から立つ白い筋
     this.jetBig = false;   // どぴゅっ：筋が太く、高い（2026-12-12）
@@ -100,9 +101,9 @@ export class DensityGauge {
     this.film = [];        // 2026-12-15：管の内壁に残って、ゆっくり垂れていく液の筋 { side, y, len, v, w, t, life }（y：管の底からの割合）
     this.filmT = 0;
     this.lastLevel = 0;    // 前のフレームの液面（底からの割合。層を数えた値）
-    this.webMix = 0;       // 次の絶頂で吸われるウェブの数（main.js が毎フレーム入れる）
+    this.webMix = 0;       // 次の絶頂で吸われるウェブの数（src/app が毎フレーム入れる）
     this.frags = [];       // 液に溶けたノード { x, y, ph, t, out, color }（x・y：0〜1）
-    this.fragColors = [];  // 次に溶けこむノードの色（2026-12-16。勇者のウェブの色分け。main.js が、窓から届いたときに入れる）
+    this.fragColors = [];  // 次に溶けこむノードの色（2026-12-16。勇者のウェブの色分け。src/app が、窓から届いたときに入れる）
   }
 
   /** いまの体積（倍率。1〜VOL_MAX）：表示している濃さから */
@@ -865,7 +866,7 @@ export class DensityGauge {
         g.restore();
       }
     }
-    // 胸が管をはさんでいるあいだ（this.pinchK。main.js が入れる）：名前と倍率は、胸に隠れるので薄くして、倍率は、演出のあとに drawMulAt で、谷間の上に描く
+    // 胸が管をはさんでいるあいだ（this.pinchK。src/app が入れる）：名前と倍率は、胸に隠れるので薄くして、倍率は、演出のあとに drawMulAt で、谷間の上に描く
     g.globalAlpha *= Math.max(0, 1 - (this.pinchK || 0) * 1.5);
     // 名前（2026-12-09）：何のゲージか分かるように、管の上に小さく
     g.textAlign = 'left';
@@ -995,10 +996,3 @@ export function tubeHalfAt(x, y, w, h, b, yy) {
   return w / 2 + b * Math.max(0, 1 - u * u);
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

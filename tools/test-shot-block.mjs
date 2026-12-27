@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { shotBlockOnLine, shotStraight } from '../src/battle/combatShots.js';
 import { SHOTS } from '../src/data/girlShots.js';
-import { TILE, DECO } from '../src/dungeon/generate.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 const W = 9;
 const H = 5;

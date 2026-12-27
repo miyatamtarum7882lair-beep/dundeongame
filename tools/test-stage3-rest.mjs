@@ -10,8 +10,8 @@ import { pamperHealMul, dependOf } from '../src/battle/girls/stage3/pamperOnee.j
 import { heroSmall } from '../src/battle/girls/stage3/shrinkWitch.js';
 import { absorbNode } from '../src/battle/girls/stage3/gooGirl.js';
 import { clingOwner } from '../src/battle/girls/stage3/clingBunny.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 function setup(save = createDefaultSave()) {
   save.currentRun.stageId = 'district';

@@ -35,6 +35,10 @@ export const UI_SYNTH = {
     tone(rig, { type: 'triangle', f0: 1600, f1: 1350, dur: 0.035, gain: 0.08, attack: 0.002 });
     noise(rig, { filter: 'bandpass', f0: 3400, q: 2.2, dur: 0.025, gain: 0.04 });
   },
+  /** 合わせた（選ぶカード・スキルの枠。2026-12-27）：uiTab より高く、ごく短い「ぽ」 */
+  uiHover(rig) {
+    tone(rig, { type: 'sine', f0: 1180, f1: 1320, dur: 0.04, gain: 0.06, attack: 0.003 });
+  },
   /** できない・足りない：低めの 2 回の「とと」（tick より分かりやすく、責めない） */
   uiDeny(rig) {
     tone(rig, { type: 'triangle', f0: 520, f1: 470, dur: 0.06, gain: 0.1, attack: 0.003 });

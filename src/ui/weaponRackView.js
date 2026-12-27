@@ -73,6 +73,7 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
         btn = on ? el('div', '選択中', { padding: '6px 0', fontSize: '14px', fontWeight: 'bold', textAlign: 'center', color: info.color })
           : button('これにする', (ev) => { ev.stopPropagation(); choose(); }, { small: true });
         card.addEventListener('click', choose);   // 開放した武器は、カードのどこを押しても選べる
+        if (!on) card.classList.add('rich-pick');
       } else {
         const up = BASE_UPGRADES[info.unlock];
         const cost = up?.cost?.(0) ?? 0;

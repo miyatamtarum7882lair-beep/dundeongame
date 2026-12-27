@@ -6,10 +6,11 @@
 //   誘いを断ると、指ハートのまま固まって、小さなハートが、しゅんとしぼむ。
 //   手の絵（2026-12-20：fan_hand_open・_curl・_heart・_point。docs/fx/motion-prompts.md の 11-2）が届いたら、それを貼る（手招きは、open ⇄ curl を、なめらかに替える）。
 //   無いあいだは、コードの絵。ステージの上から差しのべる手なので、遠近で小さめ
-import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+import { drawFxAt, drawFxMorph, fxImg, fxPreload } from './fxImages.js';
 
-for (const n of ['open', 'curl', 'heart', 'point']) fxImg('fan_hand_' + n);   // 先に読みこむ
-import { SKIN, PINK, Bits, clamp01, easeInOut, easeOut, hill, heart, pill, quadAt, rgba } from './academyParts.js';
+fxPreload('fan_hand_open', 'fan_hand_curl', 'fan_hand_heart', 'fan_hand_point');   // 先に読みこむ
+import { SKIN, PINK, Bits, easeInOut, easeOut, hill, heart, pill, quadAt, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const ACT = 1.5;      // ひとつのファンサを見せている時間
 const FLY = 0.95;     // ハートが、手のひらへ届くまで

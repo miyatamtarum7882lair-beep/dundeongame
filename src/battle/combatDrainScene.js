@@ -3,9 +3,7 @@
 //   その子の一枚絵の帯（最上位技と同じ大きな表示）を出し、台詞を画面の下の字幕で、1 行ずつ言う。
 //   台詞のあいだは、ほかの字幕（技の最中の台詞など）を出さない（流れるログには残る）
 import { SKILL_SCENES, CARRY_SCENES, DRAIN_SCENE } from '../data/drainScenes.js';
-import { pick } from '../core/util.js';
-
-const now = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+import { pick, nowSec } from '../core/util.js';
 
 export const drainSceneMethods = {
   /** その技の前に出す場面（なければ null） */
@@ -32,7 +30,7 @@ export const drainSceneMethods = {
       key: key ?? `scene:${e.id}`, title: scene.title, sub: e.name, attr: this.attrOf?.(e.speciesId), color: this.theme(e).main,
       holdSec: Math.max(D.holdSec, D.gapSec * lines.length + 0.4), ultimate: true, raceId: e.speciesId, tag: scene.tag
     });
-    this.sceneSayUntil = now() + D.gapSec * lines.length + 0.5;
+    this.sceneSayUntil = nowSec() + D.gapSec * lines.length + 0.5;
     lines.forEach((line, i) => this.later(0.05 + D.gapSec * i, () => {
       if (this.exp.units.includes(e)) this.skillSay(e, line, D.gapSec + 0.3, { scene: true });
     }));
@@ -43,6 +41,6 @@ export const drainSceneMethods = {
 
   /** 場面の台詞のあいだか（skillSay が、ほかの字幕を控える） */
   sceneSaying() {
-    return (this.sceneSayUntil ?? 0) > now();
+    return (this.sceneSayUntil ?? 0) > nowSec();
   }
 };

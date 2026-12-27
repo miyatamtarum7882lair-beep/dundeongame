@@ -42,8 +42,8 @@ for (let hy = 20; hy >= 12; hy -= 0.05) {
 
 // 4. つなぎ：設定で切れる・セーブのはじめの値がある・地下ではしない
 assert.equal(saveSchema.settings.mapLens, true);
-const view = fs.readFileSync(new URL('../src/ui/dungeonView.js', import.meta.url), 'utf8');
+const view = fs.readFileSync(new URL('../src/ui/view/mapRows.js', import.meta.url), 'utf8');
 assert.match(view, /settings\?\.mapLens !== false \? lensSpecOf\(map\) : null/);
-assert.match(view, /1 - cellarK \* 2/);
-assert.ok(fs.readFileSync(new URL('../src/ui/gameMenu.js', import.meta.url), 'utf8').includes('s.mapLens = '), '設定の画面に、切り替えが無い');
+assert.match(view, /1 - F\.cellarK \* 2/);
+assert.ok(fs.readFileSync(new URL('../src/ui/menu/settingsPage.js', import.meta.url), 'utf8').includes('s.mapLens = '), '設定の画面に、切り替えが無い');
 console.log('test-lens: ok');

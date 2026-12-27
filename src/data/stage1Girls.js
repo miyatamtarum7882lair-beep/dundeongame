@@ -2,6 +2,7 @@
 // ステージ 1 の後半の 5 人（2026-11-19。docs/girls/<子のID>.md）の、技の定義・技の数値・しくみの数値。
 //   skills.js（STAGE1B_SKILL_DEFS）と balance.js（STAGE1B_SKILL_NUMS → B.skills、STAGE1B_GIRL_CFG → B.girls）に足す
 //   しくみは battle/girls/<子のID>.js。ユニークのしくみは balance.js の unique（docs/girls/unique.md）
+import { atk, bind, ranged, ask, center } from './girlSkillKit.js';
 
 // ---- 技の定義（構造。書式は data/skills.js の先頭） ----
 export const STAGE1B_SKILL_DEFS = {
@@ -76,13 +77,8 @@ export const STAGE1B_SKILL_DEFS = {
 };
 
 // ---- 技の数値（balance.js の skills に足す） ----
-const atk = (mp = 0.04) => ({ hpRate: 0.03, mpRate: mp, range: 1 });
-const bind = (mp = 0.1) => ({ mpRate: mp, range: 1 });
-const ranged = (mp, range, charm = 12, evade = 0.2) => ({ mpRate: mp, range, evade, allyCharm: charm });
 const big = (mp = 0.4, range = 1) => ({ mpRate: mp, expRate: 0.05, range });
-const ask = () => ({ mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 });
 const ult = (mp = 0.32, range = 1) => ({ mpRate: mp, expRate: 0.05, range, windup: true, evade: 0.1, allyCharm: 30 });
-const center = (mp = 0.62, range = 1) => ({ mpRate: mp, expRate: 0.07, range });
 
 export const STAGE1B_SKILL_NUMS = {
   sisterStep: atk(), sisterLegs: bind(0.11), sisterDecree: ranged(0.04, 4, 8), sisterKneel: { mpRate: 0.06, range: 1 },

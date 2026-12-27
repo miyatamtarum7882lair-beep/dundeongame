@@ -1,6 +1,7 @@
 // File: src/ui/skillHud.js
 import { ATTRS } from '../data/enemies.js';
 import { FONT, isStrongText } from './fonts.js';
+import { wrapText } from './drawKit.js';
 import { bannerAlpha, bannerSlide, flashEnvelope, nextBanner } from './skillHudMath.js';
 
 const hexRgb = (hex) => {
@@ -308,13 +309,7 @@ export class SkillHud {
     g.font = say();
     // 折り返し（全角で 30 字ほど）
     const maxW = 820;
-    const lines = [];
-    let cur = '';
-    for (const ch of [...`「${t.line}」`]) {
-      if (g.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ch; } else cur += ch;
-    }
-    if (cur) lines.push(cur);
-    const shown = lines.slice(0, 2);
+    const shown = wrapText(g, `「${t.line}」`, maxW).slice(0, 2);
     const w = Math.min(maxW + 80, Math.max(420, Math.max(...shown.map((l) => g.measureText(l).width)) + 80));
     const h = 34 + shown.length * (LPX + 8);
     const x = Math.round(lw / 2 - w / 2);

@@ -7,8 +7,8 @@ globalThis.HTMLElement ??= class {};
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE, DECO } from '../src/dungeon/generate.js';
 import { Input } from '../src/core/input.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 /** 絵で書いた地図の上に立つ。# 壁・. 床・@ 主人公・1〜9 高い床・/ 段（高さは meta で）・a〜 女の子の場所 */
 function setup(rows, { heights = null } = {}) {

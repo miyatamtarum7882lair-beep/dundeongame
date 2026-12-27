@@ -4,34 +4,7 @@
 //   2026-12-16：台詞の見直し（口調のぶれ・言い回しのかぶりを直し、少ない組を 4〜6 本に増やした）。
 //     climax の最初（complete）と最後（climax_bind）、bind の最初（ultBind）は役が決まっているので、足すときは間に入れる
 import { STAGE4_TABLE } from '../stage4Girls.js';
-
-function skillLinesOf(id) {
-  const out = {};
-  for (const [sid, , , kind, line] of STAGE4_TABLE[id].skills) {
-    if (!line) continue;
-    const list = Array.isArray(line) ? line : [line];
-    out[sid] = ['big', 'ult', 'center', 'sig'].includes(kind) ? { windup: list[0], use: list } : { use: list };
-  }
-  return out;
-}
-
-/**
- * 短く書いた台詞から、いつもの形を作る
- *   c：誘い [intro, 断る札, 受ける札, 断られた, 受けた, 迷った] ／ sp：出会い ／ bind・idle・drain・climax・defeat：台詞の列 ／
- *   low：我慢が少ない ／ fam：再会（3 つ） ／ hit・killed：叩かれた・倒された
- */
-function D({ c, sp, bind, idle, drain, climax, defeat, low, fam, hit, killed, req = ['こっちへ'], sys = {} }) {
-  return {
-    choice: { intro: c[0], resistLabel: c[1], acceptLabel: c[2], resistLine: c[3], acceptLine: c[4], timeoutLine: c[5] },
-    speech: sp,
-    lines: {
-      complete: climax[0], bind, idle, request: req, requestAccept: c[4], requestRefuse: c[3],
-      climaxStart: climax, drain, defeat, lowMp: low, ultBind: [bind[0]], danger: req[0],
-      familiar: fam.map((x) => [x]), climax_bind: [climax[climax.length - 1]]
-    },
-    sys: { hit, killed, ...sys }
-  };
-}
+import { skillLinesOf, D } from './shortForm.js';
 
 const RAW = {
   // メイド長：丁寧な言葉のまま、献立どおりに追いつめる。数えて、言い聞かせる
@@ -332,5 +305,5 @@ const RAW = {
 export const STAGE4_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {
   ...d,
   choice: { skillId: STAGE4_TABLE[id].skills.find((s) => s[3] === 'ask')[0], ...d.choice },
-  skillLines: skillLinesOf(id)
+  skillLines: skillLinesOf(STAGE4_TABLE[id])
 }]));

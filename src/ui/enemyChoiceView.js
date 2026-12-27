@@ -17,14 +17,9 @@
 // 光は点滅させず、ゆっくり強まって弱まる（明滅の刺激を避ける）。
 import { registerWorldCover } from './worldCover.js';
 import { rand } from '../core/util.js';
+import { roundHeartPath } from './drawKit.js';
+import { el, style } from './defeatRecapView.js';
 
-const el = (tag, text = '') => {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  return node;
-};
-
-const style = (node, values) => Object.assign(node.style, values);
 const DPR = () => Math.min(2, window.devicePixelRatio || 1);
 const easeOut = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
@@ -45,14 +40,6 @@ const EDGE_HEARTS = [
   { x: 0.84, y: 0.57, size: 0.038, phase: 4.9 },
   { x: 0.64, y: 0.05, size: 0.033, phase: 0.6 }
 ];
-
-function heartPath(g, cx, cy, s) {
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy + s * 0.1, cx - s * 0.9, cy - s * 0.9, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.9, cy - s * 0.9, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
-}
 
 function canvasContext(canvas) {
   const ratio = DPR();
@@ -413,7 +400,7 @@ export class EnemyChoiceView {
       const s = unit * p.size * (p.burst ? 1 - 0.4 * k : 0.8 + 0.2 * Math.sin(k * Math.PI));
       const a = Math.min(1, k / 0.15, (1 - k) / 0.35);
       if (a <= 0) continue;
-      heartPath(g, x + (p.vx ?? 0) * p.age, y + (p.vy ?? 0) * p.age, s);
+      roundHeartPath(g, x + (p.vx ?? 0) * p.age, y + (p.vy ?? 0) * p.age, s);
       g.shadowColor = 'rgba(255, 87, 178, .85)';
       g.shadowBlur = 14;
       if (p.outline) {
@@ -435,7 +422,7 @@ export class EnemyChoiceView {
         const x = width * heart.x + Math.sin(age * 0.65 + heart.phase) * 10;
         const y = height * heart.y - Math.min(age, 3) * 7 + Math.cos(age * 0.52 + heart.phase) * 7;
         const size = unit * heart.size * (1 + (reduced ? 0 : 0.08 * beat));
-        heartPath(g, x, y, size);
+        roundHeartPath(g, x, y, size);
         g.shadowColor = 'rgba(255, 87, 178, .85)';
         g.shadowBlur = 18;
         g.fillStyle = `rgba(255, 195, 230, ${((heart.outline ? 0.11 : 0.4) * appear).toFixed(3)})`;

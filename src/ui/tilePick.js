@@ -6,6 +6,7 @@
 //   3. ほか：床のマス（高い床・段は、その高さで。dungeonView.pickTilePersp）
 const HALO = 1;        // 体のふちから、これだけ外（論理のピクセル）までは、体とみる
 const SOLID = 40;      // これより薄い点（光・影）は、体とみない（0〜255）
+const GAP = [5, 10];   // 足のあいだかどうかを見る、左右のはば（ドット絵の画素）
 
 export function createTilePick({ B, exploration, combat, battleFx, viewZoom, getDrawn, scaleOf = () => 1 }) {
   let probe = null;    // 1 点の濃さを見る、小さな絵
@@ -80,7 +81,19 @@ export function createTilePick({ B, exploration, combat, battleFx, viewZoom, get
       const open = !ground.wall && map.isWalkable(ground.tx, ground.ty) && !exploration.unitAt(ground.tx, ground.ty);
       if (!open || (ground.tx === hero.tx && ground.ty === hero.ty)) return { tx: hero.tx, ty: hero.ty, unit: hero };
     }
+    if (!u && self && hero && !exploration.base && (ground.wall || !map.isWalkable(ground.tx, ground.ty)) && betweenLegs(x, y)) return { tx: hero.tx, ty: hero.ty, unit: hero };
     return ground;
+  }
+
+  /** 主人公の足のあいだか（左右どちらにも、体がある）。2026-12-27：奥が壁のとき、足のあいだを押すと、壁を押したことになっていた */
+  function betweenLegs(x, y) {
+    const d = (getDrawn() ?? []).find((q) => q.unit === exploration.hero);
+    if (!d || !pickable(d.unit)) return false;
+    const z = viewZoom.k === 1 ? { x, y } : { x: (x - viewZoom.cx) / viewZoom.k + viewZoom.cx, y: (y - viewZoom.cy) / viewZoom.k + viewZoom.cy };
+    const s = d.q.s * scaleOf(d.unit);
+    if (Math.abs(z.x - d.q.x) > GAP[1] * s || z.y > d.q.y || z.y < d.q.y - B.tile.spriteH * 0.6 * s) return false;
+    const side = (sgn) => GAP.some((w) => bodyAtPoint(d, z.x + sgn * w * s, z.y));
+    return side(-1) && side(1);
   }
 
   /** カーソルの下の床（壁に隠れていれば、その壁）のマス。人は見ない */

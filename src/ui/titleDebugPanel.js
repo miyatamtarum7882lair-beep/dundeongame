@@ -8,28 +8,23 @@ import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { runDebugAction } from '../core/debugTools.js';
 import { TRAIN_STATS, STAT_LABEL, trainLv, setTrainLv, statText, TRAIN_PARTS, clampResist } from '../battle/heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
-
-const make = (tag, text = '') => {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  return node;
-};
+import { el } from './defeatRecapView.js';
 
 const BTN = { padding: '6px 12px', cursor: 'pointer', color: '#fff', background: '#4a2a55', border: '1px solid #d88db8', borderRadius: '7px', fontWeight: '600', fontSize: '13px' };
 
 function addRow(parent, labelText, ...controls) {
-  const row = make('div');
+  const row = el('div');
   Object.assign(row.style, { display: 'grid', gridTemplateColumns: '150px 1fr', gap: '12px', alignItems: 'center', padding: '6px 0', color: '#f5eafa' });
-  const right = make('div');
+  const right = el('div');
   Object.assign(right.style, { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' });
   right.append(...controls);
-  row.append(make('span', labelText), right);
+  row.append(el('span', labelText), right);
   parent.append(row);
   return right;
 }
 
 function numberControl(value, min, max, onChange, width = '110px') {
-  const input = make('input');
+  const input = el('input');
   input.type = 'number';
   input.min = String(min);
   input.max = String(max);
@@ -45,7 +40,7 @@ function numberControl(value, min, max, onChange, width = '110px') {
 }
 
 function button(text, onClick) {
-  const b = make('button', text);
+  const b = el('button', text);
   b.type = 'button';
   Object.assign(b.style, BTN);
   b.addEventListener('click', onClick);
@@ -53,9 +48,9 @@ function button(text, onClick) {
 }
 
 function section(parent, title) {
-  const block = make('section');
+  const block = el('section');
   Object.assign(block.style, { borderTop: '1px solid #59435e', paddingTop: '10px', marginTop: '10px' });
-  const heading = make('h3', title);
+  const heading = el('h3', title);
   Object.assign(heading.style, { margin: '0 0 4px', fontSize: '15px', color: '#ffb9dc' });
   block.append(heading);
   parent.append(block);
@@ -67,18 +62,18 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   const p = save.persistent;
   const options = (p.debugSettings ??= {});
   const changed = { companions: false };
-  const overlay = make('div');
+  const overlay = el('div');
   Object.assign(overlay.style, {
     position: 'absolute', inset: '0', display: 'grid', placeItems: 'center', padding: '16px',
     boxSizing: 'border-box', background: 'rgba(4, 3, 8, .86)', zIndex: '2'
   });
-  const panel = make('section');
+  const panel = el('section');
   Object.assign(panel.style, {
     width: 'min(560px, 100%)', maxHeight: 'min(88vh, 760px)', overflowY: 'auto', padding: '20px',
     boxSizing: 'border-box', borderRadius: '12px', color: '#fff', background: '#17111f',
     border: '1px solid #9d668d', textAlign: 'left', font: `14px ${B.ui.fontFamily}`
   });
-  const heading = make('h2', 'デバッグの立て札');
+  const heading = el('h2', 'デバッグの立て札');
   Object.assign(heading.style, { margin: '0 0 2px', textAlign: 'center' });
   panel.append(heading);
 
@@ -91,16 +86,16 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
 
   // ---- 鍛錬（2026-12-12）：無制限に伸ばす（1 周に 1 回の制限・段の上限を外す）・値を直接いじる ----
   const trSec = section(panel, '鍛錬');
-  const unl = make('input');
+  const unl = el('input');
   unl.type = 'checkbox';
   unl.checked = Boolean(options.trainUnlimited);
   unl.addEventListener('change', () => { options.trainUnlimited = unl.checked; });
-  const unlLabel = make('label');
+  const unlLabel = el('label');
   Object.assign(unlLabel.style, { display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' });
-  unlLabel.append(unl, make('span', '何度でも鍛えられる・上限なし（稽古・鍛錬の柱）'));
+  unlLabel.append(unl, el('span', '何度でも鍛えられる・上限なし（稽古・鍛錬の柱）'));
   addRow(trSec, '無制限', unlLabel);
   for (const key of TRAIN_STATS) {
-    const show = make('span');
+    const show = el('span');
     Object.assign(show.style, { color: '#ffd6ec', minWidth: '70px' });
     const sync = () => { show.textContent = statText(p, B, key); };
     const num = numberControl(trainLv(p, key), 0, 99999, (v) => { setTrainLv(p, key, v); sync(); }, '90px');
@@ -116,7 +111,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
     const write = (target) => { const t = clampResist(target); p.resistances[a] = Math.round(t - off()); };
     const num = numberControl(shown(), -100, 100, (v) => { write(v); num.value = String(shown()); }, '90px');
     const set = (v) => () => { write(v); num.value = String(shown()); };
-    const note = make('span', off() ? `（装備・スキルなどの ${off() > 0 ? '+' : '−'}${Math.abs(off())} 込み）` : '');
+    const note = el('span', off() ? `（装備・スキルなどの ${off() > 0 ? '+' : '−'}${Math.abs(off())} 込み）` : '');
     Object.assign(note.style, { color: '#c9a8c0', fontSize: '12px' });
     addRow(trSec, `　${ATTRS[a]?.label ?? a}の耐性`, num, button('-100', set(-100)), button('0', set(0)), button('+100', set(100)), note);
   }
@@ -127,7 +122,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   for (const id of COMPANION_IDS) {
     const C = COMPANIONS[id];
     const st = (p.companions[id] ??= { join: false, lost: false, kegare: 0 });
-    const state = make('span');
+    const state = el('span');
     Object.assign(state.style, { minWidth: '110px', fontSize: '13px' });
     const back = button('連れ戻す', () => {
       st.lost = false;
@@ -144,7 +139,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
     };
     paint();
     addRow(compSec, C.name, state, back);
-    const label = make('span');
+    const label = el('span');
     Object.assign(label.style, { fontSize: '13px', minWidth: '90px' });
     const paintKegare = () => {
       const s = kegareStage(st.kegare ?? 0);
@@ -159,7 +154,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
 
   // ---- ステージ ----
   const stageSec = section(panel, 'ステージ');
-  const allStages = make('input');
+  const allStages = el('input');
   allStages.type = 'checkbox';
   allStages.checked = Boolean(options.allStages);
   allStages.addEventListener('change', () => { options.allStages = allStages.checked; });
@@ -167,16 +162,16 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
 
   // ---- この子だけ出す（前の、敵ごとの出現頻度のスライダーの代わり）----
   const spawnSec = section(panel, '出現する子');
-  const sel = make('select');
+  const sel = el('select');
   Object.assign(sel.style, { width: '100%', padding: '6px' });
-  const none = make('option', 'ふつう（全員）');
+  const none = el('option', 'ふつう（全員）');
   none.value = '';
   sel.append(none);
   for (const s of STAGES.filter((x) => !x.planned)) {
-    const grp = make('optgroup');
+    const grp = el('optgroup');
     grp.label = `ステージ${s.no} ${s.name}`;
     for (const e of ENEMIES.filter((x) => (x.stage ?? 1) === s.no && B.dungeon.enemySpecies.includes(x.id) && !x.npcOnly)) {
-      const o = make('option', e.name);
+      const o = el('option', e.name);
       o.value = e.id;
       grp.append(o);
     }
@@ -192,18 +187,18 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   });
   addRow(spawnSec, 'この子だけ出す', sel);
   // 敵を出現させない（2026-12-03）：次の階から。階の最初の子も、あとから来る子も、呼ばれて来る子も出ない
-  const noEnemies = make('input');
+  const noEnemies = el('input');
   noEnemies.type = 'checkbox';
   noEnemies.checked = Boolean(options.noEnemies);
   noEnemies.addEventListener('change', () => { options.noEnemies = noEnemies.checked; });
   addRow(spawnSec, '敵を出現させない', noEnemies);
-  const hint = make('p', 'どちらも次の階から。「この子だけ出す」をふつうに戻すと、出現の調整はすべて消えます');
+  const hint = el('p', 'どちらも次の階から。「この子だけ出す」をふつうに戻すと、出現の調整はすべて消えます');
   Object.assign(hint.style, { margin: '2px 0 0', fontSize: '12px', color: '#cbbbd0' });
   spawnSec.append(hint);
 
   // ---- 女の子のスキルウェブ（2026-12-06）----
   const webSec = section(panel, '女の子のウェブ');
-  const webMsg = make('p');
+  const webMsg = el('p');
   Object.assign(webMsg.style, { margin: '4px 0 0', fontSize: '12px', color: '#ffd36b', minHeight: '16px' });
   const webRun = (id, ask) => () => {
     if (ask && !window.confirm(ask)) return;

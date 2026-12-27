@@ -1,4 +1,5 @@
 import { clamp01 } from '../core/util.js';
+import { drawTip } from './hud/tip.js';
 
 const BUFF_ICONS = { atkUp: 'sword', drainGuard: 'shield', escapeAid: 'wing' };
 
@@ -105,7 +106,7 @@ function drawBuffIcon(g, icon, x, y, color) {
 }
 
 // 通常のデバフ・バフ・状態：アイコンで、右下に並べる（永続デバフの欄の幅を超えない。数に上限なし。多ければ上へ行を足す）
-//   カーソルを合わせると、名前と詳しい状態が出る（main.js が hits を見る）
+//   カーソルを合わせると、名前と詳しい状態が出る（src/app が hits を見る）
 const ROMAN = { I: 'I', II: 'II', III: 'III', IV: 'IV' };
 
 function shortDetail(detail) {
@@ -191,50 +192,16 @@ export function drawStatusPanel(g, entries, { width, height, fontFamily, margin 
   return hits;
 }
 
-/** カーソルを合わせたアイコンの名前と状態 */
+const BUFF_NAMES = { atkUp: '攻撃力アップ', drainGuard: '吸収ガード', escapeAid: '脱出しやすい' };
+/** カーソルを合わせたアイコンの名前と状態（hit.item：永続デバフ・hit.entry：通常デバフ） */
 export function drawStatusTooltip(g, hit, { fontFamily, width }) {
   if (!hit) return;
-  const e = hit.entry ?? { label: hit.item.label, detail: hit.item.final ? '最終段階' : `${hit.item.stage} / ${hit.item.max} 段階（永続）`, color: '#ff6fb5' };
-  const below = Boolean(hit.item);   // 右上の欄は、アイコンの下に出す
-  const title = e.kind === 'buff' ? ({ atkUp: '攻撃力アップ', drainGuard: '吸収ガード', escapeAid: '脱出しやすい' }[e.id] ?? e.label ?? e.id) : String(e.label ?? '');
-  const sub = e.kind === 'buff' ? `残り ${e.detail} ターン` : String(e.detail ?? '');
-  g.save();
-  // 詳細（永続デバフ）：決まった幅で折り返す
-  const MAXW = 340;
-  g.font = `12px ${fontFamily}`;
-  const lines = [];
-  for (const raw of hit.item?.desc ?? hit.entry?.desc ?? []) {   // 永続デバフ（右上）・通常デバフ（右下）の効果の説明
-    let cur = '';
-    for (const ch of String(raw)) {
-      if (g.measureText(cur + ch).width > MAXW && cur) { lines.push(cur); cur = ''; }
-      cur += ch;
-    }
-    if (cur) lines.push(cur);
-  }
-  g.font = `bold 14px ${fontFamily}`;
-  let w = Math.max(g.measureText(title).width, g.measureText(sub).width);
-  g.font = `12px ${fontFamily}`;
-  for (const l of lines) w = Math.max(w, g.measureText(l).width);
-  w += 20;
-  const h = 44 + (lines.length ? 6 + lines.length * 17 : 0);
-  const x = Math.min(width - 8 - w, Math.max(8, hit.x + hit.w / 2 - w / 2));
-  const y = below ? hit.y + hit.h + 6 : hit.y - h - 6;
-  g.fillStyle = 'rgba(24, 8, 26, 0.95)';
-  g.strokeStyle = e.color;
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.roundRect(x, y, w, h, 8);
-  g.fill();
-  g.stroke();
-  g.textAlign = 'left';
-  g.textBaseline = 'middle';
-  g.font = `bold 14px ${fontFamily}`;
-  g.fillStyle = '#ffffff';
-  g.fillText(title, x + 10, y + 14);
-  g.font = `12px ${fontFamily}`;
-  g.fillStyle = e.color;
-  g.fillText(sub, x + 10, y + 32);
-  g.fillStyle = '#f3e3ef';
-  lines.forEach((l, i) => g.fillText(l, x + 10, y + 50 + i * 17));
-  g.restore();
+  const { item } = hit;
+  const e = hit.entry ?? { label: item.label, detail: item.final ? '最終段階' : `${item.stage} / ${item.max} 段階（永続）`, color: '#ff6fb5' };
+  const buff = e.kind === 'buff';
+  drawTip(g, {
+    font: fontFamily, width, at: hit, color: e.color, center: true, side: item ? 'below' : 'above',   // 右上の欄は、アイコンの下に出す
+    title: buff ? BUFF_NAMES[e.id] ?? e.label ?? e.id : String(e.label ?? ''), sub: buff ? `残り ${e.detail} ターン` : String(e.detail ?? ''),
+    text: item?.desc ?? hit.entry?.desc ?? []
+  });
 }

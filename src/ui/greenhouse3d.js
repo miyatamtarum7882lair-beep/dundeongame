@@ -5,8 +5,10 @@
 //   鉢植え（立体）：素焼きの大きな鉢と、広がる南国の葉。桃色の蘭の花穂。主人公が後ろにいると透ける
 //   シャンデリアは無し（ガラス越しの月の明かり）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const greenhouseRoomAt = (exp, x, y) => roomOfKindAt(exp, 'greenhouse', x, y);
 
@@ -36,40 +38,40 @@ export function greenhouseFloorAnim(g, exp, map, x, y, T, time) {
       g.strokeStyle = k ? '#2f6a2a' : '#1e4a1e';
       g.lineWidth = k ? 3 : 6;
       g.beginPath();
-      g.moveTo(px - 2, py + T * (0.3 + hash(x, y, 50) * 0.4));
-      g.bezierCurveTo(px + T * 0.3, py + 6 + wob, px + T * 0.6, py + T - 6 - wob, px + T + 2, py + T * (0.3 + hash(x + 1, y, 50) * 0.4));
+      g.moveTo(px - 2, py + T * (0.3 + hashRoom(x, y, 50) * 0.4));
+      g.bezierCurveTo(px + T * 0.3, py + 6 + wob, px + T * 0.6, py + T - 6 - wob, px + T + 2, py + T * (0.3 + hashRoom(x + 1, y, 50) * 0.4));
       g.stroke();
     }
     g.strokeStyle = '#3f8a34';
     g.lineWidth = 1.5;
     for (let k = 0; k < 3; k++) {   // 巻きひげ
-      const cx = px + 10 + hash(x, y, 55 + k) * (T - 20);
-      const cy = py + 10 + hash(x, y, 58 + k) * (T - 20);
+      const cx = px + 10 + hashRoom(x, y, 55 + k) * (T - 20);
+      const cy = py + 10 + hashRoom(x, y, 58 + k) * (T - 20);
       g.beginPath(); g.arc(cx, cy, 4 + k, time * 0.5 + k, time * 0.5 + k + 4.5); g.stroke();
     }
     for (let k = 0; k < 5; k++) {
       g.fillStyle = k % 2 ? '#4a9a3c' : '#2f7a2a';
-      g.beginPath(); g.ellipse(px + hash(x, y, 60 + k) * T, py + hash(x, y, 65 + k) * T, 6, 3.5, hash(x, y, 70 + k) * 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px + hashRoom(x, y, 60 + k) * T, py + hashRoom(x, y, 65 + k) * T, 6, 3.5, hashRoom(x, y, 70 + k) * 3, 0, Math.PI * 2); g.fill();
     }
-    for (let k = 0; k < 2; k++) heart(g, px + 12 + hash(x, y, 75 + k) * (T - 24), py + 12 + hash(x, y, 77 + k) * (T - 24), 4, '#ff5ea8');
+    for (let k = 0; k < 2; k++) heart(g, px + 12 + hashRoom(x, y, 75 + k) * (T - 24), py + 12 + hashRoom(x, y, 77 + k) * (T - 24), 4, '#ff5ea8');
   } else if (d === DECO.FLOWER) {
     // 南国の花：葉の茂みに、ハイビスカスと紫の蘭。花粉のきらめき
     for (let k = 0; k < 5; k++) {
       g.fillStyle = k % 2 ? '#2f6a2a' : '#3f7d34';
-      g.beginPath(); g.ellipse(px + 10 + hash(x, y, 80 + k) * (T - 20), py + 10 + hash(x, y, 85 + k) * (T - 20), 11, 6, hash(x, y, 90 + k) * 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px + 10 + hashRoom(x, y, 80 + k) * (T - 20), py + 10 + hashRoom(x, y, 85 + k) * (T - 20), 11, 6, hashRoom(x, y, 90 + k) * 3, 0, Math.PI * 2); g.fill();
     }
     for (let k = 0; k < 3; k++) {
-      const cx = px + 12 + hash(x, y, 95 + k) * (T - 24);
-      const cy = py + 12 + hash(x, y, 98 + k) * (T - 24);
+      const cx = px + 12 + hashRoom(x, y, 95 + k) * (T - 24);
+      const cy = py + 12 + hashRoom(x, y, 98 + k) * (T - 24);
       if (k === 2) { g.fillStyle = '#b06bff'; for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(cx + j * 3, cy - j * 2, 3, 0, Math.PI * 2); g.fill(); } }
-      else hibiscus(g, cx, cy, 6, k ? '#ff5a96' : '#e0284f', hash(x, y, 101 + k) * 3);
+      else hibiscus(g, cx, cy, 6, k ? '#ff5a96' : '#e0284f', hashRoom(x, y, 101 + k) * 3);
     }
-    const ph = (time * 0.5 + hash(x, y, 110)) % 1;
+    const ph = (time * 0.5 + hashRoom(x, y, 110)) % 1;
     g.fillStyle = `rgba(255,230,150,${(Math.sin(ph * Math.PI) * 0.8).toFixed(3)})`;
     g.fillRect(px + T * 0.5 + Math.sin(ph * 5) * 6, py + T * 0.6 - ph * T * 0.4, 2, 2);
   }
   // 湿気の靄
-  if (hash(x, y, 120) < 0.25) {
+  if (hashRoom(x, y, 120) < 0.25) {
     const cx = px + T / 2 + Math.sin(time * 0.4 + x) * 8;
     const cy = py + T / 2 + Math.cos(time * 0.3 + y) * 5;
     const gr = g.createRadialGradient(cx, cy, 1, cx, cy, 26);
@@ -87,19 +89,19 @@ export function drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time) {
   g.fillStyle = '#26352c';
   g.fillRect(px, py, T, T);
   for (const [ox, oy] of [[0, 0], [T / 2, 0], [0, T / 2], [T / 2, T / 2]]) {
-    g.fillStyle = ['#4e5c52', '#485650', '#53625a', '#44524a'][Math.floor(hash(x * 2 + ox, y * 2 + oy, 1) * 4)];
+    g.fillStyle = ['#4e5c52', '#485650', '#53625a', '#44524a'][Math.floor(hashRoom(x * 2 + ox, y * 2 + oy, 1) * 4)];
     g.fillRect(px + ox + 1.5, py + oy + 1.5, T / 2 - 3, T / 2 - 3);
   }
   g.fillStyle = 'rgba(110,170,80,0.55)';
   for (let i = 0; i < 6; i++) {
-    const h = hash(x, y, 10 + i);
-    if (h < 0.5) g.fillRect(px + Math.floor(hash(x, y, 20 + i) * T), py + (i % 2 ? T / 2 - 1.5 : 0), 5, 3);
-    else g.fillRect(px + (i % 2 ? T / 2 - 1.5 : 0), py + Math.floor(hash(x, y, 30 + i) * T), 3, 5);
+    const h = hashRoom(x, y, 10 + i);
+    if (h < 0.5) g.fillRect(px + Math.floor(hashRoom(x, y, 20 + i) * T), py + (i % 2 ? T / 2 - 1.5 : 0), 5, 3);
+    else g.fillRect(px + (i % 2 ? T / 2 - 1.5 : 0), py + Math.floor(hashRoom(x, y, 30 + i) * T), 3, 5);
   }
   // 水たまり（天井の月が映る）
-  if (hash(x, y, 40) < 0.18) {
-    const cx = px + 12 + hash(x, y, 41) * (T - 24);
-    const cy = py + 12 + hash(x, y, 42) * (T - 24);
+  if (hashRoom(x, y, 40) < 0.18) {
+    const cx = px + 12 + hashRoom(x, y, 41) * (T - 24);
+    const cy = py + 12 + hashRoom(x, y, 42) * (T - 24);
     g.fillStyle = 'rgba(30,60,70,0.55)';
     g.beginPath(); g.ellipse(cx, cy, 12, 7, 0.2, 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(200,230,255,0.35)';
@@ -122,12 +124,12 @@ function glassWallFace(T, WH, v) {
     g.fillRect(0, 0, T, WH);
     // 向こうの葉の影
     for (let i = 0; i < 14; i++) {
-      g.fillStyle = `rgba(20,70,40,${(0.5 + hash(i, v, 1) * 0.4).toFixed(2)})`;
-      g.beginPath(); g.ellipse(hash(i, v, 2) * T, 40 + hash(i, v, 3) * (WH - 70), 14, 6, hash(i, v, 4) * 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = `rgba(20,70,40,${(0.5 + hashRoom(i, v, 1) * 0.4).toFixed(2)})`;
+      g.beginPath(); g.ellipse(hashRoom(i, v, 2) * T, 40 + hashRoom(i, v, 3) * (WH - 70), 14, 6, hashRoom(i, v, 4) * 3, 0, Math.PI * 2); g.fill();
     }
     // 結露
     g.fillStyle = 'rgba(220,240,255,0.25)';
-    for (let i = 0; i < 40; i++) g.fillRect(hash(i, v, 5) * T, hash(i, v, 6) * (WH - 30), 1.5, 1.5 + hash(i, v, 7) * 3);
+    for (let i = 0; i < 40; i++) g.fillRect(hashRoom(i, v, 5) * T, hashRoom(i, v, 6) * (WH - 30), 1.5, 1.5 + hashRoom(i, v, 7) * 3);
     // 映りこみ（斜めの光）
     g.fillStyle = 'rgba(255,255,255,0.1)';
     g.beginPath(); g.moveTo(T * 0.2, 0); g.lineTo(T * 0.45, 0); g.lineTo(T * 0.05, WH * 0.6); g.lineTo(-T * 0.2, WH * 0.6); g.closePath(); g.fill();
@@ -141,7 +143,7 @@ function glassWallFace(T, WH, v) {
     if (v % 2 === 0) { g.fillStyle = 'rgba(255,120,180,0.35)'; g.fillRect(T / 2 + 2, 40, T / 2 - 3, 36); heart(g, T * 0.75, 58, 5, 'rgba(255,180,215,0.6)'); }
     // レンガの腰
     for (let yy = WH - 30, r = 0; yy < WH; yy += 8, r++) for (let xx = (r % 2) * 8 - 8; xx < T; xx += 16) {
-      g.fillStyle = ['#8a4a36', '#7a4030', '#965040'][Math.floor(hash(xx + 9, yy, v) * 3)];
+      g.fillStyle = ['#8a4a36', '#7a4030', '#965040'][Math.floor(hashRoom(xx + 9, yy, v) * 3)];
       g.fillRect(xx + 1, yy + 1, 14, 6);
     }
     g.fillStyle = '#e8eef0';
@@ -161,7 +163,7 @@ function glassCap(T) {
   });
 }
 export function greenhouseWallArt(T, WH, x, y) {
-  return { face: glassWallFace(T, WH, Math.floor(hash(x, y, 21) * 4)), cap: glassCap(T) };
+  return { face: glassWallFace(T, WH, Math.floor(hashRoom(x, y, 21) * 4)), cap: glassCap(T) };
 }
 
 // ---------------- 鉢植え（立体）----------------
@@ -170,7 +172,7 @@ export function drawPlantPersp(g, P, x0, y0, T, time, seed, { alpha = 1, dim = f
   const cy = y0 + T / 2 + 4;
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.42 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 6, 26, 9, 0.35);
   // 素焼きの鉢（下すぼまりの箱ふう）と、ふち
   box(g, P, cx - 13, cy - 13, cx + 13, cy + 13, 0, 28, null, '#a85a34', '#8a4626', '#7a3e22');
@@ -185,8 +187,8 @@ export function drawPlantPersp(g, P, x0, y0, T, time, seed, { alpha = 1, dim = f
   const n = 9;
   const leaves = [];
   for (let k = 0; k < n; k++) {
-    const a = (k / n) * Math.PI * 2 + hash(seed, k, 1) * 0.5;
-    leaves.push({ a, R: 34 + hash(seed, k, 2) * 26, up: 70 + hash(seed, k, 3) * 60, w: 9 + hash(seed, k, 4) * 6 });
+    const a = (k / n) * Math.PI * 2 + hashRoom(seed, k, 1) * 0.5;
+    leaves.push({ a, R: 34 + hashRoom(seed, k, 2) * 26, up: 70 + hashRoom(seed, k, 3) * 60, w: 9 + hashRoom(seed, k, 4) * 6 });
   }
   leaves.sort((p, q) => Math.sin(p.a) - Math.sin(q.a));
   const sway = Math.sin(time * 0.8 + seed) * 2;

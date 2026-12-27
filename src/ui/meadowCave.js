@@ -6,20 +6,10 @@
 //   ・drawCaveFloor：地下の床（真上から）。しめった土・小石・根・苔（地形ごと：川辺は砂利、森は落ち葉と根、お花畑は花びら）
 //   どの絵も、左右のはしでつながる（となりのマスと続く）
 import { tileHash } from './mapRealism.js';
-import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { artCache } from './drawKit.js';
 
-const cache = gpuCache(new Map());
-function art(key, w, h, paint) {
-  let c = cache.get(key);
-  if (c) return c;
-  c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  paint(c.getContext('2d'));
-  cache.set(key, c);
-  return c;
-}
+const art = artCache();
 
 /**
  * 地形ごとの色。soil：表土（上から下へ）／band：地層の帯／rock：岩（下のほう）／stone：埋まった石／root：根／moss：苔／

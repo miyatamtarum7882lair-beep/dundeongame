@@ -3,7 +3,7 @@
 //   結界（barrier）  主人公だけを通さないマス。ぶつかると叩いて壊せる（exploration.doMove）。exp.barriers
 //   場・罠・投げキッス（zone / trap / missile）  exp.hazards。場は中にいるあいだ毎ターン、罠は踏むと、投げキッスは 1 マスずつ追ってくる
 //   分身（decoy）    HP の無い偽物。どの攻撃でも消える。本体には目印（tell）。本体が倒れると消える
-//   しーっ（silence）しばらく、敵の予告が見えない（main.js が予告を描かない）
+//   しーっ（silence）しばらく、敵の予告が見えない（src/app が予告を描かない）
 //   入れ替え・リボン・守り・封印・双子（ステレオ・入れ替わり・起こしあい）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { webOpenCount, WEB_NODE_TOTAL, lapsDone } from './skillTree.js';
@@ -11,7 +11,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
-import { TILE, DECO } from '../dungeon/generate.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const pickLine = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list) ?? null;
 

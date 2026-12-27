@@ -7,7 +7,9 @@
 //     lickMax 回で、おなかいっぱい（舌をしまう）。
 //   逃げ道：となりから離れると、舐められない（waitTurns ターン離れたままなら、あきらめる）。彼女を倒すと、終わる
 //   HUD の演出は ui/lickUpFx.js（管を下から上へなぞる舌・先からあふれて舌にのる雫）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, siphon, face, densityMul } from './common.js';
+import { say, busy, waver, colorOf, hud, siphon, face, densityMul } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'lickClerk';
 const KEY = 'lickUp';
@@ -18,7 +20,7 @@ export const lickUpMech = {
   status: (st) => ({ label: `舐めあげ（速さ ${st.stage}）`, detail: `${st.licks} 回舐めた` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > 1) {
       st.idle += 1;
       if (st.idle > (C.waitTurns ?? 3)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); } else if (st.idle === 1) hud(this, KEY, 'wait', { color: st.color });
@@ -46,7 +48,7 @@ export const lickUpMech = {
       hud(this, KEY, 'on', { color, stage: 1 });
       note(this, '舐めあげ……管の下から上へ。あふれたぶんを、舐めとられる', color, { size: 19, dy: 110, life: 2.2 });
       say(this, e, 'lick');
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       log(this, `${e.name}が、濃さの管を下から舐めあげはじめた（となりにいるあいだ、${(C.lickEvery ?? [2])[0]} ターンに 1 回。あふれた経験値は、その場で彼女へ。濃いほど多い。となりから離れれば、舐められない）`);
       this.lickUpLick(e, { quiet: true });
       return this.aca(KEY) === st ? st : null;
@@ -58,7 +60,7 @@ export const lickUpMech = {
       const st = this.aca(KEY);
       if (!st) return this.lickUpStart(e)?.total ?? 0;   // 始まっていなければ、始める（始めのひと舐めは、lickUpStart が済ませる）
       if (st.by !== e.id) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const stageMul = (C.stageMul ?? [1, 1.3, 1.6])[st.stage - 1] ?? 1;
       const dense = 1 + Math.min(C.densityCap ?? 1.5, Math.max(0, densityMul(this) - 1) * (C.densityK ?? 0.5));
       this.addDensity(C.lickDensity ?? 4, { noMpCut: true });
@@ -104,13 +106,13 @@ export const lickClerkKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'lcLick') this.lickUpStart(e);
-    if (pl.skillId === 'lcBig') this.lickUpMany(e, cfg(this, ID).bigLicks ?? 2);   // 味見の時間：続けて舐めあげる
+    if (pl.skillId === 'lcBig') this.lickUpMany(e, kitOf(this, ID).bigLicks ?? 2);   // 味見の時間：続けて舐めあげる
   },
   /** 誘い：受けると、すぐ、続けて舐めあげる。断ると、舌を出したまま、首をかしげる */
   choice(e, skillId, answer) {
     if (skillId !== 'lcAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askLicks ?? 2;
+      const n = kitOf(this, ID).askLicks ?? 2;
       this.lickUpMany(e, n);
       log(this, `舐めてほしいと、自分から（すぐ ${n} 回、舐めあげられる）`);
     } else if (answer === 'resist') {

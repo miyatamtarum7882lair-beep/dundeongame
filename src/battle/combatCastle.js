@@ -17,16 +17,15 @@
 import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../data/castleRooms.js';
 import { BROTHEL_BY_ID } from '../data/brothelFloors.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
-import { TILE } from '../dungeon/generate.js';
 import { CASTLE_MAPS, CASTLE_MIXED_SOUND } from '../data/castleMaps.js';
 import { chebyshev } from '../dungeon/gridMath.js';
-import { pick } from '../core/util.js';
+import { pick, fmt } from '../core/util.js';
+import { TILE } from '../dungeon/tiles.js';
 
 const R = (c) => c.B.stages?.brothel?.rooms ?? {};
 const COMBO_NAME = Object.fromEntries(GIRL_COMBOS.map((q) => [q.id, q.name]));
 // 部屋の床ごとの足音（1 階・主の間のまざった階は、いま立っている部屋の床で。2026-12-05）
 const STEP_OF_KIND = { gate: 'stepMarble', bedchamber: 'stepCarpet', mirror: 'stepMarble', audience: 'stepCarpet', bath: 'stepWet', wardrobe: 'stepCarpet', banquet: 'stepMarble', treasury: 'stepCoin', dungeon: 'stepStone', incense: 'stepCarpet', classroom: 'stepWood', chapel: 'stepStone', flesh: 'stepFlesh', womb: 'stepFlesh', milking: 'stepGrate', moan: 'stepCarpet' };
-const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 
 /** その種類だけの階の入り口（ひとこと・その階の音・舞うもの） */
 const THEME_INTRO = {
@@ -80,7 +79,7 @@ export const castleMethods = {
     return (c.theme && CASTLE_MAPS[c.theme]) || CASTLE_MIXED_SOUND;
   },
 
-  /** 主人公の足音の SE（main.js の unitStep から）。淫魔城でなければ null（ふつうの足音） */
+  /** 主人公の足音の SE（app/wire/explore.js の unitStep から）。淫魔城でなければ null（ふつうの足音） */
   castleStepSe() {
     const c = this.castle();
     if (!c) return null;
@@ -89,7 +88,7 @@ export const castleMethods = {
     return (k && STEP_OF_KIND[k]) || this.castleSound()?.step || null;
   },
 
-  /** その階の環境音（リアルタイム。main.js から毎フレーム）：数秒おきに、小さく */
+  /** その階の環境音（リアルタイム。src/app から毎フレーム）：数秒おきに、小さく */
   castleAmbientTick(dt) {
     const amb = this.castleSound()?.ambient;
     if (!amb || !(dt > 0) || this.defeated) return;

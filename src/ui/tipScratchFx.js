@@ -8,9 +8,9 @@
 //   2026-12-18（2）：手は、もみほぐしの「卵を持つ」手と同じ大きさ（r：オーブの半径から）。手は止めたまま、指先の関節から先だけが振れる（drawHand）。
 //     絵（public/assets/fx/scratch_hand.png：指先の関節より手前・scratch_tip.png：指先とネイル）があれば、それで描く。依頼文は docs/fx/knead-and-extra-prompts.md
 import { drawOnoma } from './onoma.js';
-import { fxImg } from './fxImages.js';
-fxImg('scratch_hand'); fxImg('scratch_tip');   // 先に読みこむ
-const SKIN = '#ffdccd';
+import { fxImg, fxPreload } from './fxImages.js';
+import { heart } from './drawKit.js';
+fxPreload('scratch_hand', 'scratch_tip');   // 先に読みこむ
 const SKIN_SH = '#f0b8a8';
 const SKIN_HI = '#fff3ec';
 const LINE = 'rgba(196, 110, 110, 0.5)';
@@ -240,10 +240,3 @@ function drawHand(g, K, phi, color) {
   g.restore();
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

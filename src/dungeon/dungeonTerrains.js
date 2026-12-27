@@ -5,8 +5,8 @@
 //   霧の浴場（bath）：広い部屋に湯船（DECO.WATER の壁。見える）。部屋の床は湯気（DECO.STEAM。中にいると、2 マス先までしか見えない）
 //   崩れた書庫（library）：部屋に本棚の列（DECO.SHELF の壁。見えない）。倒れた本棚で、ところどころ通路がふさがる
 //   どれも、ほかの床がつながらなくなるなら、その部屋はやめる（牢の中だけは別）
-import { TILE, DECO } from './generate.js';
-import { bfsDistances } from './gridMath.js';
+import { bfsDistances, centerOf } from './gridMath.js';
+import { TILE, DECO } from './tiles.js';
 
 /** 床が、ぜんぶつながっているか（ignore：数えないマスの集合。閉じた牢の中など） */
 function connected(w, h, tiles, ignore = null) {
@@ -42,8 +42,6 @@ export function tryRoom(w, h, tiles, deco, fn, ignore = null) {
   }
   return true;
 }
-
-const centerOf = (r) => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
 
 /**
  * 牢獄の区画：部屋の上の 2 行が牢（幅 2 の牢が、仕切りの壁で並ぶ）、3 行目が鉄格子。開いた牢は、格子の 1 マスが床

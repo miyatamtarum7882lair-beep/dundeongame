@@ -8,10 +8,10 @@
 //      前は「暗い幕に、灯りの形の穴」だったので、どのマップも同じ紫の暗さだった。掛け算だと、灯りの色が物に乗り、色どうしが混ざる
 //      光の絵は 1/4 の大きさで作る（ぼけた光なので、拡大しても変わらない。画面いっぱいの放射グラデーションを何十回も塗るより軽い）
 import { atmosSpecOf } from '../data/atmosphere.js';
-import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
@@ -73,36 +73,60 @@ export function drawFloorAtmos(g, A, o) {
   fovShade(g, A, o);
 }
 
-/** 物の影：太陽・月と反対の向きに、マスの形をのばした影を、まとめて 1 回で塗る（重なっても濃くならない）。ふちは 2 回で少しぼかす */
+/**
+ * 物の影：太陽・月と反対の向きに、マスの形をのばした影を、まとめて 1 回で塗る（重なっても濃くならない）。ふちは 2 回で少しぼかす
+ *   2026-12-27：影の形（道）は、影を落とす物の並びが同じあいだ、使い回す（草原で 1 コマ 3〜5 ms かかっていた）。
+ *   見る範囲は 4 マスごとに区切って広めに取るので、歩いても、作り直すのは 4 マスに 1 回と、新しい所が見えたとき
+ */
+const CAST_STEP = 4;
+const CAST_LAYERS = [[1, 0.45], [0.7, 0.55]];   // [影の長さ, 濃さ]
+const castNow = { key: '', A: null, paths: [] };
 function castShadows(g, A, { map, xa, xb, ya, yb, T, solid }) {
   if (A.shadow < 0.03) return;
-  for (const [len, a] of [[1, 0.45], [0.7, 0.55]]) {
-    const vx = A.dir.x * T * len, vy = A.dir.y * T * len;
-    g.beginPath();
-    for (let y = ya - 2; y <= yb + 1; y++) for (let x = xa - 3; x <= xb + 3; x++) {
-      const h = solid(x, y);
-      if (!h) continue;
-      if (h === 'tree') {
-        // 木：丸い梢の影と、細い幹
-        const cx = (x + 0.5) * T, cy = (y + 0.55) * T;
-        const r = T * (0.6 + 0.14 * tileHash(x, y, 9811));
-        const ex = cx + vx * 1.25, ey = cy + vy * 1.25;
-        g.moveTo(ex + r, ey);
-        g.ellipse(ex, ey, r, r * 0.72, 0, 0, Math.PI * 2);
-        g.moveTo(cx - 5, cy); g.lineTo(cx + 5, cy); g.lineTo(ex + 5, ey); g.lineTo(ex - 5, ey); g.closePath();
-        continue;
-      }
-      const in0 = h < 0.95 ? T * 0.12 : 0;
-      const x0 = x * T + in0, x1 = (x + 1) * T - in0, y0 = y * T + in0, y1 = (y + 1) * T - in0 * 0.5;
-      const sx = vx * h, sy = vy * h;
-      g.moveTo(x0, y0); g.lineTo(x1, y0);
-      if (sx >= 0) { g.lineTo(x1 + sx, y0 + sy); g.lineTo(x1 + sx, y1 + sy); g.lineTo(x0 + sx, y1 + sy); g.lineTo(x0, y1); }
-      else { g.lineTo(x1, y1); g.lineTo(x1 + sx, y1 + sy); g.lineTo(x0 + sx, y1 + sy); g.lineTo(x0 + sx, y0 + sy); }
-      g.closePath();
-    }
-    g.fillStyle = `rgba(18,10,44,${(A.shadow * a).toFixed(3)})`;
-    g.fill();
+  const c = castNow, cells = [];
+  const X0 = Math.floor((xa - 3) / CAST_STEP) * CAST_STEP, X1 = Math.ceil((xb + 4) / CAST_STEP) * CAST_STEP;
+  const Y0 = Math.floor((ya - 2) / CAST_STEP) * CAST_STEP, Y1 = Math.ceil((yb + 2) / CAST_STEP) * CAST_STEP;
+  let sum = 17;
+  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+    const h = solid(x, y);
+    if (!h) continue;
+    cells.push(x, y, h);
+    sum = Math.imul(sum ^ (h === 'tree' ? 4095 : Math.round(h * 1000)), 16777619) ^ Math.imul((x + 512) * 2048 + y + 512, 40503);
   }
+  const key = `${X0},${Y0},${X1},${Y1},${T},${cells.length},${sum}`;
+  if (c.key !== key || c.A !== A) {
+    c.key = key;
+    c.A = A;
+    c.paths = CAST_LAYERS.map(([len]) => castPath(new Path2D(), cells, A.dir.x * T * len, A.dir.y * T * len, T));
+  }
+  CAST_LAYERS.forEach(([, a], i) => {
+    g.fillStyle = `rgba(18,10,44,${(A.shadow * a).toFixed(3)})`;
+    g.fill(c.paths[i]);
+  });
+}
+/** 影の形を、道 p に足す。cells：x・y・高さ（1 建物・0.4 くらい 家具・'tree' 木）の並び、vx・vy：影ののびる量 */
+function castPath(p, cells, vx, vy, T) {
+  for (let k = 0; k < cells.length; k += 3) {
+    const x = cells[k], y = cells[k + 1], h = cells[k + 2];
+    if (h === 'tree') {
+      // 木：丸い梢の影と、細い幹
+      const cx = (x + 0.5) * T, cy = (y + 0.55) * T;
+      const r = T * (0.6 + 0.14 * tileHash(x, y, 9811));
+      const ex = cx + vx * 1.25, ey = cy + vy * 1.25;
+      p.moveTo(ex + r, ey);
+      p.ellipse(ex, ey, r, r * 0.72, 0, 0, Math.PI * 2);
+      p.moveTo(cx - 5, cy); p.lineTo(cx + 5, cy); p.lineTo(ex + 5, ey); p.lineTo(ex - 5, ey); p.closePath();
+      continue;
+    }
+    const in0 = h < 0.95 ? T * 0.12 : 0;
+    const x0 = x * T + in0, x1 = (x + 1) * T - in0, y0 = y * T + in0, y1 = (y + 1) * T - in0 * 0.5;
+    const sx = vx * h, sy = vy * h;
+    p.moveTo(x0, y0); p.lineTo(x1, y0);
+    if (sx >= 0) { p.lineTo(x1 + sx, y0 + sy); p.lineTo(x1 + sx, y1 + sy); p.lineTo(x0 + sx, y1 + sy); p.lineTo(x0, y1); }
+    else { p.lineTo(x1, y1); p.lineTo(x1 + sx, y1 + sy); p.lineTo(x0 + sx, y1 + sy); p.lineTo(x0 + sx, y0 + sy); }
+    p.closePath();
+  }
+  return p;
 }
 
 /**

@@ -4,9 +4,9 @@
 //   牢の中：lockTurns ターンたつと扉がひらく。それまでは、格子に体当たりして壊す（barHits 回）しかない
 //     そのあいだ、格子のそばのお姉さんに、格子ごしに足の裏でこすられ（我慢・こぼれ）、寄ってきた子たちに見物される（我慢）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { TILE, DECO } from '../dungeon/generate.js';
 import { webCfg } from './skillTree.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const K = (c) => ({ ...(c.B.cellar ?? {}), ...(webCfg(c.p, 'hoseOnee', c.B)?.kit?.cellar ?? {}) });
 const DIRS4 = [[0, 1], [1, 0], [-1, 0], [0, -1]];
@@ -84,7 +84,7 @@ export const cellarMethods = {
     const fx0 = hero.tx;
     const fy0 = hero.ty;
     hero.moveTo(spot.x, spot.y);
-    hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.25 };
+    hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: 0.25 };
     const C = K(this);
     const run = this.save.currentRun;
     const bm = this.cellarInfo();

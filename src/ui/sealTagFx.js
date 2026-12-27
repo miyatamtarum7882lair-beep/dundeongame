@@ -4,7 +4,8 @@
 //   ・誘いを断ると、札の字が一瞬「欲」に変わって戻る（ためらい）
 //   ・はがれると、まん中から破れて、左右へ舞う（びりっ）。彼女が倒れると、灰になって崩れる
 //   2026-12-18（2）：札は小さめに（box）
-//   画面は揺らさない・点滅させない（震えるのは札のふちだけ）。管の座標は main.js（densityGauge の tube・surfY）
+//   画面は揺らさない・点滅させない（震えるのは札のふちだけ）。管の座標は src/app（densityGauge の tube・surfY）
+import { heart } from './drawKit.js';
 const PAPER = '#fff4e6';
 const PAPER_EDGE = '#f2c8d8';
 const INK = '#d0103a';
@@ -226,10 +227,3 @@ export class SealTagFx {
   }
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

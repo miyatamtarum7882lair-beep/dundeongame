@@ -5,13 +5,13 @@
 //   ・置き物の灯り（屋台・卓・噴水・机のランプ）：PROP
 //   ・足した灯り：建物の壁の腕つきの街灯（BRACKET）・卓の上に吊った灯り（HANG）。絵もここで描く（lampRow）
 //   ぬれた路面（A.wet）では、灯りが手前へ長くのびて映る
-import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
 import { glSceneActive, glQuad, glFx } from './glScene.js';
 import { meltAt } from './wallMelt.js';
 import { districtIndoor, drawDistrictWall } from './districtView.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 // ---------------- 壁の絵の、光っている所 ----------------
 const glowCache = new WeakMap();   // map → Map(マス → { u, v, col, k } | null)

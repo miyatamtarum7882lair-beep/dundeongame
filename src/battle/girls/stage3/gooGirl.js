@@ -11,10 +11,10 @@
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
 import { treeFlag } from '../../skillTree.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
 import { heroNodeDef, heroNodeColor } from '../../heroWeb.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick } from '../common.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'gooGirl';
 const SYS = STAGE3_DIALOGUE[ID].sys;

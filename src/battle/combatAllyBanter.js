@@ -8,9 +8,9 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { COMPANIONS } from '../data/companions.js';
 import { PAIR_BANTER, ALLY_ON_CAUGHT, CAUGHT_REPLY, COMP_ON_TEMPT, ALLY_RETORT, COMP_ON_CLIMAX } from '../data/dialogue/allyBanter.js';
+import { pickSafe } from '../core/util.js';
 
 const BB = (c) => c.B.lewdAllies?.banter ?? {};
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const fill = (s, v) => String(s ?? '').replace(/\{(\w)\}/g, (_, k) => v[k] ?? '');
 
 export const allyBanterMethods = {
@@ -66,7 +66,7 @@ export const allyBanterMethods = {
     const seen = (run.banterSeen[key] ??= []);
     let idx = pool.map((_, i) => i).filter((i) => !seen.includes(`${pool === set.walk ? 'w' : 'f'}${i}`));
     if (!idx.length) { run.banterSeen[key] = []; idx = pool.map((_, i) => i); }
-    const i = pick(idx);
+    const i = pickSafe(idx);
     run.banterSeen[key].push(`${pool === set.walk ? 'w' : 'f'}${i}`);
     run.banterNext = turn + (K.everyTurns ?? 7);
     this.banterPlay(a, c, pool[i]);
@@ -91,21 +91,21 @@ export const allyBanterMethods = {
       st.banterBind = g;
       st.banterN = 0;
       st.banterBrink = false;
-      this.later(0.6, () => this.banterSay(a, fill(pick(L?.caught), v)));
+      this.later(0.6, () => this.banterSay(a, fill(pickSafe(L?.caught), v)));
       return;
     }
     st.banterN = (st.banterN ?? 0) + 1;
     // 果てる寸前：一度だけ
     if (stage >= 3 && !st.banterBrink) {
       st.banterBrink = true;
-      this.later(0.4, () => this.banterSay(a, fill(pick(L?.brink), v)));
+      this.later(0.4, () => this.banterSay(a, fill(pickSafe(L?.brink), v)));
       return;
     }
     // 吸われているあいだ：喘ぎ moanEvery 回に 1 回、からかい → 仲間の言い返し
     if (st.banterN % (K.moanEvery ?? 4) !== 0) return;
-    this.later(0.5, () => this.banterSay(a, fill(pick(L?.drain), v)));
+    this.later(0.5, () => this.banterSay(a, fill(pickSafe(L?.drain), v)));
     const R = CAUGHT_REPLY[st.companion];
-    if (R && Math.random() < (K.replyChance ?? 0.75)) this.later(0.5 + (K.gapSec ?? 1.7), () => { if (c.adv.binders?.length) this.banterSay(c, fill(pick(stage >= 2 ? R.late : R.early), v)); });
+    if (R && Math.random() < (K.replyChance ?? 0.75)) this.later(0.5 + (K.gapSec ?? 1.7), () => { if (c.adv.binders?.length) this.banterSay(c, fill(pickSafe(stage >= 2 ? R.late : R.early), v)); });
   },
 
   /** エロ味方が主人公を誘惑した（tempt）・主人公が受け入れた（accept）：そばの仲間が声をあげ、エロ味方が言い返す */
@@ -116,12 +116,12 @@ export const allyBanterMethods = {
     if (!c) return;
     const T = COMP_ON_TEMPT[c.adv.companion];
     const fallen = this.banterFallen(c);
-    const line = pick(T?.[fallen ? `${kind}Fallen` : kind] ?? T?.[kind]);
+    const line = pickSafe(T?.[fallen ? `${kind}Fallen` : kind] ?? T?.[kind]);
     if (!line) return;
     const v = this.banterNames(a, c);
     const d = kind === 'accept' ? 1.4 : 1.0;
     this.later(d, () => this.banterSay(c, fill(line, v)));
-    if (!fallen && Math.random() < (K.retortChance ?? 0.6)) this.later(d + (K.gapSec ?? 1.7), () => this.banterSay(a, fill(pick(ALLY_RETORT[a.adv.lewdAlly]?.[kind]), v)));
+    if (!fallen && Math.random() < (K.retortChance ?? 0.6)) this.later(d + (K.gapSec ?? 1.7), () => this.banterSay(a, fill(pickSafe(ALLY_RETORT[a.adv.lewdAlly]?.[kind]), v)));
     // 主人公が受け入れたのを見るほど、仲間は揺れる
     if (kind === 'accept') this.companionKegareAdd?.(c.adv.companion, K.acceptKegare ?? 1, `${LEWD_ALLIES[a.adv.lewdAlly]?.short}のお世話を受ける勇者を見た`);
   },
@@ -132,7 +132,7 @@ export const allyBanterMethods = {
     const c = this.banterMateOf(a, K.seeRange ?? 7);
     if (!c) return;
     const v = this.banterNames(a, c);
-    this.later(2.6, () => this.banterSay(c, fill(pick(COMP_ON_CLIMAX[c.adv.companion]), v)));
-    this.later(2.6 + (K.gapSec ?? 1.7), () => this.banterSay(a, fill(pick(ALLY_RETORT[a.adv.lewdAlly]?.climax), v)));
+    this.later(2.6, () => this.banterSay(c, fill(pickSafe(COMP_ON_CLIMAX[c.adv.companion]), v)));
+    this.later(2.6 + (K.gapSec ?? 1.7), () => this.banterSay(a, fill(pickSafe(ALLY_RETORT[a.adv.lewdAlly]?.climax), v)));
   }
 };

@@ -7,7 +7,9 @@
 //   逃げ道：彼女から leaveR マスより離れると、ちゅぽっと出す。彼女を倒すと、すぐ出す
 //   レベルのオーブを、ほかの子が押さえているとき（谷間・お尻の下）は、ふくめない
 //   HUD の演出は ui/candyFx.js（オーブをくわえたくちびる・ふくらむほっぺ・溶けて口へ消える「Lv」の光）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, siphon, face, orbHeld } from './common.js';
+import { say, busy, waver, colorOf, hud, siphon, face, orbHeld } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'candyBunny';
 const KEY = 'candy';
@@ -17,7 +19,7 @@ export const candyMech = {
   status: (st) => ({ label: `飴玉（あと ${st.left}）`, detail: `ころころ ${st.n} 回・レベル −${st.total}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.leaveR ?? 3)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     this.candyRoll(girl);
     if (this.aca(KEY) !== st) return;
@@ -25,7 +27,7 @@ export const candyMech = {
     if (st.left <= 0) this.acaEnd(KEY, 'done');
   },
   end(st, why) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const girl = this.acaUnit(st);
     const small = why === 'floor' ? 0 : C.smallTurns ?? 8;
     hud(this, KEY, 'off', { why, small });
@@ -36,7 +38,7 @@ export const candyMech = {
   },
   methods: {
     /** レベルのオーブを、口にふくむ（もう ふくんでいれば、のびる） */
-    candyStart(e, turns = cfg(this, ID).candyTurns ?? 4) {
+    candyStart(e, turns = kitOf(this, ID).candyTurns ?? 4) {
       if (!alive(this, e) || this.defeated) return null;
       const color = colorOf(this, e, '#ff8fc8');
       let st = this.aca(KEY);
@@ -50,7 +52,7 @@ export const candyMech = {
       this.emit('se', { id: 'candyIn', gain: 1.0 });
       note(this, `飴玉（${turns} ターン）……レベルのオーブが、口の中で転がされる`, color, { size: 19, dy: 110, life: 2.2 });
       say(this, e, 'in');
-      log(this, `${e.name}に、レベルのオーブを口にふくまれた（${turns} ターン。転がすたびに、レベルが溶けとられる。${cfg(this, ID).leaveR ?? 3} マスより離れれば、口から出る）`);
+      log(this, `${e.name}に、レベルのオーブを口にふくまれた（${turns} ターン。転がすたびに、レベルが溶けとられる。${kitOf(this, ID).leaveR ?? 3} マスより離れれば、口から出る）`);
       return st;
     },
 
@@ -58,7 +60,7 @@ export const candyMech = {
     candyRoll(e, { quiet = false } = {}) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id || !alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const res = siphon(this, e, C.roll ?? 0.8, { focus: true });
       const lost = res.levelsLost ?? 0;
       st.total += lost;
@@ -81,14 +83,14 @@ export const candyBunnyKit = {
     if (pl.skillId === 'cbBig') {   // おくちの中：ふくんで（ふくんでいれば そのまま）、続けて転がす
       const st = this.aca(KEY) ?? this.candyStart(e);
       if (!st || st.by !== e.id) return;
-      const n = cfg(this, ID).bigRolls ?? 2;
+      const n = kitOf(this, ID).bigRolls ?? 2;
       for (let i = 0; i < n; i++) this.later(0.4 + 0.5 * i, () => { if (!this.defeated && this.aca(KEY) === st) this.candyRoll(e, { quiet: i > 0 }); });
     }
   },
   /** 誘い：受けると、のびる（ふくんでいなければ、ふくむ）。断ると、名残惜しそうに、くちびるを指でなぞる */
   choice(e, skillId, answer) {
     if (skillId !== 'cbAsk') return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (answer === 'accept' || answer === 'timeout') {
       const had = Boolean(this.aca(KEY));
       const st = this.candyStart(e, had ? C.askTurns ?? 2 : C.candyTurns ?? 4);

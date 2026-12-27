@@ -10,11 +10,10 @@
 //   固有：外周 1 その子のしくみの溜まり方 ×1.3（無ければ吸う量 ×1.06）／ 外周 2「拾い」こぼれを拾うと ×1.5 で育つ・3 マス遠くのこぼれにも気づく
 import { ENEMIES_BY_ID, ATTRS } from './enemies.js';
 import { SKILL_DEFS } from './skills.js';
-import { SKILL_STAGES } from './skillStages.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_METERS } from './girlMeters.js';
 import { isShooter, growOf } from './girlShots.js';
-import { METER_NO_GAIN, autoOuterNames } from './girlWebAuto.js';
+import { METER_NO_GAIN, autoOuterNames, skillName } from './girlWebAuto.js';
 
 // 遠距離攻撃をする子の、系統の外周 2（2026-11-29）：拘束のかわりに「遠くからの◯◯」
 const SHOT_NAMES = { thiefChan: '特大の投げキッス・改', pinkBreathImp: '届く吐息', sexyBunny: 'ビームの集束', loveBunny: 'ハートの連射', kissDevil: '投げキッスの名手', twinAngel: '天使のキスの雨', twinDevil: '悪魔のキスの雨', kissBunny: '唇の連射',
@@ -140,7 +139,6 @@ export const OUTER_NAMES = {
   liftGal: ['ギャルの素足の極み', 'リフティングのこぼし', '臨海ギャルの搾り', 'パーカーの拘束', 'リフティング', '浜辺の拾い']
 };
 
-const nameOfSkill = (id) => SKILL_STAGES[id]?.name ?? id;
 /** その子の、こぼれ技（数値で決まっているもの・こぼれ拘束） */
 export function spillSkillsOfGirl(id) {
   const e = ENEMIES_BY_ID[id];
@@ -178,7 +176,7 @@ export function outerNodes(id) {
       N(0, `${ATTRS[attr]?.label ?? ''}の技の吸う量 ×1.25`, [{ kind: 'skillMul', skills: mine.length ? mine : all, value: 1.25 }]),
       spills.length
         ? N(1, 'こぼれ技でこぼれる量 +1 つぶん（主人公の経験値・能力が、床にまき散らされる）', [{ kind: 'spillAdd', add: 1 }], 'debuff')
-        : N(1, `「${nameOfSkill(learn)}」がこぼれ技になる（我慢は 3% までしか削らないかわりに、主人公の経験値・能力が必ずこぼれる）`, [{ kind: 'spillSkill', skills: [learn] }], 'skill')
+        : N(1, `「${skillName(learn)}」がこぼれ技になる（我慢は 3% までしか削らないかわりに、主人公の経験値・能力が必ずこぼれる）`, [{ kind: 'spillSkill', skills: [learn] }], 'skill')
     ],
     cruel: [
       N(2, '絶頂の瞬間の吸い上げ ×1.1・吸う量 ×1.05', [{ kind: 'mul', key: 'climaxDrain', value: 1.1 }, { kind: 'mul', key: 'drain', value: 1.05 }]),

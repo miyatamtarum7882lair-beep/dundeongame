@@ -3,9 +3,10 @@
 //   いったん別の紙に、濃いまま 1 枚に描いて、穴をあけてから写す。GPU の壁と同じ見え方になる。
 //   前は、置き物ごと薄くしていた：桜は、丸い花のかたまりを 1 つずつ重ねるので、薄くしても積もって、主人公が隠れていた
 //   穴がかからず、暗くもしない置き物は、紙を使わずに、そのまま描く
-import { DECO } from '../dungeon/generate.js';
 import { HOLE_IN } from './glScene.js';
 import { holesOver } from './wallMelt.js';
+import { dimPen } from './dimPen.js';
+import { DECO } from '../dungeon/tiles.js';
 
 /** この描き方の置き物（濃さを決める側＝dungeonView の propA は、溶かした分を掛けない） */
 export const MELT_PROPS = new Set([DECO.SAKURA, DECO.LANTERN, DECO.PARASOL, DECO.TORII, DECO.SHRINE, DECO.YASHIRO, DECO.TORIIP]);
@@ -26,12 +27,13 @@ function paper(w, h) {
 /**
  * box：置き物の収まる四角（[x0, y0, x1, y1]。画面の論理の座標。ui/cellBox.js）・row：マップの行・alpha：置き物の濃さ
  *   draw(画面, 濃さ)：置き物を描く。紙に描くときは、濃さ 1 で呼ぶ
- *   dim：いま見えていない置き物を、どれだけ暗くするか（0.4 で、明るさ 0.6 倍）。紙に描いてから、黒を 1 回重ねる
- *     （前は g.filter = 'brightness(0.6)'。同じ色になるが、花のかたまり 1 つごとに効くので、桜並木で 1 コマの半分より多くを使っていた）
+ *   dim：いま見えていない置き物を、どれだけ暗くするか（0.4 で、明るさ 0.6 倍）。穴がかからなければ、暗い色のペン（ui/dimPen.js）でじかに描く。
+ *     穴がかかるときは、紙に描いてから、黒を 1 回重ねる（2026-12-27：前は、暗い置き物を全部、紙に描いて貼っていた。鳥居や桜の並ぶ所で 1 コマ 3〜6 ms）
  */
 export function meltLayer(g, box, row, alpha, draw, dim = 0) {
   const holes = holesOver(box, row, 1);
-  if ((!holes.length && !dim) || typeof document === 'undefined') { draw(g, alpha); return; }
+  if (!holes.length && dim) { g.save(); draw(dimPen(g, 1 - dim), alpha); g.restore(); return; }
+  if (!holes.length || typeof document === 'undefined') { draw(g, alpha); return; }
   const m = g.getTransform();
   const cw = g.canvas?.width ?? 0, ch = g.canvas?.height ?? 0;
   // 紙のふちの余白は 1 画素（2026-12-26）：2 だと、端数と合わせて 3 画素、置き物の四角（glInBox）の外へ出る（出てよいのは 2 まで。何も描いていない所なので、見た目は同じ）

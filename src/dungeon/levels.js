@@ -6,7 +6,8 @@
 //   2026-12-03：大階段・踊り場・梯子（dungeon/terrainRelief.js）。段・梯子の向きと高さは、作るときに決めて map.stairMeta に持つ
 //     （まわりの床から推し量ると、ひらけた床の中の長い階段では、横へ下りる段に見えてしまう）。梯子（DECO.LADDER）は、高い台の壁に立てかける
 //   上れるか（climbOk）：段・梯子の上なら、その上の高さまで。行き先が段なら、その下の高さから。梯子からは、立てかけた台の上へ
-import { TILE, DECO } from './generate.js';
+import { inMap } from './gridMath.js';
+import { TILE, DECO } from './tiles.js';
 
 const balconyMaps = new WeakMap();
 function hasBalcony(map) {
@@ -28,17 +29,15 @@ export function levelH(map, cfg) {
   return map?.height ? cfg?.stepH ?? 30 : cfg?.balconyH ?? 40;
 }
 
-const inB = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
-
 /** そのマスの見た目の高さ（-1・0・1）。階段は、そのマスの高さの表の値（stairAt で段にする） */
 export function levelAt(map, x, y) {
-  if (!map || !inB(map, x, y)) return 0;
+  if (!map || !inMap(map, x, y)) return 0;
   const i = y * map.w + x;
   const d = map.deco[i];
   if (map.height) {
     const h = map.height[i];
     if (d === DECO.RAIL && h <= 0) {
-      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (inB(map, x + dx, y + dy) && map.height[(y + dy) * map.w + x + dx] > 0 && map.deco[(y + dy) * map.w + x + dx] !== DECO.STEPS) return 1;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (inMap(map, x + dx, y + dy) && map.height[(y + dy) * map.w + x + dx] > 0 && map.deco[(y + dy) * map.w + x + dx] !== DECO.STEPS) return 1;
     }
     return h;
   }
@@ -46,11 +45,11 @@ export function levelAt(map, x, y) {
   return d === DECO.BALCONY || d === DECO.RAIL ? 1 : 0;
 }
 
-const walk = (map, x, y) => inB(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
+const walk = (map, x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
 
 /** 梯子のマスか（2026-12-03） */
 export function ladderAt(map, x, y) {
-  if (!map || !inB(map, x, y) || map.deco[y * map.w + x] !== DECO.LADDER) return null;
+  if (!map || !inMap(map, x, y) || map.deco[y * map.w + x] !== DECO.LADDER) return null;
   const m = map.stairMeta?.get?.(y * map.w + x);
   return m?.ladder ? m : null;
 }
@@ -60,7 +59,7 @@ export function ladderAt(map, x, y) {
  *   梯子も同じ形（ladder: true。dx, dy は、台と反対の向き）
  */
 export function stairAt(map, x, y) {
-  if (!hasLevels(map) || !inB(map, x, y)) return null;
+  if (!hasLevels(map) || !inMap(map, x, y)) return null;
   const i = y * map.w + x;
   const meta = map.stairMeta?.get?.(i);   // 2026-12-03：作るときに決めた段・梯子
   if (meta && (map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER)) return meta;

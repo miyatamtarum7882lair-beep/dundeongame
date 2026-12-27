@@ -254,7 +254,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   const tSheet = sheetOf(target);
   const tIdle = tag ? await refFrame(target, tSheet, 'idle') : null;
   if (tag && tIdle) {
-    // その姿の絵がまだ無ければ、ゲームで代わりに出る姿（main.js の ANIM_FALLBACK と同じ順）
+    // その姿の絵がまだ無ければ、ゲームで代わりに出る姿（app/wire/skillFx.js の ANIM_FALLBACK と同じ順）
     let tFrame = tIdle, shown = 'idle';
     for (const t of [tag, 'beg', 'hit']) { const f = sameSet(await refFrame(target, tSheet, t), tIdle); if (f) { tFrame = f; shown = t; break; } }
     await writeRow(path.join(out, '2-target.png'), [tIdle, tFrame], 8, rowScale(tIdle));

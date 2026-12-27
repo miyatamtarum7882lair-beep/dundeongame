@@ -1,6 +1,6 @@
 // File: src/dungeon/unit.js （全体を置き換え）
 // マスの上にいるキャラ（主人公・仲間・敵）。見た目のアニメは ui/dungeonView.js が受け持つ。
-import { lerp } from '../core/util.js';
+import { lerp, nowSec } from '../core/util.js';
 /** ワープの見た目の区切り（2026-12-13）：ここまで消える／ここから現れる（あいだは、光の玉が飛ぶ） */
 export const WARP_OUT = 0.38;
 export const WARP_IN = 0.62;
@@ -64,7 +64,7 @@ export class Unit {
     this.fromX = last.x;
     this.fromY = last.y;
     const dur = stepSec * (path.length - 1);
-    this.glide = { path: path.map((p) => ({ x: p.x, y: p.y })), fx: path[0].x, fy: path[0].y, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur };
+    this.glide = { path: path.map((p) => ({ x: p.x, y: p.y })), fx: path[0].x, fy: path[0].y, at: nowSec(), dur };
     return dur;
   }
 
@@ -75,7 +75,7 @@ export class Unit {
   renderTile(p) {
     const w = this.warpFx;
     if (w) {
-      const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - w.at) / w.dur;
+      const k = (nowSec() - w.at) / w.dur;
       // 2026-12-13：消える（〜0.38）→ 光の玉になって、元のマスから着いたマスへ飛ぶ（〜0.62。カメラもついていく）→ 現れる
       if (k >= 0 && k < WARP_OUT) return { x: w.fx, y: w.fy };
       if (k >= WARP_OUT && k < WARP_IN) {
@@ -87,7 +87,7 @@ export class Unit {
     }
     const g = this.glide;
     if (g) {
-      const k = ((globalThis.performance?.now?.() ?? Date.now()) / 1000 - g.at) / g.dur;
+      const k = (nowSec() - g.at) / g.dur;
       // 道すじ（2026-12-08。walkAlong）：マスを 1 つずつ、同じ速さで歩く（壁をすり抜けない）
       if (g.path && k < 1 && k >= 0) {
         const n = g.path.length - 1;
@@ -102,6 +102,14 @@ export class Unit {
       this.fromX = this.tx;
       this.fromY = this.ty;
     }
-    return { x: lerp(this.fromX, this.tx, p), y: lerp(this.fromY, this.ty, p) };
+    const at = { x: lerp(this.fromX, this.tx, p), y: lerp(this.fromY, this.ty, p) };
+    return this.lean ? { x: at.x + this.lean.x, y: at.y + this.lean.y } : at;   // 身を寄せている（おかわりの誘い。見た目だけ）
+  }
+
+  /** 身を寄せるのをやめて、マスのまん中へ戻る（見た目だけ） */
+  unlean(sec = 0.35) {
+    if (!this.lean) return;
+    this.glide = { fx: this.tx + this.lean.x, fy: this.ty + this.lean.y, at: nowSec(), dur: sec };
+    this.lean = null;
   }
 }

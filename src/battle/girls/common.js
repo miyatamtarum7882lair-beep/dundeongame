@@ -1,9 +1,32 @@
 // File: src/battle/girls/common.js
 // 女の子ごとのしくみ（battle/girls/*.js）で共通に使う部品。c は Combat
 import { chebyshev } from '../../dungeon/gridMath.js';
-import { webMeterGain } from '../skillTree.js';
+import { pickLine } from '../../core/util.js';
+import { webCfg, webMeterGain } from '../skillTree.js';
+import { weakPct } from '../weakness.js';
 
-export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
+export { pickLine as pick };
+
+// ---- どの子のしくみでも使う、短い言い方 ----
+/** いま何ターン目か */
+export const turnOf = (c) => c.exp?.turnCount ?? 0;
+export const heroOf = (c) => c.exp.hero;
+/** その子から主人公までのマス数 */
+export const distTo = (c, e) => chebyshev(e.tx, e.ty, heroOf(c).tx, heroOf(c).ty);
+/** その子のしくみの数値（balance の girls[子].kit。ウェブのノードで変わる） */
+export const kitOf = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
+/** その子の台詞の表（sys）から、ひとこと。使い方：const say = sayFrom(STAGE4_DIALOGUE) */
+export const sayFrom = (table) => (c, e, key) => { const l = table[e?.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pickLine(l)); };
+/** 主人公の頭の上に、ひとこと */
+export const note = (c, text, color = '#ff9fd0', { delay = 0, size = 16, dy = 96, life = 1.8 } = {}) => {
+  const h = heroOf(c);
+  if (h) c.fx({ type: 'callout', delay, x: c.body(h).x, y: c.head(h).y - dy, text, color, size, life });
+};
+/** 左下の記録に、1 行 */
+export const log = (c, text) => c.emit('log', 'girlNote', { text });
+const PARTS = ['bust', 'hip', 'foot', 'hand', 'mouth'];
+/** 主人公のいちばん弱い部位 */
+export const weakestPart = (c) => PARTS.reduce((a, b) => (weakPct(c.p, b) > weakPct(c.p, a) ? b : a), PARTS[0]);
 
 /**
  * たまっていくもの（save.currentRun.girlMeters[key]）を動かす。動いた後の値を返す

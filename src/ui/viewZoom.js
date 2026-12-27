@@ -15,7 +15,7 @@ const groundCanvas = { c: null, drawn: null };
 
 export const viewZoom = {
   persp,
-  /** 床の印を、キャラの足の下に見せる（main.js が、ui/spriteClear.js の under を入れる）。無ければ、そのまま描く */
+  /** 床の印を、キャラの足の下に見せる（src/app が、ui/spriteClear.js の under を入れる）。無ければ、そのまま描く */
   under: null,
   /**
    * 床のものを g に描く（under があれば、キャラの形で抜いて）。高い床のマスのように、groundBegin を通さないものは、これを通す

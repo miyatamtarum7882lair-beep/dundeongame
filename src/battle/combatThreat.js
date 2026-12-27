@@ -1,7 +1,7 @@
 // File: src/battle/combatThreat.js
 // 緊迫感（2026-11-29。数値は balance.threat）
 //   危険度（threatTarget）：気づいて迫ってくる子（近いほど）・遠距離攻撃を構えている子・我慢の残り から 0〜1。
-//     main.js が、なめらかにして、鼓動（core/heartbeat.js）・画面のふち（ui/drainFx.js）・BGM の緊張の層（core/bgm.js）・
+//     src/app が、なめらかにして、鼓動（core/heartbeat.js）・画面のふち（ui/drainFx.js）・BGM の緊張の層（core/bgm.js）・
 //     画面の外の気配（ui/offscreenCues.js）に渡す。拘束・絶頂・選択・技で果てる場面では 0（それぞれの演出があるので、重ねない）
 //   見つかった瞬間（noticeCheck。dungeon/exploration.actEnemy から）：その子が初めて主人公に気づくと、頭の上に「♡！」・短い刺しの音。
 //     その番は止まる（逃げるか受けるかを決める 1 ターン）。forgetTurns ターン気づかないままなら、また「見つかる」ことがある

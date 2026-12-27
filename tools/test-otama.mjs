@@ -10,9 +10,9 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { OTAMA_CASTERS, OTAMA_CAST_LINES, OTAMA_RUB_LINES, OTAMA_HIT_LINES } from '../src/data/otamaLines.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { OtamaFx } from '../src/ui/otamaFx.js';
 import { DensityGauge, VOL_MAX, tubeScale } from '../src/ui/densityGauge.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const O = B.otama;
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };

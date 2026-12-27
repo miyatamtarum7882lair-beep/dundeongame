@@ -3,17 +3,14 @@
 //   床：石畳・ダンスフロア・クラブの通路・ソファの席・軒下・水たまり・酒場の板の床・路地・小屋・がれき・カジノの絨毯
 //   壁：噴水・屋台・カウンター・ソファ・酒場のテーブル・カジノのテーブル・樽・小屋の壁・がらくた・がれき（壊せる）・建物
 //   上に重ねる：スポットライト（クラブ）・賭けのイベントの印・雨（雨の裏通り）
-import { DECO } from '../dungeon/generate.js';
 import { drawRichDistrictWall } from './districtWalls.js';
 import { drawEastWall, drawEastCeiling, isEast } from './east3d.js';
-import { drawAcademyWall, drawAcademyCeiling, isAcademy } from './academy3d.js';
+import { isAcademy } from './academy3d.js';
 import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
+import { hashStreet } from './cellHash.js';
+import { DECO } from '../dungeon/tiles.js';
+import { drawAcademyWall, drawAcademyCeiling } from './academy/walls.js';
 
-const hash = (x, y, k = 0) => {
-  let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-};
 const STAIR_SHADES = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
 const NEON = ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'];
 const INDOOR = new Set(['club', 'tavern', 'casino', 'inn', ...ACADEMY_INDOOR]);   // inn：東洋の町の宿（2026-12-15）・サキュバス学園の中の区画（2026-12-19）
@@ -38,13 +35,13 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       g.fillStyle = 'rgba(255,220,240,0.07)';
       g.fillRect(px, py, T, 2);
       g.fillRect(px, py, 2, T);
-      if (hash(x, y, 3) < 0.12) { g.fillStyle = 'rgba(255,150,210,0.12)'; g.fillRect(px + 8, py + 8, T - 16, T - 16); }
+      if (hashStreet(x, y, 3) < 0.12) { g.fillStyle = 'rgba(255,150,210,0.12)'; g.fillRect(px + 8, py + 8, T - 16, T - 16); }
       break;
     }
     case DECO.DANCE: {
-      const on = Math.sin(time * 2.2 + (x * 0.9 + y * 1.3)) > 0.6 && hash(x, y, 5) < 0.4;
+      const on = Math.sin(time * 2.2 + (x * 0.9 + y * 1.3)) > 0.6 && hashStreet(x, y, 5) < 0.4;
       fill(g, px, py, T, '#2e1640', '#25112f', x, y);
-      g.fillStyle = on ? NEON[Math.floor(hash(x, y, 6) * NEON.length)] : 'rgba(255,255,255,0.05)';
+      g.fillStyle = on ? NEON[Math.floor(hashStreet(x, y, 6) * NEON.length)] : 'rgba(255,255,255,0.05)';
       g.globalAlpha = on ? 0.35 : 1;
       g.fillRect(px + 4, py + 4, T - 8, T - 8);
       g.globalAlpha = 1;
@@ -73,14 +70,14 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       const gl = 0.5 + 0.5 * Math.sin(time * 1.6 + x * 0.7 + y * 0.4);
       g.fillStyle = `rgba(255,79,163,${(0.2 + 0.16 * gl).toFixed(3)})`;
       g.beginPath();
-      g.ellipse(px + T * (0.35 + 0.2 * hash(x, y, 3)), py + T * 0.4, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
+      g.ellipse(px + T * (0.35 + 0.2 * hashStreet(x, y, 3)), py + T * 0.4, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
       g.fill();
       for (let k = 0; k < 2; k++) {
-        const u = (time * (0.5 + 0.3 * hash(x, y, 11 + k)) + hash(x, y, 13 + k)) % 1;
+        const u = (time * (0.5 + 0.3 * hashStreet(x, y, 11 + k)) + hashStreet(x, y, 13 + k)) % 1;
         g.strokeStyle = `rgba(255,140,200,${(0.55 * (1 - u)).toFixed(3)})`;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.arc(px + T * (0.25 + 0.5 * hash(x, y, 15 + k)), py + T * (0.6 - 0.25 * u), 2 + 4 * u, 0, Math.PI * 2);
+        g.arc(px + T * (0.25 + 0.5 * hashStreet(x, y, 15 + k)), py + T * (0.6 - 0.25 * u), 2 + 4 * u, 0, Math.PI * 2);
         g.stroke();
       }
       break;
@@ -103,10 +100,10 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
     case DECO.LANE: case DECO.DEBRIS: {
       fill(g, px, py, T, '#3b3127', '#372d23', x, y);
       g.fillStyle = '#4c4033';
-      for (let i = 0; i < 3; i++) g.fillRect(px + Math.floor(hash(x, y, i) * (T - 6)), py + Math.floor(hash(x, y, i + 9) * (T - 6)), 4, 3);
+      for (let i = 0; i < 3; i++) g.fillRect(px + Math.floor(hashStreet(x, y, i) * (T - 6)), py + Math.floor(hashStreet(x, y, i + 9) * (T - 6)), 4, 3);
       if (deco === DECO.DEBRIS) {
         g.fillStyle = '#6a5a48';
-        for (let i = 0; i < 5; i++) g.fillRect(px + Math.floor(hash(x, y, i + 20) * (T - 8)), py + Math.floor(hash(x, y, i + 30) * (T - 8)), 6, 5);
+        for (let i = 0; i < 5; i++) g.fillRect(px + Math.floor(hashStreet(x, y, i + 20) * (T - 8)), py + Math.floor(hashStreet(x, y, i + 30) * (T - 8)), 6, 5);
       }
       break;
     }
@@ -123,10 +120,10 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       // 道路（雨の裏通り・広場の通り）：濡れたアスファルトにネオンの映り込み
       const wet = terrain === 'rain';
       fill(g, px, py, T, wet ? '#252036' : '#2b2238', wet ? '#221d31' : '#271f33', x, y);
-      if (hash(x, y, 5) < (wet ? 0.3 : 0.15)) {
-        g.fillStyle = hash(x, y, 6) < 0.5 ? 'rgba(255,95,210,0.16)' : 'rgba(160,110,255,0.14)';
+      if (hashStreet(x, y, 5) < (wet ? 0.3 : 0.15)) {
+        g.fillStyle = hashStreet(x, y, 6) < 0.5 ? 'rgba(255,95,210,0.16)' : 'rgba(160,110,255,0.14)';
         g.beginPath();
-        g.ellipse(px + T * (0.3 + 0.4 * hash(x, y, 7)), py + T * (0.4 + 0.3 * hash(x, y, 8)), T * 0.28, T * 0.1, 0, 0, Math.PI * 2);
+        g.ellipse(px + T * (0.3 + 0.4 * hashStreet(x, y, 7)), py + T * (0.4 + 0.3 * hashStreet(x, y, 8)), T * 0.28, T * 0.1, 0, 0, Math.PI * 2);
         g.fill();
       }
       if (deco === DECO.EAVES) {
@@ -141,11 +138,11 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
         g.beginPath();
         g.ellipse(px + T / 2, py + T * 0.55, T * 0.42, T * 0.22, 0, 0, Math.PI * 2);
         g.fill();
-        const r = ((time * 1.3 + hash(x, y, 9)) % 1);
+        const r = ((time * 1.3 + hashStreet(x, y, 9)) % 1);
         g.strokeStyle = `rgba(220,235,255,${(0.5 * (1 - r)).toFixed(3)})`;
         g.lineWidth = 1.5;
         g.beginPath();
-        g.ellipse(px + T * (0.35 + 0.3 * hash(x, y, 10)), py + T * 0.55, T * 0.3 * r, T * 0.12 * r, 0, 0, Math.PI * 2);
+        g.ellipse(px + T * (0.35 + 0.3 * hashStreet(x, y, 10)), py + T * 0.55, T * 0.3 * r, T * 0.12 * r, 0, 0, Math.PI * 2);
         g.stroke();
       }
     }
@@ -203,9 +200,9 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
       g.fillRect(px, py + T * 0.35, T, T * 0.6);
       g.fillStyle = '#a8703f';
       g.fillRect(px, py + T * 0.3, T, 6);
-      const c = ['#ff8fe0', '#7fdcff', '#ffd36b'][Math.floor(hash(x, y, 2) * 3)];
+      const c = ['#ff8fe0', '#7fdcff', '#ffd36b'][Math.floor(hashStreet(x, y, 2) * 3)];
       g.fillStyle = c;
-      g.fillRect(px + 8 + hash(x, y, 3) * 20, py + 6, 6, 14);
+      g.fillRect(px + 8 + hashStreet(x, y, 3) * 20, py + 6, 6, 14);
       return true;
     }
     case DECO.SOFA: {
@@ -224,7 +221,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
       g.fillRect(px + 3, py + 8, T - 6, T * 0.55);
       g.fillStyle = '#a8703f';
       g.fillRect(px + 3, py + 8, T - 6, 5);
-      if (hash(x, y, 4) < 0.5) { g.fillStyle = '#ffe9b0'; g.fillRect(px + 12, py + 14, 8, 10); g.fillStyle = '#ffffff'; g.fillRect(px + 12, py + 13, 8, 3); }
+      if (hashStreet(x, y, 4) < 0.5) { g.fillStyle = '#ffe9b0'; g.fillRect(px + 12, py + 14, 8, 10); g.fillStyle = '#ffffff'; g.fillRect(px + 12, py + 13, 8, 3); }
       return true;
     }
     case DECO.CTABLE: {
@@ -241,7 +238,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
         const cx = fx + fw / 2; const cy = fy + fh / 2;
         g.strokeStyle = 'rgba(255,230,160,0.7)'; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.stroke();
         g.fillStyle = 'rgba(255,111,174,0.75)'; g.beginPath(); g.moveTo(cx, cy + 5); g.bezierCurveTo(cx - 7, cy, cx - 4, cy - 6, cx, cy - 2.5); g.bezierCurveTo(cx + 4, cy - 6, cx + 7, cy, cx, cy + 5); g.fill();
-        const v = hash(x, y, 7);
+        const v = hashStreet(x, y, 7);
         if (v < 0.5) {   // 伏せたカード 2 枚
           g.fillStyle = '#ffffff'; g.fillRect(fx + 5, fy + 6, 8, 11); g.fillRect(fx + 9, fy + 8, 8, 11);
           g.fillStyle = '#c8285a'; g.fillRect(fx + 10, fy + 9, 6, 9);
@@ -278,7 +275,7 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
         g.fillRect(px, py, T, T);
         g.fillStyle = '#5c5c66';
         for (let i = 0; i < 3; i++) g.fillRect(px, py + 6 + i * 12, T, 2);
-        if (hash(x, y, 8) < 0.2) { g.fillStyle = '#7a4a3a'; g.fillRect(px + 10, py + 10, 14, 10); }
+        if (hashStreet(x, y, 8) < 0.2) { g.fillStyle = '#7a4a3a'; g.fillRect(px + 10, py + 10, 14, 10); }
       }
       return true;
     }
@@ -287,8 +284,8 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
       const cols = deco === DECO.RUBBLE ? ['#8a7a66', '#6e604f', '#a89880'] : ['#5a4a3a', '#6a5a4a', '#4a5a5a'];
       for (let i = 0; i < 6; i++) {
         g.fillStyle = cols[i % 3];
-        const s = 8 + Math.floor(hash(x, y, i + 40) * 10);
-        g.fillRect(px + Math.floor(hash(x, y, i + 50) * (T - s)), py + 4 + Math.floor(hash(x, y, i + 60) * (T - s - 4)), s, s - 2);
+        const s = 8 + Math.floor(hashStreet(x, y, i + 40) * 10);
+        g.fillRect(px + Math.floor(hashStreet(x, y, i + 50) * (T - s)), py + 4 + Math.floor(hashStreet(x, y, i + 60) * (T - s - 4)), s, s - 2);
       }
       if (deco === DECO.RUBBLE) {
         // 壊せるしるし：ひびの光
@@ -312,15 +309,15 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
     g.fillRect(px, py, T, T);
     g.fillStyle = c[1];
     g.fillRect(px, py + T - 6, T, 6);
-    if (terrain === 'club' && hash(x, y, 40) < 0.5) {
-      g.globalAlpha = 0.7 + 0.3 * Math.sin(time * (2 + hash(x, y, 42) * 3) + x);
-      g.fillStyle = NEON[Math.floor(hash(x, y, 41) * NEON.length)];
+    if (terrain === 'club' && hashStreet(x, y, 40) < 0.5) {
+      g.globalAlpha = 0.7 + 0.3 * Math.sin(time * (2 + hashStreet(x, y, 42) * 3) + x);
+      g.fillStyle = NEON[Math.floor(hashStreet(x, y, 41) * NEON.length)];
       g.fillRect(px + 4, py + 18, T - 8, 3);
       g.globalAlpha = 1;
     } else if (terrain === 'tavern') {
       g.fillStyle = '#2e1c12';
       for (let i = 1; i < 4; i++) g.fillRect(px + i * (T / 4), py, 2, T - 6);
-      if (hash(x, y, 43) < 0.15) { g.fillStyle = '#ffd36b'; g.globalAlpha = 0.7; g.fillRect(px + T / 2 - 4, py + 10, 8, 10); g.globalAlpha = 1; }
+      if (hashStreet(x, y, 43) < 0.15) { g.fillStyle = '#ffd36b'; g.globalAlpha = 0.7; g.fillRect(px + T / 2 - 4, py + 10, 8, 10); g.globalAlpha = 1; }
     } else if (terrain === 'casino') {
       g.fillStyle = 'rgba(255,211,107,0.3)';
       for (let i = 0; i < 3; i++) g.fillRect(px + 6 + i * 14, py + 6, 4, T - 16);
@@ -419,8 +416,8 @@ export function drawDistrictOver(g, exp, T, camX, camY, lw, lh, time) {
   g.beginPath();
   const n = 140;
   for (let i = 0; i < n; i++) {
-    const sx = (hash(i, 1, 70) * (lw + 80) + time * 60) % (lw + 80) - 40;
-    const sy = (hash(i, 2, 71) * lh + time * (520 + hash(i, 3, 72) * 200)) % (lh + 40) - 20;
+    const sx = (hashStreet(i, 1, 70) * (lw + 80) + time * 60) % (lw + 80) - 40;
+    const sy = (hashStreet(i, 2, 71) * lh + time * (520 + hashStreet(i, 3, 72) * 200)) % (lh + 40) - 20;
     const x = camX + sx;
     const y = camY + sy;
     g.moveTo(x, y);

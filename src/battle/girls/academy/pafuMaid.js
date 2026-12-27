@@ -8,15 +8,17 @@
 //   逃げ道：となり（leaveR マス）から離れると、やめる。溶けこんだぶんは、keepTurns ターン残って、果てなければ、元に戻る。彼女を倒すと、すぐ戻る
 //   オーブを、ほかの子が押さえているときは、始められない
 //   HUD の演出は ui/pafuFx.js（左右のオーブに交互に弾む胸・沈むオーブ・枝管を流れる白と青）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'pafuMaid';
 const KEY = 'pafu';
 
 const free = (c) => !orbHeld(c, 'level', KEY) && !orbHeld(c, 'web', KEY);
 /** 果てたときの、吸われる量の倍率 */
-const mulOf = (c, st) => 1 + Math.min(cfg(c, ID).mulCap ?? 0.6, st.n * (cfg(c, ID).pafuMul ?? 0.03));
+const mulOf = (c, st) => 1 + Math.min(kitOf(c, ID).mulCap ?? 0.6, st.n * (kitOf(c, ID).pafuMul ?? 0.03));
 /** リズムの速さ（1〜3） */
 const speedOf = (st) => Math.min(3, 1 + Math.floor(st.n / 6));
 
@@ -40,7 +42,7 @@ export const pafuMech = {
     return this.acaUnit(st);
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (!st.active) {   // やめたあと：溶けこんだぶんは、しばらく残る
       st.keep -= 1;
       if (st.keep <= 0) { say(this, girl, 'fade'); this.acaEnd(KEY, 'fade'); }
@@ -72,9 +74,9 @@ export const pafuMech = {
   },
   methods: {
     /** ぱふぱふを始める（やめたあとなら、続きから） */
-    pafuStart(e, turns = cfg(this, ID).pafuTurns ?? 8) {
+    pafuStart(e, turns = kitOf(this, ID).pafuTurns ?? 8) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff9fd0');
       const cur = this.aca(KEY);
       if (cur && cur.by !== e.id) return null;   // ほかのメイドが、もう ぱふぱふしている
@@ -95,7 +97,7 @@ export const pafuMech = {
     pafuOnce(e, { which = null } = {}) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id || !alive(this, e) || this.defeated) return false;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const w = which === 'level' || which === 'web' ? which : st.side > 0 ? 'level' : 'web';
       st.side = w === 'level' ? -1 : 1;
       const speed0 = speedOf(st);
@@ -136,7 +138,7 @@ export const pafuMech = {
     /** やめる：溶けこんだぶんは、keepTurns ターン残る */
     pafuStop(st, why = 'done') {
       if (!st || this.aca(KEY) !== st || !st.active) return;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.active = false;
       st.keep = C.keepTurns ?? 8;
       hud(this, KEY, 'stop', { color: st.color, why, keep: st.keep, mul: mulOf(this, st), melt: st.melt });
@@ -150,13 +152,13 @@ export const pafuMaidKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'paPafu') this.pafuStart(e);
-    if (pl.skillId === 'paBig') this.pafuMany(e, cfg(this, ID).bigPafu ?? 4);   // 特製ぱふぱふ：すぐ 4 回
+    if (pl.skillId === 'paBig') this.pafuMany(e, kitOf(this, ID).bigPafu ?? 4);   // 特製ぱふぱふ：すぐ 4 回
   },
   /** 誘い：受けると、すぐ 4 回ぱふっ。断ると、胸を持ったまま「……ご主人さまの、けち」 */
   choice(e, skillId, answer) {
     if (skillId !== 'paAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askPafu ?? 4;
+      const n = kitOf(this, ID).askPafu ?? 4;
       if (this.pafuMany(e, n, { quiet: true })) log(this, `おかわりを、自分からたのんだ（すぐ ${n} 回、ぱふぱふ）`);
     } else if (answer === 'resist') {
       hud(this, KEY, 'pout', { color: colorOf(this, e, '#ff9fd0') });

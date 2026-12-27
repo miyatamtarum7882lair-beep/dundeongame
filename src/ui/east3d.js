@@ -4,20 +4,16 @@
 //   建物の正面：町家（白い漆喰と格子）・湯屋（板壁と簾）・宿の障子と襖（中）・薬屋（看板）・茶屋（簾と赤い布）・楼閣（朱の柱と金の帯）
 //   屋根（真上から）：瓦。楼閣は金の飾り
 //   置き物：湯船の湯・湖と池（平ら。床と同じ高さ）・岩・竹の垣・座卓・薬草の棚（箱）・桜・石灯籠・浜の日傘（立体）
-import { DECO } from '../dungeon/generate.js';
 import { EAST_TERRAINS, EAST_INDOOR } from '../dungeon/eastTerrains.js';
-import { drawLanternPersp, drawSakuraPersp } from './shrine3d.js';
+import { drawLanternPersp } from './shrine3d.js';
+import { drawSakuraPersp } from './sakura3d.js';
 import { cellBox } from './cellBox.js';
 import { meltLayer } from './meltLayer.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { hash } from './cellHash.js';
+import { DECO } from '../dungeon/tiles.js';
 
 export { EAST_TERRAINS };
-
-const hash = (x, y, k = 0) => {
-  let n = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(k | 0, 1274126177)) | 0;
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-};
 
 /** 東洋の町の街区か */
 export const isEast = (terrain) => EAST_TERRAINS.has(terrain);

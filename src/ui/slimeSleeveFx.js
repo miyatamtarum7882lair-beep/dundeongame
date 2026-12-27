@@ -12,7 +12,8 @@
 //     筒の上下に、あやつりの魔法の輪（平たい輪が、ゆっくり回る）。上へしごき上げた拍で、管の先から、泡とハート。折り返しで、わきに擬音。
 //     筒が通ったあとの管は、ぬれて光る。
 //   画面は揺らさない・点滅させない・主人公は覆わない。管は、小さくしない（筒が 7 割・管が 3 割、見えるように）
-import { Bits, PINK, pill, strokeWave, clamp01, rgba } from './academyParts.js';
+import { Bits, PINK, pill, strokeWave, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const PERIODS = [1.3, 1.05, 0.8, 0.6, 0.45];   // 段ごとの 1 往復（秒）
 const FINISH_PERIOD = 0.32;

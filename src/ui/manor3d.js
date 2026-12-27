@@ -13,22 +13,14 @@
 //     客室：淡い薔薇色の小花の壁紙・ストライプ・レースのカーテンの窓・化粧台の鏡
 //   どれも 1 度だけ描いて、しまう（room3dKit.cachedArt）。床の絵も、マスごとに覚えておかれる（dungeonView.tileSlot）
 //   決まった場所は dungeon/mansionRooms.mansionFloorDecor（廊下の絨毯・戸口・窓・月明かり・敷物）
-import { TILE } from '../dungeon/generate.js';
-import { hash, cachedArt, wallOfKindAt, roomOfKindAt } from './room3dKit.js';
+import { cachedArt, wallOfKindAt } from './room3dKit.js';
 import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）
+import { hashRoom } from './cellHash.js';
+import { decoHeart } from './drawKit.js';
+import { TILE } from '../dungeon/tiles.js';
 
 const GOLD = '#d9a441';
 const GOLD_D = '#8a6420';
-
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy + s * 0.1, cx - s * 0.9, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.9, cy - s * 1.1, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
-  g.fill();
-}
 
 const decorOf = (exp) => exp?.mansion?.decor ?? null;
 
@@ -72,7 +64,7 @@ function drawParquet(g, px, py, T, x, y) {
     const k = Math.round(col / L);
     for (let row = Math.floor((wy0 - L) / B) * B; row < wy0 + T + L; row += B) {
       const r = Math.round(row / B);
-      const shade = hash(k, r, 41);
+      const shade = hashRoom(k, r, 41);
       g.fillStyle = shade < 0.33 ? '#4a2e1e' : shade < 0.66 ? '#44291b' : '#503321';
       const ox = col - wx0 + px;
       const oy = row - wy0 + py;
@@ -102,15 +94,15 @@ function drawMarble(g, px, py, T, x, y) {
   g.strokeStyle = 'rgba(150,90,110,0.28)';
   g.lineWidth = 1;
   for (let k = 0; k < 3; k++) {
-    const a = hash(x, y, 60 + k);
+    const a = hashRoom(x, y, 60 + k);
     const sy = py + a * T;
     g.beginPath();
     g.moveTo(px, sy);
-    g.bezierCurveTo(px + T * 0.3, sy + (hash(x, y, 70 + k) - 0.5) * 30, px + T * 0.7, sy + (hash(x, y, 80 + k) - 0.5) * 30, px + T, sy + (hash(x + 1, y, 60 + k) - 0.5) * 10);
+    g.bezierCurveTo(px + T * 0.3, sy + (hashRoom(x, y, 70 + k) - 0.5) * 30, px + T * 0.7, sy + (hashRoom(x, y, 80 + k) - 0.5) * 30, px + T, sy + (hashRoom(x + 1, y, 60 + k) - 0.5) * 10);
     g.stroke();
   }
   g.strokeStyle = 'rgba(255,255,255,0.35)';
-  g.beginPath(); g.moveTo(px + hash(x, y, 90) * T, py); g.lineTo(px + hash(x, y, 91) * T, py + T); g.stroke();
+  g.beginPath(); g.moveTo(px + hashRoom(x, y, 90) * T, py); g.lineTo(px + hashRoom(x, y, 91) * T, py + T); g.stroke();
   // 目地
   g.fillStyle = 'rgba(120,70,90,0.35)';
   g.fillRect(px, py, T, 1);
@@ -130,11 +122,11 @@ function drawPlush(g, px, py, T, x, y) {
   g.fillStyle = '#7a3556';
   g.fillRect(px, py, T, T);
   for (let k = 0; k < 22; k++) {
-    g.fillStyle = hash(x * 5 + k, y, 51) < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,200,225,0.06)';
-    g.fillRect(px + Math.floor(hash(k, x, 52 + y) * (T - 3)), py + Math.floor(hash(y, k, 53 + x) * (T - 2)), 3, 2);
+    g.fillStyle = hashRoom(x * 5 + k, y, 51) < 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,200,225,0.06)';
+    g.fillRect(px + Math.floor(hashRoom(k, x, 52 + y) * (T - 3)), py + Math.floor(hashRoom(y, k, 53 + x) * (T - 2)), 3, 2);
   }
   // 小さな地模様（ハートの点）
-  if ((x + y * 2) % 3 === 0) heart(g, px + T / 2, py + T / 2, 3.2, 'rgba(255,170,210,0.22)');
+  if ((x + y * 2) % 3 === 0) decoHeart(g, px + T / 2, py + T / 2, 3.2, 'rgba(255,170,210,0.22)');
 }
 
 /** 廊下の絨毯：となりが壁（か段・置き物）の辺だけ、板を見せて金の線 */
@@ -149,8 +141,8 @@ function drawRunner(g, px, py, T, map, D, x, y) {
   // 内角（ななめが壁）：その角だけ板を見せない（絨毯の角がそろう）
   // 毛足
   for (let k = 0; k < 10; k++) {
-    g.fillStyle = hash(x * 3 + k, y, 61) < 0.5 ? 'rgba(0,0,0,0.09)' : 'rgba(255,190,215,0.05)';
-    g.fillRect(x0 + Math.floor(hash(k, x, 62 + y) * Math.max(1, x1 - x0 - 3)), y0 + Math.floor(hash(y, k, 63 + x) * Math.max(1, y1 - y0 - 2)), 3, 2);
+    g.fillStyle = hashRoom(x * 3 + k, y, 61) < 0.5 ? 'rgba(0,0,0,0.09)' : 'rgba(255,190,215,0.05)';
+    g.fillRect(x0 + Math.floor(hashRoom(k, x, 62 + y) * Math.max(1, x1 - x0 - 3)), y0 + Math.floor(hashRoom(y, k, 63 + x) * Math.max(1, y1 - y0 - 2)), 3, 2);
   }
   // 金の縁（壁の側）と、内側の細い桃色の線
   g.fillStyle = GOLD;
@@ -164,7 +156,7 @@ function drawRunner(g, px, py, T, map, D, x, y) {
   if (!w) g.fillRect(x0 + 5, y0 + (n ? 0 : 5), 1, y1 - y0 - (n ? 0 : 5) - (s ? 0 : 5));
   if (!e) g.fillRect(x1 - 6, y0 + (n ? 0 : 5), 1, y1 - y0 - (n ? 0 : 5) - (s ? 0 : 5));
   // 地のハートの連なり（ひとつおき）
-  if ((x + y) % 2 === 0) heart(g, px + T / 2, py + T / 2, 4.5, 'rgba(255,150,200,0.35)');
+  if ((x + y) % 2 === 0) decoHeart(g, px + T / 2, py + T / 2, 4.5, 'rgba(255,150,200,0.35)');
   else { g.fillStyle = 'rgba(217,164,65,0.35)'; g.fillRect(px + T / 2 - 1.5, py + T / 2 - 1.5, 3, 3); }
 }
 
@@ -214,8 +206,8 @@ function rugImage(T, rug) {
       g.fillStyle = P.band; g.fillRect(m, m, W - m * 2, H - m * 2);
       g.strokeStyle = P.gold; g.lineWidth = 2; g.strokeRect(m + 3, m + 3, W - m * 2 - 6, H - m * 2 - 6);
       g.globalAlpha = 0.55;
-      for (let x = m + 18; x < W - m - 12; x += 22) { heart(g, x, m + 11, 3.5, P.motif); heart(g, x, H - m - 11, 3.5, P.motif); }
-      for (let y = m + 22; y < H - m - 14; y += 22) { heart(g, m + 11, y, 3.5, P.motif); heart(g, W - m - 11, y, 3.5, P.motif); }
+      for (let x = m + 18; x < W - m - 12; x += 22) { decoHeart(g, x, m + 11, 3.5, P.motif); decoHeart(g, x, H - m - 11, 3.5, P.motif); }
+      for (let y = m + 22; y < H - m - 14; y += 22) { decoHeart(g, m + 11, y, 3.5, P.motif); decoHeart(g, W - m - 11, y, 3.5, P.motif); }
       g.globalAlpha = 1;
       const fx = m + 20; const fy = m + 20; const fw = W - fx * 2; const fh = H - fy * 2;
       const gr = g.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, Math.max(fw, fh) * 0.7);
@@ -236,8 +228,8 @@ function rugImage(T, rug) {
           g.beginPath(); g.ellipse(W / 2 + Math.cos(a) * R * 0.95, H / 2 + Math.sin(a) * R * 0.7, R * 0.22, R * 0.1, a, 0, Math.PI * 2); g.fill();
         }
         g.globalAlpha = 1;
-        heart(g, W / 2, H / 2 + R * 0.05, R * 0.55, P.motif);
-        heart(g, W / 2, H / 2 + R * 0.05, R * 0.24, P.light);
+        decoHeart(g, W / 2, H / 2 + R * 0.05, R * 0.55, P.motif);
+        decoHeart(g, W / 2, H / 2 + R * 0.05, R * 0.24, P.light);
       }
       g.fillStyle = P.light; g.globalAlpha = 0.5;
       for (let y = m + 2; y < H - m - 2; y += 3) { g.fillRect(m - 4, y, 4, 1); g.fillRect(W - m, y, 4, 1); }
@@ -259,7 +251,7 @@ function rugImage(T, rug) {
         g.fillStyle = P.gold; g.beginPath(); g.arc(qx, qy, 1.5, 0, Math.PI * 2); g.fill();
       }
       const R = Math.min(rx, ry) * 0.38;
-      if (R > 8) { heart(g, cx, cy, R * 0.8, P.band); heart(g, cx, cy, R * 0.6, P.motif); heart(g, cx, cy - 1, R * 0.25, P.light); }
+      if (R > 8) { decoHeart(g, cx, cy, R * 0.8, P.band); decoHeart(g, cx, cy, R * 0.6, P.motif); decoHeart(g, cx, cy - 1, R * 0.25, P.light); }
       g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1;
       for (let k = 1; k < 4; k++) { g.beginPath(); g.ellipse(cx, cy, (rx - 8) * k / 4.4 + R, (ry - 8) * k / 4.4 + R * 0.7, 0, 0, Math.PI * 2); g.stroke(); }
     }
@@ -278,7 +270,7 @@ export function manorWallArt(exp, map, T, WH, x, y, torch) {
   const D = decorOf(exp);
   const win = Boolean(D?.windows?.has(i));
   if (wallOfKindAt(exp, map, 'hall', x, y)) {
-    const v = win ? 'win' : (x % 2 === 0 ? 'pilaster' : torch ? 'drape' : hash(x, y, 7) < 0.5 ? 'portrait' : 'drape');
+    const v = win ? 'win' : (x % 2 === 0 ? 'pilaster' : torch ? 'drape' : hashRoom(x, y, 7) < 0.5 ? 'portrait' : 'drape');
     return { face: hallFace(T, WH, v, x), cap: capArt(T, '#2a1020'), side: hallFace(T, WH, 'pilaster', 0), noTorch: v === 'win' || v === 'pilaster' };
   }
   if (wallOfKindAt(exp, map, 'guest', x, y)) {
@@ -292,7 +284,7 @@ export function manorWallArt(exp, map, T, WH, x, y, torch) {
 
 // 飾りは、となりと続かないように（左のとなりが飾りなら、無地）
 function corridorRaw(x, y) {
-  const h = hash(x, y, 811);
+  const h = hashRoom(x, y, 811);
   return h < 0.13 ? 'painting' : h < 0.22 ? 'mirror' : h < 0.28 ? 'door' : 'plain';
 }
 function corridorVariant(map, x, y) {
@@ -302,9 +294,9 @@ function corridorVariant(map, x, y) {
   return v;
 }
 function guestVariant(x, y) {
-  const h = hash(x, y, 821);
+  const h = hashRoom(x, y, 821);
   if (h < 0.16) return 'vanity';
-  if (h < 0.3 && hash(x - 1, y, 821) >= 0.3) return 'frames';
+  if (h < 0.3 && hashRoom(x - 1, y, 821) >= 0.3) return 'frames';
   return 'plain';
 }
 
@@ -335,7 +327,7 @@ function damask(g, T, WH, base, base2, ink, top, bot) {
     for (let k = 0; k < 2; k++) {
       const cx = (row % 2 ? 0 : T / 4) + k * (T / 2);
       // 百合の紋（ハートを 3 つ・茎）
-      heart(g, cx, yy, 4.2, ink);
+      decoHeart(g, cx, yy, 4.2, ink);
       g.beginPath(); g.ellipse(cx - 5, yy + 6, 3.2, 1.6, -0.6, 0, Math.PI * 2); g.fill();
       g.beginPath(); g.ellipse(cx + 5, yy + 6, 3.2, 1.6, 0.6, 0, Math.PI * 2); g.fill();
       g.fillRect(cx - 0.5, yy + 3, 1, 9);
@@ -406,7 +398,7 @@ function paintingArt(g, T, top, bot, s) {
     g.fillStyle = '#fff3c8'; g.beginPath(); g.arc(x + w * 0.7, y + h * 0.25, w * 0.12, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#1e2a1e';
     g.beginPath(); g.moveTo(x, y + h * 0.75); g.quadraticCurveTo(x + w * 0.3, y + h * 0.55, x + w * 0.6, y + h * 0.72); g.quadraticCurveTo(x + w * 0.85, y + h * 0.62, x + w, y + h * 0.7); g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.closePath(); g.fill();
-    for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#ff8fc0' : '#ffd0e6'; g.beginPath(); g.arc(x + 4 + hash(k, 3) * (w - 8), y + h * 0.8 + hash(3, k) * h * 0.15, 1.6, 0, Math.PI * 2); g.fill(); }
+    for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#ff8fc0' : '#ffd0e6'; g.beginPath(); g.arc(x + 4 + hashRoom(k, 3) * (w - 8), y + h * 0.8 + hashRoom(3, k) * h * 0.15, 1.6, 0, Math.PI * 2); g.fill(); }
   } else if (s === 1) {
     // 貴婦人の影絵（横顔・結い上げた髪・肩のライン）
     g.fillStyle = '#f0d6e0'; g.fillRect(x, y, w, h);
@@ -430,7 +422,7 @@ function paintingArt(g, T, top, bot, s) {
     g.quadraticCurveTo(cx - r * 1.4, cy + r * 1.4, cx - r * 0.5, cy + r * 1.1);
     g.quadraticCurveTo(cx - r * 1.0, cy + r * 0.2, cx - r * 0.6, cy - r * 0.9);
     g.closePath(); g.fill();
-    heart(g, cx + r * 0.2, cy + r * 1.55, 2.4, '#ff6fae');   // 首飾り
+    decoHeart(g, cx + r * 0.2, cy + r * 1.55, 2.4, '#ff6fae');   // 首飾り
   } else if (s === 2) {
     g.fillStyle = '#2a1a22'; g.fillRect(x, y, w, h);
     g.fillStyle = '#6a4a3a'; g.fillRect(x, y + h * 0.78, w, h * 0.22);   // 卓
@@ -448,9 +440,9 @@ function paintingArt(g, T, top, bot, s) {
     sky.addColorStop(0, '#ffb0d0'); sky.addColorStop(0.55, '#ffe0ea'); sky.addColorStop(0.56, '#c86a9a'); sky.addColorStop(1, '#6a2a5a');
     g.fillStyle = sky; g.fillRect(x, y, w, h);
     g.fillStyle = 'rgba(255,255,255,0.6)';
-    for (let k = 0; k < 4; k++) g.fillRect(x + 4 + hash(k, 9) * (w - 14), y + h * (0.6 + k * 0.08), 8, 1);
+    for (let k = 0; k < 4; k++) g.fillRect(x + 4 + hashRoom(k, 9) * (w - 14), y + h * (0.6 + k * 0.08), 8, 1);
     g.fillStyle = '#4a1a40'; g.beginPath(); g.moveTo(x, y + h * 0.56); g.lineTo(x + w * 0.25, y + h * 0.4); g.lineTo(x + w * 0.45, y + h * 0.56); g.closePath(); g.fill();
-    heart(g, x + w * 0.7, y + h * 0.3, 4, 'rgba(255,111,174,0.8)');
+    decoHeart(g, x + w * 0.7, y + h * 0.3, 4, 'rgba(255,111,174,0.8)');
   }
   // ニスの艶
   g.fillStyle = 'rgba(255,255,255,0.08)';
@@ -481,8 +473,8 @@ function mirrorArt(g, T, top, bot) {
   g.beginPath(); g.moveTo(cx - rx * 0.2, cy + ry); g.lineTo(cx + rx, cy - ry * 0.1); g.lineTo(cx + rx, cy + ry * 0.1); g.lineTo(cx + rx * 0.1, cy + ry); g.closePath(); g.fill();
   g.fillStyle = 'rgba(255,111,174,0.18)'; g.beginPath(); g.ellipse(cx + rx * 0.2, cy + ry * 0.35, rx * 0.5, ry * 0.3, 0, 0, Math.PI * 2); g.fill();   // 映りこんだ桃色の灯り
   g.restore();
-  heart(g, cx, cy - ry - 9, 5.5, GOLD);
-  heart(g, cx, cy - ry - 9, 3, '#ff6fae');
+  decoHeart(g, cx, cy - ry - 9, 5.5, GOLD);
+  decoHeart(g, cx, cy - ry - 9, 3, '#ff6fae');
 }
 
 /** 両開きの扉：濃い木・金の取っ手・ハートのノッカー・上の明かり取り */
@@ -513,8 +505,8 @@ function doorArt(g, T, WH) {
   // 取っ手とノッカー
   const hy = yt + (yb - yt) * 0.52;
   g.fillStyle = GOLD; g.fillRect(T / 2 - 6, hy - 6, 2, 12); g.fillRect(T / 2 + 4, hy - 6, 2, 12);
-  heart(g, T / 2 - 10, yt + (yb - yt) * 0.3, 4, GOLD);
-  heart(g, T / 2 + 10, yt + (yb - yt) * 0.3, 4, GOLD);
+  decoHeart(g, T / 2 - 10, yt + (yb - yt) * 0.3, 4, GOLD);
+  decoHeart(g, T / 2 + 10, yt + (yb - yt) * 0.3, 4, GOLD);
   // 扉の下からもれる桃色の光
   const gl = g.createLinearGradient(0, yb - 10, 0, yb);
   gl.addColorStop(0, 'rgba(255,111,174,0)'); gl.addColorStop(1, 'rgba(255,111,174,0.55)');
@@ -543,10 +535,10 @@ function windowArt(g, T, WH, style) {
     if (winSky.phase < 0.9) { g.fillStyle = winSky.sky[1]; g.beginPath(); g.arc(mx - 5, my - 2, 6.4, 0, Math.PI * 2); g.fill(); }
   }
   g.fillStyle = '#fff';
-  for (let k = 0; k < 7 * winSky.stars; k++) g.fillRect(x0 + 3 + hash(k, 5) * (w - 6), yt + 8 + hash(5, k) * (yb - yt - 20), 1.2, 1.2);
+  for (let k = 0; k < 7 * winSky.stars; k++) g.fillRect(x0 + 3 + hashRoom(k, 5) * (w - 6), yt + 8 + hashRoom(5, k) * (yb - yt - 20), 1.2, 1.2);
   // 遠くの庭の木立
   g.fillStyle = winSky.sil;
-  g.beginPath(); g.moveTo(x0, yb); for (let k = 0; k <= 6; k++) g.lineTo(x0 + (w * k) / 6, yb - 10 - hash(k, 8) * 14); g.lineTo(x1, yb); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(x0, yb); for (let k = 0; k <= 6; k++) g.lineTo(x0 + (w * k) / 6, yb - 10 - hashRoom(k, 8) * 14); g.lineTo(x1, yb); g.closePath(); g.fill();
   // 格子
   g.strokeStyle = style === 'guest' ? '#f4e6ee' : '#2a1218'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(T / 2, yt); g.lineTo(T / 2, yb); g.stroke();
@@ -585,7 +577,7 @@ function windowArt(g, T, WH, style) {
   g.quadraticCurveTo(T / 2, yt + 12, x0 - 8, yt - 2); g.closePath(); g.fill();
   g.strokeStyle = GOLD; g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(x0 - 8, yt - 2); g.quadraticCurveTo(T / 2, yt + 12, x1 + 8, yt - 2); g.stroke();
-  heart(g, T / 2, yt - 6, 3.5, GOLD);
+  decoHeart(g, T / 2, yt - 6, 3.5, GOLD);
 }
 
 // ---- 玄関ホールの壁 ----
@@ -609,7 +601,7 @@ function hallFace(T, WH, v, x) {
       g.fillStyle = GOLD; g.fillRect(a - 4, CROWN, b - a + 8, 6); g.fillRect(a - 2, CROWN + 6, b - a + 4, 4);
       g.beginPath(); g.arc(a - 1, CROWN + 12, 3.5, 0, Math.PI * 2); g.arc(b + 1, CROWN + 12, 3.5, 0, Math.PI * 2); g.fill();   // 渦巻き
       g.fillStyle = '#c8b0b8'; g.fillRect(a - 4, WH - WAINS - 4, b - a + 8, 8);
-      heart(g, T / 2, CROWN + 26, 3.5, '#ff6fae');
+      decoHeart(g, T / 2, CROWN + 26, 3.5, '#ff6fae');
     } else if (v === 'drape') {
       // 深紅のドレープ（たっぷりのひだ）
       const yt = CROWN + 2;
@@ -675,7 +667,7 @@ function guestFace(T, WH, v, s) {
       mg.addColorStop(0, '#f0e0f0'); mg.addColorStop(1, '#a080b0');
       g.fillStyle = mg; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
       g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(cx - rx * 0.35, cy - ry * 0.3, rx * 0.18, ry * 0.5, 0.5, 0, Math.PI * 2); g.fill();
-      heart(g, cx, cy - ry - 8, 5, '#ff6fae');   // リボン
+      decoHeart(g, cx, cy - ry - 8, 5, '#ff6fae');   // リボン
       g.fillStyle = '#ff6fae'; g.beginPath(); g.moveTo(cx - 9, cy - ry - 12); g.lineTo(cx, cy - ry - 7); g.lineTo(cx - 9, cy - ry - 2); g.closePath(); g.fill();
       g.beginPath(); g.moveTo(cx + 9, cy - ry - 12); g.lineTo(cx, cy - ry - 7); g.lineTo(cx + 9, cy - ry - 2); g.closePath(); g.fill();
       const ty = bot - 4;   // 台の天板
@@ -699,9 +691,6 @@ function guestFace(T, WH, v, s) {
     }
   });
 }
-
-/** 客室・玄関ホールの、真上から（見下ろしの平らな絵）でも、廊下の絨毯を描くための判定 */
-export const manorKindAt = (exp, x, y) => (roomOfKindAt(exp, 'hall', x, y) ? 'hall' : roomOfKindAt(exp, 'guest', x, y) ? 'guest' : null);
 
 /** その壁の燭台を、出さない（窓・扉・付け柱の上。2026-12-08）：明かりの地図（dungeonView.lightsPersp）も、これで消す */
 export function manorNoTorch(exp, map, x, y) {

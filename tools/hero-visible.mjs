@@ -30,7 +30,7 @@ try {
         for (let t = 0; t < 40; t++) { if (t) run.seed = (run.seed + 7919) >>> 0; run.nextTerrain = ${JSON.stringify(terrain)}; ex.startFloor(${floor}); if (!ex.map.theme?.id) break; }
         const m = ex.map, V = g.dungeonView, T = g.B.tile.size, h = ex.hero;
         ex.units = ex.units.filter((u) => u.kind !== 'enemy');
-        const D = await import('/src/dungeon/generate.js').catch(() => ({}));
+        const D = await import('/src/dungeon/tiles.js').catch(() => ({}));
         const STAIRS = D.TILE?.STAIRS ?? 2;
         const wall = (x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h || !m.isWalkable(x, y);
         const cand = [];

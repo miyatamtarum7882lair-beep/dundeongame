@@ -5,7 +5,8 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
+import { DECO } from '../src/dungeon/tiles.js';
 
 function enter(terrain) {
   const save = createDefaultSave();

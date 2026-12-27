@@ -7,18 +7,15 @@
 //     休みつづけると「お礼」に捕まる／お腹を空かせた子：経験値を分けると、目覚めて強い狩人になる
 //   約束のお守り：仲間が、誘惑に負けない約束をくれる（1 回の冒険に 1 度）。誘いを断ると我慢が少し戻る。誘いに乗ると砕ける
 //   数値は balance.js の huntTricks（特別な階は floorThemes.themes.huntedNight）
-import { chebyshev, canStep } from '../dungeon/gridMath.js';
+import { chebyshev, canStep, NEAR8 } from '../dungeon/gridMath.js';
 import { climbOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { SKILL_DEFS } from '../data/skills.js';
 import { HUNT_LINES, SURRENDER, NURSE, HUNGRY, PROMISE } from '../data/huntTricks.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { expNeeded } from './damage.js';
 import { pick } from '../core/util.js';
+import { alive, bindSkillOf } from './unitQuery.js';
 
-const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
-const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 // 役目のある子（その役目を、お腹を空かせた子で上書きしない）
 const ROLE_KEYS = ['caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
   'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned', 'bait', 'baitHide'];
@@ -146,7 +143,7 @@ export const huntMethods = {
     }
     if (d0 > (cfg.fleeRange ?? 6)) return false;
     let best = null;
-    for (const [dx, dy] of DIRS8) {
+    for (const [dx, dy] of NEAR8) {
       const nx = e.tx + dx;
       const ny = e.ty + dy;
       if (!canStep(ex.walk, e.tx, e.ty, dx, dy) || ex.unitAt(nx, ny)) continue;

@@ -5,8 +5,10 @@
 //     pickMax つまで（pullTurns × pickMax ターン）。
 //   逃げ道：彼女から leaveR マスより離れると、つままれたノードは、ぷるんとオーブへ戻る。彼女を倒すと、足は引っこむ
 //   HUD の演出は ui/toePickFx.js（上からのびる足・ひとつずつ動く指・つままれて糸を引くノード）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'toeGymnast';
 const KEY = 'toePick';
@@ -16,7 +18,7 @@ export const toePickMech = {
   status: (st) => ({ label: `足指つまみ ${st.taken}/${st.max}`, detail: `引っぱり ${st.pull}/${st.pullTurns}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.leaveR ?? 3)) { say(this, girl, 'snap'); this.acaEnd(KEY, 'snap'); return; }
     st.pull += 1;
     if (st.pull >= st.pullTurns) { this.toePickTake(girl); return; }
@@ -36,7 +38,7 @@ export const toePickMech = {
     /** 足の指で、ノードをひとつ、つまむ（もう つまんでいれば、そのまま） */
     toePickStart(e) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc8');
       let st = this.aca(KEY);
       if (st) return st.by === e.id ? st : null;   // ほかの子の足が、もう つまんでいる

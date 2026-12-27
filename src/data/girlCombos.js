@@ -41,6 +41,7 @@
 //   jealous（組の項目）             片方を叩くと、もう片方が嫉妬して強くなる（その階のあいだ）
 
 import { ACADEMY_COMBOS } from './academyCombos.js';
+import { W, ST } from './comboParts.js';
 
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
 const narr = (t) => (t && !/^[「（]/.test(t) ? `（${t}）` : t);
@@ -48,9 +49,7 @@ const P = (o) => ({
   invite: null, syn: [], fx: [], climax: false, ...o,   // invite：連れてくる確率（null なら balance.girlCombo.invite の pairChance・trioChance。2026-11-30）
   ...(o.event ? { event: { ...o.event, see: narr(o.event.see), tease: o.event.tease.map(narr), peak: narr(o.event.peak), after: narr(o.event.after) } } : {})
 });
-const W = (id, pct = 14) => ({ do: 'weak', id, pct });
 const M = (key, n, max = 100) => ({ do: 'meter', key, n, max });
-const ST = (id, turns) => ({ do: 'status', id, turns });
 
 export const GIRL_COMBOS = [
   // ================= 2 人組 =================
@@ -1618,8 +1617,6 @@ export const GIRL_COMBOS = [
   // ================= サキュバス学園（2026-12-20。data/academyCombos.js・docs/academy/combos.md）=================
   ...ACADEMY_COMBOS.map(P)
 ];
-
-
 
 export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 export const GIRL_PAIRS = GIRL_COMBOS.filter((c) => c.members.length === 2);

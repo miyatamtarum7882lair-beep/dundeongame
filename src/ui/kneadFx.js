@@ -1,7 +1,7 @@
 // File: src/ui/kneadFx.js
 // もみほぐし（2026-12-15。battle/combatKnead.js）の見た目：左下のレベルの宝石と勇者のウェブを、上から両手でもみもみする。
 //   ・指が、ふちから円の中へ沈みこむ（押すたびに、指先が桃色ににじむ）。左右の手は、少しずらして交互に
-//   ・押されると、円がむにゅっとつぶれる（squash。main.js がレベルの宝石とウェブの窓に掛ける）
+//   ・押されると、円がむにゅっとつぶれる（squash。src/app がレベルの宝石とウェブの窓に掛ける）
 //   ・押しきるたびに、小さなハートがしぼり出され、宝石・ウェブから濃さの管へ、雫が送られる（onPress）
 //   ・管の上に「ほぐされ中 ×N（あと M）」の札
 //   画像（public/assets/fx/knead_hand.png：指を下に向けた右手。左手は鏡写し）があれば、それで描く。無ければコードの手
@@ -16,10 +16,11 @@
 //     指が沈みこんだ絵。あれば押しこみに合わせて重ねる）。無ければ squeeze_hand_back.png・squeeze_hand_front.png（ものをにぎった手）。依頼文は docs/fx/knead-and-extra-prompts.md
 //   2026-12-18（2）：外側から揉みこむ。手首は真横の外（level は左・web は右）。左右の手が、交互に内へ押しこんで揉みしだく
 //     （押すたびに、オーブが内へ寄ってつぶれ、手首ごと ころがすようにひねる。squash の dx）。ぎゅーっは、両側から同時に押しこんで、しばらく締めつける
-import { fxImg, drawFxBox } from './fxImages.js';
+import { fxImg, fxPreload, drawFxBox } from './fxImages.js';
 import { drawOnoma } from './onoma.js';
+import { heart } from './drawKit.js';
 
-for (const n of ['knead_foot', 'knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03', 'knead_grip_back', 'knead_grip_front', 'knead_grip_front_press', 'squeeze_hand_back', 'squeeze_hand_front']) fxImg(n);   // 先に読みこむ
+fxPreload('knead_foot', 'knead_hand', 'knead_mark_01', 'knead_mark_02', 'knead_mark_03', 'knead_grip_back', 'knead_grip_front', 'knead_grip_front_press', 'squeeze_hand_back', 'squeeze_hand_front');   // 先に読みこむ
 
 // にぎる手の絵：画像の中で、にぎっている玉の真ん中と半径（この玉を、オーブに重ねる）。手首は画像の左
 const GRIP_SETS = [
@@ -216,7 +217,7 @@ export class KneadFx {
   }
 
   /**
-   * 2026-12-18：にぎる手の、オーブより後ろ（手のひら・手首）。オーブを描く前に呼ぶ（main.js：レベルの宝石の前・勇者のウェブの窓の前）
+   * 2026-12-18：にぎる手の、オーブより後ろ（手のひら・手首）。オーブを描く前に呼ぶ（src/app：レベルの宝石の前・勇者のウェブの窓の前）
    * @param {{ which: 'level'|'web', x: number, y: number, r: number }} c
    */
   drawBack(g, c) {
@@ -506,10 +507,3 @@ function pick(a) {
   return a[Math.floor(Math.random() * a.length)];
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

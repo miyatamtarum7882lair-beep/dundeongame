@@ -11,10 +11,9 @@ import { MISTRESS_LINES } from '../data/dialogue/fallenCompanions.js';
 import { FALLEN_WEBS, fallenWebState, fallenWebOpen, fallenWebHas, fallenWebAdd } from '../data/fallenWebs.js';
 import { expNeeded } from './damage.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { pickSafe, fmt } from '../core/util.js';
 
 const FB = (c) => c.B.companions?.fallen ?? {};
-const pick = (a) => a?.[Math.floor(Math.random() * (a?.length ?? 0))];
-const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 
 export const fallenTributeMethods = {
   /** 堕ちた子の、仲間としての記録（persistent） */
@@ -79,7 +78,7 @@ export const fallenTributeMethods = {
     }
     const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0];
     const here = list.filter((sp) => String(ENEMIES_BY_ID[sp].stage) === top);
-    return pick(here.length ? here : list);
+    return pickSafe(here.length ? here : list);
   },
   /** 献上を受ける子：呼ばれた主 → その階にいる、候補の子（いちばん近い子） */
   fallenMistress(e) {
@@ -111,7 +110,7 @@ export const fallenTributeMethods = {
       const d = dist[y * ex.map.w + x];
       if (d >= lo && d <= hi && ex.walk(x, y) && !ex.unitAt(x, y) && chebyshev(x, y, ex.hero.tx, ex.hero.ty) > 3) cands.push({ x, y });
     }
-    const spot = pick(cands) ?? ex.freeNear(e.tx, e.ty);
+    const spot = pickSafe(cands) ?? ex.freeNear(e.tx, e.ty);
     const m = spot ? ex.spawnEnemy(pc.mistress, spot.x, spot.y, e.level ?? null) : null;
     if (!m) return null;
     e.summons = (e.summons ?? 0) + 1;
@@ -119,7 +118,7 @@ export const fallenTributeMethods = {
     if (!quiet && ex.map.isVisible(m.tx, m.ty)) {
       const mb = this.body(m);
       this.fx({ type: 'swirl', x: mb.x, y: mb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#2a0d24', '#ffd6ec'], count: 18, r0: 80, r1: 6, turns: 1.4, life: 1.1, size: [4, 9] });
-      this.later(0.6, () => { if (ex.units.includes(m)) this.speak(m, pick(MISTRESS_LINES.summon)); });
+      this.later(0.6, () => { if (ex.units.includes(m)) this.speak(m, pickSafe(MISTRESS_LINES.summon)); });
     }
     const C = COMPANIONS[e.fallenCompanion];
     if (!quiet) this.emit('log', 'girlNote', { text: `堕ちた${C.name}の「ご主人さま」、${m.name}が、この階に来ている……（${C.name}は、吸った経験値を、この子に献上しに行く）` });
@@ -154,7 +153,7 @@ export const fallenTributeMethods = {
       e.carryTo = m;
       if (ex.map.isVisible(e.tx, e.ty)) {
         const eb = this.body(e);
-        this.speak(e, pick(ENEMY_DIALOGUE[e.speciesId]?.sys?.carry));
+        this.speak(e, pickSafe(ENEMY_DIALOGUE[e.speciesId]?.sys?.carry));
         this.emit('se', { id: 'companionPeril', gain: 0.85, params: { k: 0.6 } });   // 2026-12-07：音の足りなかった場面
         this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: '献上しに行く♡', color: '#ff7ab8', size: 20, life: 1.8, wobble: 0.05 });
         this.fx({ type: 'burst', x: eb.x, y: eb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#ffd6ec', C.ring], count: 10, speed: [30, 90], size: [3, 7], life: 0.9, gravity: -60 });
@@ -217,7 +216,7 @@ export const fallenTributeMethods = {
     if (seen) {
       const eb = this.body(e);
       const mb = this.body(m);
-      this.speak(e, pick(self ? D.selfOffer : D.offer));
+      this.speak(e, pickSafe(self ? D.selfOffer : D.offer));
       if (!self) {
         this.fx({ type: 'beam', from: { x: eb.x, y: eb.y - 40 }, to: { x: mb.x, y: mb.y - 40 }, color: '#ff4fa3', width: 14, life: 1.1 });
         for (let i = 0; i < 6; i++) {
@@ -226,13 +225,13 @@ export const fallenTributeMethods = {
         }
         this.fx({ type: 'swirl', delay: 0.6, x: mb.x, y: mb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#2a0d24', '#ffd6ec'], count: 18, r0: 70, r1: 6, turns: 1.3, life: 1.0, size: [4, 9] });
         this.fx({ type: 'callout', delay: 0.7, x: mb.x, y: this.head(m).y - 70, text: `献上♡ ${fmt(amount)}`, color: '#ff4fa3', size: 22, life: 2.0, wobble: 0.05 });
-        this.later(1.3, () => { if (ex.units.includes(m)) this.speak(m, pick(MISTRESS_LINES.praise)); });
-        if (this.fallenHas(e, 'callMistress')) this.later(3.0, () => { if (ex.units.includes(m)) this.speak(m, pick(MISTRESS_LINES.toHero)); });
+        this.later(1.3, () => { if (ex.units.includes(m)) this.speak(m, pickSafe(MISTRESS_LINES.praise)); });
+        if (this.fallenHas(e, 'callMistress')) this.later(3.0, () => { if (ex.units.includes(m)) this.speak(m, pickSafe(MISTRESS_LINES.toHero)); });
       } else {
         this.fx({ type: 'swirl', x: eb.x, y: eb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#2a0d24', C.ring], count: 20, r0: 80, r1: 6, turns: 1.5, life: 1.1, size: [4, 9] });
         this.fx({ type: 'callout', delay: 0.4, x: eb.x, y: this.head(e).y - 70, text: `自分の中へ♡ ${fmt(amount)}`, color: '#ff4fa3', size: 22, life: 2.0, wobble: 0.05 });
       }
-      if (this.fallenHas(e, 'kiss')) this.later(2.2, () => { if (ex.units.includes(e)) this.speak(e, pick(D.reward)); });
+      if (this.fallenHas(e, 'kiss')) this.later(2.2, () => { if (ex.units.includes(e)) this.speak(e, pickSafe(D.reward)); });
       opened.forEach((x, i) => {
         this.fx({ type: 'callout', delay: 1.4 + i * 0.6, x: eb.x, y: this.head(e).y - 100 - i * 26, text: `${x.branch === 'core' ? '★' : '♡'} ${x.node.name}`, color: x.branch === 'core' ? '#ffd36b' : C.ring, size: 18, life: 2.2, rise: 12 });
       });
@@ -310,7 +309,7 @@ export const fallenTributeMethods = {
     const D = ENEMY_DIALOGUE[e.speciesId]?.sys ?? {};
     if (this.fallenHas(e, 'prayer') && this.bound && d <= (F.prayerRange ?? 4) && vis) {
       const cut = this.fallenMpCut(F.prayerMp ?? 0.02, e);
-      if (cut > 0 && Math.random() < 0.5) this.speak(e, pick(D.prayer));
+      if (cut > 0 && Math.random() < 0.5) this.speak(e, pickSafe(D.prayer));
     }
     if (this.fallenHas(e, 'curse') && !this.bound && vis && d <= (F.curseRange ?? 5) && d >= 2) {
       e.curseT = (e.curseT ?? 0) + 1;
@@ -320,7 +319,7 @@ export const fallenTributeMethods = {
         const hb = this.body(hero);
         this.fx({ type: 'beam', from: { x: eb.x, y: eb.y - 50 }, to: { x: hb.x, y: hb.y - 40 }, color: '#ff7ab8', width: 8, life: 0.7 });
         this.fallenMpCut(F.curseMp ?? 0.03, e);
-        this.speak(e, pick(D.curse));
+        this.speak(e, pickSafe(D.curse));
       }
     }
     if (this.fallenHas(e, 'dash') && !boundPhase && !this.bound && !e.carrying && d >= 3 && d <= (F.dashRange ?? 4)) {
@@ -329,7 +328,7 @@ export const fallenTributeMethods = {
       if (moved && vis) {
         const eb = this.body(e);
         this.fx({ type: 'burst', x: eb.x, y: eb.y - 20, shapes: ['heart', 'star'], colors: ['#ff4fa3', '#ffd6ec'], count: 8, speed: [40, 120], size: [3, 6], life: 0.6, gravity: 40 });
-        this.speak(e, pick(D.dash));
+        this.speak(e, pickSafe(D.dash));
       }
     }
   },

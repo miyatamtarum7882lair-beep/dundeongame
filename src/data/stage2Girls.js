@@ -2,6 +2,7 @@
 // ステージ 2（甘い香りの草原）の 10 人（2026-11-21。docs/stage2/design.md）の、技の定義・技の数値・しくみの数値。
 //   skills.js（STAGE2_SKILL_DEFS）と balance.js（STAGE2_SKILL_NUMS → B.skills、STAGE2_GIRL_CFG → B.girls）に足す
 //   しくみは battle/girls/<子のID>.js。おひめさまの分身（princessClone）は、おひめさまの kit を使う
+import { atk, bind, ranged, ask as askN, center } from './girlSkillKit.js';
 
 const V = { category: 'special' };
 const big = (attr, se = 'deepDrainKiss') => ({ ...V, attr, fx: 'embrace', se, motion: 'skill_signature', windupSe: 'warning' });
@@ -189,13 +190,8 @@ export const STAGE2_SKILL_DEFS = {
 };
 
 // ---- 技の数値（balance.js の skills に足す） ----
-const atk = (mp = 0.04) => ({ hpRate: 0.03, mpRate: mp, range: 1 });
-const bind = (mp = 0.1) => ({ mpRate: mp, range: 1 });
-const ranged = (mp, range, charm = 12, evade = 0.2) => ({ mpRate: mp, range, evade, allyCharm: charm });
 const bigN = (mp = 0.44, range = 1) => ({ mpRate: mp, expRate: 0.05, range });
-const askN = () => ({ mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 });
 const ultN = (mp = 0.34, range = 1) => ({ mpRate: mp, expRate: 0.05, range, windup: true, evade: 0.1, allyCharm: 30 });
-const center = (mp = 0.62, range = 1) => ({ mpRate: mp, expRate: 0.07, range });
 
 const RAW_NUMS = {
   nekoPunch: atk(), nekoRub: bind(), nekoSnatch: { mpRate: 0.05, range: 1 }, nekoLick: { mpRate: 0.07, range: 1 },

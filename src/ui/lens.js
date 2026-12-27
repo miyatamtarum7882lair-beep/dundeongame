@@ -9,6 +9,7 @@
 //     カメラが止まっているあいだ（戦っているときの、ほとんど）は、ぼけとにじみを、1 コマおきに交代で作り、休みのコマは、前のコマの絵を重ねる。
 //     カメラが動いたコマは、かならず作り直す（絵が、景色からずれないように）
 import { gpuEpoch } from './gpuReset.js';
+import { canMake } from '../core/util.js';
 
 const S = {};
 const made = {};   // 'far'・'lit' → { key, tick }：さいごに作ったコマ
@@ -24,7 +25,6 @@ function rests(kind, cam, turn, ...size) {
   made[kind] = { key, tick: cam.tick };
   return false;
 }
-const canMake = () => typeof document !== 'undefined';
 /** 使い回しの絵。大きさが変わったときだけ、作り直す */
 function sheet(key, w, h) {
   let c = S[key];

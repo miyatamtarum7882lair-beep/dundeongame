@@ -1,7 +1,7 @@
 // File: src/battle/combatLimit.js
 // 2026-12-01：我慢の二重底「限界」（docs/limit.md・数値は balance.limit）。Combat に mixin で取り込む。
 //   我慢が 0（拘束の外では 1）になると、すぐには果てずに「限界」に入る。我慢のゲージは「絶頂ゲージ」に変わり、満タンから始まる。
-//     ・BGM が限界の曲に変わり、画面が少し寄る（main.js：combat.limitOn() を見る）
+//     ・BGM が限界の曲に変わり、画面が少し寄る（src/app：combat.limitOn() を見る）
 //     ・どんな技でも、経験値が濃くなり、こぼれる（収穫の時間）。リアルタイムの遠距離攻撃も、限界のあいだだけこぼれる
 //     ・女の子はとどめを刺せない：拘束の外では、絶頂ゲージは最大の floorRate より下がらない。技 1 回で削られるのは最大の skillCap まで
 //       例外（2026-12-22。limitFinish）：絶頂ゲージが最大の finish.at を切ったあとは、連携・最上位技・宣言が決まると、拘束の外でも果てる
@@ -21,7 +21,7 @@ import { lineageOf } from '../data/lineages.js';
 import { treeSkillsOf } from './skillTree.js';
 import { isSpillSkill } from '../data/spillSkills.js';
 import { spawnFoxClone } from './girls/stage4/foxClones.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
 
 const L = (c) => c.B.limit;
 const ENTER_LINES = [
@@ -59,7 +59,7 @@ const BEG_LINES = [
   '自分から『{way}』って言っちゃった♡ ……もう、取り消せないよ'
 ];
 
-// 2026-12-14：おねだりの会話（main.js の画面）。主人公は話さない：女の子が、主人公の気持ちを代弁する
+// 2026-12-14：おねだりの会話（app/holdButtons.js の画面）。主人公は話さない：女の子が、主人公の気持ちを代弁する
 export const BEG_OPEN = [
   'イきたいって、顔に書いてある……♡ ねえ、どうしてほしいの？',
   'ふふ、もう限界なんだ♡ ……どうやって果てたいか、言ってごらん？',
@@ -360,7 +360,7 @@ export const limitMethods = {
   /** もがこうとした：力が入らない（限界）。知らせは、ときどき */
   limitNoStruggleFx() {
     const run = this.save.currentRun.limit;
-    const now = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
+    const now = nowSec();
     if (run && now - (run.noStruggleAt ?? -9) < 1.6) return;
     if (run) run.noStruggleAt = now;
     const hero = this.exp.hero;
@@ -575,7 +575,7 @@ export const limitMethods = {
   },
 
   /**
-   * おねだりする（main.js の画面から）。受け入れると損：早く果てるが、濃く・その部位に弱くなる
+   * おねだりする（app/holdButtons.js の画面から）。受け入れると損：早く果てるが、濃く・その部位に弱くなる
    * @returns {boolean} 始まった
    */
   beg(e, opt) {

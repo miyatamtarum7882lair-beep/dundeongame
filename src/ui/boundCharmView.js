@@ -2,9 +2,8 @@ import { bindSideOf, placementFor, suckWave } from './boundCharmMath.js';
 import { buildCharmCanvas } from './charmCanvas.js';
 import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
-import { drawLossIcon } from './battleFx.js';
-
-const smooth = (t) => t * t * (3 - 2 * t);
+import { smooth } from '../core/util.js';
+import { drawLossIcon } from './fx/numbers.js';
 
 export class BoundCharmView {
   constructor({ cfg, getPoint, loadPortrait, getHero, getAnchor }) {

@@ -59,7 +59,7 @@
 ## 耳拘束の音の向き（同じ日。双子のとき、おかしかった）
 - 両耳に吸い付いた二人が、主人公の真上・真下にいると（横を向いたとき）、左右が ±0.45 しかなく、二人とも真ん中寄りに聞こえた → その耳の側へ ±0.9。
 - 両耳のまま振り向くと、二人の行き先がたがいのマスでふさがって入れかわれず、吸い付いた耳と反対側に立っていた → そろって入れかわる（`combatEarLock.earLockFollow`）。
-- 吸い付いている子の技・声の音は、マスの位置ではなく、キスの音と同じ耳から（両耳をふさがれていても。`earPanAt`・main.js の spatialAudioOptions）。
+- 吸い付いている子の技・声の音は、マスの位置ではなく、キスの音と同じ耳から（両耳をふさがれていても。`earPanAt`・`src/app/core.js` の spatialAudioOptions）。
 - キス小悪魔のバキュームの録音は、振り向くと左右も動く（`playHandle` の `setPan`）。
 
 
@@ -115,7 +115,7 @@
 - 動かさずに 0.28 秒押しつづけると、前からある、長押しの攻撃準備に入る（ます目は消える）。
 - padPx を 0 にすると、前の「なぞった向きへ攻撃」に戻る。
 
-### 絶頂のぴゅっを、射精音に合わせる（ui/densityGauge.js の cumSync・cumBeat・main.js の cumBeatLater）
+### 絶頂のぴゅっを、射精音に合わせる（ui/densityGauge.js の cumSync・cumBeat・`src/app/wire/gaugeFeed.js` の cumBeatLater）
 
 - 絶頂の最中は、管が、使われた濃さの分を、だらだら出さない。ためておいて、射精音（climaxBurst・climaxLevelDown）の山で、ぴゅっ。
 - 音の山は、鳴りはじめから cumBeatSec（0.3 秒。射精音1.wav を測った）。

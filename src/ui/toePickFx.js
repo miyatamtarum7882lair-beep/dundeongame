@@ -4,10 +4,11 @@
 //   ターンごとに、足が上がって、ノードは、とろっと糸を引きながらオーブから引っぱり出される。抜けきると、ぷちゅっ、と糸が切れて、足が持っていく。
 //   離れると、ノードは、ぷるんとオーブへ戻る。誘いを断ると、足の指をひらひら。
 //   足は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：足は、遠近で小さめ（長さ 130 ほど・親指 2cm）
-import { PINK, NODE_BLUE, Bits, clamp01, easeOut, lerp, pill, rgba, wobble } from './academyParts.js';
-import { fxImg, drawFxMorph } from './fxImages.js';
+import { PINK, NODE_BLUE, Bits, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { fxImg, fxPreload, drawFxMorph } from './fxImages.js';
+import { clamp01, lerp } from '../core/util.js';
 
-fxImg('toe_pick_open'); fxImg('toe_pick_pinch');   // 届いた絵（2026-12-20（2）。512×768。親指と人さし指のあいだ（つまむ所）は、(205, 655)）。先に読みこむ
+fxPreload('toe_pick_open', 'toe_pick_pinch');   // 届いた絵（2026-12-20（2）。512×768。親指と人さし指のあいだ（つまむ所）は、(205, 655)）。先に読みこむ
 
 const TIGHTS = { light: '#ffffff', mid: '#f6eef4', shade: '#e2cfdc', line: 'rgba(190, 150, 176, 0.7)' };
 // 指（親指 → 小指）：足のまん中からの横の位置・長さ・太さ

@@ -3,27 +3,16 @@
 //   床（真上から裏の絵に）：芝・土の小道（芝との境目はぎざぎざ）・花畑・川（土手と、ゆれる水面）・橋の板・森の地面と木の影・下り階段
 //   立つもの（遠近で）：木（広葉樹・桃色の花の木・針葉樹。何通りかを 1 度だけ作って使い回す）・花の生け垣（低い箱）・草むらの葉（キャラの足もとを隠す）
 //   森：壁のマス（と、マップの外）に木が立つ。見たマスの近くだけ（まだ見ていない奥は、闇）
-import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { drawCaveFloor } from './meadowCave.js';
-import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { artCache } from './drawKit.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 // 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
 const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
-const cache = gpuCache(new Map());
-function cached(key, w, h, paint) {
-  let c = cache.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    paint(c.getContext('2d'));
-    cache.set(key, c);
-  }
-  return c;
-}
+const cached = artCache();
 const rgb = (r, g, b, k = 0) => `rgb(${Math.max(0, Math.min(255, Math.round(r + k)))},${Math.max(0, Math.min(255, Math.round(g + k)))},${Math.max(0, Math.min(255, Math.round(b + k * 0.6)))})`;
 
 // ---------------- 床 ----------------
@@ -395,6 +384,39 @@ export function treeAt(map, x, y) {
   return false;
 }
 
+/** 木の影（右下へ） */
+function treeShade(g, x, y, T) {
+  const cx = x * T + T * 0.55 + (tileHash(x, y, 71) - 0.5) * T * 0.5;
+  const cy = y * T + T * 0.62;
+  const gr = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.7);
+  gr.addColorStop(0, 'rgba(5,15,5,0.45)');
+  gr.addColorStop(1, 'rgba(5,15,5,0)');
+  g.fillStyle = gr;
+  g.fillRect(cx - T * 0.7, cy - T * 0.7, T * 1.4, T * 1.4);
+}
+
+/**
+ * 床のマス (x, y) の中身の印（2026-12-27。view/floorRing.js で、覚えた床をそのまま使ってよいか）。水・橋は、毎コマ描くので -1
+ *   右どなりも見る：右の木の影が、このマスへ少しはみ出す（paintMeadowGround）
+ */
+export function meadowGroundSig(map, x, y, softDim) {
+  const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
+  if (!inside) return 0;
+  const i = y * map.w + x, d = map.deco[i];
+  if (d === DECO.WATER || d === DECO.BRIDGE) return -1;
+  const right = x + 1 < map.w ? map.tiles[i + 1] * 256 + map.deco[i + 1] : 0;
+  let path = 0;
+  if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
+  const lit = map.visible[i] || (softDim && !(map.under && map.height?.[i] < 0)) ? 1 : 0;   // 見えていない所の暗さを、マスの絵に入れるとき（地下・まとめて暗くしないとき）
+  return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 13 | map.tiles[i] << 23 | Math.min(4, map.camp?.invasion ?? 0) << 25;   // 置き物の番号は 127 まで（tools/test-floor-ring.mjs）
+}
+
+/** 床のマス 1 つぶんの、止まった絵（右の木の影の、はみ出しも） */
+export function paintMeadowGround(g, map, x, y, T, softDim) {
+  drawMeadowGround(g, map, x, y, T, 0, softDim);
+  if (treeAt(map, x + 1, y)) treeShade(g, x + 1, y, T);
+}
+
 /** 草原の床 1 マス（真上から。裏の絵に） */
 export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // softDim：見えていない所の暗さは、あとでまとめて（ui/atmosphere.js。2026-12-24）
   if (!canMake()) return;
@@ -413,14 +435,7 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
     g.drawImage(grassTile(T, v, softDim ? 0 : 1), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
     if (treeAt(map, x, y)) {
-      // 木の影（右下へ）
-      const cx = x * T + T * 0.55 + (tileHash(x, y, 71) - 0.5) * T * 0.5;
-      const cy = y * T + T * 0.62;
-      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, T * 0.7);
-      gr.addColorStop(0, 'rgba(5,15,5,0.45)');
-      gr.addColorStop(1, 'rgba(5,15,5,0)');
-      g.fillStyle = gr;
-      g.fillRect(cx - T * 0.7, cy - T * 0.7, T * 1.4, T * 1.4);
+      treeShade(g, x, y, T);
     }
     return;
   }

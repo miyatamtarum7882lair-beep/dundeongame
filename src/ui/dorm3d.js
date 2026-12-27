@@ -6,12 +6,13 @@
 //   二段ベッド（立体）：木の二段ベッドに、桃色のフリルの寝具と、ハートの枕。はしご。主人公が裏（北）にいると透ける
 //   衣装棚（立体）：観音開きの扉が少し開いて、中にメイド服が並ぶ。扉の内側に鏡
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { poly } from './drawKit.js';
+import { DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const dormRoomAt = (exp, x, y) => roomOfKindAt(exp, 'dorm', x, y);
-
-const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 
 // ---------------- 床（真上から）----------------
 export function drawDormFloor(g, exp, map, x, y, T, stairs, time) {
@@ -20,7 +21,7 @@ export function drawDormFloor(g, exp, map, x, y, T, stairs, time) {
   const r = dormRoomAt(exp, x, y);
   // あたたかい色の板（縦の板。継ぎ目がずれる）
   for (let s = 0; s < T; s += 16) {
-    const v = hash(x * 8 + s / 16, y);
+    const v = hashRoom(x * 8 + s / 16, y);
     g.fillStyle = v < 0.33 ? '#8a5e40' : v < 0.66 ? '#82583c' : '#906444';
     g.fillRect(px + s, py, 15, T);
     g.fillStyle = 'rgba(0,0,0,0.22)';
@@ -48,11 +49,11 @@ export function drawDormFloor(g, exp, map, x, y, T, stairs, time) {
     g.restore();
   }
   // 脱ぎっぱなしの小物（リボン・スリッパ・カチューシャ）
-  const h = hash(x, y, 3);
+  const h = hashRoom(x, y, 3);
   if (h < 0.1 && map.decoAt?.(x, y) !== DECO.DRESS) {
-    const cx = px + 14 + hash(x, y, 4) * (T - 28);
-    const cy = py + 14 + hash(y, x, 4) * (T - 28);
-    const kind = Math.floor(hash(x, y, 5) * 3);
+    const cx = px + 14 + hashRoom(x, y, 4) * (T - 28);
+    const cy = py + 14 + hashRoom(y, x, 4) * (T - 28);
+    const kind = Math.floor(hashRoom(x, y, 5) * 3);
     if (kind === 0) {
       g.fillStyle = '#ff5ea8';
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx - 8, cy - 5); g.lineTo(cx - 8, cy + 5); g.closePath(); g.fill();
@@ -218,7 +219,7 @@ export function drawBunkPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, dim 
   const TOP = 112;
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.3 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   poly(g, [P.ground(ax, ay, 0), P.ground(bx, ay, 0), P.ground(bx + 3, by + 5, 0), P.ground(ax - 3, by + 5, 0)], 'rgba(40,20,20,0.3)');
   // 奥の柱（2 本）
   for (const px of [ax, bx - 5]) box(g, P, px, ay, px + 5, ay + 5, 0, TOP, W1, W2, W3);
@@ -255,7 +256,7 @@ export function drawWardrobePersp(g, P, x0, y0, T, time, { alpha = 1, dim = fals
   const W1 = '#f2e6dc', W2 = '#dccabe', W3 = '#c8b4a6';
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.35 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   poly(g, [P.ground(ax, by, 0), P.ground(bx, by, 0), P.ground(bx + 4, by + 6, 0), P.ground(ax - 4, by + 6, 0)], 'rgba(40,20,20,0.3)');
   // 本体（白い木）と、桃色の冠の飾り
   box(g, P, ax, ay, bx, by, 6, H, W1, W2, W3);

@@ -6,6 +6,7 @@
 //   ワープ：主人公を別のマスへ飛ばす。強いワープは 1 ターン前に、着く先のマスに印（予告）。warpArm で予告 → 予告した子の番に warpAct で飛ぶ
 //     （2026-12-01：前は次の番の始め（warpTurn）に、誰も動かないまま飛ばされていた。いまは、その子が呼び寄せる行動として飛ばす）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { nowSec } from '../core/util.js';
 
 // 印のマスへ飛ばしたときの、ひとこと（どの子が言ってもよい形）
 const WARP_LINES = ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡', 'ふふ、飛んできちゃったね', 'はい、印のマスまで、ひとっ飛び♡', '手招きしただけで、来ちゃうんだ？'];
@@ -113,7 +114,7 @@ export const domainMethods = {
     const OUT = 0.38;   // dungeon/unit.js の WARP_OUT・WARP_IN と同じ
     const IN = 0.62;
     const dest = this.spot(u.tx, u.ty, 24);
-    u.warpFx = { fx, fy, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: D, color };
+    u.warpFx = { fx, fy, at: nowSec(), dur: D, color };
     if (hero) this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, D * 0.85);
     // 着く先を、はじめから見せる：床の輪・元のマスからの線・「飛ばされる……！」
     if (hero) {

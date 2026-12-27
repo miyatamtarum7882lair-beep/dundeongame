@@ -1,9 +1,6 @@
 // File: src/data/girlWebs3.js
-// ステージ 2 の 10 人のスキルウェブ（docs/stage2/design.md 3 章。書き方は data/girlWebs.js の先頭と同じ）
-//   charm = チャームポイント・cruel = 系統・tease = 固有。各ゾーンの 5 つ目はブリッジ（charm[4] 必殺技・cruel[4] 行動 AI・tease[4] パッシブ）
-const mul = (key, value) => ({ kind: 'mul', key, value });
+import { mul, flag } from './girlWebParts.js';
 const skill = (id) => ({ kind: 'skill', id });
-const flag = (id) => ({ kind: 'flag', id });
 
 // ねこみみメイド
 export const NEKO_TREE = {

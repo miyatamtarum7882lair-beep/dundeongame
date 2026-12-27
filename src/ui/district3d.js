@@ -5,15 +5,20 @@
 //   中の街区（クラブ・酒場・カジノ）の壁：部屋の壁と、天井
 //   家具（噴水・屋台・カウンター・ソファ・テーブル・樽・小屋・がらくた・がれき）：種類ごとの高さの箱。上面は、いままでの真上からの絵
 //   まだ見ていない外の街区の奥は、建物の屋根が並ぶ（見たマスの近くだけ）
-import { TILE, DECO } from '../dungeon/generate.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
-import { shadeQuad, drawFaceTrap, faceLightTrap, SHADE01, mulC, LIGHT_STOPS } from './dungeon3d.js';
 import { glQuad, glSceneActive, glInvalidate, glSceneDebug } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
-import { ACADEMY_FURN, ACADEMY_BORROW, drawAcademyPropPersp, drawAcademyCap, academyStill, isAcademy } from './academy3d.js';
+import { ACADEMY_FURN, ACADEMY_BORROW, academyStill, isAcademy } from './academy3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { drawAcademyCap } from './academy/caps.js';
+import { drawAcademyPropPersp } from './academy/props.js';
+import { shadeQuad, drawFaceTrap, faceLightTrap } from './stone/light.js';
+import { SHADE01, mulC, LIGHT_STOPS } from './stone/gpu.js';
+import { furnitureGL, stallFrontArt } from './relief/furniture.js';
+import { wallTrimGL, wallTrimOf } from './relief/wallTrim.js';   // 壁の出っぱり（軒・柱・土台。2026-12-27）
 
 const scratch = {};
 /** 使い回しの小さな絵（T×T。slot ごとに 1 枚）に、マスの絵を描いて返す（すぐに貼ること。同じ slot で次に呼ぶと描きかわる） */
@@ -35,8 +40,28 @@ export function paintTile(T, x, y, fn, slot = 'a', h = T) {
 const ART_MAX = 1600;
 const ART_FPS = 15;
 const ART_PROBE = [0.13, 1.71, 3.37, 5.9];
-const artCache = { map: null, T: 0, m: new Map(), probe: null };
+const PROBE_MS = 1.5;   // 1 コマで、動く絵かどうかを調べてよい時間（ms）。2026-12-27：角を曲がって、新しい建物がいっぺんに 60 マス見えたとき、1 コマが 20〜30 ms になっていた
+const artCache = { map: null, T: 0, m: new Map(), probe: null, now: -1, spent: 0 };
 onGpuReset(() => { artCache.map = null; });
+/**
+ * このマスの絵は、時刻で変わるか。時刻を 4 通りに変えて描き比べる。
+ * 2026-12-19：描き比べは、GPU を使わない板（probe）どうしで。前は、1 枚目だけ、覚える板（GPU で描く）の画素を読んでいた：
+ *   ・GPU の板から画素を読むと、GPU が描き終わるのを待つ（1 マス 4ms ほど。新しいマスが見えるたびに、歩くのが止まった）
+ *   ・GPU と、GPU を使わない板では、ふちの画素が少し違う。なので、動かない絵も、ほぼぜんぶ「動く絵」になって、
+ *     見えている建物のマスを 1 秒に 15 回 描き直しては GPU へ送っていた（繁華街の広場で、1 コマに 90 回ほど。繁華街だけ、とびぬけて重かった）
+ */
+function probeAnim(T, paint) {
+  if (!artCache.probe || artCache.probe.width !== T) { artCache.probe = document.createElement('canvas'); artCache.probe.width = T; artCache.probe.height = T; }
+  const pg = artCache.probe.getContext('2d', { willReadFrequently: true });
+  paint(artCache.probe, ART_PROBE[0]);
+  const base = pg.getImageData(0, 0, T, T).data;
+  for (let k = 1; k < ART_PROBE.length; k++) {
+    paint(artCache.probe, ART_PROBE[k]);
+    const d = pg.getImageData(0, 0, T, T).data;
+    for (let i = 0; i < d.length; i++) if (d[i] !== base[i]) return true;
+  }
+  return false;
+}
 export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
   if (typeof document === 'undefined') return paintTile(T, x, y, (gs) => fn(gs, time), slot);
   if (artCache.map !== map || artCache.T !== T) Object.assign(artCache, { map, T, m: new Map() });
@@ -61,27 +86,18 @@ export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
       m.set(key, e);
       return c;
     }
-    // 2026-12-19：描き比べは、GPU を使わない板（probe）どうしで。前は、1 枚目だけ、覚える板 c（GPU で描く）の画素を読んでいた：
-    //   ・GPU の板から画素を読むと、GPU が描き終わるのを待つ（1 マス 4ms ほど。新しいマスが見えるたびに、歩くのが止まった）
-    //   ・GPU と、GPU を使わない板では、ふちの画素が少し違う。なので、動かない絵も、ほぼぜんぶ「動く絵」になって、
-    //     見えている建物のマスを 1 秒に 15 回 描き直しては GPU へ送っていた（繁華街の広場で、1 コマに 90 回ほど。繁華街だけ、とびぬけて重かった）
-    if (!artCache.probe || artCache.probe.width !== T) { artCache.probe = document.createElement('canvas'); artCache.probe.width = T; artCache.probe.height = T; artCache.probe.getContext('2d', { willReadFrequently: true }); }
-    const pg = artCache.probe.getContext('2d', { willReadFrequently: true });
-    paint(artCache.probe, ART_PROBE[0]);
-    const base = pg.getImageData(0, 0, T, T).data;
-    let anim = false;
-    for (let k = 1; k < ART_PROBE.length && !anim; k++) {
-      paint(artCache.probe, ART_PROBE[k]);
-      const d = pg.getImageData(0, 0, T, T).data;
-      for (let i = 0; i < d.length; i++) if (d[i] !== base[i]) { anim = true; break; }
-    }
+    // 2026-12-27：動くかどうかは、あとで調べる（下の probeAnim）。はじめのコマは 1 回だけ描いて、止まった絵として出す
     paint(c, ART_PROBE[0]);
-    e = { c, anim, q: -1 };
+    e = { c, anim: null, q: -1 };
     if (m.size >= ART_MAX) m.delete(m.keys().next().value);
   } else m.delete(key);
   m.set(key, e);   // 使ったものを、いちばん新しく
+  if (e.anim === null) {
+    if (artCache.now !== time) { artCache.now = time; artCache.spent = 0; }
+    if (artCache.spent < PROBE_MS) { const t0 = performance.now(); e.anim = probeAnim(T, paint); artCache.spent += performance.now() - t0; }
+  }
   if (e.anim) {
-    const q = Math.floor(time * ART_FPS);
+    const q = Math.floor(time * ART_FPS + ((x * 3 + y * 5) & 3) / 4);   // 2026-12-27：描き直すコマを、マスごとに少しずらす（前は、見えている窓とネオンが、同じ 1 コマに 100 枚以上いっせいに描き直されていた）
     if (q !== e.q) { paint(e.c, time); e.q = q; glInvalidate(e.c); }
   }
   return e.c;
@@ -155,9 +171,24 @@ function paintFlat(g, P, src, x0, y0, T, h) {
   P.flat(g, src.img ?? src, src.sx ?? 0, src.sy ?? 0, T, T, x0, y0, x0 + T, y0 + T, h);
 }
 
+/** 横の面の暗さ [西, 東]（光は、手前の上から）。建物・部屋の壁は、絵の作りが読めるように、もう少し明るく（2026-12-27） */
+const SIDE_SHADE = [0.72, 0.62];
+const WALL_SIDE = [0.5, 0.42];
+
+/**
+ * 建物・部屋の横の壁の絵（2026-12-27）：前は、黒に近い 1 色の板だった。正面と同じ描き手に、x と y を入れかえた場所を渡して、柱や板の並びを y に沿って続ける。
+ *   決まった 4 通りの列だけを使う（マスごとに別の絵にすると、GPU の絵の置き場を食う）。黒板・時間で変わる灯りは入れない
+ */
+function wallSideArt(view, map, T, x, y, terrain) {
+  const u = Math.max(0, y), v = x & 3;
+  return tileArt(map, T, u, v, 0, 0, (gs) => {
+    if (!drawDistrictWall(gs, T, u, v, 0, true, terrain, 0)) view.drawCityWall(gs, u, v, true, 0);
+  }, 'side');
+}
+
 /** 箱（高さ H）：横の面（カメラ側）・上面（cap）・手前の面（face。高さ 1 段ぶんの絵を、stories 段に重ねる） */
 //   baseW・baseE・baseS（2026-12-03）：その面の下の端の高さ（となりの台の上まで。ふつうは 0）
-export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }) {
+export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, sideShade = SIDE_SHADE, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }) {
   const ax = x0 + inset;
   const bx = x0 + T - inset;
   const ay = y0 + inset;
@@ -167,7 +198,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
     const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, b0), d = P.ground(sx, ay, b0);
     if (sideImg) {   // 2026-12-03：横の面も壁の絵で（黒い板にしない）。影は乗算で
       P.side(g, sideImg, sx, ay, by, H, b0, { reps: Math.max(1, stories) });   // 2026-12-04：外形で切りぬいて
-      shadeQuad(g, [a, b, c, d], sx === ax ? 0.72 : 0.62);
+      shadeQuad(g, [a, b, c, d], sideShade[sx === ax ? 0 : 1]);
       return;
     }
     g.fillStyle = sideColor;
@@ -291,7 +322,8 @@ function drawStallAwning(g, P, x0, y0, T, H, { gl = false, alpha = 1, tint = nul
  * drawBox を GPU で（2026-12-04。ui/glScene.js）。glScene がためているときだけ。描けたら true
  *   alpha：透明度、dim：影の濃さ（0 で無し。見えていない壁）。影・光は、面の色に影の色を掛けて表す
  */
-export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }, { alpha = 1, dim = 0, tint = null } = {}) {
+//   sideShade（2026-12-27）：横の面の暗さ [西, 東]。flipE：東の面の絵を左右に返す（看板の字が、裏返しにならない）
+export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, sideShade = SIDE_SHADE, flipE = false, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }, { alpha = 1, dim = 0, tint = null } = {}) {
   if (!glSceneActive()) return false;
   const ax = x0 + inset;
   const bx = x0 + T - inset;
@@ -304,7 +336,8 @@ export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, si
   const side = (sx, b0 = 0) => {
     if (b0 >= H) return;
     const a = G(sx, ay, H), b = G(sx, by, H), c = G(sx, by, b0), d = G(sx, ay, b0);
-    if (sideImg) glQuad(sideImg, a, b, c, d, 0, 0, sideImg.width, sideImg.height * reps, col(mulC(SHADE01(sx === ax ? 0.72 : 0.62), dimC)));
+    const east = sx !== ax, sw = sideImg?.width;
+    if (sideImg) glQuad(sideImg, a, b, c, d, east && flipE ? sw : 0, 0, east && flipE ? 0 : sw, sideImg.height * reps, col(mulC(SHADE01(sideShade[east ? 1 : 0]), dimC)));
     else glQuad(null, a, b, c, d, 0, 0, 0, 0, col(mulC(hexRgb(sideColor), dimC)));
   };
   if (showW && P.tx < ax) side(ax, baseW);
@@ -365,8 +398,12 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     }, 'face')) : null;
     const cap = (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
     const tint = dim ? [0.5, 0.5, 0.5] : [1, 1, 1];
-    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideColor: indoor ? '#120a18' : '#1c1428', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, stories: indoor ? 1 : 2 }, { alpha, tint })) {
-      if (!indoor && southOpen) {
+    const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
+    const sideImg = showW || showE ? wallSideArt(view, map, T, x, y, terrain) : null;
+    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, stories: indoor ? 1 : 2, lit: true }, { alpha, tint })) {
+      const trim = wallTrimOf(terrain);
+      if (trim) wallTrimGL(P, x0, y0, T, H, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { stories: indoor ? 1 : 2, alpha, tint, bare: Boolean(inside && (deco || map.decoAt?.(x - 1, y) === DECO.BBOARD || map.decoAt?.(x + 1, y) === DECO.BBOARD)) });
+      else if (!indoor && southOpen) {
         const a = P.ground(x0, y0 + T, H);
         const b = P.ground(x0 + T, y0 + T, H);
         const c = mulC(hexRgb('#3a2d52'), tint);
@@ -389,6 +426,11 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const F = (aca && ACADEMY_BORROW[deco]) || FURN[deco];   // 学園：借りている置き物（長椅子）は、学園の色で
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
   if (F?.prop) { if (!drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim)) drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
+  // 卓・長椅子・カウンター・岩・樽・がらくた・がれき（2026-12-27）：種類ごとの形で（ui/relief/furniture.js）
+  if (F && glSceneActive() && !glSceneDebug.eager) {
+    const o = { map, x, y, deco, terrain, time, wine: aca, furnAt: (a, b) => Boolean(FURN[map.decoAt?.(a, b)]) };
+    if (furnitureGL(P, x0, y0, T, T * F.h, o, { alpha: isEast(terrain) || aca ? alpha * alpha : alpha, tint: dim ? [0.5, 0.5, 0.5] : null })) { g.restore(); return; }
+  }
   // サキュバス学園の置き物（2026-12-19）：上面は、箱に貼る専用の絵（drawAcademyCap。床に描く絵は、下の床と影）。inset：箱を内へ縮める・open：横の面を描かない
   const capFn = aca && ACADEMY_FURN[deco] ? (gs) => drawAcademyCap(gs, T, x, y, deco, terrain) : (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time);
   if (F && (isEast(terrain) || aca) && !F.prop && glSceneActive()) {
@@ -412,12 +454,14 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const H = T * F.h;
     const sameAt = (dx, dy) => map.decoAt?.(x + dx, y + dy) === deco && map.tileAt(x + dx, y + dy) === TILE.WALL;
     const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, false, terrain, time), 'cap');
-    const box = deco === DECO.SHACK_WALL
-      ? { cap, face: tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face'), sideColor: '#3e3024', showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) }
-      : { cap, faceColor: F.face, sideColor: F.face, showW: true, showE: true, showS: true, inset: deco === DECO.BARREL ? 8 : deco === DECO.FOUNTAIN ? 0 : 2 };
+    const shack = deco === DECO.SHACK_WALL ? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => drawDistrictWall(gs, T, x, y, deco, true, terrain, time), 'face') : null;
+    const box = shack
+      ? { cap, face: shack, sideImg: shack, sideShade: WALL_SIDE, lit: true, showW: !sameAt(-1, 0), showE: !sameAt(1, 0), showS: !sameAt(0, 1) }
+      : { cap, face: stallFrontArt(T), sideImg: stallFrontArt(T), sideShade: WALL_SIDE, showW: true, showE: true, showS: true, inset: 2 };   // のこりは屋台（ほかの家具は、上の furnitureGL）
     const tint = dim ? [0.5, 0.5, 0.5] : null;   // 建物の壁と同じ暗さ（前の 2D は、黒の 0.5 を重ねていた）
     if (cap && (box.face !== null) && drawBoxGL(P, x0, y0, T, H, box, { alpha, tint })) {
       if (deco === DECO.STALL) drawStallAwning(g, P, x0, y0, T, H, { gl: true, alpha, tint });
+      else wallTrimGL(P, x0, y0, T, H, wallTrimOf('shack'), { n: !sameAt(0, -1), s: box.showS, w: box.showW, e: box.showE }, { x, y }, { alpha, tint: tint ?? undefined });
       g.restore();
       return;
     }
@@ -459,7 +503,9 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
   }, 'face') : null;
   const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap');
-  drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideColor: indoor ? '#120a18' : '#1c1428', showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, stories: indoor ? 1 : 2 });
+  const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
+  const sideImg = showW || showE ? wallSideArt(view, map, T, x, y, terrain) : null;
+  drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, showW, showE, showS: southOpen, stories: indoor ? 1 : 2, lit: true });
   if (!indoor && southOpen) {
     // 屋上のふち（手すりの光）
     const a = P.ground(x0, y0 + T, H);

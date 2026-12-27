@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES_BY_ID, stageUnlocked } from '../src/data/stages.js';
 import { BROTHEL_FLOORS, BROTHEL_LOBBY, BROTHEL_THRONE, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER, brothelFloorOf } from '../src/data/brothelFloors.js';
 import { reflectArea } from '../src/battle/combatIntents.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 // ---- 並びと解放 ----
 assert.equal(STAGES_BY_ID.mansion.no, 4);   // 2026-12-01：屋敷が 4、大娼館が 5（夢魔の寝室は消した）

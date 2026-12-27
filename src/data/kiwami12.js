@@ -7,12 +7,8 @@
 //     meterDrain たまっていくものが多いほど、吸う量が増える
 //     onHit      その子の技が当たると、主人公に一時状態
 //     mul        drain（吸う量）・climaxDrain（絶頂の瞬間）・combo（その子の組み合わせ技）
+import { mul, skillMul, onHit, meterGain, meterDrain } from './girlWebParts.js';
 
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills, value });
-const meterGain = (meter, value) => ({ kind: 'meterGain', meter, value });
-const meterDrain = (meter, per, max = 100) => ({ kind: 'meterDrain', meter, per, max });
-const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills, status, turns, chance });
-const mul = (key, value) => ({ kind: 'mul', key, value });
 const COMBO = mul('combo', 1.25);
 const N = (name, desc, ...effects) => ({ name, desc: `${desc}。組み合わせ技 ×1.25`, effects: [...effects, COMBO] });
 

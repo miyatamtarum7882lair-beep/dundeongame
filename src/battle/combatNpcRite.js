@@ -8,14 +8,13 @@
 //   ④ 飢えた祭壇（hunger）：捧げ終わった場所は、hungerTurns ターンのあいだ次の捧げものを待っている。
 //      儀式が終わった瞬間にそばにいた（間に合わなかった）・あとから近づくと、主人公がその場所で捧げられる（combatCarryDest.carryDestAct）
 //   状態：unit.adv.rite = { phase: 'drag' | 'rite', dest: { kind, x, y, attr, altar, spot }, by, left, total }／this.riteHunger = { map, list }
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev, bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { pick } from '../core/util.js';
 
 const NR = (c) => c.B.npcRite ?? {};
-const D8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 const LINES = {
   drag: ['ねえ、いいところに連れてってあげる♡', 'みんなの祭壇に、捧げちゃお♡', 'ほら歩いて？ ……捧げものは、自分の足で行くの', '勇者さま、見てる？ この人、捧げちゃうね♡'],
@@ -90,7 +89,7 @@ export const npcRiteMethods = {
     const hd = (x, y) => (dest ? -(dist[y * ex.map.w + x] ?? 9999) : dist[y * ex.map.w + x] ?? -1);   // 行き先へは近づく・主人公からは離れる
     const cur = hd(e.tx, e.ty);   // 吸っている子が先に立って（捕まった子は、あとから引きずられる）
     const cands = [];
-    for (const [ux, uy] of [[e.tx, e.ty], [a.tx, a.ty]]) for (const [dx, dy] of D8) {
+    for (const [ux, uy] of [[e.tx, e.ty], [a.tx, a.ty]]) for (const [dx, dy] of AROUND8) {
       const p = { x: ux + dx, y: uy + dy };
       if (chebyshev(p.x, p.y, e.tx, e.ty) !== 1 || !ex.walk(p.x, p.y) || ex.unitAt(p.x, p.y) || (dist[p.y * ex.map.w + p.x] ?? -1) < 0 || hd(p.x, p.y) <= cur) continue;
       // 2026-12-09：段差：吸っている子は段・梯子からしか上れない。捕まった子も、あとから同じ所を通れて、離れても触れ合える高さ
@@ -278,7 +277,7 @@ export const npcRiteMethods = {
     // 主人公のとなりへ（離れていれば、歩いて寄ってくる。2026-12-08：前は、煙とともに隣へ現れた）
     let walk = 0;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) {
-      const to = D8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, e.tx, e.ty) - chebyshev(q.x, q.y, e.tx, e.ty))[0];
+      const to = AROUND8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y)).sort((p, q) => chebyshev(p.x, p.y, e.tx, e.ty) - chebyshev(q.x, q.y, e.tx, e.ty))[0];
       if (!to) return false;
       walk = this.walkUnitTo(e, to.x, to.y, { stepSec: 0.2, maxSec: 1.6 });
       ex.holdBusy?.(walk + 0.7);

@@ -81,7 +81,7 @@ export const runSkillMethods = {
       const picks = [];
       while (picks.length < pickN && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
       run.runSkillOffer = picks;
-      run.runSkillOfferTitle = '☾ 夢の入り口で、スキルを 1 つ選ぶ ☾';
+      run.runSkillOfferTitle = '夢の入り口：スキルを 1 つ選ぶ';
       this.emit('runSkillOffer', { options: picks, kills: run.kills ?? 0 });
       return picks;
     }
@@ -155,7 +155,7 @@ export const runSkillMethods = {
   openGoldChest() {
     const run = this.save.currentRun;
     const picks = rareChestCandidates(this.p, this.B.rareSkills.offer);
-    if (!picks.length) return this.openChest('✦ 金の宝箱：レリックを 1 つ選ぶ ✦');
+    if (!picks.length) return this.openChest('金の宝箱：レリックを 1 つ選ぶ');
     const hero = this.exp.hero;
     if (hero) {
       const hb = this.body(hero);

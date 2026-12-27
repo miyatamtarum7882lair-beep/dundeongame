@@ -11,13 +11,13 @@
 //   数値は balance.js の girls.soleImp（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の SOLE_DIALOGUE
 import { SOLE_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { weakPct } from '../weakness.js';
-import { DECO } from '../../dungeon/generate.js';
 import { treeFlag, webCfg } from '../skillTree.js';
 import { STAGE2_BIND_WEIGHT } from '../../data/stage2Girls.js';
 import { addMeter, crossed, nearestOf, sayLater, pick } from './common.js';
-import { bfsDistances } from '../../dungeon/gridMath.js';
+import { bfsDistances, NEAR8 } from '../../dungeon/gridMath.js';
 import { reachOk } from '../../dungeon/levels.js';
 import { evCanStart, evMark, evRunning, evBored, evClose, evBeg, evAnswer, evRoundGate, evEdge, evRoundEnd, evStrikePlan, evRealtime, evStepTo, evZone, inZone, cheb as evCheb, evBoost, evDensity } from './girlEvent.js';
+import { DECO } from '../../dungeon/tiles.js';
 
 const ID = 'soleImp';
 const K_LOOSE = 'soleImp.loose';
@@ -184,7 +184,6 @@ function spillBeat(c, e, pl, index, count) {
   P.done = P.n;
 }
 
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const chebU = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
 /** 主人公の背中側にいるか（主人公の向きと、反対の側） */
@@ -199,7 +198,7 @@ function spotsAroundHero(c, e) {
   const h = c.exp.hero;
   const d = h.dir ?? { dx: 0, dy: 1 };
   const list = [];
-  for (const [dx, dy] of DIRS) {
+  for (const [dx, dy] of NEAR8) {
     const x = h.tx + dx;
     const y = h.ty + dy;
     if (!c.exp.map.isWalkable(x, y) || (x === e.tx && y === e.ty)) continue;

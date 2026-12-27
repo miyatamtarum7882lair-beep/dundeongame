@@ -1,6 +1,6 @@
 # クリックで歩く（2026-12-25）
 
-コード：`src/dungeon/clickWalk.js`（道さがし・歩き・止まるわけ）・`src/ui/tilePick.js` と `src/ui/dungeonView.js` の `pick…`（画面の点 → マス）・`src/ui/screenEffects.js` の `drawPointerTile`（下見の枠と点）・`src/main.js` の `clickedTile`・`WALK_NOTE`（言葉）。数値は `src/data/balance/explore.js` の `explore.walk`・`turn.walkLockSec` と、`battle.js` の `releaseGuard`・`aim.lateClickMs`。
+コード：`src/dungeon/clickWalk.js`（道さがし・歩き・止まるわけ）・`src/ui/tilePick.js` と `src/ui/dungeonView.js` の `pick…`（画面の点 → マス）・`src/ui/screenEffects.js` の `drawPointerTile`（下見の枠と点）・`src/app/mapViews.js` の `clickedTile`・`WALK_NOTE`（言葉）。数値は `src/data/balance/explore.js` の `explore.walk`・`turn.walkLockSec` と、`battle.js` の `releaseGuard`・`aim.lateClickMs`。
 テスト：`tools/test-click-walk.mjs`・`tools/test-tile-pick.mjs`・`tools/test-mouse-only.mjs`。
 
 クリックは**移動だけ**（攻撃は、なぞる・長押し）。
@@ -11,6 +11,7 @@
 |---|---|
 | **押した瞬間**に見えていたマス・子で決める。離すまでに画面や女の子が動いても、変えない | 前は、離した瞬間で決めていて、カメラや女の子が動くと、別のマスになった |
 | 人の上：ドット絵の形そのもの。重なっていたら、手前の子 | 四角い枠だと、足のあいだの床が押せず、はみ出た髪は、裏の床になった |
+| 主人公の足のあいだ：奥が床ならその床、奥が壁なら主人公（自分のマス） | ドット絵のすき間なので、奥が壁のとき「壁を押した」ことになり、北へ向いていた（2026-12-27） |
 | 主人公の体の上で、裏の床が歩けるなら、その床。足もとなら、自分（足踏み） | 主人公は、すぐ奥の床を、いつも隠している |
 | 高い床・階段・台：カメラからの視線を、手前からたどって、最初に当たった面のマス | 城の大階段や高い台で、ずっと奥のマスが選ばれていた |
 | 溶けていない壁の上：裏の床が、まっすぐ行ける所ならその床。回りこまないと行けないなら、壁（その手前まで歩く） | 壁を押すと、裏の部屋へ回りこんで歩いた |

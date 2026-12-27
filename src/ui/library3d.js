@@ -6,10 +6,14 @@
 //   読書机（立体）：広い書庫のまん中。緑の笠のランプ（明かりの元）・開いた本・積んだ本
 //   シャンデリアは無し（ランプと、壁の燭台の明かり）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
-import { drawBox } from './district3d.js';
-import { shadeQuad } from './dungeon3d.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { drawBox, drawBoxGL } from './district3d.js';
+import { boxGL, lineGL } from './boxGL.js';
+import { hashRoom } from './cellHash.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { shadeQuad } from './stone/light.js';
+import { SHADE01 } from './stone/gpu.js';
+import { dimPen } from './dimPen.js';
 
 export const libraryRoomAt = (exp, x, y) => roomOfKindAt(exp, 'library', x, y);
 
@@ -28,7 +32,7 @@ export function drawLibraryFloor(g, exp, map, x, y, T, stairs) {
     const wy = y * 4 + cy / 16;
     const horiz = (wx + wy) % 2 === 0;
     for (let k = 0; k < 3; k++) {
-      g.fillStyle = PLANK[Math.floor(hash(wx, wy, k) * PLANK.length)];
+      g.fillStyle = PLANK[Math.floor(hashRoom(wx, wy, k) * PLANK.length)];
       if (horiz) g.fillRect(px + cx + 0.5, py + cy + W3[k] + 0.5, 15, W3[k + 1] - W3[k] - 1);
       else g.fillRect(px + cx + W3[k] + 0.5, py + cy + 0.5, W3[k + 1] - W3[k] - 1, 15);
     }
@@ -74,8 +78,8 @@ function drawFloorBooks(g, x, y, T) {
   // 紙
   for (let i = 0; i < 2; i++) {
     g.save();
-    g.translate(px + 10 + hash(x, y, 70 + i) * (T - 20), py + 10 + hash(x, y, 72 + i) * (T - 20));
-    g.rotate(hash(x, y, 74 + i) * 3);
+    g.translate(px + 10 + hashRoom(x, y, 70 + i) * (T - 20), py + 10 + hashRoom(x, y, 72 + i) * (T - 20));
+    g.rotate(hashRoom(x, y, 74 + i) * 3);
     g.fillStyle = 'rgba(240,228,205,0.85)';
     g.fillRect(-6, -8, 12, 16);
     g.fillStyle = 'rgba(80,60,40,0.35)';
@@ -85,11 +89,11 @@ function drawFloorBooks(g, x, y, T) {
   // 閉じた本
   for (let i = 0; i < 2; i++) {
     g.save();
-    g.translate(px + 14 + hash(x, y, 80 + i) * (T - 28), py + 14 + hash(x, y, 82 + i) * (T - 28));
-    g.rotate((hash(x, y, 84 + i) - 0.5) * 2.4);
+    g.translate(px + 14 + hashRoom(x, y, 80 + i) * (T - 28), py + 14 + hashRoom(x, y, 82 + i) * (T - 28));
+    g.rotate((hashRoom(x, y, 84 + i) - 0.5) * 2.4);
     g.fillStyle = 'rgba(0,0,0,0.35)';
     g.fillRect(-8, -5, 18, 13);
-    g.fillStyle = COVERS[Math.floor(hash(x, y, 86 + i) * COVERS.length)];
+    g.fillStyle = COVERS[Math.floor(hashRoom(x, y, 86 + i) * COVERS.length)];
     g.fillRect(-9, -6, 18, 12);
     g.fillStyle = 'rgba(255,220,140,0.55)';
     g.fillRect(-9, -6, 3, 12);
@@ -97,10 +101,10 @@ function drawFloorBooks(g, x, y, T) {
     g.restore();
   }
   // 開いた本（しおりは桃色）
-  if (hash(x, y, 90) < 0.6) {
+  if (hashRoom(x, y, 90) < 0.6) {
     g.save();
-    g.translate(px + T / 2 + (hash(x, y, 91) - 0.5) * 16, py + T / 2 + (hash(x, y, 92) - 0.5) * 16);
-    g.rotate((hash(x, y, 93) - 0.5) * 1.2);
+    g.translate(px + T / 2 + (hashRoom(x, y, 91) - 0.5) * 16, py + T / 2 + (hashRoom(x, y, 92) - 0.5) * 16);
+    g.rotate((hashRoom(x, y, 93) - 0.5) * 1.2);
     g.fillStyle = 'rgba(0,0,0,0.3)';
     g.fillRect(-11, -6, 24, 15);
     g.fillStyle = '#5a2030';
@@ -131,13 +135,13 @@ function shelfRow(g, x0, x1, top, bot, seed) {
   let bx = x0 + 1;
   let n = 0;
   while (bx < x1 - 2) {
-    const r = hash(seed, n, 1);
-    const w = 3 + Math.floor(hash(seed, n, 2) * 6);
+    const r = hashRoom(seed, n, 1);
+    const w = 3 + Math.floor(hashRoom(seed, n, 2) * 6);
     if (bx + w > x1 - 1) break;
     if (r < 0.06) { bx += w; n++; continue; }   // すき間
-    const hgt = Math.round((bot - top) * (0.62 + hash(seed, n, 3) * 0.34));
-    const pink = hash(seed, n, 4) < 0.07;
-    const col = pink ? '#ff6fae' : COVERS[Math.floor(hash(seed, n, 5) * COVERS.length)];
+    const hgt = Math.round((bot - top) * (0.62 + hashRoom(seed, n, 3) * 0.34));
+    const pink = hashRoom(seed, n, 4) < 0.07;
+    const col = pink ? '#ff6fae' : COVERS[Math.floor(hashRoom(seed, n, 5) * COVERS.length)];
     if (r > 0.95 && bx + w + 6 < x1) {   // 倒れかけた本
       g.save();
       g.translate(bx, bot);
@@ -160,7 +164,7 @@ function shelfRow(g, x0, x1, top, bot, seed) {
       g.fillStyle = '#ffe0ef';
       g.fillRect(bx + Math.floor(w / 2) - 1, bot - Math.floor(hgt / 2) - 1, 2, 2);
     }
-    bx += w + (hash(seed, n, 6) < 0.15 ? 1 : 0);
+    bx += w + (hashRoom(seed, n, 6) < 0.15 ? 1 : 0);
     n++;
   }
 }
@@ -187,7 +191,7 @@ function panelArt(T, H) {
   return cachedArt(`lib:panel:${T}:${H}`, T, H, (g) => {
     g.fillStyle = '#3e2416';
     g.fillRect(0, 0, T, H);
-    for (let s = 0; s < T; s += 3) { g.fillStyle = `rgba(0,0,0,${(0.06 + hash(s, H, 1) * 0.08).toFixed(3)})`; g.fillRect(s, 0, 1, H); }
+    for (let s = 0; s < T; s += 3) { g.fillStyle = `rgba(0,0,0,${(0.06 + hashRoom(s, H, 1) * 0.08).toFixed(3)})`; g.fillRect(s, 0, 1, H); }
     const ph = (H - 26) / 2;
     for (let k = 0; k < 2; k++) {
       const y0 = 8 + k * (ph + 6);
@@ -231,7 +235,7 @@ function woodTopArt(T, v) {
   return cachedArt(`lib:top:${T}:${v}`, T, T, (g) => {
     g.fillStyle = '#3a2416';
     g.fillRect(0, 0, T, T);
-    for (let s = 0; s < T; s += 4) { g.fillStyle = `rgba(0,0,0,${(0.05 + hash(s, v, 3) * 0.1).toFixed(3)})`; g.fillRect(0, s, T, 2); }
+    for (let s = 0; s < T; s += 4) { g.fillStyle = `rgba(0,0,0,${(0.05 + hashRoom(s, v, 3) * 0.1).toFixed(3)})`; g.fillRect(0, s, T, 2); }
     g.fillStyle = 'rgba(201,162,74,0.35)';
     g.fillRect(0, 0, T, 1);
     if (v % 3 === 0) {   // 寝かせて積んだ本
@@ -246,10 +250,29 @@ function woodTopArt(T, v) {
 }
 /** 書庫の壁の、上面と手前の面の絵（mansion3d から） */
 export function libraryWallArt(T, WH, x, y) {
-  return { face: libWallArt(T, WH, Math.floor(hash(x, y, 11) * 6)), cap: woodTopArt(T, 1 + Math.floor(hash(x, y, 12) * 2)) };
+  return { face: libWallArt(T, WH, Math.floor(hashRoom(x, y, 11) * 6)), cap: woodTopArt(T, 1 + Math.floor(hashRoom(x, y, 12) * 2)) };
 }
 
 // ---------------- 本棚（立体）----------------
+/** 本棚の冠・金のふち・梯子を、GPU で（形と色は、下の 2D と同じ。直すときは、両方を直す） */
+function bookcaseTrimGL(P, x0, y0, T, H, { showW, showE, showS, ladder }, K) {
+  const x1 = x0 + T, y1 = y0 + T;
+  boxGL(P, x0 - (showW ? 3 : 0), y0 - 1, x1 + (showE ? 3 : 0), y1 + (showS ? 3 : 0), H, H + 7, '#3a2216', '#24140c', '#2a170e', '#1e1009', K);
+  if (showS) {
+    const a = P.ground(x0 - (showW ? 3 : 0), y1 + 3, H + 7), b = P.ground(x1 + (showE ? 3 : 0), y1 + 3, H + 7), w = Math.max(1, 1.5 * a.s);
+    lineGL({ x: a.x, y: a.y + w / 2 }, { x: b.x, y: b.y + w / 2 }, w, 'rgba(214,176,92,0.75)', K);
+  }
+  if (!ladder) return;
+  const fx = ladder < 0 ? x0 : x1, out = ladder * 22;
+  const rails = [y0 + T * 0.28, y0 + T * 0.72];
+  for (const ry of rails) { const a = P.ground(fx + out, ry, 0); lineGL(a, P.ground(fx + ladder * 2, ry, H - 6), Math.max(1, 3.5 * a.s), '#8a5a2a', K); }
+  for (let k = 1; k < 8; k++) {
+    const t = k / 8, ox = fx + out + (ladder * 2 - out) * t, a = P.ground(ox, rails[0], t * (H - 6));
+    lineGL(a, P.ground(ox, rails[1], t * (H - 6)), Math.max(1, 2 * a.s), '#c9944a', K);
+  }
+  const ra = P.ground(fx + ladder * 3, y0, H - 4);
+  lineGL(ra, P.ground(fx + ladder * 3, y1, H - 4), Math.max(1, 1.6 * ra.s), '#d9b45a', K);   // 真鍮のレール
+}
 /** 本棚の 1 マス。縦に続く列は、本が横（通路の側）を向く。横に続く列は、本が手前を向く */
 export function drawBookcasePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = 184 } = {}) {
   const H = Math.round(WH * 0.8);
@@ -260,15 +283,19 @@ export function drawBookcasePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = fa
   const y0 = y * T - cam.y;
   const x1 = x0 + T;
   const y1 = y0 + T;
-  const v = Math.floor(hash(x, y, 7) * 6);
+  const v = Math.floor(hashRoom(x, y, 7) * 6);
   const books = booksArt(T, H, v);
   const panel = panelArt(T, H);
   const showW = open(-1, 0);
   const showE = open(1, 0);
   const showS = open(0, 1);
+  const ladder = column && hashRoom(x, y, 5) < 0.16 ? (P.tx < x0 && showW ? -1 : P.tx > x1 && showE ? 1 : 0) : 0;   // 立てかけた梯子（縦の列の、見えている横の面に）
+  const look = { cap: woodTopArt(T, v), face: column ? panel : books, sideImg: column ? books : panel, showW, showE, showS, lit: true };
+  // 2026-12-27：GPU が使えれば、壁といっしょにためる（前は 2D。書庫では、1 コマの半分の 10ms が、この本棚だった）
+  if (drawBoxGL(P, x0, y0, T, H, look, { alpha, dim: dim ? 0.5 : 0 })) { bookcaseTrimGL(P, x0, y0, T, H, { showW, showE, showS, ladder }, { alpha, tint: dim ? SHADE01(0.5) : null }); return; }
   g.save();
   if (alpha < 1) g.globalAlpha = alpha;
-  drawBox(g, P, x0, y0, T, H, { cap: woodTopArt(T, v), face: column ? panel : books, sideImg: column ? books : panel, showW, showE, showS, lit: true });
+  drawBox(g, P, x0, y0, T, H, look);
   // 冠（上の飾り）：見えている面の上に、少し張り出す
   box(g, P, x0 - (showW ? 3 : 0), y0 - 1, x1 + (showE ? 3 : 0), y1 + (showS ? 3 : 0), H, H + 7, '#3a2216', '#24140c', '#2a170e', '#1e1009');
   if (showS) {
@@ -277,9 +304,8 @@ export function drawBookcasePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = fa
     g.fillStyle = 'rgba(214,176,92,0.75)';
     g.fillRect(a.x, a.y, b.x - a.x, Math.max(1, 1.5 * a.s));
   }
-  // 立てかけた梯子（縦の列の、見えている横の面に）
-  if (column && hash(x, y, 5) < 0.16) {
-    const side = P.tx < x0 && showW ? -1 : P.tx > x1 && showE ? 1 : 0;
+  {
+    const side = ladder;
     if (side) {
       const fx = side < 0 ? x0 : x1;
       const out = side * 22;
@@ -330,7 +356,7 @@ export function drawDeskPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false } 
   const TH = 42;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, x0 + T / 2, by - 4, T * 0.55, T * 0.2, 0.35);
   // 脚
   for (const [lx, ly] of [[ax + 3, ay + 3], [bx - 9, ay + 3], [ax + 3, by - 9], [bx - 9, by - 9]]) box(g, P, lx, ly, lx + 6, ly + 6, 0, TH - 4, null, '#3a2012', '#2a160c');

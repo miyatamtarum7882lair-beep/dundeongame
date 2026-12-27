@@ -9,7 +9,7 @@ import {
   heartPath,
   heart,
   poly,
-  line,
+  
   polyline,
   groundGlow,
   airGlow,
@@ -25,6 +25,7 @@ import {
   risingHearts
 } from './camp3dKit.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { line } from './drawKit.js';
 
 const WOOD = { top: '#9a6a42', front: '#7a5232', side: '#5e3c22', dark: '#4a2e1a', light: '#c08a58' };
 const STONE = { top: '#a59ab4', front: '#8a7e9a', side: '#6c6280', dark: '#4e4660', light: '#c8bed6' };

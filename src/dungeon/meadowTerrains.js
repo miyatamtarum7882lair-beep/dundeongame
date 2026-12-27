@@ -7,8 +7,8 @@
 //   川辺：野原と小道を、蛇行する川が横切る。橋は 2〜3 本。川は通れないが、向こう岸は見える（DECO.WATER の壁）
 //   お花畑（2026-11-23）：広い野原が一面の花。花の生け垣（DECO.HEDGE の壁）が野原の中に何本も立っていて、
 //        歩く道は曲がるが、生け垣は低いので遠くまで見える（見られている）。どこを歩いても甘い香り（1 歩ずつは弱い）
-import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
+import { TILE, DECO } from './tiles.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 

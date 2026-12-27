@@ -15,11 +15,11 @@ import { floorThemeLabel } from '../data/floorThemes.js';
 import { COMBO_BY_ID } from '../data/comboSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
-import { DECO } from '../dungeon/generate.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { easeWeakness } from './weakness.js';
 import { heroFloorGifts } from './heroUps.js';
 import { pick } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 

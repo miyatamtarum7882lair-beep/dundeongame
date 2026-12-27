@@ -5,7 +5,8 @@
 //   重なっているあいだ、ひと打ちごとに、堕ち度のハートの輪が、ポンプのように、きゅっとしぼんでふくらみ、
 //     EXP の札から、レベルのオーブの左のふちを通って、堕ち度のハートの列を上がり、彼女のハートへ、桃色の脈が流れる。
 //   見えない所にいると、輪が、また ずれていく（糸が、点線になって薄れる）。誘いを断ると、彼女のハートが、本のかげに かくれる。
-import { PINK, Bits, clamp01, easeOut, heart, hill, lerp, pill, rgba } from './academyParts.js';
+import { PINK, Bits, easeOut, heart, hill, pill, rgba } from './academyParts.js';
+import { clamp01, lerp } from '../core/util.js';
 
 const P = 1.0;         // 彼女の鼓動の、ひと打ち（秒）
 const PULSE = 1.05;    // 脈が、EXP から彼女のハートへ届くまで

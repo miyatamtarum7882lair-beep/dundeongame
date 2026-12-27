@@ -14,6 +14,7 @@ import { finisherStyleOf } from '../data/finisherStyles.js';
 import { charmFocus } from '../data/charmPoint.js';
 import { FONT, isStrongText } from './fonts.js';
 import { drawOnoma } from './onoma.js';
+import { wrapText } from './drawKit.js';
 import { clamp01 } from '../core/util.js';
 
 /**
@@ -683,7 +684,7 @@ export class SoloSceneView {
     g.font = `bold ${strongL ? 30 : 26}px ${FONT.speech}`;
     g.fillStyle = strongL ? '#ffc4e6' : '#fff';
     // もう括弧のついた文（組み合わせの専用イベント：台詞「」・地の文（））は、そのまま
-    const lines = wrap(g, /^[「（]/.test(text ?? '') ? text : `「${text}」`, boxW - 64);
+    const lines = wrapText(g, /^[「（]/.test(text ?? '') ? text : `「${text}」`, boxW - 64);
     const lh = strongL ? 40 : 36;
     const top = by + boxH / 2 - ((lines.length - 1) * lh) / 2 + 4;
     lines.slice(0, 3).forEach((ln, i) => g.fillText(ln, bx + 32, top + i * lh));
@@ -696,17 +697,4 @@ export class SoloSceneView {
     }
     g.globalAlpha = 1;
   }
-}
-
-function wrap(g, text, maxW) {
-  const out = [];
-  let line = '';
-  for (const ch of text) {
-    if (g.measureText(line + ch).width > maxW && line) {
-      out.push(line);
-      line = ch;
-    } else line += ch;
-  }
-  if (line) out.push(line);
-  return out;
 }

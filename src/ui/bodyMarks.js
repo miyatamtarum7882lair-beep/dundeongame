@@ -12,19 +12,11 @@
 //     all   ハートの押し痕
 //   2026-12-12：画像の差し替え（public/assets/fx/bodymark_<部位>_01〜08.png。透過 PNG・正方形）。あれば、その部位は画像からえらぶ。無ければ、これまでどおり描く
 //     依頼文：docs/fx/mark-prompts.md
+import { loadImage } from './drawKit.js';
 
 const TAU = Math.PI * 2;
 const KINDS = ['bust', 'hip', 'foot', 'thigh', 'hand', 'suck', 'all'];
 let overrides = {};
-
-function loadImage(url) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
-}
 
 /** 部位ごとの痕の画像を読む（無い部位は、描いた痕のまま） */
 export async function loadBodyMarkOverrides() {

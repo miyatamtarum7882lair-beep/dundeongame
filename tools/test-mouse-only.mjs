@@ -29,7 +29,7 @@ const rightDown = (input, x = 100, y = 100) => input.onPointerDown({ button: 2, 
   assert.equal(input.pointer.rightDown, false);
 }
 
-// ---- 押したまま動かす：動いた幅を覚える（main.js が、なぞったら調べない） ----
+// ---- 押したまま動かす：動いた幅を覚える（src/app が、なぞったら調べない） ----
 {
   const input = makeInput();
   rightDown(input, 100, 100);

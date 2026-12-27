@@ -5,7 +5,8 @@
 //   つやの光（wet_sparkle_01〜04）：キスマークが付いた所が、一瞬だけ濡れて光る
 //   ハートの瞳（charm_eyes）：見とれ・動けない（魅了）のあいだ、主人公の頭の上に
 //   画像が無いときは、コードで簡単な形を描く（無くても動く）。点滅・画面の揺れはしない
-import { fxImg } from './fxImages.js';
+import { fxImg, fxPreload } from './fxImages.js';
+import { heart } from './drawKit.js';
 
 const pickImg = (base, n) => `${base}_${String(1 + Math.floor(Math.random() * n)).padStart(2, '0')}`;
 /** 先に読みこんでおく（はじめの 1 回が、コードの形にならないように） */
@@ -32,7 +33,7 @@ export class SensualFx {
     this.sweatT = 0;
     this.eyes = 0;       // ハートの瞳の出ぐあい
     this.time = 0;
-    for (const n of PRELOAD) fxImg(n);
+    fxPreload(...PRELOAD);
   }
 
   clear() {
@@ -170,10 +171,3 @@ export class SensualFx {
   }
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

@@ -6,10 +6,11 @@
 import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
 import { HERO_SEED, heroWebView, heroOpenCount, heroLapsDone, heroNodeOwned, heroNodeColor } from '../battle/heroWeb.js';
 import { branchCurve, branchPoint, drawGlassBranch, drawBranchFitting } from './hudBranch.js';
-import { ownedHeroNodes } from '../battle/combatSpill.js';
 import { drawMeltNode } from './meltNode.js';
 import { drawOnoma } from './onoma.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { easeInOut } from '../core/util.js';
+import { ownedHeroNodes } from '../battle/spill/common.js';
 
 const RES = 2;   // 作り置きの絵の細かさ（画面の拡大に負けないように）
 // ノードが抜き取られる時間（秒）：光って縮む → 口へ → 枝管 → 首（そのあと、管からぴゅっ）
@@ -25,7 +26,6 @@ const MELT_BRANCH = 0.9;
 const MELT_NECK = 0.35;
 const MELT_END = MELT_SOFT + MELT_MOUTH + MELT_BRANCH + MELT_NECK;
 const MELT_STAIN = 2.6;   // 窓の中に残る、とけた跡
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export class HeroWebHud {
   /** @param {{ getP: () => object, getStart?: () => string[]|null, font?: string }} o
@@ -50,7 +50,7 @@ export class HeroWebHud {
     this.loss = 0;         // ノードを吸われた
     this.feed = 0;         // 濃さがたまった瞬間の光
     this.alpha = 1;        // 窓の下に女の子がいるときは、薄く（setFade）
-    this.frame = null;     // 前のフレームの HUD の拡大（main.js）
+    this.frame = null;     // 前のフレームの HUD の拡大（src/app）
     this.squash = null;    // もみほぐされて、窓がむにゅっとつぶれる { sx, sy, dx?, dy? }（ui/kneadFx.js。2026-12-18：おたま肥大のふくらみ・押し合いも。名札は動かさない）
     this.outs = [];        // 抜き取られていくノード（loseNodes）
     this.tint = null;      // 書き換えられた：窓がその子の色に染まる { color, t }
@@ -90,11 +90,11 @@ export class HeroWebHud {
     const m = this.mouth();
     const h1 = { x: home.x, y: home.y + 3 };
     if (t < MELT_SOFT + MELT_MOUTH) {
-      const u = ease((t - MELT_SOFT) / MELT_MOUTH);
+      const u = easeInOut((t - MELT_SOFT) / MELT_MOUTH);
       return { x: h1.x + (m.x - h1.x) * u, y: h1.y + (m.y - h1.y) * u, a: 1, home };
     }
     const t2 = t - MELT_SOFT - MELT_MOUTH;
-    if (t2 < MELT_BRANCH) return { ...branchPoint(this.path(), ease(t2 / MELT_BRANCH)), a: 1, home };
+    if (t2 < MELT_BRANCH) return { ...branchPoint(this.path(), easeInOut(t2 / MELT_BRANCH)), a: 1, home };
     const u = Math.min(1, (t2 - MELT_BRANCH) / MELT_NECK);
     return { x: join.x, y: join.y - 18 * u, a: 1 - 0.7 * u, home };
   }
@@ -118,7 +118,7 @@ export class HeroWebHud {
     this.drainT = Math.min(1, (this.drainT ?? 0) + 0.7);
   }
 
-  /** ノードを失った（2026-12-15。前は右下の別の枠 ui/heroWebLossFx.js）：窓の中のそのノードが、ここから抜き取られる。
+  /** ノードを失った（2026-12-15。前は右下の別の枠）：窓の中のそのノードが、ここから抜き取られる。
    *   absorb / taken：その子の色に光って縮み → 口へ → 枝管 → 濃さの管へ。届いたら onArrive（管からぴゅっと、その子のウェブへ）
    *   spill：しずくになって、窓の下へ垂れ落ちる ／ rewrite：窓が、その子の色に染まる */
   loseNodes({ ids = [], mode = 'absorb', color = '#ff4fa3', onArrive = null }) {
@@ -163,11 +163,11 @@ export class HeroWebHud {
     if (t < OUT_GLOW) return { ...home, a: 1 };
     const m = this.mouth();
     if (t < OUT_GLOW + OUT_MOUTH) {
-      const u = ease((t - OUT_GLOW) / OUT_MOUTH);
+      const u = easeInOut((t - OUT_GLOW) / OUT_MOUTH);
       return { x: home.x + (m.x - home.x) * u, y: home.y + (m.y - home.y) * u, a: 1 };
     }
     const t2 = t - OUT_GLOW - OUT_MOUTH;
-    if (t2 < OUT_BRANCH) return { ...branchPoint(this.path(), ease(t2 / OUT_BRANCH)), a: 1 };
+    if (t2 < OUT_BRANCH) return { ...branchPoint(this.path(), easeInOut(t2 / OUT_BRANCH)), a: 1 };
     const u = Math.min(1, (t2 - OUT_BRANCH) / OUT_NECK);
     return { x: join.x, y: join.y - 16 * u, a: 1 - u };
   }

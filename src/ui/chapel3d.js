@@ -7,12 +7,13 @@
 //   告解室（立体）：木の小部屋と、半分あいた桃色の幕。中・後ろに主人公がいると透ける
 //   シャンデリアは無し（窓・祭壇の灯・壁の燭台）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { poly } from './drawKit.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const chapelRoomAt = (exp, x, y) => roomOfKindAt(exp, 'chapel', x, y);
-
-const quad = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 
 // ---------------- 床（真上から）----------------
 const STONE = ['#5b5569', '#565063', '#605a6e', '#524c5f'];
@@ -28,7 +29,7 @@ export function drawChapelFloor(g, exp, map, x, y, T, stairs, time) {
     const off = (y * 2 + r) % 2 ? T / 4 : 0;
     for (let c = -1; c < 2; c++) {
       const sx = px + c * (T / 2) + off;
-      const k = hash(x * 2 + c, y * 2 + r, 1);
+      const k = hashRoom(x * 2 + c, y * 2 + r, 1);
       g.fillStyle = STONE[Math.floor(k * STONE.length)];
       const a = Math.max(px, sx + 1);
       const b = Math.min(px + T, sx + T / 2 - 1);
@@ -57,7 +58,7 @@ export function drawChapelFloor(g, exp, map, x, y, T, stairs, time) {
     g.moveTo(-14, 22); g.lineTo(-14, -6); g.quadraticCurveTo(-14, -22, 0, -26); g.quadraticCurveTo(14, -22, 14, -6); g.lineTo(14, 22); g.closePath();
     g.clip();
     for (let yy = -26; yy < 22; yy += 8) for (let xx = -14; xx < 14; xx += 7) {
-      const col = GLASS_COLS[Math.floor(hash(x * 9 + xx, y * 9 + yy, 4) * GLASS_COLS.length)];
+      const col = GLASS_COLS[Math.floor(hashRoom(x * 9 + xx, y * 9 + yy, 4) * GLASS_COLS.length)];
       g.fillStyle = `rgba(${col},${(a * 0.42).toFixed(3)})`;
       g.fillRect(xx, yy, 7, 8);
     }
@@ -80,7 +81,7 @@ export function drawChapelFloor(g, exp, map, x, y, T, stairs, time) {
 }
 
 // ---------------- 壁（切り石とステンドグラスの窓）----------------
-export const chapelWindowAt = (x, y) => hash(x, y, 17) < 0.72;
+export const chapelWindowAt = (x, y) => hashRoom(x, y, 17) < 0.72;
 function chapelWallFace(T, WH, v) {
   return cachedArt(`chapel:wall:${T}:${WH}:${v}`, T, WH, (g) => {
     // 切り石
@@ -89,7 +90,7 @@ function chapelWallFace(T, WH, v) {
     for (let yy = 0, r = 0; yy < WH; yy += 22, r++) {
       const off = r % 2 ? T / 2 : 0;
       for (let xx = -T / 2 + off; xx < T; xx += T / 2) {
-        g.fillStyle = ['#5e5870', '#585269', '#635d74'][Math.floor(hash(xx + 99, yy, v) * 3)];
+        g.fillStyle = ['#5e5870', '#585269', '#635d74'][Math.floor(hashRoom(xx + 99, yy, v) * 3)];
         g.fillRect(xx + 1, yy + 1, T / 2 - 2, 20);
       }
     }
@@ -121,7 +122,7 @@ function chapelWallFace(T, WH, v) {
     arch(0);
     g.clip();
     for (let yy = top - 4; yy < bot; yy += 9) for (let xx = cx - hw; xx < cx + hw; xx += 7) {
-      const col = GLASS_COLS[Math.floor(hash(xx * 3 + v, yy, 5) * GLASS_COLS.length)];
+      const col = GLASS_COLS[Math.floor(hashRoom(xx * 3 + v, yy, 5) * GLASS_COLS.length)];
       g.fillStyle = `rgb(${col})`;
       g.fillRect(xx, yy, 7, 9);
     }
@@ -160,7 +161,7 @@ function chapelCap(T) {
 }
 /** 礼拝堂の壁の、上面と手前の面の絵（mansion3d から） */
 export function chapelWallArt(T, WH, x, y) {
-  return { face: chapelWallFace(T, WH, chapelWindowAt(x, y) ? 1 + (hash(x, y, 18) < 0.5 ? 1 : 0) : 0), cap: chapelCap(T) };
+  return { face: chapelWallFace(T, WH, chapelWindowAt(x, y) ? 1 + (hashRoom(x, y, 18) < 0.5 ? 1 : 0) : 0), cap: chapelCap(T) };
 }
 
 // ---------------- 長椅子（立体）----------------
@@ -176,7 +177,7 @@ export function drawPewPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false }
   const W = '#7a4a2a', WF = '#5a3420', WS = '#4a2a18', WT = '#8f5a34';
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   // 影
   const s0 = P.ground(ax, sy0 + 6), s1 = P.ground(bx, sy1 + 10);
   g.fillStyle = 'rgba(15,5,20,0.35)';
@@ -212,14 +213,14 @@ export function drawAltarPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false }
   const by = y0 + T - 8;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, x0 + T / 2, by, T * 0.6, T * 0.18, 0.4);
   box(g, P, ax - 4, ay - 4, bx + 4, by + 4, 0, 8, '#d8d0dc', '#a89eae', '#8e8494');   // 段
   box(g, P, ax, ay, bx, by, 8, 52, '#eee8f0', '#d8d0dc', '#b8aebe');                  // 大理石の台
   // 桃色の布（手前に垂れる）と、金のハート
   {
     const tl = P.ground(ax + 8, by + 0.5, 52), tr = P.ground(bx - 8, by + 0.5, 52), br = P.ground(bx - 8, by + 0.5, 18), bl = P.ground(ax + 8, by + 0.5, 18);
-    quad(g, [tl, tr, br, bl], '#c2457e');
+    poly(g, [tl, tr, br, bl], '#c2457e');
     g.fillStyle = '#d9b45a';
     g.fillRect(bl.x, bl.y - 2 * bl.s, br.x - bl.x, Math.max(1, 2 * bl.s));
     const c = P.ground(x0 + T / 2, by + 0.6, 36);
@@ -276,7 +277,7 @@ export function drawConfessPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false
   const W = '#5a3420', WF = '#4a2a18', WS = '#3a2012', WT = '#6a4026';
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.35 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   box(g, P, ax, ay, bx, ay + 5, 0, H, WT, WF, WS);           // 奥の板
   box(g, P, ax, ay, ax + 5, by, 0, H, WT, W, WS);            // 左の板
   box(g, P, bx - 5, ay, bx, by, 0, H, WT, W, WS);            // 右の板

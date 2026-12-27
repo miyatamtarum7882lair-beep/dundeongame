@@ -15,10 +15,10 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { expNeeded } from './damage.js';
 import { webCfg } from './skillTree.js';
 import { rareChestCandidates } from './rareSkill.js';
+import { pick } from '../core/util.js';
 
 const VESSEL = 'summon.vessel';
 const S = (c) => c.B.summon ?? {};
-const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
 /** 詠唱する子（魔女・サキュバス・魔導師・聖女など） */
 export const isSummonCaster = (id) => !isSummonGirl(id) && !ENEMIES_BY_ID[id]?.npcOnly && (lineageOf(id) === 'succubus' || /witch|Witch|Mage|Saint|Succ/.test(id));
 
@@ -47,7 +47,7 @@ export const summonMethods = {
   summonPickId() {
     const used = new Set(this.summonState().used);
     const fresh = SUMMON_IDS.filter((id) => !used.has(id));
-    return pickOf(fresh.length ? fresh : SUMMON_IDS);
+    return pick(fresh.length ? fresh : SUMMON_IDS);
   },
 
   /** 主人公から min〜max マスの、空いた床（セーフティルームの中は除く） */
@@ -63,7 +63,7 @@ export const summonMethods = {
       if (hidden && map.isVisible?.(x, y)) continue;
       cells.push({ x, y });
     }
-    return cells.length ? pickOf(cells) : null;
+    return cells.length ? pick(cells) : null;
   },
 
   /**
@@ -98,7 +98,7 @@ export const summonMethods = {
     }
     if (fx) this.summonFx(u, via);
     const line = STAGE5_DIALOGUE[id]?.speech;
-    if (line) this.later?.(fx ? 1.3 : 0.4, () => { if (ex.units.includes(u)) this.speak(u, Array.isArray(line) ? pickOf(line) : line); });
+    if (line) this.later?.(fx ? 1.3 : 0.4, () => { if (ex.units.includes(u)) this.speak(u, Array.isArray(line) ? pick(line) : line); });
     this.emit('log', 'girlNote', { text: via === 'deep' ? 'なにか、とても強い気配がする……' : `${u.name}が、召喚された（ボス級）……` });
     this.emit('persist');
     ex.refresh?.();
@@ -251,12 +251,12 @@ export const summonMethods = {
     if (Math.random() >= (C.chantChance ?? 0.03)) return;
     const list = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && isSummonCaster(u.speciesId) && u.noticed && chebyshev(u.tx, u.ty, h.tx, h.ty) <= (C.chantRange ?? 8));
     if (!list.length) return;
-    const e = pickOf(list);
+    const e = pick(list);
     e.summonChant = { left: C.chantTurns ?? 3 };
     const eb = this.body(e);
     this.fx({ type: 'glyph', x: eb.x, y: eb.y + 30, style: 'heart', color: '#ff4fa3', sub: '#ffd36b', r: 60, life: 1.8, spin: 2 });
     this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 70, text: `「召喚の詠唱」――あと ${e.summonChant.left} ターン（叩けば崩せる）`, color: '#ff4fa3', size: 18, life: 2.2 });
-    this.speak(e, pickOf(['来なさい……とびきりの子♡', 'ふふ、もっと強い子を呼んであげる', 'いでよ……♡', 'わたしじゃ物足りない？ ……じゃあ、呼んであげる', '魔法陣、ひらいちゃうね……♡ 止めるなら、いまのうち', '叩かないの？ ……ふふ、もうすぐ来ちゃうよ', 'とっておきの子、呼んじゃお♡']));
+    this.speak(e, pick(['来なさい……とびきりの子♡', 'ふふ、もっと強い子を呼んであげる', 'いでよ……♡', 'わたしじゃ物足りない？ ……じゃあ、呼んであげる', '魔法陣、ひらいちゃうね……♡ 止めるなら、いまのうち', '叩かないの？ ……ふふ、もうすぐ来ちゃうよ', 'とっておきの子、呼んじゃお♡']));
     this.emit('se', { id: 'sigDeclare', tx: e.tx, ty: e.ty });
     this.emit('log', 'girlNote', { text: `${e.name}が、召喚の詠唱を始めた（${e.summonChant.left} ターン。叩けば崩せる）` });
   },

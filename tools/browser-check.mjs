@@ -34,13 +34,13 @@ try {
 
 async function checkGame() {
   // ---- 開発サーバー ----
-  const vite = await session.start(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(VITE_PORT), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const vite = await session.start(process.execPath, ['tools/proof/viteServer.mjs', String(VITE_PORT)], { stdio: ['ignore', 'pipe', 'pipe'] });
   let viteLog = '';
   vite.stdout.on('data', (d) => { viteLog += d; });
   vite.stderr.on('data', (d) => { viteLog += d; });
-  for (let i = 0; i < 60 && !/Local/.test(viteLog); i++) await sleep(250);   // 色の記号がはさまるので、「Local:」では見つからない
+  for (let i = 0; i < 60 && !/localhost:/.test(viteLog); i++) await sleep(250);   // 色の記号がはさまるので、「Local:」では見つからない
 
-  if (!/Local/.test(viteLog)) throw new Error('開発サーバーが起動しない');
+  if (!/localhost:/.test(viteLog)) throw new Error('開発サーバーが起動しない');
 
   // ---- Chrome ----
   const CDP_PORT = await session.startBrowser(CHROME, ['--headless=new', '--window-size=1600,900',

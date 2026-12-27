@@ -84,7 +84,7 @@ export const girlMethods = {
 
   /** 技を受けているあいだか（技の演出・拘束・シーン・選択・絶頂）：遠くからのリアルタイムの攻撃を止める（2026-12-03） */
   rangedPaused() {
-    return Boolean(this.director?.busy?.() || this.bound || this.solo || this.choice || this.sandwich || this.defeated
+    return Boolean(this.director?.busy?.() || this.bound || this.solo || this.choice || this.encore || this.sandwich || this.defeated
       || this.climax?.isClimax?.() || this.climax?.isAfterglow?.());
   },
 
@@ -240,7 +240,7 @@ export const girlMethods = {
     if (u) this.treeGain(u, M.points, u);
   },
 
-  /** 予告のマス（2026-11-23。シーフちゃんの背中など）：turns ターンのあいだ、床に光る印（main.js の drawWarnTiles） */
+  /** 予告のマス（2026-11-23。シーフちゃんの背中など）：turns ターンのあいだ、床に光る印（app/draw/mapMarks.js の drawWarnTiles） */
   warnTile({ x, y, color = '#ff6fb5', label = '', owner = null, turns = 1 }) {
     this.warnTiles = (this.warnTiles ?? []).filter((t) => !(t.x === x && t.y === y));
     this.warnTiles.push({ x, y, color, label, owner, until: (this.exp?.turnCount ?? 0) + turns });

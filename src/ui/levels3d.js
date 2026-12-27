@@ -2,8 +2,7 @@
 // 遠近の画面の、床の高低（2026-12-02。dungeon/levels.js の高さ）：
 //   drawStairPersp：階段のマス。段ごとの踏み面（明るい）と蹴上げ（暗い）の、立った段の箱
 //   drawPitPersp：一段低い床（湯船の通り道）。手前の縁より奥だけに、沈んだ床と内側の壁の面
-
-import { drawFaceTrap } from './dungeon3d.js';
+import { drawFaceTrap } from './stone/light.js';
 
 const STAIR_N = 4;
 
@@ -56,7 +55,7 @@ function stairSide(g, G, sx, s, base, col, profile) {
 }
 
 /** 手前の縁（h = 0 の南の辺）より奥だけに描く（低い所が、手前の床に隠れるように） */
-function clipAboveSouth(g, P, x0, y0, T) {
+export function clipAboveSouth(g, P, x0, y0, T) {
   const a = P.ground(x0 - T * 3, y0 + T, 0);
   const b = P.ground(x0 + T * 4, y0 + T, 0);
   g.beginPath();
@@ -323,4 +322,16 @@ export function paintLevelShade(g, px, py, T, lv, hi) {
   edge(-1, 0, 0.85);  // 左（西）
   edge(1, 0, 0.6);    // 右（東）
   edge(0, 1, 0.35);   // 手前（南）：ほんのり
+  // 2026-12-27：ななめのとなりだけが高いとき（段差の角）：角にも丸い影。前は、影の帯が、角のマスでぷつりと切れていた
+  for (const [dx, dy, strength] of [[-1, -1, 0.9], [1, -1, 0.75], [-1, 1, 0.3], [1, 1, 0.3]]) {
+    const n = hi(dx, dy);
+    if (n == null || n <= lv || (hi(dx, 0) ?? lv) > lv || (hi(0, dy) ?? lv) > lv) continue;
+    const k = Math.min(1, (n - lv) / 4), w = T * (0.22 + 0.3 * k);
+    const cx = dx < 0 ? px : px + T, cy = dy < 0 ? py : py + T;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, w);
+    gr.addColorStop(0, `rgba(74,50,104,${Math.min(1, (0.18 + 0.32 * k) * 1.5 * strength).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(74,50,104,0)');
+    g.fillStyle = gr;
+    g.fillRect(dx < 0 ? px : px + T - w, dy < 0 ? py : py + T - w, w, w);
+  }
 }

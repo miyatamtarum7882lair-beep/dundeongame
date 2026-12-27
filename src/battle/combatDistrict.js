@@ -9,12 +9,12 @@
 //   賭けのイベント（exp.district.gambles）：うたた寝の子・囮の金貨・見せつけの舞台・封じられた宝箱
 //   カジノの館：ボスの賭けの種類（run.casinoBet。girls/stage3/casinoBunny.js）
 import { chebyshev } from '../dungeon/gridMath.js';
-import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { GIRL_KITS } from './girls/index.js';
 import { stageCfg } from '../data/stages.js';
 import { SHOOTERS } from '../data/girlShots.js';
 import { pick } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const SEAT_INVITE = ['ねえ、そこのきみ……♡ となり、空いてるよ？', '一杯だけ、付き合って？ ……ね♡', 'あ、目が合った♡ 座って座って', 'ひとりで飲むの、さみしくて……♡', 'ねえ、素通りなんてひどくない？ ……座ってって♡', 'ここ、あったかいよ？ ……肩、くっつけちゃお'];
 const DOZE_WAKE = ['んぅ……？ ……あ、泥棒さんだ♡', 'ふぁ……起こしたの、だぁれ？ ……おしおき、ね♡', 'ねぼけてないよ？ ……ずっと、待ってたの♡', 'それ、わたしのだよ？ ……返してくれないなら、きみのをもらうね♡', 'んん……あったかい手。……つかまえた♡'];
@@ -265,7 +265,7 @@ export const districtMethods = {
         u.eventMark = { text: '💤 すやすや……', color: '#b8a8ff' };
         this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 40, text: 'そっと、レリックを抜き取った……', color: '#ffd36b', size: 20, life: 2.0, wobble: 0, rise: 6 });
         this.emit('log', 'girlNote', { text: `うたた寝の子から、そっとレリックを抜き取った（${u.name}は、まだ眠っている）` });
-        this.openChest('✦ うたた寝の子のレリック ✦');
+        this.openChest('うたた寝の子のレリックを 1 つ選ぶ');
       } else if (g.kind === 'show') {
         const u = ex.units.find((x) => x.id === g.unitId);
         if (!u || u.dormant !== 'show') { g.done = true; continue; }
@@ -315,7 +315,7 @@ export const districtMethods = {
           this.emit('persist');
         } else {
           this.emit('log', 'girlNote', { text: '封じられた宝箱を開けた……中には、レリック' });
-          this.openChest('✦ 封じられた宝箱 ✦');
+          this.openChest('封じられた宝箱：レリックを 1 つ選ぶ');
         }
       }
     }

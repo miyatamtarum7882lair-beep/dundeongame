@@ -503,7 +503,7 @@ export class AudioEngine {
   // pitch（2026-12-25）：全体の高さの倍率（作り置き・録音は、低いほどゆっくりにもなる）。音の中身は同じまま、大きい・小さいを聞かせる
   playSE(id, opts = {}) {
     let { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0, pitch = 1 } = opts;
-    this.seCalls = (this.seCalls ?? 0) + 1;   // 2026-12-11：鳴らそうとした回数（main.js のボタンの音：押した処理が音を鳴らさなかったときだけ鳴らす）
+    this.seCalls = (this.seCalls ?? 0) + 1;   // 2026-12-11：鳴らそうとした回数（app/windowEvents.js のボタンの音：押した処理が音を鳴らさなかったときだけ鳴らす）
     const def = SE_TABLE[id];
     if (!def) {
       console.warn(`未定義のSEです: ${id}`);

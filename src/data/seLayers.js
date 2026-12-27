@@ -1,5 +1,5 @@
 // File: src/data/seLayers.js
-// 演出の強化：大事な音が鳴ったとき、別の音を重ね、画面を揺らし・光らせる（main.js の combat.on('se')）。
+// 演出の強化：大事な音が鳴ったとき、別の音を重ね、画面を揺らし・光らせる（ui/gameAudio.js の combat.on('se')）。
 //   layers：[音の ID, 音量, 遅れ（秒）]／shake：画面の揺れ（倍率）／flash：画面の光 [色, 濃さ]
 //   主人公から遠く（near マスより先）で鳴った音には、揺れと光は付けない
 export const SE_LAYER_NEAR = 8;

@@ -9,10 +9,10 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
-import { TILE } from '../src/dungeon/generate.js';
 import { ACTIVE_SKILLS, SKILL_POSE } from '../src/data/runSkills.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
 import { DungeonView } from '../src/ui/dungeonView.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
 const sheet = { meta: JSON.parse(fs.readFileSync(path.join(DIR, 'hero.a.json'), 'utf8')) };

@@ -6,7 +6,6 @@ import { CASTLE_ALL_GUESTS } from '../src/data/castleCast.js';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE } from '../src/dungeon/generate.js';
 import { BROTHEL_FLOORS, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER, brothelChoices } from '../src/data/brothelFloors.js';
 import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_FAVORITES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
@@ -14,7 +13,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { FORCED_GEAR } from '../src/data/forcedGear.js';
 import { CASTLE_MAPS, CASTLE_MIXED_SOUND } from '../src/data/castleMaps.js';
 import { SE_TABLE } from '../src/data/seTable.js';
-import { DECO } from '../src/dungeon/generate.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 // ---- データ ----
 assert.equal(CASTLE_ROOMS.length, 17, '部屋は 17 種類（2026-12-05：城門前の庭）');

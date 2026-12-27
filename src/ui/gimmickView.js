@@ -6,20 +6,13 @@ import { SYNERGY_KINDS } from '../data/enemySynergies.js';
 import { viewZoom } from './viewZoom.js';
 import { drawShape } from './fxShapes.js';
 import { foxDoomView, DOOM_NAME } from '../battle/girls/stage4/foxDoom.js';
+import { markHeartPath } from './drawKit.js';
 
 // 半 3D の傾き（2026-12-02）：文字は縮みを打ち消して、まっすぐ
 //   遠近（2026-12-02）：地面の絵の中の文字は、画面に、あとから（そのときの書き方を写しておく）
 function textUp(g, method, text, x, y, o) {
   const st = { font: g.font, fillStyle: g.fillStyle, strokeStyle: g.strokeStyle, lineWidth: g.lineWidth, textAlign: g.textAlign, textBaseline: g.textBaseline, globalAlpha: g.globalAlpha, lineJoin: g.lineJoin };
   viewZoom.textAt(g, x, y, (gc, px, py) => { Object.assign(gc, st); gc[method](text, px, py); }, o);
-}
-
-function heartPath(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s * 0.9, y - s * 0.2, x - s * 0.45, y - s * 0.95, x, y - s * 0.4);
-  g.bezierCurveTo(x + s * 0.45, y - s * 0.95, x + s * 0.9, y - s * 0.2, x, y + s * 0.35);
-  g.closePath();
 }
 
 const ZONE_LOOK = {
@@ -30,14 +23,8 @@ const ZONE_LOOK = {
   heavy: { fill: 'rgba(255, 90, 160, 0.18)', edge: '#ff4fa3', icon: '♥' }
 };
 
-export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
-  if (!exp?.map || exp.base) return;
-  const T = B.tile.size;
-  const map = exp.map;
-  const vis = (x, y) => map.isVisible(x, y);
-  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
-  const g0 = g;
-  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面に描くもの：寄り・傾き・遠近（2026-12-02）
+/** 場：届くマスを、うっすら塗る */
+function drawZones({ g, exp, fx, B, time, T, map, vis, tl }) {
 
   // 1. 場：届くマスを、うっすら塗る
   for (const z of exp.hazards ?? []) {
@@ -78,6 +65,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       textUp(g, 'fillText', label, c.x, c.y - 70);
     }
   }
+}
+
+/** 結界：床・ふちの光の壁・ひび */
+function drawBarriers({ g, exp, time, T, vis, tl }) {
 
   // 3. 結界（2026-12-13：囲いの「線」で見せる）：マスごとの背の高い膜はやめた（囲いの形が分かりにくく、後ろの子や床が隠れていた）。
   //   床：結界のマスを、桃色に薄く塗る（ハートの紋がゆっくり脈打つ）／ふち：つながった結界の外側のふちにだけ、低い光の壁（下が濃く上で消える）。
@@ -107,7 +98,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.globalAlpha = (0.35 + 0.3 * beat) * k;
     g.strokeStyle = b.heartCage ? '#ffffff' : sub;
     g.lineWidth = 2;
-    heartPath(g, cx, cy + 2, 10 + 2 * beat);
+    markHeartPath(g, cx, cy + 2, 10 + 2 * beat);
     g.stroke();
     g.globalAlpha = 1;
     // 女の子が、すり抜けている：床の波紋
@@ -191,7 +182,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
         // のぼるハートの粒
         const hu = (time * 0.45 + seedB * 0.37 + i * 0.41) % 1;
         gc.fillStyle = `rgba(255,255,255,${(0.75 * (1 - hu) * k).toFixed(3)})`;
-        heartPath(gc, (A.x + Bp.x) / 2 + Math.sin(time * 2 + i) * 4, (A.y + Bp.y) / 2 - hu * (hA + hB) * 0.55, 3.5);
+        markHeartPath(gc, (A.x + Bp.x) / 2 + Math.sin(time * 2 + i) * 4, (A.y + Bp.y) / 2 - hu * (hA + hB) * 0.55, 3.5);
         gc.fill();
         gc.restore();
       };
@@ -208,6 +199,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       } else paint(g, { x: E.ax, y: E.ay }, { x: E.bx, y: E.by }, wallH, wallH);
     }
   }
+}
+
+/** こすり合わせの二人のあいだ：「間に入る♡」の印 */
+function drawBetweenPairs({ g, combat, B, time, T, vis, tl }) {
 
   // 3b. こすり合わせの、二人の間（2026-11-29。battle/combatSandwich.js）：「間に入る♡」の印。踏むと、二人に挟まれる（果てない。損だけ）
   for (const pair of combat?.bonds?.active ?? []) {
@@ -237,7 +232,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.stroke();
     g.setLineDash([]);
     g.fillStyle = '#ffffff';
-    heartPath(g, cx, cy - T * 0.42 - 4 * beat, 10 + 2 * beat);
+    markHeartPath(g, cx, cy - T * 0.42 - 4 * beat, 10 + 2 * beat);
     g.fill();
     g.shadowBlur = 0;
     g.font = `bold 13px ${B.ui.fontFamily}`;
@@ -251,6 +246,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     textUp(g, 'fillText', label, cx, cy - T * 0.78);
     g.restore();
   }
+}
+
+/** 敵どうしの相乗効果：二人をつなぐハートの点線 */
+function drawSynergyLinks({ g, combat, fx, B, time, T, vis }) {
 
   // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
   for (const l of combat?.synergyLinks?.() ?? []) {
@@ -273,7 +272,7 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     g.setLineDash([]);
     g.globalAlpha = 0.95;
     g.fillStyle = color;
-    heartPath(g, mx, my - 6, 10);
+    markHeartPath(g, mx, my - 6, 10);
     g.fill();
     g.font = `bold 12px ${B.ui.fontFamily}`;
     g.textAlign = 'center';
@@ -287,6 +286,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     textUp(g, 'fillText', t, mx, ty, { low: true });
     g.restore();
   }
+}
+
+/** 大娼館：個室の扉の札と、呼び鈴 */
+function drawRoomDoors({ g, exp, fx, B, time, T, map, vis }) {
 
   // 6. 大娼館：個室の扉の札と、呼び鈴
   const br = exp.brothel;
@@ -337,6 +340,10 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
       g.restore();
     }
   }
+}
+
+/** もみくちゃの狐の「神隠しもみくちゃ」：主人公の前後左右の印 */
+function drawFoxDoom({ g, exp, combat, fx, B, time, T, vis, tl }) {
 
   // 9. もみくちゃの狐の「神隠しもみくちゃ」（2026-12-03）：主人公の前後左右に、狐の胸の印。数えるほど濃く、大きく（点滅しない）
   const doom = foxDoomView(combat);
@@ -411,6 +418,22 @@ export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
     }
     g.globalAlpha = 1;
   }
+}
+
+export function drawGimmicks(g, exp, combat, fx, B, time, overlays = []) {
+  if (!exp?.map || exp.base) return;
+  const T = B.tile.size;
+  const map = exp.map;
+  const vis = (x, y) => map.isVisible(x, y);
+  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
+  const g0 = g;
+  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面に描くもの：寄り・傾き・遠近（2026-12-02）
+  drawZones({ g, exp, fx, B, time, T, map, vis, tl });
+  drawBarriers({ g, exp, time, T, vis, tl });
+  drawBetweenPairs({ g, combat, B, time, T, vis, tl });
+  drawSynergyLinks({ g, combat, fx, B, time, T, vis });
+  drawRoomDoors({ g, exp, fx, B, time, T, map, vis });
+  drawFoxDoom({ g, exp, combat, fx, B, time, T, vis, tl });
 
   viewZoom.groundEnd(g0, g);
 }

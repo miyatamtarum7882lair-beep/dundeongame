@@ -7,10 +7,14 @@
 //   街灯（立体）：生け垣の四すみ。黒い鉄の柱と、暖かい灯（明かりの元）
 //   シャンデリアは無し（月の明かり・街灯）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { TILE, DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
-import { drawBox } from './district3d.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { drawBox, drawBoxGL } from './district3d.js';
+import { artGL, boxGL, shadowGL } from './boxGL.js';
+import { glSceneActive } from './glScene.js';
 import { gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { hashRoom } from './cellHash.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const gardenRoomAt = (exp, x, y) => roomOfKindAt(exp, 'garden', x, y);
 
@@ -51,8 +55,8 @@ function noiseCanvas(kind, T) {
     const ox = tx * T, oy = ty * T;
     if (kind === 'grass') {
       for (let i = 0; i < 10; i++) {
-        const x = ox + 2 + Math.floor(hash(tx, ty, i + 500) * (T - 6));
-        const y = oy + 3 + Math.floor(hash(tx, ty, i + 520) * (T - 8));
+        const x = ox + 2 + Math.floor(hashRoom(tx, ty, i + 500) * (T - 6));
+        const y = oy + 3 + Math.floor(hashRoom(tx, ty, i + 520) * (T - 8));
         g.fillStyle = i % 2 ? 'rgba(140,200,110,0.5)' : 'rgba(30,70,25,0.5)';
         g.fillRect(x, y, 1, 4);
         g.fillRect(x + 2, y + 1, 1, 3);
@@ -60,7 +64,7 @@ function noiseCanvas(kind, T) {
     } else {
       for (let i = 0; i < 40; i++) {
         g.fillStyle = i % 3 ? 'rgba(120,108,90,0.45)' : 'rgba(255,250,235,0.5)';
-        g.fillRect(ox + Math.floor(hash(tx, ty, 540 + i) * (T - 2)), oy + Math.floor(hash(tx, ty, 590 + i) * (T - 2)), 2, 2);
+        g.fillRect(ox + Math.floor(hashRoom(tx, ty, 540 + i) * (T - 2)), oy + Math.floor(hashRoom(tx, ty, 590 + i) * (T - 2)), 2, 2);
       }
     }
   }
@@ -72,6 +76,13 @@ function noisePattern(g, kind, T) {
   if (!m) { m = {}; noisePatterns.set(g, m); }
   const key = `${kind}:${T}`;
   return (m[key] ??= g.createPattern(noiseCanvas(kind, T), 'repeat'));
+}
+
+/** 花壇の甘い香り（ゆっくり立つ、桃色のきらめき） */
+export function gardenFloorAnim(g, exp, map, x, y, T, time) {
+  if (map.deco[y * map.w + x] !== DECO.FLOWER) return;
+  const ph = (time * 0.4 + hashRoom(x, y, 190)) % 1;
+  heart(g, x * T + T * 0.5 + Math.sin(ph * 6) * 4, y * T + T * 0.7 - ph * T * 0.5, 3, `rgba(255,170,215,${(Math.sin(ph * Math.PI) * 0.7).toFixed(3)})`);
 }
 
 export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
@@ -107,8 +118,8 @@ export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
         g.fillRect(rx, ry, rw, rh);
         g.fillStyle = '#8e8676';
         for (let i = 0; i < 3; i++) {
-          const fx = rx + hash(x + i, y, rw) * rw;
-          const fy = ry + hash(x, y + i, rh) * rh;
+          const fx = rx + hashRoom(x + i, y, rw) * rw;
+          const fy = ry + hashRoom(x, y + i, rh) * rh;
           rose(g, fx, fy, 2.2, ROSES[(x + y + i) % ROSES.length]);
         }
       };
@@ -125,25 +136,22 @@ export function drawGardenFloor(g, exp, map, x, y, T, stairs, time) {
     g.fillStyle = '#4a2c1c';
     g.fillRect(px + 7, py + 7, T - 14, T - 14);
     for (let i = 0; i < 6; i++) {
-      const fx = px + 12 + hash(x, y, 130 + i) * (T - 24);
-      const fy = py + 12 + hash(x, y, 140 + i) * (T - 24);
+      const fx = px + 12 + hashRoom(x, y, 130 + i) * (T - 24);
+      const fy = py + 12 + hashRoom(x, y, 140 + i) * (T - 24);
       g.fillStyle = '#2f6a2a';
-      g.beginPath(); g.ellipse(fx, fy + 2, 8, 6, hash(x, y, 150 + i) * 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(fx, fy + 2, 8, 6, hashRoom(x, y, 150 + i) * 3, 0, Math.PI * 2); g.fill();
     }
     for (let i = 0; i < 9; i++) {
-      const fx = px + 12 + hash(x, y, 160 + i) * (T - 24);
-      const fy = py + 12 + hash(x, y, 170 + i) * (T - 24);
-      rose(g, fx, fy, 3.2, ROSES[Math.floor(hash(x, y, 180 + i) * ROSES.length)]);
+      const fx = px + 12 + hashRoom(x, y, 160 + i) * (T - 24);
+      const fy = py + 12 + hashRoom(x, y, 170 + i) * (T - 24);
+      rose(g, fx, fy, 3.2, ROSES[Math.floor(hashRoom(x, y, 180 + i) * ROSES.length)]);
     }
-    // 甘い香り（ゆっくり立つ、桃色のきらめき）
-    const ph = (time * 0.4 + hash(x, y, 190)) % 1;
-    g.fillStyle = `rgba(255,170,215,${(Math.sin(ph * Math.PI) * 0.7).toFixed(3)})`;
-    heart(g, px + T * 0.5 + Math.sin(ph * 6) * 4, py + T * 0.7 - ph * T * 0.5, 3, g.fillStyle);
+    if (time >= 0) gardenFloorAnim(g, exp, map, x, y, T, time);   // time < 0：覚えておく絵（香りは、毎コマ）
   }
   // 散った花びら
-  if (hash(x, y, 200) < 0.35) {
+  if (hashRoom(x, y, 200) < 0.35) {
     g.fillStyle = 'rgba(255,170,205,0.85)';
-    g.beginPath(); g.ellipse(px + hash(x, y, 201) * T, py + hash(x, y, 202) * T, 2.4, 1.4, hash(x, y, 203) * 3, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(px + hashRoom(x, y, 201) * T, py + hashRoom(x, y, 202) * T, 2.4, 1.4, hashRoom(x, y, 203) * 3, 0, Math.PI * 2); g.fill();
   }
   if (stairs) {
     const S = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
@@ -159,7 +167,7 @@ function gardenWallFace(T, WH, v) {
     for (let yy = 12, r = 0; yy < WH; yy += 10, r++) {
       const off = r % 2 ? 8 : 0;
       for (let xx = -16 + off; xx < T; xx += 16) {
-        g.fillStyle = ['#8a3e30', '#7e382b', '#964636', '#733226'][Math.floor(hash(xx + 50, yy, v) * 4)];
+        g.fillStyle = ['#8a3e30', '#7e382b', '#964636', '#733226'][Math.floor(hashRoom(xx + 50, yy, v) * 4)];
         g.fillRect(xx + 1, yy + 1, 14, 8);
       }
     }
@@ -169,18 +177,18 @@ function gardenWallFace(T, WH, v) {
     g.fillRect(0, 12, T, 2);
     // ツタ（上から垂れる）
     for (let k = 0; k < 4; k++) {
-      const sx = 6 + hash(k, v, 3) * (T - 12);
-      const len = WH * (0.3 + hash(k, v, 4) * 0.6);
+      const sx = 6 + hashRoom(k, v, 3) * (T - 12);
+      const len = WH * (0.3 + hashRoom(k, v, 4) * 0.6);
       for (let yy = 12; yy < 12 + len; yy += 5) {
         const xx = sx + Math.sin(yy * 0.12 + k) * 4;
         g.fillStyle = yy % 10 ? '#2f6a2a' : '#3f8a34';
         g.beginPath(); g.ellipse(xx, yy, 3.4, 2.4, 0.5, 0, Math.PI * 2); g.fill();
-        if (v % 2 === 0 && hash(k, yy, 7) < 0.12) rose(g, xx + 2, yy, 2.6, ROSES[Math.floor(hash(k, yy, 8) * ROSES.length)]);
+        if (v % 2 === 0 && hashRoom(k, yy, 7) < 0.12) rose(g, xx + 2, yy, 2.6, ROSES[Math.floor(hashRoom(k, yy, 8) * ROSES.length)]);
       }
     }
     // 下の植え込み
     g.fillStyle = '#2a5a24';
-    for (let xx = 0; xx < T; xx += 6) { g.beginPath(); g.arc(xx + 3, WH - 6 - hash(xx, v, 9) * 6, 6, 0, Math.PI * 2); g.fill(); }
+    for (let xx = 0; xx < T; xx += 6) { g.beginPath(); g.arc(xx + 3, WH - 6 - hashRoom(xx, v, 9) * 6, 6, 0, Math.PI * 2); g.fill(); }
     g.fillRect(0, WH - 6, T, 6);
   });
 }
@@ -191,11 +199,11 @@ function gardenCap(T) {
     g.fillStyle = 'rgba(0,0,0,0.18)';
     g.fillRect(0, T / 2, T, 1);
     g.fillStyle = 'rgba(60,120,50,0.6)';
-    for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(hash(k, T, 1) * T, hash(k, T, 2) * T, 4, 3, 0, 0, Math.PI * 2); g.fill(); }
+    for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(hashRoom(k, T, 1) * T, hashRoom(k, T, 2) * T, 4, 3, 0, 0, Math.PI * 2); g.fill(); }
   });
 }
 export function gardenWallArt(T, WH, x, y) {
-  return { face: gardenWallFace(T, WH, Math.floor(hash(x, y, 13) * 4)), cap: gardenCap(T) };
+  return { face: gardenWallFace(T, WH, Math.floor(hashRoom(x, y, 13) * 4)), cap: gardenCap(T) };
 }
 
 // ---------------- 生け垣（立体）----------------
@@ -205,9 +213,9 @@ function hedgeFace(T, H, v) {
     g.fillRect(0, 0, T, H);
     for (let i = 0; i < 70; i++) {
       g.fillStyle = ['#336a2c', '#3f7a34', '#24502a', '#4a8a3c'][i % 4];
-      g.beginPath(); g.ellipse(hash(i, v, 1) * T, hash(i, v, 2) * H, 4, 3, hash(i, v, 3) * 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(hashRoom(i, v, 1) * T, hashRoom(i, v, 2) * H, 4, 3, hashRoom(i, v, 3) * 3, 0, Math.PI * 2); g.fill();
     }
-    for (let i = 0; i < 7; i++) rose(g, 5 + hash(i, v, 5) * (T - 10), 6 + hash(i, v, 6) * (H - 14), 3.4, ROSES[Math.floor(hash(i, v, 7) * ROSES.length)]);
+    for (let i = 0; i < 7; i++) rose(g, 5 + hashRoom(i, v, 5) * (T - 10), 6 + hashRoom(i, v, 6) * (H - 14), 3.4, ROSES[Math.floor(hashRoom(i, v, 7) * ROSES.length)]);
   });
 }
 function hedgeTop(T, v) {
@@ -216,11 +224,21 @@ function hedgeTop(T, v) {
     g.fillRect(0, 0, T, T);
     for (let i = 0; i < 60; i++) {
       g.fillStyle = ['#4a8a3c', '#336a2c', '#5a9a46'][i % 3];
-      g.beginPath(); g.ellipse(hash(i, v, 11) * T, hash(i, v, 12) * T, 4, 3, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(hashRoom(i, v, 11) * T, hashRoom(i, v, 12) * T, 4, 3, 0, 0, Math.PI * 2); g.fill();
     }
-    for (let i = 0; i < 5; i++) rose(g, 6 + hash(i, v, 15) * (T - 12), 6 + hash(i, v, 16) * (T - 12), 3.4, ROSES[Math.floor(hash(i, v, 17) * ROSES.length)]);
+    for (let i = 0; i < 5; i++) rose(g, 6 + hashRoom(i, v, 15) * (T - 12), 6 + hashRoom(i, v, 16) * (T - 12), 3.4, ROSES[Math.floor(hashRoom(i, v, 17) * ROSES.length)]);
   });
 }
+/** 丸く刈った玉（GPU で貼る絵。半径 r の 2.2 倍四方） */
+const hedgeBall = () => cachedArt('garden:ball', 88, 88, (g) => {
+  const gr = g.createRadialGradient(30, 30, 4, 44, 44, 40);
+  gr.addColorStop(0, '#6aaa52');
+  gr.addColorStop(0.6, '#3f7a34');
+  gr.addColorStop(1, '#22481e');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(44, 44, 40, 0, Math.PI * 2); g.fill();
+  rose(g, 56, 36, 7.5, '#ff6fae');
+});
 const isHedgeLike = (map, x, y) => map.tileAt(x, y) === TILE.WALL && (map.decoAt?.(x, y) === DECO.HEDGE || map.decoAt?.(x, y) === DECO.GLAMP);
 /** 庭園の階の、通路ぞいの壁（庭園の部屋の床に面していない壁）：背の高い生け垣にする（2026-12-03） */
 export function gardenCorridorWallAt(exp, map, x, y) {
@@ -241,19 +259,30 @@ const gardenCorridorAt = (exp, map, x, y) => exp?.mansion?.theme === 'garden' &&
 export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, H = 70, ball = true } = {}) {
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
-  const v = Math.floor(hash(x, y, 3) * 4);
+  const v = Math.floor(hashRoom(x, y, 3) * 4);
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
+  const face = hedgeFace(T, H, v);
+  const look = { cap: hedgeTop(T, v), face, sideImg: face, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), inset: 4 };
+  // 列の端：丸く刈った玉の飾り
+  const end = ball && [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => isHedgeLike(map, x + dx, y + dy)).length <= 1;
+  const q = P.ground(x0 + T / 2, y0 + T / 2, H + 18);
+  const r = 17 * q.s;
+  if (glSceneActive()) {   // 2026-12-27：GPU が使えれば、壁といっしょにためる
+    const K = { alpha, tint: dim ? [0.55, 0.55, 0.55] : null };
+    shadowGL(P, x0 + T / 2, y0 + T, T * 0.55, 8, 0.3, K);
+    if (drawBoxGL(P, x0, y0, T, H, look, K)) {
+      if (!end) return;
+      boxGL(P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18', undefined, K);
+      artGL(hedgeBall(), q.x - r * 1.1, q.y - r * 1.1, r * 2.2, r * 2.2, K);
+      return;
+    }
+  }
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, x0 + T / 2, y0 + T, T * 0.55, 8, 0.3);
-  const face = hedgeFace(T, H, v);
-  drawBox(g, P, x0, y0, T, H, { cap: hedgeTop(T, v), face, sideImg: face, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), inset: 4 });
-  // 列の端：丸く刈った玉の飾り
-  const ends = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => isHedgeLike(map, x + dx, y + dy)).length;
-  if (ball && ends <= 1) {
-    const q = P.ground(x0 + T / 2, y0 + T / 2, H + 18);
-    const r = 17 * q.s;
+  drawBox(g, P, x0, y0, T, H, look);
+  if (end) {
     box(g, P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18');
     const gr = g.createRadialGradient(q.x - r * 0.35, q.y - r * 0.35, r * 0.1, q.x, q.y, r);
     gr.addColorStop(0, '#6aaa52');
@@ -273,7 +302,7 @@ export function drawGardenLampPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
   const H = 150;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 6, 22, 8, 0.35);
   // 植え込みの台と、鉄の柱
   box(g, P, cx - 20, cy - 20, cx + 20, cy + 20, 0, 18, '#3a7430', '#2a5a26', '#24502a');
@@ -307,7 +336,7 @@ export function drawRoseArchPersp(g, P, x0, y0, T, time, along, { alpha = 1, dim
   const H = 150;
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.38 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   // 柱の位置：道の両わき（along x：x0 と x0 + 2T の、マスの真ん中の行）
   const posts = along === 'x' ? [[x0 + 4, y0 + T / 2], [x0 + 2 * T - 4, y0 + T / 2]] : [[x0 + T / 2, y0 + 4], [x0 + T / 2, y0 + 2 * T - 4]];
   for (const [px, py] of posts) {

@@ -7,11 +7,10 @@
 //   ・管から捧げる（2026-12-20）：主人公から泉へ入るぶんは、'offerDrain' を出す（ui/offerDrainFx.js：濃さの管から、泉へ吸い出される HUD の演出）
 //   ・蹴り飛ばし（combatSpite）：泉が届く所にあれば、女の子は雫を泉へ蹴りこむ
 //   ・泉へ運ぶ（combatTactics の抱えて運ぶ）：主人公を運べる子は、予告のあと、主人公を泉の中まで運び、泉の中で思いっきり絞る（fountainSqueeze）
-import { chebyshev } from '../dungeon/gridMath.js';
+import { chebyshev, AROUND8 } from '../dungeon/gridMath.js';
 import { pick } from '../core/util.js';
 
 const F = (c) => c.B.fountain ?? {};
-const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const LINES = {
   offer: ['泉が、またひとくち飲んだ♡', 'ほら、あなたの分……みんなのものになったよ', 'いい音♡ ……泉が、喜んでる', 'ぽたっ……また、こぼれちゃったね♡', '泉のそばって、こぼれやすいの。……知ってた？', 'あなたの経験値で、みんな強くなっていくね♡'],
   carry: ['泉まで、連れてってあげる♡', 'あそこで、ぜーんぶ絞ってあげる♡ ……暴れないで？', '泉に、ご奉仕しよっか♡', '泉が、あなたを待ってるよ♡ ……行こ？', 'はい、だっこ♡ ……みんなのところまで、運んであげる'],
@@ -235,7 +234,7 @@ export const fountainMethods = {
     const f = this.fountain();
     const ex = this.exp;
     if (!f) return null;
-    const list = DIRS8.map(([dx, dy]) => ({ x: f.x + dx, y: f.y + dy })).filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === ex.hero));
+    const list = AROUND8.map(([dx, dy]) => ({ x: f.x + dx, y: f.y + dy })).filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === ex.hero));
     if (!list.length) return null;
     return list.map((p) => ({ p, d: this.carryWalkDist?.(p) ?? 0 })).sort((a, b) => a.d - b.d)[0].p;
   },

@@ -7,11 +7,10 @@
 //   においは、階を移るたびに 1 つ薄れる
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { SKILL_DEFS } from '../data/skills.js';
-import { MILK, MILK_GIVERS, pick } from '../data/milkBait.js';
+import { MILK, MILK_GIVERS } from '../data/milkBait.js';
+import { pick } from '../core/util.js';
+import { alive, bindSkillOf } from './unitQuery.js';
 
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
-const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 // 役目のある子は、ミルクをくれない
 const BUSY_KEYS = ['caged', 'seated', 'dormant', 'perch', 'npcOnly', 'decoyOf', 'prop', 'sosHide', 'baitHide', 'bait', 'hungry', 'huntFleeing', 'npcHold', 'bonding', 'greeter', 'stairsGuard', 'rescueGuard'];
 

@@ -5,12 +5,12 @@
 // 2026-12-04：2 枚目「奪われたもの」（info.ledger。battle/combatLossLedger.js）：この冒険で、誰に・何を奪われたか。いちばん奪った子の絵を大きく
 import { isSpriteArt } from './girlArt.js';
 
-const el = (tag, text = '') => {
+export const el = (tag, text = '') => {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
   return node;
 };
-const style = (node, values) => Object.assign(node.style, values);
+export const style = (node, values) => Object.assign(node.style, values);
 
 /** いちばん奪った子のひとこと（主人公の気持ちを、その子が代わりに言う） */
 function pickLine(share) {

@@ -9,7 +9,7 @@ import { wipePermanentDebuffs } from '../data/saveSchema.js';
 import { BASE_UPGRADES } from '../data/shopCatalog.js';
 
 /**
- * @param {object} o main.js の部品。later(秒, 関数)：ゲームの時計で、あとで呼ぶ。refreshBaseHero()：拠点の主人公の強さを作り直す
+ * @param {object} o src/app の部品。later(秒, 関数)：ゲームの時計で、あとで呼ぶ。refreshBaseHero()：拠点の主人公の強さを作り直す
  */
 export function createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero }) {
   /**

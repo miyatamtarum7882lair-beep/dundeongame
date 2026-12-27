@@ -7,8 +7,10 @@
 //     キスマークは fadeTurns ターンで薄れて消える
 //   逃げ道：ターンで消える。彼女を倒すと、ぜんぶ消える
 //   HUD の演出は ui/kissSuckFx.js（オーブの上のキスマーク・すぼまる唇・吸い上げられるハートと青いノード）
-import { cfg, turnOf, alive, say, note, log, busy, waver, colorOf, hud, siphon, face } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, siphon, face } from './common.js';
+import { turnOf, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'kissmarkCheer';
 const KEY = 'kissMark';
@@ -18,7 +20,7 @@ export const kissMarkMech = {
   key: KEY, girl: ID, name: '吸い口',
   status: (st) => ({ label: `キスマーク ${st.marks.length}`, detail: `レベル ${count(st, 'level')}・ウェブ ${count(st, 'web')}` }),
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const turn = turnOf(this);
     // 薄れて消える
     for (const m of st.marks.filter((x) => turn - x.born >= (C.fadeTurns ?? 8))) {
@@ -41,7 +43,7 @@ export const kissMarkMech = {
      */
     kissMarkAdd(e, n = 1, which = null) {
       if (!alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff5fa8');
       const max = C.markMax ?? 4;
       const per = Math.ceil(max / 2);
@@ -91,7 +93,7 @@ export const kissMarkMech = {
     kissMarkSuck(e) {
       const st = this.aca(KEY);
       if (!st || !alive(this, e) || this.defeated) return { lost: 0, nodes: 0 };
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const turn = turnOf(this);
       const lv = st.marks.filter((m) => m.which === 'level');
       const res = lv.length ? siphon(this, e, (C.suck ?? 0.2) * lv.length) : { lost: 0 };
@@ -120,13 +122,13 @@ export const kissmarkCheerKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'kcMark') this.kissMarkAdd(e, 1);
-    if (pl.skillId === 'kcBig') this.kissMarkAdd(e, cfg(this, ID).bigMarks ?? 2);   // キスの雨
+    if (pl.skillId === 'kcBig') this.kissMarkAdd(e, kitOf(this, ID).bigMarks ?? 2);   // キスの雨
   },
   /** 誘い：受けると、すぐキスマークが 2 つ。断ると、唇をとがらせて、ぷいっ */
   choice(e, skillId, answer) {
     if (skillId !== 'kcAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askMarks ?? 2;
+      const n = kitOf(this, ID).askMarks ?? 2;
       this.kissMarkAdd(e, n);
       log(this, `ちゅーを、自分からねだった（キスマーク +${n}）`);
     } else if (answer === 'resist') {
@@ -141,7 +143,7 @@ export const kissmarkCheerKit = {
     const st = this.aca(KEY);
     const mine = st?.by === e.id;
     const n = mine ? st.marks.length : 0;
-    const max = cfg(this, ID).markMax ?? 4;
+    const max = kitOf(this, ID).markMax ?? 4;
     for (const a of actions) {
       if (a.skillId === 'kcMark') a.weight = st && !mine ? 0 : a.weight * (n >= max ? 0.3 : dist <= 4 ? (n ? 3 : 6) : 1);   // 跡が無ければ、まず吸い口
       if (a.skillId === 'kcBig') a.weight *= n < max ? 1.5 : 0.8;

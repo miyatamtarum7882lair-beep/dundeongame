@@ -3,9 +3,10 @@
 //   npm run dungeon                  300シード × 3階を生成し、つながり・階段・敵の位置を確認する
 //   npm run dungeon -- show 7 1      シード7の1階を文字で表示する（# 壁 . 床 > 階段 @ 開始 e 敵）
 import { B } from '../src/data/balance.js';
-import { generateFloor, TILE } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 const [, , command, seedArg, floorArg] = process.argv;
 

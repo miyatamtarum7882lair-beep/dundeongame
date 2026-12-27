@@ -4,8 +4,9 @@
 //   書き上がると、紋が、とくん、とくん、と脈打つ（明るさが、ゆっくり満ち引きする。点滅はさせない）。
 //   果てると、紋が光って（収穫）、墨が流れるように下へ消える。書きかけが乾くと、色が抜けて、粉になる。
 //   誘いを断ると、筆先が、宙に「ざこ」と書いて、消す。
-//   紋は、管といっしょに揺れる（main.js が、管の揺れの中で draw を呼ぶ）。筆は、コードで描いた仮の絵（管が約 13cm：穂は 3cm ほど）
-import { PINK, Bits, bezierPts, clamp01, easeOut, heart, pill, rgba, strokePartial } from './academyParts.js';
+//   紋は、管といっしょに揺れる（src/app が、管の揺れの中で draw を呼ぶ）。筆は、コードで描いた仮の絵（管が約 13cm：穂は 3cm ほど）
+import { PINK, Bits, bezierPts, easeOut, heart, pill, rgba, strokePartial } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const STROKE_SEC = 0.42;
 // 紋の形（まん中が 0,0。横 −1〜1・縦 −1.2〜1.5 くらい）。1 画ずつ

@@ -53,7 +53,7 @@ export const bigHipBunnyKit = {
     if (answer === 'accept') addCraze(this, 50);
   },
 
-  /** リアルタイム：揺れるお尻にカーソルを合わせていると、夢中が溜まる（main.js の combat.pointerTile） */
+  /** リアルタイム：揺れるお尻にカーソルを合わせていると、夢中が溜まる（app/loop.js の combat.pointerTile） */
   realtime(dt) {
     const p = this.pointerTile;
     if (!p || this.bound || this.solo || this.defeated || this.climax.isClimax()) return;

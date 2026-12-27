@@ -17,8 +17,8 @@
 //     浸食（data/lewdAllies.js の INVASION）が進むと、南東に天蓋の休憩所（2〜）・帰り道にハートのアーチ（3〜）・勇者のテントまで桃色に（4）
 //   gallery（面影の間）：キャラの立ち姿を並べた石の広間。回想の水晶・図鑑の書架も、ここ（夢で出会った子の記録は、ひとつの部屋に）
 // 調べたときの処理は ui/baseActions.js（interact・warpRoom）。
-import { TILE, DECO } from './generate.js';
 import { DEBUG_ENABLED } from '../core/debugFlag.js';
+import { TILE, DECO } from './tiles.js';
 
 // 置き物（id → 名前・何をするか・どの部屋）
 export const BASE_PROPS = {

@@ -8,13 +8,15 @@
 //   ほかの「はさむ」技との見分け：太ももの古文教師は、2 つのオーブをはさんで、ノードを押し出す。この子は、濃さの管を締めて、濃くする
 //   逃げ道：leaveR マスより離れると、太ももをひらく（上がった濃さは、そのまま）。彼女を倒すと、ひらく。clampTurns ターンで、ひらく
 //   HUD の演出は ui/thighClampFx.js（管を左右からはさむ太もも・黒い短パンのすそ・ニーハイの食いこみ・締まるたびに細くなる管・押し上がる液面・火照る色）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face } from './common.js';
+import { say, busy, waver, colorOf, hud, face } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'thighClampAdventurer';
 const KEY = 'thighClamp';
 
 /** 果てたときの上乗せの倍率（1 〜 1 + mulCap） */
-const mulOf = (c, st) => 1 + Math.min(cfg(c, ID).mulCap ?? 0.3, st.n * (cfg(c, ID).clampMul ?? 0.04));
+const mulOf = (c, st) => 1 + Math.min(kitOf(c, ID).mulCap ?? 0.3, st.n * (kitOf(c, ID).clampMul ?? 0.04));
 
 export const thighClampMech = {
   key: KEY, girl: ID, name: '太もも挟み',
@@ -22,7 +24,7 @@ export const thighClampMech = {
     return { label: `太もも挟み（あと ${Math.max(0, st.left)}）`, detail: `きゅっ ${st.n} 回・締め ${st.stage} 段・果てたら上乗せ ×${mulOf(this, st).toFixed(2)}` };
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (busy(this)) return;
     if (distTo(this, girl) > (C.leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     if (st.left <= 0) { say(this, girl, 'open'); this.acaEnd(KEY, 'done'); return; }
@@ -60,11 +62,11 @@ export const thighClampMech = {
   },
   methods: {
     /** はさむ：濃さの管を、太ももが左右から */
-    thighClampStart(e, turns = cfg(this, ID).clampTurns ?? 8) {
+    thighClampStart(e, turns = kitOf(this, ID).clampTurns ?? 8) {
       if (!alive(this, e) || this.defeated) return null;
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fb8');
       face(this, e);
       const st = this.acaStart(KEY, e, { left: turns, n: 0, stage: 1, lost0: null });
@@ -82,7 +84,7 @@ export const thighClampMech = {
       if (!alive(this, e) || this.defeated) return 0;
       const st = this.aca(KEY) ?? this.thighClampStart(e);
       if (!st || st.by !== e.id) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.n += 1;
       const stage0 = st.stage;
       st.stage = Math.min(C.stageMax ?? 3, Math.max(st.stage, 1 + Math.floor(st.n / Math.max(1, C.stageEvery ?? 3))));
@@ -105,7 +107,7 @@ export const thighClampMech = {
     thighClampTighten(e) {
       const st = this.aca(KEY) ?? this.thighClampStart(e);
       if (!st || st.by !== e?.id) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       if (st.stage < (C.stageMax ?? 3)) {
         st.stage += 1;
         hud(this, KEY, 'tight', { color: st.color, stage: st.stage, n: st.n, mul: mulOf(this, st), left: st.left });
@@ -123,7 +125,7 @@ export const thighClampAdventurerKit = {
   skillHit(e, pl) {
     if (pl.skillId === 'taClamp') this.thighClampStart(e);
     if (pl.skillId === 'taBig') {   // 締めつけ：すぐ 2 回締める
-      const n = cfg(this, ID).bigClamps ?? 2;
+      const n = kitOf(this, ID).bigClamps ?? 2;
       for (let i = 0; i < n; i++) {
         if (i === 0) this.thighClampSqueeze(e);
         else this.later(0.55 * i, () => { if (alive(this, e) && !this.defeated) this.thighClampSqueeze(e, { quiet: true }); });
@@ -135,7 +137,7 @@ export const thighClampAdventurerKit = {
     if (skillId !== 'taAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       if (!this.thighClampTighten(e)) return;
-      const n = cfg(this, ID).askClamps ?? 2;
+      const n = kitOf(this, ID).askClamps ?? 2;
       for (let i = 0; i < n; i++) this.later(0.5 + 0.55 * i, () => { if (alive(this, e) && !this.defeated) this.thighClampSqueeze(e, { quiet: true }); });
       log(this, `自分から、きつく締めてもらった（1 段強くして、${n} 回）`);
     } else if (answer === 'resist') {

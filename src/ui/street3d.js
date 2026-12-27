@@ -9,17 +9,18 @@
 //   屋上（真上から）：防水の屋根・ふちの手すり・室外機・給水塔・天窓（桃色の灯り）・換気の煙突・植木鉢
 //   噴水（立体）：ハートの台座の 2 段の噴水。縁石・水面のさざ波・水の幕・しぶき・水中の桃色の灯り
 //   提灯の綱（立体）：細い通りの上に、建物から建物へ渡した、ハートの提灯の綱（主人公の真上は薄く）
-import { TILE, DECO } from '../dungeon/generate.js';
 import { isEast, drawEastFloor, drawEastRoof, EAST_FURN } from './east3d.js';
 import { cellBox } from './cellBox.js';
 import { meltLayer } from './meltLayer.js';
-import { isAcademy, drawAcademyFloor, drawAcademyRoof, ACADEMY_FURN } from './academy3d.js';
+import { isAcademy, ACADEMY_FURN } from './academy3d.js';
+import { inMap } from '../dungeon/gridMath.js';
+import { hashStreet } from './cellHash.js';
+import { decoHeart } from './drawKit.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { drawAcademyFloor } from './academy/floors.js';
+import { drawAcademyRoof } from './academy/walls.js';
+import { dimPen } from './dimPen.js';
 
-const hash = (x, y, k = 0) => {
-  let n = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-};
 const OUTDOOR = new Set(['plaza', 'rain', 'slum']);
 // 家具（建物ではない壁）
 const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number), ...Object.keys(ACADEMY_FURN).map(Number)]);
@@ -27,17 +28,6 @@ const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.T
 const EAST_SPANS = new Set(['onsen', 'apothecary', 'sakura']);
 const ROADLIKE = new Set([DECO.NONE, DECO.ROAD, DECO.EAVES, DECO.PUDDLE]);
 
-function heart(g, cx, cy, s, col) {
-  g.fillStyle = col;
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy + s * 0.1, cx - s * 0.9, cy - s * 1.1, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.9, cy - s * 1.1, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
-  g.fill();
-}
-
-const inMap = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 /** 建物の壁か（地図の外も建物） */
 export function streetBuildingAt(map, x, y) {
   if (!inMap(map, x, y)) return true;
@@ -89,7 +79,7 @@ function drawCobbles(g, T, px, py, x, y, wet, terrain) {
     const off = (wy % 2) * (SW / 2);
     for (let cx = -SW; cx < T + SW; cx += SW) {
       const sx = px + cx + off;
-      const k = hash(x * 13 + Math.round((cx + off) / SW), wy, 71);
+      const k = hashStreet(x * 13 + Math.round((cx + off) / SW), wy, 71);
       const base = slum ? [58, 50, 52] : [52, 42, 70];
       const v = (k - 0.5) * 16;
       g.fillStyle = `rgb(${base[0] + v | 0},${base[1] + v | 0},${base[2] + v | 0})`;
@@ -102,10 +92,10 @@ function drawCobbles(g, T, px, py, x, y, wet, terrain) {
     }
   }
   // ネオンの映りこみ（縦にのびる、にじんだ光）
-  const h = hash(x, y, 5);
+  const h = hashStreet(x, y, 5);
   if (h < (wet ? 0.32 : 0.16)) {
-    const col = hash(x, y, 6) < 0.5 ? '255,95,210' : hash(x, y, 7) < 0.5 ? '170,120,255' : '255,211,107';
-    const cx = px + T * (0.25 + 0.5 * hash(x, y, 8));
+    const col = hashStreet(x, y, 6) < 0.5 ? '255,95,210' : hashStreet(x, y, 7) < 0.5 ? '170,120,255' : '255,211,107';
+    const cx = px + T * (0.25 + 0.5 * hashStreet(x, y, 8));
     const gr = g.createLinearGradient(0, py, 0, py + T);
     gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.5, `rgba(${col},${wet ? 0.26 : 0.16})`); gr.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gr;
@@ -113,13 +103,13 @@ function drawCobbles(g, T, px, py, x, y, wet, terrain) {
     g.fillRect(cx - 2, py, 4, T);
   }
   // マンホール（ハートの浮き彫り）
-  if (hash(x, y, 91) < 0.035) {
+  if (hashStreet(x, y, 91) < 0.035) {
     const cx = px + T / 2; const cy = py + T / 2;
     g.fillStyle = '#121018'; g.beginPath(); g.arc(cx, cy, T * 0.34, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#3a3448'; g.beginPath(); g.arc(cx, cy, T * 0.31, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#2a2436'; g.lineWidth = 1.5;
     for (let k = 1; k < 3; k++) { g.beginPath(); g.arc(cx, cy, T * 0.31 * k / 3, 0, Math.PI * 2); g.stroke(); }
-    heart(g, cx, cy, 5, '#5a4a6e');
+    decoHeart(g, cx, cy, 5, '#5a4a6e');
     g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(cx - 4, cy - 5, T * 0.2, Math.PI * 1.1, Math.PI * 1.6); g.lineTo(cx, cy); g.fill();
   }
   litter(g, T, px, py, x, y, wet);
@@ -132,7 +122,7 @@ function drawSidewalk(g, map, T, px, py, x, y, wet, terrain) {
   g.fillRect(px, py, T, T);
   const S = T / 2;
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-    const k = hash(x * 2 + i, y * 2 + j, 81);
+    const k = hashStreet(x * 2 + i, y * 2 + j, 81);
     const b = slum ? [66, 58, 58] : [72, 62, 92];
     const v = (k - 0.5) * 14;
     g.fillStyle = `rgb(${b[0] + v | 0},${b[1] + v | 0},${b[2] + v | 0})`;
@@ -152,7 +142,7 @@ function drawSidewalk(g, map, T, px, py, x, y, wet, terrain) {
   if (curb(1, 0)) { g.fillRect(px + T - C, py, C, T); }
   if (curb(-1, 0)) { g.fillRect(px, py, C, T); }
   // 雨水の格子（縁石のそば）
-  if ((curb(0, 1) || curb(0, -1)) && hash(x, y, 93) < 0.12) {
+  if ((curb(0, 1) || curb(0, -1)) && hashStreet(x, y, 93) < 0.12) {
     const gy = curb(0, 1) ? py + T - C - 9 : py + C + 1;
     g.fillStyle = '#0e0a14'; g.fillRect(px + T / 2 - 12, gy, 24, 8);
     g.fillStyle = '#4a4258'; for (let k = 0; k < 6; k++) g.fillRect(px + T / 2 - 11 + k * 4, gy + 1, 2, 6);
@@ -162,19 +152,19 @@ function drawSidewalk(g, map, T, px, py, x, y, wet, terrain) {
 
 /** 散らばったチラシ・花びら・吸い殻（ほどほどに） */
 function litter(g, T, px, py, x, y, wet) {
-  const h = hash(x, y, 101);
+  const h = hashStreet(x, y, 101);
   if (h < 0.07) {
     // 店のチラシ（桃色・ハート）
-    const cx = px + T * (0.2 + 0.6 * hash(x, y, 102)); const cy = py + T * (0.2 + 0.6 * hash(x, y, 103));
-    g.save(); g.translate(cx, cy); g.rotate((hash(x, y, 104) - 0.5) * 1.6);
+    const cx = px + T * (0.2 + 0.6 * hashStreet(x, y, 102)); const cy = py + T * (0.2 + 0.6 * hashStreet(x, y, 103));
+    g.save(); g.translate(cx, cy); g.rotate((hashStreet(x, y, 104) - 0.5) * 1.6);
     g.fillStyle = wet ? '#c87aa8' : '#ffb0d8'; g.fillRect(-6, -8, 12, 16);
-    heart(g, 0, -2, 3, '#ff3d9a');
+    decoHeart(g, 0, -2, 3, '#ff3d9a');
     g.fillStyle = 'rgba(80,20,60,0.6)'; g.fillRect(-4, 4, 8, 1); g.fillRect(-4, 6, 6, 1);
     g.restore();
   } else if (h < 0.17) {
     for (let k = 0; k < 3; k++) {
       g.fillStyle = k % 2 ? 'rgba(255,170,210,0.75)' : 'rgba(255,120,180,0.65)';
-      g.beginPath(); g.ellipse(px + T * hash(x, y, 110 + k), py + T * hash(x, y, 120 + k), 3, 1.8, hash(x, y, 130 + k) * 3, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(px + T * hashStreet(x, y, 110 + k), py + T * hashStreet(x, y, 120 + k), 3, 1.8, hashStreet(x, y, 130 + k) * 3, 0, Math.PI * 2); g.fill();
     }
   }
 }
@@ -195,7 +185,7 @@ function drawPlazaStone(g, T, px, py, x, y, f) {
     const ring = Math.floor(d / (T * 0.34));
     const per = Math.max(6, Math.round((2 * Math.PI * d) / (T * 0.42)));
     const seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * per);
-    const k = hash(ring, seg, 141);
+    const k = hashStreet(ring, seg, 141);
     let r = 62 + (k - 0.5) * 16; let gg = 52 + (k - 0.5) * 14; let b = 86 + (k - 0.5) * 16;
     g.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`;
     g.fillRect(px + i * cell, py + j * cell, cell + 0.5, cell + 0.5);
@@ -216,7 +206,7 @@ function drawPlazaStone(g, T, px, py, x, y, f) {
   }
   g.restore();
   // ところどころ、ハートの象嵌（輪の上）
-  if (f && hash(x, y, 151) < 0.08) heart(g, px + T / 2, py + T / 2, 5, 'rgba(255,140,200,0.35)');
+  if (f && hashStreet(x, y, 151) < 0.08) decoHeart(g, px + T / 2, py + T / 2, 5, 'rgba(255,140,200,0.35)');
   g.fillStyle = 'rgba(255,230,250,0.04)';
   g.fillRect(px, py, T, T);
 }
@@ -226,8 +216,8 @@ function drawMud(g, T, px, py, x, y, debris) {
   g.fillStyle = (x + y) % 2 ? '#3a3026' : '#362c23';
   g.fillRect(px, py, T, T);
   for (let k = 0; k < 14; k++) {
-    g.fillStyle = hash(x * 7 + k, y, 161) < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(120,100,80,0.12)';
-    g.fillRect(px + Math.floor(hash(k, x, 162 + y) * (T - 4)), py + Math.floor(hash(y, k, 163 + x) * (T - 3)), 4, 3);
+    g.fillStyle = hashStreet(x * 7 + k, y, 161) < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(120,100,80,0.12)';
+    g.fillRect(px + Math.floor(hashStreet(k, x, 162 + y) * (T - 4)), py + Math.floor(hashStreet(y, k, 163 + x) * (T - 3)), 4, 3);
   }
   // わだち（2 本）
   g.fillStyle = 'rgba(20,14,10,0.3)';
@@ -235,21 +225,21 @@ function drawMud(g, T, px, py, x, y, debris) {
   if (vert) { g.fillRect(px + T * 0.28, py, 4, T); g.fillRect(px + T * 0.66, py, 4, T); }
   else { g.fillRect(px, py + T * 0.3, T, 4); g.fillRect(px, py + T * 0.68, T, 4); }
   // 水たまり（動かない。濁った水に、桃色の灯りが映る）
-  if (hash(x, y, 171) < 0.14) {
-    const cx = px + T * (0.3 + 0.4 * hash(x, y, 172)); const cy = py + T * (0.35 + 0.3 * hash(x, y, 173));
+  if (hashStreet(x, y, 171) < 0.14) {
+    const cx = px + T * (0.3 + 0.4 * hashStreet(x, y, 172)); const cy = py + T * (0.35 + 0.3 * hashStreet(x, y, 173));
     g.fillStyle = 'rgba(30,24,40,0.85)'; g.beginPath(); g.ellipse(cx, cy, T * 0.26, T * 0.13, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = 'rgba(255,111,174,0.22)'; g.beginPath(); g.ellipse(cx - 3, cy - 1, T * 0.12, T * 0.04, 0, 0, Math.PI * 2); g.fill();
   }
   // 石ころ・空き缶・板切れ
-  for (let k = 0; k < 4; k++) { g.fillStyle = '#5a4e40'; g.fillRect(px + Math.floor(hash(x, y, 180 + k) * (T - 6)), py + Math.floor(hash(x, y, 190 + k) * (T - 6)), 4, 3); }
-  if (hash(x, y, 201) < 0.1) { g.fillStyle = '#8a8a9a'; g.save(); g.translate(px + T * 0.6, py + T * 0.4); g.rotate(hash(x, y, 202) * 3); g.fillRect(-3, -5, 6, 10); g.fillStyle = '#ff6fae'; g.fillRect(-3, -2, 6, 3); g.restore(); }
-  if (debris || hash(x, y, 211) < 0.08) {
+  for (let k = 0; k < 4; k++) { g.fillStyle = '#5a4e40'; g.fillRect(px + Math.floor(hashStreet(x, y, 180 + k) * (T - 6)), py + Math.floor(hashStreet(x, y, 190 + k) * (T - 6)), 4, 3); }
+  if (hashStreet(x, y, 201) < 0.1) { g.fillStyle = '#8a8a9a'; g.save(); g.translate(px + T * 0.6, py + T * 0.4); g.rotate(hashStreet(x, y, 202) * 3); g.fillRect(-3, -5, 6, 10); g.fillStyle = '#ff6fae'; g.fillRect(-3, -2, 6, 3); g.restore(); }
+  if (debris || hashStreet(x, y, 211) < 0.08) {
     g.fillStyle = '#6a5038';
-    g.save(); g.translate(px + T * (0.3 + 0.4 * hash(x, y, 212)), py + T * (0.3 + 0.4 * hash(x, y, 213))); g.rotate(hash(x, y, 214) * 3);
+    g.save(); g.translate(px + T * (0.3 + 0.4 * hashStreet(x, y, 212)), py + T * (0.3 + 0.4 * hashStreet(x, y, 213))); g.rotate(hashStreet(x, y, 214) * 3);
     g.fillRect(-14, -3, 28, 6); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-14, 1, 28, 2);
     g.restore();
   }
-  if (debris) for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#6a5a48' : '#7a6a56'; g.fillRect(px + Math.floor(hash(x, y, i + 220) * (T - 8)), py + Math.floor(hash(x, y, i + 230) * (T - 8)), 7, 5); }
+  if (debris) for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#6a5a48' : '#7a6a56'; g.fillRect(px + Math.floor(hashStreet(x, y, i + 220) * (T - 8)), py + Math.floor(hashStreet(x, y, i + 230) * (T - 8)), 7, 5); }
 }
 
 /** 地下のクラブの床：黒い鏡のようなタイル（2 マスで 1 枚）・ネオンの映りこみ・グラスの跡 */
@@ -258,7 +248,7 @@ function drawClubTile(g, T, px, py, x, y) {
   g.fillRect(px, py, T, T);
   const S = T / 2;
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-    const k = hash(x * 2 + i, y * 2 + j, 401);
+    const k = hashStreet(x * 2 + i, y * 2 + j, 401);
     g.fillStyle = k < 0.5 ? '#3a2a56' : '#443064';
     g.fillRect(px + i * S + 1, py + j * S + 1, S - 2, S - 2);
     // つや（斜めの光）
@@ -266,22 +256,22 @@ function drawClubTile(g, T, px, py, x, y) {
     g.beginPath(); g.moveTo(px + i * S + 1, py + j * S + S - 1); g.lineTo(px + i * S + S * 0.45, py + j * S + 1); g.lineTo(px + i * S + S * 0.6, py + j * S + 1); g.lineTo(px + i * S + 1 + S * 0.15, py + j * S + S - 1); g.closePath(); g.fill();
   }
   // 床に映るネオン（桃色・紫の、にじんだ縦の帯）
-  if (hash(x, y, 411) < 0.3) {
-    const col = hash(x, y, 412) < 0.5 ? '255,95,210' : '150,110,255';
-    const cx = px + T * (0.2 + 0.6 * hash(x, y, 413));
+  if (hashStreet(x, y, 411) < 0.3) {
+    const col = hashStreet(x, y, 412) < 0.5 ? '255,95,210' : '150,110,255';
+    const cx = px + T * (0.2 + 0.6 * hashStreet(x, y, 413));
     const gr = g.createLinearGradient(0, py, 0, py + T);
     gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.5, `rgba(${col},0.18)`); gr.addColorStop(1, `rgba(${col},0)`);
     g.fillStyle = gr; g.fillRect(cx - 6, py, 12, T);
   }
   // こぼれたグラスの輪・紙吹雪
-  if (hash(x, y, 421) < 0.08) { g.strokeStyle = 'rgba(255,150,210,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(px + T * 0.6, py + T * 0.4, 6, 0, Math.PI * 2); g.stroke(); }
-  for (let k = 0; k < 2; k++) if (hash(x, y, 430 + k) < 0.25) { g.fillStyle = ['#ff5fd2', '#ffd36b', '#b46bff'][k % 3]; g.fillRect(px + T * hash(x, y, 440 + k), py + T * hash(x, y, 450 + k), 3, 2); }
+  if (hashStreet(x, y, 421) < 0.08) { g.strokeStyle = 'rgba(255,150,210,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(px + T * 0.6, py + T * 0.4, 6, 0, Math.PI * 2); g.stroke(); }
+  for (let k = 0; k < 2; k++) if (hashStreet(x, y, 430 + k) < 0.25) { g.fillStyle = ['#ff5fd2', '#ffd36b', '#b46bff'][k % 3]; g.fillRect(px + T * hashStreet(x, y, 440 + k), py + T * hashStreet(x, y, 450 + k), 3, 2); }
 }
 /** カジノの絨毯：深紅の地に、金の唐草の格子（2 マスで 1 つの模様）・トランプの印（ハートが多め）・落ちたチップ */
 function drawCasinoCarpet(g, T, px, py, x, y) {
   g.fillStyle = '#4e0e2a';
   g.fillRect(px, py, T, T);
-  for (let k = 0; k < 18; k++) { g.fillStyle = hash(x * 3 + k, y, 501) < 0.5 ? 'rgba(0,0,0,0.1)' : 'rgba(255,160,200,0.04)'; g.fillRect(px + Math.floor(hash(k, x, 502 + y) * (T - 3)), py + Math.floor(hash(y, k, 503 + x) * (T - 2)), 3, 2); }
+  for (let k = 0; k < 18; k++) { g.fillStyle = hashStreet(x * 3 + k, y, 501) < 0.5 ? 'rgba(0,0,0,0.1)' : 'rgba(255,160,200,0.04)'; g.fillRect(px + Math.floor(hashStreet(k, x, 502 + y) * (T - 3)), py + Math.floor(hashStreet(y, k, 503 + x) * (T - 2)), 3, 2); }
   // 金の唐草の格子（ななめの格子。マスの四すみで、となりとつながる）
   g.strokeStyle = 'rgba(217,164,65,0.45)'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(px, py + T / 2); g.lineTo(px + T / 2, py); g.lineTo(px + T, py + T / 2); g.lineTo(px + T / 2, py + T); g.closePath(); g.stroke();
@@ -293,14 +283,14 @@ function drawCasinoCarpet(g, T, px, py, x, y) {
   // まん中の印：ハート（多め）・ダイヤ・スペード・クラブ
   const cx = px + T / 2; const cy = py + T / 2;
   const m = (x * 5 + y * 3) % 6;
-  if (m <= 2) heart(g, cx, cy, 6, 'rgba(255,111,174,0.55)');
+  if (m <= 2) decoHeart(g, cx, cy, 6, 'rgba(255,111,174,0.55)');
   else if (m === 3) { g.fillStyle = 'rgba(255,211,107,0.5)'; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy); g.lineTo(cx, cy + 7); g.lineTo(cx - 5, cy); g.closePath(); g.fill(); }
   else if (m === 4) { g.fillStyle = 'rgba(20,0,10,0.55)'; g.beginPath(); g.moveTo(cx, cy - 7); g.bezierCurveTo(cx + 9, cy - 1, cx + 5, cy + 6, cx, cy + 2); g.bezierCurveTo(cx - 5, cy + 6, cx - 9, cy - 1, cx, cy - 7); g.fill(); g.fillRect(cx - 1, cy + 1, 2, 6); }
   else { g.fillStyle = 'rgba(20,0,10,0.55)'; for (const [ox, oy] of [[0, -3], [-3.5, 1.5], [3.5, 1.5]]) { g.beginPath(); g.arc(cx + ox, cy + oy, 3, 0, Math.PI * 2); g.fill(); } g.fillRect(cx - 1, cy + 1, 2, 6); }
   // 落ちたチップ
-  if (hash(x, y, 511) < 0.06) {
-    const qx = px + T * (0.2 + 0.6 * hash(x, y, 512)); const qy = py + T * (0.2 + 0.6 * hash(x, y, 513));
-    const c = ['#ff3d7f', '#ffd36b', '#ffffff', '#8a6aff'][Math.floor(hash(x, y, 514) * 4)];
+  if (hashStreet(x, y, 511) < 0.06) {
+    const qx = px + T * (0.2 + 0.6 * hashStreet(x, y, 512)); const qy = py + T * (0.2 + 0.6 * hashStreet(x, y, 513));
+    const c = ['#ff3d7f', '#ffd36b', '#ffffff', '#8a6aff'][Math.floor(hashStreet(x, y, 514) * 4)];
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(qx + 1, qy + 2, 6, 4, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = c; g.beginPath(); g.ellipse(qx, qy, 6, 4, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.7)'; g.setLineDash([2, 2]); g.lineWidth = 1; g.beginPath(); g.ellipse(qx, qy, 4.5, 3, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
@@ -310,8 +300,8 @@ function drawCasinoCarpet(g, T, px, py, x, y) {
 function drawVelvet(g, T, px, py, x, y) {
   g.fillStyle = (x + y) % 2 ? '#3a1232' : '#36102e';
   g.fillRect(px, py, T, T);
-  for (let k = 0; k < 16; k++) { g.fillStyle = hash(x * 3 + k, y, 461) < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,140,200,0.05)'; g.fillRect(px + Math.floor(hash(k, x, 462 + y) * (T - 3)), py + Math.floor(hash(y, k, 463 + x) * (T - 2)), 3, 2); }
-  if ((x + y) % 2 === 0) heart(g, px + T / 2, py + T / 2, 4, 'rgba(255,120,200,0.14)');
+  for (let k = 0; k < 16; k++) { g.fillStyle = hashStreet(x * 3 + k, y, 461) < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,140,200,0.05)'; g.fillRect(px + Math.floor(hashStreet(k, x, 462 + y) * (T - 3)), py + Math.floor(hashStreet(y, k, 463 + x) * (T - 2)), 3, 2); }
+  if ((x + y) % 2 === 0) decoHeart(g, px + T / 2, py + T / 2, 4, 'rgba(255,120,200,0.14)');
 }
 
 // ================= 屋上（真上から） =================
@@ -326,7 +316,7 @@ export function drawRoofTile(g, T, x, y, unseen, time, map) {
   g.fillStyle = (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? '#1c1526' : '#1f1829';
   g.fillRect(px, py, T, T);
   g.fillStyle = 'rgba(255,255,255,0.025)';
-  for (let k = 0; k < 6; k++) g.fillRect(px + Math.floor(hash(x, y, 240 + k) * (T - 6)), py + Math.floor(hash(x, y, 250 + k) * (T - 4)), 6, 3);
+  for (let k = 0; k < 6; k++) g.fillRect(px + Math.floor(hashStreet(x, y, 240 + k) * (T - 6)), py + Math.floor(hashStreet(x, y, 250 + k) * (T - 4)), 6, 3);
   g.fillStyle = 'rgba(0,0,0,0.25)';
   if (x % 2 === 0) g.fillRect(px, py, 1, T);
   if (y % 2 === 0) g.fillRect(px, py, T, 1);
@@ -342,16 +332,16 @@ export function drawRoofTile(g, T, x, y, unseen, time, map) {
     if (open(0, -1)) g.fillRect(px, py + 4, T, 2);
     if (open(-1, 0)) g.fillRect(px + 4, py, 2, T);
   }
-  const r = hash(x, y, 50);
+  const r = hashStreet(x, y, 50);
   const cx = px + T / 2; const cy = py + T / 2;
   if (r < 0.1) {
     // 屋上の看板（ネオンの文字の枠。ゆらぐ）
     const cols = ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'];
-    const c = cols[Math.floor(hash(x, y, 51) * cols.length)];
+    const c = cols[Math.floor(hashStreet(x, y, 51) * cols.length)];
     g.fillStyle = '#120c1a'; g.fillRect(px + 8, py + 18, T - 16, 14);
     g.globalAlpha = (unseen ? 0.35 : 0.8) * (0.75 + 0.25 * Math.sin(time * 2 + y));
     g.strokeStyle = c; g.lineWidth = 2; g.strokeRect(px + 9, py + 19, T - 18, 12);
-    heart(g, cx, py + 25, 3.5, c);
+    decoHeart(g, cx, py + 25, 3.5, c);
     g.globalAlpha = 1;
   } else if (r < 0.19) {
     // 室外機（ファンの格子）
@@ -413,7 +403,7 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
   const band = (r0, h0, r1, h1, a0, a1, fill, n = 24) => poly([...ring(r0, h0, a0, a1, n), ...ring(r1, h1, a0, a1, n).reverse()], fill);
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   // 足もとの影
   poly(ring(R + 6, 0), 'rgba(0,0,0,0.28)');
   // 内側の奥の壁（水面から縁の上まで）
@@ -445,7 +435,7 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
       const a = (k / 6) * Math.PI * 2 + 0.4;
       const q = P.ground(cx + Math.cos(a) * (R - RIM - 14), cy + Math.sin(a) * (R - RIM - 14), WATER);
       const tw = 0.6 + 0.4 * Math.sin(time * 2 + k);
-      heart(g, q.x, q.y, 3.2 * q.s, `rgba(255,170,220,${(0.5 * tw).toFixed(3)})`);
+      decoHeart(g, q.x, q.y, 3.2 * q.s, `rgba(255,170,220,${(0.5 * tw).toFixed(3)})`);
     }
     g.restore();
   }
@@ -482,8 +472,8 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
   {
     const p = P.ground(cx, cy, 104);
     const s = 13 * p.s;
-    heart(g, p.x, p.y + s * 0.2, s, '#ff8fc0');
-    heart(g, p.x - s * 0.25, p.y - s * 0.05, s * 0.35, 'rgba(255,235,245,0.7)');
+    decoHeart(g, p.x, p.y + s * 0.2, s, '#ff8fc0');
+    decoHeart(g, p.x - s * 0.25, p.y - s * 0.05, s * 0.35, 'rgba(255,235,245,0.7)');
     g.strokeStyle = '#c84a8a'; g.lineWidth = Math.max(1, 1.2 * p.s);
     g.beginPath(); g.moveTo(p.x, p.y + s * 1.1); g.lineTo(p.x, P.ground(cx, cy, 86).y); g.stroke();
   }
@@ -506,7 +496,7 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2;
     const q = P.ground(cx + Math.cos(a) * (R - RIM / 2), cy + Math.sin(a) * (R - RIM / 2), RIM_H + 0.5);
-    heart(g, q.x, q.y, 2.6 * q.s, 'rgba(255,111,174,0.75)');
+    decoHeart(g, q.x, q.y, 2.6 * q.s, 'rgba(255,111,174,0.75)');
   }
   g.restore();
 }
@@ -529,7 +519,7 @@ export function streetSpans(map, terrain) {
       let y1 = y;
       while (floorAt(x, y1 + 1)) y1++;
       const len = y1 - y + 1;
-      if (len >= 2 && len <= 5 && streetBuildingAt(map, x, y1 + 1) && hash(x, y, 301) < 0.2 && !s.v.some((q) => q.y0 === y && Math.abs(q.x - x) < 4)) s.v.push({ x, y0: y, y1 });
+      if (len >= 2 && len <= 5 && streetBuildingAt(map, x, y1 + 1) && hashStreet(x, y, 301) < 0.2 && !s.v.some((q) => q.y0 === y && Math.abs(q.x - x) < 4)) s.v.push({ x, y0: y, y1 });
       y = y1;
     }
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
@@ -537,7 +527,7 @@ export function streetSpans(map, terrain) {
       let x1 = x;
       while (floorAt(x1 + 1, y)) x1++;
       const len = x1 - x + 1;
-      if (len >= 2 && len <= 5 && streetBuildingAt(map, x1 + 1, y) && hash(x, y, 311) < 0.2 && !s.h.some((q) => q.x0 === x && Math.abs(q.y - y) < 4)) s.h.push({ y, x0: x, x1 });
+      if (len >= 2 && len <= 5 && streetBuildingAt(map, x1 + 1, y) && hashStreet(x, y, 311) < 0.2 && !s.h.some((q) => q.x0 === x && Math.abs(q.y - y) < 4)) s.h.push({ y, x0: x, x1 });
       x = x1;
     }
     for (const q of s.v) { const r = q.y1; if (!s.byRow.has(r)) s.byRow.set(r, []); s.byRow.get(r).push({ kind: 'v', ...q }); }
@@ -563,7 +553,7 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     const under = hero && (q.kind === 'v' ? Math.abs(hero.x - q.x) <= 1 && hero.y >= q.y0 - 1 && hero.y <= q.y1 + 0.5 : Math.abs(hero.y - q.y) <= 1.2 && hero.x >= q.x0 - 1 && hero.x <= q.x1 + 1);
     const vis = map.visible[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0];
     // 2026-12-10：ところどころ、綱でなく屋根つきの渡り廊下（建物と建物をつなぐ空中の橋。窓が桃色に灯る）
-    if (!isEast(terrain) && hash(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
+    if (!isEast(terrain) && hashStreet(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
       // 2026-12-24：下をくぐる主人公・女の子の所だけ溶ける（ui/meltLayer.js。前は、渡り廊下ごと 0.3 に薄くしていて、足もとが隠れていた）
       const v = q.kind === 'v';
       const box = cellBox(P, v ? q.x : (q.x0 + q.x1) / 2, v ? (q.y0 + q.y1) / 2 : q.y, T, camX, camY, { mx: v ? 0.3 : (q.x1 - q.x0) / 2 + 0.3, back: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, front: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, h1: WH * 1.1 });
@@ -602,7 +592,7 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
       g.globalAlpha = (under ? 0.35 : 1) * (vis ? 1 : 0.5);
       g.strokeStyle = 'rgba(30,16,36,0.9)'; g.lineWidth = Math.max(1, p.s);
       g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y + 3 * p.s); g.stroke();
-      if (k % 2) heart(g, p.x, p.y + 7 * p.s, 4.2 * p.s, c);
+      if (k % 2) decoHeart(g, p.x, p.y + 7 * p.s, 4.2 * p.s, c);
       else { g.fillStyle = c; g.beginPath(); g.arc(p.x, p.y + 6 * p.s, 3 * p.s, 0, Math.PI * 2); g.fill(); }
       g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(p.x - 1.2 * p.s, p.y + 4.5 * p.s, 1.4 * p.s, 1.4 * p.s);
     }
@@ -663,7 +653,7 @@ function skyBridge(g, P, x0, y0, x1, y1, WH, time, ew, terrain, seed) {
     const tw = 0.7 + 0.3 * Math.sin(time * 2 + seed);
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha *= tw;
-    heart(g, c.x, c.y, 5 * c.s, '#ff6fb5');
+    decoHeart(g, c.x, c.y, 5 * c.s, '#ff6fb5');
     g.globalCompositeOperation = 'source-over';
   }
 }

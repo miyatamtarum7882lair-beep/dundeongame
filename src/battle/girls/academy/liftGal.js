@@ -9,13 +9,15 @@
 //   逃げ道：leaveR マスより離れると、オーブを返す。彼女を倒しても返る。雫は、自分で踏めば取り戻せる
 //   オーブを、ほかの子が押さえているときは、はずませられない
 //   HUD の演出は ui/liftFx.js（オーブを受ける素足の甲・ひざ・胸・はずむ弧・飛ぶ雫）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld, spillNodes } from './common.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld, spillNodes } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'liftGal';
 const KEY = 'lift';
 
 const free = (c) => !orbHeld(c, 'level', KEY) && !orbHeld(c, 'web', KEY);
-const stageOf = (c, st) => Math.min(3, 1 + Math.floor(st.n / Math.max(1, cfg(c, ID).stageEvery ?? 4)));
+const stageOf = (c, st) => Math.min(3, 1 + Math.floor(st.n / Math.max(1, kitOf(c, ID).stageEvery ?? 4)));
 const PART = { 1: 'foot', 2: 'knee', 3: 'chest' };
 
 export const liftMech = {
@@ -24,7 +26,7 @@ export const liftMech = {
     return { label: `リフティング（あと ${Math.max(0, st.left)}）`, detail: `${st.n} 回・${st.stage} 段目・雫 ${st.drops}` };
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (busy(this)) return;
     if (distTo(this, girl) > (C.leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     if (st.left <= 0) { say(this, girl, 'back'); this.acaEnd(KEY, 'done'); return; }
@@ -40,12 +42,12 @@ export const liftMech = {
   },
   methods: {
     /** リフティングを始める：オーブを、足の甲に乗せる */
-    liftStart(e, turns = cfg(this, ID).liftTurns ?? 6) {
+    liftStart(e, turns = kitOf(this, ID).liftTurns ?? 6) {
       if (!alive(this, e) || this.defeated) return null;
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
       if (!free(this)) return null;   // オーブを、ほかの子が押さえている
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc0');
       face(this, e);
       const st = this.acaStart(KEY, e, { left: turns, n: 0, stage: 1, side: 1, drops: 0, trapped: false });
@@ -66,7 +68,7 @@ export const liftMech = {
       if (!alive(this, e) || this.defeated) return none;
       const st = this.aca(KEY) ?? this.liftStart(e);
       if (!st || st.by !== e.id) return none;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const w = which === 'level' || which === 'web' ? which : st.side > 0 ? 'level' : 'web';
       st.side = w === 'level' ? -1 : 1;
       st.n += 1;
@@ -113,7 +115,7 @@ export const liftGalKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'lgLift') this.liftStart(e);
-    if (pl.skillId === 'lgBig') this.liftMany(e, cfg(this, ID).bigBounces ?? 4);   // ビーチリフティング：4 回はずませる
+    if (pl.skillId === 'lgBig') this.liftMany(e, kitOf(this, ID).bigBounces ?? 4);   // ビーチリフティング：4 回はずませる
   },
   /** 誘い：受けると、3 段目までいっきに。断ると、つま先でオーブをちょんとつついて「つまんな～」 */
   choice(e, skillId, answer) {

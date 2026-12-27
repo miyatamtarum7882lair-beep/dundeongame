@@ -484,7 +484,7 @@ export const ACADEMY_SKILL_OWN = {
   bpScale: 'hud', ksKnead: 'hud', ksKick: 'hud', bmBosom: 'hud', taClamp: 'hud', lgLift: 'hud'
 };
 
-// 技 → その技で出すコマ（data/motions.js の SKILL_MOTIONS に足す。絵が無いコマは、近いコマで出る：main.js の ANIM_FALLBACK）
+// 技 → その技で出すコマ（data/motions.js の SKILL_MOTIONS に足す。絵が無いコマは、近いコマで出る：app/wire/skillFx.js の ANIM_FALLBACK）
 //   依頼文の見出し（data/academyGirlDesigns.js の labels）と同じ対応（2026-12-19 に 18 人ぶん合わせた）：
 //     看板を始める技・得意技・必殺 → skill_signature（看板のコマ）／見せる技 → skill_tell（予告と同じ形）／一撃 → その子の技のコマ（skill_hip・skill_kiss など）
 export const ACADEMY_SKILL_MOTIONS = {

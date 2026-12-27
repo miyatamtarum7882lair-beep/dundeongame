@@ -9,7 +9,6 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { BASE_PROPS, FIXTURE_PROPS } from '../src/dungeon/baseMap.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall, fxLabSkillsOf } from '../src/battle/fxLab.js';
 import { TENTACLE_OF } from '../src/data/tentacles.js';
 import { SKILL_OWN } from '../src/data/strikeFx.js';
@@ -19,6 +18,7 @@ import { KNEADERS } from '../src/data/kneadLines.js';
 import { OTAMA_CASTERS } from '../src/data/otamaLines.js';
 import { STATUSES } from '../src/data/conditioning.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 function setup(kind = 'kick') {
   const save = createDefaultSave();

@@ -8,24 +8,8 @@
 //   夜桜の舞台（sakura）：桜の公園。真ん中に舞台と、それを囲む灯籠。花びらの小道・池と橋。まわりは町家
 //   湖畔の浜（lakeside）：地図の上は湖（通れない・見える）。砂浜・湖へのびる桟橋・浜の日傘と岩・遊歩道・茶屋の並び
 //   楼閣の庭（pavilion）：最後の階（ボスの階）。南の門から、灯籠の並ぶ参道が楼閣へ。左右に池と桜。楼閣の前の石の壇が、ボスの場所
-import { TILE, DECO } from './generate.js';
-import { bfsDistances } from './gridMath.js';
-
-export function floorConnected(w, h, tiles) {
-  const walk = (x, y) => x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== TILE.WALL;
-  let s = -1;
-  let total = 0;
-  for (let k = 0; k < tiles.length; k++) {
-    if (tiles[k] === TILE.WALL) continue;
-    total += 1;
-    if (s < 0) s = k;
-  }
-  if (s < 0) return true;
-  const dist = bfsDistances(w, h, walk, s % w, Math.floor(s / w));
-  let n = 0;
-  for (let k = 0; k < tiles.length; k++) if (tiles[k] !== TILE.WALL && dist[k] >= 0) n += 1;
-  return n === total;
-}
+import { TILE, DECO } from './tiles.js';
+import { floorConnected } from './terrainKit.js';
 
 /** 掘る道具（学園の区画 dungeon/academyTerrains.js でも使う） */
 export function kit(w, h, tiles, deco) {

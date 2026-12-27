@@ -17,8 +17,8 @@ import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { expFocusOf } from './combatClimax.js';
 import { pick as pickOne } from '../core/util.js';
+import { expFocusOf } from './climax/common.js';
 
 // 女の子のひとこと（どの子が言ってもよい形）
 const BRAND_LINES = ['ふふ……これで、ずーっとわたしのもの♡', '刻んじゃった♡ ……もう、消えないよ', 'ほら、しるし。……わたしを見るたびに、うずくからね', 'もう、ほかの子じゃ満足できないね♡', 'おめでとう♡ ……今日から、わたしの'];
@@ -412,7 +412,7 @@ export const bindPulseMethods = {
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.35, mode: 'edge', life: 1.4, inSec: 0.05 });
     this.fx({ type: 'flash', color, alpha: 0.35 });
     this.fx({ type: 'shake', power: 0.8 });
-    // 名前と効果は、画面上部の紋章（main.js drawSameAttrEmblem）に出す
+    // 名前と効果は、画面上部の紋章（src/app drawSameAttrEmblem）に出す
     // 同じ部位の子たちが、声をそろえる
     const same = bound.binders.filter((x) => x.attr === attrs[0]);
     const chorus = SAME_ATTR_TIERS[attrs[0]]?.chorus ?? [];

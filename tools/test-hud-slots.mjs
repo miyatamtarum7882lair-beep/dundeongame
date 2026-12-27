@@ -20,7 +20,7 @@ const input = { pointer: { overCanvas: true, x: 0, y: 0 } };
 const hud = createHudSlots({ B, save, combat: c, clock: { time: 1 }, input, isTitle: () => false, atBase: () => false });
 hud.draw(g);
 const kinds = new Set();
-for (let y = 74; y < hud.bottom; y += 8) for (let x = 16; x < 300; x += 8) {
+for (let y = 74; y < hud.bottom; y += 8) for (let x = 16; x < 420; x += 8) {
   const s = hud.slotAt(x, y);
   if (!s) continue;
   input.pointer.x = x; input.pointer.y = y;

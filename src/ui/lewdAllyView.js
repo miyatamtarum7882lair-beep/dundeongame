@@ -6,9 +6,8 @@ import { LEWD_ALLIES, LEWD_WEBS, LEWD_TECHS, LEWD_RELEASE, LEWD_GESTURES, TECH_B
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { figureOf, choiceCard } from './companionView.js';
-import { el, button, closeButton, typewriter, floatAnim } from './uiKit.js';
-
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
+import { el, closeButton, typewriter, floatAnim } from './uiKit.js';
+import { pickSafe } from '../core/util.js';
 
 /**
  * @param {{ id: string, B, save, playSE?, onPortrait?: () => void, onChange?, onClose?, afterRun?: boolean }} o
@@ -60,7 +59,7 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     tw?.skip();
     tw = typewriter(text, `「${line ?? ''}」`, { onDone: () => { more.style.opacity = '1'; if (extra) note.textContent = extra; } });
   };
-  const say = (key, extra = '') => speak(pick(C.lines[key]), extra);
+  const say = (key, extra = '') => speak(pickSafe(C.lines[key]), extra);
   // 台詞を続けて言う（クリックで次へ）
   const sayAll = (lines) => { queue.push(...lines.slice(1)); speak(lines[0]); };
   win.addEventListener('click', () => {

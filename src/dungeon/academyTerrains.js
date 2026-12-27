@@ -10,9 +10,9 @@
 //   図書室と音楽室（bookMusic・中）：図書室（本棚の列と、まん中の読書の広場）・音楽室（舞台とグランドピアノ・長椅子）・練習室
 //   寮と裏庭の社（dormShrine・外）：北に裏庭（芝・参道・社・灯籠・桜・池）。南に寮（まん中の廊下の両がわに、小さな部屋とベッド）
 //   生徒会室（councilRoom・中）：最後の階（ボスの階）。玄関ホールから、赤い絨毯の廊下が生徒会室へ。大きな机の前が、ボスの場所。出口は机の奥
-import { TILE, DECO } from './generate.js';
 import { bfsDistances } from './gridMath.js';
 import { kit, scatter, shuffle, wrap as wrapStart } from './eastTerrains.js';
+import { TILE, DECO } from './tiles.js';
 
 const mk = (x, y, w, h, extra = {}) => ({ x, y, w, h, cx: x + Math.floor(w / 2), cy: y + Math.floor(h / 2), ...extra });
 /** 部屋の種類の表（見た目 ui/academy3d.js が、机・棚の絵を選ぶ） */

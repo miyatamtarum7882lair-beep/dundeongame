@@ -6,8 +6,10 @@
 //   大歯車（立体）：鉄の台の上に立つ、大小ふたつの噛みあった真鍮の歯車。ゆっくり回る
 //   柱時計（立体）：背の高い、こげ茶の柱時計。文字盤と、ガラスの窓の中で揺れる振り子
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const clockRoomAt = (exp, x, y) => roomOfKindAt(exp, 'clock', x, y);
 
@@ -45,7 +47,7 @@ export function drawClockFloor(g, exp, map, x, y, T, stairs, time) {
   const r = clockRoomAt(exp, x, y);
   // こげ茶の板張り（横の板）
   for (let s = 0; s < T; s += 12) {
-    const v = hash(x, y * 8 + s / 12);
+    const v = hashRoom(x, y * 8 + s / 12);
     g.fillStyle = v < 0.5 ? '#3e2a1c' : '#46301f';
     g.fillRect(px, py + s, T, 11);
     g.fillStyle = 'rgba(0,0,0,0.3)';
@@ -115,7 +117,7 @@ function clockWallFace(T, WH, v) {
     g.fillStyle = '#2e1e14';
     g.fillRect(0, 0, T, WH);
     for (let xx = 0; xx < T; xx += 16) {
-      g.fillStyle = hash(xx, v) < 0.5 ? '#36241a' : '#32211a';
+      g.fillStyle = hashRoom(xx, v) < 0.5 ? '#36241a' : '#32211a';
       g.fillRect(xx, 0, 15, WH);
     }
     g.fillStyle = '#8a6a2a';
@@ -184,7 +186,7 @@ export function drawCogPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, dim =
   const cy = y0 + T / 2;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, T * 0.45, T * 0.16, 0.4);
   // 鉄の台と、軸受けの柱
   box(g, P, cx - T * 0.42, cy - 8, cx + T * 0.42, cy + 8, 0, 8, '#4a4450', '#3a3440', '#2e2a34');
@@ -216,7 +218,7 @@ export function drawGrandClockPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
   const WD1 = '#5a3420', WD2 = '#3e2214', WD3 = '#2e180e';
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.35 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + D + 2, W + 6, 6, 0.4);
   box(g, P, cx - W - 2, cy - D - 2, cx + W + 2, cy + D + 2, 0, 10, WD1, WD2, WD3);
   box(g, P, cx - W + 2, cy - D, cx + W - 2, cy + D, 10, 82, WD1, WD2, WD3);

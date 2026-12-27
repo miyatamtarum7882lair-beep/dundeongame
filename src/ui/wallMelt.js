@@ -8,6 +8,7 @@
 //   穴：{ x, y, rx, ry（画面の論理の座標。寄りの前）, y0, rows（効く行：y0 より手前へ rows 行。はしの 1 行は、なめらかに）, k（強さ 0〜1）, kind（0 壁・木・建物、1 台・置き物、2 どれでも、3 薄い壁だけ）}
 //   面の種類：0 壁・木・建物、THIN 薄い壁（すぐ裏に床がある。壁の穴も受ける）、1 台・置き物
 import { HOLES, HOLE_IN, glHoles } from './glScene.js';
+import { clamp01 } from '../core/util.js';
 
 export const THIN = 0.25;   // 薄い壁（面の種類）
 
@@ -32,7 +33,6 @@ export function meltHole(spec, at, row, kind, k = 1) {
   return { x: at.x, y: at.y - spec.up * at.s, rx: spec.rx * at.s, ry: spec.ry * at.s, y0: row, rows: spec.rows, k: spec.k * k, kind };
 }
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** その行・その種類の面に、穴がどれだけ効くか（0〜1） */
 const holeOn = (h, row, kind) => ((h.kind < 1.5 ? Math.abs(h.kind - kind) > 0.5 : h.kind > 2.5 && (kind < 0.1 || kind > 0.5)) ? 0 : clamp01(row - h.y0) * clamp01(h.y0 + h.rows + 1 - row));
 /** 穴 1 つが、その点・その行の面を、どれだけ残すか（0〜1）。ui/glScene.js のシェーダーと同じ式 */

@@ -5,10 +5,10 @@
 //   囲い：くすんだ紫の石の壁。薬瓶の棚（光る瓶）・吊るした薬草・羊皮紙の図
 //   大釜（立体）：三本脚の鉄の大釜。下で火が燃え、桃色の薬がぶくぶく煮える。ハートの泡と、紫の湯気
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
-
-export const labRoomAt = (exp, x, y) => roomOfKindAt(exp, 'lab', x, y);
+import { cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 /** 魔法陣の真ん中のマス（まわり 8 マスが、ぜんぶ魔法陣）。明かりの地図でも使う */
 export function runeCenterAt(map, x, y) {
@@ -21,16 +21,23 @@ function runeCenterNear(map, x, y) {
   return null;
 }
 
-/** 魔法陣の絵（真ん中が原点）。円・巡る文字・星・ハート */
-function runeCircle(g, T, time) {
+/**
+ * 魔法陣の絵（真ん中が原点）。2026-12-27：円と文字の輪・星・ハートの 3 枚を、いちどだけ描いておき、回して重ねる。
+ *   前は、毎コマ、ぼかし付きの線と文字を裏の絵に描き直して、9 マスに切り分けて貼っていた（1 コマ 4〜7 ms）
+ */
+const RUNE_K = 2;   // 回すとにじむので、2 倍の細かさで描いておく
+const runeLayer = (name, T, blur, paint) => cachedArt(`lab:rune:${name}:${T}`, T * 3 * RUNE_K, T * 3 * RUNE_K, (g) => {
+  g.scale(RUNE_K, RUNE_K);
+  g.translate(T * 1.5, T * 1.5);
   g.shadowColor = '#c08aff';
-  g.shadowBlur = 8;
-  // 外の二重の円と、巡る文字（ゆっくり、左回り）
+  g.shadowBlur = blur * RUNE_K;
+  paint(g);
+});
+/** 外の二重の円と、巡る文字 */
+const runeRing = (T) => runeLayer('ring', T, 8, (g) => {
   g.strokeStyle = 'rgba(214,180,255,0.85)';
   g.lineWidth = 2;
   for (const r of [T * 1.42, T * 1.18]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
-  g.save();
-  g.rotate(-time * 0.15);
   g.fillStyle = 'rgba(255,190,235,0.9)';
   g.font = `${Math.round(T * 0.2)}px serif`;
   g.textAlign = 'center';
@@ -43,10 +50,9 @@ function runeCircle(g, T, time) {
     g.fillText(GLYPHS[k % GLYPHS.length], 0, 0);
     g.restore();
   }
-  g.restore();
-  // 星（右回り）と、内の円
-  g.save();
-  g.rotate(time * 0.25);
+});
+/** 星と、内の円 */
+const runeStar = (T) => runeLayer('star', T, 8, (g) => {
   g.strokeStyle = 'rgba(255,140,210,0.9)';
   g.lineWidth = 2.5;
   g.beginPath();
@@ -59,33 +65,37 @@ function runeCircle(g, T, time) {
   g.strokeStyle = 'rgba(214,180,255,0.8)';
   g.lineWidth = 1.5;
   g.beginPath(); g.arc(0, 0, T * 0.46, 0, Math.PI * 2); g.stroke();
+});
+const runeHeart = (T) => runeLayer('heart', T, 14, (g) => heart(g, 0, 0, T * 0.2, 'rgba(255,111,174,0.85)'));
+
+/** 魔法陣 1 つ（cx, cy が真ん中） */
+function runeCircle(g, cx, cy, T, time) {
+  g.save();
+  g.imageSmoothingEnabled = true;
+  g.translate(cx, cy);
+  const put = (img, rot, k = 1) => { if (!img) return; const S = T * 1.5 * k; g.rotate(rot); g.drawImage(img, -S, -S, S * 2, S * 2); g.rotate(-rot); };
+  put(runeRing(T), -time * 0.15);   // ゆっくり、左回り
+  put(runeStar(T), time * 0.25);    // 右回り
+  g.translate(0, 2);
+  put(runeHeart(T), 0, 1 + 0.08 * Math.sin(time * 2));   // 息をするように、ふくらむ
   g.restore();
-  // 真ん中のハート（息をするように、ふくらむ）
-  g.shadowBlur = 14;
-  const b = 1 + 0.08 * Math.sin(time * 2);
-  heart(g, 0, 2, T * 0.2 * b, 'rgba(255,111,174,0.85)');
 }
-const rune = { c: null, T: 0, time: NaN };
-/** その時刻の魔法陣の絵（3 マス四方。同じフレームの、ほかの魔法陣・マスでも使う） */
-function runeArt(T, time) {
-  if (typeof document === 'undefined') return null;
-  if (!rune.c || rune.T !== T) {
-    rune.c = document.createElement('canvas');
-    rune.c.width = rune.c.height = T * 3;
-    rune.T = T;
-    rune.time = NaN;
+/** 見えている魔法陣のマス（cells：[x, y, x, y, …]）に、魔法陣を描く。はしのマスがまだ見えていなければ、見えているマスだけに */
+export function drawRunes(g, map, cells, T, time) {
+  const by = new Map();
+  for (let i = 0; i < cells.length; i += 2) {
+    const c = runeCenterNear(map, cells[i], cells[i + 1]);
+    if (!c) continue;
+    const key = c.y * map.w + c.x;
+    if (!by.has(key)) by.set(key, { c, at: [] });
+    by.get(key).at.push(cells[i], cells[i + 1]);
   }
-  if (rune.time !== time) {
-    const g = rune.c.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, T * 3, T * 3);
+  for (const { c, at } of by.values()) {
     g.save();
-    g.translate(T * 1.5, T * 1.5);
-    runeCircle(g, T, time);
+    if (at.length < 18) { g.beginPath(); for (let i = 0; i < at.length; i += 2) g.rect(at[i] * T, at[i + 1] * T, T, T); g.clip(); }
+    runeCircle(g, (c.x + 0.5) * T, (c.y + 0.5) * T, T, time);
     g.restore();
-    rune.time = time;
   }
-  return rune.c;
 }
 
 const GLYPHS = ['♡', '☽', '✶', '♀', '☿', '✧', '♢', '☾'];
@@ -100,29 +110,29 @@ export function drawLabFloor(g, exp, map, x, y, T, stairs, time) {
   for (let k = 0; k < 4; k++) {
     const sx = (k % 2) * (T / 2);
     const sy = (k >> 1) * (T / 2);
-    const v = hash(x * 2 + (k % 2), y * 2 + (k >> 1), 3);
+    const v = hashRoom(x * 2 + (k % 2), y * 2 + (k >> 1), 3);
     g.fillStyle = v < 0.33 ? '#2e2440' : v < 0.66 ? '#2a2038' : '#32284a';
     g.fillRect(px + sx + 1, py + sy + 1, T / 2 - 2, T / 2 - 2);
   }
   // 白墨の走り書き
-  if (hash(x, y, 1) < 0.3) {
+  if (hashRoom(x, y, 1) < 0.3) {
     g.strokeStyle = 'rgba(230,220,255,0.28)';
     g.lineWidth = 1.2;
-    const cx = px + 12 + hash(x, y, 2) * (T - 24);
-    const cy = py + 12 + hash(y, x, 2) * (T - 24);
+    const cx = px + 12 + hashRoom(x, y, 2) * (T - 24);
+    const cy = py + 12 + hashRoom(y, x, 2) * (T - 24);
     g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.moveTo(cx - 10, cy + 10); g.lineTo(cx + 14, cy + 4); g.lineTo(cx + 10, cy); g.stroke();
     g.fillStyle = 'rgba(230,220,255,0.35)';
     g.font = '10px serif';
-    g.fillText(GLYPHS[Math.floor(hash(x, y, 4) * GLYPHS.length)], cx - 3, cy + 3.5);
+    g.fillText(GLYPHS[Math.floor(hashRoom(x, y, 4) * GLYPHS.length)], cx - 3, cy + 3.5);
   }
   // こぼれた薬のしみ
-  if (hash(x, y, 7) < 0.14) {
-    const cx = px + 12 + hash(x, y, 8) * (T - 24);
-    const cy = py + 12 + hash(y, x, 8) * (T - 24);
-    const col = hash(x, y, 9) < 0.5 ? 'rgba(255,90,170,0.35)' : 'rgba(160,110,255,0.35)';
+  if (hashRoom(x, y, 7) < 0.14) {
+    const cx = px + 12 + hashRoom(x, y, 8) * (T - 24);
+    const cy = py + 12 + hashRoom(y, x, 8) * (T - 24);
+    const col = hashRoom(x, y, 9) < 0.5 ? 'rgba(255,90,170,0.35)' : 'rgba(160,110,255,0.35)';
     g.fillStyle = col;
-    g.beginPath(); g.ellipse(cx, cy, 11, 7, hash(x, y, 10) * 3, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, cy, 11, 7, hashRoom(x, y, 10) * 3, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.arc(cx + 12, cy + 4, 3, 0, Math.PI * 2); g.fill();
   }
   // 魔法陣：3×3 の真ん中を中心に、マスごとに切り取って描く
@@ -141,13 +151,7 @@ export function drawLabFloor(g, exp, map, x, y, T, stairs, time) {
       gl.addColorStop(1, 'rgba(155,107,255,0)');
       g.fillStyle = gl;
       g.fillRect(px, py, T, T);
-      // 2026-12-04（軽量化）：魔法陣は、フレームごとに 1 回だけ描いて、マスごとに切り取って貼る（前は 9 マスそれぞれで、ぼかしと文字を描き直していた）
-      const art = runeArt(T, time);
-      if (art) g.drawImage(art, px - (cx - art.width / 2), py - (cy - art.height / 2), T, T, px, py, T, T);
-      else {
-        g.translate(cx, cy);
-        runeCircle(g, T, time);
-      }
+      if (time >= 0) runeCircle(g, cx, cy, T, time);   // time < 0：覚えておく絵（魔法陣は、あとで drawRunes が重ねる）
       g.restore();
     }
   }
@@ -166,7 +170,7 @@ function labWallFace(T, WH, v) {
     for (let yy = 0, row = 0; yy < WH; yy += 18, row++) {
       const off = row % 2 ? T / 4 : 0;
       for (let xx = -off; xx < T; xx += T / 2) {
-        const sh = hash(Math.round(xx), row, v);
+        const sh = hashRoom(Math.round(xx), row, v);
         g.fillStyle = sh < 0.33 ? '#3a2e48' : sh < 0.66 ? '#342a42' : '#40344e';
         g.fillRect(xx + 1, yy + 1, T / 2 - 2, 16);
       }
@@ -182,7 +186,7 @@ function labWallFace(T, WH, v) {
         g.fillRect(6, sy + 24, T - 12, 4);
         for (let k = 0; k < 4; k++) {
           const bx = 12 + k * ((T - 24) / 4) + 3;
-          const hh = 10 + hash(k, s, v) * 10;
+          const hh = 10 + hashRoom(k, s, v) * 10;
           const col = ['#ff6fae', '#b88aff', '#8ae0ff', '#ffb0e0'][(k + s) % 4];
           const gl = g.createRadialGradient(bx + 4, sy + 24 - hh / 2, 0, bx + 4, sy + 24 - hh / 2, 10);
           gl.addColorStop(0, col + '88');
@@ -241,7 +245,7 @@ function labWallFace(T, WH, v) {
       g.fillStyle = sky;
       g.beginPath(); g.moveTo(wx, wy + wh); g.lineTo(wx, wy + 14); g.arc(T / 2, wy + 14, ww / 2, Math.PI, 0); g.lineTo(wx + ww, wy + wh); g.closePath(); g.fill();
       g.fillStyle = '#fff';
-      for (let k = 0; k < 5; k++) g.fillRect(wx + 3 + hash(k, 1) * (ww - 6), wy + 6 + hash(1, k) * (wh - 12), 1.5, 1.5);
+      for (let k = 0; k < 5; k++) g.fillRect(wx + 3 + hashRoom(k, 1) * (ww - 6), wy + 6 + hashRoom(1, k) * (wh - 12), 1.5, 1.5);
       g.fillStyle = '#1a1424';
       g.fillRect(T / 2 - 1, wy, 2, wh);
     }
@@ -268,16 +272,8 @@ export function labWallArt(T, WH, x, y) {
 // 2026-12-04：大きく、豪華に作り直し。床に回る魔法陣・金の獣の脚・大きな桃色の炎・紫の胴に金の帯と宝石・
 //   ハートの取っ手・金の縁・光る薬・ひとりでにかき混ぜる金のおたま・足もとの薬瓶。点滅はさせない（どれも、ゆっくり動く）
 export const CAULDRON_H = 64;
-export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, dim = false } = {}) {
-  const TAU = Math.PI * 2;
-  const cx = x0 + T / 2;
-  const cy = y0 + T / 2 + 2;
-  const R = T * 0.46;
-  const H0 = 12;
-  const H1 = CAULDRON_H;
-  g.save();
-  g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+/** 床の魔法陣 */
+function drawMagicRing({ g, P, time, TAU, cx, cy, R }) {
   // ---- 床の魔法陣（ゆっくり回る） ----
   const ring = (rr, col, w) => {
     g.strokeStyle = col;
@@ -298,6 +294,10 @@ export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, 
     heart(g, q.x, q.y, 3.2 * q.s, i % 2 ? 'rgba(255,214,120,0.85)' : 'rgba(255,111,174,0.9)');
   }
   shadowEllipse(g, P, cx, cy + 3, R + 10, R * 0.55, 0.45);
+}
+
+/** 金の獣の脚 */
+function drawFeet({ g, P, TAU, cx, cy, R, H0 }) {
   // ---- 金の獣の脚（三本・玉の足） ----
   for (const an of [Math.PI * 0.5, Math.PI * 1.17, Math.PI * 1.83]) {
     const lx = cx + Math.cos(an) * R * 0.72;
@@ -309,6 +309,10 @@ export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, 
     g.fillStyle = 'rgba(255,255,255,0.5)';
     g.beginPath(); g.arc(f.x - 1.3 * f.s, f.y - 2.4 * f.s, 1.3 * f.s, 0, TAU); g.fill();
   }
+}
+
+/** 火：薪と桃色の炎 */
+function drawFire({ g, P, time, seed, cx, cy }) {
   // ---- 火（薪と、大きな桃色の炎） ----
   {
     const f = P.ground(cx, cy, 2);
@@ -332,6 +336,119 @@ export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, 
     g.fillRect(f.x - 38 * f.s, f.y - 38 * f.s, 76 * f.s, 76 * f.s);
     g.restore();
   }
+}
+
+/** 煮える薬・うず・泡 */
+function drawBrew({ g, time, seed, TAU, R, t }) {
+  // 煮える薬（光る）
+  const pot = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, R * t.s);
+  pot.addColorStop(0, '#ffc2e4');
+  pot.addColorStop(0.5, '#ff6fb8');
+  pot.addColorStop(1, '#9a2a78');
+  g.fillStyle = pot;
+  g.beginPath(); g.ellipse(t.x, t.y + 0.5 * t.s, (R - 1.5) * t.s, (R - 1.5) * 0.42 * t.s, 0, 0, TAU); g.fill();
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const pg = g.createRadialGradient(t.x, t.y - 6 * t.s, 0, t.x, t.y - 6 * t.s, R * 1.5 * t.s);
+  pg.addColorStop(0, 'rgba(255,150,210,0.35)');
+  pg.addColorStop(1, 'rgba(255,150,210,0)');
+  g.fillStyle = pg;
+  g.fillRect(t.x - R * 1.5 * t.s, t.y - R * 1.5 * t.s - 6 * t.s, R * 3 * t.s, R * 3 * t.s);
+  g.restore();
+  // うず（ゆっくり回る）
+  g.strokeStyle = 'rgba(255,230,245,0.55)';
+  g.lineWidth = Math.max(1, 1.2 * t.s);
+  for (let k = 0; k < 2; k++) {
+    g.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const u = i / 20;
+      const an = time * 1.1 + k * Math.PI + u * Math.PI * 1.6;
+      const rr = (R - 4) * (0.25 + 0.7 * u);
+      const px = t.x + Math.cos(an) * rr * t.s;
+      const py = t.y + Math.sin(an) * rr * 0.42 * t.s;
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.stroke();
+  }
+  // ぶくぶく（泡が、ふくらんで弾ける）
+  for (let k = 0; k < 8; k++) {
+    const ph = (time * 0.8 + k / 8 + hashRoom(k, seed)) % 1;
+    const bx = t.x + (hashRoom(seed, k) - 0.5) * R * 1.3 * t.s;
+    const by = t.y + (hashRoom(k, seed + 1) - 0.5) * R * 0.45 * t.s;
+    g.fillStyle = `rgba(255,210,240,${0.85 * (1 - ph)})`;
+    g.beginPath(); g.arc(bx, by - ph * 4 * t.s, (1.6 + ph * 3.5) * t.s, 0, TAU); g.fill();
+  }
+}
+
+/** ひとりでにかき混ぜる、金のおたま */
+function drawLadle({ g, P, time, seed, TAU, cx, cy, R, H1 }) {
+  // ひとりでにかき混ぜる、金のおたま
+  {
+    const an = time * 0.9 + seed;
+    const tip = P.ground(cx + Math.cos(an) * R * 0.42, cy + Math.sin(an) * R * 0.42, H1 - 2);
+    const top = P.ground(cx + Math.cos(an) * R * 0.78, cy + Math.sin(an) * R * 0.78, H1 + 36);
+    g.strokeStyle = '#8a6420';
+    g.lineWidth = Math.max(2, 3.6 * tip.s);
+    g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(top.x, top.y); g.stroke();
+    g.strokeStyle = '#ffd36b';
+    g.lineWidth = Math.max(1, 1.6 * tip.s);
+    g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(top.x, top.y); g.stroke();
+    heart(g, top.x, top.y - 2 * top.s, 4.5 * top.s, '#ff4fa3');
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath(); g.ellipse(tip.x, tip.y, 6 * tip.s, 2.4 * tip.s, 0, 0, TAU); g.fill();
+  }
+}
+
+/** 立ちのぼる湯気 */
+function drawSteam({ g, P, time, seed, TAU, cx, cy, H1 }) {
+  // 立ちのぼる湯気と、ハートの泡
+  for (let k = 0; k < 7; k++) {
+    const ph = (time * 0.3 + k / 7 + hashRoom(seed, k, 2)) % 1;
+    const q = P.ground(cx + Math.sin(time * 1.2 + k * 2.3 + seed) * 12, cy, H1 + 6 + ph * 95);
+    const a = Math.sin(ph * Math.PI);
+    g.fillStyle = `rgba(200,150,255,${0.26 * a})`;
+    g.beginPath(); g.ellipse(q.x, q.y, (9 + ph * 14) * q.s, (6 + ph * 8) * q.s, 0, 0, TAU); g.fill();
+    if (k % 2 === 0) heart(g, q.x, q.y, (3.5 + ph * 2.5) * q.s, `rgba(255,111,174,${0.85 * a})`);
+  }
+}
+
+/** 足もとの薬瓶 */
+function drawBottles({ g, P, TAU, cx, cy, R }) {
+  // 足もとの薬瓶（三本）
+  const bottle = (bx, by, col) => {
+    const q = P.ground(bx, by, 0);
+    const s = q.s;
+    g.fillStyle = 'rgba(20,8,14,0.3)';
+    g.beginPath(); g.ellipse(q.x, q.y, 6 * s, 2.4 * s, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.beginPath(); g.arc(q.x, q.y - 5.5 * s, 5.5 * s, 0, TAU); g.fill();
+    g.fillStyle = col;
+    g.beginPath(); g.arc(q.x, q.y - 4.5 * s, 4.5 * s, 0, Math.PI); g.fill();
+    g.fillRect(q.x - 4.5 * s, q.y - 6 * s, 9 * s, 1.6 * s);
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.fillRect(q.x - 1.6 * s, q.y - 14 * s, 3.2 * s, 4.5 * s);
+    heart(g, q.x, q.y - 15.5 * s, 2.6 * s, '#ffd36b');
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    g.beginPath(); g.arc(q.x - 2 * s, q.y - 7.5 * s, 1.2 * s, 0, TAU); g.fill();
+  };
+  bottle(cx - R * 1.15, cy + R * 1.2, 'rgba(255,79,163,0.9)');
+  bottle(cx + R * 1.3, cy + R * 1.05, 'rgba(155,107,255,0.9)');
+  bottle(cx - R * 1.55, cy + R * 0.1, 'rgba(255,211,107,0.9)');
+}
+
+export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, dim = false } = {}) {
+  const TAU = Math.PI * 2;
+  const cx = x0 + T / 2;
+  const cy = y0 + T / 2 + 2;
+  const R = T * 0.46;
+  const H0 = 12;
+  const H1 = CAULDRON_H;
+  g.save();
+  g.globalAlpha *= alpha;
+  if (dim) g = dimPen(g);
+  drawMagicRing({ g, P, time, TAU, cx, cy, R });
+  drawFeet({ g, P, TAU, cx, cy, R, H0 });
+  drawFire({ g, P, time, seed, cx, cy });
   // ---- 胴：丸くふくらんだ紫の釜 ----
   const b = P.ground(cx, cy, H0);
   const m = P.ground(cx, cy, (H0 + H1) * 0.5);
@@ -392,87 +509,9 @@ export function drawCauldronPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, 
   rimG.addColorStop(1, '#8a6420');
   g.fillStyle = rimG;
   g.beginPath(); g.ellipse(t.x, t.y, (R + 3.5) * t.s, (R + 3.5) * 0.42 * t.s, 0, 0, TAU); g.fill();
-  // 煮える薬（光る）
-  const pot = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, R * t.s);
-  pot.addColorStop(0, '#ffc2e4');
-  pot.addColorStop(0.5, '#ff6fb8');
-  pot.addColorStop(1, '#9a2a78');
-  g.fillStyle = pot;
-  g.beginPath(); g.ellipse(t.x, t.y + 0.5 * t.s, (R - 1.5) * t.s, (R - 1.5) * 0.42 * t.s, 0, 0, TAU); g.fill();
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  const pg = g.createRadialGradient(t.x, t.y - 6 * t.s, 0, t.x, t.y - 6 * t.s, R * 1.5 * t.s);
-  pg.addColorStop(0, 'rgba(255,150,210,0.35)');
-  pg.addColorStop(1, 'rgba(255,150,210,0)');
-  g.fillStyle = pg;
-  g.fillRect(t.x - R * 1.5 * t.s, t.y - R * 1.5 * t.s - 6 * t.s, R * 3 * t.s, R * 3 * t.s);
-  g.restore();
-  // うず（ゆっくり回る）
-  g.strokeStyle = 'rgba(255,230,245,0.55)';
-  g.lineWidth = Math.max(1, 1.2 * t.s);
-  for (let k = 0; k < 2; k++) {
-    g.beginPath();
-    for (let i = 0; i <= 20; i++) {
-      const u = i / 20;
-      const an = time * 1.1 + k * Math.PI + u * Math.PI * 1.6;
-      const rr = (R - 4) * (0.25 + 0.7 * u);
-      const px = t.x + Math.cos(an) * rr * t.s;
-      const py = t.y + Math.sin(an) * rr * 0.42 * t.s;
-      if (i) g.lineTo(px, py); else g.moveTo(px, py);
-    }
-    g.stroke();
-  }
-  // ぶくぶく（泡が、ふくらんで弾ける）
-  for (let k = 0; k < 8; k++) {
-    const ph = (time * 0.8 + k / 8 + hash(k, seed)) % 1;
-    const bx = t.x + (hash(seed, k) - 0.5) * R * 1.3 * t.s;
-    const by = t.y + (hash(k, seed + 1) - 0.5) * R * 0.45 * t.s;
-    g.fillStyle = `rgba(255,210,240,${0.85 * (1 - ph)})`;
-    g.beginPath(); g.arc(bx, by - ph * 4 * t.s, (1.6 + ph * 3.5) * t.s, 0, TAU); g.fill();
-  }
-  // ひとりでにかき混ぜる、金のおたま
-  {
-    const an = time * 0.9 + seed;
-    const tip = P.ground(cx + Math.cos(an) * R * 0.42, cy + Math.sin(an) * R * 0.42, H1 - 2);
-    const top = P.ground(cx + Math.cos(an) * R * 0.78, cy + Math.sin(an) * R * 0.78, H1 + 36);
-    g.strokeStyle = '#8a6420';
-    g.lineWidth = Math.max(2, 3.6 * tip.s);
-    g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(top.x, top.y); g.stroke();
-    g.strokeStyle = '#ffd36b';
-    g.lineWidth = Math.max(1, 1.6 * tip.s);
-    g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(top.x, top.y); g.stroke();
-    heart(g, top.x, top.y - 2 * top.s, 4.5 * top.s, '#ff4fa3');
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.beginPath(); g.ellipse(tip.x, tip.y, 6 * tip.s, 2.4 * tip.s, 0, 0, TAU); g.fill();
-  }
-  // 立ちのぼる湯気と、ハートの泡
-  for (let k = 0; k < 7; k++) {
-    const ph = (time * 0.3 + k / 7 + hash(seed, k, 2)) % 1;
-    const q = P.ground(cx + Math.sin(time * 1.2 + k * 2.3 + seed) * 12, cy, H1 + 6 + ph * 95);
-    const a = Math.sin(ph * Math.PI);
-    g.fillStyle = `rgba(200,150,255,${0.26 * a})`;
-    g.beginPath(); g.ellipse(q.x, q.y, (9 + ph * 14) * q.s, (6 + ph * 8) * q.s, 0, 0, TAU); g.fill();
-    if (k % 2 === 0) heart(g, q.x, q.y, (3.5 + ph * 2.5) * q.s, `rgba(255,111,174,${0.85 * a})`);
-  }
-  // 足もとの薬瓶（三本）
-  const bottle = (bx, by, col) => {
-    const q = P.ground(bx, by, 0);
-    const s = q.s;
-    g.fillStyle = 'rgba(20,8,14,0.3)';
-    g.beginPath(); g.ellipse(q.x, q.y, 6 * s, 2.4 * s, 0, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.beginPath(); g.arc(q.x, q.y - 5.5 * s, 5.5 * s, 0, TAU); g.fill();
-    g.fillStyle = col;
-    g.beginPath(); g.arc(q.x, q.y - 4.5 * s, 4.5 * s, 0, Math.PI); g.fill();
-    g.fillRect(q.x - 4.5 * s, q.y - 6 * s, 9 * s, 1.6 * s);
-    g.fillStyle = 'rgba(255,255,255,0.45)';
-    g.fillRect(q.x - 1.6 * s, q.y - 14 * s, 3.2 * s, 4.5 * s);
-    heart(g, q.x, q.y - 15.5 * s, 2.6 * s, '#ffd36b');
-    g.fillStyle = 'rgba(255,255,255,0.8)';
-    g.beginPath(); g.arc(q.x - 2 * s, q.y - 7.5 * s, 1.2 * s, 0, TAU); g.fill();
-  };
-  bottle(cx - R * 1.15, cy + R * 1.2, 'rgba(255,79,163,0.9)');
-  bottle(cx + R * 1.3, cy + R * 1.05, 'rgba(155,107,255,0.9)');
-  bottle(cx - R * 1.55, cy + R * 0.1, 'rgba(255,211,107,0.9)');
+  drawBrew({ g, time, seed, TAU, R, t });
+  drawLadle({ g, P, time, seed, TAU, cx, cy, R, H1 });
+  drawSteam({ g, P, time, seed, TAU, cx, cy, H1 });
+  drawBottles({ g, P, TAU, cx, cy, R });
   g.restore();
 }

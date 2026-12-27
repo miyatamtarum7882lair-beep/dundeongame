@@ -6,17 +6,16 @@
 //         閉じたら数ターンの予告のあと「囲まれ絶頂」：限界の外なら、我慢を溶かされて限界へ。限界なら、輪の子たちに果てさせられる
 //   sos   偽の SOS：遠くで、冒険者が助けを呼ぶ（本物の SOS と同じ印）。近づくと、隠れていた子たちが飛び出す罠。
 //         見分け方：本物は、見えるところに来れば捕まっている冒険者が見える。偽物は、印だけで誰もいない
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev, bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
-const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged;
 
 const DIVE_HIT = {
@@ -83,7 +82,7 @@ export const lossEventMethods = {
     e.tacticCd = turn + (C.cdTurns ?? 6);
     const hit = hero.tx === tac.hx && hero.ty === tac.hy && !this.bound;
     // 降りる先：印のマスのとなりで、空いていて、いちばん近いマス
-    const land = DIRS8.map(([dx, dy]) => ({ x: tac.hx + dx, y: tac.hy + dy }))
+    const land = AROUND8.map(([dx, dy]) => ({ x: tac.hx + dx, y: tac.hy + dy }))
       .filter((p) => ex.walk(p.x, p.y) && (!ex.unitAt(p.x, p.y) || ex.unitAt(p.x, p.y) === e) && reachOk(ex.map, tac.hx, tac.hy, p.x, p.y))   // 2026-12-12：印のマスと同じ高さに降りる
       .sort((a, b) => chebyshev(a.x, a.y, hero.tx, hero.ty) - chebyshev(b.x, b.y, hero.tx, hero.ty) || chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
     if (!land) return undefined;
@@ -94,7 +93,7 @@ export const lossEventMethods = {
     e.fromX = land.x;
     e.fromY = land.y;
     e.moveTo(land.x, land.y);
-    e.glide = { fx: x0, fy: y0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.38 };
+    e.glide = { fx: x0, fy: y0, at: nowSec(), dur: 0.38 };
     e.perch = false;   // もう、降りてきた
     e.sniper = false;
     e.lured = true;
@@ -144,7 +143,7 @@ export const lossEventMethods = {
     const hero = ex.hero;
     const out = { girls: [], free: 0, gaps: [], walls: 0 };
     if (!hero) return out;
-    for (const [dx, dy] of DIRS8) {
+    for (const [dx, dy] of AROUND8) {
       const x = hero.tx + dx;
       const y = hero.ty + dy;
       const u = ex.unitAt(x, y);
@@ -341,14 +340,14 @@ export const lossEventMethods = {
       const d = dist[y * map.w + x];
       if (d < (C.minDist ?? 7) || d > (C.maxDist ?? 16) || map.isVisible(x, y) || ex.unitAt(x, y) || !ex.walk(x, y)) continue;
       let open = 0;
-      for (const [dx, dy] of DIRS8) if (ex.walk(x + dx, y + dy) && !ex.unitAt(x + dx, y + dy)) open += 1;
+      for (const [dx, dy] of AROUND8) if (ex.walk(x + dx, y + dy) && !ex.unitAt(x + dx, y + dy)) open += 1;
       if (open >= 5) cands.push({ x, y, d });
     }
     if (!cands.length) return false;
     const spot = pick(cands);
     // 隠れる場所：印のまわり 1〜2 マス（見えない所）
     const hideAt = [];
-    for (let r = 1; r <= 2; r++) for (const [dx, dy] of DIRS8) {
+    for (let r = 1; r <= 2; r++) for (const [dx, dy] of AROUND8) {
       const x = spot.x + dx * r;
       const y = spot.y + dy * r;
       if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });

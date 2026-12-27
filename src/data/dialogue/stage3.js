@@ -2,17 +2,7 @@
 // ステージ 3 の 15 人（docs/stage3/design.md）の台詞。技の台詞（skillLines）は data/stage3Girls.js の表から作る。
 //   主人公はしゃべらない。心の中は、女の子が代わりに言う（drain・climaxStart など）
 import { STAGE3_TABLE } from '../stage3Girls.js';
-
-/** 表から、技の台詞（使うとき・ため）を作る */
-function skillLinesOf(id) {
-  const out = {};
-  for (const [sid, , , kind, line] of STAGE3_TABLE[id].skills) {
-    if (!line) continue;
-    const list = Array.isArray(line) ? line : [line];
-    out[sid] = ['big', 'ult', 'center', 'sig'].includes(kind) ? { windup: list[0], use: list } : { use: list };
-  }
-  return out;
-}
+import { skillLinesOf } from './shortForm.js';
 
 const RAW = {
   witchSuccubus: {
@@ -358,5 +348,5 @@ const RAW = {
 export const STAGE3_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {
   ...d,
   choice: { skillId: STAGE3_TABLE[id].skills.find((s) => s[3] === 'ask')[0], ...d.choice },
-  skillLines: skillLinesOf(id)
+  skillLines: skillLinesOf(STAGE3_TABLE[id])
 }]));

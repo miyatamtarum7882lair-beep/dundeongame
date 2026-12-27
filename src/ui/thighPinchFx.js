@@ -6,7 +6,8 @@
 //   レベルのオーブからは、白い雫がひとすじ、左の太ももを伝って流れ落ちる。
 //   待っているあいだは、太ももが、しゅり、と小さくこすれる。誘いを断ると、ひざを少しだけ閉じてみせて、開く（はさまない）。
 //   太ももは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：太ももは、遠近で小さめ
-import { PINK, NODE_BLUE, Bits, clamp01, easeInOut, easeOut, drop, hill, pill, rgba } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, easeInOut, easeOut, drop, hill, pill, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const TIGHTS = { light: '#c89078', mid: '#8a5644', shade: '#5c3629', deep: '#3a2018' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };

@@ -8,16 +8,16 @@ import { placeMist } from './pinkBreathImp.js';
 import { lineageOf } from '../../data/lineages.js';
 
 const GOLD = '#ffd36b';
-const say = (c, e, key, delay = 0) => {
+export const say = (c, e, key, delay = 0) => {
   const line = afterLine(e.speciesId, key);
   if (line) c.later(delay, () => { if (c.exp.units.includes(e)) c.speak(e, line); });
 };
-const callout = (c, u, text, size = 22, color = GOLD, delay = 0.2) => c.fx({ type: 'callout', delay, x: c.body(u).x, y: c.head(u).y - 60, text, color, size, wobble: 0.08, life: 2.0 });
+export const callout = (c, u, text, size = 22, color = GOLD, delay = 0.2) => c.fx({ type: 'callout', delay, x: c.body(u).x, y: c.head(u).y - 60, text, color, size, wobble: 0.08, life: 2.0 });
 const heroCallout = (c, text, color, size = 20, delay = 0.4) => {
   const h = c.exp.hero;
   c.fx({ type: 'callout', delay, x: c.body(h).x, y: c.head(h).y - 80, text, color, size, wobble: 0.06, life: 2.2 });
 };
-const girlsNear = (c, e, r, self = false) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && (self || u !== e) && !u.decoyOf && chebyshev(u.tx, u.ty, e.tx, e.ty) <= r);
+export const girlsNear = (c, e, r, self = false) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && (self || u !== e) && !u.decoyOf && chebyshev(u.tx, u.ty, e.tx, e.ty) <= r);
 const passFx = (c, from, to, color = GOLD) => {
   const a = c.body(from);
   const b = c.body(to);

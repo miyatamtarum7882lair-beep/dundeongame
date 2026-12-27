@@ -5,7 +5,7 @@
 //   四角より外に描くと、そこにあった壁が、雫の上に貼られてしまう。雫の絵を大きくしたら、SPILL_BOX も広げること。
 //   雫は、包みを外して描くので、glSceneDebug.checkBox では追えない（だから、画素で測る）。
 //   返す値：{ worst（いちばん外まで描いた所。px。負なら四角の中）, rows（種類ごと）, errs, drawn }
-const dv = await import('/src/ui/dungeonView.js');
+const { drawSpillGround, spillBox } = await import('/src/ui/view/spills.js');
 const { persp } = await import('/src/ui/perspective.js');
 const g0 = window.__game;
 const view = g0.dungeonView;
@@ -53,12 +53,12 @@ for (const part of ['body', 'ground']) for (const [label0, proto] of KINDS) {
           // 高さのある床では、床の水たまり・しぶき・光も、同じ四角の中に描く（寝かせて）。ここでは、寝かせずに重ねて、広いほうで測る
           c.save();
           c.translate(q.x, q.y); c.scale(q.s, q.s); c.translate(-((h.tx + 0.5) * T), -(h.ty * T + T * 0.7));
-          dv.drawSpillGround(c, s, T, time, 0);
+          drawSpillGround(c, s, T, time, 0);
           c.restore();
         }
         const bb = bboxOf();
         if (bb[2] < 0) continue;
-        const box = dv.spillBox(q, T, part === 'ground');
+        const box = spillBox(q, T, part === 'ground');
         const d = [box[0] - bb[0], box[1] - bb[1], bb[2] - box[2], bb[3] - box[3]];
         const edge = [bb[0] <= 0, bb[1] <= 0, bb[2] >= W - 1, bb[3] >= H - 1];   // 画面の端で切れた辺は、数えない
         r.n += 1;

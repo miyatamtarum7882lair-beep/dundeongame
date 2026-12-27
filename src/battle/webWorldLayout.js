@@ -11,6 +11,7 @@ import { WEB_SLOTS, LINEAGES, LINEAGE_IDS, WEB_LINKS, WEB_NEIGHBORS, lineageOf }
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SUMMON_IDS } from '../data/summonGirls.js';
 import { LEWD_ALLY_IDS } from '../data/lewdAllies.js';
+import { seeded } from '../core/util.js';
 
 // 系統の外の区画（2026-12-12）：召喚の子・堕ちた仲間・エロ仲間も、全体図に席を持つ（系統の連携・陣形・かんむりには入らない）
 //   kind：girl＝ふつうのウェブ（data/skillTrees.js。隣の子と結び・三つ結びを作る）・fallenAlly／lewdAlly＝自分のウェブ（data/fallenWebs.js・data/lewdAllies.js。結びは作らない）
@@ -37,14 +38,6 @@ const bondable = (p) => p.id && (p.kind ?? 'girl') === 'girl';
 export const WORLD_SPACING = 1450;   // 隣り合うウェブの真ん中どうしの間（ウェブの半径はおよそ 455。間の結びのノードが、両方のウェブから離れる）
 const ASPECT = 1.45;                 // 横長に敷く（画面に合わせる）
 const JITTER = 55;                   // 規則正しく並びすぎないよう、少しずらす
-
-/** 0〜1 の決まった乱数（ui/webDraw.js の seeded と同じ計算） */
-export function seeded(seed, k) {
-  let h = 2166136261;
-  const str = `${seed}:${k}`;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ((h >>> 0) % 10000) / 10000;
-}
 
 // ---- 六角形の格子（軸座標 q, r） ----
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];

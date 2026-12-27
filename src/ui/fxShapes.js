@@ -3,7 +3,7 @@
 // 色は呼び出し側で fillStyle / strokeStyle に入れておく。
 
 import { shapePath } from './drawnBox.js';
-const HEART = shapePath('M0 0.9 C-1.3 0.1 -0.9 -0.9 0 -0.35 C0.9 -0.9 1.3 0.1 0 0.9 Z');
+export const HEART = shapePath('M0 0.9 C-1.3 0.1 -0.9 -0.9 0 -0.35 C0.9 -0.9 1.3 0.1 0 0.9 Z');
 const PETAL = shapePath('M0 -1 C0.62 -0.55 0.62 0.45 0 1 C-0.62 0.45 -0.62 -0.55 0 -1 Z');
 const LIPS_TOP = shapePath('M-1 0 C-0.6 -0.55 -0.25 -0.6 0 -0.3 C0.25 -0.6 0.6 -0.55 1 0 C0.4 0.05 -0.4 0.05 -1 0 Z');
 const LIPS_BOTTOM = shapePath('M-1 0 C-0.5 0.7 0.5 0.7 1 0 C0.4 0.12 -0.4 0.12 -1 0 Z');

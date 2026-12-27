@@ -9,24 +9,20 @@
 //     操り糸（スキルの封印）・再起動（一度だけ、倒れても起き上がり、まわりの雫を吸いこむ）
 //   小生意気な天使（smugAngel）：採点（'smugAngel.score'。誘いを受ける・拘束から逃げる・採点で減点。点が低いほど吸う）。
 //     ざこ認定（30 点以下）：その階の子みんなに居場所が知られる。天使の檻（結界）。さかさまの祝福（我慢のゆるみ）
-import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { reachOk } from '../../../dungeon/levels.js';
-import { pick, addMeter } from '../common.js';
+import { pick, addMeter, turnOf, kitOf, sayFrom } from '../common.js';
 import { SKILL_DEFS } from '../../../data/skills.js';
 import { ATTR_WEAKNESS } from '../../../data/weaknesses.js';
 
-const turnOf = (c) => c.exp.turnCount ?? 0;
-const say = (c, e, key) => { const l = STAGE4_DIALOGUE[e.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
-const cfg = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};   // スキルウェブの cfg を重ねた数値
+const say = sayFrom(STAGE4_DIALOGUE);
 /** 主人公が、その子に背中を向けているか */
 const backTo = (c, e) => {
   const h = c.exp.hero;
   const d = h.dir ?? { dx: 0, dy: 1 };
   return (e.tx - h.tx) * (d.dx ?? 0) + (e.ty - h.ty) * (d.dy ?? 0) < 0;
 };
-const faceAway = (c, e) => { const h = c.exp.hero; h.setDir(Math.sign(h.tx - e.tx) || 1, Math.sign(h.ty - e.ty)); };
 const faceTo = (c, e) => { const h = c.exp.hero; h.setDir(Math.sign(e.tx - h.tx) || 1, Math.sign(e.ty - h.ty)); };
 
 // ---------------- メイド長 ----------------
@@ -66,9 +62,9 @@ export const headMaidKit = {
       if (t) this.warpArm(e, t, { label: 'お呼び出し', delay: 1, color: '#e0a030' });
     }
     if (pl.skillId === 'hmOrder') {
-      this.save.currentRun.hmRule = { until: turnOf(this) + (cfg(this, HM).ruleTurns ?? 2), by: e.id };
+      this.save.currentRun.hmRule = { until: turnOf(this) + (kitOf(this, HM).ruleTurns ?? 2), by: e.id };
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 96, text: `言いつけ：じっとしていなさい（${cfg(this, HM).ruleTurns ?? 2} ターン。歩くと、おしかり）`, color: '#e0a030', size: 16, life: 2.2 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 96, text: `言いつけ：じっとしていなさい（${kitOf(this, HM).ruleTurns ?? 2} ターン。歩くと、おしかり）`, color: '#e0a030', size: 16, life: 2.2 });
       this.emit('se', { id: 'menuBell', tx: e.tx, ty: e.ty, gain: 0.7 });
     }
     if (pl.skillId === 'hmUlt') {
@@ -105,7 +101,7 @@ export const headMaidKit = {
     const m = menuOf(this);
     const attr = SKILL_DEFS[skillId]?.attr;
     let k = 1;
-    if (m.i < 5 && attr === m.order[m.i]) k *= cfg(this, HM).dishMul ?? 1.2;
+    if (m.i < 5 && attr === m.order[m.i]) k *= kitOf(this, HM).dishMul ?? 1.2;
     if (m.scold) k *= 2;
     return k;
   },
@@ -144,7 +140,7 @@ export const maskedNunKit = {
   /** 背を向けて、お尻を揺らす（その番は、それだけ） */
   act(e) {
     if (this.bound) return false;
-    const C = cfg(this, MN);
+    const C = kitOf(this, MN);
     const d = chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty);
     if (d < 2 || d > (C.lookRange ?? 4) || this.meter(SIN) >= (C.sinAt ?? 4) || Math.random() >= (C.showBack ?? 0.45)) return false;
     showBack(this, e);
@@ -160,14 +156,14 @@ export const maskedNunKit = {
       if (e.kind !== 'enemy' || e.hp <= 0 || e.speciesId !== MN || this.bound) continue;
       const hero = this.exp.hero;
       if (this.insideCage?.(e.id, '懺悔室')) { showBack(this, e); faceTo(this, e); }
-      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > (cfg(this, MN).lookRange ?? 4) || !this.exp.map.isVisible?.(e.tx, e.ty)) continue;
+      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > (kitOf(this, MN).lookRange ?? 4) || !this.exp.map.isVisible?.(e.tx, e.ty)) continue;
       if (!turnedAway(this, e) || !lookingAt(this, e)) continue;
       const n = this.gearCount?.('sinRosary') ? 2 : 1;
       const after = sinUp(this, n);
       const b = this.body(e);
       this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 60, text: `見てしまった罪 +${n}（${Math.floor(after)}）`, color: '#a070e0', size: 15, life: 1.3, rise: 8 });
       this.emit('se', { id: 'royalBell', tx: e.tx, ty: e.ty, gain: 0.4 });
-      if (after >= (cfg(this, MN).sinAt ?? 4) && !e.mnWarned) { e.mnWarned = true; say(this, e, 'sin'); }
+      if (after >= (kitOf(this, MN).sinAt ?? 4) && !e.mnWarned) { e.mnWarned = true; say(this, e, 'sin'); }
     }
   },
   skillHit(e, pl) {
@@ -179,7 +175,7 @@ export const maskedNunKit = {
     if (skillId !== 'mnPunish') return;
     const sin = Math.floor(this.meter(SIN));
     if (sin > 0) {
-      const n = Math.max(1, Math.round(sin * (cfg(this, MN).spillPerSin ?? 1)));
+      const n = Math.max(1, Math.round(sin * (kitOf(this, MN).spillPerSin ?? 1)));
       this.later(0.6, () => { if (this.bound) this.spillFrom?.(e, n, { near: true, label: `見てしまった罪の数だけ、こぼれる（${sin}）`, log: `お尻の懺悔：見てしまった罪の数だけ、こぼれた（${n}）` }); });
     }
     this.setMeter(SIN, 0);
@@ -189,12 +185,12 @@ export const maskedNunKit = {
     if (answer === 'accept') { this.setMeter(SIN, 0); this.gainWeakness?.('hip', 2, { delay: 0.6 }); }
   },
   drainMul(e, skillId) {
-    return skillId === 'mnBig' || skillId === 'mnPunish' ? 1 + (cfg(this, MN).sinDrain ?? 0.15) * this.meter(SIN) : 1;
+    return skillId === 'mnBig' || skillId === 'mnPunish' ? 1 + (kitOf(this, MN).sinDrain ?? 0.15) * this.meter(SIN) : 1;
   },
   weights(e, actions) {
     const sin = this.meter(SIN);
     for (const a of actions) {
-      if (a.skillId === 'mnPunish') a.weight *= sin >= (cfg(this, MN).sinAt ?? 4) ? 5 : 0.5;
+      if (a.skillId === 'mnPunish') a.weight *= sin >= (kitOf(this, MN).sinAt ?? 4) ? 5 : 0.5;
       if (a.skillId === 'mnRoom') a.weight = this.barriers?.().some((b) => b.owner === e.id) ? 0 : a.weight;
       if (a.skillId === 'mnBig') a.weight = sin >= 3 ? a.weight * 2 : a.weight * 0.3;
     }
@@ -217,7 +213,7 @@ function syncedDoll(c) {
   return d;
 }
 /** まわりの女の子（人形のほか。lureRange マス以内） */
-const flirtersOf = (c, d) => c.exp.units.filter((u) => u !== d && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && chebyshev(u.tx, u.ty, d.tx, d.ty) <= (cfg(c, LX).lureRange ?? 6));
+const flirtersOf = (c, d) => c.exp.units.filter((u) => u !== d && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && chebyshev(u.tx, u.ty, d.tx, d.ty) <= (kitOf(c, LX).lureRange ?? 6));
 function unsync(c, d, why) {
   const run = c.save.currentRun;
   if (!run.lxSync) return;
@@ -231,7 +227,7 @@ function unsync(c, d, why) {
 }
 /** いちゃいちゃ：その子と人形。その感覚が、主人公に伝わる */
 function flirt(c, u, d) {
-  const C = cfg(c, LX);
+  const C = kitOf(c, LX);
   const hero = c.exp.hero;
   const th = c.theme(u);
   u.setDir?.(d.tx - u.tx, d.ty - u.ty);
@@ -281,7 +277,7 @@ export const latexDollKit = {
   /** 密着：拘束が解けても、数ターン吸い続ける */
   bindEnd(e, b, reason) {
     if (reason !== 'escape' || (b?.skillId !== 'lxCling' && b?.skillId !== 'lxVacuum')) return;
-    this.save.currentRun.lxStick = { by: e.id, until: turnOf(this) + (cfg(this, LX).stickTurns ?? 3) };
+    this.save.currentRun.lxStick = { by: e.id, until: turnOf(this) + (kitOf(this, LX).stickTurns ?? 3) };
     const hb = this.body(this.exp.hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 84, text: 'ラバーが、まだ吸いついている……（密着）', color: '#9a80e0', size: 16, life: 1.8 });
     this.emit('se', { id: 'latexSqueak', tx: e.tx, ty: e.ty });
@@ -301,13 +297,13 @@ export const latexDollKit = {
     if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1 && Math.random() < 0.5) return false;   // となりの主人公も、ときどき攻める
     const dist = chebyshev(u.tx, u.ty, d.tx, d.ty);
     if (dist <= 1) { flirt(this, u, d); return true; }
-    if (dist <= (cfg(this, LX).lureRange ?? 6)) return Boolean(this.exp.stepTowardUnit?.(u, d));
+    if (dist <= (kitOf(this, LX).lureRange ?? 6)) return Boolean(this.exp.stepTowardUnit?.(u, d));
     return false;
   },
   turnEnd() {
     const st = this.save.currentRun.lxStick;
     const stick = st && st.until >= turnOf(this) ? this.exp.units.find((u) => u.id === st.by && u.hp > 0) : null;
-    if (stick && !this.bound) this.gimmickDrain(stick, cfg(this, LX).stickMp ?? 0.03, 'bust', '密着');
+    if (stick && !this.bound) this.gimmickDrain(stick, kitOf(this, LX).stickMp ?? 0.03, 'bust', '密着');
     // 同期：まわりの子がいなくなれば、ほどける
     const d = syncedDoll(this);
     if (d && !flirtersOf(this, d).length) unsync(this, d, 'free');
@@ -316,7 +312,7 @@ export const latexDollKit = {
   damaged(e) {
     if (e.hp > 0 || e.lxRebooted) return;
     e.lxRebooted = true;
-    e.hp = Math.max(1, Math.round(e.maxHp * (cfg(this, LX).rebootHp ?? 0.4)));
+    e.hp = Math.max(1, Math.round(e.maxHp * (kitOf(this, LX).rebootHp ?? 0.4)));
     let n = 0;
     for (const s of [...(this.spills?.() ?? [])]) if (!this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= 2) { this.spillPick(e, s); n += 1; }
     const b = this.body(e);
@@ -355,7 +351,7 @@ const deduct = (c, e, n, why) => {
     c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 44, text: `${why}：−${n}点（いま ${scoreOf(c)} 点）`, color: '#c040c0', size: 14, life: 1.3, rise: 6 });
     c.emit('se', { id: 'smugBuzz', tx: e.tx, ty: e.ty, gain: 0.7 });
   }
-  if (scoreOf(c) <= (cfg(c, SA).zakoAt ?? 30) && !c.save.currentRun.saZako) {
+  if (scoreOf(c) <= (kitOf(c, SA).zakoAt ?? 30) && !c.save.currentRun.saZako) {
     c.save.currentRun.saZako = true;
     for (const u of c.exp.units) if (u.kind === 'enemy' && u.hp > 0) { u.noticed = true; u.lured = true; }
     const hb = c.body(c.exp.hero);
@@ -368,7 +364,7 @@ const deduct = (c, e, n, why) => {
 export const smugAngelKit = {
   id: SA,
   skillHit(e, pl) {
-    if (pl.skillId === 'saScore') deduct(this, e, cfg(this, SA).scorePer ?? 10, '採点');
+    if (pl.skillId === 'saScore') deduct(this, e, kitOf(this, SA).scorePer ?? 10, '採点');
     if (pl.skillId === 'saCage' && !this.bound) this.placeBarrier(e, { shape: 'cage', r: 1, turns: 5, hp: 2, label: '天使の檻' });
     if (pl.skillId === 'saBless') this.handleEvents(this.conditions.addStatus('manaLeak', 3), e, pl.skillId);
   },
@@ -380,8 +376,8 @@ export const smugAngelKit = {
   },
   drainMul(e) {
     const low = (100 - scoreOf(this)) / 100;
-    const cage = this.insideCage?.(e.id, '天使の檻') ? cfg(this, SA).cageMul ?? 1.2 : 1;
-    return (1 + (cfg(this, SA).lowDrain ?? 0.4) * low) * cage;
+    const cage = this.insideCage?.(e.id, '天使の檻') ? kitOf(this, SA).cageMul ?? 1.2 : 1;
+    return (1 + (kitOf(this, SA).lowDrain ?? 0.4) * low) * cage;
   },
   weights(e, actions) {
     const zako = this.save.currentRun.saZako;

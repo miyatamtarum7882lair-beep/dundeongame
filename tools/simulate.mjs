@@ -70,7 +70,7 @@ const watcher = args.includes('--check') ? createWatch() : null;
 const ALLIES = args.includes('--allies');
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
-const BOUND_MOVE = !args.includes('--no-bound-move');   // 拘束中の、まわりの子の動き（ゲームでは main.js の timeMode が動かす）
+const BOUND_MOVE = !args.includes('--no-bound-move');   // 拘束中の、まわりの子の動き（ゲームでは app/wire/bound.js の timeMode が動かす）
 const SKILL_TALLY = { uses: {}, picks: {}, relics: {}, rares: {} };
 // 群れ：敵の数を CROWD 倍に（援軍の上限も）。監査：敵の行動予測（頭上の予告）と、実際の行動を突き合わせる
 const CROWD = Number(opt('crowd', 1));

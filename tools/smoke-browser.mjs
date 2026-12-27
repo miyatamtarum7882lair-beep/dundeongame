@@ -1,15 +1,16 @@
 // File: tools/smoke-browser.mjs
 // 実際のゲームを、ブラウザで起動して確かめる（2026-12-04）。npm run smoke
-//   ロジックのテスト（run-tests.mjs）では通らない、画面描画・UI・main.js のイベント配線を通す。
+//   ロジックのテスト（run-tests.mjs）では通らない、画面描画・UI・src/app のイベント配線を通す。
 //   1. vite の開発サーバーを立てる → 2. Edge / Chrome を見えない状態で開く（DevTools の口で操る。追加の部品は要らない）
 //   3. タイトル → 「冒険を始める」→ 拠点 → ステージごとに入って、主人公を数十歩動かす（敵の番・戦闘・演出が回る）
 //   4. そのあいだのエラー（例外・console.error）を集めて、あれば失敗。画面を tools/out/smoke/ に撮る
 //   ブラウザの場所：環境変数 SMOKE_BROWSER（無ければ、Edge・Chrome のふつうの場所を探す）
 //   引数：--no-companions（仲間の場面を飛ばす）・--stages dungeon,meadow（既定は全ステージ）・--steps 40（1 ステージで歩く数）・--keep（ブラウザを閉じない）・--self-check（わざと例外を起こして、拾えるか確かめる）
+//     --out 出す先（2 本に分けて同時に動かすときは、必ず別の所へ。既定は tools/out/smoke）
 //     --max-ms 50（1 コマの処理の時間の上限。遅いコマ 5% の速さがこれを越えたら失敗）
 //     --cpu 20（CPU を 20 倍遅くして流す。遅い PC・仮想マシンでだけ落ちるときの再現用。重さの上限は見ない。2026-12-23。--stages , --no-rite と合わせると、拠点の場面だけ）
 //   画面が出る・閉じるのは、決まった秒数でなく、出た・閉じたのを確かめて待つ（waitFor・closeScreen。2026-12-23：遅い環境で、文字送りが終わらないうちに Esc を押して、前の画面が残っていた）
-//   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（main.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
+//   5. 動きの重さ（2026-12-04）：拠点・ステージごと・演出の多い場面で、1 コマの処理の時間（app/loop.js の perf）とコマの速さを測り、tools/out/smoke/perf.json に書く
 import { browserRun } from './browser-run.mjs';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -17,9 +18,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'tools', 'out', 'smoke');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : def; };
-const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel').split(',').filter(Boolean);
+const OUT = path.resolve(ROOT, arg('out', 'tools/out/smoke'));
+const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel,east,academy').split(',').filter(Boolean);
 const STEPS = Number(arg('steps', 40));
 const MAX_MS = Number(arg('max-ms', 50));
 const CPU = Math.max(1, Number(arg('cpu', 1)));
@@ -84,9 +85,9 @@ async function main() {
   const session = browserRun('mdungeon-smoke-');
   try {
     // 1. 開発サーバー
-    const viteBin = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-    const vite = await session.start(process.execPath, [viteBin, '--port', String(VITE_PORT), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
-    await waitOutput(vite, /ready|Local:/i, 30000);
+    //    2026-12-27：ファイルを見張らない形（proof と同じ）。確かめているあいだに、ほかの人が src を変えると、ページが読み直されて落ちていた
+    const vite = await session.start(process.execPath, [path.join(ROOT, 'tools', 'proof', 'viteServer.mjs'), String(VITE_PORT)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    await waitOutput(vite, /localhost:/, 30000);   // 「Local」では見ない：失敗の文にも、フォルダの名前（AppData/Local）が入っている
     // 2. ブラウザ（見えない状態・使い捨ての設定フォルダ）
     const CDP_PORT = await session.startBrowser(browser, [
       '--headless=new', '--window-size=1280,720',
@@ -127,7 +128,7 @@ async function main() {
         await sleep(100);
       }
     };
-    /** いま時間を止めている画面の名前（main.js の openBaseOverlay・clock.pause の理由） */
+    /** いま時間を止めている画面の名前（ui/baseActions.js の openBaseOverlay・clock.pause の理由） */
     const pausedBy = () => evalJs(`[...window.__game.clock.reasons].join('・')`);
     const ESC = `(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return true; })()`;   // 実際のキーと同じく body から（window に直接送ると、画面を閉じたあとゲームにも届いてポーズになる）
     /** 開いている画面（reason）を Esc で閉じて、閉じたのを確かめる。文字送りの途中の Esc は早送りだけなので、閉じるまで 3 回まで押す */
@@ -176,6 +177,8 @@ async function main() {
     await shot('0-title');
     if (process.argv.includes('--self-check')) await evalJs(`setTimeout(() => { throw new Error('smoke self-check'); }, 0); true`);   // 拾えるかの確かめ（わざと例外を起こす）
     step('タイトル');
+    // 2026-12-27：立ったマスに、たまたま武器・防具が落ちていると、拾う画面が開いて時間が止まり、そのあとの確認がまとめて落ちていた（毎回ちがうマップ）。開いたら「置いていく」で閉じる
+    await evalJs(`(() => { window.__leave = 0; setInterval(() => { if (window.__game?.clock.reasons.has('pickup')) { window.__leave++; ${ESC}; } }, 150); return true; })()`);
     const clicked = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('冒険を始める')); if (b) b.click(); return Boolean(b); })()`);
     if (!clicked) throw new Error('「冒険を始める」が無い');
     await boxWatch(true);
@@ -187,7 +190,7 @@ async function main() {
       await sleep(700);
       await shot(name);
     }
-    // 魔法陣に乗ると、面影の間へ（main.js の baseWarp）。面影の間の魔法陣で、野営地へ戻る
+    // 魔法陣に乗ると、面影の間へ（app/camp.js の baseWarp）。面影の間の魔法陣で、野営地へ戻る
     {
       const stepOn = `(() => { const ex = window.__game.exploration; const c = ex.map.camp.circles[0]; const h = ex.hero; h.moveTo(c.x + 1, c.y); h.fromX = h.tx; h.fromY = h.ty; ex.busySec = 0; ex.doMove(-1, 0, false); return ex.baseRoom; })()`;
       await evalJs(stepOn);
@@ -234,7 +237,7 @@ async function main() {
     step('チャームポイントの編集');
     // 仲間（2026-12-04）：武闘家ちゃんに話しかける → 見た目 → 閉じる。堕ちたことにして、拠点の空いた場所・堕ちた子の立ち姿（一枚絵の設定）・堕ちた子が出てくる場面
     if (!process.argv.includes('--no-companions')) {
-      /** 拠点の相手を調べる。前の画面が残っていると、ゲームは調べるのを無視するので（main.js の baseInteract）、それを、調べた先の不具合と取りちがえないように、分けて出す */
+      /** 拠点の相手を調べる。前の画面が残っていると、ゲームは調べるのを無視するので（app/camp.js の baseInteract）、それを、調べた先の不具合と取りちがえないように、分けて出す */
       const interact = async (pred) => {
         const by = await pausedBy();
         if (by) errors.push(`前の画面（${by}）が残っていて、調べられない`);
@@ -386,7 +389,7 @@ async function main() {
         const open = floor && !(floor.tx === h.tx && floor.ty === h.ty) && ex.map.isWalkable(floor.tx, floor.ty) && !ex.unitAt(floor.tx, floor.ty);
         const want = open ? floor : { tx: h.tx, ty: h.ty };
         const ok = t && t.tx === want.tx && t.ty === want.ty;
-        return (ok ? 'ok' : 'got ' + (t && t.tx) + ',' + (t && t.ty)) + '（床だけなら ' + (floor && floor.tx) + ',' + (floor && floor.ty) + '・主人公 ' + h.tx + ',' + h.ty + '）';
+        return (ok ? 'ok' : 'got ' + (t && t.tx) + ',' + (t && t.ty) + '・そこの人 ' + (t && t.unit ? t.unit.kind + ' ' + (t.unit.def?.id ?? '') : 'なし') + '・奥のマスの人 ' + (floor && ex.unitAt(floor.tx, floor.ty)?.kind) + '・歩ける ' + (floor && ex.map.isWalkable(floor.tx, floor.ty))) + '（床だけなら ' + (floor && floor.tx) + ',' + (floor && floor.ty) + '・主人公 ' + h.tx + ',' + h.ty + '）';
       })()`);
       step(`${st}：主人公の足もと・体をクリック（${selfClick}）`);
       if (!String(selfClick).startsWith('ok') && selfClick !== 'skip') errors.push(`${st}：主人公の足もと・体のクリックがおかしい（${selfClick}）`);
@@ -599,11 +602,14 @@ async function main() {
         const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
         const { ADVENTURERS_BY_ID } = await import('/src/data/adventurers.js');
         const free = (x, y) => ex.walk(x, y) && !ex.unitAt(x, y);
+        const { bfsDistances } = await import('/src/dungeon/gridMath.js');
+        // 冒険者は、主人公から歩いて行ける所に（2026-12-27：近さだけで選ぶと、棚や壁に囲まれた 2〜3 マスの所になって、祭壇を置けないことがあった）
+        const near = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), h.tx, h.ty);
+        const step = (x, y) => near[y * ex.map.w + x] >= 0 && near[y * ex.map.w + x] < 40;
         let p = null;
-        for (let r = 2; r < 6 && !p; r++) for (let dy = -r; dy <= r && !p; dy++) for (let dx = -r; dx <= r && !p; dx++) if (free(h.tx + dx, h.ty + dy) && free(h.tx + dx + 1, h.ty + dy)) p = { x: h.tx + dx, y: h.ty + dy };
+        for (let r = 2; r < 6 && !p; r++) for (let dy = -r; dy <= r && !p; dy++) for (let dx = -r; dx <= r && !p; dx++) if (free(h.tx + dx, h.ty + dy) && free(h.tx + dx + 1, h.ty + dy) && step(h.tx + dx, h.ty + dy) && step(h.tx + dx + 1, h.ty + dy)) p = { x: h.tx + dx, y: h.ty + dy };
         if (!p) return 'no spot';
         // 祭壇は、歩いて 5〜12 歩の所に（2026-12-23：直線の近さで選ぶと、壁の向こうになって、連れていける範囲（npcRite.destRange）を越えることがあった）
-        const { bfsDistances } = await import('/src/dungeon/gridMath.js');
         const walk = bfsDistances(ex.map.w, ex.map.h, (x, y) => ex.walk(x, y), p.x + 1, p.y);
         let al = null;
         for (let d = 5; d <= 12 && !al; d++) for (let i = 0; i < walk.length && !al; i++) if (walk[i] === d && free(i % ex.map.w, Math.floor(i / ex.map.w))) al = { x: i % ex.map.w, y: Math.floor(i / ex.map.w) };
@@ -675,13 +681,13 @@ async function main() {
         // 大きな粒を、体の真ん中に重ねる
         await evalJs(`(() => { const c = window.__game.combat; const b = c.body(window.__fxGirl); c.fx({ type: 'burst', x: b.x, y: b.y - 40, shapes: ['dot'], colors: ['#ffb3d9', '#ffffff'], count: 70, speed: [4, 40], size: [22, 40], life: 3, gravity: 0 }); return true; })()`);
         await sleep(500);
-        await shot('8-fx-over-girl');
         const fxA = await evalJs(`(async () => {
           const g = window.__game;
           await window.__frame(); const on = window.__fxAlpha();
           g.spriteClear.enabled = false; await window.__frame(); const off = window.__fxAlpha(); g.spriteClear.enabled = true;
           return { on, off };
         })()`);
+        await shot('8-fx-over-girl');   // 測ってから撮る（2026-12-27：PC が混んでいると、撮るあいだに 3 秒の煙が消えていた）
         if (!(fxA.off > 0.15)) errors.push(`演出の下の女の子：煙が、女の子にかかっていない（${fxA.off}）`);
         else if (!(fxA.on < fxA.off * 0.6)) errors.push(`演出が女の子を隠している（体のところの濃さ：抜く ${fxA.on}・抜かない ${fxA.off}）`);
         step(`演出の層の濃さ（女の子の体）：抜く ${fxA.on}・抜かない ${fxA.off}`);

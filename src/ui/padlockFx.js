@@ -7,7 +7,8 @@
 //   ・あく：鍵が回りきって、つるが跳ね上がり、ハートが弾ける。錠は、ほどけて消える
 //   ・彼女が倒れた：鍵が、ちゃりん、と落ちて、錠は、ひとりでに外れる
 //   錠と鍵は、コードで描いた絵。管が約 13cm：錠は 3cm ほど（幅 40）
-import { PINK, Bits, clamp01, easeInOut, easeOut, heartPath, hill, pill, rgba } from './academyParts.js';
+import { PINK, Bits, easeInOut, easeOut, heartPath, hill, pill, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const GOLD = '#ffd36b';
 const GOLD_DARK = '#b8802a';

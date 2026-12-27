@@ -4,13 +4,13 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { DECO, TILE } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { pickFloorTheme } from '../src/data/floorThemes.js';
 import { charmAttrsOf } from '../src/data/charmAttrs.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { spawnWeightsFor } from '../src/data/stages.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 function enter(themeId, stageId = 'meadow', floor = 2) {
   const save = createDefaultSave();

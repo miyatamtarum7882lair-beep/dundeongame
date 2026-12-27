@@ -6,7 +6,9 @@
 //   逃げ道：となり（leaveR マス）から離れると、持ち上がる。彼女を倒すと、どく
 //   胸が、管の根もと（2 つのオーブの手前）をふさぐので、オーブを、ほかの子が押さえているときは、はさめない
 //   HUD の演出は ui/bustPressFx.js（管を包む胸・こすり上げ・管をのぼるハート）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'pressChemist';
 const KEY = 'bustPress';
@@ -18,7 +20,7 @@ export const bustPressMech = {
   status: (st) => ({ label: `乳圧 ${st.stage}/${st.max} 段`, detail: `濃さ +${Math.round(st.gain)}` }),
   turn(st, girl) {
     if (busy(this) || st.done) return;
-    if (distTo(this, girl) > (cfg(this, ID).leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
+    if (distTo(this, girl) > (kitOf(this, ID).leaveR ?? 1)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     this.bustPressAdd(girl, 1);
   },
   end(st, why) {
@@ -34,7 +36,7 @@ export const bustPressMech = {
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
       if (!free(this)) return null;   // 管の根もとを、ほかの子がふさいでいる
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff5f8f');
       face(this, e, 'attack');
       e.pressAt = turnOf(this);
@@ -53,7 +55,7 @@ export const bustPressMech = {
       if (!alive(this, e) || this.defeated) return 0;
       const st = this.aca(KEY) ?? this.bustPressStart(e);
       if (!st || st.by !== e.id || st.done) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       let total = 0;
       for (let i = 0; i < n && st.stage < st.max; i++) {
         st.stage += 1;
@@ -81,13 +83,13 @@ export const bustPressMech = {
 };
 
 /** 次にはさむまで、まだ間がある */
-const cooling = (c, e) => e.pressAt != null && turnOf(c) - e.pressAt < (cfg(c, ID).pressEvery ?? 5);
+const cooling = (c, e) => e.pressAt != null && turnOf(c) - e.pressAt < (kitOf(c, ID).pressEvery ?? 5);
 
 export const pressChemistKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'pcPress') this.bustPressStart(e);
-    if (pl.skillId === 'pcBig') this.bustPressAdd(e, cfg(this, ID).bigStages ?? 2);   // 最大荷重：すぐ 2 段ぶん、こする
+    if (pl.skillId === 'pcBig') this.bustPressAdd(e, kitOf(this, ID).bigStages ?? 2);   // 最大荷重：すぐ 2 段ぶん、こする
   },
   /** 誘い：受けると、すぐ 1 段、こすられる。断ると、胸から手を離して、マスクの奥で笑う */
   choice(e, skillId, answer) {

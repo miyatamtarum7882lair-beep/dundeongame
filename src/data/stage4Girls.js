@@ -7,6 +7,7 @@
 //   型：atk 通常攻撃 / bind 拘束技 / single 一撃の技 / pose 見せる技（離れていても） / big 得意技（その子のシーン） /
 //       ask 誘い / sig 看板の攻め（床の予告） / alt ウェブで覚える技 / ult ウェブの必殺技 / center ウェブの中央の技
 //   spill：こぼれ技（SPILL）・こぼれ拘束（SPILL_BIND）は、下の一覧に技の ID を書く
+import { sigDefOf, defOf, numsOf } from './girlSkillKit.js';
 
 // ステージ 4 の子の攻めの強さ（ステージ 3 の 1.7 より、少し強い）。自動プレイ（Lv5000）で合わせる
 export const STAGE4_POWER = 1.9;
@@ -297,42 +298,9 @@ export const STAGE4_SPILL_BINDS = {
 };
 
 // ---- 技の定義（skills.js に足す） ----
-const V = { category: 'special' };
-const SE = { bust: 'bustRub', hip: 'hipBounce', foot: 'footPress', hand: 'pamperPat', mouth: 'kissAir' };
-const BIG_SE = { bust: 'pafuDrain', hip: 'hipBounce', foot: 'footPress', hand: 'pamperPat', mouth: 'deepDrainKiss' };
-function defOf(kind, attr) {
-  switch (kind) {
-    case 'atk': return { category: 'attack', attr, fx: attr === 'mouth' ? 'kiss' : 'embrace', se: SE[attr] };
-    case 'bind': return { category: 'bind', attr, fx: 'embrace', se: SE[attr] };
-    case 'single': case 'alt': return { ...V, attr, fx: attr === 'mouth' ? 'kiss' : 'embrace', se: SE[attr], motion: 'attack_down' };
-    case 'pose': return { ...V, attr, fx: 'pose', se: 'warning', motion: 'charm' };
-    case 'big': return { ...V, attr, fx: 'embrace', se: BIG_SE[attr], motion: 'skill_signature', windupSe: 'warning' };
-    case 'ult': case 'center': return { ...V, attr, fx: 'embrace', se: BIG_SE[attr], motion: 'skill_signature', windupSe: 'warning', ultimate: true };
-    case 'ask': return { ...V, attr, fx: 'pose', se: 'temptAccept', motion: 'charm', resist: 'dodge' };
-    default: return null;
-  }
-}
-function sigDef(attr, label) {
-  return { ...V, attr, fx: 'pose', se: 'warning', motion: 'skill_signature', windupSe: 'warning',
-    setup: { kind: 'strike', pattern: 'charm', charm: attr, delay: 2, mpRate: P(0.12), attr, label, awake: { mpRate: P(0.2) } } };
-}
+const sigDef = sigDefOf(P);
 
 // ---- 技の数値（balance.js の skills に足す） ----
-function numsOf(kind) {
-  switch (kind) {
-    case 'atk': return { hpRate: 0.03, mpRate: 0.045, range: 1 };
-    case 'bind': return { mpRate: 0.11, range: 1 };
-    case 'single': return { mpRate: 0.07, range: 1 };
-    case 'alt': return { mpRate: 0.06, range: 2, evade: 0.2 };
-    case 'pose': return { mpRate: 0.05, range: 3, evade: 0.2, allyCharm: 14 };
-    case 'big': return { mpRate: 0.46, expRate: 0.05, range: 1 };
-    case 'ask': return { mpRate: 0.06, range: 3, evade: 0.1, allyCharm: 18 };
-    case 'sig': return { range: 4 };
-    case 'ult': return { mpRate: 0.36, expRate: 0.05, range: 1, windup: true, evade: 0.1, allyCharm: 30 };
-    case 'center': return { mpRate: 0.62, expRate: 0.07, range: 1 };
-    default: return {};
-  }
-}
 // 表の型のままでは合わない技の数値
 const NUMS_OVERRIDE = {
   hmCall: { range: 3, evade: 0.1 },       // お呼び出し（2026-12-02：遠くからは理不尽なので、近くから）

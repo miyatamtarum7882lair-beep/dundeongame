@@ -3,63 +3,59 @@
 import { stageOf, stairsVerb, stageLabel } from '../data/stages.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
-import { clamp01 } from '../core/util.js';
+import { clamp01, nowSec } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
-import { drawShape } from './fxShapes.js';
-import { heroTitle, hasMark, heroRelations } from '../battle/defeatMarks.js';
-
+import { heroTitle, heroRelations } from '../battle/defeatMarks.js';
+import { drawHeroBars } from './hud/heroBars.js';
 
 function text(g, str, x, y) {
   g.strokeText(str, x, y);
   g.fillText(str, x, y);
 }
 
-function bar(g, x, y, w, h, ratio, color) {
-  g.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  g.fillRect(x, y, w, h);
-  g.fillStyle = color;
-  g.fillRect(x, y, w * clamp01(ratio), h);
-}
-
 // 左上の武器のボタン（押すと、向いている方向へ攻撃。Q と同じ）
 // 2026-12-15：階の名前を右上へ移したので、左上の HP・我慢・武器は、いちばん上に詰める
-export const WEAPON_BUTTON = { x: 232, y: 14, w: 34, h: 34 };
+export const WEAPON_BUTTON = { x: 234, y: 9, w: 40, h: 40 };
 
-function drawWeaponIcon(g, hero, font) {
+/** 武器のボタンの上か */
+export const overWeapon = (p) => p.x >= WEAPON_BUTTON.x && p.x <= WEAPON_BUTTON.x + WEAPON_BUTTON.w && p.y >= WEAPON_BUTTON.y && p.y <= WEAPON_BUTTON.y + WEAPON_BUTTON.h;
+
+function drawWeaponIcon(g, hero, font, hover) {
   const stolen = hero.stolenBy != null || Boolean(hero.weaponLost) || Boolean(hero.weaponDropped);   // 奪われている・盗まれた：素手
   const id = WEAPON_INFO[hero.weapon] ? hero.weapon : 'sword';
   const info = stolen ? { glyph: '素', color: '#ffcf6b' } : WEAPON_INFO[id];
   const plus = stolen ? 0 : hero.weaponPlus ?? 0;
-  const x = WEAPON_BUTTON.x;
-  const y = WEAPON_BUTTON.y;
+  const { x, y, w, h } = WEAPON_BUTTON;
   g.save();
   g.fillStyle = 'rgba(24, 18, 28, 0.88)';
   g.strokeStyle = plus > 0 ? '#ffd36b' : 'rgba(255, 224, 166, 0.9)';
   g.lineWidth = plus > 0 ? 2.5 : 2;
   g.beginPath();
-  g.roundRect(x, y, 34, 34, 8);
+  g.roundRect(x, y, w, h, 8);
   g.fill();
   g.stroke();
-  g.font = `bold 20px ${font}`;
+  if (hover) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke(); g.fillStyle = 'rgba(255, 255, 255, 0.14)'; g.fill(); }
+  g.font = `bold 24px ${font}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = info.color;
-  g.fillText(info.glyph, x + 17, y + 18);
+  g.fillText(info.glyph, x + w / 2, y + h / 2 + 1);
   if (plus > 0) {
-    g.font = `bold 10px ${font}`;
+    g.font = `bold 13px ${font}`;
     g.textAlign = 'right';
     g.textBaseline = 'bottom';
-    g.lineWidth = 2.5;
+    g.lineWidth = 3;
     g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-    g.strokeText(`+${plus}`, x + 33, y + 34);
+    g.strokeText(`+${plus}`, x + w - 1, y + h);
     g.fillStyle = '#ffe066';
-    g.fillText(`+${plus}`, x + 33, y + 34);
+    g.fillText(`+${plus}`, x + w - 1, y + h);
   }
   g.restore();
 }
 
 // 高解像度層（gHires）に描く
-export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：左上の枠が多いとき、堕ち度ごと下へ（2026-12-02）
+/** shiftY：左上の枠が多いとき、その下の字を下へ（2026-12-02）・hoverWeapon：武器のボタンに合わせている */
+export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = {}) {
   const run = exp.save.currentRun;
   const hero = run.hero;
   const total = exp.dcfg?.floorsPerDungeon ?? B.dungeon.floorsPerDungeon;
@@ -82,16 +78,11 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.textAlign = 'right';   // 2026-12-15：場所の名前は右上（地図の上）
     text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（野営地）', lw - 16, 12);
     g.textAlign = 'left';
-    bar(g, 16, 16, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
-    bar(g, 16, 32, 200, 10, hero.mp / hero.maxMp, '#6bb8ff');
-    g.font = `12px ${B.ui.fontFamily}`;
-    g.fillStyle = '#ffffff';
-    text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 14);
-    text(g, '我慢 ' + hero.mp + '/' + hero.maxMp, 22, 30);
+    drawHeroBars(g, hero, { B });
     g.font = `bold 14px ${B.ui.fontFamily}`;
     g.fillStyle = '#9fe3ff';
-    text(g, `雪辱ポイント ${p.rp ?? 0}`, 16, 52);
-    drawWeaponIcon(g, hero, B.ui.fontFamily);
+    text(g, `雪辱ポイント ${p.rp ?? 0}`, 16, 56);
+    drawWeaponIcon(g, hero, B.ui.fontFamily, hoverWeapon);
     g.restore();
     return;
   }
@@ -174,46 +165,8 @@ export function drawExploreHud(g, exp, B, { shiftY = 0 } = {}) {   // shiftY：�
     g.restore();
   }
 
-  bar(g, 16, 16, 200, 10, hero.hp / hero.maxHp, '#ff6b8a');
-  const limit = Boolean(exp.combat?.limitOn?.());   // 限界（2026-12-01）：我慢のゲージは「絶頂ゲージ」（脈打つ濃い桃色。0 で果てる）
-  bar(g, 16, 32, 200, 10, hero.mp / hero.maxMp, limit ? '#ff2d86' : '#6bb8ff');
-  if (limit) {
-    const pulse = 0.25 + 0.25 * Math.sin((performance?.now?.() ?? 0) / 180);
-    g.save();
-    g.strokeStyle = `rgba(255, 60, 160, ${(0.55 + pulse).toFixed(3)})`;
-    g.lineWidth = 2;
-    g.strokeRect(15, 31, 202, 12);
-    // とどめの線（2026-12-22）：ここから下は、連携・最上位技・宣言を受けると、拘束の外でも果てる
-    const at = B.limit?.finish?.enabled ? B.limit.finish.at : 0;
-    if (at > 0) {
-      // 数字に重ならないよう、線はバーの上と下のふちだけ。♥は、バーとスキルの枠のあいだ（10px）に収める
-      const x = Math.round(16 + 200 * at);
-      const low = hero.mp <= hero.maxMp * at;
-      g.fillStyle = '#ffffff';
-      g.fillRect(x - 1, 28, 2, 4);
-      g.fillRect(x - 1, 42, 2, 3);
-      g.save();
-      g.translate(x, 49);
-      drawShape(g, 'heart', low ? 9 : 7, low ? `rgba(255, 225, 240, ${(0.5 + pulse).toFixed(3)})` : '#ff8fc8');   // 切ったあとは、白く脈打つ
-      g.restore();
-    }
-    g.restore();
-  }
-  // 負けの証「媚薬漬け」：我慢のバーが、桃色ににじむ（ゆっくり脈打つ）
-  if (hasMark(exp.save.persistent, 'witchSuccubus')) {
-    const pulse = 0.35 + 0.15 * Math.sin((performance?.now?.() ?? 0) / 600);
-    g.save();
-    g.fillStyle = `rgba(255, 90, 180, ${pulse.toFixed(3)})`;
-    g.fillRect(16, 32, 200 * Math.max(0, Math.min(1, hero.mp / hero.maxMp)), 10);
-    g.restore();
-  }
-  g.font = `12px ${B.ui.fontFamily}`;
-  g.fillStyle = '#ffffff';
-  text(g, 'HP ' + hero.hp + '/' + hero.maxHp, 22, 14);
-  text(g, (limit ? '絶頂ゲージ ' : '我慢 ') + hero.mp + '/' + hero.maxMp, 22, 30);
-
-  g.fillStyle = '#ffd36b';
-  drawWeaponIcon(g, hero, B.ui.fontFamily);
+  drawHeroBars(g, hero, { B, persistent: exp.save.persistent, limit: Boolean(exp.combat?.limitOn?.()) });
+  drawWeaponIcon(g, hero, B.ui.fontFamily, hoverWeapon);
   // 連続絶頂の残り：解放されてから chainTurns ターンのあいだ「♡ 連続絶頂まで あと N ターン」
   const sinceClimax = (exp.turnCount ?? 0) - (run.lastClimaxEndTurn ?? -Infinity);
   if (sinceClimax >= 0 && sinceClimax <= B.climax.chainTurns && !exp.base) {
@@ -288,7 +241,7 @@ function drawCastleTower(g, B, cl, lw, lh) {
   const rowH = 30;
   const n = CASTLE_TIERS.length;
   const y0 = Math.round(lh * 0.5 - (n * rowH) / 2) + 30;
-  const t = (globalThis.performance?.now?.() ?? 0) / 1000;
+  const t = nowSec();
   g.save();
   g.globalAlpha = 0.85;
   g.fillStyle = 'rgba(20,6,18,0.7)';

@@ -7,7 +7,9 @@
 //   逃げ道：となりから離れると、届かない（waitTurns ターン離れたままなら、あきらめる）。雫は、自分で踏めば取り戻せる。彼女を倒すと、終わる
 //   ほかの子が押さえているオーブ（谷間・口の中・足の指・ストッキング・お尻の下）は、弾かない（もう片方を弾く。両方なら、空振り）
 //   HUD の演出は ui/flickFx.js（オーブのふちで引きしぼられる指・弾いた瞬間の小さな輪・ぷるんと揺れるオーブ・飛ぶ雫）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, spillNodes, face, orbHeld } from './common.js';
+import { say, busy, waver, colorOf, hud, spillNodes, face, orbHeld } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'flickRunner';
 const KEY = 'flick';
@@ -19,7 +21,7 @@ export const flickMech = {
   status: (st) => ({ label: `でこぴん ${st.n}/${st.max}`, detail: `しなり ${st.stage}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > 1) {
       st.idle += 1;
       if (st.idle > (C.waitTurns ?? 3)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); } else if (st.idle === 1) hud(this, KEY, 'wait', { color: st.color });
@@ -40,7 +42,7 @@ export const flickMech = {
       if (!alive(this, e) || this.defeated) return null;
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;   // ほかの子の指が、もう ねらっている
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fb8');
       const st = this.acaStart(KEY, e, { n: 0, max: C.flickMax ?? 6, stage: 1, which: 'level', idle: 0 });
       face(this, e, 'attack');
@@ -59,7 +61,7 @@ export const flickMech = {
      */
     flickOnce(e, { big = null, quiet = false } = {}) {
       if (!alive(this, e) || this.defeated) return { made: 0, nodes: 0 };
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const st = this.aca(KEY)?.by === e.id ? this.aca(KEY) : null;
       const color = colorOf(this, e, '#ff8fb8');
       // どちらのオーブを弾くか：交互に。ほかの子が押さえているほうは、弾かない
@@ -110,7 +112,7 @@ export const flickRunnerKit = {
   skillHit(e, pl) {
     if (pl.skillId === 'frFlick') this.flickStart(e);
     if (pl.skillId === 'frBig') {   // 連続でこぴん：続けて弾く（ねらっていれば、その回数に数える）
-      const n = cfg(this, ID).bigFlicks ?? 3;
+      const n = kitOf(this, ID).bigFlicks ?? 3;
       for (let i = 0; i < n; i++) this.later(0.1 + 0.4 * i, () => { if (!this.defeated && alive(this, e)) this.flickOnce(e, { quiet: i > 0 }); });
     }
   },

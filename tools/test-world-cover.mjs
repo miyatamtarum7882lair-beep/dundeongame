@@ -1,7 +1,7 @@
 // File: tools/test-world-cover.mjs
 // 透けない・画面いっぱいの画面の下では、マップを描かない（2026-12-19。ui/worldCover.js）：
 //   登録した根が body に付いていて、濃さが 1 のあいだだけ「隠れている」・出てくる途中（濃さ < 1）は隠れていない・
-//   外れた根は忘れる・確かめ用のスイッチ・main.js が、マップの入れかわりを見てから描くのをやめている
+//   外れた根は忘れる・確かめ用のスイッチ・app/render.js が、マップの入れかわりを見てから描くのをやめている
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerWorldCover, worldCovered, worldCoverCount, worldCoverDebug } from '../src/ui/worldCover.js';
@@ -73,11 +73,11 @@ for (const file of ['src/ui/girlCodexView.js', 'src/ui/companionView.js', 'src/u
   assert.ok(!fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').includes('registerWorldCover'), `${file} は登録しない`);
 }
 
-// 8. main.js：マップが入れかわったコマは、隠れていても描く
+// 8. app/render.js：マップが入れかわったコマは、隠れていても描く
 {
-  const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('if (worldDrawnMap !== exploration.map || !worldCovered()) {'), '描くかどうかの条件');
-  assert.ok(src.includes('worldDrawnMap = exploration.map;'));
+  const src = fs.readFileSync(new URL('../src/app/render.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('if (drawnMap !== exploration.map || !worldCovered()) {'), '描くかどうかの条件');
+  assert.ok(src.includes('drawnMap = exploration.map;'));
 }
 
 console.log('test-world-cover: ok');

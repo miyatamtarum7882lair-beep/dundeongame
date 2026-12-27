@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { DECO, TILE } from '../src/dungeon/generate.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 function setup() {
   const save = createDefaultSave();

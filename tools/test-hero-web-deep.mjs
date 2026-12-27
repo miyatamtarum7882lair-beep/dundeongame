@@ -11,7 +11,7 @@ import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { STATUSES } from '../src/data/conditioning.js';
 import { heroAttackUpMul, heroKeyBladeCrit, heroRegenMul, heroVialMul, heroOfferPlus, heroAfterglowAdd, heroEscapeInvulnTurns } from '../src/battle/heroUps.js';
 import { heroDreamLevel, drainTakenMul } from '../src/battle/heroBonus.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const ZONES = ['charm', 'cruel', 'tease'];

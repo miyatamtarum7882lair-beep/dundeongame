@@ -6,10 +6,11 @@
 //   管の先まで来たら、あふれた雫を、舌の先が受けて、ぺろっと舐めとり、口は、下へ戻る。舐めているあいだ、舌の横に、小さく「れろ～」。
 //   速さ（1〜3）が上がると、舐めあげが速くなる。誘いを断ると、舌を出したまま、首をかしげる。
 //   絵（lick_mouth・lick_mouth_catch。docs/fx/motion-prompts.md の 11-1）が届いたら、それを貼る。無いあいだは、コードの絵。管が約 13cm：口は、管の幅の 2 倍ほど
-import { PINK, Bits, clamp01, easeInOut, easeOut, hill, lerp, pill, rgba } from './academyParts.js';
-import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+import { PINK, Bits, easeInOut, easeOut, hill, pill, rgba } from './academyParts.js';
+import { drawFxAt, drawFxMorph, fxImg, fxPreload } from './fxImages.js';
+import { clamp01, lerp } from '../core/util.js';
 
-fxImg('lick_mouth'); fxImg('lick_mouth_catch');   // 先に読みこむ
+fxPreload('lick_mouth', 'lick_mouth_catch');   // 先に読みこむ
 
 const TONGUE = { light: '#ffc9d8', mid: '#ff8fb0', deep: '#e85c8c', line: 'rgba(190, 60, 110, 0.75)' };
 const LIPS = { light: '#ff9fc4', mid: '#f0508c', deep: '#c22868' };

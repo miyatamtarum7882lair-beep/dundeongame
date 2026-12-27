@@ -844,7 +844,7 @@ export const BATTLE = {
   //   においがあって、missRange マス以内にママがいないと、毎ターン 我慢 −最大の missMp × におい。満ちると、ママの隣で収穫（拘束・吸われる量 ×harvestDrainMul）
   //   においは階を移るたびに decayPerFloor 薄れる
   aim: { holdMs: 280, lateClickMs: 160, holdSlopPx: 10, flickPx: 26, padPx: 42, padShowMs: 90, dimAlpha: 0.15, holdCueDelayMs: 70, holdCueR: 18, holdSpeedMul: { short: 0.75, normal: 1, long: 1.6 } },   // 攻撃準備・フリック（2026-12-08。ui/aimMode.js）：長押しの秒・長押しとみなす揺れの幅・なぞったとみなす長さ・攻撃準備で演出を薄くする濃さ・長押しの輪を出し始めるまで（ふつうのクリックでは出ない）・輪の半径・設定「長押しの長さ」の倍率（敵を調べる長押しにも掛かる）
-  inspectHold: { holdMs: 420, slopPx: 12, cueDelayMs: 120 },   // 敵の上で右ボタンを長押し：調べる（2026-12-09。main.js の inspectHoldFrame）：長押しの秒・揺れの幅・輪を出し始めるまで（ふつうの右クリックでは出ない）
+  inspectHold: { holdMs: 420, slopPx: 12, cueDelayMs: 120 },   // 敵の上で右ボタンを長押し：調べる（2026-12-09。app/aiming.js の inspectHoldFrame）：長押しの秒・揺れの幅・輪を出し始めるまで（ふつうの右クリックでは出ない）
   // ヒットストップ（2026-12-13。core/timer.js の hitStop）：主人公の攻撃が当たった瞬間、ゲーム内の時間を止める秒（実時間）
   hitStop: { enabled: true, normal: 0.08, crit: 0.14, kill: 0.16, splash: 0.04, skill: 0.1, skillKill: 0.17, finisher: 0.26, seqGap: 0.12, seqMax: 0.9,   // 2026-12-21：長く（前は normal 0.055・crit 0.11・kill 0.12・skill 0.075）。seqGap：スキルが何人にも当たるとき、1 人ごとの間（秒。seqMax まで）
     byDmg: { min: 0.75, max: 1.5, full: 0.4 } },   // 2026-12-23：相手の最大 HP の何割を削ったかで、長さを ×min〜×max に（full 割で、いちばん長い）。順番に当たる 2 人目からは ×1 まで

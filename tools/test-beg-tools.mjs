@@ -6,26 +6,28 @@ import { createBegTools } from '../src/ui/begTools.js';
 
 // ---- 画面とタイマーの代わり ----
 class El {
-  constructor(tag) { this.tag = tag; this.style = {}; this.children = []; this.on = {}; this.text = ''; this.parent = null; }
+  constructor(tag) { this.tag = tag; this.style = {}; this.children = []; this.on = {}; this.text = ''; this.parent = null; this.style.setProperty = () => {}; this.classList = { toggle() {}, add() {}, remove() {} }; this.offsetHeight = 100; }
   get textContent() { return this.text + this.children.map((c) => c.textContent).join(''); }
   set textContent(v) { this.text = v; this.children = []; }
   append(...list) { for (const c of list) { c.parent = this; this.children.push(c); } }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   addEventListener(t, fn) { (this.on[t] ??= []).push(fn); }
+  get isConnected() { return Boolean(this.parent); }
   removeEventListener(t, fn) { this.on[t] = (this.on[t] ?? []).filter((f) => f !== fn); }
   fire(t, ev = {}) { for (const fn of [...(this.on[t] ?? [])]) fn({ preventDefault() {}, stopPropagation() {}, ...ev }); }
   all() { return [this, ...this.children.flatMap((c) => c.all())]; }
 }
 const win = new El('window');
 globalThis.window = win;
-globalThis.document = { body: new El('body'), createElement: (t) => new El(t) };
+Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
+globalThis.document = { body: new El('body'), head: new El('head'), createElement: (t) => new El(t) };
 let timers = [];
 globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
 /** ms までのタイマーを、早い順に進める */
 const pass = (ms) => { const due = timers.filter((t) => t.ms <= ms).sort((a, b) => a.ms - b.ms); timers = timers.filter((t) => t.ms > ms); for (const t of due) t.fn(); };
 const press = (code, o = {}) => win.fire('keydown', { code, ...o });
 
-/** main.js の部品の代わり。over で場面を変える */
+/** src/app の部品の代わり。over で場面を変える */
 function setup() {
   const s = { title: false, base: false, explore: true, act: true, aim: false, recap: false, mode: 'TURN', reasons: new Set(), log: [], se: [], did: [], breaths: 0, refuse: false, breathWhy: null };
   const girl = { name: 'テスト', speciesId: 'jitoMaid' };
@@ -40,7 +42,7 @@ function setup() {
   const clock = { get paused() { return s.reasons.size > 0; }, pause: (r) => s.reasons.add(r), resume: (r) => s.reasons.delete(r) };
   win.on = {}; document.body.children = []; timers = [];
   const api = createBegTools({
-    B: { ui: { fontFamily: 'x' } }, clock, combat, exploration, audio: { playSE: (id) => s.se.push(id) }, input: { is: (a, code) => a === 'beg' && code === 'KeyB' },
+    B: { ui: { fontFamily: 'x' } }, uiScale: () => 1.2, clock, combat, exploration, audio: { playSE: (id) => s.se.push(id) }, input: { is: (a, code) => a === 'beg' && code === 'KeyB' },
     floatLog: { push: (l) => s.log.push(l.text) }, timeMode: { get mode() { return s.mode; } }, inputGate: { canAct: () => s.act }, aim: { active: () => s.aim },
     recapView: { active: () => s.recap }, begBtn, isTitleActive: () => s.title, atBase: () => s.base, canExplore: () => s.explore
   });

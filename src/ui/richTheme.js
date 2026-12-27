@@ -3,7 +3,7 @@
 //   2026-12-24：画面の決まり（docs/ui-rules.md）に合わせて、つや・走る光・脈打つ光・縁の光・グラデーションをやめた。題名の画面だけ、動かない光を残す（.rich-title）
 //   ひとつの <style> にまとめて、起動のときに 1 回だけ入れる（installRichTheme）。
 //   各画面はインラインの style で形を決めている。ここでは、インラインでは書けない :hover・:active・::before などだけを足す
-//   （インラインの値は上書きしない。!important は使わない）
+//   （インラインの値は上書きしない。!important は、押せないボタンのカーソルだけ）
 
 let installed = false;
 
@@ -12,9 +12,12 @@ const CSS = `
 @keyframes richFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 button { transition: filter .15s ease, border-color .15s ease, background-color .15s ease; }
-button:not(:disabled):hover { filter: brightness(1.22); }
-button:not(:disabled):active { filter: brightness(.9); transition-duration: .05s; }
+/* 合わせたもの（2026-12-27）：明るくするだけでは、どれを指しているか分かりにくかったので、ふちを白くする。まわりの物は動かさない */
+button:not(:disabled):hover, .rich-pick:hover { filter: brightness(1.28); outline: 2px solid #ffe3f1; outline-offset: -2px; }
+button:not(:disabled):active, .rich-pick:active { filter: brightness(.92); transition-duration: .05s; }
+.rich-pick { transition: filter .12s ease; }
 button:focus-visible { outline: 2px solid #ff9dcc; outline-offset: 2px; }
+button:disabled { cursor: not-allowed !important; }
 
 .rich-btn { position: relative; overflow: hidden; }
 .rich-title { box-shadow: 0 0 0 1px rgba(255,157,204,.6), 0 0 20px rgba(255,79,163,.42); }

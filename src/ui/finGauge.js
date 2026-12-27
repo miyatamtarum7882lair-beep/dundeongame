@@ -8,6 +8,7 @@
 //     吸うたびに、くちびるがきゅっとすぼまり、液の先から光の粒がくちびるへ吸いこまれ、液がゆっくり減る（ちゅうう♡）。
 //     離れるとき、ちゅぽんっ♡ とハート。画面は揺らさない・点滅しない
 import { drawOnoma } from './onoma.js';
+import { heart } from './drawKit.js';
 
 const SUCK_WORDS = ['ちゅうう♡', 'ずぞぞっ♡', 'ちゅるるっ♡', 'んく、んく♡'];
 
@@ -347,10 +348,3 @@ function star(g, x, y, s) {
   g.fill();
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

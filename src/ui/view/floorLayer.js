@@ -1,0 +1,259 @@
+// File: src/ui/view/floorLayer.js
+// DungeonView のメソッド：床の段（2026-12-27 に drawPersp から分けた）。床は、真上から裏の絵に描いてから、遠近で 1 行ずつ貼る。
+//   drawFloorLayer：マスの絵 → 影・光だまり → 床の印。 drawGround：空・床・霧・吹き抜け
+import { hasLevels, liftAt } from '../../dungeon/levels.js';
+import { persp } from '../perspective.js';
+import { bathRoomAt, paintBathPool, bathPoolAnim } from '../bath3d.js';
+import { drawRunes } from '../lab3d.js';
+import { eastStill, isEast } from '../east3d.js';
+import { academyStill, isAcademy } from '../academy3d.js';
+import { drawDistrictFloor, drawDistrictWall, drawDistrictUnder } from '../districtView.js';
+import { drawStreetTile } from '../street3d.js';
+import { furnOf } from '../district3d.js';
+import { drawMeadowGround, meadowGroundSig, paintMeadowGround, drawMeadowSky, treeAt } from '../meadow3d.js';
+import { drawVoidTile, drawCastleFloorAnim } from '../castleView.js';
+import { castlePropAt } from '../castle3d.js';
+import { drawFloorAtmos, drawSky, drawHaze, drawGroundMist, solidOf, fogTown } from '../atmosphere.js';
+import { windowsOf, drawWindowPools } from '../windowLight.js';
+import { drawCryptPools } from '../crypt3d.js';
+import { shadeUnder, levelShade, flatPlace } from './groundKit.js';
+import { gardenFogFill, drawCastleSilhouette } from './castleAir.js';
+import { drawAuraZones, drawEventZones, drawSafeRoom } from './zones.js';
+import { drawSpills, drawSenseInvite } from './spills.js';
+import { drawKisses, drawShots } from './shots.js';
+import { CITY_ANIM } from './floorTiles.js';
+import { FloorRing } from './floorRing.js';
+import { TILE, DECO } from '../../dungeon/tiles.js';
+import { mirrorAt } from '../realism/places.js';
+import { drawPuddleFloor } from '../realism/puddles.js';
+import { drawShaftPools } from '../realism/shafts.js';
+import { WALL_FOOT, drawWallFoot, drawStoneFloor, drawFloorOcclusion } from '../stone/floor.js';
+import { drawTorchPools } from '../stone/light.js';
+import { paintPoolTile, poolAnim } from '../stone/props.js';
+import { isPool } from '../poolWater.js';
+import { shoreOver, landEdge, isWet } from '../relief/shore.js';
+
+/** 床の段 */
+export const floorLayerMethods = {
+  drawFloorLayer(F) {
+    const { map, xa, xb, ya, yb } = F;
+    const gf = this.floorPaper(F);
+    const moving = F.moving = { rose: [], pool: [], runes: [] };   // 動く所を、あとでまとめて描くマス（屋敷の大浴場・ほかの湯船・魔法陣。[x, y, x, y, …]）
+    const cell = F.mansion ? this.mansionFloorCell : F.city ? this.cityFloorCell : F.meadow ? null : F.brothel ? this.castleFloorCell : this.stoneFloorCell;
+    (this.floorRing ??= new FloorRing()).begin(gf, map, F.T, xa, xb, ya, yb);   // 前のコマと同じ床を、まとめて写す（2026-12-27）
+    for (let y = ya; y <= yb; y++) {
+      for (let x = xa; x <= xb; x++) {
+        if (!cell) { this.meadowFloorCell(F, gf, x, y); continue; }
+        if (F.city && (x < 0 || y < 0 || x >= map.w || y >= map.h)) continue;
+        const i = y * map.w + x;
+        if (map.explored[i]) cell.call(this, F, gf, x, y, i);   // 城門前のまだ見ていない所は、暗い芝（先に模様で一度に塗ってある。gardenFogFill）
+      }
+    }
+    if (this.floorRing) this.floorRing.gf = null;
+    if (moving.rose.length) bathPoolAnim(gf, map, moving.rose, F.T, F.time);
+    if (moving.pool.length) poolAnim(gf, map, moving.pool, F.T, F.time);
+    if (moving.runes.length) drawRunes(gf, map, moving.runes, F.T, F.time);
+    this.floorLight(F, gf);
+    this.floorMarks(F, gf);
+  },
+
+  /** 床を描く裏の絵（まだ見ていない地面の色で塗ってある） */
+  floorPaper(F) {
+    const { T, bd, camX, camYt, skyOn, meadow, garden, city, cityT } = F;
+    this.floorCanvas ??= document.createElement('canvas');
+    const fc = this.floorCanvas;
+    const fw = Math.ceil(bd.x1 - bd.x0);
+    const fh = Math.ceil(bd.y1 - bd.y0);
+    // 2026-12-14：引いていくあいだ、毎コマ少しずつ大きくなって、そのたびに作り直していた（止まる）。128 px きざみで広げる
+    if (fc.width < fw || fc.height < fh) { fc.width = Math.max(fc.width, Math.ceil(fw / 128) * 128); fc.height = Math.max(fc.height, Math.ceil(fh / 128) * 128); }
+    const gf = fc.getContext('2d');
+    gf.setTransform(1, 0, 0, 1, 0, 0);
+    gf.imageSmoothingEnabled = false;
+    F.fogRgb = skyOn ? (meadow ? [22, 40, 34] : garden ? [17, 34, 26] : [22, 16, 40]) : [0, 0, 0];   // まだ見ていない地面（2026-12-24：外は、黒く抜かず、暗い地面に）
+    gf.fillStyle = `rgb(${F.fogRgb.join(',')})`;
+    gf.fillRect(0, 0, fc.width, fc.height);
+    gf.setTransform(1, 0, 0, 1, -(bd.x0 + camX), -(bd.y0 + camYt));
+    if (skyOn && city) fogTown(gf, isEast(cityT) ? 'old' : isAcademy(cityT) ? 'campus' : 'city', bd.x0 + camX, bd.y0 + camYt, bd.x1 - bd.x0, bd.y1 - bd.y0);   // まだ見ていない街並み（2026-12-24）：屋根の並びが、もやの中にうっすら
+    if (garden) gardenFogFill(gf, bd, camX, camYt, T);   // 2026-12-08：城門前の暗い芝は、模様で 1 回に（前は 1 マスずつ 7 回。毎コマ 2500 回ほど塗っていた）
+    return gf;
+  },
+
+  /** 覚えた床の絵 e を、マス (x, y) へ貼る（前のコマと同じなら、もう写っている。view/floorRing.js） */
+  pasteTile(gf, e, x, y) {
+    if (this.floorRing?.gf === gf && this.floorRing.put(e, x, y)) return;
+    const T = this.B.tile.size;
+    gf.drawImage(e.img, e.sx, e.sy, T, T, x * T, y * T, T, T);
+  },
+
+  /** 湯船 1 マス（一段低い水面）：動かない所は覚えた絵を貼り、動く所は、あとでまとめて描く（2026-12-27）。rose：屋敷の大浴場の、薔薇の湯 */
+  poolCell(F, gf, x, y, i, rose = false) {
+    const { map, T } = F;
+    const paint = rose ? paintBathPool : paintPoolTile;
+    const rims = (isPool(map, x, y - 1) ? 1 : 0) + (isPool(map, x, y + 1) ? 2 : 0) + (isPool(map, x - 1, y) ? 4 : 0) + (isPool(map, x + 1, y) ? 8 : 0);
+    const e = this.tileSlot(map, 'p' + i, rims, x, y, (cg) => paint(cg, map, x, y, T));
+    if (e) this.pasteTile(gf, e, x, y); else paint(gf, map, x, y, T);
+    if (!F.A && !map.visible[i]) { this.dim(gf, x, y, false); return; }
+    F.moving[rose ? 'rose' : 'pool'].push(x, y);
+  },
+
+  /** 地下の石の床（屋敷・城。2026-12-18：部屋の床の絵ではなく） */
+  underStoneCell(F, gf, x, y, i) {
+    drawStoneFloor(gf, x, y, F.T);
+    if (!F.map.visible[i]) this.dim(gf, x, y, false);
+  },
+
+  /** 草原の床 1 マス（地図の外の森も） */
+  meadowFloorCell(F, gf, x, y) {
+    const { map, T, time } = F;
+    const soft = this._softDim;
+    const sig = this.floorRing.gf === gf ? meadowGroundSig(map, x, y, soft) : -1;
+    if (sig < 0) { drawMeadowGround(gf, map, x, y, T, time, soft); return; }
+    if (!this.floorRing.draw(x, y, sig, (g) => paintMeadowGround(g, map, x, y, T, soft))) paintMeadowGround(gf, map, x, y, T, soft);
+  },
+
+  /** 屋敷の床 1 マス */
+  mansionFloorCell(F, gf, x, y, i) {
+    const { exp, map, T, time } = F;
+    const t = map.tiles[i];
+    const dk = map.deco[i];
+    if (map.under && map.height?.[i] < 0 && (t !== TILE.WALL || dk === DECO.WATER)) { this.underStoneCell(F, gf, x, y, i); return; }   // 水は、水面の絵が上に
+    if (t === TILE.WALL && dk === DECO.WATER) { this.poolCell(F, gf, x, y, i, bathRoomAt(exp, x, y)); return; }   // 大浴場は薔薇の湯（2026-12-03）
+    if (dk === DECO.RUNE && this.mansionRidAt(exp, i) === 'lab') F.moving.runes.push(x, y);
+    this.mansionFloorTile(gf, map, exp, x, y, t, dk, time);   // 2026-12-04：動かない床は、覚えた絵を貼る（軽くする）
+    if (!map.visible[i]) this.dim(gf, x, y, false);
+  },
+
+  /** 町（繁華街・東洋の町・学園）の床 1 マス */
+  cityFloorCell(F, gf, x, y, i) {
+    const { exp, map, T, cityT, time } = F;
+    const dk = map.deco[i];
+    if (map.tiles[i] === TILE.WALL && dk !== DECO.FOUNTAIN) {   // 家具の下（真上からの絵）
+      if (eastStill(cityT, dk) || academyStill(cityT, dk)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：瓦の屋根・置き物の下は動かない。覚えた絵を貼る（前は毎フレーム、屋根ごとに色の帯を 4 つ作って描いていた）
+        const e = this.tileSlot(map, 'w' + i, dk, x, y, (cg) => drawDistrictWall(cg, T, x, y, dk, false, cityT, 0));
+        if (e) { this.pasteTile(gf, e, x, y); return; }
+      }
+      drawDistrictWall(gf, T, x, y, dk, false, cityT, time);
+      if (isWet(dk)) shoreOver(gf, map, T, x, y, dk, cityT);   // 岸（ui/relief/shore.js。2026-12-27）
+      return;
+    }
+    // 2026-12-08：動かない床（道・歩道・広場・土）は、覚えた絵を貼る（ui/street3d.js の作りこんだ道。前は毎フレーム描いていた）
+    //   出口（TILE.STAIRS）の口と段は、遠近で立体に（stairwellRow。2026-12-15）。床はふつうの道の絵
+    if (CITY_ANIM.has(dk)) drawDistrictFloor(gf, T, x, y, dk, cityT, false, time);
+    else {
+      const info = exp.district?.info ?? null;
+      const paint = (cg) => { if (!drawStreetTile(cg, map, T, x, y, dk, cityT, info)) drawDistrictFloor(cg, T, x, y, dk, cityT, false, 0); landEdge(cg, map, T, x, y, dk, cityT); };
+      const e = this.tileSlot(map, 's' + i, dk, x, y, paint);
+      if (e) this.pasteTile(gf, e, x, y); else paint(gf);
+    }
+    if (!map.visible[i]) this.dim(gf, x, y, 'city');
+  },
+
+  /** 淫魔城の床 1 マス */
+  castleFloorCell(F, gf, x, y, i) {
+    const { map, T, time, A } = F;
+    if (map.under && map.height?.[i] < 0 && (map.tiles[i] !== TILE.WALL || map.deco[i] === DECO.WATER)) { this.underStoneCell(F, gf, x, y, i); return; }
+    if (map.tiles[i] === TILE.WALL) {
+      if (map.deco[i] === DECO.VOID) { drawVoidTile(gf, map, x, y, T, time, { dim: !A && !map.visible[i] }); return; }   // 上の階の吹き抜け（2026-12-05）。下の階は、あとで遠近で（castleVoidPersp）
+      if (map.deco[i] === DECO.WATER) { this.poolCell(F, gf, x, y, i); return; }   // 淫魔の浴場の湯船（2026-12-05）
+      if (!castlePropAt(map, x, y)) { drawWallFoot(gf, map, x, y, T, WALL_FOOT.brothel); return; }   // 置き物の下の床は描く
+    }
+    // 2026-12-04：動かない床は、覚えた絵を貼る（屋敷と同じ tileSlot。前は毎フレーム描き直していた）。出口の上り階段は、遠近で立体に（2026-12-15）
+    const paint = (cg) => { this.drawBrothelFloor(cg, x, y, false); drawFloorOcclusion(cg, map, x, y, T); };
+    const e = this.tileSlot(map, 'b' + i, this.floorSig(map, x, y), x, y, paint);
+    if (e) this.pasteTile(gf, e, x, y); else paint(gf);
+    if (this._castle) drawCastleFloorAnim(gf, T, this._castle, map, x, y, time);   // 胎内の脈・搾りの台・金貨
+    if (!map.visible[i]) this.dim(gf, x, y, false);
+  },
+
+  /** 石のダンジョン（ステージ 1）の床 1 マス */
+  stoneFloorCell(F, gf, x, y, i) {
+    const { map, T, time } = F;
+    const t = map.tiles[i], dk = map.deco[i];
+    if (t === TILE.WALL && dk === DECO.WATER) {
+      if (map.height && map.height[i] < 0) return;   // 地下の水路・水槽（2026-12-18）：地下の高さで、段といっしょに（levelCell2D）
+      this.poolCell(F, gf, x, y, i);
+      return;
+    }
+    // 2026-12-04：動かない床（敷石・回廊・段の影）は、覚えた絵を貼る。下り階段（光がゆれる）・湯気・壁の下は、これまでどおり毎フレーム
+    const shades = (cg) => { if (hasLevels(map)) { shadeUnder(cg, map, x, y, T); levelShade(cg, map, x, y, T); } };   // 高い所・段の下（上は立体で）・となりの高い所の影（2026-12-03）
+    const still = t !== TILE.STAIRS && t !== TILE.WALL && dk !== DECO.STEAM;
+    const e = still ? this.tileSlot(map, 'd' + i, this.floorSig(map, x, y), x, y, (cg) => { this.floor3d(cg, map, x, y, time, true, false); shades(cg); }) : null;
+    if (e) {
+      this.pasteTile(gf, e, x, y);
+      if (!map.visible[i]) this.dim(gf, x, y, false);
+      return;
+    }
+    this.floor3d(gf, map, x, y, time, true);
+    shades(gf);
+  },
+
+  /** 床に落ちる影と光：太陽・月の影・窓の光・燭台・水たまりのぬれ */
+  floorLight(F, gf) {
+    const { exp, map, A, T, PC, time, xa, xb, ya, yb, camX, camYt, meadow, city, mansion, brothel, under, RL } = F;
+    // 影（太陽・月の向き）・雲の影・木漏れ・見えていない所の暗さ（2026-12-24）。灯りの光だまりは、この上に
+    if (A) drawFloorAtmos(gf, A, { map, xa, xb, ya, yb, T, time, fog: F.fogRgb, outdoor: F.openAir && !under, solid: solidOf(map, { treeAt: meadow ? treeAt : null, furnOf: city ? furnOf : null }), orb: this._orb, scaleAt: (wy) => persp.scaleAtY(wy - camYt), cx: persp.tx + camX, sx: persp.SX, shade: meadow ? (i) => (map.tiles[i] === TILE.WALL && treeAt(map, i % map.w, Math.floor(i / map.w)) ? 0.5 : 0) : null });
+    // 窓の光（2026-12-24。ui/windowLight.js）：北の壁の窓から、窓の形の光が床に落ちる
+    this._wins = F.winL = A && !A.outdoor && !meadow && !under ? windowsOf(map, exp, { T, WH: city ? PC.cityWallH ?? 236 : mansion ? PC.mansionWallH ?? 184 : PC.brothelWallH ?? 184, mirrored: RL ? (x, y) => mirrorAt(map, RL, T, x, y) : null }) : null;
+    if (F.winL) drawWindowPools(gf, map, A, F.winL, { T, xa, xb, ya, yb, time });
+    if (!meadow && !city && !mansion) drawTorchPools(gf, map, xa, xb, ya, yb, T, time);
+    if (this._crypt) drawCryptPools(gf, map, xa, xb, ya, yb, T, time);   // 窪みのろうそく・水晶・扉の下の光（2026-12-08）
+    if (RL && !under) { drawPuddleFloor(gf, map, RL, T, xa, xb, ya, yb); drawShaftPools(gf, map, RL, T, xa, xb, ya, yb, time); }   // 水たまりのぬれ・光だまり（2026-12-17）
+    if ((meadow || city || brothel) && hasLevels(map)) {   // 高台・段の下（上は立体で。2026-12-02）
+      for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) { shadeUnder(gf, map, x, y, T); if (map.explored[y * map.w + x]) levelShade(gf, map, x, y, T); }
+    }
+  },
+
+  /** 床の印：区域・こぼれた物の水たまり・弾の落ちる先 */
+  floorMarks(F, gf) {
+    const { exp, map, T, PC, time, xa, xb, ya, yb } = F;
+    if (F.city) drawDistrictUnder(gf, exp, T, time);   // スポットライト・賭けのイベントの印
+    drawAuraZones(gf, exp, T, time);
+    drawEventZones(gf, exp, T, time);
+    drawSafeRoom(gf, exp, T, time);
+    const liftG = hasLevels(map) ? (x, y) => liftAt(map, x, y, PC) : null;
+    // こぼれ：床の水たまりだけ（本体は、立つものとして行ごとに）。画面の外は描かない（2026-12-08）。
+    //   高さのある床（地下室・窪地・高台）の水たまりは、その床の高さで行ごとに（2026-12-17：前は、高さ 0 の床に描いて、地下室では上に浮いて見えた）
+    drawSpills(gf, exp, T, time, 'ground', { xa, xb, ya, yb, skip: liftG ? (sp) => liftG(sp.x, sp.y) !== 0 : null });
+    drawSenseInvite(gf, exp, T, time);
+    // 投げキッス・弾：床には落ちる先の印だけ（飛んでいるものは、あとで宙に）。高い床の上の印は、宙の層で（2026-12-03）
+    drawKisses(gf, exp, T, time, 'ground', flatPlace, liftG);
+    drawShots(gf, exp, T, time, 'ground', flatPlace, liftG);
+  },
+
+  /** 空と、遠近で貼った床。そのあとに、低い霧・城の吹き抜け */
+  drawGround(F) {
+    const { g, exp, map, A, T, lw, lh, camX, camY, camYt, time, bd, skyOn, meadow, garden, cellarK, under, xa, xb, ya, yb } = F;
+    const paste = (fade) => persp.projectGround(g, this.floorCanvas, bd.x0, bd.y0, 1, lw, lh, { fade });
+    g.imageSmoothingEnabled = true;
+    const top = persp.ground(persp.tx, persp.ty - persp.far * T).y;
+    const hzY = F.hzY = Math.max(0, top);   // 地平（床の奥の端）の画面の高さ
+    this._orb = F.orb = null;
+    if (skyOn) {
+      // 外のマップ（2026-12-24）：時刻と天候の空・遠くの景色・地平のもや（前は、草原と城門前のほかは、黒だった）
+      this._orb = F.orb = drawSky(g, A, lw, hzY, camX, time, { silhouette: !garden });   // _orb：次のコマの水面の光の道（ui/atmosphere.js の waterLight）
+      if (garden) drawCastleSilhouette(g, lw, hzY, camX, time);
+      paste(null);
+      drawHaze(g, A, lw, lh, hzY);
+    } else if (meadow || garden) {
+      // 草原（2026-12-02）・城門前（2026-12-06）：奥を黒で埋めない。夜空・遠い森・地平のもや（城門前は、見上げる城の影も）
+      drawMeadowSky(g, lw, top, camX, time);
+      if (garden) drawCastleSilhouette(g, lw, top, camX, time);
+      paste(null);
+      const mist = g.createLinearGradient(0, hzY, 0, hzY + (lh - hzY) * 0.4);
+      mist.addColorStop(0, 'rgba(106,60,110,0.75)');
+      mist.addColorStop(1, 'rgba(106,60,110,0)');
+      g.fillStyle = mist;
+      g.fillRect(0, hzY, lw, (lh - hzY) * 0.4);
+    } else paste(`rgba(${F.farRgb.join(',')},1)`);
+    g.imageSmoothingEnabled = false;
+    if (cellarK > 0.02) {   // 地下室にいる：上の階の床を、暗く沈める（地下室の床は、あとで上に描く）
+      g.fillStyle = `rgba(4,0,8,${(0.85 * cellarK).toFixed(3)})`;
+      g.fillRect(-lw, -lh, lw * 3, lh * 3);
+    }
+    if (A && !under) drawGroundMist(g, A, { P: persp, hero: F.hr, camX, camY: camYt, T, time });   // 低い霧・湯気（キャラの下）
+    if (F.brothel) {
+      this.castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, F.p, time);   // 淫魔城の上の階：吹き抜けから、下の階（2026-12-05 作り直し 2）
+      this.castleSkylightPersp(g, exp, map, xa, xb, ya, yb, camX, camYt, time);   // 淫魔城の下の階：吹き抜けから落ちる光（2026-12-08）
+    }
+  }
+};

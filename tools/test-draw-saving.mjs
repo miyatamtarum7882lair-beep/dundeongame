@@ -205,7 +205,7 @@ const { DensityFeedFx } = await import('../src/ui/densityFeedFx.js');
 // 6. 高い所・低い所の床の絵（段のマス）
 {
   const { DungeonView } = await import('../src/ui/dungeonView.js');
-  const { TILE, DECO } = await import('../src/dungeon/generate.js');
+  const { TILE, DECO } = await import('../src/dungeon/tiles.js');
   const V = new DungeonView(B);
   const w = 6, h = 5;
   const map = { w, h, tiles: new Uint8Array(w * h).fill(TILE.FLOOR), deco: new Uint8Array(w * h), height: new Int8Array(w * h), explored: new Uint8Array(w * h).fill(1), visible: new Uint8Array(w * h).fill(1), stairs: [], rooms: [], scenery: [], terrain: 'stone', tileAt: (x, y) => map.tiles[y * w + x], decoAt: (x, y) => map.deco[y * w + x] };

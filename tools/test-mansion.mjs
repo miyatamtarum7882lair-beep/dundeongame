@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { STAGES_BY_ID, stageRoster } from '../src/data/stages.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { MANSION_ROOMS, MANSION_FAVORITES } from '../src/data/mansionRooms.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 // ---- ステージの並び：屋敷が 4、16 人は屋敷の子、ボスはメイド長 ----
 assert.equal(STAGES_BY_ID.mansion.no, 4);

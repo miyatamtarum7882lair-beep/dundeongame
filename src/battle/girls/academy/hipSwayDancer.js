@@ -5,7 +5,9 @@
 //     最後のターンは「決めの一振り」：大きく振って、ウェブのノードの雫も。
 //   逃げ道：彼女から swayR マスより離れると、揺れが止まる。彼女を倒しても止まる
 //   HUD の演出は ui/hipSwayFx.js（揺れるお尻のシルエット・振り子の管・飛ぶ雫）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, spillNodes, face } from './common.js';
+import { say, busy, waver, colorOf, hud, spillNodes, face } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'hipSwayDancer';
 const KEY = 'hipSway';
@@ -16,7 +18,7 @@ export const hipSwayMech = {
   /** 主人公のターンの終わり：揺れの端で、ひと振り */
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.swayR ?? 4)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     this.hipSwaySwing(girl, { final: st.left <= 1 });
     st.left -= 1;
@@ -30,7 +32,7 @@ export const hipSwayMech = {
   },
   methods: {
     /** 腰振りが始まる（もう揺れていれば、のびる） */
-    hipSwayStart(e, turns = cfg(this, ID).swayTurns ?? 4) {
+    hipSwayStart(e, turns = kitOf(this, ID).swayTurns ?? 4) {
       const color = colorOf(this, e, '#f0b040');
       const cur = this.aca(KEY);
       if (cur && cur.by === e.id) { cur.left += turns; hud(this, KEY, 'on', { color, left: cur.left, extend: true }); return cur; }
@@ -41,7 +43,7 @@ export const hipSwayMech = {
       this.emit('se', { id: 'bangleJingle', delay: 0.15, gain: 0.7 });
       note(this, `腰振りの舞（${turns} ターン）……揺れるたびに、こぼれる`, color, { size: 19, dy: 110, life: 2.2 });
       say(this, e, 'sway');
-      log(this, `${e.name}が、濃さの管の横で腰を振りはじめた（${turns} ターン。揺れの端にくるたび、経験値の雫が床に振り出される。${cfg(this, ID).swayR ?? 4} マスより離れれば止まる。雫は、踏めば拾い戻せる）`);
+      log(this, `${e.name}が、濃さの管の横で腰を振りはじめた（${turns} ターン。揺れの端にくるたび、経験値の雫が床に振り出される。${kitOf(this, ID).swayR ?? 4} マスより離れれば止まる。雫は、踏めば拾い戻せる）`);
       return st;
     },
 
@@ -51,7 +53,7 @@ export const hipSwayMech = {
      */
     hipSwaySwing(e, { final = false, quiet = false } = {}) {
       if (!alive(this, e) || this.defeated) return { made: 0, nodes: 0 };
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const st = this.aca(KEY);
       const color = colorOf(this, e, '#f0b040');
       const side = st ? (st.side = -st.side) : (Math.random() < 0.5 ? 1 : -1);
@@ -87,7 +89,7 @@ export const hipSwayDancerKit = {
   /** 誘い：受けると、揺れがのびて（揺れていなければ始まって）、すぐ 1 回振る。断ると、腰をくいっと止めて、肩越しに笑う */
   choice(e, skillId, answer) {
     if (skillId !== 'hdAsk') return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (answer === 'accept' || answer === 'timeout') {
       this.hipSwayStart(e, this.aca(KEY) ? C.askTurns ?? 2 : (C.swayTurns ?? 4) + (C.askTurns ?? 2));
       this.later(0.5, () => { if (!this.defeated) this.hipSwaySwing(e); });

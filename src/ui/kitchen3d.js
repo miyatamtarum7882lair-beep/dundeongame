@@ -5,12 +5,14 @@
 //   調理台（立体）：奥の壁ぞいの、木の戸棚と大理石の天板。上に、泡立てたクリームのボウル・焼きかけのケーキ・苺の籠・クッキーの天板。
 //     ところどころ、火の入ったかまど（桃色のソースが煮える鍋と、湯気）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { poly } from './drawKit.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const kitchenRoomAt = (exp, x, y) => roomOfKindAt(exp, 'kitchen', x, y);
 
-const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 const isCounter = (map, x, y) => map.decoAt?.(x, y) === DECO.TABLE && map.tileAt(x, y) === TILE.WALL;
 /** かまどのマス（明かりの地図でも使う）：調理台の列の、4 つおき（端から 1 つ目から） */
 export function kitchenStoveAt(map, x, y) {
@@ -39,16 +41,16 @@ export function drawKitchenFloor(g, exp, map, x, y, T, stairs, time) {
   g.fillRect(px, py, T, 1); g.fillRect(px, py + H, T, 1);
   g.fillRect(px, py, 1, T); g.fillRect(px + H, py, 1, T);
   // 粉砂糖の跡
-  if (hash(x, y, 2) < 0.35) {
+  if (hashRoom(x, y, 2) < 0.35) {
     g.fillStyle = 'rgba(255,255,255,0.5)';
-    const cx = px + hash(x, y, 4) * T;
-    const cy = py + hash(y, x, 4) * T;
-    g.beginPath(); g.ellipse(cx, cy, 10 + hash(x, y, 6) * 8, 6, hash(x, y, 7) * 3, 0, Math.PI * 2); g.fill();
+    const cx = px + hashRoom(x, y, 4) * T;
+    const cy = py + hashRoom(y, x, 4) * T;
+    g.beginPath(); g.ellipse(cx, cy, 10 + hashRoom(x, y, 6) * 8, 6, hashRoom(x, y, 7) * 3, 0, Math.PI * 2); g.fill();
   }
   // こぼれた苺
-  if (hash(x, y, 11) < 0.1) {
-    const cx = px + 12 + hash(x, y, 12) * (T - 24);
-    const cy = py + 12 + hash(y, x, 12) * (T - 24);
+  if (hashRoom(x, y, 11) < 0.1) {
+    const cx = px + 12 + hashRoom(x, y, 12) * (T - 24);
+    const cy = py + 12 + hashRoom(y, x, 12) * (T - 24);
     g.fillStyle = '#e0203a';
     g.beginPath(); g.moveTo(cx - 4, cy - 2); g.quadraticCurveTo(cx, cy + 9, cx + 4, cy - 2); g.quadraticCurveTo(cx, cy - 5, cx - 4, cy - 2); g.fill();
     g.fillStyle = '#3a8a3a';
@@ -167,7 +169,7 @@ export function drawCounterPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim
   const stove = kitchenStoveAt(map, x, y);
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   poly(g, [P.ground(ax, by, 0), P.ground(bx, by, 0), P.ground(bx + 3, by + 5, 0), P.ground(ax - 3, by + 5, 0)], 'rgba(60,30,30,0.25)');
   // 戸棚（下）：木。かまどは、黒い鉄と、火の窓
   if (stove) {
@@ -213,7 +215,7 @@ export function drawCounterPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim
     g.beginPath(); g.ellipse(t.x, t.y + 0.5 * t.s, 11 * t.s, 4.5 * t.s, 0, 0, Math.PI * 2); g.fill();
     for (let k = 0; k < 3; k++) {
       const ph = (time * 0.9 + k / 3) % 1;
-      const bub = P.ground(cx + (hash(k, x) - 0.5) * 14, cy, H + 16);
+      const bub = P.ground(cx + (hashRoom(k, x) - 0.5) * 14, cy, H + 16);
       g.fillStyle = `rgba(255,190,220,${0.8 * (1 - ph)})`;
       g.beginPath(); g.arc(bub.x, bub.y, (1 + ph * 2) * bub.s, 0, Math.PI * 2); g.fill();
     }
@@ -226,7 +228,7 @@ export function drawCounterPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim
       if (k % 2 === 0) heart(g, q.x, q.y, 3.5 * q.s, `rgba(255,120,190,${0.75 * a})`);
     }
   } else {
-    const kind = Math.floor(hash(x, y, 3) * 4);
+    const kind = Math.floor(hashRoom(x, y, 3) * 4);
     if (kind === 0) {
       // 泡立てたクリームのボウルと、泡立て器
       box(g, P, cx - 12, cy - 10, cx + 12, cy + 10, H, H + 10, null, '#ffd0e0', '#f0b0c8', '#e4a0b8');

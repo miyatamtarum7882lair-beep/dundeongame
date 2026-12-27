@@ -23,12 +23,12 @@
 
 ## 1. ゲームの流れと主要ファイル
 
-- 起動点 `src/main.js`（約3600行）：タイトル → 拠点 → ステージ入場の遷移と、全 View の生成・イベント配線を担うハブ。
+- 起動点 `src/main.js`（起動だけ）。本体は `src/app/`（2026-12-27 に分割）：全 View の生成 `core.js`、画面をまたぐ値 `state.js`、毎コマの仕事 `loop.js`・`render.js`、拠点 `camp.js`、冒険の始まりと終わり `runFlow.js`、戦闘の知らせ → 音と演出 `wire/`。
 - タイトル画面：`src/ui/titleScreen.js`。足元に女の子たちの**ドット絵スプライト**が並ぶ。
 - 拠点：歩いて回れるマップ（`src/dungeon/baseMap.js`、`src/ui/baseDock.js`）。装備・図鑑・キャラ設定・チャームポイント設定の入口。
 - 探索：`src/dungeon/exploration.js`（画面に依存しない進行役）。階生成 `src/dungeon/generate.js`、視界 `src/dungeon/fov.js`。
 - 戦闘：`src/battle/combat.js`（画面に依存しない）。演出は 'fx'/'anim'/'se'/'log' 等のイベントで外へ渡す。メソッドの大半は `src/battle/combat*.js` 群（100超）に分かれ、mixin で `Combat.prototype` に取り込まれる。
-- 描画：`src/ui/dungeonView.js` がユニットごとの `src/ui/spriteActor.js` を持ち、スプライトのアニメーションを管理する。
+- 描画：`src/ui/dungeonView.js`（マップの描き方は `src/ui/view/` に分かれている）がユニットごとの `src/ui/spriteActor.js` を持ち、スプライトのアニメーションを管理する。
 - 数値の正本：`src/data/balance/*.js`（`B` として deepFreeze）。データの正本は `src/`（詳細は `AI_HANDOFF_CURRENT.md`）。
 
 基本線：**マップ上（タイトル・探索・通常戦闘）のキャラ表示は常にドット絵スプライト。一枚絵が出るのは専用演出 View の場面だけ。**
@@ -114,7 +114,7 @@
 
 ### 3-1. 入手経路と優先順位
 
-読み込みの中心は `src/ui/charmArt.js` の `loadEnemyPortrait(speciesId, attr)`（`src/main.js` で生成され各 View へ注入）。
+読み込みの中心は `src/ui/charmArt.js` の `loadEnemyPortrait(speciesId, attr)`（`src/app/core.js` で生成され各 View へ注入）。
 
 1. **部位別バリアント** `<id>~<attr>`（`charmVariantId`、`src/ui/portraitLoader.js`）を先に探す。attr が無い／'all' のときは探さない。
 2. **その子の一枚絵** `getPortrait(id)`。中身の優先順位：(a) プレイヤー取り込み画像（IndexedDB `dungeonGame.images`、`src/core/imageStore.js`）→ (b) 同梱 `public/assets/portraits/<id>`（拡張子は png/jpg/jpeg/webp の順）→ (c) 無ければ null。

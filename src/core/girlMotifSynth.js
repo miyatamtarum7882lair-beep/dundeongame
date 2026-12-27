@@ -7,9 +7,9 @@
 //     ・仲間の危機（companionPeril）：危機の度合い k（0〜1）で、鼓動が速く、警報の二音が濁り、仲間の呼ぶ声が高く・大きく
 //   部品は synthParts（息・鼻声・録音の粒）。録音が無いときは合成音だけで鳴る
 import { tone, noise, vib, chime, heartbeat, slosh, smack, breath, hum, grains, suckReal } from './synthParts.js';
-import { jit, skinHit, roomTail } from './enemySynth.js';
 import { gulpReal } from './visceralSynth.js';
 import { clamp01 } from './util.js';
+import { jit, skinHit, roomTail } from './synth/parts.js';
 
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 

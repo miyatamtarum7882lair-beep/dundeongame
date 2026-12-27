@@ -4,10 +4,11 @@
 //   ぴんっ、と弾くと、中指がのびてオーブを打ち、小さな輪が光る。オーブは、押されて、ぷるんと揺れ、上のふちから雫が飛ぶ。
 //   本気のでこぴんは、大きな輪と、たくさんの雫。次は、もう片方のオーブをねらう。誘いを断ると、指の輪をほどいて、ひらひら。
 //   手は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：中指の太さは 1.1cm ほど（手首から先は、上へ薄く消える）
-import { SKIN, PINK, Bits, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
-import { fxImg } from './fxImages.js';
+import { SKIN, PINK, Bits, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
+import { fxImg, fxPreload } from './fxImages.js';
+import { clamp01, lerp } from '../core/util.js';
 
-fxImg('flick_hand_ready'); fxImg('flick_hand_snap');   // 届いた絵（2026-12-20（4）。人さし指で弾く右手。手首は右上・弾いた指先は、画像の (42, 468)）。先に読みこむ
+fxPreload('flick_hand_ready', 'flick_hand_snap');   // 届いた絵（2026-12-20（4）。人さし指で弾く右手。手首は右上・弾いた指先は、画像の (42, 468)）。先に読みこむ
 
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const SHAKE = 0.75;   // ぷるんと揺れる時間

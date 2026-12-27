@@ -31,12 +31,12 @@ export class Input {
     this.mapPointer = (x, y) => ({ x, y });
     this.attached = false;
     this.rightPress = null;   // 右ボタンを押している間：{ x, y, t, maxD, done }
-    // 2026-12-08：左クリックの身ぶり（探索中だけ。main.js が gestures を立てる）
-    //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（main.js が press.aim を立てる）
+    // 2026-12-08：左クリックの身ぶり（探索中だけ。src/app が gestures を立てる）
+    //   押してなぞる＝フリック（離したとき、その方向へ攻撃。速さは問わない）／動かさずに離す＝クリック（移動）／長押し＝攻撃準備（src/app が press.aim を立てる）
     this.gestures = false;
     this.gesture = { flickPx: 26, padPx: 0 };   // padPx（2026-12-21）：0 より大きいと、押した所の 3×3 のます目で向きを決める（1 ますの大きさ）
     this.press = null;   // { x, y, t, aim, pick }
-    this.pickAt = null;  // 2026-12-25：(x, y) → 押した瞬間に、そこにあったマス（main.js が入れる）。離すまでに画面が動いても、押したマスへ歩く
+    this.pickAt = null;  // 2026-12-25：(x, y) → 押した瞬間に、そこにあったマス（src/app が入れる）。離すまでに画面が動いても、押したマスへ歩く
 
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -191,7 +191,7 @@ export class Input {
       // 右クリック：その方向を向く（ターンは進まない）
       const q = this.mapPointer(e.clientX, e.clientY);
       this.queue.push({ action: 'look', shift: e.shiftKey, repeat: false, source: 'pointer', x: q.x, y: q.y });
-      // 右の長押し（2026-12-09）：敵の上なら、調べる（main.js の inspectHoldFrame が見る）。拘束中は押し付けなので使わない
+      // 右の長押し（2026-12-09）：敵の上なら、調べる（app/aiming.js の inspectHoldFrame が見る）。拘束中は押し付けなので使わない
       this.rightPress = { x: q.x, y: q.y, t: now(), maxD: 0, done: false };
       return;
     }

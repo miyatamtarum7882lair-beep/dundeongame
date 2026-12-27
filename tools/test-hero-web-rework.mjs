@@ -13,10 +13,10 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { HERO_WEB, HERO_CATS } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { heroNodeDef, heroNodeColor, heroWebView, heroOwnedIds, heroNodeOwned, autoBuyHeroWeb, HERO_SEED, heroLapGain } from '../src/battle/heroWeb.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { layoutFor, webNodeInfo, drawWeb } from '../src/ui/webDraw.js';
 import { drawHeroWeb } from '../src/ui/heroWebDraw.js';
 import { drawMeltNode, meltPalette } from '../src/ui/meltNode.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const L = layoutFor(HERO_SEED);
 const zones = ['charm', 'cruel', 'tease'];

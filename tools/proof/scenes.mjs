@@ -343,6 +343,34 @@ export const SCENES = [
     }
   },
   {
+    id: 'encore', title: 'おかわりの誘い（段ごと・カーソル・答え。2026-12-27）', stage: 'dungeon',
+    async run(p) {
+      const start = `${p.G} const h = ex.hero; ex.units = ex.units.filter((u) => u.kind === 'hero'); ex.enemiesAct = (a, done) => done?.();
+        const us = [['kissDevil', 1, 0], ['thiefChan', -1, 1]].map(([id, dx, dy]) => { const e = ex.spawnEnemy(id, h.tx + dx, h.ty + dy, 3); e.noticed = true; e.setDir(-dx, -dy); return e; });
+        c.hs.maxMp = 200; c.hs.mp = 160; c.climax.afterglowLeft = 5; c.p.drainedBy = { kissDevil: 5230 };
+        c.startEncore(us, { taken: new Map([[us[0], 340]]), binders: [] }); return 1;`;
+      await p.run(start);
+      await p.step(0.8); await p.shot('0-after');
+      await p.step(1.4); await p.shot('1-beat0');
+      await p.step(3.8); await p.shot('2-beat1');
+      await p.step(3.2); await p.shot('3-beat2');
+      const at = (a) => p.run(`${p.G} for (let y = 0; y < 720; y += 6) for (let x = 0; x < 1280; x += 6) if (g.effects.encoreHitAt(x, y) === '${a}') return [(x + 40) * 1.5, (y + 20) * 1.5]; return null;`);
+      const yes = await at('accept');
+      if (!yes) { p.problems.push({ kind: '場面', text: 'encore：答えが見つからない' }); return; }
+      await p.move(yes[0], yes[1], false); await p.step(0.25); await p.shot('4-hover-yes');
+      const no = await at('refuse');
+      if (no) { await p.move(no[0], no[1], false); await p.step(0.25); await p.shot('5-hover-no'); }
+      await p.key('2', 'Digit2', 50); await p.step(0.3); await p.shot('6-cling');
+      await p.key('2', 'Digit2', 50); await p.step(0.2); await p.key('2', 'Digit2', 50);
+      await p.step(0.25); await p.shot('7-refused');
+      if (await p.run(`${p.G} return Boolean(c.encore);`)) p.problems.push({ kind: '場面', text: 'encore：3 回ふりきっても、離れられない' }); await p.step(0.6); await p.shot('7-refused2');
+      await p.step(2.5);
+      await p.run(start);
+      await p.step(2.4); await p.run(`${p.G} c.answerEncore('accept'); return 1;`);
+      await p.step(0.25); await p.shot('8-accepted'); await p.step(0.5); await p.shot('8-accepted2'); await p.step(1.0); await p.shot('8-accepted3');
+    }
+  },
+  {
     id: 'finisher', title: '必殺技が、ひとりずつ順番に当たる', stage: 'dungeon', clip: HERO, scale: 1,
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, BIG], [1, -1, BIG], [0, -1, BIG], [-1, 0, BIG], [0, 1, BIG]])}`);

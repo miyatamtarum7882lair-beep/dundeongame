@@ -231,7 +231,7 @@ export class BaseDock {
   }
 }
 
-/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id) は main.js から */
+/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id) は src/app から */
 export function dockStages(unlocked, cleared) {
   return STAGES.filter((s) => !s.planned).map((s) => {
     const need = s.unlockAfter ? STAGES.find((x) => x.id === s.unlockAfter) : null;

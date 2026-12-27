@@ -7,8 +7,8 @@
 //           ときどき収穫の鐘が鳴って、みんな集まってくる。階を出るとき、順位が発表され、女王のウェブが育ち、次の階まで追ってくる
 //   夕暮れの野ばら：階に入ってから、だんだん日が暮れる。視界が狭くなり、濃いほど匂いで見つかる。野ばら（花）の香りも濃くなる
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
-import { TILE, DECO } from '../dungeon/generate.js';
 import { pick } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const CFG = (c, id) => c.B.floorThemes.themes[id] ?? {};
 

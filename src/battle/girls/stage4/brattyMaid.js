@@ -18,7 +18,7 @@
 //     いちばん近いネコメイドが飛びこんできて、胸を押しつけ（むにゅっと押しつけ）、両耳をなめる
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
-import { pick } from '../common.js';
+import { pick, turnOf } from '../common.js';
 import { registerLickHook, lickEnd, lickAim, lickFree, lickBoth, earOf, earUp, EAR } from './earLick.js';
 import { DIRS8, canStep, chebyshev } from '../../../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../../../dungeon/levels.js';
@@ -61,7 +61,6 @@ function lickNow(c, e, { both = false } = {}) {
 
 // ---------------- 間合い（2026-12-03） ----------------
 const cheb = (a, b) => chebyshev(a.tx, a.ty, b.tx, b.ty);
-const turnOf = (c) => c.exp.turnCount ?? 0;
 
 /** まわりの通れるマスの数（ひらけているほど、逃げ道が多い） */
 function openAt(c, x, y) {

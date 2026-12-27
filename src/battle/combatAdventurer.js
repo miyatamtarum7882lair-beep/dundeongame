@@ -412,7 +412,7 @@ export const adventurerMethods = {
     } else if (gift.kind === 'item') {
       giveItem(gift.item);
     } else if (gift.kind === 'skill') {
-      const offered = this.offerRunSkill(`☆ ${a.name}のお礼：スキルを 1 つ選ぶ ☆`);
+      const offered = this.offerRunSkill(`${a.name}のお礼：スキルを 1 つ選ぶ`);
       names.push(offered ? 'スキル' : '');
       if (!offered) {
         const n = this.eco.gainGold(R.gold[1] * Math.max(1, this.save.currentRun.floor ?? 1), b.x, y - 30);

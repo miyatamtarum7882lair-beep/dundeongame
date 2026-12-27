@@ -1,7 +1,7 @@
 # 我慢の二重底「限界」（2026-12-01）
 
 実装：`src/battle/combatLimit.js`／数値：`balance.js` の `limit`／テスト：`tools/test-limit.mjs`
-画面：`src/ui/viewZoom.js`（寄り）・`src/core/bgm.js`（限界の曲）・`src/ui/exploreHud.js`（絶頂ゲージ）・`src/main.js`（おねだりのボタンと画面）
+画面：`src/ui/viewZoom.js`（寄り）・`src/core/bgm.js`（限界の曲）・`src/ui/exploreHud.js`（絶頂ゲージ）・`src/app/holdButtons.js`（おねだりのボタンと画面）
 
 ## 流れ
 1. 我慢が尽きる（拘束の外では 1、拘束の中では 0）と、すぐには果てずに「限界」に入る。

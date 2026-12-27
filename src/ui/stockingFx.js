@@ -7,7 +7,8 @@
 //   足先からしたたり、右上（彼女の小鍋）へ飛んでいく。
 //   離れる・倒す・絞り終えると、ストッキングが、するすると上へ抜ける。誘いを断ると、筒の先が、くるくると巻かれる。
 //   ストッキングは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：オーブ（約 7cm）が、足先の袋に、ちょうど収まる
-import { NODE_BLUE, PINK, SKIN, Bits, clamp01, easeInOut, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { NODE_BLUE, PINK, SKIN, Bits, easeInOut, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
+import { clamp01, lerp } from '../core/util.js';
 
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const WRING = 1.15;   // ひと絞りの時間

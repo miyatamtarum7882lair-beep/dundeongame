@@ -2,7 +2,7 @@
 // 拠点の用事（2026-12-23 main.js から切り出し。動きは変えていない）：
 //   置き物・面影・仲間を調べたとき（interact・runBaseProp）／用事の帯（baseDockAction・baseDockState。ui/baseDock.js）／魔法陣で部屋を移る（warpRoom）
 //   openBaseOverlay：拠点の画面を開いている間、時間を止める。閉じたら、主人公・置き物の印・帯を入れ直して、セーブする
-//   画面遷移（showBaseCamp・enterStage・題名へ）は main.js のまま。ここからは、受け取った関数で呼ぶ
+//   画面遷移（showBaseCamp・enterStage・題名へ）は src/app のまま。ここからは、受け取った関数で呼ぶ
 //   テスト：tools/test-base-actions.mjs
 import { baseNoticeOf, baseTodo } from '../battle/baseTodo.js';
 import { refillItems, refillTargets } from '../battle/refill.js';
@@ -23,7 +23,7 @@ import { openWebAltar } from './webAltarView.js';
 import { openWebMap } from './webMapView.js';
 
 /**
- * @param {object} o main.js の部品と、main.js の画面を開く関数
+ * @param {object} o src/app の部品と、src/app の画面を開く関数
  *   later(秒, 関数)：ゲームの時計で、あとで呼ぶ。dock()：用事の帯（ui/baseDock.js）。rackCompare(武器の ID)：持ち替えたときの差の表
  *   openMenu・openStatus・showTitleScreen・startStageWithConfirm・openCompanionTalkAt・openLewdAllyTalkAt・openGuideCat・openDebugArmory・startFxLab
  */

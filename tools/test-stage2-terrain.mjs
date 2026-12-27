@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { openAround8, BOSS_GARDEN } from '../src/dungeon/meadowTerrains.js';
 import { stageDungeon } from '../src/data/stages.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 const D = stageDungeon(B, 'meadow');
 const last = D.floorsPerDungeon;

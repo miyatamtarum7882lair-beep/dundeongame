@@ -41,16 +41,16 @@ void main() {
 }`;
 
 import { gpuResetNow } from './gpuReset.js';
+import { makeGlCanvas, pasteGl } from './glCanvas.js';
 
 const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0 };
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
-  if (typeof document === 'undefined') { S.failed = true; return false; }
   try {
-    const cv = document.createElement('canvas');
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
-    if (!gl) { S.failed = true; return false; }
+    const made = makeGlCanvas();
+    if (!made) { S.failed = true; return false; }
+    const { cv, gl } = made;
     const sh = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
@@ -134,6 +134,6 @@ export function glProjectGround(persp, g, src, ox, oy, k, lw, lh) {
   gl.uniform4f(loc.uCam2, persp.a, persp.b, persp.tx, persp.ty);
   gl.uniform1f(loc.uD, persp.D);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  g.drawImage(cv, 0, cv.height - H, W, H, 0, 0, lw, lh);
+  pasteGl(g, cv, 0, cv.height - H, W, H, 0, 0, lw, lh);
   return true;
 }

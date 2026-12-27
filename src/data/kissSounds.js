@@ -13,7 +13,7 @@ const isKissSkill = (def) => def?.fx === 'kiss' && def.attr === 'mouth';
 
 export const KISS_SE = new Set(['kissDrain', 'kissAir', 'vacuumKiss', 'levelDrainKiss', 'deepDrainKiss', 'kissSample', 'vacuumSample', 'kissLayer', 'lipSmack', ...Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`)]);
 
-// 重ねたキスの音（2026-11-28。main.js の playKissLayer）を使う技。single：3 つ＋リップスマック／double：さらに 2 つ（連続キス）
+// 重ねたキスの音（2026-11-28。ui/gameAudio.js の playKissLayer）を使う技。single：3 つ＋リップスマック／double：さらに 2 つ（連続キス）
 //   これらの技は、録音のキス（kissSample）と、台本のキスの音のかわりに、当たるたびにこの音を鳴らす
 //   （拘束中に左右から流れるキスの録音・バキュームの録音は、そのまま。使い分け）
 export const LAYERED_KISS = {

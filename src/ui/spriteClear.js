@@ -13,14 +13,18 @@
 //   2026-12-25（軽く）：何も描かれなかったら、抜かない・重ねない。型紙は、はじめて抜くときに作り、キャラのいる所だけを写す。
 //     描く所が分かっている床の印（under の boxes）は、キャラにかからなければ、そのまま描く。かかるときも、その所だけを重ねる
 import { joinBoxes, touches, watchDirty } from './drawnBox.js';
+import { nowSec } from '../core/util.js';
 
 /** 型紙に入れる子か（隠れている・透明・倒れて消えていくところ・現れるところ・置き物は、入れない。居場所がばれないように） */
-export function maskable(unit, nowSec = 0) {
+export function maskable(unit, now = 0) {
   if (!unit || unit.kind === 'prop' || unit.kind === 'statue') return false;
   if (unit.hiding || unit.cloaked || unit.fallK > 0) return false;
-  const moving = (f) => Boolean(f) && nowSec - f.at < f.dur;
+  const moving = (f) => Boolean(f) && now - f.at < f.dur;
   return !moving(unit.appearFx) && !moving(unit.warpFx);
 }
+
+/** あとで last だけ抜かれるとき、合わせて total 抜くには、先にいくつ抜けばよいか */
+export const cutTo = (total, last) => 1 - (1 - total) / (1 - last);
 
 /** boxOf：キャラの絵が、かならず収まる四角（画面の座標。寄りの前。ui/dungeonView.js の unitBox）。渡さなければ、画面ぜんぶ、とみなす */
 export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
@@ -36,7 +40,7 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
   const api = {
     enabled: true,   // 確かめ用（スモークで、抜く・抜かないを比べる）
     thrift: true,    // 確かめ用：false で、画面ぜんぶを写す・重ねる（はぶかない。絵が同じかを比べる）
-    frame, pass, under, redraw,
+    frame, pass, first, under, redraw, hole,
     debug: () => ({ count: gather() ? build(true) : 0, mask: mask?.canvas ?? null, bodies })
   };
 
@@ -57,8 +61,8 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
   /** 型紙に入れるキャラと、いる四角を集める（まだ描かない） */
   function gather() {
     if (list) return list.length;
-    const nowSec = (globalThis.performance?.now?.() ?? Date.now()) / 1000;
-    list = (getDrawn() ?? []).filter((d) => maskable(d.unit, nowSec));
+    const now = nowSec();
+    list = (getDrawn() ?? []).filter((d) => maskable(d.unit, now));
     made = 0;
     const { logicalWidth: w, logicalHeight: h } = B.render;
     const pad = C().halo + 1;
@@ -110,7 +114,9 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
 
   /** f に描いたものを、型紙で k だけ抜く（area：描いたものが収まる四角。分かっているときだけ） */
   function cutOn(f, k, area) {
-    if (!drawn.dirty) return;   // 何も描いていない
+    if (drawn.dirty) cutOut(f, k, area);   // 何も描いていなければ、抜かない
+  }
+  function cutOut(f, k, area = null) {
     build(true);
     f.save();
     f.globalCompositeOperation = 'destination-out';
@@ -128,6 +134,8 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
   /**
    * 演出を描く。on が偽（演出が無い）・だれもいない・入れ子のときは、裏の絵を使わず、そのまま描く（重くしない）
    *   boxes：描くものが収まる四角（画面の座標）の一覧。分かっているときだけ。キャラにかからなければ、そのまま描く
+   *   2026-12-27：裏の絵に描くと、同じ物でも、じかに描くときの 2 倍ほどかかる（重い戦闘で、1 コマ 5ms）。
+   *     体のうしろに見せる演出は、まず first（まとめて、じかに描く）に足せないかを考える。pass は、ほかの物の上に重ねる演出だけ
    */
   function pass(g, on, draw, strength = C().fx, boxes = null) {
     if (!on || !api.enabled || !C().enabled || busy || !gather() || !bodies.length) { draw(g, () => {}); return; }
@@ -173,6 +181,20 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     g.imageSmoothingEnabled = false;
     for (const [x0, y0, x1, y1] of bodies) g.drawImage(shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     g.restore();
+  }
+
+  /**
+   * まだ何も描いていない絵 g に、体のうしろに見えるものを、まとめて描く（2026-12-27）。じかに描いて、じかに抜くので、裏の絵も、重ねるのも要らない。
+   *   draw(g, cut)：cut(k) は、そこまでに描いたもの全部を、キャラの所だけ k 抜く。強さの違う物を続けて描くときは、cutTo で残りの強さを出す
+   */
+  function first(g, on, draw) {
+    const cuts = on && api.enabled && C().enabled && !busy && gather() > 0 && bodies.length > 0;
+    draw(g, cuts ? (k) => cutOut(g, k) : () => {});
+  }
+
+  /** もう描いてある絵 g から、四角 area（画面の座標）の中の、キャラの形を、すっかり抜く。上の層に描いた大きな置き物（泉）を、手前に立つ子の後ろに見せる（2026-12-27） */
+  function hole(g, area) {
+    if (api.enabled && C().enabled && gather() && bodies.length) cutOut(g, 1, area);
   }
 
   /** 床のもの：キャラの足の下に見えるように（ui/viewZoom.js の groundEnd が、床の印を貼るときに通す） */

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE, DECO } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { climbOk, levelAt, stairAt } from '../src/dungeon/levels.js';
 import { CASTLE_FLOOR_ORDER, CASTLE_TIERS, castleLevelOf, brothelFloorOf } from '../src/data/brothelFloors.js';
 import { stairsVerb } from '../src/data/stages.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 10, '10 枚');
 assert.equal(CASTLE_FLOOR_ORDER.length, 10);

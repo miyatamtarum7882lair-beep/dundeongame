@@ -10,6 +10,7 @@
 
 import { drawChasmRow } from './stage1Craft.js';
 import { heartPath } from './camp3dKit.js';
+import { line } from './drawKit.js';
 
 const TAU = Math.PI * 2;
 
@@ -19,12 +20,6 @@ function quad(g, a, b, c, d, fill) {
   g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);
   g.closePath();
   g.fill();
-}
-
-function line(g, a, b, col, w) {
-  g.strokeStyle = col;
-  g.lineWidth = w;
-  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
 }
 
 /** その行に描く名所の飾り。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面 */

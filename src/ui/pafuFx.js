@@ -6,8 +6,9 @@
 //   続けるほど、リズムが速くなる。やめると、胸は上がって消えるが、溶けこんだぶんの札は残る。
 //   果てたとき：管の先から、ハートが、彼女のほうへ、まとめて流れていく。
 //   胸は、届いた絵（ui/chestArt.js の pafu）。読みこめるまで・無いときは、色だけ合わせた仮の絵
-import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeOut, hill, lerp, pill, rgba, wobble } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, ChestSway, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
+import { clamp01, lerp } from '../core/util.js';
 
 const PEEK = 1.4;
 const FLOW = 0.62;      // 枝管を流れて、管へ届くまで

@@ -11,10 +11,9 @@
 //       flag       その子のしくみのコードが見る（大きなお尻のバニー・黒い粘液の子・くっつきバニー・清楚なシスター）
 //   子を足すときは、STAGE3_TABLE に表を足して、ここに web(...) を 1 つ足し、data/skillTrees.js の SKILL_TREES に登録する
 import { stage3Skills, STAGE3_TABLE } from './stage3Girls.js';
+import { mul, flag, skillMul, onHit, meterGain, meterDrain, N } from './girlWebParts.js';
 
-const mul = (key, value) => ({ kind: 'mul', key, value });
 const skill = (id) => ({ kind: 'skill', id });
-const flag = (id) => ({ kind: 'flag', id });
 const cfgAdd = (path, add, lim = LIMITS[path]) => ({ kind: 'cfg', path, add, ...lim });
 const cfgMul = (path, value, lim = LIMITS[path]) => ({ kind: 'cfg', path, mul: value, ...lim });
 // 数値の範囲（周回で何度も重なっても、遊べる範囲から出ない）
@@ -29,12 +28,6 @@ const LIMITS = {
   'cling.attackCut': { max: 0.85 }, 'cling.bigAfter': { min: 1 }, 'bet.everyTurns': { min: 6 }, 'bet.winMp': { min: 0.05 }
 };
 const cfgSet = (path, set) => ({ kind: 'cfg', path, set });
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills, value });
-const meterGain = (meter, value) => ({ kind: 'meterGain', meter, value });
-const meterDrain = (meter, per, max = 100) => ({ kind: 'meterDrain', meter, per, max });
-const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills, status, turns, chance });
-/** ノード：[名前, 説明, ...効果] */
-const N = (name, desc, ...effects) => ({ name, desc, effects });
 
 /**
  * 表から、ウェブを作る。charm は 3 つ（1・2・4 段目）。3 段目は「ウェブで覚える技」、5 段目は必殺技（自動で入る）。cruel・tease は 5 つ

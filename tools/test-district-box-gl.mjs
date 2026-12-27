@@ -43,7 +43,7 @@ globalThis.document = {
 
 const { glSceneBegin, glSceneEnd, glSceneFlush, glSceneDebug, FLOATS } = await import('../src/ui/glScene.js');   // FLOATS：1 点の数の並び（x, y, w, u, v, rx, ry, rw, rh, r, g, b, a, 行, 種類, もや, 切る高さ）
 const { drawBoxGL, hexRgb } = await import('../src/ui/district3d.js');
-const { SHADE01, LIGHT_STOPS } = await import('../src/ui/dungeon3d.js');
+const { SHADE01, LIGHT_STOPS } = await import('../src/ui/stone/gpu.js');
 
 const T = 32;
 // にせの遠近：地面の点を、そのまま画面へ（高さは上へ）。tx：カメラの x

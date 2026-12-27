@@ -1,20 +1,12 @@
 // 画面に残るキスマーク。画像差し替えがなければ立体感のある唇を描く。
 import { shapePath } from './drawnBox.js';
+import { loadImage } from './drawKit.js';
 const upperLip = shapePath('M-1.08 0 C-0.8 -0.15 -0.52 -0.58 -0.2 -0.46 C-0.08 -0.42 0 -0.32 0 -0.3 C0 -0.32 0.08 -0.42 0.2 -0.46 C0.52 -0.58 0.8 -0.15 1.08 0 C0.78 0.18 0.42 0.19 0 0.09 C-0.42 0.19 -0.78 0.18 -1.08 0 Z');
 const lowerLip = shapePath('M-1.04 0.05 C-0.65 0.18 -0.32 0.16 0 0.09 C0.32 0.16 0.65 0.18 1.04 0.05 C0.83 0.52 0.38 0.73 0 0.74 C-0.38 0.73 -0.83 0.52 -1.04 0.05 Z');
 const mouthLine = shapePath('M-0.98 0.035 C-0.55 -0.005 -0.28 0.025 0 0.09 C0.28 0.025 0.55 -0.005 0.98 0.035');
 const upperShine = shapePath('M-0.72 -0.08 C-0.51 -0.33 -0.32 -0.4 -0.18 -0.35');
 const lowerShine = shapePath('M-0.42 0.48 C-0.18 0.62 0.18 0.62 0.42 0.48');
 let overrides = [];
-
-function loadImage(url) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
-}
 
 export async function loadKissmarkOverrides() {
   const images = await Promise.all(

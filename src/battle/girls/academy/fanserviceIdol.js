@@ -8,7 +8,9 @@
 //     推し度が 0 で、しばらく見えなければ、終わる。彼女を倒すと、ぜんぶ冷める
 //   BGM は変えない・止めない
 //   HUD の演出は ui/fanServiceFx.js（画面のはしから差しのべられる手・EXP から流れるハート・推し度の星）
-import { cfg, turnOf, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, siphon, face } from './common.js';
+import { seen, say, busy, waver, colorOf, hud, siphon, face } from './common.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'fanserviceIdol';
 const KEY = 'fanService';
@@ -20,7 +22,7 @@ export const fanServiceMech = {
   key: KEY, girl: ID, name: 'ファンサ',
   status: (st) => ({ label: `推し度 ${st.oshi}/${st.max}${st.oshi >= st.max ? '（ガチ恋）' : ''}`, detail: `ファンサ ${st.n} 回` }),
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const turn = turnOf(this);
     // 冷める：coolEvery ターンに 1 つ
     if (st.oshi > 0 && turn - st.coolAt >= (C.coolEvery ?? 8)) {
@@ -50,7 +52,7 @@ export const fanServiceMech = {
       if (!alive(this, e) || this.defeated) return null;
       const cur = this.aca(KEY);
       if (cur) { if (cur.by === e.id) this.fanService(e, { kind }); return cur.by === e.id ? cur : null; }
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const turn = turnOf(this);
       const st = this.acaStart(KEY, e, { oshi: 0, max: C.oshiMax ?? 5, n: 0, lastAt: turn - 99, coolAt: turn, hidden: 0 });
       hud(this, KEY, 'on', { color: st.color, oshi: 0, max: st.max });
@@ -67,7 +69,7 @@ export const fanServiceMech = {
       const st = this.aca(KEY);
       if (!st) return this.fanServiceStart(e, { kind }) ? this.aca(KEY)?.last ?? 0 : 0;
       if (st.by !== e.id) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const k = KINDS.includes(kind) ? kind : KINDS[st.n % KINDS.length];
       const gachi = st.oshi >= st.max;
       const rows = gachi && k === 'beckon' ? 2 : 1;   // ガチ恋：手招きで、ハートが 2 列
@@ -113,7 +115,7 @@ export const fanserviceIdolKit = {
   skillHit(e, pl) {
     if (pl.skillId === 'fiCall') this.fanServiceStart(e);
     if (pl.skillId === 'fiBig') {   // アンコール：すぐ、続けてファンサ
-      const n = cfg(this, ID).bigFans ?? 2;
+      const n = kitOf(this, ID).bigFans ?? 2;
       const st = this.fanServiceStart(e);   // ここで 1 回
       if (!st) return;
       for (let i = 1; i < n; i++) this.later(0.3 + 0.7 * i, () => { if (!this.defeated && this.aca(KEY) === st) this.fanService(e, { quiet: i > 0 }); });
@@ -123,7 +125,7 @@ export const fanserviceIdolKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'fiAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askOshi ?? 2;
+      const n = kitOf(this, ID).askOshi ?? 2;
       const now = this.fanServiceOshi(e, n);
       note(this, `最前列へ……推し度 +${n}`, colorOf(this, e, '#ff8fc0'), { size: 18 });
       log(this, `自分から、最前列へ（推し度 +${n} → ${now}）`);

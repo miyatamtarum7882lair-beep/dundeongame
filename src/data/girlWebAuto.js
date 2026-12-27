@@ -14,6 +14,7 @@ import { GIRL_METERS } from './girlMeters.js';
 import { isShooter } from './girlShots.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_WEB_EXTRAS } from './girlWebExtras.js';
+import { mul } from './girlWebParts.js';
 
 export const ZONE_IDS = ['charm', 'cruel', 'tease'];
 
@@ -23,11 +24,11 @@ export const METER_NO_GAIN = new Set(['fallenSister.count', 'headMaid.menu', 'pi
 // 多いほど吸う（meterDrain）にも向かないもの（数え下ろす・上限が主人公の我慢で決まる・お金）
 const METER_NO_DRAIN = new Set(['fallenSister.count', 'fallingAngel.debt', 'collarImp.tribute']);
 
-const skillName = (id) => SKILL_STAGES[id]?.name ?? id;
+export const skillName = (id) => SKILL_STAGES[id]?.name ?? id;
 const q = (id) => `「${skillName(id)}」`;
 // ノードの名前に使う、チャームポイントの呼び名
 const ATTR_WORD = { mouth: '唇', bust: '胸', hip: 'お尻', foot: '足', hand: '指先', all: '全身' };
-const uniq = (a) => [...new Set(a.filter(Boolean))];
+export const uniq = (a) => [...new Set(a.filter(Boolean))];
 const list = (ids) => ids.map((s) => `「${skillName(s)}」`).join('');
 
 /** その子の技・しくみのまとめ（ウェブを組み立てる材料） */
@@ -58,9 +59,8 @@ export function girlProfile(id) {
 }
 
 const N = (name, desc, effects, more = {}) => ({ name, desc, effects, ...more });
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills: uniq(skills), value });
-const mul = (key, value) => ({ kind: 'mul', key, value });
-const pctUp = (v) => `×${Math.round(v * 100) / 100}`;
+export const skillMul = (skills, value) => ({ kind: 'skillMul', skills: uniq(skills), value });
+export const pctUp = (v) => `×${Math.round(v * 100) / 100}`;
 
 /** 技の吸う量のノード（技が無ければ、吸う量の小さな上乗せ） */
 function skillNode(name, skills, value, fallback = 1.02) {

@@ -1,14 +1,6 @@
 // File: src/data/girlWebs.js
-// 5 人のスキルウェブの中身（2026-11 の見直し。docs/skill-web.md 1 章。書き方は data/skillTrees.js の先頭）
-//   charm = チャームポイントのゾーン（その部位の技）・cruel = 系統のゾーン（その系統らしいふるまい）・tease = 固有のゾーン（その子のメーター）
-//   各ゾーンの 5 つ目はブリッジ：charm[4] = 必殺技（チャームポイント × 系統）・cruel[4] = 行動 AI（系統 × 固有）・tease[4] = パッシブ（固有 × チャームポイント）
-//   complete = 中央：新しい強い技を覚える（中央が開くと、同じ系統・同じステージの子のウェブも進む）
-const mul = (key, value) => ({ kind: 'mul', key, value });
+import { mul, flag, cfgAdd, cfgMul } from './girlWebParts.js';
 const skill = (id) => ({ kind: 'skill', id });
-const flag = (id) => ({ kind: 'flag', id });
-// しくみの数値を変える（battle/skillTree.js の webCfg。2026-11-28：キス小悪魔の耳拘束）
-const cfgAdd = (path, add, lim = {}) => ({ kind: 'cfg', path, add, ...lim });
-const cfgMul = (path, value, lim = {}) => ({ kind: 'cfg', path, mul: value, ...lim });
 
 // シーフちゃん（docs/girls/thiefChan.md 6 章）
 export const THIEF_TREE = {

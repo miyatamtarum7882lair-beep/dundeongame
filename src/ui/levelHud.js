@@ -168,28 +168,8 @@ export class LevelHud {
     this.texts = this.texts.filter((t) => t.age < t.life);
   }
 
-  draw(g, hero, fontFamily) {
-    const c = this.cfg;
-    const P = this.pos;
-    const side = P.side;
-    const need = expNeeded(hero.level, this.B);
-    const ratio = clamp01(hero.exp / need);
-    const sx = this.shake > 0 ? Math.sin(this.time * 70) * 4 * this.shake : 0;
-    const sy = this.shake > 0 ? Math.cos(this.time * 53) * 3 * this.shake : 0;
-    const cx = P.x + sx;
-    const cy = P.y + sy;
-    const r = P.r;
-    const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
-
-    g.save();
-    g.save();   // 2026-12-18：ここから EXP の札の前までが、オーブ（squash で伸び縮み）
-    { const q = this.squash; if (q && (q.sx !== 1 || q.sy !== 1 || q.dx || q.dy)) { g.translate(cx + (q.dx ?? 0), cy + (q.dy ?? 0)); g.scale(q.sx, q.sy); g.translate(-cx, -cy); } }
-    // 送り出す（2026-12-13）：きゅっと縮んで（0〜0.16 秒）、ぽんと戻る。中の液が、上へ吸われて少し減る
-    const pt = this.pumpT;
-    const pump = pt == null ? 0 : pt < 0.16 ? pt / 0.16 : Math.max(0, 1 - (pt - 0.16) / 0.5);
-    const kick = pt == null || pt < 0.16 ? 0 : Math.sin(Math.min(1, (pt - 0.16) / 0.5) * Math.PI) * 0.05;
-    const sc = 1 - 0.09 * pump * this.feedGain + kick;
-    if (sc !== 1) { g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); }
+  /** 外側の光輪と、宝石の円盤 */
+  drawOrb({ g, side, cx, cy, r, breath }) {
     // 外側の光輪（吸われた直後は強く光る）
     const hr = !side && r > 40 ? r + 28 : r * 1.75;   // 大きく置くときは、光輪を控えめに
     const halo = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, hr);
@@ -212,6 +192,10 @@ export class LevelHud {
     g.lineWidth = 2;
     g.strokeStyle = 'rgba(255, 179, 217, 0.85)';
     g.stroke();
+  }
+
+  /** 宝石の中の、経験値の液 */
+  drawLiquid({ g, ratio, cx, cy, r, pump }) {
     // 宝石の中の、経験値の液（2026-12-13）：経験値の割合の高さまで。送り出すときは、上へ吸われて少し減る
     {
       const ir = r - 2;
@@ -261,6 +245,10 @@ export class LevelHud {
       }
       g.restore();
     }
+  }
+
+  /** 濃さの管への口（金の留め具） */
+  drawMouth({ g, P, cx, cy, r }) {
     // 口：金の留め具（濃さの管への首が、ここにつながる）。口の向きに回す
     {
       const ma = P.mouthA ?? -Math.PI / 2;
@@ -285,6 +273,10 @@ export class LevelHud {
       }
       g.restore();
     }
+  }
+
+  /** 経験値の輪：溝・吸われた分の残像・今の経験値 */
+  drawRing({ g, ratio, cx, cy, r }) {
 
     // ゲージの溝と目盛り
     // 2026-12-13：輪は細く、外側へ（中の液が見えるように）。目盛りは 10 本
@@ -339,6 +331,10 @@ export class LevelHud {
       drawShape(g, 'heart', 7, '#fff0f7');
       g.restore();
     }
+  }
+
+  /** 濃さへ吸い上げられるハート */
+  drawFeeds({ g, P, cx, cy, r }) {
 
     // 濃さへ吸い上げられるハート：ふちから、上の口へ（2026-12-12）
     if (this.feeds.length) {
@@ -360,6 +356,35 @@ export class LevelHud {
       }
       g.globalAlpha = 1;
     }
+  }
+
+  draw(g, hero, fontFamily) {
+    const c = this.cfg;
+    const P = this.pos;
+    const side = P.side;
+    const need = expNeeded(hero.level, this.B);
+    const ratio = clamp01(hero.exp / need);
+    const sx = this.shake > 0 ? Math.sin(this.time * 70) * 4 * this.shake : 0;
+    const sy = this.shake > 0 ? Math.cos(this.time * 53) * 3 * this.shake : 0;
+    const cx = P.x + sx;
+    const cy = P.y + sy;
+    const r = P.r;
+    const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
+
+    g.save();
+    g.save();   // 2026-12-18：ここから EXP の札の前までが、オーブ（squash で伸び縮み）
+    { const q = this.squash; if (q && (q.sx !== 1 || q.sy !== 1 || q.dx || q.dy)) { g.translate(cx + (q.dx ?? 0), cy + (q.dy ?? 0)); g.scale(q.sx, q.sy); g.translate(-cx, -cy); } }
+    // 送り出す（2026-12-13）：きゅっと縮んで（0〜0.16 秒）、ぽんと戻る。中の液が、上へ吸われて少し減る
+    const pt = this.pumpT;
+    const pump = pt == null ? 0 : pt < 0.16 ? pt / 0.16 : Math.max(0, 1 - (pt - 0.16) / 0.5);
+    const kick = pt == null || pt < 0.16 ? 0 : Math.sin(Math.min(1, (pt - 0.16) / 0.5) * Math.PI) * 0.05;
+    const sc = 1 - 0.09 * pump * this.feedGain + kick;
+    if (sc !== 1) { g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); }
+    this.drawOrb({ g, side, cx, cy, r, breath });
+    this.drawLiquid({ g, ratio, cx, cy, r, pump });
+    this.drawMouth({ g, P, cx, cy, r });
+    this.drawRing({ g, ratio, cx, cy, r });
+    this.drawFeeds({ g, P, cx, cy, r });
 
     // Lv の数字
     const pop = 1 + 0.35 * easeOut(this.levelPop);

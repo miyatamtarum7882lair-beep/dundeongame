@@ -41,7 +41,7 @@ const actions = (input) => input.drain().map((e) => e.action);
 for (const type of ['pointercancel', 'lostpointercapture']) {
   const { input } = makeInput();
   down(input);
-  input.press.aim = true;   // main.js の aimFrame が立てる
+  input.press.aim = true;   // app/aiming.js の aimFrame が立てる
   input.onPointerCancel({ type, pointerId: 1 });
   assert.equal(input.press, null, `${type}：押している状態を消す`);
   assert.deepEqual(actions(input), ['aimCancel'], `${type}：攻撃準備を取り消す`);

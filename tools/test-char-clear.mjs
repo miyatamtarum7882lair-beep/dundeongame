@@ -2,6 +2,7 @@
 // 2026-12-23：演出が、キャラの居場所を隠さない
 //   ・型紙に入れる子（ui/spriteClear.js の maskable）：隠れている子・透明な子・倒れて消える子は、入れない（居場所がばれないように）
 //   ・pass：そこまでに描いたものだけを抜く cut・入れ子・だれもいないときは、裏の絵を使わない
+//   ・first：まだ空の画面に、じかに描いて、じかに抜く（裏の絵を使わない。2026-12-27）
 //   ・床に書いた文字（viewZoom.textAt の low）は、体のうしろ。ふつうの文字は、上
 //   ・組の札（ui/signatureView.js の groupLabelSpot）は、体にも、ほかの札にも重ならない所へ
 //   ・演出の組分け（ui/battleFx.js の fxLayerOf）：床・体にかかる・当たった一瞬の印・文字
@@ -34,7 +35,7 @@ function fakeCtx(name, width = 1280, height = 720) {
 let made = 0;
 globalThis.document ??= { createElement: () => { made += 1; const c = fakeCtx(`裏${made}`, 0, 0); return c.canvas; } };
 
-const { createSpriteClear, maskable } = await import('../src/ui/spriteClear.js');
+const { createSpriteClear, maskable, cutTo } = await import('../src/ui/spriteClear.js');
 const { viewZoom } = await import('../src/ui/viewZoom.js');
 const { groupLabelSpot } = await import('../src/ui/signatureView.js');
 const { BattleFx, fxLayerOf } = await import('../src/ui/battleFx.js');
@@ -75,6 +76,24 @@ assert.equal(maskable({ kind: 'enemy', appearFx: { at: 10, dur: 2 } }, 13), true
     sc.pass(g, off !== 'on', (f, cut) => { where = f.name; cut(1); });
     assert.equal(where, '画面', off);
   }
+}
+
+// first：じかに描いて、まとめて抜く
+{
+  const drawn = [{ unit: { kind: 'hero' }, v: { x: 0, y: 0, draw(g) { g.fillRect(0, 0, 1, 1); } }, q: { x: 100, y: 200, s: 1 } }];
+  const sc = createSpriteClear({ B, viewZoom, getDrawn: () => drawn });
+  const g = fakeCtx('画面1');
+  sc.frame();
+  const { floor, fx, tint } = B.render.charMask;
+  sc.first(g, true, (f, cut) => { assert.equal(f.name, '画面1', '裏の絵を使わない'); f.fillRect(0, 0, 9, 9); cut(floor); f.fillRect(0, 0, 8, 8); cut(cutTo(fx, tint)); f.fillRect(0, 0, 7, 7); cut(tint); });
+  const on = calls.filter((c) => c.on === '画面1' && ['fillRect', 'drawImage'].includes(c.fn));
+  assert.deepEqual(on.map((c) => (c.op === 'destination-out' ? '抜く' : '描く')), ['描く', '抜く', '描く', '抜く', '描く', '抜く']);
+  const left = (1 - on[3].alpha) * (1 - on[5].alpha);
+  assert.ok(Math.abs(left - (1 - fx)) < 1e-9, '2 回抜かれる演出も、合わせて fx の強さ');
+  assert.equal(on[5].alpha, tint, '画面の色付けは、少しだけ抜く');
+  let n = 0;
+  sc.first(g, false, (f, cut) => { cut(1); n = calls.filter((c) => c.on === '画面1' && c.op === 'destination-out').length; });
+  assert.equal(n, 3, 'タイトルの画面などでは、抜かない');
 }
 
 // 床に書いた文字は、体のうしろ（under の中）・ふつうの文字は、そのあと

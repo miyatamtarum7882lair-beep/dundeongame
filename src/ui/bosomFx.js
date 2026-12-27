@@ -4,7 +4,8 @@
 //   ノードが溶けるたびに、青い粒が、オーブの口から枝管を通って、濃さの管へ流れこみ、オーブの右上に、小さなお守りのハートが、ぽっと灯る（溶けたノードの数）。
 //   懐から出ても、お守りのハートと札は残る（溶けたぶんが、残っているあいだ）。
 //   果てたとき：管の先から、青い粒とハートが、彼女のほうへ、まとめて流れていく
-import { PINK, NODE_BLUE, Bits, clamp01, heart, heartPath, lerp, pill, rgba } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, heart, heartPath, pill, rgba } from './academyParts.js';
+import { clamp01, lerp } from '../core/util.js';
 
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const FLOW = 0.7;       // 枝管を流れて、管へ届くまで

@@ -1,9 +1,6 @@
 // File: src/data/girlWebs2.js
-// ステージ 1 の後半の 5 人のスキルウェブ（docs/girls/<子のID>.md 6 章。書き方は data/girlWebs.js の先頭と同じ）
-//   charm = チャームポイント・cruel = 系統・tease = 固有。各ゾーンの 5 つ目はブリッジ（charm[4] 必殺技・cruel[4] 行動 AI・tease[4] パッシブ）
-const mul = (key, value) => ({ kind: 'mul', key, value });
+import { mul, flag } from './girlWebParts.js';
 const skill = (id) => ({ kind: 'skill', id });
-const flag = (id) => ({ kind: 'flag', id });
 
 // 堕ちたシスター（docs/girls/fallenSister.md）
 export const SISTER_TREE = {

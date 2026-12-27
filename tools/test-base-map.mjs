@@ -7,7 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { STAGES } from '../src/data/stages.js';
 import { BASE_PROPS, CAMP_BUDDY_SPOTS, STATION, TENT_DOOR, CANOPY, HEART_ARCH, FIXTURE_PROPS, RETRY_GATE, LOVER_HOME } from '../src/dungeon/baseMap.js';
-import { TILE } from '../src/dungeon/generate.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 const save = createDefaultSave();
 freshDreamHero(save);

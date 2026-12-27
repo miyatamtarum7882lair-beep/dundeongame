@@ -1,13 +1,14 @@
 // File: src/ui/encoreShowView.js
 // おかわりの誘い：拘束した子が、吸い取った経験値をチャームポイントで見せびらかす。
-// 画面の中央に、その子のチャームポイントの絵（丸い切り抜き）。紫の経験値の粒がそこへ吸い込まれて渦を巻き、
+// 台詞の帯の左に、その子のチャームポイントの絵（丸い切り抜き）。紫の経験値の粒がそこへ吸い込まれて渦を巻き、
 // 「あなたから吸った経験値 +N」が数え上がっていく。下に、これまでに吸った累計。
+//   2026-12-27：画面のまん中から、左上へ（マップの上の二人を、かくさない）
 import { buildCharmCanvas } from './charmCanvas.js';
 import { ATTRS } from '../data/enemies.js';
 
-const R = 118;          // 丸の半径
-const CX = 640;
-const CY = 262;
+const R = 58;          // 丸の半径
+const CX = 356;
+const CY = 188;
 
 export class EncoreShowView {
   /**
@@ -70,15 +71,15 @@ export class EncoreShowView {
     g.fillStyle = glow;
     g.fillRect(CX - R * 2.4, CY - R * 2.4, R * 4.8, R * 4.8);
     // 外から経験値の粒が吸い込まれていく
-    for (let i = 0; i < 28; i++) {
-      const ph = (t * 0.55 + i / 28) % 1;
+    for (let i = 0; i < 16; i++) {
+      const ph = (t * 0.55 + i / 16) % 1;
       const ang = i * 2.39996 + t * 0.8;
       const dist = R * (2.1 - 1.15 * ph);
       const x = CX + Math.cos(ang) * dist;
       const y = CY + Math.sin(ang) * dist * 0.85;
       g.globalAlpha = this.fade * Math.min(1, ph * 3) * (1 - ph * 0.6);
       g.fillStyle = i % 3 ? '#b85cff' : '#e0b3ff';
-      g.font = `bold ${10 + (i % 3) * 3}px ${this.font}`;
+      g.font = `bold ${8 + (i % 3) * 2}px ${this.font}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(i % 4 ? '●' : '♥', x, y);
@@ -110,42 +111,31 @@ export class EncoreShowView {
       const rr = R * (0.25 + 0.12 * Math.sin(t * 3 + i));
       g.fillStyle = 'rgba(230, 190, 255, 0.85)';
       g.beginPath();
-      g.arc(Math.cos(a) * rr, Math.sin(a) * rr, 3 + (i % 3), 0, Math.PI * 2);
+      g.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1.6 + 0.6 * (i % 3), 0, Math.PI * 2);
       g.fill();
     }
     g.restore();
-    g.lineWidth = 5;
+    g.lineWidth = 4;
     g.strokeStyle = th.main;
     g.shadowColor = '#b85cff';
-    g.shadowBlur = 18 + 16 * beat;
+    g.shadowBlur = 10 + 10 * beat;
     g.stroke();
     g.restore();
     // 文字
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    const label = `♡ ${st.unit.name}の${ATTRS[st.attr]?.label ?? ''}に、あなたの経験値 ♡`;
-    g.font = `bold 15px ${this.font}`;
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(40, 0, 30, 0.9)';
-    g.strokeText(label, CX, CY - R - 22);
-    g.fillStyle = '#ffd6ec';
-    g.fillText(label, CX, CY - R - 22);
-    g.font = `900 ${40 + 6 * beat}px ${this.font}`;
-    g.lineWidth = 7;
-    g.strokeText(`+${st.shown} EXP`, CX, CY + R + 30);
-    g.fillStyle = '#c98bff';
-    g.shadowColor = '#b85cff';
-    g.shadowBlur = 16;
-    g.fillText(`+${st.shown} EXP`, CX, CY + R + 30);
-    g.shadowBlur = 0;
-    if (st.total > 0) {
-      g.font = `bold 13px ${this.font}`;
-      g.lineWidth = 4;
-      g.strokeText(`これまでに吸った経験値　${Math.round(st.total)}`, CX, CY + R + 62);
-      g.fillStyle = '#e0c4ff';
-      g.fillText(`これまでに吸った経験値　${Math.round(st.total)}`, CX, CY + R + 62);
-    }
+    const text = (s, y, size, color, weight = 'bold') => {
+      g.font = `${weight} ${size}px ${this.font}`;
+      g.lineWidth = size * 0.26;
+      g.strokeStyle = 'rgba(40, 0, 30, 0.92)';
+      g.strokeText(s, CX, y);
+      g.fillStyle = color;
+      g.fillText(s, CX, y);
+    };
+    text(`${ATTRS[st.attr]?.label ?? ''}に、あなたの経験値`, CY - R - 16, 14, '#ffd6ec');
+    text(`+${st.shown.toLocaleString()} EXP`, CY + R + 20, 26 + 2 * beat, '#d3a3ff', '900');
+    if (st.total > 0) text(`これまでに ${Math.round(st.total).toLocaleString()}`, CY + R + 44, 14, '#e0c4ff');
     g.restore();
   }
 }

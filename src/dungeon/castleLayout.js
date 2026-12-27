@@ -9,7 +9,7 @@
 //   上の階では、大きな広間（openAbove）のまん中が吹き抜けになる（generate.js の carveAtriums）。
 //   列（columns）で、まん中と両翼を別の作りにできる（寝室の回廊：両翼は寝室の列、まん中は大きな広間）
 //   数値は仮（data/brothelFloors.js の castleLayout）
-import { TILE, DECO } from './generate.js';
+import { TILE, DECO } from './tiles.js';
 
 /** 吹き抜けになる大きさ（部屋の中の広さ）。上の階は、ふちから 2 マスを回廊に残して、まん中が吹き抜け */
 export const CASTLE_ATRIUM_MIN = { w: 11, h: 9 };

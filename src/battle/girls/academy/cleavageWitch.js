@@ -7,7 +7,9 @@
 //   逃げ道：彼女から見えない所にいると、管が谷間から出る。彼女を倒すと、すぐ出る
 //   胸が、管の根もと（レベルのオーブの手前）をふさぐので、レベルのオーブを、ほかの子が押さえているときは、沈められない
 //   HUD の演出は ui/cleavageFx.js（管を包む谷間・深さ・管をのぼるハート）
-import { cfg, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { seen, say, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'cleavageWitch';
 const KEY = 'cleavage';
@@ -19,7 +21,7 @@ export const cleavageMech = {
   turn(st, girl) {
     if (busy(this)) return;
     if (!seen(this, girl)) { this.acaEnd(KEY, 'unseen'); return; }
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     // ターンがたつほど、深く
     st.n += 1;
     const want = Math.min(MAX_DEPTH, Math.max(st.depth, 1 + Math.floor((st.n - 1) / Math.max(1, C.deepEvery ?? 2)) + (st.push ?? 0)));
@@ -41,7 +43,7 @@ export const cleavageMech = {
     /** 濃さの管が、谷間に沈む。depth：始めの深さ（1〜3）。もう沈んでいれば、その深さまで沈めて、ターンを数え直す */
     cleavageSink(e, depth = 1) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#b070ff');
       depth = Math.max(1, Math.min(MAX_DEPTH, depth));
       let st = this.aca(KEY);
@@ -66,7 +68,7 @@ export const cleavageMech = {
     cleavageSqueeze(e) {
       const st = this.aca(KEY);
       if (!st || !alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const k = (C.levels ?? [0.6, 1, 1.5])[st.depth - 1] ?? 1;
       const gain = this.addDensity((C.rubDensity ?? 8) * k, { noMpCut: true }) ?? 0;
       rubMp(this, C.rubMp ?? 2);   // こすられるたびに、我慢も少し減る（2026-12-23）

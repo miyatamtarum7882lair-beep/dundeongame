@@ -2,7 +2,6 @@
 // 淫魔城の 2〜6 階の立体の置き物（2026-12-05。data/castleMaps.js の props・carve）。屋敷の部屋の立体（ui/*3d.js）を使い回す
 //   大燭台・衣装棚・胸像・金の鳥籠・香炉（大釜）・桶・机・本棚・鉄格子。湯船（水面）は床の絵で、湯気だけ立てる
 //   壁のマスの置き物なので、dungeonView の壁の行から呼ぶ。描いたら true（ふつうの壁は描かない）
-import { TILE, DECO } from '../dungeon/generate.js';
 import { drawCandelabraPersp } from './ballroom3d.js';
 import { drawWardrobePersp } from './dorm3d.js';
 import { drawBustPersp } from './portrait3d.js';
@@ -10,8 +9,9 @@ import { drawHeartCagePersp } from './punish3d.js';
 import { drawCauldronPersp } from './lab3d.js';
 import { drawTubPersp } from './laundry3d.js';
 import { drawDeskPersp, drawBookcasePersp } from './library3d.js';
-import { drawBarsPersp } from './dungeon3d.js';
 import { drawBathSteamPersp } from './bath3d.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { drawBarsPersp } from './stone/persp.js';
 
 /** 淫魔城の置き物のマスか（壁のマスで、床の上に立つもの）。下の床も描く */
 export const CASTLE_PROP_DECO = new Set([DECO.CANDELA, DECO.WARDROBE, DECO.BUST, DECO.HCAGE, DECO.CAULDRON, DECO.TUB, DECO.DESK, DECO.SHELF, DECO.BARS]);

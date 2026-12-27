@@ -7,7 +7,7 @@
 //     ・距離：遠いほど小さく（distK）・空気に高い音を吸われ（airHzFar）・部屋の響きが増える
 //     ・耳元（near 0〜1）：横の隣から、耳のすぐそばで鳴る。近い耳だけに、乾いて（響きなし）・低音がふくらみ（近接効果）・
 //       息の細かいところが聞こえる（高い棚）。反対の耳には、ほとんど届かない
-//   左右の向き pan（-1 左〜1 右）・前後 vertical（1 前〜-1 後ろ）・dist（マス）・near は、main.js の spatialAudioOptions が決める
+//   左右の向き pan（-1 左〜1 右）・前後 vertical（1 前〜-1 後ろ）・dist（マス）・near は、app/core.js の spatialAudioOptions が決める
 import { clamp } from './util.js';
 
 /** 定位の数値（純粋な計算。テストしやすいように分けた） */

@@ -11,8 +11,8 @@
 //   数値は balance.safeRoom.lounge
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
+import { pickSafe } from '../core/util.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const LB = (c) => c.B.safeRoom?.lounge ?? {};
 export const LOUNGE_ASK = 'allyLoungeAsk';
 
@@ -161,7 +161,7 @@ export const safeLoungeMethods = {
   loungeIdle(a, T, first) {
     const C = LEWD_ALLIES[a.adv.lewdAlly];
     const vis = this.exp.map.isVisible(a.tx, a.ty);
-    this.speak(a, pick(T.lounge), { bubble: vis });
+    this.speak(a, pickSafe(T.lounge), { bubble: vis });
     if (!vis) return;
     const ab = this.body(a);
     const ah = this.head(a);
@@ -181,7 +181,7 @@ export const safeLoungeMethods = {
     if (!this.loungeOk() || Math.random() >= (C.chance ?? 0.5)) return;
     const ex = this.exp;
     const inRoom = this.lewdAllyUnits().filter((u) => ex.inSafeRoom(u.tx, u.ty) && LOUNGE[u.adv.lewdAlly] && this.lewdRun(u.adv.lewdAlly));
-    const a = pick(inRoom);
+    const a = pickSafe(inRoom);
     if (a) this.safeLoungeStart(a, L, turn);
   },
 
@@ -215,22 +215,22 @@ export const safeLoungeMethods = {
     a.setDir?.(ex.hero.tx - a.tx, ex.hero.ty - a.ty);
     const ok = () => L.seq === seq && L.phase === 'talk' && ex.units.includes(a) && this.loungeOk();
     const gap = C.talkGapSec ?? 1.6;
-    this.speak(a, pick(T.talk1), { bubble: true });
+    this.speak(a, pickSafe(T.talk1), { bubble: true });
     this.emit('anim', { unit: a, tag: 'charm' });
     const ab = this.body(a);
     this.fx({ type: 'burst', delay: 0.1, x: ab.x, y: this.head(a).y, shapes: ['heart'], colors: [LEWD_ALLIES[id]?.ring ?? '#ff5fa8', '#ffffff'], count: 6, speed: [15, 50], size: [4, 7], life: 1.0, gravity: -40 });
     this.later(gap, () => {
       if (!ok()) { if (L.seq === seq) this.loungeAbort(L, ex.turnCount ?? 0); return; }
-      this.speak(a, pick(T.talk2), { bubble: true });   // 主人公の気持ちを、言い当てる
+      this.speak(a, pickSafe(T.talk2), { bubble: true });   // 主人公の気持ちを、言い当てる
       // ほかの子が部屋にいれば、ひとこと（やきもち・はやしたて）
       const other = this.lewdAllyUnits().find((u) => u !== a && ex.inSafeRoom(u.tx, u.ty) && LOUNGE[u.adv.lewdAlly]);
-      if (other) this.later(gap * 0.5, () => { if (L.seq === seq && ex.units.includes(other)) this.speak(other, pick(LOUNGE[other.adv.lewdAlly].chime), { bubble: true }); });
+      if (other) this.later(gap * 0.5, () => { if (L.seq === seq && ex.units.includes(other)) this.speak(other, pickSafe(LOUNGE[other.adv.lewdAlly].chime), { bubble: true }); });
       this.later(gap, () => {
         if (!ok()) { if (L.seq === seq) this.loungeAbort(L, ex.turnCount ?? 0); return; }
         a.choiceCooldown = 0;
         this.lewdAskPending = {
-          skillId: LOUNGE_ASK, allyId: id, intro: pick(T.intro), acceptLabel: T.acceptLabel, resistLabel: T.resistLabel,
-          acceptLine: pick(T.accept), resistLine: pick(T.resist), timeoutLine: pick(T.timeout)
+          skillId: LOUNGE_ASK, allyId: id, intro: pickSafe(T.intro), acceptLabel: T.acceptLabel, resistLabel: T.resistLabel,
+          acceptLine: pickSafe(T.accept), resistLine: pickSafe(T.resist), timeoutLine: pickSafe(T.timeout)
         };
         if (!this.offerChoice(a, LOUNGE_ASK, (res) => this.safeLoungeAnswer(a, seq, res))) {
           this.lewdAskPending = null;
@@ -290,7 +290,7 @@ export const safeLoungeMethods = {
     const name = LEWD_ALLIES[id]?.name ?? '';
     if (answer === 'resist') {
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
-      this.later(LB(this).talkGapSec ?? 1.6, () => { if (ex.units.includes(a)) this.speak(a, pick(T.regret), { bubble: true }); });   // 断っても、本音を言い当てられる
+      this.later(LB(this).talkGapSec ?? 1.6, () => { if (ex.units.includes(a)) this.speak(a, pickSafe(T.regret), { bubble: true }); });   // 断っても、本音を言い当てられる
       this.emit('log', 'girlNote', { text: `${name}の「${T.name}」を断った（すねている）` });
       return;
     }
@@ -341,7 +341,7 @@ export const safeLoungeMethods = {
       this.fallSting?.(C.fall ?? 0.6, 'choice');
       this.allyBanterOnTempt?.(a, 'accept');
     }
-    this.later(C.talkGapSec ?? 1.6, () => { if (ex.units.includes(a)) this.speak(a, pick(T.after), { bubble: true }); });
+    this.later(C.talkGapSec ?? 1.6, () => { if (ex.units.includes(a)) this.speak(a, pickSafe(T.after), { bubble: true }); });
     this.emit('log', 'girlNote', { text: `${AL?.name ?? ''}の「${T.name}」に${accepted ? '身をまかせた' : 'されるがままだった'}。結界の中では果てられず、限界のまま冒険を続ける（${cutMp > 0 ? `絶頂ゲージ -${cutMp}・` : ''}${AL?.sign?.stackLabel ?? '印'} +${n}）` });
     this.emit('persist');
   }

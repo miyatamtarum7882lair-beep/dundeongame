@@ -5,8 +5,6 @@
 //   弱そうな子：怯えて逃げる、低いレベルの子。追いかけた先には、隠れた仲間。名札のレベルは、うそ。正体は、ママに教わったレベルドレイン
 //   台詞はここ、数値は balance.js の milkGift・bait
 
-export const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
 // ---------- ママのミルク ----------
 // ミルクをくれる子（各ステージの「お姉さん・ママ」）。ここにいる子だけ。役目のある子・エリート・ボスは、くれない
 export const MILK_GIVERS = ['sweetOnee', 'bustSuccubus', 'bustOnee', 'pamperOnee', 'milkMama', 'secretarySucc', 'rainOnee', 'whiteSucc'];

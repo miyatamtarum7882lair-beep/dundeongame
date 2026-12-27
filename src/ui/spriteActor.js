@@ -2,13 +2,14 @@
 // スプライトシートで動くキャラ1体。向き・歩き・1回再生のモーションを管理する。
 import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
-import { getSpriteSheet, pickFrame, pickFrameOnce, drawFrame, spriteScale } from './spriteSheet.js';
+import { getSpriteSheet, spriteLoading, getIdleSheet, idleLoading, pickFrame, pickFrameOnce, drawFrame, spriteScale } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 import { standMove } from './standMove.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
 const ATTACK_MISSING_SEC = 0.28;
+const missingSec = (tag) => (tag.startsWith('attack') ? ATTACK_MISSING_SEC : MISSING_SEC);
 const SIDE_TAGS = /_side$|^flee$/;   // 右向きで描いてあり、左向きでは反転するモーション
 const GAIT = B.gait;
 // 拘束の絵を、相手のほうへ寄せる量（マスの割合。2026-12-07）。絵は、この位置で相手を抱き寄せるように描く（tools/sprite-pack.mjs の置き方の図）
@@ -85,7 +86,7 @@ export class SpriteActor {
   }
 
   get sheet() {
-    return getSpriteSheet(this.id);
+    return this.still ? getIdleSheet(this.id) : getSpriteSheet(this.id);   // 像は、立ち姿の絵だけで足りる（2026-12-27）
   }
 
   // 1回再生のモーション中は、動けない
@@ -170,6 +171,15 @@ export class SpriteActor {
     this.face(dirX, dirY);
   }
 
+  /** 絵が読めていないうちに始まったモーション（2026-12-27）：読めたら、その絵で続ける。見せる秒を決められた姿（playAnim の sec）は、その秒のまま */
+  catchUp(sheet) {
+    const a = this.action, r = sheet.meta.tags[a.tag];
+    a.late = false;
+    if (!r) return;
+    a.missing = false;
+    if (a.duration === missingSec(a.tag)) a.duration = (r.to - r.from + 1) / (r.fps ?? 8) + HOLD_SEC;
+  }
+
   // シートのタグ名でモーションを再生する。無いタグは仮の動きで見せる
   play(tag, { once = false } = {}) {
     const range = this.sheet?.meta.tags[tag];
@@ -179,9 +189,10 @@ export class SpriteActor {
       elapsed: 0,
       loop: !once && Boolean(range?.loop),
       missing: !range,
+      late: !this.sheet,   // 絵を読んでいる途中に始まった（読めたら、その絵で続ける。catchUp）
       duration: range
         ? count / (range.fps ?? 8) + HOLD_SEC
-        : tag.startsWith('attack') ? ATTACK_MISSING_SEC : MISSING_SEC
+        : missingSec(tag)
     };
   }
 
@@ -252,6 +263,8 @@ export class SpriteActor {
     }
 
     const sheet = this.sheet;
+    if (!sheet && (this.still ? idleLoading : spriteLoading)(this.id)) return;   // 読んでいる途中（0.05 秒ほど。2026-12-27）：仮の四角は出さない
+    if (sheet && this.action?.late) this.catchUp(sheet);
     if (!sheet) {
       g.fillStyle = this.color;
       g.fillRect(fx - B.tile.anchorX, fy - B.tile.anchorY, B.tile.spriteW, B.tile.spriteH);

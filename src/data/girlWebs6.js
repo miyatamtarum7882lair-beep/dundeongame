@@ -4,14 +4,10 @@
 //   しくみの数値（cfg）のノードは MECH（固有の道の 1・3 段目と、系統の道の 5 段目を置きかえる）
 import { stage5Skills, GIRL5_TABLE as STAGE5_TABLE, STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';   // 召喚の子（2026-12-12）も
 import { SUMMON_TABLE, DOPPYUN_SKILLS } from './summonGirls.js';
+import { mul, cfgAdd, N, ST } from './girlWebParts.js';
+import { skillMul, onHit } from './girlWebs5.js';
 
-const mul = (key, value) => ({ kind: 'mul', key, value });
 const skill = (id) => ({ kind: 'skill', id });
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills: skills.filter(Boolean), value });
-const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills: skills.filter(Boolean), status, turns, chance });
-const N = (name, desc, ...effects) => ({ name, desc, effects });
-const cfgAdd = (path, add, lim = {}) => ({ kind: 'cfg', path, add, ...lim });
-const ST = { gazeLocked: '見とれる', weakExposed: '吸われやすくなる', handLed: '脱力する', limp: '骨抜きになる', manaLeak: '我慢がゆるむ', footTamed: '足どめされる', dreamFog: '夢の霧に包まれる' };
 
 /**
  * 表から、ウェブを作る

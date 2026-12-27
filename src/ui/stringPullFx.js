@@ -6,7 +6,8 @@
 //   すすったあと、糸の長さ（cm）が、チョークの字で出る（3 本目からは「前回より長い♡」）。
 //   離れると、糸は、まん中で、ぷつんと切れて、半分は管に戻る。誘いを断ると、指先をくちびるにあてて「しー」。
 //   手・くちびるは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：指の太さは 1.2cm ほど・くちびるは、遠近で小さめ
-import { SKIN, PINK, Bits, clamp01, easeInOut, easeOut, heart, lerp, pill, quadAt, rgba } from './academyParts.js';
+import { SKIN, PINK, Bits, easeInOut, easeOut, heart, pill, quadAt, rgba } from './academyParts.js';
+import { clamp01, lerp } from '../core/util.js';
 
 const SLURP = 1.4;     // たぐり寄せて、すすって、笑うまで
 const SNAP = 0.55;

@@ -1,6 +1,6 @@
 // File: src/ui/mainOverlays.js
 // main.js から切り出した、画面の重ね描き（2026-12-04）：焦らしの凝縮ゲージ・広間の霧・NPC の名札・包囲の暗がり・なめた擦り付けの見つめ・拠点の名札
-//   render（main.js）から呼ぶ。main.js の変数には触らず、渡されたものだけを使う
+//   render（app/render.js）から呼ぶ。app/render.js の変数には触らず、渡されたものだけを使う
 import { viewZoom } from './viewZoom.js';
 import { COMPANIONS } from '../data/companions.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';

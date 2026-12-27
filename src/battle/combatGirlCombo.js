@@ -16,7 +16,7 @@ import { weakMul } from './weakness.js';
 import { treeMul, treeComplete, lapsDone, wantBranch } from './skillTree.js';
 import { MANSION_ROOMS, MANSION_COMBOS, MANSION_ROOM_COMBO } from '../data/mansionRooms.js';
 import { pick as pickOne } from '../core/util.js';
-import { orbHeld } from './girls/academy/common.js';
+import { alive } from './unitQuery.js';
 
 // 組の子のひとこと（どの子が言ってもよい形）
 const COPY_LINES = ['見てて……えいっ♡', 'わたしも、まねしちゃお♡ ……えいっ', 'さっきの技、こうでしょ？ ……それっ', 'お手本どおりに……えいっ♡'];
@@ -24,7 +24,6 @@ const RELAY_LINES = ['はい、交代♡ ……逃がさないよ', '抜けた�
 const LEASH_LINES = ['どこ行くの？ ……つながってるんだよ♡', 'そんなに離れたら、引っぱっちゃうよ？', 'ほら、鎖。……わたしから離れちゃだめ'];
 const JEALOUS_LINES = ['ちょっと！ その子ばっかり、ずるい……！', 'その子ばっかり構って……わたしも見てよ！', 'むー……次は、わたしにしてよね', 'その子に夢中なの？ ……いいもん、もっと強くなるから'];
 const SQUEEZE_IN_LINES = ['せまいから、逃げられないね♡', 'すきまがあったから、来ちゃった♡', 'ぎゅうぎゅう♡ ……もう、身動きとれないね'];
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 const PINCH_WORD = { bust: '胸', hip: 'お尻', foot: '足', hand: '手', mouth: '口' };
 
 /** 組の絆の段ごとの効果（知らせの文） */

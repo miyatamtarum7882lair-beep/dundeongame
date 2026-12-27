@@ -12,7 +12,7 @@
 //     耳とろけ bothAt から：もう片方の耳にも、魔法の舌（両耳なめ）
 //     耳とろけ 100（耳イキ）：限界のあいだ（我慢が尽きて限界に入ったら）、耳だけで果てる（その子のシーン）。それまでは、果てない
 //     限界のあいだは、ときどき経験値がこぼれる
-//   耳元のキスの録音（口の拘束と同じ）が、なめられている耳から流れる（main.js の updateKissBindStreams が c.bmLick を見る）
+//   耳元のキスの録音（口の拘束と同じ）が、なめられている耳から流れる（ui/gameAudio.js の updateKissBindStreams が c.bmLick を見る）
 //   2026-12-03：何人もが使う（data/earLickers.js。同時になめるのは 1 人）。毎フレーム 1 回だけ、combatGirls.girlRealtime から呼ぶ（earLickRealtime）
 //     技を受けているあいだ（拘束・シーン・技の演出）は、魔法は止まる（詠唱も、削るのも）。なめている音は、鳴り続ける
 //   2026-12-03：ささやきの双子は、片耳ずつ（甘いほう＝左・意地悪なほう＝右。data/earLickers.js の ear）。相方が片耳をなめていても、
@@ -57,8 +57,6 @@ const OTHER = { R: 'L', L: 'R' };
 const SLOTS = ['bmLick', 'bmLick2'];
 /** その子がなめる耳が、決まっているか（双子） */
 const fixedEar = (sp) => EAR_LICKERS[sp]?.ear ?? null;
-/** cur（片耳をなめている双子）の相方か */
-const partnerOf = (cur, e) => Boolean(cur && e && cur.owner !== e.id && EAR_LICKERS[cur.species]?.twin === e.speciesId);
 /** その子の魔法の枠（なめていなければ null） */
 const curOf = (c, e) => SLOTS.map((k) => c[k]).find((q) => q && q.owner === e?.id) ?? null;
 /** いま、もうひとりのほうの枠 */
@@ -260,7 +258,7 @@ function earClimax(c, e) {
 }
 
 // 継続の深さ（2026-12-03）：途切れずになめられ続けた秒数で、段が上がる（deepEvery 秒ごと。deepMax まで）。
-//   段が上がるほど：舌のビーム・ハート・擬音・画面のふちが濃く大きく／耳のまわりに、ハートが渦を巻く／音に「くちゅくちゅ」が重なる（main.js）／
+//   段が上がるほど：舌のビーム・ハート・擬音・画面のふちが濃く大きく／耳のまわりに、ハートが渦を巻く／音に「くちゅくちゅ」が重なる（src/app）／
 //   永続デバフ「耳が弱い」が、早く（間隔 ÷(1 + deepFaster×段)）・多く（量 ×(1 + deepWeakMul×段)）・1 つの階で多くまで（+deepFloorAdd×段）たまる
 export const DEEP_NAMES = ['', 'ぺろぺろ', 'とろとろ', 'ぐちゅぐちゅ', '耳の奥まで', '脳まで、とろける'];
 export function lickDeep(c, cur = [c?.bmLick, c?.bmLick2].filter((q) => q?.phase === 'lick').sort((a, b) => (b.sec ?? 0) - (a.sec ?? 0))[0]) {
@@ -413,7 +411,7 @@ function stepSlot(c, cur, dt, paused, hero) {
     else { c[cur.slot ?? 'bmLick'] = null; if (!c.bmLick && c.bmLick2) { c.bmLick = c.bmLick2; c.bmLick.slot = 'bmLick'; c.bmLick2 = null; } }
     return;
   }
-  if (paused) return;   // 止まって待つ（音は main.js が鳴らし続ける）
+  if (paused) return;   // 止まって待つ（音は src/app が鳴らし続ける）
   const L = lickCfg(c, cur.species ?? e.speciesId);
   cur.t += dt;
   if (cur.phase === 'aim') {

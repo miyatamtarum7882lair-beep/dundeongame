@@ -2,9 +2,8 @@
 // ステージ 4「夢見の屋敷」の床と壁（2026-12-01。data/mansionRooms.js・dungeon/mansionRooms.js）。dungeonView から呼ぶ
 //   部屋ごとに床の色と模様が変わる（玄関ホールの赤絨毯・客室の薔薇色・大食堂の大理石の市松・大浴場のタイル・研究室の石・書庫の板・庭園の芝・社の石畳）
 //   廊下は寄せ木。壁は、壁紙（深い葡萄色に、細い縦縞）と腰板
-import { TILE, DECO } from '../dungeon/generate.js';
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
-import { getSpriteSheet, loadSpriteSheet } from './spriteSheet.js';
+import { getSpriteSheet } from './spriteSheet.js';
 import { drawShrineFloor } from './shrine3d.js';
 import { drawLibraryFloor, drawDeskFlat } from './library3d.js';
 import { drawBathFloor } from './bath3d.js';
@@ -23,13 +22,10 @@ import { drawDormFloor } from './dorm3d.js';
 import { drawPunishFloor } from './punish3d.js';
 import { drawManorFloor } from './manor3d.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { hashRoom } from './cellHash.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
-const h2 = (x, y, k = 0) => {
-  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
 
 /** 床（部屋の種類ごと）と、床の置き物 */
 //   sprites（2026-12-02。遠近）：false なら、立つ置き物（鳥居・椅子）を床に描かない（立てた絵で、別に描く）
@@ -100,7 +96,7 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
       g.fillStyle = 'rgba(0, 0, 0, 0.2)';
       g.fillRect(px + 2, py + 2, T / 2 - 3, T / 2 - 3);
       g.fillRect(px + T / 2 + 1, py + T / 2 + 1, T / 2 - 3, T / 2 - 3);
-      if (h2(x, y, 3) < 0.25) { g.fillStyle = 'rgba(110, 160, 80, 0.35)'; g.fillRect(px + h2(x, y, 4) * (T - 10), py + h2(x, y, 5) * (T - 8), 10, 6); }
+      if (hashRoom(x, y, 3) < 0.25) { g.fillStyle = 'rgba(110, 160, 80, 0.35)'; g.fillRect(px + hashRoom(x, y, 4) * (T - 10), py + hashRoom(x, y, 5) * (T - 8), 10, 6); }
     } else if (room.id === 'lab') {
       g.fillStyle = 'rgba(155, 107, 255, 0.07)';
       g.fillRect(px, py, T, T);
@@ -354,18 +350,16 @@ function drawProp(g, map, x, y, T, d, time, face, noBg = false) {
  *   絵は 60×80 の箱に、2 倍の細かさで一度だけ描いて取っておく（portraitArt）
  */
 const portraitCache = gpuCache(new Map());
-const portraitAsked = new Set();
 /**
  * 肖像画の絵（60×80 の額縁）。girl：描かれている子（口がチャームポイントの子。2026-12-04）。
  *   その子のドット絵が読めていれば、額縁の中に胸から上を描く。まだなら読みに行き、そのあいだは、いままでの貴婦人の絵
  */
 export function portraitArt(kiss = false, girl = null) {
-  let sheet = null;
-  if (girl && typeof document !== 'undefined') {
-    sheet = getSpriteSheet(girl);
-    if (!sheet && !portraitAsked.has(girl)) { portraitAsked.add(girl); loadSpriteSheet(girl).catch(() => {}); }
-  }
-  const key = `${kiss ? 'kiss' : 'idle'}:${sheet ? girl : ''}`;
+  const pose = kiss ? 'kiss' : 'idle';
+  const made = girl ? portraitCache.get(`${pose}:${girl}`) : null;   // もう描いてあれば、その子のシートは要らない（2026-12-27）
+  if (made) return made;
+  const sheet = girl && typeof document !== 'undefined' ? getSpriteSheet(girl) : null;   // まだなら、読みに行く
+  const key = `${pose}:${sheet ? girl : ''}`;
   let c = portraitCache.get(key);
   if (c || typeof document === 'undefined') return c ?? null;
   c = document.createElement('canvas');

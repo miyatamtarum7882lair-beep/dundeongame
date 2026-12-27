@@ -9,7 +9,7 @@ const { DungeonView } = await import('../src/ui/dungeonView.js');
 const { persp } = await import('../src/ui/perspective.js');
 const { viewZoom } = await import('../src/ui/viewZoom.js');
 const { liftAt } = await import('../src/dungeon/levels.js');
-const { TILE, DECO } = await import('../src/dungeon/generate.js');
+const { TILE, DECO } = await import('../src/dungeon/tiles.js');
 
 const T = B.tile.size;
 const PC = B.render.persp;
@@ -81,4 +81,27 @@ const onScreen = (p) => p.z > 40 && p.x > 0 && p.y > 0 && p.x < lw && p.y < lh;
   assert.ok(out.wall && out.tx === 13 && m.heightAt(out.tx, out.ty) === -4, `部屋の右の土 → 部屋の右はしの床（${JSON.stringify(out)}）`);
 }
 persp.on = false;
+// ---- 主人公の体（2026-12-27）：足のあいだを押しても、奥が壁なら、主人公。奥が床なら、その床。足の外は、壁のまま ----
+{
+  const { createTilePick } = await import('../src/ui/tilePick.js');
+  // 絵のかわり：足もとが (0, 0) の、足 2 本（すき間 6）と胴
+  const solid = (x, y) => y <= 0 && y > -90 && (y > -40 ? Math.abs(x) >= 3 && Math.abs(x) <= 13 : Math.abs(x) <= 14);
+  const mkCtx = () => { let o = [0, 0], k = 1; return { setTransform() { o = [0, 0]; k = 1; }, clearRect() {}, save() {}, restore() {}, translate(x, y) { o = [x, y]; }, scale(a) { k = a; }, getImageData(x0, y0, w, h) { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = solid((x + 0.5 - o[0]) / k, (y + 0.5 - o[1]) / k) ? 255 : 0; return { data }; } }; };
+  const keepDoc = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: mkCtx }) };
+  const m = mapOf(12, 12, () => 0);
+  const hero = { kind: 'hero', tx: 5, ty: 6 };
+  const feet = { x: 640, y: 400, s: 1.6 };
+  const exploration = { hero, map: { ...m, isVisible: () => true }, base: false, turnCount: 0, unitShown: () => true, unitAt: () => null, straightWay: () => true };
+  let ground = { tx: 5, ty: 5 };
+  const pickAt = (dx, dy) => createTilePick({ B, exploration, combat: {}, battleFx: {}, viewZoom: { k: 1, persp: { on: true }, pickTile: () => ({ ...ground }) }, getDrawn: () => [{ unit: hero, q: feet, v: { x: 0, y: 0, draw() {} } }] }).tileAtPointer(feet.x + dx, feet.y - dy);
+  m.tiles[5 * 12 + 5] = TILE.WALL;
+  assert.equal(pickAt(0, 100).unit, hero, '胴を押したら、主人公');
+  assert.equal(pickAt(0, 40).unit, hero, '足のあいだを押して、奥が壁なら、主人公');
+  assert.equal(pickAt(40, 40).unit, undefined, '足の外は、壁のまま');
+  assert.equal(pickAt(0, 160).unit, undefined, '頭の上は、壁のまま');
+  m.tiles[5 * 12 + 5] = TILE.FLOOR;
+  assert.deepEqual(pickAt(0, 40), { tx: 5, ty: 5 }, '奥が歩ける床なら、その床');
+  globalThis.document = keepDoc;
+}
 console.log('tile pick: ok');

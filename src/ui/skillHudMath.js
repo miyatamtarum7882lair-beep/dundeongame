@@ -1,7 +1,7 @@
 // File: src/ui/skillHudMath.js
-const smooth = (t) => t * t * (3 - 2 * t);
 
 /** 技名の不透明度。素早く現れ、holdSec まで保持し、fadeOutSec で消える */
+import { smooth } from '../core/util.js';
 export function bannerAlpha(age, holdSec, fadeInSec, fadeOutSec) {
   if (age < 0) return 0;
   if (age < fadeInSec) return smooth(age / fadeInSec);

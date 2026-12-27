@@ -6,8 +6,8 @@
 //   ・敏感が重なると、ウェブが無くても、ささやきが弱い耳なめになる
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, ALLY_COURSES, GYARU_MAGIC } from '../data/lewdAllies.js';
+import { pickSafe } from '../core/util.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const GB = (c) => c.B.lewdAllies?.sign?.gyaru ?? {};
 const C = () => LEWD_ALLIES.gyaruAlly;
 
@@ -95,7 +95,7 @@ export const lewdGyaruMethods = {
     this.fx({ type: 'glyph', x: hb.x, y: hb.y + 30, style: tier === 2 ? 'star' : 'heart', color: col.ring, sub: col.color, r: 46 + tier * 14, life: 1.2 + tier * 0.4, spin: 1 + tier * 0.4 });
     this.fx({ type: 'flow', from: this.head(a), to: { x: hb.x + (tier === 1 ? 12 : 0), y: hy }, shapes: ['heart', 'star'], colors: [col.ring, col.color, '#ffffff'], count: 14 + tier * 8, life: 0.7, spanSec: 0.5, arc: 40, size: [4, 8], glow: true });
     this.emit('se', { id: tier === 2 ? 'idolSparkle' : 'temptPrelude', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
-    this.speak(a, pick(M.lines), { bubble: this.exp.map.isVisible(a.tx, a.ty) });
+    this.speak(a, pickSafe(M.lines), { bubble: this.exp.map.isVisible(a.tx, a.ty) });
     let extra = '';
     if (tier >= 1) {   // 耳ぞわぞわ：耳が弱くなる・ぼうっとする
       this.gainWeakness?.('ear', (G.earWeak ?? 0.3) + (fx.earWeak ?? 0), { quiet: true, delay: 0.9 });
@@ -142,7 +142,7 @@ export const lewdGyaruMethods = {
     this.later(0.6, () => {
       if (!this.exp.units.includes(a)) return;
       const ab = this.body(a);
-      this.fx({ type: 'bubble', x: ab.x, y: this.head(a).y - 26, text: pick(C().lines.urgePrelude), color: C().ring, life: 2.0 });
+      this.fx({ type: 'bubble', x: ab.x, y: this.head(a).y - 26, text: pickSafe(C().lines.urgePrelude), color: C().ring, life: 2.0 });
       this.emit('anim', { unit: a, tag: 'charm' });
     });
   },

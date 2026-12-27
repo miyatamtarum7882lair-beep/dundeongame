@@ -23,12 +23,12 @@ import { lewdGyaruMethods } from './combatLewdAllyGyaru.js';
 import { lewdChinaMethods } from './combatLewdAllyChina.js';
 import { lewdLoverMethods } from './combatLewdAllyLover.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { SKILL_DEFS } from '../data/skills.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { weakMul } from './weakness.js';
+import { pickSafe } from '../core/util.js';
+import { bindSkillOf } from './unitQuery.js';
 
 const LB = (c) => c.B.lewdAllies ?? {};
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const COURSE_OF = { maidAlly: 'maidCourse', gyaruAlly: 'gyaruCourse', chinaAlly: 'chinaCourse', loverAlly: 'loverCourse' };
 const RESIST_KEY = { maidAlly: 'careResist', gyaruAlly: 'bustResist', chinaAlly: 'massResist', loverAlly: 'loveResist' };
 const TIMEOUT_KEY = { maidAlly: 'careTimeout', gyaruAlly: 'bustTimeout', chinaAlly: 'massTimeout', loverAlly: 'loveTimeout' };
@@ -52,7 +52,6 @@ const RUB_LOOK = {
   foot: { verb: '脚の絡め合い', texts: ['すりっ♡', 'きゅっ♡', 'すりすり…♡'], shapes: ['heart', 'ribbon'] },
   hand: { verb: 'ほぐしっこ', texts: ['もみもみ♡', 'ぎゅっ♡', 'なでなで♡'], shapes: ['heart', 'star'] }
 };
-const bindSkillOf = (u) => (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]) ?? null;
 
 const lewdCommonMethods = {
   // ================= 状態 =================
@@ -89,7 +88,7 @@ const lewdCommonMethods = {
     let pool = L?.[key];
     const deep = L?.[`${key}Deep`];
     if (deep?.length && this.lewdDeep(id) && (!pool?.length || Math.random() < 0.5)) pool = deep;
-    let line = pick(pool);
+    let line = pickSafe(pool);
     if (line) line = fillLine(line, vars ?? {});
     if (line && a) this.speak(a, line, { bubble: this.exp.map.isVisible(a.tx, a.ty) });
     return line;
@@ -202,7 +201,7 @@ const lewdCommonMethods = {
       s.rub = null; s.rubTarget = null; s.boundSeen = null; s.lowMpSaid = false; s.techT = 0;
       this.lewdEntrance(a);
       const stageLines = LEWD_ALLIES[id].lines.floorStage?.[this.save.currentRun?.stageId];
-      if (Math.random() < 0.6) this.later(0.9 + out.length * 0.7, () => { if (ex.units.includes(a)) { if (stageLines?.length && Math.random() < 0.5) this.speak(a, pick(stageLines), { bubble: true }); else this.lewdSay(a, 'floor'); } });
+      if (Math.random() < 0.6) this.later(0.9 + out.length * 0.7, () => { if (ex.units.includes(a)) { if (stageLines?.length && Math.random() < 0.5) this.speak(a, pickSafe(stageLines), { bubble: true }); else this.lewdSay(a, 'floor'); } });
       this.lewdCallAffinity(a);
     }
     // ギャル：ウェブ「拡散希望」：この冒険で撮られた写真が、この階の女の子にも回っている
@@ -502,7 +501,7 @@ const lewdCommonMethods = {
     const lines = LEWD_ALLIES[id].lines;
     const course = ALLY_COURSES[id][this.lewdCourseStep(id)];
     a.choiceCooldown = 0;
-    this.lewdAskPending = { skillId, allyId: id, intro: pick(course.intro), acceptLine: pick(course.accept), resistLine: pick(lines[RESIST_KEY[id]]), timeoutLine: pick(lines[TIMEOUT_KEY[id]]) };
+    this.lewdAskPending = { skillId, allyId: id, intro: pickSafe(course.intro), acceptLine: pickSafe(course.accept), resistLine: pickSafe(lines[RESIST_KEY[id]]), timeoutLine: pickSafe(lines[TIMEOUT_KEY[id]]) };
     if (!this.offerChoice(a, skillId, (res) => this.lewdSignAnswer(a, res))) { this.lewdAskPending = null; return false; }
     return true;
   },
@@ -547,7 +546,7 @@ const lewdCommonMethods = {
     const hy = this.head(hero).y;
     const lines = C.lines;
     if (answer === 'resist') {
-      this.speak(a, pick(lines[RESIST_KEY[id]]), { bubble: true });
+      this.speak(a, pickSafe(lines[RESIST_KEY[id]]), { bubble: true });
       if (s) s.pout = 2;
       if (id === 'chinaAlly') this.chinaTaunt(a);
       else this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
@@ -555,7 +554,7 @@ const lewdCommonMethods = {
     }
     const step = this.lewdCourseStep(id);
     const course = ALLY_COURSES[id][step];
-    this.speak(a, answer === 'timeout' ? pick(lines[TIMEOUT_KEY[id]]) : pick(course.accept), { bubble: true });
+    this.speak(a, answer === 'timeout' ? pickSafe(lines[TIMEOUT_KEY[id]]) : pickSafe(course.accept), { bubble: true });
     const heal = this.lewdHeal((S[SIGN_CFG[id]]?.courseHeal?.[step] ?? S.heal ?? 0.05) * (fx.courseHealMul ?? 1));
     const added = this.lewdStackAdd(id, 1 + (fx.stackAdd ?? 0));
     this.fx({ type: 'swirl', x: hb.x, y: hy + 10, shapes: ['heart', 'dot'], colors: [C.ring, C.glow, '#ffffff'], count: 18, r0: 90, r1: 8, turns: 1.1, life: 1.0, size: [3, 7], glow: true });
@@ -650,7 +649,7 @@ const lewdCommonMethods = {
     this.fx({ type: 'wash', color: C.ring, alpha: 0.18, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.fx({ type: 'callout', delay: 0.5, x: mid.x, y: mid.y - 140, text: `（味方のはずの${C.name}が、${g.name}を強くしていく……）`, color: '#ffd6ec', size: 16, life: 2.4 });
     this.emit('se', { id: 'pairStart', tx: g.tx, ty: g.ty });
-    const partnerLine = pick(C.lines.rubPartner) ?? 'いいよ……♡ 勇者くんに、見せつけちゃお';
+    const partnerLine = pickSafe(C.lines.rubPartner) ?? 'いいよ……♡ 勇者くんに、見せつけちゃお';
     this.later(0.9, () => { if (this.exp.units.includes(g)) this.speak(g, partnerLine, { bubble: true }); });
     if (look.compare) this.later(1.8, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'rubCompare'); });
     this.lewdWebPoint(a, { rub: 1 });
@@ -677,7 +676,7 @@ const lewdCommonMethods = {
     this.emit('anim', { unit: a, tag: 'skinship' });
     this.fx({ type: 'burst', x: mid.x, y: mid.y - 40, shapes: s.rub.look.shapes, colors: [C.ring, th.main, '#ffd36b'], count: 16, speed: [40, 120], size: [5, 9], life: 0.9, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 70, color: C.ring, width: 4, alpha: 0.8, life: 0.6 });
-    this.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pick(s.rub.look.texts), color: th.main, size: 22, life: 1.0, rise: 14 });
+    this.fx({ type: 'callout', x: mid.x, y: mid.y - 96, text: pickSafe(s.rub.look.texts), color: th.main, size: 22, life: 1.0, rise: 14 });
     this.fx({ type: 'callout', delay: 0.3, x: gb.x, y: this.head(g).y - 30, text: this.growWord(g.speciesId), color: '#ffd36b', size: 15, life: 1.0, rise: 10 });
     this.emit('se', { id: 'pairRub', tx: g.tx, ty: g.ty, gain: 0.8 });
     // 見せつけ：見えていると、我慢が削れる（自分では果てさせない）

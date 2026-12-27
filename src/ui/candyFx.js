@@ -5,7 +5,8 @@
 //   オーブは、つやつやになって、少しずつ小さくなる（見た目だけ）。ちゅぽっ、と出たあとも、しばらく小さい。
 //   誘いを断ると、くちびるだけが、名残惜しそうに、すぼまる。
 //   くちびる・ほっぺは、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：オーブ（約 6.5cm）をくわえる、いっぱいに開いた口
-import { SKIN, Bits, clamp01, easeOut, hill, pill, rgba, softBall, wobble } from './academyParts.js';
+import { SKIN, Bits, easeOut, hill, pill, rgba, softBall, wobble } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const LIPS = { light: '#ffb0cc', mid: '#ff6fa4', deep: '#d83a7a', line: 'rgba(170, 30, 90, 0.7)' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };

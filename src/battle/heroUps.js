@@ -5,7 +5,7 @@ import { rareOn } from './rareSkill.js';
 import { lapRewardOf } from './heroBonus.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
-const lv = (p, id) => p?.baseUpgrades?.[id] ?? 0;
+export const lv = (p, id) => p?.baseUpgrades?.[id] ?? 0;
 const per = (B, id) => B.baseUpgradeValues?.[id] ?? 0;
 
 /** 攻撃のダメージ（攻めの心得・先手の極意） */

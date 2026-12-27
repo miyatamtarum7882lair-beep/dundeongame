@@ -16,8 +16,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { flowFor, flowFriendsOf } from '../data/climaxFlows.js';
 import { releaseFlowFor } from '../data/burstRelease.js';
 import { climaxDurationSec } from './climaxController.js';
-
-const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
 
 export const soloMethods = {
   /** シーンを始められるか（拘束・絶頂・余韻・敗北・ほかのシーンの最中は不可） */
@@ -276,13 +275,13 @@ export const soloMethods = {
     this.save.currentRun.mockTurns = P.mockTurns;
     this.emit('log', 'burstMocked', { name: hitter.name, turns: P.mockTurns });
     this.emit('se', { id: 'insultGiggle', tx: hitter.tx, ty: hitter.ty });
-    this.later(0.4, () => { if (this.exp.units.includes(hitter)) this.speak(hitter, BURST_MOCK_BY_GIRL[hitter.speciesId] ?? pickOf(BURST_MOCK.laugh)); });
+    this.later(0.4, () => { if (this.exp.units.includes(hitter)) this.speak(hitter, BURST_MOCK_BY_GIRL[hitter.speciesId] ?? pick(BURST_MOCK.laugh)); });
     const near = this.exp.units.filter((u) => u.kind === 'enemy' && u !== hitter && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 6);
     near.forEach((u, i) => {
       this.later(0.8 + 0.35 * i, () => {
         if (!this.exp.units.includes(u)) return;
         const h = this.head(u);
-        this.fx({ type: 'callout', x: h.x, y: h.y - 26, text: pickOf(BURST_MOCK.giggle), color: this.theme(u).main, size: 18, life: 1.4, rise: 12, wobble: 0.1 });
+        this.fx({ type: 'callout', x: h.x, y: h.y - 26, text: pick(BURST_MOCK.giggle), color: this.theme(u).main, size: 18, life: 1.4, rise: 12, wobble: 0.1 });
         this.fx({ type: 'burst', x: h.x, y: h.y - 10, shapes: ['heart', 'dot'], colors: [this.theme(u).main, '#ffffff'], count: 6, speed: [30, 80], size: [3, 6], life: 0.7, gravity: -40 });
         this.emit('se', { id: 'insultGiggle', tx: u.tx, ty: u.ty, gain: 0.6 });
         u.lured = true;   // 居場所も、ばれている

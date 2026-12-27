@@ -4,8 +4,8 @@
 //   囲い：白い漆喰の土塀（下は焼き板、上は瓦）。燭台・シャンデリアは無し（石灯籠と、月の明かり）
 //   置き物（立体）：大きな朱の鳥居・石灯籠・桜の木（花びらが舞う）・社（切妻の屋根としめ縄）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { TILE, DECO } from '../dungeon/generate.js';
-import { hash } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 // ---------------- 部屋 ----------------
 const shrineCache = new WeakMap();
@@ -52,16 +52,16 @@ export function drawShrineFloor(g, exp, map, x, y, T, stairs) {
   g.fillStyle = MOSS[(x + y) & 1];
   g.fillRect(px, py, T, T);
   for (let i = 0; i < 7; i++) {
-    const tx = px + 3 + Math.floor(hash(x, y, i) * (T - 8));
-    const ty = py + 4 + Math.floor(hash(x, y, i + 9) * (T - 10));
+    const tx = px + 3 + Math.floor(hashRoom(x, y, i) * (T - 8));
+    const ty = py + 4 + Math.floor(hashRoom(x, y, i + 9) * (T - 10));
     g.fillStyle = i % 2 ? '#6c9a4c' : '#3c6430';
     g.fillRect(tx, ty, 2, 5);
     g.fillRect(tx + 3, ty + 1, 2, 4);
   }
-  if (hash(x, y, 31) < 0.5) {   // クローバー
+  if (hashRoom(x, y, 31) < 0.5) {   // クローバー
     g.fillStyle = '#7fb85a';
-    const cx2 = px + 8 + hash(x, y, 32) * (T - 16);
-    const cy2 = py + 8 + hash(x, y, 33) * (T - 16);
+    const cx2 = px + 8 + hashRoom(x, y, 32) * (T - 16);
+    const cy2 = py + 8 + hashRoom(x, y, 33) * (T - 16);
     for (const [a, b] of [[-3, 0], [3, 0], [0, -3]]) { g.beginPath(); g.arc(cx2 + a, cy2 + b, 3, 0, Math.PI * 2); g.fill(); }
   }
   if (path) {
@@ -69,7 +69,7 @@ export function drawShrineFloor(g, exp, map, x, y, T, stairs) {
     g.fillStyle = '#cfc8b8';
     g.fillRect(px + 6, py, T - 12, T);
     g.fillStyle = 'rgba(120,110,95,0.5)';
-    for (let i = 0; i < 26; i++) g.fillRect(px + 6 + Math.floor(hash(x, y, 60 + i) * (T - 14)), py + Math.floor(hash(x, y, 90 + i) * (T - 2)), 2, 2);
+    for (let i = 0; i < 26; i++) g.fillRect(px + 6 + Math.floor(hashRoom(x, y, 60 + i) * (T - 14)), py + Math.floor(hashRoom(x, y, 90 + i) * (T - 2)), 2, 2);
     for (let k = 0; k < 2; k++) {
       const sy = py + 3 + k * (T / 2);
       g.fillStyle = k ? '#a9a398' : '#b3ada2';
@@ -81,12 +81,12 @@ export function drawShrineFloor(g, exp, map, x, y, T, stairs) {
     }
   } else if (d === DECO.BLOOM || d === DECO.FLOWER) {
     // 花：紫陽花（青紫のかたまり）・彼岸花（赤い放射）・桜色の小花
-    const kind = Math.floor(hash(x, y, 7) * 3);
+    const kind = Math.floor(hashRoom(x, y, 7) * 3);
     const pal = FLOWERS[kind];
     const n = kind === 0 ? 4 : 8;
     for (let i = 0; i < n; i++) {
-      const fx = px + 8 + hash(x, y, 40 + i) * (T - 16);
-      const fy = py + 8 + hash(x, y, 50 + i) * (T - 16);
+      const fx = px + 8 + hashRoom(x, y, 40 + i) * (T - 16);
+      const fy = py + 8 + hashRoom(x, y, 50 + i) * (T - 16);
       if (kind === 0) {
         g.fillStyle = '#3e6a34';
         g.beginPath(); g.ellipse(fx + 4, fy + 7, 13, 7, 0.3, 0, Math.PI * 2); g.fill();
@@ -109,9 +109,9 @@ export function drawShrineFloor(g, exp, map, x, y, T, stairs) {
   }
   // 舞い落ちた桜の花びら
   for (let i = 0; i < 2; i++) {
-    if (hash(x, y, 120 + i) > 0.45) continue;
+    if (hashRoom(x, y, 120 + i) > 0.45) continue;
     g.fillStyle = 'rgba(255,190,215,0.85)';
-    g.beginPath(); g.ellipse(px + hash(x, y, 130 + i) * T, py + hash(x, y, 140 + i) * T, 2.4, 1.4, hash(x, y, 150 + i) * 3, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(px + hashRoom(x, y, 130 + i) * T, py + hashRoom(x, y, 140 + i) * T, 2.4, 1.4, hashRoom(x, y, 150 + i) * 3, 0, Math.PI * 2); g.fill();
   }
   if (stairs) {
     const S = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
@@ -128,7 +128,7 @@ export function drawShrineWall(g, x, y, T, face) {
     g.fillStyle = '#efe8da';
     g.fillRect(px, py, T, T);
     g.fillStyle = 'rgba(160,140,110,0.18)';   // 漆喰のむら
-    for (let i = 0; i < 5; i++) g.fillRect(px + hash(x, y, i) * T, py + hash(x, y, i + 7) * T * 0.6, 10, 4);
+    for (let i = 0; i < 5; i++) g.fillRect(px + hashRoom(x, y, i) * T, py + hashRoom(x, y, i + 7) * T * 0.6, 10, 4);
     g.fillStyle = '#3a2a22';   // 焼き板の腰
     g.fillRect(px, py + T * 0.62, T, T * 0.38);
     g.fillStyle = 'rgba(255,255,255,0.08)';
@@ -296,71 +296,7 @@ export function drawLanternPersp(g, P, x0, y0, T, time, alpha = 1) {
   g.restore();
 }
 
-// ---------------- 桜の木 ----------------
-/** 花の雲の 1 つ（光の当たる丸）。色の帯を毎フレーム作らず、1 枚の絵を縮めて貼る（2026-12-15 軽くする。夜桜の舞台は木が 30 本ほど） */
-let blossomImg = null;
-function blossom() {
-  if (blossomImg || typeof document === 'undefined') return blossomImg;
-  const S = 96;
-  const c = document.createElement('canvas');
-  c.width = S * 2; c.height = S * 2;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(S - S * 0.3, S - S * 0.35, S * 0.1, S, S, S);
-  gr.addColorStop(0, '#fff0f6');
-  gr.addColorStop(0.55, '#ffc2dc');
-  gr.addColorStop(1, '#e98ab6');
-  g.fillStyle = gr;
-  g.beginPath(); g.arc(S, S, S, 0, Math.PI * 2); g.fill();
-  blossomImg = c;
-  return c;
-}
-export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0) {
-  const cx = x0 + T / 2;
-  const cy = y0 + T / 2;
-  g.save();
-  g.globalAlpha *= alpha;
-  shadowEllipse(g, P, cx, cy + 4, 70, 22, 0.28);
-  // 幹（根もとが太く、上で枝分かれ）
-  pillar(g, P, cx, cy, 9, 0, 70, '#5a3a2c', '#2e1d16', '#7a5240');
-  const br = [[-34, 120], [30, 128], [4, 140]];
-  g.strokeStyle = '#4a2f24';
-  for (const [dx, h] of br) {
-    const a = P.ground(cx, cy, 66), b = P.ground(cx + dx, cy, h);
-    g.lineWidth = Math.max(2, 7 * a.s);
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-  }
-  // 花の雲（奥から手前へ。下は濃く、上は淡い桜色）
-  const blobs = [];
-  for (let i = 0; i < 11; i++) {
-    const a = i * 2.39 + seed;
-    const r = 18 + 30 * hash(seed, i, 3);
-    blobs.push({ x: cx + Math.cos(a) * r * 1.4, y: cy + Math.sin(a) * r * 0.6, h: 118 + 40 * hash(seed, i, 5), R: 30 + 12 * hash(seed, i, 7) });
-  }
-  blobs.sort((a, b) => a.y - b.y);
-  const img = blossom();
-  if (img) g.imageSmoothingEnabled = true;
-  for (const b of blobs) {
-    const q = P.ground(b.x, b.y, b.h);
-    const R = b.R * q.s;
-    if (img) { g.drawImage(img, q.x - R, q.y - R, R * 2, R * 2); continue; }
-    const gr = g.createRadialGradient(q.x - R * 0.3, q.y - R * 0.35, R * 0.1, q.x, q.y, R);
-    gr.addColorStop(0, '#fff0f6');
-    gr.addColorStop(0.55, '#ffc2dc');
-    gr.addColorStop(1, '#e98ab6');
-    g.fillStyle = gr;
-    g.beginPath(); g.arc(q.x, q.y, R, 0, Math.PI * 2); g.fill();
-  }
-  // 舞い落ちる花びら
-  for (let i = 0; i < 10; i++) {
-    const ph = (time * 0.18 + hash(seed, i, 11)) % 1;
-    const px = cx + (hash(seed, i, 13) - 0.5) * 130 + Math.sin(time * 1.3 + i) * 10;
-    const py = cy + (hash(seed, i, 17) - 0.5) * 60;
-    const q = P.ground(px, py, 140 * (1 - ph));
-    g.fillStyle = `rgba(255,200,222,${(0.9 * Math.min(1, (1 - ph) * 4)).toFixed(3)})`;
-    g.beginPath(); g.ellipse(q.x, q.y, 3 * q.s, 1.8 * q.s, time * 2 + i, 0, Math.PI * 2); g.fill();
-  }
-  g.restore();
-}
+// 桜の木は ui/sakura3d.js（2026-12-27）
 
 // ---------------- 社 ----------------
 /** 社（小さなお堂）：石の基壇・朱の柱と白い格子戸・切妻の屋根・しめ縄と紙垂・両脇に狐の石像 */

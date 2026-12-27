@@ -90,4 +90,18 @@
 | `npm run smoke` | 実際のゲームをブラウザで起動して、タイトル → 拠点 → 設定 → 全ステージを歩き、エラーが無いか確かめる（`tools/smoke-browser.mjs`。画面は `tools/out/smoke/`）。動きの重さ（fps・1 コマの処理の時間）も測って `tools/out/smoke/perf.json` に書く（`--max-ms 50` を越えたら失敗）。遅い PC でだけ落ちるときは `-- --stages , --no-rite --cpu 20` で、CPU を遅くして拠点の場面だけ流す |
 | `npm run check:sprites` | ドット絵の不足コマの一覧（`tools/sprite-missing.mjs`。登録表 `src/data/motions.js` にあって、シートに無いコマ。`-- --all` で子ごと）。`npm run test:logic` のはじめにも出る。不足は失敗にしない |
 | `npm run sim` | バランスのシミュレーター（`tools/simulate.mjs`。既定は Lv5000） |
-| `node tools/check-free-names.mjs <ファイル>` | `main.js` から切り出したファイルが、`main.js` の変数を渡し忘れていないか |
+| `node tools/check-free-names.mjs [ファイル…]` | 宣言の無い名前・取り込みの間違い・`const` への代入・同じ名前の 2 回の宣言を、動かさずに見つける（渡さなければ `src/` 全部。`npm run test:logic` のはじめにも流れる） |
+| `node tools/map-tour.mjs --out 出す先 --maps east:sakura --views a,k,l` | マップを、同じ種・同じ立ち位置で撮る（a・b：大きな部屋、h：高い所、j：段、k：置き物、l：水ぎわ、w：窓、u：地下）。見た目を直す前と後を見くらべる |
+| `node tools/ui-tour.mjs 出す先 --only 02,05` | 画面をひととおり撮る（docs/ui-rules.md の 7） |
+
+## ソースの分け方（2026-12-27）
+
+| 場所 | 受け持ち |
+|---|---|
+| `src/main.js` | 起動だけ |
+| `src/app/` | ゲームの本体：`core.js`（状態を持たない部品）・`state.js`（画面をまたいで変わる値 `app`）・`loop.js`・`render.js`・`wire/`（戦闘の知らせ → 音と演出）・`draw/`（画面の表示） |
+| `src/dungeon/` | 地形・歩き。`tiles.js` は、ほかを取り込まない（`TILE`・`DECO` はここから）。屋敷の部屋の置き物は `mansionFurnish.js` に、部屋の種類ごとに 1 つ |
+| `src/battle/` | 戦闘。大きなクラスは `Object.assign(X.prototype, xxxMethods)` で分けている |
+| `src/ui/view/` | マップの描き方（`dungeonView.js` のメソッド）。`ui/relief/`：立体の部品・`ui/stone/`・`ui/realism/`・`ui/academy/`：ステージの絵 |
+| `src/ui/hud/`・`ui/overlays/`・`ui/screen/`・`ui/encore/`・`ui/menu/` | 画面の表示・重ねる演出・おかわりの誘惑・メニューの 4 ページ（図鑑・回想部屋・交換所・設定。外わくは `ui/gameMenu.js`） |
+| `src/data/` | 数値・台詞・表 |

@@ -8,7 +8,8 @@
 //     器（泉 ＝ ハートの水盤・祭壇 ＝ その部位の色の、ハートの杯）は、吸い出されるたびに、中身が増える。器の下に「捧げもの +N」。
 //     管の中では、中身が、上へ引かれる（小さな山形が、のぼる）。吸い出された拍で、管の先から、粒がホースへ。
 //   画面は揺らさない・点滅させない・主人公は覆わない。管は、小さくしない
-import { Bits, PINK, pill, clamp01, rgba, heartPath, easeOut } from './academyParts.js';
+import { Bits, PINK, pill, rgba, heartPath, easeOut } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const VESSEL = { dx: 82, dy: -40, w: 44 };   // 器の場所（管の先から）と、幅
 

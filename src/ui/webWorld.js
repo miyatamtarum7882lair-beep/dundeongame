@@ -11,12 +11,13 @@ import { el } from './uiKit.js';
 import { LINEAGES, LINEAGE_IDS, LINEAGE_CORES, formationSize, formationName } from '../data/lineages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { treeView, webOpenCount, lineageCoreLevel, WEB_NODE_TOTAL, linkReadyOf } from '../battle/skillTree.js';
-import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, ICON_LABEL, seeded } from './webDraw.js';
+import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, ICON_LABEL } from './webDraw.js';
 import { webShapeOf, shapeRadius } from '../data/webShapes.js';
 import { buildWorldLayout, WEB_GROUPS, WEB_GROUP_IDS } from '../battle/webWorldLayout.js';
-import { getSpriteSheet, loadSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
+import { getIdleSheet, idleLoading, pickFrame, drawFrame } from './spriteSheet.js';
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenWebOpen } from '../data/fallenWebs.js';
 import { LEWD_WEBS, LEWD_ALLIES, lewdWebOpen } from '../data/lewdAllies.js';
+import { seeded } from '../core/util.js';
 
 // 全体図の並べ方（2026-12-11 作り直し。battle/webWorldLayout.js）
 //   ・ウェブは六角形の格子にすき間なく敷きつめる。系統は扇形にゆるくまとめる（厳密ではない）
@@ -198,7 +199,9 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     if (spritesAsked) return;
     spritesAsked = true;
     const ids = WEB_WORLD.places.filter((s) => s.id).map((s) => s.id);
-    Promise.all(ids.map((id) => loadSpriteSheet(id).catch(() => null))).then(() => { if (alive) render(); });
+    for (const id of ids) getIdleSheet(id);   // 立ち姿のコマだけを覚える（2026-12-27。前は、100 人ぶんのシートを、そのまま持っていた）
+    const fill = () => { if (!alive) return; render(); if (ids.some(idleLoading)) setTimeout(fill, 150); };   // 読めた子から、顔が出る
+    setTimeout(fill, 60);
   }
 
   /** 開いたノードの数：{ open, total } */
@@ -337,7 +340,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     bg.addColorStop(1, `${col}55`);
     g.fillStyle = bg;
     g.fillRect(q.x - R, q.y - R, R * 2, R * 2);
-    const sheet = getSpriteSheet(s.id);
+    const sheet = getIdleSheet(s.id);
     if (sheet?.image && sheet.meta) {
       const sc = (R * 2) / 56;
       g.translate(q.x, q.y);

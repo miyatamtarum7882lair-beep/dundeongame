@@ -4,15 +4,14 @@
 //   鈴をつける（bell）：主人公に鈴をつける。数ターン、歩くたびに鳴り、遠くの子まで気づいて寄ってくる
 //   声真似（mimic）：予告は「様子見」のふり。仲間や冒険者の声で「助けて」と呼ぶ（その耳からだけ）。そちらを向くと、すっと背中を取られ、次の番に拘束
 //   包囲（surround）：まわり 8 マスのうち surround.at 以上を女の子にふさがれると「包囲」。吸われる量・まき散らしが増え、画面が狭く暗くなる
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev, bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
 
 const T = (c) => c.B.girlTactics;
 const has = (list, u) => Boolean(list?.includes?.(u?.speciesId));
-const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 export const tacticsMethods = {
   // ---------------- 予告・実行の入り口 ----------------
@@ -170,7 +169,7 @@ export const tacticsMethods = {
     let cy = hero.ty;
     for (let i = 0; i < (C.steps ?? Infinity); i++) {
       let best = null;
-      for (const [dx, dy] of DIRS8) {
+      for (const [dx, dy] of AROUND8) {
         const nx = cx + dx;
         const ny = cy + dy;
         const d = at(nx, ny);
@@ -201,7 +200,7 @@ export const tacticsMethods = {
         hero.fromX = to1.x;
         hero.fromY = to1.y;
         hero.moveTo(to1.x, to1.y);
-        hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
+        hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: step };
         // 女の子は、主人公がいたマスへ（そばについて歩く）
         if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {
           const ex0 = e.tx;
@@ -209,7 +208,7 @@ export const tacticsMethods = {
           e.fromX = fx0;
           e.fromY = fy0;
           e.moveTo(fx0, fy0);
-          e.glide = { fx: ex0, fy: ey0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
+          e.glide = { fx: ex0, fy: ey0, at: nowSec(), dur: step };
         }
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
@@ -328,7 +327,7 @@ export const tacticsMethods = {
     const hero = this.exp?.hero;
     if (!hero) return 0;
     let n = 0;
-    for (const [dx, dy] of DIRS8) {
+    for (const [dx, dy] of AROUND8) {
       const u = this.exp.unitAt(hero.tx + dx, hero.ty + dy);
       if (u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated) n += 1;
     }

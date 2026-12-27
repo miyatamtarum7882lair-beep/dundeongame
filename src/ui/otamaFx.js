@@ -5,10 +5,11 @@
 //     下のふちに、ときどき、とろっとした雫がにじんで垂れる
 //   ・歩くたびに、2 つの玉がこすれ合う（ぶつかって、はね返る：ui/kickFx.js のばねを使う）。間で、すりっ♡ と小さな光
 //   ・とけた：しゅるる……と、もとの大きさへ
-//   2026-12-18：ふくらむのはオーブ（2 つの玉）だけ。濃さの管・枝管・札の置き場所は変えない（main.js は、もとの大きさで並べ、玉だけを swell 倍で描く）。
+//   2026-12-18：ふくらむのはオーブ（2 つの玉）だけ。濃さの管・枝管・札の置き場所は変えない（src/app は、もとの大きさで並べ、玉だけを swell 倍で描く）。
 //     ふくらんだ 2 つの玉は、内側へ寄って押し合い（ふれた側が平たくつぶれる。press）、歩くたびに上下にすれ違って、こすれる
 //   画面は揺らさない・点滅しない
 import { drawOnoma } from './onoma.js';
+import { heart, star } from './drawKit.js';
 const RUB_WORDS = ['すりっ♡', 'こすっ♡', 'たぷんっ♡', 'ぬちっ♡'];
 
 export class OtamaFx {
@@ -61,7 +62,7 @@ export class OtamaFx {
     this.touch = null;
   }
 
-  /** いまの大きさ（main.js の置き場所の計算に） */
+  /** いまの大きさ（app/draw/gaugeCluster.js の置き場所の計算に） */
   swell() {
     return this.s;
   }
@@ -369,21 +370,3 @@ export class OtamaFx {
   }
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}
-
-function star(g, x, y, s) {
-  g.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-    const r = i % 2 ? s * 0.35 : s;
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fill();
-}

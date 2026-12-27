@@ -9,8 +9,8 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES } from '../src/data/kickLines.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { KickFx } from '../src/ui/kickFx.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const K = B.kick;
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };

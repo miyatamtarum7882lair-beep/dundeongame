@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { dir8 } from '../src/ui/aimMode.js';
+import { dir8 } from '../src/ui/aim/dir8.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 function setup(weapon = 'sword') {

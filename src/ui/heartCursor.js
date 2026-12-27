@@ -111,12 +111,13 @@ export class HeartCursor {
     return hit;
   }
 
-  /** 毎フレーム。dt は実時間の秒。big=false なら普通のカーソルに戻す。fill（0〜1）で満ちていくハート */
-  update(dt, { big = false, fill = null } = {}) {
+  /** 毎フレーム。dt は実時間の秒。big=false なら普通のカーソルに戻す（point：押せるものの上。指の形）。fill（0〜1）で満ちていくハート */
+  update(dt, { big = false, fill = null, point = false } = {}) {
     if (!this.canvas) return;
     if (!big) {
-      if (this.current) this.target.style.cursor = '';
-      this.current = '';
+      const css = point ? 'pointer' : '';
+      if (this.current !== css) this.target.style.cursor = css;
+      this.current = css;
       return;
     }
     this.time += dt * (fill !== null ? 1.4 + 2.2 * fill : 2.2);   // 満ちるほど鼓動が速い

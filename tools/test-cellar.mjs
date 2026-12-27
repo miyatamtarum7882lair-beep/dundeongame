@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE } from '../src/dungeon/generate.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 function setup() {
   for (let s = 1; s <= 60; s++) {

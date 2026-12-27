@@ -8,7 +8,7 @@ import { SKILL_DEFS } from '../src/data/skills.js';
 import { GIRL_ESCALATION } from '../src/data/girlEscalation.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { escSkillNums } from '../src/battle/combatEscalation.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 function setup() {

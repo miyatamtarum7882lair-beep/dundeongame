@@ -2,27 +2,15 @@
 // サキュバス学園の子（2026-12-18。docs/academy/design.md）のしくみで、みんなが使う小さな道具。
 //   看板のしくみ（搾り取り）は、1 人 1 つの「続いている状態」（combat.acaStates[key]。battle/combatAcademy.js）として持つ。
 //   HUD の演出へは、combat の 'aca' を 1 本だけ出す（{ key, phase, ... }。ui/academyFx.js が、その子の演出へ配る）
-import { webCfg } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
-import { chebyshev } from '../../../dungeon/gridMath.js';
 import { heroSpillLocked } from '../../heroUps.js';
-import { pick } from '../common.js';
+import { pick, heroOf } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 export { pick };
-export const turnOf = (c) => c.exp?.turnCount ?? 0;
-/** その子のしくみの数値（balance の girls[子].kit。ウェブのノードで変わる） */
-export const cfg = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
-export const heroOf = (c) => c.exp.hero;
-export const distTo = (c, e) => chebyshev(e.tx, e.ty, heroOf(c).tx, heroOf(c).ty);
-export const alive = (c, u) => Boolean(u && u.kind === 'enemy' && u.hp > 0 && c.exp?.units.includes(u));
 /** その子が、主人公から見えているか */
 export const seen = (c, e) => alive(c, e) && c.exp.map.isVisible(e.tx, e.ty) !== false;
 export const say = (c, e, key) => { const l = STAGE5_DIALOGUE[e?.speciesId]?.sys?.[key]; if (l && alive(c, e)) c.speak(e, pick(l)); };
-export const note = (c, text, color = '#ff9fd0', { delay = 0, size = 16, dy = 96, life = 1.8 } = {}) => {
-  const h = heroOf(c);
-  if (h) c.fx({ type: 'callout', delay, x: c.body(h).x, y: c.head(h).y - dy, text, color, size, life });
-};
-export const log = (c, text) => c.emit('log', 'girlNote', { text });
 /** 場面がふさがっている（拘束・シーン・絶頂・選択肢・負け）。模擬戦・技の回想の中でも、続いている搾り取りは進む */
 export const busy = (c) => Boolean(c.bound || c.solo || c.defeated || c.choice || c.encore || c.climax?.isClimax?.());
 /** 「ためらい」：断られたとき、その子の誘いの迷いを代わりに言う */

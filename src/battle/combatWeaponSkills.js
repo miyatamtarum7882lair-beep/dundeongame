@@ -4,17 +4,13 @@
 //   威力は「攻撃力 × mul」（battle/heroBonus.js の attackPower）。数値は this.skillA(id)（balance.js の runSkills.active ＋ レベル）
 //   2026-11-24：武器技は冒険中に Lv1→5 まで上がる。stun（ひるませる）・push（押し返す）などは、レベルで増える（切り捨てなので、Lv3・Lv5 で増える）
 import { attackPower, weaponRange } from './heroBonus.js';
-import { canStep, chebyshev } from '../dungeon/gridMath.js';
+import { canStep, chebyshev, AROUND8, RING8 } from '../dungeon/gridMath.js';
 import { climbOk } from '../dungeon/levels.js';
 
-// 8 方向（時計回り）
-const DIRS8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
-const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-
 function rotate(dx, dy, k) {
-  const i = DIRS8.findIndex(([x, y]) => x === dx && y === dy);
+  const i = RING8.findIndex(([x, y]) => x === dx && y === dy);
   if (i < 0) return [dx, dy];
-  return DIRS8[(i + k + 8) % 8];
+  return RING8[(i + k + 8) % 8];
 }
 
 /** 前 3 マス（正面と、その両隣）の向き */
@@ -186,7 +182,7 @@ export const weaponSkillMethods = {
     this.swingPose();
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: s.color, width: 9, alpha: 0.85, life: 0.4 });
     this.emit('se', { id: 'slash' });
-    for (const [dx, dy] of AROUND) {
+    for (const [dx, dy] of AROUND8) {
       const u = this.exp.unitAt(hero.tx + dx, hero.ty + dy);
       if (u?.kind !== 'enemy' || u.hp <= 0) continue;
       const b = this.body(u);

@@ -8,9 +8,10 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE, DECO } from '../src/dungeon/generate.js';
 import { climbOk } from '../src/dungeon/levels.js';
-import { realismOf, puddlesOf, mirrorAt, shaftsOf } from '../src/ui/dungeonRealism.js';
+import { realismOf } from '../src/ui/dungeonRealism.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
+import { puddlesOf, shaftsOf, mirrorAt } from '../src/ui/realism/places.js';
 
 function enter(floor, seed) {
   const save = createDefaultSave();

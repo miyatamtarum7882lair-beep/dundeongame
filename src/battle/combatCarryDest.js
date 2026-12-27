@@ -9,18 +9,17 @@
 //   2026-12-03：altar：部位の祭壇（combatPartAltar.js）。その部位の子は、自分の部位の祭壇へ運ぶ（運び手でなくても）
 //   2026-12-04：「あそこには行きたくない」場所に。着いた先は儀式（鐘・紋・題）。はじめて運ばれた先では、永続の刻印（泉の捧げ癖・大釜の味を覚えた体・祭壇の寝床癖）が刻まれ、そこへ運ばれやすく、着いた先がもっとひどくなる。
 //     同じ冒険で 2 回目からは、捧げる量が増えていく（carryDest.again）
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev, bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { DECO } from '../dungeon/generate.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { DRAIN_SCENE } from '../data/drainScenes.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const D = (c) => c.B.carryDest ?? {};
-const DIRS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 /** 運ばれた先の刻印（data/weaknesses.js） */
 const MARK = { fountain: 'fountainMark', cauldron: 'cauldronMark', altar: 'altarMark' };
 const LOOK = {
@@ -46,7 +45,7 @@ export const carryDestMethods = {
       if (map.deco[k] !== want) continue;
       const x = k % map.w;
       const y = (k - x) / map.w;
-      const t = DIRS8.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).find((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y));
+      const t = AROUND8.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).find((p) => ex.walk(p.x, p.y) && !ex.unitAt(p.x, p.y));
       if (t) out.push({ dest, target: t, at: { x, y } });
     }
     return out;
@@ -229,7 +228,7 @@ export const carryDestMethods = {
     let cy = hero.ty;
     for (let i = 0; i < (C.steps ?? Infinity) && at(cx, cy) > 0; i++) {
       let best = null;
-      for (const [dx, dy] of DIRS8) {
+      for (const [dx, dy] of AROUND8) {
         const nx = cx + dx;
         const ny = cy + dy;
         const d = at(nx, ny);
@@ -265,7 +264,7 @@ export const carryDestMethods = {
       // 2026-12-01：途中で、ついて歩けなかった（主人公のいたマスがふさがっていた）なら、主人公のとなりへ寄せる
       //   2026-12-11：主人公が高い所（祭壇の台など）へ上がったのに、運んだ子が下に残っていたら、主人公と同じ高さのとなりへ上がってくる
       if (ex.units.includes(e) && (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || !reachOk(ex.map, e.tx, e.ty, hero.tx, hero.ty))) {
-        const cand = DIRS8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((q) => ex.walk(q.x, q.y) && !ex.unitAt(q.x, q.y));
+        const cand = AROUND8.map(([dx, dy]) => ({ x: hero.tx + dx, y: hero.ty + dy })).filter((q) => ex.walk(q.x, q.y) && !ex.unitAt(q.x, q.y));
         const near = cand.filter((q) => reachOk(ex.map, q.x, q.y, hero.tx, hero.ty));
         const c = (near.length ? near : cand).sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty))[0];
         if (c) this.walkUnitTo(e, c.x, c.y, { stepSec: 0.12, maxSec: 0.6 });   // 追いついてくる（2026-12-08：前は、パッと隣へ）
@@ -299,14 +298,14 @@ export const carryDestMethods = {
         hero.fromX = to1.x;   // 見た目は glide で（終わったら、いまのマスに留まる）
         hero.fromY = to1.y;
         hero.moveTo(to1.x, to1.y);
-        hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
+        hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: step };
         if (ex.walk(fx0, fy0) && !ex.unitAt(fx0, fy0)) {
           const ex0 = e.tx;
           const ey0 = e.ty;
           e.fromX = fx0;
           e.fromY = fy0;
           e.moveTo(fx0, fy0);
-          e.glide = { fx: ex0, fy: ey0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: step };
+          e.glide = { fx: ex0, fy: ey0, at: nowSec(), dur: step };
         }
         e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         this.emit('se', { id: 'heelStep', tx: e.tx, ty: e.ty, gain: 0.8 });
@@ -510,7 +509,7 @@ export const carryDestMethods = {
       const x = k % map.w;
       const y = (k - x) / map.w;
       let n = 0;
-      for (const [dx, dy] of DIRS8) if (map.deco[(y + dy) * map.w + x + dx] === DECO.RUNE) n += 1;
+      for (const [dx, dy] of AROUND8) if (map.deco[(y + dy) * map.w + x + dx] === DECO.RUNE) n += 1;
       const score = n * 100 - chebyshev(x, y, at.x, at.y);
       if (!best || score > best.score) best = { x, y, score };
     }

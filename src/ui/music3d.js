@@ -5,7 +5,9 @@
 //   グランドピアノ（立体）：奥の 2 マスにまたがる、黒い漆の大きなピアノ。ふたが開き、桃色と薄紫の音符が立ちのぼる
 //   竪琴（立体）：奥のすみの、金の竪琴。弦がかすかに光る
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { dimPen } from './dimPen.js';
 
 export const musicRoomAt = (exp, x, y) => roomOfKindAt(exp, 'music', x, y);
 
@@ -60,7 +62,7 @@ export function drawMusicFloor(g, exp, map, x, y, T, stairs, time) {
   for (let cy = 0; cy < T; cy += B) for (let cx = 0; cx < T; cx += B * 2) {
     const k = ((cy / B) + (x + y)) % 2;
     const off = k ? B : 0;
-    g.fillStyle = hash(x * 8 + cx, y * 8 + cy) < 0.5 ? '#553326' : '#4e2e23';
+    g.fillStyle = hashRoom(x * 8 + cx, y * 8 + cy) < 0.5 ? '#553326' : '#4e2e23';
     g.fillRect(px + cx + off, py + cy, B * 2 - 1, B - 1);
     g.fillStyle = 'rgba(0,0,0,0.25)';
     g.fillRect(px + cx + off + B - 1, py + cy, 1, B - 1);
@@ -146,7 +148,7 @@ function musicWallFace(T, WH, v) {
       g.fillStyle = '#18123a';
       g.beginPath(); g.arc(cx + R * 0.4, cy - R * 0.3, R * 0.34, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#fff';
-      for (let k = 0; k < 5; k++) g.fillRect(cx - R * 0.6 + hash(k, v) * R * 1.2, cy - R * 0.5 + hash(v, k) * R, 1.5, 1.5);
+      for (let k = 0; k < 5; k++) g.fillRect(cx - R * 0.6 + hashRoom(k, v) * R * 1.2, cy - R * 0.5 + hashRoom(v, k) * R, 1.5, 1.5);
       g.strokeStyle = '#d9b45a';
       g.lineWidth = 2;
       g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
@@ -211,9 +213,9 @@ export function musicWallArt(T, WH, x, y) {
 // ---------------- 立ちのぼる音符（立体の中に浮かぶ）----------------
 function risingNotes(g, P, cx, cy, h0, time, n, spread, seed) {
   for (let k = 0; k < n; k++) {
-    const ph = (time * 0.22 + k / n + hash(seed, k)) % 1;
+    const ph = (time * 0.22 + k / n + hashRoom(seed, k)) % 1;
     const wob = Math.sin(time * 1.6 + k * 2.3) * spread * 0.25;
-    const q = P.ground(cx + (hash(k, seed) - 0.5) * spread + wob, cy - ph * 10, h0 + ph * 90);
+    const q = P.ground(cx + (hashRoom(k, seed) - 0.5) * spread + wob, cy - ph * 10, h0 + ph * 90);
     const a = Math.sin(ph * Math.PI);
     if (a <= 0.02) continue;
     const col = k % 3 === 0 ? `rgba(255,111,174,${0.9 * a})` : k % 3 === 1 ? `rgba(220,190,255,${0.85 * a})` : `rgba(255,200,235,${0.85 * a})`;
@@ -235,7 +237,7 @@ export function drawPianoPersp(g, P, x0, y0, T, time, span = 2, { alpha = 1, dim
   const BK = '#3a2646', BK2 = '#1e1226', BK3 = '#2c1c36';   // 紫がかった漆（暗い部屋で沈まないように）
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, x0 + W / 2, y0 + T / 2 + 6, W * 0.48, T * 0.32, 0.4);
   // 脚（3 本）とペダル
   for (const [lx, ly] of [[ax + 6, fy - 12], [bx - 14, fy - 12], [ax + W * 0.35, ny + 6]]) box(g, P, lx, ly, lx + 7, ly + 7, 0, H0, null, BK3, BK2);
@@ -323,7 +325,7 @@ export function drawHarpPersp(g, P, x0, y0, T, time, { alpha = 1, dim = false } 
   const G1 = '#e0bc62', G2 = '#a8843a', G3 = '#8a6a2a';
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, 18, 7, 0.35);
   // 台（足）
   box(g, P, cx - 14, cy - 8, cx + 14, cy + 8, 0, 6, G1, G2, G3);

@@ -7,11 +7,11 @@
 //   ・飾り：上面に立つ小さな立体（水晶・石筍・鉄の檻・湯気・本の山・ろうそく …）。灯るものは、明かりの地図にも（voidLights）
 //   ・主人公の手前（南）の数マスは、壁と同じく透ける
 //   テーマは themeOf（ステージ・地形）で選ぶ。ステージ 2〜5 のテーマは、ほかのファイルから registerVoidTheme で足す
-import { TILE, DECO } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const SC = 2;
 const cache = gpuCache(new Map());

@@ -10,8 +10,10 @@
 //   逃げ道：彼女から見えない所では、量れない（没収が止まる。unseenTurns ターン見えなければ、おろす）。彼女を倒すと、天秤は消える。階を移っても消える
 //   胸が、管の根もと（2 つのオーブの手前）をふさぐので、オーブを、ほかの子が押さえているときは、はさめない
 //   HUD の演出は ui/bustScaleFx.js（管を包む、白と紺の制服の胸・下がる側・しごき上げ・管をのぼるハート）
-import { cfg, distTo, alive, seen, say, note, log, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { seen, say, busy, waver, colorOf, hud, face, orbHeld, rubMp } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'bustPresident';
 const KEY = 'scale';
@@ -21,7 +23,7 @@ const HEAVY_NAME = { level: 'レベル', web: 'ウェブ', even: '釣り合い' 
 
 /** 量る：{ lv, web（割合）, heavy：'level'・'web'・'even', tilt：-1（ウェブが重い）〜 1（レベルが重い）} */
 function weigh(c, st) {
-  const C = cfg(c, ID);
+  const C = kitOf(c, ID);
   const lv = c.hs.level / Math.max(1, st.lv0);
   const own = ownedHeroNodes(c.p).length;
   const web = own / Math.max(1, st.web0);
@@ -37,7 +39,7 @@ export const scaleMech = {
     return { label: `胸の天秤（没収 ${st.n}${st.rage ? '' : `/${st.max}`}）`, detail: `締めつけ ${st.tight}・重いほう：${HEAVY_NAME[st.heavy] ?? '—'}${st.rage ? '・本気' : ''}` };
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (busy(this)) return;
     if (st.done) return;
     // 見えない所では、量れない
@@ -69,7 +71,7 @@ export const scaleMech = {
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
       if (!free(this)) return null;   // 管の根もとを、ほかの子がふさいでいる
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc0');
       face(this, e);
       const own = ownedHeroNodes(this.p).length;
@@ -97,7 +99,7 @@ export const scaleMech = {
       if (!alive(this, e) || this.defeated) return none;
       const st = this.aca(KEY) ?? this.scaleStart(e);
       if (!st || st.by !== e.id || st.done) return none;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       let heavy = force ?? weigh(this, st).heavy;
       if (heavy === 'web' && !ownedHeroNodes(this.p).length) heavy = 'level';   // はさむノードが、もう無い
       const mul = (C.tightMul ?? 1.25) ** st.tight;
@@ -136,7 +138,7 @@ export const scaleMech = {
     scaleTighten(e) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id) return null;
-      st.tight = Math.min(cfg(this, ID).tightMax ?? 3, st.tight + 1);
+      st.tight = Math.min(kitOf(this, ID).tightMax ?? 3, st.tight + 1);
       hud(this, KEY, 'tight', { color: st.color, tight: st.tight, n: st.n, max: st.rage ? 0 : st.max });
       this.emit('se', { id: 'latexSqueak', gain: 0.5 });
       say(this, e, 'tight');
@@ -147,7 +149,7 @@ export const scaleMech = {
     scaleRage(e) {
       const st = this.aca(KEY);
       if (!st || st.by !== e?.id || st.rage) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.rage = true;
       st.done = false;
       st.every = Math.min(st.every, C.rageEvery ?? 2);
@@ -189,7 +191,7 @@ export const bustPresidentKit = {
     const st = this.aca(KEY);
     const mine = st?.by === e.id;
     const blocked = !st && !free(this);
-    const reach = dist <= (cfg(this, ID).scaleR ?? 6);
+    const reach = dist <= (kitOf(this, ID).scaleR ?? 6);
     for (const a of actions) {
       if (a.skillId === 'bpScale') a.weight = st || blocked ? 0 : a.weight * (reach ? 6 : 1);   // はさんでいなければ、まず、はさむ
       if (a.skillId === 'bpBig') a.weight *= blocked || (st && !mine) || st?.done ? 0 : mine ? 2 : 1.2;

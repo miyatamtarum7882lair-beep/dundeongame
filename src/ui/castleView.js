@@ -5,9 +5,9 @@
 //   壁：となりの部屋の種類で、壁の絵を変える（castleWallStyle → ui/brothel3d.js の wallpaper）
 import { CASTLE_ROOMS, CASTLE_ROOM_BY_ID } from '../data/castleRooms.js';
 import { tileHash } from './mapRealism.js';
-import { TILE, DECO } from '../dungeon/generate.js';
 import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）。窓の光は ui/windowLight.js
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const roomOf = (castle, w, x, y) => {
   const k = castle?.kindMap?.[y * w + x] ?? 0;

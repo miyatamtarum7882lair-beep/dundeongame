@@ -4,6 +4,7 @@
 //   ・見出し：動ける間は「♥ あなたの番」（番が戻った瞬間にハートが弾む・小さな音）。女の子たちが動いている間は「女の子たちの番……」
 //   ・捕まっている子ごとに 1 行：吸われた割合のバー・残り（冒険者は秒・仲間はターン）・捧げの儀式（連れていかれる先・あと N ターン）
 //   ・鼓動の音（npcTurnTick）：吸われるほど速く。動かずに迷っていると、さらに速く（idleSec をこえると、見出しの下に一言）
+import { roundRect } from './drawKit.js';
 const IDLE_SEC = 2.5;
 const MAX_ROWS = 3;
 
@@ -129,12 +130,3 @@ function clip(s, n) {
   return s.length > n ? `${s.slice(0, n)}…` : s;
 }
 
-function roundRect(g, x, y, w, h, r) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}

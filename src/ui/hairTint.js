@@ -78,25 +78,45 @@ function hslToRgb(h, s, l) {
 // RGBA の画素の並び（ImageData.data や Buffer）の髪を、hex の色に塗り替える（その場で書き換える）。
 // 髪の明るさの平均を、選んだ色の明るさに合わせる。平均より暗い所は 0 へ、明るい所は 1 へ、比で伸ばす
 // （輪郭の暗さとハイライトの明るさが、どの色でも残る）。塗り替えた画素の数を返す
+//   2026-12-27：同じ色の画素が多い（1 枚 100 万画素ほどに、色は数百）ので、色ごとに 1 回だけ計算する。出来る絵は、前と 1 画素も違わない
 export function tintPixels(data, hex) {
   const target = rgbToHsl(...hexToRgb(hex));
   const idx = [];
+  const light = new Map();   // 色 → 明るさ（髪でなければ −1）
   let sumL = 0;
+  let last = -1;
+  let lastL = -1;
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0 || !isHairColor(data[i], data[i + 1], data[i + 2])) continue;
+    if (data[i + 3] === 0) continue;
+    const c = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    if (c !== last) {
+      last = c;
+      lastL = light.get(c);
+      if (lastL === undefined) light.set(c, lastL = isHairColor(data[i], data[i + 1], data[i + 2]) ? lightness(data[i], data[i + 1], data[i + 2]) : -1);
+    }
+    if (lastL < 0) continue;
     idx.push(i);
-    sumL += lightness(data[i], data[i + 1], data[i + 2]);
+    sumL += lastL;
   }
   if (idx.length === 0) return 0;
   const avg = Math.min(0.95, Math.max(0.05, sumL / idx.length));
   const t = Math.min(0.92, Math.max(0.08, target.l));
+  const dyed = new Map();    // 色 → 塗り替えた色
+  last = -1;
+  let to = null;
   for (const i of idx) {
-    const l = lightness(data[i], data[i + 1], data[i + 2]);
-    const nl = l <= avg ? t * (l / avg) : t + (1 - t) * ((l - avg) / (1 - avg));
-    const [r, g, b] = hslToRgb(target.h, target.s, nl);
-    data[i] = r;
-    data[i + 1] = g;
-    data[i + 2] = b;
+    const c = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    if (c !== last) {
+      last = c;
+      to = dyed.get(c);
+      if (!to) {
+        const l = light.get(c);
+        dyed.set(c, to = hslToRgb(target.h, target.s, l <= avg ? t * (l / avg) : t + (1 - t) * ((l - avg) / (1 - avg))));
+      }
+    }
+    data[i] = to[0];
+    data[i + 1] = to[1];
+    data[i + 2] = to[2];
   }
   return idx.length;
 }
@@ -104,30 +124,67 @@ export function tintPixels(data, hex) {
 // ---- ブラウザ用：シートを塗り替えて覚える ----
 const cache = new WeakMap();   // sheet → Map(hex → 塗り替えたシート)
 
+/** その色に塗り替えた絵を覚える場所 */
+function shelfOf(store, sheet) {
+  let byColor = store.get(sheet);
+  if (!byColor) store.set(sheet, byColor = new Map());
+  return byColor;
+}
+
+/** 画素を dye(画素の並び) で塗り替えた絵を作る */
+function repaint(image, dye) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  const img = g.getImageData(0, 0, canvas.width, canvas.height);
+  dye(img.data);
+  g.putImageData(img, 0, 0);
+  return canvas;
+}
+
+/** 塗り替えたシート。base：色を替える前の絵（髪の場所が分かる。ui/spriteLife.js） */
+const dyedSheet = (sheet, image) => ({ image, meta: sheet.meta, base: sheet.base ?? sheet });
+
 // sheet は spriteSheet.js の { image, meta }。hex が null なら元のまま返す
 export function tintedSheet(sheet, hex) {
   if (!sheet || !hex) return sheet;
-  let byColor = cache.get(sheet);
-  if (!byColor) {
-    byColor = new Map();
-    cache.set(sheet, byColor);
-  }
+  const byColor = shelfOf(cache, sheet);
   const key = hex.toLowerCase();
-  if (!byColor.has(key)) {
-    const { image } = sheet;
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const g = canvas.getContext('2d', { willReadFrequently: true });
-    g.drawImage(image, 0, 0);
-    const img = g.getImageData(0, 0, canvas.width, canvas.height);
-    tintPixels(img.data, key);
-    g.putImageData(img, 0, 0);
-    byColor.set(key, { image: canvas, meta: sheet.meta, base: sheet.base ?? sheet });   // base：色を替える前の絵（髪の場所が分かる。ui/spriteLife.js）
-  }
+  if (!byColor.has(key)) byColor.set(key, dyedSheet(sheet, repaint(sheet.image, (d) => tintPixels(d, key))));
   return byColor.get(key);
 }
 
+/**
+ * 先に、画面と別の所（ui/hairTintWorker.js）で塗り替えておく（2026-12-27）。出来たら、tintedSheet がすぐ返る。
+ *   使えないとき（テスト・古い環境・失敗）は何もしない（tintedSheet が、その場で塗り替える）
+ */
+let worker = null;
+const jobs = new Map();   // 番号 → 出来たら呼ぶ物
+let jobNo = 0;
+export const tintDebug = { worker: true, ahead: 0 };   // 確かめ用：worker = false で、前のとおり（その場で塗り替える）
+export async function tintAhead(sheet, hex) {
+  const key = hex?.toLowerCase();
+  if (!sheet || !key || worker === false || !tintDebug.worker || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || shelfOf(cache, sheet).has(key)) return;
+  const bitmap = await createImageBitmap(sheet.image).catch(() => null);
+  if (!bitmap) return;
+  const out = await new Promise((done) => {
+    if (!worker) {
+      try {
+        worker = new Worker(new URL('./hairTintWorker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }) => { jobs.get(data.id)?.(data.bitmap ?? null); jobs.delete(data.id); };
+        worker.onerror = () => { worker = false; for (const f of jobs.values()) f(null); jobs.clear(); };
+      } catch { worker = false; }
+    }
+    if (!worker) { done(null); return; }
+    jobs.set(++jobNo, done);
+    worker.postMessage({ id: jobNo, bitmap, hex: key }, [bitmap]);
+  });
+  if (!out || shelfOf(cache, sheet).has(key)) return;
+  shelfOf(cache, sheet).set(key, dyedSheet(sheet, out));
+  tintDebug.ahead++;
+}
 
 /**
  * 服の色の置き換え（2026-12-03）：白っぽい画素（鮮やかさが低く、明るい）を、明るさを保ったまま hex の色に。
@@ -136,33 +193,21 @@ export function tintedSheet(sheet, hex) {
 const robeCache = new WeakMap();
 export function robeTintedSheet(sheet, hex) {
   if (!sheet || !hex) return sheet;
-  let byColor = robeCache.get(sheet);
-  if (!byColor) { byColor = new Map(); robeCache.set(sheet, byColor); }
+  const byColor = shelfOf(robeCache, sheet);
   const key = hex.toLowerCase();
-  if (!byColor.has(key)) {
-    const { image } = sheet;
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const g = canvas.getContext('2d', { willReadFrequently: true });
-    g.drawImage(image, 0, 0);
-    const img = g.getImageData(0, 0, canvas.width, canvas.height);
-    const n = parseInt(key.slice(1, 7), 16);
-    const tr = (n >> 16) & 255;
-    const tg = (n >> 8) & 255;
-    const tb = n & 255;
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] === 0) continue;
-      const { s, v } = rgbToHsv(d[i], d[i + 1], d[i + 2]);
-      if (s > 0.18 || v < 0.5) continue;
-      const k = 0.55 + 0.5 * v;
-      d[i] = Math.min(255, Math.round(tr * k));
-      d[i + 1] = Math.min(255, Math.round(tg * k));
-      d[i + 2] = Math.min(255, Math.round(tb * k));
-    }
-    g.putImageData(img, 0, 0);
-    byColor.set(key, { image: canvas, meta: sheet.meta, base: sheet.base ?? sheet });
-  }
+  if (!byColor.has(key)) byColor.set(key, dyedSheet(sheet, repaint(sheet.image, (d) => robePixels(d, key))));
   return byColor.get(key);
+}
+
+function robePixels(d, hex) {
+  const [tr, tg, tb] = hexToRgb(hex.slice(0, 7));
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const { s, v } = rgbToHsv(d[i], d[i + 1], d[i + 2]);
+    if (s > 0.18 || v < 0.5) continue;
+    const k = 0.55 + 0.5 * v;
+    d[i] = Math.min(255, Math.round(tr * k));
+    d[i + 1] = Math.min(255, Math.round(tg * k));
+    d[i + 2] = Math.min(255, Math.round(tb * k));
+  }
 }

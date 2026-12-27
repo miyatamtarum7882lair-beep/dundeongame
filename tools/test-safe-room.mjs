@@ -7,7 +7,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { safeRoomFloor, SAFE_SIZE, placeSafeRoom, movableFor } from '../src/dungeon/safeRoom.js';
-import { TILE, DECO } from '../src/dungeon/generate.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 assert.equal(SAFE_SIZE, 5);
 assert.ok(safeRoomFloor(3, B) && safeRoomFloor(6, B) && safeRoomFloor(9, B));

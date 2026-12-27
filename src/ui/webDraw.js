@@ -10,6 +10,7 @@ import { drawHeroWeb } from './heroWebDraw.js';
 import { FOCUS_NAMES } from '../data/girlWebRim.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { webShapeOf, shapeRadius, shapeRot, shapeOutline, shapeStretch } from '../data/webShapes.js';
+import { seeded, nowSec } from '../core/util.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
 const NEXT = { charm: 'cruel', cruel: 'tease', tease: 'charm' };
@@ -17,14 +18,6 @@ const RING = [95, 165, 235, 305];
 const BRIDGE_R = 380;
 const rad = (d) => (d * Math.PI) / 180;
 const at = (deg, r) => ({ x: Math.cos(rad(deg)) * r, y: Math.sin(rad(deg)) * r });
-
-/** 文字列から 0〜1 の決まった乱数（同じ seed・k なら、いつも同じ） */
-export function seeded(seed, k) {
-  let h = 2166136261;
-  const str = `${seed}:${k}`;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ((h >>> 0) % 10000) / 10000;
-}
 
 // 形の骨組み（ID と線）。位置は layoutFor で子ごとにゆらす
 const BASE = (() => {
@@ -306,32 +299,8 @@ export function nodeRadius(kind) {
 
 /** 画面でこの半径より小さいウェブは、軽い描き方（動かない）。動かないので、絵にして使い回せる（ui/densityFeedFx.js の窓） */
 export const RICH_R = 70;
-/**
- * 1 人分のウェブを描く（文字は描かない）。o.x, o.y：中央の位置（画面）。o.scale：大きさ。o.ghost：まだいない子（暗い影）
- * o.seed：形のゆらぎ（子の ID）。o.hover：カーソルの下のノードの ID
- * o.hide：まだ光らせないノードの ID（Set。進んだ演出で、1 つずつ光らせるため）
- * o.time：動き（糸を流れる光・ノードの脈・中央の紋）の時刻（秒。無ければ、いまの時刻）
- * 2026-12-11：絵を凝らした。くもの糸はたわみ（中央へ少したるむ）、開いた糸は、やわらかな光の帯 ＋ 芯 ＋ 中央から外へ流れる光の粒。
- *   開いていない糸は、細い 2 本の糸と、露の粒。ノードは宝石（暗い縁・色の層・上のつや）で、開いたノードは、ゆっくり脈打つ光の輪。
- *   中央は、ゆっくり回る点の紋。うしろに、桃色のもやと、うすい螺旋の糸（捕らえ糸）。
- *   画面の上で小さいウェブ（半径 70px 未満）は、軽い描き方（もや・露・流れる光・つやを省く）
- */
-export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', hover = null, hide = null, time = null } = {}) {
-  // 勇者のウェブ（2026-12-16）：金の額縁・紋章・色分けの宝石・吸われた跡（ui/heroWebDraw.js）
-  if (view?.hero && seed === HERO_LAYOUT_SEED && !ghost) { drawHeroWeb(g, view, { x, y, scale, seed, hover, hide, time }); return; }
-  const L = layoutFor(seed);
-  const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
-  if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
-  const T = time ?? (globalThis.performance?.now?.() ?? 0) / 1000;
-  const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
-  const open = (id) => (id === 'c' ? true : info[id]?.got);
-  const RED = view?.lapColor ?? '#ff2a3d';   // 開いたノードの色（周回：1 周目 赤・2 周目 桃色・3 周目 金）
-  const PREV = view?.lapPrevColor ?? null;    // 回り終えた周の色（まだ開いていないノードの縁に、うっすら）
-  const screenR = L.radius * scale;
-  const rich = !ghost && screenR >= RICH_R;       // 大きく見えているときだけ、凝った描き方
-  const lw = (v) => Math.max(0.8, v * scale);
-  g.save();
-  g.lineCap = 'round';
+/** うしろ：桃色のもやと、地の糸 */
+function drawBack({ g, x, y, scale, ghost, seed, L, RED, screenR, rich, lw }) {
   // ---- うしろ：桃色のもや・螺旋の捕らえ糸 ----
   if (rich) {
     const hazeR = screenR * (L.silk ? 1.4 : 1.05);
@@ -367,6 +336,10 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     }
     g.stroke();
   }
+}
+
+/** 外枠：その子の形 */
+function drawOutline({ g, x, y, scale, ghost, L, info, RED, rich, lw }) {
   // ---- 外枠（2026-12-20）：その子の形（ハート・星・花……）。縁のノードが、ぜんぶ開くと、金色に光る ----
   if (L.outline) {
     const rimIds = L.nodes.filter((n) => n.onRim).map((n) => n.id);
@@ -409,6 +382,10 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     }
     g.restore();
   }
+}
+
+/** 糸：たわんだ曲線・光の帯 */
+function drawThreads({ g, x, y, scale, ghost, seed, L, T, P, open, RED, PREV, rich, lw }) {
   // ---- 糸：たわんだ曲線（中央へ少したるむ） ----
   const curve = (pa, pb, sag) => {
     const mx = (pa.x + pb.x) / 2;
@@ -494,6 +471,10 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
     }
     g.restore();
   }
+}
+
+/** ノード：宝石 */
+function drawNodes({ g, scale, ghost, seed, hover, L, info, T, P, RED, PREV, rich, lw }) {
   // ---- ノード：宝石 ----
   const shapePath = (n, p, r) => {
     g.beginPath();
@@ -572,6 +553,38 @@ export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', ho
       g.fill();
     }
   }
+}
+
+/**
+ * 1 人分のウェブを描く（文字は描かない）。o.x, o.y：中央の位置（画面）。o.scale：大きさ。o.ghost：まだいない子（暗い影）
+ * o.seed：形のゆらぎ（子の ID）。o.hover：カーソルの下のノードの ID
+ * o.hide：まだ光らせないノードの ID（Set。進んだ演出で、1 つずつ光らせるため）
+ * o.time：動き（糸を流れる光・ノードの脈・中央の紋）の時刻（秒。無ければ、いまの時刻）
+ * 2026-12-11：絵を凝らした。くもの糸はたわみ（中央へ少したるむ）、開いた糸は、やわらかな光の帯 ＋ 芯 ＋ 中央から外へ流れる光の粒。
+ *   開いていない糸は、細い 2 本の糸と、露の粒。ノードは宝石（暗い縁・色の層・上のつや）で、開いたノードは、ゆっくり脈打つ光の輪。
+ *   中央は、ゆっくり回る点の紋。うしろに、桃色のもやと、うすい螺旋の糸（捕らえ糸）。
+ *   画面の上で小さいウェブ（半径 70px 未満）は、軽い描き方（もや・露・流れる光・つやを省く）
+ */
+export function drawWeb(g, view, { x, y, scale = 1, ghost = false, seed = '', hover = null, hide = null, time = null } = {}) {
+  // 勇者のウェブ（2026-12-16）：金の額縁・紋章・色分けの宝石・吸われた跡（ui/heroWebDraw.js）
+  if (view?.hero && seed === HERO_LAYOUT_SEED && !ghost) { drawHeroWeb(g, view, { x, y, scale, seed, hover, hide, time }); return; }
+  const L = layoutFor(seed);
+  const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
+  if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
+  const T = time ?? nowSec();
+  const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
+  const open = (id) => (id === 'c' ? true : info[id]?.got);
+  const RED = view?.lapColor ?? '#ff2a3d';   // 開いたノードの色（周回：1 周目 赤・2 周目 桃色・3 周目 金）
+  const PREV = view?.lapPrevColor ?? null;    // 回り終えた周の色（まだ開いていないノードの縁に、うっすら）
+  const screenR = L.radius * scale;
+  const rich = !ghost && screenR >= RICH_R;       // 大きく見えているときだけ、凝った描き方
+  const lw = (v) => Math.max(0.8, v * scale);
+  g.save();
+  g.lineCap = 'round';
+  drawBack({ g, x, y, scale, ghost, seed, L, RED, screenR, rich, lw });
+  drawOutline({ g, x, y, scale, ghost, L, info, RED, rich, lw });
+  drawThreads({ g, x, y, scale, ghost, seed, L, T, P, open, RED, PREV, rich, lw });
+  drawNodes({ g, scale, ghost, seed, hover, L, info, T, P, RED, PREV, rich, lw });
   // ---- 中央の紋：ゆっくり回る点の輪（開いていれば金、閉じていれば、うすく） ----
   if (rich) {
     const c = P(L.byId.c);

@@ -6,7 +6,8 @@
 //   ・中央：盾・剣・王冠の紋章
 //   ・吸われた（view の lost）：割れて空になった台座に、桃色のしみと垂れ。つながる糸はちぎれて垂れ下がる。
 //     吸われた割合（view.lostRatio）が大きいほど、金はくすみ、盤は桃色のもやに侵され、紋章にひびが入る（落差）
-import { layoutFor, webNodeInfo, nodeRadius, drawIcon, seeded } from './webDraw.js';
+import { layoutFor, webNodeInfo, nodeRadius, drawIcon } from './webDraw.js';
+import { seeded, nowSec } from '../core/util.js';
 
 const GOLD = '#ffcf5a';
 const GOLD_HI = '#fff4cf';
@@ -28,29 +29,8 @@ function mix(a, b, k) {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/**
- * 勇者のウェブを描く（文字は描かない）。引数は drawWeb と同じ。view は battle/heroWeb.js の heroWebView
- */
-export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null, hide = null, time = null } = {}) {
-  const L = layoutFor(seed);
-  const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
-  if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
-  const T = time ?? (globalThis.performance?.now?.() ?? 0) / 1000;
-  const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
-  const open = (id) => (id === 'c' ? true : info[id]?.got);
-  const lostOf = (id) => Boolean(info[id]?.lost);
-  const screenR = L.radius * scale;
-  const rich = screenR >= 70;
-  const lw = (v) => Math.max(0.7, v * scale);
-  // 吸われた割合 → くすみ（0〜1）
-  const corrupt = Math.min(1, (view?.lostRatio ?? 0) * 1.8);
-  const gold = mix(GOLD, '#7a6a55', corrupt * 0.75);
-  const goldHi = mix(GOLD_HI, '#c9a7b4', corrupt * 0.7);
-  const lap = view?.lapsDone >= 1 ? view.lapColor : null;   // 周回：2 周目からは、光の帯に周の色を混ぜる
-  const glow = lap ? mix(gold, lap, 0.55) : gold;
-  g.save();
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
+/** うしろ：盤・光の筋・細工の輪・額縁 */
+function drawBack({ g, x, y, scale, seed, T, screenR, rich, lw, corrupt, gold, goldHi }) {
 
   // ---- うしろ：盤・光の筋・細工の輪・額縁 ----
   if (rich) {
@@ -177,6 +157,10 @@ export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null,
       }
     }
   }
+}
+
+/** 糸：たわんだ曲線・ちぎれた糸・光る糸 */
+function drawThreads({ g, x, y, seed, L, T, P, open, lostOf, rich, lw, corrupt, goldHi, glow }) {
 
   // ---- 糸 ----
   const curve = (pa, pb, sag) => {
@@ -271,6 +255,10 @@ export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null,
     }
     g.restore();
   }
+}
+
+/** ノード：金の台座の宝石 */
+function drawNodes({ g, scale, seed, hover, L, info, T, P, rich, lw, corrupt, gold, goldHi }) {
 
   // ---- ノード：金の台座の宝石 ----
   const facets = (n) => (n.kind === 'bridge' || n.kind === 'deepBridge' ? 4 : n.kind === 'deepKey' ? 8 : n.kind === 'rare' || n.kind === 'socket' ? 6 : n.kind === 'fin' ? 5 : 0);
@@ -414,6 +402,34 @@ export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null,
     }
     g.restore();
   }
+}
+
+/**
+ * 勇者のウェブを描く（文字は描かない）。引数は drawWeb と同じ。view は battle/heroWeb.js の heroWebView
+ */
+export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null, hide = null, time = null } = {}) {
+  const L = layoutFor(seed);
+  const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
+  if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
+  const T = time ?? nowSec();
+  const P = (n) => ({ x: x + n.x * scale, y: y + n.y * scale });
+  const open = (id) => (id === 'c' ? true : info[id]?.got);
+  const lostOf = (id) => Boolean(info[id]?.lost);
+  const screenR = L.radius * scale;
+  const rich = screenR >= 70;
+  const lw = (v) => Math.max(0.7, v * scale);
+  // 吸われた割合 → くすみ（0〜1）
+  const corrupt = Math.min(1, (view?.lostRatio ?? 0) * 1.8);
+  const gold = mix(GOLD, '#7a6a55', corrupt * 0.75);
+  const goldHi = mix(GOLD_HI, '#c9a7b4', corrupt * 0.7);
+  const lap = view?.lapsDone >= 1 ? view.lapColor : null;   // 周回：2 周目からは、光の帯に周の色を混ぜる
+  const glow = lap ? mix(gold, lap, 0.55) : gold;
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  drawBack({ g, x, y, scale, seed, T, screenR, rich, lw, corrupt, gold, goldHi });
+  drawThreads({ g, x, y, seed, L, T, P, open, lostOf, rich, lw, corrupt, goldHi, glow });
+  drawNodes({ g, scale, seed, hover, L, info, T, P, rich, lw, corrupt, gold, goldHi });
 
   // ---- 中央：盾・剣・王冠の紋章 ----
   drawCrest(g, P(L.byId.c), nodeRadius('center') * scale * 1.35, { got: info.c?.got, corrupt, gold, goldHi, T, rich, hover: hover === 'c', lw });

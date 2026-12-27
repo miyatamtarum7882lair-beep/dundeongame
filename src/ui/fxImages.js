@@ -7,18 +7,45 @@ const cache = new Map();
 
 /** @returns {{ im: HTMLImageElement, w: number, h: number, box: { x0: number, y0: number, x1: number, y1: number } } | null} */
 export function fxImg(name) {
-  let e = cache.get(name);
-  if (!e) {
-    e = { ready: null };
-    cache.set(name, e);
-    if (typeof Image !== 'undefined') {
-      const im = new Image();
-      im.onload = () => { e.ready = { im, w: im.width, h: im.height, box: measure(im) }; };
-      im.onerror = () => {};
-      im.src = `assets/fx/${name}.png`;
-    }
+  const e = cache.get(name);
+  if (e) return e.ready;
+  void read(name);
+  return null;
+}
+
+function read(name) {
+  const e = { ready: null };
+  cache.set(name, e);
+  if (typeof Image === 'undefined') return Promise.resolve();
+  return new Promise((done) => {
+    const im = new Image();
+    // 絵をほどくのは、うらで（2026-12-27）。前は、大きさを測るときに、その場でほどいて、起動のときに合わせて 0.3 秒ほど止まっていた
+    im.onload = async () => { await im.decode?.().catch(() => {}); e.ready = { im, w: im.width, h: im.height, box: measure(im) }; done(); };
+    im.onerror = () => done();
+    im.src = `assets/fx/${name}.png`;
+  });
+}
+
+// ---- 先に読んでおく絵（2026-12-27）：前は、起動のときに 80 枚ほど、まとめて読んでいた ----
+//   いまは名前だけを覚えて、題名の画面を出たあと（startFxPreload）、2 枚ずつ読む。それより前に使えば、そのとき読む（fxImg）
+const later = [];
+let started = false;
+/** はじめの 1 回から絵で出したい物の名前（各 〜Fx.js の、読みこまれたときに） */
+export function fxPreload(...names) {
+  later.push(...names);
+  if (started) void readLater();
+}
+export function startFxPreload() {
+  if (started) return;
+  started = true;
+  void readLater();
+  void readLater();
+}
+async function readLater() {
+  while (later.length) {
+    const name = later.shift();
+    if (!cache.has(name)) await read(name);
   }
-  return e.ready;
 }
 
 /** 透明でない所の外枠 */

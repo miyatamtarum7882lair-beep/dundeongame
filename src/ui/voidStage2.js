@@ -6,28 +6,15 @@
 //   flowerField お花畑：薔薇のアーチ（すき間から奥が見える）・野ばらの茂み・木の柵・ハートの花の鉢
 //   boss       姫の庭園：ハートの形の植え込み・大理石の壺の台・庭の灯（街灯）・薔薇のアーチ
 //   もう 1 つ：森の「蔦の帳」（DECO.HEDGE。木と木のあいだに垂れる蔦。すき間から奥が見える）
-import { TILE } from '../dungeon/generate.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive, glSceneFlush } from './glScene.js';
-import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
+import { artCache } from './drawKit.js';
+import { TILE } from '../dungeon/tiles.js';
 
 const SC = 2;
-const cache = gpuCache(new Map());
-function art(key, w, h, paint) {
-  let c = cache.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = Math.round(w * SC);
-    c.height = Math.round(h * SC);
-    const g = c.getContext('2d');
-    g.scale(SC, SC);
-    paint(g);
-    cache.set(key, c);
-  }
-  return c;
-}
+const art = artCache(SC);
 function flower(g, x, y, r, c1, c2) {
   for (let p = 0; p < 5; p++) { const a = (p / 5) * Math.PI * 2; g.fillStyle = p % 2 ? c1 : c2; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.8, 0, Math.PI * 2); g.fill(); }
   g.fillStyle = '#ffe36b'; g.fillRect(x - r * 0.35, y - r * 0.35, r * 0.7, r * 0.7);

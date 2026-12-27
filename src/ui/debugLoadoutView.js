@@ -1,6 +1,6 @@
 // File: src/ui/debugLoadoutView.js
 // 拠点の「デバッグの装備棚」：武器・防具・装飾品 2 枠を、自由に選ぶ（拾わなくても試せる）。
-//   選んだ物は persistent.debugSettings.loadout に残り、ステージに入るたびに着けて始まる（main.js の applyDebugLoadout）。
+//   選んだ物は persistent.debugSettings.loadout に残り、ステージに入るたびに着けて始まる（app/camp.js の applyDebugLoadout）。
 //   拠点でもすぐに着けるので、下の表（とステータス画面）でどう変わるか見られる。Esc で閉じる
 import { WEAPON_ITEMS, ARMORS, armorText } from '../data/equipment.js';
 const ACCESSORY_SLOTS = 4;   // デバッグの装備棚で選べるレリックの数

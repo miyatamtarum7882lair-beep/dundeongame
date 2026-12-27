@@ -4,14 +4,13 @@
 //   踏むまで分からない。踏むと 1 回だけ効いて消える。「罠見の水晶」を使うと、その階のトラップがすべて見える
 //   悪い効果とイベントは、女の子に負けるきっかけになるもの（見えなくなる・動けなくなる・呼ばれる・そばへ飛ばされる など）
 //   一時状態は、脱出のクリック数を変えないもの（目が離せない・移動不能・魅了・魔力漏出・弱点看破・体勢崩し・夢の霧）だけ使う
-import { TILE } from '../dungeon/generate.js';
 import { FLOOR_TRAPS, GOOD_TRAP_IDS, BAD_TRAP_IDS } from '../data/floorTraps.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { HARVEST_TRAP_IDS } from './combatTrapHarvest.js';
-
-const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick } from '../core/util.js';
+import { TILE } from '../dungeon/tiles.js';
 
 /** 来た階段から下りの階段までの、いちばん短い道（マスの一覧。たどれなければ空） */
 function shortestPath(map, from, to) {
@@ -58,7 +57,7 @@ function trapOk(exp, gen, T, extra = []) {
     && Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) >= T.minStartDist
     && !(gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2);
 }
-const trapId = (T) => Math.random() < T.goodRate ? pickOf(GOOD_TRAP_IDS) : pickOf(BAD_TRAP_IDS);
+const trapId = (T) => Math.random() < T.goodRate ? pick(GOOD_TRAP_IDS) : pick(BAD_TRAP_IDS);
 /** 重みつきで 1 つ（通路・出入り口が onChoke 倍） */
 function pickWeighted(pool) {
   let r = Math.random() * pool.reduce((t, c) => t + c.w, 0);
@@ -174,7 +173,7 @@ export const floorTrapMethods = {
       case 'treasure': {
         // 隠し宝箱：レリックを 1 つ選べる（2026-11-24）
         this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 64, text: '隠し宝箱を見つけた！', color: '#ffd36b', size: 18, life: 1.6 });
-        this.later(0.4, () => this.openChest('✦ 隠し宝箱：レリックを 1 つ選ぶ ✦'));
+        this.later(0.4, () => this.openChest('隠し宝箱：レリックを 1 つ選ぶ'));
         break;
       }
       case 'rpShard': {
@@ -218,8 +217,8 @@ export const floorTrapMethods = {
       }
       case 'warp': {
         const girls = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null);
-        const g = girls.length ? pickOf(girls) : null;
-        const cell = g ? pickOf(this.freeTilesAround(g.tx, g.ty, 1, 1, true)) : null;
+        const g = girls.length ? pick(girls) : null;
+        const cell = g ? pick(this.freeTilesAround(g.tx, g.ty, 1, 1, true)) : null;
         if (!cell) { status('dreamFog', T.fogTurns); break; }
         const from = this.body(hero);
         const fx0 = hero.tx;
@@ -230,27 +229,27 @@ export const floorTrapMethods = {
         g.lured = true;
         this.exp.refresh?.();
         const D = this.warpVisual?.(hero, fx0, fy0, from, { color: def.color }) ?? 0;   // 2026-12-04：光に溶けて、女の子のそばに現れる
-        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, pickOf(['あら……自分から来てくれたの？♡', 'ふふ、罠にかかって、わたしのところへ♡', 'ぱっと現れたね。……ふふ、待ってた', 'いらっしゃい♡ ……もう、逃がさないよ'])); });
+        this.later(D * 0.62 + 0.4, () => { if (this.exp.units.includes(g)) this.speak(g, pick(['あら……自分から来てくれたの？♡', 'ふふ、罠にかかって、わたしのところへ♡', 'ぱっと現れたね。……ふふ、待ってた', 'いらっしゃい♡ ……もう、逃がさないよ'])); });
         break;
       }
       case 'mimicChest': {
-        const cell = pickOf(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
+        const cell = pick(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
         const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
         if (!u) break;
         const bindId = ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0];
         this.later(0.5, () => {
           if (!this.exp.units.includes(u) || this.bound || this.defeated) return;
-          this.speak(u, pickOf(['じゃーん♡ 宝物は、わたしでした〜', '開けちゃったね♡ ……中身は、わたし', 'お宝だと思った？ ……ざんねん、わたしでした♡', '欲ばりさん、みーつけた♡']));
+          this.speak(u, pick(['じゃーん♡ 宝物は、わたしでした〜', '開けちゃったね♡ ……中身は、わたし', 'お宝だと思った？ ……ざんねん、わたしでした♡', '欲ばりさん、みーつけた♡']));
           if (bindId) this.startBound(u, bindId);
         });
         break;
       }
       case 'lostGirl': {
-        const cell = pickOf(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
+        const cell = pick(this.freeTilesAround(hero.tx, hero.ty, 1, 1, true));
         const u = cell ? this.trapSpawn(cell.x, cell.y) : null;
         if (!u) break;
         status('offBalance', 2);
-        this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pickOf(['ねえ、道に迷っちゃったの……♡ いっしょにいて？', 'よかった、ひとりで心細かったの……♡ ぎゅってして？', 'ねえ、出口わかる？ ……わからないなら、ここにいよ♡', '置いていかないで？ ……そばにいて♡'])); });
+        this.later(0.5, () => { if (this.exp.units.includes(u)) this.speak(u, pick(['ねえ、道に迷っちゃったの……♡ いっしょにいて？', 'よかった、ひとりで心細かったの……♡ ぎゅってして？', 'ねえ、出口わかる？ ……わからないなら、ここにいよ♡', '置いていかないで？ ……そばにいて♡'])); });
         break;
       }
       default: break;
@@ -268,7 +267,7 @@ export const floorTrapMethods = {
     let k = 0;
     for (; k < n && cells.length; k++) {
       const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
-      list.push({ x: c.x, y: c.y, id: pickOf(BAD_TRAP_IDS), revealed: false });
+      list.push({ x: c.x, y: c.y, id: pick(BAD_TRAP_IDS), revealed: false });
     }
     return k;
   },

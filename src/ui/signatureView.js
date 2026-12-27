@@ -5,6 +5,7 @@ import { STRIKE_PATTERNS, TERRAIN_KINDS, CHARM_LOOK } from '../data/signatures.j
 import { viewZoom } from './viewZoom.js';
 import { drawShape } from './fxShapes.js';
 import { IMPACTS } from '../data/strikeStyles.js';
+import { markHeartPath } from './drawKit.js';
 
 const GOLD = '#ffd36b';
 
@@ -30,14 +31,6 @@ export function groupLabelSpot({ tiles, from, half, toScreen, taken, ok = () => 
     }
   }
   return { ...base, rect: rect(base, true) };
-}
-
-function heartPath(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s * 0.9, y - s * 0.2, x - s * 0.45, y - s * 0.95, x, y - s * 0.4);
-  g.bezierCurveTo(x + s * 0.45, y - s * 0.95, x + s * 0.9, y - s * 0.2, x, y + s * 0.35);
-  g.closePath();
 }
 
 function label(g, B, text, x, y, color, size = 15) {
@@ -68,32 +61,8 @@ function awakeEdge(g, x, y, T, time, seed) {
   g.fill();
 }
 
-export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
-  if (!exp?.map || exp.base) return;
-  const T = B.tile.size;
-  const map = exp.map;
-  const hero = exp.hero;
-  const vis = (x, y) => map.isVisible(x, y);
-  // 1・2（地面）は、寄り・傾きを掛けた中で描く（2026-12-02）。座標は寄っていない画面のもの
-  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
-  const mid = (x, y) => fx.toScreenRaw(x * T + T / 2, y * T + T / 2);
-  const labelUp = (gg, BB, text, x, y, color, size, o) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }, o); };
-  const standing = (x, y) => (x === hero.tx && y === hero.ty) || Boolean(exp.unitAt?.(x, y));   // だれか立っているマスの数字は、足の上に出す（ほかのマスの数字は、体のうしろ）
-  const dark = (combat?.darkTurns ?? 0) > 0;
-  const sight = combat?.darkSight ?? B.signature.dark.sight;
-  const near = (x, y) => !dark || Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) <= sight;
-  // 主人公の足もと（画面の座標）
-  const ho = overlays.find((o) => o.unit === hero);
-  const heroFeet = ho ? { x: ho.x, y: ho.y } : viewZoom.apply(mid(hero.tx, hero.ty));
-  // 組の札が、よける所：立っている子と主人公の体・もう置いた札
-  const sh = viewZoom.persp?.on ? viewZoom.persp.tileShift ?? 0 : 0;
-  const at = (x, y, dy) => { const c = mid(x, y); return viewZoom.apply({ x: c.x, y: c.y + dy * T + sh }); };
-  const bodyAt = (p, s) => ({ x0: p.x - 24 * s, x1: p.x + 24 * s, y0: p.y - B.tile.spriteH * s, y1: p.y });
-  const heroPt = at(hero.tx, hero.ty, 0);
-  const taken = [bodyAt(heroPt, viewZoom.scaleAt(mid(hero.tx, hero.ty))), ...overlays.map((o) => bodyAt(o, o.s ?? 1))];
-  g.save();
-  const g0 = g;
-  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面（寄り・傾き・遠近）
+/** 地形（床の下のほう） */
+function drawTerrainMarks({ g, exp, B, time, T, map, vis, tl, mid, labelUp }) {
 
   // 1. 地形（床の下のほう）
   for (const t of exp.terrain ?? []) {
@@ -155,7 +124,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * sh})`;
       g.beginPath(); g.ellipse(c.x - T * 0.12, c.y - T * 0.1, T * 0.08, T * 0.03, -0.4, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ff6fae';
-      heartPath(g, c.x + T * 0.14, c.y + T * 0.08, 6);
+      markHeartPath(g, c.x + T * 0.14, c.y + T * 0.08, 6);
       g.fill();
     } else if (t.kind === 'slick') {
       // ぬるぬる床：水色とピンクのつや。斜めの光が流れる
@@ -172,7 +141,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.stroke();
       g.globalAlpha = 0.4;
       g.fillStyle = t.color;
-      heartPath(g, c.x + T * 0.22, c.y + T * 0.2, 8);
+      markHeartPath(g, c.x + T * 0.22, c.y + T * 0.2, 8);
       g.fill();
     } else if (t.kind === 'sofa') {
       // ふかふかソファ：丸い座面とハートのクッション
@@ -184,7 +153,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.fill();
       g.fillStyle = '#ffffff';
       g.globalAlpha = ready ? 0.9 : 0.4;
-      heartPath(g, c.x, c.y + 2, 14 + (ready ? 2 * Math.sin(time * 3) : 0));
+      markHeartPath(g, c.x, c.y + 2, 14 + (ready ? 2 * Math.sin(time * 3) : 0));
       g.fill();
     } else if (t.kind === 'mist') {
       // 桃色のもや：ふわふわ揺れる桃色の雲（消えかけは薄く）
@@ -209,6 +178,10 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     }
     if (t.awake) awakeEdge(g, p.x, p.y, T, time, t.x * 5 + t.y * 3);
   }
+}
+
+/** 予告：組ごとに。残りターンが少ないほど、濃く */
+function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near, at, taken }) {
 
   // 2. 予告：組ごとに。残りターンが少ないほど、濃く速く点滅する
   //   波が何段もある組（波紋・リズム）は、マスごとに「次に弾けるまで」だけを描く（数字が重ならない）
@@ -286,7 +259,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       } else if (k.reflected || t.reflected) {
         g.globalAlpha = 0.8;
         g.fillStyle = '#ffffff';
-        heartPath(g, c.x, c.y + 4, 8);
+        markHeartPath(g, c.x, c.y + 4, 8);
         g.fill();
       }
       if (t.high) {
@@ -336,7 +309,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       g.globalAlpha = 0.7 + 0.3 * beat;
       g.strokeStyle = '#ffffff';
       g.lineWidth = 3;
-      heartPath(g, c.x, c.y + 6, 22);
+      markHeartPath(g, c.x, c.y + 6, 22);
       g.stroke();
       g.globalAlpha = 0.25;
       g.fillStyle = '#ffffff';
@@ -372,9 +345,10 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
       if (!k.fake) labelUp(g, B, `あと ${k.delay}`, c.x, c.y + T * (spot.up ? -0.42 : 0.54), k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18);
     }
   }
+}
 
-  viewZoom.groundEnd(g0, g);   // 地面ここまで（ここから下は、画面の座標）
-  g = g0;
+/** チャームポイントの見せつけ：足もとの輪と、頭上の札 */
+function drawFlaunts({ g, exp, B, time, overlays, T, vis }) {
 
   // 2b. チャームポイントの見せつけ：その子の足もとに脈打つ輪と、頭上の札（叩くと触れてしまう）
   for (const o of overlays) {
@@ -392,6 +366,10 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     g.globalAlpha = 0.95;
     label(g, B, `${look.icon ?? '♥'} 見せつけ中（叩くと触れる）`, o.x, o.y - B.tile.spriteH - 84, pr.awake ? GOLD : '#ffd6ec', 13);
   }
+}
+
+/** 絶頂の宣言：主人公の頭上の、大きなハートと残りの数 */
+function drawDeclare({ g, combat, B, time, heroFeet }) {
 
   // 3. 絶頂の宣言：主人公の頭上に、大きなハートと残りの数
   const d = combat?.declare;
@@ -400,7 +378,7 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     const pulse = 1 + 0.08 * Math.sin(time * (6 + (d.max - d.left) * 3));
     g.globalAlpha = 0.92;
     g.fillStyle = d.awake ? GOLD : d.color;
-    heartPath(g, c.x, c.y + 10, 30 * pulse);
+    markHeartPath(g, c.x, c.y + 10, 30 * pulse);
     g.fill();
     g.strokeStyle = '#ffffff';
     g.lineWidth = 2;
@@ -408,6 +386,10 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     label(g, B, String(d.left), c.x, c.y - 2, '#ffffff', 22);
     label(g, B, `宣言 抗う ${d.resist}/${d.need}`, c.x, c.y + 26, '#ffd6ec', 12);
   }
+}
+
+/** 暗闇：主人公のまわりだけ見える */
+function drawDark({ g, B, T, dark, sight, heroFeet }) {
 
   // 4. 暗闇：主人公のまわりだけ見える
   if (dark) {
@@ -420,4 +402,40 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
     g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
   }
   g.restore();
+}
+
+export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
+  if (!exp?.map || exp.base) return;
+  const T = B.tile.size;
+  const map = exp.map;
+  const hero = exp.hero;
+  const vis = (x, y) => map.isVisible(x, y);
+  // 1・2（地面）は、寄り・傾きを掛けた中で描く（2026-12-02）。座標は寄っていない画面のもの
+  const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
+  const mid = (x, y) => fx.toScreenRaw(x * T + T / 2, y * T + T / 2);
+  const labelUp = (gg, BB, text, x, y, color, size, o) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }, o); };
+  const standing = (x, y) => (x === hero.tx && y === hero.ty) || Boolean(exp.unitAt?.(x, y));   // だれか立っているマスの数字は、足の上に出す（ほかのマスの数字は、体のうしろ）
+  const dark = (combat?.darkTurns ?? 0) > 0;
+  const sight = combat?.darkSight ?? B.signature.dark.sight;
+  const near = (x, y) => !dark || Math.max(Math.abs(x - hero.tx), Math.abs(y - hero.ty)) <= sight;
+  // 主人公の足もと（画面の座標）
+  const ho = overlays.find((o) => o.unit === hero);
+  const heroFeet = ho ? { x: ho.x, y: ho.y } : viewZoom.apply(mid(hero.tx, hero.ty));
+  // 組の札が、よける所：立っている子と主人公の体・もう置いた札
+  const sh = viewZoom.persp?.on ? viewZoom.persp.tileShift ?? 0 : 0;
+  const at = (x, y, dy) => { const c = mid(x, y); return viewZoom.apply({ x: c.x, y: c.y + dy * T + sh }); };
+  const bodyAt = (p, s) => ({ x0: p.x - 24 * s, x1: p.x + 24 * s, y0: p.y - B.tile.spriteH * s, y1: p.y });
+  const heroPt = at(hero.tx, hero.ty, 0);
+  const taken = [bodyAt(heroPt, viewZoom.scaleAt(mid(hero.tx, hero.ty))), ...overlays.map((o) => bodyAt(o, o.s ?? 1))];
+  g.save();
+  const g0 = g;
+  g = viewZoom.groundBegin(g0, B.render.logicalWidth, B.render.logicalHeight);   // 地面（寄り・傾き・遠近）
+  drawTerrainMarks({ g, exp, B, time, T, map, vis, tl, mid, labelUp });
+  drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near, at, taken });
+
+  viewZoom.groundEnd(g0, g);   // 地面ここまで（ここから下は、画面の座標）
+  g = g0;
+  drawFlaunts({ g, exp, B, time, overlays, T, vis });
+  drawDeclare({ g, combat, B, time, heroFeet });
+  drawDark({ g, B, T, dark, sight, heroFeet });
 }

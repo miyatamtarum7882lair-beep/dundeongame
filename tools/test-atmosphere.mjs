@@ -2,7 +2,6 @@
 // マップごとの天候・時刻・光の表（data/atmosphere.js。2026-12-24）：表の抜け・まちがった名前・暗すぎ・光の向き
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import '../src/dungeon/generate.js';   // 先に読む（地形の読み込みの順番）
 import { TIMES, ARCS, ATMOS, atmosKeyOf, atmosSpecOf } from '../src/data/atmosphere.js';
 import { MANSION_ROOMS } from '../src/data/mansionRooms.js';
 import { EAST_TERRAINS } from '../src/dungeon/eastTerrains.js';
@@ -65,7 +64,7 @@ for (const v of [...wet.amb, ...dry.amb]) assert.ok(Number.isFinite(v) && v > 0 
 // 5. 窓の決め方が、壁の絵と同じ式のまま（ui/windowLight.js の OLD・学園の WIN_AT）：絵だけ変えると、窓の無い所から光が差す
 const win = src('ui/windowLight.js');
 for (const [f, expr] of [['ui/kitchen3d.js', '(x * 5 + y * 3) % 3'], ['ui/laundry3d.js', '(x + y * 2) % 3'], ['ui/lab3d.js', '(x + y * 2) % 3'], ['ui/music3d.js', '(x * 5 + y) % 3']]) { assert.ok(src(f).includes(expr), `${f} の壁の決め方が変わった`); assert.ok(win.includes(expr), expr); }
-const aca = src('ui/academy3d.js');
+const aca = src('ui/academy/walls.js');
 for (const [id, k, p] of [['classWing', 1300, 0.28], ['clinicLab', 1310, 0.24], ['canteen', 1321, 0.24], ['bookMusic', 1330, 0.22], ['councilRoom', 1340, 0.2]]) {
   assert.ok(aca.includes(`${id}: [${k}, ${p}`), `${id} の窓の表`);
   assert.match(aca.slice(aca.indexOf(`hash(x, y, ${k})`)), new RegExp(`^hash\\(x, y, ${k}\\);\\s+if \\(v < ${p}\\)`), `${id} の窓の絵の決め方が変わった`);

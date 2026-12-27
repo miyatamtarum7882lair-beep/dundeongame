@@ -9,18 +9,17 @@
 //   18 保証人：感覚共有でつながった冒険者が「保証人」にされる。すぐには吸い尽くされず、じっくりいたぶられる（2026-12-01）。
 //      主人公が保証人から離れるほど、主人公のこぼれ・弱さ・我慢の削れが大きくなる（guarantorTurn）
 //   いちばん嫌な行動（spiteWeights・spiteDenyKey）：弱い部位の技・我慢が少ないときの拘束・背中からの技・拾い戻そうとしている雫の横取り
-import { chebyshev } from '../dungeon/gridMath.js';
+import { chebyshev, NEAR8 } from '../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { isBehindHero } from './combatLure.js';
-import { DECO } from '../dungeon/generate.js';
 import { combosWith } from '../data/girlCombos.js';
 import { styleIdOf } from '../data/enemyStyles.js';
 import { pick } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const SP = (c) => c.B.spite;
-const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const HERD_LINES = ['そっちは、行き止まりだよ♡', 'みんな、あっちから回って♡ ……ほら、逃げて逃げて', 'ゆっくり、追い込んであげる♡', '逃げる方向、わたしたちが決めてあげる', 'そう、そっち……いい子。すみっこまで、もうすぐ', 'どこに逃げても、だれかが待ってるよ？'];
 const GUARD_LINES = ['どこ行くの？ ……出口は、こっちじゃないよ♡', '帰さないよ♡ まだ、残ってるでしょ？', '階段は通行止め♡ 通りたいなら、わたしを越えてね', '下りたいの？ ……置いてくもの、置いてってからね', 'ここで待ってれば、ぜったい来てくれるもんね', 'ほんとに帰りたい？ 足、こっちに向いてるよ'];
 const LAST_LINES = ['あと、これだけだね♡', '最後のひとつ……みんなで、もらっちゃお♡', 'ねえ、それ、最後でしょ？ ……ちょうだい', '大事そうに抱えてる……そういうの、ほしくなっちゃう', 'それが無くなったら、どんな顔するのかな', '守りたいなら、がんばってね。見てるから'];
@@ -71,7 +70,7 @@ export const spiteMethods = {
       const y = hero.ty + dy;
       if ((!dx && !dy) || !ex.walk(x, y)) continue;
       let walls = 0;
-      for (const [ax, ay] of DIRS8) if (!ex.walk(x + ax, y + ay)) walls += 1;
+      for (const [ax, ay] of NEAR8) if (!ex.walk(x + ax, y + ay)) walls += 1;
       let score = walls * 2 + (walls >= 6 ? 4 : 0) + (ex.map.decoAt?.(x, y) === DECO.SLIME ? 5 : 0) - 0.4 * Math.max(Math.abs(dx), Math.abs(dy));
       if (!best || score > best.score) best = { x, y, score };
     }

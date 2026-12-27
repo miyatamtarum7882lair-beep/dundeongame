@@ -7,25 +7,18 @@
 //   ・長押しで入った：離すと、その向きへ攻撃（主人公の上で離すと、取り消し）
 //   ・スキルで入った：クリック（またはフリック・同じキー）で発動。右クリック・Esc で取り消し
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
-import { padCell } from '../core/input.js';
-import { hasLevels, stairAt, standTop, standLow, reachOk } from '../dungeon/levels.js';
-
-const DIRS8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];   // 右から時計回り（画面の角度の順）
-
-/** 画面の向き (vx, vy) → 8 方向 */
-export function dir8(vx, vy) {
-  if (!vx && !vy) return null;
-  const a = Math.atan2(vy, vx);
-  const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
-  const [dx, dy] = DIRS8[i];
-  return { dx, dy };
-}
+import { createAimMarks } from './aim/marks.js';
+import { createAimDrag } from './aim/drag.js';
+import { dir8, DIRS8 } from './aim/dir8.js';
+import { nowSec } from '../core/util.js';
 
 export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effects, clock, input }) {
+  const { drawLevels, ring, arrow, levelNote } = createAimMarks({ B, exploration, effects });   // ねらいの印：輪・矢印・高さの札・チップの説明
   const st = { active: false, skillId: null, fromHold: false, dir: null, msg: null, msgUntil: 0 };
   let cv = null;
   let g2 = null;
   const A = () => B.aim ?? {};
+  const { drawDrag, drawHold, dragDir } = createAimDrag({ B, input, exploration, combat, battleFx, viewZoom, effects, A, st, ring, arrow, heroScreen });   // 長押しと、引っぱってねらう板
 
   function heroScreen() {
     const hero = exploration.hero;
@@ -128,7 +121,7 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const T = B.tile.size;
     const s = st.skillId ? RUN_SKILLS_BY_ID[st.skillId] : null;
     const col = s?.color ?? '#3dff7a';
-    const t = clock.realTime ?? (globalThis.performance?.now?.() ?? 0) / 1000;
+    const t = clock.realTime ?? nowSec();
     // 床を少し暗く（女の子の絵は、上の層の印で見える）
     g.save();
     g.fillStyle = 'rgba(8, 0, 18, 0.18)';
@@ -244,70 +237,6 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     }
   }
 
-  // ---- 段差（2026-12-13）：攻撃準備のあいだ、主人公から見た高さを床に塗る ----
-  //   高い床：あたたかい色（段の数だけ濃く）・低い床：青・階段と梯子：白い枠。主人公と同じ高さは塗らない
-  const LV = { up: '#ffc46b', down: '#6f9dff', stair: '#ffffff' };
-  function heroLevels() {
-    const h = exploration.hero;
-    const m = exploration.map;
-    return { lo: standLow(m, h.tx, h.ty), hi: standTop(m, h.tx, h.ty) };
-  }
-  function drawLevels(g) {
-    const m = exploration.map;
-    if (!hasLevels(m)) return;
-    const h = exploration.hero;
-    const me = heroLevels();
-    const R = 11;
-    const tiles = [];
-    for (let y = h.ty - R; y <= h.ty + R; y++) {
-      for (let x = h.tx - R; x <= h.tx + R; x++) {
-        if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.isWalkable(x, y) || !m.isVisible(x, y)) continue;
-        const st = stairAt(m, x, y);
-        if (st) { tiles.push({ tx: x, ty: y, color: LV.stair, a: 0.1, la: 0.85, w: 2 }); continue; }
-        const lo = standLow(m, x, y);
-        const hi = standTop(m, x, y);
-        if (lo > me.hi) tiles.push({ tx: x, ty: y, color: LV.up, a: Math.min(0.32, 0.14 * (lo - me.hi) + 0.1), la: 0.55, w: 1.5 });
-        else if (hi < me.lo) tiles.push({ tx: x, ty: y, color: LV.down, a: Math.min(0.32, 0.14 * (me.lo - hi) + 0.1), la: 0.5, w: 1.5 });
-      }
-    }
-    effects.drawTiles(g, tiles, { inset: 2 });
-  }
-  /** 名札に添える高さ：主人公と触れ合えない（高台の上・下）なら ▲ 上の段／▼ 下の段 */
-  function levelNote(u) {
-    const m = exploration.map;
-    const h = exploration.hero;
-    if (!hasLevels(m) || reachOk(m, h.tx, h.ty, u.tx, u.ty)) return '';
-    return standLow(m, u.tx, u.ty) > standTop(m, h.tx, h.ty) ? '▲ 上の段' : '▼ 下の段';
-  }
-
-  /** 主人公の足もとから、向きの矢印 */
-  function arrow(g, hs, sc0, dir, color) {
-    const T = B.tile.size;
-    const len = T * 0.9 * sc0;
-    const n = Math.hypot(dir.dx, dir.dy * 0.6);
-    const ux = dir.dx / n;
-    const uy = (dir.dy * 0.6) / n;
-    const x0 = hs.x + ux * T * 0.3 * sc0;
-    const y0 = hs.y - 8 + uy * T * 0.3 * sc0;
-    const x1 = x0 + ux * len;
-    const y1 = y0 + uy * len;
-    g.save();
-    g.strokeStyle = color;
-    g.fillStyle = color;
-    g.lineWidth = 5;
-    g.lineCap = 'round';
-    g.globalAlpha = 0.9;
-    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    const ang = Math.atan2(y1 - y0, x1 - x0);
-    g.beginPath();
-    g.moveTo(x1 + Math.cos(ang) * 10, y1 + Math.sin(ang) * 10);
-    g.lineTo(x1 + Math.cos(ang + 2.4) * 12, y1 + Math.sin(ang + 2.4) * 12);
-    g.lineTo(x1 + Math.cos(ang - 2.4) * 12, y1 + Math.sin(ang - 2.4) * 12);
-    g.closePath();
-    g.fill();
-    g.restore();
-  }
-
   /** 攻撃準備の名札の 2 行目（2026-12-13：ふだんの画面から移した）：予想ダメージ（ふつうの攻撃）・あと何発（2026-12-15：さわり率は出さない） */
   function chipInfo(u) {
     const parts = [];
@@ -316,150 +245,6 @@ export function createAimMode({ B, exploration, combat, battleFx, viewZoom, effe
     const hits = combat.hitsToKill?.(u);
     if (hits > 0 && !pv?.kill) parts.push(`あと${hits}発`);
     return parts.join('・');
-  }
-
-  /** 長押しの最中（2026-12-09）：押した所に、満ちていく輪。満ちたら時間が止まる。なぞれば消える（フリック・移動へ） */
-  function drawHold(g, { x, y, k, color = '#3dff7a' }) {
-    const R = A().holdCueR ?? 18;
-    const a0 = -Math.PI / 2;
-    g.save();
-    g.globalAlpha = 0.35 + 0.5 * k;
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(10, 0, 20, 0.7)';
-    g.lineWidth = 6;
-    g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = color;
-    g.lineWidth = 3.5;
-    g.beginPath(); g.arc(x, y, R, a0, a0 + Math.PI * 2 * k); g.stroke();
-    g.fillStyle = color;
-    g.globalAlpha = 0.25 + 0.6 * k;
-    g.beginPath(); g.arc(x, y, 2.5 + 3 * k, 0, Math.PI * 2); g.fill();
-    g.restore();
-  }
-
-  /** なぞっている最中（攻撃準備の外）：離すと、どこへ攻撃するか。当たるマス・矢印・当たる子の輪（2026-12-08） */
-  function dragDir() {
-    const pr = input.press;
-    if (st.active || !pr || pr.aim || !input.gestures) return null;
-    const p = input.pointer;
-    const vx = p.x - pr.x;
-    const vy = p.y - pr.y;
-    const S = A().padPx ?? 0;
-    if (S > 0) { const c = padCell(vx, vy, S); return c.dx || c.dy ? dir8(c.dx, c.dy) : null; }   // 3×3 のます目（2026-12-21）
-    if (Math.hypot(vx, vy) < (A().flickPx ?? 26)) return null;
-    return dir8(vx, vy);
-  }
-
-  /**
-   * 押した所の 3×3 のます目（2026-12-21）：なぞったますの向きへ攻撃。まん中へ戻して離すと、やめる。
-   *   押してすぐ（padShowMs）か、少し動かしたら出る。長押しの攻撃準備に入ったら、消える
-   */
-  function padInfo() {
-    const pr = input.press;
-    const S = A().padPx ?? 0;
-    if (!(S > 0) || st.active || !pr || pr.aim || !input.gestures) return null;
-    const p = input.pointer;
-    const c = padCell(p.x - pr.x, p.y - pr.y, S);
-    const left = (pr.maxD ?? 0) >= S / 2;   // いちど、まん中から出た
-    const age = (performance.now() - pr.t) / 1000;
-    if (!left && age < (A().padShowMs ?? 90) / 1000) return null;
-    return { pr, S, c, left, age };
-  }
-  function drawPad(g, pv) {
-    const I = padInfo();
-    if (!I) return;
-    const { pr, S, c, left, age } = I;
-    const GLYPH = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘'];
-    const ok = pv && !pv.why;
-    const pop = Math.min(1, age / 0.1);
-    g.save();
-    g.translate(pr.x, pr.y);
-    g.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
-    g.globalAlpha = 0.25 + 0.75 * pop;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const on = c.dx === i && c.dy === j;
-      const mid = i === 0 && j === 0;
-      const x = i * S - S / 2 + 2;
-      const y = j * S - S / 2 + 2;
-      g.beginPath(); g.roundRect(x, y, S - 4, S - 4, 7);
-      g.fillStyle = mid ? (on && left ? 'rgba(255, 90, 120, 0.5)' : 'rgba(30, 16, 40, 0.5)') : on ? (ok ? 'rgba(61, 255, 122, 0.42)' : 'rgba(201, 195, 217, 0.4)') : 'rgba(30, 16, 40, 0.42)';
-      g.fill();
-      g.lineWidth = on ? 3 : 1.2;
-      g.strokeStyle = mid ? (on && left ? '#ff5a78' : 'rgba(255, 255, 255, 0.45)') : on ? (ok ? '#3dff7a' : '#c9c3d9') : 'rgba(255, 255, 255, 0.4)';
-      g.stroke();
-      g.fillStyle = on ? '#ffffff' : 'rgba(255, 255, 255, 0.7)';
-      if (mid) {
-        g.font = `bold ${left ? 11 : 10}px ${B.ui.fontFamily}`;
-        g.fillText(left ? '✕ やめる' : '・', 0, 0);
-      } else {
-        g.font = `bold ${on ? 20 : 15}px ${B.ui.fontFamily}`;
-        g.fillText(GLYPH[(j + 1) * 3 + (i + 1)], i * S, j * S);
-      }
-    }
-    g.restore();
-  }
-
-  function drawDrag(g) {
-    const d = dragDir();
-    if (!d) { drawPad(g, null); return; }
-    drawPad(g, combat.aimPreview(null, d.dx, d.dy));
-    const pr = input.press;
-    const p = input.pointer;
-    const pv = combat.aimPreview(null, d.dx, d.dy);
-    const col = pv.why ? '#c9c3d9' : '#3dff7a';
-    effects.drawTiles(g, pv.tiles, { color: col, fillA: 0.32, lineA: 1, width: 3 });
-    const hero = exploration.hero;
-    const hs = heroScreen();
-    const sc0 = viewZoom.scaleAt?.(battleFx.toScreenRaw(combat.feetAt(hero).x, combat.feetAt(hero).y)) * (viewZoom.k ?? 1) || 1;
-    arrow(g, hs, sc0, d, col);
-    for (const u of pv.targets) {
-      const fw = combat.feetAt(u);
-      const f = battleFx.toScreen(fw.x, fw.y);
-      const sc = viewZoom.scaleAt?.(battleFx.toScreenRaw(fw.x, fw.y)) * (viewZoom.k ?? 1) || 1;
-      ring(g, f.x, f.y, sc, '#ff2d6f', 4, 0.6);
-    }
-    // なぞった線と、指先の札
-    g.save();
-    g.strokeStyle = col;
-    g.globalAlpha = 0.6;
-    g.lineWidth = 2;
-    g.setLineDash([5, 4]);
-    g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(p.x, p.y); g.stroke();
-    g.setLineDash([]);
-    const text = pv.why ? `✕ ${pv.why}` : pv.targets.length ? `⚔ 離すと攻撃（${pv.targets.length} 人）` : '⚔ 離すと空振り';
-    g.font = `bold 13px ${B.ui.fontFamily}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    const w = g.measureText(text).width + 16;
-    g.globalAlpha = 0.92;
-    g.fillStyle = 'rgba(20, 10, 30, 0.88)';
-    g.beginPath(); g.roundRect(p.x - w / 2, p.y - 36, w, 20, 6); g.fill();
-    g.globalAlpha = 1;
-    g.strokeStyle = col;
-    g.lineWidth = 1.5;
-    g.stroke();
-    g.fillStyle = '#ffffff';
-    g.fillText(text, p.x, p.y - 26);
-    g.restore();
-  }
-
-  function ring(g, x, y, sc, color, width, glow = 0) {
-    const T = B.tile.size;
-    g.save();
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.globalAlpha = 0.95;
-    g.beginPath();
-    g.ellipse(x, y - 2, T * 0.42 * sc, T * 0.17 * sc, 0, 0, Math.PI * 2);
-    g.stroke();
-    if (glow > 0) {
-      g.globalAlpha = glow * 0.5;
-      g.fillStyle = color;
-      g.fill();
-    }
-    g.restore();
   }
 
   return {

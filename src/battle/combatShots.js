@@ -16,8 +16,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
 import { webShot } from './skillTree.js';
 import { blownKissCfg, echoLead, hitPart, kissApproach, kissLeadIn, kissPitch } from './blownKiss.js';
-import { TILE, DECO } from '../dungeon/generate.js';
 import { pick } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 /**
  * まっすぐ飛ぶ弾（2026-12-03）：ビーム・吐息。障害物（壁・家具・柵・格子など）に当たると、そこで止まる。

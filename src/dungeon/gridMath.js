@@ -99,12 +99,16 @@ export function clampCamera(cx, cy, mapPxW, mapPxH, lw, lh) {
   };
 }
 
-// 画面に入るマスの範囲。下は、キャラの頭が見える分を1行足す
-export function visibleRange(camX, camY, lw, lh, T, mapW, mapH) {
-  return {
-    x0: Math.max(0, Math.floor(camX / T)),
-    x1: Math.min(mapW - 1, Math.floor((camX + lw - 1) / T)),
-    y0: Math.max(0, Math.floor(camY / T)),
-    y1: Math.min(mapH - 1, Math.floor((camY + lh - 1) / T) + 1)
-  };
-}
+// まわり 8 マスの [dx, dy]。並びで結果が変わる（先に見つかったマスを使う）ので、3 とおりを分けて持つ
+/** 左上から右下へ（読む順） */
+export const AROUND8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+/** まっすぐ 4 つ → ななめ 4 つ（近いほうから探す） */
+export const NEAR8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+/** 上から時計回り */
+export const RING8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+/** 四角（x・y・w・h）の中か */
+export const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+/** 地図の中か */
+export const inMap = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+/** 四角のまん中のマス */
+export const centerOf = (r) => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });

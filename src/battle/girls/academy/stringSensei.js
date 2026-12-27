@@ -7,7 +7,9 @@
 //     「授業」：糸の長さ（cm）を、黒板に書きこむ（3 本目からは「前回より長い♡」）。
 //   逃げ道：snapR マス離れると、糸がぷつんと切れて、管に戻る（のびていたぶんは、取られない）。彼女を倒すと、手袋をはめなおす
 //   HUD の演出は ui/stringPullFx.js（管の先をつまむ指・長くのびる白い糸・すする口もと・黒板の数字）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, siphon, face, densityMul } from './common.js';
+import { say, busy, waver, colorOf, hud, siphon, face, densityMul } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'stringSensei';
 const KEY = 'stringPull';
@@ -15,7 +17,7 @@ const WHITE = '#fff4fa';
 
 /** 濃さで、糸が太くなる（×1.00 から） */
 const fatOf = (c) => {
-  const C = cfg(c, ID);
+  const C = kitOf(c, ID);
   return 1 + Math.min(C.densityCap ?? 1.5, Math.max(0, densityMul(c) - 1) * (C.densityK ?? 0.5));
 };
 
@@ -24,7 +26,7 @@ export const stringPullMech = {
   status: (st) => ({ label: `糸引き（あと ${Math.max(0, st.left)}）`, detail: `${st.n} 本${st.best > 0 ? `・いちばん長い ${st.best}cm` : ''}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) >= (C.snapR ?? 3)) { this.stringPullSnap(girl); return; }   // 離れた：糸が、ぷつん
     st.t += 1;
     const every = Math.max(1, C.stringEvery ?? 2);
@@ -50,7 +52,7 @@ export const stringPullMech = {
       if (!alive(this, e) || this.defeated) return null;
       const cur = this.aca(KEY);
       if (cur) return cur.by === e.id ? cur : null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff9fd0');
       face(this, e);
       const st = this.acaStart(KEY, e, { left: C.pullTurns ?? 8, t: 0, n: 0, best: 0, last: 0, total: 0 });
@@ -68,7 +70,7 @@ export const stringPullMech = {
     stringPullStretch(e) {
       const st = this.aca(KEY) ?? this.stringPullStart(e);
       if (!st || st.by !== e?.id) return false;
-      const every = Math.max(1, cfg(this, ID).stringEvery ?? 2);
+      const every = Math.max(1, kitOf(this, ID).stringEvery ?? 2);
       st.t = Math.min(every, st.t + 1);
       hud(this, KEY, 'stretch', { color: st.color, k: st.t / every, fat: fatOf(this) });
       this.emit('se', { id: 'stringStretch', gain: 0.8 });
@@ -80,7 +82,7 @@ export const stringPullMech = {
       if (!alive(this, e) || this.defeated) return 0;
       const st = this.aca(KEY) ?? this.stringPullStart(e);
       if (!st || st.by !== e.id) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const fat = fatOf(this) * mul;
       const lost = siphon(this, e, (C.slurp ?? 0.5) * fat).lost ?? 0;
       // 糸の長さ（cm）：濃いほど・本数が進むほど、長い。3 本目からは、かならず前より長い
@@ -106,7 +108,7 @@ export const stringPullMech = {
     stringPullSnap(e) {
       const st = this.aca(KEY);
       if (!st || (e && st.by !== e.id)) return false;
-      hud(this, KEY, 'snap', { color: st.color, k: st.t / Math.max(1, cfg(this, ID).stringEvery ?? 2) });
+      hud(this, KEY, 'snap', { color: st.color, k: st.t / Math.max(1, kitOf(this, ID).stringEvery ?? 2) });
       this.emit('se', { id: 'stringPinch', gain: 0.7 });
       note(this, '糸が、ぷつんと切れて、管に戻った', '#cfc4dc', { size: 15 });
       if (alive(this, e)) say(this, e, 'snap');
@@ -126,7 +128,7 @@ export const stringSenseiKit = {
   choice(e, skillId, answer) {
     if (skillId !== 'ssAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const mul = cfg(this, ID).askMul ?? 1.6;
+      const mul = kitOf(this, ID).askMul ?? 1.6;
       const lost = this.stringPullSlurp(e, { mul });
       if (lost > 0) log(this, `自分から、解いてみせた（太い糸を 1 本。×${mul}）`);
     } else if (answer === 'resist') {

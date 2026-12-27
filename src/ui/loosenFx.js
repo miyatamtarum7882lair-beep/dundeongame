@@ -5,7 +5,8 @@
 //   彼女に蹴られた瞬間：ハートが、いっせいにはじけて、雫とハートになって飛び散る（ほぐし蹴り）。
 //   ターンがたつと、ハートは、しぼんで消える。誘いを断ると、ハートの輪郭だけが、ふっと浮かんで消える。
 //   手（もみほぐし）と脚（金的）は、いまの演出（ui/kneadFx.js・ui/kickFx.js）が描く。ここは、ハートだけ
-import { PINK, Bits, clamp01, heart, heartPath, pill, rgba, wobble } from './academyParts.js';
+import { PINK, Bits, heart, heartPath, pill, rgba, wobble } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };
 const SLOTS = 6;      // ハートの席（オーブ 1 つに 3 つ）

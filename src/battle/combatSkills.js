@@ -6,10 +6,10 @@ import { RUN_SKILLS_BY_ID, SKILL_POSE, activeSkillIds, skillParams } from '../da
 import { relicEff } from './heroBonus.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { attackTag } from './combatShared.js';
-import { TILE } from '../dungeon/generate.js';
 import { damageTakenMul } from './combatElite.js';
 import { treeFlag } from './skillTree.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
+import { TILE } from '../dungeon/tiles.js';
 
 // 専用の音があるスキル（SE の ID は hs_<ID>。data/seTable.js）。武器の攻撃技は、振る音・矢の音をそれぞれの技が鳴らす
 const HERO_SKILL_SE = new Set(['vault', 'backstep', 'sprint', 'swap', 'stealth', 'blink', 'heal', 'coolSplash', 'mikiri', 'steadfast', 'barrier', 'flash', 'seal', 'thunder', 'seiken', 'hakkei']);
@@ -293,7 +293,7 @@ export const skillMethods = {
     if (countered && u.hp > 0) this.counterShowOff(u, delay + 0.1);
   },
 
-  /** ヒットストップ（2026-12-13）：delay 秒後（演出の当たる瞬間）に、kind の長さだけ時間を止める（main.js が clock.hitStop へ） */
+  /** ヒットストップ（2026-12-13）：delay 秒後（演出の当たる瞬間）に、kind の長さだけ時間を止める（src/app が clock.hitStop へ） */
   //   scale（2026-12-23）：与えたダメージの重さ（hitWeight）
   hitStopAt(delay, kind = 'normal', scale = 1) {
     const H = this.B.hitStop;
@@ -310,7 +310,7 @@ export const skillMethods = {
     return D.min + (D.max - D.min) * k;
   },
 
-  /** 当たった子の体が、つぶれて伸びる（2026-12-23）。main.js が、その子の絵（ui/spriteActor.js）へ */
+  /** 当たった子の体が、つぶれて伸びる（2026-12-23）。src/app が、その子の絵（ui/spriteActor.js）へ */
   hitSquashAt(u, delay, weight = 1, { big = false, splash = false } = {}) {
     const Q = this.B.hitSquash;
     if (!Q || this.finSilent) return;

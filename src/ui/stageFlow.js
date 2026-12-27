@@ -21,7 +21,7 @@ import { webSnapshotAll } from './webProgress.js';
 import { openWebRecap } from './webRecapView.js';
 
 /**
- * @param {object} o main.js の部品と、main.js に残した状態への口
+ * @param {object} o src/app の部品と、src/app に残した状態への口
  *   isTitleActive()・leaveTitle()：題名の画面。takeRunEndTitle()：冒険の終わり方の見出し（受け取ると消える）
  *   clearRunFx()：冒険の画面に残った演出を消す。clearRecapFx()：進みの全体図を出す前に、知らせの演出を消す。playIris()：場面の切り替えの幕
  *   companionsWelcome・lewdAllyWelcome・campBanter：出迎え（次の台詞の秒を返す）。dock()：用事の帯
@@ -36,7 +36,7 @@ export function createStageFlow({
     bgm.setStage(null);   // 拠点は、いつもの曲
     if (timeMode.mode !== 'TURN') timeMode.leave();
     combat.climax.reset();
-    clearRunFx();   // 画面に残った演出（main.js）
+    clearRunFx();   // 画面に残った演出（src/app）
     combat.baseReset?.();   // 冒険の中の状態（しくみの値・連続・弾・沼・耳拘束 など）も、すべて消す（2026-11-29）
     boundCharm.clear();
     audio.setMuffle(0);
@@ -74,7 +74,7 @@ export function createStageFlow({
     if (!before || save.sandboxBackup) return;
     save.currentRun.webStart = null;
     scheduleSave(save);
-    clearRecapFx();   // 進み具合の知らせ・吸われた経験値の線 など（main.js）
+    clearRecapFx();   // 進み具合の知らせ・吸われた経験値の線 など（src/app）
     const title = takeRunEndTitle() ?? '冒険の終わり';
     clock.pause('webRecap');
     openWebRecap({ save, B, before, title, playSE: (id, o) => audio.playSE(id, o), fontFamily: B.ui.fontFamily, onClose: () => clock.resume('webRecap') });

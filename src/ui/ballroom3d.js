@@ -5,8 +5,9 @@
 //   囲い：象牙色の壁に金の付け柱と、桃色がかった大きな鏡。上には、桃色の幕の飾り（ひだ）
 //   大燭台（立体）：部屋のすみの、金の五本の燭台（明かりの元）。シャンデリアは、ほかの部屋と同じ（大きな部屋の真ん中）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO } from '../dungeon/generate.js';
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const ballroomRoomAt = (exp, x, y) => roomOfKindAt(exp, 'ballroom', x, y);
 
@@ -197,7 +198,7 @@ export function drawCandelabraPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
   const G1 = '#d9b45a', G2 = '#a8843a', G3 = '#8a6a2a';
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, 20, 7, 0.35);
   box(g, P, cx - 14, cy - 14, cx + 14, cy + 14, 0, 8, G1, G2, G3);
   box(g, P, cx - 6, cy - 6, cx + 6, cy + 6, 8, 16, G1, G2, G3);

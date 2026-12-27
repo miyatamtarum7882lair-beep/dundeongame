@@ -9,9 +9,9 @@ import { GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { lineageOf, LINEAGES } from '../data/lineages.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { pick } from '../core/util.js';
+import { alive } from './unitQuery.js';
 
 const W = (c) => c.B.webCore ?? {};
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 
 export const webCoreMethods = {
   /** その子の魔性の力（中央が開いていなければ null） */

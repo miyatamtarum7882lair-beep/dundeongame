@@ -235,7 +235,7 @@ export class Combat extends Emitter {
       onHit: (perf, index) => this.onStageHit(perf, index),
       onEnd: (perf, cancelled) => this.onStageEnd(perf, cancelled)
     });
-    this.runEpoch = 0;   // いくつめの冒険か（baseReset で進む）。前の冒険の「あとで」（later）を、次の冒険で動かさないため（main.js）
+    this.runEpoch = 0;   // いくつめの冒険か（baseReset で進む）。前の冒険の「あとで」（later）を、次の冒険で動かさないため（src/app）
     this.bornKeys = null;
     this.bornKeys = new Set(Object.keys(this));   // 作ったときからある値。ここに無いものは、遊んでいるうちに付いた値（wipeRunState）
   }
@@ -243,7 +243,7 @@ export class Combat extends Emitter {
   /**
    * 冒険のあいだに付いた値（this.〇〇 = …）を、ページを開いた直後の姿に戻す（2026-12-23。combatGirls.baseReset から）。
    *   1 つずつ消す書き方だと、しくみを足すたびに消し忘れて、次の冒険に残っていた（ひとりの場面・なめる舌・触手の袖・熱の残り など 100 以上）
-   *   関数（main.js が付けた viewPoint など）と、KEEP_BETWEEN_RUNS は残す
+   *   関数（src/app が付けた viewPoint など）と、KEEP_BETWEEN_RUNS は残す
    */
   wipeRunState() {
     for (const k of Object.keys(this)) {
@@ -333,7 +333,7 @@ export class Combat extends Emitter {
 
   // ---- 位置（ワールド座標。ドット層と同じ座標）----
   //   2026-12-02：半 3D の傾き（balance.render.tilt）。キャラは立ったまま描くので、足もとからの高さは、傾きで割ったワールドの量
-  //   2026-12-03：遠近のときは、画面でその点に重なる床の点（main.js の viewPoint）。床の高さは立体で、体の高さは立て札の絵と同じ大きさで。
+  //   2026-12-03：遠近のときは、画面でその点に重なる床の点（app/core.js の viewPoint）。床の高さは立体で、体の高さは立て札の絵と同じ大きさで。
   //   前は、高さを主人公の足もとの縮みで北へずらすだけで、台の上・主人公から離れた所では、体からずれていた
   upAt(u, up) {
     const T = this.B.tile.size;

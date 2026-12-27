@@ -98,7 +98,7 @@ assert.ok(MELT.hero.k < 0.95, '壁を消しきると、そこに壁があると�
   });
   const hadDoc = globalThis.document;
   globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => ctx, addEventListener() {} }) };
-  const { drawMirrorPersp } = await import('../src/ui/dungeonRealism.js');
+  const { drawMirrorPersp } = await import('../src/ui/realism/mirrors.js');
   const P = { ground: (x, y, h = 0) => ({ x, y: y - h, z: 5, s: 1 }) };
   for (const dim of [false, true]) for (const alpha of [1, 0.4]) {
     drawMirrorPersp(ctx, { P, T: 64, camX: 0, camYt: 0, time: 1, units: [{ unit: { kind: 'hero' }, v: { draw() {} }, fx: 160, fy: 280 }], alpha, dim }, { x: 2, y: 3 });

@@ -11,6 +11,7 @@ import { RARE_SKILLS } from '../data/rareSkills.js';
 import { B } from '../data/balance.js';
 import { rareOwned, rareEquipped, grantRare } from './rareSkill.js';
 import { LAP_COLORS } from './skillTree.js';
+import { lv as lvOf } from './heroUps.js';
 
 export const HERO_SEED = HERO_LAYOUT_SEED;
 // レアスキルのノード ID は r:<レアスキルの ID>（data/rareSkills.js）。開く値段は balance.rareSkills.cost
@@ -37,8 +38,6 @@ function heroNodeDefOf(id) {
   if (m[2] === 'X' || m[2] === 'Y') return HERO_WEB.outer?.[m[1]]?.[m[2] === 'X' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
   return HERO_WEB[m[1]]?.[m[2] === 'M' ? 'major' : 'minor']?.[Number(m[3])] ?? null;
 }
-
-const lvOf = (p, id) => p?.baseUpgrades?.[id] ?? 0;
 
 /** 持っているか（中央は、1 回でも開いていれば） */
 export function heroNodeOwned(p, id) {

@@ -13,7 +13,7 @@
 //     ・はじめて作るとき・育っている最中は、先を見こして大きめに作る（HEAD 倍）
 //     ・落ちついたら（QUIET コマ）、足りないときだけ、ちょうどの細かさで 1 回だけ作り直す
 //     同じ字（「罠！」・オノマトペ）の絵は、覚えておいて使い回す。絵は GPU を使わないキャンバス（小さな絵を GPU で作ると、GPU 側が重い）
-//   毎コマ、textStampTick を 1 回呼ぶ（main.js の render の頭）。
+//   毎コマ、textStampTick を 1 回呼ぶ（app/render.js の render の頭）。
 import { onGpuReset } from './gpuReset.js';
 
 const STEP = Math.SQRT2;

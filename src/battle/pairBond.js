@@ -18,8 +18,8 @@ import { memoryOf } from './enemyMemory.js';
 import { unitsLevelDrainMul } from './drainLevel.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
-
-const pickLine = (a) => a[Math.floor(Math.random() * a.length)];
+import { pick as pickLine } from '../core/util.js';
+import { pairKey } from '../data/comboSkills.js';
 
 /** 二人の組み合わせ（data/girlCombos.js。2 人組を先に。無ければ、二人とも入っている 3 人組）。同じ子どうしは無し */
 export function rubComboOf(a, b) {
@@ -46,8 +46,6 @@ const RUB = {
 
 // 裏で始まるこすり合わせに巻き込まない予告（予告した大技が、黙って中断されないように）
 const RUB_BUSY = new Set(['finisher', 'ultimate', 'combo', 'comboPartner', 'unite', 'backTease', 'chargeUp', 'pincer', 'mockRub', 'mockRubPartner']);
-
-export const pairKey = (a, b) => [a, b].sort().join('|');
 
 /**
  * こすり合わせる部位ごとの効果（B.pairBond.attrEffects）。同じ部位どうしは満額、違う部位どうしは両方を半分ずつ。

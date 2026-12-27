@@ -7,8 +7,8 @@
 //   ・ほかの子で果てたら、お片付け（やきもち・甘やかされ）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, ALLY_COURSES } from '../data/lewdAllies.js';
+import { pickSafe } from '../core/util.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const MB = (c) => c.B.lewdAllies?.sign?.maid ?? {};
 const C = () => LEWD_ALLIES.maidAlly;
 
@@ -141,7 +141,7 @@ export const lewdMaidMethods = {
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: hy - 96, text: 'ほかの子の匂い、上書きです……♡', color: '#ffe0ee', size: 20, life: 2.0, rise: 6 });
     this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.9, ally: true });
     this.emit('se', { id: 'featherHug', delay: 0.5, tx: a.tx, ty: a.ty, gain: 1.0, ally: true });
-    this.speak(a, pick(col.lines.jealousBurst), { bubble: true });
+    this.speak(a, pickSafe(col.lines.jealousBurst), { bubble: true });
     const added = this.lewdStackAdd('maidAlly', 1);
     this.addDensity?.(M.jealousDensity ?? 15);
     this.handleEvents?.(this.conditions.addStatus('pinned', M.jealousPin ?? 1), null, null);
@@ -162,9 +162,9 @@ export const lewdMaidMethods = {
     if (!force && ((this.lewdStacks().doting ?? 0) < need || Math.random() >= (H.chance ?? 0.5))) return false;
     const lines = C().lines;
     const k = s.homeRefused ?? 0;
-    const intro = pick(k >= 2 ? lines.homeIntro3 : k >= 1 ? lines.homeIntro2 : lines.homeIntro);
+    const intro = pickSafe(k >= 2 ? lines.homeIntro3 : k >= 1 ? lines.homeIntro2 : lines.homeIntro);
     a.choiceCooldown = 0;
-    this.lewdAskPending = { skillId: 'allyHomeAsk', allyId: 'maidAlly', intro, acceptLine: pick(lines.homeAccept), resistLine: pick(lines.homeResist), timeoutLine: pick(lines.homeResist) };
+    this.lewdAskPending = { skillId: 'allyHomeAsk', allyId: 'maidAlly', intro, acceptLine: pickSafe(lines.homeAccept), resistLine: pickSafe(lines.homeResist), timeoutLine: pickSafe(lines.homeResist) };
     if (!this.offerChoice(a, 'allyHomeAsk', (res) => this.maidHomeAnswer(a, res))) { this.lewdAskPending = null; return false; }
     s.homeForce = false;
     return true;
@@ -175,14 +175,14 @@ export const lewdMaidMethods = {
     const s = this.lewdRun('maidAlly');
     if (answer !== 'accept') {
       if (s) { s.homeRefused = (s.homeRefused ?? 0) + 1; s.pout = 2; }
-      this.speak(a, pick(col.lines.homeResist), { bubble: true });
+      this.speak(a, pickSafe(col.lines.homeResist), { bubble: true });
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       this.lewdErode(this.hs.maxMp * 0.02, { delay: 0.5 });   // 断るのも、しみる
       return;
     }
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.speak(a, pick(col.lines.homeAccept), { bubble: true });
+    this.speak(a, pickSafe(col.lines.homeAccept), { bubble: true });
     this.fx({ type: 'wash', color: col.ring, alpha: 0.3, mode: 'full', life: 1.8, inSec: 0.6 });
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 90, text: '手を引かれて……冒険を、やめた', color: '#ffe0ee', size: 22, life: 2.0, rise: 6 });
     this.emit('se', { id: 'maidBell', tx: a.tx, ty: a.ty, gain: 0.9, ally: true });

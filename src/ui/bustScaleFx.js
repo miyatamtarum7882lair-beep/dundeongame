@@ -6,9 +6,10 @@
 //   没収のたびに、腕組みが締まって、左右の胸が、少しずつ寄って、盛り上がる。本気（ボス）のあいだは、胸のふちが、彼女の色に脈打つ。
 //   見えない所：胸が薄くなって、天秤が止まる。誘いを断ると、胸が、管の両わきに少しのぞいて、帰っていく（はさまない）。
 //   胸は、届いた絵（ui/chestArt.js の scale）。読みこめるまで・無いときは、色だけ合わせた仮の絵
-import { PINK, NODE_BLUE, Bits, ChestSway, clamp01, easeInOut, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, ChestSway, easeInOut, easeOut, pill, rgba, wobble } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
 import { chestArt, HANDS_ON } from './chestArt.js';
+import { clamp01 } from '../core/util.js';
 
 const BLOUSE = { light: '#ffffff', mid: '#f4f0f9', shade: '#d3cae2', deep: '#aaa0c4' };
 const TILT = 9;       // 重いほうの胸が、下がる量

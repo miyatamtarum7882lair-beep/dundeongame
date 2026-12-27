@@ -1,14 +1,9 @@
 // File: src/ui/room3dKit.js
 // 屋敷の部屋ごとの立体の描き分け（2026-12-03。書庫 library3d・大浴場 bath3d）で使う、共通の小道具
 //   部屋の種類ごとの判定（その種類の部屋の床・壁か）と、立体の箱・影・絵のキャッシュ
-import { TILE } from '../dungeon/generate.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
-
-export const hash = (x, y, k = 0) => {
-  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(k + 1, 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
+import { poly } from './drawKit.js';
+import { TILE } from '../dungeon/tiles.js';
 
 // ---------------- 部屋 ----------------
 const roomCache = new WeakMap();
@@ -31,8 +26,6 @@ const openNear = (map, x, y) => {
   }
   return false;
 };
-/** 床に面した壁か（となり・ななめに床） */
-export const wallFacesFloor = openNear;
 /** その種類の部屋を囲む壁（となり・ななめに、その部屋の床がある壁） */
 export function wallOfKindAt(exp, map, kind, x, y) {
   if (!roomsOfKind(exp, kind).length) return false;
@@ -64,14 +57,13 @@ export function cachedArt(key, w, h, fn) {
 }
 
 // ---------------- 立体のしくみ ----------------
-const quad = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 /** 箱（x0..x1 × y0..y1 × h0..h1）：見える面だけ（上・手前・横） */
 export function box(g, P, x0, y0, x1, y1, h0, h1, top, front, side, sideDark = side) {
   const G = (x, y, h) => P.ground(x, y, h);
-  if (P.tx < x0 && side) quad(g, [G(x0, y0, h1), G(x0, y1, h1), G(x0, y1, h0), G(x0, y0, h0)], side);
-  if (P.tx > x1 && sideDark) quad(g, [G(x1, y0, h1), G(x1, y1, h1), G(x1, y1, h0), G(x1, y0, h0)], sideDark);
-  if (front) quad(g, [G(x0, y1, h1), G(x1, y1, h1), G(x1, y1, h0), G(x0, y1, h0)], front);
-  if (top) quad(g, [G(x0, y0, h1), G(x1, y0, h1), G(x1, y1, h1), G(x0, y1, h1)], top);
+  if (P.tx < x0 && side) poly(g, [G(x0, y0, h1), G(x0, y1, h1), G(x0, y1, h0), G(x0, y0, h0)], side);
+  if (P.tx > x1 && sideDark) poly(g, [G(x1, y0, h1), G(x1, y1, h1), G(x1, y1, h0), G(x1, y0, h0)], sideDark);
+  if (front) poly(g, [G(x0, y1, h1), G(x1, y1, h1), G(x1, y1, h0), G(x0, y1, h0)], front);
+  if (top) poly(g, [G(x0, y0, h1), G(x1, y0, h1), G(x1, y1, h1), G(x0, y1, h1)], top);
 }
 /** 足もとの影 */
 export function shadowEllipse(g, P, cx, cy, rx, ry, a = 0.3) {

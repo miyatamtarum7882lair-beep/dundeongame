@@ -14,6 +14,7 @@
 import { drawFixture, drawExtraStructure } from './baseFixtures3d.js';
 import { glRaw2D, glInBox } from './glScene.js';
 import { glowAt, heartPath } from './camp3dKit.js';   // 光のにじみは、作っておいた絵を貼るだけ（2026-12-11 軽く）
+import { line } from './drawKit.js';
 
 const TAU = Math.PI * 2;
 
@@ -23,11 +24,6 @@ function poly(g, pts, fill) {
   pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
   g.closePath();
   g.fill();
-}
-function line(g, a, b, col, w) {
-  g.strokeStyle = col;
-  g.lineWidth = w;
-  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
 }
 /** 直方体（地面から h0〜h1）。見える面だけ：上・手前（南）・カメラ側の横 */
 function box(g, G, P, x0, y0, x1, y1, h0, h1, top, front, side) {

@@ -18,7 +18,7 @@ export const STAGE1_REWORK_CFG = {
   plumpGal: { flow: 'sudden', after: { chance: 0.8, thrill: 20, range: 4, boost: 0.15 } }                          // ときめきが移る：まわりの子の吸う量 ×(1 + boost × k)
 };
 
-// ---- 主人公の頭の上の札（2026-11-23。その子の内部値を見せる。main.js の drawHeroBadges） ----
+// ---- 主人公の頭の上の札（2026-11-23。その子の内部値を見せる。ui/worldOverlays.js の drawHeroBadges） ----
 //   key：girlMeters の名前／label：札の言葉／max：満タン（B.girls の値の名前）／show：見せる条件（無ければ 0 より大きいとき）
 //   count：数で見せる（印・審判）。full：満タンのときの言葉
 export const HERO_BADGES = [

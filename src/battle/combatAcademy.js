@@ -9,8 +9,8 @@
 //   HUD の演出へは 'aca' を 1 本だけ出す（{ key, phase, ... }。ui/academyFx.js）。
 //   決まり：どの状態も、かならず終わる（ターン・離れる・見えない所へ・彼女を倒す・階を移る・拠点 のどれか）。
 import { ACADEMY_MECHS } from './girls/academy/index.js';
+import { turnOf } from './girls/common.js';
 
-const turnOf = (c) => c.exp?.turnCount ?? 0;
 const floorOf = (c) => c.save?.currentRun?.floor ?? 1;
 const mechOf = (key) => ACADEMY_MECHS[key] ?? null;
 const call = (c, st, name, ...args) => mechOf(st.key)?.[name]?.call(c, st, ...args);

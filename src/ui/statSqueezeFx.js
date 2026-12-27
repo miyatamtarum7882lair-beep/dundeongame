@@ -19,7 +19,8 @@ import { tentacleArt, tintedPortal, featherTop } from './tentacleArt.js';
 import { TENTACLES, tentacleLook } from '../data/tentacles.js';
 import { ONOMA_TENTACLE, ONOMA_TENTACLE_BIG } from '../data/onomatopoeia.js';
 import { drawOnoma } from './onoma.js';
-import { pick, clamp01 } from '../core/util.js';
+import { pick, clamp01, easeInOut } from '../core/util.js';
+import { slimHeart } from './drawKit.js';
 
 // 2026-12-13：足・お尻は、挟む（pinch）か、上から踏みつける（stomp）。踏みつけは、ゲージの先がつぶれて、横へ噴き出す
 const STOMP_PARTS = new Set(['foot', 'hip']);
@@ -32,7 +33,7 @@ const TIERS = {
   big: { pulses: 5, sz: 1.35, what: 'たっぷり、搾り取られる……！', last: 'どぴゅるるるっ♡♡', tag: '大', tagColor: '#ff4f9a' }
 };
 // 1 回の搾りの形（2026-12-20。参考motion を測った形）：押しこむ（0〜0.4）→ 押しこんだまま止まる（〜0.6。ここで噴き出す）→ ゆるめる
-const pulseWave = (q) => (q < 0.4 ? ease(q / 0.4) : q < 0.6 ? 1 : 1 - ease((q - 0.6) / 0.4));
+const pulseWave = (q) => (q < 0.4 ? easeInOut(q / 0.4) : q < 0.6 ? 1 : 1 - easeInOut((q - 0.6) / 0.4));
 // いまの押しこみ 0〜1。搾り終えたあと（HOLD）は、押さない。lag：何拍ぶん遅らせるか（右側は、左より 12% おくれる。参考motion：右は 1〜2 割おくれる）
 const LAG = 0.12;
 function pressOf(j, lag = 0) {
@@ -109,12 +110,10 @@ function drawTentaclePortal(g, P, color, base, k) {
   g.fillStyle = '#ffd6ec';
   for (let i = 0; i < 6; i++) {
     const t = (i / 6) * Math.PI * 2;
-    g.save(); g.translate(Math.cos(t) * (rx + 3), Math.sin(t) * (ry + 2)); g.scale(0.5, 0.5); drawHeart(g, 0, 0, 9); g.restore();
+    g.save(); g.translate(Math.cos(t) * (rx + 3), Math.sin(t) * (ry + 2)); g.scale(0.5, 0.5); slimHeart(g, 0, 0, 9); g.restore();
   }
   g.restore();
 }
-
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export class StatSqueezeFx {
   /** @param {{ font: string, playSE?: (id: string) => void }} o */
@@ -340,7 +339,7 @@ export class StatSqueezeFx {
     const W = 10 * SCALE * (j.wMul ?? 1);
     const H = 64 * SCALE;
     const to = { cx: j.toCx ?? STAGE.x, top: STAGE.y - H / 2, w: W, h: H };
-    const e = ease(k);
+    const e = easeInOut(k);
     return { cx: from.cx + (to.cx - from.cx) * e, top: from.top + (to.top - from.top) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
   }
 
@@ -496,7 +495,7 @@ export class StatSqueezeFx {
     for (const d of this.drops) {
       g.globalAlpha = clamp01(d.life * 3);
       g.fillStyle = d.color;
-      if (d.heart) drawHeart(g, d.x, d.y, d.r * 2.2);
+      if (d.heart) slimHeart(g, d.x, d.y, d.r * 2.2);
       else {
         const sp = Math.hypot(d.vx, d.vy);
         const st = d.streak ? 1 + Math.min(2.2, sp / 260) : 1.5;   // 勢いのある雫は、細長く
@@ -571,7 +570,7 @@ export class StatSqueezeFx {
       g.lineTo(big.cx + big.w / 2 + 6, big.top + big.h * 0.78);
       g.stroke();
       g.fillStyle = '#ff4f9a';
-      drawHeart(g, big.cx, big.top + big.h * 0.78 + 2, 16);
+      slimHeart(g, big.cx, big.top + big.h * 0.78 + 2, 16);
       g.globalAlpha = 1;
     }
     const pinch = j.part === 'mouth' || j.part === 'hand' || j.part === 'tail' ? 0.12 * press : 0.3 * press;
@@ -660,7 +659,7 @@ export class StatSqueezeFx {
       // 押しこむたびに、ハート
       if (press > 0.85) {
         g.fillStyle = j.color;
-        drawHeart(g, cx, cy - H * (part === 'bust' ? 0.34 : 0.4) * 1.25, 14);
+        slimHeart(g, cx, cy - H * (part === 'bust' ? 0.34 : 0.4) * 1.25, 14);
       }
     } else if (part === 'mouth') {
       drawLips(g, o);
@@ -836,7 +835,7 @@ export function drawTailSuck(g, j, G, press, k) {
       g.strokeStyle = 'rgba(0,0,0,0.25)';
       g.lineWidth = 1.2;
       g.scale(V.tipK, V.tipK);
-      if (look.tipShape === 'heart') { drawHeart(g, 0, -6, 22); g.stroke(); }
+      if (look.tipShape === 'heart') { slimHeart(g, 0, -6, 22); g.stroke(); }
       else if (look.tipShape === 'bloom') { for (let i = 0; i < 5; i++) { g.save(); g.rotate(-1 + i * 0.5); g.beginPath(); g.ellipse(0, -12, 6, 12, 0, 0, Math.PI * 2); g.fill(); g.stroke(); g.restore(); } }
       else if (look.tipShape === 'spade') { g.beginPath(); g.moveTo(0, 2); g.bezierCurveTo(-8, -2, -13, -12, -6, -16); g.quadraticCurveTo(0, -12, 6, -16); g.bezierCurveTo(13, -12, 8, -2, 0, 2); g.closePath(); g.fill(); g.stroke(); }   // ぷにっと丸い、やわらかな先
       else { g.beginPath(); g.ellipse(0, -5, base * 0.35, base * 0.5, 0, 0, Math.PI * 2); g.fill(); }
@@ -1330,14 +1329,6 @@ function tailPath(G, k, press, t, S = tailSheath(G, press), IM = null) {
     };
   };
   return { b0, c1, c2, tip, at };
-}
-
-function drawHeart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.35, y - s * 0.6, x, y - s * 0.25);
-  g.bezierCurveTo(x + s * 0.35, y - s * 0.6, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
-  g.fill();
 }
 
 /** 踏みつけで、先がつぶれたゲージ */

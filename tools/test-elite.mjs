@@ -8,8 +8,8 @@ import { damageTakenMul, toughMulOf, isElite } from '../src/battle/combatElite.j
 import { chebyshev } from '../src/dungeon/gridMath.js';
 import { enemyLevelUp } from '../src/battle/enemyStats.js';
 import { expNeeded } from '../src/battle/damage.js';
-import { TILE } from '../src/dungeon/generate.js';
 import { ADVENTURERS_BY_ID } from '../src/data/adventurers.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 const E = B.elite;
 function setup({ arena = true } = {}) {

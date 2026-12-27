@@ -13,7 +13,7 @@
 import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
-import { pick, addMeter } from '../common.js';
+import { pick, addMeter, heroOf } from '../common.js';
 
 const ID = 'secretarySucc';
 const HYP = `${ID}.hypno`;
@@ -23,9 +23,8 @@ const DEF = { near: 3, passive: 4, sway: 24, atk: 6, shot: 12, bind: 7, decay: 5
 const kcfg = (c) => ({ ...DEF, ...(webCfg(c.p, ID, c.B)?.kit?.hypno ?? {}) });
 const say = (c, e, key) => { const l = STAGE4_DIALOGUE[ID]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
 export const hypnoOf = (c) => c.meter(HYP);
-const hero = (c) => c.exp.hero;
 const nearest = (c) => {
-  const h = hero(c);
+  const h = heroOf(c);
   if (!h) return null;
   return c.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.speciesId === ID)
     .sort((a, b) => chebyshev(a.tx, a.ty, h.tx, h.ty) - chebyshev(b.tx, b.ty, h.tx, h.ty))[0] ?? null;
@@ -37,7 +36,7 @@ export function hypnoUp(c, e, n) {
   const before = hypnoOf(c);
   const after = addMeter(c, HYP, n, { max: C.fullAt, label: '乳催眠', color: COL, popupAt: 6 });
   if (before < C.warnAt && after >= C.warnAt && after < C.fullAt) {
-    const h = hero(c);
+    const h = heroOf(c);
     const hb = c.body(h);
     c.fx({ type: 'callout', x: hb.x, y: c.head(h).y - 140, text: `乳催眠が深い……（${C.fullAt} で、胸へ歩いていってしまう）`, color: COL, size: 18, life: 2.0, wobble: 0.05 });
     say(c, e, 'hypnoWarn');
@@ -49,7 +48,7 @@ export function hypnoUp(c, e, n) {
 /** 乳催眠・完全：胸のほうへ、ふらふら歩いていく。見とれて動けない */
 function hypnoFull(c, e) {
   const C = kcfg(c);
-  const h = hero(c);
+  const h = heroOf(c);
   if (!h || c.defeated || c.solo) return;
   c.setMeter(HYP, C.keep);
   const eb = c.body(e);
@@ -70,7 +69,7 @@ function bustSeal(c, e) {
   const C = kcfg(c);
   const items = hypnoOf(c) >= C.itemsAt;
   c.sealHero?.({ turns: C.sealTurns, items, by: e, label: 'おっぱい封印', color: COL });
-  const h = hero(c);
+  const h = heroOf(c);
   const hb = c.body(h);
   const eb = c.body(e);
   c.fx({ type: 'flow', from: { x: eb.x, y: eb.y - 26 }, to: { x: hb.x, y: hb.y - 24 }, shapes: ['heart', 'heartLine'], colors: [COL, '#ffffff'], count: 18, size: [6, 11], life: 0.5, glow: true });
@@ -122,7 +121,7 @@ export const bigBustKit = {
     const C = kcfg(this);
     const n = hypnoOf(this);
     const e = nearest(this);
-    const h = hero(this);
+    const h = heroOf(this);
     if (!e || !h || n < C.gazeAt || chebyshev(e.tx, e.ty, h.tx, h.ty) > C.near + 2) return null;
     if (chebyshev(e.tx, e.ty, h.tx + dx, h.ty + dy) <= chebyshev(e.tx, e.ty, h.tx, h.ty)) return null;   // 近づく・横へは、止めない
     if (Math.random() >= Math.min(C.stallMax, (n - C.gazeAt + 20) / 140)) return null;
@@ -133,7 +132,7 @@ export const bigBustKit = {
 
   turnEnd() {
     const C = kcfg(this);
-    const h = hero(this);
+    const h = heroOf(this);
     const e = nearest(this);
     if (!h) return;
     const d = e ? chebyshev(e.tx, e.ty, h.tx, h.ty) : 99;

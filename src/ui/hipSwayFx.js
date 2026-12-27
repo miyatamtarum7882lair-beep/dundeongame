@@ -4,7 +4,8 @@
 //   揺れの端にくるたび、管の先から、とろみの雫が振り出される（決めの一振りは、青いノードの雫も）。
 //   画面は揺らさない（揺れるのは、お尻と管だけ）。主人公は覆わない（HUD の左下のまとまりの中）。
 //   体は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：お尻は、遠近で小さめ（幅 150 ほど）
-import { SKIN, PINK, NODE_BLUE, Bits, clamp01, hill, pill, rgba } from './academyParts.js';
+import { SKIN, PINK, NODE_BLUE, Bits, hill, pill, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const GOLD = '#ffd36b';
 const GOLD_DARK = '#b8802a';
@@ -105,7 +106,7 @@ export class HipSwayFx {
     }
   }
 
-  /** 管の揺れ（main.js：densityGauge.draw の swing・管に付く ほかの演出の回転） */
+  /** 管の揺れ（src/app：densityGauge.draw の swing・管に付く ほかの演出の回転） */
   tubeSwing() {
     return this.angle;
   }

@@ -106,7 +106,7 @@ export const meltBunnyKit = {
   }
 };
 
-/** 画面の揺れ（main.js から）：2026-11-29 の作り直しで、酔いの揺れは無くした */
+/** 画面の揺れ（src/app から）：2026-11-29 の作り直しで、酔いの揺れは無くした */
 export function meltSway() {
   return { x: 0, y: 0 };
 }

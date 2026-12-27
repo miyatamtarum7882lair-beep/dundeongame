@@ -6,6 +6,7 @@
 //   胸像（立体）：手前の壁ぞいの、桃色がかった大理石の台座と、貴婦人の胸像。目を伏せて、唇に指をあてている
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { dimPen } from './dimPen.js';
 
 export const portraitRoomAt = (exp, x, y) => roomOfKindAt(exp, 'portrait', x, y);
 
@@ -153,7 +154,7 @@ export function drawBustPersp(g, P, x0, y0, T, time, seed = 0, { alpha = 1, dim 
   const M1 = '#f4e6ec', M2 = '#dcc4d0', M3 = '#c8aebc';
   g.save();
   g.globalAlpha *= alpha * (fade ? 0.35 : 1);
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, 20, 8, 0.4);
   // 台座（段と、柱と、上の板）
   box(g, P, cx - 16, cy - 12, cx + 16, cy + 12, 0, 8, M1, M2, M3);

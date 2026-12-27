@@ -9,12 +9,12 @@
 //     c_roof_rain  雨の裏通り：傘・給水タンク・「OPEN」の小さなネオン
 //     c_roof_slum  スラム街：洗濯物の綱・パラボラ・煙の出るトタンの煙突・木箱
 //   金網のフェンス（DECO.HEDGE。外の街区の薄い壁のところどころ）：すき間から奥が見える
-import { TILE, DECO } from '../dungeon/generate.js';
 import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } from './voidScenery.js';
 import { tileHash } from './mapRealism.js';
 import { glSceneFlush } from './glScene.js';
 import { buildingAt } from './district3d.js';
 import { canMake } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const N = 12;
 

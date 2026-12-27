@@ -4,17 +4,13 @@
 //   start：連撃の前（構え）／hit(i, n, u)：一撃ごと（u：その拍の子）／finish：決め
 //   画面は揺らさない・点滅させない。一枚絵は出さない
 import { reachOk } from '../dungeon/levels.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
 
 const unitsOf = (combo) => [combo.a, combo.b, combo.c].filter(Boolean);
 const alive = (c, u) => u && c.exp.units.includes(u);
 const heroAt = (c) => c.body(c.exp.hero);
 const colorsOf = (c, combo) => unitsOf(combo).map((u) => c.theme(u).main);
 const shapesOf = (combo) => combo.def?.shapes?.length ? combo.def.shapes : ['heart'];
-const word = (c, text, color, { dx = 0, dy = -120, size = 26, delay = 0.1, life = 1.2 } = {}) => {
-  const hb = heroAt(c);
-  c.fx({ type: 'callout', delay, x: hb.x + dx, y: c.head(c.exp.hero).y + dy, text, color, size, life, wobble: 0.06 });
-};
 /** その子が、主人公のほうを向いて身を乗り出す */
 const lean = (c, u) => {
   if (!alive(c, u)) return;
@@ -41,7 +37,7 @@ const stepBeside = (c, u, prefer) => {
   u.moveTo(p.x, p.y);
   u.fromX = p.x;
   u.fromY = p.y;
-  u.glide = { fx, fy, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.45 };
+  u.glide = { fx, fy, at: nowSec(), dur: 0.45 };
   u.setDir?.(h.tx - u.tx, h.ty - u.ty);
 };
 

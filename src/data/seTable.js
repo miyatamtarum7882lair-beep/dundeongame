@@ -11,6 +11,7 @@ export const SE_TABLE = {
   // 画面の音（2026-12-11。core/uiSynth.js）：閉じる・タブ・できない・行が出る・数が増える・選んだ・階に着いた・階段・確かめる・開いた
   uiClose: { synth: 'uiClose', gain: 0.7, spatial: false, clear: true },
   uiTab: { synth: 'uiTab', gain: 0.7, spatial: false, clear: true },
+  uiHover: { synth: 'uiHover', gain: 0.5, spatial: false, clear: true, maxSame: 2 },   // カードに合わせた（2026-12-27）
   uiDeny: { synth: 'uiDeny', gain: 0.8, spatial: false, clear: true },
   uiRow: { synth: 'uiRow', gain: 0.8, spatial: false, clear: true, maxSame: 3 },
   growTick: { synth: 'growTick', gain: 0.7, spatial: false, clear: true, maxSame: 3 },
@@ -296,7 +297,7 @@ export const SE_TABLE = {
   kissSample: { synth: 'kiss', gain: 2.2, spatial: true, clear: true },
   vacuumSample: { synth: 'vacuumKiss', gain: 2.0, spatial: true, clear: true },
   // 重ねて鳴らすキスの素材（2026-11-28。assets/se/kissLayer01〜13.wav・lipSmack.wav。出典は assets/CREDITS.md）。
-  //   kissLayer：これらを少しずつずらして重ねる（main.js の playKissLayer。耳拘束のキス・一部の口の技）
+  //   kissLayer：これらを少しずつずらして重ねる（ui/gameAudio.js の playKissLayer。耳拘束のキス・一部の口の技）
   kissLayer01: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
   kissLayer02: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
   kissLayer03: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
@@ -445,7 +446,7 @@ export const SE_TABLE = {
   promiseShatter: { synth: 'promiseShatter', gain: 1.0, spatial: false },      // 約束が砕ける
   companionPeril: { synth: 'companionPeril', gain: 1.0, spatial: true, maxSame: 2, clear: true },   // 仲間の危機（こもらせない）
   companionSlurp: { synth: 'companionSlurp', gain: 0.9, spatial: true, maxSame: 2 },                // 仲間を吸う子の、ちゅるっ
-  // 2026-12-11：主人公が失うときの音（core/lossSynth.js。鳴らす所は ui/lossAudio.js・lossPopup・ui/heroWebLossFx.js・ui/webMini.js）
+  // 2026-12-11：主人公が失うときの音（core/lossSynth.js。鳴らす所は ui/lossAudio.js・lossPopup・ui/webMini.js）
   patienceThread: { synth: 'patienceThread', gain: 1.0, spatial: false, maxSame: 1, clear: true },   // 我慢が段（75・50・25・10%）を下へ越えた
   patienceMelt: { synth: 'patienceMelt', gain: 0.75, spatial: false, maxSame: 2 },                  // 我慢が削れた（まとめて）
   densityThicken: { synth: 'densityThicken', gain: 0.8, spatial: false, maxSame: 2 },               // 経験値が濃くなった（まとめて）

@@ -9,13 +9,14 @@
 //   行き来しても、階はそのまま残る（敵・落ちている物・覚えた地図）。次の階層へ進むと、前の階層は忘れる
 //   続きから上の階で始めたときは、先に下の階を作っておく（castlePrebuildBelow）
 //   数値は仮
-import { TILE, DECO, nearVoid } from './generate.js';
 import { castleLevelOf } from '../data/brothelFloors.js';
 import { CASTLE_QUEEN, CASTLE_VOICE, CASTLE_FALL_VOICE, WATCH_LINES, WATCH_SPOT_LINES, FALL_LINES, CROSS_LINES } from '../data/castleVoice.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { CASTLE_CAST } from '../data/castleCast.js';
 import { chebyshev } from './gridMath.js';
 import { climbOk } from './levels.js';
+import { TILE, DECO } from './tiles.js';
+import { nearVoid } from './stairHalls.js';
 
 /** 階ごとに残しておく、探索側の値（Exploration のフィールド）。仲間・主人公は残さない */
 const FLOOR_KEYS = [

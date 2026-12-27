@@ -3,28 +3,14 @@
 //   クリア後のステージなので、看板のしくみだけを強めにした（HP・吸う量・拘束・我慢を削る量は、ふつうの子と同じ）
 //   ほかのしくみに差しこむところ（札・鈴・おくすり・指わっか）は battle/combatEast.js。HUD の演出は ui/sealTagFx.js・ringStrokeFx.js・syringeFx.js・tipScratchFx.js
 //   主人公は自分では歩かない（引き寄せ・運ぶは、女の子がする）。強い看板の技は、予告 1 ターン（data/eastGirls.js の windup）
-import { webCfg } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
-import { pick } from '../common.js';
-import { weakPct } from '../../weakness.js';
-import { clonesOfFox, isFoxClone, spawnFoxClone, aroundHero, vanishClones } from '../stage4/foxClones.js';
+import { turnOf, heroOf, distTo, kitOf, log, note, weakestPart, sayFrom } from '../common.js';
+import { clonesOfFox, isFoxClone, spawnFoxClone, aroundHero, vanishClones, foxMain } from '../stage4/foxClones.js';
 
-const PARTS = ['bust', 'hip', 'foot', 'hand', 'mouth'];
 const PART_JA = { bust: '胸', hip: 'お尻', foot: '足', hand: '手', mouth: '口' };
-const turnOf = (c) => c.exp?.turnCount ?? 0;
-const cfg = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
-const hero = (c) => c.exp.hero;
-const distTo = (c, e) => chebyshev(e.tx, e.ty, hero(c).tx, hero(c).ty);
-const say = (c, e, key) => { const l = STAGE5_DIALOGUE[e?.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
-const note = (c, text, color = '#ff9fd0', { delay = 0, size = 16, dy = 96 } = {}) => {
-  const h = hero(c);
-  if (h) c.fx({ type: 'callout', delay, x: c.body(h).x, y: c.head(h).y - dy, text, color, size, life: 1.8 });
-};
-const log = (c, text) => c.emit('log', 'girlNote', { text });
+const say = sayFrom(STAGE5_DIALOGUE);
 const busy = (c) => Boolean(c.bound || c.solo || c.defeated || c.choice || c.encore || c.climax?.isClimax?.() || c.exp?.arena);
-/** 主人公のいちばん弱い部位 */
-const weakestPart = (c) => PARTS.reduce((a, b) => (weakPct(c.p, b) > weakPct(c.p, a) ? b : a), PARTS[0]);
 /** 主人公が、いま小さいか */
 const heroSmall = (c) => (c.save.currentRun.shrinkUntil ?? -1) >= turnOf(c);
 /** 「ためらい」：断られたとき、その子の誘いの迷いを代わりに言う */
@@ -35,14 +21,14 @@ const SN = 'sealNymph';
 export const sealNymphKit = {
   id: SN,
   skillHit(e, pl) {
-    if (pl.skillId === 'snSeal') this.sealStart?.(e, cfg(this, SN).sealTurns ?? 8);
+    if (pl.skillId === 'snSeal') this.sealStart?.(e, kitOf(this, SN).sealTurns ?? 8);
     if (pl.skillId === 'snBell') this.bellTagStart?.(e);
     if (pl.skillId === 'snPeel' && this.sealOn?.()) this.sealClear?.('peel', e);
   },
   /** 誘い：受けると札がのびる（無ければ貼られる）・濃さ +。断ると、札の字が一瞬「欲」に変わる（ためらい） */
   choice(e, skillId, answer) {
     if (skillId !== 'snAsk') return;
-    const C = cfg(this, SN);
+    const C = kitOf(this, SN);
     if (answer === 'accept' || answer === 'timeout') {
       this.sealExtend?.(e, C.askTurns ?? 3);
       this.addDensity?.(C.askDensity ?? 30, { noMpCut: true });
@@ -78,9 +64,8 @@ const YF = 'yuFox';
 const YF_MAIN_ONLY = new Set(['yfClone', 'yfBig', 'yfUlt', 'yfCenter', 'yfAsk', 'yfSig']);
 /** となり（主人公の）の分身の数 */
 const clonesNearHero = (c, main) => clonesOfFox(c, main).filter((u) => distTo(c, u) <= 1).length;
-const mainOf = (c, u) => (isFoxClone(u) ? c.exp.units.find((x) => x.id === u.foxCloneOf && x.hp > 0) ?? null : u);
 function foxSplit(c, e, n) {
-  const C = cfg(c, YF);
+  const C = kitOf(c, YF);
   const spots = aroundHero(c).sort(() => Math.random() - 0.5);
   let made = 0;
   for (const t of spots) {
@@ -95,7 +80,7 @@ export const yuFoxKit = {
   id: YF,
   skillHit(e, pl) {
     if (pl.skillId === 'yfClone' && !isFoxClone(e)) {
-      const n = foxSplit(this, e, cfg(this, YF).clonePer ?? 2);
+      const n = foxSplit(this, e, kitOf(this, YF).clonePer ?? 2);
       if (n) { say(this, e, 'clone'); note(this, `分身の術……（${clonesOfFox(this, e).length} 体）`, '#8fc8ff'); }
     }
     if (pl.skillId === 'yfBig' && !isFoxClone(e)) say(this, e, 'hug');
@@ -107,7 +92,7 @@ export const yuFoxKit = {
   /** 入れ替わり：本体を叩くと、swapEvery ターンに 1 回、近くの分身と入れ替わる（叩いたのは分身） */
   defendSelf(e) {
     if (isFoxClone(e)) return null;
-    const C = cfg(this, YF);
+    const C = kitOf(this, YF);
     if (turnOf(this) - (e.foxSwapAt ?? -99) < (C.swapEvery ?? 4)) return null;
     const cl = clonesOfFox(this, e).filter((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 3).sort((a, b) => chebyshev(a.tx, a.ty, e.tx, e.ty) - chebyshev(b.tx, b.ty, e.tx, e.ty))[0];
     if (!cl) return null;
@@ -131,20 +116,20 @@ export const yuFoxKit = {
   /** 九尾の抱擁：となりの分身 1 体ごとに、吸う量 +hugPer */
   drainMul(e, skillId) {
     if (skillId !== 'yfBig' && skillId !== 'yfUlt') return 1;
-    const main = mainOf(this, e) ?? e;
-    return 1 + (cfg(this, YF).hugPer ?? 0.3) * clonesNearHero(this, main);
+    const main = foxMain(this, e) ?? e;
+    return 1 + (kitOf(this, YF).hugPer ?? 0.3) * clonesNearHero(this, main);
   },
   /** しっぽ巻き：となりの分身 1 体ごとに、強く */
   bindMul(e, b) {
     if (b?.skillId !== 'yfTail') return 1;
-    const main = mainOf(this, e) ?? e;
-    return 1 + (cfg(this, YF).tailPer ?? 0.2) * clonesNearHero(this, main);
+    const main = foxMain(this, e) ?? e;
+    return 1 + (kitOf(this, YF).tailPer ?? 0.2) * clonesNearHero(this, main);
   },
   /** 誘い：受けると、目を閉じて待ってしまう。分身が増えて囲む */
   choice(e, skillId, answer) {
     if (skillId !== 'yfAsk' || isFoxClone(e)) return;
     if (answer === 'accept' || answer === 'timeout') {
-      const C = cfg(this, YF);
+      const C = kitOf(this, YF);
       const n = foxSplit(this, e, C.askClones ?? 2);
       if (n) note(this, `目を閉じて待っていたら……分身が ${n} 体、まわりに`, '#8fc8ff', { size: 17 });
     } else if (answer === 'resist') {
@@ -159,7 +144,7 @@ export const yuFoxKit = {
     const clone = isFoxClone(e);
     const main = clone ? null : e;
     const n = main ? clonesOfFox(this, main).length : 0;
-    const max = cfg(this, YF).cloneMax ?? 4;
+    const max = kitOf(this, YF).cloneMax ?? 4;
     for (const a of actions) {
       if (clone && YF_MAIN_ONLY.has(a.skillId)) { a.weight = 0; continue; }
       if (a.skillId === 'yfClone') a.weight = n < max && dist <= 4 ? a.weight * (n ? 3 : 9) : 0;   // 分身が得意：いないうちは、まず分身
@@ -177,7 +162,7 @@ export const fallenPaladinKit = {
   act(e) {
     if (busy(this) || e.hp <= 0) return false;
     if (e.intent?.skillId) return false;   // 予告した技は、そのまま
-    const C = cfg(this, FP);
+    const C = kitOf(this, FP);
     const d = distTo(this, e);
     if (d < 2 || d > (C.ringR ?? 5)) return false;
     if (!this.exp.map.isVisible(e.tx, e.ty)) return false;   // 壁の陰・見えない所：輪は止まる
@@ -230,16 +215,16 @@ export const nurseImpKit = {
   },
   /** カルテの部位を狙う：その子の技は、よく効く */
   drainMul(e) {
-    return e.chartPart ? cfg(this, NI).chartMul ?? 1.25 : 1;
+    return e.chartPart ? kitOf(this, NI).chartMul ?? 1.25 : 1;
   },
   choice(e, skillId, answer) {
     if (skillId !== 'niAsk') return;
-    if (answer === 'accept' || answer === 'timeout') this.doseAdd?.(e, cfg(this, NI).askDose ?? 2);
+    if (answer === 'accept' || answer === 'timeout') this.doseAdd?.(e, kitOf(this, NI).askDose ?? 2);
     else if (answer === 'resist') waver(this, e);
   },
   weights(e, actions) {
     const dose = this.eastDose?.() ?? 0;
-    const max = cfg(this, NI).doseMax ?? 3;
+    const max = kitOf(this, NI).doseMax ?? 3;
     for (const a of actions) {
       if (a.skillId === 'niShot') a.weight = dose < max ? a.weight * 3 : a.weight * 0.2;
       if (a.skillId === 'niFall') a.weight = this.fallBoostOn?.() ? 0 : a.weight * 2;
@@ -254,7 +239,7 @@ function shrinkBy(c, e, turns) {
   const n = turns + (c.markAdd?.('shrinkTurns') ?? 0);
   run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turnOf(c)) + n;   // 重ねがけで、さらにのびる
   const left = run.shrinkUntil - turnOf(c);
-  const h = hero(c);
+  const h = heroOf(c);
   const hb = c.body(h);
   c.fx({ type: 'ring', x: hb.x, y: hb.y - 16, r: 70, color: '#ffffff', width: 4, alpha: 0.9, life: 0.7 });
   c.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart'], colors: ['#ffffff', '#9fd0ff', '#ff9fd0'], count: 18, r0: 80, r1: 6, turns: 1.2, life: 0.8, size: [4, 8], glow: true });
@@ -267,21 +252,21 @@ function shrinkBy(c, e, turns) {
 export const pandaMaidKit = {
   id: PM,
   skillHit(e, pl) {
-    if (pl.skillId === 'pmShrink') shrinkBy(this, e, cfg(this, PM).shrinkTurns ?? 10);
+    if (pl.skillId === 'pmShrink') shrinkBy(this, e, kitOf(this, PM).shrinkTurns ?? 10);
   },
   /** 小さいあいだ：彼女の技は、ぜんぶ強い */
   drainMul(e) {
-    return heroSmall(this) ? cfg(this, PM).smallMul ?? 1.3 : 1;
+    return heroSmall(this) ? kitOf(this, PM).smallMul ?? 1.3 : 1;
   },
   /** 小さいあいだの拘束：抜け出す手間 ×escapeMul。抱っこは、哺乳瓶 */
   bindStart(e, skillId) {
     if (!this.bound) return;
-    if (heroSmall(this)) this.bound.styleEscapeMul = (this.bound.styleEscapeMul ?? 1) * (cfg(this, PM).escapeMul ?? 1.5);
+    if (heroSmall(this)) this.bound.styleEscapeMul = (this.bound.styleEscapeMul ?? 1) * (kitOf(this, PM).escapeMul ?? 1.5);
     if (skillId === 'pmHold') { say(this, e, 'hold'); this.emit('se', { id: 'carryLift', gain: 0.8 }); }
   },
   choice(e, skillId, answer) {
     if (skillId !== 'pmAsk') return;
-    const C = cfg(this, PM);
+    const C = kitOf(this, PM);
     if (answer === 'accept' || answer === 'timeout') {
       // 我慢はすこし戻る。そのかわり濃さが大きく上がり、小さいのがのびる（差し引き損）
       const hs = this.hs;
@@ -308,7 +293,7 @@ export const pandaMaidKit = {
 const GB = 'goldBikini';
 /** 先っぽカリカリ：濃さの管の先っぽを、ネイルで n 回。もみもみが重なっているほど、よく上がる */
 function tipScratch(c, e, n) {
-  const C = cfg(c, GB);
+  const C = kitOf(c, GB);
   const stacks = c.kneadOn?.() ? c.knead?.stacks ?? 0 : 0;
   const per = (C.scratchDensity ?? 14) * (1 + (C.kneadSyn ?? 0.3) * stacks);
   const color = c.theme(e)?.main ?? '#ffc23a';
@@ -327,11 +312,11 @@ function tipScratch(c, e, n) {
 export const goldBikiniKit = {
   id: GB,
   skillHit(e, pl) {
-    if (pl.skillId === 'gbScratch') tipScratch(this, e, cfg(this, GB).scratchN ?? 3);
+    if (pl.skillId === 'gbScratch') tipScratch(this, e, kitOf(this, GB).scratchN ?? 3);
   },
   choice(e, skillId, answer) {
     if (skillId !== 'gbAsk') return;
-    if (answer === 'accept' || answer === 'timeout') tipScratch(this, e, (cfg(this, GB).scratchN ?? 3) * (cfg(this, GB).askScratch ?? 2));
+    if (answer === 'accept' || answer === 'timeout') tipScratch(this, e, (kitOf(this, GB).scratchN ?? 3) * (kitOf(this, GB).askScratch ?? 2));
     else if (answer === 'resist') { note(this, '「ふーん」（ネイルを見せびらかして笑う）', '#ffc23a', { size: 16 }); waver(this, e); }
   },
   weights(e, actions, dist) {

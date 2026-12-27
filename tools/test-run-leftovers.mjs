@@ -15,7 +15,7 @@ const { createStageFlow } = await import('../src/ui/stageFlow.js');
 const { applyDream } = await import('../src/battle/dream.js');
 
 const no = () => {};
-/** ゲームを開いた（save から、探索・戦闘を作る）。main.js の、拠点とステージの部分だけ */
+/** ゲームを開いた（save から、探索・戦闘を作る）。src/app の、拠点とステージの部分だけ */
 function boot(save) {
   const exp = new Exploration(B, save);
   const c = exp.combat;
@@ -174,7 +174,7 @@ const start = (stage = 'dungeon') => { const g = boot(createDefaultSave()); g.ex
   g.enter('dungeon');
   assert.equal(g.save.currentRun.gold, B.dream.againGold);
 }
-// 10. 「あとで」の番号：拠点に戻る・入るたびに進む（main.js が、前の冒険の「あとで」を捨てる目印）
+// 10. 「あとで」の番号：拠点に戻る・入るたびに進む（app/wire/bound.js が、前の冒険の「あとで」を捨てる目印）
 {
   const g = start();
   const n = g.c.runEpoch;
@@ -183,7 +183,7 @@ const start = (stage = 'dungeon') => { const g = boot(createDefaultSave()); g.ex
   const m = g.c.runEpoch;
   g.enter('dungeon');
   assert.ok(g.c.runEpoch > m);
-  assert.match(fs.readFileSync(path.join(root, 'main.js'), 'utf8'), /combat\.runEpoch === run/);
+  assert.match(fs.readFileSync(path.join(root, 'app/wire/bound.js'), 'utf8'), /combat\.runEpoch === run/);
 }
 console.log(`run leftovers: ok（冒険の記録の項目 ${keys.size} 個を確かめた）`);
 process.exit(0);

@@ -2,12 +2,11 @@
 // サキュバス学園の子の HUD の演出（ui/academyFx.js と、子ごとの ui/*Fx.js）で、みんなが使う小さな部品。
 //   体の部分（胸・お尻・足・唇）は、まずコードで描いた仮の絵（docs/academy/design.md の 3）。画像が届いたら、差し替える。
 //   大きさの目安：濃さの管が、約 13cm（管の高さ 170 のとき、1cm ≒ 13）。
+import { clamp01, lerp } from '../core/util.js';
 export const SKIN = { light: '#fff0ea', mid: '#ffd9cf', shade: '#f7b3b0', deep: '#e58a96', line: 'rgba(200, 96, 120, 0.55)' };
 export const PINK = { hot: '#ff2d86', main: '#ff6fb5', soft: '#ffb3d9', pale: '#ffe4f2', ink: '#c2185b' };
 export const NODE_BLUE = '#7ff0ff';
 
-export const clamp01 = (v) => Math.max(0, Math.min(1, v));
-export const lerp = (a, b, k) => a + (b - a) * k;
 export const easeOut = (k) => 1 - (1 - clamp01(k)) ** 3;
 export const easeInOut = (k) => { const x = clamp01(k); return x < 0.5 ? 4 * x * x * x : 1 - ((-2 * x + 2) ** 3) / 2; };
 /** 0 → 1 → 0（山なり） */

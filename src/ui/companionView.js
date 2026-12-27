@@ -19,8 +19,7 @@ import { Life } from './spriteLife.js';
 import { el, button, closeButton, typewriter, floatAnim, slideIn } from './uiKit.js';
 import { MONK_COURSES, previewGain, applyTrain, trainReady } from '../battle/heroTrain.js';
 import { gainLine } from './heroTrainView.js';
-
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
+import { pickSafe } from '../core/util.js';
 
 /** 穢れのゲージ（2026-12-03） */
 function kegareBar(v = 0, w = 160) {
@@ -74,21 +73,27 @@ export function mageTopics(B) {
 
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
 export function figureOf(id, scale = 4, C = COMPANIONS[id]) {   // C：仲間でない子（淫魔のおねえさん。2026-12-09）は、色と spriteId を渡す
-  const sheet0 = getSpriteSheet(C.spriteId);
-  const fw = (sheet0?.meta?.frameW ?? 64) / (sheet0?.meta?.scale ?? 1);   // ワールドの大きさ（細かいシートでも 64×96）
-  const fh = (sheet0?.meta?.frameH ?? 96) / (sheet0?.meta?.scale ?? 1);
   const cv = document.createElement('canvas');
-  cv.width = fw * scale;
-  cv.height = fh * scale;
-  Object.assign(cv.style, { width: `${fw * scale}px`, height: `${fh * scale}px`, maxHeight: '46vh', objectFit: 'contain', imageRendering: 'pixelated', filter: `drop-shadow(0 0 18px ${C.ring}88)` });
+  let fw = 0, fh = 0;
+  const fit = (meta) => {   // ワールドの大きさ（細かいシートでも 64×96）。絵を、あとから読めたときも合わせる（2026-12-27）
+    const w = (meta?.frameW ?? 64) / (meta?.scale ?? 1), h = (meta?.frameH ?? 96) / (meta?.scale ?? 1);
+    if (w === fw && h === fh) return;
+    fw = w; fh = h;
+    cv.width = fw * scale;
+    cv.height = fh * scale;
+    Object.assign(cv.style, { width: `${fw * scale}px`, height: `${fh * scale}px` });
+    cv.getContext('2d').imageSmoothingEnabled = false;   // 大きさを変えると、戻ってしまう
+  };
+  fit(getSpriteSheet(C.spriteId)?.meta);
+  Object.assign(cv.style, { maxHeight: '46vh', objectFit: 'contain', imageRendering: 'pixelated', filter: `drop-shadow(0 0 18px ${C.ring}88)` });
   const g = cv.getContext('2d');
-  g.imageSmoothingEnabled = false;
   let raf = 0;
   const t0 = performance.now();
   const life = new Life();   // まばたきと髪の揺れ（2026-12-25）
   const draw = () => {
     g.clearRect(0, 0, cv.width, cv.height);
     const sheet = getSpriteSheet(C.spriteId);   // 見た目を変えたら、すぐ替わる（2026-12-04）
+    if (sheet) fit(sheet.meta);
     if (sheet) {
       g.save();
       g.scale(scale, scale);
@@ -186,7 +191,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     tw?.skip();
     tw = typewriter(text, `「${line ?? ''}」`, { onDone: () => { more.style.opacity = '1'; if (extra) note.textContent = extra; } });
   };
-  const say = (key, extra = '') => speak(pick(C.lines[key]), extra);
+  const say = (key, extra = '') => speak(pickSafe(C.lines[key]), extra);
   win.addEventListener('click', () => tw?.skip());
 
   function render() {
@@ -219,11 +224,11 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     sub.textContent = '';
     if (!trainReady(p)) {
       playSE('tick');
-      speak(pick(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、あたしもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
+      speak(pickSafe(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、あたしもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
       return;
     }
     playSE('heartPop');
-    speak(pick(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ あたし、なんでも教えるよ！']));
+    speak(pickSafe(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ あたし、なんでも教えるよ！']));
     acts.textContent = '';
     menuHead.textContent = '― どの型で、稽古する？（1 周に 1 回）';
     let d = 0;
@@ -233,7 +238,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
         const got = applyTrain(p, B, c.gain);
         if (!got.length) return;
         playSE('learn');
-        speak(pick(c.lines), `鍛えた：${got.map(gainLine).join('・')}`);
+        speak(pickSafe(c.lines), `鍛えた：${got.map(gainLine).join('・')}`);
         onChange?.();
         render();
       }, { color: c.color, disabled: !rows.length, delay: (d += 0.04) }));
@@ -307,22 +312,22 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     acts.textContent = '';
     sub.textContent = '';
     menuHead.textContent = '― 告解';
-    if (!girls.length && !accepts) { speak(pick(L.none)); sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0' })); return; }
+    if (!girls.length && !accepts) { speak(pickSafe(L.none)); sub.append(choiceCard('←', 'もどる', '', () => { say('greet'); render(); }, { color: '#d8c8e0' })); return; }
     const tier = () => ((st.kegare ?? 0) >= 60 ? 'lewd' : (st.kegare ?? 0) >= 30 ? 'mid' : 'pure');
     const fill = (t, g) => t.replaceAll('{girl}', g?.name ?? 'あの子').replaceAll('{n}', String(g?.climaxes ?? 0)).replaceAll('{exp}', Math.round(g?.exp ?? 0).toLocaleString('ja-JP'));
-    const steps = [pick(L.intro)];
+    const steps = [pickSafe(L.intro)];
     for (const g of girls.slice(0, 3)) {
-      if (g.climaxes > 0) steps.push(fill(pick(L.climax), g));
-      if (g.exp > 0) steps.push(fill(pick(L.exp), g));
+      if (g.climaxes > 0) steps.push(fill(pickSafe(L.climax), g));
+      if (g.exp > 0) steps.push(fill(pickSafe(L.exp), g));
     }
-    if (accepts > 0) steps.push(pick(L.accept));
+    if (accepts > 0) steps.push(pickSafe(L.accept));
     const climaxes = girls.reduce((n, g) => n + (g.climaxes ?? 0), 0);
     let i = 0;
     const next = () => {
       sub.textContent = '';
       if (i < steps.length) {
         const line = steps[i];
-        speak(line, i > 0 ? pick(L.react[tier()]) : '');
+        speak(line, i > 0 ? pickSafe(L.react[tier()]) : '');
         i += 1;
         sub.append(choiceCard('…', '……うなずく', i === 1 ? '勇者さまは、何も言わない' : '', () => { playSE('tick'); next(); }, { color: '#c9a6ff', primary: true }));
         return;
@@ -340,11 +345,11 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
           const w = ENEMY_ATTR(g.sid);
           if (WEAKNESSES[w]) { p.weak ??= {}; p.weak[w] = Math.round(((p.weak[w] ?? 0) + (E.detailWeak ?? 2)) * 100) / 100; }
           confess?.({ detail: true });
-          speak(pick(L.detailYes), `思い出してしまった……（${WEAKNESSES[w]?.label ?? '弱さ'}が深まった）`);
+          speak(pickSafe(L.detailYes), `思い出してしまった……（${WEAKNESSES[w]?.label ?? '弱さ'}が深まった）`);
           sub.textContent = '';
           sub.append(choiceCard('…', '……うなずく', '', () => absolve(), { color: '#c9a6ff', primary: true }));
         }, { color: '#ff6fb8' }),
-        choiceCard('…', '首を振る', '', () => { speak(pick(L.detailNo)); sub.textContent = ''; sub.append(choiceCard('…', '……うなずく', '', () => absolve(), { color: '#c9a6ff', primary: true })); }, { color: '#d8c8e0', delay: 0.05 })
+        choiceCard('…', '首を振る', '', () => { speak(pickSafe(L.detailNo)); sub.textContent = ''; sub.append(choiceCard('…', '……うなずく', '', () => absolve(), { color: '#c9a6ff', primary: true })); }, { color: '#d8c8e0', delay: 0.05 })
       );
     };
     const absolve = () => {
@@ -362,7 +367,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       st.confessReady = false;
       confess?.({ absolved: true });
       playSE('holyChime');
-      speak(pick(L.absolve), `${extra ? extra + '・' : ''}僧侶ちゃんの穢れ +${Math.round(add)}（勇者さまの罪を、代わりに背負った）`);
+      speak(pickSafe(L.absolve), `${extra ? extra + '・' : ''}僧侶ちゃんの穢れ +${Math.round(add)}（勇者さまの罪を、代わりに背負った）`);
       onChange?.();
       sub.append(choiceCard('←', 'もどる', '', () => render(), { color: '#d8c8e0' }));
     };
@@ -472,7 +477,7 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
       r.append(faceOf(id, 56), info,
         button(st.join ? '同行する ✓' : '待っている', () => {
           st.join = !st.join;
-          line.textContent = `${C.name}「${pick(C.lines[st.join ? 'accept' : 'stay'])}」`;
+          line.textContent = `${C.name}「${pickSafe(C.lines[st.join ? 'accept' : 'stay'])}」`;
           playSE(st.join ? 'holyChime' : 'tick');
           onChange?.();
           render();
@@ -482,7 +487,7 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
   }
   render();
   const going = ids.filter((id) => p.companions[id]?.join);
-  line.textContent = going.length ? `${COMPANIONS[going[0]].name}「${pick(COMPANIONS[going[0]].lines.confirmGo)}」` : 'だれも連れていかない（ひとりで行く）';
+  line.textContent = going.length ? `${COMPANIONS[going[0]].name}「${pickSafe(COMPANIONS[going[0]].lines.confirmGo)}」` : 'だれも連れていかない（ひとりで行く）';
   panel.append(line);
   const btns = el('div', '', { display: 'flex', gap: '10px', justifyContent: 'flex-end' });
   btns.append(button('やめる（Esc）', () => finish(false)), button('このまま出発（Enter）', () => finish(true), { primary: true }));
@@ -567,8 +572,8 @@ export function openCompanionChat({ B, save, speaker, listener, playSE = () => {
   const ks = p.companions?.[speaker]?.kegare ?? 0;
   const girl = Object.values(save.currentRun?.lossLedger?.girls ?? {}).sort((x, y) => (y.exp ?? 0) - (x.exp ?? 0))[0]?.name ?? 'あの子';
   const fill = (t) => t.replaceAll('{girl}', girl).replaceAll('{s}', S.name).replaceAll('{l}', Lc.name);
-  const talk = pick(CHAT_TALKS[speaker] ?? []) ?? [];
-  const lines = [...talk.map(([w, t]) => ({ who: w === 's' ? speaker : listener, text: fill(t) })), { who: listener, text: pick(CHAT_NOTICED[listener]), noticed: true }, { who: speaker, text: pick(CHAT_NOTICED[speaker]), noticed: true }];
+  const talk = pickSafe(CHAT_TALKS[speaker] ?? []) ?? [];
+  const lines = [...talk.map(([w, t]) => ({ who: w === 's' ? speaker : listener, text: fill(t) })), { who: listener, text: pickSafe(CHAT_NOTICED[listener]), noticed: true }, { who: speaker, text: pickSafe(CHAT_NOTICED[speaker]), noticed: true }];
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', fontFamily: B.ui.fontFamily, color: '#fff', cursor: 'pointer',
     background: `radial-gradient(ellipse at 30% 40%, ${S.ring}22, transparent 50%), radial-gradient(ellipse at 70% 40%, ${Lc.ring}22, transparent 50%), rgba(8,5,12,.9)`, backdropFilter: 'blur(5px)'
@@ -658,7 +663,7 @@ function fallenWebPanel(B, st, fid, C) {
   return box;
 }
 
-/** 立ち絵の穢れ（main.js がセーブを見て決める） */
+/** 立ち絵の穢れ（src/app がセーブを見て決める） */
 export function setCompanionKegareOf(fn) {
   figureOf.kegareOf = fn;
 }

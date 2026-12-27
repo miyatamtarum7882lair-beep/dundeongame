@@ -1,6 +1,6 @@
 // File: src/ui/academyFx.js
 // サキュバス学園の子（2026-12-18。docs/academy/design.md）の HUD の演出の、まとめ役。
-//   combat の 'aca'（{ key, phase, ... }。battle/combatAcademy.js）を、その子の演出へ配る。main.js は、ここだけを呼ぶ：
+//   combat の 'aca'（{ key, phase, ... }。battle/combatAcademy.js）を、その子の演出へ配る。src/app は、ここだけを呼ぶ：
 //     event・update・clear／labelKeys（管の上の右に積む札）／tubeSwing（管の揺れ）／squash（オーブの伸び縮み）／
 //     drawBack（レベルのオーブの後ろ）・drawOverLevel（レベルのオーブのあと・EXP の札の前）・draw（いちばん前）
 //   演出は、どれも、ゲージ・オーブの上に直接描く（別の窓や一枚絵にしない）。画面は揺らさない・点滅させない・主人公は覆わない。
@@ -78,7 +78,7 @@ export class AcademyFx {
     this.flex = { x: 0, vx: 0, tip: 0, vtip: 0 };   // 管の弾力（2026-12-22）：先端の横ずれ・縦ずれと、その速さ
   }
 
-  /** いま、絶頂の最中か（main.js が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
+  /** いま、絶頂の最中か（src/app が、毎コマ知らせる）。始まった瞬間に、胸が管をはさんでいれば、谷間に雫を残す */
   climax(on) {
     if (on && !this.wasClimax && this.tubePinched()) this.drips.splash(9, true);   // 絶頂の拍は、筋を長く・多く（2026-12-23）
     this.climaxOn = on;   // 絶頂のあいだ、はさむ力の上乗せ（tubeBust の climaxPinch。update で出し入れ）
@@ -148,7 +148,7 @@ export class AcademyFx {
     F.tip = Math.max(-8, Math.min(8, F.tip));
   }
 
-  /** 管の先の弾み（main.js が densityGauge.draw へ渡す）。{ x：先端の横ずれ px・tip：先端の縦ずれ px（＋で下） } */
+  /** 管の先の弾み（src/app が densityGauge.draw へ渡す）。{ x：先端の横ずれ px・tip：先端の縦ずれ px（＋で下） } */
   tubeFlex() {
     return TUBE_FLEX_ON ? { x: this.flex.x, tip: this.flex.tip } : { x: 0, tip: 0 };
   }
@@ -157,7 +157,7 @@ export class AcademyFx {
     return Object.values(this.fx).some((f) => f.active());
   }
 
-  /** 札を出している演出（main.js が、管の上の右に、上から順に積む） */
+  /** 札を出している演出（src/app が、管の上の右に、上から順に積む） */
   labelKeys() {
     return ACADEMY_FX_KEYS.filter((k) => this.fx[k].labelOn?.());
   }
@@ -167,7 +167,7 @@ export class AcademyFx {
     return this.fx.hipSway.tubeSwing();
   }
 
-  /** 胸が、濃さの管をはさんでいる（乳圧・ぱふぱふ・谷間・天秤）。main.js が、そのあいだ、管を小さくする */
+  /** 胸が、濃さの管をはさんでいる（乳圧・ぱふぱふ・谷間・天秤）。src/app が、そのあいだ、管を小さくする */
   tubePinched() {
     return Object.values(this.fx).some((f) => f.pinching?.());
   }

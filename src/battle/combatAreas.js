@@ -8,10 +8,10 @@
 //     ・踏むと、ぬちゃっと足を取られる（知らせだけ。動きは止めない）。上にいるターンの終わりに、我慢が削れ、ときどき経験値がこぼれる
 //     ・溜まり場の上の子は、技が ×powerMul
 //     ・はじめて近づくと、溜まり場から黒い粘液の子が這い出てくる（溜まり場ごとに 1 回）
-import { DECO } from '../dungeon/generate.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { pick } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const SHOW_LINES = [
   'ショータイム♡ ……ほら、目を離しちゃだめ',

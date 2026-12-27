@@ -1,7 +1,7 @@
 // File: tools/map-tour.mjs
 // マップめぐり（2026-12-24）：ステージのマップを、ひとつずつ同じ条件（同じ種・同じ立ち位置）で撮る。景色（天候・時刻・光）を直す前と後を見くらべる
 //   node tools/map-tour.mjs --out 出す先 [--maps dungeon:stone,meadow:forest]（無ければ全部。ステージの名前だけなら、そのステージ全部）
-//     [--views a,b,c]（a：いちばん大きな部屋の手前・b：2 番目の部屋・c：始まりの場所・s：光の差しこむ所・w：窓の前・u：地下） [--seed 7] [--sec 1.2] [--girls 2]
+//     [--views a,b,c]（a：いちばん大きな部屋の手前・b：2 番目の部屋・c：始まりの場所・s：光の差しこむ所・w：窓の前・u：地下・h：高い所の手前の面がよく見える所・j：段か梯子の前・k：置き物の種類が多い所・l：水ぎわ） [--seed 7] [--sec 1.2] [--girls 2]
 //     [--floor 3]（階。時刻が変わる。最後の階・階で決まるマップには効かない） [--grid]（まわりの地図の文字）
 //     [--hud]（画面の表示も入れて撮る。ふつうは、マップだけ）
 import fs from 'node:fs';
@@ -58,7 +58,7 @@ async function main() {
           const rooms = (m.rooms ?? []).slice().sort((a, b) => b.w * b.h - a.w * a.h);
           const spot = (r) => r && near(r.x + r.w / 2, r.y + r.h * 0.72);
           const o = { a: spot(rooms[0]) ?? { x: ex.hero.tx, y: ex.hero.ty }, b: spot(rooms[1]), c: { x: ex.hero.tx, y: ex.hero.ty }, d: spot(rooms[2]), e: spot(rooms[3]), f: spot(rooms[4]) };
-          const R = await import('/src/ui/dungeonRealism.js');
+          const R = { ...await import('/src/ui/dungeonRealism.js'), ...await import('/src/ui/realism/places.js') };
           const L = R.realismOf(m); const sh = R.shaftsOf(m, L, g.B.tile.size).find((s) => !s.under);
           if (sh) o.s = near(sh.tx, sh.ty + 2);
           const W2 = await import('/src/ui/windowLight.js'); const PC = g.B.render.persp; g.renderOnce?.();
@@ -66,6 +66,40 @@ async function main() {
           const wb = wl.map((w) => ({ w, n: wl.filter((q) => q.y === w.y && Math.abs(q.x - w.x) < 9).length + (w.add ? 2 : 0) + (W(w.x, w.y + 3) && W(w.x, w.y + 5) ? 3 : 0) })).sort((p, q) => q.n - p.n)[0];
           if (wb) o.w = near(wb.w.x, wb.w.y + 5);
           const U = m.under; if (U) { const q = (U.walks ?? U.tiles ?? []).filter((t) => m.heightAt(t.x, t.y) < 0); if (q.length) o.u = q[q.length >> 1]; }
+          // h・j（2026-12-27）：高低差の見える所
+          { const L2 = await import('/src/dungeon/levels.js'); const top = (x, y) => (x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : L2.standTop(m, x, y));
+            const wall = (x, y) => m.tiles[y * m.w + x] === 0 && !(m.height?.[y * m.w + x] > 0);
+            let bh = null, bj = null;
+            for (let y = 6; y < m.h - 2; y++) for (let x = 6; x < m.w - 6; x++) {
+              if (!W(x, y) || L2.stairAt(m, x, y)) continue;
+              let n = 0, st = 0;
+              for (let yy = y - 5; yy <= y - 1; yy++) for (let xx = x - 6; xx <= x + 6; xx++) {
+                const t = top(xx, yy); if (t > 0 && !wall(xx, yy)) { if (yy + 1 < y && top(xx, yy + 1) < t && !wall(xx, yy + 1)) n += t; else if (top(xx - 1, yy) < t || top(xx + 1, yy) < t) n += t * 0.4; }
+                if (L2.stairAt(m, xx, yy)?.top > 0 && Math.abs(xx - x) <= 4) st += 1;
+              }
+              let front = 0; for (let k = 1; k <= 2; k++) if (top(x, y - k) > 0 || wall(x, y - k)) front++;
+              const sc = n - front * 3;
+              if (n > 3 && (!bh || sc > bh.sc)) bh = { x, y, sc };
+              const sj = Math.min(st, 3) * 6 + n * 0.5 - front * 3;
+              if (st && (!bj || sj > bj.sc)) bj = { x, y, sc: sj };
+            }
+            if (bh) o.h = bh; if (bj && !(bh && Math.abs(bj.x - bh.x) + Math.abs(bj.y - bh.y) < 4)) o.j = bj; }
+          { // k・l（2026-12-27）：置き物の多い所・水ぎわ
+            const D3 = await import('/src/ui/district3d.js'); const { DECO } = await import('/src/dungeon/tiles.js'); const wet = new Set([DECO.LAKE, DECO.ONSEN, DECO.POOLW, DECO.WATER]);
+            let bk = null, bl = null;
+            for (let y = 6; y < m.h - 2; y++) for (let x = 6; x < m.w - 6; x++) {
+              if (!W(x, y)) continue;
+              const kinds = new Map(); let n = 0, edge = 0;
+              for (let yy = y - 5; yy <= y; yy++) for (let xx = x - 5; xx <= x + 5; xx++) {
+                const d = m.decoAt(xx, yy);
+                if (wet.has(d)) { if (!wet.has(m.decoAt(xx, yy - 1))) edge += 2; if (!wet.has(m.decoAt(xx - 1, yy)) || !wet.has(m.decoAt(xx + 1, yy))) edge++; } else if (d && m.tiles[yy * m.w + xx] === 0 && D3.furnOf(d)) { kinds.set(d, (kinds.get(d) ?? 0) + 1); n++; }
+              }
+              let front = 0; for (let k = 1; k <= 2; k++) if (m.tiles[(y + k) * m.w + x] === 0) front++;
+              const sk = kinds.size * 5 + Math.min(n, 14) - front * 4;
+              if (n && (!bk || sk > bk.sc)) bk = { x, y, sc: sk };
+              if (edge && (!bl || edge - front * 4 > bl.sc)) bl = { x, y, sc: edge - front * 4 };
+            }
+            if (bk) o.k = bk; if (bl) o.l = bl; }
           o.info = m.terrain + ' ' + (m.mansionLook ?? '') + (m.castleLook ?? '') + ' ' + m.w + 'x' + m.h;
           return o;`);
         if (!spots) { console.log(`  ✗ ${stage}:${id} 作れない`); bad++; continue; }
@@ -83,6 +117,7 @@ async function main() {
           if (has('hud')) await p.shot(`${stage}_${id}_${v}`, { scale: 2 / 3 });
           else {   // マップだけ（画面の表示・知らせは入れない）：ドットの層をそのまま
             const url = await p.run(`${p.G} g.worldCover.off = true; g.renderOnce(); g.worldCover.off = false; return document.querySelector('canvas').toDataURL('image/jpeg', 0.92);`);
+            if (typeof url !== 'string') { bad++; console.log(`  ✗ ${stage}:${id} ${v} 絵が作れない`, url); for (const e of p.problems.slice(-3)) console.log(`    ${e.kind}: ${e.text}`); continue; }
             fs.writeFileSync(path.join(out, `${stage}_${id}_${v}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
           }
         }

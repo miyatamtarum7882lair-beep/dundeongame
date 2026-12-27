@@ -5,6 +5,7 @@ import {
 } from '../core/flashbackMath.js';
 import { tintFor } from '../data/flashbackRules.js';
 import { rand } from '../core/util.js';
+import { roundHeartPath } from './drawKit.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const TAU = Math.PI * 2;
@@ -15,15 +16,6 @@ function svgNode(tag, attrs) {
   const node = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   return node;
-}
-
-// 中心 (cx, cy)、s は幅のおよそ半分
-function heartPath(g, cx, cy, s) {
-  g.beginPath();
-  g.moveTo(cx, cy + s * 0.9);
-  g.bezierCurveTo(cx - s * 1.3, cy + s * 0.1, cx - s * 0.9, cy - s * 0.9, cx, cy - s * 0.35);
-  g.bezierCurveTo(cx + s * 0.9, cy - s * 0.9, cx + s * 1.3, cy + s * 0.1, cx, cy + s * 0.9);
-  g.closePath();
 }
 
 export class FlashbackFx {
@@ -241,14 +233,14 @@ export class FlashbackFx {
       if (alpha <= 0.003) continue;
       g.strokeStyle = `rgba(${lightRgb}, ${alpha.toFixed(4)})`;
       g.lineWidth = Math.max(1, h.lineWidthPx * 0.6 * (1 - u));
-      heartPath(g, cx, cy, half);
+      roundHeartPath(g, cx, cy, half);
       g.stroke();
     }
 
     // 大きなハート: 淡い塗りと縁取り。拍の瞬間に大きさだけ膨らむ
     if (level > 0.003) {
       const s = Math.max(h.sizePx / 2, artR * 1.05) * beatScale(a.age, times, h);
-      heartPath(g, cx, cy, s);
+      roundHeartPath(g, cx, cy, s);
       if (!a.art) {   // 絵があるときは、塗らない（縁どりだけ）
         g.fillStyle = `rgba(${baseRgb}, ${(h.fillAlpha * level).toFixed(4)})`;
         g.fill();
@@ -269,7 +261,7 @@ export class FlashbackFx {
       const x = cx + Math.cos(q.angle) * (r0 + q.reach * ease) + Math.sin(q.sway + a.age * 3) * 8 * u;
       const y = cy + Math.sin(q.angle) * (r0 + q.reach * ease) * 0.8 - 36 * u;
       g.globalAlpha = Math.min(1, alpha);
-      heartPath(g, x, y, (q.size / 2) * (0.6 + 0.5 * ease));
+      roundHeartPath(g, x, y, (q.size / 2) * (0.6 + 0.5 * ease));
       g.fill();
     }
 

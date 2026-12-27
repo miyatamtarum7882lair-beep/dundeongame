@@ -6,7 +6,7 @@
 //     アイテムのタブ（押す・数字キーで、すぐ使う）／能力のタブに、耐性・永続デバフ（前は画面の左と右上に出ていた）
 //   2026-12-24：docs/ui-rules.md に合わせて整理（同じ数を 2 度出さない・無いものの欄は出さない・くわしい説明は「？」）
 import { snapshot, gearResist, UP } from './heroStatus.js';
-import { RUN_SKILLS, runSkillDesc } from '../data/runSkills.js';
+import { activeSkillIds, RUN_SKILLS_BY_ID, skillEffect, skillKindName, skillParams } from '../data/runSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { PARTS, PART_NAMES } from '../data/equipment.js';
@@ -191,10 +191,10 @@ export function openStatusView(o) {
     return side;
   }
 
-  // 装備の 1 枠：アイコン・種類・名前・効き目。locked：外せない理由があるときだけ
-  function slot(kind, glyph, color, name, sub, { locked = '', empty = false } = {}) {
+  // 装備・スキルの 1 枠：アイコン・種類・名前・効き目。locked：外せない理由があるときだけ・note：下の小さい字・wait：使えるまでのターン
+  function slot(kind, glyph, color, name, sub, { locked = '', empty = false, note = '', wait = 0 } = {}) {
     const box = el('div', '', {
-      display: 'grid', gridTemplateColumns: '56px 1fr', gap: '14px', alignItems: 'center', padding: '12px 14px', borderRadius: '14px',
+      display: 'grid', gridTemplateColumns: '56px 1fr', gap: '14px', alignItems: 'start', padding: '14px 16px', borderRadius: '14px',
       background: empty ? 'rgba(255,255,255,.02)' : CARD_BG
     });
     box.append(el('div', glyph, {
@@ -203,7 +203,8 @@ export function openStatusView(o) {
     }));
     const info = el('div', '', { minWidth: '0', display: 'flex', flexDirection: 'column', gap: '2px' });
     info.append(el('div', kind, { fontSize: '12px', color: '#cbbbd0' }), el('div', name, { fontSize: '17px', fontWeight: 'bold', color: empty ? '#a596b0' : '#fff0f7' }));
-    if (sub) info.append(el('div', sub, { fontSize: '13px', color: empty ? '#b5a6bf' : '#e6d8ea', lineHeight: '1.5', whiteSpace: 'pre-line' }));
+    if (sub) info.append(el('div', sub, { fontSize: '14px', color: empty ? '#b5a6bf' : '#efe2f0', lineHeight: '1.5', whiteSpace: 'pre-line' }));
+    if (note) info.append(el('div', wait ? `${note}（あと ${wait} ターンで使える）` : note, { fontSize: '13px', color: wait ? '#ffcf8a' : '#cbbbd0' }));
     if (locked) info.append(el('div', locked, { fontSize: '13px', fontWeight: 'bold', color: '#ff9fd0' }));
     box.append(info);
     return box;
@@ -273,27 +274,19 @@ export function openStatusView(o) {
     o.useItem(it.id);
   }
 
-  // 身につけているスキル（この冒険だけ）：レベル・待ち時間
+  // 身につけているスキル（この冒険だけ）：左上の枠と同じ順・同じ印で（常に効くものは、レリックの欄に出る。2026-11-27）
   function skillsSide() {
     const have = save.currentRun.runSkills ?? {};
-    const ids = RUN_SKILLS.filter((s) => s.active && (have[s.id] ?? 0) > 0);   // 常に効くものは、レリックの欄に出る（2026-11-27）
-    const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '6px' });
-    if (!ids.length) {
-      box.append(el('div', 'まだ無い。敵を倒していくと、スキルを選べる', { fontSize: '14px', color: '#cbbbd0' }));
-      return box;
-    }
-    const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '6px' });
-    for (const s of ids) {
-      const n = have[s.id];
-      const cell = el('div', '', { padding: '10px 12px', borderRadius: '10px', background: CARD_BG });
-      cell.append(
-        el('div', `${s.icon} ${s.name}${s.max > 1 ? `　Lv${n}` : ''}`, { fontSize: '15px', fontWeight: 'bold', color: s.color ?? '#ffe066' }),
-        el('div', runSkillDesc(s, B, n), { fontSize: '13px', color: '#e6d8ea', lineHeight: '1.5', marginTop: '2px' })
-      );
-      grid.append(cell);
-    }
-    box.append(grid);
-    return box;
+    const ids = activeSkillIds(save.currentRun, 99);
+    if (!ids.length) return el('div', 'まだ無い。敵を倒していくと、スキルを選べる', { fontSize: '15px', color: '#cbbbd0' });
+    const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '10px', minWidth: '0' });
+    ids.forEach((id, i) => {
+      const s = RUN_SKILLS_BY_ID[id];
+      const n = have[id];
+      const wait = save.currentRun.skillCd?.[id] ?? 0;
+      grid.append(slot(`${i + 1} キー・${skillKindName(s)}`, s.icon, s.color ?? '#ffe066', `${s.name}${s.max > 1 ? `　Lv${n} / ${s.max}` : ''}`, skillEffect(s, B, n), { note: `クールダウン ${skillParams(B, id, n).cooldown} ターン`, wait }));
+    });
+    return grid;
   }
 
   // イベント（進行中の進め方）と、目覚めた力

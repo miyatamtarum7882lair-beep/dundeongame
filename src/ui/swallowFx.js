@@ -7,7 +7,7 @@
 //   画像が無ければ、何も描かない（そのときは、これまでどおりの「ぽんっ」だけ）。
 //   座標：it.x・it.y は足もと（画面）。大きさは、ワールドの単位（battleFx が、遠近の縮みをかけて描く）
 import { swallowArt, tintedPortal, featherTop } from './tentacleArt.js';
-import { clamp01 } from '../core/util.js';
+import { clamp01, smooth } from '../core/util.js';
 
 export const SWALLOW = { life: 2.6, cover: 0.85, gulp: 1.0 };   // 秒：全体・足もとまで覆いきる・ごくん
 const OPEN_SRC = { cx: 384, bottom: 952, neckW: 300, cut: 200, feather: 36 };   // 開いた口・閉じたつぼみの画像（768×1024）：真ん中・いちばん下・首の幅・切り出す上の端（継ぎ目の段 183px より下）・ぼかす幅
@@ -15,7 +15,6 @@ const BULGE_SRC = { core: 192, plain: 170, mid: 512, half: 230 };  // ふくら�
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const easeIn = (t) => t * t * t;
-const smooth = (t) => t * t * (3 - 2 * t);
 
 export function drawSwallow(g, it) {
   const A = swallowArt();

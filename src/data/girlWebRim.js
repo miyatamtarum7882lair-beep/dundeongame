@@ -16,11 +16,11 @@
 //     { kind: 'mul', key: 'density' }      その子の技が当たったときの、濃くなる量（battle/combatDensity.js）
 import { ATTRS } from './enemies.js';
 import { GIRL_METERS } from './girlMeters.js';
-import { SKILL_STAGES } from './skillStages.js';
-import { girlProfile } from './girlWebAuto.js';
+import { girlProfile, skillMul, pctUp, skillName } from './girlWebAuto.js';
 import { EAR_LICKERS } from './earLickers.js';
 import { KICKERS } from './kickLines.js';
 import { KNEADERS } from './kneadLines.js';
+import { mul } from './girlWebParts.js';
 
 export const EDGE_SIZE = 3;
 export const RIM_SIZE = 4;
@@ -29,13 +29,8 @@ export const ART_NAMES = { lick: '遠隔耳舐め魔法', kick: '金的', knead:
 export const nativeArt = (id, art) => Boolean((art === 'lick' ? EAR_LICKERS : art === 'kick' ? KICKERS : KNEADERS)[id]);
 
 const STEP = [1.1, 1.15, 1.2];
-const skillName = (id) => SKILL_STAGES[id]?.name ?? id;
 const q = (id) => `「${skillName(id)}」`;
-const uniq = (a) => [...new Set(a.filter(Boolean))];
-const x = (v) => `×${Math.round(v * 100) / 100}`;
 const N = (name, desc, effects, icon) => ({ name, desc, effects, icon });
-const mul = (key, value) => ({ kind: 'mul', key, value });
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills: uniq(skills), value });
 const RANK = ['', '・二', '・三'];
 
 // その子だけ、持ち味を決めてある子（データからだと、別のものになる子）
@@ -60,40 +55,40 @@ export function focusOf(id) {
 /** 持ち味の 3 つの面（魅了・系統・固有のゾーンに、1 つずつ）。それぞれ (段 0〜2) → ノード */
 function aspects(P, focus) {
   const star = P.sig ?? P.big ?? P.plain[0] ?? P.choice ?? P.mine[0] ?? P.normal ?? P.all[0];
-  const sigNode = (i) => N(`${q(star)}の尖り${RANK[i]}`, `${q(star)}の吸う量 ${x(STEP[i])}`, [skillMul([star], STEP[i])], 'edge');
-  const mineNode = (i) => N(`${P.attrLabel}の尖り${RANK[i]}`, `${P.attrLabel}の技の吸う量 ${x(STEP[i])}`, [skillMul(P.mine, STEP[i])], 'edge');
-  const climaxNode = (i) => N(`果てさせ上手${RANK[i]}`, `絶頂の瞬間の吸い上げ ${x(1 + (STEP[i] - 1) * 0.6)}`, [mul('climaxDrain', 1 + (STEP[i] - 1) * 0.6)], 'edge');
-  const art = (a, field, label) => (i) => N(`${ART_NAMES[a]}の${label}${RANK[i]}`, `${ART_NAMES[a]}：${field === 'power' ? '効き目' : '出やすさ・かけ直しの早さ'} ${x(STEP[i])}`, [{ kind: 'art', art: a, [field]: STEP[i] }], 'edge');
+  const sigNode = (i) => N(`${q(star)}の尖り${RANK[i]}`, `${q(star)}の吸う量 ${pctUp(STEP[i])}`, [skillMul([star], STEP[i])], 'edge');
+  const mineNode = (i) => N(`${P.attrLabel}の尖り${RANK[i]}`, `${P.attrLabel}の技の吸う量 ${pctUp(STEP[i])}`, [skillMul(P.mine, STEP[i])], 'edge');
+  const climaxNode = (i) => N(`果てさせ上手${RANK[i]}`, `絶頂の瞬間の吸い上げ ${pctUp(1 + (STEP[i] - 1) * 0.6)}`, [mul('climaxDrain', 1 + (STEP[i] - 1) * 0.6)], 'edge');
+  const art = (a, field, label) => (i) => N(`${ART_NAMES[a]}の${label}${RANK[i]}`, `${ART_NAMES[a]}：${field === 'power' ? '効き目' : '出やすさ・かけ直しの早さ'} ${pctUp(STEP[i])}`, [{ kind: 'art', art: a, [field]: STEP[i] }], 'edge');
   if (focus === 'meter') {
     const gm = P.gainMeter;
     const dm = P.drainMeter;
     const gl = gm ? GIRL_METERS[gm].label : '';
     const dl = dm ? GIRL_METERS[dm].label : '';
-    const gain = gm ? (i) => N(`${gl}の尖り${RANK[i]}`, `「${gl}」の溜まり方 ${x(STEP[i])}`, [{ kind: 'meterGain', meter: gm, value: STEP[i] }], 'edge') : null;
-    const drain = dm ? (i) => N(`${dl}の重さ${RANK[i]}`, `「${dl}」が多いほど吸う量が増える（いっぱいで ${x(STEP[i])}）`, [{ kind: 'meterDrain', meter: dm, per: STEP[i] - 1, max: GIRL_METERS[dm].max }], 'edge') : null;
+    const gain = gm ? (i) => N(`${gl}の尖り${RANK[i]}`, `「${gl}」の溜まり方 ${pctUp(STEP[i])}`, [{ kind: 'meterGain', meter: gm, value: STEP[i] }], 'edge') : null;
+    const drain = dm ? (i) => N(`${dl}の重さ${RANK[i]}`, `「${dl}」が多いほど吸う量が増える（いっぱいで ${pctUp(STEP[i])}）`, [{ kind: 'meterDrain', meter: dm, per: STEP[i] - 1, max: GIRL_METERS[dm].max }], 'edge') : null;
     return [sigNode, drain ?? climaxNode, gain ?? mineNode];
   }
   if (focus === 'shot') {
     return [
-      (i) => N(`遠くからの威力${RANK[i]}`, `遠距離攻撃：威力 ${x(STEP[i])}`, [{ kind: 'shot', power: STEP[i], every: 1, grow: 0 }], 'edge'),
-      (i) => N(`遠くからの連射${RANK[i]}`, `遠距離攻撃：間隔 ${x(1 - (STEP[i] - 1) * 0.5)}`, [{ kind: 'shot', power: 1, every: 1 - (STEP[i] - 1) * 0.5, grow: 0 }], 'edge'),
+      (i) => N(`遠くからの威力${RANK[i]}`, `遠距離攻撃：威力 ${pctUp(STEP[i])}`, [{ kind: 'shot', power: STEP[i], every: 1, grow: 0 }], 'edge'),
+      (i) => N(`遠くからの連射${RANK[i]}`, `遠距離攻撃：間隔 ${pctUp(1 - (STEP[i] - 1) * 0.5)}`, [{ kind: 'shot', power: 1, every: 1 - (STEP[i] - 1) * 0.5, grow: 0 }], 'edge'),
       (i) => N(`遠くからの育ち${RANK[i]}`, `遠距離攻撃：育ち方 +${Math.round((STEP[i] - 1) * 200) / 100}`, [{ kind: 'shot', power: 1, every: 1, grow: (STEP[i] - 1) * 2 }], 'edge')
     ];
   }
   if (focus === 'lick' || focus === 'kick' || focus === 'knead') return [art(focus, 'power', '効き目'), art(focus, 'speed', '手数'), mineNode];
   if (focus === 'spill') {
     return [
-      (i) => N(`こぼし技の尖り${RANK[i]}`, `こぼれ技の吸う量 ${x(STEP[i])}`, [skillMul(P.spills, STEP[i])], 'edge'),
+      (i) => N(`こぼし技の尖り${RANK[i]}`, `こぼれ技の吸う量 ${pctUp(STEP[i])}`, [skillMul(P.spills, STEP[i])], 'edge'),
       (i) => N(`こぼさせ上手${RANK[i]}`, `こぼれ技でこぼれる量 +${[0.3, 0.4, 0.5][i]} つぶん`, [{ kind: 'spillAdd', add: [0.3, 0.4, 0.5][i] }], 'edge'),
-      (i) => N(`拾い食いの尖り${RANK[i]}`, `こぼれを拾うと ${x(STEP[i])} で育つ`, [{ kind: 'pickMul', value: STEP[i] }], 'edge')
+      (i) => N(`拾い食いの尖り${RANK[i]}`, `こぼれを拾うと ${pctUp(STEP[i])} で育つ`, [{ kind: 'pickMul', value: STEP[i] }], 'edge')
     ];
   }
   if (focus === 'bind') {
     const b = P.binds;
     return [
-      (i) => N(`${q(b[0])}の尖り${RANK[i]}`, `${q(b[0])}で吸う量 ${x(STEP[i])}`, [skillMul([b[0]], STEP[i])], 'edge'),
+      (i) => N(`${q(b[0])}の尖り${RANK[i]}`, `${q(b[0])}で吸う量 ${pctUp(STEP[i])}`, [skillMul([b[0]], STEP[i])], 'edge'),
       climaxNode,
-      (i) => N(`離さない腕${RANK[i]}`, `拘束で吸う量 ${x(1 + (STEP[i] - 1) * 0.7)}`, [skillMul(b, 1 + (STEP[i] - 1) * 0.7)], 'edge')
+      (i) => N(`離さない腕${RANK[i]}`, `拘束で吸う量 ${pctUp(1 + (STEP[i] - 1) * 0.7)}`, [skillMul(b, 1 + (STEP[i] - 1) * 0.7)], 'edge')
     ];
   }
   return [sigNode, climaxNode, mineNode];

@@ -5,14 +5,8 @@
 //   （固有 4 →  魅了 4 → 系統 4 → 系統 2 → 魅了 2。どれも、全員おなじ形の小さなノードの席）
 //   書き方は大きなノードと同じ（battle/skillTree.js の効果の種類）。cfg の path は balance の girls[子の ID] の中で、
 //   数値がもう書かれているもの（無いものに add すると 0 から数えるので、そのときは set）。tools/test-web-extras.mjs が確かめる
-const N = (name, desc, ...effects) => ({ name, desc, effects });
-const skillMul = (skills, value) => ({ kind: 'skillMul', skills, value });
-const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills, status, turns, chance });
-const cfgAdd = (path, add, lim = {}) => ({ kind: 'cfg', path, add, ...lim });
-const cfgMul = (path, mul, lim = {}) => ({ kind: 'cfg', path, mul, ...lim });
+import { flag, skillMul, onHit, cfgAdd, cfgMul, meterGain, N } from './girlWebParts.js';
 const meterDrain = (meter, per, max) => ({ kind: 'meterDrain', meter, per, max });
-const meterGain = (meter, value) => ({ kind: 'meterGain', meter, value });
-const flag = (id) => ({ kind: 'flag', id });
 const pickMul = (value) => ({ kind: 'pickMul', value });
 
 export const GIRL_WEB_EXTRAS = {

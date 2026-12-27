@@ -1,9 +1,10 @@
 // 2026-12-23：草原の「川辺」で、野原 1 つ・敵 0 人の階ができないこと（川で切り離された野原のうち、いちばん多くつながっている側を残す）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { generateFloor, TILE } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { mainClearing } from '../src/dungeon/meadowTerrains.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 // ---- 残す側の選び方：最初の野原が離れ小島でも、つながりの多い側を返す ----
 {

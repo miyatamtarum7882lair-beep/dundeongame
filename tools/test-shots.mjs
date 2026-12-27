@@ -12,8 +12,8 @@ import { generateFloor } from '../src/dungeon/generate.js';
 import { stageCfg, spawnWeightsFor } from '../src/data/stages.js';
 import { FLOOR_THEMES } from '../src/data/floorThemes.js';
 import { isSpillBind } from '../src/data/spillSkills.js';
-import { DECO } from '../src/dungeon/generate.js';
 import { treeMul } from '../src/battle/skillTree.js';
+import { DECO } from '../src/dungeon/tiles.js';
 
 function setup(stageId = 'district') {
   const save = createDefaultSave();

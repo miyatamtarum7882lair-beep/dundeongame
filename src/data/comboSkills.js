@@ -56,7 +56,7 @@ export const GROUP_COMBOS = {};
 //   2026-11-28：女の子の組（data/girlCombos.js）の 2 人組。3 人組は battle/combatGirlCombo.js が別に扱う
 export const COMBOS = GIRL_PAIRS;
 
-const pairKey = (a, b) => [a, b].sort().join('|');
+export const pairKey = (a, b) => [a, b].sort().join('|');
 export const COMBO_BY_PAIR = Object.fromEntries(COMBOS.map((c) => [pairKey(...c.members), c]));
 export const COMBO_BY_ID = Object.fromEntries(COMBOS.map((c) => [c.id, c]));
 

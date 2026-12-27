@@ -10,8 +10,8 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, ALLY_COURSES, lewdAllyState, lewdAllyAvailable, lewdWebFx } from '../data/lewdAllies.js';
 import { COMPANIONS } from '../data/companions.js';
+import { pickSafe } from '../core/util.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const KB = (c) => c.B.lewdAllies?.sign?.lover ?? {};
 const TB = (c) => c.B.lewdAllies?.tech?.lover ?? {};
 const ID = 'loverAlly';
@@ -244,7 +244,7 @@ export const lewdLoverMethods = {
     const lines = C().lines;
     const deep = this.lewdDeep(ID) && Math.random() < 0.5;
     return this.lewdAskOffer(a, 'allyDateAsk', {
-      intro: pick(deep ? lines.dateIntroDeep : lines.dateIntro), acceptLine: pick(lines.dateAccept), resistLine: pick(lines.dateResist), timeoutLine: pick(lines.dateTimeout),
+      intro: pickSafe(deep ? lines.dateIntroDeep : lines.dateIntro), acceptLine: pickSafe(lines.dateAccept), resistLine: pickSafe(lines.dateResist), timeoutLine: pickSafe(lines.dateTimeout),
       acceptLabel: 'デートする', resistLabel: '断る'
     }, (res) => this.techDateAnswer(a, res));
   },
@@ -256,13 +256,13 @@ export const lewdLoverMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     if (answer === 'resist') {
-      this.speak(a, pick(col.lines.dateResist), { bubble: true });
+      this.speak(a, pickSafe(col.lines.dateResist), { bubble: true });
       if (s) s.pout = 2;
       this.emit('se', { id: 'sulkySigh', tx: a.tx, ty: a.ty, gain: 0.8, ally: true });
       this.lewdErode(this.hs.maxMp * 0.02, { delay: 0.5 });
       return;
     }
-    this.speak(a, pick(answer === 'timeout' ? col.lines.dateTimeout : col.lines.dateAccept), { bubble: true });
+    this.speak(a, pickSafe(answer === 'timeout' ? col.lines.dateTimeout : col.lines.dateAccept), { bubble: true });
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.emit('anim', { unit: a, tag: 'skinship' });

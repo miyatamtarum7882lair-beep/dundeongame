@@ -11,10 +11,11 @@
 //   はさまれているあいだ、左の太ももが、堕ち度のハートに重なる（ヒップドロップと同じ）。
 //   ほかの「はさむ」演出（太ももの古文教師：ui/thighPinchFx.js）は、2 つのオーブをはさむ。こちらは、管をはさむ
 //   太ももの絵は thigh_clamp_l・_press（左の太もも。内ももが右。右は、裏返す）。無いときは、コードの絵。管が約 13cm
-import { SKIN, PINK, Bits, Stroke, clamp01, easeInOut, easeOut, hill, pill, rgba, tubeCutout } from './academyParts.js';
-import { fxImg, drawFxBox, drawFxMorph } from './fxImages.js';
+import { SKIN, PINK, Bits, Stroke, easeInOut, easeOut, hill, pill, rgba, tubeCutout } from './academyParts.js';
+import { fxImg, fxPreload, drawFxBox, drawFxMorph } from './fxImages.js';
+import { clamp01 } from '../core/util.js';
 
-fxImg('thigh_clamp_l'); fxImg('thigh_clamp_l_press');   // 届いた絵（2026-12-20（2）。左の太もも。内がわが右。右は、裏返す）。先に読みこむ
+fxPreload('thigh_clamp_l', 'thigh_clamp_l_press');   // 届いた絵（2026-12-20（2）。左の太もも。内がわが右。右は、裏返す）。先に読みこむ
 
 const SHORTS = { dark: '#1d1830', mid: '#3a3156', light: '#5a4e7e' };   // 黒い短パン（暗い背景でも、形が見える明るさ）
 const SOCK = { dark: '#16131f', mid: '#2c2740', light: '#474062' };     // 黒いニーハイ

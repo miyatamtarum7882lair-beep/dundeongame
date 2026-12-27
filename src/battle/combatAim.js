@@ -3,14 +3,12 @@
 //   aimPreview(null, dx, dy)：ふつうの攻撃。aimPreview(スキルの id, dx, dy)：スキル（武器技・動き・汎用）
 //   返り値 { tiles：[{ tx, ty }]（当たる・効くマス）, targets：[敵], move：{ tx, ty }（行き先。動くスキル）, self：自分にかかる, all：見えている子すべて, why：使えない理由 }
 import { weaponRange } from './heroBonus.js';
-import { canStep } from '../dungeon/gridMath.js';
+import { canStep, AROUND8, RING8 } from '../dungeon/gridMath.js';
 
-const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
-const DIRS8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
 const front3 = (dx, dy) => (dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, dy], [dx, -1], [dx, 1]] : [[dx, dy], [-1, dy], [1, dy]]);
 const rotate = (dx, dy, k) => {
-  const i = DIRS8.findIndex(([x, y]) => x === dx && y === dy);
-  return i < 0 ? [dx, dy] : DIRS8[(i + k + 8) % 8];
+  const i = RING8.findIndex(([x, y]) => x === dx && y === dy);
+  return i < 0 ? [dx, dy] : RING8[(i + k + 8) % 8];
 };
 const T = (x, y) => ({ tx: x, ty: y });
 
@@ -57,7 +55,7 @@ export const aimMethods = {
           if (path.length) out.move = T(end.x, end.y);
           break;
         }
-        case 'whirl': add(AROUND.map(([x, y]) => ({ x: hero.tx + x, y: hero.ty + y }))); break;
+        case 'whirl': add(AROUND8.map(([x, y]) => ({ x: hero.tx + x, y: hero.ty + y }))); break;
         case 'seiken':
         case 'hakkei': add([{ x: hero.tx + dx, y: hero.ty + dy }]); break;
         case 'thrust': add(this.lineTiles(dx, dy, A.len)); break;

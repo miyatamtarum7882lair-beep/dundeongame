@@ -5,34 +5,7 @@ import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';
 import { SUMMON_DIALOGUE_SPEC, SUMMON_MID } from './summon.js';   // 召喚の子（2026-12-12）も
 import { EAST_DIALOGUE_SPEC, EAST_MID } from './east.js';   // 東洋の町の子（2026-12-15）も
 import { ACADEMY_DIALOGUE_SPEC, ACADEMY_MID } from './academy.js';   // サキュバス学園の子（2026-12-18）も
-
-function skillLinesOf(id) {
-  const out = {};
-  for (const [sid, , , kind, line] of STAGE5_TABLE[id].skills) {
-    if (!line) continue;
-    const list = Array.isArray(line) ? line : [line];
-    out[sid] = ['big', 'ult', 'center', 'sig'].includes(kind) ? { windup: list[0], use: list } : { use: list };
-  }
-  return out;
-}
-
-/**
- * 短く書いた台詞から、いつもの形を作る（dialogue/stage4.js と同じ）
- *   c：誘い [intro, 断る札, 受ける札, 断られた, 受けた, 迷った] ／ sp：出会い ／ bind・idle・drain・climax・defeat：台詞の列 ／
- *   low：我慢が少ない ／ fam：再会（3 つ） ／ hit・killed：叩かれた・倒された
- */
-function D({ c, sp, bind, idle, drain, climax, defeat, low, fam, hit, killed, req = ['こっちへ'], sys = {} }) {
-  return {
-    choice: { intro: c[0], resistLabel: c[1], acceptLabel: c[2], resistLine: c[3], acceptLine: c[4], timeoutLine: c[5] },
-    speech: sp,
-    lines: {
-      complete: climax[0], bind, idle, request: req, requestAccept: c[4], requestRefuse: c[3],
-      climaxStart: climax, drain, defeat, lowMp: low, ultBind: [bind[0]], danger: req[0],
-      familiar: fam.map((x) => [x]), climax_bind: [climax[climax.length - 1]]
-    },
-    sys: { hit, killed, ...sys }
-  };
-}
+import { skillLinesOf, D } from './shortForm.js';
 
 const RAW = {
   // 女王さま：高慢で、ほめるのも罰するのも同じ笑顔
@@ -414,5 +387,5 @@ for (const [id, list] of Object.entries(MID)) if (RAW[id]) RAW[id].lines.mid = l
 export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {
   ...d,
   choice: { skillId: STAGE5_TABLE[id].skills.find((s) => s[3] === 'ask')[0], ...d.choice },
-  skillLines: skillLinesOf(id)
+  skillLines: skillLinesOf(STAGE5_TABLE[id])
 }]));

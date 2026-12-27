@@ -7,11 +7,12 @@
 //   足・ひざ・胸は、はずんだオーブの下（オーブが、いた所）に出て、オーブの下の札（EXP・ウェブ）の手前で、薄く消える。
 //   誘いを断ると、つま先が、オーブを、ちょんとつつく（はずませない）。
 //   体は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：足は、遠近で小さめ（甲の幅が、オーブ 1 つぶん）
-import { PINK, NODE_BLUE, Bits, clamp01, easeOut, pill, rgba, wobble } from './academyParts.js';
-import { fxImg, drawFxMorph } from './fxImages.js';
+import { PINK, NODE_BLUE, Bits, easeOut, pill, rgba, wobble } from './academyParts.js';
+import { fxImg, fxPreload, drawFxMorph } from './fxImages.js';
 import { chestLayer } from './chestArt.js';
+import { clamp01 } from '../core/util.js';
 
-fxImg('lift_foot'); fxImg('lift_foot_kick');   // 届いた絵（2026-12-20（2）。512×512。指が画像の下なので、上下を返して使う。指先の線は y = 498・466）。先に読みこむ
+fxPreload('lift_foot', 'lift_foot_kick');   // 届いた絵（2026-12-20（2）。512×512。指が画像の下なので、上下を返して使う。指先の線は y = 498・466）。先に読みこむ
 
 const TAN = { light: '#fbdcc4', mid: '#efb992', shade: '#d6936e', deep: '#b06e50' };
 const ONE = { sx: 1, sy: 1, dx: 0, dy: 0 };

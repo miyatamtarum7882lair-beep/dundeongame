@@ -3,10 +3,11 @@
 // シートは npm run sprite が出力する PNG（透過・24色）。JPG は透過を持てないため使えない。
 // 作り直しの女の子（data/girlLooks.js）は、子のIDで呼ぶと、プレイヤーが選んだ髪型のシートを、選んだ髪の色で返す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { hasLooks, hairStylesFor, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
-import { tintedSheet, robeTintedSheet } from './hairTint.js';
+import { hasLooks, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
+import { tintedSheet, robeTintedSheet, tintAhead } from './hairTint.js';
 import { lifeFrame } from './spriteLife.js';
 import { leanLine } from './standMove.js';
+import { SheetStore } from './spriteStore.js';
 
 // ドット絵がまだ無いキャラの、仮の見た目（2026-12-03）：from の絵の、白い服を tint の色に
 //   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
@@ -17,13 +18,27 @@ const STANDINS = {
   maidAlly: { from: 'fallenPriest', tint: '#ff9fc8' }, gyaruAlly: { from: 'fallenMage', tint: '#ffc85a' }, chinaAlly: { from: 'fallenMonk', tint: '#3a2a5a' }, loverAlly: { from: 'fallenMage', tint: '#1c1a22' }
 };
 
-const sheets = new Map();   // シートID → { image, meta } または null（見つからなかった）
+// 読んだシートの置き場（2026-12-27。ui/spriteStore.js）：使うときに読み、しばらく使わない物は捨てる
+let pinned = () => null;
+const sheets = new SheetStore({ pins: () => pinned() });
+const loading = new Map();   // シートID → 読んでいる途中の Promise（同じ絵を、二重に読まない）
+const lastShown = new Map(); // 子のID → 前に出していたシートID（髪型を替えたとき、新しい絵が読めるまで出しておく）
+/** 捨てない子を決める（src/app：いまのステージの子・仲間・その階にいる子）。fn()：子のIDの並び */
+export function setSheetPins(fn) {
+  pinned = () => new Set([...fn()].filter(Boolean).flatMap((id) => [chosenSheetId(id), lastShown.get(id)]));
+}
+export const spriteSheetDebug = { get size() { return sheets.size; }, get dropped() { return sheets.dropped; }, ids: () => [...sheets.items.keys()], drop: (id) => sheets.items.delete(chosenSheetId(id)) };   // 確かめ用
 
-// 子のID → 選んだ見た目 { style, hairColor }。main.js がセーブを見て決める（無ければ初期の見た目）
+// 子のID → 選んだ見た目 { style, hairColor }。src/app がセーブを見て決める（無ければ初期の見た目）
 let lookProvider = () => ({ style: null, hairColor: null });
 export function setLookProvider(fn) {
   lookProvider = fn;
 }
+
+/** その子の、いま選んでいる髪型のシートID */
+const chosenSheetId = (id) => sheetIdFor(id, hasLooks(id) ? lookProvider(id)?.style : null);
+/** その子の、いま選んでいる髪の色（元の色のままなら null） */
+const hairOf = (id) => (hasLooks(id) ? lookProvider(id)?.hairColor ?? null : null);
 
 async function readSheet(id, bust = false) {
   const q = bust ? `?v=${Date.now()}` : '';
@@ -66,43 +81,102 @@ async function readSheet(id, bust = false) {
   }
 }
 
-// 起動時に、使うキャラごとに1回呼ぶ。force: true で読み直す（失敗しても、前に読めた絵は残す）
-//   見た目を選べる子は、髪型のシートをぜんぶ読む（設定画面で切り替えてもすぐ出る）
+// 使うキャラごとに呼ぶ（読んであれば、すぐ返る）。force: true で読み直す（失敗しても、前に読めた絵は残す）
+//   見た目を選べる子は、選んでいる髪型だけを読む（2026-12-27。前は、髪型をぜんぶ）。切り替えたら、そのとき読む（getSpriteSheet）
 export async function loadSpriteSheet(id, { force = false } = {}) {
-  if (STANDINS[id] && STANDINS[id].from !== id) await loadSpriteSheet(STANDINS[id].from, { force });   // 仮の絵の元も読む（2026-12-09：元の子が、この階にいなくても）
-  if (hasLooks(id)) {
-    await Promise.all(hairStylesFor(id).map((s) => loadSheetById(sheetIdFor(id, s.id), force)));
-    if (isCompanionArt(id) && !hairStylesFor(id).some((s) => sheets.get(sheetIdFor(id, s.id)))) await loadSheetById(id, force);   // 髪型の絵がまだ無い仲間：前の絵（髪型なし）
-    return getSpriteSheet(id);
-  }
-  return loadSheetById(sheetIdFor(id), force);   // 主人公・行商ちゃんは、決まった髪型のシート（girlLooks.js の CAST_STYLE）
+  let own = await loadSheetById(chosenSheetId(id), force, hairOf(id));   // 主人公・行商ちゃんは、決まった髪型のシート（girlLooks.js の CAST_STYLE）
+  if (!own && isCompanionArt(id)) own = await loadSheetById(id, force);   // 髪型の絵がまだ無い仲間：前の絵（髪型なし）
+  if (!own && STANDINS[id] && STANDINS[id].from !== id) await loadSpriteSheet(STANDINS[id].from, { force });   // 絵がまだ無い子：仮の絵の元（2026-12-09：元の子が、この階にいなくても）
+  return getSpriteSheet(id);
 }
 
-async function loadSheetById(id, force) {
-  if (force || !sheets.has(id)) {
+function loadSheetById(id, force = false, hair = null) {
+  if (!force && sheets.has(id)) return Promise.resolve(sheets.get(id));
+  if (!force && loading.has(id)) return loading.get(id);
+  const job = (async () => {
     let next = await readSheet(id, force);
     // ドット絵がまだ無い追加キャラは、似た子の絵で代用する（enemies.js の spriteFallback）
     const fallback = ENEMIES_BY_ID[id]?.spriteFallback;
     if (!next && fallback) next = await readSheet(fallback, force);
+    await tintAhead(next, hair);   // 髪の色は、画面と別の所で、先に塗り替えておく（2026-12-27）
     if (next || !sheets.has(id)) sheets.set(id, next);
-  }
-  return sheets.get(id);
+    return sheets.get(id) ?? null;
+  })().finally(() => { if (loading.get(id) === job) loading.delete(id); });
+  loading.set(id, job);
+  return job;
 }
 
-// 描画側から同期的に使う。null のときはプレースホルダを描く
+/** まだ読んでいない絵を、うらで読む（描く側から。1 回だけ） */
+function ask(id, sheetId) {
+  if (typeof Image === 'undefined' || loading.has(sheetId)) return;
+  void loadSpriteSheet(id);
+}
+
+/** その子の絵を、いま読んでいる途中か（読めるまで、仮の色の四角を出さない） */
+export function spriteLoading(id) {
+  return Boolean(id) && loading.has(chosenSheetId(id));
+}
+
+// 描画側から同期的に使う。null のときはプレースホルダを描く。まだ読んでいない（捨てた）絵は、ここで読みに行く
 export function getSpriteSheet(id) {
-  if (hasLooks(id)) {
-    const look = lookProvider(id) ?? {};
-    const styled = sheets.get(sheetIdFor(id, look.style)) ?? null;
-    if (styled || !isCompanionArt(id)) return tintedSheet(styled, look.hairColor ?? null);
-    // 仲間（2026-12-04）：髪型の絵がまだ無い。前の絵（髪型なし）か、仮の絵
-    const own = sheets.get(id) ?? null;
-    if (own) return tintedSheet(own, look.hairColor ?? null);
-    return STANDINS[id] ? robeTintedSheet(getSpriteSheet(STANDINS[id].from), STANDINS[id].tint) : null;
+  if (!id) return null;
+  const sheetId = chosenSheetId(id);
+  let own = sheets.get(sheetId);
+  if (own === undefined) ask(id, sheetId);
+  if (!hasLooks(id)) {
+    if (!own && STANDINS[id]) return robeTintedSheet(getSpriteSheet(STANDINS[id].from), STANDINS[id].tint);
+    return own ?? null;
   }
-  const own = sheets.get(sheetIdFor(id)) ?? null;
-  if (!own && STANDINS[id]) return robeTintedSheet(sheets.get(STANDINS[id].from) ?? null, STANDINS[id].tint);
-  return own;
+  if (own) lastShown.set(id, sheetId);
+  else if (own === undefined) own = sheets.get(lastShown.get(id));   // 髪型を替えたところ：前の髪型のまま、読めるのを待つ
+  const hair = hairOf(id);
+  if (own || !isCompanionArt(id)) return tintedSheet(own ?? null, hair);
+  // 仲間（2026-12-04）：髪型の絵がまだ無い。前の絵（髪型なし）か、仮の絵
+  if (own === undefined) return null;
+  const plain = sheets.get(id) ?? null;
+  if (plain) return tintedSheet(plain, hair);
+  return STANDINS[id] ? robeTintedSheet(getSpriteSheet(STANDINS[id].from), STANDINS[id].tint) : null;
+}
+
+// ---- 立ち姿だけの絵（2026-12-27）：全員が並ぶ所（スキルウェブの 1 層目の顔・面影の間の像）で、100 人ぶんのシートを置いておかない ----
+const idles = new Map();   // シートID|髪の色 → 立ち姿の 2 コマだけのシート（1 人 0.3MB。drawFrame でそのまま描ける）、null（絵が無い）、または undefined（読んでいる途中）
+const idleWait = [];       // 順番を待っている [キー, 子のID]
+let idleBusy = 0;
+const idleKey = (id) => `${chosenSheetId(id)}|${hairOf(id) ?? ''}`;
+
+/** 立ち姿だけのシート。まだなら、うらで用意して null */
+export function getIdleSheet(id) {
+  if (!id) return null;
+  const key = idleKey(id);
+  if (!idles.has(key) && typeof Image !== 'undefined') {
+    idles.set(key, undefined);
+    idleWait.push([key, id]);
+    if (idleBusy < 4) void serveIdles();   // 4 人ずつ
+  }
+  return idles.get(key) ?? null;
+}
+/** 立ち姿だけのシートを、いま読んでいる途中か */
+export const idleLoading = (id) => idles.has(idleKey(id)) && idles.get(idleKey(id)) === undefined;
+
+async function serveIdles() {
+  idleBusy++;
+  while (idleWait.length) {
+    const [key, id] = idleWait.shift(), sheetId = chosenSheetId(id);
+    const raw = sheets.has(sheetId) ? sheets.get(sheetId) : await readSheet(sheetId);   // 置き場には入れない（使っている子の絵を、押し出さない）
+    const hair = hairOf(id);
+    await tintAhead(raw, hair);
+    idles.set(key, raw ? idleOnly(tintedSheet(raw, hair)) : null);
+  }
+  idleBusy--;
+}
+
+function idleOnly(sheet) {
+  const { frameW: w, frameH: h, tags } = sheet.meta, { from, to } = tags.idle, n = to - from + 1;
+  const c = document.createElement('canvas');
+  c.width = w * n;
+  c.height = h;
+  c.getContext('2d').drawImage(sheet.image, from * w, 0, w * n, h, 0, 0, w * n, h);
+  return { image: c, meta: { ...sheet.meta, tags: { idle: { ...tags.idle, from: 0, to: n - 1 } } } };
 }
 
 // 繰り返し再生（待機・歩き）。fps を省略すると、JSON のモーションごとの値を使う

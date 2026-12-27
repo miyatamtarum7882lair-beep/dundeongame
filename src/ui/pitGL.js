@@ -9,18 +9,9 @@
 import { glQuad, glSnap, glUnder, glClipBelow } from './glScene.js';
 import { gpuCache } from './gpuReset.js';
 import { tileHash } from './mapRealism.js';
+import { artCache } from './drawKit.js';
 
-const cache = gpuCache(new Map());
-function art(key, w, h, paint) {
-  let c = cache.get(key);
-  if (c) return c;
-  c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(w));
-  c.height = Math.max(1, Math.round(h));
-  paint(c.getContext('2d'));
-  cache.set(key, c);
-  return c;
-}
+const art = artCache();
 
 const colors = new Map();
 /** 色の文字（#rgb・#rrggbb・rgb()・rgba()）→ [r, g, b, a]（0〜1） */

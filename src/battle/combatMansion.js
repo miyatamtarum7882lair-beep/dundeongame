@@ -21,16 +21,16 @@
 //   時計塔：振り子の床にいると、時間がゆっくり（近くの子が 1 歩寄る）。鐘が鳴ると、階じゅうに知られる
 //   温室：蔓の床で、足に巻きつかれる。花の香り
 //   ※ 屋敷ぜんたいのしくみ（おもてなし・お屋敷の決まり・メイドの巡回・主の鍵）は、あとで
-import { DECO } from '../dungeon/generate.js';
 import { lineageOf } from '../data/lineages.js';
 import { MANSION_ROOMS, MANSION_WINGS } from '../data/mansionRooms.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { STAGES_BY_ID } from '../data/stages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
-import { chebyshev } from '../dungeon/gridMath.js';
+import { chebyshev, inRect } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { pick } from '../core/util.js';
+import { pick, nowSec } from '../core/util.js';
+import { DECO } from '../dungeon/tiles.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
 const FOXES = new Set(['bustFox', 'peonyFox', 'oldFox']);
@@ -39,7 +39,6 @@ const TORII_FOX_LINE = { bustFox: 'こんこん♡ ……鳥居は、うちの�
 const CELL = (c) => c.B.stages?.mansion?.cell ?? {};
 const COMBO_NAME = Object.fromEntries(GIRL_COMBOS.map((q) => [q.id, q.name]));
 const RULES = ['廊下を走った', 'お客さまなのに、勝手に歩き回った', 'メイドに、ご挨拶をしなかった', '寄り道をした', 'お仕置き部屋の前で、きょろきょろした', '呼ばれていないのに、奥へ入った'];
-const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 export const mansionMethods = {
   /** その階の屋敷の情報（屋敷でなければ null） */
@@ -354,7 +353,7 @@ export const mansionMethods = {
     hero.fromX = fx0;
     hero.fromY = fy0;
     hero.moveTo(cell.x, cell.y);
-    hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.4 };
+    hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: 0.4 };
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, null);
     const hb = this.body(hero);
@@ -641,7 +640,7 @@ export const mansionMethods = {
     const fx0 = hero.tx;
     const fy0 = hero.ty;
     hero.moveTo(x, y);
-    hero.glide = { fx: fx0, fy: fy0, at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.35 };
+    hero.glide = { fx: fx0, fy: fy0, at: nowSec(), dur: 0.35 };
     ex.refresh?.();
     const to = this.body(hero);
     this.fx({ type: 'flow', from, to, shapes: ['heart', 'dot'], colors: [this.theme(e).main, '#ffffff'], count: 10, size: [3, 6], life: 0.35 });

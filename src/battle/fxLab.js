@@ -12,7 +12,6 @@ import { KNEADERS } from '../data/kneadLines.js';
 import { OTAMA_CASTERS } from '../data/otamaLines.js';
 import { STATUSES } from '../data/conditioning.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { ownedHeroNodes } from './combatSpill.js';
 import { autoBuyHeroWeb } from './heroWeb.js';
 import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 import { TENTACLE_OF, tentacleOf } from '../data/tentacles.js';
@@ -22,6 +21,7 @@ import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { ADVENTURERS, pickAdventurer } from '../data/adventurers.js';
 import { heroWebView } from './heroWeb.js';
+import { ownedHeroNodes } from './spill/common.js';
 
 const DOSE = 'nurseImp.dose';
 const has = (id) => Boolean(ENEMIES_BY_ID[id]);

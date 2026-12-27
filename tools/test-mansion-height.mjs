@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
 import { climbOk, reachOk } from '../src/dungeon/levels.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 // ---- どの部屋の階でも、段差のきまり（上るのは段からだけ）で、すべての床と出口に行ける ----
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];

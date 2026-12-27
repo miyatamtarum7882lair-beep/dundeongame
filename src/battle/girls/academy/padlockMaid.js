@@ -6,8 +6,10 @@
 //     ・鍵をあけるのは、彼女だけ：誘いを受ける・ターンがたつ・拘束の中で底についたまま heldSec 秒。あいた瞬間、溜まった濃さで果てる。収穫は、ぜんぶ彼女へ
 //   逃げ道：彼女を倒すと、鍵が落ちて、錠はひとりでに外れる（果てずに済む。濃さはそのまま）。錠は、かならず外れる（ターンでもあく）
 //   HUD の演出は ui/padlockFx.js（管の先のハートの南京錠・回る鍵・すきまから漏れる細い筋・あく瞬間のハート）
-import { cfg, turnOf, distTo, alive, say, note, log, busy, waver, colorOf, hud, siphon, face } from './common.js';
+import { say, busy, waver, colorOf, hud, siphon, face } from './common.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
+import { turnOf, distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
 
 const ID = 'padlockMaid';
 const KEY = 'padlock';
@@ -33,7 +35,7 @@ export const padlockMech = {
       return;
     }
     if (turn > st.until) { if (!this.solo && !climaxing(this) && !this.defeated) this.padlockOpen(girl, 'expire'); return; }
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     const left = st.until - turn;
     hud(this, KEY, 'tick', { turns: left, color: st.color });
     if (!this.bound && [3, 1].includes(left)) note(this, `ハートの南京錠 あと ${left}`, st.color, { size: 15, dy: 70, life: 1.2 });
@@ -77,7 +79,7 @@ export const padlockMech = {
     },
 
     /** 濃さの管の先に、ハートの南京錠がかかる（札が貼られているあいだは、かけない） */
-    padlockStart(e, turns = cfg(this, ID).lockTurns ?? 10) {
+    padlockStart(e, turns = kitOf(this, ID).lockTurns ?? 10) {
       if (!alive(this, e) || this.defeated || this.sealOn?.() || this.lockOn?.()) return null;
       const color = colorOf(this, e, '#ff7ab8');
       let st = this.aca(KEY);
@@ -99,7 +101,7 @@ export const padlockMech = {
     padlockLeak(e) {
       const st = this.aca(KEY);
       if (!st || st.opened || st.by !== e?.id || !alive(this, e) || this.defeated) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.leakAt = turnOf(this);
       face(this, e);
       const res = siphon(this, e, C.leak ?? 0.5);
@@ -123,7 +125,7 @@ export const padlockMech = {
       const girl = this.acaUnit(st);
       if (!girl) return;   // 倒れている：academyTurn・academyKilled が片づける
       if (!this.padlockOn()) { this.padlockOpen(girl, 'expire'); return; }
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       this.addDensity(C.heldDensity ?? 3, { noMpCut: true });
       if (this.hs.mp <= this.mpFloor()) {
         st.stuck = (st.stuck ?? 0) + 1;
@@ -200,7 +202,7 @@ export const padlockMaidKit = {
     const mine = st?.by === e.id && !st.opened;
     if (answer === 'accept' || answer === 'timeout') {
       if (!mine) { this.padlockStart(e); return; }   // 錠が無い：まず、かけてもらう
-      this.fallSting?.(cfg(this, ID).askFall ?? 0.5);
+      this.fallSting?.(kitOf(this, ID).askFall ?? 0.5);
       log(this, 'あけてほしいと、自分から頼んだ（彼女の前で）');
       this.padlockOpen(e, 'ask');
     } else if (answer === 'resist') {

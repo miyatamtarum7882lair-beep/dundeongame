@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { DECO } from '../src/dungeon/generate.js';
 import { CASTLE_CAST, CASTLE_ALL_GUESTS, castleCastWeights } from '../src/data/castleCast.js';
 import { CASTLE_FLOOR_ORDER } from '../src/data/brothelFloors.js';
 import { CASTLE_LEVEL } from '../src/dungeon/castleLevels.js';
@@ -11,6 +10,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { COMBO_BY_ID2 } from '../src/data/girlCombos.js';
 import { stageRoster, spawnWeightsFor } from '../src/data/stages.js';
 import { STAGE_GUESTS } from '../src/data/stageGuests.js';
+import { DECO } from '../src/dungeon/tiles.js';
 
 const roster = stageRoster('brothel');
 // ---- データ ----

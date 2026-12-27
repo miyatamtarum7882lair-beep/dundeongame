@@ -4,13 +4,13 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { freshDreamHero, migrate } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { TILE } from '../src/dungeon/generate.js';
 import { attackPower, floorHpMul, relicEff, comboRateFor } from '../src/battle/heroBonus.js';
 import { runSkillCandidates, RUN_SKILLS_BY_ID, activeSkillIds } from '../src/data/runSkills.js';
 import { WEAPON_IDS, WEAPON_SKILLS, techStartLevel, weaponUnlocked, selectedWeapon } from '../src/data/weapons.js';
 import { RELICS } from '../src/data/relics.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { stageDungeon } from '../src/data/stages.js';
+import { TILE } from '../src/dungeon/tiles.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v === 'function' ? v : () => v; try { return fn(); } finally { Math.random = r; } };
 const has = (logs, kind) => logs.some((l) => l.kind === kind);

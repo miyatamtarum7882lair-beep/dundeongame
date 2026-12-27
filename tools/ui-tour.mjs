@@ -1,6 +1,6 @@
 // 画面（メニュー・店・図鑑など）を、同じ中身のセーブで、つづけて撮る（docs/ui-rules.md の 7 章）
 //   node tools/ui-tour.mjs 出力先 [--ui normal|large|xlarge] [--only 02,05,20] [--part base|stage]
-//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜17：拠点、20〜25：ステージ）。部分ごとに分けて、同時に走らせるとよい
+//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜17：拠点、20〜：ステージ。23〜27 は、1 つ選ぶ画面）。部分ごとに分けて、同時に走らせるとよい
 import fs from 'node:fs';
 import { launch } from './proof/harness.mjs';
 
@@ -82,6 +82,36 @@ try {
       run.quests = [{ thief: 'シーフちゃん', items: ['気付けの小瓶'], state: 'active' }]; return 1;`);
     await page('20_shop', () => p.run(`${p.G} g.openShop(); return 1;`));
     await page('21_status', () => click('ステータス', true), async () => { for (const [i, t] of ['装備', '能力・デバフ', 'スキル', '記録'].entries()) { await click(t, true); await shot(`21_status${i + 1}`); } });
+    // 1 つ選ぶ画面（ui/offerCards.js。2026-12-27）：合わせていない絵と、2 枚目に合わせた絵
+    const pickPage = async (name, call) => {
+      if (!want(name)) return;
+      await p.run(`${p.G} const run = g.save.currentRun; ${call} return 1;`);
+      await shot(name);
+      await p.run(`[...document.querySelectorAll('.oc-card')][1]?.dispatchEvent(new PointerEvent('pointerenter')); return 1;`);
+      await shot(`${name}_on`, 0.4);
+      await p.run(`(document.querySelector('.oc-skip') ?? document.querySelector('.oc-card'))?.click(); return 1;`);
+      await p.step(1);
+    };
+    await pickPage('23_skill', "run.runSkills.lunge = 2; run.runSkillOffer = ['lunge', 'barrier', 'thunder']; g.offers.showNext();");
+    await pickPage('24_relic', "run.relicOffer = ['luckyBell', 'cravingBlade', 'warmRing']; g.offers.showNext();");
+    await pickPage('25_detour', "ex.emit('detour', { options: ['spring', 'temptation', 'treasure'], floor: 3, terrains: [], exits: null });");
+    await pickPage('26_terrain', "const m = await import('/src/ui/detourView.js'); m.openDetourView({ B: g.B, scale: 1.2, options: ['spring'], floor: 3, terrains: ['forest', 'riverside'], stageId: 'meadow', onChoose() {} });");
+    await pickPage('27_obey', "const T = await import('/src/battle/girls/stage4/domainGirls.js'); const u = ex.units.find((x) => x.kind === 'enemy'); c.pendingObey = u.id; c.emit('tamerObey', { unit: u, options: T.OBEY_OPTIONS });");
+    // 左上の枠（ui/hudSlots.js）：ふだん・スキル・レリックに合わせた
+    if (want('28_slots')) {
+      await p.run(`${p.G} const run = g.save.currentRun; run.runSkills.barrier = 1; run.runSkills.thunder = 2; run.skillSlots = c.skillSlotIds(); run.skillCd = { ...(run.skillCd ?? {}), thunder: ex.turnCount + 7 };
+        for (const id of ['luckyBell', 'cravingBlade', 'warmRing', 'sharpCharm', 'luckyCat']) { run.relicOffer = [id]; c.chooseRelic(id); } return 1;`);
+      await p.move(900, 500, false);
+      await shot('28_slots', 4);
+      const at = (kind, i) => p.run(`const s = window.__game.hud.slotsOf('${kind}')[${i}]; return s ? { x: s.x + s.w / 2, y: s.y + s.h / 2 } : null;`);
+      for (const [kind, i] of [['skill', 0], ['skill', 1], ['finisher', 0], ['relic', 1]]) {
+        const s = await at(kind, i);
+        if (!s) { console.log('枠が無い', kind); continue; }
+        await p.move(s.x, s.y, false);
+        await shot(`28_slots_${kind}${i}`, 0.3);
+      }
+      await p.move(900, 500, false);
+    }
     await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.speciesId && x.kind !== 'prop')); return 1;`));
   }
   if (H.problems.length) console.log(H.problems.slice(0, 8));

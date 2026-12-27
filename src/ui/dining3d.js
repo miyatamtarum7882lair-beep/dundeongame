@@ -5,12 +5,13 @@
 //   長いテーブル（立体）：白いクロスに、桃色のレースの縁と、真ん中の桃色のランナー。お皿のケーキ・苺・燭台（灯り）・薔薇の花瓶
 //   椅子（立体）：テーブルを向いた、背の高い椅子。背もたれに、ハートの透かし
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { DECO, TILE } from '../dungeon/generate.js';
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { poly } from './drawKit.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { dimPen } from './dimPen.js';
 
 export const diningRoomAt = (exp, x, y) => roomOfKindAt(exp, 'dining', x, y);
-
-const poly = (g, pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill(); };
 
 const isTable = (map, x, y) => map.decoAt?.(x, y) === DECO.TABLE && map.tileAt(x, y) === TILE.WALL;
 /** テーブルの燭台のマス（明かりの地図でも使う）：テーブルの列の、3 つおき（端から 1 つ目から） */
@@ -34,10 +35,10 @@ export function drawDiningFloor(g, exp, map, x, y, T, stairs, time) {
   g.strokeStyle = even ? 'rgba(170,130,140,0.35)' : 'rgba(255,230,235,0.3)';
   g.lineWidth = 1;
   for (let k = 0; k < 2; k++) {
-    const a = hash(x, y, k);
+    const a = hashRoom(x, y, k);
     g.beginPath();
     g.moveTo(px + a * T, py);
-    g.bezierCurveTo(px + T * 0.3, py + T * 0.4, px + T * (1 - a), py + T * 0.6, px + T * hash(y, x, k), py + T);
+    g.bezierCurveTo(px + T * 0.3, py + T * 0.4, px + T * (1 - a), py + T * 0.6, px + T * hashRoom(y, x, k), py + T);
     g.stroke();
   }
   g.fillStyle = 'rgba(0,0,0,0.12)';
@@ -64,9 +65,9 @@ export function drawDiningFloor(g, exp, map, x, y, T, stairs, time) {
     }
   }
   // こぼれた砂糖菓子（ところどころ）
-  if (hash(x, y, 9) < 0.12) {
-    const cx = px + 10 + hash(x, y, 3) * (T - 20);
-    const cy = py + 10 + hash(y, x, 3) * (T - 20);
+  if (hashRoom(x, y, 9) < 0.12) {
+    const cx = px + 10 + hashRoom(x, y, 3) * (T - 20);
+    const cy = py + 10 + hashRoom(y, x, 3) * (T - 20);
     heart(g, cx, cy, 3, '#ff8ac0');
     g.fillStyle = '#fff';
     g.fillRect(cx + 5, cy + 2, 2, 2);
@@ -197,7 +198,7 @@ export function drawDiningTablePersp(g, map, x, y, T, P, cam, time, { alpha = 1,
   const DROP = 16;   // クロスの垂れ
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   // 影
   {
     const q = [P.ground(ax, ay, 0), P.ground(bx, ay, 0), P.ground(bx + 4, by + 6, 0), P.ground(ax - 4, by + 6, 0)];
@@ -279,7 +280,7 @@ export function drawDiningTablePersp(g, map, x, y, T, P, cam, time, { alpha = 1,
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
     }
   };
-  const food = Math.floor(hash(x, y, 5) * 3);
+  const food = Math.floor(hashRoom(x, y, 5) * 3);
   plate(ay + 7, food);
   // 真ん中
   const my = (ay + by) / 2;
@@ -311,7 +312,7 @@ export function drawDiningTablePersp(g, map, x, y, T, P, cam, time, { alpha = 1,
       g.fillStyle = '#ffe9a8';
       g.beginPath(); g.ellipse(f.x, f.y, 1.5 * f.s, 3.4 * f.s * fl, 0, 0, Math.PI * 2); g.fill();
     }
-  } else if (hash(x, y, 7) < 0.5) {
+  } else if (hashRoom(x, y, 7) < 0.5) {
     // 三段のケーキスタンド
     for (const [h, rr] of [[H + 4, 10], [H + 14, 7.5], [H + 23, 5]]) {
       const q = P.ground(cx, my, h);
@@ -335,7 +336,7 @@ export function drawDiningTablePersp(g, map, x, y, T, P, cam, time, { alpha = 1,
     // 薔薇の花瓶
     box(g, P, cx - 4, my - 4, cx + 4, my + 4, H, H + 12, '#e8f0f8', '#c8d8e8', '#a8b8c8');
     for (let k = 0; k < 5; k++) {
-      const f = P.ground(cx + (hash(x, k) - 0.5) * 14, my + (hash(k, y) - 0.5) * 6, H + 15 + hash(k, x + y) * 6);
+      const f = P.ground(cx + (hashRoom(x, k) - 0.5) * 14, my + (hashRoom(k, y) - 0.5) * 6, H + 15 + hashRoom(k, x + y) * 6);
       g.fillStyle = k % 2 ? '#ff6fae' : '#e0306a';
       g.beginPath(); g.arc(f.x, f.y, 3.2 * f.s, 0, Math.PI * 2); g.fill();
       g.fillStyle = 'rgba(255,255,255,0.35)';
@@ -356,7 +357,7 @@ export function drawDiningChairPersp(g, P, x0, y0, T, time, face, { alpha = 1, d
   const W1 = '#5a2a18', W2 = '#3e1c10', W3 = '#2e140a';
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, 20, 8, 0.3);
   const backY = face > 0 ? cy - SW : cy + SW - 4;
   const drawBack = () => {

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES, stageUnlocked, stageDungeon, FINAL_STAGE_ID } from '../src/data/stages.js';
 import { enemyLevel } from '../src/battle/enemyStats.js';
 import { CONDITIONS } from '../src/data/conditioning.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 // ステージの一覧と解放
 {

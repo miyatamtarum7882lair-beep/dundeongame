@@ -155,7 +155,7 @@ for (const fill of ['abyss', 'spring', 'books']) {
 {
   const { DungeonView } = await import('../src/ui/dungeonView.js');
   const { persp } = await import('../src/ui/perspective.js');
-  const { TILE, DECO } = await import('../src/dungeon/generate.js');
+  const { TILE, DECO } = await import('../src/dungeon/tiles.js');
   const V = new DungeonView(B);
   const w = 8, h = 7, at = (x, y) => y * w + x;
   const map = { w, h, tiles: new Uint8Array(w * h).fill(TILE.WALL), deco: new Uint8Array(w * h), edge: new Uint8Array(w * h).fill(1), height: new Int8Array(w * h), explored: new Uint8Array(w * h).fill(1), visible: new Uint8Array(w * h).fill(1), stairs: [], rooms: [], scenery: [], terrain: 'stone', tileAt: (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? TILE.WALL : map.tiles[at(x, y)]), decoAt: (x, y) => map.deco[at(x, y)] };

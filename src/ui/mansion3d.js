@@ -4,18 +4,16 @@
 //   壁：壁紙と腰板の手前の面（肖像画も）と、天井の色の上面の、背の高い箱
 //   置き物：長椅子・ピアノ・歯車・大きな葉・干したシーツ・衣装棚・ベッド・大釜・社・鳥居・椅子は、立てた絵（奥ほど小さい・足もとに影）
 //   本棚・手すり・生け垣は、ステージ 1・2 の立体を使う
-import { TILE, DECO } from '../dungeon/generate.js';
 import { drawMansionWall, drawMansionSprite, portraitArt } from './mansionView.js';
 import { paintTile, drawBox } from './district3d.js';
-import { drawFaceTrap } from './dungeon3d.js';
-import { drawWallPersp, drawRailPersp, drawSconce, torchAt, shadeQuad, glSconce, SHADE01 } from './dungeon3d.js';
 import { glSceneActive, glSnap } from './glScene.js';
 import { drawBoxGL } from './district3d.js';
 import { drawHedgePersp } from './meadow3d.js';
-import { liftAt } from '../dungeon/levels.js';
+import { liftAt, levelH } from '../dungeon/levels.js';
 import { cellBox } from './cellBox.js';
 import { meltLayer } from './meltLayer.js';
-import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawSakuraPersp, drawShrineHallPersp } from './shrine3d.js';
+import { shrineWallAt, drawShrineWall, drawToriiPersp, drawLanternPersp, drawShrineHallPersp } from './shrine3d.js';
+import { drawSakuraPersp } from './sakura3d.js';
 import { libraryRoomAt, libraryWallArt, drawBookcasePersp, drawDeskPersp } from './library3d.js';
 import { bathRoomAt, bathWallArt, drawBathSteamPersp } from './bath3d.js';
 import { wallOfKindAt, cachedArt } from './room3dKit.js';
@@ -34,7 +32,13 @@ import { dormRoomAt, dormWallArt, drawBunkPersp, drawWardrobePersp } from './dor
 import { clockRoomAt, clockWallArt, drawCogPersp, drawGrandClockPersp } from './clock3d.js';
 import { laundryRoomAt, laundryWallArt, drawSheetPersp, drawTubPersp } from './laundry3d.js';
 import { gardenRoomAt, gardenWallArt, drawGardenHedgePersp, drawGardenLampPersp, drawRoseArchPersp } from './garden3d.js';
+import { wallTrimGL, trimOfStyle, COURT_TRIM, WALL_TRIM } from './relief/wallTrim.js';
 import { canMake } from '../core/util.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { torchAt } from './stone/walls.js';
+import { shadeQuad, drawFaceTrap, drawSconce } from './stone/light.js';
+import { drawWallPersp, drawRailPersp } from './stone/persp.js';
+import { SHADE01, glSconce } from './stone/gpu.js';
 
 /** 狐の社の立体の置き物（2026-12-03。ui/shrine3d.js）：鳥居（床）・社・石灯籠・桜（壁） */
 const SHRINE_PROPS = new Set([DECO.TORII, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA]);
@@ -64,14 +68,15 @@ export function mansionSpriteAt(map, x, y) {
 }
 const isProp = (map, x, y) => mansionSpriteAt(map, x, y) || map.deco[y * map.w + x] === DECO.LANTERN || map.deco[y * map.w + x] === DECO.SAKURA || map.deco[y * map.w + x] === DECO.DESK || map.deco[y * map.w + x] === DECO.ALTAR || map.deco[y * map.w + x] === DECO.GLAMP || map.deco[y * map.w + x] === DECO.CANDELA || map.deco[y * map.w + x] === DECO.HARP || map.deco[y * map.w + x] === DECO.TUB || map.deco[y * map.w + x] === DECO.GCLOCK || map.deco[y * map.w + x] === DECO.BUST || map.deco[y * map.w + x] === DECO.HCAGE;
 
-/** 壁紙の壁か（GPU で描く壁。2026-12-24）：肖像画・本棚・生け垣・手すり・置き物は、ちがう */
+/** GPU で描く壁か（2026-12-24。2026-12-27：書庫の本棚と、生け垣も）：肖像画・手すり・置き物は、ちがう */
 export function mansionWallGLAt(map, exp, x, y) {
   const i = y * map.w + x;
   const d = map.deco[i];
-  if (map.tiles[i] !== TILE.WALL || isProp(map, x, y) || NOT_PAPER.has(d)) return false;
-  return Boolean(d) || !gardenCorridorWallAt(exp, map, x, y);
+  if (map.tiles[i] !== TILE.WALL) return false;
+  if (d === DECO.HEDGE || (d === DECO.SHELF && libraryRoomAt(exp, x, y))) return true;
+  return !isProp(map, x, y) && !NOT_PAPER.has(d);
 }
-const NOT_PAPER = new Set([DECO.PORTRAIT, DECO.SHELF, DECO.HEDGE, DECO.RAIL, DECO.WATER, DECO.TABLE, DECO.CONFESS, DECO.ARCH, DECO.BARS, DECO.BARREL]);
+const NOT_PAPER = new Set([DECO.PORTRAIT, DECO.SHELF, DECO.RAIL, DECO.WATER, DECO.TABLE, DECO.CONFESS, DECO.ARCH, DECO.BARS, DECO.BARREL]);
 /** 2D で描く、背の高い壁の仲間か（肖像画の壁・本棚・生け垣）：主人公の手前では、置き物より広く溶ける */
 export function mansionTallAt(map, exp, x, y) {
   const d = map.deco[y * map.w + x];
@@ -236,6 +241,9 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     const fA = fromScratch ? glSnap(faceAll) : faceAll;
     const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;
     if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: roomArt?.side ?? fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
+      // 2026-12-27：回りぶち・角の柱・土台を、出っぱらせる（ui/relief/wallTrim.js）
+      wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, court ? COURT_TRIM : wallOfKindAt(exp, map, 'portrait', x, y) ? null : trimOfStyle(view.reliefAt(map, exp, x, y, 'mansion', levelH(map, view.B.render.persp)), WALL_TRIM.mansion),   // 肖像画のマスは 2D で描くので、その壁には付けない（1 マスおきに途切れる）
+        { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { alpha: al, tint: dim ? SHADE01(0.5) : undefined, bare: Boolean(d) });
       if (southOpen && torchAt(map, x, y) && !court && !roomArt?.noTorch) {
         const dc = dim ? SHADE01(0.5) : [1, 1, 1];
         glSconce(P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104)), time, x * 31 + y, true, [dc[0], dc[1], dc[2], al]);

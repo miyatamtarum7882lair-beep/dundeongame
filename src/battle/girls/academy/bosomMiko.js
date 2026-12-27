@@ -8,14 +8,16 @@
 //   逃げ道：leaveR マスより離れると、懐から出る（溶けこんだぶんは、keepTurns ターン残って、果てなければ、元に戻る）。彼女を倒すと、すぐ戻る
 //   ウェブのオーブを、ほかの子が押さえているときは、抱き入れられない
 //   HUD の演出は ui/bosomFx.js（オーブを包む褐色の胸と、白い上衣のふち・とろけるオーブ・枝管を流れる青いノード・お守りのハート）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'bosomMiko';
 const KEY = 'bosom';
 
 const free = (c) => !orbHeld(c, 'web', KEY);
-const mulOf = (c) => cfg(c, ID).harvestMul ?? 1.2;
+const mulOf = (c) => kitOf(c, ID).harvestMul ?? 1.2;
 
 export const bosomMech = {
   key: KEY, girl: ID, name: '懐のぬくもり',
@@ -33,7 +35,7 @@ export const bosomMech = {
     return st.melt > 0 ? this.acaUnit(st) : null;
   },
   turn(st, girl) {
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (!st.active) {   // 懐から出たあと：溶けこんだぶんは、しばらく残る
       st.keep -= 1;
       if (st.keep <= 0) { say(this, girl, 'fade'); this.acaEnd(KEY, 'fade'); return; }
@@ -69,9 +71,9 @@ export const bosomMech = {
   },
   methods: {
     /** 懐に入れる（出たあとなら、もう一度。溶けたぶんは、つづきから） */
-    bosomStart(e, turns = cfg(this, ID).bosomTurns ?? 6) {
+    bosomStart(e, turns = kitOf(this, ID).bosomTurns ?? 6) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fb0');
       const cur = this.aca(KEY);
       if (cur && cur.by !== e.id) return null;   // ほかの巫女が、もう抱いている
@@ -94,7 +96,7 @@ export const bosomMech = {
       if (!alive(this, e) || this.defeated) return 0;
       const st = this.aca(KEY)?.active ? this.aca(KEY) : this.bosomStart(e);
       if (!st || st.by !== e.id) return 0;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       let made = 0;
       for (let i = 0; i < n; i++) {
         if (st.melt >= (C.meltMax ?? 3) || ownedHeroNodes(this.p).length <= st.melt) break;
@@ -116,7 +118,7 @@ export const bosomMech = {
     bosomStop(st, why = 'done') {
       if (!st || this.aca(KEY) !== st || !st.active) return;
       if (!(st.melt > 0)) { this.acaEnd(KEY, why); return; }
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       st.active = false;
       st.keep = C.keepTurns ?? 8;
       hud(this, KEY, 'stop', { color: st.color, why, keep: st.keep, melt: st.melt });
@@ -131,13 +133,13 @@ export const bosomMikoKit = {
   id: ID,
   skillHit(e, pl) {
     if (pl.skillId === 'bmBosom') this.bosomStart(e);
-    if (pl.skillId === 'bmBig') this.bosomMelt(e, cfg(this, ID).bigMelt ?? 1);   // ありがたい抱擁：すぐ 1 つ溶かす
+    if (pl.skillId === 'bmBig') this.bosomMelt(e, kitOf(this, ID).bigMelt ?? 1);   // ありがたい抱擁：すぐ 1 つ溶かす
   },
   /** 誘い：受けると、すぐ 2 つ溶ける。断ると、胸もとを閉じて、目をそらす */
   choice(e, skillId, answer) {
     if (skillId !== 'bmAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
-      const n = cfg(this, ID).askMelt ?? 2;
+      const n = kitOf(this, ID).askMelt ?? 2;
       if (this.bosomMelt(e, n)) log(this, `自分から、懐の奥へ入った（すぐ、ノードが ${n} つ溶ける）`);
     } else if (answer === 'resist') {
       hud(this, KEY, 'close', { color: colorOf(this, e, '#ff8fb0') });

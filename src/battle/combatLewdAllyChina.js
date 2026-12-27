@@ -8,7 +8,6 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { LEWD_ALLIES, ALLY_COURSES } from '../data/lewdAllies.js';
 
-const pick = (a) => a?.[Math.floor(Math.random() * a.length)];
 const KB = (c) => c.B.lewdAllies?.sign?.china ?? {};
 const C = () => LEWD_ALLIES.chinaAlly;
 

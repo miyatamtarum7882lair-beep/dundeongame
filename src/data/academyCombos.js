@@ -5,8 +5,7 @@
 //   新しい効果 pinch（ふたりはさみ）：組の子のチャームポイント（胸・お尻・足・手）が、経験値の濃さの管を左右からはさんで、こする。口の子は、管の先をくわえる
 //     { do: 'pinch', turns, density, finalMul, range, parts, tip, mode }（battle/combatGirlCombo.js の duoPinchStart・ui/duoPinchFx.js。数字は balance.girlCombo.pinch。仮）
 //   主人公はしゃべらない（女の子が、気持ちを代わりに言う）。数字・名前は、どれも仮
-const W = (id, pct = 14) => ({ do: 'weak', id, pct });
-const ST = (id, turns) => ({ do: 'status', id, turns });
+import { W, ST } from './comboParts.js';
 const PINCH = (o = {}) => ({ do: 'pinch', ...o });
 
 export const ACADEMY_COMBOS = [

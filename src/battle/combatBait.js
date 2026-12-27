@@ -4,17 +4,17 @@
 //   勇者に見つかると、怯えて逃げる（襲わない・撃たない）。逃げる先は「巣」：仲間が隠れて待っている（見えない。偽の SOS と同じ隠れ方）。
 //   巣のそばまで追いかけると、正体を明かす：名札のレベルが本当に戻り、仲間が飛び出し、ママに教わったレベルドレイン。
 //   巣に着く前に倒せば、罠は空振り（隠れていた子は、ふつうに出てくる）。追いかけなければ、そのうち諦める
-import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
+import { chebyshev, bfsDistances, NEAR8 } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { BAIT, BAIT_GIRLS, pick } from '../data/milkBait.js';
+import { BAIT, BAIT_GIRLS } from '../data/milkBait.js';
+import { pick } from '../core/util.js';
+import { alive } from './unitQuery.js';
 
-const DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
 // 役目のある子は、囮・隠れ役にしない
 const ROLE_KEYS = ['caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
   'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned',
-  'hungry', 'npcHold', 'bonding', 'elite', 'bait', 'baitHide'];
+  'hungry', 'npcHold', 'bonding', 'elite', 'bait', 'baitHide', 'cellarHome'];
 const free = (u) => u.kind === 'enemy' && u.hp > 0 && !ENEMIES_BY_ID[u.speciesId]?.boss && !ENEMIES_BY_ID[u.speciesId]?.unique && !ROLE_KEYS.some((k) => u[k] != null && u[k] !== false);
 
 export const baitMethods = {
@@ -58,14 +58,14 @@ export const baitMethods = {
       const d = dist[y * map.w + x];
       if (!(d >= (C.nestMin ?? 9) && d <= (C.nestMax ?? 22)) || map.isVisible(x, y) || ex.unitAt(x, y) || !ex.walk(x, y)) continue;
       let open = 0;
-      for (const [dx, dy] of DIRS8) if (ex.walk(x + dx, y + dy) && !ex.unitAt(x + dx, y + dy)) open += 1;
+      for (const [dx, dy] of NEAR8) if (ex.walk(x + dx, y + dy) && !ex.unitAt(x + dx, y + dy)) open += 1;
       if (open >= 5) cands.push({ x, y });
     }
     if (!cands.length) return false;
     const nest = cands[Math.floor(Math.random() * cands.length)];
     // 隠れ役：巣のまわり 1〜2 マス（見えない所）。巣にいちばん近い、役目の無い子から
     const hideAt = [];
-    for (let r = 1; r <= 2; r++) for (const [dx, dy] of DIRS8) {
+    for (let r = 1; r <= 2; r++) for (const [dx, dy] of NEAR8) {
       const x = nest.x + dx * r;
       const y = nest.y + dy * r;
       if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });

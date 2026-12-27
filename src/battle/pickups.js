@@ -9,7 +9,7 @@ import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText } from '../d
 import { rareOn } from './rareSkill.js';
 import { weaponUnlocked } from '../data/weapons.js';
 import { weaponLabel, attackPower, heroWeapon } from './heroBonus.js';
-import { TILE } from '../dungeon/generate.js';
+import { TILE } from '../dungeon/tiles.js';
 
 function rollPlus(B) {
   const c = B.pickups.plusChance;

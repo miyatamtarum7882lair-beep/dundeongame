@@ -9,14 +9,11 @@
 //   ドレインスライムの魔女（glassSaint。2026-12-01 にステンドグラスの聖女から変えた）：ドレインスライムを植えて、育てて、咲かせる（下の説明）
 //   パンストのお姉さん（hoseOnee。2026-12-01 作り直し。2026-12-02 地下室の番人）：地下室へご招待（抱えて地下室の牢へ。combatCellar.js）・
 //     地下室では強い・牢の格子ごしに足の裏・足置き（顔に足を乗せて動けなくし、毎ターンこすってこぼす）・塗りこみ（足の裏にくっついた数だけ強い）・伝線（HP 半分で本気）
-import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
-import { pick, addMeter } from '../common.js';
+import { addMeter, turnOf, kitOf, sayFrom } from '../common.js';
 
-const turnOf = (c) => c.exp.turnCount ?? 0;
-const say = (c, e, key) => { const l = STAGE4_DIALOGUE[e.speciesId]?.sys?.[key]; if (l && c.exp.units.includes(e)) c.speak(e, pick(l)); };
-const cfg = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};   // スキルウェブの cfg を重ねた数値
+const say = sayFrom(STAGE4_DIALOGUE);
 /** となりの空いたマス（ワープの着く先） */
 const besideOf = (c, e) => c.freeTilesAround?.(e.tx, e.ty, 1, 1, true)?.[0] ?? null;
 
@@ -31,7 +28,7 @@ export const OBEY_OPTIONS = [
   { kind: 'paw', label: 'お手', desc: '手に弱くなる（永続 +2%）' }
 ];
 /**
- * なつき度が満タン：しつけ。画面があれば（main.js が c.obeyUi を立てる）、主人公に 3 つから選ばせる（'tamerObey' を出す）。
+ * なつき度が満タン：しつけ。画面があれば（src/app が c.obeyUi を立てる）、主人公に 3 つから選ばせる（'tamerObey' を出す）。
  *   画面が無いとき（テスト・シミュレーター）は、ひとつを選ぶ
  */
 function obedience(c, e) {
@@ -42,7 +39,7 @@ function obedience(c, e) {
   }
   obeyApply(c, e, OBEY_OPTIONS[Math.floor(Math.random() * OBEY_OPTIONS.length)].kind);
 }
-/** しつけの画面で選んだ（main.js から）。kind が無ければ、ひとつを選ぶ */
+/** しつけの画面で選んだ（src/app から）。kind が無ければ、ひとつを選ぶ */
 export function tamerObeyChoose(c, kind = null) {
   const e = c.exp.units.find((u) => u.id === c.pendingObey && u.hp > 0);
   c.pendingObey = null;
@@ -55,10 +52,10 @@ function obeyApply(c, e, k) {
   c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 100, text: `しつけ……${text}`, color: '#ffb020', size: 20, life: 2.0, wobble: 0.06 });
   c.emit('anim', { unit: c.exp.hero, tag: 'down' });
   c.emit('se', { id: 'obeyCommand' });
-  if (k === 'sit') c.gimmickDrain(e, cfg(c, TM).sitMp ?? 0.08, 'hip', 'おすわり');
+  if (k === 'sit') c.gimmickDrain(e, kitOf(c, TM).sitMp ?? 0.08, 'hip', 'おすわり');
   if (k === 'down') c.spillFrom?.(e, 2, { label: 'ふせ……こぼれた', log: 'しつけの「ふせ」で、経験値がこぼれた' });
   if (k === 'paw') c.gainWeakness?.('hand', 2, { delay: 0.5 });
-  c.setMeter(TAME, cfg(c, TM).afterObey ?? 40);
+  c.setMeter(TAME, kitOf(c, TM).afterObey ?? 40);
   say(c, e, 'obey');
   c.emit('log', 'girlNote', { text: `なつき度が満タンになって、しつけられた（${text}）` });
 }
@@ -69,7 +66,7 @@ export const tamerKit = {
     run.tmTrain ??= {};
     run.tmTrain[pl.skillId] = (run.tmTrain[pl.skillId] ?? 0) + 1;   // 条件反射：同じ技ほど効く
     if (['tmPat', 'tmRub', 'tmSit', 'tmLap', 'tmPush'].includes(pl.skillId)) {
-      if (tameUp(this, cfg(this, TM).tamePer ?? 12) >= 100) obedience(this, e);
+      if (tameUp(this, kitOf(this, TM).tamePer ?? 12) >= 100) obedience(this, e);
     }
     if (pl.skillId === 'tmCall') {
       const t = besideOf(this, e);
@@ -85,7 +82,7 @@ export const tamerKit = {
   },
   drainMul(e, skillId) {
     const n = this.save.currentRun.tmTrain?.[skillId] ?? 0;
-    return 1 + Math.min(cfg(this, TM).trainMax ?? 0.3, (cfg(this, TM).trainPer ?? 0.05) * n);
+    return 1 + Math.min(kitOf(this, TM).trainMax ?? 0.3, (kitOf(this, TM).trainPer ?? 0.05) * n);
   },
   weights(e, actions, dist) {
     const tame = this.meter(TAME);
@@ -133,7 +130,7 @@ function babyShrink(c, turns) {
 
 /** バブ度を足す（n が負なら戻る）。段が上がったら、知らせる */
 function babyUp(c, e, n, why = null) {
-  const C = cfg(c, MM);
+  const C = kitOf(c, MM);
   if (n > 0) n *= (C.babyMul ?? 1) * (c.shrunk?.() ? C.smallMul ?? 1.5 : 1);
   const before = babyStageOf(babyOf(c), C);
   addMeter(c, BABY, n, { max: 100, label: 'バブ度', color: '#ffc0d0', popupAt: 4 });
@@ -151,7 +148,7 @@ function babyStageUp(c, e, stage) {
   c.emit('se', { id: stage >= 3 ? 'shrinkDown' : 'heartPop', gain: 0.9 });
   if (e) c.later(0.5, () => say(c, e, STAGE_KEY[stage]));
   if (stage >= 3) {
-    babyShrink(c, (cfg(c, MM).shrinkTurns ?? 4) * 2);   // うんと小さく
+    babyShrink(c, (kitOf(c, MM).shrinkTurns ?? 4) * 2);   // うんと小さく
     c.emit('log', 'girlNote', { text: 'ミルクのお姉さんに、バブ堕ちさせられた。うんと小さくされ、「ミルクのお時間」が来る' });
   }
 }
@@ -159,7 +156,7 @@ function babyStageUp(c, e, stage) {
 export const milkMamaKit = {
   id: MM,
   skillHit(e, pl) {
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     if (pl.skillId === 'mmShrink') {
       babyShrink(this, C.shrinkTurns ?? 4);
       const hb = this.body(this.exp.hero);
@@ -184,20 +181,20 @@ export const milkMamaKit = {
   /** ひざ枕（誘い）に乗った：バブ度が大きくたまり、小さくされる */
   choice(e, skillId, answer) {
     if (answer !== 'accept') return;
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     babyShrink(this, C.shrinkTurns ?? 4);
     babyUp(this, e, C.askBaby ?? 25, 'ひざ枕に甘えて、赤ちゃんにされていく');
   },
   /** 抱っこされているあいだ：1 秒ごとにバブ度 */
   bindSecond(e, b) {
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     const n = b?.skillId === 'mmMelt' ? C.meltSec ?? 5 : b?.skillId === 'mmHold' ? C.bindSec ?? 3 : 0;
     if (n > 0) babyUp(this, e, n);
   },
   /** ベビーサークルの中：小さいまま戻らず、バブ度がたまり、少し吸われる（休んでも、寝落ちはしない） */
   domainTurn(e, d, inside) {
     if (d.domain !== 'cradle' || !inside) return;
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     if (this.shrunk?.()) babyShrink(this, 1);
     babyUp(this, e, C.roomBaby ?? 8);
     this.gimmickDrain(e, C.restMp ?? 0.04, 'bust', 'ベビーサークル');
@@ -207,22 +204,22 @@ export const milkMamaKit = {
   turnEnd() {
     const hero = this.exp.hero;
     const near = this.exp.units.some((u) => u.speciesId === MM && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 3);
-    if (!near && !this.shrunk?.() && babyOf(this) > 0) addMeter(this, BABY, -(cfg(this, MM).decay ?? 3), { max: 100 });
+    if (!near && !this.shrunk?.() && babyOf(this) > 0) addMeter(this, BABY, -(kitOf(this, MM).decay ?? 3), { max: 100 });
   },
   /** あまえんぼから：吸われる量が増える */
   drainMul() {
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     const n = babyOf(this);
     return n >= (C.fussAt ?? 30) ? 1 + (C.drainPer ?? 0.004) * n : 1;
   },
   /** よちよち：小さいあいだ、おててがちいちゃい（だれを叩いても弱い） */
   defendOther() {
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     if (!this.shrunk?.() || babyStageOf(babyOf(this), C) < 2) return null;
     return { mul: C.smallAttack ?? 0.6 };
   },
   weights(e, actions) {
-    const C = cfg(this, MM);
+    const C = kitOf(this, MM);
     const small = this.shrunk?.();
     const stage = babyStageOf(babyOf(this), C);
     for (const a of actions) {
@@ -242,7 +239,7 @@ const BUST_BEAT = new Set(['vdSleeve', 'vdStage', 'vdBig', 'vdVeil', 'vdUlt', 'v
 export const veilDancerKit = {
   id: VD,
   skillHit(e, pl) {
-    if (pl.skillId === 'vdStage') this.domainPlace(e, 'stage', { r: 2, turns: cfg(this, VD).stageTurns ?? 6, label: '舞台', color: '#e0b060' });
+    if (pl.skillId === 'vdStage') this.domainPlace(e, 'stage', { r: 2, turns: kitOf(this, VD).stageTurns ?? 6, label: '舞台', color: '#e0b060' });
     if (pl.skillId === 'vdCircle') {
       let n = 0;
       for (const s of [...(this.spills?.() ?? [])]) if (!this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= 2) { this.spillPick(e, s); n += 1; }
@@ -276,7 +273,7 @@ const growing = (c) => { const sl = c.drainSlime?.(); return sl && !sl.burst ? s
 export const glassSaintKit = {
   id: GS,
   skillHit(e, pl) {
-    const C = cfg(this, GS);
+    const C = kitOf(this, GS);
     const sl = growing(this);
     switch (pl.skillId) {
       case 'gsTouch': case 'gsDrip': case 'gsSpread': case 'gsSlime':
@@ -305,11 +302,11 @@ export const glassSaintKit = {
   choice(e, skillId, answer) {
     if (answer !== 'accept') return;
     if (!this.drainSlime?.()) this.drainSlimePlant?.(e);
-    else if (growing(this)) this.drainSlimeFeed?.('witch', cfg(this, GS).askFeed ?? 10);
+    else if (growing(this)) this.drainSlimeFeed?.('witch', kitOf(this, GS).askFeed ?? 10);
   },
   /** 抱擁のあいだ、毎秒育つ */
   bindSecond(e, b) {
-    if (b?.skillId === 'gsHug' && growing(this)) this.drainSlimeFeed?.('witch', cfg(this, GS).bindFeedPerSec ?? 1);
+    if (b?.skillId === 'gsHug' && growing(this)) this.drainSlimeFeed?.('witch', kitOf(this, GS).bindFeedPerSec ?? 1);
   },
   /** スライムの投げ雫が当たった：育つ */
   shotHit() {
@@ -319,16 +316,16 @@ export const glassSaintKit = {
   act(e) {
     if (!mySlime(this, e) || this.bound) return false;
     const hero = this.exp.hero;
-    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 2 || Math.random() >= (cfg(this, GS).keepAway ?? 0.5)) return false;
+    if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 2 || Math.random() >= (kitOf(this, GS).keepAway ?? 0.5)) return false;
     this.exp.fleeStep?.(e, [hero]);
     if (Math.random() < 0.4) say(this, e, 'away');
     return true;
   },
   drainMul(e) {
-    return mySlime(this, e) ? 1 + (cfg(this, GS).slimeDrain ?? 0.2) : 1;
+    return mySlime(this, e) ? 1 + (kitOf(this, GS).slimeDrain ?? 0.2) : 1;
   },
   weights(e, actions) {
-    const C = cfg(this, GS);
+    const C = kitOf(this, GS);
     const sl = growing(this);
     for (const a of actions) {
       if (a.skillId === 'gsLull') a.weight = sl ? a.weight * 3 : 0;
@@ -364,7 +361,7 @@ function soleRub(c, e, label) {
 export const hoseOneeKit = {
   id: HS,
   skillHit(e, pl) {
-    const C = cfg(this, HS);
+    const C = kitOf(this, HS);
     if (pl.skillId === 'hsRest') {
       this.save.currentRun.footrest = { by: e.id, until: turnOf(this) + (C.restTurns ?? 4) };
       this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 2), e, null);
@@ -397,7 +394,7 @@ export const hoseOneeKit = {
   },
   /** 伝線：HP が半分を切ると、一度だけ本気になる */
   damaged(e) {
-    const C = cfg(this, HS);
+    const C = kitOf(this, HS);
     if (e.hsRun || e.hp <= 0 || e.hp > e.maxHp * (C.runAt ?? 0.5)) return;
     e.hsRun = true;
     const b = this.body(e);
@@ -406,7 +403,7 @@ export const hoseOneeKit = {
     say(this, e, 'run');
   },
   drainMul(e, skillId) {
-    const C = cfg(this, HS);
+    const C = kitOf(this, HS);
     let m = e.hsRun ? C.runMul ?? 1.3 : 1;
     if (skillId === 'hsBig') m *= 1 + ((C.solePer ?? 0.2) + (e.hsRun ? C.runSolePer ?? 0.1 : 0)) * (e.hsSole ?? 0);
     if (this.heroDomain?.('sole')) m *= C.soleDomainMul ?? 1.3;

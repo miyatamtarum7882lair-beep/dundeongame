@@ -2,8 +2,6 @@
 // 主人公の必殺技・必殺魔法（溜め）と、溜めの最中の誘惑・刷り込み、ヒールの音の条件付け（2026-12-08。battle/combatFinisher.js・docs/girls/finisher-imprint.md）
 //   台詞は、主人公は話さない。女の子が、彼の気持ちを代わりに言う
 
-export const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
 /** 武器ごとの名前（杖だけ「必殺魔法」） */
 export const FINISHER_BY_WEAPON = {
   sword: { kind: '必殺技', name: '星断ち', icon: '★', color: '#ffe066' },

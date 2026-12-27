@@ -5,12 +5,13 @@
 //   橋の形はステージ・マップごと（style）：stone 石橋／iron 鉄の渡り廊下／lacquer 朱塗りの太鼓橋／wood 木の橋／
 //     rope 綱の吊り橋（草原）／steel ネオンの鉄橋（街区）／marble 大理石の回廊橋（屋敷）／rose 薔薇色の大理石（淫魔城）
 //   奥の手すりは床といっしょに（drawSpanPersp）、手前の手すりはキャラのあと（drawSpanFrontRow）に描く
-import { TILE } from '../dungeon/generate.js';
 import { levelAt, stairAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
+import { inMap } from '../dungeon/gridMath.js';
+import { TILE } from '../dungeon/tiles.js';
 
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
@@ -37,7 +38,6 @@ export const SPAN_STYLES = {
   rose: { face: '#c46a96', faceLo: '#8a3a64', dark: '#4a1430', light: '#ffd6ec', deck: '#d08aaa', deckLine: '#9a4a72', rail: '#e9a0c4', cap: '#ffd36b', lamp: '255,120,190', kind: 'heart' }
 };
 
-const inB = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 const spanCache = new WeakMap();
 
 /**
@@ -45,7 +45,7 @@ const spanCache = new WeakMap();
  *   高さの表は動かないので、地図ごとに覚えておく
  */
 export function spanAt(map, x, y) {
-  if (!map?.height || !inB(map, x, y)) return null;
+  if (!map?.height || !inMap(map, x, y)) return null;
   let c = spanCache.get(map);
   if (!c) { c = new Map(); spanCache.set(map, c); }
   const k = y * map.w + x;
@@ -56,8 +56,8 @@ export function spanAt(map, x, y) {
     // 2026-12-18 ステージ 2：木の上の吊り橋（高さ 5 以上）は、両がわの木（壁のマス）も低い側に数える
     const canopy = (map.stageId === 'meadow' || map.stageId === 'district') && own >= 5;   // 2026-12-18 ステージ 3：屋根の上の渡り橋も（両がわの建物）
     const low = (xx, yy) => {
-      if (canopy && inB(map, xx, yy) && map.tiles[yy * map.w + xx] === TILE.WALL && !map.height[yy * map.w + xx]) return 0;
-      if (!inB(map, xx, yy) || map.tiles[yy * map.w + xx] === TILE.WALL || stairAt(map, xx, yy)) return null;
+      if (canopy && inMap(map, xx, yy) && map.tiles[yy * map.w + xx] === TILE.WALL && !map.height[yy * map.w + xx]) return 0;
+      if (!inMap(map, xx, yy) || map.tiles[yy * map.w + xx] === TILE.WALL || stairAt(map, xx, yy)) return null;
       const h = levelAt(map, xx, yy);
       return own - h >= 2 ? h : null;
     };

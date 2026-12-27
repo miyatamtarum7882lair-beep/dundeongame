@@ -1,18 +1,11 @@
 // File: src/ui/partyPanel.js
 // 左上の仲間ステータス（高解像度層）。小さめに、HP・MP・魅了ゲージを出す。
-import { clamp01 } from '../core/util.js';
+import { bar } from './drawKit.js';
 
 const NAMES = { priest: '僧侶', mage: '魔法使い' };
 const TOP = 84;   // 2026-12-15：上へ詰めた
 const ROW_H = 42;
 const BAR_W = 96;
-
-function bar(g, x, y, w, h, ratio, color) {
-  g.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  g.fillRect(x, y, w, h);
-  g.fillStyle = color;
-  g.fillRect(x, y, w * clamp01(ratio), h);
-}
 
 export function drawPartyPanel(g, exp, B) {
   const allies = exp.units.filter((u) => u.kind === 'ally');

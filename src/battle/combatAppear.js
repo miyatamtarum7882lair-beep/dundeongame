@@ -5,6 +5,7 @@
 //   ・演出：魔法陣の輪・集まるハート・結ばれた瞬間のハートの弾け・名前の札（分身♡／召喚♡／〇〇が現れた♡）
 //   ・音：girlAppear（core/enemySynth.js）
 //   見えていない所で出た子（隠れた場所から駆けつける子）は、出さない。階の始まり（置かれた子）にも出さない（dungeon/exploration.js）
+import { nowSec } from '../core/util.js';
 const APPEAR_SEC = 2.0;
 const SPLIT_SEC = 0.95;   // 分身が分かれ出る（2026-12-17）
 const CLONE_LEASH = 10;   // 分身が、本体からこのマス数以上離れると消える（2026-12-17）
@@ -13,7 +14,7 @@ export const appearMethods = {
   /** 出てきた子に、登場の演出をつける（exploration.spawnEnemy から）。呼んだ側が分身・召喚の印をつけ終わってから、演出を選ぶ */
   girlAppear(u) {
     if (!u || this.exp?.base) return;
-    u.appearFx = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: APPEAR_SEC, color: '#ff7ac0' };
+    u.appearFx = { at: nowSec(), dur: APPEAR_SEC, color: '#ff7ac0' };
     queueMicrotask(() => this.girlAppearFx(u));
   },
 
@@ -55,15 +56,15 @@ export const appearMethods = {
    */
   cloneSplitFx(u, from, color, origin = null) {
     const dur = SPLIT_SEC;
-    u.appearFx = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur, color, kind: 'split', from };
+    u.appearFx = { at: nowSec(), dur, color, kind: 'split', from };
     const rp = this.spot(u.tx, u.ty);
     const land = dur * 0.78;
     this.fx({ type: 'ring', delay: land, x: rp.x, y: rp.y + 24, r: 70, squash: 0.45, color, width: 4, alpha: 0.75, life: 0.5 });
     this.fx({ type: 'burst', delay: land, x: rp.x, y: rp.y - 30, shapes: ['heart', 'star'], colors: [color, '#ffd6ec', '#ffffff'], count: 10, speed: [30, 90], size: [3, 7], life: 0.6 });
     this.fx({ type: 'callout', delay: land, x: rp.x, y: this.head(u).y - 40, text: '分身♡', color, size: 20, life: 1.2, wobble: 0.04, pace: false });
-    const shimmering = origin?.cloneShimmer && (globalThis.performance?.now?.() ?? Date.now()) / 1000 - origin.cloneShimmer.at < 0.5;
+    const shimmering = origin?.cloneShimmer && nowSec() - origin.cloneShimmer.at < 0.5;
     if (!shimmering) {
-      if (origin) origin.cloneShimmer = { at: (globalThis.performance?.now?.() ?? Date.now()) / 1000, dur: 0.7 };
+      if (origin) origin.cloneShimmer = { at: nowSec(), dur: 0.7 };
       this.emit('se', { id: 'cloneSplit', tx: u.tx, ty: u.ty, gain: 0.9 });
     }
   },

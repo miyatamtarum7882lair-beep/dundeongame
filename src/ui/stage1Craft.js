@@ -4,13 +4,13 @@
 //   ・奈落の裂け目の底（地形ごと）：abyss 桃色に光る奈落／spring 桃色の湯／books 崩れ落ちた本の山／oubliette 地下牢の底（鎖と錠）
 //   ・裂け目から昇るもの（行ごと）：火の粉・湯気・舞う頁・赤い燠
 //   ・橋の形（地形ごと）：石橋／鉄の渡り廊下／朱塗りの太鼓橋／木の橋
-import { TILE, DECO } from '../dungeon/generate.js';
 import { levelAt } from '../dungeon/levels.js';
 import { tileHash } from './mapRealism.js';
 import { glPlates, glQuad, glSceneFlush, glUnder } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const SC = 2;
 const cache = gpuCache(new Map());

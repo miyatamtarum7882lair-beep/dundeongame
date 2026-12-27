@@ -3,6 +3,7 @@
 //   G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面 { x, y, s }。h は地面からの高さ（上が +）。G.camX：カメラのワールドの x
 //   カメラは南（手前・+y）から見ている。光は東から（西の面は暗く）
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { line } from './drawKit.js';
 export const TAU = Math.PI * 2;
 
 export function heartPath(g, x, y, s) {
@@ -23,11 +24,6 @@ export function poly(g, pts, fill, stroke = null, lw = 1) {
   g.closePath();
   if (fill) { g.fillStyle = fill; g.fill(); }
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
-}
-export function line(g, a, b, col, w) {
-  g.strokeStyle = col;
-  g.lineWidth = w;
-  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
 }
 export function polyline(g, pts, col, w, close = false) {
   g.strokeStyle = col;

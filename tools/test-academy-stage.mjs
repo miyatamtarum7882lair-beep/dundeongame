@@ -6,7 +6,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { STAGES, STAGES_BY_ID, stageUnlocked, spawnWeightsFor, FINAL_STAGE_ID, stageRoster, stageLabel } from '../src/data/stages.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -18,11 +18,15 @@ import { ACADEMY_TERRAINS, ACADEMY_INDOOR, clearDoorways, academyMovable } from 
 import { placeSafeRoom } from '../src/dungeon/safeRoom.js';
 import { pickFloorTheme, floorThemePairs } from '../src/data/floorThemes.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
-import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_BORROW, drawAcademyCap, drawAcademyPropPersp, academyFrame } from '../src/ui/academy3d.js';
+import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_BORROW } from '../src/ui/academy3d.js';
 import { furnOf, isLowFurn } from '../src/ui/district3d.js';
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from '../src/ui/districtView.js';
 import { drawStreetTile, drawRoofTile } from '../src/ui/street3d.js';
 import { persp } from '../src/ui/perspective.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
+import { academyFrame } from '../src/ui/academy/where.js';
+import { drawAcademyCap } from '../src/ui/academy/caps.js';
+import { drawAcademyPropPersp } from '../src/ui/academy/props.js';
 
 const SC = B.stages.academy;
 const FLOORS = SC.dungeon.floorsPerDungeon;
@@ -192,7 +196,7 @@ assert.ok(seenBlocks.size >= 5, `くじで、いろいろな区画が出る（${
 for (const k of ['SDESK', 'CAFETBL', 'TDESK', 'SICKBED', 'VAULT', 'GPIANO', 'KCOUNTER', 'FLOWERBED', 'BENCH', 'PRESDESK']) assert.ok(isLowFurn(furnOf(DECO[k])), `${k}：低い置き物`);
 for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP']) assert.ok(!isLowFurn(furnOf(DECO[k])), `${k}：高い・立体の置き物は、低い置き物ではない`);
 {
-  const src = (await import('node:fs')).readFileSync(new URL('../src/ui/dungeonView.js', import.meta.url), 'utf8');
+  const src = (await import('node:fs')).readFileSync(new URL('../src/ui/view/stageRows.js', import.meta.url), 'utf8');
   assert.ok(/isLowFurn\(F\)\) AL\.fxLow\(y\)/.test(src), '低い置き物は、主人公・女の子の体にかかる所だけ溶ける（2026-12-24）');
   // 中の区画（天井が高い）：主人公の南へ 4 マス目の壁まで透かす（3 マスまでだと、4 マス目の壁が、主人公の胸から下を隠していた）
   //   2026-12-24：何マス手前の壁でも、主人公にかかれば溶ける

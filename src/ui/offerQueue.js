@@ -1,10 +1,11 @@
 // File: src/ui/offerQueue.js
-// 選択画面の順番待ち（2026-11-27 に main.js から切り出した）：技能 → レリック → レアスキル。
+// 選択画面の順番待ち（2026-11-27 に main.js から切り出した）：スキル → レリック → レアスキル。
 //   ひとつずつ出し、閉じたら次へ。寄り道の画面などが開いている間は待つ（block / unblock）。選ぶまで時間は止まる
 //   選ぶ途中で閉じても、currentRun の runSkillOffer・relicOffer・rareOffer に残るので、showNext でもう一度出せる
 import { openRunSkillView } from './runSkillView.js';
 import { openRelicOfferView } from './relicOfferView.js';
 import { rareEquipped } from '../battle/rareSkill.js';
+import { uiScaleOf } from './uiKit.js';
 
 /**
  * @param {object} o
@@ -22,6 +23,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
 
   const isOpen = () => Boolean(view) || blockers.size > 0;
   const run = () => save.currentRun;
+  const look = () => ({ scale: uiScaleOf(save), playSE: (id) => audio.playSE(id) });
 
   /** 選び終わった：時間を戻し、次の画面へ */
   function done(pauseKey) {
@@ -36,7 +38,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('runSkill');
     audio.playSE('skillBuff');   // バフがかかったような音
     view = openRunSkillView({
-      B, options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, title: run().runSkillOfferTitle ?? null,
+      B, ...look(), options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, title: run().runSkillOfferTitle ?? null,
       onChoose: (id) => {
         run().runSkillOfferTitle = null;
         combat.chooseRunSkill(id);
@@ -51,7 +53,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('relic');
     audio.playSE('skillBuff');
     view = openRelicOfferView({
-      B, options: run().relicOffer, run: run(), title: run().relicOfferTitle ?? null,
+      B, ...look(), options: run().relicOffer, run: run(), title: run().relicOfferTitle ?? null,
       onChoose: (id) => {
         combat.chooseRelic(id);
         done('relic');
@@ -64,7 +66,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('relic');
     audio.playSE('skillBuff');
     view = openRelicOfferView({
-      B, options: run().rareOffer, run: run(), kind: 'rare', current: rareEquipped(save.persistent),
+      B, ...look(), options: run().rareOffer, run: run(), kind: 'rare', current: rareEquipped(save.persistent),
       onChoose: (id) => {
         combat.chooseRare(id);
         done('relic');

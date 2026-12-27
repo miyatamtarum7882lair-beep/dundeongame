@@ -6,8 +6,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { COMBO_SCENES } from '../data/comboScenes.js';
 import { COMBO_BY_ID2 } from '../data/girlCombos.js';
-
-const alive = (c, u) => u && u.kind === 'enemy' && u.hp > 0 && c.exp.units.includes(u);
+import { alive } from './unitQuery.js';
 
 export const comboSceneMethods = {
   /** その組み合わせ技の場面（無ければ null） */

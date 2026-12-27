@@ -1,7 +1,7 @@
 // File: tools/sprite-missing.mjs
 // ドット絵の不足コマの一覧（2026-12-23）。npm run check:sprites
 //   登録表（src/data/motions.js の motionsFor）にあるのに、シート（public/assets/sprites/<ID>.<髪型>.json の tags）に無いコマを数える。
-//   npm run test:logic のはじめにも流れる。不足は「失敗」にしない（絵を作るのは別の作業で、無いあいだは、近いコマで代わりに出る：main.js の ANIM_FALLBACK）。
+//   npm run test:logic のはじめにも流れる。不足は「失敗」にしない（絵を作るのは別の作業で、無いあいだは、近いコマで代わりに出る：app/wire/skillFx.js の ANIM_FALLBACK）。
 //
 //   npm run check:sprites            … コマごとのまとめ
 //   npm run check:sprites -- --all   … 子ごとに、足りないコマと、どの髪型か

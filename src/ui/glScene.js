@@ -77,6 +77,7 @@ void main() {
 }`;
 
 import { gpuResetNow, onGpuReset } from './gpuReset.js';
+import { makeGlCanvas, pasteGl } from './glCanvas.js';
 
 let AW = 4096;   // アトラスの幅（2026-12-04：繁華街の建物の絵を覚えるので、広げた。GPU が 4096 に足りなければ 2048）
 const AH = 2048;
@@ -148,11 +149,10 @@ function mustFlush() {
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
-  if (typeof document === 'undefined') { S.failed = true; return false; }
   try {
-    const cv = document.createElement('canvas');
-    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
-    if (!gl) { S.failed = true; return false; }
+    const made = makeGlCanvas();
+    if (!made) { S.failed = true; return false; }
+    const { cv, gl } = made;
     const sh = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
@@ -425,7 +425,7 @@ function flush(g) {
   const x0 = Math.floor((ctz(cols) * S.W) / GW), x1 = Math.ceil(((GW - Math.clz32(cols)) * S.W) / GW);
   const y0 = Math.floor((r0 * S.H) / GH), y1 = Math.ceil(((r1 + 1) * S.H) / GH);
   const kx = S.lw / S.W, ky = S.lh / S.H;
-  g.drawImage(S.cv, x0, S.cv.height - S.H + y0, x1 - x0, y1 - y0, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky);
+  pasteGl(g, S.cv, x0, S.cv.height - S.H + y0, x1 - x0, y1 - y0, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky);
 }
 /** いちばん下の、立っているビットの位置 */
 const ctz = (v) => 31 - Math.clz32(v & -v);

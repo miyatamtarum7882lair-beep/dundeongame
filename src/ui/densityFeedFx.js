@@ -8,12 +8,13 @@
 //   絶頂のあいだ（2026-12-22）：ぴゅっの拍ごとに、その子のウェブが、本当に進む（ui/webClimax.js）。糸が次のノードへ伸び、届いたら咲いて、名前が出る。窓は、少し大きくなる
 import { drawWeb, RICH_R, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
 import { treeView, webPoints } from '../battle/skillTree.js';
-import { fxImg, drawFxBox } from './fxImages.js';
+import { fxImg, fxPreload, drawFxBox } from './fxImages.js';
 import { WebClimaxTrack, drawClimaxThreads, OPEN_SEC, NAME_SEC, WAVE_SEC } from './webClimax.js';
 import { drawWeaveIn, drawWebWave } from './webGrowFx.js';
 import { webLapSize } from './webProgress.js';
 import { gpuEpoch } from './gpuReset.js';
 import { lastBust } from './tubeBust.js';   // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだの、谷間の場所
+import { slimHeart } from './drawKit.js';
 
 const HOLD = 2.4;
 const JET_HEAD = 0.26;   // 噴き上がる筋の先が、ウェブに届くまで（寿命の割合）        // 最後にかかってから、ウェブを出しておく秒
@@ -34,15 +35,15 @@ export class DensityFeedFx {
     this.panel = null;    // { sid, view, L, ext, front, fills, glow, left, fade }
     this.charm = null;    // { x, y, r, glow }
     this.chest = null;    // 胸ドレイン（2026-12-23）：{ x, y, r, glow }。管を胸ではさんでいるあいだ、液はウェブの窓でなく、胸にかかる
-    this.isPinched = () => false;   // main.js が差す：いま、管を胸ではさんでいるか
-    this.onChestHit = () => {};     // main.js が差す：雫が胸にかかった（谷間の雫を残す）
+    this.isPinched = () => false;   // src/app が差す：いま、管を胸ではさんでいるか
+    this.onChestHit = () => {};     // src/app が差す：雫が胸にかかった（谷間の雫を残す）
     this.climax = null;   // 絶頂のあいだ（2026-12-22）：{ from: { [子]: 果てる直前の点 }, tracks: Map, beats: [届くまでの拍], n, over }
     this.climaxSeen = new Set();   // 拍ごとに見せた子（終わったあとの、右上の知らせは、いらない）
     this.grow = 0;        // 窓の大きさ（0〜1。絶頂のあいだ、少し大きく）
     this.playSE = () => {};
     this.jets = [];       // 2026-12-17：管の口から真上のウェブへ、まっすぐ噴き上がる筋（素材 squirt_jet の絵）{ x, y0, y1, r, t, life, img, hit }
     this.splashes = [];   // ウェブの真ん中ではじけるしぶき（素材 squirt_splash の絵）{ x, y, r, t, life }
-    for (const n of ['squirt_jet_01', 'squirt_jet_04', 'squirt_splash_01', 'squirt_splash_02', 'squirt_splash_03']) fxImg(n);   // 先に読みこんでおく（最初のぴゅっから絵で出す）
+    fxPreload('squirt_jet_01', 'squirt_jet_04', 'squirt_splash_01', 'squirt_splash_02', 'squirt_splash_03');   // 先に読みこんでおく（最初のぴゅっから絵で出す）
   }
 
   busy() {
@@ -429,7 +430,7 @@ export class DensityFeedFx {
       g.stroke();
       g.globalAlpha = 1;
       g.fillStyle = d.pink ? '#ffc4e1' : '#fffaf6';
-      if (d.heart) { heart(g, q.x, q.y, d.s * 2.2); continue; }
+      if (d.heart) { slimHeart(g, q.x, q.y, d.s * 2.2); continue; }
       if (d.node) {   // 勇者のウェブの光（ノードの形）：白い輪と、桃色の芯
         g.strokeStyle = '#fff6fb';
         g.lineWidth = 1.6;
@@ -742,10 +743,3 @@ function bez(x0, y0, cx, cy, x1, y1, u) {
   return { x: a * x0 + b * cx + c * x1, y: a * y0 + b * cy + c * y1 };
 }
 
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.35, y - s * 0.6, x, y - s * 0.25);
-  g.bezierCurveTo(x + s * 0.35, y - s * 0.6, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
-  g.fill();
-}

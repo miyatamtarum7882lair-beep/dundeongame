@@ -7,12 +7,12 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { spillCount, nyukkoReady, trip } from '../src/battle/girls/soleImp.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { heroNodeOwned } from '../src/battle/heroWeb.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
 import { isSpillSkill, isSpillBind } from '../src/data/spillSkills.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const SP = B.girls.soleImp.spill;

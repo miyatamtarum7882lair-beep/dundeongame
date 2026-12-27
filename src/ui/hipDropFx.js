@@ -6,10 +6,11 @@
 //   終わる・離れる・倒すと、お尻が上がって消える。空振りは、オーブの右へ落ちて、しりもち。
 //   管は、お尻の手前に立ったまま（濃さのゲージは隠さない）。オーブは、動かない・つぶれない。
 //   お尻の絵（hip_drop・hip_drop_press。docs/fx/motion-prompts.md の 11-4）が届いたら、それを貼る。無いあいだは、コードの絵
-import { drawFxAt, drawFxMorph, fxImg } from './fxImages.js';
+import { drawFxAt, drawFxMorph, fxImg, fxPreload } from './fxImages.js';
 
-fxImg('hip_drop'); fxImg('hip_drop_press');   // 先に読みこむ
-import { PINK, Bits, clamp01, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
+fxPreload('hip_drop', 'hip_drop_press');   // 先に読みこむ
+import { PINK, Bits, easeOut, hill, pill, rgba, wobble } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 const DRESS = { light: '#ffffff', mid: '#fdf1f6', shade: '#f0d3e2', deep: '#dba9c6', line: 'rgba(196, 120, 160, 0.6)' };
 const FALL = 0.5;       // 落ちてくる時間（2026-12-20：0.26 → 0.5。画面の上の外から、目で追える速さで）

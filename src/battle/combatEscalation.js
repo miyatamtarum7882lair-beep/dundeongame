@@ -6,12 +6,12 @@
 import { GIRL_ESCALATION } from '../data/girlEscalation.js';
 import { B as BAL } from '../data/balance.js';
 import { webOpenCount, lapsDone, WEB_NODE_TOTAL } from './skillTree.js';
-import { ownedHeroNodes } from './combatSpill.js';
 import { heroNodeDef } from './heroWeb.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { pick, nowSec } from '../core/util.js';
+import { ownedHeroNodes } from './spill/common.js';
 
 const C = (c) => c.B.escalation;
 

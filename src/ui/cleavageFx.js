@@ -5,8 +5,9 @@
 //   毎ターン、谷間が、むにゅっと締まって、こすり上げ、谷間の上から、ハートが、管をのぼっていく（管の中身が、濃くなる）。
 //   終わると、ぷはっと、管が谷間から出る。
 //   胸は、届いた絵（ui/chestArt.js の cleavage）。読みこめるまで・無いときは、色だけ合わせた仮の絵
-import { PINK, Bits, ChestSway, clamp01, easeOut, hill, pill, rgba } from './academyParts.js';
+import { PINK, Bits, ChestSway, easeOut, hill, pill, rgba } from './academyParts.js';
 import { tubeBustGeo, drawTubeBust } from './tubeBust.js';
+import { clamp01 } from '../core/util.js';
 
 const DEEP = 0.05;  // 深さ 1 つごとに、胸が、管の上のほうへ包む量（丸みの半径の何倍か。管は、もう上 1 割しか出ていないので、少しずつ）
 

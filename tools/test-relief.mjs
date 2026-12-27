@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { generateFloor, TILE, DECO } from '../src/dungeon/generate.js';
+import { generateFloor } from '../src/dungeon/generate.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
 import { stairAt, climbOk } from '../src/dungeon/levels.js';
+import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 const DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let hills = 0;

@@ -1,5 +1,6 @@
 // 画面上に浮かぶハート。画像差し替えがなければベクターで描く。
 import { shapePath } from './drawnBox.js';
+import { loadImage } from './drawKit.js';
 const heartShape = shapePath('M0 0 C-0.25 -0.25 -1.15 -0.85 -1.15 -1.55 C-1.15 -2.35 -0.18 -2.55 0 -1.72 C0.18 -2.55 1.15 -2.35 1.15 -1.55 C1.15 -0.85 0.25 -0.25 0 0 Z');
 const heartHighlight = shapePath('M-0.76 -1.72 C-0.72 -2.13 -0.28 -2.18 -0.16 -1.92');
 const heartGlint = shapePath('M0.53 -1.91 C0.72 -2.02 0.85 -1.82 0.76 -1.66');
@@ -43,15 +44,6 @@ function drawHeart(g, size, color, depth = false) {
   g.lineWidth = 0.05;
   g.stroke(heartGlint);
   g.restore();
-}
-
-function loadImage(url) {
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
 }
 
 async function loadOverrides(prefix) {

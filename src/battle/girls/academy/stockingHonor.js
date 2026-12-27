@@ -7,8 +7,10 @@
 //   逃げ道：彼女から leaveR マスより離れると、ストッキングがほどけて、オーブが戻る。彼女を倒すと、ほどける
 //   ウェブのオーブを、ほかの子が押さえているとき（足の指・お尻の下）は、包めない
 //   HUD の演出は ui/stockingFx.js（ストッキングに包まれたオーブ・ねじれ・網目からこし出される青いノード）
-import { cfg, distTo, alive, say, note, log, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
-import { ownedHeroNodes } from '../../combatSpill.js';
+import { say, busy, waver, colorOf, hud, face, orbHeld } from './common.js';
+import { distTo, kitOf, log, note } from '../common.js';
+import { alive } from '../../unitQuery.js';
+import { ownedHeroNodes } from '../../spill/common.js';
 
 const ID = 'stockingHonor';
 const KEY = 'stocking';
@@ -18,7 +20,7 @@ export const stockingMech = {
   status: (st) => ({ label: `ストッキング ${st.taken}/${st.max}`, detail: `ねじり ${st.wait}/${st.every}` }),
   turn(st, girl) {
     if (busy(this)) return;
-    const C = cfg(this, ID);
+    const C = kitOf(this, ID);
     if (distTo(this, girl) > (C.leaveR ?? 4)) { say(this, girl, 'away'); this.acaEnd(KEY, 'away'); return; }
     st.wait += 1;
     if (st.wait >= st.every) { this.stockingWring(girl); return; }
@@ -37,7 +39,7 @@ export const stockingMech = {
     /** ウェブのオーブを、ストッキングで包む（もう包んでいれば、そのまま） */
     stockingStart(e) {
       if (!alive(this, e) || this.defeated) return null;
-      const C = cfg(this, ID);
+      const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff7ab8');
       let st = this.aca(KEY);
       if (st) return st.by === e.id ? st : null;   // ほかの子のストッキングに、もう包まれている

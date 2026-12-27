@@ -53,3 +53,21 @@ export const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 10
 export const round1 = (v) => Math.round(v * 10) / 10;
 /** キャンバスを作れるか（node のテストでは false） */
 export const canMake = () => typeof document !== 'undefined';
+
+/** 並びから、でたらめに 1 つ（並びが無いときは undefined） */
+export const pickSafe = (a) => a?.[Math.floor(Math.random() * a.length)];
+/** 台詞など：並びなら 1 つ選ぶ。1 つだけなら、そのまま */
+export const pickLine = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
+/** 0〜1 を、なめらかに（行きも帰りもゆっくり。2 次） */
+export const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+/** 0〜1 を、なめらかに（3 次の補間） */
+export const smooth = (t) => t * t * (3 - 2 * t);
+/** 3 けた区切りの整数 */
+export const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
+/** 種（文字か数）と番号から、いつも同じ 0〜1 */
+export function seeded(seed, k) {
+  let h = 2166136261;
+  const str = `${seed}:${k}`;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}

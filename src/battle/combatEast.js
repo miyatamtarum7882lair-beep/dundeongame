@@ -16,15 +16,13 @@
 //     2026-12-18：注射すると、堕ち度そのものが fallInject 段上がる（ハートが下から満ちる）。もう堕ち度が いっぱい（CORRUPTION.max）なら、
 //     ハートが肥大する（run.nurseFallSwell。fallSwellMax まで重なる。1 つごとに効き目 ×(1 + fallSwellMul)。おくすりが切れると、しぼむ）
 //   指わっか（聖騎士）：離れた所から、指の輪で濃さの管をしごく（重なるほど濃い。ui/ringStrokeFx.js）
-import { webCfg } from './skillTree.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { STAGE5_DIALOGUE } from '../data/dialogue/stage5.js';
 import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 import { pick } from '../core/util.js';
+import { alive } from './unitQuery.js';
+import { turnOf, kitOf } from './girls/common.js';
 
-const turnOf = (c) => c.exp?.turnCount ?? 0;
-const kitOf = (c, id) => webCfg(c.p, id, c.B)?.kit ?? {};
-const alive = (c, u) => Boolean(u && u.kind === 'enemy' && u.hp > 0 && c.exp?.units.includes(u));
 const sysOf = (id, key) => STAGE5_DIALOGUE[id]?.sys?.[key] ?? null;
 const say = (c, e, key) => { const l = sysOf(e?.speciesId, key); if (l && alive(c, e)) c.speak(e, pick(l)); };
 const unitById = (c, id) => c.exp?.units.find((u) => u.id === id && u.hp > 0) ?? null;

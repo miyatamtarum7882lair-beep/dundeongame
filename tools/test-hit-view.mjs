@@ -10,7 +10,8 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 globalThis.Path2D ??= class { arc() {} moveTo() {} lineTo() {} closePath() {} bezierCurveTo() {} quadraticCurveTo() {} ellipse() {} rect() {} addPath() {} };   // 画面の無いところで読む
 const { BattleFx } = await import('../src/ui/battleFx.js');
-const { DungeonView, layoutOverlays } = await import('../src/ui/dungeonView.js');
+const { DungeonView } = await import('../src/ui/dungeonView.js');
+const { layoutOverlays } = await import('../src/ui/view/overlayLayout.js');
 const { occludersOf, faceBlockTop } = await import('../src/ui/heroOutline.js');
 
 const save = createDefaultSave();

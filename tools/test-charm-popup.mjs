@@ -1,5 +1,5 @@
 // File: tools/test-charm-popup.mjs
-// 2026-11-23：技でチャームポイントの絵が出ているあいだ、吸った数字は、ドット絵ではなく、その絵の上に（main.js の charmAnchorWorld）
+// 2026-11-23：技でチャームポイントの絵が出ているあいだ、吸った数字は、ドット絵ではなく、その絵の上に（app/wire/skillFx.js の charmAnchorWorld）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { CharmStrikeView } from '../src/ui/charmStrikeView.js';

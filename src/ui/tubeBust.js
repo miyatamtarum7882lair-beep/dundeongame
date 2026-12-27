@@ -10,8 +10,9 @@
 //     左右の高さのずれ（ぱふぱふ・天秤）は、たがいちがいの形 _pair_alt へ替える。合わさる前・絵が無いときは、片方ずつの絵 2 枚。
 //   まだ挟んでいないとき（pinch が小さい。のぞくだけ・近づく途中）：左右の胸は、管の両わきに離れていて、管が、あいだに見える。
 //   絵は、届いた絵（ui/chestArt.js）。読みこめるまで・無いときは、色だけ合わせた、まるい仮の絵。
-import { clamp01, rgba, tubeCutout } from './academyParts.js';
+import { rgba, tubeCutout } from './academyParts.js';
 import { chestArt, drawChestBase, drawChestBreast, drawChestHand, drawChestPair, PAIR_ALT, chestMeshOn, chestMeshField, CHEST_VALLEY, PAIR_CY } from './chestArt.js';
+import { clamp01 } from '../core/util.js';
 
 const BALL = 215;   // 届いた絵（512×512）の中の、丸みの半径
 const HALF = 256;
@@ -23,7 +24,7 @@ export const PINCH_SHOW = 0.1;
 /** 包みこみの深さ（子ごと。2026-12-23 再読：大きい子ほど、根もとまで沈んで、胸が上からかぶさる）。chest-prompts.md 11 の _pair_wrap と対 */
 export const PINCH_SHOW_BY_NAME = { press: 0.06, cleavage: 0.08, bosom: 0.08 };
 /**
- * はさんでいるあいだの、管の高さ（main.js が、管を、この高さまで縮める）。w：2 つのオーブに、またがる幅
+ * はさんでいるあいだの、管の高さ（src/app が、管を、この高さまで縮める）。w：2 つのオーブに、またがる幅
  *   胸の下のふちが、管の根もと（＋2）・谷間の上のふちが、胸のまん中から 0.5R 上 → 見えているのは、高さ − 1.5R ＋ 2。これが、高さの show 倍になる高さ
  */
 export const pinchTubeH = (w, show = PINCH_SHOW) => (1.5 * R_OF * w - 2) / (1 - show);

@@ -4,7 +4,9 @@
 //   囲い：濃い紫のビロードの壁に、金の鋲。壁に掛けた鎖とファーの手枷・リボンの鞭・ハートの錠前の飾り
 //   ハートの鳥籠（立体）：奥のすみの、金のハート形の大きな鳥籠。中に桃色のクッション。扉が少し開いている
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
-import { hash, roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
+import { hashRoom } from './cellHash.js';
+import { dimPen } from './dimPen.js';
 
 export const punishRoomAt = (exp, x, y) => roomOfKindAt(exp, 'punish', x, y);
 
@@ -27,7 +29,7 @@ export function drawPunishFloor(g, exp, map, x, y, T, stairs, time) {
   // 葡萄色の石畳（ひし形の目地）
   g.fillStyle = '#1e1020';
   g.fillRect(px, py, T, T);
-  const v = hash(x, y, 2);
+  const v = hashRoom(x, y, 2);
   g.fillStyle = v < 0.5 ? '#2a1628' : '#26132a';
   g.beginPath(); g.moveTo(px + T / 2, py + 2); g.lineTo(px + T - 2, py + T / 2); g.lineTo(px + T / 2, py + T - 2); g.lineTo(px + 2, py + T / 2); g.closePath(); g.fill();
   g.fillStyle = 'rgba(255,120,190,0.06)';
@@ -60,12 +62,12 @@ export function drawPunishFloor(g, exp, map, x, y, T, stairs, time) {
     g.restore();
   }
   // ところどころに落ちた、桃色の羽根
-  if (hash(x, y, 6) < 0.1) {
-    const fx = px + 12 + hash(x, y, 7) * (T - 24);
-    const fy = py + 12 + hash(y, x, 7) * (T - 24);
+  if (hashRoom(x, y, 6) < 0.1) {
+    const fx = px + 12 + hashRoom(x, y, 7) * (T - 24);
+    const fy = py + 12 + hashRoom(y, x, 7) * (T - 24);
     g.save();
     g.translate(fx, fy);
-    g.rotate(hash(x, y, 8) * 6);
+    g.rotate(hashRoom(x, y, 8) * 6);
     g.fillStyle = 'rgba(255,170,210,0.8)';
     g.beginPath(); g.ellipse(0, 0, 10, 3.5, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.7)';
@@ -169,7 +171,7 @@ export function drawHeartCagePersp(g, P, x0, y0, T, time, { alpha = 1, dim = fal
   const Rw = T * 0.4;
   g.save();
   g.globalAlpha *= alpha;
-  if (dim) g.filter = 'brightness(0.55)';
+  if (dim) g = dimPen(g);
   shadowEllipse(g, P, cx, cy + 4, Rw + 6, Rw * 0.4, 0.4);
   // 台座と、桃色のクッション
   box(g, P, cx - Rw, cy - Rw * 0.6, cx + Rw, cy + Rw * 0.6, 0, H0, G1, G2, G3);

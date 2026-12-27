@@ -4,12 +4,14 @@
 //   ・輪の大きさは、管の太さ（体積）に合わせる。細いうちは、輪を管より小さくすぼめて食いこませる（「ちっちゃ♡」）。太いと、指が届ききらない（「ふと……♡」）
 //   ・輪が通るたびに、白いとろみが輪に押されて、上へ寄る（輪の上が明るくふくらむ）
 //   ・重なり（×N）が増えると、しごく速さが上がる。見えない所へ離れると、輪は止まって薄れる
-//   画面は揺らさない。管の座標は main.js（densityGauge の tube）
+//   画面は揺らさない。管の座標は src/app（densityGauge の tube）
 //   2026-12-18（2）：輪は、親指と人さし指でつくる（OK の形）。親指は管の後ろ・人さし指は手前を回り、左で指先が合わさる。のこりの 3 本は右上へ開く
 import { drawOnoma } from './onoma.js';
-import { fxImg } from './fxImages.js';
+import { fxImg, fxPreload } from './fxImages.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
-fxImg('ring_hand_back'); fxImg('ring_hand_front');   // 先に読みこむ（2026-12-18（2）。依頼文は docs/fx/knead-and-extra-prompts.md の 4-3）
+import { easeInOut } from '../core/util.js';
+import { heart } from './drawKit.js';
+fxPreload('ring_hand_back', 'ring_hand_front');   // 先に読みこむ（2026-12-18（2）。依頼文は docs/fx/knead-and-extra-prompts.md の 4-3）
 // 指わっかの手の絵（512×512）：輪の中心と、横の半径（画像の画素。2026-12-18（3）届いた絵で測った：親指の先と人さし指の先は左の x = 92 で合わさり、輪の右は x = 280）
 const RING_IMG = { cx: 186, cy: 255, rx: 94 };
 /** 手首の切れ目（画像の右はし）を、だんだん透明に（ブラウザでだけ作る） */
@@ -282,14 +284,3 @@ export class RingStrokeFx {
   }
 }
 
-function easeInOut(x) {
-  return x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
-}
-
-function heart(g, x, y, s) {
-  g.beginPath();
-  g.moveTo(x, y + s * 0.35);
-  g.bezierCurveTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.45);
-  g.bezierCurveTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-  g.fill();
-}

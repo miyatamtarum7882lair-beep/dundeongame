@@ -4,7 +4,8 @@
 //   毎ターン、跡が、唇のようにすぼまって、ちゅっ、ちゅっと吸う：オーブの中から、光の粒（ウェブの跡は、青いノード）が、跡へ吸いこまれていく。
 //   付くとき：つやのある唇が、すっと寄ってきて、オーブに押し当てられて、離れる。薄れるとき：色が抜けて消える。
 //   唇は、コードで描いた仮の絵（画像が届いたら差し替える）。管が約 13cm：跡は 2.5cm ほど（幅 34）
-import { PINK, NODE_BLUE, Bits, clamp01, easeOut, hill, pill, rgba } from './academyParts.js';
+import { PINK, NODE_BLUE, Bits, easeOut, hill, pill, rgba } from './academyParts.js';
+import { clamp01 } from '../core/util.js';
 
 // 跡の場所（オーブの半径に対して）と、かたむき
 // オーブのふち寄り（まん中のレベルの数字・ウェブの絵には かぶせない）

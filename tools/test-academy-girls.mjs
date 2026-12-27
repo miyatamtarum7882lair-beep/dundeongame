@@ -19,9 +19,9 @@ import { SE_TABLE } from '../src/data/seTable.js';
 import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
 import { ownFxOf } from '../src/data/strikeFx.js';
 import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
-import { ownedHeroNodes } from '../src/battle/combatSpill.js';
 import { GIRL_LOOKS } from '../src/data/girlLooks.js';
 import { webCfg } from '../src/battle/skillTree.js';
+import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const CFG = Object.fromEntries(Object.entries(ACADEMY_GIRL_CFG).map(([k, v]) => [k, v.kit]));
 /** いまの数値（その子のウェブが育つと変わる：ノードを吸うと、上限が増える など） */
