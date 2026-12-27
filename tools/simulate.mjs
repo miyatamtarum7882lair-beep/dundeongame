@@ -20,6 +20,8 @@
 //   npm run sim -- --story 1          … その回の冒険を、できごと順に書き出す（--persona といっしょに）
 //   npm run sim -- --no-bound-move    … 拘束中に、まわりの子が動かない（2026-11-27 より前のシミュレーターと同じ。比べるとき用）
 //   npm run sim -- --check            … 見張り（tools/sim/watch.mjs。2026-12-24）：数が壊れた・壁の中・同じマスに 2 人・進めない・例外を記録する。見つかれば終了コード 1
+//   npm run sim -- --keep-last d    … 最後の階に着いた瞬間の控えを、フォルダ d に書き出す（2026-12-28。ボスの強さを測るため。tools/difficulty.mjs の --boss が使う）
+//   npm run sim -- --from-last d    … その控えから、最後の階だけを遊ぶ（1 回ごとに、次の控え）
 //   npm run sim -- --allies           … 仲間 3 人を連れていく
 //   npm run sim -- --no-plots         … 組み合わせの企み（battle/combatPlot.js）を止める（2026-12-07。企みのあり・なしを比べる）
 //
@@ -60,6 +62,9 @@ const JSON_OUT = opt('json', null);
 const PERSONA = opt('persona', null);   // 性格。無ければ、前と同じ（--choice の答えだけ）
 if (PERSONA && !PERSONAS[PERSONA]) { console.error(`そんな性格は無い：${PERSONA}（${Object.keys(PERSONAS).join('・')}）`); process.exit(2); }
 const STORY = Number(opt('story', 0));
+const KEEP_LAST = opt('keep-last', null);
+const FROM_LAST = opt('from-last', null);
+const LAST_FILES = FROM_LAST ? fs.readdirSync(FROM_LAST).filter((f) => f.startsWith(`${opt('stage', '')}-`)).sort().map((f) => `${FROM_LAST}/${f}`) : [];
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
@@ -132,7 +137,11 @@ function runOnce(save, index) {
   save.currentRun.hero.hp = save.currentRun.hero.maxHp;
   save.currentRun.hero.mp = save.currentRun.hero.maxMp;
 
+  const kept = LAST_FILES.length ? JSON.parse(fs.readFileSync(LAST_FILES[(SEED + index) % LAST_FILES.length], 'utf8')) : null;   // 最後の階の控えから
+  if (kept) { save.persistent = kept.persistent; save.currentRun = kept.currentRun; }
+
   const exp = new Exploration(BX, save);
+  if (kept) { exp.turnCount = kept.turnCount; exp.nextUnitId = kept.nextUnitId; }
   const combat = exp.combat;
   combat.stage.live = () => true;
   if (AUDIT) installAudit(combat, exp);
@@ -231,10 +240,22 @@ function runOnce(save, index) {
     exp.resolveDetour(options[Math.floor(Math.random() * options.length)], TERRAIN ?? terrains?.[Math.floor(Math.random() * (terrains?.length || 1))] ?? null);
   });
   if (TERRAIN) save.currentRun.nextTerrain = TERRAIN;
+  // ボスの階（2026-12-28）：着いた・倒した・着いたときの HP・残った ボスの HP・この階のターンと絶頂の数
+  exp.on('floorStart', () => {
+    if (!exp.bossGate) return;
+    const hs = save.currentRun.hero;
+    stat.boss = { heroHp: hs.hp / hs.maxHp, heroLv: hs.level, turn0: exp.turnCount, climax0: stat.climaxes, left: 1 };
+  });
+  exp.on('turn', () => { const b = stat.boss && exp.gateBoss(); if (b) stat.boss.left = Math.min(stat.boss.left, b.hp / b.maxHp); });
+  exp.on('bossGateOpen', () => { Object.assign(stat.boss, { down: true, left: 0, turns: exp.turnCount - stat.boss.turn0, climaxes: stat.climaxes - stat.boss.climax0 }); });
   exp.on('dungeonClear', () => { stat.outcome = 'clear'; ended = true; });
   exp.on('runReset', () => { stat.outcome = 'defeat'; ended = true; });
-  exp.startFloor(1);
-  if (SKILLS) {
+  if (KEEP_LAST) exp.on('floorKeep', ({ floor }) => {
+    if (floor < exp.dcfg.floorsPerDungeon) return;
+    fs.writeFileSync(`${KEEP_LAST}/${save.currentRun.stageId}-${SEED}-${index}.json`, JSON.stringify({ floor, turnCount: exp.turnCount, nextUnitId: exp.nextUnitId, persistent: save.persistent, currentRun: save.currentRun }));
+  });
+  exp.startFloor(kept?.floor ?? 1);
+  if (SKILLS && !kept) {
     save.currentRun.entryHero = { level: save.currentRun.hero.level, exp: save.currentRun.hero.exp, hpLevel: save.currentRun.hero.hpLevel, maxHp: save.currentRun.hero.maxHp, maxMp: save.currentRun.hero.maxMp };
     combat.grantEntrySkill();   // 武器技と、汎用スキルを 1 つ
     stat.techLv = Math.max(stat.techLv, 1);
@@ -301,15 +322,16 @@ function runOnce(save, index) {
     const h = exp.hero;
     const near = exp.units.filter((u) => u !== h && Math.max(Math.abs(u.tx - h.tx), Math.abs(u.ty - h.ty)) <= 1).map((u) => `${u.kind}:${u.name}`);
     console.log(`
-[時間切れ ${index + 1}] 主人公(${h.tx},${h.ty}) 階段(${exp.map.stairs.x},${exp.map.stairs.y}) 道=${JSON.stringify(nextStepToward(exp, exp.map.stairs))} ターン=${exp.turnCount}`);
+[時間切れ ${index + 1}] 主人公(${h.tx},${h.ty}) 階段(${exitCell(exp).x},${exitCell(exp).y}${exp.bossGateShut() ? '・ボスを倒すまで無い' : ''}) 道=${JSON.stringify(nextStepToward(exp, exitCell(exp)))} ターン=${exp.turnCount}`);
     { const wk = (exp.specialTiles ?? []).filter((t) => t.kind === "wake"); console.log("  wakeSteps", JSON.stringify(wk.map((t) => [t.x, t.y, nextStepToward(exp, t), nextStepToward(exp, t, true), exp.map.tileAt(t.x, t.y)]))); }
     console.log(`  夢=${JSON.stringify(exp.dream ? { w: exp.dream.wakes, n: exp.dream.need, exit: exp.dream.exit, ph: exp.dream.phase } : null)} しるし=${JSON.stringify((exp.specialTiles ?? []).map((t) => [t.kind, t.x, t.y]))}`);
-    { const st = nextStepToward(exp, exp.map.stairs); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  止めるもの：高さ=${exp.heightBlock(h.tx, h.ty, tx, ty)} 祭壇=${JSON.stringify(combat.riteDangerAt?.(tx, ty) ?? null)} 罠=${combat.trapMoveCheck?.() ?? null} 体=${combat.bodyMoveCheck?.() ?? null} 付けられ物=${combat.gearMoveCheck?.(st.dx, st.dy) ?? null} 女の子=${JSON.stringify(combat.girlMoveCheck?.(st.dx, st.dy) ?? null)}`); } }   // 2026-12-05
-    { const st = nextStepToward(exp, exp.map.stairs); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  次のマス=(${tx},${ty}) 歩ける=${exp.map.isWalkable(tx, ty)} だれか=${exp.unitAt(tx, ty)?.name ?? null} 結界=${Boolean(combat.barrierAt?.(tx, ty))} 試し=${exp.doMove(st.dx, st.dy, false)} ターン後=${exp.turnCount} 敵の番=${Boolean(exp.enemyPhase)} phaseBusy=${exp.phaseBusy?.()}`); } }   // 2026-12-01
+    { const st = nextStepToward(exp, exitCell(exp)); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  止めるもの：高さ=${exp.heightBlock(h.tx, h.ty, tx, ty)} 祭壇=${JSON.stringify(combat.riteDangerAt?.(tx, ty) ?? null)} 罠=${combat.trapMoveCheck?.() ?? null} 体=${combat.bodyMoveCheck?.() ?? null} 付けられ物=${combat.gearMoveCheck?.(st.dx, st.dy) ?? null} 女の子=${JSON.stringify(combat.girlMoveCheck?.(st.dx, st.dy) ?? null)}`); } }   // 2026-12-05
+    { const st = nextStepToward(exp, exitCell(exp)); if (st) { const tx = h.tx + st.dx, ty = h.ty + st.dy; console.log(`  次のマス=(${tx},${ty}) 歩ける=${exp.map.isWalkable(tx, ty)} だれか=${exp.unitAt(tx, ty)?.name ?? null} 結界=${Boolean(combat.barrierAt?.(tx, ty))} 試し=${exp.doMove(st.dx, st.dy, false)} ターン後=${exp.turnCount} 敵の番=${Boolean(exp.enemyPhase)} phaseBusy=${exp.phaseBusy?.()}`); } }   // 2026-12-01
     if (combat.bound) { const b = combat.bound; console.log(`  拘束の中身=${JSON.stringify({ skills: b.binders.map((x) => x.skillId), spill: b.spill ? { sec: b.spill.sec, by: b.spill.by } : null, limit: combat.limitOn?.(), mp: combat.hs.mp, maxMp: combat.hs.maxMp, esc: b.escapeProgress, need: b.requiredClicks, giveUp: b.giveUp, self: b.selfLocked, sec: b.sec ?? b.elapsed })}`); }   // 2026-12-01
     console.log(`  拘束=${Boolean(combat.bound)} 絶頂=${combat.climax.isClimax()} 選択肢=${Boolean(combat.choice)} おかわり=${Boolean(combat.encore)} 敵の番=${Boolean(exp.enemyPhase)} 敗北中=${Boolean(exp.defeatSeq)} 引き寄せ=${Boolean(combat.rangedPull)}`);
     console.log(`  busy=${exp.busySec.toFixed(2)} lock=${(exp.turnLockSec ?? 0).toFixed(2)} buffer=${JSON.stringify(exp.buffer)} travel=${Boolean(exp.travel)} 行動不能=${combat.stunTurns} 演出中=${combat.director.busy()} 舞台=${JSON.stringify(combat.stage.current ?? combat.stage.active ?? null)} 隣=${near.join(",")}`);
   }
+  if (stat.boss && !stat.boss.down) Object.assign(stat.boss, { turns: exp.turnCount - stat.boss.turn0, climaxes: stat.climaxes - stat.boss.climax0 });
   tally?.finish();
   stat.endLevel = save.currentRun.hero.level ?? 1;
   stat.rpGain = (save.persistent.rp ?? 0) - rp0;   // この冒険でもらった雪辱ポイント（クリア・敗北・お金・レリック）
@@ -321,6 +343,8 @@ function runOnce(save, index) {
 
 // ---- ボット：隣の敵を攻撃。いなければ、階段へ1歩 ----
 // 攻撃が空振りした（壁の角をはさんだ斜めなど）ターン：次は足踏みする
+/** 出口：階段。ボスを倒すまで無い階では、これから現れる所 */
+const exitCell = (exp) => exp.map.stairs ?? exp.bossGate;
 const bot = { triedTurn: -1, key: null, tries: 0, chest: null, skip: new WeakSet() };
 function botAct(exp) {
   const hero = exp.hero;
@@ -341,7 +365,18 @@ function botAct(exp) {
     }
   }
   if (SKILLS && botSkill(exp)) return;
-  const near = exp.units.find((u) => u.kind === 'enemy' && u.hp > 0 && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) === 1);
+  // ボスの階（2026-12-28）：ボスが届く所にいれば、必殺（満タンなら）。となりに何人かいれば、ボスから叩く
+  const boss = exp.bossGateShut() ? exp.gateBoss() : null;
+  const toBoss = boss ? chebyshev(boss.tx, boss.ty, hero.tx, hero.ty) : Infinity;
+  if (SKILLS && toBoss <= 2 && !stuck && !exp.combat.finBlocked() && !exp.combat.limitOn?.()) {
+    bot.triedTurn = exp.turnCount;
+    exp.buffer = { kind: 'finisher', age: 0 };
+    return;
+  }
+  //   分身とまぎれているあいだ（おひめさまの仮面舞踏会）は、どれが本物か分からないので、となりの子から当てずっぽうで
+  const beside = exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) === 1);
+  const lost = boss?.masked && boss.himeAct === 2;
+  const near = lost ? beside[Math.floor(Math.random() * beside.length)] : toBoss === 1 ? boss : beside[0];
   if (near && !stuck) {
     bot.triedTurn = exp.turnCount;
     move(near.tx - hero.tx, near.ty - hero.ty);
@@ -349,7 +384,7 @@ function botAct(exp) {
   }
   // 階段へ。敵が通路をふさいでいれば、敵を無視した道で進み、ふさいでいる敵を攻撃する
   // 夢魔の寝室：出口が灯るまでは、いちばん近い目覚めのしるしへ
-  let goal = exp.map.stairs;
+  let goal = exitCell(exp);
   // 淫魔城の下の階（2026-12-05）：出口の階段は無い。近いほうの大階段を、上の踊り場まで歩いて上る
   if (exp.castleLv?.level === 'lower' && exp.castleLv.halls?.length) {
     const h = exp.hero;
@@ -367,6 +402,11 @@ function botAct(exp) {
   if (exp.night?.exit === 'key' && !exp.district?.open) {
     const k = exp.units.find((u) => u.keyHolder && u.hp > 0);
     if (k) goal = { x: k.tx, y: k.ty };
+  }
+  // ボスが守っている出口（2026-12-28）：倒すまで階段が無いので、ボスを倒しに行く（居場所は、いつも地図に印がある）
+  if (exp.bossGateShut()) {
+    const b = exp.gateBoss();
+    if (b) goal = { x: b.tx, y: b.ty };
   }
   // --skills：見えている宝箱があれば、寄っていく（遊ぶ人と同じく、宝箱は拾いに行く）
   if (SKILLS) {

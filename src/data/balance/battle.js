@@ -64,6 +64,7 @@ export const BATTLE = {
     expBase: 30,
     expPerLevel: 12,
     absorbExpMultiplier: 2,
+    bossHealMul: 0.33,       // ボスの回復（絶頂・育ち・再生など、ぜんぶ）は、これだけ（2026-12-28：HP がふつうの子の 3 倍なので、回復まで 3 倍になり、倒しきれなかった）
     climaxHealRate: 0.5,      // 主人公が絶頂したとき、絶頂させた子が最大 HP のこれだけ回復
     specialUnlockDrain: 50
   },
@@ -229,6 +230,12 @@ export const BATTLE = {
   // 2026-12-04：援軍の間隔を 1.5 倍にしたので、長居したあとの surgeMul は 0.3 → 0.2（長居の速さは、前と同じ）
   // 2026-12-13：援軍の間隔をさらに 1.5 倍にしたので surgeMul 0.2 → 0.133（長居したあとの速さは、前と同じ）
   floorPressure: { warnTurn: 160, surgeTurn: 180, calmMul: 3, surgeMul: 0.133, surgeMaxAdd: 6, bigTurn: 220, bigLevelAdd: 10 },
+  // ボスの階（2026-12-28。dungeon/explore/bossGate.js）：倒すまで出られないので、ボスとの勝負になる人数に。ステージごとに balance.stages[id].boss で上書き
+  //   guards：はじめから居る、ボスのほかの子（段階的に出す分は無し）／maxEnemies：援軍が来るのは、ボスと合わせてこの人数まで／reinforceMul：援軍の間隔の倍率／elites：エリートの数
+  //   wakeRange：ボスは自分の場所で待っていて、主人公がこのマス数まで近づくと、戦いはじめる
+  //   rest：来たときに、我慢が満タンに戻る（限界も解ける）。前の階で追いこまれたままだと、一度も手が出せずに終わるので
+  //   匂いを追ってくる子（下の pursuer）と、挟み撃ちの通路は、ボスの階では出ない
+  bossFloor: { wakeRange: 9, guards: 3, maxEnemies: 5, reinforceMul: 2, elites: 0, rest: true },
   // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
   //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
   //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き

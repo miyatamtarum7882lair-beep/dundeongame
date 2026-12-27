@@ -452,6 +452,14 @@ export const LOG_KINDS = {
     mark: '♡', color: 'pink', importance: 'minor', se: null,
     text: '{name}の置き土産：甘い香りで我慢が {mp} ゆるみ、経験値が {density} 濃くなった'
   },
+  bossGateRest: {
+    mark: '♡', color: 'gold', importance: 'normal', se: null,
+    text: '大きな扉の前で、息をととのえた。我慢が、いっぱいまで戻った'
+  },
+  bossGateShut: {
+    mark: '♛', color: 'pink', importance: 'major', se: null,
+    text: '奥で、{name}（ボス）が待っている……倒すと、{where}に階段が現れる'
+  },
   stairsRevealed: {
     mark: '✦', color: 'gold', importance: 'major', se: null,
     text: 'この階に {turns} ターンいた。次の階段の気配がする（ミニマップに出た）'

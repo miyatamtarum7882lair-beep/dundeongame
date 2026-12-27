@@ -11,6 +11,8 @@ import { STAGES } from './stages.js';
 const pc = (v) => `${Math.round(v * 100)}%`;
 /** エリートの多いステージの名前（balance.stages[id].elite があるもの） */
 const eliteStages = (B) => STAGES.filter((s) => B.stages[s.id]?.elite).map((s) => s.name).join('と');
+/** 最後の階で、ボスが出口を守っているステージの名前（balance.stages[id].boss があるもの） */
+const bossStages = (B) => STAGES.filter((s) => B.stages[s.id]?.boss).map((s) => s.name).join('・');
 const byKey = (action) => keyName(action) || '（キーなし）';
 
 /** 話題の組（左の一覧の見出し） */
@@ -25,6 +27,7 @@ export function guideTopics(B) {
     // ---- はじめに ----
     topic('start', 'start', '遊びの流れ', [
       '夢の門からステージを選び、階段をたどって、最後の階を抜けるとクリア。次のステージの門が開く。',
+      '最後の階にボスがいるステージでは、ボスを倒すと、出口の階段が現れる。',
       'HP が 0 になるか、レベルが 1 まで下がると負け。拠点に戻るだけで、何度でも挑める。',
       '負けても、雪辱ポイントが手に入る。それで勇者を強くして、また挑む。負けながら進んでいくゲームだ。'
     ]),
@@ -93,6 +96,12 @@ export function guideTopics(B) {
       `オーラをまとった子は、エリート。HP が多く、特別な能力を 1〜3 つ持つ。能力は、名札に出る。倒したときの経験値とお金は ${E.expMul} 倍。`,
       `淫魔城に住む子は、全員がエリート。${eliteStages(B)}では、どの階にも ${B.stages.east.elite.maxPerFloor} 人までいる。`,
       'その階でいちばん経験値を吸った子は、次の階まで追ってくることがある。追ってきた子は、エリートの能力を 1 つ身につけている。'
+    ]),
+    topic('fight', 'boss', 'ボス', [
+      `${bossStages(B)}の最後の階では、ボスが出口を守っている。はじめは、どこにも階段が無い。倒すと、決まった場所に現れる。場所は、地図の下に出る。`,
+      `ボスは、自分の場所で待っている。居場所は、地図の ♛。${B.bossFloor.wakeRange} マスまで近づくと、戦いがはじまる。離れると、戻っていく。`,
+      `ボスの階に着くと、我慢が満タンに戻る。まわりの子は少なく、倒したあとは、もう増えない。`,
+      `HP は多いが、回復する量は、ふつうの子の ${pc(B.enemy.bossHealMul)}。`
     ]),
     topic('fight', 'summon', '召喚の子', [
       `ふだんはいない、とても強い子。出てくるのは、${Math.round(1 / B.summon.runChance)} 回に 1 回くらいの冒険だけ。1 回の冒険で ${B.summon.maxPerRun} 人まで。`,

@@ -337,7 +337,7 @@ function withGamble(kind, terrain = 'plaza') {
 {
   const { exp, save } = enter({ floor: FLOORS });
   assert.equal(exp.map.terrain, 'casino');
-  assert.equal(exp.night.exit, 'lamp', '出口は、はじめから見えている');
+  assert.equal(exp.night.exit, 'boss', '出口は、ボスを倒すと現れる（2026-12-28。test-boss-gate.mjs）');
   assert.equal(exp.units.filter((u) => u.prop?.casino).length, SC.casino.tables);
   assert.ok(B.girls.casinoBunny.bet.kinds[save.currentRun.casinoBet], '賭けの種類');
   assert.ok(exp.units.some((u) => u.kind === 'enemy' && u.speciesId === 'casinoBunny' && u.boss), 'ボスがいる');

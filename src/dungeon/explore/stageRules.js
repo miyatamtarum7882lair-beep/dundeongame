@@ -201,7 +201,7 @@ export const stageRuleMethods = {
     c.eco.gainGold(tip, hb.x, c.head(this.hero).y - 40);
     // 階段の場所を教えてもらう
     for (let i = 0; i < this.map.tiles.length; i++) if (this.map.tiles[i] === TILE.STAIRS) this.map.explored[i] = 1;
-    this.stairsRevealed = true;
+    this.stairsRevealed = !this.bossGateShut();
     c.emit('se', { id: 'holyChime', tx: x, ty: y });
     c.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 120, color: '#ffd36b', width: 5, alpha: 0.8, life: 0.9 });
     if (mp > 0) c.fx({ type: 'damage', delay: 0.2, x: hb.x, y: c.head(this.hero).y - 20, text: `我慢 +${mp}`, style: 'heal' });
@@ -239,13 +239,13 @@ export const stageRuleMethods = {
     if (!SC.night || this.map.dcfg?.layout !== 'district') return;
     const run = this.save.currentRun;
     const casino = gen.terrain === 'casino';
-    const exit = casino ? 'lamp' : SC.exits?.[run.nextExit] ? run.nextExit : pickTerrain(SC.exits ?? { night: {} }, Math.random) ?? 'night';
+    const exit = this.bossGate ? 'boss' : casino ? 'lamp' : SC.exits?.[run.nextExit] ? run.nextExit : pickTerrain(SC.exits ?? { night: {} }, Math.random) ?? 'night';
     run.nextExit = null;
     const s = gen.stairs;
-    this.night = { turns: 0, at: SC.exits?.[exit]?.nightTurns ?? SC.night.turns, fallen: false, stairs: { x: s.x, y: s.y }, exit };
+    this.night = { turns: 0, at: (exit === 'boss' ? SC.boss.exit.nightTurns : SC.exits?.[exit]?.nightTurns) ?? SC.night.turns, fallen: false, stairs: { x: s.x, y: s.y }, exit };
     this.district = { terrain: gen.terrain, exit, info: gen.district ?? {}, gambles: [], open: exit === 'lamp' };
     if (exit === 'lamp') this.map.explored[s.y * this.map.w + s.x] = 1;   // 遠くの灯り：出口は、はじめから見えている
-    else this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // 夜（または鍵）までは、ただの道
+    else if (exit !== 'boss') this.map.tiles[s.y * this.map.w + s.x] = TILE.FLOOR;   // 夜（または鍵）までは、ただの道。ボスが守る出口は、階の準備のおわりに消す（bossGate.js）
     if (exit === 'key') {
       // 鍵を持つ子：出口に近いほうの半分から、くじで 1 人（ボス・ユニーク・エリートは持たない）
       const toExit = bfsDistances(this.map.w, this.map.h, (x, y) => this.map.isWalkable(x, y) || (x === s.x && y === s.y), s.x, s.y);

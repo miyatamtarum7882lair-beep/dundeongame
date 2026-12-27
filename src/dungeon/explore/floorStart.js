@@ -40,6 +40,7 @@ export const floorStartMethods = {
       ? generateArena(arena.enemies.length)
       : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? this.pickEastTerrain(floor) });
     run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
+    this.planBossGate(gen, floor);   // 2026-12-28：ボスの階：出口の場所を、決まった所に（bossGate.js。人や物を置く前に）
     this.setupSafeRoom(gen, floor, { arena: Boolean(arena) });   // セーフティルーム（3 の倍数の階。5×5。地図を作る前に場所を決める）
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
@@ -65,6 +66,7 @@ export const floorStartMethods = {
     this.safeRoomFinalize();   // セーフティルーム：中に置かれた女の子・像・祭壇を外へ
     this.refresh();
     this.applyFloorDetour();
+    this.closeBossGate();   // ボスの階：倒すまで、出口の階段は無い
     this.camera.snap(this.heroFeet(), this.map);
     this.floorSetup = false;
     this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
@@ -77,6 +79,7 @@ export const floorStartMethods = {
     this.floorStartTurn = this.turnCount;   // この階に来たターン（階段の気配：revealStairsTurns）
     this.waveQueue = [];         // 段階的に出す、待っている子（floorWaves.js）
     this.stairsRevealed = false;
+    this.bossGate = null;        // ボスが守っている出口（2026-12-28。bossGate.js）
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
     this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
     this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
@@ -182,8 +185,9 @@ export const floorStartMethods = {
     this.lastPlannedEnemies = gen.enemySpawns.length;
     this.trimFloorEnemies(gen.enemySpawns.length, doorRooms);   // 相方が増えた分は、ほかの子を減らして、階の敵の数をそろえる
     this.floorSpawning = false;
+    this.trimBossGuards();   // ボスの階：まわりの子は少なく（2026-12-28。bossGate.js）
     this.combat.rollFloorElites(this.units.filter((u) => u.kind === 'enemy'));   // ときどき、エリート個体
-    if (gen.boss) this.waveQueue = [];
+    if (gen.boss || this.bossGate) this.waveQueue = [];
     else holdFloorWaves(this, doorRooms);   // 敵を段階的に出す（2026-12-04。floorWaves.js）：エリートは強敵として、あとから
     if (gen.brothel) this.setupBrothel(gen, variant);   // 大娼館：扉の札・格子・館の場・お出迎え・囚われの客・指名ナンバーワン
     // この冒険で出た種族を覚えておく（次の階で出にくくする）

@@ -20,6 +20,7 @@ import { detourMethods } from './explore/detours.js';
 import { spawnMethods } from './explore/spawns.js';
 import { fixtureMethods } from './explore/fixtures.js';
 import { stageRuleMethods } from './explore/stageRules.js';
+import { bossGateMethods } from './explore/bossGate.js';
 import { pressureMethods } from './explore/pressure.js';
 import { heroInputMethods } from './explore/heroInput.js';
 import { heroActionMethods } from './explore/heroActions.js';
@@ -79,6 +80,7 @@ export class Exploration extends Emitter {
   removeUnit(unit) {
     this.units = this.units.filter((u) => u !== unit);
     if (unit.keyHolder) this.revealDistrictExit(unit);   // 繁華街：鍵を持っていた子がいなくなった（倒れた・去った）
+    if (unit.boss) this.openBossGate(unit);   // ボスを倒した：出口の階段が現れる（2026-12-28）
     // 模擬戦で敵を全員倒したら、回想を終える
     if (this.arena && !this.arena.fxLab && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });   // 技の回想は、倒しても終わらない（2026-12-18）
   }
@@ -269,6 +271,7 @@ Object.assign(Exploration.prototype, detourMethods);   // 回り道と、次の�
 Object.assign(Exploration.prototype, spawnMethods);   // 敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
 Object.assign(Exploration.prototype, fixtureMethods);   // 階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢）
 Object.assign(Exploration.prototype, stageRuleMethods);   // ステージごとの決まり（娼館の部屋と鏡・歓楽街の夜と隠れ家・瓦礫）
+Object.assign(Exploration.prototype, bossGateMethods);   // ボスが出口を守る（2026-12-28）
 Object.assign(Exploration.prototype, pressureMethods);   // 長居への圧（大広間の霧・草むら・階段の気配・大物・追っ手）
 Object.assign(Exploration.prototype, heroInputMethods);   // 入力を、主人公の行動へ（押しっぱなし・取り置き）
 Object.assign(Exploration.prototype, heroActionMethods);   // 主人公の行動とターン（移動・攻撃・スキル・待つ・調べる・番の始めと終わり）

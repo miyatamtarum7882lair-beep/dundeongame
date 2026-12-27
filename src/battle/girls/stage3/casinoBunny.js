@@ -3,7 +3,8 @@
 //   賭け（bet.everyTurns ターンに 1 回。彼女が 10 マス以内）：イベントの選択肢「ひと勝負、いかがです？」（技 casWager）
 //     受ける：コインが回って決まる（半々。勝ち続けるほど、勝ちにくい）
 //       勝つ：我慢が bet.winMp 戻る。すぐに「もう一回だけ♡」（やめるには断る）。勝ち続けるほど、負けたときが大きい
-//       負ける：胸で払わされる（我慢が大きく削れ、経験値も吸われる。×loseMul × 勝ち越しの数）。出口の階段が、結界で閉じる
+//       負ける：胸で払わされる（我慢が大きく削れ、経験値も吸われる。×loseMul × 勝ち越しの数）
+//         2026-12-28：前は、出口の階段も結界で閉じていた。いまは、彼女を倒すまで出口の階段が無い（dungeon/explore/bossGate.js）
 //     断る：何も起きない（次は 20 ターン後）
 //   置き場所：combatWeakness.stage3FloorStart（繁華街の最後の階）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
@@ -58,19 +59,7 @@ function settle(c, e) {
   if (lose > 0) c.fx({ type: 'damage', delay: 1.0, x: hb.x, y: hy - 26, text: `我慢 -${lose}`, style: 'mp', big: true, drain: e.id });
   if (res.lost > 0) c.fx({ type: 'damage', delay: 1.1, x: hb.x, y: hy - 52, text: `EXP -${res.lost}`, style: 'exp', drain: e.id });
   c.speak(e, pick(SYS.lose));
-  // 出口の階段を、結界で閉じる
-  const st = c.exp.map.stairs;
-  if (st) {
-    const list = c.barriers();
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue;
-      const x = st.x + dx;
-      const y = st.y + dy;
-      if (!c.exp.map.isWalkable(x, y) || c.exp.unitAt(x, y) || list.some((b) => b.x === x && b.y === y)) continue;
-      list.push({ x, y, turns: 12, hp: 2, maxHp: 2, owner: e.id, color: '#ffd36b', sub: '#ffffff', label: 'ハウスの結界' });
-    }
-  }
-  c.emit('log', 'girlNote', { text: `カジノのバニーとの賭けに負けた……胸で払わされ（我慢 -${lose}・経験値 -${res.lost}）、出口の階段が結界で閉じた（12 ターン）` });
+  c.emit('log', 'girlNote', { text: `カジノのバニーとの賭けに負けた……胸で払わされた（我慢 -${lose}・経験値 -${res.lost}）` });
   if (c.mpSpent()) c.gimmickFinish?.(e, '賭けの負け');
 }
 

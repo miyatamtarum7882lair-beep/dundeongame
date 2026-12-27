@@ -4,6 +4,7 @@
 //   戦い方の強み：どっしりの拘束・待ち伏せの飛びつき拘束・べったりの追いすがり拘束・間合い取りの弱い拘束・
 //                術師の蓄積デバフ・恥ずかしがりの遠くからの技・気まぐれの焼き付き中の技・せっかちの突進のあとの拘束
 import { chebyshev } from '../dungeon/gridMath.js';
+import { healShare } from './enemyStats.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { styleIdOf } from './enemyStyle.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -129,7 +130,7 @@ export const skillTypeMethods = {
   healAlliesBy(e, H) {
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.hp >= u.maxHp || chebyshev(u.tx, u.ty, e.tx, e.ty) > H.range) continue;
-      const n = Math.min(u.maxHp - u.hp, Math.round(u.maxHp * H.rate));
+      const n = Math.min(u.maxHp - u.hp, Math.round(u.maxHp * H.rate * healShare(u, this.B)));
       u.hp += n;
       const b = this.body(u);
       this.fx({ type: 'damage', delay: 0.4, x: b.x, y: this.head(u).y - 10, text: `HP +${n}`, style: 'heal' });

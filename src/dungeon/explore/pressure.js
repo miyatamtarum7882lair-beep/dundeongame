@@ -89,6 +89,7 @@ export const pressureMethods = {
 
   // 同じ階に長くいると、次の階段の場所が分かる（ミニマップに出す）
   checkRevealStairs() {
+    if (this.bossGateShut()) return;   // ボスを倒すまで、階段は無い（2026-12-28）
     // レアスキル「道しるべ」：階に入ってすぐ分かる
     if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
     // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
@@ -100,7 +101,7 @@ export const pressureMethods = {
 
   /** 階段の場所を、ミニマップに出す（turns：何ターンいたか。null なら呪いの首輪） */
   revealStairs(turns) {
-    if (this.stairsRevealed) return;
+    if (this.stairsRevealed || this.bossGateShut()) return;
     this.stairsRevealed = true;
     const m = this.map;
     for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === TILE.STAIRS) m.explored[i] = 1;
@@ -175,13 +176,13 @@ export const pressureMethods = {
     const forced = this.units.find((u) => u.kind === 'enemy' && u.hp > 0 && u.forcePursue && !u.shadeOf);
     if (forced) best = { u: forced, d: Math.max(P.minDrain ?? 0, forced.floorDrained ?? 0) };
     if (!forced && this.fledPursuer && ENEMIES_BY_ID[this.fledPursuer.speciesId]) {   // 先に階段を降りていった子（積み荷を持った女海賊）
-      this.save.currentRun.pursuer = { ...this.fledPursuer, drained: Math.max(P.minDrain ?? 0, this.fledPursuer.drained ?? 0) };
+      this.save.currentRun.pursuer = { ...this.fledPursuer, drained: Math.max(P.minDrain ?? 0, this.fledPursuer.drained ?? 0), forced: true };
       this.fledPursuer = null;
       return;
     }
     const run = this.save.currentRun;
     run.pursuer = best && (best.d >= P.minDrain || always)
-      ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: best.u.elite ? [...(best.u.elite.traits ?? [best.u.elite.trait])] : null }
+      ? { speciesId: best.u.speciesId, level: best.u.level, name: best.u.name, drained: Math.round(best.d), elite: best.u.elite ? [...(best.u.elite.traits ?? [best.u.elite.trait])] : null, forced: Boolean(forced) }
       : null;
   },
 
@@ -192,6 +193,7 @@ export const pressureMethods = {
     run.pursuer = null;
     this.pendingPursuer = null;
     if (!p || !ENEMIES_BY_ID[p.speciesId]) return;
+    if (this.bossGate && !p.forced && !relicEff(this.save).pursuerAlways) return;   // ボスの階（2026-12-28）：匂いを追ってくる子は、来ない（「かならず追ってくる」子と、呪いは別）
     const P = this.B.pursuer;
     const delay = relicEff(this.save).pursuerAlways ? P.collarDelay : P.delayTurns;
     this.pendingPursuer = { ...p, at: this.turnCount + delay };
@@ -224,7 +226,7 @@ export const pressureMethods = {
   revealWholeMap() {
     const m = this.map;
     for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] !== TILE.WALL || this.nearFloor(i)) m.explored[i] = 1;
-    this.stairsRevealed = true;
+    this.stairsRevealed = !this.bossGateShut();
   },
 
   nearFloor(i) {

@@ -42,7 +42,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const mp1 = c.hs.mp;
   withRandom(0.99, () => kit.choice.call(c, e, 'casWager', 'accept'));
   assert.ok(c.hs.mp < mp1 && save.currentRun.casinoStreak === 0, '負けた：胸で払わされる');
-  if (exp.map.stairs) assert.ok(c.barriers().some((b) => b.label === 'ハウスの結界'), '出口の階段が、結界で閉じる');
 }
 
 console.log('test-stage3-casino: ok');

@@ -149,8 +149,9 @@ export function drawMinimap(g, exp, B) {
     if (u.kind !== 'enemy' || u.hiding || u.cloaked) continue;   // 隠れんぼのエリート・透明化しているシーフちゃんは映らない
     const chase = u.hthEvent?.phase === 'flee' || u.hthEvent?.phase === 'wait' || Boolean(u.eventMark);   // お尻シーフ「お尻を追いかけて」・イベント中の子：いつでも映る
     const mark = u.eventMark?.color ?? '#ff9933';
+    const gate = Boolean(exp.bossMarkShown?.(u));   // 2026-12-28：出口を守っているボス：いつでも映る（倒さないと、階段が出ない）
     const remembered = u.speciesId === 'bigHipBunny' && Boolean(exp.save?.persistent?.defeatMarks?.bigHipBunny);   // 負けの証「お尻の記憶」：いつも映る
-    if (!chase && !remembered && !map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
+    if (!chase && !gate && !remembered && !map.isVisible(u.tx, u.ty) && !(hero && Math.max(Math.abs(u.tx - hero.tx), Math.abs(u.ty - hero.ty)) <= sense)) continue;
     const cx = x0 + u.tx * s + s / 2;
     const cy = y0 + u.ty * s + s / 2;
     const seen = map.isVisible(u.tx, u.ty);
@@ -180,7 +181,18 @@ export function drawMinimap(g, exp, B) {
       g.font = `bold ${s + 7}px sans-serif`;
       g.fillText('♥', cx, cy);
     }
-    if (u.elite) {
+    if (gate) {
+      // 出口を守っているボス：大きな輪と冠
+      g.globalAlpha = 1;
+      g.strokeStyle = '#ff8fe0';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(cx, cy, s + 5 + 2 * beat, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#ffd36b';
+      g.font = `bold ${s + 9}px sans-serif`;
+      g.fillText('♛', cx, cy - s - 9);
+    } else if (u.elite) {
       // エリート個体：金の輪と★（見えていなくても、はっきり）
       g.globalAlpha = 1;
       g.strokeStyle = '#ffd36b';

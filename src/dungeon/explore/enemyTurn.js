@@ -58,6 +58,7 @@ export const enemyTurnMethods = {
     if (!boundPhase) combat.synergyAct?.(e);   // 相乗効果：追い込み
     combat.fallenAbilityTurn(e);   // 堕ちた子の能力（堕天の祝福）
     combat.eliteTurn(e);           // エリートの能力（魅惑の香・呼び声）
+    if (this.bossSeatTurn(e)) return;   // ボス：近づくまで、自分の場所で待つ（2026-12-28。bossGate.js）
     if (!boundPhase && this.stairGuardTurn(e)) return;
     if (this.huntAdventurer(e, boundPhase)) return;   // 冒険者を狙っているなら、近づいて捕まえる
     const sight = { dist: this.enemyDist(e), seen: this.map.isVisible(e.tx, e.ty), pathDist: this.heroDist[e.ty * this.map.w + e.tx] };   // 番の始めの、主人公との間

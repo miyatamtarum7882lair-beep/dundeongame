@@ -10,12 +10,15 @@ export function enemyLevel(raceId, floor, persistent, B) {
   return base + raceBonus;
 }
 
+/** 回復の量の倍率：ボスは、最大 HP が大きい分だけ「何割か戻る」が大きくなりすぎるので、少なくする（2026-12-28） */
+export const healShare = (u, B) => (u.boss ? B.enemy.bossHealMul ?? 1 : 1);
+
 /** 敵のレベルが n 上がった：最大 HP は変わらない（倒すまでの手数は、階で決まる）。上がった分だけ、少し回復する */
 export function enemyLevelUp(u, n, B) {
   if (!(n > 0)) return;
   u.level += n;
   const rate = Math.min(B.enemy.levelUpHealCap ?? Infinity, (B.enemy.levelUpHeal ?? 0) * n);   // 一気に育っても、回復は levelUpHealCap まで
-  u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * rate));
+  u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * rate * healShare(u, B)));
 }
 
 /** EXP needed for the next absorbed-experience level. */

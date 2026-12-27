@@ -8,9 +8,13 @@ export const EXPLORE = {
   //   難しさの順番（2026-12-28。docs/difficulty.md）：断る遊び方（Lv5000）で抜けられる割合が、奥のステージほど下がるように。測り方と、効いた数字・効かなかった数字も、そこに
   //   elite：エリートの出やすさの上書き（balance.elite の floorChance・perFloor・secondMul・maxPerFloor・reinforceChance。combatElite.eliteFloorCfg）
   stages: {
+    // boss（2026-12-28）：最後の階のボス。hpMul：HP はふつうの子の何倍か（おひめさまは girls.princess.boss.hpMul）
+    //   exit：倒すと、決まった場所に出口の階段が現れる（dungeon/explore/bossGate.js）。at：'stairs' もとの階段の場所・'throne' 玉座の前 ahead マス・{ x, y } そのマス／seat：玉座の無い階で、ボスが待っている場所／where：画面に出す場所の名前
+    //   ボスのいないステージ（桃色の地下迷宮・東洋の町）には、無い（はじめから階段がある）
     meadow: {
+      boss: { exit: { at: 'stairs', where: '玉座のうしろ' } },
       enemyLevelAdd: 4,          // 敵のレベル（ダンジョンより強い）
-      floorWaves: { minStart: 4, every: 26 },   // 2026-12-28：ステージ 1 より少し難しく（前は、はじめに 3 人・33 ターンごと）
+      //   2026-12-28：最後の階でボスを倒すことになったので、途中の階を、その分やさしくした（人数 3〜5・援軍 58 ターンごと・拘束の声で来にくい。docs/difficulty.md）
       dungeon: {
         layout: 'meadow',
         width: 74,
@@ -23,9 +27,10 @@ export const EXPLORE = {
         pathWander: 0.3,         // 小道の曲がりやすさ
         extraCorridorRate: 0.45,
         treeScatter: 0.03,       // 野原の中に、ぽつんと立つ木
-        enemiesPerFloor: { min: 5, max: 7, perFloor: 0.5 },   // 2026-12-28：4〜6 → 5〜7（森だけ、もとのまま）
+        enemiesPerFloor: { min: 3, max: 5, perFloor: 0.5 },   // 前は 4〜6
         packSize: { min: 1, max: 3 },
-        reinforce: { everyTurns: 48, maxEnemies: 9, minPathDist: 10 },   // 前は 58 ターンごと・8 人まで
+        reinforce: { everyTurns: 58, maxEnemies: 8, minPathDist: 10 },
+        bindCall: { chance: 0.1, min: 1, max: 1, cooldownTurns: 60, minPathDist: 5, maxPathDist: 12 },   // 拘束の声で来る子（いつもは 25%・40 ターンに 1 回）
         aggroRange: 14           // 見通しがいいので、遠くからでも気づかれる
       },
       // 草むら：奥は seeRange マス以内に来ないと見えない（隠れている敵も）。主人公が入っていると、敵が気づく距離が hideAggro まで縮む
@@ -96,6 +101,7 @@ export const EXPLORE = {
     },
     // ステージ3：淫魔の繁華街（2026-11-28 作り直し。docs/stage3/district.md）。5 階：ランダムな街区の 4 階 ＋ 最後の階はカジノの館
     district: {
+      boss: { hpMul: 2.6, exit: { at: { x: 54, y: 20 }, seat: { x: 52, y: 20 }, where: '館の東のはし', nightTurns: 80 } },
       enemyLevelAdd: 20,
       floorWaves: { minStart: 4, every: 20 },   // 2026-12-28：草原より抜けやすかったので、出そろうのを早く（前は、はじめに 3 人・33 ターンごと）
       // よく出る子：ギャル・バニー・サキュバス（重み ×mul）。デバッグで、ステージごとに変えられる
@@ -116,6 +122,7 @@ export const EXPLORE = {
         enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
         packSize: { min: 2, max: 3 },
         reinforce: { everyTurns: 27, maxEnemies: 12, minPathDist: 9 },
+        bindCall: { chance: 0.1, min: 1, max: 1, cooldownTurns: 60, minPathDist: 5, maxPathDist: 12 },   // 2026-12-28：最後の階でボスを倒す分、途中をやさしく（いつもは 25%・40 ターンに 1 回）
         aggroRange: 12
       },
       // 街区（districtTerrains.js）：階段で 2 枚の札から選ぶ（1 階はくじ）。dungeon：その街区だけの地形・視界の上書き
@@ -195,6 +202,7 @@ export const EXPLORE = {
     // ステージ 4：夢見の屋敷（2026-12-01。docs/new-stage4/plan.md）。6 階。部屋ごとに種類があり、棟（階のくじ）で出やすい部屋が変わる
     //   女の子はステージ 4 の 16 人（メイド長がボス）。屋敷ぜんたいのしくみ（おもてなし・決まり・巡回・鍵）は、あとで
     mansion: {
+      boss: { hpMul: 3, exit: { at: 'throne', ahead: 2, where: '主の間の玉座の前' } },
       enemyLevelAdd: 12,
       // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
       //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
@@ -265,6 +273,7 @@ export const EXPLORE = {
       }
     },
     brothel: {
+      boss: { hpMul: 1.2, guards: 1, maxEnemies: 3, exit: { at: 'throne', ahead: 2, where: '玉座の前' } },   // まわりの子が強いので、少なめ
       enemyLevelAdd: 15,
       // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
       spawnBias: {
@@ -381,6 +390,7 @@ export const EXPLORE = {
     //   区画だけのしくみは持たない。地図の作り（dungeon/academyTerrains.js）と見た目（ui/academy3d.js）で個性を出す
     //   作りは繁華街・東洋の町と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
     academy: {
+      boss: { hpMul: 1.5, guards: 1, maxEnemies: 3, exit: { at: 'stairs', where: '会長の席のうしろ' } },   // もとの HP が、ほかのステージの 1.5 倍ある（下の hpMul）ので、3 倍にはしない
       // 2026-12-22：本編より易しかったので（断る人で、クリア 4 割）、はじめから出そろう人数を増やして、援軍を早く。HP とレベルは、少しだけ（docs/proof.md の測った結果）
       enemyLevelAdd: 29,          // 前は 26
       // 2026-12-28：城に近い難しさに。レベル・HP・人数を盛っても効かず、エリート（城の子は全員エリート）と、大きな群れが効いた

@@ -462,6 +462,7 @@ export const heroActionMethods = {
     tickFloorWaves(this);   // 待っていた子が、段階的に入ってくる（2026-12-04）
     this.tickReinforce();
     this.tickNight();
+    this.tickBossGate();   // ボスがいなくなっていたら、出口を開ける
     this.tickBrothel();   // 大娼館：扉を通った子・…
     this.combat.bonds.tryStart(1);
     this.emit('turn', this.turnCount);

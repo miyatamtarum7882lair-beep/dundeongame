@@ -3,6 +3,7 @@
 //   固有の組み合わせ技を持つ二人が synergy.range マス以内にいると、そばにいるだけで効く（組み合わせ技とは別）
 //   階の始めに、ときどき組み合わせの相方が一緒に出てくる（synergyInvite）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { healShare } from './enemyStats.js';
 import { uniqueComboOf } from '../data/comboSkills.js';
 import { combosWith } from '../data/girlCombos.js';
 import { comboFormsIn } from '../data/comboHome.js';
@@ -117,7 +118,7 @@ export const enemySynergyMethods = {
       if (l.kinds.includes('mend')) {
         for (const u of [l.a, l.b]) {
           if (u.hp >= u.maxHp) continue;
-          const heal = Math.max(1, Math.round(u.maxHp * S.mendRate));
+          const heal = Math.max(1, Math.round(u.maxHp * S.mendRate * healShare(u, this.B)));
           u.hp = Math.min(u.maxHp, u.hp + heal);
           if (this.exp.map.isVisible?.(u.tx, u.ty)) this.fx({ type: 'damage', x: this.body(u).x, y: this.head(u).y, text: `+${heal}`, style: 'heal' });
         }

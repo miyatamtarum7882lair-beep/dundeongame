@@ -5,6 +5,7 @@
 // 見た目はオーラ（ui/dungeonView.js）と頭上の札（ui/enemyLabels.js）、ミニマップでは、見えていなくても場所が分かる（ui/minimap.js）。
 // あわせて、敵の HP の回復は「主人公が絶頂したとき、絶頂させた子が最大 HP の半分」だけ（enemyClimaxHeal）。
 import { chebyshev } from '../dungeon/gridMath.js';
+import { healShare } from './enemyStats.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasAbility } from './combatAdventurer.js';
 import { conditionOfRace } from './economy.js';
@@ -129,7 +130,8 @@ export const eliteMethods = {
 
   /** エリートの出やすさ（2026-12-28：ステージごとに、balance.stages[id].elite で floorChance・perFloor・secondMul・maxPerFloor・reinforceChance を上書き） */
   eliteFloorCfg() {
-    return { ...this.B.elite, ...(stageCfg(this.B, this.save.currentRun?.stageId)?.elite ?? {}) };
+    const boss = this.exp.bossFloorCfg?.();   // ボスの階：エリートは elites 人まで（2026-12-28）
+    return { ...this.B.elite, ...(stageCfg(this.B, this.save.currentRun?.stageId)?.elite ?? {}), ...(boss ? { maxPerFloor: boss.elites } : {}) };
   },
 
   /** 階の始まり：出た子のなかから、ときどきエリートを選ぶ（深い階ほど出やすい） */
@@ -200,7 +202,7 @@ export const eliteMethods = {
       e.elite.regenT = (e.elite.regenT ?? 0) + 1;
       if (e.elite.regenT >= R.everyTurns && e.hp < e.maxHp) {
         e.elite.regenT = 0;
-        const heal = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * R.rate)));
+        const heal = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * R.rate * healShare(e, this.B))));
         e.hp += heal;
         if (seen) {
           const b = this.body(e);
@@ -281,7 +283,7 @@ export const eliteMethods = {
         let healed = 0;
         for (const u of this.exp.units) {
           if (u === e || u.kind !== 'enemy' || u.hp <= 0 || u.hp >= u.maxHp) continue;
-          const heal = Math.min(u.maxHp - u.hp, Math.max(1, Math.round(u.maxHp * T.queenBee.rate)));
+          const heal = Math.min(u.maxHp - u.hp, Math.max(1, Math.round(u.maxHp * T.queenBee.rate * healShare(u, this.B))));
           u.hp += heal;
           healed += 1;
           if (this.exp.map.isVisible(u.tx, u.ty)) {
@@ -464,7 +466,7 @@ export const eliteMethods = {
     const rate = this.B.enemy.climaxHealRate;
     for (const { unit } of this.climaxBinders()) {
       if (!unit || unit.hp <= 0 || unit.hp >= unit.maxHp) continue;
-      const heal = Math.min(unit.maxHp - unit.hp, Math.max(1, Math.round(unit.maxHp * rate)));
+      const heal = Math.min(unit.maxHp - unit.hp, Math.max(1, Math.round(unit.maxHp * rate * healShare(unit, this.B))));
       unit.hp += heal;
       if (!this.exp.units.includes(unit)) continue;
       const b = this.body(unit);

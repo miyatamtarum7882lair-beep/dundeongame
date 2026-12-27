@@ -92,7 +92,7 @@ export const detourMethods = {
       this.adventurersWithCrowd(extra);
     }
     if (DT.enemyCut) {
-      const foes = this.units.filter((u) => u.kind === 'enemy' && !u.comboId && !u.dojoRole);
+      const foes = this.units.filter((u) => u.kind === 'enemy' && !u.comboId && !u.dojoRole && !u.boss && !u.keyHolder);   // 2026-12-28：ボス・鍵の子は減らさない（最後の階を静かな回廊にすると、4 割の冒険でボスが消えていた）
       const cut = Math.round(foes.length * DT.enemyCut);
       for (const u of foes.sort(() => Math.random() - 0.5).slice(0, cut)) this.removeUnit(u);
     }

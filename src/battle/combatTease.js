@@ -403,7 +403,7 @@ export const teaseMethods = {
         u.ambushPounce = true;
         u.stairsGuard = true;
       }
-      if (girls.length) this.emit('log', 'girlNote', { text: `話してしまった……${girls.length} 人が、階段のまわりで待ちかまえている` });
+      if (girls.length) this.emit('log', 'girlNote', { text: `話してしまった……${girls.length} 人が、${ex.bossGate ? '階段の出る所' : '階段'}のまわりで待ちかまえている` });
     }
     const kb = run.keptBy;
     const owner = kb && ex.units.find((u) => u.kind === 'enemy' && u.speciesId === kb.id && u.hp > 0);

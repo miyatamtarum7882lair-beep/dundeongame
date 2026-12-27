@@ -217,6 +217,24 @@ exploration.on('districtExit', ({ by }) => {
   floatLog.push({ text: by ? `${by}から、出口の鍵を手に入れた……出口が開いた` : '出口が開いた', color: 'gold', mark: '🔑', importance: 'major' });
   audio.playSE('buffGain');
 });
+// ボスのそばまで来た：1 つの階で 1 回
+exploration.on('bossMet', ({ unit }) => {
+  skillHud.show({ key: 'bossMet', title: unit.name, sub: '出口を守っている', color: '#ff8fe0', holdSec: 3.0 });
+  audio.playSE('ultimateCharge');
+});
+// ボスを倒した：決まった場所に、出口の階段が現れた（2026-12-28。dungeon/explore/bossGate.js）
+exploration.on('bossGateOpen', ({ x, y, name, where }) => {
+  const p = combat.body({ tx: x, ty: y });
+  combat.fx({ type: 'ring', delay: 0.5, x: p.x, y: p.y + 20, r: 90, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
+  combat.fx({ type: 'swirl', delay: 0.5, x: p.x, y: p.y, shapes: ['heart', 'star'], colors: ['#ff8fe0', '#ffd36b', '#ffffff'], count: 26, r0: 90, r1: 8, turns: 1.4, life: 1.1, size: [4, 9], glow: true });
+  combat.fx({ type: 'burst', delay: 1.3, x: p.x, y: p.y, shapes: ['heart', 'star'], colors: ['#ff8fe0', '#ffd36b', '#ffffff'], count: 26, speed: [80, 220], size: [4, 9], life: 1.0, glow: true });
+  later(1.0, () => {
+    if (!exploration.bossGate?.open) return;   // もう、次の階（拠点）にいる
+    audio.playSE('holyChime');
+    skillHud.show({ key: 'bossGate', title: '階段が現れた', sub: `${where}（地図に印）`, color: '#ffd36b', holdSec: 3.4 });
+    floatLog.push({ text: `${name}がいなくなった……${where}に、出口の階段が現れた`, color: 'gold', mark: '✦', importance: 'major' });
+  });
+});
 // 冒険が終わった：余ったお金を雪辱ポイントに
 exploration.on('goldCashOut', ({ gold, rp }) => {
   if (gold > 0) audio.playSE('coinTribute');   // 2026-12-11

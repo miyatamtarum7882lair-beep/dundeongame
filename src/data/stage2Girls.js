@@ -474,7 +474,7 @@ export const STAGE2_GIRL_CFG = {
       // ふつうの階の分身（2026-11-22）：HP ×hpMul（本体の舞踏会の分身より強い）・吸う量 ×power。
       //   まわり aloneDist マスにほかの子がいなければ、分身も分身を出す（splitEvery ターンに 1 度・同時に maxTotal 体まで（ウェブ「分身の数」で +1）・その階で perFloor 回まで）
       field: { hpMul: 0.5, power: 1.4, aloneDist: 6, splitEvery: 4, maxTotal: 3, perFloor: 3, splitWeight: 2.5 } },
-    boss: { hpMul: 3 },   // 本体（最後の階）：ふつうの子の HP の何倍か
+    boss: { hpMul: 1.1 },   // 本体（最後の階）：ふつうの子の HP の何倍か。2026-12-28：3 → 1.1（倒さないと出られなくなったので。分身も相手にする）
     // ボス戦「姫の舞踏会」（docs/stage2/design.md 11 章）：3 段階
     //   第一幕（玉座）：summonEvery ターンごとに分身を呼ぶ（max1 体まで）。主人公が descendDist マス以内に来るまで、玉座から動かない。来たら、降りて戦う
     //   第二幕（仮面舞踏会）：HP maskAt 以下。分身を max2 体までそろえ、みな同じ姿にまぎれる。hintEvery ターンごとに、本物の王冠がきらめく。

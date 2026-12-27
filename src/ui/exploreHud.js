@@ -8,6 +8,7 @@ import { clamp01, nowSec } from '../core/util.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { heroTitle, heroRelations } from '../battle/defeatMarks.js';
 import { drawHeroBars } from './hud/heroBars.js';
+import { MINIMAP_TOP } from './minimap.js';
 
 function text(g, str, x, y) {
   g.strokeText(str, x, y);
@@ -120,6 +121,21 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     }
     g.restore();
   }
+  // ボスが守っている出口（2026-12-28。dungeon/explore/bossGate.js）：地図のすぐ下に
+  const gate = exp.bossGate;
+  const gateY = Math.max(186, MINIMAP_TOP + (exp.map?.h ?? 0) * B.explore.minimapScale + 8);
+  if (gate) {
+    g.save();
+    g.textAlign = 'right';
+    g.font = `bold 15px ${B.ui.fontFamily}`;
+    g.fillStyle = gate.open ? '#ffd36b' : '#ff8fe0';
+    text(g, gate.open ? '✦ 出口の階段が現れた' : `♛ 出口：${gate.name}を倒すと現れる`, lw - 16, gateY);
+    g.font = `12px ${B.ui.fontFamily}`;
+    g.fillStyle = '#e8d8f5';
+    text(g, gate.open ? `${gate.where}（地図に印）` : `階段が出る所：${gate.where}`, lw - 16, gateY + 20);
+    g.restore();
+  }
+  const slimeY = gate ? Math.max(240, gateY + 40) : 240;   // その下の行（広い地図では、下へずらす）
   // ドレインスライム（2026-12-01）：お腹のスライムが、あと何ターンで大噴出するか
   const sl = exp.save?.currentRun?.drainSlime ?? exp.combat?.save?.currentRun?.drainSlime;
   if (sl && !sl.burst) {
@@ -127,10 +143,10 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.textAlign = 'right';
     g.font = `bold 15px ${B.ui.fontFamily}`;
     g.fillStyle = sl.left <= 10 ? '#ff4fa3' : '#c9a6ff';
-    text(g, `🫧 お腹のドレインスライム：大噴出まで あと ${sl.left} ターン`, lw - 16, 240);
+    text(g, `🫧 お腹のドレインスライム：大噴出まで あと ${sl.left} ターン`, lw - 16, slimeY);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
-    text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, 260);
+    text(g, `ためこまれた EXP ${sl.exp}・能力 ${sl.stats.length}（${sl.name}を倒すと、ぜんぶ戻る）`, lw - 16, slimeY + 20);
     g.restore();
   }
   // 呼び名（2026-12-01。魔性の力：battle/combatWebCore.js）
@@ -140,7 +156,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.textAlign = 'right';
     g.font = `bold 15px ${B.ui.fontFamily}`;
     g.fillStyle = '#ff8fc8';
-    text(g, `呼び名：「${nick.name}」（${nick.by}に付けられた）`, lw - 16, 284);
+    text(g, `呼び名：「${nick.name}」（${nick.by}に付けられた）`, lw - 16, slimeY + 44);
     g.restore();
   }
   // 繁華街：夜まで（夜になるまで、出口は開かない）
@@ -157,12 +173,13 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     const head = ex === 'night' ? (left ? `☾ 夜まで あと ${left} ターン` : '☾ 夜：出口が開いた')
       : ex === 'key' ? (open ? '🔑 鍵で、出口が開いた' : '🔑 出口の鍵：鍵を持つ子を倒す')
         : '✦ 出口は灯っている（遠く）';
-    text(g, head, lw - 16, 186);
+    const boss = ex === 'boss';   // カジノの館：出口の行は、上（ボスが守っている出口）に出ている
+    if (!boss) text(g, head, lw - 16, 186);
     g.font = `12px ${B.ui.fontFamily}`;
     g.fillStyle = '#e8d8f5';
     const sub = ex === 'night' ? (left ? '出口は、夜になると現れる' : '街の子たちは、夜のほうが元気')
       : left ? `夜まで あと ${left} ターン（夜は、街の子が元気）` : '夜：街の子たちは、夜のほうが元気';
-    text(g, sub, lw - 16, 206);
+    text(g, sub, lw - 16, boss ? gateY + 38 : 206);
     g.restore();
   }
 

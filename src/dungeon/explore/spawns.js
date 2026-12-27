@@ -1,7 +1,7 @@
 // File: src/dungeon/explore/spawns.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
-import { ENEMIES_BY_ID, ATTRS, ENEMIES } from '../../data/enemies.js';
-import { stageCfg, stageRoster, STAGES, spawnWeightsFor } from '../../data/stages.js';
+import { ENEMIES_BY_ID, ATTRS } from '../../data/enemies.js';
+import { stageCfg, spawnWeightsFor } from '../../data/stages.js';
 import { enemyLevel } from '../../battle/enemyStats.js';
 import { floorHpMul, relicEff } from '../../battle/heroBonus.js';
 import { makeBoss, makeClone } from '../../battle/girls/princess.js';
@@ -77,10 +77,10 @@ export const spawnMethods = {
       enemy.elite.native = true;
     }
     // ボス（おひめさま）：ふつうは分身として出る。本体は最後の階だけ（placeStageBoss）
-    // ボス（分身を出さない子。カジノのバニー）：最後の階の本体。HP ×3
+    // ボス（分身を出さない子）：最後の階の本体。HP は、ふつうの子の hpMul 倍（balance.stages[id].boss.hpMul）
     if (this.spawningBoss && !def.cloneSpawn) {
       enemy.boss = true;
-      enemy.maxHp = Math.round(enemy.maxHp * 3);
+      enemy.maxHp = Math.round(enemy.maxHp * (stageCfg(B, save.currentRun.stageId).boss?.hpMul ?? 3));
       enemy.hp = enemy.maxHp;
     }
     if (def.cloneSpawn) {
@@ -98,11 +98,7 @@ export const spawnMethods = {
    *   いまはステージ 2 のおひめさま（battle/girls/princess.js）
    */
   placeStageBoss(floor) {
-    const run = this.save.currentRun;
-    if (floor < this.dcfg.floorsPerDungeon) return null;
-    const roster = stageRoster(run.stageId);
-    const no = STAGES.find((s) => s.id === run.stageId)?.no ?? 1;
-    const def = ENEMIES.find((e) => e.boss && roster.has(e.id) && (e.stage ?? 1) === no);   // そのステージの子のボスだけ（2026-12-01：まだ子のいないステージには、ボスはいない）
+    const def = this.stageBossDef(floor);
     if (!def || this.units.some((u) => u.kind === 'enemy' && u.speciesId === def.id && u.boss)) return null;
     if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);   // 階のはじめは、距離の地図がまだ無い（前の階のまま）ので作り直す
     const spot = this.map?.bossSpot;   // ボスの庭園：玉座
@@ -120,7 +116,7 @@ export const spawnMethods = {
     this.spawningBoss = true;
     const u = this.spawnEnemy(def.id, cell.x, cell.y);
     this.spawningBoss = false;
-    if (u) this.emit('log', 'girlNote', { text: `この階のどこかに、${u.name}（ボス）がいる……` });
+    if (u && !this.bossGate) this.emit('log', 'girlNote', { text: `この階のどこかに、${u.name}（ボス）がいる……` });
     return u;
   },
 
@@ -346,7 +342,9 @@ export const spawnMethods = {
     const F = this.B.floorPressure;
     const surge = this.floorTurns() >= F.surgeTurn * this.pressureMul();
     every = Math.max(1, Math.round(every * (surge ? F.surgeMul : F.calmMul) * relicEff(this.save).spawnMul));   // 長居するまでは抑える・長居すると早い
-    const cap = R.maxEnemies + (surge ? F.surgeMaxAdd : 0);
+    const boss = this.bossFloorCfg();   // ボスの階：援軍は少なく（2026-12-28）
+    if (boss) every = Math.round(every * boss.reinforceMul);
+    const cap = boss ? boss.maxEnemies : R.maxEnemies + (surge ? F.surgeMaxAdd : 0);
     if (this.reinforceTurns < every || this.enemyCount() >= cap) return;
     this.reinforceTurns = 0;
     const cell = this.hiddenSpawnCell(R.minPathDist);
@@ -367,7 +365,7 @@ export const spawnMethods = {
     const n = C.min + Math.floor(Math.random() * (C.max - C.min + 1));
     let came = 0;
     const crowd = [];
-    for (let i = 0; i < n && this.enemyCount() < this.dcfg.reinforce.maxEnemies; i++) {
+    for (let i = 0; i < n && this.enemyCount() < (this.bossFloorCfg() ?? this.dcfg.reinforce).maxEnemies; i++) {
       const cell = this.hiddenSpawnCell(C.minPathDist, C.maxPathDist);
       const species = this.randomSpecies();
       if (!cell || !species) break;
@@ -388,7 +386,7 @@ export const spawnMethods = {
     const C = this.dcfg.bindCall;
     const n = min + Math.floor(Math.random() * (max - min + 1));
     const crowd = [];
-    for (let i = 0; i < n && this.enemyCount() < this.dcfg.reinforce.maxEnemies; i++) {
+    for (let i = 0; i < n && this.enemyCount() < (this.bossFloorCfg() ?? this.dcfg.reinforce).maxEnemies; i++) {
       const cell = this.hiddenSpawnCell(C.minPathDist, C.maxPathDist);
       const species = this.randomSpecies();
       if (!cell || !species) break;
