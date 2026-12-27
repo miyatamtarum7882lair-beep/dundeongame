@@ -5,6 +5,7 @@ import { bindSideOf } from '../../ui/boundCharmMath.js';
 import { getCharmPointsForAttr } from '../../data/charmPoint.js';
 import { B } from '../../data/balance.js';
 import { buildCharmCanvas } from '../../ui/charmCanvas.js';
+import { FLIRT_TAG, flirtTag, isCutePose } from '../../ui/flirtPose.js';
 import { viewZoom } from '../../ui/viewZoom.js';
 import { getSpriteSheet } from '../../ui/spriteSheet.js';
 import { installGameAudio } from '../../ui/gameAudio.js';
@@ -125,7 +126,7 @@ combat.on('enemyFell', ({ unit, hitAt, was }) => dungeonView.addFallen(unit, hit
 combat.on('hitStop', ({ delay = 0, sec }) => later(delay, () => clock.hitStop(sec)));
 combat.on('heroSealHud', (ev) => hud.sealEvent(ev));   // 封印：スキルの枠に錠が落ちる・解ける（2026-12-21。ui/hudSlots.js）
 // 絵が無いモーションは、近い絵で代わりに見せる（冒険者の女の子は、捕まった姿・倒れた姿を、命乞いの姿で。主人公の捕まった姿は、絵が届くまで、身をすくめた姿（hit）で：2026-12-23）
-const ANIM_FALLBACK = { bound: ['beg', 'hit'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
+const ANIM_FALLBACK = { bound: ['beg', 'hit'], beg: ['charm', 'skill_signature'], down: ['beg', 'hit'], trance: ['idle'], skinship: ['cast'], gesture_lewd: ['trance'],
   // 2026-12-08：新しく足したコマ（上向きの攻撃・技の予告・技の種類ごと）。絵が届くまでは、近いコマで
   attack_up: ['attack_down'], skill_tell: ['skill_signature', 'charm'], skill_signature: ['charm'],   // 2026-12-19：看板のコマが無い絵は、チャームのコマで
   skill_breath: ['skill_signature', 'charm'], skill_stomp: ['attack_down', 'skill_signature'], skill_hip: ['skill_signature', 'attack_down'],
@@ -141,12 +142,14 @@ function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
     return;
   }
   const tags = getSpriteSheet(unit.spriteId)?.meta.tags;
-  const shown = tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag;
+  const flirt = tag === FLIRT_TAG && !alt ? flirtTag(view, tags) : null;   // 誘うしぐさ：かわいいポーズも混ぜて、順番に（2026-12-28。ui/flirtPose.js）。技を使うとき（alt あり）は、その技の絵
+  const shown = flirt ?? (tags && !tags[tag] ? [alt, ...(ANIM_FALLBACK[tag] ?? [])].find((t) => t && tags[t]) ?? tag : tag);
   if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
   // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
   const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold) && !sec;   // hold（2026-12-07）：転ばされた主人公は、倒れたまま。sec（2026-12-26）：秒を決めた姿は、1 回だけ（祈り）
   view.play(shown, { once: !loop });
   if (loop && view.action) view.action.loop = true;
+  if (flirt && isCutePose(flirt) && view.action) view.action.duration = B.render.cutePoseSec;
   if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
   view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
 }

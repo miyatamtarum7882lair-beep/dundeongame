@@ -21,6 +21,7 @@ export const VIEW = {
     standMove: { enabled: true, easeSec: 0.9 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）
     faceClear: { enabled: true, near: 0.3, keep: 0.08, chin: 0.5, below: 8 },
+    cutePoseSec: 0.95,   // 誘うしぐさで、かわいいポーズ（1 コマの絵）を見せる秒（2026-12-28。ui/flirtPose.js）
     bindPull: { bind_side: 0.45, bind_down: 0.35, bind_up: 0.35 },
     // 飛ぶ弾・投げキッスの大きさの上限（2026-12-07）：奥行きの拡大は主人公の所の shotScaleMax 倍まで・弾そのもの（育ち・連続ヒット）は shotSizeMax 倍まで
     shotScaleMax: 1.4, shotSizeMax: 3 },   // tilt：半 3D の傾き（ワールドの縦の縮み。1 で真上から。ui/viewZoom.js。2026-12-02）

@@ -18,6 +18,8 @@ import * as S from '../src/data/spriteStyle.js';
 import { cutFrame, readSheet } from './sprite-eyes.mjs';
 import { KEEP_BOB, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import { faceSize } from '../src/data/faceSize.js';
+import { DRAW_ORDER, drawStep } from '../src/data/drawOrder.js';
+import { legLines } from '../src/data/legSize.js';
 import { faceOf } from '../src/data/faceTypes.js';
 import { GROUP_TITLE, HEIGHT_RULE, allSpriteIds, backIdle, needsRedraw, promptMotions, redrawBuild, redrawDir, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { DIAG, EARS_NOTE, OLD_ART, diagStyle2Prompt, redrawLines, stylesOf, tipNote, turnedNote } from './walk8-docs.mjs';
@@ -50,7 +52,8 @@ function standLines(id) {
     `- 左右を入れかえない: ${backIdle(id) ? '' : `${short}では、画面の左に見える手が、この人の右手。`}右手がしていることは、どの向きでも右手がする。右手・右足は、1・2コマ目では手前、3・4コマ目では画面の右側に見える。`,
     '- 体にかくれて見えない手・持ち物は、描かなくてよい。見せるために、腕を不自然に曲げない。',
     `- 両腕をまっすぐ下ろした棒立ちに直さない（${short}が、その形の子だけは、そのまま）。`,
-    '- その場に立って、止まっている姿。歩く・走る形にしない。'];
+    '- その場に立って、止まっている姿。歩く・走る形にしない。',
+    ...legLines(id, { front: `${pose}の`, diag: true })];
 }
 function cuteLines(id) {
   const back = backIdle(id), [a, b] = CUTE_POSES[id], { pose, short } = baseOf(id);
@@ -124,7 +127,7 @@ function keepDoc(id, one, two) {
     '## 頼みかた', '',
     '1. 1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、**見本の絵 2 枚（1-now.png・2-dirs.png）を、必ず見てもらう**。',
     `2. 保存先：\`work/${one.dir}/stand_dirs.png\` と \`work/${one.dir}/cute.png\`（1 枚に 4 コマ、横並びのまま。横 ${size.w}×縦 ${size.h} ピクセル）。`,
-    `3. \`npm run sprite -- build ${[id, one.key].filter(Boolean).join(' ')}\` で組み込む。向きちがいの立ち姿は、すぐゲームに出る。かわいいポーズは、シートに入るだけ（ゲームでの出し方は、まだ決めていない）。`, '', ...HOW, '',
+    `3. \`npm run sprite -- build ${[id, one.key].filter(Boolean).join(' ')}\` で組み込む。向きちがいの立ち姿は、すぐゲームに出る。かわいいポーズは、誘うしぐさのときに、必殺技の絵と交互に出る。`, '', ...HOW, '',
     '| 1-now.png（左端が、基準にする、いまのポーズ） |', '|---|', `| ![1-now.png](img/${id}/now.png) |`, ''];
   POSE_SHEETS.forEach((mid, i) => L.push(`## ${i + 1}. ${TITLE[mid]} → \`${mid}.png\``, '', ...dirsTable(mid),
     '```', posePrompt(id, mid), '', '■ 添付する画像（この順に、2 枚とも添付してください）',
@@ -143,11 +146,12 @@ function redrawDoc(id, one, two) {
   const size = canvasSpec(DRAW), s = faceSize(id), { kind, d, group } = spriteEntry(id), dir = redrawDir(one.dir), keep = keepsHair(id), oldB = two && (keep || KEEP_BOB.has(id));
   const L = ['**絵を描き直す**（2026-12-27）。1 番の新しい立ち絵を作り、それを見本にして、2 番から先を頼む。', '',
     `- ポーズ・服・持ち物は、いまの絵のまま。${keep ? '髪型も、いまのまま' : '髪型は、新しい形'}（描きこみは増やす）。目と、頭と顔の大きさは、文と数字のとおりに描き直す。`, `- 表情は、この子の性格に合わせる：**${faceOf(id).label}**（${faceOf(id).nature}）。目は、${faceOf(id).eyes}。口は、${faceOf(id).mouth}。`, '',
-    '| 順 | 絵 | 中身 | ファイル |', '|---|---|---|---|',
-    '| 1 | 新しい立ち絵 | いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ | `idle.png` |',
-    '| 2 | 向きちがいの立ち姿 | 1 番と同じポーズで、斜め前・横・斜め後ろ・後ろを向いた 4 コマ | `stand_dirs.png` |',
-    `| 3 | かわいいポーズ | 「${CUTE_POSES[id][0][0]}」と「${CUTE_POSES[id][1][0]}」。それぞれ、正面と斜め前の 4 コマ | \`cute.png\` |`,
-    ...(two ? ['| 4 | 2 つ目の髪型 | 1〜3 番の絵の、髪だけを描き変えたもの | 同じ名前 |'] : []), '',
+    '| 番号 | 頼む順 | 絵 | 中身 | ファイル |', '|---|---|---|---|---|',
+    '| 1 | ① | 新しい立ち絵 | いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ | `idle.png` |',
+    `| 2 | ${drawStep('stand_dirs').mark} | 向きちがいの立ち姿 | 1 番と同じポーズで、斜め前・横・斜め後ろ・後ろを向いた 4 コマ | \`stand_dirs.png\` |`,
+    `| 3 | ${drawStep('cute').mark} | かわいいポーズ | 「${CUTE_POSES[id][0][0]}」と「${CUTE_POSES[id][1][0]}」。それぞれ、正面と斜め前の 4 コマ | \`cute.png\` |`,
+    ...(two ? ['| 4 | ③ | 2 つ目の髪型 | 1〜3 番の絵の、髪だけを描き変えたもの | 同じ名前 |'] : []), '',
+    `頼む順（① → ② → ③）は、歩きや攻撃の絵と合わせて決めてある：[この子の、頼む順の表](../${group}/${id}.md#頼む順)。`, '',
     '## 頼みかた', '',
     '1. 1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、**「添付する画像」の絵を、必ず見てもらう**。',
     `2. 保存先：\`${dir}/\`（\`idle.png\` は 横 216×縦 324、4 コマの絵は 横 ${size.w}×縦 ${size.h} ピクセル）。前の絵がある \`work/${one.dir}/\` には、まだ入れない。`,
@@ -209,9 +213,10 @@ export async function writeAllDocs() {
     '2. その子の .md を開き、番号の順に頼む（1 回に絵 1 枚）。「添付する画像」の絵も、必ずいっしょに見てもらう。**1 番の絵が、その子のほかの絵ぜんぶの見本**になるので、大きさが数字と合うまで直してもらう。',
     `3. 絵の大きさは、1 コマが横 216×縦 324 ピクセル（4 コマの絵は **横 ${w}×縦 ${h}**）。ちがう大きさで届いたら、この大きさで描き直してもらう。`,
     `4. 立ち姿のあとは、[斜めの歩き](../walk8/README.md) と、[歩き・攻撃・技など](../README.md)（1 人 ${sheets} 種類ほど）。どれも、1 番の立ち絵を見本にする。`,
-    '5. できた絵は `work/redraw/<ID>/<髪型>/` に置く。**ゲームに組み込むのは、その子の絵が全部そろってから**（途中で入れると、動きによって髪型と顔の大きさが変わって見える）。前の絵は、消さない。', '',
+    '5. できた絵は `work/redraw/<ID>/<髪型>/` に置く。**ゲームに組み込むのは、その子の ① と ② がそろってから**（途中で入れると、動きによって髪型と顔の大きさが変わって見える）。③ は、あとから足せる。前の絵は、消さない。', '',
+    '## 頼む順', '', ...DRAW_ORDER.map((s) => `- **${s.mark} ${s.title}**（${s.why}）：${s.mids.filter((x) => !['skill_sexyPose', 'skill_blowKiss', 'skill_pinkBreath'].includes(x)).map((x) => MOTIONS_BY_ID[x].label).join('・')}${s.mark === '③' ? '・2 つ目の髪型の絵ぜんぶ' : ''}`), '- まず、全員の ① を 1 つ目の髪型だけで進め、それから ②・③ へ進んでもよい。1 人ずつの表は、その子の [歩き・攻撃・技など](../README.md) の文書にある。', '',
     '- 向きちがいの立ち姿（`stand_dirs.png`）は、横や後ろを向くと棒立ちになるのを、なくすための絵。組み込むと、すぐゲームに出る。',
-    '- かわいいポーズ（`cute.png`）は、見あきないように足す絵。シートに入るだけで、ゲームでの出し方は、まだ決めていない。', '',
+    '- かわいいポーズ（`cute.png`）は、見あきないように足す絵。誘うしぐさのときに、必殺技の絵と交互に出る（2026-12-28。それまでは、いつも同じ 2 コマだった）。', '',
     `残り：向きちがいの立ち姿 ${left('stand_dirs')} 人・かわいいポーズ ${left('cute')} 人。`, '',
     ...Object.keys(GROUP_TITLE).flatMap((g) => { const list = rows.filter((r) => r.group === g); return list.length ? [`## ${title(g)}（${list.length} 人）`, '', '| 子 | 髪型（1 つ目／2 つ目） | かわいいポーズ | 済み |', '|---|---|---|---|', ...list.map((r) => r.text), ''] : []; })].join('\n'));
   console.log(`立ち姿を増やす依頼書：${REL}/（${rows.length} 人。残り：向き ${left('stand_dirs')} 人・かわいいポーズ ${left('cute')} 人）`);

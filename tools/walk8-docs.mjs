@@ -16,6 +16,7 @@ import { drawDoll, TALL } from './pose-doll.mjs';
 import { cutFrame, readSheet } from './sprite-eyes.mjs';
 import { allCharacterIds, sheetsOf } from './sprite-missing.mjs';
 import { sizeLines } from '../src/data/faceSize.js';
+import { legLines } from '../src/data/legSize.js';
 import { GROUP_TITLE, HEIGHT_RULE, backIdle, hairLines, needsRedraw, redrawBuild, redrawDir, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,8 +82,8 @@ export function diagPrompt(id, mid) {
 
 export const EARS_NOTE = '  ・耳・しっぽが髪と同じ色の子（見本の絵で、緑に塗ってある子）は、そこも、髪と同じ緑で塗る。';
 export const tipNote = (png, d = {}) => d.hairTip ? `  ★${d.hairTip}（${png} の毛先の色は、まねしない）。` : `  （${png} で、毛先などが緑でない子は、その所だけ、${png} の色のとおり）`;
-/** 歩きの【ポーズ】。old：横の歩きがのっている見本の名前 */
-const walkPose = (D, old) => ['', '【ポーズ】', `- 向き: ${D.dir}。3コマとも、同じ向き。`,
+/** 歩きの【ポーズ】。old：横の歩きがのっている見本の名前・legs：脚の太さの行 */
+const walkPose = (D, old, legs = []) => ['', '【ポーズ】', `- 向き: ${D.dir}。3コマとも、同じ向き。`,
   `- 左右: ${D.see}。`,
   '  1コマ目: 立ち姿。両足をそろえ、両腕は体の横に自然に下ろす。',
   '  2コマ目: 歩き。右足を前へ出し、左足は後ろで、かかとを上げる。左腕を前へ、右腕を後ろへ軽く振る。',
@@ -92,7 +93,7 @@ const walkPose = (D, old) => ['', '【ポーズ】', `- 向き: ${D.dir}。3コ�
   `- 耳・角・羽・しっぽ・帽子・頭の上の輪がある子は、${old} と同じ数・同じ形・同じ大きさで、3コマとも描く。向きに合わせて、見える側を描く。`,
   '- ふつうの速さの、落ち着いた歩き。体の線を見せつけるポーズ・腰をひねる・前へかがむ・走る形にしない。',
   '- 髪・帽子・マント・スカートの形と長さは、3コマで変えない（すそと毛先が、歩きに合わせて少し後ろへ流れるのはよい）。',
-  S.EFFECT_NOTE];
+  ...legs, S.EFFECT_NOTE];
 /** 前の絵（描き直す子の、いまのドット絵）の使い方。立ち姿の依頼文（tools/idle-pose-docs.mjs）と同じ決まり */
 export const OLD_ART = (png, row) => `- ${png} は、同じ人物の、描き直す前の絵（${row}）。使うのは、1-base.png では見えない所（服・羽・しっぽ・持ち物の、横と後ろの形）だけ。髪型・髪の塗り方・目・顔の大きさは、まねしない。`;
 /** 待機が後ろ向きの子：立ち絵の顔は、ふり返っているので少し小さい。ほかの向きは、数字に合わせる */
@@ -118,7 +119,7 @@ function redrawWalkPrompt(id, D, spec) {
     `- 同じキャラ1体を、3回、横一列に等間隔で並べる（左から順。2-pose.png と同じ場所）。身長は画像の高さの${spec.heightPct}%。`, HEIGHT_RULE,
     `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,
     '- 頭のてっぺんの高さも、3コマでほぼ同じ（歩きのコマは、ドット 1〜3 個ぶん低くてよい）。キャラは画像の端に触れない。となりのコマの髪・帽子・服・羽・しっぽとも重ならない。',
-    ...walkPose(D, '3-self.png')].join('\n'));
+    ...walkPose(D, '3-self.png', legLines(id, { front: '1-base.png の', side: false, diag: true, walk: true }))].join('\n'));
 }
 /** 主人公のほかの子（いまの絵のままの子）の依頼文：見本は、できあがった主人公の斜めの絵。使うのは、向きと、手足の動きだけ */
 function poseCopyPrompt(D, spec, kind, d, mid) {
@@ -266,7 +267,7 @@ export async function writeAllDocs() {
     `2. 絵の大きさは、**横 ${w}×縦 ${h} ピクセル**（1 コマ 216×324 を 3 つ）。64×96 などの小さい絵で届いたら、この大きさで描き直してもらう。`,
     ...(first && !first.have ? [`3. **はじめに ${spriteEntry(FIRST).d.name}（[${FIRST}.md](${FIRST}.md)）の 1 つ目の髪型 2 枚だけを頼み、向きと大きさを確かめる**（足が帽子やマントで隠れないので、確かめやすい）。よければ、残りの子へ進む。`] : ['3. 1 人ぶん届くごとに、向きと大きさを確かめる。']),
     '4. 1 つ目の髪型の 2 枚ができてから、2 つ目の髪型を頼む（髪だけ描き変える）。1 コマ目の立ち姿は、歩きのつなぎのコマなので、ふつうの立ち方のままでよい。ポーズをつけた立ち姿は、[別の依頼文](../idle-pose/README.md)で頼む。',
-    '5. 枚数が多いので、**上のステージから順に、まず 1 つ目の髪型だけ**を頼んでいくとよい。組み込むのは、1 人ずつ、その子の絵が全部そろってから（途中で入れると、動きによって髪型が変わって見える）。', '',
+    '5. 枚数が多いので、**上のステージから順に、まず 1 つ目の髪型だけ**を頼んでいくとよい。斜めの歩きの頼む順は ②（2026-12-28。待機・歩き・攻撃などの ① のあと）。組み込むのは、1 人ずつ、その子の ① と ② の絵がそろってから（途中で入れると、動きによって髪型が変わって見える）。', '',
     '## これから頼む子', '', ...(todo.length ? groups.flatMap(({ g, list }) => [`### ${title(g)}（${list.length} 人・${sum(list)} 枚）`, '', ...list.map((r) => r.text), '']) : ['（いまは無い）', '']),
     ...(small.length ? [`## 先に、ふつうの絵を描き直す子（冒険者 ${small.length} 人）`, '', 'いまの絵が、前の小さい絵（1 コマ 64×96 ピクセル）の人。斜めの絵（1 コマ 216×324 ピクセル）といっしょには組み込めない。先に `docs/girls/prompts/cast/<ID>.md` で、ふつうの絵を全部描き直して組み込み、`node tools/walk8-docs.mjs` で見本を作り直してから、斜めを頼む。', '', ...small.map((r) => `${r.text}　← 先に [ふつうの絵](../${r.group}/${r.id}.md)`), ''] : []),
     ...(revised.length ? ['## 先に、ふつうの絵を描き直す子（見た目を変えた子）', '', '見た目を変えた子（`src/data/companionDesigns.js` の `revise`）。斜めの絵だけを先に新しくすると、正面・横・背面の絵と食い違う。先に `docs/girls/prompts/companions/<ID>.md` の待機から描き直し、組み込んで、`node tools/walk8-docs.mjs` で見本を作り直してから、斜めを頼む。', '', ...revised.map((r) => r.text), ''] : []),

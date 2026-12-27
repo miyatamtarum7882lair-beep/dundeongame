@@ -1,6 +1,6 @@
 // File: src/data/cutePoses.js
 // かわいいポーズ（2026-12-27）：待機の絵のほかに、新しく頼む立ち姿。1 人 2 つ
-//   使うのは、絵の依頼文だけ（tools/idle-pose-docs.mjs → docs/girls/prompts/idle-pose/<ID>.md）。ゲームでの見せ方は、まだ決めていない
+//   使うのは、絵の依頼文だけ（tools/idle-pose-docs.mjs → docs/girls/prompts/idle-pose/<ID>.md）。ゲームでは、誘うしぐさのときに、必殺技の絵と交互に出る（2026-12-28。ui/flirtPose.js）
 //
 //   書き方
 //   ・もとになるのは、いまの待機の絵（体の向き・立つ場所・背の高さ・持ち物）。ここに書くのは、手・足・首・顔の、変わる所だけ

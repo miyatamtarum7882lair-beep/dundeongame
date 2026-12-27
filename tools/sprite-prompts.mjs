@@ -22,9 +22,11 @@ import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
 import { CAST_DESIGNS } from '../src/data/castDesigns.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { STAGES } from '../src/data/stages.js';
-import { MOTIONS_BY_ID, motionsFor, SPRITE_SOURCES } from '../src/data/motions.js';
+import { MOTIONS_BY_ID, motionsFor, POSE_SHEETS, SPRITE_SOURCES } from '../src/data/motions.js';
 import { canvasSpec, FEET_LINE_PCT, SOURCE_FRAME } from '../src/data/characterDesigns.js';
 import { faceSize, sizeLines } from '../src/data/faceSize.js';
+import { LEG_ROWS, legLines } from '../src/data/legSize.js';
+import { byDrawOrder, DRAW_ORDER, drawStep } from '../src/data/drawOrder.js';
 import { KEEP_HAIR, fixHairWords, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import * as S from '../src/data/spriteStyle.js';
 import { PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
@@ -217,7 +219,7 @@ export function spritePrompt(id, mid, style = 'a') {
   const idleBackNow = mid === 'idle' && backIdle(id);
   if (idleBackNow) L.push(`- ${S.HIP_POSES[id]?.idle ?? IDLE_BACK}。`, ...(d.back ? [`  （後ろ姿で見える物: ${fixHairWords(id, d.back)}）`] : []));
   else if (S.BACK_MOTIONS.has(mid)) L.push('- 向き: 背面（後ろ姿）。髪型の後ろ姿をはっきり描く。', ...(d.back ? [`  （後ろ姿で見える物: ${fixHairWords(id, d.back)}）`] : []));
-  else if (S.SIDE_MOTIONS.has(mid)) L.push('- 向き: 右向き（真横）。体のラインが横からはっきり分かるようにする（胸とお尻の丸みの輪郭）。');
+  else if (S.SIDE_MOTIONS.has(mid)) L.push('- 向き: 右向き（真横）。体のラインが横からはっきり分かるようにする（胸とお尻の丸みの輪郭）。', ...(kind === 'man' ? [] : legLines(id, { front: '添付の待機の絵の', stand: mid === 'walk_side', walk: true })));
   else if (m.draw === 4) L.push('- 向き: 正面。繰り返し再生するので、1コマ目と4コマ目は近い形にする。');
   else if (mid.startsWith('gesture_')) L.push('- 向き: 正面。1コマ目→2コマ目→1コマ目と戻して再生するので、なめらかにつながる形にする。');
   else L.push(mid === 'idle' && kind !== 'man' ? (now ? '- 向き: 正面（こちら向き）。ポーズは、now.png の左端のとおり。' : '- 向き: 正面（こちら向き）。少しポーズをつけてよい（体の向きは正面のまま）。') : '- 向き: 正面（こちら向き）。体を斜めにしない。');
@@ -260,7 +262,7 @@ export const needsRedraw = (id) => ['girl', 'fallen', 'castGirl'].includes(sprit
 /** 描き直した絵を、全部そろうまで置いておく場所。work/<ID>/ に直に入れると、git に無い元の絵が消えて、新しい髪と前の髪が混ざる */
 export const redrawDir = (dir) => `work/redraw/${dir}`;
 /** 描き直した絵を、組み込む手順 */
-export const redrawBuild = (id, styles = []) => `その子の絵が**全部そろってから**、\`work/redraw/${id}/\` の中身を \`work/${id}/\` へ移して（前の絵は、消さずに別の場所へ。前の \`scale.json\` は使わない）、\`npm run sprite -- build ${[id, styles.join(',')].filter(Boolean).join(' ')}\` で組み込む。途中で組み込むと、動きによって髪型と顔の大きさが変わって見える。`;
+export const redrawBuild = (id, styles = []) => `その子の **① と ② の絵がそろってから**（1 つ目の髪型だけでもよい。③ は、あとから足せる）、\`work/redraw/${id}/\` の中身を \`work/${id}/\` へ移して（前の絵は、消さずに別の場所へ。前の \`scale.json\` は使わない）、\`npm run sprite -- build ${[id, styles.join(',')].filter(Boolean).join(' ')}\` で組み込む。途中で組み込むと、動きによって髪型と顔の大きさが変わって見える。`;
 
 export const GROUP_TITLE = {
   stage1: 'ステージ 1 の女の子', stage2: 'ステージ 2 の女の子', stage3: 'ステージ 3 の女の子', stage4: 'ステージ 4 の女の子',
@@ -270,7 +272,7 @@ export const GROUP_TITLE = {
 function doc(id) {
   const entry = spriteEntry(id);
   const { d, kind } = entry;
-  const mids = promptMotions(id);
+  const mids = needsRedraw(id) ? byDrawOrder(promptMotions(id)) : promptMotions(id);   // 描き直す子は、頼む順に並べる（2026-12-28）
   const total = mids.reduce((a, mid) => a + MOTIONS_BY_ID[mid].draw, 0);
   const twoStyles = Boolean(hairOf(id, d));
   const labelOf = (mid) => (d.labels?.[mid] ? `${MOTIONS_BY_ID[mid].label}＝${d.labels[mid]}` : MOTIONS_BY_ID[mid].label);   // その子の技の名前（学園の子。2026-12-18）
@@ -279,6 +281,7 @@ function doc(id) {
     `\`node tools/sprite-prompts.mjs\` で作り直せる（全員共通の決まり：\`src/data/spriteStyle.js\`）。体つきの見本：\`docs/girls/prompts/ideal/\`・全 ${mids.length} 種類 ${total} コマ${twoStyles ? '・髪型 2 つ' : ''}。拘束のコマは、参考パック（\`npm run sprite -- pack ${id} bind_side\` など）で別に作る。`, ''];
   if (extra.length) L.push(`この子の技に合わせて足したコマ：${extra.map((mid) => `${labelOf(mid)}（${mid}）`).join('・')}。無くてもゲームは動く（前のコマで代わりに見せる）。`, '');
   if (d.revise) L.push('**2026-12-26 に変えた所**（いまの絵は、変える前のもの。描き直すときは、待機の絵から作り直し、前の絵を見本にしない）：', '', ...d.revise.map((x) => `- ${x.replace(/（1-self\.png [^）]*）/g, '').replace('1-self.png にある所は、', '前の絵にあった所は、')}。`), '');
+  if (needsRedraw(id)) L.push(...orderTable(id, mids));
   L.push('## 使い方', '');
   const first = kind === 'fallen'
     ? `最初に待機（idle）を作る。そのときは、堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵（\`work/${saveDir(d.base)}/idle.png\`）を添付する。2 枚目からは、できた待機の絵を添付する。`
@@ -300,13 +303,14 @@ function doc(id) {
   if (kind !== 'man') L.push('6. 体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。眉がつり上がったら「眉を下げて困り眉に」と足す。',
     ...(faceOf(id) ? [`   - 表情が弱い・ほかの子と同じ笑顔に見えたら、「この子の表情の、目・眉・口を、もっとはっきり」と足す（この子は「${faceOf(id).label}」。型の表：\`docs/face-table.md\`）。`] : []),
     '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
+    `   - 横向きの脚が太く描かれたら「横向きの脚を細く。脚1本を、正面の絵の脚1本と同じ太さに（ひざの上${LEG_ROWS[0][2]}・ふくらはぎ${LEG_ROWS[2][2]}・足首${LEG_ROWS[3][2]}画素まで。奥の脚は、手前の脚に隠す）」と足す。届いた絵の脚の太さは、\`npm run check:legs -- ${id}\` で測れる。`,
     '   - 飾りが多すぎたら「飾りを減らして、服の形と色だけに」と足す。');
   L.push(redraw ? `7. ${redrawBuild(id)}` : `7. そろったら \`npm run sprite -- build ${id}\`。`, '', '---', '');
   if (twoStyles) L.push(`## 1 つ目の髪型：${hairOf(id, d).a.label}`, '');
   mids.forEach((mid, i) => {
     const m = MOTIONS_BY_ID[mid];
     const att = mid === 'idle' ? (kind === 'fallen' ? `※堕ちる前の${COMPANION_DESIGNS[d.base].name}の待機の絵を添付` : '※絵柄の見本があれば添付') + (nowNote ? '・いまの待機の絵（now.png）を添付' : '') : '※待機の絵を添付';
-    L.push(`### ${i + 1}. ${labelOf(mid)} ${mid}（${m.draw}コマ・${S.dirShort(mid)}${m.optional ? '・任意' : ''}）→ \`${mid}.png\`　${att}`, '', '```', spritePrompt(id, mid), '```', '');
+    L.push(`### ${i + 1}. ${redraw ? `${drawStep(mid).mark} ` : ''}${labelOf(mid)} ${mid}（${m.draw}コマ・${S.dirShort(mid)}${m.optional ? '・任意' : ''}）→ \`${mid}.png\`　${att}`, '', '```', spritePrompt(id, mid), '```', '');
   });
   if (twoStyles) {
     L.push(`## 2 つ目の髪型：${hairOf(id, d).b.label}`, '',
@@ -318,6 +322,14 @@ function doc(id) {
 
 export function allSpriteIds() {
   return [...Object.keys(LEGACY_DESIGNS), ...Object.keys(FINAL_DESIGNS), ...Object.keys(SUMMON_DESIGNS), ...Object.keys(EAST_DESIGNS), ...Object.keys(ACADEMY_DESIGNS), ...Object.keys(COMPANION_DESIGNS), ...Object.keys(CAST_DESIGNS)];
+}
+
+/** その子の、頼む順の表（2026-12-28。src/data/drawOrder.js）。依頼文の置き場所も書く */
+function orderTable(id, mids) {
+  const all = [...mids, ...POSE_SHEETS, ...motionsFor(id).filter((mid) => mid.startsWith('bind_') || S.isDiagMotion(mid))], two = Boolean(hairOf(id, spriteEntry(id).d));
+  const where = (mid) => (POSE_SHEETS.includes(mid) ? '＊1' : S.isDiagMotion(mid) ? '＊2' : mid.startsWith('bind_') ? '＊3' : '');
+  const rows = DRAW_ORDER.map((s) => { const list = byDrawOrder([...new Set(all)].filter((mid) => drawStep(mid) === s)), n = list.reduce((a, mid) => a + MOTIONS_BY_ID[mid].draw, 0); return `| **${s.mark} ${s.title}** | ${list.map((mid) => `${MOTIONS_BY_ID[mid].label}${where(mid)}`).join('・') || '（なし）'}${s.mark === '③' && two ? '・2 つ目の髪型の絵ぜんぶ' : ''} | ${n} | ${s.why} |`; });
+  return ['## 頼む順', '', '| 順 | 絵 | コマ数（髪型 1 つ） | 理由 |', '|---|---|---|---|', ...rows, '', `＊の無い絵の依頼文は、下に、この順で並べてある（見出しの ①②③）。＊1 は [立ち姿の文書](../idle-pose/${id}.md)、＊2 は [斜めの歩きの文書](../walk8/${id}.md)、＊3 は参考パック（\`npm run sprite -- pack ${id} bind_side\` など）。`, ''];
 }
 
 /** 出る場所（表の見出し用） */
@@ -384,7 +396,8 @@ function writeAll() {
     '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。',
     '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公と仲間 7 人は組み込み済み。敵の女の子・堕ちた仲間・行商ちゃん・冒険者の依頼書も、全員分ある。',
     '- **待機のポーズは、いまの絵が基準**（2026-12-27）：待機を描き直すときは、いまの待機の絵（`idle-pose/img/<ID>/now.png`）を添付して、同じポーズにする。部位ごとの決まり文句（みんな片足重心）はやめた。引きつぐのは、ポーズ・服・持ち物。髪・目・顔の大きさは、文と数字のとおりに新しく描く。まだ絵が無い新しい子だけ、性格に合う足の置き方を選ぶ（`src/data/portraitLooks.js` の `IDLE_STANCE`）。',
-    '- **描き直しは、立ち絵から**（2026-12-27）：[idle-pose/README.md](idle-pose/README.md) の順に、待機 → 向きちがいの立ち姿 → かわいいポーズ → 2 つ目の髪型。そのあと、ここの依頼文で、歩き・攻撃・技を頼む。できた絵は、全部そろうまで `work/redraw/<ID>/` に置く。',
+    '- **描き直しは、立ち絵から**（2026-12-27）：[idle-pose/README.md](idle-pose/README.md) の順に、待機 → 向きちがいの立ち姿 → かわいいポーズ → 2 つ目の髪型。そのあと、ここの依頼文で、歩き・攻撃・技を頼む。できた絵は、組み込むまで `work/redraw/<ID>/` に置く。',
+    `- **頼む順**（2026-12-28。\`src/data/drawOrder.js\`）：${DRAW_ORDER.map((s) => `${s.mark} ${s.title}（${s.why}）`).join(' → ')}。1 人ずつの表は、その子の文書の「頼む順」。2 つ目の髪型は ③。① と ② がそろったら、1 つ目の髪型だけでゲームに組み込める。`,
     '- **立ち姿を増やす絵は別**（2026-12-27）：横や後ろを向いても棒立ちにならない「向きちがいの立ち姿」と、1 人 2 つの「かわいいポーズ」。[idle-pose/README.md](idle-pose/README.md)（`node tools/idle-pose-docs.mjs` で作り直せる）。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
   readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');

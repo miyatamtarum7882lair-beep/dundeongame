@@ -11,6 +11,7 @@
 //   npm run sim -- --json out.json    … 1回ごとの結果を JSON で保存
 //   npm run sim -- --theme darkness   … 毎階、その特別な階にする（data/floorThemes.js の ID）
 //   npm run sim -- --stage meadow     … そのステージで遊ぶ（data/stages.js の ID）
+//   npm run sim -- --poses            … 女の子の絵（動き）が、どれだけ使われたかを数える（2026-12-28。ドット絵を頼む順を決めるため）
 //   npm run sim -- --only thiefChan   … その子だけを出す（女の子ごとのしくみの確かめ。技・たまっていくもの も集計する）
 //   npm run sim -- --skills           … 主人公もスキルを使い、技能・宝箱（レリック・レアスキル）を選ぶ（2026-11-27。数値を決めるため）
 //   npm run sim -- --rares            … レアスキルをすべて開いた状態で始める（金の宝箱から出る）
@@ -94,6 +95,7 @@ if (CROWD > 1) {
 }   // 時間切れのとき、止まっている理由を書き出す   // 特別な階を決め打ち（data/floorThemes.js の ID）
 const DT = 1 / 20;
 const CLIMAX_TALLY = { kinds: {}, deep: 0, densities: [], stages: 0, complete: 0 };
+const POSES = args.includes('--poses'), POSE_TALLY = {};
 const GIRL_TALLY = { skills: {}, notes: {}, meters: {} };   // --only のとき：技の回数・しくみの記録・冒険の終わりの、たまっていくもの   // 絶頂のしかた（battle/climaxKind.js）の集計
 const HUNT_TALLY = {};   // 誘惑して狩る（2026-12-07。battle/combatHunt.js）
 const PLOT_TALLY = {};   // 組み合わせの企み（2026-12-07。battle/combatPlot.js）：呼ぶ・相談・崩した・決まった
@@ -167,6 +169,12 @@ function runOnce(save, index) {
     combat.on('skillName', ({ key } = {}) => { if (key) GIRL_TALLY.skills[key] = (GIRL_TALLY.skills[key] ?? 0) + 1; });
     combat.on('log', (kind, p) => { if (kind === 'girlNote') GIRL_TALLY.notes[p.text] = (GIRL_TALLY.notes[p.text] ?? 0) + 1; });
   }
+  if (POSES) combat.on('anim', ({ unit, tag }) => {
+    if (unit?.kind !== 'enemy') return;
+    const h = exp.hero, dx = (h?.tx ?? 0) - unit.tx, dy = (h?.ty ?? 0) - unit.ty;   // 攻撃の絵は、主人公のいる向き（ui/spriteActor.js と同じ分けかた）
+    const key = tag === 'attack' ? `attack_${Math.abs(dx) >= Math.abs(dy) ? 'side' : dy > 0 ? 'down' : 'up'}` : tag;
+    POSE_TALLY[key] = (POSE_TALLY[key] ?? 0) + 1;
+  });
   const tally = PERSONA ? createTally({ exp, combat, stat, story: STORY === index + 1 }) : null;
   const me = PERSONA ? createPersona(PERSONA, { exp, combat, tally }) : null;
   combat.on('enemyChoiceStart', () => { stat.choices += 1; choiceT = 0.8; });
@@ -596,6 +604,7 @@ if (Object.keys(kinds).length) console.log('組み合わせ技の種類：', Obj
     console.log(`絶頂した瞬間の濃さ：中央 ${q(0.5)}・上位 25% ${q(0.75)}・上位 10% ${q(0.9)}・最大 ${q(0.999)}`);
   }
 }
+if (POSES) console.log('女の子の絵が使われた回数：', JSON.stringify(POSE_TALLY));
 if (ONLY) {
   console.log('技（名前が出た回数）：', Object.entries(GIRL_TALLY.skills).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('・'));
   for (const [k, list] of Object.entries(GIRL_TALLY.meters)) console.log(`冒険の終わりの ${k}：平均 ${(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)}・最大 ${Math.max(...list)}（${list.length} 回）`);
