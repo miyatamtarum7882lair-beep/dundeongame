@@ -12,6 +12,7 @@
 //     段に入るたびに onBeat(i)（combat.soloFlowBeat）で経験値が濃くなり、「濃くなる」の札が出る
 import { finisherStyleOf } from '../data/finisherStyles.js';
 import { charmFocus } from '../data/charmPoint.js';
+import { keyName } from '../data/keys.js';
 import { FONT, isStrongText } from './fonts.js';
 import { drawOnoma } from './onoma.js';
 import { wrapText } from './drawKit.js';
@@ -693,7 +694,7 @@ export class SoloSceneView {
       g.font = `14px ${font}`;
       g.fillStyle = 'rgba(255, 214, 236, 0.75)';
       g.textAlign = 'right';
-      g.fillText('クリック / Enter ▼', bx + boxW - 20, by + boxH - 16);
+      g.fillText(`クリック${keyName('struggle') && ` / ${keyName('struggle')}`} ▼`, bx + boxW - 20, by + boxH - 16);
     }
     g.globalAlpha = 1;
   }

@@ -177,9 +177,9 @@ assert.equal(DEBUG_ENABLED, false);
   assert.deepEqual(slow.answers, ['timeout'], '長め：12 秒で時間切れ');
 }
 
-// ---- Q&A に、マウスでの戦い方がある（案内猫・魔法使いちゃん） ----
+// ---- 遊び方に、マウスでの戦い方がある（魔法使いちゃんの Q&A にも） ----
 {
-  const { guideTopics } = await import('../src/ui/guideCatView.js');
+  const { guideTopics } = await import('../src/data/guide.js');
   const { mageTopics } = await import('../src/ui/companionView.js');
   const { B } = await import('../src/data/balance.js');
   const cat = guideTopics(B).find((t) => t.id === 'controls');

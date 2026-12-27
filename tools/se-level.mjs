@@ -47,7 +47,7 @@ const prof=fs.mkdtempSync(path.join(os.tmpdir(),'se-m-'));const br=spawn(exe,['-
 try{let l;for(let i=0;i<60&&!l;i++){try{l=await(await fetch(`http://127.0.0.1:${cp}/json/list`)).json();}catch{await sleep(250);}}
  const ws=new WebSocket(l.find(t=>t.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const w=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(w.has(m.id)){w.get(m.id)(m);w.delete(m.id);}};
  const send=(method,params)=>new Promise(r=>{const k=++id;w.set(k,r);ws.send(JSON.stringify({id:k,method,params}));});
- await send('Page.navigate',{url:`http://localhost:${vp}/`});await sleep(3500);
+ await send('Page.navigate',{url:`http://localhost:${vp}/?tips=off`});await sleep(3500);
  const files=fs.readdirSync('public/assets/se');
  const expr=`(async()=>{const A=await import('/src/core/audio.js');const {SE_TABLE}=await import('/src/data/seTable.js');const {buildGrainBank}=await import('/src/core/grainBank.js');const {makeStereoNoise}=await import('/src/core/seMaster.js');const {KISS_SE}=await import('/src/data/kissSounds.js');const {B}=await import('/src/data/balance.js');
  const sr=44100;const bufs=new Map();const dc=new OfflineAudioContext(2,sr,sr);for(const f of ${JSON.stringify(files)}){const r=await fetch('/assets/se/'+f);bufs.set(f.replace(/\\.\\w+$/,''),await dc.decodeAudioData(await r.arrayBuffer()));}

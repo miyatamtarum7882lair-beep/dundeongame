@@ -6,6 +6,7 @@
 //     アイテムのタブ（押す・数字キーで、すぐ使う）／能力のタブに、耐性・永続デバフ（前は画面の左と右上に出ていた）
 //   2026-12-24：docs/ui-rules.md に合わせて整理（同じ数を 2 度出さない・無いものの欄は出さない・くわしい説明は「？」）
 import { snapshot, gearResist, UP } from './heroStatus.js';
+import { isKey, keyNote } from '../data/keys.js';
 import { activeSkillIds, RUN_SKILLS_BY_ID, skillEffect, skillKindName, skillParams } from '../data/runSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { WEAPON_INFO } from '../data/weapons.js';
@@ -67,9 +68,9 @@ export function openStatusView(o) {
   function header() {
     const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px' });
     head.append(el('div', 'ステータス', { fontSize: '22px', fontWeight: 'bold', color: '#ffd6ec', marginRight: '10px' }));
-    if (o.toggleLog) head.append(button('ログ（L）', () => { close(); o.toggleLog(); }, { small: true }));
+    if (o.toggleLog) head.append(button(`ログ${keyNote('log')}`, () => { close(); o.toggleLog(); }, { small: true }));
     if (o.toggleMap) {
-      const label = (on) => (on ? '地図を隠す（Tab）' : '地図を出す（Tab）');
+      const label = (on) => `${on ? '地図を隠す' : '地図を出す'}${keyNote('map')}`;
       const mb = button(label(o.mapOn?.()), () => { mb.textContent = label(o.toggleMap()); }, { small: true });
       head.append(mb);
     }
@@ -334,7 +335,7 @@ export function openStatusView(o) {
   }
 
   function onKey(ev) {
-    if (ev.key === 'Escape' || ev.code === 'KeyM') {
+    if (ev.key === 'Escape' || isKey('menu', ev.code)) {
       ev.preventDefault();
       ev.stopPropagation();
       close();

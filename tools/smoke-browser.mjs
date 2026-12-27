@@ -169,7 +169,7 @@ async function main() {
     };
 
     // 3. タイトル
-    await c.send('Page.navigate', { url: `http://localhost:${VITE_PORT}/` });
+    await c.send('Page.navigate', { url: `http://localhost:${VITE_PORT}/?tips=off` });
     const loadUntil = Date.now() + 180000;   // はじめての読みこみ（遅い PC では 1 分近くかかる）
     while (Date.now() < loadUntil && !(await evalJs('Boolean(window.__game)').catch(() => false))) await sleep(500);
     if (!(await evalJs('Boolean(window.__game)'))) throw new Error('ゲームが起動しない（window.__game が無い）');

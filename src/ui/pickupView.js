@@ -2,6 +2,7 @@
 // 床に落ちていた装備を調べる画面。「装備する／置いていく」。装備したらステータスがどう変わるかも出す
 //   キー：E か Enter で装備する、Esc か 0 で置いていく
 import { el } from './uiKit.js';
+import { isKey, keyNote } from '../data/keys.js';
 
 /**
  * @param {{ B: object, info: { title: string, desc: string, now: string, canBag: boolean }, rare: boolean, compare?: HTMLElement|null, onChoose: (choice: 'equip'|'bag'|'leave') => void }} o
@@ -44,12 +45,12 @@ export function openPickupView({ B, info, rare, compare = null, onChoose }) {
     b.addEventListener('click', () => finish(c));
     row.append(b);
   };
-  btn(`${info.equipLabel ?? '装備する'}（E）`, 'equip', true);
+  btn(`${info.equipLabel ?? '装備する'}${keyNote('interact') || '（Enter）'}`, 'equip', true);
   if (info.canBag) btn('持ち物に入れる（B）', 'bag', false);
   btn('置いていく（Esc）', 'leave', false);
   const onKey = (ev) => {
     const k = ev.code;
-    if (k === 'KeyE' || k === 'Enter') finish('equip');
+    if (isKey('interact', k) || k === 'Enter') finish('equip');
     else if (k === 'KeyB' && info.canBag) finish('bag');
     else if (k === 'Escape' || k === 'Digit0') finish('leave');
     else return;

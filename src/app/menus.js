@@ -8,11 +8,11 @@ import { collectDebuffs } from '../ui/debuffPanel.js';
 import { ITEM_IDS, ITEMS } from '../data/shopCatalog.js';
 import { openDebugLoadoutView } from '../ui/debugLoadoutView.js';
 import { statusTable, snapshot } from '../ui/heroStatus.js';
-import { openGuideCatView } from '../ui/guideCatView.js';
+import { openGuideView } from '../ui/guideView.js';
 import { openGameMenu } from '../ui/gameMenu.js';
 import { openTitleDebugPanel } from '../ui/titleDebugPanel.js';
 import { app } from './state.js';
-import { combat, audio, floatLog, clock, save, loadEnemyPortrait, input, timeMode, exploration } from './core.js';
+import { combat, audio, floatLog, clock, save, loadEnemyPortrait, applyKeys, timeMode, exploration } from './core.js';
 import { atBase } from './scene.js';
 import { openBaseOverlay, refreshBaseHero, statusEnv, rebuildBaseKeepHero } from './camp.js';
 import { retreatToBase } from './runFlow.js';
@@ -35,8 +35,9 @@ let pendingItemTurn = false;
 // ---- ステータス：マップを少しぼかして、その上に（ui/statusView.js）----
 let statusView = null;
 export function openStatus({ tab = null } = {}) {
-  if (combat.bound) return;   // 拘束中は、メニューを開かない
+  if (combat.bound) return;   // 拘束中は、ステータスを開かない（設定は開ける。openMenu）
   if (statusView?.isOpen() || app.gameMenu?.isOpen()) return;
+  clock.resume('esc');   // 一時停止から開いた：ここで選んだこと（アイテム・拠点へ戻る）が、止まったままにならないように
   clock.pause('status');
   audio.playSE('heartPop');   // 2026-12-11：開く音
   statusView = openStatusView({
@@ -92,14 +93,26 @@ export function openDebugArmory() {
   }));
 }
 
-// ---- 案内猫（拠点）：ゲームの仕組みの Q&A（ui/guideCatView.js）----
-export function openGuideCat() {
+// ---- 遊び方：ゲームの仕組みの Q&A（ui/guideView.js・本文は data/guide.js）。拠点でも、冒険の一時停止からでも ----
+let guideView = null;
+export function openGuide(topic = null) {
+  if (guideView || app.gameMenu?.isOpen()) return;
   audio.playSE('heartPop');
-  openBaseOverlay('guideCat', (done) => openGuideCatView({ B, save, onClose: done }));
+  clock.pause('guide');
+  guideView = openGuideView({ B, save, topic, onClose: () => { guideView = null; clock.resume('guide'); audio.playSE('uiClose'); } });
+}
+
+/** 声の音量の試聴：拘束中の録音を、3 秒だけ */
+let voiceTimer = null;
+function testVoice(on = true) {
+  clearTimeout(voiceTimer);
+  const play = (level) => audio.setStream('voiceTest', 'assets/stream/voice/bind_tempt.mp3', level, { fadeSec: 0.3 });
+  play(on ? B.audio.bindVoice.gain : 0);
+  if (on) voiceTimer = setTimeout(() => play(0), 3000);
 }
 
 export function openMenu(tab = 'settings') {
-  if (combat.bound) return;   // 拘束中は、メニューを開かない
+  if (combat.bound && tab !== 'settings') return;   // 拘束中に開けるのは、設定だけ（声が流れているのは、そのときなので。2026-12-28）
   if (app.gameMenu?.isOpen()) return;
   clock.pause('menu');
   audio.playSE('heartPop');   // 2026-12-11：開く音
@@ -108,11 +121,12 @@ export function openMenu(tab = 'settings') {
     loadPortrait: loadEnemyPortrait,
     onVolume: (volume) => audio.setVolume(volume),
     onSettings: () => {
-      input.setBindings(save.settings.keyBindings);
+      applyKeys();
       audio.setSpatialEnabled(save.settings.spatialAudio);
       scheduleSave(save);
     },
     onTestSe: () => audio.playSE('heartPop'),
+    onTestVoice: testVoice,
     resistanceOf: (attr) => combat.eco.resistanceOf(attr),
     attackMul: () => combat.eco.attackMul(),
     densityExpMul: () => combat.densityExpMul(),
@@ -127,7 +141,6 @@ export function openMenu(tab = 'settings') {
     startFxLab,
     inSandbox: () => Boolean(save.sandboxBackup),
     endRecollection,
-    retreat: atBase() ? null : () => retreatToBase(),
     runDebug: (id, opts) => {
       const res = debugAction(id, opts);
       floatLog.push({ text: res.message, color: res.ok ? 'cyan' : 'red', mark: '◇' });
@@ -141,6 +154,7 @@ export function openMenu(tab = 'settings') {
     onClose: () => {
       audio.playSE('uiClose');
       app.gameMenu = null;
+      testVoice(false);
       clock.resume('menu');
       if (exploration.base) refreshBaseHero();   // 拠点で強化した最大MP・開始レベルなどを、すぐに反映
       scheduleSave(save);

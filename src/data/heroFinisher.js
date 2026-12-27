@@ -1,6 +1,7 @@
 // File: src/data/heroFinisher.js
 // 主人公の必殺技・必殺魔法（溜め）と、溜めの最中の誘惑・刷り込み、ヒールの音の条件付け（2026-12-08。battle/combatFinisher.js・docs/girls/finisher-imprint.md）
 //   台詞は、主人公は話さない。女の子が、彼の気持ちを代わりに言う
+import { keyName, keyNote } from './keys.js';
 
 /** 武器ごとの名前（杖だけ「必殺魔法」） */
 export const FINISHER_BY_WEAPON = {
@@ -58,8 +59,8 @@ export const FIN = {
   cancel: '溜めが、ほどけた',
   blockedBound: '今は溜められない',
   wait: (n) => `必殺ゲージが、まだ溜まっていない（あと ${n} ターン）`,
-  ready: (f) => `必殺ゲージ満タン！　${f.kind}「${f.name}」（T）`,
-  readyLog: (f) => `必殺ゲージが満タンになった。T キーで${f.kind}「${f.name}」を放てる`,
+  ready: (f) => `必殺ゲージ満タン！　${f.kind}「${f.name}」${keyNote('finisher')}`,
+  readyLog: (f) => `必殺ゲージが満タンになった。${keyName('finisher') ? `${keyName('finisher')} キー` : '左上のゲージ'}で${f.kind}「${f.name}」を放てる`,
   noFoe: '溜めても、撃つ相手がいない',
   log: (f, n) => `${f.kind}「${f.name}」を放った（${n} 人に当たった）`,
   startLog: (f, need) => `${f.kind}「${f.name}」の溜めをはじめた（${need} 回で放つ。ほかの行動をすると、ほどける）`

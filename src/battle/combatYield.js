@@ -157,7 +157,7 @@ export const yieldMethods = {
     if (!e || !e.noticed) return;
     run.yieldHinted = true;
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 110, text: YIELD_TEXT.hint, color: '#ffd6ec', size: 15, life: 3.2 });
-    this.emit('log', 'girlNote', { text: YIELD_TEXT.hint });
+    this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 110, text: YIELD_TEXT.hint(), color: '#ffd6ec', size: 15, life: 3.2 });
+    this.emit('log', 'girlNote', { text: YIELD_TEXT.hint() });
   }
 };

@@ -22,6 +22,7 @@ export const floorStartMethods = {
   startFloor(floor) {
     const { B, save, arena } = this;   // arena：回想部屋の模擬戦（ひと部屋）
     const run = save.currentRun;
+    if (!arena && !this.castlePrebuilding) this.emit('floorKeep', { floor });   // 2026-12-28：続きから遊べるように、階の始めの控えを取る（core/runKeep.js）。何も変えないうちに
     this.floorSetup = true;   // 2026-12-17：階を作っているあいだ（置かれた子に、登場の演出を出さない）
     if (!arena && run.stageId === 'brothel') this.castlePrebuildBelow(floor);   // 淫魔城の上の階：下の階が無ければ、先に作る（2026-12-05）
     if (!this.base && !arena) this.combat.companionLeaveFloor?.();   // 2026-12-03：捕まったままの仲間を置いて階を降りた：さらわれる

@@ -6,6 +6,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { el, card as kitCard, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 const card = (title) => kitCard(title, { compact: true });
 import { SKILL_DEFS } from '../data/skills.js';
+import { isKey } from '../data/keys.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, STAGE5_EFFECT } from '../data/conditioning.js';
 import { buildSoftnessList, softCrit, softnessEffects, softHearts } from '../battle/softness.js';
@@ -207,7 +208,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
     onClose?.();
   };
   const onKey = (ev) => {
-    if (ev.key === 'Escape' || ev.code === 'KeyV') {
+    if (ev.key === 'Escape' || isKey('inspect', ev.code)) {
       ev.preventDefault();
       ev.stopPropagation();
       done();

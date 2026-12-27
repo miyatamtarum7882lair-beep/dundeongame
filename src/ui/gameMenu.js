@@ -6,11 +6,13 @@
 //   設定       … 音量（全体・BGM・効果音）など（オルゴール・タイトル）
 import { ENEMIES } from '../data/enemies.js';
 import { ensureEconomy } from '../battle/economy.js';
-import { PINK, el, button, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
+import { el, button, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 import { createCodexPage } from './menu/codexPage.js';
 import { createRecollectionPage } from './menu/recollectionPage.js';
 import { createExchangePage } from './menu/exchangePage.js';
 import { createSettingsPage } from './menu/settingsPage.js';
+import { createKeysPage } from './menu/keysPage.js';
+import { isKey } from '../data/keys.js';
 
 /**
  * メニューの画面をひとつ開く（中身は menu/ の 4 ページ。ここは、外わく・見出し・開け閉め）
@@ -52,10 +54,11 @@ export function openGameMenu(o) {
   root.append(panel);
   // 表示の大きさ（設定）に合わせて、パネルを丸ごと拡大する
   const fit = () => fitPanel(panel, { scale: uiScaleOf(save), w: 1040, h: 720 });
-  const { renderSettings } = createSettingsPage({ o, B, fit, save, body, render });   // 設定：音量・見た目・操作・セーブデータ
+  const { renderSettings } = createSettingsPage({ o, B, fit, save, body, openKeys: () => { tab = 'keys'; render(); body.scrollTop = 0; }, render });   // 設定：音量・見た目・操作・セーブデータ
+  const { renderKeys, takeKey, leave } = createKeysPage({ o, save, body, render });   // 設定の中の、キーの変更
   fit();
 
-  const TITLES = { codex: '図鑑', recollection: '回想部屋', exchange: '堕ちた者の交換所', settings: '設定' };
+  const TITLES = { codex: '図鑑', recollection: '回想部屋', exchange: '堕ちた者の交換所', settings: '設定', keys: 'キーの変更' };
   if (!TITLES[tab]) tab = 'settings';
   function renderTabs() {
     tabs.replaceChildren();
@@ -64,21 +67,7 @@ export function openGameMenu(o) {
     if (tab === 'exchange') tabs.append(el('div', `雪辱ポイント ${p.rp ?? 0}`, { fontSize: '16px', fontWeight: 'bold', color: '#9fe3ff' }));
     if (tab === 'recollection') tabs.append(el('div', 'ここでの結果は保存されません', { fontSize: '14px', color: '#cbbbd0' }));
     tabs.append(el('div', '', { flex: '1' }));
-    if (o.inSandbox()) tabs.append(button('回想を終える', () => { close(); o.endRecollection(); }, { small: true, color: PINK }));
-    else if (o.retreat) {
-      // 拠点へ戻る：押すと確認に変わり、もう一度押すと戻る
-      const rb = button('拠点へ戻る', () => {
-        if (!rb.dataset.armed) {
-          rb.dataset.armed = '1';
-          rb.textContent = '本当に戻る？（もう一度）';
-          rb.style.borderColor = PINK;
-          return;
-        }
-        close();
-        o.retreat();
-      }, { small: true });
-      tabs.append(rb);
-    }
+    if (tab === 'keys') tabs.append(button('← 設定へ戻る', () => { leave(); tab = 'settings'; render(); body.scrollTop = 0; }, { small: true }));
     tabs.append(closeButton(close));
   }
 
@@ -88,12 +77,14 @@ export function openGameMenu(o) {
     if (tab === 'codex') renderCodex();
     else if (tab === 'recollection') renderRecollection();
     else if (tab === 'exchange') renderExchange();
+    else if (tab === 'keys') renderKeys();
     else renderSettings();
   }
 
   function onKey(ev) {
     ev.stopPropagation();
-    if (ev.key === 'Escape' || ev.code === 'KeyM') {
+    if (tab === 'keys' && takeKey(ev)) return;   // キーを待っている
+    if (ev.key === 'Escape' || isKey('menu', ev.code)) {
       if (ev.target?.tagName === 'INPUT' && ev.key !== 'Escape') return;
       ev.preventDefault();
       close();

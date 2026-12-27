@@ -23,6 +23,7 @@ export const DEFAULT_KEY_BINDINGS = {
   finisher: ['KeyT'],         // 必殺技・必殺魔法（溜め。2026-12-08）
   wait: ['Space'],            // 向きだけ変える操作は Shift＋方向（イベントの shift で判定）
   interact: ['KeyE'],
+  inspect: ['KeyV'],          // カーソルの先の子を調べる
   struggle: ['Enter', 'NumpadEnter'],   // 左クリックも struggle として届く
   log: ['KeyL'],
   map: ['Tab'],
@@ -39,7 +40,7 @@ export const saveSchema = {
     keyBindings: DEFAULT_KEY_BINDINGS,
     decisionTimerScale: 1.0,      // 0.5〜2.0。制限時間の減る速さ。0 で「タイマー停止」
     mouseSensitivity: 1.0,
-    volume: { master: 1.0, bgm: 0.8, se: 1.0 },
+    volume: { master: 1.0, bgm: 0.8, se: 1.0, voice: 1.0 },   // voice：耳元・拘束中の録音の声（2026-12-28。前は se に入っていた）
     flashback: 'full',            // 'full' | 'reduced' | 'off'
     flashbackZoom: 1.0,           // 0.5〜2.0
     kissMarks: true,
@@ -48,6 +49,8 @@ export const saveSchema = {
     integerScaleOnly: false,
     codexShowNumbers: true,       // 敵図鑑でカモ度の数値を表示する
     showMinimap: true,
+    tips: { on: true, seen: {} },   // はじめての案内（2026-12-28。core/firstTips.js）：読んだ札の id（前から遊んでいる人は all）
+    dockAll: false,               // 拠点の用事を、はじめての冒険の前から全部並べる（2026-12-28。ui/baseDock.js）
     mapLens: true,                // 遠くのぼけと灯りのにじみ（2026-12-24。data/lens.js）
     holdSpeed: 'normal',          // 'short' | 'normal' | 'long'：長押し（攻撃準備・敵を調べる）とみなすまでの長さ（2026-12-09。balance.aim.holdSpeedMul）
     fullscreen: false,            // 全画面で遊んでいたか。アプリでは、次に起動したときも全画面で始める（2026-12-09）

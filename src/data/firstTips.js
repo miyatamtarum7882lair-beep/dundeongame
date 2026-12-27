@@ -1,0 +1,64 @@
+// File: src/data/firstTips.js
+// はじめての案内（2026-12-28）：はじめて遊ぶ人に、要るときに 1 回だけ出す小さな札
+//   仕組みは core/firstTips.js、見た目は ui/firstTipsView.js、いまの様子（s）を作るのは app/firstTips.js。テスト：tools/test-first-tips.mjs
+//   where：'base'（拠点）・'run'（冒険）／when(s)：出すとき／done(s)：もうできた（出す前でも、できていれば出さない）／sec：この秒だけ出す
+//   stop：時間を止めて、「わかった」を押すまで待つ（読んでいるあいだに損をする場面だけ。ふやさない）／topic：「くわしく」で開く、遊び方の話題（data/guide.js）
+//   text：1 つの札に 2 行まで。くわしいことは、遊び方に任せる
+import { keyName, keyNote, walkKeys } from './keys.js';
+
+const orKey = (action) => { const k = keyName(action); return k && `（キーなら ${k}）`; };
+
+export const FIRST_TIPS = [
+  // ---- 拠点 ----
+  {
+    id: 'gate', where: 'base', topic: 'start', title: 'まずは、冒険へ',
+    text: () => ['右の「夢の門へ」から、ステージを選ぶ。', '負けても、ここに戻ってくるだけ。'],
+    when: () => true, done: (s) => !s.base
+  },
+  {
+    id: 'web', where: 'base', topic: 'rp', title: '勇者を強くできる',
+    text: () => ['冒険でたまった雪辱ポイントを「勇者のウェブ」で使うと、我慢や攻撃力が上がる。', 'すんだら「もう一度」で、同じステージへ。'],
+    when: (s) => s.runs > 0 && s.webReady, done: (s) => s.webOpened
+  },
+  // ---- 冒険 ----
+  {
+    id: 'walk', where: 'run', topic: 'controls', title: '歩く',
+    text: () => [`行きたい場所をクリックする（キーなら ${walkKeys()}）。`, '女の子が動くのは、あなたが動いたときだけ。'],
+    when: () => true, done: (s) => s.steps >= 3
+  },
+  {
+    id: 'attack', where: 'run', topic: 'controls', title: '攻撃する',
+    text: () => ['となりまで近づいて、その子のほうへ、押して、さっと動かして、離す（フリック）。', 'キーなら、その子のほうへ歩く。'],
+    when: (s) => s.enemyDist <= 4, done: (s) => s.attacks > 0
+  },
+  {
+    id: 'skill', where: 'run', topic: 'skill', title: 'スキル',
+    text: () => [`左上の枠をクリックして、向きを選んで、もう一度クリックする${orKey('skill1')}。`, '使うと、数ターン休みになる。'],
+    when: (s) => s.attacks > 1 && s.enemyDist <= 5, done: (s) => s.skills > 0
+  },
+  {
+    id: 'stairs', where: 'run', topic: 'stairs', title: '階段を見つけた',
+    text: () => [`上に乗って、画面の上の「階段」を押す${keyNote('interact')}。`, '敵をぜんぶ倒さなくても、先へ進める。'],
+    when: (s) => s.stairsSeen, done: (s) => s.floorsDown > 0
+  },
+  {
+    id: 'climax', where: 'run', topic: 'hp', title: 'HP が減った',
+    text: () => ['HP が減るのは、絶頂したときだけ。0 になると負け。', '我慢は、満タンに戻っている。'],
+    when: (s) => s.climaxes > 0, sec: 14
+  },
+  {
+    id: 'bound', where: 'run', topic: 'bind', stop: true, title: '捕まった',
+    text: () => [`クリックを連打すると、抜け出せる${orKey('struggle')}。抜け出すまで、我慢を削られ続ける。`, 'チャームポイントの上をクリックすると、触れてしまう。得はない。'],
+    when: (s) => s.boundSec > 0.6 && !s.limit
+  },
+  {
+    id: 'tempt', where: 'run', topic: 'tempt', stop: true, title: '誘われている',
+    text: () => ['つぎの画面で、断るなら、ボタンを押し続ける。受け入れるのはひと押しだけれど、ぜんぶ損。', '答えないまま時間が切れても、損をする。'],
+    when: (s) => s.choice
+  },
+  {
+    id: 'limit', where: 'run', topic: 'limit', stop: true, title: '我慢の限界',
+    text: () => ['左上のゲージが 0 になると、絶頂する。', '限界のあいだは、攻撃できない。1 歩に 2 ターンかかり、捕まると、もがけない。'],
+    when: (s) => s.limitSec > 0.8
+  }
+];

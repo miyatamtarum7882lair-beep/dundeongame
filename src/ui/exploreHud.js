@@ -1,6 +1,7 @@
 // File: src/ui/exploreHud.js
 // 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
 import { stageOf, stairsVerb, stageLabel } from '../data/stages.js';
+import { keyLead } from '../data/keys.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
 import { brothelFloorOf, castleLevelOf, CASTLE_TIERS } from '../data/brothelFloors.js';
 import { clamp01, nowSec } from '../core/util.js';
@@ -226,7 +227,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffd36b';
-    text(g, isExit ? `E：出口から出る（${stage.short}クリア）` : `E：階段を${stairsVerb(run.stageId)}`, lw / 2, lh * 0.82);
+    text(g, `${keyLead('interact')}${isExit ? `出口から出る（${stage.short}クリア）` : `階段を${stairsVerb(run.stageId)}`}`, lw / 2, lh * 0.82);
   }
   g.restore();
 }

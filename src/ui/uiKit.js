@@ -34,6 +34,9 @@ export function hudScaleOf(save) {
   return 1 + (uiScaleOf(save) - 1) * 0.75;
 }
 
+/** 本文用：「1 歩」「2 ターン」の、数字と助数詞のあいだで折り返さない（word-break: auto-phrase と合わせて使う） */
+export const keepUnits = (line) => line.replace(/(\d) (?=[^\d\s])/g, '$1\u00a0');
+
 export function el(tag, text = '', style = {}) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;

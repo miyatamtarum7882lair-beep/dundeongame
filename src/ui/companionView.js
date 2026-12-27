@@ -13,7 +13,7 @@ const ENEMY_ATTR = (sid) => ENEMIES_BY_ID[sid]?.attr ?? null;
 import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
-import { guideTopics } from './guideCatView.js';
+import { guideTopics, mageLine } from '../data/guide.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 import { el, button, closeButton, typewriter, floatAnim, slideIn } from './uiKit.js';
@@ -56,18 +56,9 @@ function faceOf(id, size = 84) {
   return cv;
 }
 
-/** 魔法使いちゃんの Q&A：案内猫の答えを、魔法使いちゃんの口調に */
+/** 魔法使いちゃんの Q&A：「遊び方」（data/guide.js）を、魔法使いちゃんの口調で。拠点の話だけは、本人の言葉 */
 export function mageTopics(B) {
-  const voice = (t) => t
-    .replace(/にゃ？/g, 'わよ？')
-    .replace(/……ほどほどにするわよ？/g, '……ほどほどにしなさいよ？')
-    .replace(/安心するにゃ。/g, '安心しなさい。')
-    .replace(/大事にするにゃ。/g, '大事にしなさいよ。')
-    .replace(/見るにゃ。/g, '見ておきなさい。')
-    .replace(/決めるにゃ。/g, '決めなさい。')
-    .replace(/にゃ。/g, 'わ。')
-    .replace(/にゃ/g, 'わ');
-  return guideTopics(B).map((t) => ({ ...t, a: t.a.map(voice) }))
+  return guideTopics(B).map((t) => ({ ...t, a: t.a.map(mageLine) }))
     .map((t) => (t.id === 'base' ? { ...t, a: ['ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、ステージを攻略していくしかないの。', '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。勇者のウェブで強くなって、織り直しの祭壇で弱さを消す。となりの柱で鍛錬もできるわ。オルゴールは勇者のテントの横よ。', '僧侶ちゃんは、弱さを清めたり、吸われたレベルを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
 }
 

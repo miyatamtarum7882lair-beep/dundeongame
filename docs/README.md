@@ -103,5 +103,8 @@
 | `src/dungeon/` | 地形・歩き。`tiles.js` は、ほかを取り込まない（`TILE`・`DECO` はここから）。屋敷の部屋の置き物は `mansionFurnish.js` に、部屋の種類ごとに 1 つ |
 | `src/battle/` | 戦闘。大きなクラスは `Object.assign(X.prototype, xxxMethods)` で分けている |
 | `src/ui/view/` | マップの描き方（`dungeonView.js` のメソッド）。`ui/relief/`：立体の部品・`ui/stone/`・`ui/realism/`・`ui/academy/`：ステージの絵 |
-| `src/ui/hud/`・`ui/overlays/`・`ui/screen/`・`ui/encore/`・`ui/menu/` | 画面の表示・重ねる演出・おかわりの誘惑・メニューの 4 ページ（図鑑・回想部屋・交換所・設定。外わくは `ui/gameMenu.js`） |
+| `src/ui/hud/`・`ui/overlays/`・`ui/screen/`・`ui/encore/`・`ui/menu/` | 画面の表示・重ねる演出・おかわりの誘惑・メニューのページ（図鑑・回想部屋・交換所・設定・キーの変更。外わくは `ui/gameMenu.js`） |
+| `src/core/storage.js`・`src/core/runKeep.js` | セーブと、冒険の続き（階のはじまりの状態を残して、タイトルの「続きから」で戻す） |
+| `src/data/keys.js` | キーの割り当て。画面に出すキーの名前も、ここから取る |
+| `src/data/guide.js`・`src/data/firstTips.js` | 遊び方の説明・はじめての案内の文。動かすのは `src/core/firstTips.js`（出す順）と `src/app/firstTips.js`（ゲームとのつなぎ） |
 | `src/data/` | 数値・台詞・表 |

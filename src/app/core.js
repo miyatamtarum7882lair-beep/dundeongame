@@ -28,6 +28,7 @@ import { watchGpuCanvas } from '../ui/gpuReset.js';
 import { installTextStamp } from '../ui/textStamp.js';
 import { viewZoom } from '../ui/viewZoom.js';
 import { Input } from '../core/input.js';
+import { setKeyNames } from '../data/keys.js';
 import { liftAt } from '../dungeon/levels.js';
 import { createCharmArt } from '../ui/charmArt.js';
 import { spatialFor } from '../core/spatialPan.js';
@@ -98,7 +99,12 @@ viewZoom.py = B.render.logicalHeight / 2;
 fitLayers(layers, B, save.settings.integerScaleOnly);
 
 export const input = new Input(window);
-input.setBindings(save.settings.keyBindings);
+/** キーの割り当てを、入力と、画面に出すキーの名前へ渡す（はじめと、設定で変えたとき） */
+export function applyKeys() {
+  input.setBindings(save.settings.keyBindings);
+  setKeyNames(save.settings.keyBindings);
+}
+applyKeys();
 input.setPointerMapper((x, y) => clientToLogical(layers.hires, B, x, y));
 input.attach();
 

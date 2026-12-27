@@ -5,6 +5,7 @@ import { B } from '../data/balance.js';
 import { createBaseActions } from '../ui/baseActions.js';
 import { createOfferQueue } from '../ui/offerQueue.js';
 import { scheduleSave, freshDreamHero } from '../core/storage.js';
+import { dropKeep, keepFloor } from '../core/runKeep.js';
 import { createStageFlow } from '../ui/stageFlow.js';
 import { playIris } from '../ui/screenIris.js';
 import { gearResist, withChange, compareBox, snapshot } from '../ui/heroStatus.js';
@@ -19,7 +20,7 @@ import { save, clock, later, audio, floatLog, exploration, combat, loadEnemyPort
 import { boundCharm } from './battleViews.js';
 import { baseDock } from './docks.js';
 import { showTitleScreen, clearRunFx, clearRecapFx, refreshCorruption, clearNormalDebuffs } from './runFlow.js';
-import { openMenu, openStatus, openGuideCat, openDebugArmory } from './menus.js';
+import { openMenu, openStatus, openGuide, openDebugArmory } from './menus.js';
 import { startFxLab } from './recollection.js';
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
@@ -32,18 +33,23 @@ const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = creat
 export const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero } = createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
   heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
-  openGuideCat, openDebugArmory, startFxLab
+  openGuide, openDebugArmory, startFxLab
 });
 
 // 選択画面の順番待ち（技能 → レリック → レアスキル。ui/offerQueue.js）
 export const offers = createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave });
 
 // 拠点へ戻る・ステージに入る（ui/stageFlow.js。2026-12-23 切り出し）
-export const { showBaseCamp, enterStage } = createStageFlow({
+export const { showBaseCamp, enterStage, resumeStage } = createStageFlow({
   B, save, clock, audio, bgm, floatLog, exploration, combat, timeMode, boundCharm, offers, dock: () => baseDock, isTitleActive: () => app.titleActive,
   leaveTitle: () => { app.closeTitle(); app.titleActive = false; }, takeRunEndTitle: () => { const t = app.runEndTitle; app.runEndTitle = null; return t; }, clearRunFx, clearRecapFx, playIris,
   refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, lewdAllyWelcome, campBanter, heroLevelInfo
 });
+
+// 冒険の続き（2026-12-28。core/runKeep.js）：階を始めるたびに控える。負けた・クリアしたら、もう続けられない
+exploration.on('floorKeep', ({ floor }) => { keepFloor(save, exploration, floor); });
+exploration.on('defeatStart', () => { if (!exploration.arena) dropKeep(); });
+exploration.on('stageClear', dropKeep);
 
 /** 拠点にいる間の勇者：次に入るときのレベル・最大HP/MP（拠点の強化・選んだ武器）。HP・MP は満タン */
 // 装備を変えたら、ステータスがどう変わるか（床の装備・武器の棚）

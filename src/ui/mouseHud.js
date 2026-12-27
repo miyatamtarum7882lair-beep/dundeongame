@@ -1,9 +1,11 @@
 // File: src/ui/mouseHud.js
 // マウスだけで遊ぶための、画面上のボタン（上の中央）。
 //   2026-12-15：「☰」で開くメニューをやめた。押すと、すぐステータス（M と同じ）。ログ・地図・拠点へ・あきらめるは、ステータスの上に。
-//   階段の上では「階段を降りる」、一時停止中は「再開」のボタンが、横に出る（そのときだけ）
+//   となりに「ポーズ」（2026-12-28。設定も、ここから。拘束の最中も出す）。階段の上では「階段を降りる」が、横に出る（そのときだけ）
 // ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める。
 // マップの操作：左クリック＝そのマスへ（隣なら1歩・敵なら攻撃・行商ちゃんなら話す・自分なら足踏み）、右クリック＝その方向を向く。
+
+import { keyLead } from '../data/keys.js';
 
 const PINK = '#ff4fa3';
 
@@ -11,7 +13,7 @@ const PINK = '#ff4fa3';
  * @param {object} o
  * @param {HTMLElement} o.container ゲーム画面の入れ物（layers.container）
  * @param {object} o.B
- * @param {Record<string, () => void>} o.actions  menu（ステータス）, interact（階段）, pause（再開）
+ * @param {Record<string, () => void>} o.actions  menu（ステータス）, interact（階段）, pause（ポーズ）
  */
 export class MouseHud {
   constructor({ container, B, actions }) {
@@ -31,15 +33,15 @@ export class MouseHud {
 
     this.buttons = {};
     const defs = [
-      ['menu', 'ステータス', 'M：アイテム・装備・能力・永続デバフ・ログ・地図'],
-      ['interact', '階段', 'E：階段を上る・降りる'],
-      ['pause', '▶ 再開', 'Esc：一時停止を解く']
+      ['menu', 'ステータス', 'アイテム・装備・能力・永続デバフ・ログ・地図'],
+      ['pause', 'ポーズ', 'Esc：時間を止める。設定・遊び方も、ここから'],
+      ['interact', '階段', '階段を上る・降りる']
     ];
-    for (const [id, label, key] of defs) {
+    for (const [id, label, tip] of defs) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      b.title = key;
+      b.addEventListener('pointerenter', () => { b.title = `${keyLead(id)}${tip}`; });   // 変えたキーに合わせる
       Object.assign(b.style, {
         padding: '6px 14px', cursor: 'pointer', color: '#ffe9f4', borderRadius: '10px', whiteSpace: 'nowrap',
         font: `bold 14px ${B.ui.fontFamily}`, border: '1px solid #9a5a8c', background: 'linear-gradient(180deg, #5a2a5e, #2c1636)',
@@ -51,6 +53,7 @@ export class MouseHud {
         b.blur();   // スペースキーなどでボタンが押され直さないように
         actions[id]?.();
       });
+      if (id === 'interact') Object.assign(b.style, { borderColor: PINK, boxShadow: `0 0 10px ${PINK}` });
       this.buttons[id] = b;
       this.bar.append(b);
     }
@@ -69,14 +72,10 @@ export class MouseHud {
     this.root.style.display = show ? 'block' : 'none';
     if (!show) return;
     const vis = (id, on) => { const want = on ? '' : 'none'; if (this.buttons[id].style.display !== want) this.buttons[id].style.display = want; };
-    vis('menu', true);
+    vis('menu', !bound);
+    vis('pause', !paused);
     vis('interact', Boolean(onStairs) && !bound);
-    vis('pause', Boolean(paused));
     const st = `階段を${stairsVerb} ${stairsVerb === '上る' ? '▲' : '▼'}`;
     if (this.buttons.interact.textContent !== st) this.buttons.interact.textContent = st;
-    for (const id of ['interact', 'pause']) {
-      this.buttons[id].style.borderColor = PINK;
-      this.buttons[id].style.boxShadow = `0 0 10px ${PINK}`;
-    }
   }
 }

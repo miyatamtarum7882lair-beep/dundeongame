@@ -79,11 +79,11 @@ async function connect(session, { vitePort, cdpPort, width, height, chromePath }
    * 場面をひとつ、まっさらなページから始める。返り値 p：場面の中で使う道具
    *   p.step(秒)・p.shot(名前, { clip })・p.run(式)・p.press/move/release(x, y)・p.key(字, コード)・p.t（場面を始めてからの秒）
    */
-  async function open({ seed = 1, stage = 'dungeon', warmSec = 4, outDir, prefix = '', clip = null, scale = 0.5 }) {
+  async function open({ seed = 1, stage = 'dungeon', warmSec = 4, outDir, prefix = '', clip = null, scale = 0.5, tips = false }) {   // tips：はじめての案内を出す（ふだんは出さない。絵が変わり、途中で止まるため）
     // 前の場面のセーブを残さない：前のページが、閉じるときにセーブを書くので、先に、書けないようにしてから消す
     //   （別のページへ移ってから消すと、閉じる処理が、あとから書くことがある）
     await run('try { Storage.prototype.setItem = () => {}; localStorage.clear(); sessionStorage.clear(); } catch (e) {} return 1;');
-    await send('Page.navigate', { url: `http://localhost:${vitePort}/` });
+    await send('Page.navigate', { url: `http://localhost:${vitePort}/${tips ? '' : '?tips=off'}` });
     inflight.clear();
     for (let i = 0; i < 120 && !(await run('return Boolean(window.__game && window.__vt)')); i++) await sleep(250);
     for (let i = 0; i < 400 && inflight.size > 0; i++) await sleep(10);

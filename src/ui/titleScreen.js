@@ -15,7 +15,8 @@ import { STAGES, stageUnlocked } from '../data/stages.js';
 const PARADE = 9;   // 足もとに並ぶ子の数
 
 /**
- * @param {{ B, save, title: string, subtitle: string, buttons: Array<[string, Function, boolean?]>, onKeyStart?: boolean }} o
+ * @param {{ B, save, title: string, subtitle: string, buttons: Array<[string, Function, boolean?, string?]>, onKeyStart?: boolean }} o
+ *   buttons：[名前, 押したとき, いちばん押してほしいもの, 名前の下のひとこと（どこからの続きか・失うもの）]
  * @returns {{ root: HTMLElement, close: () => void }}
  */
 export function openTitleScreen({ B, save, title, subtitle, buttons }) {
@@ -65,7 +66,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
   }
 
   const list = el('div', '', { display: 'grid', gap: '12px', width: 'min(360px, 80vw)', marginTop: chips.length ? '22px' : '30px' });
-  for (const [label, action, primary] of buttons) {
+  for (const [label, action, primary, note] of buttons) {
     const b = el('button', '', {
       padding: primary ? '16px 20px' : '12px 18px', cursor: 'pointer', color: '#fff', borderRadius: '999px',
       font: `${primary ? 800 : 600} ${primary ? 19 : 15}px ${font}`, letterSpacing: '.12em',
@@ -81,11 +82,12 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
       b.append(h);
     }
     b.append(document.createTextNode(label));
+    if (note) b.append(el('div', note, { marginTop: '4px', fontSize: '13px', fontWeight: '600', letterSpacing: '.04em', color: primary ? '#ffe3f2' : '#d9b3ce' }));
     b.addEventListener('click', () => action(root));
     list.append(b);
   }
   front.append(list);
-  root.append(el('div', 'Enter：冒険を始める', {
+  root.append(el('div', `Enter：${(buttons.find((x) => x[2]) ?? buttons[0])?.[0] ?? ''}`, {
     position: 'absolute', right: '18px', bottom: '12px', fontSize: '12px', color: '#b79ac0', opacity: '.8', letterSpacing: '.08em'
   }));
 

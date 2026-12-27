@@ -178,10 +178,10 @@ const HANDLERS = [
     }
     return true;
   },
-  /** 敵を調べる：Shift＋右クリック・中クリック（向きは変えない） */
+  /** 敵を調べる：Shift＋右クリック・中クリック・V キー（カーソルの先）。向きは変えない */
   function inspect(ev) {
     if (ev.action !== 'inspect' && !(ev.action === 'look' && ev.shift)) return false;
-    inspectAt(ev.x, ev.y);
+    inspectAt(ev.x ?? input.pointer.x, ev.y ?? input.pointer.y);
     return true;
   },
   function tile(ev, out) {
@@ -197,10 +197,9 @@ const HANDLERS = [
   }
 ];
 
-/** 行動に割り当てていないキー：調べる（V）・開発の表示（F3） */
+/** 行動に割り当てていないキー：開発の表示（F3） */
 function rawKey(code) {
-  if (code === 'KeyV' && !combat.bound) inspectAt(input.pointer.x, input.pointer.y);
-  else if (code === 'F3' && DEBUG_ENABLED) debugHud.toggle();   // 2026-12-09：配った exe では使えない（core/debugFlag.js）
+  if (code === 'F3' && DEBUG_ENABLED) debugHud.toggle();   // 2026-12-09：配った exe では使えない（core/debugFlag.js）
   else if (debugHud.visible && code.startsWith('Digit')) debugKeys.runDebugKey(code);
 }
 

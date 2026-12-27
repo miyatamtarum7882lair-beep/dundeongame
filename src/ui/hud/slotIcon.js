@@ -141,13 +141,14 @@ export function drawSlotIcon(g, x, y, s, o, { font, time, seal }) {
   else if (o.glow) drawOpened(g, f, font, seal.open);
   if (o.key) {   // 左上：数字キー（枠のかどに、小さな札で）
     const ks = Math.round(s * 0.34);
+    const kw = ks + Math.round(s * 0.13) * (o.key.length - 1);   // 変えたキーが 2・3 文字のとき（Spc・N1）は、札を横に広げる
     g.fillStyle = o.hover ? '#ffffff' : 'rgba(12, 6, 18, 0.92)';
     g.beginPath();
-    g.roundRect(f.x - 3, f.y - 3, ks, ks, 4);
+    g.roundRect(f.x - 3, f.y - 3, kw, ks, 4);
     g.fill();
     g.font = `bold ${Math.round(s * 0.25)}px ${font}`;
     g.fillStyle = o.hover ? '#2a1020' : '#ffe3f2';
-    g.fillText(o.key, f.x - 3 + ks / 2, f.y - 2 + ks / 2);
+    g.fillText(o.key, f.x - 3 + kw / 2, f.y - 2 + ks / 2);
   }
   if (o.corner) {
     g.font = `bold ${Math.max(10, Math.round(s * 0.34))}px ${font}`;

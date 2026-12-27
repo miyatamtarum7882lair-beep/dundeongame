@@ -2,6 +2,8 @@
 // 冒険の流れ（2026-12-27。src/main.js から切り出し）：タイトル・敗北の回想と夢・撤退・ステージクリア・片付け
 import { CORRUPTION } from '../data/corruption.js';
 import { scheduleSave, saveNow } from '../core/storage.js';
+import { inUnfinishedRun, readKeep } from '../core/runKeep.js';
+import { castleLevelOf } from '../data/brothelFloors.js';
 import { STAGES, stageLabel, stageOf } from '../data/stages.js';
 import { openStageClearView } from '../ui/stageClearView.js';
 import { B } from '../data/balance.js';
@@ -21,7 +23,7 @@ import {
   densityFeed, heroWebHud, hudBarFx, lossAudio
 } from './gaugeViews.js';
 import { effects } from './mapViews.js';
-import { showBaseCamp } from './camp.js';
+import { showBaseCamp, resumeStage } from './camp.js';
 import { openMenu } from './menus.js';
 import { endDefeatSkip } from './holdButtons.js';
 
@@ -120,7 +122,20 @@ exploration.on('dungeonClear', (info) => {
 });
 
 // ---- タイトル画面と拠点画面 ----
-// タイトル：ゲームを始める・設定。ゲームを始める → 拠点。
+/** 続きの階の呼び名（「淫魔城 第2階層（上の階）」「草原 3階」） */
+function keptPlace({ stageId, floor, data }) {
+  const st = stageOf(stageId);
+  if (stageId !== 'brothel') return `${st.name} ${floor}階`;
+  const { tier, level } = castleLevelOf(data.currentRun, floor);
+  return `${st.name} 第${tier.no}階層${level === 'lower' ? '（下の階）' : level === 'upper' ? '（上の階）' : ''}`;
+}
+/** 題名から拠点へ。冒険の途中で閉じていたら、撤退として片付けてから（余ったお金・レリックは、雪辱ポイントに。前は、黙って消えていた。2026-12-28） */
+function startFromCamp() {
+  if (!inUnfinishedRun(save)) { showBaseCamp(); return; }
+  if (exploration.retreatToBase()) showBaseCamp();   // 戻れないわけが返ってきたとき（題名の画面では、ふつう無い）も、拠点へは行く
+}
+
+// タイトル：ゲームを始める・設定。ゲームを始める → 拠点。冒険の途中で閉じていたら、続きから（2026-12-28）
 // 拠点：装備・アイテム・ステータス・図鑑・強化・チャームポイント設定・デバッグ・設定、そして「ダンジョンに入る」。
 // ゲームオーバー・ダンジョンクリアのあとも、拠点に戻る。
 export function showTitleScreen() {
@@ -129,12 +144,15 @@ export function showTitleScreen() {
   app.titleActive = true;
   clock.pause('title');
   bgm.setTitle(true);   // 2026-12-15：タイトルの曲
+  const kept = readKeep(save);
   const T = openTitleScreen({
     B, save,
     title: 'ダンジョンゲーム',
     subtitle: '甘い誘惑の待つダンジョンへ',
     buttons: [
-      ['冒険を始める', () => showBaseCamp(), true],
+      ...(kept
+        ? [['続きから', () => { if (!resumeStage()) startFromCamp(); }, true, `${keptPlace(kept)}の始めから`], ['拠点から始める', startFromCamp, false, '途中の冒険は、撤退になります']]
+        : [['冒険を始める', startFromCamp, true]]),
       ['設定', () => openMenu('settings')],
       ...(isApp() ? [['ゲームを終了', () => { saveNow(save); quitGame(); }]] : [])   // 2026-12-09：マウスだけでも終われるように（アプリのときだけ）
     ]

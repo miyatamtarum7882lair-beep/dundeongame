@@ -23,7 +23,7 @@ function setup() {
     loadEnemyPortrait: async () => null, openCharmEditor: (id, done) => { s.went.push(['openCharmEditor', id]); s.done = done; }, refreshBaseHero: () => { s.refreshed++; }, rackCompare: () => null,
     heroLevelInfo: () => s.level, drinkLevelPotion: go('drinkLevelPotion'), wipeDebuffsAtBase: go('wipeDebuffsAtBase'), openMenu: go('openMenu'), openStatus: go('openStatus'), showTitleScreen: go('showTitleScreen'),
     startStageWithConfirm: (st) => s.went.push(['startStageWithConfirm', st.id]), openCompanionTalkAt: go('openCompanionTalkAt'), openLewdAllyTalkAt: go('openLewdAllyTalkAt'),
-    openGuideCat: go('openGuideCat'), openDebugArmory: go('openDebugArmory'), startFxLab: go('startFxLab')
+    openGuide: go('openGuide'), openDebugArmory: go('openDebugArmory'), startFxLab: go('startFxLab')
   });
   return Object.assign(s, api, { clock, exploration, combat });
 }
@@ -48,7 +48,7 @@ const prop = (kind, o = {}) => ({ kind: 'prop', speciesId: kind, name: kind, pro
 
 // 2. 用事の行き先（歩いて調べても、帯から押しても、同じ）
 for (const [kind, want] of [
-  ['mirror', ['openStatus']], ['bookshelf', ['openMenu', 'codex']], ['memoryCrystal', ['openMenu', 'recollection']], ['musicBox', ['openMenu', 'settings']], ['guideCat', ['openGuideCat']],
+  ['mirror', ['openStatus']], ['bookshelf', ['openMenu', 'codex']], ['memoryCrystal', ['openMenu', 'recollection']], ['musicBox', ['openMenu', 'settings']], ['guide', ['openGuide']],
   ['debugArmory', ['openDebugArmory']], ['techBasin', ['startFxLab']], ['debuffWipe', ['wipeDebuffsAtBase']], ['levelPotion', ['drinkLevelPotion']], ['exitPath', ['showTitleScreen']]
 ]) {
   const s = setup();

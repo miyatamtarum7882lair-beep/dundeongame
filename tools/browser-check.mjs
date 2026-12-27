@@ -93,7 +93,7 @@ async function checkGame() {
   await send('Network.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `http://localhost:${VITE_PORT}/` });
+  await send('Page.navigate', { url: `http://localhost:${VITE_PORT}/?tips=off` });
   for (let i = 0; i < 80 && !(await run('return Boolean(window.__game)')); i++) await sleep(250);
   if (!(await run('return Boolean(window.__game)'))) throw new Error('ゲームが起動しない');
   await sleep(1500);

@@ -3,6 +3,7 @@
 import { B } from '../data/balance.js';
 import { createBegTools } from '../ui/begTools.js';
 import { uiScaleOf } from '../ui/uiKit.js';
+import { keyNote } from '../data/keys.js';
 import { app } from './state.js';
 import { audio, exploration, clock, combat, input, floatLog, save, timeMode } from './core.js';
 import { atBase, canExplore } from './scene.js';
@@ -63,7 +64,6 @@ export function endDefeatSkip() {
 
 // おねだり（2026-12-01）：限界のあいだ、目の前に女の子がいると出るボタン（B キーでも）。押すと、果てさせ方を選ぶ画面
 const begBtn = document.createElement('button');
-begBtn.textContent = 'おねだり♡（B）';
 Object.assign(begBtn.style, {
   position: 'fixed', left: '50%', bottom: '240px', transform: 'translateX(-50%)', zIndex: '930', padding: '8px 22px', borderRadius: '14px',
   font: `bold 18px ${B.ui.fontFamily}`, color: '#fff0f8', background: 'linear-gradient(160deg, rgba(255,45,134,.85), rgba(90,10,60,.9))',
@@ -79,7 +79,8 @@ export const { tryBreath, begReady, openBegView } = createBegTools({
 exploration.on('begRequest', () => openBegView());   // 限界のあいだの攻撃は、おねだりに（2026-12-01）
 
 export function updateFastForward() {
-  begBtn.style.display = begReady() ? 'block' : 'none';
+  const beg = begReady() ? 'block' : 'none';
+  if (begBtn.style.display !== beg) { begBtn.style.display = beg; begBtn.textContent = `おねだり♡${keyNote('beg')}`; }
   eyesBtn.style.display = exploration.defeatSeq && !defeatSkip && !recapView.active() && !app.titleActive ? 'block' : 'none';
   if (defeatSkip) {
     clock.speed = B.defeatSkipSpeed ?? 8;

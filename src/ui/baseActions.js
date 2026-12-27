@@ -6,6 +6,7 @@
 //   テスト：tools/test-base-actions.mjs
 import { baseNoticeOf, baseTodo } from '../battle/baseTodo.js';
 import { refillItems, refillTargets } from '../battle/refill.js';
+import { TIPS_OFF } from '../core/debugFlag.js';
 import { scheduleSave } from '../core/storage.js';
 import { COMPANION_IDS, COMPANIONS } from '../data/companions.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
@@ -30,7 +31,7 @@ import { openWebMap } from './webMapView.js';
 export function createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
   heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
-  openGuideCat, openDebugArmory, startFxLab
+  openGuide, openDebugArmory, startFxLab
 }) {
   // 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
   /** 立ち姿の図鑑ページ。「チャームポイントを設定し直す」でキャラ設定へ（閉じると、図鑑に戻る） */
@@ -164,7 +165,7 @@ export function createBaseActions({
       }
       case 'mirror': openStatus(); break;
       case 'board': openBaseOverlay('board', (done) => openCampBoard({ B, save, playSE: (x) => audio.playSE(x), onClose: done })); break;   // 旅の掲示板（2026-12-11）
-      case 'guideCat': openGuideCat(); break;
+      case 'guide': openGuide(); break;
       case 'debugArmory': openDebugArmory(); break;
       case 'bookshelf': openMenu('codex'); break;
       case 'memoryCrystal': openMenu('recollection'); break;
@@ -191,6 +192,7 @@ export function createBaseActions({
     }
     if (kind === 'buddy') { openCompanionTalkAt(arg); return; }
     if (kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: arg, playSE: (x) => audio.playSE(x), onClose: done })); return; }
+    if (kind === 'dockAll') { save.settings.dockAll = true; audio.playSE('uiTab'); scheduleSave(save); dock()?.dirty(); return; }
     if (kind === 'warp') { exploration.emit('baseWarp', { to: exploration.baseRoom === 'gallery' ? 'camp' : 'gallery' }); return; }
     if (kind === 'supplyBox' || kind === 'levelPotion') { runBaseProp({ kind }); dock()?.dirty(); return; }
     runBaseProp({ kind });
@@ -214,7 +216,8 @@ export function createBaseActions({
     const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0);
     const retry = stages.find((s) => s.id === p.lastStageId && s.open) ?? null;   // 2026-12-19：さっきのステージへ、もう一度
     const lv = heroLevelInfo();
-    return { room, todo, buddies, extras, stages, retry, level: lv.can ? { before: lv.before, after: lv.after } : null };
+    const first = !TIPS_OFF && p.runCount === 0 && !save.settings.dockAll;   // はじめての冒険の前：要る用事だけ（2026-12-28）
+    return { room, todo, buddies, extras, stages, retry, first, level: lv.can ? { before: lv.before, after: lv.after } : null };
   }
 
   return { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero };

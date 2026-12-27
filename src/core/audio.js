@@ -330,7 +330,7 @@ export class AudioEngine {
     this.noiseBuffer = null;
     this.buffers = new Map();   // SE ID → AudioBuffer（ファイルが読めたもの）
     this.voices = [];
-    this.volume = { master: 1, bgm: 0.8, se: 1 };
+    this.volume = { master: 1, bgm: 0.8, se: 1, voice: 1 };   // voice：録音の声（setStream）
     this.spatial = true;
     this.streams = new Map();   // 長い録音（拘束中のキスの音など）。id → { el, node, gain }
     this.drainBed = createDrainBed(this);   // 2026-12-15：吸われ続けている音（core/drainBed.js）
@@ -361,6 +361,7 @@ export class AudioEngine {
       this.seBus = this.ctx.createGain();
       this.bgmBus = this.ctx.createGain();
       this.clearBus = this.ctx.createGain();   // こもらせない音（耳元の拘束役の音）
+      this.voiceBus = this.ctx.createGain();   // 流し続ける録音の声（耳元・拘束中。setStream）。声だけの音量（2026-12-28）
       // 周りの音は「こもり」フィルタを通す。両耳をふさがれると、ここで高い音が削られる
       this.muffleFilter = this.ctx.createBiquadFilter();
       this.muffleFilter.type = 'lowpass';
@@ -377,6 +378,7 @@ export class AudioEngine {
       this.fx = F?.enabled ? buildSeMaster(this.ctx, F, this.master) : null;   // 効果音の仕上げ（core/seMaster.js）：コンプ・リミッター・低音の倍音・つや・共通の残響
       this.muffleFilter.connect(this.fx ? this.fx.input : this.master);
       this.clearBus.connect(this.fx ? this.fx.input : this.master);
+      this.voiceBus.connect(this.fx ? this.fx.input : this.master);
       this.master.connect(this.ctx.destination);
       this.applyMuffle();
       this.noiseBuffer = F?.enabled ? makeStereoNoise(this.ctx, { sec: 3, corr: F.noiseCorr ?? 0.7 }) : createNoiseBuffer(this.ctx);   // 左右で少し違うノイズ（湿った音が広がる）
@@ -404,6 +406,7 @@ export class AudioEngine {
     set(this.master.gain, this.volume.master);
     set(this.seBus.gain, se);
     set(this.clearBus.gain, se);
+    set(this.voiceBus.gain, this.seSilenced ? 0 : this.volume.voice);
     set(this.bgmBus.gain, this.volume.bgm);
     this.volumeSet = true;
   }
@@ -852,13 +855,13 @@ export class AudioEngine {
       const gain = ctx.createGain();
       gain.gain.value = 0;
       merge.connect(gain);
-      gain.connect(this.clearBus);   // キスの音は、こもらせない
+      gain.connect(this.voiceBus);   // こもらせない
       s = { el, node, gain, chL, chR, lpL, lpR, left, right, lowL, lowR, level: 0 };
       this.streams.set(id, s);
     }
     if (s.level <= 0) {
       window.clearTimeout(s.pauseTimer);
-      if (s.off) { s.gain.connect(this.clearBus); s.off = false; }
+      if (s.off) { s.gain.connect(this.voiceBus); s.off = false; }
       const el = s.el;
       const begin = () => {
         if (Number.isFinite(el.duration) && el.duration > 10) el.currentTime = Math.random() * (el.duration - 10);

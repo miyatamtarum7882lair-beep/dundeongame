@@ -10,6 +10,7 @@ import { getSpriteSheet } from '../../ui/spriteSheet.js';
 import { installGameAudio } from '../../ui/gameAudio.js';
 import { flashbackSeFor } from '../../data/flashbackData.js';
 import { app } from '../state.js';
+import { tipHoldsChoice } from '../firstTips.js';
 import { combat, loadEnemyPortrait, clock, later, audio, exploration, timeMode, save, charmCfg, battleFx, dungeonView, spatialAudioOptions, floatLog } from '../core.js';
 import { skillHud, inputGate, flashbackFx, charmStrike, anchoredCallouts, girlGrowth, soloView, enemyChoiceView, charmTouch } from '../battleViews.js';
 import { statSqueeze, heroWebHud } from '../gaugeViews.js';
@@ -103,7 +104,7 @@ const CHOICE_WAIT_MAX = 4;
 
 const choiceQuiet = () => !statSqueeze.active() && !heroWebHud.lossBusy() && !girlGrowth.busy() && !soloView.active() && !combat.sceneSaying?.() && !skillHud.banner?.ultimate;
 export function choiceWaitFrame(dt) {
-  if (!app.choiceWait) return;
+  if (!app.choiceWait || (combat.choice && tipHoldsChoice())) return;   // はじめての誘い：案内を読むまで待つ
   app.choiceWait.t += dt;
   if (!combat.choice) { app.choiceWait = null; return; }
   if (!choiceQuiet() && app.choiceWait.t < CHOICE_WAIT_MAX) return;

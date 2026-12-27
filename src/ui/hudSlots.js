@@ -6,6 +6,7 @@
 //   bottom：枠のいちばん下（連続絶頂の残りなどは、これより下に描く）
 import { nowSec } from '../core/util.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { keyName } from '../data/keys.js';
 import { heldRelics } from '../battle/relicSystem.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 import { FinGauge } from './finGauge.js';
@@ -78,7 +79,7 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase,
     const wait = taken ? 0 : combat.skillWait(id);
     const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
     put(g, { kind: 'skill', id, key: i + 1 }, x, Y, s, {
-      icon: S.icon, color: S.color ?? '#ffe066', name: S.name, key: String(i + 1), ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), sealed, hover: same('skill', id)
+      icon: S.icon, color: S.color ?? '#ffe066', name: S.name, key: keyName(`skill${i + 1}`, { short: true }), ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), sealed, hover: same('skill', id)
     });
   }
   /** 必殺技・必殺魔法（2026-12-13：必殺ゲージ。T キー） */
@@ -98,7 +99,7 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase,
     const wait = bound ? 0 : combat.breathWait();
     const sealed = (bound ? 0 : combat.heroSealed?.() ?? 0) || (used ? 1 : 0);
     put(g, { kind: 'breath' }, x, Y, s, {
-      icon: '〜', color: BREATH_COLORS[combat.breathMode?.()] ?? '#bfe8ff', name: '深呼吸', key: 'N', ready: !wait && !sealed, glow: true, wait, cooldown: combat.breathCooldown(), sealed, hover: same('breath')
+      icon: '〜', color: BREATH_COLORS[combat.breathMode?.()] ?? '#bfe8ff', name: '深呼吸', key: keyName('breath', { short: true }), ready: !wait && !sealed, glow: true, wait, cooldown: combat.breathCooldown(), sealed, hover: same('breath')
     });
   }
   /** 上の段を描いて、次の段の y を返す */

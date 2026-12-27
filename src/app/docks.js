@@ -3,12 +3,16 @@
 import { fitLayers } from '../core/renderScale.js';
 import { B } from '../data/balance.js';
 import { MouseHud } from '../ui/mouseHud.js';
+import { PauseView } from '../ui/pauseView.js';
+import { keyNote } from '../data/keys.js';
+import { saveNow } from '../core/storage.js';
+import { isApp, quitGame } from '../core/shell.js';
 import { BaseDock } from '../ui/baseDock.js';
 import { FxLabPanel } from '../ui/fxLabPanel.js';
 import { layers, save, audio, clock, combat, exploration, floatLog } from './core.js';
 import { atBase } from './scene.js';
 import { baseDockAction, baseDockState } from './camp.js';
-import { openStatus } from './menus.js';
+import { openStatus, openMenu, openGuide } from './menus.js';
 import { endRecollection } from './recollection.js';
 import { pushExploreAction } from './playInput.js';
 
@@ -28,9 +32,27 @@ export const mouseHud = new MouseHud({
   actions: {
     menu: () => { if (!atBase()) openStatus(); },   // 2026-12-15：押すと、すぐステータス
     interact: () => pushExploreAction({ action: 'interact', source: 'pointer' }),
-    pause: () => { audio.playSE('uiTab'); if (clock.reasons.has('esc')) clock.togglePause('esc'); }
+    pause: () => { audio.playSE('uiTab'); clock.pause('esc'); }
   }
 });
+
+// Esc の一時停止の小窓（2026-12-28）。設定は、拘束の最中でも開ける
+const unpause = () => { audio.playSE('uiTab'); clock.resume('esc'); };
+export const pauseView = new PauseView({
+  B, save,
+  items: () => [
+    { label: '再開（Esc）', act: unpause, primary: true },
+    ...(atBase() || combat.bound ? [] : [{ label: `ステータス${keyNote('menu')}`, act: () => openStatus() }]),
+    { label: '設定', act: () => openMenu('settings') },
+    { label: '遊び方', act: () => openGuide() },
+    ...(isApp() ? [{ label: 'セーブして終了', act: () => { saveNow(save); quitGame(); }, note: quitNote() }] : [])
+  ]
+});
+/** 終えると失うもの（いつも見えるところに。docs/ui-rules.md） */
+function quitNote() {
+  if (atBase()) return '';
+  return save.sandboxBackup ? 'この回想は、残りません' : '次は、この階の始めからになります';
+}
 
 // 拠点の用事の帯（2026-12-15）：拠点でできることを、右に並べる。押すと歩かずにすぐ開く
 export const baseDock = new BaseDock({ container: layers.container, B, save, act: (k, arg) => baseDockAction(k, arg), state: () => baseDockState(), playSE: (id) => audio.playSE(id) });

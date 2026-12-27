@@ -139,6 +139,11 @@ export function migrate(data) {
   if (isPlainObject(data.persistent?.skillTrees)) {
     for (const st of Object.values(data.persistent.skillTrees)) if (isPlainObject(st?.pts) && settleLapPoints(st, B)) st.complete = Boolean(st.complete) || Object.values(st.pts).length >= 3 && ['charm', 'cruel', 'tease'].every((b) => stageOfPoints(st.pts[b] ?? 0, B).stage >= B.skillTree.completeAt);
   }
+  // 2026-12-28：声の音量を、効果音から分けた。前のセーブでは、聞こえる大きさが変わらないように、効果音の音量を引き継ぐ
+  const vol = data.settings?.volume;
+  if (isPlainObject(vol) && vol.voice === undefined && typeof vol.se === 'number') vol.voice = vol.se;
+  // 2026-12-28：はじめての案内（core/firstTips.js）は、前から遊んでいる人には出さない
+  if (isPlainObject(data.settings) && !data.settings.tips && (data.persistent?.runCount ?? 0) > 0) data.settings.tips = { on: true, seen: { all: true } };
   data.version = SAVE_VERSION;
   return data;
 }
@@ -312,10 +317,11 @@ export function noteHeroReturnLevel(save, B) {
 }
 
 // バックアップ用（2026-12-04：設定の「セーブデータ」から、ファイルに書き出す・読み込む）
-export function exportSaveText(save) {
+//   runKeep：冒険の続き（core/runKeep.js の keepText。2026-12-28）。途中の冒険も、書き出したファイルから続けられるように
+export function exportSaveText(save, { runKeep = null } = {}) {
   // 回想部屋の模擬戦中は、始める前の状態（保存されるのと同じもの）を書き出す
   const data = save.sandboxBackup ? JSON.parse(save.sandboxBackup) : save;
-  return JSON.stringify(data, null, 2);
+  return JSON.stringify(runKeep ? { ...data, runKeep } : data, null, 2);
 }
 
 /** ファイルの中身を、今の版のセーブにする。セーブでなければ、理由つきで投げる */

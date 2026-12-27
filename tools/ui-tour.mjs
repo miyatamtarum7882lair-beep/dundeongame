@@ -1,6 +1,6 @@
 // 画面（メニュー・店・図鑑など）を、同じ中身のセーブで、つづけて撮る（docs/ui-rules.md の 7 章）
-//   node tools/ui-tour.mjs 出力先 [--ui normal|large|xlarge] [--only 02,05,20] [--part base|stage]
-//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜17：拠点、20〜：ステージ。23〜27 は、1 つ選ぶ画面）。部分ごとに分けて、同時に走らせるとよい
+//   node tools/ui-tour.mjs 出力先 [--ui normal|large|xlarge] [--only 02,05,20] [--part base|stage|first]
+//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜18：拠点、20〜29：ステージ。23〜27 は、1 つ選ぶ画面、40〜：はじめて遊ぶ人の案内。ふだんは出さない）。部分ごとに分けて、同時に走らせるとよい
 import fs from 'node:fs';
 import { launch } from './proof/harness.mjs';
 
@@ -52,7 +52,7 @@ const fill = () => p.run(`${p.G} const P = g.save.persistent; g.save.settings.ui
   return 1;`);
 
 try {
-  if (part !== 'stage' && (!only.length || only.some((x) => x < '20'))) {
+  if (!['stage', 'first'].includes(part) && (!only.length || only.some((x) => x < '20'))) {
     p = await H.open({ seed: 7, stage: null, outDir: out, scale: 1 });
     await fill();
     await p.run(`${p.G} g.showBaseCamp(); return 1;`);
@@ -73,8 +73,10 @@ try {
     await page('14_girl', () => p.run(`${p.G} g.openStatueCodex(window.__ids[1], () => {}); return 1;`));
     await page('15_map', () => view('webMapView', 'm.openWebMap({ B: g.B, save: g.save, onPick() {}, onClose() {} });'), async () => { await p.run(`document.querySelector('button[aria-label="全体図の見方"]')?.click(); return 1;`); await shot('15_map_help'); });
     await page('16_charm', () => p.run(`${p.G} g.openCharmEditor(window.__ids[1], () => {}); return 1;`));
+    await page('17_guide', () => click('遊び方'), async () => { await click('マウスでの操作'); await shot('17_guide1'); });
+    await page('18_keys', async () => { await click('設定', true); await p.step(0.4); await click('キーを変える'); });
   }
-  if (part !== 'base' && (!only.length || only.some((x) => x >= '20'))) {
+  if (!['base', 'first'].includes(part) && (!only.length || only.some((x) => x >= '20' && x < '40'))) {
     p = await H.open({ seed: 7, stage: 'dungeon', warmSec: 2.5, outDir: out, scale: 1 });
     await fill();
     await p.run(`${p.G} const R = await import('/src/data/runSkills.js'); const run = g.save.currentRun; run.gold = 180; run.runSkills = { ...run.runSkills };
@@ -113,6 +115,16 @@ try {
       await p.move(900, 500, false);
     }
     await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.speciesId && x.kind !== 'prop')); return 1;`));
+    await page('29_pause', () => p.key('Escape', 'Escape', 27));
+  }
+  // はじめて遊ぶ人（2026-12-28。data/firstTips.js）：まっさらなセーブで、案内を出したまま
+  if (part === 'first' || only.some((x) => x >= '40')) {
+    p = await H.open({ seed: 7, stage: null, outDir: out, scale: 1, tips: true });
+    await p.run(`window.__game.save.settings.uiScale = '${ui}'; return 1;`);
+    await shot('40_first_base', 1);
+    p = await H.open({ seed: 7, stage: 'dungeon', outDir: out, scale: 1, tips: true });
+    await p.run(`window.__game.save.settings.uiScale = '${ui}'; return 1;`);
+    await shot('41_first_run', 1);
   }
   if (H.problems.length) console.log(H.problems.slice(0, 8));
 } finally { await H.close(); }

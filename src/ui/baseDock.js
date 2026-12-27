@@ -1,7 +1,7 @@
 // File: src/ui/baseDock.js
 // 拠点の用事の帯（2026-12-15 拠点の改修 2）：画面の右に、拠点でできることを全部並べる。押すと、歩かずにすぐ開く。
 //   出撃（ステージを選ぶ小窓）・もう一度（さっきのステージへ。2026-12-19）・支度（武器・補充・ステータス）・雪辱（勇者のウェブ・織り直し・鍛錬）・仲間（いる子と話す）・
-//   記録（面影の間・図鑑・回想）・そのほか（掲示板・設定・タイトルへ）。
+//   記録（面影の間・図鑑・回想）・そのほか（掲示板・遊び方・設定・タイトルへ）。はじめての冒険の前は、要る用事だけ（buildFirst）。
 //   それぞれの横に、いまできることの印（battle/baseTodo.js と同じもの）。置き物を歩いて調べるのも、今までどおりできる。
 //   2026-12-24：画面の決まり（docs/ui-rules.md）：名前は、開く画面・置き物と同じ。飾りの記号・同じ数字の繰り返し（雪辱ポイントは左上にある）を無くした
 //   「畳む」で細く畳める（save.settings.baseDockOpen）。ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/mouseHud.js と同じ）
@@ -68,7 +68,7 @@ export class BaseDock {
     if (this.root.style.display !== want) this.root.style.display = want;
     if (!visible) { this.closePop(); return; }
     const st = this.state();
-    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.train, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open]), st.retry?.id ?? null, st.level]);
+    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.train, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open]), st.first, st.retry?.id ?? null, st.level]);
     if (sig === this.sig) return;
     this.sig = sig;
     this.build(st);
@@ -118,6 +118,8 @@ export class BaseDock {
       P.append(again);
     }
 
+    if (st.first) { this.buildFirst(sec); return; }
+
     let g = sec('支度');
     g.append(
       this.btn('武器の棚', () => this.act('weaponRack'), { title: '持っていく武器を選ぶ' }),
@@ -151,9 +153,26 @@ export class BaseDock {
       this.btn('図鑑', () => this.act('bookshelf'), { title: '出会った子のチャームポイントと技' }),
       this.btn('回想部屋', () => this.act('memoryCrystal'), { title: '負けた技をもう一度受ける・好きな子と模擬戦' }),
       this.btn('技の回想', () => this.act('techBasin'), { title: '技の水盤：金的・もみほぐし・おたま肥大魔法・注射を見る（状態異常の管理も）' }),
+      this.btn('遊び方', () => this.act('guide'), { title: '操作と、ゲームの仕組み' }),
       this.btn('設定', () => this.act('musicBox'), { title: '設定（音量・表示）' }),
       this.btn('タイトルへ戻る', () => this.act('exitPath'))
     );
+  }
+
+  /** はじめての冒険の前（2026-12-28）：18 個が一度に並ぶと、どれから押せばいいか分からない。要る用事だけ。1 度冒険すると、いつも全部並ぶ */
+  buildFirst(sec) {
+    sec('支度').append(
+      this.btn('武器の棚', () => this.act('weaponRack'), { title: '持っていく武器を選ぶ' }),
+      this.btn('ステータス', () => this.act('mirror'), { title: '攻撃力・耐性（姿見と同じ）' })
+    );
+    sec('記録・設定').append(
+      this.btn('遊び方', () => this.act('guide'), { title: '操作と、ゲームの仕組み' }),
+      this.btn('設定', () => this.act('musicBox'), { title: '設定（音量・表示）' }),
+      this.btn('タイトルへ戻る', () => this.act('exitPath'))
+    );
+    const all = this.btn('ほかの用事も見る', () => this.act('dockAll'), { title: '勇者のウェブ・仲間・図鑑など。1 度冒険すると、いつも全部並びます' });
+    Object.assign(all.style, { width: '100%', marginTop: '9px', textAlign: 'center' });
+    this.panel.append(all);
   }
 
   /** ステージを選ぶ小窓（帯の左に） */

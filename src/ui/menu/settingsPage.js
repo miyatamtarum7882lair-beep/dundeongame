@@ -3,18 +3,20 @@
 import { card, rowGrid, el, button, UI_SCALES, UI_SCALE_NAMES } from '../uiKit.js';
 import { isFullscreen, toggleFullscreen, isApp, quitGame } from '../../core/shell.js';
 import { saveNow, exportSaveText, importSaveText, replaceSave } from '../../core/storage.js';
+import { keepText, writeKeepText } from '../../core/runKeep.js';
 import { buildInventoryDebug } from '../inventoryDebug.js';
 import { DEBUG_ENABLED } from '../../core/debugFlag.js';
 
 /** 設定：音量・見た目・操作・セーブデータ */
-export function createSettingsPage({ o, B, fit, save, body, render }) {
+export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) {
   let debugBagOpen = false;    // 設定：所持金・アイテムのデバッグ欄を開いているか
 
   /** 音量 */
   function soundCard({ s }) {
     const sound = card('音量');
     const row = rowGrid(sound, { form: true });
-    for (const [key, label] of [['master', '全体'], ['bgm', 'BGM'], ['se', '効果音']]) {
+    for (const [key, label] of [['master', '全体'], ['bgm', 'BGM'], ['se', '効果音'], ['voice', '声']]) {
+      const test = { master: o.onTestSe, se: o.onTestSe, voice: o.onTestVoice }[key];
       const wrap = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 48px 64px', gap: '10px', alignItems: 'center', width: '100%', maxWidth: '560px' });
       const r = el('input', '', { width: '100%' });
       r.type = 'range';
@@ -30,10 +32,10 @@ export function createSettingsPage({ o, B, fit, save, body, render }) {
       });
       r.addEventListener('change', () => {
         o.onSettings();
-        if (key !== 'bgm') o.onTestSe?.();
+        test?.();
       });
-      wrap.append(r, out, key === 'bgm' ? el('span') : button('試聴', () => o.onTestSe?.(), { small: true }));
-      row(label, wrap);
+      wrap.append(r, out, test ? button('試聴', () => test(), { small: true }) : el('span'));
+      row(label, wrap, undefined, key === 'voice' ? '拘束されているときと、耳元で流れ続ける、録音の声です。' : null);
     }
     body.append(sound);
   }
@@ -85,6 +87,22 @@ export function createSettingsPage({ o, B, fit, save, body, render }) {
     // 画面（2026-12-09）：全画面の切り替え・ゲームの終了。マウスだけでもできるように（F11・ウィンドウの × に頼らない）
     const scr = card('画面・操作');
     const srow = rowGrid(scr, { form: true });
+    srow('キー', button('キーを変える', () => openKeys(), { small: true }));
+    // はじめての案内（2026-12-28。data/firstTips.js）
+    const tipWrap = el('div', '', { display: 'flex', alignItems: 'center', gap: '14px' });
+    const tipOn = el('input');
+    tipOn.type = 'checkbox';
+    tipOn.checked = s.tips.on !== false;
+    tipOn.addEventListener('change', () => { s.tips.on = tipOn.checked; o.onSettings(); });
+    const again = button('はじめから出し直す', () => {
+      s.tips = { on: true, seen: {} };
+      tipOn.checked = true;
+      again.textContent = '読んだ案内を、また出します';
+      again.disabled = true;
+      o.onSettings();
+    }, { small: true });
+    tipWrap.append(tipOn, again);
+    srow('はじめての案内', tipWrap, undefined, 'はじめての場面で 1 回だけ出る、短い案内です。くわしい説明は「遊び方」にあります。');
     // 長押しの長さ（攻撃準備・敵を調べる）：マウスの操作がゆっくりでも、移動のクリックが長押しにならないように
     const holdSel = el('select', '', { padding: '6px' });
     for (const [v, l] of [['short', '短い'], ['normal', '標準'], ['long', '長い']]) {
@@ -170,7 +188,7 @@ export function createSettingsPage({ o, B, fit, save, body, render }) {
     const svRow = el('div', '', { display: 'flex', gap: '10px', flexWrap: 'wrap' });
     svRow.append(button('ファイルに書き出す', () => {
       try {
-        const blob = new Blob([exportSaveText(save)], { type: 'application/json' });
+        const blob = new Blob([exportSaveText(save, { runKeep: keepText(save) })], { type: 'application/json' });
         const d = new Date();
         const pad = (n) => String(n).padStart(2, '0');
         const a = el('a');
@@ -203,7 +221,9 @@ export function createSettingsPage({ o, B, fit, save, body, render }) {
 
 読み込むと、ゲームが最初から読み込み直されます。よろしいですか？
 （ファイルの記録：冒険 ${runs} 回）`)) return;
-        replaceSave(next);
+        const { runKeep, ...body2 } = next;   // 途中の冒険の続き（2026-12-28）：付いていれば置きかえる・無ければ、いまの控えを捨てる
+        replaceSave(body2);
+        writeKeepText(runKeep);
         location.reload();
       } catch (e) {
         svMsg.style.color = '#ff8fa8';

@@ -18,7 +18,8 @@ import { battleFx, bgm, clock, combat, debugHud, dungeonView, exploration, float
 import { boundCharm, drainFx, encoreShow, enemyChoiceView, girlGrowth, offscreenCues, recapView, skillHud, soloView } from './battleViews.js';
 import { hudBarFx, lossAudio, onomaLayer } from './gaugeViews.js';
 import { aim, drawEdgeGauge, effects, girlSpots, hud, npcTurnBanner, spriteClear } from './mapViews.js';
-import { baseDock, fxLabPanel, mouseHud } from './docks.js';
+import { baseDock, fxLabPanel, mouseHud, pauseView } from './docks.js';
+import { updateFirstTips } from './firstTips.js';
 import { choiceWaitFrame } from './wire/skillFx.js';
 import { drawAiming, drawBehindBodies, drawFloorMarks, drawFxOnTop, drawGazed, drawMapMarks, drawUnitLabels } from './draw/mapMarks.js';
 import { drawGaugeCluster, drawWebWindow, gaugeTop, updateGaugeCluster } from './draw/gaugeCluster.js';
@@ -108,13 +109,16 @@ function syncDocks() {
   baseDock.update(live && Boolean(exploration.base));
   fxLabPanel.update(live && Boolean(save.sandboxBackup && exploration.arena?.fxLab));
   mouseHud.update({
-    visible: free && !combat.bound,   // 拘束中は、メニューのボタンを出さない
+    visible: free,
     base: Boolean(exploration.base),
     onStairs: exploration.onStairs,
     stairsVerb: stairsVerb(save.currentRun?.stageId),
-    paused: clock.reasons.has('esc'),   // Esc の一時停止だけ（ステータスを開いて止まっているあいだは出さない）
-    bound: Boolean(combat.bound)
+    paused: clock.paused,
+    bound: Boolean(combat.bound)   // 拘束中は、ポーズだけ
   });
+  updateFirstTips();
+  // Esc の一時停止だけ（設定・ステータスなど、上に別の画面が開いているあいだは出さない。窓を離れたときの blur は、かまわない）
+  pauseView.update(free && clock.reasons.has('esc') && [...clock.reasons].every((r) => r === 'esc' || r === 'blur'));
 }
 
 export function render() {
@@ -151,6 +155,5 @@ export function render() {
   drawScreenEdge(gHires);
   if (levelOnTop) drawGaugeCluster(gHires);
   effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
-  if (clock.reasons.has('esc')) effects.drawPauseText(gHires);   // Esc の一時停止だけ（タイトル・拠点・夢の裏には出さない）
   syncDocks();
 }

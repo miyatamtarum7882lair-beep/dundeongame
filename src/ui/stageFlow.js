@@ -11,6 +11,7 @@ import { refillItems } from '../battle/refill.js';
 import { heroStartLevel } from '../battle/heroBonus.js';
 import { heroOwnedIds } from '../battle/heroWeb.js';
 import { blankRun, freshDreamHero, heroCarryLevel, resetRun, scheduleSave } from '../core/storage.js';
+import { applyKeep, readKeep } from '../core/runKeep.js';
 import { COMPANIONS } from '../data/companions.js';
 import { resetFall } from '../data/corruption.js';
 import { hasBlessing } from '../data/fallBlessings.js';
@@ -128,6 +129,11 @@ export function createStageFlow({
     if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた（守りきれないと、さらわれる）`, color: '#ffe9a8', mark: '◆', importance: 'major' });
     const lewdWent = combat.lewdAllyStartRun?.() ?? [];   // エロ味方（2026-12-10）
     if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた（戦いでは助けない。そばで、ずっと誘惑してくる）`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
+    firstFloor();
+  }
+
+  /** 1 階を始める（入ったとき・1 階の続きから） */
+  function firstFloor() {
     exploration.startFloor(1);
     clearNormalDebuffs();   // 1 階を始めたあとで（階の始まりに足される蓄積ゲージも消す）
     scheduleSave(save);
@@ -137,5 +143,33 @@ export function createStageFlow({
     scheduleSave(save);
   }
 
-  return { showBaseCamp, enterStage };
+  /**
+   * 続きから（2026-12-28。core/runKeep.js）：控えてある階を、その階の始めの状態から、もう一度始める。控えが無ければ、何もせず false
+   *   戦闘の側は、ページを開いた直後の姿にしてから、冒険の記録と残る記録を戻す（baseReset は、いまの冒険の記録も書きかえるので、必ず先に）
+   */
+  function resumeStage() {
+    const kept = readKeep(save);
+    if (!kept) return false;
+    leaveTitle();
+    if (timeMode.mode !== 'TURN') timeMode.leave();
+    combat.climax.reset();
+    clearRunFx();
+    combat.baseReset?.();
+    combat.pendingSettle = null;
+    boundCharm.clear();
+    audio.setMuffle(0);
+    applyKeep(save, exploration, kept);
+    refreshCorruption();
+    bgm.setStage(kept.stageId);
+    const st = STAGES_BY_ID[kept.stageId];
+    floatLog.push({ text: `${st?.name ?? ''}：この階の始めから、続きを始めた`, color: 'gold', mark: '✦', importance: 'major' });
+    if (kept.floor <= 1) firstFloor();
+    else {
+      exploration.startFloor(kept.floor);   // 選んでいる途中だった候補は、floorStart の知らせで、もう一度出る（app/wire/explore.js）
+      scheduleSave(save);
+    }
+    return true;
+  }
+
+  return { showBaseCamp, enterStage, resumeStage };
 }
