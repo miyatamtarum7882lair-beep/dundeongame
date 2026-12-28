@@ -98,6 +98,13 @@ export function standLow(map, x, y) {
   return st ? st.bot : levelAt(map, x, y);
 }
 
+/** 壁ぎわのマス (x, y) の床の高さ（段の数。地面より下は 0）：[北のはし, 南のはし]。段なら、坂のとおり（横の壁・土台を、段に沿わせる。2026-12-28） */
+export function floorAlong(map, x, y) {
+  const st = stairAt(map, x, y);
+  const [n, s] = !st ? [levelAt(map, x, y), levelAt(map, x, y)] : st.ladder || !st.dy ? [st.bot, st.bot] : st.dy > 0 ? [st.top, st.bot] : [st.bot, st.top];
+  return [Math.max(0, n), Math.max(0, s)];
+}
+
 /**
  * (x0, y0) から (x1, y1) へ、高さの上で進めるか（2026-12-03。主人公の移動・道さがし）。
  *   低いほうへは、どこからでも（飛び降りる）。高いほうへは、段の上の高さまで。梯子からは、立てかけた台の上へ
@@ -122,6 +129,28 @@ export function reachOk(map, x0, y0, x1, y1) {
   const lo = Math.max(standLow(map, x0, y0), standLow(map, x1, y1));
   const hi = Math.min(standTop(map, x0, y0), standTop(map, x1, y1));
   return lo - hi <= tol;
+}
+
+/** 段のマス st の、(dx, dy) の側のふちの高さ（段の下・上の側。横の側なら null） */
+const stairRim = (st, dx, dy) => (dx === st.dx && dy === st.dy ? st.bot : dx === -st.dx && dy === -st.dy ? st.top : null);
+
+/**
+ * となりのマスへ、段を歩いて移るときの、境目の高さ（2026-12-28）。段が関わらない・段の横から降りる・境目で高さがくいちがう（飛び降りる）なら null
+ *   地下室・塔の段は 1 マスで 2 段ぶん下りるので、マスのまん中の高さだけを比べると、段を 1 マス下りるたびに「落ちる」ことになっていた
+ */
+export function stairWalk(map, x0, y0, x1, y1) {
+  if (!hasLevels(map)) return null;
+  const dx = x1 - x0, dy = y1 - y0;
+  const a = stairAt(map, x0, y0), b = stairAt(map, x1, y1);
+  if ((!a && !b) || a?.ladder || b?.ladder) return null;
+  if (a && b && dx && dy) {   // 幅のある段を、ななめに
+    if (a.dx !== b.dx || a.dy !== b.dy || Math.abs(dx) > 1 || Math.abs(dy) > 1) return null;
+    return a.bot === b.top ? a.bot : a.top === b.bot ? a.top : null;
+  }
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return null;
+  const ha = a ? stairRim(a, dx, dy) : levelAt(map, x0, y0), hb = b ? stairRim(b, -dx, -dy) : levelAt(map, x1, y1);
+  if (ha == null || hb == null) return a && b && a.dx === b.dx && a.dy === b.dy && a.top === b.top ? (a.top + a.bot) / 2 : null;   // 同じ段を、横へ
+  return ha === hb ? ha : null;
 }
 
 /** その上に立つキャラ・こぼれの持ち上がる高さ（ワールドの量。低い所はマイナス） */

@@ -3,7 +3,7 @@
 //   drawRows：行をまわす。1 行の中身は、マップの種類ごと：meadowRow・cityRow・mansionRow・stoneRow（石のダンジョンと淫魔城）
 //   壁は GPU にためて描く（ui/glScene.js）。gm は「2D で描く前に、ためた面を自動で先に貼る」画面。g にじかに描くときは、F.glFlush() を先に
 import { tileFeet, depthRow } from '../../dungeon/gridMath.js';
-import { levelAt, liftAt, stairAt, standTop } from '../../dungeon/levels.js';
+import { floorAlong, levelAt, liftAt, stairAt, standTop } from '../../dungeon/levels.js';
 import { persp } from '../perspective.js';
 import { glSceneBegin, glSceneFlush, glSceneEnd, glLazy2D, glInBox, glFx, glUnder } from '../glScene.js';
 import { meltBegin } from '../wallMelt.js';
@@ -19,8 +19,6 @@ import { drawCampRow } from '../camp3d.js';
 import { drawSpanFrontRow } from '../span3d.js';
 import { drawVoidRow, voidLights, voidThemeOf } from '../voidScenery.js';
 import '../voidStage1.js';
-import { setManorRooms } from '../voidStage4.js';
-import { setCastleRooms } from '../voidStage5.js';
 import { drawCellarBarrels } from '../cellarProps.js';
 import { clipAboveSouth } from '../levels3d.js';
 import { drawMansionPersp, mansionSpriteAt, mansionWallGLAt, mansionTallAt } from '../mansion3d.js';
@@ -40,7 +38,8 @@ import { shaftRowHas, drawShaftRow } from '../realism/shafts.js';
 import { reflectMirrorUnits, drawMirrorPersp } from '../realism/mirrors.js';
 import { drawWallPersp, drawBarsPersp, drawRailPersp } from '../stone/persp.js';
 import { drawWallGL, STAIRWELL_PAL, drawStairsUpPersp, SHADE01 } from '../stone/gpu.js';
-import { RISE, solidAt } from '../dungeon3d.js';
+import { RISE, solidAt, sunkAt } from '../dungeon3d.js';
+import { drawCutRow } from './cutRow.js';
 
 const WALL_DIM = SHADE01(0.55);
 const SOFT_WALLS = new Set(['hedge', 'flesh', 'womb']);   // 生け垣・肉・胎内の壁には、石の柱や回りぶちを付けない
@@ -113,16 +112,33 @@ export const mapRowMethods = {
     const row = F.isle ? this.isleRow : F.meadow ? this.meadowRow : F.city ? this.cityRow : F.mansion ? this.mansionRow : this.stoneRow;
     const lensRow = this.farBlur(F);
     const voidRow = this.outerScenery(F);
-    const vya = Math.floor((bd.y0 + camYt) / T), vyb = Math.floor((bd.y1 + camYt) / T) + 1;
+    const vya = Math.floor((bd.y0 + camYt) / T), vyb = Math.floor((bd.y1 + camYt) / T) + 1, near = this.nearRow(F, vyb);
     for (let y = vya; y < ya; y++) { lensRow(y); voidRow(y); }   // マップより奥の行
-    for (let y = ya; y <= yb + 1; y++) {
+    const last = Math.max(yb + 1, Math.min(near, map.h + (F.outdoorCity ? 5 : 0)));   // 外の街区は、マップの外にも建物がつづく
+    for (let y = ya; y <= last; y++) {
       lensRow(y);
       voidRow(y);
       if (F.under && map.height) this.cellarCapRow(F.gm, map, y, F.xa, F.xb, camX, camYt, F.meadow);   // 2026-12-18：地下にいる：手前の地面の切り口
       row.call(this, F, y);
     }
-    for (let y = yb + 2; y <= vyb; y++) voidRow(y);   // マップより手前の行
+    for (let y = last + 1; y <= near; y++) voidRow(y);   // マップより手前の行
     if (F.gl) this.glFlushes = glSceneEnd(g);
+  },
+
+  /**
+   * いちばん手前の行（2026-12-28）：床が画面から出る行 yb より手前でも、背の高い壁の天板は、まだ画面の下のはしに入っている
+   *   前は床の行までしか描かず、壁の天板が画面の下で途切れて、黒い帯が出ていた。カメラの高さを超える壁は、天板が見えないので関係ない
+   */
+  nearRow(F, yb) {
+    if (F.isle || F.meadow || F.under) return yb;
+    const { T, camYt, lh } = F, H = Math.max(F.wallHs, F.WH);
+    let y = yb;
+    for (let n = 0; n < 3; n++) {
+      const a = persp.ground(persp.tx, (y + 1) * T - camYt, H), b = persp.ground(persp.tx, (y + 2) * T - camYt, H);
+      if (a.y >= lh || b.z < 24) break;
+      y++;
+    }
+    return y;
   },
 
   /** 遠くのピントぼけ（2026-12-24。ui/lens.js）：境目の行を描く直前に、それまでの絵（奥の行）だけをぼかす。地下にいるあいだは、しない */
@@ -147,8 +163,6 @@ export const mapRowMethods = {
   outerScenery(F) {
     const { exp, map, T, PC, WH, bd, camX, cam, time, cellarK, mansion, brothel, gm } = F;
     voidLights.length = 0;
-    setManorRooms(mansion ? exp.mansion : null);   // 屋敷の屋根の種類（部屋ごと。ui/voidStage4.js）
-    setCastleRooms(brothel ? exp.brothel?.castle : null);   // 城の屋根の種類（部屋ごと。ui/voidStage5.js）
     const theme = cellarK > 0.98 || F.isle ? null : voidThemeOf(map);
     const xa = Math.floor((bd.x0 + camX) / T) - 1, xb = Math.floor((bd.x1 + camX) / T) + 1;
     return (y) => {
@@ -156,7 +170,7 @@ export const mapRowMethods = {
       const ff = F.gl ? F.farCut(y) : F.farFade(y);
       if (ff <= 0) return;
       glFx(y, 0, F.farFog(y));
-      drawVoidRow(gm, { map, y, xa, xb, T, P: persp, cam, WH: this.voidWH(map, PC, WH, mansion, brothel), time, gl: F.gl, hero: this.heroPos, fade: ff * (1 - cellarK), theme });
+      drawVoidRow(gm, { map, y, xa, xb, T, P: persp, cam, WH: this.voidWH(map, PC, WH, mansion, brothel, exp), time, gl: F.gl, hero: this.heroPos, fade: ff * (1 - cellarK), theme });
       glFx();
     };
   },
@@ -225,7 +239,7 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT);
     if (!under) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city);
     this.landmarkRow(F, y);
-    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => this.columnsRow(F, y));
+    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => { drawCutRow(this, F, y); this.columnsRow(F, y); });
     this.underBridges(F, y);
     if (F.RL?.lamp && under) this.underLampsRow(gm, map, y, camX, camYt, time);
     this.shaftRow(F, y);
@@ -250,6 +264,7 @@ export const mapRowMethods = {
         if (stands) xs.push(x);
       }
       for (const x of this.farFirst(F, xs)) this.mansionStand(F, x, y);
+      drawCutRow(this, F, y);
     }
     glFx();
     this.windowRow(F, y);
@@ -324,6 +339,7 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, brothel ? 'brothel' : 'dungeon');   // 回廊・階段（吹き抜けの大広間）・高台・窪地
     if (!brothel && !under) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, null);   // 下り階段の口（2026-12-15）
     if (y < map.h) {
+      F.topAt ??= this.stoneTops(F);
       if (brothel && !under && y >= 0) this.castleStairsUp(F, y);
       const xs = [];
       for (let x = xa; x <= xb; x++) {
@@ -335,6 +351,7 @@ export const mapRowMethods = {
         xs.push(x);
       }
       for (const x of this.farFirst(F, xs)) this.stoneStand(F, x, y);
+      drawCutRow(this, F, y);
       if (brothel) for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;
         if (map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) { F.glFlush(); drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: F.solidA(i), dim: !map.visible[i] }); }
@@ -358,6 +375,15 @@ export const mapRowMethods = {
       if (map.explored[i] && map.tiles[i] === TILE.STAIRS && !stairAt(map, x, y)) drawStairsUpPersp(gm, persp, x * T - camX, y * T - camYt, T, time, { dim: !map.visible[i], seed: x * 31 + y, base: Math.max(0, standTop(map, x, y)) * F.RH });
     }
   },
+  /** 石のダンジョン・淫魔城の、壁の上面の高さ（まだ見ていない所・マップの外は、景色の上面＝ふつうの壁の高さ） */
+  stoneTops(F) {
+    const { map, WH, PC, brothel } = F, H = brothel ? PC.brothelWallH ?? 184 : WH, tall = this.B.relief?.tall?.wallMul ?? 1.9;
+    return (x, y) => {
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) return H;
+      const i = y * map.w + x;
+      return !map.explored[i] || !map.edge[i] ? H : H * (map.tallMask?.[i] ? tall : 1) * (!brothel && map.deco[i] === DECO.SHELF ? PC.shelfK ?? 0.6 : 1);
+    };
+  },
   /** 石のダンジョン・淫魔城の壁・置き物 1 マス */
   stoneStand(F, x, y) {
     const { g, map, T, PC, WH, cam, time, cellarK, brothel } = F;
@@ -375,7 +401,7 @@ export const mapRowMethods = {
     const cutW = cellarK > 0.5 && this._heroBox && y > this._heroBox.row;   // 2026-12-18：地下にいる：主人公より手前の壁は、主人公の姿の所をくり抜く（2D で描く。heroWindowDraw）
     if (F.gl && (wb || dk === DECO.BARS) && this.underWallGL(map, x, y, cam, wb, { alpha: F.wallA(i), dim, time, WH: WH * shelfK })) return;   // 2026-12-25：地下の壁・格子・樽も GPU で（手前の壁は、地上と同じように、主人公のまわりだけ溶ける）
     F.fxWall(i, y);
-    const gl = F.gl && (!cutW || glUnder()) && dk !== DECO.BARS && dk !== DECO.RAIL && !wb && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf, alpha: F.wallA(i), WH: WH * tallK * shelfK, trim: shelf || under ? null : () => this.wallTrims(F, x, y, WH * tallK, F.wallA(i)) });
+    const gl = F.gl && (!cutW || glUnder()) && dk !== DECO.BARS && dk !== DECO.RAIL && !wb && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf, alpha: F.wallA(i), WH: WH * tallK * shelfK, topAt: under ? null : F.topAt, trim: shelf || under ? null : () => this.wallTrims(F, x, y, WH * tallK, F.wallA(i)) });
     glFx();
     if (gl) {
       if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: F.solidA(i, WH), dim, time });
@@ -412,9 +438,13 @@ export const mapRowMethods = {
   wallTrims(F, x, y, H, alpha) {
     const { map, T, camX, camYt } = F;
     const kind = F.brothel ? 'brothel' : 'dungeon';
-    const open = { n: !solidAt(map, x, y - 1), s: map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL, w: !solidAt(map, x - 1, y), e: !solidAt(map, x + 1, y) };
-    const i = y * map.w + x;
-    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trimOfStyle(this.reliefAt(map, F.exp, x, y, kind, F.RH), WALL_TRIM[kind]), open, { x, y, fw: Math.max(0, levelAt(map, x - 1, y)) * F.RH, fe: Math.max(0, levelAt(map, x + 1, y)) * F.RH }, { stories: Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
+    const sunk = (dx, dy) => sunkAt(map, x + dx, y + dy);
+    const open = { n: !solidAt(map, x, y - 1) || sunk(0, -1), s: (map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL) || sunk(0, 1), w: !solidAt(map, x - 1, y) || sunk(-1, 0), e: !solidAt(map, x + 1, y) || sunk(1, 0) };
+    const i = y * map.w + x, trim = trimOfStyle(this.reliefAt(map, F.exp, x, y, kind, F.RH), WALL_TRIM[kind]);
+    const lower = (dx, dy, o) => !o && F.topAt(x + dx, y + dy) < H - 1;
+    const low = { n: lower(0, -1, open.n), s: lower(0, 1, open.s), w: lower(-1, 0, open.w), e: lower(1, 0, open.e) };
+    if (trim && (low.s || low.w || low.e)) wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, { roof: trim.roof }, low, { x, y }, { alpha, tint: map.visible[i] ? undefined : WALL_DIM });   // となりが低い壁の側：上のはしだけ
+    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trim, open, { x, y, fw: floorAlong(map, x - 1, y).map((v) => v * F.RH), fe: floorAlong(map, x + 1, y).map((v) => v * F.RH) }, { stories: Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
   },
   /** 淫魔城の、地上の壁・置き物 1 マス */
   castleStand(F, x, y, i, tallK) {
@@ -431,7 +461,7 @@ export const mapRowMethods = {
     const style = castleWallStyle(this._castle, map, x, y);
     if (mirror) glFx(-1000, 0, F.farFog(y)); else F.fxWall(i, y);
     drawBrothelWallPersp(g, map, x, y, T, persp, cam, {
-      time, alpha: mirror ? F.solidA(i) : F.wallA(i), dim, WH: wallH, grand: Boolean(grand && grand.x === x && grand.y === y), style, trim: mirror || SOFT_WALLS.has(style) ? null : () => this.wallTrims(F, x, y, wallH, F.wallA(i)),
+      time, alpha: mirror ? F.solidA(i) : F.wallA(i), dim, WH: wallH, topAt: F.topAt, grand: Boolean(grand && grand.x === x && grand.y === y), style, trim: mirror || SOFT_WALLS.has(style) ? null : () => this.wallTrims(F, x, y, wallH, F.wallA(i)),
       reflect: F.RL && !F.under && mirror ? (gg, q) => reflectMirrorUnits(gg, { P: persp, T, camX, camYt, units: F.realUnits }, x, y, q) : null   // 2026-12-18：魔鏡に、前のキャラが映る
     });
     glFx();

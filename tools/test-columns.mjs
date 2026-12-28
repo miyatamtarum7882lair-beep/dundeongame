@@ -2,6 +2,7 @@
 // 2026-12-28：柱とアーチ（data/columns.js・dungeon/columns.js）と、梯子・落下の動き（dungeon/climbTime.js）
 //   1. どのマップにも、柱かアーチが出る ／ 2. 柱で、行けない床ができない ／ 3. 立ててはいけない所に無い ／ 4. 同じ種なら、同じ柱
 //   5. 上り下り・落下の途中の姿は、始まりのマスから、着くマスまで、とぎれない
+//   6. 段（地下室・塔・大階段）を歩いて下りるのは、落ちる動きにならない。境目の高さは、両側のマスの高さのあいだ
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { generateFloor } from '../src/dungeon/generate.js';
@@ -9,7 +10,7 @@ import { FloorMap } from '../src/dungeon/floorMap.js';
 import { COLUMN_MAPS, COLUMN_STYLES } from '../src/data/columns.js';
 import { CASTLE_FLOOR_ORDER } from '../src/data/brothelFloors.js';
 import { TILE, DECO } from '../src/dungeon/tiles.js';
-import { climbOk, levelAt, levelH, liftAt } from '../src/dungeon/levels.js';
+import { climbOk, levelAt, levelH, liftAt, stairAt, stairWalk } from '../src/dungeon/levels.js';
 import { verticalMove, verticalPose, verticalSec } from '../src/dungeon/climbTime.js';
 
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -21,7 +22,7 @@ for (const [k, m] of Object.entries(COLUMN_MAPS)) {
   for (const s of [m.portal?.style ?? []].flat()) assert.ok(COLUMN_STYLES[s], `${k}：知らないアーチ ${s}`);
 }
 
-const got = {}, moves = { up: 0, down: 0, drop: 0 };
+const got = {}, moves = { up: 0, down: 0, drop: 0, stair: 0 };
 /** 歩いて行ける床。cols：柱をよけるか */
 function reach(g, m, cols) {
   const seen = new Uint8Array(g.w * g.h), q = [g.start.x + g.start.y * g.w];
@@ -66,6 +67,21 @@ function check(st, floor, seed, v = null) {
   // 縦の動き
   if (!m.height) return;
   const RH = levelH(m, B.render.persp);
+  // 段を歩く：落ちる動き・梯子の動きにならない
+  for (let y = 1; y < g.h - 1; y++) for (let x = 1; x < g.w - 1; x++) {
+    const s = stairAt(m, x, y);
+    if (!s || s.ladder || !m.isWalkable(x, y)) continue;
+    for (const [dx, dy, rim] of [[s.dx, s.dy, s.bot], [-s.dx, -s.dy, s.top]]) {   // 段の下の側・上の側
+      const nx = x + dx, ny = y + dy, t = stairAt(m, nx, ny);
+      if (!m.isWalkable(nx, ny) || t?.ladder || (t ? t.dx !== s.dx || t.dy !== s.dy || (rim === s.bot ? t.top : t.bot) !== rim : levelAt(m, nx, ny) !== rim)) continue;   // つながっている所だけ
+      moves.stair += 1;
+      for (const [ax, ay, bx, by] of [[x, y, nx, ny], [nx, ny, x, y]]) {
+        assert.equal(verticalMove(m, ax, ay, bx, by), null, `${tag}：段を歩くのに、落ちる (${ax},${ay})→(${bx},${by})`);
+        const r = stairWalk(m, ax, ay, bx, by) * RH, a = liftAt(m, ax, ay, B.render.persp), b = liftAt(m, bx, by, B.render.persp);
+        assert.ok(r >= Math.min(a, b) - 0.01 && r <= Math.max(a, b) + 0.01, `${tag}：段の境目の高さ ${r}（${a}〜${b}）`);
+      }
+    }
+  }
   let n = 0;
   for (let y = 1; y < g.h - 1 && n < 60; y++) for (let x = 1; x < g.w - 1 && n < 60; x++) {
     if (!now[y * g.w + x]) continue;
@@ -102,5 +118,5 @@ const none = [];
 for (const [id, a] of Object.entries(got)) if (COLUMN_MAPS[id] && a.length >= 3 && a.every((n) => n === 0)) none.push(id);
 assert.deepEqual(none, [], '柱もアーチも出ないマップ');
 for (const id of Object.keys(got)) assert.ok(COLUMN_MAPS[id], `柱の表に無いマップ：${id}`);
-if (!only) for (const k of ['up', 'down', 'drop']) assert.ok(moves[k] > 0, `${k} の動きが、1 つも無い`);
-console.log(`columns: ok（${Object.keys(got).length} マップ・${Object.values(got).flat().length} 階。上り ${moves.up}・下り ${moves.down}・落下 ${moves.drop}）`);
+if (!only) for (const k of ['up', 'down', 'drop', 'stair']) assert.ok(moves[k] > 0, `${k} の動きが、1 つも無い`);
+console.log(`columns: ok（${Object.keys(got).length} マップ・${Object.values(got).flat().length} 階。上り ${moves.up}・下り ${moves.down}・落下 ${moves.drop}・段 ${moves.stair}）`);

@@ -20,6 +20,8 @@ import { MELT_PROPS } from '../meltLayer.js';
 import { THIN, meltAt, meltNear } from '../wallMelt.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
 import { academyFrame } from '../academy/where.js';
+import { setManorRooms } from '../voidStage4.js';
+import { setCastleRooms } from '../voidStage5.js';
 
 /** 1 コマぶんの準備 */
 export const frameMethods = {
@@ -132,6 +134,8 @@ export const frameMethods = {
     F.yb = Math.min(map.h - 1 + out, Math.floor((bd.y1 + camYt) / T));
     F.RH = levelH(map, PC);
     F.wallHs = F.mansion ? PC.mansionWallH ?? 184 : F.brothel ? PC.brothelWallH ?? 184 : F.city ? (PC.cityWallH ?? 128) * (F.outdoorCity ? 1 : 0.85) : F.WH;
+    setManorRooms(F.mansion ? F.exp.mansion : null);   // 部屋のあいだの屋根の種類（部屋ごと。ui/voidStage4.js・voidStage5.js）。床（deepCell）でも使うので、描く前に決める
+    setCastleRooms(F.brothel ? F.exp.brothel?.castle : null);
     F.under = F.cellarK >= 0.5;   // 2026-12-18：主人公が地下にいる：地下の水・光だけ（地上の鏡・光の柱は見えない）
     this.farFades(F);
   },

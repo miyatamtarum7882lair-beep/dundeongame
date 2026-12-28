@@ -12,12 +12,15 @@ import { frameStyleOf } from '../../data/reliefDress.js';
 import { glSnap, glFx, glSceneActive } from '../glScene.js';
 import { persp } from '../perspective.js';
 import { tileHash } from '../mapRealism.js';
+import { seenDist } from '../voidScenery.js';
 import { bathRoomAt } from '../bath3d.js';
 import { shrineRoomAt } from '../shrine3d.js';
 import { castleHallCell } from './castleVoid.js';
 import { hasBalconyNear } from './groundKit.js';
 
 const DIM = [0.5, 0.5, 0.5], LIT = [1, 1, 1];
+/** まだ見ていない高い床の暗さ：見た所から遠いほど、闇に沈む（2026-12-28） */
+const unseenTint = (map, x, y) => { const k = 0.5 * Math.max(0.12, 1 - (seenDist(map, x, y) - 1) * 0.3); return [k, k, k]; };
 const inside = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 const solid = (map, x, y) => !inside(map, x, y) || (map.tiles[y * map.w + x] === TILE.WALL && map.deco[y * map.w + x] !== DECO.RAIL);
 
@@ -91,11 +94,12 @@ export const reliefCellMethods = {
     const nb = (dx, dy) => { const h = floorBeside(map, x, y, dx, dy); return h != null && h < lv ? Math.max(0, h) * RH : null; };
     const corner = (dx) => !solid(map, x + dx, y + 1) && standTop(map, x + dx, y + 1) < lv;   // ななめ手前：段なら、段の上の高さで（段の上のふちに、石のかけらを置かない）
     const n = nb(0, -1), s = nb(0, 1), w = nb(-1, 0), e = nb(1, 0);
-    const style = this.reliefAt(map, exp, x, y, kind, RH), tint = map.visible[i] ? LIT : DIM;
+    const style = this.reliefAt(map, exp, x, y, kind, RH), tint = map.visible[i] ? LIT : map.explored[i] ? DIM : unseenTint(map, x, y);
     const edge = { n: n != null, s: s != null, w: w != null, e: e != null, sw: corner(-1), se: corner(1) };
     const ok = raisedGL(persp, x * T - camX, y * T - camY, T, lv * RH, style, {
       cap, base: { s, w, e }, edge, v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint, lift: 1 + Math.min(0.12, lv * 0.02)
     });
+    if (!map.explored[i]) return true;
     if (!ok || !style.dress || alpha < 0.5 || lv <= 0 || map.deco[i] === DECO.RAIL) return ok;
     // 仕上げ（2026-12-28。ui/relief/dress.js）：柱形・くぼみ・ふちの囲い。梯子の付く所は、開けておく
     const lad = (dx, dy) => Boolean(inside(map, x + dx, y + dy) && stairAt(map, x + dx, y + dy)?.ladder);

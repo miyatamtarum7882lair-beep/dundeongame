@@ -4,6 +4,7 @@
 //     c_club   地下のクラブ：鉄骨の天井と、行にのびるネオン管・スピーカーの格子。上に、照明の櫓・スピーカーの山・ハートのネオン看板
 //     c_tavern 酒場：屋根裏の板と梁。上に、樽の山・木箱・吊りランプ
 //     c_casino カジノの館：金の縁の赤い天井板（ハート・ダイヤ・スペード）。上に、金貨の山・大きなさいころ・スロット台
+//     東洋の町の宿・サキュバス学園の中の区画（2026-12-28）：部屋の天井を、そのままつづける
 //   外の街区の屋上の飾り（建物の上。cellOk で建物のマスだけ）：
 //     c_roof_plaza 噴水の広場：ハートのネオン看板・屋上のパラソル・鉢植えの木
 //     c_roof_rain  雨の裏通り：傘・給水タンク・「OPEN」の小さなネオン
@@ -13,6 +14,8 @@ import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } fr
 import { tileHash } from './mapRealism.js';
 import { drawGapScreen } from './gapScreen.js';
 import { buildingAt } from './district3d.js';
+import { drawDistrictCeiling } from './districtView.js';
+import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
 import { canMake } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
@@ -329,6 +332,15 @@ registerVoidPicker('district', (map) => {
   if (t === 'club' || t === 'tavern' || t === 'casino') return `c_${t}`;
   return null;
 });
+// 東洋の町の宿・サキュバス学園の中の区画（2026-12-28）：部屋のあいだにも、同じ天井をつづける（前は無くて、壁が真っ黒な中に立っていた）
+const indoorCap = (t) => (x, y, T) => {
+  const u = ((x % 12) + 12) % 12, v = ((y % 12) + 12) % 12;
+  return voidArt(`c_in:${t}:${u},${v}:${T}`, T, T, (g) => { g.translate(-u * T, -v * T); drawDistrictCeiling(g, T, u, v, t, false); }, 1);
+};
+for (const [stage, list] of [['east', ['inn']], ['academy', [...ACADEMY_INDOOR]]]) {
+  for (const t of list) registerVoidTheme(`c_${t}`, { R: 4, skipExplored: true, cap: indoorCap(t) });
+  registerVoidPicker(stage, (map) => (list.includes(map.terrain) ? `c_${map.terrain}` : null));
+}
 /** 外の街区の屋上の飾りのテーマ（null：無い） */
 export function roofThemeOf(map) {
   const t = map?.terrain;

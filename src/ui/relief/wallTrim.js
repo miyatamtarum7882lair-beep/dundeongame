@@ -115,6 +115,12 @@ const quoinArt = () => art('wt:q', 16, 40, (g) => {
   }
 });
 
+/** 横の壁の足もと：f は床の高さ [北のはし, 南のはし]（無ければ 0）。段のわきなら、坂に沿わせる（rise）。south：南から北へ数える面 */
+function footing(f, south = false) {
+  if (!f) return { b: 0 };
+  const [p, q] = south ? [f[1], f[0]] : f, b = Math.min(p, q);
+  return p === q ? { b } : { b, mid: (p + q) / 2, rise: (u) => p + (q - p) * u - b };
+}
 const shade = (c, k) => [Math.min(1.4, c[0] * k), Math.min(1.4, c[1] * k), Math.min(1.4, c[2] * k)];
 
 /**
@@ -130,8 +136,8 @@ export function wallTrimGL(P, x0, y0, T, H, trim, open, cell, { stories = 1, alp
   const seeW = open.w && P.tx < x0, seeE = open.e && P.tx > x1;
   // 辺ごとの、壁の面に沿った点（u：0〜1・外へ o・高さ h）。k：その向きの明るさ
   const sides = [];
-  if (seeW) sides.push({ at: (u, o, h) => G(x0 - o, y0 + T * u, h), a0: open.n, a1: open.s, k: 0.62, along: cell.y, b: cell.fw ?? 0, near: () => false });
-  if (seeE) sides.push({ at: (u, o, h) => G(x1 + o, y1 - T * u, h), a0: open.s, a1: open.n, k: 0.68, along: cell.y, b: cell.fe ?? 0, near: () => true });
+  if (seeW) sides.push({ at: (u, o, h) => G(x0 - o, y0 + T * u, h), a0: open.n, a1: open.s, k: 0.62, along: cell.y, ...footing(cell.fw), near: () => false });
+  if (seeE) sides.push({ at: (u, o, h) => G(x1 + o, y1 - T * u, h), a0: open.s, a1: open.n, k: 0.68, along: cell.y, ...footing(cell.fe, true), near: () => true });
   if (open.s) sides.push({ at: (u, o, h) => G(x0 + T * u, y1 + o, h), a0: open.w, a1: open.e, k: 1, along: cell.x, b: 0, front: true, near: (u) => P.tx < x0 + T * u });   // near：柱の、始まりがわの横の面が見えるか
 
   /** 出っぱりの 1 面：上（奥・高い）から下（外・低い）へ。角では、外へ出たぶんだけ広げる */
@@ -175,10 +181,11 @@ export function wallTrimGL(P, x0, y0, T, H, trim, open, cell, { stories = 1, alp
       if (S.a0 || (every && S.along % every === 0)) put(0);
       if (S.a1) put(1 - w / T);
     }
-    if (trim.foot) mould(S, trim.foot, S.b + trim.foot.h, true);   // S.b：となりの床の高さ（回廊・高台のわきの壁。2026-12-28）
+    if (trim.foot) mould(S.rise ? { ...S, at: (u, o, h) => S.at(u, o, h + S.rise(u)) } : S, trim.foot, S.b + trim.foot.h, true);   // S.b：となりの床の高さ（回廊・高台のわきの壁。2026-12-28）
     if (trim.belt) {
       for (let i = 1; i < stories; i++) {
         const at = (H * i) / stories;
+        if ((S.mid ?? S.b) > at) continue;   // 階段が、帯より高い所：段の下に隠れる（2026-12-28）
         if (trim.belt.kind === 'eave') eave(S, trim.belt, at + 5);
         else mould(S, trim.belt, at + (trim.belt.up ?? trim.belt.h / 2));
       }

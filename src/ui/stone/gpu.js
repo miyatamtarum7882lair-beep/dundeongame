@@ -3,11 +3,11 @@
 //   drawWallPersp と同じ絵を、GPU にためる面として出す。影（乗算）は、面の色に影の色を掛けて表す（2D の乗算と同じ色になる）。
 //   面の光（上ほど明るい）は、面を高さで 3 段に分けて、角ごとの色で。角の暗いすじ（幅 3）は、面を横に分けて
 import { SHADE_RGB, drawCandelabra } from './light.js';
-import { cached, solidAt, RISE, rgb } from '../dungeon3d.js';
+import { cached, solidAt, sunkAt, RISE, rgb } from '../dungeon3d.js';
 import { canMake } from '../../core/util.js';
 import { glSceneActive, glQuad } from '../glScene.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
-import { levelAt, levelH } from '../../dungeon/levels.js';
+import { floorAlong, levelH } from '../../dungeon/levels.js';
 import { shelfFaceTile, shelfCapTile } from './persp.js';
 import { faceTile, FACE_VARIANTS, capTile, CAP_VARIANTS, paintCapEdge, torchAt } from './walls.js';
 import { tileHash } from '../mapRealism.js';
@@ -46,18 +46,25 @@ function sconceSprite(lv, part) {
   });
 }
 
-/** GPU で壁を描く（glScene が使えるときだけ。描けたら true）。引数は drawWallPersp と同じ */
-export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null, torch = true, trim = null } = {}) {
+/**
+ * GPU で壁を描く（glScene が使えるときだけ。描けたら true）。引数は drawWallPersp と同じ
+ *   topAt(x, y)（2026-12-28）：となりの壁の上面の高さ。自分より低ければ（本棚・天井の高い広間のとなりのふつうの壁）、その上に見える面も描く。
+ *     前は「となりも壁だから」と描かず、上面だけが宙に浮いて、奥が見えていた
+ */
+export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null, torch = true, trim = null, topAt = null } = {}) {
   if (!canMake() || !glSceneActive()) return false;
   const x0 = x * T - cam.x;
   const x1 = x0 + T;
   const y0 = y * T - cam.y;
   const y1 = y0 + T;
-  const face = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
-  const westOpen = !solidAt(map, x - 1, y);
-  const eastOpen = !solidAt(map, x + 1, y);
-  const showW = westOpen && P.tx < x0;
-  const showE = eastOpen && P.tx > x1;
+  const face = (map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL) || (sunkAt(map, x, y + 1) && !sunkAt(map, x, y));
+  const up = !sunkAt(map, x, y);   // 地上の壁：となりが地下の物なら、床が開いているのと同じ
+  const westOpen = !solidAt(map, x - 1, y) || (up && sunkAt(map, x - 1, y));
+  const eastOpen = !solidAt(map, x + 1, y) || (up && sunkAt(map, x + 1, y));
+  const lowOf = (dx, dy, open) => { const h = open || !topAt ? WH : topAt(x + dx, y + dy); return h < WH - 1 ? h : null; };
+  const lowW = lowOf(-1, 0, westOpen), lowE = lowOf(1, 0, eastOpen), lowS = lowOf(0, 1, face);
+  const showW = (westOpen || lowW != null) && P.tx < x0;
+  const showE = (eastOpen || lowE != null) && P.tx > x1;
   const tall = Math.max(1, Math.round(WH / RISE));
   const faceImg = faceOver ?? (shelf ? shelfFaceTile(T, x, y) : faceTile(T, Math.floor(tileHash(x, y, 22) * FACE_VARIANTS), tall));
   const reps = faceOver || shelf ? tall : 1;   // 石積みは、壁の高さぶんの 1 枚。壁紙・本棚は、段の数だけ重ねる
@@ -67,14 +74,18 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   const col = (c) => [c[0], c[1], c[2], alpha];
   const G = (wx, wy, h) => P.ground(wx, wy, h);
   // 横の面
-  const side = (sx, shade, base = 0) => {
+  const side = (sx, shade, [bn, bs]) => {
     const c = col(mulC(SHADE01(shade), dimC));
-    glQuad(faceImg, G(sx, y0, WH), G(sx, y1, WH), G(sx, y1, base), G(sx, y0, base), 0, 0, fw, fh * (1 - base / WH), c);
+    const n = bn === bs ? 1 : 6;   // 段のわき：坂に沿って、細かく分ける
+    for (let k = 0; k < n; k++) {
+      const u0 = k / n, u1 = (k + 1) / n, base = Math.min(bn + (bs - bn) * u0, bn + (bs - bn) * u1), ya = y0 + T * u0, yb = y0 + T * u1;
+      glQuad(faceImg, G(sx, ya, WH), G(sx, yb, WH), G(sx, yb, base), G(sx, ya, base), fw * u0, 0, fw * u1, fh * (1 - base / WH), c);
+    }
   };
-  // となりが高い床（回廊・高台）なら、その床の高さから上だけ（2026-12-28。前は、床の下の分まで床の上に重なって、のこぎりの歯のように見えた）
-  const floorH = (dx) => (map.height || map.deco?.[y * map.w + x + dx] === DECO.BALCONY ? Math.max(0, Math.min(WH - 8, levelAt(map, x + dx, y) * levelH(map, null))) : 0);
-  if (showW) side(x0, 0.4, floorH(-1));
-  if (showE) side(x1, 0.35, floorH(1));
+  // となりが高い床（回廊・高台）なら、その床の高さから上だけ（2026-12-28。前は、床の下の分まで床の上に重なって、のこぎりの歯のように見えた）。段なら、坂のとおり（段の下の側で、壁とのあいだに床が見えていた）
+  const floorH = (dx) => (map.height || map.deco?.[y * map.w + x + dx] === DECO.BALCONY ? floorAlong(map, x + dx, y).map((v) => Math.min(WH - 8, v * levelH(map, null))) : [0, 0]);
+  if (showW) side(x0, 0.4, lowW != null ? [lowW, lowW] : floorH(-1));
+  if (showE) side(x1, 0.35, lowE != null ? [lowE, lowE] : floorH(1));
   // 上面
   const capImg = capOver ?? (shelf ? shelfCapTile(T, x, y) : capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS)));
   const cA = G(x0, y0, WH), cB = G(x1, y0, WH), cC = G(x1, y1, WH), cD = G(x0, y1, WH);
@@ -83,6 +94,10 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
     const deep = (dx, dy) => { const xx = x + dx; const yy = y + dy; return xx < 0 || yy < 0 || xx >= map.w || yy >= map.h || (map.tileAt(xx, yy) === TILE.WALL && !map.edge[yy * map.w + xx]); };
     const m = (!solidAt(map, x, y - 1) ? 1 : 0) | (westOpen ? 2 : 0) | (eastOpen ? 4 : 0) | (deep(0, -1) ? 8 : 0) | (deep(-1, 0) ? 16 : 0) | (deep(1, 0) ? 32 : 0) | (!face && deep(0, 1) ? 64 : 0) | (shelf ? 128 : 0);
     if (m & 127) glQuad(cached(`capEdge:${T}:${m}`, T, T, (cg) => paintCapEdge(cg, m, T)), cA, cB, cC, cD, 0, 0, T, T, col(dimC));
+  }
+  if (lowS != null) {
+    const a = col(dimC), b = col(mulC(SHADE01(0.25), dimC));
+    glQuad(faceImg, G(x0, y1, WH), G(x1, y1, WH), G(x1, y1, lowS), G(x0, y1, lowS), 0, 0, fw, fh * (1 - lowS / WH), [a, a, b, b]);
   }
   if (face) {
     // 横の分け目：角の暗いすじ（幅 3。ワールドの量）

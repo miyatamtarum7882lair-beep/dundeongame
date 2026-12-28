@@ -7,7 +7,7 @@ import { drawBellySlime, drawLipMarks, drawGoo, drawSlimeSpill } from './goo.js'
 import { drawHeroOutline } from '../heroOutline.js';
 import { persp } from '../perspective.js';
 import { shadeBoxPersp } from '../levels3d.js';
-import { liftAt, hasLevels, levelH } from '../../dungeon/levels.js';
+import { liftAt, hasLevels, levelH, stairWalk } from '../../dungeon/levels.js';
 import { glRaw2D, glFx, glInBox } from '../glScene.js';
 import { spillBox, drawSpillGround, drawLevelMark, drawWarpColumn, drawWarpOrb } from './spills.js';
 import { paintTile, drawBox } from '../district3d.js';
@@ -232,6 +232,8 @@ export const unitRowMethods = {
     const k = Math.max(0, Math.min(1, ((rx - u0.fromX) * ddx + (ry - u0.fromY) * ddy) / (ddx * ddx + ddy * ddy)));
     const l0 = liftAt(map, u0.fromX, u0.fromY, PCq);
     const l1 = liftAt(map, u0.tx, u0.ty, PCq);
+    const rim = stairWalk(map, u0.fromX, u0.fromY, u0.tx, u0.ty);   // 段：足もとは、段の坂のとおり（平らな所では、上がり下がりしない。2026-12-28）
+    if (rim != null) { const lb = rim * levelH(map, PCq); return k < 0.5 ? l0 + (lb - l0) * k * 2 : lb + (l1 - lb) * (k * 2 - 1); }
     return l1 >= l0 ? l0 + (l1 - l0) * Math.min(1, k * 1.6) : l0 + (l1 - l0) * k * k;   // 上るときは早めに、飛び降りるときは落ちるように
   },
 

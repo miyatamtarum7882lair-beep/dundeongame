@@ -4,6 +4,7 @@
 //     見ていない床は描かない（暗いすき間＝通り道のまま。道を明かさない）
 //   ・上面：壁の天板と同じ高さ（WH）。テーマごとの絵（岩・苔・水晶の脈・鉄の格子・配管・崩れた本・桃色の大理石 …）
 //     配管・梁は、行・列ごとに決めて、となりのマスへ続く
+//   ・面（2026-12-28）：まだ見ていない床の側には、ふちから下の面も描く（下ほど闇に沈む）。上面だけだと、板が浮いて、壁とのあいだに穴があるように見えた
 //   ・飾り：上面に立つ小さな立体（水晶・石筍・鉄の檻・湯気・本の山・ろうそく …）。灯るものは、明かりの地図にも（voidLights）
 //   ・主人公の手前（南）の数マスは、壁と同じく透ける
 //   テーマは themeOf（ステージ・地形）で選ぶ。ステージ 2〜5 のテーマは、ほかのファイルから registerVoidTheme で足す
@@ -96,6 +97,9 @@ function exploredDist(map) {
   return d;
 }
 
+/** 見た所から何マスか（マップの中のマス） */
+export const seenDist = (map, x, y) => exploredDist(map)[y * map.w + x];
+
 /** そのマスに景色を描くか：距離（描かないなら -1） */
 function voidCellDist(map, x, y, R, th = null) {
   const { w, h } = map;
@@ -112,6 +116,32 @@ function voidCellDist(map, x, y, R, th = null) {
   }
   const d = exploredDist(map)[i] + out;
   return d <= R ? d : -1;
+}
+
+/** 景色の上面の絵（そのマスの） */
+export const voidCapAt = (map, x, y, T) => THEMES.get(voidThemeOf(map)).cap(x, y, T, map);
+/** まだ見ていないマスの、地面の明るさ（％。0：描かない＝闇）。上面より、ずっと暗い */
+export function voidDeep(map, x, y) {
+  const R = THEMES.get(voidThemeOf(map))?.R ?? 4, d = exploredDist(map)[y * map.w + x];
+  return Math.round(74 * Math.max(0, 1 - Math.max(0, d - 1) / (R + 1)));
+}
+
+/** まだ見ていない床・吹き抜けに面した側（西・東・南）：上面だけだと、板が宙に浮いて見える（2026-12-28） */
+function dropSides(map, x, y) {
+  const open = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return false; const i = yy * map.w + xx; return map.tiles[i] !== TILE.WALL || map.deco[i] !== DECO.NONE; };   // 街灯・家具のような低い物の側も（となりが背の高い壁なら、その天板に隠れるので、描いても見えない）
+  const w = open(x - 1, y), e = open(x + 1, y), s = open(x, y + 1);
+  return w || e || s ? { w, e, s } : null;
+}
+/** 上面のふちから下の、岩・建物の面。下ほど闇に沈む（底の道は、見るまで分からない）。k：ふちの明るさ */
+export function dropFace(P, img, ax, ay, bx, by, WH, T, k, a) {
+  const G = (x, y, h) => P.ground(x, y, h), deep = Math.min(WH, T * 2);
+  for (let n = 0, h0 = WH; h0 > WH - deep; n++) {
+    const h1 = Math.max(WH - deep, h0 - T), t0 = (WH - h0) / deep, t1 = (WH - h1) / deep;
+    const dark = (t) => k * (0.12 + 0.88 * (1 - t) ** 1.4), c0 = dark(t0), c1 = dark(t1), p = [c0, c0, c0, a], q = [c1, c1, c1, a];
+    glQuad(img, G(ax, ay, h0), G(bx, by, h0), G(bx, by, h1), G(ax, ay, h1), 0, 0, img.width, img.height * ((h0 - h1) / T), [p, p, q, q]);
+    h0 = h1;
+  }
+  if (WH > deep) glQuad(null, G(ax, ay, WH - deep), G(bx, by, WH - deep), G(bx, by, 0), G(ax, ay, 0), 0, 0, 0, 0, [0.02, 0.01, 0.03, a]);
 }
 
 // ---------------- 明かり（dungeonView.lightsPersp へ） ----------------
@@ -155,8 +185,15 @@ export function drawVoidRow(g, ctx) {
     if (!th.propsOnly) {
     const img = th.cap(x, y, T, map);
     const A = P.ground(x0, y0, WH), B = P.ground(x0 + T, y0, WH), C = P.ground(x0 + T, y0 + T, WH), D = P.ground(x0, y0 + T, WH);
-    if (gl) glQuad(img, A, B, C, D, 0, 0, img.width, img.height, [k, k, k, a]);
-    else {
+    const drop = th.cellOk ? null : dropSides(map, x, y);
+    if (gl) {
+      if (drop) {
+        if (drop.w && P.tx < x0) dropFace(P, img, x0, y0, x0, y0 + T, WH, T, k * 0.42, a);
+        if (drop.e && P.tx > x0 + T) dropFace(P, img, x0 + T, y0, x0 + T, y0 + T, WH, T, k * 0.5, a);
+      }
+      glQuad(img, A, B, C, D, 0, 0, img.width, img.height, [k, k, k, a]);
+      if (drop?.s) dropFace(P, img, x0, y0 + T, x0 + T, y0 + T, WH, T, k * 0.62, a);
+    } else {
       g.save();
       g.globalAlpha *= a;
       P.flat(g, img, 0, 0, img.width, img.height, x0, y0, x0 + T, y0 + T, WH, 2);

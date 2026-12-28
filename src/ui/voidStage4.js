@@ -3,7 +3,7 @@
 //   部屋と部屋のあいだ・屋敷の外（ui/voidScenery.js のテーマ m_manor）：屋敷の屋根の上を見下ろす
 //   上面は、いちばん近い部屋の種類で変わる（部屋ごとの屋根）：
 //     ふつう（客室・ホール・食堂・肖像画の回廊・寮）：桃紫のスレート瓦と金の棟
-//     庭園：生け垣の天辺と花壇／温室：ガラスの屋根（中に緑）
+//     庭園：生け垣の天辺（ui/relief/hedge.js。庭園の階は、通路の生け垣と同じ高さで、つづく）／温室：ガラスの屋根（中に緑）
 //     大浴場：青い瓦と湯気の出る天窓／書庫・研究室：暗い瓦と紫の天窓
 //     狐の社：檜皮葺と朱の棟／礼拝堂・音楽室：ステンドグラスの丸窓
 //     厨房・洗濯場：レンガと煙突／舞踏室：金の骨のガラスの丸屋根／時計塔：緑青の銅板と歯車／お仕置き部屋：鉄板とびょう
@@ -11,6 +11,7 @@
 import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } from './voidScenery.js';
 import { tileHash } from './mapRealism.js';
 import { glQuad } from './glScene.js';
+import { hedgeTopArt } from './relief/hedge.js';
 import { MANSION_ROOMS } from '../data/mansionRooms.js';
 
 const N = 8;
@@ -56,7 +57,7 @@ const FAMILY = {
   garden: 'hedge', greenhouse: 'glass', bath: 'bath', library: 'dark', lab: 'dark', shrine: 'shrine',
   chapel: 'rose', music: 'rose', kitchen: 'brick', laundry: 'brick', ballroom: 'dome', clock: 'copper', punish: 'iron'
 };
-const famAt = (map, x, y) => FAMILY[manorRoofKind(map, x, y)] ?? 'slate';
+const famAt = (map, x, y) => (roomsOf(map)?.theme === 'garden' ? 'hedge' : FAMILY[manorRoofKind(map, x, y)] ?? 'slate');   // 庭園の階は、どこも生け垣（屋根は無い。2026-12-28）
 
 // ---------------- 上面 ----------------
 function shingles(g, T, v, base, hi, lo, rows = 5) {
@@ -80,12 +81,6 @@ function capOf(fam, v, T) {
         shingles(g, T, v, '#4a3352', '#5d4266', '#2e1f36');
         if (v % 3 === 0) { g.fillStyle = '#c9a24a'; g.fillRect(0, T / 2 - 2, T, 4); g.fillStyle = '#ffe6a0'; g.fillRect(0, T / 2 - 2, T, 1); for (let k = 4; k < T; k += 12) { heartPath(g, k, T / 2 - 4, 2.4); g.fillStyle = '#c9a24a'; g.fill(); } }
         break;
-      case 'hedge': {
-        g.fillStyle = '#244a26'; g.fillRect(0, 0, T, T);
-        for (let k = 0; k < 26; k++) { const t1 = tileHash(v, k, 7111), t2 = tileHash(v, k, 7112); g.fillStyle = k % 3 ? '#3a7a3a' : '#4f9a48'; g.beginPath(); g.arc(t1 * T, t2 * T, 4 + (k % 4), 0, Math.PI * 2); g.fill(); }
-        if (v % 2 === 0) for (let k = 0; k < 7; k++) { g.fillStyle = ['#ff8cc8', '#ffd6ec', '#ff4fa3'][k % 3]; g.beginPath(); g.arc(tileHash(v, k, 7113) * T, tileHash(v, k, 7114) * T, 2, 0, Math.PI * 2); g.fill(); }
-        break;
-      }
       case 'glass': {
         g.fillStyle = '#1e3a2a'; g.fillRect(0, 0, T, T);
         for (let k = 0; k < 8; k++) { g.fillStyle = 'rgba(90,170,90,0.6)'; g.beginPath(); g.arc(tileHash(v, k, 7121) * T, tileHash(v, k, 7122) * T, 5, 0, Math.PI * 2); g.fill(); }
@@ -161,6 +156,7 @@ function capOf(fam, v, T) {
 }
 function capManor(x, y, T, map) {
   const fam = map ? famAt(map, x, y) : 'slate';
+  if (fam === 'hedge') return hedgeTopArt('rose', T, x, y);   // 庭園の生け垣と、同じ葉（つないで切れ目が出ない。2026-12-28）
   const v = Math.floor(tileHash(x, y, 7001) * N);
   return capOf(fam, v, T);
 }

@@ -214,11 +214,11 @@ function capTop(T) {
 }
 
 /** 壁 1 マス（鏡も） */
-export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false, style = 'stone', reflect = null, trim = null } = {}) {
+export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false, style = 'stone', reflect = null, trim = null, topAt = null } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 31) * 6);
   // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
-  const opts = { time, alpha, dim, WH, trim, torch: style !== 'hedge', faceImg: roomWall(T, v, style), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
+  const opts = { time, alpha, dim, WH, trim, topAt, torch: style !== 'hedge', faceImg: roomWall(T, v, style), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
   if (!(glSceneActive() && drawWallGL(map, x, y, T, P, cam, opts))) drawWallPersp(g, map, x, y, T, P, cam, opts);
   const mirror = map.decoAt?.(x, y) === DECO.MIRROR;
   if (!mirror || map.tileAt(x, y + 1) === TILE.WALL) return;

@@ -2,14 +2,14 @@
 // 庭園（2026-12-03）：月夜の、薔薇の西洋庭園。屋敷の中とは、はっきり別の場所に見えるように（狐の社の中庭とも別の趣）
 //   床：縞に刈りこんだ芝と、真ん中の十字の砂利道（石のふち）。花壇（踏むと甘い香り）は、土の盛りと薔薇の茂み
 //   囲い：赤いレンガの塀に、ツタと、つる薔薇。上は石の笠木
-//   生け垣（立体）：四角く刈った植え込みに、桃色・赤・白の薔薇。列の端には、丸い玉の飾り
+//   生け垣（立体。ui/relief/hedge.js）：四角く刈った植え込みに、桃色・赤・白の薔薇。すき間なくつながる。列の端には、丸い玉の飾り
 //   薔薇のアーチ（立体）：生け垣の切れ目（十字の道の出入り口）。下をくぐる。主人公が下・後ろにいると透ける
 //   街灯（立体）：生け垣の四すみ。黒い鉄の柱と、暖かい灯（明かりの元）
 //   シャンデリアは無し（月の明かり・街灯）
 //   x0, y0：マスの左上（カメラからの、ワールドの量）。P：persp（ui/perspective.js）
 import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.js';
-import { drawBox, drawBoxGL } from './district3d.js';
-import { artGL, boxGL, shadowGL } from './boxGL.js';
+import { drawHedgeBox } from './relief/hedge.js';
+import { artGL, boxGL } from './boxGL.js';
 import { glSceneActive } from './glScene.js';
 import { gpuWeakCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { hashRoom } from './cellHash.js';
@@ -205,30 +205,13 @@ function gardenCap(T) {
 export function gardenWallArt(T, WH, x, y) {
   return { face: gardenWallFace(T, WH, Math.floor(hashRoom(x, y, 13) * 4)), cap: gardenCap(T) };
 }
+/** 塀の外がわ：となりの生け垣（高さ base）より上に見えるレンガ（面の絵の、上から WH - base ぶん） */
+export function gardenOuterArt(T, WH, base, x, y) {
+  const v = Math.floor(hashRoom(x, y, 14) * 4);
+  return cachedArt(`garden:outer:${T}:${WH}:${base}:${v}`, T, WH - base, (g) => g.drawImage(gardenWallFace(T, WH, v), 0, 0));
+}
 
 // ---------------- 生け垣（立体）----------------
-function hedgeFace(T, H, v) {
-  return cachedArt(`garden:hedge:${T}:${H}:${v}`, T, H, (g) => {
-    g.fillStyle = '#2a5a26';
-    g.fillRect(0, 0, T, H);
-    for (let i = 0; i < 70; i++) {
-      g.fillStyle = ['#336a2c', '#3f7a34', '#24502a', '#4a8a3c'][i % 4];
-      g.beginPath(); g.ellipse(hashRoom(i, v, 1) * T, hashRoom(i, v, 2) * H, 4, 3, hashRoom(i, v, 3) * 3, 0, Math.PI * 2); g.fill();
-    }
-    for (let i = 0; i < 7; i++) rose(g, 5 + hashRoom(i, v, 5) * (T - 10), 6 + hashRoom(i, v, 6) * (H - 14), 3.4, ROSES[Math.floor(hashRoom(i, v, 7) * ROSES.length)]);
-  });
-}
-function hedgeTop(T, v) {
-  return cachedArt(`garden:hedgetop:${T}:${v}`, T, T, (g) => {
-    g.fillStyle = '#3a7430';
-    g.fillRect(0, 0, T, T);
-    for (let i = 0; i < 60; i++) {
-      g.fillStyle = ['#4a8a3c', '#336a2c', '#5a9a46'][i % 3];
-      g.beginPath(); g.ellipse(hashRoom(i, v, 11) * T, hashRoom(i, v, 12) * T, 4, 3, 0, 0, Math.PI * 2); g.fill();
-    }
-    for (let i = 0; i < 5; i++) rose(g, 6 + hashRoom(i, v, 15) * (T - 12), 6 + hashRoom(i, v, 16) * (T - 12), 3.4, ROSES[Math.floor(hashRoom(i, v, 17) * ROSES.length)]);
-  });
-}
 /** 丸く刈った玉（GPU で貼る絵。半径 r の 2.2 倍四方） */
 const hedgeBall = () => cachedArt('garden:ball', 88, 88, (g) => {
   const gr = g.createRadialGradient(30, 30, 4, 44, 44, 40);
@@ -253,45 +236,50 @@ export function gardenCorridorWallAt(exp, map, x, y) {
   }
   return open;
 }
+/** 生け垣の高さ：部屋の中の低いもの・通路ぞいと、部屋のあいだ */
+export const HEDGE_H = { low: 70, tall: 104 };
+const isGardenFloor = (exp) => exp?.mansion?.theme === 'garden';
+/** 部屋のあいだ・マップの外の上面の高さ：庭園の階は、通路の生け垣とつづきの、背の高い生け垣（2026-12-28。前は、塀と同じ高さの屋根が、生け垣の上に浮いていた）。ほかの階は null */
+export const gardenVoidH = (exp) => (isGardenFloor(exp) ? HEDGE_H.tall : null);
+/** その壁のマスの、上面の高さ（床・置き物は 0）。wall：ふつうの壁の高さ。高さのちがう所には、面を描く */
+export function gardenTopAt(exp, map, x, y, wall) {
+  const theme = isGardenFloor(exp);
+  if (x < 0 || y < 0 || x >= map.w || y >= map.h) return theme ? HEDGE_H.tall : wall;
+  const i = y * map.w + x, d = map.deco[i];
+  if (map.tiles[i] !== TILE.WALL) return 0;
+  if (d === DECO.HEDGE) return HEDGE_H.low;
+  if (d && d !== DECO.SHELF && d !== DECO.PORTRAIT) return 0;
+  return theme && !d && (!map.explored[i] || !map.edge[i] || gardenCorridorWallAt(exp, map, x, y)) ? HEDGE_H.tall : wall;
+}
 /** 庭園の通路（どの部屋でもない床） */
 const gardenCorridorAt = (exp, map, x, y) => exp?.mansion?.theme === 'garden' && map.tileAt(x, y) !== TILE.WALL && !(exp.mansion.kindMap?.[y * map.w + x] ?? 0);
 
-export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, H = 70, ball = true } = {}) {
+export function drawGardenHedgePersp(g, map, x, y, T, P, cam, { exp = null, alpha = 1, dim = false, H = HEDGE_H.low, ball = true, wall = 184 } = {}) {
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
-  const v = Math.floor(hashRoom(x, y, 3) * 4);
-  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
-  const face = hedgeFace(T, H, v);
-  const look = { cap: hedgeTop(T, v), face, sideImg: face, showW: open(-1, 0), showE: open(1, 0), showS: open(0, 1), inset: 4 };
+  const low = (dx, dy) => { const h = gardenTopAt(exp, map, x + dx, y + dy, wall); return h < H ? h : null; };
+  drawHedgeBox(g, P, x0, y0, T, x, y, { H, base: { w: low(-1, 0), e: low(1, 0), s: low(0, 1) }, alpha, tint: dim ? [0.55, 0.55, 0.55] : undefined });
   // 列の端：丸く刈った玉の飾り
-  const end = ball && [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => isHedgeLike(map, x + dx, y + dy)).length <= 1;
+  if (!ball || [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dy]) => isHedgeLike(map, x + dx, y + dy)).length > 1) return;
   const q = P.ground(x0 + T / 2, y0 + T / 2, H + 18);
   const r = 17 * q.s;
   if (glSceneActive()) {   // 2026-12-27：GPU が使えれば、壁といっしょにためる
     const K = { alpha, tint: dim ? [0.55, 0.55, 0.55] : null };
-    shadowGL(P, x0 + T / 2, y0 + T, T * 0.55, 8, 0.3, K);
-    if (drawBoxGL(P, x0, y0, T, H, look, K)) {
-      if (!end) return;
-      boxGL(P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18', undefined, K);
-      artGL(hedgeBall(), q.x - r * 1.1, q.y - r * 1.1, r * 2.2, r * 2.2, K);
-      return;
-    }
+    boxGL(P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18', undefined, K);
+    artGL(hedgeBall(), q.x - r * 1.1, q.y - r * 1.1, r * 2.2, r * 2.2, K);
+    return;
   }
   g.save();
   g.globalAlpha *= alpha;
   if (dim) g = dimPen(g);
-  shadowEllipse(g, P, x0 + T / 2, y0 + T, T * 0.55, 8, 0.3);
-  drawBox(g, P, x0, y0, T, H, look);
-  if (end) {
-    box(g, P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18');
-    const gr = g.createRadialGradient(q.x - r * 0.35, q.y - r * 0.35, r * 0.1, q.x, q.y, r);
-    gr.addColorStop(0, '#6aaa52');
-    gr.addColorStop(0.6, '#3f7a34');
-    gr.addColorStop(1, '#22481e');
-    g.fillStyle = gr;
-    g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fill();
-    rose(g, q.x + r * 0.3, q.y - r * 0.2, 3.2 * q.s, '#ff6fae');
-  }
+  box(g, P, x0 + T / 2 - 3, y0 + T / 2 - 3, x0 + T / 2 + 3, y0 + T / 2 + 3, H, H + 6, null, '#5a3a22', '#4a2a18');
+  const gr = g.createRadialGradient(q.x - r * 0.35, q.y - r * 0.35, r * 0.1, q.x, q.y, r);
+  gr.addColorStop(0, '#6aaa52');
+  gr.addColorStop(0.6, '#3f7a34');
+  gr.addColorStop(1, '#22481e');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fill();
+  rose(g, q.x + r * 0.3, q.y - r * 0.2, 3.2 * q.s, '#ff6fae');
   g.restore();
 }
 

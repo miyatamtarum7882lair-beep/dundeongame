@@ -1,5 +1,7 @@
 // File: src/ui/view/levelRows.js
 // DungeonView のメソッド：高い床・段・地下（掘り下げた所）の、手前の面・横の面・天板
+import { gardenVoidH } from '../garden3d.js';
+import { seenDist } from '../voidScenery.js';
 import { stairAt, hasLevels, levelH, levelAt, standTop } from '../../dungeon/levels.js';
 import { MANSION_SPAN } from '../dungeonRealism.js';
 import { stage1SpanStyle, chasmAt, drawChasmFloor, chasmGlowGL } from '../stage1Craft.js';
@@ -30,6 +32,7 @@ import { paintDeck } from '../relief/trimArt.js';
 import { drawStoneFloor } from '../stone/floor.js';
 import { drawBalconyTile } from '../stone/props.js';
 import { drawWallGL } from '../stone/gpu.js';
+const UNSEEN_FAR = 4;   // まだ見ていない高い床を、見た所から何マスまで描くか（部屋のあいだの上面と同じ）
 
 /**
  * 地面の切り口を描くマス（2026-12-18。cellarCapRow）：地上（高さ 0 以上）のマスのうち、北の 8 行・左右 2 列のどこかに地下があるもの。地図ごとに 1 度だけ作る
@@ -81,7 +84,8 @@ export const levelRowMethods = {
    *   低い床（湯船の通り道）：沈んだ床と内側の壁
    */
   /** 景色の上面の高さ（壁の天板と同じ） */
-  voidWH(map, PC, WH, mansion, brothel) {
+  voidWH(map, PC, WH, mansion, brothel, exp) {
+    if (mansion && gardenVoidH(exp) != null) return gardenVoidH(exp);   // 庭園の階：通路の生け垣とつづきの植え込み（2026-12-28）
     if (map.dcfg?.layout === 'district') return (PC.cityWallH ?? 128) * 0.85;   // 繁華街の屋内（天井の高さ。ui/district3d.js）
     return mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : WH;
   },
@@ -94,6 +98,12 @@ export const levelRowMethods = {
     if (k === 'mansion') return MANSION_SPAN[map.mansionLook] ?? 'marble';   // 2026-12-18：書庫は木・時計塔は鉄・社は朱塗り
     if (k === 'brothel') return 'rose';
     return stage1SpanStyle(map);
+  },
+
+  /** まだ見ていない高い床のうち、見た所の近く（2026-12-28）：暗い上面だけ描く。前は描かず、台の上に四角い穴が空いて、下の地面が見えていた */
+  unseenTop(map, x, y) {
+    const i = y * map.w + x;
+    return map.height?.[i] > 0 && map.tiles[i] !== TILE.WALL && map.deco[i] !== DECO.VOID && !map.frames?.has(i) && !stairAt(map, x, y) && !spanAt(map, x, y) && (this.cellarK ?? 0) < 0.02 && seenDist(map, x, y) <= UNSEEN_FAR;
   },
 
   levelsRowPersp(g, map, exp, y, xa, xb, camX, camY, time, kind = 'dungeon', cityT = null) {
@@ -147,7 +157,8 @@ export const levelRowMethods = {
     const xs = [];
     for (let x = xa; x <= xb; x++) {
       const i = y * map.w + x;
-      if (!inside(x, y) || !map.explored[i]) continue;
+      if (!inside(x, y)) continue;
+      if (!map.explored[i]) { if (glSceneActive() && this.unseenTop(map, x, y)) xs.push(x); continue; }
       if (map.tiles[i] === TILE.WALL && map.deco[i] !== DECO.RAIL && !(map.height?.[i] > 0) && !(map.deco[i] === DECO.WATER && map.height?.[i] < 0) && !(kind === 'meadow' && map.height?.[i] < 0 && map.deco[i] === DECO.NONE)) continue;   // 2026-12-18：草原の地下の、土と岩の柱・太い根も   // 2026-12-03：高台の上の置き物（壁）の下にも台。2026-12-18：地下の水路・水槽も
       if (levelAt(map, x, y) !== 0 || stairAt(map, x, y) || spanAt(map, x, y)) xs.push(x);
     }
@@ -173,7 +184,7 @@ export const levelRowMethods = {
         glFx(y, 1, this._farFog?.(y) ?? 0);
         const done = this.raisedBoxGL(map, exp, x, y, camX, camY, kind, RH, capOf, (ghost ? 0.22 : 1) * (this._farCut?.(y) ?? 1));
         glFx();
-        if (done) continue;
+        if (done || !map.explored[i]) continue;
       }
       if (st && onGpu && (under || (!ghost && st.bot >= 0)) && !spanAt(map, x, y)) {   // 2026-12-27：段・梯子も GPU で（前は 2D。1 マスごとに、ためた面を貼っていた）
         const al = (ghost ? (st.ladder ? 0.22 : 0.12) : 1) * (this._farCut?.(y) ?? 1);

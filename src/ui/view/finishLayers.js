@@ -9,6 +9,7 @@ import { castleWallStyle } from '../castleView.js';
 import { drawDistrictOver } from '../districtView.js';
 import { furnOf } from '../district3d.js';
 import { mansionTallAt } from '../mansion3d.js';
+import { gardenRoomAt, gardenTopAt, gardenVoidH } from '../garden3d.js';
 import { drawFirefliesPersp, treeAt } from '../meadow3d.js';
 import { drawAir, drawRain, drawLightField } from '../atmosphere.js';
 import { drawLighting, drawLightMap } from '../mapRealism.js';
@@ -60,7 +61,7 @@ export const finishLayerMethods = {
       if (meadow) return d === DECO.HEDGE ? (map.terrain === 'forest' ? 110 : T * 0.62) : treeAt(map, x, y) ? 170 : 0;
       if (city) return furnOf(d) || d === DECO.HEDGE ? 0 : wallHs;
       if (d === DECO.SHELF) return wallHs * (PC.shelfK ?? 0.6);
-      if (mansion) return !d || mansionTallAt(map, exp, x, y) ? wallHs : 0;
+      if (mansion) return !d || mansionTallAt(map, exp, x, y) ? (gardenRoomAt(exp, x, y) || gardenVoidH(exp) != null ? gardenTopAt(exp, map, x, y, wallHs) : wallHs) : 0;   // 庭園の生け垣は、塀より低い（2026-12-28）
       return d && d !== DECO.MIRROR && d !== DECO.HEDGE ? 0 : wallHs * (map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1);
     };
     viewZoom.pickWall = (sx, sy, floor) => this.pickWallPersp(map, sx, sy, camX, camYt, floor, wallTopAt, kindOf);

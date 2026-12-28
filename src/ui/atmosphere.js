@@ -349,10 +349,10 @@ function glassRoof(g, A, { xa, xb, ya, yb, T, time }) {
  *   マスの角・辺・まん中の明るさを小さな絵にして、なめらかに引きのばす。見えるようになった所は、ふわっと明るくなる
  */
 const fov = { map: null, k: null, t: 0, c: null, img: null };
-function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade }) {
+function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade, unseen = 1 }) {   // unseen：まだ見ていない所の暗さ（1：真っ暗。暗い地面を描くマップでは、うっすら見せる。2026-12-28）
   const w = map.w, h = map.h;
   const DIM = outdoor ? 0.42 : 0.5;
-  const val = (i) => (!map.explored[i] ? 1 : Math.max(map.visible[i] ? 0 : DIM, shade ? shade(i) : 0));   // shade：木の下のように、いつも暗い所
+  const val = (i) => (!map.explored[i] ? unseen : Math.max(map.visible[i] ? 0 : DIM, shade ? shade(i) : 0));   // shade：木の下のように、いつも暗い所
   if (fov.map !== map || !fov.k) { fov.map = map; fov.k = new Float32Array(w * h).fill(-1); fov.t = time; }
   const dt = Math.max(0, Math.min(0.1, time - fov.t));
   fov.t = time;
@@ -363,9 +363,9 @@ function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade }) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * w + x;
     const want = val(i);
-    K[i] = K[i] < 0 || want === 1 ? want : K[i] + (want - K[i]) * ease;
+    K[i] = K[i] < 0 || want >= unseen ? want : K[i] + (want - K[i]) * ease;
   }
-  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? (outdoor ? DIM : 1) : K[y * w + x]);
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? (outdoor ? DIM : unseen) : K[y * w + x]);
   const W = (xb - xa + 1) * 2 + 1, H = (yb - ya + 1) * 2 + 1;
   if (!fov.c) fov.c = document.createElement('canvas');
   if (fov.c.width !== W || fov.c.height !== H || !fov.img) { fov.c.width = W; fov.c.height = H; fov.img = fov.c.getContext('2d').createImageData(W, H); }

@@ -4,7 +4,7 @@
 //   いまは：梯子のマス＝梯子の足もとに立つ。上る＝梯子に手をかけ、横木を 1 本ずつ → ふちをまたいで、台の上へ。
 //     下りる＝ふちで背を向けて、横木を 1 本ずつ。落ちる＝ふちを蹴って、弧を描いて落ち、着地で沈む
 //   見た目だけ（どのマスにいるか・行けるかは dungeon/levels.js）。描くのは ui/view/vertMotion.js、番の長さは explore/heroActions.js
-import { hasLevels, ladderAt, levelAt, stairAt, standLow, standTop } from './levels.js';
+import { hasLevels, ladderAt, levelAt, stairAt, stairWalk, standLow, standTop } from './levels.js';
 import { clamp } from '../core/util.js';
 
 /** 秒：lead 梯子へ寄る・up／down 高さ 1 ごと・over ふちをまたぐ・most 長くても・hop ふちを蹴る高さ（px）・g 落ちる速さの増え方（px／秒²） */
@@ -13,7 +13,7 @@ export const CLIMB = { lead: 0.12, up: 0.13, down: 0.105, over: 0.2, most: 1.05,
 /**
  * (x0, y0) から (x1, y1) へ動くときの、縦の動き。ふつうに歩ける（段・同じ高さ・離れたマス）なら null
  *   { kind: 'up'｜'down'｜'drop', top, bot（段の数）, wx, wy（梯子の壁の向き） }
- *   落ちるのは、fromLv 段より高い所から（1 段の台を下りるのは、ただの 1 歩）
+ *   落ちるのは、fromLv 段より高い所から（1 段の台を下りるのは、ただの 1 歩）。段をそのまま上り下りするのは、1 マスで何段ぶん下りても、ただの歩き（stairWalk。2026-12-28）
  */
 export function verticalMove(map, x0, y0, x1, y1) {
   if (!hasLevels(map) || (x0 === x1 && y0 === y1)) return null;
@@ -24,6 +24,7 @@ export function verticalMove(map, x0, y0, x1, y1) {
   if (a && far === 1 && dx === -a.dx && dy === -a.dy && standLow(map, x1, y1) > a.bot) return { kind: 'up', top: a.top, bot: a.bot, wx: dx, wy: dy };
   const b = ladderAt(map, x1, y1);
   if (b && far === 1 && dx === b.dx && dy === b.dy && standLow(map, x0, y0) > b.bot) return { kind: 'down', top: b.top, bot: b.bot, wx: -dx, wy: -dy };
+  if (far === 1 && stairWalk(map, x0, y0, x1, y1) != null) return null;
   const h0 = a ? a.bot : stairAt(map, x0, y0) ? (standTop(map, x0, y0) + standLow(map, x0, y0)) / 2 : levelAt(map, x0, y0);
   const h1 = b ? b.bot : stairAt(map, x1, y1) ? (standTop(map, x1, y1) + standLow(map, x1, y1)) / 2 : levelAt(map, x1, y1);
   return h0 - h1 >= CLIMB.fromLv ? { kind: 'drop', top: h0, bot: h1, wx: 0, wy: 0 } : null;

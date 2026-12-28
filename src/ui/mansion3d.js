@@ -22,7 +22,6 @@ import { manorWallArt } from './manor3d.js';
 import { chapelRoomAt, chapelWallArt, drawPewPersp, drawAltarPersp, drawConfessPersp } from './chapel3d.js';
 import { greenhouseRoomAt, greenhouseWallArt, drawPlantPersp } from './greenhouse3d.js';
 import { ballroomWallArt, drawCandelabraPersp } from './ballroom3d.js';
-import { gardenCorridorWallAt } from './garden3d.js';
 import { musicRoomAt, musicWallArt, drawPianoPersp, drawHarpPersp } from './music3d.js';
 import { diningRoomAt, diningWallArt, drawDiningChairPersp } from './dining3d.js';
 import { kitchenWallArt } from './kitchen3d.js';
@@ -32,7 +31,7 @@ import { punishWallArt, drawHeartCagePersp } from './punish3d.js';
 import { dormRoomAt, dormWallArt, drawBunkPersp, drawWardrobePersp } from './dorm3d.js';
 import { clockRoomAt, clockWallArt, drawCogPersp, drawGrandClockPersp } from './clock3d.js';
 import { laundryRoomAt, laundryWallArt, drawSheetPersp, drawTubPersp } from './laundry3d.js';
-import { gardenRoomAt, gardenWallArt, drawGardenHedgePersp, drawGardenLampPersp, drawRoseArchPersp } from './garden3d.js';
+import { gardenRoomAt, gardenWallArt, gardenCorridorWallAt, gardenOuterArt, gardenTopAt, gardenVoidH, HEDGE_H, drawGardenHedgePersp, drawGardenLampPersp, drawRoseArchPersp } from './garden3d.js';
 import { wallTrimGL, trimOfStyle, COURT_TRIM, WALL_TRIM } from './relief/wallTrim.js';
 import { canMake } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
@@ -130,6 +129,23 @@ function drawSpritePersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim = false
   g.restore();
 }
 
+/**
+ * 庭園の階の塀の、外がわ（2026-12-28）：となりの生け垣・部屋のあいだの植え込みは、塀より低い。その上に見えるレンガの面
+ *   前は「となりも壁だから」と描いていなかった（塀の横と裏が抜けて、上面だけが宙に浮いて見えた）。戻り値：open 出っぱりを付ける辺・boxes 面ごとの drawBox の形（無ければ null）
+ */
+function outerSides(exp, map, x, y, T, WH, wallAt) {
+  const low = (dx, dy) => { const h = wallAt(dx, dy) ? gardenTopAt(exp, map, x + dx, y + dy, WH) : WH; return h < WH ? h : null; };
+  const w = low(-1, 0), e = low(1, 0), s = low(0, 1);
+  if (w == null && e == null && s == null) return null;
+  const boxes = [];
+  for (const [b, side] of [[w, 'W'], [e, 'E'], [s, 'S']]) {
+    if (b == null) continue;
+    const img = gardenOuterArt(T, WH, b, x, y);
+    boxes.push({ cap: null, face: img, sideImg: img, [`show${side}`]: true, [`base${side}`]: b });
+  }
+  return { open: { w: w != null, e: e != null, s: s != null, n: low(0, -1) != null }, boxes };
+}
+
 /** 屋敷の 1 マス（壁・置き物）を遠近で。WH：壁の高さ */
 export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, base = 0 } = {}) {
   if (!canMake()) return;
@@ -204,23 +220,24 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   if (d === DECO.WATER) { if (bathRoomAt(exp, x, y)) drawBathSteamPersp(g, map, x, y, T, P, cam, time, { alpha, dim }); return; }   // 湯船は床の絵で。大浴場は、立ちのぼる湯気（2026-12-03）
   if (d === DECO.TABLE) return;   // 床の段で描く（お茶の席）
   if (d === DECO.DESK) { drawDeskPersp(g, PL, x * T - cam.x, y * T - cam.y, T, time, { alpha, dim }); return; }   // 書庫の読書机（2026-12-03）
-  if (d === DECO.HEDGE) { (gardenRoomAt(exp, x, y) ? drawGardenHedgePersp : drawHedgePersp)(g, map, x, y, T, PL, cam, { alpha, dim }); return; }   // 庭園は、薔薇の植え込み（2026-12-03）
+  if (d === DECO.HEDGE) { (gardenRoomAt(exp, x, y) ? drawGardenHedgePersp : drawHedgePersp)(g, map, x, y, T, PL, cam, { exp, alpha, dim, wall: WH }); return; }   // 庭園は、薔薇の植え込み（2026-12-03）
   if (d === DECO.SHELF) {
     if (libraryRoomAt(exp, x, y)) drawBookcasePersp(g, map, x, y, T, PL, cam, { alpha, dim, WH });   // 書庫の立体の本棚（2026-12-03）
     else drawWallPersp(g, map, x, y, T, P, cam, { time, alpha, dim, shelf: true, WH: WH * 0.8 });
     return;
   }
-  if (!d && gardenCorridorWallAt(exp, map, x, y)) { drawGardenHedgePersp(g, map, x, y, T, PL, cam, { alpha, dim, H: 104, ball: false }); return; }   // 庭園の階の通路：背の高い生け垣のあいだ（2026-12-03）
+  if (!d && gardenCorridorWallAt(exp, map, x, y)) { drawGardenHedgePersp(g, map, x, y, T, PL, cam, { exp, alpha, dim, H: HEDGE_H.tall, ball: false, wall: WH }); return; }   // 庭園の階の通路：背の高い生け垣のあいだ（2026-12-03）
   if (d === DECO.RAIL) { drawRailPersp(g, map, x, y, T, P, cam, { dim, base }); return; }   // base：回廊の縁の台の上に立つ
-  // 壁紙の壁
+  // 壁紙の壁（となりが地下の柱・格子なら、そちらの側にも面を描く。2026-12-28）
   const wallAt = (dx, dy) => {
     const xx = x + dx;
     const yy = y + dy;
     if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return true;
     const k = yy * map.w + xx;
-    return map.tiles[k] === TILE.WALL && !isProp(map, xx, yy) && map.deco[k] !== DECO.WATER && map.deco[k] !== DECO.TABLE && map.deco[k] !== DECO.HEDGE && map.deco[k] !== DECO.RAIL;
+    return map.tiles[k] === TILE.WALL && !(map.height?.[k] < 0) && !isProp(map, xx, yy) && map.deco[k] !== DECO.WATER && map.deco[k] !== DECO.TABLE && map.deco[k] !== DECO.HEDGE && map.deco[k] !== DECO.RAIL;
   };
   const southOpen = !wallAt(0, 1);
+  const outer = gardenVoidH(exp) == null ? null : outerSides(exp, map, x, y, T, WH, wallAt);   // 庭園の階：塀の外がわ（2026-12-28）
   // 肖像画（2026-12-03）：壁の模様には入れない（高い壁で縦に伸びて、額縁と中身・天板の絵がずれていた）。あとで、手前の面に額縁ごと立てる
   const portrait = d === DECO.PORTRAIT;
   const wallMap = portrait ? { ...map, deco: { [i]: 0 }, w: map.w } : map;
@@ -243,8 +260,13 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
     const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;
     if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: roomArt?.side ?? fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
       // 2026-12-27：回りぶち・角の柱・土台を、出っぱらせる（ui/relief/wallTrim.js）
-      wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, court ? COURT_TRIM : wallOfKindAt(exp, map, 'portrait', x, y) ? null : trimOfStyle(view.reliefAt(map, exp, x, y, 'mansion', levelH(map, view.B.render.persp)), WALL_TRIM.mansion),   // 肖像画のマスは 2D で描くので、その壁には付けない（1 マスおきに途切れる）
-        { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { alpha: al, tint: dim ? SHADE01(0.5) : undefined, bare: Boolean(d) });
+      const trim = court ? COURT_TRIM : wallOfKindAt(exp, map, 'portrait', x, y) ? null : trimOfStyle(view.reliefAt(map, exp, x, y, 'mansion', levelH(map, view.B.render.persp)), WALL_TRIM.mansion);   // 肖像画のマスは 2D で描くので、その壁には付けない（1 マスおきに途切れる）
+      const tk = { alpha: al, tint: dim ? SHADE01(0.5) : undefined, bare: Boolean(d) };
+      wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, tk);
+      if (outer) {
+        for (const b of outer.boxes) drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, b, { alpha: al, dim: dim ? 0.5 : 0 });
+        if (trim) wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, { roof: trim.roof }, outer.open, { x, y }, tk);
+      }
       if (southOpen && torchAt(map, x, y) && !court && !roomArt?.noTorch) {
         const dc = dim ? SHADE01(0.5) : [1, 1, 1];
         glSconce(P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104)), time, x * 31 + y, true, [dc[0], dc[1], dc[2], al]);
@@ -256,6 +278,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   // 透ける壁（主人公の手前）：明るい壁（大浴場の大理石）は、薄くしても目立つので、もっと薄く（2026-12-03）
   if (alpha < 1) g.globalAlpha = roomArt?.bright ? alpha * alpha * 0.5 : alpha;
   drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, { cap, face, sideColor: '#2a1024', sideImg: roomArt?.side ?? faceAll, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true });
+  if (outer) for (const b of outer.boxes) drawBox(g, P, x * T - cam.x, y * T - cam.y, T, WH, b);
   // 三本の枝の燭台（2026-12-03）：ところどころの壁に。明かり（dungeonView の明かりの地図）の元
   if (portrait && southOpen) {
     // 構えている（投げキッスの前）：片目をつむって、手のひらを差し出す。額のまわりが桃色に光る

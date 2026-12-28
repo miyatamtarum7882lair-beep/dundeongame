@@ -2,7 +2,7 @@
 // 石の迷宮の見た目：遠近で描く壁・鉄格子・手すり
 //   P：persp（カメラ）。座標は寄っていない画面の座標（ワールド − カメラ）。cam：{ x, y }（カメラ）
 //   壁は、高さ WH の箱：上面（天板）・手前の面（南）・横の面（カメラの側に向いているときだけ）
-import { cached, RISE, solidAt } from '../dungeon3d.js';
+import { cached, RISE, solidAt, sunkAt } from '../dungeon3d.js';
 import { tileHash } from '../mapRealism.js';
 import { drawShelfFace, faceTile, FACE_VARIANTS, capTile, CAP_VARIANTS, paintCapEdge, torchAt } from './walls.js';
 import { canMake } from '../../core/util.js';
@@ -53,9 +53,10 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   const x1 = x0 + T;
   const y0 = y * T - cam.y;
   const y1 = y0 + T;
-  const face = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
-  const westOpen = !solidAt(map, x - 1, y);
-  const eastOpen = !solidAt(map, x + 1, y);
+  const face = (map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL) || (sunkAt(map, x, y + 1) && !sunkAt(map, x, y));
+  const up = !sunkAt(map, x, y);   // 地上の壁：となりが地下の物なら、床が開いているのと同じ
+  const westOpen = !solidAt(map, x - 1, y) || (up && sunkAt(map, x - 1, y));
+  const eastOpen = !solidAt(map, x + 1, y) || (up && sunkAt(map, x + 1, y));
   const showW = westOpen && P.tx < x0;
   const showE = eastOpen && P.tx > x1;
   const tall = Math.max(1, Math.round(WH / RISE));   // 壁の高さが、絵の何段ぶんか

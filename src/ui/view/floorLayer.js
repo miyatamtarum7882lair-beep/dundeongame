@@ -9,7 +9,7 @@ import { eastStill, isEast } from '../east3d.js';
 import { academyStill, isAcademy } from '../academy3d.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictUnder } from '../districtView.js';
 import { drawStreetTile } from '../street3d.js';
-import { furnOf } from '../district3d.js';
+import { buildingAt, furnOf } from '../district3d.js';
 import { drawMeadowGround, meadowGroundSig, paintMeadowGround, drawMeadowSky, treeAt } from '../meadow3d.js';
 import { drawVoidTile, drawCastleFloorAnim } from '../castleView.js';
 import { castlePropAt } from '../castle3d.js';
@@ -32,6 +32,7 @@ import { drawTorchPools } from '../stone/light.js';
 import { paintPoolTile, poolAnim } from '../stone/props.js';
 import { isPool } from '../poolWater.js';
 import { shoreOver, landEdge, isWet } from '../relief/shore.js';
+import { voidThemeOf, voidDeep, voidCapAt } from '../voidScenery.js';
 
 /** 床の段 */
 export const floorLayerMethods = {
@@ -41,13 +42,15 @@ export const floorLayerMethods = {
     const gf = this.floorPaper(F);
     const moving = F.moving = { rose: [], pool: [], runes: [] };   // 動く所を、あとでまとめて描くマス（屋敷の大浴場・ほかの湯船・魔法陣。[x, y, x, y, …]）
     const cell = F.mansion ? this.mansionFloorCell : F.city ? this.cityFloorCell : F.meadow ? null : F.brothel ? this.castleFloorCell : this.stoneFloorCell;
+    const deep = F.deep = !F.skyOn && !F.garden && !F.under && voidThemeOf(map);
     (this.floorRing ??= new FloorRing()).begin(gf, map, F.T, xa, xb, ya, yb);   // 前のコマと同じ床を、まとめて写す（2026-12-27）
     for (let y = ya; y <= yb; y++) {
       for (let x = xa; x <= xb; x++) {
         if (!cell) { this.meadowFloorCell(F, gf, x, y); continue; }
         if (F.city && (x < 0 || y < 0 || x >= map.w || y >= map.h)) continue;
         const i = y * map.w + x;
-        if (map.explored[i]) cell.call(this, F, gf, x, y, i);   // 城門前のまだ見ていない所は、暗い芝（先に模様で一度に塗ってある。gardenFogFill）
+        if (map.explored[i]) cell.call(this, F, gf, x, y, i);
+        else if (deep) this.deepCell(gf, map, x, y);   // 城門前のまだ見ていない所は、暗い芝（先に模様で一度に塗ってある。gardenFogFill）
       }
     }
     if (this.floorRing) this.floorRing.gf = null;
@@ -56,6 +59,17 @@ export const floorLayerMethods = {
     if (moving.runes.length) drawRunes(gf, map, moving.runes, F.T, F.time);
     this.floorLight(F, gf);
     this.floorMarks(F, gf);
+  },
+
+  /**
+   * まだ見ていない所の地面（2026-12-28）：その景色（ui/voidScenery.js）の岩・屋根・植え込みを、暗く。
+   *   前は真っ黒で、主人公の手前で壁が溶けた所と、まだ見ていない通路が、床に空いた四角い穴に見えた
+   */
+  deepCell(gf, map, x, y) {
+    const T = this.B.tile.size, k = voidDeep(map, x, y);
+    if (!k) return;
+    const paint = (g) => { g.drawImage(voidCapAt(map, x, y, T), x * T, y * T, T, T); g.fillStyle = `rgba(4,1,8,${(1 - k / 100).toFixed(2)})`; g.fillRect(x * T, y * T, T, T); };
+    if (!(this.floorRing.gf === gf && this.floorRing.draw(x, y, 1e6 + k, paint))) paint(gf);
   },
 
   /** 床を描く裏の絵（まだ見ていない地面の色で塗ってある） */
@@ -192,7 +206,7 @@ export const floorLayerMethods = {
   floorLight(F, gf) {
     const { exp, map, A, T, PC, time, xa, xb, ya, yb, camX, camYt, meadow, city, mansion, brothel, under, RL } = F;
     // 影（太陽・月の向き）・雲の影・木漏れ・見えていない所の暗さ（2026-12-24）。灯りの光だまりは、この上に
-    if (A) drawFloorAtmos(gf, A, { map, xa, xb, ya, yb, T, time, fog: F.fogRgb, outdoor: F.openAir && !under, solid: solidOf(map, { treeAt: meadow ? treeAt : null, furnOf: city ? furnOf : null }), orb: this._orb, scaleAt: (wy) => persp.scaleAtY(wy - camYt), cx: persp.tx + camX, sx: persp.SX, shade: meadow ? (i) => (map.tiles[i] === TILE.WALL && treeAt(map, i % map.w, Math.floor(i / map.w)) ? 0.5 : 0) : null });
+    if (A) drawFloorAtmos(gf, A, { unseen: F.deep ? 0.62 : 1, map, xa, xb, ya, yb, T, time, fog: F.fogRgb, outdoor: F.openAir && !under, solid: solidOf(map, { treeAt: meadow ? treeAt : null, furnOf: city ? furnOf : null }), orb: this._orb, scaleAt: (wy) => persp.scaleAtY(wy - camYt), cx: persp.tx + camX, sx: persp.SX, shade: meadow ? (i) => (map.tiles[i] === TILE.WALL && treeAt(map, i % map.w, Math.floor(i / map.w)) ? 0.5 : 0) : null });
     // 窓の光（2026-12-24。ui/windowLight.js）：北の壁の窓から、窓の形の光が床に落ちる
     this._wins = F.winL = A && !A.outdoor && !meadow && !under ? windowsOf(map, exp, { T, WH: city ? PC.cityWallH ?? 236 : mansion ? PC.mansionWallH ?? 184 : PC.brothelWallH ?? 184, mirrored: RL ? (x, y) => mirrorAt(map, RL, T, x, y) : null }) : null;
     if (F.winL) drawWindowPools(gf, map, A, F.winL, { T, xa, xb, ya, yb, time });
@@ -221,6 +235,23 @@ export const floorLayerMethods = {
     drawShots(gf, exp, T, time, 'ground', flatPlace, liftG);
   },
 
+  /**
+   * 外の街区の、建物の中の地面を暗く（2026-12-28）：主人公のまわりで手前の建物が溶けた所から、遠くのもやと夕焼けが見えて、建物に穴が空いて見えた
+   */
+  insideBuildings(F) {
+    const { g, map, T, camX, camYt, xa, xb, ya, yb, cityT } = F;
+    g.beginPath();
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+      if (!buildingAt(map, x, y, cityT)) continue;
+      const x0 = x;
+      while (x < xb && buildingAt(map, x + 1, y, cityT)) x++;
+      [[x0, y], [x + 1, y], [x + 1, y + 1], [x0, y + 1]].forEach(([a, b], k) => { const p = persp.ground(a * T - camX, b * T - camYt); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); });
+      g.closePath();
+    }
+    g.fillStyle = 'rgba(13,8,24,0.84)';
+    g.fill();
+  },
+
   /** 空と、遠近で貼った床。そのあとに、低い霧・城の吹き抜け */
   drawGround(F) {
     const { g, exp, map, A, T, lw, lh, camX, camY, camYt, time, bd, skyOn, meadow, garden, cellarK, under, xa, xb, ya, yb } = F;
@@ -236,6 +267,7 @@ export const floorLayerMethods = {
       if (garden) drawCastleSilhouette(g, lw, hzY, camX, time);
       paste(null);
       drawHaze(g, A, lw, lh, hzY);
+      if (F.outdoorCity && cellarK < 0.5) this.insideBuildings(F);
     } else if (meadow || garden) {
       // 草原（2026-12-02）・城門前（2026-12-06）：奥を黒で埋めない。夜空・遠い森・地平のもや（城門前は、見上げる城の影も）
       drawMeadowSky(g, lw, top, camX, time);

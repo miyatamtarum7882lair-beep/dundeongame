@@ -38,5 +38,8 @@ export function solidAt(map, x, y) {
   return d !== DECO.WATER && d !== DECO.BARS && d !== DECO.RAIL && d !== DECO.TABLE;
 }
 
+/** 地下の物（格子・仕切り・樽）のマスか：地上の壁からは、床の下（そちらの側にも、壁の面を描く。2026-12-28） */
+export const sunkAt = (map, x, y) => Boolean(map.height && x >= 0 && y >= 0 && x < map.w && y < map.h && map.height[y * map.w + x] < 0);
+
 // ---------------- 下り階段（出口） ----------------
 

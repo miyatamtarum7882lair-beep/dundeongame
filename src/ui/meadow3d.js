@@ -6,7 +6,7 @@
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { drawCaveFloor } from './meadowCave.js';
-import { shadeBoxPersp } from './levels3d.js';
+import { drawHedgeBox } from './relief/hedge.js';
 import { canMake } from '../core/util.js';
 import { artCache } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
@@ -630,77 +630,11 @@ export function drawTreePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false,
   }
 }
 
-/** 花の生け垣（遠近）：低い箱。手前の面と上面に葉と花 */
-function hedgeFace(T) {
-  return cached(`hedgeFace:${T}`, T, 40, (g) => {
-    g.fillStyle = '#2f6a2c';
-    g.fillRect(0, 0, T, 40);
-    for (let i = 0; i < 60; i++) {
-      const k = tileHash(i, 3, 1601);
-      g.fillStyle = k < 0.4 ? '#245624' : k < 0.8 ? '#3f8536' : '#58a346';
-      g.fillRect(Math.floor(tileHash(i, 1, 1602) * T), Math.floor(tileHash(i, 2, 1603) * 40), 3, 3);
-    }
-    const cols = ['#ff9dcc', '#ffffff', '#ffb0e0', '#ff6fa8'];
-    for (let i = 0; i < 9; i++) {
-      g.fillStyle = cols[i % cols.length];
-      g.fillRect(Math.floor(tileHash(i, 5, 1604) * (T - 3)), Math.floor(tileHash(i, 6, 1605) * 34), 3, 3);
-    }
-    const ao = g.createLinearGradient(0, 28, 0, 40);
-    ao.addColorStop(0, 'rgba(0,0,0,0)');
-    ao.addColorStop(1, 'rgba(0,0,0,0.45)');
-    g.fillStyle = ao;
-    g.fillRect(0, 28, T, 12);
-  });
-}
-function hedgeTop(T) {
-  return cached(`hedgeTop:${T}`, T, T, (g) => {
-    g.fillStyle = '#3a7d36';
-    g.fillRect(0, 0, T, T);
-    for (let i = 0; i < 90; i++) {
-      const k = tileHash(i, 7, 1606);
-      g.fillStyle = k < 0.35 ? '#2c6430' : k < 0.8 ? '#4f9a43' : '#7fc05a';
-      g.fillRect(Math.floor(tileHash(i, 8, 1607) * T), Math.floor(tileHash(i, 9, 1608) * T), 3, 3);
-    }
-    const cols = ['#ff9dcc', '#ffffff', '#fff07a', '#ff6fa8'];
-    for (let i = 0; i < 12; i++) {
-      g.fillStyle = cols[i % cols.length];
-      g.fillRect(Math.floor(tileHash(i, 10, 1609) * (T - 4)), Math.floor(tileHash(i, 11, 1610) * (T - 4)), 4, 4);
-    }
-  });
-}
+/** 花の生け垣（遠近）：低い植え込み（ui/relief/hedge.js）。となりの生け垣とは、すき間なくつながる（2026-12-28。前は、南北に 12 ずつ空いていた） */
 export function drawHedgePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
-  const H = T * 0.62;
-  const x0 = x * T - cam.x;
-  const y0 = y * T - cam.y + 6;
-  const x1 = x0 + T;
-  const y1 = y0 + T - 12;
-  const hedge = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.HEDGE && map.tileAt(x + dx, y + dy) === TILE.WALL;
-  if (glSceneActive()) {
-    const t = dim ? 0.6 : 1;
-    const sideC = [(0x24 / 255) * t, (0x56 / 255) * t, (0x24 / 255) * t, alpha];
-    const side = (sx) => glQuad(null, P.ground(sx, y0, H), P.ground(sx, y1, H), P.ground(sx, y1, 0), P.ground(sx, y0, 0), 0, 0, 0, 0, sideC);
-    if (!hedge(-1, 0) && P.tx < x0) side(x0);
-    if (!hedge(1, 0) && P.tx > x1) side(x1);
-    glQuad(hedgeTop(T), P.ground(x0, y0, H), P.ground(x1, y0, H), P.ground(x1, y1, H), P.ground(x0, y1, H), 0, 0, T, T, [t, t, t, alpha]);
-    if (!hedge(0, 1)) glQuad(hedgeFace(T), ...P.front(x0, x1, y1, H), 0, 0, T, 40, [t, t, t, alpha]);
-    return;
-  }
-  g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
-  const side = (sx) => {
-    const a = P.ground(sx, y0, H), b = P.ground(sx, y1, H), c = P.ground(sx, y1, 0), d = P.ground(sx, y0, 0);
-    g.fillStyle = '#245624';
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.fill();
-  };
-  if (!hedge(-1, 0) && P.tx < x0) side(x0);
-  if (!hedge(1, 0) && P.tx > x1) side(x1);
-  // 上面
-  const top = hedgeTop(T);
-  P.flat(g, top, 0, 0, T, T, x0, y0, x1, y1, H);   // 2026-12-04：外形で切りぬいて（ギザギザを無くした）
-  // 手前の面
-  if (!hedge(0, 1)) P.board(g, hedgeFace(T), x0, x1, y1, H);
-  if (dim) shadeBoxPersp(g, P, x0, y0, x1, y1, 0, H, 'rgba(0,0,0,0.4)');
-  g.restore();
+  const low = (dx, dy) => (map.decoAt?.(x + dx, y + dy) === DECO.HEDGE && map.tileAt(x + dx, y + dy) === TILE.WALL ? null : 0);
+  const k = dim ? 0.6 : 1;
+  drawHedgeBox(g, P, x * T - cam.x, y * T - cam.y, T, x, y, { kind: 'meadow', H: Math.round(T * 0.62), base: { w: low(-1, 0), e: low(1, 0), s: low(0, 1) }, north: low(0, -1) == null ? 0 : 6, alpha, tint: [k, k, k] });
 }
 
 /** 草むらの葉（遠近）：マスの奥の列（front=false）と、手前の列（front=true。キャラの足もとを隠す） */

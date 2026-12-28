@@ -6,6 +6,7 @@
 //   家具（噴水・屋台・カウンター・ソファ・テーブル・樽・小屋・がらくた・がれき）：種類ごとの高さの箱。上面は、いままでの真上からの絵
 //   まだ見ていない外の街区の奥は、建物の屋根が並ぶ（見たマスの近くだけ）
 import { drawDistrictWall, drawDistrictCeiling, districtIndoor } from './districtView.js';
+import { seenDist } from './voidScenery.js';
 import { glQuad, glSceneActive, glInvalidate, glSceneDebug } from './glScene.js';
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
@@ -158,13 +159,10 @@ export function buildingAt(map, x, y, terrain) {
     if (map.explored[y * map.w + x]) return true;
   }
   if (districtIndoor(terrain)) return false;
-  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-    const xx = x + dx;
-    const yy = y + dy;
-    if (xx >= 0 && yy >= 0 && xx < map.w && yy < map.h && map.explored[yy * map.w + xx] && map.tiles[yy * map.w + xx] !== TILE.WALL) return true;
-  }
-  return false;
+  if (!inside) return buildingAt(map, Math.max(0, Math.min(map.w - 1, x)), Math.max(0, Math.min(map.h - 1, y)), terrain);   // マップの外：ふちの建物のつづき（2026-12-28。前は、見た床から 2 マスまでで、下のはしに立つと、手前の屋根が帯のように浮いて見えた）
+  return seenDist(map, x, y) <= BUILD_FAR;
 }
+const BUILD_FAR = 4;   // まだ見ていない建物を、見た所から何マスまで建てるか（部屋のあいだの上面と同じ。ui/voidScenery.js）
 
 /** 平らな面（高さ h）に、T×T の絵を細切れで貼る */
 //   2026-12-04：外形で切りぬいて貼る（perspective.flat。遠くの面の辺のギザギザを無くした）
@@ -373,11 +371,12 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const deco = inside ? map.deco[i] : 0;
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
+  const out = !districtIndoor(terrain);   // 外：まだ建っていない（遠くて描いていない）となりの側にも、面を描く。屋根だけが宙に浮かないように（2026-12-28）
   const wallAt = (dx, dy) => {
     const xx = x + dx;
     const yy = y + dy;
-    if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return true;
-    return map.tiles[yy * map.w + xx] === TILE.WALL && !FURN[map.deco[yy * map.w + xx]] && map.deco[yy * map.w + xx] !== DECO.HEDGE;
+    if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return out ? buildingAt(map, xx, yy, terrain) : true;
+    return map.tiles[yy * map.w + xx] === TILE.WALL && !(map.height?.[yy * map.w + xx] < 0) && !FURN[map.deco[yy * map.w + xx]] && map.deco[yy * map.w + xx] !== DECO.HEDGE && (!out || buildingAt(map, xx, yy, terrain));
   };
   // 2026-12-04：建物・部屋の壁は、GPU が使えれば GPU にためる（ui/glScene.js）。絵はマスごとに覚えたもの（tileArt）
   if (!FURN[deco] && glSceneActive()) {
