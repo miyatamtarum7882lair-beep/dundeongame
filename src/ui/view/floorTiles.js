@@ -482,7 +482,7 @@ export const floorTileMethods = {
     const i = y * map.w + x;
     const t = map.tiles[i];
     const dk = map.deco[i];
-    if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL && !(dk === DECO.HEDGE && this._crypt)) { if (persp3d) drawWallFoot(g, map, x, y, T); return; }   // 根と蔦の帳の下は床（2026-12-10）
+    if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL && !(dk === DECO.HEDGE && this._crypt)) { if (persp3d) drawWallFoot(g, map, x, y, T); return; }   // 根と蔦の格子のまわりは床（2026-12-10）
     const sp0 = this._crypt && map.height ? spanAt(map, x, y) : null;
     if (t === TILE.STAIRS && persp3d) drawStoneFloor(g, x, y, T);   // 遠近では、口と段を立体で（drawStairwellPersp。2026-12-15）
     else if (t === TILE.STAIRS) drawStairsDown(g, x, y, T, time);

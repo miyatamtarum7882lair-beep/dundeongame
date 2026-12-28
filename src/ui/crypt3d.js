@@ -1,6 +1,7 @@
 // File: src/ui/crypt3d.js
 // ステージ 1（桃色の地下迷宮）の作りこみ（2026-12-08）
-//   壁の飾り：手前の面に、桃色の旗・燭台の窪み・鎖・桃色の水晶・閉ざされた扉・花の蔦・ハートの浮き彫り
+//   壁の飾り：手前の面に、桃色の旗・燭台の窪み・鎖・桃色の水晶・高い所の格子の小窓・花の蔦・ハートの浮き彫り
+//     2026-12-29：「閉ざされた扉」はやめた。人の大きさの扉で、下から光がもれていて、入れる部屋に見えた。壁の飾りに、入口に見える物（人の大きさの扉・暗いアーチ）は置かない
 //     絵は 1 度だけ作って（2 倍の細かさ）、壁の手前の面に貼る（GPU でも 2D でも）。窪みのろうそく・水晶は、ゆらめく光を足す
 //   床の飾り：大きな部屋の古い絨毯・桃色の魔法陣・花びら・溶けたろうそく・水たまり・小石・壁ぎわの苔・排水の格子
 //     床は、覚えた絵（tileSlot）に描くので、毎フレームは描かない
@@ -14,7 +15,7 @@ import { torchAt } from './stone/walls.js';
 import { SHADE01 } from './stone/gpu.js';
 
 const PH = 212;   // 飾りを貼る高さ（ワールドの量）。天井の高い広間でも、下から PH まで。2026-12-15：176 → 212（壁を人より高くした：balance persp.dungeonWallH）
-const OFF = PH - 176;   // 176 の高さで描いた飾りを、床からの高さはそのままに、下へずらす量（旗と扉は除く：旗は上から吊る・扉は床から人より高く）
+const OFF = PH - 176;   // 176 の高さで描いた飾りを、床からの高さはそのままに、下へずらす量（旗と小窓は除く：旗は上から吊る・小窓は、人の頭より高い所）
 const SC = 2;     // 絵の細かさ
 const art = artCache(SC);
 
@@ -27,7 +28,7 @@ function heartPath(g, cx, cy, s) {
 }
 
 // ---------------- どの壁に、どの飾り ----------------
-const KINDS = ['banner', 'alcove', 'chains', 'crystal', 'door', 'ivy', 'relief'];
+const KINDS = ['banner', 'alcove', 'chains', 'crystal', 'window', 'ivy', 'relief'];
 const WEIGHTS = {
   def: [22, 18, 10, 14, 8, 16, 12],
   prison: [8, 14, 30, 10, 20, 8, 10],
@@ -61,7 +62,7 @@ function eligibleSide(map, x, y, dir) {
   if (map.height && (map.height[y * map.w + x] < 0 || map.height[y * map.w + x + dir] !== 0)) return false;   // 段の上・地下室は、つけない
   return true;
 }
-const SIDE_KINDS = [0, 1, 2, 3, 5, 6, 5, 0];   // 扉は横の面にはつけない（ivy・banner を多めに）
+const SIDE_KINDS = [0, 1, 2, 3, 5, 6, 5, 0];   // 小窓は横の面にはつけない（ivy・banner を多めに）
 const sideCache = new WeakMap();
 function cryptSideAt(map, x, y, dir) {
   let c = sideCache.get(map);
@@ -286,46 +287,32 @@ function paintCrystal(g, T, v) {
   g.fillStyle = '#5a4a7a';
   for (let k = 0; k < 6; k++) g.fillRect(cx - 16 + r() * 32, cy + 4 + r() * 6, 2 + r() * 3, 2 + r() * 2);
 }
-function paintDoor(g, T, v) {
-  // 2026-12-15：人より背の高い扉（床から 196。主人公は約 170）。幅も、人が通れる広さに
-  const w = 54; const x0 = (T - w) / 2; const y0 = PH - 196; const h = PH - y0;
-  // 石の枠
-  stoneArch(g, x0 - 5, y0 - 5, w + 10, h + 5, (w + 10) / 2);
-  g.fillStyle = '#6c5a94'; g.fill();
+const WIN_Y = PH - 158;   // 小窓のまん中（床から 158。主人公の頭より高い）
+/** 高い所の、鉄格子の小窓：0 石の輪の丸窓・1 四角い窓（石の台つき）。向こうは、桃色の薄明かり */
+function paintWindow(g, T, v) {
+  const cx = T / 2, cy = WIN_Y, round = v % 2 === 0;
+  const hole = (grow) => { g.beginPath(); if (round) g.arc(cx, cy, 17 + grow, 0, Math.PI * 2); else g.rect(cx - 18 - grow, cy - 15 - grow, 36 + grow * 2, 30 + grow * 2); };
+  // 石の枠（迫石の目地・上の光・下の影）
+  g.save(); g.translate(2, 3); hole(7); g.fillStyle = 'rgba(10,2,18,0.35)'; g.fill(); g.restore();
+  hole(7); g.fillStyle = '#6c5a94'; g.fill();
   g.strokeStyle = 'rgba(20,8,30,0.5)'; g.lineWidth = 1; g.stroke();
-  // 扉の板
-  stoneArch(g, x0, y0, w, h, w / 2);
-  g.save(); g.clip();
-  const planks = 5;
-  for (let k = 0; k < planks; k++) {
-    const px = x0 + (k * w) / planks;
-    const t = tileHash(v, k, 1321);
-    g.fillStyle = `rgb(${86 + t * 24},${48 + t * 14},${40 + t * 10})`;
-    g.fillRect(px, y0, w / planks, h);
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(px, y0, 1, h);
-    g.fillStyle = 'rgba(255,220,200,0.08)'; g.fillRect(px + 1, y0, 1.5, h);
-    for (let j = 0; j < 3; j++) { g.fillStyle = 'rgba(30,10,10,0.25)'; g.fillRect(px + 2 + tileHash(v, k * 7 + j, 1322) * 4, y0 + tileHash(v, k * 7 + j, 1323) * h, 1, 6 + tileHash(v, j, 1324) * 10); }
-  }
-  // 鉄の帯と鋲
-  for (const by of [y0 + 44, y0 + h * 0.52, y0 + h - 30]) {
-    g.fillStyle = '#3a3346'; g.fillRect(x0, by, w, 6);
-    g.fillStyle = '#6e6684'; g.fillRect(x0, by, w, 1.2);
-    g.fillStyle = '#8a82a0'; for (let k = 0; k < 5; k++) g.fillRect(x0 + 4 + k * ((w - 8) / 4) - 1, by + 2, 2, 2);
-  }
-  // 下のすき間から漏れる桃色の光
-  const lk = g.createLinearGradient(0, PH - 10, 0, PH);
-  lk.addColorStop(0, 'rgba(255,120,190,0)'); lk.addColorStop(1, 'rgba(255,140,200,0.75)');
-  g.fillStyle = lk; g.fillRect(x0, PH - 10, w, 10);
+  if (round) for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 17, cy + Math.sin(a) * 17); g.lineTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); g.stroke(); }
+  else for (const [ax, ay, bx, by] of [[-25, -15, -18, -15], [18, -15, 25, -15], [-25, 0, -18, 0], [18, 0, 25, 0], [0, -22, 0, -15], [-25, 15, -18, 15], [18, 15, 25, 15]]) { g.beginPath(); g.moveTo(cx + ax, cy + ay); g.lineTo(cx + bx, cy + by); g.stroke(); }
+  // 窓の奥
+  g.save(); hole(0); g.clip();
+  const sky = g.createLinearGradient(0, cy - 17, 0, cy + 17);
+  sky.addColorStop(0, '#2c1240'); sky.addColorStop(0.6, '#7a2c68'); sky.addColorStop(1, '#d868a8');
+  g.fillStyle = sky; g.fillRect(cx - 20, cy - 20, 40, 40);
+  g.fillStyle = 'rgba(8,2,16,0.55)'; g.fillRect(cx - 20, cy - 20, 40, 8);   // 上のふちの影
+  // 縦の格子と、横の帯
+  for (let k = -2; k <= 2; k++) { const x = cx + k * 7.4; g.fillStyle = '#17101f'; g.fillRect(x - 1.2, cy - 20, 3.6, 40); g.fillStyle = '#6e6684'; g.fillRect(x - 1.6, cy - 20, 2.4, 40); g.fillStyle = '#b0a6c8'; g.fillRect(x - 1.4, cy - 20, 0.8, 40); }
+  g.fillStyle = '#17101f'; g.fillRect(cx - 20, cy - 0.6, 40, 4.2); g.fillStyle = '#6e6684'; g.fillRect(cx - 20, cy - 1.6, 40, 3.4); g.fillStyle = '#b0a6c8'; g.fillRect(cx - 20, cy - 1.6, 40, 0.9);
   g.restore();
-  // ハートの叩き金（ノッカー）
-  const kx = T / 2; const ky = y0 + h * 0.42;
-  g.fillStyle = '#2a2436'; g.beginPath(); g.arc(kx, ky - 8, 3, 0, Math.PI * 2); g.fill();
-  heartPath(g, kx, ky + 1, 7.5);
-  g.strokeStyle = '#d8b060'; g.lineWidth = 2; g.stroke();
-  g.strokeStyle = 'rgba(255,240,200,0.6)'; g.lineWidth = 0.7; g.stroke();
-  // 鍵穴
-  g.fillStyle = '#120610'; g.beginPath(); g.arc(kx + 13, ky + 14, 1.8, 0, Math.PI * 2); g.fill(); g.fillRect(kx + 12.3, ky + 14, 1.4, 4);
-  g.strokeStyle = '#d8b060'; g.lineWidth = 0.8; g.strokeRect(kx + 9.5, ky + 10, 7, 10);
+  hole(0); g.strokeStyle = 'rgba(20,8,30,0.7)'; g.lineWidth = 1.6; g.stroke();
+  if (round) { heartPath(g, cx, cy, 5.5); g.fillStyle = '#d8b060'; g.fill(); heartPath(g, cx, cy, 3.4); g.fillStyle = '#7e1c4c'; g.fill(); return; }   // 帯のまん中の、ハートの留め金
+  // 窓の台と、たれた布・小さな花
+  g.fillStyle = '#8a78b4'; g.fillRect(cx - 27, cy + 20, 54, 5); g.fillStyle = 'rgba(255,245,255,0.45)'; g.fillRect(cx - 27, cy + 20, 54, 1.2); g.fillStyle = 'rgba(10,2,18,0.45)'; g.fillRect(cx - 25, cy + 25, 50, 3);
+  for (let k = 0; k < 5; k++) { const x = cx - 17 + k * 8 + (k % 2) * 2; g.fillStyle = k % 2 ? '#3a6a44' : '#2a5236'; g.beginPath(); g.ellipse(x, cy + 19, 4.4, 2.6, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = k % 2 ? '#ffb0d6' : '#ff6fb0'; g.beginPath(); g.arc(x + 1, cy + 17, 1.9, 0, Math.PI * 2); g.fill(); }
 }
 function paintIvy(g, T, v) {
   let n = 0;
@@ -384,12 +371,12 @@ function paintRelief(g, T, v) {
   // 桃色の差し色（溝に残った顔料）
   g.fillStyle = 'rgba(255,110,180,0.22)'; g.fillRect(x0 + 4, y0 + 4, w - 8, h - 8);
 }
-const PAINT = { banner: paintBanner, alcove: paintAlcove, chains: paintChains, crystal: paintCrystal, door: paintDoor, ivy: paintIvy, relief: paintRelief };
-const VARS = { banner: 3, alcove: 2, chains: 2, crystal: 2, door: 2, ivy: 4, relief: 3 };
+const PAINT = { banner: paintBanner, alcove: paintAlcove, chains: paintChains, crystal: paintCrystal, window: paintWindow, ivy: paintIvy, relief: paintRelief };
+const VARS = { banner: 3, alcove: 2, chains: 2, crystal: 2, window: 2, ivy: 4, relief: 3 };
 function propImg(kind, v, T) {
   return art(`crypt:${kind}:${v}:${T}`, T, PH, (g) => {
     g.save();
-    if (kind !== 'banner' && kind !== 'door') g.translate(0, OFF);
+    if (kind !== 'banner' && kind !== 'window') g.translate(0, OFF);
     PAINT[kind](g, T, v);
     g.restore();
     // 下ほど暗い（壁の面の光に合わせる）
@@ -485,10 +472,10 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
     g.restore();
   }
   if (dim) return;
-  // ゆらめく光（窪みのろうそく・水晶の脈・扉の下の光）
+  // ゆらめく光（窪みのろうそく・水晶の脈・小窓の明かり）
   const lights = kind === 'alcove' ? [[T / 2, OFF + 70 + 72 - 26, 22, '255,190,140', 0.5 + 0.12 * Math.sin(time * 9 + x) + 0.08 * Math.sin(time * 14.7 + y)]]
     : kind === 'crystal' ? [[T / 2 + (v % 2 ? -4 : 5), OFF + 128 - 18, 30, '255,120,200', 0.4 + 0.2 * Math.sin(time * 1.6 + x * 0.7)]]
-    : kind === 'door' ? [[T / 2, PH - 3, 18, '255,130,195', 0.35 + 0.1 * Math.sin(time * 1.1 + x)]]
+    : kind === 'window' ? [[T / 2, WIN_Y, 26, '255,150,205', 0.26 + 0.06 * Math.sin(time * 1.1 + x)]]
     : null;
   if (!lights) return;
   for (const [lx, ly, lr, col, a] of lights) {
@@ -499,7 +486,7 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
   }
 }
 
-/** 床に落ちる、飾りの光（窪みのろうそく・水晶・扉の下）。床の絵（平らな面）に */
+/** 床に落ちる、飾りの光（窪みのろうそく・水晶）。床の絵（平らな面）に */
 export function drawCryptPools(g, map, x0, x1, y0, y1, T, time) {
   if (!canMake()) return;
   g.save();
@@ -509,12 +496,12 @@ export function drawCryptPools(g, map, x0, x1, y0, y1, T, time) {
       const i = y * map.w + x;
       if (!map.explored[i]) continue;
       const kind = cryptPropAt(map, x, y);
-      if (kind !== 'alcove' && kind !== 'crystal' && kind !== 'door') continue;
+      if (kind !== 'alcove' && kind !== 'crystal') continue;
       const vis = map.visible[i] ? 1 : 0.4;
       const col = kind === 'alcove' ? '255,170,130' : '255,110,190';
       const f = kind === 'alcove' ? 1 + 0.06 * Math.sin(time * 9 + x) : 1 + 0.1 * Math.sin(time * 1.6 + x * 0.7);
       const cx = x * T + T / 2; const cy = (y + 1) * T + T * 0.2;
-      const R = T * (kind === 'door' ? 1.1 : 1.8) * f;
+      const R = T * 1.8 * f;
       const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R);
       gr.addColorStop(0, `rgba(${col},${(0.2 * vis).toFixed(3)})`);
       gr.addColorStop(1, `rgba(${col},0)`);

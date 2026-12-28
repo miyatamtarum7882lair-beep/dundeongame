@@ -8,7 +8,7 @@
 //     外の高窓の手前：格子の形の、青白い月明かり（窓に近いほど強い）
 //   壁（手前の面。T × 壁の高さの絵。引き伸ばさない）：
 //     廊下：葡萄色のダマスク模様の壁紙・金の回り縁・腰板。ところどころ、金の額の絵（夜の庭・貴婦人の影・薔薇の静物）・楕円の鏡・
-//       両開きの扉（ハートのノッカー）・外の壁には、カーテンの掛かった高窓
+//       花瓶の飾り棚（2026-12-29：前は両開きの扉の絵。入れる部屋に見えたので、やめた）・外の壁には、カーテンの掛かった高窓
 //     玄関ホール：大理石の付け柱と、深紅のドレープ・大きな金の額の肖像（影絵）
 //     客室：淡い薔薇色の小花の壁紙・ストライプ・レースのカーテンの窓・化粧台の鏡
 //   どれも 1 度だけ描いて、しまう（room3dKit.cachedArt）。床の絵も、マスごとに覚えておかれる（dungeonView.tileSlot）
@@ -279,13 +279,13 @@ export function manorWallArt(exp, map, T, WH, x, y, torch) {
   }
   if (exp.mansion.theme) return null;   // 部屋をまるごと広げた階：廊下の壁は、その部屋の壁（ほかで描く）
   const v = win ? 'win' : torch ? 'plain' : corridorVariant(map, x, y);
-  return { face: corridorFace(T, WH, v, (x * 3 + y) % 4), cap: capArt(T, '#2a1024'), side: corridorFace(T, WH, 'plain', 0), noTorch: v === 'win' || v === 'door' };
+  return { face: corridorFace(T, WH, v, (x * 3 + y) % 4), cap: capArt(T, '#2a1024'), side: corridorFace(T, WH, 'plain', 0), noTorch: v === 'win' };
 }
 
 // 飾りは、となりと続かないように（左のとなりが飾りなら、無地）
 function corridorRaw(x, y) {
   const h = hashRoom(x, y, 811);
-  return h < 0.13 ? 'painting' : h < 0.22 ? 'mirror' : h < 0.28 ? 'door' : 'plain';
+  return h < 0.13 ? 'painting' : h < 0.22 ? 'mirror' : h < 0.28 ? 'shelf' : 'plain';
 }
 function corridorVariant(map, x, y) {
   const v = corridorRaw(x, y);
@@ -377,7 +377,7 @@ function corridorFace(T, WH, v, s) {
     const bot = WH - WAINS - 8;
     if (v === 'painting') paintingArt(g, T, top, bot, s);
     else if (v === 'mirror') mirrorArt(g, T, top, bot);
-    else if (v === 'door') doorArt(g, T, WH);
+    else if (v === 'shelf') shelfArt(g, T, top, bot, s);
     else if (v === 'win') windowArt(g, T, WH, 'corr');
   });
 }
@@ -477,40 +477,43 @@ function mirrorArt(g, T, top, bot) {
   decoHeart(g, cx, cy - ry - 9, 3, '#ff6fae');
 }
 
-/** 両開きの扉：濃い木・金の取っ手・ハートのノッカー・上の明かり取り */
-function doorArt(g, T, WH) {
-  const x0 = 6; const x1 = T - 6;
-  const yb = WH - 6;
-  const yt = Math.max(CROWN + 18, WH - 132);
-  // 枠
-  g.fillStyle = '#2a120c'; g.fillRect(x0 - 3, yt - 18, x1 - x0 + 6, yb - yt + 18);
-  g.fillStyle = GOLD; g.fillRect(x0 - 3, yt - 18, x1 - x0 + 6, 2);
-  // 明かり取り（半円の格子）
-  g.fillStyle = '#ffcfe4';
-  g.beginPath(); g.moveTo(x0, yt); g.arc(T / 2, yt, (x1 - x0) / 2, Math.PI, 0); g.closePath(); g.fill();
-  g.strokeStyle = '#5a2a10'; g.lineWidth = 1.5;
-  for (let k = 1; k < 4; k++) { const a = Math.PI + (k / 4) * Math.PI; g.beginPath(); g.moveTo(T / 2, yt); g.lineTo(T / 2 + Math.cos(a) * (x1 - x0) / 2, yt + Math.sin(a) * (x1 - x0) / 2); g.stroke(); }
-  // 扉 2 枚
-  for (const [a, b] of [[x0, T / 2 - 1], [T / 2 + 1, x1]]) {
-    g.fillStyle = '#4a2416'; g.fillRect(a, yt, b - a, yb - yt);
-    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(a, yt, 2, yb - yt);
-    g.strokeStyle = '#2a120c'; g.lineWidth = 1.5;
-    const ph = (yb - yt - 16) / 2;
-    g.strokeRect(a + 4, yt + 6, b - a - 8, ph - 4);
-    g.strokeRect(a + 4, yt + 10 + ph, b - a - 8, ph - 4);
-    g.strokeStyle = 'rgba(217,164,65,0.35)'; g.lineWidth = 1;
-    g.strokeRect(a + 6, yt + 8, b - a - 12, ph - 8);
-    g.strokeRect(a + 6, yt + 12 + ph, b - a - 12, ph - 8);
+/** 飾り棚：大理石の棚板と金の持ち送り。上に、薔薇を生けた花瓶（s が奇数なら、香水びん 3 本） */
+function shelfArt(g, T, top, bot, s) {
+  const cx = T / 2, y = top + (bot - top) * 0.74;
+  // うしろの、金の線の飾り（丸い額）
+  g.strokeStyle = 'rgba(217,164,65,0.55)'; g.lineWidth = 1.6;
+  g.beginPath(); g.ellipse(cx, y - 30, 25, 33, 0, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(217,164,65,0.25)'; g.lineWidth = 1;
+  g.beginPath(); g.ellipse(cx, y - 30, 21, 29, 0, 0, Math.PI * 2); g.stroke();
+  // 棚板と持ち送り
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - 21, y + 6, 44, 4);
+  g.fillStyle = '#e6d8e0'; g.fillRect(cx - 23, y, 46, 5);
+  g.fillStyle = '#fff6fa'; g.fillRect(cx - 23, y, 46, 1.4);
+  g.fillStyle = GOLD;
+  for (const side of [-1, 1]) { g.beginPath(); g.moveTo(cx + side * 17, y + 5); g.quadraticCurveTo(cx + side * 16, y + 15, cx + side * 8, y + 17); g.lineTo(cx + side * 11, y + 5); g.closePath(); g.fill(); }
+  decoHeart(g, cx, y + 13, 3.4, '#ff6fae');
+  if (s % 2 === 0) {
+    // 花瓶
+    const vg = g.createLinearGradient(cx - 9, 0, cx + 9, 0);
+    vg.addColorStop(0, '#8a6a9a'); vg.addColorStop(0.4, '#f4e8f6'); vg.addColorStop(1, '#9a7aaa');
+    g.fillStyle = vg;
+    g.beginPath(); g.moveTo(cx - 5, y); g.quadraticCurveTo(cx - 13, y - 11, cx - 5, y - 20); g.lineTo(cx - 6, y - 24); g.lineTo(cx + 6, y - 24); g.lineTo(cx + 5, y - 20); g.quadraticCurveTo(cx + 13, y - 11, cx + 5, y); g.closePath(); g.fill();
+    decoHeart(g, cx, y - 10, 3.2, '#e0407a');
+    // 薔薇と葉
+    for (let k = 0; k < 9; k++) { const a = Math.PI + (k / 8) * Math.PI; g.fillStyle = k % 2 ? '#2f5a34' : '#3f7a44'; g.beginPath(); g.ellipse(cx + Math.cos(a) * 14, y - 29 + Math.sin(a) * 11, 5, 2.6, a, 0, Math.PI * 2); g.fill(); }
+    for (const [dx, dy, r, c] of [[-11, -32, 5, '#e0306e'], [10, -33, 5, '#ff6fae'], [0, -29, 5.4, '#ff8fc0'], [-5, -41, 5, '#ff6fae'], [6, -42, 4.8, '#e0306e'], [0, -50, 4.4, '#ffb0d0']]) {
+      g.fillStyle = c; g.beginPath(); g.arc(cx + dx, y + dy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(90,0,40,0.4)'; g.lineWidth = 0.9; g.beginPath(); g.arc(cx + dx, y + dy, r * 0.55, 0.3, Math.PI * 1.7); g.stroke();
+      g.fillStyle = 'rgba(255,240,248,0.5)'; g.beginPath(); g.arc(cx + dx - r * 0.3, y + dy - r * 0.35, r * 0.24, 0, Math.PI * 2); g.fill();
+    }
+    return;
   }
-  // 取っ手とノッカー
-  const hy = yt + (yb - yt) * 0.52;
-  g.fillStyle = GOLD; g.fillRect(T / 2 - 6, hy - 6, 2, 12); g.fillRect(T / 2 + 4, hy - 6, 2, 12);
-  decoHeart(g, T / 2 - 10, yt + (yb - yt) * 0.3, 4, GOLD);
-  decoHeart(g, T / 2 + 10, yt + (yb - yt) * 0.3, 4, GOLD);
-  // 扉の下からもれる桃色の光
-  const gl = g.createLinearGradient(0, yb - 10, 0, yb);
-  gl.addColorStop(0, 'rgba(255,111,174,0)'); gl.addColorStop(1, 'rgba(255,111,174,0.55)');
-  g.fillStyle = gl; g.fillRect(x0, yb - 10, x1 - x0, 10);
+  // 香水びん 3 本
+  for (const [dx, w, h, c] of [[-13, 9, 17, '#c86ab0'], [0, 11, 25, '#ff8fc4'], [13, 9, 14, '#a88ae0']]) {
+    g.fillStyle = c; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(cx + dx - w / 2, y); g.lineTo(cx + dx - w / 2, y - h * 0.7); g.quadraticCurveTo(cx + dx, y - h * 1.1, cx + dx + w / 2, y - h * 0.7); g.lineTo(cx + dx + w / 2, y); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(cx + dx - w * 0.3, y - h * 0.62, 1.6, h * 0.48);
+    g.fillStyle = GOLD; g.fillRect(cx + dx - 2, y - h * 1.04, 4, 4); decoHeart(g, cx + dx, y - h * 1.04 - 3.6, 2.8, '#ffd36b');
+  }
 }
 
 /** 高窓：夜空と月・格子・桃色のカーテン（タッセルで留める）・上の飾り布。style：'corr' | 'hall' | 'guest' */

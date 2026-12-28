@@ -9,10 +9,11 @@
 //     c_roof_plaza 噴水の広場：ハートのネオン看板・屋上のパラソル・鉢植えの木
 //     c_roof_rain  雨の裏通り：傘・給水タンク・「OPEN」の小さなネオン
 //     c_roof_slum  スラム街：洗濯物の綱・パラボラ・煙の出るトタンの煙突・木箱
-//   金網のフェンス（DECO.HEDGE。外の街区の薄い壁のところどころ）：すき間から奥が見える
+//   低い塀の上の、金網のフェンス（DECO.HEDGE。外の街区の薄い壁のところどころ）：すき間から奥が見える（通れない）
 import { registerVoidTheme, registerVoidPicker, voidArt, heartPath, glowDot } from './voidScenery.js';
 import { tileHash } from './mapRealism.js';
 import { drawGapScreen } from './gapScreen.js';
+import { drawGapBase, GAP_BASE_H } from './gapBase.js';
 import { buildingAt } from './district3d.js';
 import { drawDistrictCeiling } from './districtView.js';
 import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
@@ -348,7 +349,7 @@ export function roofThemeOf(map) {
 }
 
 // ---------------- 金網のフェンス ----------------
-const FH = 96;
+const FH = 84;   // 塀の上の、金網の高さ
 function fenceImg(T, v, terrain) {
   return voidArt(`c3fence:${terrain}:${v}:${T}`, T, FH, (g) => {
     const plaza = terrain === 'plaza';
@@ -385,11 +386,13 @@ function fenceImg(T, v, terrain) {
   });
 }
 
-/** 金網のフェンス 1 マス（建物の行で） */
-export function drawFencePersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, terrain = 'slum' } = {}) {
+/** 低い塀の上の、金網のフェンス 1 マス（建物の行で）。2026-12-29：前は、道の上に金網だけが立っていて、奥へ続く路地に見えた */
+export function drawFencePersp(g, map, x, y, T, P, cam, { alpha = 1, screenAlpha = alpha, dim = false, terrain = 'slum' } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 9602) * 4);
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
   const ew = open(0, -1) || open(0, 1);
-  drawGapScreen(g, P, fenceImg(T, v, terrain), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: FH, ew, alpha: alpha * (dim ? 0.65 : 1) });
+  const x0 = x * T - cam.x, y0 = y * T - cam.y, k = dim ? 0.55 : 1, base = GAP_BASE_H[terrain];
+  drawGapBase(g, P, terrain, { x0, y0, T, x, y, low: { w: open(-1, 0), e: open(1, 0), s: map.decoAt?.(x, y + 1) !== DECO.HEDGE }, alpha, k });
+  drawGapScreen(g, P, fenceImg(T, v, terrain), { x0, y0, T, H: base + FH, base, ew, alpha: screenAlpha, k });
 }

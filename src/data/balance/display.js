@@ -254,7 +254,7 @@ export const DISPLAY = {
     maxDt: 0.25,
     bannerCategories: ['special', 'bind', 'attack'],   // 普通の攻撃も技名を出す
     defaults: {
-      attack: { flashSec: 0, durationSec: 0.35, hitAt: 0.05 },
+      attack: { flashSec: 0, durationSec: 0.42, hitAt: 0.125 },   // 当たるのは、攻撃の絵の 2 コマ目（腕が出た所。1 秒 8 コマ）と同時（2026-12-29。前は 0.05 で、構えの絵のうちに当たっていた）
       special: { flashSec: 0.25, durationSec: 0.8, hitAt: 0.1 }
     },
     banner: { y: 96, minWidthPx: 360, fontPx: 34, subPx: 18, holdMinSec: 1, fadeInSec: 0.12, fadeOutSec: 0.3, slidePx: 40 },

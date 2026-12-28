@@ -165,7 +165,8 @@ export const enemyTurnMethods = {
 
   /**
    * ななめの隣から、拘束できる位置（上下左右）へ移る。移れたら true
-   * 移った同じ行動の中で技・拘束の演出に入るので、着いたとき（触れ合える）だけ arrive を呼び、歩きの補間を止める（2026-12-11：段差を回りこむと、1 歩では着かない）
+   * 移った同じ行動の中で技・拘束に入るので、着いたとき（触れ合える）だけ arrive を呼ぶ（2026-12-11：段差を回りこむと、1 歩では着かない）
+   *   体の動きと、着いてから攻めが始まるつなぎは、battle/combatApproach.js（2026-12-29。前は、歩きの補間を止めて、演出と同時にすべっていた）
    */
   slideToBind(e, arrive) {
     const diagonal = Math.abs(e.tx - this.hero.tx) === 1 && Math.abs(e.ty - this.hero.ty) === 1;

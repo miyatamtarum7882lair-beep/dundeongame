@@ -125,6 +125,7 @@ exploration.on('reinforce', ({ crowd = [] } = {}) => {
 dungeonView.onFar = (u, x0, y0) => { if (!app.titleActive && !exploration.base) combat.girlArrive(u, x0, y0); };
 
 // 梯子・飛び降り（ui/view/vertMotion.js。2026-12-28）：横木を握る音・風を切る音・着地の音とほこり
+dungeonView.onSlip = (u, x0, y0, sec) => { if (!app.titleActive && !exploration.base) combat.slipFx(u, x0, y0, sec); };   // 短くすべって移った子の、足もと（2026-12-29）
 dungeonView.onVert = (u, what, m) => {
   if (app.titleActive) return;
   const hero = u === exploration.hero;

@@ -129,11 +129,11 @@ export function openGaps(F) {
   // 落とし穴（上の階）：吹き抜けのまわりの回廊と、廊下に。半分は隠れている
   if (mansion) mansion.decor = mansionFloorDecor({ w, h, tiles, deco, height: relief?.height ?? mansion.height ?? null, mansion });   // 屋敷の廊下の絨毯・戸口・高窓・敷物（2026-12-08。ui/manor3d.js）
   if (variant?.id === 'gate') hedgeGaps({ w, h, tiles, deco, rnd, height: castleHeight ?? relief?.height ?? null, min: 1 });   // 2026-12-18：地下（堀の水門・外の牢）の壁は生け垣にしない   // 城門前：生け垣のすき間から、向こうが少し見える
-  // 2026-12-10：ステージ 1（地下迷宮）：薄い壁を、ところどころ「根と蔦の帳」に（DECO.HEDGE。通れない・すき間から奥が少し見える。ui/stage1Craft.js）
+  // 2026-12-10：ステージ 1（地下迷宮）：薄い壁を、ところどころ「石垣と、根と蔦の格子」に（DECO.HEDGE。通れない・すき間から奥が少し見える。ui/stage1Craft.js）
   const rootGaps = (stageId ?? 'dungeon') === 'dungeon' && !brothel && !mansion && !district && !meadow && terrain !== 'boss' && !fixedMap;
   if (rootGaps) hedgeGaps({ w, h, tiles, deco, rnd, chance: ROOT_GAP.chance, maxThick: ROOT_GAP.maxThick, height: relief?.height ?? null });
   if (district && FENCE_TERRAINS.has(terrain) && !fixedMap) hedgeGaps({ w, h, tiles, deco, rnd, chance: FENCE_GAP.chance, maxThick: FENCE_GAP.maxThick });   // 金網のフェンス（すき間から向こうが見える）
-  // 2026-12-10：ステージ 2 の森：木と木のあいだの薄い所を、ところどころ「蔦の帳」に（通れない・すき間から奥が見える。ui/voidStage2.js）
+  // 2026-12-10：ステージ 2 の森：木と木のあいだの薄い所を、ところどころ「茨の茂み」に（通れない・茂みの上から奥が見える。ui/voidStage2.js）
   if (meadow && !district && terrain === 'forest') hedgeGaps({ w, h, tiles, deco, rnd, chance: VINE_GAP.chance, maxThick: VINE_GAP.maxThick, height: relief?.height ?? null });
   Object.assign(F, { rootGaps });
 }

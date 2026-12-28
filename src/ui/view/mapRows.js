@@ -27,7 +27,7 @@ import { kitchenRoomAt, drawCounterPersp } from '../kitchen3d.js';
 import { drawBrothelWallPersp, drawRoomDoorPersp, drawIvyScreenPersp } from '../brothel3d.js';
 import { castleWallStyle } from '../castleView.js';
 import { castlePropAt, drawCastlePropPersp } from '../castle3d.js';
-import { drawRootCurtainPersp } from '../stage1Craft.js';
+import { drawRootGrillePersp } from '../stage1Craft.js';
 import { drawCryptPropPersp } from '../crypt3d.js';
 import { MANSION_BOX } from './unitRows.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
@@ -394,7 +394,7 @@ export const mapRowMethods = {
     if (cellarK > 0.98 && !under && !F.cellarRim(i)) return;   // 地下室にいる：上の階の壁は描かない
     const tallK = map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1;   // 天井の高い広間（2026-12-02）
     if (brothel && !under) { this.castleStand(F, x, y, i, tallK); return; }
-    if (this._crypt && dk === DECO.HEDGE) { glFx(); drawRootCurtainPersp(g, map, x, y, T, persp, cam, { alpha: F.solidA(i), dim, WH: WH * tallK }); return; }   // 根と蔦の帳（2026-12-10）
+    if (this._crypt && dk === DECO.HEDGE) { if (F.gl) F.AL.fxLow(y); else glFx(); drawRootGrillePersp(g, map, x, y, T, persp, cam, { alpha: F.gl ? F.wallA(i) : F.propA(i), screenAlpha: F.solidA(i), dim, WH: WH * tallK }); glFx(); return; }   // 石垣と、根と蔦の格子（2026-12-10。2026-12-29：通れないと分かる形に）
     const wb = under ? map.height[i] * F.RH : 0;   // 地下室の中の格子・仕切り
     const shelf = dk === DECO.SHELF;
     const shelfK = shelf ? PC.shelfK ?? 0.6 : 1;   // 2026-12-10：本棚の列は、壁より低く（狭い通路の奥が見えるように）
@@ -404,7 +404,7 @@ export const mapRowMethods = {
     const gl = F.gl && (!cutW || glUnder()) && dk !== DECO.BARS && dk !== DECO.RAIL && !wb && drawWallGL(map, x, y, T, persp, cam, { time, dim, shelf, alpha: F.wallA(i), WH: WH * tallK * shelfK, topAt: under ? null : F.topAt, trim: shelf || under ? null : () => this.wallTrims(F, x, y, WH * tallK, F.wallA(i)) });
     glFx();
     if (gl) {
-      if (this._crypt) drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: F.solidA(i, WH), dim, time });
+      if (this._crypt) { F.fxWall(i, y); drawCryptPropPersp(g, map, x, y, T, persp, cam, { alpha: F.wallA(i), dim, time }); glFx(); }   // 2026-12-29：壁の飾りも、壁と同じ穴で溶ける（前は、壁だけが溶けて、蔦や旗が宙に残っていた）
       F.mirrorOn(x, y, i, dim);
       return;
     }
@@ -456,7 +456,7 @@ export const mapRowMethods = {
       if (drawCastlePropPersp(this, g, map, x, y, T, persp, cam, { time, alpha: F.propA(i), dim, WH: PC.brothelWallH ?? 184 })) return;
     }
     const wallH = (PC.brothelWallH ?? 120) * tallK;
-    if (dk === DECO.HEDGE) { glFx(); drawIvyScreenPersp(g, map, x, y, T, persp, cam, { alpha: F.solidA(i), dim, WH: wallH }); return; }   // 城門前の生け垣のすき間（2026-12-06）：壁と同じ高さの蔦の格子。葉のすき間から奥が見える
+    if (dk === DECO.HEDGE) { if (F.gl) F.AL.fxLow(y); else glFx(); drawIvyScreenPersp(g, map, x, y, T, persp, cam, { alpha: F.gl ? F.wallA(i) : F.propA(i), screenAlpha: F.solidA(i), dim, WH: wallH }); glFx(); return; }   // 城門前の生け垣のすき間（2026-12-06）：壁と同じ高さの蔦の格子。葉のすき間から奥が見える
     const mirror = dk === DECO.MIRROR;
     const style = castleWallStyle(this._castle, map, x, y);
     if (mirror) glFx(-1000, 0, F.farFog(y)); else F.fxWall(i, y);

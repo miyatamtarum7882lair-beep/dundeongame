@@ -10,9 +10,9 @@ import { TILE, DECO } from './tiles.js';
  * 城門前の生け垣のすき間（2026-12-05）：厚さ 1〜3 マスの壁で、両がわが床のところを、ところどころ低い生け垣（DECO.HEDGE。見通しは通す・通れない）に
  */
 const HEDGE_GAP = { chance: 0.32, maxThick: 3 };
-/** ステージ 1 の根と蔦の帳（2026-12-10。数値は仮） */
+/** ステージ 1 の根と蔦の格子（2026-12-10。数値は仮） */
 export const ROOT_GAP = { chance: 0.22, maxThick: 2 };
-/** ステージ 2 の森の蔦の帳（2026-12-10。数値は仮） */
+/** ステージ 2 の森の茨の茂み（2026-12-10。数値は仮） */
 export const VINE_GAP = { chance: 0.25, maxThick: 2 };
 /** ステージ 3 の外の街区の金網のフェンス（2026-12-10。数値は仮） */
 export const FENCE_GAP = { chance: 0.3, maxThick: 2 };

@@ -1,6 +1,6 @@
 // File: src/ui/stage1Craft.js
 // ステージ 1（桃色の地下迷宮）のマップの作りこみ（2026-12-10）
-//   ・根と蔦の帳（DECO.HEDGE）：薄い壁のところどころ。石の楣から垂れる根と蔦。すき間から、奥の床・キャラが少し見える（通れない）
+//   ・根と蔦の格子（DECO.HEDGE）：薄い壁のところどころ。腰の高さの石垣の上に、鉄の格子と、からんだ根と蔦。すき間から、奥の床・キャラが少し見える（通れない）
 //   ・奈落の裂け目の底（地形ごと）：abyss 桃色に光る奈落／spring 桃色の湯／books 崩れ落ちた本の山／oubliette 地下牢の底（鎖と錠）
 //   ・裂け目から昇るもの（行ごと）：火の粉・湯気・舞う頁・赤い燠
 //   ・橋の形（地形ごと）：石橋／鉄の渡り廊下／朱塗りの太鼓橋／木の橋
@@ -10,6 +10,7 @@ import { glQuad, glUnder } from './glScene.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { drawGapScreen } from './gapScreen.js';
+import { drawGapBase, GAP_BASE_H } from './gapBase.js';
 import { heartPath } from './voidScenery.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
@@ -29,36 +30,48 @@ function art(key, w, h, paint, sc = SC) {
   return c;
 }
 
+const CH = 176;   // 格子の上のはし（ワールドの量。壁の高さを渡されないとき）
+
 /** 橋の形（地形ごと） */
 export function stage1SpanStyle(map) {
   const t = map?.terrain;
   return t === 'prison' ? 'iron' : t === 'bath' ? 'lacquer' : t === 'library' ? 'wood' : 'stone';
 }
 
-// ---------------- 根と蔦の帳 ----------------
-const CH = 176;   // 帳の高さ（ワールドの量。壁と同じ）
-function curtainImg(T, v, terrain) {
-  return art(`s1curtain:${terrain}:${v}:${T}`, T, CH, (g) => {
+// ---------------- 根と蔦の格子（2026-12-29：前は「帳」。床の上に蔦だけが垂れていて、くぐれそうに見えた） ----------------
+const BAR = { prison: ['#24202e', '#6e6884', '#aaa4be'], library: ['#2e1a0c', '#a8803c', '#f0d08a'], bath: ['#1e2a30', '#5f8f88', '#a8d4c8'], stone: ['#1e1830', '#756a96', '#b6aad6'] };   // 格子の色 [かげ, 地, 光]
+/** 低い塀の上の、鉄の格子と、からんだ根・蔦。h：塀の上から壁の上まで */
+function grilleImg(T, v, terrain, h) {
+  const [ink, bar, shine] = BAR[terrain] ?? BAR.stone;
+  return art(`s1grille:${terrain}:${v}:${T}:${h}`, T, h, (g) => {
     let n = 0;
     const r = () => tileHash(v, n++, 8101);
-    // 石の楣（上の横石）と、両はしの柱の名残
+    // 石の楣（上の横石）と、両はしの柱
     const lintel = terrain === 'prison' ? ['#3c3644', '#5c5468'] : terrain === 'library' ? ['#5a3c26', '#8a6440'] : ['#4a3c62', '#7a68a2'];
+    // 縦の格子（人が通れない間かく）と、横の帯・鋲
+    for (let x = 9.5; x < T - 5; x += 9) {
+      g.fillStyle = ink; g.fillRect(x - 0.4, 8, 4.2, h - 8);
+      g.fillStyle = bar; g.fillRect(x - 0.8, 8, 3.2, h - 8);
+      g.fillStyle = shine; g.fillRect(x - 0.5, 8, 0.9, h - 8);
+    }
+    for (const u of [0.36, 0.74]) {
+      const y = 8 + (h - 8) * u;
+      g.fillStyle = ink; g.fillRect(0, y + 1, T, 5.4);
+      g.fillStyle = bar; g.fillRect(0, y, T, 5);
+      g.fillStyle = shine; g.fillRect(0, y, T, 1.1);
+      for (let x = 10.3; x < T - 5; x += 9) { g.fillStyle = shine; g.beginPath(); g.arc(x, y + 2.8, 1.2, 0, Math.PI * 2); g.fill(); }
+    }
     g.fillStyle = lintel[0]; g.fillRect(0, 0, T, 14);
     g.fillStyle = lintel[1]; g.fillRect(0, 0, T, 2.5);
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 12, T, 2);
     for (let k = 8; k < T; k += 16) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(k, 2, 1, 10); }
-    g.fillStyle = lintel[0]; g.fillRect(0, 0, 4, CH); g.fillRect(T - 4, 0, 4, CH);
-    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, 0, 1, CH);
-    // 足もとの低い石の敷居と苔
-    g.fillStyle = lintel[0]; g.fillRect(0, CH - 10, T, 10);
-    g.fillStyle = lintel[1]; g.fillRect(0, CH - 10, T, 1.5);
-    for (let k = 0; k < 10; k++) { g.fillStyle = k % 2 ? '#3a5a3c' : '#2a4a30'; g.beginPath(); g.ellipse(r() * T, CH - 10, 4 + r() * 4, 2.5, 0, Math.PI, 0); g.fill(); }
-    // 垂れる根（太く、先が細い）。長さはまちまち：下ほど、すき間が多い
-    const strands = 7 + Math.floor(r() * 3);
+    for (const x of [0, T - 5]) { g.fillStyle = lintel[0]; g.fillRect(x, 0, 5, h); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x, 0, 1, h); }
+    // 格子にからむ根と蔦（太く、先が細い）。長さはまちまち：下ほど、すき間が多い
+    const strands = 5 + Math.floor(r() * 3);
     for (let s = 0; s < strands; s++) {
       const x0 = 6 + (s + r() * 0.6) * ((T - 12) / strands);
-      const len = CH * (0.35 + 0.6 * r());
-      const root = r() < 0.45;
+      const len = h * (0.3 + 0.6 * r());
+      const root = r() < 0.4;
       let x = x0;
       const pts = [[x, 12]];
       for (let y = 12; y < len; y += 7) { x += (r() - 0.5) * 3.2; pts.push([x, y]); }
@@ -66,49 +79,45 @@ function curtainImg(T, v, terrain) {
       for (let k = 1; k < pts.length; k++) {
         const u = k / pts.length;
         g.strokeStyle = root ? (u < 0.5 ? '#4a3226' : '#5e4232') : (u < 0.5 ? '#24402a' : '#2f5a36');
-        g.lineWidth = (root ? 3.4 : 1.8) * (1 - u * 0.7);
+        g.lineWidth = (root ? 3 : 1.8) * (1 - u * 0.7);
         g.beginPath(); g.moveTo(pts[k - 1][0], pts[k - 1][1]); g.lineTo(pts[k][0], pts[k][1]); g.stroke();
       }
-      if (!root) {   // 蔦の葉と花
-        for (let k = 1; k < pts.length; k++) {
-          if (r() < 0.55) {
-            const [px, py] = pts[k];
-            const side = r() < 0.5 ? -1 : 1;
-            g.fillStyle = r() < 0.5 ? '#3f7a4a' : '#2f6038';
-            g.beginPath(); g.ellipse(px + side * 3.4, py, 3.4, 2, side * 0.6, 0, Math.PI * 2); g.fill();
-          }
-          if (r() < 0.12) {
-            const [px, py] = pts[k];
-            for (let p = 0; p < 5; p++) { const a = (p / 5) * Math.PI * 2; g.fillStyle = p % 2 ? '#ffb0d6' : '#ff6fb0'; g.beginPath(); g.arc(px + Math.cos(a) * 1.9, py + Math.sin(a) * 1.9, 1.5, 0, Math.PI * 2); g.fill(); }
-            g.fillStyle = '#ffe36b'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2);
-          }
+      if (root) continue;
+      for (let k = 1; k < pts.length; k++) {   // 蔦の葉と花
+        const [px, py] = pts[k];
+        if (r() < 0.5) {
+          const side = r() < 0.5 ? -1 : 1;
+          g.fillStyle = r() < 0.5 ? '#3f7a4a' : '#2f6038';
+          g.beginPath(); g.ellipse(px + side * 3.4, py, 3.4, 2, side * 0.6, 0, Math.PI * 2); g.fill();
         }
-      } else if (r() < 0.6) {   // 根の先の、桃色に光るつぼみ
-        const [px, py] = pts[pts.length - 1];
-        g.fillStyle = 'rgba(255,120,190,0.35)'; g.beginPath(); g.arc(px, py + 2, 4, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ff8cc8'; g.beginPath(); g.arc(px, py + 2, 1.8, 0, Math.PI * 2); g.fill();
+        if (r() < 0.1) {
+          for (let p = 0; p < 5; p++) { const a = (p / 5) * Math.PI * 2; g.fillStyle = p % 2 ? '#ffb0d6' : '#ff6fb0'; g.beginPath(); g.arc(px + Math.cos(a) * 1.9, py + Math.sin(a) * 1.9, 1.5, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = '#ffe36b'; g.fillRect(px - 0.6, py - 0.6, 1.2, 1.2);
+        }
       }
     }
     // 地形ごとの小物
-    if (terrain === 'prison') {   // 錆びた鎖が 2 本
-      g.strokeStyle = '#7a7088'; g.lineWidth = 1.2;
-      for (const cx of [T * 0.3, T * 0.72]) for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(cx, 18 + k * 6, 1.8, 3, 0, 0, Math.PI * 2); g.stroke(); }
+    if (terrain === 'prison') {   // 格子を閉じる鎖と、ハートの錠
+      g.strokeStyle = '#8a80a0'; g.lineWidth = 1.4;
+      for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(T / 2 - 14 + k * 4, h * 0.56 + Math.sin(k * 0.45) * 5, 3, 1.8, 0.2, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = '#d8a848'; heartPath(g, T / 2, h * 0.56 + 9, 6); g.fill(); g.fillStyle = '#3a1430'; g.fillRect(T / 2 - 0.8, h * 0.56 + 8, 1.6, 4);
     } else if (terrain === 'library') {   // 引っかかった頁
-      for (let k = 0; k < 3; k++) { g.save(); g.translate(10 + r() * (T - 20), 40 + r() * 70); g.rotate((r() - 0.5) * 1.2); g.fillStyle = '#d8ccb4'; g.fillRect(-4, -5, 8, 10); g.fillStyle = 'rgba(60,40,40,0.4)'; g.fillRect(-3, -3, 6, 0.6); g.fillRect(-3, -1, 6, 0.6); g.restore(); }
+      for (let k = 0; k < 3; k++) { g.save(); g.translate(10 + r() * (T - 20), 24 + r() * h * 0.5); g.rotate((r() - 0.5) * 1.2); g.fillStyle = '#d8ccb4'; g.fillRect(-4, -5, 8, 10); g.fillStyle = 'rgba(60,40,40,0.4)'; g.fillRect(-3, -3, 6, 0.6); g.fillRect(-3, -1, 6, 0.6); g.restore(); }
     } else if (terrain === 'bath') {   // しずく
-      for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(200,220,255,0.6)'; g.beginPath(); g.ellipse(6 + r() * (T - 12), 20 + r() * 120, 1, 1.8, 0, 0, Math.PI * 2); g.fill(); }
+      for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(200,220,255,0.6)'; g.beginPath(); g.ellipse(6 + r() * (T - 12), 20 + r() * h * 0.7, 1, 1.8, 0, 0, Math.PI * 2); g.fill(); }
     }
   });
 }
 
-/** 根と蔦の帳 1 マス（壁の行で。g は 2D） */
-export function drawRootCurtainPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = CH } = {}) {
+/** 根と蔦の格子 1 マス（壁の行で。g は 2D）：腰の高さの石垣の上に、鉄の格子。向こうは見えるが、通れない。screenAlpha：格子だけの濃さ */
+export function drawRootGrillePersp(g, map, x, y, T, P, cam, { alpha = 1, screenAlpha = alpha, dim = false, WH = CH } = {}) {
   if (!canMake()) return;
-  const v = Math.floor(tileHash(x, y, 8102) * 4);
-  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL || map.decoAt?.(x + dx, y + dy) === DECO.HEDGE;
-  const ew = open(0, -1) && open(0, 1);   // 北と南が通り道 → 東西にのびる帳
-  const img = curtainImg(T, v, map.terrain ?? 'stone');
-  drawGapScreen(g, P, img, { x0: x * T - cam.x, y0: y * T - cam.y, T, H: WH, ew, alpha, k: dim ? 0.5 : 1 });
+  const v = Math.floor(tileHash(x, y, 8102) * 4), style = BAR[map.terrain] ? map.terrain : 'stone', base = GAP_BASE_H[style];
+  const gap = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.HEDGE, floor = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
+  const ew = (floor(0, -1) || gap(0, -1)) && (floor(0, 1) || gap(0, 1));   // 北と南が開いている → 東西にのびる格子
+  const x0 = x * T - cam.x, y0 = y * T - cam.y, k = dim ? 0.5 : 1;
+  drawGapBase(g, P, style, { x0, y0, T, x, y, low: { w: floor(-1, 0), e: floor(1, 0), s: !gap(0, 1) }, alpha, k });
+  drawGapScreen(g, P, grilleImg(T, v, style, Math.round(WH - base)), { x0, y0, T, H: WH, base, ew, alpha: screenAlpha, k });
 }
 
 // ---------------- 奈落の裂け目 ----------------

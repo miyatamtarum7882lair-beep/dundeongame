@@ -2,7 +2,7 @@
 // DungeonView のメソッド：草原（木・生け垣・草むら）と、町（建物・家具）の、1 行ぶん
 import { drawGrassPersp, treeAt, drawHedgePersp, drawTreePersp } from '../meadow3d.js';
 import { persp } from '../perspective.js';
-import { meadowSceneryAt, drawMeadowSceneryPersp, drawVineCurtainPersp } from '../voidStage2.js';
+import { meadowSceneryAt, drawMeadowSceneryPersp, drawBramblePersp } from '../voidStage2.js';
 import { glFx, glSceneActive, glSceneDebug } from '../glScene.js';
 import { drawRiverBridgePersp } from '../span3d.js';
 import { buildingAt, furnOf, isLowFurn, drawDistrictPersp } from '../district3d.js';
@@ -42,12 +42,12 @@ export const stageRowMethods = {
     // 主人公より手前（カメラの側）の木も、不透明のまま。主人公のまわりだけ、点ごとに溶ける（ui/wallMelt.js。2026-12-24）
     for (const t of things) {
       const i = y * map.w + t.x;
-      const in2D = t.kind === 'table' || (t.kind === 'hedge' && map.terrain === 'forest');   // 2D で描く物
-      const alpha = (t.kind === 'table' ? AL.propA(i) : in2D ? AL.solidA(i) : AL.wallA(i)) * up;
-      if (in2D) glFx(); else if (inside(t.x)) AL.fxWall(i, y); else glFx(y, 0, this._farFog?.(y) ?? 0);
+      const bush = t.kind === 'hedge' && map.terrain === 'forest';
+      const alpha = (t.kind === 'table' ? AL.propA(i) : AL.wallA(i)) * up;
+      if (t.kind === 'table') glFx(); else if (bush) AL.fxLow(y); else if (inside(t.x)) AL.fxWall(i, y); else glFx(y, 0, this._farFog?.(y) ?? 0);
       const dim = !inside(t.x) || !map.visible[i];
       if (t.kind === 'scenery') drawMeadowSceneryPersp(g, t.sc, t.x, y, T, persp, cam, { alpha, dim, time });
-      else if (t.kind === 'hedge' && map.terrain === 'forest') drawVineCurtainPersp(g, map, t.x, y, T, persp, cam, { alpha, dim });   // 森の蔦の帳（2026-12-10）
+      else if (bush) drawBramblePersp(g, map, t.x, y, T, persp, cam, { alpha, screenAlpha: AL.solidA(i) * up, dim });   // 森の茨の茂み（2026-12-29）
       else if (t.kind === 'hedge') drawHedgePersp(g, map, t.x, y, T, persp, cam, { alpha, dim });
       else if (t.kind === 'table') this.teaTablePersp(g, map, t.x, y, cam, time, alpha, dim);
       else drawTreePersp(g, map, t.x, y, T, persp, cam, { alpha, dim, time });
@@ -103,7 +103,7 @@ export const stageRowMethods = {
       const alpha = prop ? AL.propA(i) : AL.wallA(i);
       if (cellarK > 0.5 && alpha <= 0.01) continue;   // 地下にいる：地上の建物は見えない
       if (prop) glFx(); else if (isLowFurn(F)) AL.fxLow(y); else if (inside(x)) AL.fxWall(i, y); else glFx(y, 0, this._farFog?.(y) ?? 0);
-      if (inside(x) && map.deco[i] === DECO.HEDGE) { drawFencePersp(g, map, x, y, T, persp, cam, { alpha: Math.max(AL.solidA(i, 90), 0.4), dim: !map.visible[i], terrain }); continue; }   // 金網のフェンス（2026-12-10。ui/voidStage3.js）
+      if (inside(x) && map.deco[i] === DECO.HEDGE) { AL.fxLow(y); drawFencePersp(g, map, x, y, T, persp, cam, { alpha, screenAlpha: Math.max(AL.solidA(i, 90), 0.4) * alpha, dim: !map.visible[i], terrain }); continue; }   // 低い塀と金網のフェンス（2026-12-10。ui/voidStage3.js）
       drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
       if (inside(x) && districtIndoor(terrain) && this._real?.mirror) this._mirrorOn?.(x, y, i, !map.visible[i]);   // 店の中の壁の鏡（2026-12-18）
     }

@@ -22,7 +22,9 @@ const SINK_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', '
 
 export const enemySkillMethods = {
   //   流れ：打てるか（溜め・よける・仕掛け・選択肢・時限の印）→ 抵抗できたか → クリティカル → 体の動き → 強さ → 段取り（director）へ
-  useSkill(e, skillId, ctx) {
+  useSkill(e, skillId, ctx) { return this.leading(e, () => this.useSkillNow(e, skillId, ctx)); },   // 動いてきた子は、着いてから（2026-12-29。combatApproach.js）
+
+  useSkillNow(e, skillId, ctx) {
     const { B, p } = this;
     const def = SKILL_DEFS[skillId];
     if (!def) return;
@@ -58,8 +60,8 @@ export const enemySkillMethods = {
     if (this.girlHook?.('skillGate', e, skillId, flags) === false) return;   // 女の子ごとのしくみ（お尻シーフのイベント：断られたら、やめる）
     const blocked = this.skillResisted(e, skillId, { def, nums, flags, ctx, charge });
     if (blocked === null) return;   // よけた
+    this.skillApproach(e, { def, flags, ctx, blocked });   // 動きが先、会心の光はあと（2026-12-29。前は、駆けてくる前に光っていた）
     let crit = this.skillCrit(e, skillId, { def, attr, flags, ctx });
-    this.skillApproach(e, { def, flags, ctx, blocked });
     const showCharm = this.skillShowsCharm?.(skillId) ?? true;   // 技の種類（2026-12-01。data/skillKinds.js）：結界の技は、チャームポイントの絵を出さない
     if (flags.backstab && !blocked && showCharm && !ownFxOf(skillId) && this.backAttackFx(e, skillId, attr)) crit = true;
     if (ctx?.lure && !crit) crit = this.requestFlashback('strong', e, attr, `lure:${skillId}:${this.fbCount}`);   // 自分から食らいに行った
@@ -81,6 +83,7 @@ export const enemySkillMethods = {
     this.edgeHold = edge ? { owner: e.id, turn: this.exp.turnCount } : (this.edgeHold?.owner === e.id ? null : this.edgeHold);
     this.director.start({
       stage,
+      lead: this.leadSec ?? 0,
       payload: {
         e, skillId, def, nums, attr, ctx, mpMul, powerMul, flags, blocked, edge, strike, noCharm: !showCharm || Boolean(strike?.own),
         webMul: this.webDrainMul?.(e, skillId) ?? 1,   // 我慢の分だけ、なだらかにする（2026-12-03）
@@ -165,6 +168,8 @@ export const enemySkillMethods = {
     if (def.pull || def.chargeBind) this.pullToward(e, def.chargeBind);
     if (def.blink && !blocked) this.blinkBehind(e);                     // すり抜け：背中側へ回り込む
     if (def.pullHero && !blocked) this.pullHeroToward(e, def.pullHero);   // 引き寄せ
+    this.relead(e);   // ここまでの動きが終わってから、当たる
+    e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);   // 相手のほうを向いて攻める（2026-12-29。前は、主人公に回りこまれると、反対を向いたまま殴っていた）
     // 最初は無害な技：蓄積デバフが発症するか、技が進化するまでは被害を出さない
     flags.gentle = Boolean(def.gentle && !flags.evolved && !flags.rangedAccept
       && (!def.cond || this.conditions.value(def.cond.id) < B.conditioning.onsetAt));

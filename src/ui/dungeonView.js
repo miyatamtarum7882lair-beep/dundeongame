@@ -24,9 +24,10 @@ import { mapRowMethods } from './view/mapRows.js';
 import { finishLayerMethods } from './view/finishLayers.js';
 import { vertMotionMethods } from './view/vertMotion.js';
 import { enterMotionMethods } from './view/enterMotion.js';
+import { rushMotionMethods } from './view/rushMotion.js';
 
-/** 自分の足で歩いていない動き（足を出さない）：ワープ・床を滑る・主人公が、運ばれる・引き寄せられる・押しやられる（道すじに沿って歩くときは、足を出す） */
-const carried = (u) => Boolean(u.warpFx || u.glide?.ease === 'out' || (u.kind === 'hero' && u.glide && !u.glide.path));
+/** 自分の足で歩いていない動き（足を出さない）：ワープ・踏みこみ・床を滑る・主人公が、運ばれる・引き寄せられる・押しやられる（道すじに沿って歩くときは、足を出す） */
+const carried = (u) => Boolean(u.warpFx || (u.lunge && !u.glide) || u.glide?.ease === 'out' || (u.kind === 'hero' && u.glide && !u.glide.path));
 
 export class DungeonView {
   constructor(B) {
@@ -126,8 +127,9 @@ export class DungeonView {
       const own = !carried(u);   // renderTile は、終わった動きの印を消すので、先に見る
       this.vertTick(u, v, exp.map, dtSec, p);   // 梯子・高い所から落ちる（2026-12-28。view/vertMotion.js）
       const at = this.poseOf(u, p, exp.map);
+      this.trailTick(u, v, at);   // 走る・突進の残像（2026-12-29。view/rushMotion.js）
       v.climb = at.grip || at.air ? { rung: at.rung, air: Boolean(at.air) } : null;
-      v.gaitStep(at.x, at.y, dtSec, own && !v.climb);
+      v.gaitStep(at.x, at.y, dtSec, own && !v.climb, Boolean(u.glide?.rush));
       v.face(at.face?.dx ?? u.dir.dx, at.face?.dy ?? u.dir.dy);
       const cid = u.adv?.companion ?? (u.kind === 'buddy' ? u.speciesId : null);   // 仲間の穢れ（2026-12-04）：濃いほど、待機の絵が乱れる
       if (cid) { const k = this.kegareOf?.(cid) ?? 0; v.idleTag = k >= 80 ? 'idle_k4' : k >= 40 ? 'idle_k2' : 'idle'; }
@@ -178,6 +180,7 @@ Object.assign(DungeonView.prototype, levelRowMethods);   // 高い床・段・�
 Object.assign(DungeonView.prototype, lightMethods);   // 明かり・シャンデリア・階段の光
 Object.assign(DungeonView.prototype, unitRowMethods);   // キャラと、体のまわりの物
 Object.assign(DungeonView.prototype, enterMotionMethods);   // 女の子が、途中から出てくる
+Object.assign(DungeonView.prototype, rushMotionMethods);   // 走る・突進の、前のめりと残像
 Object.assign(DungeonView.prototype, vertMotionMethods);   // 梯子の上り下り・高い所から落ちる動き
 Object.assign(DungeonView.prototype, stageRowMethods);   // 草原と町の、壁と置き物の行
 

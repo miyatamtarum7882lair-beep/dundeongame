@@ -5,14 +5,16 @@
 //   riverside  川辺：葦の群れ・水ぎわの丸石・倒れた丸太・苔の岩
 //   flowerField お花畑：薔薇のアーチ（すき間から奥が見える）・野ばらの茂み・木の柵・ハートの花の鉢
 //   boss       姫の庭園：ハートの形の植え込み・大理石の壺の台・庭の灯（街灯）・薔薇のアーチ
-//   もう 1 つ：森の「蔦の帳」（DECO.HEDGE。木と木のあいだに垂れる蔦。すき間から奥が見える）
+//   もう 1 つ：森の「茨の茂み」（DECO.HEDGE。木と木のあいだの、とげのある茂み。茂みの上から、奥が見える。通れない）
 import { tileHash } from './mapRealism.js';
 import { glQuad, glSceneActive } from './glScene.js';
 import { canMake } from '../core/util.js';
 import { heartPath } from './voidScenery.js';
 import { artCache } from './drawKit.js';
 import { drawGapScreen } from './gapScreen.js';
-import { TILE } from '../dungeon/tiles.js';
+import { GAP_BASE_H } from './gapBase.js';
+import { drawHedgeBox } from './relief/hedge.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const SC = 2;
 const art = artCache(SC);
@@ -274,45 +276,30 @@ function glowImg(rgb) {
   });
 }
 
-// ---------------- 森の蔦の帳 ----------------
-const VH = 150;
-function vineCurtain(T, v) {
-  return art(`m2vine:${v}:${T}`, T, VH, (g) => {
-    let n = 0;
-    const r = () => tileHash(v, n++, 9301);
-    // 両はしの幹と、上を渡る枝
-    const bark = (x0) => { const gr = g.createLinearGradient(x0, 0, x0 + 9, 0); gr.addColorStop(0, '#3a2414'); gr.addColorStop(0.5, '#6a4a2e'); gr.addColorStop(1, '#2a180c'); g.fillStyle = gr; g.fillRect(x0, 0, 9, VH); };
-    bark(-2); bark(T - 7);
-    g.strokeStyle = '#4a3020'; g.lineWidth = 6; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(0, 16); g.quadraticCurveTo(T / 2, 4 + r() * 10, T, 14); g.stroke();
-    // 上の葉の茂み
-    for (let k = 0; k < 40; k++) { g.fillStyle = ['#1d4a22', '#2f6a34', '#3e8a40'][k % 3]; g.beginPath(); g.ellipse(r() * T, 4 + r() * 22, 5 + r() * 4, 3 + r() * 2, r() * 3, 0, Math.PI * 2); g.fill(); }
-    // 垂れる蔦（長さまちまち。下はすき間が多い）
-    for (let s = 0; s < 9; s++) {
-      const x0 = 6 + (s + r() * 0.7) * ((T - 12) / 9);
-      const len = VH * (0.3 + 0.55 * r());
-      let x = x0;
-      g.strokeStyle = '#2a4a28'; g.lineWidth = 1.3;
-      g.beginPath(); g.moveTo(x, 18);
-      const pts = [];
-      for (let y = 18; y < len; y += 6) { x = x0 + Math.sin(y * 0.09 + s) * 2.5; g.lineTo(x, y); pts.push([x, y]); }
-      g.stroke();
-      for (const [px, py] of pts) {
-        if (r() < 0.6) { const side = r() < 0.5 ? -1 : 1; g.fillStyle = r() < 0.5 ? '#3f7a4a' : '#2f6038'; g.beginPath(); g.ellipse(px + side * 3, py, 3.2, 1.9, side * 0.6, 0, Math.PI * 2); g.fill(); }
-        if (r() < 0.07) flower(g, px, py + 2, 1.6, '#ffb0d6', '#ff6fb0');
-      }
-      if (r() < 0.5) { const [px, py] = pts[pts.length - 1] ?? [x0, len]; g.fillStyle = 'rgba(255,170,220,0.4)'; g.beginPath(); g.arc(px, py + 3, 3.5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#ffd6ec'; g.beginPath(); g.arc(px, py + 3, 1.4, 0, Math.PI * 2); g.fill(); }
+// ---------------- 森の茨の茂み（2026-12-29：前は「蔦の帳」。2 本の幹のあいだに蔦が垂れ、下は地面のままで、くぐれる門に見えた） ----------------
+const THORN_UP = 40;   // 茂みの上に出る、茨の枝の高さ
+const thornArt = (T, v) => art(`m2thorn:${v}:${T}`, T, THORN_UP, (g) => {
+  let n = 0;
+  const r = () => tileHash(v, n++, 9301);
+  g.lineCap = 'round';
+  for (let k = 0; k < 6; k++) {   // 弓なりの枝と、とげ
+    const a = -6 + r() * T, b = a + (r() < 0.5 ? -1 : 1) * (14 + r() * 22), top = 4 + r() * 16;
+    const at = (t) => [(1 - t) * (1 - t) * a + 2 * t * (1 - t) * (a + b) * 0.5 + t * t * b, (1 - t) * (1 - t) * THORN_UP + 2 * t * (1 - t) * (top * 2 - THORN_UP) + t * t * THORN_UP];
+    for (const [c, w, o] of [['#1c2a14', 3.4, 0.8], [k % 2 ? '#4c5a2c' : '#5c4a2e', 2.2, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let t = 0; t <= 1.001; t += 0.1) { const [x, y] = at(t); if (t) g.lineTo(x + o, y + o); else g.moveTo(x + o, y + o); } g.stroke(); }
+    for (let t = 0.12; t < 0.95; t += 0.13) {
+      const [x, y] = at(t), side = Math.round(t * 100) % 2 ? 1 : -1;
+      g.fillStyle = '#c8b48a'; g.beginPath(); g.moveTo(x - 1.4, y); g.lineTo(x + 1.4, y); g.lineTo(x + side * 2.4, y - 4.4); g.closePath(); g.fill();
+      if (r() < 0.6) { g.fillStyle = r() < 0.5 ? '#3f7a3a' : '#2c5c2a'; g.beginPath(); g.ellipse(x - side * 3, y + 1, 3.2, 1.9, side * 0.7, 0, Math.PI * 2); g.fill(); }
+      if (r() < 0.12) flower(g, x, y - 2, 1.8, '#ffb0d6', '#ff5f9e');
     }
-    // 根もとの下草
-    for (let k = 0; k < 12; k++) { g.fillStyle = k % 2 ? '#2f6a2c' : '#3f8536'; g.beginPath(); g.ellipse(r() * T, VH - 4, 5, 4, 0, Math.PI, 0); g.fill(); }
-  });
-}
+  }
+});
 
-/** 森の蔦の帳 1 マス（壁の行・木と同じ所で） */
-export function drawVineCurtainPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
+/** 森の茨の茂み 1 マス（壁の行・木と同じ所で）：胸の高さの、とげのある茂み。向こうは、茂みの上から見える（通れない） */
+export function drawBramblePersp(g, map, x, y, T, P, cam, { alpha = 1, screenAlpha = alpha, dim = false } = {}) {
   if (!canMake()) return;
-  const v = Math.floor(tileHash(x, y, 9302) * 4);
-  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
-  const ew = open(0, -1) || open(0, 1);
-  drawGapScreen(g, P, vineCurtain(T, v), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: VH, ew, alpha, k: dim ? 0.55 : 1 });
+  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL, low = (dx, dy) => (map.decoAt?.(x + dx, y + dy) === DECO.HEDGE ? null : 0);   // 木のマスとのあいだも、すき間があるので、面を描く
+  const x0 = x * T - cam.x, y0 = y * T - cam.y, H = GAP_BASE_H.forest, k = dim ? 0.55 : 1;
+  drawHedgeBox(g, P, x0, y0, T, x, y, { kind: 'bramble', H, base: { w: low(-1, 0), e: low(1, 0), s: low(0, 1) }, alpha, tint: [k, k, k] });
+  drawGapScreen(g, P, thornArt(T, Math.floor(tileHash(x, y, 9302) * 4)), { x0, y0, T, H: H + THORN_UP - 6, base: H - 6, ew: open(0, -1) || open(0, 1), alpha: screenAlpha, k });
 }

@@ -420,7 +420,7 @@ function hangLantern(g, cx, cy, s, col = '#d8443e', ch = null) {
 }
 
 const FACES = {
-  // 湯屋：濃い板壁・簾・湯気の出る格子窓。ときどき「ゆ」の暖簾
+  // 湯屋：濃い板壁・簾・湯気の出る格子窓。ときどき「ゆ」の木の看板（2026-12-29：暖簾は、入れる店に見えたので、やめた）
   onsen(g, T, px, py, x, y) {
     g.fillStyle = '#3e281c';
     g.fillRect(px, py, T, T);
@@ -429,10 +429,16 @@ const FACES = {
     g.fillStyle = '#2a1a12'; g.fillRect(px, py, T, 5);
     const v = hash(x, y, 710);
     if (v < 0.25) {
-      // 暖簾（桜色。「ゆ」）
-      g.fillStyle = '#e07aa0';
-      for (let k = 0; k < 3; k++) g.fillRect(px + 6 + k * (T - 12) / 3, py + 6, (T - 12) / 3 - 2, T * 0.55);
-      glyph(g, 'ゆ', px + T / 2, py + T * 0.32, T * 0.3, '#fff4f8');
+      // 軒から下がる、丸い木の看板（桜色。「ゆ」）。壁の面は、縦に 1.7 倍ほど伸びて貼られるので、縦をつぶして描く
+      const R = T * 0.25;
+      g.fillStyle = '#c8a070'; g.fillRect(px + T / 2 - R * 0.6, py + 4, 1.6, T * 0.24); g.fillRect(px + T / 2 + R * 0.6 - 1.6, py + 4, 1.6, T * 0.24);
+      g.save(); g.translate(px + T / 2, py + T * 0.36); g.scale(1, 0.62);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.arc(2, 4, R + 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#8a5a34'; g.beginPath(); g.arc(0, 0, R + 3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e07aa0'; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.ellipse(-R * 0.3, -R * 0.5, R * 0.45, R * 0.22, -0.5, 0, Math.PI * 2); g.fill();
+      glyph(g, 'ゆ', 0, 1, T * 0.32, '#fff4f8');
+      g.restore();
     } else if (v < 0.7) {
       g.fillStyle = '#c8b084';
       g.fillRect(px + 8, py + 10, T - 16, T * 0.36);
@@ -451,10 +457,16 @@ const FACES = {
       g.fillStyle = '#d8c090'; g.fillRect(px + T / 2 - 7, py + 8, 14, T * 0.4 - 4);
       glyph(g, '薬', px + T / 2, py + 6 + T * 0.2, 13, '#2a1010');
     } else if (v < 0.34) {
-      // 暖簾（藍）
-      g.fillStyle = '#2e3a6a';
-      for (let k = 0; k < 3; k++) g.fillRect(px + 6 + k * (T - 12) / 3, py + T * 0.47, (T - 12) / 3 - 2, T * 0.3);
-      glyph(g, '薬', px + T / 2, py + T * 0.6, 12, '#f0e8ff');
+      // 竿に干した、薬草の束（2026-12-29：前は藍の暖簾。入れる店に見えた）
+      const y0 = py + T * 0.47;
+      g.fillStyle = '#7a8a44'; g.fillRect(px + 5, y0, T - 10, 2.6); g.fillStyle = 'rgba(255,255,220,0.35)'; g.fillRect(px + 5, y0, T - 10, 0.8);
+      for (let k = 0; k < 4; k++) {
+        const bx = px + 11 + k * ((T - 22) / 3), len = T * (0.2 + 0.06 * hash(x + k, y, 722)), c = ['#6a8a4a', '#a8864a', '#8a6a9a', '#5a7a54'][(k + Math.floor(hash(x, y, 723) * 4)) % 4];
+        g.fillStyle = c;
+        for (const d of [-0.34, 0, 0.34]) { g.beginPath(); g.moveTo(bx - 1, y0 + 2); g.lineTo(bx + 1, y0 + 2); g.lineTo(bx + d * len * 0.9 + 2.6, y0 + len); g.lineTo(bx + d * len * 0.9 - 2.6, y0 + len); g.closePath(); g.fill(); }
+        g.fillStyle = '#e6d0a0'; g.fillRect(bx - 2.4, y0 + 5, 4.8, 2);
+        g.fillStyle = k % 2 ? 'rgba(255,180,214,0.9)' : 'rgba(255,240,200,0.8)'; for (const d of [-0.3, 0.05, 0.36]) { g.beginPath(); g.arc(bx + d * len * 0.8, y0 + len * 0.86, 1.5, 0, Math.PI * 2); g.fill(); }
+      }
     } else if (v < 0.42) hangLantern(g, px + T / 2, py + T * 0.62, 7);
   },
   sakura(g, T, px, py, x, y) {
@@ -493,36 +505,43 @@ const FACES = {
       g.beginPath(); g.moveTo(px + T * 0.34, py + T * 0.72); g.lineTo(px + T * 0.34, py + T * 0.4); g.quadraticCurveTo(px + T * 0.5, py + T * 0.18, px + T * 0.66, py + T * 0.4); g.lineTo(px + T * 0.66, py + T * 0.72); g.closePath(); g.fill();
     }
   },
-  // 宿の座敷（中）：障子と、ときどき桜の絵の襖
+  // 宿の座敷（中）：木の腰板の上の、障子の窓と、ときどき桜の絵の掛け軸
+  //   2026-12-29：前は、床までの障子と、引き手のある襖。開けて入れる戸に見えた
   inn(g, T, px, py, x, y) {
-    const fusuma = hash(x, y, 760) < 0.28;
+    const scroll = !innShojiAt(x, y), sill = T * 0.66, h = sill - 4;
     g.fillStyle = '#5a3a24';
     g.fillRect(px, py, T, T);
-    if (fusuma) {
-      g.fillStyle = '#e8dcc4';
-      g.fillRect(px + 3, py + 4, T - 6, T - 14);
-      for (let k = 0; k < 4; k++) {
-        g.fillStyle = 'rgba(240,150,190,0.7)';
-        g.beginPath(); g.arc(px + 10 + hash(x, y, 770 + k) * (T - 20), py + 10 + hash(x, y, 780 + k) * (T - 30), 4 + 3 * hash(x, y, 790 + k), 0, Math.PI * 2); g.fill();
-      }
-      g.strokeStyle = 'rgba(90,60,40,0.6)'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(px + 6, py + T - 14); g.quadraticCurveTo(px + T * 0.4, py + T * 0.5, px + T - 8, py + 12); g.stroke();
-      g.fillStyle = '#b89040'; g.beginPath(); g.arc(px + T * 0.75, py + T * 0.5, 2.5, 0, Math.PI * 2); g.fill();   // 引き手
+    if (scroll) {
+      g.fillStyle = '#d8c6a4';   // 砂壁
+      g.fillRect(px + 3, py + 4, T - 6, h);
+      for (let k = 0; k < 40; k++) { g.fillStyle = k % 2 ? 'rgba(255,250,235,0.35)' : 'rgba(110,80,50,0.18)'; g.fillRect(px + 4 + hash(x + k, y, 768) * (T - 9), py + 5 + hash(x, y + k, 769) * (h - 3), 1.4, 1); }
+      const w = T * 0.42, x0 = px + (T - w) / 2, y1 = py + 4 + h * 0.9;
+      g.fillStyle = 'rgba(60,30,20,0.3)'; g.fillRect(x0 + 2, py + 8, w, y1 - py - 6);
+      g.fillStyle = '#b8567e'; g.fillRect(x0, py + 7, w, y1 - py - 7);
+      g.fillStyle = '#f8f0e0'; g.fillRect(x0 + 3, py + 12, w - 6, y1 - py - 18);
+      g.fillStyle = '#6a4028'; g.fillRect(x0 - 3, py + 5, w + 6, 2.4); g.fillRect(x0 - 3, y1 - 1, w + 6, 3);
+      g.strokeStyle = 'rgba(90,60,40,0.8)'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(x0 + 5, y1 - 8); g.quadraticCurveTo(x0 + w * 0.4, py + h * 0.55, x0 + w - 5, py + 15); g.stroke();
+      for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? 'rgba(240,130,180,0.9)' : 'rgba(255,180,210,0.9)'; g.beginPath(); g.arc(x0 + 6 + hash(x, y, 770 + k) * (w - 12), py + 15 + hash(x, y, 780 + k) * (h * 0.55), 2 + 1.4 * hash(x, y, 790 + k), 0, Math.PI * 2); g.fill(); }
     } else {
       g.fillStyle = '#efe4cf';
-      g.fillRect(px + 3, py + 4, T - 6, T - 14);
+      g.fillRect(px + 3, py + 4, T - 6, h);
       g.fillStyle = 'rgba(255,200,150,0.18)';
-      g.fillRect(px + 3, py + 4, T - 6, T - 14);
+      g.fillRect(px + 3, py + 4, T - 6, h);
       g.fillStyle = '#6a4630';
-      for (let k = 1; k < 3; k++) g.fillRect(px + 3 + k * (T - 6) / 3 - 1, py + 4, 2, T - 14);
-      for (let k = 1; k < 4; k++) g.fillRect(px + 3, py + 4 + k * (T - 14) / 4 - 1, T - 6, 2);
+      for (let k = 1; k < 3; k++) g.fillRect(px + 3 + k * (T - 6) / 3 - 1, py + 4, 2, h);
+      for (let k = 1; k < 3; k++) g.fillRect(px + 3, py + 4 + k * h / 3 - 1, T - 6, 2);
     }
+    // 窓の台と、腰板（横の板。となりへ続く）
+    g.fillStyle = '#8a6040'; g.fillRect(px, py + sill, T, 3.4); g.fillStyle = 'rgba(255,230,190,0.4)'; g.fillRect(px, py + sill, T, 1);
+    const b0 = sill + 3.4, bh = (T - 5 - b0) / 2;
+    for (let k = 0; k < 2; k++) { g.fillStyle = k ? '#4a2e1c' : '#553622'; g.fillRect(px, py + b0 + k * bh, T, bh - 1); g.fillStyle = 'rgba(255,220,170,0.12)'; g.fillRect(px, py + b0 + k * bh, T, 1); }
     g.fillStyle = '#2a1810';
-    g.fillRect(px, py + T - 10, T, 10);
+    g.fillRect(px, py + T - 5, T, 5);
   }
 };
 
-/** 宿の座敷の壁が、障子か（襖でない。ui/windowLight.js） */
+/** 宿の座敷の壁が、障子の窓か（掛け軸の壁でない。ui/windowLight.js） */
 export const innShojiAt = (x, y) => hash(x, y, 760) >= 0.28;
 
 /** 置き物の上面・建物の正面（face）。描いたら true */

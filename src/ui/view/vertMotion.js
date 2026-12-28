@@ -9,6 +9,7 @@ import { verticalMove, verticalPose, verticalSec } from '../../dungeon/climbTime
 import { levelH, liftAt } from '../../dungeon/levels.js';
 import { clamp01, lerp, smooth } from '../../core/util.js';
 import { persp } from '../perspective.js';
+import { SLIP_GHOST } from './rushMotion.js';
 
 const CATCH_SEC = 0.16;
 /** すべり：least これより大きく（マス）・speed 秒速これより速く動いたら（マス）・most 遠さの上限・秒＝ base + per × 遠さ（max まで） */
@@ -47,7 +48,8 @@ export const vertMotionMethods = {
       v.seen = { map, x: q.x, y: q.y };
       return;
     }   // 遠く・壁の向こうから：駆けてくるか、物の陰から（battle/combatAppear.js の girlArrive）
-    v.slip = { dx: ox, dy: oy, t: 0, sec: Math.min(SLIP.max, SLIP.base + SLIP.per * far) };
+    v.slip = { dx: ox, dy: oy, t: 0, far, sec: Math.min(SLIP.max, SLIP.base + SLIP.per * far) };
+    if (far >= SLIP_GHOST) this.onSlip?.(u, r.x + ox, r.y + oy, v.slip.sec);   // 足もとの土ぼこり（2026-12-29。battle/combatApproach.js の slipFx）
   },
 
   /** 梯子・高い所から */

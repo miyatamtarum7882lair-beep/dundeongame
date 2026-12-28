@@ -39,6 +39,7 @@ export const enemyStageHitMethods = {
           ? bindTag(hero.tx - e.tx, hero.ty - e.ty)
           : def.motion ?? 'skill_sexyPose';
       this.emit('anim', { unit: e, tag: motion, alt: def.category === 'special' ? def.motionAlt : undefined });
+      if (def.category !== 'bind' && !perf.payload.flags?.rangedAccept) this.lungeFor(e, def.category === 'attack' ? 'attack' : 'special', perf.hitTimes);   // 当たる瞬間に、体ごと前へ（2026-12-29）
       if (skillId === ctx?.rememberedSkillId) this.emit('log', 'rememberUse', { name: e.name, skill: skillName });
     }
     const chg = windupOnly ? null : ctx?.charge;   // 溜め（2026-11-30）：溜めの演出のあとに、いつもの光
@@ -504,6 +505,7 @@ export const enemyStageHitMethods = {
     const def = SKILL_DEFS[skillId];
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('se', { id: hitSoundOf(skillId, def.se), tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
+    this.lungeFor(e, 'miss', [0.2 + (this.leadSec ?? 0)]);   // 勢いあまって、のめる
     this.emit('se', { id: 'missWhoosh', tx: hero.tx, ty: hero.ty, delay: 0.2 });
     this.voiceCast?.(e, skillId, { cut: true });   // ふしが切れて、すべり落ちる（2026-12-28）
     const hb = this.body(hero);

@@ -2,7 +2,7 @@
 // 戦闘の進行（TURN モード）。主人公の攻撃・防御、敵の行動の抽選、仲間の回復、敗北の記録を受け持つ。
 // 画面には依存しない。演出は 'fx' / 'anim' / 'se' / 'log' / 'learning' / 'persist' のイベントで外へ渡す。
 // メソッドの多くは combat*.js に分けてあり、末尾の mixin で Combat.prototype へ取り込む。
-import { Emitter } from '../core/util.js';
+import { Emitter, nowSec } from '../core/util.js';
 import { earLickTurnEnd } from './girls/stage4/earLick.js';
 import { slimeSleeveTurnEnd } from './girls/slimeSleeve.js';
 import { fallLevelOf } from '../data/corruption.js';
@@ -91,6 +91,7 @@ import { finSuckMethods } from './combatFinSuck.js';   // 必殺ゲージに吸�
 import { academyMethods } from './combatAcademy.js';   // サキュバス学園の子：続いている搾り取り（腰振り・淫紋・谷間・キスマーク・足指・南京錠。2026-12-18）
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
+import { approachMethods, LED } from './combatApproach.js';   // 敵が動いてから攻める時の、つなぎ（2026-12-29）
 import { appearMethods } from './combatAppear.js';   // 女の子が、いきなり現れた（2026-12-17）
 import { skillVoiceMethods } from './skillVoice.js';   // 技の「ふし」（魅了・ドレインの音。2026-12-28）
 import { skillOwnMethods } from './combatSkillOwn.js';   // 技そのものの演出（注射・分身・札・鎖 など。2026-12-17）
@@ -155,6 +156,10 @@ export class Combat extends Emitter {
     const h = this.climaxHold;
     if (h?.capturing && HELD_ON_CHARGE.has(name)) {
       h.queue.push([name, args]);
+      return;
+    }
+    if (this.leadSec > 0 && LED.has(name)) {   // 体が着くまで、攻めの見た目を待つ（2026-12-29。combatApproach.js）
+      super.emit('later', { sec: this.leadSec, fn: () => super.emit(name, ...args) });
       return;
     }
     super.emit(name, ...args);
@@ -340,7 +345,8 @@ export class Combat extends Emitter {
   upAt(u, up) {
     const T = this.B.tile.size;
     // 2026-12-04：滑っている・運ばれている（glide）・ワープの途中（warpFx）は、見た目の位置に（光・札が、体より先に着いた先へ飛ばないように）
-    const r = (u.glide || u.warpFx) && u.renderTile ? u.renderTile(1) : null;
+    //   着いてから出す見た目（leadSec）は、着くマスに（2026-12-29）
+    const r = (u.glide || u.warpFx) && u.renderTile && !(this.leadSec > 0) ? u.renderTile(1) : null;
     const x = (r ? r.x : u.tx) * T + T / 2;
     const y = ((r ? r.y : u.ty) + 1) * T;
     const lift = this.liftOf(u);
@@ -419,6 +425,7 @@ export class Combat extends Emitter {
   holdTag(u) {
     const hero = this.exp?.hero;
     if (!u || !hero) return null;
+    if (this.bound && nowSec() < (this.bound.arriveAt ?? 0)) return null;   // 捕まえる子が、まだ駆けてくる途中（2026-12-29）
     if (u === hero) {
       if (this.bound) return 'bound';
       if (this.defeated) return null;
@@ -427,7 +434,7 @@ export class Combat extends Emitter {
     }
     if (u.adv) return u.adv.down > 0 ? 'down' : u.adv.binders?.length ? 'bound' : null;
     const held = this.bound?.binders?.some((b) => b.unit === u) ? hero : u.npcHold;
-    return held ? bindTag(held.tx - u.tx, held.ty - u.ty) : null;
+    return held && !u.glide?.rush ? bindTag(held.tx - u.tx, held.ty - u.ty) : null;   // 駆けてくる途中は、まだ
   }
 
   attrOf(raceId, fallback = 'mouth') {
@@ -529,7 +536,7 @@ export class Combat extends Emitter {
 
   // 演出の合図を少し遅らせる（台詞の順番を作る）。'later' の受け手が無いテストでは、すぐ実行する
   later(sec, fn) {
-    if (this.handlers.get('later')?.size) this.emit('later', { sec, fn });
+    if (this.handlers.get('later')?.size) this.emit('later', { sec: sec + (this.leadSec ?? 0), fn });
     else fn();
   }
 
@@ -710,6 +717,7 @@ mixin(Combat,
   academyMethods,
   otamaMethods,
   appearMethods,
+  approachMethods,
   skillOwnMethods,
   skillVoiceMethods,
   tentacleMethods,

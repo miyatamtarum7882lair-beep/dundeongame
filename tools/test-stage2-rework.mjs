@@ -88,6 +88,7 @@ function setupOpen(o) {
   assert.ok(cheb(t.hero, e) <= 1);
   // 抜けられることもある
   t.hero.moveTo(s.x, s.y);
+  e.moveTo(s.x + 1, s.y);   // 前の番に、この子が行き先のマスへ回り込んでいることがある（2026-12-29）
   t.exp.turnCount += 5;
   withRandom(0.99, () => t.exp.doMove(-1, 0, false));
   assert.equal(t.hero.tx, s.x - 1, '運がよければ、抜けられる');

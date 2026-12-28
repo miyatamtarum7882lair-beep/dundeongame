@@ -152,15 +152,20 @@ function clockWallFace(T, WH, v) {
       g.save(); g.translate(T * 0.75, top + 56); g.rotate(0.2); gear(g, 14, 8, '#c9a24a'); g.restore();
       g.save(); g.translate(T * 0.25, top + 76); gear(g, 10, 7, '#8a6a2a'); g.restore();
     } else {
-      // 羽目板と、真鍮の銘板
-      g.strokeStyle = 'rgba(201,162,74,0.6)';
-      g.lineWidth = 2;
-      g.strokeRect(12, top, T - 24, WH - top - 44);
-      g.fillStyle = '#c9a24a';
-      g.fillRect(T / 2 - 14, top + 20, 28, 10);
-      g.fillStyle = '#5a3a1a';
-      g.fillRect(T / 2 - 10, top + 24, 20, 2);
-      heart(g, T / 2, top + 50, 5, 'rgba(255,111,174,0.55)');
+      // 振り子の柱時計（2026-12-29：前は、床まである羽目板。扉に見えた）
+      const cx = T / 2;
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - 14, top + 6, 34, 78);
+      g.fillStyle = '#5a3418'; g.beginPath(); g.moveTo(cx - 20, top + 8); g.lineTo(cx, top - 10); g.lineTo(cx + 20, top + 8); g.closePath(); g.fill();   // 屋根
+      g.fillStyle = '#7a4a24'; g.fillRect(cx - 16, top + 8, 32, 68);
+      g.fillStyle = 'rgba(255,220,160,0.25)'; g.fillRect(cx - 16, top + 8, 32, 1.4); g.fillRect(cx - 16, top + 8, 1.4, 68);
+      g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(cx, top + 24, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f6ecd6'; g.beginPath(); g.arc(cx, top + 24, 11, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#3a2416'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - 5, top + 20); g.lineTo(cx, top + 24); g.lineTo(cx, top + 16); g.stroke();
+      g.fillStyle = '#1c1008'; g.fillRect(cx - 11, top + 41, 22, 31);   // 振り子の窓
+      g.strokeStyle = '#c9a24a'; g.lineWidth = 1.2; g.strokeRect(cx - 11, top + 41, 22, 31);
+      g.beginPath(); g.moveTo(cx, top + 41); g.lineTo(cx + 4, top + 60); g.stroke();
+      heart(g, cx + 4.5, top + 63, 5, '#ff6fae');
+      g.fillStyle = '#c9a24a'; g.beginPath(); g.moveTo(cx - 12, top + 76); g.lineTo(cx + 12, top + 76); g.lineTo(cx, top + 86); g.closePath(); g.fill();
     }
     g.fillStyle = '#1e140c';
     g.fillRect(0, WH - 24, T, 24);

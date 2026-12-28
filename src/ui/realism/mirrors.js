@@ -97,9 +97,9 @@ export function drawMirrorPersp(g, ctx, m) {
   let gy0 = Infinity, gy1 = -Infinity, gx0 = Infinity, gx1 = -Infinity;
   for (const q of glass) { gy0 = Math.min(gy0, q.y); gy1 = Math.max(gy1, q.y); gx0 = Math.min(gx0, q.x); gx1 = Math.max(gx1, q.x); }
   const bg = g.createLinearGradient(0, gy0, 0, gy1);
-  bg.addColorStop(0, ctx.dim ? '#0c0814' : '#1a1230');
-  bg.addColorStop(0.62, ctx.dim ? '#120c1c' : '#2a1e44');
-  bg.addColorStop(1, ctx.dim ? '#16101e' : '#3a2c52');
+  bg.addColorStop(0, ctx.dim ? '#3c3458' : '#6a5c92');   // 銀のガラス（2026-12-29：前は黒に近く、金の枠の中が、奥へ続く暗いアーチの抜け道に見えた）
+  bg.addColorStop(0.62, ctx.dim ? '#4a4068' : '#8678a8');
+  bg.addColorStop(1, ctx.dim ? '#544a70' : '#9a8cb6');
   g.fillStyle = bg;
   g.fillRect(gx0 - 2, gy0 - 2, gx1 - gx0 + 4, gy1 - gy0 + 4);
   if (!ctx.dim) {
@@ -149,6 +149,13 @@ export function drawMirrorPersp(g, ctx, m) {
     g.fillStyle = 'rgba(255,240,250,0.06)';
     g.fillRect(bw * 1.4, -tall, bw * 0.5, tall * 2);
     g.restore();
+  }
+  // 動かない照り（ななめの白い筋 2 本。見えていない所でも、鏡だと分かるように）
+  for (const [u, w, a] of [[0.2, 0.16, 0.34], [0.46, 0.06, 0.26]]) {
+    const at = (du, h) => P.ground(xL + (xR - xL) * (u + du), ymR, h);
+    g.fillStyle = `rgba(255,246,255,${ctx.dim ? a * 0.45 : a})`;
+    path([at(0.34, MIRROR.h1 - 8), at(0.34 + w, MIRROR.h1 - 8), at(w, MIRROR.h0 + 40), at(0, MIRROR.h0 + 40)]);
+    g.fill();
   }
   // ふちの内がわの陰（ガラスの厚み）
   g.strokeStyle = 'rgba(0,0,0,0.45)';

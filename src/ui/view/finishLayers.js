@@ -9,6 +9,7 @@ import { castleWallStyle } from '../castleView.js';
 import { drawDistrictOver } from '../districtView.js';
 import { furnOf } from '../district3d.js';
 import { mansionTallAt } from '../mansion3d.js';
+import { GAP_BASE_H } from '../gapBase.js';
 import { gardenRoomAt, gardenTopAt, gardenVoidH } from '../garden3d.js';
 import { drawFirefliesPersp, treeAt } from '../meadow3d.js';
 import { drawAir, drawRain, drawLightField } from '../atmosphere.js';
@@ -58,7 +59,7 @@ export const finishLayerMethods = {
       const i = y * map.w + x;
       if (!map.explored[i] || !(map.edge[i] || map.deco[i]) || !solidAt(map, x, y) || (map.height && map.height[i] < 0)) return 0;
       const d = map.deco[i];
-      if (meadow) return d === DECO.HEDGE ? (map.terrain === 'forest' ? 110 : T * 0.62) : treeAt(map, x, y) ? 170 : 0;
+      if (meadow) return d === DECO.HEDGE ? (map.terrain === 'forest' ? GAP_BASE_H.forest : T * 0.62) : treeAt(map, x, y) ? 170 : 0;
       if (city) return furnOf(d) || d === DECO.HEDGE ? 0 : wallHs;
       if (d === DECO.SHELF) return wallHs * (PC.shelfK ?? 0.6);
       if (mansion) return !d || mansionTallAt(map, exp, x, y) ? (gardenRoomAt(exp, x, y) || gardenVoidH(exp) != null ? gardenTopAt(exp, map, x, y, wallHs) : wallHs) : 0;   // 庭園の生け垣は、塀より低い（2026-12-28）

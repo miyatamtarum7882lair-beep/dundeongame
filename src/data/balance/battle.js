@@ -881,7 +881,7 @@ export const BATTLE = {
     byDmg: { min: 0.75, max: 1.5, full: 0.4 } },   // 2026-12-23：相手の最大 HP の何割を削ったかで、長さを ×min〜×max に（full 割で、いちばん長い）。順番に当たる 2 人目からは ×1 まで
   // 歩きの足の出し方（2026-12-26。ui/spriteActor.js の gaitStep）：進んだ距離で足を出す。1 歩は、tiles マス進み、sec 秒たったら終わり（速いときは、1 歩で 2 マス近く進む）。
   //   out：1 歩のうち、足を出した絵を見せる割合（残りは立ち姿）／restSec：止まってから、立ち姿に戻るまでの秒（マスとマスのあいだで、足がそろってしまわないように）／jump：1 コマでこれより遠くへ動いたら、歩きではない（ワープ・階の移動）
-  gait: { tiles: 1, sec: 0.2, out: 0.7, restSec: 0.07, jump: 1.6 },
+  gait: { tiles: 1, sec: 0.2, quick: 0.09 /* 走っている・突進（2026-12-29） */, out: 0.7, restSec: 0.07, jump: 1.6 },
   // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
   hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, held: 0.06 /* 捕まっている・果てているあいだに吸われた・叩かれた（2026-12-26） */, heldGap: 1.5 /* そのあいだ、のけぞる絵は、この秒に 1 回まで（ほかは、体が弾むだけ） */, max: 0.24, decay: 9, freq: 24, sec: 0.5,
     popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）

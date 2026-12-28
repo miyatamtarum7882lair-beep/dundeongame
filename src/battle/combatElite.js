@@ -342,14 +342,8 @@ export const eliteMethods = {
       if (e.elite.warpT >= T.warp.everyTurns) {
         e.elite.warpT = 0;
         const x0 = e.tx, y0 = e.ty;
-        this.pullToward(e, true);
-        let come = 0;
-        if (e.tx !== x0 || e.ty !== y0) {   // 2026-12-28：光に溶けて、すぐそばの光から現れる（前は、煙だけで、ぱっと移っていた）
-          e.glide = null;
-          come = this.warpVisual(e, x0, y0, b, { color: th.main, dur: 0.75 }) * 0.62;
-          this.emit('se', { id: 'mistForm', tx: x0, ty: y0, gain: 0.7 });
-          this.emit('se', { id: 'clonePuff', tx: e.tx, ty: e.ty, gain: 0.7, delay: come });
-        }
+        this.pullToward(e, 'warp');   // 2026-12-28：光に溶けて、すぐそばの光から現れる。つづく攻めは、現れてから（2026-12-29。combatApproach.js）
+        const come = e.tx !== x0 || e.ty !== y0 ? 0.45 : 0;
         this.fx({ type: 'callout', delay: come, x: this.spot(e.tx, e.ty).x, y: this.spot(e.tx, e.ty, 118).y, text: 'ばぁ♡', color: th.main, size: 22, life: 1.2 });
         this.emit('log', 'eliteWarp', { name: e.name });
       }

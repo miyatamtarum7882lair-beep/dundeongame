@@ -26,11 +26,12 @@ function darkArt(img, k) {
 /**
  * x0, y0：マスの左上（カメラを引いた座標）・H：高さ・ew：東西にのびる（正面を向く）か、南北にのびるか
  *   alpha：濃さ・k：明るさ（見えていない所は 0.5 など）
+ *   base：下のはしの高さ（2026-12-29：低い塀・生け垣の上に立てる。ui/gapBase.js）
  */
-export function drawGapScreen(g, P, img, { x0, y0, T, H, ew, alpha = 1, k = 1 }) {
+export function drawGapScreen(g, P, img, { x0, y0, T, H, ew, alpha = 1, k = 1, base = 0 }) {
   const xc = x0 + T / 2, yc = y0 + T / 2;
   if (glPlates()) {   // 壁といっしょに GPU へためる（1 枚ごとに、ためた壁を画面いっぱいに貼り直さない）
-    const q = ew ? P.front(x0, x0 + T, yc, H) : [P.ground(xc, y0, H), P.ground(xc, y0 + T, H), P.ground(xc, y0 + T, 0), P.ground(xc, y0, 0)];
+    const q = ew ? P.front(x0, x0 + T, yc, H, base) : [P.ground(xc, y0, H), P.ground(xc, y0 + T, H), P.ground(xc, y0 + T, base), P.ground(xc, y0, base)];
     glQuad(img, ...q, 0, 0, img.width, img.height, [k, k, k, alpha]);
     return;
   }
@@ -39,7 +40,7 @@ export function drawGapScreen(g, P, img, { x0, y0, T, H, ew, alpha = 1, k = 1 })
   g.save();
   if (alpha < 1) g.globalAlpha *= alpha;
   g.imageSmoothingEnabled = true;
-  if (ew) P.board(g, art, x0, x0 + T, yc, H);
-  else P.side(g, art, xc, y0, y0 + T, H, 0, { reps: 1, n: 6 });
+  if (ew) P.board(g, art, x0, x0 + T, yc, H, base);
+  else P.side(g, art, xc, y0, y0 + T, H, base, { reps: 1, n: 6 });
   g.restore();
 }

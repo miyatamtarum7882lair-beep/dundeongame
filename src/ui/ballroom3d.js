@@ -137,7 +137,7 @@ function ballWallFace(T, WH, v) {
       g.fillRect(sx + 1, 0, 1.5, WH);
     }
     const top = 40;
-    const bot = WH - 30;
+    const bot = WH - 66;   // 2026-12-29：床ぎわの 60 は、となりとつながる腰板（前は、床まである縦長の板と鏡で、扉に見えた）
     if (v === 1) {
       // 大きな鏡（桃色がかった映りこみ）
       g.fillStyle = '#c9a24a';
@@ -152,13 +152,17 @@ function ballWallFace(T, WH, v) {
       g.beginPath(); g.moveTo(16, top + 30); g.lineTo(28, top); g.lineTo(36, top); g.lineTo(16, top + 50); g.closePath(); g.fill();
       heart(g, T / 2, top - 8, 5, '#ff6fae');
     } else {
-      // 金の縁の羽目板
+      // 楕円の飾りと、金の花づな
+      const cy = (top + bot) / 2, ry = (bot - top) / 2 - 2;
+      g.fillStyle = 'rgba(255,214,232,0.55)';
+      g.beginPath(); g.ellipse(T / 2, cy, T * 0.27, ry, 0, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#c9a24a';
       g.lineWidth = 2;
-      g.strokeRect(13, top, T - 26, (bot - top) * 0.55);
-      g.strokeRect(13, top + (bot - top) * 0.62, T - 26, (bot - top) * 0.38);
-      g.fillStyle = 'rgba(201,162,74,0.5)';
-      heart(g, T / 2, top + (bot - top) * 0.28, 6, 'rgba(255,140,190,0.55)');
+      g.beginPath(); g.ellipse(T / 2, cy, T * 0.27, ry, 0, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = 1;
+      g.beginPath(); g.ellipse(T / 2, cy, T * 0.27 - 4, ry - 4, 0, 0, Math.PI * 2); g.stroke();
+      heart(g, T / 2, cy - 4, 9, 'rgba(255,120,180,0.75)');
+      for (let k = 0; k < 5; k++) heart(g, T / 2 - 12 + k * 6, cy + 14 + Math.sin((k / 4) * Math.PI) * 5, 2.6, '#c9a24a');
     }
     // 上の幕の飾り（桃色のひだと、金の房）
     g.fillStyle = '#b8306e';
@@ -170,7 +174,15 @@ function ballWallFace(T, WH, v) {
     g.fillStyle = '#ffd36b';
     g.fillRect(0, 10, T, 2);
     g.fillRect(T / 2 - 1, 10, 2, 14);
-    // 腰
+    // 腰板（横に長い、低い板が、となりへ続く）
+    g.fillStyle = '#e2d2b6';
+    g.fillRect(0, WH - 58, T, 34);
+    g.fillStyle = '#c9a24a';
+    g.fillRect(0, WH - 60, T, 2.5);
+    g.strokeStyle = 'rgba(201,162,74,0.75)';
+    g.lineWidth = 1.4;
+    for (let k = 0; k < 2; k++) g.strokeRect(4 + (k * T) / 2, WH - 52, T / 2 - 8, 21);
+    // 幅木
     g.fillStyle = '#d8c6a8';
     g.fillRect(0, WH - 24, T, 24);
     g.fillStyle = '#c9a24a';

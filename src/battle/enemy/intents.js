@@ -319,7 +319,9 @@ export const enemyIntentMethods = {
     this.markIntentEdge?.(e);
   },
 
-  prepareSkill(e, skillId, ctx) {
+  prepareSkill(e, skillId, ctx) { return this.leading(e, () => this.prepareSkillNow(e, skillId, ctx)); },   // 動いてきた子は、着いてから構える（2026-12-29）
+
+  prepareSkillNow(e, skillId, ctx) {
     const def = SKILL_DEFS[skillId];
     // 構え（予告）：技の予告のコマ（skill_tell。2026-12-08）。絵が無ければ、その技のコマで
     const motion = def.category === 'bind' ? bindTag(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty) : 'skill_tell';
@@ -357,6 +359,7 @@ export const enemyIntentMethods = {
     this.emit('log', 'enemyWindup', { name: e.name, skill: this.skillLabel(skillId, e) });
     const stage = normalizeStage(SKILL_STAGES[skillId], def.category, this.B.stage);
     this.director.start({
+      lead: this.leadSec ?? 0,
       stage: {
         ...stage,
         durationSec: 0.05,

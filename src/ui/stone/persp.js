@@ -92,8 +92,9 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
     g.fillRect(tl.x, tl.y - 2 * tl.s, tr.x - tl.x, 3 * tl.s);
     const ew = 3 * tl.s;
     const ewb = 3 * bl.s;
-    if (westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL) shadeQuad(g, [tl, { x: tl.x + ew, y: tl.y }, { x: bl.x + ewb, y: bl.y }, bl], 0.7);
-    if (eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL) shadeQuad(g, [{ x: tr.x - ew, y: tr.y }, tr, br, { x: br.x - ewb, y: br.y }], 0.7);
+    const inner = (dx) => (map.openAt ? !map.openAt(x + dx, y + 1) : map.tileAt(x + dx, y + 1) === TILE.WALL);   // 部屋の隅だけ（ui/stone/gpu.js と同じ）
+    if (westOpen || inner(-1)) shadeQuad(g, [tl, { x: tl.x + ew, y: tl.y }, { x: bl.x + ewb, y: bl.y }, bl], 0.7);
+    if (eastOpen || inner(1)) shadeQuad(g, [{ x: tr.x - ew, y: tr.y }, tr, br, { x: br.x - ewb, y: br.y }], 0.7);
     if (!shelf && torch && torchAt(map, x, y)) {
       const f = P.ground(x0 + T / 2, y1, Math.min(WH * 0.62, 112));
       g.save();

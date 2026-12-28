@@ -394,7 +394,10 @@ export const unitRowMethods = {
           this.drawUnitBody(g, d, v, exp, time);
           g.restore();
         }
-      } else glInBox(unitBox(d.unit, q, this.B), () => {
+      } else {
+        if (v.trail && !d.unit.cloaked) this.drawTrail(g, d, v, exp, time, camX, camY, lift, nearFade);   // 残像（2026-12-29。view/rushMotion.js）
+        const rush = this.rushLean(d.unit);
+        glInBox(unitBox(d.unit, q, this.B), () => {
         // 2026-12-19：ふつうに立っている・歩いている姿は、決まった四角（unitBox）に収まる。GPU にためた壁・木が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox）
         g.save();
         if (nearFade < 1) g.globalAlpha *= nearFade;
@@ -403,7 +406,7 @@ export const unitRowMethods = {
           const lean = (1 - sk) * (1 - sk);   // 速いうちほど、大きく傾く
           g.rotate(-Math.sign(gl.slide.dx) * 0.28 * lean);
           if (gl.slide.dy && !gl.slide.dx) g.scale(1 + 0.06 * lean, 1 - 0.08 * lean);   // 縦に滑る：少し沈みこむ
-        }
+        } else if (rush) { g.rotate(rush.rot); g.scale(rush.x, rush.y); }   // 走る・突進：前のめり
         g.translate(-q.x, -q.y);
         this.drawUnitBody(g, d, v, exp, time);
         g.restore();
@@ -422,7 +425,8 @@ export const unitRowMethods = {
             g.restore();
           }
         }
-      });
+        });
+      }
       const o = lift ? viewZoom.zoomOnly(q) : viewZoom.apply({ x: d.feet.x - camX, y: d.feet.y - camY });   // 高い床の上：名札も持ち上げる
       const oh = this.B.tile.spriteH * q.s * (viewZoom.k ?? 1);   // 2026-12-06：画面での背の高さ（遠近で、奥の子は小さい。前は、どの子も同じ高さで札を置いていて、奥の子・手前の子の札がずれていた）
       if (d.unit.kind === 'enemy' && !d.unit.cloaked && !(d.unit.fallK > 0)) this.overlays.push({ unit: d.unit, x: o.x, y: o.y, s: q.s, h: oh, lvDiff });   // lvDiff：主人公から見た床の高さの差（段。名札の「▼下・▲上」）・s：遠近の大きさ（ui/spriteClear.js）

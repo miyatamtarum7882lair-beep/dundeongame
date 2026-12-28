@@ -109,7 +109,7 @@ export const enemyPushMethods = {
     this.emit('persist');
   },
 
-  // 主人公の隣（前後左右）の、敵にいちばん近い空きマスへ一気に詰める（charge: 突進の見た目）
+  // 主人公の隣（前後左右）の、敵にいちばん近い空きマスへ一気に詰める（charge: 突進の見た目・'warp'：光にほどけて現れる）
   pullToward(e, charge = false) {
     const hero = this.exp.hero;
     if (Math.abs(e.tx - hero.tx) + Math.abs(e.ty - hero.ty) <= 1 && this.bindReachOk?.(e) !== false) return;
@@ -119,15 +119,18 @@ export const enemyPushMethods = {
       .filter(({ x, y }) => this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && reachOk(this.exp.map, hero.tx, hero.ty, x, y))
       .sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty));
     if (!spots.length) return;
-    const from = this.body(e);
+    const x0 = e.tx, y0 = e.ty;
     e.moveTo(spots[0].x, spots[0].y);
     e.fromX = e.tx;
     e.fromY = e.ty;
-    const to = this.body(e);
+    // 体の動き（2026-12-29。combatApproach.js）：突進・にじり寄り。攻めは、着いてから。前は、演出だけが先に着いていた
+    const sec = this.enemyRush(e, x0, y0, charge === 'warp' ? 'warp' : charge ? 'dash' : 'slink');
     const theme = this.theme(e);
-    this.fx({ type: 'flow', from, to, shape: 'streak', colors: [theme.main, theme.glow], count: charge ? 22 : 10, life: 0.25, spanSec: 0.12, arc: 0, wobble: charge ? 14 : 6, size: charge ? [8, 14] : [6, 10], glow: true });
-    if (charge) this.fx({ type: 'burst', x: from.x, y: from.y + 36, shape: 'fluff', colors: ['#ffc2dc', '#ffe3f2'], count: 10, speed: [60, 160], size: [10, 16], life: 0.6, gravity: -20 });
-    this.fx({ type: 'burst', x: to.x, y: to.y + 30, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow], count: 8, speed: [60, 140], size: [5, 8], life: 0.5 });
+    const to = this.spot(e.tx, e.ty, 20);
+    if (charge !== 'warp') this.unled(() => {
+      if (charge) this.fx({ type: 'burst', delay: sec * 0.3, x: this.spot(x0, y0, 8).x, y: this.spot(x0, y0, 8).y, shape: 'fluff', colors: ['#ffc2dc', '#ffe3f2'], count: 10, speed: [60, 160], size: [10, 16], life: 0.6, gravity: -20 });
+      this.fx({ type: 'burst', delay: sec * 0.92, x: to.x, y: to.y, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow], count: 8, speed: [60, 140], size: [5, 8], life: 0.5 });
+    });
     this.exp.refresh();
   },
 

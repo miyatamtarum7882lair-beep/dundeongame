@@ -80,7 +80,7 @@ export function windowsOf(map, exp, { T, WH, mirrored = null } = {}) {
       const W = academyWindowAt(map.terrain, x, y);
       const H = (WH) * 0.85;   // 建物の中の壁の高さ（ui/district3d.js と同じ）
       if (W) add(x, y, { hw: W.hw * T, h0: H * (1 - W.v1), h1: H * (1 - W.v0), shape: 'grid', k: 1 });
-      else if (map.terrain === 'inn' && innShojiAt(x, y) && (x + y) % 2 === 0) add(x, y, { hw: T * 0.44, h0: H * 0.18, h1: H * 0.92, shape: 'shoji', k: 0.55 });
+      else if (map.terrain === 'inn' && innShojiAt(x, y) && (x + y) % 2 === 0) add(x, y, { hw: T * 0.44, h0: H * 0.36, h1: H * 0.94, shape: 'shoji', k: 0.55 });   // 腰板の上から（2026-12-29）
       continue;
     }
     if (castle) {

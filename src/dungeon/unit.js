@@ -1,6 +1,7 @@
 // File: src/dungeon/unit.js （全体を置き換え）
 // マスの上にいるキャラ（主人公・仲間・敵）。見た目のアニメは ui/dungeonView.js が受け持つ。
 import { lerp, nowSec } from '../core/util.js';
+import { rushAt, lungeAt } from '../data/approach.js';
 /** ワープの見た目の区切り（2026-12-13）：ここまで消える／ここから現れる（あいだは、光の玉が飛ぶ） */
 export const WARP_OUT = 0.38;
 export const WARP_IN = 0.62;
@@ -48,6 +49,7 @@ export class Unit {
     this.tx = x;
     this.ty = y;
     this.warpFx = null;   // ワープの見た目（2026-12-04）も、ふつうに動いたら消す
+    this.lunge = null;    // 踏みこみ（2026-12-29。data/approach.js）
     this.glide = null;   // ゆっくり歩く見た目は、動くたびに消す（拾いに来る子は、動いたあとで付け直す。2026-11-29）
   }
 
@@ -81,7 +83,8 @@ export class Unit {
       if (k >= WARP_OUT && k < WARP_IN) {
         const t = (k - WARP_OUT) / (WARP_IN - WARP_OUT);
         const e = t * t * (3 - 2 * t);
-        return { x: lerp(w.fx, this.tx, e), y: lerp(w.fy, this.ty, e) };
+        const side = w.arc ? w.arc * Math.sin(Math.PI * e) : 0, dx = this.tx - w.fx, dy = this.ty - w.fy, l = Math.hypot(dx, dy) || 1;   // arc：まっすぐでなく、わきを回りこむ（すり抜け。2026-12-29）
+        return { x: lerp(w.fx, this.tx, e) - (dy / l) * side, y: lerp(w.fy, this.ty, e) + (dx / l) * side };
       }
       if (k >= 1 || k < 0) this.warpFx = null;
     }
@@ -91,8 +94,8 @@ export class Unit {
       // 道すじ（2026-12-08。walkAlong）：マスを 1 つずつ、同じ速さで歩く（壁をすり抜けない）
       if (g.path && k < 1 && k >= 0) {
         const n = g.path.length - 1;
-        const t = k * n;
-        const i = Math.min(n - 1, Math.floor(t));
+        const t = g.rush ? rushAt(g.rush, k, n) : k * n;   // rush（2026-12-29）：走る・突進の、速さの変わり方
+        const i = Math.max(0, Math.min(n - 1, Math.floor(t)));
         const a = g.path[i]; const b = g.path[i + 1];
         return { x: lerp(a.x, b.x, t - i), y: lerp(a.y, b.y, t - i) };
       }
@@ -103,6 +106,11 @@ export class Unit {
       this.fromY = this.ty;
     }
     const at = { x: lerp(this.fromX, this.tx, p), y: lerp(this.fromY, this.ty, p) };
+    const q = this.lunge;
+    if (q) {   // となりの相手へ、踏みこんでいる（見た目だけ）
+      const v = lungeAt(q.kind, nowSec() - q.at, q.hits);
+      if (v == null) this.lunge = null; else return { x: at.x + q.dx * v, y: at.y + q.dy * v };
+    }
     return this.lean ? { x: at.x + this.lean.x, y: at.y + this.lean.y } : at;   // 身を寄せている（おかわりの誘い。見た目だけ）
   }
 

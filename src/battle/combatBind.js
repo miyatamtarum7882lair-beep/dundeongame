@@ -28,9 +28,11 @@ import { heroEscapeInvulnTurns } from './heroUps.js';
 import { reachOk } from '../dungeon/levels.js';
 
 import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
-import { pickLine } from '../core/util.js';
+import { nowSec, pickLine } from '../core/util.js';
 export const bindMethods = {
-  startBound(e, skillId, preFlashed = false, choiceResult = null) {
+  startBound(e, skillId, preFlashed = false, choiceResult = null) { return this.leading(e, () => this.startBoundNow(e, skillId, preFlashed, choiceResult)); },   // 動いてきた子は、着いてから抱きつく（2026-12-29。combatApproach.js）
+
+  startBoundNow(e, skillId, preFlashed, choiceResult) {
     if (this.solo) return;
     if (!this.bindReachOk(e)) return;   // 2026-12-11：高台の上と下からは、拘束できない（体が届かない）
     this.later?.(0.8, () => { if (this.bound && this.exp.units.includes(e)) this.gearOnSkill?.(e, skillId); });   // 付けられ物（2026-12-01。combatGear.js）：付ける拘束技   // その子のシーン（技で果てた）の最中は、拘束されない
@@ -69,6 +71,7 @@ export const bindMethods = {
       escapeProgress: 0,
       requiredClicks: 0,
       choiceDrainMul: choiceResult?.drainMul ?? 1,
+      arriveAt: this.leadSec > 0 ? nowSec() + this.leadSec : 0,   // 抱きつく姿は、着いてから（combat.js の holdTag）
       answer: choiceResult?.answer ?? null   // accept：誘惑を受け入れて捕まった（絶頂のしかた「自分から」）
     };
     this.applyBindStyle(e, choiceResult);   // 戦い方の強み（どっしり・待ち伏せ・べったり・間合い取り。skillTypes.js）
@@ -132,7 +135,9 @@ export const bindMethods = {
     return reachOk(map, e.tx, e.ty, hero.tx, hero.ty);
   },
 
-  addBoundBinder(e, skillId, pushBack = true, attrOverride = null) {
+  addBoundBinder(e, skillId, pushBack = true, attrOverride = null) { return this.leading(e, () => this.addBinderNow(e, skillId, pushBack, attrOverride)); },
+
+  addBinderNow(e, skillId, pushBack, attrOverride) {
     if (this.bound?.spill && !this.bound.binders.some((b) => b.unit === e)) return;   // こぼれ拘束は、ひとりきり（2026-11-29）
     const bound = this.bound;
     if (!bound || bound.binders.length >= this.B.bound.maxBinders) return false;

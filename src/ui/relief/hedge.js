@@ -18,7 +18,8 @@ const DROOP = { out: 3, up: 2, h: 11 };   // 上のふちの葉：外へ・上�
 /** 色：base 地・deep 奥の葉・mid・hi 日の当たる葉・flowers 花（n：1 マスの数・r：大きさ） */
 export const HEDGES = {
   rose: { base: '#1c3f1f', deep: ['#24502a', '#2a5a26'], mid: ['#336a2c', '#3a7430', '#3f7a34'], hi: ['#4f9040', '#62a44e'], flowers: ['#ff5a96', '#ff86b4', '#e0284f', '#ffffff', '#ffb3d1'], n: 6, r: 3.2, curl: true },
-  meadow: { base: '#22542a', deep: ['#245624', '#2f6a2c'], mid: ['#3a7d36', '#3f8536', '#4a9040'], hi: ['#58a346', '#7fc05a'], flowers: ['#ff9dcc', '#ffffff', '#ffb0e0', '#ff6fa8', '#fff07a'], n: 8, r: 2.4, curl: false }
+  meadow: { base: '#22542a', deep: ['#245624', '#2f6a2c'], mid: ['#3a7d36', '#3f8536', '#4a9040'], hi: ['#58a346', '#7fc05a'], flowers: ['#ff9dcc', '#ffffff', '#ffb0e0', '#ff6fa8', '#fff07a'], n: 8, r: 2.4, curl: false },
+  bramble: { base: '#16351c', deep: ['#1b4022', '#234c22'], mid: ['#2c5c2a', '#336a2f', '#2a5a34'], hi: ['#437c38', '#548f44'], flowers: ['#ff7ab0', '#e0407a', '#ffc4de'], n: 5, r: 2.6, curl: true }   // 森の茨の茂み（2026-12-29）
 };
 
 function leaf(g, x, y, r, rot, col) {

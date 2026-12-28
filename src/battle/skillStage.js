@@ -92,14 +92,16 @@ export class SkillDirector {
     return this.current !== null || this.queue.length > 0;
   }
 
-  start({ stage, payload = null }) {
+  /** lead（2026-12-29）：体が着くまでの秒。当たりと終わりを、そのぶん遅らせる（順番待ちになった技は、待っているうちに着くので、遅らせない） */
+  start({ stage, payload = null, lead = 0 }) {
+    const wait = this.current ? 0 : Math.max(0, lead);
     const perf = {
       stage,
       payload,
       age: 0,
-      hitTimes: hitTimes(stage),
+      hitTimes: hitTimes(stage).map((t) => t + wait),
       nextHit: 0,
-      endAt: totalSec(stage)
+      endAt: totalSec(stage) + wait
     };
     if (this.current) {
       this.queue.push(perf);

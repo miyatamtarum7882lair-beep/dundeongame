@@ -5,11 +5,13 @@
 //   寝室の扉（閉じている）：立った両開きの扉（奥ほど小さい）。黒紫の木に、黒い鉄の帯
 import { RISE } from './dungeon3d.js';
 import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）
-import { glPlates, glQuad, glSceneActive, glSceneFlush } from './glScene.js';
+import { glSceneActive, glSceneFlush } from './glScene.js';
 import { tileHash } from './mapRealism.js';
 import { canMake } from '../core/util.js';
-import { artCache, poly } from './drawKit.js';
+import { artCache } from './drawKit.js';
 import { drawGapScreen } from './gapScreen.js';
+import { GAP_BASE_H } from './gapBase.js';
+import { drawHedgeBox } from './relief/hedge.js';
 import { ROOM_WALLS, leafLayer } from './brothelWalls.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { drawWallPersp } from './stone/persp.js';
@@ -153,24 +155,14 @@ function ivyScreen(T, v) {
   });
 }
 
-/** 蔦の格子 1 マス（城門前の生け垣のすき間。2026-12-06）：マスのまん中に立つ、透けるついたて。根もとに土の帯 */
-export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, WH = 184 } = {}) {
+/** 蔦の格子 1 マス（城門前の生け垣のすき間。2026-12-06）：マスのまん中に立つ、透けるついたて。2026-12-29：足もとは、胸の高さの生け垣（前は土の床のままで、抜け道に見えた） */
+export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, screenAlpha = alpha, dim = false, WH = 184 } = {}) {
   if (!canMake()) return;
-  const v = Math.floor(tileHash(x, y, 33) * 4);
+  const v = Math.floor(tileHash(x, y, 33) * 4), base = GAP_BASE_H.gate, k = dim ? 0.5 : 1;
   const x0 = x * T - cam.x, y0 = y * T - cam.y;
-  const yc = y0 + T / 2;
-  // 根もとの土と、低い植えこみ
-  const soil = [P.ground(x0, yc - 6, 0), P.ground(x0 + T, yc - 6, 0), P.ground(x0 + T, yc + 6, 0), P.ground(x0, yc + 6, 0)];
-  const k = dim ? 0.5 : 1;
-  if (glPlates()) glQuad(null, ...soil, 0, 0, 0, 0, [0.165 * k, 0.11 * k, 0.078 * k, alpha]);   // #2a1c14
-  else {
-    glSceneFlush(g);
-    g.save();
-    if (alpha < 1) g.globalAlpha *= alpha;
-    poly(g, soil, dim ? '#150e0a' : '#2a1c14');
-    g.restore();
-  }
-  drawGapScreen(g, P, ivyScreen(T, v), { x0, y0, T, H: WH, ew: true, alpha, k });
+  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL, low = (dx, dy) => (open(dx, dy) ? 0 : null);
+  drawHedgeBox(g, P, x0, y0, T, x, y, { kind: 'rose', H: base, base: { w: low(-1, 0), e: low(1, 0), s: map.decoAt?.(x, y + 1) === DECO.HEDGE ? null : 0 }, alpha, tint: [k, k, k] });   // s：手前の壁が溶けても、面が抜けないように
+  drawGapScreen(g, P, ivyScreen(T, v), { x0, y0, T, H: WH, base: base - 4, ew: open(0, -1) || open(0, 1), alpha: screenAlpha, k });
 }
 
 /** 吹き抜けの下の部屋の壁の絵（2026-12-06。ui/dungeonView.castleVoidPersp）：部屋の種類の壁 */

@@ -176,7 +176,9 @@ export const enemyMoveMethods = {
       units: list,
       isPresent: (enemy) => this.units.includes(enemy),
       act: (enemy) => {
+        this.combat.actBegin(enemy);   // 動いてから攻めたら、体の動きが先（2026-12-29。battle/combatApproach.js）
         this.actEnemy(enemy, boundPhase);
+        this.combat.actEnd(enemy);
         this.safeRoomBounce(enemy);   // セーフティルーム：結界の中に入った子は、弾き出される
         this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
       },

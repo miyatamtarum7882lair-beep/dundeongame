@@ -81,7 +81,9 @@ export const FURNISH = {
       if (x <= r.x || y <= r.y || x >= r.x + r.w - 1 || y >= r.y + r.h - 1 || x === c.x || !free(x, y) || deco[y * w + x] !== DECO.NONE) return;
       tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, d); return true; });
     };
-    if (r.w >= 5 && r.h >= 6) { put(c.x - 1, r.y + 2, DECO.LANTERN); put(c.x + 1, r.y + 2, DECO.LANTERN); }
+    // 2026-12-29：奥行き 7 の社は、石段（高台のいちばん手前の行。mansionRooms.addElevation）が社のすぐ下に来る。灯籠がその両わきだと、石段の先がふさがって、高台に上がれなかった。社の両わきへ
+    const ly = r.h === 7 ? r.y + 1 : r.y + 2;
+    if (r.w >= 5 && r.h >= 6) { put(c.x - 1, ly, DECO.LANTERN); put(c.x + 1, ly, DECO.LANTERN); }
     if (r.w >= 7) { put(c.x - 2, t.y, DECO.LANTERN); put(c.x + 2, t.y, DECO.LANTERN); }
     if (r.w >= 7 && r.h >= 6) { put(r.x + 1, r.y + r.h - 2, DECO.SAKURA); put(r.x + r.w - 2, r.y + r.h - 2, DECO.SAKURA); }
     if (r.w >= 9 && r.h >= 7) { put(r.x + 1, r.y + 1, DECO.SAKURA); put(r.x + r.w - 2, r.y + 1, DECO.SAKURA); }

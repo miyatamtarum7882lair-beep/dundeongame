@@ -109,18 +109,20 @@ export class SpriteActor {
   /**
    * 歩き（2026-12-26）：見た目の場所（マス）が動いたぶんだけ、足を出す。1 歩ごとに、右足・左足を替える。
    *   1 マスだけ動くときも、すぐ足が出る。次の 1 マスでは、反対の足
-   *   walks：自分の足で歩いているか（運ばれる・滑る・ワープは false。場所だけ覚える）
+   *   walks：自分の足で歩いているか（運ばれる・滑る・ワープは false。場所だけ覚える）・quick：走っている（足を、速く替える。2026-12-29）
    */
-  gaitStep(x, y, dt, walks = true) {
+  gaitStep(x, y, dt, walks = true, quick = false) {
     const g = (this.gait ??= { x, y, leg: 1, d: 0, t: 0, rest: 0 });
     const d = Math.max(Math.abs(x - g.x), Math.abs(y - g.y));   // 斜めの 1 マスも、1 マス
     g.x = x;
     g.y = y;
-    if (!walks || d > GAIT.jump) { this.moving = false; return; }
+    const rode = g.rode;   // 前のコマまで、運ばれていた：着く時の、わずかな残りは、歩きに数えない
+    g.rode = !walks;
+    if (!walks || d > GAIT.jump || (rode && d < 0.3)) { this.moving = false; return; }
     if (d > 1e-4) {
       if (this.actionTail()) this.action = null;
       // 足を替えるのは、次に動いたとき（1 歩の終わりで替えると、ちょうど止まる所で、反対の足が一瞬だけ出る）
-      if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t >= GAIT.sec)) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; }
+      if (!this.moving || (g.d >= GAIT.tiles - 1e-6 && g.t >= (g.sec ?? GAIT.sec))) { this.moving = true; g.leg = 1 - g.leg; g.d = 0; g.t = 0; g.sec = quick ? GAIT.quick : GAIT.sec; }
       g.d += d;
       g.t += dt;
       g.rest = 0;
@@ -158,7 +160,7 @@ export class SpriteActor {
     const g = this.gait;
     const r = tags[tag];
     if (!g || !r) return pickFrame(sheet, tag, this.walkTime);
-    const out = this.leap || g.d < GAIT.tiles * GAIT.out || g.t < GAIT.sec * GAIT.out;
+    const out = this.leap || g.d < GAIT.tiles * GAIT.out || g.t < (g.sec ?? GAIT.sec) * GAIT.out;
     return out ? Math.min(r.to, r.from + (g.leg ? 3 : 1)) : r.from;
   }
 

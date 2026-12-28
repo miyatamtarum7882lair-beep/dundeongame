@@ -102,8 +102,9 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   if (face) {
     // 横の分け目：角の暗いすじ（幅 3。ワールドの量）
     const edgeK = SHADE01(0.7);
-    const wEdge = westOpen || map.tileAt(x - 1, y + 1) === TILE.WALL;
-    const eEdge = eastOpen || map.tileAt(x + 1, y + 1) === TILE.WALL;
+    const inner = (dx) => (map.openAt ? !map.openAt(x + dx, y + 1) : map.tileAt(x + dx, y + 1) === TILE.WALL);   // 部屋の隅：となりの壁が手前へ出ている所だけ（2026-12-29。前は、低い置き物・柱のとなりにも黒いすじが立ち、壁の継ぎ目が空いて見えた）
+    const wEdge = westOpen || inner(-1);
+    const eEdge = eastOpen || inner(1);
     const xs = [[x0, x0 + 3, wEdge], [x0 + 3, x1 - 3, false], [x1 - 3, x1, eEdge]];
     for (let b = 0; b < LIGHT_STOPS.length - 1; b++) {
       const [t0, k0] = LIGHT_STOPS[b];

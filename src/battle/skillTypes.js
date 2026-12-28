@@ -21,17 +21,19 @@ export const skillTypeMethods = {
       .filter(({ x, y }) => (x !== e.tx || y !== e.ty) && this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)
         && reachOk(this.exp.map, hero.tx, hero.ty, x, y));   // 2026-12-12：高台の上と下（主人公に届かないマス）へは、回り込まない
     if (!cands.length) return false;
-    const from = this.body(e);
+    const x0 = e.tx, y0 = e.ty;
     e.moveTo(cands[0].x, cands[0].y);
     e.fromX = e.tx;
     e.fromY = e.ty;
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
-    const to = this.body(e);
+    // 2026-12-29：光にほどけて、わきを回りこんで、現れる（combatApproach.js）。前は、主人公の体を突き抜けて、すべっていた
+    const come = this.enemyRush(e, x0, y0, 'blink') * 0.85;
     const th = this.theme(e);
-    this.fx({ type: 'burst', x: from.x, y: from.y - 20, shapes: ['heart', 'dot'], colors: [th.main, th.glow], count: 12, speed: [40, 120], size: [4, 8], life: 0.5 });
-    this.fx({ type: 'burst', x: to.x, y: to.y - 20, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffffff'], count: 14, speed: [60, 160], size: [5, 9], life: 0.6, glow: true });
-    this.fx({ type: 'callout', x: to.x, y: this.head(e).y - 30, text: 'うしろ♡', color: th.main, size: 22, life: 1.0, rise: 10 });
-    this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
+    const up = this.spot(e.tx, e.ty, 114);
+    this.unled(() => {
+      this.fx({ type: 'callout', delay: come, x: up.x, y: up.y, text: 'うしろ♡', color: th.main, size: 22, life: 1.0, rise: 10 });
+      this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7, delay: come });
+    });
     this.exp.refresh();
     return true;
   },
@@ -39,6 +41,7 @@ export const skillTypeMethods = {
   /** 引き寄せ：主人公を、その子のほうへ n マス引き寄せる（隣で止まる。壁・ほかの子があれば止まる） */
   pullHeroToward(e, n) {
     const hero = this.exp.hero;
+    const x0 = hero.tx, y0 = hero.ty;
     let moved = 0;
     for (let i = 0; i < n; i++) {
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) break;
@@ -53,6 +56,7 @@ export const skillTypeMethods = {
     hero.setDir(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
     this.exp.refresh();
     this.emit('heroPulled', { toward: e });
+    this.heroDrag(x0, y0);   // 足をとられて、すべっていく（2026-12-29。combatApproach.js）
     const th = this.theme(e);
     const hb = this.body(hero);
     this.fx({ type: 'flow', from: this.body(e), to: hb, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 12, size: [5, 9], life: 0.5, glow: true });
