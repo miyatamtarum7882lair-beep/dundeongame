@@ -72,7 +72,7 @@ export function makeFloorPickups(exp, gen, floor, B) {
     const amount = Math.max(1, Math.round((P.gold.base + P.gold.perFloor * floor) * (1.2 + Math.random() * P.gold.spread)));
     out.push({ x: s.x, y: s.y, kind: 'gold', amount, cell: true });
   }
-  // 拠点の強化「落とし物の勘」で装備が出やすく。寄り道「宝物の間」なら必ず
+  // 拠点の強化「落とし物の勘」で装備が出やすく。淫魔城の、宝の多い地図では必ず（floorBoost）
   const boost = exp.floorBoost ?? {};
   const luck = B.baseUpgradeValues.pickupLuck * (exp.save?.persistent?.baseUpgrades?.pickupLuck ?? 0);
   if (boost.goldMul > 1) {

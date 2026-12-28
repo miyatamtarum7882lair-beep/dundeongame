@@ -134,14 +134,3 @@ export function castleLevelOf(run, floor) {
   const pair = level === 'lower' ? floor + 1 : level === 'upper' ? floor - 1 : null;
   return { tier: CASTLE_TIERS[(V.tier ?? 1) - 1] ?? CASTLE_TIERS[0], level, pair, V };
 }
-
-/** 選ぶ画面の札の絵 */
-export const BROTHEL_ICONS = { gate: '🌹', servants: '🧹', academy: '📖', greatHall: '🍷', gallery: '🎻', milkery: '🍼', overlook: '👁', corridor: '🛏', mirrorHall: '🪞' };
-
-/** 2026-12-05 作り直し：階段で階を選ぶことは、もう無い（大階段 2 つで選ぶ） */
-export function brothelChoices() {
-  return [];
-}
-
-/** 互換のため（何もしない） */
-export function chooseBrothelFloor() {}

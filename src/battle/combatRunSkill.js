@@ -22,7 +22,7 @@ export const runSkillMethods = {
     return this.offerRunSkill();
   },
 
-  /** 選択肢を作って、画面に出してもらう（選び終わるまで run.runSkillOffer に残る）。title：画面の見出し（寄り道など） */
+  /** 選択肢を作って、画面に出してもらう（選び終わるまで run.runSkillOffer に残る）。title：画面の見出し（助けた冒険者のお礼など） */
   offerRunSkill(title = null) {
     const run = this.save.currentRun;
     run.runSkillOfferTitle = title;

@@ -90,9 +90,10 @@ export function raiseRelief(F) {
 
 /** 淫魔城：高い所の印を外し、立体構造の部屋にも置き物を */
 export function dressCastleRelief(F) {
-  const { brothel, relief, w, deco, h, tiles, start, stairs, rnd, prisonCells } = F;
+  const { brothel, relief, w, deco, h, tiles, start, stairs, rnd, prisonCells, enemySpawns } = F;
+  const busy = brothel ? new Set([...enemySpawns, ...(brothel.bells ?? []), ...(brothel.zones ?? []), ...(brothel.greeters ?? []), ...(brothel.throne ? [brothel.throne] : [])].map((q) => q.y * w + q.x)) : null;   // 置き物を置かないマス（2026-12-29）
   if (brothel?.castle && relief?.height) brothel.castle.marks = brothel.castle.marks.filter((m) => !relief.height[m.y * w + m.x] && deco[m.y * w + m.x] !== DECO.STEPS && deco[m.y * w + m.x] !== DECO.LADDER);   // 淫魔城の印は、高い所・段の上には置かない
-  if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）
+  if (brothel?.castle?.theme) castlePropsAfterRelief({ w, h, tiles, deco, busy, castle: brothel.castle, height: relief?.height ?? null, start, stairs, rnd, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });   // 立体構造の部屋にも置き物（2026-12-05）
   if (brothel?.castle?.rooms.some((r) => r.kind === 'womb') && !brothel.castle.marks.some((m) => m.id === 'core')) {
     // 胎内の芯：高台・くぼみに消されたら、胎内の平らな床のまん中寄りに置きなおす
     const r = brothel.castle.rooms.find((q) => q.kind === 'womb');

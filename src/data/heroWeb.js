@@ -76,7 +76,7 @@ export const HERO_WEB = {
       node('索敵 I', 'ミニマップに、まわり 8 マスの敵が映る（はじめは、見えている敵だけ）', { searchSense: 1 }, 'passive', 'explore'),
       node('補充の心得 I', '補充の箱で、気付けの小瓶 2・浄めの雫 1 まで補充できる。冒険に小瓶を 1 つ持っていく', { refill: 1, startVial: 1 }, 'item', 'explore'),
       node('索敵 II', 'ミニマップに、まわり 16 マスの敵が映る。行商ちゃんが店を開いている確率 +30%', { searchSense: 2, merchantLuck: 3 }, 'passive', 'explore'),
-      node('索敵 III', 'ミニマップに、階のすべての敵が映る。寄り道の選択肢 +1・行商ちゃんが戻してくれるレベル +30%', { searchSense: 3, detourPlus: 1, restoreUp: 3 }, 'passive', 'explore')
+      node('索敵 III', 'ミニマップに、階のすべての敵が映る。行商ちゃんが戻してくれるレベル +30%', { searchSense: 3, restoreUp: 3 }, 'passive', 'explore')
     ],
     minor: [
       node('階段の気配 I', '階段の場所が分かるまで 120 ターン（-40）。床に装備が落ちている確率 +36%', { stairSense: 1, pickupLuck: 3 }, 'stat', 'explore'),

@@ -234,11 +234,10 @@ function runOnce(save, index) {
       SKILL_TALLY.uses[p.name] = (SKILL_TALLY.uses[p.name] ?? 0) + 1;
     });
   }
-  // 寄り道：ランダムに 1 つ（--no-detour で、選ばずに降りる）
-  if (!process.argv.includes('--no-detour')) exp.on('detour', ({ options, terrains }) => {
-    const pend = exp.pendingDetour;
-    if (TERRAIN && pend && terrains?.length) { pend.terrains = [TERRAIN]; pend.exits = exp.exitOptions([TERRAIN]); }
-    exp.resolveDetour(options[Math.floor(Math.random() * options.length)], TERRAIN ?? terrains?.[Math.floor(Math.random() * (terrains?.length || 1))] ?? null);
+  // 次の階のマップ：くじで 1 つ（--terrain なら、そのマップ）
+  exp.on('nextFloor', ({ terrains }) => {
+    if (TERRAIN) Object.assign(exp.pendingNext, { terrains: [TERRAIN], exits: exp.exitOptions([TERRAIN]) });
+    exp.goNextFloor(TERRAIN ?? terrains[Math.floor(Math.random() * terrains.length)]);
   });
   if (TERRAIN) save.currentRun.nextTerrain = TERRAIN;
   // ボスの階（2026-12-28）：着いた・倒した・着いたときの HP・残った ボスの HP・この階のターンと絶頂の数

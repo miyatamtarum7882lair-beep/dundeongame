@@ -59,7 +59,6 @@ export const BASE_UPGRADES = {
   merchantLuck: { name: '行商ちゃんとの縁', desc: '行商ちゃんが店を開いている確率 +10%', max: 3, cost: (lv) => 30 + lv * 25 },
   pickupLuck: { name: '落とし物の勘', desc: '床に装備が落ちている確率 +12%', max: 3, cost: (lv) => 35 + lv * 30 },
   restoreUp: { name: '呼び戻しの心得', desc: '行商ちゃんが戻してくれるレベル +10%（吸われた分の 50% → 60%…）', max: 3, cost: (lv) => 40 + lv * 35 },
-  detourPlus: { name: '道しるべ', desc: '階段を降りるときの寄り道の選択肢 +1（3 つ → 4 つ）', max: 1, cost: () => 120 },
   // 探索（勇者のスキルウェブの、道具と探索のゾーン）
   searchSense: { name: '索敵', desc: (lv, B) => `ミニマップに、まわり ${B.explore.searchRadius[Math.min(3, lv + 1)] === Infinity ? '階のすべて' : `${B.explore.searchRadius[Math.min(3, lv + 1)]} マス`}の敵が映る`, max: 3, cost: (lv) => 50 + lv * 45 },
   stairSense: { name: '階段の気配', desc: (lv, B) => `階段の場所が分かるまでのターン -${B.explore.stairSensePer}（${B.explore.revealStairsTurns - B.explore.stairSensePer * (lv + 1)} ターン）`, max: 2, cost: (lv) => 45 + lv * 40 },

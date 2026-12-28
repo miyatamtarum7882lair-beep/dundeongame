@@ -167,8 +167,7 @@ for (let rep = 0; rep < 4; rep++) {
   assert.equal(run.floor, 3);
   warpHero(exp, exp.map.stairs.x, exp.map.stairs.y);
   exp.descend();
-  if (exp.save.currentRun.floor === 3 && !exp.pendingDetour) exp.descend();   // 階段番のエリート（一度だけ引き止める）
-  if (exp.pendingDetour) exp.resolveDetour(exp.pendingDetour.options[0]?.id ?? null);
+  if (exp.save.currentRun.floor === 3) exp.descend();   // 階段番のエリート（一度だけ引き止める）
   assert.equal(run.floor, 4, '第 3 階層へ');
   assert.equal(exp.castleLv.level, 'lower');
   assert.deepEqual(Object.keys(exp.castleCache), [], '前の階層は、忘れる');

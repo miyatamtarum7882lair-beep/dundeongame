@@ -4,7 +4,6 @@
 //   決まり：数値は balance から読む・キーは data/keys.js の名前で書く・「だ／する」の形で言い切る（mageLine が、文の終わりだけを変える）
 //     「見出し：説明」の形の行は、見出しが太くなる。仕組みを変えたら、ここも直す。テスト：tools/test-guide.mjs
 import { CORRUPTION } from './corruption.js';
-import { DETOURS } from './detours.js';
 import { keyName, walkKeys } from './keys.js';
 import { STAGES } from './stages.js';
 
@@ -13,6 +12,8 @@ const pc = (v) => `${Math.round(v * 100)}%`;
 const eliteStages = (B) => STAGES.filter((s) => B.stages[s.id]?.elite).map((s) => s.name).join('と');
 /** 最後の階で、ボスが出口を守っているステージの名前（balance.stages[id].boss があるもの） */
 const bossStages = (B) => STAGES.filter((s) => B.stages[s.id]?.boss).map((s) => s.name).join('・');
+/** 階段で、次の階のマップを選べるステージの名前（terrains があり、くじで決まらないもの） */
+const pickStages = (B) => STAGES.filter((s) => B.stages[s.id]?.terrains && !B.stages[s.id].randomTerrains).map((s) => s.name).join('・');
 const byKey = (action) => keyName(action) || '（キーなし）';
 
 /** 話題の組（左の一覧の見出し） */
@@ -20,7 +21,7 @@ export const GUIDE_GROUPS = [['start', 'はじめに'], ['fight', '戦い'], ['r
 
 /** 話題と答え（B から数値を入れる）：{ id, group, q, a: [行] } */
 export function guideTopics(B) {
-  const F = B.fall, E = B.elite, M = B.merchant, D = B.detour;
+  const F = B.fall, E = B.elite, M = B.merchant;
   const names = CORRUPTION.names.slice(1).join(' → ');
   const topic = (group, id, q, a) => ({ id, group, q, a });
   return [
@@ -121,9 +122,9 @@ export function guideTopics(B) {
       `高い所に立つと、いつもより ${B.mansionHeight.highSee} マス遠くまで見える。下にいる女の子は、すぐ隣にいても、手が届かない。`,
       '柱のあるマスは通れない。弾も止まる。でも、柱の向こうは見える。'
     ]),
-    topic('run', 'stairs', '階段と寄り道', [
+    topic('run', 'stairs', '階段と次の階', [
       `階段に乗ると出る「階段」のボタンか ${byKey('interact')}。一度進むと、前の階には戻れない。`,
-      `次の階へ行く前に、寄り道の部屋を ${D.offer} つから 1 つ選ぶ（${DETOURS.map((d) => d.name).join('・')}）。損のある部屋は、札に書いてある。`,
+      `${pickStages(B)}では、次の階のマップを 2 つから選んで下りる。どんな所かは、札に書いてある。`,
       '同じ階に長くいると、階段の場所が分かる。ただし、甘い匂いに誘われて、女の子が次々と集まってくる。'
     ]),
     topic('run', 'level', 'レベル', [

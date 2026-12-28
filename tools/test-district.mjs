@@ -90,8 +90,8 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
   assert.equal(exp.terrainOptions(FLOORS).length, 0, 'カジノの館の前は、選ばない');
   const exits = exp.exitOptions(terrains);
   for (const t of terrains) assert.ok(SC.exits[exits[t]], '札ごとに出口の条件');
-  exp.pendingDetour = { floor: 2, options: ['quiet'], terrains, exits };
-  exp.resolveDetour('quiet', terrains[1]);
+  exp.pendingNext = { floor: 2, terrains, exits };
+  exp.goNextFloor(terrains[1]);
   assert.equal(exp.map.terrain, terrains[1], '選んだ街区');
   assert.equal(exp.night.exit, exits[terrains[1]], '札の出口の条件');
   assert.equal(save.currentRun.nextExit, null);

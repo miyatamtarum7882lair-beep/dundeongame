@@ -1,10 +1,9 @@
-// 寄り道（階段を降りるときの部屋選び）・雪辱ポイントの新しい強化・早送りの時計
+// 階段で次の階へ（マップを選ぶステージ・選ばないステージ）・雪辱ポイントの新しい強化・早送りの時計
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { DETOURS, pickDetours } from '../src/data/detours.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { GameClock } from '../src/core/timer.js';
 
@@ -22,106 +21,45 @@ function enter(stageId = 'dungeon') {
   exp.combat.stairToll = () => false;   // まれに出る「階段番のエリート」に引き止められると、降りられない（2026-12-23）
   return { save, exp, c: exp.combat };
 }
-const enemies = (exp) => exp.units.filter((u) => u.kind === 'enemy' && !u.eventSpawn).length;   // イベント（採用面接の階）で増えた子は数えない
 
-// 選択肢：重ならない。道しるべで +1
-{
-  for (let i = 0; i < 20; i++) {
-    const o = pickDetours(3);
-    assert.equal(new Set(o).size, 3);
-  }
-  const { exp, save } = enter();
-  assert.equal(exp.detourOptions().length, B.detour.offer);
-  save.persistent.baseUpgrades.detourPlus = 1;
-  assert.equal(exp.detourOptions().length, B.detour.offer + 1);
-  for (const d of DETOURS) assert.ok(B.detour[d.id], `${d.id} の数値がある`);
-}
-
-// 画面（detour の受け手）があるときは、降りる前に止まって選ぶ。無いときはそのまま降りる
-{
-  const { exp, save } = enter();
-  exp.descend();
-  assert.equal(save.currentRun.floor, 2, '受け手が無ければ、そのまま降りる');
+// 階段（2026-12-29：「寄り道」は取り除いた）：マップを選べるステージは、選んでから降りる。ほかは、何も聞かずに、そのまま次の階へ
+for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy']) {
+  const picks = ['dungeon', 'meadow', 'district', 'mansion'].includes(stageId);
+  const { exp, save } = enter(stageId);
+  exp.castleClimb = () => false;
   let asked = null;
-  exp.on('detour', (o) => { asked = o; });
+  exp.on('nextFloor', (o) => { asked = o; });
   exp.descend();
-  assert.ok(asked && asked.options.length === B.detour.offer, '選択肢が出る');
-  assert.equal(save.currentRun.floor, 2, '選ぶまでは降りない');
+  assert.equal(Boolean(asked), picks, stageId);
+  if (!picks) { assert.equal(save.currentRun.floor, 2, `${stageId}：そのまま次の階へ`); continue; }
+  assert.equal(asked.terrains.length, 2, `${stageId}：2 枚から`);
+  assert.equal(save.currentRun.floor, 1, '選ぶまでは降りない');
   exp.descend();   // 選んでいる最中は、もう一度降りても何も起きない
-  exp.resolveDetour(asked.options[0]);
-  assert.equal(save.currentRun.floor, 3);
-  assert.equal(exp.pendingDetour, null);
+  assert.equal(save.currentRun.floor, 1);
+  exp.goNextFloor(asked.terrains[1]);
+  assert.equal(save.currentRun.floor, 2);
+  assert.equal(exp.pendingNext, null);
+  exp.goNextFloor(asked.terrains[0]);   // もう選び終わった
+  assert.equal(save.currentRun.floor, 2);
 }
-
-// 休憩の泉：HP・MP が回復する
+// 画面が無いとき（シミュレーターなど）は、そのまま降りる
 {
-  const { exp, c } = enter();
-  exp.pendingDetour = { floor: 2, options: ['spring'] };
-  c.hs.mp = 1;
-  c.hs.hp = 1;
-  exp.resolveDetour('spring');
-  assert.equal(c.hs.mp, c.hs.maxMp);
-  assert.equal(c.hs.hp, c.hs.maxHp);
-  assert.equal(exp.floorDetour, 'spring');
+  const { exp, save } = enter('dungeon');
+  exp.descend();
+  assert.equal(save.currentRun.floor, 2);
 }
-
-// 行商ちゃんの部屋：次の階に必ずいる
-for (let i = 0; i < 10; i++) {
-  const { exp } = enter();
-  exp.pendingDetour = { floor: 2, options: ['merchant'] };
-  exp.resolveDetour('merchant');
-  assert.ok(exp.merchant, '行商ちゃんがいる');
-}
-
-// 宝物の間：お金の山が増え、装備が必ず落ちている。敵も増える
-//   2026-12-19：10 回の合計だと、40 回に 1 回ほど 1.3 倍に届かなかった（53 → 68）。30 回に増やして、ぶれを小さく
+// 前のセーブに寄り道の記録が残っていても、何も起きない
 {
-  let golds = 0;
-  let base = 0;
-  for (let i = 0; i < 30; i++) {
-    const a = enter();
-    base += a.exp.pickups.filter((p) => p.kind === 'gold' && !p.shop).length;
-    a.exp.pendingDetour = { floor: 1, options: ['treasure'] };
-    a.exp.resolveDetour('treasure');
-    golds += a.exp.pickups.filter((p) => p.kind === 'gold' && !p.shop).length;
-    assert.ok(a.exp.pickups.some((p) => ['weapon', 'weaponItem', 'gear'].includes(p.kind)), '装備が必ず落ちている');
-  }
-  assert.ok(golds > base * 1.3, `お金の山が増える（${base} → ${golds}）`);
-}
-
-// 誘惑の小部屋：技能を選べる・濃さが上がる。静かな回廊：敵が減る
-{
-  const { exp, c, save } = enter();
-  let offered = null;
-  c.on('runSkillOffer', (o) => { offered = o; });
-  const before = save.currentRun.expDensity ?? 0;
-  exp.pendingDetour = { floor: 2, options: ['temptation'] };
-  exp.resolveDetour('temptation');
-  assert.ok(offered && offered.options.length > 0, '技能を選べる');
-  assert.ok((save.currentRun.expDensity ?? 0) > before, '濃さが上がる');
-  assert.ok(save.currentRun.runSkillOfferTitle, '見出しが付く');
-
-  // 乱数を固定して比べる（2026-11-27：12 回のくじでは、たまに逆転して落ちていた）
-  let seed = 12345;
-  const rnd0 = Math.random;
-  Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  let normal = 0;
-  let quiet = 0;
-  for (let i = 0; i < 30; i++) {
-    const a = enter();
-    normal += enemies(a.exp);
-    const b = enter();
-    b.exp.pendingDetour = { floor: 1, options: ['quiet'] };
-    b.exp.resolveDetour('quiet');
-    quiet += enemies(b.exp);
-  }
-  Math.random = rnd0;
-  assert.ok(quiet < normal * 0.85, `静かな回廊は敵が少ない（${normal} → ${quiet}）`);
+  const { exp, save } = enter('dungeon');
+  save.currentRun.detour = 'treasure';
+  save.persistent.baseUpgrades.detourPlus = 1;
+  exp.descend();
+  assert.deepEqual(exp.floorBoost, {});
 }
 
 // 新しい強化：一覧にあり、効く
 {
-  for (const id of ['entryPick', 'battleSense', 'merchantLuck', 'pickupLuck', 'restoreUp', 'detourPlus']) {
+  for (const id of ['entryPick', 'battleSense', 'merchantLuck', 'pickupLuck', 'restoreUp']) {
     assert.ok(BASE_UPGRADES[id], id);
     assert.ok(BASE_UPGRADES[id].cost(0) > 0);
   }
@@ -183,7 +121,7 @@ for (let i = 0; i < 10; i++) {
   assert.equal(upgradeDesc(BASE_UPGRADES.maxMp, 0, B), BASE_UPGRADES.maxMp.desc, 'ふつうの説明はそのまま');
 }
 
-console.log('detour / new base upgrades / fast forward: ok');
+console.log('stairs / new base upgrades / fast forward: ok');
 
 // すべてのデータの初期化：敵も勇者もはじめから。設定・デバッグ設定・チャームポイントは残す（チャームポイントは選んで消せる）
 {

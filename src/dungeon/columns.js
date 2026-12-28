@@ -49,7 +49,8 @@ export function raiseColumns(F) {
   const hOf = (x, y) => height?.[at(x, y)] ?? 0;
   const cols = new Map();   // マスの番号 → 柱
   const links = [];
-  const spots = spotsOf([F.enemySpawns, F.specialTiles, F.dist0, F.district, mansion, brothel, relief && { ...relief, height: null, used: null }, F.bossGarden, F.deadEnds, F.bridges, F.prisonCells]);
+  // district1：繁華街の賭けの場所・席（2026-12-29。前は、ただの印の F.district を渡していて、うたた寝の子や舞台の子が、まれに柱の中にいた）
+  const spots = spotsOf([F.enemySpawns, F.specialTiles, F.dist0, F.district1, mansion, brothel, relief && { ...relief, height: null, used: null }, F.bossGarden, F.deadEnds, F.bridges, F.prisonCells]);
   const open = (x, y) => inside(x, y) && tiles[at(x, y)] !== TILE.WALL && !cols.has(at(x, y));
   const far = (p, x, y, d) => !p || Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > d;
   /** ここを柱でふさいでも、まわりの道がつながったままか（まわり 8 マスの歩ける所が、ひと続き） */

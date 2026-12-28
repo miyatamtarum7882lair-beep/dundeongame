@@ -217,7 +217,7 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
  * 立体構造のためにあけておいた部屋（reserved）にも、高低差を足したあとで置き物を置く（2026-12-05）
  *   平らな床（高さ 0）で、まわり 8 マスも平らで、段・梯子・印のとなりでないマスだけ。つながりは保つ
  */
-export function castlePropsAfterRelief({ w, h, tiles, deco, castle, height, start, stairs, rnd, closed = null }) {
+export function castlePropsAfterRelief({ w, h, tiles, deco, castle, height, start, stairs, rnd, closed = null, busy = null }) {
   const CM = castle?.theme ? CASTLE_MAPS[castle.theme] : null;
   if (!CM?.props?.length || !castle.reserved?.length) return 0;
   const H = (x, y) => height?.[y * w + x] ?? 0;
@@ -225,7 +225,7 @@ export function castlePropsAfterRelief({ w, h, tiles, deco, castle, height, star
   const flat = (x, y) => {
     if (x <= 0 || y <= 0 || x >= w - 1 || y >= h - 1) return false;
     const k = y * w + x;
-    if (tiles[k] !== TILE.FLOOR || deco[k] || H(x, y) || markAt.has(k) || closed?.has(k)) return false;
+    if (tiles[k] !== TILE.FLOOR || deco[k] || H(x, y) || markAt.has(k) || closed?.has(k) || busy?.has(k)) return false;   // busy：女の子・呼び鈴などの場所（2026-12-29。前は、棚の中に女の子がいることがあった）
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const xx = x + dx; const yy = y + dy; const kk = yy * w + xx;
       if (H(xx, yy) || deco[kk] === DECO.STEPS || deco[kk] === DECO.LADDER || deco[kk] === DECO.ROOMDOOR) return false;

@@ -1,5 +1,5 @@
 // File: src/app/wire/explore.js
-// 配線：探索の出来事。階・気配・足音・拾いもの・回り道・店（2026-12-27。src/main.js から切り出し）
+// 配線：探索の出来事。階・気配・足音・拾いもの・次の階のマップ・店（2026-12-27。src/main.js から切り出し）
 import { startFxPreload } from '../../ui/fxImages.js';
 import { playIris } from '../../ui/screenIris.js';
 import { scheduleSave } from '../../core/storage.js';
@@ -7,8 +7,7 @@ import { stairsVerb, FINAL_STAGE_ID, stageRoster } from '../../data/stages.js';
 import { B } from '../../data/balance.js';
 import { openPickupView } from '../../ui/pickupView.js';
 import { pickupInfo } from '../../battle/pickups.js';
-import { openDetourView } from '../../ui/detourView.js';
-import { DETOURS_BY_ID } from '../../data/detours.js';
+import { openNextFloorView } from '../../ui/nextFloorView.js';
 import { openCasino } from '../../ui/casinoView.js';
 import { uiScaleOf } from '../../ui/uiKit.js';
 import { openShop } from '../../ui/shopView.js';
@@ -194,24 +193,21 @@ exploration.on('pickupEquip', (pk) => {
     }
   });
 });
-// 寄り道：階段を降りるとき、部屋を 1 つ選ぶ（選ぶまで時間は止まる）
-let detourOpen = false;
-exploration.on('detour', ({ options, floor, terrains, exits }) => {
-  if (detourOpen) return;
-  detourOpen = true;
-  offers.block('detour');
-  clock.pause('detour');
+// 次の階のマップを選ぶ（選ぶまで時間は止まる）
+let nextOpen = false;
+exploration.on('nextFloor', ({ floor, terrains, exits }) => {
+  if (nextOpen) return;
+  nextOpen = true;
+  offers.block('nextFloor');
+  clock.pause('nextFloor');
   audio.playSE('heartPop');
-  openDetourView({
-    B, options, floor, terrains, exits, stageId: save.currentRun.stageId, scale: uiScaleOf(save), playSE: (id) => audio.playSE(id),
-    onChoose: (id, terrain) => {
-      detourOpen = false;
-      offers.unblock('detour');
-      clock.resume('detour');
-      exploration.resolveDetour(id, terrain);
-      const d = DETOURS_BY_ID[id];
-      if (d) floatLog.push({ text: `寄り道：${d.name}${id === 'spring' ? '（HP・我慢が回復した）' : ''}`, importance: 'major', color: d.color, mark: d.icon });
-      audio.playSE(id === 'temptation' ? 'debuffDeepen' : 'buffGain');
+  openNextFloorView({
+    B, floor, terrains, exits, stageId: save.currentRun.stageId, scale: uiScaleOf(save), playSE: (id) => audio.playSE(id),
+    onChoose: (terrain) => {
+      nextOpen = false;
+      offers.unblock('nextFloor');
+      clock.resume('nextFloor');
+      exploration.goNextFloor(terrain);
       scheduleSave(save);
     }
   });

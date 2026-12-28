@@ -21,7 +21,7 @@ import { pickLine } from '../core/util.js';
 
 /** 階ごとに残しておく、探索側の値（Exploration のフィールド）。仲間・主人公は残さない */
 const FLOOR_KEYS = [
-  'map', 'pickups', 'floorDetour', 'floorBoost', 'stairsRevealed', 'reinforceTurns', 'night', 'merchant', 'traps', 'specialTiles', 'hiddenTiles',
+  'map', 'pickups', 'floorBoost', 'stairsRevealed', 'reinforceTurns', 'night', 'merchant', 'traps', 'specialTiles', 'hiddenTiles',
   'district', 'brothel', 'brothelVariant', 'waveQueue', 'partAltars', 'halls', 'floorWarned', 'floorSurged', 'floorTraps', 'fakeSos', 'bigPursuerCame',
   'ambushes', 'structures', 'prisonCells', 'mansion', 'lastPlannedEnemies', 'fountain', 'floorWasArena', 'floorStartTurn', 'floorStart', 'comboAfters',
   'cellar', 'stairsForgetUntil', 'schemeUsed', 'schemeSpawned', 'castleLv', 'pendingPursuer', 'castWeights', 'safeRoom'

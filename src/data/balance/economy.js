@@ -485,15 +485,6 @@ export const ECONOMY = {
     // 力を呼び戻す：この冒険で吸われたレベルの share を戻す（階ごとに 1 回）
     restore: { share: 0.5, price: 100 }
   },
-  // 寄り道：階段を降りるとき、offer 個の部屋から 1 つ選んで次の階へ（拠点の強化「道しるべ」で +1）
-  detour: {
-    offer: 3,
-    spring: { mpRate: 1, hpRate: 1 },                       // 休憩の泉：HP・MP を回復
-    merchant: {},                                            // 行商ちゃんの部屋：次の階に行商ちゃんが必ずいる
-    temptation: { density: 120, extraEnemies: 2 },           // 誘惑の小部屋：その場でスキルを選べる。濃さ +density、次の階の敵 +extraEnemies
-    treasure: { goldMul: 2, extraEnemies: 2 },               // 宝物の間：次の階のお金の山 ×goldMul、装備が必ず 1 つ。敵 +extraEnemies
-    quiet: { enemyCut: 0.4, reinforceMul: 1.6 }              // 静かな回廊：次の階の敵 -40%、援軍が来るまで ×1.6
-  },
   // 永続デバフ「重なる堕落」（battle/stackedFall.js）：ほかの永続デバフが at の数だけ重なるごとに 1 段。
   //   段ごとに、吸われる経験値が expMul 倍（レベルによる換算の代わり。堕ちているほど、一度に何万も吸われる）
   // 絶頂のしかたが、2 つ重なったとき（2026-12-22。battle/climaxKind.js）：吸い上げは、2 つのうち強いほう。

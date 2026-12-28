@@ -132,7 +132,6 @@ export const saveSchema = {
     yieldBackedTotal: 0,
     yieldHinted: false,
     pirateCargo: [],        // 女海賊の積み荷（2026-12-05）
-    detour: null,           // 寄り道で選んだ部屋
     temptMemory: {},        // 誘いの記憶
     erosion: 0,
     floorTheme: null,       // いまの階が特別な階なら { id, attr }（data/floorThemes.js）

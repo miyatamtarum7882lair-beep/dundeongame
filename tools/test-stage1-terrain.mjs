@@ -60,10 +60,10 @@ function enter(terrain) {
   const { exp } = enter('stone');
   assert.equal(exp.map.terrain, 'stone');
   let got = null;
-  exp.on('detour', (ev) => { got = ev; });
+  exp.on('nextFloor', (ev) => { got = ev; });
   exp.descend();
   assert.equal(got?.terrains?.length, 2, '地形の候補が 2 つ');
-  exp.resolveDetour(got.options[0], got.terrains[1]);
+  exp.goNextFloor(got.terrains[1]);
   assert.equal(exp.map.terrain, got.terrains[1], '選んだ地形');
 }
 {

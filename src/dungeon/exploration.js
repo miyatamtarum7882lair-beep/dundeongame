@@ -16,7 +16,7 @@ import { stageDungeon } from '../data/stages.js';
 import { eliteHas } from '../battle/combatElite.js';
 import { floorStartMethods } from './explore/floorStart.js';
 import { campMethods } from './explore/camp.js';
-import { detourMethods } from './explore/detours.js';
+import { nextFloorMethods } from './explore/nextFloor.js';
 import { spawnMethods } from './explore/spawns.js';
 import { fixtureMethods } from './explore/fixtures.js';
 import { stageRuleMethods } from './explore/stageRules.js';
@@ -268,7 +268,7 @@ Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 �
 Object.assign(Exploration.prototype, safeRoomMethods);   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）
 Object.assign(Exploration.prototype, floorStartMethods);   // 階を始める
 Object.assign(Exploration.prototype, campMethods);   // 拠点（浮島・面影の間）を作る・歩く
-Object.assign(Exploration.prototype, detourMethods);   // 回り道と、次の階の地形えらび
+Object.assign(Exploration.prototype, nextFloorMethods);   // 次の階のマップえらび
 Object.assign(Exploration.prototype, spawnMethods);   // 敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
 Object.assign(Exploration.prototype, fixtureMethods);   // 階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢）
 Object.assign(Exploration.prototype, stageRuleMethods);   // ステージごとの決まり（娼館の部屋と鏡・歓楽街の夜と隠れ家・瓦礫）

@@ -15,8 +15,8 @@ import { speciesPicker } from '../floor/spawns.js';
 export const spawnMethods = {
   // 行商ちゃん（商人）：始まりの部屋と大広間以外の部屋の真ん中あたりに、ときどき店を開いている
   spawnMerchant(gen, force = false) {
-    // 寄り道「行商ちゃんの部屋」なら必ず。拠点の強化「行商ちゃんとの縁」で出やすくなる
-    const chance = force || this.floorDetour === 'merchant' ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
+    // 拠点の強化「行商ちゃんとの縁」で出やすくなる。force：必ず
+    const chance = force ? 1 : this.B.merchant.floorChance + this.B.baseUpgradeValues.merchantLuck * (this.save.persistent.baseUpgrades?.merchantLuck ?? 0);
     if (Math.random() >= chance) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall && !r.noFixture
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
@@ -32,8 +32,8 @@ export const spawnMethods = {
       this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
       return this.merchant;
     }
-    // 寄り道で約束した行商ちゃんは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
-    if (force || this.floorDetour === 'merchant') {
+    // 必ず出すときは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
+    if (force) {
       for (const r of [...rooms, ...(gen.rooms ?? []).filter((q) => !q.noFixture)]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
@@ -338,11 +338,10 @@ export const spawnMethods = {
     const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;
     // 繁華街の夜は、援軍が早い
-    let every = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
-    if (this.floorDetour === 'quiet') every = Math.round(every * this.B.detour.quiet.reinforceMul);   // 静かな回廊
+    const base = this.night?.fallen ? stageCfg(this.B, this.save.currentRun.stageId).night?.reinforceEvery ?? R.everyTurns : R.everyTurns;
     const F = this.B.floorPressure;
     const surge = this.floorTurns() >= F.surgeTurn * this.pressureMul();
-    every = Math.max(1, Math.round(every * (surge ? F.surgeMul : F.calmMul) * relicEff(this.save).spawnMul));   // 長居するまでは抑える・長居すると早い
+    let every = Math.max(1, Math.round(base * (surge ? F.surgeMul : F.calmMul) * relicEff(this.save).spawnMul));   // 長居するまでは抑える・長居すると早い
     const boss = this.bossFloorCfg();   // ボスの階：援軍は少なく（2026-12-28）
     if (boss) every = Math.round(every * boss.reinforceMul);
     const cap = boss ? boss.maxEnemies : R.maxEnemies + (surge ? F.surgeMaxAdd : 0);

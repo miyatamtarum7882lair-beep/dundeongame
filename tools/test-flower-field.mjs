@@ -74,12 +74,12 @@ function enter() {
 {
   const { exp } = enter();
   let got = null;
-  exp.on('detour', (ev) => { got = ev; });
+  exp.on('nextFloor', (ev) => { got = ev; });
   exp.descend();
-  assert.ok(got, '寄り道の画面が出る');
+  assert.ok(got, '次の階を選ぶ画面が出る');
   assert.equal(got.terrains.length, 2, '地形の候補が 2 つ');
   const pickId = got.terrains[1];
-  exp.resolveDetour(got.options[0], pickId);
+  exp.goNextFloor(pickId);
   assert.equal(exp.save.currentRun.floor, 2);
   assert.equal(exp.map.terrain, pickId, '選んだ地形の階になる');
   assert.equal(exp.save.currentRun.nextTerrain, null, '選んだ地形は、その階だけ');
@@ -88,10 +88,10 @@ function enter() {
   // 候補に無い地形を選んでも、候補の 1 つ目
   const { exp } = enter();
   let got = null;
-  exp.on('detour', (ev) => { got = ev; });
+  exp.on('nextFloor', (ev) => { got = ev; });
   exp.descend();
   const other = Object.keys(SC.terrains).find((id) => !got.terrains.includes(id));
-  exp.resolveDetour(got.options[0], other);
+  exp.goNextFloor(other);
   assert.equal(exp.map.terrain, got.terrains[0]);
 }
 {

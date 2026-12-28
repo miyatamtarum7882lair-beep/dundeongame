@@ -29,7 +29,7 @@ export const floorStartMethods = {
     this.resetFloorState();
     if (!run.seed) run.seed = (Math.random() * 0xffffffff) >>> 0;
     run.floor = floor;
-    this.takeDetour();
+    this.floorBoost = {};   // 落とし物の上乗せ（淫魔城の地図ごと。下の pickCastleFloor）
     this.floorWasArena = Boolean(arena);   // 次に階を移るとき、見逃しを数えない
 
     let theme = arena ? null : this.pickTheme(floor);
@@ -65,11 +65,10 @@ export const floorStartMethods = {
     this.bannerSec = B.explore.bannerSec;
     this.safeRoomFinalize();   // セーフティルーム：中に置かれた女の子・像・祭壇を外へ
     this.refresh();
-    this.applyFloorDetour();
     this.closeBossGate();   // ボスの階：倒すまで、出口の階段は無い
     this.camera.snap(this.heroFeet(), this.map);
     this.floorSetup = false;
-    this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon, detour: this.floorDetour });
+    this.emit('floorStart', { floor, total: this.dcfg.floorsPerDungeon });
     this.combat.uniqueFloorNotice?.();   // ユニークがいる階：知らせ
   },
 
@@ -100,15 +99,6 @@ export const floorStartMethods = {
     this.fakeSos = null;         // 偽の SOS（2026-12-03。combatLossEvents.js）
     this.traps = [];             // ずるっこ悪魔ちゃんの罠 { x, y, species, turns, color }
     this.reinforceTurns = 0;
-  },
-
-  /** 寄り道で選んだ部屋の効果（この階だけ） */
-  takeDetour() {
-    const run = this.save.currentRun;
-    this.floorDetour = this.arena ? null : run.detour ?? null;
-    run.detour = null;
-    const D = this.B.detour?.treasure ?? {};
-    this.floorBoost = this.floorDetour === 'treasure' ? { goldMul: D.goldMul, equip: true } : {};
   },
 
   /**

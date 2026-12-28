@@ -98,14 +98,14 @@ export const fixtureMethods = {
       return null;
     };
     const take = (list) => list.splice(Math.floor(Math.random() * list.length), 1)[0];
-    const perch = gen.atrium.perch.filter((p) => !this.unitAt(p.x, p.y));
+    const perch = gen.atrium.perch.filter((p) => this.walk(p.x, p.y) && !this.unitAt(p.x, p.y));   // 柱の立ったマスは除く（2026-12-29。前は、柱の中に女の子がいることがあった）
     for (let i = 0, n = ri(C.perch); i < n && perch.length; i++) {
       const p = take(perch);
       const sp = pickSp(true);
       const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
       if (u) { u.perch = true; u.setDir?.(this.hero.tx - u.tx, this.hero.ty - u.ty); }
     }
-    const far = gen.atrium.ground.filter((p) => !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 6);
+    const far = gen.atrium.ground.filter((p) => this.walk(p.x, p.y) && !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 6);
     for (let i = 0, n = ri(C.ground); i < n && far.length; i++) {
       const p = take(far);
       const sp = pickSp(false);

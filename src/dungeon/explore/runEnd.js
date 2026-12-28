@@ -158,7 +158,7 @@ export const runEndMethods = {
   },
 
   descend() {
-    if (this.pendingDetour) return;   // 寄り道を選んでいる最中
+    if (this.pendingNext) return;   // 次の階のマップを選んでいる最中
     if (!this.arena && this.castleClimb()) return;   // 淫魔城の下の階：大階段で、上の階へ（2026-12-05）
     if (!this.arena && this.combat.stairToll?.()) return;   // 階段番のエリート：一度だけ引き止められる
     this.combat.floorExit();   // 特別な階を抜けたご褒美
@@ -171,13 +171,13 @@ export const runEndMethods = {
     this.fallDecay(run.floor >= this.dcfg.floorsPerDungeon ? 'clear' : 'floor');   // 一時状態・蓄積デバフのゲージは、次の階の始まりに戻る
     if (run.floor < this.dcfg.floorsPerDungeon) this.coolDensity();
     if (run.floor >= this.dcfg.floorsPerDungeon) this.clearDungeon();
-    else if (this.handlers.get('detour')?.size) {
-      // 寄り道を選んでから、次の階へ（選ぶ画面が無いとき＝シミュレーターなどは、そのまま降りる）
-      const terrains = this.terrainOptions(run.floor + 1);
-      const exits = this.exitOptions(terrains);
-      this.pendingDetour = { floor: run.floor + 1, options: this.detourOptions(), terrains, exits };
-      this.emit('detour', { options: this.pendingDetour.options, floor: run.floor + 1, terrains, exits });
-    } else this.startFloor(run.floor + 1);
+    else {
+      // 次の階のマップを選べるステージは、選んでから降りる（選ぶ画面が無いときは、そのまま降りる）
+      const terrains = this.handlers.get('nextFloor')?.size ? this.terrainOptions(run.floor + 1) : [];
+      if (!terrains.length) return void this.startFloor(run.floor + 1);
+      this.pendingNext = { floor: run.floor + 1, terrains, exits: this.exitOptions(terrains) };
+      this.emit('nextFloor', this.pendingNext);
+    }
   },
 
   // ダンジョンの途中で、拠点へ戻る（撤退）。レベル・経験値・所持金はクリアと同じく持ち帰る。報酬は無い。

@@ -96,8 +96,7 @@ try {
     };
     await pickPage('23_skill', "run.runSkills.lunge = 2; run.runSkillOffer = ['lunge', 'barrier', 'thunder']; g.offers.showNext();");
     await pickPage('24_relic', "run.relicOffer = ['luckyBell', 'cravingBlade', 'warmRing']; g.offers.showNext();");
-    await pickPage('25_detour', "ex.emit('detour', { options: ['spring', 'temptation', 'treasure'], floor: 3, terrains: [], exits: null });");
-    await pickPage('26_terrain', "const m = await import('/src/ui/detourView.js'); m.openDetourView({ B: g.B, scale: 1.2, options: ['spring'], floor: 3, terrains: ['forest', 'riverside'], stageId: 'meadow', onChoose() {} });");
+    await pickPage('26_terrain', "const m = await import('/src/ui/nextFloorView.js'); m.openNextFloorView({ B: g.B, scale: 1.2, floor: 3, terrains: ['forest', 'riverside'], stageId: 'meadow', onChoose() {} });");
     await pickPage('27_obey', "const T = await import('/src/battle/girls/stage4/domainGirls.js'); const u = ex.units.find((x) => x.kind === 'enemy'); c.pendingObey = u.id; c.emit('tamerObey', { unit: u, options: T.OBEY_OPTIONS });");
     // 左上の枠（ui/hudSlots.js）：ふだん・スキル・レリックに合わせた
     if (want('28_slots')) {

@@ -12,9 +12,9 @@ import { TILE, DECO } from '../src/dungeon/tiles.js';
 const WITH_BOSS = ['meadow', 'district', 'mansion', 'brothel', 'academy'];
 const NO_BOSS = ['dungeon', 'east'];
 
-function lastFloor(stageId, seed, { detour = null } = {}) {
+function lastFloor(stageId, seed) {
   const save = createDefaultSave();
-  Object.assign(save.currentRun, { stageId, seed, detour });
+  Object.assign(save.currentRun, { stageId, seed });
   Object.assign(save.currentRun.hero, { level: 5000, hpLevel: 5000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   const logs = [];
@@ -30,10 +30,10 @@ const stairs = (exp) => exp.map.tiles.reduce((n, t) => n + (t === TILE.STAIRS ? 
 for (const id of WITH_BOSS) {
   const spots = new Set();
   for (let i = 0; i < 6; i++) {
-    const { exp, logs, opened } = lastFloor(id, 31 + i * 97, { detour: i % 2 ? 'quiet' : null });
+    const { exp, logs, opened } = lastFloor(id, 31 + i * 97);
     const G = exp.bossGate;
     const boss = exp.gateBoss();
-    assert.ok(boss, `${id}：ボスがいる（静かな回廊でも、消えない）`);
+    assert.ok(boss, `${id}：ボスがいる`);
     assert.ok(G && !G.open && exp.bossGateShut(), `${id}：出口は、まだ無い`);
     assert.equal(stairs(exp), 0, `${id}：どこにも階段が無い`);
     assert.equal(exp.map.stairs, null);

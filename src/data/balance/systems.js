@@ -358,7 +358,6 @@ export const SYSTEMS = {
     merchantLuck: 0.1,     // 行商ちゃんとの縁：行商ちゃんがいる確率 +10%/段
     pickupLuck: 0.12,      // 落とし物の勘：装備が落ちている確率 +12%/段
     restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
-    detourPlus: 1,         // 道しるべ：寄り道の選択肢 +1/段
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
     attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
     // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと

@@ -6,7 +6,7 @@ import { CASTLE_ALL_GUESTS } from '../src/data/castleCast.js';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { BROTHEL_FLOORS, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER, brothelChoices } from '../src/data/brothelFloors.js';
+import { BROTHEL_FLOORS, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER } from '../src/data/brothelFloors.js';
 import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_FAVORITES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -281,14 +281,16 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
 }
 // ---- 2026-12-05 作り直し：階段で階を選ぶことは無い（大階段 2 つ） ----
 {
-  for (let floor = 1; floor <= 10; floor++) assert.deepEqual(brothelChoices({ brothelTop: 10 }, floor), [], '選ばない');
   const save = createDefaultSave();
   save.currentRun.stageId = 'brothel';
   const exp = new Exploration(B, save);
   exp.startFloor(1);
   let asked = null;
-  exp.on('detour', (o) => { asked = o; });
+  exp.combat.stairToll = () => false;
+  exp.on('nextFloor', (o) => { asked = o; });
+  for (let floor = 2; floor <= 10; floor++) assert.deepEqual(exp.terrainOptions(floor), [], '選ばない');
   exp.descend();
-  assert.ok(!asked || !(asked.terrains?.length), '城門前の階段：マップは選ばない');
+  assert.equal(asked, null, '城門前の階段：マップは選ばない');
+  assert.equal(save.currentRun.floor, 2, 'そのまま次の階へ');
 }
 console.log('castle rooms: ok', BROTHEL_BY_ID.milkery.name);

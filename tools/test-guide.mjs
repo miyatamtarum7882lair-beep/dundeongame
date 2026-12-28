@@ -22,13 +22,13 @@ for (const t of topics) {
   for (const l of t.a) assert.match(l, /。$/, `${t.id}：${l}`);
 }
 // 2. もう無い物・使わない呼び名が残っていない（docs/ui-rules.md の名前の表）
-for (const word of ['にゃ', '案内猫', '買い戻', '負け癖', '蓄積デバフ', '技能', 'スキルウェブ', '雪辱の祭壇', 'MP', 'EXP', 'undefined', 'NaN', '（なし）']) assert.ok(!all.includes(word), `「${word}」が残っている`);
+for (const word of ['寄り道', 'にゃ', '案内猫', '買い戻', '負け癖', '蓄積デバフ', '技能', 'スキルウェブ', '雪辱の祭壇', 'MP', 'EXP', 'undefined', 'NaN', '（なし）']) assert.ok(!all.includes(word), `「${word}」が残っている`);
 // 3. 数値は、いまの balance のまま
 assert.ok(of('skill').includes(`${B.runSkills.everyKills} 体`));
 assert.ok(of('fall').includes(CORRUPTION.names.at(-1)) && of('fall').includes(`+${Math.round(B.fall.drainPerLevel * 100)}%`));
 assert.ok(of('heights').includes(`${B.mansionHeight.highSee} マス遠くまで`));
 assert.ok(of('merchant').includes(`${Math.round(B.merchant.restore.share * 100)}%`));
-assert.ok(of('stairs').includes(`${B.detour.offer} つから`));
+assert.ok(of('stairs').includes('桃色の地下迷宮・甘い香りの草原・淫魔の繁華街・夢見の屋敷では、次の階のマップを 2 つから'), of('stairs'));
 assert.ok(of('elite').includes('東洋の町とサキュバス学園では、どの階にも 4 人まで'), of('elite'));
 assert.ok(of('summon').includes('3 回に 1 回くらい') && of('summon').includes(`${B.summon.circleTurns} ターン後`) && of('summon').includes(`${B.summon.maxPerRun} 人まで`), of('summon'));
 assert.ok(of('boss').includes('甘い香りの草原・淫魔の繁華街・夢見の屋敷・淫魔城・サキュバス学園の最後の階') && of('boss').includes(`${B.bossFloor.wakeRange} マス`) && B.bossFloor.rest, of('boss'));
