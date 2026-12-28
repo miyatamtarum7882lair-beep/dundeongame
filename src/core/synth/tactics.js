@@ -1,7 +1,7 @@
 // File: src/core/synth/tactics.js
 // 合成音（core/enemySynth.js）：運ぶ・鈴・声真似などの手と、足りなかった音
-import { noise, tone, heartbeat, chime, syllables, vib, slosh } from '../synthParts.js';
-import { roomTail } from './parts.js';
+import { noise, tone, heartbeat, chime, syllables, slosh, bubble, hum } from '../synthParts.js';
+import { roomTail, coinClink } from './parts.js';
 
 export const TACTICS_SYNTH = {
   // ---- 2026-11-30：新しい手（combatTactics.js）----
@@ -24,7 +24,7 @@ export const TACTICS_SYNTH = {
   // 声真似：遠くから「たすけて」と聞こえる、か細い声（囁きの音節を高めに）
   mimicCall(rig) {
     syllables(rig, { count: 4, gap: 0.13, f0: 2300, spread: 500, q: 4, gain: 0.12 });
-    vib(rig, { type: 'triangle', f0: 520, f1: 470, start: 0.05, dur: 0.6, gain: 0.04, attack: 0.08, vibHz: 6, vibDepth: 10 });
+    hum(rig, { start: 0.05, dur: 0.52, f: 330, bend: 0.9, gain: 0.05, shape: 'a', breathy: 0.8 });   // 2026-12-29：合成音をやめて、口の形のある声に
   },
   // 包囲された：まわりから、ひたひたと寄る足音と、低い不協和
   surroundSting(rig) {
@@ -45,7 +45,7 @@ export const TACTICS_SYNTH = {
   // 封印（2026-12-01）：じゃらじゃらと鎖が巻きつき、重い錠が「がちゃん」と下りる。最後に、低く濁った鈴
   sealLock(rig) {
     for (let i = 0; i < 7; i++) noise(rig, { filter: 'bandpass', f0: 3200 + 400 * (i % 3), f1: 2200, q: 6, start: 0.04 * i + 0.01 * Math.random(), dur: 0.035, gain: 0.07, attack: 0.001 });
-    for (let i = 0; i < 4; i++) chime(rig, { f: 1900 + 260 * i, start: 0.03 + 0.06 * i, dur: 0.12, gain: 0.02, bright: 2.2 });
+    for (let i = 0; i < 4; i++) coinClink(rig, { start: 0.03 + 0.06 * i, gain: 0.05 });
     tone(rig, { type: 'sine', f0: 130, f1: 48, start: 0.42, dur: 0.35, gain: 0.12, attack: 0.002 });
     noise(rig, { filter: 'lowpass', f0: 1400, f1: 200, q: 1, start: 0.42, dur: 0.18, gain: 0.16, attack: 0.002 });
     noise(rig, { filter: 'highpass', f0: 4200, f1: 3000, q: 1, start: 0.5, dur: 0.02, gain: 0.12, attack: 0.001 });
@@ -56,14 +56,10 @@ export const TACTICS_SYNTH = {
   // 結界（2026-12-01）：光の壁が立ちのぼる「ふぃぃん」と、上っていく鈴、最後に澄んだ「きぃん」（params.pre：構えの前触れ。短く小さく）
   barrierRise(rig) {
     const pre = rig.params?.pre ? 0.5 : 1;
-    tone(rig, { type: 'sine', f0: 330, f1: 1320, dur: 0.6 * pre, gain: 0.05, attack: 0.3 * pre });
-    tone(rig, { type: 'sawtooth', f0: 110, f1: 112, dur: 0.8 * pre, gain: 0.018, attack: 0.2 });
-    noise(rig, { filter: 'bandpass', f0: 1800, f1: 5200, q: 3, dur: 0.6 * pre, gain: 0.05, attack: 0.25 * pre });
-    const notes = [1047, 1319, 1568, 2093];
-    for (let i = 0; i < notes.length; i++) chime(rig, { f: notes[i], start: (0.08 + 0.1 * i) * pre, dur: 0.6, gain: 0.035, bright: 1.5 });
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 3600, q: 1.6, dur: 0.6 * pre, gain: 0.1, attack: 0.3 * pre });   // 2026-12-29：せり上がる合成音をやめて、張っていく空気に
+    noise(rig, { filter: 'lowpass', f0: 200, f1: 700, q: 1.6, dur: 0.6 * pre, gain: 0.12, attack: 0.4 * pre });
     if (pre >= 1) {
       chime(rig, { f: 2637, start: 0.55, dur: 1.4, gain: 0.05, bright: 1.8 });
-      chime(rig, { f: 3951, start: 0.56, dur: 1.0, gain: 0.025, bright: 1.8 });
     }
     roomTail(rig, 0.5, 0.03, 0.25);
   },
@@ -79,9 +75,9 @@ export const TACTICS_SYNTH = {
   chargeRise(rig) {
     const sec = Math.max(0.6, Math.min(3, rig.params?.sec ?? 1.2));
     const big = rig.params?.big ? 1 : 0;
-    tone(rig, { type: 'sawtooth', f0: 110, f1: 440, dur: sec, gain: 0.035 + 0.02 * big, attack: sec * 0.8 });
-    tone(rig, { type: 'sine', f0: 220, f1: 880, dur: sec, gain: 0.04, attack: sec * 0.7 });
-    noise(rig, { filter: 'bandpass', f0: 600, f1: 3200, q: 2, dur: sec, gain: 0.03, attack: sec * 0.9 });
+    // 2026-12-29：せり上がる合成音をやめて、低い空気のうねりと、吸いこまれる風に
+    noise(rig, { filter: 'lowpass', f0: 130, f1: 520, q: 1.8, dur: sec, gain: 0.16 + 0.06 * big, attack: sec * 0.85 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 2800, q: 1.5, dur: sec, gain: 0.075, attack: sec * 0.9 });
     const n = Math.max(2, Math.round(sec / 0.3));
     for (let i = 0; i < n; i++) heartbeat(rig, { start: sec * (1 - Math.pow(1 - i / n, 1.6)), gain: 0.2 + 0.2 * (i / n) });
     chime(rig, { f: 1568, start: sec - 0.05, dur: 0.6, gain: 0.05, bright: 1.2 });
@@ -94,7 +90,6 @@ export const TACTICS_SYNTH = {
     heartbeat(rig, { start: 0.12, gain: 0.35 });
     heartbeat(rig, { start: 0.26, gain: 0.25 });
     chime(rig, { f: 1319, start: 0.18, dur: 0.7, gain: 0.05, bright: 1.1 });
-    chime(rig, { f: 1568, start: 0.3, dur: 0.7, gain: 0.04, bright: 1.1 });
   },
   // 感覚共有がほどけた：糸がぷつっと切れて、響きが下がって消える
   senseBreak(rig) {
@@ -116,12 +111,11 @@ export const TACTICS_SYNTH = {
     tone(rig, { type: 'sine', f0: 110 - 20 * k, f1: 60, dur: 0.08 + 0.05 * k, gain: 0.06 + 0.08 * k, attack: 0.003 });
     slosh(rig, { start: 0.005, dur: 0.18 + 0.12 * k, count: 5 + Math.round(8 * k), lo: 260, hi: 1800, gain: 0.05 + 0.02 * k, dense: 0.9 });
   },
-  // こぼれ連鎖が伸びた：粘る泡のあとに、上がっていく甘い鈴（連鎖が長いほど高く・多く）
+  // こぼれ連鎖が伸びた：粘る泡のあとに、ぽ、ぽ、ぽっ（連鎖が長いほど、多く・大きな鼓動で）
   spillChain(rig) {
     const n = Math.max(2, Math.min(7, rig.params?.n ?? 2));
     slosh(rig, { dur: 0.16, count: 6, lo: 400, hi: 1600, gain: 0.05, dense: 0.5 });
-    const base = [659, 784, 880, 1047, 1175, 1319][n - 2] ?? 1319;
-    for (let i = 0; i < Math.min(4, n); i++) chime(rig, { f: base * Math.pow(2, (i * 4) / 12), start: 0.08 + 0.07 * i, dur: 0.5, gain: 0.05, bright: 1.2 });
+    for (let i = 0; i < Math.min(4, n); i++) bubble(rig, { start: 0.08 + 0.07 * i, f: 300 + 25 * n, rise: 2.2, dur: 0.06, gain: 0.13 });   // ぽ、ぽ、ぽっ（続いた数だけ）
     heartbeat(rig, { start: 0.05, gain: 0.25 + 0.04 * n });
   },
   // みんなが、こぼれへ寄っていく：くすくす笑う息と、近づくヒールの気配、ぬちゅっ

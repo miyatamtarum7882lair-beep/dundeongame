@@ -10,7 +10,7 @@ import { tone, noise, heartbeat, bubble, slosh, smack, chime, breath, hum, grain
 import { GIRL_ATTACK_SYNTH as GA } from './girlAttackSynth.js';
 import { ENEMY_SYNTH as ES } from './enemySynth.js';
 import { clamp01 } from './util.js';
-import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu, dochu } from './synth/parts.js';
+import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu, dochu, giggle } from './synth/parts.js';
 
 const ATTR_PITCH = { mouth: 1.12, bust: 0.82, hip: 0.7, foot: 1.0, hand: 1.25, thigh: 0.9, all: 1 };
 
@@ -173,7 +173,7 @@ export const VISCERAL_SYNTH = {
     tone(rig, { type: 'sine', f0: 70, f1: 30, start: 1.7, dur: 0.7, gain: 0.45, attack: 0.004 });
     noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, q: 1, start: 1.7, dur: 0.6, gain: 0.28, attack: 0.004 });
     hum(rig, { start: 1.75, dur: 0.6, f: 240, bend: 0.86, gain: 0.03, shape: 'u', breathy: 0.8 });   // ふぅ……ん♡
-    [784, 622, 523, 392].forEach((f, i) => chime(rig, { f, start: 1.85 + i * 0.12, dur: 1.2, gain: 0.05, bright: 1.1 }));
+    chime(rig, { f: 196, start: 1.85, dur: 1.5, gain: 0.09, bright: 0.8 });
     heartbeat(rig, { start: 2.0, gain: 0.55 });
   },
 
@@ -418,7 +418,6 @@ Object.assign(VISCERAL_SYNTH, {
 // ---- 吸われる音の作り直し（2026-12-15）：主人公から経験値・レベルが「抜かれていく」ことを、耳で ----
 //   params：attr（部位）・big（0〜1。吸われた多さ）・levels（下がった段の数）
 //   ねらい：きれいな鈴の音ではなく、体の中から引きずり出される湿った吸い上げ → 力がこぼれ落ちていく音 → 相手が飲みこむ（取られた側の音）
-const DRAIN_NOTES = [1568, 1319, 1175, 988, 880, 784, 659, 587, 523, 440, 392];   // 落ちていく音の段（下がるほど、力が抜けていく）
 
 /** 引きずり出される吸い上げ（ずるるっ）：帯域が上がっていく（体の奥から、口のほうへ）＋本物の吸い付きの粒 */
 function pullOut(rig, { start = 0, dur = 0.3, g = 1, pitch = 1 } = {}) {
@@ -426,20 +425,6 @@ function pullOut(rig, { start = 0, dur = 0.3, g = 1, pitch = 1 } = {}) {
   noise(rig, { filter: 'lowpass', f0: 180 * pitch, f1: 520 * pitch, q: 2.4, start, dur: dur * 0.9, gain: 0.14 * g, attack: dur * 0.5 });
   grains(rig, { src: 'suck', at: 'active', start: start + dur * 0.15, dur: dur * 0.8, count: 2 + Math.round(2 * g), len: [0.06, 0.11], rate: [0.7 * pitch, 0.95 * pitch], gain: 0.09 * g });
   slosh(rig, { start: start + dur * 0.35, dur: dur * 0.6, count: 3 + Math.round(3 * g), lo: 260, hi: 1100, gain: 0.035 * g, dense: 0.55 });
-}
-
-/** 力がこぼれ落ちていく：高いところから、柔らかい鈴が段を下りていく（多いほど、深く落ちる） */
-//   light：軽い鈴（部品 2 つ。よく鳴る音向け。ふつうの鈴 chime は 5 つ）
-function fallAway(rig, { start = 0, steps = 3, from = 0, gain = 0.045, gap = 0.055, pitch = 1, light = false } = {}) {
-  for (let i = 0; i < steps; i++) {
-    const f = DRAIN_NOTES[Math.min(DRAIN_NOTES.length - 1, from + i)] * pitch;
-    const t = start + i * gap;
-    const gi = gain * (1 - 0.06 * i);
-    if (light) {
-      tone(rig, { type: 'triangle', f0: f, f1: f * 0.985, start: t, dur: 0.32 + 0.04 * i, gain: gi * 0.9, attack: 0.004 });
-      tone(rig, { type: 'sine', f0: f * 2.01, f1: f * 1.99, start: t, dur: 0.14, gain: gi * 0.22, attack: 0.002 });
-    } else chime(rig, { f, start: t, dur: 0.38 + 0.05 * i, gain: gi, bright: 0.55 });
-  }
 }
 
 Object.assign(VISCERAL_SYNTH, {
@@ -451,7 +436,7 @@ Object.assign(VISCERAL_SYNTH, {
     const L = 0.16 + 0.16 * b;
     pullOut(rig, { dur: L, g: 0.7 + 0.5 * b, pitch: p });
     tone(rig, { type: 'sine', f0: 96 * p, f1: 44, start: L * 0.6, dur: 0.22 + 0.1 * b, gain: 0.16 + 0.1 * b, attack: 0.01 });   // 抜けていく、低い沈み
-    fallAway(rig, { start: L * 0.7, steps: 2 + Math.round(2 * b), from: Math.round(3 * (1 - p * 0.6)), gain: 0.03 + 0.015 * b, pitch: p > 1 ? 1.06 : 1, light: true });
+    noise(rig, { filter: 'bandpass', f0: 1900 * p, f1: 520, q: 1.3, start: L * 0.7, dur: 0.28 + 0.14 * b, gain: 0.07 + 0.03 * b, attack: 0.03 });   // すぅっ……と、力が抜ける（2026-12-29：下りていく音階をやめた）
     if (b > 0.55) gulpReal(rig, { start: L + 0.12, g: 0.45 + 0.4 * (b - 0.55), k: b });   // 多く吸われた：向こうで、飲みこむ
   },
 
@@ -472,7 +457,12 @@ Object.assign(VISCERAL_SYNTH, {
     tone(rig, { type: 'sine', f0: 72, f1: 30, start: S + 0.01, dur: 0.6 + 0.2 * m, gain: 0.42 + 0.1 * m, attack: 0.004 });
     tone(rig, { type: 'triangle', f0: 140, f1: 52, start: S + 0.01, dur: 0.3, gain: 0.12, attack: 0.004 });
     // ③ 宝石の段が落ちていく（下がった段が多いほど、長く・深く）
-    fallAway(rig, { start: S + 0.06, steps: 4 + Math.min(5, n), from: 0, gain: 0.07, gap: 0.075 - 0.01 * m, pitch: 1 });
+    for (let i = 0; i < 3 + Math.min(3, n - 1); i++) {   // 2026-12-29：音階ではなく、どっ、どっ、どっ……と、段を踏みはずしていく
+      const t = S + 0.1 + i * (0.11 - 0.012 * m);
+      tone(rig, { type: 'sine', f0: 112 - 8 * i, f1: 50, start: t, dur: 0.12, gain: 0.26 - 0.02 * i, attack: 0.003 });
+      noise(rig, { filter: 'lowpass', f0: 620 - 60 * i, f1: 160, q: 1.2, start: t, dur: 0.08, gain: 0.15, attack: 0.002 });
+    }
+    noise(rig, { filter: 'bandpass', f0: 2400, f1: 320, q: 1.2, start: S + 0.06, dur: 0.6 + 0.2 * m, gain: 0.1, attack: 0.04 });
     chime(rig, { f: 196, start: S + 0.1, dur: 1.8, gain: 0.08, bright: 1.2 });   // 底で鳴る、低い鐘（取り返しがつかない）
     // ④ 向こうで、飲みこむ（多いほど、何度も）
     const G0 = S + 0.42;
@@ -481,7 +471,7 @@ Object.assign(VISCERAL_SYNTH, {
     // ⑤ 満足そうな「ん……♡」と、こちらの鼓動
     const H = G0 + (n >= 3 ? 0.8 : 0.42);
     pleasedHum(rig, { start: H, gain: 0.03, chance: 0.75, shape: 'n' });
-    if (Math.random() < 0.35) [1760, 1976, 1760].forEach((f, i) => tone(rig, { type: 'triangle', f0: f, f1: f * 0.97, start: H + 0.35 + i * 0.07, dur: 0.05, gain: 0.018, attack: 0.004 }));   // くすっ
+    if (Math.random() < 0.35) giggle(rig, { start: H + 0.35, n: 2, f: 320, gain: 0.03 });   // くすっ
     heartbeat(rig, { start: S + 0.5, gain: 0.5 });
     heartbeat(rig, { start: S + 1.25, gain: 0.32 });
   },

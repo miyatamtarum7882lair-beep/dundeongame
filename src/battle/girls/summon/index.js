@@ -440,7 +440,7 @@ function flash(c, e) {
   const hb = c.body(heroOf(c));
   c.fx({ type: 'wash', color: '#ffffff', alpha: 0.25, mode: 'edge', life: 0.35, inSec: 0.02 });
   c.fx({ type: 'callout', x: hb.x + 60, y: c.head(heroOf(c)).y - 60, text: 'ぱしゃっ♡', color: '#a0b0e0', size: 18, life: 1.0 });
-  c.emit('se', { id: 'hs_flash', tx: e.tx, ty: e.ty });
+  c.emit('se', { id: 'hs_flash', tx: e.tx, ty: e.ty, params: { shot: 1 } });
 }
 const moonWolfKit = {
   id: MW,

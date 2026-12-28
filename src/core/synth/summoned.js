@@ -1,7 +1,7 @@
 // File: src/core/synth/summoned.js
 // 合成音（core/enemySynth.js）：小悪魔キトゥン・黒髪リボンちゃん・ピンク髪きつねちゃん
-import { noise, tone, smack, vib, chime, sparkle, whoosh, heartbeat, pluck, syllables, boing, slosh, bubble, suckReal } from '../synthParts.js';
-import { munyu } from './parts.js';
+import { noise, tone, smack, vib, chime, sparkle, whoosh, heartbeat, pluck, syllables, boing, slosh, bubble, suckReal, breath, hum } from '../synthParts.js';
+import { munyu, coinClink } from './parts.js';
 
 export const SUMMONED_SYNTH = {
 
@@ -15,26 +15,26 @@ export const SUMMONED_SYNTH = {
   },
   // ざぁこ♡の誘惑：「ざぁ〜こ♡」の抑揚（下がって、上がる）
   kittenTease(rig) {
-    vib(rig, { type: 'triangle', f0: 740, f1: 520, dur: 0.24, gain: 0.12, attack: 0.02, vibHz: 7, vibDepth: 10 });
-    vib(rig, { type: 'triangle', f0: 560, f1: 900, start: 0.25, dur: 0.3, gain: 0.12, attack: 0.02, vibHz: 8, vibDepth: 16 });
-    noise(rig, { f0: 4200, q: 2, dur: 0.12, gain: 0.05 });
-    chime(rig, { f: 1568, start: 0.5, dur: 0.6, gain: 0.09 });
-    sparkle(rig, { start: 0.55, count: 3, spread: 0.2, gain: 0.04 });
+    hum(rig, { dur: 0.26, f: 392, bend: 0.76, gain: 0.08, shape: 'a', breathy: 0.6 });
+    hum(rig, { start: 0.28, dur: 0.34, f: 294, bend: 1.42, gain: 0.08, shape: 'a', breathy: 0.6 });   // ねぇ？
+    breath(rig, { start: 0.6, dur: 0.34, gain: 0.08, mouth: 0.6 });
+    sparkle(rig, { start: 0.55, spread: 0.2, gain: 0.04 });
   },
   // 小悪魔の投げキッス：ちゅっ → ひゅ〜ん
   kittenBlowKiss(rig) {
     smack(rig, { gain: 0.24 });
     smack(rig, { start: 0.1, gain: 0.14, pitch: 0.8 });
     whoosh(rig, { start: 0.18, dur: 0.55, f0: 700, f1: 2600, gain: 0.12 });
-    vib(rig, { f0: 1047, f1: 1568, start: 0.2, dur: 0.5, gain: 0.05, vibHz: 10, vibDepth: 30 });
+    breath(rig, { start: 0.18, dur: 0.5, gain: 0.08, mouth: 0.35 });   // ふぅっ、と送る息
   },
   // ねえ、負けちゃう？♡：低く甘い膨らみと鼓動
   kittenDare(rig) {
-    vib(rig, { f0: 220, f1: 330, dur: 0.85, gain: 0.12, attack: 0.3, vibHz: 5, vibDepth: 7 });
-    vib(rig, { type: 'triangle', f0: 440, f1: 660, dur: 0.85, gain: 0.05, attack: 0.3, vibHz: 5, vibDepth: 9 });
+    // 2026-12-29：ゆれながら上がる合成音をやめて、もったいぶった、んー……？ に
+    hum(rig, { dur: 0.74, f: 262, bend: 1.12, gain: 0.07, shape: 'n', breathy: 0.7 });
+    breath(rig, { start: 0.1, dur: 0.6, gain: 0.08, inhale: true, mouth: 0.4 });
+    noise(rig, { filter: 'lowpass', f0: 180, f1: 420, q: 1.4, dur: 0.85, gain: 0.14, attack: 0.5 });
     heartbeat(rig, { start: 0.3, gain: 0.45 });
-    chime(rig, { f: 1319, start: 0.78, dur: 0.8, gain: 0.09 });
-    chime(rig, { f: 1976, start: 0.86, dur: 0.8, gain: 0.06 });
+    chime(rig, { f: 1319, start: 0.78, dur: 0.8, gain: 0.07 });
   },
   // ざぁこ♡キッスホールド：吸いつき＋紫のきらめき
   kittenKissHold(rig) {
@@ -62,9 +62,7 @@ export const SUMMONED_SYNTH = {
   peachBreath(rig) {
     noise(rig, { f0: 1700, f1: 700, q: 0.7, dur: 1.15, gain: 0.24, attack: 0.4 });
     noise(rig, { filter: 'highpass', f0: 4500, f1: 2500, dur: 0.9, gain: 0.04, attack: 0.4 });
-    [1760, 2217, 2637].forEach((f, i) => {
-      vib(rig, { f0: f, start: 0.25 + i * 0.08, dur: 0.9, gain: 0.025, attack: 0.3, vibHz: 4 + i, vibDepth: 9 });
-    });
+    breath(rig, { start: 0.2, dur: 0.9, gain: 0.08, mouth: 0.55 });
   },
   // 甘い囁き：耳元の小さな声
   sweetWhisper(rig) {
@@ -81,16 +79,15 @@ export const SUMMONED_SYNTH = {
   peachBreathHold(rig) {
     noise(rig, { f0: 1400, f1: 650, q: 0.8, dur: 0.8, gain: 0.22, attack: 0.3 });
     heartbeat(rig, { start: 0.15, gain: 0.32 });
-    vib(rig, { f0: 1760, start: 0.3, dur: 0.6, gain: 0.025, vibHz: 5, vibDepth: 10 });
+    breath(rig, { start: 0.3, dur: 0.6, gain: 0.05, mouth: 0.5 });
   },
   // 極上の桃色吐息：濃い霧が満ちる（和音の膨らみ＋鐘）
   supremePeachBreath(rig) {
     noise(rig, { f0: 500, f1: 2400, q: 0.9, dur: 1.4, gain: 0.26, attack: 0.9 });
-    [440, 554, 659].forEach((f) => {
-      vib(rig, { type: 'triangle', f0: f, start: 0.2, dur: 1.3, gain: 0.05, attack: 0.6, vibHz: 5, vibDepth: 6 });
-    });
-    chime(rig, { f: 880, start: 1.2, dur: 1.4, gain: 0.12 });
-    sparkle(rig, { start: 1.25, count: 5, spread: 0.4, gain: 0.05 });
+    breath(rig, { dur: 1.1, gain: 0.12, inhale: true, mouth: 0.5 });
+    breath(rig, { start: 1.18, dur: 1.0, gain: 0.16, mouth: 0.65 });
+    sparkle(rig, { start: 1.2, spread: 0.6, gain: 0.07 });
+    heartbeat(rig, { start: 1.24, gain: 0.3 });
   },
   // 泡がはじける（吐息の追加音）
   bubblePop(rig) {
@@ -161,8 +158,8 @@ export const SUMMONED_SYNTH = {
   },
   // 腕輪・腰の飾り：しゃらん
   bangleJingle(rig) {
-    for (let i = 0; i < 6; i++) chime(rig, { f: [3136, 3951, 2794, 4186, 3520, 2637][i], start: i * 0.035 + (i % 2) * 0.01, dur: 0.35, gain: 0.03, bright: 1.6 });
-    noise(rig, { filter: 'highpass', f0: 7000, f1: 5000, dur: 0.14, gain: 0.03, attack: 0.01 });
+    for (let i = 0; i < 7; i++) coinClink(rig, { start: i * 0.032 * (0.7 + 0.6 * Math.random()), gain: 0.07 });
+    noise(rig, { filter: 'highpass', f0: 7000, f1: 5000, dur: 0.14, gain: 0.05, attack: 0.01 });
   },
   // 筆：すうっ（濡れた太い筆が、管の上をすべる）
   brushStroke(rig) {
@@ -174,8 +171,8 @@ export const SUMMONED_SYNTH = {
   // 淫紋が脈打つ：どくん、と光る
   crestPulse(rig) {
     heartbeat(rig, { start: 0, gain: 0.3 });
-    vib(rig, { type: 'sine', f0: 392, f1: 523, start: 0.08, dur: 0.7, gain: 0.07, attack: 0.15, vibHz: 6, vibDepth: 8 });
-    [1047, 1319, 1568].forEach((f, i) => chime(rig, { f, start: 0.18 + i * 0.09, dur: 0.8, gain: 0.05 }));
+    noise(rig, { filter: 'lowpass', f0: 220, f1: 520, q: 2, start: 0.06, dur: 0.6, gain: 0.14, attack: 0.25 });
+    breath(rig, { start: 0.2, dur: 0.5, gain: 0.07, mouth: 0.5 });
   },
   // 墨が流れて消える：さらさら……
   inkWash(rig) {
@@ -254,7 +251,7 @@ export const SUMMONED_SYNTH = {
     boing(rig, { start: 0.1, f0: 620, f1: 900, dur: 0.2, gain: 0.07 });
     tone(rig, { type: 'triangle', f0: 1480, f1: 1760, start: 0.1, dur: 0.3, gain: 0.06, attack: 0.004 });
     [1568, 2093, 2637, 3136].forEach((f, i) => chime(rig, { f, start: 0.2 + i * 0.07, dur: 0.8, gain: 0.05, bright: 1.3 }));
-    sparkle(rig, { start: 0.3, count: 5, spread: 0.3, base: 2637, gain: 0.04 });
+    sparkle(rig, { start: 0.3, count: 5, spread: 0.3, base: 2637, gain: 0.04, notes: true });
   },
   // 鍵が落ちる：ちゃりん、ちゃり……
   keyDrop(rig) {

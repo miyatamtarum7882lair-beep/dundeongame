@@ -2,7 +2,7 @@
 // 足りなかった場面の音（2026-12-28。docs/se-master.md「足した音」）
 //   登る・飛び降りる・着地する／女の子が、別の子を呼ぶ・返事をする・駆けてくる／物陰から出てくる（所ごと）／体が言うことを聞かない・しのいだ
 //   決まり：rig.params と乱数だけで作る（作り置きのため）
-import { tone, noise, vib, chime, whoosh, breath, hum, heartbeat, bubble, glass, pluck, pad, boing } from '../synthParts.js';
+import { tone, noise, vib, chime, whoosh, breath, hum, heartbeat, bubble, glass, pluck, boing } from '../synthParts.js';
 import { jit, skinHit, roomTail, wetBits } from './parts.js';
 import { clamp01 } from '../util.js';
 
@@ -163,8 +163,8 @@ export const MOMENT_SYNTH = {
   },
   /** 鏡・水晶・ガラス：表が波打って、しずかに抜け出る */
   mirrorOut(rig) {
-    [880, 1175, 1319].forEach((f, i) => glass(rig, { f, start: i * 0.09, dur: 0.8, gain: 0.05 }));
-    vib(rig, { type: 'sine', f0: 440, f1: 660, dur: 0.6, gain: 0.05, attack: 0.3, vibHz: 9, vibDepth: 16 });
+    glass(rig, { f: 1175, dur: 0.9, gain: 0.05 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 1700, q: 1.6, dur: 0.6, gain: 0.12, attack: 0.35 });   // 表が、波打つ
     noise(rig, { filter: 'highpass', f0: 5200, f1: 3400, q: 0.7, start: 0.05, dur: 0.5, gain: 0.03, attack: 0.25 });
   },
   /** ロッカー・掃除箱・隠し戸：がちゃ、きぃ、ばたん */
@@ -178,9 +178,10 @@ export const MOMENT_SYNTH = {
   },
   /** 花・香り：つぼみが、ふわっと開いて、花びらが散る */
   bloomOut(rig) {
-    pad(rig, { f: 330, dur: 0.6, gain: 0.04, attack: 0.25 });
-    [659, 784, 988, 1175].forEach((f, i) => pluck(rig, { f, start: 0.12 + i * 0.05, dur: 0.5, gain: 0.05 }));
-    noise(rig, { filter: 'bandpass', f0: 2400, f1: 5200, q: 0.9, start: 0.1, dur: 0.4, gain: 0.06, attack: 0.18 });
+    // 2026-12-29：弦の駆け上がりをやめて、花びらがひらく擦れだけに
+    noise(rig, { filter: 'bandpass', f0: 1300, f1: 3600, q: 0.8, dur: 0.55, gain: 0.12, attack: 0.3 });
+    for (let i = 0; i < 9; i++) noise(rig, { filter: 'bandpass', f0: jit(3600, 0.3), f1: 2400, q: 1, start: 0.08 + i * 0.045 * jit(1, 0.3), dur: 0.05, gain: 0.08, attack: 0.01 });
+    breath(rig, { start: 0.42, dur: 0.4, gain: 0.07, mouth: 0.4 });
   },
   /** 霧・香のけむり：空気が集まって、かたちになる */
   mistForm(rig) {
@@ -205,13 +206,12 @@ export const MOMENT_SYNTH = {
       noise(rig, { filter: 'bandpass', f0: 800, f1: 420, q: 1.2, start: t + 0.01, dur: 0.09, gain: 0.08, attack: 0.02 });   // 引きずる
       if (i === 3) heartbeat(rig, { start: t + 0.12, gain: 0.26 });
     });
-    vib(rig, { type: 'sine', f0: 311, f1: 233, start: 0.1, dur: 0.6, gain: 0.05, attack: 0.05, vibHz: 7, vibDepth: 12 });
+    breath(rig, { start: 0.1, dur: 0.5, gain: 0.08, mouth: 0.6 });   // 2026-12-29：ふるえる合成音をやめて、力の抜けた息に
   },
   /** 力が入らない：ぎゅ……と握って、ほどける。甘いため息 */
   faintNo(rig) {
     noise(rig, { filter: 'bandpass', f0: 500, f1: 900, q: 3, dur: 0.16, gain: 0.12, attack: 0.1 });
-    vib(rig, { type: 'sine', f0: 392, f1: 262, start: 0.14, dur: 0.6, gain: 0.07, attack: 0.03, vibHz: 6, vibDepth: 9 });
-    tone(rig, { type: 'triangle', f0: 131, f1: 87, start: 0.16, dur: 0.5, gain: 0.08, attack: 0.03 });
+    hum(rig, { start: 0.14, dur: 0.5, f: 196, bend: 0.8, gain: 0.05, shape: 'n', breathy: 1 });   // 2026-12-29：ふるえる合成音をやめて、かすれた声に
     breath(rig, { start: 0.2, dur: 0.5, gain: 0.07, mouth: 0.5 });
     heartbeat(rig, { start: 0.32, gain: 0.24 });
   },
@@ -221,28 +221,29 @@ export const MOMENT_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 1400, f1: 900, q: 14, start: 0.32, dur: 0.08, gain: 0.16, attack: 0.01 });
     tone(rig, { type: 'triangle', f0: 180, f1: 130, start: 0.32, dur: 0.1, gain: 0.12, attack: 0.004 });
   },
-  /** 弱いところに、深く入った（クリティカル♡）：きぃん、と澄んで、どくん */
+  /** 弱いところに、深く入った（クリティカル♡）：きゅっ、とつままれて、どくん */
   critCharm(rig) {
-    [1175, 1397, 1760].forEach((f, i) => glass(rig, { f, start: i * 0.02, dur: 0.7, gain: 0.055 }));
+    noise(rig, { filter: 'bandpass', f0: 900, f1: 2600, q: 1.6, dur: 0.06, gain: 0.12, attack: 0.04 });   // きゅっ
     tone(rig, { type: 'sine', f0: 110, f1: 44, dur: 0.3, gain: 0.32, attack: 0.002 });
     noise(rig, { filter: 'bandpass', f0: 3000, f1: 900, q: 1.4, dur: 0.12, gain: 0.14, attack: 0.002 });
     heartbeat(rig, { start: 0.16, gain: 0.36 });
     hum(rig, { start: 0.2, dur: 0.3, f: 349, bend: 0.88, gain: 0.03, shape: 'a', breathy: 0.9 });
   },
-  /** 印・記録・深さが、ひとつ増えた：ぽっ（数が多いほど高い）。n：いくつ目 */
+  /** 印・記録・深さが、ひとつ増えた：ぽっ（数が多いほど、重く近い）。n：いくつ目。2026-12-29：数で上がる音階をやめた */
   meterTick(rig) {
     const n = Math.max(0, Math.min(12, rig.params?.n ?? 3));
-    const f = 392 * 2 ** ([0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19, 20][Math.round(n)] / 12);
-    tone(rig, { type: 'sine', f0: f * 0.86, f1: f, dur: 0.04, gain: 0.1, attack: 0.002 });
-    tone(rig, { type: 'triangle', f0: f, start: 0.02, dur: 0.22, gain: 0.1, attack: 0.004 });
-    tone(rig, { type: 'sine', f0: f * 2, start: 0.02, dur: 0.12, gain: 0.035, attack: 0.002 });
+    const u = n / 12;
+    bubble(rig, { f: 340, rise: 2.1, dur: 0.06, gain: 0.16 });
+    noise(rig, { filter: 'bandpass', f0: 2100, f1: 900, q: 1.6, start: 0.03, dur: 0.06, gain: 0.09, attack: 0.002 });
+    tone(rig, { type: 'sine', f0: 92, f1: 56, start: 0.03, dur: 0.16, gain: 0.12 + 0.16 * u, attack: 0.005 });
+    if (u > 0.4) breath(rig, { start: 0.06, dur: 0.24, gain: 0.05 * u + 0.02, mouth: 0.5 });
   },
   /** 甘い考えが、頭の中をよぎる：自分のものではない声が、うしろから */
   thoughtDrift(rig) {
     noise(rig, { filter: 'bandpass', f0: 900, f1: 2600, q: 2, dur: 0.4, gain: 0.05, attack: 0.36 });
     hum(rig, { start: 0.3, dur: 0.36, f: 330, bend: 0.94, gain: 0.04, shape: 'u', breathy: 1.1 });
     hum(rig, { start: 0.38, dur: 0.4, f: 392, bend: 0.92, gain: 0.024, shape: 'u', breathy: 1.1 });
-    vib(rig, { type: 'sine', f0: 622, f1: 587, start: 0.3, dur: 0.7, gain: 0.03, attack: 0.12, vibHz: 4.5, vibDepth: 5 });
+    breath(rig, { start: 0.5, dur: 0.5, gain: 0.05, mouth: 0.5 });
   },
   /** ふりほどいた・押し返した・止めた：ぱしっ、と離れて、息を吸う */
   shakeOff(rig) {

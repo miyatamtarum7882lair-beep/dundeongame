@@ -41,14 +41,6 @@ function themeSection(score, theme) {
   return { chords: T[0], melody: T[1], counter: T[2], shift };
 }
 
-/** 曲の主音：{ pc 0〜11, maj 長調か }。技のふし（core/synth/charm.js）が、曲と濁らない高さで鳴るため（主題の調。T でずらした先） */
-function tonicOf(score, theme) {
-  const n = score.T ?? theme?.key ?? 'A';
-  const pc = ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[n[0]] + (n[1] === '#' ? 1 : n[1] === 'b' ? 11 : 0)) % 12;
-  const first = (theme?.[4]?.[0] ?? theme?.[3]?.[0] ?? 'Am').trim().split(/[\s|]/)[0];
-  return { pc, maj: !/^[A-G][#b]?m(?!aj)/.test(first) };
-}
-
 const parseForm = (form) => form.trim().split(/\s+/).map((x) => ({ id: x.replace(/\d$/, ''), level: Number(/\d$/.exec(x)?.[0] ?? 3) }));
 
 /** 楽譜 → 設計図つきの曲 */
@@ -66,7 +58,7 @@ function finish(score, theme) {
     loopFrom = 1;
   }
   const song = { ...score, meter: score.meter ?? 4, sections, form, loopFrom };
-  return { ...song, tonic: tonicOf(score, theme), plan: buildPlan(song) };
+  return { ...song, plan: buildPlan(song) };
 }
 
 /** 拘束中：同じ和音で、鼓動・刻む低音・細かい分散和音・聖歌隊の声。旋律は遠く（責められて、ぼんやりしていく）。上から半音ずり落ちる「ため息」 */

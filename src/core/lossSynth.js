@@ -7,11 +7,11 @@
 //     ・HP（絶頂のときだけ）：胸の奥のハートに、ひびが入る
 //     ・能力を奪われた（戻らない）：吸い上げられて、空っぽの音が残る。能力ごとに、壊れ方が違う
 //     ・自分のスキルウェブのノード：砕ける／吸い取られる／その子の色に塗り替えられる
-//     ・拘束中に、その子のウェブが進んだ：低いうなりの上で、短調の音が一段ずつ上っていく（相手が育つ＝こちらの損）
+//     ・拘束中に、その子のウェブが進んだ：とくん、とくん……と、進むほど近く重くなる（相手が育つ＝こちらの損）
 //   部品は synthParts（鈴・息・鼻声・泡）。音の部品の数（audio.js の maxSources）を食いすぎないよう、1 つの音で 40 個ほどまで
 import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, hum, suckReal } from './synthParts.js';
 import { clamp01 } from './util.js';
-import { jit } from './synth/parts.js';
+import { jit, coinClink } from './synth/parts.js';
 
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 
@@ -30,9 +30,10 @@ function threadSnap(rig, { start = 0, gain = 0.12, f = 1180 } = {}) {
   tone(rig, { type: 'triangle', f0: f * 0.9, f1: f * 0.45, start: start + 0.005, dur: 0.22, gain: gain * 0.35, attack: 0.002 });
 }
 
-/** 甘く沈む三音（いつも下がる。base を下げるほど重い） */
-function sinkingThree(rig, { start = 0, base = 659, gain = 0.1, gap = 0.16, dur = 1.0 } = {}) {
-  [1, 0.8409, 0.7071].forEach((r, i) => chime(rig, { f: base * r, start: start + i * gap, dur: dur + i * 0.2, gain: gain * (1 + 0.15 * i), bright: 0.7 + 0.3 * i }));
+/** 底へ沈む鐘をひとつ（base を下げるほど重い）と、沈んでいく息。2026-12-29：下りてくる三音だったのを、ひとつに */
+function sinkToll(rig, { start = 0, base = 330, gain = 0.1, dur = 1.0 } = {}) {
+  chime(rig, { f: base, start, dur: dur * 1.3, gain: gain * 1.2, bright: 0.7 });
+  noise(rig, { filter: 'bandpass', f0: 1500, f1: 260, q: 1.1, start, dur: dur * 0.7, gain: gain * 0.8, attack: 0.05 });
 }
 
 /** 水のしずく（ぽちゃ）：上から下へ音程が落ちる短い音 */
@@ -91,7 +92,7 @@ function clasp(rig, { start = 0, gain = 0.12 } = {}) {
 export const LOSS_SYNTH = {
   /**
    * 我慢が段（75・50・25・10%）を下へ越えた。k：深さ（0.25・0.5・0.75・1）
-   *   張った糸がきしみ → ぷつっと切れる → 甘く沈む三音 → 鼓動（深いほど速く・多く）。深い段では、女の子の「ん……♡」が耳元に
+   *   張った糸がきしみ → ぷつっと切れる → 底へ沈む鐘 → 鼓動（深いほど速く・多く）。深い段では、女の子の「ん……♡」が耳元に
    */
   patienceThread(rig) {
     const k = K(rig, 0.5);
@@ -99,7 +100,7 @@ export const LOSS_SYNTH = {
     threadStrain(rig, { dur: 0.26 - 0.08 * k, f, gain: 0.03 + 0.012 * k });
     const s = 0.26 - 0.08 * k;
     threadSnap(rig, { start: s, gain: 0.1 + 0.06 * k, f });
-    sinkingThree(rig, { start: s + 0.08, base: 622 - 150 * k, gain: 0.07 + 0.04 * k, gap: 0.15 - 0.04 * k, dur: 0.9 + 0.4 * k });
+    sinkToll(rig, { start: s + 0.08, base: 262 - 66 * k, gain: 0.07 + 0.04 * k, dur: 0.9 + 0.4 * k });
     const beats = 1 + Math.round(k * 2);
     const gap = 0.62 - 0.22 * k;   // 深いほど速い鼓動
     for (let i = 0; i < beats; i++) heartbeat(rig, { start: s + 0.35 + i * gap, gain: 0.32 + 0.2 * k + 0.04 * i });
@@ -150,14 +151,14 @@ export const LOSS_SYNTH = {
     slosh(rig, { start: 0.2, dur: 0.5, count: 9, lo: 200, hi: 900, gain: 0.04, dense: 0.8 });
     tone(rig, { type: 'sine', f0: 96 - 20 * k, f1: 52, start: 0.66, dur: 0.5, gain: 0.26 + 0.1 * k, attack: 0.01 });   // どろっ
     noise(rig, { filter: 'lowpass', f0: 600, f1: 150, q: 1.2, start: 0.66, dur: 0.25, gain: 0.08, attack: 0.005 });
-    [1, 1.189, 1.498].forEach((r, i) => chime(rig, { f: b * 2 * r, start: 0.7 + 0.04 * i, dur: 1.5 + 0.3 * k, gain: 0.07 + 0.02 * k, bright: 1.1 }));   // 短調の三和音
+    [1, 1.189].forEach((r) => chime(rig, { f: b * r, start: 0.7, dur: 1.5 + 0.3 * k, gain: 0.08 + 0.02 * k, bright: 0.8 }));   // 濁った和音を、ひとかたまりで
     heartbeat(rig, { start: 1.0, gain: 0.45 + 0.15 * k });
     heartbeat(rig, { start: 1.6 - 0.15 * k, gain: 0.38 + 0.15 * k });
   },
 
   /**
    * HP が減った（絶頂のときだけ）。k：減った割合
-   *   深い当たり → 胸の奥のハートに、ひび（乾いたきしみ） → 低く沈む三音 → つまずいた鼓動
+   *   深い当たり → 胸の奥のハートに、ひび（乾いたきしみ） → 底へ沈む鐘 → つまずいた鼓動
    */
   hpCrack(rig) {
     const k = K(rig, 0.5);
@@ -169,8 +170,7 @@ export const LOSS_SYNTH = {
       const t = 0.06 + i * 0.05 * jit(1, 0.3);
       noise(rig, { filter: 'bandpass', f0: jit(2600 - 300 * i, 0.1), f1: jit(1500, 0.1), q: 10, start: t, dur: 0.04, gain: 0.07 * (1 - 0.15 * i), attack: 0.001 });
     }
-    sinkingThree(rig, { start: 0.22, base: 523 - 100 * k, gain: 0.1 + 0.04 * k, gap: 0.2, dur: 1.2 });
-    vib(rig, { type: 'sine', f0: 262, f1: 131, start: 0.3, dur: 1.4, gain: 0.05, attack: 0.2, vibHz: 5, vibDepth: 6, release: 0.8 });
+    sinkToll(rig, { start: 0.22, base: 220 - 45 * k, gain: 0.1 + 0.04 * k, dur: 1.2 });
     stumbleBeat(rig, { start: 0.55, gain: 0.5 + 0.15 * k });
   },
 
@@ -199,7 +199,6 @@ export const LOSS_SYNTH = {
     }
     hollow(rig, { start: 0.38, f: 208 - 30 * k, gain: 0.09 + 0.03 * k, dur: 1.0 + 0.3 * k });
     chime(rig, { f: 311, start: 0.4, dur: 1.1, gain: 0.1 + 0.03 * k, bright: 0.5 });
-    chime(rig, { f: 262, start: 0.58, dur: 1.2, gain: 0.08 + 0.03 * k, bright: 0.5 });
   },
 
   /** 自分のスキルウェブのノードが砕けた（こぼれた）。水晶の音 → ひび → 欠片が落ちる → ぽっかり空いた低い響き */
@@ -239,23 +238,21 @@ export const LOSS_SYNTH = {
     tone(rig, { type: 'sine', f0: 1760, f1: 1660, start: 0.15, dur: 0.7, gain: 0.03, attack: 0.1 });   // ずれていく
     tone(rig, { type: 'sine', f0: 1760, f1: 1865, start: 0.15, dur: 0.7, gain: 0.025, attack: 0.1 });
     noise(rig, { filter: 'bandpass', f0: 1200, f1: 600, q: 5, start: 0.25, dur: 0.6, gain: 0.04, attack: 0.3 });   // じわっと染みる
-    [1, 1.189, 1.498].forEach((r, i) => chime(rig, { f: 277 * r, start: 0.55 + 0.05 * i, dur: 1.3, gain: 0.06 + 0.02 * k, bright: 1.2 }));
-    vib(rig, { type: 'triangle', f0: 554, f1: 554, start: 0.6, dur: 1.0, gain: 0.03, attack: 0.3, vibHz: 5.5, vibDepth: 8, release: 0.6 });
+    [1, 1.189].forEach((r) => chime(rig, { f: 277 * r, start: 0.55, dur: 1.3, gain: 0.07 + 0.02 * k, bright: 1.0 }));
     heartbeat(rig, { start: 0.75, gain: 0.35 + 0.1 * k });
   },
 
   /**
    * 拘束中に、その子のスキルウェブが一つ進んだ（その子が育つ＝こちらの損）。params.step：何段目（1〜10）
-   *   低いうなりの上で、短調の音が一段ずつ上っていく（明るい音階にはしない）。段が上がるほど、うなりが濃い
+   *   とくん（糸が、ぷちっとつながる）。段が上がるほど、近く重く、息が混じる。2026-12-29：一段ずつ上がる音階をやめた
    */
   enemyWebStep(rig) {
     const step = Math.max(1, Math.min(10, rig.params?.step ?? 1));
-    const SCALE = [0, 1, 3, 5, 7, 8, 10, 12, 13, 15];   // 半音から始まる、暗い音階
-    const f = 330 * Math.pow(2, SCALE[step - 1] / 12);
-    tone(rig, { type: 'triangle', f0: f, f1: f * 0.995, dur: 0.32, gain: 0.05, attack: 0.01 });
-    tone(rig, { type: 'sine', f0: f * 2, dur: 0.18, gain: 0.018, attack: 0.004 });
-    tone(rig, { type: 'sine', f0: f / 4, f1: f / 4.2, dur: 0.4, gain: 0.05 + 0.006 * step, attack: 0.04 });   // うなり
-    noise(rig, { filter: 'bandpass', f0: f * 3, f1: f * 2, q: 8, dur: 0.12, gain: 0.015, attack: 0.01 });
+    const u = (step - 1) / 9;
+    noise(rig, { filter: 'bandpass', f0: 2600, f1: 1500, q: 2.4, dur: 0.03, gain: 0.07 + 0.03 * u, attack: 0.001 });   // ぷちっ
+    tone(rig, { type: 'sine', f0: 84, f1: 52, start: 0.01, dur: 0.18, gain: 0.16 + 0.14 * u, attack: 0.006 });   // とくん
+    noise(rig, { filter: 'lowpass', f0: 320, f1: 130, q: 1.2, start: 0.01, dur: 0.12, gain: 0.1 + 0.08 * u, attack: 0.004 });
+    if (u > 0.3) breath(rig, { start: 0.04, dur: 0.2, gain: 0.03 + 0.04 * u, mouth: 0.45 });
   },
 
   /**
@@ -267,17 +264,15 @@ export const LOSS_SYNTH = {
     vib(rig, { type: 'sine', f0: 659, f1: 587, dur: 0.55, gain: 0.05, attack: 0.15, vibHz: 6.5, vibDepth: 14, release: 0.6 });
     vib(rig, { type: 'sine', f0: 698, f1: 622, start: 0.03, dur: 0.55, gain: 0.038, attack: 0.15, vibHz: 7.3, vibDepth: 16, release: 0.6 });   // わずかにずれて、くらっとする
     chime(rig, { f: 392, start: 0.25, dur: 0.8, gain: 0.08, bright: 0.6 });
-    chime(rig, { f: 330, start: 0.38, dur: 0.9, gain: 0.07, bright: 0.6 });
   },
 
-  /** 持ち物・お金をくすねられた：布をかすめる音 → 小さな鈴が遠ざかる → 「ふふっ」 */
+  /** 持ち物・お金をくすねられた：布をかすめる音 → 硬貨の音が遠ざかる → 「ふふっ」 */
   itemStolen(rig) {
     noise(rig, { filter: 'bandpass', f0: 1800, f1: 4200, q: 0.9, dur: 0.14, gain: 0.15, attack: 0.06 });
-    for (let i = 0; i < 4; i++) crystal(rig, { start: 0.1 + i * 0.07, f: 2093 * Math.pow(0.94, i), dur: 0.18, gain: 0.05 * (1 - 0.2 * i) });   // 遠ざかる
+    for (let i = 0; i < 4; i++) coinClink(rig, { start: 0.1 + i * 0.08, gain: 0.1 * (1 - 0.22 * i) });   // 遠ざかる
     breath(rig, { start: 0.42, dur: 0.08, gain: 0.03, mouth: 0.3 });
     hum(rig, { start: 0.44, dur: 0.1, f: 420, bend: 1.06, gain: 0.045, shape: 'n', breathy: 0.9 });
-    hollow(rig, { start: 0.35, f: 233, gain: 0.07, dur: 0.7 });
-    chime(rig, { f: 294, start: 0.4, dur: 0.8, gain: 0.07, bright: 0.5 });
+    hollow(rig, { start: 0.38, f: 233, gain: 0.09, dur: 0.8 });
   },
 
   /** こぼれた経験値が、床にしみこんで消えた（もう取り戻せない）：じゅっ……と沈んで、うつろな響き */
@@ -290,13 +285,12 @@ export const LOSS_SYNTH = {
 
   /**
    * 女の子が育った（その子の頭の上の「▲」札・能力を吸収した）。k：強さ
-   *   低いところから、短調の二音がぐっと持ち上がる（相手が大きくなる）＋ 満ちる息 ＋ 満足げな「ん♡」
+   *   低いところから、ぐっと持ち上がる（相手が大きくなる）＋ 満ちる息 ＋ 満足げな「ん♡」
    */
   girlGrowTick(rig) {
     const k = K(rig, 0.5);
     tone(rig, { type: 'sine', f0: 70, f1: 120, dur: 0.35, gain: 0.12 + 0.08 * k, attack: 0.04 });   // ぐっと持ち上がる
-    tone(rig, { type: 'triangle', f0: 311, f1: 311, start: 0.02, dur: 0.22, gain: 0.05, attack: 0.01 });
-    tone(rig, { type: 'triangle', f0: 466, f1: 466, start: 0.13, dur: 0.4, gain: 0.055 + 0.02 * k, attack: 0.01 });   // 完全五度上（短調の色）
+    noise(rig, { filter: 'lowpass', f0: 180, f1: 460, q: 2, dur: 0.36, gain: 0.12 + 0.05 * k, attack: 0.2 });   // ふくらむ
     noise(rig, { filter: 'bandpass', f0: 500, f1: 2400, q: 2, dur: 0.3, gain: 0.05, attack: 0.2 });
     hum(rig, { start: 0.22, dur: 0.24, f: 392, bend: 0.94, gain: 0.03 + 0.015 * k, shape: 'n', breathy: 0.8 });
   },
@@ -308,7 +302,7 @@ export const LOSS_SYNTH = {
     const k = K(rig, 0.4);
     tone(rig, { type: 'sine', f0: 55, f1: 82, dur: 0.9, gain: 0.2 + 0.08 * k, attack: 0.3 });
     vib(rig, { type: 'triangle', f0: 233, f1: 277, dur: 0.8, gain: 0.05, attack: 0.5, vibHz: 5, vibDepth: 5, release: 0.3 });
-    [1, 1.189, 1.498, 2].forEach((r, i) => chime(rig, { f: 277 * r, start: 0.55 + 0.07 * i, dur: 1.4, gain: 0.07 + 0.02 * k, bright: 1.1 }));
+    [1, 1.189, 1.498].forEach((r) => chime(rig, { f: 139 * r, start: 0.55, dur: 1.5, gain: 0.07 + 0.02 * k, bright: 0.7 }));   // 和音は、ひとかたまりで
     heartbeat(rig, { start: 0.6, gain: 0.4 + 0.15 * k });
     heartbeat(rig, { start: 1.25, gain: 0.32 + 0.12 * k });
     breath(rig, { start: 1.0, dur: 0.1, gain: 0.03, mouth: 0.4 });
@@ -319,8 +313,7 @@ export const LOSS_SYNTH = {
   /** 拘束中に、その子のウェブの一周がそろった・大きく育った：重い短調の和音と、満足げな「ふふ」 */
   enemyWebBloom(rig) {
     tone(rig, { type: 'sine', f0: 82, f1: 55, dur: 0.7, gain: 0.2, attack: 0.02 });
-    [1, 1.189, 1.498, 2].forEach((r, i) => chime(rig, { f: 233 * r, start: 0.05 + 0.06 * i, dur: 1.5, gain: 0.07, bright: 1.1 }));
-    vib(rig, { type: 'triangle', f0: 466, f1: 440, start: 0.15, dur: 1.2, gain: 0.03, attack: 0.3, vibHz: 5, vibDepth: 7, release: 0.6 });
+    [1, 1.189, 1.498].forEach((r) => chime(rig, { f: 147 * r, start: 0.05, dur: 1.5, gain: 0.07, bright: 0.7 }));   // 和音は、ひとかたまりで
     breath(rig, { start: 0.55, dur: 0.12, gain: 0.03, mouth: 0.4 });
     hum(rig, { start: 0.6, dur: 0.14, f: 400, bend: 1.05, gain: 0.03, shape: 'n', breathy: 0.9 });
     hum(rig, { start: 0.8, dur: 0.22, f: 370, bend: 0.95, gain: 0.03, shape: 'n', breathy: 0.9 });

@@ -16,7 +16,7 @@ export const SKILL_SE = {
   maidSig: 'sigTick', maidDeclare: 'sigDeclare', maidUltLeg: 'teacupClink', maidUltKnee: 'maidChorus', maidUltReport: 'royalBell',
   // 甘やかしお姉さん
   sweetPat: 'pamperPat', sweetHold: 'featherHug', sweetBeckon: 'pamperHum', sweetHeart: 'heartPop', sweetDrain: 'handDrain',
-  sweetRest: 'harpLullaby', sweetSig: 'musicBox', sweetSpot: 'dreamFloat', sweetUltPat: 'angelGaze', sweetUltHug: 'featherConfess', sweetUltLull: 'glyphHum',
+  sweetRest: 'harpLullaby', sweetSig: 'lullaby', sweetSpot: 'dreamFloat', sweetUltPat: 'angelGaze', sweetUltHug: 'featherConfess', sweetUltLull: 'glyphHum',
   // 堕ちたシスター
   sisterStep: 'footPress', sisterLegs: 'legWrap', sisterDecree: 'repentToll', sisterKneel: 'collectStomp', sisterJudge: 'zeroDrop',
   sisterPray: 'holyChime', sisterSig: 'countBell', sisterSlit: 'coldTick', sisterUltSaint: 'chinaGong', sisterUltDoom: 'ultimateBoom',

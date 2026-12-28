@@ -9,26 +9,11 @@
 import { tone, noise, vib, chime, heartbeat, slosh, smack, breath, hum, grains, suckReal } from './synthParts.js';
 import { gulpReal } from './visceralSynth.js';
 import { clamp01 } from './util.js';
-import { jit, skinHit, roomTail } from './synth/parts.js';
+import { jit, skinHit, roomTail, giggle, laughBit } from './synth/parts.js';
 
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
 
 // ---- 部品 ----
-
-/** 笑い声の一粒（ふっ・くすっ）：鼻にかかった短い声と、抜ける息。f：高さ */
-function laughBit(rig, { start = 0, f = 300, gain = 0.04, open = false } = {}) {
-  breath(rig, { start, dur: 0.06, gain: gain * 1.1, mouth: open ? 0.7 : 0.2 });
-  hum(rig, { start: start + 0.015, dur: 0.07 + 0.03 * Math.random(), f, bend: 1.06, gain, shape: open ? 'a' : 'n', breathy: 0.9 });
-}
-
-/** くすくす：n 粒、だんだん下がって間が空く。f：高さ */
-export function giggle(rig, { start = 0, n = 4, f = 320, gain = 0.04, open = false, gap = 0.09 } = {}) {
-  for (let i = 0; i < n; i++) {
-    const t = start + i * gap * (1 + 0.15 * i) * jit(1, 0.08);
-    laughBit(rig, { start: t, f: f * (1 - 0.035 * i) * jit(1, 0.03), gain: gain * (1 - 0.12 * i), open: open && i === 0 });
-  }
-  breath(rig, { start: start + n * gap * 1.3, dur: 0.25, gain: gain * 0.8, mouth: 0.3 });   // 笑い終わりの、ふぅ
-}
 
 /** 合図の二音（いつも同じ音程）：ん（G4 あたり）→ ふ♡（E4 あたり）。base を変えても、比は同じ */
 function claimTwoNotes(rig, { start = 0, base = 392, gain = 0.06 } = {}) {

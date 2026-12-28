@@ -94,7 +94,7 @@ export const enemyStageHitMethods = {
         ...((fin || chg?.hissatsu) && !def.ultimate ? { tag: '♥ 必 殺 技 ♥' } : {})
       });
     }
-    // 2026-12-28：技のふし（battle/skillVoice.js）。落ちる音が、当たる瞬間に重なるように。たくさん当たる技は、最後の当たりに（長すぎる技は、はじめの当たりに）
+    // 技に重ねる音（battle/skillVoice.js）。いちばん甘い所が、当たる瞬間に重なるように。たくさん当たる技は、最後の当たりに（長すぎる技は、はじめの当たりに）
     const H = stage.hits;
     const lag = strike ? this.B.charmStrike.beatLag : 0;
     const span = H.count > 1 ? Math.max(0, (H.endSec ?? H.startSec) - H.startSec) : 0;
@@ -362,7 +362,7 @@ export const enemyStageHitMethods = {
       this.runCues(perf, 'end', perf.stage.hits.count - 1, {
         hpLoss: total.hp, mpLoss: total.mp, expLost: total.exp
       });
-      if (!pl.blocked) this.voiceSink?.(total.mp);   // 我慢が、まとまって減った：きゅぅん（2026-12-28）
+      if (!pl.blocked) this.voiceSink?.(total.mp);   // 我慢が、まとまって減った：息をのんで、もれる（2026-12-28）
       this.debuffFrom = pl.noCharm ? null : pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
       if (!pl.blocked && !this.defeated && pl.strike?.status) this.pressStatus(pl);   // ゆっくり押し当てられた：一時状態
@@ -507,7 +507,7 @@ export const enemyStageHitMethods = {
     this.emit('se', { id: hitSoundOf(skillId, def.se), tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
     this.lungeFor(e, 'miss', [0.2 + (this.leadSec ?? 0)]);   // 勢いあまって、のめる
     this.emit('se', { id: 'missWhoosh', tx: hero.tx, ty: hero.ty, delay: 0.2 });
-    this.voiceCast?.(e, skillId, { cut: true });   // ふしが切れて、すべり落ちる（2026-12-28）
+    this.voiceCast?.(e, skillId, { cut: true });   // 吸いかけた息が、途中で抜ける
     const hb = this.body(hero);
     const theme = this.theme(e);
     this.fx({ type: 'flow', delay: 0.05, from: this.head(e), to: { x: hb.x, y: hb.y - 20 }, shape: 'heart', colors: [theme.main, theme.glow], count: 6, life: 0.4, spanSec: 0.2, arc: 30, size: [4, 7] });

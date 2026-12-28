@@ -93,7 +93,7 @@ import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあ�
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
 import { approachMethods, LED } from './combatApproach.js';   // 敵が動いてから攻める時の、つなぎ（2026-12-29）
 import { appearMethods } from './combatAppear.js';   // 女の子が、いきなり現れた（2026-12-17）
-import { skillVoiceMethods } from './skillVoice.js';   // 技の「ふし」（魅了・ドレインの音。2026-12-28）
+import { skillVoiceMethods } from './skillVoice.js';   // 技に重ねる音（魅了・ドレイン。2026-12-28）
 import { skillOwnMethods } from './combatSkillOwn.js';   // 技そのものの演出（注射・分身・札・鎖 など。2026-12-17）
 import { otamaMethods } from './combatOtama.js';   // おたま肥大魔法（2026-12-15）
 import { levelSuckMethods } from './combatLevelSuck.js';   // レベルを直接吸われる演出（2026-12-12）   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）

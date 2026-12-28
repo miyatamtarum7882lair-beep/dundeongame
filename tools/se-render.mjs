@@ -1,8 +1,7 @@
 // File: tools/se-render.mjs
 // 効果音を、ゲームと同じ合成で書き出して、大きさ・長さ・明るさを測る（2026-12-28。重ねる音 core/synth/charm.js を作るときに）
-//   node tools/se-render.mjs 音ID[:params の JSON] …       … 1 つずつ測る（例：'skillAura:{"m":"drain","v":"bell","k":0.8}'）
-//   node tools/se-render.mjs --voices                       … 技の音色（22）の大きさをそろえる倍率を出す（charm.js の LEVEL に写す）
-//   node tools/se-render.mjs --moods                        … 気分 8 × 音色いくつかと、予告・我慢・吸われた音を、まとめて測る
+//   node tools/se-render.mjs 音ID[:params の JSON] …       … 1 つずつ測る（例：'skillAura:{"m":"drain","b":2,"k":0.8}'。b：息づかい 0〜2）
+//   node tools/se-render.mjs --moods                        … 気分 8 つと、予告・我慢・吸われた音を、まとめて測る
 //   --wav 出す先（WAV も保存）　--png 出す先.png（音の絵。横：時間、縦：高さ、明るさ：強さ）
 //   loud：0.2 秒ごとのいちばん大きい所（耳の感じ方に合わせた大きさ。tools/se-level.mjs と同じ測り方）。peak が 1 をこえると割れる
 import fs from 'node:fs';
@@ -19,21 +18,18 @@ for (let i = 0; i < args.length; i++) {
   const m = /^([A-Za-z_0-9]+)(?::(.*))?$/.exec(args[i]);
   if (m) jobs.push({ id: m[1], params: m[2] ? JSON.parse(m[2]) : {} });
 }
-const { VOICE_IDS } = await import('../src/data/skillSounds.js');
-if (has('voices')) for (const v of VOICE_IDS) jobs.push({ voice: v });
 if (has('moods')) {
-  const pick = ['heart', 'bell', 'breath', 'water', 'fox', 'crown', 'night', 'whisper'];
   ['charm', 'drain', 'hold', 'omen', 'trick', 'spell', 'hit', 'ult'].forEach((m, i) => {
-    for (const k of [0.3, 1]) jobs.push({ id: 'skillAura', params: { m, v: pick[i], k, f: i, r: 0, p: 1 } });
-    jobs.push({ id: 'skillTell', params: { m, v: pick[i], f: i, r: 0, p: 1 } });
+    for (const k of [0.3, 1]) jobs.push({ id: 'skillAura', params: { m, b: i % 3, k } });
+    jobs.push({ id: 'skillTell', params: { m, b: i % 3 } });
   });
   for (const id of ['charmSink', 'drainFill', 'heroSweet']) for (const k of [0, 0.5, 1]) jobs.push({ id, params: { k } });
 }
-if (!jobs.length) { console.log('測る音がない（--voices・--moods か、音の ID）'); process.exit(0); }
+if (!jobs.length) { console.log('測る音がない（--moods か、音の ID）'); process.exit(0); }
 
 /** ページの中で：1 つ書き出して測る */
 const inPage = async ({ list, files, wav, png }) => {
-  const [{ SYNTH }, { SE_TABLE }, { buildGrainBank }, C] = await Promise.all([import('/src/core/audio.js'), import('/src/data/seTable.js'), import('/src/core/grainBank.js'), import('/src/core/synth/charm.js')]);
+  const [{ SYNTH }, { SE_TABLE }, { buildGrainBank }] = await Promise.all([import('/src/core/audio.js'), import('/src/data/seTable.js'), import('/src/core/grainBank.js')]);
   const sr = 44100;
   const dc = new OfflineAudioContext(2, sr, sr);
   const bufs = new Map();
@@ -76,13 +72,12 @@ const inPage = async ({ list, files, wav, png }) => {
   for (const j of list) {
     const off = new OfflineAudioContext(2, sr * 5, sr);
     const g = off.createGain();
-    const def = j.voice ? null : SE_TABLE[j.id];
-    if (!j.voice && !def) { out.push({ name: j.id, err: '表に無い' }); continue; }
-    g.gain.value = def?.gain ?? 1;
+    const def = SE_TABLE[j.id];
+    if (!def) { out.push({ name: j.id, err: '表に無い' }); continue; }
+    g.gain.value = def.gain ?? 1;
     g.connect(off.destination);
     const rig = { ctx: off, out: g, t0: 0.01, rate: 1, noiseBuffer: nb, sources: [], end: 0, params: j.params ?? {}, grains: bank };
-    if (j.voice) C.playVoices(rig, j.voice, [262, 330, 392, 440, 523].flatMap((f) => [f, f * 1.189]), 0.26, 0.12);
-    else SYNTH[def.synth](rig);
+    SYNTH[def.synth](rig);
     const buf = await off.startRendering();
     const k = new OfflineAudioContext(2, buf.length, sr);
     const s = k.createBufferSource(); s.buffer = buf;
@@ -98,7 +93,7 @@ const inPage = async ({ list, files, wav, png }) => {
     let mx = 0, sum = 0, n = 0;
     for (let a = 0; a + win < L.length; a += hop) { let e = 0; for (let i = a; i < a + win; i++) e += KL[i] * KL[i] + KR[i] * KR[i]; if (e > mx) mx = e; if (a < last) { sum += e; n++; } }
     const db = (e) => +(-0.691 + 10 * Math.log10(e / win || 1e-12)).toFixed(1);
-    const r = { name: j.voice ?? `${j.id} ${JSON.stringify(j.params)}`, peak: +peak.toFixed(3), loud: db(mx), mean: db(sum / Math.max(1, n)), len: +(last / sr).toFixed(2), src: rig.sources.length, nan };
+    const r = { name: `${j.id} ${JSON.stringify(j.params)}`, peak: +peak.toFixed(3), loud: db(mx), mean: db(sum / Math.max(1, n)), len: +(last / sr).toFixed(2), src: rig.sources.length, nan };
     if (png) r.png = sheet(L, last, r.name);
     if (wav) { const m = Math.min(L.length, last + 4000); const d = new Int16Array(m); for (let i = 0; i < m; i++) d[i] = Math.max(-1, Math.min(1, L[i])) * 32767; const u = new Uint8Array(d.buffer); let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); r.pcm = btoa(t); }
     out.push(r);
@@ -121,10 +116,6 @@ try {
     if (res.img) fs.writeFileSync(i ? opt('png', '').replace(/(\.png)?$/, `-${i / per + 1}.png`) : opt('png', ''), Buffer.from(res.img, 'base64'));
   }
   for (const r of rows) console.log(`${r.err ? '✗ ' + r.err : ''}${String(r.loud).padStart(6)} dB  平均 ${String(r.mean).padStart(6)}  山 ${String(r.peak).padStart(5)}  ${String(r.len).padStart(4)} 秒  部品 ${String(r.src).padStart(3)}${r.nan ? ' NaN!' : ''}  ${r.name}`);
-  if (has('voices')) {
-    const mid = [...rows].sort((a, b) => a.loud - b.loud)[Math.floor(rows.length / 2)].loud;
-    console.log('\nconst LEVEL = { ' + rows.map((r) => `${r.name}: ${(10 ** ((mid - r.loud) / 20)).toFixed(2)}`).join(', ') + ' };');
-  }
   if (opt('wav', '')) {
     fs.mkdirSync(opt('wav', ''), { recursive: true });
     rows.forEach((r, i) => {

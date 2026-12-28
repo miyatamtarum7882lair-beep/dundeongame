@@ -84,8 +84,8 @@ export const gimmickMethods = {
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('se', { id: def.se ?? 'warning', tx: e.tx, ty: e.ty });
-    this.voiceCast?.(e, skillId, { at: 0.7 });   // 技のふし（2026-12-28。battle/skillVoice.js）
-    this.castingId = skillId;   // 床の予告が、どの技のものか（弾けたときに、同じふしで鳴る。signature/strikes.js）
+    this.voiceCast?.(e, skillId, { at: 0.7 });   // 技に重ねる音（battle/skillVoice.js）
+    this.castingId = skillId;   // 床の予告が、どの技のものか（弾けたときに、同じ気分の音で鳴る。signature/strikes.js）
     this.emitSkillName(e, skillId, 0.9);
     const eb = this.body(e);
     this.fx({ type: 'swirl', x: eb.x, y: eb.y - 14, shapes: ['heart', 'heartLine', 'star'], colors: [th.main, th.glow, th.accent], count: 14, r0: 20, r1: 90, turns: 0.8, life: 0.8, size: [4, 8], glow: true });

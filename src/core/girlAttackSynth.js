@@ -4,8 +4,8 @@
 //     ①近づく気配（衣ずれ・ストッキング・吐息）→ ②当たる（肌・肉・湿り）→ ③余韻（揺れ戻し・部屋の響き）
 //   の 3 層で組む。多段の技は params.progress（0〜1）で、だんだん湿って重くなる。毎回、高さと間を少しずらす（jit）
 //   画面を揺らす音（どーん、という太鼓）は使わない。低い音は、肉の重みとして短く
-import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, suckReal } from './synthParts.js';
-import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu } from './synth/parts.js';
+import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, hum, suckReal } from './synthParts.js';
+import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu, giggle, sputter, coinClink } from './synth/parts.js';
 
 const P = (rig) => Math.max(0, Math.min(1, rig.params?.progress ?? 0));
 
@@ -173,7 +173,7 @@ export const GIRL_ATTACK_SYNTH = {
   // 見せる技（ポーズ・魅了）：部位ごとに、目を奪う音。params.attr（2026-12-01。warning の代わり）
   charmPose(rig) {
     const a = rig.params?.attr ?? 'all';
-    // 共通：衣ずれと、近い吐息、甘い小さな鈴
+    // 共通：衣ずれと、近い吐息
     cloth(rig, { dur: 0.3, gain: 0.04, grains: 5 });
     if (a === 'bust' || a === 'all') {
       // 胸を寄せて、揺らす：たぷん、たぷん
@@ -203,9 +203,7 @@ export const GIRL_ATTACK_SYNTH = {
       wetBits(rig, { start: 0.05, dur: 0.12, count: 4, lo: 1000, hi: 3000, q: 16, gain: 0.05 });
       smack(rig, { start: 0.22, gain: 0.2 });
     }
-    breathe(rig, { start: 0.32, dur: 0.3, gain: 0.03 });
-    chime(rig, { f: 1568, start: 0.38, dur: 0.6, gain: 0.025, bright: 1.2 });
-    chime(rig, { f: 2093, start: 0.46, dur: 0.6, gain: 0.018, bright: 1.2 });
+    breathe(rig, { start: 0.32, dur: 0.36, gain: 0.045 });
   },
 
   // ちゅぽっ（お茶うけなど：SE ID chupo）
@@ -282,7 +280,7 @@ export const GIRL_ATTACK_SYNTH = {
   },
   // 領域の足どめ：足首の鈴と、腰の振りに合わせた低い太鼓
   domainSway(rig) {
-    for (let i = 0; i < 3; i++) chime(rig, { f: jit(3136, 0.03), start: 0.09 * i, dur: 0.35, gain: 0.025, bright: 1.6 });
+    for (let i = 0; i < 2; i++) noise(rig, { filter: 'bandpass', f0: i ? 1900 : 1000, f1: i ? 1000 : 1900, q: 1.2, start: 0.24 * i, dur: 0.26, gain: 0.06, attack: 0.12 });   // ゆらり、ゆらり（2026-12-29：小さな鈴 3 つをやめた）
     tone(rig, { type: 'sine', f0: 120, f1: 70, start: 0.05, dur: 0.12, gain: 0.12, attack: 0.004 });
     tone(rig, { type: 'sine', f0: 110, f1: 66, start: 0.3, dur: 0.12, gain: 0.08, attack: 0.004 });
     nylon(rig, { start: 0.1, dur: 0.2, gain: 0.03 });
@@ -291,7 +289,7 @@ export const GIRL_ATTACK_SYNTH = {
   heroWarp(rig) {
     noise(rig, { filter: 'bandpass', f0: 3200, f1: 500, q: 1.6, dur: 0.3, gain: 0.12, attack: 0.25 });
     tone(rig, { type: 'sine', f0: 900, f1: 1800, dur: 0.3, gain: 0.03, attack: 0.2 });
-    [2093, 2637, 3136].forEach((f, i) => chime(rig, { f, start: 0.28 + 0.04 * i, dur: 0.4, gain: 0.025, bright: 1.6 }));
+    noise(rig, { filter: 'bandpass', f0: 700, f1: 2600, q: 1.2, start: 0.26, dur: 0.22, gain: 0.07, attack: 0.03 });   // ふわっと、別の場所の空気
     skinHit(rig, { start: 0.42, gain: 0.1, body: 0.7, bright: 0.9 });
     cloth(rig, { start: 0.42, dur: 0.14, gain: 0.03, grains: 3 });
   },
@@ -369,13 +367,12 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'lowpass', f0: 900, f1: 200, q: 0.9, dur: 0.16, gain: 0.14, attack: 0.004 });
     noise(rig, { filter: 'highpass', f0: 3000, f1: 5200, q: 0.7, start: 0.02, dur: 0.3, gain: 0.04, attack: 0.05 });
     chime(rig, { f: 2489, start: 0.08, dur: 0.5, gain: 0.03, bright: 1.6 });
-    chime(rig, { f: 3322, start: 0.12, dur: 0.4, gain: 0.018, bright: 1.6 });
   },
   // 化かされた：木の葉がさらさら舞って、くすくす
   foxTrick(rig) {
     for (let i = 0; i < 8; i++) noise(rig, { filter: 'bandpass', f0: jit(2400, 0.3), f1: jit(1600, 0.3), q: 2, start: Math.random() * 0.35, dur: 0.04, gain: 0.04, attack: 0.008 });
     noise(rig, { filter: 'lowpass', f0: 700, f1: 200, q: 1, start: 0.05, dur: 0.14, gain: 0.08, attack: 0.004 });
-    for (let i = 0; i < 4; i++) tone(rig, { type: 'triangle', f0: 1319 + (i % 2) * 196, start: 0.35 + i * 0.07, dur: 0.05, gain: 0.04 });
+    giggle(rig, { start: 0.35, n: 4, f: 340, gain: 0.045 });
   },
   // 入れ替え：二つの風が、すれ違う
   foxSwap(rig) {
@@ -386,7 +383,7 @@ export const GIRL_ATTACK_SYNTH = {
   // しつけ：甘い号令の鈴と、指を鳴らす音
   obeyCommand(rig) {
     noise(rig, { filter: 'bandpass', f0: 2700, f1: 1900, q: 3, dur: 0.03, gain: 0.13, attack: 0.001 });
-    [1047, 1319, 1568].forEach((f, i) => chime(rig, { f, start: 0.1 + 0.1 * i, dur: 0.6, gain: 0.035, bright: 1.2 }));
+    breathe(rig, { start: 0.12, dur: 0.4, gain: 0.05 });
     heartbeat(rig, { start: 0.15, gain: 0.25 });
   },
   // ごほうび：包みがかさっ、甘い鈴
@@ -410,8 +407,9 @@ export const GIRL_ATTACK_SYNTH = {
   },
   // ねんね：オルゴールのように、ゆっくり下がる子守歌
   lullaby(rig) {
-    [1568, 1319, 1175, 1047, 880].forEach((f, i) => chime(rig, { f, start: 0.22 * i, dur: 0.9, gain: 0.035 - 0.004 * i, bright: 1.4 }));
-    breathe(rig, { start: 0.4, dur: 0.6, gain: 0.025 });
+    // 2026-12-29：オルゴールのふしをやめて、耳もとの寝息と、小さなハミングひとつに
+    for (const t of [0, 0.85]) { breathe(rig, { start: t, dur: 0.34, gain: 0.05, inhale: true }); breathe(rig, { start: t + 0.36, dur: 0.44, gain: 0.06 }); }
+    hum(rig, { start: 0.4, dur: 0.9, f: 220, bend: 0.93, gain: 0.045, shape: 'n', breathy: 0.8 });
   },
   // 足置き：一歩ごとに、足の裏でぎゅっ（小さく）
   soleStep(rig) {
@@ -428,9 +426,10 @@ export const GIRL_ATTACK_SYNTH = {
   },
   // 天使の減点：ぶっぶー（小ばかにした、やわらかい下降）
   smugBuzz(rig) {
-    tone(rig, { type: 'square', f0: 330, f1: 320, dur: 0.12, gain: 0.025, attack: 0.005 });
-    tone(rig, { type: 'square', f0: 262, f1: 240, start: 0.16, dur: 0.22, gain: 0.025, attack: 0.005 });
-    for (let i = 0; i < 3; i++) tone(rig, { type: 'triangle', f0: 1568 + (i % 2) * 196, start: 0.42 + i * 0.06, dur: 0.045, gain: 0.03 });
+    // 2026-12-29：ブザー（矩形波）と、ぴろぴろ笑いをやめて、くちびるを鳴らす「ぶっ、ぶー」と、くすくす
+    sputter(rig, { dur: 0.12, f0: 170, f1: 150, gain: 0.1, flutter: 30, cutoff: 900 });
+    sputter(rig, { start: 0.17, dur: 0.3, f0: 150, f1: 120, gain: 0.1, flutter: 28, cutoff: 800 });
+    giggle(rig, { start: 0.52, n: 3, f: 370, gain: 0.05 });
   },
   // 献立が進む：卓上のベル、ちーん
   menuBell(rig) {
@@ -444,7 +443,7 @@ export const GIRL_ATTACK_SYNTH = {
     bubble(rig, { f: 240, rise: 2.4, gain: 0.16 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 200, q: 1, dur: 0.14, gain: 0.12, attack: 0.004 });
     slosh(rig, { start: 0.03, dur: 0.3, count: 9, lo: 400, hi: 1800, gain: 0.05, dense: 0.6 });
-    [1568, 2093, 2637].forEach((f, i) => chime(rig, { f, start: 0.2 + 0.09 * i, dur: 0.8, gain: 0.03, bright: 1.4 }));
+    for (let i = 0; i < 3; i++) bubble(rig, { start: 0.22 + 0.1 * i * jit(1, 0.2), f: jit(620, 0.2), rise: 1.8, gain: 0.07 });
   },
   // したたる：ぽた、ぽたり（水面に落ちる）
   fountainDrip(rig) {
@@ -474,7 +473,7 @@ export const GIRL_ATTACK_SYNTH = {
       chime(rig, { f, start: s, dur: 2.2, gain: 0.09, bright: 0.7 });
       tone(rig, { type: 'sine', f0: f / 2, f1: f / 2 * 0.99, start: s, dur: 1.8, gain: 0.07, attack: 0.01 });
     });
-    [523, 466, 392].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.2 + 0.15 * i, dur: 1.6, gain: 0.025, attack: 0.4, vibHz: 4.5, vibDepth: 6, release: 0.8 }));
+    [523, 466, 392].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.02, dur: 1.8, gain: 0.02 + 0.002 * i, attack: 0.6, vibHz: 4.5, vibDepth: 6, release: 0.8 }));
     heartbeat(rig, { start: 1.2, gain: 0.32 });
     heartbeat(rig, { start: 1.62, gain: 0.26 });
   },
@@ -488,7 +487,7 @@ export const GIRL_ATTACK_SYNTH = {
   riteBrand(rig) {
     noise(rig, { filter: 'highpass', f0: 3000, f1: 5200, q: 0.7, dur: 0.5, gain: 0.05, attack: 0.02 });
     noise(rig, { filter: 'bandpass', f0: 900, f1: 400, q: 1.4, dur: 0.6, gain: 0.06, attack: 0.05 });
-    [784, 988, 1175, 1568].forEach((f, i) => chime(rig, { f, start: 0.12 + 0.11 * i, dur: 1.4, gain: 0.045, bright: 1.3 }));
+    chime(rig, { f: 196, start: 0.12, dur: 1.6, gain: 0.09, bright: 0.8 });
     heartbeat(rig, { start: 0.7, gain: 0.45 });
     heartbeat(rig, { start: 1.1, gain: 0.35 });
   },
@@ -499,7 +498,7 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'lowpass', f0: 420, f1: 140, q: 1, start: 0.22, dur: 0.32, gain: 0.16, attack: 0.03 });   // ふかっ
     tone(rig, { type: 'sine', f0: 110, f1: 70, start: 0.22, dur: 0.3, gain: 0.08, attack: 0.02 });
     nylon(rig, { start: 0.3, dur: 0.22, gain: 0.04 });
-    [523, 659, 784, 1046].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.35 + 0.07 * i, dur: 1.6, gain: 0.022, attack: 0.35, vibHz: 5, vibDepth: 5, release: 0.9 }));   // 甘い和音
+    [523, 659, 784, 1046].forEach((f, i) => vib(rig, { type: 'triangle', f0: f, start: 0.35, dur: 1.6, gain: 0.018 - 0.002 * i, attack: 0.45, vibHz: 5, vibDepth: 5, release: 0.9 }));   // 甘い和音（ひとかたまりで）
     breathe(rig, { start: 0.5, dur: 0.5, gain: 0.05 });
     heartbeat(rig, { start: 1.0, gain: 0.34 });
     heartbeat(rig, { start: 1.42, gain: 0.28 });
@@ -509,16 +508,16 @@ export const GIRL_ATTACK_SYNTH = {
     const fin = Boolean(rig.params?.final);
     noise(rig, { filter: 'bandpass', f0: 700, f1: 2600, q: 2.2, dur: 0.35, gain: 0.06, attack: 0.2 });   // 吸い上げ
     suckReal(rig, { start: 0.05, dur: 0.24, gain: 0.07, s: 0.6, pitch: 1.1 });
-    const notes = fin ? [784, 988, 1175, 1568, 1976] : [988, 1175, 1568];
-    notes.forEach((f, i) => chime(rig, { f, start: 0.22 + 0.07 * i, dur: 0.9, gain: fin ? 0.05 : 0.04, bright: 1.4 }));
+    noise(rig, { filter: 'bandpass', f0: 1400, f1: 3600, q: 1.1, start: 0.2, dur: fin ? 0.7 : 0.4, gain: fin ? 0.09 : 0.07, attack: 0.15 });   // 光に溶けて、のぼる
+    if (fin) chime(rig, { f: 392, start: 0.24, dur: 1.2, gain: 0.07, bright: 1.0 });
     bubble(rig, { start: 0.25, f: 520, rise: 2.2, gain: 0.07 });
     if (fin) heartbeat(rig, { start: 0.7, gain: 0.3 });
   },
   // 加護：祭壇の甘い光が、まわりの子へ広がる（ひらく和音・きらめき）
   altarBless(rig) {
-    [392, 494, 587, 784].forEach((f, i) => vib(rig, { type: 'sine', f0: f, start: 0.05 * i, dur: 1.8, gain: 0.03, attack: 0.5, vibHz: 4, vibDepth: 4, release: 1 }));
-    [1568, 1976, 2349, 3136].forEach((f, i) => chime(rig, { f, start: 0.4 + 0.1 * i, dur: 1.1, gain: 0.03, bright: 1.6 }));
-    noise(rig, { filter: 'highpass', f0: 4200, f1: 6000, q: 0.7, start: 0.3, dur: 0.9, gain: 0.025, attack: 0.3 });
+    [392, 587].forEach((f) => vib(rig, { type: 'sine', f0: f, dur: 1.8, gain: 0.03, attack: 0.6, vibHz: 4, vibDepth: 4, release: 1 }));   // ひとかたまりで、ふくらむ
+    chime(rig, { f: 1568, start: 0.4, dur: 1.3, gain: 0.05, bright: 1.4 });
+    noise(rig, { filter: 'highpass', f0: 4200, f1: 6000, q: 0.7, start: 0.3, dur: 0.9, gain: 0.04, attack: 0.3 });
   },
   // 祭壇の呼び声：そばにいると、遠くから甘い吐息と、低い鈴（呼ばれている）
   altarCall(rig) {
@@ -534,7 +533,7 @@ export const GIRL_ATTACK_SYNTH = {
   // ---- ドレインスライム（2026-12-01） ----
   // 植えつけ：呪文の鈴が下がり、ぬるっ……と体の中へ入りこむ。ぐぽっ
   slimePlant(rig) {
-    [1568, 1245, 988, 784].forEach((f, i) => chime(rig, { f, start: 0.08 * i, dur: 0.6, gain: 0.03, bright: 1.3 }));
+    noise(rig, { filter: 'bandpass', f0: 3000, f1: 700, q: 1, dur: 0.42, gain: 0.08, attack: 0.06 });
     noise(rig, { filter: 'bandpass', f0: 1200, f1: 300, q: 2, start: 0.3, dur: 0.4, gain: 0.08, attack: 0.1 });
     slosh(rig, { start: 0.35, dur: 0.45, count: 14, lo: 250, hi: 1400, gain: 0.06, dense: 0.4 });
     bubble(rig, { start: 0.75, f: 180, rise: 2.4, gain: 0.16 });
@@ -559,13 +558,13 @@ export const GIRL_ATTACK_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 3200, f1: 2400, q: 5, dur: 0.025, gain: 0.18, attack: 0.001 });
     tone(rig, { type: 'triangle', f0: 1900, f1: 1700, dur: 0.06, gain: 0.05, attack: 0.001 });
     noise(rig, { filter: 'bandpass', f0: 500, f1: 3600, q: 1.2, start: 0.05, dur: 0.45, gain: 0.08, attack: 0.25 });
-    [988, 1245, 1480, 1976].forEach((f, i) => chime(rig, { f, start: 0.1 + 0.07 * i, dur: 0.7, gain: 0.035, bright: 1.3 }));
+    chime(rig, { f: 247, start: 0.12, dur: 1.0, gain: 0.07, bright: 0.8 });
     heartbeat(rig, { start: 0.45, gain: 0.45 });
     heartbeat(rig, { start: 0.85, gain: 0.38 });
   },
   // 檻が降りる：金属の格子がしゃらんと落ちて、がしゃん
   cageLock(rig) {
-    for (let i = 0; i < 6; i++) chime(rig, { f: jit(2200 + 260 * (i % 3), 0.04), start: 0.03 * i, dur: 0.25, gain: 0.025, bright: 2 });
+    for (let i = 0; i < 6; i++) coinClink(rig, { start: 0.03 * i, gain: 0.06 });   // 格子が、がしゃがしゃ
     noise(rig, { filter: 'bandpass', f0: 2600, f1: 1400, q: 2, start: 0.2, dur: 0.12, gain: 0.14, attack: 0.002 });
     tone(rig, { type: 'triangle', f0: 620, f1: 560, start: 0.2, dur: 0.35, gain: 0.06, attack: 0.002 });
     tone(rig, { type: 'triangle', f0: 931, f1: 900, start: 0.2, dur: 0.3, gain: 0.035, attack: 0.002 });

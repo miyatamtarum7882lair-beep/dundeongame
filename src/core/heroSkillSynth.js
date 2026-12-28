@@ -45,7 +45,7 @@ export const HERO_SKILL_SYNTH = {
     tone(rig, { type: 'sine', f0: 300, f1: 2400, dur: 0.18, gain: 0.08, attack: 0.01 });
     noise(rig, { filter: 'bandpass', f0: 600, f1: 4000, q: 3, dur: 0.18, gain: 0.08, attack: 0.08 });
     tone(rig, { type: 'triangle', f0: 1100, f1: 700, start: 0.24, dur: 0.1, gain: 0.08, attack: 0.002 });
-    sparkle(rig, { start: 0.26, count: 4, spread: 0.18, base: 2349, gain: 0.04 });
+    sparkle(rig, { start: 0.26, count: 4, spread: 0.18, base: 2349, gain: 0.04, notes: true });
   },
   // ---- 整える ----
   // 癒しの祈り：澄んだ和音がふわっと広がる
@@ -86,9 +86,17 @@ export const HERO_SKILL_SYNTH = {
   // ---- 止める・攻める ----
   // 閃光：ぱしっ と白くはじける
   hs_flash(rig) {
+    if (rig.params?.shot) {   // 写真を撮られた（召喚の子）：幕が開いて閉じる、かしゃっ
+      for (const [t, f] of [[0, 3200], [0.055, 2300]]) {
+        noise(rig, { filter: 'bandpass', f0: f, f1: f * 0.7, q: 2.4, start: t, dur: 0.035, gain: 0.34, attack: 0.001 });
+        noise(rig, { filter: 'lowpass', f0: 900, f1: 300, q: 1, start: t, dur: 0.04, gain: 0.2, attack: 0.001 });
+      }
+      noise(rig, { filter: 'highpass', f0: 4200, f1: 6500, q: 0.7, start: 0.02, dur: 0.24, gain: 0.05, attack: 0.02 });
+      return;
+    }
     noise(rig, { filter: 'highpass', f0: 5000, f1: 1500, q: 0.7, dur: 0.18, gain: 0.2, attack: 0.002 });
     tone(rig, { type: 'square', f0: 3000, f1: 1200, dur: 0.12, gain: 0.03, attack: 0.002 });
-    sparkle(rig, { start: 0.05, count: 6, spread: 0.3, base: 2637, gain: 0.04 });
+    sparkle(rig, { start: 0.05, count: 6, spread: 0.3, base: 2637, gain: 0.04, notes: true });
   },
   // 封印の印：低い押印の「ずん」と、閉じる錠の音
   hs_seal(rig) {
@@ -138,11 +146,11 @@ export const HERO_SKILL_SYNTH = {
     breath(rig, { start: 0.55, dur: 0.4, gain: 0.06, inhale: false, mouth: 0.8 });
     heartbeat(rig, { start: 0.35, gain: 0.45 });
   },
-  // 香りの中：すう〜……と長く吸いこみ、甘い和音がとろける。どくん、どくん
+  // 香りの中：すう〜……と長く吸いこみ、力の抜けた息がもれる。どくん、どくん
   breathScent(rig) {
     breath(rig, { dur: 1.0, gain: 0.09, inhale: true, mouth: 0.25 });
-    vib(rig, { type: 'triangle', f0: 330, f1: 262, start: 0.4, dur: 1.2, gain: 0.04, attack: 0.4, vibHz: 5, vibDepth: 6 });
-    [659, 784, 988].forEach((f, i) => chime(rig, { f, start: 0.6 + i * 0.1, dur: 1.2, gain: 0.05, bright: 0.5 }));
+    noise(rig, { filter: 'lowpass', f0: 260, f1: 620, q: 1.1, start: 0.3, dur: 1.2, gain: 0.13, attack: 0.5 });   // 香りが、まとわりつく
+    breath(rig, { start: 1.02, dur: 0.8, gain: 0.09, mouth: 0.5 });
     heartbeat(rig, { start: 1.0, gain: 0.45 });
     heartbeat(rig, { start: 1.5, gain: 0.55 });
   },
@@ -151,7 +159,7 @@ export const HERO_SKILL_SYNTH = {
     breath(rig, { dur: 0.9, gain: 0.1, inhale: true, mouth: 0.2 });
     noise(rig, { filter: 'lowpass', f0: 400, f1: 220, q: 1.2, start: 0.2, dur: 0.9, gain: 0.08, attack: 0.3 });
     vib(rig, { type: 'sawtooth', f0: 98, f1: 82, start: 0.5, dur: 1.0, gain: 0.04, attack: 0.3, vibHz: 4, vibDepth: 4 });
-    [523, 622, 784].forEach((f, i) => chime(rig, { f, start: 0.8 + i * 0.12, dur: 1.0, gain: 0.045, bright: 0.4 }));
+    breath(rig, { start: 0.96, dur: 0.8, gain: 0.09, mouth: 0.45 });
     heartbeat(rig, { start: 0.9, gain: 0.5 });
     heartbeat(rig, { start: 1.3, gain: 0.6 });
     heartbeat(rig, { start: 1.65, gain: 0.7 });

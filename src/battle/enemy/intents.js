@@ -332,7 +332,7 @@ export const enemyIntentMethods = {
     this.actedThisTurn = true;
     this.emit('anim', { unit: e, tag: motion, alt: motionAlt });
     this.emit('se', { id: def.windupSe ?? 'warning', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}:windup` } });
-    this.voiceTell?.(e, skillId);   // 2026-12-28：その子のふしの前半（battle/skillVoice.js）
+    this.voiceTell?.(e, skillId);   // 技に重ねる音：予告（battle/skillVoice.js）
     // 構え：敵へ光が集まり、狙われたマスに予告が出る
     const theme = this.theme(e);
     const eb = this.body(e);

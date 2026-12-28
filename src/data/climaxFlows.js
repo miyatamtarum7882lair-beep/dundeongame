@@ -80,7 +80,7 @@ export const FLOW_TYPES = {
   lull: {
     label: 'あやし',
     beats: [
-      { sec: 3.4, k: 0.25, speed: 0.45, se: 'musicBox', sfx: 'よしよし', dens: 1 },
+      { sec: 3.4, k: 0.25, speed: 0.45, se: 'pamperHum', sfx: 'よしよし', dens: 1 },
       { sec: 3.4, k: 0.3, speed: 0.45, sfx: 'ねんね♡', dens: 1.5 },
       { sec: 3.4, k: 0.4, speed: 0.5, sfx: 'とろとろ……', dens: 2, pct: 0.05 },
       { sec: 3.4, k: 0.45, speed: 0.45, tense: true, sfx: 'すぅ……', dens: 2.5, pct: 0.07 },

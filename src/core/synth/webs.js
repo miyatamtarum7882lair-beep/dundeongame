@@ -1,6 +1,6 @@
 // File: src/core/synth/webs.js
 // 合成音（core/enemySynth.js）：スキルウェブと、イベント
-import { vib, noise, tone, chime, heartbeat, bubble, mallet, sparkle } from '../synthParts.js';
+import { vib, noise, tone, chime, heartbeat, bubble, sparkle, breath } from '../synthParts.js';
 import { jit, SQUISH_BY_ATTR } from './parts.js';
 
 export const WEB_SYNTH = {
@@ -11,7 +11,7 @@ export const WEB_SYNTH = {
     vib(rig, { type: 'sawtooth', f0: 73, f1: 65, dur: 1.1, gain: 0.11, attack: 0.03, vibHz: 7, vibDepth: 3 });
     noise(rig, { filter: 'lowpass', f0: 420, f1: 120, q: 1.6, dur: 0.6, gain: 0.18, attack: 0.02 });
     tone(rig, { type: 'sine', f0: 82, f1: 41, start: 0.05, dur: 0.45, gain: 0.45, attack: 0.004 });
-    [147, 208, 294].forEach((f, i) => chime(rig, { f, start: 0.12 + i * 0.1, dur: 1.1, gain: 0.07, bright: 0.6 }));
+    [147, 208].forEach((f) => chime(rig, { f, start: 0.12, dur: 1.2, gain: 0.08, bright: 0.6 }));   // 和音は、ひとかたまりで（2026-12-29）
     heartbeat(rig, { start: 0.6, gain: 0.6 });
   },
   // ブリッジが開いた：二本の低い糸がつながる。うなりがせり上がり、暗い和音が重なって、鼓動が二つ（約 2 秒）
@@ -20,7 +20,7 @@ export const WEB_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 120, f1: 520, q: 2.5, dur: 1.0, gain: 0.2, attack: 0.6 });
     tone(rig, { type: 'sine', f0: 88, f1: 34, start: 0.75, dur: 0.6, gain: 0.55, attack: 0.003 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 110, q: 0.9, start: 0.75, dur: 0.4, gain: 0.26, attack: 0.002 });
-    [110, 156, 185, 220].forEach((f, i) => chime(rig, { f, start: 0.8 + i * 0.07, dur: 1.4, gain: 0.07, bright: 0.65 }));
+    [110, 156, 185].forEach((f) => chime(rig, { f, start: 0.8, dur: 1.5, gain: 0.07, bright: 0.65 }));   // 和音は、ひとかたまりで（2026-12-29）
     heartbeat(rig, { start: 1.15, gain: 0.7 });
     heartbeat(rig, { start: 1.55, gain: 0.55 });
   },
@@ -30,7 +30,7 @@ export const WEB_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 80, f1: 700, q: 2, dur: 1.5, gain: 0.24, attack: 1.0 });
     tone(rig, { type: 'sine', f0: 70, f1: 26, start: 1.7, dur: 1.0, gain: 0.7, attack: 0.003 });
     noise(rig, { filter: 'lowpass', f0: 1200, f1: 80, q: 0.9, start: 1.7, dur: 0.7, gain: 0.32, attack: 0.002 });
-    [73, 104, 147, 156, 208].forEach((f, i) => chime(rig, { f: f * 2, start: 1.75 + i * 0.06, dur: 1.8, gain: 0.07, bright: 0.6 }));
+    [73, 104, 147].forEach((f) => chime(rig, { f: f * 2, start: 1.75, dur: 1.9, gain: 0.08, bright: 0.6 }));   // 和音は、ひとかたまりで（2026-12-29）
     heartbeat(rig, { start: 2.2, gain: 0.8 });
     heartbeat(rig, { start: 2.8, gain: 0.6 });
   },
@@ -83,38 +83,40 @@ export const WEB_SYNTH = {
       bubble(rig, { start: s + 0.09 + 0.02 * Math.random(), f: jit(1000, 0.2), rise: 2, gain: 0.04 });
     }
   },
-  // 実習で、ものにした技（2026-11-22）：金色にきらめく上昇と、甘い唸り・鼓動。params.n（1〜3）：ものにした回数
+  // 実習で、ものにした技（2026-11-22）：鐘をひとつと、甘い唸り・鼓動。params.n（1〜3）：ものにした回数
   masteredSkill(rig) {
     const n = Math.max(1, Math.min(3, rig.params?.n ?? 1));
-    [0, 4, 7, 12, 16, 19].slice(0, 3 + n).forEach((d, i) => tone(rig, { type: 'triangle', f0: 523 * Math.pow(2, d / 12), start: i * 0.07, dur: 0.5, gain: 0.07, attack: 0.004 }));
+    chime(rig, { f: 262, start: 0.06, dur: 1.2, gain: 0.09 + 0.02 * n, bright: 1.0 });
     vib(rig, { type: 'sawtooth', f0: 220, f1: 330, dur: 0.9, gain: 0.04 + 0.015 * n, attack: 0.4, vibHz: 6, vibDepth: 8 });
     noise(rig, { filter: 'highpass', f0: 5000, f1: 9000, dur: 0.7, gain: 0.05, attack: 0.2 });
     heartbeat(rig, { start: 0.45, gain: 0.3 + 0.1 * n });
   },
   // セクシービーム（2026-11-21）
-  //   beamCharge：胸元に光が集まる。上がっていく甘い唸りと、きらきら、とくん
+  //   beamCharge：胸元に熱が集まる。せり上がる空気と、吸いこむ息、とくん
   beamCharge(rig) {
+    // 2026-12-29：うなりながら上がる合成音と、粒の音階をやめて、熱い空気が胸元へ集まる音に
     const d = Math.max(0.4, Math.min(1.4, rig.params?.sec ?? 0.8));
-    vib(rig, { type: 'sine', f0: 320, f1: 1180, dur: d, gain: 0.07, attack: d * 0.9, vibHz: 9, vibDepth: 10 });
-    vib(rig, { type: 'triangle', f0: 160, f1: 590, dur: d, gain: 0.045, attack: d * 0.9, vibHz: 6, vibDepth: 6 });
-    noise(rig, { filter: 'bandpass', f0: 1800, f1: 5200, q: 3, dur: d, gain: 0.05, attack: d * 0.8 });
-    for (let i = 0; i < 5; i++) tone(rig, { type: 'sine', f0: 1800 + i * 260, f1: 2400 + i * 300, start: d * (0.3 + 0.13 * i), dur: 0.06, gain: 0.03, attack: 0.004 });
+    noise(rig, { filter: 'bandpass', f0: 500, f1: 2600, q: 1.5, dur: d, gain: 0.12, attack: d * 0.9 });
+    noise(rig, { filter: 'lowpass', f0: 150, f1: 560, q: 1.6, dur: d, gain: 0.15, attack: d * 0.85 });
+    breath(rig, { start: d * 0.1, dur: d * 0.85, gain: 0.07, inhale: true, mouth: 0.45 });
+    for (let i = 0; i < 6; i++) noise(rig, { filter: 'highpass', f0: jit(4200, 0.2), f1: jit(6200, 0.2), q: 0.7, start: d * (0.25 + 0.7 * Math.random()), dur: 0.03, gain: 0.04, attack: 0.004 });   // 光の粒
     heartbeat(rig, { start: d * 0.6, gain: 0.35 });
   },
-  //   sexyBeam：撃つ。甘い「びゅいーん」と、きらめく尾。params.near（0〜1）で太く低く（近いほど痛い）
+  //   sexyBeam：撃つ。熱い息が「ぶわっ」と押し寄せる。params.near（0〜1）で太く低く（近いほど痛い）
   sexyBeam(rig) {
+    // 2026-12-29：「ピュン」と下がる合成音をやめて、熱い息が、ぶわっと押し寄せて包む音に
     const k = Math.max(0, Math.min(1, rig.params?.near ?? 0));
-    tone(rig, { type: 'sawtooth', f0: 1500 - 500 * k, f1: 380 - 120 * k, dur: 0.42, gain: 0.07 + 0.04 * k, attack: 0.005 });
-    vib(rig, { type: 'sine', f0: 900 - 300 * k, f1: 520 - 180 * k, dur: 0.55, gain: 0.09, attack: 0.01, vibHz: 22, vibDepth: 40 });
-    noise(rig, { filter: 'bandpass', f0: 3200, f1: 900, q: 2.2, dur: 0.38, gain: 0.12 + 0.06 * k, attack: 0.004 });
+    noise(rig, { filter: 'bandpass', f0: 3200, f1: 900, q: 1.3, dur: 0.42, gain: 0.2 + 0.08 * k, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 1100, f1: 200, q: 1.2, dur: 0.5, gain: 0.2 + 0.08 * k, attack: 0.02 });
     tone(rig, { type: 'sine', f0: 140 - 30 * k, f1: 70, dur: 0.3, gain: 0.18 + 0.2 * k, attack: 0.004 });   // 当たった重み
-    for (let i = 0; i < 4; i++) tone(rig, { type: 'sine', f0: 2600 - i * 200, f1: 3100 - i * 220, start: 0.18 + i * 0.07, dur: 0.07, gain: 0.025, attack: 0.004 });   // 尾のきらめき
+    breath(rig, { start: 0.14, dur: 0.5, gain: 0.08 + 0.03 * k, mouth: 0.5 });
+    for (let i = 0; i < 4; i++) noise(rig, { filter: 'highpass', f0: jit(4600, 0.2), f1: 6400, q: 0.7, start: 0.18 + 0.07 * i, dur: 0.05, gain: 0.03, attack: 0.004 });   // 尾のきらめき
   },
   //   zeroBeamCharge：ゼロ距離。胸を押しつけたまま、低く唸って、ためる（震え）
   zeroBeamCharge(rig) {
     const d = Math.max(0.6, Math.min(2.0, rig.params?.sec ?? 1.0));
     vib(rig, { type: 'sawtooth', f0: 70, f1: 150, dur: d, gain: 0.07, attack: d * 0.85, vibHz: 14, vibDepth: 8 });
-    vib(rig, { type: 'sine', f0: 400, f1: 1500, dur: d, gain: 0.06, attack: d * 0.9, vibHz: 11, vibDepth: 18 });
+    noise(rig, { filter: 'bandpass', f0: 600, f1: 3000, q: 1.6, dur: d, gain: 0.1, attack: d * 0.9 });   // 2026-12-29：上がる合成音をやめた
     noise(rig, { filter: 'lowpass', f0: 200, f1: 900, q: 2.5, dur: d, gain: 0.12, attack: d * 0.8 });
     heartbeat(rig, { start: d * 0.25, gain: 0.4 });
     heartbeat(rig, { start: d * 0.62, gain: 0.55 });
@@ -125,9 +127,10 @@ export const WEB_SYNTH = {
     tone(rig, { type: 'sine', f0: 110, f1: 38, dur: 0.6, gain: 0.6, attack: 0.003 });
     noise(rig, { filter: 'lowpass', f0: 1400, f1: 160, q: 1, dur: 0.6, gain: 0.4, attack: 0.002 });
     noise(rig, { filter: 'bandpass', f0: 5000, f1: 1500, q: 1.6, dur: 0.35, gain: 0.16, attack: 0.002 });
-    tone(rig, { type: 'sawtooth', f0: 1100, f1: 260, dur: 0.7, gain: 0.07, attack: 0.004 });
-    vib(rig, { type: 'sine', f0: 620, f1: 420, start: 0.1, dur: 1.0, gain: 0.08, attack: 0.05, vibHz: 18, vibDepth: 30 });
-    for (let i = 0; i < 6; i++) tone(rig, { type: 'sine', f0: 2200 + i * 180, f1: 2900 + i * 200, start: 0.12 + i * 0.08, dur: 0.08, gain: 0.03, attack: 0.004 });
+    // 2026-12-29：「ビィーン」とうなる合成音と、粒の音階をやめて、熱い風が吹き抜ける音に
+    noise(rig, { filter: 'bandpass', f0: 1800, f1: 420, q: 1.2, start: 0.04, dur: 0.95, gain: 0.2, attack: 0.06 });
+    breath(rig, { start: 0.3, dur: 0.8, gain: 0.1, mouth: 0.55 });
+    for (let i = 0; i < 6; i++) noise(rig, { filter: 'highpass', f0: jit(4600, 0.2), f1: 6400, q: 0.7, start: 0.12 + 0.08 * i, dur: 0.05, gain: 0.035, attack: 0.004 });
   },
   // チャームポイントで直接：むわっ。温かく湿った空気が一気に広がり、低くふくらんで、甘く溶ける
   muwa(rig) {
@@ -165,11 +168,13 @@ export const WEB_SYNTH = {
     noise(rig, { filter: 'lowpass', f0: 260, f1: 90, q: 1, start: 0.3, dur: 0.22, gain: 0.12 + 0.06 * k, attack: 0.02 });
     heartbeat(rig, { start: 0.48, gain: 0.32 + 0.2 * k });   // ④
   },
-  // 女の子のレベルが 100 の区切りを越えた：ふわっと上がる鈴と、ハートのはじける音
+  // その子が、区切りまで育った：とくん、とふくらんで、ぷくっ（よく鳴るので、短く小さく）
   enemyLvMilestone(rig) {
-    // 2026-12-22：木をころころっと上って、ぷくっ（その子が育った。よく鳴るので短く）
-    [392, 523, 698].forEach((f, i) => mallet(rig, { f, start: i * 0.055, dur: 0.2, gain: 0.13 }));
-    bubble(rig, { start: 0.19, f: 480, rise: 2.0, dur: 0.07, gain: 0.1 });
+    // 2026-12-29：木琴のふし（3 音）をやめた
+    tone(rig, { type: 'sine', f0: 62, f1: 104, dur: 0.2, gain: 0.26, attack: 0.05 });
+    noise(rig, { filter: 'lowpass', f0: 200, f1: 480, q: 1.8, dur: 0.2, gain: 0.12, attack: 0.1 });
+    bubble(rig, { start: 0.14, f: 380, rise: 1.8, dur: 0.06, gain: 0.09 });
+    breath(rig, { start: 0.12, dur: 0.22, gain: 0.05, mouth: 0.4 });
   },
   // ---- イベント（battle/combatEvents.js）----
   // 敵の力が目覚めた：低く沈むうなりから、妖しい和音が開いて、鼓動とハートのきらめきが降る（約 2.6 秒）
@@ -182,7 +187,7 @@ export const WEB_SYNTH = {
     // 妖しい和音（短調に、増四度を混ぜる）
     [311, 370, 466, 622, 740].forEach((f, i) => chime(rig, { f, start: 1.34 + i * 0.05, dur: 1.6, gain: 0.07, bright: 1.1 }));
     [1245, 1480, 1865].forEach((f, i) => chime(rig, { f, start: 1.6 + i * 0.09, dur: 1.0, gain: 0.045, bright: 1.4 }));
-    sparkle(rig, { start: 1.45, count: 12, spread: 0.9, base: 1760, gain: 0.05 });
+    sparkle(rig, { start: 1.45, count: 12, spread: 0.9, base: 1760, gain: 0.05, notes: true });
     heartbeat(rig, { start: 1.8, gain: 0.7 });
     heartbeat(rig, { start: 2.25, gain: 0.5 });
   }

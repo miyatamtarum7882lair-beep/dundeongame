@@ -1,7 +1,7 @@
 // File: src/core/synth/east.js
 // 合成音（core/enemySynth.js）：東洋の町の子
-import { noise, chime, tone, vib, bubble, slosh, smack, suckReal, boing, sparkle } from '../synthParts.js';
-import { insultGiggleLite } from './parts.js';
+import { noise, chime, tone, vib, bubble, slosh, smack, suckReal, boing, sparkle, breath } from '../synthParts.js';
+import { insultGiggleLite, coinClink } from './parts.js';
 
 export const EAST_SYNTH = {
   // ---- 東洋の町の子（2026-12-15）----
@@ -84,14 +84,15 @@ export const EAST_SYNTH = {
     bubble(rig, { start: 0.5, f: 380, rise: 2.0, gain: 0.05 });
   },
   // 女の子が、いきなり現れた（2026-12-17。分身・召喚・呼ばれて来た子）：約 2 秒。
-  //   床にハートの魔法陣が灯る低いうなり → 光の柱が立ちのぼる（上がっていく風と鈴の階段）→ 「ぽわん♡」と姿が結ばれて、きらきらの余韻
+  //   床にハートの魔法陣が灯る低いうなり → 光の柱が立ちのぼる（上がっていく風）→ 「ぽわん♡」と姿が結ばれて、鈴がひとつ
   girlAppear(rig) {
     vib(rig, { type: 'triangle', f0: 196, f1: 294, dur: 1.2, gain: 0.07, attack: 0.35, vibHz: 6, vibDepth: 4 });
     noise(rig, { filter: 'bandpass', f0: 500, f1: 3200, q: 1.1, start: 0.25, dur: 1.05, gain: 0.12, attack: 0.7 });
-    [784, 988, 1175, 1568, 1976].forEach((f, i) => chime(rig, { f, start: 0.3 + i * 0.16, dur: 0.6, gain: 0.04 + i * 0.006, bright: 0.7 }));
-    tone(rig, { type: 'sine', f0: 523, f1: 1047, start: 1.12, dur: 0.12, gain: 0.1, attack: 0.01 });
-    boing(rig, { start: 1.18, f0: 880, f1: 620, dur: 0.3, gain: 0.07 });
-    chime(rig, { f: 2093, start: 1.2, dur: 0.9, gain: 0.07 });
+    noise(rig, { filter: 'lowpass', f0: 200, f1: 620, q: 1.4, start: 0.2, dur: 1.0, gain: 0.16, attack: 0.85 });   // 2026-12-29：鈴の階段をやめて、立ちのぼる風だけに
+    bubble(rig, { start: 1.14, f: 300, rise: 2.4, dur: 0.09, gain: 0.2 });   // ぽわん
+    noise(rig, { filter: 'bandpass', f0: 2200, f1: 700, q: 1, start: 1.16, dur: 0.4, gain: 0.13, attack: 0.01 });
+    chime(rig, { f: 2093, start: 1.2, dur: 0.9, gain: 0.06 });
+    breath(rig, { start: 1.3, dur: 0.5, gain: 0.07, mouth: 0.4 });
     sparkle(rig, { start: 1.35, count: 3, spread: 0.45, base: 2349, gain: 0.05 });
   },
   // 分身の術（2026-12-17）：姿が、ゆらっと二重にぶれる（少しずれた二つの声が、離れていく）→ 左右へ分かれていく風 → 着地の、ぽんっと鈴
@@ -101,15 +102,13 @@ export const EAST_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 800, f1: 2800, q: 1.4, start: 0.28, dur: 0.38, gain: 0.09, attack: 0.14 });
     noise(rig, { filter: 'bandpass', f0: 2800, f1: 700, q: 1.4, start: 0.34, dur: 0.38, gain: 0.08, attack: 0.14 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 220, q: 0.9, start: 0.74, dur: 0.14, gain: 0.1, attack: 0.004 });
-    [1319, 1568, 1976].forEach((f, i) => chime(rig, { f, start: 0.76 + i * 0.06, dur: 0.45, gain: 0.035, bright: 1.3 }));
     boing(rig, { start: 0.78, f0: 740, f1: 520, dur: 0.22, gain: 0.05 });
   },
   // 鎖・リードを、くいっと引く（2026-12-17）：細い鎖の、ちゃりちゃり ＋ 引かれる重み ＋ 首もとのハートの鈴
   chainTug(rig) {
     for (let i = 0; i < 4; i++) noise(rig, { filter: 'highpass', f0: 4200 + i * 300, f1: 3000, q: 1, start: i * 0.035, dur: 0.03, gain: 0.07, attack: 0.001 });
-    [2637, 3136, 3520].forEach((f, i) => chime(rig, { f, start: 0.01 + i * 0.04, dur: 0.18, gain: 0.025, bright: 1.8 }));
+    for (let i = 0; i < 4; i++) coinClink(rig, { start: 0.01 + i * 0.036, gain: 0.05 });   // 鎖の輪
     tone(rig, { type: 'triangle', f0: 220, f1: 140, start: 0.05, dur: 0.12, gain: 0.08, attack: 0.005 });
-    chime(rig, { f: 1760, start: 0.14, dur: 0.4, gain: 0.03 });
   },
   // 鞭（2026-12-17）：ひゅんっとしなって、床で、ぴしっ（主人公には当てない）
   whipLash(rig) {
@@ -133,9 +132,9 @@ export const EAST_SYNTH = {
   },
   // 花吹雪（強い風と、鈴の雨）
   petalStorm(rig) {
-    noise(rig, { f0: 400, f1: 2600, q: 0.6, dur: 1.4, gain: 0.18, attack: 0.5 });
-    for (let i = 0; i < 8; i++) chime(rig, { f: [1568, 1760, 2093, 2349][i % 4], start: 0.3 + i * 0.12, dur: 0.5, gain: 0.04, bright: 0.6 });
-    vib(rig, { f0: 330, f1: 247, dur: 1.4, gain: 0.05, attack: 0.5, vibHz: 4, vibDepth: 5 });
+    noise(rig, { f0: 400, f1: 2600, q: 0.6, dur: 1.4, gain: 0.2, attack: 0.5 });
+    for (let i = 0; i < 14; i++) noise(rig, { filter: 'bandpass', f0: 3000 + 2600 * Math.random(), f1: 2600, q: 1.1, start: 0.25 + 1.0 * Math.random(), dur: 0.05 + 0.05 * Math.random(), gain: 0.05, attack: 0.012 });   // 花びらが、かすめる
+    breath(rig, { start: 0.7, dur: 0.7, gain: 0.07, mouth: 0.4 });
   },
   // ずるっこ悪魔ちゃん：罠を仕掛ける（魔法陣のうなりと、かちっ）
   trapSet(rig) {

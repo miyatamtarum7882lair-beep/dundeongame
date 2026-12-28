@@ -1,6 +1,6 @@
 // File: src/core/synth/academy.js
 // 合成音（core/enemySynth.js）：サキュバス学園の子（2・3 回目の 12 人）
-import { noise, tone, chime, bubble, slosh, vib, sparkle, whoosh, boing, smack, glass } from '../synthParts.js';
+import { noise, tone, chime, bubble, slosh, vib, sparkle, whoosh, boing, smack } from '../synthParts.js';
 
 export const ACADEMY_SYNTH = {
   // ---- 2 回目の 6 人（2026-12-19） ----
@@ -8,7 +8,7 @@ export const ACADEMY_SYNTH = {
   handsCup(rig) {
     noise(rig, { filter: 'lowpass', f0: 1400, f1: 500, dur: 0.07, gain: 0.2, attack: 0.004 });
     tone(rig, { type: 'sine', f0: 420, f1: 300, dur: 0.1, gain: 0.1, attack: 0.004 });
-    [1319, 1760].forEach((f, i) => chime(rig, { f, start: 0.08 + i * 0.07, dur: 0.6, gain: 0.04 }));
+    noise(rig, { filter: 'bandpass', f0: 1500, f1: 700, q: 1, start: 0.08, dur: 0.4, gain: 0.06, attack: 0.08 });
   },
   // ちょん（指さきで、つつく）
   fingerPoke(rig) {
@@ -20,7 +20,6 @@ export const ACADEMY_SYNTH = {
   handsCatch(rig) {
     slosh(rig, { dur: 0.7, count: 7, lo: 320, hi: 900, gain: 0.07, dense: 0.7 });
     for (let i = 0; i < 4; i++) bubble(rig, { start: 0.08 + i * 0.13, f: 520 + i * 60, rise: 1.25, gain: 0.07 });
-    vib(rig, { type: 'sine', f0: 392, f1: 587, start: 0.2, dur: 0.8, gain: 0.05, attack: 0.2, vibHz: 5, vibDepth: 6 });
     sparkle(rig, { start: 0.5, count: 5, spread: 0.4, base: 2093, gain: 0.035 });
   },
   // こく、こく（手のひらから、飲みほす）
@@ -127,9 +126,9 @@ export const ACADEMY_SYNTH = {
   // ---- 3 回目の 6 人（2026-12-19） ----
   // ファンサ：きらっ
   fanSparkle(rig) {
-    // 2026-12-22：客席の光が、ちらちらまたたく（高いガラスの粒）
-    for (let i = 0; i < 9; i++) glass(rig, { f: 1700 * 2 ** (Math.floor(Math.random() * 8) / 12), start: i * 0.045 + Math.random() * 0.02, dur: 0.16, gain: 0.035 });
-    noise(rig, { filter: 'highpass', f0: 7000, f1: 5000, dur: 0.3, gain: 0.03, attack: 0.05 });
+    // 客席の光が、ちらちらまたたく（2026-12-29：ガラスのふしをやめて、細かい擦れだけ）
+    for (let i = 0; i < 9; i++) noise(rig, { filter: 'highpass', f0: 6000 + 2500 * Math.random(), f1: 5200, q: 0.8, start: i * 0.045 + Math.random() * 0.02, dur: 0.03, gain: 0.07, attack: 0.002 });
+    noise(rig, { filter: 'bandpass', f0: 1600, f1: 2600, q: 0.8, dur: 0.4, gain: 0.05, attack: 0.16 });
   },
   // ハートが、ふわっと浮かんで、吸い寄せられる
   heartFloat(rig) {

@@ -136,9 +136,6 @@ export class BgmPlayer {
   /** いまの曲（楽譜と設計図） */
   songNow() { return songOf(this.stage ?? 'base', this.mode() ?? 'explore', this.map, this.bossSong()); }
 
-  /** いまの曲の主音 { pc, maj }（技のふしを、曲と同じ調で鳴らす。ui/gameAudio.js） */
-  tonic() { return this.songNow().tonic; }
-
   /** いまの曲の設計図（状況で重ねる音が、和音を使う） */
   song() { return this.songNow().plan; }
 

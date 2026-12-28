@@ -61,7 +61,7 @@ export function createWebMini({ p, B, speciesId, before, after, rank = 1, playSE
         pulses.push({ id, t: age, from: weaveSource(speciesId, id, view, hide) });
         for (let k = 0; k < 4; k++) sparks.push({ id, t: age, a: Math.random() * Math.PI * 2, v: 18 + Math.random() * 26, s: 3 + Math.random() * 3 });
         shown = Math.min(total1, shown + 1);
-        playSE('enemyWebStep', { params: { step: Math.min(revealed, 10) }, gain: 0.8 });   // 2026-12-11：相手が育つ＝こちらの損。暗い音階で一段ずつ（core/lossSynth.js）
+        playSE('enemyWebStep', { params: { step: Math.min(revealed, 10) }, gain: 0.8 });   // 2026-12-11：相手が育つ＝こちらの損。進むほど、近く重い鼓動で（core/lossSynth.js）
       }
       if (revealed >= stepped.length && hide.size && age >= startAt + gap * stepped.length) {
         revealed += 1;

@@ -1,11 +1,6 @@
 // File: src/core/synth/parts.js
 // 合成音の部品：ぬれた音・吸う音・押す音・肌の音・部屋の響き（女の子の技の音は、これを組み合わせて作る）
-// 短いくすくす笑い（罠の音に添える）
-import { tone, noise, slosh, bubble, grains, suckReal } from '../synthParts.js';
-
-export function insultGiggleLite(rig, start) {
-  for (let i = 0; i < 3; i++) tone(rig, { type: 'triangle', f0: 1319 + (i % 2) * 196, start: start + i * 0.07, dur: 0.05, gain: 0.05 });
-}
+import { tone, noise, slosh, bubble, grains, suckReal, breath, hum } from '../synthParts.js';
 
 // 吸われる音を、チャームポイントの部位ごとに少し変える（expSquish・expDrained）
 //   pitch・len：高さと長さの倍率／extra：その部位だけの音／chimes：吸われたときの鈴の音
@@ -34,6 +29,30 @@ export const SQUISH_BY_ATTR = {
 //   肌が当たる音は、乾いた高い割れ＋こもった肉の重み（skinHit）。最後に部屋の響き（roomTail）。
 //   同じ音のくり返しに聞こえないように、高さと間を毎回少しずつずらす（jit）
 export const jit = (v, r = 0.08) => v * (1 + (Math.random() * 2 - 1) * r);
+
+/** 笑い声の一粒（ふっ・くすっ）：鼻にかかった短い声と、抜ける息。f：高さ */
+export function laughBit(rig, { start = 0, f = 300, gain = 0.04, open = false } = {}) {
+  breath(rig, { start, dur: 0.06, gain: gain * 1.1, mouth: open ? 0.7 : 0.2 });
+  hum(rig, { start: start + 0.015, dur: 0.07 + 0.03 * Math.random(), f, bend: 1.06, gain, shape: open ? 'a' : 'n', breathy: 0.9 });
+}
+
+/** くすくす：n 粒、だんだん下がって間が空く。f：高さ */
+export function giggle(rig, { start = 0, n = 4, f = 320, gain = 0.04, open = false, gap = 0.09 } = {}) {
+  for (let i = 0; i < n; i++) {
+    const t = start + i * gap * (1 + 0.15 * i) * jit(1, 0.08);
+    laughBit(rig, { start: t, f: f * (1 - 0.035 * i) * jit(1, 0.03), gain: gain * (1 - 0.12 * i), open: open && i === 0 });
+  }
+  breath(rig, { start: start + n * gap * 1.3, dur: 0.25, gain: gain * 0.8, mouth: 0.3 });   // 笑い終わりの、ふぅ
+}
+
+/** 短いくすくす笑い（ほかの音に添える） */
+export const insultGiggleLite = (rig, start) => giggle(rig, { start, n: 3, f: 340, gain: 0.045 });
+
+/** 硬貨が、ちゃりっ：硬い金属どうしの擦れ（鈴のような、決まった高さを持たせない） */
+export function coinClink(rig, { start = 0, gain = 0.07 } = {}) {
+  noise(rig, { filter: 'highpass', f0: 6200, f1: 4600, q: 0.8, start, dur: 0.02, gain: gain * 1.6, attack: 0.001 });
+  for (const f of [5300, 7100, 9400]) tone(rig, { type: 'sine', f0: jit(f, 0.06), start, dur: 0.05 + 0.06 * Math.random(), gain: gain * 0.5 * (5300 / f), attack: 0.001 });
+}
 
 /**
  * 漏れ出す音（2026-11-23。踏みこぼし）：低い、湿ったぶるぶる。のこぎり波を低く絞って、音の大きさを不規則に震わせる（ぶりゅりゅっ）。

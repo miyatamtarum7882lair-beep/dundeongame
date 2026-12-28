@@ -5,7 +5,7 @@ import { SE_TRIM, SE_LOW } from '../data/seTrim.js';   // 2026-12-22：大きさ
 import { clamp } from './util.js';
 
 // 合成音の部品は synthParts.js、敵の固有技の音は enemySynth.js
-import { tone, noise, vib, chime, heartbeat, pluck } from './synthParts.js';
+import { tone, noise, vib, chime, heartbeat, pluck, suckReal } from './synthParts.js';
 import { ENEMY_SYNTH } from './enemySynth.js';
 import { GIRL_ATTACK_SYNTH } from './girlAttackSynth.js';
 import { VISCERAL_SYNTH } from './visceralSynth.js';
@@ -64,7 +64,7 @@ export const SYNTH = {
   },
   // 敵が強くなった：主人公にとって悪い知らせ。低く沈む短調と、のしかかる鼓動
   grow(rig) {
-    [392, 311, 262].forEach((f, i) => chime(rig, { f, start: i * 0.1, dur: 0.8, gain: 0.08 }));
+    chime(rig, { f: 196, dur: 1.0, gain: 0.12, bright: 0.7 });   // 2026-12-29：下りてくる 3 音をやめて、低い鐘ひとつに
     vib(rig, { type: 'sawtooth', f0: 110, f1: 82, dur: 0.8, gain: 0.06, attack: 0.15, vibHz: 4, vibDepth: 4 });
     tone(rig, { type: 'triangle', f0: 75, f1: 46, start: 0.3, dur: 0.28, gain: 0.32, attack: 0.004 });
     tone(rig, { type: 'triangle', f0: 66, f1: 42, start: 0.5, dur: 0.3, gain: 0.26, attack: 0.004 });
@@ -158,7 +158,7 @@ export const SYNTH = {
   },
   vacuumKiss(rig) {
     noise(rig, { f0: 500, f1: 3400, q: 4, dur: 0.45, gain: 0.26, attack: 0.3 });
-    tone(rig, { f0: 280, f1: 950, dur: 0.42, gain: 0.1, attack: 0.3 });
+    suckReal(rig, { start: 0.02, dur: 0.42, gain: 0.11, s: 0.6 });   // 2026-12-29：せり上がる合成音をやめて、吸い上げの録音の粒に
     tone(rig, { f0: 900, f1: 180, start: 0.43, dur: 0.07, gain: 0.3, attack: 0.002 });
     noise(rig, { filter: 'highpass', f0: 3200, f1: 2000, start: 0.43, dur: 0.05, gain: 0.22, attack: 0.002 });
     noise(rig, { f0: 1800, q: 3, start: 0.52, dur: 0.06, gain: 0.15, attack: 0.004 });
@@ -166,7 +166,7 @@ export const SYNTH = {
   },
   levelDrainKiss(rig) {
     noise(rig, { f0: 400, f1: 3000, q: 5, dur: 0.75, gain: 0.3, attack: 0.5 });
-    tone(rig, { f0: 700, f1: 160, dur: 0.8, gain: 0.12, attack: 0.05 });
+    suckReal(rig, { dur: 0.76, gain: 0.13, s: 0.9 });   // 2026-12-29：下がっていく合成音をやめて、吸い上げの録音の粒に
     tone(rig, { type: 'triangle', f0: 190, f1: 85, start: 0.78, dur: 0.2, gain: 0.32, attack: 0.004 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 200, start: 0.78, dur: 0.18, gain: 0.2, attack: 0.004 });
   },
@@ -288,7 +288,7 @@ export const SYNTH = {
   ...UI_SYNTH,            // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
   ...ALLY_SYNTH,          // エロ味方の技の音（2026-12-11。core/allySynth.js）
   ...MOMENT_SYNTH,        // 2026-12-28：足りなかった場面（登る・落ちる・呼ぶ・物陰から出る・もつれる。core/synth/moments.js）
-  ...CHARM_SYNTH          // 2026-12-28：女の子の技に重ねる「技のふし」（魅了・ドレイン。core/synth/charm.js）
+  ...CHARM_SYNTH          // 2026-12-28：女の子の技に重ねる、からだの音（魅了・ドレイン。core/synth/charm.js）
 };
 
 function createNoiseBuffer(ctx) {

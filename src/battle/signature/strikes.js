@@ -235,7 +235,7 @@ export const signatureStrikeMethods = {
     }
     this.girlHook?.('strikePop', owner, k);   // 女の子ごとのしくみ（弾けたマスに、もやが残る など）
     if (hit) {
-      this.voiceCast?.(owner, k.skillId, { at: 0.55, k: 0.6, over: { m: k.mpRate > 0 ? 'drain' : 'charm' } });   // 予告のふしの、続き（2026-12-28。battle/skillVoice.js）
+      this.voiceCast?.(owner, k.skillId, { at: 0.55, k: 0.6, over: { m: k.mpRate > 0 ? 'drain' : 'charm' } });   // 予告の、続き（battle/skillVoice.js）
       this.sigHit(owner, k);
     } else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
       this.voiceCast?.(owner, k.skillId, { cut: true });

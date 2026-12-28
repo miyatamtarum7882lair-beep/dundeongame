@@ -118,10 +118,11 @@ export function pad(rig, { f, start = 0, dur = 1, gain = 0.05, attack = 0.25 }) 
   for (const [k, g] of [[0.996, 1], [1.004, 1], [2.001, 0.3]]) vib(rig, { type: 'triangle', f0: f * k, start, dur, gain: gain * g, attack, vibHz: 4.6, vibDepth: f * 0.006, release: 0.55 });
 }
 
-// きらめき。高い鈴をばらばらに鳴らす
-// きらめき → 甘い吐息のもや（高い鈴の粒ではなく、ふわっと広がって沈む）
-export function sparkle(rig, { start = 0, count = 4, spread = 0.25, base = 2093, gain = 0.06 }) {
+// きらめき：甘い吐息のもやが、ふわっと広がって沈む
+//   2026-12-29：鈴（count・base）は、notes: true のときだけ（ごほうび・場面の区切り・主人公のスキル）。女の子の技には付けない（鈴が並ぶと「テレレレ」という電子音に聞こえる）
+export function sparkle(rig, { start = 0, count = 4, spread = 0.25, base = 2093, gain = 0.06, notes = false }) {
   noise(rig, { filter: 'bandpass', f0: 1600, f1: 700, q: 1.5, start, dur: spread + 0.4, gain: gain * 1.4, attack: 0.15 });
+  if (!notes) return;
   for (let i = 0; i < Math.min(count, 3); i++) {
     const f = base * [1, 0.84, 0.75][i];
     chime(rig, { f, start: start + (i / Math.max(1, count - 1)) * spread, dur: 0.5, gain: gain * 0.8, bright: 0.5 });

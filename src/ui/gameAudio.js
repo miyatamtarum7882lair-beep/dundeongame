@@ -19,11 +19,10 @@ import { lickDeep } from '../battle/girls/stage4/earLick.js';
  * @param {(sec: number, fn: () => void) => void} o.later
  * @param {(tx: number, ty: number) => object} o.spatialAudioOptions
  * @param {() => boolean} o.charmStrikeActive チャームポイントで直接責められている最中（衝撃を小さく）
- * @param {() => { pc: number, maj: boolean }} [o.tonic] いまの曲の主音（技のふしを、同じ調で鳴らす）
  * @param {(e: object) => void} o.fxHandle 画面の揺れ・光（battleFx.handle）
  * @returns {{ updateKissBindStreams: () => void, playKissLayer: (o: object) => void }}
  */
-export function installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive, fxHandle, tonic = null }) {
+export function installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive, fxHandle }) {
   // ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
   let earKissFile = null;   // いま流している耳キスの録音
   function updateKissBindStreams() {
@@ -132,15 +131,9 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   // 合図の音（2026-12-07）：続けて鳴らない最短の間（捕まった合図が、重ねて何度も鳴ると、形が崩れて覚えられない）
   const MIN_GAP = { girlClaim: 0.9, girlMock: 0.7, companionPeril: 0.8 };
   const lastAt = new Map();
-  // 技のふし（2026-12-28。battle/skillVoice.js）：いま流れている曲の調で鳴らす。何人も同時に構えた・技を出したときは、重ねずに、順番に（2 つ待ったら、残りは鳴らさない）
-  const TUNED = new Set(['skillTell', 'skillAura', 'skillCut', 'charmSink', 'drainFill', 'heroSweet']);
+  // 技に重ねる音（battle/skillVoice.js）：何人も同時に構えた・技を出したときは、重ねずに、順番に（2 つ待ったら、残りは鳴らさない）
   const SPREAD = { skillTell: 0.55, skillAura: 0.4 };
   const queue = new Map();   // 音 → 次に鳴らしてよい時刻
-  const inKey = (id, params) => {
-    if (!TUNED.has(id)) return params;
-    const t = tonic?.();
-    return t ? { ...params, root: t.pc, ...(t.maj ? { maj: 1 } : {}) } : params;
-  };
   combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null, pitch = 1, queued = false }) =>
     later(delay, () => {
       const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
@@ -168,7 +161,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
         ...position,
         gain,
         ally,
-        params: inKey(id, params),
+        params,
         exact,
         pitch,
         clear: clear || Boolean(earAt),

@@ -1,14 +1,13 @@
 // File: src/core/synth/money.js
 // 合成音（core/enemySynth.js）：お金・装備・アイテム・商人
-import { tone, chime, heartbeat, noise, vib, boing, pluck, bubble, whoosh, breath, pad, sparkle } from '../synthParts.js';
-import { SQUISH_BY_ATTR } from './parts.js';
+import { tone, chime, heartbeat, noise, vib, boing, pluck, bubble, whoosh, breath, pad, sparkle, syllables, hum } from '../synthParts.js';
+import { SQUISH_BY_ATTR, coinClink, skinHit } from './parts.js';
 
 export const MONEY_SYNTH = {
   // ---- お金・装備・アイテム・商人 ----
   // 貢ぐ：硬貨がちゃりんと落ちて、甘い鼓動
   coinTribute(rig) {
-    [2637, 3136, 2794, 3520].forEach((f, i) => tone(rig, { type: 'triangle', f0: f, f1: f * 0.98, start: i * 0.06, dur: 0.12, gain: 0.07, attack: 0.002 }));
-    chime(rig, { f: 1568, start: 0.22, dur: 0.6, gain: 0.06 });
+    for (let i = 0; i < 5; i++) coinClink(rig, { start: i * 0.055 * (0.8 + 0.4 * Math.random()), gain: 0.12 * (1 - 0.1 * i) });   // ちゃりちゃりっ
     heartbeat(rig, { start: 0.32, gain: 0.35 });
   },
   // 装備が溶かされた：とろりと溶ける音
@@ -21,7 +20,7 @@ export const MONEY_SYNTH = {
   pouchRummage(rig) {
     for (let i = 0; i < 4; i++) noise(rig, { f0: 1400 + i * 300, f1: 900, q: 1.8, start: i * 0.09, dur: 0.08, gain: 0.12, attack: 0.01 });
     tone(rig, { type: 'sine', f0: 880, f1: 1760, start: 0.4, dur: 0.09, gain: 0.12, attack: 0.003 });
-    [1319, 1661, 1976].forEach((f, i) => chime(rig, { f, start: 0.5 + i * 0.06, dur: 0.4, gain: 0.05 }));
+    for (let i = 0; i < 2; i++) coinClink(rig, { start: 0.5 + i * 0.07, gain: 0.1 });
   },
   // 奪ったアイテムを、敵が甘く使う：ふわっと広がる和音と鼓動
   snatchUse(rig) {
@@ -51,9 +50,8 @@ export const MONEY_SYNTH = {
   fallSting(rig) {
     const k = rig.params?.k ?? 0.5;
     const dur = 1.2 + 1.0 * k;
-    for (const [f, d] of [[330, 0], [392, 4], [262, -3]]) {
-      vib(rig, { type: 'sawtooth', f0: f, f1: f * 0.75, dur, gain: 0.025 + 0.02 * k, attack: 0.25, vibHz: 4.5, vibDepth: 4 + d });
-    }
+    hum(rig, { start: 0.1, dur: dur * 0.7, f: 262, bend: 0.75, gain: 0.05 + 0.03 * k, shape: 'u', breathy: 0.9 });   // 2026-12-29：三つの合成音が下がる和音をやめて、力の抜けた声ひとつに
+    breath(rig, { start: 0.2, dur: dur * 0.8, gain: 0.07 + 0.04 * k, mouth: 0.5 });
     noise(rig, { filter: 'lowpass', f0: 1400, f1: 300, q: 0.8, dur, gain: 0.12 + 0.08 * k, attack: 0.4 });
     tone(rig, { type: 'sine', f0: 98, f1: 49, start: 0.2, dur: dur * 0.9, gain: 0.18 + 0.15 * k, attack: 0.2 });
     tone(rig, { type: 'triangle', f0: 70, f1: 44, start: dur * 0.5, dur: 0.3, gain: 0.3, attack: 0.004 });
@@ -106,7 +104,9 @@ export const MONEY_SYNTH = {
     whoosh(rig, { f0: 600, f1: 3000, dur: 0.35, gain: 0.22, q: 0.8 });
     whoosh(rig, { f0: 800, f1: 3600, start: 0.08, dur: 0.35, gain: 0.18, q: 0.8 });
     tone(rig, { type: 'triangle', f0: 180, f1: 55, start: 0.32, dur: 0.35, gain: 0.45, attack: 0.003 });
-    [784, 988, 1319].forEach((f, i) => chime(rig, { f, start: 0.36 + i * 0.05, dur: 0.8, gain: 0.08 }));
+    skinHit(rig, { start: 0.32, gain: 0.3, body: 1.1 });
+    skinHit(rig, { start: 0.38, gain: 0.24, body: 0.9 });   // ふたりぶん
+    breath(rig, { start: 0.44, dur: 0.5, gain: 0.08, mouth: 0.5 });
     heartbeat(rig, { start: 0.5, gain: 0.55 });
   },
   // 足音（軽い靴音）。params.side で左右の足の高さを少し変える
@@ -127,10 +127,14 @@ export const MONEY_SYNTH = {
     heartbeat(rig, { start: 0, gain: 0.55 });
     vib(rig, { f0: 220, f1: 330, dur: 0.6, gain: 0.07, attack: 0.2, vibHz: 7, vibDepth: 8 });
   },
-  // 誘いを受け入れた
+  // 誘いを受け入れた・誘う技が当たった（いちばん多くの技が使う）
   temptAccept(rig) {
-    [1568, 1319, 1047, 880].forEach((f, i) => chime(rig, { f, start: i * 0.08, dur: 0.7, gain: 0.07 }));
-    noise(rig, { f0: 1200, f1: 700, q: 0.8, start: 0.1, dur: 0.6, gain: 0.1, attack: 0.25 });
+    // 2026-12-29：下りてくる鈴 4 つ（240 の技の当たりの音だった。電子音の「テレレレ」）をやめて、耳もとの甘い息に
+    breath(rig, { dur: 0.2, gain: 0.07, inhale: true, mouth: 0.4 });
+    breath(rig, { start: 0.2, dur: 0.62, gain: 0.13, mouth: 0.5 });
+    syllables(rig, { start: 0.28, count: 3, gap: 0.12, f0: 2900, spread: 600, q: 4, gain: 0.06 });
+    noise(rig, { filter: 'lowpass', f0: 700, f1: 260, q: 0.9, start: 0.16, dur: 0.55, gain: 0.12, attack: 0.18 });   // むわっと、あたたかい
+    heartbeat(rig, { start: 0.34, gain: 0.26 });
   },
   // 蓄積の警告（3）
   conditionWarn(rig) {
@@ -173,14 +177,14 @@ export const MONEY_SYNTH = {
   },
   // ステージクリア（2026-11-22）：ハートがはじけるきらめきと、甘く明るい上昇の和音・鼓動（約 2.5 秒）
   stageClear(rig) {
-    sparkle(rig, { count: 10, spread: 0.5, base: 1568, gain: 0.06 });
+    sparkle(rig, { count: 10, spread: 0.5, base: 1568, gain: 0.06, notes: true });
     [523, 659, 784, 1047].forEach((f, i) => chime(rig, { f, start: 0.1 + i * 0.12, dur: 1.4, gain: 0.1 }));
     [698, 880, 1047, 1397].forEach((f, i) => chime(rig, { f, start: 0.75 + i * 0.05, dur: 1.8, gain: 0.08, bright: 1.2 }));
     [1047, 1319, 1568, 2093].forEach((f, i) => chime(rig, { f, start: 1.1 + i * 0.03, dur: 2.0, gain: 0.07 }));
     vib(rig, { type: 'triangle', f0: 262, f1: 262, start: 0.7, dur: 1.8, gain: 0.06, attack: 0.3, vibHz: 5, vibDepth: 5 });
     heartbeat(rig, { start: 0.7, gain: 0.5 });
     heartbeat(rig, { start: 1.5, gain: 0.4 });
-    sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 2093, gain: 0.05 });
+    sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 2093, gain: 0.05, notes: true });
   },
   // レベルが下がった（甘く沈む鐘と鼓動）
   levelDown(rig) {
@@ -192,7 +196,8 @@ export const MONEY_SYNTH = {
   },
   // 魔法陣のうなり
   glyphHum(rig) {
-    vib(rig, { type: 'triangle', f0: 330, dur: 0.9, gain: 0.07, attack: 0.3, vibHz: 9, vibDepth: 4 });
-    sparkle(rig, { start: 0.1, count: 3, spread: 0.4, gain: 0.04 });
+    vib(rig, { type: 'triangle', f0: 98, dur: 0.95, gain: 0.12, attack: 0.3, vibHz: 7, vibDepth: 3 });
+    noise(rig, { filter: 'lowpass', f0: 240, f1: 460, q: 2.2, dur: 0.95, gain: 0.14, attack: 0.5 });
+    sparkle(rig, { start: 0.1, spread: 0.4, gain: 0.05 });
   }
 };

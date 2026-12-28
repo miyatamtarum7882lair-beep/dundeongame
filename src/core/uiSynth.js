@@ -50,11 +50,12 @@ export const UI_SYNTH = {
     tone(rig, { f0: f * 0.9, f1: f, dur: 0.05, gain: 0.08, attack: 0.002 });
     chime(rig, { f: f * 2, start: 0.02, dur: 0.25, gain: 0.035 });
   },
-  /** 数が増えていく（女の子の成長カードの Lv・吸う力）：ちり、ちり。step で上がる。相手が育つ＝こちらの損なので、少し翳りのある音 */
+  /** 数が増えた（女の子の成長カードの、行ごと）：とくっ。相手が育つ＝こちらの損なので、低く、下の行ほど少し重い。2026-12-29：行ごとに上がる音階をやめた */
   growTick(rig) {
-    const f = stepF(659, rig.params?.step ?? 0);
-    tone(rig, { type: 'triangle', f0: f, f1: f * 0.985, dur: 0.06, gain: 0.06, attack: 0.002 });
-    tone(rig, { type: 'sine', f0: f * 1.189, dur: 0.09, gain: 0.03, attack: 0.004 });   // 短 3 度（翳り）
+    const w = clamp01((rig.params?.step ?? 0) / 6);
+    tone(rig, { type: 'sine', f0: 128, f1: 66, dur: 0.13, gain: 0.2 + 0.08 * w, attack: 0.004 });
+    noise(rig, { filter: 'lowpass', f0: 900, f1: 260, q: 1.2, dur: 0.06, gain: 0.1, attack: 0.003 });
+    noise(rig, { filter: 'bandpass', f0: 2300, f1: 1500, q: 1.4, start: 0.012, dur: 0.05, gain: 0.05, attack: 0.004 });   // 小さな手ざわり
   },
   /** 取った・選んだ（レリック・レアスキル・装備）：明るく上がる 2 音とハートのきらめき */
   uiGain(rig) {
@@ -111,6 +112,6 @@ export const UI_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 2400, f1: 3600, q: 2, dur: 0.12, gain: 0.05, attack: 0.01 });
     heartbeat(rig, { start: 0.08, gain: 0.35 });
     heartbeat(rig, { start: 0.36, gain: 0.25 });
-    [880, 740, 622].forEach((f, i) => chime(rig, { f, start: 0.2 + i * 0.12, dur: 0.8, gain: 0.045, bright: 0.6 }));
+    chime(rig, { f: 622, start: 0.2, dur: 0.9, gain: 0.05, bright: 0.5 });
   }
 };

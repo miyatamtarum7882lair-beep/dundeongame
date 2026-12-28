@@ -517,7 +517,7 @@ export const bindPulseMethods = {
     // 記録はまとめて（3 秒ごと）
     b.logMp = (b.logMp ?? 0) + amount;
     b.logSec = (b.logSec ?? 0) + durationSec;
-    // 2026-12-28：吸われているあいだ、その子のふしが、ときどき耳元で（はじめは 6 秒ごと。長く捕まっているほど、間が短い）
+    // 2026-12-28：吸われているあいだ、その子の息と吸い上げが、ときどき耳元で（はじめは 6 秒ごと。長く捕まっているほど、間が短い）
     b.tuneSec = (b.tuneSec ?? 0) + durationSec;
     if (!P.minor && b.tuneSec >= Math.max(3.6, 6 - 0.4 * (b.tuneN ?? 0))) {
       b.tuneSec = 0;
