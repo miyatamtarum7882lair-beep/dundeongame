@@ -1,9 +1,9 @@
 {
-  "frameW": 188,
-  "frameH": 194,
+  "frameW": 194,
+  "frameH": 201,
   "scale": 2,
-  "padTop": 2,
-  "frameCount": 42,
+  "padTop": 9,
+  "frameCount": 58,
   "tags": {
     "idle": {
       "from": 0,
@@ -112,7 +112,75 @@
       "to": 41,
       "fps": 3,
       "loop": true
+    },
+    "walk_diag_down": {
+      "from": 42,
+      "to": 45,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 46,
+      "to": 49,
+      "fps": 6,
+      "loop": true
+    },
+    "stand_diag_down": {
+      "from": 50,
+      "to": 50,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_side": {
+      "from": 51,
+      "to": 51,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_diag_up": {
+      "from": 52,
+      "to": 52,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_up": {
+      "from": 53,
+      "to": 53,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a": {
+      "from": 54,
+      "to": 54,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a_diag": {
+      "from": 55,
+      "to": 55,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b": {
+      "from": 56,
+      "to": 56,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b_diag": {
+      "from": 57,
+      "to": 57,
+      "fps": 1,
+      "loop": true,
+      "made": true
     }
   },
-  "walkDx": {"11":2,"13":-2}
+  "walkDx": {"4":-3,"5":-3,"7":4,"9":-3,"13":-2,"43":15,"45":7,"47":-9,"49":-21}
 }

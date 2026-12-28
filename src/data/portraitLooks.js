@@ -95,7 +95,7 @@ export const PORTRAIT_EYES = {
  * まつ毛に色のある子（2026-12-29。利用者：まつ毛にも色があると個性が出る。ただし、人数は少なめ）
  *   name 色の名前・color 上まつげの帯・deep 虹彩に触れる下のふち（濃い色。目の形がぼやけないように）・why その色のわけ
  *   決まり：LASH_MAX 人まで。同じ色の子を作らない。瞳と同じ色・髪の緑・背景のマゼンタに近い色にしない。片目や両目が隠れる子には付けない
- *   いま新しい絵が入っている子（桃色吐息小悪魔・おひめさま）は、絵も塗りかえてある。ほかの子は、これから描く絵の依頼文に入る
+ *   いま新しい絵が入っている子（桃色吐息小悪魔・おひめさま・黄金の女帝）は、絵も塗りかえてある。ほかの子は、これから描く絵の依頼文に入る
  */
 export const LASH_MAX = 6;
 export const LASH_COLOR = {
@@ -150,10 +150,11 @@ export const BACK_IDLE = new Set(['fallenDancer', 'peachGal', 'hipOnee', 'hipThi
  *   描いた 1 コマ（右足を前）とその左右反転だけで歩かせる（tools/build-sprite.mjs）
  */
 export const BACK_IDLE_WALK_DOWN = ['d1', '=1', '~1', '~1'];
-/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
+/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子と、召喚だけで出る 7 人）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
 export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly',
   'thiefChan', 'fallenSister', 'pinkBreathImp', 'plumpGal', 'sweetOnee.long', 'jitoMaid.short', 'bustSuccubus.long',
-  'bustOnee', 'nekoMaid', 'nigiIdol', 'princess', 'sexyBunny', 'soleImp', 'thighBunny', 'traineeSuccubus']);
+  'bustOnee', 'nekoMaid', 'nigiIdol', 'princess', 'sexyBunny', 'soleImp', 'thighBunny', 'traineeSuccubus',
+  'goldEmpress', 'hornNun', 'moonWolf', 'roseBride', 'tailMaw', 'throneHips', 'tongueFiend']);
 /**
  * 髪・帽子が左右でちがう絵（<ID>.<髪型>）：歩き（正面・背面）の反対の足のコマは、腰から下だけを左右反転する（全部を反転すると、横で結んだ髪や帽子の先が、1 歩ごとに左右へ入れ替わる）
  *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり（脚まで下げると、太ももの明るい所に段ができる）
@@ -163,4 +164,5 @@ export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b
   'sweetOnee.long': [0.64, 0.76], 'sweetOnee.short': [0.64, 0.76], 'peachGal.long': [0.6, 0.65], 'peachGal.short': [0.6, 0.65], 'fallenDancer.pony': [0.64, 0.76],
   'kissDevil.long': [0.62, 0.74], 'kissDevil.short': [0.62, 0.74],
   'bustOnee.side': [0.66, 0.78], 'hipOnee.long': [0.62, 0.74], 'hipOnee.updo': [0.64, 0.76], 'hipThief.pony': [0.58, 0.66], 'hipThief.short': [0.58, 0.66],
-  'nekoMaid.bob': [0.64, 0.76], 'nekoMaid.twin': [0.64, 0.76], 'sexyBunny.pony': [0.6, 0.68] };
+  'nekoMaid.bob': [0.64, 0.76], 'nekoMaid.twin': [0.64, 0.76], 'sexyBunny.pony': [0.6, 0.68],
+  'goldEmpress.b': [0.45, 0.7], 'roseBride.a': [0.66, 0.78], 'roseBride.b': [0.66, 0.72], 'tailMaw.a': [0.62, 0.74], 'tailMaw.b': [0.62, 0.74], 'tongueFiend.a': [0.6, 0.72], 'tongueFiend.b': [0.6, 0.72] };

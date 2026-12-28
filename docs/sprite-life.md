@@ -40,6 +40,7 @@
 
 - 待機も横も：throneHips（目隠し）・npcScholar（眼鏡）
 - 横を向いたときだけ：seniorWitch・dragonMiko.b・clawFiend・gooGirl・whiteSucc（髪で目が隠れる）
+- 横の立ち姿だけ：moonWolf.b（はじめから目をつぶっている。月狼は、待機も片目をつぶっているので、開いている目だけ動く）
 - 抱きついた姿だけ：もともと目を閉じて笑っている絵（bustOnee.loose・fallenMage・fallenMonk.b・fallenPriest.a・hipThief.short・soleImp.long）
 
 ## 重さ

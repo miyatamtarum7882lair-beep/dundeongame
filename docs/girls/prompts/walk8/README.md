@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**94 人・374 枚**（1 つ目の髪型だけなら 188 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 28 人。
+残り：**87 人・346 枚**（1 つ目の髪型だけなら 174 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 35 人。
 
 ## 頼みかた
 
@@ -78,16 +78,6 @@
 - [桃角のサキュバス（peachHorn）](peachHorn.md)：4 枚（髪型 2 つ）
 - [紫角のサキュバス（violetHorn）](violetHorn.md)：4 枚（髪型 2 つ）
 - [桃色の聖女（pinkSaint）](pinkSaint.md)：4 枚（髪型 2 つ）
-
-### 召喚の子（7 人・28 枚）
-
-- [舌の大悪魔（tongueFiend）](tongueFiend.md)：4 枚（髪型 2 つ）
-- [角の背教シスター（hornNun）](hornNun.md)：4 枚（髪型 2 つ）
-- [黄金の女帝（goldEmpress）](goldEmpress.md)：4 枚（髪型 2 つ）
-- [目かくしの玉座（throneHips）](throneHips.md)：4 枚（髪型 2 つ）
-- [薔薇園の花嫁（roseBride）](roseBride.md)：4 枚（髪型 2 つ）
-- [夜の銀狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
-- [尾の口のサキュバス（tailMaw）](tailMaw.md)：4 枚（髪型 2 つ）
 
 ### 東洋のステージの女の子（6 人・24 枚）
 
@@ -178,3 +168,10 @@
 - [にぎにぎアイドル（nigiIdol）](nigiIdol.md)：4 枚（髪型 2 つ）
 - [むちももバニー（thighBunny）](thighBunny.md)：4 枚（髪型 2 つ）
 - [おひめさま（princess）](princess.md)：4 枚（髪型 2 つ）
+- [舌の大悪魔（tongueFiend）](tongueFiend.md)：4 枚（髪型 2 つ）
+- [角の背教シスター（hornNun）](hornNun.md)：4 枚（髪型 2 つ）
+- [黄金の女帝（goldEmpress）](goldEmpress.md)：4 枚（髪型 2 つ）
+- [目かくしの玉座（throneHips）](throneHips.md)：4 枚（髪型 2 つ）
+- [薔薇園の花嫁（roseBride）](roseBride.md)：4 枚（髪型 2 つ）
+- [夜の銀狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
+- [尾の口のサキュバス（tailMaw）](tailMaw.md)：4 枚（髪型 2 つ）
