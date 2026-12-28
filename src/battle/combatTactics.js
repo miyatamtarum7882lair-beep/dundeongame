@@ -8,7 +8,7 @@ import { chebyshev, bfsDistances, AROUND8 } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
-import { pick, nowSec } from '../core/util.js';
+import { pick, nowSec, pickLine } from '../core/util.js';
 
 const T = (c) => c.B.girlTactics;
 const has = (list, u) => Boolean(list?.includes?.(u?.speciesId));
@@ -275,7 +275,7 @@ export const tacticsMethods = {
     const fy = sgn(d.dx) * side;
     const ear = fx ? (fx > 0 ? 'R' : 'L') : side > 0 ? 'R' : 'L';
     this.save.currentRun.mimic = { by: e.id, dx: fx, dy: fy, until: (this.exp.turnCount ?? 0) + C.turns, ear };
-    const voice = C.lines[Math.floor(Math.random() * C.lines.length)];
+    const voice = pickLine(C.lines);
     const hb = this.body(hero);
     this.emit('se', { id: 'mimicCall', ear, gain: 1 });
     this.fx({ type: 'callout', x: hb.x + (ear === 'R' ? 170 : -170), y: this.head(hero).y - 40, text: voice, color: '#ffffff', size: 18, life: 1.8, wobble: 0, rise: 4 });

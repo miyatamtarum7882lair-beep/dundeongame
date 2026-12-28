@@ -5,7 +5,8 @@ import { GIRL5_TABLE as STAGE5_TABLE } from '../stage5Girls.js';
 import { SUMMON_DIALOGUE_SPEC, SUMMON_MID } from './summon.js';   // 召喚の子（2026-12-12）も
 import { EAST_DIALOGUE_SPEC, EAST_MID } from './east.js';   // 東洋の町の子（2026-12-15）も
 import { ACADEMY_DIALOGUE_SPEC, ACADEMY_MID } from './academy.js';   // サキュバス学園の子（2026-12-18）も
-import { skillLinesOf, D } from './shortForm.js';
+import { skillLinesOf, mergeMore, D } from './shortForm.js';
+import { STAGE5_MORE } from './stage5More.js';   // 足した台詞（2026-12-28）
 
 const RAW = {
   // 女王さま：高慢で、ほめるのも罰するのも同じ笑顔
@@ -384,8 +385,8 @@ for (const [id, d] of Object.entries(ACADEMY_DIALOGUE_SPEC)) if (STAGE5_TABLE[id
 Object.assign(MID, SUMMON_MID, EAST_MID, ACADEMY_MID);
 for (const [id, list] of Object.entries(MID)) if (RAW[id]) RAW[id].lines.mid = list;
 
-export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {
+export const STAGE5_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, mergeMore({
   ...d,
   choice: { skillId: STAGE5_TABLE[id].skills.find((s) => s[3] === 'ask')[0], ...d.choice },
   skillLines: skillLinesOf(STAGE5_TABLE[id])
-}]));
+}, STAGE5_MORE[id])]));

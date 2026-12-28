@@ -15,6 +15,7 @@ const { keepFloor, readKeep, dropKeep, inUnfinishedRun, keepText, writeKeepText 
 const { Exploration } = await import('../src/dungeon/exploration.js');
 const { createStageFlow } = await import('../src/ui/stageFlow.js');
 const { STAGES } = await import('../src/data/stages.js');
+const { forgetSaid } = await import('../src/core/freshPick.js');
 
 const no = () => {};
 const seeded = (a) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -23,7 +24,7 @@ function boot(save) {
   const exp = new Exploration(B, save);
   const c = exp.combat;
   const g = { save, exp, c, seedAt: null, logs: [] };
-  exp.on('floorKeep', ({ floor }) => { keepFloor(save, exp, floor); if (g.seedAt != null) Math.random = seeded(g.seedAt); });
+  exp.on('floorKeep', ({ floor }) => { keepFloor(save, exp, floor); if (g.seedAt != null) { Math.random = seeded(g.seedAt); forgetSaid(); } });   // 最近言った文（せりふの選び方）も、そろえる
   exp.on('defeatStart', dropKeep);
   exp.on('stageClear', dropKeep);
   const flow = createStageFlow({

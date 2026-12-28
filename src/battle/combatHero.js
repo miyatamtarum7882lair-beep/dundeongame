@@ -20,6 +20,7 @@ import { heroAttackUpMul, heroKeyBladeCrit } from './heroUps.js';
 
 import { rareOn } from './rareSkill.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
+import { pickLine } from '../core/util.js';
 
 export const heroMethods = {
   // ---- 主人公の行動 ----
@@ -405,7 +406,7 @@ export const heroMethods = {
     this.emit('se', { id: 'heartPop', tx: enemy.tx, ty: enemy.ty, delay: d + 0.12 });
     const lines = TOUCH_GEAR_LINES[attr] ?? TOUCH_GEAR_LINES.bust;
     this.later(d + 0.35, () => {
-      if (this.exp.units.includes(enemy)) this.speak(enemy, lines[Math.floor(Math.random() * lines.length)]);
+      if (this.exp.units.includes(enemy)) this.speak(enemy, pickLine(lines));
     });
     this.emit('log', 'gearTouch', { name: enemy.name, item: gear.name, attr: label });
   },

@@ -23,7 +23,7 @@ import {
   FALLEN_ABILITIES, ADVENTURER_FAN_LINES, ADVENTURER_GIFTS, advRank,
   ADVENTURER_CAUGHT, ADVENTURER_DRAIN_LINES, ADVENTURER_WATCH_LINES, ADVENTURER_EMPTY_LINES, ADVENTURER_FALL_LINES
 } from '../data/adventurers.js';
-import { pick } from '../core/util.js';
+import { pick, pickLine } from '../core/util.js';
 
 const between = ([a, b]) => a + Math.random() * (b - a);
 /** 堕ちた子（元・冒険者） */
@@ -129,7 +129,7 @@ export const adventurerMethods = {
         this.companionSay?.(a, 'caught');
         st.perilBrink = false;
         this.companionPerilSe?.(a, 'caught', 0.35 + 0.4 * ((this.companionKegare?.(st.companion) ?? 0) / 100), { by: e });   // 仲間の危機（2026-12-07）：見えていなくても、呼ぶ声が届く
-        this.later(0.8, () => { if (st.companion === 'mage' && this.isWitch?.(e)) this.speak(e, WITCH_LINES.bind[Math.floor(Math.random() * WITCH_LINES.bind.length)]); else this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'); });
+        this.later(0.8, () => { if (st.companion === 'mage' && this.isWitch?.(e)) this.speak(e, pickLine(WITCH_LINES.bind)); else this.companionBully?.(e, a, e.girlLover ? 'lover' : 'bind'); });
         this.later(1.4, () => { if (a.adv.binders.length) this.companionLureOffer?.(a, e); });
       }
       else this.speak(a, pick(ADVENTURER_CAUGHT[st.def.sex] ?? ADVENTURER_CAUGHT.man));

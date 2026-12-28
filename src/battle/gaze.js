@@ -7,7 +7,7 @@ import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul } from './drainLevel.js';
 import { ATTRS } from '../data/enemies.js';
 import { hasAbility } from './combatAdventurer.js';
-import { pick } from '../core/util.js';
+import { pick, pickLine } from '../core/util.js';
 
 // 一枚絵のチャームポイントに触れてしまったときの、その子の声
 const TOUCH_LINES = {
@@ -140,7 +140,7 @@ export class Gaze {
     c.emit('se', { id: 'heartPop', delay: 0.2, tx: unit.tx, ty: unit.ty });
     c.emit('drainPulse', { strength: 1 });
     const lines = TOUCH_LINES[attr] ?? TOUCH_LINES.all;
-    c.later(0.5, () => { if (c.exp.units.includes(unit)) c.speak(unit, lines[Math.floor(Math.random() * lines.length)]); });
+    c.later(0.5, () => { if (c.exp.units.includes(unit)) c.speak(unit, pickLine(lines)); });
     // 触れた手から、魔力と経験値が吸い出される
     const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * T.mpRate * mul)));
     hs.mp -= mp;

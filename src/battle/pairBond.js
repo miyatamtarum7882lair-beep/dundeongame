@@ -526,7 +526,7 @@ export class PairBonds {
     pair.sharedAge = 0;
     const [teller, listener] = Math.random() < 0.5 ? [pair.a, pair.b] : [pair.b, pair.a];
     const lines = WEAK_LINES[attr] ?? WEAK_LINES.mouth;
-    const pick = lines[Math.floor(Math.random() * lines.length)];
+    const pick = pickLine(lines);
     c.later(0.3, () => { if (c.exp.units.includes(teller)) c.speak(teller, pick[0]); });
     c.later(1.6, () => { if (c.exp.units.includes(listener)) c.speak(listener, pick[1]); });
     // カモの噂：カモ度の高い子が、もう一人に教える
@@ -535,7 +535,7 @@ export class PairBonds {
     const [hi, lo] = sa >= sb ? [pair.a, pair.b] : [pair.b, pair.a];
     if (markTier(Math.max(sa, sb), c.B) !== 'stranger' && pair.a.speciesId !== pair.b.speciesId) {
       c.emit('learning', recordMarkEvent(c.p, lo.speciesId, 'beatenDown', c.B));
-      c.later(2.8, () => { if (c.exp.units.includes(hi)) c.speak(hi, KAMO_RUMOR[Math.floor(Math.random() * KAMO_RUMOR.length)]); });
+      c.later(2.8, () => { if (c.exp.units.includes(hi)) c.speak(hi, pickLine(KAMO_RUMOR)); });
       c.emit('log', 'kamoRumor', { a: hi.name, b: lo.name });
     }
     const mid = this.mid(pair);
@@ -721,7 +721,7 @@ export class PairBonds {
     c.fx({ type: 'burst', delay: 0.25, x: mid.x, y: mid.y + attrY, shapes: ['heart', 'heartLine'], colors: [ta.main, tb.main, '#ff2d86'], count: 10 + Math.round(10 * k), speed: [90, 200], size: [6, 10], life: 0.9, glow: true });
     c.fx({ type: 'ring', x: mid.x, y: mid.y + attrY, r: 18 + 16 * k, squash: pair.attrs[0] === 'bust' ? 0.7 : 1, color: ta.main, width: 3, alpha: 0.5 + 0.3 * k, life: 0.4 });
     {
-      const text = look.texts[Math.floor(Math.random() * look.texts.length)];
+      const text = pickLine(look.texts);
       c.fx({ type: 'callout', x: mid.x + (Math.random() - 0.5) * 50, y: mid.y + attrY - 40, text, color: Math.random() < 0.5 ? ta.main : tb.main, size: 20 + 10 * k, life: 1.6, wobble: 0.08 });
     }
     c.emit('se', { id: 'pairRub', tx: pair.a.tx, ty: pair.a.ty, gain: 0.6 + 0.5 * k, params: { attr: pair.attrs[0], progress: k } });
@@ -852,10 +852,10 @@ export class PairBonds {
     c.fx({ type: 'callout', delay: 0.9, x: mid.x, y: mid.y + 124, text: `完遂の高揚♡　HP 全回復・しばらく吸う量 ×${(this.B.completeFeverMul ?? 1).toFixed(2)}`, color: '#ffd36b', size: 18, life: 2.4 });
     c.emit('se', { id: 'climaxExtend', delay: 0.5, gain: 0.9 });
     c.later(0.4, () => {
-      if (c.exp.units.includes(a)) c.speak(a, pickLine(['す〜……きっ♡ すきすきすきすき……♡', 'はぁ……♡ いっぱい、混ざっちゃった', 'ん……とけちゃった。ふたりで、ひとつみたい']));
+      if (c.exp.units.includes(a)) c.speak(a, pickLine(['す〜……きっ♡ すきすきすきすき……♡', 'はぁ……♡ いっぱい、混ざっちゃった', 'ん……とけちゃった。ふたりで、ひとつみたい', 'ふたりだと、こんなに早いんだね', 'ね、見てた？ ……ずっと、見てたよね', 'まだ、ぽかぽかしてる♡']));
     });
     c.later(1.2, () => {
-      if (c.exp.units.includes(b)) c.speak(b, pickLine(['これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？', 'ぜんぶ見てたよね？ ……次は、あなたで同じこと、しよ', 'ふふ、二人とも強くなっちゃった。止めなかったせいだよ？', '見せつけるの、気持ちよかった♡ 次は、まんなかにあなたを入れて、ね']));
+      if (c.exp.units.includes(b)) c.speak(b, pickLine(['これで、二人いっしょに……♡ ねえ、次はあなたの番だよ？', 'ぜんぶ見てたよね？ ……次は、あなたで同じこと、しよ', 'ふふ、二人とも強くなっちゃった。止めなかったせいだよ？', '見せつけるの、気持ちよかった♡ 次は、まんなかにあなたを入れて、ね', '止めに来るかなって、ちょっと待ってたのに', 'ふたりぶんの力、どこに使おっか。……決まってるよね♡', '見物料は、あとで、たっぷりもらうね']));
     });
     c.fx({ type: 'callout', delay: 1.6, x: mid.x, y: mid.y + 108, text: `二人とも、強くなった（吸う量 ×${(power * (pair.combo ? this.B.comboRub?.powerMul ?? 1 : 1)).toFixed(2)}）`, color: tb.main, size: 18, life: 1.8 });
     c.fx({ type: 'speedLines', x: mid.x, y: mid.y, color: ta.main, count: 60, alpha: 0.5 });

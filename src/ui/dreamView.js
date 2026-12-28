@@ -3,6 +3,7 @@
 import { DREAM_CHOICES, DREAM_INTRO } from '../battle/dream.js';
 import { isSpriteArt } from './girlArt.js';
 import { el } from './uiKit.js';
+import { pickLine } from '../core/util.js';
 
 const PINK = '#ff4fa3';
 
@@ -72,7 +73,7 @@ export function openDreamView(o) {
   const side = el('div', '', { flex: '1', minWidth: '320px', maxWidth: '560px' });
   side.append(el('div', '― 夢 ―', { color: '#ffb9dc', letterSpacing: '.3em', marginBottom: '6px' }));
   side.append(el('div', o.name, { fontSize: '26px', fontWeight: 'bold', color: o.theme.main, textShadow: `0 0 12px ${o.theme.main}` }));
-  const line = el('div', `「${DREAM_INTRO[Math.floor(Math.random() * DREAM_INTRO.length)]}」`, {
+  const line = el('div', `「${pickLine(DREAM_INTRO)}」`, {
     fontSize: '19px', lineHeight: '1.7', margin: '14px 0 20px', color: '#fff0f7'
   });
   side.append(line);

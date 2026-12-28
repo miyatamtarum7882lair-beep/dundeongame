@@ -9,6 +9,7 @@
 //     離れるとき、ちゅぽんっ♡ とハート。画面は揺らさない・点滅しない
 import { drawOnoma } from './onoma.js';
 import { heart } from './drawKit.js';
+import { pickLine } from '../core/util.js';
 
 const SUCK_WORDS = ['ちゅうう♡', 'ずぞぞっ♡', 'ちゅるるっ♡', 'んく、んく♡'];
 
@@ -33,7 +34,7 @@ export class FinGauge {
       if (!this.lips) this.lips = { color: ev.color ?? '#ff6fb5', k: 0, on: true, press: 0, pop: 0 };
       this.lips.press = 1;
       for (let i = 0; i < 14; i++) this.motes.push({ u: -Math.random() * 0.5, y: (Math.random() - 0.5) * 0.7, s: 1.2 + Math.random() * 1.8, t: 0, life: 0.9 + Math.random() * 0.3 });
-      this.words.push({ text: SUCK_WORDS[Math.floor(Math.random() * SUCK_WORDS.length)], t: 0, size: 17 });
+      this.words.push({ text: pickLine(SUCK_WORDS), t: 0, size: 17 });
     } else if (ev.phase === 'end') {
       if (this.lips) {
         this.lips.on = false;

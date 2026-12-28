@@ -6,6 +6,7 @@
 //   見つかった瞬間（noticeCheck。dungeon/exploration.actEnemy から）：その子が初めて主人公に気づくと、頭の上に「♡！」・短い刺しの音。
 //     その番は止まる（逃げるか受けるかを決める 1 ターン）。forgetTurns ターン気づかないままなら、また「見つかる」ことがある
 import { chebyshev } from '../dungeon/gridMath.js';
+import { pickLine } from '../core/util.js';
 
 const NOTICE_LINES = ['……見ーつけた♡', 'あ、いた♡', 'ねえ、どこ行くの？', '逃げても、いいよ？ ……追いかけるの、好きだから', 'そこにいたんだ♡', 'こそこそしてたでしょ？ ぜんぶ見えてたよ', 'あ、目が合った……もう、知らんぷりできないね', 'いいにおいがすると思ったら、やっぱり'];
 
@@ -64,7 +65,7 @@ export const threatMethods = {
       this.emit('se', { id: 'noticeSting', tx: e.tx, ty: e.ty, gain: 0.9 });
     }
     e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
-    if (Math.random() < N.lineChance) this.later(0.25, () => { if (this.exp.units.includes(e)) this.speak(e, NOTICE_LINES[Math.floor(Math.random() * NOTICE_LINES.length)]); });
+    if (Math.random() < N.lineChance) this.later(0.25, () => { if (this.exp.units.includes(e)) this.speak(e, pickLine(NOTICE_LINES)); });
     this.emit('noticed', { unit: e });
     return Boolean(N.pause);
   }

@@ -6,6 +6,7 @@
 //     ツケが残ったまま台を離れると、取り立て：我慢が削れ、階の女の子たちが追ってくる
 //   負けたとき：その絵柄（チャームポイント）・その色の子に、責められる（我慢が削れる。その子が階にいれば、寄ってくる）
 //   数値は balance.js の casino
+import { pickLine } from '../core/util.js';
 
 export const SLOT_SYMBOLS = ['bust', 'hip', 'foot', 'hand', 'mouth', 'heart'];
 
@@ -92,7 +93,7 @@ export function punish(c, { attr = null, girlId = null, bet = 1, text = '' } = {
     g.lured = true;   // 取り立てに来る
     const spot = c.defeatJoinSpot?.(g);
     if (spot && Math.random() < C.comeChance) c.walkUnitTo?.(g, spot.x, spot.y);   // 取り立てに歩いて来る（2026-12-08：前は、パッと隣へ）
-    c.speak?.(g, PUNISH_LINES[Math.floor(Math.random() * PUNISH_LINES.length)]);
+    c.speak?.(g, pickLine(PUNISH_LINES));
   }
   c.emit('log', 'girlNote', { text: `カジノ：${text}負けた……${g ? `${g.name}に` : ''}責められて、我慢 -${lose}` });
   if (c.mpSpent?.() && g && !c.bound) c.gimmickFinish?.(g, 'カジノの負け');

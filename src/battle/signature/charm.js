@@ -4,6 +4,7 @@ import { charmAttrsOf } from '../../data/charmAttrs.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { CHARM_LOOK } from '../../data/signatures.js';
 import { AWAKE_GOLD } from './common.js';
+import { pickLine } from '../../core/util.js';
 
 export const signatureCharmMethods = {
   // ---------- チャームポイント技 ----------
@@ -142,7 +143,7 @@ export const signatureCharmMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: 'ほら……いっちゃえ♡', color: d.awake ? AWAKE_GOLD : th.main, size: 34, wobble: 0.12, life: 1.8 });
     this.emit('se', { id: 'sigDeclareFire', gain: d.awake ? 1.15 : 1 });
     this.emit('log', 'sigDeclareFire', { name: owner.name });
-    this.speak(owner, ['宣言どおり、だね♡', 'ほら、言ったでしょ？ 我慢なんて、できないって', 'いい子……そのまま、ぜんぶ出しちゃお♡', 'ちゃんと数えたとおり。ぴったりだったね', '抗うって言ってたの、だれだっけ？', '離れれば逃げられたのに……待っててくれたんだ'][Math.floor(Math.random() * 6)]);
+    this.speak(owner, pickLine(['宣言どおり、だね♡', 'ほら、言ったでしょ？ 我慢なんて、できないって', 'いい子……そのまま、ぜんぶ出しちゃお♡', 'ちゃんと数えたとおり。ぴったりだったね', '抗うって言ってたの、だれだっけ？', '離れれば逃げられたのに……待っててくれたんだ']));
     if (d.awake) this.sigAwakeFlourish(owner);
     const from = this.hs.mp;
     const mp = this.afterglowCut(this.mpRoom());

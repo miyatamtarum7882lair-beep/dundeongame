@@ -17,6 +17,7 @@ import { chebyshev } from './gridMath.js';
 import { climbOk } from './levels.js';
 import { TILE, DECO } from './tiles.js';
 import { nearVoid } from './stairHalls.js';
+import { pickLine } from '../core/util.js';
 
 /** 階ごとに残しておく、探索側の値（Exploration のフィールド）。仲間・主人公は残さない */
 const FLOOR_KEYS = [
@@ -211,7 +212,7 @@ export const castleLevelMethods = {
     this.units.push(u);
     L.climbed = (L.climbed ?? 0) + 1;
     const c = this.combat;
-    c.skillSay?.(u, CROSS_LINES.climb[Math.floor(Math.random() * CROSS_LINES.climb.length)], 2.6);
+    c.skillSay?.(u, pickLine(CROSS_LINES.climb), 2.6);
     c.emit?.('log', 'girlNote', { text: `${u.name}が、${sh.side === 'west' ? '西' : '東'}の大階段を上ってきた。追いかけてきたらしい` });
     if (this.map.isVisible(u.tx, u.ty)) c.girlEnter?.(u, { how: 'stairs', from: { x: sh.cx, y: sh.yBot }, h: -34, quiet: true });   // 2026-12-28：段を、1 段ずつ
     else c.emit?.('se', { id: 'gatherSteps', tx: u.tx, ty: u.ty, gain: 0.7 });
@@ -238,7 +239,7 @@ export const castleLevelMethods = {
     L.dropped = (L.dropped ?? 0) + 1;
     L.dropAt = this.turnCount;
     const c = this.combat;
-    c.skillSay?.(u, CROSS_LINES.drop[Math.floor(Math.random() * CROSS_LINES.drop.length)], 2.6);
+    c.skillSay?.(u, pickLine(CROSS_LINES.drop), 2.6);
     c.girlEnter?.(u, { how: 'drop', say: '真上から、降ってきた♡' });   // 2026-12-28：影 → 落ちてくる → 着地（前は、となりに、ぱっと出た）
     c.emit?.('log', 'girlNote', { text: `真上の吹き抜けから、${u.name}が飛び降りてきた` });
   },
@@ -277,7 +278,7 @@ export const castleLevelMethods = {
     if (chebyshev(hero.tx, hero.ty, p.x, p.y) <= CASTLE_LEVEL.watch.holdRange) {
       if (!e.watchSpotted) {
         e.watchSpotted = true;
-        this.combat.speak?.(e, WATCH_SPOT_LINES[Math.floor(Math.random() * WATCH_SPOT_LINES.length)]);
+        this.combat.speak?.(e, pickLine(WATCH_SPOT_LINES));
       }
       return false;
     }
@@ -316,7 +317,7 @@ export const castleLevelMethods = {
     const c = this.combat;
     const hero = this.hero;
     if (this.travel) this.stopTravel?.('見張り');
-    c.speak?.(watcher, WATCH_LINES[Math.floor(Math.random() * WATCH_LINES.length)]);
+    c.speak?.(watcher, pickLine(WATCH_LINES));
     c.emit?.('log', 'girlNote', { text: `${watcher.name}が、大階段の前に立ちふさがっている。倒さないと、上れない` });
     if (!c.bound && !c.defeated && !c.climax?.isClimax?.() && (watcher.watchTollTurn == null || this.turnCount - watcher.watchTollTurn >= W.tollGap)) {
       watcher.watchTollTurn = this.turnCount;
@@ -384,7 +385,7 @@ export const castleLevelMethods = {
     const c = this.combat;
     if (by && this.units.includes(by) && by.hp > 0) {
       const lines = FALL_LINES[reason === 'hug' ? 'hug' : 'push'];
-      c.skillSay?.(by, lines[Math.floor(Math.random() * lines.length)], 2.6);
+      c.skillSay?.(by, pickLine(lines), 2.6);
     }
     const carry = reason === 'hug' && by && this.units.includes(by) && by.hp > 0 ? [by] : [];
     if (carry.length) this.units = this.units.filter((u) => !carry.includes(u));

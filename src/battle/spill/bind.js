@@ -270,7 +270,7 @@ export const spillBindMethods = {
     const th = this.theme(v);
     this.fx({ type: 'flow', from: this.head(u), to: this.head(v), shapes: ['lips', 'heart', 'dot'], colors: [th.main, '#ffffff', '#ff9fd0'], count: 10, size: [4, 8], life: 0.5, glow: true });
     this.fx({ type: 'callout', delay: 0.15, x: this.body(v).x, y: this.head(v).y - 56, text: `口移し♡　×${M.mul}`, color: th.main, size: 18, life: 1.4, wobble: 0.06 });
-    if (!this.spillGulpQuiet && Math.random() < 0.5) this.speak(u, pick(['はい、あーん……んっ♡ 半分こ、じゃなくて、ぜんぶあげる', 'ん……口移し。この人の、まだあったかいよ', '見てて。あなたのを、この子にあげちゃう']));
+    if (!this.spillGulpQuiet && Math.random() < 0.5) this.speak(u, pick(['はい、あーん……んっ♡ 半分こ、じゃなくて、ぜんぶあげる', 'ん……口移し。この人の、まだあったかいよ', '見てて。あなたのを、この子にあげちゃう', '半分こ、のつもりだったのに。……ぜんぶ渡しちゃった', 'おすそわけ♡ ……もとは、あなたのだけどね', 'わたしはいいから、あなたが先に育って？', '拾ったの、わたしなのに。……もう、あげるってば', 'ほら、落とさないように。……大事なものなんだから', '取り返しにくるなら、いまだよ？ ……はい、遅い♡']));
     this.emit('se', { id: 'kissAir', tx: v.tx, ty: v.ty });
     this.emit('log', 'girlNote', { text: `${u.name}が、拾った${s.kind === 'exp' ? '経験値' : `「${s.name}」`}を、${v.name}に口移しで渡した（${v.name}が ×${M.mul} で育つ）` });
     return v;

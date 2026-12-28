@@ -2,6 +2,7 @@
 // 経験値の濃さと、吸われる光：体のまわりの光・ささやき・キスの跡
 import { drawDensityAura, densityTierOf } from '../densityAura.js';
 import { markStacks } from '../../battle/defeatMarks.js';
+import { pickLine } from '../../core/util.js';
 
 const DENSITY_MURMURS = ['（濃くなりすぎてる……次に捕まったら……）', '（体の奥が、どろっとして……熱い……）', '（だめ……今、捕まったら、ぜんぶ……）', '（匂い、きっと漏れてる……）'];
 const DENSITY_SNIFFS = ['くんくん……♡ すっごく濃い匂い', 'あっちから、どろっどろの匂いがする♡', 'ねえ、そんなに濃くして……誘ってるの？♡', 'いま捕まえたら、すっごいことになりそ♡'];
@@ -33,7 +34,7 @@ export function createDensityMood({ B, save, combat, exploration, battleFx, cloc
     if (densityMood.murmurT <= 0) {
       densityMood.murmurT = A.murmurEverySec;
       const hb = combat.body(hero);
-      combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 70, text: DENSITY_MURMURS[Math.floor(Math.random() * DENSITY_MURMURS.length)], color: '#ff8fc4', size: 17, life: 2.2, rise: 6 });
+      combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 70, text: pickLine(DENSITY_MURMURS), color: '#ff8fc4', size: 17, life: 2.2, rise: 6 });
     }
     densityMood.sniffT -= dt;
     if (densityMood.sniffT <= 0) {
@@ -43,7 +44,7 @@ export function createDensityMood({ B, save, combat, exploration, battleFx, cloc
       const u = near[Math.floor(Math.random() * near.length)];
       if (u) {
         u.lured = true;   // 匂いをたどって、寄ってくる
-        combat.speak(u, DENSITY_SNIFFS[Math.floor(Math.random() * DENSITY_SNIFFS.length)]);
+        combat.speak(u, pickLine(DENSITY_SNIFFS));
         combat.emit('log', 'densityMurmur', { name: u.name });
       }
     }

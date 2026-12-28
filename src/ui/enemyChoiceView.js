@@ -16,7 +16,7 @@
 //   ・「わざと当たる」のボタンは外した。見とれる技は、答えられないまま時間が切れると、その場で当たる
 // 光は点滅させず、ゆっくり強まって弱まる（明滅の刺激を避ける）。
 import { registerWorldCover } from './worldCover.js';
-import { rand } from '../core/util.js';
+import { rand, pickLine } from '../core/util.js';
 import { roundHeartPath } from './drawKit.js';
 import { el, style } from './defeatRecapView.js';
 
@@ -511,7 +511,7 @@ export class EnemyChoiceView {
     // はじめて力をこめたとき：すがってくる
     if (!entry.pleaded && entry.tempt?.plea) {
       entry.pleaded = true;
-      this.say(entry, entry.tempt.plea[Math.floor(Math.random() * entry.tempt.plea.length)], 'plea');
+      this.say(entry, pickLine(entry.tempt.plea), 'plea');
     }
   }
 
@@ -523,7 +523,7 @@ export class EnemyChoiceView {
     // 振り払いかけて、手を止めた
     if (!entry.answer && !entry.slipped && entry.hold > 0.3 && entry.tempt?.slip) {
       entry.slipped = true;
-      this.say(entry, entry.tempt.slip[Math.floor(Math.random() * entry.tempt.slip.length)], 'slip');
+      this.say(entry, pickLine(entry.tempt.slip), 'slip');
       this.showInner(entry, Math.max(1, entry.innerStage));
     }
   }
@@ -534,7 +534,7 @@ export class EnemyChoiceView {
     entry.hovering = on;
     if (on && !entry.hoverSaid && entry.tempt?.hover && entry.elapsed > 0.6) {
       entry.hoverSaid = true;
-      this.say(entry, entry.tempt.hover[Math.floor(Math.random() * entry.tempt.hover.length)], 'hover');
+      this.say(entry, pickLine(entry.tempt.hover), 'hover');
     }
   }
 

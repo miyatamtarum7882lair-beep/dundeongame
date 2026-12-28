@@ -6,6 +6,7 @@
 import { DIR_TABLE, DIR_LABEL, favDir } from '../data/girlDirs.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { lapsDone, webOpenCount, WEB_NODE_TOTAL } from './skillTree.js';
+import { pickLine } from '../core/util.js';
 
 const CFG = (c) => c.B.dirSkill ?? {};
 
@@ -66,7 +67,7 @@ export const directionMethods = {
     }
     this.fx({ type: 'callout', delay: 0.25, x: hb.x + (dir === 'side' ? (e.tx > hero.tx ? 60 : -60) : 0), y: hy - 92, text: `${DIR_LABEL[dir]}${fav ? '（得意な向き）' : ''}：${row.label}`, color: fav ? '#ff4fa3' : th.main, size: fav ? 18 : 15, life: 1.5, wobble: fav ? 0.08 : 0.04 });
     if (fav) this.fx({ type: 'ring', delay: 0.2, x: this.body(e).x, y: this.head(e).y - 4, r: 30, color: '#ff4fa3', width: 3, alpha: 0.85, life: 0.6 });
-    if (fav && Math.random() < 0.3) this.later(0.6, () => { if (this.exp.units.includes(e)) { const L = DIR_LINES[dir] ?? DIR_LINES.front; this.speak(e, L[Math.floor(Math.random() * L.length)]); } });
+    if (fav && Math.random() < 0.3) this.later(0.6, () => { if (this.exp.units.includes(e)) { const L = DIR_LINES[dir] ?? DIR_LINES.front; this.speak(e, pickLine(L)); } });
     return { dir, fav, kind: row.kind };
   },
 

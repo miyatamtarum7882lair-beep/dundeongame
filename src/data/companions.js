@@ -4,6 +4,7 @@
 //   この夢を脱出するために、いっしょに攻略している。守りきれなければ、さらわれる（次の階で救出。助けられなければ、拠点に戻ったとき、もういない）
 //   主人公は話さない（台詞は、ふたりだけ）
 import { RITE_LINES } from './dialogue/companionEvents.js';
+import { pickLine } from '../core/util.js';
 export const COMPANIONS = {
   priest: {
     id: 'priest', name: '僧侶ちゃん', spriteId: 'priest', color: '#ffe9a8', ring: '#ffd36b', glow: '#fff6d6',
@@ -291,7 +292,7 @@ export const BULLY_LINES = {
 export function fallenRiteChoice(name) {
   return {
     skillId: 'fallenRite',
-    intro: RITE_LINES.intro[Math.floor(Math.random() * RITE_LINES.intro.length)],
+    intro: pickLine(RITE_LINES.intro),
     acceptLabel: '……目が離せない',
     resistLabel: `止めに入る（${name}と、ふたりがかり）`,
     acceptLine: 'ふふ……見ていてね。あなたのぜんぶが、わたしのものになるところ♡',
@@ -304,7 +305,7 @@ export function fallenRiteChoice(name) {
 export function companionLureChoice(name) {
   return {
     skillId: 'companionLure',
-    intro: BULLY_LINES.lure[Math.floor(Math.random() * BULLY_LINES.lure.length)],
+    intro: pickLine(BULLY_LINES.lure),
     acceptLabel: '……見とれてしまう',
     resistLabel: `振り払って、${name}を助けに向かう`,
     acceptLine: 'いい子♡ ……あの子の声、聞こえないふりしてようね',

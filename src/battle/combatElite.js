@@ -11,6 +11,7 @@ import { hasAbility } from './combatAdventurer.js';
 import { conditionOfRace } from './economy.js';
 import { styleToughMul } from './enemyStyle.js';
 import { stageCfg } from '../data/stages.js';
+import { pickLine } from '../core/util.js';
 
 // 階段番が引き止めるときの、ひとこと（どの子が言ってもよい形）
 const TOLL_LINES = ['だーめ♡ ここを通るなら、通行料をもらわないと', 'もう次の階？ ……払うもの、払ってからね♡', '階段は、わたしの前を通らないと行けないよ？', 'ただで通れると思った？ ……ひとくち、ちょうだい'];
@@ -440,7 +441,7 @@ export const eliteMethods = {
     e.elite.tollDone = true;
     this.pullToward(e, true);
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
-    this.speak(e, TOLL_LINES[Math.floor(Math.random() * TOLL_LINES.length)]);
+    this.speak(e, pickLine(TOLL_LINES));
     this.emit('log', 'eliteStairToll', { name: e.name });
     const sk = this.finisherSkillOf?.(e);
     if (sk) this.useSkill(e, sk, { choiceResolved: true });

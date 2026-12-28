@@ -17,7 +17,7 @@ import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
-import { pick as pickOne } from '../core/util.js';
+import { pick as pickOne, pickLine } from '../core/util.js';
 import { expFocusOf } from './climax/common.js';
 
 // 女の子のひとこと（どの子が言ってもよい形）
@@ -26,7 +26,7 @@ const ZERO_KISS_LINES = ['この距離なら、ぜったい外さないよ……
 const ZERO_LINES = ['この距離なら、避けられないね♡', 'くっついたまま撃ったら……ぜんぶ当たっちゃう', 'ほら、ゼロ距離。……よけるところ、ないよ♡', '離れて撃つ技も、こうして使うとすごいでしょ？'];
 const WALL_CORNER_LINES = ['ふふ、隅っこに追い詰めちゃった♡ ……ここなら、わたしの独り占め', 'もう、うしろも横も壁だよ？ ……どこにも行けないね', 'ここ、逃げ場ないよ？ ……ゆっくり吸ってあげる♡'];
 const WALL_LINES = ['壁があると、ぎゅーって押し付けやすいね♡', 'ほら、壁とわたしで、はさんじゃった', '壁際って、いいよね。……いっぱい押し付けられる♡'];
-const BACK_LINES = ['だーれだ♡ ……ふふ、後ろ、がら空きだよ？', '後ろから、ぎゅーってされるの好きでしょ？', 'ほら、振り向けないね……♡', 'うしろ、取っちゃった♡ ……油断したね', '振り向く前に……もう、つかまえた', '前ばっかり見てたでしょ？ ……こっちだよ♡'];
+const BACK_LINES = ['だーれだ♡ ……ふふ、後ろ、がら空きだよ？', '後ろから、ぎゅーってされるの好きでしょ？', 'ほら、振り向けないね……♡', 'うしろ、取っちゃった♡ ……油断したね', '振り向く前に……もう、つかまえた', '前ばっかり見てたでしょ？ ……こっちだよ♡', '足音、消してたの。……気づかなかった？', '背中って、いちばん正直だよね。……いま、びくってした', 'ずっと、この背中を見てたんだよ？', '振り向こうとしたら、もっと、ぎゅーってなるよ', '背中の守りは、だれかに頼んでおかなきゃ'];
 
 export const bindPulseMethods = {
   // ---- 永続段階 V（虜の刻印） ----
@@ -570,7 +570,7 @@ export const bindPulseMethods = {
       if (bindId) e.comboNext = bindId;
     }
     const lines = BACK_LINES;
-    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, lines[Math.floor(Math.random() * lines.length)]); });
+    this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pickLine(lines)); });
     return crit;
   },
 
@@ -603,7 +603,7 @@ export const bindPulseMethods = {
     b.pressFx = (b.pressFx ?? 0) + 1;
     if (b.pressFx % 3 === 1) {
       const words = locked ? ['むぎゅうっ♡', 'ぎゅうっ♡', 'すりすり……♡'] : ['ぎゅっ♡', 'むぎゅ……', 'ぐいっ……♡'];
-      this.fx({ type: 'callout', x: hb.x + (Math.random() - 0.5) * 70, y: hy - 40, text: words[Math.floor(Math.random() * words.length)], color: '#ff2d86', size: 22, life: 0.8, wobble: 0.1 });
+      this.fx({ type: 'callout', x: hb.x + (Math.random() - 0.5) * 70, y: hy - 40, text: pickLine(words), color: '#ff2d86', size: 22, life: 0.8, wobble: 0.1 });
     }
     this.emit('se', { id: 'pafuDrain', gain: 0.6 });
     this.emit('selfPressPulse', { unit: u });

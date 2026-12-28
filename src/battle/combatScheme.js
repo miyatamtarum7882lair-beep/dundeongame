@@ -7,6 +7,7 @@
 //        （こぼれ技は我慢を 3% までしか削らない：果てさせずに、経験値・能力だけを床にこぼし続ける。まわりの子が拾う）
 //   作戦を切りかえたとき、その子が一言（その階で、作戦ごとに 1 回）
 //   数値：balance.scheme。濃さを育てる子：GROWERS
+import { pickLine } from '../core/util.js';
 const GROWERS = new Set(['witchSuccubus', 'hypnoSister', 'sweetOnee', 'pamperOnee', 'twinAngel', 'kissDevil', 'meltBunny', 'bustSuccubus', 'pinkBreathImp', 'bustOnee', 'fallenSister']);
 const LINES = {
   spillFinish: ['最後は……こぼしながら、ね♡', 'もう 1 滴も残ってないね。……じゃあ、こぼして果てて？', 'こぼれるたびに、軽くなってくね。……最後の一滴まで', 'とどめは、こぼれた分でいいの。ほら、もう少し', '床にこぼして、空っぽで果てる。……いちばん情けないね'],
@@ -58,7 +59,7 @@ export const schemeMethods = {
     if (e.schemeSaid[tactic] === key) return;
     e.schemeSaid[tactic] = key;
     const lines = LINES[tactic] ?? [];
-    if (lines.length) this.speak(e, lines[Math.floor(Math.random() * lines.length)]);
+    if (lines.length) this.speak(e, pickLine(lines));
     const b = this.body(e);
     const label = { spillFinish: '作戦：こぼれのとどめ', spillKeep: '作戦：こぼし続ける', densityGrow: '作戦：濃さを育てる', densityRipe: '作戦：熟したら、いただく' }[tactic];
     this.fx({ type: 'callout', delay: 0.4, x: b.x, y: this.head(e).y - 70, text: label, color: '#ffb3e0', size: 15, life: 1.8 });

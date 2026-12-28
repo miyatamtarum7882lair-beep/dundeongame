@@ -10,6 +10,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { ATTRS } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
+import { pickLine } from '../core/util.js';
 
 // 手を止められたときの、その子の声（主人公の気持ちを、その子が代わりに言う）
 export const COUNTER_LINES = {
@@ -116,7 +117,7 @@ export const counterMethods = {
     this.fx({ type: 'callout', delay, x: hb.x, y: hb.y + 64, text: '――攻撃を、躊躇ってしまった', color: '#ffd6ec', size: 20, life: 2.0, rise: 4 });
     this.fx({ type: 'ring', delay, x: this.body(e).x, y: this.body(e).y, r: 60, color: th.main, width: 6, alpha: 0.9, life: 0.5 });
     this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 1.0, delay, params: { variant: `${e.speciesId}:counter` } });
-    this.later(delay + 0.15, () => this.speak(e, COUNTER_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? COUNTER_LINES.all[0]));
+    this.later(delay + 0.15, () => this.speak(e, pickLine(COUNTER_LINES[attr]) ?? COUNTER_LINES.all[0]));
     // 目に焼き付く：一時状態と、画面の端の残像
     const run = this.save.currentRun;
     run.charmBurn = { speciesId: e.speciesId, attr, name: e.name };

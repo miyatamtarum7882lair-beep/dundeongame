@@ -5,6 +5,7 @@ import { AWAKE_GOLD } from './common.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { signatureTraitsOf } from '../../data/signatures.js';
 import { eventHostOf } from '../girls/girlEvent.js';
+import { pickLine } from '../../core/util.js';
 
 const SIG_KINDS = new Set(['strike', 'terrain', 'push', 'dark', 'declare', 'present']);
 
@@ -194,7 +195,7 @@ export const signatureBaseMethods = {
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
           const th = this.theme(e);
           this.fx({ type: 'flow', from, to: this.spot(spot.x, spot.y, 40), shapes: ['heart', 'dot'], colors: [th.main, '#ffffff'], count: 10, life: 0.3, spanSec: 0.12, arc: 0, size: [4, 8], glow: true });
-          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: ['まだ余韻、残ってるよね……？ もう一回♡', '休ませてあげない……まだ、ふわふわしてるうちに', 'いまなら、すぐとろけちゃうでしょ？', 'ふらふらのうちに、追いついちゃった'][Math.floor(Math.random() * 4)], color: this.sigAwake(e) ? AWAKE_GOLD : th.main, size: 18 });
+          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: pickLine(['まだ余韻、残ってるよね……？ もう一回♡', '休ませてあげない……まだ、ふわふわしてるうちに', 'いまなら、すぐとろけちゃうでしょ？', 'ふらふらのうちに、追いついちゃった']), color: this.sigAwake(e) ? AWAKE_GOLD : th.main, size: 18 });
           this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.7 });
           return true;
         }
@@ -252,7 +253,7 @@ export const signatureBaseMethods = {
         this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 30 }, colors: [t.color, '#ffd6ec'], count: 8, r: [14, 46], life: 1.0 });
         if (Math.random() < (t.temptChance ?? T.scent.temptChance)) {
           this.handleEvents(this.conditions.addStatus('tempted', T.scent.temptTurns), owner, null);
-          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: ['いい匂いでしょ……頭、ぼうっとしてきた？', 'ほら、深く吸って……ぼうっとしちゃえ♡', 'においで、とろんってなってる'][Math.floor(Math.random() * 3)], color: t.color, size: 17 });
+          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: pickLine(['いい匂いでしょ……頭、ぼうっとしてきた？', 'ほら、深く吸って……ぼうっとしちゃえ♡', 'においで、とろんってなってる']), color: t.color, size: 17 });
         }
         this.gimmickDrain(owner, t.mpRate, t.attr, t.label);
       } else if (t.kind === 'light') {

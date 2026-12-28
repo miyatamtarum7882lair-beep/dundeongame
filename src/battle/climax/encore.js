@@ -8,7 +8,7 @@ import {
 } from '../../data/dialogue/encoreLines.js';
 import { weakStageTo } from '../weakness.js';
 import { decisionSpeed } from '../../core/timeMode.js';
-import { pick } from '../../core/util.js';
+import { pick, pickLine } from '../../core/util.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { SKILL_DEFS } from '../../data/skills.js';
@@ -280,7 +280,7 @@ export const encoreMethods = {
     this.showOffRefusedTurn = this.exp.turnCount;
     this.inviteSequence = null;
     this.temptStreak = null;
-    if (unit && this.exp.units.includes(unit)) this.speak(unit, ['ふーん……触らないんだ。……つまんないの', 'がまんできたね。……今回は、ね♡', '見るだけで帰るの？ ……目は、まだこっち見てるけど'][Math.floor(Math.random() * 3)]);
+    if (unit && this.exp.units.includes(unit)) this.speak(unit, pickLine(['ふーん……触らないんだ。……つまんないの', 'がまんできたね。……今回は、ね♡', '見るだけで帰るの？ ……目は、まだこっち見てるけど']));
     this.emit('log', 'inviteRefused', { name: unit?.name ?? '' });
   },
 

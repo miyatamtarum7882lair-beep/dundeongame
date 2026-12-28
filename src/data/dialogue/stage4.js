@@ -4,7 +4,8 @@
 //   2026-12-16：台詞の見直し（口調のぶれ・言い回しのかぶりを直し、少ない組を 4〜6 本に増やした）。
 //     climax の最初（complete）と最後（climax_bind）、bind の最初（ultBind）は役が決まっているので、足すときは間に入れる
 import { STAGE4_TABLE } from '../stage4Girls.js';
-import { skillLinesOf, D } from './shortForm.js';
+import { skillLinesOf, mergeMore, D } from './shortForm.js';
+import { STAGE4_MORE } from './stage4More.js';   // 足した台詞（2026-12-28）
 
 const RAW = {
   // メイド長：丁寧な言葉のまま、献立どおりに追いつめる。数えて、言い聞かせる
@@ -302,8 +303,8 @@ const RAW = {
   })
 };
 
-export const STAGE4_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, {
+export const STAGE4_DIALOGUE = Object.fromEntries(Object.entries(RAW).map(([id, d]) => [id, mergeMore({
   ...d,
   choice: { skillId: STAGE4_TABLE[id].skills.find((s) => s[3] === 'ask')[0], ...d.choice },
   skillLines: skillLinesOf(STAGE4_TABLE[id])
-}]));
+}, STAGE4_MORE[id])]));

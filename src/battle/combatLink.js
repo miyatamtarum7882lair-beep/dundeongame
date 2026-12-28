@@ -11,6 +11,7 @@ import { LINEAGES, lineageOf, formationSize } from '../data/lineages.js';
 import { linkReadyOf } from './skillTree.js';
 import { bondsOf } from './webWorldLayout.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { pickLine } from '../core/util.js';
 
 const keyOf = (s) => s.groups.map((g) => `${g.lineage}:${g.units.length}`).join(',');
 
@@ -136,7 +137,7 @@ export const linkMethods = {
       if (hb) this.fx({ type: 'callout', delay: 0.2 + 0.4 * k, x: hb.x, y: hy - 110 - 26 * k, text, color: L.color, size: g.form ? 26 : 22, life: 2.0, rise: 12, wobble: 0.06 });
       this.linkGlow(g.units, L.color, g.form);
       this.emit('se', { id: g.form ? 'awakenUnlock' : 'skillEvolve', gain: 0.7 });
-      if (g.units[0]) this.later(0.6, () => { if (this.exp.units.includes(g.units[0])) { const ls = g.form ? ['みんなで、かこんじゃった♡', 'ほら、輪の中。……どっちを向いても、わたしたち', 'みんなで並んだら、逃げ道なんてないね♡'] : ['ねえ、いっしょにしよ？♡', 'みんなでやると、もっと吸えるの♡', 'ひとりより、みんなのほうが気持ちいいでしょ？']; this.speak(g.units[0], ls[Math.floor(Math.random() * ls.length)]); } });
+      if (g.units[0]) this.later(0.6, () => { if (this.exp.units.includes(g.units[0])) { const ls = g.form ? ['みんなで、かこんじゃった♡', 'ほら、輪の中。……どっちを向いても、わたしたち', 'みんなで並んだら、逃げ道なんてないね♡'] : ['ねえ、いっしょにしよ？♡', 'みんなでやると、もっと吸えるの♡', 'ひとりより、みんなのほうが気持ちいいでしょ？']; this.speak(g.units[0], pickLine(ls)); } });
       k++;
     }
     return s;

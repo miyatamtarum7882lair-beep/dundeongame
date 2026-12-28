@@ -12,8 +12,8 @@ import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { drainTakenMul } from './heroBonus.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { pickLine } from '../core/util.js';
 
-const pickLine = (list) => (Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list) ?? null;
 
 export const gimmickMethods = {
   // ---------- 状態 ----------
@@ -42,7 +42,7 @@ export const gimmickMethods = {
   },
 
   gimmickLine(e, skillId, key = 'use') {
-    return pickLine(ENEMY_DIALOGUE[e.speciesId]?.skillLines?.[skillId]?.[key]);
+    return pickLine(ENEMY_DIALOGUE[e.speciesId]?.skillLines?.[skillId]?.[key]) ?? null;
   },
 
   // ---------- 技の選び方 ----------

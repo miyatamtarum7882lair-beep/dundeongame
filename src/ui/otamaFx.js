@@ -10,6 +10,7 @@
 //   画面は揺らさない・点滅しない
 import { drawOnoma } from './onoma.js';
 import { heart, star } from './drawKit.js';
+import { pickLine } from '../core/util.js';
 const RUB_WORDS = ['すりっ♡', 'こすっ♡', 'たぷんっ♡', 'ぬちっ♡'];
 
 export class OtamaFx {
@@ -91,7 +92,7 @@ export class OtamaFx {
     }
     if (this.sparks.length > 40) this.sparks.splice(0, this.sparks.length - 40);
     const G = this.geo;   // 2 つの玉の下のすきま（レベルの数字に重ねない）
-    this.pops.push({ x: c.x + 6 * this.rubSide, y: c.y + (G ? Math.min(G.lr, G.wr) * 0.75 : 20), t: 0, text: RUB_WORDS[Math.floor(Math.random() * RUB_WORDS.length)], size: 12 });
+    this.pops.push({ x: c.x + 6 * this.rubSide, y: c.y + (G ? Math.min(G.lr, G.wr) * 0.75 : 20), t: 0, text: pickLine(RUB_WORDS), size: 12 });
     if (this.pops.length > 4) this.pops.shift();
   }
 

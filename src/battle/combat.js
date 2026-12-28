@@ -141,6 +141,7 @@ import { webCoreMethods } from './combatWebCore.js';
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { heroRegenMul, heroAfterglowAdd } from './heroUps.js';
+import { noteSaid } from '../core/freshPick.js';
 
 // 冒険と冒険のあいだも残す値（wipeRunState）：画面から付けた印・精算の結果（このあと拠点が使う）・通し番号（同じ番号を 2 度使わない）
 const KEEP_BETWEEN_RUNS = new Set(['obeyUi', 'pointerTile', 'pendingSettle', 'spillSerial', 'growthSeq', 'phaseSerial']);
@@ -488,6 +489,7 @@ export class Combat extends Emitter {
   // 敵の台詞を、吹き出しとログに出す
   speak(e, line, { bubble = null } = {}) {
     if (!line) return;
+    noteSaid(line);   // しばらく、同じ文を選ばない（core/freshPick.js）
     // 2026-12-06：見えていない子（画面の外・暗がり）の吹き出しは出さない（前は、画面のはしに寄せられて、だれの台詞か分からない所に出ていた）。ログには残す
     if (bubble == null) bubble = !this.exp?.map?.isVisible || !e || e.tx == null || this.exp.map.isVisible(e.tx, e.ty);
     line = this.girlHook?.('voice', e, line) ?? line;   // 女の子ごとの言い換え（カモくん など）
@@ -510,6 +512,7 @@ export class Combat extends Emitter {
   /** 技の最中の台詞：画面の下の字幕で（頭上の吹き出しは出さない。2026-12-05）。ログにも残す */
   skillSay(e, line, holdSec = 2.6, { scene = false } = {}) {
     if (!line || !e) return;
+    noteSaid(line);
     line = this.girlHook?.('voice', e, line) ?? line;
     // 強いドレインの前の場面の台詞のあいだは、ほかの字幕を控える（ログには残す。2026-12-05。combatDrainScene.js）
     if (scene || !this.sceneSaying?.()) this.emit('skillLine', { name: e.name, line, color: this.theme(e).main, holdSec });

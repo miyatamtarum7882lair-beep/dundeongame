@@ -22,6 +22,7 @@ import { baseDock } from './docks.js';
 import { showTitleScreen, clearRunFx, clearRecapFx, refreshCorruption, clearNormalDebuffs } from './runFlow.js';
 import { openMenu, openStatus, openGuide, openDebugArmory } from './menus.js';
 import { startFxLab } from './recollection.js';
+import { pickLine } from '../core/util.js';
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
 //   2026-12-19 拠点の改修 3（docs/base-camp.md）：北の夢の門／着く場所の左右に、雪辱（勇者ウェブ・レベルもどし薬）と支度の 1 列・1 歩先に、もう一度の門／東の仲間のテント（持ち場・エロ味方の家具）
@@ -154,7 +155,7 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
     }
     if (went?.includes(id)) {
       lewdAfterRun.add(id);
-      if (u) { const L = C.lines.afterRun; later(t, () => combat.speak(u, L[Math.floor(Math.random() * L.length)])); t += 2.0; }
+      if (u) { const L = C.lines.afterRun; later(t, () => combat.speak(u, pickLine(L))); t += 2.0; }
     }
   }
   // 恋人ねこちゃん（2026-12-12）：残っている仲間の心が、少しずつ染まる

@@ -13,6 +13,7 @@ import { recordEvoProgress } from '../skillEvolution.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
+import { pickLine } from '../../core/util.js';
 
 export const climaxFlowMethods = {
   checkClimaxStart() {
@@ -390,7 +391,7 @@ export const climaxFlowMethods = {
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '我慢が尽きて……もう、逃げられない♡', color: th.main, size: 26, life: 1.6, rise: 12 });
     this.emit('se', { id: 'bind', tx: e.tx, ty: e.ty });
     this.emit('log', 'mpZeroCaptured', { name: e.name });
-    this.speak(e, ['あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡', '我慢、もう残ってないね♡ ……つかまえた', 'もう踏んばれないでしょ？ ほら、こっち♡'][Math.floor(Math.random() * 3)]);
+    this.speak(e, pickLine(['あ、からっぽになっちゃった？ ……じゃあ、このまま最後まで、ね♡', '我慢、もう残ってないね♡ ……つかまえた', 'もう踏んばれないでしょ？ ほら、こっち♡']));
     e.pendingSkill = null;
     this.later(0.5, () => {
       if (this.bound || this.defeated || !this.exp.units.includes(e)) return;

@@ -3,6 +3,7 @@
 //   押している間   吸われる量が drainMul 倍。脱出の進みが戻っていき、拘束役の蓄積デバフが毎秒進む
 // 押すのをやめれば、すぐに元に戻る（拘束が早く終わることはない）。
 import { conditionOfRace } from './economy.js';
+import { pickLine } from '../core/util.js';
 
 const PRESS_LINES = [
   'ふふ、自分から押し付けてきた♡',
@@ -60,7 +61,7 @@ export class SelfPress {
     c.fallSting(1);
     c.emit('se', { id: 'conditionPermanent', delay: 0.4 });
     const u = bound.binders[0].unit;
-    c.later(0.5, () => c.speak(u, LOCK_LINES[Math.floor(Math.random() * LOCK_LINES.length)]));
+    c.later(0.5, () => c.speak(u, pickLine(LOCK_LINES)));
     c.emit('log', 'selfPressLocked', { name: u.name });
     c.emit('persist');
   }
@@ -98,7 +99,7 @@ export class SelfPress {
       if (bound.pressCount === 1) {
         c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 80, text: '（自分から、押し付けて……♡）', color: '#ff4fa3', size: 22, life: 1.4 });
         const u = bound.binders[Math.floor(Math.random() * bound.binders.length)].unit;
-        c.speak(u, PRESS_LINES[Math.floor(Math.random() * PRESS_LINES.length)]);
+        c.speak(u, pickLine(PRESS_LINES));
         c.emit('log', 'selfPress', { name: u.name });
         c.fallSting(0.6);
       }

@@ -74,7 +74,8 @@ export const enemyStageHitMethods = {
     if (dScene) this.drainScene(e, dScene, { key: skillId });
     // 技の最中の台詞：画面の下の字幕で（2026-12-05。前は、特別な技だけ頭上の吹き出し）
     if (!ctx?.choiceResolved && !perf.payload.blocked) {
-      const line = speechFor(e.speciesId, attr, skillId);
+      const known = (this.p.codex?.entries?.[e.speciesId]?.defeats ?? 0) > 0 || (this.save.currentRun?.temptMemory?.[e.speciesId]?.accept ?? 0) > 0;
+      const line = speechFor(e.speciesId, attr, skillId, { known });
       perf.payload.saidLine = line;
       this.skillSay(e, line, stage.flashSec + stage.durationSec * (stage.hits.count >= 3 ? 0.5 : 1) + 0.6);
     }

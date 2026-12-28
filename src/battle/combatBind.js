@@ -28,6 +28,7 @@ import { heroEscapeInvulnTurns } from './heroUps.js';
 import { reachOk } from '../dungeon/levels.js';
 
 import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
+import { pickLine } from '../core/util.js';
 export const bindMethods = {
   startBound(e, skillId, preFlashed = false, choiceResult = null) {
     if (this.solo) return;
@@ -116,7 +117,7 @@ export const bindMethods = {
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
     this.refBindStart?.(e, skillId);   // 慣れきった子・スイッチ・捕食中（2026-12-12。combatRefTricks.js）
     this.webCoreBindStart?.(e);   // 魔性の力：見物・貢がせ（2026-12-01）
-    if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, BURST_MOCK.bind[Math.floor(Math.random() * BURST_MOCK.bind.length)]); });   // なめられ：わざと優しく
+    if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, pickLine(BURST_MOCK.bind)); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
     this.fx({ type: 'tint', delay: 0.15 });
     this.emit('persist');
@@ -339,7 +340,7 @@ export const bindMethods = {
       if (bound.mockSaidAt !== now) {
         bound.mockSaidAt = now;
         const hb = this.body(this.exp.hero);
-        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 80, text: BURST_MOCK.noEscape[Math.floor(Math.random() * BURST_MOCK.noEscape.length)], color: '#ff9fd0', size: 16, life: 0.9, rise: 8 });
+        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 80, text: pickLine(BURST_MOCK.noEscape), color: '#ff9fd0', size: 16, life: 0.9, rise: 8 });
       }
       return true;
     }

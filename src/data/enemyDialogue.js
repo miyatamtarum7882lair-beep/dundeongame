@@ -40,6 +40,8 @@ import { STAGE3_DIALOGUE } from './dialogue/stage3.js';
 import { STAGE4_DIALOGUE } from './dialogue/stage4.js';
 import { STAGE5_DIALOGUE } from './dialogue/stage5.js';
 import { FALLEN_DIALOGUE } from './dialogue/fallenCompanions.js';
+import { pickLine } from '../core/util.js';
+import { freshOrder } from '../core/freshPick.js';
 Object.assign(ENEMY_DIALOGUE, {
   nekoMaid: NEKO_DIALOGUE, soleImp: SOLE_DIALOGUE, sexyBunny: BUNNY_DIALOGUE, traineeSuccubus: TRN_DIALOGUE, bustOnee: BO_DIALOGUE,
   hipOnee: HO_DIALOGUE, hipThief: HTH_DIALOGUE, nigiIdol: IDOL_DIALOGUE, thighBunny: TB_DIALOGUE, princess: HIME_DIALOGUE
@@ -59,7 +61,6 @@ const GENERIC_SPEECH = {
   all: ['さあ、わたしの番♡', 'ふふ、つかまえた♡', 'こっちに集中して？']
 };
 
-const pickLine = (v) => (Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v);
 
 export function choiceFor(speciesId, skillId) {
   const entry = ENEMY_DIALOGUE[speciesId];
@@ -69,8 +70,10 @@ export function choiceFor(speciesId, skillId) {
 }
 
 // 技を使ったときの台詞。skillId を渡すと、その技の台詞を優先する
-export function speechFor(speciesId, attr, skillId = null) {
+//   known：この子に負けたこと・この子の誘いに乗ったことがある（誘いの技は「また来たね」の言い方になる。2026-12-28）
+export function speechFor(speciesId, attr, skillId = null, { known = false } = {}) {
   const entry = ENEMY_DIALOGUE[speciesId];
+  if (known && skillId && entry?.askAgain && entry.choice?.skillId === skillId) return pickLine(entry.askAgain);
   const use = skillId ? entry?.skillLines?.[skillId]?.use : null;
   return pickLine(use) ?? entry?.speech ?? pickLine(GENERIC_SPEECH[attr] ?? GENERIC_SPEECH.all);
 }
@@ -80,7 +83,7 @@ export function midLineFor(speciesId, skillId, said = null) {
   const entry = ENEMY_DIALOGUE[speciesId];
   const use = skillId ? entry?.skillLines?.[skillId]?.use : null;
   const list = [...(Array.isArray(use) ? use : use ? [use] : []), ...(entry?.lines?.mid ?? [])].filter((l) => l && l !== said);
-  return list.length ? list[Math.floor(Math.random() * list.length)] : null;
+  return list.length ? pickLine(list) : null;
 }
 
 export function windupLineFor(speciesId, skillId) {
@@ -129,7 +132,7 @@ export function drainLinesFor(speciesId) {
     const j = Math.floor(Math.random() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
-  return out;
+  return freshOrder(out);   // しばらく言っていないものから
 }
 
 export function sceneLineFor(speciesId, scene) {

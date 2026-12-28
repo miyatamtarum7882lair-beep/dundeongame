@@ -3,6 +3,7 @@
 //   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／レベルを戻す（吸われたレベルの半分）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
 import { el, button, closeButton, withHelp, fitPanel, uiScaleOf, UI } from './uiKit.js';
+import { pickLine } from '../core/util.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
@@ -19,7 +20,7 @@ const GREETINGS = [
 
 export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = null }) {
   const p = save.persistent;
-  let line = fake ? 'いらっしゃいませ♪ ……今日は、とくべつに、うんとお安くしておくのじゃ……です♡' : GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+  let line = fake ? 'いらっしゃいませ♪ ……今日は、とくべつに、うんとお安くしておくのじゃ……です♡' : pickLine(GREETINGS);
 
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '950', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',

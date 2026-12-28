@@ -9,6 +9,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { membersOf, rubLabelOf } from './pairBond.js';
 import { enemyLevelUp } from './enemyStats.js';
+import { pickLine } from '../core/util.js';
 
 
 // 組み合わせの効果のうち、挟まれているときにかけるもの（場所の要るもの・拘束しなおすものは除く）
@@ -140,7 +141,7 @@ export const sandwichMethods = {
     if (i % 2 === 1 || i === S.beats - 1) {
       const lines = E?.chant?.length ? [...E.chant, ...LINES.beat] : LINES.beat;
       const u = mem[i % mem.length];
-      if (u) this.speak(u, lines[Math.floor(Math.random() * lines.length)]);
+      if (u) this.speak(u, pickLine(lines));
     }
   },
 

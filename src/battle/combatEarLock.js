@@ -18,6 +18,7 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earClimaxLines } from '../data/earClimaxLines.js';
+import { pickLine } from '../core/util.js';
 
 const SIDE_NAME = { L: '左耳', R: '右耳' };
 const sgn = (v) => Math.sign(v || 0);
@@ -135,7 +136,7 @@ export const earLockMethods = {
     this.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'edge', life: 1.0, inSec: 0.05 });
     this.emit('log', 'girlNote', { text: `${e.name}が${SIDE_NAME[side]}に吸い付いた（離れない。${SIDE_NAME[side]}の側へ ${C.shake} 回振り向くと、振りほどける）` });
     if (lock.style === 'vacuum') this.emit('earLockSound', { phase: 'start', id: e.id, side, pan: 0.9 * this.earScreenSide(side, e) });   // 見えている側から
-    { const L = side === 'R' ? ['こっちの耳、もーらい♡', 'ちゅうっ……右の耳、吸いついちゃった♡', '振りほどきたかったら、こっちを向いてみる？'] : ['ふふ……耳、弱いでしょ？', '左の耳、いただき♡ ……音、ぜんぶ聞こえる？', 'ちゅぅ……こっちを向かないと、離れてあげないよ？']; this.speak(e, L[Math.floor(Math.random() * L.length)]); }
+    { const L = side === 'R' ? ['こっちの耳、もーらい♡', 'ちゅうっ……右の耳、吸いついちゃった♡', '振りほどきたかったら、こっちを向いてみる？'] : ['ふふ……耳、弱いでしょ？', '左の耳、いただき♡ ……音、ぜんぶ聞こえる？', 'ちゅぅ……こっちを向かないと、離れてあげないよ？']; this.speak(e, pickLine(L)); }
     if (this.bothEarsLocked()) this.earBothStart();
     this.exp.refresh?.();
     return true;
@@ -265,7 +266,7 @@ export const earLockMethods = {
       this.fx({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['heart', 'dot'], colors: [this.theme(e).main, '#ffffff'], count: 12, speed: [60, 160], size: [3, 7], life: 0.7, gravity: 120 });
       this.emit('se', { id: 'heartPop', gain: 0.8 });
       this.emit('log', 'girlNote', { text: `${e.name}を、${SIDE_NAME[lock.side]}から振りほどいた` });
-      this.speak(e, ['あん……もうちょっと、吸ってたかったのに', 'ちぇっ……耳、まだ赤いままだよ？', 'ふりほどかれちゃった。……また、吸いにいくね'][Math.floor(Math.random() * 3)]);
+      this.speak(e, pickLine(['あん……もうちょっと、吸ってたかったのに', 'ちぇっ……耳、まだ赤いままだよ？', 'ふりほどかれちゃった。……また、吸いにいくね']));
     }
     this.exp.refresh?.();
   },

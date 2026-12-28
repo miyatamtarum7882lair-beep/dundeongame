@@ -8,6 +8,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { partnerReady } from './pairBond.js';
 import { sharedGroup } from '../data/enemyGroups.js';
 import { uniqueComboOf } from '../data/comboSkills.js';
+import { pickLine } from '../core/util.js';
 
 // メイドが 2 人以上で拘束しているときの、声をそろえた合唱（大きな文字）
 const MAID_CHORUS = ['「「経験値、だして……♡」」', '「「お世話、させてくださいませ♡」」', '「「ぜんぶ、お預かりいたします♡」」', '「「せーの……ぴゅっぴゅ、どうぞ♡」」', '「「我慢なんて、もう要りませんよ♡」」', '「「こぼれたぶんも、残さずいただきます♡」」'];
@@ -101,7 +102,7 @@ export const uniteMethods = {
     bound.chorusTimer = 4;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: MAID_CHORUS[Math.floor(Math.random() * MAID_CHORUS.length)], color: '#ff7ab8', size: 30, wobble: 0.08, life: 1.6 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 100, text: pickLine(MAID_CHORUS), color: '#ff7ab8', size: 30, wobble: 0.08, life: 1.6 });
     this.fx({ type: 'wash', color: '#ffd36b', alpha: 0.18, mode: 'edge', life: 1.2 });
     this.emit('se', { id: 'maidChorus', clear: true });
   },

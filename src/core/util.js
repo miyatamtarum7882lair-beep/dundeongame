@@ -1,4 +1,6 @@
 // File: src/core/util.js
+import { freshPick } from './freshPick.js';
+
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const clamp01 = (v) => clamp(v, 0, 1);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -43,8 +45,8 @@ export class Emitter {
 }
 
 // ---- どこでも使う、小さな道具（2026-12-20：あちこちに同じ物があったので、ここへ） ----
-/** 並びから、でたらめに 1 つ */
-export const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/** 並びから、でたらめに 1 つ（せりふの並びなら、最近言ったものを避ける。freshPick.js） */
+export const pick = (a) => freshPick(a);
 /** lo 以上・hi 未満の、でたらめな数 */
 export const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 /** いまの時刻（秒） */
@@ -55,9 +57,9 @@ export const round1 = (v) => Math.round(v * 10) / 10;
 export const canMake = () => typeof document !== 'undefined';
 
 /** 並びから、でたらめに 1 つ（並びが無いときは undefined） */
-export const pickSafe = (a) => a?.[Math.floor(Math.random() * a.length)];
+export const pickSafe = (a) => (a ? freshPick(a) : undefined);
 /** 台詞など：並びなら 1 つ選ぶ。1 つだけなら、そのまま */
-export const pickLine = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
+export const pickLine = (a) => (Array.isArray(a) ? freshPick(a) : a);
 /** 0〜1 を、なめらかに（行きも帰りもゆっくり。2 次） */
 export const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 /** 0〜1 を、なめらかに（3 次の補間） */

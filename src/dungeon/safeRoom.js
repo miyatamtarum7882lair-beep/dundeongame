@@ -11,6 +11,7 @@ import { chebyshev } from './gridMath.js';
 import { ACADEMY_TERRAINS, academyMovable } from './academyTerrains.js';
 import { TILE, DECO } from './tiles.js';
 import { clearColumns } from './columns.js';
+import { pickLine } from '../core/util.js';
 
 export const SAFE_SIZE = 5;
 
@@ -241,7 +242,7 @@ export const safeRoomMethods = {
     else if (Math.random() < 0.3) this.wanderStep(e);
     if (d <= 4 && this.map.isVisible(e.tx, e.ty) && Math.random() < 0.08) {
       const lines = this.B.safeRoom?.lines ?? ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡'];
-      this.combat.speak?.(e, lines[Math.floor(Math.random() * lines.length)], { bubble: true });
+      this.combat.speak?.(e, pickLine(lines), { bubble: true });
     }
     return true;
   },

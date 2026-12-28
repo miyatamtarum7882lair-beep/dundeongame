@@ -7,6 +7,7 @@ import { enemyLevelMpMul as mpLvMul } from '../drainLevel.js';
 import { conditionOfRace } from '../economy.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { climbOk } from '../../dungeon/levels.js';
+import { pickLine } from '../../core/util.js';
 import { corruptionState, addFallPts, fallLevelOf, CORRUPTION } from '../../data/corruption.js';
 
 export const selfLossMethods = {
@@ -42,7 +43,7 @@ export const selfLossMethods = {
     if (!counter) {
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 90, text: `（${e.name}の${label}から、目が離せない……♡）`, color: th.main, size: 22, life: 1.8, rise: 10 });
       this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, gain: 0.8, params: { variant: `${e.speciesId}:showOff` } });
-      this.later(0.3, () => this.speak(e, SHOW_OFF_LINES[attr]?.[Math.floor(Math.random() * 3)] ?? 'ほら、見て♡'));
+      this.later(0.3, () => this.speak(e, pickLine(SHOW_OFF_LINES[attr]) ?? 'ほら、見て♡'));
     }
     // 効果
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * mpLvMul(e.level, B))));

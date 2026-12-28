@@ -18,9 +18,8 @@ import { enemyLevelDrainMul as lvMul } from './drainLevel.js';
 import { weakStageTo } from './weakness.js';
 import { REF_ASKS } from './combatRefTricks.js';
 import { CHOICE_PUSH, CHOICE_LAST, CHOICE_HOVER, CHOICE_PLEA, CHOICE_SLIP, CHOICE_INNER } from './combatShared.js';
-import { nowSec } from '../core/util.js';
+import { nowSec, pickLine as pickOf } from '../core/util.js';
 
-const pickOf = (list) => list[Math.floor(Math.random() * list.length)];
 // 女の子のひとこと（どの子が言ってもよい形）
 const LURED_ACCEPT_LINES = ['自分から来てくれたんだ♡ ……ぎゅーっ', 'おいでって言ったら、ほんとに来ちゃった♡', 'ほら、腕の中。……ここに来たかったんでしょ？', '負けたくないって顔して、足は正直だね♡'];
 const LURED_TIMEOUT_LINES = ['ずっと見とれてたね♡ ……ほら、つかまえた', '返事、まだ？ ……待ってるあいだに、つかまえちゃった', 'ぼーっとしてるから……もう、腕の中だよ♡'];
@@ -186,10 +185,12 @@ export const choiceMethods = {
     if ((enemy.choiceCooldown ?? 0) > 0) return false;
     enemy.choiceCooldown = Math.max(1, Math.round(this.B.temptation.cooldownTurns * (mem.accept > 0 ? M.acceptCooldownMul : 1)));
     // 受け入れたことのある子は、勇者の迷いを見透かして迫ってくる（心情代弁）
-    if (mem.accept > 0) {
+    //   その子の、いつもの誘いだけ。降参のふり・取り引きなど、場面のある誘いは、その場面の言い出しのまま（2026-12-28：前は、これも入れ替わっていた）
+    const own = choice === choiceFor(enemy.speciesId, skillId);
+    if (own && mem.accept > 0) {
       const line = sceneLineFor(enemy.speciesId, 'request');
       if (line) choice = { ...choice, intro: line };
-    }
+    } else if (own && choice.intros) choice = { ...choice, intro: pickOf([choice.intro, ...choice.intros]) };   // 誘いの言い出しも、毎回同じにしない（2026-12-28）
     // 技名 → 敵の誘惑 → 選択肢の画面、の順に見せる。前置きの間も this.choice があるので、他の敵は待つ
     const active = {
       enemy, skillId, continueSkill, prelude: true,
