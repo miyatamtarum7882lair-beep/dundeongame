@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { FACE_OF, FACE_TYPES, bindFaceLine, faceLines, faceOf } from '../src/data/faceTypes.js';
-import { PORTRAIT_EYES } from '../src/data/portraitLooks.js';
-import { allSpriteIds, faceTable, needsRedraw, promptMotions, spriteEntry, spritePrompt } from './sprite-prompts.mjs';
+import { LASH_COLOR, LASH_MAX, PORTRAIT_EYES, lashLines } from '../src/data/portraitLooks.js';
+import { allSpriteIds, faceTable, needsRedraw, promptMotions, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { bindPrompt, isBindPack } from './sprite-pack.mjs';
 import { posePrompt } from './idle-pose-docs.mjs';
 import { motionsFor } from '../src/data/motions.js';
@@ -43,6 +43,20 @@ for (const id of ids) {
 for (const id of allSpriteIds().filter((x) => !FACE_OF[x])) { assert.equal(faceOf(id), null); assert.ok(!spritePrompt(id, 'idle').includes('この子の表情（性格に合わせる'), `${spriteEntry(id).d.name}：型が無い子は、前のまま`); }
 // かくれている所は、描かせない
 for (const [id, w] of [['maskedNun', '口'], ['pressChemist', '口'], ['fallenDancer', '口'], ['veilDancer', '口'], ['throneHips', '目']]) assert.ok(faceLines(id).some((l) => l.startsWith(`  ・${w}: `) && l.includes('隠れる（描かない）')), `${id}：${w}は隠れている`);
+
+// まつ毛に色のある子（2026-12-29。利用者：個性が出る。人数は少なめ）
+const lash = Object.entries(LASH_COLOR), rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+assert.ok(lash.length >= 1 && lash.length <= LASH_MAX && LASH_MAX <= 6, 'まつ毛に色のある子は、少しだけ');
+assert.equal(new Set(lash.map(([, c]) => c.name)).size, lash.length, '同じ色の子を作らない');
+for (const [id, c] of lash) {
+  assert.ok(FACE_OF[id] && !/隠れ/.test(PORTRAIT_EYES[id]?.[0] ?? ''), `${id}：両目が見える、これから描く子`);
+  for (const [r, g, b] of [rgb(c.color), rgb(c.deep)]) assert.ok(!(g > r * 1.35 && g > b * 1.35) && !(r > 200 && g < 70 && b > 200), `${id}：髪の緑・背景のマゼンタとまぎれない`);
+  assert.ok(rgb(c.deep).reduce((a, v) => a + v) < rgb(c.color).reduce((a, v) => a + v) - 120, `${id}：下のふちは、はっきり濃い（目の形がぼやけない）`);
+  const [line] = lashLines(id);
+  for (const mid of promptMotions(id)) assert.ok(spritePrompt(id, mid).includes(line), `${id} ${mid}：まつ毛の色`);
+  for (const p of [posePrompt(id, 'stand_dirs'), posePrompt(id, 'cute'), spriteStyle2Prompt(id), ...motionsFor(id).filter(isBindPack).filter((m) => m !== 'bound').map((m) => bindPrompt(id, m))]) assert.ok(p.includes(line), `${id}：どの依頼文にも、まつ毛の色`);
+}
+for (const id of ids.filter((x) => !LASH_COLOR[x])) assert.ok(!spritePrompt(id, 'idle').includes('まつ毛の色（この子だけ）'), `${id}：ほかの子は、黒に近い色のまま`);
 
 assert.equal(fs.readFileSync(new URL('../docs/face-table.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), faceTable(), 'docs/face-table.md は node tools/sprite-prompts.mjs で作り直す');
 console.log(`test-face-types：OK（${ids.length} 人・${Object.keys(FACE_TYPES).length} の型）`);

@@ -25,7 +25,7 @@ import { writeWalk } from './sprite-walk.mjs';
 import { writeStand } from './sprite-stand.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { CLOTH_FILL, CLOTH_LOOSE, KEY_PAINT, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
-import { FIT_DOT, despillEdge, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, dropHalo, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
+import { FIT_DOT, despillEdge, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, dropHalo, dropStain, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 // ゲームの中の大きさ（ワールドの単位）。シートは、これを RES 倍した大きさで出す（2026-12-07）
 //   元絵（216×324 前後）を 64×96 まで縮めるとドット絵が潰れるため、細かいまま残し、ゲームが描くときに 64×96 の枠へ縮める。
@@ -226,7 +226,7 @@ async function readKeyed(file) {
       const k = (height / 110) ** 2;
       const filled = (cloth ? fillCloth(c, cloth) : 0) + (lace ? 0 : fillHoles(c, k, findHoles(look, Math.round(Math.sqrt(k))), CLOTH_LOOSE.has(buildingId)))
         + (KEY_PAINT[buildingId] ? fillKeyPaint(c, KEY_PAINT[buildingId], Math.max(1, Math.round(width / height / (SOURCE_FRAME.w / SOURCE_FRAME.h))), Math.round(Math.sqrt(k))) : 0);   // 瞳・服の紫が、背景と同じ色の子（2026-12-26）
-      const rim = (lace ? 0 : dropHalo(c)) + unmixRim(c);
+      const rim = (lace ? 0 : dropHalo(c) + dropStain(c)) + unmixRim(c);
       if (filled) for (let i = 3; i < data.length; i += 4) if (data[i] === 0 && c.data[i] > 0) c.data.copy(data, i - 3, i - 3, i + 1);
       rgb = c.data;
       mend.rim += rim; mend.filled += filled; mend.kept += kept;

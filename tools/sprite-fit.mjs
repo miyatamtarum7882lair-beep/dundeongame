@@ -285,6 +285,45 @@ export function dropHalo({ data, w, h }) {
   return total;
 }
 
+/**
+ * 黒い輪郭のそとに付いた、暗い赤の細い線・点を消す（2026-12-29）。絵が 36 色に減らされて届くと、輪郭と背景の混ざった画素が、マゼンタでなく、暗い赤（141,24,57 など）に化ける。
+ *   色では服の赤と見分けられないので、形で見る：背景に触れていて、内側が黒い輪郭だけの、細いかたまり。服・羽・しっぽの赤は、内側に服の色が続くので残る。消した画素の数を返す
+ */
+export function dropStain({ data, w, h }) {
+  const n = w * h, seen = new Uint8Array(n);
+  const hot = (p) => { const i = p * 4, r = data[i], g = data[i + 1], b = data[i + 2]; return data[i + 3] > 0 && r > 84 && r < 185 && g < 70 && r - g > 58 && b - g > 10 && b < r + 8; };
+  const ink = (p) => data[p * 4] + data[p * 4 + 1] + data[p * 4 + 2] < 165;
+  let total = 0;
+  for (let p0 = 0; p0 < n; p0++) {
+    if (seen[p0] || !hot(p0)) continue;
+    const list = [p0]; seen[p0] = 1;
+    let clear = 0, dark = 0, other = 0;
+    for (let k = 0; k < list.length; k++) {
+      const x = list[k] % w, y = (list[k] - x) / w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue;
+        const q = (y + dy) * w + x + dx;
+        if (hot(q)) { if (!seen[q]) { seen[q] = 1; list.push(q); } continue; }
+        if (dx && dy) continue;
+        if (data[q * 4 + 3] === 0) clear++; else if (ink(q)) dark++; else other++;
+      }
+    }
+    if (!clear || !dark || other > dark * 0.12 || clear < list.length * 0.6) continue;   // 内側に服や肌の色が続く・太いかたまり：絵の一部
+    for (const p of list) data[p * 4 + 3] = 0;
+    total += list.length;
+  }
+  // 長い輪郭のとちゅうで、内側の赤とつながっていた所：片側が背景・反対側が黒い輪郭・両どなりに服の色が無い画素だけ
+  const drop = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const p = y * w + x;
+    if (!hot(p)) continue;
+    const blank = (q) => data[q * 4 + 3] === 0, plain = (q) => blank(q) || ink(q) || hot(q);
+    for (const [d, side] of [[1, w], [-1, w], [w, 1], [-w, 1]]) if (blank(p + d) && !blank(p - d) && ink(p - d) && plain(p + side) && plain(p - side)) { drop.push(p); break; }
+  }
+  for (const p of drop) data[p * 4 + 3] = 0;
+  return total + drop.length;
+}
+
 /** 囲まれた穴のうち、服が背景と同じ色で塗られていた所を、その服の色で塗る（data/spriteStyle.js の CLOTH_FILL）。塗った画素の数を返す */
 export function fillCloth(f, { color, min = 0, pink = 0.4, brush = 0, below = 0 }) {
   let filled = 0;

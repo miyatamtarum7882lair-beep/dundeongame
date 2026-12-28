@@ -17,6 +17,7 @@ import { cutFrame, readSheet } from './sprite-eyes.mjs';
 import { allCharacterIds, sheetsOf } from './sprite-missing.mjs';
 import { sizeLines } from '../src/data/faceSize.js';
 import { legLines } from '../src/data/legSize.js';
+import { lashLines } from '../src/data/portraitLooks.js';
 import { GROUP_TITLE, HEIGHT_RULE, backIdle, hairLines, needsRedraw, redrawBuild, redrawDir, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,7 +102,7 @@ export const turnedNote = (id) => (backIdle(id) ? ['- 1-base.png は、背中を
 /** 描き直した立ち絵を見本にする子の、絵柄・髪・大きさの行 */
 export function redrawLines(id, eyes) {
   const { kind, d } = spriteEntry(id);
-  return ['', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), eyes, ...hairLines(id, d), ...(kind === 'castGirl' ? [] : [tipNote('1-base.png', d), EARS_NOTE]), '', ...sizeLines(id)];
+  return ['', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), eyes, ...lashLines(id), ...hairLines(id, d), ...(kind === 'castGirl' ? [] : [tipNote('1-base.png', d), EARS_NOTE]), '', ...sizeLines(id)];
 }
 /** 描き直す子の、斜めの歩き：見本は、描き直した立ち絵（1-base.png）と、主人公の斜めの絵（2-pose.png） */
 function redrawWalkPrompt(id, D, spec) {

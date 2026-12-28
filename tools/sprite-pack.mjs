@@ -23,6 +23,7 @@ import { SKILL_DEFS } from '../src/data/skills.js';
 import * as S from '../src/data/spriteStyle.js';
 import { legNote } from '../src/data/legSize.js';
 import { bindFaceLine } from '../src/data/faceTypes.js';
+import { lashLines } from '../src/data/portraitLooks.js';
 const { IDEAL_REFS, IDEAL_CHART } = S;
 
 const SPRITES = path.join('public', 'assets', 'sprites');
@@ -198,7 +199,7 @@ export function bindPrompt(id, motionId) {
     bound ? '- 相手につかまって、身動きがとれずにいる姿。'
       : '- このキャラが、隣のマスの相手（主人公）をつかまえて、離さないでいる場面。動きの少ない、静かなポーズ。相手は描かない（ゲームが、相手の絵に重ねて描く）。',
     '', '【背景】', ...S.STYLE_BACKGROUND,
-    '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), '- 目の描き方・表情のくせは、1-self.png のとおり。',
+    '', '【絵柄】', ...S.STYLE_PIXEL.filter((x) => !x.startsWith('- 目は')), '- 目の描き方・表情のくせは、1-self.png のとおり。', ...lashLines(id),
     ...(['girl', 'companion', 'fallen'].includes(kind) ? ['- 髪の色:', ...S.HAIR_KEY] : []),
     '- 顔・首・胴・脚を縦に引きのばさない（1-self.png の立ち姿と同じ比率・同じ大きさ）。',
     '', '【レイアウト】', ...spec.lines];

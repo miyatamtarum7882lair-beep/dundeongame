@@ -1,7 +1,7 @@
 // File: tools/test-sprite-fit.mjs
 // ドット絵の組み込みの、コマの大きさ・穴・輪郭の計算（tools/sprite-fit.mjs。2026-12-24）
 import assert from 'node:assert/strict';
-import { despillEdge, dropHalo, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, findHoles, fitScales, isDamage, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
+import { despillEdge, dropHalo, dropStain, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, findHoles, fitScales, isDamage, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
 
 const GREEN = [0, 200, 0], PINK = [250, 120, 180], GOLD = [230, 190, 60], BLACK = [20, 10, 20];
 const make = (w, h) => ({ data: Buffer.alloc(w * h * 4), w, h, feetX: (w - 1) / 2 });
@@ -98,6 +98,19 @@ const purple = (c) => Math.min(c[0], c[2]) - c[1];
   const h = box(make(30, 30), 6, 14, 23, 23, BLACK);
   box(h, 10, 6, 18, 13, [240, 90, 220]);
   assert.equal(dropHalo(h), 0);
+}
+
+// 8b. 黒い輪郭のそとに残った、暗い赤の線（36 色に減らした絵。2026-12-29）は消す。赤い羽・しっぽ（内側に赤が続く）と、輪郭の内側の赤は残す
+{
+  const RED = [141, 24, 57], LIT = [212, 56, 92];
+  const f = box(make(40, 40), 8, 8, 30, 30, BLACK);
+  box(f, 11, 11, 27, 27, [240, 200, 180]); box(f, 14, 14, 20, 14, RED);   // 服の中の赤い線
+  box(f, 7, 12, 7, 19, RED); box(f, 31, 25, 31, 25, RED);                 // 輪郭のそとの、8 画素の線と 1 画素の点
+  assert.equal(dropStain(f), 9);
+  assert.equal(at(f, 7, 15)[3], 0); assert.equal(at(f, 31, 25)[3], 0); assert.equal(at(f, 8, 15)[3], 255); assert.equal(at(f, 16, 14)[3], 255);
+  const g = box(make(40, 40), 8, 8, 30, 30, BLACK);
+  box(g, 1, 14, 7, 20, RED); box(g, 2, 15, 7, 19, LIT);                   // 赤いふちの羽
+  assert.equal(dropStain(g), 0);
 }
 
 // 9. 大きい絵の穴：服の色とじかに接していれば服の抜け。ぐるりと黒い輪郭で囲まれていれば、本当のすき間

@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**104 人・414 枚**（1 つ目の髪型だけなら 208 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 18 人。
+残り：**94 人・374 枚**（1 つ目の髪型だけなら 188 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 28 人。
 
 ## 頼みかた
 
@@ -15,19 +15,6 @@
 5. 枚数が多いので、**上のステージから順に、まず 1 つ目の髪型だけ**を頼んでいくとよい。斜めの歩きの頼む順は ②（2026-12-28。待機・歩き・攻撃などの ① のあと）。組み込むのは、1 人ずつ、その子の ① と ② の絵がそろってから（途中で入れると、動きによって髪型が変わって見える）。
 
 ## これから頼む子
-
-### ステージ 2 の女の子（10 人・40 枚）
-
-- [ねこみみメイド（nekoMaid）](nekoMaid.md)：4 枚（髪型 2 つ）
-- [あしうら小悪魔（soleImp）](soleImp.md)：4 枚（髪型 2 つ）
-- [セクシーバニー（sexyBunny）](sexyBunny.md)：4 枚（髪型 2 つ）
-- [見習いサキュバス（traineeSuccubus）](traineeSuccubus.md)：4 枚（髪型 2 つ）
-- [おっぱいお姉さん（bustOnee）](bustOnee.md)：4 枚（髪型 2 つ）
-- [お尻お姉さん（hipOnee）](hipOnee.md)：4 枚（髪型 2 つ）
-- [お尻シーフ（hipThief）](hipThief.md)：4 枚（髪型 2 つ）
-- [にぎにぎアイドル（nigiIdol）](nigiIdol.md)：4 枚（髪型 2 つ）
-- [むちももバニー（thighBunny）](thighBunny.md)：4 枚（髪型 2 つ）
-- [おひめさま（princess）](princess.md)：4 枚（髪型 2 つ）
 
 ### ステージ 3 の女の子（15 人・60 枚）
 
@@ -181,3 +168,13 @@
 - [桃色吐息小悪魔（pinkBreathImp）](pinkBreathImp.md)：4 枚（髪型 2 つ）
 - [おっぱいサキュバス（bustSuccubus）](bustSuccubus.md)：4 枚（髪型 2 つ）
 - [むちむちギャル（plumpGal）](plumpGal.md)：4 枚（髪型 2 つ）
+- [ねこみみメイド（nekoMaid）](nekoMaid.md)：4 枚（髪型 2 つ）
+- [あしうら小悪魔（soleImp）](soleImp.md)：4 枚（髪型 2 つ）
+- [セクシーバニー（sexyBunny）](sexyBunny.md)：4 枚（髪型 2 つ）
+- [見習いサキュバス（traineeSuccubus）](traineeSuccubus.md)：4 枚（髪型 2 つ）
+- [おっぱいお姉さん（bustOnee）](bustOnee.md)：4 枚（髪型 2 つ）
+- [お尻お姉さん（hipOnee）](hipOnee.md)：4 枚（髪型 2 つ）
+- [お尻シーフ（hipThief）](hipThief.md)：4 枚（髪型 2 つ）
+- [にぎにぎアイドル（nigiIdol）](nigiIdol.md)：4 枚（髪型 2 つ）
+- [むちももバニー（thighBunny）](thighBunny.md)：4 枚（髪型 2 つ）
+- [おひめさま（princess）](princess.md)：4 枚（髪型 2 つ）

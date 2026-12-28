@@ -31,7 +31,7 @@ import { KEEP_HAIR, fixHairWords, keepsHair, plannedHair } from '../src/data/hai
 import * as S from '../src/data/spriteStyle.js';
 import { PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
 import { FACE_OF, FACE_TYPES, faceLines, faceOf } from '../src/data/faceTypes.js';
-import { PORTRAIT_EYES, EYE_RULES, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, BACK_IDLE } from '../src/data/portraitLooks.js';
+import { LASH_COLOR, PORTRAIT_EYES, EYE_RULES, lashLines, OUTFIT_RULES, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, BACK_IDLE } from '../src/data/portraitLooks.js';
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
@@ -157,6 +157,7 @@ function characterLines(id, entry, style) {
       const [shape, iris, mark] = PORTRAIT_EYES[id];
       L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。${faceOf(id) ? '形だけの指定。どのくらい開くか・どこを見るかは、上の表情のとおり。' : ''}`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
     }
+    L.push(...lashLines(id));   // 2026-12-29：まつ毛に色のある子（少しだけ）
     if (kind !== 'man') {
       L.push(...EYE_RULES, ...OUTFIT_RULES);
       L.push(`  ・この子の飾りどころ: ${d.motif ?? OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);   // motif：その子だけの飾りどころ（2026-12-10。エロ味方の、受けついだ形見）
@@ -244,7 +245,7 @@ export function spriteStyle2Prompt(id) {
     '- 添付の 1-base.png（1 つ目の髪型でできた絵）と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの細かさ・同じ頭と顔の大きさで描く。',
     '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
     `- 仕上がりの画像サイズ（ピクセル数）も、添付の絵と同じにする（1コマは横${SOURCE_FRAME.w}×縦${SOURCE_FRAME.h}ピクセル。これより小さい画像に縮めない）。`,
-    ...S.STYLE_BACKGROUND, S.NO_KEY_COLOR,
+    ...S.STYLE_BACKGROUND, S.NO_KEY_COLOR, S.KEEP_COLORS, ...lashLines(id),
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
     '', '【新しい髪型】', ...hairLines(id, d, 'b'), '- 2-hair.png（この髪型の、同じ人物の絵）も添付してあるときは、髪の形と長さを、その絵にも合わせる（塗り方は、上の文のとおり）。',
     '- 後ろ姿・横向きのコマでは、この髪型の後ろ・横から見た形を描く。'].join('\n');
@@ -348,6 +349,8 @@ export function faceTable() {
     '- 顔は、型の目・眉・口に、1 人ずつの「くせ」を重ねる。同じ型でも、同じ顔にしない。太字は、型の文のかわりに使う、その子だけの形。',
     '- 全員に共通：眉尻は下げる（強さだけ、型で変える）。にらむ顔・見下ろす顔にしない。頬の赤みは描かない。',
     '- かわいいポーズ（`src/data/cutePoses.js`）の表情は、いつもとちがう顔を見せるための文なので、そのまま。', '',
+    `## まつ毛に色のある子（${Object.keys(LASH_COLOR).length} 人）`, '', '利用者（2026-12-29）：まつ毛にも色があると個性が出る。人数は少なめ。もとは `src/data/portraitLooks.js` の `LASH_COLOR`。ほかの子は、黒に近い濃い色のまま。', '',
+    '| 子 | 出る場所 | まつ毛の色 | わけ |', '|---|---|---|---|', ...Object.entries(LASH_COLOR).map(([id, c]) => `| ${spriteEntry(id).d.name}（${id}） | ${placeOf(id)} | ${c.name}（${c.color}・ふちは ${c.deep}） | ${c.why} |`), '',
     '## 型と表情', '', '| 型 | どんな子 | 人数 | 目 | 眉 | 口 |', '|---|---|---|---|---|---|',
     ...Object.entries(FACE_TYPES).map(([k, t]) => `| **${t.label}** | ${t.of} | ${of(k).length} | ${t.eyes} | ${t.brows} | ${t.mouth} |`), '',
     ...Object.entries(FACE_TYPES).flatMap(([k, t]) => [`## ${t.label}（${of(k).length} 人）`, '', '| 子 | 出る場所 | 性格 | この子だけのくせ |', '|---|---|---|---|',
@@ -372,7 +375,7 @@ function writeAll() {
     '## 全員共通の決まり（src/data/spriteStyle.js）', '',
     '- **顔の大きさは全員同じ**（2026-12-27。`src/data/faceSize.js`）：頭の高さ・顔の幅・両目の間・目の大きさを、画素数で書いてある。顔の形（卵形・丸顔・面長・あごの小さい顔）は子ごとに少しちがうが、広さは同じ。ゲームは子ごとの身長の倍率を絵ごと掛けるので、**背の高い子は頭を少し小さく、背の低い子は少し大きく**頼む。ゲームに出たときに、背の高さはちがっても、顔の大きさがそろう。背中を向けてふり返るコマは、顔が 1 割まで小さく見えてよい。頭身は 3.4〜3.8。',
     '- **同じタッチ**：輪郭は暗い色の 1 ドット、陰影は 3 段（髪は緑の 5 色、瞳は 3 段の虹彩）、肌の色も全員同じ。1 ドット＝仕上がりの 1 ピクセル。',
-    '- **目は作りこむ**（2026-12-27。`src/data/portraitLooks.js` の `EYE_RULES`）：二重の線・太い上まつげ・3 段の虹彩・縦長の瞳孔・光 2 つ・下まつげ。形と色は子ごとにちがう。',
+    '- **目は作りこむ**（2026-12-27。`src/data/portraitLooks.js` の `EYE_RULES`）：二重の線・太い上まつげ・3 段の虹彩・縦長の瞳孔・光 2 つ・下まつげ。形と色は子ごとにちがう。まつ毛に色のある子は、少しだけ（`LASH_COLOR`。2026-12-29）。',
     '- **理想の体つきの見本**（2026-12-11。依頼文にも場所を書いてある）：たくし上げのメイド・千年の狐・なつかせ上手のトレーナー。',
     '  - [ideal/proportions.png](ideal/proportions.png)：3 人の立ち姿に、頭のてっぺん・あご・股・足の裏の線。[ideal/skirtMaid.png](ideal/skirtMaid.png)・[ideal/oldFox.png](ideal/oldFox.png)・[ideal/tamer.png](ideal/tamer.png)：正面・横・背面。元の絵は `public/assets/sprites/skirtMaid.a.png`・`oldFox.b.png`・`tamer.a.png`（作り直し：`work/make-ideal.mjs`）。',
     '  - 測った比率（頭＝てっぺんからあごまで。耳・お団子・帽子は含めない。頭と顔の大きさは、上の画素数が優先）：頭は身長の約28%（約 3.6頭身）／あご〜股 約1.5・股〜足の裏 約1.1（股は身長の約30%の高さ。脚は胴より短い）／顔の幅は頭の高さの約3/4・こめかみの髪の幅は頭の高さくらい／頭の上の耳や飾りは頭の高さの1/3まで／胸の幅は顔の幅くらい・厚みは頭の半分／ウエストは顔の幅の約0.7・腰とお尻は顔の幅の1.2〜1.4倍（肩より広い）／太もも 1 本は顔の幅の約半分で、左右が触れ合う。',

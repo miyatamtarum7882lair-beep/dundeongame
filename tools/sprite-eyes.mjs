@@ -24,6 +24,19 @@ const HINT = {
     cute_a: [[86, 50, 96, 58], [104, 48, 115, 56]], cute_a_diag: [[98, 49, 111, 56], [119, 47, 124, 54]], cute_b: 'none', cute_b_diag: [[85, 45, 91, 51], [97, 48, 109, 53]], face: [253, 221, 206] },
   'fallenDancer.pony': { idle: [[77, 55, 86, 60], [93, 50, 105, 56]], side: [[98, 49, 110, 56]], walk_diag_down: [[88, 50, 101, 57], [109, 50, 113, 57]], stand_diag_down: [[75, 51, 88, 57], [95, 53, 102, 59]], stand_side: [[102, 50, 108, 56]],
     cute_a: [[71, 57, 83, 65], [92, 55, 107, 63]], cute_a_diag: [[69, 55, 82, 64], [88, 53, 101, 61]], cute_b: 'none', cute_b_diag: [[73, 46, 79, 52], [84, 49, 96, 54]], face: [252, 219, 204] },
+  // ステージ 2 の 10 人（2026-12-29 の新しい絵）。盗賊は、片目をつぶった絵が多いので、開いている目だけを書く。face：まぶただけ濃く見えた子
+  'bustOnee.side': { face: [254, 222, 207] }, 'nekoMaid.twin': { cute_b: 'none', face: [254, 222, 207] },
+  'hipOnee.updo': { idle: [[71, 47, 79, 52], [84, 47, 94, 51]], walk_diag_down: [[68, 47, 80, 53], [90, 47, 98, 54]], stand_diag_down: [[68, 48, 79, 53], [87, 46, 95, 53]],
+    cute_a: [[67, 47, 77, 52], [86, 47, 96, 51]], cute_a_diag: 'none', cute_b: [[72, 48, 81, 53], [91, 47, 100, 51]], cute_b_diag: [[70, 48, 81, 53], [90, 45, 98, 53]] },
+  'hipOnee.long': { idle: [[74, 38, 81, 42], [90, 37, 100, 42]], side: [[98, 33, 107, 39]], walk_diag_down: [[85, 35, 96, 40], [103, 35, 109, 40]], stand_diag_down: [[80, 37, 91, 41], [99, 35, 108, 41]], stand_side: [[87, 35, 97, 40]], face: [254, 222, 207] },
+  'hipThief.pony': { idle: [[86, 42, 96, 51]], side: 'none', stand_side: 'none', walk_diag_down: [[115, 37, 122, 47]], stand_diag_down: [[102, 40, 111, 49]],
+    cute_a: [[86, 37, 97, 48]], cute_a_diag: [[115, 39, 121, 49]], cute_b: [[86, 38, 97, 48]], cute_b_diag: [[117, 35, 125, 45]] },
+  'hipThief.short': { idle: [[100, 67, 109, 76]], side: 'none', stand_side: 'none', walk_diag_down: [[119, 72, 129, 82]], stand_diag_down: [[119, 70, 129, 79]], cute_a: 'none', cute_a_diag: 'none', cute_b: 'none', cute_b_diag: [[92, 58, 98, 67], [104, 57, 111, 66]] },
+  'nigiIdol.bob': { cute_b_diag: [[91, 45, 103, 55], [112, 43, 118, 51]] }, 'nigiIdol.twin': { cute_b_diag: [[86, 44, 98, 50]] },
+  'princess.long': { walk_diag_down: [[93, 47, 106, 56], [115, 47, 122, 55]], stand_diag_down: [[94, 51, 108, 60], [117, 51, 123, 59]] },
+  'sexyBunny.wave': { cute_a_diag: 'none', cute_b: [[71, 59, 85, 67]], cute_b_diag: 'none' },
+  'soleImp.long': { walk_diag_down: [[94, 45, 106, 53], [115, 45, 120, 52]], cute_b: [[88, 48, 98, 56]] },
+  'soleImp.side': { walk_diag_down: [[92, 42, 104, 50], [114, 41, 121, 49]], stand_diag_down: [[95, 44, 106, 51], [116, 42, 122, 50]], cute_a_diag: [[104, 41, 115, 49], [126, 40, 131, 48]], cute_b_diag: [[112, 40, 124, 48], [133, 39, 138, 46]] },
   'hypnoSister.bob': { idle: [[76, 42, 88, 50], [95, 40, 108, 47]] },
   'witchSuccubus.wave': { idle: [[62, 57, 72, 65], [78, 52, 88, 58]] },
   'shrinkWitch.long': { idle: [[70, 49, 78, 56], [82, 44, 94, 53]] },
@@ -37,15 +50,13 @@ const HINT = {
   'veilDancer.a': { idle: [[71, 35, 83, 41], [92, 35, 105, 41]] }, 'veilDancer.b': { idle: [[71, 35, 85, 41], [93, 35, 106, 41]], face: [249, 220, 216] },
   'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
   'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] }, 'pafuMaid.b': { side: [[87, 47]] },
-  'nekoMaid.bob': { side: [[106, 46]] },
-  'thighBunny.low': { side: [[116, 48]] },
   'throneHips.a': { idle: 'none', side: 'none' }, 'throneHips.b': { idle: 'none', side: 'none' },
   // 顔の色を、ほほの赤みから取っていた子（まぶただけ濃く見えた）
   'meltBunny.wave': { face: [252, 194, 196] },
   'bellGirl.b': { side: [[86, 42]] }, 'cleavageWitch.a': { side: [[101, 60]] }, 'cleavageWitch.b': { side: [[101, 57]] },
   'dragonMiko.b': { idle: [[75, 38, 87, 44]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none' }, 'clawFiend.b': { side: 'none' }, 'gooGirl.bob': { side: 'none' }, 'gooGirl.long': { side: 'none' },
   'whiteSucc.a': { side: 'none' }, 'whiteSucc.b': { side: 'none' },
-  'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] }, 'hipThief.short': { side: [[108, 40]] },
+  'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] },
   'pafuMaid.a': { side: [[96, 43]] },
   // 仲間（2026-12-26 に描き直した絵）。武闘家の穢れた待機（idle_k4）は、はじめから目を閉じている
   'priest.a': { side: [[87, 41]], walk_diag_down: [[77, 41], [91, 41]] }, 'priest.b': { side: [[86, 40]], walk_diag_down: [[75, 41], [89, 41]] },
@@ -53,7 +64,7 @@ const HINT = {
   'monk.a': { idle_k4: 'none', walk_diag_down: [[82, 37, 92, 44], [98, 37, 104, 44]] }, 'monk.b': { idle_k4: 'none', walk_diag_down: [[83, 42, 93, 49], [97, 42, 103, 49]] },
   'maidAlly.a': { walk_diag_down: [[68, 38, 77, 45], [82, 37, 88, 44]] }, 'maidAlly.b': { walk_diag_down: [[65, 38, 75, 45], [82, 36, 88, 43]] },
   'gyaruAlly.a': { side: [[85, 37]], walk_diag_down: [[77, 37], [92, 37]] }, 'gyaruAlly.b': { walk_diag_down: [[69, 41, 79, 47], [85, 41, 91, 46]] },
-  'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] }, 'soleImp.long': { side: [[120, 38]] }, 'soleImp.side': { side: [[119, 37]] }, 'thighBunny.fluffy': { side: [[115, 49]] },
+  'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] },
   'brattyMaid.a': { side: [[109, 51]] }, 'brattyMaid.b': { side: [[117, 52]] },
   // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し
   ...Object.fromEntries(['npcArcher', 'npcCleric', 'npcMartialArtist', 'npcPerformer'].map((id) => [id, { idle: [[22, 31, 29, 36], [36, 31, 43, 36]], side: [[38, 30, 44, 35]] }])),
@@ -64,20 +75,20 @@ const HINT = {
 // 拘束の絵の、手入れ（書き方は同じ）。正面・横の目の高さと違いすぎて、自動では書かない子
 const BIND = {
   'fallenDancer.bun': { bind_down: [[89, 56, 102, 66], [110, 56, 123, 66]], bind_side: [[131, 54, 140, 62]] }, 'fallenDancer.pony': { bind_down: [[76, 50, 89, 58], [97, 50, 110, 58]], bind_side: [[114, 59, 123, 67]] },
+  'hipOnee.updo': { bind_down: [[70, 61, 79, 66], [87, 60, 98, 65]], bind_side: [[94, 63, 104, 69]] }, 'hipOnee.long': { bind_side: [[94, 44, 104, 49]] },
+  'pinkBreathImp.braids': { bind_down: [[71, 59, 85, 67], [94, 59, 108, 67]] },
+  'hipThief.pony': { bind_down: [[87, 66, 98, 76]], bind_side: 'none' }, 'hipThief.short': { bind_down: [[102, 61, 111, 72], [117, 61, 127, 72]], bind_side: [[132, 63, 142, 72]] }, 'soleImp.side': { bind_side: [[121, 71, 129, 79]] },
   'clingBunny.bob': { bind_down: [[70, 73], [91, 72]] },
   'crowdOnee.a': { bind_down: [[55, 58], [72, 58]] }, 'crowdOnee.b': { bind_down: [[53, 59], [69, 59]] },
   'dragonMiko.b': { bind_down: [[80, 48]] }, 'dropoutMage.a': { bind_side: [[85, 55]] }, 'dropoutMage.b': { bind_down: [[52, 54, 62, 62], [71, 50, 83, 57]], bind_side: [[80, 53]] },
   'fallenMage.a': { bind_side: [[94, 48]] }, 'fallenMage.b': { bind_side: [[90, 47]] },
-  'hipOnee.updo': { bind_down: [[94, 45], [109, 43]] }, 'hipOnee.long': { bind_side: [[115, 36]] }, 'hipThief.short': { bind_down: [[90, 45], [108, 45]] },
   'hushCat.b': { bind_down: [[60, 60], [77, 57]], bind_side: [[74, 57]] }, 'prefect.a': { bind_down: [[56, 53], [74, 53]] },
   'pressChemist.a': { bind_down: [[63, 37, 75, 43], [83, 37, 95, 43]], bind_side: [[77, 36, 89, 44]] }, 'pressChemist.b': { bind_down: [[75, 40, 88, 47], [97, 40, 110, 47]] },
-  'princess.drill': { bind_down: [[100, 45], [116, 45]] }, 'queenSucc.b': { bind_down: [[59, 52], [77, 51]] },
+  'queenSucc.b': { bind_down: [[59, 52], [77, 51]] },
   'shrinkWitch.bun': { bind_down: [[76, 64], [93, 63]], bind_side: [[99, 54]] }, 'shrinkWitch.long': { bind_down: [[81, 70], [98, 70]], bind_side: [[93, 57]] },
   'whiteSucc.a': { bind_down: [[81, 35]] }, 'cleavageWitch.b': { bind_side: [[101, 56]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
-  'nigiIdol.bob': { bind_side: [[107, 37]] }, 'pafuMaid.a': { bind_side: [[86, 37, 97, 47]] }, 'soleImp.side': { bind_side: [[117, 32]] },
-  'thighBunny.low': { bind_side: [[120, 43]], bind_down: [[94, 43, 104, 50], [110, 43, 121, 50]] },
-  'pafuMaid.b': { bind_side: [[75, 40, 87, 51]] }, 'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] },
-  'nekoMaid.bob': { bind_down: [[83, 44, 95, 53], [102, 44, 114, 53]] }
+  'pafuMaid.a': { bind_side: [[86, 37, 97, 47]] },
+  'pafuMaid.b': { bind_side: [[75, 40, 87, 51]] }, 'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] }
 };
 // 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
 const HAIR = {
