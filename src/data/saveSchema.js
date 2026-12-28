@@ -40,7 +40,7 @@ export const saveSchema = {
     keyBindings: DEFAULT_KEY_BINDINGS,
     decisionTimerScale: 1.0,      // 0.5〜2.0。制限時間の減る速さ。0 で「タイマー停止」
     mouseSensitivity: 1.0,
-    volume: { master: 1.0, bgm: 0.8, se: 1.0, voice: 1.0 },   // voice：耳元・拘束中の録音の声（2026-12-28。前は se に入っていた）
+    volume: { master: 1.0, bgm: 0.8, se: 1.0, voice: 1.0, amb: 0.8 },   // voice：耳元・拘束中の録音の声（2026-12-28。前は se に入っていた）・amb：環境音（2026-12-28）
     flashback: 'full',            // 'full' | 'reduced' | 'off'
     flashbackZoom: 1.0,           // 0.5〜2.0
     kissMarks: true,

@@ -15,7 +15,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
   function soundCard({ s }) {
     const sound = card('音量');
     const row = rowGrid(sound, { form: true });
-    for (const [key, label] of [['master', '全体'], ['bgm', 'BGM'], ['se', '効果音'], ['voice', '声']]) {
+    for (const [key, label] of [['master', '全体'], ['bgm', 'BGM'], ['se', '効果音'], ['voice', '声'], ['amb', '環境音']]) {
       const test = { master: o.onTestSe, se: o.onTestSe, voice: o.onTestVoice }[key];
       const wrap = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 48px 64px', gap: '10px', alignItems: 'center', width: '100%', maxWidth: '560px' });
       const r = el('input', '', { width: '100%' });
@@ -35,7 +35,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
         test?.();
       });
       wrap.append(r, out, test ? button('試聴', () => test(), { small: true }) : el('span'));
-      row(label, wrap, undefined, key === 'voice' ? '拘束されているときと、耳元で流れ続ける、録音の声です。' : null);
+      row(label, wrap, undefined, { voice: '拘束されているときと、耳元で流れ続ける、録音の声です。', amb: '雨・風・虫の声・人のざわめきなど、その場所の音です。' }[key] ?? null);
     }
     body.append(sound);
   }

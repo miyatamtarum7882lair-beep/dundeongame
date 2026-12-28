@@ -142,6 +142,7 @@ export function migrate(data) {
   // 2026-12-28：声の音量を、効果音から分けた。前のセーブでは、聞こえる大きさが変わらないように、効果音の音量を引き継ぐ
   const vol = data.settings?.volume;
   if (isPlainObject(vol) && vol.voice === undefined && typeof vol.se === 'number') vol.voice = vol.se;
+  if (isPlainObject(vol) && vol.amb === undefined && typeof vol.se === 'number') vol.amb = Math.min(vol.se, createDefaultSave().settings.volume.amb);   // 環境音（2026-12-28）：効果音を消している人に、急に鳴り出さないように
   // 2026-12-28：はじめての案内（core/firstTips.js）は、前から遊んでいる人には出さない
   if (isPlainObject(data.settings) && !data.settings.tips && (data.persistent?.runCount ?? 0) > 0) data.settings.tips = { on: true, seen: { all: true } };
   data.version = SAVE_VERSION;

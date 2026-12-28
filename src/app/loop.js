@@ -4,9 +4,10 @@ import { membersOf } from '../battle/pairBond.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { B } from '../data/balance.js';
 import { densityTierOf } from '../ui/densityAura.js';
+import { ambienceOf } from '../data/ambience.js';
 import { app } from './state.js';
 import {
-  clock, debugHud, timeMode, combat, input, exploration, bgm, eventState, dungeonView, battleFx, audio, heroMpRatio, save, heartFx, kissMarks,
+  clock, debugHud, timeMode, combat, input, exploration, bgm, ambience, eventState, dungeonView, battleFx, audio, heroMpRatio, save, heartFx, kissMarks,
   bodyMarks, sensual, floatLog
 } from './core.js';
 import { canExplore, atBase } from './scene.js';
@@ -71,11 +72,19 @@ function stepWatching(dt) {
   combat.adventurerWatchTick(watch?.adv ?? null, watch?.k ?? 0, dt);
 }
 
-/** ターンを待たずに進むもの（吸われている冒険者・城の環境音・女の子ごとのしくみ）と、カーソルの合っているマス */
+/** 環境音（2026-12-28。core/ambience.js）：題名の画面と、倒れたあとは消える。拘束中・メニュー中は、小さく */
+let ambOf = {};   // いまの場面を決めたもの（変わったときだけ、表を引く）
+function stepAmbience() {
+  const D = B.audio.ambience.duck;
+  const map = app.titleActive || combat.defeated ? null : exploration.map, floor = exploration.base ? 1 : save.currentRun?.floor ?? 1;
+  if (ambOf.map !== map || ambOf.floor !== floor) { ambOf = { map, floor }; ambience.setScene(ambienceOf(map, floor)); }
+  ambience.update(clock.realDtSec, { duck: clock.paused ? D.paused : combat.bound ? D.bound : 1 });
+}
+
+/** ターンを待たずに進むもの（吸われている冒険者・女の子ごとのしくみ）と、カーソルの合っているマス */
 function stepRealtime(dt) {
   const on = !app.titleActive;
   if (on) combat.adventurerUpdate(dt);   // 離れていても・主人公が拘束されていても、吸われていく
-  if (on && !clock.paused) combat.castleAmbientTick?.(dt);   // 淫魔城：その階の環境音（2026-12-05）
   npcTurnBanner.update(dt);
   const at = on && input.pointer.overCanvas && !clock.paused ? effects.tileAtPointer(input.pointer.x, input.pointer.y) : null;
   combat.pointerTile = at;   // 大きなお尻のバニーの「夢中」
@@ -164,6 +173,7 @@ export function loop(nowMs) {
   stepBound(dt);
   stepCombat(dt);
   stepBgmLayers(dt);
+  stepAmbience();
   stepWatching(dt);
   stepRealtime(dt);
   stepWorld(dt);

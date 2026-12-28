@@ -241,10 +241,10 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
 const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
 {
   // 音：どのマップにも環境音と足音があり、SE の表と音の作りがある
-  const ids = new Set(['fleshPulse', 'wombThrob', 'pumpSuck', 'moanRoom', CASTLE_MIXED_SOUND.ambient.se, CASTLE_MIXED_SOUND.step]);
+  const ids = new Set(['fleshPulse', 'wombThrob', 'pumpSuck', 'moanRoom', CASTLE_MIXED_SOUND.step]);
   for (const [k, M] of Object.entries(CASTLE_MAPS)) {
-    assert.ok(M?.relief && M.pal && M.ambient?.se && M.step, `${k}：マップの作り`);
-    ids.add(M.ambient.se); ids.add(M.step);
+    assert.ok(M?.relief && M.pal && M.step, `${k}：マップの作り`);
+    ids.add(M.step);
   }
   for (const f of CASTLE_FLOOR_ORDER) { const th = CASTLE_WINGS[f.id].theme; if (th) assert.ok(CASTLE_MAPS[th], `${f.id}：マップの作り（${th}）`); }
   for (const id of ids) assert.ok(SE_TABLE[id] && typeof VISCERAL_SYNTH[SE_TABLE[id].synth] === 'function', `音 ${id} が鳴る`);
@@ -278,12 +278,6 @@ const { VISCERAL_SYNTH } = await import('../src/core/visceralSynth.js');
   // 高低差：その種類だけの階のほとんどに、立体構造が出る
   const withStructs = Object.values(tally).filter((g) => g.structs > 0).length;
   assert.ok(withStructs >= Object.keys(tally).length - 2, `立体構造のある階 ${withStructs}/${Object.keys(tally).length}`);
-  // 環境音：数秒おきに、その階の音が鳴る
-  const t = setup('milkery');
-  const heard = [];
-  t.c.on?.('se', (e) => heard.push(e.id));
-  for (let i = 0; i < 40; i++) t.c.castleAmbientTick(0.25);
-  assert.ok(heard.includes('ambMilking'), '搾精場の環境音');
 }
 // ---- 2026-12-05 作り直し：階段で階を選ぶことは無い（大階段 2 つ） ----
 {

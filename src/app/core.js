@@ -9,6 +9,7 @@ import { GameClock } from '../core/timer.js';
 import { AudioEngine } from '../core/audio.js';
 import { B } from '../data/balance.js';
 import { BgmPlayer } from '../core/bgm.js';
+import { AmbiencePlayer } from '../core/ambience.js';
 import { EventState } from '../core/eventState.js';
 import { TimeMode } from '../core/timeMode.js';
 import { FloatLog } from '../ui/floatLog.js';
@@ -47,6 +48,7 @@ audio.setVolume(save.settings.volume);
 audio.setSpatialEnabled(save.settings.spatialAudio);
 export const bgm = new BgmPlayer({ audio, B });
 bgm.play('explore');
+export const ambience = new AmbiencePlayer({ audio, B });   // マップごとの環境音（2026-12-28。録音だけ）
 
 export const eventState = new EventState(B);
 export const timeMode = new TimeMode(B, () => save.settings);

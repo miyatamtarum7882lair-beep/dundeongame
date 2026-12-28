@@ -366,6 +366,9 @@ export class AudioEngine {
       this.bgmBus = this.ctx.createGain();
       this.clearBus = this.ctx.createGain();   // こもらせない音（耳元の拘束役の音）
       this.voiceBus = this.ctx.createGain();   // 流し続ける録音の声（耳元・拘束中。setStream）。声だけの音量（2026-12-28）
+      this.ambBus = this.ctx.createGain();     // 環境音の録音（2026-12-28。core/ambience.js）。環境音だけの音量
+      this.ambDuck = this.ctx.createGain();    // 拘束中・メニュー中に、小さくする所（setAmbDuck）
+      this.ambBus.connect(this.ambDuck).connect(this.master);   // 効果音の仕上げ（コンプ）は通さない：大きな音のたびに、雨や虫の声が引っこまないように
       // 周りの音は「こもり」フィルタを通す。両耳をふさがれると、ここで高い音が削られる
       this.muffleFilter = this.ctx.createBiquadFilter();
       this.muffleFilter.type = 'lowpass';
@@ -411,8 +414,14 @@ export class AudioEngine {
     set(this.seBus.gain, se);
     set(this.clearBus.gain, se);
     set(this.voiceBus.gain, this.seSilenced ? 0 : this.volume.voice);
+    set(this.ambBus.gain, this.seSilenced ? 0 : this.volume.amb ?? 1);
     set(this.bgmBus.gain, this.volume.bgm);
     this.volumeSet = true;
+  }
+
+  /** 環境音の引っこみ（0〜1。2026-12-28）：sec 秒かけて */
+  setAmbDuck(k, sec = 1) {
+    if (this.ctx) this.ambDuck.gain.setTargetAtTime(clamp(k, 0, 1), this.ctx.currentTime, sec / 3);
   }
 
   /** 効果音を止める・戻す（敗北の「目を閉じる」：飛ばしている間の音を鳴らさない） */

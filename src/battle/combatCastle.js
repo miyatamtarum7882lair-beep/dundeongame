@@ -88,25 +88,12 @@ export const castleMethods = {
     return (k && STEP_OF_KIND[k]) || this.castleSound()?.step || null;
   },
 
-  /** その階の環境音（リアルタイム。src/app から毎フレーム）：数秒おきに、小さく */
-  castleAmbientTick(dt) {
-    const amb = this.castleSound()?.ambient;
-    if (!amb || !(dt > 0) || this.defeated) return;
-    const run = this.save.currentRun;
-    if (!run) return;
-    const [lo, hi] = amb.every;
-    run.castleAmbT = (run.castleAmbT ?? lo * 0.5) - dt;
-    if (run.castleAmbT > 0) return;
-    run.castleAmbT = lo + Math.random() * (hi - lo);
-    this.emit('se', { id: amb.se, gain: 0.6 + Math.random() * 0.25 });
-  },
-
   /** 階の始め（exploration.startFloor から）：棟と部屋の知らせ */
   castleFloorStart() {
     const c = this.castle();
     if (!c) return;
     const run = this.save.currentRun;
-    Object.assign(run, { castleKneel: false, castleCore: false, castleSeen: {}, pumpUntil: -1, pumpBy: null, castleBeat: 0, castleAmbT: null });
+    Object.assign(run, { castleKneel: false, castleCore: false, castleSeen: {}, pumpUntil: -1, pumpBy: null, castleBeat: 0 });
     const kinds = [...new Set(c.rooms.map((r) => r.kind))].map((id) => CASTLE_ROOMS.find((q) => q.id === id)?.label).filter(Boolean);
     const V = BROTHEL_BY_ID[c.wing];
     const hero = this.exp.hero;

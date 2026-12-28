@@ -3,6 +3,7 @@
 //   もとの wav は work/voice-wav/ に置く（git には入れない）。外のソフトは要らない：この PC の Edge / Chrome の変換機能（WebCodecs）を、画面なしで使う
 //   ループの長さは、もとと 1 サンプルもちがわない（Ogg の頭と終わりの切り落としの印を、正しく書く）
 //   使い方： node tools/compress-voice.mjs [--kbps 192] [--only earKiss1,earKiss2]
+//     --src・--out：別のフォルダ（2026-12-28。環境音は tools/ambience-build.mjs から）／--same：もとの波形との似かたの下限（雨や風は、少ない量だと波形は似ないので下げる）
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { browserRun } from './browser-run.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const SRC = 'work/voice-wav', OUT = 'public/assets/stream/voice';
+const SRC = opt('src', 'work/voice-wav'), OUT = opt('out', 'public/assets/stream/voice'), SAME = Number(opt('same', 0.98));
 const KBPS = Number(opt('kbps', 192));
 const only = opt('only', '').split(',').filter(Boolean);
 const files = fs.readdirSync(SRC).filter((f) => f.endsWith('.wav') && f !== 'earLick.wav' && (!only.length || only.includes(f.slice(0, -4))));   // earLick.wav：12-20 から使っていない
@@ -103,7 +104,7 @@ const server = http.createServer(async (q, r) => {
     const o = JSON.parse(await body(q)); r.end('ok');
     if (o.error) { console.error('✗', o.error); bad++; }
     if (o.file) {
-      const ogg = made.get(o.file), ok = o.back === o.samples && o.ch.every((c) => (c.same > 0.98 && Math.abs(c.after - c.before) < 0.3) || c.before < -70);
+      const ogg = made.get(o.file), ok = o.back === o.samples && o.ch.every((c) => (c.same > SAME && Math.abs(c.after - c.before) < 0.3) || c.before < -70);
       if (ok) fs.writeFileSync(path.join(OUT, o.file.replace(/\.wav$/, '.ogg')), ogg); else bad++;
       console.log(`${ok ? '○' : '✗'} ${o.file}：${(fs.statSync(path.join(SRC, o.file)).size / 1e6).toFixed(1)} → ${(ogg.length / 1e6).toFixed(1)} MB・長さ ${o.samples} → ${o.back}・` + o.ch.map((c, i) => `${'左右'[i]} ${c.before.toFixed(1)} → ${c.after.toFixed(1)} dB（一致 ${c.same.toFixed(4)}）`).join('・'));
     }

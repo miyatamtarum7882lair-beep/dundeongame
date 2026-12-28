@@ -94,10 +94,12 @@ for (const c of ['Escape', 'ShiftLeft', 'ControlRight', 'AltLeft', 'MetaLeft', '
   const s = importSaveText(JSON.stringify(old));
   assert.deepEqual(s.settings.keyBindings.inspect, ['KeyV']);
   assert.deepEqual(s.settings.keyBindings.finisher, []);
-  assert.deepEqual(s.settings.volume, { master: 0.9, bgm: 0.4, se: 0.3, voice: 0.3 });
-  s.settings.volume.voice = 0;
+  assert.deepEqual(s.settings.volume, { master: 0.9, bgm: 0.4, se: 0.3, voice: 0.3, amb: 0.3 });
+  s.settings.volume.voice = 0; s.settings.volume.amb = 0;
   assert.equal(importSaveText(JSON.stringify(s)).settings.volume.voice, 0, '消した声が、また鳴り出さない');
+  assert.equal(importSaveText(JSON.stringify(s)).settings.volume.amb, 0, '消した環境音が、また鳴り出さない');
   assert.equal(createDefaultSave().settings.volume.voice, 1);
+  assert.equal(createDefaultSave().settings.volume.amb, 0.8);
 }
 // 変えられるキーの名前を、画面の文に直に書いていない
 {

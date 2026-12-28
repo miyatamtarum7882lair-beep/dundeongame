@@ -52,6 +52,7 @@
 | [summon-girls/design.md](summon-girls/design.md) | 召喚の子 7 人（ボス級・召喚の器・召喚陣の罠・召喚の詠唱・深い階・耐性のしっぽ吸い） | 2026-12-12 |
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
+| [ambience.md](ambience.md) | 環境音：マップごとに、本物の録音だけ。決まり・しくみ・音の替え方 | 2026-12-28 |
 | [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段）・技のふし | 2026-12-28 |
 | [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |

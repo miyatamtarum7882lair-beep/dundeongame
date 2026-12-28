@@ -358,78 +358,10 @@ Object.assign(VISCERAL_SYNTH, {
   }
 });
 
-// 淫魔城の 2〜6 階、マップごとの環境音と足音（2026-12-05。data/castleMaps.js の ambient・step。battle/combatCastle.castleAmbientTick）
-//   環境音は小さく、遠く。足音は主人公の一歩ごと（params.alt で左右の足）
+// 淫魔城の足音（2026-12-05。data/castleMaps.js の step）。合成の環境音は、2026-12-28 に本物の録音へ替えた（core/ambience.js）
+//   主人公の一歩ごと（params.alt で左右の足）
 const stepAlt = (rig) => (rig.params?.alt ? 1.1 : 1);
 Object.assign(VISCERAL_SYNTH, {
-  // 寝室の回廊：遠くの寝息と、衣ずれ。ときどき、甘いため息
-  ambBedchamber(rig) {
-    breath(rig, { start: 0, dur: 0.9, gain: 0.03, inhale: true, mouth: 0.3 });
-    breath(rig, { start: 1.0, dur: 1.1, gain: 0.03, mouth: 0.25 });
-    noise(rig, { filter: 'bandpass', f0: 2600, f1: 1800, q: 0.8, start: 0.5, dur: 0.6, gain: 0.025, attack: 0.25 });   // 衣ずれ
-    if (Math.random() < 0.4) hum(rig, { start: 1.6, dur: 0.6, f: 330 * jit(1, 0.06), bend: 0.86, gain: 0.022, shape: 'n', breathy: 0.8 });
-  },
-  // 魔鏡の間：澄んだ、ガラスの鳴り（響きが長い）。くすくす笑いが、鏡の奥から
-  ambMirror(rig) {
-    const f = [1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)];
-    chime(rig, { f, start: 0, dur: 1.8, gain: 0.03, bright: 1.2 });
-    chime(rig, { f: f * 1.5, start: 0.35, dur: 1.4, gain: 0.018, bright: 1.2 });
-    if (Math.random() < 0.5) for (let i = 0; i < 3; i++) hum(rig, { start: 0.9 + i * 0.13, dur: 0.1, f: 520 * jit(1, 0.05), bend: 0.94, gain: 0.014, shape: 'a', breathy: 0.9 });
-  },
-  // 淫魔の浴場：ぽたん、と落ちるしずくと、湯のゆらぎ。遠くで、湯をかける音
-  ambBath(rig) {
-    for (let i = 0; i < 2; i++) bubble(rig, { start: i * 0.45 * jit(1, 0.3), f: 1100 * jit(1, 0.2), rise: 2.2, gain: 0.05 });
-    slosh(rig, { start: 0.3, dur: 0.8, count: 6, lo: 200, hi: 900, gain: 0.025, dense: 0.3 });
-    noise(rig, { filter: 'lowpass', f0: 500, f1: 300, q: 0.6, start: 0, dur: 1.4, gain: 0.02, attack: 0.5 });   // 湯けむりのこもり
-  },
-  // 宝物庫：遠くで金貨が崩れる、ちゃりちゃり
-  ambTreasury(rig) {
-    const n = 3 + Math.floor(Math.random() * 3);
-    for (let i = 0; i < n; i++) tone(rig, { type: 'sine', f0: 3200 * jit(1, 0.12), f1: 3000, start: i * 0.07 * jit(1, 0.4), dur: 0.12, gain: 0.018, attack: 0.002 });
-    noise(rig, { filter: 'highpass', f0: 5000, q: 0.7, start: 0, dur: 0.35, gain: 0.012, attack: 0.01 });
-  },
-  // 地下牢：鎖のきしみと、遠いしずく。低い石のうなり
-  ambDungeon(rig) {
-    for (let i = 0; i < 3; i++) tone(rig, { type: 'square', f0: 1900 * jit(1, 0.1), f1: 1500, start: i * 0.09, dur: 0.05, gain: 0.012, attack: 0.002 });   // ちゃり
-    bubble(rig, { start: 0.6, f: 750, rise: 1.5, gain: 0.04 });
-    noise(rig, { filter: 'lowpass', f0: 160, f1: 110, q: 0.8, start: 0, dur: 1.6, gain: 0.03, attack: 0.6 });
-    if (Math.random() < 0.35) breath(rig, { start: 1.0, dur: 0.6, gain: 0.02, mouth: 0.2 });   // 囚われの誰かの息
-  },
-  // 魔香の間：香炉のぷつぷつと、ふうっと漂う煙。甘い、低い響き
-  ambIncense(rig) {
-    noise(rig, { filter: 'bandpass', f0: 1200, f1: 700, q: 0.7, start: 0, dur: 1.4, gain: 0.03, attack: 0.6 });
-    for (let i = 0; i < 3; i++) bubble(rig, { start: 0.2 + i * 0.22 * jit(1, 0.3), f: 420 * jit(1, 0.2), rise: 1.4, gain: 0.03 });
-    tone(rig, { type: 'sine', f0: 220, f1: 233, start: 0, dur: 1.6, gain: 0.018, attack: 0.6 });
-  },
-  // 魔導の学び舎：白墨のこつこつと、くすくす、ひそひそ
-  ambClassroom(rig) {
-    for (let i = 0; i < 3; i++) noise(rig, { filter: 'bandpass', f0: 3000, f1: 2400, q: 2, start: i * 0.16, dur: 0.04, gain: 0.03, attack: 0.002 });
-    for (let i = 0; i < 4; i++) noise(rig, { filter: 'bandpass', f0: 4200 * jit(1, 0.15), q: 3, start: 0.6 + i * 0.12, dur: 0.07, gain: 0.012, attack: 0.01 });   // ひそひそ
-    if (Math.random() < 0.5) for (let i = 0; i < 2; i++) hum(rig, { start: 1.2 + i * 0.12, dur: 0.09, f: 560 * jit(1, 0.05), bend: 0.95, gain: 0.014, shape: 'a', breathy: 0.9 });
-  },
-  // 肉の深層：城そのものの鼓動と、ぬちゃっと動く肉
-  ambFlesh(rig) {
-    heartbeat(rig, { start: 0, gain: 0.2 });
-    heartbeat(rig, { start: 0.34, gain: 0.14 });
-    grains(rig, { src: 'kiss', start: 0.5, dur: 0.4, count: 3, len: [0.05, 0.09], rate: [0.3, 0.42], gain: 0.09, filter: 'lowpass', f: 600, q: 0.8 });
-    noise(rig, { filter: 'lowpass', f0: 140, f1: 90, q: 0.9, start: 0, dur: 1.2, gain: 0.04, attack: 0.3 });
-  },
-  // 搾りの工房：遠くのポンプの往復と、管を流れる液。小さな声が混じる
-  ambMilking(rig) {
-    for (let i = 0; i < 2; i++) {
-      noise(rig, { filter: 'bandpass', f0: 300, f1: 900, q: 2.5, start: i * 0.55, dur: 0.35, gain: 0.04, attack: 0.25 });
-      grains(rig, { src: 'kiss', start: i * 0.55 + 0.33, dur: 0.03, count: 1, len: [0.03, 0.05], rate: [0.45, 0.55], gain: 0.08, filter: 'bandpass', f: 800, q: 0.9 });
-    }
-    slosh(rig, { start: 0.2, dur: 0.9, count: 5, lo: 150, hi: 500, gain: 0.02, dense: 0.3 });
-    if (Math.random() < 0.4) hum(rig, { start: 1.1, dur: 0.45, f: 300 * jit(1, 0.06), bend: 0.82, gain: 0.018, shape: 'a', breathy: 0.85 });
-  },
-  // 1 階・主の間：広い石の間の、遠い鈴と、遠い笑い
-  ambCastle(rig) {
-    chime(rig, { f: 1319, start: 0, dur: 1.2, gain: 0.02, bright: 0.8 });
-    if (Math.random() < 0.5) for (let i = 0; i < 3; i++) hum(rig, { start: 0.6 + i * 0.12, dur: 0.1, f: 480 * jit(1, 0.05), bend: 0.94, gain: 0.012, shape: 'a', breathy: 0.9 });
-    noise(rig, { filter: 'lowpass', f0: 300, f1: 200, q: 0.6, start: 0, dur: 1.2, gain: 0.015, attack: 0.4 });
-  },
-
   // 足音：絨毯（ふかっ、とこもる）
   stepCarpet(rig) {
     const a = stepAlt(rig);

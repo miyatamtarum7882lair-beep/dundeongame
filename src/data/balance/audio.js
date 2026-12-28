@@ -10,6 +10,10 @@ export const AUDIO = {
     //     liveMax：その場で組み立てて鳴らす部品の合計の上限。こえるときは、先に書き出してから鳴らす／gapMs：裏で書き出す間隔／idleTimeoutMs：作り足し（2 通り目から）を、手が空くまで待つ長さ
     latencySec: 0.025,
     bake: { enabled: true, variants: 3, maxSec: 260, maxLenSec: 6, liveMax: 150, gapMs: 25, idleTimeoutMs: 3000 },
+    // 環境音（2026-12-28。core/ambience.js・data/ambience.js・docs/ambience.md）：録音は −30 LUFS にそろえてある（tools/ambience-build.mjs）。gain は全体の大きさ（設定の「環境音」のはじめの 80% で、曲より 10 デシベルほど小さい。測るのは tools/ambience-tour.mjs）
+    //   inSec・outSec：場面が替わるときの、入り・消え／keep：いまの場面のほかに、覚えておく録音の数／drift*：大きさのゆっくりしたゆれ（every 秒ごとに、low〜1 倍）
+    //   duck：拘束中・メニュー中の大きさ／shot*：単発の音の、高さのゆらぎ・左右の広さ／shotDuckMin：duck がこれより小さいあいだは、単発の音を足さない
+    ambience: { gain: 0.5, inSec: 3, outSec: 1.8, keep: 3, driftEvery: 6, driftLow: 0.72, duck: { bound: 0.4, paused: 0.55 }, duckSec: 0.9, shotSway: 0.03, shotPan: 0.75, shotDuckMin: 0.8 },
     maxVoices: 28,   // 2026-11-29：16 → 28（重なる SE が多く、古い音が途中で切れていた）
     // 2026-11-29（まき散らしなどで、音がぶつぶつになる）：
     //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない
