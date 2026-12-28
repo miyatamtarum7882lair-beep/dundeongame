@@ -7,7 +7,6 @@ import { SKILL_STAGES } from '../../data/skillStages.js';
 import { onomaForStrike } from '../../data/onomatopoeia.js';
 import { rollRate, expNeeded as expNeededAt } from '../damage.js';
 import { softWebMul, enemyLevelMpMul as mpLvMul, enemyLevelDrainMul as lvMul } from '../drainLevel.js';
-import { drainTakenMul } from '../heroBonus.js';
 import { isSpillSkill } from '../../data/spillSkills.js';
 import { clamp } from '../../core/util.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
@@ -153,9 +152,10 @@ export const enemyStageHitMethods = {
       return;
     }
     const guard = this.guarding ? B.battle.guardMul : 1;
-    const scale = this.climax.drainScale() * this.buffs.mult('drainTaken') * (pl.choiceDrainMul ?? 1)
-      * this.conditions.mult('drainTaken');
-    const { hpLoss, mpLoss, mpWanted, spillSk } = this.hitLosses(pl, per, guard, scale);
+    // 我慢：身構え・加護・状態異常は、ぜんぶ防御力に入っている（hitLosses の defMul）。経験値：加護と状態異常は、いままでどおりの倍率（防御力は効かない）
+    const mpScale = this.climax.drainScale() * (pl.choiceDrainMul ?? 1);
+    const scale = mpScale * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
+    const { hpLoss, mpLoss, mpWanted, spillSk } = this.hitLosses(pl, per, guard, mpScale);
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
     const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher, edge: Boolean(pl.edge) }) + this.densityBurstOnHit(def?.densityBurst ? def : { densityBurst: this.girlHook?.('densityBurst', e, skillId) }, count);   // 女の子のイベントの責め：一気に濃くなる
@@ -210,7 +210,7 @@ export const enemyStageHitMethods = {
   },
 
   /** 1 拍で減る、HP と我慢（焦らし・こぼれ技・限界の上限まで）。mpWanted：止められる前に、吸おうとした量 */
-  hitLosses(pl, per, guard, scale) {
+  hitLosses(pl, per, guard, mpScale) {
     const { B, hs } = this;
     const { e, skillId, def, nums } = pl;
     let hpLoss = 0;
@@ -218,16 +218,16 @@ export const enemyStageHitMethods = {
       const [lo, hi] = def.category === 'attack' ? [B.damage.minRate, B.damage.maxRate] : [0, 1];
       const rate = rollRate(nums.hpRate, lo, hi, 0, B);   // 主人公のレベルとの差は見ない
       // 絶頂中の打撃で HP が尽きたら、敗北
-      hpLoss = Math.max(0, Math.min(hs.hp, Math.max(1, Math.round(hs.maxHp * rate * per.hp * guard * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
+      hpLoss = Math.max(0, Math.min(hs.hp, Math.max(1, Math.round(hs.maxHp * rate * per.hp * (this.climax.isClimax() ? guard : 1) * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
       const webSoft = pl.webMul > 1 ? softWebMul(pl.webMul, B) / pl.webMul : 1;   // 2026-12-03：ウェブの伸びを、我慢の分だけなだらかに
-      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * webSoft * per.mp * guard * scale * mpLvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(pl.attr, pl));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
+      mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * webSoft * per.mp * mpScale * mpLvMul(e.level, B) * this.weakDrainMul(pl.attr, pl) * this.defMul({ e, skillId }));   // 防御力（2026-12-29。combatDefense.js）・永続デバフ「◯◯に弱い」
     }
     // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
     if (hpLoss > 0 && !this.climax.isClimax()) {
-      mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * mpLvMul(e.level, B));
+      mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * mpLvMul(e.level, B) * this.defMul({ e, skillId }));
       hpLoss = 0;
     }
     const mpWanted = mpLoss;   // 2026-12-01：焦らし・限界で止められる前に吸おうとした量（止められても、弱いパルス）
@@ -370,6 +370,7 @@ export const enemyStageHitMethods = {
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) this.eco.steal(e, pl.skillId);
       // （2026-11-27：盗品の闇取引は削除。装備は盗まれない）   // 盗品の闇取引：装備も盗まれる
       if (!pl.blocked && !pl.flags?.gentle && !this.defeated) onLand(this, pl);
+      if (!pl.blocked && !this.defeated && !(pl.flags?.resisted && pl.def?.resist === 'guard')) this.defBreakBySkill(e, pl.skillId);   // 守りくずし（2026-12-29。combatDefense.js）
       if (!pl.blocked && !this.defeated) this.webOnHit(e, pl);   // スキルウェブ：当たると一時状態（onHit）
       if (!pl.blocked && !this.defeated && !pl.castHit) this.girlHook('skillHit', e, pl);   // 女の子ごとのしくみ（技そのものの演出の技は、演出の山で、もう起こした：castHit）
       if (!pl.blocked && !this.defeated && pl.def?.fx === 'breath') this.emit('breathPuff', { by: e });   // 甘い吐息が、顔へ（2026-12-15。ui/sensualFx.js）

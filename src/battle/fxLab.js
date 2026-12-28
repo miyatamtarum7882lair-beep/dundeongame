@@ -1256,6 +1256,7 @@ export function fxLabRemove(combat, id) {
     return '分身を消した';
   }
   if (id === 'seal') { run.heroSeal = null; return '封印をといた'; }
+  if (id === 'defBreak') { delete combat.conditions.run.defBreak; return '守りくずれを消した'; }
   if (id === 'mockTurns') { combat.conditions.run.mockTurns = 0; return 'なめられを消した'; }
   if (id.startsWith('girl:')) { delete run.girlMeters?.[id.slice(5)]; return '消した'; }
   if (id.startsWith('cond:')) { delete combat.conditions.run.gauges?.[id.slice(5)]; return '消した'; }

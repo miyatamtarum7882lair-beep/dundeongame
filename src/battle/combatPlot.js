@@ -711,7 +711,7 @@ export const plotMethods = {
     else if (!this.schemeBusy()) {
       a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
       this.speak(a, pick(BELL_LINES));
-      this.gimmickDrain(null, C.drain, 'mouth', '催眠の鐘');
+      this.gimmickDrain(null, C.drain, 'mouth', '催眠の鐘', { soft: true });
     }
     if (st.hypno <= 0) {
       this.companionKegareAdd?.(st.companion, C.kegare, '催眠の鐘で、勇者さまを責めてしまった');

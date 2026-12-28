@@ -13,7 +13,7 @@ export function createExchangePage({ o, B, p, save, body, render }) {
     const F = B.fall;
     const brow = rowGrid(box);
     brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}`);
-    brow('削られる我慢', `×${(1 + F.mpPerLevel * cs.level).toFixed(2)}`);
+    brow('防御力', cs.level ? String(B.defense.fallPer * cs.level) : '±0');
     brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}`);
     brow('次の絶頂で減る HP', `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%（0 になったら負け）`);
     brow('これまでの最高', `${bestFallLevel(p)} 段`);

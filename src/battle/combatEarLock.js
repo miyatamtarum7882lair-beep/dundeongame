@@ -310,7 +310,7 @@ export const earLockMethods = {
     const hero = this.exp.hero;
     lock.kisses += 1;
     const suction = lock.style === 'vacuum' ? Math.min(C.vacuum.max, 1 + C.vacuum.ramp * (lock.kisses - 1)) : 1;
-    const raw = hs.maxMp * C.mpRate * suction * weakMul(this.p, 'ear') * this.weakDrainMul('mouth') * (this.girlUnitMul?.(e) ?? 1);
+    const raw = hs.maxMp * C.mpRate * suction * weakMul(this.p, 'ear') * this.weakDrainMul('mouth') * (this.girlUnitMul?.(e) ?? 1) * this.defMul({ e });
     const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(raw))));
     if (lose > 0) hs.mp -= lose;
     const hb = this.body(hero);

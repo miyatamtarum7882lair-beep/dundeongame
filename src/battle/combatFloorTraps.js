@@ -185,7 +185,7 @@ export const floorTrapMethods = {
       }
       // ---- 悪い効果 ----
       case 'pinkGas': status('dreamFog', T.fogTurns); this.lureNearest(3); this.spillFrom?.(null, 1, { near: true, label: '桃色のガスで、こぼれた' }); break;
-      case 'sweetMist': status('gazeLocked', 2); status('manaLeak', T.leakTurns); this.gimmickDrain(null, T.mistMpRate ?? 0.12, 'all', '甘い霧'); this.lureNearest(2); break;
+      case 'sweetMist': status('gazeLocked', 2); status('manaLeak', T.leakTurns); this.gimmickDrain(null, T.mistMpRate ?? 0.12, 'all', '甘い霧', { soft: true }); this.lureNearest(2); break;
       case 'alarmBell': {
         let n = 0;
         for (const u of this.exp.units) if (u.kind === 'enemy' && u.hp > 0 && !u.lured) { u.lured = true; n++; }

@@ -4,7 +4,8 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { freshDreamHero, migrate } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { attackPower, floorHpMul, relicEff, comboRateFor } from '../src/battle/heroBonus.js';
+import { attackPower, floorHpMul, comboRateFor } from '../src/battle/heroBonus.js';
+import { defenseParts } from '../src/battle/defense.js';
 import { runSkillCandidates, RUN_SKILLS_BY_ID, activeSkillIds } from '../src/data/runSkills.js';
 import { WEAPON_IDS, WEAPON_SKILLS, techStartLevel, weaponUnlocked, selectedWeapon } from '../src/data/weapons.js';
 import { RELICS } from '../src/data/relics.js';
@@ -286,7 +287,7 @@ const passTurns = (t, n) => {
   // 鈍い鎧：連撃が起きない
   t.save.currentRun.relics = [{ id: 'dullArmor' }];
   assert.equal(comboRateFor(t.save, B), 0);
-  assert.ok(relicEff(t.save).drainMul < 1);
+  assert.ok(defenseParts(t.save, B).find((r) => r.id === 'relic:dullArmor')?.value > 0, '鈍い鎧：防御力');
   // 見張られの首輪：階に入るとすぐ階段が分かる
   t.save.currentRun.relics = [{ id: 'watcherCollar' }];
   withRandom(0.999, () => t.exp.startFloor(2));

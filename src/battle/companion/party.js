@@ -135,7 +135,7 @@ export const companionPartyMethods = {
       ? ['この子は、もうわたしのもの♡ ……さよなら、勇者さま', 'ごちそうさま♡ ……この子、夢の奥で、ずっと可愛がってあげる', '追いかけてきても、もう、どこにもいないよ♡', 'この子の最後の声、聞こえた？ ……あなたの名前だったよ♡']
       : ['この子、もらっていくね♡ ……返してほしかったら、追いかけてきて？', 'ふふ、いい子……おうちに連れて帰っちゃお♡', '取り返しに来てね？ ……来られたら、だけど♡', '次の階で待ってるね♡ ……それまで、この子がもつかな？', '勇者さまの仲間、ちょっと借りてくね♡ ……返すころには、別の子かも'])));
     // 心が揺れる：我慢が削られる
-    const shock = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (CB(this).shockMp ?? 0.1)));
+    const shock = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (CB(this).shockMp ?? 0.1) * this.defMul({ soft: true })));
     if (shock > 0) {
       this.hs.mp -= shock;
       this.fx({ type: 'damage', delay: 0.6, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${shock}`, style: 'mp' });

@@ -130,7 +130,7 @@ export const cellarMethods = {
     // 見物される
     const watchers = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u !== owner && !u.decoyOf && nearBars(u));
     if (watchers.length) {
-      for (const u of watchers) this.gimmickDrain(u, C.watchMpRate ?? 0.015, 'all', '牢の外から見物されて', { noFinish: true, quiet: true });
+      for (const u of watchers) this.gimmickDrain(u, C.watchMpRate ?? 0.015, 'all', '牢の外から見物されて', { noFinish: true, quiet: true, soft: true });
       if (!lock.watchTold) {
         lock.watchTold = true;
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 96, text: `牢の外から、${watchers.length} 人に見物されている……`, color: '#ff9fd0', size: 17, life: 1.8 });

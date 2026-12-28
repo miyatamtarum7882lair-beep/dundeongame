@@ -294,7 +294,7 @@ export const crestGalKit = {
     if (!n || !this.bound || !this.gearCount?.('lewdCrest')) return;
     const by = this.bound.binders?.[0]?.unit;
     const add = (kitOf(this, CG).drainAdd ?? [0.1, 0.2, 0.35])[n - 1] ?? 0.1;
-    if (by) this.gimmickDrain(by, 0.02 * (1 + add * 5), 'bust', '淫紋の光', { noFinish: true, quiet: true });
+    if (by) this.gimmickDrain(by, 0.02 * (1 + add * 5), 'bust', '淫紋の光', { noFinish: true, quiet: true, soft: true });
     this.addDensity?.(Math.round(10 * ((kitOf(this, CG).densityMul ?? [1.3, 1.6, 2])[n - 1] ?? 1)));
   },
   skillHit(e, pl) {

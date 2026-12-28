@@ -199,7 +199,7 @@ export const shotMethods = {
     // 我慢を、多く吸う（2 人ぶん。果てない）
     for (const u of [e, other]) {
       const D = u ? SHOTS[u.speciesId] : null;
-      if (u && D) this.gimmickDrain(u, D.mpRate * (C.drainMul - 1), D.attr, '挟み撃ち', { noFinish: true });
+      if (u && D) this.gimmickDrain(u, D.mpRate * (C.drainMul - 1), D.attr, '挟み撃ち', { noFinish: true, soft: true });
     }
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 1.4, inSec: 0.05 });
     this.fx({ type: 'shake', power: 1.2 });
@@ -359,7 +359,7 @@ export const shotMethods = {
     const self = this.shotSelfHit(s, D);   // 2026-12-13：自分から当たりにいった（'into'：当たる場所へ歩いた／'still'：予告を見ても動かなかった）
     if (s) s.self = self;   // 2026-12-14：あとの処理（肖像画のキス）が見る
     const selfMul = self ? (self === 'into' ? S.self?.intoMul : S.self?.stillMul) ?? 1 : 1;
-    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK * selfMul, D.attr, D.label, { noFinish: true });
+    if (e || D.ownerless) this.gimmickDrain(e, D.mpRate * (s?.power ?? 1) * streakK * selfMul, D.attr, D.label, { noFinish: true, soft: true });
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
     const src = s?.src ? (s.h0 != null ? this.spot(s.src.x, s.src.y, 0, s.fdy ?? 0, s.h0) : this.spot(s.src.x, s.src.y, 24)) : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
@@ -732,7 +732,7 @@ export const shotMethods = {
         this.fx({ type: 'beam', from: { x: b.x, y: this.head(e).y + 8 }, to: { x: hb.x, y: this.head(hero).y + 6 }, color: col, width: 22, life: 0.8 });
         status('gazeLocked', 2);
         this.gainWeakness('bust', 1);
-        this.gimmickDrain(e, (D.mpRate ?? 0.05) * 2, D.attr ?? 'bust', '全力のビーム', { noFinish: true });
+        this.gimmickDrain(e, (D.mpRate ?? 0.05) * 2, D.attr ?? 'bust', '全力のビーム', { noFinish: true, soft: true });
         this.speak(e, '全力、いっくよー♡ ……目、そらさないでね');
         break;
       case 'pull':   // 両想いの引き寄せ：主人公を、その子のほうへ引き寄せる（女の子が動かす）
@@ -743,7 +743,7 @@ export const shotMethods = {
       case 'kissStorm':   // キスの嵐：画面がキスマークだらけ・唇に弱い・吸う
         this.emit('screenKissMark', { n: 4, scale: 1.3 });
         this.gainWeakness('mouth', 1);
-        this.gimmickDrain(e, (D.mpRate ?? 0.03) * 2, D.attr ?? 'mouth', 'キスの嵐', { noFinish: true });
+        this.gimmickDrain(e, (D.mpRate ?? 0.03) * 2, D.attr ?? 'mouth', 'キスの嵐', { noFinish: true, soft: true });
         this.speak(e, 'ちゅっ、ちゅっ、ちゅー♡ ……ぜんぶ当たっちゃったね');
         break;
       case 'callTwin': {   // 妹を呼ぶ：双子のもう片方と、そろって 2 歩ずつ迫る

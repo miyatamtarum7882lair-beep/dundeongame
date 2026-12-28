@@ -16,7 +16,7 @@ import { CLIMAX_KINDS } from '../src/data/climaxKinds.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'persona-'));
 const run = (persona) => new Promise((ok, no) => {
   const file = path.join(dir, `${persona}.json`);
-  execFile(process.execPath, ['tools/simulate.mjs', '--stage', 'meadow', '--persona', persona, '--runs', '1', '--seed', '5', '--minutes', '4', '--skills', '--json', file], (err, out, serr) => {
+  execFile(process.execPath, ['tools/simulate.mjs', '--stage', 'meadow', '--persona', persona, '--runs', '1', '--seed', '6', '--minutes', '4', '--skills', '--json', file], (err, out, serr) => {
     if (err) return no(new Error(`${persona}：${serr.slice(0, 800)}`));
     ok(JSON.parse(fs.readFileSync(file, 'utf8')));
   });

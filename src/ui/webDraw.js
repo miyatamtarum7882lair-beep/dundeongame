@@ -84,6 +84,9 @@ const DEEP_MINOR_OFF = -31;
 const DEEP_BRIDGE_R = 990;
 const FIN_R = [140, 208, 276];   // 必殺のノード（2026-12-16）：大きなノード 2 の横から、ゾーンの線と小さなノードの線のあいだに
 const FIN_OFF = 30;
+// 守りのノード（2026-12-29）：ゾーンの線をはさんで、必殺の反対がわ。G0〜G2 は大きなノード 2 の横から・G3〜G4 は外周（X0・X2）の横・G5〜G6 は深層（Z1・Z3）の内がわ
+const GUARD_AT = [[-30, 140], [-30, 208], [-30, 276], [-15, 440], [-15, 600], [-4, 870], [-4, 1040]];
+const GUARD_FROM = ['M1', 'G0', 'G1', 'X0', 'X2', 'Z1', 'Z3'];
 const HERO_BASE = (() => {
   const nodes = [...BASE.nodes];
   const edges = [...BASE.edges];
@@ -91,6 +94,11 @@ const HERO_BASE = (() => {
     FIN_R.forEach((r, i) => {
       nodes.push({ id: `${z}F${i}`, kind: 'fin', zone: z, i, deg: DIR[z] + FIN_OFF, r });
       edges.push([i ? `${z}F${i - 1}` : `${z}M1`, `${z}F${i}`]);
+    });
+    GUARD_AT.forEach(([off, r], i) => {
+      nodes.push({ id: `${z}G${i}`, kind: 'guard', zone: z, i, deg: DIR[z] + off, r });
+      edges.push([`${z}${GUARD_FROM[i]}`, `${z}G${i}`]);
+      if (i === 4 || i === 6) edges.push([`${z}G${i - 1}`, `${z}G${i}`]);
     });
   }
   for (const z of Object.keys(DIR)) {
@@ -148,7 +156,7 @@ export function layoutFor(seed = '') {
     if (n.kind === 'center') return { ...n, x: 0, y: 0 };
     if (n.onRim && shape) return { ...n, ...at(n.deg + rot, shapeRadius(shape, n.deg + rot)) };   // 外枠の線の上（ゆらさない）
     if (n.kind === 'edge') return { ...n, ...inner(n, (seeded(seed, `d${k}`) - 0.5) * 5, (seeded(seed, `r${k}`) - 0.5) * 8) };
-    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' || n.kind === 'fin' ? 6 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
+    const dd = (seeded(seed, `d${k}`) - 0.5) * (n.kind === 'minor' || n.kind === 'outerMinor' ? 16 : n.kind === 'outer' || n.kind === 'fin' ? 6 : n.kind === 'guard' ? 4 : n.kind === 'deep' || n.kind === 'deepMinor' || n.kind === 'deepKey' ? 3 : 10);
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
     return { ...n, ...inner(n, dd, dr) };
   });
@@ -214,11 +222,11 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(br?.open), node: br?.node ?? null, color: '#ffd36b', head: `ブリッジ（${la} × ${lb}）` };
   } else {
     const b = view?.branches?.find((x) => x.id === n.zone);
-    const list = n.kind === 'edge' ? b?.edges : n.kind === 'rim' || n.kind === 'rimKey' ? b?.rims : n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : n.kind === 'fin' ? b?.fins : b?.minors;
+    const list = n.kind === 'edge' ? b?.edges : n.kind === 'rim' || n.kind === 'rimKey' ? b?.rims : n.kind === 'major' ? b?.nodes : n.kind === 'outer' ? b?.outers : n.kind === 'outerMinor' ? b?.outerMinors : n.kind === 'deep' || n.kind === 'deepKey' ? b?.deeps : n.kind === 'deepMinor' ? b?.deepMinors : n.kind === 'fin' ? b?.fins : n.kind === 'guard' ? b?.guards : b?.minors;
     const item = list?.[n.i] ?? null;
     const zl = view?.zoneLabels?.[n.zone] ?? ZONES[n.zone].label;   // プレイヤーのウェブは、ゾーンの名前と色が違う
     const zoneName = b?.label ? `${zl}・${b.label}` : zl;
-    const head = n.kind === 'edge' ? `・尖り ${n.i + 1}（${FOCUS_NAMES[item?.focus] ?? '持ち味'}）` : n.kind === 'rimKey' ? '・縁の果て' : n.kind === 'rim' ? `・縁 ${n.i + 1}` : n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : n.kind === 'fin' ? `・必殺 ${n.i + 1}` : '（小）';
+    const head = n.kind === 'edge' ? `・尖り ${n.i + 1}（${FOCUS_NAMES[item?.focus] ?? '持ち味'}）` : n.kind === 'rimKey' ? '・縁の果て' : n.kind === 'rim' ? `・縁 ${n.i + 1}` : n.kind === 'major' ? ` ${n.i + 1}` : n.kind === 'outer' ? `・外周 ${n.i + 1}` : n.kind === 'outerMinor' ? '・外周（小）' : n.kind === 'deepKey' ? '・深層の要石' : n.kind === 'deep' ? `・深層 ${n.i + 1}` : n.kind === 'deepMinor' ? '・深層（小）' : n.kind === 'fin' ? `・必殺 ${n.i + 1}` : n.kind === 'guard' ? `・守り ${n.i + 1}` : '（小）';
     const extra = item?.extra ? '・★その子のしくみ' : '';   // あとから足したしくみのノード（data/girlWebExtras.js）
     out = { ...n, got: Boolean(item?.got), lost: Boolean(item?.lost), node: item, color: item?.color ?? view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
   }
@@ -294,7 +302,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
-  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'rimKey' ? 25 : kind === 'socket' ? 19 : kind === 'fin' || kind === 'rim' ? 18 : kind === 'edge' ? 16 : 14;
+  return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'rimKey' ? 25 : kind === 'socket' ? 19 : kind === 'fin' || kind === 'guard' || kind === 'rim' ? 18 : kind === 'edge' ? 16 : 14;
 }
 
 /** 画面でこの半径より小さいウェブは、軽い描き方（動かない）。動かないので、絵にして使い回せる（ui/densityFeedFx.js の窓） */

@@ -6,6 +6,7 @@
 import { ATTRS } from '../data/enemies.js';
 import { ARMORS, PARTS, armorText, armorMpRate, WEAPON_ITEMS } from '../data/equipment.js';
 import { heldRelics } from '../battle/relicSystem.js';
+import { defenseParts, defenseTotal } from '../battle/defense.js';
 import { attackBreakdown, weaponLabel, heroWeapon, fistTouchRate, fistTouchRange } from '../battle/heroBonus.js';
 
 function el(tag, text = '', style = {}) {
@@ -53,14 +54,17 @@ export function snapshot(save, B, env = {}) {
   const bareMp = Math.max(1, hs.maxMp - (hs.armorMp ?? 0));
   const maxMp = bareMp + Math.round(bareMp * armorMpRate(armor));
   const accessories = heldRelics(save.currentRun, B).map((h) => ({ id: h.id, name: h.n > 1 ? `${h.def.name}×${h.n}` : h.def.name, cursed: h.def.cursed }));   // レリック（同じ物はまとめて）
+  const defRows = env.defenseRows?.() ?? defenseParts(save, B);   // 防御力（2026-12-29）
   return {
+    defense: defenseTotal(defRows, B),
+    defenseRows: defRows,
     weaponType: heroWeapon(save),
     weapon: weaponLabel(save, B),
     weaponDesc: WEAPON_ITEMS[save.currentRun.hero?.weaponItem?.id]?.desc ?? '',
     touchRate: fistTouchRate(save, B),
     touchRange: fistTouchRange(save, B),
     attack: Math.round(total),
-    armor: armor ? { name: armor.name, text: armorText(armor), resists: armor.resists, dur: armor.dur, maxDur: armor.maxDur, desc: ARMORS[armor.id]?.desc ?? '' } : null,
+    armor: armor ? { name: armor.name, text: armorText(armor, B), resists: armor.resists, dur: armor.dur, maxDur: armor.maxDur, desc: ARMORS[armor.id]?.desc ?? '' } : null,
     accessories,
     dmgMin: Math.round(total * B.weapons.rollMin),
     dmgMax: Math.round(total),
@@ -123,6 +127,7 @@ export function statusTable(now, before = null, { changedOnly = false } = {}) {
   row('防具', armorLabel(now), { prev: before ? armorLabel(before) : null });
   row('レリック', accLabel(now), { prev: before ? accLabel(before) : null });
   row('与えるダメージ', dmg(now), { prev: before ? dmg(before) : null, num: before ? { now: now.dmgMax, before: before.dmgMax } : null, color: '#ffe066' });
+  row('防御力', String(now.defense), { prev: before ? String(before.defense) : null, num: before ? { now: now.defense, before: before.defense } : null });
   row('最大HP', String(now.maxHp), { prev: before ? String(before.maxHp) : null, num: before ? { now: now.maxHp, before: before.maxHp } : null });
   row('我慢の最大値', String(now.maxMp), { prev: before ? String(before.maxMp) : null, num: before ? { now: now.maxMp, before: before.maxMp } : null });
   if (!changedOnly || PARTS.some((a) => now.resist[a] !== before?.resist?.[a])) grid.append(el('div', '耐性', { color: '#cbbbd0' }), resistChips(now.resist, before?.resist ?? null));

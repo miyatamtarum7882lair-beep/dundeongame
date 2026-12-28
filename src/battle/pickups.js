@@ -137,8 +137,8 @@ export function pickupInfo(pk, save, B) {
   const cur = save.persistent.equipment?.armor;
   return {
     title: g.name, head: '✦ 防具が落ちている ✦', equipLabel: '着る',
-    desc: `耐性 ${armorText(g)}・耐久 ${g.dur}（拘束されるたびに、責められた部位を覆う防具が溶かされる）。着替えるのは、拾ったときだけ`,
-    now: `いま：${cur ? `${cur.name}（${armorText(cur)}）` : 'なし'}`,
+    desc: `${armorText(g)}・耐久 ${g.dur}（拘束されるたびに、責められた部位を覆う防具が溶かされ、防御力も下がっていく）。着替えるのは、拾ったときだけ`,
+    now: `いま：${cur ? `${cur.name}（${armorText(cur, B)}）` : 'なし'}`,
     canBag: false
   };
 }

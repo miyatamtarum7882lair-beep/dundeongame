@@ -173,8 +173,8 @@ export const weaknessMethods = {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
-    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', escape: '振りほどく力' }[kind] ?? kind;
-    const unitTxt = kind === 'guard' ? '%' : ['atk', 'critRate', 'critMul', 'escape'].includes(kind) ? ' 段' : '';
+    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', def: '防御力', escape: '振りほどく力' }[kind] ?? kind;
+    const unitTxt = kind === 'guard' ? '%' : ['atk', 'critRate', 'critMul', 'def', 'escape'].includes(kind) ? ' 段' : '';
     if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
     if (!fx) { /* 呼んだ側がまとめて見せる */ }
@@ -237,8 +237,7 @@ export const weaknessMethods = {
     const gazing = Boolean(this.gaze?.target) || this.solo?.kind === 'gaze' || Boolean(this.girlAny?.('watching'));   // むちむちギャルに見物されている
     if (gazing) m *= weakMul(p, 'gaze');
     const seal = rareOn(this.save, 'rareSeal') ? this.B.rareSkills.sealMul : 1;   // レアスキル「弱さの封印」：弱さで増えた分が半分
-    const reason = rareOn(this.save, 'rareReason') ? this.B.rareSkills.reasonMul : 1;   // レアスキル「鋼の理性」
-    return (1 + (m - 1) * relicEff(this.save).debuffMul * seal) * reason;   // 呪い「堕落の烙印」：弱さで増えた分が ×1.5
+    return (1 + (m - 1) * relicEff(this.save).debuffMul * seal);   // 呪い「堕落の烙印」：弱さで増えた分が ×1.5
   },
 
   /** おっぱい中毒（その冒険のあいだ）：だれの胸の攻めでも、中毒 100 で +50%（彼女がいない階でも） */

@@ -334,7 +334,7 @@ export const companionHeldMethods = {
     }
     this.emit('log', 'girlNote', { text: `${C.name}が、${e.name}に${rite ? '捧げの儀式で' : ''}果てさせられた（Lv${before} → Lv${after}・まわりに雫がこぼれた）${after <= 1 ? '……もう、力が残っていない。さらわれる' : `。Lv1 になると、さらわれる`}` });
     // 仲間が果てるのを見た主人公も、少し我慢が溶ける
-    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.heroMp ?? 0.03)));
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.heroMp ?? 0.03) * this.defMul({ soft: true })));
     if (cut > 0 && vis) { this.hs.mp -= cut; const hb = this.body(ex.hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(ex.hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
     // レベル 1：さらわれる（救出の階なら、もう戻らない）
     if (after <= 1) {

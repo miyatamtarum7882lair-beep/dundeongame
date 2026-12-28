@@ -190,7 +190,7 @@ export const npcAbsorbMethods = {
     const L = NA(this).link;
     const hero = this.exp.hero;
     const hs = this.hs;
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(hs.maxMp * L.mpRate * (0.6 + 0.8 * k))));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(hs.maxMp * L.mpRate * (0.6 + 0.8 * k) * this.defMul({ soft: true }))));
     const hb = this.body(hero);
     if (mp > 0) {
       hs.mp -= mp;
@@ -308,7 +308,7 @@ export const npcAbsorbMethods = {
     const L = NA(this).link;
     const hs = this.hs;
     const hero = this.exp.hero;
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(hs.maxMp * L.finalMpRate)));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(hs.maxMp * L.finalMpRate * this.defMul({ soft: true }))));
     if (mp > 0) hs.mp -= mp;
     const wid = ATTR_WEAKNESS[e?.npcAttr];
     if (wid) this.gainWeakness(wid, L.finalWeak);

@@ -14,9 +14,9 @@ import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { pick as pickOne } from '../core/util.js';
 import { ownedHeroNodes } from './spill/common.js';
 
-const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: 'スキル', node: '勇者のウェブ', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', escape: '振りほどく力' };
+const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: 'スキル', node: '勇者のウェブ', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', def: '防御力', escape: '振りほどく力' };
 // 鍛錬で上げた能力（2026-12-12：吸える能力に足した。段で持つ。battle/heroTrain.js）
-export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'escape'];
+export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'def', 'escape'];
 const H = (c) => c.B.harvest;
 // 女の子のひとこと（どの子が言ってもよい形）
 const HARVEST_LINES = ['レベルだけじゃ、もったいないでしょ？ ……ほかのも、ぜんぶもらうね♡', 'レベルのついでに、こっちも♡ ……いいよね？', '経験値だけじゃ足りないの。……あなたの力も、ちょうだい', 'ほら、ほかにも残ってる。……ぜーんぶ、わたしのもの♡'];

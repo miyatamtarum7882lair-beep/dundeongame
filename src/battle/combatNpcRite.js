@@ -213,7 +213,7 @@ export const npcRiteMethods = {
     // 主人公：その部位の弱さ・我慢
     const wid = ATTR_WEAKNESS[dest.kind === 'altar' ? dest.attr : e.npcAttr];
     if (wid && C.heroWeak > 0) this.gainWeakness?.(wid, C.heroWeak, { delay: 1.0 });
-    const shock = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (C.heroMp ?? 0.12)));
+    const shock = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (C.heroMp ?? 0.12) * this.defMul({ soft: true })));
     const hb = this.body(hero);
     if (shock > 0) { this.hs.mp -= shock; this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${shock}`, style: 'mp', big: true }); }
     this.emit('log', 'girlNote', { text: `捧げの儀式：${a.name}は、${L.label}に捧げられた……（この階の女の子みんなのウェブが大きく進んだ${wid ? `・主人公に「${this.attrWeakLabel?.(wid) ?? wid}」+${C.heroWeak}%` : ''}${shock > 0 ? `・我慢 -${shock}` : ''}）。${L.label}は、次の捧げものを待っている（${C.hungerTurns ?? 12} ターン、近づくと捧げられる）` });

@@ -6,6 +6,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { el, card as kitCard, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 const card = (title) => kitCard(title, { compact: true });
 import { SKILL_DEFS } from '../data/skills.js';
+import { defenseSkillLines } from '../data/defenseSkills.js';
 import { isKey } from '../data/keys.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { CONDITIONS, STATUSES, PERMANENT_STAGE_NAMES, STAGE5_NAMES, STAGE5_EFFECT } from '../data/conditioning.js';
@@ -31,7 +32,7 @@ let expK = 1;
 
 const PINK = '#ff4fa3';
 const CAT_NAMES = { attack: '通常', bind: '拘束', special: '特殊' };
-const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）', contest: '力比べ（押し返せる）', interrupt: '構え中に中断できる', guard: '身構えると軽くなる' };
+const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）', contest: '力比べ（押し返せる）', interrupt: '構え中に中断できる', guard: '身構えて受けると、おまけの効果を防げる' };
 const RHYTHM_NAMES = { steady: '基本', vacuum: '吸い続ける', squeeze: '押しつぶす', smother: 'うずめる', stroke: 'なでる', heavy: 'ずしっ', grind: 'ぐりぐり', rhythm: '電気あんま', stomp: 'ぎゅうっ' };
 
 function row(parent, label, value, color = '#fff0f7') {
@@ -42,7 +43,7 @@ function row(parent, label, value, color = '#fff0f7') {
 }
 
 // 技の説明（数値は目安。実際は柔らかさ・永続能力・状態などで変わる）
-function skillLines(skillId, raceId, p, B, lvK = 1) {
+function skillLines(skillId, raceId, p, B, lvK = 1, defMul = 1) {
   const def = SKILL_DEFS[skillId] ?? {};
   const n = B.skills[skillId] ?? {};
   const out = [];
@@ -52,10 +53,11 @@ function skillLines(skillId, raceId, p, B, lvK = 1) {
   if (def.resist) parts.push(RESIST_NAMES[def.resist] ?? def.resist);
   if (parts.length) out.push(parts.join('・'));
   const drains = [];
-  if (n.mpRate) drains.push(`我慢約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK)}`);
+  if (n.mpRate) drains.push(`我慢約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK * defMul)}`);
   if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK * expK).toLocaleString()}`);
   if (n.hpRate) drains.push('打撃（我慢に変わる）');
-  if (drains.length) out.push(`吸う量：${drains.join('・')}（1回の目安）`);
+  if (drains.length) out.push(`1回の目安：${drains.join('・')}`);
+  out.push(...defenseSkillLines(skillId, B));   // 防御力とのかかわり（2026-12-29）
   if (def.category === 'bind') {
     const P = bindPatternFor(skillId, def.attr);
     out.push(`拘束のリズム：${RHYTHM_NAMES[P.id] ?? P.id}（${P.everySec}秒ごと・1回 ×${P.amountMul}）`);
@@ -196,7 +198,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
       el('span', `${CAT_NAMES[sdef.category] ?? ''}${learned}`, { fontSize: '12px', color: '#cbbbd0' })
     );
     box.append(top);
-    for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B))) box.append(el('div', line, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));
+    for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B), combat?.defMul?.({ e: unit, skillId: sid }) ?? 1)) box.append(el('div', line, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));
     skills.append(box);
   }
   rightCol.append(skills);

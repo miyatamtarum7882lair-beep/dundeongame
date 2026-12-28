@@ -113,7 +113,7 @@ try {
       }
       await p.move(900, 500, false);
     }
-    await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.speciesId && x.kind !== 'prop')); return 1;`));
+    await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.kind === 'enemy')); return 1;`));
     await page('29_pause', () => p.key('Escape', 'Escape', 27));
   }
   // はじめて遊ぶ人（2026-12-28。data/firstTips.js）：まっさらなセーブで、案内を出したまま

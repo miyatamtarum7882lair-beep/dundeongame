@@ -2,7 +2,6 @@
 // Combat のメソッド群：拘束中のパルス・拘束中の技・同部位・段階 V。combat.js から Combat.prototype へ取り込む。
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { bindStrikeMotion } from '../data/strikeFx.js';
-import { drainTakenMul } from './heroBonus.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -57,7 +56,7 @@ export const bindPulseMethods = {
     const hb = this.body(hero);
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || !this.stage5Of(u.speciesId) || !(this.exp.map.isVisible?.(u.tx, u.ty) ?? true)) continue;
-      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * mpLvMul(u.level, B)))));
+      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(B.battle.mpDrainBase * B.conditioning.stage5.mpLeakRate * mpLvMul(u.level, B) * this.defMul({ soft: true, e: u })))));
       if (mp <= 0) break;
       hs.mp -= mp;
       const th = this.theme(u);
@@ -104,12 +103,13 @@ export const bindPulseMethods = {
     const attr = def.attr ?? b.attr;
     const soft = bindersSoftness([{ raceId: u.speciesId, attr: b.attr }], B, p);
     const zero = (n.range ?? 1) > 1;   // 遠距離の技を、抱きついたままゼロ距離で
-    const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1) * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k * mpLvMul(u.level, B) / lvMul(u.level, B))));   // 限界：焦らしながら、ゆっくり（我慢は、なだらかなレベルの伸び。2026-12-03）
+    const k = (zero ? S.zeroRangeMul : 1) * lvMul(u.level, B) * soft.drainMul * this.bindEscalation(bound) * (bound.choiceDrainMul ?? 1);
+    const expSoak = this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
+    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0) * S.mpMul * k * mpLvMul(u.level, B) / lvMul(u.level, B) * this.defMul({ e: u, skillId: sid }))));   // 限界：焦らしながら、ゆっくり（我慢は、なだらかなレベルの伸び。2026-12-03）
     hs.mp -= mp;
     this.drainSoft = getSoftness(u.speciesId, b.attr, B, p) / 100;
     this.drainAttr = b.attr;
-    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k, { focus: expFocusOf(n) });
+    const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0) * 0.5) * S.expMul * k * expSoak, { focus: expFocusOf(n) });
     this.drainSoft = null;
     this.drainAttr = null;
     const shownExp = this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ
@@ -181,7 +181,7 @@ export const bindPulseMethods = {
       bound.escapeProgress = Math.max(0, bound.escapeProgress - bound.requiredClicks * fx.pushback);
       effect = '指を絡められて、もがきが戻る';
     } else if (fx.mpRate) {
-      const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * mpLvMul(u.level, B) * (bound.choiceDrainMul ?? 1))));
+      const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * fx.mpRate * mpLvMul(u.level, B) * (bound.choiceDrainMul ?? 1) * this.defMul({ e: u, skillId: sid }))));
       hs.mp -= mp;
       this.emit('bindDrainPopup', { unit: u, exp: 0, mp, pattern: 'bindSkill', pressing: bound.pressing, soft: 0.5 });
       effect = '重みで、我慢をまとめて搾られる';
@@ -461,7 +461,8 @@ export const bindPulseMethods = {
     const surrenderMul = 1 + bound.surrenderRate * 0.8;
     const mul = Math.min(B.bound.absorbCap, drainMul * softness.drainMul * resMul * backMul * surrenderMul) * uniteMul;
     const touched = 1 + Math.min(B.boundTouch.stackMax, B.boundTouch.stackPer * (bound.touchCount ?? 0));   // 自分から触れた回数
-    const scale = this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken') * touched;
+    const scale = this.climax.drainScale() * touched;
+    const expSoak = this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');   // 経験値にだけ掛かる倍率（我慢は、防御力 defMul）
     const choiceMul = bound.choiceDrainMul ?? 1;
     const cti = this.charmTierOf(bound);
     const ct = cti.tier && cti.attr === b.attr ? cti.tier : null;   // 同じ部位を重ねて責めている子だけ
@@ -471,7 +472,7 @@ export const bindPulseMethods = {
       * this.wallBindMul()   // 壁際
       * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
-    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * drainTakenMul(this.save, B) * this.weakDrainMul(b.attr))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
+    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * this.weakDrainMul(b.attr) * this.defMul({ e: u, skillId: b.skillId }))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     // こぼれ拘束（2026-11-29）：果てない。我慢は少ししか削れず、最大値の mpKeep より下がらない
     //   2026-12-01：自分から離れられない（selfLocked：押し付け・あきらめ）あいだは、果てるまで続く拘束なので、残さない（前は、果てられずに永遠に続いた）
@@ -483,7 +484,7 @@ export const bindPulseMethods = {
     const expMul = SKILL_DEFS[b.skillId]?.bindExpMul ?? 1;
     this.drainSoft = P.soft ?? null;
     const lv0 = hs.level;
-    const res = SB ? { units: 0, lost: 0 } : this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expMul * edge.exp * this.tasteExpMulOf(u));   // こぼれ拘束は、経験値を吸わない（床にこぼれる）
+    const res = SB ? { units: 0, lost: 0 } : this.drainHeroExp(B.bound.expDrainPerSec * durationSec * k * expSoak * expMul * edge.exp * this.tasteExpMulOf(u));   // こぼれ拘束は、経験値を吸わない（床にこぼれる）
     this.drainSoft = null;
     if (res.units > 0) this.gainDrainExperience(u, res.units);   // 育つのは、吸った経験値の分だけ（我慢は渡らない）
     if (res.lost > 0 && !P.minor) this.levelSuckFx?.(u, lv0, res.lost, { attr: b.attr, throttle: true });   // レベルを直接吸われる（2026-12-12。まとめて）

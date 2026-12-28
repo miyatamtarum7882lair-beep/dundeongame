@@ -90,7 +90,7 @@ export const milkMethods = {
       const near = givers.some((g) => chebyshev(g.tx, g.ty, hero.tx, hero.ty) <= (M.missRange ?? 6));
       if (!near) {
         const hs = this.hs;
-        const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (M.missMp ?? 0.006) * n));
+        const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (M.missMp ?? 0.006) * n * this.defMul({ soft: true })));
         if (cut > 0) {
           hs.mp -= cut;
           ex.milkMissT = (ex.milkMissT ?? 0) + 1;

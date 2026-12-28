@@ -16,7 +16,9 @@ import { worldCovered } from '../ui/worldCover.js';
 import { app } from './state.js';
 import { battleFx, bgm, clock, combat, debugHud, dungeonView, exploration, floatLog, input, layers, save } from './core.js';
 import { boundCharm, drainFx, encoreShow, enemyChoiceView, girlGrowth, offscreenCues, recapView, skillHud, soloView } from './battleViews.js';
-import { hudBarFx, lossAudio, onomaLayer } from './gaugeViews.js';
+import { defenseShield, hudBarFx, lossAudio, onomaLayer } from './gaugeViews.js';
+import { overDefense } from '../ui/hud/defenseShield.js';
+import { defBreakOf } from '../battle/defense.js';
 import { aim, drawEdgeGauge, effects, girlSpots, hud, npcTurnBanner, spriteClear } from './mapViews.js';
 import { baseDock, fxLabPanel, mouseHud, pauseView } from './docks.js';
 import { updateFirstTips } from './firstTips.js';
@@ -58,12 +60,16 @@ function drawMap(gPixel) {
   spriteClear.frame();
 }
 
+const overShield = () => input.pointer.overCanvas && !app.titleActive && !exploration.base && overDefense(input.pointer);
 /** 左上・左・右上の枠と、拘束の一枚絵 */
 function drawFrames(g) {
   if (save.settings.showMinimap) drawMinimap(g, exploration, B);
   drawExploreHud(g, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y), hoverWeapon: input.pointer.overCanvas && !clock.paused && overWeapon(input.pointer) });   // 左上の枠（付けられ物など）が多いと、下へ
   hudBarFx.update(clock.realDtSec, save.currentRun?.hero, { limit: Boolean(combat.limitOn?.()) && !exploration.base });
   hudBarFx.draw(g, B.ui.fontFamily);
+  if (!exploration.base && save.currentRun?.hero) {   // 防御力の盾（2026-12-29）
+    defenseShield.draw(g, clock.realDtSec, { rows: combat.heroDefenseParts(), total: combat.heroDefense(), off: combat.defenseOff(), breaks: defBreakOf(save)?.n ?? 0, font: B.ui.fontFamily, hover: overShield() });
+  }
   lossAudio.update(clock.realDtSec, save.currentRun?.hero, { live: !exploration.base && !clock.paused });
   hud.draw(g);
   boundCharm.draw(g);
@@ -149,6 +155,7 @@ export function render() {
 
   drawBanners(gHires);
   drawStatusHover(gHires);
+  if (overShield()) defenseShield.drawTip(gHires, B, { k: hudScaleOf(save), width: B.render.logicalWidth });
   drawGazed(gHires);
   hud.drawTooltip(gHires);
   if (debugHud.visible) debugHud.draw(gHires, debugLines());

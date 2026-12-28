@@ -14,6 +14,7 @@ import { memoryLines } from '../../battle/enemyMemory.js';
 import { isEvolved, evoState } from '../../battle/skillEvolution.js';
 import { skillName, evolveConditionLines } from './skillText.js';
 import { SKILL_DEFS } from '../../data/skills.js';
+import { defenseSkillLines } from '../../data/defenseSkills.js';
 import { buildSoftnessList, softHearts } from '../../battle/softness.js';
 import { softHeartsEl } from '../softHearts.js';
 import { buildWebCard } from '../webCard.js';
@@ -153,6 +154,7 @@ export function createCodexPage({ o, B, p, body, render }) {
       if (lost) status.push(`この技で ${lost} 回負けた`);
       table.append(el('span', status.join('・'), { color: lost ? PINK : '#cbbbd0', fontSize: '12px' }));
       const cond = el('div', '', { gridColumn: '2 / -1', fontSize: '12px', color: evolved ? '#ffb9dc' : '#9fe3ff', marginBottom: '6px', lineHeight: '1.5' });
+      for (const line of defenseSkillLines(sid, B)) cond.append(el('div', line, { color: '#d3e0f2' }));   // 防御力とのかかわり（2026-12-29）
       for (const line of evolveConditionLines(p, B, id, sid, kind)) cond.append(el('div', line));
       if (evolved) cond.append(el('div', `進化後：「${skillName(sid)}・改」（吸う量 ×${B.skillEvolution.powerMul}）`, { color: PINK }));
       table.append(cond);

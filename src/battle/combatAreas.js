@@ -149,7 +149,7 @@ export const areaMethods = {
     this.fx({ type: 'wash', color: '#ff5fd2', alpha: 0.2, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.emit('se', { id: 'idolSparkle', gain: 1 });
     this.handleEvents(this.conditions.addStatus('gazeLocked', C.gazeTurns), dancers[0], null);
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * C.mpRate * dancers.length)));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * C.mpRate * dancers.length * this.defMul({ soft: true }))));
     if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp' }); }
     this.addDensity?.(C.density * dancers.length);
     const n = this.districtNoise?.(cx, cy, C.notice) ?? 0;
@@ -163,7 +163,7 @@ export const areaMethods = {
     const hero = this.exp.hero;
     if (this.onSlime(hero.tx, hero.ty)) {
       const hb = this.body(hero);
-      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * R.mpRate)));
+      const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * R.mpRate * this.defMul())));
       if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp' }); }
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 4, shapes: ['bubble', 'dot'], colors: ['#ff4fa3', '#3a1236'], count: 8, speed: [20, 60], size: [3, 6], life: 0.7, gravity: -40 });
       this.emit('se', { id: 'spillSplat', gain: 0.5, params: { size: 2 } });

@@ -410,7 +410,7 @@ export const escalationMethods = {
         if (hero.tx !== P.x || hero.ty !== P.y) {
           this.emit('se', { id: 'girlMock', gain: 0.75, params: { k: 0.4 } });   // 2026-12-07：音の足りなかった場面
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: '約束を、やぶった……', color: '#ff4fa3', size: 22, life: 1.8, wobble: 0.08 });
-          const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * G.promise.brokeMpRate)));
+          const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * G.promise.brokeMpRate * this.defMul({ soft: true }))));
           if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp', big: true }); }
           this.later(0.3, () => this.escExp(e, G.promise.brokeLevels, null));
           this.speak(e, pick(PROMISE_LINES.broke));
@@ -460,7 +460,7 @@ export const escalationMethods = {
     this.fx({ type: 'wash', color: th.main, alpha: 0.25, mode: 'edge', life: 1.0, inSec: 0.05 });
     this.emit('se', { id: 'chargeRise', gain: 0.9, params: { sec: 0.8, big: 0 } });
     this.speak(e, pick(RESERVE_COME));
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * G.reserve.mpRate)));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * G.reserve.mpRate * this.defMul({ e }))));
     if (mp > 0) { this.hs.mp -= mp; this.fx({ type: 'damage', delay: 0.5, x: this.body(hero).x, y: this.head(hero).y - 20, text: `我慢 -${mp}`, style: 'mp', big: true, drain: e.id }); }
     this.later(0.6, () => this.escExp(e, G.reserve.levels, null));
     this.exp.refresh?.();

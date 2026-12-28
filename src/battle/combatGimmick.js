@@ -10,7 +10,6 @@ import { webOpenCount, WEB_NODE_TOTAL, lapsDone } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
-import { drainTakenMul } from './heroBonus.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { pickLine } from '../core/util.js';
 
@@ -333,10 +332,10 @@ export const gimmickMethods = {
    */
   //   noFinish：我慢が尽きても、果てさせない（投げキッスのバニーのリアルタイムの投げキッス。2026-11-28）
   //   quiet：「我慢 -N」の数字を出さない（遠距離攻撃は、札にまとめて出す。2026-11-29）
-  gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false, quiet = false } = {}) {
+  gimmickDrain(owner, rate, attr = null, label = '', { noFinish = false, quiet = false, soft = false } = {}) {
     if (!(rate > 0) || this.bound || this.solo || this.defeated) return 0;
     const { B, hs } = this;
-    let mp = Math.round(B.battle.mpDrainBase * rate * (owner ? mpLvMul(owner.level, B) : 1) * drainTakenMul(this.save, B) * this.weakDrainMul(attr) * this.conditions.mult('drainTaken') * this.wetMul());
+    let mp = Math.round(B.battle.mpDrainBase * rate * (owner ? mpLvMul(owner.level, B) : 1) * this.weakDrainMul(attr) * this.wetMul() * this.defMul({ soft, e: owner }));
     mp = Math.min(this.mpRoom(), this.afterglowCut(mp));
     const held = this.edgeHeldBy(owner);   // 焦らしの技のあいだ：その子の吸い上げでも果てさせない
     if (held) mp = Math.min(mp, this.edgeMpRoom());
@@ -436,7 +435,7 @@ export const gimmickMethods = {
       const per = sq.length ? Math.max(...sq.map((b) => b.squeeze)) : 0;
       if (per > 0) {
         const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-        const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * per), this.hs.mp - keep));
+        const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * per * this.defMul()), this.hs.mp - keep));
         if (loss > 0) {
           this.hs.mp -= loss;
           const hb = this.body(hero);
@@ -477,18 +476,18 @@ export const gimmickMethods = {
       case 'sun':
         this.handleEvents(this.conditions.addStatus('slowed', 2), owner, null);
         this.fx({ type: 'burst', x: hb.x, y: hb.y - 40, shapes: ['star', 'dot'], colors: ['#fff3c0', z.color], count: 6, speed: [20, 50], size: [3, 6], life: 1.0, gravity: -30 });
-        this.gimmickDrain(owner, Z.sun.mpRate, z.attr, z.label);
+        this.gimmickDrain(owner, Z.sun.mpRate, z.attr, z.label, { soft: true });
         break;
       case 'mist':
         this.addDensity?.(Z.mist.density);
-        this.gimmickDrain(owner, Z.mist.mpRate, z.attr, z.label);
+        this.gimmickDrain(owner, Z.mist.mpRate, z.attr, z.label, { soft: true });
         break;
       case 'domain':
         if (Math.random() < Z.domain.kneelChance) {
           this.handleEvents(this.conditions.addStatus('pinned', 1), owner, null);
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '膝が、勝手に……', color: z.color, size: 20 });
         }
-        this.gimmickDrain(owner, Z.domain.mpRate, z.attr, z.label);
+        this.gimmickDrain(owner, Z.domain.mpRate, z.attr, z.label, { soft: true });
         break;
       case 'heavy':
         if (owner && chebyshev(owner.tx, owner.ty, hero.tx, hero.ty) <= 1) {

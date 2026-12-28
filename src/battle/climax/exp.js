@@ -8,6 +8,7 @@ import { loseHeroExp } from '../expDrain.js';
 import { hasBlessing } from '../../data/fallBlessings.js';
 import { conditionOfRace } from '../economy.js';
 import { unitsLevelDrainMul } from '../drainLevel.js';
+import { rareOn } from '../rareSkill.js';
 
 export const climaxExpMethods = {
   // 主人公のEXPを失う。足りなければレベルが下がる
@@ -58,7 +59,7 @@ export const climaxExpMethods = {
     rate *= 1 + (B.fall.drainPerLevel ?? 0) * fall * (this.fallBoostMul?.() ?? 1);   // 堕ち度：深いほど、多く吸われる（堕ちるおくすりで、その上乗せ ×1.5。2026-12-15）
     // 吸われる量は基礎値から。永続デバフ「◯◯に弱い」の分だけ大きく（レベルによる換算はしない）
     const drainAttrNow = this.drainAttr ?? this.solo?.attr ?? this.bound?.binders?.[0]?.attr ?? null;
-    const scale = this.weakDrainMul(drainAttrNow, this.hitPl ?? null);
+    const scale = this.weakDrainMul(drainAttrNow, this.hitPl ?? null) * (rareOn(this.save, 'rareReason') ? B.rareSkills.reasonMul : 1);   // レアスキル「鋼の理性」（我慢の分は、防御力。battle/defense.js）
     let amount = Math.max(1, Math.round(B.battle.expDrainBase * rate * scale));
     // 1 回のパルスで失うのは、レベル drainPulseMaxLevels 段ぶんまで。間隔のあるパルスは、間隔に応じて（尻の重い責めは多く、バキュームキスは少なく）
     const [minLv, maxLvCap] = B.battle.drainPulseLevelsRange ?? [1, Infinity];

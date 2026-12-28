@@ -173,7 +173,7 @@ export const padlockMech = {
         return true;
       }
       // まだ我慢が残っている：どっと削れる（濃さもあふれる）
-      const cut = Math.round(this.hs.maxMp * 0.3);
+      const cut = Math.round(this.hs.maxMp * 0.3 * this.defMul({ e: girl ?? null }));
       const room = this.mpRoom();
       this.hs.mp -= Math.min(room, cut);
       this.addDensity(20, { noMpCut: true });

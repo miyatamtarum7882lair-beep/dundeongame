@@ -249,7 +249,7 @@ export const senseShareMethods = {
     this.emit('se', { id: 'kissAir', ear: side, delay: 0.12, gain: S.gain * 0.7 });
     // 我慢が少し減る
     const hs = this.hs;
-    L.mpCarry = (L.mpCarry ?? 0) + hs.maxMp * S.mpRate * (0.6 + 0.8 * prog);
+    L.mpCarry = (L.mpCarry ?? 0) + hs.maxMp * S.mpRate * (0.6 + 0.8 * prog) * this.defMul({ soft: true });
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(L.mpCarry)));
     const hb = this.body(hero);
     if (mp > 0) {

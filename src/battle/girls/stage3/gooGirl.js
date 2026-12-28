@@ -117,7 +117,7 @@ export const gooGirlKit = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate), this.hs.mp - keep));
+    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * this.defMul()), this.hs.mp - keep));
     if (loss > 0) { this.hs.mp -= loss; this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${loss}`, style: 'mp' }); }
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['bubble', 'dot'], colors: ['#3a2040', '#8a6a9e', '#1a0a20'], count: 14, speed: [30, 90], size: [3, 8], life: 0.8, gravity: 80 });
     this.emit('se', { id: 'expSquish', tx: hero.tx, ty: hero.ty, gain: 0.8 });
@@ -136,7 +136,7 @@ export const gooGirlKit = {
     if (!S || this.bound || this.defeated || !hero) return;
     if (!(this.exp.gooSwamp ?? []).some((m) => m.x === hero.tx && m.y === hero.ty)) return;
     const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * 0.5), this.hs.mp - keep));
+    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * 0.5 * this.defMul()), this.hs.mp - keep));
     if (loss > 0) this.hs.mp -= loss;
   },
 

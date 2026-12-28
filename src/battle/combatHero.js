@@ -377,7 +377,7 @@ export const heroMethods = {
       this.stunTurns += 1;
       effect = '行動不能';
     } else if (kind === 1) {
-      const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * mpLvMul(enemy.level, B))));
+      const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * B.battle.touch.mpRate * mpLvMul(enemy.level, B) * this.defMul({ e: enemy }))));
       hs.mp -= lose;
       effect = `我慢 -${lose}`;
     } else {

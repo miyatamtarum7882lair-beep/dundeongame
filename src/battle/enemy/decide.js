@@ -304,6 +304,7 @@ export const enemyDecideMethods = {
     this.spillChainWeights?.(e, actions);         // こぼれ技が連鎖しているあいだは、こぼれ技を選びやすい（combatSpill.js）
     this.schemeWeights?.(e, actions, dist);       // 意地悪な作戦：こぼれのとどめ・こぼし続ける・濃さを育てる（combatScheme.js）
     this.spiteWeights?.(e, actions);              // いちばん嫌な行動：弱い部位・我慢が少ないときの拘束・背中から（combatSpite.js）
+    this.defenseWeights(e, actions);              // 守りが固いと、守りくずしの技・触れない技を選ぶ（2026-12-29。combatDefense.js）
     this.brainWeights?.(e, actions, dist);        // その子の AI：収穫を最大にする立ち回り（2026-12-02。combatBrain.js）
     return { actions, ctx };
   },

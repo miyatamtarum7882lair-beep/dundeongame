@@ -1,7 +1,7 @@
 // File: src/ui/statusView.js
 // ステータス画面。マップの様子を少しぼかして、その上に重ねる（武器の棚と同じ）。
 //   ステージ中は M キー・画面下の「ステータス」、拠点は姿見から開く。Esc / M で閉じる
-//   上にいつも見る数（攻撃力・ダメージ・HP・我慢・次のスキル）、その下にタブ（アイテム・装備・能力・スキル・記録。← → でも切り替え）
+//   上にいつも見る数（攻撃力・防御力・HP・我慢・次のスキル）、その下にタブ（アイテム・装備・能力・スキル・記録。← → でも切り替え）
 //   2026-12-15：上のメニュー（☰）をやめて、ここにまとめた。上にログ・地図・拠点へ・あきらめる。
 //     アイテムのタブ（押す・数字キーで、すぐ使う）／能力のタブに、耐性・永続デバフ（前は画面の左と右上に出ていた）
 //   2026-12-24：docs/ui-rules.md に合わせて整理（同じ数を 2 度出さない・無いものの欄は出さない・くわしい説明は「？」）
@@ -19,6 +19,7 @@ import { buildTreeSummaryRow } from './treeCard.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { rareEquipped } from '../battle/rareSkill.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
+import { DEFENSE_COLOR, defenseCutText } from './hud/defenseShield.js';
 import { listMarks, heroTitle, heroRelations } from '../battle/defeatMarks.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
@@ -43,6 +44,8 @@ let lastTab = 'item';
  * @param {() => void} o.onClose
  * @param {() => Array<{id:string, icon:string, name:string, desc:string, n:number, ok:boolean, why:string}>} [o.items] 持ち物（使えるか・使えない理由）
  * @param {(id: string) => void} [o.useItem] アイテムを使う（ステータスを閉じてから）
+ * @param {() => Array<object>} [o.defenseRows] 防御力の内訳（combat.heroDefenseParts）
+ * @param {() => boolean} [o.defenseOff] 防御力が効かないあいだか（限界・絶頂）
  * @param {() => {atk:number, mul:number}} [o.attackNow] いまの攻撃力（吸われた分を含む）と倍率
  * @param {() => Array<object>} [o.debuffs] 永続デバフ（ui/debuffPanel.js collectDebuffs）
  * @param {() => string|null} [o.giveUp] あきらめる（できなければ理由）
@@ -128,8 +131,8 @@ export function openStatusView(o) {
     const strip = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '10px' });
     const an = o.attackNow?.();
     strip.append(
-      stat('攻撃力', `${Math.round(an?.atk ?? s.attack)}`, { color: GOLD, sub: an && an.mul < 0.999 ? `吸われて ${Math.round(an.mul * 100)}%` : '', bar: an ? { rate: Math.min(1, an.mul), color: GOLD } : null }),
-      stat('与えるダメージ', `${s.dmgMin}〜${s.dmgMax}`, { color: GOLD }),
+      stat('攻撃力', `${Math.round(an?.atk ?? s.attack)}`, { color: GOLD, sub: `与えるダメージ ${Math.round(s.dmgMin * (an?.mul ?? 1))}〜${Math.round(s.dmgMax * (an?.mul ?? 1))}`, bar: an && an.mul < 0.999 ? { rate: an.mul, color: GOLD } : null }),
+      stat('防御力', String(s.defense), { color: s.defense < 0 ? '#ff9fd0' : DEFENSE_COLOR, sub: o.defenseOff?.() ? '限界のあいだは効かない' : defenseCutText(s.defense, B) }),
       stat('HP', `${s.hp} / ${s.maxHp}`, { bar: { rate: s.hp / Math.max(1, s.maxHp), color: '#ff6f8f' } }),
       stat('我慢', `${s.mp} / ${s.maxMp}`, { bar: { rate: s.mp / Math.max(1, s.maxMp), color: '#6fa8ff' } }),
       stat('次のスキルまで', `あと ${s.nextSkill} 体`, { bar: { rate: 1 - s.nextSkill / s.interval, color: '#e6d8ea' } })
@@ -171,7 +174,17 @@ export function openStatusView(o) {
       row.append(chip);
     }
     res.append(row);
-    side.append(res);
+    // 防御力の内訳（2026-12-29。docs/defense.md）
+    const dc = card(`防御力　${s.defense}`, { compact: true, help: `削られる我慢が減ります（防御力 100 で、0 のときの半分）。レベルでは上がりません。\n吸われる経験値・絶頂ゲージ・絶頂で減る HP には効きません。\n視線・声・香りのように体に触れない技と、最上位技には、半分しか効きません（いまなら ${defenseCutText(s.defense, B, B.defense.softPierce).replace('削られる我慢 ', '')}）。` });
+    dc.style.marginBottom = '0';
+    const dl = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '6px' });
+    for (const r of s.defenseRows) {
+      const line = el('div', '', { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '6px 10px', borderRadius: '9px', background: 'rgba(0,0,0,.28)', fontSize: '13px' });
+      line.append(el('span', r.label, { color: '#e6d8ea', minWidth: '0' }), el('span', `${r.value > 0 ? '+' : ''}${r.value}`, { fontWeight: 'bold', color: r.value < 0 ? '#ff9fd0' : DEFENSE_COLOR }));
+      dl.append(line);
+    }
+    dc.append(dl);
+    side.append(dc, res);
     if (ds.length) side.append(dbox);
     // 負けの証（2026-11-27）：肩書き・関係・証の一覧
     const marks = listMarks(save.persistent);
@@ -324,7 +337,7 @@ export function openStatusView(o) {
 
   function render() {
     panel.textContent = '';
-    const env = o.resistanceOf ? { resistBaseOf: (a) => o.resistanceOf(a) - gearResist(save, a) } : {};
+    const env = { defenseRows: o.defenseRows, ...(o.resistanceOf ? { resistBaseOf: (a) => o.resistanceOf(a) - gearResist(save, a) } : {}) };
     const s = snapshot(save, B, env);
     panel.append(header(), summary(s), tabBar(TABS, lastTab, (id) => { lastTab = id; render(); }));
     const body = lastTab === 'item' ? itemsSide() : lastTab === 'gear' ? gearSide(s) : lastTab === 'body' ? heroSide(s) : lastTab === 'skill' ? skillsSide() : eventsSide();

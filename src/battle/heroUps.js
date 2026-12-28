@@ -44,6 +44,18 @@ export function heroPatienceMul(p, B) {
   return 1;
 }
 
+/**
+ * 守りの道（2026-12-29。docs/defense.md）：足す分と、倍率
+ *   up いつも・guard 身構えているあいだ・last 我慢が少ないとき・win 敵を倒したあと（足す）／gear 防具の倍率・keep 傷んだ防具に残る割合・steady 一時状態で下がる分の倍率・fit 装身具で下がる分の倍率
+ */
+export function heroDefUps(p, B) {
+  const v = (id) => per(B, id) * lv(p, id);
+  return {
+    up: v('defUp'), guard: v('defGuard'), last: v('defLast'), win: v('defWin'), gear: 1 + v('defGear'),
+    keep: Math.min(1, B.defense.wornKeep + v('defMend')), steady: Math.max(0, 1 - v('defSteady')), fit: lv(p, 'defFit') > 0 ? per(B, 'defFit') : 1
+  };
+}
+
 /** 一時状態のターンを、いくつ減らすか（惑わされぬ心） */
 export function heroStatusWard(p, B) {
   return Math.round(per(B, 'statusWard') * lv(p, 'statusWard'));

@@ -62,7 +62,7 @@ function judgeOrder(c) {
   const hb = c.body(hero);
   const hy = c.head(hero).y;
   const bad = (rate, text) => {
-    const lose = Math.min(c.mpRoom(), Math.round(hs.maxMp * rate * (c.markMul?.('twinOrder') < 1 ? 1.5 : 1)));
+    const lose = Math.min(c.mpRoom(), Math.round(hs.maxMp * rate * (c.markMul?.('twinOrder') < 1 ? 1.5 : 1) * c.defMul({ soft: true })));
     hs.mp -= lose;
     if (lose > 0) c.fx({ type: 'damage', x: hb.x, y: hy - 26, text: `我慢 -${lose}`, style: 'mp', big: true });
     c.fx({ type: 'callout', x: hb.x, y: hy - 90, text, color: '#ff9fd0', size: 20, life: 1.6 });

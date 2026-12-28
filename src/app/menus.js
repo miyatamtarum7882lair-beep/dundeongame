@@ -50,6 +50,8 @@ export function openStatus({ tab = null } = {}) {
     // 2026-12-15：上のメニュー（☰）・左の攻撃力と耐性・右上の永続デバフ・左上のアイテムを、ステータスへ
     items: () => statusItems(),
     useItem: (id) => pushExploreAction({ action: 'item', itemId: id, source: 'pointer' }),
+    defenseRows: () => combat.heroDefenseParts(),   // 防御力の内訳（2026-12-29）
+    defenseOff: () => combat.defenseOff(),
     attackNow: () => ({ atk: attackPower(save, B) * combat.eco.attackMul(), mul: combat.eco.attackMul() }),
     debuffs: () => collectDebuffs(save.persistent, B).filter((d) => !String(d.id).startsWith('mark:')),   // 負けの証は、別の欄に
     giveUp: atBase() ? null : () => giveUpNow(),

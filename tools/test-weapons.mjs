@@ -10,7 +10,7 @@ import { relicEff, comboMaxFor, fistTouchRate, spearFar, attackPower } from '../
 
 // ---- 種類ごとに 7 本。名前・説明つき。効果の名前は、知っているものだけ ----
 const KNOWN = new Set(['attackMul', 'comboAdd', 'comboMaxAdd', 'chainAdd', 'firstStrike', 'eliteMul', 'lowMpAttack', 'killHeal', 'touchAdd', 'touchDamage',
-  'farMulAdd', 'pushAdd', 'nearMulAdd', 'rangeAdd', 'splashAdd', 'mpCostMul', 'resistAll', 'drainMul', 'densityMul', 'expMul', 'goldMul']);
+  'farMulAdd', 'pushAdd', 'nearMulAdd', 'rangeAdd', 'splashAdd', 'mpCostMul', 'resistAll', 'def', 'densityMul', 'expMul', 'goldMul']);
 for (const type of WEAPON_IDS) {
   const list = Object.values(WEAPON_ITEMS).filter((w) => w.type === type);
   assert.equal(list.length, 7, `${type}：7 本`);

@@ -11,6 +11,7 @@ import { GROWTH } from './balance/growth.js';
 import { AUDIO } from './balance/audio.js';
 import { EXPLORE } from './balance/explore.js';
 import { DISPLAY } from './balance/display.js';
+import { DEFENSE } from './balance/defense.js';
 /** ステージ 1 の作り直し（data/stage1Rework.js）を、girls.<子> に重ねる（凍らせる前に） */
 function withStage1Rework(b) {
   for (const [id, cfg] of Object.entries(STAGE1_REWORK_CFG)) b.girls[id] = { ...(b.girls[id] ?? {}), ...cfg };
@@ -23,6 +24,6 @@ function deepFreeze(obj) {
   return Object.freeze(obj);
 }
 
-export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY }));
+export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE }));
 
 export default B;

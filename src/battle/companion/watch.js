@@ -84,7 +84,7 @@ export const companionWatchMethods = {
         this.companionKegareAdd(a.adv.companion, K.sawTemptKegare ?? 2, '誘いに乗るところを、見てしまった');
       });
     });
-    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.sawTemptMp ?? 0.04) * list.length));
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.sawTemptMp ?? 0.04) * list.length * this.defMul({ soft: true })));
     if (cut > 0) {
       this.hs.mp -= cut;
       this.later(1.0, () => {
@@ -129,7 +129,7 @@ export const companionWatchMethods = {
         this.companionKegareAdd(id, K.kegare ?? 1, '主人公が自分から負けに向かうのを、見てしまった');
       });
     });
-    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.mp ?? 0.02) * talkers.length));
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (K.mp ?? 0.02) * talkers.length * this.defMul({ soft: true })));
     if (cut > 0) {
       this.hs.mp -= cut;
       const hb = this.body(hero);

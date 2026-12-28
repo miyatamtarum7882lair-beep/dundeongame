@@ -44,10 +44,15 @@ export const comboMethods = {
     return { kind: 'generic', def: GENERIC_COMBOS[key], a, b, mul: C.genericMul, tag: '♥ 組み合わせ技 ♥' };
   },
 
-  // 吸う量の倍率（絶頂・バフ・状態・絆の強さ・永続能力・敵のレベル）
+  // 経験値にだけ掛かる倍率（加護・状態異常）。我慢は、防御力（defMul）
+  comboExpSoak() {
+    return this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
+  },
+
+  // 吸う量の倍率（絶頂・絆の強さ・永続能力・敵のレベル）
   comboScale(combo) {
     const { a, b } = combo;
-    return this.climax.drainScale() * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken')
+    return this.climax.drainScale()
       * (a.bondPower ?? 1) * (b.bondPower ?? 1)
       * unitsLevelDrainMul([a, b], this.B)
       * (this.comboExtraMul?.(combo) ?? 1) * (this.girlUnitMul?.(a) ?? 1)
@@ -152,9 +157,9 @@ export const comboMethods = {
     const scale = this.comboScale(combo);
     const mpBefore = hs.mp;
     const keep = this.comboKeepsMp?.(combo) ? Math.max(0, hs.mp - 1) : Infinity;   // 果てない組み合わせ技：我慢 1 で止まる
-    const mpLoss = Math.min(this.bound ? hs.mp : this.mpRoom(), keep, Math.round(B.battle.mpDrainBase * C.mpRate * (def.mp ?? 1) * mul * scale / n));
+    const mpLoss = Math.min(this.bound ? hs.mp : this.mpRoom(), keep, Math.round(B.battle.mpDrainBase * C.mpRate * (def.mp ?? 1) * mul * scale * this.defMul() / n));
     hs.mp -= mpLoss;
-    const res = this.drainHeroExp(C.expRate * (def.exp ?? 1) * mul * scale / n);
+    const res = this.drainHeroExp(C.expRate * (def.exp ?? 1) * mul * scale * this.comboExpSoak() / n);
     // 経験値の濃さ：必殺技と同じく、MP が多くても濃くなる
     let dg = this.densityOnHit('combo', { fx: FX_OF_ATTR[def.attr], category: 'special' }, n, mpBefore, u, { finisher: true });
     const extra = dg * ((def.density ?? 1) * C.densityMul - 1);
@@ -440,9 +445,9 @@ export const comboMethods = {
     if (edging) return;
     const scale = this.comboScale(cb);
     const keep = this.comboKeepsMp?.(cb) ? Math.max(0, hs.mp - 1) : hs.mp;   // 果てない組み合わせ技：連携拘束でも、我慢 1 で止まる
-    const mpLoss = Math.min(hs.mp, keep, Math.round(B.battle.mpDrainBase * C.chantMpRate * mul * scale));
+    const mpLoss = Math.min(hs.mp, keep, Math.round(B.battle.mpDrainBase * C.chantMpRate * mul * scale * this.defMul()));
     hs.mp -= mpLoss;
-    const res = this.drainHeroExp(C.chantExpRate * mul * scale);
+    const res = this.drainHeroExp(C.chantExpRate * mul * scale * this.comboExpSoak());
     if (mpLoss > 0) this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: hy - 20, text: `我慢 -${mpLoss}`, style: 'mp', big: true });
     if (res.lost > 0) this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: hy - 50, text: `EXP -${res.lost}`, style: 'exp', big: false });
     for (const u of [a, b]) this.gainDrainExperience(u, res.units / 2);

@@ -105,6 +105,7 @@ import { escalationMethods } from './combatEscalation.js';
 import { areaMethods } from './combatAreas.js';
 import { spiteMethods } from './combatSpite.js';
 import { limitMethods } from './combatLimit.js';
+import { defenseMethods } from './combatDefense.js';   // 防御力（2026-12-29）
 import { breathMethods } from './combatBreath.js';
 import { siteClimaxMethods } from './combatSiteClimax.js';
 import { lewdAllyMethods } from './combatLewdAlly.js';
@@ -634,6 +635,7 @@ export class Combat extends Emitter {
     this.releaseTurn();   // 暴発のあと：出しきりの誘い・負けぐせのある子の誘い（combatRelease.js）
     this.aftermathTurn();   // 勇者の力の印が、薄れていく（combatAftermath.js）
     this.spillPickTurn();   // 踏みこぼし：女の子が、こぼれ経験値を拾う（combatSpill.js）
+    if (!this.bound) this.defBreakTick();   // 守りくずれが、少しずつ戻る（2026-12-29。combatDefense.js）
     if ((this.save.currentRun.mockTurns ?? 0) > 0 && !this.bound) {   // なめられ（暴発のあと）
       this.save.currentRun.mockTurns -= 1;
       if (!this.save.currentRun.mockTurns) this.emit('log', 'burstMockEnd', {});
@@ -671,7 +673,7 @@ mixin(Combat,
   escalationMethods,
   areaMethods,
   spiteMethods,
-  limitMethods,
+  limitMethods, defenseMethods,
   breathMethods,
   siteClimaxMethods,
   lewdAllyMethods,

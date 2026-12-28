@@ -7,7 +7,8 @@ import { layoutFor, HERO_LAYOUT_SEED } from '../src/ui/webDraw.js';
 import {
   heroNodeAvailable, heroNodeOwned, buyHeroNode, heroWebView, heroNodeCost, heroLapsDone, heroLapNow, heroNodeLap, heroLapGain, heroLapDesc, heroOpenCount, autoBuyHeroWeb
 } from '../src/battle/heroWeb.js';
-import { heroDreamLevel, drainTakenMul } from '../src/battle/heroBonus.js';
+import { heroDreamLevel } from '../src/battle/heroBonus.js';
+import { defenseParts } from '../src/battle/defense.js';
 import { heroAttackUpMul } from '../src/battle/heroUps.js';
 
 const L = layoutFor(HERO_LAYOUT_SEED);
@@ -73,7 +74,7 @@ assert.equal(heroLapsDone(p), 3, '3 周目を回り終えた');
 assert.equal(lapIds.some((id) => heroNodeAvailable(p, id).ok), false, '3 周で打ち止め');
 assert.ok(heroDreamLevel(p, B) > lvl2 || heroDreamLevel(p, B) >= (B.battle.heroLevelMax ?? 9999), '3 周目のごほうび：レベル');
 assert.ok(heroAttackUpMul(save, B, null) > atk2, '3 周目のごほうび：攻撃');
-assert.ok(drainTakenMul(save, B) < 1, '3 周目のごほうび：吸われる我慢');
+assert.ok(defenseParts(save, B).some((r) => r.id === 'lap' && r.value > 0), '3 周目のごほうび：防御力');
 assert.equal(heroWebView(p).lapsDone, 3);
 
 // ---- 自動振り分け：予定（dryRun）は何も変えない・安いノードから・ポイントが尽きるまで ----

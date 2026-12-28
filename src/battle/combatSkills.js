@@ -409,7 +409,7 @@ export const skillMethods = {
 
   skill_barrier(s, hero, hb) {
     const A = this.skillA('barrier');
-    this.buffs.add('barrier', A.turns + 1, { drainTaken: A.drainMul });
+    this.buffs.add('barrier', A.turns + 1, { drainTaken: A.drainMul, def: A.def });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 64, color: s.color, width: 6, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'sparkle', x: hb.x, y: hb.y });
   },
@@ -449,7 +449,7 @@ export const skillMethods = {
     const A = this.skillA('steadfast');
     const st = this.save.currentRun.heroStatus;
     if (st) {
-      st.statuses = [];
+      this.conditions.clearStatuses();
       // 蓄積デバフのゲージも下げる（清めの息をまとめた。2026-11-24）。いまの段より下には下がらない
       const floor = this.conditions?.cfg?.stageFloor ?? 0;
       for (const k of Object.keys(st.gauges ?? {})) st.gauges[k] = Math.max((this.conditions?.stage?.(k) ?? 0) * floor, st.gauges[k] - (A.gaugeDrop ?? 0));

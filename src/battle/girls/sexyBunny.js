@@ -186,7 +186,7 @@ export const bunnyKit = {
     tag(this);
     const hb = this.body(this.exp.hero);
     if (m > 1) {
-      this.gimmickDrain(e, k.mpRate * (m - 1 + (flag(this, 'range') ? 0.2 : 0)), 'bust', k.label);
+      this.gimmickDrain(e, k.mpRate * (m - 1 + (flag(this, 'range') ? 0.2 : 0)), 'bust', k.label, { soft: true });
       this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 70, text: d <= 1 ? `ゼロ距離 ×${m}` : `近い ×${m}`, color: '#ff3355', size: d <= 1 ? 24 : 18, wobble: 0.08, life: 1.4 });
       this.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: d <= 1 ? 0 : 2, force: d <= 1, scale: d <= 1 ? 1.25 : 0.9, sec: d <= 1 ? 1.8 : 1.0 });
       if (d <= 1) {
@@ -212,7 +212,7 @@ export const bunnyKit = {
     const h = this.exp.hero;
     if (k.tiles.some((t) => t.x === h.tx && t.y === h.ty)) return;   // 当たった（ふつうの当たり）
     if (!k.tiles.some((t) => Math.max(Math.abs(t.x - h.tx), Math.abs(t.y - h.ty)) === 1)) return;
-    const mp = this.gimmickDrain(e, (k.mpRate ?? 0) * 0.5, 'bust', '照準の余波');
+    const mp = this.gimmickDrain(e, (k.mpRate ?? 0) * 0.5, 'bust', '照準の余波', { soft: true });
     if (mp > 0) this.fx({ type: 'callout', x: this.body(h).x, y: this.head(h).y - 60, text: 'かすった……♡', color: '#ff3355', size: 16, life: 1.2 });
   },
 
@@ -221,7 +221,7 @@ export const bunnyKit = {
     if (reason !== 'escape' || !flag(this, 'sendoff')) return;
     this.later(0.6, () => {
       if (!this.exp.units.includes(e) || e.hp <= 0 || this.bound || this.defeated) return;
-      const mp = this.gimmickDrain(e, 0.06 * beamMul(this, cheb(e, this.exp.hero)), 'bust', 'お見送り');
+      const mp = this.gimmickDrain(e, 0.06 * beamMul(this, cheb(e, this.exp.hero)), 'bust', 'お見送り', { soft: true });
       if (mp > 0) {
         sayLater(this, e, 0.1, 'お気をつけて、お帰りくださいませ♡');
         tag(this);

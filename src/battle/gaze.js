@@ -142,7 +142,7 @@ export class Gaze {
     const lines = TOUCH_LINES[attr] ?? TOUCH_LINES.all;
     c.later(0.5, () => { if (c.exp.units.includes(unit)) c.speak(unit, pickLine(lines)); });
     // 触れた手から、魔力と経験値が吸い出される
-    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * T.mpRate * mul)));
+    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * T.mpRate * mul * c.defMul({ e: unit }))));
     hs.mp -= mp;
     result.mp = mp;
     if (mp > 0) c.fx({ type: 'damage', delay: 0.4, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp', big: true });

@@ -276,7 +276,7 @@ export class Economy {
     const hy = c.head(c.exp.hero).y;
     let message = '';
     if (id === 'purifyingDrop') {
-      if (this.run.heroStatus) this.run.heroStatus.statuses = [];
+      c.conditions.clearStatuses();
       message = '体にまとわりつく誘惑が、すっと消えた';
     } else if (id === 'manaVial') {
       const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * E.manaVialRate * pamperHealMul(c) * heroVialMul(this.combat.save.persistent, this.B)));   // 深層「小瓶の心得」   // ひとりじめのお姉さんの依存
@@ -370,7 +370,7 @@ export class Economy {
       hs.mp = hs.maxMp;
       hs.hp = hs.maxHp;
       this.run.expDensity = 0;
-      this.run.heroStatus && (this.run.heroStatus.statuses = []);
+      c.conditions.clearStatuses();
     } else if (slot.kind === 'cure') this.cureDebuff(slot.id);
     else if (slot.kind === 'skill') {
       this.run.runSkillOffer = [slot.id];

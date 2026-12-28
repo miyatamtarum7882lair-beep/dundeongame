@@ -156,7 +156,7 @@ export const impKit = {
       }
     }
     if (flag(this, 'breathe')) {   // もやの呼吸：いるだけで吸われる
-      this.gimmickDrain(near.unit, M.breathRate, 'mouth', '桃色のもや');
+      this.gimmickDrain(near.unit, M.breathRate, 'mouth', '桃色のもや', { soft: true });
       mistWeak(this);
     }
   },

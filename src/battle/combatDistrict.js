@@ -282,7 +282,7 @@ export const districtMethods = {
         this.addDensity?.(K.density ?? 10);
         const left = K.turns - g.progress;
         this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 50, text: left > 0 ? `見せつけの舞台……あと ${left} ターン（離れると、何ももらえない）` : '……最後まで、見届けた', color: '#ff8fe0', size: 16, life: 1.4 });
-        this.gimmickDrain(u, K.mpRate, this.attrOf?.(u.speciesId) ?? 'bust', '見せつけの舞台');
+        this.gimmickDrain(u, K.mpRate, this.attrOf?.(u.speciesId) ?? 'bust', '見せつけの舞台', { soft: true });
         if (left <= 0 && !this.bound && !this.solo && !this.defeated) this.showEnd(u, true);
       } else if (g.kind === 'seal') {
         const on = hero.tx === g.x && hero.ty === g.y;

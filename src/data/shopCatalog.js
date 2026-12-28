@@ -87,6 +87,17 @@ export const BASE_UPGRADES = {
   finStart: { name: '備えの構え', desc: '冒険の始めから、必殺ゲージが 20% 溜まっている', max: 4, cost: (lv) => 45 + lv * 40 },
   finKeep: { name: '残り火', desc: '必殺を撃ったあと、ゲージが 25% 残る', max: 2, cost: (lv) => 90 + lv * 80 },
   finResist: { name: '振り切る心', desc: '満タンの誘いを振り切ったとき、次の必殺の上乗せ +25%', max: 2, cost: (lv) => 80 + lv * 70 },
+  // ---- 守り（2026-12-29。勇者のウェブの guard ノード。効き目は battle/defense.js・heroUps.js。値は balance.baseUpgradeValues・docs/defense.md） ----
+  //   防御力で軽くなるのは、削られる我慢だけ（経験値を吸われる量・絶頂で減る HP は変わらない）
+  defUp: { name: '守りの心得', desc: '防御力 +6', max: 10, cost: (lv) => 40 + lv * 30 },
+  defFirm: { name: '立てなおし', desc: '守りくずれが 1 つ戻るまで -1 ターン', max: 3, cost: (lv) => 60 + lv * 50 },
+  defSteady: { name: '動じない心', desc: '一時状態（見とれ・骨抜きなど）で下がる防御力 -25%', max: 2, cost: (lv) => 70 + lv * 60 },
+  defLast: { name: '土壇場の守り', desc: '我慢が最大値の 25% を切っているあいだ、防御力 +40', max: 1, cost: () => 320 },
+  defGuard: { name: '身構えの型', desc: '身構えているあいだの防御力 +20', max: 8, cost: (lv) => 35 + lv * 28 },
+  defWin: { name: '勝ちの勢い', desc: '敵を倒すと、6 ターンのあいだ防御力 +20', max: 3, cost: (lv) => 80 + lv * 70 },
+  defGear: { name: '防具の手入れ', desc: '着ている防具の防御力 +10%', max: 8, cost: (lv) => 35 + lv * 28 },
+  defMend: { name: 'ほころび直し', desc: '防具が傷んでも、防御力が下がりにくい', max: 2, cost: (lv) => 70 + lv * 60 },
+  defFit: { name: '着こなし', desc: 'レリック・武器で下がる防御力が半分', max: 1, cost: () => 180 },
   // ---- 武器（data/weapons.js）。開放は吸われない ----
   unlockFist: { name: '拳の開放', group: 'weapon', noDrain: true, desc: '拳を持っていけるようになる（正面の 1 マス。一撃が重い。触れてしまっても連撃は止まらない）', max: 1, cost: () => 80 },
   unlockSpear: { name: '槍の開放', group: 'weapon', noDrain: true, desc: '槍を持っていけるようになる（前 3 マス ＋ 2 マス先。間合いを保つ）', max: 1, cost: () => 120 },

@@ -20,7 +20,7 @@ import { atBase } from './scene.js';
 import { crest, recapView, webToast, girlGrowth } from './battleViews.js';
 import {
   kneadFx, kickFx, tentacleFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, academyFx, slimeSleeveFx, offerDrainFx, densityGauge,
-  densityFeed, heroWebHud, hudBarFx, lossAudio
+  densityFeed, heroWebHud, hudBarFx, defenseShield, lossAudio
 } from './gaugeViews.js';
 import { effects } from './mapViews.js';
 import { showBaseCamp, resumeStage } from './camp.js';
@@ -30,7 +30,7 @@ import { endDefeatSkip } from './holdButtons.js';
 export function refreshCorruption() {
   if (crest.refresh()) {
     floatLog.pushKind('corruptionUp', { name: CORRUPTION.names[crest.state.level] });
-    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……吸われる量も、絶頂で減る HP も、いちばん多い', color: 'pink', mark: '♥', importance: 'major' });
+    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……守りはもう無くて、吸われる経験値も、絶頂で減る HP も、いちばん多い', color: 'pink', mark: '♥', importance: 'major' });
     audio.playSE('conditionPermanent');
   }
   bgm.setMood(crest.state.mood);
@@ -190,6 +190,7 @@ export function clearRecapFx() {
   sensual.clear();
   girlGrowth.clear();
   hudBarFx.reset();
+  defenseShield.reset();
   lossAudio.reset();
 }
 

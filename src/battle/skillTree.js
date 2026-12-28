@@ -284,7 +284,8 @@ function boostEffects(effects, f) {
     else if (e.kind === 'pickMul') out.push({ ...e, value: 1 + (e.value - 1) * f });
     else if (e.kind === 'shot') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, every: 1 - (1 - (e.every ?? 1)) * f, grow: (e.grow ?? 0) * f });
     else if (e.kind === 'spillAdd' || e.kind === 'pickReach') out.push({ ...e, add: e.add * f });
-    else if (e.kind === 'onHit') out.push({ ...e, chance: (e.chance ?? 1) * f });
+    else if (e.kind === 'onHit' || e.kind === 'defBreak') out.push({ ...e, chance: (e.chance ?? 1) * f });
+    else if (e.kind === 'defPierce') out.push({ ...e, value: e.value * f });
     else if (e.kind === 'art') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, speed: 1 + ((e.speed ?? 1) - 1) * f });
     else if (e.kind === 'learn') out.push({ kind: 'art', art: e.art, power: 1 + 0.2 * f, speed: 1 + 0.1 * f });   // 習得：周では、その技が、少し強くなる
     else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });

@@ -336,7 +336,7 @@ export const fallenTributeMethods = {
 
   /** 我慢を最大の rate だけ削る（削れた量） */
   fallenMpCut(rate, e) {
-    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * rate));
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * rate * this.defMul({ soft: true, e })));
     if (!(cut > 0)) return 0;
     this.hs.mp -= cut;
     const hero = this.exp.hero;

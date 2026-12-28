@@ -56,7 +56,7 @@ function kissLanded(c, e, { floor = false } = {}) {
   const st = (c.exp.kbStreak ??= { n: 0, sec: 0 });
   if (!floor) { st.n = Math.min(C.streakMax ?? 8, st.n + 1); st.sec = 0; }
   const s = floor ? 0 : st.n;
-  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n) * (C.hitMul ?? 1) * (1 + (C.streakPer ?? 0) * Math.max(0, s - 1)) * webShot(c.p, ID, c.B).power, 'mouth', '投げキッス', { noFinish: true });
+  if (e && c.exp.units.includes(e) && !floor) c.gimmickDrain(e, C.mpRate * (1 + 0.1 * n) * (C.hitMul ?? 1) * (1 + (C.streakPer ?? 0) * Math.max(0, s - 1)) * webShot(c.p, ID, c.B).power, 'mouth', '投げキッス', { noFinish: true, soft: true });
   if (!floor) { kissHitFx(c, e, s, C); return; }
   const hero = c.exp.hero;
   const hb = c.body(hero);

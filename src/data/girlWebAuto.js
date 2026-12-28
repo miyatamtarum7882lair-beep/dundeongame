@@ -14,7 +14,7 @@ import { GIRL_METERS } from './girlMeters.js';
 import { isShooter } from './girlShots.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_WEB_EXTRAS } from './girlWebExtras.js';
-import { mul } from './girlWebParts.js';
+import { mul, defBreak, defPierce } from './girlWebParts.js';
 
 export const ZONE_IDS = ['charm', 'cruel', 'tease'];
 
@@ -89,7 +89,7 @@ function baseMinors(P, extras = []) {
   const cruel = [
     P.binds.length ? skillNode(`${P.binds[0] ? q(P.binds[0]) : bindName}の締めつけ`, P.binds, 1.08) : N('離さない力', '絶頂の瞬間の吸い上げ ×1.02', [mul('climaxDrain', 1.02)]),
     N('一滴残らず', '絶頂の瞬間の吸い上げ ×1.03', [mul('climaxDrain', 1.03)]),
-    skillNode(`${q(heavy)}の重み`, [heavy], 1.1),
+    heavy ? N(`${q(heavy)}の重み`, `${q(heavy)}の吸う量 ×1.1・当たると、25% の確率で守りくずれ`, [skillMul([heavy], 1.1), defBreak([heavy], 0.25)]) : skillNode('重み', [], 1.1),   // 守りくずし（2026-12-29。docs/defense.md）
     N(`${P.name}の底なし`, '絶頂の瞬間の吸い上げ ×1.04', [mul('climaxDrain', 1.04)])
   ];
   // 固有：その子のしくみ（たまっていくもの → 遠距離 → こぼれ）の順に、あるものを伸ばす
@@ -172,7 +172,7 @@ export function autoTree(id) {
       skillNode('離さない腕', P.binds, 1.2, 1.05),
       N('搾りの手つき', '絶頂の瞬間の吸い上げ ×1.1', [mul('climaxDrain', 1.1)]),
       skillNode(`${skillName(heavy)}の重み`, [heavy], 1.25, 1.05),
-      hitNode('追い打ち', P.binds.length ? P.binds : [heavy], 'limp', 2, 0.4),
+      (() => { const n = hitNode('追い打ち', P.binds.length ? P.binds : [heavy], 'limp', 2, 0.4); return N(n.name, `${n.desc}・この子の技は、防御力を 10% 無視する`, [...n.effects, defPierce(0.1)]); })(),
       N('こぼさせの手', 'こぼれ技でこぼれる量 +0.5 つぶん・こぼれに気づくマス +2', [{ kind: 'spillAdd', add: 0.5 }, { kind: 'pickReach', add: 2 }])
     ],
     tease: [

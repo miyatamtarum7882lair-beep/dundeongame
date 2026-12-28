@@ -22,6 +22,7 @@ import { AcademyFx } from '../ui/academyFx.js';
 import { SlimeSleeveFx } from '../ui/slimeSleeveFx.js';
 import { OfferDrainFx } from '../ui/offerDrainFx.js';
 import { HudBarFx } from '../ui/hudBarFx.js';
+import { DefenseShield } from '../ui/hud/defenseShield.js';
 import { save, exploration, audio } from './core.js';
 import { levelHud } from './battleViews.js';
 
@@ -76,3 +77,4 @@ export const offerDrainFx = new OfferDrainFx({ font: B.ui.fontFamily });
 
 // 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
 export const hudBarFx = new HudBarFx();
+export const defenseShield = new DefenseShield();   // 左上の防御力の盾（2026-12-29）

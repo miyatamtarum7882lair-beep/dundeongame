@@ -129,7 +129,7 @@ export const LOG_KINDS = {
   },
   corruptionUp: {
     mark: '♡', color: 'purple', importance: 'major', se: null,
-    text: '堕ち度が深まった……【{name}】（吸われる量が増え、絶頂で減る HP も増える）'
+    text: '堕ち度が深まった……【{name}】（防御力が下がり、吸われる経験値と、絶頂で減る HP が増える）'
   },
   enemyIdle: {
     mark: '◇', color: 'pink', importance: 'minor', se: null,

@@ -130,7 +130,7 @@ export const sandwichMethods = {
     this.emit('se', { id: 'pairRub', tx: hero.tx, ty: hero.ty, gain: 0.8 + 0.5 * k, params: { attr: pair.attrs[i % 2] ?? pair.attrs[0], progress: k } });
     // 果てない：我慢は、最大値の mpKeep より下がらない
     const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * S.mpKeep));
-    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpPerBeat * (E ? S.comboMul : 1)), this.hs.mp - keep));
+    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpPerBeat * (E ? S.comboMul : 1) * this.defMul()), this.hs.mp - keep));
     if (loss > 0) {
       this.hs.mp -= loss;
       this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: hy - 30, text: `我慢 -${loss}`, style: 'mp' });

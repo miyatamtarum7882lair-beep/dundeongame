@@ -560,7 +560,7 @@ export const refTricksMethods = {
     const S = R(this).switch ?? {};
     if (!this.p.partSwitch?.[attr]) return;
     const hs = this.hs;
-    const n = Math.min(this.mpRoom(), Math.max(1, Math.round(hs.maxMp * (S.mpPct ?? 0.05))));
+    const n = Math.min(this.mpRoom(), Math.max(1, Math.round(hs.maxMp * (S.mpPct ?? 0.05) * this.defMul({ e }))));
     if (n <= 0) return;
     hs.mp -= n;
     const hero = this.exp.hero;

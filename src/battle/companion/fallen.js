@@ -90,7 +90,7 @@ export const companionFallenMethods = {
           this.later(1.6, () => { if (ex.units.includes(a)) { this.emit('anim', { unit: a, tag: 'panic' }); this.companionSay(a, 'fallenSeen'); } });
         }
         // 主人公の心：見てしまった（我慢が少し揺らぐ）
-        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (F.meetMp ?? 0.05) * (this.fallenHas?.(e, 'meetMul') ? 2 : 1)));
+        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (F.meetMp ?? 0.05) * (this.fallenHas?.(e, 'meetMul') ? 2 : 1) * this.defMul({ soft: true })));
         if (cut > 0) { this.hs.mp -= cut; const hb = this.body(hero); this.fx({ type: 'damage', delay: 0.8, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
         this.emit('log', 'girlNote', { text: `${C.name}が、そこにいた……すっかり、淫魔の姿になって。昔のことを覚えたまま、責めてくる（我慢 -${cut}）` });
         continue;

@@ -8,7 +8,7 @@ import { pickLine } from '../core/util.js';
 export const COMPANIONS = {
   priest: {
     id: 'priest', name: '僧侶ちゃん', spriteId: 'priest', color: '#ffe9a8', ring: '#ffd36b', glow: '#fff6d6',
-    buff: 'priestWard', role: '一定ターンごとに、守りの加護（吸われる量が減る）',
+    buff: 'priestWard', role: '一定ターンごとに、守りの加護（防御力が上がり、吸われる経験値も減る）',
     lines: {
       // 2026-12-06：主人公が、自分から負けに向かうのを見た（battle/combatCompanion.companionSawSelfLoss）。again：何度も見た
       selfLoss: ['勇者さま……いま、よけられましたよね……？', 'どうして……自分から、近づいてしまうんですか……', 'お、お祈りが……届いていないのでしょうか……'],

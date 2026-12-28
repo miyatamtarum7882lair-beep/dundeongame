@@ -52,7 +52,7 @@ export const clingBunnyKit = {
     const cl = this.save.currentRun.cling;
     if (!cl || cl.owner !== e.id) return;
     const hs = this.hs;
-    const lose = Math.min(this.mpRoom(), Math.round(hs.maxMp * cfg(this).shakeMp * (treeFlag(this.p, ID, 'cl.r1', this.B) ? 1.5 : 1)));
+    const lose = Math.min(this.mpRoom(), Math.round(hs.maxMp * cfg(this).shakeMp * (treeFlag(this.p, ID, 'cl.r1', this.B) ? 1.5 : 1) * this.defMul({ e })));
     hs.mp -= lose;
     this.save.currentRun.cling = null;
     const hb = this.body(this.exp.hero);

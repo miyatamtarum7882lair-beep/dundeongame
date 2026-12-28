@@ -156,7 +156,7 @@ export const heroFinisherMethods = {
     if (n <= 0) return 0;
     const T = this.finCfg().tempt ?? {};
     const hs = this.hs;
-    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (T.startMp ?? 0.03) * n));
+    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (T.startMp ?? 0.03) * n * this.defMul({ soft: true })));
     if (cut <= 0) return 0;
     hs.mp -= cut;
     const hero = this.exp.hero;
@@ -306,7 +306,7 @@ export const heroFinisherMethods = {
     if (ex.heelHeardTurn === turn) return false;
     ex.heelHeardTurn = turn;
     const hs = this.hs;
-    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (H.mpPerMark ?? 0.008) * n));
+    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (H.mpPerMark ?? 0.008) * n * this.defMul({ soft: true })));
     if (cut <= 0) return false;
     hs.mp -= cut;
     ex.heelHeardN = (ex.heelHeardN ?? 0) + 1;

@@ -58,7 +58,7 @@ export const pamperOneeKit = {
     if (!e) return;
     if (this.exp.map.isVisible(e.tx, e.ty)) { e.pmpMet = true; this.pmpLonelyCarry = 0; return; }
     if (!e.pmpMet) return;
-    this.pmpLonelyCarry = (this.pmpLonelyCarry ?? 0) + this.hs.maxMp * cfg(this).lonelyPerSec * (0.2 + n / 100) * dt;
+    this.pmpLonelyCarry = (this.pmpLonelyCarry ?? 0) + this.hs.maxMp * cfg(this).lonelyPerSec * (0.2 + n / 100) * dt * this.defMul({ soft: true });
     const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(this.pmpLonelyCarry)));
     if (lose > 0) {
       this.pmpLonelyCarry -= lose;

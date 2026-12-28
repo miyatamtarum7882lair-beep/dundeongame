@@ -18,7 +18,7 @@ export const teaseMethods = {
   /** 主人公の我慢を削る（減らせるぶんだけ）。削れた量 */
   teaseCut(rate, { delay = 0.15 } = {}) {
     const hs = this.hs;
-    const want = Math.round(hs.maxMp * rate);
+    const want = Math.round(hs.maxMp * rate * this.defMul({ soft: true }));
     const cut = Math.min(this.mpRoom(), this.afterglowCut?.(want) ?? want);
     if (cut <= 0) return 0;
     hs.mp -= cut;

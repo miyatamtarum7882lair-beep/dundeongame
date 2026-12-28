@@ -8,6 +8,7 @@
 //   管から捧げる（2026-12-20）：儀式のあいだ altar.rite ＝ true（ui/worldOverlays.js：寝かされた姿・祭壇の管）。捧げるたびに 'offerDrain'（ui/offerDrainFx.js：濃さの管から、祭壇へ吸い出される HUD の演出）
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { pick } from '../core/util.js';
+import { BUFFS } from './buffs.js';
 
 const A = (c) => c.B.partAltar ?? {};
 
@@ -175,8 +176,8 @@ export const partAltarMethods = {
     this.buffs.add('altarThrall', C.thrallTurns);
     this.save.currentRun.buffs = this.buffs.serialize();
     const hero = this.exp.hero;
-    this.fx({ type: 'callout', se: ['conditionOnset', 0.7], delay: 1.0, x: this.body(hero).x, y: this.head(hero).y - 70, text: `祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）`, color: L.color, size: 20, life: 2.2 });
-    this.emit('log', 'girlNote', { text: `${L.label}の余韻が抜けない……祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）` });
+    this.fx({ type: 'callout', se: ['conditionOnset', 0.7], delay: 1.0, x: this.body(hero).x, y: this.head(hero).y - 70, text: `祭壇の虜（${C.thrallTurns} ターン、防御力 ${BUFFS.altarThrall.mult.def}・吸われる経験値 ×${C.thrallDrainMul}）`, color: L.color, size: 20, life: 2.2 });
+    this.emit('log', 'girlNote', { text: `${L.label}の余韻が抜けない……祭壇の虜（${C.thrallTurns} ターン、防御力 ${BUFFS.altarThrall.mult.def}・吸われる経験値 ×${C.thrallDrainMul}）` });
     return true;
   },
 
@@ -194,7 +195,7 @@ export const partAltarMethods = {
     if (!a) return 0;
     const hs = this.hs;
     const mul = Math.min(U.maxMul ?? 3, 1 + (U.perOffer ?? 0.1) * (a.offered ?? 0));
-    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (U.mp ?? 0.012) * mul));
+    const cut = Math.min(Math.max(0, hs.mp - 1), Math.round(hs.maxMp * (U.mp ?? 0.012) * mul * this.defMul({ soft: true })));
     if (cut <= 0) return 0;
     hs.mp -= cut;
     const L = this.altarLook(a.attr);

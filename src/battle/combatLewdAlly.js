@@ -371,10 +371,10 @@ const lewdCommonMethods = {
    * 我慢を削る（吸わない。消えるだけ）。自分では果てさせない：minMpPct までしか削らない（生殺し）
    *   戻り値 { mp, edge }：edge は、ぎりぎりで止めた
    */
-  lewdErode(amount, { delay = 0.4 } = {}) {
+  lewdErode(amount, { delay = 0.4, touch = false } = {}) {
     const hs = this.hs;
     const floor = Math.max(1, Math.round(hs.maxMp * (LB(this).minMpPct ?? 0.02)));
-    const want = Math.max(0, Math.round(amount));
+    const want = Math.max(0, Math.round(amount * this.defMul({ soft: touch ? false : true })));
     const room = Math.max(0, hs.mp - floor);
     const mp = Math.min(want, room);
     const hero = this.exp.hero;
@@ -418,7 +418,7 @@ const lewdCommonMethods = {
     this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 96, text: pout > 1 ? '（すねたぶん、もっと強く……むにゅうっ）' : '（むにゅ……っ♡ 腕に、やわらかいのが……）', color: C.color, size: 17, life: 1.5, rise: 8 });
     this.emit('se', { id: 'muchiPress', tx: a.tx, ty: a.ty, gain: 0.9, ally: true });
     this.emit('charmGlimpse', { speciesId: a.adv.lewdAlly, attr: 'bust', kind: 'glimpse', tx: a.tx, ty: a.ty });
-    const r = this.lewdErode(this.hs.maxMp * (L.press?.mpPct ?? 0.05) * mul);
+    const r = this.lewdErode(this.hs.maxMp * (L.press?.mpPct ?? 0.05) * mul, { touch: true });
     if (L.press?.density) this.addDensity?.(L.press.density);
     if (fx.pressTempt) this.handleEvents?.(this.conditions.addStatus('tempted', fx.pressTempt), null, null);   // ギャル：ウェブ「おっぱいの国」
     this.later(0.35, () => { if (this.exp.units.includes(a)) this.lewdSay(a, r.edge ? 'pressEdge' : sayKey ?? 'press'); });
@@ -885,7 +885,7 @@ const lewdCommonMethods = {
     for (const b of bound.binders ?? []) b.surgeSec = Math.max(b.surgeSec ?? 0, J.surgeSec ?? 2);
     if (id === 'chinaAlly') this.lewdStackAdd(id, 1);   // ついでに、ほぐす
     this.refreshBoundRequirement?.();
-    const r = this.lewdErode(this.hs.maxMp * (J.mpPct ?? 0.04) * (fx.allMul ?? 1), { delay: 0.3 });
+    const r = this.lewdErode(this.hs.maxMp * (J.mpPct ?? 0.04) * (fx.allMul ?? 1), { delay: 0.3, touch: true });
     this.emit('anim', { unit: a, tag: 'skinship' });
     this.fx({ type: 'swirl', x: hb.x, y: hy - 4, shapes: ['heart', 'dot'], colors: [C.ring, '#ffffff'], count: 16, r0: 80, r1: 6, turns: 1.0, life: 0.8, size: [3, 7], glow: true });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 110, text: id === 'chinaAlly' ? '（うしろから、ツボを押されて……力が、抜ける……）' : '（うしろからも……ふたりがかりで、押さえられて……）', color: C.color, size: 18, life: 1.8, rise: 8 });

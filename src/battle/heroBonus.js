@@ -55,7 +55,7 @@ export function weaponLabel(save, B) {
 /** 装身具の効き目を合わせたもの（掛け算のものは積、足し算のものは和、フラグは どれか） */
 export function relicEff(save) {
   const out = {
-    attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, drainMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
+    attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
     killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1,
     // 武器の効果（data/equipment.js の WEAPON_ITEMS の eff）
     touchAdd: 0, touchDamage: 0, chainAdd: 0, comboMaxAdd: 0, farMulAdd: 0, pushAdd: 0, nearMulAdd: 0, splashAdd: 0
@@ -64,13 +64,13 @@ export function relicEff(save) {
   const sealed = (save.currentRun?.heroStatus?.statuses ?? []).some((s) => s.id === 'relicSealed');
   for (const r of sealed ? [] : relicsOf(save.currentRun)) {
     const e = RELICS[r.id].eff ?? {};
-    for (const k of ['attackMul', 'expMul', 'drainMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'skillCdMul', 'climaxHpMul']) if (e[k]) out[k] *= e[k];
+    for (const k of ['attackMul', 'expMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'skillCdMul', 'climaxHpMul']) if (e[k]) out[k] *= e[k];
     for (const k of ['comboAdd', 'touchAny', 'killDensity', 'killHeal', 'resistAll', 'rangeAdd']) if (e[k]) out[k] += e[k];
     for (const k of ['noCombo', 'stairsAtStart', 'pursuerAlways']) if (e[k]) out[k] = true;
   }
   // 拾った武器の効果（封印されても、武器は効く）
   const w = weaponItemEff(weaponItemOf(save));
-  for (const k of ['attackMul', 'expMul', 'drainMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack']) if (w[k]) out[k] *= w[k];
+  for (const k of ['attackMul', 'expMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack']) if (w[k]) out[k] *= w[k];
   for (const k of ['comboAdd', 'killHeal', 'resistAll', 'rangeAdd', 'touchAdd', 'touchDamage', 'chainAdd', 'comboMaxAdd', 'farMulAdd', 'pushAdd', 'nearMulAdd', 'splashAdd']) if (w[k]) out[k] += w[k];
   return out;
 }
@@ -189,13 +189,7 @@ export function expGainMul(save, B) {
   return (1 + lv(up, 'expBonus') * U.expBonus) * relicEff(save).expMul;
 }
 
-/** 吸われる MP の倍率 */
-export function drainTakenMul(save, B) {
-  const { rs, V } = parts(save, B);
-  const fall = Math.max(0, Math.min(5, save.persistent?.runFall ?? 0));   // 堕ち度：深いほど、多く吸われる
-  const ward = 1;   // 深層「我慢の耐え」は 2026-12-16 にやめた（吸われる量を減らすノードはない）
-  return Math.max(0.2, (1 - lv(rs, 'drainGuard') * V.drainGuard) * relicEff(save).drainMul * (lapRewardOf(save.persistent, B)?.drainMul ?? 1) * ward) * (1 + (B.fall?.mpPerLevel ?? 0) * fall);
-}
+// 削られる我慢の倍率は、防御力にまとめた（2026-12-29。battle/defense.js）
 
 /** 経験値が濃くなる量の倍率 */
 export function densityGainMul(save, B) {

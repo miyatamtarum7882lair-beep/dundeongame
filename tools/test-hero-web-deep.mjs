@@ -10,7 +10,8 @@ import { HERO_WEB } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { STATUSES } from '../src/data/conditioning.js';
 import { heroAttackUpMul, heroKeyBladeCrit, heroRegenMul, heroVialMul, heroOfferPlus, heroAfterglowAdd, heroEscapeInvulnTurns } from '../src/battle/heroUps.js';
-import { heroDreamLevel, drainTakenMul } from '../src/battle/heroBonus.js';
+import { heroDreamLevel } from '../src/battle/heroBonus.js';
+import { defenseOf } from '../src/battle/defense.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
@@ -72,7 +73,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
 {
   const save = createDefaultSave();
   const p = save.persistent;
-  const before = { atk: heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }), lvl: heroDreamLevel(p, B), drain: drainTakenMul(save, B), esc: heroEscapeInvulnTurns(save, B) };
+  const before = { atk: heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }), lvl: heroDreamLevel(p, B), def: defenseOf(save, B), esc: heroEscapeInvulnTurns(save, B) };
   p.baseUpgrades = { eliteHunt: 5, keyBlade: 1, regenUp: 4, vialUp: 4, skillOffer: 1, relicOffer: 1, patienceWard: 5, dreamDepth: 6, keyHeart: 1, escapeGrace: 1 };
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }) - before.atk * (1 + V.eliteHunt * 5)) < 1e-9, '狩りの心得：エリートに');
@@ -82,7 +83,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
   assert.ok(Math.abs(heroVialMul(p, B) - 1.4) < 1e-9, '小瓶の心得');
   assert.equal(heroOfferPlus(p, B, 'skillOffer'), 1, '技能の目利き');
   assert.equal(heroOfferPlus(p, B, 'relicOffer'), 1, '宝の目利き');
-  assert.ok(Math.abs(drainTakenMul(save, B) - before.drain) < 1e-9, '我慢の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
+  assert.equal(defenseOf(save, B), before.def, '我慢の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
   assert.equal(heroDreamLevel(p, B), before.lvl + 300, '夢の深み');
   assert.equal(heroAfterglowAdd(p, B), B.heroWebDeep.heartAfterglow, '鋼の心');
   assert.equal(heroEscapeInvulnTurns(save, B), before.esc + 1, '抜け出しの間合い');

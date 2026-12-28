@@ -132,7 +132,7 @@ export const enemySynergyMethods = {
         const hb = this.body(hero);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '右から、左から……ふぅっ♡', color: SYNERGY_KINDS.breath.color, size: 18 });
         this.emit('se', { id: 'breath', gain: 0.6 });   // 2026-12-11：SE（前は無音）
-        this.gimmickDrain(l.a, S.breathMp, null, '二人の吐息');
+        this.gimmickDrain(l.a, S.breathMp, null, '二人の吐息', { soft: true });
       }
     }
     st.active = now;

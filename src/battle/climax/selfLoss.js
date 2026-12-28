@@ -46,7 +46,7 @@ export const selfLossMethods = {
       this.later(0.3, () => this.speak(e, pickLine(SHOW_OFF_LINES[attr]) ?? 'ほら、見て♡'));
     }
     // 効果
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * mpLvMul(e.level, B))));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * SO.mpRate * cm * (counter ? B.counter.mpMul : 1) * mpLvMul(e.level, B) * this.defMul({ soft: true, e }))));
     hs.mp -= mp;
     if (mp > 0) this.fx({ type: 'damage', delay: 0.5, x: hb.x, y: hy - 30, text: `我慢 -${mp}`, style: 'mp', big: crit });
     if (crit) this.criticalFx(e, 'sexyPose');
@@ -96,7 +96,7 @@ export const selfLossMethods = {
       const hero = this.exp.hero;
       const hb = this.body(hero);
       if (!this.climaxMark?.(`堕ち度 ${lv}「${CORRUPTION.names[lv]}」`, '#c2006b')) this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: `堕ち度 ${lv}「${CORRUPTION.names[lv]}」……自分から、堕ちていく`, color: '#c2006b', size: 20, life: 2.2, rise: 6 });
-      this.emit('log', 'girlNote', { text: `堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった（自分から負けに向かったぶん。吸われる量・絶頂で減る HP が増える）` });
+      this.emit('log', 'girlNote', { text: `堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった（自分から負けに向かったぶん。防御力が下がり、吸われる経験値・絶頂で減る HP が増える）` });
     }
     this.companionSawSelfLoss?.(kind, pts);
     this.emit('persist');

@@ -1,7 +1,7 @@
 import { clamp01 } from '../core/util.js';
 import { drawTip } from './hud/tip.js';
 
-const BUFF_ICONS = { atkUp: 'sword', drainGuard: 'shield', escapeAid: 'wing' };
+const BUFF_ICONS = { atkUp: 'sword', drainGuard: 'shield', barrier: 'shield', priestWard: 'shield', priestWardSweet: 'shield', priestWardLewd: 'shield', winGuard: 'shield', escapeAid: 'wing' };
 
 export function buildStatusEntries({
   buffs = [],
@@ -192,7 +192,7 @@ export function drawStatusPanel(g, entries, { width, height, fontFamily, margin 
   return hits;
 }
 
-const BUFF_NAMES = { atkUp: '攻撃力アップ', drainGuard: '吸収ガード', escapeAid: '脱出しやすい' };
+const BUFF_NAMES = { atkUp: '攻撃力アップ', drainGuard: '守りの光', escapeAid: '脱出しやすい' };
 /** カーソルを合わせたアイコンの名前と状態（hit.item：永続デバフ・hit.entry：通常デバフ） */
 export function drawStatusTooltip(g, hit, { fontFamily, width }) {
   if (!hit) return;

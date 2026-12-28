@@ -39,7 +39,7 @@ function confess(c, e) {
 function confessAnswer(c, e, answer) {
   const hb = c.body(c.exp.hero);
   if (answer === 'resist') {
-    const lose = Math.min(c.mpRoom(), Math.round(c.hs.maxMp * 0.25));
+    const lose = Math.min(c.mpRoom(), Math.round(c.hs.maxMp * 0.25 * c.defMul({ soft: true, e })));
     c.hs.mp -= lose;
     c.fx({ type: 'damage', x: hb.x, y: c.head(c.exp.hero).y - 26, text: `我慢 -${lose}`, style: 'mp', big: true });
     c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 90, text: '失恋させた……胸が、苦しい', color: '#ff9fd0', size: 20, life: 1.8 });
@@ -85,7 +85,7 @@ export const loveBunnyKit = {
   damaged(e) {
     const n = loveOf(this) / 100 + (this.markMul?.('loveAttack') < 1 ? 0.5 : 0);
     if (!(n > 0)) return;
-    const lose = Math.min(this.mpRoom(), Math.round(this.hs.maxMp * cfg(this).hurtMp * n));
+    const lose = Math.min(this.mpRoom(), Math.round(this.hs.maxMp * cfg(this).hurtMp * n * this.defMul({ soft: true, e })));
     if (lose <= 0) return;
     this.hs.mp -= lose;
     const hb = this.body(this.exp.hero);

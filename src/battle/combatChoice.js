@@ -629,7 +629,7 @@ export const choiceMethods = {
     this.voiceCast?.(e, skillId, { at: 0.5, k: 1 });   // 技に重ねる音
     this.zeroRangeFx(e, skillId);
     const k = B.boundSpecial.zeroRangeMul * D.drainMul * lvMul(e.level, B);
-    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k)));
+    const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k * this.defMul({ e, skillId }))));
     hs.mp -= mp;
     const res = this.drainHeroExp((n.expRate || (n.mpRate ?? 0.05) * 0.5) * 2 * k);
     this.gainDrainExperience(e, res.units);

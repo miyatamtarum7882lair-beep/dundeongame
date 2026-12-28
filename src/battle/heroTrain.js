@@ -3,7 +3,7 @@
 //   冒険ごと（周回ごと）に 1 回だけ鍛えられる。雪辱ポイントは使わない。
 //   ・武闘家ちゃんと稽古（ui/companionView.js）：伸ばす方向（型）を選ぶと、いくつもの値がいっしょに上がる
 //   ・武闘家ちゃんがさらわれて、いなくなったら、拠点に「鍛錬の柱」が現れる（ui/heroTrainView.js）：ひとつだけ選んで上げる
-//   上がるもの：部位の耐性（-100〜100）・攻撃力・会心率・会心倍率・我慢の最大値・振りほどく力
+//   上がるもの：部位の耐性（-100〜100）・攻撃力・会心率・会心倍率・防御力・我慢の最大値・振りほどく力
 //   耐性は persistent.resistances に直接足す（ほかの値は persistent.heroTrain に段で持つ）
 //
 //   部位への抵抗（guard。2026-11-29 の旧仕様）：もう鍛えられないが、持っている段はそのまま効く（吸われる量 100 / (100 + %)）。
@@ -11,7 +11,7 @@
 export const TRAIN_PARTS = ['mouth', 'bust', 'hip', 'foot', 'hand'];
 
 /** 段で持つ値 */
-export const TRAIN_STATS = ['atk', 'critRate', 'critMul', 'maxMp', 'escape'];
+export const TRAIN_STATS = ['atk', 'critRate', 'critMul', 'def', 'maxMp', 'escape'];
 
 /** 耐性の範囲（2026-12-12） */
 export const RESIST_MIN = -100;
@@ -52,6 +52,8 @@ const capOf = (p, B, key, def) => (trainUnlimited(p) ? Infinity : cfg(B, key).ca
 export const trainMaxMp = (p, B) => trainLv(p, 'maxMp') * (cfg(B, 'maxMp').per ?? 0);
 /** 攻撃力の倍率（heroBonus.attackBreakdown） */
 export const trainAtkMul = (p, B) => 1 + trainLv(p, 'atk') * (cfg(B, 'atk').per ?? 0);
+/** 鍛錬で足す、防御力（2026-12-29。battle/defense.js） */
+export const trainDefense = (p, B) => trainLv(p, 'def') * (cfg(B, 'def').per ?? 0);
 /** 会心率（0〜1。combatHero） */
 export const trainCritRate = (p, B) => Math.min(1, capOf(p, B, 'critRate', 1), trainLv(p, 'critRate') * (cfg(B, 'critRate').per ?? 0));
 /** 会心の倍率に足す分 */
@@ -126,7 +128,7 @@ function resistGainOf(p, gain) {
 
 const signed = (v) => (v > 0 ? `+${v}` : String(v));
 
-export const STAT_LABEL = { atk: '攻撃力', critRate: '会心率', critMul: '会心倍率', maxMp: '我慢の最大値', escape: '振りほどく力' };
+export const STAT_LABEL = { atk: '攻撃力', critRate: '会心率', critMul: '会心倍率', def: '防御力', maxMp: '我慢の最大値', escape: '振りほどく力' };
 
 /** 値の見せ方 */
 export function statText(p, B, key, lv = trainLv(p, key)) {
@@ -134,15 +136,15 @@ export function statText(p, B, key, lv = trainLv(p, key)) {
   if (key === 'atk') return `+${Math.round(lv * (C.per ?? 0) * 100)}%`;
   if (key === 'critRate') return `${Math.round(Math.min(1, capOf(p, B, key, 1), lv * (C.per ?? 0)) * 100)}%`;
   if (key === 'critMul') return `×${((B.heroWebDeep?.bladeMul ?? 2) + lv * (C.per ?? 0)).toFixed(2)}`;
-  if (key === 'maxMp') return `+${lv * (C.per ?? 0)}`;
+  if (key === 'maxMp' || key === 'def') return `+${lv * (C.per ?? 0)}`;
   if (key === 'escape') return `−${Math.round(Math.min(0.95, capOf(p, B, key, 0.5), lv * (C.per ?? 0)) * 100)}%`;
   return String(lv);
 }
 
 // ---- 武闘家ちゃんの稽古：伸ばす方向（型）。いくつもの値がいっしょに上がる ----
 export const MONK_COURSES = [
-  { id: 'guard', icon: '◇', name: '受けの型', desc: 'すべての部位の耐性と、我慢の最大値', color: '#9fe3ff',
-    gain: { resist: { all: 5 }, maxMp: 1 },
+  { id: 'guard', icon: '◇', name: '受けの型', desc: '防御力と、すべての部位の耐性・我慢の最大値', color: '#9fe3ff',
+    gain: { def: 2, resist: { all: 5 }, maxMp: 1 },
     lines: ['受けるときは、ぐっと腰を落として……そう！ からだが覚えるまで、何回でも！', 'あたしが打ち込むから、ぜんぶ受けてね。……えいっ、えいっ♪', 'ほら、背中まるめない！ 女の子に押されて、すぐ倒れちゃだめだよ', 'いまの、痛くなかった？ ……うん、ゆうしゃくん、ちょっと硬くなってきた！', '受け流すのも立派な技なんだよ。こう、ふわっと……そう、それ！'] },
   { id: 'strike', icon: '✊', name: '攻めの型', desc: '攻撃力・会心率・会心倍率', color: '#ff8a2a',
     gain: { atk: 2, critRate: 1, critMul: 1 },
@@ -166,6 +168,7 @@ export function pillarChoices(B) {
     { id: 'atk', gain: { atk: P.atk ?? 2 } },
     { id: 'critRate', gain: { critRate: P.critRate ?? 2 } },
     { id: 'critMul', gain: { critMul: P.critMul ?? 2 } },
+    { id: 'def', gain: { def: P.def ?? 3 } },
     { id: 'maxMp', gain: { maxMp: P.maxMp ?? 2 } },
     { id: 'escape', gain: { escape: P.escape ?? 2 } }
   ];

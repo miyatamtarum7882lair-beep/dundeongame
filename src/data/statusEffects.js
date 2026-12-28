@@ -24,8 +24,9 @@ export function statusEffectLines(id) {
   if (d.stun) lines.push(`${d.stun} ターン、動けない`);
   const m = d.mult ?? {};
   if (m.evade != null) lines.push(m.evade === 0 ? '敵の技を、まったくかわせない' : `敵の技をかわしにくい（かわす力 -${pct(1 - m.evade)}）`);
-  if (m.drainTaken != null) lines.push(`削られる我慢・吸われる経験値 +${pct(m.drainTaken - 1)}`);
-  if (m.expTaken != null) lines.push(`吸われる経験値 +${pct(m.expTaken - 1)}`);
+  if (d.def) lines.push(`防御力 ${d.def > 0 ? '+' : ''}${d.def}`);
+  const exp = (m.drainTaken ?? 1) * (m.expTaken ?? 1);
+  if (exp !== 1) lines.push(`吸われる経験値 +${pct(exp - 1)}`);
   if (m.escapeNeed != null) lines.push(`拘束から抜け出しにくい（必要なもがき +${pct(m.escapeNeed - 1)}）`);
   if (m.attack != null) lines.push(`攻撃力 -${pct(1 - m.attack)}（いくつ重なっても、半分より下がらない）`);
   if (d.touchChance) lines.push(`攻撃すると、${pct(d.touchChance)} の確率でチャームポイントに触れてしまう`);

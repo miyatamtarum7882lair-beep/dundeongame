@@ -308,8 +308,7 @@ export const weaponSkillMethods = {
   },
 
   clearHeroStatuses() {
-    const st = this.save.currentRun.heroStatus;
-    if (st) st.statuses = [];
+    this.conditions.clearStatuses();
   },
 
   // ---- 動きのスキル（汎用） ----

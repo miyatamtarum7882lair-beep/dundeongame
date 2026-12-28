@@ -416,7 +416,7 @@ export const castleMethods = {
     const hero = this.exp.hero;
     if (!run.pumpAt || hero.tx !== run.pumpAt.x || hero.ty !== run.pumpAt.y) { run.pumpUntil = -1; return; }
     const res = this.drainHeroExp?.(C.pumpRate ?? 0.5, { focus: true }) ?? { lost: 0 };
-    const cut = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * (C.pumpMp ?? 0.04))));
+    const cut = Math.min(this.mpRoom(), this.afterglowCut(Math.round(this.hs.maxMp * (C.pumpMp ?? 0.04) * this.defMul())));
     if (cut > 0) this.hs.mp -= cut;
     run.castleTank = (run.castleTank ?? 0) + (res.lost ?? 0);
     const hb = this.body(hero);

@@ -86,7 +86,7 @@ export const companionEventMethods = {
     if (!s || turn - (s.whisperT ?? -99) < (W.every ?? 4) || (bound.whispers ?? 0) >= (W.maxPerBind ?? 3)) return false;
     s.whisperT = turn;
     bound.whispers = (bound.whispers ?? 0) + 1;
-    const cut = Math.min(this.hs.mp, Math.round(this.hs.maxMp * (W.mp ?? 0.03)));
+    const cut = Math.min(this.hs.mp, Math.round(this.hs.maxMp * (W.mp ?? 0.03) * this.defMul({ soft: true })));
     this.hs.mp -= cut;
     const binders = (bound.binders ?? []).map((b) => b.unit).filter((u) => u && u.hp > 0);
     for (const u of binders) u.girlBoost = (u.girlBoost ?? 1) * (W.boost ?? 1.05);
@@ -259,7 +259,7 @@ export const companionEventMethods = {
     s.clingTrap = false;
     const C = COMPANIONS[id];
     this.handleEvents(this.conditions.addStatus('pinned', E.pinTurns ?? 2), null, null);
-    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (E.mp ?? 0.08)));
+    const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (E.mp ?? 0.08) * this.defMul()));
     if (cut > 0) this.hs.mp -= cut;
     this.companionKegareAdd(id, E.kegare ?? 4, '勇者さまを、抱きとめてしまった');
     this.emit('anim', { unit: a, tag: 'skinship' });
@@ -369,7 +369,7 @@ export const companionEventMethods = {
         if (!ex.units.includes(e) || !ex.units.includes(m) || this.defeated) return;
         const amount = Math.round(expNeeded(this.hs.level ?? 1, this.B) * (E.expPct ?? 0.12));
         this.gainDrainExperience(e, amount);   // 見ているだけで、吸われていく（献上ぶんに貯まる）
-        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (E.mp ?? 0.04)));
+        const cut = Math.min(this.mpRoom?.() ?? 0, Math.round(this.hs.maxMp * (E.mp ?? 0.04) * this.defMul({ soft: true })));
         if (cut > 0) { this.hs.mp -= cut; const b = this.body(hero); this.fx({ type: 'damage', delay: 0.2, x: b.x, y: this.head(hero).y - 30, text: `我慢 -${cut}`, style: 'mp' }); }
         this.speak(i % 2 ? m : e, i % 2 ? pickSafe(MISTRESS_LINES.toHero) : pickSafe(RITE_LINES.watch));
         this.fallenOffer?.(e, m);   // そのまま、捧げられる

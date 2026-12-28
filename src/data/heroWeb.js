@@ -5,6 +5,7 @@
 //   ノードの効き目は、拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の段を、その値まで上げること。
 //   持っているかどうかも、拠点の強化の段から決まる（敵に吸われて段が下がると、ノードも閉じる）。値段は、上げる段の値段の合計
 //   ups：{ 強化の ID: その段まで }。icon：アイコンの種類（ui/webDraw.js の drawIcon）。cat：色分けの種類（HERO_CATS）
+//   2026-12-29：守りの道（guard。G0〜G6）を、各ゾーンに 7 つずつ足した。防御力で軽くなるのは、削られる我慢だけ（docs/defense.md）
 //   2026-12-16 作り直し：
 //     ・吸われる量を減らすノード（拘束の耐え・我慢の耐え・心の鎧（耐性）・濃さの手綱・果ての耐え・こぼれ止め）はやめた。我慢の最大値は残す
 //     ・必殺ゲージのノード（fin）を、各ゾーンに 3 つずつ足した（大きなノード 1 の横から。F0〜F2）。外周・深層にも必殺の強化を混ぜた
@@ -18,6 +19,7 @@ export const HERO_CATS = {
   fin: { label: '必殺', color: '#ffd23f' },
   hp: { label: '体力', color: '#ff5a6e' },
   mp: { label: '我慢', color: '#4fb4ff' },
+  def: { label: '守り', color: '#d3e0f2' },
   mind: { label: '心', color: '#b58cff' },
   exp: { label: '経験・実り', color: '#ff8fd0' },
   explore: { label: '探索・道具', color: '#7fe08a' },
@@ -45,6 +47,16 @@ export const HERO_WEB = {
       node('弓の熟練', '弓のスキル・能力が、すべて候補に出る', { mastery_bow: 2 }, 'passive', 'weapon'),
       node('杖の熟練', '杖のスキル・能力が、すべて候補に出る', { mastery_staff: 2 }, 'passive', 'weapon')
     ],
+    // 守り（2026-12-29。docs/defense.md）：G0〜G2 は内がわ・G3〜G4 は外周・G5〜G6 は深層。武器の道は「身構え・勢い」
+    guard: [
+      node('身構えの型 I', '身構えているあいだの防御力 +40', { defGuard: 2 }, 'passive', 'def'),
+      node('身構えの型 II', '身構えているあいだの防御力 +80 に', { defGuard: 4 }, 'passive', 'def'),
+      node('勝ちの勢い I', '敵を倒すと、6 ターンのあいだ防御力 +20', { defWin: 1 }, 'passive', 'def'),
+      node('身構えの型 III', '身構えているあいだの防御力 +100 に', { defGuard: 5 }, 'passive', 'def'),
+      node('勝ちの勢い II', '敵を倒すと、6 ターンのあいだ防御力 +40 に', { defWin: 2 }, 'passive', 'def'),
+      node('身構えの型 IV', '身構えているあいだの防御力 +120 に', { defGuard: 6 }, 'passive', 'def'),
+      node('攻めの守り', '身構えているあいだの防御力 +160・敵を倒したあとの防御力 +60 に', { defGuard: 8, defWin: 3 }, 'ult', 'def')
+    ],
     fin: [
       node('必殺の心得 I', '必殺の威力 +20%', { finPower: 2 }, 'ult', 'fin'),
       node('必殺の間合い I', '必殺の届く範囲 +1 マス', { finRange: 1 }, 'ult', 'fin'),
@@ -63,6 +75,16 @@ export const HERO_WEB = {
       node('我慢の器 II', '我慢の最大値 +300 に', { maxMp: 6 }, 'stat', 'mp'),
       node('経験の心得', '敵を倒したときの経験値 +24%', { expBonus: 3 }, 'stat', 'exp'),
       node('満ちる器', '我慢の最大値 +500・経験値 +40% に', { maxMp: 10, expBonus: 5 }, 'stat', 'mp')
+    ],
+    // 守り：心の道は「素の守り・立てなおし」
+    guard: [
+      node('守りの心得 I', '防御力 +12（削られる我慢が減る。吸われる経験値は変わらない）', { defUp: 2 }, 'passive', 'def'),
+      node('守りの心得 II', '防御力 +24 に', { defUp: 4 }, 'passive', 'def'),
+      node('立てなおし I', '守りくずれが 1 つ戻るまで -1 ターン', { defFirm: 1 }, 'passive', 'def'),
+      node('守りの心得 III', '防御力 +36 に', { defUp: 6 }, 'passive', 'def'),
+      node('動じない心', '一時状態（見とれ・骨抜きなど）で下がる防御力 -50%', { defSteady: 2 }, 'passive', 'def'),
+      node('守りの心得 IV', '防御力 +48 に・守りくずれが 1 つ戻るまで -2 ターン に', { defUp: 8, defFirm: 2 }, 'passive', 'def'),
+      node('土壇場の守り', '我慢が最大値の 25% を切っているあいだ、防御力 +40・いつもの防御力 +60 に', { defLast: 1, defUp: 10 }, 'ult', 'def')
     ],
     fin: [
       node('溜めの呼吸 I', '必殺ゲージが満タンになるまでのターン -10%', { finCharge: 2 }, 'ult', 'fin'),
@@ -83,6 +105,16 @@ export const HERO_WEB = {
       node('補充の心得 II', '補充の箱で、罠見の水晶 1 も補充できる。行商ちゃんの値段 -15%', { refill: 2, merchantDiscount: 3 }, 'item', 'explore'),
       node('階段の気配 II', '階段の場所が分かるまで 80 ターン（-80）。宝箱が置かれている確率 +30%', { stairSense: 2, chestLuck: 3 }, 'stat', 'explore'),
       node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・水晶 2 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item', 'explore')
+    ],
+    // 守り：道具の道は「防具の手入れ」
+    guard: [
+      node('防具の手入れ I', '着ている防具の防御力 +20%', { defGear: 2 }, 'passive', 'def'),
+      node('防具の手入れ II', '着ている防具の防御力 +40% に', { defGear: 4 }, 'passive', 'def'),
+      node('ほころび直し I', '防具が傷んでも、防御力が下がりにくい（いちばん傷んだときに残る割合 40% → 70%）', { defMend: 1 }, 'item', 'def'),
+      node('防具の手入れ III', '着ている防具の防御力 +50% に', { defGear: 5 }, 'passive', 'def'),
+      node('着こなし', 'レリック・武器で下がる防御力が半分', { defFit: 1 }, 'item', 'def'),
+      node('防具の手入れ IV', '着ている防具の防御力 +60% に', { defGear: 6 }, 'passive', 'def'),
+      node('仕立て直し', '着ている防具の防御力 +80% に・傷んでも防御力が下がらない', { defGear: 8, defMend: 2 }, 'ult', 'def')
     ],
     fin: [
       node('備えの構え I', '冒険の始めから、必殺ゲージが 20% 溜まっている', { finStart: 1 }, 'ult', 'fin'),

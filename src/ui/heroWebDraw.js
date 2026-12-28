@@ -261,7 +261,7 @@ function drawThreads({ g, x, y, seed, L, T, P, open, lostOf, rich, lw, corrupt, 
 function drawNodes({ g, scale, seed, hover, L, info, T, P, rich, lw, corrupt, gold, goldHi }) {
 
   // ---- ノード：金の台座の宝石 ----
-  const facets = (n) => (n.kind === 'bridge' || n.kind === 'deepBridge' ? 4 : n.kind === 'deepKey' ? 8 : n.kind === 'rare' || n.kind === 'socket' ? 6 : n.kind === 'fin' ? 5 : 0);
+  const facets = (n) => (n.kind === 'bridge' || n.kind === 'deepBridge' ? 4 : n.kind === 'deepKey' ? 8 : n.kind === 'rare' || n.kind === 'socket' ? 6 : n.kind === 'fin' ? 5 : n.kind === 'guard' ? 6 : 0);
   const shapePath = (n, p, r, rot = 0) => {
     const f = facets(n);
     g.beginPath();

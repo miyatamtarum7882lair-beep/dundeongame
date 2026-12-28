@@ -16,6 +16,7 @@ export const runSkillMethods = {
     const run = this.save.currentRun;
     const R = this.B.runSkills;
     run.kills = (run.kills ?? 0) + 1;
+    this.winGuard();   // 勇者のウェブ「勝ちの勢い」（2026-12-29。combatDefense.js）
     // 拠点の強化「戦いの勘」：選べるまでの撃破数が減る
     const every = Math.max(3, R.everyKills - this.B.baseUpgradeValues.battleSense * (this.p.baseUpgrades?.battleSense ?? 0));
     if (this.exp.arena || run.kills % every !== 0) return null;

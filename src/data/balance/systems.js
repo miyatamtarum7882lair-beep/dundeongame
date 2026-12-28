@@ -325,9 +325,9 @@ export const SYSTEMS = {
   harvest: {
     lowRate: 0.05,
     // 2026-12-12：主人公の能力のドレインを強化（量を約 1.5 倍。鍛えた能力＝攻撃力・会心率・会心の威力・振りほどく力も吸える）
-    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'critRate', bunny: 'guard', maid: 'resist', fallen: 'resist', monster: 'atk', school: 'critMul' },
-    final: { rp: { rate: 0.09, min: 15 }, mpMax: { rate: 0.12, min: 1 }, guard: { rate: 0.15, min: 1 }, resist: { flat: 12 }, atk: { rate: 0.15, min: 1 }, critRate: { rate: 0.15, min: 1 }, critMul: { rate: 0.15, min: 1 }, escape: { rate: 0.15, min: 1 } },
-    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8, atk: 15, critRate: 8, critMul: 8, escape: 5 },
+    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'critRate', bunny: 'guard', maid: 'resist', fallen: 'def', monster: 'atk', school: 'critMul' },
+    final: { rp: { rate: 0.09, min: 15 }, mpMax: { rate: 0.12, min: 1 }, guard: { rate: 0.15, min: 1 }, resist: { flat: 12 }, atk: { rate: 0.15, min: 1 }, critRate: { rate: 0.15, min: 1 }, critMul: { rate: 0.15, min: 1 }, def: { rate: 0.15, min: 1 }, escape: { rate: 0.15, min: 1 } },
+    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8, atk: 15, critRate: 8, critMul: 8, def: 8, escape: 5 },
     inspect: { everyTurns: 6, range: 8 },
     // 拘束のドレインパルスごとに吸う（2026-12-11。combatHarvest.pulseAbilityDrain。数値は仮）
     //   resistPerPulse：1 回で溜まる量（1 で毎回）・resistPerStep：耐性を 1 回で吸う量・guardPerStep：耐性が無いとき、部位への抵抗を吸う段
@@ -335,11 +335,11 @@ export const SYSTEMS = {
     //   trainPerPulse（2026-12-12）：鍛えた能力（攻撃力など）が溜まる量（1 になると 1 段吸う）
     pulse: { resistPerPulse: 1, resistPerStep: 2, guardPerStep: 1, trainPerPulse: 0.2, webPerPulse: 0.35, webMax: 4, webPoints: { charm: 3, cruel: 3, tease: 3 } },
     squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
-      amount: { rp: { rate: 0.18, min: 30 }, mpMax: { rate: 0.22, min: 1 }, guard: { rate: 0.3, min: 1 }, resist: { flat: 15 }, atk: { rate: 0.25, min: 1 }, critRate: { rate: 0.25, min: 1 }, critMul: { rate: 0.25, min: 1 }, escape: { rate: 0.25, min: 1 } } }
+      amount: { rp: { rate: 0.18, min: 30 }, mpMax: { rate: 0.22, min: 1 }, guard: { rate: 0.3, min: 1 }, resist: { flat: 15 }, atk: { rate: 0.25, min: 1 }, critRate: { rate: 0.25, min: 1 }, critMul: { rate: 0.25, min: 1 }, def: { rate: 0.25, min: 1 }, escape: { rate: 0.25, min: 1 } } }
   },
   // 鍛錬（2026-12-12 作り直し。battle/heroTrain.js・ui/heroTrainView.js・武闘家ちゃんの稽古は ui/companionView.js。数値は仮）
   //   1 周（冒険）に 1 回。per：1 段の上げ幅／max：段の上限／cap：割合の上限
-  //   atk 攻撃力 +%・critRate 会心率・critMul 会心倍率（heroWebDeep.bladeMul に足す）・maxMp 我慢の最大値・escape 振りほどくのに要る回数 −%
+  //   atk 攻撃力 +%・critRate 会心率・critMul 会心倍率（heroWebDeep.bladeMul に足す）・def 防御力・maxMp 我慢の最大値・escape 振りほどくのに要る回数 −%
   //   pillar：鍛錬の柱（武闘家ちゃんがいないとき）で、ひとつ選んだときの量（耐性は量・ほかは段）
   //   guard：部位への抵抗（旧仕様。もう鍛えられないが、持っている段は効く。吸われる量 ×100 / (100 + %)）
   heroTrain: {
@@ -347,8 +347,9 @@ export const SYSTEMS = {
     atk: { per: 0.04, max: 100 },
     critRate: { per: 0.02, cap: 0.6, max: 30 },
     critMul: { per: 0.1, max: 40 },
+    def: { per: 3, max: 40 },   // 防御力（2026-12-29。削られる我慢だけに効く。battle/defense.js）
     escape: { per: 0.03, cap: 0.45, max: 15 },
-    pillar: { resist: 8, atk: 2, critRate: 2, critMul: 2, maxMp: 2, escape: 2 },
+    pillar: { resist: 8, atk: 2, critRate: 2, critMul: 2, def: 3, maxMp: 2, escape: 2 },
     guard: { per: 2, max: 250 }
   },
   baseUpgradeValues: {
@@ -362,7 +363,9 @@ export const SYSTEMS = {
     attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
     // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと
     finPower: 0.1, finCharge: 0.05, finRange: 1, finStart: 0.2, finKeep: 0.25, finResist: 0.25,
-    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1
+    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1,
+    // 守り（2026-12-29。battle/defense.js・docs/defense.md）：1 段ごと。defLast 我慢が at を切ったとき・defWin 敵を倒したあとの turns ターン
+    defUp: 6, defFirm: 1, defSteady: 0.25, defLast: 40, defGuard: 20, defWin: 20, defGear: 0.1, defMend: 0.3, defFit: 0.5
   },
   // 深層の要石・橋（2026-12-07。数値は仮）：会心の確率と倍率・余韻の追加ターン・階を降りたときに戻る割合・入ってすぐ捕まらないターン
   // 深呼吸（2026-12-09。battle/combatBreath.js。数値は仮）：戻る我慢の割合・クールダウン（主人公のターン）
@@ -471,13 +474,13 @@ export const SYSTEMS = {
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
   // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
   //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2
-  //   値段：1 周目の値段 × costMul[周 - 1]。rewards[k]：k 周目を回り終えたごほうび（入るときのレベル・攻撃・吸われる我慢）
+  //   値段：1 周目の値段 × costMul[周 - 1]。rewards[k]：k 周目を回り終えたごほうび（入るときのレベル・攻撃・防御力）
   heroWebLaps: {
     max: 3, costMul: [1, 1.5, 2], boost: 0.5, minCost: 60,
     alt: { charm: { attackUp: 1 }, cruel: { maxHp: 1, maxMp: 1 }, tease: { expBonus: 1, goldSense: 1 } },
     rewards: {
-      2: { name: '勇者の力・改', desc: 'ダンジョンに入るときのレベル +300・攻撃のダメージ ×1.1', startLevel: 300, attackMul: 1.1, drainMul: 1 },
-      3: { name: '勇者の極み', desc: 'ダンジョンに入るときのレベル +600・攻撃のダメージ ×1.25・吸われる我慢 ×0.9（2 周目のぶんと重ならない）', startLevel: 600, attackMul: 1.25, drainMul: 0.9 }
+      2: { name: '勇者の力・改', desc: 'ダンジョンに入るときのレベル +300・攻撃のダメージ ×1.1', startLevel: 300, attackMul: 1.1, def: 0 },
+      3: { name: '勇者の極み', desc: 'ダンジョンに入るときのレベル +600・攻撃のダメージ ×1.25・防御力 +15（2 周目のぶんと重ならない）', startLevel: 600, attackMul: 1.25, def: 15 }
     }
   },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
@@ -489,7 +492,7 @@ export const SYSTEMS = {
       // 武器の能力（data/weapons.js）
       swordChain: 1, swordEdge: 0.15, fistPower: 0.15, spearReach: 0.2, spearPush: 0.25, spearEdge: 0.15,
       bowRange: 2, bowRapid: 0.15, bowPower: 0.15, staffThrift: 0.3, staffPower: 0.15, staffSplash: 0.25,
-      mpUp: 60, drainGuard: 0.12, coolHead: 0.2, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10,
+      mpUp: 60, drainGuard: 20, coolHead: 0.2, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10,
       quickMind: 0.1,     // 早い立ち直り：スキルのクールダウン -10%/回
       keenEye: 0.05,      // 見切りの目：敵の技を避ける確率 +5%/回
       calmBreath: 0.01    // 静かな呼吸：毎ターン MP 最大値の 1%/回
@@ -531,7 +534,7 @@ export const SYSTEMS = {
         coolSplash: { densityMul: -0.12 },
         mikiri: { turns: 1, evade: 0.08 },
         steadfast: { turns: 1, gaugeDrop: 1 },
-        barrier: { drainMul: -0.1, turns: 1 },
+        barrier: { drainMul: -0.1, def: 60, turns: 1 },
         flash: { range: 1, stun: 0.5 },
         seal: { turns: 1, range: 1 },
         thunder: { rate: 0.15 }
@@ -554,7 +557,7 @@ export const SYSTEMS = {
       stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
       blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
       steadfast: { cooldown: 22, turns: 4, gaugeDrop: 3 },       // 状態異常を消す・かからない（清めの息をまとめた）
-      barrier: { cooldown: 24, turns: 5, drainMul: 0.4 },        // 吸われにくい
+      barrier: { cooldown: 24, turns: 5, drainMul: 0.4, def: 180 },   // 防御力 +def・吸われる経験値 ×drainMul
       thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
       // ---- 武器技（data/weapons.js）。[固有技, 範囲技] ----
       lunge: { cooldown: 8, steps: 2, mul: 1.5, stun: 0 },        // 剣：踏み込み斬り

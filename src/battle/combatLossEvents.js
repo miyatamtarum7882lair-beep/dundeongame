@@ -277,7 +277,7 @@ export const lossEventMethods = {
     // 限界の外：みんなで我慢を溶かす（尽きたら、限界へ）・まき散らし
     for (const g of girls) this.gimmickDrain(g, R.finaleRate ?? 0.18, this.attrOf?.(g.speciesId) ?? null, 'ハーレムの輪', { noFinish: true, quiet: true });
     // とろかされる：我慢の最大の finaleMelt ぶん（1 回目で深く、まだ閉じていれば 2 回目で限界へ）
-    const melt = Math.min(this.mpRoom(), Math.round(this.hs.maxMp * (R.finaleMelt ?? 0.5)));
+    const melt = Math.min(this.mpRoom(), Math.round(this.hs.maxMp * (R.finaleMelt ?? 0.5) * this.defMul()));
     if (melt > 0) {
       this.hs.mp -= melt;
       this.fx({ type: 'damage', delay: 0.3, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${melt}`, style: 'mp' });
@@ -417,7 +417,7 @@ export const lossEventMethods = {
     const bind = (ENEMIES_BY_ID[planter.speciesId]?.bindSkills ?? []).find((id) => SKILL_DEFS[id]);
     if (bind && chebyshev(planter.tx, planter.ty, hero.tx, hero.ty) <= 1) this.armBind(planter, bind);
     this.handleEvents(this.conditions.addStatus('pinned', C.pinTurns ?? 1), planter, null);
-    this.later(0.4, () => { if (!this.defeated) this.gimmickDrain(planter, C.mpRate ?? 0.06, null, '偽の SOS', { noFinish: true }); });
+    this.later(0.4, () => { if (!this.defeated) this.gimmickDrain(planter, C.mpRate ?? 0.06, null, '偽の SOS', { noFinish: true, soft: true }); });
     this.later(0.9, () => { if (ex.units.includes(planter)) this.speak(planter, f.companion ? pick([`${COMPANIONS[f.companion].name}の声、似てたでしょ♡ ……本物は、まだあっちで吸われてるよ？`, 'ざんねん、こっちは偽物でした♡ 急がないと、あの子……ふふ', `心配した？ ${COMPANIONS[f.companion].name}なら、もっと甘い声で鳴いてるよ`]) : pick(SOS_SPRING)); });
     this.emit('log', 'girlNote', { text: `偽の SOS だった……${hiders.map((u) => u.name).join('・')}が隠れていて、いっせいに飛び出してきた（${planter.name}に、次の番、拘束される）` });
     ex.applyHiding?.();

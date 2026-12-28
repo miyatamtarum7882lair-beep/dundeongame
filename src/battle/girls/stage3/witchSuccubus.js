@@ -91,7 +91,7 @@ export const witchKit = {
     if (!hero || this.bound || this.defeated || this.climax.isClimax()) return;
     const inSteam = this.exp.witchSteam.some((m) => chebyshev(m.x, m.y, hero.tx, hero.ty) <= 1);
     if (!inSteam) { this.witchSteamCarry = 0; return; }
-    this.witchSteamCarry = (this.witchSteamCarry ?? 0) + this.hs.maxMp * C.steamRate * dt;
+    this.witchSteamCarry = (this.witchSteamCarry ?? 0) + this.hs.maxMp * C.steamRate * dt * this.defMul({ soft: true });
     const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(this.witchSteamCarry)));
     if (lose > 0) {
       this.witchSteamCarry -= lose;

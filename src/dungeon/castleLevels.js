@@ -392,7 +392,7 @@ export const castleLevelMethods = {
     this.castleSwitch(lv.pair, at, { how: 'fall', carry });
     // 落ちた：我慢が削れ、下の階の子が、音に気づいて寄ってくる
     const F = CASTLE_LEVEL.fall;
-    const lose = Math.min(c.hs.mp, Math.max(1, Math.round(c.hs.maxMp * F.mpRate)));
+    const lose = Math.min(c.hs.mp, Math.max(1, Math.round(c.hs.maxMp * F.mpRate * c.defMul())));
     c.hs.mp -= lose;
     for (const u of this.units) if (u.kind === 'enemy' && u.hp > 0 && !u.watchPost && chebyshev(u.tx, u.ty, this.hero.tx, this.hero.ty) <= F.lureRange) u.lured = true;
     const hb = c.body?.(this.hero);

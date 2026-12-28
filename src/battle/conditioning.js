@@ -134,6 +134,13 @@ export class HeroConditions {
     return run.statuses.length < before;
   }
 
+  /** 一時状態を、ぜんぶ消す（階の始まり・浄めの雫・浄化の光・不動の心・行商ちゃんの癒し）。守りくずれも */
+  clearStatuses() {
+    const run = this.run;
+    run.statuses = [];
+    delete run.defBreak;
+  }
+
   // 一時状態の倍率（複数は積）
   mult(key) {
     let m = 1;
@@ -201,7 +208,7 @@ export class HeroConditions {
   onFloorStart() {
     const c = this.cfg;
     const run = this.run;
-    run.statuses = [];
+    this.clearStatuses();
     run.grace = {};
     run.quiet = {};
     for (const id of Object.keys(CONDITIONS)) {
@@ -236,6 +243,12 @@ export class HeroConditions {
     // なめられ（暴発のあと）：一時状態と同じ形で
     const run = this.run;
     if ((run.mockTurns ?? 0) > 0) rows.push({ id: 'mockTurns', kind: 'state', label: 'なめられ', detail: `${Math.round(run.mockTurns)}T`, ratio: Math.min(1, run.mockTurns / 15), color: '#ff9fd0', desc: ['暴発してしまって、女の子たちに見下されている', '焦らしが長く、早く始まる。拘束で焦らされている最中は、もがいても抜けられない'] });
+    // 守りくずれ（2026-12-29。combatDefense.js）：重なりと、1 つ戻るまでのターン
+    const br = run.defBreak;
+    if (br?.n > 0) {
+      const D = this.B.defense.break;
+      rows.push({ id: 'defBreak', kind: 'state', label: `守りくずれ ×${br.n}`, detail: `${br.turns}ターン`, ratio: Math.min(1, br.n / D.max), color: '#9fc4ff', desc: [`防御力 -${D.per * br.n}`, `${br.turns} ターンすぎると、1 つ戻る`] });
+    }
     // 女の子ごとの、たまっていくもの（data/girlMeters.js）
     const cr = this.getSave().currentRun;
     for (const [key, def] of Object.entries(GIRL_METERS)) {

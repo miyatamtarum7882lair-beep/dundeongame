@@ -265,7 +265,7 @@ export const BATTLE = {
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
   //   warnEvery：女の子が近いと知らせる間隔（ターン）・dodgeStep：となりの女の子から、主人公の反対側へよける確率
-  //   priest：every ターンごとに、range マス以内なら守りの加護（buffTurns ターン、吸われる量 ×drainMul）
+  //   priest：every ターンごとに、range マス以内なら守りの加護（buffTurns ターン、防御力 +def・吸われる経験値 ×drainMul）
   //   mage：every ターンごとに、力の魔法（buffTurns ターン、与えるダメージ ×damageMul）
   companions: {
     // 2026-12-03：仲間のレベル（startLevel から。果てるたびに climax.levelLoss 下がり、1 でさらわれる。救出したら rescueLevel まで持ち直す）
@@ -295,7 +295,7 @@ export const BATTLE = {
     // turnLevel（2026-12-06）：捕まっているあいだ、毎ターン吸われるレベル（捧げの儀式の最中は ×riteMul）
     climax: { levelLoss: 1000, turnLevel: 25, showSec: 1.0, riteMul: 2, spill: 6, kegare: 10, webPts: { charm: 2, cruel: 2, tease: 2 }, heroMp: 0.03 },
     drainSec: 35, rescueDrainSec: 80, rescueMinDist: 10, rescueMaxDist: 24, shockMp: 0.1, warnEvery: 10, dodgeStep: 0.5,
-    priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8 },
+    priest: { every: 12, range: 3, buffTurns: 6, drainMul: 0.8, def: 30 },
     mage: { every: 11, range: 3, buffTurns: 5, damageMul: 1.25 },
     // 武闘家ちゃん（2026-12-04）：気合い（振りほどきに要る回数 ×escapeMul）。スキンシップ：skinEvery ターンごとに skinChance で、となりの主人公にくっつく（我慢 +skinMp・最大の割合）。
     //   jealousRange マス以内の女の子に見られると、jealousTurns ターン、武闘家ちゃんが狙われやすい（×jealousHuntMul）
@@ -327,7 +327,7 @@ export const BATTLE = {
     //     我慢 -mp・吸っている子の吸う量 ×boost（1 つの拘束で maxPerBind 回まで）・その子の穢れ +kegare
     castTiers: {
       sweetAt: 40, lewdAt: 80, lureRange: 6,
-      priest: { sweet: { drainMul: 0.72, mp: 0.03, kegare: 1 }, lewd: { drainMul: 0.65, mp: -0.04, kegare: 2 } },
+      priest: { sweet: { drainMul: 0.72, def: 45, mp: 0.03, kegare: 1 }, lewd: { drainMul: 0.65, def: 65, mp: -0.04, kegare: 2 } },
       mage: { sweet: { damageMul: 1.35, mp: -0.02, kegare: 1 }, lewd: { damageMul: 1.5, mp: -0.05, kegare: 2 } },
       monk: { sweet: { escapeMul: 0.6, mp: 0.02, kegare: 1 }, lewd: { escapeMul: 0.5, mp: -0.04, kegare: 2 } },
       whisper: { at: 60, every: 4, range: 3, mp: 0.03, boost: 1.05, maxPerBind: 3, kegare: 1 }

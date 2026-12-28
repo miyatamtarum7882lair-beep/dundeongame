@@ -42,7 +42,7 @@ export const enemyPushMethods = {
     const hs = this.hs;
     const run = this.conditions.run;
     const leaked = run.leaked ?? 0;
-    const amount = Math.min(this.mpRoom(), this.afterglowCut(Math.round(leaked * mul)));
+    const amount = Math.min(this.mpRoom(), this.afterglowCut(Math.round(leaked * mul * this.defMul({ e }))));
     run.leaked = 0;
     const hb = this.body(this.exp.hero);
     const eb = this.body(e);
@@ -226,7 +226,7 @@ export const enemyPushMethods = {
         }
         case 'statusLeak': {
           const hs = this.hs;
-          const leak = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate))));
+          const leak = Math.min(this.mpRoom(), this.afterglowCut(Math.max(1, Math.round(this.B.battle.mpDrainBase * ev.rate * this.defMul({ soft: true })))));
           if (leak <= 0) break;
           hs.mp -= leak;
           this.conditions.run.leaked = (this.conditions.run.leaked ?? 0) + leak;

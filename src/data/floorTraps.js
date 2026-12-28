@@ -6,7 +6,7 @@
 export const FLOOR_TRAPS = {
   // ---- 良い効果（6） ----
   healSpring: { good: true, label: '癒やしの泉', icon: '泉', color: '#9fe3ff', text: '澄んだ水が湧いた。我慢が回復する' },
-  guardBlessing: { good: true, label: '女神の加護', icon: '護', color: '#9fe3ff', text: 'やさしい光に包まれた。しばらく吸われにくい' },
+  guardBlessing: { good: true, label: '女神の加護', icon: '護', color: '#9fe3ff', text: 'やさしい光に包まれた。しばらく、防御力が上がる' },
   powerShrine: { good: true, label: '力のほこら', icon: '力', color: '#ffd36b', text: '体に力がみなぎる。しばらく攻撃が強い' },
   treasure: { good: true, label: '隠し宝箱', icon: '宝', color: '#ffd36b', text: '床下に、宝箱が埋まっていた' },
   rpShard: { good: true, label: '雪辱の欠片', icon: '欠', color: '#9fe3ff', text: '負けた悔しさが、結晶になっていた。雪辱ポイントが増える' },

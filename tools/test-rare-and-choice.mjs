@@ -74,7 +74,8 @@ const giveBridge = (p, br) => {
   const base = t.c.weakDrainMul('mouth');
   p.rareSkills = { rareReason: true, rareSeal: true };
   p.rareEquip = 'rareReason';
-  assert.ok(Math.abs(t.c.weakDrainMul('mouth') / base - B.rareSkills.reasonMul) < 1e-9, '鋼の理性：吸われる量 ×0.85');
+  assert.equal(t.c.weakDrainMul('mouth'), base, '鋼の理性：我慢の分は、防御力で（2026-12-29）');
+  assert.equal(t.c.heroDefenseParts().find((r) => r.id === 'rare')?.value, B.defense.reason, '鋼の理性：防御力');
   p.rareEquip = 'rareSeal';
   assert.ok(Math.abs((t.c.weakDrainMul('mouth') - 1) / (base - 1) - B.rareSkills.sealMul) < 1e-9, '弱さの封印：弱さで増えた分が半分');
   // 雪辱の誓い

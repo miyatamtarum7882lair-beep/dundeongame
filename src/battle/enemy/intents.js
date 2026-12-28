@@ -3,7 +3,6 @@
 import { evOutsider } from '../girls/girlEvent.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { enemyLevelMpMul as mpLvMul } from '../drainLevel.js';
-import { drainTakenMul } from '../heroBonus.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { tasteCfg, tasteOf } from '../../data/expTaste.js';
 import { hasAbility } from '../combatAdventurer.js';
@@ -132,12 +131,12 @@ export const enemyIntentMethods = {
     this.brainPlanEnd?.();
   },
 
-  /** その技で、勇者の MP がいくら減りそうか（見積もり。技の MP・HP の割合 × 敵のレベル × 吸われやすさ） */
+  /** その技で、勇者の MP がいくら減りそうか（見積もり。技の MP・HP の割合 × 敵のレベル × 部位の弱さ × 防御力） */
   estimateSkillMp(e, skillId) {
     const { B } = this;
     const n = B.skills[skillId] ?? {};
     const base = (n.mpRate ?? 0) + (n.hpRate ?? 0) * B.battle.hpToMpRate;
-    return Math.round(B.battle.mpDrainBase * base * mpLvMul(e.level, B) * drainTakenMul(this.save, B) * this.weakDrainMul(SKILL_DEFS[skillId]?.attr ?? null));
+    return Math.round(B.battle.mpDrainBase * base * mpLvMul(e.level, B) * this.weakDrainMul(SKILL_DEFS[skillId]?.attr ?? null) * this.defMul({ e, skillId }));
   },
 
   /** 予告の印：技で果てない（MP が尽きない・とどめの線より上に残る）なら、焦らし（intent.edge） */

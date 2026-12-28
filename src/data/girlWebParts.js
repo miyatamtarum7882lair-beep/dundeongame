@@ -11,6 +11,10 @@ export const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills
 /** しくみの数値を変える（balance の girls[子] の path。lim：上限・下限） */
 export const cfgAdd = (path, add, lim = {}) => ({ kind: 'cfg', path, add, ...lim });
 export const cfgMul = (path, value, lim = {}) => ({ kind: 'cfg', path, mul: value, ...lim });
+/** 守りをすり抜ける：防御力を、その割合だけ無視する（2026-12-29。battle/combatDefense.js） */
+export const defPierce = (value) => ({ kind: 'defPierce', value });
+/** 守りくずし：その技（'any' なら、どの技でも）が当たると、ときどき守りくずれ */
+export const defBreak = (skills, chance) => ({ kind: 'defBreak', skills, chance });
 /** たまるものが、たまりやすい ／ たまっているほど、吸う量が増える */
 export const meterGain = (meter, value) => ({ kind: 'meterGain', meter, value });
 export const meterDrain = (meter, per, max = 100) => ({ kind: 'meterDrain', meter, per, max });

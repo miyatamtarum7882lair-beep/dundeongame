@@ -20,7 +20,7 @@ import { girlProfile, skillMul, pctUp, skillName } from './girlWebAuto.js';
 import { EAR_LICKERS } from './earLickers.js';
 import { KICKERS } from './kickLines.js';
 import { KNEADERS } from './kneadLines.js';
-import { mul } from './girlWebParts.js';
+import { mul, defBreak, defPierce } from './girlWebParts.js';
 
 export const EDGE_SIZE = 3;
 export const RIM_SIZE = 4;
@@ -139,7 +139,7 @@ export function rimNodes(id) {
       rims: [
         N(`${part}で濃くする腕`, 'この子の技が当たったときの、経験値の濃くなる量 ×1.1', [mul('density', 1.1)], 'dense'),
         N(`${part}の磨き`, `${part}の技の吸う量 ×1.12`, [skillMul(P.mine, 1.12)], 'stat'),
-        N('とろかす手管', '吸う量 ×1.04・絶頂の瞬間 ×1.03', [mul('drain', 1.04), mul('climaxDrain', 1.03)], 'stat'),
+        N('守りをすり抜ける手', 'この子の技は、防御力を 15% 無視する・吸う量 ×1.04', [defPierce(0.15), mul('drain', 1.04)], 'passive'),
         farNode(P, 'lick')
       ]
     },
@@ -147,7 +147,7 @@ export function rimNodes(id) {
       edges: edges(1),
       rims: [
         N('一滴も残さない', '絶頂の瞬間の吸い上げ ×1.08', [mul('climaxDrain', 1.08)], 'stat'),
-        bindSkills.length ? N('ほどけない腕', '拘束で吸う量 ×1.15', [skillMul(bindSkills, 1.15)], 'stat') : N('逃がさない目', '吸う量 ×1.05', [mul('drain', 1.05)], 'stat'),
+        bindSkills.length ? N('ほどけない腕', '拘束で吸う量 ×1.12・拘束すると、30% の確率で守りくずれ', [skillMul(bindSkills, 1.12), defBreak(bindSkills, 0.3)], 'stat') : N('逃がさない目', '吸う量 ×1.05', [mul('drain', 1.05)], 'stat'),
         N('煮つめる腕', 'この子の技が当たったときの、経験値の濃くなる量 ×1.1', [mul('density', 1.1)], 'dense'),
         farNode(P, 'kick')
       ]

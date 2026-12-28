@@ -117,7 +117,7 @@ export const peachKit = {
     // すねる：少し吸う（おねだりの道 1 段）
     if (flag(this, 'sulk')) {
       sayLater(this, e, 0.6, SYS.sulk);
-      this.later(0.9, () => { if (this.exp.units.includes(e) && !this.bound) this.gimmickDrain(e, cfg(this).sulk.mpRate, 'hip', 'すねすね'); });
+      this.later(0.9, () => { if (this.exp.units.includes(e) && !this.bound) this.gimmickDrain(e, cfg(this).sulk.mpRate, 'hip', 'すねすね', { soft: true }); });
     }
     // 聞き直す：もう一度だけ（その階で 1 回）
     if (flag(this, 'reask') && e.peachReask !== this.floorKey()) {

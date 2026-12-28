@@ -450,7 +450,7 @@ export class PairBonds {
     c.fx({ type: 'ring', x: mid.x, y: mid.y - 20, r: 80 + 80 * k, color: tb.main, width: 4, alpha: 0.5, life: 0.8 });
     if (pair.twin) c.fx({ type: 'callout', x: mid.x, y: mid.y + 108, text: '双子の共鳴♡', color: ta.main, size: 18, life: 1.0 });
     const hs = c.hs;
-    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK)));
+    const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.round(c.B.battle.mpDrainBase * W.watchMpRate * (1 + k) * twin * mock * ef.mp * lvK * c.defMul({ soft: true }))));
     hs.mp -= mp;
     const res = c.drainHeroExp(W.watchExpRate * (1 + k) * twin * mock * ef.exp * lvK);
     if (mp + res.lost > 0) {
@@ -576,7 +576,7 @@ export class PairBonds {
       if (pair.lureT <= 0) pair.lureT = (this.gazeLure() ? G.lureEverySec : G.lureRetrySec ?? 1);
     }
     // MP が少しずつ抜けて、二人へ
-    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * dt;
+    pair.gazeMpCarry = (pair.gazeMpCarry ?? 0) + hs.maxMp * G.mpPerSec * (0.5 + 0.5 * k) * dt * c.defMul({ soft: true });
     const mp = Math.min(c.mpRoom(), c.afterglowCut(Math.floor(pair.gazeMpCarry)));
     if (mp > 0) {
       pair.gazeMpCarry -= mp;

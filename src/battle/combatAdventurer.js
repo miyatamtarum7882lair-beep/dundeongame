@@ -652,7 +652,7 @@ export const adventurerMethods = {
     }
     // MP が抜けて、吸っている子へ
     const hs = this.hs;
-    st.watchMpCarry = (st.watchMpCarry ?? 0) + hs.maxMp * W.mpPerSec * (0.5 + 0.5 * k) * dt;
+    st.watchMpCarry = (st.watchMpCarry ?? 0) + hs.maxMp * W.mpPerSec * (0.5 + 0.5 * k) * dt * this.defMul({ soft: true });
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(st.watchMpCarry)));
     if (mp > 0) {
       st.watchMpCarry -= mp;

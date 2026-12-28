@@ -27,7 +27,7 @@ export const SKILL_POSE = {
 export const RUN_SKILLS = [
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}（どの武器でも）` },
   { id: 'mpUp', name: '忍耐の泉', icon: '◆', max: 3, desc: (v) => `我慢の最大値 +${v.mpUp}（この冒険のあいだ）。我慢も ${v.mpUp} 回復する` },
-  { id: 'drainGuard', name: '吸われにくい体', icon: '◇', max: 3, desc: (v) => `削られる我慢 -${pct(v.drainGuard)}` },
+  { id: 'drainGuard', name: 'かたい守り', icon: '◇', max: 3, desc: (v) => `防御力 +${v.drainGuard}（削られる我慢が減る）` },
   { id: 'coolHead', name: '冷静な頭', icon: '❄', max: 2, desc: (v) => `いまの経験値の濃さを半分にする。この冒険のあいだ、濃くなる量 -${pct(v.coolHead)}` },
   { id: 'killHeal', name: '勝利の一息', icon: '♪', max: 2, desc: (v) => `敵を倒すたび、我慢が最大値の ${pct(v.killHeal)} 回復する` },
   { id: 'heartGuard', name: '心の盾', icon: '♡', max: 2, desc: (v) => `すべてのチャームポイントへの耐性 +${v.heartGuard}（吸われる量にだけ効く。脱出のクリック数は変わらない）` },
@@ -83,7 +83,7 @@ export const RUN_SKILLS = [
   // 守る
   { id: 'mikiri', name: '見切り', icon: '⟡', active: true, color: '#c8f0ff', desc: (v, a) => `${a.mikiri.turns} ターンのあいだ、敵の技を避ける確率 +${pct(a.mikiri.evade)}` },
   { id: 'steadfast', name: '不動の心', icon: '⛰', active: true, color: '#ffd6a0', desc: (v, a) => `いまの状態異常を消し、蓄積デバフのゲージを ${a.steadfast.gaugeDrop} 下げる。${a.steadfast.turns} ターンのあいだ、新しい状態異常にかからない` },
-  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、削られる我慢・吸われる経験値 -${pct(1 - a.barrier.drainMul)}` },
+  { id: 'barrier', name: '聖なる結界', icon: '◈', active: true, color: '#fff0a0', desc: (v, a) => `${a.barrier.turns} ターンのあいだ、防御力 +${a.barrier.def}・吸われる経験値 -${pct(1 - a.barrier.drainMul)}` },
   // 止める・攻める
   { id: 'flash', name: '閃光', icon: '☀', active: true, color: '#fff6a8', desc: (v, a) => `${a.flash.range} マス以内の見えている敵を、${a.flash.stun} ターンひるませる（動けない）` },
   { id: 'seal', name: '封印の印', icon: '⊘', active: true, color: '#e0c0ff', desc: (v, a) => `${a.seal.range} マス以内のいちばん近い見えている敵に印。${a.seal.turns} ターンのあいだ、技も拘束も使えず、ついてくるだけになる` },
@@ -201,7 +201,7 @@ const DIFF_LABELS = {
   steps: ['踏み込み', (v) => `${v}マス`], len: ['長さ', (v) => `${v}マス`], range: ['届く距離', (v) => `${v}マス`], dist: ['距離', (v) => `${v}マス`],
   stun: ['ひるませる', (v) => `${v}ターン`], push: ['押し返す', (v) => `${v}マス`], side: ['方向', (v) => `${1 + v * 2}方向`], wide: ['炎の広がり', (v) => (v >= 1 ? '大きな十字' : '十字')],
   turns: ['続く', (v) => `${v}ターン`], mpRate: ['回復', (v) => `${Math.round(v * 100)}%`], densityMul: ['濃さが残る', (v) => `${Math.round(v * 100)}%`],
-  evade: ['避ける', (v) => `+${Math.round(v * 100)}%`], drainMul: ['吸われる', (v) => `${Math.round(v * 100)}%`], gaugeDrop: ['ゲージを下げる', (v) => `${v}`]
+  evade: ['避ける', (v) => `+${Math.round(v * 100)}%`], def: ['防御力', (v) => `+${v}`], drainMul: ['吸われる経験値', (v) => `${Math.round(v * 100)}%`], gaugeDrop: ['ゲージを下げる', (v) => `${v}`]
 };
 
 /**

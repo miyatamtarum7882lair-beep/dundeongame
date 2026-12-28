@@ -35,7 +35,8 @@ export const bindMethods = {
   startBoundNow(e, skillId, preFlashed, choiceResult) {
     if (this.solo) return;
     if (!this.bindReachOk(e)) return;   // 2026-12-11：高台の上と下からは、拘束できない（体が届かない）
-    this.later?.(0.8, () => { if (this.bound && this.exp.units.includes(e)) this.gearOnSkill?.(e, skillId); });   // 付けられ物（2026-12-01。combatGear.js）：付ける拘束技   // その子のシーン（技で果てた）の最中は、拘束されない
+    this.later?.(0.8, () => { if (this.bound && this.exp.units.includes(e)) this.gearOnSkill?.(e, skillId); });
+    this.later?.(1.0, () => { if (this.bound && this.exp.units.includes(e)) this.defBreakBySkill(e, skillId); });   // 付けられ物（2026-12-01。combatGear.js）：付ける拘束技   // その子のシーン（技で果てた）の最中は、拘束されない
     if (e.npcHold) return;   // 冒険者を吸っている子は、そちらをやめない（技の途中で冒険者に群がった子など）
     if (this.climax.blocksBinding()) {
       this.autoGuardBind(e);
@@ -536,7 +537,7 @@ export const bindMethods = {
     const hy = this.head(hero).y;
     const th = this.theme(unit);
     // 吸われる
-    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * T.mpRate * mul)));   // 限界：ゆっくり
+    const mp = this.limitCap(Math.min(hs.mp, Math.round(B.battle.mpDrainBase * T.mpRate * mul * this.defMul({ e: unit }))));   // 限界：ゆっくり
     hs.mp -= mp;
     this.drainSoft = getSoftness(unit.speciesId, attr, B, p) / 100;
     const res = this.drainHeroExp(T.expRate * mul);
