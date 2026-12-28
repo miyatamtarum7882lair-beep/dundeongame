@@ -131,10 +131,14 @@ export const BACK_IDLE = new Set(['fallenDancer', 'peachGal', 'hipOnee', 'hipThi
  *   描いた 1 コマ（右足を前）とその左右反転だけで歩かせる（tools/build-sprite.mjs）
  */
 export const BACK_IDLE_WALK_DOWN = ['d1', '=1', '~1', '~1'];
-/** 待機の手が、歩きの手とちがう子（2026-12-26 に描き直した仲間）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
-export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']);
+/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
+export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly',
+  'thiefChan', 'fallenSister', 'pinkBreathImp', 'plumpGal', 'sweetOnee.long', 'jitoMaid.short', 'bustSuccubus.long']);
 /**
  * 髪・帽子が左右でちがう絵（<ID>.<髪型>）：歩き（正面・背面）の反対の足のコマは、腰から下だけを左右反転する（全部を反転すると、横で結んだ髪や帽子の先が、1 歩ごとに左右へ入れ替わる）
- *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり
+ *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり（脚まで下げると、太ももの明るい所に段ができる）
+ *   桃ギャル：片目をつぶった顔で歩くので、全部を反転すると、つぶる目が 1 歩ごとに入れ替わる
  */
-export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b': [0.58, 0.72], 'gyaruAlly.b': [0.58, 0.7] };
+export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b': [0.58, 0.72], 'gyaruAlly.b': [0.58, 0.7],
+  'sweetOnee.long': [0.64, 0.76], 'sweetOnee.short': [0.64, 0.76], 'peachGal.long': [0.6, 0.65], 'peachGal.short': [0.6, 0.65], 'fallenDancer.pony': [0.64, 0.76],
+  'kissDevil.long': [0.62, 0.74], 'kissDevil.short': [0.62, 0.74] };

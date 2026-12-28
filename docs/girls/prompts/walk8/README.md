@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**113 人・450 枚**（1 つ目の髪型だけなら 226 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 9 人。
+残り：**104 人・414 枚**（1 つ目の髪型だけなら 208 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 18 人。
 
 ## 頼みかた
 
@@ -15,18 +15,6 @@
 5. 枚数が多いので、**上のステージから順に、まず 1 つ目の髪型だけ**を頼んでいくとよい。斜めの歩きの頼む順は ②（2026-12-28。待機・歩き・攻撃などの ① のあと）。組み込むのは、1 人ずつ、その子の ① と ② の絵がそろってから（途中で入れると、動きによって髪型が変わって見える）。
 
 ## これから頼む子
-
-### ステージ 1 の女の子（9 人・36 枚）
-
-- [キス小悪魔（kissDevil）](kissDevil.md)：4 枚（髪型 2 つ）
-- [ももちゃん（peachGal）](peachGal.md)：4 枚（髪型 2 つ）
-- [メイドさん（jitoMaid）](jitoMaid.md)：4 枚（髪型 2 つ）
-- [甘やかしお姉さん（sweetOnee）](sweetOnee.md)：4 枚（髪型 2 つ）
-- [堕ちたシスター（fallenSister）](fallenSister.md)：4 枚（髪型 2 つ）
-- [堕ちた踊り子（fallenDancer）](fallenDancer.md)：4 枚（髪型 2 つ）
-- [桃色吐息小悪魔（pinkBreathImp）](pinkBreathImp.md)：4 枚（髪型 2 つ）
-- [おっぱいサキュバス（bustSuccubus）](bustSuccubus.md)：4 枚（髪型 2 つ）
-- [むちむちギャル（plumpGal）](plumpGal.md)：4 枚（髪型 2 つ）
 
 ### ステージ 2 の女の子（10 人・40 枚）
 
@@ -184,3 +172,12 @@
 - [黒チャイナのおねえさん（chinaAlly）](chinaAlly.md)：4 枚（髪型 2 つ）
 - [恋人ねこちゃん（loverAlly）](loverAlly.md)：4 枚（髪型 2 つ）
 - [シーフちゃん（thiefChan）](thiefChan.md)：4 枚（髪型 2 つ）
+- [キス小悪魔（kissDevil）](kissDevil.md)：4 枚（髪型 2 つ）
+- [ももちゃん（peachGal）](peachGal.md)：4 枚（髪型 2 つ）
+- [メイドさん（jitoMaid）](jitoMaid.md)：4 枚（髪型 2 つ）
+- [甘やかしお姉さん（sweetOnee）](sweetOnee.md)：4 枚（髪型 2 つ）
+- [堕ちたシスター（fallenSister）](fallenSister.md)：4 枚（髪型 2 つ）
+- [堕ちた踊り子（fallenDancer）](fallenDancer.md)：4 枚（髪型 2 つ）
+- [桃色吐息小悪魔（pinkBreathImp）](pinkBreathImp.md)：4 枚（髪型 2 つ）
+- [おっぱいサキュバス（bustSuccubus）](bustSuccubus.md)：4 枚（髪型 2 つ）
+- [むちむちギャル（plumpGal）](plumpGal.md)：4 枚（髪型 2 つ）

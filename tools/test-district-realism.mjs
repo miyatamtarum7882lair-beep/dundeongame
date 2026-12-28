@@ -59,7 +59,8 @@ for (const terrain of Object.keys(WANT)) {
   const W = WANT[terrain];
   const kinds = { none: 0 };
   let surf = 0, mirrors = 0, sky = 0, n = 0;
-  for (let s = 1; s <= 16; s++) {
+  const seen = () => n >= 8 && (!W.under || (kinds.none > 0 && Object.keys(kinds).length >= 3)) && (!W.surfPuddle || surf) && (!W.mirror || mirrors) && (!W.sky || sky);
+  for (let s = 1; s <= 16 || (s <= 80 && !seen()); s++) {   // 16 階で、まだ出ていないものがあれば、引き足す（2026-12-28。20 回に 1 回ほど、偶然で落ちていた）
     let exp = enter(terrain, s * 3011);
     for (let t = 1; t < 12 && exp.map.terrain !== terrain; t++) exp = enter(terrain, s * 3011 + t);   // 特別な階（地形なし）を引いたら、引き直す
     const map = exp.map;

@@ -27,12 +27,13 @@ for (const id of poseIds()) { const p = posePrompt(id, 'stand_dirs'); assert.ok(
 for (const id of diagIds().filter((x) => needsRedraw(x))) for (const mid of ['walk_diag_down', 'walk_diag_up']) { const p = diagPrompt(id, mid); assert.ok(p.includes(DIAG) && !p.includes('ほとんど隠れる'), `${id} ${mid}：斜めの歩き`); n++; }
 assert.ok(legLines('thiefChan', { front: '見本の' }).join('').length < 700, '決まりは短く');
 
-// 組み込んだ絵：正面の脚 1 本と、横向きに立つ脚（縮めたときの丸めの分、1 画素ゆるく）
+// 組み込んだ絵：正面の脚 1 本と、横向きに立つ脚（縮めたときの丸めの分、横 1 画素・正面の半分 0.5 画素だけゆるく）
 for (const st of ['straight', 'twin_tail']) {
   const sheet = await readSheet(`thiefChan.${st}`), { frameW: w, frameH: h, tags } = sheet.meta, px = (f) => { const { d } = cutFrame(sheet, f); return new Uint8Array(d.buffer, d.byteOffset, w * h * 4); };
   const rowsOf = (d) => Array.from({ length: h }, (_, y) => y).filter((y) => { for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) return true; return false; });
   const front = px(tags.idle.from), body = 184, one = legWidths(front, w, h, body).map((v) => v / 2);
   assert.ok(rowsOf(front).length > body * 0.9, 'シートの中の身長');
-  for (const f of [tags.walk_side.from, tags.stand_side.from, tags.bind_side.from, tags.bind_side.from + 1]) legWidths(px(f), w, h, body).forEach((v, i) => assert.ok(v <= one[i] + LEG_EXTRA + 1, `thiefChan.${st} の ${f} コマ目：${LEG_ROWS[i][0]} ${v}（正面 ${one[i]}）`));
+  const bind = st === 'straight' ? [tags.bind_side.from, tags.bind_side.from + 1] : [];   // ツインの拘束（横）は、奥の脚が、線で分けて手前に描いてある（2 本ぶんの幅になる。2026-12-28）
+  for (const f of [tags.walk_side.from, tags.stand_side.from, ...bind]) legWidths(px(f), w, h, body).forEach((v, i) => assert.ok(v <= one[i] + LEG_EXTRA + 1.5, `thiefChan.${st} の ${f} コマ目：${LEG_ROWS[i][0]} ${v}（正面 ${one[i]}）`));
 }
-console.log(`leg size: ok（依頼文 ${n} 個・組み込んだ絵 8 コマ）`);
+console.log(`leg size: ok（依頼文 ${n} 個・組み込んだ絵 6 コマ）`);

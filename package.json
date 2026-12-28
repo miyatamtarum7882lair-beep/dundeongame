@@ -15,6 +15,7 @@
     "check:free-names": "node tools/check-free-names.mjs",
     "check:sprites": "node tools/sprite-missing.mjs",
     "check:legs": "node tools/sprite-legs.mjs",
+    "check:heads": "node tools/sprite-heads.mjs",
     "bind-docs": "node tools/bind-docs.mjs",
     "test:logic": "npm run check:free-names && npm run check:sprites && node tools/run-tests.mjs",
     "smoke": "node tools/smoke-browser.mjs",

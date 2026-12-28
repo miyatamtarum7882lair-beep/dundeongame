@@ -172,11 +172,14 @@ function getMotion(motionId) {
   const m = MOTIONS_BY_ID[motionId];
   if (!m) throw new Error(`未定義のモーションです: ${motionId}（src/data/motions.js を確認してください）`);
   // 2026-12-09：待機が後ろ向きの子（お尻がチャームポイント）は、歩き（正面）に待機の絵を混ぜない（描いた 1 コマと、その左右反転で歩く）
-  if (motionId === 'walk_down' && buildingId && (backIdle(buildingId) || POSED_IDLE.has(buildingId))) return { ...m, layout: BACK_IDLE_WALK_DOWN };
+  if (motionId === 'walk_down' && buildingId && (backIdle(buildingId) || POSED_IDLE.has(buildingId) || POSED_IDLE.has(buildingOut))) return { ...m, layout: BACK_IDLE_WALK_DOWN };
   return m;
 }
 
+/** 絵の置き場所。fixed/ に同じ名前の絵があれば、そちら（元の絵は残したまま、傷だけを直した絵。2026-12-28） */
 function findImage(dir, base) {
+  const fixed = path.join(dir, 'fixed', `${base}.png`);
+  if (fs.existsSync(fixed)) return fixed;
   for (const ext of IMAGE_EXTS) {
     const file = path.join(dir, `${base}.${ext}`);
     if (fs.existsSync(file)) return file;
@@ -263,6 +266,34 @@ function cropBox(raw, x0, x1) {
   const clean = raw.rgb ? cut(raw.rgb) : null;   // ふちのマゼンタを抜いた色
   if (clean) for (let i = 3; i < buf.length; i += 4) clean[i] = Math.min(clean[i], buf[i]);   // どちらかで透明なら、透明（離れた効果を消した所・ふちの外の桃色）
   return { buf, clean, width: w, height: h };
+}
+
+/** 切り出したコマを、左右反転する */
+function flopRaw(f) {
+  const turn = (from) => {
+    if (!from) return from;
+    const out = Buffer.alloc(from.length);
+    for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) from.copy(out, (y * f.width + f.width - 1 - x) * 4, (y * f.width + x) * 4, (y * f.width + x) * 4 + 4);
+    return out;
+  };
+  return { ...f, buf: turn(f.buf), clean: turn(f.clean) };
+}
+
+/**
+ * scale.json のほうが、絵より古いとき：前の絵のために書いた直しなので、知らせる（2026-12-28。盗賊ちゃんの攻撃が、前の絵の縮尺で小さくなっていた）
+ *   scale.json に書けるもの
+ *     { "walk_side": 1.05 }                         そのモーションの大きさ
+ *     { "frames": { "skill_tell": [0.82, 1] } }     描いたコマごとの大きさ（ほかの直しに、さらに掛ける。npm run check:heads -- <ID> --write が書く）
+ *     { "pick": { "stand_dirs": ["2", "3", "4", "walk_up:1"] } }   コマの入れ替え。"~2" は左右反転・"walk_up:1" はほかのモーションのコマ
+ *     { "keep": ["skill_signature"] }               体から離れた小さな物（投げたコインなど）を消さない
+ *     { "widen": 1.05 }・{ "squash": … }            横に広げる・縦に縮める
+ */
+function warnOldScale(dir, cfg) {
+  const at = fs.existsSync(path.join(dir, 'scale.json')) ? fs.statSync(path.join(dir, 'scale.json')).mtimeMs : 0;
+  if (!at) return;
+  const mids = new Set([...Object.keys(cfg).filter((k) => MOTIONS_BY_ID[k]), ...Object.keys(cfg.frames ?? {}), ...Object.keys(cfg.pick ?? {})]);
+  const old = [...mids].filter((mid) => { const file = path.join(dir, `${mid}.png`); return fs.existsSync(file) && fs.statSync(file).mtimeMs > at; });
+  if (old.length) console.warn(`  注意: ${dir}/scale.json は、絵より古いです（${old.join('・')}）。前の絵のための直しなら、消してください`);
 }
 
 // 縦に何もない隙間で区切って、コマの範囲を求める
@@ -393,10 +424,10 @@ function removeStrays(raw, x0, x1) {
 }
 
 // 横一列の画像を count コマに切り分ける。見つけた数が合わないときは fitGroups で合わせる
-function splitStrip(raw, count, label) {
-  const frames = splitRanges(raw, count, label);
+function splitStrip(raw, count, label, keep = false) {
+  const frames = keep && raw.width === SOURCE_FRAME.w * count ? Array.from({ length: count }, (_, i) => [i * SOURCE_FRAME.w, (i + 1) * SOURCE_FRAME.w - 1]) : splitRanges(raw, count, label);   // 残すときは、決まりの幅で分ける（離れた物を、コマと数えまちがえない）
   return frames.map(([a, b]) => {
-    removeStrays(raw, a, b);
+    if (!keep) removeStrays(raw, a, b);
     return cropBox(raw, a, b);
   });
 }
@@ -723,7 +754,7 @@ async function buildOne(id, dir, outId) {
     const m = getMotion(mid);
     const file = findImage(dir, mid);
     if (file) {
-      drawn.set(mid, splitStrip(await readKeyed(file), m.draw, `${mid}.png`));
+      drawn.set(mid, splitStrip(await readKeyed(file), m.draw, `${mid}.png`, scaleOverrides.keep?.includes(mid)));
     } else if (findImage(dir, `${mid}_1`)) {
       // 描いたコマが 1 枚ずつ（<モーション>_1.png, _2.png …）のとき：番号は「描いたコマ」の番号
       perDrawnSet.add(mid);
@@ -738,6 +769,19 @@ async function buildOne(id, dir, outId) {
       drawn.set(mid, list);
     }
   }
+
+  // 1b. コマの入れ替え（scale.json の pick。2026-12-28）
+  for (const [mid, refs] of Object.entries(scaleOverrides.pick ?? {})) {
+    if (!drawn.has(mid)) continue;
+    const from = new Map(drawn);   // 入れ替える前の絵から取る
+    drawn.set(mid, refs.map((ref) => {
+      const [, flop, other, n] = String(ref).match(/^(~?)(?:(\w+):)?(\d+)$/) ?? [];
+      const src = n ? from.get(other ?? mid)?.[n - 1] : null;
+      if (!src) throw new Error(`${dir}/scale.json の pick.${mid} の「${ref}」に当たるコマがありません`);
+      return flop ? flopRaw(src) : src;
+    }));
+  }
+  warnOldScale(dir, scaleOverrides);
 
   // 2. 縮尺の基準は idle の1コマ目
   const idleOverride = perDrawnSet.has('idle') ? null : await loadOverride(dir, 'idle', 1);
@@ -795,7 +839,9 @@ async function buildOne(id, dir, outId) {
 
   // 立ったままの特殊技は、元絵でコマごとに大きさが違うことがあるので、1コマずつ idle の高さに合わせる。
   // 手を上げたポーズなどで極端にならないよう、モーション全体の縮尺の PER_FRAME_RANGE 倍に収める
-  const frameScale = (mid, src, scale) => {
+  const frameFix = (mid, src) => scaleOverrides.frames?.[mid]?.[drawn.get(mid)?.indexOf(src)] ?? 1;   // コマごとの直し（scale.json の frames。2026-12-28）
+  const frameScale = (mid, src, scale) => frameFix(mid, src) * motionScale(mid, src, scale);
+  const motionScale = (mid, src, scale) => {
     if (!idleRaw || !PER_FRAME_NORMALIZE.has(mid) || scaleOverrides[mid]) return scale;
     const own = baseScale * ((idleRaw.height * idleSquash) / (src.height * squashOf(mid, src)));
     return Math.min(scale * PER_FRAME_RANGE[1], Math.max(scale * PER_FRAME_RANGE[0], own));
@@ -811,7 +857,7 @@ async function buildOne(id, dir, outId) {
         const sc = frameScale(mid, fr, baseScale * normalizeScale(mid) * (scaleOverrides[mid] ?? 1)) * SX;
         const f2 = anchorX(mid, fr.buf, fr.width, fr.height);
         needHalf = Math.max(needHalf, (f2 + 1) * sc, (fr.width - f2) * sc);
-        if (mid === 'cute') tall = Math.max(tall, fr.height * sc);   // 頭の上へ上げた手が切れないように、コマを上へ広げる（2026-12-27）
+        tall = Math.max(tall, fr.height * (sc / SX) * (mid === 'idle' ? idleSquash : squashOf(mid, fr)));   // 頭の上へ上げた手や道具が切れないように、コマを上へ広げる（2026-12-27。12-28：全部のコマ。前は、枠を 1〜2% はみ出しただけのコマが、scaleFrame で 1 割縮んでいた）
       }
     }
     setRoom(2 * needHalf, tall);
