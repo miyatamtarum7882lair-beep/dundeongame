@@ -65,7 +65,7 @@ for (const [st, maps] of Object.entries(AMBIENCE)) {
 assert.deepEqual(names.filter((n) => !used.has(n)), [], '使っていない録音が無い');
 
 // 昼と夜：ステージ 2 は、西日の 1 階は鳥、月夜の 4 階は虫
-const mapOf = (st, id) => (st === 'camp' ? { look: 'camp' } : st === 'mansion' ? { mansionLook: id } : st === 'brothel' ? { castleLook: id } : { stageId: st, terrain: id });
+const mapOf = (st, id) => (st === 'isle' ? { look: 'isle' } : st === 'mansion' ? { mansionLook: id } : st === 'brothel' ? { castleLook: id } : { stageId: st, terrain: id });
 const day = new Set(), night = new Set();
 for (const st of Object.keys(ATMOS)) for (const id of Object.keys(ATMOS[st])) for (let fl = 1; fl <= 5; fl++) { const a = ambienceOf(mapOf(st, id), fl); assert.ok(a?.beds.length, `${st}/${id} の ${fl} 階で鳴る`); assert.ok(a.key.startsWith(`${st}:${id}`)); (a.key.endsWith(':day') ? day : night).add(a.key); }
 const ids = (st, id, fl) => ambienceOf(mapOf(st, id), fl).beds.map((b) => b.id);

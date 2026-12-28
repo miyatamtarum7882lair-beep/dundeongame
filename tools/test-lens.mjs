@@ -24,7 +24,7 @@ assert.equal(lensSpecOf({ stageId: 'dungeon', terrain: 'stone' }), LENS.dungeon.
 assert.equal(lensSpecOf({ stageId: 'dungeon', terrain: '名前の無い区画' }), LENS.dungeon._);
 assert.equal(lensSpecOf({ stageId: 'mansion', mansionLook: 'garden' }), LENS.mansion.garden);
 assert.equal(lensSpecOf({ stageId: 'castle', castleLook: 'gate' }), LENS.brothel.gate);
-assert.equal(lensSpecOf({ look: 'camp' }), LENS.camp._);
+assert.equal(lensSpecOf({ look: 'isle' }), LENS.isle._);
 
 // 3. ぼかす行：濃さの合計はいつも 1・多くて 2 行・近くの行は入らない・歩いているあいだ、どの行のぼけも急に変わらない
 const spec = LENS.meadow.forest;

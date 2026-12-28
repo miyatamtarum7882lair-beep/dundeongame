@@ -1,20 +1,18 @@
 // File: src/dungeon/baseMap.js
-// 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（ぶつかる・E）。
-// 2026-12-06：拠点を「野営地」に作り直した。部屋は 2 つ（exploration.startBase(room)）
-// 2026-12-11 拠点の改修（docs/base-camp.md）：用事ごとに 4 つの一角へまとめ直した。置き物の見た目は、テントと同じ立体（ui/baseFixtures3d.js）
-//   camp（野営地）：森の空き地。夜空の下で、焚き火を囲んでテントを張っている（見た目は草原と同じ描き方）
-//   2026-12-19 拠点の改修 3（docs/base-camp.md）：帰ってきて、整えて、すぐまた出る。着く場所のまわりに、用事を 1 列に並べ直した
-//     北「夢の門」：7 つ。門の前は、どれも広く空ける
-//     その手前「整えの道」（着く場所は、道のまん中）：
+// 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（ぶつかる・E）。部屋は 2 つ（exploration.startBase(room)）
+//   camp（星空の浮島。2026-12-28：前は、森の空き地の野営地だった）：雲の海に浮かぶ、白い石の庭園。形は下の ISLE の図（1 文字が 1 マス）
+//     描くのは ui/isle/（空と雲海・島の縁と崖・床・置き物）と ui/view/isleView.js。置き物は ui/baseFixtures3d.js。考え方は docs/base-camp.md
+//     帰ってきて、整えて、すぐまた出る（2026-12-19 から変わらない）。着く場所のまわりに、用事が 1 列に並ぶ
+//     北の島「門のテラス」：北の縁に、夢の門が 7 つ。その手前に「整えの列」（着く場所は、道のまん中）：
 //       西に雪辱（鍛錬の柱・織り直しの祭壇・雪辱の祭壇・レベルもどし薬。うしろに祠）。レベルもどし薬は、いつも雪辱の祭壇のとなり
-//       東に支度（補充の箱・武器の棚・姿見・旅の掲示板）
+//       東に支度（補充の箱・武器の棚・姿見・旅の掲示板。うしろに、星をうつす水鏡）
 //       まん中の 1 歩先に「もう一度の門」（さっき行ったステージへ。行ったことがあれば）
-//     まん中「焚き火」：丸太の腰かけ
-//     東「仲間のテント」：僧侶ちゃん・魔法使いちゃん・武闘家ちゃん。テントの入口の横に、その子の持ち場（祈りの台・書見台・稽古の杭）
+//     まん中の島「星の火」：落ちてきた星が燃える火皿と、白い長椅子
+//     東の島「仲間の東屋」：僧侶ちゃん・魔法使いちゃん・武闘家ちゃん。入口の横に、その子の持ち場（祈りの台・書見台・稽古の杭）
 //       いなくなった子：持ち場は色が抜けて「空いた場所」に。入口の前に、代わりに来たエロ味方の家具（お茶の席・鏡台・施術台）
-//     南西：勇者のテント（オルゴール）と、面影の間への魔法陣。南：帰り道
+//     西の島：勇者の東屋（オルゴール）。南西の小島：面影の間への魔法陣。南東：星の花の庭と、もやってある星の小舟。南：帰り道の桟橋
 //     仲間・エロ味方は、入るたびに、いくつかの種類の場所（CAMP_BUDDY_SPOTS）からランダム
-//     浸食（data/lewdAllies.js の INVASION）が進むと、南東に天蓋の休憩所（2〜）・帰り道にハートのアーチ（3〜）・勇者のテントまで桃色に（4）
+//     浸食（data/lewdAllies.js の INVASION）が進むと、空と雲海が桃色に染まる・庭に天蓋の休憩所（2〜）・桟橋にハートのアーチ（3〜）・勇者の東屋まで桃色に（4）
 //   gallery（面影の間）：キャラの立ち姿を並べた石の広間。回想の水晶・図鑑の書架も、ここ（夢で出会った子の記録は、ひとつの部屋に）
 // 調べたときの処理は ui/baseActions.js（interact・warpRoom）。
 import { DEBUG_ENABLED } from '../core/debugFlag.js';
@@ -48,63 +46,97 @@ export const EXTRA_PROPS = {
 
 /** 部屋の名前と、魔法陣の行き先の名前 */
 export const BASE_ROOMS = {
-  camp: { name: '夢の入り口（野営地）' },
+  camp: { name: '夢の入り口（星空の浮島）' },
   gallery: { name: '面影の間（キャラ設定・回想・図鑑）' }
 };
 
 const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
 
-// ---------------- 野営地 ----------------
-const CW = 25;
-const CH = 22;   // 2026-12-19：南へ 2 行のばした（整えの道を、門のすぐ手前に通したぶん）
+// ---------------- 星空の浮島 ----------------
+/**
+ * 島の形（1 文字が 1 マス）。. 雲の海（落ちない。歩けない）・# 白い石の床・= みがいた石の道・* 星の花の花壇（歩ける）・b 島どうしをつなぐ橋・~ 水鏡
+ *   島のかたまりのあいだは、1 マス以上あける（縁の飾りと、橋の見える所）。まん中の縦の道は、x = 12
+ */
+const ISLE = [
+  '............................',
+  '............................',
+  '............................',
+  '..#####################.....',   // 夢の門
+  '.#=====================#....',
+  '.*##########=##########*....',
+  '.###########=###~~~~~~##....',   // 祠（西）・もう一度の門・水鏡（東）
+  '.###########=###########....',   // 整えの列
+  '.##===================##....',   // 着く場所（まん中）
+  '..#**#**#**#=#**#**#**#.....',
+  '.......b..##=##....b........',
+  '.......b.###=###...b........',
+  '..######.###=###.#########..',   // 東屋
+  '.*######.#=====#.#########..',
+  '.=======b#=###=#b=========..',   // 東屋の入口・星の火の横
+  '.=======b=======b=========..',
+  '...###=#..##=##..###=#####..',
+  '....##=##..#=#...*######*...',   // 魔法陣の小島・桟橋・庭
+  '....####*..#=#...*######*...',
+  '....####*..#=#...*##*###*...',
+  '....####...#=#....######....',
+  '............................'
+];
+/** 縁の手すりを抜く所（マスの四角 [x0, y0, x1, y1]）：小舟の船着き場・桟橋の先（帰り道） */
+const ISLE_GAPS = [[24.7, 18.1, 25.6, 19.1], [12, 20.7, 13, 21.6]];
+const CW = ISLE[0].length;
+const CH = ISLE.length;
 const GATE_Y = 3;
-const GATE_X = [3, 6, 9, 12, 15, 18, 21];   // 2026-12-19：7 つ目（エクストラステージ 2・サキュバス学園）を足して、3 マスおきに並べ直した（2026-12-15：6 つ目は東洋の町）
+const GATE_X = [3, 6, 9, 12, 15, 18, 21];   // 2026-12-19：7 つ目（エクストラステージ 2・サキュバス学園）を足して、3 マスおきに並べ直した
 const ROW_Y = 7;                // 整えの列（雪辱・支度の置き物）。前の道（ROW_Y + 1）から調べる
-const FIRE = { x: 12, y: 12 };
+const FIRE = { x: 12, y: 13 };
 /** 着く場所（整えの道のまん中。北を向く）：1 歩先に、もう一度の門 */
 const CAMP_START = { x: 12, y: ROW_Y + 1 };
 /** もう一度の門（さっき行ったステージ）。まだ冒険に出ていなければ、ここに道しるべ */
 export const RETRY_GATE = { x: 12, y: ROW_Y - 1 };
-// テント（足もとの四角。入口は南）
-const TENTS = [
+// 東屋（足もとの四角。入口は南）
+const PAVILIONS = [
   { x: 3, y: 12, w: 3, h: 2, variant: 'hero' },
-  { x: 15, y: 11, w: 2, h: 2, variant: 'priest' },
-  { x: 18, y: 11, w: 2, h: 2, variant: 'mage' },
-  { x: 21, y: 11, w: 2, h: 2, variant: 'monk' }   // 東のはし（x = 23）は空ける：持ち場の東どなりから、空いた場所を調べられるように
+  { x: 17, y: 12, w: 2, h: 2, variant: 'priest' },
+  { x: 20, y: 12, w: 2, h: 2, variant: 'mage' },
+  { x: 23, y: 12, w: 2, h: 2, variant: 'monk' }   // 東のはし（x = 25）は空ける：持ち場の東どなりから、空いた場所を調べられるように
 ];
-/** 仲間のテントの入口の前（いる子の立つ場所の候補。いなくなった子は、ここにエロ味方の家具） */
-export const TENT_DOOR = { priest: { x: 15, y: 13 }, mage: { x: 18, y: 13 }, monk: { x: 21, y: 13 } };
+/** 仲間の東屋の入口の前（いる子の立つ場所の候補。いなくなった子は、ここにエロ味方の家具） */
+export const PAVILION_DOOR = { priest: { x: 17, y: 14 }, mage: { x: 20, y: 14 }, monk: { x: 23, y: 14 } };
 /** 仲間の持ち場（入口の東どなり）。いなくなった子は、ここが「空いた場所」 */
-export const STATION = { priest: { x: 16, y: 13 }, mage: { x: 19, y: 13 }, monk: { x: 22, y: 13 } };
+export const STATION = { priest: { x: 18, y: 14 }, mage: { x: 21, y: 14 }, monk: { x: 24, y: 14 } };
 /** 整えの列（西：雪辱。東：支度）。レベルもどし薬は、雪辱の祭壇のとなり（着く場所から 2 歩） */
 export const PREP_ROW = {
   trainPillar: { x: 4, y: ROW_Y }, webAltar: { x: 6, y: ROW_Y }, upgradeAltar: { x: 8, y: ROW_Y }, levelPotion: { x: 10, y: ROW_Y },
   supplyBox: { x: 14, y: ROW_Y }, weaponRack: { x: 16, y: ROW_Y }, mirror: { x: 18, y: ROW_Y }, board: { x: 20, y: ROW_Y }
 };
 export const POTION_SPOT = PREP_ROW.levelPotion;
-/** 浸食の休憩所（南東。浸食 2〜） */
-export const CANOPY = { x: 16, y: 16, w: 3, h: 2 };
-/** 恋人ねこちゃんの、いつもの場所（勇者のテントの前） */
-export const LOVER_HOME = { x: 8, y: 15 };
+/** 浸食の休憩所（庭のまん中。浸食 2〜） */
+export const CANOPY = { x: 19, y: 17, w: 3, h: 2 };
+/** 恋人ねこちゃんの、いつもの場所（勇者の東屋の前） */
+export const LOVER_HOME = { x: 5, y: 14 };
 /**
- * 仲間・エロ味方の立つ場所の候補（入るたびに、ここからランダムに選ぶ）。dir：向き・tag：場所の種類
- *   fire 焚き火のそば（火のほうを向く）・tent 自分のテントの前・shrine 雪辱の祠の前・prep 支度の置き物の前・gate 夢の門の前・sendoff もう一度の門のわき（見送り）
- *   heroTent 勇者のテントのそば・circle 魔法陣のそば・garden 南東の花畑・path 帰り道
+ * 仲間・エロ味方の立つ場所の候補（入るたびに、ここからランダムに選ぶ）。dir：向き・tag：場所の種類。橋の上には立たせない（道をふさぐ）
+ *   fire 星の火のそば（火のほうを向く）・pavilion 自分の東屋の前・shrine 雪辱の祠の前・prep 支度の置き物の前・gate 夢の門の前・sendoff もう一度の門のわき（見送り）
+ *   heroPavilion 勇者の東屋のそば・circle 魔法陣のそば・garden 星の花の庭・path 帰り道の桟橋
  */
 export const CAMP_BUDDY_SPOTS = [
-  { x: 11, y: 11, dir: [1, 1], tag: 'fire' }, { x: 13, y: 11, dir: [-1, 1], tag: 'fire' },
-  { x: 11, y: 13, dir: [1, -1], tag: 'fire' }, { x: 13, y: 13, dir: [-1, -1], tag: 'fire' },
-  { x: 15, y: 13, dir: [0, 1], tag: 'tent', owner: 'priest' }, { x: 18, y: 13, dir: [0, 1], tag: 'tent', owner: 'mage' }, { x: 21, y: 13, dir: [0, 1], tag: 'tent', owner: 'monk' },
+  { x: 11, y: 12, dir: [1, 1], tag: 'fire' }, { x: 13, y: 12, dir: [-1, 1], tag: 'fire' },
+  { x: 11, y: 14, dir: [1, -1], tag: 'fire' }, { x: 13, y: 14, dir: [-1, -1], tag: 'fire' },
+  { x: 17, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'priest' }, { x: 20, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'mage' }, { x: 23, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'monk' },
   { x: 5, y: 9, dir: [0, -1], tag: 'shrine' }, { x: 9, y: 9, dir: [-1, -1], tag: 'shrine' },
   { x: 17, y: 9, dir: [0, -1], tag: 'prep' }, { x: 21, y: 9, dir: [-1, -1], tag: 'prep' },
   { x: 10, y: 5, dir: [0, -1], tag: 'gate' }, { x: 16, y: 5, dir: [0, -1], tag: 'gate' },
   { x: 13, y: 6, dir: [-1, 1], tag: 'sendoff' },
-  { x: 7, y: 15, dir: [-1, -1], tag: 'heroTent' },
-  { x: 10, y: 18, dir: [-1, 0], tag: 'circle' },
-  { x: 15, y: 16, dir: [1, 0], tag: 'garden' }, { x: 19, y: 15, dir: [0, 1], tag: 'garden' },
-  { x: 13, y: 16, dir: [-1, 0], tag: 'path' }
+  { x: 2, y: 15, dir: [1, -1], tag: 'heroPavilion' },
+  { x: 8, y: 18, dir: [-1, 0], tag: 'circle' },
+  { x: 18, y: 17, dir: [1, 0], tag: 'garden' }, { x: 22, y: 16, dir: [0, 1], tag: 'garden' },
+  { x: 13, y: 18, dir: [-1, 0], tag: 'path' }
 ];
-const CAMP_CIRCLE = { x: 8, y: 18 };
+const CAMP_CIRCLE = { x: 6, y: 18 };
+/** 星の木・鉢植え（1 マス。通れない）と、灯りの柱 */
+const TREES = [[1, 6], [23, 6], [2, 12], [25, 12], [24, 19]];
+const PLANTERS = [[10, 10], [14, 10], [9, 13], [15, 13]];
+const LAMPS = [[2, ROW_Y], [22, ROW_Y], [11, 20], [13, 20], [23, 20], [3, 16]];   // 庭の灯りは、通り道にならない南東の角に（ほかの所だと、仲間の立つ場所しだいで、東屋の東どなりへ回りこめなくなる）
 
 function campMap(rnd) {
   const W = CW;
@@ -112,86 +144,73 @@ function campMap(rnd) {
   const tiles = new Uint8Array(W * H);
   const deco = new Uint8Array(W * H);
   const at = (x, y) => y * W + x;
-  const inner = (x, y) => x >= 1 && y >= GATE_Y && x < W - 1 && y < H - 1;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inner(x, y)) tiles[at(x, y)] = TILE.FLOOR;
-  // 空き地のふち：角は木が張り出している（四角い広場にしない）
-  const B0 = H - 2;   // いちばん南の床の行
-  for (const [x, y] of [[1, 3], [23, 3], [1, 4], [23, 4], [1, B0], [2, B0], [23, B0], [22, B0], [23, B0 - 1], [1, B0 - 1], [3, B0], [21, B0]]) tiles[at(x, y)] = TILE.WALL;
-  // 土の小道：門の前を横切る道・整えの道・まん中の道・焚き火のまわり・テントの前・勇者のテントと魔法陣・南の帰り道
-  const path = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR) deco[at(x, y)] = DECO.PATH; };
-  for (let x = 2; x <= 22; x++) path(x, GATE_Y + 1);
-  for (let x = 3; x <= 21; x++) path(x, ROW_Y + 1);        // 整えの道（雪辱・支度の置き物の前。着く場所）
-  for (let y = GATE_Y + 1; y <= B0; y++) path(12, y);      // まん中の道（門 → 着く場所 → 焚き火 → 帰り道）
-  for (let y = FIRE.y - 2; y <= FIRE.y + 2; y++) for (let x = FIRE.x - 2; x <= FIRE.x + 2; x++) if (Math.abs(x - FIRE.x) + Math.abs(y - FIRE.y) <= 3) path(x, y);
-  for (let x = 3; x <= 23; x++) path(x, 14);               // 勇者のテントの前 〜 焚き火 〜 仲間のテントの前
-  for (let y = 15; y <= 17; y++) path(8, y);               // 魔法陣へ
-  // 草むら・花（すみ。南東は花畑）
-  const grass = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR && !deco[at(x, y)]) deco[at(x, y)] = DECO.GRASS; };
-  const flower = (x, y) => { if (inner(x, y) && tiles[at(x, y)] === TILE.FLOOR && !deco[at(x, y)]) deco[at(x, y)] = DECO.FLOWER; };
-  for (const [x, y] of [[2, 19], [3, 19], [1, 18], [22, 19], [23, 18], [1, 10], [1, 11], [23, 9], [23, 10], [2, 5], [22, 5], [1, 16], [2, 16]]) grass(x, y);
-  for (const [x, y] of [[5, 19], [6, 19], [10, 20], [14, 20], [15, 19], [14, 16], [14, 17], [15, 15], [20, 15], [21, 15], [19, 16], [16, 18], [17, 18], [18, 18], [15, 18], [2, 9], [3, 10], [22, 9], [4, 16], [5, 17]]) flower(x, y);
+  const DECO_OF = { '.': DECO.VOID, '#': DECO.NONE, '=': DECO.PATH, '*': DECO.FLOWER, b: DECO.BRIDGE, '~': DECO.WATER };
+  ISLE.forEach((row, y) => [...row].forEach((c, x) => {
+    tiles[at(x, y)] = c === '.' || c === '~' ? TILE.WALL : TILE.FLOOR;
+    deco[at(x, y)] = DECO_OF[c];
+  }));
 
-  // 立体の飾り（テント・荷車・焚き火・丸太・祠・持ち場・街灯・樽と木箱）：足もとは通れない
+  // 立体の飾り：足もとは通れない（下の床は、そのまま描く）
   const structures = [];
   const solid = (st) => {
     structures.push(st);
     for (let y = st.y; y < st.y + (st.h ?? 1); y++) for (let x = st.x; x < st.x + (st.w ?? 1); x++) { tiles[at(x, y)] = TILE.WALL; deco[at(x, y)] = DECO.CAMP; }
   };
-  for (const t of TENTS) solid({ kind: 'tent', ...t });
-  solid({ kind: 'campfire', x: FIRE.x, y: FIRE.y, w: 1, h: 1 });
-  solid({ kind: 'log', x: FIRE.x - 2, y: FIRE.y, w: 1, h: 1 });
-  solid({ kind: 'log', x: FIRE.x + 2, y: FIRE.y, w: 1, h: 1 });
-  // 荷車・木箱・樽は南東（門の前には置かない）
-  solid({ kind: 'wagon', x: 20, y: 16, w: 3, h: 2 });
-  solid({ kind: 'crates', x: 20, y: 18, w: 1, h: 1 });
-  solid({ kind: 'barrel', x: 21, y: 18, w: 1, h: 1 });
-  solid({ kind: 'lamp', x: 2, y: ROW_Y, w: 1, h: 1 });       // 整えの列の両はし
-  solid({ kind: 'lamp', x: 22, y: ROW_Y, w: 1, h: 1 });
-  solid({ kind: 'lamp', x: 14, y: 19, w: 1, h: 1 });
-  solid({ kind: 'shrine', x: 3, y: ROW_Y - 1, w: 6, h: 1 });   // 雪辱の祠（石の鳥居と、灯籠と、桃色の飾り布）。雪辱の置き物の、すぐ奥
-  solid({ kind: 'dummy', x: 3, y: ROW_Y + 2, w: 1, h: 1 });    // 稽古の木人（鍛錬の柱の手前）
+  for (const t of PAVILIONS) solid({ kind: 'pavilion', ...t });
+  solid({ kind: 'starfire', x: FIRE.x, y: FIRE.y, w: 1, h: 1 });
+  solid({ kind: 'bench', x: FIRE.x - 2, y: FIRE.y, w: 1, h: 1 });
+  solid({ kind: 'bench', x: FIRE.x + 2, y: FIRE.y, w: 1, h: 1 });
+  // 旅の荷（庭の東の縁）と、その先の雲の上に浮かぶ小舟（床の上ではないので、マスはふさがない）
+  solid({ kind: 'trunks', x: 24, y: 17, w: 1, h: 1 });
+  solid({ kind: 'starJar', x: 24, y: 18, w: 1, h: 1 });
+  structures.push({ kind: 'boat', x: 25, y: 18, w: 3, h: 2 });
+  for (const [x, y] of LAMPS) solid({ kind: 'lamp', x, y, w: 1, h: 1 });
+  for (const [x, y] of TREES) solid({ kind: 'starTree', x, y, w: 1, h: 1 });
+  for (const [x, y] of PLANTERS) solid({ kind: 'planter', x, y, w: 1, h: 1 });
+  solid({ kind: 'shrine', x: 3, y: ROW_Y - 1, w: 6, h: 1 });   // 雪辱の祠（雪辱の置き物の、すぐ奥）
+  solid({ kind: 'dummy', x: 3, y: ROW_Y + 2, w: 1, h: 1 });    // 稽古の人形（鍛錬の柱の手前）
   for (const id of COMPANIONS_ORDER) solid({ kind: 'station', id, ...STATION[id], w: 1, h: 1 });   // 仲間の持ち場（いなくなった子は exploration が外す）
-  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) solid({ kind: 'stone', x: CAMP_CIRCLE.x + dx, y: CAMP_CIRCLE.y + dy, w: 1, h: 1 });
+  for (const [dx, dy] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) solid({ kind: 'obelisk', x: CAMP_CIRCLE.x + dx, y: CAMP_CIRCLE.y + dy, w: 1, h: 1 });
 
   const props = [];
   GATE_X.forEach((x, i) => props.push({ x, y: GATE_Y, kind: 'door', i, camp: true }));
   const place = (kind, x, y) => props.push({ x, y, kind, camp: true });
   // 整えの列：西に雪辱・東に支度。レベルもどし薬も、ここ（いつも置く）
   for (const [kind, q] of Object.entries(PREP_ROW)) place(kind, q.x, q.y);
-  // 勇者のテントの脇
+  // 勇者の東屋の脇
   place('musicBox', 6, 13);
-  // デバッグの一角（南東のすみ）。配った exe には置かない（2026-12-09。core/debugFlag.js）
+  // デバッグの一角（庭の南のはし）。配った exe には置かない（2026-12-09。core/debugFlag.js）
   if (DEBUG_ENABLED) {
-    place('debugSign', 16, 20);
-    place('debugArmory', 18, 20);
-    place('debuffWipe', 20, 20);
+    place('debugSign', 18, 20);
+    place('debugArmory', 20, 20);
+    place('debuffWipe', 22, 20);
   }
-  // 南の帰り道
-  place('exitPath', 12, B0);
+  // 南の桟橋の先：帰り道
+  place('exitPath', 12, CH - 2);
 
   // 仲間：さらわれて戻らなかった子は、その持ち場に「空いた場所」（exploration が決める）。いる子は、候補からランダム
   const taken = new Set([...props.map((p) => `${p.x},${p.y}`), `${CAMP_START.x},${CAMP_START.y}`]);
   const spots = CAMP_BUDDY_SPOTS.filter((sp) => !taken.has(`${sp.x},${sp.y}`) && tiles[at(sp.x, sp.y)] !== TILE.WALL);
   const buddySpots = pickBuddySpots(spots, rnd);
-  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, tent: TENT_DOOR[id], station: STATION[id] });
+  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, door: PAVILION_DOOR[id], station: STATION[id] });
 
   return {
     w: W, h: H, tiles, deco, rooms: [{ x: 1, y: GATE_Y, w: W - 2, h: H - GATE_Y - 1 }], start: { ...CAMP_START }, stairs: { x: -1, y: -1 },
-    enemySpawns: [], specialTiles: [], props, statues: [], stageId: null, base: true, look: 'camp', room: 'camp',
-    camp: { structures, circles: [{ ...CAMP_CIRCLE, to: 'gallery' }], fire: { ...FIRE }, fixtures: [] }
+    enemySpawns: [], specialTiles: [], props, statues: [], stageId: null, base: true, look: 'isle', room: 'camp',
+    camp: { structures, circles: [{ ...CAMP_CIRCLE, to: 'gallery' }], fire: { ...FIRE }, fixtures: [], home: { ...CAMP_START }, gaps: ISLE_GAPS }
   };
 }
 
 /** 立体で描く置き物（ui/baseFixtures3d.js。exploration が prop.fx3d を付けて、map.camp.fixtures に積む） */
 export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'trainPillar', 'musicBox', 'exitPath',
   'levelPotion', 'memoryCrystal', 'techBasin', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
-/** ハートのアーチ（浸食 3〜。帰り道の上）：柱のマス */
-export const HEART_ARCH = { x: 11, y: 18, w: 3, h: 1 };
+/** ハートのアーチ（浸食 3〜。帰り道の桟橋の上）：柱のマス */
+export const HEART_ARCH = { x: 11, y: 17, w: 3, h: 1 };
 
 /**
- * 野営地を、いまの状態に合わせて整える（2026-12-11。FloorMap を作る前に。exploration.startBase）
+ * 浮島を、いまの状態に合わせて整える（2026-12-11。FloorMap を作る前に。exploration.startBase）
  *   lost：いなくなった仲間（持ち場の飾りを外して、床に戻す。そこが「空いた場所」）・kegare：いる子の穢れ（持ち場の印）
- *   inv：拠点の浸食の段（2〜：南東に天蓋の休憩所・3〜：帰り道にハートのアーチ）
+ *   inv：拠点の浸食の段（2〜：庭に天蓋の休憩所・3〜：帰り道の桟橋にハートのアーチ）
  */
 export function furnishCamp(gen, { lost = [], kegare = {}, inv = 0 } = {}) {
   const C = gen.camp;
@@ -217,7 +236,7 @@ export function furnishCamp(gen, { lost = [], kegare = {}, inv = 0 } = {}) {
   return gen;
 }
 
-/** 仲間の立つ場所：3 人とも、ちがう場所。自分のテントの前は、その子だけ。焚き火のそばには、多くて 2 人 */
+/** 仲間の立つ場所：3 人とも、ちがう場所。自分の東屋の前は、その子だけ。星の火のそばには、多くて 2 人 */
 function pickBuddySpots(spots, rnd) {
   const out = {};
   const used = new Set();
@@ -299,5 +318,5 @@ export function arrivalSpot(gen) {
   const c = gen.camp?.circles?.[0];
   if (!c) return gen.start;
   if (gen.room === 'gallery') return { x: c.x + 1, y: c.y };   // 面影の間：魔法陣の東（名前が、主人公の頭に重ならない）
-  return { x: c.x + 1, y: c.y };   // 野営地：魔法陣の東（小道の上）
+  return { x: c.x + 1, y: c.y };   // 浮島：魔法陣の東
 }

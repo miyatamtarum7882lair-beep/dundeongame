@@ -83,7 +83,7 @@ export function openLewdAllyTalk({ id, B, save, playSE = () => {}, onPortrait = 
     add('✎', '一枚絵・チャームポイントを設定する', '一枚絵を選ぶと、胸を当てたとき・ささやいたときに、その部位が浮かぶ', () => { finish(); onPortrait?.(); }, { color: '#ffd36b', disabled: !onPortrait });
     add('✿', `${C.name}のウェブを見る`, 'そばで誘惑するたびに育つ（冒険をまたいで残る）。育つほど、連れていく損が大きくなる', () => showWeb(), { color: '#ff9fd0' });
     add('❦', `${C.name}の技を見る`, 'そばで勝手に仕掛けてくる技と、選択肢で聞いてくる技（ウェブの 4 本目で強くなる）', () => showTechs(), { color: '#ffc0e0' });
-    add('❀', 'なかよしの子・拠点の浸食を見る', 'ステージごとの、相性のいい子（組み合わせ技）と、野営地がどこまで彼女たちのものになったか', () => showInvasion(), { color: '#ffb0d8' });
+    add('❀', 'なかよしの子・拠点の浸食を見る', 'ステージごとの、相性のいい子（組み合わせ技）と、浮島がどこまで彼女たちのものになったか', () => showInvasion(), { color: '#ffb0d8' });
   }
 
   function showWeb() {

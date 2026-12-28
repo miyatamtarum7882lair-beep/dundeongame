@@ -119,7 +119,7 @@ export const levelRowMethods = {
       }
       const glow = under && kind === 'dungeon' && chasmAt(map, sx, sy);   // 奈落の裂け目の底：動く光は、GPU で別に重ねる（chasmGlowGL）。絵は覚えておける
       if (!mansion && this.keepCaps && (glow || this.capStill(map, kind, k))) {   // 2026-12-25：城・迷宮・草原・街の、動かない高台と地下の床も（前は、見えている段のマスを 1 コマに 30 枚ほど描き直して、GPU へ送り直していた）
-        const seen = kind === 'meadow' ? `:${map.explored[k]}${map.visible[k]}${map.camp?.invasion ?? 0}` : '';   // 草原は、見えていない所の暗さまで、床の絵に入っている
+        const seen = kind === 'meadow' ? `:${map.explored[k]}${map.visible[k]}` : '';   // 草原は、見えていない所の暗さまで、床の絵に入っている
         const e = this.tileSlot(map, `c${y * map.w + x}:${k}`, this.floorSig(map, sx, sy) + seen, x, y, (gs) => paintCap(gs, glow ? null : 0));
         if (e) return e;
       }

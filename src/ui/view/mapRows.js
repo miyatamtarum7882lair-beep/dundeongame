@@ -103,14 +103,14 @@ export const mapRowMethods = {
   drawRows(F) {
     const { g, exp, map, lw, lh, T, ya, yb, bd, camX, camYt, A, skyOn, hzY, fogC, farRgb } = F;
     // 2026-12-04：壁は GPU にためて描く。2D で何か描く所の前でだけ、ためた壁を画面へ貼る（glFlush）
-    F.gl = Boolean(persp.useGL && !persp.glWallsOff && glSceneBegin(g, lw, lh));   // glWallsOff：確かめ用（壁だけ 2D で。2026-12-08）
+    F.gl = Boolean(!F.isle && persp.useGL && !persp.glWallsOff && glSceneBegin(g, lw, lh));   // glWallsOff：確かめ用（壁だけ 2D で。2026-12-08）。拠点の浮島には、壁が無い（2026-12-28）
     const skyRgb = (k) => fogC(skyOn ? hazeRgb(A, A.sky[k]) : farRgb);
     meltBegin(this.meltHoles(map, F.rows, camX, F.camY), { gpu: F.gl, fog: { rgb: fogC(farRgb), top: skyRgb(1), up: skyRgb(0), y0: hzY + 6, y1: (hzY + 6) * 0.55 } });   // 穴ともやの色（2026-12-24）
     // 2026-12-19：キャラ・雫・シャンデリア・置き物は、包んだ画面（gm）へ描く。前は、それらのある行ごとに、重なっていなくても貼っていた（1 コマ 4〜5 回）。
     //   いまは、ためた壁が重なるときだけ（キャラは unitBox）。確かめ用の eager（前の描き方）では、包みが、触れただけで貼る
     F.gm = F.gl ? glLazy2D(g) : g;
     F.glFlush = () => { if (F.gl) glSceneFlush(g); };
-    const row = F.meadow ? this.meadowRow : F.city ? this.cityRow : F.mansion ? this.mansionRow : this.stoneRow;
+    const row = F.isle ? this.isleRow : F.meadow ? this.meadowRow : F.city ? this.cityRow : F.mansion ? this.mansionRow : this.stoneRow;
     const lensRow = this.farBlur(F);
     const voidRow = this.outerScenery(F);
     const vya = Math.floor((bd.y0 + camYt) / T), vyb = Math.floor((bd.y1 + camYt) / T) + 1;
@@ -149,7 +149,7 @@ export const mapRowMethods = {
     voidLights.length = 0;
     setManorRooms(mansion ? exp.mansion : null);   // 屋敷の屋根の種類（部屋ごと。ui/voidStage4.js）
     setCastleRooms(brothel ? exp.brothel?.castle : null);   // 城の屋根の種類（部屋ごと。ui/voidStage5.js）
-    const theme = cellarK > 0.98 ? null : voidThemeOf(map);
+    const theme = cellarK > 0.98 || F.isle ? null : voidThemeOf(map);
     const xa = Math.floor((bd.x0 + camX) / T) - 1, xb = Math.floor((bd.x1 + camX) / T) + 1;
     return (y) => {
       if (!theme) return;
@@ -162,11 +162,11 @@ export const mapRowMethods = {
   },
 
   // ---------------- どの種類の行でも使う、行の部品 ----------------
-  /** ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）と、拠点の野営地・魔法陣（2026-12-06。ui/camp3d.js） */
+  /** ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）と、拠点の飾り・置き物・魔法陣（2026-12-06。ui/camp3d.js） */
   landmarkRow(F, y) {
     const { map, gm, T, camX, camYt, time } = F;
     const marks = map.landmarks?.length || map.scenery?.length;
-    if (!marks && !map.camp) return;   // 名所も野営地も無いマップ：何もしない（2026-12-19）
+    if (!marks && !map.camp) return;   // 名所も拠点の飾りも無いマップ：何もしない（2026-12-19）
     const ff = F.farFade(y);
     if (ff <= 0) return;
     gm.save();

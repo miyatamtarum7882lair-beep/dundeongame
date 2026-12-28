@@ -78,7 +78,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     const p = exp.save.persistent;
     g.fillStyle = '#ffd6ec';
     g.textAlign = 'right';   // 2026-12-15：場所の名前は右上（地図の上）
-    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（野営地）', lw - 16, 12);
+    text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（星空の浮島）', lw - 16, 12);
     g.textAlign = 'left';
     drawHeroBars(g, hero, { B });
     g.font = `bold 14px ${B.ui.fontFamily}`;

@@ -1,5 +1,5 @@
 // File: src/ui/baseFixtures3d.js
-// 拠点の置き物を、テントと同じ立体で描く（2026-12-11 拠点の改修。docs/base-camp.md）。
+// 拠点の置き物を、東屋と同じ立体で描く（2026-12-11 拠点の改修。docs/base-camp.md）。2026-12-28：星空の浮島に合わせて、白い石と白木・金のふちに
 //   ui/camp3d.js の drawCampRow が、行ごとに（奥の行から）、その行のキャラより先に呼ぶ。
 //   fixture：exploration.startBase が map.camp.fixtures に積む { kind, x, y, id?, ... }（置き物のマス。絵の中身に要る値も）
 //   structure：dungeon/baseMap.js の飾り（祠・持ち場・道しるべ・燭台・天蓋の休憩所・ハートのアーチ）
@@ -27,8 +27,8 @@ import {
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { line } from './drawKit.js';
 
-const WOOD = { top: '#9a6a42', front: '#7a5232', side: '#5e3c22', dark: '#4a2e1a', light: '#c08a58' };
-const STONE = { top: '#a59ab4', front: '#8a7e9a', side: '#6c6280', dark: '#4e4660', light: '#c8bed6' };
+const WOOD = { top: '#f0e4d2', front: '#d8c6b4', side: '#ab9a9c', dark: '#7d6c7c', light: '#fff8ec' };   // 白木
+const STONE = { top: '#f3effb', front: '#cbc3e2', side: '#a59dc6', dark: '#7a719f', light: '#ffffff' };   // 白い石
 const GOLD = '#ffd36b';
 const PINK = '#ff9fd0';
 
@@ -37,7 +37,7 @@ const wob = (time, k = 1, f = 1.6) => Math.sin(time * f + k) ;
 // ---------------- 出立の広場 ----------------
 
 /**
- * 夢の門：石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、蔦にふさがれて錠前。抜けた門は、要石に金の星
+ * 夢の門：白い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、星の蔦にふさがれて錠前（中は、眠った夜空）。抜けた門は、要石に金の星
  *   2026-12-11 軽く：動かない正面（柱の正面・アーチ・要石・番号・蔦・入口の中）は、門の状態ごとに 1 度だけ絵にして、正面の向きに合わせて貼る。
  *   毎コマ描くのは、柱の上と横・石段・光・渦・ハート・星だけ
  */
@@ -61,8 +61,11 @@ function gateFront(f) {
   for (const sx of [-1, 1]) {
     const u0 = sx < 0 ? -R : IN, u1 = sx < 0 ? -IN : R;
     vRect(g, V, u0, 0, u1, AH, STONE.front);
-    for (let k = 1; k < 6; k++) { const h = k * (AH / 6); line(g, V(u0, h), V(u1, h), 'rgba(40,30,60,0.35)', GATE_SC); }
-    line(g, V(u0 + 1, 2), V(u0 + 1, AH), 'rgba(255,255,255,0.12)', 1.5 * GATE_SC);
+    vRect(g, V, u0 + 3, 12, u1 - 3, AH - 10, '#dcd5ee');   // 彫りこんだ面
+    line(g, V(u0 + 3, 12), V(u0 + 3, AH - 10), 'rgba(110,100,160,0.55)', 1.2 * GATE_SC);
+    line(g, V(u1 - 3, 12), V(u1 - 3, AH - 10), 'rgba(255,255,255,0.8)', 1.2 * GATE_SC);
+    for (const [h0, h1] of [[0, 8], [AH - 7, AH]]) { vRect(g, V, u0 - 2, h0, u1 + 2, h1, STONE.top); vRect(g, V, u0 - 2, h0 ? h0 - 2 : h1, u1 + 2, h0 ? h0 : h1 + 2, '#d8b25c'); }
+    line(g, V(u0 + 1, 2), V(u0 + 1, AH), 'rgba(255,255,255,0.6)', 1.5 * GATE_SC);
   }
   // 入口の中
   const inner = [V(-IN, 0), V(-IN, AH)];
@@ -70,28 +73,41 @@ function gateFront(f) {
   inner.push(V(IN, AH), V(IN, 0));
   const top = V(0, AH + IN), bot = V(0, 0);
   const grd = g.createLinearGradient(top.x, top.y, bot.x, bot.y);
-  grd.addColorStop(0, f.open ? col : '#2a2430');
-  grd.addColorStop(0.55, f.open ? mix(col, '#3a0c34', 0.6) : '#1e1824');
-  grd.addColorStop(1, f.open ? '#1a0618' : '#141018');
+  grd.addColorStop(0, f.open ? mix(col, '#ffffff', 0.12) : '#1c2050');
+  grd.addColorStop(0.55, f.open ? mix(col, '#2c1458', 0.5) : '#171a42');
+  grd.addColorStop(1, f.open ? '#1a0c3a' : '#101232');
   poly(g, inner, grd);
+  for (let i = 0; i < 22; i++) {   // 門の中の、小さな星
+    const p = V(((i * 37) % 40) - 20, 6 + ((i * 53) % 112));
+    if (Math.abs(p.x - ox) > (IN - 2) * GATE_SC) continue;
+    g.fillStyle = `rgba(255,255,255,${f.open ? 0.5 : 0.28})`;
+    g.beginPath(); g.arc(p.x, p.y, (i % 5 ? 0.6 : 1.1) * GATE_SC, 0, TAU); g.fill();
+  }
   if (!f.open) {   // 蔦：入口をふさぐ・錠前
     for (let k = 0; k < 6; k++) {
       const u0 = -IN + 3 + k * 8;
       const pts = [];
       for (let i = 0; i <= 10; i++) { const h = (i / 10) * (AH + IN * 0.6); pts.push(V(u0 + Math.sin(i * 1.3 + k) * 5, h)); }
-      polyline(g, pts, k % 2 ? '#3e6a3a' : '#4e7e44', 2.4 * GATE_SC);
+      polyline(g, pts, k % 2 ? '#3f4c86' : '#54659c', 2.2 * GATE_SC);
+      for (let i = 1; i < 10; i++) {   // 葉と、小さな星の花
+        const p = pts[i], sd = (i + k) % 2 ? 1 : -1;
+        g.fillStyle = (i + k) % 3 ? '#6f8abf' : '#8fa9d8';
+        g.beginPath(); g.ellipse(p.x + sd * 3.4 * p.s, p.y, 3.6 * p.s, 1.9 * p.s, sd * 0.6, 0, TAU); g.fill();
+        if ((i * 5 + k * 3) % 9 === 0) star(g, p, 3.6, k % 2 ? '#ffd0e6' : '#ffffff');
+      }
     }
-    padlock(g, V(0, 52), '#b8a6c4');
+    padlock(g, V(0, 52), '#e6c26a');
   }
   // アーチ（くさび石）と要石・番号
   archRing(g, V, IN, R, AH, STONE.front, STONE.top, true);
-  poly(g, [V(-8, AH + IN - 4), V(8, AH + IN - 4), V(10, AH + R + 4), V(-10, AH + R + 4)], f.cleared ? '#e8c060' : STONE.light);
-  label(g, V(0, AH + R - 2), String(f.no ?? ''), 12, f.cleared ? '#5a3a10' : '#3a2e48', 'rgba(255,255,255,0.25)');
-  // 柱にからむ蔦と、桃色の花
+  { const gold = []; for (let i = 0; i <= 20; i++) { const an = Math.PI - (i / 20) * Math.PI; gold.push(V(Math.cos(an) * (IN + 1.5), AH + Math.sin(an) * (IN + 1.5))); } polyline(g, gold, '#d8b25c', 1.6 * GATE_SC); }
+  poly(g, [V(-8, AH + IN - 4), V(8, AH + IN - 4), V(10, AH + R + 4), V(-10, AH + R + 4)], f.cleared ? '#f0cc70' : '#ffffff', '#c9a24e', GATE_SC);
+  label(g, V(0, AH + R - 2), String(f.no ?? ''), 12, f.cleared ? '#5a3a10' : '#4a3f7c', 'rgba(255,255,255,0.4)');
+  // 柱にからむ星の蔦と、桃色の花
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
       const p = V(sx * (R - 3 - (i % 2) * 4), 10 + i * 15);
-      g.fillStyle = i % 3 ? '#3e6a3a' : '#5a8a4a';
+      g.fillStyle = i % 3 ? '#7f9acb' : '#a8c0e4';
       g.beginPath(); g.ellipse(p.x, p.y, 5 * p.s, 3 * p.s, sx * 0.6, 0, TAU); g.fill();
       if (i % 2 === 0) { g.fillStyle = PINK; g.beginPath(); g.arc(p.x + sx * 3 * p.s, p.y - 2 * p.s, 2.4 * p.s, 0, TAU); g.fill(); }
     }
@@ -155,7 +171,7 @@ function archRing(g, V, IN, R, AH, fill, rim, joints = false, N = 9) {
     const a0 = Math.PI - (i / N) * Math.PI, a1 = Math.PI - ((i + 1) / N) * Math.PI;
     const q = [V(Math.cos(a0) * IN, AH + Math.sin(a0) * IN), V(Math.cos(a1) * IN, AH + Math.sin(a1) * IN), V(Math.cos(a1) * R, AH + Math.sin(a1) * R), V(Math.cos(a0) * R, AH + Math.sin(a0) * R)];
     poly(g, q, i % 2 ? fill : mix(fill, '#ffffff', 0.08));
-    if (joints) line(g, q[1], q[2], 'rgba(40,30,60,0.4)', Math.max(1, q[1].s));
+    if (joints) line(g, q[1], q[2], 'rgba(110,100,160,0.55)', Math.max(1, q[1].s));
   }
   if (rim) {
     const pts = [];
@@ -206,7 +222,7 @@ function drawWeaponRack(g, G, f, T, time) {
       g.beginPath(); g.roundRect(p.x - 5 * p.s, p.y - 6 * p.s, 10 * p.s, 12 * p.s, 3 * p.s); g.fill();
       line(g, Vf(u, 60), Vf(u, 76), '#6a4a30', w * 0.6);
     } else if (k === 'spear') {
-      line(g, Vf(u, 8), Vf(u, 96), '#8a5e3a', w);
+      line(g, Vf(u, 8), Vf(u, 96), '#7a4e3a', w);
       poly(g, [Vf(u - 3, 92), Vf(u, 108), Vf(u + 3, 92)], metal);
     } else if (k === 'bow') {
       const pts = [];
@@ -260,7 +276,7 @@ function drawMirror(g, G, f, T, time) {
   footShadow(g, G, cx, cy + 4, 24, 12);
   for (const u of [-14, 14]) box(g, G, cx + u - 3, cy - 8, cx + u + 3, cy + 8, 0, 6, WOOD.top, WOOD.front, WOOD.side);
   const V = vp(G, cx, cy);
-  for (const u of [-14, 14]) line(g, V(u, 6), V(u * 0.9, 40), '#6a4a30', Math.max(1.5, 3 * V(0, 0).s));
+  for (const u of [-14, 14]) line(g, V(u, 6), V(u * 0.9, 40), '#c9a24e', Math.max(1.5, 3 * V(0, 0).s));
   const C = 58, RX = 19, RY = 40;
   const oval = (rx, ry) => Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * TAU; return V(Math.cos(a) * rx, C + Math.sin(a) * ry); });
   poly(g, oval(RX + 4, RY + 4), '#c9963a');
@@ -287,11 +303,11 @@ function drawBoard(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
   footShadow(g, G, cx, cy + 4, 34, 12);
   for (const u of [-28, 24]) box(g, G, cx + u, cy - 3, cx + u + 4, cy + 3, 0, 92, WOOD.top, WOOD.front, WOOD.side);
-  box(g, G, cx - 30, cy - 2, cx + 30, cy + 2, 34, 82, WOOD.top, '#a8784a', WOOD.side);
+  box(g, G, cx - 30, cy - 2, cx + 30, cy + 2, 34, 82, WOOD.top, '#4a4a8e', WOOD.side);
   const V = vp(G, cx, cy + 2.5);
   // 屋根
-  poly(g, [V(-38, 88), V(38, 88), V(30, 104), V(-30, 104)], '#7a3a4a');
-  line(g, V(-38, 88), V(38, 88), '#c97a8a', Math.max(1, 2 * V(0, 0).s));
+  poly(g, [V(-38, 88), V(38, 88), V(30, 104), V(-30, 104)], '#6f8fe0');
+  line(g, V(-38, 88), V(38, 88), '#e6c26a', Math.max(1, 2 * V(0, 0).s));
   // 紙
   const papers = [[-22, 72, '#fff4e0', -0.06], [-4, 74, '#f0f6ff', 0.04], [12, 70, '#fff4e0', 0.08], [-18, 52, '#f6f0ff', 0.05], [2, 54, '#fff4e0', -0.04], [18, 50, '#f0f6ff', 0.02]];
   const pinkN = Math.min(papers.length, (f.inv ?? 0) + 0);
@@ -404,16 +420,15 @@ function drawTrainPillar(g, G, f, T, time) {
   orbit(true);
 }
 
-// ---------------- 焚き火・テントのまわり ----------------
+// ---------------- 東屋のまわり・桟橋 ----------------
 
-/** オルゴール：切り株の上の小箱。ふたの中で、小さな踊り子がまわる。音符がのぼる */
+/** オルゴール：白い石の小さな台の上の小箱。ふたの中で、小さな踊り子がまわる。音符がのぼる */
 function drawMusicBox(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
   footShadow(g, G, cx, cy + 4, 26, 12);
-  cyl(g, G, cx, cy, 18, 16, 0, 22, ['#8a5e3a', '#5a3a22'], '#c89a68');
-  const tp = G(cx, cy, 22);
-  g.strokeStyle = '#8a5e3a'; g.lineWidth = Math.max(0.8, tp.s);
-  for (const r of [5, 10]) { g.beginPath(); g.ellipse(tp.x, tp.y, r * tp.s, r * 0.42 * tp.s, 0, 0, TAU); g.stroke(); }
+  cyl(g, G, cx, cy, 15, 15, 0, 5, [STONE.front, STONE.dark], STONE.top);
+  cyl(g, G, cx, cy, 9, 9, 5, 17, [STONE.front, STONE.dark], null);
+  cyl(g, G, cx, cy, 18, 18, 17, 22, [STONE.top, STONE.side], STONE.light);
   boxRim(g, G, cx - 12, cy - 8, cx + 12, cy + 8, 22, 34, '#d8a0c8', '#a8507e', '#7a3a5e', GOLD);
   poly(g, [G(cx - 12, cy - 8, 34), G(cx + 12, cy - 8, 34), G(cx + 12, cy - 16, 52), G(cx - 12, cy - 16, 52)], '#c070a0');
   // 踊り子（まわる）
@@ -433,26 +448,40 @@ function drawMusicBox(g, G, f, T, time) {
   }
 }
 
-/** 帰り道：南を指す木の道しるべと、小さなランタン */
+/** 帰り道（桟橋の先）：雲の中へ下りていく、光る星の飛び石と、小さな道しるべ */
 function drawExitPath(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
-  footShadow(g, G, cx, cy + 2, 18, 10);
-  box(g, G, cx - 3, cy - 3, cx + 3, cy + 3, 0, 74, WOOD.top, WOOD.front, WOOD.side);
-  const V = vp(G, cx, cy + 4);
-  poly(g, [V(-26, 48), V(18, 48), V(28, 39), V(18, 30), V(-26, 30)], '#c09460', '#6a4428', Math.max(1, V(0, 0).s));
-  label(g, V(-3, 39), '帰り道', 10, '#3a2210', 'rgba(255,240,210,0.4)');
-  const lp = V(0, 80);
-  airGlow(g, lp, 30, '255,200,150', 0.35 + 0.05 * wob(time));
-  g.fillStyle = '#ffe0c0';
-  g.beginPath(); g.roundRect(lp.x - 5 * lp.s, lp.y - 7 * lp.s, 10 * lp.s, 13 * lp.s, 2 * lp.s); g.fill();
+  // 飛び石：手前（南）ほど低く、うすく
+  for (let i = 5; i >= 0; i--) {
+    const y = cy + 34 + i * 34, h = -8 - i * 17 + 2 * Math.sin(time * 0.9 + i * 1.1), a = 1 - i * 0.15;
+    const c = G(cx, y, h);
+    g.save();
+    g.globalAlpha *= a;
+    groundGlow(g, c, 40, '255,236,186', 0.4);
+    const pts = (r, dh) => Array.from({ length: 10 }, (_, k) => { const an = -Math.PI / 2 + (k / 10) * TAU, rr = k % 2 ? r * 0.6 : r; return G(cx + Math.cos(an) * rr * 1.25, y + Math.sin(an) * rr, h + dh); });
+    poly(g, pts(19, -5), '#a08ad0');
+    poly(g, pts(19, 0), '#fff2c4', '#e6c26a', Math.max(1, 1.6 * c.s));
+    g.restore();
+  }
+  // 道しるべ（桟橋の右わき。まん中は、あけておく）
+  const px = cx - 20;
+  footShadow(g, G, px, cy + 2, 12, 7, 0.24);
+  cyl(g, G, px, cy, 3.4, 3, 0, 64, [STONE.light, STONE.side], STONE.top, 8);
+  const V = vp(G, cx, cy + 3.6);
+  poly(g, [V(-32, 60), V(24, 60), V(34, 50), V(24, 40), V(-32, 40)], '#fbf8ff', '#d8b25c', Math.max(1, 1.6 * V(0, 0).s));
+  label(g, V(-3, 50), '帰り道', 11, '#4a3f7c', 'rgba(255,255,255,0.5)');
+  const lp = V(-20, 72 + 1.5 * wob(time));
+  airGlow(g, lp, 28, '255,232,180', 0.45);
+  star(g, lp, 6.5, '#ffe9a8');
 }
 
 /** レベルもどし薬：小さな丸テーブルの上に、金色の大きな小瓶 */
 function drawLevelPotion(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
   footShadow(g, G, cx, cy + 4, 22, 10);
-  cyl(g, G, cx, cy, 5, 4, 0, 26, ['#8a5e3a', '#5a3a22'], null);
-  cyl(g, G, cx, cy, 18, 18, 26, 30, ['#a8784a', '#6a4428'], '#c89a68');
+  cyl(g, G, cx, cy, 12, 11, 0, 5, [STONE.front, STONE.dark], STONE.top);
+  cyl(g, G, cx, cy, 5, 4, 5, 26, [STONE.top, STONE.side], null);
+  cyl(g, G, cx, cy, 18, 18, 26, 30, [STONE.top, STONE.side], STONE.light);
   const p = G(cx, cy, 44 + 2 * Math.sin(time * 1.4));
   airGlow(g, p, 40, '255,210,110', 0.4 + 0.06 * wob(time));
   g.fillStyle = 'rgba(255,240,200,0.45)';
@@ -659,7 +688,7 @@ function drawStation(g, G0, s, T, time) {
 }
 
 /**
- * エロ味方の家具（いなくなった仲間のテントの入口の前に、勝手に置かれる）。調べると、その子と話す
+ * エロ味方の家具（いなくなった仲間の東屋の入口の前に、勝手に置かれる）。調べると、その子と話す
  *   メイドちゃん：お茶の席（フリルのクロス・ポット・カップふたつ・ケーキスタンド・湯気）
  *   ギャルちゃん：鏡台（ハートの鏡を電球が囲む・化粧品・きらきら）
  *   チャイナさん：施術台（黒い台に紫の縁・たたんだタオル・香炉の煙）
@@ -737,60 +766,64 @@ function drawAllyNook(g, G0, f, T, time) {
 
 // ---------------- 祠・道しるべ・浸食の飾り ----------------
 
-/** 雪辱の祠：低い石垣の上に、石の鳥居。しめ縄に桃色の房と、紙のハート。両脇に灯籠 */
+/** 雪辱の祠（祭壇の、すぐ奥）：低い石垣の上に、星の玉をのせた柱の列。金の鎖にハート。まん中に「雪辱」の額。うしろの夢の門が見えるように、低く */
 function drawShrine(g, G, s, T, time) {
   const x0 = s.x * T + 6, x1 = (s.x + s.w) * T - 6;
-  const y0 = s.y * T + 10, y1 = (s.y + 1) * T - 14;
-  const cx = (x0 + x1) / 2;
-  boxRim(g, G, x0, y0, x1, y1, 0, 22, STONE.top, STONE.front, STONE.side, STONE.light);
-  for (let i = 1; i < 6; i++) { const x = x0 + ((x1 - x0) * i) / 6; line(g, G(x, y1, 0), G(x, y1, 22), 'rgba(40,30,60,0.35)', Math.max(1, G(x, y1, 0).s)); }
-  // 鳥居（石）
-  const P0 = x0 + 34, P1 = x1 - 34, H = 150;
-  for (const px of [P0, P1]) cyl(g, G, px, (y0 + y1) / 2, 8, 7, 22, H, [STONE.front, STONE.dark], STONE.top, 10);
-  box(g, G, P0 - 26, y0 + 2, P1 + 26, y1 - 2, H, H + 10, STONE.top, STONE.front, STONE.side);
-  box(g, G, P0 - 8, y0 + 4, P1 + 8, y1 - 4, H - 30, H - 22, STONE.top, STONE.front, STONE.side);
-  const V = vp(G, cx, y1 - 4);
-  // 額（雪辱）
-  vRect(g, V, -16, H - 22, 16, H, '#3a2458', GOLD, Math.max(1, V(0, 0).s));
-  label(g, V(0, H - 11), '雪辱', 10, GOLD, 'rgba(0,0,0,0.4)');
-  // しめ縄と、桃色の房・紙のハート
-  const half = (P1 - P0) / 2;
-  const rope = [];
-  for (let i = 0; i <= 20; i++) { const u = -half + (i / 20) * half * 2; rope.push(V(u, H - 40 - Math.sin((i / 20) * Math.PI) * 12)); }
-  polyline(g, rope, '#e8d8a8', Math.max(2, 4 * rope[0].s));
-  for (let i = 2; i < 20; i += 3) {
-    const p = rope[i];
-    const sw = Math.sin(time * 1.1 + i) * 2 * p.s;
-    line(g, p, { x: p.x + sw, y: p.y + 16 * p.s }, '#ff9fd0', Math.max(1, 2 * p.s));
-    if (i % 2) heart(g, { x: p.x + sw, y: p.y + 20 * p.s, s: p.s }, 3.4, '#fff0f8');
+  const y0 = s.y * T + 14, y1 = (s.y + 1) * T - 14;
+  const cx = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+  boxRim(g, G, x0, y0, x1, y1, 0, 18, STONE.top, STONE.front, STONE.side, GOLD);
+  const V = vp(G, cx, y1 + 0.4);
+  for (let i = 0; i < 6; i++) {   // 石垣の面の、ハートの透かし彫り
+    const u = -((x1 - x0) / 2) + ((x1 - x0) * (i + 0.5)) / 6;
+    heart(g, V(u, 9), 4, 'rgba(120,106,172,0.55)');
   }
-  // 灯籠
-  for (const lx of [x0 + 10, x1 - 10]) {
-    const ly = (y0 + y1) / 2;
-    box(g, G, lx - 6, ly - 6, lx + 6, ly + 6, 22, 52, STONE.top, STONE.front, STONE.side);
-    box(g, G, lx - 9, ly - 9, lx + 9, ly + 9, 52, 66, STONE.top, STONE.front, STONE.side);
-    const lp = G(lx, ly + 9, 59);
-    airGlow(g, lp, 26, '255,150,200', 0.45 + 0.06 * Math.sin(time * 1.3 + lx));
-    g.fillStyle = '#ffd0e6'; g.fillRect(lp.x - 4 * lp.s, lp.y - 4 * lp.s, 8 * lp.s, 8 * lp.s);
-    poly(g, [G(lx - 12, ly + 12, 66), G(lx + 12, ly + 12, 66), G(lx, ly, 78)], STONE.top);
+  const n = 7, H = 70;
+  const px = Array.from({ length: n }, (_, i) => x0 + 12 + ((x1 - x0 - 24) * i) / (n - 1));
+  for (let i = 0; i < n; i++) {
+    if (i === 3) continue;   // まん中は、額
+    cyl(g, G, px[i], ym, 7, 6, 18, 23, [STONE.light, STONE.side], STONE.top, 8);
+    cyl(g, G, px[i], ym, 4.4, 3.8, 23, H - 5, [STONE.light, STONE.side], null, 8);
+    cyl(g, G, px[i], ym, 4.6, 7, H - 5, H, [STONE.light, STONE.side], STONE.top, 8);
+    const lp = G(px[i], ym, H + 8);
+    airGlow(g, lp, 24, '255,196,226', 0.42 + 0.05 * Math.sin(time * 1.2 + i));
+    g.fillStyle = '#fff2fa'; g.beginPath(); g.arc(lp.x, lp.y, 6 * lp.s, 0, TAU); g.fill();
+    heart(g, lp, 3.2, '#ff8cc0');
   }
+  // 鎖とハート
+  for (let i = 0; i < n - 1; i++) {
+    const a = i === 3 ? cx + 24 : px[i], b = i === 2 ? cx - 24 : px[i + 1];
+    const pts = Array.from({ length: 9 }, (_, k) => G(a + ((b - a) * k) / 8, ym + 4, H - 8 - Math.sin((k / 8) * Math.PI) * 13));
+    polyline(g, pts, GOLD, Math.max(1, 1.8 * pts[0].s));
+    const m = pts[4];
+    heart(g, { x: m.x + Math.sin(time * 1.1 + i) * m.s, y: m.y + 6 * m.s, s: m.s }, 4.4, i % 2 ? '#ff9fd0' : '#fff0f8');
+  }
+  // 額：アーチのついた石の板
+  box(g, G, cx - 25, ym - 5, cx + 25, ym + 5, 18, 66, STONE.top, STONE.front, STONE.side);
+  const W = vp(G, cx, ym + 5.4), arc = [W(-25, 66)];
+  for (let k = 1; k < 12; k++) { const an = Math.PI - (k / 12) * Math.PI; arc.push(W(Math.cos(an) * 25, 66 + Math.sin(an) * 20)); }
+  arc.push(W(25, 66));
+  poly(g, arc, STONE.top);
+  polyline(g, arc, GOLD, Math.max(1.2, 2.2 * arc[0].s));
+  vRect(g, W, -20, 30, 20, 60, '#3a3878', GOLD, Math.max(1, 1.6 * arc[0].s));
+  label(g, W(0, 45), '雪辱', 14, '#ffe9a8', 'rgba(20,14,60,0.6)');
+  heart(g, W(0, 75), 5.4, '#ff8cc0');
 }
 
-/** 道しるべ：はじめの場所のとなり。4 枚の板（↑夢の門・←雪辱の祠・→仲間のテント・↙面影の間） */
+/** 道しるべ：はじめの場所のとなり。4 枚の板（↑夢の門・←雪辱の祠・→仲間の東屋・↙面影の間） */
 function drawSignpost(g, G, s, T, time) {
   const cx = s.x * T + T / 2, cy = s.y * T + T / 2;
   footShadow(g, G, cx, cy + 2, 18, 10);
   box(g, G, cx - 3, cy - 3, cx + 3, cy + 3, 0, 108, WOOD.top, WOOD.front, WOOD.side);
   const V = vp(G, cx, cy + 4);
   const boards = [
-    [98, 1, '↑ 夢の門', 0], [80, -1, '← 雪辱の祠', 1], [62, 1, '仲間のテント →', 2], [44, -1, '↙ 面影の間', 3]
+    [98, 1, '↑ 夢の門', 0], [80, -1, '← 雪辱の祠', 1], [62, 1, '仲間の東屋 →', 2], [44, -1, '↙ 面影の間', 3]
   ];
   for (const [h, dir, text, i] of boards) {
     const u0 = dir > 0 ? -10 : -40, u1 = dir > 0 ? 40 : 10;
     const tip = dir > 0 ? u1 + 7 : u0 - 7;
     const q = dir > 0 ? [V(u0, h + 7), V(u1, h + 7), V(tip, h), V(u1, h - 7), V(u0, h - 7)] : [V(u1, h + 7), V(u0, h + 7), V(tip, h), V(u0, h - 7), V(u1, h - 7)];
-    poly(g, q, ['#c09460', '#b88a58', '#c89a68', '#b08452'][i], '#6a4428', Math.max(0.8, V(0, 0).s));
-    label(g, V((u0 + u1) / 2, h), text, 8.5, '#3a2210', 'rgba(255,240,210,0.35)');
+    poly(g, q, ['#fdfaff', '#f3eefc', '#fdfaff', '#f3eefc'][i], '#d8b25c', Math.max(0.8, 1.4 * V(0, 0).s));
+    label(g, V((u0 + u1) / 2, h), text, 8.5, '#4a3f7c', 'rgba(255,255,255,0.4)');
   }
   heart(g, V(0, 114 + 2 * Math.sin(time)), 4, '#ff9fd0');
 }
@@ -902,7 +935,7 @@ export const FIXTURE_KINDS = new Set(Object.keys(FIXTURES));
 export function drawFixture(g, G, f, T, time) {
   FIXTURES[f.kind]?.(g, G, f, T, time);
 }
-/** 野営地の飾り（camp3d の structures のうち、ここで描くもの） */
+/** 拠点の飾り（structures のうち、ここで描くもの） */
 const STRUCTS = { shrine: drawShrine, signpost: drawSignpost, station: drawStation, candelabra: drawCandelabra, canopy: drawCanopy, heartArch: drawHeartArch };
 export function drawExtraStructure(g, G, s, T, time) {
   const fn = STRUCTS[s.kind];

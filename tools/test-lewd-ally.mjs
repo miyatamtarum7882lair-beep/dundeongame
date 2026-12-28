@@ -74,7 +74,7 @@ function setup(id = 'maidAlly', { join = true, stageId = 'district' } = {}) {
   charmGirls(q);
   assert.deepEqual(availableLewdAllies(q, B), ['loverAlly'], '仲間がそろっていても、恋人ねこちゃんは来る');
 }
-// ---- 拠点：いなくなった仲間のテントの前に立つ ----
+// ---- 拠点：いなくなった仲間の東屋の前に立つ ----
 {
   const save = createDefaultSave();
   const exp = new Exploration(B, save);

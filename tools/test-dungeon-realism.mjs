@@ -166,6 +166,6 @@ for (const terrain of Object.keys(WANT)) {
 
 // 作りこみのないマップ（ほかのステージ・決まった見た目）には出さない
 assert.equal(realismOf({ stageId: 'meadow', terrain: 'stone' }), null);
-assert.equal(realismOf({ stageId: 'dungeon', terrain: 'stone', look: 'camp' }), null);
+assert.equal(realismOf({ stageId: 'dungeon', terrain: 'stone', look: 'isle' }), null);
 assert.equal(realismOf({ stageId: 'dungeon', terrain: 'forest' }), null);
 console.log('dungeon realism ok', JSON.stringify(report));

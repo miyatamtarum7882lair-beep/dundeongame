@@ -112,29 +112,6 @@ function dirtTile(T, v, mask) {
     if (!(mask & 4)) for (let yy = 8; yy < T; yy += 10) tuft(T - rt - 1, yy + r() * 3);
   });
 }
-/** 拠点の浸食の花びら（2026-12-11 軽く：毎コマ描かず、地面のマスの絵に重ねる 1 枚の絵）。inv：浸食の段・v：模様 */
-function petalTile(T, inv, v) {
-  return cached(`petal:${T}:${inv}:${v}`, T, T, (g) => {
-    let n = 0;
-    const r = () => tileHash(v, n++, 2203 + inv);
-    const k = 2 + inv * 2;
-    for (let i = 0; i < k; i++) {
-      const x = 6 + r() * (T - 12), y = 6 + r() * (T - 12);
-      g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2);
-      g.fillStyle = i % 2 ? 'rgba(255,150,200,0.85)' : 'rgba(255,200,225,0.9)';
-      g.beginPath(); g.ellipse(0, 0, 5, 2.6, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-    }
-    if (inv >= 2 && v % 3 === 0) {   // ハートの形に落ちた花びら
-      const cx = T * (0.3 + 0.4 * r()), cy = T * (0.3 + 0.4 * r()), s = 7;
-      g.fillStyle = 'rgba(255,110,180,0.75)';
-      g.beginPath(); g.moveTo(cx, cy + s * 0.9);
-      g.bezierCurveTo(cx - s * 1.25, cy + s * 0.05, cx - s * 0.75, cy - s * 0.95, cx, cy - s * 0.35);
-      g.bezierCurveTo(cx + s * 0.75, cy - s * 0.95, cx + s * 1.25, cy + s * 0.05, cx, cy + s * 0.9);
-      g.fill();
-    }
-  });
-}
 
 function flowerTile(T, v) {
   return cached(`flower:${T}:${v}`, T, T, (g) => {
@@ -371,7 +348,7 @@ export function treeAt(map, x, y) {
   if (inside) {
     if (map.tiles[y * map.w + x] !== TILE.WALL) return false;
     const d = map.deco[y * map.w + x];
-    if (d === DECO.WATER || d === DECO.HEDGE || d === DECO.TABLE || d === DECO.CAMP) return false;   // CAMP：拠点の野営地のテントなど（2026-12-06）
+    if (d === DECO.WATER || d === DECO.HEDGE || d === DECO.TABLE) return false;
     if (map.height?.[y * map.w + x] < 0) return false;   // 2026-12-18：地下の柱（ほら穴の中の土の柱・太い根）は、木ではない
     // 森の奥（床にとなり合わない壁）は、ところどころ間を空ける（木が詰まりすぎないように）
     if (!map.edge[y * map.w + x] && tileHash(x, y, 63) < 0.4) return false;
@@ -409,7 +386,7 @@ export function meadowGroundSig(map, x, y, softDim) {
   let path = 0;
   if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
   const lit = map.visible[i] || (softDim && !(map.under && map.height?.[i] < 0)) ? 1 : 0;   // 見えていない所の暗さを、マスの絵に入れるとき（地下・まとめて暗くしないとき）
-  return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 13 | map.tiles[i] << 23 | Math.min(4, map.camp?.invasion ?? 0) << 25;   // 置き物の番号は 127 まで（tools/test-floor-ring.mjs）
+  return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 13 | map.tiles[i] << 23;   // 置き物の番号は 127 まで（tools/test-floor-ring.mjs）
 }
 
 /** 床のマス 1 つぶんの、止まった絵（右の木の影の、はみ出しも） */
@@ -432,7 +409,6 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
     if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }
-    if (inside && d === DECO.CAMP) { g.drawImage(grassTile(T, v), x * T, y * T); return; }   // 野営地のテント・焚き火の下（2026-12-06）：ふつうの芝
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
     g.drawImage(grassTile(T, v, softDim ? 0 : 1), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
     if (treeAt(map, x, y)) {
@@ -460,8 +436,6 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
       g.fillRect(px, py, T, T);
     }
   }
-  const inv = map.camp?.invasion ?? 0;   // 拠点の浸食（2026-12-11）：花びらは、地面の絵の上に
-  if (inv >= 1 && tileHash(x, y, 907) < [0, 0.18, 0.3, 0.45, 0.6][Math.min(4, inv)]) g.drawImage(petalTile(T, Math.min(4, inv), Math.floor(tileHash(x, y, 911) * 6)), px, py);
   if (!softDim && !map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
 }
 

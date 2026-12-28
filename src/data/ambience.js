@@ -43,7 +43,7 @@ export const AMBIENCE = {
     flowerField: [[['grassWind', 0.6], ['birds', 0.7, { at: 'day' }], ['crickets', 0.5, { at: 'night' }]]],
     boss: [[['leafWind', 0.6], ['crickets', 0.5]], [[OWL, 0.4, [16, 40], { lp: 2200 }]]]
   },
-  camp: { _: [[['campfire', 0.9], ['crickets', 0.35], ['leafWind', 0.25]], [[OWL, 0.25, [40, 90], { lp: 1800 }]]] },
+  isle: { _: [[['campfire', 0.5], ['grassWind', 0.45, { lp: 2400 }], ['windBells', 0.3]]] },   // 拠点の浮島：高い所の風・星の火・どこかの風鈴（2026-12-28。虫やふくろうは、雲の上にはいない）
   district: {
     _: [[['hallCrowd', 0.6, { lp: 1200 }]]],
     plaza: [[['hallCrowd', 0.6, { lp: 1500 }], ['brook', 0.5]], [['churchBell', 0.25, [60, 130], { lp: 1500 }]]],

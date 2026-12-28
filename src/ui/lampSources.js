@@ -12,6 +12,7 @@ import { glSceneActive, glQuad, glFx } from './glScene.js';
 import { poly } from './drawKit.js';
 import { meltAt } from './wallMelt.js';
 import { districtIndoor, drawDistrictWall } from './districtView.js';
+import { isleLook } from './isle/tint.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
 // ---------------- 壁の絵の、光っている所 ----------------
@@ -204,25 +205,33 @@ export function lampRow(g, map, terrain, y, { T, P, camX, camY, hero, fade = 1, 
   }
 }
 
-/** 拠点の野営地の灯り：焚き火（地面に、ゆれる広い明かり）・ランタンの街灯・祠・魔法陣。at(wx, wy, h)：画面の点 */
+/** 拠点の灯り：星の火（床に、ゆれる広い明かり）・星の灯り・東屋・祠・星のびんと小舟・星の木・開いている門・魔法陣。at(wx, wy, h)：画面の点 */
 export function campLights(map, { T, at, k, time }) {
   const C = map.camp, out = [];
   if (!C) return out;
+  const L = isleLook(C.invasion ?? 0), rgb = (c) => c.map(Math.round).join(',');   // 浸食が進むと、灯りも桃色がかる
+  const fire = rgb(L.fire), lamp = rgb(L.lamp);
   const put = (x, y, h, r, ry, i, col, glow) => { const q = at(x * T, y * T, h); if (q.z == null || q.z > 1) out.push({ x: q.x, y: q.y, r: T * r * q.s * k, ry: T * ry * q.s * k, i, col, glow }); };
   if (C.fire) {
-    const fl = 1 + 0.05 * Math.sin(time * 7.3) + 0.04 * Math.sin(time * 11.9 + 1);
-    const col = (C.invasion ?? 0) >= 3 ? '255,140,170' : '255,170,96';   // 浸食が進むと、炎も桃色がかる
-    put(C.fire.x + 0.5, C.fire.y + 0.7, 0, 5.4 * fl, 3.1 * fl, 0.9, col, 0.14);
-    put(C.fire.x + 0.5, C.fire.y + 0.5, 34, 1.7 * fl, 1.7 * fl, 0.8, col, 0.22);
+    const fl = 1 + 0.03 * Math.sin(time * 1.7) + 0.02 * Math.sin(time * 2.9 + 1);
+    put(C.fire.x + 0.5, C.fire.y + 0.7, 0, 4.4 * fl, 2.6 * fl, 0.4, fire, 0.05);
+    put(C.fire.x + 0.5, C.fire.y + 0.5, 60, 1.5 * fl, 1.5 * fl, 0.5, fire, 0.1);
   }
   for (const s of C.structures ?? []) {
-    if (s.kind === 'lamp') { put(s.x + 0.5, s.y + 0.8, 0, 2.7, 1.6, 0.75, '255,206,146', 0.09); put(s.x + 0.5, s.y + 0.5, 118, 1.3, 1.3, 0.7, '255,214,160', 0.18); }
-    else if (s.kind === 'shrine' || s.kind === 'candles') put(s.x + (s.w ?? 1) / 2, s.y + (s.h ?? 1), 20, 1.8, 1.2, 0.6, '255,170,200', 0.1);
-    else if (s.kind === 'tent') put(s.x + (s.w ?? 1) / 2, s.y + (s.h ?? 1) + 0.2, 16, 1.6, 0.9, 0.4, '255,200,150', 0.06);
+    const cx = s.x + (s.w ?? 1) / 2, y1 = s.y + (s.h ?? 1);
+    if (s.kind === 'lamp') { put(cx, s.y + 0.8, 0, 2.3, 1.4, 0.38, lamp, 0.03); put(cx, s.y + 0.5, 113, 1.1, 1.1, 0.2, lamp, 0.05); }
+    else if (s.kind === 'shrine') put(cx, y1, 20, 2.4, 1.3, 0.4, '255,196,222', 0.06);
+    else if (s.kind === 'candelabra') put(cx, y1, 20, 1.8, 1.2, 0.6, '255,170,200', 0.1);
+    else if (s.kind === 'pavilion') put(cx, y1 + 0.1, 24, 1.6, 1.1, 0.18, lamp, 0.01);
+    else if (s.kind === 'starTree') put(cx, s.y + 0.5, 108, 1, 1, 0.08, lamp, 0.01);
+    else if (s.kind === 'starJar') put(cx, s.y + 0.6, 26, 1.3, 1, 0.3, lamp, 0.05);
+    else if (s.kind === 'boat') put(cx, s.y + 1, 120, 1.2, 1.2, 0.4, lamp, 0.1);
   }
+  for (const f of C.fixtures ?? []) if (f.kind === 'door' && f.open) put(f.x + 0.5, f.y + 1, 40, 1.5, 1.4, 0.4, hexRgb(f.color), 0.1);
   for (const c of C.circles ?? []) put(c.x + 0.5, c.y + 0.5, 0, 1.8, 1.1, 0.6, '255,150,220', 0.1);
   return out;
 }
+const hexRgb = (h) => { const n = parseInt(String(h ?? '#ff9dcc').slice(1, 7), 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; };
 
 // ---------------- 光の一覧 ----------------
 /** 光の場に渡す灯り。view：壁の絵を借りる DungeonView（drawCityWall） */

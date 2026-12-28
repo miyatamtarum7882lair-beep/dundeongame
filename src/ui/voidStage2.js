@@ -221,7 +221,6 @@ const SETS = {
 
 /** 木のかわりに景色を描くか（森の奥・マップの外だけ。床にとなり合う木はそのまま）：種類の名前か null */
 export function meadowSceneryAt(map, x, y) {
-  if (map.look === 'camp') return null;
   const set = SETS[map.terrain] ?? SETS.meadow;
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
   if (inside && map.edge[y * map.w + x]) return null;

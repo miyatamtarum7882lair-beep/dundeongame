@@ -1,6 +1,6 @@
 // File: tools/test-lover-ally.mjs
 // 2026-12-12：恋人ねこちゃん（エロ味方・4 人目。battle/combatLewdAllyLover.js）
-//   魔性の子が増えると勇者のテントの前に来る・恋人の段（「すき」で仲間の穢れ・恋人宣言で加護が遅れる）・浮気のやきもち・
+//   魔性の子が増えると勇者の東屋の前に来る・恋人の段（「すき」で仲間の穢れ・恋人宣言で加護が遅れる）・浮気のやきもち・
 //   泥棒猫（仲間を追い払う）・キスマーク・うしろからぎゅー・デート（選択肢）・拠点に戻るたびの仲間への悪い影響・掛け合い
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
@@ -22,7 +22,7 @@ for (const comp of ['priest', 'mage', 'monk']) {
 }
 assert.ok(ALLY_ON_CAUGHT[ID]?.drain?.length && ALLY_RETORT[ID]?.climax?.length);
 
-// ---- 拠点：魔性の子が増えると、勇者のテントの前に来る（仲間がそろっていても） ----
+// ---- 拠点：魔性の子が増えると、勇者の東屋の前に来る（仲間がそろっていても） ----
 {
   const save = createDefaultSave();
   const exp = new Exploration(B, save);
@@ -32,9 +32,9 @@ assert.ok(ALLY_ON_CAUGHT[ID]?.drain?.length && ALLY_RETORT[ID]?.climax?.length);
   assert.equal(charmedCount(save.persistent), B.lewdAllies.lover.appearAt);
   exp.startBase('camp');
   const u = exp.units.find((x) => x.kind === 'buddy' && x.speciesId === ID);
-  assert.ok(u, '勇者のテントの前に来た');
-  assert.ok(u.baseSpot !== 'home' || (u.tx <= 11 && u.ty >= 13), '勇者のテントのそば（2026-12-19：または、野営地のほかの場所）');
-  assert.equal(u.baseSpot, 'home', 'はじめて来たときは、勇者のテントの前');
+  assert.ok(u, '勇者の東屋の前に来た');
+  assert.ok(u.baseSpot !== 'home' || (u.tx <= 11 && u.ty >= 13), '勇者の東屋のそば（2026-12-19：または、浮島のほかの場所）');
+  assert.equal(u.baseSpot, 'home', 'はじめて来たときは、勇者の東屋の前');
   assert.ok(exp.units.some((x) => x.kind === 'buddy' && x.speciesId === 'priest'), '仲間もいる');
   assert.ok(baseTodo(save.persistent, B).newAllies.includes(ID), '新しく来た子として知らせる');
   { lewdAllyState(save.persistent, ID).met = true; let home = 0; for (let i = 0; i < 40; i++) { exp.startBase('camp'); if (exp.units.find((x) => x.speciesId === ID)?.baseSpot === 'home') home += 1; } assert.ok(home >= 3 && home < 40, `いつもの場所にも、ほかの場所にもいる（${home}/40）`); }

@@ -50,7 +50,13 @@ for (const [st, maps] of Object.entries(ATMOS)) for (const [id, M] of Object.ent
 // 4. マップ → 表の引き方・階が進むと時刻が進む・決めた時刻は動かない
 assert.deepEqual(atmosKeyOf({ stageId: 'mansion', mansionLook: 'library' }), ['mansion', 'library']);
 assert.deepEqual(atmosKeyOf({ stageId: 'brothel', castleLook: 'throne' }), ['brothel', 'throne']);
-assert.deepEqual(atmosKeyOf({ look: 'camp', stageId: 'dungeon' }), ['camp', '_']);
+assert.deepEqual(atmosKeyOf({ look: 'isle', stageId: 'dungeon' }), ['isle', '_']);
+// 拠点の浮島：浸食が進むほど、桃色の夜へ（明るさは、はじめと変わらず見やすいまま）
+const isle = [0, 1, 2, 3, 4].map((invasion) => atmosSpecOf({ look: 'isle', camp: { invasion } }, 1));
+assert.deepEqual(isle[0].amb, TIMES.starNight.amb);
+assert.deepEqual(isle[4].amb, ATMOS.isle._.pink.amb);
+for (let k = 1; k < 5; k++) { assert.ok(isle[k].amb[0] > isle[k - 1].amb[0] && isle[k].amb[2] < isle[k - 1].amb[2], `浸食 ${k}：桃色へ`); assert.ok(lum(isle[k].amb) >= 180); }
+assert.deepEqual(TIMES.starNight.amb, [202, 198, 232], '浸食の色を混ぜても、もとの表は変わらない');
 assert.equal(atmosKeyOf({ stageId: 'unknown', terrain: 'x' }), null);
 assert.equal(atmosSpecOf({ stageId: 'unknown' }, 1), null);
 const at = (floor) => atmosSpecOf({ stageId: 'meadow', terrain: 'meadow' }, floor).time;

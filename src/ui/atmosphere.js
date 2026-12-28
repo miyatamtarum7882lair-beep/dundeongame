@@ -36,7 +36,7 @@ export const winSky = { on: false, id: 'night', sky: ['#120e30', '#2a2050', '#4a
 /** このコマの景色（表に無いマップは null）。map.light：窓・天井の光の向きと色（ui/dungeonRealism.js が使う） */
 export function atmosFrame(map, floor) {
   if (!map) { winSky.on = false; return null; }
-  const key = `${floor}:${map.terrain}:${map.mansionLook ?? ''}:${map.castleLook ?? ''}:${map.look ?? ''}`;
+  const key = `${floor}:${map.terrain}:${map.mansionLook ?? ''}:${map.castleLook ?? ''}:${map.look ?? ''}:${map.camp?.invasion ?? ''}`;
   let e = specs.get(map);
   if (!e || e.key !== key) {
     const A = atmosSpecOf(map, floor);
@@ -755,6 +755,7 @@ const AIR = {
   dust: { h: [10, 130], fall: -2, wind: 0.12, sway: 0.35, size: 1.5, cols: ['key'], a: 0.55, shape: 'dot', glow: true },
   pollen: { h: [6, 110], fall: -4, wind: 0.4, sway: 0.7, size: 1.8, cols: ['#ffe6a8', '#ffd0e4', '#fff6d8'], a: 0.65, shape: 'dot', glow: true },
   firefly: { h: [16, 66], fall: 0, wind: 0.02, sway: 1.5, size: 2.6, cols: ['#dcff96', '#ffb4dc', '#f4ffc0'], a: 1, shape: 'fly', glow: true },
+  stardust: { h: [6, 170], fall: -7, wind: 0.1, sway: 0.6, size: 1.5, cols: ['#fff2c0', '#dfe6ff', '#ffd0ea'], a: 0.8, shape: 'dot', glow: true },   // 拠点の浮島：ゆっくり舞いあがる星の粉（2026-12-28）
   ember: { h: [4, 140], fall: -26, wind: 0.25, sway: 0.5, size: 1.8, cols: ['#ffb060', '#ff7a5a', '#ffd890'], a: 0.9, shape: 'dot', glow: true },
   heart: { h: [8, 130], fall: -9, wind: 0.08, sway: 0.7, size: 5, cols: ['#ff9ccc', '#ffc4e0'], a: 0.6, shape: 'heart', glow: true },
   steam: { h: [4, 120], fall: -12, wind: 0.1, sway: 0.5, size: 44, cols: ['#fff0f6'], a: 0.13, shape: 'puff' },
@@ -886,7 +887,7 @@ const fA = {}, fB = {};
  * 光の場：まわりの明るさ ＋ 灯り → 画面に掛け算。そのあと、灯りのにじみ（glow）を足す
  *   lights：{ x, y, r, ry, i（強さ）, col, glow }。amb：まわりの明るさ [r, g, b]。hz：外のマップの地平（空は、先に明るくしてある）
  */
-export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = null, hz = 0, lift = 0 } = {}) {
+export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = null, hz = 0, lift = 0, vig = 1 } = {}) {   // vig：画面のふちの暗さ（0〜1）
   if (!canMake()) return;
   const W = Math.ceil(lw / Q), H = Math.ceil(lh / Q);
   const f = small(fA, W, H);
@@ -931,7 +932,7 @@ export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = 
   }
   // ふち：少しだけ暗く（目の焦点）
   f.globalCompositeOperation = 'multiply';
-  f.globalAlpha = 1;
+  f.globalAlpha = vig;
   f.drawImage(art('vig', 80, 45, (v) => {
     const gr = v.createRadialGradient(40, 27, 18, 40, 27, 56);
     gr.addColorStop(0, 'rgb(255,255,255)');
@@ -939,6 +940,7 @@ export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = 
     v.fillStyle = gr;
     v.fillRect(0, 0, 80, 45);
   }), 0, 0, W, H);
+  f.globalAlpha = 1;
   g.save();
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'medium';

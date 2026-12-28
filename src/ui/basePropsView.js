@@ -31,7 +31,7 @@ function box(g, x, y, w, h, fill, stroke, r = 6) {
 }
 
 /**
- * 夢の門（2026-12-06。野営地）：森のはずれに立つ、古い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、蔦にふさがれて錠前
+ * 夢の門（2026-12-06。平らな絵。拠点では、ui/baseFixtures3d.js の立体を使う）：古い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、蔦にふさがれて錠前
  */
 function drawGate(g, x, y, prop, persistent, t) {
   const s = STAGES_BY_ID[prop.stageId];

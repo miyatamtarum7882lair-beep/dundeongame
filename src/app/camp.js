@@ -147,7 +147,7 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
     const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
     if (!save.persistent.lewdAllies?.[id]?.met) {
       // 2026-12-12：恋人ねこちゃんは、仲間の代わりではなく、魔性の子たちの気配に誘われて来る
-      const where = C.base ? `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}のテントの前に……` : '魔性に堕ちた子たちの甘い気配に誘われて……勇者のテントの前に、';
+      const where = C.base ? `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}の東屋の前に……` : '魔性に堕ちた子たちの甘い気配に誘われて……勇者の東屋の前に、';
       floatLog.push({ text: `${where}${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
       later(Math.max(0.1, t - 0.4), () => audio.playSE('temptPrelude'));   // 2026-12-11
       if (u) { const line = C.lines.appear[0]; later(t, () => combat.speak(u, line)); t += 2.2; }
@@ -226,7 +226,7 @@ function startStageWithConfirm(s) {
   });
 }
 
-// 拠点に入るたび（野営地・面影の間・作り直し）：名札の印と、置き物の絵の値（2026-12-11）
+// 拠点に入るたび（浮島・面影の間・作り直し）：名札の印と、置き物の絵の値（2026-12-11）
 exploration.on('baseStart', () => refreshBaseNotices());
-exploration.on('baseWarp', warpRoom);       // 魔法陣（野営地 ↔ 面影の間）
+exploration.on('baseWarp', warpRoom);       // 魔法陣（浮島 ↔ 面影の間）
 exploration.on('baseInteract', interact);   // 調べた相手の用事（ui/baseActions.js）

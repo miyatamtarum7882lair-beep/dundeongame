@@ -25,8 +25,8 @@ import { drawTorchGlowPersp } from '../stone/persp.js';
 export const finishLayerMethods = {
   /** 宙：燭台の明かり・飛んでいる弾とキス・雨・舞うもの */
   drawAirLayer(F) {
-    const { g, exp, map, A, T, PC, lw, lh, time, hr, camX, camYt, xa, xb, ya, yb, meadow, city, mansion, brothel, wallHs, under } = F;
-    if (!meadow && !city && !mansion && !under) drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, persp, F.cam, time, wallHs, (tx, ty) => {   // 地下室では、上の階の燭台は見えない
+    const { g, exp, map, A, T, PC, lw, lh, time, hr, camX, camYt, xa, xb, ya, yb, isle, meadow, city, mansion, brothel, wallHs, under } = F;
+    if (!isle && !meadow && !city && !mansion && !under) drawTorchGlowPersp(g, map, xa, xb, ya, yb, T, persp, F.cam, time, wallHs, (tx, ty) => {   // 地下室では、上の階の燭台は見えない
       if (brothel && this._castle && castleWallStyle(this._castle, map, tx, ty) === 'hedge') return 0;   // 生け垣には燭台が無い（2026-12-15）
       const q = persp.ground((tx + 0.5) * T - camX, (ty + 1) * T - camYt, Math.min(wallHs * 0.62, 112));
       return F.farFade(ty) * meltAt(q.x, q.y, ty, 0);
@@ -44,7 +44,7 @@ export const finishLayerMethods = {
       const o = { P: persp, hero: hr, camX, camY: camYt, T, time, lw, lh };
       if (F.openAir) drawRain(g, A, o);
       drawAir(g, A, o);
-    } else if (meadow && map.look !== 'camp') drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 草原の蛍（2026-12-08。ui/meadow3d.js）
+    } else if (meadow) drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 草原の蛍（2026-12-08。ui/meadow3d.js）
   },
 
   /** カーソルの下のマス・壁の探し方と、「手前の壁に隠れているか」を、このコマのカメラで決める（ui/viewZoom.js・ui/tilePick.js が使う） */
@@ -53,6 +53,7 @@ export const finishLayerMethods = {
     viewZoom.pickTile = (sx, sy) => this.pickTilePersp(map, sx, sy, camX, camYt);
     // その壁の高さ（向こうの床を隠す、背の高い壁だけ。低い置き物・水・格子は 0）：壁を押したら、裏の床ではなく、その壁（2026-12-25）
     const wallTopAt = (x, y) => {
+      if (F.isle) return 0;   // 拠点の浮島：壁は無い
       const i = y * map.w + x;
       if (!map.explored[i] || !(map.edge[i] || map.deco[i]) || !solidAt(map, x, y) || (map.height && map.height[i] < 0)) return 0;
       const d = map.deco[i];
@@ -65,6 +66,7 @@ export const finishLayerMethods = {
     viewZoom.pickWall = (sx, sy, floor) => this.pickWallPersp(map, sx, sy, camX, camYt, floor, wallTopAt, kindOf);
     // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
     viewZoom.hiddenAt = (tx, ty) => {
+      if (F.isle) return false;
       if ((this.cellarK ?? 0) > 0.5 && !(map.height && map.heightAt(tx, ty) < 0)) return true;   // 地下室にいる：上の階の物は見えない（2026-12-02）
       for (let dy = 1; dy <= 2; dy++) {
         const yy = ty + dy;
@@ -92,7 +94,7 @@ export const finishLayerMethods = {
       if (city && !under) for (const L of lampLights(map, F.cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: PC.cityWallH ?? 128, view: this, hero: this.heroPos, fadeY: F.farFade })) lights.push(L);
       this.unitLights(exp, F.rows, camX, camY, lights, A);
       const UN = meadow ? [120, 118, 150] : [98, 88, 134];   // 地下の明るさ（外の光は届かない）
-      drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * cellarK), orb: F.skyOn && !under ? F.orb : null });
+      drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * cellarK), orb: F.skyOn && !under ? F.orb : null, vig: F.isle ? 0.3 : 1 });   // 浮島：月と空が沈まないように、ふちは暗くしない
       if (under) return;
       g.save();   // 光るもの（蛍・光の中のほこり）は、明かりのあとに
       viewZoom.transform(g);

@@ -191,23 +191,23 @@ async function main() {
     await boxWatch(true);
     await sleep(1500);
     await shot('1-base');
-    // 2026-12-06：野営地の別の場所（テント・焚き火・荷車・魔法陣）も撮る
-    for (const [name, x, y] of [['1-camp-tents', 19, 15], ['1-camp-west', 6, 9], ['1-camp-circle', 9, 18]]) {
+    // 2026-12-06：拠点の別の場所（仲間の東屋・勇者の東屋・魔法陣・庭の舟）も撮る
+    for (const [name, x, y] of [['1-camp-pavilions', 20, 15], ['1-camp-west', 4, 15], ['1-camp-circle', 7, 18], ['1-camp-garden', 22, 18]]) {
       await evalJs(`(() => { const ex = window.__game.exploration; const h = ex.hero; h.moveTo(${x}, ${y}); h.fromX = ${x}; h.fromY = ${y}; ex.refresh(); ex.camera.snap(ex.heroFeet(), ex.map); return true; })()`);
       await sleep(700);
       await shot(name);
     }
-    // 魔法陣に乗ると、面影の間へ（app/camp.js の baseWarp）。面影の間の魔法陣で、野営地へ戻る
+    // 魔法陣に乗ると、面影の間へ（app/camp.js の baseWarp）。面影の間の魔法陣で、浮島へ戻る
     {
       const stepOn = `(() => { const ex = window.__game.exploration; const c = ex.map.camp.circles[0]; const h = ex.hero; h.moveTo(c.x + 1, c.y); h.fromX = h.tx; h.fromY = h.ty; ex.busySec = 0; ex.doMove(-1, 0, false); return ex.baseRoom; })()`;
       await evalJs(stepOn);
-      if (!(await waitFor(`window.__game.exploration.baseRoom === 'gallery'`))) errors.push('野営地の魔法陣に乗っても、面影の間へ移らない');
+      if (!(await waitFor(`window.__game.exploration.baseRoom === 'gallery'`))) errors.push('浮島の魔法陣に乗っても、面影の間へ移らない');
       await sleep(900);
       await shot('1-warp-gallery');
       await evalJs(stepOn);
-      if (!(await waitFor(`window.__game.exploration.baseRoom === 'camp'`))) errors.push('面影の間の魔法陣に乗っても、野営地へ戻らない');
+      if (!(await waitFor(`window.__game.exploration.baseRoom === 'camp'`))) errors.push('面影の間の魔法陣に乗っても、浮島へ戻らない');
       await sleep(900);
-      step('魔法陣（野営地 ↔ 面影の間）');
+      step('魔法陣（浮島 ↔ 面影の間）');
     }
     await evalJs(`(() => { window.__game.showBaseCamp(); return true; })()`);
     await sleep(600);

@@ -102,14 +102,14 @@ export const persp = {
    * 真上から描いた床の絵（src：ox, oy が左上の、寄っていない画面の座標。k：絵の 1 ピクセルの細かさ）を、遠近で画面に貼る。
    *   奥の端（far）から手前の端まで、画面の 1 行ずつ。2026-12-04：WebGL2 が使えれば、GPU で 1 回（ui/glGround.js。同じ式を 1 ピクセルごとに）
    */
-  projectGround(g, src, ox, oy, k, lw, lh, { fade = null, overlay = false } = {}) {
+  projectGround(g, src, ox, oy, k, lw, lh, { fade = null, overlay = false, still = null } = {}) {   // still：変わらない絵の番号（同じ番号なら、GPU へ送り直さない。拠点の浮島の床。2026-12-28）
     const top = this.ground(this.tx, this.ty - this.far * this.T).y;
     const yStart = Math.max(0, Math.floor(top));
     // 2026-12-04：GPU で 1 回（ui/glGround.js）。
     // 2026-12-08：あとから重ねる地面の印（overlay：技の予告・仕掛け など。viewZoom.groundEnd）は、2D で。
     //   GPU へ送ると、そのコマでそれまでに描いたもの全部が描き終わるのを待つ（同期）。演出が重なる場面で 1 回 5〜10ms 止まっていた。
     //   床（コマのはじめ）は、待つものが少ないので GPU のまま
-    const onGpu = this.useGL && (!overlay || this.glOverlay) && glProjectGround(this, g, src, ox, oy, k, lw, lh);
+    const onGpu = this.useGL && (!overlay || this.glOverlay) && glProjectGround(this, g, src, ox, oy, k, lw, lh, still);
     // 2D：画面の 1 行ずつ。
     // 重ねる印（overlay）は、帯の幅を変える（2026-12-08）：手前ほど遠近の伸びが小さいので、太い帯で貼っても、ふちのずれは 1 ピクセル以内。
     //   奥は 2 行ずつ、手前は最大 32 行ずつ。貼る回数が 1/5 ほどに

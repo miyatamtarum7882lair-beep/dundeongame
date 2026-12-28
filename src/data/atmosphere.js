@@ -25,6 +25,8 @@ export const TIMES = {
   late: { label: '夜更け', sky: ['#04071c', '#10163e', '#332a62'], haze: '54,48,104', amb: [122, 128, 194], key: '172,184,250', keyK: 0.34, dir: { x: -1.3, y: 0.6 }, shadow: 0.3, stars: 1, orb: { kind: 'moon', x: 0.84, y: 0.66, r: 17, phase: 0.4 }, cloud: '#1a1c44', cloudLit: '#6d74b8', sil: ['#201f4c', '#0e102c'] },
   // 満月：まひるのように明るい、青い夜
   fullMoon: { label: '満月', sky: ['#0a1240', '#243078', '#7468ba'], haze: '112,104,180', amb: [166, 178, 236], key: '222,232,255', keyK: 0.6, dir: { x: 0.35, y: 1.05 }, shadow: 0.42, stars: 0.7, orb: { kind: 'moon', x: 0.44, y: 0.42, r: 34, phase: 1 }, cloud: '#33397a', cloudLit: '#c4ccff', sil: ['#363a7c', '#171b46'] },
+  // 星の夜：雲の海の上（拠点の浮島）。大きな満月と、天の川。空の色は ui/isle/sky.js も使う
+  starNight: { label: '星の夜', sky: ['#04061f', '#141450', '#5d50ae'], haze: '93,80,174', amb: [202, 198, 232], key: '216,222,255', keyK: 0.42, dir: { x: -0.28, y: 1 }, shadow: 0.36, stars: 1, orb: { kind: 'moon', x: 0.4, y: 0.4, r: 40, phase: 1 }, cloud: '#6b66ae', cloudLit: '#f4f2ff', sil: ['#5a5490', '#3f3b84'] },
   // 紅い月：城の奥だけの、桃色の夜
   bloodMoon: { label: '紅い月', sky: ['#16041f', '#4c1038', '#b8386a'], haze: '150,44,96', amb: [196, 132, 172], key: '255,140,176', keyK: 0.5, dir: { x: 0.4, y: 0.9 }, shadow: 0.36, stars: 0.5, orb: { kind: 'moon', x: 0.56, y: 0.44, r: 32, phase: 1, tint: '#ff7ca4' }, cloud: '#4a1440', cloudLit: '#ff8ab0', sil: ['#5a1a4a', '#240a26'] }
 };
@@ -68,9 +70,9 @@ export const ATMOS = {
     flowerField: { outdoor: true, clouds: 0.35, wind: 0.8, horizon: 'flowers', air: [['petal', 34], ['pollen', 10]], note: '花吹雪。遠くまで花の丘' },
     boss: { outdoor: true, time: 'fullMoon', clouds: 0.15, horizon: 'forest', air: [['firefly', 20], ['petal', 14], ['heart', 6]], note: '雲ひとつない満月の庭。月へ向かって、長い影' }
   },
-  // 拠点の野営地：焚き火の夜
-  camp: {
-    _: { outdoor: true, time: 'dusk', clouds: 0.35, horizon: 'hills', air: [['firefly', 14], ['ember', 14]], note: '宵の野営地。焚き火のまわりだけが、あたたかい' }
+  // 拠点「星空の浮島」：いつも星の夜。浸食が進むほど、桃色の夜へ（pink。atmosSpecOf が ISLE_PINK の割合で混ぜる）
+  isle: {
+    _: { outdoor: true, time: 'starNight', clouds: 0, wind: 0.3, horizon: 'none', air: [['stardust', 30], ['petal', 5]], pink: { amb: [240, 186, 214], key: '255,190,222', haze: '240,140,192' }, note: '雲の海に浮かぶ、白い石の庭園。大きな月と、舞いあがる星の粉' }
   },
   // ---------------- ステージ 3：淫魔の繁華街。日の沈んだ直後から、深夜まで ----------------
   district: {
@@ -145,12 +147,15 @@ export const ATMOS = {
 /** そのマップの表の名前：[ステージ, マップ] */
 export function atmosKeyOf(map) {
   if (!map) return null;
-  if (map.look === 'camp') return ['camp', '_'];
+  if (map.look === 'isle') return ['isle', '_'];
   if (map.mansionLook) return ['mansion', map.mansionLook];
   if (map.castleLook) return ['brothel', map.castleLook];
   const st = map.stageId === 'castle' ? 'brothel' : map.stageId;
   return ATMOS[st] ? [st, map.terrain ?? '_'] : null;
 }
+
+/** 拠点の浸食の段（0〜4）ごとの、桃色の度合い（空・雲海・月・まわりの明るさ。ui/isle/tint.js も使う） */
+export const ISLE_PINK = [0, 0.12, 0.36, 0.66, 1];
 
 const cloudy = (amb, k) => { const m = (amb[0] + amb[1] + amb[2]) / 3; return amb.map((v) => Math.round((v + (m - v) * 0.35 * k) * (1 - 0.1 * k))); };
 
@@ -167,6 +172,8 @@ export function atmosSpecOf(map, floor = 1) {
   const amb = M.indoor ? M.amb : cloudy(Tm.amb, Math.max(0, cl - 0.5) * 2).map((v) => Math.round(v * (M.ambK ?? 1)));
   const mixK = M.beamMix ?? 0;
   const mix = (a, b, k) => { const p = a.split(',').map(Number); const q = b.split(',').map(Number); return p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(','); };
+  const pk = M.pink ? ISLE_PINK[Math.max(0, Math.min(ISLE_PINK.length - 1, map.camp?.invasion ?? 0))] : 0;   // 拠点の浸食（2026-12-28）
+  if (pk > 0) amb.forEach((v, i) => { amb[i] = Math.round(v + (M.pink.amb[i] - v) * pk); });
   return {
     stage: st, id, time, ...Tm, ...M, amb,
     outdoor: Boolean(M.outdoor), indoor: Boolean(M.indoor),
@@ -174,6 +181,7 @@ export function atmosSpecOf(map, floor = 1) {
     stars: M.stars ?? Tm.stars * (1 - Math.max(0, cl - 0.35)),
     shadow: Tm.shadow * (1 - 0.75 * Math.max(0, cl - 0.5) * 2 * (M.rain ? 1 : 0.6)),
     beam: M.beam ?? mix(Tm.key, '214,222,255', mixK),
-    air: M.air ?? []
+    air: M.air ?? [],
+    ...(pk > 0 ? { key: mix(Tm.key, M.pink.key, pk), haze: mix(Tm.haze, M.pink.haze, pk), beam: mix(Tm.key, M.pink.key, pk), air: [...M.air, ['heart', Math.round(16 * pk)]].filter(([, n]) => n > 0) } : null)
   };
 }

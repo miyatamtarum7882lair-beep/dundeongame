@@ -139,7 +139,7 @@ export class BaseDock {
 
     if (st.buddies.length || st.extras.length) {
       const long = [...st.buddies, ...st.extras].some((x) => x.name.length > 8);
-      g = sec(st.room === 'camp' ? '仲間と話す' : '仲間（野営地にいる）', long ? 1 : 2);
+      g = sec(st.room === 'camp' ? '仲間と話す' : '仲間（浮島にいる）', long ? 1 : 2);
       for (const b of st.buddies) {
         const el = this.btn(b.name, () => this.act('buddy', b.id), { badge: b.notice ? '♥' : null, title: b.notice ? `${b.name}：${b.notice}` : `${b.name}と話す`, color: b.color, disabled: st.room !== 'camp' });
         g.append(el);
@@ -149,7 +149,7 @@ export class BaseDock {
 
     g = sec('記録・設定');
     g.append(
-      this.btn(st.room === 'camp' ? '面影の間へ' : '野営地へ', () => this.act('warp'), { title: st.room === 'camp' ? '面影の間（キャラ設定・回想・図鑑）へ移る' : '野営地へ戻る' }),
+      this.btn(st.room === 'camp' ? '面影の間へ' : '浮島へ', () => this.act('warp'), { title: st.room === 'camp' ? '面影の間（キャラ設定・回想・図鑑）へ移る' : '星空の浮島へ戻る' }),
       this.btn('図鑑', () => this.act('bookshelf'), { title: '出会った子のチャームポイントと技' }),
       this.btn('回想部屋', () => this.act('memoryCrystal'), { title: '負けた技をもう一度受ける・好きな子と模擬戦' }),
       this.btn('技の回想', () => this.act('techBasin'), { title: '技の水盤：金的・もみほぐし・おたま肥大魔法・注射を見る（状態異常の管理も）' }),

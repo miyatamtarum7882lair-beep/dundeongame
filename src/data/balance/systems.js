@@ -464,7 +464,7 @@ export const SYSTEMS = {
       release: { mpPct: 0.22, durationMul: 0.7, expRate: 1.0, pts: 2, alertRange: 24, steps: 4, boost: 1.06, density: 20, fall: 0.8, resistMpPct: 0.03 },
       gesture: { chance: 0.14, gapTurns: 6 }
     },
-    // 恋人ねこちゃんの来る条件と、拠点での悪い影響（2026-12-12）：魔性の子が appearAt 人以上で、勇者のテントの前に来る。
+    // 恋人ねこちゃんの来る条件と、拠点での悪い影響（2026-12-12）：魔性の子が appearAt 人以上で、勇者の東屋の前に来る。
     //   会ったあとは、連れていかなくても、拠点に戻るたびに残っている仲間の穢れ +homeKegare（連れていったら +joinKegare・恋人宣言した冒険なら +vowKegare）
     lover: { appearAt: 3, homeKegare: 1, joinKegare: 1, vowKegare: 3 },
     lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ

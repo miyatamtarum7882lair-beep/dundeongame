@@ -4,6 +4,7 @@
 //     g 画面・exp・map・T マスの大きさ・PC 遠近の設定（balance.render.persp）・lw, lh 画面の大きさ・time 秒・p 1 歩の進み（0〜1）
 //     camX, camY カメラ（キャラ・演出の座標）・camYt マスの絵のカメラ（半マス南）・cam { x: camX, y: camYt }
 //     meadow・city（cityT 街区・outdoorCity 外）・mansion・brothel（garden 城門前・grand 大きな魔鏡）：どれも偽なら、ステージ 1 の石のダンジョン
+//     isle 拠点の星空の浮島（2026-12-28。床・空・行は view/isleView.js）
 //     A 天候・時刻・光（無ければ null）・openAir 外・skyOn 空が見える・RL マップの作りこみ（ui/dungeonRealism.js の realismOf）
 //     hr 主人公のマス（なめらか）・cellarK 地下にいる度合い（0〜1）・RH 1 段の高さ・WH 壁の高さ・bd 床の絵の四角・xa…yb 描くマスのはんい
 import { levelH, liftAt, stairAt } from '../../dungeon/levels.js';
@@ -58,7 +59,8 @@ export const frameMethods = {
   frameKind(F) {
     const { exp, map } = F;
     const layout = map.dcfg?.layout;
-    F.meadow = map.stageId === 'meadow' || map.look === 'camp';   // 草原（2026-12-02。ui/meadow3d.js）：木・生け垣・草むら・川。拠点の野営地も（2026-12-06）
+    F.isle = map.look === 'isle';   // 拠点：星空の浮島（2026-12-28。ui/view/isleView.js）
+    F.meadow = map.stageId === 'meadow';   // 草原（2026-12-02。ui/meadow3d.js）：木・生け垣・草むら・川
     F.city = layout === 'district';   // 繁華街（2026-12-02。ui/district3d.js）：建物・家具。東洋の町・サキュバス学園も
     F.cityT = F.city ? map.terrain : null;
     F.outdoorCity = F.city && !districtIndoor(F.cityT);
@@ -69,7 +71,7 @@ export const frameMethods = {
     if (F.city && isAcademy(F.cityT)) academyFrame(map, map.district ?? null);   // サキュバス学園（2026-12-19。ui/academy3d.js）：となりのマス・部屋の種類を見て描く
     this._cityMap = F.outdoorCity ? map : null;   // 屋上の手すり（ui/street3d.drawRoofTile）
     this._fountain = F.city ? exp.district?.info?.fountain ?? null : null;   // 広場の噴水（立体。ui/street3d.drawFountainPersp）
-    this._crypt = !F.meadow && !F.city && !F.mansion && !F.brothel && map.stageId !== 'castle';   // ステージ 1 の地下迷宮の飾り（2026-12-08。ui/crypt3d.js）
+    this._crypt = !F.isle && !F.meadow && !F.city && !F.mansion && !F.brothel && map.stageId !== 'castle';   // ステージ 1 の地下迷宮の飾り（2026-12-08。ui/crypt3d.js）
     this._castle = F.brothel ? exp.brothel?.castle ?? null : null;   // 淫魔城の部屋（2026-12-05。ui/castleView.js）
     this._castleMap = map;
     this.castleLevelFrame(exp, map, F.brothel);   // 吹き抜け・落とし穴（2026-12-05）
@@ -82,7 +84,7 @@ export const frameMethods = {
     const A = this._atmos = F.A = atmosFrame(F.map, F.exp.save?.currentRun?.floor ?? 1);
     setBreeze((this.cellarK ?? 0) >= 0.5 ? 0.1 : A?.indoor ? 0.2 : A?.wind);   // 髪の揺れ（2026-12-25。ui/spriteLife.js）：風のある所ほど大きい。地下・屋内は少しだけ
     F.openAir = Boolean(A?.outdoor);
-    F.skyOn = F.openAir && (F.meadow || F.garden || F.outdoorCity);   // 空の見えるマップ（屋敷の中庭は、空は見えない）
+    F.skyOn = F.openAir && (F.isle || F.meadow || F.garden || F.outdoorCity);   // 空の見えるマップ（屋敷の中庭は、空は見えない）
     this._softDim = Boolean(A);   // 見えていない所の暗さは、あとでまとめて、なめらかに（drawFloorAtmos）
   },
 
@@ -105,8 +107,9 @@ export const frameMethods = {
     const CV = basement?.view;
     const ck = CV ? cellarK : 0;
     const mix = (k, d) => (PC[k] ?? d) + ((CV?.[k] ?? PC[k] ?? d) - (PC[k] ?? d)) * ck;
-    const PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
+    let PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
     const lookX = hr.x * T + T / 2 - camX, lookY = hr.y * T + T * 0.6 - camY;
+    if (F.isle) PCv = { ...PCv, ahead: Math.max(PCv.ahead ?? 12, map.h) };   // 浮島：島の端まで、いつも見渡せる
     persp.setup(PCv, lw, lh, lookX, lookY, T);
     // 下りた床へ：前は、カメラの高さは変えずに見る先を北へずらしていた。地下室の中（ck）では、カメラごと床まで下りる（近くなる）
     // 2026-12-18：高い所では、カメラごと上がる（見る先だけ上げると、主人公がカメラに近づいて大きく映った）。淫魔城の大階段（2026-12-05）も、段の高さへ

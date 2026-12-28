@@ -95,7 +95,7 @@ export function createBaseActions({
     });
   }
 
-  /** 拠点の魔法陣（2026-12-06。野営地 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ */
+  /** 拠点の魔法陣（2026-12-06。浮島 ↔ 面影の間）。光に包まれて、もう一方の部屋の魔法陣のとなりへ */
   function warpRoom({ to }) {
     if (!exploration.base) return;
     audio.playSE('heroWarp', { gain: 0.8 });
@@ -106,7 +106,7 @@ export function createBaseActions({
       exploration.startBase(to, { arrive: true });
       const hb = combat.body(exploration.hero);
       combat.fx({ type: 'burst', x: hb.x, y: hb.y - 30, shapes: ['heart', 'dot'], colors: ['#ff9fd0', '#ffffff', '#ffd0e6'], count: 22, speed: [60, 180], size: [4, 8], life: 0.9, gravity: -40, glow: true });
-      floatLog.push({ text: to === 'gallery' ? '面影の間：面影の前に立って調べると、その子の設定を変えられる' : '野営地に戻った', color: 'gold', mark: '✦' });
+      floatLog.push({ text: to === 'gallery' ? '面影の間：面影の前に立って調べると、その子の設定を変えられる' : '星空の浮島に戻った', color: 'gold', mark: '✦' });
     });
   }
 

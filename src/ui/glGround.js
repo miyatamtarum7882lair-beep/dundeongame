@@ -43,7 +43,7 @@ void main() {
 import { gpuResetNow } from './gpuReset.js';
 import { makeGlCanvas, pasteGl } from './glCanvas.js';
 
-const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0 };
+const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0, still: null, aniso: undefined };
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
@@ -81,7 +81,7 @@ function init() {
     for (const n of ['uTex', 'uTexSize', 'uOrigin', 'uK', 'uScale', 'uLH', 'uTop', 'uCam', 'uCam2', 'uD']) loc[n] = gl.getUniformLocation(prog, n);
     gl.uniform1i(loc.uTex, 0);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; });
-    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; gpuResetNow('webgl ground'); });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; S.still = null; gpuResetNow('webgl ground'); });
     Object.assign(S, { gl, cv, prog, tex, loc });
     return true;
   } catch (err) {
@@ -89,6 +89,16 @@ function init() {
     S.failed = true;
     return false;
   }
+}
+
+/** 変わらない絵は、縮めた絵を作って、遠くをなめらかに。毎コマ変わる絵は、これまでどおり */
+function stillFilter(gl, still) {
+  if (still === null && S.still === null) return;
+  if (S.aniso === undefined) S.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (still !== null) gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, still !== null ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  if (S.aniso) gl.texParameterf(gl.TEXTURE_2D, S.aniso.TEXTURE_MAX_ANISOTROPY_EXT, still !== null ? 4 : 1);
+  S.still = still;
 }
 
 /** いま GPU で床を貼れるか */
@@ -99,8 +109,9 @@ export function glGroundReady() {
 /**
  * 床の絵 src を、遠近で g に貼る（persp：カメラ。perspective.js の persp）。貼れたら true
  *   g のいまの変形（寄り・高解像度）のまま、画面の (0, 0)〜(lw, lh) に 1 回で描く
+ *   still（2026-12-28）：変わらない絵の番号。前のコマと同じ番号なら、GPU にある絵をそのまま使う（送り直さない）。遠くがちらつかないように、縮めた絵（ミップマップ）も作る
  */
-export function glProjectGround(persp, g, src, ox, oy, k, lw, lh) {
+export function glProjectGround(persp, g, src, ox, oy, k, lw, lh, still = null) {
   if (!init()) return false;
   const { gl, cv, loc } = S;
   const m = g.getTransform();
@@ -116,11 +127,13 @@ export function glProjectGround(persp, g, src, ox, oy, k, lw, lh) {
   gl.scissor(0, 0, W, H);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindTexture(gl.TEXTURE_2D, S.tex);
-  try {
+  if (still === null || S.still !== still) try {
     // 同じ大きさなら、中身だけ送る（毎コマ、テクスチャを作り直さない）
     if (S.texW === src.width && S.texH === src.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
     else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); S.texW = src.width; S.texH = src.height; }
+    stillFilter(gl, still);
   } catch {
+    S.still = null;
     return false;
   }
   const top = persp.ground(persp.tx, persp.ty - persp.far * persp.T).y;

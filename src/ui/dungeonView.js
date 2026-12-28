@@ -19,6 +19,7 @@ import { unitRowMethods } from './view/unitRows.js';
 import { stageRowMethods } from './view/stageRows.js';
 import { frameMethods } from './view/frame.js';
 import { floorLayerMethods } from './view/floorLayer.js';
+import { isleViewMethods } from './view/isleView.js';
 import { mapRowMethods } from './view/mapRows.js';
 import { finishLayerMethods } from './view/finishLayers.js';
 import { vertMotionMethods } from './view/vertMotion.js';
@@ -166,6 +167,7 @@ export class DungeonView {
 
 Object.assign(DungeonView.prototype, frameMethods);   // 1 コマぶんの準備
 Object.assign(DungeonView.prototype, floorLayerMethods);   // 床の段
+Object.assign(DungeonView.prototype, isleViewMethods);   // 拠点の星空の浮島（床・空・行）
 Object.assign(DungeonView.prototype, mapRowMethods);   // 立つものの段（行ごと）
 Object.assign(DungeonView.prototype, finishLayerMethods);   // 行を描き終わったあとの段
 Object.assign(DungeonView.prototype, floorTileMethods);   // 床 1 マスずつの絵と、覚えておくしくみ

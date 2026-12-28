@@ -267,7 +267,7 @@ Object.assign(Exploration.prototype, clickWalkMethods);   // クリックで歩�
 Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 枚の地図（2026-12-05）
 Object.assign(Exploration.prototype, safeRoomMethods);   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）
 Object.assign(Exploration.prototype, floorStartMethods);   // 階を始める
-Object.assign(Exploration.prototype, campMethods);   // 拠点（野営地・面影の間）を作る・歩く
+Object.assign(Exploration.prototype, campMethods);   // 拠点（浮島・面影の間）を作る・歩く
 Object.assign(Exploration.prototype, detourMethods);   // 回り道と、次の階の地形えらび
 Object.assign(Exploration.prototype, spawnMethods);   // 敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
 Object.assign(Exploration.prototype, fixtureMethods);   // 階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢）

@@ -37,6 +37,7 @@ import { shoreOver, landEdge, isWet } from '../relief/shore.js';
 export const floorLayerMethods = {
   drawFloorLayer(F) {
     const { map, xa, xb, ya, yb } = F;
+    if (F.isle) return;   // 拠点の浮島：床は 1 枚の絵（view/isleView.js）
     const gf = this.floorPaper(F);
     const moving = F.moving = { rose: [], pool: [], runes: [] };   // 動く所を、あとでまとめて描くマス（屋敷の大浴場・ほかの湯船・魔法陣。[x, y, x, y, …]）
     const cell = F.mansion ? this.mansionFloorCell : F.city ? this.cityFloorCell : F.meadow ? null : F.brothel ? this.castleFloorCell : this.stoneFloorCell;
@@ -223,6 +224,7 @@ export const floorLayerMethods = {
   /** 空と、遠近で貼った床。そのあとに、低い霧・城の吹き抜け */
   drawGround(F) {
     const { g, exp, map, A, T, lw, lh, camX, camY, camYt, time, bd, skyOn, meadow, garden, cellarK, under, xa, xb, ya, yb } = F;
+    if (F.isle) { this.isleGround(F); return; }
     const paste = (fade) => persp.projectGround(g, this.floorCanvas, bd.x0, bd.y0, 1, lw, lh, { fade });
     g.imageSmoothingEnabled = true;
     const top = persp.ground(persp.tx, persp.ty - persp.far * T).y;

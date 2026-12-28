@@ -25,8 +25,8 @@ export class FloorMap {
     this.castleLook = gen.dcfg?.layout === 'brothel' ? gen.castleVariant ?? null : null;   // 2026-12-18：淫魔城のマップ（data/brothelFloors.js の id。ui/dungeonRealism.js）
     this.mansionWindows = gen.mansion?.decor?.windows ?? null;   // 屋敷の高窓（鏡は掛けない）
     this.skyBridges = (gen.relief?.structures ?? []).filter((o) => o.sky).map((o) => ({ kind: o.kind, sky: o.sky, canopy: Boolean(o.canopy) }));   // 2026-12-18：空中回廊・吊り橋（ミニマップに描く）
-    this.camp = gen.camp ?? null;   // 2026-12-06：拠点の野営地のテント・焚き火・魔法陣（ui/camp3d.js）。面影の間も魔法陣だけ持つ
-    this.look = gen.look ?? null;   // 'camp'：野営地（草原と同じ描き方）
+    this.camp = gen.camp ?? null;   // 2026-12-06：拠点の飾り・置き物・魔法陣（ui/camp3d.js・ui/isle/）。面影の間も魔法陣だけ持つ
+    this.look = gen.look ?? null;   // 'isle'：拠点の星空の浮島（ui/view/isleView.js）
     this.scenery = (gen.relief?.structures ?? []).filter((o) => o.scenery).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.scenery }));   // 2026-12-10：名所でない景色の飾り（奈落の裂け目。ui/stage1Craft.js）
     this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
     // 骨組みの台（2026-12-28。櫓・見張り台。dungeon/relief/structures.js の yagura）：マス → 台。箱ではなく、柱と床板で描く（ui/relief/frameDeck.js）

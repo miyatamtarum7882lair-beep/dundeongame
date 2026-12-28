@@ -6,7 +6,7 @@ import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { STAGES } from '../src/data/stages.js';
-import { BASE_PROPS, CAMP_BUDDY_SPOTS, STATION, TENT_DOOR, CANOPY, HEART_ARCH, FIXTURE_PROPS, RETRY_GATE, LOVER_HOME } from '../src/dungeon/baseMap.js';
+import { BASE_PROPS, CAMP_BUDDY_SPOTS, STATION, PAVILION_DOOR, CANOPY, HEART_ARCH, FIXTURE_PROPS, RETRY_GATE, LOVER_HOME } from '../src/dungeon/baseMap.js';
 import { TILE } from '../src/dungeon/tiles.js';
 
 const save = createDefaultSave();
@@ -85,7 +85,7 @@ for (const [k, def] of Object.entries(BASE_PROPS)) {
   assert.ok(e3.units.some((u) => u.prop?.kind === 'memento' && u.tx === STATION.mage.x && u.ty === STATION.mage.y), '空いた場所は、その子の持ち場（2026-12-11）');
   assert.ok(!e3.map.camp.structures.some((st) => st.kind === 'station' && st.id === 'mage'), 'いなくなった子の持ち場の飾りは外れる（空いた場所の絵になる）');
   const nook = e3.units.find((u) => u.prop?.kind === 'allyNook');
-  assert.ok(nook && nook.prop.id === 'gyaruAlly' && nook.tx === TENT_DOOR.mage.x && nook.ty === TENT_DOOR.mage.y, 'テントの入口の前に、ギャルちゃんの鏡台（2026-12-11）');
+  assert.ok(nook && nook.prop.id === 'gyaruAlly' && nook.tx === PAVILION_DOOR.mage.x && nook.ty === PAVILION_DOOR.mage.y, '東屋の入口の前に、ギャルちゃんの鏡台（2026-12-11）');
   const ga = e3.units.find((u) => u.kind === 'buddy' && u.speciesId === 'gyaruAlly');
   assert.ok(Math.abs(ga.tx - nook.tx) + Math.abs(ga.ty - nook.ty) <= 2 || CAMP_BUDDY_SPOTS.some((s) => !s.owner && s.x === ga.tx && s.y === ga.ty), 'ギャルちゃんは、家具のそばか、候補の場所に立つ（2026-12-19）');
   assert.ok(e3.map.camp.fixtures.some((f) => f.kind === 'allyNook') && e3.map.camp.fixtures.some((f) => f.kind === 'memento'), '家具と空いた場所も、立体の絵');
@@ -107,10 +107,10 @@ for (const [k, def] of Object.entries(BASE_PROPS)) {
 }
 // ---- 野営地（2026-12-06） ----
 assert.equal(exp.baseRoom, 'camp');
-assert.equal(exp.map.look, 'camp', '野営地は、草原と同じ描き方');
+assert.equal(exp.map.look, 'isle', '拠点は、星空の浮島（2026-12-28。描き方は ui/view/isleView.js）');
 assert.equal(exp.units.filter((u) => u.kind === 'statue').length, 0, '野営地に、立ち姿は無い（面影の間へ）');
-assert.ok(exp.map.camp.structures.filter((s) => s.kind === 'tent').length === 4, 'テントが 4 つ（勇者・仲間 3 人）');
-assert.ok(exp.map.camp.structures.some((s) => s.kind === 'campfire'), '焚き火');
+assert.ok(exp.map.camp.structures.filter((s) => s.kind === 'pavilion').length === 4, '東屋が 4 つ（勇者・仲間 3 人）');
+assert.ok(exp.map.camp.structures.some((s) => s.kind === 'starfire'), '星の火');
 // 置き物・仲間・はじめの場所は、歩ける床の上で、だれとも重ならない。どこからでも歩いて行ける
 {
   const m = exp.map;
@@ -180,8 +180,8 @@ assert.ok(exp.map.camp.structures.some((s) => s.kind === 'campfire'), '焚き火
     const seen = new Set();
     for (const u of ea.units) { const k = `${u.tx},${u.ty}`; assert.ok(!seen.has(k), `${u.name} が重なっていない`); seen.add(k); }
     for (const u of ea.units) if (u.kind === 'buddy' && u.speciesId.endsWith('Ally')) { where.add(`${u.speciesId}@${u.tx},${u.ty}`); tags.add(u.baseSpot); }
-    assert.equal(ea.units.filter((u) => u.kind === 'buddy' && u.baseSpot === 'fire').length <= 2, true, '焚き火のそばには、多くて 2 人');
-    assert.equal(ea.units.filter((u) => u.prop?.kind === 'allyNook').length, 2, '家具は、いつもテントの前');
+    assert.equal(ea.units.filter((u) => u.kind === 'buddy' && u.baseSpot === 'fire').length <= 2, true, '星の火のそばには、多くて 2 人');
+    assert.equal(ea.units.filter((u) => u.prop?.kind === 'allyNook').length, 2, '家具は、いつも東屋の前');
     // どこに立っていても、置き物・仲間のとなりへ歩いて行ける（だれかが、道をふさがない）
     {
       const m = ea.map;
@@ -198,9 +198,9 @@ assert.ok(exp.map.camp.structures.some((s) => s.kind === 'campfire'), '焚き火
   ea.startBase('gallery', { arrive: true });
   ea.startBase('camp', { arrive: true });
   assert.deepEqual(ea.units.filter((u) => u.kind === 'buddy').map((u) => `${u.speciesId}@${u.tx},${u.ty}`).sort(), before, '面影の間から戻っても、エロ味方はさっきの場所');
-  assert.ok(LOVER_HOME.x <= 11, '恋人ねこちゃんの、いつもの場所は、勇者のテントの前');
+  assert.ok(LOVER_HOME.x <= 11, '恋人ねこちゃんの、いつもの場所は、勇者の東屋の前');
 }
-// 魔法陣に乗ると、面影の間へ。面影の間の魔法陣で、野営地へ戻る（仲間の場所は、そのまま）
+// 魔法陣に乗ると、面影の間へ。面影の間の魔法陣で、浮島へ戻る（仲間の場所は、そのまま）
 {
   exp.startBase();
   const buddies0 = exp.units.filter((u) => u.kind === 'buddy').map((u) => `${u.speciesId}@${u.tx},${u.ty}`).sort();
@@ -307,7 +307,7 @@ assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u
   assert.equal(s2.persistent.heroPowerDrained, 1, '吸われた段を覚えている');
 }
 
-// 浸食（2026-12-11）：2〜 天蓋の休憩所・3〜 ハートのアーチ・4 勇者のテントも桃色。どの段でも、置き物・仲間へ歩いて行ける
+// 浸食（2026-12-11）：2〜 天蓋の休憩所・3〜 ハートのアーチ・4 勇者の東屋も桃色。どの段でも、置き物・仲間へ歩いて行ける
 {
   const s6 = createDefaultSave();
   freshDreamHero(s6);
@@ -317,7 +317,8 @@ assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u
   st.met = true;
   st.runs = 60;
   const e6 = new Exploration(B, s6);
-  for (let i = 0; i < 40; i++) {   // 2026-12-19：エロ味方の場所がランダムなので、くり返す
+  for (let i = 0; i < 120; i++) {   // 2026-12-19：エロ味方の場所がランダムなので、くり返す
+    if (i === 40) for (const [b, id] of [['priest', 'maidAlly'], ['mage', 'gyaruAlly']]) { s6.persistent.companions[b].lost = true; lv.lewdAllyState(s6.persistent, id).met = true; }   // 2026-12-28：3 人ともいない・エロ味方 3 人（立つ場所の組み合わせで、東の縁に行けない所ができないか）
     e6.startBase();
     const m = e6.map;
     const dist = new Set([`${e6.hero.tx},${e6.hero.ty}`]);
@@ -331,7 +332,7 @@ assert.ok(!exp.units.some((u) => (u.kind === 'prop' && !u.prop?.kissStatue) || u
   assert.equal(e6.map.camp.invasion, 4);
   const S = e6.map.camp.structures;
   assert.ok(S.some((x) => x.kind === 'canopy' && x.x === CANOPY.x) && S.some((x) => x.kind === 'heartArch' && x.x === HEART_ARCH.x), '天蓋とアーチ');
-  assert.ok(e6.map.camp.allyTents.hero, '勇者のテントも、桃色の布');
+  assert.ok(e6.map.camp.allyPavilions.hero, '勇者の東屋も、桃色の屋根');
   const m = e6.map;
   for (const u of e6.units) assert.notEqual(m.tiles[u.ty * m.w + u.tx], TILE.WALL, `${u.name} は床の上（浸食 4）`);
   const dist = new Set([`${e6.hero.tx},${e6.hero.ty}`]);

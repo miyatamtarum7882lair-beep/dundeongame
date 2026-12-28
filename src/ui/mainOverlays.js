@@ -107,7 +107,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         const s = STAGES_BY_ID[u.prop.stageId];
         const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
         name = u.prop.retry ? `↻ もう一度　${s?.name ?? ''}` : `${stageLabel(s)}　${s?.name ?? ''}`;
-        color = open ? s.color : '#9a8aa0';
+        color = open ? s.color : '#c9bcd8';   // 閉じた門：うすい灰紫（2026-12-28：明るい雲の上でも読めるように、少し明るく）
       } else if (u.prop?.kind === 'allyNook') {   // エロ味方の家具（2026-12-11）
         color = LEWD_ALLIES[u.prop.id]?.color ?? color;
       } else if (u.prop?.kind === 'memento') {
@@ -159,7 +159,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       const fp = battleFx.toScreen(fw.x, fw.y);
       const pt = { x: fp.x, y: fp.y - 52 * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
       const near = hero && Math.max(Math.abs(hero.tx - c.x), Math.abs(hero.ty - c.y)) <= 1;
-      const name = c.to === 'gallery' ? '魔法陣：面影の間（キャラ設定・回想・図鑑）へ' : '魔法陣：野営地へ';
+      const name = c.to === 'gallery' ? '魔法陣：面影の間（キャラ設定・回想・図鑑）へ' : '魔法陣：星空の浮島へ';
       g.font = `bold ${near ? 15 : 13}px ${B.ui.fontFamily}`;
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(20, 8, 24, 0.9)';

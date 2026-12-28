@@ -28,7 +28,7 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   //   壁で見えない＝LOCKER ロッカー・戸棚・BOOKCASE 本棚・BBOARD 黒板のある壁（建物の壁）・YASHIRO 裏庭の社
   HALLWAY: 94, CLASSFLOOR: 95, GYMFLOOR: 96, TRACK: 97, POOLDECK: 98, TILEF: 99, REDCARPET: 100, GROUND: 101,
   SDESK: 102, TDESK: 103, SICKBED: 104, POOLW: 105, VAULT: 106, GPIANO: 107, KCOUNTER: 108, FLOWERBED: 109, BENCH: 110, PRESDESK: 111,
-  LOCKER: 112, BOOKCASE: 113, BBOARD: 114, YASHIRO: 115, CAFETBL: 116, TORIIP: 117 };   // CAFETBL 喫茶の丸テーブル・TORIIP 鳥居の柱（どちらも壁・見える）   // CAMP：拠点の野営地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
+  LOCKER: 112, BOOKCASE: 113, BBOARD: 114, YASHIRO: 115, CAFETBL: 116, TORIIP: 117 };   // CAFETBL 喫茶の丸テーブル・TORIIP 鳥居の柱（どちらも壁・見える）   // CAMP：拠点の飾り・置き物の下（壁と同じ。絵は ui/camp3d.js・ui/isle/）地のテント・荷車・焚き火など（壁。見た目は ui/camp3d.js。2026-12-06）   // VOID：淫魔城の上の階の吹き抜け（壁。見通しは通す。下の階が透けて見える。2026-12-05）   // HCAGE：お仕置き部屋の、金のハートの鳥籠（壁。見通しは通す。2026-12-03）   // BUST：肖像画の回廊の胸像（壁。見えない。2026-12-03）   // GCLOCK：時計塔の柱時計（壁。見えない。2026-12-03）   // TUB：洗濯場の洗濯桶（壁。見通しは通す。2026-12-03）   // HARP：音楽室の金の竪琴（壁。見通しは通す。2026-12-03）
 /** 淫魔城：床の上に立つ置き物と吹き抜け。となりの壁は、床に面した壁として描く（角に置き物があっても黒くならない。2026-12-05） */
 // 飾りの意味（続き）
 //   CANDELA：舞踏室の金の大燭台（壁。見通しは通す。2026-12-03）

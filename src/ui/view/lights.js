@@ -103,7 +103,7 @@ export const lightMethods = {
   windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k }) {
     // 屋敷の高窓（2026-12-08。dungeon/mansionRooms.mansionFloorDecor）：窓の手前の床に、青白い月の光
     const mw = this._atmos ? null : exp?.mansion?.decor?.windows;   // 2026-12-24：窓の光は windowLights が、時刻の色で
-    if (map.camp && this._atmos) for (const L of campLights(map, { T, at, k, time })) out.push(L);   // 野営地の焚き火・ランタン（2026-12-24）
+    if (map.camp && this._atmos) for (const L of campLights(map, { T, at, k, time })) out.push(L);   // 拠点の浮島：星の火・三日月の灯り・夢の門（2026-12-24・28）
     if (this._wins) for (const L of windowLights(map, this._atmos, this._wins, { T, xa, xb, ya, yb, at, k })) out.push(L);
     if (mw?.size) for (const wi of mw) {
       const x = wi % map.w; const y = Math.floor(wi / map.w);
@@ -307,7 +307,7 @@ export const lightMethods = {
     const out = [];
     const at = (wx, wy, h = 0) => viewZoom.zoomOnly(persp.ground(wx - camX, wy - camYt, h));
     const k = viewZoom.k;
-    const noTorch = map.dcfg?.layout === 'district' || map.stageId === 'meadow' || map.look === 'camp';   // 街・草原の壁には、燭台は無い
+    const noTorch = map.dcfg?.layout === 'district' || map.stageId === 'meadow' || map.look === 'isle';   // 街・草原・拠点の浮島には、壁の燭台は無い
     const tCol = this._atmos?.torch ?? '255,140,200';   // 燭台の光の色（マップごと。2026-12-24）
     for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
       for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {

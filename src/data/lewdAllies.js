@@ -5,7 +5,7 @@
 //   悪い選択肢へ誘い、敵の女の子とこすり合わせて強くし、ステージごとの相性のいい子と組み合わせ技を仕掛ける。
 //   育つほど（ウェブ）、拠点が、この子たちに浸食されていく（INVASION）。
 //   しくみは battle/combatLewdAlly.js、数値は balance.lewdAllies（仮）、拠点の画面は ui/lewdAllyView.js
-//   2026-12-12：4 人目「恋人ねこちゃん」（loverAlly）：仲間の代わりではなく、魔性に堕ちた子が appearAt 人を超えると、勇者のテントの前に現れる。
+//   2026-12-12：4 人目「恋人ねこちゃん」（loverAlly）：仲間の代わりではなく、魔性に堕ちた子が appearAt 人を超えると、勇者の東屋の前に現れる。
 //     勇者の恋人になりたがる（恋人の段）・仲間にやきもちを焼いて遠ざけ、仲間の心まで染める（泥棒猫・恋人宣言・拠点に戻るたびの穢れ）。battle/combatLewdAllyLover.js
 //   保存：persistent.lewdAllies[id] = { met, join, web: { pts: { <枝>: 点 }, core }, runs, teases }
 //         currentRun.lewdAllies = { [id]: { status: 'ACTIVE', t, ... } }・currentRun.lewdStacks = { doting, sense, relax }
@@ -27,8 +27,8 @@ export const LEWD_ALLIES = {
     sign: { key: 'care', label: 'お世話', stack: 'doting', stackLabel: '甘やかされ' },
     role: '僧侶ちゃんのあとに来たメイド。僧侶ちゃんがしてくれなかったお世話を、ぜんぶしてくれる。……そして、冒険をあきらめさせる',
     memento: '僧侶ちゃんの白いヘッドドレス（そのまま付けている）',
-    tent: { cloth: '#2a1a2e', shade: '#1c1020', trim: '#ffffff', flag: '#ff9fc8', inner: '255,190,220', mark: '♡' },
-    nook: { name: 'メイドちゃんのお茶の席', desc: 'フリルのクロスのテーブル。お茶とケーキが、いつでも用意してある' }   // 拠点の改修（2026-12-11）：僧侶ちゃんのテントの前に置かれる家具
+    pavilion: { cloth: '#2a1a2e', shade: '#1c1020', trim: '#ffffff', flag: '#ff9fc8', inner: '255,190,220', mark: '♡' },
+    nook: { name: 'メイドちゃんのお茶の席', desc: 'フリルのクロスのテーブル。お茶とケーキが、いつでも用意してある' }   // 拠点の改修（2026-12-11）：僧侶ちゃんの東屋の前に置かれる家具
   },
   gyaruAlly: {
     id: 'gyaruAlly', base: 'mage', name: 'おっぱいギャルちゃん', short: 'ギャルちゃん', spriteId: 'gyaruAlly',
@@ -37,7 +37,7 @@ export const LEWD_ALLIES = {
     sign: { key: 'magic', label: '感度の魔法', stack: 'sense', stackLabel: '敏感' },
     role: '魔法使いちゃんのあとに来たギャル。あの子に無かった大きな胸で、悪い選択へ誘う。感度を上げる魔法を覚えて、勇者くんを敏感にする',
     memento: '魔法使いちゃんの本（感度の魔法だけ、覚えた）',
-    tent: { cloth: '#e8b838', shade: '#b88a20', trim: '#ff6fae', flag: '#ff6fae', inner: '255,220,170', mark: '♥' },
+    pavilion: { cloth: '#e8b838', shade: '#b88a20', trim: '#ff6fae', flag: '#ff6fae', inner: '255,220,170', mark: '♥' },
     nook: { name: 'ギャルちゃんの鏡台', desc: 'ハートの鏡を電球が囲む鏡台。化粧品と、魔法使いちゃんの本' }
   },
   chinaAlly: {
@@ -47,10 +47,10 @@ export const LEWD_ALLIES = {
     sign: { key: 'massage', label: 'マッサージ', stack: 'relax', stackLabel: 'ほぐれ' },
     role: '武闘家ちゃんのあとに来た拳法家。マッサージが得意。ほぐされるほど、力が抜けて、振りほどけなくなる',
     memento: '武闘家ちゃんの金の髪飾り（そのまま付けている）',
-    tent: { cloth: '#1c1a2a', shade: '#12101c', trim: '#b69cff', flag: '#8a6bff', inner: '200,180,255', mark: '☯' },
+    pavilion: { cloth: '#1c1a2a', shade: '#12101c', trim: '#b69cff', flag: '#8a6bff', inner: '200,180,255', mark: '☯' },
     nook: { name: 'チャイナさんの施術台', desc: '黒い施術台と、甘いお香。横になると、起き上がれなくなる' }
   },
-  // 2026-12-12：仲間の代わりではない（base なし）。魔性の子が増えると、勇者のテントの前に来る（lewdAllyAvailable）
+  // 2026-12-12：仲間の代わりではない（base なし）。魔性の子が増えると、勇者の東屋の前に来る（lewdAllyAvailable）
   loverAlly: {
     id: 'loverAlly', base: null, appear: 'charmed', name: '恋人ねこちゃん', short: 'ねこちゃん', spriteId: 'loverAlly',
     color: '#e8b89a', ring: '#ff6f9e', glow: '#ffe4d6',
@@ -58,7 +58,7 @@ export const LEWD_ALLIES = {
     sign: { key: 'love', label: '恋人ごっこ', stack: 'love', stackLabel: '恋心' },
     role: '魔性に堕ちた子たちの甘い気配に誘われて来た、猫耳の女の子。勇者の恋人になりたがる。一途で重く、仲間の女の子にやきもちを焼いて遠ざけ、仲間の心まで甘く染めていく',
     memento: '首の金の鈴（ダーリンに聞こえるように、いつも鳴らしている）',
-    nook: { name: 'ねこちゃんのハートのクッション', desc: '勇者のテントの前に置かれた、ふたり用のハートのクッション' }
+    nook: { name: 'ねこちゃんのハートのクッション', desc: '勇者の東屋の前に置かれた、ふたり用のハートのクッション' }
   }
 };
 
@@ -295,16 +295,16 @@ export const ALLY_AFFINITY = {
 };
 
 /**
- * 拠点の浸食（2026-12-10）：3 人のウェブが育つほど、野営地が、この子たちのものになっていく。点は invasionPoints
+ * 拠点の浸食（2026-12-10）：3 人のウェブが育つほど、浮島が、この子たちのものになっていく。点は invasionPoints
  *   fx：startMpPct（冒険の始まりの我慢 -%）・startDensity（甘い濃さ）・kegare（拠点に戻るたび、残っている仲間の穢れ +）・
  *       supplyCut（補充の箱で補充できる数 -）・girlBoost（敵の女の子の強さ ×）・startTempt（冒険の始まりに、ぼうっとする ターン）
  */
 export const INVASION = [
-  { at: 0, name: '野営地', desc: 'まだ、いつもの野営地', fx: {} },
-  { at: 8, name: '甘い匂い', desc: '焚き火のまわりに、甘い匂いがただよう（拠点に戻るたび、残っている仲間の穢れ +2・冒険の始まりの我慢 -5%）', fx: { kegare: 2, startMpPct: 0.05 } },
-  { at: 20, name: '模様替え', desc: 'テントがピンクの布で飾られ、地面に花びら（穢れ +3・我慢 -10%・甘い濃さ +15・補充 -1）', fx: { kegare: 3, startMpPct: 0.1, startDensity: 15, supplyCut: 1 } },
-  { at: 38, name: '居座り', desc: '焚き火が桃色になり、ハートの飾りが張りめぐらされる（穢れ +4・我慢 -15%・濃さ +25・補充 -1・敵の女の子 ×1.05）', fx: { kegare: 4, startMpPct: 0.15, startDensity: 25, supplyCut: 1, girlBoost: 1.05 } },
-  { at: 60, name: '夢の入り口は、彼女たちのもの', desc: '野営地じゅうが、彼女たちの部屋（穢れ +6・我慢 -20%・濃さ +40・補充 -2・敵の女の子 ×1.1・冒険の始まりに 2 ターンぼうっとする）', fx: { kegare: 6, startMpPct: 0.2, startDensity: 40, supplyCut: 2, girlBoost: 1.1, startTempt: 2 } }
+  { at: 0, name: '星空の浮島', desc: 'まだ、いつもの静かな星空', fx: {} },
+  { at: 8, name: '甘い匂い', desc: '星の火のまわりに、甘い匂いがただよう（拠点に戻るたび、残っている仲間の穢れ +2・冒険の始まりの我慢 -5%）', fx: { kegare: 2, startMpPct: 0.05 } },
+  { at: 20, name: '模様替え', desc: '東屋がピンクの布で飾られ、石の床に花びら。雲海が桃色に染まりはじめる（穢れ +3・我慢 -10%・甘い濃さ +15・補充 -1）', fx: { kegare: 3, startMpPct: 0.1, startDensity: 15, supplyCut: 1 } },
+  { at: 38, name: '居座り', desc: '星の火が桃色になり、ハートの飾りが張りめぐらされる。月も、桃色に（穢れ +4・我慢 -15%・濃さ +25・補充 -1・敵の女の子 ×1.05）', fx: { kegare: 4, startMpPct: 0.15, startDensity: 25, supplyCut: 1, girlBoost: 1.05 } },
+  { at: 60, name: '夢の入り口は、彼女たちのもの', desc: '浮島も空も、彼女たちの部屋（穢れ +6・我慢 -20%・濃さ +40・補充 -2・敵の女の子 ×1.1・冒険の始まりに 2 ターンぼうっとする）', fx: { kegare: 6, startMpPct: 0.2, startDensity: 40, supplyCut: 2, girlBoost: 1.1, startTempt: 2 } }
 ];
 
 // ---------------- 保存 ----------------

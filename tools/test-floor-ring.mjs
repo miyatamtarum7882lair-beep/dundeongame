@@ -73,7 +73,7 @@ const { meadowGroundSig } = await import('../src/ui/meadow3d.js');
 assert.ok(Math.max(...Object.values(DECO)) < 128 && Math.max(...Object.values(TILE)) < 4, '印に入る番号の大きさをこえた（meadowGroundSig の桁を広げる）');
 const mk = (f = {}) => { const m = { w: 3, h: 3, tiles: new Uint8Array(9).fill(TILE.FLOOR), deco: new Uint8Array(9), explored: new Uint8Array(9).fill(1), visible: new Uint8Array(9).fill(1), decoAt: (x, y) => m.deco[y * 3 + x] }; for (const [k, v] of Object.entries(f)) if (Array.isArray(v)) m[k][v[0]] = v[1]; else m[k] = v; return m; };
 const sig = (f, soft = true) => meadowGroundSig(mk(f), 1, 1, soft);
-const all = [sig(), sig({ explored: [4, 0] }), sig({ deco: [4, DECO.GRASS] }), sig({ deco: [4, DECO.FLOWER] }), sig({ tiles: [4, TILE.WALL] }), sig({ tiles: [5, TILE.WALL] }), sig({ deco: [5, DECO.HEDGE] }), sig({ camp: { invasion: 2 } }), sig({ visible: [4, 0] }, false)];
+const all = [sig(), sig({ explored: [4, 0] }), sig({ deco: [4, DECO.GRASS] }), sig({ deco: [4, DECO.FLOWER] }), sig({ tiles: [4, TILE.WALL] }), sig({ tiles: [5, TILE.WALL] }), sig({ deco: [5, DECO.HEDGE] }), sig({ visible: [4, 0] }, false)];
 assert.equal(new Set(all).size, all.length, '中身がちがうのに、同じ印');
 assert.ok(all.every((v) => v >= 0));
 assert.equal(sig({ visible: [4, 0] }), sig(), 'まとめて暗くするときは、見えているかで描き直さない');
