@@ -24,5 +24,9 @@ for (const it of ITEMS) {
   assert.ok(!BODY.test(p), `${name}：${p.match(BODY)?.[0]}`);
   const img = await sharp(path.join(DIR, imageOf(it))).metadata(); assert.deepEqual([img.width, img.height], [216 * it.refs.length, 324], `${name}：見本の絵`);
 }
+// 頼むコマが無いときも、依頼文の決まりは、見本の 1 件で確かめる
+const sample = redoPrompt({ part: 2, id: 'thiefChan', dir: 'twin_tail', file: 'attack_up.png', frames: 2, title: '後ろ向きの攻撃', why: '見本', refs: ['idle:1'], refNote: '左から、立ち姿', lines: ['- 向き：背面。'], legs: false }, [43, 275]);
+assert.ok(sample.includes('横432×縦324ピクセル') && sample.includes('大人の女性（成人）') && sample.includes('服は、きちんと着たまま') && !/undefined|null|NaN|。。/.test(sample) && !BODY.test(sample), '見本の依頼文');
+assert.deepEqual(fs.readdirSync(DIR).filter((n) => n.endsWith('.md')).sort(), ['README', ...new Set(ITEMS.map((it) => it.id))].map((n) => `${n}.md`).sort(), '届いた子の依頼文が残っている');
 for (const f of ['README', ...new Set(ITEMS.map((it) => it.id))]) assert.ok(!/undefined|null|NaN/.test(fs.readFileSync(path.join(DIR, `${f}.md`), 'utf8')), `${f}.md：抜けた言葉がある`);
 console.log(`redo docs: ok（${ITEMS.length} 枚）`);

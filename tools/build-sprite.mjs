@@ -284,6 +284,7 @@ function flopRaw(f) {
  *   scale.json に書けるもの
  *     { "walk_side": 1.05 }                         そのモーションの大きさ
  *     { "frames": { "skill_tell": [0.82, 1] } }     描いたコマごとの大きさ（ほかの直しに、さらに掛ける。npm run check:heads -- <ID> --write が書く）
+ *     { "frames": { "stand_dirs_4": [1.05] } }     番号の付いた画像（1 コマだけの差し替え）の大きさ
  *     { "pick": { "stand_dirs": ["2", "3", "4", "walk_up:1"] } }   コマの入れ替え。"~2" は左右反転・"walk_up:1" はほかのモーションのコマ
  *     { "keep": ["skill_signature"] }               体から離れた小さな物（投げたコインなど）を消さない
  *     { "widen": 1.05 }・{ "squash": … }            横に広げる・縦に縮める
@@ -887,7 +888,7 @@ async function buildOne(id, dir, outId) {
       if (override) {
         frame = override.kind === 'final'
           ? { ...override.frame, label }
-          : { ...(await scaleFrame(override.frame, scale, squashOf(mid, override.frame), mid)), label };
+          : { ...(await scaleFrame(override.frame, scale * (scaleOverrides.frames?.[`${mid}_${i + 1}`]?.[0] ?? 1), squashOf(mid, override.frame), mid)), label };
       } else {
         const token = m.layout[i];
         let match = null;

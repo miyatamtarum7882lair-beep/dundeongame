@@ -11,42 +11,17 @@ import { SOURCE_FRAME } from '../src/data/characterDesigns.js';
 import { legLines } from '../src/data/legSize.js';
 import { EFFECT_NOTE, HAIR_KEY, STYLE_BACKGROUND, STYLE_PIXEL } from '../src/data/spriteStyle.js';
 import { spriteEntry } from './sprite-prompts.mjs';
-import { DIAG } from './walk8-docs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REL = 'docs/girls/prompts/redo';
 const { w: W, h: H } = SOURCE_FRAME;
 
-const BACK = '背面。体・顔・つま先を、画面の奥へまっすぐ向ける。後頭部と背中が見えて、顔は見えない', DIAG_UP = DIAG.walk_diag_up.dir;
-const DIRS = ['stand_dirs:2', 'stand_dirs:3', 'stand_dirs:4'];
-// 見本の絵の並び（<モーション>:<コマ>）。last：足りない向きの、服と髪の形だけの見本（腕を下ろして立つ、歩きの 1 コマ目）
-const FOUR = '左から、正面・斜め前・右向き・斜め後ろ', NO_ARMS = '右端は、腕を下ろして立つ絵（服と髪の、その向きの形だけの見本。腕の形はまねしない）';
-const HANDS = {
-  behind: '両手は、腰の後ろで組んでいる。背中からは、組んだ手と、両ひじが見える（腕を体の横へまっすぐ下ろさない）',
-  temple: '右手の人さし指を、右のこめかみに当てて、右ひじを体の横へ出す。左手は、腰に当てる。背中から見ると、右手は画面の右側、左手は画面の左側（腕を体の横へまっすぐ下ろさない）',
-  pray: '両手は、胸の前で合わせている。背中からは手は見えず、曲げた両ひじだけが、体の横に少し見える（腕を体の横へまっすぐ下ろさない）'
-};
-const PEACH = '片手をほおに当て、もう片方の手は体の横。片足のひざを後ろへ曲げて、足の裏を見せ、もう片方の足だけで立つ。どちらの手・足かは、右向きの見本（左から 3 つ目）と同じ。顔はほとんど見えず、ほおに当てた手の先だけが、少し見える';
-const stand = (id, dir, n, title, view, hands, refs, note) => ({ part: 1, id, dir, file: `stand_dirs_${n}.png`, frames: 1, title: `立ち姿の${title}`, refs, refNote: note, why: `いまは、腕を下ろした歩きの絵で代用している`, lines: [`- 1 コマだけ描く：${view}。`, `- ポーズは、見本の左の 4 つと同じ：${hands}。`, '- その場に立って、止まっている姿。歩く・走る形にしない。'], legs: title !== '背面' });
-const STOMP = { part: 1, id: 'fallenSister', file: 'skill_stomp.png', frames: 2, title: '足を踏み下ろすコマ', why: 'そでが広い茶色のそでに変わり、2 コマ目だけ頭が大きく、口を開けて怒っている（この子は、無口で静か）', refs: ['idle:1', 'skill_signature:1', 'attack_down:1'], refNote: '左から、立ち姿・祈る姿・こぶしをかまえた姿。服・そで・手・頭の大きさは、この 3 つと同じにする',
-  lines: ['- 向き：正面（こちら向き）。', '  1コマ目: 左足で立って、右ひざを腰の高さまで上げる。両手は、体の横で軽く広げて、つり合いを取る。', '  2コマ目: 上げた右足を、すぐ前の床へ下ろしたところ。ひざを少し曲げる。両手は、1コマ目より低く広げる。', '- そでは、見本と同じ、手首までの細い白いそでと、金の腕輪。広い茶色のそでにしない。スカートの前の開き・金のふち・十字の飾りも、見本と同じ数・同じ場所。', '- 表情は、2コマとも、見本の立ち姿と同じ静かな半目で、口は閉じる。さけぶ・怒る顔にしない。', '- 髪とスカートのすそは、少しゆれるだけ（横へ大きく広げない）。', '- 頭の大きさは、2コマとも、見本の立ち姿と同じ。前へ出た体を、大きく描かない。足もとの光・火花は描かない。'], legs: false };
-const backFix = (id, dir, say) => ['attack_up', 'bind_up'].map((mid) => ({ part: 2, id, dir, file: `${mid}.png`, frames: 2, title: mid === 'attack_up' ? '後ろ向きの攻撃' : '後ろ向きの拘束', why: say.why, refs: ['stand_dirs:4', 'walk_up:1', `${mid}:1`, `${mid}:2`], refNote: '左から、後ろ姿の正しい絵 2 つ・いまの絵 2 コマ。腕と足の形は、いまの絵のとおり。服・髪・飾りは、左の 2 つのとおり',
-  lines: ['- 向き：2コマとも背面（体・顔・つま先は、画面の奥）。', '  1コマ目・2コマ目とも、腕と足の形は、見本の右の 2 つ（いまの絵）のとおり。直すのは、服と髪だけ。', `- ${say.fix}。`, '- 頭の大きさ・体の幅は、2コマとも、見本の左の 2 つと同じ。'], legs: false }));
-
-/** 頼むコマ。part 1：先に頼む・2：余裕があれば */
-export const ITEMS = [
-  ...['long', 'short'].map((dir) => stand('bustSuccubus', dir, 4, '背面', BACK, HANDS.behind, ['idle:1', ...DIRS, 'walk_up:1'], `${FOUR}。${NO_ARMS}`)),
-  ...['long', 'twin'].map((dir) => stand('plumpGal', dir, 4, '背面', BACK, HANDS.temple, ['idle:1', ...DIRS, 'walk_up:1'], `${FOUR}。${NO_ARMS}`)),
-  stand('fallenSister', 'short', 4, '背面', BACK, HANDS.pray, ['idle:1', ...DIRS, 'walk_up:1'], `${FOUR}。${NO_ARMS}`),
-  stand('fallenSister', 'long', 3, '斜め後ろ', DIAG_UP, '両手は、胸の前で合わせている。斜め後ろからは、曲げた右ひじと、合わせた手の先が、体の右に少し見える（腕を体の横へまっすぐ下ろさない）', ['idle:1', 'stand_dirs:2', 'stand_dirs:3', 'stand_dirs:4', 'walk_diag_up:1'], `左から、正面・斜め前・右向き・背面。${NO_ARMS}`),
-  ...['long', 'short'].map((dir) => ({ ...stand('peachGal', dir, 3, '斜め後ろ', DIAG_UP, PEACH, ['idle:1', 'stand_dirs:1', 'stand_dirs:2', 'stand_dirs:4', 'walk_diag_up:1'], `左から、正面・斜め前・右向き・背面。${NO_ARMS}`), why: 'いまの 3 コマ目は、真横（2 コマ目）とほとんど同じ絵で、横顔が見えている' })),
-  ...['long', 'short'].map((dir) => ({ ...STOMP, dir })),
-  ...backFix('thiefChan', 'twin_tail', { why: '背中に細い肩ひもが増え、腰のポーチとリボンが大きい', fix: '背中は、左の 2 つと同じく、肩ひもの無い、まっすぐな胸の布だけ。リボン・ポーチ・ベルトの大きさも、左の 2 つと同じ' }),
-  ...backFix('jitoMaid', 'long', { why: '背中が白いブラウスになっている（ほかの絵は紺の服）', fix: '背中は、左の 2 つと同じく、首の後ろまで紺の服。白いのは、丸いそでだけ' }),
-  ...backFix('jitoMaid', 'short', { why: '腰の後ろに、ほかの絵には無い大きな金のリボンがある', fix: '腰の後ろのリボンは描かない。左の 2 つと同じ、紺の服だけにする' }),
-  ...backFix('sweetOnee', 'short', { why: '髪が 1 本の三つ編みになっている（ほかの絵は、低い位置のおだんご）', fix: '髪は、左の 2 つと同じ、低い位置でまとめたおだんご。三つ編みを垂らさない。肩にかけた布の形も、左の 2 つと同じ' }),
-  ...backFix('fallenSister', 'long', { why: 'ヴェールの下の、金のふちの肩かけが無い', fix: 'ヴェールのすその下に、左の 2 つと同じ、金のふちの短い肩かけを重ねる' })
-];
+/** 頼むコマ。part 1：先に頼む・2：余裕があれば。絵が届いて組み込んだら、その行を消す（前の 20 枚の書きかたは、git の 18db4a1f のこのファイル）
+ *  { part, id, dir 髪型の置き場所, file 'stand_dirs_4.png'（番号付き＝1 コマだけ）か 'attack_up.png', frames コマの数, title, why 直す理由,
+ *    refs 見本に並べるコマ ['idle:1', 'walk_up:1']（<モーション>:<コマ>）, refNote 見本の説明, lines ポーズの行, legs 横・斜めの脚の太さの行を足すか } */
+export const ITEMS = [];
+/** 届いて、組み込んだもの（依頼書の下に、記録として残す） */
+const DONE = [['2026-12-28', 'ステージ 1 の 7 人・20 枚。後ろ向き・斜め後ろの立ち姿（おっぱいサキュバス・むちむちギャル・堕ちたシスター・ももちゃん）、足を踏み下ろすコマ（堕ちたシスター）、後ろ向きの攻撃と拘束（シーフちゃん・メイドさん・甘やかしお姉さん・堕ちたシスター）']];
 
 /** 依頼文。box：見本の絵で測った、いちばん上の行と足の裏の行 */
 export function redoPrompt(it, box) {
@@ -86,7 +61,8 @@ const key = (it) => `${it.id}-${it.dir}-${path.basename(it.file, '.png')}`;
 export const imageOf = (it) => `img/${key(it)}.png`;
 
 async function writeAll() {
-  const DIR = path.join(ROOT, REL); fs.rmSync(path.join(DIR, 'img'), { recursive: true, force: true }); fs.mkdirSync(path.join(DIR, 'img'), { recursive: true });
+  const DIR = path.join(ROOT, REL); fs.rmSync(path.join(DIR, 'img'), { recursive: true, force: true }); if (ITEMS.length) fs.mkdirSync(path.join(DIR, 'img'), { recursive: true });
+  for (const n of fs.readdirSync(DIR)) if (n.endsWith('.md') && n !== 'README.md') fs.rmSync(path.join(DIR, n));   // 届いた子の依頼文は残さない
   const boxes = new Map();
   for (const it of ITEMS) {
     boxes.set(it, await boxOf(it));
@@ -101,23 +77,27 @@ async function writeAll() {
     fs.writeFileSync(path.join(DIR, `${id}.md`), [`# 描き直しの依頼文：${nameOf(id)}（${id}）`, '', `頼みかたは [README.md](README.md)。1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、その下の見本の絵（base.png として添付）を、必ず見てもらう。`, '',
       ...mine.flatMap((it, i) => [`## ${i + 1}. ${it.title}（髪型 ${it.dir}・${it.part === 1 ? '先に頼む' : '余裕があれば'}） → \`work/${id}/${it.dir}/${it.file}\``, '', `- 直す理由：${it.why}。`, `- 大きさ：横 ${W * it.frames}×縦 ${H} ピクセル（${it.frames} コマ）。`, `- 添付する画像（base.png）：\`${REL}/${imageOf(it)}\``, '', `![base.png](${imageOf(it)})`, '', '```', redoPrompt(it, boxes.get(it)), '```', ''])].join('\n'));
   }
-  fs.writeFileSync(path.join(DIR, 'README.md'), ['# 描き直しの依頼書（ステージ 1 の 10 人）', '',
-    '2026-12-28 に届いた 10 人ぶんの絵を組み込んだとき、道具では直せなかったコマだけを集めた。**ほかのコマは、頼み直さなくてよい。** 届くまでは、近い絵で代用しているので、ゲームは動く。', '',
+  fs.writeFileSync(path.join(DIR, 'README.md'), ['# 描き直しの依頼書', '',
+    '届いた絵を組み込んだとき、道具では直せなかったコマだけを集める。**ほかのコマは、頼み直さなくてよい。** 届くまでは、近い絵で代用しているので、ゲームは動く。', '',
+    ...(ITEMS.length ? [] : ['**いま頼むコマは、ありません。**', '']),
     '`node tools/redo-docs.mjs` で作り直せる（手で直さない）。頼むコマの一覧は、`tools/redo-docs.mjs` の `ITEMS`。', '',
     '## 頼みかた', '',
     '1. その子の .md を開き、絵ごとの依頼文を 1 つずつ頼む。1 回に、絵を 1 枚だけ。',
     '2. **見本の絵（base.png）を、必ず見てもらう。** 文だけでは、服の形と頭の大きさが合わない。',
     '3. できた絵は、表の「保存先」に、その名前で置く。`stand_dirs_4.png` のように番号の付いた絵は、そのコマだけを差し替える（いまの `stand_dirs.png` は消さない）。`fixed/` フォルダに同じ名前の絵があるときは、そちらが先に使われるので、届いた絵を置いたら、`fixed/` の同じ名前の絵を消す。',
     '4. `npm run sprite -- build <ID>` で組み込む。', '',
-    `## 先に頼む（${sum(1)}）`, '', '立ち止まったときや、技のときに、長く見えるコマ。', '', ...table(1), '',
-    `## 余裕があれば（${sum(2)}）`, '', '後ろ向きの攻撃・拘束の絵で、服や髪の形が、ほかの後ろ姿と少しちがう。出ている時間が短いので、あとでよい。', '', ...table(2), '',
+    ...(group(1).length ? [`## 先に頼む（${sum(1)}）`, '', '立ち止まったときや、技のときに、長く見えるコマ。', '', ...table(1), ''] : []),
+    ...(group(2).length ? [`## 余裕があれば（${sum(2)}）`, '', '出ている時間が短いので、あとでよい。', '', ...table(2), ''] : []),
+    '## 届いて、組み込んだもの', '', ...DONE.map(([day, what]) => `- ${day}：${what}。`), '',
     '## 次の子を描くときに、気をつけること', '', '届いた 10 人・912 コマを見て、何度も出てきたまちがい。', '',
     '- **向きちがいの立ち姿（`stand_dirs`）は、1 コマ目が斜め前。** 正面から始めて、最後の背面が抜けた絵が 5 つあった。4 コマは「斜め前・右向き・斜め後ろ・背面」。正面は入れない。',
     '- **画面の右を向く。** 左を向いた絵が混ざっていた（ゲームが左右を反転するので、右向きだけを描く）。',
     '- **しゃがむ・かがむコマを、立った高さまで引きのばさない。** 頭の大きさは、どのコマでも立ち姿と同じ。しゃがめば、頭のてっぺんは下がる。',
     '- **上げた手を、頭の飾りとして残さない。** 手を頭の上で組む立ち姿の子で、ほかのコマにも、頭の上に手だけが残っていた。手は 2 本だけ。',
     '- **後ろ姿は、どの動きでも同じ服・同じ髪型。** 前から見えない所（リボン・肩かけ・結び目）を、コマごとに作り変えない。',
-    '- **両足をそろえて横を向くコマの脚は、1 本ぶんの太さ。**', ''].join('\n'));
+    '- **両足をそろえて横を向くコマの脚は、1 本ぶんの太さ。**',
+    '- **見本と同じ色を、同じ場所に使う。** 描き直しの 20 枚で、服の 2 色が入れ替わった絵が 1 枚、服だけ 1 段暗い絵が 2 枚、脚の一部が服の桃色になった絵が 1 枚あった。',
+    '- **小さな飾りと、全体の大きさを、見本と見くらべる。** 角の付け根のハートが抜けた絵が 1 枚、体が 5% 小さい絵が 2 枚あった。', ''].join('\n'));
   console.log(`描き直しの依頼書：${REL}/（先に ${sum(1)}・余裕があれば ${sum(2)}）`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await writeAll();
