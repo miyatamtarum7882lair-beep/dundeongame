@@ -5,6 +5,7 @@
 //   stair：段 { kind stone 石・wood 板・metal 鉄・log 丸太・tile タイル、tread 踏み面・riser 蹴上げ・nose 段鼻・run 絨毯の色・trim 絨毯のふち・glow 段の下の光 }
 //   ladder：梯子の柱と横木／deck：高い所の床（無ければ、その階の床の絵）
 import { reliefFaceArt } from '../realism/reliefFace.js';
+import { reliefDressOf } from '../../data/reliefDress.js';
 
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** 2 つの色のあいだ（#rrggbb。k：0〜1） */
@@ -22,8 +23,9 @@ const stoneStair = (c, o = {}) => ({ kind: 'stone', tread: c, riser: dark(c, 0.4
 const woodStair = (c, o = {}) => ({ kind: 'wood', tread: c, riser: dark(c, 0.5), nose: light(c, 0.3), ...o });
 const metalStair = (c, o = {}) => ({ kind: 'metal', tread: c, riser: dark(c, 0.55), nose: light(c, 0.35), ...o });
 const carpet = (run, trim = GOLD) => ({ run, trim });
-const LADDER = { rail: '#8a5a3a', rung: '#c9965a' };
-const IRON_LADDER = { rail: '#4c4858', rung: '#9a94ac' };
+const LADDER = { rail: '#946240', rung: '#d2a066', kind: 'wood' };
+const IRON_LADDER = { rail: '#5c5870', rung: '#aaa4bc', kind: 'iron', hook: '#8a86a0' };
+const BRASS_LADDER = { rail: '#8a6a34', rung: '#e0b45c', kind: 'brass', hook: '#e8c878' };
 
 const wood = (c) => ({ kind: 'plank', stones: stones(c, 0.12), beam: dark(c, 0.3) });
 const panel = (c, o = {}) => ({ kind: 'panel', base: c, panel: mix(dark(c, 0.16), '#7a2a5a', 0.1), post: light(c, 0.1), gold: GOLD, heart: true, ...o });
@@ -63,9 +65,25 @@ const NEON_PINK = ['#ff7ad0', 'rgba(255,90,190,0.42)'], NEON_BLUE = ['#7ad8ff', 
 const DISTRICT = {
   plaza: { face: ashlar('#6e6684'), cope: cope('#a49cbc'), stair: stoneStair('#9a94b0') },
   rain: { face: concrete('#54566a', { neon: NEON_BLUE }), cope: cope('#84889e', { joint: 1 }), stair: stoneStair('#7c8096', { nose: '#e8d860', safety: true }) },
-  slum: { face: brick('#7a5248', { ivy: 0 }), cope: cope('#8a8074', { joint: 3 }), stair: metalStair('#8a6450') },
-  club: { face: iron('#4a3e5e', { neon: NEON_PINK, pipe: '#6a5a86', glow: 'rgb(255,110,210)' }), cope: cope('#6e5e8e', { joint: 1, line: '#ff7ad0', glow: 'rgba(255,90,190,0.35)' }), stair: metalStair('#5e5278', { glow: '#ff7ad0' }), ladder: IRON_LADDER },
-  tavern: { face: wood('#7a5030'), cope: cope('#a87444', { joint: 1 }), stair: woodStair('#a06e40') },
+  slum: { deck: { kind: 'wood', c: ['#6e5444', '#7d6150', '#644a3a'], line: '#2c1c14' }, face: brick('#7a5248', { ivy: 0 }), cope: cope('#8a8074', { joint: 3 }), stair: metalStair('#8a6450') },
+  club: { deck: { kind: 'tile', c: ['#3c2a58', '#46326a', '#342450'], line: '#1a0e2a' }, face: iron('#4a3e5e', { neon: NEON_PINK, pipe: '#6a5a86', glow: 'rgb(255,110,210)' }), cope: cope('#6e5e8e', { joint: 1, line: '#ff7ad0', glow: 'rgba(255,90,190,0.35)' }), stair: metalStair('#5e5278', { glow: '#ff7ad0' }), ladder: IRON_LADDER },
+  tavern: { deck: { kind: 'wood', c: ['#8a5a34', '#96643c', '#7c4e2c'], line: '#341a0c' }, face: wood('#7a5030'), cope: cope('#a87444', { joint: 1 }), stair: woodStair('#a06e40') },
+  // エクストラ 1 東洋の町（2026-12-28）
+  onsen: { face: ashlar('#6c665e', { base: '#6c665e' }), cope: cope('#948c80', { joint: 2 }), stair: stoneStair('#8f877c', { worn: true }) },
+  inn: { deck: { kind: 'wood', c: ['#96704a', '#a27a52', '#8a6440'], line: '#3a2414' }, face: wood('#6a4a30'), cope: cope('#a47a50', { joint: 1, line: '#d8b070' }), stair: woodStair('#96704a') },
+  apothecary: { deck: { kind: 'wood', c: ['#8a6a48', '#967452', '#7c5e3e'], line: '#33200f' }, face: wood('#5e4430'), cope: cope('#8c6a4a', { joint: 1 }), stair: woodStair('#8a6a48') },
+  sakura: { face: rubble('#7e7a78', { moss: '130,160,90' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
+  lakeside: { deck: { kind: 'wood', c: ['#b89468', '#c4a076', '#a8855a'], line: '#5a3e24' }, face: wood('#8a6a4a'), cope: cope('#b89468', { joint: 1 }), stair: woodStair('#b08c60') },
+  pavilion: { face: rubble('#7a767e'), cope: cope('#a49ea8', { joint: 3 }), stair: stoneStair('#a09aa4') },
+  // エクストラ 2 サキュバス学園（2026-12-28）
+  classWing: { deck: { kind: 'wood', c: ['#b8946a', '#c4a078', '#aa865c'], line: '#5e4228' }, face: panel('#a88a68', { panel: '#94785a', heart: false, gold: '#e0c090' }), cope: cope('#d8c4a4', { joint: 1 }), stair: woodStair('#c4a478') },
+  clinicLab: { deck: { kind: 'tile', c: ['#eef3f8', '#e2eaf2', '#f8fbfe'], line: '#b4c4d2' }, face: tiles('#dfe7ee', '#ff9cc8'), cope: cope('#f2f7fb', { joint: 2 }), stair: { kind: 'tile', tread: '#dbe4ec', riser: '#96a6b6', nose: '#ffffff' } },
+  gymField: { deck: { kind: 'wood', c: ['#d2a26a', '#deae76', '#c4945c'], line: '#6e4824' }, face: wood('#b88450'), cope: cope('#e0b47c', { joint: 1, line: '#ff9cc8' }), stair: woodStair('#cc9a62') },
+  poolBeach: { deck: { kind: 'tile', c: ['#e8f4f6', '#dceef2', '#f6fcfe'], line: '#9cc8d4' }, face: tiles('#cfeaf0', '#5ac0d8'), cope: cope('#f4fafc', { joint: 2, line: '#ff9cb0' }), stair: { kind: 'tile', tread: '#d8eef2', riser: '#86b4c0', nose: '#ffffff' } },
+  canteen: { deck: { kind: 'wood', c: ['#cc9a60', '#d8a66c', '#be8c52'], line: '#684220' }, face: wood('#b07c4a'), cope: cope('#e2b67e', { joint: 1 }), stair: woodStair('#c8955c') },
+  bookMusic: { deck: { kind: 'wood', c: ['#7a4a34', '#86543c', '#6e402c'], line: '#2c140c' }, face: { kind: 'tiled', books: true }, cope: cope('#8a5638', { joint: 1, line: GOLD }), stair: woodStair('#8a5a3c', carpet('#8a1e3c')), ladder: BRASS_LADDER },
+  dormShrine: { face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
+  councilRoom: { face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
   casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) },
 };
 
@@ -75,7 +93,7 @@ const MANSION = {
   bath: { face: tiles('#eadfea', '#e88ab4'), cope: cope('#fbf2f8', { line: '#e8b8d0' }), stair: { kind: 'tile', tread: '#ece2ee', riser: '#b8a8bc', nose: '#ffffff' } },
   shrine: { face: rubble('#8a8478', { moss: '110,150,80' }), cope: cope('#b4ad9e', { joint: 3 }), stair: stoneStair('#b0a99c', { worn: true }) },
   lab: { face: iron('#4a4468', { pipe: '#8a7ab4', glow: 'rgb(196,130,255)' }), cope: cope('#8a80ae', { joint: 1, line: '#c48aff' }), stair: metalStair('#6e6690', { glow: '#c48aff' }), ladder: IRON_LADDER },
-  library: { face: { kind: 'tiled', books: true }, cope: cope('#9a6438', { joint: 1, line: GOLD }), stair: woodStair('#a06a3c', carpet('#7a2a3a')) },
+  library: { face: { kind: 'tiled', books: true }, cope: cope('#9a6438', { joint: 1, line: GOLD }), stair: woodStair('#a06a3c', carpet('#7a2a3a')), ladder: BRASS_LADDER },
   garden: { face: brick('#8a7470', { ivy: 1, leaf: LEAF, bloom: '#ff9cc8' }), cope: cope('#cfc8c0', { joint: 3 }), stair: stoneStair('#bdb5ae') },
   greenhouse: { face: brick('#7e8a78', { ivy: 0.7, leaf: LEAF }), cope: cope('#cdd8c8', { joint: 2 }), stair: metalStair('#6e8a74') },
   ballroom: { face: marble('#e8d6c4'), cope: cope('#fbf0e0', { line: GOLD, h: 8 }), stair: stoneStair('#ecdccb', carpet('#a81e48')) },
@@ -85,7 +103,7 @@ const MANSION = {
   kitchen: { face: tiles('#e8e2da', '#d88a6a', { foot: 0.45 }), cope: cope('#b98a58', { joint: 1 }), stair: { kind: 'tile', tread: '#d8d0c6', riser: '#9a8c80', nose: '#fff8ee' } },
   laundry: { face: tiles('#dce6ee', '#8ab4d8'), cope: cope('#f2f6fa', { joint: 2 }), stair: { kind: 'tile', tread: '#d4dee8', riser: '#8c9cac', nose: '#ffffff' } },
   portrait: { face: panel('#6a2438', { panel: '#5a1c30' }), cope: cope('#c89a5a', { joint: 1, front: '#8a6430' }), stair: woodStair('#8a5434', carpet('#8a1e3c')) },
-  clock: { face: iron('#5c5250', { gear: BRASS, stones: stones('#5a5058', 0.1) }), cope: cope('#b08a4a', { joint: 1, front: '#6e5228' }), stair: metalStair('#8a7450'), ladder: { rail: '#6e5228', rung: '#d0a050' } },
+  clock: { face: iron('#5c5250', { gear: BRASS, stones: stones('#5a5058', 0.1) }), cope: cope('#b08a4a', { joint: 1, front: '#6e5228' }), stair: metalStair('#8a7450'), ladder: BRASS_LADDER },
   dining: { face: panel('#4e2a44', { heart: false }), cope: cope('#ecd8d0', { line: GOLD }), stair: stoneStair('#e0ccc8', carpet('#7a1a3a')) },
   throne: { face: velvet('#9a2a62'), cope: cope('#f8dce8', { line: GOLD, h: 9 }), stair: stoneStair('#f0d4e2', carpet('#c02a6a')) },
 };
@@ -108,6 +126,7 @@ const CASTLE = {
 /** 淫魔城の大階段・1 階：深紅の絨毯と、金のふちの大理石 */
 const GRAND = { face: marble('#b890a4', { base: '#a87c94', dark: '#5a2440' }), cope: cope('#f8e0ea', { line: '#ffd36b', h: 9 }), stair: stoneStair('#ecd0dc', carpet('#b81e4c', '#ffd36b')) };
 
+const SPARE = { dungeon: 'dungeon:stone', meadow: 'meadow:meadow', city: 'city:plaza', mansion: 'mansion:hall', castle: 'grand' };   // 表に無いマップの仕上げ
 const cache = new Map();
 /**
  * そのマスの、高い所の作り。kind：dungeon・meadow・city・mansion・brothel／theme：淫魔城の部屋の種類とその色（{ id, pal }）
@@ -127,7 +146,7 @@ export function reliefStyleOf(map, kind, { special = null, theme = null, look = 
           : set === 'meadow' ? { ...(MEADOW[id] ?? MEADOW.meadow), terrain: id, rh: RH }
             : { ...(DUNGEON[id] ?? DUNGEON.stone), face: look ? old(look, T, RH) : ashlar('#56476e') };
   if (st.face?.books) st = { ...st, face: old({ face: 'books', stone: ['#6e4a2e'], mortar: '#24160c' }, T, RH) };
-  st = { ladder: LADDER, ...st, id: key };
+  st = { ladder: LADDER, ...st, id: key, dress: reliefDressOf(k) ?? reliefDressOf(SPARE[set]) };   // dress：柱形・手すり・くぼみ（2026-12-28。data/reliefDress.js）
   cache.set(key, st);
   return st;
 }

@@ -341,7 +341,7 @@ export const earLockMethods = {
     if (!this.earIdleWarned) {
       this.earIdleWarned = true;
       const hb = this.body(exp.hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(exp.hero).y - 140, text: `我慢が尽きた……何もしないでいると、耳キスだけで果ててしまう（${this.earIdleLimitSec()} 秒）`, color: '#ff5fd2', size: 20, life: 3.0, wobble: 0.05 });
+      this.fx({ type: 'callout', se: ['conditionWarn', 0.7], x: hb.x, y: this.head(exp.hero).y - 140, text: `我慢が尽きた……何もしないでいると、耳キスだけで果ててしまう（${this.earIdleLimitSec()} 秒）`, color: '#ff5fd2', size: 20, life: 3.0, wobble: 0.05 });
       this.emit('log', 'girlNote', { text: `我慢が尽きた。耳に吸い付かれたまま何もしないで ${this.earIdleLimitSec()} 秒たつと、耳キスで果ててしまう（動く・振り向くと、数え直し）` });
     }
     if (!own) return;

@@ -4,7 +4,7 @@
 import { art } from '../dungeonRealism.js';
 import { glQuad, glClipBelow } from '../glScene.js';
 import { SHADE01 } from '../stone/gpu.js';
-import { lineGL } from '../boxGL.js';
+import { prismGL, roundGL, beamGL } from './bars.js';
 import { rgba01 } from '../pitGL.js';
 import { decoHeart } from '../drawKit.js';
 import { faceOf } from './raised.js';
@@ -78,37 +78,65 @@ export function stairGL(P, x0, y0, T, RH, sd, st, { low, run, wall, v = 0, alpha
   if (lo < 0 && !noClip) glClipBelow();
 }
 
-/** 梯子 1 マス：高い床の壁に立てかける（levels3d.drawLadderPersp と同じ形。木か鉄） */
-export function ladderGL(P, x0, y0, T, RH, sd, { rail, rung }, { alpha = 1, tint = FLAT } = {}) {
-  const ux = -sd.dx, uy = -sd.dy;
-  const hb = sd.bot * RH, ht = sd.top * RH + 14;
-  const lean = T * 0.32;
+const RAILS = [0.24, 0.76];   // 2 本の柱の、マスの中の場所
+/**
+ * 梯子 1 マス：高い床の壁に立てかける（2026-12-28 描き直し：太さのある柱・丸い横木・ふちに掛ける金具・足もとの止め・壁と床の影）
+ *   L：{ rail, rung, kind wood 木（縄で結ぶ）・iron 鉄（びょう止め）・brass 真鍮（車輪つき）, hook 金具の色 }
+ *   体が上る場所は dungeon/climbTime.js の LEAN・GRIP と合わせる
+ */
+export function ladderGL(P, x0, y0, T, RH, sd, L, { alpha = 1, tint = FLAT } = {}) {
+  const ux = -sd.dx, uy = -sd.dy;   // 壁の向き
+  const hb = sd.bot * RH, top = sd.top * RH, ht = top + 26;
+  const lean = T * 0.3;
   const wallX = ux > 0 ? x0 + T : x0, wallY = uy > 0 ? y0 + T : y0;
   const K = { alpha, tint };
-  const at = (k, v) => {   // k：横 0〜1、v：足もと 0 〜 上 1
-    const off = lean * (1 - v) + 4 * v, u = T * (0.22 + 0.56 * k), h = hb + (ht - hb) * v;
-    return uy ? P.ground(x0 + u, wallY - uy * off, h) : P.ground(wallX - ux * off, y0 + u, h);
+  const iron = L.kind === 'iron' || L.kind === 'brass';
+  const th = iron ? 2.6 : 3.6;   // 柱の太さの半分
+  // v：足もと 0 〜 ふちの高さ 1（ふちの上へ、まっすぐ伸びる）
+  const at = (k, v, out = 0) => {
+    const t = Math.min(1, v), off = lean * (1 - t) + 5 + out, u = T * k, h = v <= 1 ? hb + (top - hb) * v : top + (ht - top) * (v - 1);
+    return uy ? { x: x0 + u, y: wallY - uy * off, h } : { x: wallX - ux * off, y: y0 + u, h };
   };
-  // 影：壁の面と床に、少しずれて
-  for (const k of [0, 1]) {
-    const f = at(k, 0), b = uy ? P.ground(x0 + T * (0.22 + 0.56 * k) + 6, wallY - uy * 1, hb) : P.ground(wallX - ux * 1, y0 + T * (0.22 + 0.56 * k), hb);
-    const u = uy ? P.ground(x0 + T * (0.22 + 0.56 * k) + 6, wallY - uy * 1, sd.top * RH - 8) : P.ground(wallX - ux * 1, y0 + T * (0.22 + 0.56 * k), sd.top * RH - 8);
-    lineGL(f, b, 5 * f.s, 'rgba(14,0,20,0.4)', { alpha });
-    lineGL(b, u, 5 * f.s, 'rgba(14,0,20,0.34)', { alpha });
+  const wall = (k, h, dx = 0) => (uy ? P.ground(x0 + T * k + dx, wallY - uy * 0.6, h) : P.ground(wallX - ux * 0.6, y0 + T * k + dx, h));
+  const n = Math.max(4, Math.round((top - hb) / 15));
+  // 壁に落ちる影：柱と横木の形のまま、右下へずれて、上へいくほど壁に寄る（くっきり）
+  const sh = (a) => [0.05, 0, 0.09, a * alpha];
+  const faces = uy < 0 || (ux < 0 ? P.tx > x0 : P.tx < x0 + T);   // 壁の面が、こちらを向いている
+  if (faces) {
+    for (const k of RAILS) { const w = 4.5, d = 9; glQuad(null, wall(k, top - 8, d - w - 5), wall(k, top - 8, d + w - 5), wall(k, hb, d + w + 5), wall(k, hb, d - w + 5), 0, 0, 0, 0, [sh(0.42), sh(0.42), sh(0.2), sh(0.2)]); }
+    for (let i = 1; i < n; i++) { const h = hb + ((top - hb) * i) / n - 5; if (h > hb + 2) glQuad(null, wall(RAILS[0], h + 2, 7), wall(RAILS[1], h + 2, 7), wall(RAILS[1], h - 2, 7), wall(RAILS[0], h - 2, 7), 0, 0, 0, 0, sh(0.24)); }
   }
-  const n = Math.max(3, Math.round((ht - hb) / 16));
-  for (let k = 1; k < n; k++) {
-    const a = at(0, k / n), b = at(1, k / n), s = a.s;
-    lineGL({ x: a.x, y: a.y + 1.6 * s }, { x: b.x, y: b.y + 1.6 * s }, 3 * s, 'rgba(20,4,14,0.75)', K);
-    lineGL(a, b, Math.max(1.5, 4 * s), rung, K);
-    lineGL({ x: a.x, y: a.y - 1.3 * s }, { x: b.x, y: b.y - 1.3 * s }, Math.max(1, 1.2 * s), 'rgba(255,244,228,0.55)', K);
+  // 床の影と、足もとの止め（木は小さな台・鉄は足金）
+  for (const k of RAILS) {
+    const f = at(k, 0), q = P.ground(f.x + 3, f.y + 2, hb), r = 9 * q.s;
+    glQuad(null, { x: q.x - r, y: q.y - r * 0.35 }, { x: q.x + r * 1.3, y: q.y - r * 0.35 }, { x: q.x + r * 1.1, y: q.y + r * 0.45 }, { x: q.x - r * 0.8, y: q.y + r * 0.45 }, 0, 0, 0, 0, sh(0.42));
+    prismGL(P, { x: f.x, y: f.y, h: hb }, { x: f.x, y: f.y, h: hb + (iron ? 4 : 5) }, th + 3, th + 2.5, L.foot ?? (iron ? '#3c3846' : '#5a3a24'), {}, K);
   }
-  for (const k of [0, 1]) {
-    const a = at(k, 0), b = at(k, 1), s = a.s;
-    lineGL({ x: a.x + 1.4 * s, y: a.y }, { x: b.x + 1.4 * b.s, y: b.y }, Math.max(2, 6 * s), 'rgba(20,4,14,0.7)', K);
-    lineGL(a, b, Math.max(2, 5.4 * s), rail, K);
-    lineGL({ x: a.x - 1.5 * s, y: a.y }, { x: b.x - 1.5 * b.s, y: b.y }, Math.max(1, 1.4 * s), 'rgba(255,230,200,0.45)', K);
-    const r = 7 * b.s, heart = art('rladderHeart', 28, 28, (g) => { decoHeart(g, 14, 14, 11, '#7a1a4a'); decoHeart(g, 14, 13, 9, '#ff7ab8'); g.fillStyle = 'rgba(255,240,250,0.8)'; g.fillRect(8, 8, 4, 2); });
-    glQuad(heart, { x: b.x - r, y: b.y - r }, { x: b.x + r, y: b.y - r }, { x: b.x + r, y: b.y + r }, { x: b.x - r, y: b.y + r }, 0, 0, 28, 28, [tint[0], tint[1], tint[2], alpha]);
+  // 奥の柱（横から見たとき）→ 横木 → 手前の柱
+  const rail = (k) => {
+    const o = { ao: 0.7, cap: false };
+    prismGL(P, at(k, 0), at(k, 1), th, th, L.rail, o, K);
+    prismGL(P, at(k, 1), at(k, 2), th, th, L.rail, { ao: 0.95 }, K);
+  };
+  const order = uy ? [] : RAILS.slice(0, 1);
+  for (const k of order) rail(k);
+  for (let i = 1; i <= n; i++) {
+    const v = i / n - 0.35 / n, a = at(RAILS[0], v, -1.2), b = at(RAILS[1], v, -1.2);
+    roundGL(P, a, b, iron ? 2 : 2.7, L.rung, K);
+  }
+  { const v = 1.62; roundGL(P, at(RAILS[0], v), at(RAILS[1], v), iron ? 1.8 : 2.3, L.rung, K); }   // ふちの上の、つかむ横木
+  for (const k of uy ? RAILS : RAILS.slice(1)) rail(k);
+  // 木：横木のつけ根を縄で結ぶ／鉄：びょう
+  for (let i = 1; i <= n; i++) for (const k of RAILS) {
+    const p = at(k, i / n - 0.35 / n, 0.5), s = th + (iron ? 0.2 : 0.8);
+    if (iron) { const q = P.ground(p.x, p.y + s, p.h), r = 1.3 * q.s; glQuad(null, { x: q.x - r, y: q.y - r }, { x: q.x + r, y: q.y - r }, { x: q.x + r, y: q.y + r }, { x: q.x - r, y: q.y + r }, 0, 0, 0, 0, [0.95 * tint[0], 0.92 * tint[1], tint[2], 0.8 * alpha]); } else prismGL(P, { ...p, h: p.h - 2.2 }, { ...p, h: p.h + 2.2 }, s, s, L.rope ?? '#d8c09a', { cap: false, ao: 0.72 }, K);
+  }
+  // ふちに掛ける金具：柱の上から、台の床へ折れる。先に、小さなハート
+  for (const k of RAILS) {
+    const p = at(k, 1), h = top + 2.4, hook = L.hook ?? '#c79a4a';
+    const q = uy ? { x: p.x, y: wallY + uy * 13, h } : { x: wallX + ux * 13, y: p.y, h };
+    beamGL(P, { ...p, h }, q, 2.6, 2.6, hook, {}, K);
+    const e = P.ground(...(uy ? [p.x, p.y] : [p.x, p.y]), ht + 3), r = 5.2 * e.s, heart = art('rladderHeart', 28, 28, (g) => { decoHeart(g, 14, 14, 11, '#7a1a4a'); decoHeart(g, 14, 13, 9, '#ff7ab8'); g.fillStyle = 'rgba(255,240,250,0.8)'; g.fillRect(8, 8, 4, 2); });
+    glQuad(heart, { x: e.x - r, y: e.y - r }, { x: e.x + r, y: e.y - r }, { x: e.x + r, y: e.y + r }, { x: e.x - r, y: e.y + r }, 0, 0, 28, 28, [tint[0], tint[1], tint[2], alpha]);
   }
 }

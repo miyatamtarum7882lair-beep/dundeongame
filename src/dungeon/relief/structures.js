@@ -117,7 +117,8 @@ export function structureKinds(F) {
           && !steps.some((p) => Math.abs(p.x - x) + Math.abs(p.y - y) <= 1));
         const south = ok.filter((c) => c[3] === 1);
         const pool = south.length && rnd() < 0.55 ? south : ok;
-        const c = pool[Math.floor(rnd() * pool.length)];
+        let c = pool[Math.floor(rnd() * pool.length)];
+        if (!c) c = [[g.x, g.y + g.h - 1, 0, 1], [g.x + g.w - 1, g.y + g.h - 1, 0, 1], [g.x + g.w - 1, g.y, 1, 0], [g.x, g.y, -1, 0]].find(([x, y, dx, dy]) => height[at(x + dx, y + dy)] === hs[k] && deco[at(x + dx, y + dy)] !== DECO.STEPS && deco[at(x, y)] !== DECO.STEPS);   // 2×2 の頂上には、角しか無い（2026-12-28：上れない頂上があった）
         if (!c) return;
         stairTile(c[0], c[1], hs[k + 1], hs[k], c[2], c[3]);
         steps.push({ x: c[0], y: c[1] });
@@ -215,6 +216,19 @@ export function structureKinds(F) {
       const lx = q.x + Math.floor(q.w / 2);
       const lad = ladder(lx, q.y + q.h, 0, -1, 0, 5);
       return { ...q, steps: [lad], ladders: [lad], perch: frontPerch(q, q.y + q.h - 1), top: 5 };
+    },
+    yagura(r) {
+      // 櫓・見張り台・足場（2026-12-28）：柱と筋かいで組んだ、向こうが透けて見える台（2×2 か 3×2。高さ 5 段）。梯子で上る（南か、東か、西から）
+      //   箱ではないので、台の下に荷物と影が見える（描くのは ui/relief/frameDeck.js。作りの表は data/reliefDress.js の FRAME_STYLES）
+      const side = pickW([['s', 3], ['w', 1.4], ['e', 1.4]]);
+      const dw = rnd() < 0.3 ? 3 : 2, dh = 2;
+      const fw = side === 's' ? dw : dw + 1, fh = side === 's' ? dh + 1 : dh;
+      const q = place(r, fw, fw, fh, fh);
+      if (!q) return null;
+      const top = 5, dx = side === 'w' ? q.x + 1 : q.x;
+      rect(dx, q.y, dw, dh, top);
+      const lad = side === 's' ? ladder(dx + ri(0, dw - 1), q.y + dh, 0, -1, 0, top) : side === 'w' ? ladder(q.x, q.y + ri(0, 1), 1, 0, 0, top) : ladder(q.x + dw, q.y + ri(0, 1), -1, 0, 0, top);
+      return { ...q, steps: [lad], ladders: [lad], perch: frontPerch({ x: dx, w: dw }, q.y + dh - 1), top, frame: { x: dx, y: q.y, w: dw, h: dh } };
     },
     // ---- 2026-12-04：ステージごとの名所（その階に 1 つ。ほかのステージには出ない。上の飾りは ui/landmarks3d.js） ----
     tower(r) {
@@ -332,7 +346,7 @@ export function placeSkyBridge(F) {
   // 2026-12-18 ステージ 2：木の上の吊り橋（空中回廊）。2 つの空き地のふちに岩の塔（高さ 6）を立て、そのあいだの森（木のマス）の上を、
   //   1 マス幅の高い吊り橋で結ぶ（ui/span3d.js の rope）。橋の下は木なので、地面の通り道はふさがない（塔と段で、空き地がとぎれないかも確かめる）
   const canopyP = (terrain && ST.canopyBridge?.[terrain]) || 0;
-  if ((stageId === 'meadow' || stageId === 'district') && canopyP > 0 && rnd() < canopyP) {   // 2026-12-18 ステージ 3：建物の屋根の上の渡り橋（屋上の塔から塔へ）
+  if (['meadow', 'district', 'east', 'academy'].includes(stageId) && canopyP > 0 && rnd() < canopyP) {   // 2026-12-18 ステージ 3：建物の屋根の上の渡り橋（屋上の塔から塔へ）
     const got = canopyBridge({ w, h, tiles, deco, height, used, start, stairs, rnd, plain, flight, setH });
     if (got) {
       for (const p of got.foot) used[at(p.x, p.y)] = 1;
@@ -345,14 +359,17 @@ export function placeSkyBridge(F) {
 
 /** 部屋ごとに、種類を選んで建てる */
 export function placeStructures(F) {
-  const { out, rooms2, nWant, ST, W0, rnd, BUILD, mark, used, at, height, onlyStructures } = F;
+  const { out, rooms2, nWant, ST, W0, rnd, ri, BUILD, mark, used, at, height, onlyStructures, w, h, terrain } = F;
   const nLm = out.structures.length;
   const usedKinds = new Map();
-  for (const r of rooms2) {
+  // 部屋に数えていない広い所（クラブのフロア・スラムの空き地。2026-12-28）：ばらばらの窓を、部屋の代わりに試す
+  const windows = [];
+  if (F.openGround) for (const [sw, sh, n] of [[12, 10, 40], [9, 8, 60], [7, 7, 60], [6, 6, 80]]) for (let k = 0; k < n; k++) windows.push({ x: ri(1, w - sw - 2), y: ri(1, h - sh - 2), w: sw, h: sh });
+  for (const r of [...rooms2, ...windows]) {
     if (out.structures.length >= nWant + nLm) break;
     if (r.structure) continue;
     // その部屋に、重みで種類を選ぶ（使った種類は選ばれにくく）。置けなければ、ほかの種類も試す
-    const capOf = (k) => ST.maxPerKind?.[k] ?? ST.maxPerKind?.default ?? Infinity;   // 2026-12-09：同じ種類は、1 つの階にここまで
+    const capOf = (k) => ST.maxPerKindBy?.[terrain]?.[k] ?? ST.maxPerKind?.[k] ?? ST.maxPerKind?.default ?? Infinity;   // 2026-12-09：同じ種類は、1 つの階にここまで
     const kinds = Object.entries(W0).filter(([k, v]) => v > 0 && (usedKinds.get(k) ?? 0) < capOf(k)).map(([k, v]) => [k, v * Math.pow(0.25, usedKinds.get(k) ?? 0) * rnd()]).sort((a, b) => b[1] - a[1]).map(([k]) => k);
     for (const kind of kinds) {
       const got = BUILD[kind]?.(r);

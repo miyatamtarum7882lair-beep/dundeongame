@@ -539,7 +539,7 @@ export class PairBonds {
       c.emit('log', 'kamoRumor', { a: hi.name, b: lo.name });
     }
     const mid = this.mid(pair);
-    c.fx({ type: 'callout', x: mid.x, y: mid.y + 92, text: `弱点「${label}」を教え合っている……`, color: '#ff4fa3', size: 18, life: 2.0, rise: 8 });
+    c.fx({ type: 'callout', se: ['sweetWhisper', 0.9], x: mid.x, y: mid.y + 92, text: `弱点「${label}」を教え合っている……`, color: '#ff4fa3', size: 18, life: 2.0, rise: 8 });
     c.fx({ type: 'flow', from: { x: mid.x, y: mid.y - 60 }, to: c.head(c.exp.hero), shapes: ['heartLine', 'dot'], colors: ['#ff4fa3', '#ffd6ec'], count: 8, size: [3, 6], life: 0.8 });
     if (learned) c.emit('log', 'weakShared', { a: pair.a.name, b: pair.b.name, attr: label });
     c.emit('persist');

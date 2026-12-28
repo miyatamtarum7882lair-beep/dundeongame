@@ -114,16 +114,17 @@ export const domainMethods = {
     const OUT = 0.38;   // dungeon/unit.js の WARP_OUT・WARP_IN と同じ
     const IN = 0.62;
     const dest = this.spot(u.tx, u.ty, 24);
+    const foot0 = this.spot(fx, fy), foot1 = this.spot(u.tx, u.ty);   // 床の輪は、足もとに（2026-12-28。前は、腰の高さに浮いていた）
     u.warpFx = { fx, fy, at: nowSec(), dur: D, color };
     if (hero) this.exp.turnLockSec = Math.max(this.exp.turnLockSec ?? 0, D * 0.85);
     // 着く先を、はじめから見せる：床の輪・元のマスからの線・「飛ばされる……！」
     if (hero) {
-      this.fx({ type: 'ring', x: dest.x, y: dest.y + 22, r: 54, squash: 0.45, color, width: 4, alpha: 0.85, life: D * IN });
+      this.fx({ type: 'ring', x: foot1.x, y: foot1.y, r: 54, squash: 0.45, color, width: 4, alpha: 0.85, life: D * IN });
       this.fx({ type: 'telegraph', from: { x: from.x, y: from.y + 10 }, to: { x: dest.x, y: dest.y + 10 }, color, width: 4, alpha: 0.75, life: D * IN });
-      this.fx({ type: 'callout', x: from.x, y: from.y - 120, text: '飛ばされる……！', color, size: 20, life: D * OUT + 0.3, wobble: 0.05 });
+      this.fx({ type: 'callout', se: ['heroWarp', 0.8], x: from.x, y: from.y - 120, text: '飛ばされる……！', color, size: 20, life: D * OUT + 0.3, wobble: 0.05 });
     }
     // 消える：足もとの輪・昇っていくハート
-    this.fx({ type: 'ring', x: from.x, y: from.y + 22, r: 60, squash: 0.45, color, width: 5, alpha: 0.9, life: D * OUT });
+    this.fx({ type: 'ring', x: foot0.x, y: foot0.y, r: 60, squash: 0.45, color, width: 5, alpha: 0.9, life: D * OUT });
     this.fx({ type: 'burst', x: from.x, y: from.y - 10, shapes: ['heart', 'star', 'heartLine'], colors: [color, '#ffffff', '#ffd6ec'], count: 18, speed: [30, 110], size: [4, 8], life: D * 0.6, gravity: -90, glow: true });
     // 飛ぶ：光の玉が出ていくところで、ハートの尾
     this.later(D * OUT, () => this.fx({ type: 'flow', from: { x: from.x, y: from.y - 60 }, to: { x: dest.x, y: dest.y - 60 }, shapes: ['heart', 'heartLine', 'dot'], colors: [color, '#ffffff', '#ffd6ec'], count: 18, size: [4, 8], life: D * (IN - OUT), spanSec: D * (IN - OUT) * 0.8, arc: 40, glow: true }));
@@ -131,7 +132,7 @@ export const domainMethods = {
     this.later(D * IN, () => {
       const to = dest;   // 2026-12-13：カメラは、飛んでいく光の玉についていく（前は、着いた先へパッと移っていた）
       this.fx({ type: 'flow', from, to, shapes: ['heart', 'heartLine'], colors: [color, '#ffffff'], count: 10, size: [4, 7], life: 0.3, glow: true });
-      this.fx({ type: 'ring', x: to.x, y: to.y + 22, r: 70, squash: 0.45, color, width: 6, alpha: 0.95, life: 0.7 });
+      this.fx({ type: 'ring', x: foot1.x, y: foot1.y, r: 70, squash: 0.45, color, width: 6, alpha: 0.95, life: 0.7 });
       this.fx({ type: 'burst', x: to.x, y: to.y - 20, shapes: ['heart', 'star'], colors: [color, '#ffffff'], count: 16, speed: [50, 140], size: [4, 7], life: 0.6, glow: true });
     });
     return D;
@@ -176,7 +177,7 @@ export const domainMethods = {
     // 2026-12-02：予告のあいだに離れていたら、届かない（遠くからいきなり飛ばすのは理不尽）
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > (W.keepRange ?? 4)) {
       const hb = this.body(hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `${w.label}の印が、消えた（離れていたので、届かなかった）`, color: '#e8d8ff', size: 15, life: 1.4 });
+      this.fx({ type: 'callout', se: ['clonePuff', 0.9], x: hb.x, y: this.head(hero).y - 70, text: `${w.label}の印が、消えた（離れていたので、届かなかった）`, color: '#e8d8ff', size: 15, life: 1.4 });
       return false;
     }
     // 飛ばされるのは、主人公から maxDist マスまで（遠い印は、その方向へ）

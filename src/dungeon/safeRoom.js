@@ -10,6 +10,7 @@
 import { chebyshev } from './gridMath.js';
 import { ACADEMY_TERRAINS, academyMovable } from './academyTerrains.js';
 import { TILE, DECO } from './tiles.js';
+import { clearColumns } from './columns.js';
 
 export const SAFE_SIZE = 5;
 
@@ -56,7 +57,9 @@ export function placeSafeRoom(gen, rnd = Math.random, movable = null) {
     if (fits(x, y, TILE.FLOOR)) open.push({ x, y });
   }
   if (open.length) {
-    const p = open[Math.floor(rnd() * open.length)];
+    const bare = open.filter((p) => !gen.columns?.list?.some((c) => c.x >= p.x && c.x < p.x + S && c.y >= p.y && c.y < p.y + S));   // 柱（2026-12-28）の立っていない所から
+    const from = bare.length ? bare : open;
+    const p = from[Math.floor(rnd() * from.length)];
     return { x: p.x, y: p.y, w: S, h: S, carved: false };
   }
   // 2) 岩を掘る：5×5 がまるごと岩で、まわりのどこかが床（そこから入れる）
@@ -134,6 +137,7 @@ export const safeRoomMethods = {
     if (!safeRoomFloor(floor, this.B, { arena, boss: Boolean(gen.boss) })) return null;
     const r = placeSafeRoom(gen, Math.random, movableFor(gen.terrain));   // 学園の机・カジノのテーブルは、片づけて作ることがある
     if (!r) return null;
+    clearColumns(gen, r);
     r.cx = r.x + Math.floor(r.w / 2);
     r.cy = r.y + Math.floor(r.h / 2);
     r.healed = false;

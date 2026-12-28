@@ -192,7 +192,7 @@ export const magicMethods = {
     run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + (S.shrinkTurns ?? 5));
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: `ちいさくされた……（${S.shrinkTurns ?? 5} ターン）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.08 });
+    this.fx({ type: 'callout', se: ['shrinkDown', 0.8], x: hb.x, y: this.head(hero).y - 110, text: `ちいさくされた……（${S.shrinkTurns ?? 5} ターン）`, color: '#ffb36b', size: 22, life: 2.0, wobble: 0.08 });
     this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['star', 'heart', 'dot'], colors: ['#ffb36b', '#ffd6ec', '#ffffff'], count: 24, r0: 90, r1: 6, turns: 1.2, life: 0.9, size: [3, 7], glow: true });
     this.emit('log', 'girlNote', { text: `${e?.name ?? '女の子'}の「ちいさくなあれ」が当たって、小さくされた（${S.shrinkTurns ?? 5} ターン。小さいあいだは、吸われやすい）` });
     // ミルクのお姉さん（2026-12-02）：遠くからの玉でも、彼女自身の「ちいさくなあれ」と同じく、バブ度がたまる

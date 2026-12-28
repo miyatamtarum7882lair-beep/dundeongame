@@ -92,6 +92,7 @@ import { academyMethods } from './combatAcademy.js';   // サキュバス学園�
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
 import { appearMethods } from './combatAppear.js';   // 女の子が、いきなり現れた（2026-12-17）
+import { skillVoiceMethods } from './skillVoice.js';   // 技の「ふし」（魅了・ドレインの音。2026-12-28）
 import { skillOwnMethods } from './combatSkillOwn.js';   // 技そのものの演出（注射・分身・札・鎖 など。2026-12-17）
 import { otamaMethods } from './combatOtama.js';   // おたま肥大魔法（2026-12-15）
 import { levelSuckMethods } from './combatLevelSuck.js';   // レベルを直接吸われる演出（2026-12-12）   // 新しい参考資料のしかけ：契約・おあずけ・ささやき・搾りの時間など（2026-12-12）
@@ -383,8 +384,13 @@ export class Combat extends Emitter {
     return liftAt(map, u.tx, u.ty, this.B.render.persp);   // 段・低い床も（dungeon/levels.js）
   }
 
+  // se（2026-12-28）：画面の言葉に、音を 1 つ添える（'音の ID' か ['音の ID', 大きさ, params]）。別に emit('se') を書かなくてよい
   fx(e) {
     this.emit('fx', e);
+    if (e.se) {
+      const [id, gain = 1, params = {}] = Array.isArray(e.se) ? e.se : [e.se];
+      this.emit('se', { id, gain, params, delay: e.delay ?? 0 });
+    }
   }
 
   nextDelay() {
@@ -702,6 +708,7 @@ mixin(Combat,
   otamaMethods,
   appearMethods,
   skillOwnMethods,
+  skillVoiceMethods,
   tentacleMethods,
   levelSuckMethods,
   directionMethods,

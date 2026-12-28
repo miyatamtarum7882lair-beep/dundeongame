@@ -33,6 +33,7 @@
 | [traps.md](traps.md) | 床のトラップ | 2026-11-19 |
 | [difficulty.md](difficulty.md) | 難しさの順番（ステージごとの抜けられる割合）と、召喚の子の出番。測り方・効いた数字と効かなかった数字 | 2026-12-28 |
 | [boss-gate.md](boss-gate.md) | ボスが出口を守る：倒すと、決まった場所に階段が現れる。ボスの階だけの決まり・画面・コードの場所 | 2026-12-28 |
+| [entrances.md](entrances.md) | 女の子の出てき方・落ち方・呼び方。マップごとの表・使い方・わけのない瞬間移動の受け皿・梯子 | 2026-12-28 |
 | [ai-conflicts.md](ai-conflicts.md) | 敵の行動 AI の競合と、行動予告の確かめ | 2026-11-30 |
 
 ### 成長・デバフ
@@ -45,13 +46,13 @@
 | メモ | 中身 | 日付 |
 |---|---|---|
 | [areas.md](areas.md) | 世界の作り込み（第 4 段） | 2026-11-30 |
-| [map-look.md](map-look.md) | マップの見た目 | 2026-11-29 |
+| [map-look.md](map-look.md) | マップの見た目（柱・登れる構造物・視界・天候と光まで） | 2026-12-28 |
 | [ui-rules.md](ui-rules.md) | 画面の決まり（名前・文字・色・並べ方・部品） | 2026-12-24 |
 | [safe-room.md](safe-room.md) | セーフティルーム（3 の倍数の階・5×5・結界・回復・レベルもどし薬） | 2026-12-12 |
 | [summon-girls/design.md](summon-girls/design.md) | 召喚の子 7 人（ボス級・召喚の器・召喚陣の罠・召喚の詠唱・深い階・耐性のしっぽ吸い） | 2026-12-12 |
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
-| [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段） | 2026-11-29 |
+| [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段）・技のふし | 2026-12-28 |
 | [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |

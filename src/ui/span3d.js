@@ -55,7 +55,7 @@ export function spanAt(map, x, y) {
   if (map.tiles[k] !== TILE.WALL && !stairAt(map, x, y)) {
     const own = levelAt(map, x, y);
     // 2026-12-18 ステージ 2：木の上の吊り橋（高さ 5 以上）は、両がわの木（壁のマス）も低い側に数える
-    const canopy = (map.stageId === 'meadow' || map.stageId === 'district') && own >= 5;   // 2026-12-18 ステージ 3：屋根の上の渡り橋も（両がわの建物）
+    const canopy = ['meadow', 'district', 'east', 'academy'].includes(map.stageId) && own >= 5;   // 2026-12-18 ステージ 3：屋根の上の渡り橋も（両がわの建物）
     const low = (xx, yy) => {
       if (canopy && inMap(map, xx, yy) && map.tiles[yy * map.w + xx] === TILE.WALL && !map.height[yy * map.w + xx]) return 0;
       if (!inMap(map, xx, yy) || map.tiles[yy * map.w + xx] === TILE.WALL || stairAt(map, xx, yy)) return null;

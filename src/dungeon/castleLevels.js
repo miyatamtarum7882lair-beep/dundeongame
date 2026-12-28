@@ -213,7 +213,8 @@ export const castleLevelMethods = {
     const c = this.combat;
     c.skillSay?.(u, CROSS_LINES.climb[Math.floor(Math.random() * CROSS_LINES.climb.length)], 2.6);
     c.emit?.('log', 'girlNote', { text: `${u.name}が、${sh.side === 'west' ? '西' : '東'}の大階段を上ってきた。追いかけてきたらしい` });
-    c.emit?.('se', { id: 'soleStep', gain: 0.7 });
+    if (this.map.isVisible(u.tx, u.ty)) c.girlEnter?.(u, { how: 'stairs', from: { x: sh.cx, y: sh.yBot }, h: -34, quiet: true });   // 2026-12-28：段を、1 段ずつ
+    else c.emit?.('se', { id: 'gatherSteps', tx: u.tx, ty: u.ty, gain: 0.7 });
   },
 
   /** 下の階にいるとき：吹き抜けの真下に立つと、上の階の縁にいる子が、飛び降りてくる（上の階を、もう見てあるときだけ） */
@@ -238,10 +239,8 @@ export const castleLevelMethods = {
     L.dropAt = this.turnCount;
     const c = this.combat;
     c.skillSay?.(u, CROSS_LINES.drop[Math.floor(Math.random() * CROSS_LINES.drop.length)], 2.6);
-    const b = c.body?.(u);
-    if (b) c.fx?.({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['heart'], colors: ['#ff4fa3', '#ff9fd0', '#ffffff'], count: 18, speed: [40, 150], size: [4, 8], life: 0.9, glow: true });
+    c.girlEnter?.(u, { how: 'drop', say: '真上から、降ってきた♡' });   // 2026-12-28：影 → 落ちてくる → 着地（前は、となりに、ぱっと出た）
     c.emit?.('log', 'girlNote', { text: `真上の吹き抜けから、${u.name}が飛び降りてきた` });
-    c.emit?.('se', { id: 'pafuBounce', gain: 0.8 });
   },
 
   /** 見張り：大階段ごとに 1 人（階段の下の踊り場）。片方は、もっと強い */

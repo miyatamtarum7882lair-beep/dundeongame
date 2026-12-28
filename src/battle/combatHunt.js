@@ -380,7 +380,7 @@ export const huntMethods = {
     this.huntNote(`看病:起きた(${this.exp.nurse.turns})`);
     this.nurseEnd('leave');
     const hero = this.exp.hero;
-    this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 60, text: '振りきって、起き上がった', color: '#e8d8ff', size: 16, life: 1.4 });
+    this.fx({ type: 'callout', se: 'shakeOff', x: this.body(hero).x, y: this.head(hero).y - 60, text: '振りきって、起き上がった', color: '#e8d8ff', size: 16, life: 1.4 });
     return 'wait';
   },
 

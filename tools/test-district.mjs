@@ -156,7 +156,7 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
 // 地下のクラブ：スポットライトに入ると、フロアの子に見つかる（リアルタイム）
 {
   const { exp, c } = enter({ terrain: 'club' });
-  assert.ok(exp.map.dcfg.fovRadius <= 5, '暗い');
+  assert.ok(exp.map.dcfg.fovRadius <= 6 && exp.map.dcfg.fovRadius < B.dungeon.fovRadius, '暗い（ほかの所より、見える広さがせまい）');
   const l = exp.district.lights[0];
   c.districtRealtime(0.01);
   const hx = Math.floor(l.x);

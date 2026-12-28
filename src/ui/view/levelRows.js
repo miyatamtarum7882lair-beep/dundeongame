@@ -10,6 +10,7 @@ import { drawSpanDeck, spanAt, drawSpanPersp, spanAbove, drawRiverBridgePersp } 
 import { drawMansionFloor } from '../mansionView.js';
 import { drawMeadowGround } from '../meadow3d.js';
 import { drawDistrictFloor } from '../districtView.js';
+import { drawStreetTile } from '../street3d.js';
 import { levelShade, hasBalconyNear } from './groundKit.js';
 import { persp } from '../perspective.js';
 import { glSceneActive, glUnder, glFx, glInBox, glQuad, glClipBelow, glSnap } from '../glScene.js';
@@ -68,6 +69,9 @@ const RELIEF_PAL = {
   brothel: { face: '#5a1830', side: '#3e1022', edge: '#ffd36b', stair: { tread: '#c0305a', riser: '#7a1838', side: '#4a1024' }, pitWall: '#4a1024', pitNorth: '#6a1c3a' }
 };
 
+/** 橋の形（東洋の町・学園。ほかの街は鉄骨） */
+const CITY_SPAN = { onsen: 'lacquer', inn: 'wood', apothecary: 'wood', sakura: 'lacquer', lakeside: 'wood', dormShrine: 'lacquer', bookMusic: 'wood', canteen: 'wood', gymField: 'marble', poolBeach: 'marble' };
+
 /** 高い床・段・地下の、面と天板 */
 export const levelRowMethods = {
   /**
@@ -86,7 +90,7 @@ export const levelRowMethods = {
   spanStyle(map, kind = null) {
     const k = kind ?? (map.stageId === 'meadow' ? 'meadow' : map.dcfg?.layout === 'district' ? 'city' : map.dcfg?.layout === 'mansion' ? 'mansion' : map.dcfg?.layout === 'brothel' ? 'brothel' : 'dungeon');
     if (k === 'meadow') return 'rope';
-    if (k === 'city') return 'steel';
+    if (k === 'city') return CITY_SPAN[map.terrain] ?? 'steel';   // 東洋の町は朱塗り・木、学園は大理石・木（2026-12-28）
     if (k === 'mansion') return MANSION_SPAN[map.mansionLook] ?? 'marble';   // 2026-12-18：書庫は木・時計塔は鉄・社は朱塗り
     if (k === 'brothel') return 'rose';
     return stage1SpanStyle(map);
@@ -126,7 +130,11 @@ export const levelRowMethods = {
         else if (mansion) drawMansionFloor(self, gs, map, exp, sx, sy, false, time, false);
         else if (map.deco[k] === DECO.BALCONY) drawBalconyTile(gs, map, sx, sy, T);
         else if (kind === 'meadow') drawMeadowGround(gs, map, sx, sy, T, time);
-        else if (kind === 'city') drawDistrictFloor(gs, T, sx, sy, map.deco[k], cityT, map.tiles[k] === TILE.STAIRS, time);
+        else if (kind === 'city') {   // 2026-12-28：床板の決まりがあれば板・タイル。無ければ、その街区の地面の絵（東洋の町・学園は、暗い色の床になっていた）
+          const dk = map.height?.[k] > 0 ? self.reliefAt(map, exp, sx, sy, kind, RH).deck : null;
+          if (dk) paintDeck(gs, dk, sx, sy, T);
+          else if (!(map.height?.[k] > 0) || !drawStreetTile(gs, map, T, sx, sy, map.deco[k], cityT, map.district)) drawDistrictFloor(gs, T, sx, sy, map.deco[k], cityT, map.tiles[k] === TILE.STAIRS, time);
+        }
         else if (kind === 'brothel') self.drawBrothelFloor(gs, sx, sy, false);
         else if (map.deco[k] === DECO.BRIDGE && map.height?.[k] < 0) drawSpanDeck(gs, 'stone', { dir: map.deco[k - 1] === DECO.WATER || map.deco[k + 1] === DECO.WATER ? 'ns' : 'ew' }, sx, sy, T);   // 地下水路の石橋（2026-12-18）
         else if (kind === 'dungeon' && map.height?.[k] > 0 && self.reliefAt(map, exp, sx, sy, kind, RH).deck) paintDeck(gs, self.reliefAt(map, exp, sx, sy, kind, RH).deck, sx, sy, T);   // 書庫の板・浴場のタイル（2026-12-27）

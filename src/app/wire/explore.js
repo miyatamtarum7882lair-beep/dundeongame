@@ -46,7 +46,8 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
   // 2026-12-21：画面の切り替わり。暗い桃色の幕が、まん中から丸くひらく（階の名前は、もとからある題字が出すので、幕には書かない）
   if (!exploration.base && !app.titleActive) { audio.playSE('irisOpen'); playIris(); }
-  bgm.setBoss(Boolean(exploration.map?.boss || exploration.map?.bossMusic));   // ボスの階：ボスの曲（草原：姫の舞踏会のワルツ）
+  const M = exploration.map;
+  bgm.setFloor({ map: M?.mansionLook ?? M?.castleLook ?? M?.terrain ?? null, boss: Boolean(M?.boss || M?.bossMusic) });   // マップの曲（2026-12-28）。ボスの階は、ボスの曲
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
@@ -70,14 +71,17 @@ exploration.on('floorWarn', () => {
   combat.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 2.4, inSec: 0.3 });
   combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 110, text: 'これ以上ここにいると……危ない', color: '#ff9fd0', size: 30, life: 2.6, wobble: 0.05 });
 });
+/** 出てくる途中の子が、出終わるまでの秒（見えない所なら 0） */
+const arrivesIn = (u) => (exploration.map?.isVisible(u.tx, u.ty) ? 1.4 : 0);
 exploration.on('bigPursuer', ({ enemy }) => {
   const b = combat.body(enemy);
-  combat.fx({ type: 'burst', x: b.x, y: b.y - 30, shapes: ['heart', 'star'], colors: ['#ff4fa3', '#ffd36b', '#ffffff'], count: 24, speed: [80, 220], size: [5, 10], life: 1.0, glow: true });
-  audio.playSE('formationOn');
+  const at = arrivesIn(enemy);   // 階段を下りきるまで（2026-12-28）
+  combat.fx({ type: 'burst', delay: at, x: b.x, y: b.y - 30, shapes: ['heart', 'star'], colors: ['#ff4fa3', '#ffd36b', '#ffffff'], count: 24, speed: [80, 220], size: [5, 10], life: 1.0, glow: true });
+  later(at, () => audio.playSE('formationOn'));
 });
 exploration.on('pursuerArrived', ({ enemy }) => {
   const b = combat.body(enemy);
-  combat.fx({ type: 'swirl', x: b.x, y: b.y - 20, shapes: ['heart', 'heartLine'], colors: ['#ff4fa3', '#ff9fd0'], count: 18, r0: 70, r1: 6, turns: 1.2, life: 0.9, size: [4, 8], glow: true });
+  combat.fx({ type: 'swirl', delay: arrivesIn(enemy), x: b.x, y: b.y - 20, shapes: ['heart', 'heartLine'], colors: ['#ff4fa3', '#ff9fd0'], count: 18, r0: 70, r1: 6, turns: 1.2, life: 0.9, size: [4, 8], glow: true });
   audio.playSE('temptPrelude', { gain: 0.7 });
 });
 exploration.on('hallOmen', () => {
@@ -89,14 +93,8 @@ exploration.on('hallOmen', () => {
 exploration.on('grassAmbush', ({ enemies }) => {
   floatLog.push({ text: `草むらから ${enemies.length} 人が飛び出してきた！`, color: 'pink', mark: '！', importance: 'major' });
   audio.playSE('formationOn');
-  enemies.forEach((e, i) => {
-    const d = 0.1 + i * 0.15;
-    const b = combat.body(e);
-    const theme = combat.theme(e);
-    battleFx.handle({ type: 'burst', delay: d, x: b.x, y: b.y + 20, shapes: ['petal', 'star'], colors: ['#5fa646', '#8fd06a', theme.main], count: 16, speed: [60, 200], size: [4, 8], life: 0.8, gravity: 120 });
-    battleFx.handle({ type: 'callout', delay: d, x: b.x, y: combat.head(e).y - 30, text: 'がさっ♡', color: theme.main, size: 24, wobble: 0.1 });
-    later(d, () => audio.playSE('heelStep', { ...spatialAudioOptions(e.tx, e.ty), gain: 1.2 }));
-  });
+  // 葉・札（がさっ♡）・草の音は、出かたの表（data/entrances.js の grass）。見えない草むらの子は、音だけ（2026-12-28）
+  enemies.forEach((e, i) => { if (!exploration.map.isVisible(e.tx, e.ty)) later(0.1 + i * 0.15, () => audio.playSE('rustleOut', { ...spatialAudioOptions(e.tx, e.ty), gain: 0.8 })); });
 });
 exploration.on('ambush', ({ enemies, mpGain }) => {
   floatLog.pushKind('ambush', { count: enemies.length, mp: mpGain });
@@ -105,24 +103,44 @@ exploration.on('ambush', ({ enemies, mpGain }) => {
   battleFx.handle({ type: 'wash', color: '#ff4fa3', alpha: 0.3, mode: 'full', life: 1.4, inSec: 0.3 });
   battleFx.handle({ type: 'cloud', from: hb, to: hb, colors: ['#ff9fd0', '#ffd6ec', '#ff4fa3'], count: 18, r: [20, 70], life: 1.6, spread: 80, lift: 20 });
   battleFx.handle({ type: 'damage', x: hb.x, y: combat.head(exploration.hero).y, text: `我慢 +${mpGain}`, style: 'heal' });
-  enemies.forEach((e, i) => {
-    const d = 0.3 + i * 0.18;
-    const b = combat.body(e);
-    const theme = combat.theme(e);
-    battleFx.handle({ type: 'burst', delay: d, x: b.x, y: b.y - 10, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow], count: 14, speed: [60, 180], size: [5, 9], life: 0.8, glow: true });
-    battleFx.handle({ type: 'ring', delay: d, x: b.x, y: b.y + 40, r: 60, squash: 0.45, color: theme.main, width: 5, alpha: 0.7 });
-    later(d, () => audio.playSE('heelStep', { ...spatialAudioOptions(e.tx, e.ty), gain: 1.2 }));
-  });
-  later(0.6, () => {
+  // 女の子は、霧の中から（出かたの表 data/entrances.js の mist。2026-12-28）
+  enemies.forEach((e, i) => later(1.0 + i * 0.18, () => audio.playSE('heelStep', { ...spatialAudioOptions(e.tx, e.ty), gain: 1.1, params: { alt: i % 2 === 1 } })));
+  later(1.3, () => {
     const first = enemies[0];
     if (first) combat.speak(first, 'いらっしゃい♡ 甘い香り、気に入った？');
   });
 });
-exploration.on('lured', ({ count }) => {
+//   2026-12-28：来るほうから、返事と足音（前は、どこからでもない足音が 2 つ）。呼んだ子（caller）がいれば、その子の声から
+exploration.on('lured', ({ count, crowd = [], caller = null }) => {
   floatLog.pushKind('luredByVoice', { count });
-  audio.playSE('heelStep', { gain: 1.2 });
-  later(0.25, () => audio.playSE('heelStep', { gain: 1.0, params: { alt: true } }));
+  if (caller) combat.callOutFx(caller, crowd);
+  else crowd.slice(0, 3).forEach((u, i) => combat.callReplyFx(u, 0.15 + 0.3 * i));
 });
+// 援軍が、見えない所から入ってきた：そのほうから、小さな足音（2026-12-28。前は、音が無かった）
+exploration.on('reinforce', ({ crowd = [] } = {}) => {
+  crowd.slice(0, 2).forEach((u, i) => later(0.2 + 0.4 * i, () => audio.playSE('gatherSteps', { ...spatialAudioOptions(u.tx, u.ty), gain: 0.55 })));
+});
+
+// 離れた所から、見た目の動きなしに置き直された子（ui/view/vertMotion.js の slipTick。2026-12-28）
+dungeonView.onFar = (u, x0, y0) => { if (!app.titleActive && !exploration.base) combat.girlArrive(u, x0, y0); };
+
+// 梯子・飛び降り（ui/view/vertMotion.js。2026-12-28）：横木を握る音・風を切る音・着地の音とほこり
+dungeonView.onVert = (u, what, m) => {
+  if (app.titleActive) return;
+  const hero = u === exploration.hero;
+  if (!hero && !exploration.map.isVisible(u.tx, u.ty)) return;
+  const at = hero ? {} : spatialAudioOptions(u.tx, u.ty);
+  const k = Math.min(1, Math.max(0, (m.top - m.bot - 1) / 5));   // 高さ（2 段 〜 6 段）
+  const g = hero ? 1 : 0.6;
+  if (what === 'rung') audio.playSE(dungeonView.ladderKind() === 'wood' ? 'rungWood' : 'rungMetal', { ...at, gain: 0.8 * g });
+  else if (what === 'drop') audio.playSE('dropWhoosh', { ...at, gain: g, params: { k } });
+  else if (what === 'land') {
+    audio.playSE(hero ? 'landHeavy' : 'landLight', { ...at, gain: g, params: { k } });
+    const p = combat.spot(u.tx, u.ty);
+    combat.fx({ type: 'ring', x: p.x, y: p.y, r: 52 + 34 * k, squash: 0.45, color: '#f3e4ec', width: 4, alpha: 0.6, life: 0.4 });
+    combat.fx({ type: 'burst', x: p.x, y: p.y, shapes: ['dot'], colors: ['#d9c6d2', '#f3e4ec'], count: 8 + Math.round(10 * k), speed: [40, 110 + 60 * k], size: [2, 5], life: 0.5, gravity: 80 });
+  }
+};
 
 let lastEnemyStep = -Infinity;
 exploration.on('unitStep', (unit) => {
@@ -221,9 +239,11 @@ exploration.on('districtExit', ({ by }) => {
 exploration.on('bossMet', ({ unit }) => {
   skillHud.show({ key: 'bossMet', title: unit.name, sub: '出口を守っている', color: '#ff8fe0', holdSec: 3.0 });
   audio.playSE('ultimateCharge');
+  bgm.setBoss(true);   // マップの曲だった階（カジノ）も、ここからボスの曲（2026-12-28）
 });
 // ボスを倒した：決まった場所に、出口の階段が現れた（2026-12-28。dungeon/explore/bossGate.js）
 exploration.on('bossGateOpen', ({ x, y, name, where }) => {
+  bgm.setBoss(false);   // 倒したあとは、マップの曲にもどる（2026-12-28）
   const p = combat.body({ tx: x, ty: y });
   combat.fx({ type: 'ring', delay: 0.5, x: p.x, y: p.y + 20, r: 90, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
   combat.fx({ type: 'swirl', delay: 0.5, x: p.x, y: p.y, shapes: ['heart', 'star'], colors: ['#ff8fe0', '#ffd36b', '#ffffff'], count: 26, r0: 90, r1: 8, turns: 1.4, life: 1.1, size: [4, 9], glow: true });

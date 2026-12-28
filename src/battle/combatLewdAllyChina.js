@@ -99,7 +99,7 @@ export const lewdChinaMethods = {
     const a = this.lewdAllyUnit('chinaAlly');
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: '骨抜きのからだ……はじめから、力が入らない', color: C().glow, size: 18, life: 2.0, rise: 6 });
+    this.fx({ type: 'callout', se: 'faintNo', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: '骨抜きのからだ……はじめから、力が入らない', color: C().glow, size: 18, life: 2.0, rise: 6 });
     if (a) this.later(1.0, () => { if (this.exp.units.includes(a)) this.lewdSay(a, 'boneless'); });
     this.emit('log', 'girlNote', { text: `骨抜きにされたからだ：捕まった瞬間から、あきらめに傾いている（+${Math.round((KB(this).bonelessSurrender ?? 0.2) * 100)}%）` });
     return true;

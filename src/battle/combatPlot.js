@@ -82,9 +82,9 @@ export const plotMethods = {
     const th = this.theme(e);
     const eb = this.body(e);
     this.speak(e, pick(CALL_LINES));
-    this.fx({ type: 'ring', x: eb.x, y: this.head(e).y + 8, r: 40, color: th.main, width: 4, alpha: 0.9, life: 0.9 });
+    const far = best.id != null ? ex.units.find((u) => u.id === best.id) : null;
+    this.callOutFx(e, far ? [far] : [], { word: '' });   // 声の輪。もうこの階にいる相方なら、その子のいるほうから返事（2026-12-28）
     this.fx({ type: 'callout', delay: 0.2, x: eb.x, y: this.head(e).y - 60, text: `相方を呼んでいる……（あと ${S.callTurns} 番。叩けば途切れる）`, color: th.main, size: 16, life: 1.8 });
-    this.emit('se', { id: 'heartPop', tx: e.tx, ty: e.ty, gain: 0.7 });
     this.emit('log', 'girlNote', { text: `${e.name}が、${ENEMIES_BY_ID[best.mate]?.name ?? '相方'}を呼んでいる……（${S.callTurns} 番のうちに叩けば、途切れる）` });
     return true;
   },
@@ -103,7 +103,8 @@ export const plotMethods = {
     const th = this.theme(e);
     const eb = this.body(e);
     if (c.left > 0) {
-      this.fx({ type: 'ring', x: eb.x, y: this.head(e).y + 8, r: 46, color: th.main, width: 3, alpha: 0.8, life: 0.8 });
+      const far = c.mateId != null ? ex.units.find((u) => u.id === c.mateId) : null;
+      this.callOutFx(e, far ? [far] : [], { word: '' });
       this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 60, text: `呼んでいる……（あと ${c.left} 番）`, color: th.main, size: 15, life: 1.2 });
       return true;
     }
@@ -111,25 +112,30 @@ export const plotMethods = {
     let mate = c.mateId != null ? ex.units.find((u) => u.id === c.mateId && alive(this, u)) : null;
     const spot = ex.freeNear(e.tx, e.ty);
     if (!spot) return false;
+    let come = 0;   // 走ってくる秒：着いてから、札・声・相談
     if (mate) {
-      this.walkUnitTo(mate, spot.x, spot.y, { stepSec: 0.16, maxSec: 1.4 });   // 駆けつける（2026-12-08：前は、隣へパッと現れた）
+      come = this.walkUnitTo(mate, spot.x, spot.y, { stepSec: 0.13, maxSec: 1.4 });   // 駆けつける（2026-12-08：前は、隣へパッと現れた）
+      if (come) this.emit('se', { id: 'gatherSteps', tx: spot.x, ty: spot.y, gain: 0.9 });
     } else {
-      mate = ex.spawnEnemy(c.mate, spot.x, spot.y, e.level);
+      const r = this.girlRunIn(c.mate, spot.x, spot.y, e.level);   // 2026-12-28：見えない所から、走ってくる（前は、隣に魔法陣で現れた）
+      mate = r?.u;
       if (!mate) return false;
+      come = r.sec;
       ex.schemeSpawned = (ex.schemeSpawned ?? 0) + 1;
     }
     mate.noticed = true;
     mate.callDone = true;
     mate.setDir?.(ex.hero.tx - mate.tx, ex.hero.ty - mate.ty);
-    const mb = this.body(mate);
+    const here = { tx: mate.tx, ty: mate.ty };   // 走ってくる途中なので、着く所のマスで
+    const mb = this.body(here);
     const mt = this.theme(mate);
-    this.fx({ type: 'glyph', x: mb.x, y: mb.y + 30, style: 'heart', color: mt.main, sub: '#ffd6ec', r: 70, life: 1.4, spin: 2 });
-    this.fx({ type: 'flow', from: this.head(e), to: this.head(mate), shapes: ['heart', 'heartLine'], colors: [th.main, mt.main], count: 14, life: 0.5, arc: 30, size: [4, 8], glow: true });
-    this.fx({ type: 'callout', delay: 0.15, x: mb.x, y: this.head(mate).y - 70, text: `${mate.name}が、駆けつけた`, color: mt.main, size: 20, life: 1.8, wobble: 0.05 });
-    this.emit('se', { id: 'heartPop', tx: mate.tx, ty: mate.ty });
-    this.later(0.4, () => { if (ex.units.includes(mate)) this.speak(mate, pick(ARRIVE_LINES)); });
+    this.fx({ type: 'ring', delay: come, x: mb.x, y: mb.y + 30, r: 66, squash: 0.45, color: mt.main, width: 4, alpha: 0.8, life: 0.5 });
+    this.fx({ type: 'flow', delay: come, from: this.head(e), to: this.head(here), shapes: ['heart', 'heartLine'], colors: [th.main, mt.main], count: 14, life: 0.5, arc: 30, size: [4, 8], glow: true });
+    this.fx({ type: 'callout', delay: come + 0.1, x: mb.x, y: this.head(here).y - 70, text: `${mate.name}が、駆けつけた`, color: mt.main, size: 20, life: 1.8, wobble: 0.05 });
+    this.emit('se', { id: 'heartPop', tx: mate.tx, ty: mate.ty, delay: come });
+    this.later(come + 0.35, () => { if (ex.units.includes(mate)) this.speak(mate, pick(ARRIVE_LINES)); });
     this.emit('log', 'girlNote', { text: `${e.name}に呼ばれて、${mate.name}が駆けつけた` });
-    this.later(1.8, () => { if (!ex.scheme && alive(this, e) && alive(this, mate)) this.schemeStart(c.E, [e, mate]); });   // 駆けつけた札が消えてから
+    this.later(come + 1.7, () => { if (!ex.scheme && alive(this, e) && alive(this, mate)) this.schemeStart(c.E, [e, mate]); });   // 駆けつけた札が消えてから
     return true;
   },
 
@@ -442,7 +448,7 @@ export const plotMethods = {
     if (!ex.map.isWalkable(x, y) || ex.unitAt(x, y) || Math.random() < 0.5) return false;
     hero.tx = x; hero.ty = y; hero.fromX = x; hero.fromY = y;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '押されて、下がった……', color: this.theme(e).main, size: 15, life: 1.1 });
+    this.fx({ type: 'callout', se: ['shakeOff', 0.8], x: hb.x, y: this.head(hero).y - 60, text: '押されて、下がった……', color: this.theme(e).main, size: 15, life: 1.1 });
     if (Math.random() < 0.4) this.speak(e, pick(['ほら、もっと奥まで……♡', 'はい、一歩さがって？ そっちが、いい場所なの', '押されるまま、下がっちゃうんだ', 'ふふ、逃げ道のほうへは行かせないよ', 'もうちょっと奥へ。……みんな、待ってるから']));
     ex.refresh?.();
     return true;
@@ -488,7 +494,7 @@ export const plotMethods = {
     if (!this.bound) this.emit('anim', { unit: hero, tag: 'stop' });
     if (shown) {
       const hb = this.body(hero);
-      this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: 'なんとか、起き上がった', color: '#e8d8ff', size: 16, life: 1.4 });
+      this.fx({ type: 'callout', se: ['shakeOff', 0.9], x: hb.x, y: this.head(hero).y - 70, text: 'なんとか、起き上がった', color: '#e8d8ff', size: 16, life: 1.4 });
     }
   },
 
@@ -515,7 +521,7 @@ export const plotMethods = {
     if (!s?.trip || s.trip.left <= 0) return null;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: '倒れていて、起き上がれない……', color: '#ffd36b', size: 14, life: 0.9 });
+    this.fx({ type: 'callout', se: 'faintNo', x: hb.x, y: this.head(hero).y - 50, text: '倒れていて、起き上がれない……', color: '#ffd36b', size: 14, life: 0.9 });
     return 'wait';
   },
 

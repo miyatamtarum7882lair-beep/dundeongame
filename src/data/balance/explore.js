@@ -19,7 +19,7 @@ export const EXPLORE = {
         layout: 'meadow',
         width: 74,
         height: 50,
-        fovRadius: 10,           // 外は明るく、遠くまで見える（その代わり、部屋ごとに明るくはならない）
+        fovRadius: 12,           // 外は明るく、遠くまで見える（その代わり、部屋ごとに明るくはならない）
         roomLit: false,
         // 野原（楕円の空き地）。森（壁）に囲まれ、曲がりくねった土の小道でつながる
         clearings: { min: 7, max: 10, rMin: 4, rMax: 8, attempts: 260, margin: 3 },
@@ -53,7 +53,7 @@ export const EXPLORE = {
           grass: null, flowers: { min: 1, max: 2 }, clearings: { min: 9, max: 12, rMin: 2, rMax: 3 },
           trailWidth: [2, 3], wobble: 0.35, loopRate: 0.35, trees: 0.06, spurs: { min: 4, max: 7, len: [5, 10] }, hollows: { min: 8, max: 11, len: [2, 4] },
           pressureMul: 1.5,   // 長居のターン（警告・援軍・大物）と、階段が見えるまでのターンの倍率（道が入り組んで、時間がかかるので緩く）
-          dungeon: { fovRadius: 6, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
+          dungeon: { fovRadius: 7, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
         riverside: { weight: 1, label: '川辺', icon: '≈', color: '#9fd6ff', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
           grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } },
         // お花畑（2026-11-23）：広い野原が一面の花（flowers）。花の生け垣（hedges：野原ごとに perRoom 本、長さ len。壁だが見通しは通す）。
@@ -66,7 +66,7 @@ export const EXPLORE = {
       },
       // 最後の階：決まった形のボスの庭園（meadowTerrains.js の BOSS_GARDEN）。ふつうの子・援軍・冒険者・行商・罠は出ない
       bossMap: { label: '姫の庭園', desc: 'おひめさまの玉座へ続く、花の庭園',
-        dungeon: { width: 46, height: 32, fovRadius: 9, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
+        dungeon: { width: 46, height: 32, fovRadius: 10, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
     // ステージ 1：桃色の地下迷宮（2026-11-23。dungeon/dungeonTerrains.js・docs/stage1/design.md 1 章）。地形のくじ（階段で 4 つから 2 つ選ぶ）
     dungeon: {
@@ -117,7 +117,7 @@ export const EXPLORE = {
         height: 42,
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,        // 5 階：最後の階で ×1.88（前の 3 階建ての 3 階 ×1.8 と同じくらい）
-        fovRadius: 8,
+        fovRadius: 9,
         roomLit: true,
         enemiesPerFloor: { min: 6, max: 8, perFloor: 0.25 },
         packSize: { min: 2, max: 3 },
@@ -144,7 +144,7 @@ export const EXPLORE = {
           spot: { callRange: 18, cooldownSec: 5, density: 6 },
           // ステージ（2026-11-29）：スポットライトに照らされると、遠距離攻撃の子が n 人、ステージに現れる（1 つの階で max 回まで）
           stageCall: { max: 3, n: [2, 3] },
-          dungeon: { fovRadius: 5, roomLit: false, width: 70, height: 44 } },
+          dungeon: { fovRadius: 6, roomLit: false, width: 70, height: 44 } },
         // 雨の裏通り：雨で見通しは rainR マス。軒下（EAVES）に立つと、ふつうの見通し。水たまりを踏むと、noise マス以内の子が気づく
         rain: { weight: 1, label: '雨の裏通り', icon: '☂', color: '#7fa8ff',
           desc: '細い道が入り組んだ、雨の街。見通しは 3 マス。軒下からは遠くまで見える。水たまりを踏むと、音で気づかれる',
@@ -162,7 +162,7 @@ export const EXPLORE = {
           desc: '崩れかけた小屋と、がれきの入り組んだ路地。がれきの壁は 2 回叩くと壊れて近道になるが、音で気づかれる',
           slum: { plotW: 7, plotH: 6, emptyPlot: 0.08, junk: [18, 26], rubble: [12, 18] },
           rubble: { hits: 2, noise: 9 },
-          dungeon: { fovRadius: 7 } }
+          dungeon: { fovRadius: 8 } }
       },
       // 出口の条件（階ごとのくじ。札に書く）。どれでも nightTurns ターン（無ければ night.turns）で夜になる（敵のレベル +levelAdd・援軍が早い）
       //   night：夜になるまで出口が無い／key：鍵を持つ子を倒すと出口が開く（夜になると、その子が自分から来る）／lamp：出口は、はじめから見えている（遠い）
@@ -194,7 +194,7 @@ export const EXPLORE = {
       // カジノの館（最後の階）：テーブルの並び（districtTerrains.js の CASINO_LAYOUTS）はくじ。台は tables 台（3 種類から）。出口は、はじめから見えている
       casino: {
         tables: 2,
-        dungeon: { width: 60, height: 40, fovRadius: 9, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } }
+        dungeon: { width: 60, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } }
       },
       equipChance: 0.4
     },
@@ -258,7 +258,7 @@ export const EXPLORE = {
         height: 60,
         floorsPerDungeon: 6,
         hpPerFloor: 0.1,   // 2026-12-28：0.2 → 0.1
-        fovRadius: 7,
+        fovRadius: 8,
         rooms: { min: 11, max: 15, attempts: 220, minSize: 7, maxSize: 12 },
         halls: { min: 1, max: 2, minW: 14, maxW: 18, minH: 11, maxH: 13 },   // 2026-12-03：大階段の広間
         corridorWidth: { min: 2, max: 2 },
@@ -290,7 +290,7 @@ export const EXPLORE = {
         floorsPerDungeon: 10,   // 6 階層・10 枚（data/brothelFloors.js の CASTLE_FLOOR_ORDER）
         hpPerFloor: 0.08,       // 2026-12-06：0.12 → 0.08
         hpMul: 0.7,             // 2026-12-06：女の子の HP を、ステージ全体で ×0.7
-        fovRadius: 7,
+        fovRadius: 8,
         corridorWidth: { min: 2, max: 3 },
         extraCorridorRate: 0.35,
         enemiesPerFloor: { min: 2, max: 4, perFloor: 0.15 },   // 2026-12-06：4〜6（+0.3/階）→ 2〜4（+0.15/階）
@@ -342,7 +342,7 @@ export const EXPLORE = {
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
         hpMul: 1.5,              // 2026-12-28：1.1 → 1.5
-        fovRadius: 8,
+        fovRadius: 9,
         roomLit: true,
         enemiesPerFloor: { min: 9, max: 11, perFloor: 0.25 },   // 2026-12-28：7〜9 → 9〜11（床が狭い区画では、少し減る）
         packSize: { min: 3, max: 4 },   // 前は 2〜3
@@ -362,7 +362,7 @@ export const EXPLORE = {
         inn: { weight: 1, label: '宿の座敷', icon: '⛩', color: '#ffcf9a',
           desc: '畳の部屋が、障子で仕切られて並ぶ宿。中庭を縁側の回廊が囲む。部屋の中は、戸を開けるまで見えない',
           inn: { courtW: [14, 18], courtH: [9, 11], roomW: [5, 7], roomH: [4, 5], fusuma: 0.12, table: 0.55 },
-          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+          dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 薬屋通り：大通りと細い路地。店の中に入れる。いちばん大きな建物は診療所
         apothecary: { weight: 1, label: '薬屋通り', icon: '⚕', color: '#c8e0ff',
           desc: '薬屋の並ぶ大通りと、細い路地の入り組んだ町。店の中を抜けられる。いちばん大きな建物は診療所',
@@ -372,17 +372,17 @@ export const EXPLORE = {
         sakura: { weight: 1, label: '夜桜の舞台', icon: '❀', color: '#ff9ad0',
           desc: '夜桜の公園。真ん中の舞台を、灯籠が囲む。桜の木のあいだは見通せるが、夜なので遠くは見えない',
           sakura: { houses: [6, 9], stageW: [9, 11], stageH: [5, 6], pond: 0.7, trees: [22, 30], treeGap: 3 },
-          dungeon: { width: 66, height: 44, fovRadius: 6, roomLit: false } },
+          dungeon: { width: 66, height: 44, fovRadius: 7, roomLit: false } },
         // 湖畔の浜：地図の上は湖（通れない・見える）。砂浜・桟橋・日傘と岩・遊歩道・茶屋
         lakeside: { weight: 1, label: '湖畔の浜', icon: '≈', color: '#8fd8ff',
           desc: '湖のほとりの砂浜。湖の向こうまで見渡せる。桟橋は行き止まり。南は茶屋の並ぶ町',
           lakeside: { lake: 0.36, piers: 3, parasols: [6, 9] },
-          dungeon: { width: 66, height: 44, fovRadius: 10 } }
+          dungeon: { width: 66, height: 44, fovRadius: 12 } }
       },
       // 最後の階：楼閣の庭（ボスの階。ボスは、これから作る新しい子）
       lastTerrain: 'pavilion',
       lastFloor: { label: '楼閣の庭', desc: '灯籠の並ぶ参道の先に、楼閣がそびえる',
-        dungeon: { width: 56, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
+        dungeon: { width: 56, height: 40, fovRadius: 12, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     },
     // エクストラステージ 2：サキュバス学園（2026-12-19。docs/academy/stage.md）。東洋の町を抜けたあと。数値は仮
@@ -404,7 +404,7 @@ export const EXPLORE = {
         floorsPerDungeon: 5,
         hpPerFloor: 0.22,
         hpMul: 1.5,              // 2026-12-28：1.1 → 1.5
-        fovRadius: 8,
+        fovRadius: 9,
         roomLit: true,
         enemiesPerFloor: { min: 9, max: 11, perFloor: 0.25 },   // 2026-12-28：7〜9 → 9〜11（床が狭い区画では、少し減る）
         packSize: { min: 3, max: 4 },   // 前は 2〜3
@@ -419,28 +419,28 @@ export const EXPLORE = {
         classWing: { weight: 1, label: '教室棟', icon: '✎', color: '#ffd9a8',
           desc: '放課後の教室が、長い廊下の両がわに並ぶ。机のあいだは見通せるが、教室の中は、戸口からのぞくまで見えない。まん中に、桜の中庭',
           classWing: { roomW: [8, 10], desks: 0.85, lockers: [3, 5] },
-          dungeon: { width: 64, height: 42, fovRadius: 7 } },
+          dungeon: { width: 64, height: 42, fovRadius: 8 } },
         // 保健室と理科室（中）：外まわりの廊下と十字の廊下。保健室（ベッドの列）・休養室・薬品庫・理科室（実験台）・魔法薬学の教室
         clinicLab: { weight: 1, label: '保健室と理科室', icon: '✚', color: '#c8f0e0',
           desc: '白いタイルの棟。ベッドの並ぶ保健室と、実験台の並ぶ理科室。薬品庫は、棚のあいだが細い',
-          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+          dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 体育館とグラウンド（外）：北にグラウンド（トラックと芝）。南に体育館（板の床・舞台・跳び箱）と部室棟
         gymField: { weight: 1, label: '体育館とグラウンド', icon: '◎', color: '#ffb48a',
           desc: '夕焼けのグラウンドと、体育館。トラックは見晴らしがいい。体育館の中と部室は、入るまで見えない',
-          dungeon: { width: 66, height: 44, fovRadius: 10 } },
+          dungeon: { width: 66, height: 44, fovRadius: 12 } },
         // プールと臨海の浜（外）：北は海（通れない・見える）と砂浜。南にプール（水の中は通れない・見える）と更衣室
         poolBeach: { weight: 1, label: 'プールと臨海の浜', icon: '≈', color: '#8fd8ff',
           desc: '臨海学校の浜と、学園のプール。海もプールも、水の向こうまで見渡せる。桟橋は行き止まり',
           poolBeach: { sea: 0.2, parasols: [5, 8] },
-          dungeon: { width: 66, height: 44, fovRadius: 10 } },
+          dungeon: { width: 66, height: 44, fovRadius: 12 } },
         // 購買と調理室（中）：食堂（長い机の列）・購買（カウンターと商品棚）・調理室・家庭科室・倉庫
         canteen: { weight: 1, label: '購買と調理室', icon: '♨', color: '#ffe08a',
           desc: '長い机の並ぶ食堂と、カウンターの購買。調理室は、台のあいだを縫って歩く',
-          dungeon: { width: 60, height: 40, fovRadius: 7 } },
+          dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 図書室と音楽室（中）：図書室（本棚の列は見通せない。まん中に読書の広場）・音楽室（舞台とグランドピアノ）・練習室
         bookMusic: { weight: 1, label: '図書室と音楽室', icon: '♪', color: '#d8b8ff',
           desc: '背の高い本棚が並ぶ図書室。棚の向こうは見えない。となりは、グランドピアノの音楽室',
-          dungeon: { width: 62, height: 40, fovRadius: 7 } },
+          dungeon: { width: 62, height: 40, fovRadius: 8 } },
         // 寮と裏庭の社（外）：北に裏庭（芝・参道・社・灯籠・桜・池）。南に寮（まん中の廊下の両がわに、小さな部屋）
         dormShrine: { weight: 1, label: '寮と裏庭の社', icon: '⛩', color: '#ffa8c8',
           desc: '桜の裏庭の奥に、小さな社。参道を灯籠が照らす。南は寮。小さな部屋が、廊下の両がわに並ぶ',
@@ -449,7 +449,7 @@ export const EXPLORE = {
       // 最後の階：生徒会室（ボスの階。ボスは、胸の天秤の生徒会長）
       lastTerrain: 'councilRoom',
       lastFloor: { label: '生徒会室', desc: '赤い絨毯の廊下の先に、生徒会室。大きな机の向こうで、生徒会長が待っている',
-        dungeon: { width: 52, height: 40, fovRadius: 9, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
+        dungeon: { width: 52, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     }
   },
@@ -463,7 +463,10 @@ export const EXPLORE = {
     halls: { min: 1, max: 2, minW: 13, maxW: 17, minH: 9, maxH: 12 },   // 大広間
     corridorWidth: { min: 2, max: 3 },
     extraCorridorRate: 0.5,
-    fovRadius: 7,
+    fovRadius: 8,
+    // 女の子が、見て気づく広さ：見える広さ（fovRadius）から、これだけ引く（2026-12-28：見える広さを 1〜2 マス広げた。気づかれる距離は、前のまま）
+    //   from：これより広く見えるマップでは far、ほかは near。マップごとに決めるなら noticeRadius（dungeon/floorMap.js の canNotice）
+    noticeLess: { near: 1, far: 2, from: 11 },
     roomLit: true,
     enemySpecies: ENEMIES.filter((enemy) => !enemy.npcOnly).map((enemy) => enemy.id),   // 堕ちた冒険者（npcOnly）は、ふだんは出ない
     guestShare: 0.1,                  // ほかのエリア（ステージ 1・2）の子が、まざって出る割合（data/stages.js の stageGuests。ボスは来ない）

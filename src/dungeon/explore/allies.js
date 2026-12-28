@@ -293,6 +293,7 @@ export const allyMethods = {
     if (st.def.fallenId) {
       const e = this.spawnEnemy(st.def.fallenId, tx, ty, st.fallLevel ?? null);
       if (e) {
+        e.enter = { how: 'morph' };   // その場で、姿が変わる（2026-12-28。前は、魔法陣から現れていた）
         e.lured = true;   // 主人公の匂いを、もう知っている
         c.adventurerFallen(e, a);
         this.refresh();

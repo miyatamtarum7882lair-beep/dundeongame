@@ -78,7 +78,7 @@ export const bigHipBunnyKit = {
     this.setMeter(K, 0);
     this.requestFlashback?.('strong', e, 'hip', `bhCraze:${this.exp.turnCount ?? 0}`);
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 120, text: '夢中のお尻が、避けられない……', color: '#ff8fc0', size: 24, wobble: 0.08, life: 1.8 });
+    this.fx({ type: 'callout', se: ['faintNo', 0.9], x: hb.x, y: this.head(this.exp.hero).y - 120, text: '夢中のお尻が、避けられない……', color: '#ff8fc0', size: 24, wobble: 0.08, life: 1.8 });
     return 2;
   },
 

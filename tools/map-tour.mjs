@@ -1,7 +1,8 @@
 // File: tools/map-tour.mjs
 // マップめぐり（2026-12-24）：ステージのマップを、ひとつずつ同じ条件（同じ種・同じ立ち位置）で撮る。景色（天候・時刻・光）を直す前と後を見くらべる
 //   node tools/map-tour.mjs --out 出す先 [--maps dungeon:stone,meadow:forest]（無ければ全部。ステージの名前だけなら、そのステージ全部）
-//     [--views a,b,c]（a：いちばん大きな部屋の手前・b：2 番目の部屋・c：始まりの場所・s：光の差しこむ所・w：窓の前・u：地下・h：高い所の手前の面がよく見える所・j：段か梯子の前・k：置き物の種類が多い所・l：水ぎわ） [--seed 7] [--sec 1.2] [--girls 2]
+//     [--views a,b,c]（a：いちばん大きな部屋の手前・b：2 番目の部屋・c：始まりの場所・s：光の差しこむ所・w：窓の前・u：地下・h：高い所の手前の面がよく見える所・j：段か梯子の前・k：置き物の種類が多い所・l：水ぎわ・n：柱の前・p：アーチの前・t：いちばん高い所の上・y：やぐらの前） [--seed 7] [--sec 1.2] [--girls 2]
+//     [--fps 15]（進めるコマ数） [--full]（1920×1080 で。ふつうは 1280×720）
 //     [--floor 3]（階。時刻が変わる。最後の階・階で決まるマップには効かない） [--grid]（まわりの地図の文字）
 //     [--hud]（画面の表示も入れて撮る。ふつうは、マップだけ）
 import fs from 'node:fs';
@@ -39,13 +40,17 @@ async function main() {
   }
   const views = String(opt('views', 'a,b')).split(',');
   const seed = Number(opt('seed', '7'));
-  const sec = Number(opt('sec', '1.2'));
+  const sec = Number(opt('sec', '1.6'));
+  const fps = Number(opt('fps', '15'));   // 2026-12-28：1 秒 15 コマで進める（60 コマより 3 倍ほど速い。絵は同じ）
   const girls = Number(opt('girls', '0'));
-  const H = await launch();
+  const H = await launch(has('full') ? {} : { width: 1280, height: 720 });
   let bad = 0;
+  let page = null;   // 2026-12-28：ページは 1 枚を使い回す（ステージごとに開き直すと、1 回 30 秒かかる）
   try {
     for (const [stage, list] of plan) {
-      const p = await H.open({ seed, stage: stage === 'base' ? null : stage, warmSec: 1.5, outDir: out });
+      let p = page;
+      if (p && stage !== 'base') { await p.run(`${p.G} g.enterStage('${stage}'); return 1;`); await p.step(0.4, { fps }); await new Promise((r) => setTimeout(r, 1200)); await p.step(0.4, { fps }); } else p = await H.open({ seed, stage: stage === 'base' ? null : stage, warmSec: 0.6, outDir: out });
+      if (stage !== 'base') page = p; else page = null;
       for (const [id, floor0, terrain = id] of list) {
         const floor = terrain == null ? floor0 : Number(opt('floor', floor0));   // --floor：階（時刻が変わる）
         const spots = stage === 'base' ? await p.run(`${p.G} const f = ex.map.camp?.fire; return { a: { x: ex.hero.tx, y: ex.hero.ty }, b: f && { x: f.x - 3, y: f.y + 2 } };`) : await p.run(`${p.G}
@@ -100,6 +105,22 @@ async function main() {
               if (edge && (!bl || edge - front * 4 > bl.sc)) bl = { x, y, sc: edge - front * 4 };
             }
             if (bk) o.k = bk; if (bl) o.l = bl; }
+          if (m.height) {   // t・y（2026-12-28）：いちばん高い所の上・骨組みの台（櫓）の前
+            let bt = null; for (let y = 3; y < m.h - 3; y++) for (let x = 3; x < m.w - 3; x++) { const h = m.heightAt(x, y); if (h > 0 && m.isWalkable(x, y) && m.deco[y * m.w + x] === 0 | h > 0 && (!bt || h + (m.frames?.has(y * m.w + x) ? 2 : 0) > bt.sc)) bt = { x, y, sc: h + (m.frames?.has(y * m.w + x) ? 2 : 0) }; }
+            if (bt) o.t = bt;
+            const fr = m.frames && [...m.frames.values()][0]; if (fr) o.y = near(fr.x - 1, fr.y + fr.h + 3); }
+          if (m.columns || m.arches?.length) {   // n・p（2026-12-28）：柱がいちばん多く見える所・通路のアーチの前
+            const cs = [...(m.columns?.values() ?? [])]; let bn = null;
+            for (let y = 6; y < m.h - 2; y++) for (let x = 5; x < m.w - 5; x++) {
+              if (!W(x, y)) continue;
+              let n = 0; for (const c of cs) { const dy = y - c.y, dx = Math.abs(c.x - x); if (dy >= 2 && dy <= 8 && dx <= 7) n += (dx < 2 ? 0.4 : 1) * (dy <= 6 ? 1 : 0.5); else if (dy >= -2 && dy < 2 && dx < 3) n -= 0.5; }
+              let front = 0; for (let k = 1; k <= 3; k++) if (!W(x, y - k)) front++;
+              if (m.tiles[(y + 1) * m.w + x] === 0) front++;
+              if (n - front > (bn?.sc ?? 0.5)) bn = { x, y, sc: n - front };
+            }
+            if (bn) o.n = bn;
+            const a = (m.arches ?? []).find((q) => q.flat && W(q.x0, q.y0 + 3) && W(q.x0, q.y0 + 2)) ?? (m.arches ?? []).find((q) => !q.flat && W(q.x0 + 2, q.y0));
+            if (a) o.p = a.flat ? { x: (a.x0 + a.x1) >> 1, y: a.y0 + 3 } : { x: a.x0 + 2, y: a.y1 }; }
           o.info = m.terrain + ' ' + (m.mansionLook ?? '') + (m.castleLook ?? '') + ' ' + m.w + 'x' + m.h;
           return o;`);
         if (!spots) { console.log(`  ✗ ${stage}:${id} 作れない`); bad++; continue; }
@@ -111,7 +132,7 @@ async function main() {
               for (let k = 0; k < ${girls}; k++) { const f = ex.freeNear(ex.hero.tx + (k % 2 ? -2 : 2), ex.hero.ty - 2 - k); const sp = [...new Set(g.save.currentRun.roster ?? [])][k]; const u = f && ex.spawnEnemy?.(sp ?? ['thiefChan', 'peachGal', 'jitoMaid'][k % 3], f.x, f.y); if (u) u.stunTurns = 99; }
               return 1;`);
           }
-          await p.step(sec);
+          await p.step(sec, { fps });
           if (has('grid')) console.log(`  ${stage}:${id} ${v}\n` + await p.run(`${p.G} const m = ex.map; const S3 = await import('/src/ui/span3d.js'); const L = await import('/src/dungeon/levels.js'); const hx = ex.hero.tx, hy = ex.hero.ty; let o = '';
             for (let y = hy - 8; y <= hy + 5; y++) { let s = ''; for (let x = hx - 14; x <= hx + 14; x++) { const sp = S3.spanAt(m, x, y); const h = m.height ? m.heightAt(x, y) : 0; s += x === hx && y === hy ? 'H' : sp ? (sp.own > 0 ? 'B' : 'b') : L.stairAt(m, x, y) ? 's' : !m.isWalkable(x, y) ? (m.decoAt(x, y) ? 'd' : '#') : h > 0 ? h : h < 0 ? 'u' : '.'; } o += '    ' + s + ' ' + y + '\\n'; } return o;`));   // まわりの地図（# 壁・d 置き物の壁・B 橋・s 段・数字 高さ・u 地下）
           if (has('hud')) await p.shot(`${stage}_${id}_${v}`, { scale: 2 / 3 });

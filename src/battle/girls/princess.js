@@ -198,11 +198,7 @@ export const princessKit = {
     const list = clonesOf(this);
     if (!list.length || !(Math.random() < 0.35)) return null;
     const o = list[Math.floor(Math.random() * list.length)];
-    const x = e.tx;
-    const y = e.ty;
-    e.moveTo(o.tx, o.ty);
-    o.moveTo(x, y);
-    this.exp.refresh?.();
+    this.girlSwap(e, o);
     this.fx({ type: 'callout', x: this.body(o).x, y: this.head(o).y - 34, text: '分身でしたの♡', color: '#ffd36b', size: 17, life: 1.3 });
     return { dodge: true };
   },
@@ -231,11 +227,7 @@ export const princessKit = {
       const list = clonesOf(this).filter((u) => u !== e);
       const o = list[Math.floor(Math.random() * list.length)];
       if (o) {
-        const x = e.tx;
-        const y = e.ty;
-        e.moveTo(o.tx, o.ty);
-        o.moveTo(x, y);
-        this.exp.refresh?.();
+        this.girlSwap(e, o);
         this.fx({ type: 'flow', from: this.body(o), to: this.body(e), shapes: ['heart', 'star'], colors: ['#ffd36b', '#ffffff'], count: 12, size: [4, 8], life: 0.4, glow: true });
         sayLater(this, e, 0.2, SYS.swap);
         if (flag(this, 'swap') && cheb(o, this.exp.hero) <= 1) this.later(0.6, () => { if (this.exp.units.includes(o) && !this.bound) this.useSkill(o, 'himeKiss', {}); });
@@ -347,11 +339,7 @@ export const princessKit = {
       if (t % A.swapEvery === 0 && clonesOf(this).length) {
         const list = clonesOf(this);
         const o = list[Math.floor(Math.random() * list.length)];
-        const x = e.tx;
-        const y = e.ty;
-        e.moveTo(o.tx, o.ty);
-        o.moveTo(x, y);
-        this.exp.refresh?.();
+        this.girlSwap(e, o);
         sayLater(this, e, 0.1, SYS.swap);
         return true;
       }

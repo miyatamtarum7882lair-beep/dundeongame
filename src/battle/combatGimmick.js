@@ -84,6 +84,8 @@ export const gimmickMethods = {
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
     this.emit('se', { id: def.se ?? 'warning', tx: e.tx, ty: e.ty });
+    this.voiceCast?.(e, skillId, { at: 0.7 });   // 技のふし（2026-12-28。battle/skillVoice.js）
+    this.castingId = skillId;   // 床の予告が、どの技のものか（弾けたときに、同じふしで鳴る。signature/strikes.js）
     this.emitSkillName(e, skillId, 0.9);
     const eb = this.body(e);
     this.fx({ type: 'swirl', x: eb.x, y: eb.y - 14, shapes: ['heart', 'heartLine', 'star'], colors: [th.main, th.glow, th.accent], count: 14, r0: 20, r1: 90, turns: 0.8, life: 0.8, size: [4, 8], glow: true });
@@ -95,6 +97,7 @@ export const gimmickMethods = {
         console.warn('setup failed', skillId, err);
       }
     }
+    this.castingId = null;
     this.girlHook?.('setupCast', e, skillId, ok);   // 女の子ごとのしくみ（見せつけの延長・舞台 など）
     (e.gimmickCd ??= {})[skillId] = this.exp.turnCount + (this.B.skills[skillId]?.cooldown ?? 6);
     const line = ok ? this.gimmickLine(e, skillId) : null;
@@ -241,7 +244,7 @@ export const gimmickMethods = {
       this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: this.body({ tx: t.x, ty: t.y }), shapes: ['heartLine', 'star'], colors: ['#c9b8ff', '#ffffff'], count: 4, life: 0.35, spanSec: 0.15, arc: 20, size: [4, 7] });
     }
     const hb = this.body(hero);
-    this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 110, text: '結界が鏡に映った……！（その鏡を割れば消える）', color: '#c9b8ff', size: 20, life: 2.0 });
+    this.fx({ type: 'callout', se: ['mirrorOut', 0.8], delay: 0.6, x: hb.x, y: this.head(hero).y - 110, text: '結界が鏡に映った……！（その鏡を割れば消える）', color: '#c9b8ff', size: 20, life: 2.0 });
     this.emit('log', 'barrierMirrored', { count: extra.length });
     return extra.length;
   },

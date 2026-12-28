@@ -71,15 +71,12 @@ export const refTricksMethods = {
     const u = ex.spawnEnemy(info.sp, c.x, c.y, lv);
     if (!u) return null;
     u.refEnvoy = kind;
+    u.enter = { how: 'magic', say: kind === 'pact' ? `契約した${u.name}が、来た♡` : `鍵の${u.name}が、来た♡` };
     u.pactAsked = true;
     u.surrenderDone = true;
     u.lured = true;
     u.noticed = true;
     this.envoy = { id: u.id, kind, info, turns: 0 };
-    const rp = this.spot?.(u.tx, u.ty) ?? this.body(u);
-    const th = this.theme(u);
-    this.fx({ type: 'glyph', x: rp.x, y: rp.y + 30, style: 'heart', color: th.main, sub: '#ffd36b', r: 80, life: 1.8, spin: 2 });
-    this.fx({ type: 'burst', x: rp.x, y: rp.y - 20, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffd6ec'], count: 18, speed: [60, 160], size: [4, 8], life: 0.9, glow: true });
     this.emit('se', { id: 'temptPrelude', tx: u.tx, ty: u.ty });
     this.emit('log', 'girlNote', { text: kind === 'pact' ? `契約した${u.name}が、命令しに来た……` : `鍵を開けてくれた${u.name}が、会いに来た……貢ぎ物を、ねだりに` });
     ex.refresh?.();
@@ -568,7 +565,7 @@ export const refTricksMethods = {
     hs.mp -= n;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x - 50, y: this.head(hero).y - 84, text: `スイッチ（${partOf(attr)}）♡`, color: '#ff4fa3', size: 17, life: 1.3, rise: 10 });
+    this.fx({ type: 'callout', se: ['heartPop', 1], x: hb.x - 50, y: this.head(hero).y - 84, text: `スイッチ（${partOf(attr)}）♡`, color: '#ff4fa3', size: 17, life: 1.3, rise: 10 });
     this.fx({ type: 'damage', delay: 0.15, x: hb.x, y: this.head(hero).y - 26, text: `我慢 -${n}`, style: 'mp' });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 20, shapes: ['heart'], colors: ['#ff4fa3', '#ffd6ec'], count: 8, speed: [40, 110], size: [3, 6], life: 0.6, glow: true });
   },

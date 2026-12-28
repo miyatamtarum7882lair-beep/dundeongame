@@ -389,7 +389,7 @@ export const scentMethods = {
     const lv = edgeLevelOf(this.p, u.speciesId);
     const title = edgeTitleOf(lv, this.B);
     const h = this.head(u);
-    this.fx({ type: 'callout', x: h.x, y: h.y - 48, text: `焦らしが上手くなった♡ Lv${lv}`, color: '#ffd36b', size: 16, life: 1.6, rise: 14 });
+    this.fx({ type: 'callout', se: ['girlGrowTick', 0.8], x: h.x, y: h.y - 48, text: `焦らしが上手くなった♡ Lv${lv}`, color: '#ffd36b', size: 16, life: 1.6, rise: 14 });
     this.emit('log', 'edgeMasteryUp', { name: u.name, level: lv, title });
     this.emit('persist');
     return up;

@@ -617,7 +617,7 @@ export const shotMethods = {
     const b = this.body(e);
     const col = D?.look?.color ?? '#ff7ab8';
     this.fx({ type: 'swirl', x: b.x, y: this.head(e).y + 8, shapes: ['heart', 'dot'], colors: [col, '#ffffff'], count: 8 + 4 * SM.k, r0: 40 + 12 * SM.k, r1: 6, turns: 1, life: aim, size: [4, 6 + 2 * SM.k], glow: true });
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 40, text: `連続 ${SM.k}♡ ……溜めている`, color: col, size: 14 + 2 * SM.k, life: aim + 0.3, rise: 6 });
+    this.fx({ type: 'callout', se: ['chargeRise', 0.5], x: b.x, y: this.head(e).y - 40, text: `連続 ${SM.k}♡ ……溜めている`, color: col, size: 14 + 2 * SM.k, life: aim + 0.3, rise: 6 });
     if (Math.random() < 0.5) this.speak(e, pick(STREAK_TAUNT));
   },
 
@@ -711,8 +711,9 @@ export const shotMethods = {
       case 'snatch': {   // 飛びついてスリ：主人公の隣へ跳んで、こぼさせる（スキルかノードも）
         const p = this.exp.freeNear?.(hero.tx, hero.ty);
         if (p && Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) <= 1 && reachOk(this.exp.map, p.x, p.y, hero.tx, hero.ty)) {   // 2026-12-12：高台の上と下には跳ばない
-          this.fx({ type: 'poof', x: b.x, y: b.y });
-          e.moveTo(p.x, p.y); e.fromX = e.tx; e.fromY = e.ty;
+          const x0 = e.tx, y0 = e.ty;
+          e.moveTo(p.x, p.y);
+          this.girlLeap(e, x0, y0, { sec: 0.4 });   // 飛びついてくる（2026-12-28）
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         }
         if (this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, 2, { piece: true, label: '飛びつかれて、こぼれた……', log: `${e.name}に飛びつかれて、こぼれた` });

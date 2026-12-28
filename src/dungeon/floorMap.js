@@ -29,6 +29,9 @@ export class FloorMap {
     this.look = gen.look ?? null;   // 'camp'：野営地（草原と同じ描き方）
     this.scenery = (gen.relief?.structures ?? []).filter((o) => o.scenery).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.scenery }));   // 2026-12-10：名所でない景色の飾り（奈落の裂け目。ui/stage1Craft.js）
     this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
+    // 骨組みの台（2026-12-28。櫓・見張り台。dungeon/relief/structures.js の yagura）：マス → 台。箱ではなく、柱と床板で描く（ui/relief/frameDeck.js）
+    const frames = (gen.relief?.structures ?? []).filter((o) => o.frame);
+    this.frames = frames.length ? new Map(frames.flatMap((o) => { const f = { ...o.frame, top: o.top }, out = []; for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) out.push([y * this.w + x, f]); return out; })) : null;
     this.stairMeta = gen.stairMeta ?? gen.relief?.stairMeta ?? null;   // 2026-12-03：作るときに決めた段・梯子の向きと高さ（dungeon/levels.js）
     this.height = gen.height ?? null;   // 高さ（2026-12-01。屋敷の回廊・高台・湯船）：-1 低い・0 ふつう・1 高い   // 地面の飾り（草原の小道・草むら・花畑）
     this.terrain = gen.terrain ?? null;      // ステージ 2 の地形（meadow・forest・riverside・boss）
@@ -40,6 +43,10 @@ export class FloorMap {
     this.district = gen.district ?? null;   // 繁華街の街区のしくみの場所（噴水・スポットライト・席・賭けのイベント）
     this.castleHalls = gen.castleHalls ?? null;   // 淫魔城の大階段（2026-12-05。generate.js の castleStairHallPlan）
     this.openDeco = gen.openDeco ?? null;   // 淫魔城の置き物・吹き抜け：壁だが、となりの壁からは床に見える（2026-12-05）
+    // 柱（2026-12-28。dungeon/columns.js）：tiles は床のまま。歩けない・弾が通らないのは tileAt が答える。向こうは見える
+    this.columns = gen.columns?.list?.length ? new Map(gen.columns.list.map((c) => [c.y * this.w + c.x, c])) : null;
+    this.columnLinks = gen.columns?.links ?? [];   // 柱から柱へ渡すもの（アーチ・梁・綱）
+    this.arches = gen.columns?.arches ?? [];   // 通路の、壁から壁へのアーチ
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -73,8 +80,15 @@ export class FloorMap {
     return x >= 0 && y >= 0 && x < this.w && y < this.h;
   }
 
+  /** マスの種類。柱のマスは、壁と同じ（歩けない）。絵で床かどうかを見るときは、tiles か openAt */
   tileAt(x, y) {
-    return this.inBounds(x, y) ? this.tiles[y * this.w + x] : TILE.WALL;
+    if (!this.inBounds(x, y)) return TILE.WALL;
+    const i = y * this.w + x;
+    return this.columns?.has(i) ? TILE.WALL : this.tiles[i];
+  }
+
+  columnAt(x, y) {
+    return (this.inBounds(x, y) && this.columns?.get(y * this.w + x)) || null;
   }
 
   /** 床か、床の上に立つ置き物（壁の見た目では、床あつかい） */
@@ -94,7 +108,7 @@ export class FloorMap {
     //   お花畑の生け垣（DECO.HEDGE）も、低いので向こうが見える
     const d = this.decoAt(x, y);
     //   繁華街の噴水・屋台・カウンター・ソファ・テーブルも、低いので向こうが見える
-    return (this.tileAt(x, y) === TILE.WALL && !SEE_THROUGH.has(d)) || d === DECO.ROOMDOOR;
+    return (this.tileAt(x, y) === TILE.WALL && !SEE_THROUGH.has(d) && !this.columnAt(x, y)) || d === DECO.ROOMDOOR;
   }
 
   /** 2 階の回廊の上か（吹き抜けの大広間） */
@@ -113,6 +127,14 @@ export class FloorMap {
 
   isVisible(x, y) {
     return this.inBounds(x, y) && this.visible[y * this.w + x] === 1;
+  }
+
+  /** そのマスの子が、主人公を見て気づけるか：見えていて、気づく広さの中か、同じ明るい部屋（主人公に見える広さは、これより 1〜2 マス広い。2026-12-28） */
+  canNotice(x, y) {
+    if (!this.isVisible(x, y)) return false;
+    const n = this.noticeAt, r = n?.room;
+    if (!n || (x - n.x) ** 2 + (y - n.y) ** 2 <= this.noticeR ** 2 + 1) return true;
+    return Boolean(r) && x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h;
   }
 
   roomAt(x, y) {
@@ -134,11 +156,17 @@ export class FloorMap {
     const hh = this.heightAt(hx, hy);
     const HS = B.mansionHeight ?? {};
     const baseR = this.duskR ?? D.fovRadius;
-    const heightR = hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? baseR + (HS.highSee ?? 3) : hh < 0 && hh > -3 ? Math.min(HS.lowSee ?? 2, baseR) : baseR;   // 地下室（深い所）は、灯りのある部屋
-    this.fovR = this.blindR ?? (dark ? B.floorThemes.themes.darkness.fovRadius : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : heightR);   // いまの視界の半径（テスト・表示用）
+    const heightR = (r) => (hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? r + (HS.highSee ?? 3) : hh < 0 && hh > -3 ? Math.min(HS.lowSee ?? 2, r) : r);   // 地下室（深い所）は、灯りのある部屋
+    const radius = (r, darkR) => this.blindR ?? (dark ? darkR : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : heightR(r));
+    const darkR = B.floorThemes.themes.darkness.fovRadius, NL = B.dungeon.noticeLess ?? { near: 0, far: 0, from: 99 };
+    this.fovR = radius(baseR, darkR);   // いまの視界の半径（テスト・表示用）
+    // 女の子が、見て気づく広さ（2026-12-28）：見える広さを 1〜2 マス広げたとき、気づかれる距離まで延びないように、その分を引く（canNotice）
+    this.noticeR = radius(D.noticeRadius ?? baseR - (baseR >= NL.from ? NL.far : NL.near), darkR - NL.near);
+    this.noticeAt = { x: hx, y: hy, room: null };
     computeFov(this, hx, hy, this.fovR, this.visible);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
+      this.noticeAt.room = room;
       if (room) {
         for (let y = room.y - 1; y <= room.y + room.h; y++) {
           for (let x = room.x - 1; x <= room.x + room.w; x++) {

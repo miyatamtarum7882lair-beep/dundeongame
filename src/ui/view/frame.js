@@ -89,9 +89,9 @@ export const frameMethods = {
   /** カメラ：主人公の足もとを見る。高い所・地下では、カメラもついていく */
   followHero(F) {
     const { exp, map, T, PC, lw, lh, camX, camY, p } = F;
-    const hr = F.hr = exp.hero ? exp.hero.renderTile(p) : { x: map.w / 2, y: map.h / 2 };
+    const hr = F.hr = exp.hero ? this.poseOf(exp.hero, p, map) : { x: map.w / 2, y: map.h / 2 };
     // 2026-12-02：地下室・下り階段では、カメラも下りる（なめらかに）。cellar：地下室の見え方（上の階を透かす）
-    const heroLift = exp.hero && map.height ? liftAt(map, exp.hero.tx, exp.hero.ty, PC) : 0;
+    const heroLift = exp.hero && map.height ? hr.lift ?? liftAt(map, exp.hero.tx, exp.hero.ty, PC) : 0;   // hr.lift：梯子の途中・落ちている途中（2026-12-28）
     // 2026-12-18：高い塔・空中回廊の上（2 段より高い所）でも、見る先がついて上がる（前は、塔の上の主人公が画面の上の端で切れていた）。1 段の台はそのまま
     const RHc = map.height ? levelH(map, PC) : 0;
     const want = heroLift < 0 || map.castleHalls ? heroLift : heroLift > RHc * 1.01 ? heroLift - RHc : 0;   // 淫魔城の大階段（2026-12-05）：上るときも、カメラがついて上がる

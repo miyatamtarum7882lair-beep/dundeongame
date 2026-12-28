@@ -249,6 +249,7 @@ export const choiceMethods = {
     this.emit('skillFlash', { x: eb.x, y: eb.y, attr: def.attr, color: theme.main, sec: 0.35 });
     this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty });
     this.emit('se', { id: 'temptPrelude', tx: e.tx, ty: e.ty, delay: 0.45 });
+    this.voiceTell?.(e, skillId, { delay: 0.5, gain: 1.1 });   // 誘いの問いかけ：ふしの前半だけが、答えを待って残る（2026-12-28）
     this.fx({ type: 'glyph', x: eb.x, y: eb.y + 42, style: 'heart', color: theme.main, sub: theme.glow, r: 50, life: sec + 0.2 });
     this.fx({ type: 'swirl', x: eb.x, y: eb.y - 10, shapes: ['heart', 'heartLine'], colors: [theme.main, theme.glow], count: 12,
       r0: 20, r1: 70, turns: 0.8, rise: 20, life: 0.9, size: [5, 8] });
@@ -572,7 +573,7 @@ export const choiceMethods = {
         // C：見とれて受け続けて、魅了されたまま果てる（触れられてもいないのに）
         if (this.startSoloScene([e], { skillId, kind: 'gaze' })) return;
         const hb = this.body(hero);
-        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 110, text: '魅了されて、動けない……', color: '#ff2d86', size: 30, life: 2.0, wobble: 0.1 });
+        this.fx({ type: 'callout', se: 'faintNo', x: hb.x, y: this.head(hero).y - 110, text: '魅了されて、動けない……', color: '#ff2d86', size: 30, life: 2.0, wobble: 0.1 });
         this.emit('log', 'deliberateCharmed', { name: e.name, n });
         this.speak(e, `ふふ……${n}回も、見とれて棒立ちだったね♡ じゃあ、もっと近くで撃ってあげる`);
         e.pendingSkill = null;
@@ -624,6 +625,7 @@ export const choiceMethods = {
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_blowKiss', alt: def.motionAlt });
     this.emit('skillName', { key: `zero:${skillId}`, title: `ゼロ距離${this.skillLabel(skillId, e)}`, sub: e.name, attr: def.attr ?? this.attrOf(e.speciesId), color: th.main, holdSec: 1.6 });
     this.emit('se', { id: def.se ?? 'temptPrelude', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}` } });
+    this.voiceCast?.(e, skillId, { at: 0.5, k: 1 });   // 技のふし（2026-12-28）
     this.zeroRangeFx(e, skillId);
     const k = B.boundSpecial.zeroRangeMul * D.drainMul * lvMul(e.level, B);
     const mp = Math.min(this.mpRoom(), this.afterglowCut(Math.round(B.battle.mpDrainBase * (n.mpRate ?? 0.05) * 2 * k)));
@@ -676,7 +678,7 @@ export const choiceMethods = {
     if (T.noEscapeMp) bound.noEscapeMp = true;
     this.refreshBoundRequirement();
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '（誘惑に乗った代償：抜け出しにくく、深く吸われていく）', color: '#ff9fd0', size: 15, life: 2.2 });
+    this.fx({ type: 'callout', se: ['chainTug', 0.7], delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '（誘惑に乗った代償：抜け出しにくく、深く吸われていく）', color: '#ff9fd0', size: 15, life: 2.2 });
     this.emit('log', 'temptBind', { name: e.name });
   },
 };

@@ -73,7 +73,7 @@ export function tickFloorWaves(exp) {
     came.push(e);
   }
   if (came.length) {
-    exp.emit('reinforce');
+    exp.emit('reinforce', { crowd: came });
     const big = came.find((e) => e.waveStrong);
     if (big) c.emit('log', 'waveStrong', { name: big.name });
     else c.emit('log', 'waveArrive', { count: came.length, left: q.length });

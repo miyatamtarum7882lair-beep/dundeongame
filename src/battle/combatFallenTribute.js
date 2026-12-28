@@ -115,6 +115,7 @@ export const fallenTributeMethods = {
     if (!m) return null;
     e.summons = (e.summons ?? 0) + 1;
     m.fallenMistressOf = e.fallenCompanion;
+    m.enter = { how: 'magic', say: `「ご主人さま」${m.name}♡` };
     if (!quiet && ex.map.isVisible(m.tx, m.ty)) {
       const mb = this.body(m);
       this.fx({ type: 'swirl', x: mb.x, y: mb.y - 30, shapes: ['heart'], colors: ['#ff4fa3', '#2a0d24', '#ffd6ec'], count: 18, r0: 80, r1: 6, turns: 1.4, life: 1.1, size: [4, 9] });

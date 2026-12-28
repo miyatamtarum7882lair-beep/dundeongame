@@ -7,9 +7,34 @@ export const OK_DECO = new Set([DECO.NONE, DECO.GRASS, DECO.FLOWER, DECO.PATH, D
 
 export const LM_DECO = new Set([DECO.TAVERN, DECO.CLUB, DECO.DANCE, DECO.EAVES, DECO.PUDDLE, DECO.BOOKS, DECO.CARPET, DECO.SLIME]);   // 2026-12-04：名所だけは、街区・書庫の床の模様（酒場の床・クラブの通路・軒下・路地・散らばった本 など）の上にも建てる
 
+/**
+ * 繁華街の一部・東洋の町・学園（2026-12-28）：街区ごとの、建ててよい床。通りの石畳・参道・舞台・廊下は、ふさがない
+ *   （ほかのステージは OK_DECO。この表にある街区は、この床と、飾りの無い床だけ）
+ */
+export const GROUND_OK = {
+  club: [DECO.CLUB], rain: [DECO.ROAD, DECO.PUDDLE], tavern: [DECO.TAVERN, DECO.PLANK], slum: [DECO.LANE],   // 繁華街の、床に模様のある街区（前は、名所のほかは建たなかった）
+  onsen: [DECO.PAVE, DECO.STONES], inn: [DECO.PLANK, DECO.TATAMI, DECO.GRAVEL], apothecary: [DECO.LANE, DECO.ROAD, DECO.PLANK], sakura: [DECO.MOSS, DECO.PETALS], lakeside: [DECO.SAND, DECO.PAVE, DECO.LANE],
+  classWing: [DECO.CLASSFLOOR, DECO.GRAVEL], clinicLab: [DECO.TILEF, DECO.CLASSFLOOR], gymField: [DECO.GROUND, DECO.MOSS, DECO.GYMFLOOR], poolBeach: [DECO.POOLDECK, DECO.SAND], canteen: [DECO.TILEF], bookMusic: [DECO.REDCARPET, DECO.GYMFLOOR], dormShrine: [DECO.MOSS]
+};
+/** 広い街区は「部屋 1 つ」で掘ってあるので、建てる場所を 14 × 12 マスほどに分ける（分けないと、広場に 1 つしか建たない） */
+function parcels(rooms) {
+  const out = [];
+  for (const r of rooms) {
+    const nx = Math.max(1, Math.round(r.w / 14)), ny = Math.max(1, Math.round(r.h / 12));
+    if (nx * ny === 1) { out.push(r); continue; }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = r.x + Math.floor((r.w * i) / nx), y = r.y + Math.floor((r.h * j) / ny);
+      out.push({ x, y, w: r.x + Math.floor((r.w * (i + 1)) / nx) - x, h: r.y + Math.floor((r.h * (j + 1)) / ny) - y });
+    }
+  }
+  return out;
+}
+
 /** 材料をそろえる：高さの地図・使った所の印・建てられる床か */
 export function reliefKit(F) {
   const { stageId, stairMeta, R, baseHeight, w, h, start, stairs, tiles, deco } = F;
+  const okDeco = GROUND_OK[F.terrain] ? new Set([DECO.NONE, ...GROUND_OK[F.terrain]]) : OK_DECO;
+  if (GROUND_OK[F.terrain]) { F.rooms = parcels(F.rooms); F.openGround = true; }   // openGround：部屋に数えていない広い所（フロア・通り）にも建てる
   const booksOk = stageId === 'dungeon';   // 2026-12-10：崩れた書庫の散らばった本の上にも（書架のロフト・中二階が入るように）
   const mode = { landmark: false };   // landmark：名所を建てているあいだ（LM_DECO の上にも）
   const meta = stairMeta ?? new Map();
@@ -20,7 +45,7 @@ export function reliefKit(F) {
   out.used = used;
   const at = (x, y) => y * w + x;
   const isStart = (x, y) => (start && start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y);
-  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && (OK_DECO.has(deco[at(x, y)]) || (mode.landmark && LM_DECO.has(deco[at(x, y)])) || (booksOk && deco[at(x, y)] === DECO.BOOKS)) && !used[at(x, y)] && !isStart(x, y) && !height[at(x, y)];
+  const plain = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.FLOOR && (okDeco.has(deco[at(x, y)]) || (mode.landmark && LM_DECO.has(deco[at(x, y)])) || (booksOk && deco[at(x, y)] === DECO.BOOKS)) && !used[at(x, y)] && !isStart(x, y) && !height[at(x, y)];
   // 四角（x0, y0, rw, rh）とまわり 1 マスが、ぜんぶふつうの床
   const fits = (x0, y0, rw, rh) => {
     for (let y = y0 - 1; y <= y0 + rh; y++) for (let x = x0 - 1; x <= x0 + rw; x++) if (!plain(x, y)) return false;

@@ -91,7 +91,7 @@ function castShadows(g, A, { map, xa, xb, ya, yb, T, solid }) {
     const h = solid(x, y);
     if (!h) continue;
     cells.push(x, y, h);
-    sum = Math.imul(sum ^ (h === 'tree' ? 4095 : Math.round(h * 1000)), 16777619) ^ Math.imul((x + 512) * 2048 + y + 512, 40503);
+    sum = Math.imul(sum ^ (h === 'tree' ? 4095 : h === 'post' ? 4094 : h === 'deck' ? 4093 : Math.round(h * 1000)), 16777619) ^ Math.imul((x + 512) * 2048 + y + 512, 40503);
   }
   const key = `${X0},${Y0},${X1},${Y1},${T},${cells.length},${sum}`;
   if (c.key !== key || c.A !== A) {
@@ -118,6 +118,12 @@ function castPath(p, cells, vx, vy, T) {
       p.moveTo(cx - 5, cy); p.lineTo(cx + 5, cy); p.lineTo(ex + 5, ey); p.lineTo(ex - 5, ey); p.closePath();
       continue;
     }
+    if (h === 'post') {
+      const cx = (x + 0.5) * T, cy = (y + 0.5) * T, r = T * 0.17, n = Math.hypot(vx, vy) || 1, px = (-vy / n) * r, py = (vx / n) * r;
+      p.moveTo(cx + px, cy + py); p.lineTo(cx + vx * 0.95 + px, cy + vy * 0.95 + py); p.lineTo(cx + vx * 0.95 - px, cy + vy * 0.95 - py); p.lineTo(cx - px, cy - py); p.closePath();
+      continue;
+    }
+    if (h === 'deck') { p.rect(x * T + vx * 0.85, y * T + vy * 0.85, T, T); continue; }
     const in0 = h < 0.95 ? T * 0.12 : 0;
     const x0 = x * T + in0, x1 = (x + 1) * T - in0, y0 = y * T + in0, y1 = (y + 1) * T - in0 * 0.5;
     const sx = vx * h, sy = vy * h;
@@ -950,7 +956,8 @@ export function solidOf(map, { treeAt = null, furnOf = null, propK = 0.42 } = {}
   return (x, y) => {
     if (x < 0 || y < 0 || x >= map.w || y >= map.h) return treeAt?.(map, x, y) ? 'tree' : 0;
     const i = y * map.w + x;
-    if (map.tiles[i] !== TILE.WALL) return 0;
+    if (map.columns?.has(i)) return map.explored[i] ? 'post' : 0;   // 柱：細い影（2026-12-28）
+    if (map.tiles[i] !== TILE.WALL) return map.frames?.has(i) && map.explored[i] ? 'deck' : 0;   // やぐら：床板の影が、離れた所に
     if (treeAt?.(map, x, y)) return 'tree';
     if (map.height && map.height[i] < 0) return 0;
     if (!map.explored[i]) return 0;

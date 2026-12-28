@@ -145,7 +145,7 @@ export const companionEventMethods = {
     const near = ex.units.some((u) => u.kind === 'enemy' && u.hp > 0 && !u.dormant && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (E.enemyRange ?? 6) && ex.map.isVisible(u.tx, u.ty));
     if (!this.bound && !this.choice && !near) return true;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: 'まだ、休めない……女の子の気配がする', color: '#d9c8e0', size: 18, life: 1.6, rise: 10 });
+    this.fx({ type: 'callout', se: ['uiDeny', 0.9], x: hb.x, y: this.head(hero).y - 70, text: 'まだ、休めない……女の子の気配がする', color: '#d9c8e0', size: 18, life: 1.6, rise: 10 });
     return false;
   },
 

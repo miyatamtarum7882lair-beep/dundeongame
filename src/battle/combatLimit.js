@@ -348,7 +348,7 @@ export const limitMethods = {
     const hero = this.exp?.hero;
     if (!hero) return;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '足が、もつれる……（もう 1 ターン）', color: '#ff8fc8', size: 16, life: 1.0, rise: 8 });
+    this.fx({ type: 'callout', se: 'legTangle', x: hb.x, y: this.head(hero).y - 70, text: '足が、もつれる……（もう 1 ターン）', color: '#ff8fc8', size: 16, life: 1.0, rise: 8 });
     this.emit('anim', { unit: hero, tag: 'bound', delay: this.B.explore.combatSec, sec: 0.45 });   // 1 歩のあと、うなだれて足が止まる（2026-12-26）
     const run = this.save.currentRun.limit;
     if (run && !run.slowNoted) {
@@ -365,7 +365,7 @@ export const limitMethods = {
     if (run) run.noStruggleAt = now;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: 'もがけない……力が、入らない', color: '#ff9fd0', size: 16, life: 0.9, rise: 8 });
+    this.fx({ type: 'callout', se: 'faintNo', x: hb.x, y: this.head(hero).y - 80, text: 'もがけない……力が、入らない', color: '#ff9fd0', size: 16, life: 0.9, rise: 8 });
     if (run && !run.noStruggleNoted) {
       run.noStruggleNoted = true;
       this.emit('log', 'girlNote', { text: '限界：拘束されると、もがけない。果てるまで、吸われてこぼし続ける（早く終わらせるには、おねだり）' });

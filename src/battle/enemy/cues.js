@@ -8,6 +8,7 @@ import { SKILL_STAGES } from '../../data/skillStages.js';
 import { isEvolved } from '../skillEvolution.js';
 import { treeFlag } from '../skillTree.js';
 import { cuesFor } from '../skillStage.js';
+import { hitSoundOf } from '../../data/skillSounds.js';
 
 export const enemyCueMethods = {
   // 台本のキュー（at の指定は無視して全部）を、その場で流す
@@ -143,7 +144,7 @@ export const enemyCueMethods = {
     for (const cue of cuesFor(stage.se, at, index, count)) {
       if (!this.cueAllowed(cue, flags)) continue;
       // 見せる技（ポーズ・魅了）は、警告音の代わりに、部位ごとの「見せる音」（2026-12-01。core/girlAttackSynth.js charmPose）
-      const id = cue.id === '$skill' ? (def.se === 'warning' && def.fx === 'pose' ? 'charmPose' : def.se) : cue.id;
+      const id = cue.id === '$skill' ? (def.se === 'warning' && def.fx === 'pose' ? 'charmPose' : hitSoundOf(perf.payload.skillId, def.se)) : cue.id;   // 2026-12-28：使い回しの多い音は、技ごとに振り分ける（data/skillSounds.js）
       if (!id) continue;
       const from = cue.gain ?? 1;
       const to = cue.gainEnd ?? from;

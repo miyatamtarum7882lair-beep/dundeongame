@@ -501,7 +501,7 @@ export const intentPlusMethods = {
     const guard = this.exp.units.find((u) => u !== enemy && u.kind === 'enemy' && u.hp > 0 && u.covering === enemy.id && chebyshev(u.tx, u.ty, enemy.tx, enemy.ty) <= 1);
     if (!guard) return enemy;
     const b = this.body(guard);
-    this.fx({ type: 'callout', x: b.x, y: this.head(guard).y - 30, text: 'かばった！', color: this.theme(guard).main, size: 22 });
+    this.fx({ type: 'callout', se: ['autoGuard', 0.9], x: b.x, y: this.head(guard).y - 30, text: 'かばった！', color: this.theme(guard).main, size: 22 });
     this.emit('log', 'enemyCovered', { name: guard.name, ally: enemy.name });
     return guard;
   },

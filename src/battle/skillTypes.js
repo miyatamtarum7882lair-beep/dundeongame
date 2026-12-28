@@ -56,7 +56,7 @@ export const skillTypeMethods = {
     const th = this.theme(e);
     const hb = this.body(hero);
     this.fx({ type: 'flow', from: this.body(e), to: hb, shapes: ['heart', 'heartLine'], colors: [th.main, th.glow], count: 12, size: [5, 9], life: 0.5, glow: true });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: '――引き寄せられる', color: '#ffd6ec', size: 18, life: 1.2 });
+    this.fx({ type: 'callout', se: ['chainTug', 0.8], x: hb.x, y: this.head(hero).y - 50, text: '――引き寄せられる', color: '#ffd6ec', size: 18, life: 1.2 });
     return moved;
   },
 
@@ -98,7 +98,7 @@ export const skillTypeMethods = {
     const amount = Math.round(healed * L.mul);
     e.loan = { amount, dueTurn: this.exp.turnCount + L.turns, left: L.turns };
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 90, text: `貸しね♡ ${L.turns} ターン後に、我慢 ${amount} で返してもらう`, color: this.theme(e).main, size: 18, life: 2.2 });
+    this.fx({ type: 'callout', se: ['coinTribute', 0.7], delay: 0.9, x: hb.x, y: this.head(this.exp.hero).y - 90, text: `貸しね♡ ${L.turns} ターン後に、我慢 ${amount} で返してもらう`, color: this.theme(e).main, size: 18, life: 2.2 });
     this.emit('log', 'loanOpened', { name: e.name, amount, turns: L.turns });
   },
 
@@ -148,7 +148,7 @@ export const skillTypeMethods = {
     st.turns = Math.min(max, st.turns + def.status.turns);
     if (st.turns <= before) return false;
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `もっと、その気に……（あと ${st.turns} ターン）`, color: '#ff7ac8', size: 18, life: 1.4 });
+    this.fx({ type: 'callout', se: ['debuffDeepen', 0.7], delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `もっと、その気に……（あと ${st.turns} ターン）`, color: '#ff7ac8', size: 18, life: 1.4 });
     return true;
   },
 
@@ -193,7 +193,7 @@ export const skillTypeMethods = {
     const th = this.theme(e);
     if (style === 'ambush' && choiceResult?.answer === 'charge') {
       esc *= S.pounceEscapeMul;
-      this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 120, text: '飛びつかれて、がっちり捕まった', color: th.main, size: 20, life: 1.6 });
+      this.fx({ type: 'callout', se: ['landLight', 1], delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 120, text: '飛びつかれて、がっちり捕まった', color: th.main, size: 20, life: 1.6 });
     }
     if (style === 'cling' && e.escapedAt != null && this.exp.turnCount - e.escapedAt <= S.recatchTurns) {
       esc *= S.recatchEscapeMul;

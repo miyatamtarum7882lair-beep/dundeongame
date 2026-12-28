@@ -23,7 +23,7 @@ export const stageRowMethods = {
   /**
    * 遠近の草原の 1 行（2026-12-02。ui/meadow3d.js）：草むらの奥の葉 → 木・生け垣（カメラから遠い列から）→ キャラ → 草むらの手前の葉（足もとを隠す）
    */
-  meadowRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL) {
+  meadowRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL, columns = null) {
     const T = this.B.tile.size;
     const inside = (x) => x >= 0 && y >= 0 && x < map.w && y < map.h;
     // 2026-12-18：地下（ほら穴・洞窟）にいるあいだは、地上の木・生け垣・草むら・景色を消す（土の中なので見えない。地上の床は暗く沈めてある）
@@ -56,13 +56,14 @@ export const stageRowMethods = {
     // 川の橋（2026-12-10。ui/span3d.js）：奥の手すり・橋の面 → キャラ → 手前の手すり
     const bridgeAt = (x) => inside(x) && map.explored[y * map.w + x] && map.deco[y * map.w + x] === DECO.BRIDGE && !(map.height?.[y * map.w + x] < 0);   // 地下の小川の橋は、地下の高さで（underBridgesRow）
     for (let x = xa; x <= xb; x++) if (bridgeAt(x)) drawRiverBridgePersp(g, persp, map, x, y, T, cam, { part: 'back', dim: !map.visible[y * map.w + x], style: 'wood', alpha: this._farFade?.(y) ?? 1 });
+    columns?.();   // 遺跡の柱・藤棚（2026-12-28）
     this.unitsPersp(g, exp, list, camX, camY, time, y);
     for (let x = xa; x <= xb; x++) if (bridgeAt(x)) drawRiverBridgePersp(g, persp, map, x, y, T, cam, { part: 'front', dim: !map.visible[y * map.w + x], style: 'wood', alpha: this._farFade?.(y) ?? 1 });
     for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time);
   },
 
   /** 遠近の繁華街の 1 行（2026-12-02。ui/district3d.js）：建物・家具（カメラから遠い列から）→ こぼれ・キャラ */
-  cityRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL, terrain) {
+  cityRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL, terrain, columns = null) {
     const T = this.B.tile.size;
     const inside = (x) => x >= 0 && y >= 0 && x < map.w && y < map.h;
     const camCol = (persp.tx + camX) / T - 0.5;
@@ -108,6 +109,7 @@ export const stageRowMethods = {
     }
     const lampO = this._atmos && (this.cellarK ?? 0) < 0.5 ? { T, P: persp, camX: cam.x, camY: cam.y, hero: this.heroPos, fade: this._farFade?.(y) ?? 1 } : null;   // 足した灯り（2026-12-24。ui/lampSources.js）：壁の街灯はキャラの前に、卓の上の吊り灯はあとに
     if (this._wins?.rows.has(y)) drawWindowRow(g, map, this._atmos, this._wins, y, { T, P: persp, camX: cam.x, camY: cam.y, time, alphaOf: (i) => { AL.fxWall(i, y); return AL.wallA(i); } });   // 教室・宿の窓の光（2026-12-24）
+    columns?.();   // 柱とアーチ（2026-12-28）
     if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: true });
     this.unitsPersp(g, exp, list, camX, camY, time, y);
     if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: false });

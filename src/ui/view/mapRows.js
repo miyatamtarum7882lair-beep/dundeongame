@@ -33,6 +33,7 @@ import { drawRootCurtainPersp } from '../stage1Craft.js';
 import { drawCryptPropPersp } from '../crypt3d.js';
 import { MANSION_BOX } from './unitRows.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
+import { hasColumns, drawColumnsRow } from '../relief/columns.js';
 import { mirrorAt } from '../realism/places.js';
 import { drawPuddleReflections } from '../realism/puddles.js';
 import { shaftRowHas, drawShaftRow } from '../realism/shafts.js';
@@ -54,12 +55,12 @@ export const mapRowMethods = {
     for (const u of this.drawnUnits(exp)) {
       const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
       if (!seen) continue;
-      const r = u.renderTile(p);
+      const r = this.poseOf(u, p, map);
       const feet = tileFeet(r.x, r.y, T);
-      const row = depthRow(feet.y, T);
+      const row = r.row ?? depthRow(feet.y, T);
       if (row < ya - 1 || row > yb + 1) continue;
       if (!rows.has(row)) rows.set(row, []);
-      rows.get(row).push({ unit: u, feet });
+      rows.get(row).push(r.lift != null ? { unit: u, feet, pose: r } : { unit: u, feet });
     }
     if (!F.openAir || F.under) return;
     const sh = [];
@@ -192,6 +193,13 @@ export const mapRowMethods = {
     if (F.winL?.rows.has(y)) drawWindowRow(F.g, F.map, F.A, F.winL, y, { T: F.T, P: persp, camX: F.camX, camY: F.camYt, time: F.time, alphaOf: (i) => { F.fxWall(i, y); return F.wallA(i); } });
     glFx();
   },
+  /** 柱と、柱のあいだ・通路に渡すアーチ（2026-12-28。ui/relief/columns.js）。壁のあと・キャラの前に */
+  columnsRow(F, y) {
+    const { map } = F;
+    if (!hasColumns(map) || y < 0 || y >= map.h) return;
+    drawColumnsRow(map, y, { P: persp, T: F.T, camX: F.camX, camYt: F.camYt, RH: F.RH, time: F.time, xa: F.xa, xb: F.xb, alphaOf: F.wallA, fx: (i) => F.fxWall(i, y), dim: WALL_DIM });
+    glFx();
+  },
   /** 列の並びを、カメラから遠い順に（同じ行の中で、手前の側の壁があとに重なるように） */
   farFirst(F, xs) {
     const c = (persp.tx + F.camX) / F.T - 0.5;
@@ -206,9 +214,10 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'meadow');   // 高台・窪地（2026-12-02）
     this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.meadow);
     this.landmarkRow(F, y);
-    this.meadowRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL);
+    this.meadowRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, () => this.columnsRow(F, y));
     this.underBridges(F, y);
     this.shaftRow(F, y);
+    this.reliefFrontRow(F, y, 'meadow');
     this.spanFront(F, y, 'meadow');
   },
   cityRow(F, y) {
@@ -216,10 +225,11 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT);
     if (!under) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city);
     this.landmarkRow(F, y);
-    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT);
+    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => this.columnsRow(F, y));
     this.underBridges(F, y);
     if (F.RL?.lamp && under) this.underLampsRow(gm, map, y, camX, camYt, time);
     this.shaftRow(F, y);
+    this.reliefFrontRow(F, y, 'city');
     this.spanFront(F, y, 'city');
   },
 
@@ -246,8 +256,10 @@ export const mapRowMethods = {
     this.landmarkRow(F, y);
     this.underBridges(F, y);
     if (F.RL?.lamp && under) this.underLampsRow(gm, map, y, camX, camYt, time);   // 地下の吊り灯
+    this.columnsRow(F, y);
     this.unitsPersp(gm, exp, F.rows.get(y), camX, camY, time, y);
     this.shaftRow(F, y, PC.mansionWallH ?? 184);   // 礼拝堂のステンドグラス など
+    this.reliefFrontRow(F, y, 'mansion');
     this.spanFront(F, y, 'mansion');
     this.chandelierPersp(gm, map, y, camX, camYt, time, PC.mansionWallH ?? 184);   // 部屋のシャンデリア（2026-12-03）
   },
@@ -331,7 +343,9 @@ export const mapRowMethods = {
     this.windowRow(F, y);
     this.shaftRow(F, y);   // 天井の割れ目からの光の柱
     this.landmarkRow(F, y);
+    this.columnsRow(F, y);
     this.unitsPersp(gm, exp, F.rows.get(y), camX, camY, time, y);
+    this.reliefFrontRow(F, y, brothel ? 'brothel' : 'dungeon');
     this.spanFront(F, y, brothel ? 'brothel' : 'dungeon');
     this.underBridges(F, y);   // 地下水路の石橋の手前の手すり
     this.chandelierPersp(gm, map, y, camX, camYt, time, WH);   // 天井の高い広間のシャンデリア（2026-12-02）
@@ -400,7 +414,7 @@ export const mapRowMethods = {
     const kind = F.brothel ? 'brothel' : 'dungeon';
     const open = { n: !solidAt(map, x, y - 1), s: map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL, w: !solidAt(map, x - 1, y), e: !solidAt(map, x + 1, y) };
     const i = y * map.w + x;
-    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trimOfStyle(this.reliefAt(map, F.exp, x, y, kind, F.RH), WALL_TRIM[kind]), open, { x, y }, { stories: Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
+    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trimOfStyle(this.reliefAt(map, F.exp, x, y, kind, F.RH), WALL_TRIM[kind]), open, { x, y, fw: Math.max(0, levelAt(map, x - 1, y)) * F.RH, fe: Math.max(0, levelAt(map, x + 1, y)) * F.RH }, { stories: Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
   },
   /** 淫魔城の、地上の壁・置き物 1 マス */
   castleStand(F, x, y, i, tallK) {

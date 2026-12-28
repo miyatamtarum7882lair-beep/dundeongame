@@ -340,11 +340,16 @@ export const eliteMethods = {
       e.elite.warpT = (e.elite.warpT ?? 0) + 1;
       if (e.elite.warpT >= T.warp.everyTurns) {
         e.elite.warpT = 0;
-        this.fx({ type: 'poof', x: b.x, y: b.y });
+        const x0 = e.tx, y0 = e.ty;
         this.pullToward(e, true);
-        const nb = this.body(e);
-        this.fx({ type: 'poof', x: nb.x, y: nb.y });
-        this.fx({ type: 'callout', x: nb.x, y: this.head(e).y - 34, text: 'ばぁ♡', color: th.main, size: 22, life: 1.2 });
+        let come = 0;
+        if (e.tx !== x0 || e.ty !== y0) {   // 2026-12-28：光に溶けて、すぐそばの光から現れる（前は、煙だけで、ぱっと移っていた）
+          e.glide = null;
+          come = this.warpVisual(e, x0, y0, b, { color: th.main, dur: 0.75 }) * 0.62;
+          this.emit('se', { id: 'mistForm', tx: x0, ty: y0, gain: 0.7 });
+          this.emit('se', { id: 'clonePuff', tx: e.tx, ty: e.ty, gain: 0.7, delay: come });
+        }
+        this.fx({ type: 'callout', delay: come, x: this.spot(e.tx, e.ty).x, y: this.spot(e.tx, e.ty, 118).y, text: 'ばぁ♡', color: th.main, size: 22, life: 1.2 });
         this.emit('log', 'eliteWarp', { name: e.name });
       }
     }
@@ -370,7 +375,7 @@ export const eliteMethods = {
       // メロメロボディ：触れた体が甘くて、メロメロになる（魅了）
       const b = this.body(e);
       this.fx({ type: 'hearts', delay: delay + 0.1, x: this.body(this.exp.hero).x, y: this.head(this.exp.hero).y, count: 12, size: 1.1 });
-      this.fx({ type: 'callout', delay: delay + 0.1, x: b.x, y: this.head(e).y - 34, text: 'さわっちゃったね……♡ メロメロ♡', color: this.theme(e).main, size: 20, life: 1.4 });
+      this.fx({ type: 'callout', se: ['heartFloat', 1], delay: delay + 0.1, x: b.x, y: this.head(e).y - 34, text: 'さわっちゃったね……♡ メロメロ♡', color: this.theme(e).main, size: 20, life: 1.4 });
       this.handleEvents(this.conditions.addStatus('charmed', this.B.elite.traits.meromero.turns), e, null);
       this.emit('log', 'eliteMeromero', { name: e.name });
     }
@@ -418,7 +423,7 @@ export const eliteMethods = {
       this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 14, text: `我慢 -${lose}`, style: 'mp' });
     }
     this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y + 20 }, to: { x: hb.x, y: hb.y - 30 }, colors: [tile.color ?? '#ff7ac0', '#ffd6ec'], count: 10, r: [12, 36], life: 1.1, spread: 26, lift: 20 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 50, text: `（${tile.name}の香りが……まだ残ってる）`, color: tile.color ?? '#ff7ac0', size: 17, life: 1.6 });
+    this.fx({ type: 'callout', se: ['breathScent', 0.6], x: hb.x, y: this.head(hero).y - 50, text: `（${tile.name}の香りが……まだ残ってる）`, color: tile.color ?? '#ff7ac0', size: 17, life: 1.6 });
     const cid = conditionOfRace(tile.raceId);
     if (cid) this.handleEvents(this.conditions.gain(cid, S.cond, { floorKey: this.floorKey() }), null, null);
     this.emit('log', 'soulScentStep', { name: tile.name, mp: lose });
@@ -455,7 +460,7 @@ export const eliteMethods = {
     const hb = this.body(hero);
     const th = this.theme(e);
     this.fx({ type: 'cloud', delay, from: b, to: hb, colors: [th.main, '#ffd36b', '#ffd6ec'], count: 16, r: [20, 70], life: 1.4, spread: 70, lift: 16 });
-    this.fx({ type: 'callout', delay, x: b.x, y: this.head(e).y - 30, text: 'おみやげ、あげる……♡', color: th.main, size: 20, life: 1.4 });
+    this.fx({ type: 'callout', se: ['kissDrift', 0.8], delay, x: b.x, y: this.head(e).y - 30, text: 'おみやげ、あげる……♡', color: th.main, size: 20, life: 1.4 });
     if (lose > 0) this.fx({ type: 'damage', delay: delay + 0.4, x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${lose}`, style: 'mp' });
     if (gain > 0) this.densityPopup(gain, 2);
     this.emit('log', 'eliteLastWish', { name: e.name, mp: lose, density: Math.round(gain) });

@@ -129,7 +129,7 @@ export function liftAt(map, x, y, cfg) {
   if (!hasLevels(map)) return 0;
   const RH = levelH(map, cfg);
   const st = stairAt(map, x, y);
-  if (st) return ((st.top + st.bot) / 2) * RH;
+  if (st) return (st.ladder ? st.bot : (st.top + st.bot) / 2) * RH;   // 梯子のマスは、梯子の足もと（2026-12-28。前は、途中の空中に立っていた。上り下りの動きは dungeon/climbTime.js）
   const lv = levelAt(map, x, y);
   return lv * RH;   // 2026-12-02：低い所も、床の高さそのまま（地下室で浮かないように）
 }

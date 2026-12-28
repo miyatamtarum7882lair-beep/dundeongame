@@ -32,7 +32,7 @@ import { drawStairwellPersp } from '../stone/gpu.js';
 const lightNeed = (A, cellarK) => { const m = (A.amb[0] + A.amb[1] + A.amb[2]) / 3; return Math.max(cellarK, A.indoor ? 0.75 : 0.08, Math.min(1, (214 - m) / 52)); };
 
 const chandelierCache = gpuWeakCache();
-function chandeliersOf(map, towers = false) {
+function chandeliersOf(map, towers, PC) {
   let list = chandelierCache.get(map);
   if (list) return list;
   list = [];
@@ -46,6 +46,14 @@ function chandeliersOf(map, towers = false) {
       if (levelAt(map, x, y) >= 5 || spanAt(map, x, y)) return true;
     }
     return false;
+  };
+  // 台の上に吊るときは、台の高さぶん上へ（2026-12-28。前は、台の上に立つと、輪が体をまたいでいた）
+  const RH = levelH(map, PC);
+  const base = (cx, cy) => {
+    if (!hasLevels(map)) return 0;
+    let m = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (map.inBounds(cx + dx, cy + dy)) m = Math.max(m, levelAt(map, cx + dx, cy + dy));
+    return m * RH;
   };
   for (const hl of map.halls ?? []) if (!high(hl.cx, hl.cy, 7)) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   // 淫魔城の吹き抜け（2026-12-08）：上の階の天井から、吹き抜けを貫いて吊る大シャンデリア。
@@ -69,6 +77,7 @@ function chandeliersOf(map, towers = false) {
     if (list.some((o) => Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 5) || high(cx, cy, Math.ceil(Math.max(r.w, r.h) / 2))) continue;   // 部屋の中に塔・橋があれば吊らない
     list.push({ cx, cy, hall: false, H: (WH) => Math.min(WH * 1.08, 210) });
   }
+  for (const c of list) if (!c.atrium) c.up = base(c.cx, c.cy);
   chandelierCache.set(map, list);
   return list;
 }
@@ -357,14 +366,14 @@ export const lightMethods = {
         out.push({ x: f.x, y: f.y, r: T * 1.1 * f.s * k, ry: T * 0.75 * f.s * k, i: 0.7, col: s.col, glow: 0.18 });
       }
     }
-    for (const ch of noTorch && this._atmos ? [] : chandeliersOf(map, Boolean(this._crypt))) {   // 街・草原には、シャンデリアは無い（部屋のまん中に、光だけが出ていた。2026-12-24）
+    for (const ch of noTorch && this._atmos ? [] : chandeliersOf(map, Boolean(this._crypt), this.B.render.persp)) {   // 街・草原には、シャンデリアは無い（部屋のまん中に、光だけが出ていた。2026-12-24）
       if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
-      const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
+      const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : ch.up ?? 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
       const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2, fH);
       const R = T * (ch.big ? 7 : ch.hall ? 5.2 : 4.2) * f.s * k;
       const lampC = this._atmos?.lamp ?? '255,190,215';   // シャンデリアの光の色（マップごと。2026-12-24）
       out.push({ x: f.x, y: f.y, r: R, ry: R * 0.55, i: 1, col: lampC, glow: 0.14 });
-      const c = at(ch.cx * T + T / 2, ch.cy * T + T / 2, ch.H(WH) * 0.8);
+      const c = at(ch.cx * T + T / 2, ch.cy * T + T / 2, (ch.up ?? 0) + ch.H(WH) * 0.8);
       out.push({ x: c.x, y: c.y, r: R * 0.55, i: 0.85, col: lampC, glow: 0.18 });
     }
     // 淫魔城の下の階：吹き抜けの真下は、上からの光で明るい（2026-12-08）
@@ -405,7 +414,7 @@ export const lightMethods = {
 
   chandelierPersp(g, map, row, camX, camY, time, WH) {
     if (this._castle?.theme === 'garden') return;   // 城門前（外の庭）には、シャンデリアは無い（2026-12-05）
-    const list = chandeliersOf(map, Boolean(this._crypt));
+    const list = chandeliersOf(map, Boolean(this._crypt), this.B.render.persp);
     if (!list.length) return;
     const T = this.B.tile.size;
     const hero = this.heroPos;
@@ -413,7 +422,7 @@ export const lightMethods = {
       if (hl.cy !== row || !map.explored[hl.cy * map.w + hl.cx]) continue;
       const wx = hl.cx * T + T / 2 - camX;
       const wy = hl.cy * T + T / 2 - camY;
-      const H = hl.H(WH);
+      const H = hl.H(WH) + (hl.up ?? 0);
       const sway = Math.sin(time * 0.7 + hl.cx) * 3;
       const top = persp.ground(wx + sway, wy, H);
       // 主人公と画面で重なるときは、うすく（姿を隠さない。2026-12-08：大シャンデリアは大きいので、画面の重なりで決める）
@@ -421,12 +430,13 @@ export const lightMethods = {
       let nearK = 0;
       if (hero) {
         const k = hl.big ? 1.75 : 1;
-        const hf = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, 0); const hh = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, 80);
+        const up = hero.lift ?? liftAt(map, Math.round(hero.x), Math.round(hero.y), this.B.render.persp);
+        const hf = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, up); const hh = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, up + 80);
         const bx = 56 * top.s * k; const byT = top.y - 30 * top.s * k; const byB = top.y + 50 * top.s * k;
         const gap = Math.max(Math.abs(hf.x - top.x) - bx - 18 * hf.s, hh.y - byB, byT - hf.y);   // 主人公と、輪のあき（0 より小さければ、重なっている）
         nearK = Math.max(0, Math.min(1, 1 - gap / (48 * hf.s)));
       }
-      const floorH = hl.atrium === 'upper' && H < 0 ? -(this.B.render.persp.voidDepth ?? 152) : 0;   // 吹き抜けの大シャンデリア：光は、下の階の床に
+      const floorH = hl.atrium === 'upper' && H < 0 ? -(this.B.render.persp.voidDepth ?? 152) : hl.up ?? 0;   // 吹き抜けの大シャンデリア：光は、下の階の床に
       const floor = persp.ground(wx, wy, floorH);
       const s = top.s * (hl.big ? 1.75 : 1);   // 大シャンデリア（2026-12-08）
       g.save();

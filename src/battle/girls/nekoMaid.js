@@ -74,7 +74,7 @@ function share(c, e) {
   mate.girlBoost = 1 + per * n;
   e.nekoLootN = 0;
   c.fx({ type: 'flow', from: c.head(e), to: c.head(mate), shapes: ['star', 'heart'], colors: ['#ffcc33', '#ffd36b'], count: 10, size: [4, 8], life: 0.6, glow: true });
-  c.fx({ type: 'callout', delay: 0.4, x: c.body(mate).x, y: c.head(mate).y - 34, text: `分け前をもらった（吸う量 ×${mate.girlBoost.toFixed(2)}）`, color: '#ffd36b', size: 15, life: 1.6, rise: 10 });
+  c.fx({ type: 'callout', se: ['companionSlurp', 0.6], delay: 0.4, x: c.body(mate).x, y: c.head(mate).y - 34, text: `分け前をもらった（吸う量 ×${mate.girlBoost.toFixed(2)}）`, color: '#ffd36b', size: 15, life: 1.6, rise: 10 });
   if (c.exp.map.isVisible?.(e.tx, e.ty)) sayLater(c, e, 0.2, pick(SYS.share));
   c.emit('log', 'girlNote', { text: `ねこみみメイドが、つまみ食いの分け前を ${mate.name} に渡した（${mate.name} の吸う量が増える）` });
 }

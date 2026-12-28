@@ -261,7 +261,7 @@ export const bunnyKit = {
           hero.setDir?.(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
           this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
           const hb = this.body(hero);
-          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 70, text: '客席に、座らされた……（最後まで、立てない）', color: '#ff3355', size: 18, life: 1.8 });
+          this.fx({ type: 'callout', se: ['chainTug', 0.7], delay: 0.2, x: hb.x, y: this.head(hero).y - 70, text: '客席に、座らされた……（最後まで、立てない）', color: '#ff3355', size: 18, life: 1.8 });
           this.emit('log', 'girlNote', { text: 'ショータイムの客席に、着いてしまった……（3 つの幕）' });
         }
       });

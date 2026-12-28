@@ -186,7 +186,7 @@ export const floorMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['petal', 'heart'], colors: ['#ffb3d9', '#fff3a0', '#ffffff'], count: 10, speed: [30, 90], size: [3, 6], life: 0.9, gravity: -40 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 40, text: `甘い香り……${mp > 0 ? `　我慢 +${mp}` : ''}　濃さ +${Math.round(dg)}`, color: '#ffb3d9', size: 16, life: 1.2 });
+    this.fx({ type: 'callout', se: ['breathScent', 0.5], x: hb.x, y: hy - 40, text: `甘い香り……${mp > 0 ? `　我慢 +${mp}` : ''}　濃さ +${Math.round(dg)}`, color: '#ffb3d9', size: 16, life: 1.2 });
     let lured = 0;
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.lured) continue;

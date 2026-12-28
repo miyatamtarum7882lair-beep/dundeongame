@@ -43,7 +43,7 @@ function addMelt(c, n, e = null) {
     const hero = c.exp.hero;
     const hb = c.body(hero);
     c.fx({ type: 'wash', color: '#ffb3c8', alpha: 0.3, mode: 'full', life: 2.0, inSec: 0.3 });
-    c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(hero).y - 120, text: '「あきらめちゃお？」……甘い声が、頭から離れない', color: '#ffb3c8', size: 22, life: 2.4 });
+    c.fx({ type: 'callout', se: 'thoughtDrift', delay: 0.3, x: hb.x, y: c.head(hero).y - 120, text: '「あきらめちゃお？」……甘い声が、頭から離れない', color: '#ffb3c8', size: 22, life: 2.4 });
     c.emit('log', 'girlNote', { text: 'とろけ 90：甘い匂いで、頭がぼんやりする（「あきらめる」は、選ばなければ大丈夫）' });
     if (who && flag(c, 'giveUp')) sayLater(c, who, 1.4, 'ね、あきらめちゃお？ うちが、ぜんぶ受けとめてあげる♡');
   }
@@ -67,7 +67,7 @@ function shove(c, e) {
     && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= T.scan && (u.tx - hero.tx) * dx + (u.ty - hero.ty) * dy > 0);
   if (!target) return;
   c.knockHero(e, 1);
-  c.fx({ type: 'callout', x: c.body(hero).x, y: c.head(hero).y - 60, text: `ぽよんっ……${target.name}のほうへ`, color: '#ff7ab8', size: 17 });
+  c.fx({ type: 'callout', se: ['pafuBounce', 1], x: c.body(hero).x, y: c.head(hero).y - 60, text: `ぽよんっ……${target.name}のほうへ`, color: '#ff7ab8', size: 17 });
   sayLater(c, e, 0.2, 'はい、パス〜♡');
 }
 

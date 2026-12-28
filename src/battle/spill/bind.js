@@ -255,7 +255,7 @@ export const spillBindMethods = {
     e.spillFinale = null;
     e.intent = null;
     const b = this.body(e);
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 34, text: '搾り出しを止めた！', color: '#9fe3ff', size: 22, life: 1.4 });
+    this.fx({ type: 'callout', se: ['shakeOff', 1], x: b.x, y: this.head(e).y - 34, text: '搾り出しを止めた！', color: '#9fe3ff', size: 22, life: 1.4 });
     this.emit('log', 'girlNote', { text: `${e.name}の「ぜんぶ搾り出す」を止めた` });
   },
 

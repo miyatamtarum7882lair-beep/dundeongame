@@ -15,6 +15,7 @@ import { recordEvoProgress } from '../skillEvolution.js';
 import { onLand } from '../enemyTraits.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { SKILL_DEFS } from '../../data/skills.js';
+import { hitSoundOf } from '../../data/skillSounds.js';
 import { RESIST_COLORS } from '../../data/enemyThemes.js';
 import { expFocusOf } from '../climax/common.js';
 
@@ -91,6 +92,11 @@ export const enemyStageHitMethods = {
         ...((fin || chg?.hissatsu) && !def.ultimate ? { tag: '♥ 必 殺 技 ♥' } : {})
       });
     }
+    // 2026-12-28：技のふし（battle/skillVoice.js）。落ちる音が、当たる瞬間に重なるように。たくさん当たる技は、最後の当たりに（長すぎる技は、はじめの当たりに）
+    const H = stage.hits;
+    const lag = strike ? this.B.charmStrike.beatLag : 0;
+    const span = H.count > 1 ? Math.max(0, (H.endSec ?? H.startSec) - H.startSec) : 0;
+    this.voiceCast?.(e, skillId, { at: stage.flashSec + H.startSec + lag + (span <= 1.6 ? span : 0), cut: Boolean(perf.payload.blocked) });
     this.runCues(perf, 'start', 0);
   },
 
@@ -301,7 +307,7 @@ export const enemyStageHitMethods = {
     const hb = this.body(this.exp.hero);
     const headY = this.head(this.exp.hero).y;
     const th = this.theme(e);
-    this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: headY - 118, text: pl.edgeStopped ? '焦らし♡ ……寸止め（いかせてあげない）' : '焦らし♡ ……まだ、いかせない', color: th.main, size: 22, wobble: 0.08, life: 1.8 });
+    this.fx({ type: 'callout', se: ['edgeAgain', 0.7], delay: 0.35, x: hb.x, y: headY - 118, text: pl.edgeStopped ? '焦らし♡ ……寸止め（いかせてあげない）' : '焦らし♡ ……まだ、いかせない', color: th.main, size: 22, wobble: 0.08, life: 1.8 });
     this.fx({ type: 'swirl', delay: 0.3, x: hb.x, y: hb.y - 30, shapes: ['heart', 'heartLine'], colors: [th.main, '#ffb347', '#ffffff'], count: 16, r0: 110, r1: 14, turns: 1.1, life: 0.9, size: [5, 9], glow: true });
     this.emit('log', 'edgeSkillHeld', { name: e.name, skill: skillName ?? this.skillLabel(skillId, e), density: Math.round(pl.densityGain ?? 0) });
   },
@@ -354,6 +360,7 @@ export const enemyStageHitMethods = {
       this.runCues(perf, 'end', perf.stage.hits.count - 1, {
         hpLoss: total.hp, mpLoss: total.mp, expLost: total.exp
       });
+      if (!pl.blocked) this.voiceSink?.(total.mp);   // 我慢が、まとまって減った：きゅぅん（2026-12-28）
       this.debuffFrom = pl.noCharm ? null : pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
       if (!pl.blocked && !this.defeated) this.applySkillEffects(pl);
       if (!pl.blocked && !this.defeated && pl.strike?.status) this.pressStatus(pl);   // ゆっくり押し当てられた：一時状態
@@ -495,8 +502,9 @@ export const enemyStageHitMethods = {
     this.girlHook?.('skillMissed', e, skillId);   // よけられた（2026-12-01：メイド長のおしかり）
     const def = SKILL_DEFS[skillId];
     this.emit('anim', { unit: e, tag: def.motion ?? 'skill_sexyPose', alt: def.motionAlt });
-    this.emit('se', { id: def.se, tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
+    this.emit('se', { id: hitSoundOf(skillId, def.se), tx: e.tx, ty: e.ty, gain: 0.6, params: { variant: `${e.speciesId}:${skillId}` } });
     this.emit('se', { id: 'missWhoosh', tx: hero.tx, ty: hero.ty, delay: 0.2 });
+    this.voiceCast?.(e, skillId, { cut: true });   // ふしが切れて、すべり落ちる（2026-12-28）
     const hb = this.body(hero);
     const theme = this.theme(e);
     this.fx({ type: 'flow', delay: 0.05, from: this.head(e), to: { x: hb.x, y: hb.y - 20 }, shape: 'heart', colors: [theme.main, theme.glow], count: 6, life: 0.4, spanSec: 0.2, arc: 30, size: [4, 7] });

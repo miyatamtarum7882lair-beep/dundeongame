@@ -8,6 +8,7 @@ import { spawnFoxClone } from '../src/battle/girls/stage4/foxClones.js';
 import { strikeFxOf, STRIKE_MOTIONS } from '../src/data/strikeFx.js';
 import { tubeBulge, tubeHalfAt } from '../src/ui/densityGauge.js';
 import { SE_TABLE } from '../src/data/seTable.js';
+import { ENTERS, entersOf, mapLookOf } from '../src/data/entrances.js';
 
 function setup() {
   const save = createDefaultSave();
@@ -39,20 +40,31 @@ const near = (exp) => {
   const u = exp.spawnEnemy('bustFox', at.x, at.y, 10);
   assert.equal(u.appearFx ?? null, null, '階の始まりの子は、そのまま');
 }
-// 階の途中で出てきた子：2 秒の登場（見た目・札・音）
+// 階の途中で出てきた子：そのマップにある物から（2026-12-28。data/entrances.js）
 {
   const { exp, fx, se } = setup();
   exp.turnCount += 3;
   exp.refresh?.();
   const at = near(exp);
   const u = exp.spawnEnemy('bustFox', at.x, at.y, 10);
-  assert.ok(u.appearFx && u.appearFx.dur >= 1.8 && u.appearFx.dur <= 2.4, '約 2 秒かけて現れる');
+  assert.ok(u.appearFx, '出てくる途中の印');
   await Promise.resolve();
   assert.ok(exp.map.isVisible(u.tx, u.ty), "近くの子は見えている");
   {
-    assert.ok(se.includes('girlAppear'), '登場の音');
-    assert.ok(fx.some((e) => e.type === 'glyph'), '床の魔法陣');
-    assert.ok(fx.some((e) => e.type === 'callout' && /現れた/.test(e.text)), '名前の札');
+    const kind = u.appearFx.kind;
+    assert.ok(kind === 'leap' || entersOf('mansion', mapLookOf(exp.map)).includes(kind), `そのマップの出かた（${kind}）`);
+    assert.ok(kind === 'leap' || se.includes(ENTERS[kind].se[0][0]), '出かたの音');
+    assert.ok(!fx.some((e) => e.type === 'glyph'), 'わけのない子に、召喚の魔法陣は出さない');
+    assert.ok(fx.some((e) => e.type === 'callout' && e.text.includes(u.name)), '名前の札');
+    // 召喚された子：魔法陣と光の柱（2 秒）
+    se.length = 0; fx.length = 0;
+    const at2 = near(exp);
+    const s = exp.spawnEnemy('bustFox', at2.x, at2.y, 10);
+    s.summoned = true;
+    await Promise.resolve();
+    assert.equal(s.appearFx.kind, 'magic');
+    assert.ok(s.appearFx.dur >= 1.8 && s.appearFx.dur <= 2.4, '約 2 秒かけて現れる');
+    assert.ok(se.includes('girlAppear') && fx.some((e) => e.type === 'glyph'), '召喚の音と、床の魔法陣');
   }
   // 分身：「分身♡」
   se.length = 0; fx.length = 0;

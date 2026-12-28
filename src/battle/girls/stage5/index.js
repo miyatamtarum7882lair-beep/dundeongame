@@ -48,6 +48,7 @@ function spawnShade(c, owner, speciesId, { at = null, hpMul = 0.3, tag = 'shadeO
   if (!spot || c.exp.unitAt(spot.x, spot.y)) return null;
   const u = c.exp.spawnEnemy(speciesId, spot.x, spot.y, owner.level);
   if (!u) return null;
+  u.enter = { how: 'mist', say: '幻♡' };   // 幻：霧が、姿になる（2026-12-28）
   u.elite = null;
   u[tag] = owner.id;
   u.decoyLook = 'ghost';

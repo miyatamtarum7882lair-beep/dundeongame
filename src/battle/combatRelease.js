@@ -68,7 +68,7 @@ export const releaseMethods = {
     const L = BURST_AIM[e.speciesId];
     if (L?.hint) this.speak(e, L.hint);
     const h = this.head(e);
-    this.fx({ type: 'callout', delay: 0.5, x: h.x, y: h.y - 46, text: '暴発させる気だ……！', color: '#ff6fb5', size: 18, life: 1.8, wobble: 0.1 });
+    this.fx({ type: 'callout', se: ['conditionWarn', 0.8], delay: 0.5, x: h.x, y: h.y - 46, text: '暴発させる気だ……！', color: '#ff6fb5', size: 18, life: 1.8, wobble: 0.1 });
     this.emit('log', 'girlNote', { text: `${e.name}が、軽く触れて暴発させようとしている……（経験値が濃いと、${e.name}の${this.skillLabel(aim.skills[0], e)}で出ちゃう）` });
   },
 

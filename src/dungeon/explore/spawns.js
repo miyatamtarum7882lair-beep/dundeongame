@@ -168,6 +168,7 @@ export const spawnMethods = {
         const sp = this.randomSpecies();
         const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
         if (!u) continue;
+        u.enter = { how: 'shadow', from: { x: u.tx + Math.sign(u.tx - h.tx), y: u.ty + Math.sign(u.ty - h.ty) }, quiet: true };   // ちらついていた影が、前へ出てくる（2026-12-28）
         u.lured = true;
         u.setDir?.(Math.sign(h.tx - u.tx), Math.sign(h.ty - u.ty));
         spawned.push(u);
@@ -352,7 +353,7 @@ export const spawnMethods = {
     if (!cell || !species) return;
     const e = this.spawnEnemy(species, cell.x, cell.y);
     this.combat.rollReinforceElite(e);   // まれに、エリート個体
-    this.emit('reinforce');
+    this.emit('reinforce', { crowd: [e] });
   },
 
   // 拘束されたとき：声を聞きつけた敵が、見えない所から近づいてくる
@@ -378,7 +379,7 @@ export const spawnMethods = {
       }
     }
     this.adventurersWithCrowd(crowd);
-    if (came > 0) this.emit('lured', { count: came });
+    if (came > 0) this.emit('lured', { count: came, crowd });
   },
 
   // エリートの呼び声：見えない所から、仲間が駆けつける（主人公の居場所を知っている）
@@ -394,7 +395,7 @@ export const spawnMethods = {
       if (e) { e.lured = true; crowd.push(e); }
     }
     this.adventurersWithCrowd(crowd);
-    if (crowd.length) this.emit('lured', { count: crowd.length });
+    if (crowd.length) this.emit('lured', { count: crowd.length, crowd, caller });
     return crowd.length;
   },
 

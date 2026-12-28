@@ -1,7 +1,7 @@
 // File: src/dungeon/explore/pressure.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：長居への圧（大広間の霧・草むら・階段の気配・大物・追っ手）
 import { rareOn } from '../../battle/rareSkill.js';
-import { stageCfg } from '../../data/stages.js';
+import { stageCfg, stairsVerb } from '../../data/stages.js';
 import { enemyLevel } from '../../battle/enemyStats.js';
 import { relicEff } from '../../battle/heroBonus.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
@@ -45,6 +45,7 @@ export const pressureMethods = {
         const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
         const e = this.spawnEnemy(this.randomSpecies(), c.x, c.y);
         if (e) {
+          e.enter = { how: 'mist', quiet: i > 0 };   // 広間の甘い霧が、女の子の形になる（2026-12-28）
           e.lured = true;
           spawned.push(e);
         }
@@ -79,6 +80,7 @@ export const pressureMethods = {
       const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
       const e = this.spawnEnemy(this.randomSpecies(), c.x, c.y);
       if (!e) continue;
+      e.enter = { how: 'grass' };
       e.lured = true;
       spawned.push(e);
     }
@@ -153,6 +155,7 @@ export const pressureMethods = {
     const lv0 = enemyLevel(species, this.save.currentRun.floor, this.save.persistent, this.B) + (stageCfg(this.B, this.save.currentRun.stageId).enemyLevelAdd ?? 0);
     const e = this.spawnEnemy(species, cell.x, cell.y, lv0 + F.bigLevelAdd);
     if (!e) return null;
+    e.enter = this.fromStairs(cell);
     e.lured = true;
     this.combat.makeElite(e);
     this.adventurersWithCrowd([e]);
@@ -199,6 +202,14 @@ export const pressureMethods = {
     this.pendingPursuer = { ...p, at: this.turnCount + delay };
   },
 
+  /** 来た階段から、この階へ入ってくる（出かた。2026-12-28）：前の階が上なら、下りてくる・下なら、上ってくる */
+  fromStairs(cell) {
+    const up = stairsVerb(this.save.currentRun.stageId) === '上る';   // 上へ進むステージ：前の階は、下
+    const s = this.floorStart ?? cell;
+    const o = s.x !== cell.x || s.y !== cell.y ? { x: s.x, y: s.y } : { x: cell.x, y: cell.y - 1 };
+    return { how: 'stairs', from: o, h: up ? -34 : 52, quiet: true };   // だれが来たかは、ログと声が知らせる
+  },
+
   /** 追ってくる子が、来た階段から降りてくる */
   tickPursuer() {
     const p = this.pendingPursuer;
@@ -209,6 +220,7 @@ export const pressureMethods = {
     if (!cell) return null;
     const e = this.spawnEnemy(p.speciesId, cell.x, cell.y, p.level + this.B.pursuer.levelAdd);
     if (!e) return null;
+    e.enter = this.fromStairs(cell);
     e.lured = true;
     e.pursuer = true;
     // 追いかけてくる子は、エリートの能力を得ている（もともとエリートなら、その能力に 1 つ足す）

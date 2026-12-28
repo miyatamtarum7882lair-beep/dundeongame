@@ -349,7 +349,8 @@ export const escalationMethods = {
     const th = this.theme(e);
     const b = this.body(e);
     this.fx({ type: 'ring', x: b.x, y: b.y + 20, r: 120, squash: 0.5, color: th.main, width: 4, alpha: 0.6, life: 0.7 });
-    this.emit('se', { id: 'surroundSting', gain: 0.6 });
+    this.emit('se', { id: 'surroundSting', gain: 0.45 });
+    this.callOutFx(e, list);   // 声の輪と、呼ばれた子の返事（2026-12-28）
     if (!list.length) return 0;
     this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['みんな、こっち♡ ……この子、つかまえたよ', 'ねえ、ここにいるよー♡ ……早く来て', 'いいの見つけた♡ ……みんなで分けよ？'])); });
     for (const u of list) {
@@ -361,8 +362,11 @@ export const escalationMethods = {
           if (!this.exp.units.includes(u) || chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1 || this.defeated) return;
           const fx0 = u.tx;
           const fy0 = u.ty;
-          if (this.exp.stepTowardUnit?.(u, hero)) { u.fromX = u.tx; u.fromY = u.ty; }   // ターンの外の 1 歩（その場に置く）
-          void fx0; void fy0;
+          if (this.exp.stepTowardUnit?.(u, hero)) {   // ターンの外の 1 歩。2026-12-28：歩いて見せる（前は、マスからマスへ、ぱっと移っていた）
+            u.fromX = u.tx; u.fromY = u.ty;
+            u.glide = { path: [{ x: fx0, y: fy0 }, { x: u.tx, y: u.ty }], fx: fx0, fy: fy0, at: nowSec(), dur: G.call.stepSec };
+            this.exp.emit?.('unitStep', u);
+          }
           this.exp.refresh?.();
         });
       }
@@ -437,21 +441,22 @@ export const escalationMethods = {
   escReserveFire(e) {
     const G = C(this);
     const hero = this.exp.hero;
+    const W = 0.7;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1 || this.bindReachOk?.(e) === false) {   // 2026-12-12：隣でも、高台の上と下なら寄り直す
       const p = this.exp.freeNear?.(hero.tx, hero.ty);
       if (p && chebyshev(p.x, p.y, hero.tx, hero.ty) <= 1 && reachOk(this.exp.map, p.x, p.y, hero.tx, hero.ty)) {
-        const from = this.body(e);
-        this.fx({ type: 'poof', x: from.x, y: from.y });
+        const from = this.body(e), x0 = e.tx, y0 = e.ty;
         e.moveTo(p.x, p.y);
         e.fromX = e.tx;
         e.fromY = e.ty;
         e.aware = true;
+        this.emit('se', { id: 'clonePuff', tx: e.tx, ty: e.ty, gain: 0.8, delay: this.warpVisual(e, x0, y0, from, { color: this.theme(e).main, dur: W }) * 0.62 });   // 約束の光で、そこへ（2026-12-28。前は、煙だけで、ぱっと隣に立っていた）
       }
     }
     e.setDir(hero.tx - e.tx, hero.ty - e.ty);
-    const b = this.body(e);
+    const at = this.spot(e.tx, e.ty, 144);
     const th = this.theme(e);
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 60, text: '予約の時間♡', color: th.main, size: 24, life: 1.6, wobble: 0.1 });
+    this.fx({ type: 'callout', x: at.x, y: at.y, text: '予約の時間♡', color: th.main, size: 24, life: 1.6, wobble: 0.1 });
     this.fx({ type: 'wash', color: th.main, alpha: 0.25, mode: 'edge', life: 1.0, inSec: 0.05 });
     this.emit('se', { id: 'chargeRise', gain: 0.9, params: { sec: 0.8, big: 0 } });
     this.speak(e, pick(RESERVE_COME));
@@ -466,7 +471,7 @@ export const escalationMethods = {
     if (e?.reserveAt == null) return;
     e.reserveAt = null;
     const b = this.body(e);
-    this.fx({ type: 'callout', x: b.x, y: this.head(e).y - 50, text: '予約、取り消し……', color: '#9fe3ff', size: 16, life: 1.2 });
+    this.fx({ type: 'callout', se: ['shakeOff', 1], x: b.x, y: this.head(e).y - 50, text: '予約、取り消し……', color: '#9fe3ff', size: 16, life: 1.2 });
   },
 
   /** 階を移る（combatFloor から）：書き換えられたノードが戻る。約束・指名・聖印は消える */

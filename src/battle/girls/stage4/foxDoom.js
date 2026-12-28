@@ -88,7 +88,7 @@ export function foxDoomDamaged(c, e) {
   c.foxDoom.hits += 1;
   if (c.foxDoom.hits >= D.breakHits) { foxDoomBreak(c, 'hit'); return; }
   const b = c.body(e);
-  c.fx({ type: 'callout', x: b.x, y: c.head(e).y - 40, text: `ゆらいだ（あと ${D.breakHits - c.foxDoom.hits} 回）`, color: GOLD, size: 16, life: 1.2 });
+  c.fx({ type: 'callout', se: ['meterTick', 1, { n: c.foxDoom.hits + 2 }], x: b.x, y: c.head(e).y - 40, text: `ゆらいだ（あと ${D.breakHits - c.foxDoom.hits} 回）`, color: GOLD, size: 16, life: 1.2 });
 }
 
 /** ターンの終わり（kit.turnEnd から）：始める・数える・弾ける */

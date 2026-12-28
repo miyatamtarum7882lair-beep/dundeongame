@@ -61,7 +61,7 @@ export const enemyTurnMethods = {
     if (this.bossSeatTurn(e)) return;   // ボス：近づくまで、自分の場所で待つ（2026-12-28。bossGate.js）
     if (!boundPhase && this.stairGuardTurn(e)) return;
     if (this.huntAdventurer(e, boundPhase)) return;   // 冒険者を狙っているなら、近づいて捕まえる
-    const sight = { dist: this.enemyDist(e), seen: this.map.isVisible(e.tx, e.ty), pathDist: this.heroDist[e.ty * this.map.w + e.tx] };   // 番の始めの、主人公との間
+    const sight = { dist: this.enemyDist(e), seen: this.map.canNotice(e.tx, e.ty), pathDist: this.heroDist[e.ty * this.map.w + e.tx] };   // 番の始めの、主人公との間
     if (this.lurkTurn(e, sight, boundPhase)) return;
     if (!boundPhase && TIMED.some((k) => combat[k](e))) return;
 

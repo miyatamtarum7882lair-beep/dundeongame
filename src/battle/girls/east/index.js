@@ -97,10 +97,7 @@ export const yuFoxKit = {
     const cl = clonesOfFox(this, e).filter((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 3).sort((a, b) => chebyshev(a.tx, a.ty, e.tx, e.ty) - chebyshev(b.tx, b.ty, e.tx, e.ty))[0];
     if (!cl) return null;
     e.foxSwapAt = turnOf(this);
-    const a = { x: e.tx, y: e.ty };
-    e.moveTo(cl.tx, cl.ty); e.fromX = e.tx; e.fromY = e.ty;
-    cl.moveTo(a.x, a.y); cl.fromX = a.x; cl.fromY = a.y;
-    this.exp.refresh?.();
+    this.girlSwap(e, cl);
     const b = this.body(cl);
     const m = this.body(e);
     this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['dot', 'heart'], colors: ['#ffffff', '#8fc8ff'], count: 14, speed: [30, 100], size: [3, 8], life: 0.7 });

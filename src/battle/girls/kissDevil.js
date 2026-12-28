@@ -30,7 +30,7 @@ function addMarks(c, n, e) {
   const hero = c.exp.hero;
   const hb = c.body(hero);
   c.fx({ type: 'burst', x: hb.x, y: c.head(hero).y - 10, shapes: ['lips'], colors: ['#ff4f9a', '#b04fff', '#ffffff'], count: 3 + after, speed: [30, 90], size: [5, 9], life: 0.7, gravity: -30 });
-  c.fx({ type: 'callout', x: hb.x - 46, y: c.head(hero).y - 18, text: `💋×${Math.floor(after)}`, color: '#ff4f9a', size: 15, life: 1.0, rise: 10 });
+  c.fx({ type: 'callout', se: ['meterTick', 1, { n: Math.min(12, Math.floor(after)) }], x: hb.x - 46, y: c.head(hero).y - 18, text: `💋×${Math.floor(after)}`, color: '#ff4f9a', size: 15, life: 1.0, rise: 10 });
   // 近づく唇（チャームポイントのイベント）：印が増えるたびに、唇のアップが一段ずつ大きく、長く迫ってくる。印 5 で画面いっぱい
   const k = Math.min(M.pinAt, Math.floor(after));
   const full = after >= M.pinAt && before < M.pinAt;

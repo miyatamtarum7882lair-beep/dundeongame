@@ -125,7 +125,7 @@ export function trip(c, e, pin = true) {
   sayLater(c, e, 0.3, pick(SYS.trip));
   const hero = c.exp.hero;
   const hb = c.body(hero);
-  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(hero).y - 60, text: '転ばされた……（にゅっこにゅっこが来る）', color: '#9966ff', size: 17, life: 1.6 });
+  c.fx({ type: 'callout', se: 'tumble', delay: 0.2, x: hb.x, y: c.head(hero).y - 60, text: '転ばされた……（にゅっこにゅっこが来る）', color: '#9966ff', size: 17, life: 1.6 });
   if (!flag(c, 'giggle')) return;
   let n = 0;
   for (const u of c.exp.units) {
@@ -217,8 +217,9 @@ export function dart(c, e) {
   c.later(cfg(c).dart.delay, () => {
     if (!c.exp.units.includes(e) || e.hp <= 0 || c.bound || c.solo || c.climax.isClimax() || c.exp.unitAt(p.x, p.y)) return;
     if (chebU(e, c.exp.hero) > 1) return;   // そのあいだに離れた
-    const b0 = c.body(e);
+    const b0 = c.body(e), x0 = e.tx, y0 = e.ty;
     e.moveTo(p.x, p.y);
+    c.girlLeap(e, x0, y0, { sec: 0.34, mute: true });   // ぴょんっ（2026-12-28。前は、ぱっと移っていた）
     c.exp.refresh?.();
     const b = c.body(e);
     c.fx({ type: 'burst', x: b0.x, y: b0.y - 10, shapes: ['heart', 'star'], colors: ['#9966ff', '#ffd6ec'], count: 6, speed: [30, 90], size: [3, 6], life: 0.5, glow: true });
@@ -326,7 +327,7 @@ export const soleKit = {
           this.save.currentRun.soleTripTurn = this.exp.turnCount;
           this.handleEvents(this.conditions.addStatus('pinned', 1), e, null);
           const hb = this.body(hero);
-          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 70, text: 'お花の上に、寝ころんだ……', color: '#9966ff', size: 18, life: 1.6 });
+          this.fx({ type: 'callout', se: ['bloomOut', 0.8], delay: 0.2, x: hb.x, y: this.head(hero).y - 70, text: 'お花の上に、寝ころんだ……', color: '#9966ff', size: 18, life: 1.6 });
           this.emit('log', 'girlNote', { text: 'あしうら按摩屋さんに、寝ころんでしまった……（3 つのコース）' });
         }
       });
@@ -422,8 +423,9 @@ export const soleKit = {
       if (d <= (flag(this, 'ai') ? C.pounceUp : C.pounce) && this.exp.map.isVisible?.(e.tx, e.ty)) {
         const p = spotsAroundHero(this, e)[0];
         if (p) {
-          const b0 = this.body(e);
+          const b0 = this.body(e), x0 = e.tx, y0 = e.ty;
           e.moveTo(p.x, p.y);
+          this.girlLeap(e, x0, y0, { sec: 0.4 });
           this.exp.refresh?.();
           const b = this.body(e);
           this.fx({ type: 'swirl', x: b0.x, y: b0.y - 20, shapes: ['heart'], colors: ['#9966ff', '#ffd6ec'], count: 10, r0: 60, r1: 6, turns: 0.8, life: 0.5, size: [3, 6], glow: true });

@@ -209,7 +209,7 @@ export const spiteMethods = {
     if (!e || !SP(this)?.guarantor) return;
     a.adv.guarantor = true;
     const ab = this.body(a);
-    this.fx({ type: 'callout', delay: 0.9, x: ab.x, y: this.head(a).y - 140, text: '保証人にされた……', color: '#ffd36b', size: 18, life: 2.2 });
+    this.fx({ type: 'callout', se: ['sealLock', 0.6], delay: 0.9, x: ab.x, y: this.head(a).y - 140, text: '保証人にされた……', color: '#ffd36b', size: 18, life: 2.2 });
     this.later(1.2, () => { if (this.exp.units.includes(e)) this.speak(e, pick(GUARANTOR_LINES)); });
     this.emit('log', 'girlNote', { text: `${a.name}が「保証人」にされた（すぐには吸い尽くされず、じっくりいたぶられる。主人公が離れるほど、主人公のこぼれ・弱さが大きくなる）` });
   },

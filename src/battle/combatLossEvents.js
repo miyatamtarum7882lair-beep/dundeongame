@@ -13,7 +13,7 @@ import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { pick, nowSec } from '../core/util.js';
+import { pick } from '../core/util.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged;
@@ -69,7 +69,8 @@ export const lossEventMethods = {
     this.warnTiles = [...(this.warnTiles ?? []), { x: hero.tx, y: hero.ty, until: turn + 1, color: th.main, label: '降下' }];
     const hp = this.body(hero);
     this.fx({ type: 'ring', x: hp.x, y: hp.y + 30, r: 56, squash: 0.45, color: th.main, width: 4, alpha: 0.85, life: 1.6 });
-    this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.75 });
+    this.emit('se', { id: 'overheadCreak', tx: e.tx, ty: e.ty, gain: 1 });   // 頭の上で、みしっ（2026-12-28）
+    this.emit('se', { id: 'warning', tx: e.tx, ty: e.ty, gain: 0.55, delay: 0.2 });
     return { kind: 'dive', sub: `次の番、${rise} 段上から飛び降りて、のしかかってくる（我慢が削られ、動けず、こぼれ、そのまま拘束）。印のマスから離れれば、外れる` };
   },
 
@@ -93,7 +94,7 @@ export const lossEventMethods = {
     e.fromX = land.x;
     e.fromY = land.y;
     e.moveTo(land.x, land.y);
-    e.glide = { fx: x0, fy: y0, at: nowSec(), dur: 0.38 };
+    this.girlLeap(e, x0, y0, { sec: 0.43 });   // 2026-12-28：弧を描いて、足もとの影へ落ちてくる（前は、床をすべって寄ってきた）
     e.perch = false;   // もう、降りてきた
     e.sniper = false;
     e.lured = true;

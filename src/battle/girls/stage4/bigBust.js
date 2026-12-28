@@ -38,7 +38,7 @@ export function hypnoUp(c, e, n) {
   if (before < C.warnAt && after >= C.warnAt && after < C.fullAt) {
     const h = heroOf(c);
     const hb = c.body(h);
-    c.fx({ type: 'callout', x: hb.x, y: c.head(h).y - 140, text: `乳催眠が深い……（${C.fullAt} で、胸へ歩いていってしまう）`, color: COL, size: 18, life: 2.0, wobble: 0.05 });
+    c.fx({ type: 'callout', se: ['thoughtDrift', 1], x: hb.x, y: c.head(h).y - 140, text: `乳催眠が深い……（${C.fullAt} で、胸へ歩いていってしまう）`, color: COL, size: 18, life: 2.0, wobble: 0.05 });
     say(c, e, 'hypnoWarn');
   }
   if (after >= C.fullAt && e) hypnoFull(c, e);
@@ -74,7 +74,7 @@ function bustSeal(c, e) {
   const eb = c.body(e);
   c.fx({ type: 'flow', from: { x: eb.x, y: eb.y - 26 }, to: { x: hb.x, y: hb.y - 24 }, shapes: ['heart', 'heartLine'], colors: [COL, '#ffffff'], count: 18, size: [6, 11], life: 0.5, glow: true });
   c.fx({ type: 'glyph', delay: 0.3, x: hb.x, y: hb.y + 6, style: 'heart', r: 70, color: COL, sub: '#ffffff', life: 1.6, spin: 0.5 });
-  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(h).y - 130, text: `おっぱい封印――谷間に、スキル${items ? 'もアイテムも' : 'を'}しまわれた（${C.sealTurns} ターン）`, color: COL, size: 18, life: 2.0 });
+  c.fx({ type: 'callout', se: ['cleaveStash', 0.9], delay: 0.2, x: hb.x, y: c.head(h).y - 130, text: `おっぱい封印――谷間に、スキル${items ? 'もアイテムも' : 'を'}しまわれた（${C.sealTurns} ターン）`, color: COL, size: 18, life: 2.0 });
   say(c, e, 'seal');
 }
 

@@ -175,7 +175,7 @@ export const partAltarMethods = {
     this.buffs.add('altarThrall', C.thrallTurns);
     this.save.currentRun.buffs = this.buffs.serialize();
     const hero = this.exp.hero;
-    this.fx({ type: 'callout', delay: 1.0, x: this.body(hero).x, y: this.head(hero).y - 70, text: `祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）`, color: L.color, size: 20, life: 2.2 });
+    this.fx({ type: 'callout', se: ['conditionOnset', 0.7], delay: 1.0, x: this.body(hero).x, y: this.head(hero).y - 70, text: `祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）`, color: L.color, size: 20, life: 2.2 });
     this.emit('log', 'girlNote', { text: `${L.label}の余韻が抜けない……祭壇の虜（${C.thrallTurns} ターン、吸われる量 ×${C.thrallDrainMul}）` });
     return true;
   },

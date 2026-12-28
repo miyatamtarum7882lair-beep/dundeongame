@@ -115,10 +115,7 @@ export const peonyFoxKit = {
     if (isFoxClone(e)) return null;
     const cl = clonesOfFox(this, e).find((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 2);
     if (!cl || Math.random() >= (cfg(this, PF).decoyChance ?? 0.35)) return null;
-    const a = { x: e.tx, y: e.ty };
-    e.moveTo(cl.tx, cl.ty); e.fromX = e.tx; e.fromY = e.ty;
-    cl.moveTo(a.x, a.y); cl.fromX = a.x; cl.fromY = a.y;
-    this.exp.refresh?.();
+    this.girlSwap(e, cl);
     const b = this.body(cl);
     this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['heart', 'petal'], colors: ['#ff8fb0', '#ffffff'], count: 12, speed: [30, 100], size: [3, 7], life: 0.6 });
     this.fx({ type: 'callout', x: b.x, y: this.head(cl).y - 30, text: '身代わり（叩いたのは、分身）', color: '#ff8fb0', size: 15, life: 1.2 });

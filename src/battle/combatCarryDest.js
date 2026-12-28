@@ -442,7 +442,7 @@ export const carryDestMethods = {
     this.fx({ type: 'tileMark', x: at.x, y: at.y + 40, color: col, life, alpha: 0.85 });
     this.fx({ type: 'beam', from: { x: at.x, y: at.y + 14 }, to: { x: at.x, y: at.y - (big ? 220 : 150) }, color: col, width: big ? 16 : 10, life: Math.min(life, 1.6) });
     for (let k = 0; k < (big ? 3 : 2); k++) this.fx({ type: 'ring', delay: 0.2 * k, x: at.x, y: at.y + 10, r: 40 + 24 * k, squash: 0.5, color: k % 2 ? '#ffffff' : col, width: 3, alpha: 0.85, life: Math.min(life, 1.4) });
-    this.fx({ type: 'callout', x: at.x, y: at.y - (big ? 120 : 80), text: `▼ ${L.label ?? ''}`, color: col, size: big ? 20 : 16, life, rise: 0 });
+    this.fx({ type: 'callout', se: ['sigMark', 0.5], x: at.x, y: at.y - (big ? 120 : 80), text: `▼ ${L.label ?? ''}`, color: col, size: big ? 20 : 16, life, rise: 0 });
   },
 
   // ---------------- 大釜の中身（その階のあいだ。大釜ごと） ----------------
@@ -567,7 +567,7 @@ export const carryDestMethods = {
     const hb = this.body(hero);
     const L = dest === 'altar' ? this.destLook({ ...spot, dest }) : LOOK[dest] ?? {};
     const at = this.carryDestPoint(dest, spot);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 150, text: dest === 'fountain' ? '泉に捧げながら……果てさせられる' : dest === 'altar' ? `${L.label}の上で……果てさせられる` : '大釜のそばで……果てさせられる', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.06 });
+    this.fx({ type: 'callout', se: ['thoughtDrift', 1], x: hb.x, y: this.head(hero).y - 150, text: dest === 'fountain' ? '泉に捧げながら……果てさせられる' : dest === 'altar' ? `${L.label}の上で……果てさせられる` : '大釜のそばで……果てさせられる', color: '#ff2d86', size: 26, life: 2.2, wobble: 0.06 });
     if (at) this.fx({ type: 'beam', from: { x: hb.x, y: hb.y - 30 }, to: at, color: L.color ?? '#ff9fd0', width: 8, life: 1.4 });
     this.speak(e, pick(dest === 'fountain'
       ? ['もう限界でしょ？ ……泉に、ぜんぶ出しちゃお♡', 'ここで果てたら、泉がよろこぶよ♡ ……ほら', 'みんなのために、出して？ ……泉の中に♡']

@@ -203,6 +203,7 @@ export const skillMethods = {
     this.fx({ type: 'callout', x: hb.x, y: hy - 60, text: `${s.icon} ${s.name}`, color: s.color ?? '#ffe066', size: 26, life: 1.3, wobble: 0.06 });
     this.heroSkillCastFx?.(s, id, hero, hb, hy);   // 使った瞬間の演出（2026-12-13。heroSkillFx.js）
     if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
+    this.voiceHeroSweet?.();   // 堕ちているほど、自分の技にも、甘い声が混じる（2026-12-28。battle/skillVoice.js）
     this.skillSeq = 0;   // 2026-12-21：何人にも当たるスキルは、1 人ずつ順番に当たる（skillHit が、当たるたびに間をあける）
     try { this[`skill_${id}`]?.(s, hero, hb, hy); } finally { this.skillSeq = null; }
     this.heroSkillPose(id);

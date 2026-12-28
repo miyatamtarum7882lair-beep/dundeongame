@@ -73,7 +73,7 @@ function judgeOrder(c) {
       bad(C.disobeyMp * 2, 'ひっかかった……（逆の命令だった）');
       const d = alive(c, D)[0];
       if (d) c.speak(d, pick(SD.trick));
-    } else c.fx({ type: 'callout', x: hb.x, y: hy - 90, text: 'うその命令を、見抜いた', color: '#9fe3ff', size: 18, life: 1.4 });
+    } else c.fx({ type: 'callout', se: ['shakeOff', 0.8], x: hb.x, y: hy - 90, text: 'うその命令を、見抜いた', color: '#9fe3ff', size: 18, life: 1.4 });
   } else if (obeyed) {
     const add = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * C.obeyMp));
     hs.mp += add;

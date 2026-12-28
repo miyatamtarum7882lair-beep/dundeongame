@@ -38,6 +38,7 @@ function tileLayer(exp, s) {
         else g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';
       }
       g.fillRect(x * s, y * s, s, s);
+      if (map.columns?.has(i)) { g.fillStyle = seen ? '#6a5a98' : '#4a4170'; const p = Math.max(1, Math.round(s * 0.2)); g.fillRect(x * s + p, y * s + p, s - p * 2, s - p * 2); }   // 柱：床の中の、小さな四角（2026-12-28）
     }
   }
   // 空中回廊・吊り橋（2026-12-18）：橋のマスを木の色で、ふちに綱の線

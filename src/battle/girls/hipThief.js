@@ -74,7 +74,7 @@ export function bounceHero(c, e) {
   if (!climbOk(c.exp.map, h.tx, h.ty, nx, ny)) return false;   // 2026-12-12：段差の上へは、押し上げない（下へは落ちる）
   h.moveTo(nx, ny);
   c.exp.refresh?.();
-  c.fx({ type: 'callout', x: c.body(h).x, y: c.head(h).y - 50, text: 'ぽよんっ', color: '#ff9933', size: 18, life: 1.0 });
+  c.fx({ type: 'callout', se: ['pafuBounce', 1], x: c.body(h).x, y: c.head(h).y - 50, text: 'ぽよんっ', color: '#ff9933', size: 18, life: 1.0 });
   return true;
 }
 

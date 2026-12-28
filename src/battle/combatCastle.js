@@ -278,7 +278,7 @@ export const castleMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 6, shapes: ['heart', 'dot'], colors: ['#ffd36b', '#ff5fb0'], count: 12, speed: [20, 60], size: [3, 6], life: 0.8 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: `絨毯の上で、${e.name}の前に、ひざまずいてしまった`, color: '#ffd36b', size: 17, life: 1.8 });
+    this.fx({ type: 'callout', se: ['legTangle', 0.9], x: hb.x, y: this.head(hero).y - 80, text: `絨毯の上で、${e.name}の前に、ひざまずいてしまった`, color: '#ffd36b', size: 17, life: 1.8 });
     this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['頭が高いわ。……そう、そのまま', 'よくできました♡ 謁見の作法は、ちゃんと覚えてるのね', 'ひざまずいた顔、とっても似合ってる', 'その高さから見上げるの、いい眺めでしょう？', '立ちたい？ ……許可は、まだ出していないわ'])); });
     this.emit('log', 'girlNote', { text: `謁見の間の絨毯で、${e.name}にひざまずかされた（1 ターン動けない・弱いところを見られる）` });
   },
@@ -361,7 +361,7 @@ export const castleMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'swirl', x: hb.x, y: hb.y - 30, shapes: ['heart', 'sparkle'], colors: ['#ffe6a0', '#ff9fd0', '#ffffff'], count: 16, r0: 60, r1: 10, turns: 1.1, life: 1.1, size: [3, 6] });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 80, text: '祭壇の前で……弱いところを、ぜんぶ告白させられた', color: '#ffe6a0', size: 17, life: 1.9 });
+    this.fx({ type: 'callout', se: ['thoughtDrift', 1.1], x: hb.x, y: this.head(hero).y - 80, text: '祭壇の前で……弱いところを、ぜんぶ告白させられた', color: '#ffe6a0', size: 17, life: 1.9 });
     this.emit('log', 'girlNote', { text: `堕ちた礼拝堂の祭壇で、懺悔させられた（弱いところを見られる ${C.altarTurns ?? 3} ターン・1 ターン動けない）` });
   },
 

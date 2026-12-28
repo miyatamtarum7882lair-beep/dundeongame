@@ -411,7 +411,9 @@ export const BATTLE = {
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
   //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
   relief: {
-    stages: ['dungeon', 'meadow', 'district', 'brothel'],
+    stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）
+    flat: ['pavilion', 'councilRoom'],   // ボスのいる階は、平らなまま
+    noAmbush: ['east', 'academy'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
     daisMaxW: 7, daisMaxH: 4,
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
     //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
@@ -420,21 +422,26 @@ export const BATTLE = {
       landmark: { dungeon: 'tower', meadow: 'cliff', district: 'neonDeck', brothel: 'showStage', mansion: 'canopy' },
       // 2026-12-09：毎階かならず出ると、同じ景色に見える（屋敷の高座・娼館の舞台など）。ステージごとの出る確率（淫魔城はマップごとに決めているので、いつも出る）
       landmarkChance: { dungeon: 0.55, meadow: 0.55, district: 0.55, brothel: 0.55, mansion: 0.5 },
-      maxPerKind: { loft: 1, chasm: 1, skyBridge: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
+      maxPerKind: { loft: 1, chasm: 1, skyBridge: 1, yagura: 1, default: 2 },   // 1 つの階に、同じ種類はここまで（梯子のロフトは小さくてどこにでも入るので、増えすぎていた）
+      maxPerKindBy: { lakeside: { yagura: 2 }, poolBeach: { yagura: 2 }, slum: { yagura: 2 }, forest: { yagura: 2 } },   // マップごとの上限（2026-12-28）
       // 2026-12-10：マップ（地形）ごとの出やすさの倍率。その地形らしい構造が出やすい（数値は仮）
       //   石の回廊＝奈落の石橋／牢獄＝看守の渡り廊下（鉄の橋）・地下牢の穴／浴場＝湯の裂け目と太鼓橋／書庫＝書架の中二階・梯子のロフト
       terrainMul: {
         stone: { chasm: 1.6, bridge: 1.2, skyBridge: 3 },   // 2026-12-18：空中回廊（高さ 6 の塔 2 つを、高い橋で結ぶ）
-        prison: { bridge: 3, chasm: 1.3, arena: 0.6, skyBridge: 2.4 },   // 2026-12-18：監視塔の鉄の渡り橋（高さ 6 の塔 2 つ）
+        // yagura（2026-12-28）：骨組みの台。牢獄＝看守の見張り台・草原＝物見やぐら・繁華街＝足場と売り子の台・東洋の町＝火の見櫓・学園＝監視台
+        prison: { bridge: 3, chasm: 1.3, arena: 0.6, skyBridge: 2.4, yagura: 1.6 },   // 2026-12-18：監視塔の鉄の渡り橋（高さ 6 の塔 2 つ）
         bath: { chasm: 2.4, terrace: 1.4, ziggurat: 0.5 },                 // 浴場は平らな湯殿（高い構造は出さない）
         library: { mezzanine: 2.6, loft: 1.8, chasm: 1.2, arena: 0.5, skyBridge: 7 },   // 2026-12-18：書架の塔と、木の渡り橋
         // ステージ 2：森＝木の上の吊り橋（渡り廊下）・物見の台／川辺＝段々の土手／お花畑＝花の高台・小山／草原＝小山
-        forest: { bridge: 3, loft: 2, arena: 0.6 },
-        riverside: { terrace: 1.8, dais: 1.3 },
-        flowerField: { dais: 1.6, ziggurat: 1.5, terrace: 1.2 },
-        meadow: { ziggurat: 1.4, bridge: 1.3 },
+        forest: { bridge: 3, loft: 1, arena: 0.6, yagura: 2.4 },
+        riverside: { terrace: 1.8, dais: 1.3, loft: 0.6, yagura: 1.1 },
+        flowerField: { dais: 1.6, ziggurat: 1.5, terrace: 1.2, loft: 0.4, yagura: 0.8 },
+        meadow: { ziggurat: 1.4, bridge: 1.3, loft: 0.6, yagura: 1.1 },
         // ステージ 3：広場＝時計塔の空中回廊（skyBridge）・渡り廊下／酒場＝中二階・梯子のロフト（2 階席）
-        plaza: { skyBridge: 2.5, bridge: 1.4, ziggurat: 0.5 },
+        plaza: { skyBridge: 2.5, bridge: 1.4, ziggurat: 0.5, loft: 0.4, yagura: 1 },
+        rain: { yagura: 1.6, loft: 0.8, dais: 0.8, ziggurat: 0, arena: 0, imperial: 0 },
+        slum: { yagura: 2.4, loft: 0.8, terrace: 0.9, arena: 0.4, imperial: 0, ziggurat: 0.4 },
+        club: { dais: 1.8, mezzanine: 1.4, bridge: 1.3, loft: 0.8, arena: 1.2, ziggurat: 0, imperial: 0.4, terrace: 0.6 },
         tavern: { mezzanine: 2.2, loft: 1.6 },
         // ステージ 4（2026-12-18）：部屋の種類の階ごと。書庫＝書架の塔と木の渡り橋／時計塔＝歯車の塔の鉄の渡り橋／礼拝堂＝聖歌隊席（中二階）／
         //   舞踏室＝見物の回廊（中二階・大階段）／肖像画の回廊＝渡り廊下と空中回廊／大浴場・庭・温室は低いまま
@@ -450,20 +457,35 @@ export const BATTLE = {
           greenhouse: { imperial: 0.4, mezzanine: 0.6, loft: 1.5 }
         },
         // ステージ 5（2026-12-18）：城門前＝城壁の塔と、塔の上の渡り橋（空中回廊）。2 枚の階層のマップは、上の階と重なるので高い塔は出さない
-        brothel: { gate: { skyBridge: 6, terrace: 0.7 } }
+        brothel: { gate: { skyBridge: 6, terrace: 0.7, yagura: 1.4 } },
+        // エクストラ 1 東洋の町（2026-12-28）：温泉街＝石段と火の見櫓・太鼓橋／宿＝床の間の高座・中二階／薬屋の通り＝櫓／桜の庭＝石垣の段と、花見の桟敷／湖畔＝見張り台
+        onsen: { terrace: 1.6, bridge: 1.4, yagura: 2, mezzanine: 1, dais: 1, ziggurat: 0.4 },
+        inn: { dais: 2, mezzanine: 1.4, loft: 0.8 },
+        apothecary: { yagura: 2, dais: 1.4, loft: 0.6, mezzanine: 0.6 },
+        sakura: { terrace: 2, dais: 1.2, yagura: 1.6, ziggurat: 1, bridge: 1.2 },
+        lakeside: { yagura: 2.6, dais: 1.4, terrace: 1, bridge: 0.6 },
+        // エクストラ 2 サキュバス学園（2026-12-28）：運動場＝観客席と指令台・体育館の舞台／プール＝監視台と日光浴の台／食堂＝中二階のカフェ／図書室＝書架の中二階と渡り廊下／寮の裏庭＝石段と鐘つき堂
+        classWing: { dais: 2, loft: 0.8 },
+        clinicLab: { dais: 1.6, mezzanine: 1.2, loft: 0.8 },
+        gymField: { terrace: 2.6, yagura: 2, dais: 1.4, bridge: 0.5 },
+        poolBeach: { yagura: 3, dais: 1.6, terrace: 1 },
+        canteen: { mezzanine: 2.6, dais: 1.2, imperial: 0.6, loft: 0.4 },
+        bookMusic: { mezzanine: 2.6, loft: 1.4, bridge: 1.8, dais: 0.8, skyBridge: 2, imperial: 0.8 },
+        dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 }
       },
       // 2026-12-18 ステージ 2：木の上の吊り橋（2 つの空き地のふちの岩の塔を、森の上で結ぶ。dungeon/terrainRelief.js の canopyBridge）。地形ごとの出る確率。
       //   お花畑・ボスの庭は平らなまま（高い構造は出さない）
-      canopyBridge: { forest: 0.75, meadow: 0.45, riverside: 0.4, plaza: 0.6, rain: 0.55 },   // 2026-12-18 ステージ 3：屋上の渡り橋（広場・裏通り。建物の屋根の上を、塔から塔へ）
-      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1 },
-      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4 },
-      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7 },
+      canopyBridge: { forest: 0.75, meadow: 0.45, riverside: 0.4, plaza: 0.6, rain: 0.75, apothecary: 0.7, onsen: 0.4, classWing: 0.5, slum: 0.4 },   // 2026-12-28：東洋の町・学園の、屋根から屋根への渡り橋も   // 2026-12-18 ステージ 3：屋上の渡り橋（広場・裏通り。建物の屋根の上を、塔から塔へ）
+      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1, east: 1, academy: 1 },
+      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4, east: 2, academy: 2 },
+      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7, east: 4, academy: 4 },
       weights: {
         dungeon: { dais: 1, terrace: 1.2, arena: 1, ziggurat: 1, mezzanine: 1.2, bridge: 1.3, imperial: 1, loft: 1, chasm: 1.4 },   // chasm：奈落の裂け目と石橋（2026-12-10）
         meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
         district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
         brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
-        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.6, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 0.8 }
+        mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.6, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 0.8 },
+        east: {}, academy: {}   // 街区ごとの出やすさだけ（terrainMul）
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
@@ -933,7 +955,7 @@ export const BATTLE = {
       },
       comboTrial: { comboMul: 3, codexRp: 15, dungeon: { packSize: { min: 2, max: 2 }, enemiesPerFloor: { min: 4, max: 6, perFloor: 2 } } },
       edgeCorridor: { edgeSecMul: 2, exitEdgeHabit: 1 },
-      darkness: { fovRadius: 3, smellBase: 3, smellPerDensity: 0.012, smellMax: 14 },
+      darkness: { fovRadius: 4, smellBase: 3, smellPerDensity: 0.012, smellMax: 14 },
       attrFloor: { resistDrop: 30, exitRecover: 4 },
       bigHall: { layout: 'hall', hallW: 40, hallH: 26, rubMul: 3, rubMaxActiveAdd: 2, dungeon: { enemiesPerFloor: { min: 7, max: 9, perFloor: 1 }, packSize: { min: 2, max: 3 }, enemyMinDistance: 6 } },
       lureFloor: { specialTiles: { kind: 'lureMark', count: 10 }, rpPerMark: 6, rushRange: 8 },

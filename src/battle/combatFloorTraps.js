@@ -280,6 +280,7 @@ export const floorTrapMethods = {
     if (!sp) return null;
     const u = this.exp.spawnEnemy(sp, x, y);
     if (!u) return null;
+    u.enter = { how: 'magic', say: '' };   // 罠の魔法陣が、呼び出す
     u.lured = true;
     this.exp.refresh?.();
     const b = this.body(u);

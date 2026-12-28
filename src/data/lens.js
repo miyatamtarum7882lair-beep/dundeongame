@@ -11,37 +11,37 @@
 //   wide：広いにじみの割合（狭いにじみに足す）
 import { atmosKeyOf } from './atmosphere.js';
 
-/** 外：空と遠くの景色が見える。5 マス先から、しっかりぼかす */
-const OUT = { far: 5, soft: 2, deep: 3.6, spark: 0.4, bloom: 0.7, gate: 3, wide: 0.7 };
-/** 部屋の中：奥の壁が近い。6 マス先から、うすくぼかす（奥の部屋の様子は、だいたい分かる） */
-const IN = { far: 6, soft: 1.5, deep: 2.6, spark: 0.4, bloom: 0.6, gate: 3, wide: 0.7 };
+/** 外：空と遠くの景色が見える。6 マス先から、しっかりぼかす */
+const OUT = { far: 6, soft: 2, deep: 3.6, spark: 0.4, bloom: 0.7, gate: 3, wide: 0.7 };
+/** 部屋の中：奥の壁が近い。7 マス先から、うすくぼかす（奥の部屋の様子は、だいたい分かる） */
+const IN = { far: 7, soft: 1.5, deep: 2.6, spark: 0.4, bloom: 0.6, gate: 3, wide: 0.7 };
 const out = (o) => ({ ...OUT, ...o });
 const inn = (o) => ({ ...IN, ...o });
 
 /** ステージ → マップ（_ は、名前の無いマップ） */
 export const LENS = {
-  camp: { _: out({ far: 6, soft: 1.6, deep: 3 }) },
-  dungeon: { _: inn(), stone: inn(), prison: inn(), bath: inn({ bloom: 0.5 }), library: inn(), boss: inn({ far: 7 }) },
+  camp: { _: out({ far: 7, soft: 1.6, deep: 3 }) },
+  dungeon: { _: inn(), stone: inn(), prison: inn(), bath: inn({ bloom: 0.5 }), library: inn(), boss: inn({ far: 8 }) },
   meadow: {
-    _: out(), meadow: out(), forest: out({ soft: 2.2, deep: 4, spark: 0.35 }), riverside: out(), flowerField: out({ bloom: 0.6 }), boss: out({ far: 6 })
+    _: out(), meadow: out(), forest: out({ soft: 2.2, deep: 4, spark: 0.35 }), riverside: out(), flowerField: out({ bloom: 0.6 }), boss: out({ far: 7 })
   },
   district: {
     _: out(), plaza: out({ spark: 0.5, bloom: 0.75, vivid: true }), rain: out({ spark: 0.7, bloom: 1, gate: 2, wide: 0.8, vivid: true }), slum: out({ spark: 0.5 }),
-    club: inn({ spark: 0.6, bloom: 0.85, gate: 2, vivid: true }), tavern: inn({ bloom: 0.7 }), casino: inn({ far: 7, bloom: 0.7 })
+    club: inn({ spark: 0.6, bloom: 0.85, gate: 2, vivid: true }), tavern: inn({ bloom: 0.7 }), casino: inn({ far: 8, bloom: 0.7 })
   },
   mansion: {
     _: inn(), hall: inn(), bath: inn({ bloom: 0.5 }), shrine: out(), lab: inn({ bloom: 0.5 }), library: inn({ bloom: 0.5 }), garden: out(), greenhouse: inn({ bloom: 0.4 }),
     ballroom: inn(), music: inn(), chapel: inn({ bloom: 0.7 }), punish: inn({ bloom: 0.5 }), kitchen: inn({ bloom: 0.5 }), laundry: inn({ bloom: 0.5 }), portrait: inn(), clock: inn({ bloom: 0.5 }),
-    dining: inn(), dorm: inn(), throne: inn({ far: 7 })
+    dining: inn(), dorm: inn(), throne: inn({ far: 8 })
   },
   brothel: {
-    _: inn(), gate: out(), servants: inn({ bloom: 0.5 }), academy: inn({ bloom: 0.5 }), greatHall: inn({ far: 7 }), gallery: inn({ bloom: 0.5 }), milkery: inn(), overlook: inn({ bloom: 0.5 }),
-    corridor: inn(), mirrorHall: inn({ bloom: 0.5 }), throne: inn({ far: 7 })
+    _: inn(), gate: out(), servants: inn({ bloom: 0.5 }), academy: inn({ bloom: 0.5 }), greatHall: inn({ far: 8 }), gallery: inn({ bloom: 0.5 }), milkery: inn(), overlook: inn({ bloom: 0.5 }),
+    corridor: inn(), mirrorHall: inn({ bloom: 0.5 }), throne: inn({ far: 8 })
   },
-  east: { _: out(), onsen: out(), inn: inn({ bloom: 0.5 }), apothecary: out(), sakura: out({ bloom: 0.6 }), lakeside: out(), pavilion: out({ far: 6 }) },
+  east: { _: out(), onsen: out(), inn: inn({ bloom: 0.5 }), apothecary: out(), sakura: out({ bloom: 0.6 }), lakeside: out(), pavilion: out({ far: 7 }) },
   academy: {
     _: out(), classWing: inn({ bloom: 0.5 }), clinicLab: inn({ bloom: 0.5 }), gymField: out(), poolBeach: out({ bloom: 0.6 }), canteen: inn({ bloom: 0.5 }), bookMusic: inn({ bloom: 0.5 }),
-    dormShrine: out(), councilRoom: inn({ far: 7, bloom: 0.5 })
+    dormShrine: out(), councilRoom: inn({ far: 8, bloom: 0.5 })
   }
 };
 

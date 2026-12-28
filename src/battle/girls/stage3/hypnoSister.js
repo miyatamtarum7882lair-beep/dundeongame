@@ -62,7 +62,7 @@ function selfOffer(c, e) {
   e.hypnoEvent = true;
   const hb = c.body(c.exp.hero);
   c.fx({ type: 'wash', color: '#d9b8ff', alpha: 0.4, mode: 'full', life: 1.6, inSec: 0.3 });
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 120, text: '催眠 100……自分から、胸を押し付けてしまう', color: '#d9b8ff', size: 24, wobble: 0.08, life: 2.4 });
+  c.fx({ type: 'callout', se: ['thoughtDrift', 1.1], x: hb.x, y: c.head(c.exp.hero).y - 120, text: '催眠 100……自分から、胸を押し付けてしまう', color: '#d9b8ff', size: 24, wobble: 0.08, life: 2.4 });
   c.emit('log', 'girlNote', { text: `${e.name}の催眠に、完全にかかった……自分から胸を押し付けて、出してしまう` });
   const ok = c.startSoloScene([e], { skillId: 'hypBig', skillName: '自分から出す', kind: 'skill' });
   if (!ok) e.hypnoEvent = false;

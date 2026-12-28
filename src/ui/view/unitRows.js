@@ -220,6 +220,7 @@ export const unitRowMethods = {
 
   /** キャラの足もとの高さ（2026-12-03）：歩いているあいだは、前のマスと次のマスの高さのあいだを、なめらかに。d：{ unit, feet } */
   unitLift(map, d) {
+    if (d.pose) return d.pose.lift;   // 梯子の途中・落ちている途中（view/vertMotion.js）
     const u0 = d.unit;
     const T0 = this.B.tile.size;
     const PCq = this.B.render.persp;
@@ -331,6 +332,7 @@ export const unitRowMethods = {
       const v = this.viewFor(d.unit);
       v.x = q.x;
       v.y = q.y;
+      if (d.pose && !u0.cloaked) this.vertShadow(g, d, camX, camY);
       this._drawn?.push({ unit: u0, v, q: { x: q.x, y: q.y, s: q.s } });
       if (u0 === exp.hero) this._heroBox = { x: q.x, y: q.y, s: q.s, row: Math.round(d.feet.y / this.B.tile.size - 1), lift };   // 2026-12-18：主人公の姿の窓（手前の行の段・壁が隠さないように。heroWindowDraw）
       if (lvDiff && !d.unit.cloaked && map.isVisible(d.unit.tx, d.unit.ty)) glInBox(unitBox(d.unit, q, this.B), () => drawLevelMark(g, q, lvDiff, time, this.B.tile.size));
@@ -340,7 +342,7 @@ export const unitRowMethods = {
       const wk = wf ? (nowS - wf.at) / wf.dur : -1;
       const gl = d.unit.glide?.slide ? d.unit.glide : null;
       const sk = gl ? (nowS - gl.at) / gl.dur : -1;
-      // 2026-12-17：いきなり現れた子（分身・召喚など。battle/combatAppear.js）：光の柱が立ち、柱の中で、細い姿から、ふわっと結ばれる（約 2 秒）
+      // 途中から出てきた子（分身・召喚・物の陰・草・水・天井……。battle/combatAppear.js）
       const af = d.unit.appearFx;
       const ak = af ? (nowS - af.at) / af.dur : -1;
       if (af && ak >= 1) d.unit.appearFx = null;
@@ -376,24 +378,8 @@ export const unitRowMethods = {
           this.drawUnitBody(g, d, v, exp, time);
         }
         g.restore();
-      } else if (ak >= 0 && ak < 1) {
-        const colM = Math.min(1, Math.max(0, (ak - 0.08) / 0.25)) * Math.min(1, (1 - ak) / 0.3);
-        drawWarpColumn(g, q, af.color ?? '#ff9fd0', colM, time);
-        const e = Math.max(0, Math.min(1, (ak - 0.38) / 0.4));
-        if (e > 0) {
-          const es = 1 - (1 - e) * (1 - e);
-          g.save();
-          g.globalAlpha *= e * nearFade;
-          g.translate(q.x, q.y); g.scale(q.s * (0.08 + 0.92 * es), q.s * (1 + 0.3 * (1 - es))); g.translate(-q.x, -q.y - 26 * (1 - es));
-          this.drawUnitBody(g, d, v, exp, time);
-          if (e < 1) {   // 結ばれるまでは、光をまとう（足し合わせで、白っぽく光る）
-            g.globalCompositeOperation = 'lighter';
-            g.globalAlpha = 0.55 * (1 - e) * nearFade;
-            this.drawUnitBody(g, d, v, exp, time);
-          }
-          g.restore();
-        }
-      } else if (wk >= 0 && wk < 1) {
+      } else if (ak >= 0 && ak < 1) this.drawEntrance(g, d, v, q, af, ak, exp, time, camX, camY, lift, nearFade);   // 途中から出てきた子（2026-12-28。ui/view/enterMotion.js）
+      else if (wk >= 0 && wk < 1) {
         // 2026-12-13：〜WARP_OUT：細く・薄く・浮きあがって消える／あいだ：光の玉になって飛ぶ（ハートの尾）／WARP_IN〜：光の柱の中から、細い姿が戻る
         const fly = wk >= WARP_OUT && wk < WARP_IN;
         const m = fly ? 1 : wk < WARP_OUT ? Math.min(1, wk / (WARP_OUT * 0.9)) : Math.min(1, (1 - wk) / ((1 - WARP_IN) * 0.85));

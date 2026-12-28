@@ -72,6 +72,7 @@ const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街�
 const TERRAIN_TALLY = {};
 const COMBO_NAMES = {};   // 組み合わせ技の名前ごとの回数   // 街区・出口の条件ごとの、着いた回数と負けた回数
 const DEBUG = Boolean(opt('debug', false));
+const PHASES = [];   // 相手の番の長さ（秒）。画面でまつ時間
 const watcher = args.includes('--check') ? createWatch() : null;
 const ALLIES = args.includes('--allies');
 const SKILLS = Boolean(opt('skills', false));
@@ -264,6 +265,11 @@ function runOnce(save, index) {
   const input = { heldCodes: new Set(), pointer: {}, isDown: () => false, drain: () => [], drainRaw: () => [] };
   const limit = MINUTES * 60;
   const watch = watcher?.start({ exp, combat, save, run: index + 1 });
+  const trail = [];
+  const casts = [], start0 = combat.director.begin.bind(combat.director);
+  if (DEBUG) combat.director.begin = (q) => { casts.push(`${stat.sec.toFixed(1)}:${q.payload?.enemy?.name ?? ''}:${q.payload?.skillId ?? q.stage?.name}(${q.endAt.toFixed(1)})`); if (casts.length > 24) casts.shift(); return start0(q); };
+  let phaseSec = 0;
+  let hang = 0;   // 相手の番が、終わらないまま過ぎた秒（--debug。2026-12-28）
   while (!ended && stat.sec < limit) {
     stat.sec += DT;
     tally?.tick(DT);
@@ -317,8 +323,19 @@ function runOnce(save, index) {
     stat.maxDensity = Math.max(stat.maxDensity, combat.expDensity());
     stat.peakLevel = Math.max(stat.peakLevel, save.currentRun.hero.level ?? 1);
     stat.turns = exp.turnCount;
+    if (!combat.bound && !combat.choice && !combat.solo && !combat.climax.isClimax() && !combat.defeated) {   // 相手の番の長さ（動けるときの、待ち時間。2026-12-28）
+      if (exp.enemyPhase) phaseSec += DT;
+      else if (phaseSec > 0) { PHASES.push(phaseSec); (stat.phases ??= []).push(+phaseSec.toFixed(2)); phaseSec = 0; }
+    }
+    if (DEBUG) {
+      hang = exp.enemyPhase && !combat.bound && !combat.choice && !combat.solo && !combat.climax.isClimax() && !combat.defeated ? hang + DT : 0;
+      if (hang > 90) { const q = combat.director.current; console.log(`\n[番が止まった] ${hang.toFixed(0)} 秒・演出=${JSON.stringify(q && { skill: q.payload?.skillId, age: q.age, end: q.endAt, stage: q.stage })}・列=${combat.director.queue.length}・番の中=${exp.enemyPhase.index}/${exp.enemyPhase.units.length}・始めた技 ${casts.join(' ')}・舞台=${JSON.stringify(combat.stage.current ?? null)}・挟み=${Boolean(combat.sandwich)}・${exp.map.stageId} ${stat.floor} 階 ${exp.turnCount} 番`); process.exitCode = 1; break; }
+    }
+    if (DEBUG && trail.at(-1)?.[0] !== exp.turnCount) { trail.push([exp.turnCount, exp.hero.tx, exp.hero.ty, Math.round(stat.sec), combat.bound ? '拘' : combat.climax.isClimax() ? '絶' : '']); if (trail.length > 60) trail.shift(); }   // 足取り（2026-12-28）
   }
   if (DEBUG && !ended) {
+    console.log(`\n足取り（番:x,y@秒）${trail.map((q) => `${q[0]}:${q[1]},${q[2]}@${q[3]}${q[4]}`).join(' ')}`);
+    console.log(`  見えている敵=${JSON.stringify(exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && exp.map.isVisible(u.tx, u.ty)).map((u) => [u.name, u.tx, u.ty, Math.round(u.hp), Math.round(u.maxHp ?? 0)]))}`);
     const h = exp.hero;
     const near = exp.units.filter((u) => u !== h && Math.max(Math.abs(u.tx - h.tx), Math.abs(u.ty - h.ty)) <= 1).map((u) => `${u.kind}:${u.name}`);
     console.log(`
@@ -675,6 +692,10 @@ if (Object.keys(PLOT_TALLY).length) console.log(`組み合わせの企み：${Ob
 if (PERSONA) {
   const { summary, printSummary } = await import('./sim/tally.mjs');
   printSummary(summary(stats));
+}
+if (PHASES.length) {
+  const l = [...PHASES].sort((a, b) => a - b), q = (k) => l[Math.min(l.length - 1, Math.floor(l.length * k))].toFixed(1);
+  console.log(`相手の番の長さ（秒。早送りなし）：中央 ${q(0.5)}・上位 10% ${q(0.9)}・上位 1% ${q(0.99)}・最大 ${l.at(-1).toFixed(1)}・10 秒より長い ${((100 * l.filter((v) => v > 10).length) / l.length).toFixed(2)}%（${l.length} 番）`);
 }
 if (JSON_OUT) {
   fs.writeFileSync(String(JSON_OUT), JSON.stringify(stats, null, 2));

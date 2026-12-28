@@ -154,7 +154,10 @@ export const DISPLAY = {
   bgm: {
     threatFrom: 0.3,   // 危険度がこれ以上で、緊張の層（core/bgm.js。2026-11-29）
     fadeSec: 1.2, synthWhileLoading: true, layerGain: 0.9, layerBpm: 76,   // BGM の切り替えのフェード（曲は public/assets/bgm/<explore|bound>.ogg など）。layer*：状況で重ねる音
-    aheadSec: 1.1, layerAheadSec: 0.8 },   // 2026-12-25：この秒数だけ先まで、音を予約しておく（画面の処理が止まっても、曲が途切れない）
+    aheadSec: 1.1, layerAheadSec: 0.8,   // 2026-12-25：この秒数だけ先まで、音を予約しておく（画面の処理が止まっても、曲が途切れない）
+    // 2026-12-28：音の作り置き（core/bgm/noteBank.js）。batchSec：1 回に書き出す秒・keepSec：覚えておく合計の秒・waitSec：はじめの音がそろうのを待つ、いちばん長い秒
+    //   resumeSec：この秒数より前に、同じマップの曲が鳴っていたら、その続きから（拘束されるたびに頭から鳴り直さない）・glue：全部の曲をまとめるコンプ
+    bank: true, batchSec: 12, keepSec: 560, waitSec: 1.2, resumeSec: 90, glue: { threshold: -22, ratio: 2.2 } },
   footsteps: { enemyRange: 6, enemyIntervalSec: 0.08 },
   // 緊迫感（2026-11-29。battle/combatThreat.js・ui/offscreenCues.js）
   //   危険度 = 気づいて迫ってくる子 awareW × (近いほど 1。range マスで 0) ＋ 遠距離攻撃を構えている子 aimW ＋ 我慢が mpFrom を切ったぶん mpW（0〜1）

@@ -159,7 +159,7 @@ export function lickBoth(c, e, cur = curOf(c, e) ?? c.bmLick) {
   if (!u) return false;
   u.bmLickT = 0;
   if (!lickAim(c, u, { fast: true })) return false;
-  if (e && c.exp.units.includes(e)) c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 66, text: 'もう片方の耳、あいてるよ♡', color: colOf(e), size: 15, life: 1.4, rise: 6 });
+  if (e && c.exp.units.includes(e)) c.fx({ type: 'callout', se: ['whisperPosho', 0.8], x: c.body(e).x, y: c.head(e).y - 66, text: 'もう片方の耳、あいてるよ♡', color: colOf(e), size: 15, life: 1.4, rise: 6 });
   return true;
 }
 
@@ -175,7 +175,7 @@ function lickStart(c, e, cur) {
   c.fx({ type: 'burst', x: ear.x, y: ear.y, shapes: ['lips', 'heart'], colors: [colOf(e), '#ffd6ec', '#ffffff'], count: 18, speed: [40, 140], size: [5, 10], life: 0.8, gravity: -20, glow: true });
   c.fx({ type: 'ring', x: ear.x, y: ear.y, r: 34, color: colOf(e), width: 4, alpha: 0.9, life: 0.6 });
   c.fx({ type: 'wash', color: colOf(e), alpha: 0.26, mode: cur.side === 'R' ? 'right' : 'left', life: 1.0, inSec: 0.05 });
-  if (!isStereo(c)) c.fx({ type: 'callout', x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 100, text: name + '耳を、遠くからなめられている……', color: colOf(e), size: 19, life: 1.8, wobble: 0.06 });   // ふたり目のときは、ふたりがかりの札だけ（重なる）
+  if (!isStereo(c)) c.fx({ type: 'callout', se: ['tasteLick', 0.8], x: c.body(c.exp.hero).x, y: c.head(c.exp.hero).y - 100, text: name + '耳を、遠くからなめられている……', color: colOf(e), size: 19, life: 1.8, wobble: 0.06 });   // ふたり目のときは、ふたりがかりの札だけ（重なる）
   c.emit('earKissMark', { side: cur.side });
   c.emit('log', 'girlNote', { text: `${e.name}の遠隔耳舐め魔法：${name}耳をなめられている。ずっと続く（彼女を叩くか、見えないところ・遠くへ離れると途切れる。途切れても、またかけ直してくる）` });
   say(c, e, 'lickHit');
@@ -246,7 +246,7 @@ export function lickEnd(c, e, how) {
 function earClimax(c, e) {
   if (c.bound || c.solo || c.defeated || !c.exp.units.includes(e)) return;
   const hb = c.body(c.exp.hero);
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 140, text: '耳だけで……果てさせられる', color: colOf(e), size: 26, life: 2.2, wobble: 0.12 });
+  c.fx({ type: 'callout', se: ['thoughtDrift', 1], x: hb.x, y: c.head(c.exp.hero).y - 140, text: '耳だけで……果てさせられる', color: colOf(e), size: 26, life: 2.2, wobble: 0.12 });
   c.emit('log', 'girlNote', { text: `${e.name}に、耳をなめられただけで果てた（耳イキ）` });
   say(c, e, 'earClimax');
   c.bmLick = null;

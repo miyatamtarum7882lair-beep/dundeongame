@@ -152,6 +152,7 @@ export const enemySynergyMethods = {
         this.exp.noTwin = false;
       }
       if (!r) continue;
+      r.enter = { how: 'wake' };   // 手を引かれて、起き上がる
       r.hp = Math.max(1, Math.round(r.maxHp * S.reviveHp));
       r.lured = true;
       r.synRevived = true;

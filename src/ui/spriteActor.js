@@ -28,6 +28,7 @@ export class SpriteActor {
     this.facing = 'down';      // 'down' | 'up' | 'left' | 'right'
     this.diag = null;          // 斜めを向いているとき 'down'（手前）| 'up'（奥）。facing は、横のまま（斜めの絵 walk_diag_* が無い子は、横の絵。2026-12-26）
     this.moving = false;
+    this.climb = null;         // 梯子につかまっている・落ちている（2026-12-28。ui/view/vertMotion.js）：{ rung いくつめの横木か, air 宙にいるか }
     this.time = 0;
     this.walkTime = 0;
     this.gait = null;          // 歩き（gaitStep）：{ x, y いまの場所, leg 出している足 0/1, d この 1 歩で進んだマス, t この 1 歩の秒, rest 止まってからの秒 }
@@ -238,13 +239,13 @@ export class SpriteActor {
   /** まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ */
   lifeNow() {
     const a = this.action;
-    if (this.still || this.moving || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
+    if (this.still || this.moving || this.climb || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
     return this.life.at(this.time);
   }
 
   /** 立ち方の、頭と腰の動き（2026-12-26。ui/standMove.js）。立って、何もしていないあいだだけ */
   leanNow() {
-    if (this.still || this.moving || this.action || this.leap) return null;
+    if (this.still || this.moving || this.climb || this.action || this.leap) return null;
     return standMove(this.id, this.facing === 'up' ? 'up' : this.facing === 'down' ? 'front' : 'side', this.time, this.stood, this.life.seed);
   }
 
@@ -253,7 +254,7 @@ export class SpriteActor {
     const fx = Math.round(this.x);
     const fy = Math.round(this.y);
 
-    if (!this.noShadow) {   // noShadow：水たまり・鏡に映った姿（2026-12-17。ui/dungeonRealism.js）には、足もとの影を描かない
+    if (!this.noShadow && !this.climb) {   // noShadow：水たまり・鏡に映った姿（2026-12-17。ui/dungeonRealism.js）には、足もとの影を描かない
       g.save();
       g.fillStyle = 'rgba(0, 0, 0, 0.3)';
       g.beginPath();
@@ -304,6 +305,10 @@ export class SpriteActor {
       } else {
         offY = -Math.round(Math.sin(p * Math.PI) * 8);
       }
+    } else if (this.climb) {   // 横木を 1 本上がるごとに、手足を替える。落ちるあいだは、足を開いたまま
+      const r = sheet.meta.tags[this.walkTag(sheet.meta.tags)];
+      frame = r ? Math.min(r.to, r.from + (this.climb.air || this.climb.rung % 2 ? 1 : 3)) : this.standingFrame(sheet);
+      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip ? -1 : 1) + (this.climb.air ? 0 : this.climb.rung % 2 ? 1.5 : -1.5);
     } else if (this.moving) {
       frame = this.walkFrame(sheet);
       offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip ? -1 : 1);   // コマごとの左右のずれを戻す（tools/sprite-walk.mjs）

@@ -103,7 +103,7 @@ export const eastMethods = {
   sealRelease(girl, why) {
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: why === 'peel' ? '札が、はがされた……！' : '札が、はがれた……！', color: '#ff4fa3', size: 24, life: 2.0, wobble: 0.08 });
+    this.fx({ type: 'callout', se: ['sealTear', 0.9], x: hb.x, y: this.head(hero).y - 120, text: why === 'peel' ? '札が、はがされた……！' : '札が、はがれた……！', color: '#ff4fa3', size: 24, life: 2.0, wobble: 0.08 });
     this.fx({ type: 'heartBurst', x: hb.x, y: hb.y - 30, size: 240, life: 1.0 });
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 1.2, inSec: 0.1 });
     this.emit('huntEvent', { k: '札' });

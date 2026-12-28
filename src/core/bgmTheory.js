@@ -1,5 +1,5 @@
 // File: src/core/bgmTheory.js
-// BGM の楽譜の読み方（2026-12-15：全部の曲を作り直したときに、書きやすいように）。
+// BGM の楽譜の読み方（2026-12-15：全部の曲を作り直したときに、書きやすいように。2026-12-28：部分の厚さ（level）・調をずらす（shift））。
 //   和音は名前で書く（'Em9' 'Cmaj7' 'D/F#' 'B7b9'）。声部は、前の和音から近い形をえらぶ（なめらかに動く）
 //   旋律は「音名:長さ」（長さは 8 分音符の数。0.5 で 16 分音符。r は休み。| は小節の区切り：長さを確かめる）
 //   曲は、部分（sections：I 前奏・A・B…）を form の順に並べる。loopFrom から後ろをくり返す（前奏は 1 回だけ）
@@ -31,13 +31,14 @@ const QUALITY = {
 const QUAL_RE = Object.keys(QUALITY).filter(Boolean).sort((a, b) => b.length - a.length).map((q) => q.replace(/[#]/g, '\\#')).join('|');
 const CHORD_RE = new RegExp(`^([A-G][#b]?)(${QUAL_RE})?(?:/([A-G][#b]?))?$`);
 
-/** 和音の名前 → { pc（根音）, iv（根音からの半音）, bass（低音の音の名前の pc）, pcs（含む音の pc） } */
-export function parseChord(sym) {
+/** 和音の名前 → { pc（根音）, iv（根音からの半音）, bass（低音の音の名前の pc）, pcs（含む音の pc） }。shift：半音ずらす */
+export function parseChord(sym, shift = 0) {
   const m = CHORD_RE.exec(sym);
   if (!m) throw new Error(`bgm: bad chord ${sym}`);
-  const pc = pcOf(m[1]);
+  const move = (x) => (x + shift + 24) % 12;
+  const pc = move(pcOf(m[1]));
   const iv = QUALITY[m[2] ?? ''];
-  const bass = m[3] ? pcOf(m[3]) : pc;
+  const bass = m[3] ? move(pcOf(m[3])) : pc;
   return { sym, pc, iv, bass, pcs: [...new Set(iv.map((x) => (pc + x) % 12))] };
 }
 
@@ -112,7 +113,7 @@ function parseBar(text, meter) {
 
 /**
  * 曲の設計図：小節ごとに、どの部分の何小節目か・和音（声部つき）・旋律（16 分の位置ごと）。
- *   song：{ meter, sections: { id: { chords: 'A | B | ...', melody?, counter?, play? } }, form: ['I', 'A', ...], loopFrom? }
+ *   song：{ meter, sections: { id: { chords: 'A | B | ...', melody?, counter?, shift? } }, form: ['I', 'A', ...] か [{ id, level }, ...], loopFrom? }
  */
 export function buildPlan(song) {
   const meter = song.meter ?? 4;
@@ -131,32 +132,33 @@ export function buildPlan(song) {
       for (const n of m.notes) {
         const st = Math.round(n.at * 2);
         if (!at.has(st)) at.set(st, []);
-        at.get(st).push({ midi: n.midi, len: n.len * 2 });
+        at.get(st).push({ midi: n.midi + (s.shift ?? 0), len: n.len * 2 });
       }
       lines[key] = at;
     }
-    secs[id] = { id, bars, lines, play: s.play ?? null, total: bars.length };
+    secs[id] = { id, bars, lines, shift: s.shift ?? 0, total: bars.length };
   }
   const form = song.form ?? Object.keys(song.sections);
   const loopFrom = song.loopFrom ?? 0;
   const barsOut = [];
   let prev = null;
   let introBars = 0;
-  form.forEach((id, fi) => {
+  form.forEach((part, fi) => {
+    const id = part.id ?? part;
     const s = secs[id];
     if (!s) throw new Error(`bgm: no section ${id}`);
     if (fi < loopFrom) introBars += s.total;
     s.bars.forEach((bar, bi) => {
       let beat = 0;
       const chords = bar.map((g) => {
-        const c = parseChord(g.sym);
+        const c = parseChord(g.sym, s.shift);
         const tones = voiceChord(c, prev);
         prev = tones;
         const ch = { ...c, start: Math.round(beat * 4), tones, root: bassMidi(c) };
         beat += g.beats;
         return ch;
       });
-      barsOut.push({ sec: s, barInSec: bi, last: bi === s.total - 1, chords, sectionStart: bi === 0 });
+      barsOut.push({ sec: s, barInSec: bi, last: bi === s.total - 1, chords, sectionStart: bi === 0, level: part.level ?? 3 });
     });
   });
   return {

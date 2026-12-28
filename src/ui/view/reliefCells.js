@@ -6,7 +6,10 @@ import { CASTLE_MAPS } from '../../data/castleMaps.js';
 import { reliefStyleOf } from '../relief/styles.js';
 import { raisedGL, faceOf } from '../relief/raised.js';
 import { stairGL, ladderGL } from '../relief/stair.js';
-import { glSnap } from '../glScene.js';
+import { dressBoxGL, stairRailGL } from '../relief/dress.js';
+import { frameCellGL, frameRoofGL } from '../relief/frameDeck.js';
+import { frameStyleOf } from '../../data/reliefDress.js';
+import { glSnap, glFx, glSceneActive } from '../glScene.js';
 import { persp } from '../perspective.js';
 import { tileHash } from '../mapRealism.js';
 import { bathRoomAt } from '../bath3d.js';
@@ -36,6 +39,20 @@ function sameStair(map, st, x, y) {
   return Boolean(n && !n.ladder && n.dx === st.dx && n.dy === st.dy && n.top === st.top);
 }
 
+/** 続いている段の、いちばん上・いちばん下か（head・foot）と、ぜんぶの高さ（段の数） */
+function flightOf(map, st, x, y) {
+  let top = st.top, bot = st.bot, up = 0, down = 0;
+  for (let k = 1; k < 12; k++) { const n = inside(map, x - st.dx * k, y - st.dy * k) ? stairAt(map, x - st.dx * k, y - st.dy * k) : null; if (!n || n.ladder || n.dx !== st.dx || n.dy !== st.dy || n.bot !== top) break; top = n.top; up++; }
+  for (let k = 1; k < 12; k++) { const n = inside(map, x + st.dx * k, y + st.dy * k) ? stairAt(map, x + st.dx * k, y + st.dy * k) : null; if (!n || n.ladder || n.dx !== st.dx || n.dy !== st.dy || n.top !== bot) break; bot = n.bot; down++; }
+  return { head: !up, foot: !down, rise: top - bot };
+}
+/** 段の片がわに、手すりを付けるか：となりが、段より低い床（壁・高い床・段の続きなら、付けない） */
+function railSide(map, st, x, y, dx, dy) {
+  if (sameStair(map, st, x + dx, y + dy)) return false;
+  const h = floorBeside(map, x, y, dx, dy);
+  return h != null && h <= st.bot;
+}
+
 export const reliefCellMethods = {
   /** そのマスの、高い所の作り（材料と色） */
   reliefAt(map, exp, x, y, kind, RH) {
@@ -58,6 +75,8 @@ export const reliefCellMethods = {
     const T = this.B.tile.size;
     const i = y * map.w + x;
     const lv = levelAt(map, x, y);
+    const fr = map.frames?.get(i);
+    if (fr) return this.frameBoxGL(map, fr, x, y, camX, camY, RH, alpha);   // 骨組みの台（櫓・見張り台。2026-12-28）
     // 手すり・置き物の下：となりの床の絵を借りる
     let src = [x, y];
     if (map.deco[i] === DECO.RAIL || map.tiles[i] === TILE.WALL) {
@@ -72,10 +91,58 @@ export const reliefCellMethods = {
     const nb = (dx, dy) => { const h = floorBeside(map, x, y, dx, dy); return h != null && h < lv ? Math.max(0, h) * RH : null; };
     const corner = (dx) => !solid(map, x + dx, y + 1) && standTop(map, x + dx, y + 1) < lv;   // ななめ手前：段なら、段の上の高さで（段の上のふちに、石のかけらを置かない）
     const n = nb(0, -1), s = nb(0, 1), w = nb(-1, 0), e = nb(1, 0);
-    return raisedGL(persp, x * T - camX, y * T - camY, T, lv * RH, this.reliefAt(map, exp, x, y, kind, RH), {
-      cap, base: { s, w, e }, edge: { n: n != null, s: s != null, w: w != null, e: e != null, sw: corner(-1), se: corner(1) },
-      v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint: map.visible[i] ? LIT : DIM, lift: 1 + Math.min(0.12, lv * 0.02)
+    const style = this.reliefAt(map, exp, x, y, kind, RH), tint = map.visible[i] ? LIT : DIM;
+    const edge = { n: n != null, s: s != null, w: w != null, e: e != null, sw: corner(-1), se: corner(1) };
+    const ok = raisedGL(persp, x * T - camX, y * T - camY, T, lv * RH, style, {
+      cap, base: { s, w, e }, edge, v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint, lift: 1 + Math.min(0.12, lv * 0.02)
     });
+    if (!ok || !style.dress || alpha < 0.5 || lv <= 0 || map.deco[i] === DECO.RAIL) return ok;
+    // 仕上げ（2026-12-28。ui/relief/dress.js）：柱形・くぼみ・ふちの囲い。梯子の付く所は、開けておく
+    const lad = (dx, dy) => Boolean(inside(map, x + dx, y + dy) && stairAt(map, x + dx, y + dy)?.ladder);
+    const south = inside(map, x, y + 1) ? stairAt(map, x, y + 1) : null;
+    const goes = (dx) => !solid(map, x + dx, y) && !stairAt(map, x + dx, y) && levelAt(map, x + dx, y) === lv && (floorBeside(map, x + dx, y, 0, 1) ?? 99) < lv;
+    dressBoxGL(persp, x * T - camX, y * T - camY, T, lv * RH, style, style.dress, {
+      edge, base: { s: s ?? 0, w: w ?? 0, e: e ?? 0 }, open: { n: lad(0, -1), s: lad(0, 1), w: lad(-1, 0), e: lad(1, 0), face: Boolean(south) }, run: { w: goes(-1), e: goes(1) }, tx: x, ty: y, lv, RH, alpha, tint
+    });
+    return ok;
+  },
+
+  /** 骨組みの台 1 マス（ui/relief/frameDeck.js） */
+  frameBoxGL(map, fr, x, y, camX, camY, RH, alpha) {
+    const T = this.B.tile.size, i = y * map.w + x;
+    const cam = (persp.tx + camX) / T - 0.5;
+    let lead = x;
+    for (let q = fr.x; q < fr.x + fr.w; q++) if (map.explored[y * map.w + q] && Math.abs(q - cam) > Math.abs(lead - cam)) lead = q;
+    const lad = (dx, dy) => Boolean(inside(map, x + dx, y + dy) && stairAt(map, x + dx, y + dy)?.ladder);
+    frameCellGL(persp, x * T - camX, y * T - camY, T, fr.top * RH, frameStyleOf(map.terrain ?? map.castleLook), {
+      x0: fr.x * T - camX, x1: (fr.x + fr.w) * T - camX, y0: fr.y * T - camY, y1: (fr.y + fr.h) * T - camY,
+      first: y === fr.y, last: y === fr.y + fr.h - 1, lead: x === lead, open: { n: lad(0, -1), s: lad(0, 1), w: lad(-1, 0), e: lad(1, 0) }
+    }, { alpha, tint: map.visible[i] ? LIT : DIM, seed: fr.x * 7 + fr.y * 3 + x });
+    return true;
+  },
+
+  /** 立つ子のあとに描くもの（2026-12-28）：東西の階段の手前の手すり・骨組みの台の屋根と手前の柱 */
+  reliefFrontRow(F, y, kind) {
+    const { map, exp, T, camX, camYt, RH, time } = F;
+    if (!map.height || y < 0 || y >= map.h || !glSceneActive() || (this.cellarK ?? 0) > 0.5) return;
+    const alpha = this._farCut?.(y) ?? 1, fog = this._farFog?.(y) ?? 0;
+    if (alpha <= 0.02) return;
+    for (let x = Math.max(0, F.xa); x <= Math.min(map.w - 1, F.xb); x++) {
+      const i = y * map.w + x;
+      if (!map.explored[i]) continue;
+      const tint = map.visible[i] ? LIT : DIM;
+      const st = map.deco[i] === DECO.STEPS ? stairAt(map, x, y) : null;
+      if (st && st.dx && st.bot >= 0 && railSide(map, st, x, y, 0, 1)) {
+        const D = this.reliefAt(map, exp, x, y, kind, RH).dress;
+        if (D?.rail) { glFx(y + 0.5, 1, fog); stairRailGL(persp, x * T - camX, y * T - camYt, T, RH, st, D, 'r', { ...flightOf(map, st, x, y), alpha, tint }); glFx(); }
+      }
+      const fr = map.frames?.get(i);
+      if (fr && y === fr.y + fr.h - 1 && (x === fr.x || !map.explored[y * map.w + fr.x])) {
+        glFx(y + 1.6, 1, fog);
+        frameRoofGL(persp, { x0: fr.x * T - camX, x1: (fr.x + fr.w) * T - camX, y0: fr.y * T - camYt, y1: (fr.y + fr.h) * T - camYt }, T, fr.top * RH, frameStyleOf(map.terrain ?? map.castleLook), { alpha, tint, time });
+        glFx();
+      }
+    }
   },
 
   /** 階段・梯子の 1 マスを GPU で */
@@ -84,7 +151,7 @@ export const reliefCellMethods = {
     const x0 = x * T - camX, y0 = y * T - camY;
     const tint = map.visible[y * map.w + x] ? LIT : DIM;
     const style = this.reliefAt(map, exp, x, y, kind, RH);
-    if (st.ladder) { ladderGL(persp, x0, y0, T, RH, st, style.ladder, { alpha, tint }); return; }
+    if (st.ladder) { this._ladderKind = style.ladder.kind; ladderGL(persp, x0, y0, T, RH, st, style.ladder, { alpha, tint }); return; }
     const at = (dx, dy) => (sameStair(map, st, x + dx, y + dy) ? undefined : floorBeside(map, x, y, dx, dy));   // undefined：同じ段の続き
     const px = (h) => (h == null ? null : h * RH);
     const W = at(-1, 0), E = at(1, 0), N = at(0, -1), S = at(0, 1);
@@ -94,5 +161,9 @@ export const reliefCellMethods = {
       low: { w: px(W), e: px(E), s: px(S) }, run: { l: l === undefined, r: r === undefined }, wall: { l: high(l), r: high(r) },
       v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint, noClip
     });
+    if (!style.dress?.rail || alpha < 0.5 || st.bot < 0) return;
+    // 手すり（2026-12-28）：東西の段の手前がわは、段に立つ子のあとに（reliefFrontRow）
+    const o = { ...flightOf(map, st, x, y), alpha, tint };
+    if (st.dy) { const [a, b] = persp.tx < x0 + T / 2 ? ['r', 'l'] : ['l', 'r']; for (const s of [a, b]) if (railSide(map, st, x, y, s === 'l' ? -1 : 1, 0)) stairRailGL(persp, x0, y0, T, RH, st, style.dress, s, o); } else if (railSide(map, st, x, y, 0, -1)) stairRailGL(persp, x0, y0, T, RH, st, style.dress, 'l', o);
   }
 };

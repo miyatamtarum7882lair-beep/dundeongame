@@ -199,6 +199,10 @@ console.log('stages / debuff glow: ok');
   for (const u of exp.units.filter((x) => x !== exp.hero)) exp.removeUnit(u);
   for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) map.tiles[y * map.w + x] = TILE.FLOOR;
   map.height?.fill(0);   // 2026-12-03：高低差のない平らな床で
+  map.columns = null;    // 2026-12-28：柱と、祭壇などの特別なマスも片づける（まっすぐの道に残ると、よけて斜めになる）
+  exp.walkHazardAt = () => null;   // 罠・ぬるぬるの床・泉なども、よけない
+  exp.specialTiles = [];
+  exp.terrain = [];
   map.deco?.fill(0);
   map.explored.fill(1);
   const hero = exp.hero;

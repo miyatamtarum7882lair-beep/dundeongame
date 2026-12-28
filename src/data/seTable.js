@@ -95,16 +95,16 @@ export const SE_TABLE = {
   climaxDrainGrind: { synth: 'climaxDrainGrind', gain: 0.95, spatial: true },
   climaxDrainMilk: { synth: 'climaxDrainMilk', gain: 0.95, spatial: true },
   impactBoom: { synth: 'impactBoom', gain: 0.85, spatial: true },
-  suctionSwell: { synth: 'suctionSwell', gain: 0.7, spatial: true },
+  suctionSwell: { synth: 'suctionSwell', gain: 1.19, spatial: true },
   sparkleFall: { synth: 'sparkleFall', gain: 0.7, spatial: false },
   heartBurst: { synth: 'heartBurst', gain: 0.7, spatial: true },
   descendSweep: { synth: 'descendSweep', gain: 0.8, spatial: false },
   kissDrain: { synth: 'kiss', gain: 0.9, spatial: true },
   kissAir: { synth: 'kiss', gain: 0.85, spatial: true },
   bustRub: { synth: 'rub', gain: 0.9, spatial: true },
-  hipStroke: { synth: 'stroke', gain: 0.9, spatial: true },
+  hipStroke: { synth: 'stroke', gain: 1.98, spatial: true },
   footPress: { synth: 'press', gain: 0.9, spatial: true },
-  breath: { synth: 'breath', gain: 0.8, spatial: true },
+  breath: { synth: 'breath', gain: 1, spatial: true },
   companionMoan: { synth: 'companionMoan', gain: 0.95, spatial: true },   // 仲間が捕まって吸われている：息と小さな声（2026-12-03。visceralSynth）
   npcTurnTick: { synth: 'npcTurnTick', gain: 0.8, spatial: false },   // NPC が捕まっているあいだの鼓動（2026-12-04。ui/npcTurnBanner.js）
   npcYourTurn: { synth: 'npcYourTurn', gain: 0.8, spatial: false },   // あなたの番が戻ってきた（NPC が捕まっているあいだ）
@@ -180,7 +180,7 @@ export const SE_TABLE = {
   skillBuff: { synth: 'skillBuff', gain: 0.9, spatial: false },   // スキルを得る・選ぶ（バフがかかったような音）
   autoGuard: { synth: 'autoGuard', gain: 0.9, spatial: true },
   // ---- 敵の固有技・状態異常・選択肢（enemySynth.js）----
-  heartPop: { synth: 'heartPop', gain: 0.8, spatial: true },
+  heartPop: { synth: 'heartPop', gain: 1.12, spatial: true },
   missWhoosh: { synth: 'missWhoosh', gain: 0.8, spatial: true },
   kissDrift: { synth: 'kissDrift', gain: 0.9, spatial: true },   // 投げキッスが近づいてくる合図（2026-12-25。battle/blownKiss.js）
   skillEvolve: { synth: 'skillEvolve', gain: 0.9, spatial: false },
@@ -205,22 +205,22 @@ export const SE_TABLE = {
   harpLullaby: { synth: 'harpLullaby', gain: 0.9, spatial: true },
   angelGaze: { synth: 'angelGaze', gain: 0.9, spatial: true },
   featherHug: { synth: 'featherHug', gain: 0.9, spatial: true },
-  pafuBounce: { synth: 'pafuBounce', gain: 0.9, spatial: true },
+  pafuBounce: { synth: 'pafuBounce', gain: 1.53, spatial: true },
   squeezeHug: { synth: 'squeezeHug', gain: 0.9, spatial: true },
-  gazeLock: { synth: 'gazeLock', gain: 0.9, spatial: true },
+  gazeLock: { synth: 'gazeLock', gain: 1.53, spatial: true },
   muchiPress: { synth: 'muchiPress', gain: 0.9, spatial: true },
   demonSteal: { synth: 'demonSteal', gain: 1.0 },     // 必殺技で、何かを吸い取られる
   demonAbsorb: { synth: 'demonAbsorb', gain: 0.9 },   // 吸い取った力を、自分のものにする
   thighSquish: { synth: 'thighSquish', gain: 0.9, spatial: true },
-  pamperPat: { synth: 'pamperPat', gain: 0.9, spatial: true },
+  pamperPat: { synth: 'pamperPat', gain: 2.52, spatial: true },
   countBell: { synth: 'countBell', gain: 0.9, spatial: true },
   repentToll: { synth: 'repentToll', gain: 0.9, spatial: true },
   featherConfess: { synth: 'featherConfess', gain: 0.9, spatial: true },
   musicBox: { synth: 'musicBox', gain: 0.9, spatial: true },
   dreamFloat: { synth: 'dreamFloat', gain: 0.9, spatial: true },
   markLock: { synth: 'markLock', gain: 0.9, spatial: true },
-  hunterKiss: { synth: 'hunterKiss', gain: 0.9, spatial: true },
-  homingHeart: { synth: 'homingHeart', gain: 0.9, spatial: true },
+  hunterKiss: { synth: 'hunterKiss', gain: 1.71, spatial: true },
+  homingHeart: { synth: 'homingHeart', gain: 1.89, spatial: true },
   // ---- 後半9体 ----
   ladyCurtsy: { synth: 'ladyCurtsy', gain: 0.9, spatial: true },
   ladyStepSe: { synth: 'ladyStepSe', gain: 0.9, spatial: true },
@@ -236,7 +236,7 @@ export const SE_TABLE = {
   heartStampSe: { synth: 'heartStampSe', gain: 0.9, spatial: true },
   whisperPosho: { synth: 'whisperPosho', gain: 0.9, spatial: true },
   insultGiggle: { synth: 'insultGiggle', gain: 0.9, spatial: true },
-  handDrain: { synth: 'handDrain', gain: 0.9, spatial: true },
+  handDrain: { synth: 'handDrain', gain: 1.22, spatial: true },
   chinaGong: { synth: 'chinaGong', gain: 0.9, spatial: true },
   punishSlap: { synth: 'punishSlap', gain: 0.9, spatial: true },
   kickWindup: { synth: 'kickWindup', gain: 0.9, spatial: false },   // 金的の構え（2026-12-15）
@@ -313,8 +313,8 @@ export const SE_TABLE = {
   kissLayer13: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
   lipSmack: { synth: 'kiss', gain: 0.9, spatial: true, clear: true },
   kissLayer: { synth: 'kiss', gain: 1.0, spatial: true, clear: true },
-  bindSuck: { synth: 'bindSuck', gain: 0.9, spatial: true, clear: true },
-  bindBuzz: { synth: 'bindBuzz', gain: 0.9, spatial: true },
+  bindSuck: { synth: 'bindSuck', gain: 1.62, spatial: true, clear: true },
+  bindBuzz: { synth: 'bindBuzz', gain: 1.13, spatial: true },
   bindHeavy: { synth: 'bindHeavy', gain: 1.0, spatial: true },
   fallSting: { synth: 'fallSting', gain: 1.0, spatial: false },
   backAttack: { synth: 'backAttack', gain: 1.0, spatial: true },
@@ -327,7 +327,7 @@ export const SE_TABLE = {
   climaxBurst: { synth: 'climaxStart', gain: 1.0, spatial: false },
   // 絶頂中にレベルが下がったとき（射精音）。climaxBurst と同じ wav（射精音1.wav）を使う
   climaxLevelDown: { file: 'climaxBurst', synth: 'climaxStart', gain: 1.0, spatial: false },
-  expDrained: { synth: 'expDrained', gain: 0.55, spatial: false },   // 2026-12-15：作り直して厚くなった分、0.8 → 0.55
+  expDrained: { synth: 'expDrained', gain: 0.83, spatial: false },   // 2026-12-15：作り直して厚くなった分、0.8 → 0.55
   levelDown: { synth: 'levelDown', gain: 1.0, spatial: false, maxSame: 2 },
   glyphHum: { synth: 'glyphHum', gain: 0.7, spatial: true },
   kittenTouch: { synth: 'kittenTouch', gain: 0.85, spatial: true },
@@ -338,7 +338,7 @@ export const SE_TABLE = {
   temptSuck: { synth: 'temptSuck', gain: 0.8, spatial: true },
   ribbonTouch: { synth: 'ribbonTouch', gain: 0.85, spatial: true },
   peachBreath: { synth: 'peachBreath', gain: 0.9, spatial: true },
-  sweetWhisper: { synth: 'sweetWhisper', gain: 0.9, spatial: true },
+  sweetWhisper: { synth: 'sweetWhisper', gain: 1.53, spatial: true },
   closeBreath: { synth: 'closeBreath', gain: 0.9, spatial: true },
   peachBreathHold: { synth: 'peachBreathHold', gain: 0.9, spatial: true },
   supremePeachBreath: { synth: 'supremePeachBreath', gain: 0.95, spatial: true },
@@ -351,9 +351,9 @@ export const SE_TABLE = {
   tailFeint: { synth: 'tailFeint', gain: 0.85, spatial: true },
   foxBackRub: { synth: 'foxBackRub', gain: 0.9, spatial: true },
   hipBounce: { synth: 'hipBounce', gain: 0.85, spatial: true },
-  charmPose: { synth: 'charmPose', gain: 0.9, spatial: true },   // 見せる技（ポーズ・魅了）：部位ごとの音（params.attr）（2026-12-01）
+  charmPose: { synth: 'charmPose', gain: 1.89, spatial: true },   // 見せる技（ポーズ・魅了）：部位ごとの音（params.attr）（2026-12-01）
   rub: { synth: 'rub', gain: 0.85, spatial: true },   // こする（拘束の拍）（2026-12-01）
-  stroke: { synth: 'stroke', gain: 0.8, spatial: true },   // なでる（拘束の拍）（2026-12-01）
+  stroke: { synth: 'stroke', gain: 1.52, spatial: true },   // なでる（拘束の拍）（2026-12-01）
   chupo: { synth: 'chupoSuck', gain: 0.85, spatial: true },   // ちゅぽっ（お茶うけ）（2026-12-01）
   flashbackHit: { synth: 'flashbackHit', gain: 0.9, spatial: false },   // 自分から触れてしまった（2026-12-01）
   bodyGrow: { synth: 'bodyGrow', gain: 0.85, spatial: true },   // 胸・お尻が育った（2026-12-01）
@@ -448,7 +448,7 @@ export const SE_TABLE = {
   companionSlurp: { synth: 'companionSlurp', gain: 0.9, spatial: true, maxSame: 2 },                // 仲間を吸う子の、ちゅるっ
   // 2026-12-11：主人公が失うときの音（core/lossSynth.js。鳴らす所は ui/lossAudio.js・lossPopup・ui/webMini.js）
   patienceThread: { synth: 'patienceThread', gain: 1.0, spatial: false, maxSame: 1, clear: true },   // 我慢が段（75・50・25・10%）を下へ越えた
-  patienceMelt: { synth: 'patienceMelt', gain: 0.75, spatial: false, maxSame: 2 },                  // 我慢が削れた（まとめて）
+  patienceMelt: { synth: 'patienceMelt', gain: 0.98, spatial: false, maxSame: 2 },                  // 我慢が削れた（まとめて）
   densityThicken: { synth: 'densityThicken', gain: 0.8, spatial: false, maxSame: 2 },               // 経験値が濃くなった（まとめて）
   densityTier: { synth: 'densityTier', gain: 1.0, spatial: false, maxSame: 1, clear: true },        // 濃さが倍率の段を越えた
   hpCrack: { synth: 'hpCrack', gain: 1.0, spatial: false, maxSame: 1, clear: true },                // HP が減った（絶頂のときだけ）
@@ -504,7 +504,7 @@ export const SE_TABLE = {
   heartFloat: { synth: 'heartFloat', gain: 0.85, spatial: false, maxSame: 2 },   // ハートが、ふわっ
   bustLand: { synth: 'bustLand', gain: 1, spatial: false, maxSame: 2 },   // 乳圧：ずしっ（ラテックスのきしみは、前からある latexSqueak）
   pafu: { synth: 'pafu', gain: 0.95, spatial: false, maxSame: 3 },   // ぱふっ
-  softSink: { synth: 'softSink', gain: 0.85, spatial: false, maxSame: 3 },   // むにゅ
+  softSink: { synth: 'softSink', gain: 1.61, spatial: false, maxSame: 3 },   // むにゅ
   pipeFlow: { synth: 'pipeFlow', gain: 0.85, spatial: false, maxSame: 2 },   // 枝管を流れる
   thighClamp: { synth: 'thighClamp', gain: 0.95, spatial: false, maxSame: 2 },   // 太もも：むにっ
   thighSqueeze: { synth: 'thighSqueeze', gain: 0.95, spatial: false, maxSame: 2 },   // きゅっ
@@ -529,5 +529,41 @@ export const SE_TABLE = {
   tubeSurge: { synth: 'tubeSurge', gain: 0.85, spatial: false, maxSame: 2 },   // 液面が、ぐぐっ
   liftPon: { synth: 'liftPon', gain: 0.9, spatial: false, maxSame: 3 },   // リフティング：ぽーん
   liftPoyon: { synth: 'liftPoyon', gain: 0.95, spatial: false, maxSame: 2 },   // 胸でトラップ：ぽよん
+  // 2026-12-28：足りなかった場面の音（core/synth/moments.js）
+  rungWood: { synth: 'rungWood', gain: 1.55, spatial: true, maxSame: 2 },   // 梯子の段（木）
+  rungMetal: { synth: 'rungMetal', gain: 0.95, spatial: true, maxSame: 2 },   // 梯子の段（鉄）
+  rungRope: { synth: 'rungRope', gain: 2.85, spatial: true, maxSame: 2 },   // 綱・蔓を握る
+  dropWhoosh: { synth: 'dropWhoosh', gain: 1.35, spatial: true },   // 飛び降りた
+  landHeavy: { synth: 'landHeavy', gain: 0.93, spatial: false },   // 着地（主人公）
+  landLight: { synth: 'landLight', gain: 1.19, spatial: true },   // 着地（女の子）
+  tumble: { synth: 'tumble', gain: 1.41, spatial: false },   // 転げ落ちた
+  overheadCreak: { synth: 'overheadCreak', gain: 4.21, spatial: true },   // 頭の上で、みしっ（飛び降りてくる前ぶれ）
+  callGirl: { synth: 'callGirl', gain: 2.16, spatial: true },   // 別の子を呼ぶ「ねーえ♡」
+  callReply: { synth: 'callReply', gain: 2.66, spatial: true },   // 遠くから「はぁい♡」
+  gatherSteps: { synth: 'gatherSteps', gain: 2.54, spatial: true },   // 駆けてくる足音
+  rustleOut: { synth: 'rustleOut', gain: 2.42, spatial: true },   // 草むらから
+  shadowStep: { synth: 'shadowStep', gain: 2.74, spatial: true },   // 物陰から
+  waterRise: { synth: 'waterRise', gain: 2.04, spatial: true },   // 湯・水から
+  curtainOut: { synth: 'curtainOut', gain: 1.84, spatial: true },   // 幕・カーテンのかげから
+  mirrorOut: { synth: 'mirrorOut', gain: 1.12, spatial: true },   // 鏡から
+  lockerOut: { synth: 'lockerOut', gain: 1.92, spatial: true },   // ロッカー・隠し戸から
+  bloomOut: { synth: 'bloomOut', gain: 1.21, spatial: true },   // 花から
+  mistForm: { synth: 'mistForm', gain: 1.71, spatial: true },   // 霧・香りから
+  clonePuff: { synth: 'clonePuff', gain: 1.62, spatial: true },   // 分身が消えた
+  legTangle: { synth: 'legTangle', gain: 0.96, spatial: false },   // 足がもつれる
+  faintNo: { synth: 'faintNo', gain: 0.8, spatial: false },   // 力が入らない
+  vineCoil: { synth: 'vineCoil', gain: 2.63, spatial: false },   // 巻きつかれた
+  critCharm: { synth: 'critCharm', gain: 0.77, spatial: false },   // 弱いところに、深く入った
+  meterTick: { synth: 'meterTick', gain: 1.33, spatial: false, maxSame: 2 },   // 印が増えた
+  thoughtDrift: { synth: 'thoughtDrift', gain: 1.08, spatial: false },   // 甘い考えがよぎる
+  shakeOff: { synth: 'shakeOff', gain: 1.68, spatial: false },   // ふりほどいた
+  slipOut: { synth: 'slipOut', gain: 1.84, spatial: true },   // ぬるん、と抜けた
+  // 2026-12-28：技のふし（魅了・ドレインの音。設計は data/skillSounds.js、音は core/synth/charm.js、鳴らす所は battle/skillVoice.js）
+  skillTell: { synth: 'skillTell', gain: 1.1, variants: 1, maxSame: 2 },   // 予告：その子のふしの、前半だけ
+  skillAura: { synth: 'skillAura', gain: 1.15, variants: 1, maxSame: 2 },   // 技が来た：ふしを、最後まで
+  skillCut: { synth: 'skillCut', gain: 1.7, variants: 1, maxSame: 1 },   // しのいだ：ふしが切れて、すべり落ちる
+  charmSink: { synth: 'charmSink', gain: 0.95, maxSame: 1, spatial: false },   // 我慢が減った：きゅぅん
+  drainFill: { synth: 'drainFill', gain: 1.05, maxSame: 2 },   // 吸った子が、飲みこんで満ちる
+  heroSweet: { synth: 'heroSweet', gain: 0.98, variants: 1, maxSame: 1, spatial: false },   // 主人公のスキルに混じる、甘さ（堕ちているほど）
   barefootPat: { synth: 'barefootPat', gain: 0.8, spatial: false, maxSame: 3 }   // 素足：ぺた
 };

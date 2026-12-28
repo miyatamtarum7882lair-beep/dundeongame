@@ -201,7 +201,7 @@ export const enemyIntentMethods = {
     const hb = this.body(hero);
     const th = this.theme(e);
     this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 60, text: `我慢 -${Math.round(rest)}`, style: 'mp', big: true });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 104, text: 'とどめ♡', color: th.main, size: 30, life: 1.3, rise: 12, wobble: 0.06 });
+    this.fx({ type: 'callout', se: ['girlClaim', 0.9, { k: 0.7 }], x: hb.x, y: this.head(hero).y - 104, text: 'とどめ♡', color: th.main, size: 30, life: 1.3, rise: 12, wobble: 0.06 });
     this.fx({ type: 'burst', x: hb.x, y: hb.y - 10, shapes: ['heart', 'heart', 'heartLine'], colors: [th.main, th.glow, '#ff2d86'], count: 24, speed: [120, 280], size: [6, 12], life: 0.9, glow: true });
     this.emit('log', 'skillFinish', { name: e.name, skill: pl.skillName ?? this.skillLabel(pl.skillId, e) });
     return true;
@@ -330,6 +330,7 @@ export const enemyIntentMethods = {
     this.actedThisTurn = true;
     this.emit('anim', { unit: e, tag: motion, alt: motionAlt });
     this.emit('se', { id: def.windupSe ?? 'warning', tx: e.tx, ty: e.ty, params: { variant: `${e.speciesId}:${skillId}:windup` } });
+    this.voiceTell?.(e, skillId);   // 2026-12-28：その子のふしの前半（battle/skillVoice.js）
     // 構え：敵へ光が集まり、狙われたマスに予告が出る
     const theme = this.theme(e);
     const eb = this.body(e);

@@ -97,7 +97,7 @@ export function sleeveEnd(c, e, how) {
   }
   if (how === 'far' || how === 'hit') {
     const hero = c.exp.hero;
-    if (hero) c.fx({ type: 'callout', x: c.body(hero).x, y: c.head(hero).y - 80, text: how === 'hit' ? 'スライムの筒が、ほどけた' : 'スライムの筒が、ぬるん、と抜けた', color: '#9fe3ff', size: 15, life: 1.3 });
+    if (hero) c.fx({ type: 'callout', se: 'slipOut', x: c.body(hero).x, y: c.head(hero).y - 80, text: how === 'hit' ? 'スライムの筒が、ほどけた' : 'スライムの筒が、ぬるん、と抜けた', color: '#9fe3ff', size: 15, life: 1.3 });
     if (e && e.hp > 0) say(c, e, how === 'hit' ? 'break' : 'slip');
   }
 }

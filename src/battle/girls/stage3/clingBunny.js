@@ -26,7 +26,7 @@ function clingOn(c, e) {
   if (clingOwner(c)) return;
   c.save.currentRun.cling = { owner: e.id, since: c.exp.turnCount ?? 0 };
   const hb = c.body(c.exp.hero);
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 80, text: '腕に、くっつかれた（攻撃が弱い・叩くと振りほどける）', color: '#e0a030', size: 18, life: 2.0 });
+  c.fx({ type: 'callout', se: ['softSink', 1], x: hb.x, y: c.head(c.exp.hero).y - 80, text: '腕に、くっつかれた（攻撃が弱い・叩くと振りほどける）', color: '#e0a030', size: 18, life: 2.0 });
   c.speak(e, pick(SYS.cling));
   c.emit('log', 'girlNote', { text: 'くっつきバニーに、腕を谷間に挟まれた（いつも隣について来る。攻撃が弱く、毎ターン少しずつ削られる。叩くと、我慢を払って振りほどける）' });
 }

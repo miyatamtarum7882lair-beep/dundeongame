@@ -350,7 +350,7 @@ export const bindPulseMethods = {
     const hy = this.head(hero).y;
     if (info.attr === 'hand') {
       this.conditions.addStatus('handLed', E.ledTurnsPerLevel * L);
-      this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 90, text: '（手が……まだ、あの子たちの指を探してる）', color: '#ffb36b', size: 18, life: 2.0 });
+      this.fx({ type: 'callout', se: 'faintNo', delay: 0.4, x: hb.x, y: hy - 90, text: '（手が……まだ、あの子たちの指を探してる）', color: '#ffb36b', size: 18, life: 2.0 });
     } else if (info.attr === 'hip') {
       this.stunTurns += E.stunPerLevel * L;
       this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: hy - 90, text: '（腰が抜けて、立てない……）', color: '#ff9fd0', size: 18, life: 2.0 });
@@ -517,6 +517,13 @@ export const bindPulseMethods = {
     // 記録はまとめて（3 秒ごと）
     b.logMp = (b.logMp ?? 0) + amount;
     b.logSec = (b.logSec ?? 0) + durationSec;
+    // 2026-12-28：吸われているあいだ、その子のふしが、ときどき耳元で（はじめは 6 秒ごと。長く捕まっているほど、間が短い）
+    b.tuneSec = (b.tuneSec ?? 0) + durationSec;
+    if (!P.minor && b.tuneSec >= Math.max(3.6, 6 - 0.4 * (b.tuneN ?? 0))) {
+      b.tuneSec = 0;
+      b.tuneN = (b.tuneN ?? 0) + 1;
+      this.voiceCast?.(u, b.skillId, { k: Math.min(1, 0.3 + 0.15 * b.tuneN), over: { m: res.lost > 0 ? 'drain' : 'charm' }, gain: 0.62, clear: true });
+    }
     if (b.logSec >= 3) {
       const skillName = DEFEAT_SKILLS[b.skillId]?.name ?? b.skillId;
       this.emit('log', 'heroDrained', { name: u.name, skill: skillName, amount: b.logMp });
@@ -574,7 +581,7 @@ export const bindPulseMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     const th = this.theme(e);
-    this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 140, text: 'クリティカル♡', color: '#ff2d86', size: 34, life: 1.6, rise: 12, wobble: 0.06 });
+    this.fx({ type: 'callout', se: 'critCharm', delay: 0.15, x: hb.x, y: hy - 140, text: 'クリティカル♡', color: '#ff2d86', size: 34, life: 1.6, rise: 12, wobble: 0.06 });
     this.fx({ type: 'ring', delay: 0.1, x: hb.x, y: hb.y - 10, r: 120, color: th.main, width: 8, alpha: 0.9, life: 0.7 });
     this.fx({ type: 'burst', delay: 0.15, x: hb.x, y: hy, shapes: ['heart', 'heart', 'star'], colors: ['#ff2d86', th.main, '#ffffff'], count: 28, speed: [120, 300], size: [6, 12], life: 1.0, glow: true });
     this.fx({ type: 'speedLines', x: hb.x, y: hb.y - 10, color: th.main, count: 50, alpha: 0.5 });

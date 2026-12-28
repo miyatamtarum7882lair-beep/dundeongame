@@ -103,6 +103,7 @@ export const bindMethods = {
       this.criticalFx(e, skillId);
     }
     this.emit('se', { id: SKILL_DEFS[skillId]?.se ?? 'bind', tx: e.tx, ty: e.ty });
+    this.voiceCast?.(e, skillId, { at: 1.1, over: { m: 'hold' }, clear: true });   // 捕まった：その子のふしが、すぐそばで、ゆっくり閉じる（2026-12-28。battle/skillVoice.js）
     if (isBackBind) {
       // 背後から抱きすくめられる：最初から少し身を任せてしまう
       this.bound.surrenderRate = Math.min(1, this.bound.surrenderRate + this.B.backAttack.bindSurrender);
@@ -161,6 +162,7 @@ export const bindMethods = {
         gain: effect?.gain ?? 1
       });
       this.emit('se', { id: 'bindJoin', tx: e.tx, ty: e.ty });
+      this.voiceCast?.(e, skillId, { at: 0.9, over: { m: 'hold' }, gain: 0.8, clear: true });   // 加わった子のふしが、重なる（2026-12-28）
       this.joinEffect(e, bound.binders.length);
       this.bindEffect(e, skillId, false);
       if (Math.random() < this.B.bound.joinSkillChance) {

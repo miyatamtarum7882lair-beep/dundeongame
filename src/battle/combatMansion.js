@@ -455,7 +455,7 @@ export const mansionMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 10, shapes: ['petal', 'dot'], colors: ['#6fb04f', '#ffb3d9', '#ffffff'], count: 14, speed: [30, 90], size: [3, 6], life: 0.8 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '蔓が、足に巻きついた……（1 ターン動けない）', color: '#8fd06a', size: 16, life: 1.4 });
+    this.fx({ type: 'callout', se: 'vineCoil', x: hb.x, y: this.head(hero).y - 60, text: '蔓が、足に巻きついた……（1 ターン動けない）', color: '#8fd06a', size: 16, life: 1.4 });
   },
 
   /** 部屋の値（nobose：のぼせ・drowse：眠気）を n 進める（組み合わせ技の地の利。満タンなら、いつもの湯あたり・寝落ち） */

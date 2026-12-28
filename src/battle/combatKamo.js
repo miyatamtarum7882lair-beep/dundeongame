@@ -34,7 +34,7 @@ export const kamoMethods = {
     e.kamoNoticed = this.floorKey();
     if (!visible) return;
     const h = this.head(e);
-    this.fx({ type: 'callout', x: h.x, y: h.y - 44, text: 'いいカモ♡', color: '#ffd36b', size: 18, life: 1.6, rise: 10 });
+    this.fx({ type: 'callout', se: ['girlMock', 0.8, { k: 0.3 }], x: h.x, y: h.y - 44, text: 'いいカモ♡', color: '#ffd36b', size: 18, life: 1.6, rise: 10 });
     this.speak(e, pick(NOTICE_LINES));
     this.emit('log', 'kamoNotice', { name: e.name });
   },

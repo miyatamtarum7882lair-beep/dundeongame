@@ -137,7 +137,7 @@ export const teaseMethods = {
     if (!n) return 1;
     if (Math.random() < 0.3) {
       const b = this.body(enemy);
-      this.fx({ type: 'callout', x: b.x, y: this.head(enemy).y - 40, text: '手が、止まる……', color: '#ff9fd0', size: 18, life: 1.2 });
+      this.fx({ type: 'callout', se: ['faintNo', 0.8], x: b.x, y: this.head(enemy).y - 40, text: '手が、止まる……', color: '#ff9fd0', size: 18, life: 1.2 });
       this.later?.(0.3, () => { if (this.exp.units.includes(enemy)) this.skillSay(enemy, pick(PLEDGE.later), 2); });
     }
     return Math.max(PLEDGE.floor, 1 - PLEDGE.per * n);
@@ -452,7 +452,7 @@ export const teaseMethods = {
     this.skillSay(e, pick(FORGET.lines), 2.8);
     const hb = this.body(hero);
     this.fx({ type: 'swirl', x: hb.x, y: this.head(hero).y - 10, shapes: ['heart', 'bubble'], colors: [this.theme(e).main, '#ffd6ec'], count: 14, r0: 60, r1: 6, turns: 1.2, life: 1.2, size: [3, 6] });
-    this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 80, text: `頭が、とろける……（マップの記憶が溶けた${stairs ? '・階段の場所も' : ''}）`, color: this.theme(e).main, size: 18, life: 2.2 });
+    this.fx({ type: 'callout', se: ['thoughtDrift', 1.1], delay: 0.2, x: hb.x, y: this.head(hero).y - 80, text: `頭が、とろける……（マップの記憶が溶けた${stairs ? '・階段の場所も' : ''}）`, color: this.theme(e).main, size: 18, life: 2.2 });
     this.emit('log', 'girlNote', { text: `${e.name}の香りで、頭がとろけた。マップの記憶が、${n} マスぶん溶けた${stairs ? '（階段の場所も、忘れた）' : ''}` });
     return true;
   },

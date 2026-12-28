@@ -124,7 +124,7 @@ export function createSeBake(engine, build) {
     else window.setTimeout(go, 200);
   }
   function want(e) {
-    if (e.skip || e.waiting || e.making || e.list.length >= (cfg().variants ?? 3)) return;
+    if (e.skip || e.waiting || e.making || e.list.length >= (engine.variantsOf?.(e.id) ?? cfg().variants ?? 3)) return;
     if (e.list.length > 0 && total > (cfg().maxSec ?? 200) * 0.6) return;   // 作り足しは、場所に余裕があるときだけ（追い出し合って、作り直しをくり返さない）
     e.waiting = true;
     later.push(e);

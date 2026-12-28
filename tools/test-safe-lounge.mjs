@@ -8,6 +8,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, lewdAllyState } from '../src/data/lewdAllies.js';
 import { LOUNGE, LOUNGE_ASK } from '../src/battle/combatSafeLounge.js';
+import { climbOk } from '../src/dungeon/levels.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 
 const loseAll = (p) => { for (const b of Object.keys(ALLY_OF)) p.companions[b] = { ...(p.companions[b] ?? {}), lost: true, join: false }; };
@@ -61,7 +62,8 @@ function setup(id = 'maidAlly') {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const x = x0 + dx;
         const y = y0 + dy;
-        if (seen.has(`${x},${y}`) || !exp.map.isWalkable(x, y)) continue;
+        // 2026-12-28：段差も見る（1 段低い通路に出すと、階段まで遠回りになって、12 ターンでは入れないことがあった）
+        if (seen.has(`${x},${y}`) || !exp.map.isWalkable(x, y) || !climbOk(exp.map, x, y, x0, y0)) continue;
         seen.add(`${x},${y}`);
         if (!exp.inSafeRoom(x, y) && !exp.unitAt(x, y)) { spot = { x, y }; break; }
         q.push([x, y]);

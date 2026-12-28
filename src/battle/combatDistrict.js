@@ -120,7 +120,7 @@ export const districtMethods = {
       u.lured = true;
       n += 1;
       const b = this.body(u);
-      this.fx({ type: 'callout', x: b.x, y: this.head(u).y - 30, text: '♡！', color: this.theme(u).main, size: 20, life: 0.9 });
+      this.fx({ type: 'callout', se: ['noticeSting', 0.6], x: b.x, y: this.head(u).y - 30, text: '♡！', color: this.theme(u).main, size: 20, life: 0.9 });
     }
     return n;
   },
@@ -414,6 +414,7 @@ export const districtMethods = {
       const sp = pool[Math.floor(Math.random() * pool.length)];
       const u = this.exp.spawnEnemy(sp, cells[i].x, cells[i].y);
       if (!u) continue;
+      u.enter = { how: 'lift' };   // 舞台の、せり上がり（2026-12-28）
       u.lured = true;
       made.push(u);
       const x = cells[i].x * T2 + T2 / 2;

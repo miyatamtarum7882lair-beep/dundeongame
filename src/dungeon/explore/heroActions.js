@@ -3,6 +3,7 @@
 import { climbOk, ladderAt, reachOk } from '../levels.js';
 import { bfsDistances, DIRS8, canStep, chebyshev } from '../gridMath.js';
 import { tickFloorWaves } from '../floorWaves.js';
+import { verticalMove, verticalSec } from '../climbTime.js';
 import { DECO } from '../tiles.js';
 
 /** 主人公の行動とターン（移動・攻撃・スキル・待つ・調べる・番の始めと終わり） */
@@ -29,7 +30,7 @@ export const heroActionMethods = {
     if (h1 < h0 && !steps(x1, y1) && !steps(x0, y0)) {
       const hb = this.combat.body(this.hero);
       this.combat.fx({ type: 'callout', x: hb.x, y: this.combat.head(this.hero).y - 60, text: '飛び降りた', color: '#e8d8ff', size: 14, life: 0.8, rise: 6 });
-      this.combat.emit('se', { id: 'heelStep', gain: 0.8 });
+      if (!verticalMove(m, x0, y0, x1, y1)) this.combat.emit('se', { id: 'landLight', gain: 0.8, params: { k: 0.1 } });   // 2 段より高い所からは、落ちる動きが音を出す（app/wire/explore.js の onVert。2026-12-28）
     }
     return false;
   },
@@ -95,11 +96,18 @@ export const heroActionMethods = {
       swapped = other;
       other.moveTo(hero.tx, hero.ty);   // 位置を入れ替える
     }
+    this.holdClimb(hero.tx, hero.ty, nx, ny, 1.05);
     hero.moveTo(nx, ny);
     this.emit('unitStep', hero);
     this.steppedOn(nx, ny, dx, dy);
     this.endHeroAction(swapped);
     return true;
+  },
+
+  /** 梯子・高い所から落ちる動きが終わるまで、次の行動を待つ（2026-12-28。長くても most 秒） */
+  holdClimb(x0, y0, x1, y1, most) {
+    const m = verticalMove(this.map, x0, y0, x1, y1);
+    if (m) this.climbHold = Math.max(this.climbHold ?? 0, Math.min(most, verticalSec(m, this.B.render.persp.stepH ?? 30)));
   },
 
   /** 1 ターン使って、何かをする（まかせ歩きは止める） */
@@ -456,6 +464,7 @@ export const heroActionMethods = {
   },
 
   finishHeroTurn() {
+    if (this.map.height) for (const u of this.units) if (u !== this.hero && u.kind !== 'prop' && !u.glide && this.map.isVisible(u.tx, u.ty)) this.holdClimb(u.fromX, u.fromY, u.tx, u.ty, 0.6);   // 見えている子が梯子を上り下りしているあいだも
     this.combat.endTurn();
     this.checkFloorPressure();
     this.tickPursuer();

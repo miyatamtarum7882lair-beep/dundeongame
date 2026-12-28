@@ -209,8 +209,9 @@ export class Exploration extends Emitter {
       this.camera.update(dtSec, this.heroFeet(), this.map);
       return;
     }
-    const wasBusy = this.busySec > 0;
+    const wasBusy = this.busySec > 0 || this.climbHold > 0;
     this.busySec = Math.max(0, this.busySec - dtSec);
+    this.climbHold = Math.max(0, (this.climbHold ?? 0) - dtSec);   // 梯子の上り下り・落ちているあいだは、次の行動を待つ（2026-12-28）
     this.bannerSec = Math.max(0, this.bannerSec - dtSec);
     if (this.castlePending) this.castleTick();   // 淫魔城：落とし穴・吹き抜けの縁から、下の階へ（2026-12-05）
 
@@ -234,7 +235,7 @@ export class Exploration extends Emitter {
       }
     }
 
-    if (enabled && this.busySec <= 0) this.tryAct(held);
+    if (enabled && this.busySec <= 0 && this.climbHold <= 0) this.tryAct(held);
     this.camera.update(dtSec, this.heroFeet(), this.map);
   }
 

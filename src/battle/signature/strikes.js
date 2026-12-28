@@ -1,5 +1,6 @@
 // File: src/battle/signature/strikes.js
 // 床に出る狙い（一撃）：場所・重なり・跳ね返り・当たり
+import { nowSec } from '../../core/util.js';
 import { key, AWAKE_GOLD } from './common.js';
 import { areaTiles } from '../combatIntents.js';
 import { canStep, chebyshev } from '../../dungeon/gridMath.js';
@@ -159,7 +160,7 @@ export const signatureStrikeMethods = {
       if (!g.tiles.length) continue;   // 高低差で、まるごと届かない組
       this.strikes().push({
         style, blocked: g.blocked ?? [], high: Boolean(g.high), ownerLevel: hasLevels(this.exp.map) ? standTop(this.exp.map, e.tx, e.ty) : 0,
-        id: serial++, group, owner: e.id, species: e.speciesId, pattern: s.pattern ?? 'area', born: this.exp.turnCount,
+        id: serial++, group, owner: e.id, skillId: this.castingId ?? null, species: e.speciesId, pattern: s.pattern ?? 'area', born: this.exp.turnCount,
         tiles: g.tiles, holes: g.holes ?? null, center: g.center ?? null, delay: g.delay, total: g.delay, order: g.order ?? 0,
         fake: Boolean(g.fake), real: Boolean(g.real), landing: Boolean(g.landing),
         mpRate: s.mpRate ?? this.B.signature.strike.mpRate, attr: s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr ?? null,
@@ -176,7 +177,7 @@ export const signatureStrikeMethods = {
     const hint = {
       timed: `${groups[0].delay} ターン後に弾ける！`, predict: '動く先を読まれている――止まれば外れる', safe: 'ハートの穴へ！',
       ripple: '波紋が広がる――内側へ', rhythm: '拍に合わせて、1 歩ずつ', bounce: '壁で跳ね返る！', feint: 'しっぽの印が、本命……？',
-      landing: '跳んだ――！ 降ってくる'
+      landing: '跳ぶ構え――！ 印の上に、降ってくる'
     }[s.pattern] ?? '予告の外へ';
     this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(this.exp.hero).y - 84, text: `「${s.label ?? P.label}」${hint}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
     this.emit('se', { id: 'sigMark', tx: e.tx, ty: e.ty });
@@ -200,8 +201,10 @@ export const signatureStrikeMethods = {
       const c = k.center;
       const spot = c && this.sigFree(c.x, c.y) ? c : this.freeTilesAround(c.x, c.y, 1, 1, true)[0];
       if (spot) {
+        const x0 = owner.tx, y0 = owner.ty;
         owner.moveTo(spot.x, spot.y);
         owner.fromX = spot.x; owner.fromY = spot.y;
+        this.girlLeap(owner, x0, y0, { sec: 0.42 });   // 2026-12-28：弧を描いて跳んでくる（前は、ぱっと移っていた）
         owner.setDir?.(hero.tx - owner.tx, hero.ty - owner.ty);
         this.exp.refresh?.();
       }
@@ -231,8 +234,11 @@ export const signatureStrikeMethods = {
       this.emit('se', { id: 'dokkan', tx: owner.tx, ty: owner.ty });
     }
     this.girlHook?.('strikePop', owner, k);   // 女の子ごとのしくみ（弾けたマスに、もやが残る など）
-    if (hit) this.sigHit(owner, k);
-    else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
+    if (hit) {
+      this.voiceCast?.(owner, k.skillId, { at: 0.55, k: 0.6, over: { m: k.mpRate > 0 ? 'drain' : 'charm' } });   // 予告のふしの、続き（2026-12-28。battle/skillVoice.js）
+      this.sigHit(owner, k);
+    } else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
+      this.voiceCast?.(owner, k.skillId, { cut: true });
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'よけた！', color: '#9fe3ff', size: 20 });
       this.emit('log', 'sigStrikeDodged', { label: k.label });
@@ -310,7 +316,7 @@ export const signatureStrikeMethods = {
     const diff = (k.ownerLevel ?? standTop(map, owner.tx, owner.ty)) - standTop(map, hero.tx, hero.ty);
     if (diff >= 2) {
       const hb = this.body(hero);
-      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(hero).y - 104, text: '高い所から、見下ろされて……（強い）', color: '#ffd6ec', size: 15, life: 1.4 });
+      this.fx({ type: 'callout', se: ['heelStep', 1.2], delay: 0.2, x: hb.x, y: this.head(hero).y - 104, text: '高い所から、見下ろされて……（強い）', color: '#ffd6ec', size: 15, life: 1.4 });
       return this.B.signature.strike.lookDownMul ?? 1.25;
     }
     return 1;
@@ -445,13 +451,15 @@ export const signatureStrikeMethods = {
       const nx = hero.tx + stair.dx;
       const ny = hero.ty + stair.dy;
       if (this.exp.walk(nx, ny) && !this.exp.unitAt(nx, ny)) {
+        const x0 = hero.tx, y0 = hero.ty;
         hero.moveTo(nx, ny);
         hero.fromX = nx; hero.fromY = ny;
+        hero.glide = { fx: x0, fy: y0, at: nowSec(), dur: 0.42, ease: 'out', slide: { dx: stair.dx, dy: stair.dy } };   // すべり落ちる（2026-12-28。前は、下のマスへ、ぱっと移った）
         this.exp.refresh?.();
       }
       this.handleEvents(this.conditions.addStatus('pinned', 1), owner, null);
       this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 118, text: ladderAt(map, hero.tx, hero.ty) || stair.ladder ? '梯子から、すべり落ちた……' : '段から、転げ落ちた……', color: '#ffd6ec', size: 17, life: 1.6 });
-      this.emit('se', { id: 'thud', gain: 0.8 });
+      this.emit('se', { id: 'tumble', gain: 1 });
     }
     const notes = [];
     for (const h of st.hit ?? []) {

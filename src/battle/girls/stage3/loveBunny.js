@@ -30,7 +30,7 @@ export function addLove(c, e, n) {
 function confess(c, e) {
   c.save.currentRun.loveConfess = null;
   const hb = c.body(c.exp.hero);
-  c.fx({ type: 'callout', x: hb.x, y: c.head(c.exp.hero).y - 120, text: '告白される……♡', color: '#ff6fb8', size: 26, wobble: 0.08, life: 2.0 });
+  c.fx({ type: 'callout', se: ['heartFloat', 1], x: hb.x, y: c.head(c.exp.hero).y - 120, text: '告白される……♡', color: '#ff6fb8', size: 26, wobble: 0.08, life: 2.0 });
   e.choiceCooldown = 0;
   c.useSkill(e, 'lvConfess', {});
 }

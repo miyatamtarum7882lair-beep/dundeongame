@@ -178,6 +178,7 @@ export const areaMethods = {
       const c = cells.sort((a, b) => chebyshev(b.x, b.y, hero.tx, hero.ty) - chebyshev(a.x, a.y, hero.tx, hero.ty))[0];
       const u = this.exp.spawnEnemy(R.spawn, c.x, c.y);
       if (!u) continue;
+      u.enter = { how: 'ooze' };   // 溜まり場から、かたちになって、起き上がる
       u.aware = true;
       const b = this.body(u);
       this.fx({ type: 'burst', x: b.x, y: b.y - 10, shapes: ['bubble', 'dot', 'heart'], colors: ['#3a1236', '#ff4fa3', '#1c0a1a'], count: 22, speed: [40, 150], size: [4, 9], life: 0.9, gravity: 200 });

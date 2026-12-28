@@ -141,8 +141,8 @@ const baitSetup = () => {
   c.baitAct(b);
   assert.equal(b.bait.state, 'flee', '見つかると、逃げる');
   const d0 = chebyshev(b.tx, b.ty, plan.nest.x, plan.nest.y);
-  c.baitAct(b);
-  assert.ok(chebyshev(b.tx, b.ty, plan.nest.x, plan.nest.y) < d0, '巣のほうへ');
+  for (let i = 0; i < 4 && chebyshev(b.tx, b.ty, plan.nest.x, plan.nest.y) >= d0; i++) c.baitAct(b);   // 柱や角をよけて、はじめの 1 歩が横へ出ることがある
+  assert.ok(chebyshev(b.tx, b.ty, plan.nest.x, plan.nest.y) < d0, `巣のほうへ（${d0} → ${chebyshev(b.tx, b.ty, plan.nest.x, plan.nest.y)}）`);
   // 隠れている子は動かない
   const at = crew.map((u) => `${u.tx},${u.ty}`).join(' ');
   for (const u of crew) assert.equal(exp.combat.baitHidden(u), true);

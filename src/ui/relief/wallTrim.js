@@ -130,9 +130,9 @@ export function wallTrimGL(P, x0, y0, T, H, trim, open, cell, { stories = 1, alp
   const seeW = open.w && P.tx < x0, seeE = open.e && P.tx > x1;
   // 辺ごとの、壁の面に沿った点（u：0〜1・外へ o・高さ h）。k：その向きの明るさ
   const sides = [];
-  if (seeW) sides.push({ at: (u, o, h) => G(x0 - o, y0 + T * u, h), a0: open.n, a1: open.s, k: 0.62, along: cell.y, near: () => false });
-  if (seeE) sides.push({ at: (u, o, h) => G(x1 + o, y1 - T * u, h), a0: open.s, a1: open.n, k: 0.68, along: cell.y, near: () => true });
-  if (open.s) sides.push({ at: (u, o, h) => G(x0 + T * u, y1 + o, h), a0: open.w, a1: open.e, k: 1, along: cell.x, front: true, near: (u) => P.tx < x0 + T * u });   // near：柱の、始まりがわの横の面が見えるか
+  if (seeW) sides.push({ at: (u, o, h) => G(x0 - o, y0 + T * u, h), a0: open.n, a1: open.s, k: 0.62, along: cell.y, b: cell.fw ?? 0, near: () => false });
+  if (seeE) sides.push({ at: (u, o, h) => G(x1 + o, y1 - T * u, h), a0: open.s, a1: open.n, k: 0.68, along: cell.y, b: cell.fe ?? 0, near: () => true });
+  if (open.s) sides.push({ at: (u, o, h) => G(x0 + T * u, y1 + o, h), a0: open.w, a1: open.e, k: 1, along: cell.x, b: 0, front: true, near: (u) => P.tx < x0 + T * u });   // near：柱の、始まりがわの横の面が見えるか
 
   /** 出っぱりの 1 面：上（奥・高い）から下（外・低い）へ。角では、外へ出たぶんだけ広げる */
   const strip = (S, img, o0, h0, o1, h1, c0, c1 = c0, ih = img?.height ?? 0) => {
@@ -163,19 +163,19 @@ export function wallTrimGL(P, x0, y0, T, H, trim, open, cell, { stories = 1, alp
       const put = (u) => {
         const v = u + w / T;
         const q0 = trim.post.quoin ? quoinArt() : null, uw = q0?.width ?? 0, vh = q0 ? (q0.height * top) / 40 : 0;
-        glQuad(q0, S.at(u, d, top), S.at(v, d, top), S.at(v, d, 0), S.at(u, d, 0), 0, 0, uw, vh, [col(shade(base, 1.18), S.k), col(shade(base, 0.8), S.k), col(shade(base, 0.45), S.k), col(shade(base, 0.7), S.k)]);
+        glQuad(q0, S.at(u, d, top), S.at(v, d, top), S.at(v, d, S.b), S.at(u, d, S.b), 0, 0, uw, vh, [col(shade(base, 1.18), S.k), col(shade(base, 0.8), S.k), col(shade(base, 0.45), S.k), col(shade(base, 0.7), S.k)]);
         // 柱の横：カメラの側だけ
         const q = S.near(u) ? u : v, m = S.front ? 0.55 : 1.05;
-        glQuad(q0, S.at(q, 0, top), S.at(q, d, top), S.at(q, d, 0), S.at(q, 0, 0), 0, 0, uw * 0.4, vh, [col(shade(base, 0.9), m), col(shade(base, 1), m), col(shade(base, 0.55), m), col(shade(base, 0.45), m)]);
+        glQuad(q0, S.at(q, 0, top), S.at(q, d, top), S.at(q, d, S.b), S.at(q, 0, S.b), 0, 0, uw * 0.4, vh, [col(shade(base, 0.9), m), col(shade(base, 1), m), col(shade(base, 0.55), m), col(shade(base, 0.45), m)]);
         if (trim.post.cap) {
           const g0 = rgba01(trim.post.cap);
-          for (const h of [H - 9, 14]) glQuad(null, S.at(u, d + 0.6, h), S.at(v, d + 0.6, h), S.at(v, d + 0.6, h - 4), S.at(u, d + 0.6, h - 4), 0, 0, 0, 0, [col(g0, S.k), col(shade(g0, 0.8), S.k), col(shade(g0, 0.5), S.k), col(shade(g0, 0.65), S.k)]);
+          for (const h of [H - 9, S.b + 14]) glQuad(null, S.at(u, d + 0.6, h), S.at(v, d + 0.6, h), S.at(v, d + 0.6, h - 4), S.at(u, d + 0.6, h - 4), 0, 0, 0, 0, [col(g0, S.k), col(shade(g0, 0.8), S.k), col(shade(g0, 0.5), S.k), col(shade(g0, 0.65), S.k)]);
         }
       };
       if (S.a0 || (every && S.along % every === 0)) put(0);
       if (S.a1) put(1 - w / T);
     }
-    if (trim.foot) mould(S, trim.foot, trim.foot.h, true);
+    if (trim.foot) mould(S, trim.foot, S.b + trim.foot.h, true);   // S.b：となりの床の高さ（回廊・高台のわきの壁。2026-12-28）
     if (trim.belt) {
       for (let i = 1; i < stories; i++) {
         const at = (H * i) / stories;

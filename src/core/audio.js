@@ -15,6 +15,8 @@ import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { LOSS_SYNTH } from './lossSynth.js';
 import { UI_SYNTH } from './uiSynth.js';
 import { ALLY_SYNTH } from './allySynth.js';
+import { CHARM_SYNTH } from './synth/charm.js';
+import { MOMENT_SYNTH } from './synth/moments.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
 import { buildGrainBank } from './grainBank.js';
@@ -284,7 +286,9 @@ export const SYNTH = {
   ...GIRL_MOTIF_SYNTH,    // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
   ...LOSS_SYNTH,          // 2026-12-11：主人公が失うときの音（我慢・濃さ・HP・能力・ウェブ。core/lossSynth.js）
   ...UI_SYNTH,            // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
-  ...ALLY_SYNTH           // エロ味方の技の音（2026-12-11。core/allySynth.js）
+  ...ALLY_SYNTH,          // エロ味方の技の音（2026-12-11。core/allySynth.js）
+  ...MOMENT_SYNTH,        // 2026-12-28：足りなかった場面（登る・落ちる・呼ぶ・物陰から出る・もつれる。core/synth/moments.js）
+  ...CHARM_SYNTH          // 2026-12-28：女の子の技に重ねる「技のふし」（魅了・ドレイン。core/synth/charm.js）
 };
 
 function createNoiseBuffer(ctx) {
@@ -483,6 +487,9 @@ export class AudioEngine {
     }
     return false;
   }
+
+  /** その音を、何通り作り置くか（SE_TABLE の variants。無ければ balance.audio.bake.variants） */
+  variantsOf(id) { return SE_TABLE[id]?.variants ?? null; }
 
   /** 合成音を組み立てる（その場で鳴らすときも、作り置きを書き出すときも、ここを通る） */
   buildSynth({ ctx, out, id, params, t0, rate = 1, sources = [] }) {

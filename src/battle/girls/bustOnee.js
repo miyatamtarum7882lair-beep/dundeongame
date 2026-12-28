@@ -40,7 +40,7 @@ function lull(c, e) {
   c.save.currentRun.boSleepUntil = turn(c) + cfg(c).sleepTurns;
   const hb = c.body(c.exp.hero);
   c.fx({ type: 'wash', color: '#ffb3d0', alpha: 0.25, mode: 'full', life: 1.8, inSec: 0.4 });
-  c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(c.exp.hero).y - 60, text: 'すぅ……すぅ……', color: '#ff88aa', size: 20, life: 1.8, rise: 6 });
+  c.fx({ type: 'callout', se: ['lullaby', 0.6], delay: 0.2, x: hb.x, y: c.head(c.exp.hero).y - 60, text: 'すぅ……すぅ……', color: '#ff88aa', size: 20, life: 1.8, rise: 6 });
   c.charmGlimpse(e, 'bust', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.05, sec: 2.2 });
   sayLater(c, e, 0.3, pick(SYS.sleep));
 }

@@ -101,7 +101,7 @@ export const teachMethods = {
     const hs = this.head(senior);
     const hj = this.head(junior);
     this.fx({ type: 'flow', from: hs, to: hj, shapes: ['heart', 'star'], colors: [ts.main, '#ffd36b'], count: 12, size: [4, 7], life: 0.9, glow: true });
-    this.fx({ type: 'callout', x: (hs.x + hj.x) / 2, y: Math.max(hs.y, hj.y) + 150, text: `${senior.name}が、${junior.name}に教えている……♡`, color: '#ffd36b', size: 16, life: 1.8, rise: 8 });
+    this.fx({ type: 'callout', se: ['sweetWhisper', 0.8], x: (hs.x + hj.x) / 2, y: Math.max(hs.y, hj.y) + 150, text: `${senior.name}が、${junior.name}に教えている……♡`, color: '#ffd36b', size: 16, life: 1.8, rise: 8 });
     this.speak(senior, pick(TEACH_RUB));
     this.later(0.9, () => { if (this.exp.units.includes(junior)) this.speak(junior, pick(LEARN_RUB)); });
     this.emit('log', 'teachRub', { a: senior.name, b: junior.name });
@@ -154,7 +154,7 @@ export const teachMethods = {
     }
     if (used.length) {
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '絶頂の余韻で……吸った経験値を、分け合いはじめた♡', color: '#ffd36b', size: 22, life: 2.4, wobble: 0.06 });
+      this.fx({ type: 'callout', se: ['companionSlurp', 0.7], delay: 0.4, x: hb.x, y: this.head(this.exp.hero).y - 140, text: '絶頂の余韻で……吸った経験値を、分け合いはじめた♡', color: '#ffd36b', size: 22, life: 2.4, wobble: 0.06 });
       this.emit('log', 'afterRubStart', { names: used.map((u) => u.name).join('・') });
       this.girlEach?.('afterRubStarted', used);   // むちむちギャル：必ず「このままでいいの？」
     }

@@ -19,6 +19,7 @@ function setup() {
   exp.combat.later = (_s, fn) => fn();
   // 置き物は、いったんぜんぶ消して、主人公のそばに 1 つだけ置く
   for (let k = 0; k < exp.map.deco.length; k++) if (exp.map.deco[k] === DECO.CAULDRON) exp.map.deco[k] = DECO.NONE;
+  exp.map.columns = null;   // 2026-12-28：柱も片づける（下で置く魔法陣のまん中に柱が残ると、召喚される子がとなりにずれて、20 回に 1 回ほど落ちた。本物の階では、柱は魔法陣に立たない）
   // 主人公のまわり 11×11 を、ただの床にする（屋敷は部屋が狭く、置き物も多い）
   const s = { x: Math.min(exp.map.w - 7, Math.max(6, exp.hero.tx)), y: Math.min(exp.map.h - 7, Math.max(6, exp.hero.ty)) };
   for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { const k = (s.y + dy) * exp.map.w + s.x + dx; exp.map.tiles[k] = TILE.FLOOR; exp.map.deco[k] = DECO.NONE; }

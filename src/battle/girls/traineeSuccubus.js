@@ -181,7 +181,7 @@ export const trnKit = {
         onResist: () => this.speak(e, SYS.lessonRefused),
         onStart: () => {
           const hb = this.body(this.exp.hero);
-          this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 70, text: `「${this.skillLabel(practice, e)}」の練習台に……`, color: '#ff5577', size: 18, life: 1.8 });
+          this.fx({ type: 'callout', se: ['girlMock', 0.7, { k: 0.2 }], delay: 0.2, x: hb.x, y: this.head(this.exp.hero).y - 70, text: `「${this.skillLabel(practice, e)}」の練習台に……`, color: '#ff5577', size: 18, life: 1.8 });
           this.emit('log', 'girlNote', { text: `見習いサキュバスの実習に、付き合ってしまった……（「${this.skillLabel(practice, e)}」を 3 回）` });
         }
       });

@@ -5,6 +5,7 @@ import { TILE } from './tiles.js';
 import { floorSetup } from './floor/setup.js';
 import { buildLandscape, planCastleFloor, placeRooms, linkRooms, carveTerrain, castleBaseOnly, carveUpperFloor } from './floor/landscape.js';
 import { pickStart, furnishMansion, collectCells, pickStairs, placePacks, placeSpecialTiles } from './floor/placement.js';
+import { raiseColumns } from './columns.js';
 import { dressDistrict, dressCastle, dressMansion, raiseRelief, dressCastleRelief, raiseStairHalls, openGaps, floorResult } from './floor/dressing.js';
 
 // theme：特別な階（data/floorThemes.js）。地形・出る子・二人組・特別なマスが変わる
@@ -34,6 +35,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   dressCastleRelief(F);   // 淫魔城：高い所の印を外し、立体構造の部屋にも置き物を
   raiseStairHalls(F);   // 淫魔城の大階段の、段と高さ
   openGaps(F);   // 床の飾りと、すき間から向こうが見える薄い壁
+  raiseColumns(F);   // 柱とアーチ（その階だけのくじで。ほかの場所は変わらない）
   return floorResult(F);   // できあがった階
 }
 

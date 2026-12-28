@@ -27,6 +27,7 @@ export function raiseTallHalls(F) {
 /** 挟み撃ちの通路（両脇が壁の、まっすぐで長い床） */
 export function findAmbushes(F) {
   const { rooms, w, h, tiles, at, isStart, R, rnd, ri, out } = F;
+  if ((R.noAmbush ?? []).includes(F.stageId)) return out;   // 東洋の町・学園（2026-12-28）：構造物だけ。挟み撃ちの通路は足さない
   // 挟み撃ちの通路：部屋の外の、両脇が壁のまっすぐな床（minLen マス以上）
   const inRoom = (x, y) => rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   const wall = (x, y) => x < 0 || y < 0 || x >= w || y >= h || tiles[at(x, y)] === TILE.WALL;

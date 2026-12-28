@@ -3,7 +3,7 @@
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { markTier, getMarkScore } from '../battle/learning.js';
 import { enemyExpNeeded } from '../battle/enemyStats.js';
-import { clamp01 } from '../core/util.js';
+import { clamp01, nowSec } from '../core/util.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { drawShape } from './fxShapes.js';
 import { DIR_ICON } from '../data/girlDirs.js';
@@ -153,6 +153,7 @@ function drawTopTags({ o, g, view, B, time, comboOf, u, power, theme, baseY }) {
 function drawLabel({ o, g, view, persistent, B, time, hitsOf, touchOf, dirOf, bodyOf, comboOf, skipOf }) {
   const u = o.unit;
   if (skipOf?.(u)) return;
+  if (u.appearFx && nowSec() - u.appearFx.at < u.appearFx.dur * 0.7) return;   // 出てくる途中（2026-12-28）：体より先に、名札だけが浮かない
   const def = ENEMIES_BY_ID[u.speciesId];
   const attr = ATTRS[def.attr];
   const style = TIER_STYLE[markTier(getMarkScore(persistent, u.speciesId), B)];

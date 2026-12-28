@@ -26,7 +26,7 @@ export function shrinkHero(c, e, turns = cfg(c).turns) {
   const hero = c.exp.hero;
   const hb = c.body(hero);
   c.fx({ type: 'swirl', x: hb.x, y: hb.y - 20, shapes: ['star', 'heart'], colors: ['#b48cff', '#ffffff'], count: 18, r0: 80, r1: 6, turns: 1.2, life: 0.8, size: [4, 8], glow: true });
-  c.fx({ type: 'callout', x: hb.x, y: c.head(hero).y - 90, text: `小さくされた……（${n} ターン）`, color: '#b48cff', size: 20, life: 1.8, wobble: 0.06 });
+  c.fx({ type: 'callout', se: ['shrinkDown', 0.8], x: hb.x, y: c.head(hero).y - 90, text: `小さくされた……（${n} ターン）`, color: '#b48cff', size: 20, life: 1.8, wobble: 0.06 });
   if (e) c.speak(e, pick(SYS.shrink));
   c.emit('log', 'girlNote', { text: `小さくする魔女の魔法で、${n} ターン小さくなった（まわりの子に吸われやすい）` });
   c.exp.refresh?.();

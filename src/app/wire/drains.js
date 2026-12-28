@@ -62,6 +62,7 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
 const pendingExpPopups = new Map();
+let lastFillSe = -Infinity;
 // 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
 export function expPopupRef() {
   return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
@@ -83,6 +84,13 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
     const bigOk = pendingExpPopups.get(enemy)?.big ?? false;
     pendingExpPopups.delete(enemy);
     const ref = expPopupRef();
+    // 2026-12-28：吸った子が、ごくっと飲みこんで、満ちる音（その子の側から。core/synth/charm.js）。続けざまの吸い上げ（拘束）では、間をあける
+    const heldBy = Boolean(combat.bound?.binders.some((binder) => binder.unit === enemy));
+    if (exploration.units.includes(enemy) && total / ref >= 0.02 && clock.time - lastFillSe >= (heldBy ? 4.5 : 0.9)) {
+      lastFillSe = clock.time;
+      const k = Math.min(1, Math.sqrt(total / ref));
+      combat.emit('se', { id: 'drainFill', tx: enemy.tx, ty: enemy.ty, delay: 0.1, gain: 0.7 + 0.4 * k, params: { k: k < 0.35 ? 0.2 : k < 0.7 ? 0.5 : 1 } });
+    }
     // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
     if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;

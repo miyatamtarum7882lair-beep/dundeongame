@@ -15,18 +15,18 @@ export const G = 'const g = window.__game; const ex = g.exploration; const c = g
 /** 空いているポートを 1 つ（前の確認の Chrome が、まだ閉じきっていないことがあるので、毎回、空きを探す） */
 const freePort = () => new Promise((resolve, reject) => { const srv = net.createServer(); srv.once('error', reject); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); }); });
 
-export async function launch({ vitePort = 0, cdpPort = 0, width = 1920, height = 1080, chromePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = {}) {
+export async function launch({ vitePort = 0, cdpPort = 0, width = 1920, height = 1080, realTime = false, chromePath = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' } = {}) {
   if (!vitePort) vitePort = await freePort();
   const session = browserRun('mdproof-');
   try {
-    return await connect(session, { vitePort, cdpPort, width, height, chromePath });
+    return await connect(session, { vitePort, cdpPort, width, height, realTime, chromePath });
   } catch (error) {
     await session.close();
     throw error;
   }
 }
 
-async function connect(session, { vitePort, cdpPort, width, height, chromePath }) {
+async function connect(session, { vitePort, cdpPort, width, height, realTime, chromePath }) {
   // 2026-12-22：ファイルを見張らない開発サーバー（viteServer.mjs）。測っているあいだに src を直しても、ページが読み直されない
   const vite = await session.start(process.execPath, [path.join(HERE, 'viteServer.mjs'), String(vitePort)], { cwd: path.join(HERE, '..', '..'), stdio: ['ignore', 'pipe', 'pipe'] });
   let viteLog = '';
@@ -65,7 +65,7 @@ async function connect(session, { vitePort, cdpPort, width, height, chromePath }
   await send('Network.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(HERE, 'virtualTime.js'), 'utf8') });
+  if (!realTime) await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(HERE, 'virtualTime.js'), 'utf8') });   // realTime：本物の時計のまま（音の途切れや、重さを見るとき）
 
   /** ページの中で式を評価する（返り値は JSON にできる値） */
   async function run(expr) {
@@ -147,9 +147,26 @@ async function connect(session, { vitePort, cdpPort, width, height, chromePath }
     return p;
   }
 
+  /** 本物の時計で、ゲームを開く（realTime: true のとき）。題名の画面から、拠点へ */
+  async function live() {
+    await send('Page.navigate', { url: `http://localhost:${vitePort}/?tips=off` });
+    for (let i = 0; i < 120 && !(await run('return Boolean(window.__game)')); i++) await sleep(250);
+    await sleep(800);
+    await mouse('mousePressed', 5, 5, 1); await mouse('mouseReleased', 5, 5, 0);   // 音は、1 回さわってから鳴る
+    const shot = async (file, scale = 0.5) => { const r = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale } }); fs.writeFileSync(file, Buffer.from(r.result.data, 'base64')); };
+    return { run, G, shot, sleep, problems };
+  }
+
+  /** ゲームを始めずに、src のファイルだけを使えるページ（曲を書き出して測る道具 bgm-render.mjs 用） */
+  async function blank() {
+    await send('Page.navigate', { url: `http://localhost:${vitePort}/src/core/bgmTheory.js` });
+    await sleep(300);
+    return { run };
+  }
+
   async function close() {
     try { ws.close(); } catch { /* もう閉じている */ }
     await session.close();
   }
-  return { open, close, problems, width, height };
+  return { open, live, blank, close, problems, width, height };
 }

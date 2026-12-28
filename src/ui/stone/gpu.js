@@ -6,7 +6,8 @@ import { SHADE_RGB, drawCandelabra } from './light.js';
 import { cached, solidAt, RISE, rgb } from '../dungeon3d.js';
 import { canMake } from '../../core/util.js';
 import { glSceneActive, glQuad } from '../glScene.js';
-import { TILE } from '../../dungeon/tiles.js';
+import { TILE, DECO } from '../../dungeon/tiles.js';
+import { levelAt, levelH } from '../../dungeon/levels.js';
 import { shelfFaceTile, shelfCapTile } from './persp.js';
 import { faceTile, FACE_VARIANTS, capTile, CAP_VARIANTS, paintCapEdge, torchAt } from './walls.js';
 import { tileHash } from '../mapRealism.js';
@@ -66,12 +67,14 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   const col = (c) => [c[0], c[1], c[2], alpha];
   const G = (wx, wy, h) => P.ground(wx, wy, h);
   // 横の面
-  const side = (sx, shade) => {
+  const side = (sx, shade, base = 0) => {
     const c = col(mulC(SHADE01(shade), dimC));
-    glQuad(faceImg, G(sx, y0, WH), G(sx, y1, WH), G(sx, y1, 0), G(sx, y0, 0), 0, 0, fw, fh, c);
+    glQuad(faceImg, G(sx, y0, WH), G(sx, y1, WH), G(sx, y1, base), G(sx, y0, base), 0, 0, fw, fh * (1 - base / WH), c);
   };
-  if (showW) side(x0, 0.4);
-  if (showE) side(x1, 0.35);
+  // となりが高い床（回廊・高台）なら、その床の高さから上だけ（2026-12-28。前は、床の下の分まで床の上に重なって、のこぎりの歯のように見えた）
+  const floorH = (dx) => (map.height || map.deco?.[y * map.w + x + dx] === DECO.BALCONY ? Math.max(0, Math.min(WH - 8, levelAt(map, x + dx, y) * levelH(map, null))) : 0);
+  if (showW) side(x0, 0.4, floorH(-1));
+  if (showE) side(x1, 0.35, floorH(1));
   // 上面
   const capImg = capOver ?? (shelf ? shelfCapTile(T, x, y) : capTile(T, Math.floor(tileHash(x, y, 21) * CAP_VARIANTS)));
   const cA = G(x0, y0, WH), cB = G(x1, y0, WH), cC = G(x1, y1, WH), cD = G(x0, y1, WH);

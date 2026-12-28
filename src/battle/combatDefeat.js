@@ -197,7 +197,7 @@ export const defeatMethods = {
           const u = takers[Math.floor(Math.random() * takers.length)];
           this.speak(u, HARVEST_LINES[Math.min(HARVEST_LINES.length - 1, Math.floor((w / waves) * HARVEST_LINES.length))]);
         }
-        if (w === waves - 1) this.fx({ type: 'callout', x: hb.x, y: hy - 130, text: 'ぜんぶ、吸い尽くされた……', color: '#b85cff', size: 30, life: 2.0, rise: 12 });
+        if (w === waves - 1) this.fx({ type: 'callout', se: ['faintNo', 1], x: hb.x, y: hy - 130, text: 'ぜんぶ、吸い尽くされた……', color: '#b85cff', size: 30, life: 2.0, rise: 12 });
       });
     }
 
@@ -251,7 +251,7 @@ export const defeatMethods = {
     this.later(0.4, () => this.speak(binders[0].unit, ['まだ終わりじゃないよ？ ……最後に、いちばん深いところまで吸ってあげる♡', '倒れたって、離してあげない。……ここからが本番♡', 'もう逃げる力もないね？ ……じゃあ、ゆっくり、ぜんぶ'][Math.floor(Math.random() * 3)]));
     this.emit('log', 'defeatBindShow', { names: binders.map((b) => b.unit.name).join('と') });
     if (joined.length) {
-      this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 150, text: `まわりの ${joined.length} 人も、群がって抱きついてきた……`, color: '#ff4fa3', size: 22, life: 2.2 });
+      this.fx({ type: 'callout', se: ['gatherSteps', 1.1, { k: 1 }], delay: 0.5, x: hb.x, y: this.head(hero).y - 150, text: `まわりの ${joined.length} 人も、群がって抱きついてきた……`, color: '#ff4fa3', size: 22, life: 2.2 });
       joined.forEach((u, i) => this.later(1.0 + 0.6 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'bind') ?? ['わたしも、まぜて♡', 'ずるい、わたしの分も残しておいて♡', 'みんなで、ぎゅー♡ ……もうほどけないね'][Math.floor(Math.random() * 3)]); }));
       this.exp.refresh?.();
     }

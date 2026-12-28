@@ -96,7 +96,7 @@ export const girlComboMethods = {
       const hero = this.exp.hero;
       const hb = this.body(hero);
       const what = COMBO_BOND_TEXT[after] ?? '';
-      this.fx({ type: 'callout', delay: 1.8, x: hb.x, y: this.head(hero).y - 160, text: `組の絆「${E.name}」が深まった（${after} 段）……${what}`, color: '#ffd36b', size: 18, life: 2.6, wobble: 0.05 });
+      this.fx({ type: 'callout', se: ['girlGrowTick', 0.8], delay: 1.8, x: hb.x, y: this.head(hero).y - 160, text: `組の絆「${E.name}」が深まった（${after} 段）……${what}`, color: '#ffd36b', size: 18, life: 2.6, wobble: 0.05 });
       this.emit('log', 'girlNote', { text: `${E.members.map((m) => ENEMIES_BY_ID[m]?.name ?? m).join('と')}の組の絆が深まった（${after} 段）：${what}` });
     }
     this.emit('persist');
@@ -371,7 +371,7 @@ export const girlComboMethods = {
     if (!E.climax) {
       if (this.hs.mp <= 1) {
         const hb = this.body(this.exp.hero);
-        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 175, text: '……果てる寸前で、止められた（我慢 1）', color: '#ffd36b', size: 18, life: 1.8 });
+        this.fx({ type: 'callout', se: ['edgeAgain', 0.8], delay: 0.5, x: hb.x, y: this.head(this.exp.hero).y - 175, text: '……果てる寸前で、止められた（我慢 1）', color: '#ffd36b', size: 18, life: 1.8 });
       }
       return false;
     }

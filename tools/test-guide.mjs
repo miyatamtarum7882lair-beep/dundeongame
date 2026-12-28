@@ -26,6 +26,7 @@ for (const word of ['にゃ', '案内猫', '買い戻', '負け癖', '蓄積デ�
 // 3. 数値は、いまの balance のまま
 assert.ok(of('skill').includes(`${B.runSkills.everyKills} 体`));
 assert.ok(of('fall').includes(CORRUPTION.names.at(-1)) && of('fall').includes(`+${Math.round(B.fall.drainPerLevel * 100)}%`));
+assert.ok(of('heights').includes(`${B.mansionHeight.highSee} マス遠くまで`));
 assert.ok(of('merchant').includes(`${Math.round(B.merchant.restore.share * 100)}%`));
 assert.ok(of('stairs').includes(`${B.detour.offer} つから`));
 assert.ok(of('elite').includes('東洋の町とサキュバス学園では、どの階にも 4 人まで'), of('elite'));

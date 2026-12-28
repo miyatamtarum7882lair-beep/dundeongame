@@ -452,7 +452,7 @@ export const adventurerMethods = {
     if (this.exp.map.isVisible(e.tx, e.ty)) {
       const th = this.theme(e);
       const b = this.body(e);
-      this.fx({ type: 'callout', delay: 0.9, x: b.x, y: this.head(e).y - 70, text: `能力「${name}」を吸い取った`, color: th.accent ?? th.main, size: 20, life: 2.2 });
+      this.fx({ type: 'callout', se: ['statStolen', 0.6], delay: 0.9, x: b.x, y: this.head(e).y - 70, text: `能力「${name}」を吸い取った`, color: th.accent ?? th.main, size: 20, life: 2.2 });
       this.fx({ type: 'swirl', delay: 0.8, x: b.x, y: b.y - 20, shapes: ['star', 'heart'], colors: ['#ffd36b', th.main, '#ffffff'], count: 16, r0: 70, r1: 8, turns: 1.2, life: 0.8, size: [4, 8], glow: true });
     }
     return id;
