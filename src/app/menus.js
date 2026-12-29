@@ -13,7 +13,7 @@ import { openGuideView } from '../ui/guideView.js';
 import { openGameMenu } from '../ui/gameMenu.js';
 import { openTitleDebugPanel } from '../ui/titleDebugPanel.js';
 import { app } from './state.js';
-import { combat, audio, floatLog, clock, save, loadEnemyPortrait, applyKeys, timeMode, exploration } from './core.js';
+import { combat, audio, floatLog, clock, save, loadEnemyPortrait, applyKeys, timeMode, exploration, fitScreen } from './core.js';
 import { atBase } from './scene.js';
 import { openBaseOverlay, refreshBaseHero, statusEnv, rebuildBaseKeepHero } from './camp.js';
 import { retreatToBase } from './runFlow.js';
@@ -126,6 +126,7 @@ export function openMenu(tab = 'settings') {
     onSettings: () => {
       applyKeys();
       audio.setSpatialEnabled(save.settings.spatialAudio);
+      fitScreen();
       scheduleSave(save);
     },
     onTestSe: () => audio.playSE('heartPop'),

@@ -79,7 +79,7 @@ async function connect(session, { vitePort, cdpPort, width, height, realTime, ch
    * 場面をひとつ、まっさらなページから始める。返り値 p：場面の中で使う道具
    *   p.step(秒)・p.shot(名前, { clip })・p.run(式)・p.press/move/release(x, y)・p.key(字, コード)・p.t（場面を始めてからの秒）
    */
-  async function open({ seed = 1, stage = 'dungeon', warmSec = 4, outDir, prefix = '', clip = null, scale = 0.5, tips = false }) {   // tips：はじめての案内を出す（ふだんは出さない。絵が変わり、途中で止まるため）
+  async function open({ seed = 1, stage = 'dungeon', warmSec = 4, outDir, prefix = '', clip = null, scale = 0.5, tips = false, coarse = Boolean(process.env.PROOF_COARSE) }) {   // tips：はじめての案内を出す（ふだんは出さない。絵が変わり、途中で止まるため）
     // 前の場面のセーブを残さない：前のページが、閉じるときにセーブを書くので、先に、書けないようにしてから消す
     //   （別のページへ移ってから消すと、閉じる処理が、あとから書くことがある）
     await run('try { Storage.prototype.setItem = () => {}; localStorage.clear(); sessionStorage.clear(); } catch (e) {} return 1;');
@@ -89,6 +89,7 @@ async function connect(session, { vitePort, cdpPort, width, height, realTime, ch
     for (let i = 0; i < 400 && inflight.size > 0; i++) await sleep(10);
     await sleep(400);   // 読みこみの残りが落ち着くまで（時計は、まだ 0 のまま）
     await run(`window.__vt.seed(${seed}); window.__vt.start(); return 1;`);
+    if (coarse) await run("window.__game.save.settings.mapFine = false; window.dispatchEvent(new Event('resize')); return 1;");   // マップを 1280×720 で（2026-12-30。設定「細かく描く」を切ったとき。環境変数 PROOF_COARSE=1 でも）
     // 1 コマずつ進める。コマのあとに、通信中の読みこみ（あとから読むスクリプトも）が終わるまで待つ：
     //   「頼んだコマのつぎのコマには、もう届いている」と決まるので、読みこみの速さで、できごとのコマがずれない
     const FRAME = 1000 / 60;

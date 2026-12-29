@@ -1,6 +1,5 @@
 // File: src/app/docks.js
 // 画面の端のボタン（2026-12-27。src/main.js から切り出し）：マウスだけで遊ぶボタン・拠点の用事の帯・技の回想の操作盤
-import { fitLayers } from '../core/renderScale.js';
 import { B } from '../data/balance.js';
 import { MouseHud } from '../ui/mouseHud.js';
 import { PauseView } from '../ui/pauseView.js';
@@ -9,7 +8,7 @@ import { saveNow } from '../core/storage.js';
 import { isApp, quitGame } from '../core/shell.js';
 import { BaseDock } from '../ui/baseDock.js';
 import { FxLabPanel } from '../ui/fxLabPanel.js';
-import { layers, save, audio, clock, combat, exploration, floatLog } from './core.js';
+import { layers, save, audio, clock, combat, exploration, floatLog, fitScreen } from './core.js';
 import { atBase } from './scene.js';
 import { baseDockAction, baseDockState } from './camp.js';
 import { openStatus, openMenu, openGuide } from './menus.js';
@@ -17,7 +16,7 @@ import { endRecollection } from './recollection.js';
 import { pushExploreAction } from './playInput.js';
 
 const refit = () => {
-  fitLayers(layers, B, save.settings.integerScaleOnly);
+  fitScreen();
   mouseHud.fit();
   baseDock.fit();
   fxLabPanel.fit();

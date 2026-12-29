@@ -6,17 +6,19 @@
 //   数値は data/balance/view.js の render.heroOutline
 let cvs = null;
 
-function surfaces(w, h) {
+/** 論理 w × h の絵を 3 枚。K：画面の細かさ（論理 1 に何画素か。2026-12-30） */
+function surfaces(w, h, K) {
   if (!cvs) cvs = [0, 1, 2].map(() => document.createElement('canvas'));
   return cvs.map((c) => {
-    if (c.width < w) c.width = w;
-    if (c.height < h) c.height = h;
+    if (c.width < w * K) c.width = Math.ceil(w * K);
+    if (c.height < h * K) c.height = Math.ceil(h * K);
     const x = c.getContext('2d');
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.globalCompositeOperation = 'source-over';
     x.globalAlpha = 1;
     x.clearRect(0, 0, c.width, c.height);
     x.imageSmoothingEnabled = false;
+    x.setTransform(K, 0, 0, K, 0, 0);
     return x;
   });
 }
@@ -100,9 +102,11 @@ export function drawHeroOutline(g, hero, drawn, B) {
   const pad = 6;
   const w = Math.ceil(B.tile.spriteW * hero.q.s * k * 1.5) + pad * 2;
   const h = Math.ceil(B.tile.spriteH * hero.q.s * k * 1.2) + pad * 2;
+  const K = g.getTransform().a;   // 画面の細かさ（寄りのぶんも入る）
   const ox = Math.round(hero.q.x - w / 2);
   const oy = Math.round(hero.q.y - h + pad + 4 * hero.q.s);
-  const [a, o, m] = surfaces(w, h);
+  const [a, o, m] = surfaces(w, h, K);
+  const W = w * K, H = h * K;
   const body = (x, d, kk = 1) => {
     const ns = d.v.noShadow;
     const vx = d.v.x;
@@ -123,14 +127,14 @@ export function drawHeroOutline(g, hero, drawn, B) {
   const r = C.width;
   for (let i = 0; i < 8; i++) {
     const t = (i / 8) * Math.PI * 2;
-    o.drawImage(a.canvas, 0, 0, w, h, Math.cos(t) * r, Math.sin(t) * r, w, h);
+    o.drawImage(a.canvas, 0, 0, W, H, Math.cos(t) * r, Math.sin(t) * r, w, h);
   }
   o.globalCompositeOperation = 'destination-out';
-  o.drawImage(a.canvas, 0, 0, w, h, 0, 0, w, h);
+  o.drawImage(a.canvas, 0, 0, W, H, 0, 0, w, h);
   if (C.fill > 0) {   // 中も、ごくうすく
     o.globalCompositeOperation = 'source-over';
     o.globalAlpha = C.fill;
-    o.drawImage(a.canvas, 0, 0, w, h, 0, 0, w, h);
+    o.drawImage(a.canvas, 0, 0, W, H, 0, 0, w, h);
     o.globalAlpha = 1;
   }
   // 頭と肩だけ（下は、ぼかして消す）
@@ -161,10 +165,10 @@ export function drawHeroOutline(g, hero, drawn, B) {
     m.fill();
   }
   o.globalCompositeOperation = 'destination-in';
-  o.drawImage(m.canvas, 0, 0, w, h, 0, 0, w, h);
+  o.drawImage(m.canvas, 0, 0, W, H, 0, 0, w, h);
   g.save();
   g.globalAlpha = C.alpha * Math.min(1, (oc.share - C.minShare) / 0.1 + 0.25);
-  g.drawImage(o.canvas, 0, 0, w, h, ox, oy, w, h);
+  g.drawImage(o.canvas, 0, 0, W, H, ox, oy, w, h);
   g.restore();
   return true;
 }

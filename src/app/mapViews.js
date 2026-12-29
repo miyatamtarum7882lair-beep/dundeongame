@@ -11,7 +11,7 @@ import { createHudSlots } from '../ui/hudSlots.js';
 import { createSpriteClear } from '../ui/spriteClear.js';
 import { unitBox } from '../ui/view/unitAuras.js';
 import { app } from './state.js';
-import { combat, exploration, clock, save, battleFx, audio, input, dungeonView } from './core.js';
+import { combat, exploration, clock, save, battleFx, audio, input, dungeonView, layers } from './core.js';
 import { canExplore, atBase } from './scene.js';
 import { inputGate, skillHud, boundCharm, npcView, pairView } from './battleViews.js';
 
@@ -56,7 +56,8 @@ export const statusHud = { hits: [], k: 1, ay: 0 };
 export const spriteClear = createSpriteClear({
   B, viewZoom,
   getDrawn: () => (app.titleActive ? [] : (dungeonView._drawn ?? []).map((d) => (d.unit === exploration.hero ? { ...d, k: dungeonView.heroShrinkK(exploration) } : d))),
-  boxOf: unitBox
+  boxOf: unitBox,
+  getK: () => layers.worldK
 });
 viewZoom.under = (g, draw, boxes) => spriteClear.under(g, draw, boxes);   // 予告のマス・攻撃のマスなど、床の印は、足の下に
 export const girlSpots = () => dungeonView.overlays.filter((o) => o.unit.hp > 0 && !o.unit.hiding);

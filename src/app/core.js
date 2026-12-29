@@ -97,7 +97,9 @@ installTextStamp(layers.gHires);
 viewZoom.ky = B.render.tilt ?? 1;   // 半 3D の傾き（2026-12-02）
 viewZoom.py = B.render.logicalHeight / 2;
 
-fitLayers(layers, B, save.settings.integerScaleOnly);
+/** 描く絵の大きさを、画面と設定に合わせる（はじめ・窓の大きさ・設定が変わったとき） */
+export const fitScreen = () => fitLayers(layers, B, save.settings.integerScaleOnly, save.settings.mapFine !== false);
+fitScreen();
 
 export const input = new Input(window);
 /** キーの割り当てを、入力と、画面に出すキーの名前へ渡す（はじめと、設定で変えたとき） */

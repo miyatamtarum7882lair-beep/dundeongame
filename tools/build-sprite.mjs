@@ -35,7 +35,7 @@ const BASE_W = 64;
 const BASE_H = 96;
 const BASE_IDLE_H = 92;   // idle の高さ。手を上げるポーズでも収まるよう、少し余白を残す
 const BASE_IDLE_W = 60;
-const HI_RES = 2;         // 1 画素で描かれた元絵の倍率（idle 184 画素）
+const HI_RES = Number(process.env.SPRITE_RES ?? 2);   // 1 画素で描かれた元絵の倍率（idle 184 画素）。0：元の絵の画素のまま（縮めない。試し用）
 let RES = 1;
 let FRAME_W = BASE_W;
 let FRAME_H = BASE_H;
@@ -796,7 +796,7 @@ async function buildOne(id, dir, outId) {
   const body = idleRaw ? bodyHeightOf(idleRaw, id) : null;   // 2026-12-08：耳・羽を除いた体の高さで大きさを決める
   if (!idleRaw) setRes(1);
   else if (DOT > 1) setRes(body.h / DOT / BASE_IDLE_H);
-  else setRes(HI_RES);
+  else setRes(HI_RES || body.h / BASE_IDLE_H);
   const baseScale = idleRaw ? IDLE_TARGET_H / body.h : 1;
   if (idleRaw) {
     // 髪や羽が片側へ流れていても縮めないよう、足元の中心から左右の遠いほうで幅を決める

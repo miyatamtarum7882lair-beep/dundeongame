@@ -26,16 +26,18 @@ export function maskable(unit, now = 0) {
 /** あとで last だけ抜かれるとき、合わせて total 抜くには、先にいくつ抜けばよいか */
 export const cutTo = (total, last) => 1 - (1 - total) / (1 - last);
 
-/** boxOf：キャラの絵が、かならず収まる四角（画面の座標。寄りの前。ui/dungeonView.js の unitBox）。渡さなければ、画面ぜんぶ、とみなす */
-export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
+/** getK：ドット層の細かさ（論理 1 に何画素か。core/renderScale.js の worldK）。型紙も同じ細かさで作る（粗いままだと、体のふちが階段に抜ける。2026-12-30）
+ *  boxOf：キャラの絵が、かならず収まる四角（画面の座標。寄りの前。ui/dungeonView.js の unitBox）。渡さなければ、画面ぜんぶ、とみなす */
+export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null, getK = () => 1 }) {
   const C = () => B.render.charMask;
   let layer = null;    // 演出を描く裏の絵
   let drawn = null;    // 裏の絵に、何か描いたか
   let shapes = null;   // キャラの形
   let mask = null;     // 型紙（形を、halo だけ太らせたもの）
   let list = null;     // 型紙に入れるキャラ（null：このコマは、まだ集めていない）
-  let bodies = [];     // キャラのいる四角（まとめて、重ならないように。画面の座標・整数）
+  let bodies = [];     // キャラのいる四角（まとめて、重ならないように。画面の座標・型紙の画素の境目）
   let made = 0;        // このコマで作ったもの（1：形・2：型紙）
+  let K = 1;           // 形と型紙の細かさ（このコマの）
   let busy = false;
   const api = {
     enabled: true,   // 確かめ用（スモークで、抜く・抜かないを比べる）
@@ -55,6 +57,11 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     return x;
   }
 
+  /** 論理の座標を、型紙の画素の境目に合わせる（合わせないと、四角のふちに、うすい線が残る） */
+  const down = (v) => Math.floor(v * K) / K, up = (v) => Math.ceil(v * K) / K;
+  /** 形・型紙の、論理の四角 (x, y, w, h) を、g の (dx, dy) へ写す */
+  const put = (g, c, x, y, w, h, dx = x, dy = y) => g.drawImage(c, Math.round(x * K), Math.round(y * K), Math.round(w * K), Math.round(h * K), dx, dy, w, h);
+
   /** 新しいコマ（マップを描いたあとに呼ぶ）。型紙は、使うときに 1 回だけ作る */
   function frame() { list = null; }
 
@@ -65,26 +72,29 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     list = (getDrawn() ?? []).filter((d) => maskable(d.unit, now));
     made = 0;
     const { logicalWidth: w, logicalHeight: h } = B.render;
+    K = getK() || 1;
     const pad = C().halo + 1;
     const whole = !api.thrift || !boxOf || !viewZoom.persp?.on;
     bodies = whole ? (list.length ? [[0, 0, w, h]] : []) : joinBoxes(list.map((d) => {
       const [x0, y0, x1, y1] = boxOf(d.unit, d.q, B);
       const a = viewZoom.zoomOnly({ x: x0, y: y0 }), b = viewZoom.zoomOnly({ x: x1, y: y1 });
-      return [Math.max(0, Math.floor(a.x - pad)), Math.max(0, Math.floor(a.y - pad)), Math.min(w, Math.ceil(b.x + pad)), Math.min(h, Math.ceil(b.y + pad))];
+      return [Math.max(0, down(a.x - pad)), Math.max(0, down(a.y - pad)), Math.min(w, up(b.x + pad)), Math.min(h, up(b.y + pad))];
     }).filter((b) => b[2] > b[0] && b[3] > b[1]));
     return list.length;
   }
 
-  /** キャラの形を描く（withMask なら、型紙も）。論理の大きさ＝ドット層と同じ細かさ */
+  /** キャラの形を描く（withMask なら、型紙も）。ドット層と同じ細かさ */
   function build(withMask = false) {
-    const { logicalWidth: w, logicalHeight: h } = B.render;
+    const w = Math.round(B.render.logicalWidth * K), h = Math.round(B.render.logicalHeight * K);
     if (made < 1) { made = 1; drawShapes(w, h); }
     if (!withMask || made > 1) return list.length;
     made = 2;
     mask = reset(mask ?? make(), w, h);
+    mask.setTransform(K, 0, 0, K, 0, 0);
+    mask.imageSmoothingEnabled = false;
     const r = C().halo;
     for (const [dx, dy] of r > 0 ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[0, 0]]) {
-      for (const [x0, y0, x1, y1] of bodies) mask.drawImage(shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0 + dx, y0 + dy, x1 - x0, y1 - y0);
+      for (const [x0, y0, x1, y1] of bodies) put(mask, shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0 + dx, y0 + dy);
     }
     return list.length;
   }
@@ -93,6 +103,7 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     shapes = reset(shapes ?? make(), w, h);
     shapes.imageSmoothingEnabled = false;
     shapes.save();
+    shapes.scale(K, K);
     viewZoom.transform(shapes);
     for (const d of list) {
       const { v, q } = d;
@@ -124,9 +135,9 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     f.imageSmoothingEnabled = false;
     f.shadowBlur = 0;
     for (const b of bodies) {
-      const x0 = area ? Math.max(b[0], Math.floor(area[0])) : b[0], y0 = area ? Math.max(b[1], Math.floor(area[1])) : b[1];
-      const cw = (area ? Math.min(b[2], Math.ceil(area[2])) : b[2]) - x0, ch = (area ? Math.min(b[3], Math.ceil(area[3])) : b[3]) - y0;
-      if (cw > 0 && ch > 0) f.drawImage(mask.canvas, x0, y0, cw, ch, x0, y0, cw, ch);
+      const x0 = area ? Math.max(b[0], down(area[0])) : b[0], y0 = area ? Math.max(b[1], down(area[1])) : b[1];
+      const cw = (area ? Math.min(b[2], up(area[2])) : b[2]) - x0, ch = (area ? Math.min(b[3], up(area[3])) : b[3]) - y0;
+      if (cw > 0 && ch > 0) put(f, mask.canvas, x0, y0, cw, ch);
     }
     f.restore();
   }
@@ -179,7 +190,7 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null }) {
     g.save();
     g.globalAlpha = Math.min(1, alpha);
     g.imageSmoothingEnabled = false;
-    for (const [x0, y0, x1, y1] of bodies) g.drawImage(shapes.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    for (const [x0, y0, x1, y1] of bodies) put(g, shapes.canvas, x0, y0, x1 - x0, y1 - y0);
     g.restore();
   }
 

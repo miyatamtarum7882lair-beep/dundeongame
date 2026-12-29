@@ -4,6 +4,7 @@
 //     [--views a,b,c]（a：いちばん大きな部屋の手前・b：2 番目の部屋・c：始まりの場所・s：光の差しこむ所・w：窓の前・u：地下・h：高い所の手前の面がよく見える所・j：段か梯子の前・k：置き物の種類が多い所・l：水ぎわ・n：柱の前・p：アーチの前・t：いちばん高い所の上・y：やぐらの前） [--seed 7] [--sec 1.2] [--girls 2]
 //     [--fps 15]（進めるコマ数） [--full]（1920×1080 で。ふつうは 1280×720）
 //     [--floor 3]（階。時刻が変わる。最後の階・階で決まるマップには効かない） [--grid]（まわりの地図の文字）
+//     [--coarse]（マップを、設定「細かく描く」を切ったときの 1280×720 で。--full のときと見くらべる）
 //     [--hud]（画面の表示も入れて撮る。ふつうは、マップだけ）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,7 +50,7 @@ async function main() {
   try {
     for (const [stage, list] of plan) {
       let p = page;
-      if (p && stage !== 'base') { await p.run(`${p.G} g.enterStage('${stage}'); return 1;`); await p.step(0.4, { fps }); await new Promise((r) => setTimeout(r, 1200)); await p.step(0.4, { fps }); } else p = await H.open({ seed, stage: stage === 'base' ? null : stage, warmSec: 0.6, outDir: out });
+      if (p && stage !== 'base') { await p.run(`${p.G} g.enterStage('${stage}'); return 1;`); await p.step(0.4, { fps }); await new Promise((r) => setTimeout(r, 1200)); await p.step(0.4, { fps }); } else p = await H.open({ seed, stage: stage === 'base' ? null : stage, warmSec: 0.6, outDir: out, coarse: has('coarse') });
       if (stage !== 'base') page = p; else page = null;
       for (const [id, floor0, terrain = id] of list) {
         const floor = terrain == null ? floor0 : Number(opt('floor', floor0));   // --floor：階（時刻が変わる）

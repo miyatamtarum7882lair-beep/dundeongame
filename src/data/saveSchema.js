@@ -51,6 +51,7 @@ export const saveSchema = {
     showMinimap: true,
     tips: { on: true, seen: {} },   // はじめての案内（2026-12-28。core/firstTips.js）：読んだ札の id（前から遊んでいる人は all）
     dockAll: false,               // 拠点の用事を、はじめての冒険の前から全部並べる（2026-12-28。ui/baseDock.js）
+    mapFine: true,                // マップを画面と同じ細かさで描く（2026-12-30。core/renderScale.js）
     mapLens: true,                // 遠くのぼけと灯りのにじみ（2026-12-24。data/lens.js）
     holdSpeed: 'normal',          // 'short' | 'normal' | 'long'：長押し（攻撃準備・敵を調べる）とみなすまでの長さ（2026-12-09。balance.aim.holdSpeedMul）
     fullscreen: false,            // 全画面で遊んでいたか。アプリでは、次に起動したときも全画面で始める（2026-12-09）

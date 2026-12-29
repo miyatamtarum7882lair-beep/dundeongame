@@ -170,6 +170,11 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
       c.addEventListener('change', () => { s[key] = c.checked; o.onSettings(); });
       frow(label, c);
     }
+    const fineC = el('input');   // 2026-12-30：core/renderScale.js
+    fineC.type = 'checkbox';
+    fineC.checked = s.mapFine !== false;
+    fineC.addEventListener('change', () => { s.mapFine = fineC.checked; o.onSettings(); });
+    frow('マップとキャラを細かく描く', fineC, undefined, '切ると粗くなり、動きが軽くなります。');
     const lensC = el('input');   // 2026-12-24：data/lens.js の表
     lensC.type = 'checkbox';
     lensC.checked = s.mapLens !== false;

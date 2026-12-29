@@ -1,6 +1,7 @@
 // File: tools/wall-gaps.mjs
 // 壁のすき間さがし（2026-12-28）：壁と壁・壁と天井（部屋のあいだの上面）のあいだに、何も描かれていない穴が無いかを、全マップで調べる
 //   node tools/wall-gaps.mjs [--maps mansion:garden,meadow] [--out 出す先] [--spots 10] [--min 0.05（％）] [--floor 3] [--seed 7] [--cells（いちばん広いすき間のまわりのマスを書き出す）]
+//     [--scale 1.5]（ドット層の細かさ。1080p の画面と同じにするとき。ふつうは 1）
 //   調べ方：壁のマスの足もとの床を、目立つ色で 2 通りに塗って描く。壁がふさがっていれば、その床は見えない。色の変わった画素＝すき間
 //     木・家具・水・吹き抜け・格子など、足もとが見えてよいマスは塗らない。主人公のまわりの溶ける穴・灯り・霧・キャラは止めて描く
 //   出す先に、すき間の広い所から順に、赤く塗った絵を置く
@@ -11,7 +12,7 @@ import { TOUR } from './map-tour.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const out = path.resolve(opt('out', 'tools/out/wall-gaps')), SPOTS = Number(opt('spots', 10)), MIN = Number(opt('min', 0.05)), seed = Number(opt('seed', 7)), shots = Number(opt('shots', 2));
+const out = path.resolve(opt('out', 'tools/out/wall-gaps')), SPOTS = Number(opt('spots', 10)), MIN = Number(opt('min', 0.05)), seed = Number(opt('seed', 7)), shots = Number(opt('shots', 2)), K = Number(opt('scale', 1));
 fs.mkdirSync(out, { recursive: true });
 const plan = [];
 for (const w of String(opt('maps', Object.keys(TOUR).filter((s) => s !== 'base').join(','))).split(',')) { const [st, id] = w.split(':'); for (const m of TOUR[st] ?? []) if (!id || m[0] === id) plan.push([st, ...m]); }
@@ -27,7 +28,7 @@ try {
     const r = await p.run(`${p.G}
       const run = g.save.currentRun;
       for (let t = 0; t < 40; t++) { window.__vt.seed(${seed} + t); run.seed = (4242 + (${seed} - 7) * 104729 + t * 7919) >>> 0; run.nextTerrain = ${JSON.stringify(terrain)}; ex.startFloor(${floor}); if (!ex.map.theme?.id) break; }
-      const m = ex.map, V = g.dungeonView, T = g.B.tile.size, { logicalWidth: lw, logicalHeight: lh } = g.B.render;
+      const m = ex.map, V = g.dungeonView, T = g.B.tile.size, K = ${K}, lw = g.B.render.logicalWidth * K, lh = g.B.render.logicalHeight * K;
       ex.units = ex.units.filter((u) => u === ex.hero);
       const { TILE, DECO } = await import('/src/dungeon/tiles.js');
       const D3 = await import('/src/ui/district3d.js'), M3 = await import('/src/ui/mansion3d.js'), C3 = await import('/src/ui/castle3d.js'), ME = await import('/src/ui/meadow3d.js');
@@ -46,7 +47,7 @@ try {
       const nop = () => {};
       Object.assign(V, { drawAirLayer: nop, drawLightLayer: nop, heroOutlinePass: nop, drawScreenMarks: nop, meltHoles: () => [], unitsPersp: nop, farBlur(F) { F.lensK = 0; return nop; } });
       V.drawGround = function (F) { const gf = this.floorCanvas.getContext('2d'); gf.fillStyle = S.paint; for (let y = Math.max(0, F.ya); y <= Math.min(m.h - 1, F.yb); y++) for (let x = Math.max(0, F.xa); x <= Math.min(m.w - 1, F.xb); x++) if (solid(x, y)) gf.fillRect(x * T, y * T, T, T); return sv.drawGround.call(this, F); };
-      const frame = (paint) => { S.paint = paint; cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.clearRect(0, 0, lw, lh); V.draw(cx, ex, { x: 0, y: 0 }); return cx.getImageData(0, 0, lw, lh); };
+      const frame = (paint) => { S.paint = paint; cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.clearRect(0, 0, lw, lh); cx.setTransform(K, 0, 0, K, 0, 0); V.draw(cx, ex, { x: 0, y: 0 }); return cx.getImageData(0, 0, lw, lh); };
       // 立ち位置：歩ける所から、たがいに遠い順に
       const W = []; for (let y = 1; y < m.h - 1; y++) for (let x = 1; x < m.w - 1; x++) if (m.isWalkable(x, y) && (!m.height || m.heightAt(x, y) >= 0)) W.push([x, y]);
       const far = new Float32Array(W.length).fill(1e9), pick = []; let k = 0; const h0 = [ex.hero.tx, ex.hero.ty]; k = Math.max(0, W.findIndex((q) => q[0] === h0[0] && q[1] === h0[1]));
@@ -57,7 +58,7 @@ try {
         frame('#ff0000'); V.cellarK = 0; const a = frame('#ff0000').data, a2 = frame('#ff0000').data, im = frame('#00ff00'), b = im.data; let n = 0;
         for (let i = 0; i < b.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]), e = Math.abs(a[i] - a2[i]) + Math.abs(a[i + 1] - a2[i + 1]); if (d > 90 && e < 40) { n++; b[i] = 255; b[i + 1] = 0; b[i + 2] = 0; } }
         cx.setTransform(1, 0, 0, 1, 0, 0); cx.putImageData(im, 0, 0);
-        res.push({ x, y, pct: (n / (lw * lh)) * 100, url: n ? cv.toDataURL('image/jpeg', 0.85) : null });
+        res.push({ x, y, pct: (n / (lw * lh)) * 100, url: n ? cv.toDataURL('image/png') : null });
       } } finally { for (const n in sv) if (Object.hasOwn(V, n)) delete V[n]; }
       res.sort((p, q) => q.pct - p.pct);
       const N = Object.fromEntries(Object.entries(DECO).map(([a, b]) => [b, a.slice(0, 6)])), q0 = res[0], cells = [];
@@ -67,7 +68,7 @@ try {
     const hit = r.list.filter((q) => q[2] >= MIN); if (hit.length) bad++;
     console.log(`${hit.length ? '✗' : '○'} ${stage}:${id}（${r.info}）　${hit.length ? hit.map(([x, y, v]) => `${x},${y} ${v.toFixed(2)}%`).join('　') : 'すき間なし'}`);
     if (hit.length && args.includes('--cells')) console.log(r.cells.join('\n'));
-    r.pics.forEach((q, i) => fs.writeFileSync(path.join(out, `${stage}_${id}_${i}.jpg`), Buffer.from(q.url.split(',')[1], 'base64')));
+    r.pics.forEach((q, i) => fs.writeFileSync(path.join(out, `${stage}_${id}_${i}.png`), Buffer.from(q.url.split(',')[1], 'base64')));
   }
   for (const q of H.problems.slice(0, 5)) console.log(`  エラー ${q.kind}: ${q.text}`);
 } finally { await H.close(); }
