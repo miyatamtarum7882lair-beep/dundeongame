@@ -3,7 +3,7 @@
 //   もみくちゃの狐（bustFox）：分身の術で、主人公の前後左右に分身。分身を叩くと、胸に弾き返されて雫がこぼれ、分身が拾う。
 //     分身もみくちゃ（こぼれ拘束）は、まわりの分身の数だけ強い。谷間の迷子：主人公の向きを変えて、背中を分身に向けさせる。
 //     得意技「四方もみくちゃ」は、分身が 3 体のとき
-//   牡丹の狐（peonyFox）：分身の行列（後ろに分身が 2 体並ぶ）。牡丹の庭（領域）。身代わり：叩かれると、近くの分身と入れ替わる
+//   牡丹の狐（peonyFox）：分身の行列（後ろに分身が 2 体並ぶ）。牡丹の庭（蜜室）。身代わり：叩かれると、近くの分身と入れ替わる
 //     （叩いたのは分身。こぼれる）。行列の囲い（こぼれ拘束）のあいだ、分身がまわりの雫を拾い集める
 //   千年の狐（oldFox）：化かしの分身。分身の狐火は偽物（当たっても何も起きない）。入れ替え：主人公と分身の位置を入れ替える
 //     （着いた先は、本体の目の前）。化かしの宝箱：触れると、分身に囲まれる。しっぽ（girlMeters 'oldFox.tails'。5〜9）：
@@ -136,10 +136,9 @@ export const peonyFoxKit = {
       this.speak(e, pick(STAGE4_DIALOGUE[PF].sys.parade));
     }
     if (pl.skillId === 'pfDecoy') leaveShade(this, e, K);
-    // 牡丹の庭（2026-12-29）：中では、彼女の吸う量が増え、花にまぎれて、身代わりが出やすい
-    if (pl.skillId === 'pfGarden') this.domainPlace(e, 'garden', { r: K.gardenR ?? 2, turns: K.gardenTurns ?? 6, label: '牡丹の庭', color: '#ff8fb0' });
   },
 
+  /** 蜜室「牡丹の庭」（2026-12-30。魔性の子だけ）の中：吸う量が増え、花にまぎれて、身代わりが出やすい */
   drainMul(e) {
     return !isFoxClone(e) && this.heroDomain?.('garden') ? cfg(this, PF).gardenDrain ?? 1.2 : 1;
   },
@@ -172,7 +171,6 @@ export const peonyFoxKit = {
     for (const a of actions) {
       if (a.skillId === 'pfSig') a.weight = clone ? 0 : n < (cfg(this, PF).max ?? 4) ? a.weight * (n ? 2 : 5) : 0;   // 2026-12-02：分身がいないうちは、まず行列（×5）
       if (a.skillId === 'pfDecoy' && clone) a.weight = 0;
-      if (a.skillId === 'pfGarden' && (clone || this.heroDomain?.('garden'))) a.weight = 0;
       if (a.skillId === 'pfBig' || a.skillId === 'pfUlt' || a.skillId === 'pfCenter') a.weight = clone ? 0 : a.weight;
       if (a.skillId === 'pfParade') a.weight *= 1 + 0.5 * n;
     }

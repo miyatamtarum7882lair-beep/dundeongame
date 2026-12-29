@@ -3,6 +3,7 @@
 import { cached, rgb, CAP, RISE, FACE_TOP, FACE_BOT, solidAt } from '../dungeon3d.js';
 import { tileHash } from '../mapRealism.js';
 import { TILE } from '../../dungeon/tiles.js';
+import { domainCovers } from '../domain/cover.js';
 
 export const CAP_VARIANTS = 12;
 export function capTile(T, v) {
@@ -118,6 +119,7 @@ export function torchAt(map, x, y) {
   if (map.tileAt(x, y) !== TILE.WALL || map.tileAt(x, y + 1) === TILE.WALL || !solidAt(map, x, y)) return false;
   if (map.decoAt?.(x, y)) return false;
   if (tileHash(x, y, 777) >= 0.16) return false;
+  if (domainCovers(map, x, y)) return false;   // 女の子の蜜室の壁（2026-12-30）
   return !(tileHash(x - 1, y, 777) < 0.16 && map.tileAt(x - 1, y) === TILE.WALL && map.tileAt(x - 1, y + 1) !== TILE.WALL);
 }
 

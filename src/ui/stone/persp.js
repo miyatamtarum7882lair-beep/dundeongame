@@ -47,7 +47,7 @@ function paintFlat(g, P, src, x0, y0, T, h) {
 
 /** 遠近の壁（WH：高さ。ワールドの量） */
 //   faceImg / capImg（2026-12-02）：手前の面・上面の絵を差しかえる（大娼館の壁紙 など）
-export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg = null, torch = true } = {}) {
+export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg = null, torch = true, whole = false, rim = null } = {}) {
   if (!canMake()) return;
   const x0 = x * T - cam.x;
   const x1 = x0 + T;
@@ -65,9 +65,9 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
   if (alpha < 1) g.globalAlpha = alpha;
   // 横の面（奥から手前へ、細切れ）。手前の面より暗い
   // 2026-12-03：壁が高くなったので、模様は縦に繰り返す（引き伸ばさない）。段の数
-  const reps = faceOver || shelf ? tall : 1;   // 石積みは、壁の高さぶんの 1 枚（2026-12-27）
+  const reps = (faceOver || shelf) && !whole ? tall : 1;   // 石積みは、壁の高さぶんの 1 枚（2026-12-27）
   const side = (sx, shade) => {
-    P.side(g, faceImg, sx, y0, y1, WH, 0, { reps, n: SL, sw: T, sh: faceImg.height });   // 2026-12-04：外形で切りぬいて（下の辺のギザギザを無くした）
+    P.side(g, faceImg, sx, y0, y1, WH, 0, { reps, n: SL, sw: whole ? faceImg.width : T, sh: faceImg.height });   // 2026-12-04：外形で切りぬいて（下の辺のギザギザを無くした）
     // 横の面の影：黒を重ねず、乗算で（壁の色を残したまま暗く）
     shadeQuad(g, [P.ground(sx, y0, WH), P.ground(sx, y1, WH), P.ground(sx, y1, 0), P.ground(sx, y0, 0)], shade);
   };
@@ -88,7 +88,7 @@ export function drawWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, di
     const br = P.ground(x1, y1, 0);
     drawFaceTrap(g, faceImg, tl, tr, bl, br, reps);
     faceLightTrap(g, tl, tr, bl, br, tl.s);
-    g.fillStyle = shelf ? '#8a5a38' : '#8f7cc4';
+    g.fillStyle = rim ?? (shelf ? '#8a5a38' : '#8f7cc4');
     g.fillRect(tl.x, tl.y - 2 * tl.s, tr.x - tl.x, 3 * tl.s);
     const ew = 3 * tl.s;
     const ewb = 3 * bl.s;

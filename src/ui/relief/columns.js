@@ -257,8 +257,8 @@ const rowsOf = new WeakMap();
 /** 行 → { cols, ew, ns, arches } */
 function index(map) {
   let m = rowsOf.get(map);
-  if (m) return m;
-  m = new Map();
+  if (m && m.cols === map.columns && m.links === map.columnLinks && m.arch === map.arches) return m;   // 女の子の蜜室（2026-12-30）で、柱とアーチは入れ物ごと変わる
+  m = Object.assign(new Map(), { cols: map.columns, links: map.columnLinks, arch: map.arches });
   const at = (y) => { let r = m.get(y); if (!r) m.set(y, r = { cols: [], ew: [], ns: [], gates: [], halls: [] }); return r; };
   for (const c of map.columns?.values() ?? []) at(c.y).cols.push(c);
   for (const l of map.columnLinks ?? []) if (l.y0 === l.y1) at(l.y0).ew.push(l); else for (let y = l.y0; y <= l.y1; y++) at(y).ns.push(l);

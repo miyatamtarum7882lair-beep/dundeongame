@@ -59,6 +59,7 @@ export const finishLayerMethods = {
       const i = y * map.w + x;
       if (!map.explored[i] || !(map.edge[i] || map.deco[i]) || !solidAt(map, x, y) || (map.height && map.height[i] < 0)) return 0;
       const d = map.deco[i];
+      if (d === DECO.DOMPROP) return 0;   // 女の子の蜜室の置き物
       if (meadow) return d === DECO.HEDGE ? (map.terrain === 'forest' ? GAP_BASE_H.forest : T * 0.62) : treeAt(map, x, y) ? 170 : 0;
       if (city) return furnOf(d) || d === DECO.HEDGE ? 0 : wallHs;
       if (d === DECO.SHELF) return wallHs * (PC.shelfK ?? 0.6);

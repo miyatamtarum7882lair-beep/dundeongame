@@ -177,10 +177,10 @@ const MECH = {
   crowdOnee: [N('もっと混む', '人混みの分身の上限 +1', cfgAdd('kit.cloneMax', 1, { max: 7 })), N('押しくらまんじゅう', '囲まれたときの吸う量 +10%', cfgAdd('kit.packMul', 0.1, { max: 1.8 }))],
   copyImp: [N('甘い耳なめ', '耳をなめているあいだ、口の技の吸う量 +20%', cfgAdd('kit.lickMul', 0.2, { max: 2.5 })), N('見とれさせ上手', '見とれているあいだ、口の技の吸う量 +15%', cfgAdd('kit.gazeMul', 0.15, { max: 2.2 })), N('長いちらっ', '胸の技のあと、見とれるのが 1 ターン長い', cfgAdd('kit.peekGaze', 1, { max: 5 }))],
   prefect: [N('厳しい校則', '居残りになる違反の数 -1', cfgAdd('kit.detentionAt', -1, { min: 2 })), N('長い反省文', '反省文（封印）が 1 ターン長い', cfgAdd('kit.sealTurns', 1, { max: 6 })), N('長い停学', '停学が 2 ターン長い', cfgAdd('kit.suspendTurns', 2, { max: 14 }))],
-  clawFiend: [N('広い玉座', '玉座の広さ +1', cfgAdd('kit.throneR', 1, { max: 5 })), N('長い爪', '爪で引き寄せる距離 +2', cfgAdd('kit.clawRange', 2, { max: 10 }))],
+  clawFiend: [N('広い玉座', '玉座の広さ +1', cfgAdd('kit.throneR', 1, { max: 3 })), N('長い爪', '爪で引き寄せる距離 +2', cfgAdd('kit.clawRange', 2, { max: 10 }))],
   collarImp: [N('高い上納', 'ほかの子に吸われるたびに取るお金 +1%', cfgAdd('kit.tributePct', 0.01, { max: 0.06 }))],
   rainOnee: [N('大きな傘', '傘の広さ +1', cfgAdd('kit.umbrellaR', 1, { max: 3 }))],
-  seniorWitch: [N('広い教室', '教室の広さ +1', cfgAdd('kit.classR', 1, { max: 5 })), N('熱心な生徒', '教室の中で見ている子の育ち方 +1', cfgAdd('kit.studentMul', 1, { max: 4 }))],
+  seniorWitch: [N('よく通る声', '授業で呼び集める距離 +2', cfgAdd('kit.callR', 2, { max: 14 })), N('熱心な生徒', '自分の蜜室の教室で、見ている子の育ち方 +1', cfgAdd('kit.studentMul', 1, { max: 4 }))],
   bully: [N('しつこいあだ名', 'あだ名 1 つごとの吸う量 +2%', cfgAdd('kit.nickDrain', 0.02, { max: 0.16 })), N('あだ名だらけ', '覚えておけるあだ名 +2', cfgAdd('kit.nickMax', 2, { max: 12 }))],
   peachHorn: [N('長いお昼寝', 'ベッドが 3 ターン長く残る', cfgAdd('kit.bedTurns', 3, { max: 20 }))],
   // 召喚の子（2026-12-12）

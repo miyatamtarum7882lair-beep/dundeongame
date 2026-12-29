@@ -22,6 +22,7 @@ import { SKILL_MOTIONS } from './motions.js';
 
 const BASE_SKILL_DEFS = {
   normalAttack: { category: 'attack', fx: 'hit', se: 'thud' },
+  girlDomain: { category: 'special', fx: 'pose', se: 'warning', motion: 'skill_signature' },   // その子の蜜室（2026-12-30。魔性の子だけ。名前と中身は data/girlDomains.js）
   kissAttack: { category: 'attack', attr: 'mouth', fx: 'kiss', se: 'kissAir' },
   pafuAttack: { category: 'attack', attr: 'bust', fx: 'embrace', se: 'bustRub' },
   hipAttack: { category: 'attack', attr: 'hip', fx: 'hit', se: 'thud' },

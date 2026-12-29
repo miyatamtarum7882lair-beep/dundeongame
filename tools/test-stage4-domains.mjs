@@ -1,5 +1,5 @@
 // File: tools/test-stage4-domains.mjs
-// 2026-12-01：領域とワープ（battle/combatDomain.js）と、それを使う 6 人（battle/girls/stage4/domainGirls.js）
+// 2026-12-01：蜜室とワープ（battle/combatDomain.js）と、それを使う 6 人（battle/girls/stage4/domainGirls.js）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -29,19 +29,19 @@ function setup() {
 }
 const K = GIRL_KITS;
 
-// ---- 領域：開く・中にいるか・漂わない・持ち主が倒れると消える ----
+// ---- 床の一帯：置く・中にいるか・漂わない・持ち主が倒れると消える（9×9 の蜜室は、tools/test-girl-domains.mjs） ----
 {
   const t = setup();
-  const e = t.exp.spawnEnemy('veilDancer', t.hero.tx + 3, t.hero.ty, 30);
-  const d = t.c.domainPlace(e, 'stage', { r: 2, turns: 5, label: '舞台' });
-  assert.ok(d && t.c.heroDomain('stage'), '主人公は領域の中');
-  assert.ok(t.c.domainSlow(t.hero.tx + 1, t.hero.ty), '舞台の中は、歩くと 2 ターン');
+  const e = t.exp.spawnEnemy('clawFiend', t.hero.tx + 3, t.hero.ty, 30);
+  const d = t.c.domainPlace(e, 'throne', { r: 2, turns: 5, label: '玉座' });
+  assert.ok(d && t.c.heroDomain('throne'), '主人公は、玉座の前');
+  assert.ok(t.c.domainSlow(t.hero.tx + 1, t.hero.ty), '玉座の前は、歩くと 2 ターン');
   const cx = d.cx;
   t.exp.turnCount += 1;
   t.c.sigTurn();
-  assert.equal(t.c.terrain().find((x) => x.kind === 'domain').cx, cx, '領域は漂わない');
+  assert.equal(t.c.terrain().find((x) => x.kind === 'domain').cx, cx, '蜜室は漂わない');
   t.c.domainOnKill(e);
-  assert.equal(t.c.heroDomain('stage'), null, '持ち主が倒れると消える');
+  assert.equal(t.c.heroDomain('throne'), null, '持ち主が倒れると消える');
 }
 // ---- ワープ：予告 → 次のターン、その子の番に、その子の行動として飛ぶ（2026-12-01） ----
 {
@@ -89,7 +89,9 @@ const K = GIRL_KITS;
   assert.ok(b0 > 0, 'バブ度がたまる');
   K.milkMama.skillHit.call(t.c, e, { skillId: 'mmBaby' });
   assert.ok(t.c.meter('milkMama.baby') - b0 >= 18, '小さいあいだは、たまりやすい（赤ちゃん言葉）');
-  K.milkMama.skillHit.call(t.c, e, { skillId: 'mmCradle' });
+  assert.equal(t.c.girlDomainOpen(e), null, '魔性になるまで、ベビーサークルは開けない');
+  e.domainLearned = true;
+  assert.ok(t.c.girlDomainOpen(e), '9×9 のベビーサークル');
   const d = t.c.heroDomain('cradle');
   assert.ok(d, 'ベビーサークルの中');
   for (let i = 0; i < 4; i++) { t.exp.lastWaitTurn = t.exp.turnCount; K.milkMama.domainTurn.call(t.c, e, d, true); }
@@ -148,7 +150,7 @@ const K = GIRL_KITS;
   for (let i = 0; i < 3; i++) K.hoseOnee.turnEnd.call(t.c);
   assert.ok((e.hsSole ?? 0) >= 3, '毎ターン、こすられて、足の裏にくっつく');
   assert.ok(K.hoseOnee.drainMul.call(t.c, e, 'hsBig') > 1.5, '塗りこみは、くっついた数だけ強い');
-  // パンストの跡：中を歩くと、足がもつれる（2026-12-29：領域は、こぼさせない・我慢も減らない）
+  // パンストの跡：中を歩くと、足がもつれる（2026-12-29：蜜室は、こぼさせない・我慢も減らない）
   t.save.currentRun.footrest = null;
   K.hoseOnee.skillHit.call(t.c, e, { skillId: 'hsTrace' });
   assert.ok(t.c.heroDomain('sole'), 'パンストの跡の上');

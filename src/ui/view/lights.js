@@ -27,6 +27,7 @@ import { shaftLights } from '../realism/shafts.js';
 import { underLampLights, waterLights } from '../realism/mirrors.js';
 import { torchAt } from '../stone/walls.js';
 import { drawStairwellPersp } from '../stone/gpu.js';
+import { domainCovers } from '../domain/cover.js';
 
 /** キャラの手もとの明かりの要る度合い（0〜1）：まわりが暗いほど要る（2026-12-24） */
 const lightNeed = (A, cellarK) => { const m = (A.amb[0] + A.amb[1] + A.amb[2]) / 3; return Math.max(cellarK, A.indoor ? 0.75 : 0.08, Math.min(1, (214 - m) / 52)); };
@@ -366,7 +367,7 @@ export const lightMethods = {
       }
     }
     for (const ch of noTorch && this._atmos ? [] : chandeliersOf(map, Boolean(this._crypt), this.B.render.persp)) {   // 街・草原には、シャンデリアは無い（部屋のまん中に、光だけが出ていた。2026-12-24）
-      if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx]) continue;
+      if (ch.cy < ya - 2 || ch.cy > yb + 2 || ch.cx < xa - 4 || ch.cx > xb + 4 || !map.explored[ch.cy * map.w + ch.cx] || domainCovers(map, ch.cx, ch.cy)) continue;
       const fH = ch.atrium === 'upper' && ch.H(WH) < 0 ? -(this.B.render.persp.voidDepth ?? 152) : ch.up ?? 0;   // 吹き抜けの大シャンデリア：下の階の床を照らす（2026-12-08）
       const f = at(ch.cx * T + T / 2, ch.cy * T + T / 2, fH);
       const R = T * (ch.big ? 7 : ch.hall ? 5.2 : 4.2) * f.s * k;
@@ -384,6 +385,7 @@ export const lightMethods = {
       const ry = Math.abs(at((r.x + r.w / 2) * T, (r.y + r.h - 2) * T).y - at((r.x + r.w / 2) * T, (r.y + 2) * T).y) * 0.62 + 1;
       out.push({ x: m.x, y: m.y, r: R, ry: Math.max(ry, R * 0.3), i: 0.8, col: '255,185,220', glow: 0.08 });
     }
+    this.domainLights(out, { T, at, k });   // 女の子の蜜室（2026-12-30。ui/domain/layer.js）
     // 主人公の手もと（小さな明かり。足もとが見えるくらい）
     if (exp.hero) {
       const p = this.heroPos ?? { x: exp.hero.tx, y: exp.hero.ty };
@@ -418,7 +420,7 @@ export const lightMethods = {
     const T = this.B.tile.size;
     const hero = this.heroPos;
     for (const hl of list) {
-      if (hl.cy !== row || !map.explored[hl.cy * map.w + hl.cx]) continue;
+      if (hl.cy !== row || !map.explored[hl.cy * map.w + hl.cx] || domainCovers(map, hl.cx, hl.cy)) continue;
       const wx = hl.cx * T + T / 2 - camX;
       const wy = hl.cy * T + T / 2 - camY;
       const H = hl.H(WH) + (hl.up ?? 0);

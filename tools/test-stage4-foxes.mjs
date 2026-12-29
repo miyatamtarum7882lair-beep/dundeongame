@@ -62,7 +62,8 @@ const K = GIRL_KITS;
   K.peonyFox.skillHit.call(t.c, e, { skillId: 'pfDecoy' });
   assert.ok(e.tx !== p0.x || e.ty !== p0.y, '身代わりの術：抜け出す');
   assert.ok(clonesOfFox(t.c, e).some((u) => u.tx === p0.x && u.ty === p0.y), '元の所に、分身が残る');
-  K.peonyFox.skillHit.call(t.c, e, { skillId: 'pfGarden' });
+  e.domainLearned = true;   // 牡丹の庭は、魔性の子の蜜室（2026-12-30）
+  assert.ok(t.c.girlDomainOpen(e), '9×9 の牡丹の庭');
   assert.ok(t.c.heroDomain('garden') && K.peonyFox.drainMul.call(t.c, e) > 1, '牡丹の庭の中では、彼女の技が強い');
   const at = { x: e.tx, y: e.ty };
   const r = withRandom(0.1, () => K.peonyFox.defendSelf.call(t.c, e));

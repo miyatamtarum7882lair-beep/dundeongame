@@ -149,6 +149,7 @@ export class Exploration extends Emitter {
   refresh() {
     const h = this.hero;
     const p = this.save.persistent;
+    this.combat?.syncGirlDomains?.();   // 女の子の蜜室（2026-12-30）：持ち主が外へ出たら閉じる・主人公が中なら効く
     this.map.blindR = (this.blindLeft ?? 0) > 0 ? this.B.elite.traits.blindfold.radius : null;   // 目隠しの手
     this.map.updateVisibility(h.tx, h.ty, this.B);
     this.hiddenTiles = [];

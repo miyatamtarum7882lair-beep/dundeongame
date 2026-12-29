@@ -4,6 +4,7 @@
 import { drawRiteMinimap } from './npcRiteMarks.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { DOM, domainAt, domainKind } from '../dungeon/domainGround.js';
 
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
 //   （前は毎フレーム、マスの数だけ四角を描いていた）
@@ -12,7 +13,7 @@ onGpuReset(() => { layer.c = null; layer.key = ''; });
 function tileLayer(exp, s) {
   const map = exp.map;
   const now = typeof performance !== 'undefined' ? performance.now() : 0;
-  const key = `${map.w}x${map.h}:${s}:${exp.hero?.tx},${exp.hero?.ty}:${exp.turnCount ?? 0}`;
+  const key = `${map.w}x${map.h}:${s}:${exp.hero?.tx},${exp.hero?.ty}:${exp.turnCount ?? 0}:${map.domains?.reduce((n, z) => n + (z.live ? 10 + z.r : 0), 0) ?? 0}`;
   if (layer.c && layer.map === map && layer.key === key && now - layer.at < 2000) return layer.c;
   if (!layer.c) layer.c = document.createElement('canvas');
   const c = layer.c;
@@ -38,6 +39,8 @@ function tileLayer(exp, s) {
         else g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';
       }
       g.fillRect(x * s, y * s, s, s);
+      const zone = map.domains ? domainAt(map, x, y) : null;   // 女の子の蜜室（2026-12-30）：その子の色に
+      if (zone && domainKind(zone, x, y) !== DOM.NONE) { g.save(); g.globalAlpha = t === TILE.WALL ? 0.5 : 0.75; g.fillStyle = zone.color; g.fillRect(x * s, y * s, s, s); g.restore(); }
       if (map.columns?.has(i)) { g.fillStyle = seen ? '#6a5a98' : '#4a4170'; const p = Math.max(1, Math.round(s * 0.2)); g.fillRect(x * s + p, y * s + p, s - p * 2, s - p * 2); }   // 柱：床の中の、小さな四角（2026-12-28）
     }
   }

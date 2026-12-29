@@ -348,7 +348,7 @@ export const STAGE5_TABLE = {
       ['swBig', '公開授業', 'bust', 'big', '今日の教材は、この子です♡'],
       ['swAsk', '個人授業、受ける？', 'bust', 'ask', '個人授業、受けてみる？ ……放課後、ふたりきりで'],
       ['swSig', '公開授業', 'bust', 'sig'],
-      ['swAlt', '教室', 'bust', 'alt', 'ここは教室。……先生の言うことは、聞くのよ', '教室の空気に、足が重くなる……'],
+      ['swAlt', '指名', 'bust', 'alt', 'はい、そこのあなた。……前の席へ、いらっしゃい', '前の席に座らされて、立てなくなる……'],
       ['swUlt', '卒業試験', 'bust', 'ult', '卒業試験よ。……合格するのは、生徒のほう'],
       ['swCenter', '学園の主・永遠の教材', 'bust', 'center', 'あなたは、永遠に学園の教材よ♡ ……毎年、新入生に使うわ']
     ]
@@ -541,11 +541,11 @@ export const STAGE5_GIRL_CFG = {
   crowdOnee: { body: { hip: true, block: true }, kit: { cloneMax: 4, packMul: 1.3 } },
   copyImp: { body: { bust: true }, kit: { lickMul: 1.5, gazeMul: 1.4, peekGaze: 2 } },   // lickMul：耳をなめているあいだの口の技・gazeMul：見とれているあいだの口の技・peekGaze：胸の技のあと見とれるターン
   prefect: { body: { bust: true }, kit: { detentionAt: 3, sealTurns: 3, suspendAt: 5, suspendTurns: 8 } },
-  clawFiend: { body: { bust: true, bounce: 'front' }, kit: { throneR: 3, tributeHp: 0.02, clawRange: 6, soleMp: 0.03, callR: 10, callTrib: 2 } },
+  clawFiend: { body: { bust: true, bounce: 'front' }, kit: { throneR: 2, tributeHp: 0.02, clawRange: 6, soleMp: 0.03, callR: 10, callTrib: 2 } },
   collarImp: { kit: { tributePct: 0.02 } },
   rainOnee: { body: { bust: true }, kit: { umbrellaR: 1, wetTurns: 3, wetDensity: 12, umbrellaMul: 1.2 } },
   pirate: { kit: { cargoMax: 3 } },
-  seniorWitch: { body: { bust: true }, kit: { classR: 3, studentMul: 2 } },
+  seniorWitch: { body: { bust: true }, kit: { callR: 8, studentMul: 2 } },
   bully: { body: { bust: true }, kit: { nickDrain: 0.08, nickMax: 6 } },
   peachHorn: { body: { bust: true }, kit: { bedTurns: 8 } },
   violetHorn: { body: { bust: true }, kit: {} },

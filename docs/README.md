@@ -26,7 +26,8 @@
 | [pair-rub.md](pair-rub.md) | こすり合わせ | 2026-11-29 |
 | [direction.md](direction.md) | 攻撃の向き | 2026-11-29 |
 | [shots.md](shots.md) | リアルタイムの遠距離攻撃・沼・結界のウェブ | 2026-12-25 |
-| [skill-kinds.md](skill-kinds.md) | 技の種類。分身・領域など、直接は攻めない技の決まりと演出 | 2026-12-29 |
+| [skill-kinds.md](skill-kinds.md) | 技の種類。分身・結界など、直接は攻めない技の決まりと演出 | 2026-12-30 |
+| [girl-domains.md](girl-domains.md) | 女の子の蜜室（前の名前は「領域」）：魔性の子が、9×9 のマップを自分の場所に変える。予告・何人もいるとき・効き目・賽の目・広がる蜜室・子ごとの演出・足し方 | 2026-12-30 |
 | [escalation.md](escalation.md) | 子ごとの技のテコ入れ（第 3 段） | 2026-11-30 |
 | [enemy-scheme.md](enemy-scheme.md) | 敵の意地悪な作戦 | 2026-11-29 |
 | [tactics.md](tactics.md) | 新しい手（戦術） | 2026-11-30 |

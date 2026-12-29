@@ -179,6 +179,7 @@ export const enemyMoveMethods = {
         this.combat.actBegin(enemy);   // 動いてから攻めたら、体の動きが先（2026-12-29。battle/combatApproach.js）
         this.actEnemy(enemy, boundPhase);
         this.combat.actEnd(enemy);
+        if (this.map.domains) this.combat.syncGirlDomains();   // 蜜室の持ち主が、外へ出た（2026-12-30）
         this.safeRoomBounce(enemy);   // セーフティルーム：結界の中に入った子は、弾き出される
         this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
       },

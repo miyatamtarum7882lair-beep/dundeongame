@@ -1,7 +1,7 @@
 // File: tools/se-level.mjs
 // 効果音の大きさをそろえる道具（2026-12-22）：すべての SE をブラウザで書き出して大きさを測り、「そろえる倍率」（src/data/seTrim.js）を作る
 //   node tools/se-level.mjs                 … 測って、大きすぎる・小さすぎる音を出す（書きかえない）
-//   node tools/se-level.mjs hitBody slash   … その音だけ測る
+//   node tools/se-level.mjs hitBody slash   … その音だけ測る（params も渡せる：domainShift@mat=coin）
 //   node tools/se-level.mjs --write         … src/data/seTrim.js を作り直す（新しい音を足したあとに）
 //   大きさ：0.2 秒ごとのいちばん大きい所（人の耳の感じ方に合わせた重み。LUFS に近い目安）。SE_TABLE の gain・キスの音の倍率も入れて測る
 //   決まり（targetOf）：音色は変えない。山場はいちばん大きく、よく鳴る短い音はひかえめに、主人公の攻撃は少し前へ。足音・環境音・キスの音はそのまま
@@ -53,18 +53,18 @@ try{let l;for(let i=0;i<60&&!l;i++){try{l=await(await fetch(`http://127.0.0.1:${
  const sr=44100;const bufs=new Map();const dc=new OfflineAudioContext(2,sr,sr);for(const f of ${JSON.stringify(files)}){const r=await fetch('/assets/se/'+f);bufs.set(f.replace(/\\.\\w+$/,''),await dc.decodeAudioData(await r.arrayBuffer()));}
  let bank=null;try{bank=buildGrainBank(bufs);}catch(e){}
  const only=${JSON.stringify(ONLY)};const ids=only.length?only:Object.keys(SE_TABLE);const out=[];
- const one=async(id)=>{const def=SE_TABLE[id];const ctx=new OfflineAudioContext(2,sr*5,sr);const g=ctx.createGain();g.gain.value=(def.gain??1)*(KISS_SE.has(id)?B.audio.kissSeMul??1:1);
+ const one=async(key)=>{const [id,q]=key.split('@');const params=Object.fromEntries((q??'').split('&').filter(Boolean).map(v=>v.split('=')));const def=SE_TABLE[id];const ctx=new OfflineAudioContext(2,sr*5,sr);const g=ctx.createGain();g.gain.value=(def.gain??1)*(KISS_SE.has(id)?B.audio.kissSeMul??1:1);
   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=.5;const sh=ctx.createBiquadFilter();sh.type='highshelf';sh.frequency.value=1500;sh.gain.value=4;
   const mg=ctx.createChannelMerger(4);const s1=ctx.createChannelSplitter(2),s2=ctx.createChannelSplitter(2);const c4=null;
   g.connect(ctx.destination);let err=null,end=0,src=0,file=false;
   if(bufs.has(id)){file=true;const b=ctx.createBufferSource();b.buffer=bufs.get(id);b.connect(g);b.start(0.01);end=b.buffer.duration;src=1;}
-  else{const f=A.SYNTH[def.synth];if(!f)return {id,err:'no synth'};const rig={ctx,out:g,t0:0.01,rate:1,noiseBuffer:makeStereoNoise(ctx,{sec:3,corr:.7}),sources:[],end:0,params:{},grains:bank};try{f(rig);}catch(e){err=String(e).slice(0,80);}end=rig.end;src=rig.sources.length;}
+  else{const f=A.SYNTH[def.synth];if(!f)return {id,err:'no synth'};const rig={ctx,out:g,t0:0.01,rate:1,noiseBuffer:makeStereoNoise(ctx,{sec:3,corr:.7}),sources:[],end:0,params,grains:bank};try{f(rig);}catch(e){err=String(e).slice(0,80);}end=rig.end;src=rig.sources.length;}
   const buf=await ctx.startRendering();const c2=new OfflineAudioContext(2,buf.length,sr);const b2=c2.createBufferSource();b2.buffer=buf;const h2=c2.createBiquadFilter();h2.type='highpass';h2.frequency.value=38;h2.Q.value=.5;const q2=c2.createBiquadFilter();q2.type='highshelf';q2.frequency.value=1500;q2.gain.value=4;b2.connect(h2).connect(q2).connect(c2.destination);b2.start();const kb=await c2.startRendering();
   const L=buf.getChannelData(0),R=buf.getChannelData(1),KL=kb.getChannelData(0),KR=kb.getChannelData(1);let peak=0,last=0,first=-1;let e0=0,e1=0,lowEnd=0;{const c=1-Math.exp(-2*Math.PI*200/sr),h=Math.round(sr*.02),env=[];let a=0,b=0,s=0;for(let i=0;i<L.length;i++){const v=(L[i]+R[i])*.5;a+=c*(v-a);b+=c*(a-b);e0+=v*v;e1+=b*b;s+=b*b;if(i%h===h-1){env.push(s);s=0;}}const top=Math.max(...env);for(let i=0;i<env.length;i++)if(env[i]>top*.06)lowEnd=(i+1)*.02;}for(let i=0;i<L.length;i++){const a=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(a>peak)peak=a;}
   const th=Math.max(.0015,peak*.02);for(let i=0;i<L.length;i++){const a=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(a>th){last=i;if(first<0)first=i;}}
   const win=Math.round(sr*.2),hop=Math.round(sr*.05);let mx=0,mxAt=0;for(let s=0;s+win<L.length;s+=hop){let e=0;for(let i=s;i<s+win;i++)e+=KL[i]*KL[i]+KR[i]*KR[i];if(e>mx){mx=e;mxAt=s;}}
   const loud=mx>0?-0.691+10*Math.log10(mx/win):-99;
-  return {id,file,err,peak:+peak.toFixed(3),loud:+loud.toFixed(1),low:+(e1/(e0||1)).toFixed(2),lowEnd:+lowEnd.toFixed(2),len:+((last-first)/sr).toFixed(2)};};
+  return {id:key,file,err,peak:+peak.toFixed(3),loud:+loud.toFixed(1),low:+(e1/(e0||1)).toFixed(2),lowEnd:+lowEnd.toFixed(2),len:+((last-first)/sr).toFixed(2)};};
  for(let i=0;i<ids.length;i+=8)out.push(...await Promise.all(ids.slice(i,i+8).map(one)));return JSON.stringify(out);})()`;
  const t=Date.now();const r=await send('Runtime.evaluate',{expression:expr,awaitPromise:true,returnByValue:true});if(r.result?.exceptionDetails)console.log(JSON.stringify(r.result.exceptionDetails).slice(0,600));else{report(JSON.parse(r.result.result.value),Date.now()-t);}ws.close();
 }finally{for(const p of [vite,br])spawnSync('taskkill',['/T','/F','/PID',String(p.pid)],{stdio:'ignore'});await sleep(300);try{fs.rmSync(prof,{recursive:true,force:true});}catch{}}

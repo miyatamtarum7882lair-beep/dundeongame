@@ -8,7 +8,7 @@ import { isIndirect } from './indirectSkills.js';
 
 const skill = (id) => ({ kind: 'skill', id });
 export const skillMul = (skills, value) => ({ kind: 'skillMul', skills: skills.filter(Boolean), value });
-/** 吸う技だけ（分身・領域・結界などは、吸わない。2026-12-29。data/indirectSkills.js） */
+/** 吸う技だけ（分身・蜜室・結界などは、吸わない。2026-12-29。data/indirectSkills.js） */
 export const drains = (ids) => ids.filter((id) => id && !isIndirect(id));
 export const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills: skills.filter(Boolean), status, turns, chance });
 
@@ -87,11 +87,11 @@ const MECH = {
   glassSaint: [N('よく育つ', '技が当たるたびに、スライムが 2 ターン多く育つ', cfgAdd('kit.feedHit', 2, { max: 9 })), N('早咲き', '早咲きの儀を使える残りのターン +20', cfgAdd('kit.earlyAt', 20, { max: 90 })), N('苗床の母', '自分のスライムが育っているあいだの吸う量 +10%', cfgAdd('kit.slimeDrain', 0.1, { max: 0.6 }))],
   tamer: [N('すぐなつく', 'なつき度の上がる量 +6', cfgAdd('kit.tamePer', 6, { max: 30 })), N('忘れない', 'しつけのあと、なつき度が 20 多く残る', cfgAdd('kit.afterObey', 20, { max: 80 })), N('深い条件反射', '同じ技ほど効く上限 +20%', cfgAdd('kit.trainMax', 0.2, { max: 1 }))],
   hoseOnee: [N('長い足置き', '足置きが 2 ターン長い', cfgAdd('kit.restTurns', 2, { max: 10 })), N('地下の牢番', '牢の扉がひらくまで +3 ターン（8 → 11）', { kind: 'cfg', path: 'kit.cellar.lockTurns', set: 11 })],   // 2026-12-02：地下室の番人
-  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('広いベビーサークル', 'ベビーサークルの広さ +1', cfgAdd('kit.cradleR', 1, { max: 4 }))],
+  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('とけるミルク', '小さいあいだの抱っこでたまるバブ度 +1', cfgAdd('kit.meltSec', 1, { max: 9 }))],
   latexDoll: [N('はがれない', '密着が 2 ターン長い', cfgAdd('kit.stickTurns', 2, { max: 8 })), N('強い再起動', '再起動の HP +20%', cfgAdd('kit.rebootHp', 0.2, { max: 1 })), N('感じやすい同期', 'いちゃいちゃで削られる我慢 +1%', cfgAdd('kit.flirtMp', 0.01, { max: 0.08 }))],
   smugAngel: [N('辛口採点', '採点の減点 +5', cfgAdd('kit.scorePer', 5, { max: 30 })), N('すぐざこ', 'ざこ認定の点が 15 高い', cfgAdd('kit.zakoAt', 15, { max: 70 })), N('ざこ搾り', '点が低いほど吸う量 +20%', cfgAdd('kit.lowDrain', 0.2, { max: 1.5 }))],
   secretarySucc: [N('深い乳催眠', '揺らして見せる技（おっぱい催眠）で、乳催眠がたまる量 +8', cfgAdd('kit.hypno.sway', 8, { max: 50 })), N('長いおっぱい封印', 'おっぱい封印が 1 ターン長い', cfgAdd('kit.hypno.sealTurns', 1, { max: 6 })), N('見とれる距離', '胸を見せて乳催眠がたまる距離 +1・たまる量 +2', cfgAdd('kit.hypno.near', 1, { max: 6 }), cfgAdd('kit.hypno.passive', 2, { max: 12 }))],   // 2026-12-03：爆乳サキュバス
-  veilDancer: [N('終わらない舞台', '舞台が 3 ターン長い', cfgAdd('kit.stageTurns', 3, { max: 15 }))],
+  veilDancer: [N('ほどけない踊りの輪', '踊りの輪・ヴェールの技の吸う量 ×1.15', skillMul(['vdSleeve', 'vdVeil', 'vdBig'], 1.15))],
   bustFox: [N('もう一人', '分身の上限 +1', cfgAdd('fox.max', 1, { max: 5 })), N('弾む分身', '分身を叩くとこぼれる確率 +20%', cfgAdd('fox.cloneSpill', 0.2, { max: 1 })), N('四方の圧', '分身 1 体ごとのもみくちゃ +15%', cfgAdd('fox.mobPer', 0.15, { max: 0.8 }))],
   peonyFox: [N('身代わり上手', '身代わりの確率 +20%', cfgAdd('fox.decoyChance', 0.2, { max: 0.8 })), N('長い行列', '行列の分身 +1', cfgAdd('fox.parade', 1, { max: 4 }))],
   oldFox: [N('早い献上', 'しっぽが増えるまでの献上 -1', cfgAdd('fox.offerPerTail', -1, { min: 1 })), N('尾の力', 'しっぽ 1 本ごとの吸う量 +3%', cfgAdd('fox.tailDrain', 0.03, { max: 0.2 }))]

@@ -26,7 +26,7 @@ export function ripples(c, at, color, { n = 3, r = 44, step = 34, delay = 0, gap
   for (let i = 0; i < n; i++) c.fx({ type: 'ring', delay: delay + gap * i, x: at.x, y: at.y, r: r + step * i, squash: 0.45, color: i % 2 ? PALE : color, width: Math.max(2, width - i), alpha: Math.max(0.3, 0.8 - 0.14 * i), life });
 }
 
-/** 床の一点から、上へ舞い上がる粒（領域の花びら など） */
+/** 床の一点から、上へ舞い上がる粒（蜜室の花びら など） */
 export function rise(c, tx, ty, color, { delay = 0, shapes = ['petal', 'heart', 'dot'], count = 5, life = 1.2 } = {}) {
   const p = c.spot(tx, ty);
   c.fx({ type: 'burst', delay, x: p.x, y: p.y, shapes, colors: [color, WHITE, PALE], count, speed: [12, 44], size: [3, 7], life, gravity: -90, glow: true });

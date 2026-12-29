@@ -71,6 +71,7 @@ export const BATTLE = {
   // 技の数値
   skills: {
     normalAttack: { hpRate: 0.11, range: 1 },
+    girlDomain: { range: 6 },   // その子の蜜室（使う距離は systems.js の girlDomain.openRange）
     kissAttack: { hpRate: 0.10, mpRate: 0.05, range: 1 },
     pafuAttack: { hpRate: 0.12, mpRate: 0.04, range: 1 },
     hipAttack: { hpRate: 0.14, range: 1 },

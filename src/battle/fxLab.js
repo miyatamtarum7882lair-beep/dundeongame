@@ -1,7 +1,7 @@
 // File: src/battle/fxLab.js
 // 技の回想（2026-12-18）：金的・もみほぐし・おたま肥大魔法・注射を、ボタンで出して、見た目と音を確かめる。
 //   2026-12-18 追加：特有の演出を ぜんぶ。触手のドレイン・必殺ゲージ吸い・先っぽカリカリ・指わっか・おあずけの札（鈴の札）・
-//     道具と魔法の技（小さくする・鎖・鞭・写真。data/strikeFx.js の SKILL_OWN）・分身や領域など、直接は攻めない技（data/indirectSkills.js）・搾り取り（耐性・攻撃力）・ウェブを奪われる・
+//     道具と魔法の技（小さくする・鎖・鞭・写真。data/strikeFx.js の SKILL_OWN）・分身や蜜室など、直接は攻めない技（data/indirectSkills.js）・搾り取り（耐性・攻撃力）・ウェブを奪われる・
 //     吐息とキスマーク・丸呑み（冒険者）・どの子の技でも（その子の本物の技を、選択肢なし・必ず当たる形で）
 //   面影の間の「技の水盤」（dungeon/baseMap.js）・回想部屋のカード から始める。回想（main.startRecollection）の中なので、結果は残らない
 //   見せる子は主人公のとなりに立ち、ボタンを押すまで動かない（unit.fxLabHold。exploration.actEnemy）
@@ -17,6 +17,7 @@ import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js'
 import { TENTACLE_OF, tentacleOf } from '../data/tentacles.js';
 import { SKILL_OWN } from '../data/strikeFx.js';
 import { isIndirect } from '../data/indirectSkills.js';
+import { domainSkillOf, girlDomainOf, isDomainSkill } from '../data/girlDomains.js';
 import { skillKindOf } from '../data/skillKinds.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
@@ -39,8 +40,8 @@ const skillName = (s) => DEFEAT_SKILLS[s]?.name ?? SKILL_STAGES[s]?.name ?? s;
 export const OWN_NAMES = { inject: '注射', injectFall: '堕ちるおくすり', seal: '札', peel: '札はがし', shrink: '小さくする魔法', scratch: 'カリカリ', ring: '指わっか', tether: '鎖・糸', whip: '鞭', camera: '写真', hud: 'ゲージに直接' };   // hud：サキュバス学園の子の看板の技（2026-12-18）
 const ownSkillsOf = (id) => fxLabSkillsOf(id).filter((s) => SKILL_OWN[s]);
 const ownLabel = (s) => { const n = skillName(s); const t = OWN_NAMES[SKILL_OWN[s]] ?? SKILL_OWN[s]; return n.includes(t) ? n : `${n}（${t}）`; };
-/** 直接は攻めない技（分身・領域・結界 など。data/indirectSkills.js）：種類の名前も添える */
-const calmSkillsOf = (id) => fxLabSkillsOf(id).filter(isIndirect);
+/** 直接は攻めない技（分身・蜜室・結界 など。data/indirectSkills.js）：種類の名前も添える */
+const calmSkillsOf = (id) => fxLabSkillsOf(id).filter((s) => isIndirect(s) && !isDomainSkill(s));
 const calmLabel = (s) => { const n = skillName(s), k = skillKindOf(s).label; return n.includes(k) ? n : `${n}（${k}）`; };
 const skillAct = (s) => ({ id: `skill:${s}`, label: isIndirect(s) ? calmLabel(s) : SKILL_OWN[s] ? ownLabel(s) : skillName(s), hint: SKILL_DEFS[s]?.category === 'bind' ? '拘束の技（「拘束をとく」で終わる）' : '' });
 /** 技を持つ子 ぜんぶ（図鑑の順） */
@@ -433,8 +434,16 @@ export const FX_LAB_KINDS = [
     actions: (girl) => ownSkillsOf(girl).map(skillAct)
   },
   {
-    id: 'calm', name: '分身・領域・結界など', tab: '分身・領域', girls: ALL_GIRLS.filter((id) => calmSkillsOf(id).length),
-    note: '直接は攻めない技：分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福。我慢も経験値も減らない',
+    id: 'domain', name: '蜜室', girls: ALL_GIRLS,
+    note: 'まわり 9×9 マスが、その子の場所に変わる。本番では、完全体になった子だけが使う',
+    actions: (girl) => [
+      { id: 'domain:open', label: `蜜室「${girlDomainOf(girl).name}」` },
+      { id: 'domain:close', label: '蜜室を閉じる', hint: 'その子が外へ出たときと同じ' }
+    ]
+  },
+  {
+    id: 'calm', name: '分身・結界など', tab: '分身・結界', girls: ALL_GIRLS.filter((id) => calmSkillsOf(id).length),
+    note: '直接は攻めない技：分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福。我慢も経験値も減らない',
     actions: (girl) => calmSkillsOf(girl).map(skillAct)
   },
   {
@@ -526,6 +535,7 @@ export function fxLabGirl(exp, speciesId, level = null) {
   const [x, y] = spots.find(([sx, sy]) => cur || free(sx, sy)) ?? [hero.tx + 1, hero.ty];
   const e = exp.spawnEnemy(speciesId, x, y, level ?? Math.max(1, exp.save.currentRun?.hero?.level ?? 1));   // 先に出してから、前の子を下げる（模擬戦の「全員倒した」にしない）
   if (!e) return cur;
+  exp.combat?.girlDomainDrop?.();   // 前の子の蜜室を片づける（2026-12-30）
   if (cur) exp.removeUnit(cur);
   for (const u of exp.units.filter((x) => x.kind === 'enemy' && x !== e && x.hp > 0 && !x.fxLabMain)) exp.removeUnit(u);   // 前の子の分身・呼ばれた子も下げる（2026-12-18）
   e.fxLabHold = true;
@@ -611,6 +621,14 @@ export function fxLabRun(combat, girl, actionId, lab = {}) {
     // ---- どの子の技でも・道具と魔法・カリカリ・指わっか・札 ----
     case 'skill':
       return fxLabSkill(combat, girl, arg);
+    case 'domain': {
+      if (arg === 'open') return fxLabDomain(combat, girl);
+      const z = combat.domainOf(girl);
+      if (!z) return '蜜室は、開いていない';
+      z.why = 'left';
+      combat.girlDomainClose(z);
+      return '蜜室が消えた';
+    }
     case 'unbind':
       if (!combat.bound) return '拘束されていない';
       combat.escapeBound('escape');
@@ -755,6 +773,17 @@ export function fxLabRun(combat, girl, actionId, lab = {}) {
   }
 }
 
+/** 蜜室を開く（2026-12-30）：見せる子に、この場だけ蜜室を覚えさせる。前の子の蜜室は、先に閉じる */
+function fxLabDomain(combat, girl) {
+  if (combat.domainOf(girl)) return 'もう、開いている';
+  combat.girlDomainDrop();
+  girl.domainLearned = true;
+  girl.domainCd = -Infinity;
+  const id = domainSkillOf(girl.speciesId);
+  combat.useSkill(girl, id, { choiceResolved: true, choiceAnswer: null, timedFire: true, charge: null });
+  return `蜜室「${girlDomainOf(girl.speciesId).name}」`;
+}
+
 /**
  * その子の本物の技を出す（2026-12-18）：誘いの選択肢は出さない・避けない・押し返さない。拘束の技は拘束から。
  *   分身など、技で出てきた子も動かない（技の回想では、だれも自分からは動かない。exploration.actEnemy）
@@ -766,6 +795,7 @@ export function fxLabSkill(combat, girl, skillId) {
   girl.telegraph = null;
   girl.choiceCooldown = 0;
   girl.intent = null;
+  if (isDomainSkill(skillId)) return fxLabDomain(combat, girl);
   if (def.category === 'bind') {
     if (combat.bound && combat.bound.binders?.some((b) => b.unit === girl)) return `もう拘束している（「拘束をとく」）`;
     combat.startBound(girl, skillId, false, { answer: null, drainMul: 1 });

@@ -8,6 +8,7 @@ import { tileHash } from '../mapRealism.js';
 import { roomDeco, cryptPropAt } from '../crypt3d.js';
 import { solidAt } from '../dungeon3d.js';
 import { torchAt } from '../stone/walls.js';
+import { domainCovers, outOfDomain } from '../domain/cover.js';
 
 const placeCache = new WeakMap();
 function floorOk(map, x, y, look = null) {
@@ -176,9 +177,10 @@ function placeUnder(map, look, T, P) {
     P.shafts.push({ tx: q.x, ty: q.y, wx: (q.x + 0.5) * T, wy: (q.y + 0.5) * T, w: T * 0.55, d: T * 0.42, lean: { x: -T * (0.15 + 0.15 * s), y: -T * (0.3 + 0.15 * s) }, seed: s * 100, under: true, lv, grate: true });
   }
 }
-export function puddlesOf(map, look, T) { return look ? places(map, look, T).puddles : []; }
+// 女の子の蜜室に隠れた物は、出さない（ui/domain/cover.js）。光の柱は、床に落ちる所と、天井の口の、どちらかがかかれば
+export function puddlesOf(map, look, T) { return look ? outOfDomain(map, places(map, look, T).puddles, (p) => [[p.tx, p.ty]]) : []; }
 export function waterOf(map, look, T) { return look ? places(map, look, T).water : []; }
-export function shaftsOf(map, look, T) { return look ? places(map, look, T).shafts : []; }
-export function mirrorAt(map, look, T, x, y) { return look ? places(map, look, T).mirrors.get(y * map.w + x) ?? null : null; }
+export function shaftsOf(map, look, T) { return look ? outOfDomain(map, places(map, look, T).shafts, (s) => [[s.tx, s.ty], [Math.round(s.tx + s.lean.x / T), Math.round(s.ty + s.lean.y / T)]]) : []; }
+export function mirrorAt(map, look, T, x, y) { return look && !domainCovers(map, x, y) ? places(map, look, T).mirrors.get(y * map.w + x) ?? null : null; }
 
 export const inView = (p, xa, xb, ya, yb) => p.tx >= xa - 2 && p.tx <= xb + 2 && p.ty >= ya - 2 && p.ty <= yb + 2;

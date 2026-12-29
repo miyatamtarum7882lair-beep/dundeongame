@@ -192,7 +192,7 @@ export const safeRoomMethods = {
   },
   /** その子は、このマスに入れない（女の子だけ） */
   safeBlocked(unit, x, y) {
-    return unit?.kind === 'enemy' && this.inSafeRoom(x, y);
+    return unit?.kind === 'enemy' && (this.inSafeRoom(x, y) || Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)));   // 蜜室の持ち主は、外へ踏み出さない（2026-12-30）
   },
 
   /** 女の子が結界の中にいたら、外へ弾き出す。戻り値：弾いたか */

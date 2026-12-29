@@ -12,6 +12,7 @@ import { EAST_SYNTH } from './synth/east.js';
 import { SUMMONED_SYNTH } from './synth/summoned.js';
 import { ACADEMY_SYNTH } from './synth/academy.js';
 import { INDIRECT_SYNTH } from './synth/indirect.js';
+import { DOMAIN_SYNTH } from './synth/domain.js';
 
 // ---- 吸われる音の部品（2026-11-22。できるだけ生々しく）----
 
@@ -27,5 +28,6 @@ export const ENEMY_SYNTH = {
   ...EAST_SYNTH,   // 東洋の町の子
   ...SUMMONED_SYNTH,   // 小悪魔キトゥン・黒髪リボンちゃん・ピンク髪きつねちゃん
   ...ACADEMY_SYNTH,   // サキュバス学園の子（2・3 回目の 12 人）
-  ...INDIRECT_SYNTH,   // 直接は攻めない技（分身・領域・結界・仕掛け など）
+  ...INDIRECT_SYNTH,   // 直接は攻めない技（分身・蜜室・結界・仕掛け など）
+  ...DOMAIN_SYNTH,   // 女の子の蜜室（9×9）：床が変わる・もとに戻る。手ざわりは、子ごとの材質
 };

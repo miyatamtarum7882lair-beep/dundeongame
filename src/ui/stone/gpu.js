@@ -51,7 +51,7 @@ function sconceSprite(lv, part) {
  *   topAt(x, y)（2026-12-28）：となりの壁の上面の高さ。自分より低ければ（本棚・天井の高い広間のとなりのふつうの壁）、その上に見える面も描く。
  *     前は「となりも壁だから」と描かず、上面だけが宙に浮いて、奥が見えていた
  */
-export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null, torch = true, trim = null, topAt = null } = {}) {
+export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, shelf = false, WH = 110, faceImg: faceOver = null, capImg: capOver = null, torch = true, trim = null, topAt = null, whole = false, cut = 1, rim = null } = {}) {
   if (!canMake() || !glSceneActive()) return false;
   const x0 = x * T - cam.x;
   const x1 = x0 + T;
@@ -67,9 +67,9 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   const showE = (eastOpen || lowE != null) && P.tx > x1;
   const tall = Math.max(1, Math.round(WH / RISE));
   const faceImg = faceOver ?? (shelf ? shelfFaceTile(T, x, y) : faceTile(T, Math.floor(tileHash(x, y, 22) * FACE_VARIANTS), tall));
-  const reps = faceOver || shelf ? tall : 1;   // 石積みは、壁の高さぶんの 1 枚。壁紙・本棚は、段の数だけ重ねる
+  const reps = (faceOver || shelf) && !whole ? tall : 1;   // 石積みは、壁の高さぶんの 1 枚。壁紙・本棚は、段の数だけ重ねる
   const fw = faceImg.width;
-  const fh = faceImg.height * reps;
+  const fh = faceImg.height * reps * cut;   // whole：差しかえた絵も、高さぶんの 1 枚・cut：床へ沈む途中（上から、その割合だけ見える）。女の子の蜜室（2026-12-30）
   const dimC = dim ? SHADE01(0.55) : [1, 1, 1];
   const col = (c) => [c[0], c[1], c[2], alpha];
   const G = (wx, wy, h) => P.ground(wx, wy, h);
@@ -124,7 +124,7 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
     const hl = [1, 0.882, 0.961, 0.10 * alpha];
     glQuad(null, tl, tr, G(x1, y1, WH - 4), G(x0, y1, WH - 4), 0, 0, 0, 0, hl);
     // 天板の手前のふち（画面にまっすぐな帯）
-    const rimC = shelf ? [0x8a / 255, 0x5a / 255, 0x38 / 255] : [0x8f / 255, 0x7c / 255, 0xc4 / 255];
+    const rimC = rim ? [1, 3, 5].map((k) => parseInt(rim.slice(k, k + 2), 16) / 255) : shelf ? [0x8a / 255, 0x5a / 255, 0x38 / 255] : [0x8f / 255, 0x7c / 255, 0xc4 / 255];
     const s = tl.s;
     glQuad(null, { x: tl.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y - 2 * s }, { x: tr.x, y: tl.y + s }, { x: tl.x, y: tl.y + s }, 0, 0, 0, 0, col(mulC(rimC, dimC)));
     trim?.();   // 壁の出っぱり（2026-12-27）：燭台は、その前にかかる

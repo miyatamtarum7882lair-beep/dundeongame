@@ -153,6 +153,15 @@ export const FIRES = {
     });
   },
 
+  // 女の子の蜜室（2026-12-30。battle/domainStageFx.js・ui/domain/stages.js）：見せ場（床に描く分と、立つ分）・構え・奪い合い
+  domainStage(e) {
+    const it = { x: e.x, y: e.y, z: e.z, r: e.r ?? 4, stage: e.stage, back: Boolean(e.back), shift: e.shift ?? null, from: e.from ?? null, age: 0, life: e.life ?? 2 };
+    this.push({ ...it, kind: 'domainFloor' });
+    this.push({ ...it, kind: 'domainStage' });
+  },
+  domainCast(e) { this.push({ kind: 'domainCast', x: e.x, y: e.y, z: e.z, stage: e.stage, age: 0, life: e.life ?? 1 }); },
+  domainClash(e) { this.push({ kind: 'domainClash', from: e.from, to: e.to, color: e.color, sub: e.sub, z: e.z, stage: e.stage, other: e.other, age: 0, life: e.life ?? 1.3 }); },
+
   // 鎖・リード・操り糸・鞭（2026-12-17。battle/combatSkillOwn.js）。beats：拍の時刻（出てからの秒）
   tether(e) {
     this.push({

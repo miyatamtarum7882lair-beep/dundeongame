@@ -31,7 +31,7 @@ export const enemySkillMethods = {
     if (!def) return;
     // おかわりの誘いの最中は、ほかの子の技は届かない（構えていた技も取りやめる）
     if (this.encore && e !== this.encore.unit) return;
-    if (isIndirect(skillId)) { this.indirectCast(e, skillId, def, ctx); return; }   // 分身・領域・結界など、直接は攻めない技（2026-12-29。combatIndirect.js）
+    if (isIndirect(skillId)) { this.indirectCast(e, skillId, def, ctx); return; }   // 分身・蜜室・結界など、直接は攻めない技（2026-12-29。combatIndirect.js）
     // 溜め（2026-11-30。combatEscalation.js）：大技・育った技は、溜めてから当たる。動いても・よけても外れない
     const charge = this.escalateCharge?.(e, skillId, def, ctx) ?? null;
     if (!(ctx && 'charge' in ctx)) ctx = { ...(ctx ?? {}), charge };
@@ -62,6 +62,7 @@ export const enemySkillMethods = {
     if (this.girlHook?.('skillGate', e, skillId, flags) === false) return;   // 女の子ごとのしくみ（お尻シーフのイベント：断られたら、やめる）
     const blocked = this.skillResisted(e, skillId, { def, nums, flags, ctx, charge });
     if (blocked === null) return;   // よけた
+    if (!blocked) this.domainReachFx(e, skillId);   // 自分の蜜室の中：離れていても、触れてくる（2026-12-30。combatGirlDomain.js）
     this.skillApproach(e, { def, flags, ctx, blocked });   // 動きが先、会心の光はあと（2026-12-29。前は、駆けてくる前に光っていた）
     let crit = this.skillCrit(e, skillId, { def, attr, flags, ctx });
     const showCharm = this.skillShowsCharm?.(skillId) ?? true;   // 技の種類（2026-12-01。data/skillKinds.js）：結界の技は、チャームポイントの絵を出さない
@@ -128,7 +129,7 @@ export const enemySkillMethods = {
       blocked = flags.interrupted;
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
-    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !charge && !flags.noEvade) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
+    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !charge && !flags.noEvade && !this.domainHas(e, 'sure')) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
       const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;

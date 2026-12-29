@@ -602,7 +602,7 @@ export const clawFiendKit = {
   id: CF,
   turnEnd() {
     for (const e of alive(this, CF)) {
-      if (!this.terrain().some((t) => t.kind === 'domain' && t.owner === e.id)) this.domainPlace(e, 'throne', { r: kitOf(this, CF).throneR ?? 3, turns: 999, label: '玉座', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+      if (!this.terrain().some((t) => t.kind === 'domain' && t.owner === e.id)) this.domainPlace(e, 'throne', { r: kitOf(this, CF).throneR ?? 2, turns: 999, label: '玉座', at: { x: e.tx, y: e.ty }, attr: 'bust' });
       // 足裏の下賜：玉座の前（となり）にいると、足の裏を押しつけて我慢を削る（拘束中は gimmickDrain が何もしない）
       if (distTo(this, e) === 1) this.gimmickDrain(e, kitOf(this, CF).soleMp ?? 0.03, 'foot', '足裏の下賜', { noFinish: true, quiet: true });
     }
@@ -625,10 +625,9 @@ export const clawFiendKit = {
   skillHit(e, pl) {
     if (pl.skillId === 'cfClaw') this.pullHeroToward?.(e, kitOf(this, CF).clawRange ?? 6);
     if (pl.skillId === 'cfBig' || pl.skillId === 'cfUlt') lure(this, e, 12);
-    // 玉座（2026-12-29）：攻めずに、玉座の間を開き直して、まわりの子を呼びつける。献上が進む
+    // 玉座の頬杖（2026-12-29）：攻めずに、まわりの子を呼びつける。献上が進む
     if (pl.skillId === 'cfThrone') {
       const K = kitOf(this, CF);
-      this.domainPlace(e, 'throne', { r: K.throneR ?? 3, turns: 999, label: '玉座', at: { x: e.tx, y: e.ty }, attr: 'bust' });
       lure(this, e, K.callR ?? 10);
       addMeter(this, TRIB, K.callTrib ?? 2, { max: 40, label: '献上', color: '#8020a0', popupAt: 3 });
       say(this, e, 'tribute');
@@ -679,8 +678,7 @@ export const rainOneeKit = {
     this.placeBarrier?.(e, { shape: 'cage', r: 1, hp: 2, turns: 4, label: '行かないで' });
   },
   skillHit(e, pl) {
-    if (pl.skillId === 'roUmbrella') this.domainPlace(e, 'umbrella', { r: kitOf(this, RO).umbrellaR ?? 1, turns: 6, label: '傘', at: { x: e.tx, y: e.ty }, attr: 'bust' });
-    if (pl.skillId === 'roBig') this.domainPlace(e, 'umbrella', { r: 4, turns: 8, label: 'やまない雨', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+    if (pl.skillId === 'roBig') this.domainPlace(e, 'umbrella', { r: 2, turns: 8, label: '大きな傘', at: { x: e.tx, y: e.ty }, attr: 'bust' });
   },
   /** 傘の下：彼女の技が強い（2026-12-29：入っているだけでは、我慢は減らない。前は、毎ターン少し減っていた） */
   drainMul() { return this.heroDomain?.('umbrella') ? kitOf(this, RO).umbrellaMul ?? 1.2 : 1; },
@@ -781,8 +779,8 @@ const SW = 'seniorWitch';
 export const seniorWitchKit = {
   id: SW,
   skillHit(e, pl) {
-    if (pl.skillId === 'swClass' || pl.skillId === 'swBig') { const n = lure(this, e, 8); if (n) say(this, e, 'class'); }
-    if (pl.skillId === 'swAlt') this.domainPlace(e, 'classroom', { r: kitOf(this, SW).classR ?? 3, turns: 6, label: '教室', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+    if (pl.skillId === 'swClass' || pl.skillId === 'swBig') { const n = lure(this, e, kitOf(this, SW).callR ?? 8); if (n) say(this, e, 'class'); }
+    if (pl.skillId === 'swAlt') this.handleEvents(this.conditions.addStatus('pinned', 1), e, pl.skillId);   // 指名（2026-12-30）：前の席に座らされて、1 ターン動けない
     if (pl.skillId === 'swLecture') {
       // 弱点の講義：主人公のいちばん弱い部位を、階じゅうに教える
       const top = weakestPart(this);
@@ -799,7 +797,7 @@ export const seniorWitchKit = {
     for (const id of back) delete run.skillTaken[id];
     if (back.length) log(this, `${e.name}を倒した。補習で取り上げられていたスキル（${back.map((id) => RUN_SKILLS_BY_ID[id]?.name ?? id).join('・')}）が戻った`);
   },
-  /** 授業：拘束のあいだ、見ている子（まわり 3 マス）のウェブが育つ（教室の中は 2 倍） */
+  /** 授業：拘束のあいだ、見ている子（まわり 3 マス）のウェブが育つ（彼女の蜜室の教室では、studentMul 倍） */
   bindStart(e) {
     const h = heroOf(this);
     const mul = this.heroDomain?.('classroom') ? kitOf(this, SW).studentMul ?? 2 : 1;
@@ -874,9 +872,10 @@ const sisterOf = (c, e) => alive(c, e.speciesId === PH ? VH : PH)[0] ?? null;
 const sisterKit = (id) => ({
   id,
   skillHit(e, pl) {
-    if (pl.skillId === 'phBed') this.domainPlace(e, 'bed', { r: 1, turns: kitOf(this, PH).bedTurns ?? 8, label: 'ベッド', at: { x: heroOf(this).tx, y: heroOf(this).ty }, attr: 'bust' });
     if (pl.skillId === 'phCarry') {
-      const bed = this.terrain().find((t) => t.kind === 'domain' && t.domain === 'bed');
+      // 抱っこしてベッドへ：ベッドが無ければ、彼女のとなりに置いて、そこへ運ぶ（2026-12-30）
+      const at = this.freeTilesAround?.(e.tx, e.ty, 1, 2, true)?.[0];
+      const bed = this.terrain().find((t) => t.kind === 'domain' && t.domain === 'bed') ?? (at ? this.domainPlace(e, 'bed', { r: 1, turns: kitOf(this, PH).bedTurns ?? 8, label: 'ベッド', at, attr: 'bust' }) : null);
       if (bed) this.warpArm(e, { x: bed.cx, y: bed.cy }, { label: '抱っこしてベッドへ', delay: 1, color: '#ff88c0' });
     }
     if (pl.skillId === 'phUlt' || pl.skillId === 'vhUlt') { const s = sisterOf(this, e); if (s) { s.lured = true; s.noticed = true; } }

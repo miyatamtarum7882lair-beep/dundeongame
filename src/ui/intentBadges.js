@@ -3,9 +3,12 @@
 // 「わかっていて、わざと乗る」「離れて避ける」を選べるようにするための表示。
 import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
 import { skillKindOf } from '../data/skillKinds.js';
+import { DOM } from '../dungeon/domainGround.js';
+
+const DOMAIN_KINDS = new Set(['domain', 'domainJoin', 'domainClash']);   // 女の子の蜜室の予告（battle/combatDomainMulti.js）
 
 // 予告の札を、技の種類の名前と色にする種類（2026-12-01。data/skillKinds.js）
-//   直接は攻めない技（分身・領域など。2026-12-29）も：受けても減らないことが、構えたときに分かる
+//   直接は攻めない技（分身・蜜室など。2026-12-29）も：受けても減らないことが、構えたときに分かる
 const KIND_BADGE = new Set(['barrier', 'seal', 'strike', 'field', 'declare', 'move', 'drain', 'clone', 'swap', 'domain', 'place', 'call', 'stance', 'bless']);
 
 export const INTENT_STYLE = {
@@ -34,6 +37,9 @@ export const INTENT_STYLE = {
   callAllies: { label: '仲間を呼ぶ', color: '#ffd36b', heart: false },
   primp: { label: 'おめかし', color: '#ff9fd0', heart: false },
   flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false },
+  domain: { label: '蜜室', color: '#ffb3e0', heart: true },   // 女の子の蜜室（2026-12-30。battle/combatDomainMulti.js）。色は、その子の色（intent.color）
+  domainJoin: { label: '蜜室を重ねる', color: '#ffb3e0', heart: true },
+  domainClash: { label: '蜜室の奪い合い', color: '#ffe08a', heart: true },
   spillPick: { label: 'こぼれを拾う', color: '#ff7ab8', heart: false },
   carry: { label: '抱えて運ぶ', color: '#ff9fd0', heart: true },
   slimeCurse: { label: 'ドレインスライムの呪文', color: '#b48cff', heart: true },
@@ -83,7 +89,40 @@ function quadPath(g, pts) {
   g.closePath();
 }
 
-// 床に出す予告：突進の通り道（矢印）・範囲技の届くマス・挟み撃ちのマス
+/**
+ * 蜜室の予告（2026-12-30。battle/combatDomainMulti.js の domainIntent）：変わるマスを、その子の色で淡く染めて、まわりを線で囲む。
+ *   まん中から外へ、明るい波がゆっくり広がる（ここから、床が変わっていく）。壁のまま残るマスは、染めない
+ */
+function drawDomainArea(g, view, o, u, it, T, time) {
+  const { cx, cy, r, n, kinds } = it.area, on = (x, y) => { const k = x < 0 || y < 0 || x >= n || y >= n ? 0 : kinds[y * n + x]; return k !== DOM.NONE && k !== DOM.WALL; };
+  const wave = (time * 2.6) % (r + 3), edges = [];
+  g.fillStyle = it.color;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (!on(x, y)) continue;
+    const p = tileAt(view, o, u, { x: cx - r + x, y: cy - r + y }, T), q = p.quad(0);
+    if (q.some((c) => !(Math.abs(c.x) < 6000 && Math.abs(c.y) < 4000))) continue;   // カメラのすぐ前・後ろ
+    const d = Math.hypot(x - r, y - r), w = Math.max(0, 1 - Math.abs(d - wave) / 1.1);
+    g.globalAlpha = (kinds[y * n + x] === DOM.OPENED ? 0.13 : 0.2) + 0.2 * w;
+    quadPath(g, p.quad(1));
+    g.fill();
+    if (!on(x, y - 1)) edges.push([q[0], q[1]]);
+    if (!on(x + 1, y)) edges.push([q[1], q[2]]);
+    if (!on(x, y + 1)) edges.push([q[2], q[3]]);
+    if (!on(x - 1, y)) edges.push([q[3], q[0]]);
+  }
+  g.lineCap = 'round';
+  for (const [w, a, c] of [[7, 0.28, it.color], [2.5, 0.95, '#fff2fa']]) {
+    g.globalAlpha = a;
+    g.lineWidth = w;
+    g.strokeStyle = c;
+    g.beginPath();
+    for (const [a1, b1] of edges) { g.moveTo(a1.x, a1.y); g.lineTo(b1.x, b1.y); }
+    g.stroke();
+  }
+  g.lineCap = 'butt';
+}
+
+// 床に出す予告：突進の通り道（矢印）・範囲技の届くマス・挟み撃ちのマス・蜜室になるマス
 function drawGroundTelegraphs(g, view, B, time) {
   const T = B.tile.size;
   const at = (o, u, t) => tileAt(view, o, u, t, T);
@@ -155,6 +194,7 @@ function drawGroundTelegraphs(g, view, B, time) {
       }
     }
     const it = u.intent;
+    if (it?.kind === 'domain' && it.area) drawDomainArea(g, view, o, u, it, T, time);
     if (it?.kind === 'pincer' && it.tile) {
       // 挟み撃ち：入ってくるマス（主人公の両側）
       const p = at(o, u, it.tile);
@@ -439,13 +479,14 @@ export function drawIntentBadges(g, view, B, time, nameOf = null, scale = 1) {
   for (const o of view.overlays) {
     const u = o.unit;
     const it = u.intent;
-    if (!it || u.hp <= 0 || u.bonding) continue;
+    if (!it || it.casting || u.hp <= 0 || u.bonding) continue;
     if (it.kind === 'move' && !it.showMove && B.intent.hideMove) continue;   // 2026-12-10：ただ近づくだけは出さない。回り込む・待ち伏せなど、接近と違う動き（showMove）は出す
     let st = INTENT_STYLE[it.kind];
     if (!st) continue;
+    if (it.color) st = { ...st, color: it.color };
     const sk = !it.label && it.skillId && (it.kind === 'special' || it.kind === 'ranged') ? skillKindOf(it.skillId) : null;
     if (sk && KIND_BADGE.has(sk.id)) st = { ...st, label: sk.label, color: sk.color, heart: sk.id === 'barrier' || sk.id === 'seal' || st.heart };   // 技の種類（2026-12-01）
-    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'mockRubPartner' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite' || it.kind === 'pincer' || it.kind === 'chargeUp';
+    const big = it.kind === 'bind' || it.kind === 'tempt' || it.kind === 'showOff' || it.kind === 'ultimate' || it.kind === 'mockRub' || it.kind === 'mockRubPartner' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'combo' || it.kind === 'comboPartner' || it.kind === 'unite' || it.kind === 'pincer' || it.kind === 'chargeUp' || DOMAIN_KINDS.has(it.kind);
     const pulse = big ? 1 + 0.06 * Math.sin(time * 6 + (o.x % 7)) : 1;
     const k = scale * pulse;
     let sub = nameOf && (it.kind === 'tempt' || it.kind === 'finisher' || it.kind === 'backTease' || it.kind === 'ultimate' || it.kind === 'special' || it.kind === 'ranged' || it.kind === 'bind') ? nameOf(u) : '';

@@ -24,6 +24,7 @@ export function pincerMates(a, b) {
   return combosWith(a.speciesId).some((E) => E.members.length === 2 && E.members.includes(b.speciesId) && (E.ai === 'pincer' || E.ai === 'surround' || E.syn?.includes('pincer')));
 }
 import { pick as pickOne } from '../core/util.js';
+import { DOMAIN_INTENTS } from './combatDomainMulti.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
 const sign = Math.sign;
@@ -479,8 +480,9 @@ export const intentPlusMethods = {
     this.ritualDamaged?.(e);   // 堕落の儀式：叩けば途切れる（2026-12-02。combatMagic.js）
     this.npcAbsorbDamaged?.(e);   // 冒険者の吸収：breakHits 回叩けば止まる（2026-12-02。combatNpcAbsorb.js）
     this.spillFinaleBreak?.(e);   // こぼれ連鎖の大技：叩けば止まる（combatSpill.js）
+    if (this.exp.map.domains) this.domainHurt(e);   // 蜜室が縮む（2026-12-30。combatGirlDomain.js）
     const it = e.intent;
-    if (it && (it.kind === 'callAllies' || it.kind === 'primp')) e.intentBroken = true;
+    if (it && (it.kind === 'callAllies' || it.kind === 'primp' || DOMAIN_INTENTS.has(it.kind))) e.intentBroken = true;   // 蜜室の予告も（2026-12-30）
     const ch = e.charging;
     if (ch) {
       ch.dealt += dmg;

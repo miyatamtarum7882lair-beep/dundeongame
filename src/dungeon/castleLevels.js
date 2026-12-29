@@ -408,6 +408,7 @@ export const castleLevelMethods = {
 
   /** 同じ階層のもう 1 枚の地図へ。arrive：着く場所（いちばん近い、空いた床） */
   castleSwitch(target, arrive, { how = 'climb', carry = [] } = {}) {
+    this.combat.girlDomainDrop?.();   // 女の子の蜜室は、階をまたがない（2026-12-30）
     const run = this.save.currentRun;
     this.castleCache ??= {};
     this.castleCache[run.floor] = this.castleSnapshot();

@@ -14,6 +14,7 @@ import { meltAt } from './wallMelt.js';
 import { districtIndoor, drawDistrictWall } from './districtView.js';
 import { isleLook } from './isle/tint.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { domainCovers } from './domain/cover.js';
 
 // ---------------- 壁の絵の、光っている所 ----------------
 const glowCache = new WeakMap();   // map → Map(マス → { u, v, col, k } | null)
@@ -181,7 +182,7 @@ export function lampRow(g, map, terrain, y, { T, P, camX, camY, hero, fade = 1, 
   for (const L of list) {
     if (L.wall !== wall) continue;
     const i = L.y * map.w + Math.round(L.x);
-    if (!map.explored[i]) continue;
+    if (!map.explored[i] || domainCovers(map, Math.round(L.x), L.y)) continue;
     const q = L.wall ? P.ground((L.x + 0.5) * T - camX, (L.y + 1) * T + 3 - camY, L.h) : P.ground((L.x + 0.5) * T - camX, (L.y + 0.5) * T - camY, L.h);
     if (q.z <= 60) continue;
     const im = lampArt(L.kind);
@@ -258,7 +259,7 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
   };
   for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {
     const i = y * map.w + x;
-    if (!map.explored[i]) continue;
+    if (!map.explored[i] || domainCovers(map, x, y)) continue;
     const d = map.deco[i];
     const wall = map.tiles[i] === TILE.WALL;
     const vis = (map.visible[i] ? 1 : 0.62) * (wall ? far(x, y) : fadeY(y));
@@ -298,7 +299,7 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
   for (const L of lampSpots(map, terrain).all) {
     if (L.x < xa - 3 || L.x > xb + 3 || L.y < ya - 3 || L.y > yb + 2) continue;
     const i = L.y * map.w + Math.round(L.x);
-    if (!map.explored[i]) continue;
+    if (!map.explored[i] || domainCovers(map, Math.round(L.x), L.y)) continue;
     const vis = (map.visible[i] ? 1 : 0.62) * (L.wall ? far(L.x, L.y) : fadeY(L.y));
     if (vis < 0.03) continue;
     const fl = 1 + 0.03 * Math.sin(time * 5 + L.x * 7) + (L.kind === 'bulb' ? 0.05 * Math.sin(time * 11 + L.y) : 0);

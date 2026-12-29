@@ -1,6 +1,6 @@
 // File: src/battle/combatIndirect.js
-// Combat のメソッド群：直接は攻めない技（分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福。2026-12-29。表は data/indirectSkills.js・説明は docs/skill-kinds.md）
-//   ・流れ：構え（前ぶれ）→ 山（その子のしくみ＝ skillHit。分身が出る・領域が開く・罠が落ちる）→ 何が変わったかを、演出で結ぶ → 終わり
+// Combat のメソッド群：直接は攻めない技（分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福。2026-12-29。表は data/indirectSkills.js・説明は docs/skill-kinds.md）
+//   ・流れ：構え（前ぶれ）→ 山（その子のしくみ＝ skillHit。分身が出る・蜜室が開く・罠が落ちる）→ 何が変わったかを、演出で結ぶ → 終わり
 //   ・攻めの流れ（enemy/useSkill.js・enemy/stageHits.js）は通らない：チャームポイントの絵・部位の光・フラッシュバック・よける・溜め・焦らし・我慢と経験値の減りは、どれも無い
 //   ・山の前と後で、場を見くらべる（indirectSnap）。出た分身・動いた子・置かれた物・呼ばれた子へ、その子から光を結ぶので、しくみを足しても、演出のほうは直さなくてよい
 //   画面は揺らさない・点滅させない。光は、床と、体のまわりだけ（体は覆わない）
@@ -8,12 +8,14 @@ import { INDIRECT, INDIRECT_TIMING, indirectTypeOf } from '../data/indirectSkill
 import { GIRL_ESCALATION } from '../data/girlEscalation.js';
 import { skillKindOf } from '../data/skillKinds.js';
 import { speechFor } from '../data/enemyDialogue.js';
+import { DOMAIN_SKILL, girlDomainOf } from '../data/girlDomains.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { nowSec } from '../core/util.js';
 import { recordSkillSeen } from './learning.js';
 import { recordEvoProgress } from './skillEvolution.js';
 import { escSkillNums } from './combatEscalation.js';
 import { PALE, WHITE, seen, pillar, thread, ripples } from './indirectFx.js';
+import { domainCastFx } from './domainStageFx.js';
 
 // 作り替え（data/girlEscalation.js の rework）のうち、直接は攻めない技でも起きるもの。経験値を吸う・こぼす・約束（破ると減る）などは、起こさない
 const CALM_REWORK = new Set(['terrain', 'stat', 'status', 'call', 'buff', 'seal', 'mark']);
@@ -43,15 +45,8 @@ const BEFORE = {
     c.fx({ type: 'swirl', x: m.x, y: m.y + 16, shapes: ['star', 'dot'], colors: [col, WHITE], count: 12, r0: 70, r1: 14, turns: 1.6, life: T.peak, size: [3, 6], glow: true });
     c.emit('se', { id: 'swapSpin', tx: e.tx, ty: e.ty, gain: 0.8 });
   },
-  /** 領域：足もとの紋から、床へ輪が広がる。画面のふちが、その子の色に、うっすら染まる */
-  domain(c, e, T, col, pl) {
-    const f = c.upAt(e, 0), m = c.upAt(e, 46), big = Boolean(pl.def.ultimate);
-    c.fx({ type: 'glyph', x: f.x, y: f.y, r: big ? 110 : 76, color: col, sub: WHITE, style: 'heart', spin: 1.6, life: T.sec });
-    ripples(c, f, col, { n: big ? 5 : 4, r: 40, step: 38, gap: T.peak / (big ? 5 : 4), life: 0.8, width: 5 });
-    c.fx({ type: 'swirl', x: m.x, y: m.y + 20, shapes: ['petal', 'heart', 'dot'], colors: [col, PALE, WHITE], count: big ? 26 : 16, r0: 14, r1: big ? 120 : 84, turns: 1, life: T.peak + 0.2, size: [4, 8], glow: true });
-    c.fx({ type: 'wash', color: col, alpha: big ? 0.24 : 0.15, mode: 'edge', life: T.sec, inSec: T.peak * 0.8 });
-    c.emit('se', { id: 'domainSwell', tx: e.tx, ty: e.ty, gain: big ? 1.1 : 0.9, params: { big: big ? 1 : 0 } });
-  },
+  /** 蜜室：その子の見せ場の、小さな形が、頭の上に生まれる（子ごと。domainStageFx.js） */
+  domain(c, e, T, col) { domainCastFx(c, e, T, col); },
   /** 結界：光の線が、床を走って、主人公のまわりへ回りこむ */
   barrier(c, e, T, col) {
     const f = c.upAt(e, 0), hero = c.exp.hero, h = c.upAt(hero, 0);
@@ -117,10 +112,8 @@ const AFTER = {
       c.fx({ type: 'flow', from: c.spot(m.x, m.y, 50), to: c.upAt(m.u, 50), shapes: ['heart', 'star', 'dot'], colors: [col, WHITE], count: 12, size: [3, 7], life: 0.45, spanSec: 0.2, arc: 40, glow: true });
     }
   },
-  /** 領域・結界：開くところは、置く側（combatDomain.domainPlace・combatGimmick.placeBarrier）が見せる。ここでは、その子から、開いた所へ光を送る */
-  domain(c, e, d, col) {
-    for (const t of d.domains) if (t.cx !== e.tx || t.cy !== e.ty) thread(c, c.upAt(e, 40), c.spot(t.cx, t.cy), t.color ?? col, 0, 0.7);
-  },
+  /** 蜜室・結界：開くところは、置く側（domainStageFx.domainOpenFx・combatGimmick.placeBarrier）が見せる */
+  domain() {},
   barrier(c, e, d, col) {
     if (d.walls.length) c.fx({ type: 'ring', x: c.upAt(e, 0).x, y: c.upAt(e, 0).y, r: 60, squash: 0.45, color: col, width: 4, alpha: 0.7, life: 0.6 });
   },
@@ -172,7 +165,7 @@ export const indirectMethods = {
     const now = this.exp.turnCount ?? 0;
     for (const a of actions) {
       const type = indirectTypeOf(a.skillId);
-      if (type && now - (e.indirectAt[a.skillId] ?? -Infinity) < (cd[type] ?? 0)) a.weight = 0;
+      if (type && type !== 'domain' && now - (e.indirectAt[a.skillId] ?? -Infinity) < (cd[type] ?? 0) * (this.domainOn(e) ? this.B.girlDomain.cooldownMul : 1)) a.weight = 0;   // 蜜室の間隔は、閉じてから数える（combatGirlDomain.js）
     }
   },
 
@@ -183,6 +176,7 @@ export const indirectMethods = {
     if (!T) return false;
     e.telegraph = null;
     recordSkillSeen(this.p, e.speciesId, skillId);
+    if (type === 'domain' && !this.canOpenDomain(e)) return false;   // 魔性になるまで、使えない（2026-12-30）
     const flags = this.skillFlags(e, skillId, ctx);
     if (this.girlHook?.('skillGate', e, skillId, flags) === false) return false;
     const hero = this.exp.hero;
@@ -212,10 +206,11 @@ export const indirectMethods = {
     this.skillKindFx?.(e, skillId);
     // 帯：部位の印も、一枚絵のカットインも出さない（その場で起きることを、見せる）
     if (def.ultimate) this.stage?.note?.('ultimate');
-    this.emit('skillName', { key: skillId, title: pl.skillName, sub: e.name, attr: null, color: skillKindOf(skillId).color, holdSec: Math.max(this.B.stage.banner.holdMinSec, T.sec + 0.2) });
+    this.emit('skillName', { key: skillId, title: pl.skillName, sub: type === 'domain' ? `${e.name}の蜜室` : e.name, attr: null, color: skillKindOf(skillId).color, holdSec: Math.max(this.B.stage.banner.holdMinSec, T.sec + 0.2) });
     if (!pl.ctx?.choiceResolved) {
       const known = (this.p.codex?.entries?.[e.speciesId]?.defeats ?? 0) > 0 || (this.save.currentRun?.temptMemory?.[e.speciesId]?.accept ?? 0) > 0;
-      const line = speechFor(e.speciesId, attr, skillId, { known });
+      const own = type === 'domain' ? girlDomainOf(e.speciesId).line : null;   // 蜜室のひとこと（2026-12-30。data/girlDomains.js）
+      const line = own && (skillId === DOMAIN_SKILL || Math.random() < 0.5) ? own : speechFor(e.speciesId, attr, skillId, { known });
       if (line) this.skillSay(e, line, T.sec + 0.8);
     }
     if (seen(this, e)) BEFORE[type]?.(this, e, T, col, pl);
@@ -229,7 +224,7 @@ export const indirectMethods = {
     pl.castHit = true;
     const before = this.indirectSnap();
     this.calmCast = true;   // しくみの側の、同じことを言う文を減らす（結界の「囲まれた」。combatGimmick.placeBarrier）
-    try { this.girlHook('skillHit', e, pl); } finally { this.calmCast = false; }
+    try { if (type === 'domain') this.girlDomainOpen(e); else this.girlHook('skillHit', e, pl); } finally { this.calmCast = false; }
     this.webOnHit(e, pl);   // スキルウェブ：「◯◯が当たると、一時状態」（data/girlWebs*.js の onHit）
     if (def.status && Math.random() < (def.status.chance ?? 1)) this.handleEvents(this.conditions.addStatus(def.status.id, def.status.turns), e, skillId);
     const r = GIRL_ESCALATION[e.speciesId]?.rework?.[skillId];   // 作り替えた技のしくみ（地形・雪辱ポイント など）。経験値を吸うものは、ここでは起こさない
@@ -239,7 +234,7 @@ export const indirectMethods = {
     if (type === 'swap') this.indirectMotion(d.moved);
     const note = INDIRECT[skillId]?.note;
     if (note && seen(this, e)) this.fx({ type: 'callout', delay: 0.25, x: this.body(e).x, y: this.head(e).y - 44, text: note, color: this.theme(e).main, size: 18, life: 1.6, wobble: 0.03 });
-    this.emit('log', 'indirectCast', { name: e.name, skill: pl.skillName, kind: skillKindOf(skillId).label });
+    if (type !== 'domain') this.emit('log', 'indirectCast', { name: e.name, skill: pl.skillName, kind: skillKindOf(skillId).label });
     this.exp.refresh?.();
     this.emit('persist');
   },
@@ -293,10 +288,9 @@ export const indirectMethods = {
       born, moved, healed,
       called: newly.length ? newly : near(8),
       warp: run.warp && run.warp !== a.warp ? run.warp : null,
-      domains: terrain.filter((t) => t.kind === 'domain'),
       walls: fresh(ex.barriers),
       // 床に増えた物（罠・宝箱・ごほうび・濡れた床）と、集められて消えた雫のあった所
-      spots: [...fresh(ex.hazards), ...fresh(ex.pickups), ...fresh(ex.floorTraps), ...terrain.filter((t) => !t.cloud)].filter((t) => Number.isFinite(t.x) && Number.isFinite(t.y)).map((t) => ({ x: t.x, y: t.y, color: t.color ?? null })),
+      spots: [...fresh(ex.hazards), ...fresh(ex.pickups), ...fresh(ex.floorTraps), ...terrain.filter((t) => !t.cloud), ...terrain.filter((t) => t.kind === 'domain' && !t.real).map((t) => ({ x: t.cx, y: t.cy, color: t.color }))].filter((t) => Number.isFinite(t.x) && Number.isFinite(t.y)).map((t) => ({ x: t.x, y: t.y, color: t.color ?? null })),
       taken: a.drops.filter((s) => !now.includes(s)).map((s) => ({ x: s.x, y: s.y }))
     };
   }

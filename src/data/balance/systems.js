@@ -82,7 +82,25 @@ export const SYSTEMS = {
   //   結界の硬さ ×(1 + k)・続くターン +3k・radiusAtLaps 周から囲いの輪 +1・k が bindFrom を超えたら、囲いの中にいると毎ターン bindPer × k の確率で足をとられる（bindMax まで。2026-12-29：前は、我慢が減っていた）
   barrierWeb: { openK: 1, lapK: 0.4, max: 4, radiusAtLaps: 3, bindFrom: 0.6, bindPer: 0.12, bindMax: 0.45 },
   // 直接は攻めない技（2026-12-29。data/indirectSkills.js・battle/combatIndirect.js）：使ったあと、この数のターンは、同じ技を選ばない（種類ごと）
-  indirect: { cooldown: { clone: 3, swap: 3, domain: 6, barrier: 5, place: 4, call: 5, stance: 3, bless: 5 } },
+  indirect: { cooldown: { clone: 3, swap: 3, barrier: 5, place: 4, call: 5, stance: 3, bless: 5 } },
+  // 女の子の蜜室（2026-12-30。docs/girl-domains.md。battle/combatGirlDomain.js・dungeon/domainGround.js）：魔性になった子が、まわりのマップを自分の場所に変える
+  //   r：まん中からのマス（4 なら 9×9）・minFloor：床がこれより少ない所では開けない・openRange：主人公がこの近さに来ると予告する・chance：開ける子がいるとき、1 ターンに予告を出す確率
+  //   wait：主人公が外へ逃げたあと、中で待つターン・cooldown：閉じてから、その子がまた開けるまで・rest：だれの蜜室でも、消えてから、だれかが開くまで・broken：叩かれてほどけたあと・retry：せまくて開けなかったあと
+  //   webBoost：開いているウェブのノードを、さらに何周ぶん強くするか・power：吸う量の倍率・cooldownMul：分身・結界など、直接は攻めない技の間隔
+  //   guest：ほかの魔性の子が、開いてから wait ターンたつと、毎ターン chance の確率で、重ねる（仲よし）か、奪い合う（ちがう子）。1 つの蜜室で 1 回
+  //   clash：奪い合いの強さ＝レベル ×（残り HP。0 でも hpFloor）×（ウェブの周 1 つごとに lapMul）× ボス級 eliteMul。開いているほうは homeMul・luck：運のはば・stun：負けた子が動けないターン・sec：ぶつかり合う秒
+  //   traits：子ごとの効き目（data/girlDomains.js）。mire.share 濃い床の割合・hop.every 何ターンに 1 回・mend.hpRate 1 ターンの回復・guard.mul 受ける傷・reach.add 射程・hold.mul ほどく力
+  //     gather.max 1 ターンに集めるこぼれ・crowd 何ターンごとに r マスまで呼ぶか・中の子の倍率・heat.density 1 ターンの濃さ・dice.mul 開いたときに振る賽の目 1〜6 の、吸う量の倍率（power のかわり。消えるまで変わらない）
+  //     swell：半径 from（5×5）で開き、こぼれるたびに 1 マスずつ to（11×11）まで広がる・叩かれると縮む。minFloor 開くのに要る床
+  girlDomain: {
+    r: 4, minFloor: 40, openRange: 4, chance: 0.35, wait: 4, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 1.25, cooldownMul: 0.5,
+    guest: { wait: 3, chance: 0.4 }, clash: { hpFloor: 0.4, lapMul: 0.15, eliteMul: 1.5, homeMul: 1.1, luck: 0.25, stun: 2, sec: 1.1 },
+    traits: {
+      mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.03 }, guard: { mul: 0.55 }, reach: { add: 2 }, hold: { mul: 1.35 },
+      gather: { max: 3 }, crowd: { every: 4, r: 9, mul: 1.2 }, heat: { density: 14 }, dice: { mul: [0.8, 1, 1.2, 1.5, 2, 2.6] },
+      swell: { from: 2, to: 5, minFloor: 14 }
+    }
+  },
   // 敵の意地悪な作戦（2026-11-29。battle/combatScheme.js）
   //   finishAt：我慢がこの割合以下で、こぼれのとどめ（こぼれ技 ×finishMul・ほかの技と拘束 ×finishOtherMul）
   //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）

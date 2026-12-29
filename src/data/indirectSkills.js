@@ -1,18 +1,18 @@
 // File: src/data/indirectSkills.js
-// 直接は攻めない技（2026-12-29。docs/skill-kinds.md）：分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福。
-//   前は、これらの技でも、チャームポイントの絵が画面のまん中に出て、我慢を少し吸っていた。何をした技なのか（分身が出た・領域が開いた）が、絵に隠れて伝わらなかった。
+// 直接は攻めない技（2026-12-29。docs/skill-kinds.md）：分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福。
+//   前は、これらの技でも、チャームポイントの絵が画面のまん中に出て、我慢を少し吸っていた。何をした技なのか（分身が出た・蜜室が開いた）が、絵に隠れて伝わらなかった。
 //   ここに並べた技は、
 //     ・チャームポイントの絵・部位の光・フラッシュバックを出さない（battle/combatIndirect.js の流れに乗る）
 //     ・我慢も経験値も減らさない（data/balance.js が、mpRate・expRate を取り除く。よける・クリティカル・溜め・焦らしも、当たりが無いので関係ない）
 //     ・種類ごとの、専用の演出（battle/combatIndirect.js）。しくみ（その子の skillHit）は、演出の山で起きる
-//   置いた領域・結界・霧も、中にいるだけでは、我慢も経験値も減らさない（動きにくい・こぼれやすい・その子の技が強くなる・一時状態 で困らせる）
+//   置いた蜜室・結界・霧も、中にいるだけでは、我慢も経験値も減らさない（動きにくい・こぼれやすい・その子の技が強くなる・一時状態 で困らせる）
 //   このファイルは何も取り込まない（balance.js・skillKinds.js の両方から使う）
 
 /** 種類ごとの拍（秒）：peak しくみが起きる山・sec 全体の長さ */
 export const INDIRECT_TIMING = {
   clone: { peak: 0.75, sec: 2.0 },
   swap: { peak: 0.55, sec: 1.3 },
-  domain: { peak: 0.7, sec: 2.1 },
+  domain: { peak: 0.9, sec: 2.6 },
   barrier: { peak: 0.65, sec: 2.0 },
   place: { peak: 0.7, sec: 1.5 },
   call: { peak: 0.5, sec: 1.7 },
@@ -35,16 +35,13 @@ export const INDIRECT = {
   hthSwap: { type: 'swap' },
   bkSlip: { type: 'swap', note: '背中へ、すり抜けた' },
   hthLure: { type: 'swap', note: '離れて、誘っている' },
-  // 領域：床の一帯の決まりを変える（ひとことは data/domainLooks.js）
+  // 蜜室：9×9 のマップを、その子の場所に変える。魔性の子だけ（2026-12-30。data/girlDomains.js。girlDomain は、みんなで使う 1 つ）
+  girlDomain: { type: 'domain' },
   mmCradle: { type: 'domain' },
   vdStage: { type: 'domain' },
-  hsTrace: { type: 'domain' },
-  hsUlt: { type: 'domain' },
-  swAlt: { type: 'domain' },
   phBed: { type: 'domain' },
   roUmbrella: { type: 'domain' },
   pfGarden: { type: 'domain' },
-  cfThrone: { type: 'domain' },
   // 結界：主人公だけを通さない壁
   wchRoad: { type: 'barrier', note: '1 か所だけ、空いている' },
   hypSway: { type: 'barrier' },
@@ -61,6 +58,7 @@ export const INDIRECT = {
   tmTreat: { type: 'place', note: 'ごほうびを、置いた' },
   dmHoard: { type: 'place' },
   vdCircle: { type: 'place' },
+  hsTrace: { type: 'place' },
   // 呼び寄せ：ほかの子を集める・主人公を呼びつける予告
   sqNext: { type: 'call' },
   bgCall: { type: 'call' },
@@ -68,6 +66,7 @@ export const INDIRECT = {
   swClass: { type: 'call' },
   hmCall: { type: 'call' },
   tmCall: { type: 'call' },
+  cfThrone: { type: 'call' },
   // 構え・祝福
   hoStance: { type: 'stance' },
   lxSync: { type: 'stance' },

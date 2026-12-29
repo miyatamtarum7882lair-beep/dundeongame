@@ -293,6 +293,7 @@ export const treeMethods = {
       }
       if (shown) this.later(1.2, () => { if (this.exp.units.includes(unit)) this.speak(unit, pick(['ねえ、見て……♡ これが、ほんとうのわたし', 'あなたが育ててくれたんだよ？ この姿', 'ほら、もう前のわたしじゃない……こわい？♡', '吸わせてくれたぶん、こんなに堕ちちゃった', 'ふふ……今度は、こっちが逃がさない番', '前と同じつもりで来ると、びっくりするよ？', '鏡を見て、わたしも驚いちゃった', '最初に会ったときのこと、覚えてる？ ……もう、別人でしょ'])); });
       if (se) this.emit('se', { id: 'webCore' });
+      this.domainLearn(ev.speciesId, shown ? unit : null);   // 魔性の子は、蜜室を開ける（2026-12-30。combatGirlDomain.js）
     } else if (ev.kind === 'lapComplete') {
       // 周の中央（2 周目「必殺技・改」・3 周目「極み」）
       const col = ev.lap >= 3 ? '#ffd36b' : '#ff5fd2';

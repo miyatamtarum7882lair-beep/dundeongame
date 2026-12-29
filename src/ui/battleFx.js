@@ -24,6 +24,8 @@ import { drawGlyph, drawTelegraph, drawShaft, drawBeam, drawTether, drawTileMark
 import { drawCallout, drawOnomaItem, drawBubble } from './fx/words.js';
 import { PACE } from './fx/crowd.js';
 import { FIRES } from './fx/fire.js';
+import { persp } from './perspective.js';
+import { drawDomainCast, drawDomainClash, drawDomainStage } from './domain/stages.js';
 
 // 種類ごとの描き方（ui/fx/）。it.age は経過秒、t は 0〜1 の進み具合
 const DRAWERS = {
@@ -49,12 +51,19 @@ const DRAWERS = {
   callout: drawCallout,
   onoma: drawOnomaItem,
   bubble: drawBubble,
-  expGain: drawExpGain
+  expGain: drawExpGain,
+  domainClash: drawDomainClash
 };
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 //   2026-12-23：HIT_KINDS は、当たった一瞬の印。キャラの体の上に、そのまま描く（ほかの演出は、体のうしろに見えるように抜く。ui/spriteClear.js）
-const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph', 'shaft']);
+const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph', 'shaft', 'domainFloor']);
+/** 女の子の蜜室の見せ場（2026-12-30。ui/domain/stages.js）：点を 1 つずつ、床の座標から画面へ写して描く */
+const STAGE_KINDS = {
+  domainStage: (g, it, W) => drawDomainStage(g, it, W, false),
+  domainFloor: (g, it, W) => drawDomainStage(g, it, W, true),
+  domainCast: drawDomainCast
+};
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
 const HIT_KINDS = new Set(['impact', 'slash']);
 /** 描く順の組：under（床）→ over（体にかかる）→ hit（一瞬の印）→ text（文字） */
@@ -194,6 +203,19 @@ export class BattleFx {
       out.push({ x0: a.x - tall * 0.16, x1: a.x + tall * 0.16, y0: a.y + tall * 0.08, y1: a.y + tall * 0.46 });
     }
     return out;
+  }
+
+  /** 見せ場の点：(it.x, it.y) から dx, dy マス・足もとから h の高さ → 描くところの座標と大きさ s。カメラの後ろなら null */
+  stagePoint(it) {
+    const T = 64;
+    return (dx, dy, h = 0) => {
+      const wx = it.x + dx * T, wy = it.y + dy * T;
+      if (!viewZoom.persp.on) return { x: wx, y: wy - h / (viewZoom.ky || 1), s: 1 };
+      const raw = this.toScreenRaw(wx, wy);
+      if (persp.ground(raw.x, raw.y).s > 2.4) return null;   // カメラのすぐ前・後ろ
+      const s = viewZoom.scaleAt(raw) * viewZoom.k, p = viewZoom.apply(raw);
+      return { x: p.x, y: p.y - h * s, s };
+    };
   }
 
   // ワールド座標 → 画面の論理座標
@@ -423,7 +445,7 @@ export class BattleFx {
     viewZoom.transform(g);   // 限界の寄り（2026-12-01）
     g.translate(-Math.round(cam.x + this.offset.x), -Math.round(cam.y + this.offset.y));
     if (part !== 'text') {
-      if (part !== 'over' && part !== 'hit') for (const it of this.items) if (GROUND_KINDS.has(it.kind)) DRAWERS[it.kind](g, it, it.age / it.life);
+      if (part !== 'over' && part !== 'hit') for (const it of this.items) if (GROUND_KINDS.has(it.kind)) { if (STAGE_KINDS[it.kind]) STAGE_KINDS[it.kind](g, it, this.stagePoint(it)); else DRAWERS[it.kind](g, it, it.age / it.life); }
       if (part !== 'under') for (const it of this.items) {
         const layer = fxLayerOf(it);
         if (layer !== 'over' && layer !== 'hit') continue;
@@ -436,6 +458,7 @@ export class BattleFx {
           g.restore();
           continue;
         }
+        if (STAGE_KINDS[it.kind]) { STAGE_KINDS[it.kind](g, it, this.stagePoint(it)); continue; }
         DRAWERS[it.kind]?.(g, it, it.age / it.life);
       }
     }
@@ -476,13 +499,14 @@ export class BattleFx {
     };
     // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
     const cam3 = viewZoom.persp;
-    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'shaft', 'levelSuck', 'tether', 'cloud']);   // 両端の点を写すもの：大きさは変えない
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'shaft', 'levelSuck', 'tether', 'cloud', 'domainClash']);   // 両端の点を写すもの：大きさは変えない
     const draw = (it) => {
+      if (STAGE_KINDS[it.kind]) { STAGE_KINDS[it.kind](g, it, this.stagePoint(it)); return; }
       const q = proj(it);
       const at = anchorOf(it);
       const raw = this.toScreenRaw(at.x, at.y);
       if (LINE_KINDS.has(it.kind)) {
-        if (it.kind === 'cloud') q.sc = viewZoom.scaleAt(raw) * viewZoom.k;   // 煙：玉の大きさだけ、奥行きに合わせる
+        if (it.kind === 'cloud' || it.kind === 'domainClash') q.sc = viewZoom.scaleAt(raw) * viewZoom.k;   // 煙：玉の大きさだけ、奥行きに合わせる
         DRAWERS[it.kind]?.(g, q, it.age / it.life);
         return;
       }

@@ -71,7 +71,7 @@ function drawTerrainMarks({ g, exp, B, time, T, map, vis, tl, mid, labelUp }) {
     const K = TERRAIN_KINDS[t.kind] ?? {};
     if (t.kind === 'domain') {
       // 領域：種類ごとの床の模様（2026-12-29。ui/domainView.js）。名前と残りは、奥の左のかどの上に（まん中だと、中に立つ主人公の頭に重なる）
-      drawDomain(g, { t, map, vis, tl, T, time, cfg: B.render.persp });
+      if (!t.real) drawDomain(g, { t, map, vis, tl, T, time, cfg: B.render.persp });   // 女の子の蜜室（real）は、マップそのもの（ui/domain/layer.js）
       if (vis(t.cx, t.cy)) {
         const c = mid(t.cx, t.cy);
         g.globalAlpha = 0.95;

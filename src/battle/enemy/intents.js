@@ -45,6 +45,8 @@ export const enemyIntentMethods = {
     this.dollTurn?.();   // 身代わり人形（2026-12-02。combatMagic.js）
     this.drainSlimeTurn?.();   // 体内のドレインスライム（2026-12-01。combatDrainSlime.js）   // 夢見の屋敷：のぼせが下がる（2026-12-01。combatMansion.js）   // 蜜壺の穴・引き寄せの鎖（2026-12-01。combatTrapHarvest.js）   // 捧げの泉（2026-12-01。combatFountain.js）：雫が這い寄り、捧げられる。そばの主人公から、したたる   // 予告したワープ（2026-12-01。combatDomain.js）   // 大きな胸・お尻（2026-12-01。combatBigBody.js）：はち切れ・圧が抜ける   // 感覚共有（2026-11-30。combatSenseShare.js）：そばにいる・同じ弱さでつながる／離れる・背を向けるとほどける
     this.clearPlusIntentState();
+    this.domainPlanStart();    // 蜜室：この番に、予告を出す子を 1 人だけ（2026-12-30。combatDomainMulti.js）
+    if (this.domainNext) plan.leaders.add(this.domainNext.id);   // その子を、ほかの子の連携の相方に選ばない
     this.brainPlanStart?.();   // 女の子の AI：この番の場面・拘束を予告した数（2026-12-02。combatBrain.js）
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
@@ -77,6 +79,7 @@ export const enemyIntentMethods = {
         e.intent = { kind: 'finisher', label: 'ぜんぶ搾り出す（こぼれ）', sub: '能力がまとめてこぼれる：離れるか、叩いて止める', spillFinale: true };
         continue;
       }
+      { const dom = this.domainIntent(e); if (dom) { e.intent = dom; e.planned = true; continue; } }   // 蜜室を開く・重ねる・奪い合う（2026-12-30）
       // 搾り出し（2026-11-30。combatHarvest.js）：こぼせる子は、レベルが低いと、積極的に構える
       if (!e.pendingSkill) {
         const sq = this.squeezeIntent?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty));
@@ -213,7 +216,7 @@ export const enemyIntentMethods = {
   skillRangeOf(e, skillId) {
     const r0 = this.B.skills[skillId]?.range ?? 1;
     const r = r0 + this.styleRangeAdd(e, r0);   // 間合い取り：離れて使う技の射程が伸びる
-    return r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r;
+    return this.domainRange(e, r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r);   // 自分の蜜室では、どこへでも届く（2026-12-30）
   },
 
   clearIntents() {

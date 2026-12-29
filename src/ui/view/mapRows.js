@@ -210,6 +210,7 @@ export const mapRowMethods = {
   /** 柱と、柱のあいだ・通路に渡すアーチ（2026-12-28。ui/relief/columns.js）。壁のあと・キャラの前に */
   columnsRow(F, y) {
     const { map } = F;
+    this.domainRow(F, y);   // 女の子の蜜室の置き物・沈む壁（2026-12-30。ui/domain/layer.js）
     if (!hasColumns(map) || y < 0 || y >= map.h) return;
     drawColumnsRow(map, y, { P: persp, T: F.T, camX: F.camX, camYt: F.camYt, RH: F.RH, time: F.time, xa: F.xa, xb: F.xb, alphaOf: F.wallA, fx: (i) => F.fxWall(i, y), dim: WALL_DIM });
     glFx();
@@ -239,7 +240,7 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT);
     if (!under) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city);
     this.landmarkRow(F, y);
-    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => { drawCutRow(this, F, y); this.columnsRow(F, y); });
+    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => { drawCutRow(this, F, y); this.columnsRow(F, y); }, F);
     this.underBridges(F, y);
     if (F.RL?.lamp && under) this.underLampsRow(gm, map, y, camX, camYt, time);
     this.shaftRow(F, y);
@@ -263,7 +264,7 @@ export const mapRowMethods = {
           || (wall(i) && y + 1 < map.h && map.deco[i + map.w] === DECO.TABLE && wall(i + map.w));
         if (stands) xs.push(x);
       }
-      for (const x of this.farFirst(F, xs)) this.mansionStand(F, x, y);
+      for (const x of this.farFirst(F, xs)) this.domainOver(F, x, y, this.mansionStand);
       drawCutRow(this, F, y);
     }
     glFx();
@@ -350,7 +351,7 @@ export const mapRowMethods = {
         if (dk === DECO.WATER && (!(brothel && this._castle) || map.height?.[i] < 0)) continue;   // 水面は床の絵。2026-12-18：地下の水（城の地下）も
         xs.push(x);
       }
-      for (const x of this.farFirst(F, xs)) this.stoneStand(F, x, y);
+      for (const x of this.farFirst(F, xs)) this.domainOver(F, x, y, this.stoneStand);
       drawCutRow(this, F, y);
       if (brothel) for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;

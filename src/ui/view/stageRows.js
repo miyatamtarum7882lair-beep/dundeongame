@@ -63,7 +63,7 @@ export const stageRowMethods = {
   },
 
   /** 遠近の繁華街の 1 行（2026-12-02。ui/district3d.js）：建物・家具（カメラから遠い列から）→ こぼれ・キャラ */
-  cityRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL, terrain, columns = null) {
+  cityRowPersp(g, map, exp, y, xa, xb, list, cam, time, camX, camY, AL, terrain, columns = null, frame = null) {
     const T = this.B.tile.size;
     const inside = (x) => x >= 0 && y >= 0 && x < map.w && y < map.h;
     const camCol = (persp.tx + camX) / T - 0.5;
@@ -80,6 +80,8 @@ export const stageRowMethods = {
     const RHc = levelH(map, this.B.render.persp);
     for (const x of xs) {
       const i = y * map.w + x;
+      const skin = this._dom && frame ? this.domainSkin(frame, x, y) : null;   // 女の子の蜜室の壁（2026-12-30）
+      if (skin?.k >= 1) { if (!skin.prop) this.domainWall(frame, x, y, skin); continue; }
       // 2026-12-18 ステージ 3：街の地下の中の柱・格子・樽（地下の床の高さに）。地上からは、床の下に隠れる
       if (inside(x) && map.height?.[i] < 0 && map.tiles[i] === TILE.WALL) {
         if (map.deco[i] === DECO.WATER) continue;   // 地下の水（levelsRowPersp）
@@ -105,6 +107,7 @@ export const stageRowMethods = {
       if (prop) glFx(); else if (isLowFurn(F)) AL.fxLow(y); else if (inside(x)) AL.fxWall(i, y); else glFx(y, 0, this._farFog?.(y) ?? 0);
       if (inside(x) && map.deco[i] === DECO.HEDGE) { AL.fxLow(y); drawFencePersp(g, map, x, y, T, persp, cam, { alpha, screenAlpha: Math.max(AL.solidA(i, 90), 0.4) * alpha, dim: !map.visible[i], terrain }); continue; }   // 低い塀と金網のフェンス（2026-12-10。ui/voidStage3.js）
       drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
+      if (skin) this.domainWall(frame, x, y, skin);
       if (inside(x) && districtIndoor(terrain) && this._real?.mirror) this._mirrorOn?.(x, y, i, !map.visible[i]);   // 店の中の壁の鏡（2026-12-18）
     }
     const lampO = this._atmos && (this.cellarK ?? 0) < 0.5 ? { T, P: persp, camX: cam.x, camY: cam.y, hero: this.heroPos, fade: this._farFade?.(y) ?? 1 } : null;   // 足した灯り（2026-12-24。ui/lampSources.js）：壁の街灯はキャラの前に、卓の上の吊り灯はあとに

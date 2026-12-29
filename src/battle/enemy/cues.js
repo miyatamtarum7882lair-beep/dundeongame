@@ -4,6 +4,7 @@ import { SKILL_DEFS } from '../../data/skills.js';
 import { STAGE_FX } from '../stageFx.js';
 import { familiarLineFor } from '../../data/enemyDialogue.js';
 import { DEFEAT_SKILLS } from '../../data/defeatSkills.js';
+import { girlDomainOf, isDomainSkill } from '../../data/girlDomains.js';
 import { SKILL_STAGES } from '../../data/skillStages.js';
 import { isEvolved } from '../skillEvolution.js';
 import { treeFlag } from '../skillTree.js';
@@ -77,7 +78,7 @@ export const enemyCueMethods = {
 
   // 技名。進化済みの技は「・改」が付く
   skillLabel(skillId, unit = null) {
-    const name = DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? skillId;
+    const name = (isDomainSkill(skillId) && unit?.speciesId ? girlDomainOf(unit.speciesId).name : null) ?? DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? (isDomainSkill(skillId) ? '蜜室' : skillId);   // 蜜室の技は、その子の蜜室の名前（2026-12-30）
     const tag = unit ? this.girlHook?.('skillTag', unit, skillId) : null;   // 女の子のしくみ（見習いサキュバスの実習済み）
     const base = tag ? `${name}・${tag}` : name;
     return unit && (isEvolved(this.p, unit.speciesId, skillId) || this.ultKai(unit, skillId)) ? `${base}・改` : base;

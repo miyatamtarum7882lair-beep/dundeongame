@@ -5,7 +5,7 @@ import { FIRST_TIPS } from '../src/data/firstTips.js';
 import { deepMerge, migrate } from '../src/core/storage.js';
 import { saveSchema } from '../src/data/saveSchema.js';
 
-const NONE = { base: false, busy: false, halted: false, runs: 0, webReady: false, webOpened: false, steps: 0, attacks: 0, skills: 0, climaxes: 0, floorsDown: 0, enemyDist: Infinity, stairsSeen: false, boundSec: 0, limitSec: 0, limit: false, choice: false };
+const NONE = { base: false, busy: false, halted: false, runs: 0, webReady: false, webOpened: false, steps: 0, attacks: 0, skills: 0, climaxes: 0, floorsDown: 0, enemyDist: Infinity, stairsSeen: false, boundSec: 0, limitSec: 0, limit: false, choice: false, inDomain: false };
 const game = (seen = {}, on = true) => {
   const st = { on, seen };
   const tips = new FirstTips({ store: () => st });

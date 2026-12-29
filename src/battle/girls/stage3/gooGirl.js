@@ -115,13 +115,14 @@ export const gooGirlKit = {
   heroStep(x, y) {
     const S = webCfg(this.p, ID, this.B).swamp;
     if (!S || this.defeated) return;
-    if (!(this.exp.gooSwamp ?? []).some((m) => m.x === x && m.y === y)) return;
+    const deep = this.deepAt(x, y)?.species === ID;   // 彼女の蜜室の、濃い床（2026-12-30）：足は取られないが（もう 2 ターンかかっている）、濃くなる
+    if (!deep && !(this.exp.gooSwamp ?? []).some((m) => m.x === x && m.y === y)) return;
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.addDensity?.(S.density ?? 8);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['bubble', 'dot'], colors: ['#3a2040', '#8a6a9e', '#1a0a20'], count: 14, speed: [30, 90], size: [3, 8], life: 0.8, gravity: 80 });
     this.emit('se', { id: 'expSquish', tx: hero.tx, ty: hero.ty, gain: 0.8 });
-    if (Math.random() < S.stuckChance) {
+    if (!deep && Math.random() < S.stuckChance) {
       this.handleEvents(this.conditions.addStatus('pinned', 1), null, null);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: '黒い沼に、足を取られた……', color: '#b89ad0', size: 18, life: 1.6 });
     }

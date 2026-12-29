@@ -26,7 +26,7 @@ function massTop(view, F) {
     if (out) return H;
     const d = map.deco[i];
     if (map.tiles[i] !== TILE.WALL || map.height?.[i] < 0) return 0;
-    if (mansion ? d && !mansionTallAt(map, exp, x, y) : city ? furnOf(d) || d === DECO.HEDGE : d && d !== DECO.SHELF && d !== DECO.MIRROR) return 0;
+    if (mansion ? d && !mansionTallAt(map, exp, x, y) : city ? furnOf(d) || d === DECO.HEDGE || d === DECO.DOMPROP : d && d !== DECO.SHELF && d !== DECO.MIRROR) return 0;
     if (brothel && castlePropAt(map, x, y)) return 0;
     if (!map.explored[i] || !map.edge[i]) return H;
     return mansion ? gardenTopAt(exp, map, x, y, wallHs) : city ? wallHs : F.topAt?.(x, y) ?? H;

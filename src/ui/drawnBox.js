@@ -11,6 +11,7 @@ const WHOLE = ['fillText', 'strokeText', 'putImageData', 'drawFocusIfNeeded'];
 const extents = new WeakMap();   // Path2D → 点の収まる四角
 /** 形の決まった Path2D（ハート・くちびるなど。M・L・C・Z の、大文字の命令だけ）。点の収まる四角も覚えるので、床の印に使っても、描いた所が分かる */
 export function shapePath(d) {
+  if (typeof Path2D === 'undefined') return null;   // 画面の無い所（Node のテスト）でも、この図形を使う描画の部品を読み込めるように
   const p = new Path2D(d);
   const n = d.match(/-?\d*\.?\d+/g)?.map(Number) ?? [];
   const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);

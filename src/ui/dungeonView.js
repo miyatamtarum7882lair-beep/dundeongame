@@ -25,6 +25,7 @@ import { finishLayerMethods } from './view/finishLayers.js';
 import { vertMotionMethods } from './view/vertMotion.js';
 import { enterMotionMethods } from './view/enterMotion.js';
 import { rushMotionMethods } from './view/rushMotion.js';
+import { domainLayerMethods } from './domain/layer.js';
 
 /** 自分の足で歩いていない動き（足を出さない）：ワープ・踏みこみ・床を滑る・主人公が、運ばれる・引き寄せられる・押しやられる（道すじに沿って歩くときは、足を出す） */
 const carried = (u) => Boolean(u.warpFx || (u.lunge && !u.glide) || u.glide?.ease === 'out' || (u.kind === 'hero' && u.glide && !u.glide.path));
@@ -147,6 +148,11 @@ export class DungeonView {
    *   段の順：準備（view/frame.js）→ 床・空（view/floorLayer.js）→ 奥の行から手前へ、壁とキャラ（view/mapRows.js）→ 宙・明かり・印（view/finishLayers.js）
    */
   draw(g, exp, shake = { x: 0, y: 0 }) {
+    const back = this.domainFrame(exp.map);   // 女の子の蜜室（2026-12-30。ui/domain/layer.js）：広がっている途中のマスは、描くあいだだけ、もとの地図に見せる
+    try { this.drawFrame(g, exp, shake); } finally { back?.(); }
+  }
+
+  drawFrame(g, exp, shake) {
     const F = this.beginFrame(g, exp, shake);
     this.drawFloorLayer(F);
     g.save();
@@ -161,6 +167,7 @@ export class DungeonView {
     const unitM = g.getTransform?.();   // キャラを描いたときの変換
     g.restore();
     this.drawLightLayer(F);
+    this.domainAir(F);
     if (F.lensK > 0.01) lampBloom(g, F.lens, this._drawn, unitM, this.B.tile, F.lensK, F.A?.amb, F.lensCam);   // 灯りのにじみ（2026-12-24）
     this.heroOutlinePass(g, exp, unitM);
     this.drawScreenMarks(F);
@@ -171,6 +178,7 @@ Object.assign(DungeonView.prototype, frameMethods);   // 1 コマぶんの準備
 Object.assign(DungeonView.prototype, floorLayerMethods);   // 床の段
 Object.assign(DungeonView.prototype, isleViewMethods);   // 拠点の星空の浮島（床・空・行）
 Object.assign(DungeonView.prototype, mapRowMethods);   // 立つものの段（行ごと）
+Object.assign(DungeonView.prototype, domainLayerMethods);   // 女の子の蜜室（床・壁・置き物・光）
 Object.assign(DungeonView.prototype, finishLayerMethods);   // 行を描き終わったあとの段
 Object.assign(DungeonView.prototype, floorTileMethods);   // 床 1 マスずつの絵と、覚えておくしくみ
 Object.assign(DungeonView.prototype, castleVoidMethods);   // 城の吹き抜けと、天窓

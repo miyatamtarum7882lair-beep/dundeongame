@@ -249,11 +249,14 @@ export const SE_TABLE = {
   tentacleOut: { synth: 'tentacleOut', gain: 0.9, spatial: false, maxSame: 1 },     // 触手が、魔法陣から出てくる
   girlAppear: { synth: 'girlAppear', gain: 1.0, spatial: true, maxSame: 2 },   // 女の子が、いきなり現れた（分身・召喚。2026-12-17）
   cloneSplit: { synth: 'cloneSplit', gain: 0.95, spatial: true, maxSame: 2 },   // 分身の術：姿がぶれて、分かれていく（2026-12-17）
-  // 直接は攻めない技（2026-12-29。core/synth/indirect.js・battle/combatIndirect.js）：分身がそろう・入れ替わる・領域の前ぶれ・領域が開く・仕掛けを作る・床に落ちる・構える・祝福
+  // 直接は攻めない技（2026-12-29。core/synth/indirect.js・battle/combatIndirect.js）：分身がそろう・入れ替わる・蜜室の前ぶれ・蜜室が開く・仕掛けを作る・床に落ちる・構える・祝福
   cloneChorus: { synth: 'cloneChorus', gain: 0.9, spatial: true, maxSame: 2 },
   swapSpin: { synth: 'swapSpin', gain: 0.95, spatial: true, maxSame: 2 },
   domainSwell: { synth: 'domainSwell', gain: 1, spatial: true, maxSame: 1 },
   domainBloom: { synth: 'domainBloom', gain: 1, spatial: true, maxSame: 2 },
+  domainShift: { synth: 'domainShift', gain: 1, spatial: true, maxSame: 2 },   // 女の子の蜜室（9×9。2026-12-30。core/synth/domain.js）：床と壁が入れかわる・もとに戻る。params.mat：材質（data/domainStages.js）。奪い合いでは、二人ぶん重なる
+  domainFold: { synth: 'domainFold', gain: 1, spatial: true, maxSame: 1 },
+  diceSet: { synth: 'diceSet', gain: 1, spatial: true, maxSame: 1 },   // 賽の目が決まる（賭場の蜜室）
   placeGather: { synth: 'placeGather', gain: 0.9, spatial: true, maxSame: 2 },
   placeDrop: { synth: 'placeDrop', gain: 0.9, spatial: true, maxSame: 3 },
   stanceHush: { synth: 'stanceHush', gain: 0.9, spatial: true, maxSame: 2 },
@@ -373,7 +376,7 @@ export const SE_TABLE = {
   bodyEscape: { synth: 'bodyEscape', gain: 0.85, spatial: false },   // 下敷きから抜けた（2026-12-01）
   jiggleSway: { synth: 'jiggleSway', gain: 0.6, spatial: true },   // 揺れの波紋（2026-12-01）
   cleaveStash: { synth: 'cleaveStash', gain: 0.8, spatial: true },   // 谷間にしまう（2026-12-01）
-  domainSway: { synth: 'domainSway', gain: 1.05, spatial: false },   // 領域の足どめ（2026-12-01）
+  domainSway: { synth: 'domainSway', gain: 1.05, spatial: false },   // 蜜室の足どめ（2026-12-01）
   heroWarp: { synth: 'heroWarp', gain: 1.44, spatial: false },   // 飛ばされた（2026-12-01）
   gearClasp: { synth: 'gearClasp', gain: 0.95, spatial: false },   // デメリット装備を付けられた（2026-12-01）
   gearOff: { synth: 'gearOff', gain: 0.85, spatial: false },   // デメリット装備が外れた（2026-12-01）

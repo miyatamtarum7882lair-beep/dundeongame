@@ -25,7 +25,7 @@ function deepFreeze(obj) {
   return Object.freeze(obj);
 }
 
-// 直接は攻めない技（分身・領域・結界 など。2026-12-29）は、我慢も経験値も減らさない：当たりの数値を取り除く
+// 直接は攻めない技（分身・蜜室・結界 など。2026-12-29）は、我慢も経験値も減らさない：当たりの数値を取り除く
 export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE, skills: withoutHits(BATTLE.skills) }));
 
 export default B;

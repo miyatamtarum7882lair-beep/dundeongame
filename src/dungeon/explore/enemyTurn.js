@@ -11,6 +11,7 @@ const FREE = 'free';   // 拘束のターンではないとき
 const BOUND = 'bound'; // 拘束のターンだけ
 /** [combat のメソッド, いつ]。動いた（止まった）ら true を返し、その子の番は終わり */
 const BEFORE_STUN = [
+  ['domainIntentAct', FREE],    // 蜜室を開く・重ねる・奪い合う：予告した子は、ほかのことより先に（2026-12-30。combatDomainMulti.js）
   ['baitHidden', ANY],          // 弱そうな子の巣に、隠れて待っている（2026-12-08。combatBait.js）
   ['baitAct', FREE],            // 弱そうな子：怯えて、巣へ逃げる
   ['fakeSosHold', FREE],        // 偽の SOS：印のまわりに隠れて、待っている（2026-12-03）
@@ -28,6 +29,7 @@ const AFTER_STUN = [
   ['tentacleAct', ANY],         // 触手：魔法陣から、オーブ・ウェブに吸いつく（2026-12-17。combatTentacle.js）
   ['kickAct', ANY],             // 金的：足技の子が構えて、次の番に蹴り上げる（2026-12-15。combatKick.js）
   ['otamaAct', ANY],            // おたま肥大魔法：魔法を使う子が、近くから唱える（2026-12-15。combatOtama.js）
+  ['girlDomainAct', FREE],      // 蜜室の持ち主：中を動く・ふちで待つ（2026-12-30。combatGirlDomain.js）
   ['warpAct', ANY]              // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）
 ];
 const BEFORE_MOVE = [

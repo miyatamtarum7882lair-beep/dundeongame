@@ -205,7 +205,7 @@ export const GIRL_WEB_EXTRAS = {
     N('ばぶの吸い上げ', 'バブ度 1 あたりの吸う量 +0.2%', cfgAdd('kit.drainPer', 0.002, { max: 0.01 })),
     N('早いぐずり', 'ぐずりはじめが 10 早い', cfgAdd('kit.fussAt', -10, { min: 10 })),
     N('ちいさなおてて', '小さくなった主人公の攻撃 -10%', cfgAdd('kit.smallAttack', -0.1, { min: 0.3 })),
-    N('長いゆりかご', 'ゆりかごが 2 ターン長い', cfgAdd('kit.cradleTurns', 2, { max: 12 })),
+    N('長い抱っこ', '抱っこのあいだにたまるバブ度 +1', cfgAdd('kit.bindSec', 1, { max: 7 })),
     N('抜けないバブ', '倒れたあとも残るバブ度 +15', cfgAdd('kit.fallKeep', 15, { max: 60 }))
   ],
   secretarySucc: [

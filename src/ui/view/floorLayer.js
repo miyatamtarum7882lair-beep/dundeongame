@@ -58,6 +58,7 @@ export const floorLayerMethods = {
     if (moving.pool.length) poolAnim(gf, map, moving.pool, F.T, F.time);
     if (moving.runes.length) drawRunes(gf, map, moving.runes, F.T, F.time);
     this.floorLight(F, gf);
+    this.domainFloor(F, gf);   // 女の子の蜜室（ui/domain/layer.js。2026-12-30）
     this.floorMarks(F, gf);
   },
 

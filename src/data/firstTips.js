@@ -57,6 +57,16 @@ export const FIRST_TIPS = [
     when: (s) => s.choice
   },
   {
+    id: 'domainSign', where: 'run', topic: 'domain', title: '蜜室の予告',
+    text: () => ['光るマスが、その子の場所に変わる。', 'この番のうちに叩けば、止まる。'],
+    when: (s) => s.domainSign && !s.inDomain, done: (s) => s.inDomain, sec: 14
+  },
+  {
+    id: 'domain', where: 'run', topic: 'domain', title: 'その子の蜜室',
+    text: () => ['中では、その子がずっと強い。外へ逃げてもいい。', 'その子が外へ出るか、倒すと、消える。'],
+    when: (s) => s.inDomain, sec: 16
+  },
+  {
     id: 'limit', where: 'run', topic: 'limit', stop: true, title: '我慢の限界',
     text: () => ['左上のゲージが 0 になると、絶頂する。', '攻撃できない。1 歩に 2 ターンかかる。'],
     when: (s) => s.limitSec > 0.8

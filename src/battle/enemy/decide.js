@@ -265,7 +265,7 @@ export const enemyDecideMethods = {
     // 何もしない（様子見）。行動を1回むだにする代わりに、主人公をからかう
     if (dist <= 1 || sees) actions.push({ id: 'idle', category: 'idle', weight: W.idle ?? 0 });
 
-    const skillIds = [...new Set([...def.skills, ...treeSkillsOf(p, e.speciesId, B).filter((id) => SKILL_DEFS[id]?.category === 'special')])];   // スキルツリーで覚えた技も
+    const skillIds = this.domainSkillIds(e, [...new Set([...def.skills, ...treeSkillsOf(p, e.speciesId, B).filter((id) => SKILL_DEFS[id]?.category === 'special')])]);   // スキルツリーで覚えた技も。蜜室の技は、ここでは選ばない（予告してから開く。combatDomainMulti.js）
     if (e.advancedSkillUnlocked && e.advancedSkill) skillIds.push(e.advancedSkill);
     const specials = skillIds.filter((id) => {
       const s = SKILL_DEFS[id];
@@ -295,7 +295,7 @@ export const enemyDecideMethods = {
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
-    this.indirectWeights(e, actions);             // 分身・領域・結界など、直接は攻めない技は、続けて使わない（2026-12-29。combatIndirect.js）
+    this.indirectWeights(e, actions);             // 分身・蜜室・結界など、直接は攻めない技は、続けて使わない（2026-12-29。combatIndirect.js）
     this.begSpamWeights?.(e, actions);   // おねだりを聞いてもらえなかった：こぼれ技の連発（2026-12-01。combatLimit.js）
     this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
     this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）

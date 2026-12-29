@@ -200,12 +200,43 @@ export function addTreePoints(p, speciesId, points, B) {
   return events;
 }
 
+// ---- 女の子の蜜室（2026-12-30。battle/combatGirlDomain.js）：開いているあいだ、その子のウェブが、ぜんぶ開いたことになる ----
+const webFields = new WeakMap();   // セーブの続くデータ（p）→ Map（子 → 開いているノードの上乗せ）。セーブには残さない
+/** 蜜室の力を入れる・切る。boost：もう開いているノードの効果を、さらに何周ぶん強くするか（null で切る） */
+export function setWebField(p, speciesId, boost) {
+  let m = webFields.get(p);
+  if (!m) webFields.set(p, (m = new Map()));
+  if (boost == null) m.delete(speciesId); else m.set(speciesId, boost);
+}
+export const clearWebField = (p) => { webFields.delete(p); };
+export const webFieldOf = (p, speciesId) => webFields.get(p)?.get(speciesId) ?? null;
+
+/** 蜜室の力：まだ開いていないノードは 1 周目の効果を、開いているノードは f 周ぶんの上乗せを */
+function fieldEffects(p, def, st, speciesId, B, f) {
+  const out = [];
+  const add = (open, effects) => { out.push(...(open ? boostEffects(effects, f) : effects ?? [])); };
+  for (const b of BRANCH_IDS) {
+    const pts = st?.pts?.[b] ?? 0, stage = stageOfPoints(pts, B).stage, R = rimOf(speciesId, b), minor = minorsOf(speciesId)[b] ?? [];
+    for (let i = 0; i < ZONE_SIZE; i++) add(i < stage, def[b]?.[i]?.effects);
+    minor.forEach((n, i) => add(i < minorOpenCount(pts, B), n?.effects));
+    for (let i = 0; i < OUTER_SIZE; i++) add(i < outerOpen(stage), webNodeOf(speciesId, b, ZONE_SIZE + 1 + i)?.effects);
+    R.edges.forEach((n, i) => add(i < edgeOpen(pts, B), n?.effects));
+    R.rims.forEach((n, i) => add(i < rimOpen(pts, B), n?.effects));
+  }
+  const joined = new Set(openBridges(p, speciesId, B));
+  for (const br of BRIDGES) add(joined.has(br), def[br.a]?.[ZONE_SIZE]?.effects);
+  add(Boolean(st?.complete), def.complete?.effects);
+  return out;
+}
+
 /** ひらいた段と魔性の効果をすべて */
 export function treeEffects(p, speciesId, B) {
   const def = treeDefOf(speciesId);
   const st = p?.skillTrees?.[speciesId];
-  if (!def || !st) return [];
-  const out = [];
+  const field = webFieldOf(p, speciesId);
+  if (!def || (!st && field == null)) return [];
+  const out = field == null ? [] : fieldEffects(p, def, st, speciesId, B, field);
+  if (!st) return out;
   for (const b of BRANCH_IDS) {
     const n = Math.min(ZONE_SIZE, stageOfPoints(st.pts?.[b] ?? 0, B).stage);   // ゾーン
     for (let i = 0; i < n; i++) out.push(...(def[b]?.[i]?.effects ?? []));   // ゾーン
@@ -337,7 +368,7 @@ export function webOpenCount(p, speciesId, B) {
  * @returns {{ power: number, every: number, speed: number, grow: number }}
  */
 export function webShot(p, speciesId, B) {
-  const open = webOpenCount(p, speciesId, B) / WEB_NODE_TOTAL;
+  const open = webFieldOf(p, speciesId) != null ? 1 : webOpenCount(p, speciesId, B) / WEB_NODE_TOTAL;
   const laps = lapsDone(p, speciesId, B);
   let power = 1 + 0.5 * open + 0.12 * laps;
   let every = 1 - 0.25 * open - 0.04 * laps;
@@ -578,7 +609,7 @@ const artCache = new WeakMap();
 export function webArts(p, speciesId, B) {
   const st = p?.skillTrees?.[speciesId];
   if (!st) return NO_ARTS;
-  const key = BRANCH_IDS.map((b) => st.pts?.[b] ?? 0).join(',');
+  const key = `${BRANCH_IDS.map((b) => st.pts?.[b] ?? 0).join(',')}|${webFieldOf(p, speciesId) ?? ''}`;
   const hit = artCache.get(st);
   if (hit && hit.key === key) return hit.val;
   const val = { learned: new Set(), lick: { power: 1, speed: 1 }, kick: { power: 1, speed: 1 }, knead: { power: 1, speed: 1 } };

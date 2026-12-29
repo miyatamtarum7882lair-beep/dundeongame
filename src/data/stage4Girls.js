@@ -155,7 +155,7 @@ export const STAGE4_TABLE = {
       ['mmMelt', '抱っこでとろとろ', 'bust', 'bind', 'ちいちゃい体じゃ、こらえられないでちゅね～'],
       ['mmShrink', 'ちいさくなあれ', 'bust', 'single', 'ほら、ちいちゃくなっちゃった', '体が、どんどん小さくなっていく……'],
       ['mmBaby', '赤ちゃん言葉', 'mouth', 'single', 'はーい、ばぶばぶでちゅね～♡', '赤ちゃん言葉で話しかけられ、頭の中まで、ちいちゃくなる……'],
-      ['mmCradle', 'ベビーサークル', 'bust', 'pose', 'はーい、ここから出ちゃだめでちゅよ～'],
+      ['mmCradle', 'ベビーサークル', 'bust', 'pose', 'はーい、ここから出ちゃだめでちゅよ～'],   // 蜜室（2026-12-30。魔性になってから）
       ['mmBig', 'ミルクのお時間', 'bust', 'big', 'はーい、ミルクのお時間でちゅよ～♡ ……ぜんぶ、ママにちょうだいね'],
       ['mmAsk', 'ひざ枕', 'bust', 'ask', 'ひざ、空いてるわよ？ ……おいで♡'],
       ['mmSig', 'ミルクの香り', 'bust', 'sig'],
@@ -319,7 +319,6 @@ const NUMS_OVERRIDE = {
   vdVeil: { range: 4, evade: 0.2 },       // 投げヴェール
   pfPetal: { range: 4, evade: 0.2 },      // 花びら
   pfDecoy: { range: 4 },                  // 身代わり（2026-12-29：直接は攻めない。data/indirectSkills.js）
-  hsUlt: { range: 3 },                    // 足裏の領域（同上）
   scButton: { range: 3, evade: 0.2 },     // はち切れボタン
   lxSync: { mpRate: 0.02, range: 3, evade: 0.1 },   // 同期（2026-12-01：3 マス先から。吸うより、つなぐ）
   mmShrink: { mpRate: 0.03, range: 2, evade: 0.15 },   // ちいさくなあれ（吸うより、縮める）
@@ -368,13 +367,13 @@ export const STAGE4_GIRL_CFG = {
   maskedNun: { body: { hip: true, bounce: 'back', block: true }, kit: { sinAt: 4, sinDrain: 0.15, lookRange: 4, showBack: 0.45, spillPerSin: 1 } },   // お尻を見てしまった罪（2026-12-01）
   glassSaint: { body: { bust: true }, kit: { feedHit: 3, lullFeed: 8, askFeed: 10, bindFeedPerSec: 1, earlyAt: 40, replantTurns: 60, slimeDrain: 0.2, keepAway: 0.5, ultFeed: 15, centerFeed: 20 } },   // ドレインスライムの魔女（2026-12-01）
   tamer: { body: { hip: true, block: true }, kit: { tamePer: 12, afterObey: 40, sitMp: 0.08, trainPer: 0.05, trainMax: 0.3 } },
-  hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, soleTrip: 0.4, soleDensity: 8, ultR: 3, ultTurns: 8, ultMul: 1.5, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1, homeMul: 1.4, cellar: {} } },   // 2026-12-01 作り直し。2026-12-02：地下室の番人（homeMul：地下室の床にいると技が強い。cellar：牢の数値の上書き。balance.cellar）
-  milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, cradleTurns: 6, cradleR: 2, babyMul: 1, smallMul: 1.5, babyHit: { mmPat: 6, mmShrink: 14, mmBaby: 18, mmWeight: 8, mmSig: 10, mmUlt: 20, mmCenter: 30 }, bindSec: 3, meltSec: 5, askBaby: 25, roomBaby: 10, decay: 3, fussAt: 30, toddleAt: 60, fallAt: 100, drainPer: 0.004, smallAttack: 0.6, fallKeep: 35, smallScale: [0.6, 0.5, 0.42] } },   // 2026-12-02：バブ化に特化（寝落ちは無くした）
+  hoseOnee: { body: { hip: true }, kit: { restTurns: 4, pinTurns: 2, solePer: 0.2, soleDomainMul: 1.3, soleTrip: 0.4, soleDensity: 8, traceR: 1, traceTurns: 5, runAt: 0.5, runMul: 1.3, runSolePer: 0.1, homeMul: 1.4, cellar: {} } },   // 2026-12-01 作り直し。2026-12-02：地下室の番人（homeMul：地下室の床にいると技が強い。cellar：牢の数値の上書き。balance.cellar）
+  milkMama: { body: { bust: true }, kit: { shrinkTurns: 4, babyMul: 1, smallMul: 1.5, babyHit: { mmPat: 6, mmShrink: 14, mmBaby: 18, mmWeight: 8, mmSig: 10, mmUlt: 20, mmCenter: 30 }, bindSec: 3, meltSec: 5, askBaby: 25, roomBaby: 10, decay: 3, fussAt: 30, toddleAt: 60, fallAt: 100, drainPer: 0.004, smallAttack: 0.6, fallKeep: 35, smallScale: [0.6, 0.5, 0.42] } },   // 2026-12-02：バブ化に特化（寝落ちは無くした）
   secretarySucc: { body: { bust: true, bounce: 'front' }, kit: { hypno: { near: 3, passive: 4, sway: 24, atk: 6, shot: 12, bind: 7, decay: 5, gazeAt: 45, warnAt: 80, fullAt: 100, keep: 35, pull: 3, gazeTurns: 2, hesitMax: 0.6, stallMax: 0.5, sealTurns: 3, itemsAt: 60, callPull: 3 } } },   // 2026-12-03：爆乳サキュバス（乳催眠。しくみは girls/stage4/bigBust.js）
   latexDoll: { body: { bust: true, bounce: 'front' }, kit: { stickTurns: 3, stickMp: 0.03, rebootHp: 0.4, lureRange: 6, flirtMp: 0.03, flirtDensity: 12, flirtWeak: 0.5, flirtSpill: 0.35 } },   // 同期（2026-12-01 作り直し）
   smugAngel: { body: { bust: true }, kit: { scorePer: 10, zakoAt: 30, lowDrain: 0.4, cageMul: 1.2 } },
-  veilDancer: { body: { bust: true, hip: true }, kit: { stageTurns: 6 } },
+  veilDancer: { body: { bust: true, hip: true }, kit: {} },
   bustFox: { body: { bust: true, bounce: 'front' }, fox: { hpMul: 0.3, max: 3, reach: 1, cloneSpill: 0.5, mobPer: 0.25 } },
-  peonyFox: { body: { bust: true }, fox: { hpMul: 0.3, max: 4, reach: 1, parade: 2, decoyChance: 0.35, gardenR: 2, gardenTurns: 6, gardenDrain: 1.2, gardenDecoy: 2 } },
+  peonyFox: { body: { bust: true }, fox: { hpMul: 0.3, max: 4, reach: 1, parade: 2, decoyChance: 0.35, gardenDrain: 1.2, gardenDecoy: 2 } },
   oldFox: { body: { bust: true }, fox: { hpMul: 0.35, max: 3, reach: 1, offerPerTail: 3, tailDrain: 0.06 } }
 };

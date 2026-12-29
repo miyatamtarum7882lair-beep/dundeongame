@@ -17,6 +17,7 @@ import { hashRoom } from './cellHash.js';
 import { TILE } from '../dungeon/tiles.js';
 import { academyWindowAt } from './academy/walls.js';
 import { torchAt } from './stone/walls.js';
+import { domainCovers } from './domain/cover.js';
 
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
@@ -183,7 +184,7 @@ function castArt(shape, col, seed) {
   });
 }
 const power = (w, A) => w.k * (0.62 + 0.62 * A.keyK);
-const seen = (map, w) => { const j = w.i + map.w; return !map.explored[w.i] && !map.explored[j] ? 0 : map.visible[w.i] || map.visible[j] || map.visible[j + map.w] ? 1 : 0.42; };
+const seen = (map, w) => { const j = w.i + map.w; return domainCovers(map, w.x, w.y) ? 0 : !map.explored[w.i] && !map.explored[j] ? 0 : map.visible[w.i] || map.visible[j] || map.visible[j + map.w] ? 1 : 0.42; };
 const near = (w, xa, xb, ya, yb) => w.x >= xa - 3 && w.x <= xb + 3 && w.y >= ya - 4 && w.y <= yb + 1;
 
 /** 床に落ちた光（床の絵に。足し合わせ） */

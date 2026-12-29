@@ -4,8 +4,8 @@
 //     呼び戻し（ワープ。なつき度が高いほど遠くから）・ごほうびの罠（拾うと、その場で拘束）・同じ技ほど効く（条件反射）
 //   （秘書のサキュバスは、2026-12-03 に爆乳サキュバスへ作り直し：bigBust.js）
 //   ミルクのお姉さん（milkMama。2026-12-02 バブ化に特化。寝落ちは無くした）：バブ度（'milkMama.baby'）をためて、赤ちゃんにする。
-//     ちいさくなあれ・赤ちゃん言葉・抱っこ・ひざ枕・ベビーサークル（領域）でたまる。小さいあいだは 1.5 倍。30 あまえんぼ／60 よちよち／100 バブ堕ち（ミルクのお時間）
-//   ヴェールの踊り子（veilDancer）：舞台の領域（中では歩くと 2 ターン）・踊りの拍（胸・足が交互。拍の部位の技を選ぶ）・踊りの輪（まわりの雫を拾う）
+//     ちいさくなあれ・赤ちゃん言葉・抱っこ・ひざ枕・ベビーサークル（蜜室）でたまる。小さいあいだは 1.5 倍。30 あまえんぼ／60 よちよち／100 バブ堕ち（ミルクのお時間）
+//   ヴェールの踊り子（veilDancer）：舞台の蜜室（中では歩くと 2 ターン）・踊りの拍（胸・足が交互。拍の部位の技を選ぶ）・踊りの輪（まわりの雫を拾う）
 //   ドレインスライムの魔女（glassSaint。2026-12-01 にステンドグラスの聖女から変えた）：ドレインスライムを植えて、育てて、咲かせる（下の説明）
 //   パンストのお姉さん（hoseOnee。2026-12-01 作り直し。2026-12-02 地下室の番人）：地下室へご招待（抱えて地下室の牢へ。combatCellar.js）・
 //     地下室では強い・牢の格子ごしに足の裏・足置き（顔に足を乗せて動けなくし、毎ターンこすってこぼす）・塗りこみ（足の裏にくっついた数だけ強い）・伝線（HP 半分で本気）
@@ -164,7 +164,6 @@ export const milkMamaKit = {
       this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 70, text: `ちいちゃくなっちゃった……（${C.shrinkTurns ?? 4} ターン）`, color: '#ffc0d0', size: 18, life: 1.8 });
       this.emit('se', { id: 'shrinkDown' });
     }
-    if (pl.skillId === 'mmCradle') this.domainPlace(e, 'cradle', { r: C.cradleR ?? 2, turns: C.cradleTurns ?? 6, label: 'ベビーサークル', color: '#ffc0d0' });
     if (pl.skillId === 'mmBaby') {
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'burst', x: hb.x, y: this.head(this.exp.hero).y, shapes: ['heart', 'bubble'], colors: ['#ffc0d0', '#fff0c0', '#ffffff'], count: 12, speed: [30, 80], size: [4, 8], life: 0.9, gravity: -30 });
@@ -191,7 +190,7 @@ export const milkMamaKit = {
     const n = b?.skillId === 'mmMelt' ? C.meltSec ?? 5 : b?.skillId === 'mmHold' ? C.bindSec ?? 3 : 0;
     if (n > 0) babyUp(this, e, n);
   },
-  /** ベビーサークルの中：小さいまま戻らず、バブ度がたまる（2026-12-29：我慢は減らない） */
+  /** 蜜室「ベビーサークル」の中：小さいまま戻らず、バブ度がたまる（2026-12-29：我慢は減らない） */
   domainTurn(e, d, inside) {
     if (d.domain !== 'cradle' || !inside) return;
     const C = kitOf(this, MM);
@@ -238,7 +237,6 @@ const BUST_BEAT = new Set(['vdSleeve', 'vdStage', 'vdBig', 'vdVeil', 'vdUlt', 'v
 export const veilDancerKit = {
   id: VD,
   skillHit(e, pl) {
-    if (pl.skillId === 'vdStage') this.domainPlace(e, 'stage', { r: 2, turns: kitOf(this, VD).stageTurns ?? 6, label: '舞台', color: '#e0b060' });
     if (pl.skillId === 'vdCircle') {
       let n = 0;
       for (const s of [...(this.spills?.() ?? [])]) if (!this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= 2) { this.spillPick(e, s); n += 1; }
@@ -338,8 +336,8 @@ export const glassSaintKit = {
 //   2026-12-01 作り直し
 //   足置き（hsRest）：彼女が座って、主人公の顔に足を乗せる（restTurns ターン）。最初の pinTurns ターンは動けない。
 //     足置きのあいだ、毎ターン、足の裏でこすられて 1 つこぼれ、雫は足の裏にくっつく（hsSole）。歩いても、こすられる
-//   パンストの跡（hsTrace）：主人公のまわりに、小さな「足裏の領域」（跡。traceR マス・traceTurns ターン）。跡の上を歩くと、足がもつれる（2026-12-29：こぼれない）。
-//     足裏の領域の中では、彼女の技が soleDomainMul 倍（最上位技の広い領域は ultMul 倍）
+//   パンストの跡（hsTrace）：主人公のまわりの床に残す（traceR マス・traceTurns ターン）。跡の上を歩くと、足がもつれる（2026-12-29：こぼれない）。
+//     跡の上と、彼女の蜜室（data/girlDomains.js。魔性の子だけ）の中では、彼女の技が soleDomainMul 倍
 //   塗りこみ（hsBig）：足の裏にくっついた数だけ強い（solePer）
 //   伝線：HP が runAt を切ると一度だけ「伝線」。本気になって、吸う量 ×runMul・塗りこみの 1 つごと +runSolePer
 const HS = 'hoseOnee';
@@ -377,12 +375,7 @@ export const hoseOneeKit = {
         say(this, e, 'trace');
       }
     }
-    if (pl.skillId === 'hsUlt') {
-      // 最上位技：広い足裏の領域（2026-12-29：攻めずに、開くだけ。中では、彼女の技がもっと強い）
-      const home = this.inCellar?.(e);
-      const d = this.domainPlace(e, 'sole', { r: (C.ultR ?? 3) + (home ? 1 : 0), turns: C.ultTurns ?? 8, label: home ? '地下のおしおき部屋' : '足裏の領域', color: '#ff6fa8' });
-      if (d) d.mul = C.ultMul ?? 1.5;
-    }
+    if (pl.skillId === 'hsUlt') this.save.currentRun.footrest = { by: e.id, until: turnOf(this) + (C.restTurns ?? 4) * 2 };   // 最上位技：当たったあと、足置きが、ふだんの倍つづく（2026-12-30。蜜室は、魔性になってから）
     if (pl.skillId === 'hsBig') e.hsSole = 0;   // 塗りこみ：くっついた雫を、ぜんぶ使った
   },
   /** 足置き：毎ターン、こすられる */
@@ -390,7 +383,7 @@ export const hoseOneeKit = {
     const e = footrestOwner(this);
     if (e && !this.bound) soleRub(this, e, '足の裏で、こすられて……こぼれた');
   },
-  /** 歩いた：足置きのあいだは、こすられる。足裏の領域の中では、足がもつれる（2026-12-29：領域は、こぼさせない） */
+  /** 歩いた：足置きのあいだは、こすられる。パンストの跡・彼女の蜜室の中では、足がもつれる（こぼれはしない） */
   heroStep() {
     if (this.bound) return;
     const e = footrestOwner(this);
@@ -420,7 +413,7 @@ export const hoseOneeKit = {
     let m = e.hsRun ? C.runMul ?? 1.3 : 1;
     if (skillId === 'hsBig') m *= 1 + ((C.solePer ?? 0.2) + (e.hsRun ? C.runSolePer ?? 0.1 : 0)) * (e.hsSole ?? 0);
     const sole = this.heroDomain?.('sole');
-    if (sole) m *= sole.mul ?? C.soleDomainMul ?? 1.3;
+    if (sole) m *= C.soleDomainMul ?? 1.3;
     if (this.inCellar?.(e)) m *= C.homeMul ?? 1.4;   // 地下室の番人：地下では強い（2026-12-02）
     return m;
   },
@@ -428,7 +421,6 @@ export const hoseOneeKit = {
     for (const a of actions) {
       if (a.skillId === 'hsBig') a.weight = (e.hsSole ?? 0) >= 3 ? a.weight * 4 : a.weight * 0.2;
       if (a.skillId === 'hsRest') a.weight = footrestOwner(this) ? 0 : a.weight * 1.5;
-      if (a.skillId === 'hsUlt' && this.heroDomain?.('sole')?.mul) a.weight = 0;   // もう、広い領域の中
       if (a.skillId === 'hsTrace') {
         const near = chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) <= 1;
         if (this.cellLocked?.()) a.weight = 0;   // もう牢の中

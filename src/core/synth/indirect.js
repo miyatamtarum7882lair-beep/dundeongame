@@ -1,5 +1,5 @@
 // File: src/core/synth/indirect.js
-// 合成音：直接は攻めない技（分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福。2026-12-29。battle/combatIndirect.js）
+// 合成音：直接は攻めない技（分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福。2026-12-29。battle/combatIndirect.js）
 //   攻める技と、耳でも聞き分けられるように：吸う音・肌の音・鼓動は使わない。風・布・空気・細かい粒でできている。
 //   音程のある音は、どれも 2 つまで（docs/se-master.md：敵の側の音で、音程のある音を 3 つ以上並べない）
 import { noise, tone, chime, breath, whoosh } from '../synthParts.js';
@@ -13,14 +13,14 @@ export const INDIRECT_SYNTH = {
     noise(rig, { filter: 'highpass', f0: 3800, f1: 2600, q: 0.7, start: 0.12, dur: 0.22, gain: 0.054, attack: 0.08 });   // 布のはためき
     noise(rig, { filter: 'lowpass', f0: 260, f1: 120, q: 0.9, start: 0.42, dur: 0.12, gain: 0.216, attack: 0.01 });       // 足が、床につく
   },
-  // 領域の前ぶれ：床の下から、空気がふくらんでくる（params.big：最上位技）
+  // 蜜室の前ぶれ：床の下から、空気がふくらんでくる（params.big：最上位技）
   domainSwell(rig) {
     const big = rig.params?.big ? 1 : 0, len = 0.75 + 0.25 * big;
     noise(rig, { filter: 'lowpass', f0: 90, f1: 420, q: 1.1, dur: len, gain: 0.2 + 0.05 * big, attack: len * 0.8 });
     noise(rig, { filter: 'bandpass', f0: 500, f1: 1900, q: 1.1, start: 0.12, dur: len - 0.1, gain: 0.05, attack: len * 0.7 });
     tone(rig, { type: 'sine', f0: 58, f1: 86, dur: len, gain: 0.07 + 0.02 * big, attack: len * 0.7 });
   },
-  // 領域が開く：やわらかい低い一打と、床を外へ広がっていく空気。最後に、澄んだ余韻がひとつ
+  // 蜜室が開く：やわらかい低い一打と、床を外へ広がっていく空気。最後に、澄んだ余韻がひとつ
   domainBloom(rig) {
     const big = rig.params?.big ? 1 : 0;
     tone(rig, { type: 'sine', f0: 96 - 14 * big, f1: 44, dur: 0.55 + 0.2 * big, gain: 0.2 + 0.04 * big, attack: 0.012 });

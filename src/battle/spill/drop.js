@@ -177,6 +177,7 @@ export const spillDropMethods = {
     if (made) for (const k of STAT_KINDS) this.spillStatTry(k, quiet, near);   // 雪辱ポイント・鍛えた我慢の最大値・部位への抵抗も、こぼれる（2026-11-29）
     if (!made) return 0;
     this.spillLastLost = lost;
+    if (this.exp.map.domains) this.domainFed();   // 蜜室が広がる（2026-12-30。combatGirlDomain.js）
     // こぼれ連鎖（2026-11-29 直し）：連鎖しているあいだは、何かでこぼれるたびに、猶予（chainTurns）が戻る
     { const ch = this.save.currentRun.spillChain; if (ch && this.spillChainNow() > 0) ch.turn = this.exp.turnCount ?? 0; }
     const se = this.spillSeParams(e, drops, made, lost, huge);

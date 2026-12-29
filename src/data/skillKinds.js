@@ -23,7 +23,7 @@ export const SKILL_KINDS = {
   field:    { id: 'field',    label: '地形',     color: '#ffb36b', se: null,          charm: false, desc: '床に霧・ソファなどを置く技' },
   declare:  { id: 'declare',  label: '宣言',     color: '#c9b6ff', se: null,          charm: false, desc: '「あと◯回で果てる」と数える技' },
   barrier:  { id: 'barrier',  label: '結界',     color: '#9fe3ff', se: 'barrierRise', charm: false, desc: '主人公だけを通さない壁で、囲む・ふさぐ技' },
-  domain:   { id: 'domain',   label: '領域',     color: '#ffb3e0', se: null,          charm: false, desc: '床に領域を広げ、その中で効く技' },   // 2026-12-02
+  domain:   { id: 'domain',   label: '蜜室',     color: '#ffb3e0', se: null,          charm: false, desc: 'まわり 9×9 マスを、その子の場所に変える技。魔性の子だけ' },   // 2026-12-30
   // 2026-12-29：直接は攻めない技（data/indirectSkills.js）。どれも、絵を出さない・我慢も経験値も減らさない
   clone:    { id: 'clone',    label: '分身',     color: '#ffc0ec', se: null,          charm: false, desc: '分身を出して、囲む技' },
   swap:     { id: 'swap',     label: '入れ替わり', color: '#e0c8ff', se: null,        charm: false, desc: '場所を入れ替える・すり抜ける技' },
@@ -35,7 +35,7 @@ export const SKILL_KINDS = {
   ultimate: { id: 'ultimate', label: '最上位技', color: '#ffd36b', se: null,          charm: true,  desc: 'その子のいちばん強い技' }
 };
 
-// 分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福の技は、data/indirectSkills.js に並べる（2026-12-29。前は、結界と領域だけ、ここに並べていた）
+// 分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福の技は、data/indirectSkills.js に並べる（2026-12-29。前は、結界と蜜室だけ、ここに並べていた）
 // 封印する技（子ごとのしくみ・作り替えた技）
 export const SEAL_SKILLS = new Set(['hoSeal', 'hoShow', 'hoCounter', 'maidReport', 'sisterDecree']);
 

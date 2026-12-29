@@ -12,6 +12,7 @@ import { canMake } from '../core/util.js';
 import { artCache } from './drawKit.js';
 import { TILE } from '../dungeon/tiles.js';
 import { torchAt } from './stone/walls.js';
+import { domainCovers } from './domain/cover.js';
 import { SHADE01 } from './stone/gpu.js';
 
 const PH = 212;   // 飾りを貼る高さ（ワールドの量）。天井の高い広間でも、下から PH まで。2026-12-15：176 → 212（壁を人より高くした：balance persp.dungeonWallH）
@@ -453,7 +454,7 @@ function drawSideProp(g, map, x, y, T, P, cam, dir, { alpha = 1, dim = false, ti
   else { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * alpha; g.drawImage(gi, q.x - R, q.y - R, R * 2, R * 2); g.restore(); }
 }
 function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time = 0 }) {
-  const kind = cryptPropAt(map, x, y);
+  const kind = domainCovers(map, x, y) ? null : cryptPropAt(map, x, y);
   if (!kind) return;
   const v = Math.floor(tileHash(x, y, 1303) * VARS[kind]);
   const img = propImg(kind, v, T);
@@ -494,7 +495,7 @@ export function drawCryptPools(g, map, x0, x1, y0, y1, T, time) {
   for (let y = Math.max(0, y0 - 2); y <= Math.min(map.h - 1, y1 + 1); y++) {
     for (let x = Math.max(0, x0 - 2); x <= Math.min(map.w - 1, x1 + 2); x++) {
       const i = y * map.w + x;
-      if (!map.explored[i]) continue;
+      if (!map.explored[i] || domainCovers(map, x, y)) continue;
       const kind = cryptPropAt(map, x, y);
       if (kind !== 'alcove' && kind !== 'crystal') continue;
       const vis = map.visible[i] ? 1 : 0.4;

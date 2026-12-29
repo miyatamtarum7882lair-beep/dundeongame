@@ -17,6 +17,7 @@ import { inMap } from '../dungeon/gridMath.js';
 import { hashStreet } from './cellHash.js';
 import { decoHeart } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { domainCovers } from './domain/cover.js';
 import { drawAcademyFloor } from './academy/floors.js';
 import { drawAcademyRoof } from './academy/walls.js';
 import { dimPen } from './dimPen.js';
@@ -547,6 +548,7 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
   const SAG = 14;
   for (const q of list) {
     if (!map.explored[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0]) continue;
+    if (q.kind === 'v' ? domainCovers(map, q.x, q.y0) || domainCovers(map, q.x, q.y1) : domainCovers(map, q.x0, q.y) || domainCovers(map, q.x1, q.y)) continue;   // 女の子の蜜室の上には、綱を渡さない
     let a, b;
     if (q.kind === 'v') { a = { x: (q.x + 0.5) * T, y: q.y0 * T }; b = { x: (q.x + 0.5) * T, y: (q.y1 + 1) * T }; }
     else { a = { x: q.x0 * T, y: (q.y + 0.5) * T }; b = { x: (q.x1 + 1) * T, y: (q.y + 0.5) * T }; }

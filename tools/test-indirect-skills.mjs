@@ -1,11 +1,11 @@
 // File: tools/test-indirect-skills.mjs
 // 2026-12-29：直接は攻めない技（data/indirectSkills.js・battle/combatIndirect.js・docs/skill-kinds.md）
-//   分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福 は、
+//   分身・入れ替わり・蜜室・結界・仕掛け・呼び寄せ・構え・祝福 は、
 //     ・我慢・経験値・ウェブのノードを減らさない（ウェブを開ききった子でも）
 //     ・チャームポイントの絵・フラッシュバック・ドレインの数字を出さない
 //     ・その子のしくみ（skillHit）は、演出の山で 1 回だけ起きる
 //     ・とどめ・溜め・焦らしの技には選ばれない。続けて使わない
-//   置いた領域・結界・もやの中にいるだけでも、我慢と経験値は減らない。結界には、出口か、壊せる壁がある
+//   置いた蜜室・結界・もやの中にいるだけでも、我慢と経験値は減らない。結界には、出口か、壊せる壁がある
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -22,9 +22,10 @@ import { addTreePoints } from '../src/battle/skillTree.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
 import { barrierWaits } from '../src/battle/combatGimmick.js';
+import { DOMAIN_SKILL } from '../src/data/girlDomains.js';
 
 // ウェブ・最上位技で覚える技（一覧に無いもの）
-const LEARNED = { hsTrace: 'hoseOnee', hsUlt: 'hoseOnee', swAlt: 'seniorWitch', hthTrap: 'hipThief' };
+const LEARNED = { hsTrace: 'hoseOnee', hthTrap: 'hipThief', [DOMAIN_SKILL]: 'pinkBreathImp' };   // みんなで使う蜜室の技：中にいるだけの子（濃くする）で確かめる
 const ownerOf = (sk) => LEARNED[sk] ?? Object.keys(ENEMIES_BY_ID).find((id) => fxLabSkillsOf(id).includes(sk));
 /** 種を決めた乱数の中で */
 function seeded(seed, fn) {
@@ -80,7 +81,7 @@ const kept = (a, b, why) => {
   assert.ok(b.nodes >= a.nodes, `${why}：ウェブのノードが減った`);
 };
 
-// ---- 表：技は実在して、持つ子がいる。種類の札・領域の見た目がそろっている ----
+// ---- 表：技は実在して、持つ子がいる。種類の札・蜜室の見た目がそろっている ----
 for (const [sk, d] of Object.entries(INDIRECT)) {
   assert.ok(SKILL_DEFS[sk], `${sk}：技がある`);
   assert.ok(ownerOf(sk), `${sk}：使う子がいる`);
@@ -90,9 +91,9 @@ for (const [sk, d] of Object.entries(INDIRECT)) {
   assert.ok(!SKILL_OWN[sk], `${sk}：攻める技の演出の表には、入れない`);
   const n = B.skills[sk] ?? {};
   for (const k of ['mpRate', 'expRate', 'hpRate']) assert.ok(!n[k], `${sk}：${k} は、無い`);
-  assert.ok(B.indirect.cooldown[d.type] > 0, `${d.type}：続けて使わない`);
+  assert.ok(d.type === 'domain' ? B.girlDomain.cooldown > 0 : B.indirect.cooldown[d.type] > 0, `${d.type}：続けて使わない`);
 }
-for (const [k, d] of Object.entries(DOMAIN_LOOKS)) assert.ok(d.motif, `領域 ${k} の模様`);
+for (const [k, d] of Object.entries(DOMAIN_LOOKS)) assert.ok(d.motif, `蜜室 ${k} の模様`);
 
 // ---- 使う：何も減らない・絵が出ない・しくみは 1 回だけ ----
 const BAD = ['charmStrike', 'charmGlimpse', 'flashbackStart', 'drainPulse', 'levelDown', 'climax'];
@@ -109,10 +110,12 @@ for (const sk of Object.keys(INDIRECT)) {
       let hits = 0;
       const hook = t.c.girlHook.bind(t.c);
       t.c.girlHook = (name, u, ...a) => { if (name === 'skillHit' && u === t.e && a[0]?.skillId === sk) hits += 1; return hook(name, u, ...a); };
+      t.e.domainLearned = true;   // 蜜室の技は、魔性の子だけ（2026-12-30。くわしくは tools/test-girl-domains.mjs）
       const a = pools(t), drops = t.c.spills().length;
       t.c.useSkill(t.e, sk, {});
       play(t.c);
-      assert.equal(hits, 1, `${why}：しくみは、1 回だけ起きる（${hits}）`);
+      if (indirectTypeOf(sk) === 'domain') assert.ok(t.c.domainOn(t.e), `${why}：蜜室が開く`);
+      else assert.equal(hits, 1, `${why}：しくみは、1 回だけ起きる（${hits}）`);
       kept(a, pools(t), why);
       assert.deepEqual(got, [], `${why}：攻める技の演出は、出ない`);
       assert.ok(!fx.some((f) => f.type === 'damage' && (f.style === 'mp' || f.style === 'exp' || f.drain != null)), `${why}：減った数字は、出ない`);
@@ -135,24 +138,24 @@ for (const sk of Object.keys(INDIRECT)) {
 // ---- 続けて使わない：使ったあとは、決まったターンのあいだ、選ばれない ----
 seeded(5, () => {
   const t = setup('veilDancer');
-  t.c.useSkill(t.e, 'vdStage', {});
+  t.c.useSkill(t.e, 'vdCircle', {});
   play(t.c);
-  const acts = () => { const list = [{ skillId: 'vdStage', weight: 1 }, { skillId: 'normalAttack', weight: 1 }]; t.c.indirectWeights(t.e, list); return list.map((x) => x.weight); };
-  assert.deepEqual(acts(), [0, 1], '使ったばかりの領域は、選ばない');
-  t.exp.turnCount += B.indirect.cooldown.domain;
+  const acts = () => { const list = [{ skillId: 'vdCircle', weight: 1 }, { skillId: 'normalAttack', weight: 1 }]; t.c.indirectWeights(t.e, list); return list.map((x) => x.weight); };
+  assert.deepEqual(acts(), [0, 1], '使ったばかりの仕掛けは、選ばない');
+  t.exp.turnCount += B.indirect.cooldown.place;
   assert.deepEqual(acts(), [1, 1], '時間がたてば、また選ぶ');
 });
 
-// ---- 領域：開く時（openAt）・ふちまで広がる輪・閉じるとき。残り香は、静かに置く ----
+// ---- 床の一帯（ベッド・傘・玉座）：開く時（openAt）・ふちまで広がる輪・閉じるとき。残り香は、静かに置く ----
 seeded(6, () => {
-  const t = setup('milkMama');
+  const t = setup('peachHorn');
   const fx = [], se = [];
   t.c.on('fx', (x) => fx.push(x));
   t.c.on('se', (x) => se.push(x.id));
-  const d = t.c.domainPlace(t.e, 'cradle', { r: 2, turns: 2, label: '試し' });
+  const d = t.c.domainPlace(t.e, 'bed', { r: 2, turns: 2, label: '試し' });
   assert.ok(Number.isFinite(d.openAt), '開いた時を覚える（床の絵が、まん中から広がる）');
   assert.ok(fx.filter((f) => f.type === 'ring').length >= 4 && fx.filter((f) => f.type === 'shaft').length === 4, '輪が広がって、四すみに光の柱');
-  assert.ok(fx.some((f) => f.text === '領 域') && se.includes('domainBloom'), '大きな文字と、開く音');
+  assert.ok(fx.some((f) => f.text?.startsWith('試し')) && !fx.some((f) => f.text === '領 域') && se.includes('domainBloom'), '名前と、開く音（「蜜室」と呼ぶのは、9×9 のものだけ）');
   fx.length = 0;
   t.exp.turnCount += 1;
   t.c.sigTurn?.(false);
@@ -165,7 +168,7 @@ seeded(6, () => {
   assert.equal(fx.length, 0, '歩くたびに残していく香りは、静かに');
   t.exp.map.isVisible = () => false;
   t.c.domainPlace(t.e, 'throne', { r: 3, turns: 999, label: '玉座' });
-  assert.equal(fx.length, 0, '見えない所で開いた領域は、演出を出さない');
+  assert.equal(fx.length, 0, '見えない所で開いた蜜室は、演出を出さない');
 });
 
 // ---- 床に置く地形（香りの霧・ライト・ソファ・舞台・濡れた床・柵。signature/ground.js）：中で待っても、踏んで回っても、減らない・止まらない ----

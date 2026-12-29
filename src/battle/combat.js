@@ -112,10 +112,12 @@ import { lewdAllyMethods } from './combatLewdAlly.js';
 import { allyBanterMethods } from './combatAllyBanter.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { skillKindMethods } from './combatSkillKind.js';
-import { indirectMethods } from './combatIndirect.js';   // 直接は攻めない技：分身・領域など（2026-12-29）
+import { indirectMethods } from './combatIndirect.js';   // 直接は攻めない技：分身・蜜室など（2026-12-29）
 import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
 import { domainMethods } from './combatDomain.js';
+import { domainMultiMethods } from './combatDomainMulti.js';
+import { girlDomainMethods } from './combatGirlDomain.js';   // 女の子の蜜室：9×9 のマップが変わる（2026-12-30）
 import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
 import { portraitKissMethods } from './combatPortraitKiss.js';
@@ -479,6 +481,7 @@ export class Combat extends Emitter {
     this.conditions.onFloorStart();
     this.bonds.reset();
     this.save.currentRun.gazeLock = 0;
+    this.syncGirlDomains?.();   // 女の子の蜜室（2026-12-30）：前の階で開いたウェブの力を、残さない
     this.resetGimmicks();   // 強敵の仕掛け（結界・場・罠・投げキッス・しーっ）
     this.gearOnFloor?.();   // 付けられ物（2026-12-01。combatGear.js）：付けた子のいない階を抜けると、ゆるむ
     Object.assign(this.save.currentRun, { trapCage: null, trapPit: null, trapChain: null });   // 罠（2026-12-01。combatTrapHarvest.js）は、階をまたがない
@@ -679,6 +682,8 @@ mixin(Combat,
   bigBodyMethods,
   gearMethods,
   domainMethods,
+  domainMultiMethods,
+  girlDomainMethods,
   fountainMethods,
   trapHarvestMethods,
   portraitKissMethods,   // 肖像画のキス（2026-12-14）

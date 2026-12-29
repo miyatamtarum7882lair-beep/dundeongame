@@ -40,7 +40,7 @@ export function girlProfile(id) {
   const binds = (e.bindSkills ?? []).filter(ok);
   const all = uniq([normal, ...skills, ...binds]);
   const attr = e.attr;
-  const hits = skills.filter((s) => !isIndirect(s));   // 吸う技だけ（分身・領域・結界などは、吸わない。2026-12-29。data/indirectSkills.js）
+  const hits = skills.filter((s) => !isIndirect(s));   // 吸う技だけ（分身・蜜室・結界などは、吸わない。2026-12-29。data/indirectSkills.js）
   const nonBind = uniq([normal, ...hits]);
   const mine = attr === 'all' ? nonBind : nonBind.filter((s) => SKILL_DEFS[s].attr === attr);
   const choice = ok(e.choiceSkill) ? e.choiceSkill : null;

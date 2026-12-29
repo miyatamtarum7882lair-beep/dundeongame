@@ -35,7 +35,7 @@ export function solidAt(map, x, y) {
   if (map.tileAt(x, y) !== TILE.WALL) return false;
   const d = map.decoAt?.(x, y);
   if (map.openDeco?.has(d)) return false;   // 淫魔城の置き物・吹き抜け
-  return d !== DECO.WATER && d !== DECO.BARS && d !== DECO.RAIL && d !== DECO.TABLE;
+  return d !== DECO.WATER && d !== DECO.BARS && d !== DECO.RAIL && d !== DECO.TABLE && d !== DECO.DOMPROP;
 }
 
 /** 地下の物（格子・仕切り・樽）のマスか：地上の壁からは、床の下（そちらの側にも、壁の面を描く。2026-12-28） */

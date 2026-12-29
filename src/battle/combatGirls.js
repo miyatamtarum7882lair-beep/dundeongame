@@ -139,7 +139,7 @@ export const girlMethods = {
     const T = this.B.tactics?.dancerCheer;
     const cheer = u && (u.cheerUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? (T?.mul ?? 1) : 1;
     const heat = u && (u.aphroHeatUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? 1.2 : 1;   // 媚薬入りの雫を踏んで発情（ウィッチサキュバス）
-    return cheer * heat * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
+    return cheer * heat * (this.exp?.map?.domains ? this.domainPower(u) : 1) * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
   },
 
   girlDrainMul(e, skillId, flags) {
@@ -216,6 +216,8 @@ export const girlMethods = {
       if (!m) continue;
       out = { ...(out ?? {}), dodge: Boolean(out?.dodge || m.dodge), mul: (out?.mul ?? 1) * (m.mul ?? 1) };
     }
+    const guard = this.exp?.map?.domains ? this.domainGuard(target) : 1;   // 蜜室の中で、守られている（2026-12-30）
+    if (guard < 1) out = { ...(out ?? {}), mul: (out?.mul ?? 1) * guard };
     const lick = lickAttackMul(this);   // 力が抜ける：耳をなめられた秒数だけ、だれを叩いても弱い（その階のあいだ。だれになめられても）
     if (lick < 1) out = { ...(out ?? {}), mul: (out?.mul ?? 1) * lick };
     return out;

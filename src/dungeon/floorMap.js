@@ -3,9 +3,10 @@
 import { computeFov } from './fov.js';
 import { TILE, DECO } from './tiles.js';
 import { stairAt, underAt } from './levels.js';
+import { lightDomain } from './domainGround.js';
 
 const SEE_THROUGH = new Set([DECO.VOID, DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.PEW, DECO.PIANO, DECO.CAULDRON, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA, DECO.DESK, DECO.ALTAR, DECO.GLAMP, DECO.CANDELA, DECO.HARP, DECO.TUB, DECO.HCAGE, DECO.ONSEN, DECO.ROCK, DECO.LAKE, DECO.PARASOL, DECO.ZATAKU, DECO.KUSURI,
-  DECO.SDESK, DECO.TDESK, DECO.SICKBED, DECO.POOLW, DECO.VAULT, DECO.GPIANO, DECO.KCOUNTER, DECO.FLOWERBED, DECO.BENCH, DECO.PRESDESK, DECO.CAFETBL, DECO.TORIIP]);   // サキュバス学園の低い置き物（2026-12-19）   // 屋敷の低い置き物（2026-12-01）
+  DECO.SDESK, DECO.TDESK, DECO.SICKBED, DECO.POOLW, DECO.VAULT, DECO.GPIANO, DECO.KCOUNTER, DECO.FLOWERBED, DECO.BENCH, DECO.PRESDESK, DECO.CAFETBL, DECO.TORIIP, DECO.DOMPROP]);   // サキュバス学園の低い置き物（2026-12-19）   // 屋敷の低い置き物（2026-12-01）
 
 export class FloorMap {
   constructor(gen) {
@@ -48,6 +49,7 @@ export class FloorMap {
     this.columns = gen.columns?.list?.length ? new Map(gen.columns.list.map((c) => [c.y * this.w + c.x, c])) : null;
     this.columnLinks = gen.columns?.links ?? [];   // 柱から柱へ渡すもの（アーチ・梁・綱）
     this.arches = gen.columns?.arches ?? [];   // 通路の、壁から壁へのアーチ
+    this.domains = null;   // 開いている、女の子の蜜室（2026-12-30。dungeon/domainGround.js）
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
 
@@ -96,7 +98,7 @@ export class FloorMap {
   openAt(x, y) {
     if (!this.inBounds(x, y)) return false;
     const i = y * this.w + x;
-    return this.tiles[i] !== TILE.WALL || Boolean(this.openDeco?.has(this.deco[i]));
+    return this.tiles[i] !== TILE.WALL || this.deco[i] === DECO.DOMPROP || Boolean(this.openDeco?.has(this.deco[i]));
   }
 
   isWalkable(x, y) {
@@ -180,6 +182,7 @@ export class FloorMap {
         }
       }
     }
+    if (this.domains && this.blindR == null) lightDomain(this, hx, hy);   // 女の子の蜜室の中（2026-12-30）
     for (let i = 0; i < this.visible.length; i++) {
       if (this.visible[i]) this.explored[i] = 1;
     }

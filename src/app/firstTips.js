@@ -68,6 +68,8 @@ function situation(dt) {
     busy: halted || (base ? Boolean(baseDock.pop) || !baseDock.open : !canExplore() || Boolean(combat.defeated)),   // 拠点：ステージを選ぶ小窓と、場所が重なる
     runs: save.persistent.runCount, webReady: base && save.persistent.runCount > 0 && tips.wants('web') && baseDockState().todo.web > 0,
     enemyDist: base ? Infinity : nearestEnemy(), stairsSeen: !base && Boolean(st) && m.isVisible(st.x, st.y),
+    inDomain: Boolean(exploration.map?.domains && combat.heroGirlDomain()),
+    domainSign: !base && exploration.units.some((u) => u.intent?.kind === 'domain' && u.hp > 0),
     boundSec, limitSec, limit: limitSec > 0, choice: Boolean(app.choiceWait)
   };
 }
