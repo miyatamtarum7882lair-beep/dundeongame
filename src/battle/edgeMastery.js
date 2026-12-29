@@ -62,5 +62,5 @@ export function edgeTitleOf(level, B) {
 export function edgeMasteryText(p, raceId, B) {
   const lv = edgeLevelOf(p, raceId);
   const m = edgeMasteryMul(lv, B);
-  return `Lv${lv}「${edgeTitleOf(lv, B)}」 焦らす時間 ×${m.sec.toFixed(2)}・濃くなる速さ ×${m.density.toFixed(2)}・技で濃くする ×${m.hitDensity.toFixed(2)}`;
+  return `Lv${lv}「${edgeTitleOf(lv, B)}」濃くなる速さ ×${m.density.toFixed(2)}`;
 }

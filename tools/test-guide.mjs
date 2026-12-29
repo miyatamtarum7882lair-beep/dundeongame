@@ -19,7 +19,10 @@ for (const g of groups) assert.ok(topics.some((t) => t.group === g), `${g} に�
 for (const t of topics) {
   assert.ok(groups.includes(t.group), t.id);
   assert.ok(t.a.length >= 2 && t.a.length <= 6, `${t.id}：${t.a.length} 行`);
-  for (const l of t.a) assert.match(l, /。$/, `${t.id}：${l}`);
+  for (const l of t.a) {
+    assert.match(l, /。$/, `${t.id}：${l}`);
+    assert.ok(l.length <= 80, `長すぎる（${l.length} 字）：${l}`);   // 2026-12-29：長いと読まれない
+  }
 }
 // 2. もう無い物・使わない呼び名が残っていない（docs/ui-rules.md の名前の表）
 for (const word of ['寄り道', 'にゃ', '案内猫', '買い戻', '負け癖', '蓄積デバフ', '技能', 'スキルウェブ', '雪辱の祭壇', 'MP', 'EXP', 'undefined', 'NaN', '（なし）']) assert.ok(!all.includes(word), `「${word}」が残っている`);

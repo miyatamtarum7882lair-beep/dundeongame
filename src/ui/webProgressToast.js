@@ -2,10 +2,11 @@
 // 戦闘でスキルウェブが進んだときの、小さな知らせ（2026-12-09）。画面の右上に、その子のウェブを小さく出して、
 //   新しく開いたノードを、中央に近い順に 1 つずつ光らせる（輪が広がる・数字が増える・音が一段ずつ上がる）。シンプルに、進んだ感だけ
 //   ノードの位置は layoutFor（子の ID）から取るので、ウェブの形・全体図の並べ方を変えても、そのまま動く
-import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
+import { drawWeb, nodeRadius } from './webDraw.js';
+import { layoutFor } from '../data/webLayout.js';
 import { treeView } from '../battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { webDiff, webTotalOf, orderFromCenter } from './webProgress.js';
+import { webDiff, webTotalOf, orderFromCenter } from '../battle/webProgress.js';
 import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 
 const MAX_QUEUE = 4;      // ためておく子の数（あふれた分は「ほか N 人」）

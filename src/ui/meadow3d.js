@@ -327,21 +327,6 @@ function drawBridge(g, map, x, y, T) {
   else { g.fillRect(px, py + 2, T, 3); g.fillRect(px, py + T - 5, T, 3); }
 }
 
-/** 下り階段（草原）：木の枠と、土の段（2026-12-15：遠近では使わない。2D の絵のために残す） */
-export function drawMeadowStairs(g, x, y, T) {
-  const px = x * T;
-  const py = y * T;
-  g.fillStyle = '#4a331c';
-  g.fillRect(px, py, T, T);
-  for (let i = 0; i < 6; i++) {
-    const k = i / 6;
-    g.fillStyle = rgb(150, 112, 70, -90 * k);
-    g.fillRect(px + 6 + i * 1.5, py + 6 + i * ((T - 12) / 6), T - 12 - i * 3, (T - 12) / 6 * 0.6);
-  }
-  g.fillStyle = '#7a5432';
-  g.fillRect(px, py, T, 4); g.fillRect(px, py, 4, T); g.fillRect(px + T - 4, py, 4, T);
-}
-
 /** 木を描くマスか：壁（川・生け垣・お茶の席を除く）か、マップの外。見たマスの近くだけ */
 export function treeAt(map, x, y) {
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;

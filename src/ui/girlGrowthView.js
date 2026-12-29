@@ -7,8 +7,9 @@
 //     ・2 人以上（捧げの泉など）：1 人 1 行の小さなカード（画面の真ん中をふさがない）。顔・名前・小さなウェブ・数とゲージ・吸う力の伸び
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { drawShape } from './fxShapes.js';
-import { drawWeb, drawWebTiny, layoutFor, nodeRadius } from './webDraw.js';
-import { orderFromCenter } from './webProgress.js';
+import { drawWeb, drawWebTiny, nodeRadius } from './webDraw.js';
+import { layoutFor } from '../data/webLayout.js';
+import { orderFromCenter } from '../battle/webProgress.js';
 import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 import { treeView } from '../battle/skillTree.js';
 

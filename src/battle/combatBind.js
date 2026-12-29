@@ -17,7 +17,7 @@ import { speechFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
 import { isEvolved } from './skillEvolution.js';
 import { formationFor } from '../data/bindFormations.js';
-import { bindSideOf } from '../ui/boundCharmMath.js';
+import { bindSideOf } from '../dungeon/gridMath.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { conditionOfRace } from './economy.js';
 import { enemyLevelDrainMul as lvMul } from './drainLevel.js';

@@ -2,7 +2,7 @@
 // 行商ちゃんの店。夢の中で勇者の味方をしてくれる、ただひとりの子（お金だけ。値上がりも、誘惑も無い）。
 //   品ぞろえ（階ごとに 5 枠：道具 2・回復・永続デバフの解除・スキル）／レベルを戻す（吸われたレベルの半分）
 // 一枚絵は public/assets/portraits/merchant.(png|jpg|webp)。無ければ仮の絵を描く。
-import { el, button, closeButton, withHelp, fitPanel, uiScaleOf, UI } from './uiKit.js';
+import { el, button, closeButton, fitPanel, uiScaleOf, UI } from './uiKit.js';
 import { pickLine } from '../core/util.js';
 
 const PINK = '#ff4fa3';
@@ -125,7 +125,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     bubble.textContent = `「${line}」`;
     body.replaceChildren();
     const done = (text) => el('div', text, { color: '#a596b0', fontSize: '13px' });
-    body.append(withHelp(fake ? '大安売り' : '品ぞろえ', '品は、階ごとに 5 つです。売り切れたら、この階ではおしまいです。', { fontSize: '16px', fontWeight: 'bold', color: UI.head, marginBottom: '8px' }));
+    body.append(el('div', fake ? '大安売り' : '品ぞろえ', { fontSize: '16px', fontWeight: 'bold', color: UI.head, marginBottom: '8px' }));
     eco.merchantStock().forEach((slot, i) => {
       const info = eco.stockInfo(slot);
       const own = slot.kind === 'item' ? `（所持 ${p.consumables[slot.id] ?? 0}）` : '';
@@ -137,7 +137,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
     // レベルを戻す：この冒険で吸われたレベルの半分（階ごとに 1 回）
     const r = eco.restoreInfo();
     body.append(el('div', 'お願い', { fontSize: '16px', fontWeight: 'bold', color: UI.head, margin: '14px 0 8px' }));
-    row('レベルを戻してもらう', `${r.n > 0 && !r.used ? `この冒険で吸われた ${r.lost} レベルのうち、${r.n} レベルが戻る` : 'この冒険で吸われたレベルが、少し戻る'}。この階で 1 回だけ`, r.used || r.n <= 0 ? '' : cost(r.price),
+    row('レベルを戻してもらう', `${r.n > 0 && !r.used ? `吸われた ${r.lost} レベルのうち、${r.n} 戻る` : '吸われたレベルが、少し戻る'}（1 階で 1 回）`, r.used || r.n <= 0 ? '' : cost(r.price),
       r.used ? done('この階では済み') : r.n <= 0 ? done('吸われていない')
         : button('お願いする', () => afterPay(eco.restoreLevels(), `はい、ぎゅっ……♪ 吸われたレベル、${r.n} つぶん戻しましたよ`), { small: true }));
   }

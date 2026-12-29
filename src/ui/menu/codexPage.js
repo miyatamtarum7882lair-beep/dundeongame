@@ -179,7 +179,7 @@ export function createCodexPage({ o, B, p, body, render }) {
 
     // 絆
     const bonds = Object.entries(p.pairBonds ?? {}).filter(([key]) => key.split('|').includes(id));
-    const bondCard = card('絆', { help: 'ほかの子と、チャームポイントをこすり合わせた回数です。' });
+    const bondCard = card('絆', { help: 'ほかの子と、こすり合わせた回数。' });
     for (const [key, rec] of bonds) {
       const other = key.split('|').find((x) => x !== id) ?? id;
       const name = ENEMIES_BY_ID[other]?.name ?? other;

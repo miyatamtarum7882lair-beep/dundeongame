@@ -12,8 +12,18 @@ export const GRAIN_POOLS = {
   kiss: Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`),
   smack: ['lipSmack'],
   suck: ['vacuumSample'],
-  long: ['kissSample']
+  long: ['kissSample'],
+  // 2026-12-29：からだと水と風の録音（assets/se/mat*.ogg。作り方：node tools/ambience-build.mjs --se）。clip() で、つなげたまま鳴らす
+  heart: ['matHeart1', 'matHeart2', 'matHeart3', 'matHeart4'],
+  breathOut: ['matBreathOut1', 'matBreathOut2', 'matBreathOut3'],
+  breathIn: ['matBreathIn1', 'matBreathIn2', 'matBreathIn3'],
+  drink: ['matSuck1', 'matSuck2'],
+  drinkLong: ['matSuck3'],
+  cloth: ['matCloth'], gurgle: ['matGurgle'], bubbles: ['matBubble'],
+  whoosh: ['matWhoosh1', 'matWhoosh2'], swish: ['matSwish1', 'matSwish2']
 };
+/** SE_TABLE に無い、材料だけの録音（core/audio.js の preload が読む） */
+export const MATERIAL_IDS = Object.values(GRAIN_POOLS).flat().filter((id) => id.startsWith('mat'));
 
 /** 録音の、音が立ち上がる所・鳴っている所（秒）。win 秒ごとの大きさで見る */
 export function analyzeBuffer(buffer, { win = 0.005, activeRatio = 0.12, onsetRatio = 0.3, rise = 1.6 } = {}) {
@@ -99,6 +109,49 @@ export function grains(rig, { src = 'kiss', at = 'onset', start = 0, dur = 0.1, 
     made += 1;
   }
   return made;
+}
+
+/**
+ * 録音を、刻まずに、つなげたまま鳴らす（2026-12-29）。息・鼓動・吸いこむ音は、粒にすると細かい縞（ざらざら）が出て、機械の音に聞こえるため
+ *   from：どこから（秒。'any' はどこからでも）／rate → rateTo：再生の速さ（高さも変わる）／gain：同じ大きさの正弦波と、だいたい同じ
+ *   attack・release：入りと消え／lp → lpTo・hp：こもり（Hz）／pan：左右（−1〜1）
+ * @returns {number} 鳴らした長さ（秒。素材が無ければ 0）
+ */
+export function clip(rig, { src, start = 0, dur = null, from = 0, rate = 1, rateTo = null, gain = 0.2, attack = 0.01, release = 0.08, lp = null, lpTo = null, hp = null, q = 0.7, pan = 0 } = {}) {
+  const pool = rig.grains?.[src];
+  if (!pool?.length || !(gain > 0)) return 0;
+  const { ctx, out, t0 } = rig, a = pool[Math.floor(Math.random() * pool.length)], r = rig.rate ?? 1;
+  const r0 = rate * r, r1 = (rateTo ?? rate) * r, mean = (r0 + r1) / 2, room = a.buffer.duration - 0.01;
+  const base = from === 'any' ? 0 : from, L = Math.min(dur ?? Infinity, (room - base) / mean);
+  if (!(L > 0.02)) return 0;
+  const off = from === 'any' ? Math.random() * Math.max(0, room - L * mean) : base;
+  const t = Math.max(0, t0 + start), s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = a.buffer;
+  s.playbackRate.setValueAtTime(r0, t);
+  if (r1 !== r0) s.playbackRate.linearRampToValueAtTime(r1, t + L);
+  const peak = (gain * 0.7) / Math.max(0.03, a.peak), up = Math.min(attack, L * 0.9), down = Math.min(release, L - up);
+  g.gain.value = 0;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(peak, t + up);
+  g.gain.setValueAtTime(peak, t + L - down);
+  g.gain.linearRampToValueAtTime(0, t + L);
+  let node = s;
+  for (const [type, f0, f1] of [['highpass', hp, null], ['lowpass', lp, lpTo]]) {
+    if (!f0) continue;
+    const fl = ctx.createBiquadFilter();
+    fl.type = type; fl.Q.value = q;
+    fl.frequency.setValueAtTime(f0 * r, t);
+    if (f1) fl.frequency.exponentialRampToValueAtTime(f1 * r, t + L);
+    node = node.connect(fl);
+  }
+  node = node.connect(g);
+  if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; node = node.connect(p); }
+  node.connect(out);
+  s.start(t, off);
+  s.stop(t + L + 0.02);
+  rig.sources.push(s);
+  rig.end = Math.max(rig.end, start + L + 0.02);
+  return L;
 }
 
 /** その素材があるか */

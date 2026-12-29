@@ -96,6 +96,15 @@ try {
     };
     await pickPage('23_skill', "run.runSkills.lunge = 2; run.runSkillOffer = ['lunge', 'barrier', 'thunder']; g.offers.showNext();");
     await pickPage('24_relic', "run.relicOffer = ['luckyBell', 'cravingBlade', 'warmRing']; g.offers.showNext();");
+    // 床の装備を拾う画面（いまの装備との、棒グラフ）：防具・武器
+    for (const [name, make] of [['25_pickup_armor', "{ kind: 'gear', item: E.makeArmor('knightArmor') }"], ['25_pickup_weapon', "{ kind: 'weaponItem', item: E.makeWeaponItem('chainSaber') }"]]) {
+      if (!want('25_pickup')) continue;
+      await p.run(`${p.G} const E = await import('/src/data/equipment.js'); const P = await import('/src/battle/pickups.js'); const V = await import('/src/ui/pickupView.js'); const C = await import('/src/app/camp.js');
+        const pk = ${make}; window.__pk = V.openPickupView({ B: g.B, info: P.pickupInfo(pk, g.save, g.B), compare: C.pickupCompare(pk), onChoose() {} }); return 1;`);
+      await shot(name);
+      await p.run('window.__pk?.close?.(); return 1;');
+      await p.step(0.3);
+    }
     await pickPage('26_terrain', "const m = await import('/src/ui/nextFloorView.js'); m.openNextFloorView({ B: g.B, scale: 1.2, floor: 3, terrains: ['forest', 'riverside'], stageId: 'meadow', onChoose() {} });");
     await pickPage('27_obey', "const T = await import('/src/battle/girls/stage4/domainGirls.js'); const u = ex.units.find((x) => x.kind === 'enemy'); c.pendingObey = u.id; c.emit('tamerObey', { unit: u, options: T.OBEY_OPTIONS });");
     // 左上の枠（ui/hudSlots.js）：ふだん・スキル・レリックに合わせた

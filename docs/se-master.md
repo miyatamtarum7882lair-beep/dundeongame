@@ -240,3 +240,23 @@
 - 札（`fx`）に音を付けるときは、`se: 'id'` か `se: ['id', 大きさ, params]`。遠くの出来事を聞かせるときは `emit('se', { …, maxDist })`
 - 音を足した・替えたら：`node tools/se-render.mjs 音ID`（大きさ・長さ・割れを測る）→ `node tools/se-level.mjs --write`（全部の大きさをそろえる）
 - 「ちゅっ」は、これまでどおり録音のまま
+
+## 本物の録音（2026-12-29。魅了・ドレインの質を上げる）
+
+前は、息・鼓動・吸い上げを、短いノイズをつないで作っていた。1 秒に 14 回ほどの細かい縞（ざらざら）が出て、機械の音に聞こえていた。芯を、本物の録音に替えた。
+
+| どこ | 何を |
+|---|---|
+| `public/assets/se/mat*.ogg`（20 本・0.45 MB） | 鼓動・息（吐く・吸う）・吸いこむ音・衣ずれ・水のうなり・泡・風。Red Library（映画の効果音。CC0）から。出典は `public/assets/CREDITS.md` |
+| `tools/ambience-sources.mjs` の `SE_CUTS` | 切る位置。作り直すのは `node tools/ambience-build.mjs --se` |
+| `src/core/grainBank.js` の `clip` | 録音を、刻まずに、つなげたまま鳴らす（速さ・こもり・左右を、途中で動かせる） |
+| `src/core/synthParts.js` の `heartbeat`・`breath`・`suckReal` | 録音が芯。使っている音は、ぜんぶ良くなる |
+| `src/core/synth/real.js` | 衣ずれ `silk`・風 `wind`・水のうなり `undertow`・泡 `fizz`・吸い寄せ `pullIn`・抜けていく `ebb` |
+
+- **新しく作る魅了・ドレインの音は、この部品で作る。** 発振器は、小さなスピーカーのための低い支えだけにする。
+- 録音が読めていないとき（テスト・読みこみ中）は、前の合成で鳴る。
+- 状態異常の音は、10 種類で別々（`statusAfflict` の `params.id`。`src/core/lossSynth.js` の `AFFLICT`）。抜けたときは `statusLift`。
+- 部品の数は、おおむね半分になった（奥義 100 → 41・魅了 63 → 23）。
+- 大きさを変えたら `node tools/se-level.mjs --write`。絵で確かめるのは `node tools/se-render.mjs 音ID --png 出す先.png`（縦の縞が、等しい間で並んでいたら、機械の音に聞こえる）。
+- `npm run sim -- --se-gaps`：札が出たのに音の無かった場面と、よく鳴った音を数える。
+- テスト：`tools/test-se-materials.mjs`。

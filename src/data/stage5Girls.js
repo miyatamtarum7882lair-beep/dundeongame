@@ -524,11 +524,6 @@ export function stage5Skills(girlId) {
   };
 }
 
-/** 生まれつきのエリートの能力（無ければ null） */
-export function nativeTraitsOf(girlId) {
-  return GIRL5_TABLE[girlId]?.native ?? null;
-}
-
 // ---- しくみの数値（balance の girls に足す）。数値は仮 ----
 //   body：大きな胸・お尻（battle/combatBigBody.js）。kit：その子の看板のしくみ（battle/girls/stage5/）
 export const STAGE5_GIRL_CFG = {

@@ -3,7 +3,7 @@
 //   aimPreview(null, dx, dy)：ふつうの攻撃。aimPreview(スキルの id, dx, dy)：スキル（武器技・動き・汎用）
 //   返り値 { tiles：[{ tx, ty }]（当たる・効くマス）, targets：[敵], move：{ tx, ty }（行き先。動くスキル）, self：自分にかかる, all：見えている子すべて, why：使えない理由 }
 import { weaponRange } from './heroBonus.js';
-import { canStep, AROUND8, RING8 } from '../dungeon/gridMath.js';
+import { AROUND8, RING8 } from '../dungeon/gridMath.js';
 
 const front3 = (dx, dy) => (dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : dx ? [[dx, dy], [dx, -1], [dx, 1]] : [[dx, dy], [-1, dy], [1, dy]]);
 const rotate = (dx, dy, k) => {
@@ -100,9 +100,4 @@ export const aimMethods = {
     return Boolean(this.exp && !this.exp.base && !this.bound && !this.defeated && !this.solo && !this.choice);
   },
 
-  /** 押して届くか（壁を越えない一歩） */
-  aimCanStep(dx, dy) {
-    const hero = this.exp.hero;
-    return canStep(this.exp.walk, hero.tx, hero.ty, dx, dy);
-  }
 };

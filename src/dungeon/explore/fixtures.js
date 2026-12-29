@@ -70,7 +70,7 @@ export const fixtureMethods = {
         // その階にいる、遠くから撃てる子を台へ（階の子の数は変えない）。いなければ、新しく
         let u = this.units.find((x) => x.kind === 'enemy' && !x.perch && !x.decoyOf && !x.caged && !x.seated && !x.dojoRole && !x.lurking && !inDoorRoom(x) && !ENEMIES_BY_ID[x.speciesId]?.lurksDeadEnd && !ENEMIES_BY_ID[x.speciesId]?.unique && !ENEMIES_BY_ID[x.speciesId]?.boss && ranged(x.speciesId) && Math.max(Math.abs(x.tx - this.hero.tx), Math.abs(x.ty - this.hero.ty)) >= 5);
         if (u) { u.moveTo(p.x, p.y); u.fromX = p.x; u.fromY = p.y; }
-        else {
+        else if (!this.bossGate) {   // ボスの階では、新しく足さない（まわりの子は bossFloor.guards 人まで。2026-12-29）
           const sp = pickSp();
           u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
           if (u && fromPool) this.countSpawnSeen(u.speciesId);   // randomSpecies は、もう数えている

@@ -29,7 +29,7 @@ assert.ok(hud.beads.every((b) => b.t < 1), '流れ終えた雫は消える');
 
 // ノードを吸われた（強化の段が下がって、開いた数が減る）：窓が脈打つ
 const before = hud.count;
-const L = (await import('../src/ui/webDraw.js')).layoutFor(H.HERO_SEED);
+const L = (await import('../src/data/webLayout.js')).layoutFor(H.HERO_SEED);
 const victim = L.nodes.find((n) => n.id !== 'c' && !n.id.startsWith('r:') && H.heroNodeOwned(p, n.id) && Object.keys(H.heroNodeDef(n.id)?.ups ?? {}).length);
 const up = Object.keys(H.heroNodeDef(victim.id).ups)[0];
 p.baseUpgrades[up] -= 1;

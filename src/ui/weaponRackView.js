@@ -4,10 +4,11 @@
 import { WEAPON_IDS, WEAPON_INFO, weaponUnlocked, selectedWeapon, masteryLevel } from '../data/weapons.js';
 import { BASE_UPGRADES } from '../data/shopCatalog.js';
 import { el, button, closeButton, helpTip, fitPanel, uiScaleOf, UI } from './uiKit.js';
+import { reachArt } from './reachArt.js';
 
 /**
  * @param {{ B: object, save: object, onChange: () => void, onClose: () => void, compareFor?: (id: string) => (HTMLElement|null) }} o
- *   compareFor：その武器に持ち替えたら、ステータスがどう変わるか（ui/heroStatus.js の compareBox）
+ *   compareFor：その武器に持ち替えたら、ステータスがどう変わるか（カードの中の、小さな棒グラフ。ui/statBars.js）
  */
 export function openWeaponRackView({ B, save, onChange, onClose, compareFor = null }) {
   const p = save.persistent;
@@ -25,19 +26,10 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
   const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px' });
   const rpLabel = el('div', '', { fontSize: '16px', fontWeight: 'bold', color: '#9fe3ff', marginLeft: '8px', flex: '1' });
   head.append(el('div', '武器の棚', { fontSize: '22px', fontWeight: 'bold', color: '#ffd6ec' }),
-    helpTip('次の冒険に持っていく武器を、1 本選びます。\n冒険の中では、床で拾った武器にだけ持ち替えられます。'), rpLabel, closeButton(() => finish()));
+    helpTip('冒険に持っていく 1 本を選ぶ。冒険中は、床で拾った武器に替えられる。'), rpLabel, closeButton(() => finish()));
   const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' });
   const msg = el('div', '', { minHeight: '1.3em', color: '#ff9fd0', fontSize: '13px' });
-  // 武器にカーソルを合わせると、持ち替えたときのステータスの変化が出る
-  const cmp = el('div', '', { minHeight: compareFor ? '96px' : '0' });   // 高さは決めておく（出たり消えたりで、カードが動かない）
-  const showCompare = (id) => {
-    if (!compareFor) return;
-    cmp.textContent = '';
-    const box = id && id !== selectedWeapon(p) ? compareFor(id) : null;
-    if (box) cmp.append(box);
-    else cmp.append(el('div', 'ほかの武器にカーソルを合わせると、ステータスの変わり方を比べられる', { fontSize: '13px', color: '#cbbbd0', padding: '8px 2px' }));
-  };
-  panel.append(head, grid, cmp, msg);
+  panel.append(head, grid, msg);
 
   const render = () => {
     grid.textContent = '';
@@ -58,15 +50,14 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
         msg.textContent = `${W.name}を持っていく`;
         onChange?.();
         render();
-        showCompare(null);
       };
       const mv = masteryLevel(p, id);
       card.append(
         el('div', open ? info.glyph : '🔒', { fontSize: '34px', fontWeight: 'bold', textAlign: 'center', color: open ? info.color : '#94879c' }),
         el('div', `${W.name}${mv ? `　熟練 ${'★'.repeat(mv)}` : ''}`, { fontSize: '17px', fontWeight: 'bold', textAlign: 'center' }),
-        el('div', `攻撃力 ${W.attack}`, { fontSize: '13px', color: '#ffe066', textAlign: 'center' }),
-        el('div', info.reach, { fontSize: '12px', color: '#ffeedd', lineHeight: '1.45' }),
-        el('div', info.trait, { fontSize: '12px', color: '#cbbbd0', lineHeight: '1.45', flex: '1' })
+        reachArt(info),
+        compareFor?.(id) ?? el('div', `攻撃力 ${W.attack}`, { fontSize: '13px' }),
+        el('div', info.trait, { fontSize: '13px', color: '#e6d8ea', lineHeight: '1.45', flex: '1' })
       );
       let btn;
       if (open) {
@@ -90,12 +81,10 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
         btn.style.padding = '5px 6px';
       }
       card.append(btn);
-      card.addEventListener('mouseenter', () => showCompare(id));
       grid.append(card);
     }
   };
   render();
-  showCompare(null);
 
   let done = false;
   const finish = () => {

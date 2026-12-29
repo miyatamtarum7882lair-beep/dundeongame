@@ -136,10 +136,6 @@ export const STAGE_FX = {
     }];
   },
 
-  enemyRing(c) {
-    return STAGE_FX.ring({ ...c, opts: { ...c.opts, anchor: c.opts.anchor ?? 'enemy' } });
-  },
-
   shake(c) {
     return [{ type: 'shake', power: c.opts.power ?? 0.5 }];
   },
@@ -201,15 +197,6 @@ export const STAGE_FX = {
   },
   flash(c) {
     return [{ ...fxOpts(c), type: 'flash' }];
-  },
-  // 敵から主人公の頭へ飛ぶ大きなハート（HeartFx）
-  heartProjectileFx(c) {
-    return [{
-      type: 'heartProjectile',
-      from: anchorPoint(c, c.opts.from ?? 'enemyHead', c.opts.fromOffset ?? { oy: 24 }),
-      to: anchorPoint(c, c.opts.to ?? 'heroHead', c.opts.toOffset ?? { oy: -4 }),
-      durSec: c.opts.durSec ?? 0.8, arcPx: c.opts.arcPx ?? 90, size: c.opts.size ?? 1.15
-    }];
   },
 
   sparkle(c) {

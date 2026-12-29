@@ -199,13 +199,6 @@ export class SpriteActor {
     };
   }
 
-  playAttack() {
-    const side = this.facing === 'left' || this.facing === 'right';
-    const tag = side ? 'attack_side' : this.facing === 'down' ? 'attack_down' : 'attack_up';
-    // 上向きの攻撃の絵がまだ無い子は、下向きの攻撃で（2026-12-08）
-    this.play(tag === 'attack_up' && this.sheet && !this.sheet.meta.tags.attack_up && this.sheet.meta.tags.attack_down ? 'attack_down' : tag);
-  }
-
   update(dt) {
     this.time += dt;
     this.walkTime = this.moving ? this.walkTime + dt : 0;

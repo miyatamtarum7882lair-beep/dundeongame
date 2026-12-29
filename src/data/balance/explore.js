@@ -45,21 +45,21 @@ export const EXPLORE = {
       terrainChoices: 2,   // 階段を降りるとき、地形の候補をいくつ見せるか（4 つから、くじで。どちらかを選ぶ）
       terrains: {
         //   icon / color：階段を降りるときの、地形を選ぶ札
-        meadow: { weight: 1, label: '草原', icon: '☘', color: '#8fd06a', desc: '見通しのいい野原と小道。ところどころに行き止まり',
+        meadow: { weight: 1, label: '草原', icon: '☘', color: '#8fd06a', desc: '見通しがいい',
           grass: { min: 1, max: 2, rMin: 1, rMax: 2 }, flowers: { min: 3, max: 5 }, deadEnds: { min: 4, max: 6, len: [3, 6] } },
         // 森（2026-11-23）：幅 2〜3（trailWidth）の曲がりくねった獣道（wobble：それやすさ）で空き地をつなぐ（loopRate：輪の多さ）。
         //   木（trees：広い所に 1 本ずつ立つ割合。通れないが、まわりは歩ける）・わき道（spurs）・森の奥への小さなくぼみ（hollows：行き止まり）
-        forest: { weight: 1, label: '森', icon: '♣', color: '#5fa646', desc: '曲がりくねった獣道。木立で見通しが悪く、わき道や小さなくぼみが多い',
+        forest: { weight: 1, label: '森', icon: '♣', color: '#5fa646', desc: '見通しが悪い。わき道が多い',
           grass: null, flowers: { min: 1, max: 2 }, clearings: { min: 9, max: 12, rMin: 2, rMax: 3 },
           trailWidth: [2, 3], wobble: 0.35, loopRate: 0.35, trees: 0.06, spurs: { min: 4, max: 7, len: [5, 10] }, hollows: { min: 8, max: 11, len: [2, 4] },
           pressureMul: 1.5,   // 長居のターン（警告・援軍・大物）と、階段が見えるまでのターンの倍率（道が入り組んで、時間がかかるので緩く）
           dungeon: { fovRadius: 7, aggroRange: 8, width: 61, height: 43, enemiesPerFloor: { min: 4, max: 6, perFloor: 0.5 }, packSize: { min: 1, max: 2 } } },
-        riverside: { weight: 1, label: '川辺', icon: '≈', color: '#9fd6ff', desc: '野原を川が横切る。橋は数本だけ。川の向こうは見える',
+        riverside: { weight: 1, label: '川辺', icon: '≈', color: '#9fd6ff', desc: '川に、橋は数本だけ',
           grass: null, flowers: { min: 2, max: 3 }, river: { width: [3, 4], bridges: [2, 3], wander: 0.35 } },
         // お花畑（2026-11-23）：広い野原が一面の花（flowers）。花の生け垣（hedges：野原ごとに perRoom 本、長さ len。壁だが見通しは通す）。
         //   flowerStep：この地形の花を踏んだとき（どこも花なので、1 歩ずつは弱く。そのかわり、歩くほど濃くなる）
         flowerField: { weight: 1, label: 'お花畑', icon: '✿', color: '#ffb3d9',
-          desc: '一面の花畑。花の生け垣で道は曲がるが、見通しはいい。どこを歩いても甘い香りで、少しずつ濃くなる',
+          desc: '見通しがいい。甘い香りで、少しずつ濃くなる',
           grass: null, flowers: { min: 32, max: 38, rMin: 2, rMax: 4 }, hedges: { perRoom: [1, 2], len: [3, 6] },
           flowerStep: { mpHeal: 0.008, density: 3, lureChance: 0.08 },
           dungeon: { clearings: { min: 6, max: 8, rMin: 6, rMax: 9, attempts: 260, margin: 3 }, treeScatter: 0, aggroRange: 13 } }
@@ -80,22 +80,22 @@ export const EXPLORE = {
       },
       terrainChoices: 2,
       terrains: {
-        stone: { weight: 1, label: '石の回廊', icon: '▦', color: '#ff9dcc', desc: 'いつもの部屋と通路。大広間には、甘い霧' },
+        stone: { weight: 1, label: '石の回廊', icon: '▦', color: '#ff9dcc', desc: '大広間に、甘い霧' },
         // 牢獄：部屋の上に牢（roomChance・openChance：扉の開いた牢。中にお金）。閉じた牢に prisoners 人。
         //   格子の手：閉じた牢の格子の隣を通ると、grabMpRate の MP を吸われ、grabStop の確率で足が止まる（1 ターン）
-        prison: { weight: 1, label: '牢獄の区画', icon: '▥', color: '#c9a2ff', desc: '牢屋の並ぶ区画。格子の中から、女の子が手を伸ばしてくる。開いた牢には、お金',
+        prison: { weight: 1, label: '牢獄の区画', icon: '▥', color: '#c9a2ff', desc: '格子の中から、手が伸びてくる。開いた牢に、お金',
           prison: { roomChance: 0.75, openChance: 0.35, minW: 7, minH: 6 }, prisoners: { min: 2, max: 4 }, grabMpRate: 0.04, grabStop: 0.25,
           dungeon: { rooms: { min: 9, max: 12, attempts: 160, minSize: 7, maxSize: 10 } } },
         // 浴場：広い部屋に湯船。湯気の中は steamR マスまでしか見えない。leak：通路に漏れる湯気
-        bath: { weight: 1, label: '霧の浴場', icon: '♨', color: '#9fe3ff', desc: '湯気のたちこめる浴場。湯気の中は 2 マス先までしか見えず、近づかれるまで気づけない',
+        bath: { weight: 1, label: '霧の浴場', icon: '♨', color: '#9fe3ff', desc: '湯気の中は、2 マス先までしか見えない',
           bath: { minW: 9, minH: 7, steamR: 2, leak: 0.5 } },
         // 書庫：部屋に本棚の列。fallenChance：倒れた本棚で、端の通路がふさがる
-        library: { weight: 1, label: '崩れた書庫', icon: '▤', color: '#e8c48a', desc: '本棚の列で見通しが悪い。棚の端を曲がると、目の前に女の子',
+        library: { weight: 1, label: '崩れた書庫', icon: '▤', color: '#e8c48a', desc: '本棚で、見通しが悪い',
           library: { minW: 6, minH: 6, fallenChance: 0.5, books: 0.12 }, dungeon: { rooms: { min: 8, max: 11, attempts: 160, minSize: 6, maxSize: 9 } } }
       },
       // 最後の階：吹き抜けの大広間（dungeonTerrains.js の buildAtrium。docs/stage1/design.md 2 章）。ボスはいない。援軍・冒険者・行商・罠も無し
       //   perch：2 階の回廊に置く、遠くの技を持つ子の数（上から撃つだけで、降りてこない。主人公が上がってくると、ふつうに戦う）／ground：1 階の子の数
-      bossMap: { kind: 'atrium', label: '吹き抜けの大広間', desc: '2 階の回廊から、女の子たちが見下ろしている。上がる階段は 2 つだけ。出口は 2 階の奥',
+      bossMap: { kind: 'atrium', label: '吹き抜けの大広間', desc: '出口は 2 階の奥。上がる階段は 2 つだけ',
         perch: { min: 3, max: 4 }, ground: { min: 2, max: 3 },   // 2026-12-28：5〜7 人・3〜4 人から。ここまで来た人の 4 割が、ここで負けていた
         dungeon: { width: 48, height: 34, fovRadius: 14, roomLit: true, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
@@ -132,14 +132,14 @@ export const EXPLORE = {
       terrains: {
         // 噴水の広場：噴水のふち（rim）に立っていると、我慢が毎ターン restMp 戻る。代わりに、callRange マス以内の子が気づいて集まってくる
         plaza: { weight: 1, label: '噴水の広場', icon: '⛲', color: '#8fdcff',
-          desc: '大きな丸い広場と屋台。見通しがよく、囲まれやすい。噴水のふちで休むと我慢が戻るが、広場じゅうの子に見つかる',
+          desc: '囲まれやすい。噴水で休むと我慢が戻るが、見つかる',
           plaza: { rx: [13, 16], ry: [9, 11], subs: [6, 8], subRx: [4, 7], subRy: [3, 5], loop: 0.7, fountainR: 2, stalls: [8, 12] },
           fountain: { restMp: 0.03, callRange: 14 },
           dungeon: { aggroRange: 13 } },
         // 地下のクラブ：暗い（fovRadius）。ダンスフロアをスポットライトが回る。光の輪（r マス）に入ると、callRange マス以内の子に見つかる（cooldownSec 秒に 1 回）
         //   shooterMul（2026-11-29）：リアルタイムの遠距離攻撃をする子（data/girlShots.js）が、この倍出やすい
         club: { weight: 1, label: '地下のクラブ', icon: '♪', color: '#c88bff', shooterMul: 3,
-          desc: '暗いダンスフロアを、スポットライトがゆっくり回る。光の中に入ると、フロアじゅうの子に見つかる。歩けばよけられる',
+          desc: 'スポットライトに入ると、みんなに見つかる',
           club: { hallW: [28, 34], hallH: [13, 16], lights: [2, 3], lightSpeed: 0.22, lightR: 2.2, stageW: 14, stageH: 4 },   // stageW・stageH：大ステージ（2026-11-30）
           spot: { callRange: 18, cooldownSec: 5, density: 6 },
           // ステージ（2026-11-29）：スポットライトに照らされると、遠距離攻撃の子が n 人、ステージに現れる（1 つの階で max 回まで）
@@ -147,19 +147,19 @@ export const EXPLORE = {
           dungeon: { fovRadius: 6, roomLit: false, width: 70, height: 44 } },
         // 雨の裏通り：雨で見通しは rainR マス。軒下（EAVES）に立つと、ふつうの見通し。水たまりを踏むと、noise マス以内の子が気づく
         rain: { weight: 1, label: '雨の裏通り', icon: '☂', color: '#7fa8ff',
-          desc: '細い道が入り組んだ、雨の街。見通しは 3 マス。軒下からは遠くまで見える。水たまりを踏むと、音で気づかれる',
+          desc: '3 マス先までしか見えない（軒下からは遠くまで）。水たまりは、音で気づかれる',
           rain: { blockW: [6, 9], blockH: [5, 8], narrow: 0.3, dropRate: 0.22, yardChance: 0.3, eaves: 0.55, puddles: 0.08, rainR: 3, pools: [2, 3], poolR: 1.7 },   // pools・poolR：粘液の溜まり場（2026-11-30）
           puddle: { noise: 8 },
           dungeon: { roomLit: false, width: 68, height: 44 } },
         // 酒場：席（テーブルのそば）に、seated 人が座っている。隣を通るまで動かない。隣を通ると立ち上がって、誘ってくる（見せつけ）
         tavern: { weight: 1, label: '酒場', icon: '🍷', color: '#ffb36b',
-          desc: 'テーブルの並ぶ広間。席に座っている子は、隣を通るまで動かない。隣を通ると、立ち上がって誘ってくる',
+          desc: '席の子は、隣を通ると、立ち上がって誘ってくる',
           tavern: { halls: [4, 6], hallW: [14, 20], hallH: [10, 13] },
           seated: { share: 0.5 },
           dungeon: { width: 70, height: 44 } },
         // スラム街：がれきの壁は hits 回叩くと壊れて、近道になる。壊す音で、noise マス以内の子が気づく
         slum: { weight: 1, label: 'スラム街', icon: '⌂', color: '#c8a27a',
-          desc: '崩れかけた小屋と、がれきの入り組んだ路地。がれきの壁は 2 回叩くと壊れて近道になるが、音で気づかれる',
+          desc: 'がれきの壁は、2 回叩くと壊れる。音で気づかれる',
           slum: { plotW: 7, plotH: 6, emptyPlot: 0.08, junk: [18, 26], rubble: [12, 18] },
           rubble: { hits: 2, noise: 9 },
           dungeon: { fovRadius: 8 } }
@@ -168,8 +168,8 @@ export const EXPLORE = {
       //   night：夜になるまで出口が無い／key：鍵を持つ子を倒すと出口が開く（夜になると、その子が自分から来る）／lamp：出口は、はじめから見えている（遠い）
       exits: {
         night: { weight: 1, label: '夜を待つ', icon: '☾', desc: '出口は、夜になるまで開かない' },
-        key: { weight: 1, nightTurns: 100, label: '鍵を持つ子', icon: '🔑', desc: 'どこかの子が、出口の鍵を持っている。その子を倒すと、出口が開く' },
-        lamp: { weight: 1, nightTurns: 80, label: '遠くの灯り', icon: '✦', desc: '出口は、はじめから見えている。ただし、いちばん遠く' }
+        key: { weight: 1, nightTurns: 100, label: '鍵を持つ子', icon: '🔑', desc: '鍵を持つ子を倒すと、出口が開く' },
+        lamp: { weight: 1, nightTurns: 80, label: '遠くの灯り', icon: '✦', desc: '出口は、いちばん遠く。はじめから見えている' }
       },
       night: { turns: 50, levelAdd: 6, reinforceEvery: 18 },
       // 賭けのイベント（マップ上。1 つの階に perFloor 個、種類は重ならない）。近づくと、得るものと危険が出る
@@ -179,16 +179,16 @@ export const EXPLORE = {
           // うたた寝の子：隣に立っているターンの終わりごとに、起きる確率 wake[0], wake[1], …。2 ターン目まで起きなければ、レリック。
           //   起きると、すぐ拘束技。その階のあいだ、レベル +levelAdd・エリート
           doze: { weight: 1, label: 'うたた寝の子', wake: [0.15, 0.3, 0.5], levelAdd: 8,
-            reward: 'レリックを抱いて眠っている。隣で 1 ターン待つと、そっと取れる', risk: '隣にいるほど起きやすい。起きると、すぐに拘束される。その子は強くなる' },
+            reward: '隣で 1 ターン待つと、レリックを取れる', risk: '起きると、強くなって拘束してくる' },
           // 囮の金貨：ふつうのお金の goldMul 倍。拾うと、見えない所（range マス以内）から ambush 人
           bait: { weight: 1, label: '囮の金貨', goldMul: 5, ambush: [2, 3], range: 6,
-            reward: 'お金の山（ふつうの 5 倍）', risk: '拾うと、まわりの物陰から女の子が飛び出してくる' },
+            reward: 'お金の山（ふつうの 5 倍）', risk: '拾うと、女の子が飛び出してくる' },
           // 見せつけの舞台：見物のマスに turns ターン立っていると、レアスキル。そのあいだ毎ターン 我慢 mpRate・濃さ +density。離れると、何ももらえない
           show: { weight: 1, label: '見せつけの舞台', turns: 4, mpRate: 0.05, density: 12,
-            reward: '最後まで見届けると、レアスキルを 1 つ選べる', risk: '見ているあいだ（その場から動かない）、我慢が削れて、経験値が濃くなる。途中で離れると、何ももらえない' },
+            reward: '見届けると、レアスキルを 1 つ選べる', risk: '見ているあいだ、我慢が削れて、濃くなる' },
           // 封じられた宝箱：結界（hp）に囲まれている。宝箱のマスに turns ターン立つと開く（レリックか、雪辱ポイント rp）。立ったとたん、callRange マス以内の子が集まる
           seal: { weight: 1, label: '封じられた宝箱', turns: 5, barrierHp: 2, callRange: 16, rp: 40, rpChance: 0.4,
-            reward: '開けると、レリックか雪辱ポイント', risk: '開けるまで 5 ターン、その場を動けない。そのあいだに、封印の音で女の子が集まってくる' }
+            reward: '開けると、レリックか雪辱ポイント', risk: '開けるまで 5 ターン、女の子が集まってくる' }
         }
       },
       // カジノの館（最後の階）：テーブルの並び（districtTerrains.js の CASINO_LAYOUTS）はくじ。台は tables 台（3 種類から）。出口は、はじめから見えている
@@ -234,20 +234,20 @@ export const EXPLORE = {
       //   2026-12-03：階ごとに作りを変える（dungeon の上書き）。rooms.minW/maxW/minH/maxH（細長い部屋）・rooms.gap（部屋のあいだ）・
       //   roomShapes（部屋の形のくじ：round 楕円・octagon 八角・cross 十字・L）・corridorWidth（通路の幅）・corridorStyle（L ふつう・zigzag くねる・hub 中心へ集まる）
       terrains: {
-        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: 'どの部屋も湯船と湯気。湯気を歩くと、のぼせがたまる。真ん中の源泉は捧げの泉', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
-        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居が並ぶ社の階。鳥居を踏むと、別の鳥居へ化かされて飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag' } },
-        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: 'どの部屋にも魔法陣と大釜。魔法陣を踏むと体が変わり、大釜へ運ばれると煮られる', dungeon: { rooms: { min: 10, max: 14, attempts: 240, minSize: 8, maxSize: 12 }, roomShapes: ['L', 'L', 'octagon', 'rect'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
-        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '高い本棚の列で、見通しが悪い。棚の陰から、女の子', dungeon: { rooms: { min: 10, max: 14, attempts: 260, minW: 7, maxW: 11, minH: 11, maxH: 17 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.55 } },
-        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '生け垣と花壇の庭。花を踏むと甘い香りで濃くなる。噴水は捧げの泉', dungeon: { rooms: { min: 8, max: 11, attempts: 240, minSize: 10, maxSize: 15, gap: 3 }, roomShapes: ['round', 'round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.5 } },
-        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が足に巻きつく。花の香りが満ちている', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, roomShapes: ['round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.4 } },
-        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '広いダンスフロア。となりの子に手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, roomShapes: ['octagon', 'rect', 'rect'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
-        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '子守歌が流れる。歩かないと眠くなり、たまると寝落ち', dungeon: { rooms: { min: 9, max: 13, attempts: 220, minSize: 8, maxSize: 12 }, roomShapes: ['octagon', 'round'], corridorWidth: { min: 2, max: 2 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        bath: { weight: 1, label: '大浴場', icon: '♨', color: '#9fd6ff', desc: '湯気を歩くと、のぼせがたまる', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
+        shrine: { weight: 1, label: '狐の社', icon: '⛩', color: '#ff6a4a', desc: '鳥居を踏むと、別の鳥居へ飛ぶ。狐が多い', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag' } },
+        lab: { weight: 1, label: '魔女の研究室', icon: '⚗', color: '#9b6bff', desc: '魔法陣を踏むと、体が変わる', dungeon: { rooms: { min: 10, max: 14, attempts: 240, minSize: 8, maxSize: 12 }, roomShapes: ['L', 'L', 'octagon', 'rect'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        library: { weight: 1, label: '書庫', icon: '▤', color: '#c9a07a', desc: '本棚で、見通しが悪い', dungeon: { rooms: { min: 10, max: 14, attempts: 260, minW: 7, maxW: 11, minH: 11, maxH: 17 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.55 } },
+        garden: { weight: 1, label: '庭園', icon: '✿', color: '#8fd06a', desc: '花を踏むと、甘い香りで濃くなる', dungeon: { rooms: { min: 8, max: 11, attempts: 240, minSize: 10, maxSize: 15, gap: 3 }, roomShapes: ['round', 'round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.5 } },
+        greenhouse: { weight: 1, label: '温室', icon: '❀', color: '#6fc070', desc: '蔓の床が、足に巻きつく', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 14 }, roomShapes: ['round', 'octagon'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'zigzag', extraCorridorRate: 0.4 } },
+        ballroom: { weight: 1, label: '舞踏室', icon: '♪', color: '#ffd36b', desc: '手を取られると、くるりと回されて見とれる', dungeon: { rooms: { min: 6, max: 8, attempts: 260, minSize: 12, maxSize: 17, gap: 3 }, roomShapes: ['octagon', 'rect', 'rect'], corridorWidth: { min: 3, max: 3 }, corridorStyle: 'hub', extraCorridorRate: 0.2 } },
+        music: { weight: 1, label: '音楽室', icon: '♫', color: '#d8b8ff', desc: '歩かないと眠くなる', dungeon: { rooms: { min: 9, max: 13, attempts: 220, minSize: 8, maxSize: 12 }, roomShapes: ['octagon', 'round'], corridorWidth: { min: 2, max: 2 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
         chapel: { weight: 1, label: '礼拝堂', icon: '✝', color: '#ffe6a0', desc: '告解室に入ると、懺悔が終わるまで出られない', dungeon: { rooms: { min: 8, max: 11, attempts: 240, minSize: 9, maxSize: 15 }, roomShapes: ['cross', 'rect'], corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.25 } },
         punish: { weight: 1, label: 'お仕置き部屋', icon: '⛓', color: '#ff4fa3', desc: 'ハートの檻と引き寄せの鎖の罠が、床に隠れている', dungeon: { rooms: { min: 14, max: 18, attempts: 300, minSize: 6, maxSize: 9 }, corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.25 } },
-        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'クリームのぬるぬる床。滑ると、おっぱいに飛びこんでしまう', dungeon: { rooms: { min: 11, max: 15, attempts: 260, minW: 8, maxW: 13, minH: 7, maxH: 10 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.6 } },
+        kitchen: { weight: 1, label: '厨房', icon: '☕', color: '#f0e0c8', desc: 'ぬるぬる床で滑ると、女の子に飛びこんでしまう', dungeon: { rooms: { min: 11, max: 15, attempts: 260, minW: 8, maxW: 13, minH: 7, maxH: 10 }, corridorWidth: { min: 1, max: 1 }, extraCorridorRate: 0.6 } },
         laundry: { weight: 1, label: '洗濯場', icon: '≋', color: '#c9d6e0', desc: 'シーツの陰から抱きつかれて、くるまれる', dungeon: { rooms: { min: 9, max: 12, attempts: 240, minW: 11, maxW: 16, minH: 8, maxH: 11 }, corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.35 } },
-        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画が並ぶ回廊。まっすぐ並ぶと、肖像画がウインクを撃ってくる', dungeon: { rooms: { min: 8, max: 11, attempts: 260, minW: 14, maxW: 20, minH: 8, maxH: 10 }, corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.3 } },
-        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では時間がゆっくり。鐘が鳴ると、階じゅうに知られる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 13 }, roomShapes: ['octagon', 'round', 'cross'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
+        portrait: { weight: 1, label: '肖像画の回廊', icon: '▣', color: '#c9a24a', desc: '肖像画の正面に立つと、ウインクを撃ってくる', dungeon: { rooms: { min: 8, max: 11, attempts: 260, minW: 14, maxW: 20, minH: 8, maxH: 10 }, corridorWidth: { min: 2, max: 2 }, extraCorridorRate: 0.3 } },
+        clock: { weight: 1, label: '時計塔', icon: '◷', color: '#c9a24a', desc: '振り子の床では、動きが遅い。鐘が鳴ると、見つかる', dungeon: { rooms: { min: 9, max: 12, attempts: 220, minSize: 9, maxSize: 13 }, roomShapes: ['octagon', 'round', 'cross'], corridorWidth: { min: 1, max: 1 }, corridorStyle: 'zigzag', extraCorridorRate: 0.3 } },
         dining: { weight: 1, label: '大食堂', icon: '☗', color: '#d8cfd8', desc: '椅子に座ると我慢が戻るが、「あーん」で口から吸われる', dungeon: { rooms: { min: 7, max: 10, attempts: 260, minW: 13, maxW: 18, minH: 9, maxH: 12 }, corridorWidth: { min: 2, max: 2 }, corridorStyle: 'hub', extraCorridorRate: 0.25 } }
       },
       // 強敵：1 階から、1 階に 1 体まで（2026-12-28：2 体から。城は 2 体のまま）
@@ -355,33 +355,33 @@ export const EXPLORE = {
       terrains: {
         // 露天風呂（お風呂はここだけ）：湯屋に囲まれた湯の庭。岩の湯船・湯船を渡る飛び石・竹の垣
         onsen: { weight: 1, label: '露天風呂', icon: '♨', color: '#ffb0c8',
-          desc: '湯屋に囲まれた、いくつもの湯の庭。湯船は岩に囲まれ、飛び石が湯の上を渡る。竹の垣の向こうは見えない',
+          desc: '飛び石で、湯の上を渡れる',
           onsen: { pools: [4, 5], rocks: 0.35, fence: 0.5, deck: 0.25, sakura: [2, 3] },
           dungeon: { width: 64, height: 42 } },
         // 宿の座敷（中）：中庭を回廊が囲み、まわりに畳の部屋。部屋は障子で仕切られ、ところどころ襖でつながる
         inn: { weight: 1, label: '宿の座敷', icon: '⛩', color: '#ffcf9a',
-          desc: '畳の部屋が、障子で仕切られて並ぶ宿。中庭を縁側の回廊が囲む。部屋の中は、戸を開けるまで見えない',
+          desc: '部屋の中は、戸を開けるまで見えない',
           inn: { courtW: [14, 18], courtH: [9, 11], roomW: [5, 7], roomH: [4, 5], fusuma: 0.12, table: 0.55 },
           dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 薬屋通り：大通りと細い路地。店の中に入れる。いちばん大きな建物は診療所
         apothecary: { weight: 1, label: '薬屋通り', icon: '⚕', color: '#c8e0ff',
-          desc: '薬屋の並ぶ大通りと、細い路地の入り組んだ町。店の中を抜けられる。いちばん大きな建物は診療所',
+          desc: '路地が入り組む。店の中を抜けられる',
           apothecary: { laneGap: [8, 12], backLane: 0.55, shops: [6, 9], racks: [6, 9] },
           dungeon: { width: 66, height: 44 } },
         // 夜桜の舞台：桜の公園。真ん中に舞台と灯籠の輪。花びらの小道・池と橋。夜なので、見通しが短い
         sakura: { weight: 1, label: '夜桜の舞台', icon: '❀', color: '#ff9ad0',
-          desc: '夜桜の公園。真ん中の舞台を、灯籠が囲む。桜の木のあいだは見通せるが、夜なので遠くは見えない',
+          desc: '夜なので、遠くは見えない',
           sakura: { houses: [6, 9], stageW: [9, 11], stageH: [5, 6], pond: 0.7, trees: [22, 30], treeGap: 3 },
           dungeon: { width: 66, height: 44, fovRadius: 7, roomLit: false } },
         // 湖畔の浜：地図の上は湖（通れない・見える）。砂浜・桟橋・日傘と岩・遊歩道・茶屋
         lakeside: { weight: 1, label: '湖畔の浜', icon: '≈', color: '#8fd8ff',
-          desc: '湖のほとりの砂浜。湖の向こうまで見渡せる。桟橋は行き止まり。南は茶屋の並ぶ町',
+          desc: '見通しがいい。桟橋は行き止まり',
           lakeside: { lake: 0.36, piers: 3, parasols: [6, 9] },
           dungeon: { width: 66, height: 44, fovRadius: 12 } }
       },
       // 最後の階：楼閣の庭（ボスの階。ボスは、これから作る新しい子）
       lastTerrain: 'pavilion',
-      lastFloor: { label: '楼閣の庭', desc: '灯籠の並ぶ参道の先に、楼閣がそびえる',
+      lastFloor: { label: '楼閣の庭', desc: '参道の先に、楼閣',
         dungeon: { width: 56, height: 40, fovRadius: 12, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     },
@@ -417,38 +417,38 @@ export const EXPLORE = {
       terrains: {
         // 教室棟（中）：東西の廊下 2 本と南北の廊下 3 本。両がわに教室（黒板・教卓・机）。まん中に中庭。1 部屋は学園祭のメイド喫茶
         classWing: { weight: 1, label: '教室棟', icon: '✎', color: '#ffd9a8',
-          desc: '放課後の教室が、長い廊下の両がわに並ぶ。机のあいだは見通せるが、教室の中は、戸口からのぞくまで見えない。まん中に、桜の中庭',
+          desc: '教室の中は、戸口からのぞくまで見えない',
           classWing: { roomW: [8, 10], desks: 0.85, lockers: [3, 5] },
           dungeon: { width: 64, height: 42, fovRadius: 8 } },
         // 保健室と理科室（中）：外まわりの廊下と十字の廊下。保健室（ベッドの列）・休養室・薬品庫・理科室（実験台）・魔法薬学の教室
         clinicLab: { weight: 1, label: '保健室と理科室', icon: '✚', color: '#c8f0e0',
-          desc: '白いタイルの棟。ベッドの並ぶ保健室と、実験台の並ぶ理科室。薬品庫は、棚のあいだが細い',
+          desc: '保健室と理科室。棚のあいだが細い',
           dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 体育館とグラウンド（外）：北にグラウンド（トラックと芝）。南に体育館（板の床・舞台・跳び箱）と部室棟
         gymField: { weight: 1, label: '体育館とグラウンド', icon: '◎', color: '#ffb48a',
-          desc: '夕焼けのグラウンドと、体育館。トラックは見晴らしがいい。体育館の中と部室は、入るまで見えない',
+          desc: 'トラックは見通しがいい。部室は、入るまで見えない',
           dungeon: { width: 66, height: 44, fovRadius: 12 } },
         // プールと臨海の浜（外）：北は海（通れない・見える）と砂浜。南にプール（水の中は通れない・見える）と更衣室
         poolBeach: { weight: 1, label: 'プールと臨海の浜', icon: '≈', color: '#8fd8ff',
-          desc: '臨海学校の浜と、学園のプール。海もプールも、水の向こうまで見渡せる。桟橋は行き止まり',
+          desc: '見通しがいい。桟橋は行き止まり',
           poolBeach: { sea: 0.2, parasols: [5, 8] },
           dungeon: { width: 66, height: 44, fovRadius: 12 } },
         // 購買と調理室（中）：食堂（長い机の列）・購買（カウンターと商品棚）・調理室・家庭科室・倉庫
         canteen: { weight: 1, label: '購買と調理室', icon: '♨', color: '#ffe08a',
-          desc: '長い机の並ぶ食堂と、カウンターの購買。調理室は、台のあいだを縫って歩く',
+          desc: '調理室は、台のあいだが細い',
           dungeon: { width: 60, height: 40, fovRadius: 8 } },
         // 図書室と音楽室（中）：図書室（本棚の列は見通せない。まん中に読書の広場）・音楽室（舞台とグランドピアノ）・練習室
         bookMusic: { weight: 1, label: '図書室と音楽室', icon: '♪', color: '#d8b8ff',
-          desc: '背の高い本棚が並ぶ図書室。棚の向こうは見えない。となりは、グランドピアノの音楽室',
+          desc: '本棚で、見通しが悪い。となりは音楽室',
           dungeon: { width: 62, height: 40, fovRadius: 8 } },
         // 寮と裏庭の社（外）：北に裏庭（芝・参道・社・灯籠・桜・池）。南に寮（まん中の廊下の両がわに、小さな部屋）
         dormShrine: { weight: 1, label: '寮と裏庭の社', icon: '⛩', color: '#ffa8c8',
-          desc: '桜の裏庭の奥に、小さな社。参道を灯籠が照らす。南は寮。小さな部屋が、廊下の両がわに並ぶ',
+          desc: '裏庭の社と、小部屋の並ぶ寮',
           dungeon: { width: 64, height: 44 } }
       },
       // 最後の階：生徒会室（ボスの階。ボスは、胸の天秤の生徒会長）
       lastTerrain: 'councilRoom',
-      lastFloor: { label: '生徒会室', desc: '赤い絨毯の廊下の先に、生徒会室。大きな机の向こうで、生徒会長が待っている',
+      lastFloor: { label: '生徒会室', desc: '生徒会長が待っている',
         dungeon: { width: 52, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     }

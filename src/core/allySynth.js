@@ -1,7 +1,8 @@
 // File: src/core/allySynth.js
 // 2026-12-11：エロ味方の技の音（battle/combatLewdAllyTech.js）。ピンクとハートの世界の、軽くて甘い音色
 //   assets/se/<ID> を置くと、そちらが優先される（data/seTable.js）
-import { tone, noise, chime, vib } from './synthParts.js';
+import { tone, noise, chime, vib, breath, heartbeat } from './synthParts.js';
+import { wind } from './synth/real.js';
 
 export const ALLY_SYNTH = {
   /** 自撮り：かしゃっ（シャッター 2 枚）＋きらっ */
@@ -43,8 +44,9 @@ export const ALLY_SYNTH = {
   },
   /** ハート目の魔法：きゅん（上がる 2 音）＋ふわふわの尾 */
   heartEyeSpell(rig) {
-    tone(rig, { type: 'sine', f0: 880, f1: 1320, dur: 0.12, gain: 0.09, attack: 0.004 });
-    tone(rig, { type: 'sine', f0: 1175, f1: 1760, start: 0.12, dur: 0.14, gain: 0.08, attack: 0.004 });
-    vib(rig, { type: 'triangle', f0: 1568, start: 0.24, dur: 0.6, gain: 0.04, attack: 0.05, vibHz: 9, vibDepth: 20 });
+    // 2026-12-29：高い合成音をやめて、ふっと息を吹きかけ → 相手の胸が、とくん
+    breath(rig, { dur: 0.42, gain: 0.16, mouth: 0.4 });
+    wind(rig, { start: 0.08, dur: 0.5, gain: 0.06, rate: 0.8, rateTo: 1.1, lp: 2200, lpTo: 4800, attack: 0.2 });
+    heartbeat(rig, { start: 0.42, gain: 0.42 });
   }
 };

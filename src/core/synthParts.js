@@ -1,8 +1,8 @@
 // File: src/core/synthParts.js
 // 合成音の部品。rig: { ctx, out, t0, rate, noiseBuffer, sources, end, params, grains }
 // 2026-12-02：rig.grains（core/grainBank.js）があれば、唇・湿り・吸い付きに、本物の録音の粒を混ぜる（生々しく）。無ければ、合成音だけ
-import { grains, hasGrains } from './grainBank.js';
-export { grains, hasGrains };
+import { clip, grains, hasGrains } from './grainBank.js';
+export { clip, grains, hasGrains };
 // start / dur は秒。gain は 0〜1 程度。周波数は rate（ピッチの揺らぎ）を掛けて鳴らす。
 
 export function tone(rig, { type = 'sine', f0, f1 = f0, start = 0, dur, gain = 0.2, attack = 0.005 }) {
@@ -148,7 +148,13 @@ export function syllables(rig, { start = 0, count = 5, gap = 0.11, f0 = 2800, sp
 
 // 鼓動（ドッ・クン）
 //   2026-11-29：胸の中で鳴るように。ドッ（こもった肉の当たり）と、低い胴鳴り（sine）を足した
+//   2026-12-29：本物の心音の録音（どっ・くん）を芯にして、合成は、小さなスピーカーでも聞こえる低い支えだけに
 export function heartbeat(rig, { start = 0, gain = 0.5 }) {
+  if (clip(rig, { src: 'heart', start, rate: 1.42 + 0.1 * Math.random(), gain: gain * 0.82, attack: 0.003, release: 0.1 })) {   // 速さ 1.45 倍で、どっ・くん の間が 0.25 秒
+    tone(rig, { type: 'triangle', f0: 82, f1: 48, start, dur: 0.15, gain: gain * 0.36, attack: 0.008 });
+    tone(rig, { type: 'triangle', f0: 72, f1: 46, start: start + 0.25, dur: 0.14, gain: gain * 0.22, attack: 0.008 });
+    return;
+  }
   tone(rig, { type: 'triangle', f0: 80, f1: 50, start, dur: 0.16, gain, attack: 0.01 });
   tone(rig, { type: 'sine', f0: 58, f1: 40, start, dur: 0.2, gain: gain * 0.5, attack: 0.008 });
   noise(rig, { filter: 'lowpass', f0: 260, f1: 90, q: 0.9, start, dur: 0.07, gain: gain * 0.35, attack: 0.003 });
@@ -229,6 +235,13 @@ export function smack(rig, { start = 0, gain = 0.22, pitch = 1 }) {
  *   耳元で鳴らすと（spatial3d の near）、高い細部と低い温かみが増えて、息がかかるように聞こえる
  */
 export function breath(rig, { start = 0, dur = 0.4, gain = 0.06, inhale = false, mouth = 0.5 } = {}) {
+  // 2026-12-29：本物の息の録音を芯に。前は、短い区間のノイズをつないでいて、1 秒に 14 回の細かい縞（ざらざら）が出ていた
+  const src = inhale ? 'breathIn' : 'breathOut', whole = inhale ? 0.75 : 0.6;
+  const rate = Math.max(0.78, Math.min(1.22, whole / Math.max(0.05, dur))) * (0.95 + 0.1 * mouth);
+  if (clip(rig, { src, start, dur, from: dur < 0.25 && !inhale ? 0.05 : 0, rate, gain: gain * (inhale ? 0.28 : 0.32), attack: Math.min(0.05, dur * 0.3), release: dur * (inhale ? 0.25 : 0.5), lp: 2600 + 7000 * mouth, hp: 180 })) {
+    noise(rig, { filter: 'bandpass', f0: 420 + 420 * mouth, f1: 380 + 380 * mouth, q: 1.6, start, dur: dur * 1.05, gain: gain * 0.1, attack: dur * (inhale ? 0.7 : 0.25) });   // 近さ（口の中の響き）
+    return;
+  }
   const F1 = 420 + 420 * mouth;
   const F2 = 1100 + 500 * mouth;
   const seg = Math.max(3, Math.round(dur / 0.07));
@@ -296,6 +309,14 @@ export function hum(rig, { start = 0, dur = 0.35, f = 230, bend = 0.92, gain = 0
  * 2026-12-02：吸い上げ（本物の吸い付きの録音の続き＋合成の細い吸気）。s：強さ（0〜1）
  */
 export function suckReal(rig, { start = 0, dur = 0.3, gain = 0.1, s = 0.5, pitch = 1 } = {}) {
+  // 2026-12-29：つなげた録音（吸いこむ音）を芯に、だんだん速く・高く。粒（唇・湿り）は、上に少しだけ
+  const long = dur > 1.05, r0 = (0.78 + 0.12 * s) * pitch;
+  if (clip(rig, { src: long ? 'drinkLong' : 'drink', start, dur, from: long ? 0 : 'any', rate: r0, rateTo: r0 * (1.18 + 0.22 * s), gain: gain * (long ? 0.36 : 0.62) * (0.8 + 0.5 * s), attack: dur * 0.35, release: Math.min(0.09, dur * 0.2), lp: 2400, lpTo: 3600 + 3400 * s })) {
+    clip(rig, { src: 'gurgle', start, dur, from: 'any', rate: 0.8 * pitch, rateTo: 1.1 * pitch, gain: gain * 0.4, attack: dur * 0.5, release: dur * 0.2, lp: 520 });   // 奥で、うなる
+    grains(rig, { src: 'suck', at: 'active', start: start + dur * 0.1, dur: dur * 0.8, count: Math.max(1, Math.round(dur / 0.16)), len: [0.09, 0.15], rate: [0.9 * pitch, 1.1 * pitch], gain: gain * 0.7 });
+    grains(rig, { src: 'kiss', start: start + dur * 0.1, dur: dur * 0.8, count: 1 + Math.round(3 * s), len: [0.02, 0.04], rate: [1.0 * pitch, 1.5 * pitch], gain: gain * 0.8, filter: 'bandpass', f: 1800, q: 0.7 });
+    return 1;
+  }
   const n = Math.max(2, Math.round(dur / 0.06));
   const made = grains(rig, { src: 'suck', at: 'active', start, dur, count: n, len: [0.07, 0.12], rate: [0.9 * pitch, 1.15 * pitch], gain: gain * (1.4 + 0.8 * s), spread: 0.95 });
   grains(rig, { src: 'kiss', start: start + dur * 0.1, dur: dur * 0.8, count: 2 + Math.round(3 * s), len: [0.02, 0.04], rate: [1.0 * pitch, 1.5 * pitch], gain: gain * 0.9, filter: 'bandpass', f: 1800, q: 0.8 });

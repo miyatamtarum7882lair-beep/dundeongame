@@ -112,7 +112,6 @@ export const EAST_TABLE = {
 };
 
 export const EAST_IDS = Object.keys(EAST_TABLE);
-export const isEastGirl = (id) => Boolean(EAST_TABLE[id]);
 
 // 名前と、チャームポイント（enemies.js。ステージ 6 ＝東洋の町）
 export const EAST_ENEMY = {

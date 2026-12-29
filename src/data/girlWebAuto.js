@@ -16,8 +16,6 @@ import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_WEB_EXTRAS } from './girlWebExtras.js';
 import { mul, defBreak, defPierce } from './girlWebParts.js';
 
-export const ZONE_IDS = ['charm', 'cruel', 'tease'];
-
 // たまっていくもののうち、溜まる量の倍率（meterGain）が効かないもの・主人公の得になってしまうもの
 //   （addMeter を通らずに数え直す・上納は倒すと半分戻る）。この子たちは「多いほど吸う」（meterDrain）で伸ばす
 export const METER_NO_GAIN = new Set(['fallenSister.count', 'headMaid.menu', 'pirate.cargo', 'bully.nick', 'collarImp.tribute']);

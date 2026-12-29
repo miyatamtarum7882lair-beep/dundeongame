@@ -7,7 +7,7 @@
 //   まとめてどっぴゅん♡（2026-12-12。全員の技。予告 1 ターン）：耐性をぜんぶまとめて、束ごと搾る（ui/statSqueezeFx.js の「まとめて」）。
 //     ウェブで、鍛えた能力（攻撃力・会心率）もいっしょに搾るようになる。数値は kit の doppyun*（data/summonGirls.js の SUMMON_KIT_COMMON）
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
-import { SUMMON_TABLE, SUMMON_COMMON, DOPPYUN_SKILLS } from '../../../data/summonGirls.js';
+import { SUMMON_COMMON, DOPPYUN_SKILLS } from '../../../data/summonGirls.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { addMeter, turnOf, heroOf, distTo, kitOf, log, note, sayFrom } from '../common.js';
@@ -524,4 +524,3 @@ const tailMawKit = {
 
 export const SUMMON_KITS = Object.fromEntries([tongueFiendKit, hornNunKit, goldEmpressKit, throneHipsKit, roseBrideKit, moonWolfKit, tailMawKit]
   .map((k) => [k.id, withCommon(k)]));
-export const SUMMON_KIT_IDS = Object.keys(SUMMON_TABLE);

@@ -1,7 +1,7 @@
 // File: src/app/wire/skillFx.js
 // 配線：技の名前・当たり・姿・フラッシュバック（2026-12-27。src/main.js から切り出し）
 import { markDebuffFire } from '../../ui/debuffPanel.js';
-import { bindSideOf } from '../../ui/boundCharmMath.js';
+import { bindSideOf } from '../../dungeon/gridMath.js';
 import { getCharmPointsForAttr } from '../../data/charmPoint.js';
 import { B } from '../../data/balance.js';
 import { buildCharmCanvas } from '../../ui/charmCanvas.js';

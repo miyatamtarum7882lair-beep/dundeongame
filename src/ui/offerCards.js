@@ -6,6 +6,7 @@
 //   ・選び方：クリック・数字キー・← →（A・D）で合わせて Enter。「選ばない」は 0
 //   画面そのもの（何を並べて、選んだら何をするか）は、呼ぶ側が持つ
 import { el } from './uiKit.js';
+import { statBars } from './statBars.js';
 
 const GUARD_MS = 280;   // 出た直後のクリックは数えない（戦っていた手が、そのまま選んでしまわないように）
 
@@ -39,6 +40,7 @@ const CSS = `
 .oc-diff { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * 3) calc(var(--u) * 10); padding: calc(var(--u) * 8) calc(var(--u) * 10); border-radius: calc(var(--u) * 9); background: rgba(0,0,0,.28); font-size: calc(var(--u) * 15); line-height: 1.4; color: #ffe3f2; }
 .oc-diff b { color: #fff; text-align: right; }
 .oc-diff .new { color: #ffe066; }
+.oc-bars { padding: calc(var(--u) * 8) calc(var(--u) * 10); border-radius: calc(var(--u) * 9); background: rgba(0,0,0,.28); }
 .oc-pick { padding: calc(var(--u) * 9) 0; text-align: center; font-size: calc(var(--u) * 16); font-weight: 800; color: color-mix(in srgb, var(--c) 70%, #fff); background: rgba(0,0,0,.3); transition: background-color .13s, color .13s; }
 
 /* 合わせたカード */
@@ -97,6 +99,7 @@ function diffTable(rows) {
  * @property {string} [text] 効き目
  * @property {{ n: number, next: number, max: number, label?: string }} [pips]
  * @property {Array<{ label: string, before: string, after: string, unlock: boolean }>} [diff]
+ * @property {ReturnType<typeof import('./statBars.js').statDiffs>} [bars] 選んだときの、ステータスの変化（棒グラフ）
  * @property {string[]} [warn] 代償・危険（いつも見えるところに）
  * @property {string} [note] 下の小さい字
  */
@@ -175,6 +178,7 @@ export function openOfferCards({ font, scale = 1.2, title, titleColor = '#ffd6ec
     if (c.text) body.append(div('oc-text', c.text));
     if (c.diff?.length) body.append(diffTable(c.diff));
     for (const w of c.warn ?? []) body.append(div('oc-warn', w));
+    if (c.bars?.length) { const b = div('oc-bars'); b.append(statBars(c.bars, { u: 'var(--u)', size: 15, compact: true })); body.append(b); }
     if (c.note) body.append(div('oc-note', c.note));
     card.append(face, body, div('oc-pick', pickLabel));
     wire(card, i, c.value);

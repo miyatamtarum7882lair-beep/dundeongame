@@ -7,7 +7,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { addTreePoints, webOpenCount, WEB_NODE_TOTAL } from '../src/battle/skillTree.js';
-import { webStatus, webStatusText, webMoved } from '../src/ui/webProgress.js';
+import { webStatus, webStatusText, webMoved } from '../src/battle/webProgress.js';
 import { ENEMIES } from '../src/data/enemies.js';
 
 const all = (n) => ({ charm: n, cruel: n, tease: n });

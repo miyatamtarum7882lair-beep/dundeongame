@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { layoutFor, HERO_LAYOUT_SEED, webNodeInfo } from '../src/ui/webDraw.js';
+import { layoutFor, HERO_LAYOUT_SEED, webNodeInfo } from '../src/data/webLayout.js';
 import { heroNodeDef, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroWebView, autoBuyHeroWeb } from '../src/battle/heroWeb.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';

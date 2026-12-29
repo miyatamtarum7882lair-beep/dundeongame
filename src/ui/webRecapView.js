@@ -7,10 +7,11 @@
 import { el } from './uiKit.js';
 import { registerWorldCover } from './worldCover.js';
 import { createWebViewer, WEB_WORLD } from './webWorld.js';
-import { layoutFor, nodeRadius } from './webDraw.js';
+import { nodeRadius } from './webDraw.js';
+import { layoutFor } from '../data/webLayout.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { LINEAGES } from '../data/lineages.js';
-import { webSnapshotAll, webDiff, webTotalOf } from './webProgress.js';
+import { webSnapshotAll, webDiff, webTotalOf } from '../battle/webProgress.js';
 
 const PER_GIRL = 0.42;   // 1 人ごとの間（秒）
 const MAX_EACH = 14;     // 1 人ずつ見せるのは、ここまで（残りは最後にまとめて）

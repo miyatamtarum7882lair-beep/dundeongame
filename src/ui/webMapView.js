@@ -7,7 +7,8 @@ import { registerWorldCover } from './worldCover.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
 import { createWebViewer, WEB_WORLD } from './webWorld.js';
-import { ICON_LABEL, drawIcon } from './webDraw.js';
+import { drawIcon } from './webDraw.js';
+import { ICON_LABEL } from '../data/webLayout.js';
 import { ZONES, WEB_GROW_HINT } from '../data/skillTrees.js';
 import { hasCharmSetup } from './girlCodexView.js';
 
@@ -22,7 +23,7 @@ export function openWebMap({ save, B, onPick, onClose }) {
   // 見方（「？」に入れる）：動かし方・アイコン・進む条件
   const guide = () => {
     const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px' });
-    box.append(el('div', 'ドラッグで動かし、ホイールで拡大・縮小します。縮めると顔、広げるとウェブが見えます。\n顔を押すと、その子へ寄ります。ウェブを押すと、その子の図鑑が開きます。'), legend, grow);
+    box.append(el('div', 'ドラッグで動かす・ホイールで拡大\n顔を押すと寄る。ウェブを押すと図鑑'), legend, grow);
     return box;
   };
   const legend = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(4, auto)', justifyContent: 'start', gap: '4px 14px', alignItems: 'center' });
@@ -36,7 +37,7 @@ export function openWebMap({ save, B, onPick, onClose }) {
   }
   // 2026-12-14：進む条件（ゾーンの色・ひとこと）。果てるのが、いちばん大きい
   const grow = el('div', '', { display: 'flex', flexDirection: 'column', gap: '2px' });
-  grow.append(el('div', 'あなたが果てると、相手の子のウェブが、いちばん大きく進みます。ほかに進む条件：'));
+  grow.append(el('div', 'あなたが果てると、いちばん進む。ほかに：'));
   for (const [z, hint] of Object.entries(WEB_GROW_HINT)) grow.append(el('div', `${ZONES[z].label}：${hint}`, { color: ZONES[z].color }));
   root.append(top);
   const wrap = el('div', '', { flex: '1', position: 'relative' });

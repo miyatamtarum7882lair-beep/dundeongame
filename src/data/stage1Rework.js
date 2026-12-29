@@ -18,20 +18,6 @@ export const STAGE1_REWORK_CFG = {
   plumpGal: { flow: 'sudden', after: { chance: 0.8, thrill: 20, range: 4, boost: 0.15 } }                          // ときめきが移る：まわりの子の吸う量 ×(1 + boost × k)
 };
 
-// ---- 主人公の頭の上の札（2026-11-23。その子の内部値を見せる。ui/worldOverlays.js の drawHeroBadges） ----
-//   key：girlMeters の名前／label：札の言葉／max：満タン（B.girls の値の名前）／show：見せる条件（無ければ 0 より大きいとき）
-//   count：数で見せる（印・審判）。full：満タンのときの言葉
-export const HERO_BADGES = [
-  { key: 'kissDevil.mark', species: 'kissDevil', label: '唇の印', color: '#ff4f9a', count: true, max: (B) => B.girls.kissDevil.mark.max, full: '動けない' },
-  { key: 'thiefChan.kamo', species: 'thiefChan', label: 'カモ度', color: '#ff9933', max: (B) => B.girls.thiefChan.kamo.max, full: 'カモ認定' },
-  { key: 'peachGal.melt', species: 'peachGal', label: 'とろけ', color: '#ff9fd0', max: (B) => B.girls.peachGal.melt.max },
-  { key: 'jitoMaid.watch', species: 'jitoMaid', label: '観察', color: '#9fe3ff', count: true, max: (B) => B.girls.jitoMaid.watch.max, full: '記録完了' },
-  { key: 'sweetOnee.relief', species: 'sweetOnee', label: '安心', color: '#ffd6ec', max: (B) => B.girls.sweetOnee.relief.max, full: 'いい子' },
-  { key: 'fallenSister.count', species: 'fallenSister', label: '審判まで', color: '#b48aff', count: true, max: (B) => B.girls.fallenSister.count.start, show: (run) => Boolean(run.sisterCounting), countdown: true },
-  { key: 'fallenDancer.fever', species: 'fallenDancer', label: '熱狂', color: '#ffb347', max: (B) => B.girls.fallenDancer.fever.max, full: '虜' },
-  { key: 'bustSuccubus.addict', species: 'bustSuccubus', label: 'おっぱい中毒', color: '#ff5fa0', max: (B) => B.girls.bustSuccubus.addict.max, full: 'おっぱい負け' }
-];
-
 // ---- その子の持ち味が満ちたとき、その子のウェブが育つ（2026-11-23。combatGirls.js の setMeter から。1 階に 1 回） ----
 //   at：この値を越えたら（countdown：この値まで下がったら）／points：その子のウェブに入る点
 export const STAGE1_WEB_MILESTONES = {

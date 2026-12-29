@@ -1,6 +1,7 @@
 // File: src/core/synth/first18.js
 // 合成音（core/enemySynth.js）：はじめの 18 体（前半）
 import { whoosh, tone, chime, noise, sparkle, vib, smack, glass, pad, heartbeat, boing, slosh, bubble, syllables, breath, hum, suckReal } from '../synthParts.js';
+import { ebb, pullIn, wind } from './real.js';
 import { sputter, leakOut, wetBits, roomTail, insultGiggleLite, giggle } from './parts.js';
 
 export const FIRST9_SYNTH = {
@@ -72,12 +73,6 @@ export const FIRST9_SYNTH = {
     noise(rig, { filter: 'lowpass', f0: 700, f1: 300, dur: 0.35, gain: 0.12, attack: 0.08 });
     chime(rig, { f: 1568, start: 0.15, dur: 0.6, gain: 0.05 });
   },
-  // グラマーバニーさん：ぱふっ（柔らかく弾む）
-  pafuBounce(rig) {
-    noise(rig, { filter: 'lowpass', f0: 600, f1: 250, dur: 0.16, gain: 0.26, attack: 0.01 });
-    tone(rig, { f0: 140, f1: 90, dur: 0.18, gain: 0.2, attack: 0.01 });
-    boing(rig, { start: 0.04, f0: 220, f1: 160, dur: 0.24, gain: 0.08 });
-  },
   // ぎゅ〜っと締める
   squeezeHug(rig) {
     noise(rig, { filter: 'lowpass', f0: 300, f1: 700, q: 1, dur: 0.6, gain: 0.2, attack: 0.3 });
@@ -93,19 +88,19 @@ export const FIRST9_SYNTH = {
   },
   // 必殺技で吸い取られる：低いうなり・吸い込む逆さの風・不協和の下降（悪魔が魂をすする）
   demonSteal(rig) {
-    vib(rig, { type: 'sawtooth', f0: 82, f1: 55, dur: 1.4, gain: 0.16, attack: 0.08, vibHz: 7, vibDepth: 6, release: 0.5 });
-    vib(rig, { type: 'sawtooth', f0: 116, f1: 78, dur: 1.4, gain: 0.1, attack: 0.1, vibHz: 5.5, vibDepth: 5, release: 0.5 });   // 三全音（悪魔の音程）
-    whoosh(rig, { dur: 1.0, f0: 3200, f1: 260, gain: 0.22, q: 1.6 });   // 吸い込む
-    noise(rig, { filter: 'lowpass', f0: 300, f1: 90, dur: 1.2, gain: 0.18, attack: 0.3 });
-    suckReal(rig, { start: 0.1, dur: 0.85, gain: 0.1, s: 0.8, pitch: 0.8 });   // 2026-12-29：下がっていく合成音をやめた
+    // 2026-12-29：ブザーのような低い合成音をやめた。空気ごと引きずりこまれて、ごっそり抜ける
+    pullIn(rig, { dur: 1.0, gain: 0.17, s: 0.85, pitch: 0.78 });
+    wind(rig, { start: 0.05, dur: 0.95, gain: 0.12, rate: 0.5, rateTo: 0.9, lp: 700, lpTo: 2600, attack: 0.7 });
+    tone(rig, { type: 'sine', f0: 58, f1: 34, start: 0.95, dur: 0.6, gain: 0.4, attack: 0.006 });
+    ebb(rig, { start: 0.95, dur: 0.7, gain: 0.12, pitch: 0.8, low: 0 });
     heartbeat(rig, { start: 1.0, gain: 0.5 });
   },
   // 吸い取った力を、自分のものにする：暗い和音が持ち上がり、低いくすくす笑い
   demonAbsorb(rig) {
     // 2026-12-29：四つの合成音がせり上がるのをやめて、低い空気のうねりと、吸い上げに
-    noise(rig, { filter: 'lowpass', f0: 130, f1: 480, q: 1.8, dur: 0.92, gain: 0.26, attack: 0.6 });
-    suckReal(rig, { start: 0.08, dur: 0.8, gain: 0.11, s: 0.8, pitch: 0.85 });
-    chime(rig, { f: 233, start: 0.6, dur: 1.4, gain: 0.1, bright: 1.6 });   // 低い鐘ひとつ
+    noise(rig, { filter: 'lowpass', f0: 130, f1: 480, q: 1.8, dur: 0.92, gain: 0.13, attack: 0.6 });
+    pullIn(rig, { start: 0.04, dur: 0.84, gain: 0.14, s: 0.8, pitch: 0.85 });
+    heartbeat(rig, { start: 0.82, gain: 0.34 });   // 奪った力が、その子の胸で鳴る（2026-12-29：低い鐘をやめた）
     giggle(rig, { start: 0.9, n: 4, f: 230, gain: 0.05 });   // ふふふ……
     noise(rig, { filter: 'bandpass', f0: 900, f1: 220, q: 2, start: 0.55, dur: 0.6, gain: 0.08 });
   },
@@ -114,17 +109,6 @@ export const FIRST9_SYNTH = {
     tone(rig, { type: 'triangle', f0: 130, f1: 48, dur: 0.3, gain: 0.42, attack: 0.004 });
     noise(rig, { filter: 'lowpass', f0: 700, f1: 200, dur: 0.22, gain: 0.26, attack: 0.004 });
     boing(rig, { start: 0.05, f0: 200, f1: 140, dur: 0.3, gain: 0.1 });
-  },
-  // 太もものむにゅっとした圧
-  thighSquish(rig) {
-    noise(rig, { filter: 'lowpass', f0: 450, f1: 900, q: 1.5, dur: 0.45, gain: 0.22, attack: 0.15 });
-    vib(rig, { f0: 175, dur: 0.45, gain: 0.06, attack: 0.15, vibHz: 7, vibDepth: 5 });
-  },
-  // よしよし（なでる衣擦れと、甘い鈴）
-  pamperPat(rig) {
-    noise(rig, { filter: 'highpass', f0: 2000, f1: 3000, dur: 0.15, gain: 0.08, attack: 0.05 });
-    noise(rig, { filter: 'highpass', f0: 2000, f1: 3000, start: 0.2, dur: 0.15, gain: 0.08, attack: 0.05 });
-    chime(rig, { f: 1319, start: 0.3, dur: 0.6, gain: 0.06 });
   },
   // 主人公の力が、女の子に移る（2026-11-23）：①力が抜ける（低い音が沈み、湿った吸いこみが遠ざかる・主人公の遅く弱くなる鼓動）
   //   ②受け渡し（二つの鼓動が重なって入れ替わる）③満ちる（甘い和音が上がり、きらめき・その子の速く明るい鼓動）。params.k（0〜1）：強さ（約 2.2 秒）
@@ -222,27 +206,6 @@ export const FIRST9_SYNTH = {
       tone(rig, { type: 'sine', f0: 180, f1: 60, start: 0.15, dur: 0.4, gain: 0.25, attack: 0.01 });
       [1319, 988, 784].forEach((f, i) => chime(rig, { f, start: 0.25 + 0.08 * i, dur: 0.8, gain: 0.06 }));
     } else chime(rig, { f: 1568, start: 0.14, dur: 0.4, gain: 0.05 });
-  },
-  // 拾ったこぼれを、女の子が飲み込む（2026-11-28）：ちゅるっと口に含んで、喉が鳴る「ゴクッ」。
-  //   params.size（1〜4）：雫が大きいほど、喉の音が低く・深く・長く。大なら「ゴクッ、ゴクン」と二度。特大（4。2026-11-29）は三度。web：能力なら、最後に冷たい鈴
-  spillGulp(rig) {
-    const size = Math.max(1, Math.min(4, rig.params?.size ?? 1));
-    const k = Math.min(1, (size - 1) / 2);   // 0〜1
-    noise(rig, { filter: 'bandpass', f0: 700, f1: 1600, q: 6, dur: 0.1 + 0.04 * size, gain: 0.08 + 0.03 * size, attack: 0.03 });   // ちゅるっ（口に含む）
-    const gulp = (t, g) => {
-      noise(rig, { filter: 'bandpass', f0: 360 - 60 * k, f1: 110, q: 6, start: t, dur: 0.15 + 0.05 * k, gain: 0.4 * g, attack: 0.01 });   // 喉の共鳴
-      tone(rig, { type: 'sine', f0: 105 - 25 * k, f1: 50 - 8 * k, start: t, dur: 0.14 + 0.06 * k, gain: 0.32 * g, attack: 0.005 });   // ゴク（押し下げ。2026-11-29：弱く短く）
-      noise(rig, { filter: 'bandpass', f0: 1800, f1: 1100, q: 3, start: t + 0.005, dur: 0.012, gain: 0.16 * g, attack: 0.0008 });   // コクッ（喉の、短い鳴り）
-      slosh(rig, { start: t + 0.01, dur: 0.12, count: 5 + Math.round(3 * k), lo: 160, hi: 700, gain: 0.08 * g, dense: 0.6 });   // 液が喉を通る
-      tone(rig, { type: 'triangle', f0: 210 - 40 * k, f1: 90, start: t + 0.01, dur: 0.09, gain: 0.12 * g, attack: 0.004 });
-      noise(rig, { filter: 'bandpass', f0: 950, f1: 520, q: 4, start: t + 0.14 + 0.03 * k, dur: 0.04, gain: 0.12 * g, attack: 0.003 });   // 「ッ」
-      noise(rig, { filter: 'lowpass', f0: 280, f1: 80, q: 1, start: t + 0.15, dur: 0.2 + 0.1 * k, gain: 0.12 * g, attack: 0.02 });   // 喉の奥へ落ちていく
-    };
-    gulp(0.1 + 0.03 * size, 0.8 + 0.2 * k);
-    if (size >= 3) gulp(0.5, 0.85);   // 大：ゴクッ、ゴクン
-    if (size >= 4) gulp(0.88, 1);   // 特大：ゴクッ、ゴクッ……ゴクン
-    if (rig.params?.web) [1175, 880, 659].forEach((f, i) => chime(rig, { f, start: 0.45 + 0.1 * i, dur: 0.7, gain: 0.05 }));
-    else chime(rig, { f: 1568 - 300 * k, start: 0.4 + 0.15 * k + (size >= 4 ? 0.45 : 0), dur: 0.35, gain: 0.03 + 0.02 * k });   // 甘い余韻
   },
   // 主人公が拾い戻した：ちゅぽん、と戻ってきて、明るく上がる（スキル・ノードなら、和音も）
   spillRegain(rig) {

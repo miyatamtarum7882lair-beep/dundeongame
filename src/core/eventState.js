@@ -24,16 +24,6 @@ export class EventState extends Emitter {
     this.history = [];            // デバッグ用。直近20件
   }
 
-  // DEFEAT は、ほかのすべてを凍結する
-  get isFrozen() {
-    return this.state === 'DEFEAT';
-  }
-
-  // 軽量手口（取引・香・人質交渉など）は、NONE のときだけ発動できる。ロックは取らない
-  canStartLight() {
-    return this.state === 'NONE';
-  }
-
   // 大イベント中や、その終了待ちのときは、主人公のMPの下限を1にする
   mpFloor() {
     return BIG_EVENTS.has(this.state) || this.pendingClimax ? 1 : 0;

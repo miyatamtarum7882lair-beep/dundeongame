@@ -71,14 +71,6 @@ export function spanAt(map, x, y) {
   return v;
 }
 
-/** 橋の灯（3 マスに 1 つ。橋脚の上）。lightsPersp から */
-export function spanLampAt(map, x, y) {
-  const sp = spanAt(map, x, y);
-  if (!sp) return false;
-  const i = sp.dir === 'ew' ? x : y;
-  return ((i % 3) + 3) % 3 === 1;
-}
-
 /** 床の高さ 0 の橋の床（真上からの絵）。dungeonView.floor3d から */
 export function drawSpanDeck(g, style, sp, x, y, T) {
   if (!canMake()) return;

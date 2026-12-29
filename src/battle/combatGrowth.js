@@ -11,7 +11,7 @@
 //   窓を開けるのは、育つ処理（treeGain など）より前に呼ぶこと
 import { treeMul } from './skillTree.js';
 import { enemyLevelDrainMul } from './drainLevel.js';
-import { webStatus, webStatusText, webMoved } from '../ui/webProgress.js';
+import { webStatus, webStatusText, webMoved } from './webProgress.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 const pctUp = ([b, a]) => Math.round((a / Math.max(1e-6, b) - 1) * 100);

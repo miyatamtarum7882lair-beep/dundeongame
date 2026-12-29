@@ -7,7 +7,9 @@
 //     isle 拠点の星空の浮島（2026-12-28。床・空・行は view/isleView.js）
 //     A 天候・時刻・光（無ければ null）・openAir 外・skyOn 空が見える・RL マップの作りこみ（ui/dungeonRealism.js の realismOf）
 //     hr 主人公のマス（なめらか）・cellarK 地下にいる度合い（0〜1）・RH 1 段の高さ・WH 壁の高さ・bd 床の絵の四角・xa…yb 描くマスのはんい
-import { levelH, liftAt, stairAt } from '../../dungeon/levels.js';
+import { levelH, liftAt, stairAt, underAt } from '../../dungeon/levels.js';
+import { tileFeet } from '../../dungeon/gridMath.js';
+import { clamp01, smooth } from '../../core/util.js';
 import { viewZoom } from '../viewZoom.js';
 import { persp } from '../perspective.js';
 import { glFx } from '../glScene.js';
@@ -90,33 +92,31 @@ export const frameMethods = {
     this._softDim = Boolean(A);   // 見えていない所の暗さは、あとでまとめて、なめらかに（drawFloorAtmos）
   },
 
-  /** カメラ：主人公の足もとを見る。高い所・地下では、カメラもついていく */
+  /**
+   * カメラ：主人公の足もとを、いつも同じ近さ・同じ角度で見る。高い所・地下では、カメラごと上下する（2026-12-29 作り直し）
+   *   前は、地下だけカメラを近く・低くしていて、下りるあいだに、主人公と物の大きさが 2 倍に変わっていた。台の上でも、1 段ぶんだけカメラが遅れていた。
+   *   見た目の高さ（段の坂・梯子・落下の途中。unitLift）についていくので、マスの境目で跳ねない。追いつく速さは秒で決める（コマ数で変わらない）
+   */
   followHero(F) {
     const { exp, map, T, PC, lw, lh, camX, camY, p } = F;
-    const hr = F.hr = exp.hero ? this.poseOf(exp.hero, p, map) : { x: map.w / 2, y: map.h / 2 };
-    // 2026-12-02：地下室・下り階段では、カメラも下りる（なめらかに）。cellar：地下室の見え方（上の階を透かす）
-    const heroLift = exp.hero && map.height ? hr.lift ?? liftAt(map, exp.hero.tx, exp.hero.ty, PC) : 0;   // hr.lift：梯子の途中・落ちている途中（2026-12-28）
-    // 2026-12-18：高い塔・空中回廊の上（2 段より高い所）でも、見る先がついて上がる（前は、塔の上の主人公が画面の上の端で切れていた）。1 段の台はそのまま
-    const RHc = map.height ? levelH(map, PC) : 0;
-    const want = heroLift < 0 || map.castleHalls ? heroLift : heroLift > RHc * 1.01 ? heroLift - RHc : 0;   // 淫魔城の大階段（2026-12-05）：上るときも、カメラがついて上がる
-    this.camLift = this.camLift == null || this.camLiftMap !== map ? want : this.camLift + (want - this.camLift) * 0.12;
+    const hero = exp.hero;
+    const hr = F.hr = hero ? this.poseOf(hero, p, map) : { x: map.w / 2, y: map.h / 2 };
+    const lift = this.heroLift = hero && map.height ? this.unitLift(map, { unit: hero, feet: tileFeet(hr.x, hr.y, T), ...(hr.lift != null ? { pose: hr } : {}) }) : 0;
+    const cut = this.camLift == null || this.camLiftMap !== map;   // 階が変わった：すぐに、その高さへ
+    const dt = cut ? 0 : Math.min(0.1, Math.max(0, F.time - (this.camLiftAt ?? F.time)));
+    const near = (now, to, sec) => (cut ? to : now + (to - now) * (1 - Math.exp(-dt / sec)));
+    this.camLift = near(this.camLift, lift, PC.liftFollowSec ?? 0.07);
     this.camLiftMap = map;
-    const basement = this.B.relief?.basement;
-    const cellar = exp.hero && map.height && !map.castleHalls ? map.heightAt(exp.hero.tx, exp.hero.ty) <= (basement?.viewAt ?? -2) : false;
-    const cellarK = this.cellarK = F.cellarK = (this.cellarK ?? 0) + ((cellar ? 1 : 0) - (this.cellarK ?? 0)) * 0.15;
-    // 見る先を、沈んだ足もとが映る位置へ（カメラの高さは変えない。演出の位置 combat.body と同じ「高さ → 北への量」で）
-    // 2026-12-03：地下室では、カメラを近く・低く（閉じこめられた感じ）。奥もあまり見えない。cellarK でなめらかに
-    const CV = basement?.view;
-    const ck = CV ? cellarK : 0;
-    const mix = (k, d) => (PC[k] ?? d) + ((CV?.[k] ?? PC[k] ?? d) - (PC[k] ?? d)) * ck;
-    let PCv = ck > 0.01 ? { ...PC, height: mix('height', 300), dist: mix('dist', 380), focal: mix('focal', 700), ahead: Math.round(mix('ahead', 12)), targetY: mix('targetY', 0.66) } : PC;
+    this.camLiftAt = F.time;
+    // 地下にいる度合い（0〜1）：上の階を、下りた深さのぶんだけ透かす。掘った地下（map.under）だけ。すり鉢・窪地は、まわりが見えたまま
+    const [from, to] = PC.underFade ?? [0.4, 4];   // 何段下りたら、透けはじめる・すっかり地下になるか
+    const deep = hero && underAt(map, Math.round(hr.x), Math.round(hr.y)) ? smooth(clamp01((-lift / levelH(map, PC) - from) / (to - from))) : 0;
+    this.cellarK = F.cellarK = near(this.cellarK ?? 0, deep, PC.liftFollowSec ?? 0.07);
     const lookX = hr.x * T + T / 2 - camX, lookY = hr.y * T + T * 0.6 - camY;
-    if (F.isle) PCv = { ...PCv, ahead: Math.max(PCv.ahead ?? 12, map.h) };   // 浮島：島の端まで、いつも見渡せる
-    persp.setup(PCv, lw, lh, lookX, lookY, T);
-    // 下りた床へ：前は、カメラの高さは変えずに見る先を北へずらしていた。地下室の中（ck）では、カメラごと床まで下りる（近くなる）
-    // 2026-12-18：高い所では、カメラごと上がる（見る先だけ上げると、主人公がカメラに近づいて大きく映った）。淫魔城の大階段（2026-12-05）も、段の高さへ
-    const liftK = map.castleHalls || this.camLift > 0 ? 1 : ck;
-    if (Math.abs(this.camLift) > 0.5) persp.setup(PCv, lw, lh, lookX, lookY - ((1 - liftK) * this.camLift) / Math.max(0.2, persp.heightK()), T, liftK * this.camLift);
+    const PCv = F.isle ? { ...PC, ahead: Math.max(PC.ahead ?? 12, map.h) } : PC;   // 浮島：島の端まで、いつも見渡せる
+    viewZoom.base = Math.abs(this.camLift) > 0.01 ? this.camLift : 0;
+    viewZoom.underK = this.cellarK;
+    persp.setup(PCv, lw, lh, lookX, lookY, T, viewZoom.base);
     this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
     this._heroBox = null;   // 主人公の姿の窓（主人公を描くときに決まる。heroWindowDraw）
     persp.on = true;

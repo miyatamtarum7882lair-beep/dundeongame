@@ -6,7 +6,8 @@
 //   ・中央：盾・剣・王冠の紋章
 //   ・吸われた（view の lost）：割れて空になった台座に、桃色のしみと垂れ。つながる糸はちぎれて垂れ下がる。
 //     吸われた割合（view.lostRatio）が大きいほど、金はくすみ、盤は桃色のもやに侵され、紋章にひびが入る（落差）
-import { layoutFor, webNodeInfo, nodeRadius, drawIcon } from './webDraw.js';
+import { nodeRadius, drawIcon } from './webDraw.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 import { seeded, nowSec } from '../core/util.js';
 
 const GOLD = '#ffcf5a';

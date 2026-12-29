@@ -119,7 +119,7 @@ for (const id of WITH_BOSS) {
   assert.equal(exp.ambushes.length, 0, `${id}：挟み撃ちの通路は無い`);
   assert.equal(exp.waveQueue.length, 0, `${id}：あとから来る子は、待っていない`);
   const others = exp.units.filter((u) => u.kind === 'enemy' && !u.boss && !u.companionOf && !u.elite);
-  assert.ok(others.length <= C.guards + 2, `${id}：まわりの子は少ない（${others.length} 人・上限 ${C.guards}）`);
+  assert.ok(others.length <= C.guards + C.perchMax, `${id}：まわりの子は少ない（${others.length} 人・上限 ${C.guards}＋回廊 ${C.perchMax}）`);
   // 遠いあいだは、自分の場所で待つ（離れていたら、戻る）
   if (Math.max(Math.abs(h.tx - G.seat.x), Math.abs(h.ty - G.seat.y)) > C.wakeRange) {
     assert.equal(exp.bossSeatTurn(boss), true, `${id}：遠いあいだは、待つ`);

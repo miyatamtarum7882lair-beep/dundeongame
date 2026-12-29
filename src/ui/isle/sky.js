@@ -29,7 +29,6 @@ function art(key, w, h, paint) {
   cache.set(key, c);
   return c;
 }
-export const isleArt = art;
 
 /** 雲の帯 1 本：もくもくの上のふち・下は透けて消える。左右はつながる。lv：0 手前〜3 奥（奥ほど、空の色に近い） */
 function cloudBand(L, A, v, lv) {

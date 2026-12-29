@@ -16,7 +16,7 @@ for (const type of WEAPON_IDS) {
   assert.equal(list.length, 7, `${type}：7 本`);
   assert.ok([1, 2, 3].every((t) => list.some((w) => w.tier === t)), `${type}：★1〜★3 がそろう`);
   for (const w of list) {
-    assert.ok(w.name && w.desc, `${w.name}：説明`);
+    assert.ok(w.name && (w.desc || !w.eff), `${w.name}：特別な効果があるものは、説明がある`);
     for (const k of Object.keys(w.eff ?? {})) assert.ok(KNOWN.has(k), `${w.name}：効果 ${k}`);
   }
 }

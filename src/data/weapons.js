@@ -5,36 +5,32 @@
 //   拠点の強化「◯の熟練」（mastery_*）の段ごとに、武器技をはじめから高いレベルで持つ（2026-11-24）。
 export const WEAPON_IDS = ['sword', 'fist', 'spear', 'bow', 'staff'];
 
+//   cells：届くマスの図（ui/reachArt.js）。[横, 手前から奥へ]。far：2 マス先・line：まっすぐ先まで（splash：当たった子のまわりにも）
 export const WEAPON_INFO = {
   sword: {
     glyph: '剣', color: '#fff0b2', unlock: null,
-    reach: '正面と斜め前の 3 マス',
-    style: '万能。連撃で押し切る',
-    trait: '連撃が続くほど、一撃ごとに強くなる'
+    reach: '前の 3 マス', cells: { near: 3 },
+    trait: '連撃が続くほど強い'
   },
   fist: {
     glyph: '拳', color: '#ffd7aa', unlock: 'unlockFist',
-    reach: '正面の 1 マス',
-    style: '一撃が重い。チャームポイントに触れてしまう危うさと隣り合わせ',
-    trait: '触れてしまっても、連撃は止まらない（そのときのダメージは無い）'
+    reach: '正面の 1 マス', cells: { near: 1 },
+    trait: '一撃が重い。ときどき、胸などに触れてしまう'
   },
   spear: {
     glyph: '槍', color: '#bfe6ff', unlock: 'unlockSpear',
-    reach: '前 3 マス ＋ 正面 2 マス先',
-    style: '間合いを保つ。近寄らせない',
-    trait: '2 マス先の子には強く当たり、ときどき 1 マス押し返す'
+    reach: '前の 3 マスと、2 マス先', cells: { near: 3, far: true },
+    trait: '2 マス先に強い。ときどき押し返す'
   },
   bow: {
     glyph: '弓', color: '#c8f7a8', unlock: 'unlockBow',
-    reach: '向いている方向の直線（いちばん手前の 1 体）',
-    style: '遠くから射る。寄られると弱い',
-    trait: '離れているほど強い。隣の子には弱い'
+    reach: 'まっすぐ先の 1 体', cells: { line: true },
+    trait: '遠いほど強い。隣には弱い'
   },
   staff: {
     glyph: '杖', color: '#d9b8ff', unlock: 'unlockStaff',
-    reach: '向いている方向の直線（最初の 1 体で弾ける）',
-    style: '遠くから撃つ。当たった子のまわりにも弾ける',
-    trait: '当たった子のまわりにも弾ける。触れてしまうことが無い'
+    reach: 'まっすぐ先の 1 体と、そのまわり', cells: { line: true, splash: true },
+    trait: '触れてしまわない'
   }
 };
 

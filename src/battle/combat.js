@@ -483,11 +483,6 @@ export class Combat extends Emitter {
     Object.assign(this.save.currentRun, { trapCage: null, trapPit: null, trapChain: null });   // 罠（2026-12-01。combatTrapHarvest.js）は、階をまたがない
   }
 
-  /** 記録のログ（画面の流れる文字）。minor：小さく */
-  noteLog(text, minor = false) {
-    this.emit('log', minor ? 'noteMinor' : 'note', { text });
-  }
-
   beginTurn() {
     this.beat = 0;
     this.actedThisTurn = false;

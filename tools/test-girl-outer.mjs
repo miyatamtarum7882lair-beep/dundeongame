@@ -7,7 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { SKILL_TREES } from '../src/data/skillTrees.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
 import { outerNodes, OUTER_NAMES, spillSkillsOfGirl } from '../src/data/girlOuter.js';
-import { layoutFor } from '../src/ui/webDraw.js';
+import { layoutFor } from '../src/data/webLayout.js';
 import { addTreePoints, webOpenCount, WEB_NODE_TOTAL, lapsDone, treeView, webSpillSkills, webSpillAdd, webPickMul, webPickReach } from '../src/battle/skillTree.js';
 
 const ONE = B.skillTree.stageNeed.reduce((a, b) => a + b, 0);

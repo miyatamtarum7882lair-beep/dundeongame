@@ -44,12 +44,6 @@ export const EXTRA_PROPS = {
   allyNook: { name: 'エロ味方の席', hint: '話す（連れていく・一枚絵・ウェブ・浸食）' }   // 2026-12-11：代わりに来たエロ味方の家具（名前は data/lewdAllies.js の nook）
 };
 
-/** 部屋の名前と、魔法陣の行き先の名前 */
-export const BASE_ROOMS = {
-  camp: { name: '夢の入り口（星空の浮島）' },
-  gallery: { name: '面影の間（キャラ設定・回想・図鑑）' }
-};
-
 const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
 
 // ---------------- 星空の浮島 ----------------
@@ -109,7 +103,6 @@ export const PREP_ROW = {
   trainPillar: { x: 4, y: ROW_Y }, webAltar: { x: 6, y: ROW_Y }, upgradeAltar: { x: 8, y: ROW_Y }, levelPotion: { x: 10, y: ROW_Y },
   supplyBox: { x: 14, y: ROW_Y }, weaponRack: { x: 16, y: ROW_Y }, mirror: { x: 18, y: ROW_Y }, board: { x: 20, y: ROW_Y }
 };
-export const POTION_SPOT = PREP_ROW.levelPotion;
 /** 浸食の休憩所（庭のまん中。浸食 2〜） */
 export const CANOPY = { x: 19, y: 17, w: 3, h: 2 };
 /** 恋人ねこちゃんの、いつもの場所（勇者の東屋の前） */

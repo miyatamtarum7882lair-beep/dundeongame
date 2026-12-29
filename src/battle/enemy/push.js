@@ -213,7 +213,7 @@ export const enemyPushMethods = {
         case 'statusAdd': {
           const st = STATUSES[ev.id];
           this.emit('log', 'statusAdd', { status: st.name, turns: ev.turns });
-          if (Date.now() - (this.statusSeAt ?? 0) > 1200) { this.statusSeAt = Date.now(); this.emit('se', { id: 'statusAfflict', delay: 0.3, gain: 0.8 }); }   // 2026-12-11：状態異常が付いた音（前は無音。core/lossSynth.js）
+          if (Date.now() - (this.statusSeAt ?? 0) > 1200) { this.statusSeAt = Date.now(); this.emit('se', { id: 'statusAfflict', delay: 0.3, gain: 0.8, params: { id: ev.id } }); }   // 2026-12-11：状態異常が付いた音（前は無音。core/lossSynth.js）
           this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: hh.y - 70, text: st.name, color: st.color, size: 22, ...this.debuffAnchor() });
           if (st.mult?.attack < 1 && e?.kind === 'enemy') {   // 攻撃力を下げる状態（脱力）：攻撃力のゲージを搾り取る演出（2026-12-12。ui/statSqueezeFx.js）
             const part = SKILL_DEFS[skillId]?.attr && SKILL_DEFS[skillId].attr !== 'all' ? SKILL_DEFS[skillId].attr : ENEMIES_BY_ID[e.speciesId]?.attr;
@@ -237,6 +237,7 @@ export const enemyPushMethods = {
         }
         case 'statusEnd':
           this.emit('log', 'statusEnd', { status: STATUSES[ev.id]?.name ?? ev.id });
+          if (!this.bound && Date.now() - (this.statusLiftAt ?? 0) > 1500) { this.statusLiftAt = Date.now(); this.emit('se', { id: 'statusLift', delay: 0.15, gain: 0.8 }); }   // ほうっと、息をつく（2026-12-29）
           break;
         case 'skillEvolved': {
           const unit = e && e.speciesId === ev.raceId ? e : null;

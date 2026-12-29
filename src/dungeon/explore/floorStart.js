@@ -210,9 +210,10 @@ export const floorStartMethods = {
   placePerchers(gen) {
     const H = this.B.mansionHeight;
     for (const u of this.units) if (u.kind === 'enemy' && this.map.onBalcony?.(u.tx, u.ty) && Math.random() < (H?.perchChance ?? 0.6)) u.perch = true;
+    const most = Math.min(H?.perchMax ?? 3, this.bossFloorCfg()?.perchMax ?? 9);   // ボスの階は、少なめに（2026-12-29）
     let added = 0;
     for (const p of [...gen.mansion.perch].sort(() => Math.random() - 0.5)) {
-      if (added >= (H?.perchMax ?? 3)) break;
+      if (added >= most) break;
       if (Math.random() >= (H?.perchSpawn ?? 0.25) || this.unitAt(p.x, p.y)) continue;
       const sp = gen.enemySpawns?.[Math.floor(Math.random() * Math.max(1, gen.enemySpawns.length))]?.species;
       const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;

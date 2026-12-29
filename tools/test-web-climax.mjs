@@ -7,7 +7,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { addTreePoints, webPoints, treeView } from '../src/battle/skillTree.js';
-import { webSnapshot } from '../src/ui/webProgress.js';
+import { webSnapshot } from '../src/battle/webProgress.js';
 
 globalThis.Path2D ??= class { addPath() {} };   // 絵の形（ui/fxShapes.js）は、Node には無い。描かないので、空でよい
 const { WebClimaxTrack } = await import('../src/ui/webClimax.js');

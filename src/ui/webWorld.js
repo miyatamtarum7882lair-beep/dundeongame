@@ -11,7 +11,8 @@ import { el } from './uiKit.js';
 import { LINEAGES, LINEAGE_IDS, LINEAGE_CORES, formationSize, formationName } from '../data/lineages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { treeView, webOpenCount, lineageCoreLevel, WEB_NODE_TOTAL, linkReadyOf } from '../battle/skillTree.js';
-import { drawWeb, hitWebNode, webNodeInfo, layoutFor, drawIcon, ICON_LABEL } from './webDraw.js';
+import { drawWeb, hitWebNode, drawIcon } from './webDraw.js';
+import { webNodeInfo, layoutFor, ICON_LABEL } from '../data/webLayout.js';
 import { webShapeOf, shapeRadius } from '../data/webShapes.js';
 import { buildWorldLayout, WEB_GROUPS, WEB_GROUP_IDS } from '../battle/webWorldLayout.js';
 import { getIdleSheet, idleLoading, pickFrame, drawFrame } from './spriteSheet.js';
@@ -25,9 +26,6 @@ import { seeded } from '../core/util.js';
 //   ・3 人のすき間に「三つ結び」。系統の真ん中（かんむり）も、すき間の 1 つ
 //   子を足す・消す：data/lineages.js の members（系統の外の子は webWorldLayout.js の WEB_GROUPS）を変えるだけ
 
-// 2 層の切り替え（カメラの倍率）：LAYER_FADE の間で、だんだん 1 層目 → 2 層目に変わる（2026-12-12）。まん中が LAYER2_ZOOM
-//   右上の「1 層目を表示」「2 層目を表示」で、拡大しなくても切りかえられる（ホイールで拡大縮小すると、倍率まかせに戻る）
-export const LAYER2_ZOOM = 0.2;
 const LAYER_FADE = [0.14, 0.27];
 const smooth01 = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 // 1 層目の大きさ（世界の単位。ウェブどうしの間はおよそ 1150）
@@ -54,7 +52,7 @@ function bondDesc(j, B) {
   const K = B?.link?.bond ?? {};
   const pct = (v) => Math.round(((v ?? 1) - 1) * 100);
   const same = ENEMIES_BY_ID[j.a.id]?.attr && ENEMIES_BY_ID[j.a.id]?.attr === ENEMIES_BY_ID[j.b.id]?.attr;
-  const base = `${ENEMIES_BY_ID[j.a.id]?.name ?? ''}と${ENEMIES_BY_ID[j.b.id]?.name ?? ''}が、2 人とも主人公から ${K.range ?? 2} マス以内にいると、2 人の吸う量 +${pct(same ? K.sameAttrMul : K.mul)}%${same ? '（同じ部位の重ね責め）' : ''}。2 人そろって拘束していると、さらに +${pct(K.bothBindMul)}%`;
+  const base = `${ENEMIES_BY_ID[j.a.id]?.name ?? ''}と${ENEMIES_BY_ID[j.b.id]?.name ?? ''}が、2 人とも ${K.range ?? 2} マス以内にいると、2 人の吸う量 +${pct(same ? K.sameAttrMul : K.mul)}%${same ? '（同じ部位の重ね責め）' : ''}。2 人そろって拘束していると、さらに +${pct(K.bothBindMul)}%`;
   if (j.kind === 'pairLink') return `${base}。主人公をはさんで向かい合うと「${j.pair}」（行動予告の挟み撃ち）`;
   if (j.kind === 'lineageLink') return `${base}。同じ系統：まわり 8 マスに${LINEAGES[j.lineage].name}が 2 人以上いると連携、${formationSize(j.lineage)} 人そろうと陣形`;
   return base;
@@ -620,7 +618,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
         return [`${placeName(h.place)}：「${node?.name ?? '？'}」${got ? '（開いた）' : ''}`, b === 'core' ? '中央（枝がぜんぶ伸びきると開く）' : `${A?.labels?.[b] ?? b}の ${Number(i) + 1} 段目`, node?.desc ?? ''];
       }
       return [`${placeName(h.place)}（${sec.name}）`, `開いたノード ${pr.open} / ${pr.total}`,
-        h.place.kind === 'fallenAlly' ? 'さらわれた仲間が堕ちた姿。サキュバスに献上するたびに伸びる（祭壇では織り直せない）' : '誘惑に乗るたび・目の前で果てるたびに伸びる（祭壇では織り直せない）', zoomHint];
+        h.place.kind === 'fallenAlly' ? '献上するたびに伸びる。祭壇では織り直せない' : '誘惑に乗る・目の前で果てるたびに伸びる。祭壇では織り直せない', zoomHint];
     }
     if (!isGirlPlace(h.place)) return [placeName(h.place)];
     if (h.type === 'web') {

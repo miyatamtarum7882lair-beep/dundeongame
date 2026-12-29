@@ -11,6 +11,7 @@ import { GIRL_ATTACK_SYNTH as GA } from './girlAttackSynth.js';
 import { ENEMY_SYNTH as ES } from './enemySynth.js';
 import { clamp01 } from './util.js';
 import { jit, wetBits, skinHit, roomTail, chupo, munyu, dosun, shiko, gyuu, dochu, giggle } from './synth/parts.js';
+import { ebb, fizz, pullIn } from './synth/real.js';
 
 const ATTR_PITCH = { mouth: 1.12, bust: 0.82, hip: 0.7, foot: 1.0, hand: 1.25, thigh: 0.9, all: 1 };
 
@@ -27,6 +28,7 @@ export function gulpReal(rig, { start = 0, g = 1, k = 0.5 } = {}) {
   slosh(rig, { start: t + 0.05, dur: 0.1, count: 4, lo: 160, hi: 650, gain: 0.05 * g, dense: 0.5 });
   noise(rig, { filter: 'bandpass', f0: 1100, f1: 650, q: 4, start: t + 0.17 + 0.04 * k, dur: 0.035, gain: 0.1 * g, attack: 0.003 });   // ④っ
   noise(rig, { filter: 'lowpass', f0: 260, f1: 80, q: 1, start: t + 0.18, dur: 0.2 + 0.1 * k, gain: 0.1 * g, attack: 0.02 });
+  fizz(rig, { start: t + 0.06, dur: 0.16 + 0.08 * k, gain: 0.06 * g, rate: 0.6 - 0.1 * k });   // 2026-12-29：のどを流れていく（本物の泡の録音）
 }
 
 /** 柔らかい肉が押しつぶされる粘り（唇の粒を低く）。s：柔らかさ */
@@ -166,14 +168,13 @@ export const VISCERAL_SYNTH = {
   },
   megaDrain(rig) {
     // 吸い上げのうねり（本物の吸い付きを長く）＋ 低いうねり
-    suckReal(rig, { dur: 1.4, gain: 0.12, s: 0.9, pitch: 0.92 });
-    noise(rig, { filter: 'lowpass', f0: 400, f1: 900, q: 1.2, dur: 1.6, gain: 0.18, attack: 0.3 });
+    pullIn(rig, { dur: 1.62, gain: 0.13, s: 0.9, pitch: 0.92 });
+    noise(rig, { filter: 'lowpass', f0: 400, f1: 900, q: 1.2, dur: 1.6, gain: 0.08, attack: 0.3 });
     const gulps = [0.2, 0.55, 0.85, 1.1, 1.3, 1.46];
     gulps.forEach((t, i) => gulpReal(rig, { start: t, g: 0.75 + 0.05 * i, k: 0.4 + 0.1 * i }));
     tone(rig, { type: 'sine', f0: 70, f1: 30, start: 1.7, dur: 0.7, gain: 0.45, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, q: 1, start: 1.7, dur: 0.6, gain: 0.28, attack: 0.004 });
+    ebb(rig, { start: 1.7, dur: 0.95, gain: 0.17, low: 0 });
     hum(rig, { start: 1.75, dur: 0.6, f: 240, bend: 0.86, gain: 0.03, shape: 'u', breathy: 0.8 });   // ふぅ……ん♡
-    chime(rig, { f: 196, start: 1.85, dur: 1.5, gain: 0.09, bright: 0.8 });
     heartbeat(rig, { start: 2.0, gain: 0.55 });
   },
 
@@ -421,9 +422,8 @@ Object.assign(VISCERAL_SYNTH, {
 
 /** 引きずり出される吸い上げ（ずるるっ）：帯域が上がっていく（体の奥から、口のほうへ）＋本物の吸い付きの粒 */
 function pullOut(rig, { start = 0, dur = 0.3, g = 1, pitch = 1 } = {}) {
-  noise(rig, { filter: 'bandpass', f0: jit(260 * pitch), f1: jit(1700 * pitch), q: 4.2, start, dur, gain: 0.16 * g, attack: dur * 0.7 });
-  noise(rig, { filter: 'lowpass', f0: 180 * pitch, f1: 520 * pitch, q: 2.4, start, dur: dur * 0.9, gain: 0.14 * g, attack: dur * 0.5 });
-  grains(rig, { src: 'suck', at: 'active', start: start + dur * 0.15, dur: dur * 0.8, count: 2 + Math.round(2 * g), len: [0.06, 0.11], rate: [0.7 * pitch, 0.95 * pitch], gain: 0.09 * g });
+  pullIn(rig, { start, dur, gain: 0.13 * g, s: 0.45, pitch: 0.92 * pitch });   // 2026-12-29：つながった、本物の吸いこむ音
+  noise(rig, { filter: 'lowpass', f0: 180 * pitch, f1: 520 * pitch, q: 2.4, start, dur: dur * 0.9, gain: 0.08 * g, attack: dur * 0.5 });
   slosh(rig, { start: start + dur * 0.35, dur: dur * 0.6, count: 3 + Math.round(3 * g), lo: 260, hi: 1100, gain: 0.035 * g, dense: 0.55 });
 }
 
@@ -436,7 +436,7 @@ Object.assign(VISCERAL_SYNTH, {
     const L = 0.16 + 0.16 * b;
     pullOut(rig, { dur: L, g: 0.7 + 0.5 * b, pitch: p });
     tone(rig, { type: 'sine', f0: 96 * p, f1: 44, start: L * 0.6, dur: 0.22 + 0.1 * b, gain: 0.16 + 0.1 * b, attack: 0.01 });   // 抜けていく、低い沈み
-    noise(rig, { filter: 'bandpass', f0: 1900 * p, f1: 520, q: 1.3, start: L * 0.7, dur: 0.28 + 0.14 * b, gain: 0.07 + 0.03 * b, attack: 0.03 });   // すぅっ……と、力が抜ける（2026-12-29：下りていく音階をやめた）
+    ebb(rig, { start: L * 0.75, dur: 0.3 + 0.2 * b, gain: 0.05 + 0.035 * b, pitch: p, low: 0 });   // すぅっ……と、力が抜ける（2026-12-29：下りていく音階をやめた）
     if (b > 0.55) gulpReal(rig, { start: L + 0.12, g: 0.45 + 0.4 * (b - 0.55), k: b });   // 多く吸われた：向こうで、飲みこむ
   },
 
@@ -449,7 +449,6 @@ Object.assign(VISCERAL_SYNTH, {
     // ① 溜め：吸い上げが、だんだん強く・高く（抜かれる寸前）
     const S = 0.3 + 0.08 * m;
     pullOut(rig, { dur: S, g: 1.1 + 0.3 * m, pitch: p });
-    noise(rig, { filter: 'bandpass', f0: 500, f1: 2600, q: 7, dur: S, gain: 0.07, attack: S * 0.9 });   // 細く上がる笛（張りつめる）
     // ② ぽんっ：抜かれた瞬間（唇が離れる本物の粒・こもった破裂・ごく低い沈み）
     grains(rig, { src: 'smack', start: S, dur: 0.005, count: 1, len: [0.05, 0.08], rate: [0.62, 0.78], gain: 0.26, filter: 'bandpass', f: 1300, q: 0.8 });
     tone(rig, { type: 'sine', f0: 640, f1: 190, start: S, dur: 0.09, gain: 0.16, attack: 0.002 });
@@ -462,8 +461,7 @@ Object.assign(VISCERAL_SYNTH, {
       tone(rig, { type: 'sine', f0: 112 - 8 * i, f1: 50, start: t, dur: 0.12, gain: 0.26 - 0.02 * i, attack: 0.003 });
       noise(rig, { filter: 'lowpass', f0: 620 - 60 * i, f1: 160, q: 1.2, start: t, dur: 0.08, gain: 0.15, attack: 0.002 });
     }
-    noise(rig, { filter: 'bandpass', f0: 2400, f1: 320, q: 1.2, start: S + 0.06, dur: 0.6 + 0.2 * m, gain: 0.1, attack: 0.04 });
-    chime(rig, { f: 196, start: S + 0.1, dur: 1.8, gain: 0.08, bright: 1.2 });   // 底で鳴る、低い鐘（取り返しがつかない）
+    ebb(rig, { start: S + 0.03, dur: 0.95 + 0.3 * m, gain: 0.15 + 0.03 * m, pitch: p, low: 0.3 });   // 積み上げたものが、すうっと流れ出ていく（2026-12-29：低い鐘をやめて、水と風に）
     // ④ 向こうで、飲みこむ（多いほど、何度も）
     const G0 = S + 0.42;
     gulpReal(rig, { start: G0, g: 0.85, k: 0.6 + 0.4 * m });

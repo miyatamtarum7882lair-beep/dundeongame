@@ -7,8 +7,8 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
 import { heroNodeDef, heroNodeOwned, heroNodeCost, heroNodeAvailable, buyHeroNode, heroWebView, heroOpenCount } from '../src/battle/heroWeb.js';
-import { layoutFor } from '../src/ui/webDraw.js';
-import { webNodeInfo } from '../src/ui/webDraw.js';
+import { layoutFor } from '../src/data/webLayout.js';
+import { webNodeInfo } from '../src/data/webLayout.js';
 
 // すべてのノードに中身があり、上げる強化は実在する
 for (const n of layoutFor('hero').nodes) {

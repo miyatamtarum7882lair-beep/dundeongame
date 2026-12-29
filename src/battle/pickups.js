@@ -5,10 +5,10 @@
 //   weaponItem ：武器（data/equipment.js）。拾ったときだけ持ち替えられる。「持ち替える／置いていく」
 //   gear       ：防具（部位ごとの耐性）。拾ったときだけ着け替えられる。「着る／置いていく」
 //   relic      ：装飾品（data/relics.js）。着けるまで、呪われているか分からない。枠が埋まっていたら持ち物へ
-import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, armorText } from '../data/equipment.js';
+import { ARMORS, WEAPON_ITEMS, makeArmor, makeWeaponItem, resistText } from '../data/equipment.js';
 import { rareOn } from './rareSkill.js';
 import { weaponUnlocked } from '../data/weapons.js';
-import { weaponLabel, attackPower, heroWeapon } from './heroBonus.js';
+import { weaponLabel, heroWeapon } from './heroBonus.js';
 import { TILE } from '../dungeon/tiles.js';
 
 function rollPlus(B) {
@@ -121,24 +121,23 @@ export function pickupInfo(pk, save, B) {
     const n = pk.item.plus ?? 1;
     return {
       title: `砥石 +${n}`, head: '✦ 砥石が落ちている ✦', equipLabel: '使う',
-      desc: `いまの武器を +${n} する（攻撃力 +${W.plusAttack * n}。この冒険だけ）`,
-      now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
+      desc: '', now: '', canBag: false
     };
   }
   if (pk.kind === 'weaponItem') {
     const it = pk.item;
     return {
       title: `${it.name}（${W[it.type]?.name ?? it.type}）`, head: '✦ 武器が落ちている ✦', equipLabel: '持ち替える',
-      desc: `攻撃力 ${(W[it.type]?.attack ?? 0) + it.atk}（${W[it.type]?.name ?? ''}の素の攻撃力 +${it.atk}）。${WEAPON_ITEMS[it.id]?.desc ? `効果：${WEAPON_ITEMS[it.id].desc}。` : ''}持ち替えるのは、拾ったときだけ`,
-      now: `いま：${weaponLabel(save, B)}（攻撃力 ${Math.round(attackPower(save, B))}）`, canBag: false
+      desc: WEAPON_ITEMS[it.id]?.desc ?? '',
+      now: `いま：${weaponLabel(save, B)}`, canBag: false
     };
   }
   const g = pk.item;
   const cur = save.persistent.equipment?.armor;
   return {
     title: g.name, head: '✦ 防具が落ちている ✦', equipLabel: '着る',
-    desc: `${armorText(g)}・耐久 ${g.dur}（拘束されるたびに、責められた部位を覆う防具が溶かされ、防御力も下がっていく）。着替えるのは、拾ったときだけ`,
-    now: `いま：${cur ? `${cur.name}（${armorText(cur, B)}）` : 'なし'}`,
+    desc: `守る所：${resistText(g.resists) || 'なし'}`,
+    now: `いま：${cur?.name ?? 'なし'}`,
     canBag: false
   };
 }

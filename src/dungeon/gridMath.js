@@ -112,3 +112,19 @@ export const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < 
 export const inMap = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 /** 四角のまん中のマス */
 export const centerOf = (r) => ({ x: r.x + Math.floor(r.w / 2), y: r.y + Math.floor(r.h / 2) });
+
+/** 向きを上下左右に丸める。横方向優先。 */
+export function snapDir(dir) {
+  if (dir.dx !== 0 && Math.abs(dir.dx) >= Math.abs(dir.dy)) return { dx: Math.sign(dir.dx), dy: 0 };
+  if (dir.dy !== 0) return { dx: 0, dy: Math.sign(dir.dy) };
+  return { dx: 0, dy: 1 };
+}
+
+/** 拘束者の相対位置を front/back/left/right に分類する。 */
+export function bindSideOf(dx, dy, dir) {
+  const d = snapDir(dir);
+  const forward = dx * d.dx + dy * d.dy;
+  const right = dx * -d.dy + dy * d.dx;
+  if (Math.abs(forward) >= Math.abs(right)) return forward > 0 ? 'front' : 'back';
+  return right > 0 ? 'right' : 'left';
+}

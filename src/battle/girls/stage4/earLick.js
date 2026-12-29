@@ -82,16 +82,6 @@ export const earOf = (c) => c.meter(EAR);
 export function earUp(c, n) {
   return addMeter(c, EAR, n, { max: 100, label: '耳とろけ', color: COL, popupAt: 6 });
 }
-/** いま、なめられている耳（'L'・'R' の並び。なめていなければ空） */
-export function lickedEars(c) {
-  const out = new Set();
-  for (const k of SLOTS) {
-    const cur = c[k];
-    if (cur?.phase !== 'lick') continue;
-    if (cur.both) { out.add('L'); out.add('R'); } else out.add(cur.side);
-  }
-  return [...out];
-}
 
 function lickable(c, e, extra = 0) {
   const hero = c.exp.hero;

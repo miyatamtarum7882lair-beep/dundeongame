@@ -8,7 +8,7 @@ export const SE_LAYERS = {
   climaxStart: { layers: [['impactBoom', 1, 0], ['heartBurst', 0.9, 0.05], ['girlMock', 0.7, 1.3]], shake: 1.6, flash: ['#ff2d86', 0.28] },   // 2026-12-07：果てたあと、くすくす笑われる
   climaxPulse: { layers: [['heartBurst', 0.6, 0]], shake: 0.6 },
   climaxLevelDown: { layers: [['impactBoom', 0.9, 0], ['sparkleFall', 0.8, 0.1]], shake: 1.2, flash: ['#b85cff', 0.22] },
-  levelDown: { layers: [['descendSweep', 0.9, 0]], flash: ['#8a3dff', 0.18] },
+  levelDown: { layers: [['descendSweep', 0.45, 0]], flash: ['#8a3dff', 0.18] },
   expDrained: { layers: [['sparkleFall', 0.7, 0]] },
   // 拘束・のしかかる・押しつぶす
   // 2026-12-07：捕まった瞬間には、いつも同じ合図「捕まえた♡」（core/girlMotifSynth.girlClaim）。聞いただけで、捕まったと分かるように

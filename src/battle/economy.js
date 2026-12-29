@@ -9,7 +9,6 @@ import { ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
 import { ARMORS, armorMpRate } from '../data/equipment.js';
-import { addRelic, relicDef } from './relicSystem.js';
 import { fallRpMul } from '../data/fallBlessings.js';
 import { trainMaxMp } from './heroTrain.js';
 import { shiftCorruption } from '../data/corruption.js';
@@ -250,12 +249,6 @@ export class Economy {
   }
 
   // ---- レリック（2026-11-24。装飾品をまとめた）----
-  /** レリックを 1 つ得る（取り返した・化かされた など。数の上限を超えても足す）。戻り値 { ok, cursed, message } */
-  gainRelic(r) {
-    const d = relicDef(r.id, this.B);
-    if (!d || !addRelic(this.run, r.id, this.B, { force: true })) return { ok: false, message: '' };
-    return { ok: true, cursed: d.cursed, message: d.cursed ? `${d.name}は、呪われていた……！（${d.cost}）` : `レリック「${d.name}」を手に入れた（${d.desc}）` };
-  }
 
   // ---- アイテム ----
   canUseItem(id) {

@@ -447,6 +447,7 @@ export const SE_TABLE = {
   webAbsorbed: { synth: 'webAbsorbed', gain: 1.0, spatial: false, maxSame: 2 },                     // 自分のウェブのノードを吸い取られた
   webRewrite: { synth: 'webRewrite', gain: 1.0, spatial: false, maxSame: 2 },                       // 自分のウェブのノードを塗り替えられた
   enemyWebStep: { synth: 'enemyWebStep', gain: 0.9, spatial: false, maxSame: 2 },                   // 拘束中に、その子のウェブが一つ進んだ
+  statusLift: { synth: 'statusLift', gain: 0.9, spatial: false, maxSame: 1 },   // 状態異常が、ひとつ抜けた（2026-12-29）
   statusAfflict: { synth: 'statusAfflict', gain: 0.85, spatial: false, maxSame: 1 },                // 状態異常が付いた
   itemStolen: { synth: 'itemStolen', gain: 0.9, spatial: true, maxSame: 1 },                         // 持ち物・お金をくすねられた
   expSoak: { synth: 'expSoak', gain: 0.8, spatial: false, maxSame: 1 },                              // こぼれた経験値が、床にしみこんで消えた

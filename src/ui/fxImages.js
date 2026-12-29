@@ -104,26 +104,6 @@ export function drawFxAt(g, img, ax, ay, s, px, py) {
   g.drawImage(im, ax - px * s, ay - py * s, im.width * s, im.height * s);
 }
 
-/** 9 分割で伸ばして描く（四すみ c px はそのまま） */
-export function drawNineSlice(g, img, x, y, w, h, c = 64, drawC = c) {
-  const { im } = img;
-  const W = im.width;
-  const H = im.height;
-  const sx = [0, c, W - c, W];
-  const sy = [0, c, H - c, H];
-  const dx = [x, x + drawC, x + w - drawC, x + w];
-  const dy = [y, y + drawC, y + h - drawC, y + h];
-  for (let r = 0; r < 3; r++) {
-    for (let k = 0; k < 3; k++) {
-      const sw = sx[k + 1] - sx[k];
-      const sh = sy[r + 1] - sy[r];
-      const dw = dx[k + 1] - dx[k];
-      const dh = dy[r + 1] - dy[r];
-      if (sw > 0 && sh > 0 && dw > 0 && dh > 0) g.drawImage(im, sx[k], sy[r], sw, sh, dx[k], dy[r], dw, dh);
-    }
-  }
-}
-
 /**
  * 2 枚の絵を、なめらかに替える（p = 0：a、1：b。まん中では両方を濃く重ねて、うしろを透かさない）。b が無ければ、a だけ。
  *   draw(絵)：その絵を描く（置き場所・大きさは、呼ぶ側が決める）。2026-12-20：手・足・口・太ももの演出に、同じ物があったので、ここへ

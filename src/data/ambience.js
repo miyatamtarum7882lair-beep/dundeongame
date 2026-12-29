@@ -109,6 +109,30 @@ export const AMBIENCE = {
   }
 };
 
+/**
+ * 音の出どころ（2026-12-29。dungeon/ambienceSpots.js）：その録音が、マップの何から聞こえるか
+ *   of：置き物（dungeon/tiles.js の DECO の名前）・fire：拠点の星の火・edge：壁ぎわ（こずえ・草むら・窓）。of が無い階では edge
+ *   wide：場所によらず、いつも聞こえている分（0〜1。大きいほど、向きが弱い）・sky：地上の音（地下では遠くなる）
+ *   ここに無い録音（雨・風・石の部屋の空気・遠雷・遠くの鐘）は、いままでどおり、どこからともなく
+ */
+export const AMB_FROM = {
+  // 水
+  cave: { of: ['WATER', 'STEAM'], wide: 0.65 }, spring: { of: ['WATER', 'TUB', 'CAULDRON'], wide: 0.35 }, brook: { of: ['FOUNTAIN', 'WATER', 'LAKE', 'ONSEN'], wide: 0.3 }, river: { of: ['WATER'], wide: 0.55 },
+  lapping: { of: ['LAKE', 'WATER', 'ONSEN'], wide: 0.6 }, waves: { of: ['LAKE'], wide: 0.7 }, hotSpring: { of: ['ONSEN'], wide: 0.35 }, tubWater: { of: ['TUB', 'WATER', 'ONSEN'], wide: 0.3 },
+  bubbles: { of: ['CAULDRON', 'TDESK'], wide: 0.3 }, pot: { of: ['CAULDRON', 'KCOUNTER', 'KUSURI', 'TABLE'], wide: 0.35 },
+  // 鳥・虫・風鈴
+  birds: { of: ['SAKURA'], edge: true, wide: 0.55, sky: true }, birdsBrook: { edge: true, wide: 0.55, sky: true }, crickets: { edge: true, wide: 0.6, sky: true }, bellInsects: { edge: true, wide: 0.6, sky: true },
+  frogs: { of: ['WATER', 'LAKE'], wide: 0.6, sky: true }, cicadas: { of: ['SAKURA'], edge: true, wide: 0.55, sky: true }, windBells: { of: ['KUSURI', 'LANTERN'], wide: 0.4, sky: true },
+  // 火・時計・人ごえ
+  campfire: { fire: true, wide: 0.25 }, hearth: { of: ['COUNTER', 'CANDELA', 'BARREL'], wide: 0.45 }, candles: { of: ['CANDELA', 'ALTAR', 'SHELF', 'PIANO'], wide: 0.5 },
+  clock: { of: ['GCLOCK', 'COG'], wide: 0.35 }, smallClock: { of: ['GCLOCK', 'DESK', 'BBOARD', 'BOOKCASE', 'SHELF'], wide: 0.5 },
+  tavern: { of: ['TTABLE', 'COUNTER'], wide: 0.5, sky: true }, dinner: { of: ['TABLE', 'TDESK', 'CANDELA'], wide: 0.5 }, hallCrowd: { of: ['DANCE', 'CTABLE', 'STALL'], wide: 0.5, sky: true },
+  // ときどき鳴る
+  owl1: { edge: true, sky: true }, crows: { edge: true, sky: true }, gull1: { of: ['LAKE'], sky: true }, templeBell: { of: ['SHRINE', 'YASHIRO'], sky: true },
+  chain1: { of: ['BARS', 'HCAGE', 'CAULDRON'] }, creak1: { of: ['ROOMDOOR', 'SHACK_WALL'], edge: true }, floor1: { edge: true }, page1: { of: ['SHELF', 'BOOKCASE', 'DESK', 'TDESK'] },
+  dish1: { of: ['TTABLE', 'COUNTER', 'TABLE', 'KCOUNTER', 'TDESK', 'CTABLE'] }, coin1: { of: ['CTABLE'] }, chips1: { of: ['CTABLE'] }, scrub: { of: ['TUB'] }
+};
+
 /** 日のある時刻（鳥・セミ）。ほかは夜（虫・ふくろう・カエル） */
 const DAY = new Set(['morning', 'noon', 'golden', 'sunset']);
 

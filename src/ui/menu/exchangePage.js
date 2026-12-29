@@ -15,7 +15,7 @@ export function createExchangePage({ o, B, p, save, body, render }) {
     brow('吸われる経験値', `×${(1 + F.drainPerLevel * cs.level).toFixed(2)}`);
     brow('防御力', cs.level ? String(B.defense.fallPer * cs.level) : '±0');
     brow('一度に吸われる上限', `×${(1 + F.capPerLevel * cs.level).toFixed(2)}`);
-    brow('次の絶頂で減る HP', `最大HPの ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%（0 になったら負け）`);
+    brow('次の絶頂で減る HP', `最大 HP の ${Math.round((F.climaxHp[cs.level] ?? 0) * 100)}%`);
     brow('これまでの最高', `${bestFallLevel(p)} 段`);
     box.append(el('div', '恩恵', { fontSize: '13px', fontWeight: 'bold', color: '#ffd6ec', marginTop: '8px' }));
     for (const b of FALL_BLESSINGS) {
@@ -45,7 +45,7 @@ export function createExchangePage({ o, B, p, save, body, render }) {
       const open = best >= e.level;
       const r = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '12px', alignItems: 'center', margin: '10px 0', opacity: open ? '1' : '0.55' });
       const info = el('div');
-      info.append(el('div', e.name, { fontWeight: 'bold' }), el('div', open ? exchangeText(e) : `堕ち度「${CORRUPTION.names[e.level]}」まで堕ちると、ひらく`, { fontSize: '13px', color: '#cbbbd0' }));
+      info.append(el('div', e.name, { fontWeight: 'bold' }), el('div', open ? exchangeText(e) : `堕ち度「${CORRUPTION.names[e.level]}」でひらく`, { fontSize: '13px', color: '#cbbbd0' }));
       r.append(info, el('span', `${e.cost} ポイント`, { color: '#9fe3ff', fontWeight: 'bold', whiteSpace: 'nowrap' }));
       r.append(button('交換する', () => {
         const err = doExchange(save, e);

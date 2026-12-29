@@ -142,13 +142,6 @@ export const SUMMONED_SYNTH = {
     noise(rig, { filter: 'highpass', f0: 2600, f1: 4200, start: 0.2, dur: 0.3, gain: 0.07, attack: 0.1 });
     vib(rig, { f0: 196, dur: 0.55, gain: 0.06, attack: 0.15, vibHz: 6, vibDepth: 5 });
   },
-  // 極上ヒッププレス（1ヒット分）
-  hipBounce(rig) {
-    const p = rig.params?.progress ?? 0;
-    tone(rig, { type: 'triangle', f0: 130 + 30 * p, f1: 44, dur: 0.26, gain: 0.42, attack: 0.003 });
-    noise(rig, { filter: 'lowpass', f0: 800, f1: 150, dur: 0.14, gain: 0.24, attack: 0.002 });
-    boing(rig, { start: 0.04, f0: 260 + 60 * p, f1: 160, dur: 0.26, gain: 0.1 });
-  },
   // ================= サキュバス学園の子（2026-12-18。docs/academy/design.md） =================
   // 腰振り：ふぁさっ（腰布が大きく振れる）と、低い ゆらり
   hipSway(rig) {

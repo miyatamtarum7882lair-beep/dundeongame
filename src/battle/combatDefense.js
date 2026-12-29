@@ -98,7 +98,7 @@ export const defenseMethods = {
     this.fx({ type: 'ring', delay: 0.3, x: hb.x, y: hb.y - 12, r: 46, color: '#9fc4ff', width: 4, alpha: 0.85, life: 0.6 });
     this.fx({ type: 'burst', delay: 0.3, x: hb.x, y: hb.y - 16, shapes: ['heartLine', 'dot'], colors: ['#9fc4ff', '#dfeaff', '#ffc6e2'], count: 8 + 3 * n, speed: [40, 120], size: [3, 6], life: 0.8, gravity: 90 });
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 92, text: `守りくずれ ×${n}（防御力 -${this.B.defense.break.per * n}）`, color: '#9fc4ff', size: 20, life: 1.6, rise: 10 });
-    this.emit('se', { id: 'statusAfflict', delay: 0.3, gain: 0.7 });
+    this.emit('se', { id: 'statusAfflict', delay: 0.3, gain: 0.7, params: { id: 'weakExposed' } });
     if (e && Math.random() < (n >= this.defBreakMax() ? 0.6 : 0.3)) {
       this.later(0.7, () => { if (this.exp.units.includes(e) && !this.defeated) this.speak(e, pickLine(n >= this.defBreakMax() ? DEF_BREAK_MAX_LINES : DEF_BREAK_LINES)); });
     }

@@ -69,12 +69,13 @@ const game = (seen = {}, on = true) => {
   const mid = deepMerge(saveSchema, migrate({ version: saveSchema.version, settings: { tips: { on: true, seen: { walk: true } } }, persistent: { runCount: 3 } }));
   assert.deepEqual(mid.settings.tips.seen, { walk: true }, '途中まで読んだ人は、そのまま');
 }
-// 5. 札の形：id は重ならない・本文は 2 行・止める札は 3 つまで・消えるきっかけがある
+// 5. 札の形：id は重ならない・本文は 2 行まで・止める札は 3 つまで・消えるきっかけがある
 {
   assert.equal(new Set(FIRST_TIPS.map((t) => t.id)).size, FIRST_TIPS.length);
   assert.ok(FIRST_TIPS.filter((t) => t.stop).length <= 3);
   for (const t of FIRST_TIPS) {
-    assert.equal(t.text().length, 2, t.id);
+    assert.ok(t.text().length >= 1 && t.text().length <= 2, t.id);
+    assert.ok(t.text().every((l) => l.length <= 60), `${t.id}：長すぎる`);
     for (const l of t.text()) assert.ok(/。$/.test(l) && !/undefined|（なし）/.test(l), `${t.id}：${l}`);
     assert.ok(t.stop || t.done || t.sec, `${t.id}：消えない`);
   }

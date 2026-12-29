@@ -1,6 +1,7 @@
 // File: src/core/synth/common.js
 // 合成音（core/enemySynth.js）：どの子も使う音と、敵どうしの絆
 import { tone, noise, chime, whoosh, vib, heartbeat, sparkle, syllables, smack, breath, hum } from '../synthParts.js';
+import { ebb } from './real.js';
 
 export const COMMON_SYNTH = {
   // ---- 共通 ----
@@ -61,11 +62,10 @@ export const COMMON_SYNTH = {
   },
   // 永続デバフが深まった（重く沈む鐘・粘つく下降音・鼓動）
   debuffDeepen(rig) {
-    chime(rig, { f: 233, dur: 1.8, gain: 0.2, bright: 1.4 });
-    chime(rig, { f: 220, start: 0.05, dur: 1.8, gain: 0.12 });
+    chime(rig, { f: 196, dur: 1.5, gain: 0.08, bright: 0.7 });   // 2026-12-29：にごった二つの鐘を、低くひとつに。沈むのは、本物の水と風
     noise(rig, { filter: 'bandpass', f0: 1500, f1: 260, q: 2, start: 0.1, dur: 1.1, gain: 0.12, attack: 0.06 });   // 2026-12-29：ふるえながら落ちる合成音をやめて、力が抜けていく空気に
     breath(rig, { start: 0.3, dur: 0.8, gain: 0.07, mouth: 0.5 });
-    noise(rig, { filter: 'lowpass', f0: 1200, f1: 200, start: 0.2, dur: 1.0, gain: 0.12, attack: 0.3 });
+    ebb(rig, { start: 0.15, dur: 1.1, gain: 0.12, low: 0.4 });
     heartbeat(rig, { start: 0.6, gain: 0.6 });
     heartbeat(rig, { start: 1.25, gain: 0.45 });
   },

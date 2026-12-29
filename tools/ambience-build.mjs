@@ -2,25 +2,27 @@
 // 環境音の録音を作る（2026-12-28。docs/ambience.md）：元の録音から、きれいな区間を切り → 低いうなりを取り → 大きさをそろえ → つなぎ目の無い輪にして、public/assets/ambience/<名前>.ogg へ
 //   元の録音は work/ambience-src/（git には入れない）。どこから取ったかは tools/ambience-sources.mjs（無いものは --fetch で取りに行く）
 //   使い方： node tools/ambience-build.mjs [--only cave,brook] [--fetch] [--wav]（--wav：書き出しだけ。圧縮しない）
-//          node tools/ambience-build.mjs --credits … 出典の一覧（assets/CREDITS.md）を書き直す
+//          node tools/ambience-build.mjs --se … 効果音の材料（assets/se/mat*.ogg。SE_CUTS）を作る
+//          node tools/ambience-build.mjs [--se] --credits … 出典の一覧（assets/CREDITS.md）を書き直す
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { browserRun } from './browser-run.mjs';
-import { CREDIT_HEAD, CUTS, creditText, urlOf } from './ambience-sources.mjs';
+import { CREDIT_HEAD, CUTS, SE_CUTS, SE_HEAD, creditText, seCreditText, urlOf } from './ambience-sources.mjs';
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2), SE = args.includes('--se');
 if (args.includes('--credits')) {   // 出典の一覧だけを書き直す
-  const f = 'public/assets/CREDITS.md', old = fs.readFileSync(f, 'utf8'), at = old.indexOf(CREDIT_HEAD), next = at < 0 ? -1 : old.indexOf('\n## ', at + 5);
-  fs.writeFileSync(f, at < 0 ? `${old.trimEnd()}\n\n${creditText()}` : old.slice(0, at) + creditText() + (next < 0 ? '' : old.slice(next)));
+  const HEAD = SE ? SE_HEAD : CREDIT_HEAD, creditTextOf = SE ? seCreditText : creditText;
+  const f = 'public/assets/CREDITS.md', old = fs.readFileSync(f, 'utf8'), at = old.indexOf(HEAD), next = at < 0 ? -1 : old.indexOf('\n## ', at + 5);
+  fs.writeFileSync(f, at < 0 ? `${old.trimEnd()}\n\n${creditTextOf()}` : old.slice(0, at) + creditTextOf() + (next < 0 ? '' : old.slice(next)));
   console.log('書いた：', f);
   process.exit(0);
 }
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const SRC = 'work/ambience-src', WAV = 'work/ambience-wav', OUT = 'public/assets/ambience';
+const SRC = 'work/ambience-src', WAV = 'work/ambience-wav', OUT = SE ? 'public/assets/se' : 'public/assets/ambience';
 const only = opt('only', '').split(',').filter(Boolean);
-const cuts = CUTS.filter((c) => !only.length || only.includes(c.id));
+const cuts = (SE ? SE_CUTS : CUTS).filter((c) => !only.length || only.includes(c.id));
 for (const d of [SRC, WAV, OUT]) fs.mkdirSync(d, { recursive: true });
 if (args.includes('--fetch')) for (const src of new Set(cuts.map((c) => c.src))) {
   if (fs.existsSync(path.join(SRC, src))) continue;

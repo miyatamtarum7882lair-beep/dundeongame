@@ -107,7 +107,7 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
 
   // ---- 浸食 ----
   const inv = todo.invasion;
-  const ip = paper(`拠点の浸食　${inv.lv} 段「${inv.name}」`, inv.lv ? '#ffd6ea' : '#f6f0ff', { help: 'エロ味方が育つほど進みます（開いたウェブの段と、ついてきた回数）。' });
+  const ip = paper(`拠点の浸食　${inv.lv} 段「${inv.name}」`, inv.lv ? '#ffd6ea' : '#f6f0ff', { help: 'エロ味方が育つほど進む。' });
   ip.append(el('div', inv.desc, { fontSize: '14px', lineHeight: '1.5' }));
   if (inv.next) { ip.append(el('div', `次の「${inv.next.name}」まで、あと ${inv.next.at - inv.pts}`, { fontSize: '13px', color: '#8a3a5a' })); ip.append(meter(inv.pts, inv.next.at, '#ff4fa3')); }
   const steps = el('div', '', { display: 'flex', gap: '4px', marginTop: '4px' });

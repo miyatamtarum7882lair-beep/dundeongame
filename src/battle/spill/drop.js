@@ -1,7 +1,7 @@
 // File: src/battle/spill/drop.js
 // 床へこぼす：散る場所をえらぶ、床の経験値を置く、音の大きさ
 import { S, STAT_KINDS, SPILL_LOOK } from './common.js';
-import { hasLevels, standLow, standTop } from '../../dungeon/levels.js';
+import { hasLevels, standLow, standTop, underAt } from '../../dungeon/levels.js';
 import { heroSpillLocked, heroSpillSkipChance } from '../heroUps.js';
 import { lapsDone, webOpenCount, WEB_NODE_TOTAL, webSpillAdd, webSpillSkills } from '../skillTree.js';
 
@@ -82,7 +82,7 @@ export const spillDropMethods = {
     const hero = this.exp.hero;
     if (!hero || !m || !hasLevels(m)) return true;
     if (standLow(m, x, y) > standTop(m, hero.tx, hero.ty) + 1) return false;
-    const low = m.height && !m.castleHalls && m.heightAt(hero.tx, hero.ty) <= (this.B.relief?.basement?.viewAt ?? -2);
+    const low = underAt(m, hero.tx, hero.ty);
     return !low || m.heightAt(x, y) < 0;
   },
 

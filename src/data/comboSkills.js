@@ -65,7 +65,3 @@ export function uniqueComboOf(raceA, raceB) {
   return COMBO_BY_PAIR[pairKey(raceA, raceB)] ?? null;
 }
 
-/** その子が持っている固有組み合わせ技 */
-export function combosOfRace(raceId) {
-  return COMBOS.filter((c) => c.members.includes(raceId));
-}

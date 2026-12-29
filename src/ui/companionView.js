@@ -195,20 +195,20 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
     const add = (...a) => { acts.append(choiceCard(...a.slice(0, 4), { ...(a[4] ?? {}), delay: (d += 0.05) })); };
     if (id === 'priest') {
       const tired = st.purifyReady === false;
-      add('✚', 'デバフ・穢れを清めてもらう', tired ? 'お祈りの力が戻っていない（冒険から戻ると、またお願いできる）' : '「◯◯に弱い」か、仲間の穢れを、ひとつ消してもらう', () => showPurify(), { color: '#ffd36b', disabled: !purify });
+      add('✚', 'デバフ・穢れを清めてもらう', tired ? '冒険から戻ると、またお願いできる' : '「◯◯に弱い」か、仲間の穢れを、ひとつ消してもらう', () => showPurify(), { color: '#ffd36b', disabled: !purify });
       const li = levelInfo?.();
       const cr = st.confessReady !== false;
-      add('✟', '告解する', cr ? 'この冒険で受けた負けを、僧侶ちゃんが読み上げる（勇者さまは、うなずくだけ）。いちばん強い弱さが薄れ、僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
+      add('✟', '告解する', cr ? 'いちばん強い弱さが薄れる。僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
       add('↺', 'レベルを戻してもらう', li?.can ? `Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われたレベルは無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
     if (id === 'monk') {   // 稽古（2026-12-12）：1 周に 1 回。型を選ぶと、いくつもの値がいっしょに上がる（battle/heroTrain.js）
       const ready = trainReady(p);
-      add('✊', '稽古をつけてもらう', ready ? '伸ばす方向（型）を選ぶと、耐性・攻撃力・会心・我慢などが、いくつもいっしょに上がる（1 周に 1 回）' : 'この周回は、もう稽古した（冒険から戻ると、また）', () => showTrain(), { color: '#ff8a2a', primary: ready });
+      add('✊', '稽古をつけてもらう', ready ? '型を選ぶと、ステータスが上がる（1 周に 1 回）' : 'この周回は、もう稽古した（冒険から戻ると、また）', () => showTrain(), { color: '#ff8a2a', primary: ready });
     }
     if (hairStylesFor(id).length) add('✂', '見た目を変える', '髪型・髪の色（夢の奥で堕ちても、同じ見た目のまま）', () => showLooks(), { color: '#ffd6ec' });
     if (st.join) add('⌂', '今回は、待っていてもらう', '次の冒険には連れていかない', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); }, { color: '#d8c8e0' });
-    else add('♥', 'いっしょに来てほしいと頼む', '攻撃には加わらないが、支えてくれる。守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
+    else add('♥', 'いっしょに来てほしいと頼む', '守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
   }
 
   function showTrain() {
@@ -247,7 +247,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       choiceCard('♥', 'それでも、お願いする', `${C.name}が同行する（${C.role}）`, () => {
         st.join = true;
         playSE('holyChime');
-        say('accept', `${C.name}が、同行してくれることになった（攻撃には加わらない。守りきれないと、さらわれる）`);
+        say('accept', `${C.name}が、同行してくれることになった`);
         onChange?.();
         render();
       }, { color: '#ff6fb8', primary: true }),
@@ -273,7 +273,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
         if (!r) return;
         st.purifyReady = false;
         playSE('holyChime');
-        say(cid === 'priest' ? 'selfCleansed' : 'cleansed', `穢れ ${Math.round(r.before)} → ${Math.round(r.after)}（冒険から戻ると、またお願いできる）`);
+        say(cid === 'priest' ? 'selfCleansed' : 'cleansed', `穢れ ${Math.round(r.before)} → ${Math.round(r.after)}`);
         onChange?.();
         render();
       }, { color: kegareStage(v).color, delay: (d += 0.04) }));
@@ -285,7 +285,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
         if (!r) return;
         st.purifyReady = false;
         playSE('holyChime');
-        say('purified', `「${label}」が消えた（冒険から戻ると、またお願いできる）`);
+        say('purified', `「${label}」が消えた`);
         onChange?.();
         render();
       }, { color: '#ff9fd0', delay: (d += 0.04) }));
@@ -453,7 +453,7 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
   });
   root.append(panel);
   panel.append(el('div', `${stageLabel(stage)}「${stage.name ?? ''}」へ`, { fontSize: '22px', fontWeight: 'bold', color: stage.color ?? '#ffd6ec' }));
-  panel.append(el('div', '連れていく仲間（攻撃には加わらない。守りきれないと、さらわれる。次の階で助けられなければ、もう戻らない）', { fontSize: '13px', color: '#d8c8e0' }));
+  panel.append(el('div', '連れていく仲間（守りきれないと、さらわれる）', { fontSize: '13px', color: '#d8c8e0' }));
   const rows = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
   panel.append(rows);
   const line = el('div', '', { fontSize: '15px', minHeight: '24px', color: '#fff6fb' });

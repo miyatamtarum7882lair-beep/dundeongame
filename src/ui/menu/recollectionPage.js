@@ -20,14 +20,14 @@ export function createRecollectionPage({ o, B, p, close, save, body, render }) {
     }
     // 技の回想（2026-12-18。battle/fxLab.js・ui/fxLabPanel.js）：金的・もみほぐし・おたま肥大魔法・注射を、ボタンで出して見る
     if (o.startFxLab) {
-      const lab = card('技の回想', { help: '女の子がとなりに立ち、右のボタンで技を出します。状態異常を付けたり外したりもできます。' });
+      const lab = card('技の回想', { help: '右のボタンで、技を受ける。' });
       const row = el('div', '', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
       for (const k of FX_LAB_KINDS) if (k.girls.length) row.append(button(k.tab ?? k.name, () => { close(); o.startFxLab(k.id); }, { small: true }));   // 2026-12-18：技の種類 ぜんぶ（battle/fxLab.js の FX_LAB_KINDS）
       lab.append(row);
       body.append(lab);
     }
     // 負けた技の回想
-    const memo = card('敗北の回想', { help: 'あなたが負けた技を、もう一度受けます。何度でも、あの瞬間に戻れます。' });
+    const memo = card('敗北の回想', { help: '負けた技を、もう一度受ける。' });
     let any = false;
     for (const e of ENEMIES) {
       const entry = p.codex.entries[e.id];
@@ -44,7 +44,7 @@ export function createRecollectionPage({ o, B, p, close, save, body, render }) {
     body.append(memo);
 
     // 模擬戦
-    const arena = card('模擬戦', { help: '敵を選んで、ひと部屋だけのアリーナで戦います。左上の階段に乗ると終わります。' });
+    const arena = card('模擬戦', { help: '好きな子と戦う。左上の階段で終わる。' });
     arenaSpec.enemies.forEach((slot, i) => {
       const r = el('div', '', { display: 'flex', gap: '8px', alignItems: 'center', margin: '4px 0' });
       const sel = el('select', '', { padding: '6px', flex: '1' });

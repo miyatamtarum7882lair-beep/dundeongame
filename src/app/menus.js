@@ -7,7 +7,8 @@ import { attackPower } from '../battle/heroBonus.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
 import { ITEM_IDS, ITEMS } from '../data/shopCatalog.js';
 import { openDebugLoadoutView } from '../ui/debugLoadoutView.js';
-import { statusTable, snapshot } from '../ui/heroStatus.js';
+import { snapshot } from '../ui/heroStatus.js';
+import { statBars, statDiffs } from '../ui/statBars.js';
 import { openGuideView } from '../ui/guideView.js';
 import { openGameMenu } from '../ui/gameMenu.js';
 import { openTitleDebugPanel } from '../ui/titleDebugPanel.js';
@@ -90,7 +91,7 @@ export function openDebugArmory() {
   openBaseOverlay('debugArmory', (done) => openDebugLoadoutView({
     B, save,
     apply: () => { refreshBaseHero(); scheduleSave(save); },
-    status: () => statusTable(snapshot(save, B, statusEnv())),
+    status: () => { const s = snapshot(save, B, statusEnv()); return statBars(statDiffs(s, s, { all: true })); },
     onClose: done
   }));
 }

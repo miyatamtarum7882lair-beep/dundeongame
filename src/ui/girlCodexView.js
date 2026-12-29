@@ -149,7 +149,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   // 組み合わせ（2026-11-28。data/girlCombos.js）：その子の入った組・組の絆・組の癖
   const mine = combosWith(id);
   if (mine.length) {
-    const cb = card(`組み合わせ　${mine.length} 組`, { compact: true, help: 'その組の組み合わせ技を受けるほど、絆が深まります。\n1 段：技 ×1.1\n2 段：相方を連れてきやすい\n3 段：構えやすい\n4 段：効果が強い\n5 段：極み（果てない組も果てる。交代搾り 2 回。技 ×1.25）' });
+    const cb = card(`組み合わせ　${mine.length} 組`, { compact: true, help: '組み合わせ技を受けるほど、絆が深まる。\n1 段：技 ×1.1\n2 段：相方を連れてきやすい\n3 段：構えやすい\n4 段：効果が強い\n5 段：極み（技 ×1.25）' });
     const G = B.girlCombo ?? {};
     const need = G.bond?.need ?? [];
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 8px', fontSize: '12px', alignItems: 'center' });

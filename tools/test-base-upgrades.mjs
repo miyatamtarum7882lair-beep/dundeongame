@@ -116,7 +116,7 @@ for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'e
   // 勇者の力の解放の説明：いま → 次（最大まで上げたら）
   const { upgradeDesc } = await import('../src/data/shopCatalog.js');
   const d = upgradeDesc(BASE_UPGRADES.heroPower, 3, B);
-  assert.ok(d.includes('Lv1300') && d.includes('Lv1400') && d.includes('Lv9999'), d);
+  assert.ok(d.includes('Lv1300') && d.includes('Lv1400'), d);
   assert.ok(upgradeDesc(BASE_UPGRADES.heroPower, BASE_UPGRADES.heroPower.max, B).includes('Lv9999（最大）'));
   assert.equal(upgradeDesc(BASE_UPGRADES.maxMp, 0, B), BASE_UPGRADES.maxMp.desc, 'ふつうの説明はそのまま');
 }

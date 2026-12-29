@@ -415,7 +415,6 @@ export const ACADEMY_TABLE = {
 };
 
 export const ACADEMY_IDS = Object.keys(ACADEMY_TABLE);
-export const isAcademyGirl = (id) => Boolean(ACADEMY_TABLE[id]);
 /** ステージのボス（enemies.js で boss。ステージができたら、最後の階にだけ出る。いまは、技の回想・模擬戦から） */
 export const ACADEMY_BOSS = 'bustPresident';
 

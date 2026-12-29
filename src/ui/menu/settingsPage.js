@@ -61,7 +61,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
   function tuneCard({ s }) {
 
     // 強さの設定
-    const tune = card('強さ', { help: '好みに合わせて変えられます。脱出に必要なクリック数と、与えるダメージは変わりません。' });
+    const tune = card('強さ', { help: '脱出のクリック数と、与えるダメージは変わらない。' });
     const trow = rowGrid(tune, { form: true });
     s.tuning ??= { drainMul: 1, showFreq: 'normal', bindLen: 1 };
     const pick = (opts, value, onChange) => {
@@ -76,8 +76,8 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
       return sel;
     };
     trow('吸われる経験値', pick(B.tuning.drainMuls.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.drainMul ?? 1, (v) => { s.tuning.drainMul = Number(v); }));
-    trow('演出の頻度', pick([['low', '少なめ'], ['normal', '標準'], ['high', '多め']], s.tuning.showFreq ?? 'normal', (v) => { s.tuning.showFreq = v; }), undefined, '見せつけ・なめた擦り付けの起こりやすさと、敵の 1 ターンに出る大きな演出の数です。');
-    trow('拘束の長さ', pick(B.tuning.bindLens.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.bindLen ?? 1, (v) => { s.tuning.bindLen = Number(v); }), undefined, '我慢が削られる速さです。長いほど、ゆっくり削られます。');
+    trow('演出の頻度', pick([['low', '少なめ'], ['normal', '標準'], ['high', '多め']], s.tuning.showFreq ?? 'normal', (v) => { s.tuning.showFreq = v; }), undefined, '見せつけなど、大きな演出の起こりやすさ。');
+    trow('拘束の長さ', pick(B.tuning.bindLens.map((v) => [v, `×${v}${v === 1 ? '（標準）' : ''}`]), s.tuning.bindLen ?? 1, (v) => { s.tuning.bindLen = Number(v); }), undefined, '長いほど、我慢がゆっくり削られる。');
     body.append(tune);
   }
 
@@ -102,7 +102,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
       o.onSettings();
     }, { small: true });
     tipWrap.append(tipOn, again);
-    srow('はじめての案内', tipWrap, undefined, 'はじめての場面で 1 回だけ出る、短い案内です。くわしい説明は「遊び方」にあります。');
+    srow('はじめての案内', tipWrap, undefined, 'はじめての場面で 1 回だけ出る案内。');
     // 長押しの長さ（攻撃準備・敵を調べる）：マウスの操作がゆっくりでも、移動のクリックが長押しにならないように
     const holdSel = el('select', '', { padding: '6px' });
     for (const [v, l] of [['short', '短い'], ['normal', '標準'], ['long', '長い']]) {
@@ -112,7 +112,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
     }
     holdSel.value = s.holdSpeed ?? 'normal';
     holdSel.addEventListener('change', () => { s.holdSpeed = holdSel.value; o.onSettings(); });
-    srow('長押しの長さ', holdSel, undefined, '攻撃の準備と、敵を調べるときの長押しです。クリックが長押しになってしまうときは、長くしてください。');
+    srow('長押しの長さ', holdSel, undefined, 'クリックが長押しになってしまうときは、長くする。');
     // 選択肢の制限時間（2026-12-09）：敵の技の選択肢・おかわりの誘い。マウスでボタンまで動かす時間がほしいとき。止めると、答えるまで待ってくれる
     const decSel = el('select', '', { padding: '6px' });
     const DEC = [[1.5, '短め'], [1, '標準'], [0.5, '長め（2 倍）'], [0, '止める（答えるまで待つ）']];
@@ -124,7 +124,7 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
     const curDec = Number(s.decisionTimerScale ?? 1);
     decSel.value = String(DEC.reduce((a, b) => (Math.abs(b[0] - curDec) < Math.abs(a[0] - curDec) ? b : a))[0]);
     decSel.addEventListener('change', () => { s.decisionTimerScale = Number(decSel.value); o.onSettings(); });
-    srow('選択肢の制限時間', decSel, undefined, '敵の誘いに答えるまでの時間です。');
+    srow('選択肢の制限時間', decSel, undefined, '誘いに答えるまでの時間。');
     const fs = el('input');
     fs.type = 'checkbox';
     isFullscreen().then((on) => { fs.checked = on; });

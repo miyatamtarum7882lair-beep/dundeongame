@@ -11,7 +11,7 @@ import { createWebViewer } from './webWorld.js';
  *   fill（2026-12-15）：決まった高さにせず、親の残りの高さいっぱいに広がる（図鑑の 3 段組み）
  */
 export function buildWebCard(view, { save, B, id, title = 'ウェブ', fill = false, height = 560 } = {}) {
-  const box = card(view.complete ? `${title}（中央まで開いた）` : title, { help: 'ドラッグで動かし、ホイールで拡大・縮小します。ノードにカーソルを合わせると、効き目が出ます。となりの子との連携技も見られます。' });
+  const box = card(view.complete ? `${title}（中央まで開いた）` : title, { help: 'ドラッグで動かす・ホイールで拡大・ノードに合わせると効き目' });
   const area = el('div', '', fill
     ? { position: 'relative', flex: '1', minHeight: '280px', borderRadius: '12px', border: '1px solid #ffffff1a', overflow: 'hidden' }
     : { position: 'relative', height: `${height}px`, borderRadius: '12px', border: '1px solid #ffffff1a' });

@@ -36,12 +36,6 @@ export const huntMethods = {
     this.emit('huntEvent', { k });
   },
 
-  /** 女の子の上に、短い札を出す */
-  huntCallout(u, text, color = null, size = 16, life = 1.6) {
-    if (!this.exp.map.isVisible?.(u.tx, u.ty)) return;
-    this.fx({ type: 'callout', x: this.body(u).x, y: this.head(u).y - 56, text, color: color ?? this.theme(u).main, size, life });
-  },
-
   // ================= 階の始め =================
   /** exploration.startFloor → combatFloor.floorStart から（特別な階かどうかに関わらず） */
   huntFloorStart(theme) {

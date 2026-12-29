@@ -1,7 +1,7 @@
 // File: src/core/synth/webs.js
 // 合成音（core/enemySynth.js）：スキルウェブと、イベント
 import { vib, noise, tone, chime, heartbeat, bubble, sparkle, breath } from '../synthParts.js';
-import { jit, SQUISH_BY_ATTR } from './parts.js';
+import { jit } from './parts.js';
 
 export const WEB_SYNTH = {
   // ---- スキルウェブ（2026-11-21。battle/combatTree.js・ui/webAltarView.js）----
@@ -139,34 +139,6 @@ export const WEB_SYNTH = {
     tone(rig, { type: 'sine', f0: 120, f1: 62, dur: 0.5, gain: 0.32, attack: 0.01 });
     noise(rig, { filter: 'highpass', f0: 4200, f1: 2400, q: 0.7, start: 0.02, dur: 0.4, gain: 0.05, attack: 0.15 });   // 熱気の、かすかなざわめき
     vib(rig, { type: 'triangle', f0: 220, f1: 196, start: 0.15, dur: 0.7, gain: 0.04, attack: 0.2, vibHz: 4, vibDepth: 5 });
-  },
-  // 冒険者が吸われている（リアルタイム）：湿った吸い付きが、ふくらんで吸い上げられる。部位ごとに質感が違う。params.k（0〜1）で激しく
-  npcSuck(rig) {
-    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
-    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
-    const p = A.pitch * 0.72;   // 低めに（湿って、重い吸い上げ）
-    const len = A.len * (1 - 0.25 * k);
-    noise(rig, { filter: 'bandpass', f0: 380 * p, f1: (900 + 600 * k) * p, q: 5, dur: 0.26 * len, gain: 0.2, attack: 0.12 * len });
-    noise(rig, { filter: 'lowpass', f0: 320 * p, f1: 150 * p, q: 1.3, dur: 0.24 * len, gain: 0.16 + 0.08 * k, attack: 0.05 });
-    tone(rig, { type: 'sine', f0: 180 * p, f1: (260 + 160 * k) * p, start: 0.04, dur: 0.2 * len, gain: 0.06, attack: 0.06 });
-    A.extra?.(rig, len * 0.7);
-  },
-  // 冒険者から、まとめて吸い込まれた：ごくっ、と飲み込む低い音、上がっていく吸い上げ、とくん
-  //   2026-11-21：低く、生々しく。①溜めた唾液を吸い寄せる湿った音 ②喉が上下する「ごく」（低い共鳴が沈む）③喉の奥の小さな湿り ④重い鼓動
-  npcGulp(rig) {
-    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
-    const k = Math.max(0, Math.min(1, rig.params?.k ?? 0));
-    const p = A.pitch * 0.8;
-    noise(rig, { filter: 'bandpass', f0: 420 * p, f1: 900 * p, q: 5, dur: 0.16, gain: 0.18, attack: 0.07 });   // ①
-    noise(rig, { filter: 'lowpass', f0: 380, f1: 180, q: 1.4, dur: 0.14, gain: 0.14, attack: 0.05 });
-    // ②ごく：喉の共鳴（低い帯域ノイズが沈む）と、低い押し下げ
-    noise(rig, { filter: 'bandpass', f0: 330, f1: 120, q: 6, start: 0.15, dur: 0.16, gain: 0.42, attack: 0.012 });
-    tone(rig, { type: 'sine', f0: 95, f1: 48, start: 0.15, dur: 0.2, gain: 0.5 + 0.1 * k, attack: 0.006 });
-    tone(rig, { type: 'triangle', f0: 190, f1: 96, start: 0.16, dur: 0.09, gain: 0.12, attack: 0.004 });
-    // ③喉の奥の湿り（ごくっ の「っ」）
-    noise(rig, { filter: 'bandpass', f0: 900, f1: 500, q: 4, start: 0.29, dur: 0.04, gain: 0.12, attack: 0.003 });
-    noise(rig, { filter: 'lowpass', f0: 260, f1: 90, q: 1, start: 0.3, dur: 0.22, gain: 0.12 + 0.06 * k, attack: 0.02 });
-    heartbeat(rig, { start: 0.48, gain: 0.32 + 0.2 * k });   // ④
   },
   // その子が、区切りまで育った：とくん、とふくらんで、ぷくっ（よく鳴るので、短く小さく）
   enemyLvMilestone(rig) {

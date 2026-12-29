@@ -14,17 +14,17 @@ export function fallLevel(persistent) {
 
 // 段階ごとの恩恵（その段階以上で、ずっと効く）
 export const FALL_BLESSINGS = [
-  { level: 1, id: 'sweetBreath', name: '甘い呼吸', desc: '誘い（選択肢）を自分から受け入れるたびに、我慢が最大値の 5% 戻る' },
-  { level: 2, id: 'meltSkin', name: 'とろけ肌', desc: '絶頂で減る HP が 15% 少なくなる（倒れにくくなる）' },
-  { level: 3, id: 'drownJoy', name: '溺れる悦び', desc: '経験値を吸われるたびに、少しだけ所持金になって戻る（1 回 3 G・1 階 40 G まで）' },
-  { level: 4, id: 'sweetCoins', name: '甘い小銭', desc: '床に落ちているお金を拾うとき、30% 多くもらえる' },
-  { level: 5, id: 'fallenGrace', best: true, name: '堕落の祝福', desc: '一度でも堕落（5）まで堕ちたことがあれば、ステージに入るたびに、アイテムを 1 つもらえる（種類はランダム）' }
+  { level: 1, id: 'sweetBreath', name: '甘い呼吸', desc: '誘いを受け入れるたびに、我慢が 5% 戻る' },
+  { level: 2, id: 'meltSkin', name: 'とろけ肌', desc: '絶頂で減る HP -15%' },
+  { level: 3, id: 'drownJoy', name: '溺れる悦び', desc: '吸われた経験値が、少しお金になる（1 階 40 G まで）' },
+  { level: 4, id: 'sweetCoins', name: '甘い小銭', desc: '拾うお金 +30%' },
+  { level: 5, id: 'fallenGrace', best: true, name: '堕落の祝福', desc: 'ステージの始めに、アイテムを 1 つもらえる' }
 ];
 
 /** 堕ち度の代償・ずっと続く変化（段階ごと。lv はいまの段階） */
 export function fallCosts(lv, B) {
   return [
-    { name: '甘い世界', desc: '段階が上がるほど、BGM が甘く変わり、画面の縁が桃色に染まる', on: lv > 0 },
+    { name: '甘い世界', desc: 'BGM が甘く変わり、画面の縁が桃色に染まる', on: lv > 0 },
     { name: '雪辱ポイントの増加（得）', desc: `敗北・クリアでもらえる雪辱ポイント ×${(1 + B.fall.rpPerLevel * lv).toFixed(2)}（1段ごとに +${Math.round(B.fall.rpPerLevel * 100)}%）`, on: lv > 0 }
   ];
 }

@@ -19,9 +19,6 @@ const doomCfg = (c) => ({ ...DOOM_DEF, ...(webCfg(c.p, BF, c.B)?.fox?.doom ?? {}
 const sys = () => STAGE4_DIALOGUE[BF]?.sys ?? {};
 const ownerOf = (c) => (c.foxDoom ? c.exp.units.find((u) => u.id === c.foxDoom.owner && u.hp > 0) ?? null : null);
 
-/** 予告のあいだか */
-export const foxDoomActive = (c) => Boolean(c.foxDoom);
-
 /** 予告を始められるか（本体・近い・分身が出ている・まだ待ちの時間でない） */
 function canStart(c, e) {
   const D = doomCfg(c);

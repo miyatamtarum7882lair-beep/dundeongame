@@ -37,12 +37,6 @@ function castleWallBase(castle, map, x, y) {
   return castle.corridor ? CASTLE_ROOM_BY_ID[castle.corridor]?.wall ?? 'stone' : 'stone';
 }
 
-/** 生々しい床か（毎フレームの脈） */
-export function castleFleshAt(castle, w, x, y) {
-  const r = kindOf(castle, w, x, y);
-  return r?.id === 'flesh' || r?.id === 'womb';
-}
-
 // ---- 床 ----
 function stone(g, px, py, T, x, y, a, b, line) {
   const h0 = tileHash(x, y, 2201);

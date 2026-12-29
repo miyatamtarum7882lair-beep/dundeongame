@@ -1,10 +1,10 @@
-// File: src/ui/webProgress.js
+// File: src/battle/webProgress.js
 // スキルウェブの「進み」を数える（2026-12-09）。戦闘の小さな知らせ（webProgressToast.js）と、冒険の終わりの全体図（webRecapView.js）で共通
 //   ノードの位置は、いつも layoutFor（子の ID）と WEB_WORLD（lineages.js の席）から取る。並べ方を変えても、そのまま動く
 //   snapshot：いま開いているノードの ID と、回り終えた周。diff：その間に開いたノード（周をまたいだら、新しい周のノード）
-import { treeView, lapsDone } from '../battle/skillTree.js';
+import { treeView, lapsDone } from './skillTree.js';
 import { SKILL_TREES } from '../data/skillTrees.js';
-import { layoutFor, webNodeInfo } from './webDraw.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 
 /** 進みに数えるノード（奪った力の枠・レアスキルは、ウェブの伸びではないので除く） */
 const counted = (n) => n.kind !== 'socket' && n.kind !== 'rare';

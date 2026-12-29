@@ -31,8 +31,7 @@ let expK = 1;
 
 
 const PINK = '#ff4fa3';
-const CAT_NAMES = { attack: '通常', bind: '拘束', special: '特殊' };
-const RESIST_NAMES = { dodge: '避けられる（拒否で回避しやすい）', contest: '力比べ（押し返せる）', interrupt: '構え中に中断できる', guard: '身構えて受けると、おまけの効果を防げる' };
+const RESIST_NAMES = { dodge: '避けられる', contest: '押し返せる', interrupt: '構え中に中断できる', guard: 'ガードで、おまけの効果を防げる' };
 const RHYTHM_NAMES = { steady: '基本', vacuum: '吸い続ける', squeeze: '押しつぶす', smother: 'うずめる', stroke: 'なでる', heavy: 'ずしっ', grind: 'ぐりぐり', rhythm: '電気あんま', stomp: 'ぎゅうっ' };
 
 function row(parent, label, value, color = '#fff0f7') {
@@ -53,18 +52,17 @@ function skillLines(skillId, raceId, p, B, lvK = 1, defMul = 1) {
   if (def.resist) parts.push(RESIST_NAMES[def.resist] ?? def.resist);
   if (parts.length) out.push(parts.join('・'));
   const drains = [];
-  if (n.mpRate) drains.push(`我慢約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK * defMul)}`);
+  if (n.mpRate) drains.push(`我慢 約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK * defMul)}`);
   if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK * expK).toLocaleString()}`);
-  if (n.hpRate) drains.push('打撃（我慢に変わる）');
-  if (drains.length) out.push(`1回の目安：${drains.join('・')}`);
+  if (drains.length) out.push(drains.join('・'));
   out.push(...defenseSkillLines(skillId, B));   // 防御力とのかかわり（2026-12-29）
   if (def.category === 'bind') {
     const P = bindPatternFor(skillId, def.attr);
-    out.push(`拘束のリズム：${RHYTHM_NAMES[P.id] ?? P.id}（${P.everySec}秒ごと・1回 ×${P.amountMul}）`);
+    out.push(`${RHYTHM_NAMES[P.id] ?? P.id}（${P.everySec} 秒ごと）`);
   }
   if (def.cond) out.push(`蓄積デバフ：${CONDITIONS[def.cond.id]?.name ?? STATUSES[def.cond.id]?.name ?? def.cond.id} +${def.cond.gain}`);
   if (def.acceptStatus) out.push(`受け入れると：${STATUSES[def.acceptStatus.id]?.name ?? def.acceptStatus.id}（${def.acceptStatus.turns}ターン）`);
-  if (def.evolve) out.push(isEvolved(p, raceId, skillId) ? '進化済み（強くなっている）' : '未進化');
+  if (def.evolve && isEvolved(p, raceId, skillId)) out.push('進化済み');
   return out;
 }
 
@@ -138,7 +136,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   const info = el('div', '', { flex: '1', minWidth: '0' });
   if (unit.elite) {
     const ids = unit.elite.traits ?? [unit.elite.trait];
-    info.append(el('div', `エリート個体：タフ（HP ×${(1 / B.elite.toughMul).toFixed(1)}）`, { color: '#ffd36b', fontWeight: 'bold' }));
+    info.append(el('div', `エリート：HP ×${(1 / B.elite.toughMul).toFixed(1)}`, { color: '#ffd36b', fontWeight: 'bold' }));
     for (const id of ids) {
       const T = B.elite.traits[id];
       if (T) info.append(el('div', `${T.name}：${T.desc}`, { color: '#ffe9b0', fontSize: '12px' }));
@@ -147,17 +145,17 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   }
   { const st = styleOf(race); if (st) row(info, '戦い方', `${st.icon} ${st.name}（${st.desc}）`, '#9fe3ff'); }
   const score = getMarkScore(p, race);
-  row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
+  if (score > 0) row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
   const wk = weakTo(p, race);
-  row(info, 'この子への弱さ', wk > 1.0001 ? `吸われる量 ×${wk.toFixed(2)}` : 'なし', wk > 1.0001 ? PINK : '#fff0f7');
-  row(info, 'あなたから吸った経験値', String(Math.round(p.drainedBy?.[race] ?? 0)), '#d7b5ff');
-  { const t = tasteOf(race); row(info, '経験値の味の好み', `${t.label}（${t.desc}）`, '#ffd36b'); }
-  row(info, '焦らしの腕前', edgeMasteryText(p, race, B), edgeLevelOf(p, race) > 0 ? '#ffd36b' : '#fff0f7');
+  if (wk > 1.0001) row(info, 'この子への弱さ', `吸われる量 ×${wk.toFixed(2)}`, PINK);
+  if (p.drainedBy?.[race] >= 1) row(info, '吸われた経験値', Math.round(p.drainedBy[race]).toLocaleString(), '#d7b5ff');
+  { const t = tasteOf(race); row(info, '好み', `${t.label}（${t.desc}）`, '#ffd36b'); }
+  if (edgeLevelOf(p, race) > 0) row(info, '焦らしの腕前', edgeMasteryText(p, race, B), '#ffd36b');
   const cid = conditionOfRace(race);
   if (cid) {
     const gauge = save.currentRun.heroStatus?.gauges?.[cid] ?? 0;
     const st = p.conditioning?.[cid]?.stage ?? 0;
-    row(info, 'この子の蓄積デバフ', `${CONDITIONS[cid].name}　${gauge.toFixed(1)} / ${B.conditioning.max}${st >= 5 ? `　永続 V「${STAGE5_NAMES[cid]}」` : st ? `　永続 ${PERMANENT_STAGE_NAMES[st]}` : ''}`, st ? PINK : '#fff0f7');
+    row(info, '蓄積デバフ', `${CONDITIONS[cid].name}　${gauge.toFixed(1)} / ${B.conditioning.max}${st >= 5 ? `　永続 V「${STAGE5_NAMES[cid]}」` : st ? `　永続 ${PERMANENT_STAGE_NAMES[st]}` : ''}`, st ? PINK : '#fff0f7');
     if (st >= 5) row(info, '虜の刻印', STAGE5_EFFECT, PINK);
   }
   for (const text of memoryLines(p, race)) row(info, '覚えていること', text, PINK);
@@ -166,11 +164,11 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   panel.append(cols);
 
   // チャームポイントと柔らかさ
-  const soft = card('チャームポイントと柔らかさ');
+  const soft = card('チャームポイント');
   for (const s of buildSoftnessList(race, B, p)) {
     const e = softnessEffects(s.value, B);
     const c = softCrit(race, s.attr, B, p);
-    const r = row(soft, `${s.label}：${s.value}（${s.tierName}）`, `吸われる量 +${Math.round((e.drainMul - 1) * 100)}%・クリティカル率 +${Math.round(c.chance * 100)}%（ほかの場面 ×${c.chanceMul.toFixed(2)}）・威力 ×${c.power.toFixed(2)}`, ATTRS[s.attr]?.color ?? '#fff');
+    const r = row(soft, `${s.label}（${s.tierName}）`, `吸われる量 +${Math.round((e.drainMul - 1) * 100)}%・クリティカル +${Math.round(c.chance * 100)}%`, ATTRS[s.attr]?.color ?? '#fff');
     r.style.gridTemplateColumns = '190px 1fr';   // 部位の名前と柔らかさは、折り返さない
     r.firstChild.prepend(softHeartsEl(softHearts(s.value, B), s.tier === 'melting'));
   }
@@ -186,8 +184,8 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   for (const [sid, kind] of list) {
     const sdef = SKILL_DEFS[sid];
     const evolved = isEvolved(p, race, sid);
-    const learned = kind === '上位' ? (unit.advancedSkillUnlocked ? '（使ってくる）' : '（まだ使わない）')
-      : kind === '最上位' ? (combat.ultimateReady(unit) ? '（使ってくる）' : `（上位技が「改」になり、Lv${B.ultimate.minLevel} 以上で使う）`) : '';
+    const learned = kind === '上位' ? (unit.advancedSkillUnlocked ? '' : '（まだ使わない）')
+      : kind === '最上位' ? (combat.ultimateReady(unit) ? '' : `（Lv${B.ultimate.minLevel} から）`) : '';
     const name = `${DEFEAT_SKILLS[sid]?.name ?? sid}${evolved ? '・改' : ''}`;
     const box = el('div', '', { padding: '6px 0', borderTop: '1px solid rgba(255,190,225,.12)' });
     const top = el('div', '', { display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' });
@@ -195,7 +193,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
       el('span', kind, { fontSize: '12px', color: kind === '最上位' ? '#ffd36b' : '#bba', minWidth: '34px', fontWeight: kind === '最上位' ? 'bold' : 'normal' }),
       el('span', name, { fontWeight: 'bold', color: evolved ? PINK : '#fff' }),
       el('span', ATTRS[sdef.attr]?.label ?? '', { color: ATTRS[sdef.attr]?.color ?? '#fff', fontSize: '12px' }),
-      el('span', `${CAT_NAMES[sdef.category] ?? ''}${learned}`, { fontSize: '12px', color: '#cbbbd0' })
+      el('span', learned, { fontSize: '12px', color: '#cbbbd0' })
     );
     box.append(top);
     for (const line of skillLines(sid, race, p, B, enemyLevelDrainMul(unit.level, B), combat?.defMul?.({ e: unit, skillId: sid }) ?? 1)) box.append(el('div', line, { fontSize: '12px', color: '#9fe3ff', marginLeft: '42px' }));

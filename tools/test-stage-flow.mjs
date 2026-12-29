@@ -62,7 +62,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   s.showBaseCamp();
   inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshCorruption', 'lewdAllySettle', 'companionsSettle', 'refreshBaseHero', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'lewdAllyWelcome(,3)', 'campBanter(5.6)', 'dock.dirty']);
   assert.ok(!s.calls.includes('timeMode.leave') && !s.calls.includes('clearRecapFx') && s.endTitle === '撤退', '回想の最中は、全体図を出さない（見出しも、使わない）');
-  assert.ok(s.log[0].includes('もう一度の門') && s.log[1].startsWith('吸われたレベルを戻せる'));
+  assert.ok(s.log[0].includes('目の前の門で、もう一度') && s.log[1].startsWith('吸われたレベルを戻せる'));
 }
 
 // 3. 精算が先に決まっているとき（負けた・撤退・クリア）：それを使い、2 回めはしない

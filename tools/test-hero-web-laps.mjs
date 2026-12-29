@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
-import { layoutFor, HERO_LAYOUT_SEED } from '../src/ui/webDraw.js';
+import { layoutFor, HERO_LAYOUT_SEED } from '../src/data/webLayout.js';
 import {
   heroNodeAvailable, heroNodeOwned, buyHeroNode, heroWebView, heroNodeCost, heroLapsDone, heroLapNow, heroNodeLap, heroLapGain, heroLapDesc, heroOpenCount, autoBuyHeroWeb
 } from '../src/battle/heroWeb.js';

@@ -5,14 +5,14 @@
 //   2026-12-15：上のメニュー（☰）をやめて、ここにまとめた。上にログ・地図・拠点へ・あきらめる。
 //     アイテムのタブ（押す・数字キーで、すぐ使う）／能力のタブに、耐性・永続デバフ（前は画面の左と右上に出ていた）
 //   2026-12-24：docs/ui-rules.md に合わせて整理（同じ数を 2 度出さない・無いものの欄は出さない・くわしい説明は「？」）
-import { snapshot, gearResist, UP } from './heroStatus.js';
+import { snapshot, gearResist } from './heroStatus.js';
+import { UP, resistAvg } from './statBars.js';
 import { isKey, keyNote } from '../data/keys.js';
 import { activeSkillIds, RUN_SKILLS_BY_ID, skillEffect, skillKindName, skillParams } from '../data/runSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { WEAPON_INFO } from '../data/weapons.js';
 import { PARTS, PART_NAMES } from '../data/equipment.js';
 import { heldRelics } from '../battle/relicSystem.js';
-import { ATTRS } from '../data/enemies.js';
 import { PINK, GOLD, UI, el, button, card, closeButton, helpTip, tabBar, fitPanel, uiScaleOf } from './uiKit.js';
 import { treeView } from '../battle/skillTree.js';
 import { buildTreeSummaryRow } from './treeCard.js';
@@ -24,10 +24,10 @@ import { listMarks, heroTitle, heroRelations } from '../battle/defeatMarks.js';
 
 const CARD_BG = 'rgba(255,255,255,.05)';
 const TABS = [
-  { id: 'item', label: 'アイテム', help: '行商ちゃんの店か、宝箱で手に入ります。拠点の補充の箱で増えるものもあります。' },
-  { id: 'gear', label: '装備', help: '武器と防具は、床で拾ったときだけ替えられます。\nレリックは宝箱、レアスキルは金の宝箱を開けたときに選べます。' },
+  { id: 'item', label: 'アイテム', help: '行商ちゃんの店・宝箱・拠点の補充の箱で手に入る。' },
+  { id: 'gear', label: '装備', help: '武器・防具：床で拾う\nレリック：宝箱\nレアスキル：金の宝箱' },
   { id: 'body', label: '能力・デバフ' },
-  { id: 'skill', label: 'スキル', help: 'この冒険で身につけたスキルです。拠点に戻ると消えます。' },
+  { id: 'skill', label: 'スキル', help: '拠点に戻ると消える。' },
   { id: 'log', label: '記録' }
 ];
 let lastTab = 'item';
@@ -131,7 +131,7 @@ export function openStatusView(o) {
     const strip = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '10px' });
     const an = o.attackNow?.();
     strip.append(
-      stat('攻撃力', `${Math.round(an?.atk ?? s.attack)}`, { color: GOLD, sub: `与えるダメージ ${Math.round(s.dmgMin * (an?.mul ?? 1))}〜${Math.round(s.dmgMax * (an?.mul ?? 1))}`, bar: an && an.mul < 0.999 ? { rate: an.mul, color: GOLD } : null }),
+      stat('攻撃力', `${Math.round(an?.atk ?? s.attack)}`, { color: GOLD, sub: `ダメージ ${Math.round(s.dmgMin * (an?.mul ?? 1))}〜${Math.round(s.dmgMax * (an?.mul ?? 1))}`, bar: an && an.mul < 0.999 ? { rate: an.mul, color: GOLD } : null }),
       stat('防御力', String(s.defense), { color: s.defense < 0 ? '#ff9fd0' : DEFENSE_COLOR, sub: o.defenseOff?.() ? '限界のあいだは効かない' : defenseCutText(s.defense, B) }),
       stat('HP', `${s.hp} / ${s.maxHp}`, { bar: { rate: s.hp / Math.max(1, s.maxHp), color: '#ff6f8f' } }),
       stat('我慢', `${s.mp} / ${s.maxMp}`, { bar: { rate: s.mp / Math.max(1, s.maxMp), color: '#6fa8ff' } }),
@@ -144,7 +144,7 @@ export function openStatusView(o) {
     const side = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' });
     // 永続デバフ（2026-12-15：右上の欄から移した）
     const ds = o.debuffs?.() ?? [];
-    const dbox = card(`永続デバフ　${ds.length} 個`, { compact: true, help: '冒険が終わっても残ります。僧侶ちゃん・織り直しの祭壇・行商ちゃんの「癖ほどき」で、少しずつ消せるものがあります。' });
+    const dbox = card(`永続デバフ　${ds.length} 個`, { compact: true, help: '冒険が終わっても残る。\n消せる所：僧侶ちゃん・織り直しの祭壇・行商ちゃん' });
     dbox.style.marginBottom = '0';
     const dgrid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '6px' });
     for (const d of ds) {
@@ -159,23 +159,20 @@ export function openStatusView(o) {
       dgrid.append(cell);
     }
     dbox.append(dgrid);
-    // 耐性：部位ごとの札（マイナスはピンク）
-    const res = card('耐性', { compact: true, help: 'チャームポイントの部位ごとの強さです。0 より下がるほど、その部位の技に弱くなります。' });
+    // 耐性（2026-12-29）：5 部位の平均で 1 本。いちばん弱い所だけ、名前を出す（ぜんぶの値は、カーソルを合わせると出る）
+    const avg = resistAvg(s.resist);
+    const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+    const res = card(`耐性（平均）　${signed(avg)}`, { compact: true, help: PARTS.map((a) => `${PART_NAMES[a]}　${signed(s.resist[a])}`).join('\n') });
     res.style.marginBottom = '0';
-    const row = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' });
-    for (const a of PARTS) {
-      const v = s.resist[a];
-      const chip = el('div', '', { textAlign: 'center', padding: '6px 0', borderRadius: '9px', background: 'rgba(0,0,0,.3)' });
-      chip.append(el('div', PART_NAMES[a], { fontSize: '13px', fontWeight: 'bold', color: ATTRS[a].color }),
-        el('div', `${v > 0 ? '+' : ''}${v}`, { fontSize: '18px', fontWeight: 'bold', color: v < 0 ? '#ff9fd0' : v > 0 ? UP : '#fff0f7' }));
-      const track = el('div', '', { height: '5px', margin: '4px 8px 0', borderRadius: '3px', background: 'rgba(0,0,0,.45)', overflow: 'hidden', position: 'relative' });
-      track.append(el('div', '', { position: 'absolute', top: '0', bottom: '0', left: v >= 0 ? '50%' : `${50 - Math.min(50, -v)}%`, width: `${Math.min(50, Math.abs(v))}%`, background: v >= 0 ? UP : '#ff4fa3' }));
-      chip.append(track);
-      row.append(chip);
-    }
-    res.append(row);
+    const track = el('div', '', { height: '10px', borderRadius: '5px', background: 'rgba(0,0,0,.45)', overflow: 'hidden', position: 'relative' });
+    const len = Math.min(50, Math.abs(avg));
+    track.append(el('div', '', { position: 'absolute', top: '0', bottom: '0', left: avg >= 0 ? '50%' : `${50 - len}%`, width: `${len}%`, background: avg >= 0 ? UP : '#ff4fa3' }),
+      el('div', '', { position: 'absolute', top: '0', bottom: '0', left: 'calc(50% - 1px)', width: '2px', background: '#fff0f7' }));
+    res.append(track);
+    const weak = PARTS.reduce((w, a) => (s.resist[a] < s.resist[w] ? a : w), PARTS[0]);
+    if (s.resist[weak] < avg - 0.5) res.append(el('div', `弱い所：${PART_NAMES[weak]} ${signed(s.resist[weak])}`, { fontSize: '13px', color: '#ff9fd0', marginTop: '6px' }));
     // 防御力の内訳（2026-12-29。docs/defense.md）
-    const dc = card(`防御力　${s.defense}`, { compact: true, help: `削られる我慢が減ります（防御力 100 で、0 のときの半分）。レベルでは上がりません。\n吸われる経験値・絶頂ゲージ・絶頂で減る HP には効きません。\n視線・声・香りのように体に触れない技と、最上位技には、半分しか効きません（いまなら ${defenseCutText(s.defense, B, B.defense.softPierce).replace('削られる我慢 ', '')}）。` });
+    const dc = card(`防御力　${s.defense}`, { compact: true, help: `削られる我慢が減る。経験値・絶頂ゲージ・HP には効かない。\n体に触れない技（視線・声・香り）と、最上位技には、半分だけ効く（いまなら ${defenseCutText(s.defense, B, B.defense.softPierce).replace('削られる我慢 ', '')}）` });
     dc.style.marginBottom = '0';
     const dl = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '6px' });
     for (const r of s.defenseRows) {
@@ -184,7 +181,9 @@ export function openStatusView(o) {
       dl.append(line);
     }
     dc.append(dl);
-    side.append(dc, res);
+    const two = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', alignItems: 'start' });
+    two.append(dc, res);
+    side.append(two);
     if (ds.length) side.append(dbox);
     // 負けの証（2026-11-27）：肩書き・関係・証の一覧
     const marks = listMarks(save.persistent);
@@ -230,10 +229,10 @@ export function openStatusView(o) {
     side.append(slot('武器', wi?.glyph ?? '剣', wi?.color ?? GOLD, s.weapon, [wi?.reach ? `届く範囲：${wi.reach}` : '', s.weaponDesc].filter(Boolean).join('\n')));
     side.append(s.armor
       ? slot('防具', '防', '#9fe3ff', s.armor.name, [s.armor.text, `耐久 ${s.armor.dur} / ${s.armor.maxDur}`, s.armor.desc].filter(Boolean).join('\n'))
-      : slot('防具', '防', '#9fe3ff', 'なし', '床に落ちている防具を拾うと着られる', { empty: true }));
+      : slot('防具', '防', '#9fe3ff', 'なし', '床で拾う', { empty: true }));
     // レリック（2026-11-24。装飾品をまとめた）：同じ物はまとめて ×n
     const held = heldRelics(save.currentRun, B);
-    if (!held.length) side.append(slot('レリック', '✦', '#d9a6ff', 'なし', '宝箱を開けると、1 つ選べる\n拠点に戻ると、雪辱ポイントに換わる', { empty: true }));
+    if (!held.length) side.append(slot('レリック', '✦', '#d9a6ff', 'なし', '宝箱から出る', { empty: true }));
     for (const h of held) {
       const d = h.def;
       side.append(slot('レリック', d.icon, d.cursed ? PINK : '#d9a6ff', `${d.name}${h.n > 1 ? ` ×${h.n}` : ''}${d.cursed ? '（呪い）' : ''}`, d.cursed ? `${d.desc}\n代償：${d.cost}` : d.desc, { locked: d.cursed ? '呪いで外せない' : '' }));
@@ -242,7 +241,7 @@ export function openStatusView(o) {
     const rid = rareEquipped(save.persistent);
     side.append(rid
       ? slot('レアスキル', '◆', '#7ff0ff', RARE_SKILLS[rid].name, RARE_SKILLS[rid].desc)
-      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '勇者のウェブで開くと、金の宝箱から出る\n1 回の冒険で持てるのは 1 つ', { empty: true }));
+      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '金の宝箱から出る（勇者のウェブで開く）', { empty: true }));
     return side;
   }
 
@@ -251,10 +250,10 @@ export function openStatusView(o) {
     const list = o.items?.() ?? [];
     const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
     if (!list.length) {
-      box.append(el('div', 'アイテムは無い。行商ちゃんの店か、宝箱で手に入る', { fontSize: '14px', color: '#cbbbd0' }));
+      box.append(el('div', 'アイテムは無い', { fontSize: '14px', color: '#cbbbd0' }));
       return box;
     }
-    if (o.giveUp) box.append(el('div', '使うと、1 ターン進む', { fontSize: '13px', color: '#cbbbd0' }));
+    if (o.giveUp) box.append(el('div', '使うと 1 ターン進む', { fontSize: '13px', color: '#cbbbd0' }));
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' });
     list.forEach((it, i) => {
       const has = it.n > 0;
@@ -292,7 +291,7 @@ export function openStatusView(o) {
   function skillsSide() {
     const have = save.currentRun.runSkills ?? {};
     const ids = activeSkillIds(save.currentRun, 99);
-    if (!ids.length) return el('div', 'まだ無い。敵を倒していくと、スキルを選べる', { fontSize: '15px', color: '#cbbbd0' });
+    if (!ids.length) return el('div', 'まだ無い', { fontSize: '15px', color: '#cbbbd0' });
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '10px', minWidth: '0' });
     ids.forEach((id, i) => {
       const s = RUN_SKILLS_BY_ID[id];
@@ -315,21 +314,21 @@ export function openStatusView(o) {
     // クエスト（この冒険だけ）：盗まれた物を取り返す
     const quests = (save.currentRun.quests ?? []).slice(-6).reverse();
     if (quests.length) {
-      box.append(heading('クエスト', '盗まれた物は、盗んだ子を倒すと取り返せます。\n行商ちゃんがいる階では、その子は行商ちゃんの所へ売りに走ります。売られると、その子の力が目覚めます。\nクエストは、この冒険のあいだだけです。'));
+      box.append(heading('クエスト', '盗んだ子を倒すと、取り返せる。\n行商ちゃんの所で売られると、その子が強くなる。'));
       for (const q of quests) {
         const st = { active: ['追跡中', '#ffd36b'], done: ['達成', '#9fe3ff'], failed: ['失敗', '#ff9fd0'] }[q.state] ?? ['', '#fff'];
         const cell = el('div', '', { padding: '10px 12px', borderRadius: '12px', background: CARD_BG });
         const line = el('div', '', { display: 'flex', gap: '12px', fontSize: '14px', fontWeight: 'bold' });
         line.append(el('span', st[0], { color: st[1], flexShrink: '0' }), el('span', `${q.thief}から「${q.items.join('・')}」を取り返す`));
         cell.append(line);
-        if (q.state === 'active') cell.append(el('div', 'その子を倒せば取り返せる。売られるか、階を移ると失敗', { fontSize: '13px', color: '#ff9fd0', marginTop: '2px' }));
+        if (q.state === 'active') cell.append(el('div', '売られるか、階を移ると失敗', { fontSize: '13px', color: '#ff9fd0', marginTop: '2px' }));
         else if (q.note) cell.append(el('div', q.note, { fontSize: '13px', color: '#cbbbd0', marginTop: '2px' }));
         box.append(cell);
       }
     }
     // 女の子のウェブ：出会った子の進み具合（くわしくは図鑑・全体図）
     const trees = Object.keys(p.skillTrees ?? {}).map((id) => [id, treeView(p, id, B)]).filter(([, v]) => v);
-    if (trees.length) box.append(heading('女の子のウェブ', 'あなたを果てさせた子のウェブが伸びていきます。くわしくは、拠点の図鑑で見られます。'));
+    if (trees.length) box.append(heading('女の子のウェブ', 'あなたを果てさせた子のウェブが伸びる。くわしくは、拠点の図鑑。'));
     if (!trees.length && !quests.length) box.append(el('div', 'まだ記録は無い', { fontSize: '14px', color: '#cbbbd0' }));
     for (const [id, v] of trees) box.append(buildTreeSummaryRow(ENEMIES_BY_ID[id]?.name ?? id, themeOf(id).main, v));
     return box;

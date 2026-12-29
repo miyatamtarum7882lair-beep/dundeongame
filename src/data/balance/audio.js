@@ -13,7 +13,11 @@ export const AUDIO = {
     // 環境音（2026-12-28。core/ambience.js・data/ambience.js・docs/ambience.md）：録音は −30 LUFS にそろえてある（tools/ambience-build.mjs）。gain は全体の大きさ（設定の「環境音」のはじめの 80% で、曲より 10 デシベルほど小さい。測るのは tools/ambience-tour.mjs）
     //   inSec・outSec：場面が替わるときの、入り・消え／keep：いまの場面のほかに、覚えておく録音の数／drift*：大きさのゆっくりしたゆれ（every 秒ごとに、low〜1 倍）
     //   duck：拘束中・メニュー中の大きさ／shot*：単発の音の、高さのゆらぎ・左右の広さ／shotDuckMin：duck がこれより小さいあいだは、単発の音を足さない
-    ambience: { gain: 0.5, inSec: 3, outSec: 1.8, keep: 3, driftEvery: 6, driftLow: 0.72, duck: { bound: 0.4, paused: 0.55 }, duckSec: 0.9, shotSway: 0.03, shotPan: 0.75, shotDuckMin: 0.8 },
+    // place（2026-12-29。dungeon/ambienceSpots.js）：音の出どころの向き。enabled：false で、前のように、どこからともなく
+    //   pan：左右の強さ（0〜1）・soft：すぐそばで左右に振れすぎない・ref：半分の近さになる距離（マス）・peak：すぐそばでの大きさ・wide：いつも聞こえている分
+    //   hideHz：見えない所の音のこもり・everySec：置き直す間・glideSec：動くはやさ／shotRange：単発の音を鳴らす所の遠さ・shotFar・shotPeak：遠い／近い単発の大きさ／underMul・underHz：地下で聞く、地上の音
+    ambience: { place: { enabled: true, pan: 0.85, soft: 2, ref: 4.5, near: 3, peak: 1.45, wide: 0.5, hideHz: 3600, everySec: 0.15, glideSec: 0.35, shotRange: 16, shotFar: 0.45, shotPeak: 1.25, underMul: 0.45, underHz: 900 },
+      gain: 0.56, inSec: 3, outSec: 1.8, keep: 3, driftEvery: 6, driftLow: 0.72, duck: { bound: 0.4, paused: 0.55 }, duckSec: 0.9, shotSway: 0.03, shotPan: 0.75, shotDuckMin: 0.8 },
     maxVoices: 28,   // 2026-11-29：16 → 28（重なる SE が多く、古い音が途中で切れていた）
     // 2026-11-29（まき散らしなどで、音がぶつぶつになる）：
     //   sameMax：同じ音が同時に鳴る数の上限（SE_TABLE の maxSame で個別に）／sameSkipSec：同じ音が 2 つ以上鳴っていて、この秒数のうちにまた来たら、鳴らさない
@@ -58,9 +62,6 @@ export const AUDIO = {
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
     squishIntervalSec: 0.12,  // 「ぐにっ」が重なりすぎない間隔
     levelDownGapSec: 0.9,     // レベルが下がる音（約 2.5 秒）を、続けて鳴らす最短の間隔（その間は、強い吸われる音で）
-    // 吸われ続けている音（2026-12-15。core/drainBed.js）：吸われるたびに add × 多さ だけ強まり、holdSec ほど保って、releaseSec で消える。
-    //   gain：いちばん強いときの大きさ／tubeSec・tubeFeedback：管を通って吸われる響き／topHz：吸い上げの高さの上限（ざらつかない）／reverb：響きへの送り／idleStopSec：鳴らなくなって、部品を外すまで
-    drainBed: { enabled: true, gain: 0.17, add: 0.35, holdSec: 0.9, releaseSec: 0.6, tubeSec: 0.0042, tubeFeedback: 0.5, topHz: 1500, reverb: 0.12, idleStopSec: 4 }
   },
   spatial: {
     panStrength: 0.9,

@@ -1,6 +1,6 @@
 // File: src/ui/view/finishLayers.js
 // DungeonView のメソッド：行を描き終わったあとの段（2026-12-27 に drawPersp から分けた）：宙を飛ぶ物 → カーソルの下のマスの探し方 → 明かり → 画面のふちの印
-import { hasLevels, liftAt } from '../../dungeon/levels.js';
+import { hasLevels, liftAt, underAt } from '../../dungeon/levels.js';
 import { viewZoom } from '../viewZoom.js';
 import { persp } from '../perspective.js';
 import { meltAt } from '../wallMelt.js';
@@ -35,7 +35,7 @@ export const finishLayerMethods = {
     });
     // 飛んでいる弾・投げキッス：宙の高さに、奥ほど小さく（壁より手前に描く）
     //   2026-12-07：カメラの近く（主人公より手前）を通る弾は、奥行きの拡大が際限なく大きくなり、画面を覆って見えなくなっていた。大きさは、主人公の所の何倍まで（balance.render.shotScaleMax）
-    const sMax = persp.ground(hr.x * T + T / 2 - camX, hr.y * T + T / 2 - camYt, AIR_H).s * (this.B.render.shotScaleMax ?? 1.4);
+    const sMax = persp.ground(hr.x * T + T / 2 - camX, hr.y * T + T / 2 - camYt, viewZoom.base + AIR_H).s * (this.B.render.shotScaleMax ?? 1.4);
     const place = (wx, wy, h) => { const q = persp.ground(wx - camX, wy - camYt, h); if (q.s > sMax) q.s = sMax; return q; };   // マスの真ん中から（2026-12-03：マスの絵と同じカメラ）
     const liftOf = hasLevels(map) ? (x, y) => liftAt(map, x, y, PC) : null;   // 高台から撃つ・高台へ撃つ（2026-12-03）
     drawKisses(g, exp, T, time, 'air', place, liftOf);
@@ -70,6 +70,7 @@ export const finishLayerMethods = {
     viewZoom.hiddenAt = (tx, ty) => {
       if (F.isle) return false;
       if ((this.cellarK ?? 0) > 0.5 && !(map.height && map.heightAt(tx, ty) < 0)) return true;   // 地下室にいる：上の階の物は見えない（2026-12-02）
+      if (this.cellarK < 0.3 && underAt(map, tx, ty) && map.heightAt(tx, ty) < -2) return true;   // 地上にいる：地下の物は、床を突き抜けて見えない（2026-12-29）
       for (let dy = 1; dy <= 2; dy++) {
         const yy = ty + dy;
         if (yy >= map.h || !solidAt(map, tx, yy)) continue;

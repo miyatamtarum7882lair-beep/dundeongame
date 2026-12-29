@@ -235,7 +235,8 @@ export const BATTLE = {
   //   wakeRange：ボスは自分の場所で待っていて、主人公がこのマス数まで近づくと、戦いはじめる
   //   rest：来たときに、我慢が満タンに戻る（限界も解ける）。前の階で追いこまれたままだと、一度も手が出せずに終わるので
   //   匂いを追ってくる子（下の pursuer）と、挟み撃ちの通路は、ボスの階では出ない
-  bossFloor: { wakeRange: 9, guards: 3, maxEnemies: 5, reinforceMul: 2, elites: 0, rest: true },
+  //   perchMax：屋敷の回廊の上に足す、上から撃つ子は、この人数まで（2026-12-29。前は 3 人足されることがあった）。高台の子は、足さない
+  bossFloor: { wakeRange: 9, guards: 3, perchMax: 2, maxEnemies: 5, reinforceMul: 2, elites: 0, rest: true },
   // 敵を段階的に出す（2026-12-04。dungeon/floorWaves.js）：階の始めは、ふつうの子の holdRate（主人公から遠い子から）と強敵を待たせる（minStart 人は最初からいる）。
   //   every ターンごとに perWave 人ずつ、見えない所から入ってくる（minPathDist 歩より遠く）。強敵は strongAfter ターンから、1 回に 1 人。
   //   拘束・絶頂・余韻のあいだは来ない。待っている子がいるあいだは、援軍（reinforce）は来ない。ステージごとに balance.stages[id].floorWaves で上書き
@@ -491,9 +492,8 @@ export const BATTLE = {
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）
     tall: { dungeon: 0.6, meadow: 0, district: 0.3, brothel: 0.6, minW: 7, minH: 6, wallMul: 1.4 },   // 2026-12-03：ふつうの壁が高くなったので 1.9 → 1.4（カメラの高さを越えない）
     // 地下室（2026-12-02）：同じ階の中の、2 段低い部屋（出入りは入口の段から）。捧げの泉は、地下室があれば必ずそこに
-    //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）。viewAt：この高さより下で、上の階が透ける
-    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3, viewAt: -2,
-      view: { height: 215, dist: 290, focal: 830, ahead: 7, targetY: 0.64 } },   // 2026-12-03：地下室のカメラ（近く・低く。閉じこめられた感じ）   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
+    //   2026-12-02 作り直し：部屋のふちから 1 マス幅の下り階段（stairLen マス）→ depth 段低い地下室。奥に牢（はじめは空）
+    basement: { dungeon: 0.55, meadow: 0, district: 0.4, brothel: 0.5, mansion: 0.35, depth: 6, stairLen: 3 },   // mansion：屋敷にも（パンストのお姉さんがいる階は、必ず掘ってみる）
     // 2026-12-18：マップ（地形）ごとの地下。none・small・medium・large：出る割合（none は地下なし）。kinds：大きさごとの地下の種類（dungeon/terrainRelief.js）
     //   種類は dungeon/terrainRelief.js の UG_KINDS（大はどれも入口 2 つ）。決めていない地形は basement のとおり
     underground: {

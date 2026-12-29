@@ -6,12 +6,13 @@
 //           吸いこんだ光が、絵の横に出したその子のウェブへ流れこみ、ノードが満ちていく（その子の力になる）
 //   文字は出さない（絵だけで分かるように）。座標はすべて画面（論理 px）
 //   絶頂のあいだ（2026-12-22）：ぴゅっの拍ごとに、その子のウェブが、本当に進む（ui/webClimax.js）。糸が次のノードへ伸び、届いたら咲いて、名前が出る。窓は、少し大きくなる
-import { drawWeb, RICH_R, layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
+import { drawWeb, RICH_R, nodeRadius, edgeCurve, edgeNeighbors } from './webDraw.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 import { treeView, webPoints } from '../battle/skillTree.js';
 import { fxImg, fxPreload, drawFxBox } from './fxImages.js';
 import { WebClimaxTrack, drawClimaxThreads, OPEN_SEC, NAME_SEC, WAVE_SEC } from './webClimax.js';
 import { drawWeaveIn, drawWebWave } from './webGrowFx.js';
-import { webLapSize } from './webProgress.js';
+import { webLapSize } from '../battle/webProgress.js';
 import { gpuEpoch } from './gpuReset.js';
 import { lastBust } from './tubeBust.js';   // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだの、谷間の場所
 import { slimHeart } from './drawKit.js';

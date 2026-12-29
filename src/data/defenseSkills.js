@@ -59,10 +59,10 @@ export function defenseSkillLines(skillId, B) {
   const out = [];
   const def = SKILL_DEFS[skillId];
   if (!def) return out;
-  if (isSoftSkill(skillId)) out.push('体に触れない技：防御力が半分しか効かない');
-  else if (def.ultimate) out.push('防御力が半分しか効かない');
+  if (isSoftSkill(skillId)) out.push('防御力は半分だけ効く');
+  else if (def.ultimate) out.push('防御力は半分だけ効く');
   const c = defBreakChance(skillId);
-  if (c > 0) out.push(`当たると${c < 1 ? `、${Math.round(c * 100)}% で` : '、'}「守りくずれ」（防御力 -${D.break.per}。${D.break.max} つまで重なる）`);
+  if (c > 0) out.push(`${c < 1 ? `${Math.round(c * 100)}% で` : ''}守りくずれ（防御力 -${D.break.per}）`);
   return out;
 }
 

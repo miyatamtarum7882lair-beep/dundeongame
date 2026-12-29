@@ -16,11 +16,6 @@ const SIZE = 512;
 const BALL = 215;   // 絵の中の、胸の丸みの半径
 let off = false;
 
-/** 確かめ用：絵を使わず、コードの絵に戻す */
-export function chestArtOff(v = true) {
-  off = Boolean(v);
-}
-
 /** 手の表示（2026-12-23：ユーザーの指示で一時的にオフ。素材と配置コードは残してあるので、戻すときは true にするだけ） */
 export const HANDS_ON = false;
 

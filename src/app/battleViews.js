@@ -16,7 +16,7 @@ import { PairBondView } from '../ui/pairBondView.js';
 import { NpcBindView } from '../ui/npcBindView.js';
 import { createOffscreenCues } from '../ui/offscreenCues.js';
 import { DrainFx } from '../ui/drainFx.js';
-import { bindSideOf } from '../ui/boundCharmMath.js';
+import { bindSideOf } from '../dungeon/gridMath.js';
 import { LevelHud } from '../ui/levelHud.js';
 import { CorruptionCrest } from '../ui/corruptionCrest.js';
 import { DefeatRecapView } from '../ui/defeatRecapView.js';

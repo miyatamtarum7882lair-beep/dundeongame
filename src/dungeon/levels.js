@@ -86,6 +86,16 @@ export function stairAt(map, x, y) {
   return { top, bot, dx: best.dx, dy: best.dy };
 }
 
+const underSets = new WeakMap();
+/** 掘った地下（map.under。dungeon/relief/cellar.js・underground.js）のマスか。階段も入る。すり鉢・窪地は、地下ではない（2026-12-29） */
+export function underAt(map, x, y) {
+  const U = map?.under;
+  if (!U || !inMap(map, x, y)) return false;
+  let set = underSets.get(U);
+  if (!set) underSets.set(U, set = new Set([...(U.tiles ?? []), ...(U.steps ?? [])].map((q) => q.y * map.w + q.x)));
+  return set.has(y * map.w + x);
+}
+
 /** そのマスに立ったときの、いちばん高い所（段なら段の上） */
 export function standTop(map, x, y) {
   const st = stairAt(map, x, y);

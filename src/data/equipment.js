@@ -19,31 +19,31 @@ export const PARTS = ['mouth', 'bust', 'hand', 'hip', 'foot'];
 //     densityMul 経験値が濃くなる量 ×／expMul 倒したときの経験値 ×／goldMul 拾うお金 ×
 export const WEAPON_ITEMS = {
   // 剣：連撃で押し切る
-  steelSword: { type: 'sword', name: '鋼の剣', atk: 5, tier: 1, desc: '素直な剣' },
+  steelSword: { type: 'sword', name: '鋼の剣', atk: 5, tier: 1, desc: '' },
   twinEdge: { type: 'sword', name: '双刃の剣', atk: 3, tier: 1, eff: { comboAdd: 0.05, comboMaxAdd: 1 }, desc: '連撃率 +5%・連撃の上限 +1' },
   roseRapier: { type: 'sword', name: '薔薇の細剣', atk: 9, tier: 2, eff: { comboAdd: 0.08 }, desc: '連撃率 +8%' },
   heartbreaker: { type: 'sword', name: '初恋破りの剣', atk: 7, tier: 2, eff: { firstStrike: 1.4 }, desc: '無傷の子へのダメージ +40%' },
-  bloodBlade: { type: 'sword', name: '吸い返しの刃', atk: 11, tier: 2, eff: { killHeal: 0.04, def: -10 }, desc: '倒すたびに我慢の最大値の 4% が戻る／防御力 -10' },
+  bloodBlade: { type: 'sword', name: '吸い返しの刃', atk: 11, tier: 2, eff: { killHeal: 0.04, def: -10 }, desc: '倒すたびに、我慢が 4% 戻る／防御力 -10' },
   chainSaber: { type: 'sword', name: '連鎖のサーベル', atk: 10, tier: 3, eff: { chainAdd: 0.1 }, desc: '連撃が続くほど、さらに強くなる（1 回ごとに +10%）' },
   holySword: { type: 'sword', name: '聖騎士の剣', atk: 14, tier: 3, eff: { eliteMul: 1.2 }, desc: 'エリートへのダメージ +20%' },
   // 拳：一撃が重い。触れてしまう危うさ
-  leatherKnuckle: { type: 'fist', name: '革のナックル', atk: 7, tier: 1, desc: '素直なナックル' },
+  leatherKnuckle: { type: 'fist', name: '革のナックル', atk: 7, tier: 1, desc: '' },
   silkGlove: { type: 'fist', name: '絹の手袋', atk: 4, tier: 1, eff: { touchAdd: -0.06 }, desc: 'さわり率 -6%' },
-  ironKnuckle: { type: 'fist', name: '鉄の拳鍔', atk: 13, tier: 2, desc: '重い一撃' },
+  ironKnuckle: { type: 'fist', name: '鉄の拳鍔', atk: 13, tier: 2, desc: '' },
   catPawMitt: { type: 'fist', name: '肉球ミトン', atk: 9, tier: 2, eff: { touchDamage: 0.5 }, desc: '触れてしまっても、半分のダメージは入る' },
   monkWrap: { type: 'fist', name: '修行僧の拳布', atk: 10, tier: 2, eff: { comboAdd: 0.1, touchAdd: -0.03 }, desc: '連撃率 +10%・さわり率 -3%' },
-  dragonFist: { type: 'fist', name: '竜鱗の籠手', atk: 20, tier: 3, eff: { touchAdd: 0.04 }, desc: 'とても重いが、さわり率 +4%' },
-  sinfulKnuckle: { type: 'fist', name: '罪深いナックル', atk: 26, tier: 3, eff: { touchAdd: 0.12, densityMul: 1.2 }, desc: 'いちばん重いが、さわり率 +12%・経験値が濃くなりやすい' },
+  dragonFist: { type: 'fist', name: '竜鱗の籠手', atk: 20, tier: 3, eff: { touchAdd: 0.04 }, desc: 'さわり率 +4%' },
+  sinfulKnuckle: { type: 'fist', name: '罪深いナックル', atk: 26, tier: 3, eff: { touchAdd: 0.12, densityMul: 1.2 }, desc: 'さわり率 +12%・経験値が濃くなりやすい' },
   // 槍：間合いを保つ
-  steelSpear: { type: 'spear', name: '鋼の槍', atk: 5, tier: 1, desc: '素直な槍' },
+  steelSpear: { type: 'spear', name: '鋼の槍', atk: 5, tier: 1, desc: '' },
   longPike: { type: 'spear', name: '長柄のパイク', atk: 3, tier: 1, eff: { farMulAdd: 0.25 }, desc: '2 マス先の子へ、さらに +25%' },
   silverLance: { type: 'spear', name: '銀の長槍', atk: 9, tier: 2, eff: { pushAdd: 0.15 }, desc: '押し返す確率 +15%' },
-  hookSpear: { type: 'spear', name: '鉤槍', atk: 7, tier: 2, eff: { pushAdd: 0.35 }, desc: '押し返す確率 +35%（近寄らせない）' },
+  hookSpear: { type: 'spear', name: '鉤槍', atk: 7, tier: 2, eff: { pushAdd: 0.35 }, desc: '押し返す確率 +35%' },
   guardHalberd: { type: 'spear', name: '守りの斧槍', atk: 6, tier: 2, eff: { resistAll: 5, def: 15 }, desc: '防御力 +15・すべての部位の耐性 +5' },
   dragoonLance: { type: 'spear', name: '竜騎士の槍', atk: 12, tier: 3, eff: { firstStrike: 1.3, farMulAdd: 0.15 }, desc: '無傷の子へ +30%・2 マス先へ +15%' },
   holyLance: { type: 'spear', name: '聖槍', atk: 14, tier: 3, eff: { eliteMul: 1.2 }, desc: 'エリートへのダメージ +20%' },
   // 弓：遠くから射る
-  hunterBow: { type: 'bow', name: '狩人の弓', atk: 5, tier: 1, desc: '素直な弓' },
+  hunterBow: { type: 'bow', name: '狩人の弓', atk: 5, tier: 1, desc: '' },
   shortBow: { type: 'bow', name: '短弓', atk: 3, tier: 1, eff: { nearMulAdd: 0.35 }, desc: '隣の子にも、弱くなりにくい' },
   longBow: { type: 'bow', name: '長弓', atk: 9, tier: 2, eff: { rangeAdd: 1 }, desc: '射程 +1' },
   eagleBow: { type: 'bow', name: '鷹の目の弓', atk: 6, tier: 2, eff: { rangeAdd: 2 }, desc: '射程 +2' },
@@ -51,13 +51,13 @@ export const WEAPON_ITEMS = {
   heartPiercer: { type: 'bow', name: 'ハート射抜きの弓', atk: 11, tier: 3, eff: { eliteMul: 1.3, expMul: 1.1 }, desc: 'エリートへ +30%・倒したときの経験値 +10%' },
   starBow: { type: 'bow', name: '星読みの弓', atk: 13, tier: 3, eff: { rangeAdd: 1 }, desc: '射程 +1' },
   // 杖：遠くを撃つ（2026-11-27：撃つたびに使っていた MP は、無くした）
-  oakStaff: { type: 'staff', name: '樫の杖', atk: 5, tier: 1, desc: '素直な杖' },
+  oakStaff: { type: 'staff', name: '樫の杖', atk: 5, tier: 1, desc: '' },
   thriftWand: { type: 'staff', name: '節約の小杖', atk: 2, tier: 1, eff: { splashAdd: 0.15 }, desc: 'まわりに弾ける威力 +15%' },
-  moonStaff: { type: 'staff', name: '月光の杖', atk: 10, tier: 2, desc: '澄んだ光の杖' },
+  moonStaff: { type: 'staff', name: '月光の杖', atk: 10, tier: 2, desc: '' },
   burstRod: { type: 'staff', name: '炸裂の杖', atk: 7, tier: 2, eff: { splashAdd: 0.3 }, desc: 'まわりに弾ける威力 +30%' },
-  prayerStaff: { type: 'staff', name: '祈りの杖', atk: 6, tier: 2, eff: { killHeal: 0.03 }, desc: '倒すたびに、我慢が最大の 3% 戻る' },
+  prayerStaff: { type: 'staff', name: '祈りの杖', atk: 6, tier: 2, eff: { killHeal: 0.03 }, desc: '倒すたびに、我慢が 3% 戻る' },
   starStaff: { type: 'staff', name: '星屑の杖', atk: 13, tier: 3, eff: { splashAdd: 0.15 }, desc: 'まわりに弾ける威力 +15%' },
-  abyssStaff: { type: 'staff', name: '深淵の杖', atk: 15, tier: 3, eff: { lowMpAttack: 1.5 }, desc: 'とても強い。我慢が 3 割以下だと、さらに ×1.5' }
+  abyssStaff: { type: 'staff', name: '深淵の杖', atk: 15, tier: 3, eff: { lowMpAttack: 1.5 }, desc: '我慢が 3 割以下だと、×1.5' }
 };
 
 // ---- 防具（resists：部位ごとの耐性・def：防御力。どちらも着ているあいだだけ。def は、傷むほど薄くなる）----
@@ -77,7 +77,7 @@ export const ARMORS = {
   // 触れたがりの手袋：攻撃が強くなる代わりに、攻撃するたびに必ず敵のチャームポイントに触れてしまう（剣でも）。落ちていない
   clingyGloves: {
     name: '触れたがりの手袋', def: -10, resists: { hand: -6 }, dur: 60, noDrop: true, touchAlways: true, attackMul: 1.6,
-    desc: '攻撃 ×1.6。そのかわり、攻撃するたびに必ず敵のチャームポイントに触れてしまう（剣でも）'
+    desc: '攻撃力 ×1.6。攻撃するたびに、必ずチャームポイントに触れてしまう'
   }
 };
 

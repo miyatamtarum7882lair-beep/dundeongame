@@ -108,5 +108,3 @@ export const CASTLE_ROOM_COMBO = {
   moan: { text: '嬌声に、かき消される', log: 'まわりの声にまぎれて、自分の声も、もう分からない', fx: [{ do: 'status', id: 'charmed', turns: 2 }, { do: 'density', n: 30 }] }
 };
 
-/** 廊下の床（部屋でない床。棟に corridor が無ければ、ふつうの石畳） */
-export const CASTLE_CORRIDOR = { floor: ['#2e1c36', '#2a1932'], line: '#ff8fc0' };

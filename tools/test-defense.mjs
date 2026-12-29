@@ -21,7 +21,7 @@ import { HERO_WEB, HERO_CATS } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { heroNodeDef, heroLapGain, heroLapDesc, HERO_SEED, buyHeroNode, heroNodeOwned } from '../src/battle/heroWeb.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
-import { layoutFor } from '../src/ui/webDraw.js';
+import { layoutFor } from '../src/data/webLayout.js';
 import { minorNodesOf } from '../src/data/girlWebAuto.js';
 import { rimNodes } from '../src/data/girlWebRim.js';
 import { applyTrain, setTrainLv, trainLv, trainDefense } from '../src/battle/heroTrain.js';

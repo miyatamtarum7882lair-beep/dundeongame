@@ -24,7 +24,7 @@ function mapOf(w, h, height, stairs = []) {
     tileAt: (x, y) => m.tiles[y * w + x], heightAt: (x, y) => m.height[y * w + x]
   };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m.height[y * w + x] = height(x, y);
-  for (const [x, y, bot, top] of stairs) { m.deco[y * w + x] = DECO.STEPS; m.stairMeta.set(y * w + x, { dx: 0, dy: -1, bot, top }); m.height[y * w + x] = bot; }
+  for (const [x, y, bot, top] of stairs) { m.deco[y * w + x] = DECO.STEPS; m.stairMeta.set(y * w + x, { dx: 0, dy: 1, bot, top }); m.height[y * w + x] = bot; }   // dy：低い側の向き（南）
   return m;
 }
 

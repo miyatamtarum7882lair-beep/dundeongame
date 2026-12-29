@@ -7,7 +7,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { SE_TABLE } from '../src/data/seTable.js';
-import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
+import { SYNTH } from '../src/core/audio.js';
 import { behindHero } from '../src/battle/girls/soleImp.js';
 import { marksOf, holdChance } from '../src/battle/girls/thighBunny.js';
 import { enterStance } from '../src/battle/girls/hipOnee.js';
@@ -65,7 +65,7 @@ function setupOpen(o) {
   info.finish();
   assert.ok(!t.exp.phaseBusy(), '片付けたら、動ける');
   assert.notEqual(t.save.currentRun.stageId, 'meadow', '片付けたら、冒険は新しく');
-  assert.ok(SE_TABLE.stageClear && ENEMY_SYNTH.stageClear, 'クリアの音');
+  assert.ok(SE_TABLE.stageClear && SYNTH.stageClear, 'クリアの音');
 }
 
 // ---- むちももバニー：離れようとすると、太ももでつかまえる ----
@@ -172,7 +172,7 @@ function fakeRig(params) {
   for (const attr of ['mouth', 'bust', 'hip', 'foot', 'hand', 'thigh']) {
     for (const soft of [0, 0.5, 1]) {
       const { rig, bad } = fakeRig({ attr, soft });
-      ENEMY_SYNTH.expSquish(rig);
+      SYNTH.expSquish(rig);
       assert.deepEqual(bad, [], `${attr}（柔らかさ ${soft}）：音の数値が正しい`);
       assert.ok(rig.sources.length >= 10, `${attr}：湿った粒を重ねた、生々しい音（部品 ${rig.sources.length}）`);
       assert.ok(rig.end > 0.15 && rig.end < 1.2, `${attr}：長さ ${rig.end.toFixed(2)} 秒`);
@@ -183,7 +183,7 @@ function fakeRig(params) {
   for (const attr of ['mouth', 'bust', 'hip', 'foot', 'hand', 'thigh']) {
     for (const id of ['npcSuck', 'expDrained']) {
       const { rig, bad } = fakeRig({ attr, k: 0.5 });
-      ENEMY_SYNTH[id](rig);
+      SYNTH[id](rig);
       assert.deepEqual(bad, [], `${id} ${attr}`);
     }
   }

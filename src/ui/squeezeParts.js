@@ -15,7 +15,6 @@ import { clamp01 } from '../core/util.js';
 const SKIN_HI = '#fff3ec';
 const SKIN = '#ffdccd';
 const SKIN_MID = '#f8c3b4';
-const SKIN_D = '#e9998f';
 const LACE = '#ffe3f0';
 
 // ---------------- 画像（あれば。ui/fxImages.js） ----------------
@@ -623,24 +622,4 @@ function bez(x0, y0, x1, y1, x2, y2, x3, y3, u) {
   const d = u ** 3;
   return { x: a * x0 + b * x1 + c * x2 + d * x3, y: a * y0 + b * y1 + c * y2 + d * y3 };
 }
-
-/**
- * 片がわだけ（2026-12-20。組み合わせの「ふたりはさみ」ui/duoPinchFx.js）：左（side -1）と右（side 1）で、ちがう部位が、1 本のゲージをはさむ。
- *   part：'bust'・'hip'・'foot'・'hand'。o は、drawPinchPair・drawFeet・drawHandFront と同じ（press は、その側の押しこみ）
- */
-export function drawPinchSide(g, part, side, o) {
-  const q = { ...o, only: side, pressR: o.press };
-  if (part === 'bust' || part === 'hip') drawPinchPair(g, part, q);
-  else if (part === 'foot') drawFeet(g, q);
-  else if (part === 'hand') {
-    if (side < 0) { drawHandFront(g, q); return; }
-    g.save();
-    g.translate(2 * o.cx, 0);
-    g.scale(-1, 1);
-    drawHandFront(g, q);
-    g.restore();
-  }
-}
-
-export const SQUEEZE_SKIN = { SKIN, SKIN_D, SKIN_MID, SKIN_HI };
 

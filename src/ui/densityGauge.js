@@ -67,7 +67,6 @@ export function tubeScale(v) {
 // 2026-12-13：濃くなる順番。宝石のハートが上の口へ集まる（GATHER 秒）→ 光のかたまりが首を上る（RISE 秒）→ 管の底に届いて、液面が下から上がる
 const GATHER = 0.28;
 const RISE = 0.4;
-export const FEED_ARRIVE = GATHER + RISE;
 const PART_HOLD = 1.4;   // 最後に使われてから、部位が残る秒（2026-12-13）
 const PART_IN = 0.25;    // 部位が出てくる秒
 

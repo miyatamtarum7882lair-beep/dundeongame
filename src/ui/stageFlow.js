@@ -18,7 +18,7 @@ import { hasBlessing } from '../data/fallBlessings.js';
 import { LEWD_ALLIES, invasionOf } from '../data/lewdAllies.js';
 import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
 import { STAGES_BY_ID } from '../data/stages.js';
-import { webSnapshotAll } from './webProgress.js';
+import { webSnapshotAll } from '../battle/webProgress.js';
 import { openWebRecap } from './webRecapView.js';
 
 /**
@@ -63,7 +63,7 @@ export function createStageFlow({
     showWebRecapIfAny();
     if (room === 'camp') {
       const last = STAGES_BY_ID[save.persistent.lastStageId];
-      floatLog.push({ text: last ? `夢の入り口：目の前の「もう一度の門」で、${last.name}へ入り直せる` : '夢の入り口：できることは、右の「拠点の用事」から', color: 'gold', mark: '✦', importance: 'major' });
+      floatLog.push({ text: last ? `目の前の門で、もう一度「${last.name}」へ` : '夢の入り口：できることは、右の「拠点の用事」から', color: 'gold', mark: '✦', importance: 'major' });
       if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（レベルもどし薬）', color: 'gold', mark: '▲', importance: 'major' });
     }
     dock()?.dirty();
@@ -98,7 +98,7 @@ export function createStageFlow({
     // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
     const carried = heroCarryLevel(save.persistent, B, { enter: true });
     freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
-    if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……（拠点のレベルもどし薬で、戻せた）`, color: 'pink', mark: '♥', importance: 'major' });
+    if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……`, color: 'pink', mark: '♥', importance: 'major' });
     // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
     { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
     combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
@@ -126,9 +126,9 @@ export function createStageFlow({
       floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });
     }
     const went = combat.companionsStartRun?.() ?? [];   // 同行する仲間（2026-12-03。combatCompanion.js）
-    if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた（守りきれないと、さらわれる）`, color: '#ffe9a8', mark: '◆', importance: 'major' });
+    if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた`, color: '#ffe9a8', mark: '◆', importance: 'major' });
     const lewdWent = combat.lewdAllyStartRun?.() ?? [];   // エロ味方（2026-12-10）
-    if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた（戦いでは助けない。そばで、ずっと誘惑してくる）`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
+    if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
     firstFloor();
   }
 

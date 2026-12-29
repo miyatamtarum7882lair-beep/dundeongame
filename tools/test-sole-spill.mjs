@@ -10,7 +10,7 @@ import { spillCount, nyukkoReady, trip } from '../src/battle/girls/soleImp.js';
 import { heroNodeOwned } from '../src/battle/heroWeb.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
-import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
+import { SYNTH } from '../src/core/audio.js';
 import { isSpillSkill, isSpillBind } from '../src/data/spillSkills.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
@@ -191,7 +191,7 @@ const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?
 }
 
 // ---- 音：種類ごと ----
-for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillRegain']) assert.ok(SE_TABLE[id] && ENEMY_SYNTH[id], id);
+for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillRegain']) assert.ok(SE_TABLE[id] && SYNTH[id], id);
 
 // ---- あしうら小悪魔の技が当たると、こぼれる。回想（模擬戦）でも ----
 {
@@ -326,7 +326,7 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.equal(got.length, 2, 'ゴクッ');
   assert.ok(got[1].gain > got[0].gain, '大きい雫ほど、大きな音');
   assert.equal(SE_TABLE.spillGulp.spatial, false, '場所で小さくしない（主人公に聞かせる）');
-  assert.ok(ENEMY_SYNTH.spillGulp, '音がある');
+  assert.ok(SYNTH.spillGulp, '音がある');
 }
 
 // ---- 2026-11-29：まき散らしの技を受けたあと、果てると、絶頂のドレインのたびにまき散らす ----
@@ -548,13 +548,13 @@ for (const how of ['selfLocked', 'giveUp']) {
     return { rig, bad };
   };
   const a = fake({ n: 2, amt: 0.1, web: 0, lap: 0 });
-  ENEMY_SYNTH.spillDrop(a.rig);
+  SYNTH.spillDrop(a.rig);
   const b = fake({ n: 2, amt: 1, web: 1, lap: 10, skilled: true, huge: true });
-  ENEMY_SYNTH.spillDrop(b.rig);
+  SYNTH.spillDrop(b.rig);
   assert.deepEqual([...a.bad, ...b.bad], [], 'まき散らしの音：数値が正しい');
   assert.ok(b.rig.sources.length > a.rig.sources.length + 20 && b.rig.end > a.rig.end, `量・ウェブで、厚く長く（${a.rig.sources.length} → ${b.rig.sources.length}）`);
   const g4 = fake({ size: 4 });
-  ENEMY_SYNTH.spillGulp(g4.rig);
+  SYNTH.spillGulp(g4.rig);
   assert.deepEqual(g4.bad, [], '特大のゴクッ：数値が正しい');
 }
 {

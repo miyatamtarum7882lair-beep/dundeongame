@@ -70,7 +70,7 @@ export const LEWD_ALLIES = {
  * こっそり出しちゃお（3 人共通。2026-12-11。combatLewdAllyTech.lewdReleaseTry）：我慢が減ると「ほかの子に気づかれる前に」と誘ってくる（選択肢 allyReleaseAsk）。
  *   受けると、その子の手で果てる（拘束なしの絶頂：HP が減り、経験値はその子が受け止める）。……でも「こっそり」はうそ：匂いで、階じゅうの女の子が寄ってくる
  */
-export const LEWD_RELEASE = { key: 'release', name: 'こっそり出しちゃお', ask: 'allyReleaseAsk', desc: '我慢が減ると「ほかの子に気づかれる前に、こっそり出しちゃお？」と誘ってくる（選択肢）。受けると、その子の手で果てる（HP が減る・経験値はその子が受け止める）。……でも匂いで、階じゅうの女の子が寄ってくる' };
+export const LEWD_RELEASE = { key: 'release', name: 'こっそり出しちゃお', ask: 'allyReleaseAsk', desc: '我慢が減ると、こっそり出そうと誘ってくる。受けると、その子の手で果てる。……でも匂いで、階じゅうの女の子が寄ってくる' };
 /**
  * しぐさ（2026-12-11。combatLewdAllyTech.lewdGesture）：主人公について歩いているとき、ときどき。小さな誘惑（台詞は g_<key>）
  *   fx：density 甘い濃さ・mpPct 我慢の削れ・status ついでの状態（turns）・gaze 見とれるか
@@ -104,28 +104,28 @@ export const LEWD_GESTURES = {
 export const TECH_BRANCH = { maidAlly: 'serve', gyaruAlly: 'snap', chinaAlly: 'qi', loverAlly: 'date' };
 export const LEWD_TECHS = {
   maidAlly: [
-    { key: 'report', name: 'ご報告', desc: 'ベルを鳴らして、階の女の子たちに「ご主人様はこちらです♡ 我慢は、残り○％です」と知らせる（近い子が寄ってくる）' },
-    { key: 'speakFor', name: '代弁のお願い', desc: '近くの子に、主人公の本音を代わりに伝える（「あなたに抱きしめられたいそうです♡」）。その子が強くなり、すぐに誘ってくる' },
-    { key: 'blind', name: 'だーれだ♡', desc: 'うしろから目隠しをする。少しのあいだ見とれて動けず、そのあいだに近くの女の子が寄ってくる（吸われやすくなる）' },
-    { key: 'tea', name: 'お茶会', ask: 'allyTeaAsk', desc: 'お茶会に誘う（選択肢）。座ると我慢が少し戻るが、しばらく立てず、見えている女の子たちが招かれて寄ってくる' }
+    { key: 'report', name: 'ご報告', desc: 'ベルを鳴らして、近い子を呼び寄せる' },
+    { key: 'speakFor', name: '代弁のお願い', desc: '近くの子に、本音を伝える。その子が強くなり、すぐに誘ってくる' },
+    { key: 'blind', name: 'だーれだ♡', desc: '目隠しで、少し動けなくする。近くの子が寄ってくる' },
+    { key: 'tea', name: 'お茶会', ask: 'allyTeaAsk', desc: '座ると我慢が少し戻るが、しばらく立てず、女の子が寄ってくる' }
   ],
   gyaruAlly: [
-    { key: 'selfie', name: '自撮り', desc: 'とろけた顔といっしょに自撮りして、近くの子たちに見せる（見た子が強くなる・写真は拠点まで残る）' },
-    { key: 'heartEye', name: 'ハート目の魔法', desc: '目にハートの魔法をかけて、近くの子から目が離せなくする（その子が寄ってきて、見とれ癖がつく）' },
-    { key: 'lipGloss', name: '媚薬リップ', desc: '媚薬入りのリップで、頬にキスしてくる（媚薬・我慢のゆるみ・唇に弱くなる）' },
-    { key: 'dare', name: 'ゲームしよ', ask: 'allyDareAsk', desc: '「勝ったら我慢を返したげる」と、じゃんけんに誘う（選択肢）。ギャルはズルをするので、ぜったいに負けて罰ゲーム' }
+    { key: 'selfie', name: '自撮り', desc: 'とろけた顔を撮って、近くの子に見せる。見た子が強くなる' },
+    { key: 'heartEye', name: 'ハート目の魔法', desc: '近くの子から、目が離せなくする' },
+    { key: 'lipGloss', name: '媚薬リップ', desc: '頬にキス。媚薬で、我慢がゆるみ、唇に弱くなる' },
+    { key: 'dare', name: 'ゲームしよ', ask: 'allyDareAsk', desc: 'じゃんけんに誘う。ズルをするので、ぜったいに負けて罰ゲーム' }
   ],
   chinaAlly: [
-    { key: 'sweep', name: '足払い', desc: '女の子が近いとき、足を払って転ばせる（少しのあいだ起き上がれない。見下ろされる）' },
-    { key: 'qiDraw', name: '気の吸い出し', desc: '背中に手を当てて主人公の気を吸い出し、近くの女の子に流しこむ（我慢が削れ、その子が強くなる）' },
-    { key: 'limpPoint', name: '脱力のツボ', desc: '手首のツボを押して、腕の力を抜く（しばらく攻撃が弱く、骨抜きで振りほどきにくい）' },
-    { key: 'spar', name: '稽古', ask: 'allySparAsk', desc: '「稽古つけたげる」と誘う（選択肢）。受けると押さえこまれてほぐされ、その型を近くの女の子に教える' }
+    { key: 'sweep', name: '足払い', desc: '女の子が近いとき、足を払って転ばせる' },
+    { key: 'qiDraw', name: '気の吸い出し', desc: '我慢を吸い出して、近くの子に流しこむ。その子が強くなる' },
+    { key: 'limpPoint', name: '脱力のツボ', desc: 'しばらく、攻撃が弱く、振りほどきにくい' },
+    { key: 'spar', name: '稽古', ask: 'allySparAsk', desc: '受けると、押さえこまれてほぐされ、その型を近くの子に教える' }
   ],
   loverAlly: [
-    { key: 'kissMark', name: 'キスマーク', desc: '首すじにキスマークをつける（唇に弱くなる）。それを見た近くの女の子たちが「彼女持ち」に燃えて、強くなる' },
-    { key: 'hugBack', name: 'うしろからぎゅー', desc: '女の子が近いとき、うしろから抱きついて動けなくする。そのあいだに、近くの子が寄ってくる' },
-    { key: 'shoo', name: '泥棒猫', desc: '仲間が勇者のそばにいると、あいだに割りこんで追い払う（その仲間の穢れが上がり、加護が遅れる）' },
-    { key: 'date', name: 'デート', ask: 'allyDateAsk', desc: '「デートしよ」と誘う（選択肢）。座ると我慢が戻るが、しばらく立てず、恋心が重なり、見えている女の子たちが寄ってくる' }
+    { key: 'kissMark', name: 'キスマーク', desc: '唇に弱くなる。それを見た近くの子が、強くなる' },
+    { key: 'hugBack', name: 'うしろからぎゅー', desc: '抱きついて動けなくする。近くの子が寄ってくる' },
+    { key: 'shoo', name: '泥棒猫', desc: 'そばの仲間を追い払う。その仲間の穢れが上がる' },
+    { key: 'date', name: 'デート', ask: 'allyDateAsk', desc: '座ると我慢が戻るが、しばらく立てず、女の子が寄ってくる' }
   ]
 };
 
@@ -135,7 +135,6 @@ const LINES = { maidAlly: MAID_LINES, gyaruAlly: GYARU_LINES, chinaAlly: CHINA_L
 export const ALLY_COURSES = { maidAlly: MAID_COURSES, gyaruAlly: GYARU_COURSES, chinaAlly: CHINA_COURSES, loverAlly: LOVER_COURSES };
 export { GYARU_MAGIC };
 for (const id of LEWD_ALLY_IDS) LEWD_ALLIES[id].lines = LINES[id];
-export const LEWD_ALLY_LINES = LINES;
 
 /**
  * ウェブ（子ごとに 4 本の枝 × 5 段 ＋ 中央。2026-12-11 強化：3 本 × 4 段 → 4 本 × 5 段）。誘惑するたびに点が入り、冒険をまたいで育つ。開くほど、連れていく損が大きい。
@@ -155,16 +154,16 @@ export const LEWD_WEBS = {
     care: [
       { name: 'お世話の時間', desc: 'お世話を聞いてくるまでが 2 ターン縮まる', fx: { signCut: 2 } },
       { name: 'あーん', desc: 'お世話を受けると、甘い濃さが倍たまる', fx: { careDensity: 2 } },
-      { name: 'ひざまくら', desc: 'お世話を受けると、1 ターン動けない（そのあいだに、女の子が寄ってくる）', fx: { signPin: 1 } },
+      { name: 'ひざまくら', desc: 'お世話を受けると、1 ターン動けない', fx: { signPin: 1 } },
       { name: '添い寝の約束', desc: 'お世話を受けると、甘やかされが 2 つ重なる', fx: { stackAdd: 1 } },
       { name: 'おはようからおやすみまで', desc: 'お世話の、えさ（我慢の戻り）×1.3・受けるたびに、甘やかされがもう 1 つ', fx: { courseHealMul: 1.3, stackAdd: 1 } }
     ],
     doting: [
       { name: 'がんばらなくていい', desc: '甘やかされ 1 つごとの、吸われる量 +3%', fx: { stackDrain: 0.03 } },
-      { name: 'おうちに帰りましょう', desc: '甘やかされが 2 つ以上だと、階の始まりに「帰りましょう」と聞いてくる（受けると、冒険をやめて拠点へ）', fx: { homeAsk: true } },
+      { name: 'おうちに帰りましょう', desc: '甘やかされが 2 つ以上だと、階の始まりに「帰りましょう」と聞いてくる', fx: { homeAsk: true } },
       { name: 'あの方より', desc: 'お世話のたびに、残っている仲間の加護が 2 ターン遅れる', fx: { buffDelay: 2 } },
       { name: 'ご主人様はここに', desc: '冒険の始まりから、甘やかされ 1 つ', fx: { startStack: 1 } },
-      { name: 'あの方の飾り', desc: 'お世話を受けるたびに、そばの仲間の穢れ +2（「あなたも、甘やかされたいでしょう？」）', fx: { careKegare: 2 } }
+      { name: 'あの方の飾り', desc: 'お世話を受けるたびに、そばの仲間の穢れ +2', fx: { careKegare: 2 } }
     ],
     rub: RUB_BRANCH(['おともだちのご紹介', 'お作法のおけいこ', 'ご主人様のお好み', 'メイド仲間', '総出のおもてなし', '甘やかされ']),
     serve: [
@@ -181,7 +180,7 @@ export const LEWD_WEBS = {
     labels: { bust: 'おっぱい', sense: '感度の魔法', rub: 'なかよし', snap: 'ギャルのノリ' },
     bust: [
       { name: '当ててんの♡', desc: '胸を当てたときの我慢の削れ ×1.4', fx: { pressMul: 1.4 } },
-      { name: '谷間の誘導', desc: '敵の子の誘いを受けると、そのたびに敏感 +1（ギャルちゃんが、そばで「受けちゃえ」と押す）', fx: { urge: true } },
+      { name: '谷間の誘導', desc: '敵の子の誘いを受けるたびに、敏感 +1', fx: { urge: true } },
       { name: 'おっぱい魔法', desc: '胸の誘いを受けると、永続デバフ「胸に弱い」+0.5%', fx: { bustWeak: 0.5 } },
       { name: 'やみつき谷間', desc: '胸の誘いを受けると、敏感が 2 つ重なる', fx: { stackAdd: 1 } },
       { name: 'おっぱいの国', desc: '胸を当てられるたびに、1 ターンぼうっとする', fx: { pressTempt: 1 } }
@@ -198,7 +197,7 @@ export const LEWD_WEBS = {
       { name: '盛れてる〜♡', desc: '「自撮り」を見せる子 +2 人・見た子が強くなる量 ×1.5', fx: { selfieAdd: 2, selfieMul: 1.5 } },
       { name: 'ハート目キラキラ', desc: '「ハート目の魔法」で、目が離せない時間 +1 ターン・その子が 1 歩多く寄る', fx: { eyeAdd: 1, eyeStep: 1 } },
       { name: '罰ゲームはおっぱい', desc: '「ゲームしよ」の罰ゲームが重い（胸に弱い ×2・敏感 +1）', fx: { darePenalty: 1 } },
-      { name: '拡散希望', desc: 'その冒険で撮られた写真が、次の階の女の子にも回る（階の始まりに、その子たちが少し強い）', fx: { spread: true } },
+      { name: '拡散希望', desc: '撮られた写真が、次の階の子にも回る（少し強くなる）', fx: { spread: true } },
       { name: 'ギャルのノリ', desc: '技の間が 2 ターン縮まる・技のたびに、敏感 +1', fx: { techCut: 2, techStack: 1 } }
     ],
     core: { name: 'おにーさん専属ギャル', desc: '誘惑の間が 1 ターン縮まり、どの誘惑も ×1.2', fx: { core: true, everyCut: 1, allMul: 1.2 } }
@@ -217,7 +216,7 @@ export const LEWD_WEBS = {
       { name: 'はいはい笑', desc: '誘いを断るたびに、からかわれる（我慢の削れ ×1.5）', fx: { tauntMul: 1.5 } },
       { name: '耳なめ', desc: 'ささやきで、ぼうっとする時間 +1 ターン', fx: { temptAdd: 1 } },
       { name: '関節技ごっこ', desc: '女の子が近いと、腕をからめ取って動けなくする（1 ターン）', fx: { hold: true } },
-      { name: 'ふたりがかり', desc: '捕まったとき、後ろから押さえる力が強くなる（もがいた分が、もっと抜ける）', fx: { boundMore: true } },
+      { name: 'ふたりがかり', desc: '捕まったとき、後ろから押さえる力が強くなる', fx: { boundMore: true } },
       { name: 'ざぁこ♡', desc: 'からかわれるたびに、ほぐれ +1（言い返せないぶん、力が抜ける）', fx: { tauntRelax: 1 } }
     ],
     rub: RUB_BRANCH(['ほぐしっこの距離', '指づかいの手ほどき', 'ツボの伝授', '門下生', '一門総出', 'ほぐれ']),
@@ -235,7 +234,7 @@ export const LEWD_WEBS = {
     labels: { love: '恋人ごっこ', jealous: 'やきもち', rub: 'なかよし', date: 'デート' },
     love: [
       { name: '手をつないで', desc: '恋人ごっこを聞いてくるまでが 2 ターン縮まる', fx: { signCut: 2 } },
-      { name: '恋人つなぎ', desc: '恋人ごっこを受けると、1 ターン動けない（そのあいだに、女の子が寄ってくる）', fx: { signPin: 1 } },
+      { name: '恋人つなぎ', desc: '恋人ごっこを受けると、1 ターン動けない', fx: { signPin: 1 } },
       { name: 'ちゅーの練習', desc: '恋心 1 つごとの、吸われる量 +3%', fx: { stackDrain: 0.03 } },
       { name: 'すきすき', desc: '恋人ごっこを受けると、恋心が 2 つ重なる', fx: { stackAdd: 1 } },
       { name: 'ずっと恋人', desc: '恋人ごっこの、えさ（我慢の戻り）×1.3・受けるたびに、恋心がもう 1 つ', fx: { courseHealMul: 1.3, stackAdd: 1 } }
@@ -301,10 +300,10 @@ export const ALLY_AFFINITY = {
  */
 export const INVASION = [
   { at: 0, name: '星空の浮島', desc: 'まだ、いつもの静かな星空', fx: {} },
-  { at: 8, name: '甘い匂い', desc: '星の火のまわりに、甘い匂いがただよう（拠点に戻るたび、残っている仲間の穢れ +2・冒険の始まりの我慢 -5%）', fx: { kegare: 2, startMpPct: 0.05 } },
-  { at: 20, name: '模様替え', desc: '東屋がピンクの布で飾られ、石の床に花びら。雲海が桃色に染まりはじめる（穢れ +3・我慢 -10%・甘い濃さ +15・補充 -1）', fx: { kegare: 3, startMpPct: 0.1, startDensity: 15, supplyCut: 1 } },
-  { at: 38, name: '居座り', desc: '星の火が桃色になり、ハートの飾りが張りめぐらされる。月も、桃色に（穢れ +4・我慢 -15%・濃さ +25・補充 -1・敵の女の子 ×1.05）', fx: { kegare: 4, startMpPct: 0.15, startDensity: 25, supplyCut: 1, girlBoost: 1.05 } },
-  { at: 60, name: '夢の入り口は、彼女たちのもの', desc: '浮島も空も、彼女たちの部屋（穢れ +6・我慢 -20%・濃さ +40・補充 -2・敵の女の子 ×1.1・冒険の始まりに 2 ターンぼうっとする）', fx: { kegare: 6, startMpPct: 0.2, startDensity: 40, supplyCut: 2, girlBoost: 1.1, startTempt: 2 } }
+  { at: 8, name: '甘い匂い', desc: '冒険の始まりの我慢 -5%・仲間の穢れ +2', fx: { kegare: 2, startMpPct: 0.05 } },
+  { at: 20, name: '模様替え', desc: '始まりの我慢 -10%・濃さ +15・補充 -1・仲間の穢れ +3', fx: { kegare: 3, startMpPct: 0.1, startDensity: 15, supplyCut: 1 } },
+  { at: 38, name: '居座り', desc: '始まりの我慢 -15%・濃さ +25・補充 -1・仲間の穢れ +4・敵の女の子 ×1.05', fx: { kegare: 4, startMpPct: 0.15, startDensity: 25, supplyCut: 1, girlBoost: 1.05 } },
+  { at: 60, name: '夢の入り口は、彼女たちのもの', desc: '始まりの我慢 -20%・濃さ +40・補充 -2・仲間の穢れ +6・敵の女の子 ×1.1・始まりに 2 ターン動けない', fx: { kegare: 6, startMpPct: 0.2, startDensity: 40, supplyCut: 2, girlBoost: 1.1, startTempt: 2 } }
 ];
 
 // ---------------- 保存 ----------------

@@ -24,7 +24,7 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
   const rpLabel = el('div', '', { fontSize: '18px', fontWeight: 'bold', color: '#9fe3ff' });
   const msg = el('div', '', { flex: '1', minWidth: '0', color: '#ffd6ec', fontSize: '14px' });
   top.append(el('div', '織り直しの祭壇', { fontSize: '22px', fontWeight: 'bold', color: '#ffb9dc' }), rpLabel, msg,
-    helpTip('雪辱ポイントで、あなたの永続デバフと、女の子のウェブを消します。\n\n図で子を押すと、その子のウェブを選べます。消すのは、いちばん後に開いたノードから 1 つずつです。後ろのノードほど、高くなります。\n\n反対に、次のノードをあなたの手で開くと、その子が強くなるかわりに、雪辱ポイントをもらえます。開いたノードは、あとで消せます。\n\n図は、ドラッグで動かし、ホイールで拡大・縮小します。縮めると顔、広げるとウェブが見えます。', { label: '織り直しの祭壇の説明', width: 420 }),
+    helpTip('雪辱ポイントで、永続デバフと、女の子のウェブを消す。\n反対に、ノードを開くと、その子が強くなるかわりに、雪辱ポイントをもらえる。\n\n図は、ドラッグで動かし、ホイールで拡大・縮小します。縮めると顔、広げるとウェブが見えます。', { label: '織り直しの祭壇の説明', width: 420 }),
     closeButton(() => { close(); onClose?.(); }));
   root.append(top);
   const body = el('div', '', { flex: '1', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(260px, 340px) 1fr', gap: '16px', padding: '14px 16px', alignItems: 'start' });

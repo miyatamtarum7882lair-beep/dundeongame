@@ -5,7 +5,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { socketsOf, socketTake, socketReclaim, socketZoneOf } from '../src/battle/girlSockets.js';
 import { treeMul, treeView, webPickMul } from '../src/battle/skillTree.js';
-import { layoutFor } from '../src/ui/webDraw.js';
+import { layoutFor } from '../src/data/webLayout.js';
 import { isSpillBind, isSpillSkill } from '../src/data/spillSkills.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';

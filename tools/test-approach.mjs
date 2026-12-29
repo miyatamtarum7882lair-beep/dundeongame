@@ -9,6 +9,10 @@ import { RUSH, LUNGE, BLINK, rushAt, rushSec, rushPose, lungeAt } from '../src/d
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { TILE } from '../src/dungeon/tiles.js';
 
+// 時計は、テストの中で進める（本物の時計だと、PC が忙しいときに、体の動きが先に終わって落ちる。2026-12-29）
+let clock = 1000;
+performance.now = () => clock * 1000;
+
 // ---- 式：始まりは 0・終わりは n・とぎれない・大きく戻らない ----
 for (const how of Object.keys(RUSH)) {
   for (const n of [1, 2, 5]) {
@@ -46,6 +50,7 @@ function setup(dx, dy, { live = true, id = 'jitoMaid' } = {}) {
   const m = exp.map, spot = { x: Math.floor(m.w / 2), y: Math.floor(m.h / 2) };
   for (let j = -4; j <= 4; j++) for (let i = -7; i <= 7; i++) { const n = (spot.y + j) * m.w + spot.x + i; m.tiles[n] = TILE.FLOOR; m.deco[n] = 0; if (m.height) m.height[n] = 0; }   // 開けた床を作る
   exp.units = exp.units.filter((u) => u.kind === 'hero');
+  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });   // もとの階の柱・段・橋が残っていると、まっすぐ寄れない（2026-12-29）
   exp.traps = [];
   exp.hero.moveTo(spot.x, spot.y);
   exp.hero.beginTurn();
@@ -62,7 +67,7 @@ function setup(dx, dy, { live = true, id = 'jitoMaid' } = {}) {
   const hitAt = [];
   const hit0 = c.director.onHit;
   c.director.onHit = (p, i) => { hitAt.push(now); hit0(p, i); };
-  const run = (sec) => { for (let t = 0; t < sec; t += 0.02) { now += 0.02; for (const q of timers.filter((z) => z.at <= now)) { timers.splice(timers.indexOf(q), 1); q.fn(); } c.director.update(0.02); } };
+  const run = (sec) => { for (let t = 0; t < sec; t += 0.02) { now += 0.02; clock += 0.02; for (const q of timers.filter((z) => z.at <= now)) { timers.splice(timers.indexOf(q), 1); q.fn(); } c.director.update(0.02); } };
   /** その子の番に、act をさせる */
   const turn = (act) => { exp.actEnemy = (u) => { if (u === e) act(); }; exp.beginTurn(); exp.enemiesAct(false, () => {}); delete exp.actEnemy; };
   return { exp, c, e, hero: exp.hero, out, hitAt, run, turn };

@@ -26,6 +26,8 @@ export const viewZoom = {
   k: 1,
   cx: 0,
   cy: 0,
+  base: 0,      // カメラの高さ（主人公の立つ床。地下はマイナス。view/frame.js の followHero。2026-12-29）
+  underK: 0,    // 地下にいる度合い（0〜1）
   ky: 1,    // 傾き（縦の縮み。1 で真上から）
   py: 0,    // 縮める中心の高さ（画面の論理座標）
   /** 寄っていない画面の座標 → 寄った画面の座標（傾き → 寄り） */
@@ -73,11 +75,6 @@ export const viewZoom = {
     g.scale(1, 1 / this.ky);
     g.translate(-x, -y);
   },
-  /** 画面の縦のはばから、見えるワールドの縦のはば（傾きで、多く見える）：[上の端, 下の端]（寄っていない画面の座標） */
-  worldSpanY(lh) {
-    if (this.ky === 1) return [0, lh];
-    return [this.py - this.py / this.ky, this.py + (lh - this.py) / this.ky];
-  },
   /** 寄りだけ掛ける（すでに遠近で写した点 → 画面） */
   zoomOnly(p) {
     if (this.k === 1) return p;
@@ -85,9 +82,18 @@ export const viewZoom = {
   },
   /** 遠近で、そのマスが手前の壁に隠れているか（dungeonView が決める。無ければ隠れない） */
   hiddenAt: null,
-  /** 立っているものの大きさ（遠近：その点の奥行きの大きさ。傾きなら 1） */
+  /**
+   * 立っているものの大きさ（遠近：その点の奥行きの大きさ。傾きなら 1）。p は、画面でその所に重なる、高さ 0 の床の点
+   *   2026-12-29：主人公の立つ床の高さ（base）で測り直す（高さ 0 で測ると、地下では大きすぎ、塔の上では小さすぎた）
+   */
   scaleAt(p) {
-    return persp.on ? persp.ground(p.x, p.y).s : 1;
+    return persp.on ? this.onBase(p.x, p.y).s : 1;
+  },
+  /** 高さ 0 の床の点 (x, y) に、画面で重なる、主人公の立つ床の点（画面の点・大きさ s・奥へ 1 進んだ点の画面の高さ up） */
+  onBase(x, y) {
+    const h = this.base, a = persp.ground(x, y);
+    const gp = h ? persp.fromScreen(a.x, a.y, h) : null;
+    return gp ? { ...persp.ground(gp.x, gp.y, h), up: persp.ground(gp.x, gp.y - 1, h).y } : { ...a, up: persp.ground(x, y - 1).y };
   },
   /** 足もとからの高さ → ワールドの北への量の倍率（combat.body / head） */
   heightK() {

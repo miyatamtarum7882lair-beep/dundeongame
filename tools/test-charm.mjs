@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { charmCrop, charmAlphaAt, snapDir, bindSideOf, placementFor } from '../src/ui/boundCharmMath.js';
+import { charmCrop, charmAlphaAt, placementFor } from '../src/ui/boundCharmMath.js';
+import { snapDir, bindSideOf } from '../src/dungeon/gridMath.js';
 import {
   clampPoint, defaultPointFor, getCharmPoint, setCharmPoint, resetCharmPoint,
   getCharmPoints, setCharmPoints, getCharmPointsForAttr

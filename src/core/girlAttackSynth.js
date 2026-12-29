@@ -59,16 +59,6 @@ function muffledThump(rig, { start = 0, gain = 0.2 } = {}) {
 
 // ---- 攻撃の音（技の SE。seTable の synth 名） ----
 export const GIRL_ATTACK_SYNTH = {
-  // 口：近づく吐息 → 唇が吸いつく → ちゅっ と離れる → 鼻からの、ふぅ（progress で湿って長く）
-  kiss(rig) {
-    const p = P(rig);
-    breathe(rig, { dur: 0.12, gain: 0.035 });
-    noise(rig, { filter: 'bandpass', f0: jit(650), f1: jit(1350), q: 6, start: 0.08, dur: 0.09 + 0.04 * p, gain: 0.13, attack: 0.05 });   // ちゅう：吸いつく
-    wetBits(rig, { start: 0.08, dur: 0.1 + 0.05 * p, count: 3 + Math.round(4 * p), lo: 900, hi: 3000, q: 16, gain: 0.06 });
-    smack(rig, { start: 0.17 + 0.04 * p, gain: 0.24, pitch: jit(1, 0.06) });
-    if (p > 0.4 || Math.random() < 0.4) breathe(rig, { start: 0.26 + 0.04 * p, dur: 0.22, gain: 0.025 });
-    roomTail(rig, 0.2, 0.02, 0.12);
-  },
   // 胸でこする：服の胸元が鳴り（衣ずれ）、柔らかい重みが押しつけられて、肌がこすれる
   rub(rig) {
     const p = P(rig);

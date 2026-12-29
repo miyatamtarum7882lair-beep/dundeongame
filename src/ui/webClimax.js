@@ -5,9 +5,10 @@
 //   乱数は使わない。1 コマの長さにもよらない（拍と秒だけで決まる）
 import { treeView, webPoints } from '../battle/skillTree.js';
 import { BRANCH_IDS, ZONE_SIZE } from '../data/skillTrees.js';
-import { layoutFor, webNodeInfo, edgeCurve, nodeRadius } from './webDraw.js';
+import { edgeCurve, nodeRadius } from './webDraw.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 import { weaveSource } from './webGrowFx.js';
-import { orderFromCenter, webLapSize } from './webProgress.js';
+import { orderFromCenter, webLapSize } from '../battle/webProgress.js';
 
 const EASE = 8;          // 拍のあと、糸が伸びる速さ（1 秒あたり）
 const GAP = 0.09;        // 同じ拍で、いくつも開いたとき、咲く間

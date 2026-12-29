@@ -139,14 +139,6 @@ export function fistTouchRate(save, B, extra = null) {
   return Math.max(0, Math.min(1, touchChanceAdd(save, B) + (extra ?? B.touch.tierRate.mid)));
 }
 
-/** 拳のさわり率の幅（いちばん低い部位〜高い部位）。拳でなければ null */
-export function fistTouchRange(save, B) {
-  if (heroWeapon(save) !== 'fist') return null;
-  const add = touchChanceAdd(save, B);
-  const R = B.touch.tierRate;
-  return { min: Math.max(0, R.low + add), max: Math.max(0, Math.min(1, R.high + add)) };
-}
-
 /** 弓・杖の射程 */
 export function weaponRange(save, B) {
   const { rs, V } = parts(save, B);

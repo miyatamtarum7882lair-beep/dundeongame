@@ -6,7 +6,7 @@
 import { HERO_WEB, HERO_ZONES, HERO_CATS } from '../data/heroWeb.js';
 import { BASE_UPGRADES } from '../data/shopCatalog.js';
 import { BRIDGES, ZONE_SIZE } from '../data/skillTrees.js';
-import { layoutFor, HERO_LAYOUT_SEED } from '../ui/webDraw.js';
+import { layoutFor, HERO_LAYOUT_SEED } from '../data/webLayout.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { B } from '../data/balance.js';
 import { rareOwned, rareEquipped, grantRare } from './rareSkill.js';

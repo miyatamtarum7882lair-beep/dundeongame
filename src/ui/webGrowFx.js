@@ -3,7 +3,8 @@
 //   ・weaveIn：新しく開いたノードへ、となりの開いたノードから光の糸が「編まれて」伸びていき（先に白い火花）、
 //              届いたところでノードが咲く（ひらく輪・6 枚の花びらのハート・十字の光）。k：光りはじめてからの秒
 //   ・wave：周がそろった・大きく進んだとき、中央から外へ広がる光の輪と、うしろでゆっくり回る六芒の紋
-import { layoutFor, nodeRadius, webNodeInfo, edgeCurve, edgeNeighbors } from './webDraw.js';
+import { nodeRadius, edgeCurve, edgeNeighbors } from './webDraw.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 import { drawShape } from './fxShapes.js';
 
 const WEAVE = 0.22;   // 糸が伸びきるまでの秒

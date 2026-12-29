@@ -87,13 +87,12 @@ export const lightMethods = {
   /** キャラのまわりの、やわらかい明かり（2026-12-24）：どんな時刻・場所でも、キャラの姿と顔が、闇に沈まない */
   unitLights(exp, rows, camX, camY, out, A) {
     const T = this.B.tile.size;
-    const PCq = this.B.render.persp;
     const map = exp.map;
     const k = viewZoom.k;
     const need = lightNeed(A, this.cellarK ?? 0);
     for (const list of rows.values()) for (const d of list) {
       if (d.unit === exp.hero || d.unit.kind === 'prop') continue;
-      const hf = map.height ? liftAt(map, d.unit.tx, d.unit.ty, PCq) : 0;
+      const hf = map.height ? this.unitLift(map, d) : 0;   // 段の途中でも、体のとおり（2026-12-29）
       const q = viewZoom.zoomOnly(persp.ground(d.feet.x - camX, d.feet.y - camY, hf + 46));
       out.push({ x: q.x, y: q.y, r: T * 1.15 * q.s * k, ry: T * 1.35 * q.s * k, i: (A.outdoor ? 0.5 : 0.56) * need, col: '255,234,240', glow: 0 });
     }
@@ -389,7 +388,7 @@ export const lightMethods = {
     if (exp.hero) {
       const p = this.heroPos ?? { x: exp.hero.tx, y: exp.hero.ty };
       const At = this._atmos;
-      const hl = At && map.height ? Math.max(liftAt(map, exp.hero.tx, exp.hero.ty, this.B.render.persp), -9999) : 0;   // 2026-12-24：高い所・地下でも、主人公の所に
+      const hl = At && map.height ? this.heroLift ?? 0 : 0;   // 2026-12-24：高い所・地下でも、主人公の所に
       const h = at(p.x * T + T / 2, p.y * T + T * 0.6, hl);
       if (At) {
         const ck3 = this.cellarK ?? 0;
@@ -430,7 +429,7 @@ export const lightMethods = {
       let nearK = 0;
       if (hero) {
         const k = hl.big ? 1.75 : 1;
-        const up = hero.lift ?? liftAt(map, Math.round(hero.x), Math.round(hero.y), this.B.render.persp);
+        const up = this.heroLift ?? 0;
         const hf = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, up); const hh = persp.ground(hero.x * T + T / 2 - camX, hero.y * T + T - camY, up + 80);
         const bx = 56 * top.s * k; const byT = top.y - 30 * top.s * k; const byB = top.y + 50 * top.s * k;
         const gap = Math.max(Math.abs(hf.x - top.x) - bx - 18 * hf.s, hh.y - byB, byT - hf.y);   // 主人公と、輪のあき（0 より小さければ、重なっている）

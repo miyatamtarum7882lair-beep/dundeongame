@@ -21,11 +21,11 @@ export function openPickupView({ B, info, rare, compare = null, onChoose }) {
   root.append(panel);
   panel.append(
     el('div', info.head ?? (rare ? '✦ 珍しい物が落ちている ✦' : '装備が落ちている'), { fontSize: '14px', color: info.cursedKnown ? '#ff4fa3' : color, fontWeight: 'bold' }),
-    el('div', info.title, { fontSize: '26px', fontWeight: 'bold' }),
-    el('div', info.desc, { fontSize: '14px', color: '#ffeedd', lineHeight: '1.6' }),
-    el('div', info.now, { fontSize: '13px', color: '#cbbbd0' })
+    el('div', info.title, { fontSize: '26px', fontWeight: 'bold' })
   );
-  if (compare) panel.append(compare);
+  if (info.desc) panel.append(el('div', info.desc, { fontSize: '15px', color: '#ffeedd', lineHeight: '1.5' }));
+  if (compare) panel.append(compare);   // 文字の説明より、伸び縮みのグラフ（2026-12-29）
+  if (info.now) panel.append(el('div', info.now, { fontSize: '13px', color: '#cbbbd0' }));
   const row = el('div', '', { display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap' });
   panel.append(row);
   let done = false;

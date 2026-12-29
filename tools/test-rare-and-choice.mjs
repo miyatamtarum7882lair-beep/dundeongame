@@ -9,7 +9,7 @@ import { RARE_SKILLS, RARE_IDS } from '../src/data/rareSkills.js';
 import { rareOn, rareEquipped } from '../src/battle/rareSkill.js';
 import { heroNodeAvailable, heroNodeCost, buyHeroNode, pressRareNode, heroWebView } from '../src/battle/heroWeb.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
-import { layoutFor, webNodeInfo } from '../src/ui/webDraw.js';
+import { layoutFor, webNodeInfo } from '../src/data/webLayout.js';
 import { fallRpMul } from '../src/data/fallBlessings.js';
 import { treeState } from '../src/battle/skillTree.js';
 

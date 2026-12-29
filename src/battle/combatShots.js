@@ -100,7 +100,7 @@ export const shotMethods = {
     for (const e of this.exp.units) {
       const D = e.kind === 'enemy' && e.hp > 0 ? SHOTS[e.speciesId] : null;
       if (!D || e.bonding || e.dormant || e.seated || e.caged || this.huntQuiet?.(e)) continue;
-      if (!this.exp.map.isVisible(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; e.shotSeen = 0; continue; }   // 高台の狙撃：遠くまで届く
+      if (!this.exp.map.isVisible(e.tx, e.ty) || this.exp.map.peekAt?.(e.tx, e.ty) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) > D.range + (e.sniper && e.perch ? this.B.relief?.sniper?.rangeAdd ?? 0 : 0)) { e.shotTimer = 0; e.shotAim = null; e.shotSeen = 0; continue; }   // 高台の狙撃：遠くまで届く
       e.shotSeen = (e.shotSeen ?? 0) + dt;   // 2026-12-13：射程に入ってからの秒
       active.push([e, D]);
     }
@@ -277,8 +277,8 @@ export const shotMethods = {
       const T = this.B.tile.size;
       this.later(0.3, () => { if (this.exp.units.includes(e)) this.fx({ type: 'telegraph', from: { x: b.x, y: this.head(e).y + 10 }, to: this.spot(hero.tx, hero.ty, 46), color: D.look.color, width: 4, alpha: 0.7, life: 0.4 }); });
     } else e.shotSecond = false;
-    this.emit('anim', { unit: e, tag: 'attack_down' });
     const BK = blownKissCfg(this.B, D);
+    this.emit('anim', { unit: e, tag: BK ? 'skill_blowKiss' : 'attack_down' });   // 2026-12-29：投げキッスは、手を振り下ろす絵ではなく、投げキッス（無い子はチャーム）の絵で
     this.emit('se', { id: D.se.throw, tx: e.tx, ty: e.ty, gain: 0.85, ...(BK ? { pitch: kissPitch(BK, D.se.pitch, size) } : {}) });   // 2026-12-25：投げキッスは、子と大きさで高さを変える
     if (Math.random() < 0.35 && D.lines?.throw) this.speak(e, pick(D.lines.throw));
   },

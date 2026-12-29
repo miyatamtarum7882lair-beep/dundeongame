@@ -19,9 +19,9 @@ import { CHARM_SYNTH } from './synth/charm.js';
 import { MOMENT_SYNTH } from './synth/moments.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
-import { buildGrainBank } from './grainBank.js';
+import { MATERIAL_IDS, buildGrainBank } from './grainBank.js';
+import { ebb, pullIn } from './synth/real.js';
 import { buildEarChain } from './spatial3d.js';
-import { createDrainBed } from './drainBed.js';
 import { createSeBake, bakeParams } from './seBake.js';
 import { hasAudioFile } from './audioFiles.js';
 
@@ -31,28 +31,6 @@ const SYNTH_BUDGET_MS = 5;   // 1 コマで合成音に使ってよい時間（m
 const OPEN_HZ = 20000;   // こもらせない（ローパスを開ききる）
 
 export const SYNTH = {
-  // キスの音
-  // キス（2026-11-21：音程のある「コテッ」をやめ、湿った吸い付きと、ちゅっ の離れる音だけに）
-  kiss(rig) {
-    noise(rig, { filter: 'bandpass', f0: 600, f1: 1300, q: 5, dur: 0.12, gain: 0.16, attack: 0.05 });   // ちゅう：吸い付く
-    noise(rig, { filter: 'bandpass', f0: 1600, f1: 750, q: 3.5, start: 0.1, dur: 0.06, gain: 0.2, attack: 0.01 });
-    noise(rig, { filter: 'lowpass', f0: 950, f1: 330, q: 1.2, start: 0.1, dur: 0.05, gain: 0.15, attack: 0.008 });
-    noise(rig, { filter: 'highpass', f0: 3200, f1: 2100, q: 0.8, start: 0.15, dur: 0.018, gain: 0.12, attack: 0.001 });   // っ：離れる
-  },
-  // ぐりぐりする音
-  rub(rig) {
-    noise(rig, { f0: 350, f1: 650, q: 3, dur: 0.5, gain: 0.28, attack: 0.1 });
-    noise(rig, { start: 0.05, f0: 180, f1: 260, q: 2, dur: 0.4, gain: 0.18, attack: 0.1 });
-  },
-  // 衣擦れの音
-  stroke(rig) {
-    noise(rig, { filter: 'highpass', f0: 1800, f1: 3200, q: 0.7, dur: 0.38, gain: 0.2, attack: 0.12 });
-  },
-  // 踏みつける音
-  press(rig) {
-    tone(rig, { f0: 150, f1: 55, dur: 0.22, gain: 0.35 });
-    noise(rig, { filter: 'lowpass', f0: 400, dur: 0.1, gain: 0.25 });
-  },
   // 吐息
   breath(rig) {
     noise(rig, { f0: 1400, f1: 900, q: 0.8, dur: 0.75, gain: 0.22, attack: 0.3 });
@@ -146,11 +124,6 @@ export const SYNTH = {
     chime(rig, { f: 1760, start: 0.12, dur: 0.45, gain: 0.06 });
     heartbeat(rig, { start: 0.05, gain: 0.3 });
   },
-  bind(rig) {
-    noise(rig, { filter: 'bandpass', f0: 900, f1: 320, q: 1.4, dur: 0.28, gain: 0.18, attack: 0.03 });
-    tone(rig, { type: 'triangle', f0: 420, f1: 260, start: 0.08, dur: 0.3, gain: 0.11 });
-    tone(rig, { type: 'sine', f0: 180, f1: 120, start: 0.04, dur: 0.22, gain: 0.09 });
-  },
   unite(rig) {
     noise(rig, { filter: 'bandpass', f0: 1800, f1: 400, q: 1.1, dur: 0.42, gain: 0.21, attack: 0.04 });
     tone(rig, { type: 'triangle', f0: 260, f1: 130, dur: 0.3, gain: 0.16 });
@@ -170,22 +143,10 @@ export const SYNTH = {
     tone(rig, { type: 'triangle', f0: 190, f1: 85, start: 0.78, dur: 0.2, gain: 0.32, attack: 0.004 });
     noise(rig, { filter: 'lowpass', f0: 900, f1: 200, start: 0.78, dur: 0.18, gain: 0.2, attack: 0.004 });
   },
-  deepDrainKiss(rig) {
-    noise(rig, { f0: 350, f1: 3200, q: 5, dur: 1.0, gain: 0.32, attack: 0.7 });
-    tone(rig, { f0: 600, f1: 140, dur: 1.0, gain: 0.13, attack: 0.1 });
-    tone(rig, { type: 'triangle', f0: 180, f1: 80, start: 0.98, dur: 0.2, gain: 0.34, attack: 0.004 });
-    tone(rig, { type: 'triangle', f0: 160, f1: 70, start: 1.24, dur: 0.24, gain: 0.3, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 800, f1: 160, start: 0.98, dur: 0.5, gain: 0.18, attack: 0.004 });
-  },
-  pafuDrain(rig) {
-    noise(rig, { filter: 'lowpass', f0: 500, f1: 1200, q: 0.8, dur: 0.5, gain: 0.24, attack: 0.15 });
-    noise(rig, { f0: 800, q: 1, start: 0.2, dur: 0.3, gain: 0.12, attack: 0.1 });
-    tone(rig, { f0: 120, f1: 80, dur: 0.45, gain: 0.14, attack: 0.1 });
-  },
+  // 場・罠・格子に吸われた：足もとへ、引かれて沈む（2026-12-29：本物の水のうなりに）
   drainPulse(rig) {
-    tone(rig, { f0: 140, f1: 45, dur: 0.5, gain: 0.38, attack: 0.01 });
-    noise(rig, { filter: 'lowpass', f0: 900, f1: 150, q: 0.8, dur: 0.4, gain: 0.25, attack: 0.01 });
-    tone(rig, { type: 'triangle', f0: 70, f1: 50, start: 0.1, dur: 0.4, gain: 0.18, attack: 0.02 });
+    ebb(rig, { dur: 0.55, gain: 0.17, low: 0.75 });
+    pullIn(rig, { dur: 0.32, gain: 0.07, s: 0.3, pitch: 0.8 });
   },
   bindRelease(rig) {
     [392, 494, 587].forEach((f, i) => {
@@ -205,12 +166,6 @@ export const SYNTH = {
     tone(rig, { f0: 120, f1: 35, start: 1.1, dur: 0.6, gain: 0.5, attack: 0.004 });
     noise(rig, { filter: 'lowpass', f0: 3000, f1: 120, q: 0.8, start: 1.1, dur: 0.5, gain: 0.4, attack: 0.004 });
     tone(rig, { f0: 3800, f1: 3600, start: 1.15, dur: 2.0, gain: 0.03, attack: 0.05 });
-  },
-  climaxPulse(rig) {
-    const p = rig.params?.progress ?? 0;
-    tone(rig, { f0: 100 + 80 * p, f1: 40, dur: 0.35, gain: 0.3 + 0.15 * p, attack: 0.005 });
-    noise(rig, { f0: 600 + 1200 * p, q: 2, dur: 0.3, gain: 0.2, attack: 0.02 });
-    tone(rig, { type: 'triangle', f0: 900 + 600 * p, f1: 300, dur: 0.25, gain: 0.06, attack: 0.01 });
   },
   climaxExtend(rig) {
     tone(rig, { f0: 120, f1: 240, dur: 0.8, gain: 0.3, attack: 0.3 });
@@ -233,28 +188,8 @@ export const SYNTH = {
     noise(rig, { filter: 'highpass', f0: 3500, f1: 6500, dur: 0.6, gain: 0.06, attack: 0.2 });
   },
   // 低MP時の心音（ドッ・クン）。三角波で小さなスピーカーでも聞こえる倍音を足す。
-  lowMpHeartbeat(rig) {
-    const { ctx, out, t0, rate } = rig;
-    const thump = (at, f0, f1, peak, dur) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      gain.gain.value = 0;   // 2026-12-07：始まる前は無音（プチッを防ぐ）
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f0 * rate, t0 + at);
-      osc.frequency.exponentialRampToValueAtTime(f1 * rate, t0 + at + dur);
-      gain.gain.setValueAtTime(0.0001, t0 + at);
-      gain.gain.exponentialRampToValueAtTime(peak, t0 + at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(t0 + at);
-      osc.stop(t0 + at + dur + 0.02);
-      rig.sources.push(osc);
-    };
-    thump(0, 80, 50, 0.9, 0.16);
-    thump(0.17, 70, 46, 0.6, 0.18);
-    rig.end = Math.max(rig.end, 0.17 + 0.18 + 0.05);
-  },
+  // 我慢が残り少ないときの鼓動（本物の心音。synthParts.heartbeat）
+  lowMpHeartbeat(rig) { heartbeat(rig, { gain: 0.62 }); },
   // スキルを得る・選ぶ：力がみなぎるバフの音。下から駆け上がる光（スイープ）＋ 上がっていく和音 ＋ きらめき
   skillBuff(rig) {
     noise(rig, { filter: 'bandpass', f0: 600, f1: 5200, q: 2.5, dur: 0.45, gain: 0.12, attack: 0.15 });
@@ -337,14 +272,7 @@ export class AudioEngine {
     this.volume = { master: 1, bgm: 0.8, se: 1, voice: 1 };   // voice：録音の声（setStream）
     this.spatial = true;
     this.streams = new Map();   // 長い録音（拘束中のキスの音など）。id → { el, node, gain }
-    this.drainBed = createDrainBed(this);   // 2026-12-15：吸われ続けている音（core/drainBed.js）
     this.bake = createSeBake(this, (o) => this.buildSynth(o));   // 2026-12-25：合成音の作り置き（core/seBake.js）
-  }
-
-  /** 経験値を吸われた：下に敷く「じゅるる……どくん」を強める（k：0〜1 吸われた多さ） */
-  feedDrain(k) {
-    if (this.seSilenced) return;
-    this.drainBed.feed(k);
   }
 
   get state() {
@@ -468,7 +396,7 @@ export class AudioEngine {
   }
 
   async preload() {
-    await Promise.all(Object.keys(SE_TABLE).map((id) => this.loadFile(id)));
+    await Promise.all([...Object.keys(SE_TABLE), ...MATERIAL_IDS].map((id) => this.loadFile(id)));
     this.grainBank = buildGrainBank(this.buffers);   // 2026-12-02：本物の録音の粒（core/grainBank.js）
     this.bake.clear();   // 粒の入っていない作り置きは、作り直す
   }

@@ -321,8 +321,6 @@ export const EAR_LICKERS = {
   }
 };
 
-export const EAR_LICKER_IDS = Object.keys(EAR_LICKERS);
-
 /**
  * 双子の両耳なめ（2026-12-03）：twin の二人が、左右の耳を同時になめているあいだ
  *   mpMul：二人とも、我慢を削る量 ×・earMul：耳とろけのたまり ×・deepMul：継続の段の進み ×

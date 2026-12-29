@@ -431,32 +431,3 @@ export class ChestSway {
   }
 }
 
-/**
- * 肌のつや、2 つめ（参考の動画から）：大きいつやの下に、小さく強い点と、下のふちの、やわらかい照り返し。
- *   いまある大きいつや（左上の楕円）に重ねて描く。side：-1 左・1 右
- */
-export function skinGloss(g, bx, by, R, { side = -1, alpha = 1, tint = '#ffffff' } = {}) {
-  g.save();
-  g.globalAlpha *= alpha;
-  // 小さく強い点（大きいつやの、すぐ右下）
-  g.fillStyle = rgba(tint, 0.9);
-  g.beginPath();
-  g.ellipse(bx - R * 0.12, by - R * 0.3, R * 0.07, R * 0.045, -0.5, 0, Math.PI * 2);
-  g.fill();
-  // 広く、うすい光（丸みの上半分。張りのある肌）
-  const gr = g.createRadialGradient(bx - R * 0.28, by - R * 0.46, R * 0.04, bx - R * 0.28, by - R * 0.46, R * 0.62);
-  gr.addColorStop(0, rgba(tint, 0.26));
-  gr.addColorStop(1, rgba(tint, 0));
-  g.fillStyle = gr;
-  g.beginPath();
-  g.arc(bx - R * 0.28, by - R * 0.46, R * 0.62, 0, Math.PI * 2);
-  g.fill();
-  // 下のふちの照り返し（外がわ寄り）
-  g.strokeStyle = rgba(tint, 0.2);
-  g.lineWidth = Math.max(1.2, R * 0.05);
-  g.lineCap = 'round';
-  g.beginPath();
-  g.arc(bx, by, R * 0.86, side < 0 ? Math.PI * 0.55 : Math.PI * 0.18, side < 0 ? Math.PI * 0.82 : Math.PI * 0.45);
-  g.stroke();
-  g.restore();
-}

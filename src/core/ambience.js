@@ -1,10 +1,10 @@
 // File: src/core/ambience.js
 // マップごとの環境音（2026-12-28。docs/ambience.md）：本物の録音だけを、小さく敷く。どのマップで何が鳴るかは data/ambience.js、数値は balance.audio.ambience
 //   beds：流し続ける録音（雨・川・虫の声・ざわめき）。つなぎ目の無い輪にしてあるので、AudioBuffer のまま回す（<audio> の loop は、つなぎ目で途切れる）
-//   shots：ときどき鳴る録音（ふくろう・鎖・きしみ・鐘）。左右はランダム
+//   shots：ときどき鳴る録音（ふくろう・鎖・きしみ・鐘）
+//   向き（2026-12-29）：噴水の水は噴水から、本のページは本棚から。場所は、呼ぶ側が place で教える（dungeon/ambienceSpots.js）。教えなければ、どこからともなく
 //   音量は、設定の「環境音」（audio.ambBus）。BGM・効果音の仕上げ（コンプ）は通さない（大きな音のたびに、雨が引っこまないように）
 //   鳴るしくみだけ。乱数は、ゲームの乱数を使わない（同じ種の結果を変えない）
-import { AMB_FILES } from '../data/ambience.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const OPEN_HZ = 20000;
@@ -28,6 +28,8 @@ export class AmbiencePlayer {
     this.shotAt = new Map();    // shot の id → つぎに鳴るまでの秒
     this.duck = 1;
     this.driftT = 0;
+    this.placeT = 0;
+    this.place = null;   // { bed(id), shot(id, rand) } → { pan, k, lp } | null
   }
 
   /** 場面を替える（data/ambience.js の ambienceOf。null なら、静かに消える） */
@@ -90,11 +92,13 @@ export class AmbiencePlayer {
     lp.frequency.value = b.lp ?? OPEN_HZ;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    src.connect(lp).connect(gain).connect(ambBus);
+    const near = ctx.createGain(), pan = ctx.createStereoPanner();   // 場所：近さと、左右
+    src.connect(lp).connect(gain).connect(near).connect(pan).connect(ambBus);
     src.start(t, this.rand() * buf.duration);
-    const bed = { src, lp, gain, level: 0 };
+    const bed = { src, lp, gain, near, pan, level: 0, at: null };
     this.beds.set(b.id, bed);
     this.level(bed, b);
+    this.placeBed(b, bed, true);
   }
 
   /** 大きさと、こもり（壁や窓の向こう）を、ゆっくり合わせる */
@@ -102,7 +106,21 @@ export class AmbiencePlayer {
     const t = this.audio.ctx.currentTime;
     bed.level = this.gainOf(b) * k;
     bed.gain.gain.setTargetAtTime(bed.level, t, sec / 3);
-    bed.lp.frequency.setTargetAtTime(b.lp ?? OPEN_HZ, t, sec / 3);
+    if (!bed.at) bed.lp.frequency.setTargetAtTime(b.lp ?? OPEN_HZ, t, sec / 3);
+  }
+
+  /** 流し続ける音を、いまの場所に合わせる（now：始めたところなので、すべらせずに置く） */
+  placeBed(b, bed, now = false) {
+    const at = this.place?.bed(b.id) ?? null, P = this.C.place, t = this.audio.ctx.currentTime;
+    const k = at?.k ?? 1, pan = at?.pan ?? 0, lp = Math.min(b.lp ?? OPEN_HZ, at?.lp ?? OPEN_HZ);
+    const was = bed.at;
+    if (!at && !was) return;
+    if (was && Math.abs(was.k - k) < 0.01 && Math.abs(was.pan - pan) < 0.01 && Math.abs(was.lp - lp) < 60) return;   // ほとんど動いていない
+    bed.at = { k, pan, lp };
+    const sec = now ? 0.01 : P.glideSec;
+    bed.near.gain.setTargetAtTime(k, t, sec);
+    bed.pan.pan.setTargetAtTime(pan, t, sec);
+    bed.lp.frequency.setTargetAtTime(lp, t, sec * 1.5);
   }
 
   stopBed(id, bed) {
@@ -111,7 +129,7 @@ export class AmbiencePlayer {
     bed.gain.gain.cancelScheduledValues(t);
     bed.gain.gain.setTargetAtTime(0, t, this.C.outSec / 3);
     bed.src.stop(t + this.C.outSec * 2);
-    bed.src.onended = () => { bed.src.disconnect(); bed.lp.disconnect(); bed.gain.disconnect(); };
+    bed.src.onended = () => { for (const n of [bed.src, bed.lp, bed.gain, bed.near, bed.pan]) n.disconnect(); };
   }
 
   playShot(s) {
@@ -119,17 +137,18 @@ export class AmbiencePlayer {
     const file = s.of ? s.of[Math.floor(this.rand() * s.of.length)] : s.id;
     const buf = this.buffers.get(file);
     if (!ctx || !buf || buf instanceof Promise) { if (!this.buffers.has(file)) this.bufferOf(file); return false; }
+    const at = this.place?.shot(s.id, this.rand) ?? null;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = 1 + (this.rand() - 0.5) * 2 * (s.sway ?? this.C.shotSway);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.Q.value = 0.5;
-    lp.frequency.value = s.lp ?? OPEN_HZ;
+    lp.frequency.value = Math.min(s.lp ?? OPEN_HZ, at?.lp ?? OPEN_HZ);
     const gain = ctx.createGain();
-    gain.gain.value = this.gainOf(s) * (0.7 + this.rand() * 0.3);
+    gain.gain.value = this.gainOf(s) * (0.7 + this.rand() * 0.3) * (at?.k ?? 1);
     const pan = ctx.createStereoPanner();
-    pan.pan.value = (this.rand() * 2 - 1) * (s.pan ?? this.C.shotPan);
+    pan.pan.value = at ? at.pan : (this.rand() * 2 - 1) * (s.pan ?? this.C.shotPan);
     src.connect(lp).connect(gain).connect(pan).connect(ambBus);
     src.onended = () => { for (const n of [src, lp, gain, pan]) n.disconnect(); };
     src.start();
@@ -139,15 +158,21 @@ export class AmbiencePlayer {
   /**
    * 毎フレーム。duck：0〜1（拘束中・メニュー中は小さく。0 で無音）
    * @param {number} dt
-   * @param {{ duck?: number }} [o]
+   * @param {{ duck?: number, place?: { bed: (id: string) => object|null, shot: (id: string, rand: () => number) => object|null }|null }} [o] place：音の出どころ
    */
-  update(dt, { duck = 1 } = {}) {
+  update(dt, { duck = 1, place = null } = {}) {
     const { ctx } = this.audio;
     if (!ctx) return;
     if (!this.woke) { this.woke = true; this.sync(); }   // 音は、1 回さわってから使える
     const k = clamp01(duck);
     if (Math.abs(k - this.duck) > 0.001) { this.duck = k; this.audio.setAmbDuck(k, this.C.duckSec); }
+    this.place = place;
     if (!this.scene || !(dt > 0)) return;
+    this.placeT -= dt;
+    if (this.placeT <= 0) {
+      this.placeT = this.C.place?.everySec ?? 0.15;
+      for (const b of this.scene.beds) { const bed = this.beds.get(b.id); if (bed) this.placeBed(b, bed); }
+    }
     // 大きさが、ゆっくりゆれる（風や人の波。同じ大きさで鳴り続けると、機械の音に聞こえる）
     this.driftT -= dt;
     if (this.driftT <= 0) {
@@ -164,5 +189,3 @@ export class AmbiencePlayer {
   }
 }
 
-/** 使う録音の名前（assets/ambience/<名前>.ogg） */
-export const ambienceFiles = () => Object.keys(AMB_FILES);

@@ -18,13 +18,6 @@ export const finSuckMethods = {
     return Boolean(e && e.kind === 'enemy' && this.attrOf?.(e.speciesId, null) === 'mouth');
   },
 
-  /** いま吸いついている子 */
-  finSuckBy() {
-    const s = this.finSuckState;
-    if (!s) return null;
-    return this.exp?.units?.find((u) => u.id === s.by && u.hp > 0) ?? null;
-  },
-
   finSuckBlocked() {
     return Boolean(this.bound || this.solo || this.defeated || this.choice || this.encore || this.climax?.isClimax?.() || this.exp?.arena || this.exp?.base);
   },

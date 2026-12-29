@@ -10,8 +10,8 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { SYNTH } from '../src/core/audio.js';
 import { WEB_SLOTS } from '../src/data/lineages.js';
-import { webSnapshot, webSnapshotAll, webDiff, webTotalOf, orderFromCenter, webLapSize } from '../src/ui/webProgress.js';
-import { layoutFor } from '../src/ui/webDraw.js';
+import { webSnapshot, webSnapshotAll, webDiff, webTotalOf, orderFromCenter, webLapSize } from '../src/battle/webProgress.js';
+import { layoutFor } from '../src/data/webLayout.js';
 import { buildWebWorld } from '../src/ui/webWorld.js';
 
 for (const id of ['webStep', 'webRecap']) {

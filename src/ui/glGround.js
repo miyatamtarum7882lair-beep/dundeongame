@@ -101,11 +101,6 @@ function stillFilter(gl, still) {
   S.still = still;
 }
 
-/** いま GPU で床を貼れるか */
-export function glGroundReady() {
-  return init();
-}
-
 /**
  * 床の絵 src を、遠近で g に貼る（persp：カメラ。perspective.js の persp）。貼れたら true
  *   g のいまの変形（寄り・高解像度）のまま、画面の (0, 0)〜(lw, lh) に 1 回で描く

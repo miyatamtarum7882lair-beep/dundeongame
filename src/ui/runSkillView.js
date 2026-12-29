@@ -26,12 +26,12 @@ export function openRunSkillView({ B, options, kills, have, onChoose, title = nu
       pips: leveled ? { n, next: n + 1, max: s.max, label: up ? `Lv${n} → Lv${n + 1}` : '新しく覚える' } : null,
       text: skillEffect(s, B, n + 1),
       diff: up ? skillLevelDiff(B, id, n, n + 1) : [],   // 2026-11-27：レベル上げのとき、変わるものを並べる
-      note: leveled ? (up && s.weapon ? '使うほどでも、レベルが上がる' : `クールダウン ${skillParams(B, id, n + 1).cooldown} ターン`) : s.max > 1 ? `${n} / ${s.max} 回` : s.once ? 'すぐに効く' : ''
+      note: leveled ? (up && s.weapon ? '' : `クールダウン ${skillParams(B, id, n + 1).cooldown} ターン`) : s.max > 1 ? `${n} / ${s.max} 回` : ''
     };
   });
   return openOfferCards({
     font: B.ui.fontFamily, scale, back: '70, 40, 20', titleColor: GOLD, playSE,
-    title: title ?? 'スキルを 1 つ選ぶ', sub: title ? 'この冒険のあいだだけ使える' : `敵を ${kills} 体倒した。この冒険のあいだだけ使える`,
+    title: title ?? 'スキルを 1 つ選ぶ', sub: title ? '' : `敵を ${kills} 体倒した`,
     cards, onPick: onChoose
   });
 }

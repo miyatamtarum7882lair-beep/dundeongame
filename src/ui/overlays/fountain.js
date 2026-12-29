@@ -2,6 +2,8 @@
 // 捧げの泉
 import { viewZoom } from '../viewZoom.js';
 import { hose } from './shapes.js';
+import { underAt } from '../../dungeon/levels.js';
+import { clamp01 } from '../../core/util.js';
 
 /** 捧げの泉 */
 export function createFountainOverlay({ battleFx, B, combat, exploration, clock, cutBody, liftXY, depthAt, depthS, unitsAround, redrawUnit }) {
@@ -370,7 +372,7 @@ export function createFountainOverlay({ battleFx, B, combat, exploration, clock,
     // 2026-12-20：泉の中に誰かがいるあいだは、透かさない。泉を描いたあと、中の子を、水に浸かった姿で描き直す（下の fountainInside）
     const dweller = exploration.unitAt?.(f.x, f.y) ?? null;
     const inside = !dweller && [-2, -1, 1, 2].some((dx) => exploration.unitAt?.(f.x + dx, f.y));
-    const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1);
+    const A = (vis ? 1 : 0.45) * (inside ? 0.4 : 1) * (underAt(exploration.map, f.x, f.y) ? clamp01((viewZoom.underK - 0.3) / 0.4) : 1);   // 地下の泉：下りるにつれて見えてくる（2026-12-29）
     const RX = 70;   // 水盤の横の半径（タイルより大きく。2026-12-01）
     const RY = 34;
     // ハートの形（上から見た水盤）：中心 (cx, cy)、横 rx・縦 ry

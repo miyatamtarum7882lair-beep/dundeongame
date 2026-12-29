@@ -8,8 +8,6 @@
 //   数値は balance.js の casino
 import { pickLine } from '../core/util.js';
 
-export const SLOT_SYMBOLS = ['bust', 'hip', 'foot', 'hand', 'mouth', 'heart'];
-
 /** 負けたときに、取り立てに来た子のひとこと（どの子が言ってもよい形） */
 const PUNISH_LINES = [
   'ハズレ♡ ……お支払いは、こっちでね',
@@ -101,10 +99,6 @@ export function punish(c, { attr = null, girlId = null, bet = 1, text = '' } = {
 }
 
 // ---- スロット ----
-/** リールの帯（絵柄の並び）：ハートは少ない。ハウスがすこし有利 */
-export function reelStrip(c) {
-  return casinoCfg(c).slot.strip;
-}
 
 /** 3 つの止まった絵柄から、結果 */
 export function slotOutcome(c, syms) {

@@ -30,7 +30,6 @@ import { installTextStamp } from '../ui/textStamp.js';
 import { viewZoom } from '../ui/viewZoom.js';
 import { Input } from '../core/input.js';
 import { setKeyNames } from '../data/keys.js';
-import { liftAt } from '../dungeon/levels.js';
 import { createCharmArt } from '../ui/charmArt.js';
 import { spatialFor } from '../core/spatialPan.js';
 import { loadHeartBurstImages } from '../ui/fx/fire.js';
@@ -131,13 +130,6 @@ combat.viewPoint = (wx, wy, h, up = 0) => {
   const horizon = P.SY - (P.F * P.b) / Math.max(1e-6, P.a);
   const g = P.fromScreen(q.x, Math.max(horizon + 3, q.y - up * q.s));
   return g ? { x: wx + g.x - raw.x, y: wy + g.y - raw.y } : null;
-};
-// 演出の大きさを測る床の高さ（2026-12-17）：地下室・すり鉢の底で、上の階が見えなくなっているあいだは、主人公の床の高さ。ふだんは 0
-battleFx.basePlane = () => {
-  const h = exploration.hero;
-  const m = exploration.map;
-  if (!h || !m || (dungeonView.cellarK ?? 0) <= 0.5) return 0;
-  return Math.min(0, liftAt(m, h.tx, h.ty, B.render.persp));
 };
 // 主人公の体の位置（文字・吹き出しが重なったら薄くする。2026-12-02）
 battleFx.getHero = () => {

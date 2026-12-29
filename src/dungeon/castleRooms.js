@@ -259,10 +259,6 @@ export function castleRoomOf(castle, w, x, y) {
   const k = castle?.kindMap?.[y * w + x] ?? 0;
   return k ? CASTLE_ROOMS[k - 1] : null;
 }
-/** そのマスの部屋の種類。廊下は、その階の種類（その種類だけの階）。無ければ null */
-export function castleKindOf(castle, w, x, y) {
-  return castleRoomOf(castle, w, x, y) ?? (castle?.corridor ? CASTLE_ROOM_BY_ID[castle.corridor] ?? null : null);
-}
 
 const mixOk = (sp, weights) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].unique && !ENEMIES_BY_ID[sp].npcOnly && !ENEMIES_BY_ID[sp].cloneSpawn && (weights?.[sp] ?? 1) > 0);
 export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = null, signature = [], sigN = 0 }) {

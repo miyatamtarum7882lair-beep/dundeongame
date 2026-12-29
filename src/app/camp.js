@@ -9,8 +9,10 @@ import { dropKeep, keepFloor } from '../core/runKeep.js';
 import { createStageFlow } from '../ui/stageFlow.js';
 import { playIris } from '../ui/screenIris.js';
 import { gearResist, withChange, compareBox, snapshot } from '../ui/heroStatus.js';
+import { statBars, statDiffs } from '../ui/statBars.js';
 import { WEAPON_ITEMS, makeWeaponItem, ARMORS, makeArmor } from '../data/equipment.js';
 import { relicDef, addRelic } from '../battle/relicSystem.js';
+import { resistBonus } from '../battle/heroBonus.js';
 import { COMPANIONS, COMPANION_IDS } from '../data/companions.js';
 import { openLewdAllyTalk } from '../ui/lewdAllyView.js';
 import { availableLewdAllies, LEWD_ALLIES, invasionOf } from '../data/lewdAllies.js';
@@ -38,7 +40,7 @@ export const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponR
 });
 
 // 選択画面の順番待ち（技能 → レリック → レアスキル。ui/offerQueue.js）
-export const offers = createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave });
+export const offers = createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave, relicCompare });
 
 // 拠点へ戻る・ステージに入る（ui/stageFlow.js。2026-12-23 切り出し）
 export const { showBaseCamp, enterStage, resumeStage } = createStageFlow({
@@ -64,12 +66,19 @@ export function pickupCompare(pk) {
   else if (pk.kind === 'gear') after = withChange(save, (s) => { s.persistent.equipment.armor = structuredClone(pk.item); });
   if (!after) return null;
   const env = statusEnv();
-  return compareBox(snapshot(save, B, env), snapshot(after, B, env), { title: '装備すると' });
+  return compareBox(snapshot(save, B, env), snapshot(after, B, env));
+}
+/** レリックを足したときの、ステータスの変化（宝箱の画面のカードの棒グラフ） */
+function relicCompare(id) {
+  const env = statusEnv(), after = withChange(save, (s) => { addRelic(s.currentRun, id, B, { force: true }); });
+  const more = resistBonus(after, B) - resistBonus(save, B);
+  return statDiffs(snapshot(save, B, env), snapshot(after, B, { resistBaseOf: (a) => env.resistBaseOf(a) + more }));
 }
 function rackCompare(id) {
   const env = statusEnv();
   const after = withChange(save, (s) => { s.persistent.selectedWeapon = id; s.currentRun.hero.weapon = id; s.currentRun.hero.weaponItem = null; });
-  return compareBox(snapshot(save, B, env), snapshot(after, B, env), { title: '持ち替えると' });
+  const a = snapshot(save, B, env), b = snapshot(after, B, env), rows = statDiffs(a, b, { all: true });
+  return statBars(rows.filter((r) => r.id === 'attack' || r.from !== r.to), { size: 13, compact: true });
 }
 
 // デバッグの装備棚（ui/debugLoadoutView.js）で選んだ装備を着ける。ステージに入るとき・拠点で

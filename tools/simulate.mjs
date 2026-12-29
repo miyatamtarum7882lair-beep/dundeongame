@@ -22,6 +22,7 @@
 //   npm run sim -- --check            … 見張り（tools/sim/watch.mjs。2026-12-24）：数が壊れた・壁の中・同じマスに 2 人・進めない・例外を記録する。見つかれば終了コード 1
 //   npm run sim -- --keep-last d    … 最後の階に着いた瞬間の控えを、フォルダ d に書き出す（2026-12-28。ボスの強さを測るため。tools/difficulty.mjs の --boss が使う）
 //   npm run sim -- --from-last d    … その控えから、最後の階だけを遊ぶ（1 回ごとに、次の控え）
+//   npm run sim -- --se-gaps          … 札や知らせが出たのに、効果音が無かった場面を数える（tools/sim/seGaps.mjs。2026-12-29）
 //   npm run sim -- --allies           … 仲間 3 人を連れていく
 //   npm run sim -- --no-plots         … 組み合わせの企み（battle/combatPlot.js）を止める（2026-12-07。企みのあり・なしを比べる）
 //
@@ -35,11 +36,13 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { RUN_SKILLS_BY_ID, weaponTechIds } from '../src/data/runSkills.js';
 import { RELICS } from '../src/data/relics.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
+import { climbOk } from '../src/dungeon/levels.js';
 import { SKILL_TREES } from '../src/data/skillTrees.js';
 import { lapStart } from '../src/battle/skillTree.js';
 import { createPersona, PERSONAS } from './sim/personas.mjs';
 import { createTally } from './sim/tally.mjs';
 import { createWatch } from './sim/watch.mjs';
+import { createSeGaps } from './sim/seGaps.mjs';
 
 // ---- 引数 ----
 const args = process.argv.slice(2);
@@ -74,6 +77,7 @@ const COMBO_NAMES = {};   // 組み合わせ技の名前ごとの回数   // 街
 const DEBUG = Boolean(opt('debug', false));
 const PHASES = [];   // 相手の番の長さ（秒）。画面でまつ時間
 const watcher = args.includes('--check') ? createWatch() : null;
+const seGaps = args.includes('--se-gaps') ? createSeGaps() : null;
 const ALLIES = args.includes('--allies');
 const SKILLS = Boolean(opt('skills', false));
 const RARES = Boolean(opt('rares', false));
@@ -264,6 +268,7 @@ function runOnce(save, index) {
   const input = { heldCodes: new Set(), pointer: {}, isDown: () => false, drain: () => [], drainRaw: () => [] };
   const limit = MINUTES * 60;
   const watch = watcher?.start({ exp, combat, save, run: index + 1 });
+  const gapTick = seGaps?.attach(combat, () => stat.sec);
   const trail = [];
   const casts = [], start0 = combat.director.begin.bind(combat.director);
   if (DEBUG) combat.director.begin = (q) => { casts.push(`${stat.sec.toFixed(1)}:${q.payload?.enemy?.name ?? ''}:${q.payload?.skillId ?? q.stage?.name}(${q.endAt.toFixed(1)})`); if (casts.length > 24) casts.shift(); return start0(q); };
@@ -273,6 +278,7 @@ function runOnce(save, index) {
     stat.sec += DT;
     tally?.tick(DT);
     watch?.tick(DT);
+    gapTick?.();
     for (const tm of timers.splice(0)) { tm.t -= DT; if (tm.t <= 0) tm.fn(); else timers.push(tm); }
     const bound = combat.bound;
     if (!bound) { boundClock.move = 0; boundClock.tick = 0; boundClock.sec = 0; }
@@ -503,7 +509,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
         const ny = cy + dy;
         if (nx < 0 || ny < 0 || nx >= W || ny >= map.h || !exp.walk(nx, ny)) continue;
         if (dx && dy && (!exp.walk(cx + dx, cy) || !exp.walk(cx, cy + dy))) continue;   // 角は切らない
-        if (exp.heightBlock?.(cx, cy, nx, ny)) continue;   // 2026-12-05：段差（高台は段・梯子からしか上れない）。これを見ないと、段差の前で足踏みし続けて時間切れになっていた
+        if (map.height && !climbOk(map, cx, cy, nx, ny)) continue;   // 2026-12-05：段差（高台は段・梯子からしか上れない）。これを見ないと、段差の前で足踏みし続けて時間切れになっていた
         const k = ny * W + nx;
         if (prev.has(k)) continue;
         if (fakes.has(k) && k !== target) continue;   // 夢魔の寝室：偽の出口は避けて通る（出口が灯る前の「出口」は、みな偽物）
@@ -673,6 +679,7 @@ if (Object.keys(kinds).length) console.log('組み合わせ技の種類：', Obj
     console.log(`絶頂した瞬間の濃さ：中央 ${q(0.5)}・上位 25% ${q(0.75)}・上位 10% ${q(0.9)}・最大 ${q(0.999)}`);
   }
 }
+seGaps?.report();
 if (POSES) console.log('女の子の絵が使われた回数：', JSON.stringify(POSE_TALLY));
 if (ONLY) {
   console.log('技（名前が出た回数）：', Object.entries(GIRL_TALLY.skills).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('・'));

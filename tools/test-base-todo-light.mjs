@@ -7,7 +7,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { baseTodo } from '../src/battle/baseTodo.js';
 import { autoBuyHeroWeb, buyHeroNode, heroNodeAvailable, heroLapsDone } from '../src/battle/heroWeb.js';
-import { layoutFor, HERO_LAYOUT_SEED } from '../src/ui/webDraw.js';
+import { layoutFor, HERO_LAYOUT_SEED } from '../src/data/webLayout.js';
 
 const save = createDefaultSave();
 const p = save.persistent;

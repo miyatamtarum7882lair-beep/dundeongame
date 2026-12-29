@@ -76,3 +76,18 @@ CC BY 2.0：https://creativecommons.org/licenses/by/2.0/ 。画像は、ゲー�
 | coin1・coin2 | R15-81-Metal Clanking Coins | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_1 |
 | chips1・chips2 | R17-58-Money Down at a Poker Game | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_4 |
 | scrub | R18-29-Scrub with Brush and Water | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_2 |
+
+## 効果音の材料（assets/se/mat*.ogg）
+
+2026-12-29。魅了・ドレインの音に混ぜる、本物の録音。CC0。切り出し・大きさをそろえる加工をしてある（作り方：`node tools/ambience-build.mjs --se`）。
+
+| ファイル | 元の題名 | 録った人 | ライセンス | 置いてある所 |
+|---|---|---|---|---|
+| matHeart1・matHeart2・matHeart3・matHeart4 | R15-45-Heart Beat | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Voices_Mixed |
+| matBreathOut1・matBreathOut2・matBreathOut3・matBreathIn1・matBreathIn2・matBreathIn3 | R15-55-Woman Breathing | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Voices_Women |
+| matSuck1・matSuck2・matSuck3 | R15-53-Blood Sucking | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Sci-Fi |
+| matCloth | R21-42-Heavy Fabric Rustling | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_2 |
+| matGurgle | R13-57-Heavy Water Gurgles | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Water_1 |
+| matBubble | R25-04-Blow Bubbles with Straw | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Water_2 |
+| matWhoosh1・matWhoosh2 | R24-18-Tent or Tarp Whoosh | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| matSwish1・matSwish2 | R26-29-Sword Whooshes | Red Library（USC ／ Craig Smith） | CC0 1.0 | https://archive.org/details/Red_Library_Weapons_Swords |

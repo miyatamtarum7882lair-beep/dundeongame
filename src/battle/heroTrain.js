@@ -88,13 +88,13 @@ export function previewGain(p, B, gain) {
     const lv0 = trainLv(p, key);
     const lv1 = Math.min(trainMax(B, key, p), lv0 + n);
     if (lv1 <= lv0) continue;
-    out.push({ key, label: STAT_LABEL[key], from: statText(p, B, key, lv0), to: statText(p, B, key, lv1) });
+    out.push({ key, label: STAT_LABEL[key], from: statText(p, B, key, lv0), to: statText(p, B, key, lv1), bar: { from: lv0, to: lv1, floor: trainMax(B, key, p) } });
   }
   for (const [attr, n] of Object.entries(resistGainOf(p, gain))) {
     const r0 = p.resistances?.[attr] ?? 0;
     const r1 = clampResist(r0 + n);
     if (r1 === r0) continue;
-    out.push({ key: `resist.${attr}`, attr, from: signed(r0), to: signed(r1) });
+    out.push({ key: `resist.${attr}`, attr, from: signed(r0), to: signed(r1), bar: { from: r0, to: r1, floor: 60 } });
   }
   return out;
 }

@@ -54,7 +54,7 @@ export const WHERE = {
   'R17-58.flac': { item: "Red_Library_Foley_Props_4", file: "R17-58-Money Down at a Poker Game.flac", title: "R17-58-Money Down at a Poker Game", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
   'R18-29.flac': { item: "Red_Library_Foley_Props_2", file: "R18-29-Scrub with Brush and Water.flac", title: "R18-29-Scrub with Brush and Water", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' }
 };
-export const urlOf = (src) => `https://archive.org/download/${WHERE[src].item}/${encodeURIComponent(WHERE[src].file)}`;
+export const urlOf = (src) => `https://archive.org/download/${(WHERE[src] ?? SE_WHERE[src]).item}/${encodeURIComponent((WHERE[src] ?? SE_WHERE[src]).file)}`;
 
 /**
  * 切り方：from・len 秒。hp・lp 低い音・高い音を落とす（Hz）。eq [高さ, 幅, dB]。wide：モノラルの録音の左右に、この秒数ずらした同じ録音を置く（ざわめきが広がる）
@@ -121,13 +121,53 @@ export const CUTS = [
   { id: 'scrub', src: 'R18-29.flac', from: 8, len: 2.6, hp: 200, fi: 0.4, fo: 0.7, shot: true }
 ];
 
+/**
+ * 効果音の材料（2026-12-29。public/assets/se/mat*.ogg。鳴らすのは core/synth/real.js）：鼓動・息・吸いこむ音・衣ずれ・水のうなり・泡・風切り
+ *   元は、どれも Red Library（映画の効果音の録音。CC0）。モノラル。lufs：大きさ（いちばん大きい所）
+ */
+export const SE_WHERE = {
+  'R15-45.flac': { item: "Red_Library_Voices_Mixed", file: "R15-45-Heart Beat.flac", title: "R15-45-Heart Beat", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R15-55.flac': { item: "Red_Library_Voices_Women", file: "R15-55-Woman Breathing.flac", title: "R15-55-Woman Breathing", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R15-53.flac': { item: "Red_Library_Sci-Fi", file: "R15-53-Blood Sucking.flac", title: "R15-53-Blood Sucking", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R21-42.flac': { item: "Red_Library_Foley_Props_2", file: "R21-42-Heavy Fabric Rustling.flac", title: "R21-42-Heavy Fabric Rustling", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R13-57.flac': { item: "Red_Library_Water_1", file: "R13-57-Heavy Water Gurgles.flac", title: "R13-57-Heavy Water Gurgles", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R25-04.flac': { item: "Red_Library_Water_2", file: "R25-04-Blow Bubbles with Straw.flac", title: "R25-04-Blow Bubbles with Straw", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R24-18.flac': { item: "Red_Library_Foley_Props_3", file: "R24-18-Tent or Tarp Whoosh.flac", title: "R24-18-Tent or Tarp Whoosh", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' },
+  'R26-29.flac': { item: "Red_Library_Weapons_Swords", file: "R26-29-Sword Whooshes.flac", title: "R26-29-Sword Whooshes", by: "Red Library（USC ／ Craig Smith）", lic: 'CC0 1.0' }
+};
+const M = (id, src, from, len, o = {}) => ({ id, src: `${src}.flac`, from, len, shot: true, fi: 0.006, fo: 0.12, lufs: -20, ...o });
+export const SE_CUTS = [
+  // 鼓動（どっ・くん の組）
+  M('matHeart1', 'R15-45', 0.725, 0.62, { hp: 25, lp: 900 }), M('matHeart2', 'R15-45', 1.785, 0.6, { hp: 25, lp: 900 }), M('matHeart3', 'R15-45', 2.845, 0.6, { hp: 25, lp: 900 }), M('matHeart4', 'R15-45', 3.905, 0.62, { hp: 25, lp: 900 }),
+  // 息：吐く・吸う
+  M('matBreathOut1', 'R15-55', 2.84, 0.62, { fi: 0.05, fo: 0.2, hp: 160 }), M('matBreathOut2', 'R15-55', 5.76, 0.6, { fi: 0.05, fo: 0.18, hp: 160 }), M('matBreathOut3', 'R15-55', 10.16, 0.6, { fi: 0.05, fo: 0.18, hp: 160 }),
+  M('matBreathIn1', 'R15-55', 1.32, 0.8, { fi: 0.03, fo: 0.35, hp: 200 }), M('matBreathIn2', 'R15-55', 4.89, 0.75, { fi: 0.03, fo: 0.3, hp: 200 }), M('matBreathIn3', 'R15-55', 9.29, 0.75, { fi: 0.03, fo: 0.3, hp: 200 }),
+  // 吸いこむ：短い・中くらい・長い（終わりに、ずるっと抜ける）
+  M('matSuck1', 'R15-53', 3.48, 1.06, { fi: 0.03, hp: 90 }), M('matSuck2', 'R15-53', 8.1, 1.66, { fi: 0.04, hp: 90 }), M('matSuck3', 'R15-53', 14.64, 4.1, { fi: 0.03, fo: 0.25, hp: 90 }),
+  // 布がすれる・水がうなる（輪）・泡がのぼる
+  M('matCloth', 'R21-42', 10, 6.4, { fi: 0.05, fo: 0.2, hp: 200 }), { id: 'matGurgle', src: 'R13-57.flac', from: 0.75, len: 8, xfade: 1.6, hp: 60, lufs: -24 }, M('matBubble', 'R25-04', 2.25, 5.6, { fi: 0.03, hp: 90 }),
+  // 風：大きな布がひるがえる・細く切る
+  M('matWhoosh1', 'R24-18', 4.44, 0.96, { fi: 0.03, fo: 0.3, hp: 60 }), M('matWhoosh2', 'R24-18', 8.32, 0.94, { fi: 0.03, fo: 0.3, hp: 60 }), M('matSwish1', 'R26-29', 5.56, 0.44, { fi: 0.01, fo: 0.2, hp: 80 }), M('matSwish2', 'R26-29', 7.08, 0.5, { fi: 0.01, fo: 0.2, hp: 80 })
+];
+export const SE_HEAD = '## 効果音の材料（assets/se/mat*.ogg）';
+
 /** assets/CREDITS.md の「環境音」の節（tools/ambience-build.mjs --credits が書く。test-ambience.mjs が、ずれを見る） */
 export const CREDIT_HEAD = '## 環境音（assets/ambience/*.ogg）';
-export function creditText() {
-  const rows = Object.entries(WHERE).filter(([src]) => CUTS.some((c) => c.src === src)).map(([src, w]) => {
-    const ids = CUTS.filter((c) => c.src === src).map((c) => c.id).join('・');
+const rowsOf = (where, cuts) => Object.entries(where).filter(([src]) => cuts.some((c) => c.src === src)).map(([src, w]) => {
+    const ids = cuts.filter((c) => c.src === src).map((c) => c.id).join('・');
     return `| ${ids} | ${w.title.replaceAll('|', '／')} | ${w.by} | ${w.lic} | https://archive.org/details/${w.item} |`;
   });
+/** 「効果音の材料」の節（--se --credits） */
+export const seCreditText = () => `${SE_HEAD}
+
+2026-12-29。魅了・ドレインの音に混ぜる、本物の録音。CC0。切り出し・大きさをそろえる加工をしてある（作り方：\`node tools/ambience-build.mjs --se\`）。
+
+| ファイル | 元の題名 | 録った人 | ライセンス | 置いてある所 |
+|---|---|---|---|---|
+${rowsOf(SE_WHERE, SE_CUTS).join('\n')}
+`;
+export function creditText() {
+  const rows = rowsOf(WHERE, CUTS);
   return `${CREDIT_HEAD}
 
 2026-12-28。どれも、本物の場所や物の録音（合成音は無い）。archive.org にある、CC0 かパブリックドメインのもの。切り出し・大きさをそろえる・つなぎ目を消す加工をして使っている（tools/ambience-build.mjs）。

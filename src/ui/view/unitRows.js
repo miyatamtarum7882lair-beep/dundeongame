@@ -7,7 +7,7 @@ import { drawBellySlime, drawLipMarks, drawGoo, drawSlimeSpill } from './goo.js'
 import { drawHeroOutline } from '../heroOutline.js';
 import { persp } from '../perspective.js';
 import { shadeBoxPersp } from '../levels3d.js';
-import { liftAt, hasLevels, levelH, stairWalk } from '../../dungeon/levels.js';
+import { liftAt, hasLevels, levelH, stairWalk, underAt } from '../../dungeon/levels.js';
 import { glRaw2D, glFx, glInBox } from '../glScene.js';
 import { spillBox, drawSpillGround, drawLevelMark, drawWarpColumn, drawWarpOrb } from './spills.js';
 import { paintTile, drawBox } from '../district3d.js';
@@ -284,7 +284,7 @@ export const unitRowMethods = {
     // 2026-12-11：高さの違う床にいる子は、足もとに枠と、名札に「▼下・▲上」（高い所から見ると、下の床の子が同じ床に立って見えた）。
     //   拘束している子は、主人公と同じ高さに描く（自分のマスの高さのままだと、主人公に重なる絵が浮いたり沈んだりした）
     const levels = hasLevels(map);
-    const heroLift = levels && exp.hero ? liftAt(map, exp.hero.tx, exp.hero.ty, PCq) : 0;
+    const heroLift = levels && exp.hero ? this.heroLift ?? 0 : 0;   // 段の途中でも、見えている高さ
     const RH = levels ? levelH(map, PCq) : 1;
     const binders = exp.combat?.bound?.binders;
     for (const d of list) {
@@ -298,14 +298,18 @@ export const unitRowMethods = {
       const q = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
       // 2026-12-09：高台の上の子が手前（カメラの近く）へ来ると、遠近で大きくなりすぎて画面をふさぐ：大きさに上限・近いほど少し透ける
       let nearFade = 1;
-      if (lift > 0 && u0 !== exp.hero) {
+      if (lift > heroLift + 0.5 && u0 !== exp.hero) {
         const sRef = persp.F / persp.L;   // 主人公の足もと（見る先）の大きさ
         const k = q.s / sRef;
         const from = PCq.nearFadeFrom ?? 1.1;
         const capK = PCq.nearScaleMax ?? 1.25;
         if (k > from) nearFade = 1 - (1 - (PCq.nearFadeAlpha ?? 0.5)) * Math.min(1, (k - from) / Math.max(0.05, capK + 0.35 - from));
         if (k > capK) q.s = sRef * capK;
+        // 段・台で、主人公のすぐうしろ（手前）の、高い所にいる子：主人公の姿に重なるので、薄く（2026-12-29。階段を下りると、ついて来る仲間が主人公を隠した）
+        const hp = this.heroPos, back = d.feet.y / this.B.tile.size - 1 - hp.y, off = Math.abs(d.feet.x / this.B.tile.size - 0.5 - hp.x);
+        if (back > 0.2) nearFade *= 1 - 0.7 * Math.max(0, Math.min(1, 1.5 - off)) * Math.max(0, Math.min(1, 3.5 - back)) * Math.min(1, (lift - heroLift) / RH);
       }
+      if (this.cellarK < 0.5 && lift < heroLift - RH * 2.5 && !bindLink && underAt(map, u0.tx, u0.ty)) nearFade *= Math.max(map.peek?.has(u0.ty * map.w + u0.tx) || !map.isVisible(u0.tx, u0.ty) ? 0 : 0.35, this.cellarK * 2);   // 地上から見た、地下の子：床を突き抜けて見えない（2026-12-29）
       if (d.unit.kind === 'prop' && d.unit.prop?.doll) {   // 身代わり人形（2026-12-02。ui/magic3d.js）
         const u = d.unit;
         if (!map.explored?.[u.ty * map.w + u.tx]) continue;

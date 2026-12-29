@@ -4,7 +4,8 @@
 //   カーソルを合わせると、名前・効果・値段。ドラッグで動かし、ホイールで拡大縮小
 import { el, button, closeButton, helpTip, fitBar, uiScaleOf } from './uiKit.js';
 import { registerWorldCover } from './worldCover.js';
-import { drawWeb, hitWebNode, webNodeInfo, layoutFor, nodeRadius, drawIcon, ICON_LABEL } from './webDraw.js';
+import { drawWeb, hitWebNode, nodeRadius, drawIcon } from './webDraw.js';
+import { webNodeInfo, layoutFor, ICON_LABEL } from '../data/webLayout.js';
 import { HERO_SEED, heroWebView, heroNodeCost, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroOpenCount, heroNodeDef, pressRareNode, heroLapNow, heroLapsDone, heroNodeLap, heroLapDesc, heroLapReward, autoBuyHeroWeb } from '../battle/heroWeb.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { HERO_CATS } from '../data/heroWeb.js';
@@ -218,11 +219,9 @@ export function openHeroWeb({ save, B, onClose, onChange = () => {}, playSE = ()
   });
   if (onExchange) mk('堕ちた者の交換所', () => { close(); onExchange(); });
   tools.append(helpTip([
-    '中央の「勇者の力の解放」から、糸をたどって開いていきます。金色の輪が付いたノードを押すと、雪辱ポイントを払って開きます。',
-    '宝石の色は、効き目の種類です（下の色分け）。',
-    '五角形は必殺、六角形はレアスキルです。レアスキルは、開いておくと、冒険の中の金の宝箱から出ます。1 回の冒険で持てるのは 1 つです。',
-    '外周の先は深層です。八角形の要石と、隣のゾーンへ渡る橋（ひし形）があります。',
-    'ドラッグで動かし、ホイールで拡大・縮小します。'
+    '金色の輪のノードを押すと、開く',
+    '六角形：レアスキル（金の宝箱から出る）\n五角形：必殺\n八角形：要石',
+    'ドラッグで動かす・ホイールで拡大'
   ].join('\n\n'), { label: '勇者のウェブの見方', width: 420 }));
   const cb = closeButton(() => { close(); onClose?.(); });
   cb.style.marginLeft = '8px';

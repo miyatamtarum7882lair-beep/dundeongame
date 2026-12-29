@@ -8,7 +8,7 @@ import { pickLine } from '../core/util.js';
 export const COMPANIONS = {
   priest: {
     id: 'priest', name: '僧侶ちゃん', spriteId: 'priest', color: '#ffe9a8', ring: '#ffd36b', glow: '#fff6d6',
-    buff: 'priestWard', role: '一定ターンごとに、守りの加護（防御力が上がり、吸われる経験値も減る）',
+    buff: 'priestWard', role: 'ときどき、守りの加護（防御力アップ・吸われる経験値ダウン）',
     lines: {
       // 2026-12-06：主人公が、自分から負けに向かうのを見た（battle/combatCompanion.companionSawSelfLoss）。again：何度も見た
       selfLoss: ['勇者さま……いま、よけられましたよね……？', 'どうして……自分から、近づいてしまうんですか……', 'お、お祈りが……届いていないのでしょうか……'],
@@ -111,7 +111,7 @@ export const COMPANIONS = {
   // 2026-12-04：3 人目の仲間。明るくて、すぐくっついてくる。気合い（振りほどきやすくなる）と、スキンシップ（我慢が少し戻る。でも、見ていた女の子がやきもちを焼いて、狙ってくる）
   monk: {
     id: 'monk', name: '武闘家ちゃん', spriteId: 'monk', color: '#ffc08a', ring: '#ff8a2a', glow: '#ffe6cc',
-    buff: 'monkGuts', role: '一定ターンごとに、気合い（拘束を振りほどきやすくなる）。ときどき、くっついてくる',
+    buff: 'monkGuts', role: 'ときどき、気合い（拘束を振りほどきやすい）',
     lines: {
       // 2026-12-06：主人公が、自分から負けに向かうのを見た
       selfLoss: ['えっ……勇者くん、いま、わざと……？', 'なんで自分から行っちゃうの……？', 'よけられたよね……？ ね……？'],
@@ -220,7 +220,6 @@ export const COMPANION_MEMENTOS = {
 
 /** 堕ちた仲間（2026-12-04）：仲間の ID ↔ 敵の ID */
 export const FALLEN_OF = { priest: 'fallenPriest', mage: 'fallenMage', monk: 'fallenMonk' };
-export const FALLEN_BASE = Object.fromEntries(Object.entries(FALLEN_OF).map(([k, v]) => [v, k]));
 
 
 /** 仲間の色（吹き出し・名札・足もとの輪） */

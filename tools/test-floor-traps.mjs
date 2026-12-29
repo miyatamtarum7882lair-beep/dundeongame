@@ -111,11 +111,11 @@ for (const id of FLOOR_TRAP_IDS) {
 {
   const t = setup();
   t.exp.units = t.exp.units.filter((u) => u.kind === 'hero');
-  // 主人公から離れた、まわりの空いた床に女の子を置く
+  // 主人公から離れた、歩いて行ける、まわりの空いた床に女の子を置く（閉じた牢の中の子の所へは、飛ばないので）
   let spot = null;
   for (let y = 0; y < t.exp.map.h && !spot; y++) for (let x = 0; x < t.exp.map.w && !spot; x++) {
     const d = Math.max(Math.abs(x - t.hero.tx), Math.abs(y - t.hero.ty));
-    if (d >= 4 && d <= 10 && t.exp.map.isWalkable(x, y) && !t.exp.unitAt(x, y) && t.c.freeTilesAround(x, y, 1, 1, true).length >= 3) spot = { x, y };
+    if (d >= 4 && d <= 10 && t.exp.map.isWalkable(x, y) && t.exp.walkableFromHero(x, y) && !t.exp.unitAt(x, y) && t.c.freeTilesAround(x, y, 1, 1, true).length >= 3) spot = { x, y };
   }
   const g = t.exp.spawnEnemy('peachGal', spot.x, spot.y, 30);
   t.c.triggerFloorTrap({ id: 'warp' });

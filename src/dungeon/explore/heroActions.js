@@ -162,6 +162,7 @@ export const heroActionMethods = {
     // 2026-12-11：高さの上で触れ合えない子（高台の下・上）は、殴れない（ターンは進まない）
     if (kind === 'enemy' && !noAttack && !reachOk(this.map, hero.tx, hero.ty, nx, ny)) {
       this.combat.fx({ type: 'callout', x: this.combat.body(hero).x, y: this.combat.head(hero).y - 60, text: '高さが違って、手が届かない', color: '#bdeeff', size: 15, life: 1.0, rise: 6 });
+      this.combat.emit('se', { id: 'missWhoosh', gain: 0.5 });
       if (this.travel) this.stopTravel('段差');
       return false;
     }
@@ -380,11 +381,6 @@ export const heroActionMethods = {
     const ok = this.combat.beg(e, opt);
     this.endHeroAction(null);
     return ok;
-  },
-
-  doMagic() {
-    const id = this.combat.skillSlotIds()[0];   // 昔の「魔法」キー：枠 1
-    return id ? this.doSkill(id) : false;
   },
 
   // 左上のアイテムの枠：その場で使う（1ターン）

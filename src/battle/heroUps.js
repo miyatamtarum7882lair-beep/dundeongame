@@ -37,13 +37,6 @@ export function heroVialMul(p, B) {
   return 1 + per(B, 'vialUp') * lv(p, 'vialUp');
 }
 
-/** 吸われる我慢の倍率（我慢の耐え） */
-export function heroPatienceMul(p, B) {
-  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
-  void p; void B;
-  return 1;
-}
-
 /**
  * 守りの道（2026-12-29。docs/defense.md）：足す分と、倍率
  *   up いつも・guard 身構えているあいだ・last 我慢が少ないとき・win 敵を倒したあと（足す）／gear 防具の倍率・keep 傷んだ防具に残る割合・steady 一時状態で下がる分の倍率・fit 装身具で下がる分の倍率
@@ -56,19 +49,9 @@ export function heroDefUps(p, B) {
   };
 }
 
-/** 一時状態のターンを、いくつ減らすか（惑わされぬ心） */
-export function heroStatusWard(p, B) {
-  return Math.round(per(B, 'statusWard') * lv(p, 'statusWard'));
-}
-
 /** 技能・レリックの候補の追加（技能の目利き・宝の目利き） */
 export function heroOfferPlus(p, B, id) {
   return Math.round(per(B, id) * lv(p, id));
-}
-
-/** 入るときのレベルの追加（夢の深み） */
-export function heroDreamDepthLevel(p, B) {
-  return per(B, 'dreamDepth') * lv(p, 'dreamDepth');
 }
 
 /** 果て終わったあとの余韻の追加ターン（要石「鋼の心」） */
@@ -121,11 +104,6 @@ export function heroSpillSkipChance(p, B) {
 }
 export function heroSpillLocked(save) {
   return rareOn(save, 'rareSpillLock');
-}
-
-/** 拾い戻しの手（2026-11-30：効果はなくした。拾い戻せるのは、そのマスに乗ったときだけ）。いつも 0 */
-export function heroReclaimRange() {
-  return 0;
 }
 
 /** 拾うお金（金運・黄金の夢） */

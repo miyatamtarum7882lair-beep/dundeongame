@@ -1,10 +1,11 @@
 // File: src/ui/webMini.js
 // キャンバスに描く、小さなスキルウェブ（2026-12-11）。拘束中に、その子の絵の横で「ウェブが進んだ」を見せる（ui/boundCharmView.js）。
 //   新しく開いたノードを、中央に近い順に 1 つずつ光らせる（右上の知らせ ui/webProgressToast.js と同じ考え。こちらは DOM ではなくキャンバス）
-import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
+import { drawWeb, nodeRadius } from './webDraw.js';
+import { layoutFor } from '../data/webLayout.js';
 import { treeView } from '../battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { webDiff, webTotalOf, orderFromCenter, webLapSize } from './webProgress.js';
+import { webDiff, webTotalOf, orderFromCenter, webLapSize } from '../battle/webProgress.js';
 import { drawShape } from './fxShapes.js';
 import { weaveSource, drawWeaveIn, drawWebWave } from './webGrowFx.js';
 

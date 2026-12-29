@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { B } from '../src/data/balance.js';
-import { AMB_FILES, AMBIENCE, ambienceOf } from '../src/data/ambience.js';
+import { AMB_FILES, AMB_FROM, AMBIENCE, ambienceOf } from '../src/data/ambience.js';
+import { ambienceSpots, bedPlace, shotPlace } from '../src/dungeon/ambienceSpots.js';
+import { DECO, TILE } from '../src/dungeon/tiles.js';
 import { ATMOS } from '../src/data/atmosphere.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { AmbiencePlayer } from '../src/core/ambience.js';
@@ -140,6 +142,43 @@ const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve()
   a.volumeSet = false; a.setVolume({ amb: 0.3 }); assert.equal(a.ambBus.gain.value, 0.3); assert.equal(a.seBus.gain.value, a.volume.se, '効果音は、そのまま');
 }
 
-// ---- 5. ゲームの乱数を使わない（同じ種の結果を変えない） ----
+// ---- 5. 音の出どころ（2026-12-29。dungeon/ambienceSpots.js）：噴水の水は噴水から ----
+{
+  for (const [id, F] of Object.entries(AMB_FROM)) {
+    assert.ok(AMB_FILES[id], `${id}：録音の名前`);
+    for (const d of F.of ?? []) assert.ok(DECO[d] > 0, `${id}：${d} は、置き物の名前`);
+    assert.ok(F.of || F.edge || F.fire, `${id}：場所がある`);
+    if (beds.has(id)) assert.ok(F.wide >= 0.2 && F.wide <= 0.7, `${id}：向きは、ほどほど`);
+  }
+  const w = 41, h = 41, C = B.audio.ambience.place, map = { w, h, tiles: new Uint8Array(w * h).fill(TILE.FLOOR), deco: new Uint8Array(w * h), visible: new Uint8Array(w * h).fill(1) };
+  const put = (x, y, d) => { map.deco[y * w + x] = DECO[d]; map.tiles[y * w + x] = TILE.WALL; };
+  put(20, 10, 'FOUNTAIN'); put(21, 10, 'FOUNTAIN'); put(5, 30, 'SHELF');
+  assert.ok([1, 2].includes(ambienceSpots(map, 'brook').length), 'まとまりは、間引く');
+  const at = (x, y) => bedPlace(map, 'brook', x, y, C);
+  assert.ok(at(14, 10).pan > 0.4 && at(27, 10).pan < -0.4, '画面の右にある噴水は、右から');
+  assert.ok(Math.abs(at(20, 16).pan) < 0.1, '正面なら、真ん中から');
+  assert.ok(at(20, 11).k > at(20, 16).k && at(20, 16).k > at(20, 38).k, '近いほど大きい');
+  assert.ok(at(20, 38).k >= AMB_FROM.brook.wide * 0.99 && at(20, 11).k <= 1.45, '離れても消えない・すぐそばでも大きすぎない');
+  map.visible.fill(0); assert.equal(at(20, 20).lp, C.hideHz, '見えない所の水は、こもる'); map.visible.fill(1);
+  assert.equal(bedPlace(map, 'rainStreet', 20, 20, C), null, '雨は、どこからともなく');
+  const page = shotPlace(map, 'page1', 10, 30, C, () => 0.5);
+  assert.ok(page.pan < -0.3 && page.k <= C.shotPeak, '本のページは、本棚から');
+  assert.equal(shotPlace(map, 'page1', 38, 2, C, () => 0.5), null, '本棚が遠ければ、くじ');
+  map.under = { tiles: [{ x: 30, y: 30 }], steps: [] }; map.tiles[0] = TILE.WALL;
+  const cellar = bedPlace(map, 'birds', 30, 30, C);
+  assert.ok(cellar.k <= C.underMul && cellar.lp === C.underHz, '地下では、地上の鳥が遠い');
+  // 鳴らす側：向きと近さが、録音ごとの道に伝わる
+  const audio = makeAudio(), p = new AmbiencePlayer({ audio, B, rand: () => 0.5, load: async (id) => ({ id }) });
+  p.setScene({ key: 'a', beds: [{ id: 'brook', gain: 1 }, { id: 'cave', gain: 1 }], shots: [] });
+  let pan = 0.6; const place = { bed: (id) => (id === 'brook' ? { pan, k: 0.7, lp: 5000 } : null), shot: () => null };
+  p.update(0.1, { place }); await settle();
+  const bed = p.beds.get('brook');
+  assert.ok(bed.pan.pan.aim === 0.6 && bed.near.gain.aim === 0.7 && bed.lp.frequency.aim === 5000, '始まったときから、その場所で');
+  assert.equal(p.beds.get('cave').pan.pan.aim, 0);
+  pan = -0.6; p.update(0.2, { place }); assert.equal(bed.pan.pan.aim, -0.6, '歩くと、向きが変わる');
+  p.update(0.2); assert.ok(bed.pan.pan.aim === 0 && bed.near.gain.aim === 1, '場所を教えなければ、どこからともなく');
+}
+
+// ---- 6. ゲームの乱数を使わない（同じ種の結果を変えない） ----
 assert.ok(!/from '\.\/(rng|util|random)/.test(player), 'ゲームの乱数を読みこまない');
 console.log(`環境音 ok（${names.length} 本・${(total / 1e6).toFixed(1)} MB・昼の場面 ${day.size}・夜の場面 ${night.size}）`);

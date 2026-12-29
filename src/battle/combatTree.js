@@ -12,7 +12,7 @@ import { lineageMates } from '../data/lineages.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SKILL_TREES } from '../data/skillTrees.js';
 import { noteWebGain } from './defeatChoice.js';
-import { webSnapshot, webDiff } from '../ui/webProgress.js';
+import { webSnapshot, webDiff } from './webProgress.js';
 import { pick } from '../core/util.js';
 import { ART_NAMES } from '../data/girlWebRim.js';
 

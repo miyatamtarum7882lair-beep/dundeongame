@@ -19,7 +19,8 @@ export function createPlace({ battleFx, B, combat, exploration, unitView }) {
     const P = viewZoom.persp;
     if (!P?.on) return 1;
     const r = battleFx.toScreenRaw(wx, wy);
-    const s = P.ground(r.x, r.y).s / Math.max(0.01, P.ground(P.tx, P.ty).s);
+    const T = B.tile.size, h = combat.liftOf?.({ tx: Math.floor(wx / T), ty: Math.floor(wy / T) }) ?? 0;   // その物の床の高さで（2026-12-29）
+    const s = P.ground(r.x, r.y, h).s / (P.F / P.L);   // P.F / P.L：主人公の足もとの大きさ（カメラは、いつも同じ近さ）
     return Math.max(0.35, Math.min(2.4, s));
   };
   /** m0（ループの前の変換）に戻してから、点 p のまわりを奥行きの大きさに */

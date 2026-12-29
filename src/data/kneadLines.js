@@ -23,8 +23,6 @@ export const KNEADERS = {
 
 /** もみほぐしの出やすさ（balance の knead.chance の代わり。看板にしている子は、よく来る） */
 export const KNEAD_CHANCE = { goldBikini: 0.4, pandaMaid: 0.32, kneadKickSwimmer: 0.42 };   // 水泳部：ふつう（balance の knead.chance 0.28）の 1.5 倍
-/** 足でする子（ui/kneadFx.js が、手の代わりに足の裏を描く） */
-export const KNEAD_FEET = new Set(['foot']);
 
 /** はじめに、もみほぐすとき */
 export const KNEAD_LINES = {

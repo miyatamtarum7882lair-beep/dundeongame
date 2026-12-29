@@ -3,7 +3,8 @@
 //   ウェブから、経験値の濃さの管へ、ガラスの管がのびている。濃さがたまるたびに、ウェブから管へ、桃色の雫が流れていく
 //   （勇者の力が、濃さになって吸い出されていく）。ウェブのノードを吸われる・こぼれると、窓が桃色に脈打って描き直される
 //   ウェブの絵は、開いた数が変わったときだけ描き直す（毎フレームは、作り置きの絵を貼るだけ）
-import { drawWeb, layoutFor, nodeRadius } from './webDraw.js';
+import { drawWeb, nodeRadius } from './webDraw.js';
+import { layoutFor } from '../data/webLayout.js';
 import { HERO_SEED, heroWebView, heroOpenCount, heroLapsDone, heroNodeOwned, heroNodeColor } from '../battle/heroWeb.js';
 import { branchCurve, branchPoint, drawGlassBranch, drawBranchFitting } from './hudBranch.js';
 import { drawMeltNode } from './meltNode.js';

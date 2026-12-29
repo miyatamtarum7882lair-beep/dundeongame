@@ -4,7 +4,7 @@
 //   2026-12-06：耳舐め魔法・耳拘束の耳舐め／耳キスの録音、拘束中のボイス（assets/stream/voice/。git には入れない）
 //   src/app の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
 import { isKissBind } from '../data/kissSounds.js';
-import { bindSideOf } from './boundCharmMath.js';
+import { bindSideOf } from '../dungeon/gridMath.js';
 import { bindVoiceMix } from './bindVoiceMix.js';
 import { SE_LAYERS, SE_LAYER_NEAR } from '../data/seLayers.js';
 import { lickDeep } from '../battle/girls/stage4/earLick.js';

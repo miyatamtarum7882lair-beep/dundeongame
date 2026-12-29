@@ -5,6 +5,7 @@
 import { pillarChoices, previewGain, applyTrain, trainReady, STAT_LABEL } from '../battle/heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
 import { UI, el, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
+import { deltaBar } from './statBars.js';
 
 /** 鍛えた結果の 1 行（「口の耐性 +8 → +16」など） */
 export function gainLine(r) {
@@ -35,7 +36,7 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
 
   const render = () => {
     const ready = trainReady(p);
-    state.textContent = ready ? '稽古をつけてくれた子は、もういない。……ひとりで、ひとつだけ鍛える' : 'もう鍛えた。次の冒険から戻ると、また鍛えられる';
+    state.textContent = ready ? 'ひとつだけ鍛える' : 'また次の冒険のあとで';
     list.textContent = '';
     for (const c of pillarChoices(B)) {
       const rows = previewGain(p, B, c.gain);
@@ -44,14 +45,15 @@ export function openHeroTrainView({ B, save, onChange, onClose, playSE = () => {
       const color = attr ? ATTRS[attr]?.color ?? '#ffb38a' : '#c9a0ff';
       const on = ready && rows.length > 0;
       const b = el('button', '', {
-        display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', padding: '8px 12px', borderRadius: '12px', textAlign: 'left',
+        display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: '5px 10px', padding: '9px 12px', borderRadius: '12px', textAlign: 'left',
         font: 'inherit', color: on ? '#fff' : '#8a7a90', cursor: on ? 'pointer' : 'default',
         background: on ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.02)', border: 'none'
       });
       b.type = 'button';
       b.disabled = !on;
       b.append(el('div', name, { fontSize: '15px', fontWeight: 'bold', color: on ? color : '#8a7a90' }),
-        el('div', rows.length ? `${rows[0].from} → ${rows[0].to}` : 'もう上限', { fontSize: '13px' }));
+        el('div', rows.length ? `${rows[0].from} → ${rows[0].to}` : 'もう上限', { fontSize: '14px' }));
+      if (rows[0]?.bar) { const bar = deltaBar(rows[0].bar, { h: '7px' }); bar.style.gridColumn = '1 / -1'; b.append(bar); }
       if (on) {
         b.addEventListener('mouseenter', () => { b.style.background = `${color}22`; });
         b.addEventListener('mouseleave', () => { b.style.background = 'rgba(255,255,255,.06)'; });

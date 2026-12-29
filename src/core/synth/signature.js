@@ -1,6 +1,7 @@
 // File: src/core/synth/signature.js
 // 合成音（core/enemySynth.js）：看板の攻めと、大量に吸われる・重い衝撃
 import { whoosh, chime, tone, noise, boing, sparkle, vib, syllables, heartbeat, breath, bubble } from '../synthParts.js';
+import { pullIn } from './real.js';
 import { jit, giggle } from './parts.js';
 
 export const SIGNATURE_SYNTH = {
@@ -68,32 +69,6 @@ export const SIGNATURE_SYNTH = {
     sparkle(rig, { start: 0.22, count: 5, spread: 0.3, base: 2093, gain: 0.035, notes: true });
   },
   // ---- 演出の強化：大量に吸われる・重い衝撃・吸い上げのうねり ----
-  // 最後のドレイン：ごくっ、ごくっと何度も飲み下され、吸い上げのうねりが長く引いて、甘く沈む（約 2.4 秒）
-  megaDrain(rig) {
-    // 吸い上げのうねり：低いところから、ぐうっと上がっていく湿った吸引
-    noise(rig, { filter: 'bandpass', f0: 220, f1: 1600, q: 4, dur: 1.6, gain: 0.32, attack: 0.5 });
-    noise(rig, { filter: 'lowpass', f0: 400, f1: 900, q: 1.2, dur: 1.8, gain: 0.26, attack: 0.3 });
-    vib(rig, { type: 'sawtooth', f0: 55, f1: 110, dur: 1.6, gain: 0.1, attack: 0.4, vibHz: 7, vibDepth: 6 });
-    // ごくっ、ごくっ……（だんだん速く、深く）
-    const gulps = [0.15, 0.48, 0.76, 1.0, 1.2, 1.36, 1.5];
-    gulps.forEach((t, i) => {
-      tone(rig, { type: 'triangle', f0: 120 - i * 6, f1: 42, start: t, dur: 0.16, gain: 0.32 + 0.03 * i, attack: 0.004 });
-      noise(rig, { filter: 'lowpass', f0: 900, f1: 180, q: 2, start: t, dur: 0.12, gain: 0.22, attack: 0.003 });
-      noise(rig, { filter: 'bandpass', f0: 1400, f1: 600, q: 6, start: t + 0.05, dur: 0.08, gain: 0.08, attack: 0.01 });
-    });
-    // 最後に、どくんと大きく吸い切られて、甘く沈む鐘
-    tone(rig, { type: 'sine', f0: 70, f1: 30, start: 1.62, dur: 0.7, gain: 0.55, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 1200, f1: 120, q: 1, start: 1.62, dur: 0.6, gain: 0.35, attack: 0.004 });
-    chime(rig, { f: 196, start: 1.7, dur: 1.5, gain: 0.12, bright: 0.8 });
-    sparkle(rig, { start: 1.65, count: 8, spread: 0.6, base: 1568, gain: 0.05 });
-    heartbeat(rig, { start: 1.9, gain: 0.6 });
-  },
-  // 絞りのひと押し：ごくっ（最後のドレインの手前）
-  drainGulp(rig) {
-    tone(rig, { type: 'triangle', f0: 130, f1: 46, dur: 0.18, gain: 0.4, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 1000, f1: 200, q: 2, dur: 0.14, gain: 0.25, attack: 0.003 });
-    noise(rig, { filter: 'bandpass', f0: 500, f1: 1500, q: 5, start: 0.04, dur: 0.22, gain: 0.14, attack: 0.08 });
-  },
   // 重い衝撃：どんっと沈む低音と、柔らかい圧
   impactBoom(rig) {
     tone(rig, { type: 'sine', f0: 95, f1: 34, dur: 0.5, gain: 0.5, attack: 0.003 });
@@ -102,8 +77,8 @@ export const SIGNATURE_SYNTH = {
   },
   // 吸い上げのうねり（吸う技に重ねる）
   suctionSwell(rig) {
-    noise(rig, { filter: 'bandpass', f0: 300, f1: 1400, q: 5, dur: 0.55, gain: 0.2, attack: 0.25 });
-    tone(rig, { type: 'sine', f0: 160, f1: 90, start: 0.4, dur: 0.25, gain: 0.18, attack: 0.01 });
+    pullIn(rig, { dur: 0.55, gain: 0.15, s: 0.6, pitch: 0.9 });   // 2026-12-29：本物の吸いこむ音に
+    tone(rig, { type: 'sine', f0: 160, f1: 90, start: 0.4, dur: 0.25, gain: 0.14, attack: 0.01 });
   },
   // さらさらっと、下へ吸い出されていく（経験値が抜ける）
   sparkleFall(rig) {

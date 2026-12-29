@@ -2,6 +2,7 @@
 // 1つの階の地図。壁・床・階段と、見たことのある場所、いま見えている場所を持つ。
 import { computeFov } from './fov.js';
 import { TILE, DECO } from './tiles.js';
+import { stairAt, underAt } from './levels.js';
 
 const SEE_THROUGH = new Set([DECO.VOID, DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.PEW, DECO.PIANO, DECO.CAULDRON, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA, DECO.DESK, DECO.ALTAR, DECO.GLAMP, DECO.CANDELA, DECO.HARP, DECO.TUB, DECO.HCAGE, DECO.ONSEN, DECO.ROCK, DECO.LAKE, DECO.PARASOL, DECO.ZATAKU, DECO.KUSURI,
   DECO.SDESK, DECO.TDESK, DECO.SICKBED, DECO.POOLW, DECO.VAULT, DECO.GPIANO, DECO.KCOUNTER, DECO.FLOWERBED, DECO.BENCH, DECO.PRESDESK, DECO.CAFETBL, DECO.TORIIP]);   // サキュバス学園の低い置き物（2026-12-19）   // 屋敷の低い置き物（2026-12-01）
@@ -129,9 +130,12 @@ export class FloorMap {
     return this.inBounds(x, y) && this.visible[y * this.w + x] === 1;
   }
 
+  /** 地下への階段の口ごしに見えているだけの所か（peekStairs） */
+  peekAt(x, y) { return Boolean(this.peek?.has(y * this.w + x)); }
+
   /** そのマスの子が、主人公を見て気づけるか：見えていて、気づく広さの中か、同じ明るい部屋（主人公に見える広さは、これより 1〜2 マス広い。2026-12-28） */
   canNotice(x, y) {
-    if (!this.isVisible(x, y)) return false;
+    if (!this.isVisible(x, y) || this.peekAt(x, y)) return false;
     const n = this.noticeAt, r = n?.room;
     if (!n || (x - n.x) ** 2 + (y - n.y) ** 2 <= this.noticeR ** 2 + 1) return true;
     return Boolean(r) && x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h;
@@ -152,11 +156,11 @@ export class FloorMap {
     const inSteam = steamR != null && this.decoAt(hx, hy) === DECO.STEAM;
     // 雨の裏通り（ステージ 3）：雨で rainR マスまで。軒下に立っていると、ふつうに遠くまで見える
     const rainR = this.terrain === 'rain' && this.decoAt(hx, hy) !== DECO.EAVES ? (B.stages?.district?.terrains?.rain?.rain?.rainR ?? 3) : null;
-    // 高さ（2026-12-01）：回廊の上・高台からは遠くまで見渡せる（+highSee）。湯船の中（低い）は、湯気で lowSee マスまで
+    // 高さ（2026-12-01）：回廊の上・高台からは遠くまで見渡せる（+highSee）。湯船の中（高さ −1）は、湯気で lowSee マスまで（2026-12-29：地下への階段・すり鉢の途中でも 2 マスになっていて、下りる途中で急に真っ暗になった）
     const hh = this.heightAt(hx, hy);
     const HS = B.mansionHeight ?? {};
     const baseR = this.duskR ?? D.fovRadius;
-    const heightR = (r) => (hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? r + (HS.highSee ?? 3) : hh < 0 && hh > -3 ? Math.min(HS.lowSee ?? 2, r) : r);   // 地下室（深い所）は、灯りのある部屋
+    const heightR = (r) => (hh > 0 || this.decoAt(hx, hy) === DECO.BALCONY ? r + (HS.highSee ?? 3) : hh === -1 && !underAt(this, hx, hy) ? Math.min(HS.lowSee ?? 2, r) : r);
     const radius = (r, darkR) => this.blindR ?? (dark ? darkR : inSteam ? Math.min(steamR, this.duskR ?? D.fovRadius) : rainR != null ? Math.min(rainR, D.fovRadius) : heightR(r));
     const darkR = B.floorThemes.themes.darkness.fovRadius, NL = B.dungeon.noticeLess ?? { near: 0, far: 0, from: 99 };
     this.fovR = radius(baseR, darkR);   // いまの視界の半径（テスト・表示用）
@@ -164,6 +168,7 @@ export class FloorMap {
     this.noticeR = radius(D.noticeRadius ?? baseR - (baseR >= NL.from ? NL.far : NL.near), darkR - NL.near);
     this.noticeAt = { x: hx, y: hy, room: null };
     computeFov(this, hx, hy, this.fovR, this.visible);
+    this.peekStairs(hx, hy);
     if (D.roomLit && !dark && this.blindR == null) {
       const room = this.roomAt(hx, hy);
       this.noticeAt.room = room;
@@ -194,6 +199,25 @@ export class FloorMap {
         const y = (i - x) / this.w;
         if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) > see) this.visible[i] = 0;
       }
+    }
+  }
+
+  /**
+   * 地下への階段の途中（2026-12-29）：下の部屋・上の部屋の、階段の口から見える所も見える（前は、せまい階段のまっすぐ先しか見えず、下りるあいだ真っ暗だった）
+   *   ここで見えた子は、まだこちらに気づかない（canNotice。peek）
+   */
+  peekStairs(hx, hy) {
+    this.peek = null;
+    const st = underAt(this, hx, hy) ? stairAt(this, hx, hy) : null;
+    if (!st || this.blindR != null) return;
+    const seen = new Uint8Array(this.visible.length), step = (x, y) => underAt(this, x, y) && stairAt(this, x, y);
+    this.peek = new Set();
+    for (const k of [1, -1]) {
+      let x = hx, y = hy;
+      for (let n = 0; n < 12 && step(x, y); n++) { x += st.dx * k; y += st.dy * k; }
+      if (!this.isWalkable(x, y)) continue;
+      computeFov(this, x, y, this.fovR, seen);
+      for (let i = 0; i < seen.length; i++) if (seen[i] && !this.visible[i]) { this.visible[i] = 1; this.peek.add(i); }
     }
   }
 

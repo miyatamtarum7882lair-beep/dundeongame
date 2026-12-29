@@ -186,13 +186,6 @@ export function eventSpawnMul(persistent, B, sp) {
   return 1 + boost.perStep * st.n;
 }
 
-/** そのステージの、よく出る子（ID の集合） */
-export function favoredSpecies(B, stageId) {
-  const bias = B.stages?.[stageId]?.spawnBias;
-  if (!bias) return new Set();
-  return new Set([...(bias.species ?? []), ...(bias.groups ?? []).flatMap((g) => bias.groupMembers?.[g] ?? [])]);
-}
-
 /** そのステージの数値（なければ空） */
 export function stageCfg(B, id) {
   return B.stages?.[id] ?? {};

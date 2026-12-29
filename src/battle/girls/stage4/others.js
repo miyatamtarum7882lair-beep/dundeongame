@@ -39,7 +39,6 @@ export function menuOf(c) {
   }
   return run.hmMenu;
 }
-export const menuText = (m) => m.order.map((p, k) => (k < m.i ? `✓${PART_JA[p]}` : k === m.i ? `【${PART_JA[p]}】` : PART_JA[p])).join(' ');
 function menuAdvance(c, e) {
   const m = menuOf(c);
   m.i += 1;

@@ -1,6 +1,7 @@
 // File: src/core/synth/money.js
 // 合成音（core/enemySynth.js）：お金・装備・アイテム・商人
 import { tone, chime, heartbeat, noise, vib, boing, pluck, bubble, whoosh, breath, pad, sparkle, syllables, hum } from '../synthParts.js';
+import { undertow } from './real.js';
 import { SQUISH_BY_ATTR, coinClink, skinHit } from './parts.js';
 
 export const MONEY_SYNTH = {
@@ -29,12 +30,6 @@ export const MONEY_SYNTH = {
     heartbeat(rig, { start: 0.45, gain: 0.45 });
     heartbeat(rig, { start: 0.85, gain: 0.35 });
   },
-  // 経験値を吸われる：「ぐにっ、ぐにっ」と柔らかく押しつぶされる湿った音
-  // バキュームキスの吸い付き（短い、湿った吸引）
-  bindSuck(rig) {
-    noise(rig, { filter: 'bandpass', f0: 600, f1: 1800, q: 5, dur: 0.22, gain: 0.22, attack: 0.12 });
-    noise(rig, { filter: 'lowpass', f0: 500, f1: 200, start: 0.2, dur: 0.06, gain: 0.18, attack: 0.003 });
-  },
   // 電気あんま：小刻みに震える低いうなり
   bindBuzz(rig) {
     vib(rig, { type: 'sawtooth', f0: 62, f1: 58, dur: 0.32, gain: 0.08, attack: 0.02, vibHz: 28, vibDepth: 8 });
@@ -56,14 +51,6 @@ export const MONEY_SYNTH = {
     tone(rig, { type: 'sine', f0: 98, f1: 49, start: 0.2, dur: dur * 0.9, gain: 0.18 + 0.15 * k, attack: 0.2 });
     tone(rig, { type: 'triangle', f0: 70, f1: 44, start: dur * 0.5, dur: 0.3, gain: 0.3, attack: 0.004 });
     tone(rig, { type: 'triangle', f0: 62, f1: 40, start: dur * 0.5 + 0.32 + 0.15 * k, dur: 0.34, gain: 0.26, attack: 0.004 });
-  },
-  // 背後から：耳元の吐息がすっと近づき、背中にどんっとのしかかる
-  backAttack(rig) {
-    noise(rig, { filter: 'bandpass', f0: 900, f1: 2200, q: 1.5, dur: 0.35, gain: 0.18, attack: 0.25 });
-    tone(rig, { type: 'triangle', f0: 82, f1: 40, start: 0.3, dur: 0.4, gain: 0.45, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 900, f1: 150, start: 0.3, dur: 0.3, gain: 0.3, attack: 0.004 });
-    vib(rig, { type: 'sawtooth', f0: 147, f1: 110, start: 0.35, dur: 0.8, gain: 0.04, attack: 0.1, vibHz: 5, vibDepth: 4 });
-    heartbeat(rig, { start: 0.55, gain: 0.45 });
   },
   // 1回のドレインに1回。音程のある「コロン」にならないよう、ノイズ主体の湿った圧縮音にする
   // params.soft（0〜1。無ければ 0.5）：柔らかいほど低く・長く・湿った「むにゅぅ……」、硬いほど短く高い「きゅっ」
@@ -144,15 +131,18 @@ export const MONEY_SYNTH = {
   },
   // 発症（5）
   conditionOnset(rig) {
-    chime(rig, { f: 1109, dur: 0.9, gain: 0.1 });
-    chime(rig, { f: 1175, start: 0.02, dur: 0.9, gain: 0.08 });
-    vib(rig, { f0: 147, f1: 220, dur: 0.9, gain: 0.12, attack: 0.3, vibHz: 4, vibDepth: 5 });
+    // 2026-12-29：にごった鐘と、うなる合成音をやめて、からだの奥から、じわっと広がる
+    chime(rig, { f: 392, dur: 0.9, gain: 0.05, bright: 0.6 });
+    breath(rig, { dur: 0.26, gain: 0.14, inhale: true, mouth: 0.6 });
+    undertow(rig, { start: 0.05, dur: 0.85, gain: 0.14, rate: 0.55, lp: 460 });
     heartbeat(rig, { start: 0.25, gain: 0.45 });
+    breath(rig, { start: 0.55, dur: 0.5, gain: 0.12, mouth: 0.7 });
   },
   // 危険域（7以上）
   conditionDanger(rig) {
-    chime(rig, { f: 587, dur: 1.2, gain: 0.12, bright: 1.3 });
-    chime(rig, { f: 622, start: 0.03, dur: 1.2, gain: 0.08 });
+    chime(rig, { f: 294, dur: 1.2, gain: 0.09, bright: 0.9 });
+    undertow(rig, { dur: 1.0, gain: 0.13, rate: 0.5, lp: 380 });
+    breath(rig, { start: 0.3, dur: 0.24, gain: 0.12, inhale: true, mouth: 0.7 });
     heartbeat(rig, { start: 0.1, gain: 0.6 });
     heartbeat(rig, { start: 0.55, gain: 0.5 });
   },
@@ -169,12 +159,6 @@ export const MONEY_SYNTH = {
     breath(rig, { start: 0.3, dur: 0.5, gain: 0.05, mouth: 0.4 });
     pad(rig, { f: 392, start: 0.26, dur: 0.7, gain: 0.03 });
   },
-  // 経験値を吸われた（きらめきが下へ吸い出される）
-  expDrained(rig) {
-    const A = SQUISH_BY_ATTR[rig.params?.attr] ?? SQUISH_BY_ATTR.all;
-    noise(rig, { f0: 3200 * A.pitch, f1: 900 * A.pitch, q: 3, dur: 0.3, gain: 0.12, attack: 0.05 });
-    A.chimes.forEach((f, i) => chime(rig, { f, start: i * 0.05, dur: 0.3, gain: 0.04 }));
-  },
   // ステージクリア（2026-11-22）：ハートがはじけるきらめきと、甘く明るい上昇の和音・鼓動（約 2.5 秒）
   stageClear(rig) {
     sparkle(rig, { count: 10, spread: 0.5, base: 1568, gain: 0.06, notes: true });
@@ -185,14 +169,6 @@ export const MONEY_SYNTH = {
     heartbeat(rig, { start: 0.7, gain: 0.5 });
     heartbeat(rig, { start: 1.5, gain: 0.4 });
     sparkle(rig, { start: 1.1, count: 14, spread: 1.0, base: 2093, gain: 0.05, notes: true });
-  },
-  // レベルが下がった（甘く沈む鐘と鼓動）
-  levelDown(rig) {
-    chime(rig, { f: 784, dur: 1.0, gain: 0.12 });
-    chime(rig, { f: 523, start: 0.18, dur: 1.2, gain: 0.12 });
-    chime(rig, { f: 392, start: 0.36, dur: 1.5, gain: 0.14, bright: 1.3 });
-    vib(rig, { f0: 330, f1: 165, dur: 1.2, gain: 0.08, attack: 0.1, vibHz: 6, vibDepth: 8 });
-    heartbeat(rig, { start: 0.5, gain: 0.55 });
   },
   // 魔法陣のうなり
   glyphHum(rig) {

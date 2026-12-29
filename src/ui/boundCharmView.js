@@ -1,4 +1,5 @@
-import { bindSideOf, placementFor, suckWave } from './boundCharmMath.js';
+import { placementFor, suckWave } from './boundCharmMath.js';
+import { bindSideOf } from '../dungeon/gridMath.js';
 import { buildCharmCanvas } from './charmCanvas.js';
 import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';

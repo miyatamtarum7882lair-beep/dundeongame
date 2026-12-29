@@ -12,8 +12,33 @@
 import { tone, noise, vib, chime, heartbeat, bubble, slosh, smack, breath, hum, suckReal } from './synthParts.js';
 import { clamp01 } from './util.js';
 import { jit, coinClink } from './synth/parts.js';
+import { ebb, fizz, pullIn, silk, undertow, wind } from './synth/real.js';
 
 const K = (rig, d = 0.5) => clamp01(rig.params?.k ?? d);
+
+/** 状態異常の音。どれも 0.5〜1 秒 */
+const AFFLICT = {
+  // 動けない：息が止まり、鼓動だけが、ひとつ大きく
+  charmed(rig) { breath(rig, { dur: 0.22, gain: 0.13, inhale: true, mouth: 0.6 }); undertow(rig, { start: 0.1, dur: 0.7, gain: 0.07, rate: 0.45, lp: 320 }); heartbeat(rig, { start: 0.32, gain: 0.5 }); },
+  // 足どめ：足もとで布がからみ、ずん、と重くなる
+  footTamed(rig) { silk(rig, { dur: 0.34, gain: 0.1, rate: 0.85, shape: 'in' }); tone(rig, { type: 'sine', f0: 92, f1: 46, start: 0.3, dur: 0.24, gain: 0.3, attack: 0.004 }); undertow(rig, { start: 0.28, dur: 0.4, gain: 0.08, rate: 0.55, toLow: true, lp: 320 }); },
+  // 見とれ：まわりの音が、すうっと引いて、耳の奥に鼓動だけ
+  gazeLocked(rig) { wind(rig, { dur: 0.5, gain: 0.08, rate: 1.0, rateTo: 0.5, lp: 5200, lpTo: 420, attack: 0.05 }); heartbeat(rig, { start: 0.46, gain: 0.3 }); breath(rig, { start: 0.6, dur: 0.4, gain: 0.06, mouth: 0.6 }); },
+  // 夢の霧：あたたかい霧が、左右から包む
+  dreamFog(rig) { wind(rig, { dur: 0.9, gain: 0.08, rate: 0.5, lp: 1500, attack: 0.45, pan: -0.7 }); wind(rig, { start: 0.14, dur: 0.9, gain: 0.08, rate: 0.55, lp: 1500, attack: 0.45, pan: 0.7 }); fizz(rig, { start: 0.2, dur: 0.6, gain: 0.02, rate: 0.7 }); },
+  // 骨抜き：長い息といっしょに、力が下へ流れて、くたっ
+  limp(rig) { breath(rig, { dur: 0.6, gain: 0.208, mouth: 0.7 }); ebb(rig, { start: 0.08, dur: 0.65, gain: 0.128, low: 0.4 }); silk(rig, { start: 0.42, dur: 0.24, gain: 0.112, rate: 0.8 }); },
+  // 吸われやすい：衣をめくられて、ひやっと風が入る
+  weakExposed(rig) { silk(rig, { dur: 0.26, gain: 0.176, rate: 1.25 }); wind(rig, { src: 'swish', start: 0.12, gain: 0.112, rate: 0.8, lp: 5200 }); breath(rig, { start: 0.3, dur: 0.24, gain: 0.176, inhale: true, mouth: 0.6 }); },
+  // 我慢のゆるみ：せき止めていたものが、ちょろちょろと漏れだす
+  manaLeak(rig) { fizz(rig, { dur: 0.7, gain: 0.168, rate: 1.2 }); undertow(rig, { start: 0.05, dur: 0.75, gain: 0.168, rate: 1.1, toLow: true, lp: 900 }); for (let i = 0; i < 3; i++) bubble(rig, { start: 0.12 + 0.2 * i, f: 620 - 60 * i, rise: 1.6, dur: 0.05, gain: 0.14 }); },
+  // 脱力：指から力が抜けて、だらり
+  handLed(rig) { silk(rig, { dur: 0.3, gain: 0.102, rate: 1.0 }); ebb(rig, { start: 0.05, dur: 0.5, gain: 0.102, pitch: 1.1, low: 0.3 }); tone(rig, { type: 'sine', f0: 110, f1: 62, start: 0.42, dur: 0.14, gain: 0.261, attack: 0.004 }); },
+  // 暴発寸前：奥で煮えて、鼓動が速くなっていく
+  condensed(rig) { fizz(rig, { dur: 0.8, gain: 0.06, rate: 0.55 }); undertow(rig, { dur: 0.85, gain: 0.09, rate: 0.6, lp: 420 }); heartbeat(rig, { start: 0.1, gain: 0.34 }); heartbeat(rig, { start: 0.5, gain: 0.44 }); },
+  // 媚薬：甘い霧を吸って、からだの奥が、とくん
+  aphro(rig) { fizz(rig, { dur: 0.35, gain: 0.05, rate: 0.9 }); breath(rig, { start: 0.12, dur: 0.4, gain: 0.1, inhale: true, mouth: 0.5 }); heartbeat(rig, { start: 0.5, gain: 0.34 }); breath(rig, { start: 0.62, dur: 0.4, gain: 0.09, mouth: 0.7 }); }
+};
 
 // ---- 部品 ----
 
@@ -68,8 +93,8 @@ function stumbleBeat(rig, { start = 0, gain = 0.5 } = {}) {
 
 /** 吸い上げられる（低いところから、上へ・遠くへ抜けていく息の流れ） */
 function pullAway(rig, { start = 0, dur = 0.5, gain = 0.09, f0 = 500, f1 = 3200 } = {}) {
-  noise(rig, { filter: 'bandpass', f0, f1, q: 2.2, start, dur, gain, attack: dur * 0.6 });
-  noise(rig, { filter: 'bandpass', f0: f0 * 1.5, f1: f1 * 1.3, q: 6, start: start + dur * 0.2, dur: dur * 0.8, gain: gain * 0.5, attack: dur * 0.5 });
+  wind(rig, { start, dur, gain: gain * 0.55, rate: 0.6, rateTo: 1.15, lp: f0 * 2, lpTo: f1 * 1.5, attack: dur * 0.6 });   // 2026-12-29：本物の風に
+  noise(rig, { filter: 'bandpass', f0, f1, q: 2.2, start, dur, gain: gain * 0.4, attack: dur * 0.6 });
 }
 
 /** 空っぽになった音：中身の抜けた、うつろな低い響き（すぐ消えない） */
@@ -221,7 +246,6 @@ export const LOSS_SYNTH = {
     suckReal(rig, { start: 0.1, dur: 0.38, gain: 0.13, s: 0.65, pitch: 0.95 });
     pullAway(rig, { start: 0.08, dur: 0.55, gain: 0.12 + 0.04 * k, f0: 400, f1: 3600 });
     tone(rig, { type: 'sine', f0: 110, f1: 50, start: 0.55, dur: 0.5, gain: 0.18 + 0.06 * k, attack: 0.01 });
-    vib(rig, { type: 'sine', f0: 2349, f1: 1175, start: 0.12, dur: 0.5, gain: 0.025, attack: 0.05, vibHz: 9, vibDepth: 25, release: 0.6 });   // 自分の音が、引き伸ばされて遠のく
     smack(rig, { start: 0.62, gain: 0.12, pitch: 1.1 });
     hum(rig, { start: 0.7, dur: 0.2, f: 440, bend: 1.0, gain: 0.045, shape: 'n', breathy: 0.6 });
     hum(rig, { start: 0.92, dur: 0.42, f: 370, bend: 0.94, gain: 0.05, shape: 'u', breathy: 0.8 });
@@ -259,11 +283,15 @@ export const LOSS_SYNTH = {
    * 状態異常が付いた（魅了・見とれ・押さえ込み・媚薬……）。
    *   甘い靄が、耳のまわりにまとわりつく（ふわっと膨らむ息・ゆれる二つの声）→ 小さく沈む鐘。短く、ほかの音を邪魔しない
    */
+  //   2026-12-29：10 種類とも同じ音だったのを、状態ごとに（params.id。conditioning.js の STATUSES）。何が起きたかが、耳で分かる
   statusAfflict(rig) {
-    noise(rig, { filter: 'bandpass', f0: 900, f1: 2200, q: 1.8, dur: 0.4, gain: 0.05, attack: 0.25 });
-    vib(rig, { type: 'sine', f0: 659, f1: 587, dur: 0.55, gain: 0.05, attack: 0.15, vibHz: 6.5, vibDepth: 14, release: 0.6 });
-    vib(rig, { type: 'sine', f0: 698, f1: 622, start: 0.03, dur: 0.55, gain: 0.038, attack: 0.15, vibHz: 7.3, vibDepth: 16, release: 0.6 });   // わずかにずれて、くらっとする
-    chime(rig, { f: 392, start: 0.25, dur: 0.8, gain: 0.08, bright: 0.6 });
+    (AFFLICT[rig.params?.id] ?? AFFLICT.aphro)(rig);
+  },
+  /** 状態異常が、ひとつ抜けた：ほうっと息をつき、からだが軽くなる */
+  statusLift(rig) {
+    breath(rig, { dur: 0.62, gain: 0.24, mouth: 0.5 });
+    wind(rig, { start: 0.04, dur: 0.6, gain: 0.07, rate: 0.7, rateTo: 0.95, lp: 1600, lpTo: 4200, attack: 0.25 });
+    silk(rig, { start: 0.1, dur: 0.3, gain: 0.06 });
   },
 
   /** 持ち物・お金をくすねられた：布をかすめる音 → 硬貨の音が遠ざかる → 「ふふっ」 */
@@ -301,8 +329,8 @@ export const LOSS_SYNTH = {
   girlEmpower(rig) {
     const k = K(rig, 0.4);
     tone(rig, { type: 'sine', f0: 55, f1: 82, dur: 0.9, gain: 0.2 + 0.08 * k, attack: 0.3 });
-    vib(rig, { type: 'triangle', f0: 233, f1: 277, dur: 0.8, gain: 0.05, attack: 0.5, vibHz: 5, vibDepth: 5, release: 0.3 });
-    [1, 1.189, 1.498].forEach((r) => chime(rig, { f: 139 * r, start: 0.55, dur: 1.5, gain: 0.07 + 0.02 * k, bright: 0.7 }));   // 和音は、ひとかたまりで
+    pullIn(rig, { dur: 0.62, gain: 0.1 + 0.04 * k, s: 0.7, pitch: 0.85 });   // 2026-12-29：うなる合成音をやめて、力を吸いこみ → その子の胸が、強く鳴る
+    chime(rig, { f: 139, start: 0.6, dur: 1.4, gain: 0.05 + 0.02 * k, bright: 0.6 });
     heartbeat(rig, { start: 0.6, gain: 0.4 + 0.15 * k });
     heartbeat(rig, { start: 1.25, gain: 0.32 + 0.12 * k });
     breath(rig, { start: 1.0, dur: 0.1, gain: 0.03, mouth: 0.4 });

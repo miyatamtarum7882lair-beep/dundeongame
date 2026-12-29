@@ -132,7 +132,7 @@ export class BattleFx {
   scaleAt(wx, wy) {
     if (!viewZoom.persp.on) return viewZoom.k ?? 1;
     const r = this.toScreenRaw(wx, wy);
-    return viewZoom.persp.ground(r.x, r.y).s * (viewZoom.k ?? 1);
+    return viewZoom.scaleAt(r) * (viewZoom.k ?? 1);
   }
 
   /**
@@ -476,23 +476,15 @@ export class BattleFx {
       const at = anchorOf(it);
       const raw = this.toScreenRaw(at.x, at.y);
       if (LINE_KINDS.has(it.kind)) {
-        if (it.kind === 'cloud') q.sc = cam3.ground(raw.x, raw.y).s * viewZoom.k;   // 煙：玉の大きさだけ、奥行きに合わせる
+        if (it.kind === 'cloud') q.sc = viewZoom.scaleAt(raw) * viewZoom.k;   // 煙：玉の大きさだけ、奥行きに合わせる
         DRAWERS[it.kind]?.(g, q, it.age / it.life);
         return;
       }
-      let a0 = cam3.ground(raw.x, raw.y);
-      let a1 = cam3.ground(raw.x, raw.y - 1);
-      // 2026-12-17：地下室・すり鉢の底（カメラが床まで下りる）：大きさ・寝かせ方は、いまの床の高さ（H）で測る。
-      //   前は高さ 0 の床で測っていて、カメラのすぐそばの点になり、しぶき・輪・マスの印が画面いっぱいに大きく出ていた
-      const H = this.basePlane?.() ?? 0;
-      if (H) {
-        const gp = cam3.fromScreen(a0.x, a0.y, H);
-        if (gp) { a0 = cam3.ground(gp.x, gp.y, H); a1 = cam3.ground(gp.x, gp.y - 1, H); }
-      }
+      const a0 = viewZoom.onBase(raw.x, raw.y);   // 大きさ・寝かせ方は、主人公の立つ床の高さで測る（2026-12-17）
       const sc = a0.s * viewZoom.k;
       const flat = it.kind === 'glyph' || it.kind === 'tileMark' || (it.kind === 'ring' && (it.squash ?? 1) < 1);
       const sq = it.kind === 'tileMark' ? 0.55 : it.squash ?? 1;
-      const ky = flat ? ((a0.y - a1.y) / a0.s) / sq : 1;
+      const ky = flat ? ((a0.y - a0.up) / a0.s) / sq : 1;
       g.save();
       if (it.kind === 'swallow') this.clipOutHero(g, q.y);   // 丸呑みの触手（2026-12-17）：主人公より奥なら、主人公の姿の所は描かない（主人公を隠さない）
       g.translate(q.x, q.y);

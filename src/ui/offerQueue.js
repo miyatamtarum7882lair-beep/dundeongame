@@ -16,8 +16,9 @@ import { uiScaleOf } from './uiKit.js';
  * @param {object} o.audio   playSE
  * @param {(sec: number, fn: () => void) => void} o.later
  * @param {(save: object) => void} o.scheduleSave
+ * @param {(id: string) => Array<object>} [o.relicCompare] レリックを足したときの、ステータスの変化（ui/statBars.js の statDiffs）
  */
-export function createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave }) {
+export function createOfferQueue({ B, save, combat, clock, audio, later, scheduleSave, relicCompare = null }) {
   let view = null;              // いま開いている選択画面
   const blockers = new Set();   // 待たせている理由（'nextFloor' など）
 
@@ -53,7 +54,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('relic');
     audio.playSE('skillBuff');
     view = openRelicOfferView({
-      B, ...look(), options: run().relicOffer, run: run(), title: run().relicOfferTitle ?? null,
+      B, ...look(), options: run().relicOffer, run: run(), compare: relicCompare, title: run().relicOfferTitle ?? null,
       onChoose: (id) => {
         combat.chooseRelic(id);
         done('relic');
