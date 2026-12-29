@@ -246,15 +246,17 @@ function isFace(r, g, b, F, FL) {
   return r >= g && r >= b && r - F[0] > -40 && Math.abs((g - b) - (F[1] - F[2])) < 30 && L > FL - 40;
 }
 
-/** 目のまわり（枠の外の 3 画素）の、肌の色の平均。取れなければ、顔の色 */
+/** 目のまわり（枠の外の 3 画素）の、肌の色の平均。取れなければ、顔の色。まわりがほとんど影の肌なら（うしろへ振り返った顔）、影の肌の色で（まぶただけ明るく浮かない。2026-12-30） */
 function skinNear(d, w, h, [x0, y0, x1, y1], face, FL, hairAt) {
-  const s = [0, 0, 0]; let n = 0;
+  const s = [0, 0, 0], q = [0, 0, 0]; let n = 0, m = 0;
   for (let y = y0 - 3; y <= y1 + 3; y++) for (let x = x0 - 3; x <= x1 + 3; x++) {
     if (x < 0 || y < 0 || x >= w || y >= h || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
     const i = (y * w + x) * 4;
-    if (!d[i + 3] || hairAt(x, y) || Math.abs(d[i] - face[0]) + Math.abs(d[i + 1] - face[1]) + Math.abs(d[i + 2] - face[2]) > 34) continue;
-    s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++;
+    if (!d[i + 3] || hairAt(x, y)) continue;
+    if (Math.abs(d[i] - face[0]) + Math.abs(d[i + 1] - face[1]) + Math.abs(d[i + 2] - face[2]) <= 34) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
+    else if (isFace(d[i], d[i + 1], d[i + 2], face, FL)) { q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; m++; }
   }
+  if (m > 5 && m >= n * 3) return q.map((v) => v / m);
   return n > 5 ? s.map((v) => v / n) : [...face];
 }
 

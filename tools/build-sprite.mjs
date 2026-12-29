@@ -23,6 +23,7 @@ import { isDiagMotion } from '../src/data/spriteStyle.js';
 import { writeEyes } from './sprite-eyes.mjs';
 import { writeWalk } from './sprite-walk.mjs';
 import { writeStand } from './sprite-stand.mjs';
+import { writeHeadFit } from './sprite-head-fit.mjs';
 import { ORNAMENT_TOP, HEAD_COVER } from '../src/data/spriteBody.js';
 import { CLOTH_FILL, CLOTH_LOOSE, KEY_PAINT, LACE_IDS, TALL_PRONE, SPRITE_WIDEN } from '../src/data/spriteStyle.js';
 import { FIT_DOT, despillEdge, enlarge, flopLegs, fillCloth, fillHoles, fillKeyPaint, dropHalo, dropStain, findHoles, fitScales, isHairKey, keyBackground, measureFinal, unmixRim } from './sprite-fit.mjs';
@@ -968,6 +969,7 @@ async function writeSheet(dir, id, frames, tags, missing) {
     JSON.stringify({ frameW: FRAME_W, frameH: FRAME_H, ...(RES !== 1 ? { scale: BODY_FRAME_H / BASE_H } : {}), ...(FRAME_H > BODY_FRAME_H ? { padTop: FRAME_H - BODY_FRAME_H } : {}), frameCount: frames.length, tags }, null, 2)
   );
 
+  if (await writeHeadFit(id, { dir: outDir })) console.log('  頭が大きいので、頭だけを縮めました（tools/sprite-head-fit.mjs の HEAD_FIT）');   // 目や歩きの場所を測る前に（2026-12-30）
   await writeWalk(id, { dir: outDir });   // 歩きのコマの、左右のずれ（2026-12-26）
   await writeEyes(id, { dir: outDir });   // まばたき用の目の場所（2026-12-25）。見つけ違えた子は、tools/sprite-eyes.mjs の HINT に書く
   await writeStand(id, { dir: outDir });  // 横・後ろの、立ち方の絵（2026-12-26。data/standPoses.js）。描き直した絵は、tools/sprite-stand.mjs の GEOM（脚の場所）も見直す

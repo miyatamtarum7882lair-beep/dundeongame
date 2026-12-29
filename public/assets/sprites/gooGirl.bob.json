@@ -1,9 +1,8 @@
 {
-  "frameW": 164,
-  "frameH": 193,
+  "frameW": 168,
+  "frameH": 192,
   "scale": 2,
-  "padTop": 1,
-  "frameCount": 38,
+  "frameCount": 54,
   "tags": {
     "idle": {
       "from": 0,
@@ -100,14 +99,89 @@
       "to": 37,
       "fps": 3,
       "loop": true
+    },
+    "walk_diag_down": {
+      "from": 38,
+      "to": 41,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 42,
+      "to": 45,
+      "fps": 6,
+      "loop": true
+    },
+    "stand_diag_down": {
+      "from": 46,
+      "to": 46,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_side": {
+      "from": 47,
+      "to": 47,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_diag_up": {
+      "from": 48,
+      "to": 48,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_up": {
+      "from": 49,
+      "to": 49,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a": {
+      "from": 50,
+      "to": 50,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a_diag": {
+      "from": 51,
+      "to": 51,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b": {
+      "from": 52,
+      "to": 52,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b_diag": {
+      "from": 53,
+      "to": 53,
+      "fps": 1,
+      "loop": true,
+      "made": true
     }
   },
-  "face": [253,226,220],
-  "walkDx": {"3":-5,"5":3,"7":5,"9":-4,"11":5},
+  "headFit": 0.95,
+  "face": [255,225,209],
+  "walkDx": {"7":-2,"9":-2,"11":11,"13":6,"41":4,"45":-5},
   "eyes": {
-    "0": [[86,39,97,46]],
-    "1": [[86,39,97,46]],
-    "34": [[86,43,100,53]],
-    "35": [[86,39,100,49]]
+    "0": [[92,33,104,37]],
+    "1": [[92,33,104,37]],
+    "34": [[88,28,97,34]],
+    "35": [[84,29,95,34]],
+    "38": [[86,30,97,36]],
+    "46": [[100,31,111,36]],
+    "50": [[85,28,95,34]],
+    "51": [[92,27,103,32]],
+    "52": [[86,28,97,33]],
+    "53": [[94,30,105,35]]
   }
 }

@@ -18,8 +18,14 @@ const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 
 // 自動で見つけられない子の、手入れ。idle 待機・side 横向きの立ち姿（拘束は、下の BIND）：[だいたいの、目のまん中 x, y] か、[左, 上, 右, 下]（この枠のまま）。none：目が見えない・目隠し。face：顔の肌の色
 const HINT = {
+  // 淫魔の繁華街の 15 人と、東洋の町の 6 人（2026-12-30 の新しい絵）。粘液の子は、横向きで目が前髪に隠れる。目を閉じて笑うしぐさは none
+  'twinAngel.low': { walk_diag_down: [[66, 35, 76, 43], [84, 31, 95, 39]] }, 'gooGirl.bob': { side: 'none', stand_side: 'none', bind_side: 'none', walk_diag_down: [[86, 30, 97, 36]], cute_a: [[85, 28, 95, 34]] }, 'gooGirl.long': { side: 'none', stand_side: 'none', bind_side: 'none', cute_a: [[76, 28, 87, 34]], bind_down: [[78, 28, 89, 34]] },
+  'shrinkWitch.bun': { bind_side: [[89, 62, 98, 69]], face: [254, 223, 208] }, 'shrinkWitch.long': { bind_side: [[108, 51, 117, 58]], face: [254, 223, 208] },
+  'hypnoSister.long': { walk_diag_down: [[76, 34, 87, 41], [89, 32, 101, 40]], stand_diag_down: [[84, 34, 95, 40], [100, 33, 107, 40]] }, 'hypnoSister.bob': { cute_a_diag: [[82, 32, 93, 40], [97, 30, 109, 38]], cute_b_diag: [[84, 33, 96, 40], [101, 33, 110, 41]] },
+  'backBunny.short': { idle: [[72, 58, 83, 65], [86, 55, 98, 60]], walk_diag_down: [[81, 57, 93, 65], [96, 57, 107, 66]], cute_b_diag: [[80, 57, 92, 66], [96, 56, 107, 62]] }, 'backBunny.pony': { cute_a_diag: [[77, 60, 88, 68], [91, 58, 104, 64]] },
+  'clingBunny.bob': { stand_diag_down: [[84, 62, 98, 70], [105, 61, 111, 68]], stand_side: [[91, 62, 105, 70]] }, 'clingBunny.pony': { cute_b: [[86, 48, 97, 53]], cute_b_diag: 'none' }, 'meltBunny.bob': { cute_a: 'none', cute_b: 'none' }, 'bigHipBunny.long': { walk_diag_down: [[61, 59, 67, 66], [72, 59, 82, 66]] },
   // 大娼館の 16 人の、新しい絵（2026-12-29）。目が前髪に隠れる横向き・目を閉じたしぐさは none
-  'milkMama.a': { side: 'none' }, 'milkMama.b': { side: 'none', stand_side: 'none' }, 'bustFox.a': { side: 'none', stand_side: 'none' }, 'bustFox.b': { side: 'none', stand_side: 'none' }, 'wetMaid.a': { side: 'none', stand_side: 'none' }, 'wetMaid.b': { side: 'none', stand_side: 'none' },
+  'milkMama.a': { side: 'none', bind_down: 'none', stand_diag_down: [[111, 31, 123, 36]], cute_a: 'none', cute_a_diag: [[111, 35, 123, 43]], cute_b: 'none' }, 'milkMama.b': { side: 'none', stand_side: 'none' }, 'bustFox.a': { side: 'none', stand_side: 'none' }, 'bustFox.b': { side: 'none', stand_side: 'none' }, 'wetMaid.a': { side: 'none', stand_side: 'none', cute_b: [[99, 40, 112, 47]] }, 'wetMaid.b': { side: 'none', stand_side: 'none', cute_b: 'none', cute_b_diag: [[112, 46, 125, 52]] },
   'glassSaint.a': { walk_diag_down: [[113, 39, 120, 45], [129, 39, 133, 45]], cute_b_diag: 'none' },
   'glassSaint.b': { idle: [[86, 42, 96, 48], [106, 42, 115, 48]], side: [[129, 37, 138, 43]], walk_diag_down: [[108, 39, 117, 45], [124, 39, 130, 44]], stand_diag_down: [[102, 38, 113, 45], [120, 38, 126, 44]], stand_side: [[120, 36, 129, 42]],
     cute_a: [[87, 42, 96, 47], [105, 41, 115, 47]], cute_a_diag: [[107, 42, 116, 48], [121, 40, 127, 47]], cute_b: [[87, 42, 96, 47]], cute_b_diag: 'none' },
@@ -41,22 +47,19 @@ const HINT = {
   'hipOnee.long': { idle: [[74, 38, 81, 42], [90, 37, 100, 42]], side: [[98, 33, 107, 39]], walk_diag_down: [[85, 35, 96, 40], [103, 35, 109, 40]], stand_diag_down: [[80, 37, 91, 41], [99, 35, 108, 41]], stand_side: [[87, 35, 97, 40]], face: [254, 222, 207] },
   'hipThief.pony': { idle: [[86, 42, 96, 51]], side: 'none', stand_side: 'none', walk_diag_down: [[115, 37, 122, 47]], stand_diag_down: [[102, 40, 111, 49]],
     cute_a: [[86, 37, 97, 48]], cute_a_diag: [[115, 39, 121, 49]], cute_b: [[86, 38, 97, 48]], cute_b_diag: [[117, 35, 125, 45]] },
-  'hipThief.short': { idle: [[100, 67, 109, 76]], side: 'none', stand_side: 'none', walk_diag_down: [[119, 72, 129, 82]], stand_diag_down: [[119, 70, 129, 79]], cute_a: 'none', cute_a_diag: 'none', cute_b: 'none', cute_b_diag: [[92, 58, 98, 67], [104, 57, 111, 66]] },
+  'hipThief.short': { idle: [[103, 63, 111, 71]], side: 'none', stand_side: 'none', walk_diag_down: [[117, 68, 126, 77]], stand_diag_down: [[117, 66, 126, 74]], cute_a: 'none', cute_a_diag: 'none', cute_b: 'none', cute_b_diag: [[94, 55, 99, 63], [105, 54, 111, 62]] },
   'nigiIdol.bob': { cute_b_diag: [[91, 45, 103, 55], [112, 43, 118, 51]] }, 'nigiIdol.twin': { cute_b_diag: [[86, 44, 98, 50]] },
   'princess.long': { walk_diag_down: [[93, 47, 106, 56], [115, 47, 122, 55]], stand_diag_down: [[94, 51, 108, 60], [117, 51, 123, 59]] },
   'sexyBunny.wave': { cute_a_diag: 'none', cute_b: [[71, 59, 85, 67]], cute_b_diag: 'none' },
   'soleImp.long': { walk_diag_down: [[94, 45, 106, 53], [115, 45, 120, 52]], cute_b: [[88, 48, 98, 56]] },
   'soleImp.side': { walk_diag_down: [[92, 42, 104, 50], [114, 41, 121, 49]], stand_diag_down: [[95, 44, 106, 51], [116, 42, 122, 50]], cute_a_diag: [[104, 41, 115, 49], [126, 40, 131, 48]], cute_b_diag: [[112, 40, 124, 48], [133, 39, 138, 46]] },
-  'hypnoSister.bob': { idle: [[76, 42, 88, 50], [95, 40, 108, 47]] },
-  'witchSuccubus.wave': { idle: [[62, 57, 72, 65], [78, 52, 88, 58]] },
-  'shrinkWitch.long': { idle: [[70, 49, 78, 56], [82, 44, 94, 53]] },
   'fallenMage.a': { idle: [[73, 56], [91, 53]], side: [[92, 52]] }, 'fallenMage.b': { idle: [[73, 56], [91, 53]], side: [[80, 42, 90, 52]] },
   'scentBunny.a': { idle: [[63, 45], [73, 47]] }, 'scentBunny.b': { idle: [[68, 43], [80, 46]], side: [[88, 49]] },
-  'seniorWitch.a': { idle: [[79, 38]], side: 'none' }, 'seniorWitch.b': { idle: [[82, 38]], side: 'none' },
+  'seniorWitch.a': { idle: [[79, 37]], side: 'none' }, 'seniorWitch.b': { idle: [[81, 36]], side: 'none' },
   'squatBunny.a': { idle: [[64, 42], [77, 40]] }, 'squatBunny.b': { idle: [[65, 53], [77, 51]] },
-  'gyousyoumaid.a': { idle: [[66, 54], [91, 54]], side: [[90, 51]] }, 'gyousyoumaid.b': { idle: [[66, 56], [91, 56]], side: [[92, 51]] },
+  'gyousyoumaid.a': { idle: [[67, 49], [89, 49]], side: [[89, 46]] }, 'gyousyoumaid.b': { idle: [[67, 51], [89, 51]], side: [[91, 46]] },
   'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
-  'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] },
+  'dragonMiko.a': { idle: [[75, 36, 86, 42]], face: [238, 146, 98] },
   // 召喚だけで出る 7 人（2026-12-29 の新しい絵）。黄金の女帝は、前髪で目が細いので、枠と肌の色を書く。月狼は、片目をつぶった絵が多い。座の尻の子は目隠し
   'goldEmpress.a': { idle: [[92, 43, 102, 48], [111, 40, 121, 46]], side: [[116, 39, 122, 44]], walk_diag_down: [[102, 40, 113, 46], [120, 40, 126, 45]], stand_diag_down: [[96, 41, 103, 47], [110, 40, 123, 47]], stand_side: [[113, 39, 120, 44]],
     cute_a: [[89, 40, 99, 46], [109, 37, 119, 45]], cute_a_diag: [[99, 37, 111, 45], [120, 33, 127, 41]], cute_b: [[90, 39, 99, 45], [108, 37, 119, 45]], cute_b_diag: [[102, 39, 111, 45], [120, 38, 127, 45]], face: [204, 130, 81] },
@@ -70,9 +73,8 @@ const HINT = {
   'tailMaw.b': { cute_b_diag: 'none' }, 'tongueFiend.a': { cute_b: 'none' },
   'throneHips.a': { idle: 'none', side: 'none' }, 'throneHips.b': { idle: 'none', side: 'none' },
   // 顔の色を、ほほの赤みから取っていた子（まぶただけ濃く見えた）
-  'meltBunny.wave': { face: [252, 194, 196] },
   'bellGirl.b': { side: [[86, 42]] },
-  'dragonMiko.b': { idle: [[75, 38, 87, 44]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none' }, 'clawFiend.b': { side: 'none' }, 'gooGirl.bob': { side: 'none' }, 'gooGirl.long': { side: 'none' },
+  'dragonMiko.b': { idle: [[75, 36, 86, 42]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none', idle: [[72, 33, 83, 39]], bind_down: [[68, 37, 82, 45]] }, 'clawFiend.b': { side: 'none', idle: [[77, 34, 87, 42]], bind_down: [[73, 40, 86, 49]] }, 
   'whiteSucc.a': { side: 'none' }, 'whiteSucc.b': { side: 'none' },
   'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] },
   // サキュバス学園（2026-12-29 の新しい絵）。図書委員・数学教師は眼鏡：まぶたを塗るとふちが消えるので、まばたき無し（数学教師の横顔は、ふちが描かれていない）
@@ -107,7 +109,11 @@ const HINT = {
   'monk.a': { idle_k4: 'none', walk_diag_down: [[82, 37, 92, 44], [98, 37, 104, 44]] }, 'monk.b': { idle_k4: 'none', walk_diag_down: [[83, 42, 93, 49], [97, 42, 103, 49]] },
   'maidAlly.a': { walk_diag_down: [[68, 38, 77, 45], [82, 37, 88, 44]] }, 'maidAlly.b': { walk_diag_down: [[65, 38, 75, 45], [82, 36, 88, 43]] },
   'gyaruAlly.a': { side: [[85, 37]], walk_diag_down: [[77, 37], [92, 37]] }, 'gyaruAlly.b': { walk_diag_down: [[69, 41, 79, 47], [85, 41, 91, 46]] },
-  'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] },
+  // 頭を縮めた子（2026-12-30。tools/sprite-head-fit.mjs）：縮める前に見つけていた場所を、写したもの
+  'nekoMaid.bob': { face: [254, 222, 207], idle: [[79, 53, 91, 58], [101, 46, 113, 54]], stand_diag_down: [[79, 51, 91, 57], [101, 45, 115, 53]] },
+  'plumpGal.twin': { cute_a_diag: 'none', cute_b_diag: 'none' },
+  'secretarySucc.b': { stand_diag_down: [[94, 37, 108, 47], [113, 38, 124, 47]], cute_b: [[76, 40, 89, 50], [94, 40, 107, 48]] },
+  'headMaid.a': { bind_side: [[108, 59, 121, 67]] },
   // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し
   ...Object.fromEntries(['npcArcher', 'npcCleric', 'npcMartialArtist', 'npcPerformer'].map((id) => [id, { idle: [[22, 31, 29, 36], [36, 31, 43, 36]], side: [[38, 30, 44, 35]] }])),
   npcNoble: { idle: [[22, 32, 29, 36], [36, 32, 43, 36]], side: [[38, 30, 45, 35]] }, npcWarrior: { idle: [[22, 30, 29, 35], [36, 30, 43, 35]], side: [[38, 30, 44, 35]] },
@@ -128,19 +134,16 @@ const BIND = {
   'fallenDancer.bun': { bind_down: [[89, 56, 102, 66], [110, 56, 123, 66]], bind_side: [[131, 54, 140, 62]] }, 'fallenDancer.pony': { bind_down: [[76, 50, 89, 58], [97, 50, 110, 58]], bind_side: [[114, 59, 123, 67]] },
   'hipOnee.updo': { bind_down: [[70, 61, 79, 66], [87, 60, 98, 65]], bind_side: [[94, 63, 104, 69]] }, 'hipOnee.long': { bind_side: [[94, 44, 104, 49]] },
   'pinkBreathImp.braids': { bind_down: [[71, 59, 85, 67], [94, 59, 108, 67]] },
-  'hipThief.pony': { bind_down: [[87, 66, 98, 76]], bind_side: 'none' }, 'hipThief.short': { bind_down: [[102, 61, 111, 72], [117, 61, 127, 72]], bind_side: [[132, 63, 142, 72]] }, 'soleImp.side': { bind_side: [[121, 71, 129, 79]] },
+  'hipThief.pony': { bind_down: [[87, 66, 98, 76]], bind_side: 'none' }, 'hipThief.short': { bind_down: [[103, 58, 111, 68], [117, 58, 126, 68]], bind_side: [[131, 60, 140, 68]] }, 'soleImp.side': { bind_side: [[121, 71, 129, 79]] },
   'goldEmpress.a': { bind_down: [[92, 40, 102, 47], [111, 39, 123, 47]], bind_side: [[131, 39, 140, 45]] }, 'goldEmpress.b': { bind_down: [[86, 56, 94, 62], [103, 53, 113, 60]], bind_side: [[140, 52, 149, 59]] },
   'moonWolf.a': { bind_down: [[68, 52, 79, 62], [87, 52, 98, 62]], bind_side: [[109, 73, 118, 81]] }, 'moonWolf.b': { bind_down: [[84, 68, 94, 76], [102, 68, 112, 76]], bind_side: [[122, 57, 132, 65]] },
   'roseBride.a': { bind_down: [[86, 46, 98, 55], [107, 46, 120, 54]], bind_side: [[130, 68, 140, 77]] }, 'roseBride.b': { bind_down: [[97, 48, 112, 56], [114, 45, 128, 54]], bind_side: [[137, 64, 149, 73]] },
-  'clingBunny.bob': { bind_down: [[70, 73], [91, 72]] },
   'crowdOnee.a': { bind_down: [[55, 58], [72, 58]] }, 'crowdOnee.b': { bind_down: [[53, 59], [69, 59]] },
-  'dragonMiko.b': { bind_down: [[80, 48]] }, 'dropoutMage.a': { bind_side: [[85, 55]] }, 'dropoutMage.b': { bind_down: [[52, 54, 62, 62], [71, 50, 83, 57]], bind_side: [[80, 53]] },
+  'dragonMiko.b': { bind_down: [[79, 46]] }, 'dropoutMage.a': { bind_side: [[85, 55]] }, 'dropoutMage.b': { bind_down: [[52, 54, 62, 62], [71, 50, 83, 57]], bind_side: [[80, 53]] },
   'fallenMage.a': { bind_side: [[94, 48]] }, 'fallenMage.b': { bind_side: [[90, 47]] },
   'hushCat.b': { bind_down: [[60, 60], [77, 57]], bind_side: [[74, 57]] }, 'prefect.a': { bind_down: [[56, 53], [74, 53]] },
-  'queenSucc.b': { bind_down: [[59, 52], [77, 51]] },
-  'shrinkWitch.bun': { bind_down: [[76, 64], [93, 63]], bind_side: [[99, 54]] }, 'shrinkWitch.long': { bind_down: [[81, 70], [98, 70]], bind_side: [[93, 57]] },
+  'queenSucc.b': { bind_down: [[60, 49], [76, 48]] },
   'whiteSucc.a': { bind_down: [[81, 35]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
-  'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] }
 };
 // 目の高さ [正面, 横]（コマの上からの画素。目のまん中。2026-12-29）：帽子・頭飾り・上げた髪・マスクで、髪の上から測る高さが外れる子。探す場所を、この高さのまわりだけにして、向きの違う絵も自分で見つける
 const EYE_Y = {
@@ -149,10 +152,15 @@ const EYE_Y = {
   'bosomMiko.a': [52, 51], 'bosomMiko.b': [46, 45], 'flickRunner.a': [45, 45], 'flickRunner.b': [39, 41], 'brushSensei.a': [47, 47], 'brushSensei.b': [38, 38], 'kissmarkCheer.a': [41, 43],
   'toeGymnast.a': [40, 40], 'toeGymnast.b': [45, 44], 'thighClampAdventurer.a': [43, 42], 'thighClampAdventurer.b': [39, 37], 'stockingHonor.a': [39, 40], 'stockingHonor.b': [46, 46], 'lickClerk.a': [39, 38],
   'kneadKickSwimmer.a': [40, 38], 'kneadKickSwimmer.b': [41, 37], 'hipSwayDancer.a': [40, 38], 'hipDropNurse.a': [43, 43], 'hipDropNurse.b': [46, 48], 'heartHandsMaid.b': [42, 43], 'fanserviceIdol.a': [38, 38],
-  'candyBunny.a': [37, 36], 'bustPresident.b': [46, 48]
+  'candyBunny.a': [37, 36], 'bustPresident.b': [46, 48],
+  // 淫魔の繁華街の 15 人と、東洋の町の 6 人（2026-12-30 の新しい絵）
+  'backBunny.pony': [60, 61], 'backBunny.short': [60, 61], 'bigHipBunny.long': [60, 65], 'bigHipBunny.updo': [63, 64], 'casinoBunny.updo': [61, 62], 'clingBunny.bob': [61, 65], 'clingBunny.pony': [57, 59], 'loveBunny.curl': [55, 60], 'loveBunny.long': [58, 61],
+  'meltBunny.bob': [54, 59], 'meltBunny.wave': [58, 58], 'pleadBunny.twin': [60, 63], 'fallenPaladin.long': [46, 44], 'fallenPaladin.twin': [42, 39], 'goldBikini.twin': [39, 36], 'gooGirl.bob': [34, 41], 'gooGirl.long': [34, 40], 'hypnoSister.bob': [36, 35], 'hypnoSister.long': [36, 35],
+  'pamperOnee.wave': [38, 35], 'pandaMaid.bun': [40, 39], 'pandaMaid.long': [41, 41], 'sealNymph.hime': [39, 35], 'sealNymph.loop': [40, 38], 'shrinkWitch.bun': [51, 49], 'shrinkWitch.long': [43, 43], 'twinAngel.low': [40, 39], 'twinAngel.wave': [40, 39], 'twinDevil.low': [42, 43],
+  'witchSuccubus.bob': [52, 52], 'witchSuccubus.wave': [53, 53], 'yuFox.long': [53, 53]
 };
 // 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
-const HAIR = {
+export const HAIR = {
   'hero.a': { hue: [0, 34], sat: 0.45, maxY: 59, top: 36 },   // 2026-12-26：新しい絵（赤茶の混ざった髪・小さめの頭）
   'hero.b': { hue: [12, 34], sat: 0.45, maxY: 70, top: 34 },
   'gyousyoumaid.a': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }, 'gyousyoumaid.b': { hue: [325, 356], sat: 0.35, val: [0.2, 1] }

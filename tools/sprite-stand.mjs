@@ -35,15 +35,15 @@ export const GEOM = {
   'thiefChan.straight': { size: [210, 207], side: { cut: 148, ank: 190, x: [76, 132], over: [[[92, 146], [116, 146], [114, 153], [96, 153]]] }, up: { cut: 148, ank: 191, x: [66, 144] } },
   'thiefChan.twin_tail': { size: [204, 203], side: { cut: 142, ank: 188, x: [74, 126] }, up: { cut: 142, ank: 189, x: [62, 142] } },
   'bustSuccubus.long': { size: [182, 198], side: { cut: 130, ank: 184, x: [66, 120], over: [[[54, 138], [70, 138], [73, 146], [64, 153], [54, 153]]], near: [[130, 109], [140, 108], [146, 105], [150, 102], [156, 98], [172, 96], [184, 97], [187, 104], [191, 107]] }, up: { cut: 148, ank: 187, x: [58, 114] } },
-  'bustSuccubus.short': { size: [176, 199], side: { cut: 140, ank: 186, x: [74, 122] } },
+  'bustSuccubus.short': { size: [176, 199], side: { cut: 139, ank: 186, x: [74, 122] } },
   'fallenDancer.bun': { size: [172, 204], side: { cut: 152, ank: 184, x: [71, 114] } },
   'fallenDancer.pony': { size: [158, 202], side: { cut: 147, ank: 183, legs: [[68, 146], [94, 146], [94, 163], [106, 176], [106, 206], [60, 206], [66, 172]] }, up: { cut: 147, ank: 183, x: [61, 101] } },
-  'kissDevil.long': { size: [150, 195], side: { cut: 139, ank: 180, x: [58, 102] }, up: { cut: 142, ank: 181, x: [54, 100] } },
+  'kissDevil.long': { size: [150, 195], side: { cut: 137, ank: 180, x: [58, 102] }, up: { cut: 141, ank: 181, x: [54, 100] } },
   'kissDevil.short': { size: [152, 192], side: { cut: 135, ank: 178, x: [58, 100] }, up: { cut: 138, ank: 178, x: [48, 99] } },
   'peachGal.long': { size: [140, 192], side: { cut: 129, ank: 173, x: [44, 98] }, up: { cut: 130, ank: 175, x: [38, 100] } },
-  'peachGal.short': { size: [142, 192], side: { cut: 130, ank: 173, x: [44, 98], near: [[130, 89], [135, 86], [145, 82], [155, 79], [165, 76], [171, 78], [175, 86], [180, 88]] }, up: { cut: 131, ank: 173, x: [38, 104] } },
-  'plumpGal.long': { size: [172, 192], side: { cut: 137, ank: 178, x: [56, 118] }, up: { cut: 136, ank: 177, x: [49, 126] } },
-  'plumpGal.twin': { size: [162, 192], side: { cut: 138, ank: 178, x: [46, 110] }, up: { cut: 134, ank: 179, x: [42, 120] } },
+  'peachGal.short': { size: [142, 192], side: { cut: 128, ank: 173, x: [44, 98], near: [[128, 89], [134, 86], [144, 82], [154, 79], [164, 76], [170, 78], [175, 86], [180, 88]] }, up: { cut: 129, ank: 173, x: [38, 104] } },
+  'plumpGal.long': { size: [172, 192], side: { cut: 136, ank: 178, x: [56, 118] }, up: { cut: 135, ank: 177, x: [49, 126] } },
+  'plumpGal.twin': { size: [162, 192], side: { cut: 137, ank: 178, x: [46, 110] }, up: { cut: 133, ank: 179, x: [42, 120] } },
   ...GEOM_MORE
 };
 const TAGS = { side: ['walk_side', 'stand_side'], up: ['walk_up', 'stand_up'] };

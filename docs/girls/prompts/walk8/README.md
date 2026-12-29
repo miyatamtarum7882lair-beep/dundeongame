@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**48 人・190 枚**（1 つ目の髪型だけなら 96 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 74 人。
+残り：**27 人・106 枚**（1 つ目の髪型だけなら 54 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 95 人。
 
 ## 頼みかた
 
@@ -15,24 +15,6 @@
 5. 枚数が多いので、**上のステージから順に、まず 1 つ目の髪型だけ**を頼んでいくとよい。斜めの歩きの頼む順は ②（2026-12-28。待機・歩き・攻撃などの ① のあと）。組み込むのは、1 人ずつ、その子の ① と ② の絵がそろってから（途中で入れると、動きによって髪型が変わって見える）。
 
 ## これから頼む子
-
-### ステージ 3 の女の子（15 人・60 枚）
-
-- [ウィッチサキュバス（witchSuccubus）](witchSuccubus.md)：4 枚（髪型 2 つ）
-- [投げキッスのバニー（kissBunny）](kissBunny.md)：4 枚（髪型 2 つ）
-- [清楚なシスター（hypnoSister）](hypnoSister.md)：4 枚（髪型 2 つ）
-- [ささやきの双子・甘いほう（twinAngel）](twinAngel.md)：4 枚（髪型 2 つ）
-- [ささやきの双子・意地悪なほう（twinDevil）](twinDevil.md)：4 枚（髪型 2 つ）
-- [とろけバニー（meltBunny）](meltBunny.md)：4 枚（髪型 2 つ）
-- [大きなお尻のバニー（bigHipBunny）](bigHipBunny.md)：4 枚（髪型 2 つ）
-- [おねだりバニー（pleadBunny）](pleadBunny.md)：4 枚（髪型 2 つ）
-- [背後のバニー（backBunny）](backBunny.md)：4 枚（髪型 2 つ）
-- [両想いのバニー（loveBunny）](loveBunny.md)：4 枚（髪型 2 つ）
-- [ひとりじめのお姉さん（pamperOnee）](pamperOnee.md)：4 枚（髪型 2 つ）
-- [小さくする魔女（shrinkWitch）](shrinkWitch.md)：4 枚（髪型 2 つ）
-- [黒い粘液の子（gooGirl）](gooGirl.md)：4 枚（髪型 2 つ）
-- [くっつきバニー（clingBunny）](clingBunny.md)：4 枚（髪型 2 つ）
-- [カジノのバニー（casinoBunny）](casinoBunny.md)：4 枚（髪型 2 つ）
 
 ### 最後のステージの女の子（23 人・92 枚）
 
@@ -59,15 +41,6 @@
 - [桃角のサキュバス（peachHorn）](peachHorn.md)：4 枚（髪型 2 つ）
 - [紫角のサキュバス（violetHorn）](violetHorn.md)：4 枚（髪型 2 つ）
 - [桃色の聖女（pinkSaint）](pinkSaint.md)：4 枚（髪型 2 つ）
-
-### 東洋のステージの女の子（6 人・24 枚）
-
-- [おあずけ札の仙女（sealNymph）](sealNymph.md)：4 枚（髪型 2 つ）
-- [幻の九尾（yuFox）](yuFox.md)：4 枚（髪型 2 つ）
-- [堕ちた聖騎士（fallenPaladin）](fallenPaladin.md)：4 枚（髪型 2 つ）
-- [注射の小悪魔ナース（nurseImp）](nurseImp.md)：4 枚（髪型 2 つ）
-- [お世話係のチャイナメイド（pandaMaid）](pandaMaid.md)：4 枚（髪型 2 つ）
-- [金ビキニのギャル（goldBikini）](goldBikini.md)：4 枚（髪型 2 つ）
 
 ### 堕ちた仲間（3 人・12 枚）
 
@@ -123,6 +96,21 @@
 - [にぎにぎアイドル（nigiIdol）](nigiIdol.md)：4 枚（髪型 2 つ）
 - [むちももバニー（thighBunny）](thighBunny.md)：4 枚（髪型 2 つ）
 - [おひめさま（princess）](princess.md)：4 枚（髪型 2 つ）
+- [ウィッチサキュバス（witchSuccubus）](witchSuccubus.md)：4 枚（髪型 2 つ）
+- [投げキッスのバニー（kissBunny）](kissBunny.md)：4 枚（髪型 2 つ）
+- [清楚なシスター（hypnoSister）](hypnoSister.md)：4 枚（髪型 2 つ）
+- [ささやきの双子・甘いほう（twinAngel）](twinAngel.md)：4 枚（髪型 2 つ）
+- [ささやきの双子・意地悪なほう（twinDevil）](twinDevil.md)：4 枚（髪型 2 つ）
+- [とろけバニー（meltBunny）](meltBunny.md)：4 枚（髪型 2 つ）
+- [大きなお尻のバニー（bigHipBunny）](bigHipBunny.md)：4 枚（髪型 2 つ）
+- [おねだりバニー（pleadBunny）](pleadBunny.md)：4 枚（髪型 2 つ）
+- [背後のバニー（backBunny）](backBunny.md)：4 枚（髪型 2 つ）
+- [両想いのバニー（loveBunny）](loveBunny.md)：4 枚（髪型 2 つ）
+- [ひとりじめのお姉さん（pamperOnee）](pamperOnee.md)：4 枚（髪型 2 つ）
+- [小さくする魔女（shrinkWitch）](shrinkWitch.md)：4 枚（髪型 2 つ）
+- [黒い粘液の子（gooGirl）](gooGirl.md)：4 枚（髪型 2 つ）
+- [くっつきバニー（clingBunny）](clingBunny.md)：4 枚（髪型 2 つ）
+- [カジノのバニー（casinoBunny）](casinoBunny.md)：4 枚（髪型 2 つ）
 - [メイド長（headMaid）](headMaid.md)：4 枚（髪型 2 つ）
 - [生意気なネコメイド（brattyMaid）](brattyMaid.md)：4 枚（髪型 2 つ）
 - [濡れたメイド（wetMaid）](wetMaid.md)：4 枚（髪型 2 つ）
@@ -146,6 +134,12 @@
 - [薔薇園の花嫁（roseBride）](roseBride.md)：4 枚（髪型 2 つ）
 - [夜の銀狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
 - [尾の口のサキュバス（tailMaw）](tailMaw.md)：4 枚（髪型 2 つ）
+- [おあずけ札の仙女（sealNymph）](sealNymph.md)：4 枚（髪型 2 つ）
+- [幻の九尾（yuFox）](yuFox.md)：4 枚（髪型 2 つ）
+- [堕ちた聖騎士（fallenPaladin）](fallenPaladin.md)：4 枚（髪型 2 つ）
+- [注射の小悪魔ナース（nurseImp）](nurseImp.md)：4 枚（髪型 2 つ）
+- [お世話係のチャイナメイド（pandaMaid）](pandaMaid.md)：4 枚（髪型 2 つ）
+- [金ビキニのギャル（goldBikini）](goldBikini.md)：4 枚（髪型 2 つ）
 - [腰振りの舞姫（hipSwayDancer）](hipSwayDancer.md)：4 枚（髪型 2 つ）
 - [淫紋の書道教師（brushSensei）](brushSensei.md)：4 枚（髪型 2 つ）
 - [ハートのお手々のメイド（heartHandsMaid）](heartHandsMaid.md)：4 枚（髪型 2 つ）

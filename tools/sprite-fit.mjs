@@ -449,5 +449,24 @@ function flopSeam(f, from, to) {
     const i = y < seam[X] ? px(X - left, y) : px(right - X + best.s, y);
     if (i !== null) data.copy(out, (y * W + X) * 4, i, i + 4);
   }
+  dropCrumbs(out, W, h);
   return { ...f, data: out, w: W, feetX: half };
+}
+
+/** つなぎ目で切りはなされた、10 画素より小さい点を消す（2026-12-30：腕の先やすその切れはしが、宙に残った） */
+function dropCrumbs(data, w, h, max = 10) {
+  const seen = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] || !data[i * 4 + 3]) continue;
+    const list = [i]; seen[i] = 1;
+    for (let k = 0; k < list.length; k++) {
+      const x = list[k] % w, y = (list[k] - x) / w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy, q = Y * w + X;
+        if (X < 0 || Y < 0 || X >= w || Y >= h || seen[q] || !data[q * 4 + 3]) continue;
+        seen[q] = 1; list.push(q);
+      }
+    }
+    if (list.length < max) for (const q of list) data.fill(0, q * 4, q * 4 + 4);
+  }
 }

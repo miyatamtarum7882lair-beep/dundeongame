@@ -150,7 +150,7 @@ export const BACK_IDLE = new Set(['fallenDancer', 'peachGal', 'hipOnee', 'hipThi
  *   描いた 1 コマ（右足を前）とその左右反転だけで歩かせる（tools/build-sprite.mjs）
  */
 export const BACK_IDLE_WALK_DOWN = ['d1', '=1', '~1', '~1'];
-/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子と、召喚だけで出る 7 人・大娼館 桃源楼の 16 人・サキュバス学園の 23 人）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
+/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子と、召喚だけで出る 7 人・大娼館 桃源楼の 16 人・サキュバス学園の 23 人・2026-12-30 の淫魔の繁華街の 15 人と東洋の町の 6 人）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
 export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly',
   'thiefChan', 'fallenSister', 'pinkBreathImp', 'plumpGal', 'sweetOnee.long', 'jitoMaid.short', 'bustSuccubus.long',
   'bustOnee', 'nekoMaid', 'nigiIdol', 'princess', 'sexyBunny', 'soleImp', 'thighBunny', 'traineeSuccubus',
@@ -158,7 +158,9 @@ export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruA
   'milkMama', 'oldFox', 'bustFox', 'glassSaint', 'headMaid', 'hoseOnee', 'maskedNun', 'peonyFox', 'smugAngel', 'tamer', 'veilDancer', 'wetMaid', 'brattyMaid', 'latexDoll', 'secretarySucc', 'skirtMaid',
   'bosomMiko', 'brushSensei', 'bustPresident', 'candyBunny', 'cleavageWitch', 'fanserviceIdol', 'flickRunner', 'heartHandsMaid',
   'heartbeatLibrarian', 'hipDropNurse', 'hipSwayDancer', 'kissmarkCheer', 'kneadKickSwimmer', 'lickClerk', 'liftGal', 'padlockMaid',
-  'pafuMaid', 'pressChemist', 'stockingHonor', 'stringSensei', 'thighClampAdventurer', 'thighSensei', 'toeGymnast']);
+  'pafuMaid', 'pressChemist', 'stockingHonor', 'stringSensei', 'thighClampAdventurer', 'thighSensei', 'toeGymnast',
+  'backBunny', 'casinoBunny', 'clingBunny', 'fallenPaladin', 'goldBikini', 'gooGirl', 'hypnoSister', 'kissBunny', 'loveBunny',
+  'nurseImp', 'pamperOnee', 'pandaMaid', 'pleadBunny', 'sealNymph', 'twinAngel', 'twinDevil', 'witchSuccubus', 'yuFox']);
 /**
  * 髪・帽子が左右でちがう絵（<ID>.<髪型>）：歩き（正面・背面）の反対の足のコマは、腰から下だけを左右反転する（全部を反転すると、横で結んだ髪や帽子の先が、1 歩ごとに左右へ入れ替わる）
  *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり（脚まで下げると、太ももの明るい所に段ができる）
@@ -178,4 +180,8 @@ export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b
   'heartbeatLibrarian.b': SEAM, 'hipDropNurse.a': SEAM, 'hipDropNurse.b': SEAM, 'hipSwayDancer.b': SEAM, 'kissmarkCheer.a': SEAM, 'kissmarkCheer.b': SEAM, 'lickClerk.b': SEAM,
   'liftGal.a': SEAM, 'liftGal.b': SEAM, 'padlockMaid.a': SEAM, 'padlockMaid.b': SEAM, 'stockingHonor.a': SEAM, 'stockingHonor.b': SEAM, 'stringSensei.a': SEAM,
   'thighClampAdventurer.a': SEAM, 'thighSensei.a': SEAM, 'thighSensei.b': SEAM, 'toeGymnast.a': SEAM, 'toeGymnast.b': SEAM,
-  'bosomMiko.a': [0.4, 0.56, 'seam'], 'bosomMiko.b': [0.4, 0.56, 'seam'] };
+  'bosomMiko.a': [0.4, 0.56, 'seam'], 'bosomMiko.b': [0.4, 0.56, 'seam'],
+  // 2026-12-30：片手を上げて歩く子・前髪や髪を片側へ流した子・帽子の星が片側にある子
+  'bigHipBunny.updo': SEAM, 'casinoBunny.roll': SEAM, 'casinoBunny.updo': SEAM, 'clingBunny.pony': SEAM, 'fallenPaladin.long': SEAM, 'fallenPaladin.twin': SEAM, 'goldBikini.bob': SEAM, 'goldBikini.twin': SEAM,
+  'gooGirl.bob': SEAM, 'gooGirl.long': SEAM, 'loveBunny.curl': SEAM, 'loveBunny.long': SEAM, 'nurseImp.bun': SEAM, 'nurseImp.hime': SEAM, 'pamperOnee.braid': SEAM, 'pamperOnee.wave': SEAM, 'pandaMaid.bun': SEAM, 'pandaMaid.long': SEAM,
+  'pleadBunny.bob': SEAM, 'pleadBunny.twin': SEAM, 'sealNymph.loop': SEAM, 'shrinkWitch.bun': SEAM, 'shrinkWitch.long': SEAM, 'twinAngel.wave': SEAM, 'witchSuccubus.bob': SEAM, 'witchSuccubus.wave': SEAM, 'yuFox.pony': SEAM };

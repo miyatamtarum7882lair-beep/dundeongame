@@ -62,6 +62,7 @@
 | [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
+| [hair-eye-plan.md](hair-eye-plan.md) | 髪型・目・顔の大きさのそろえ方（組み込むとき、大きすぎる頭だけ縮める） | 2026-12-30 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 | [girls/prompts/bind/README.md](girls/prompts/bind/README.md) | いま足りない拘束コマの依頼文と見本の絵（`npm run bind-docs` で作り直す） | 2026-12-23 |
 
