@@ -7,6 +7,8 @@
 
 | メモ | 中身 | 日付 |
 |---|---|---|
+| [../AGENTS.md](../AGENTS.md) | どの AI にも共通の決まり（命令・してはいけないこと・分野ごとの決まり） | 2026-12-29 |
+| [teamwork.md](teamwork.md) | Codex・Claude Code・Muse・GPT で分けて進めるときの決まり（別の作業場所・分け方・頼み方） | 2026-12-29 |
 | [rework-plan.md](rework-plan.md) | 作り直しの方針（敵の女の子・ドット絵・スキルウェブ・RP）。新しいチャットへの引き継ぎ | 2026-12-01 |
 | [webgl-plan.md](webgl-plan.md) | 描画を WebGL へ移す計画（絵は Canvas 2D、遠近の貼り付けだけ GPU） | 2026-12-04 |
 
@@ -48,14 +50,14 @@
 |---|---|---|
 | [areas.md](areas.md) | 世界の作り込み（第 4 段） | 2026-11-30 |
 | [base-camp.md](base-camp.md) | 拠点（星空の浮島・面影の間）：並び・浸食・仲間の立つ場所・作り | 2026-12-28 |
-| [map-look.md](map-look.md) | マップの見た目（柱・登れる構造物・視界・天候と光まで） | 2026-12-28 |
-| [ui-rules.md](ui-rules.md) | 画面の決まり（名前・文字・色・並べ方・部品） | 2026-12-24 |
+| [map-look.md](map-look.md) | マップの見た目（柱・登れる構造物・視界・天候と光まで） | 2026-12-29 |
+| [ui-rules.md](ui-rules.md) | 画面の決まり（名前・文は短く・比べる数値はグラフ・色・並べ方・部品） | 2026-12-29 |
 | [safe-room.md](safe-room.md) | セーフティルーム（3 の倍数の階・5×5・結界・回復・レベルもどし薬） | 2026-12-12 |
 | [summon-girls/design.md](summon-girls/design.md) | 召喚の子 7 人（ボス級・召喚の器・召喚陣の罠・召喚の詠唱・深い階・耐性のしっぽ吸い） | 2026-12-12 |
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
-| [ambience.md](ambience.md) | 環境音：マップごとに、本物の録音だけ。決まり・しくみ・音の替え方 | 2026-12-28 |
-| [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段）・技に重ねる音・敵の技に音の並びを作らない決まり | 2026-12-29 |
+| [ambience.md](ambience.md) | 環境音：マップごとに、本物の録音だけ。決まり・しくみ・音の向き・音の替え方 | 2026-12-29 |
+| [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段）・技に重ねる音・敵の技に音の並びを作らない決まり・本物の録音から作る音 | 2026-12-29 |
 | [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
@@ -87,12 +89,15 @@
 |---|---|
 | [girls/](girls/) | 女の子ごとのキャラ設計書（`<子のID>.md`） |
 | [stage1/](stage1/)・[stage2/](stage2/)・[stage3/](stage3/)・[stage4/](stage4/) | ステージごとの設計 |
+| [handoff/](handoff/) | 作業ログの古い分（`AI_HANDOFF_CURRENT.md` から移した物） |
 | [new-stage4/](new-stage4/) | ステージ 4（屋敷）の作り直しの設計 |
 
 ## 確かめる道具
 
 | コマンド | 中身 |
 |---|---|
+| `npm run check` | 作業の終わりの確かめをまとめて：名前・ドット絵の不足・テスト全部・ビルド・実際の起動（`tools/check.mjs`。途中は `npm run check:quick` で、変えたファイルに関係するテストだけ） |
+| `npm run worktree -- add 名前` | 二人で同時に進めるための、別の作業場所を作る（`tools/team-worktree.mjs`。[teamwork.md](teamwork.md)） |
 | `npm run test:logic` | ロジックのテスト（`tools/run-tests.mjs`。`tools/test-*.mjs` をすべて）。1 本ごとに乱数の種を選び、落ちたら種を出す（`--seed`・`--seeds 1-60`。docs/proof.md） |
 | `npm run proof` | 撮り直せる確認：決まった場面を、決まった時刻に撮って、直す前と比べる（`tools/proof.mjs`。docs/proof.md） |
 | `npm run sweep` | コマ数の総ざらい：女の子のしくみを 30・120 コマ/秒で進めて、コマ数に左右される数を探す（`tools/fps-sweep.mjs`。docs/proof.md） |

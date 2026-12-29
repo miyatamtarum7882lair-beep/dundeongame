@@ -5,6 +5,7 @@
 //
 //   npm run test:logic                       … すべて
 //   npm run test:logic -- --only thief,stage … 名前にその文字を含むものだけ（, で複数）
+//   npm run test:logic -- --files test-a.mjs,test-b.mjs … 名前がちょうど同じものだけ（tools/check.mjs から）
 //   npm run test:logic -- --repeat 5         … 5 回くり返す（たまに落ちるテストを探す）
 //   npm run test:logic -- --jobs 1           … 1 本ずつ（既定は CPU の数 − 1、最大 6）
 //   npm run test:logic -- --only x --seed 42 … 乱数の種を決めて流す（落ちたときに出る種で、同じに落とせる。2026-12-22）
@@ -25,6 +26,7 @@ const opt = (name, def) => {
   return i < 0 ? def : args[i + 1];
 };
 const only = String(opt('only', '')).split(',').map((s) => s.trim()).filter(Boolean);
+const exact = opt('files', null) == null ? null : new Set(String(opt('files', '')).split(','));
 const repeat = Math.max(1, Number(opt('repeat', 1)));
 const jobs = Math.max(1, Number(opt('jobs', Math.min(6, Math.max(1, os.cpus().length - 1)))));
 const fixedSeed = opt('seed', null);
@@ -34,6 +36,7 @@ const pickSeed = () => (fixedSeed != null ? Number(fixedSeed) : 1 + Math.floor(M
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const files = fs.readdirSync(dir)
   .filter((f) => /^test-.*\.mjs$/.test(f) && !SKIP.has(f))
+  .filter((f) => !exact || exact.has(f))
   .filter((f) => !only.length || only.some((o) => f.includes(o)))
   .sort();
 if (!files.length) {
