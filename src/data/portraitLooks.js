@@ -150,17 +150,22 @@ export const BACK_IDLE = new Set(['fallenDancer', 'peachGal', 'hipOnee', 'hipThi
  *   描いた 1 コマ（右足を前）とその左右反転だけで歩かせる（tools/build-sprite.mjs）
  */
 export const BACK_IDLE_WALK_DOWN = ['d1', '=1', '~1', '~1'];
-/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子と、召喚だけで出る 7 人・大娼館 桃源楼の 16 人）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
+/** 待機の手が、歩きの手とちがう子（<ID> か <ID>.<髪型>。2026-12-26 に描き直した仲間・2026-12-28 に描き直したステージ 1 の子・2026-12-29 のステージ 2 の子と、召喚だけで出る 7 人・大娼館 桃源楼の 16 人・サキュバス学園の 23 人）：歩き（正面）に待機の絵を混ぜると、1 歩おきに手が口もとや頭の後ろへ跳ねるので、同じように描いた 1 コマで歩かせる */
 export const POSED_IDLE = new Set(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly',
   'thiefChan', 'fallenSister', 'pinkBreathImp', 'plumpGal', 'sweetOnee.long', 'jitoMaid.short', 'bustSuccubus.long',
   'bustOnee', 'nekoMaid', 'nigiIdol', 'princess', 'sexyBunny', 'soleImp', 'thighBunny', 'traineeSuccubus',
   'goldEmpress', 'hornNun', 'moonWolf', 'roseBride', 'tailMaw', 'throneHips', 'tongueFiend',
-  'milkMama', 'oldFox', 'bustFox', 'glassSaint', 'headMaid', 'hoseOnee', 'maskedNun', 'peonyFox', 'smugAngel', 'tamer', 'veilDancer', 'wetMaid', 'brattyMaid', 'latexDoll', 'secretarySucc', 'skirtMaid']);
+  'milkMama', 'oldFox', 'bustFox', 'glassSaint', 'headMaid', 'hoseOnee', 'maskedNun', 'peonyFox', 'smugAngel', 'tamer', 'veilDancer', 'wetMaid', 'brattyMaid', 'latexDoll', 'secretarySucc', 'skirtMaid',
+  'bosomMiko', 'brushSensei', 'bustPresident', 'candyBunny', 'cleavageWitch', 'fanserviceIdol', 'flickRunner', 'heartHandsMaid',
+  'heartbeatLibrarian', 'hipDropNurse', 'hipSwayDancer', 'kissmarkCheer', 'kneadKickSwimmer', 'lickClerk', 'liftGal', 'padlockMaid',
+  'pafuMaid', 'pressChemist', 'stockingHonor', 'stringSensei', 'thighClampAdventurer', 'thighSensei', 'toeGymnast']);
 /**
  * 髪・帽子が左右でちがう絵（<ID>.<髪型>）：歩き（正面・背面）の反対の足のコマは、腰から下だけを左右反転する（全部を反転すると、横で結んだ髪や帽子の先が、1 歩ごとに左右へ入れ替わる）
  *   値は、つなぎ目を探す高さ（コマの絵の、てっぺん 0〜足の裏 1）。手より下・スカートのすそのあたり（脚まで下げると、太ももの明るい所に段ができる）
+ *   3 つ目が 'seam'：つなぎ目を、まっすぐでなく、似ている所をたどって曲げる（tools/sprite-fit.mjs の flopSeam。2026-12-29。サキュバス学園の子は、まっすぐだと太ももに段ができた）。狐巫女は、しっぽが 1 歩ごとに左右へ揺れるように、腰から下を全部反転し、左右で色のちがう目だけを残す
  *   桃ギャル・お尻の盗賊：片目をつぶった顔で歩くので、全部を反転すると、つぶる目が 1 歩ごとに入れ替わる
  */
+const SEAM = [0.5, 0.8, 'seam'];
 export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b': [0.58, 0.72], 'gyaruAlly.b': [0.58, 0.7],
   'sweetOnee.long': [0.64, 0.76], 'sweetOnee.short': [0.64, 0.76], 'peachGal.long': [0.6, 0.65], 'peachGal.short': [0.6, 0.65], 'fallenDancer.pony': [0.64, 0.76],
   'kissDevil.long': [0.62, 0.74], 'kissDevil.short': [0.62, 0.74],
@@ -168,4 +173,9 @@ export const HALF_FLOP = { 'mage.a': [0.6, 0.74], 'mage.b': [0.6, 0.74], 'monk.b
   'nekoMaid.bob': [0.64, 0.76], 'nekoMaid.twin': [0.64, 0.76], 'sexyBunny.pony': [0.6, 0.68],
   'goldEmpress.b': [0.45, 0.7], 'roseBride.a': [0.66, 0.78], 'roseBride.b': [0.66, 0.72], 'tailMaw.a': [0.62, 0.74], 'tailMaw.b': [0.62, 0.74], 'tongueFiend.a': [0.6, 0.72], 'tongueFiend.b': [0.6, 0.72],
   'milkMama.a': [0.64, 0.76], 'milkMama.b': [0.64, 0.76], 'oldFox.b': [0.64, 0.76], 'bustFox.a': [0.64, 0.76], 'bustFox.b': [0.64, 0.76], 'maskedNun.b': [0.64, 0.76], 'peonyFox.a': [0.64, 0.76], 'peonyFox.b': [0.64, 0.76], 'smugAngel.a': [0.64, 0.76], 'smugAngel.b': [0.64, 0.76],
-  'wetMaid.a': [0.64, 0.76], 'wetMaid.b': [0.64, 0.76], 'glassSaint.a': [0.64, 0.76], 'glassSaint.b': [0.64, 0.76], 'tamer.b': [0.64, 0.76], 'brattyMaid.a': [0.79, 0.86], 'brattyMaid.b': [0.64, 0.76], 'secretarySucc.a': [0.64, 0.76], 'secretarySucc.b': [0.64, 0.76] };
+  'wetMaid.a': [0.64, 0.76], 'wetMaid.b': [0.64, 0.76], 'glassSaint.a': [0.64, 0.76], 'glassSaint.b': [0.64, 0.76], 'tamer.b': [0.64, 0.76], 'brattyMaid.a': [0.79, 0.86], 'brattyMaid.b': [0.64, 0.76], 'secretarySucc.a': [0.64, 0.76], 'secretarySucc.b': [0.64, 0.76],
+  'brushSensei.b': SEAM, 'bustPresident.b': SEAM, 'cleavageWitch.a': SEAM, 'cleavageWitch.b': SEAM, 'flickRunner.a': SEAM, 'flickRunner.b': SEAM, 'heartbeatLibrarian.a': SEAM,
+  'heartbeatLibrarian.b': SEAM, 'hipDropNurse.a': SEAM, 'hipDropNurse.b': SEAM, 'hipSwayDancer.b': SEAM, 'kissmarkCheer.a': SEAM, 'kissmarkCheer.b': SEAM, 'lickClerk.b': SEAM,
+  'liftGal.a': SEAM, 'liftGal.b': SEAM, 'padlockMaid.a': SEAM, 'padlockMaid.b': SEAM, 'stockingHonor.a': SEAM, 'stockingHonor.b': SEAM, 'stringSensei.a': SEAM,
+  'thighClampAdventurer.a': SEAM, 'thighSensei.a': SEAM, 'thighSensei.b': SEAM, 'toeGymnast.a': SEAM, 'toeGymnast.b': SEAM,
+  'bosomMiko.a': [0.4, 0.56, 'seam'], 'bosomMiko.b': [0.4, 0.56, 'seam'] };

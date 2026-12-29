@@ -385,9 +385,10 @@ export function fillKeyPaint(f, { iris = null, eye = 0.31, max = 40, cloth = nul
 
 /**
  * 腰から下だけを、足元の中心で左右反転したコマ（2026-12-26。data/portraitLooks.js の HALF_FLOP）：横で結んだ髪・帽子の先・顔を動かさずに、反対の足を出させる
- *   band：つなぎ目を探す高さ（絵のてっぺん 0〜足の裏 1）。上の段と、反転した下の段が、いちばんなめらかにつながる高さと、左右の位置（腰の中心は、足元の中心と少しちがう）を選ぶ
+ *   band：つなぎ目を探す高さ（絵のてっぺん 0〜足の裏 1）。3 つ目に 'seam' と書くと、つなぎ目を曲げる（flopSeam）。上の段と、反転した下の段が、いちばんなめらかにつながる高さと、左右の位置（腰の中心は、足元の中心と少しちがう）を選ぶ
  */
-export function flopLegs(f, [from, to]) {
+export function flopLegs(f, [from, to, kind]) {
+  if (kind === 'seam') return flopSeam(f, from, to);
   const { data, w, h, feetX } = f;
   const REACH = Math.max(2, Math.round(h * 0.05));
   const half = Math.ceil(Math.max(feetX, w - 1 - feetX)) + REACH;
@@ -408,6 +409,44 @@ export function flopLegs(f, [from, to]) {
   const out = Buffer.alloc(W * h * 4);
   for (let y = 0; y < h; y++) for (let X = 0; X < W; X++) {
     const i = y < cut ? px(X - left, y) : px(right - X + move, y);
+    if (i !== null) data.copy(out, (y * W + X) * 4, i, i + 4);
+  }
+  return { ...f, data: out, w: W, feetX: half };
+}
+
+/**
+ * flopLegs の、つなぎ目が曲がる版（2026-12-29。サキュバス学園の子から）：まっすぐ切ると、前に出した脚の太ももに、横の段ができた
+ *   元の絵と、反転した絵の、いちばん似ている点をつないで、左から右へ、段の低い道を探す（スカートのすそ・股・何も無い所を通る）
+ */
+function flopSeam(f, from, to) {
+  const { data, w, h, feetX } = f, REACH = Math.max(2, Math.round(h * 0.03)), STEP = 6;
+  const half = Math.ceil(Math.max(feetX, w - 1 - feetX)) + REACH, W = half * 2 + 1, left = Math.round(half - feetX), right = Math.round(half + feetX);
+  const px = (x, y) => (x >= 0 && x < w && y >= 0 && y < h && data[(y * w + x) * 4 + 3] > 0 ? (y * w + x) * 4 : null);
+  let top = 0;
+  while (top < h && !Array.from({ length: w }, (_, x) => px(x, top)).some((i) => i !== null)) top++;
+  const y0 = Math.round(top + (h - top) * from), y1 = Math.min(h - 2, Math.round(top + (h - top) * to)), N = y1 - y0 + 1;
+  const diff = (a, b) => (a === null && b === null ? 0 : a === null || b === null ? 1 : Math.min(1, (Math.abs(data[a] - data[b]) + Math.abs(data[a + 1] - data[b + 1]) + Math.abs(data[a + 2] - data[b + 2])) / 240));
+  let best = null;
+  for (let s = -REACH; s <= REACH; s++) {
+    const back = new Int16Array(W * N);
+    let cost = new Float64Array(N).fill(Math.abs(s) * 0.3);
+    for (let X = 0; X < W; X++) {
+      const next = new Float64Array(N);
+      for (let n = 0; n < N; n++) {
+        const y = y0 + n, e = diff(px(X - left, y - 1), px(right - X + s, y - 1)) + diff(px(X - left, y), px(right - X + s, y));
+        let c = Infinity, k = n;
+        for (let m = Math.max(0, n - STEP); m <= Math.min(N - 1, n + STEP); m++) { const v = cost[m] + Math.abs(m - n) * 0.04; if (v < c) { c = v; k = m; } }
+        next[n] = c + e; back[X * N + n] = k;
+      }
+      cost = next;
+    }
+    for (let n = 0; n < N; n++) if (!best || cost[n] < best.cost) best = { cost: cost[n], n, s, back };
+  }
+  const seam = new Int16Array(W);
+  for (let X = W - 1, n = best.n; X >= 0; X--) { seam[X] = y0 + n; n = best.back[X * N + n]; }
+  const out = Buffer.alloc(W * h * 4);
+  for (let y = 0; y < h; y++) for (let X = 0; X < W; X++) {
+    const i = y < seam[X] ? px(X - left, y) : px(right - X + best.s, y);
     if (i !== null) data.copy(out, (y * W + X) * 4, i, i + 4);
   }
   return { ...f, data: out, w: W, feetX: half };

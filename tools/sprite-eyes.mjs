@@ -54,10 +54,9 @@ const HINT = {
   'scentBunny.a': { idle: [[63, 45], [73, 47]] }, 'scentBunny.b': { idle: [[68, 43], [80, 46]], side: [[88, 49]] },
   'seniorWitch.a': { idle: [[79, 38]], side: 'none' }, 'seniorWitch.b': { idle: [[82, 38]], side: 'none' },
   'squatBunny.a': { idle: [[64, 42], [77, 40]] }, 'squatBunny.b': { idle: [[65, 53], [77, 51]] },
-  'pressChemist.a': { idle: [[64, 36, 77, 43], [84, 36, 96, 43]] }, 'pressChemist.b': { idle: [[77, 36, 90, 43], [96, 36, 108, 43]] },
   'gyousyoumaid.a': { idle: [[66, 54], [91, 54]], side: [[90, 51]] }, 'gyousyoumaid.b': { idle: [[66, 56], [91, 56]], side: [[92, 51]] },
   'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
-  'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] }, 'pafuMaid.b': { side: [[87, 47]] },
+  'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] },
   // 召喚だけで出る 7 人（2026-12-29 の新しい絵）。黄金の女帝は、前髪で目が細いので、枠と肌の色を書く。月狼は、片目をつぶった絵が多い。座の尻の子は目隠し
   'goldEmpress.a': { idle: [[92, 43, 102, 48], [111, 40, 121, 46]], side: [[116, 39, 122, 44]], walk_diag_down: [[102, 40, 113, 46], [120, 40, 126, 45]], stand_diag_down: [[96, 41, 103, 47], [110, 40, 123, 47]], stand_side: [[113, 39, 120, 44]],
     cute_a: [[89, 40, 99, 46], [109, 37, 119, 45]], cute_a_diag: [[99, 37, 111, 45], [120, 33, 127, 41]], cute_b: [[90, 39, 99, 45], [108, 37, 119, 45]], cute_b_diag: [[102, 39, 111, 45], [120, 38, 127, 45]], face: [204, 130, 81] },
@@ -72,11 +71,36 @@ const HINT = {
   'throneHips.a': { idle: 'none', side: 'none' }, 'throneHips.b': { idle: 'none', side: 'none' },
   // 顔の色を、ほほの赤みから取っていた子（まぶただけ濃く見えた）
   'meltBunny.wave': { face: [252, 194, 196] },
-  'bellGirl.b': { side: [[86, 42]] }, 'cleavageWitch.a': { side: [[101, 60]] }, 'cleavageWitch.b': { side: [[101, 57]] },
+  'bellGirl.b': { side: [[86, 42]] },
   'dragonMiko.b': { idle: [[75, 38, 87, 44]], side: 'none', face: [238, 146, 98] }, 'clawFiend.a': { side: 'none' }, 'clawFiend.b': { side: 'none' }, 'gooGirl.bob': { side: 'none' }, 'gooGirl.long': { side: 'none' },
   'whiteSucc.a': { side: 'none' }, 'whiteSucc.b': { side: 'none' },
   'dropoutMage.a': { side: [[88, 53]] }, 'dropoutMage.b': { side: [[73, 51, 86, 60]] },
-  'pafuMaid.a': { side: [[96, 43]] },
+  // サキュバス学園（2026-12-29 の新しい絵）。図書委員・数学教師は眼鏡：まぶたを塗るとふちが消えるので、まばたき無し（数学教師の横顔は、ふちが描かれていない）
+  ...Object.fromEntries(['heartbeatLibrarian.a', 'heartbeatLibrarian.b', 'stringSensei.a', 'stringSensei.b'].map((id) => [id, { ...Object.fromEntries(['idle', 'walk_diag_down', 'stand_diag_down', 'cute_a', 'cute_a_diag', 'cute_b', 'cute_b_diag', 'bind_down'].map((k) => [k, 'none'])), ...(id.startsWith('heart') ? { side: 'none', stand_side: 'none', bind_side: 'none' } : {}), face: [255, 224, 208] }])),
+  //   マスク・前髪・褐色の肌などで、片目しか見つからなかったコマは、枠を書く（目盛りの絵で読んだ）
+  'toeGymnast.b': { cute_a_diag: [[76, 38, 88, 45], [93, 37, 100, 45]], cute_b_diag: [[81, 36, 93, 44], [97, 37, 103, 45]] },
+  'thighClampAdventurer.a': { stand_diag_down: [[100, 38, 110, 46], [115, 38, 124, 46]], cute_a_diag: [[108, 38, 120, 45], [123, 38, 131, 46]] },
+  'thighClampAdventurer.b': { walk_diag_down: [[103, 35, 113, 42], [119, 34, 126, 42]], stand_diag_down: [[108, 35, 118, 42], [121, 37, 130, 46]] },
+  'stockingHonor.b': { walk_diag_down: [[100, 44, 112, 50], [117, 42, 124, 50]], stand_diag_down: [[103, 45, 114, 52], [120, 44, 126, 52]], cute_a_diag: [[108, 43, 119, 50], [124, 42, 130, 50]] },
+  'pressChemist.a': { idle: [[69, 43, 79, 49], [84, 39, 94, 46]], walk_diag_down: [[76, 39, 86, 45], [90, 39, 97, 45]], stand_diag_down: [[82, 39, 94, 45], [97, 38, 104, 45]], cute_a: [[65, 48, 76, 55], [82, 47, 95, 54]], cute_a_diag: [[69, 48, 81, 55], [88, 45, 98, 52]], cute_b: [[65, 47, 76, 54], [84, 46, 95, 53]], cute_b_diag: [[69, 46, 82, 54], [89, 42, 96, 49]], face: [255, 224, 208] },
+  'pressChemist.b': { side: [[95, 31, 103, 37]], idle: [[76, 34, 87, 40], [92, 30, 103, 36]], walk_diag_down: [[87, 32, 99, 38], [103, 31, 110, 37]], stand_diag_down: [[82, 31, 94, 37], [100, 29, 107, 36]], stand_side: [[96, 31, 104, 38]], cute_a: [[75, 34, 87, 41], [92, 32, 102, 39]], cute_a_diag: [[82, 31, 94, 37], [99, 29, 106, 36]], cute_b: [[75, 34, 87, 41], [92, 33, 103, 40]], cute_b_diag: [[77, 33, 89, 39], [94, 31, 101, 38]], face: [255, 224, 208] },
+  'kneadKickSwimmer.a': { walk_diag_down: [[85, 35, 95, 42], [101, 34, 107, 42]] },
+  'kneadKickSwimmer.b': { walk_diag_down: [[80, 34, 92, 41], [97, 34, 103, 41]], stand_diag_down: [[84, 34, 96, 41], [102, 35, 108, 41]] },
+  'hipSwayDancer.a': { walk_diag_down: [[67, 35, 78, 43], [84, 35, 91, 43]], cute_b: [[62, 35, 73, 43], [80, 34, 94, 42]] },
+  'hipSwayDancer.b': { cute_a: [[74, 34, 86, 41], [92, 31, 105, 38]], cute_b: [[74, 34, 86, 41], [92, 32, 106, 39]], cute_b_diag: [[81, 33, 94, 41], [100, 29, 109, 37]] },
+  'heartHandsMaid.b': { walk_diag_down: [[86, 40, 97, 47], [102, 40, 109, 47]], stand_diag_down: [[84, 40, 95, 47], [100, 40, 107, 47]], cute_a_diag: [[87, 38, 99, 46], [103, 40, 111, 48]], cute_b_diag: [[98, 39, 110, 47], [113, 40, 121, 48]] },
+  'fanserviceIdol.a': { cute_b_diag: [[76, 33, 87, 41], [92, 31, 98, 39]] },
+  'cleavageWitch.a': { stand_diag_down: [[75, 45, 81, 52], [87, 46, 99, 52]] },
+  'cleavageWitch.b': { stand_diag_down: [[76, 44, 82, 51], [88, 44, 101, 50]], cute_a_diag: [[92, 45, 104, 51], [109, 44, 117, 51]], cute_b_diag: [[93, 45, 106, 51], [111, 44, 120, 52]] },
+  'candyBunny.a': { stand_diag_down: [[68, 34, 80, 41], [86, 34, 92, 41]] },
+  'bustPresident.a': { walk_diag_down: [[85, 44, 97, 51], [102, 43, 109, 51]], stand_diag_down: [[80, 44, 92, 51], [97, 43, 104, 51]] },
+  'bustPresident.b': { stand_diag_down: [[91, 47, 103, 54], [109, 46, 116, 54]], cute_a_diag: [[97, 44, 111, 51], [115, 44, 122, 52]] },
+  'brushSensei.a': { stand_diag_down: [[53, 48, 60, 54], [65, 46, 76, 52]], face: [255, 224, 208] },
+  'brushSensei.b': { walk_diag_down: [[63, 33, 74, 40], [80, 32, 87, 40]], stand_diag_down: [[61, 34, 73, 41], [77, 32, 85, 41]], cute_a_diag: [[62, 33, 74, 40], [79, 34, 86, 42]], cute_b_diag: [[64, 32, 75, 40], [80, 33, 87, 41]], face: [255, 224, 208] },
+  'bosomMiko.a': { idle: [[71, 49, 82, 56], [86, 46, 96, 53]], cute_a_diag: [[93, 51, 102, 59]], cute_b_diag: [[81, 48, 93, 56], [98, 49, 108, 57]], face: [245, 182, 172] },
+  'bosomMiko.b': { idle: [[71, 45, 83, 52], [88, 40, 100, 47]], cute_b: [[70, 46, 83, 54], [87, 43, 101, 53]], face: [245, 182, 172] },
+  'kissmarkCheer.a': { face: [255, 224, 208] },
+  'lickClerk.a': { cute_b_diag: [[73, 36, 87, 42], [94, 36, 101, 43]] },
   // 仲間（2026-12-26 に描き直した絵）。武闘家の穢れた待機（idle_k4）は、はじめから目を閉じている
   'priest.a': { side: [[87, 41]], walk_diag_down: [[77, 41], [91, 41]] }, 'priest.b': { side: [[86, 40]], walk_diag_down: [[75, 41], [89, 41]] },
   'mage.a': { side: [[86, 48]], walk_diag_down: [[73, 47, 83, 54], [88, 47, 94, 54]] }, 'mage.b': { side: [[85, 48]], walk_diag_down: [[71, 48, 81, 55], [86, 48, 91, 54]] },
@@ -92,6 +116,14 @@ const HINT = {
 };
 // 拘束の絵の、手入れ（書き方は同じ）。正面・横の目の高さと違いすぎて、自動では書かない子
 const BIND = {
+  // サキュバス学園（2026-12-29）
+  'pressChemist.a': { bind_down: [[65, 48, 76, 55], [84, 46, 95, 53]], bind_side: [[90, 55, 103, 61]] },
+  'pressChemist.b': { bind_down: [[75, 34, 87, 41], [93, 33, 105, 40]], bind_side: [[101, 30, 109, 37]] },
+  'kneadKickSwimmer.a': { bind_side: [[104, 51, 117, 59]] },
+  'hipSwayDancer.a': { bind_down: [[61, 34, 73, 42], [81, 34, 94, 42]] },
+  'hipSwayDancer.b': { bind_down: [[75, 34, 87, 41], [94, 33, 107, 40]] },
+  'bosomMiko.b': { bind_side: [[91, 58, 104, 66]] },
+  'padlockMaid.b': { bind_side: [[99, 54, 110, 61]] },
   'glassSaint.b': { bind_down: [[86, 41, 94, 47], [104, 41, 113, 47]], bind_side: [[135, 38, 143, 44]] }, 'maskedNun.a': { bind_down: 'none', bind_side: 'none' }, 'maskedNun.b': { bind_down: [[89, 40, 98, 47], [108, 40, 118, 47]], bind_side: [[130, 39, 139, 46]] }, 'bustFox.a': { bind_side: 'none' }, 'bustFox.b': { bind_side: 'none' },
   'fallenDancer.bun': { bind_down: [[89, 56, 102, 66], [110, 56, 123, 66]], bind_side: [[131, 54, 140, 62]] }, 'fallenDancer.pony': { bind_down: [[76, 50, 89, 58], [97, 50, 110, 58]], bind_side: [[114, 59, 123, 67]] },
   'hipOnee.updo': { bind_down: [[70, 61, 79, 66], [87, 60, 98, 65]], bind_side: [[94, 63, 104, 69]] }, 'hipOnee.long': { bind_side: [[94, 44, 104, 49]] },
@@ -105,12 +137,19 @@ const BIND = {
   'dragonMiko.b': { bind_down: [[80, 48]] }, 'dropoutMage.a': { bind_side: [[85, 55]] }, 'dropoutMage.b': { bind_down: [[52, 54, 62, 62], [71, 50, 83, 57]], bind_side: [[80, 53]] },
   'fallenMage.a': { bind_side: [[94, 48]] }, 'fallenMage.b': { bind_side: [[90, 47]] },
   'hushCat.b': { bind_down: [[60, 60], [77, 57]], bind_side: [[74, 57]] }, 'prefect.a': { bind_down: [[56, 53], [74, 53]] },
-  'pressChemist.a': { bind_down: [[63, 37, 75, 43], [83, 37, 95, 43]], bind_side: [[77, 36, 89, 44]] }, 'pressChemist.b': { bind_down: [[75, 40, 88, 47], [97, 40, 110, 47]] },
   'queenSucc.b': { bind_down: [[59, 52], [77, 51]] },
   'shrinkWitch.bun': { bind_down: [[76, 64], [93, 63]], bind_side: [[99, 54]] }, 'shrinkWitch.long': { bind_down: [[81, 70], [98, 70]], bind_side: [[93, 57]] },
-  'whiteSucc.a': { bind_down: [[81, 35]] }, 'cleavageWitch.b': { bind_side: [[101, 56]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
-  'pafuMaid.a': { bind_side: [[86, 37, 97, 47]] },
-  'pafuMaid.b': { bind_side: [[75, 40, 87, 51]] }, 'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] }
+  'whiteSucc.a': { bind_down: [[81, 35]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
+  'twinDevil.wave': { bind_side: [[96, 48, 112, 60]] }
+};
+// 目の高さ [正面, 横]（コマの上からの画素。目のまん中。2026-12-29）：帽子・頭飾り・上げた髪・マスクで、髪の上から測る高さが外れる子。探す場所を、この高さのまわりだけにして、向きの違う絵も自分で見つける
+const EYE_Y = {
+  // サキュバス学園（2026-12-29 の新しい絵）
+  'cleavageWitch.a': [48, 48], 'cleavageWitch.b': [47, 46], 'padlockMaid.a': [41, 43], 'padlockMaid.b': [41, 42], 'pafuMaid.b': [42, 42], 'pressChemist.a': [44, 42], 'pressChemist.b': [36, 35],
+  'bosomMiko.a': [52, 51], 'bosomMiko.b': [46, 45], 'flickRunner.a': [45, 45], 'flickRunner.b': [39, 41], 'brushSensei.a': [47, 47], 'brushSensei.b': [38, 38], 'kissmarkCheer.a': [41, 43],
+  'toeGymnast.a': [40, 40], 'toeGymnast.b': [45, 44], 'thighClampAdventurer.a': [43, 42], 'thighClampAdventurer.b': [39, 37], 'stockingHonor.a': [39, 40], 'stockingHonor.b': [46, 46], 'lickClerk.a': [39, 38],
+  'kneadKickSwimmer.a': [40, 38], 'kneadKickSwimmer.b': [41, 37], 'hipSwayDancer.a': [40, 38], 'hipDropNurse.a': [43, 43], 'hipDropNurse.b': [46, 48], 'heartHandsMaid.b': [42, 43], 'fanserviceIdol.a': [38, 38],
+  'candyBunny.a': [37, 36], 'bustPresident.b': [46, 48]
 };
 // 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
 const HAIR = {
@@ -201,7 +240,7 @@ function summed({ w, h, cls }, ...kinds) {
 }
 
 /** 目を探す。side：横顔（1 つ）。hint：だいたいのまん中。返す：{ boxes, score } か null */
-export function findEyes(a, side, hint = null) {
+export function findEyes(a, side, hint = null, eyeY = null) {
   const { w, h, cls, hy0 } = a;
   if (hint?.every((q) => q.length === 4)) return { score: 9, boxes: hint };
   const n = (...k) => summed(a, ...k);
@@ -221,8 +260,8 @@ export function findEyes(a, side, hint = null) {
     for (let y = hy - 4; y <= hy + 4; y++) for (let x = hx - 4; x <= hx + 4; x++) { const s = like(x, y, bw, bh) - (Math.abs(x - hx) + Math.abs(y - hy)) * 0.12; if (!best || s > best[0]) best = [s, x, y]; }
     return tighten(a, best[1], best[2], bw, bh);
   }) };
-  const prior = (cy) => -(((cy - (hy0 + 35)) / 13) ** 2) * 0.9;
-  const ya = Math.max(6, hy0 + 18), yb = Math.min(h - 14, hy0 + 64), mid = Math.floor(w / 2);
+  const prior = eyeY ? (cy) => -(((cy - eyeY) / 7) ** 2) * 0.9 : (cy) => -(((cy - (hy0 + 35)) / 13) ** 2) * 0.9;
+  const ya = eyeY ? eyeY - 10 : Math.max(6, hy0 + 18), yb = eyeY ? eyeY + 11 : Math.min(h - 14, hy0 + 64), mid = Math.floor(w / 2);
   let best = null;
   if (side) {
     for (let cy = ya; cy < yb; cy++) for (let cx = Math.floor(w * 0.3); cx < w - 6; cx++) {
@@ -285,7 +324,7 @@ export function eyesOfSheet(sheet) {
   const rule = HAIR[id] ?? (meta.frameH <= OLD ? { none: true } : null);   // 前の小さな絵は、髪を緑で塗っていない（緑の服・フードを、髪とまちがえない）
   const out = { eyes: {}, face: null, ...(rule ? { hair: rule } : {}) };
   if (meta.frameH <= OLD && !HINT[id]) return out;
-  const hint = { ...HINT[id], ...BIND[id] };
+  const hint = { ...HINT[id], ...BIND[id] }, Y = EYE_Y[id];
   const seen = new Map();
   const get = (f) => { let a = seen.get(f); if (!a) seen.set(f, a = sortPixels(cutFrame(sheet, f), rule)); return a; };
   const put = (f, boxes) => { out.eyes[f] = boxes; };
@@ -293,13 +332,13 @@ export function eyesOfSheet(sheet) {
   const run = (range, side, hintAt, min) => {
     if (!range || hintAt === 'none') return null;
     const a = get(range.from);
-    const e = findEyes(a, side, hintAt);
+    const e = findEyes(a, side, hintAt, Y?.[side ? 1 : 0]);
     if (!e || e.score < min) return null;
     put(range.from, e.boxes);
     for (let f = range.from + 1; f <= range.to; f++) {
       const [dx, dy, s] = follow(a, get(f), e.boxes);
       if (s < 14) { put(f, e.boxes.map((b) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy])); continue; }
-      const again = min > 0 ? findEyes(get(f), side) : null;   // 描き直された 2 コマ目：はじめから探す
+      const again = min > 0 ? findEyes(get(f), side, null, Y?.[side ? 1 : 0]) : null;   // 描き直された 2 コマ目：はじめから探す
       if (again && again.score >= min && again.boxes.length === e.boxes.length && Math.abs(again.boxes[0][1] - get(f).hy0 - (e.boxes[0][1] - a.hy0)) <= 6) put(f, again.boxes);
     }
     return { e, a };
@@ -313,8 +352,8 @@ export function eyesOfSheet(sheet) {
   const near = (r, base) => r && base && Math.abs((r.e.boxes[0][1] - r.a.hy0) - (base.e.boxes[0][1] - base.a.hy0)) <= 7;
   const more = (tag, isSide, base, stand = false) => {
     const r = T[tag] && (stand ? { from: T[tag].from, to: T[tag].from } : T[tag]); if (!r || (!base && !hint[tag])) return;
-    const got = run(r, isSide, hint[tag] ?? null, hint[tag] ? 0 : 2.6);
-    if (got && !hint[tag] && (!near(got, base) || got.e.boxes.length !== base.e.boxes.length)) for (let f = r.from; f <= r.to; f++) delete out.eyes[f];
+    const got = run(r, isSide, hint[tag] ?? null, hint[tag] ? 0 : Y ? 1.9 : 2.6);
+    if (got && !hint[tag] && !Y && (!near(got, base) || got.e.boxes.length !== base.e.boxes.length)) for (let f = r.from; f <= r.to; f++) delete out.eyes[f];
   };
   more('idle_k2', false, front); more('idle_k4', false, front);
   more('bind_side', true, side); more('bind_down', false, front);

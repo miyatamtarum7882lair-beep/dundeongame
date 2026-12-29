@@ -9,7 +9,7 @@ import { eyesOfSheet, fillIris, readSheet, sheetJson } from './sprite-eyes.mjs';
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
 const ids = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((id) => fs.existsSync(path.join(DIR, `${id}.png`)));
 // 目隠し・眼鏡の子（まばたき無しでよい）と、使っていない前の絵。ここに無い子の目が、見つからなくなったら、失敗
-const NO_IDLE = ['throneHips.a', 'throneHips.b', 'npcScholar', 'hero', 'mage', 'priest', 'gyousyoumaid'];
+const NO_IDLE = ['throneHips.a', 'throneHips.b', 'heartbeatLibrarian.a', 'heartbeatLibrarian.b', 'stringSensei.a', 'stringSensei.b', 'npcScholar', 'hero', 'mage', 'priest', 'gyousyoumaid'];
 
 let blinking = 0;
 async function check(id) {

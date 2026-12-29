@@ -1,8 +1,8 @@
 {
-  "frameW": 164,
+  "frameW": 176,
   "frameH": 192,
   "scale": 2,
-  "frameCount": 40,
+  "frameCount": 56,
   "tags": {
     "idle": {
       "from": 0,
@@ -105,17 +105,82 @@
       "to": 39,
       "fps": 3,
       "loop": true
+    },
+    "walk_diag_down": {
+      "from": 40,
+      "to": 43,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 44,
+      "to": 47,
+      "fps": 6,
+      "loop": true
+    },
+    "stand_diag_down": {
+      "from": 48,
+      "to": 48,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_side": {
+      "from": 49,
+      "to": 49,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_diag_up": {
+      "from": 50,
+      "to": 50,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_up": {
+      "from": 51,
+      "to": 51,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a": {
+      "from": 52,
+      "to": 52,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a_diag": {
+      "from": 53,
+      "to": 53,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b": {
+      "from": 54,
+      "to": 54,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b_diag": {
+      "from": 55,
+      "to": 55,
+      "fps": 1,
+      "loop": true,
+      "made": true
     }
   },
-  "face": [251,216,206],
-  "walkDx": {"3":-6,"5":5,"7":-2,"9":4,"11":4,"13":9},
+  "face": [255,224,208],
+  "walkDx": {"7":-5,"9":-5,"11":7,"13":2,"41":12,"43":15,"47":-15},
   "eyes": {
-    "0": [[64,37,77,48],[86,36,98,46]],
-    "1": [[64,37,77,48],[86,36,98,46]],
-    "10": [[88,36,99,44]],
-    "34": [[86,36,96,44]],
-    "35": [[85,36,95,44]],
-    "36": [[65,35,77,46],[85,36,97,46]],
-    "37": [[66,35,78,47],[85,35,97,46]]
+    "10": [[94,30,106,39]],
+    "34": [[110,33,120,43]],
+    "35": [[108,34,119,42]],
+    "49": [[94,31,103,39]]
   }
 }

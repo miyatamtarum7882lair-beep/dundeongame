@@ -171,4 +171,16 @@ const purple = (c) => Math.min(c[0], c[2]) - c[1];
   assert.deepEqual(wide(35), [20, 46]); assert.deepEqual(wide(68), [20, 40], '胴の幅も位置も、そのまま');
   assert.deepEqual(wide(95), [22, 28], '長い足が、反対側へ');
 }
+// 13. つなぎ目を曲げる反転（'seam'。2026-12-29）：片側だけに垂れた布は切らず、足は入れ替わる
+{
+  const f = make(64, 100);
+  box(f, 22, 10, 42, 30, GREEN); box(f, 20, 31, 44, 60, PINK);                        // 頭・胴（左右対称）
+  box(f, 24, 61, 30, 85, GOLD); box(f, 34, 61, 40, 99, GOLD);                         // 右の足が前（長い）
+  box(f, 46, 40, 49, 72, BLACK);                                                      // 体の右に、離れて垂れた布（しっぽ・帯）
+  const g = flopLegs(f, [0.45, 0.8, 'seam']), d = Math.round(g.feetX - f.feetX);
+  const foot = (y) => { const xs = []; for (let x = 0; x < g.w; x++) if (at(g, x, y)[3]) xs.push(x - d); return [xs[0], xs.at(-1)]; };
+  assert.deepEqual(foot(95), [24, 30], '長い足が、反対側へ（胴のまん中 32 で折り返す）'); assert.deepEqual(foot(15), [22, 42], '頭は、そのまま');
+  let kept = 0; for (let y = 40; y <= 72; y++) kept += at(g, 47 + d, y)[3] > 0;
+  assert.equal(kept, 33, '離れて垂れた布は、とちゅうで切れない');
+}
 console.log('test-sprite-fit: ok');
