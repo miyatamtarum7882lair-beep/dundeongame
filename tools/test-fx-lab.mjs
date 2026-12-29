@@ -12,6 +12,7 @@ import { BASE_PROPS, FIXTURE_PROPS } from '../src/dungeon/baseMap.js';
 import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall, fxLabSkillsOf } from '../src/battle/fxLab.js';
 import { TENTACLE_OF } from '../src/data/tentacles.js';
 import { SKILL_OWN } from '../src/data/strikeFx.js';
+import { INDIRECT, indirectTypeOf } from '../src/data/indirectSkills.js';
 import { CORRUPTION, fallLevelOf } from '../src/data/corruption.js';
 import { KICKERS, KICK_TYPES } from '../src/data/kickLines.js';
 import { KNEADERS } from '../src/data/kneadLines.js';
@@ -43,7 +44,7 @@ const flush = (c) => { for (let i = 0; i < 400 && (c.director.busy() || c.stage.
 const runSkill = (c, g, id) => { const out = fxLabRun(c, g, id); flush(c); return out; };
 
 // データ：4 種類。見せる子は実在して、その技を使う子
-assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'tube', 'own', 'squeeze', 'parts', 'webLoss', 'sensual', 'swallow', 'skill']);
+assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'tube', 'own', 'calm', 'squeeze', 'parts', 'webLoss', 'sensual', 'swallow', 'skill']);
 assert.deepEqual(fxLabKind('tentacle').girls, Object.keys(TENTACLE_OF).filter((id) => ENEMIES_BY_ID[id]), '触手は、触手を使う子');
 assert.ok(fxLabKind('finSuck').girls.every((id) => ENEMIES_BY_ID[id].attr === 'mouth'), 'ゲージ吸いは、口の子');
 {
@@ -304,10 +305,12 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
 
 // 道具・魔法：分身は出てきても動かない・見せる子は分身にならない・分身を消せる
 {
-  const t = setup('own');
-  const girl = fxLabKind('own').girls.find((id) => fxLabSkillsOf(id).some((sk) => SKILL_OWN[sk] === 'clone'));
+  assert.ok(fxLabKind('calm').girls.length >= 25 && fxLabKind('calm').girls.every((id) => fxLabKind('calm').actions(id).length), '分身・領域など：使う子が、ぜんぶ並ぶ');
+  assert.equal(new Set(fxLabKind('calm').girls.flatMap((id) => fxLabKind('calm').actions(id).map((a) => a.id.slice(6)).filter((s) => indirectTypeOf(s)))).size, fxLabKind('calm').girls.flatMap((id) => fxLabSkillsOf(id)).filter((s, i, a) => INDIRECT[s] && a.indexOf(s) === i).length);
+  const t = setup('calm');
+  const girl = fxLabKind('calm').girls.find((id) => fxLabSkillsOf(id).some((sk) => indirectTypeOf(sk) === 'clone'));
   const g = fxLabGirl(t.exp, girl);
-  const sk = fxLabSkillsOf(girl).find((x) => SKILL_OWN[x] === 'clone');
+  const sk = fxLabSkillsOf(girl).find((x) => indirectTypeOf(x) === 'clone');
   runSkill(t.c, g, `skill:${sk}`);
   const clones = t.exp.units.filter((u) => u.kind === 'enemy' && u !== g);
   assert.ok(clones.length > 0, '分身が出る');

@@ -88,7 +88,7 @@ export const IMP_TREE = {
     { name: '消えないもや', desc: 'もやが 6 ターン残る', effects: [flag('imp.long')] },
     { name: 'ひろがるもや', desc: 'ふーっでも、主人公のまわりにもやが残る', effects: [flag('imp.wide'), mul('drain', 1.1)] },
     { name: '濃いもや', desc: 'もやの上で吸われる量 ×1.5', effects: [flag('imp.thick')] },
-    { name: 'もやの呼吸', desc: 'もやの上にいるだけで、毎ターン口から少し吸われる', effects: [flag('imp.breathe'), mul('climaxDrain', 1.2)] },
+    { name: 'もやの呼吸', desc: 'もやの上にいるだけで、毎ターン濃くなる', effects: [flag('imp.breathe'), mul('climaxDrain', 1.2)] },
     { name: '残り香の口づけ', desc: 'もやの上で吸われるたびに「唇に弱い」+1%（1 階につき 5 回まで）', effects: [flag('imp.weak'), mul('drain', 1.15)] }
   ],
   complete: {

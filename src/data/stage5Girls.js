@@ -529,7 +529,7 @@ export function stage5Skills(girlId) {
 export const STAGE5_GIRL_CFG = {
   queenSucc: { body: { bust: true }, kit: { orderTurns: 2, obeyDrain: 0.1, obeyFootWeak: 1, whipMp: 0.12, bigAt: 5 } },
   hushCat: { body: { bust: true }, kit: { hiddenMul: 1.5, kegareBack: 3, bigKegare: 6 } },
-  dragonMiko: { body: { bust: true, bounce: 'front' }, kit: { nestR: 2, hoardDrain: 0.02, hoardMax: 30, nestBindMul: 1.5 } },
+  dragonMiko: { body: { bust: true, bounce: 'front' }, kit: { nestR: 2, hoardDrain: 0.02, hoardMax: 30, nestBindMul: 1.5, gatherR: 3, gatherGain: 3 } },
   lickOnee: { kit: { imagineMax: 20, imaginePerShot: 1, earMul: 2, weakEvery: 10 } },
   dropoutMage: { body: { bust: true }, kit: { sealTurns: 3, shrinkTurns: 3 } },
   crestGal: { body: { bust: true }, kit: { densityMul: [1.3, 1.6, 2], drainAdd: [0.1, 0.2, 0.35] } },
@@ -541,14 +541,14 @@ export const STAGE5_GIRL_CFG = {
   crowdOnee: { body: { hip: true, block: true }, kit: { cloneMax: 4, packMul: 1.3 } },
   copyImp: { body: { bust: true }, kit: { lickMul: 1.5, gazeMul: 1.4, peekGaze: 2 } },   // lickMul：耳をなめているあいだの口の技・gazeMul：見とれているあいだの口の技・peekGaze：胸の技のあと見とれるターン
   prefect: { body: { bust: true }, kit: { detentionAt: 3, sealTurns: 3, suspendAt: 5, suspendTurns: 8 } },
-  clawFiend: { body: { bust: true, bounce: 'front' }, kit: { throneR: 3, tributeHp: 0.02, clawRange: 6, soleMp: 0.03 } },
+  clawFiend: { body: { bust: true, bounce: 'front' }, kit: { throneR: 3, tributeHp: 0.02, clawRange: 6, soleMp: 0.03, callR: 10, callTrib: 2 } },
   collarImp: { kit: { tributePct: 0.02 } },
-  rainOnee: { body: { bust: true }, kit: { umbrellaR: 1, wetTurns: 3, wetDensity: 12 } },
+  rainOnee: { body: { bust: true }, kit: { umbrellaR: 1, wetTurns: 3, wetDensity: 12, umbrellaMul: 1.2 } },
   pirate: { kit: { cargoMax: 3 } },
   seniorWitch: { body: { bust: true }, kit: { classR: 3, studentMul: 2 } },
   bully: { body: { bust: true }, kit: { nickDrain: 0.08, nickMax: 6 } },
   peachHorn: { body: { bust: true }, kit: { bedTurns: 8 } },
   violetHorn: { body: { bust: true }, kit: {} },
-  pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35] } }
+  pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35], blessMp: 0.1 } }
 };
 Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG, ACADEMY_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）

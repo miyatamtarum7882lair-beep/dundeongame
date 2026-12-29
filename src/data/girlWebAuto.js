@@ -13,6 +13,7 @@ import { SKILL_STAGES } from './skillStages.js';
 import { GIRL_METERS } from './girlMeters.js';
 import { isShooter } from './girlShots.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
+import { isIndirect } from './indirectSkills.js';
 import { GIRL_WEB_EXTRAS } from './girlWebExtras.js';
 import { mul, defBreak, defPierce } from './girlWebParts.js';
 
@@ -39,14 +40,15 @@ export function girlProfile(id) {
   const binds = (e.bindSkills ?? []).filter(ok);
   const all = uniq([normal, ...skills, ...binds]);
   const attr = e.attr;
-  const nonBind = uniq([normal, ...skills]);
+  const hits = skills.filter((s) => !isIndirect(s));   // 吸う技だけ（分身・領域・結界などは、吸わない。2026-12-29。data/indirectSkills.js）
+  const nonBind = uniq([normal, ...hits]);
   const mine = attr === 'all' ? nonBind : nonBind.filter((s) => SKILL_DEFS[s].attr === attr);
   const choice = ok(e.choiceSkill) ? e.choiceSkill : null;
-  const sig = skills.find((s) => /Sig$/.test(s)) ?? skills.find((s) => SKILL_DEFS[s].windupSe && !/Big$/.test(s)) ?? null;
-  const big = skills.find((s) => /Big$/.test(s)) ?? null;
-  const poses = skills.filter((s) => SKILL_DEFS[s].fx === 'pose' && s !== choice);
-  const plain = skills.filter((s) => s !== choice && s !== sig && s !== big && !poses.includes(s));
-  const spills = all.filter((s) => isSpillSkill(s) || SPILL_BINDS[s]);
+  const sig = hits.find((s) => /Sig$/.test(s)) ?? hits.find((s) => SKILL_DEFS[s].windupSe && !/Big$/.test(s)) ?? null;
+  const big = hits.find((s) => /Big$/.test(s)) ?? null;
+  const poses = hits.filter((s) => SKILL_DEFS[s].fx === 'pose' && s !== choice);
+  const plain = hits.filter((s) => s !== choice && s !== sig && s !== big && !poses.includes(s));
+  const spills = all.filter((s) => !isIndirect(s) && (isSpillSkill(s) || SPILL_BINDS[s]));
   const meters = Object.keys(GIRL_METERS).filter((k) => k.startsWith(`${id}.`));
   const gainMeter = meters.find((k) => !METER_NO_GAIN.has(k)) ?? null;
   const drainMeter = meters.find((k) => !METER_NO_DRAIN.has(k) && Number.isFinite(GIRL_METERS[k].max) && GIRL_METERS[k].max < 1000) ?? null;

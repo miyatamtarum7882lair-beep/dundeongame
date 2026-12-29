@@ -10,7 +10,7 @@
 //   flow      from から to へ流れる粒子
 //   cloud     色つきの霧・吐息
 //   glyph     足元の魔法陣（style: heart/ribbon/fox/star）
-//   telegraph 予告線 / tileMark 予告マス / beam 光線（セクシービーム。伸びて、ゆらめいて、細くなって消える）
+//   telegraph 予告線 / shaft 光の柱・糸（やわらかい帯。矢じりも明滅も無い） / tileMark 予告マス / beam 光線（セクシービーム。伸びて、ゆらめいて、細くなって消える）
 //   callout   大きな文字 / bubble 吹き出し
 //   wash      画面全体の色（mode: edge/full） / speedLines 集中線 / flash 閃光
 //   swallow   冒険者を丸呑みにする触手（ui/swallowFx.js）
@@ -20,7 +20,7 @@ import { drawSwallow } from './swallowFx.js';   // 冒険者を丸呑みにす�
 import { easeOut, range, anchorOf } from './fx/ease.js';
 import { drawLevelSuck, drawDamage, drawExpGain, damageHalfW, damageRise, DAMAGE_SLOTS, FACE_COST } from './fx/numbers.js';
 import { drawHeartBurst, drawSlash, drawImpact, drawParticles, drawBreath, drawRing, drawMotes, drawSwirl, drawFlow, drawCloud } from './fx/particles.js';
-import { drawGlyph, drawTelegraph, drawBeam, drawTether, drawTileMark } from './fx/marks.js';
+import { drawGlyph, drawTelegraph, drawShaft, drawBeam, drawTether, drawTileMark } from './fx/marks.js';
 import { drawCallout, drawOnomaItem, drawBubble } from './fx/words.js';
 import { PACE } from './fx/crowd.js';
 import { FIRES } from './fx/fire.js';
@@ -41,6 +41,7 @@ const DRAWERS = {
   cloud: drawCloud,
   glyph: drawGlyph,
   telegraph: drawTelegraph,
+  shaft: drawShaft,
   beam: drawBeam,
   tether: drawTether,
   swallow: drawSwallow,
@@ -53,7 +54,7 @@ const DRAWERS = {
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
 //   2026-12-23：HIT_KINDS は、当たった一瞬の印。キャラの体の上に、そのまま描く（ほかの演出は、体のうしろに見えるように抜く。ui/spriteClear.js）
-const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph']);
+const GROUND_KINDS = new Set(['glyph', 'tileMark', 'telegraph', 'shaft']);
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
 const HIT_KINDS = new Set(['impact', 'slash']);
 /** 描く順の組：under（床）→ over（体にかかる）→ hit（一瞬の印）→ text（文字） */
@@ -466,11 +467,16 @@ export class BattleFx {
       if (it.cx != null) { o.cx = q.x; o.cy = q.y; }   // 斬撃（2026-12-23：前は、写していなくて、画面の外に描かれていた）
       if (it.from) o.from = P(it.from);
       if (it.to) o.to = P(it.to);
+      if (it.up) {   // 光の柱（2026-12-30）：足もとから真上へ、画面で測って伸ばす（上の点も床の座標で写すと、カメラが動いたときに傾く）
+        const raw = this.toScreenRaw(it.from.x, it.from.y), k = viewZoom.scaleAt(raw) * viewZoom.k;
+        o.to = { x: o.from.x, y: o.from.y - it.up * k };
+        o.width = it.width * k;
+      }
       return o;
     };
     // 2026-12-02：奥ほど小さく（s）。地面に置くもの（寝た輪・魔法陣・床の印）は、遠近で寝かせる（縦を k 倍）
     const cam3 = viewZoom.persp;
-    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'levelSuck', 'tether', 'cloud']);   // 両端の点を写すもの：大きさは変えない
+    const LINE_KINDS = new Set(['beam', 'flow', 'telegraph', 'shaft', 'levelSuck', 'tether', 'cloud']);   // 両端の点を写すもの：大きさは変えない
     const draw = (it) => {
       const q = proj(it);
       const at = anchorOf(it);

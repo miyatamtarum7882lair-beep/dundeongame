@@ -4,9 +4,12 @@
 //   しくみの数値（cfg）のノードは MECH（固有の道の 1・3 段目と、系統の道の 5 段目を置きかえる）
 import { stage4Skills, STAGE4_TABLE, STAGE4_SPILL_SKILLS, STAGE4_SPILL_BINDS } from './stage4Girls.js';
 import { mul, cfgAdd, N, ST } from './girlWebParts.js';
+import { isIndirect } from './indirectSkills.js';
 
 const skill = (id) => ({ kind: 'skill', id });
 export const skillMul = (skills, value) => ({ kind: 'skillMul', skills: skills.filter(Boolean), value });
+/** 吸う技だけ（分身・領域・結界などは、吸わない。2026-12-29。data/indirectSkills.js） */
+export const drains = (ids) => ids.filter((id) => id && !isIndirect(id));
 export const onHit = (skills, status, turns, chance) => ({ kind: 'onHit', skills: skills.filter(Boolean), status, turns, chance });
 
 /**
@@ -22,6 +25,8 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
   const big = s.skills.find((x) => STAGE4_TABLE[id].skills.find((y) => y[0] === x)?.[3] === 'big');
   const [w1, w2, w3] = words;
   const list = (ids) => ids.map(name).join('・');
+  const hits = drains(singles).length ? drains(singles) : [s.normalSkill];
+  const hitMul = hits.length < singles.length ? 1.3 : 1.2;   // 吸わない技が入っている子は、残りの 1 つを強く
   return {
     branchNames, favorite,
     charm: [
@@ -32,14 +37,14 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
       N(name(s.ult), `必殺技「${name(s.ult)}」を覚える。絶頂の瞬間の吸い上げ ×1.3`, skill(s.ult), mul('climaxDrain', 1.3))
     ],
     cruel: [
-      N(`${w2}の技`, `${list(singles)}の吸う量 ×1.2`, skillMul(singles, 1.2)),
+      N(`${w2}の技`, `${list(hits)}の吸う量 ×${hitMul}`, skillMul(hits, hitMul)),
       N(`${w2}の追い打ち`, `${list(singles.slice(0, 2))}が当たると、4 割の確率で${ST[st[1]]}（2 ターン）`, onHit(singles.slice(0, 2), st[1], 2, 0.4)),
       N(`${w2}の拘束`, `${list(s.bindSkills)}の吸う量 ×1.25`, skillMul(s.bindSkills, 1.25)),
-      N(`${w2}の大技`, `${list([s.ult, big])}の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.2`, skillMul([s.ult, big], 1.2), mul('climaxDrain', 1.2)),
+      N(`${w2}の大技`, `${list(drains([s.ult, big]))}の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.2`, skillMul(drains([s.ult, big]), 1.2), mul('climaxDrain', 1.2)),
       N(`${w2}のこぼさせ上手`, 'こぼれ技でこぼれる量 +0.5 つぶん・こぼれに気づくマス +2（2026-12-01：前は 吸う量 ×1.1）', { kind: 'spillAdd', add: 0.5 }, { kind: 'pickReach', add: 2 })
     ],
     tease: [
-      N(`${w3}の見せ場`, `${list([...poses, s.choiceSkill])}の吸う量 ×1.3`, skillMul([...poses, s.choiceSkill], 1.3)),
+      N(`${w3}の見せ場`, `${list(drains([...poses, s.choiceSkill]))}の吸う量 ×1.3`, skillMul(drains([...poses, s.choiceSkill]), 1.3)),
       N(`${w3}の甘い罠`, `${list([s.choiceSkill])}が当たると、半分の確率で吸われやすくなる（2 ターン）`, onHit([s.choiceSkill], 'weakExposed', 2, 0.5)),
       N(`${w3}のこぼし上手`, spills.length ? `${list(spills)}の吸う量 ×1.3` : '吸う量 ×1.05', ...(spills.length ? [skillMul(spills, 1.3)] : [mul('drain', 1.05)])),
       N(`${w3}の目の前の収穫`, '拾ったこぼれで育つ量 ×1.4・こぼれに気づくマス +1（主人公の目の前で、ゆっくり拾って見せる。2026-12-01：前は 絶頂の瞬間 ×1.15）', { kind: 'pickMul', value: 1.4 }, { kind: 'pickReach', add: 1 }),
@@ -82,7 +87,7 @@ const MECH = {
   glassSaint: [N('よく育つ', '技が当たるたびに、スライムが 2 ターン多く育つ', cfgAdd('kit.feedHit', 2, { max: 9 })), N('早咲き', '早咲きの儀を使える残りのターン +20', cfgAdd('kit.earlyAt', 20, { max: 90 })), N('苗床の母', '自分のスライムが育っているあいだの吸う量 +10%', cfgAdd('kit.slimeDrain', 0.1, { max: 0.6 }))],
   tamer: [N('すぐなつく', 'なつき度の上がる量 +6', cfgAdd('kit.tamePer', 6, { max: 30 })), N('忘れない', 'しつけのあと、なつき度が 20 多く残る', cfgAdd('kit.afterObey', 20, { max: 80 })), N('深い条件反射', '同じ技ほど効く上限 +20%', cfgAdd('kit.trainMax', 0.2, { max: 1 }))],
   hoseOnee: [N('長い足置き', '足置きが 2 ターン長い', cfgAdd('kit.restTurns', 2, { max: 10 })), N('地下の牢番', '牢の扉がひらくまで +3 ターン（8 → 11）', { kind: 'cfg', path: 'kit.cellar.lockTurns', set: 11 })],   // 2026-12-02：地下室の番人
-  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('ベビーサークルの吸い', 'ベビーサークルの中で吸う量 +3%', cfgAdd('kit.restMp', 0.03, { max: 0.2 }))],
+  milkMama: [N('ずっとちいさく', '小さくなるのが 2 ターン長い', cfgAdd('kit.shrinkTurns', 2, { max: 10 })), N('バブのしみこみ', 'バブ度のたまり方 +25%', cfgAdd('kit.babyMul', 0.25, { max: 2 })), N('広いベビーサークル', 'ベビーサークルの広さ +1', cfgAdd('kit.cradleR', 1, { max: 4 }))],
   latexDoll: [N('はがれない', '密着が 2 ターン長い', cfgAdd('kit.stickTurns', 2, { max: 8 })), N('強い再起動', '再起動の HP +20%', cfgAdd('kit.rebootHp', 0.2, { max: 1 })), N('感じやすい同期', 'いちゃいちゃで削られる我慢 +1%', cfgAdd('kit.flirtMp', 0.01, { max: 0.08 }))],
   smugAngel: [N('辛口採点', '採点の減点 +5', cfgAdd('kit.scorePer', 5, { max: 30 })), N('すぐざこ', 'ざこ認定の点が 15 高い', cfgAdd('kit.zakoAt', 15, { max: 70 })), N('ざこ搾り', '点が低いほど吸う量 +20%', cfgAdd('kit.lowDrain', 0.2, { max: 1.5 }))],
   secretarySucc: [N('深い乳催眠', '揺らして見せる技（おっぱい催眠）で、乳催眠がたまる量 +8', cfgAdd('kit.hypno.sway', 8, { max: 50 })), N('長いおっぱい封印', 'おっぱい封印が 1 ターン長い', cfgAdd('kit.hypno.sealTurns', 1, { max: 6 })), N('見とれる距離', '胸を見せて乳催眠がたまる距離 +1・たまる量 +2', cfgAdd('kit.hypno.near', 1, { max: 6 }), cfgAdd('kit.hypno.passive', 2, { max: 12 }))],   // 2026-12-03：爆乳サキュバス

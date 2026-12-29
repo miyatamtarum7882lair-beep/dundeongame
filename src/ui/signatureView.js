@@ -6,6 +6,8 @@ import { viewZoom } from './viewZoom.js';
 import { drawShape } from './fxShapes.js';
 import { IMPACTS } from '../data/strikeStyles.js';
 import { markHeartPath } from './drawKit.js';
+import { drawDomain } from './domainView.js';
+import { LASTING } from '../battle/combatDomain.js';
 
 const GOLD = '#ffd36b';
 
@@ -67,6 +69,16 @@ function drawTerrainMarks({ g, exp, B, time, T, map, vis, tl, mid, labelUp }) {
   // 1. 地形（床の下のほう）
   for (const t of exp.terrain ?? []) {
     const K = TERRAIN_KINDS[t.kind] ?? {};
+    if (t.kind === 'domain') {
+      // 領域：種類ごとの床の模様（2026-12-29。ui/domainView.js）。名前と残りは、奥の左のかどの上に（まん中だと、中に立つ主人公の頭に重なる）
+      drawDomain(g, { t, map, vis, tl, T, time, cfg: B.render.persp });
+      if (vis(t.cx, t.cy)) {
+        const c = mid(t.cx, t.cy);
+        g.globalAlpha = 0.95;
+        labelUp(g, B, t.turns >= LASTING ? t.label : `${t.label}（${Math.max(0, t.turns)}）`, c.x - T * t.r, c.y - T * (t.r + 0.6), t.color, 14);
+      }
+      continue;
+    }
     if (t.cloud) {
       // かたまり：香りの霧・スポットライト
       for (let y = t.cy - t.r; y <= t.cy + t.r; y++) {

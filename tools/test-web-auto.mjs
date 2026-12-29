@@ -58,7 +58,7 @@ for (const [id, list] of Object.entries(GIRL_WEB_EXTRAS)) {
   addTreePoints(p, 'gooGirl', { charm: 60, cruel: 60, tease: 60 }, B);
   assert.ok(treeEffects(p, 'gooGirl', B).some((x) => x.kind === 'cfg' && x.path === 'swamp.turns'), '粘液娘：乾かない沼が開く');
   addTreePoints(p, 'headMaid', { charm: 60, cruel: 60, tease: 60 }, B);
-  assert.ok(webSkillMul(p, 'headMaid', 'hmCall', B) > 1, 'メイド長：言いつけの声');
+  assert.ok(webSkillMul(p, 'headMaid', 'hmOrder', B) > 1, 'メイド長：言いつけの声');
 }
 
 // ---- 外周：決め技をこぼれ技にしない・溜まり方の効かないメーターには meterGain を付けない ----

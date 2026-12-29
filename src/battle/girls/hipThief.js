@@ -41,7 +41,7 @@ function tag(c) {
 }
 
 /** 入れ替え：隣の主人公と、場所を入れ替える */
-export function swapWithHero(c, e) {
+export function swapWithHero(c, e, { show = false } = {}) {
   const hero = c.exp.hero;
   if (cheb(e, hero) !== 1 || c.bound) return false;
   if (!reachOk(c.exp.map, e.tx, e.ty, hero.tx, hero.ty)) return false;   // 2026-12-12：高台の上と下では、入れ替えない（体が届かない）
@@ -53,7 +53,7 @@ export function swapWithHero(c, e) {
   hero.setDir?.(Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
   c.exp.refresh?.();
   c.fx({ type: 'flow', from, to: c.body(e), shapes: ['heart', 'star'], colors: ['#ff9933', '#ffffff'], count: 12, size: [4, 8], life: 0.4, glow: true });
-  c.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.0, sec: 1.2 });
+  if (show) c.charmGlimpse(e, 'hip', 'glimpse', { key: ID, gap: 0, force: true, scale: 1.0, sec: 1.2 });   // 2026-12-29：入れ替えだけの技では、絵を出さない（攻めの始まりのときだけ）
   const hb = c.body(hero);
   c.fx({ type: 'callout', delay: 0.2, x: hb.x, y: c.head(hero).y - 60, text: atWall(c) ? '入れ替えられて、壁ぎわに……' : '場所を、入れ替えられた', color: '#ff9933', size: 18, life: 1.6 });
   c.emit('se', { id: 'heartPop', tx: e.tx, ty: e.ty, gain: 0.7 });
@@ -271,7 +271,7 @@ export const hthKit = {
     if (skillId === 'hthPush' && flag(this, 'pri') && Math.random() < 0.25) this.handleEvents(this.conditions.addStatus('gazeLocked', 1), e, skillId);
     if (skillId === 'hthPush' && flag(this, 'bounce')) bounceHero(this, e);   // 弾むお尻（ウェブ）
     // ぜんぶ盗っちゃう（ウェブ）：壁ぎわで当てると、経験値を直接盗む（2026-11-27。前は MP を盗んで、倒すと返った）
-    if (flag(this, 'loot') && atWall(this) && !this.bound && !this.solo) {
+    if (flag(this, 'loot') && !pl.indirect && atWall(this) && !this.bound && !this.solo) {
       this.drainAttr = 'hip';
       const res = this.drainHeroExp(0.015 * lvMul(e.level, this.B));
       this.drainAttr = null;
@@ -289,7 +289,7 @@ export const hthKit = {
   skillGate(e, skillId, flags) {
     if (skillId !== 'hthHame') return true;
     if (!flags.resisted) {
-      if (!e.hthSwapped) { swapWithHero(this, e); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
+      if (!e.hthSwapped) { swapWithHero(this, e, { show: true }); e.hthSwapped = true; }   // 選択肢が出せなかった（黙っていたのと同じ）
       e.hthRound = (e.hthRound ?? 0) + 1;
       if (e.hthRound === 1) e.evAssist = null;
       else if (e.hthRound === 2) evAssist(this, e);   // 加勢（お尻お姉さんが、そばにいれば）

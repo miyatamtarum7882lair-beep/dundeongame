@@ -161,7 +161,7 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
   assert.equal((t.exp.gooSwamp ?? []).length, 0, '沼は乾く');
 }
 
-// ---- 結界を張る子：ウェブが進むほど、硬く・長く・締めつける ----
+// ---- 結界を張る子：ウェブが進むほど、硬く・長く・中では足をとられる（2026-12-29：我慢は減らない） ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('hypnoSister', t.hero.tx + 3, t.hero.ty, 30);
@@ -171,10 +171,13 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
   addTreePoints(t.save.persistent, 'hypnoSister', { charm: 82 * 4, cruel: 82 * 4, tease: 82 * 4 }, B);
   t.c.placeBarrier(e, { shape: 'cage', r: 1, turns: 8, hp: 2, label: '祈りの結界' });
   const b = t.c.barriers()[0];
-  assert.ok(b.hp > hp0 && b.turns > 8 && b.squeeze > 0, `ウェブで強い結界（硬さ ${hp0} → ${b.hp}・${b.turns} ターン）`);
+  assert.ok(b.hp > hp0 && b.turns > 8 && b.snare > 0 && b.snare < 1, `ウェブで強い結界（硬さ ${hp0} → ${b.hp}・${b.turns} ターン）`);
   const mp0 = t.c.hs.mp;
-  t.c.gimmickTurn();
-  assert.ok(t.c.hs.mp < mp0, '中にいると、締めつけられる');
+  const r = Math.random;
+  Math.random = () => 0;
+  try { t.c.gimmickTurn(); } finally { Math.random = r; }
+  assert.equal(t.c.hs.mp, mp0, '中にいるだけでは、我慢は減らない');
+  assert.ok(t.c.conditions.has('footTamed'), '中にいると、足をとられることがある');
 }
 
 // ---- 地下のクラブ：遠距離攻撃の子が多い ----

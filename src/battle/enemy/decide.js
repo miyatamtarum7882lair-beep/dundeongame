@@ -295,6 +295,7 @@ export const enemyDecideMethods = {
     this.kamoWeights(e, actions);    // いいカモ：搾り取り（拘束）を選びやすい（combatKamo.js）
     this.treeWantWeights?.(e, actions);  // スキルツリー：伸ばしたい枝のための攻めを選びやすい（combatTree.js）
     this.girlHook('weights', e, actions, dist);   // 女の子ごとのしくみ
+    this.indirectWeights(e, actions);             // 分身・領域・結界など、直接は攻めない技は、続けて使わない（2026-12-29。combatIndirect.js）
     this.begSpamWeights?.(e, actions);   // おねだりを聞いてもらえなかった：こぼれ技の連発（2026-12-01。combatLimit.js）
     this.burstAimWeights?.(e, actions, dist);       // 暴発させる子：経験値が濃いと、軽く触れる技を狙う（combatRelease.js）
     this.aftermathWeights?.(e, actions);             // 主人公の力を溜めた子：それを使う技を狙う（combatAftermath.js）

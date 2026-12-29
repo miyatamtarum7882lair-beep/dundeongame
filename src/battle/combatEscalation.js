@@ -5,6 +5,7 @@
 //   我慢だけの技の作り替え（rework）：当たると、経験値・能力・封印・地形・約束 などに変わる（我慢の量は減らす）
 import { GIRL_ESCALATION } from '../data/girlEscalation.js';
 import { B as BAL } from '../data/balance.js';
+import { isIndirect } from '../data/indirectSkills.js';
 import { webOpenCount, lapsDone, WEB_NODE_TOTAL } from './skillTree.js';
 import { heroNodeDef } from './heroWeb.js';
 import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
@@ -22,7 +23,7 @@ const REWORKED = (() => {
   for (const g of Object.values(GIRL_ESCALATION)) {
     for (const [id, r] of Object.entries(g.rework ?? {})) {
       const n = BAL.skills[id];
-      if (!n || out[id]) continue;
+      if (!n || out[id] || isIndirect(id)) continue;   // 直接は攻めない技は、数値が無い（2026-12-29。combatIndirect.js）
       out[id] = { ...n, mpRate: (n.mpRate ?? 0) * (r.kind === 'exp' ? R.reworkExpMpMul : R.reworkMpMul), ...(r.kind === 'exp' && !n.expRate ? { expRate: R.reworkExpRate } : {}) };
     }
   }
@@ -200,7 +201,7 @@ export const escalationMethods = {
         const attr = fx.stat === 'guard' || fx.stat === 'resist' ? this.attrOf(e.speciesId) ?? 'mouth' : null;
         const amt = this.harvestAmount?.(fx.stat, attr, G.stat) ?? 0;
         if (amt > 0) this.harvestTake(e, fx.stat, attr, amt);
-        else this.escExp(e, 1, null);
+        else if (!fx.calm) this.escExp(e, 1, null);   // calm（2026-12-29）：直接は攻めない技からは、代わりに経験値を吸わない
         break;
       }
       case 'status': this.handleEvents(this.conditions.addStatus(fx.id, fx.turns ?? 1), e, null); break;

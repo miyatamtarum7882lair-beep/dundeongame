@@ -249,6 +249,15 @@ export const SE_TABLE = {
   tentacleOut: { synth: 'tentacleOut', gain: 0.9, spatial: false, maxSame: 1 },     // 触手が、魔法陣から出てくる
   girlAppear: { synth: 'girlAppear', gain: 1.0, spatial: true, maxSame: 2 },   // 女の子が、いきなり現れた（分身・召喚。2026-12-17）
   cloneSplit: { synth: 'cloneSplit', gain: 0.95, spatial: true, maxSame: 2 },   // 分身の術：姿がぶれて、分かれていく（2026-12-17）
+  // 直接は攻めない技（2026-12-29。core/synth/indirect.js・battle/combatIndirect.js）：分身がそろう・入れ替わる・領域の前ぶれ・領域が開く・仕掛けを作る・床に落ちる・構える・祝福
+  cloneChorus: { synth: 'cloneChorus', gain: 0.9, spatial: true, maxSame: 2 },
+  swapSpin: { synth: 'swapSpin', gain: 0.95, spatial: true, maxSame: 2 },
+  domainSwell: { synth: 'domainSwell', gain: 1, spatial: true, maxSame: 1 },
+  domainBloom: { synth: 'domainBloom', gain: 1, spatial: true, maxSame: 2 },
+  placeGather: { synth: 'placeGather', gain: 0.9, spatial: true, maxSame: 2 },
+  placeDrop: { synth: 'placeDrop', gain: 0.9, spatial: true, maxSame: 3 },
+  stanceHush: { synth: 'stanceHush', gain: 0.9, spatial: true, maxSame: 2 },
+  blessFall: { synth: 'blessFall', gain: 0.9, spatial: true, maxSame: 2 },
   chainTug: { synth: 'chainTug', gain: 0.9, spatial: true, maxSame: 2 },       // 鎖・リードを、くいっと引く（2026-12-17）
   whipLash: { synth: 'whipLash', gain: 0.9, spatial: true, maxSame: 2 },       // 鞭が、床で、ぴしっ（2026-12-17）
   sealTear: { synth: 'sealTear', gain: 0.9, spatial: false },

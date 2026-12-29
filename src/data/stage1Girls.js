@@ -122,7 +122,7 @@ export const STAGE1B_GIRL_CFG = {
   },
   pinkBreathImp: {
     // 桃色のもや（床に残る）
-    mist: { turns: 4, turnsLong: 6, drainMul: 1.3, drainMulThick: 1.5, gazeAfter: 3, breathRate: 0.04, weakPct: 1, weakPerFloor: 5,
+    mist: { turns: 4, turnsLong: 6, drainMul: 1.3, drainMulThick: 1.5, gazeAfter: 3, breathDensity: 14, weakPct: 1, weakPerFloor: 5,
       link: { at: 3, per: 0.05, max: 1.5 } },   // もやのつながり（2026-11-23）：主人公の立つもやに at マス以上つながると、吸う量 ×(1 + per × (数 - at + 1))
     ai: { keepDist: 3 }
   },

@@ -11,6 +11,7 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earLickDamaged } from './girls/stage4/earLick.js';
 import { slimeSleeveDamaged } from './girls/slimeSleeve.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { isIndirect } from '../data/indirectSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { styleIdOf } from './enemyStyle.js';
 import { combosWith } from '../data/girlCombos.js';
@@ -188,7 +189,7 @@ export const intentPlusMethods = {
     }
     // 溜めの大技：届く必殺技があるとき
     if (I.chargeUp.styles.includes(style) && Math.random() < I.chargeUp.chance) {
-      const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup && dist <= this.skillRangeOf(e, id));
+      const sk = (ENEMIES_BY_ID[e.speciesId]?.skills ?? []).filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup && !isIndirect(id) && dist <= this.skillRangeOf(e, id));
       if (sk.length) { const id = sk[Math.floor(Math.random() * sk.length)]; return { kind: 'chargeUp', skillId: id, step: 0, of: I.chargeUp.turns, range: this.chargeRangeOf(e, id) }; }
     }
     // 仲間を呼ぶ

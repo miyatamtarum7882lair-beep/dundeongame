@@ -11,6 +11,7 @@ import { DEFEAT_SKILLS } from '../src/data/defeatSkills.js';
 import { CharmStrikeView } from '../src/ui/charmStrikeView.js';
 import { climaxMethods } from '../src/battle/combatClimax.js';
 import { enemyMethods } from '../src/battle/combatEnemy.js';
+import { indirectTypeOf } from '../src/data/indirectSkills.js';
 globalThis.Path2D ??= class { };   // ui/fxShapes.js（node では無い）
 const { HudBarFx } = await import('../src/ui/hudBarFx.js');
 
@@ -86,7 +87,7 @@ for (let i = 1; i < flat.length; i++) assert.equal(flat[i].dy, flat[i - 1].dy + 
   assert.equal(strikeFxOf('zzzHand3', { name: '手のしごき', def: { attr: 'hand' } }).motion, 'milk', 'しごくは、搾る');
   assert.equal(strikeFxOf('peachMist').motion, 'whisper', '香りは、吐息のもや');
   assert.equal(strikeFxOf('niShot').own, 'inject', '注射の技は、注射そのものが演出');
-  assert.equal(strikeFxOf('yfClone').own, 'clone', '分身の術は、分身の演出');
+  assert.equal(indirectTypeOf('yfClone'), 'clone', '分身の術は、直接は攻めない技の演出（battle/combatIndirect.js）');
   // 拘束の重いリズムでも、新しい型
   assert.equal(bindStrikeMotion('zzz', { name: '胸の揺れ', def: { attr: 'bust' } }), 'squish', '揺れは、むにゅっ');
 }

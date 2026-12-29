@@ -8,6 +8,7 @@ import { addTreePoints } from '../../skillTree.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
 import { STAGE5_TABLE } from '../../../data/stage5Girls.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
+import { reachOk } from '../../../dungeon/levels.js';
 import { pick, addMeter, turnOf, heroOf, distTo, kitOf, log, note, weakestPart, sayFrom } from '../common.js';
 import { lineageOf } from '../../../data/lineages.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
@@ -191,6 +192,14 @@ export const dragonMikoKit = {
       if (n) this.warpArm(e, { x: n.cx, y: n.cy }, { label: '宝ごと、巣へ', delay: 1, color: '#ff9a60' });
     }
     if (pl.skillId === 'dmHunt' || pl.skillId === 'dmBig') hoardUp(this, 2);
+    // 宝集め（2026-12-29）：攻めずに、まわりの雫を、宝物庫へ集める
+    if (pl.skillId === 'dmHoard') {
+      const K = kitOf(this, DM);
+      const list = (this.spills?.() ?? []).filter((s) => !this.spillLocked?.(s) && chebyshev(s.x, s.y, e.tx, e.ty) <= (K.gatherR ?? 3) && reachOk(this.exp.map, e.tx, e.ty, s.x, s.y));
+      for (const s of list) this.spillPick(e, s);
+      hoardUp(this, (K.gatherGain ?? 3) + list.length);
+      say(this, e, 'hoard');
+    }
   },
   shotHit(e) {
     this.spillFrom?.(e, 1, { near: true, noCallout: true, log: '桃色の竜の息で、経験値がこぼれた' });
@@ -368,7 +377,7 @@ export const scentBunnyKit = {
   id: SB,
   turnEnd() {
     for (const e of alive(this, SB)) {
-      if (turnOf(this) % 3 === 0) this.domainPlace(e, 'scent', { r: 1, turns: kitOf(this, SB).trailTurns ?? 6, label: '残り香', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+      if (turnOf(this) % 3 === 0) this.domainPlace(e, 'scent', { r: 1, turns: kitOf(this, SB).trailTurns ?? 6, label: '残り香', at: { x: e.tx, y: e.ty }, attr: 'bust', quiet: true });
     }
   },
   domainTurn(e, d, inside) {
@@ -616,6 +625,14 @@ export const clawFiendKit = {
   skillHit(e, pl) {
     if (pl.skillId === 'cfClaw') this.pullHeroToward?.(e, kitOf(this, CF).clawRange ?? 6);
     if (pl.skillId === 'cfBig' || pl.skillId === 'cfUlt') lure(this, e, 12);
+    // 玉座（2026-12-29）：攻めずに、玉座の間を開き直して、まわりの子を呼びつける。献上が進む
+    if (pl.skillId === 'cfThrone') {
+      const K = kitOf(this, CF);
+      this.domainPlace(e, 'throne', { r: K.throneR ?? 3, turns: 999, label: '玉座', at: { x: e.tx, y: e.ty }, attr: 'bust' });
+      lure(this, e, K.callR ?? 10);
+      addMeter(this, TRIB, K.callTrib ?? 2, { max: 40, label: '献上', color: '#8020a0', popupAt: 3 });
+      say(this, e, 'tribute');
+    }
   },
   drainMul() { return 1 + 0.03 * this.meter(TRIB); },
   /** 玉座から、ほとんど動かない */
@@ -665,11 +682,8 @@ export const rainOneeKit = {
     if (pl.skillId === 'roUmbrella') this.domainPlace(e, 'umbrella', { r: kitOf(this, RO).umbrellaR ?? 1, turns: 6, label: '傘', at: { x: e.tx, y: e.ty }, attr: 'bust' });
     if (pl.skillId === 'roBig') this.domainPlace(e, 'umbrella', { r: 4, turns: 8, label: 'やまない雨', at: { x: e.tx, y: e.ty }, attr: 'bust' });
   },
-  /** 傘の下：ゆっくり吸われる（ほかの子は触れない、ということにしているが、我慢は戻らない） */
-  domainTurn(e, d, inside) {
-    if (d.domain !== 'umbrella' || !inside) return;
-    this.gimmickDrain(e, 0.02, 'bust', '傘の下', { noFinish: true, quiet: true });
-  },
+  /** 傘の下：彼女の技が強い（2026-12-29：入っているだけでは、我慢は減らない。前は、毎ターン少し減っていた） */
+  drainMul() { return this.heroDomain?.('umbrella') ? kitOf(this, RO).umbrellaMul ?? 1.2 : 1; },
   shotHit(e) { if (!this.heroDomain?.('umbrella')) this.spillFrom?.(e, 1, { near: true, noCallout: true, log: 'ハートの雨だれで、経験値がこぼれた' }); say(this, e, 'rain'); },
   /** 傘から出た：濡れる（経験値の濃さ +・wetTurns ターン、毎ターン少しずつ） */
   heroStep(x, y) {
@@ -919,6 +933,14 @@ export const pinkSaintKit = {
   },
   skillHit(e, pl) {
     if (pl.skillId === 'psPray') this.sealHero?.({ turns: 3, by: e, label: '祈り', color: '#ff70c0' });
+    // 祝福（2026-12-29）：攻めずに、我慢を少し戻してくれる。……そのぶんは、借り
+    if (pl.skillId === 'psBless') {
+      const got = healMp(this, kitOf(this, PS).blessMp ?? 0.1);
+      if (got > 0) {
+        addMeter(this, DEBT, got, { max: this.hs.maxMp * 2, label: '借り', color: '#ff70c0', popupAt: 1 });
+        note(this, `我慢が戻った（+${got}）……借りとして、台帳に`, '#ff70c0');
+      }
+    }
     if (pl.skillId === 'psBig' || pl.skillId === 'psCenter') this.setMeter(DEBT, 0);
   },
   /** 洗礼：台帳の合計（果てた回数）の分だけ、吸う量が上がる。聖堂の中は全部位の弱さが倍 */

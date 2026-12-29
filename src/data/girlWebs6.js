@@ -5,7 +5,7 @@
 import { stage5Skills, GIRL5_TABLE as STAGE5_TABLE, STAGE5_SPILL_SKILLS, STAGE5_SPILL_BINDS } from './stage5Girls.js';   // 召喚の子（2026-12-12）も
 import { SUMMON_TABLE, DOPPYUN_SKILLS } from './summonGirls.js';
 import { mul, cfgAdd, N, ST } from './girlWebParts.js';
-import { skillMul, onHit } from './girlWebs5.js';
+import { skillMul, onHit, drains } from './girlWebs5.js';
 
 const skill = (id) => ({ kind: 'skill', id });
 
@@ -22,6 +22,8 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
   const big = s.skills.find((x) => STAGE5_TABLE[id].skills.find((y) => y[0] === x)?.[3] === 'big');
   const [w1, w2, w3] = words;
   const list = (ids) => ids.map(name).join('・');
+  const hits = drains(singles).length ? drains(singles) : [s.normalSkill];
+  const hitMul = hits.length < singles.length ? 1.3 : 1.2;   // 吸わない技が入っている子は、残りの 1 つを強く
   return {
     branchNames, favorite,
     charm: [
@@ -32,14 +34,14 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
       N(name(s.ult), `必殺技「${name(s.ult)}」を覚える。絶頂の瞬間の吸い上げ ×1.3`, skill(s.ult), mul('climaxDrain', 1.3))
     ],
     cruel: [
-      N(`${w2}の技`, `${list(singles)}の吸う量 ×1.2`, skillMul(singles, 1.2)),
+      N(`${w2}の技`, `${list(hits)}の吸う量 ×${hitMul}`, skillMul(hits, hitMul)),
       N(`${w2}の追い打ち`, `${list(singles.slice(0, 2))}が当たると、4 割の確率で${ST[st[1]]}（2 ターン）`, onHit(singles.slice(0, 2), st[1], 2, 0.4)),
       N(`${w2}の拘束`, `${list(s.bindSkills)}の吸う量 ×1.25`, skillMul(s.bindSkills, 1.25)),
-      N(`${w2}の大技`, `${list([s.ult, big])}の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.2`, skillMul([s.ult, big], 1.2), mul('climaxDrain', 1.2)),
+      N(`${w2}の大技`, `${list(drains([s.ult, big]))}の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.2`, skillMul(drains([s.ult, big]), 1.2), mul('climaxDrain', 1.2)),
       N(`${w2}のこぼさせ上手`, 'こぼれ技でこぼれる量 +0.5 つぶん・こぼれに気づくマス +2（2026-12-01：前は 吸う量 ×1.1）', { kind: 'spillAdd', add: 0.5 }, { kind: 'pickReach', add: 2 })
     ],
     tease: [
-      N(`${w3}の見せ場`, `${list([...poses, s.choiceSkill])}の吸う量 ×1.3`, skillMul([...poses, s.choiceSkill], 1.3)),
+      N(`${w3}の見せ場`, `${list(drains([...poses, s.choiceSkill]))}の吸う量 ×1.3`, skillMul(drains([...poses, s.choiceSkill]), 1.3)),
       N(`${w3}の甘い罠`, `${list([s.choiceSkill])}が当たると、半分の確率で吸われやすくなる（2 ターン）`, onHit([s.choiceSkill], 'weakExposed', 2, 0.5)),
       N(`${w3}のこぼし上手`, spills.length ? `${list(spills)}の吸う量 ×1.3` : '吸う量 ×1.05', ...(spills.length ? [skillMul(spills, 1.3)] : [mul('drain', 1.05)])),
       N(`${w3}の目の前の収穫`, '拾ったこぼれで育つ量 ×1.4・こぼれに気づくマス +1（主人公の目の前で、ゆっくり拾って見せる。2026-12-01：前は 絶頂の瞬間 ×1.15）', { kind: 'pickMul', value: 1.4 }, { kind: 'pickReach', add: 1 }),

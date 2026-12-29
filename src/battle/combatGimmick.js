@@ -11,8 +11,20 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
-import { pickLine } from '../core/util.js';
+import { nowSec, pickLine } from '../core/util.js';
+import { BARRIER_RISE } from '../data/domainLooks.js';
 
+/**
+ * 結界の壁が立ちはじめるまでの秒（1 枚ごと。2026-12-29）：その子にいちばん近い壁から、主人公のまわりを両回りに走って、反対側で閉じる。
+ *   並んだ壁（退路をふさぐ・二人のあいだ）は、その子に近いほうから
+ */
+export function barrierWaits(e, hero, s, tiles) {
+  if (tiles.length < 2) return tiles.map(() => 0);
+  const span = (list) => { const lo = Math.min(...list), hi = Math.max(...list); return list.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 0) * BARRIER_RISE.spread); };
+  if (s.shape !== 'cage') return span(tiles.map((t) => Math.hypot(t.x - e.tx, t.y - e.ty)));
+  const a0 = Math.atan2(e.ty - hero.ty, e.tx - hero.tx);
+  return span(tiles.map((t) => { const d = Math.abs(Math.atan2(t.y - hero.ty, t.x - hero.tx) - a0) % (Math.PI * 2); return Math.min(d, Math.PI * 2 - d); }));
+}
 
 export const gimmickMethods = {
   // ---------- 状態 ----------
@@ -151,7 +163,8 @@ export const gimmickMethods = {
       }
     } else if (s.shape === 'cage') {
       const r = (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0);   // 2026-11-29：ひとまわり大きく
-      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r) add(hx + x, hy + y);
+      const gap = (x, y) => s.gaps?.some(([gx, gy]) => x === gx * r && y === gy * r);   // 空けておく向き（ウィッチの媚薬の通り道）
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (Math.max(Math.abs(x), Math.abs(y)) === r && !gap(x, y)) add(hx + x, hy + y);
     } else if (s.shape === 'line') {
       const sib = this.twinOf(e);
       if (!sib) return [];
@@ -159,7 +172,7 @@ export const gimmickMethods = {
       for (let i = 1; i < n; i++) add(Math.round(e.tx + (sib.tx - e.tx) * i / n), Math.round(e.ty + (sib.ty - e.ty) * i / n));
     }
     const map = this.exp.map;
-    return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy) && !s.exclude?.has(`${t.x},${t.y}`));   // exclude：空けておくマス（ウィッチの媚薬の雫）
+    return out.filter((t) => map.isWalkable(t.x, t.y) && !this.exp.unitAt(t.x, t.y) && !(t.x === hx && t.y === hy));
   },
 
   /** 主人公が、その持ち主の囲い（label）の内側にいるか（2026-11-29：結界が大きくなったので、中心と半径で見る） */
@@ -182,29 +195,31 @@ export const gimmickMethods = {
     const W = this.B.barrierWeb ?? {};
     const { k, laps } = this.barrierWebK(e);
     const s = k > 0 ? { ...s0, hp: Math.ceil((s0.hp ?? 1) * (1 + k)), turns: s0.turns + Math.round(3 * k), r: s0.shape === 'cage' ? (s0.r ?? 1) + (laps >= (W.radiusAtLaps ?? Infinity) ? 1 : 0) : s0.r } : s0;
-    const squeeze = k >= (W.squeezeFrom ?? Infinity) ? (W.squeezePer ?? 0) * k : 0;
+    const snare = s.shape === 'cage' && k >= (W.bindFrom ?? Infinity) ? Math.min(W.bindMax ?? 1, (W.bindPer ?? 0) * k) : 0;   // 中にいると、足をとられる確率（2026-12-29：前は、毎ターン我慢が減っていた）
     const tiles = this.barrierTiles(e, s);
     if (!tiles.length) return false;
     const th = this.theme(e);
     const list = this.barriers();
+    const waits = barrierWaits(e, this.exp.hero, s, tiles);
+    const last = Math.max(...waits), now = nowSec() + (this.leadSec ?? 0);
     for (const [i, t] of tiles.entries()) {
       const old = list.findIndex((b) => b.x === t.x && b.y === t.y);
       if (old >= 0) list.splice(old, 1);
-      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain),
-        ...(s.shape === 'cage' ? { cx: this.exp.hero.tx, cy: this.exp.hero.ty, cr: (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0), squeeze } : {}) });   // 囲いの中心と半径（中にいるかを見る）・締めつけ
+      list.push({ x: t.x, y: t.y, rise: now + waits[i], turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: th.main, sub: th.glow, label: s.label ?? '', heartCage: Boolean(s.heartCage), untilOwnerDies: Boolean(s.untilOwnerDies || s.chain), chain: Boolean(s.chain),
+        ...(s.shape === 'cage' ? { cx: this.exp.hero.tx, cy: this.exp.hero.ty, cr: (s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0), snare } : {}) });   // 囲いの中心と半径（中にいるかを見る）・足をとられる確率
       const p = this.body({ tx: t.x, ty: t.y });
-      this.fx({ type: 'glyph', delay: 0.04 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
+      this.fx({ type: 'glyph', delay: waits[i], x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: th.glow, r: 28, life: 0.7 });
     }
-    this.barrierFx?.(e, s, tiles);   // 結界の演出と音（2026-12-01。combatSkillKind.js）
+    this.barrierFx?.(e, s, tiles, waits);   // 結界の演出と音（2026-12-01。combatSkillKind.js）
     this.mirrorBarrier(e, s, tiles);   // 大娼館：鏡のそばなら、結界が鏡に映ってもう 1 組
     if (k >= 0.3) {
       const hb0 = this.body(this.exp.hero);
-      this.fx({ type: 'callout', delay: 0.7, x: hb0.x, y: this.head(this.exp.hero).y - 110, text: `ウェブで強くなった結界（硬さ ${s.hp}・${s.turns} ターン${squeeze ? '・締めつける' : ''}）`, color: th.main, size: 16, life: 2.0 });
+      this.fx({ type: 'callout', delay: 0.7, x: hb0.x, y: this.head(this.exp.hero).y - 110, text: `ウェブで強くなった結界（硬さ ${s.hp}・${s.turns} ターン${snare ? '・足をとられる' : ''}）`, color: th.main, size: 16, life: 2.0 });
     }
     const hb = this.body(this.exp.hero);
     const what = s.shape === 'cage' ? '囲まれた' : s.shape === 'line' ? '道をふさがれた' : '退路をふさがれた';
-    this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `${s.label ? `「${s.label}」の結界に、` : '結界に、'}${what}`, color: th.main, size: 20, life: 1.8 });
-    this.emit('se', { id: 'lockClick', tx: this.exp.hero.tx, ty: this.exp.hero.ty, delay: 0.2 });
+    if (!this.calmCast) this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(this.exp.hero).y - 80, text: `${s.label ? `「${s.label}」の結界に、` : '結界に、'}${what}`, color: th.main, size: 20, life: 1.8 });
+    this.emit('se', { id: 'lockClick', tx: this.exp.hero.tx, ty: this.exp.hero.ty, delay: 0.1 + last });   // 最後の 1 枚が立って、閉じる
     this.emit('log', 'barrierSet', { name: e.name, count: tiles.length, turns: s.turns });
     return true;
   },
@@ -239,7 +254,7 @@ export const gimmickMethods = {
     if (!extra.length) return 0;
     const from = this.body({ tx: key.x, ty: key.y });
     for (const t of extra) {
-      list.push({ x: t.x, y: t.y, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: '#c9b8ff', sub: '#ffffff', label: '鏡の結界', untilOwnerDies: Boolean(s.untilOwnerDies), mirrorKey: key.k });
+      list.push({ x: t.x, y: t.y, rise: nowSec() + (this.leadSec ?? 0) + 0.6, turns: s.turns, hp: s.hp ?? 1, maxHp: s.hp ?? 1, owner: e.id, color: '#c9b8ff', sub: '#ffffff', label: '鏡の結界', untilOwnerDies: Boolean(s.untilOwnerDies), mirrorKey: key.k });
       this.fx({ type: 'flow', from: { x: from.x, y: from.y - 30 }, to: this.body({ tx: t.x, ty: t.y }), shapes: ['heartLine', 'star'], colors: ['#c9b8ff', '#ffffff'], count: 4, life: 0.35, spanSec: 0.15, arc: 20, size: [4, 7] });
     }
     const hb = this.body(hero);
@@ -429,19 +444,15 @@ export const gimmickMethods = {
     const alive = (id) => this.exp.units.some((u) => u.id === id && u.kind === 'enemy' && u.hp > 0);
     // 結界：時間で消える
     const bs = this.barriers();
-    // ウェブが進んだ子の囲い：中にいると、毎ターン締めつけられる（果てない。2026-11-29）
+    // ウェブが進んだ子の囲い：中にいると、ときどき足をとられる（2026-11-29 は我慢が減っていた。2026-12-29：結界は、我慢も経験値も減らさない）
     if (!busy) {
-      const sq = bs.filter((b) => b.squeeze > 0 && b.cr != null && Math.max(Math.abs(hero.tx - b.cx), Math.abs(hero.ty - b.cy)) < b.cr);
-      const per = sq.length ? Math.max(...sq.map((b) => b.squeeze)) : 0;
-      if (per > 0) {
-        const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-        const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * per * this.defMul()), this.hs.mp - keep));
-        if (loss > 0) {
-          this.hs.mp -= loss;
-          const hb = this.body(hero);
-          this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${loss}`, style: 'mp' });
-          this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '結界が、締めつける……', color: sq[0].color ?? '#ff4fa3', size: 16, life: 1.2 });
-        }
+      const sn = bs.filter((b) => b.snare > 0 && b.cr != null && Math.max(Math.abs(hero.tx - b.cx), Math.abs(hero.ty - b.cy)) < b.cr);
+      const p = sn.length ? Math.max(...sn.map((b) => b.snare)) : 0;
+      if (p > 0 && !this.conditions.has('footTamed') && Math.random() < p) {
+        const hb = this.body(hero), foot = this.spot(hero.tx, hero.ty), c = sn[0].color ?? '#ff4fa3';
+        this.handleEvents(this.conditions.addStatus('footTamed', 1), this.ownerOf?.(sn[0].owner) ?? null, null);
+        this.fx({ type: 'ring', x: foot.x, y: foot.y, r: 90, r1: 26, shrink: true, squash: 0.45, color: c, width: 4, alpha: 0.85, life: 0.6 });
+        this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '結界に、足をとられた……', color: c, size: 16, life: 1.2 });
       }
     }
     for (const b of bs) b.turns -= 1;

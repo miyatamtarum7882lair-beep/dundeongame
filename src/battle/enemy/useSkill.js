@@ -15,6 +15,7 @@ import { SKILL_STAGES } from '../../data/skillStages.js';
 import { finisherStage } from '../../data/finisherStyles.js';
 import { LAYERED_KISS, KISS_SE } from '../../data/kissSounds.js';
 import { DEFEAT_SKILLS } from '../../data/defeatSkills.js';
+import { isIndirect } from '../../data/indirectSkills.js';
 
 // 押し当ての型（2026-12-15）：押し当て終わりに一時状態が付く（SOFT）・拍ごとに沈み込む（SINK）
 const SOFT_MOTIONS = new Set(['press', 'smother', 'grind', 'sandwich', 'suck', 'squish', 'sit', 'tread', 'milk', 'bounce', 'yusa']);
@@ -30,6 +31,7 @@ export const enemySkillMethods = {
     if (!def) return;
     // おかわりの誘いの最中は、ほかの子の技は届かない（構えていた技も取りやめる）
     if (this.encore && e !== this.encore.unit) return;
+    if (isIndirect(skillId)) { this.indirectCast(e, skillId, def, ctx); return; }   // 分身・領域・結界など、直接は攻めない技（2026-12-29。combatIndirect.js）
     // 溜め（2026-11-30。combatEscalation.js）：大技・育った技は、溜めてから当たる。動いても・よけても外れない
     const charge = this.escalateCharge?.(e, skillId, def, ctx) ?? null;
     if (!(ctx && 'charge' in ctx)) ctx = { ...(ctx ?? {}), charge };

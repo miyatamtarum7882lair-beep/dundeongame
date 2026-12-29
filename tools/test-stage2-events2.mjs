@@ -114,7 +114,14 @@ for (const [id, sk] of [['hipThief', 'hthHame'], ['soleImp', 'soleSalon'], ['sex
   assert.ok(e.eventZone.tiles.length >= 4, '客席が光る');
   // 客席の外では、誘ってこない
   // 客席の外へ（湧いた場所によっては、はじめから客席の中にいることがある）
-  { const far = exp.freeNear(e.tx + 6, e.ty); if (far && Math.max(Math.abs(far.x - e.tx), Math.abs(far.y - e.ty)) > 3) hero.moveTo(far.x, far.y); }
+  //   床の全部から探す（2026-12-30。前は、決まった 1 か所の近くだけを見ていたので、床の形によっては、客席に立ったままだった）
+  {
+    const away = (q) => Math.max(Math.abs(q.x - e.tx), Math.abs(q.y - e.ty)), seats = new Set(e.eventZone.tiles.map((q) => `${q.x},${q.y}`)), out = [];
+    for (let y = 0; y < exp.map.h; y++) for (let x = 0; x < exp.map.w; x++) if (exp.map.isWalkable(x, y) && !exp.unitAt(x, y) && !seats.has(`${x},${y}`) && away({ x, y }) > 3) out.push({ x, y });
+    const far = out.sort((a, b) => away(a) - away(b))[0];
+    assert.ok(far, '客席の外のマスがある');
+    hero.moveTo(far.x, far.y);
+  }
   kit('sexyBunny').act.call(c, e);
   assert.equal(e.gev.phase, 'open', `客席の外（${e.gev.phase}・距離 ${Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))}）`);
   const seat = e.eventZone.tiles.filter((q) => !exp.unitAt(q.x, q.y)).sort((a, b) => Math.max(Math.abs(b.x - e.tx), Math.abs(b.y - e.ty)) - Math.max(Math.abs(a.x - e.tx), Math.abs(a.y - e.ty)))[0];

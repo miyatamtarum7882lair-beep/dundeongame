@@ -79,8 +79,10 @@ export const SYSTEMS = {
     //   どちらも、我慢を drainMul 倍吸う。syncChance：撃つ子がいると、反対側の子が合わせて構える（予告「挟み撃ち」が出る）
     cross: { windowSec: 1.2, syncChance: 0.45, earMul: 4, drainMul: 2, markScale: 1.4, spill: 3 } },
   // 結界を張る子のウェブ（2026-11-29。combatGimmick.placeBarrier）：k = 開いたノードの割合 × openK ＋ 回り終えた周 × lapK（max まで）
-  //   結界の硬さ ×(1 + k)・続くターン +3k・radiusAtLaps 周から囲いの輪 +1・squeezeFrom から、囲いの中にいると毎ターン我慢 -squeezePer × k（果てない）
-  barrierWeb: { openK: 1, lapK: 0.4, max: 4, radiusAtLaps: 3, squeezeFrom: 0.6, squeezePer: 0.008 },
+  //   結界の硬さ ×(1 + k)・続くターン +3k・radiusAtLaps 周から囲いの輪 +1・k が bindFrom を超えたら、囲いの中にいると毎ターン bindPer × k の確率で足をとられる（bindMax まで。2026-12-29：前は、我慢が減っていた）
+  barrierWeb: { openK: 1, lapK: 0.4, max: 4, radiusAtLaps: 3, bindFrom: 0.6, bindPer: 0.12, bindMax: 0.45 },
+  // 直接は攻めない技（2026-12-29。data/indirectSkills.js・battle/combatIndirect.js）：使ったあと、この数のターンは、同じ技を選ばない（種類ごと）
+  indirect: { cooldown: { clone: 3, swap: 3, domain: 6, barrier: 5, place: 4, call: 5, stance: 3, bless: 5 } },
   // 敵の意地悪な作戦（2026-11-29。battle/combatScheme.js）
   //   finishAt：我慢がこの割合以下で、こぼれのとどめ（こぼれ技 ×finishMul・ほかの技と拘束 ×finishOtherMul）
   //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）

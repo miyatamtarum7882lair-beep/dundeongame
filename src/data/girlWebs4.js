@@ -23,7 +23,7 @@ const LIMITS = {
   'order.sec': { min: 2 }, 'order.obeyMp': { min: 0 },
   'melt.bindAt': { min: 20 }, 'melt.feastMax': { max: 3 }, 'craze.max': { min: 40 },
   'back.warnSec': { min: 0.8 }, 'love.attackCut': { max: 0.9 }, 'depend.healCutAtMax': { max: 0.95 }, 'depend.healRate': { min: 0.03 },
-  'absorb.hitChance': { max: 0.9 }, 'absorb.bindChance': { max: 1 }, 'absorb.cageEverySec': { min: 1 },
+  'absorb.hitChance': { max: 0.9 }, 'absorb.bindChance': { max: 1 }, 'absorb.cageHitMul': { max: 4 }, 'potion.steamDensity': { max: 20 },
   'ear.shake': { max: 8 }, 'ear.mpRate': { max: 0.08 }, 'ear.everyMul': { min: 0.5 },
   'cling.attackCut': { max: 0.85 }, 'cling.bigAfter': { min: 1 }, 'bet.everyTurns': { min: 6 }, 'bet.winMp': { min: 0.05 }
 };
@@ -57,13 +57,13 @@ export const WCH_TREE = web('witchSuccubus', { charm: '谷間の道', cruel: '�
   cruel: [
     N('濃い媚薬', '媚薬 1 つで下がる我慢の最大値 ×1.5', cfgMul('potion.mpMaxCut', 1.5)),
     N('煮詰め', '媚薬入りの雫が、湯気になるまで +4 秒（長く足もとに残る）', cfgAdd('potion.steamSec', 4)),
-    N('湯気の毒', '湯気のそばで削れる我慢 ×2', cfgMul('potion.steamRate', 2)),
+    N('湯気の毒', '湯気のそばで濃くなる量 ×2', cfgMul('potion.steamDensity', 2)),
     N('大釜', '媚薬の大釜・淫夢の玉座の吸う量 ×1.2。絶頂の瞬間の吸い上げ ×1.25', skillMul(['wchUlt', 'wchCenter'], 1.2), mul('climaxDrain', 1.25)),
     N('媚薬の主', '胸の技で、必ず雫がこぼれる', cfgSet('spill.chance', 1))
   ],
   tease: [
     N('甘い唾液', '舌の呪文が当たると、半分の確率で見とれる（1 ターン）', onHit(['wchLick'], 'gazeLocked', 1, 0.5)),
-    N('ねっとり舌', '舌の呪文・媚薬の通り道・誘いの吸う量 ×1.3', skillMul(['wchLick', 'wchRoad', 'wchAsk'], 1.3)),
+    N('ねっとり舌', '舌の呪文・誘いの吸う量 ×1.3', skillMul(['wchLick', 'wchAsk'], 1.3)),
     N('媚薬の香り', '谷間の技が当たると、3 割の確率で吸われやすくなる（2 ターン）', onHit(['wchHug', 'wchBig'], 'weakExposed', 2, 0.3)),
     N('媚薬漬け', '媚薬の重なりの上限 +2', cfgAdd('potion.stackMax', 2)),
     N('甘い中毒', '吸う量 ×1.15・絶頂の瞬間 ×1.1', mul('drain', 1.15), mul('climaxDrain', 1.1))
@@ -218,7 +218,7 @@ export const PLD_TREE = web('pleadBunny', { charm: '指先の道', cruel: 'ア�
   cruel: [
     N('いじらしさ', '断ったときの「行かないで」の結界 +3 ターン', cfgAdd('plead.barrierTurns', 3)),
     N('上目づかい', 'おねだりが当たると、半分の確率で見とれる（1 ターン）', onHit(['pldPlead'], 'gazeLocked', 1, 0.5)),
-    N('涙目', '「行かないで」の吸う量 ×1.4', skillMul(['pldStay'], 1.4)),
+    N('涙目', 'おねだり・さいごのおねだりの吸う量 ×1.2', skillMul(['pldPlead', 'pldBig'], 1.2)),
     N('もっと', 'お願いの段が高いほど、吸う量が増える（5 段で ×1.4）', meterDrain('pleadBunny.plead', 0.4, 5)),
     N('断れない子', 'おねだり・「行かないで」が当たると、4 割の確率で吸われやすい（2 ターン）', onHit(['pldPlead', 'pldStay'], 'weakExposed', 2, 0.4))
   ],
@@ -334,8 +334,8 @@ export const GOO_TREE = web('gooGirl', { charm: '粘液の道', cruel: 'サキ�
     N('とろける檻', '粘液の檻が、1.5 倍の速さで満ちる', flag('goo.r1')),
     N('固い膜', '粘液の檻を壊すのに、1 回多く叩く', flag('goo.r2')),
     N('底なし', '体の中のノードの上限 +1', flag('goo.r3')),
-    N('飲みこみ上手', '檻の中でノードを吸い込む間隔 ×0.75。絶頂の瞬間 ×1.25', cfgMul('absorb.cageEverySec', 0.75), mul('climaxDrain', 1.25)),
-    N('待ちぶせ', '粘液の檻の吸う量 ×1.3', skillMul(['gooCage', 'gooSig'], 1.3))
+    N('飲みこみ上手', '満ちた檻の中で、技が当たったときに吸い込む確率 ×1.5。絶頂の瞬間 ×1.25', cfgMul('absorb.cageHitMul', 1.5), mul('climaxDrain', 1.25)),
+    N('待ちぶせ', '看板の技の吸う量 ×1.4', skillMul(['gooSig'], 1.4))
   ],
   tease: [
     N('吐き出さない', '叩かれても、ノードを吐き出す確率 ×0.5', flag('goo.t1')),
@@ -384,7 +384,7 @@ export const CAS_TREE = web('casinoBunny', { charm: '勝負の胸の道', cruel:
     N('上乗せ', '賭け金の上乗せの吸う量 ×1.4', skillMul(['casRaise'], 1.4))
   ],
   tease: [
-    N('勝負の札', '勝負の札・ひと勝負の吸う量 ×1.3', skillMul(['casSig', 'casBet'], 1.3)),
+    N('勝負の札', '勝負の札の吸う量 ×1.4', skillMul(['casSig'], 1.4)),
     N('もう一回だけ', '誘いが当たると、半分の確率で吸われやすい（2 ターン）', onHit(['casAsk'], 'weakExposed', 2, 0.5)),
     N('大勝負', '賭けに負けたときの倍率 +0.5', cfgAdd('bet.loseMul', 0.5)),
     N('胸でお支払い', '胸でお支払い（拘束）の吸う量 ×1.3', skillMul(['casBind'], 1.3)),

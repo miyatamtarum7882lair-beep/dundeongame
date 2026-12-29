@@ -296,7 +296,7 @@ export function stage3Skills(girlId) {
 export const STAGE3_GIRL_CFG = {
   witchSuccubus: {
     spill: { chance: 0.6, units: 2 },        // 胸の技が当たると、chance で経験値の雫が units 個こぼれる
-    potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamRate: 0.01 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 我慢の最大値の steamRate）
+    potion: { stackMax: 5, mpMaxCut: 0.04, drainUp: 0.06, steamSec: 6, steamDensity: 5 }   // 媚薬：1 つごとに我慢の最大値 -mpMaxCut・吸われる量 +drainUp。雫は steamSec 秒で湯気に（湯気の中、毎秒 steamDensity ずつ濃くなる）
   },
   // throw（2026-11-29）：speedTiles を半分に（着くまで 2 倍）。当たると hitMul 倍・まき散らし spill つぶん。
   //   連続で当たる（streakSec 秒のうち・外れると切れる）ほど：吸う量 +streakPer・まき散らし（2 回ごと +1）・3 連で魅了・4 連で目が離せない・5 連から吸われやすい
@@ -315,7 +315,7 @@ export const STAGE3_GIRL_CFG = {
   pamperOnee: { depend: { heal: 15, hit: 3, healCutAtMax: 0.5, lonelyPerSec: 0.004, healRate: 0.15 } },
   shrinkWitch: { shrink: { turns: 3, drainUp: 0.3, barrierHits: 2 } },
   // swamp（2026-11-29）：通った道が沼になる（turns ターン・maxTiles マスまで）。踏むと stuckChance で足を取られ（動けない 1 ターン）、我慢 -mpRate。沼の上にいると、ターンごとに -mpRate
-  gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3 }, swamp: { turns: 6, maxTiles: 30, stuckChance: 0.5, mpRate: 0.02 } },
+  gooGirl: { absorb: { hitChance: 0.25, bindChance: 0.5, spitChance: 0.25, max: 5, cageFillSec: 4, cageEverySec: 3, cageHitMul: 2, cageDensity: 10 }, swamp: { turns: 6, maxTiles: 30, stuckChance: 0.5, density: 8 } },
   clingBunny: { cling: { attackCut: 0.4, perTurnMp: 0.02, shakeMp: 0.08, bigAfter: 5 } },
   // 賭けの種類（2026-11-28）：カジノの館に入るたび、くじで 1 つ（combatDistrict.districtSetup → run.casinoBet）
   //   win：勝つ確率（勝ち越し 1 回ごとに -streakDrop。下限 0.15）／winMul：勝ったときに戻る我慢の倍率／loseMul：負けたときに払う量の倍率

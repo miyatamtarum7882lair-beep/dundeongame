@@ -150,7 +150,7 @@ export const SWEET_TREE = {
     { name: '見守り', desc: '行動が賢くなる：安心が低いうちは近づかずに見守り、安心が溜まってから一気に詰める', effects: [flag('sweet.ai'), mul('drain', 1.15)] }
   ],
   tease: [
-    { name: '偽の休憩所', desc: '「偽の休憩所」を覚える（回復できそうに見えて、座りこむと吸われる）', effects: [skill('sweetSpot'), mul('drain', 1.1)] },
+    { name: '偽の休憩所', desc: '「偽の休憩所」を覚える（回復できそうに見えて、座りこむと動けない）', effects: [skill('sweetSpot'), mul('drain', 1.1)] },
     { name: '消えない安心', desc: '安心が下がる速さが半分。安心が高いほど、どの技も強い（×1.3 まで）', effects: [flag('sweet.slow'), flag('sweet.soft'), mul('drain', 1.1)] },
     { name: '早めの付け込み', desc: '付け込みが、安心 70 から始まる', effects: [flag('sweet.early')] },
     { name: 'やさしい嘘', desc: '断られても、安心があまり下がらない', effects: [flag('sweet.lie'), mul('climaxDrain', 1.2)] },

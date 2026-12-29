@@ -12,6 +12,7 @@ import { AUDIO } from './balance/audio.js';
 import { EXPLORE } from './balance/explore.js';
 import { DISPLAY } from './balance/display.js';
 import { DEFENSE } from './balance/defense.js';
+import { withoutHits } from './indirectSkills.js';
 /** ステージ 1 の作り直し（data/stage1Rework.js）を、girls.<子> に重ねる（凍らせる前に） */
 function withStage1Rework(b) {
   for (const [id, cfg] of Object.entries(STAGE1_REWORK_CFG)) b.girls[id] = { ...(b.girls[id] ?? {}), ...cfg };
@@ -24,6 +25,7 @@ function deepFreeze(obj) {
   return Object.freeze(obj);
 }
 
-export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE }));
+// 直接は攻めない技（分身・領域・結界 など。2026-12-29）は、我慢も経験値も減らさない：当たりの数値を取り除く
+export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE, skills: withoutHits(BATTLE.skills) }));
 
 export default B;

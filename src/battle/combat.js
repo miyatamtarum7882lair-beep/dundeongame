@@ -112,6 +112,7 @@ import { lewdAllyMethods } from './combatLewdAlly.js';
 import { allyBanterMethods } from './combatAllyBanter.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { skillKindMethods } from './combatSkillKind.js';
+import { indirectMethods } from './combatIndirect.js';   // 直接は攻めない技：分身・領域など（2026-12-29）
 import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
 import { domainMethods } from './combatDomain.js';
@@ -674,6 +675,7 @@ mixin(Combat,
   lewdAllyMethods,
   allyBanterMethods,
   skillKindMethods,
+  indirectMethods,
   bigBodyMethods,
   gearMethods,
   domainMethods,

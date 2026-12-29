@@ -82,7 +82,7 @@ const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.direc
   assert.ok(mid.length >= 1 && mid.length <= B.multiHit.maxPerSkill, `途中で一時状態（${mid.join(",")}）`);
   assert.equal(new Set(mid).size, mid.length, '同じ技の中で、同じものは 2 度付けない');
 }
-// ---- 演出だけで、吸いもデバフも無かった技（構え・罠）：吸って、一時状態が付く ----
+// ---- 構え・罠：一時状態は付くが、我慢も経験値も減らない（2026-12-29。直接は攻めない技。data/indirectSkills.js） ----
 {
   for (const [sp, id] of [['hipOnee', 'hoStance'], ['hipThief', 'hthTrap']]) {
     const t = setup();
@@ -92,7 +92,7 @@ const play = (c) => { for (let i = 0; i < 600 && c.director.busy(); i++) c.direc
     const mp0 = t.c.hs.mp;
     withRandom(0.1, () => t.c.useSkill(e, id, {}));
     play(t.c);
-    assert.ok(t.c.hs.mp < mp0 && pulses > 0, `${id}：吸う`);
+    assert.ok(t.c.hs.mp === mp0 && pulses === 0, `${id}：吸わない`);
     assert.ok(t.c.save.currentRun.heroStatus?.statuses?.length || t.c.conditions.run.statuses.length, `${id}：一時状態`);
   }
 }

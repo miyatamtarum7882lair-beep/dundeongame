@@ -3,7 +3,7 @@
 //   もみくちゃの狐（bustFox）：分身の術で、主人公の前後左右に分身。分身を叩くと、胸に弾き返されて雫がこぼれ、分身が拾う。
 //     分身もみくちゃ（こぼれ拘束）は、まわりの分身の数だけ強い。谷間の迷子：主人公の向きを変えて、背中を分身に向けさせる。
 //     得意技「四方もみくちゃ」は、分身が 3 体のとき
-//   牡丹の狐（peonyFox）：分身の行列（看板の攻めを使うと、後ろに分身が 2 体並ぶ）。身代わり：叩かれると、近くの分身と入れ替わる
+//   牡丹の狐（peonyFox）：分身の行列（後ろに分身が 2 体並ぶ）。牡丹の庭（領域）。身代わり：叩かれると、近くの分身と入れ替わる
 //     （叩いたのは分身。こぼれる）。行列の囲い（こぼれ拘束）のあいだ、分身がまわりの雫を拾い集める
 //   千年の狐（oldFox）：化かしの分身。分身の狐火は偽物（当たっても何も起きない）。入れ替え：主人公と分身の位置を入れ替える
 //     （着いた先は、本体の目の前）。化かしの宝箱：触れると、分身に囲まれる。しっぽ（girlMeters 'oldFox.tails'。5〜9）：
@@ -12,6 +12,7 @@ import { webCfg } from '../../skillTree.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { reachOk } from '../../../dungeon/levels.js';
+import { nowSec } from '../../../core/util.js';
 import { pick, addMeter } from '../common.js';
 import { clonesOfFox, isFoxClone, foxMain, spawnFoxClone, aroundHero, clonesPick, vanishClones } from './foxClones.js';
 import { foxDoomTurnEnd, foxDoomDamaged } from './foxDoom.js';
@@ -98,23 +99,57 @@ export const bustFoxKit = {
 
 // ---------------- 牡丹の狐 ----------------
 const PF = 'peonyFox';
+/** 身代わり（pfDecoy。2026-12-29）：いた所に分身を残して、となりの空いたマスへ、すべり出る。分身がいっぱいなら、近くの分身と入れ替わる */
+function leaveShade(c, e, K) {
+  const hero = c.exp.hero;
+  const near = (u) => chebyshev(u.tx, u.ty, e.tx, e.ty);
+  if (clonesOfFox(c, e).length >= (K.max ?? 4)) {
+    const cl = clonesOfFox(c, e).sort((a, b) => near(a) - near(b))[0];
+    if (cl) c.girlSwap(e, cl);
+    return;
+  }
+  const old = { x: e.tx, y: e.ty };
+  const free = (c.freeTilesAround?.(old.x, old.y, 1, 2, true) ?? []).filter((t) => reachOk(c.exp.map, old.x, old.y, t.x, t.y));
+  const to = free.filter((t) => chebyshev(t.x, t.y, hero.tx, hero.ty) <= 3);
+  const list = to.length ? to : free;
+  const t = list[Math.floor(Math.random() * list.length)];
+  if (!t) return;
+  e.moveTo(t.x, t.y);
+  e.fromX = t.x; e.fromY = t.y;
+  e.glide = null;
+  const u = spawnFoxClone(c, e, { at: old, hpMul: K.hpMul, max: K.max });
+  if (u) u.enter = { how: 'none' };   // 分身は、はじめからそこにいた姿で。動くのは、本体のほう
+  if (c.exp.map.isVisible?.(t.x, t.y)) e.appearFx = { at: nowSec(), dur: 0.7, color: c.theme(e).main, kind: 'split', from: old };
+  c.exp.refresh?.();
+}
 export const peonyFoxKit = {
   id: PF,
   ...common(PF),
 
-  /** 看板の攻め（分身の行列）：後ろに分身が並ぶ */
-  setupCast(e, skillId, ok) {
-    if (skillId !== 'pfSig' || isFoxClone(e)) return;
-    const d = e.dir ?? { dx: 0, dy: 1 };
-    for (let i = 1; i <= (cfg(this, PF).parade ?? 2); i++) spawnFoxClone(this, e, { at: { x: e.tx - d.dx * i, y: e.ty - d.dy * i }, hpMul: cfg(this, PF).hpMul, max: cfg(this, PF).max });
-    this.speak(e, pick(STAGE4_DIALOGUE[PF].sys.parade));
+  skillHit(e, pl) {
+    if (isFoxClone(e)) return;
+    const K = cfg(this, PF);
+    // 分身の行列：後ろに分身が並ぶ
+    if (pl.skillId === 'pfSig') {
+      const d = e.dir ?? { dx: 0, dy: 1 };
+      for (let i = 1; i <= (K.parade ?? 2); i++) spawnFoxClone(this, e, { at: { x: e.tx - d.dx * i, y: e.ty - d.dy * i }, hpMul: K.hpMul, max: K.max });
+      this.speak(e, pick(STAGE4_DIALOGUE[PF].sys.parade));
+    }
+    if (pl.skillId === 'pfDecoy') leaveShade(this, e, K);
+    // 牡丹の庭（2026-12-29）：中では、彼女の吸う量が増え、花にまぎれて、身代わりが出やすい
+    if (pl.skillId === 'pfGarden') this.domainPlace(e, 'garden', { r: K.gardenR ?? 2, turns: K.gardenTurns ?? 6, label: '牡丹の庭', color: '#ff8fb0' });
+  },
+
+  drainMul(e) {
+    return !isFoxClone(e) && this.heroDomain?.('garden') ? cfg(this, PF).gardenDrain ?? 1.2 : 1;
   },
 
   /** 身代わり：叩かれると、近くの分身と入れ替わる（叩いたのは分身。こぼれる） */
   defendSelf(e) {
     if (isFoxClone(e)) return null;
     const cl = clonesOfFox(this, e).find((u) => chebyshev(u.tx, u.ty, e.tx, e.ty) <= 2);
-    if (!cl || Math.random() >= (cfg(this, PF).decoyChance ?? 0.35)) return null;
+    const garden = this.domainsAt?.(e.tx, e.ty, 'garden')?.length ? cfg(this, PF).gardenDecoy ?? 2 : 1;   // 牡丹の庭の中では、花にまぎれる
+    if (!cl || Math.random() >= (cfg(this, PF).decoyChance ?? 0.35) * garden) return null;
     this.girlSwap(e, cl);
     const b = this.body(cl);
     this.fx({ type: 'burst', x: b.x, y: b.y - 20, shapes: ['heart', 'petal'], colors: ['#ff8fb0', '#ffffff'], count: 12, speed: [30, 100], size: [3, 7], life: 0.6 });
@@ -136,6 +171,8 @@ export const peonyFoxKit = {
     const n = clone ? 0 : clonesOfFox(this, e).length;
     for (const a of actions) {
       if (a.skillId === 'pfSig') a.weight = clone ? 0 : n < (cfg(this, PF).max ?? 4) ? a.weight * (n ? 2 : 5) : 0;   // 2026-12-02：分身がいないうちは、まず行列（×5）
+      if (a.skillId === 'pfDecoy' && clone) a.weight = 0;
+      if (a.skillId === 'pfGarden' && (clone || this.heroDomain?.('garden'))) a.weight = 0;
       if (a.skillId === 'pfBig' || a.skillId === 'pfUlt' || a.skillId === 'pfCenter') a.weight = clone ? 0 : a.weight;
       if (a.skillId === 'pfParade') a.weight *= 1 + 0.5 * n;
     }

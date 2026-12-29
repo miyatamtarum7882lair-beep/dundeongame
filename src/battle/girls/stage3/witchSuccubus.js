@@ -54,21 +54,21 @@ export const witchKit = {
       if (list.length) this.emit('log', 'girlNote', { text: `${e.name}の舌の呪文で、こぼれた経験値 ${list.length} つが媚薬入りになった（踏むと戻るが、媚薬が溜まる。しばらくすると、湯気になって消える）` });
       sayLater(this, e, 0.3, pick(SYS.lick));
     }
-    // 媚薬の通り道：雫が無ければこぼさせて媚薬にし、そのマスだけ空けて囲む
+    // 媚薬の通り道：主人公を囲み、近くの雫のある向きだけ空けておく（雫は、媚薬入りになる）。
+    //   2026-12-29：雫が無くても、こぼさせない（空けるのは、歩ける向きのどれか 1 つ）。前は、囲いが大きくなってから、空けたはずのマスが、ふさがっていた
     if (skillId === 'wchRoad' && !this.bound) {
       const hero = this.exp.hero;
-      let near = this.spills().filter((s) => s.kind === 'exp' && chebyshev(s.x, s.y, hero.tx, hero.ty) === 1);
-      if (!near.length) {
-        this.spillFrom(e, 1, { label: '経験値が、足元にこぼれた', near: true });
-        near = this.spills().filter((s) => s.kind === 'exp' && chebyshev(s.x, s.y, hero.tx, hero.ty) === 1);
-      }
+      const near = this.spills().filter((s) => s.kind === 'exp' && chebyshev(s.x, s.y, hero.tx, hero.ty) <= 2 && (s.x !== hero.tx || s.y !== hero.ty));
       brew(this, near.filter((s) => !s.potion));
-      const exclude = new Set(near.map((s) => `${s.x},${s.y}`));
-      if (near.length) this.placeBarrier(e, { shape: 'cage', r: 1, turns: 6, hp: 1, label: '媚薬の通り道', exclude });
+      const m = this.exp.map;
+      const open = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && m.isWalkable(hero.tx + dx, hero.ty + dy) && m.isWalkable(hero.tx + 2 * dx, hero.ty + 2 * dy)) open.push([dx, dy]);
+      const gaps = near.map((s) => [Math.sign(s.x - hero.tx), Math.sign(s.y - hero.ty)]);
+      this.placeBarrier(e, { shape: 'cage', r: 1, turns: 6, hp: 1, label: '媚薬の通り道', gaps: gaps.length ? gaps : open.length ? [open[Math.floor(Math.random() * open.length)]] : [] });
     }
   },
 
-  /** リアルタイム：媚薬入りの雫は、時間で湯気に。湯気のまわりでは、我慢がじわじわ削れる */
+  /** リアルタイム：媚薬入りの雫は、時間で湯気に。湯気のまわりでは、体が熱くなって、経験値が濃くなる（2026-12-29：前は、我慢が減っていた） */
   realtime(dt) {
     const C = cfg(this).potion;
     const T = this.B.tile.size;
@@ -86,19 +86,11 @@ export const witchKit = {
       this.fx({ type: 'burst', ...this.spot(s.x, s.y), shapes: ['dot', 'heart'], colors: ['#ff9fd0', '#ffffff'], count: 14, speed: [10, 50], size: [6, 12], life: 1.6, gravity: -50, glow: true });
       this.exp.refresh?.();
     }
-    // 湯気：まわり 1 マスにいると、毎秒 我慢の最大値の steamRate
+    // 湯気：まわり 1 マスにいると、毎秒 steamDensity ずつ濃くなる
     const hero = this.exp.hero;
     if (!hero || this.bound || this.defeated || this.climax.isClimax()) return;
     const inSteam = this.exp.witchSteam.some((m) => chebyshev(m.x, m.y, hero.tx, hero.ty) <= 1);
-    if (!inSteam) { this.witchSteamCarry = 0; return; }
-    this.witchSteamCarry = (this.witchSteamCarry ?? 0) + this.hs.maxMp * C.steamRate * dt * this.defMul({ soft: true });
-    const lose = Math.min(this.mpRoom(), this.afterglowCut(Math.floor(this.witchSteamCarry)));
-    if (lose > 0) {
-      this.witchSteamCarry -= lose;
-      this.hs.mp -= lose;
-      const hb = this.body(hero);
-      this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `我慢 -${lose}`, style: 'mp' });
-    }
+    if (inSteam) this.addDensity(C.steamDensity * dt);
   },
 
   /** 絶頂した：媚薬が溜まったままなら、負けの証「媚薬漬け」 */

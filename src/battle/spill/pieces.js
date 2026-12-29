@@ -1,6 +1,7 @@
 // File: src/battle/spill/pieces.js
 // 経験値のほかに、こぼれる物：能力・スキル・勇者のウェブの点
 import { isSpillSkill } from '../../data/spillSkills.js';
+import { isIndirect } from '../../data/indirectSkills.js';
 import { webSpillSkills, webSpillAdd, treeLap, lapsDone } from '../skillTree.js';
 import { S, flag, ownedHeroNodes, ALL_STAT_KINDS, SPILL_LOOK } from './common.js';
 import { RUN_SKILLS_BY_ID } from '../../data/runSkills.js';
@@ -17,7 +18,7 @@ import { pick } from '../../core/util.js';
 export const spillPieceMethods = {
   /** こぼれ技か（数値で決まっているもの・こぼれ拘束・ウェブの外周でこぼれ技になったもの） */
   spillSkillOf(e, skillId) {
-    if (!skillId) return false;
+    if (!skillId || isIndirect(skillId)) return false;   // 直接は攻めない技は、こぼさせない（2026-12-29）
     if (this.bodyBurstSpill?.(e)) return true;   // はち切れたあと（2026-12-01。combatBigBody.js）：どの技もこぼれ技
     if (isSpillSkill(skillId)) return true;
     return Boolean(e?.speciesId && webSpillSkills(this.p, e.speciesId, this.B).has(skillId));

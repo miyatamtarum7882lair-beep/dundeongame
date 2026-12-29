@@ -233,6 +233,24 @@ export function drawBeam(g, it, t) {
   g.restore();
 }
 
+/**
+ * 光の柱・光の糸（2026-12-29）：from から to へ、やわらかい光の帯。予告線（telegraph）とちがって、矢じりも山形も、明滅も無い
+ *   fade 'end'：先が消えていく（床から立ちのぼる柱・上から降る光）／'none'：先まで同じ（二つを結ぶ糸）
+ */
+export function drawShaft(g, it, t) {
+  const dx = it.to.x - it.from.x, dy = it.to.y - it.from.y;
+  const len = (Math.hypot(dx, dy) || 1) * (1 - (1 - Math.min(1, t / 0.25)) ** 3);   // すっと伸びて
+  g.save();
+  g.translate(it.from.x, it.from.y);
+  g.rotate(Math.atan2(dy, dx));
+  g.globalCompositeOperation = 'lighter';
+  const grad = (c, a) => { const l = g.createLinearGradient(0, 0, len, 0); const [p, q, r] = it.fade === 'none' ? [a, a, a] : [a, a * 0.6, 0]; const h = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0'); l.addColorStop(0, `${c}${h(p)}`); l.addColorStop(0.5, `${c}${h(q)}`); l.addColorStop(1, `${c}${h(r)}`); return l; };
+  g.globalAlpha = it.alpha * fadeInOut(t, 0.12, 0.5);   // ゆっくり消える
+  const w = it.width * (1 - 0.35 * t);
+  for (const [k, c, a] of [[1, it.color, 0.28], [0.68, it.color, 0.34], [0.4, it.color, 0.45], [0.16, '#ffffff', 0.7]]) { g.fillStyle = grad(c, a); g.fillRect(0, -w * k / 2, len, w * k); }
+  g.restore();
+}
+
 export function drawTelegraph(g, it, t) {
   const dx = it.to.x - it.from.x;
   const dy = it.to.y - it.from.y;

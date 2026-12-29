@@ -449,9 +449,9 @@ export const ECONOMY = {
     // B 地形を変える
     terrain: {
       slick: { turns: 8, n: 7, r: 2, maxSlide: 3, bumpMpRate: 0.1, slideSec: 0.09 },          // ぬるぬる床：踏むと、その向きへ滑る（最大 maxSlide マス）。滑った先に女の子がいたら、胸に飛びこむ
-      scent: { turns: 6, r: 1, mpRate: 0.05, temptChance: 0.3, temptTurns: 2 }, // 甘い香りの霧：毎ターン 1 マス主人公へ漂う。中にいると吸われ、誘惑される
-      sofa: { turns: 14, n: 1, mpRate: 0.12, pinTurns: 1, rearm: 3 },         // 家具（ソファ・ベッド・膝枕）：踏むと座りこんで動けない
-      light: { turns: 6, r: 1, mpRate: 0.05, gazeTurns: 1, speed: 1 },        // スポットライト：毎ターン主人公へ寄ってくる。中にいると見とれる
+      scent: { turns: 6, r: 1, density: 12, temptChance: 0.45, temptTurns: 2 }, // 甘い香りの霧：毎ターン 1 マス主人公へ漂う。中にいると誘惑され、濃くなる（2026-12-29：我慢は減らない）
+      sofa: { turns: 14, n: 1, pinTurns: 1, rearm: 3 },         // 家具（ソファ・ベッド・膝枕）：踏むと座りこんで動けない
+      light: { turns: 6, r: 1, gazeTurns: 1, speed: 1 },        // スポットライト：毎ターン主人公へ寄ってくる。中にいると見とれる
       stage: { turns: 8, r: 2, powerMul: 1.4 },                               // その子の舞台（カーペット・ステージ）：主人公が上にいると、その子の技 ×powerMul
       fence: { turns: 4, hp: 2 }                                              // ハートの柵：通路をふさぐ（叩けば壊せる）
     },

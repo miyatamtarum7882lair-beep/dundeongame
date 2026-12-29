@@ -29,13 +29,14 @@ function inPrayer(c, e) {
 }
 
 /** 催眠を溜める。しきい値を越えたら、暗示・イベント */
-export function addHypno(c, e, n) {
+//   hold：イベントの手前で止める（結界を張っただけで、果てさせない。2026-12-29）
+export function addHypno(c, e, n, { hold = false } = {}) {
   const mul = c.markMul?.('hypnoGain') ?? 1;
   const before = hypnoOf(c);
   // イベント「自分から出す」は、1 つの階で 1 回まで（そのあとは 99 で止まる。何度も果てさせられないように）。
   //   ウェブの 3 周目「催眠の極み」（hyp.kiwami）で、2 回まで
   const done = eventsThisFloor(c) >= (treeFlag(c.p, ID, 'hyp.kiwami', c.B) ? 2 : 1);
-  const after = addMeter(c, K, n * mul * (e && inPrayer(c, e) ? 2 : 1), { max: done ? 99 : 100, label: '催眠', color: '#d9b8ff', popupAt: 5 });
+  const after = addMeter(c, K, n * mul * (e && inPrayer(c, e) ? 2 : 1), { max: hold ? Math.max(before, Math.min(99, cfg(c).eventAt - 1)) : done ? 99 : 100, label: '催眠', color: '#d9b8ff', popupAt: 5 });
   const C = cfg(c);
   const hit = crossed(before, after, [C.weakAt, C.closeAt, C.eventAt]);
   if (hit === C.eventAt && e) c.save.currentRun.hypnoEventPending = e.id;
@@ -85,7 +86,7 @@ export const hypnoSisterKit = {
     }
     if (skillId === 'hypAsk') addHypno(this, e, C.ask / 2);   // 「お祈りの時間です」が当たった
     if (skillId === 'hypSway') {
-      addHypno(this, e, C.sway);
+      addHypno(this, e, C.sway, { hold: true });
       // 祈りの結界：主人公を 2 マスの輪で囲む（中にいると、催眠が 2 倍）
       if (!this.bound && !this.barriers().some((b) => b.owner === e.id)) this.placeBarrier(e, { shape: 'cage', r: 2, turns: 8, hp: 2, label: '祈りの結界' });
     }

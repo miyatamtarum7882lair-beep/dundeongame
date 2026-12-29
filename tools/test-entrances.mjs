@@ -199,12 +199,17 @@ for (const [stage, terr] of [['dungeon', 'bath'], ['meadow', 'forest'], ['distri
     const calls = [];
     DV.onFar = (e, x, y) => calls.push(c.girlArrive(e, x, y));
     const near = exp.map.isWalkable(row[0][0], row[0][1]) && row[0];
+    // 時計を差し替える（2026-12-30。前は本物の時計で待っていて、PC が忙しいと、1 コマで走り終わって「とんだ」と数えた）
+    const realNow = performance.now;
+    let clock = performance.now();
+    performance.now = () => clock;
     u.glide = null; u.appearFx = null; v.slip = null; put([far.x, far.y]); v.seen = null; tick();
     put(near); tick();
     assert.equal(calls.length, 1);
     let q = tick();
-    for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 12)); const a = tick(1, 0.016); assert.ok(u.appearFx || Math.hypot(a.x - q.x, a.y - q.y) < 1.5, '走っている途中で、とんだ'); q = a; }
+    for (let i = 0; i < 20; i++) { clock += 16; const a = tick(1, 0.016); assert.ok(u.appearFx || Math.hypot(a.x - q.x, a.y - q.y) < 1.5, '走っている途中で、とんだ'); q = a; }
     assert.equal(calls.length, 1, `受け皿が、何度も働いた（${calls}）`);
+    performance.now = realNow;
     DV.onFar = (e, x, y) => DV.far.push([e, x, y]);
     put(row[2]); v.seen = null; v.slip = null;
   }

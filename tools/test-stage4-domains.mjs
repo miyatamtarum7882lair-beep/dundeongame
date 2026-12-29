@@ -148,13 +148,14 @@ const K = GIRL_KITS;
   for (let i = 0; i < 3; i++) K.hoseOnee.turnEnd.call(t.c);
   assert.ok((e.hsSole ?? 0) >= 3, '毎ターン、こすられて、足の裏にくっつく');
   assert.ok(K.hoseOnee.drainMul.call(t.c, e, 'hsBig') > 1.5, '塗りこみは、くっついた数だけ強い');
-  // パンストの跡：踏むと、こぼれる
+  // パンストの跡：中を歩くと、足がもつれる（2026-12-29：領域は、こぼさせない・我慢も減らない）
   t.save.currentRun.footrest = null;
   K.hoseOnee.skillHit.call(t.c, e, { skillId: 'hsTrace' });
   assert.ok(t.c.heroDomain('sole'), 'パンストの跡の上');
-  const s0 = e.hsSole;
-  K.hoseOnee.heroStep.call(t.c);
-  assert.ok(e.hsSole > s0, '跡の上を歩くと、こぼれる');
+  const s0 = e.hsSole, mp0 = t.c.hs.mp, n0 = t.c.spills().length;
+  { const r = Math.random; Math.random = () => 0; try { K.hoseOnee.heroStep.call(t.c); } finally { Math.random = r; } }
+  assert.ok(e.hsSole === s0 && t.c.hs.mp === mp0 && t.c.spills().length === n0, '跡の上を歩いても、こぼれない');
+  assert.ok(t.c.conditions.has('footTamed'), '足がもつれる');
   // 伝線：HP が半分を切ると、本気
   const m0 = K.hoseOnee.drainMul.call(t.c, e, 'hsPoke');
   e.hp = Math.floor(e.maxHp * 0.4);

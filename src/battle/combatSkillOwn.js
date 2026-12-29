@@ -1,11 +1,11 @@
 // File: src/battle/combatSkillOwn.js
 // Combat のメソッド群：技そのものの演出（2026-12-17。data/strikeFx.js の SKILL_OWN・OWN_TIMING）。
-//   注射・分身・札・小さくする魔法・カリカリ・指わっか・鎖・鞭・写真の技は、チャームポイントの絵を出さず、
+//   注射・札・小さくする魔法・カリカリ・指わっか・鎖・鞭・写真の技は、チャームポイントの絵を出さず、
 //   その道具・魔法の演出が、技そのものになる。前は「チャームポイントの演出が終わってから、注射・分身」だった。
+//   分身の技は、直接は攻めない技なので、battle/combatIndirect.js へ移した（2026-12-29）。
 //   その技のしくみ（女の子のしくみの skillHit）も、終わってからではなく、演出の山で起こす（pl.castHit）。
 //   拍（吸う回数・ポップアップ）は、台本（combatEnemy.strikeStage）が、演出の山（押し子・ひっかき・着地・鎖を引く）に合わせて出す。
 //   画面は揺らさない・点滅させない。主人公の体は覆わない（鎖は首もとへ、鞭は足もとの床へ）
-import { nowSec } from '../core/util.js';
 
 const BEAT_LAG = (c) => c.B.charmStrike?.beatLag ?? 0.22;
 
@@ -43,14 +43,6 @@ export const skillOwnMethods = {
         // 注射器は HUD（ウェブの玉・堕ち度のハート）に直接刺さる（ui/syringeFx.js）。その子の手もとから、桃色の光が HUD のほうへ
         this.fx({ type: 'sparkle', x: hand.x, y: hand.y, color });
         this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 34, text: own === 'inject' ? 'ちくっとしますよ〜♡' : 'こっちにも、おくすり♡', color, size: 16, life: 1.3 });
-        at(castAt, hit);
-        break;
-      case 'clone':
-        // 本体の姿が、ゆらっとぶれる → 残像を引きながら、となりのマスへ分かれていく（分身の見た目は battle/combatAppear.js の split）
-        e.cloneShimmer = { at: nowSec(), dur: 0.9 };
-        this.fx({ type: 'ring', x: eb.x, y: eb.y + 18, r: 70, squash: 0.45, color, width: 3, alpha: 0.6, life: 0.7 });
-        this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 40, text: '分身の術♡', color, size: 19, life: 1.3, wobble: 0.04 });
-        this.emit('se', { id: 'cloneSplit', tx: e.tx, ty: e.ty, gain: 0.95 });
         at(castAt, hit);
         break;
       case 'seal':

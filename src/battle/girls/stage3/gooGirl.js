@@ -6,8 +6,9 @@
 //   その階のうちに取り戻せないまま階を移ると、体の中のノードは永久になくなる（負けの証「粘液の染み」。1 つごと）。run.gooHeld
 //   黒い揺りかご（gooCenter。ウェブの中央の技。2026-11-29）：こぼれ技（我慢は 3% まで）。当たると粘液に沈められ、こぼれ拘束（battle/combatSpill.js）になる。
 //     果てないかわりに、抜け出すまで経験値とスキルウェブのノードがこぼれ続け、まわりの子が拾いに来る（そのあいだは、体の中へは吸わない）
-//   沼（2026-11-29。swamp）：彼女が通ったマスが、turns ターン沼になる。主人公が踏むと stuckChance で足を取られ（動けない）、我慢 -mpRate。沼の上にいるあいだ、ターンごとにも
-//   粘液の檻（gooCage）：主人公を結界で囲む。中にいると、cageFillSec 秒で粘液が満ち、cageEverySec 秒ごとにノードを吸い込む（リアルタイム）
+//   沼（2026-11-29。swamp）：彼女が通ったマスが、turns ターン沼になる。主人公が踏むと stuckChance で足を取られ（動けない）、濃くなる（density。2026-12-29：我慢は減らない）。沼の上にいるあいだ、ターンごとにも
+//   粘液の檻（gooCage）：主人公を結界で囲む。cageFillSec 秒で粘液が満ちると、cageEverySec 秒ごとに足をとられて濃くなり、彼女の技が当たったときに吸い込まれやすい（×cageHitMul）。
+//     2026-12-29：中にいるだけでは、吸わない（前は、満ちた檻がノードを吸い込んでいた）
 import { STAGE3_DIALOGUE } from '../../../data/dialogue/stage3.js';
 import { webCfg } from '../../skillTree.js';
 import { treeFlag } from '../../skillTree.js';
@@ -88,7 +89,8 @@ export const gooGirlKit = {
       e.gooCageSec = 0;
       return;
     }
-    const chance = skillId === 'gooLick' ? 1 : C.hitChance * (this.markMul?.('gooAbsorb') ?? 1) * (treeFlag(this.p, ID, 'goo.t2', this.B) ? 1.5 : 1);
+    const full = inCage(this, e) && (e.gooCageSec ?? 0) >= C.cageFillSec ? C.cageHitMul ?? 2 : 1;
+    const chance = skillId === 'gooLick' ? 1 : C.hitChance * full * (this.markMul?.('gooAbsorb') ?? 1) * (treeFlag(this.p, ID, 'goo.t2', this.B) ? 1.5 : 1);
     if (Math.random() < chance) absorbNode(this, e);
   },
 
@@ -116,9 +118,7 @@ export const gooGirlKit = {
     if (!(this.exp.gooSwamp ?? []).some((m) => m.x === x && m.y === y)) return;
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * this.defMul()), this.hs.mp - keep));
-    if (loss > 0) { this.hs.mp -= loss; this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${loss}`, style: 'mp' }); }
+    this.addDensity?.(S.density ?? 8);
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['bubble', 'dot'], colors: ['#3a2040', '#8a6a9e', '#1a0a20'], count: 14, speed: [30, 90], size: [3, 8], life: 0.8, gravity: 80 });
     this.emit('se', { id: 'expSquish', tx: hero.tx, ty: hero.ty, gain: 0.8 });
     if (Math.random() < S.stuckChance) {
@@ -127,7 +127,7 @@ export const gooGirlKit = {
     }
   },
 
-  /** ターンの終わり：沼が乾く・沼の上にいると、我慢がしみ出す */
+  /** ターンの終わり：沼が乾く・沼の上にいると、濃くなる */
   turnEnd() {
     const turn = this.exp.turnCount ?? 0;
     if (this.exp.gooSwamp) this.exp.gooSwamp = this.exp.gooSwamp.filter((m) => m.until > turn);
@@ -135,12 +135,10 @@ export const gooGirlKit = {
     const hero = this.exp.hero;
     if (!S || this.bound || this.defeated || !hero) return;
     if (!(this.exp.gooSwamp ?? []).some((m) => m.x === hero.tx && m.y === hero.ty)) return;
-    const keep = Math.max(this.mpFloor() + 1, Math.ceil(this.hs.maxMp * 0.05));
-    const loss = Math.max(0, Math.min(Math.round(this.hs.maxMp * S.mpRate * 0.5 * this.defMul()), this.hs.mp - keep));
-    if (loss > 0) this.hs.mp -= loss;
+    this.addDensity?.((S.density ?? 8) * 0.5);
   },
 
-  /** リアルタイム：檻の中は、粘液が満ちて、ノードを吸われる */
+  /** リアルタイム：檻の中は、粘液が満ちて、足をとられる */
   realtime(dt) {
     // 通った道が沼になる（2026-11-29）
     {
@@ -169,13 +167,19 @@ export const gooGirlKit = {
     const C = cfg(this);
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy' || e.speciesId !== ID || e.hp <= 0) continue;
-      if (!inCage(this, e)) { e.gooCageSec = 0; continue; }
+      if (!inCage(this, e)) { e.gooCageSec = 0; e.gooCageFull = false; continue; }
       e.gooCageSec = (e.gooCageSec ?? 0) + dt * (treeFlag(this.p, ID, 'goo.r1', this.B) ? 1.5 : 1);
       if (e.gooCageSec < C.cageFillSec) continue;
-      if (e.gooCageSec - C.cageFillSec >= C.cageEverySec) {
-        e.gooCageSec = C.cageFillSec;
-        absorbNode(this, e);
-      }
+      const first = e.gooCageFull !== true;
+      e.gooCageFull = true;
+      if (!first && e.gooCageSec - C.cageFillSec < C.cageEverySec) continue;
+      e.gooCageSec = C.cageFillSec;
+      this.addDensity?.(C.cageDensity ?? 10);
+      this.handleEvents(this.conditions.addStatus('footTamed', 1), e, 'gooCage');
+      if (!first) continue;
+      const hb = this.body(this.exp.hero), foot = this.spot(this.exp.hero.tx, this.exp.hero.ty);
+      this.fx({ type: 'cloud', from: foot, colors: ['#3a2040', '#8a6a9e', '#c0a0d8'], count: 12, r: [14, 40], life: 1.4, spread: 60, lift: 30, alpha: 0.5 });
+      this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 80, text: '檻が、粘液で満ちた……（吸い込まれやすい）', color: '#b89ad0', size: 17, life: 1.8 });
     }
   },
 

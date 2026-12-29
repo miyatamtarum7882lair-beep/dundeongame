@@ -8,6 +8,7 @@
 //   作戦を切りかえたとき、その子が一言（その階で、作戦ごとに 1 回）
 //   数値：balance.scheme。濃さを育てる子：GROWERS
 import { pickLine } from '../core/util.js';
+import { isIndirect } from '../data/indirectSkills.js';   // 直接は攻めない技は、どの作戦にも入れない（2026-12-29）
 const GROWERS = new Set(['witchSuccubus', 'hypnoSister', 'sweetOnee', 'pamperOnee', 'twinAngel', 'kissDevil', 'meltBunny', 'bustSuccubus', 'pinkBreathImp', 'bustOnee', 'fallenSister']);
 const LINES = {
   spillFinish: ['最後は……こぼしながら、ね♡', 'もう 1 滴も残ってないね。……じゃあ、こぼして果てて？', 'こぼれるたびに、軽くなってくね。……最後の一滴まで', 'とどめは、こぼれた分でいいの。ほら、もう少し', '床にこぼして、空っぽで果てる。……いちばん情けないね'],
@@ -27,7 +28,7 @@ export const schemeMethods = {
     const hs = this.hs;
     const mpR = hs.mp / Math.max(1, hs.maxMp);
     const spillable = actions.filter((a) => a.skillId && this.spillSkillOf?.(e, a.skillId));
-    const finishing = (a) => a.skillId && (a.category === 'special' || a.category === 'attack') && !this.spillSkillOf?.(e, a.skillId) && !this.isEdgeSkill?.(e, a.skillId);
+    const finishing = (a) => a.skillId && (a.category === 'special' || a.category === 'attack') && !isIndirect(a.skillId) && !this.spillSkillOf?.(e, a.skillId) && !this.isEdgeSkill?.(e, a.skillId);
     let tactic = null;
     if (spillable.length && mpR <= S.finishAt) {
       // 1. こぼれのとどめ
@@ -44,7 +45,7 @@ export const schemeMethods = {
       for (const a of actions) {
         if (!a.skillId || a.category === 'bind') continue;
         if (finishing(a)) a.weight *= ripe ? S.ripeFinishMul : S.growFinishMul;
-        else if (!ripe && (a.category === 'special' || a.category === 'attack')) a.weight *= S.growEdgeMul;
+        else if (!ripe && !isIndirect(a.skillId) && (a.category === 'special' || a.category === 'attack')) a.weight *= S.growEdgeMul;
       }
       tactic ??= ripe ? 'densityRipe' : 'densityGrow';
     }

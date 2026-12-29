@@ -155,8 +155,8 @@ export const impKit = {
         sayLater(this, near.unit, 0.6, 'ふぅ～～……♡ ほら、ぜんぶ桃色～');
       }
     }
-    if (flag(this, 'breathe')) {   // もやの呼吸：いるだけで吸われる
-      this.gimmickDrain(near.unit, M.breathRate, 'mouth', '桃色のもや', { soft: true });
+    if (flag(this, 'breathe')) {   // もやの呼吸：いるだけで、経験値が濃くなる（2026-12-29：もやの上にいるだけでは、我慢は減らない）
+      this.addDensity?.(M.breathDensity);
       mistWeak(this);
     }
   },

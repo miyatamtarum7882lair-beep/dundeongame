@@ -13,6 +13,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { isIndirect } from '../data/indirectSkills.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { evRunning, eventHostOf } from './girls/girlEvent.js';
@@ -450,8 +451,9 @@ export const limitMethods = {
 
   /** その子がウェブで覚えた最上位技（拘束でない、その場で決まるもの。いちばん奥で覚えたもの）。無ければ null（2026-12-22：前は、空の古い表だけを見ていて、選べなかった） */
   begUltOf(e) {
-    const known = treeSkillsOf(this.p, e?.speciesId, this.B).filter((id) => SKILL_DEFS[id]?.ultimate && SKILL_DEFS[id].category === 'special' && !SKILL_DEFS[id].setup);
-    return known.at(-1) ?? ULTIMATE_BY_RACE[e?.speciesId]?.id ?? null;
+    const known = treeSkillsOf(this.p, e?.speciesId, this.B).filter((id) => SKILL_DEFS[id]?.ultimate && SKILL_DEFS[id].category === 'special' && !SKILL_DEFS[id].setup && !isIndirect(id));
+    const race = ULTIMATE_BY_RACE[e?.speciesId]?.id ?? null;
+    return known.at(-1) ?? (isIndirect(race) ? null : race);
   },
 
   /** その子の固有のおねだり（data/girlBegs.js。無ければ系統の・ふつうの） */

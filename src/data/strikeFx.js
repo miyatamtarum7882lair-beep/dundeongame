@@ -148,7 +148,6 @@ Object.assign(SKILL_FX, {
  *   拍（吸う回数）も、その演出の山（押し子・ひっかき・分身の着地・鎖を引く）に合わせる（battle/combatSkillOwn.js）
  *     inject     注射：ウェブの玉に、注射器がぷすっと刺さって、押し子で薬を送りこむ
  *     injectFall 堕ちるおくすり：堕ち度のハートに注射
- *     clone      分身：本体の姿がぶれて、残像を引きながら、となりのマスへ分かれていく
  *     seal       札：「禁」の札が飛んできて、管の先に、ぺたっ
  *     peel       札はがし：札が、びりっと破れる
  *     shrink     小さくする魔法：杖の先から星の流れ → 足もとに魔法陣 → しゅるる
@@ -162,7 +161,6 @@ Object.assign(SKILL_FX, {
 import { ACADEMY_SKILL_OWN } from './academyGirls.js';
 export const SKILL_OWN = {
   niShot: 'inject', niBig: 'inject', niFall: 'injectFall',
-  yfClone: 'clone', bfClone: 'clone', ofClone: 'clone', himeSplit: 'clone', pfSig: 'clone',
   snSeal: 'seal', snBell: 'seal', snPeel: 'peel',
   pmShrink: 'shrink', mmShrink: 'shrink', shrShrink: 'shrink',
   gbScratch: 'scratch',
@@ -179,7 +177,6 @@ export const SKILL_OWN = {
 export const OWN_TIMING = {
   inject: { lead: 0.75, at: [0, 0.45, 0.9], cast: 0.6, tailSec: 0.9 },
   injectFall: { lead: 0.75, at: [0, 0.5], cast: 0.6, tailSec: 0.9 },
-  clone: { lead: 0.95, at: [0, 0.3], cast: 0.8, tailSec: 0.6 },
   seal: { lead: 0.7, at: [0, 0.45], cast: 0.05, tailSec: 0.6 },
   peel: { lead: 0.5, at: [0, 0.3], cast: 0.05, tailSec: 0.6 },
   shrink: { lead: 0.9, at: [0, 0.45, 0.9], cast: 0.1, tailSec: 0.7 },

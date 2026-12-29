@@ -55,8 +55,15 @@ const K = GIRL_KITS;
   const t = setup();
   const e = t.exp.spawnEnemy('peonyFox', t.hero.tx + 1, t.hero.ty, 30);
   e.setDir(1, 0);
-  K.peonyFox.setupCast.call(t.c, e, 'pfSig', true);
+  K.peonyFox.skillHit.call(t.c, e, { skillId: 'pfSig' });
   assert.ok(clonesOfFox(t.c, e).length >= 1, '分身の行列');
+  // 影を残して、抜け出す・牡丹の庭（2026-12-29）
+  const p0 = { x: e.tx, y: e.ty };
+  K.peonyFox.skillHit.call(t.c, e, { skillId: 'pfDecoy' });
+  assert.ok(e.tx !== p0.x || e.ty !== p0.y, '身代わりの術：抜け出す');
+  assert.ok(clonesOfFox(t.c, e).some((u) => u.tx === p0.x && u.ty === p0.y), '元の所に、分身が残る');
+  K.peonyFox.skillHit.call(t.c, e, { skillId: 'pfGarden' });
+  assert.ok(t.c.heroDomain('garden') && K.peonyFox.drainMul.call(t.c, e) > 1, '牡丹の庭の中では、彼女の技が強い');
   const at = { x: e.tx, y: e.ty };
   const r = withRandom(0.1, () => K.peonyFox.defendSelf.call(t.c, e));
   assert.ok(r?.dodge && (e.tx !== at.x || e.ty !== at.y), '叩かれると、分身と入れ替わる');

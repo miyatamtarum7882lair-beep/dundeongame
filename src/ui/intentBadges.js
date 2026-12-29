@@ -5,7 +5,8 @@ import { isSpillSkill, isSpillBind } from '../data/spillSkills.js';
 import { skillKindOf } from '../data/skillKinds.js';
 
 // 予告の札を、技の種類の名前と色にする種類（2026-12-01。data/skillKinds.js）
-const KIND_BADGE = new Set(['barrier', 'seal', 'strike', 'field', 'declare', 'move', 'drain']);
+//   直接は攻めない技（分身・領域など。2026-12-29）も：受けても減らないことが、構えたときに分かる
+const KIND_BADGE = new Set(['barrier', 'seal', 'strike', 'field', 'declare', 'move', 'drain', 'clone', 'swap', 'domain', 'place', 'call', 'stance', 'bless']);
 
 export const INTENT_STYLE = {
   showOff: { label: '見せつけ', color: '#ff7ac8', heart: true },

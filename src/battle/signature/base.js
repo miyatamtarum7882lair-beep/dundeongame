@@ -234,7 +234,7 @@ export const signatureBaseMethods = {
     for (const t of this.terrain()) {
       if (t.born === turn) { tl.push(t); continue; }
       t.turns -= 1;
-      if (t.turns <= 0) continue;
+      if (t.turns <= 0) { if (t.domain) this.domainCloseFx?.(t); continue; }
       tl.push(t);
       if (!t.cloud) continue;
       if (t.fixed) { if (t.domain) this.domainTurn?.(t, busy); continue; }   // 領域（2026-12-01。combatDomain.js）：漂わない
@@ -255,11 +255,10 @@ export const signatureBaseMethods = {
           this.handleEvents(this.conditions.addStatus('tempted', T.scent.temptTurns), owner, null);
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: pickLine(['いい匂いでしょ……頭、ぼうっとしてきた？', 'ほら、深く吸って……ぼうっとしちゃえ♡', 'においで、とろんってなってる']), color: t.color, size: 17 });
         }
-        this.gimmickDrain(owner, t.mpRate, t.attr, t.label, { soft: true });
+        this.addDensity?.(T.scent.density ?? 0);   // 2026-12-29：霧の中にいるだけでは、我慢も経験値も減らない。体が熱くなって、濃くなる
       } else if (t.kind === 'light') {
         this.handleEvents(this.conditions.addStatus('gazeLocked', T.light.gazeTurns), owner, null);
         this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 56, text: `ライトの中……${owner.name}から、目が離せない`, color: t.awake ? AWAKE_GOLD : '#fff3c0', size: 17 });
-        this.gimmickDrain(owner, t.mpRate, t.attr, t.label, { soft: true });
         if (t.charm && Math.random() < 0.5) this.sigCharmEffect(owner, t.charm, t.awake);
       }
     }

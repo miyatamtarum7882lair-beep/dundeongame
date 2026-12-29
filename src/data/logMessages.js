@@ -557,6 +557,7 @@ export const LOG_KINDS = {
   sigEdgeRelease: { mark: '♥', color: 'pink', importance: 'major', se: null, text: '{name}の焦らしが、一気に解放された' },
   // 強敵の仕掛け（battle/combatGimmick.js）
   gimmickSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{skill}」！' },
+  indirectCast: { mark: '✧', color: 'pink', importance: 'minor', se: null, text: '{name}の「{skill}」（{kind}）' },   // 直接は攻めない技（2026-12-29。battle/combatIndirect.js）
   gimmickFailed: { mark: '…', color: 'cyan', importance: 'minor', se: null, text: '{name}の「{skill}」は、うまくいかなかった' },
   barrierSet: { mark: '▦', color: 'pink', importance: 'major', se: null, text: '{name}が結界を張った（{count}マス・{turns}ターン）。ぶつかると叩いて壊せる' },
   barrierBroken: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '結界を壊した！' },

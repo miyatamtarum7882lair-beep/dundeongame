@@ -21,7 +21,7 @@ const PART_Y = { bust: -30, hip: -4, thigh: 8, foot: 22, hand: -14 };
 const PART_SHAPES = { bust: ['heart', 'heart', 'star'], hip: ['heart', 'petal'], thigh: ['heart', 'star'], foot: ['star', 'heart'], hand: ['star', 'heart'], mouth: ['lips', 'heart'], all: ['heart', 'star', 'petal'] };
 
 // 構えたときに札を出す種類（攻撃・ふつうの技は出さない）
-const BADGE_KINDS = new Set(['barrier', 'domain', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate']);
+const BADGE_KINDS = new Set(['barrier', 'domain', 'seal', 'tempt', 'drain', 'ranged', 'move', 'ultimate', 'clone', 'swap', 'place', 'call', 'stance', 'bless']);
 
 export const skillKindMethods = {
   /** その技で、チャームポイントの絵（押し当て・絵の上の数字）を出すか（結界は出さない） */
@@ -54,7 +54,8 @@ export const skillKindMethods = {
     if (!e || !BADGE_KINDS.has(k.id) || !this.exp?.map?.isVisible?.(e.tx, e.ty)) return;
     const b = this.body(e);
     const hy = this.head(e).y;
-    this.fx({ type: 'callout', x: b.x, y: hy - 58, text: `【${k.label}】`, color: k.color, size: k.id === 'barrier' || k.id === 'seal' ? 20 : 15, life: 1.3, rise: 6 });
+    const life = k.id === 'stance' ? 0.7 : 1.3;   // 構え：すぐあとに出る「構え（あと n ターン）」の札と重ならないように、早く消す
+    this.fx({ type: 'callout', x: b.x, y: hy - 58, text: `【${k.label}】`, color: k.color, size: k.id === 'barrier' || k.id === 'seal' ? 20 : 15, life, rise: 6 });
     this.fx({ type: 'ring', x: b.x, y: b.y + 26, r: 34, squash: 0.45, color: k.color, width: 3, alpha: 0.85, life: 0.7 });
     if (k.id === 'barrier') {
       // 結界：足もとに水色の魔法陣が開き、光の粒が上へ
@@ -97,8 +98,8 @@ export const skillKindMethods = {
     this.emit('heroSealHud', { phase: 'on', turns, delay: 0.6 });
   },
 
-  /** 結界が張られた（placeBarrier から）：壁のマスから光の柱・主人公のまわりの輪 */
-  barrierFx(e, s, tiles) {
+  /** 結界が張られた（placeBarrier から）：壁のマスから、順に光が立ちのぼる（waits：1 枚ごとの秒。壁の絵も同じ順に伸びる。ui/gimmickView.js）・主人公のまわりの輪 */
+  barrierFx(e, s, tiles, waits = []) {
     const hero = this.exp?.hero;
     if (!hero || !tiles?.length) return;
     const th = this.theme(e);
@@ -107,11 +108,12 @@ export const skillKindMethods = {
     const hb = this.body(hero);
     tiles.forEach((t, i) => {
       const p = this.body({ tx: t.x, ty: t.y });
-      this.fx({ type: 'burst', delay: 0.05 * i, x: p.x, y: p.y + 20, shapes: ['dot', 'heartLine'], colors: [col, th.main, '#ffffff'], count: 8, speed: [10, 40], size: [3, 6], life: 1.1, gravity: -260, glow: true });
+      this.fx({ type: 'burst', delay: waits[i] ?? 0.05 * i, x: p.x, y: p.y + 20, shapes: ['dot', 'heartLine'], colors: [col, th.main, '#ffffff'], count: 8, speed: [10, 40], size: [3, 6], life: 1.1, gravity: -260, glow: true });
     });
+    const last = Math.max(0, ...waits);
     const r = s.shape === 'cage' ? ((s.r ?? 1) + (this.B.gimmick?.cageRadiusAdd ?? 0) + 0.5) * T : T * 1.2;
     this.fx({ type: 'ring', delay: 0.15, x: hb.x, y: hb.y + 20, r, squash: 0.5, color: col, width: 6, alpha: 0.9, life: 1.0 });
-    this.fx({ type: 'ring', delay: 0.35, x: hb.x, y: hb.y + 20, r: r * 1.12, squash: 0.5, color: th.main, width: 3, alpha: 0.7, life: 1.0 });
+    this.fx({ type: 'ring', delay: 0.15 + last, x: hb.x, y: hb.y + 20, r: r * 1.12, squash: 0.5, color: th.main, width: 4, alpha: 0.8, life: 0.8 });   // 閉じた
     this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'edge', life: 1.1, inSec: 0.08 });
     this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: this.head(hero).y - 120, text: '結 界', color: col, size: 40, life: 1.5, wobble: 0.04 });
     this.emit('se', { id: 'barrierRise', tx: hero.tx, ty: hero.ty, gain: 1 });

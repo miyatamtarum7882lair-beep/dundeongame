@@ -152,7 +152,7 @@ export const GIRL_WEB_EXTRAS = {
   gooGirl: [
     N('乾かない沼', '粘液の沼が 3 ターン長い', cfgAdd('swamp.turns', 3, { max: 20 })),
     N('足をとる沼', '沼で足をとられる確率 +15%', cfgAdd('swamp.stuckChance', 0.15, { max: 0.9 })),
-    N('沼の吸いこみ', '沼で削られる我慢 ×1.5', cfgMul('swamp.mpRate', 1.5, { max: 0.2 })),
+    N('濃い沼', '沼で濃くなる量 ×1.5', cfgMul('swamp.density', 1.5, { max: 60 })),
     N('広がる沼', '沼の広さ +15 マス', cfgAdd('swamp.maxTiles', 15, { max: 80 }))
   ],
   casinoBunny: [
@@ -162,7 +162,7 @@ export const GIRL_WEB_EXTRAS = {
   ],
   // ---- ステージ 4 ----
   headMaid: [
-    N('言いつけの声', '呼び出し・言いつけの吸う量 ×1.2', skillMul(['hmCall', 'hmOrder'], 1.2))
+    N('言いつけの声', '言いつけの吸う量 ×1.3', skillMul(['hmOrder'], 1.3))
   ],
   brattyMaid: [
     N('耳の奥まで', '耳とろけ 1 あたりの吸う量 +0.2%', cfgAdd('kit.earDrain', 0.002, { max: 0.012 })),
@@ -194,7 +194,7 @@ export const GIRL_WEB_EXTRAS = {
   tamer: [
     N('条件反射の深み', 'しつけの条件反射 +3%', cfgAdd('kit.trainPer', 0.03, { max: 0.15 })),
     N('おすわりの我慢', 'おすわりで削る我慢 +4%', cfgAdd('kit.sitMp', 0.04, { max: 0.2 })),
-    N('ひざとごほうび', 'ひざの上・ごほうびの吸う量 ×1.2', skillMul(['tmLap', 'tmTreat'], 1.2))
+    N('ひざのごほうび', 'ひざの上の吸う量 ×1.3', skillMul(['tmLap'], 1.3))
   ],
   hoseOnee: [
     N('足裏の深み', '足裏の吸う量の上乗せ +10%', cfgAdd('kit.solePer', 0.1, { max: 0.6 })),
@@ -227,7 +227,7 @@ export const GIRL_WEB_EXTRAS = {
     N('かごの中の採点', 'かごが当たると、半分の確率で吸われやすくなる（2 ターン）', onHit(['saCage'], 'weakExposed', 2, 0.5))
   ],
   veilDancer: [
-    N('拍の踊り', '脚・ステップ・輪・看板の技の吸う量 ×1.15', skillMul(['vdLegs', 'vdStep', 'vdCircle', 'vdSig'], 1.15)),
+    N('拍の踊り', '脚・ステップ・看板の技の吸う量 ×1.15', skillMul(['vdLegs', 'vdStep', 'vdSig'], 1.15)),
     N('踊りの輪の収穫', '拾ったこぼれで育つ量 ×1.2', pickMul(1.2))
   ],
   bustFox: [
@@ -242,7 +242,7 @@ export const GIRL_WEB_EXTRAS = {
   oldFox: [
     N('尾の届く先', '分身がこぼれを拾う距離 +1（しっぽが早く増える）', cfgAdd('fox.reach', 1, { max: 3 })),
     N('千年の化かし', '分身の数 +1', cfgAdd('fox.max', 1, { max: 6 })),
-    N('化かしの手管', '入れ替わり・化かし・のしかかりの吸う量 ×1.2', skillMul(['ofSwap', 'ofTrick', 'ofWeight'], 1.2))
+    N('化かしの手管', 'のしかかりの吸う量 ×1.3', skillMul(['ofWeight'], 1.3))
   ],
   // ---- 最後のステージ ----
   queenSucc: [
@@ -279,7 +279,7 @@ export const GIRL_WEB_EXTRAS = {
   ],
   squatBunny: [
     N('お尻の重み', '座りこみ・腰落としの吸う量 ×1.2', skillMul(['sqSit', 'sqDrop'], 1.2)),
-    N('つぎの子', '順番待ちの吸う量 ×1.2', skillMul(['sqNext'], 1.2))
+    N('つぎの子', 'お尻の重みの吸う量 ×1.2', skillMul(['sqWeight'], 1.2))
   ],
   whiteSucc: [
     N('白い隙', '清めが当たると、3 割の確率で吸われやすくなる（2 ターン）', onHit(['wsPure'], 'weakExposed', 2, 0.3)),

@@ -7,6 +7,7 @@ import { areaTiles } from '../combatIntents.js';
 import { key, AWAKE_GOLD } from './common.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { nowSec } from '../../core/util.js';
+import { pillar, ripples, rise, PALE } from '../indirectFx.js';
 
 export const signatureGroundMethods = {
   terrain() {
@@ -116,6 +117,7 @@ export const signatureGroundMethods = {
       const p = this.body({ tx: c.x, ty: c.y });
       this.fx({ type: 'glyph', delay: 0.05 * i, x: p.x, y: p.y + 42, style: 'heart', color: th.main, sub: awake ? AWAKE_GOLD : th.glow, r: 26 * Math.min(1.4, mul), life: 0.7 });
     });
+    this.terrainOpenFx(e, s.terrain, cells, s.r ?? T.r ?? 1, th.main);
     const hb = this.body(hero);
     const what = { slick: '床が、ぬるぬるに……（踏むと滑る）', scent: '甘い香りが、漂ってくる', sofa: 'ふかふかのソファ……（座ったら、動けない）', light: 'スポットライトに、照らされた', stage: `${e.name}の舞台……（上にいると、技が強い）`, fence: 'ハートの柵で、逃げ道をふさがれた' }[s.terrain];
     this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(hero).y - 84, text: `「${label}」${what ?? ''}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
@@ -123,6 +125,38 @@ export const signatureGroundMethods = {
     this.emit('log', 'sigTerrainSet', { name: e.name, label, turns });
     if (this.exp.travel) this.exp.stopTravel?.('地形');
     return cells.length;
+  },
+
+  /** 地形を置くところ（2026-12-29）：その子から、置いた所へ。何が置かれたかで、違う動きにする（攻める技ではないので、絵も当たりも無い） */
+  terrainOpenFx(e, kind, cells, r, col) {
+    const f = this.upAt(e, 0), hand = this.upAt(e, 58), T = this.B.tile.size, first = cells[0];
+    if (kind === 'scent') {
+      // 香り：体から、もやが低く流れ出て、そこにたまる
+      const p = this.spot(first.x, first.y, 14);
+      this.fx({ type: 'cloud', from: hand, to: p, colors: [col, PALE, '#ffffff'], count: 14, r: [18, 54], life: 1.6, spread: 46, lift: 6, alpha: 0.34 });
+      this.fx({ type: 'flow', from: hand, to: p, shapes: ['petal', 'dot'], colors: [col, PALE], count: 14, size: [3, 7], life: 0.9, spanSec: 0.5, arc: 22, spread: 26, glow: true });
+      ripples(this, p, col, { n: 3, r: T * 0.6, step: T * 0.6, delay: 0.35, gap: 0.2, life: 1.0 });
+    } else if (kind === 'light') {
+      // 照らす：真上から光の筒が降りて、床に丸く落ちる
+      const p = this.spot(first.x, first.y), top = this.spot(first.x, first.y, 260);
+      this.fx({ type: 'shaft', from: p, up: 260, color: '#fff3c0', width: T * 2, alpha: 0.6, life: 1.6 });
+      this.fx({ type: 'ring', delay: 0.1, x: p.x, y: p.y, r: T * (r + 0.4), r1: T * 0.8, shrink: true, squash: 0.45, color: '#fff3c0', width: 5, alpha: 0.85, life: 0.6 });
+      this.fx({ type: 'flow', from: top, to: p, shapes: ['star', 'dot'], colors: ['#fff3c0', '#ffffff', col], count: 14, size: [3, 6], life: 0.9, spanSec: 0.5, arc: 0, spread: 40, glow: true });
+    } else if (kind === 'sofa') {
+      // 家具：手もとから弧を描いて飛び、ぽふっと落ちる
+      cells.slice(0, 6).forEach((t, i) => {
+        const p = this.spot(t.x, t.y), at = 0.08 * i;
+        this.fx({ type: 'flow', delay: at, from: hand, to: p, shapes: ['heart', 'dot'], colors: [col, '#ffffff'], count: 7, size: [4, 8], life: 0.42, spanSec: 0.1, arc: 80, glow: true });
+        this.fx({ type: 'ring', delay: at + 0.42, x: p.x, y: p.y, r: T * 0.75, squash: 0.45, color: col, width: 5, alpha: 0.85, life: 0.5 });
+        rise(this, t.x, t.y, col, { delay: at + 0.42, shapes: ['dot', 'heart'], count: 7, life: 0.7 });
+        if (i < 3) this.emit('se', { id: 'placeDrop', tx: t.x, ty: t.y, gain: 0.8 - 0.15 * i, delay: at + 0.4 });
+      });
+    } else if (kind === 'stage') {
+      // 舞台：足もとから、輪が外へ走る。端に、細い光の柱
+      ripples(this, f, col, { n: 3, r: T * 0.7, step: T * 0.8, gap: 0.14, life: 0.7, width: 5 });
+      const far = [...cells].sort((a, b) => chebyshev(b.x, b.y, e.tx, e.ty) - chebyshev(a.x, a.y, e.tx, e.ty)).slice(0, 3);
+      far.forEach((t, i) => pillar(this, t.x, t.y, col, 0.35 + 0.08 * i, 0.8));
+    } else if (kind === 'slick') ripples(this, this.spot(first.x, first.y), '#9fe3ff', { n: 2, r: T * 0.6, step: T * 0.5, life: 0.6 });
   },
 
   /** そのマスの地形（雲のような、かたまりも含む） */
@@ -194,7 +228,6 @@ export const signatureGroundMethods = {
       this.emit('se', { id: 'harpLullaby', tx: hero.tx, ty: hero.ty });
       this.emit('log', 'sigSofa', { label: sofa.label });
       this.handleEvents(this.conditions.addStatus('pinned', sofa.pinTurns ?? T.sofa.pinTurns), owner, null);
-      this.gimmickDrain(owner, sofa.mpRate, sofa.attr, sofa.label);
       if (sofa.charm) this.sigCharmEffect(owner, sofa.charm, sofa.awake);
     }
   },

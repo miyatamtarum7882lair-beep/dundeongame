@@ -4,6 +4,7 @@ import { evOutsider } from '../girls/girlEvent.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { enemyLevelMpMul as mpLvMul } from '../drainLevel.js';
 import { SKILL_DEFS } from '../../data/skills.js';
+import { isIndirect } from '../../data/indirectSkills.js';
 import { tasteCfg, tasteOf } from '../../data/expTaste.js';
 import { hasAbility } from '../combatAdventurer.js';
 import { ambushWaiting } from '../enemyStyle.js';
@@ -144,6 +145,7 @@ export const enemyIntentMethods = {
     const it = e.intent;
     if (it) it.finish = Boolean(this.limitIntentFinishes?.(e, it));   // 限界のとどめ（2026-12-22）：札に「（受けると果てる）」
     if (!it?.skillId || !['special', 'tempt', 'ranged', 'ultimate', 'finisher', 'backTease'].includes(it.kind)) return;
+    if (isIndirect(it.skillId)) { it.edge = false; it.toLimit = false; it.finish = false; return; }   // 直接は攻めない技（2026-12-29）：焦らしも、限界も無い
     const mp = this.estimateSkillMp(e, it.skillId);
     it.edge = this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(it.skillId));   // 受けても MP が残る：果てない（焦らされるだけ）
     it.tasteEdge = !it.edge && this.tasteHolds(e);   // 味の好み：まだ濃さが足りない。MP が少なくても、焦らす
@@ -155,6 +157,7 @@ export const enemyIntentMethods = {
 
   /** 焦らしの技か：予告に出ていればそれを、出ていなければ同じ見積もりで決める */
   isEdgeSkill(e, skillId) {
+    if (isIndirect(skillId)) return false;
     if (e.intent?.skillId === skillId && typeof e.intent.edge === 'boolean') return e.intent.edge;
     const mp = this.estimateSkillMp(e, skillId);
     return this.hs.mp - mp > Math.max(this.mpFloor(), this.finishLine(skillId)) || this.tasteHolds(e);

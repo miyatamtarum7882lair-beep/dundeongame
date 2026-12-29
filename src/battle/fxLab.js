@@ -1,7 +1,7 @@
 // File: src/battle/fxLab.js
 // 技の回想（2026-12-18）：金的・もみほぐし・おたま肥大魔法・注射を、ボタンで出して、見た目と音を確かめる。
 //   2026-12-18 追加：特有の演出を ぜんぶ。触手のドレイン・必殺ゲージ吸い・先っぽカリカリ・指わっか・おあずけの札（鈴の札）・
-//     道具と魔法の技（分身・小さくする・鎖・鞭・写真。data/strikeFx.js の SKILL_OWN）・搾り取り（耐性・攻撃力）・ウェブを奪われる・
+//     道具と魔法の技（小さくする・鎖・鞭・写真。data/strikeFx.js の SKILL_OWN）・分身や領域など、直接は攻めない技（data/indirectSkills.js）・搾り取り（耐性・攻撃力）・ウェブを奪われる・
 //     吐息とキスマーク・丸呑み（冒険者）・どの子の技でも（その子の本物の技を、選択肢なし・必ず当たる形で）
 //   面影の間の「技の水盤」（dungeon/baseMap.js）・回想部屋のカード から始める。回想（main.startRecollection）の中なので、結果は残らない
 //   見せる子は主人公のとなりに立ち、ボタンを押すまで動かない（unit.fxLabHold。exploration.actEnemy）
@@ -16,6 +16,8 @@ import { autoBuyHeroWeb } from './heroWeb.js';
 import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 import { TENTACLE_OF, tentacleOf } from '../data/tentacles.js';
 import { SKILL_OWN } from '../data/strikeFx.js';
+import { isIndirect } from '../data/indirectSkills.js';
+import { skillKindOf } from '../data/skillKinds.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
@@ -34,10 +36,13 @@ export function fxLabSkillsOf(id) {
 }
 const skillName = (s) => DEFEAT_SKILLS[s]?.name ?? SKILL_STAGES[s]?.name ?? s;
 /** 技そのものの演出の型の名前（data/strikeFx.js の SKILL_OWN） */
-export const OWN_NAMES = { inject: '注射', injectFall: '堕ちるおくすり', clone: '分身', seal: '札', peel: '札はがし', shrink: '小さくする魔法', scratch: 'カリカリ', ring: '指わっか', tether: '鎖・糸', whip: '鞭', camera: '写真', hud: 'ゲージに直接' };   // hud：サキュバス学園の子の看板の技（2026-12-18）
+export const OWN_NAMES = { inject: '注射', injectFall: '堕ちるおくすり', seal: '札', peel: '札はがし', shrink: '小さくする魔法', scratch: 'カリカリ', ring: '指わっか', tether: '鎖・糸', whip: '鞭', camera: '写真', hud: 'ゲージに直接' };   // hud：サキュバス学園の子の看板の技（2026-12-18）
 const ownSkillsOf = (id) => fxLabSkillsOf(id).filter((s) => SKILL_OWN[s]);
 const ownLabel = (s) => { const n = skillName(s); const t = OWN_NAMES[SKILL_OWN[s]] ?? SKILL_OWN[s]; return n.includes(t) ? n : `${n}（${t}）`; };
-const skillAct = (s) => ({ id: `skill:${s}`, label: SKILL_OWN[s] ? ownLabel(s) : skillName(s), hint: SKILL_DEFS[s]?.category === 'bind' ? '拘束の技（「拘束をとく」で終わる）' : '' });
+/** 直接は攻めない技（分身・領域・結界 など。data/indirectSkills.js）：種類の名前も添える */
+const calmSkillsOf = (id) => fxLabSkillsOf(id).filter(isIndirect);
+const calmLabel = (s) => { const n = skillName(s), k = skillKindOf(s).label; return n.includes(k) ? n : `${n}（${k}）`; };
+const skillAct = (s) => ({ id: `skill:${s}`, label: isIndirect(s) ? calmLabel(s) : SKILL_OWN[s] ? ownLabel(s) : skillName(s), hint: SKILL_DEFS[s]?.category === 'bind' ? '拘束の技（「拘束をとく」で終わる）' : '' });
 /** 技を持つ子 ぜんぶ（図鑑の順） */
 const ALL_GIRLS = Object.keys(ENEMIES_BY_ID).filter((id) => fxLabSkillsOf(id).length);
 /** 必殺ゲージに吸いつく子（口の子。combatFinSuck.finSucker） */
@@ -424,8 +429,13 @@ export const FX_LAB_KINDS = [
   },
   {
     id: 'own', name: '道具・魔法の技', tab: '道具・魔法', girls: ALL_GIRLS.filter((id) => ownSkillsOf(id).length),
-    note: '分身・小さくする魔法・鎖・鞭・写真など、チャームポイントの絵を出さずに、その道具・魔法の演出が技になるもの',
+    note: '小さくする魔法・鎖・鞭・写真など、チャームポイントの絵を出さずに、その道具・魔法の演出が技になるもの',
     actions: (girl) => ownSkillsOf(girl).map(skillAct)
+  },
+  {
+    id: 'calm', name: '分身・領域・結界など', tab: '分身・領域', girls: ALL_GIRLS.filter((id) => calmSkillsOf(id).length),
+    note: '直接は攻めない技：分身・入れ替わり・領域・結界・仕掛け・呼び寄せ・構え・祝福。我慢も経験値も減らない',
+    actions: (girl) => calmSkillsOf(girl).map(skillAct)
   },
   {
     id: 'squeeze', name: '搾り取り', girls: ALL_GIRLS,

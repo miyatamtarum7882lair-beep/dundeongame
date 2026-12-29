@@ -7,6 +7,7 @@
 //     その子は、それからお願いしてきやすくなる。向かなければ、いつもどおり正面から技を使う
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { isIndirect } from '../data/indirectSkills.js';
 import { chebyshev, canStep } from '../dungeon/gridMath.js';
 import { ULTIMATE_BY_RACE } from '../data/ultimateSkills.js';
 import { conditionOfRace } from './economy.js';
@@ -56,13 +57,13 @@ export const lureMethods = {
   // 必殺技：最上位技が使えるならそれ。なければ、その子のいちばん強い特殊技（上位技を含む）
   finisherSkillOf(e) {
     const B = this.B;
-    if (this.ultimateReady(e) && (e.ultimateCdTurn ?? -1) <= this.exp.turnCount) return ULTIMATE_BY_RACE[e.speciesId]?.id ?? null;
+    if (this.ultimateReady(e) && (e.ultimateCdTurn ?? -1) <= this.exp.turnCount && !isIndirect(ULTIMATE_BY_RACE[e.speciesId]?.id)) return ULTIMATE_BY_RACE[e.speciesId]?.id ?? null;
     const def = ENEMIES_BY_ID[e.speciesId];
     const ids = [...(def?.skills ?? [])];
     if (e.advancedSkillUnlocked && e.advancedSkill) ids.push(e.advancedSkill);
     // 上位技を覚えていれば、それ。ほかは 2 つの必殺技から、強さに応じたくじで（いつも同じ技にならないように）
-    if (e.advancedSkillUnlocked && e.advancedSkill && SKILL_DEFS[e.advancedSkill]?.category === 'special' && !SKILL_DEFS[e.advancedSkill]?.setup) return e.advancedSkill;
-    const cands = ids.filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup).map((id) => {
+    if (e.advancedSkillUnlocked && e.advancedSkill && SKILL_DEFS[e.advancedSkill]?.category === 'special' && !SKILL_DEFS[e.advancedSkill]?.setup && !isIndirect(e.advancedSkill)) return e.advancedSkill;
+    const cands = ids.filter((id) => SKILL_DEFS[id]?.category === 'special' && !SKILL_DEFS[id]?.timed && !SKILL_DEFS[id]?.setup && !isIndirect(id)).map((id) => {
       const n = B.skills[id] ?? {};
       return { id, w: 0.05 + (n.mpRate ?? 0) + 2 * (n.expRate ?? 0) };
     });
@@ -110,7 +111,7 @@ export const lureMethods = {
   // 後ろから当てたい技：いまの距離で使える技（拘束技は除く）。特殊技があればそれ、なければ通常攻撃
   backSkillOf(e, dist, sees) {
     const { actions } = this.enemyActions(e, dist, sees);
-    const usable = actions.filter((a) => a.skillId && a.category !== 'bind' && a.category !== 'move' && a.category !== 'idle' && !SKILL_DEFS[a.skillId]?.setup);
+    const usable = actions.filter((a) => a.skillId && a.category !== 'bind' && a.category !== 'move' && a.category !== 'idle' && !SKILL_DEFS[a.skillId]?.setup && !isIndirect(a.skillId));
     // 使える必殺技から、くじで（いつも同じ技にならないように）
     const specials = usable.filter((a) => a.category === 'special' && !SKILL_DEFS[a.skillId]?.timed).map((a) => ({ id: a.skillId, w: 0.05 + (this.B.skills[a.skillId]?.mpRate ?? 0) }));
     return pickByWeight(specials)?.id ?? usable[0]?.skillId ?? null;

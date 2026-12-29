@@ -24,6 +24,7 @@ export const enemyStageHitMethods = {
       this.startChoicePrelude(perf.payload);
       return;
     }
+    if (perf.payload.indirect) { this.indirectStart(perf); return; }   // 直接は攻めない技（2026-12-29。combatIndirect.js）
     const { e, skillId, def, attr, ctx, skillName, windupOnly } = perf.payload;
     const { stage } = perf;
     if (!windupOnly && perf.payload.flags?.rangedAccept) this.rangedAcceptIntro(e, perf.payload.flags.timeout);
@@ -122,6 +123,7 @@ export const enemyStageHitMethods = {
 
   /** 拍ごと：このあいだに付いたデバフも、ドレインパルスの数字と同じく、その子のチャームポイントの絵の上に出す（2026-11-28） */
   onStageHit(perf, index) {
+    if (perf.payload?.indirect) { this.indirectPeak(perf); return; }
     const prev = this.debuffFrom;
     this.debuffFrom = perf.payload?.noCharm ? prev : perf.payload?.e ?? prev;   // 結界の技：デバフは、チャームポイントの絵の上に出さない
     const prevB = this.limitBypass;
@@ -316,6 +318,7 @@ export const enemyStageHitMethods = {
 
   // 2026-12-01：主人公が自分から受けたもの（イベント・おねだり）の技は、限界の決まりを外す（combatLimit.limitBypassFor）
   onStageEnd(perf, cancelled) {
+    if (perf.payload?.indirect) { this.indirectEnd(perf, cancelled); return; }
     const prev = this.limitBypass;
     const prevPl = this.limitPl;
     if (this.limitBypassFor?.(perf.payload?.e)) this.limitBypass = true;

@@ -3,36 +3,75 @@
 //   領域：床の一帯（中心と半径）をその子の領域にする。中にいるあいだだけ、決まりが変わる。地形（exp.terrain）の「かたまり」と同じ形で持ち、
 //     同じ描き方（床の色・名前と残りターン）。ふつうのかたまり（香り）と違って、漂わない（fixed）。持ち主が倒れると消える。
 //     決まりは、持ち主の子のしくみ（kit の domainTurn・domainHit）と、ここの共通の決まり（stage：歩くと 2 ターン）
+//     2026-12-29：開くところを見せる（domainOpenFx）：まん中から外へ、床が 1 マスずつ変わり（ui/domainView.js）、四すみに光の柱が立つ。中にいるだけでは、我慢も経験値も減らない
 //   ワープ：主人公を別のマスへ飛ばす。強いワープは 1 ターン前に、着く先のマスに印（予告）。warpArm で予告 → 予告した子の番に warpAct で飛ぶ
 //     （2026-12-01：前は次の番の始め（warpTurn）に、誰も動かないまま飛ばされていた。いまは、その子が呼び寄せる行動として飛ばす）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { nowSec, pickLine } from '../core/util.js';
+import { domainLookOf, DOMAIN_OPEN } from '../data/domainLooks.js';
+import { pillar, ripples, rise, seenAt } from './indirectFx.js';
 
 // 印のマスへ飛ばしたときの、ひとこと（どの子が言ってもよい形）
 const WARP_LINES = ['こっちよ♡', 'はい、いらっしゃい♡', 'おいで……♡', 'ふふ、飛んできちゃったね', 'はい、印のマスまで、ひとっ飛び♡', '手招きしただけで、来ちゃうんだ？'];
+
+/** この数より長いターンは「ずっと」（玉座・竜の巣・聖堂）。残りの数は、見せない */
+export const LASTING = 90;
 
 export const domainMethods = {
   // ---------------- 領域 ----------------
   /**
    * 領域を開く。kind：その子の領域の種類（chapel・cradle・stage・sole・garden・part など）
+   *   quiet：開くところを見せない（歩くたびに残していく、香りの跡）
    * @returns {object|null} 開いた領域
    */
-  domainPlace(e, kind, { r = 2, turns = 6, label = '領域', color = null, at = null, attr = null } = {}) {
+  domainPlace(e, kind, { r = 2, turns = 6, label = '領域', color = null, at = null, attr = null, quiet = false } = {}) {
     if (!e || !this.exp) return null;
     const c = at ?? { x: this.exp.hero.tx, y: this.exp.hero.ty };
     const list = this.terrain();
     // 同じ子の同じ領域は、1 つだけ（開き直す）
     for (let i = list.length - 1; i >= 0; i--) if (list[i].kind === 'domain' && list[i].owner === e.id && list[i].domain === kind) list.splice(i, 1);
     const th = this.theme(e);
-    const d = { kind: 'domain', domain: kind, cloud: true, fixed: true, cx: c.x, cy: c.y, r, turns, born: this.exp.turnCount, owner: e.id, species: e.speciesId, label, color: color ?? th.main, sub: th.glow, attr, mpRate: 0 };
+    const d = { kind: 'domain', domain: kind, cloud: true, fixed: true, cx: c.x, cy: c.y, r, turns, born: this.exp.turnCount, owner: e.id, species: e.speciesId, label, color: color ?? th.main, sub: th.glow, attr, mpRate: 0, openAt: nowSec() + (this.leadSec ?? 0) };   // openAt：床が変わりはじめる時（ui/domainView.js）
     list.push(d);
-    const cb = this.body({ tx: c.x, ty: c.y });
-    this.fx({ type: 'glyph', x: cb.x, y: cb.y + 30, r: 40 + 40 * r, color: d.color, sub: '#ffffff', mark: 'heart', spin: 0.8, life: 1.6 });
-    this.fx({ type: 'callout', delay: 0.2, x: cb.x, y: cb.y - 70, text: `${label}（${turns} ターン）`, color: d.color, size: 19, life: 1.8, wobble: 0.04 });
-    this.emit('se', { id: 'barrierRise', tx: c.x, ty: c.y, gain: 0.6, params: { pre: true } });
-    this.emit('log', 'girlNote', { text: `${e.name}の「${label}」が開いた（${turns} ターン。まわり ${r} マス）` });
+    if (!quiet) this.domainOpenFx(d);
+    this.emit('log', 'girlNote', { text: turns >= LASTING ? `${e.name}の「${label}」が開いた（まわり ${r} マス）` : `${e.name}の「${label}」が開いた（${turns} ターン。まわり ${r} マス）` });
     this.exp.refresh?.();
     return d;
+  },
+
+  /**
+   * 領域が開くところ（2026-12-29）：まん中の紋 → 床を外へ走る輪（ui/domainView.js の床と、同じ速さ）→ ふちまで着いたら、四すみに光の柱・あちこちから花びら
+   *   画面の外で開いたとき（玉座・巣を、はじめから敷く子）は、見せない
+   */
+  domainOpenFx(d) {
+    if (!seenAt(this, d.cx, d.cy)) return;
+    const T = this.B.tile.size, col = d.color, map = this.exp.map;
+    const f = this.spot(d.cx, d.cy), m = this.spot(d.cx, d.cy, 96);
+    const done = DOMAIN_OPEN.perTile * (d.r + 0.5);   // ふちまで広がる秒
+    this.fx({ type: 'glyph', x: f.x, y: f.y, r: T * (0.6 + 0.55 * d.r), color: col, sub: '#ffffff', style: 'heart', spin: 0.8, life: done + 1.2 });
+    ripples(this, f, col, { n: d.r + 2, r: T * 0.55, step: T, gap: DOMAIN_OPEN.perTile, life: 0.6, width: 6 });
+    const open = (x, y) => map.isWalkable(x, y) && seenAt(this, x, y);
+    for (const [i, [sx, sy]] of [[-1, -1], [1, -1], [1, 1], [-1, 1]].entries()) {
+      // すみが壁の中なら、まん中へ寄せた、歩けるマスに立てる
+      for (let k = d.r; k >= 1; k--) if (open(d.cx + sx * k, d.cy + sy * k)) { pillar(this, d.cx + sx * k, d.cy + sy * k, col, done + 0.06 * i, 1.0, { up: 170, width: 52 }); break; }
+    }
+    const cells = [];
+    for (let y = d.cy - d.r; y <= d.cy + d.r; y++) for (let x = d.cx - d.r; x <= d.cx + d.r; x++) if (open(x, y)) cells.push({ x, y });
+    const step = Math.max(1, Math.ceil(cells.length / 8));
+    cells.forEach((t, i) => { if (i % step === 0) rise(this, t.x, t.y, col, { delay: DOMAIN_OPEN.perTile * chebyshev(t.x, t.y, d.cx, d.cy) + 0.1 }); });
+    const note = domainLookOf(d.domain).note;
+    this.fx({ type: 'callout', delay: 0.12, x: m.x, y: m.y - 34, text: '領 域', color: col, size: 38, life: 1.7, wobble: 0.04 });
+    this.fx({ type: 'callout', delay: 0.4, x: m.x, y: m.y + 2, text: note ? `${d.label}：${note}` : d.label, color: '#ffe6f2', size: 17, life: 2.2 });
+    this.fx({ type: 'wash', color: col, alpha: 0.16, mode: 'edge', life: done + 0.9, inSec: 0.2 });
+    this.emit('se', { id: 'domainBloom', tx: d.cx, ty: d.cy, gain: 1, params: { big: d.r >= 3 ? 1 : 0 } });
+  },
+
+  /** 領域が閉じる（時間切れ・持ち主が倒れた）：輪が、まん中へすぼまって、床の模様が花びらになって散る */
+  domainCloseFx(d) {
+    if (!seenAt(this, d.cx, d.cy)) return;
+    const T = this.B.tile.size, f = this.spot(d.cx, d.cy);
+    this.fx({ type: 'ring', x: f.x, y: f.y, r: T * (d.r + 0.6), r1: T * 0.3, shrink: true, squash: 0.45, color: d.color, width: 4, alpha: 0.6, life: 0.7 });
+    for (const [dx, dy] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]]) if (this.exp.map.isWalkable(d.cx + dx, d.cy + dy)) rise(this, d.cx + dx, d.cy + dy, d.color, { count: 4, life: 0.9 });
   },
 
   /** そのマスにかかっている領域（持ち主が生きているもの） */
@@ -81,10 +120,11 @@ export const domainMethods = {
 
   /** 持ち主が倒れた（killEnemy から）：その子の領域は消える */
   domainOnKill(enemy) {
-    const list = this.terrain();
-    const n = list.length;
-    this.exp.terrain = list.filter((t) => !(t.kind === 'domain' && t.owner === enemy.id));
-    if (this.exp.terrain.length !== n) this.emit('log', 'girlNote', { text: `${enemy.name}の領域が消えた` });
+    const gone = this.terrain().filter((t) => t.kind === 'domain' && t.owner === enemy.id);
+    if (!gone.length) return;
+    this.exp.terrain = this.terrain().filter((t) => !gone.includes(t));
+    for (const d of gone) this.domainCloseFx(d);
+    this.emit('log', 'girlNote', { text: `${enemy.name}の領域が消えた` });
   },
 
   // ---------------- ワープ ----------------

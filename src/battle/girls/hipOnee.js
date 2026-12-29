@@ -56,7 +56,7 @@ export function enterStance(c, e) {
   updateStanceMark(c, e);
   const hb = c.body(c.exp.hero);
   const b = c.body(e);
-  c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(c.exp.hero).y - 70, text: `構えた！ ${e.stanceMark.left} ターンのあいだ、叩くとお尻で返される`, color: '#7755ff', size: 18, life: 2.2 });
+  if (!c.calmCast) c.fx({ type: 'callout', delay: 0.3, x: hb.x, y: c.head(c.exp.hero).y - 70, text: `構えた！ ${e.stanceMark.left} ターンのあいだ、叩くとお尻で返される`, color: '#7755ff', size: 18, life: 2.2 });
   c.fx({ type: 'ring', delay: 0.2, x: b.x, y: b.y + 10, r: 70, squash: 0.45, color: '#7755ff', width: 6, alpha: 0.9, life: 0.8 });
   c.emit('se', { id: 'tick', tx: e.tx, ty: e.ty, gain: 0.7 });
   c.emit('log', 'girlNote', { text: `お尻お姉さんが構えた（${e.stanceMark.left} ターン）。構えているあいだに叩くと、ダメージは入らず、お尻で返される。構えが解けるのを待つか、離れて` });

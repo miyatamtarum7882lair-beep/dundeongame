@@ -10,6 +10,7 @@
 //   固有：外周 1 その子のしくみの溜まり方 ×1.3（無ければ吸う量 ×1.06）／ 外周 2「拾い」こぼれを拾うと ×1.5 で育つ・3 マス遠くのこぼれにも気づく
 import { ENEMIES_BY_ID, ATTRS } from './enemies.js';
 import { SKILL_DEFS } from './skills.js';
+import { isIndirect } from './indirectSkills.js';
 import { isSpillSkill, SPILL_BINDS } from './spillSkills.js';
 import { GIRL_METERS } from './girlMeters.js';
 import { isShooter, growOf } from './girlShots.js';
@@ -143,13 +144,13 @@ export const OUTER_NAMES = {
 export function spillSkillsOfGirl(id) {
   const e = ENEMIES_BY_ID[id];
   if (!e) return [];
-  return [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => s && (isSpillSkill(s) || SPILL_BINDS[s]));
+  return [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => s && !isIndirect(s) && (isSpillSkill(s) || SPILL_BINDS[s]));
 }
 // その子の決め技（こぼれ技にすると、我慢を 3% までしか削らなくなって弱くなる。2026-12-11）
 const FINISHERS = new Set(['succWakarase', 'bunnyZero', 'himeVacuum', 'sweetDrain', 'nekoAll', 'idolFansa', 'dancerShow']);
 /** 外周の「こぼれ」で、こぼれ技にする技（こぼれ技を持たない子）：見せる技・誘い・看板の攻め・大技・決め技を除いた、はじめの技。無ければ通常攻撃 */
 function learnTarget(e) {
-  const ok = (s) => SKILL_DEFS[s] && !/Ask$|Sig$|Big$/.test(s) && !FINISHERS.has(s) && s !== e.choiceSkill && SKILL_DEFS[s].fx !== 'pose' && SKILL_DEFS[s].category !== 'bind';
+  const ok = (s) => SKILL_DEFS[s] && !isIndirect(s) && !/Ask$|Sig$|Big$/.test(s) && !FINISHERS.has(s) && s !== e.choiceSkill && SKILL_DEFS[s].fx !== 'pose' && SKILL_DEFS[s].category !== 'bind';
   return (e.skills ?? []).find(ok) ?? e.normalSkill;
 }
 
@@ -162,7 +163,7 @@ export function outerNodes(id) {
   if (!names || !e) { cache.set(id, null); return null; }
   const attr = e.attr;
   const all = [e.normalSkill, ...(e.skills ?? []), ...(e.bindSkills ?? [])].filter((s) => SKILL_DEFS[s]);
-  const mine = all.filter((s) => SKILL_DEFS[s].attr === attr && SKILL_DEFS[s].category !== 'bind');
+  const mine = all.filter((s) => SKILL_DEFS[s].attr === attr && SKILL_DEFS[s].category !== 'bind' && !isIndirect(s));
   const binds = (e.bindSkills ?? []).filter((s) => SKILL_DEFS[s]);
   const spills = spillSkillsOfGirl(id);
   // たまっていくもの：溜まり方（meterGain）が効くもの。効かないもの（数え直す・倒すと戻る）は「多いほど吸う」（meterDrain）

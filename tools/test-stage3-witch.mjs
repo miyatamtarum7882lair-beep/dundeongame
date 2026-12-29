@@ -52,7 +52,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.ok(t.c.hs.maxMp > maxBefore && !t.save.currentRun.aphro && !t.c.conditions.has('aphro'), '絶頂が終わると、媚薬が抜けて我慢の最大値が戻る');
 }
 
-// ---- リアルタイム：媚薬の雫から湯気が立ち（雫は残る）、湯気のそばで我慢が削れる ----
+// ---- リアルタイム：媚薬の雫から湯気が立ち（雫は残る）、湯気のそばで体が熱くなる（濃くなる。我慢は減らない。2026-12-29） ----
 {
   const t = setup();
   const w = put(t, 'witchSuccubus', 3, 0);
@@ -62,26 +62,35 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(t.c.spills().length, 1, '2026-11-29：雫は消えない（床に残る）');
   assert.ok(t.exp.witchSteam.length >= 1, '湯気が立つ');
   assert.equal(t.exp.witchSteam.length, 1);
-  const mp0 = t.c.hs.mp;
+  const mp0 = t.c.hs.mp, d0 = t.c.expDensity();
   for (let i = 0; i < 20; i++) kit.realtime.call(t.c, 0.25);
-  assert.ok(t.c.hs.mp < mp0, '湯気のそばで、我慢が削れる');
+  assert.equal(t.c.hs.mp, mp0, '湯気のそばにいるだけでは、我慢は減らない');
+  assert.ok(t.c.expDensity() > d0, '湯気のそばで、経験値が濃くなる');
   assert.ok(w);
 }
 
-// ---- 媚薬の通り道：媚薬の雫のマスだけ空けて、結界で囲む ----
-{
+// ---- 媚薬の通り道：媚薬の雫のある向きだけ空けて、結界で囲む（雫が無ければ、どこか 1 か所。こぼさせない） ----
+for (const drop of [true, false]) {
   const t = setup();
   const w = put(t, 'witchSuccubus', 3, 0);
   // まわり 8 マスを床にする（結界を張れるように）
   const walk = t.exp.map.isWalkable.bind(t.exp.map);
-  t.exp.map.isWalkable = (x, y) => (Math.abs(x - t.hero.tx) <= 1 && Math.abs(y - t.hero.ty) <= 1) || walk(x, y);
+  t.exp.map.isWalkable = (x, y) => (Math.abs(x - t.hero.tx) <= 2 && Math.abs(y - t.hero.ty) <= 2) || walk(x, y);
   t.exp.walk = (x, y) => t.exp.map.isWalkable(x, y);
+  t.save.currentRun.spills = [];
+  t.exp.spills = [];
+  if (drop) t.c.spills().push({ x: t.hero.tx, y: t.hero.ty + 1, kind: 'exp', exp: 10, units: 1, born: 0 });
+  const n0 = t.c.spills().length;
   kit.skillHit.call(t.c, w, { skillId: 'wchRoad' });
   const potions = t.c.spills().filter((s) => s.potion);
-  assert.ok(potions.length >= 1, '足元に、媚薬の雫');
+  assert.equal(t.c.spills().length, n0, 'こぼさせない');
+  assert.equal(potions.length, drop ? 1 : 0, '近くの雫は、媚薬入りに');
   const bars = t.c.barriers();
   assert.ok(bars.length > 0, '結界で囲む');
-  for (const p of potions) assert.ok(!bars.some((b) => b.x === p.x && b.y === p.y), '媚薬の雫のマスは、空いている');
+  const r = bars[0].cr, on = (dx, dy) => bars.some((b) => b.x === t.hero.tx + dx * r && b.y === t.hero.ty + dy * r);
+  if (drop) assert.ok(!on(0, 1), '雫のある向きは、空いている');
+  const open = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].filter(([dx, dy]) => t.exp.map.isWalkable(t.hero.tx + dx * r, t.hero.ty + dy * r) && !t.exp.unitAt(t.hero.tx + dx * r, t.hero.ty + dy * r) && !on(dx, dy));
+  assert.equal(open.length, 1, '空いているのは、1 か所');
 }
 
 console.log('test-stage3-witch: ok');

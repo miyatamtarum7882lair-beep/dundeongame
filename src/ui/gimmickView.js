@@ -7,6 +7,18 @@ import { viewZoom } from './viewZoom.js';
 import { drawShape } from './fxShapes.js';
 import { foxDoomView, DOOM_NAME } from '../battle/girls/stage4/foxDoom.js';
 import { markHeartPath } from './drawKit.js';
+import { BARRIER_RISE } from '../data/domainLooks.js';
+import { nowSec } from '../core/util.js';
+
+/**
+ * 結界の壁が、どこまで伸びたか（0 まだ〜1 伸びきった。2026-12-29）。b.rise は、伸びはじめる時（nowSec）。
+ *   ずっと先の時刻は、前に起動したときの記録（続きから再開）なので、伸びきったものとみなす
+ */
+export function barrierUp(b, now = nowSec()) {
+  if (b.rise == null || b.rise - now > 3) return 1;
+  const u = Math.max(0, Math.min(1, (now - b.rise) / BARRIER_RISE.up));
+  return 1 - (1 - u) ** 3;
+}
 
 // 半 3D の傾き（2026-12-02）：文字は縮みを打ち消して、まっすぐ
 //   遠近（2026-12-02）：地面の絵の中の文字は、画面に、あとから（そのときの書き方を写しておく）
@@ -75,15 +87,18 @@ function drawBarriers({ g, exp, time, T, vis, tl }) {
   //   女の子は通り抜けられる（そのマスは薄く・床に波紋）。叩かれた分だけ、床にガラスのひび（数字は出さない）
   const barrierAt = new Map();
   for (const b of exp.barriers ?? []) barrierAt.set(`${b.x},${b.y}`, b);
-  const wallH = T * 0.42;
+  const fullH = T * 0.42, now = nowSec();
   const hex2 = (a) => Math.round(Math.max(0, Math.min(255, a))).toString(16).padStart(2, '0');
   for (const b of exp.barriers ?? []) {
     if (!vis(b.x, b.y)) continue;
+    const up = barrierUp(b, now);
+    if (up <= 0) continue;
+    const wallH = fullH * up;
     const p = tl(b.x, b.y);
     const seedB = b.x * 7 + b.y * 13;
     const beat = 0.5 + 0.5 * Math.sin(time * 2.4 + seedB * 0.3);
     const girl = (exp.units ?? []).some((u) => u.kind === 'enemy' && u.hp > 0 && u.tx === b.x && u.ty === b.y);
-    const k = girl ? 0.45 : 1;
+    const k = (girl ? 0.45 : 1) * up;
     const sub = b.sub ?? '#ffffff';
     // 床：桃色の面・まん中が少し明るい
     g.save();

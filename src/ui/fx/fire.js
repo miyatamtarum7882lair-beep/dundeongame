@@ -140,6 +140,12 @@ export const FIRES = {
     });
   },
 
+  // 光の柱・糸（2026-12-29。battle/indirectFx.js）
+  shaft(e) {
+    const to = e.up ? { x: e.from.x, y: e.from.y - e.up } : e.to;   // up：足もとから真上へ、その高さ（ドット絵の点）／to：二つの点を結ぶ糸
+    this.push({ kind: 'shaft', from: e.from, to, up: e.up ?? 0, color: e.color ?? '#ff7ac0', width: e.width ?? 12, alpha: (e.alpha ?? 0.8) * (this.reduced ? 0.7 : 1), fade: e.fade ?? 'end', age: 0, life: e.life ?? 0.9 });
+  },
+
   beam(e) {
     this.push({
       kind: 'beam', from: e.from, to: e.to, color: e.color ?? '#ff3d7a', width: e.width ?? 14, alpha: e.alpha ?? 1,
