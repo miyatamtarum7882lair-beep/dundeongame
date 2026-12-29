@@ -1,8 +1,8 @@
 {
-  "frameW": 164,
+  "frameW": 196,
   "frameH": 192,
   "scale": 2,
-  "frameCount": 34,
+  "frameCount": 56,
   "tags": {
     "idle": {
       "from": 0,
@@ -87,13 +87,103 @@
       "to": 33,
       "fps": 7,
       "loop": false
+    },
+    "bind_side": {
+      "from": 34,
+      "to": 35,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_down": {
+      "from": 36,
+      "to": 37,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_up": {
+      "from": 38,
+      "to": 39,
+      "fps": 3,
+      "loop": true
+    },
+    "walk_diag_down": {
+      "from": 40,
+      "to": 43,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 44,
+      "to": 47,
+      "fps": 6,
+      "loop": true
+    },
+    "stand_diag_down": {
+      "from": 48,
+      "to": 48,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_side": {
+      "from": 49,
+      "to": 49,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_diag_up": {
+      "from": 50,
+      "to": 50,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "stand_up": {
+      "from": 51,
+      "to": 51,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a": {
+      "from": 52,
+      "to": 52,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_a_diag": {
+      "from": 53,
+      "to": 53,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b": {
+      "from": 54,
+      "to": 54,
+      "fps": 1,
+      "loop": true,
+      "made": true
+    },
+    "cute_b_diag": {
+      "from": 55,
+      "to": 55,
+      "fps": 1,
+      "loop": true,
+      "made": true
     }
   },
-  "face": [251,230,222],
-  "walkDx": {"4":11,"5":11,"7":-4,"9":4,"12":-2,"13":-5},
+  "face": [254,224,209],
+  "walkDx": {"4":7,"5":7,"7":-2,"41":4,"43":5,"45":-6,"47":-18},
   "eyes": {
-    "0": [[64,45,78,53],[87,43,98,51]],
-    "1": [[64,45,78,53],[87,43,98,51]],
-    "10": [[81,38,99,46]]
+    "0": [[82,42,93,48],[102,42,114,48]],
+    "1": [[82,42,93,48],[102,42,114,48]],
+    "10": [[105,38,115,44]],
+    "40": [[91,37,101,43],[109,37,114,42]],
+    "48": [[92,37,102,43],[113,37,119,43]],
+    "49": [[103,37,113,42]],
+    "53": [[100,40,110,46]]
   }
 }

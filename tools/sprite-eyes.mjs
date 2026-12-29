@@ -18,6 +18,16 @@ const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 
 // 自動で見つけられない子の、手入れ。idle 待機・side 横向きの立ち姿（拘束は、下の BIND）：[だいたいの、目のまん中 x, y] か、[左, 上, 右, 下]（この枠のまま）。none：目が見えない・目隠し。face：顔の肌の色
 const HINT = {
+  // 大娼館の 16 人の、新しい絵（2026-12-29）。目が前髪に隠れる横向き・目を閉じたしぐさは none
+  'milkMama.a': { side: 'none' }, 'milkMama.b': { side: 'none', stand_side: 'none' }, 'bustFox.a': { side: 'none', stand_side: 'none' }, 'bustFox.b': { side: 'none', stand_side: 'none' }, 'wetMaid.a': { side: 'none', stand_side: 'none' }, 'wetMaid.b': { side: 'none', stand_side: 'none' },
+  'glassSaint.a': { walk_diag_down: [[113, 39, 120, 45], [129, 39, 133, 45]], cute_b_diag: 'none' },
+  'glassSaint.b': { idle: [[86, 42, 96, 48], [106, 42, 115, 48]], side: [[129, 37, 138, 43]], walk_diag_down: [[108, 39, 117, 45], [124, 39, 130, 44]], stand_diag_down: [[102, 38, 113, 45], [120, 38, 126, 44]], stand_side: [[120, 36, 129, 42]],
+    cute_a: [[87, 42, 96, 47], [105, 41, 115, 47]], cute_a_diag: [[107, 42, 116, 48], [121, 40, 127, 47]], cute_b: [[87, 42, 96, 47]], cute_b_diag: 'none' },
+  'maskedNun.a': { idle: [[82, 42, 93, 48], [102, 42, 114, 48]], side: [[105, 38, 115, 44]], walk_diag_down: [[91, 37, 101, 43], [109, 37, 114, 42]], stand_diag_down: [[92, 37, 102, 43], [113, 37, 119, 43]], stand_side: [[103, 37, 113, 42]],
+    cute_a: 'none', cute_a_diag: [[100, 40, 110, 46]], cute_b: 'none', cute_b_diag: 'none', face: [254, 224, 209] },
+  'maskedNun.b': { idle: [[85, 42, 95, 48], [104, 42, 114, 48]], side: [[115, 35, 124, 40]], walk_diag_down: [[100, 36, 110, 41], [119, 36, 125, 40]], stand_diag_down: [[99, 36, 109, 41], [117, 36, 122, 41]], stand_side: [[116, 35, 125, 40]],
+    cute_a: [[87, 40, 96, 46]], cute_a_diag: [[98, 40, 106, 46]], cute_b: 'none', cute_b_diag: 'none', face: [254, 224, 209] },
+  'veilDancer.a': { face: [254, 224, 208] }, 'veilDancer.b': { face: [254, 224, 208] },
   'hero.a': { idle: [[62, 40, 71, 46], [78, 40, 87, 46]], side: [[77, 41, 85, 48]], walk_diag_down: [[71, 41, 81, 47], [87, 41, 93, 47]] }, 'hero.b': { idle: [[58, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
   // 踊り子（2026-12-28 の新しい絵）：口布を、目・ほほの色とまちがえるので、枠と肌の色を書く。cute_b は、目を閉じて笑う絵
   'fallenDancer.bun': { idle: [[89, 55, 97, 59], [105, 51, 118, 58]], side: [[103, 47, 115, 53]], walk_diag_down: [[94, 50, 107, 56], [115, 50, 119, 56]], stand_diag_down: [[88, 51, 101, 57], [108, 53, 115, 59]], stand_side: [[112, 49, 118, 55]],
@@ -45,9 +55,7 @@ const HINT = {
   'seniorWitch.a': { idle: [[79, 38]], side: 'none' }, 'seniorWitch.b': { idle: [[82, 38]], side: 'none' },
   'squatBunny.a': { idle: [[64, 42], [77, 40]] }, 'squatBunny.b': { idle: [[65, 53], [77, 51]] },
   'pressChemist.a': { idle: [[64, 36, 77, 43], [84, 36, 96, 43]] }, 'pressChemist.b': { idle: [[77, 36, 90, 43], [96, 36, 108, 43]] },
-  'maskedNun.a': { idle: [[64, 45, 78, 53], [87, 43, 98, 51]], side: [[81, 38, 99, 46]] }, 'maskedNun.b': { idle: [[65, 45, 78, 53], [87, 43, 98, 52]], side: [[82, 40, 100, 48]] },
   'gyousyoumaid.a': { idle: [[66, 54], [91, 54]], side: [[90, 51]] }, 'gyousyoumaid.b': { idle: [[66, 56], [91, 56]], side: [[92, 51]] },
-  'veilDancer.a': { idle: [[71, 35, 83, 41], [92, 35, 105, 41]] }, 'veilDancer.b': { idle: [[71, 35, 85, 41], [93, 35, 106, 41]], face: [249, 220, 216] },
   'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
   'dragonMiko.a': { idle: [[75, 38, 87, 44]], face: [238, 146, 98] }, 'pafuMaid.b': { side: [[87, 47]] },
   // 召喚だけで出る 7 人（2026-12-29 の新しい絵）。黄金の女帝は、前髪で目が細いので、枠と肌の色を書く。月狼は、片目をつぶった絵が多い。座の尻の子は目隠し
@@ -76,7 +84,6 @@ const HINT = {
   'maidAlly.a': { walk_diag_down: [[68, 38, 77, 45], [82, 37, 88, 44]] }, 'maidAlly.b': { walk_diag_down: [[65, 38, 75, 45], [82, 36, 88, 43]] },
   'gyaruAlly.a': { side: [[85, 37]], walk_diag_down: [[77, 37], [92, 37]] }, 'gyaruAlly.b': { walk_diag_down: [[69, 41, 79, 47], [85, 41, 91, 46]] },
   'shrinkWitch.bun': { idle: [[65, 49, 74, 56], [78, 44, 90, 53]], side: [[94, 51]] },
-  'brattyMaid.a': { side: [[109, 51]] }, 'brattyMaid.b': { side: [[117, 52]] },
   // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し
   ...Object.fromEntries(['npcArcher', 'npcCleric', 'npcMartialArtist', 'npcPerformer'].map((id) => [id, { idle: [[22, 31, 29, 36], [36, 31, 43, 36]], side: [[38, 30, 44, 35]] }])),
   npcNoble: { idle: [[22, 32, 29, 36], [36, 32, 43, 36]], side: [[38, 30, 45, 35]] }, npcWarrior: { idle: [[22, 30, 29, 35], [36, 30, 43, 35]], side: [[38, 30, 44, 35]] },
@@ -85,6 +92,7 @@ const HINT = {
 };
 // 拘束の絵の、手入れ（書き方は同じ）。正面・横の目の高さと違いすぎて、自動では書かない子
 const BIND = {
+  'glassSaint.b': { bind_down: [[86, 41, 94, 47], [104, 41, 113, 47]], bind_side: [[135, 38, 143, 44]] }, 'maskedNun.a': { bind_down: 'none', bind_side: 'none' }, 'maskedNun.b': { bind_down: [[89, 40, 98, 47], [108, 40, 118, 47]], bind_side: [[130, 39, 139, 46]] }, 'bustFox.a': { bind_side: 'none' }, 'bustFox.b': { bind_side: 'none' },
   'fallenDancer.bun': { bind_down: [[89, 56, 102, 66], [110, 56, 123, 66]], bind_side: [[131, 54, 140, 62]] }, 'fallenDancer.pony': { bind_down: [[76, 50, 89, 58], [97, 50, 110, 58]], bind_side: [[114, 59, 123, 67]] },
   'hipOnee.updo': { bind_down: [[70, 61, 79, 66], [87, 60, 98, 65]], bind_side: [[94, 63, 104, 69]] }, 'hipOnee.long': { bind_side: [[94, 44, 104, 49]] },
   'pinkBreathImp.braids': { bind_down: [[71, 59, 85, 67], [94, 59, 108, 67]] },

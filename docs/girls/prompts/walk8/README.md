@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**87 人・346 枚**（1 つ目の髪型だけなら 174 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 35 人。
+残り：**71 人・282 枚**（1 つ目の髪型だけなら 142 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 51 人。
 
 ## 頼みかた
 
@@ -33,25 +33,6 @@
 - [黒い粘液の子（gooGirl）](gooGirl.md)：4 枚（髪型 2 つ）
 - [くっつきバニー（clingBunny）](clingBunny.md)：4 枚（髪型 2 つ）
 - [カジノのバニー（casinoBunny）](casinoBunny.md)：4 枚（髪型 2 つ）
-
-### ステージ 4 の女の子（16 人・64 枚）
-
-- [メイド長（headMaid）](headMaid.md)：4 枚（髪型 2 つ）
-- [生意気なネコメイド（brattyMaid）](brattyMaid.md)：4 枚（髪型 2 つ）
-- [濡れたメイド（wetMaid）](wetMaid.md)：4 枚（髪型 2 つ）
-- [たくし上げのメイド（skirtMaid）](skirtMaid.md)：4 枚（髪型 2 つ）
-- [マスクのシスター（maskedNun）](maskedNun.md)：4 枚（髪型 2 つ）
-- [ステンドグラスの聖女（glassSaint）](glassSaint.md)：4 枚（髪型 2 つ）
-- [なつかせ上手のトレーナー（tamer）](tamer.md)：4 枚（髪型 2 つ）
-- [パンストのお姉さん（hoseOnee）](hoseOnee.md)：4 枚（髪型 2 つ）
-- [ミルクのお姉さん（milkMama）](milkMama.md)：4 枚（髪型 2 つ）
-- [秘書のサキュバス（secretarySucc）](secretarySucc.md)：4 枚（髪型 2 つ）
-- [ラバースーツの人形（latexDoll）](latexDoll.md)：4 枚（髪型 2 つ）
-- [小生意気な天使（smugAngel）](smugAngel.md)：4 枚（髪型 2 つ）
-- [ヴェールの踊り子（veilDancer）](veilDancer.md)：4 枚（髪型 2 つ）
-- [もみくちゃの狐（bustFox）](bustFox.md)：4 枚（髪型 2 つ）
-- [牡丹の狐（peonyFox）](peonyFox.md)：4 枚（髪型 2 つ）
-- [千年の狐（oldFox）](oldFox.md)：4 枚（髪型 2 つ）
 
 ### 最後のステージの女の子（23 人・92 枚）
 
@@ -168,6 +149,22 @@
 - [にぎにぎアイドル（nigiIdol）](nigiIdol.md)：4 枚（髪型 2 つ）
 - [むちももバニー（thighBunny）](thighBunny.md)：4 枚（髪型 2 つ）
 - [おひめさま（princess）](princess.md)：4 枚（髪型 2 つ）
+- [メイド長（headMaid）](headMaid.md)：4 枚（髪型 2 つ）
+- [生意気なネコメイド（brattyMaid）](brattyMaid.md)：4 枚（髪型 2 つ）
+- [濡れたメイド（wetMaid）](wetMaid.md)：4 枚（髪型 2 つ）
+- [たくし上げのメイド（skirtMaid）](skirtMaid.md)：4 枚（髪型 2 つ）
+- [マスクのシスター（maskedNun）](maskedNun.md)：4 枚（髪型 2 つ）
+- [ステンドグラスの聖女（glassSaint）](glassSaint.md)：4 枚（髪型 2 つ）
+- [なつかせ上手のトレーナー（tamer）](tamer.md)：4 枚（髪型 2 つ）
+- [パンストのお姉さん（hoseOnee）](hoseOnee.md)：4 枚（髪型 2 つ）
+- [ミルクのお姉さん（milkMama）](milkMama.md)：4 枚（髪型 2 つ）
+- [秘書のサキュバス（secretarySucc）](secretarySucc.md)：4 枚（髪型 2 つ）
+- [ラバースーツの人形（latexDoll）](latexDoll.md)：4 枚（髪型 2 つ）
+- [小生意気な天使（smugAngel）](smugAngel.md)：4 枚（髪型 2 つ）
+- [ヴェールの踊り子（veilDancer）](veilDancer.md)：4 枚（髪型 2 つ）
+- [もみくちゃの狐（bustFox）](bustFox.md)：4 枚（髪型 2 つ）
+- [牡丹の狐（peonyFox）](peonyFox.md)：4 枚（髪型 2 つ）
+- [千年の狐（oldFox）](oldFox.md)：4 枚（髪型 2 つ）
 - [舌の大悪魔（tongueFiend）](tongueFiend.md)：4 枚（髪型 2 つ）
 - [角の背教シスター（hornNun）](hornNun.md)：4 枚（髪型 2 つ）
 - [黄金の女帝（goldEmpress）](goldEmpress.md)：4 枚（髪型 2 つ）
