@@ -169,9 +169,9 @@ ENEMIES.push(
   S5('pirate', '女海賊', 'hand', ['hand']),
   S5('seniorWitch', '魔法学園の上級生', 'bust', ['bust']),
   S5('bully', 'いじめっ子', 'bust', ['bust', 'hand']),
-  S5('peachHorn', '桃角のサキュバス', 'mouth', ['mouth', 'bust']),
-  S5('violetHorn', '紫角のサキュバス', 'bust', ['bust', 'hand']),
-  S5('pinkSaint', '桃色の聖女', 'bust', ['bust', 'mouth'])   // 2026-12-06：胸・口
+  S5('peachHorn', '寝室の姉サキュバス', 'mouth', ['mouth', 'bust']),
+  S5('violetHorn', '寝室の妹サキュバス', 'bust', ['bust', 'hand']),
+  S5('pinkSaint', '慈愛の聖女', 'bust', ['bust', 'mouth'])   // 2026-12-06：胸・口
 );
 
 // ---- 2026-12-10：出るステージの付け替え（docs/enemy-restage.md）----

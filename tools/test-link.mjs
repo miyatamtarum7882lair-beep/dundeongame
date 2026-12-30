@@ -115,7 +115,7 @@ function room() {
   assert.equal(junctionOpen(p, pin, B), false, '2 人とも要る');
   ready(p, 'kissDevil');
   assert.equal(junctionOpen(p, pin, B), true);
-  // 2026-12-05：まだいない席（最終ボス）は、桃色の聖女で埋まった。空き席との接点は、もう無い
+  // 2026-12-05：まだいない席（最終ボス）は、慈愛の聖女で埋まった。空き席との接点は、もう無い
   assert.ok(!WEB_WORLD.junctions.some((j) => j.kind === 'lineageLink' && [j.a.id, j.b.id].includes(null)), '空き席との接点は無い');
   // 2026-12-12：並びが変わっても通るように、まだ開いていない子どうしの、同じ系統の接点を選ぶ
   const both = WEB_WORLD.junctions.find((j) => j.kind === 'lineageLink' && ![j.a.id, j.b.id].includes('thiefChan') && ![j.a.id, j.b.id].includes('kissDevil'));

@@ -432,7 +432,7 @@ const roseBrideKit = {
   }
 };
 
-// ---------------- 6 夜の銀狼：写し・見せびらかし ----------------
+// ---------------- 6 月夜の狼：写し・見せびらかし ----------------
 const MW = 'moonWolf';
 const PHOTO = `${MW}.photo`;
 const addPhoto = (c, n) => addMeter(c, PHOTO, n, { max: kitOf(c, MW).photoMax ?? 30, label: '写し', color: '#a0b0e0', popupAt: 1 });

@@ -370,7 +370,7 @@ export const STAGE5_TABLE = {
       ['byCenter', '学園のいじめっ子・卒業しても', 'bust', 'center', '卒業しても、ずーっといじめてあげる♡ ……あんたは、あたしのおもちゃ']
     ]
   },
-  // 21 桃角のサキュバス（姉）：ベッドで甘やかして溶かす
+  // 21 寝室の姉サキュバス（姉）：ベッドで甘やかして溶かす
   peachHorn: {
     color: '#ff88c0', sig: 'ベッドの誘い', native: ['allure', 'veil'],
     skills: [
@@ -387,7 +387,7 @@ export const STAGE5_TABLE = {
       ['phCenter', 'サキュバスの寝室・ずっとおやすみ', 'bust', 'center', 'もう、起きなくていいよ。……おねえちゃんが、ずっと抱っこしてる♡']
     ]
   },
-  // 22 紫角のサキュバス（妹）：溶けたところを、吸い上げる
+  // 22 寝室の妹サキュバス（妹）：溶けたところを、吸い上げる
   violetHorn: {
     color: '#8040c0', sig: '吸い上げ', native: ['leech', 'frenzy'],
     skills: [
@@ -405,7 +405,7 @@ export const STAGE5_TABLE = {
       ['vhCenter', 'サキュバスの寝室・朝まで吸い上げ', 'bust', 'center', '朝まで、吸い上げてあげる。……一滴も、残さずに']
     ]
   },
-  // 23 桃色の聖女【最終ボス】：冒険で失ったものを、ぜんぶ数え直す
+  // 23 慈愛の聖女【最終ボス】：冒険で失ったものを、ぜんぶ数え直す
   pinkSaint: {
     color: '#ff70c0', sig: '総決算', boss: true, final: true, native: ['gaze', 'packLeader', 'regen', 'gourmet'],
     skills: [
@@ -420,7 +420,7 @@ export const STAGE5_TABLE = {
       ['psSig', '総決算', 'bust', 'sig'],
       ['psAlt', '祈りの光', 'bust', 'alt', '光を、あなたに', 'ハートの光の玉が、ゆっくり飛んでくる……'],
       ['psUlt', '聖堂', 'bust', 'ult', 'ここは聖堂。……すべての弱さが、ここでは倍になります'],
-      ['psCenter', '桃色の聖女・おかえりなさい', 'bust', 'center', 'よく、ここまで失いましたね。……おかえりなさい♡']
+      ['psCenter', '慈愛の聖女・おかえりなさい', 'bust', 'center', 'よく、ここまで失いましたね。……おかえりなさい♡']
     ]
   }
 };

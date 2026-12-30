@@ -192,6 +192,7 @@ const never = (id, from, front) => [
   `- 頭は、大きすぎても小さすぎてもいけない。3.7頭身より下の、ちびキャラの体にも、${(227 / headOf(id, front).min).toFixed(1)}頭身より上の、頭の小さい細長い体にもしない。`,
   `- ${from} にある、首のかしげ・体のひねり・視線を消して、まっすぐ正面を向いた棒立ちにしない。`,
   '- 目を、まん丸に大きくしない。大人の女性の顔のまま描く。幼く見せない。',
+  '- 前髪で、目を隠さない。正面と斜め前では、両目とも見せる（見本に、片目が髪で隠れている人物がいても、写さない）。',
   '- 脚を、太く短い棒にしない。ひざ・ふくらはぎ・足首の、太い細いを残す。',
   '- タイツや服の色を、赤紫へずらさない。輪郭のまわりに、紫や桃色のふちを残さない。',
   `- 頬の赤み（チーク・丸・斜線）は、${GIRLS[id].makeup ?? ''}描かない。汗・文字・効果も描かない。`
@@ -279,7 +280,7 @@ export const motionPrompt = (id) => ['【仕事】',
   '- キャラは、画像の端にも、となりのコマにも触れない。', '',
   '【してはいけないこと】', ...never(id, '2-motion.png', true)].join('\n');
 
-const srcFile = (dir, mid) => { const fixed = `work/${dir}/fixed/${mid}.png`, f = `work/${dir}/${mid}.png`; return fs.existsSync(path.join(ROOT, fixed)) ? fixed : fs.existsSync(path.join(ROOT, f)) ? f : null; };
+export const srcFile = (dir, mid) => { const fixed = `work/${dir}/fixed/${mid}.png`, f = `work/${dir}/${mid}.png`; return fs.existsSync(path.join(ROOT, fixed)) ? fixed : fs.existsSync(path.join(ROOT, f)) ? f : null; };
 /** 立ち姿の 1 コマ目（216×324・マゼンタの背景） */
 const idleFrame = async (dir) => { const f = path.join(ROOT, srcFile(dir, 'idle')), m = await sharp(f).metadata(), n = Math.max(1, Math.round(m.width / (m.height * W / H))); return sharp(f).extract({ left: 0, top: 0, width: Math.round(m.width / n), height: m.height }).resize({ width: W, height: H, kernel: 'nearest' }).flatten({ background: '#ff00ff' }).png({ palette: true, compressionLevel: 9 }).toBuffer(); };
 const LATER = new Set(['idle']);
@@ -330,7 +331,7 @@ async function writeAll() {
     '- **にぎにぎアイドルも、見本にしない。** 3.5 頭身で、頭が大きすぎる（利用者）。今回、描き直す側に入れた。', '',
     '## 合格の目安', '',
     `- 頭の高さが、身長 227 に対して ${HEAD.min}〜${HEAD.max} 画素（${(227 / HEAD.max).toFixed(1)}〜${(227 / HEAD.min).toFixed(1)} 頭身）。**迷ったら、頭の大きいほうを選ぶ。** 後ろ向きに立つ${ids.filter((id) => GIRLS[id].back).map(nameOf).join('・')}は、${HEAD_BACK.min}〜${HEAD_BACK.max} 画素（${(227 / HEAD_BACK.max).toFixed(1)}〜${(227 / HEAD_BACK.min).toFixed(1)} 頭身）。頭だけの拡大・縮小で合わせていない。\n- 頭の高さは、髪のてっぺんからあごまで。**フリル・帽子・ベールは入れない。** 飾りまで入れると、頭が大きい数になるが、見た目の頭は小さいまま（注射の小悪魔ナースは、帽子まで入れると 3.6 頭身、髪だけなら 4.9 頭身。利用者は「頭が小さいのが明らか」）。`,
-    '- ポーズ・首のかしげ・流し目・服・色が、前の絵と同じ。',
+    '- ポーズ・首のかしげ・流し目・服・色が、前の絵と同じ。**使う手の左右も、前の絵のまま**（ゲームの中で左右反転して見せる子がいるが、元の絵は返さない。`src/data/handSide.js`）。',
     '- ゲームの大きさで、瞳の色と口の形が読める。歯をむき出していない。顔に影のまだらが無い。',
     '- 大人の女性に見える。脚に、太もも・ひざ・ふくらはぎ・足首の、太い細いがある。', '',
     '## 体の比率を直す（顔はそのまま）', '', ...group('body'), '', '## 顔を描き直す', '', ...group('face'), '',

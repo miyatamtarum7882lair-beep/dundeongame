@@ -283,7 +283,7 @@ for (const level of [1, 30, 300, 5000]) {
   K.roseBride.choice.call(t.c, u, 'rbAsk', 'resist');
   assert.ok(t.run.rbAskUp > 1, '断ると、次の誘いが強い');
 }
-// ---- 夜の銀狼：写し。写しの数だけ、階の子が強い。果てると次の冒険まで ----
+// ---- 月夜の狼：写し。写しの数だけ、階の子が強い。果てると次の冒険まで ----
 {
   const t = setup();
   const u = t.c.summonSpawn(t.hero.tx + 2, t.hero.ty, { id: 'moonWolf' });

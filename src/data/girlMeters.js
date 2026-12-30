@@ -10,7 +10,7 @@ export const GIRL_METERS = {
   'hornNun.sin': { glyph: '罪', label: '罪', color: '#b01838', max: 20, detail: (n) => `${n}`, desc: ['角の背教シスターに、受け入れた・果てた数', '多いほど、彼女の技が重い', '彼女で果てると「胸に弱い」が刻まれる'] },
   'goldEmpress.paid': { glyph: '金', label: '買い取り', color: '#d0a020', max: 30, detail: (n) => `${n}`, desc: ['黄金の女帝に買い取られた数', '多いほど、彼女が強い。倒すと、装備だけ戻る'] },
   'roseBride.mero': { glyph: '恋', label: 'メロメロ', color: '#ff6fa8', max: 10, detail: (n) => `${n}/10`, desc: ['薔薇園の花嫁のそばにいるとたまる', '10：ハートの檻（3 ターン出られない）', '彼女で果てると、次の階まで残る'] },
-  'moonWolf.photo': { glyph: '写', label: '写し', color: '#a0b0e0', max: 30, detail: (n) => `${n} 枚`, desc: ['夜の銀狼に撮られた、負けた姿', '多いほど、階の子みんなが少し強い', '彼女で果てると、次の冒険まで残る'] },
+  'moonWolf.photo': { glyph: '写', label: '写し', color: '#a0b0e0', max: 30, detail: (n) => `${n} 枚`, desc: ['月夜の狼に撮られた、負けた姿', '多いほど、階の子みんなが少し強い', '彼女で果てると、次の冒険まで残る'] },
   // ---- 最後のステージ（2026-12-05。battle/girls/stage5/）----
   'queenSucc.obey': { glyph: '冠', label: '従順', color: '#c02060', max: 5, detail: (n) => `${n}/5${n >= 5 ? '（玉座）' : ''}`, desc: ['女王さまの命令に従った数', '1 つごとに、彼女の吸う量 +10%', '5：足置きの玉座'] },
   'dragonMiko.hoard': { glyph: '宝', label: '宝物庫', color: '#ff9a60', max: 30, detail: (n) => `${Math.floor(n)}/30`, desc: ['竜娘の巣にしまわれた経験値', '多いほど、竜娘が強く吸う。倒すと床に戻る'] },

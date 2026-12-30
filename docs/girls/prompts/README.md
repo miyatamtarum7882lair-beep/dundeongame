@@ -33,6 +33,7 @@
 - **待機のポーズは、いまの絵が基準**（2026-12-27）：待機を描き直すときは、いまの待機の絵（`idle-pose/img/<ID>/now.png`）を添付して、同じポーズにする。部位ごとの決まり文句（みんな片足重心）はやめた。引きつぐのは、ポーズ・服・持ち物。髪・目・顔の大きさは、文と数字のとおりに新しく描く。まだ絵が無い新しい子だけ、性格に合う足の置き方を選ぶ（`src/data/portraitLooks.js` の `IDLE_STANCE`）。
 - **できた絵の一部だけの描き直しは別**（2026-12-28）：[redo/README.md](redo/README.md)（`node tools/redo-docs.mjs` で作り直せる）。届いた絵のうち、道具で直せなかったコマだけを、見本の絵を付けて頼む。
 - **4 頭身に近づける描き直しは別**（2026-12-30）：頭が小さい子と、顔を描き直す子など。一覧はリンク先。その子たちは、ここの依頼文を使わず、[remake/README.md](remake/README.md)（`node tools/remake-docs.mjs` で作り直せる）で頼む。
+- **片目を隠す前髪をやめる直しも別**（2026-12-30）：8 人。前髪と隠れていた目だけを直す → [bangs/README.md](bangs/README.md)。これから描く絵は、どの子も、前髪で目を隠さない。
 - **描き直しは、立ち絵から**（2026-12-27）：[idle-pose/README.md](idle-pose/README.md) の順に、待機 → 向きちがいの立ち姿 → かわいいポーズ → 2 つ目の髪型。そのあと、ここの依頼文で、歩き・攻撃・技を頼む。できた絵は、組み込むまで `work/redraw/<ID>/` に置く。
 - **頼む順**（2026-12-28。`src/data/drawOrder.js`）：① 先に頼む（ずっと見えている絵と、いちばんよく使う絵） → ② 次に頼む（ここまでそろったら、ゲームに組み込める） → ③ あとで頼む（出番が少ない。無いあいだは、近い絵で代わりに見せる）。1 人ずつの表は、その子の文書の「頼む順」。2 つ目の髪型は ③。① と ② がそろったら、1 つ目の髪型だけでゲームに組み込める。
 - **立ち姿を増やす絵は別**（2026-12-27）：横や後ろを向いても棒立ちにならない「向きちがいの立ち姿」と、1 人 2 つの「かわいいポーズ」。[idle-pose/README.md](idle-pose/README.md)（`node tools/idle-pose-docs.mjs` で作り直せる）。
@@ -122,9 +123,9 @@
 - [女海賊（pirate）](final/pirate.md)：13 種類 48 コマ
 - [魔法学園の上級生（seniorWitch）](final/seniorWitch.md)：14 種類 52 コマ
 - [いじめっ子（bully）](final/bully.md)：13 種類 48 コマ
-- [桃角のサキュバス（peachHorn）](final/peachHorn.md)：14 種類 52 コマ
-- [紫角のサキュバス（violetHorn）](final/violetHorn.md)：13 種類 48 コマ
-- [桃色の聖女（pinkSaint）](final/pinkSaint.md)：14 種類 52 コマ
+- [寝室の姉サキュバス（peachHorn）](final/peachHorn.md)：14 種類 52 コマ
+- [寝室の妹サキュバス（violetHorn）](final/violetHorn.md)：13 種類 48 コマ
+- [慈愛の聖女（pinkSaint）](final/pinkSaint.md)：14 種類 52 コマ
 
 ## 召喚の子
 
@@ -133,7 +134,7 @@
 - [黄金の女帝（goldEmpress）](summon/goldEmpress.md)：14 種類 52 コマ
 - [目かくしの玉座（throneHips）](summon/throneHips.md)：15 種類 56 コマ
 - [薔薇園の花嫁（roseBride）](summon/roseBride.md)：15 種類 56 コマ
-- [夜の銀狼（moonWolf）](summon/moonWolf.md)：14 種類 52 コマ
+- [月夜の狼（moonWolf）](summon/moonWolf.md)：14 種類 52 コマ
 - [尾の口のサキュバス（tailMaw）](summon/tailMaw.md)：15 種類 56 コマ
 
 ## 東洋のステージの女の子（docs/new-girls-2/design.md）

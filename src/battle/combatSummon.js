@@ -149,7 +149,7 @@ export const summonMethods = {
       const n = this.meter('roseBride.mero');
       if (n > 0) this.handleEvents?.(this.conditions.addStatus('weakExposed', Math.min(5, Math.ceil(n / 2))), null, null);
     } else if (this.meter('roseBride.mero') > 0) this.setMeter('roseBride.mero', 0);
-    // 夜の銀狼：前の冒険で撮られた写しが、残っている
+    // 月夜の狼：前の冒険で撮られた写しが、残っている
     if (this.p.moonWolfPhotos > 0 && !run.mwLoaded) {
       this.setMeter('moonWolf.photo', this.p.moonWolfPhotos);
       this.p.moonWolfPhotos = 0;
@@ -215,7 +215,7 @@ export const summonMethods = {
       }
     }
     this.summonChantTurn();
-    // 夜の銀狼の写し：写しの数だけ、階の子が少し強い（写しが残っていれば、彼女がいなくても）
+    // 月夜の狼の写し：写しの数だけ、階の子が少し強い（写しが残っていれば、彼女がいなくても）
     const ph = this.meter('moonWolf.photo');
     if (ph > 0) {
       const mul = 1 + (webCfg(this.p, 'moonWolf', this.B)?.kit?.photoBoost ?? 0.02) * ph;

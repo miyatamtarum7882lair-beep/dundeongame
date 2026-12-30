@@ -423,7 +423,7 @@ function castleShow(o) {
 Object.assign(COMBO_SHOWS, {
   // 玉座の足置き：爪で玉座の前へ引き、女王が踏む（金と黒、ヒールの音）
   throneFootrest: castleShow({ style: 'tether', ring: ['star', 'heart'], ringColors: ['#ffd36b', '#8020a0', '#c02060'], start: '玉座の前へ……跪いて', hit: [[['heart'], ['#c02060', '#ff9fd0']], [['star'], ['#ffd36b', '#8020a0']]], se: ['soleStep', 'royalBell'], finish: '二人の足の下', color: '#c02060' }),
-  // 桃と紫の添い寝：右と左から、月と羽（ゆっくり回る）
+  // 姉妹の添い寝：右と左から、月と羽（ゆっくり回る）
   hornBedtime: castleShow({ style: 'waltz', ring: ['moon', 'heart'], ringColors: ['#ff9fd0', '#b080ff', '#ffe6f6'], start: '右から、左から……おやすみ', hit: [[['heart'], ['#ff9fd0', '#ffd6ec']], [['moon'], ['#b080ff', '#e0d0ff']]], se: ['pamperPat', 'pafuBounce'], finish: 'すやすや……ぴゅっ', color: '#d090ff', gravity: 20 }),
   // 補習の実演：黒板の白い星と、失敗魔法の紫の光
   remedialDemo: castleShow({ style: 'spiral', ring: ['star', 'card'], ringColors: ['#ffffff', '#8a2040', '#b080ff'], start: 'では、実演します', hit: [[['star'], ['#ffffff', '#ffd36b']], [['heart'], ['#b080ff', '#ff9fd0']]], se: ['smugBuzz', 'shrinkDown'], finish: 'よく覚えましたね？', color: '#8a2040' }),

@@ -902,7 +902,7 @@ const sisterKit = (id) => ({
 export const peachHornKit = sisterKit(PH);
 export const violetHornKit = sisterKit(VH);
 
-// ---------------- 23 桃色の聖女：総決算（祝福・告解・洗礼） ----------------
+// ---------------- 23 慈愛の聖女：総決算（祝福・告解・洗礼） ----------------
 const PS = 'pinkSaint';
 const ledgerTotal = (c) => Object.values(c.save.currentRun.lossLedger?.girls ?? {}).reduce((s, g) => s + (g.climaxes ?? 0), 0);
 export const pinkSaintKit = {

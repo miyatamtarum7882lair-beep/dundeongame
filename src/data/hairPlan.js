@@ -47,14 +47,13 @@ export const HAIR_KINDS = {
   twist: ['ねじり上げたまとめ髪', (L) => `後ろの髪を、下から上へねじり上げてまとめる（正面からも、頭の後ろの上にふくらみが見える）。顔の横に、${L}まで届く、ゆるく巻いた房を 1 本ずつ残す（左右同じ）`],
   rollbun: ['耳の下の巻き髪', () => '耳の下の低い位置に、くるくると巻いた、うず巻きのおだんごを 1 つずつ（左右同じ）。おだんごの下から、胸まで届く細い房を 1 本ずつ垂らす']
 };
-/** 前髪：[名前, 文] */
+/** 前髪：[名前, 文]。片目を隠す形は無い（2026-12-30、利用者の指定。前は 8 人が「片目かくし」だった。いまの絵の直しは docs/girls/prompts/bangs/） */
 export const HAIR_BANGS = {
   p: ['ぱっつん', '前髪は、眉の下で、まっすぐ切りそろえる'],
   r: ['丸い前髪', '前髪は、まん中を短く、両端を長く、丸く切りそろえる'],
   t: ['すき間のある前髪', '前髪は、3 つの束に分けて、束の間から額を少し見せる'],
   s: ['流し前髪', '前髪は、額の上から大きくななめに流す（両目は隠さない）'],
   c: ['まん中分け', '前髪は、まん中で分けて左右へ流し、額を見せる'],
-  k: ['片目かくし', '前髪は、長く垂らして片目を隠す'],
   x: ['まん中の束', '前髪は、まん中の長い束を目の間へ垂らし、左右は眉の下へ流す']
 };
 
@@ -91,7 +90,7 @@ backBunny ｜ straight ひざ x ; 白い蝶の髪飾りを、左右に 1 つず�
 bigHipBunny ｜ hime 腰 p ｜ onebraid 腰 r
 casinoBunny ｜ twobraid 腰 s ; 四つ葉のクローバーの金の髪飾り（左右に 1 つずつ） ｜ highbun 肩 s ; 四つ葉のクローバーの金の髪飾り（左右に 1 つずつ）
 clingBunny ｜ longcurl 腰 x ｜ curlpony 腰 x
-gooGirl ｜ bubbletwin 胸 k ｜ roundbob あご k
+gooGirl ｜ bubbletwin 胸 s ｜ roundbob あご s
 hypnoSister ｜ roundbob あご r ; 修道女のベールの下から見える ｜ longcurl 胸 r ; 修道女のベールの下から、肩の前へ流す
 kissBunny ｜ medium 肩 p ｜ curltwin 胸 p
 loveBunny ｜ halftwin 腰 t ; 結び目に、青いリボン ｜ hightwin 腰 t ; 結び目に、青いリボン
@@ -104,13 +103,13 @@ twinDevil ｜ drill 胸 p ; 縦ロールの根もとに、赤いリボン（左�
 witchSuccubus ｜ lowpony 腰 s ; 結び目に、黒いリボン ｜ longcurl 腰 s
 
 brattyMaid ｜ looptwin 胸 p ｜ hightwin 胸 p
-bustFox ｜ wave 腰 k ; 耳の前に、細い三つ編みの房（左右同じ） ｜ curlpony 腰 k
+bustFox ｜ wave 腰 s ; 耳の前に、細い三つ編みの房（左右同じ） ｜ curlpony 腰 s
 glassSaint ｜ twobraid 腰 x ｜ wave 腰 x
 headMaid ｜ roundbob あご p ｜ lowbun 胸 p
 hoseOnee ｜ longcurl 腰 x ｜ half 腰 x
 latexDoll ｜ hime 腰 p ; こめかみに、黒い縞のリボン（左右同じ） ｜ curltwin 腰 p ; 結び目に、黒い縞のリボン
 maskedNun ｜ lowtwin 腰 p ; 結び目に、細い黒いリボン ｜ onebraid 腰 p
-milkMama ｜ lowpony 胸 k ; 房は、ゆるく巻く ｜ lowtwin 胸 k
+milkMama ｜ lowpony 胸 s ; 房は、ゆるく巻く ｜ lowtwin 胸 s
 oldFox ｜ straight 足首 p ; 顔の横に、胸まで届く房（左右同じ） ｜ highbun 胸 p
 peonyFox ｜ half 腰 s ｜ highbun 胸 s
 secretarySucc ｜ twist 胸 p ｜ longcurl 腰 p
@@ -118,26 +117,26 @@ skirtMaid ｜ highbun 胸 r ｜ halftwin 腰 p
 smugAngel ｜ medium 肩 x ; こめかみに、細い三つ編み（左右同じ） ｜ curltwin 胸 x
 tamer ｜ hightwin ひざ t ｜ pony 腰 t
 veilDancer ｜ braidband 腰 c ｜ twobraid 腰 c
-wetMaid ｜ sidepony 胸 k ｜ pony 腰 k
+wetMaid ｜ sidepony 胸 x ｜ pony 腰 x
 
 queenSucc ｜ roundbob あご p ｜ pony 背中 x
 hushCat ｜ medium 肩 r ; 猫の耳のすぐ下から、細い三つ編みを 1 本ずつ（左右同じ） ｜ lowtwin 胸 r ; 結び目に、小さなリボン
-dragonMiko ｜ twobraid ひざ k ｜ straight ひざ k
+dragonMiko ｜ twobraid ひざ s ｜ straight ひざ s
 lickOnee ｜ hime 腰 p ; 片方の耳の上に、小さな輪の形のまとめ髪 ｜ roundbob あご r
 dropoutMage ｜ longcurl 腰 p ｜ lowbun 胸 s
 crestGal ｜ hightwin 腰 p ｜ half 背中 p
 fallingAngel ｜ crown 胸 r ｜ lowtwin 胸 p
 scentBunny ｜ straight 足首 p ｜ curlpony ひざ p
 squatBunny ｜ pony ひざ p ｜ halftwin 腰 r
-whiteSucc ｜ rollbun 胸 k ｜ wave 腰 k
+whiteSucc ｜ rollbun 胸 x ｜ wave 腰 x
 bellGirl ｜ drill 胸 t ｜ hightwin 腰 t
 copyImp ｜ bubbletwin 腰 p ｜ hime 背中 r
 prefect ｜ braidband 腰 p ｜ lowpony 腰 p ; 結び目に、赤いリボン
-clawFiend ｜ oneside 腰 k ｜ bubblepony 腰 k
+clawFiend ｜ oneside 腰 s ｜ bubblepony 腰 s
 collarImp ｜ twobun 胸 p ｜ curltwin 胸 p
 rainOnee ｜ curltwin ひざ x ｜ longcurl ひざ x
 pirate ｜ wave 腰 s ; 帽子の下から、肩の前と背中へ流す ｜ onebraid 腰 s ; 帽子の下から垂らす
-seniorWitch ｜ half 腰 k ｜ lowbun 胸 k
+seniorWitch ｜ half 腰 x ｜ lowbun 胸 x
 bully ｜ sidepony 胸 p ｜ medium 肩 p
 peachHorn ｜ halftwin 胸 x ; 毛先は、内へゆるく巻く ｜ lowpony 胸 x
 violetHorn ｜ twist 胸 x ｜ twobraid 腰 x

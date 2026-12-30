@@ -49,8 +49,8 @@ const K = GIRL_KITS;
   }
   // 系統：学園（新）と、最終ボス
   assert.equal(LINEAGES.school.boss, 'seniorWitch', '学園の系統のボスは、上級生');
-  assert.equal(LINEAGES.succubus.boss, 'pinkSaint', 'サキュバスの系統の最終ボスは、桃色の聖女');
-  assert.ok(ENEMIES_BY_ID.pinkSaint.boss && !ENEMIES_BY_ID.seniorWitch.boss, 'ステージのボスは、桃色の聖女だけ');
+  assert.equal(LINEAGES.succubus.boss, 'pinkSaint', 'サキュバスの系統の最終ボスは、慈愛の聖女');
+  assert.ok(ENEMIES_BY_ID.pinkSaint.boss && !ENEMIES_BY_ID.seniorWitch.boss, 'ステージのボスは、慈愛の聖女だけ');
   assert.ok(!ENEMIES_BY_ID.dragonMiko.unique && ENEMIES_BY_ID.dragonMiko.wasUnique && ENEMIES_BY_ID.clawFiend.wasUnique, 'ユニークは一度やめた（2026-12-10。元は竜娘と爪の大悪魔）');
   // リアルタイムの遠距離攻撃（design.md 4-24）
   for (const id of ['dragonMiko', 'lickOnee', 'crestGal', 'bellGirl', 'rainOnee', 'peachHorn', 'pinkSaint']) assert.ok(isShooter(id), `${id}：遠距離攻撃`);
@@ -267,7 +267,7 @@ function setup() {
   assert.equal(acts[0].weight, 0, 'ほかの子の拘束には加わらない（ひとりじめ）');
   t.c.bound = null;
 }
-// ---- 桃色の聖女：HP で段が変わる。告解で、台帳の子の幻を呼ぶ。洗礼で聖堂 ----
+// ---- 慈愛の聖女：HP で段が変わる。告解で、台帳の子の幻を呼ぶ。洗礼で聖堂 ----
 {
   const t = setup();
   const e = t.exp.spawnEnemy('pinkSaint', t.hero.tx + 3, t.hero.ty, 30);

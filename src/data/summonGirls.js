@@ -98,7 +98,7 @@ export const SUMMON_TABLE = {
       ['rbCenter', '薔薇園の花嫁・永遠の誓い', 'bust', 'center', '病める時も、健やかな時も。……ずっと、わたしの中で♡']
     ]
   },
-  // 6 夜の銀狼：思い出撮り。負けた・受け入れた・果てた場面を撮る。写しの数だけ、階の子が強くなる
+  // 6 月夜の狼：思い出撮り。負けた・受け入れた・果てた場面を撮る。写しの数だけ、階の子が強くなる
   moonWolf: {
     color: '#a0b0e0', sig: '見せびらかし', native: ['swift', 'packLeader', 'gaze'], summon: true, tail: 'wolf',
     skills: [
@@ -113,7 +113,7 @@ export const SUMMON_TABLE = {
       ['mwSig', '見せびらかし', 'bust', 'sig'],
       ['mwAlt', '首輪のリード', 'hand', 'alt', 'お散歩の写真も、撮らなきゃ', '首輪のリードを手に、指先でほっぺをつつかれる……'],
       ['mwUlt', '月夜の写真集', 'bust', 'ult', 'みんなに配るね♡ ……タイトルは「負けたきみ」'],
-      ['mwCenter', '夜の銀狼・永遠のアルバム', 'bust', 'center', 'ぜんぶ、保存した。……もう、逃げられないね♡']
+      ['mwCenter', '月夜の狼・永遠のアルバム', 'bust', 'center', 'ぜんぶ、保存した。……もう、逃げられないね♡']
     ]
   },
   // 7 尾の口のサキュバス：4 マス先から尾で呑みこむ。呑まれているあいだ、秒ごとに吸われる
@@ -146,7 +146,7 @@ export const SUMMON_ENEMY = {
   goldEmpress: ['黄金の女帝', 'bust', ['bust', 'foot']],
   throneHips: ['目かくしの玉座', 'hip', ['hip']],
   roseBride: ['薔薇園の花嫁', 'bust', ['bust']],
-  moonWolf: ['夜の銀狼', 'bust', ['bust', 'hand']],
+  moonWolf: ['月夜の狼', 'bust', ['bust', 'hand']],
   tailMaw: ['尾の口のサキュバス', 'mouth', ['mouth']]
 };
 

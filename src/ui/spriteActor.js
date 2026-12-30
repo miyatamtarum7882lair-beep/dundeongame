@@ -2,7 +2,7 @@
 // スプライトシートで動くキャラ1体。向き・歩き・1回再生のモーションを管理する。
 import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
-import { getSpriteSheet, spriteLoading, getIdleSheet, idleLoading, pickFrame, pickFrameOnce, drawFrame, spriteScale } from './spriteSheet.js';
+import { getSpriteSheet, spriteLoading, getIdleSheet, idleLoading, pickFrame, pickFrameOnce, drawFrame, isMirrored, spriteScale } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 import { standMove } from './standMove.js';
 
@@ -303,10 +303,10 @@ export class SpriteActor {
     } else if (this.climb) {   // 横木を 1 本上がるごとに、手足を替える。落ちるあいだは、足を開いたまま
       const r = sheet.meta.tags[this.walkTag(sheet.meta.tags)];
       frame = r ? Math.min(r.to, r.from + (this.climb.air || this.climb.rung % 2 ? 1 : 3)) : this.standingFrame(sheet);
-      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip ? -1 : 1) + (this.climb.air ? 0 : this.climb.rung % 2 ? 1.5 : -1.5);
+      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip !== isMirrored(sheet, frame) ? -1 : 1) + (this.climb.air ? 0 : this.climb.rung % 2 ? 1.5 : -1.5);
     } else if (this.moving) {
       frame = this.walkFrame(sheet);
-      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip ? -1 : 1);   // コマごとの左右のずれを戻す（tools/sprite-walk.mjs）
+      offX = ((sheet.meta.walkDx?.[frame] ?? 0) / spriteScale(sheet)) * this.heightK * (faceFlip !== isMirrored(sheet, frame) ? -1 : 1);   // コマごとの左右のずれを戻す（tools/sprite-walk.mjs）
     } else {
       frame = this.standingFrame(sheet);
     }

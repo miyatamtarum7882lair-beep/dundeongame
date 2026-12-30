@@ -11,7 +11,7 @@ export const LINEAGES = {
   thief: { name: 'シーフ', color: '#ffd36b', members: ['thiefChan', 'hipThief', 'pirate'] },
   imp: { name: '小悪魔', color: '#ff4f9a', members: ['kissDevil', 'pinkBreathImp', 'soleImp', 'twinAngel', 'smugAngel', 'fallingAngel', 'copyImp', 'collarImp', 'nurseImp', 'lickClerk'] },
   maid: { name: 'メイド', color: '#8fa3c8', members: ['jitoMaid', 'nekoMaid', 'twinDevil', 'brattyMaid', 'wetMaid', 'skirtMaid', 'headMaid', 'pandaMaid', 'padlockMaid', 'heartHandsMaid', 'pafuMaid'], boss: 'headMaid' },
-  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc', 'glassSaint', 'queenSucc', 'whiteSucc', 'peachHorn', 'violetHorn', 'clawFiend', 'cleavageWitch', 'pinkSaint'], boss: 'pinkSaint' },   // 2026-12-05：最終ボスの席に、桃色の聖女
+  succubus: { name: 'サキュバス', color: '#b85cff', members: ['bustSuccubus', 'traineeSuccubus', 'witchSuccubus', 'shrinkWitch', 'gooGirl', 'secretarySucc', 'glassSaint', 'queenSucc', 'whiteSucc', 'peachHorn', 'violetHorn', 'clawFiend', 'cleavageWitch', 'pinkSaint'], boss: 'pinkSaint' },   // 2026-12-05：最終ボスの席に、慈愛の聖女
   gal: { name: 'ギャル', color: '#ff9fc8', members: ['peachGal', 'plumpGal', 'meltBunny', 'clingBunny', 'tamer', 'crestGal', 'goldBikini', 'liftGal'] },
   onee: { name: 'おねえさん', color: '#ffc6dc', members: ['sweetOnee', 'bustOnee', 'hipOnee', 'pamperOnee', 'hoseOnee', 'milkMama', 'lickOnee', 'crowdOnee', 'rainOnee', 'hipDropNurse', 'thighSensei', 'stringSensei'] },
   fallen: { name: '堕ちた冒険者', color: '#9fe3ff', members: ['fallenSister', 'fallenDancer', 'hypnoSister', 'maskedNun', 'fallenPaladin', 'thighClampAdventurer'] },

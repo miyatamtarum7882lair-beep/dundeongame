@@ -38,9 +38,9 @@
 - [女海賊（pirate）](pirate.md)：4 枚（髪型 2 つ）
 - [魔法学園の上級生（seniorWitch）](seniorWitch.md)：4 枚（髪型 2 つ）
 - [いじめっ子（bully）](bully.md)：4 枚（髪型 2 つ）
-- [桃角のサキュバス（peachHorn）](peachHorn.md)：4 枚（髪型 2 つ）
-- [紫角のサキュバス（violetHorn）](violetHorn.md)：4 枚（髪型 2 つ）
-- [桃色の聖女（pinkSaint）](pinkSaint.md)：4 枚（髪型 2 つ）
+- [寝室の姉サキュバス（peachHorn）](peachHorn.md)：4 枚（髪型 2 つ）
+- [寝室の妹サキュバス（violetHorn）](violetHorn.md)：4 枚（髪型 2 つ）
+- [慈愛の聖女（pinkSaint）](pinkSaint.md)：4 枚（髪型 2 つ）
 
 ### 堕ちた仲間（3 人・12 枚）
 
@@ -132,7 +132,7 @@
 - [黄金の女帝（goldEmpress）](goldEmpress.md)：4 枚（髪型 2 つ）
 - [目かくしの玉座（throneHips）](throneHips.md)：4 枚（髪型 2 つ）
 - [薔薇園の花嫁（roseBride）](roseBride.md)：4 枚（髪型 2 つ）
-- [夜の銀狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
+- [月夜の狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
 - [尾の口のサキュバス（tailMaw）](tailMaw.md)：4 枚（髪型 2 つ）
 - [おあずけ札の仙女（sealNymph）](sealNymph.md)：4 枚（髪型 2 つ）
 - [幻の九尾（yuFox）](yuFox.md)：4 枚（髪型 2 つ）

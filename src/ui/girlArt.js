@@ -2,7 +2,7 @@
 // 回想・夢の一枚絵（2026-12-08）：一枚絵（portraits）が無い子は、ドット絵の「誘う」コマを大きく描いた絵で代わりにする。
 //   一枚絵が無くても、勝った子の姿は必ず見せる（memory：立ち絵が無くても遊べる）。
 //   返す canvas には dataset.sprite = '1'（ドット絵）を付ける。受け取る側は、引き伸ばさず・ぼかさずに描く
-import { loadSpriteSheet, getSpriteSheet } from './spriteSheet.js';
+import { loadSpriteSheet, getSpriteSheet, isMirrored } from './spriteSheet.js';
 
 // 勝ち誇った感じのコマ：誘う → 看板の技 → 待機
 const POSE_TAGS = ['charm', 'skill_signature', 'beg', 'idle'];
@@ -26,6 +26,7 @@ export async function spriteStill(id, { height = 600, tags = POSE_TAGS } = {}) {
   c.height = frameH * k;
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
+  if (isMirrored(sheet, frame)) { g.translate(c.width, 0); g.scale(-1, 1); }
   g.drawImage(sheet.image, frame * frameW, 0, frameW, frameH, 0, 0, c.width, c.height);
   c.dataset.sprite = '1';
   return c;

@@ -3,7 +3,7 @@
 //   部屋ごとに床の色と模様が変わる（玄関ホールの赤絨毯・客室の薔薇色・大食堂の大理石の市松・大浴場のタイル・研究室の石・書庫の板・庭園の芝・社の石畳）
 //   廊下は寄せ木。壁は、壁紙（深い葡萄色に、細い縦縞）と腰板
 import { MANSION_ROOMS, MANSION_CORRIDOR } from '../data/mansionRooms.js';
-import { getSpriteSheet } from './spriteSheet.js';
+import { getSpriteSheet, isMirrored } from './spriteSheet.js';
 import { drawShrineFloor } from './shrine3d.js';
 import { drawLibraryFloor, drawDeskFlat } from './library3d.js';
 import { drawBathFloor } from './bath3d.js';
@@ -400,7 +400,10 @@ function paintGirlPortrait(g, kiss, sheet) {
   const sy = Math.round(pad + bodyH * 0.04);
   const k = 1.2 / (sheet.meta.scale ?? 1);   // 細かいシート（scale > 1）は、64×96 のときと同じ大きさに
   g.imageSmoothingEnabled = k < 1;
+  const turn = isMirrored(sheet, f0);   // 枠のまん中（x = 30）で、左右に返す
+  if (turn) { g.save(); g.translate(60, 0); g.scale(-1, 1); }
   g.drawImage(sheet.image, sx, sy, sw, sh, 30 - sw * k / 2, 8, sw * k, sh * k);
+  if (turn) g.restore();
   g.imageSmoothingEnabled = true;
   // 下のほうを、幕の色に溶かす
   const fade = g.createLinearGradient(0, 56, 0, 74);

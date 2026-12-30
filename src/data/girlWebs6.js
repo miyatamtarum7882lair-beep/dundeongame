@@ -126,7 +126,7 @@ const SPEC = {
   goldEmpress: { branchNames: { charm: '胸と脚の道', cruel: '女帝の道', tease: '買い取りの道' }, favorite: ['bind', 'skill'], st: ['handLed', 'weakExposed'], kiwami: '黄金の極み', words: ['毛皮の胸', '女帝', '値札'] },
   throneHips: { branchNames: { charm: 'お尻の道', cruel: '玉座の道', tease: '入れ替わりの道' }, favorite: ['bind', 'skill'], st: ['limp', 'footTamed'], kiwami: '玉座の極み', words: ['大きなお尻', '玉座', '入れ替わり'] },
   roseBride: { branchNames: { charm: '胸の道', cruel: '花嫁の道', tease: '誓いの道' }, favorite: ['bind', 'gaze'], st: ['gazeLocked', 'dreamFog'], kiwami: '永遠の誓いの極み', words: ['花嫁の胸', '花嫁', 'メロメロ'] },
-  moonWolf: { branchNames: { charm: '胸と手の道', cruel: '銀狼の道', tease: '写しの道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'handLed'], kiwami: 'アルバムの極み', words: ['レースの胸', '銀狼', '写し'] },
+  moonWolf: { branchNames: { charm: '胸と手の道', cruel: '狼の道', tease: '写しの道' }, favorite: ['bind', 'skill'], st: ['gazeLocked', 'handLed'], kiwami: 'アルバムの極み', words: ['レースの胸', '狼', '写し'] },
   tailMaw: { branchNames: { charm: '口の道', cruel: 'サキュバスの道', tease: '尾の口の道' }, favorite: ['bind', 'skill'], st: ['limp', 'manaLeak'], kiwami: '底なしの極み', words: ['ふたつの口', 'サキュバス', '尾の口'] },
   // 東洋の町の子（2026-12-15。data/eastGirls.js）
   sealNymph: { branchNames: { charm: 'お尻の道', cruel: '魔物娘の道', tease: 'おあずけの道' }, favorite: ['skill', 'bind'], st: ['manaLeak', 'footTamed'], kiwami: 'おあずけの極み', words: ['羽衣のお尻', '仙女', 'おあずけ'] },

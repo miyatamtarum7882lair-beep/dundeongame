@@ -456,6 +456,7 @@
 ## 9. 髪型と顔（案）
 
 `src/data/hairPlan.js` と `src/data/faceTypes.js` の書き方。同じステージで、形がかぶらないように選んだ。
+片手を使うポーズは、15 人で左右が半分ずつになるように決めて、`src/data/handSide.js` の表に足す（2026-12-30、利用者）。
 
 ```
 sweetsBunny    ｜ bubblepony 腰 t  ｜ half 背中 p       人懐っこい

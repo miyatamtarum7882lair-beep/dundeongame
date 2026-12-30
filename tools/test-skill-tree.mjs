@@ -142,8 +142,8 @@ console.log('skill tree / climax kinds: ok');
   for (const e of ENEMIES.filter((x) => !x.npcOnly)) assert.ok(lineageOf(e.id), `${e.id} に系統がある`);   // 堕ちた仲間（npcOnly。2026-12-04）は、系統を持たない
   assert.equal(WEB_SLOTS.filter((s) => s.id).length, ENEMIES.filter((e) => lineageOf(e.id)).length, 'いる子は、みんな席がある');
   assert.equal(new Set(WEB_SLOTS.filter((s) => s.id).map((s) => s.id)).size, WEB_SLOTS.filter((s) => s.id).length, '同じ子が 2 つの系統にいない');
-  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 0, '2026-12-05：最終ボスの空き席は、桃色の聖女で埋まった');
-  assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'succubus').id, 'pinkSaint', '桃色の聖女は、サキュバスの系統のボス（最終ボス）');
+  assert.equal(WEB_SLOTS.filter((s) => s.role === 'final').length, 0, '2026-12-05：最終ボスの空き席は、慈愛の聖女で埋まった');
+  assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'succubus').id, 'pinkSaint', '慈愛の聖女は、サキュバスの系統のボス（最終ボス）');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'school').id, 'seniorWitch', '学園の系統のボスは、魔法学園の上級生');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'idol').id, 'princess');
   assert.equal(WEB_SLOTS.find((s) => s.role === 'boss' && s.lineage === 'maid').id, 'headMaid', 'メイド長は、メイドの系統のボス（2026-12-01：ステージ 4 で入った）');

@@ -4,6 +4,7 @@
 // 作り直しの女の子（data/girlLooks.js）は、子のIDで呼ぶと、プレイヤーが選んだ髪型のシートを、選んだ髪の色で返す
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasLooks, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
+import { mirrorFrames } from '../data/handSide.js';
 import { tintedSheet, robeTintedSheet, tintAhead } from './hairTint.js';
 import { lifeFrame } from './spriteLife.js';
 import { leanLine } from './standMove.js';
@@ -74,7 +75,7 @@ async function readSheet(id, bust = false) {
       console.warn(`[sprite] ${id}: PNG を読めませんでした: ${pngUrl}`);
       return null;
     }
-    return { image, meta };
+    return { image, meta: { ...meta, mirror: mirrorFrames(id, meta.tags) } };   // mirror：左右反転して見せるコマ（使う手のかたより直し。data/handSide.js）
   } catch (error) {
     console.warn(`[sprite] ${id}: 読み込み中にエラーが起きました`, error);
     return null;
@@ -176,7 +177,7 @@ function idleOnly(sheet) {
   c.width = w * n;
   c.height = h;
   c.getContext('2d').drawImage(sheet.image, from * w, 0, w * n, h, 0, 0, w * n, h);
-  return { image: c, meta: { ...sheet.meta, tags: { idle: { ...tags.idle, from: 0, to: n - 1 } } } };
+  return { image: c, meta: { ...sheet.meta, mirror: sheet.meta.mirror && new Set(Array.from({ length: n }, (_, i) => i)), tags: { idle: { ...tags.idle, from: 0, to: n - 1 } } } };
 }
 
 // 繰り返し再生（待機・歩き）。fps を省略すると、JSON のモーションごとの値を使う
@@ -196,6 +197,9 @@ export function pickFrameOnce(sheet, tag, elapsedSec, fps = null) {
   const rate = fps ?? range.fps ?? 8;
   return range.from + Math.min(count - 1, Math.floor(elapsedSec * rate));
 }
+
+/** そのコマを、左右反転して見せるか（使う手のかたより直し。シートの絵を、drawFrame を通さずに描く所は、これを見る） */
+export const isMirrored = (sheet, frame) => Boolean(sheet?.meta?.mirror?.has(frame));
 
 // 足元の中心 (feetX, feetY) に描く。flip: true で左右反転（左向き）
 //   細かいシート（2026-12-07。JSON の scale > 1）は、ワールドでは frameW / scale × frameH / scale（64×96）の大きさで描く。
@@ -230,6 +234,7 @@ function bends(a, b) {
 //   lean（2026-12-26）：立ち方の、頭と腰の左右のずれ { head, hip }（シートの画素。ui/standMove.js）
 export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1, life = null, lean = null } = {}) {
   const { frameW, frameH } = sheet.meta;
+  if (isMirrored(sheet, frame)) flip = !flip;
   const s = spriteScale(sheet) / size;
   const W = frameW / s;
   const H = frameH / s;
