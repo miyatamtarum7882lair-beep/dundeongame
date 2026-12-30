@@ -2,12 +2,17 @@
 // 特別な階。階に入るとき、ときどき（balance.floorThemes.chanceByFloor）どれか一つになる。デバッグで決め打ちもできる。
 //   ここは名前・説明・どの子が出るか・地形。数値は balance.js の floorThemes、効果は battle/combatFloor.js
 import { ENEMIES } from './enemies.js';
-import { ENEMY_GROUPS } from './enemyGroups.js';
 import { COMBOS } from './comboSkills.js';
 import { charmAttrsOf } from './charmAttrs.js';
 import { SHOOTERS } from './girlShots.js';
 
 const ATTR_FLOOR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
+
+/**
+ * カジノの階に出るバニー（2026-12-31。利用者：「出る子を決めます」）。繁華街の 8 人。ボスのカジノのバニーは、館で待っているので入れない
+ *   前は、作り直しで空になった「まとまり」の表を見ていて、一度も選ばれなかった
+ */
+export const CASINO_BUNNIES = ['sexyBunny', 'kissBunny', 'meltBunny', 'bigHipBunny', 'pleadBunny', 'backBunny', 'loveBunny', 'clingBunny'];
 
 export const FLOOR_THEMES = {
   kissRain: {
@@ -21,9 +26,9 @@ export const FLOOR_THEMES = {
     species: () => ENEMIES.filter((e) => e.maid).map((e) => e.id)
   },
   bunnyCasino: {
-    name: 'バニーズのカジノ', color: '#ffd36b',
+    name: 'バニーズのカジノ', color: '#ffd36b', stages: ['district'],   // バニーがそろうのは、繁華街だけ
     desc: 'バニーだけ。ルーレットのマスで、何かが起きる',
-    species: () => ENEMY_GROUPS.bunny?.members ?? []
+    species: () => [...CASINO_BUNNIES]
   },
   comboTrial: {
     name: '組み合わせ技の試練', color: '#ff4fa3',

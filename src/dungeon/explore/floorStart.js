@@ -6,7 +6,7 @@ import { shuffle } from '../../core/util.js';
 import { makeFloorPickups } from '../../battle/pickups.js';
 import { makeFloorTraps, moreFloorTraps } from '../../battle/combatFloorTraps.js';
 import { relicEff } from '../../battle/heroBonus.js';
-import { pickFloorTheme, FLOOR_THEMES } from '../../data/floorThemes.js';
+import { pickFloorTheme, floorThemeSpecies, FLOOR_THEMES } from '../../data/floorThemes.js';
 import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../../data/stages.js';
 import { castleCastWeights } from '../../data/castleCast.js';
 import { rollBrothelOrder, brothelFloorOf } from '../../data/brothelFloors.js';
@@ -150,7 +150,9 @@ export const floorStartMethods = {
     let w = spawnWeightsFor(save.persistent, B, stageId);
     if (variant?.favor) w = mapWeights(w, (k, v) => (variant.favor.includes(k) ? v * 3 : v));
     if (variant) w = castleCastWeights(w, variant.id, stageRoster(stageId));
-    this.castWeights = variant ? w : null;
+    // 2026-12-31：「◯◯だけ」の特別な階は、組み合わせの相方と援軍も、その子たちだけから（前は、カジノやメイド屋敷に、ほかの子が混ざった）
+    const only = variant ? null : (floorThemeSpecies(theme) ?? []).filter((id) => (w[id] ?? 0) > 0);
+    this.castWeights = variant ? w : only?.length ? Object.fromEntries(B.dungeon.enemySpecies.map((id) => [id, only.includes(id) ? w[id] : 0])) : null;
     const favor = theme ? B.floorThemes.themes[theme.id]?.favor : null;   // 特別な階の、よく出る子（姫のお茶会：分身・メイド）
     return favor ? mapWeights(w, (k, v) => v * (favor[k] ?? 1)) : w;
   },

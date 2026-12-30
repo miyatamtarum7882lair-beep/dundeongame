@@ -148,7 +148,7 @@ HD-2D 風の見せ方。**全ステージの全マップと拠点**。表は `sr
 | 雨の路地 rain | **水たまりのマス（PUDDLE）だけ** | 排水の縦穴 drainPit／雨水の貯留槽 stormTank（細い柱の格子）／地下の雨水路 stormDrain | 屋根の上の鉄の渡り橋（steel） | 濡れた路面に、ネオンの縦のにじみ・建物の影・紫の夜空（`cityReflect`） |
 | 酒場 tavern | こぼれた酒の琥珀色の水たまり | 酒蔵 aleVault／ワインセラー wineCellar（大は無し） | 中二階・屋根裏（`terrainMul`） | バーの鏡・樽（地下は `B` マス＝樽の壁） |
 | スラム slum | 路地の泥の水たまり（`streetPuddle`） | **無し** | 無し | ― |
-| カジノの館 casino | ― | 無し | 無し | 鏡 |
+| カジノの館 casino | ― | 無し | まん中の舞台だけ（2026-12-31 利用者：残す） | 鏡 |
 
 - 掘らない物（`terrainRelief.js` の `notRock`）：屋台・噴水・ソファ・カウンター・テーブル・樽・がれき・がらくた・小屋の壁・鉄格子。家具の上は掘らない
 - 地下の灯り（`dungeonRealism.js` の `underLampSpots`・`underLampLights`、`dungeonView.underLampsRow`）：北に壁のある通路に、3 マスおきに腕木と小さなランタン。街区は地下にいるあいだだけ、主人公のまわりの丸い灯りではなく灯りの地図（`drawLightMap`）で照らす
