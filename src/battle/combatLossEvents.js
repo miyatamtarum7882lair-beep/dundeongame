@@ -168,7 +168,7 @@ export const lossEventMethods = {
     if (s.girls.length < (R.callAt ?? 2) || !s.free || s.free > (R.maxGaps ?? 4)) return;
     const turn = ex.turnCount ?? 0;
     const free = ex.units.filter((u) => girlOk(u) && u.planned && !u.tactic && !u.pendingSkill && !u.npcHold && !u.bonding && !u.perch
-      && (u.intent?.kind === 'move' || u.intent?.kind === 'attack' || u.intent?.kind === 'idle') && !u.intent?.ambush
+      && (u.intent?.kind === 'move' || u.intent?.kind === 'attack' || u.intent?.kind === 'idle') && !u.intent?.ambush && !u.intent?.hold && !this.kitBusy(u)
       && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (R.callRange ?? 6) && (u.aware || u.lured || ex.map.isVisible(u.tx, u.ty)));
     if (free.length + s.girls.length < s.need || free.length < s.free) return;   // 埋めきれないなら、呼ばない（となりに 1 人でも、そろえば呼ぶ）
     const left = [...free];

@@ -45,13 +45,13 @@ export const TERRAIN_CAST = {
   },
   // 花ひらく水の都（2026-12-30）：橋の子。岸の子は、花の数だけ別に置く（dungeon/shoreGirls.js）ので、ここでは少なめに
   lagoon: Object.fromEntries(Object.entries({
-    lilyGarden: { sealNymph: 3, backBunny: 2, bustOnee: 2 },        // 睡蓮の庭：仙女・葉の陰からのバニー
-    floatMarket: { sexyBunny: 3, pirate: 3, pandaMaid: 2 },         // 水上の市場：売り子と、荷を揚げる海賊
-    canalRow: { nekoMaid: 3, skirtMaid: 3, clingBunny: 2 },         // 運河の家並み：家のメイド
-    fountainCourt: { veilDancer: 3, kissBunny: 2 },                 // 噴水の宮：踊り子
-    glassHouse: { thighBunny: 2, backBunny: 2, violetHorn: 2 },     // 硝子の温室
-    boatInn: { goldBikini: 3, pirate: 2, thighBunny: 2 },           // 舟の宿
-    moonPalace: { sealNymph: 2, veilDancer: 2, violetHorn: 2 }      // 月の水殿
+    lilyGarden: { shoeCat: 3, flowerWolf: 3, wrapBunny: 2 },        // 睡蓮の庭：葉の下の猫・花冠の狼
+    floatMarket: { sweetsBunny: 3, ferryCaptain: 2, tapeCat: 2 },   // 水上の市場：お菓子と布の売り子・荷を渡す船長
+    canalRow: { tapeCat: 3, shoeCat: 3, railingGal: 2 },            // 運河の家並み：二人組の猫メイド・欄干で休む子
+    fountainCourt: { powderImp: 3, wrapBunny: 3, sweetsBunny: 1.5 }, // 噴水の宮：お化粧・花束
+    glassHouse: { wrapBunny: 3, flowerWolf: 3, powderImp: 2 },      // 硝子の温室：花の子
+    boatInn: { ferryCaptain: 3, railingGal: 3, tapeCat: 1.5 },      // 舟の宿
+    moonPalace: { ferryCaptain: 2, powderImp: 2, flowerWolf: 2 }    // 月の水殿
   }).map(([k, v]) => [k, { ...Object.fromEntries(LAGOON_SHORE.map((id) => [id, 0.15])), ...v }]))
 };
 

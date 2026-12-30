@@ -21,7 +21,7 @@ import { faceSize } from '../src/data/faceSize.js';
 import { DRAW_ORDER, drawStep } from '../src/data/drawOrder.js';
 import { legLines } from '../src/data/legSize.js';
 import { faceOf } from '../src/data/faceTypes.js';
-import { GROUP_TITLE, HEIGHT_RULE, allSpriteIds, backIdle, needsRedraw, promptMotions, redrawBuild, redrawDir, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
+import { GROUP_TITLE, HEIGHT_RULE, allSpriteIds, backIdle, needsRedraw, noArt, promptMotions, redrawBuild, redrawDir, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { DIAG, EARS_NOTE, OLD_ART, diagStyle2Prompt, redrawLines, stylesOf, tipNote, turnedNote } from './walk8-docs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +36,7 @@ const GUIDE_NOTE = { stand_dirs: '左から、斜め前・右向き・斜め後�
 export const poseIds = () => allSpriteIds().filter((id) => spriteEntry(id).kind !== 'man');
 const metaOf = (sheet) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'assets', 'sprites', `${sheet}.json`), 'utf8'));
 /** その絵が、もうシートに入っているか（1 つ目の髪型） */
-export const hasPose = (id, mid) => { const { tags } = metaOf(stylesOf(id)[0].sheet); return MOTIONS_BY_ID[mid].split.every((t) => tags[t]?.made); };
+export const hasPose = (id, mid) => { if (noArt(id)) return false; const { tags } = metaOf(stylesOf(id)[0].sheet); return MOTIONS_BY_ID[mid].split.every((t) => tags[t]?.made); };
 
 /** ポーズの基準の絵：描き直す子は、描き直した立ち絵。仲間は、いまの絵の左端 */
 const baseOf = (id) => (needsRedraw(id) ? { png: '1-base.png', pose: '1-base.png ', short: '1-base.png ' } : { png: '1-now.png', pose: '1-now.png の左端', short: '左端' });
@@ -80,7 +80,7 @@ export function posePrompt(id, mid) {
     stand ? `- ${pose}の立ち姿を、ポーズは変えずに、4 つのちがう向きから見た絵を描く。` : `- ${pose}の立ち姿をもとに、手・足・顔を変えた、かわいいポーズを 2 つ描く。1 つのポーズを、2 つの向きから描く（全部で 4 コマ）。`,
     `- キャラクターは、${png} とまったく同じ人物（顔・髪型・目・服・持ち物・配色・頭と顔の大きさ・体つき・ドットの細かさを変えない）。服は ${png} のとおり、きちんと着たまま。`,
     ...(redraw ? turnedNote(id) : []),
-    redraw ? OLD_ART('3-now.png', NOW_ROW) : '- 1-now.png の 2〜4 番目は、正面・横・背面の、服と髪の形の見本。立ち方と腕の形は、まねしない（ポーズは、左端だけを見る）。',
+    ...(noArt(id) ? [] : [redraw ? OLD_ART('3-now.png', NOW_ROW) : '- 1-now.png の 2〜4 番目は、正面・横・背面の、服と髪の形の見本。立ち方と腕の形は、まねしない（ポーズは、左端だけを見る）。']),
     '- 大人の女性（成人）として描く。子どもに見せない。',
     `- 添付の 2-dirs.png は、体の向きだけの見本（別の人物。${GUIDE_NOTE[mid]}）。この人物の顔・髪・服・体つき・ポーズは、まねしない。`,
     '', '【背景】', ...S.STYLE_BACKGROUND,
@@ -145,30 +145,31 @@ function keepDoc(id, one, two) {
 /** 描き直す子の依頼書の中身：新しい立ち絵 → 向きちがい → かわいいポーズ → 2 つ目の髪型 */
 function redrawDoc(id, one, two) {
   const size = canvasSpec(DRAW), s = faceSize(id), { kind, d, group } = spriteEntry(id), dir = redrawDir(one.dir), keep = keepsHair(id), oldB = two && (keep || KEEP_BOB.has(id));
-  const L = ['**絵を描き直す**（2026-12-27）。1 番の新しい立ち絵を作り、それを見本にして、2 番から先を頼む。', '',
-    `- ポーズ・服・持ち物は、いまの絵のまま。${keep ? '髪型も、いまのまま' : '髪型は、新しい形'}（描きこみは増やす）。目と、頭と顔の大きさは、文と数字のとおりに描き直す。`, `- 表情は、この子の性格に合わせる：**${faceOf(id).label}**（${faceOf(id).nature}）。目は、${faceOf(id).eyes}。口は、${faceOf(id).mouth}。`, '',
+  const fresh = noArt(id), what = d.look?.map((x) => x.replace(/^- /, '')) ?? [];
+  const L = [fresh ? '**はじめて描く子**（2026-12-30）。1 番の立ち絵を作り、それを見本にして、2 番から先を頼む。前の絵は無い（ゲームでは、ほかの子の絵を借りている）。' : '**絵を描き直す**（2026-12-27）。1 番の新しい立ち絵を作り、それを見本にして、2 番から先を頼む。', '',
+    ...(fresh ? [`- どんな子：${d.who}${d.charm}`, `- 見た目：${what.join('')}`] : [`- ポーズ・服・持ち物は、いまの絵のまま。${keep ? '髪型も、いまのまま' : '髪型は、新しい形'}（描きこみは増やす）。目と、頭と顔の大きさは、文と数字のとおりに描き直す。`]), `- 表情は、この子の性格に合わせる：**${faceOf(id).label}**（${faceOf(id).nature}）。目は、${faceOf(id).eyes}。口は、${faceOf(id).mouth}。`, '',
     '| 番号 | 頼む順 | 絵 | 中身 | ファイル |', '|---|---|---|---|---|',
-    '| 1 | ① | 新しい立ち絵 | いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ | `idle.png` |',
+    `| 1 | ① | 新しい立ち絵 | ${fresh ? 'この子の立ち絵 1 コマ' : 'いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ'} | \`idle.png\` |`,
     `| 2 | ${drawStep('stand_dirs').mark} | 向きちがいの立ち姿 | 1 番と同じポーズで、斜め前・横・斜め後ろ・後ろを向いた 4 コマ | \`stand_dirs.png\` |`,
     `| 3 | ${drawStep('cute').mark} | かわいいポーズ | 「${CUTE_POSES[id][0][0]}」と「${CUTE_POSES[id][1][0]}」。それぞれ、正面と斜め前の 4 コマ | \`cute.png\` |`,
     ...(two ? ['| 4 | ③ | 2 つ目の髪型 | 1〜3 番の絵の、髪だけを描き変えたもの | 同じ名前 |'] : []), '',
     `頼む順（① → ② → ③）は、歩きや攻撃の絵と合わせて決めてある：[この子の、頼む順の表](../${group}/${id}.md#頼む順)。`, '',
     '## 頼みかた', '',
     '1. 1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、**「添付する画像」の絵を、必ず見てもらう**。',
-    `2. 保存先：\`${dir}/\`（\`idle.png\` は 横 216×縦 324、4 コマの絵は 横 ${size.w}×縦 ${size.h} ピクセル）。前の絵がある \`work/${one.dir}/\` には、まだ入れない。`,
+    `2. 保存先：\`${dir}/\`（\`idle.png\` は 横 216×縦 324、4 コマの絵は 横 ${size.w}×縦 ${size.h} ピクセル）。${fresh ? '' : `前の絵がある \`work/${one.dir}/\` には、まだ入れない。`}`,
     `3. **1 番ができたら、大きさを確かめてから 2 番へ進む**（2 画素までのずれはよい）：身長 ${s.body}・${backIdle(id) ? `頭の高さ ${s.turned}〜${s.head}（この子の待機は、背中を向けてふり返る姿なので、顔が少し小さく見えてよい。顔の幅 ${s.width}・左右の黒目の間 ${s.eyeGap} は、あとで歩き（正面）の絵を見て確かめる）` : `頭の高さ ${s.head}・顔の幅 ${s.width}・左右の黒目の間 ${s.eyeGap}`}。ちがっていたら、数字を書いて直してもらう。`,
     `4. 立ち姿ができたら、[斜めの歩き](../walk8/${id}.md) と、[歩き・攻撃・技など](../${group}/${id}.md) も、1 番の立ち絵を見本にして頼む。`,
     `5. ${redrawBuild(id, [one, two].map((x) => x?.key).filter(Boolean))}`, '', ...HOW, '',
-    `| now.png（描き直す前の絵。${NOW_ROW}） |`, '|---|', `| ![now.png](img/${id}/now.png) |`, '',
+    ...(fresh ? [] : [`| now.png（描き直す前の絵。${NOW_ROW}） |`, '|---|', `| ![now.png](img/${id}/now.png) |`, '']),
     `## 1. ${TITLE.idle} → \`idle.png\``, '', '```', spritePrompt(id, 'idle'), '', '■ 添付する画像（この順に、全部添付してください）',
-    `1. now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。左端が、ポーズの基準。2〜4 番目（正面・横・背面）は、服の形の見本`,
-    `2. proportions.png（リポジトリの ${S.IDEAL_CHART}）：絵柄と体つきの見本（別の人物が ${S.IDEAL_REFS.length} 人）`,
+    ...(fresh ? [] : [`1. now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。左端が、ポーズの基準。2〜4 番目（正面・横・背面）は、服の形の見本`]),
+    `${fresh ? 1 : 2}. proportions.png（リポジトリの ${S.IDEAL_CHART}）：絵柄と${d.plain ? '頭身' : '体つき'}の見本（別の人物が ${S.IDEAL_REFS.length} 人）`,
     ...(kind === 'fallen' ? [`3. 堕ちる前の絵（リポジトリの ${REL}/img/${d.base}/now.png の左端）：同じ人物の、堕ちる前の姿。顔立ちと髪型を合わせる`] : []), '```', ''];
   POSE_SHEETS.forEach((mid, i) => L.push(`## ${i + 2}. ${TITLE[mid]} → \`${mid}.png\``, '', ...dirsTable(mid),
-    '```', posePrompt(id, mid), '', '■ 添付する画像（この順に、3 枚とも添付してください）',
+    '```', posePrompt(id, mid), '', `■ 添付する画像（この順に、${fresh ? 2 : 3} 枚とも添付してください）`,
     `1. 1-base.png（1 番でできた絵。${dir}/idle.png）：このキャラの、新しい立ち絵。顔・髪・目・服・大きさ・ポーズの基準`,
     `2. 2-dirs.png（リポジトリの ${REL}/img/common/${mid}.png）：体の向きだけの見本。${GUIDE_NOTE[mid]}`,
-    `3. 3-now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。${NOW_ROW}。服の横と後ろの形だけを見る`, '```', ''));
+    ...(fresh ? [] : [`3. 3-now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。${NOW_ROW}。服の横と後ろの形だけを見る`]), '```', ''));
   if (two) L.push('## 4. 2 つ目の髪型', '', '1 つ目の髪型の絵ができてから頼む。**できた絵（1-base.png）** を見せて、**髪だけ**描き変えてもらう（1 枚ずつ。文は同じ）。はじめに立ち絵（idle.png）を作り、2 枚目からは、その絵（2-hair.png）も見てもらう。', '',
     `保存先：\`${redrawDir(two.dir)}/idle.png\`・\`${redrawDir(two.dir)}/stand_dirs.png\`・\`${redrawDir(two.dir)}/cute.png\``, '',
     ...(oldB ? ['この子の 2 つ目の髪型は、いまのまま。はじめの立ち絵のときも、下の絵を、髪の形の見本（2-hair.png）にする。', '', '| 2-hair.png（いまの、2 つ目の髪型。描き直す前の絵） |', '|---|', `| ![2-hair.png](../walk8/img/${id}/self-b.png) |`, ''] : []),
@@ -183,8 +184,8 @@ const dirsTable = (mid) => [`| 2-dirs.png（体の向きの見本。${GUIDE_NOTE
 /** 1 人分の依頼書。返すのは README の行 */
 export async function writeDocs(id) {
   const out = path.join(ROOT, REL), img = path.join(out, 'img', id), { d, group } = spriteEntry(id), [one, two] = stylesOf(id), done = POSE_SHEETS.filter((mid) => hasPose(id, mid));
-  fs.mkdirSync(img, { recursive: true });
-  await Promise.all([writeNow(path.join(img, 'now.png'), id, one.sheet), ...POSE_SHEETS.map(writeCommon)]);
+  if (!noArt(id)) fs.mkdirSync(img, { recursive: true });
+  await Promise.all([...(noArt(id) ? [] : [writeNow(path.join(img, 'now.png'), id, one.sheet)]), ...POSE_SHEETS.map(writeCommon)]);
   const L = [`# 立ち姿の依頼文：${d.name}（${id}）`, '',
     ...(done.length ? [`**${done.map((mid) => TITLE[mid]).join('と、')}は、済んでいる（組み込み済み）。**`, ''] : []),
     ...(needsRedraw(id) ? redrawDoc : keepDoc)(id, one, two)];

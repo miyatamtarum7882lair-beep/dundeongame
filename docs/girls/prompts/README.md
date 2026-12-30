@@ -35,6 +35,7 @@
 - **4 頭身に近づける描き直しは別**（2026-12-30）：頭が小さい子と、顔を描き直す子など。一覧はリンク先。その子たちは、ここの依頼文を使わず、[remake/README.md](remake/README.md)（`node tools/remake-docs.mjs` で作り直せる）で頼む。
 - **片目を隠す前髪をやめる直しも別**（2026-12-30）：8 人。前髪と隠れていた目だけを直す → [bangs/README.md](bangs/README.md)。これから描く絵は、どの子も、前髪で目を隠さない。
 - **描き直しは、立ち絵から**（2026-12-27）：[idle-pose/README.md](idle-pose/README.md) の順に、待機 → 向きちがいの立ち姿 → かわいいポーズ → 2 つ目の髪型。そのあと、ここの依頼文で、歩き・攻撃・技を頼む。できた絵は、組み込むまで `work/redraw/<ID>/` に置く。
+- **花ひらく水の都の 15 人**（2026-12-30。`src/data/lagoonGirlDesigns.js`）：まだ絵が無い、新しい子。入口は [lagoon/README.md](lagoon/README.md)。体つき・攻撃・歩きの文は、ほかの子とちがう（`spriteStyle.js` の `…_PLAIN`）：頭身と大きさは全員と同じで、**全身を服で覆い、体の部位を強調せず、手つき・小物・表情で見せる**。
 - **頼む順**（2026-12-28。`src/data/drawOrder.js`）：① 先に頼む（ずっと見えている絵と、いちばんよく使う絵） → ② 次に頼む（ここまでそろったら、ゲームに組み込める） → ③ あとで頼む（出番が少ない。無いあいだは、近い絵で代わりに見せる）。1 人ずつの表は、その子の文書の「頼む順」。2 つ目の髪型は ③。① と ② がそろったら、1 つ目の髪型だけでゲームに組み込める。
 - **立ち姿を増やす絵は別**（2026-12-27）：横や後ろを向いても棒立ちにならない「向きちがいの立ち姿」と、1 人 2 つの「かわいいポーズ」。[idle-pose/README.md](idle-pose/README.md)（`node tools/idle-pose-docs.mjs` で作り直せる）。
 
@@ -172,6 +173,24 @@
 - [リフティングの臨海ギャル（liftGal）](academy/liftGal.md)：14 種類 52 コマ
 - [南京錠の地雷メイド（padlockMaid）](academy/padlockMaid.md)：14 種類 52 コマ
 
+## 花ひらく水の都の女の子（docs/new-girls-3/design.md・water-city.md）
+
+- [菓子舟のバニー（sweetsBunny）](lagoon/sweetsBunny.md)：13 種類 48 コマ
+- [橋下の猫メイド（shoeCat）](lagoon/shoeCat.md)：13 種類 48 コマ
+- [天蓋舟のお姉さん（beddingOnee）](lagoon/beddingOnee.md)：13 種類 48 コマ
+- [おしろいの小悪魔（powderImp）](lagoon/powderImp.md)：13 種類 48 コマ
+- [星読みの占い師（jewelSeer）](lagoon/jewelSeer.md)：13 種類 48 コマ
+- [水鏡の吸血鬼（rougeVampire）](lagoon/rougeVampire.md)：13 種類 48 コマ
+- [採寸の猫メイド（tapeCat）](lagoon/tapeCat.md)：13 種類 48 コマ
+- [着せかえの令嬢（windupLady）](lagoon/windupLady.md)：13 種類 48 コマ
+- [爪塗りのお姉さん（nailArtist）](lagoon/nailArtist.md)：13 種類 48 コマ
+- [渡し場の船長（ferryCaptain）](lagoon/ferryCaptain.md)：13 種類 48 コマ
+- [薔薇流しの魔女（roseWitch）](lagoon/roseWitch.md)：13 種類 48 コマ
+- [花束のバニー（wrapBunny）](lagoon/wrapBunny.md)：13 種類 48 コマ
+- [欄干のギャル（railingGal）](lagoon/railingGal.md)：13 種類 48 コマ
+- [花冠の狼（flowerWolf）](lagoon/flowerWolf.md)：13 種類 48 コマ
+- [月傘のサキュバス（parasolSuccubus）](lagoon/parasolSuccubus.md)：13 種類 48 コマ
+
 ## 仲間と、堕ちた仲間
 
 - [僧侶ちゃん（priest）](companions/priest.md)：14 種類 40 コマ
@@ -199,4 +218,4 @@
 - [学者（npcScholar）](cast/npcScholar.md)：9 種類 14 コマ
 - [行商ちゃん（gyousyoumaid）](cast/gyousyoumaid.md)：9 種類 15 コマ
 
-合計 6210 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。
+合計 6930 コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。

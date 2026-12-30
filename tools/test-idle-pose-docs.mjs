@@ -12,7 +12,7 @@ import { HAIR_KEY, NO_KEY_COLOR } from '../src/data/spriteStyle.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
 import { REL, poseIds, posePrompt } from './idle-pose-docs.mjs';
 import { faceSize } from '../src/data/faceSize.js';
-import { allSpriteIds, backIdle, needsRedraw, nowPose, promptMotions, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
+import { allSpriteIds, backIdle, needsRedraw, noArt, nowPose, promptMotions, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { diagStyle2Prompt, stylesOf } from './walk8-docs.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.join(ROOT, REL);
@@ -57,7 +57,7 @@ for (const id of ids) {
     assert.ok(!BODY.test(p.replace(/太ももまで届く/g, '')), `${id} ${mid}：${p.match(BODY)?.[0]}`);   // 「太ももまで届く」は、髪の長さ
     assert.equal(p.includes(HAIR_KEY[0]), kind !== 'castGirl', `${id} ${mid}：髪を緑で頼むのは、ゲームで髪の色を塗り替える子だけ`);
     for (const s of styles) assert.ok(doc.includes(redraw && s === styles[0] ? `${work}/${s.dir}/` : `${work}/${s.dir}/${mid}.png`), `${id} ${mid}：保存先 ${s.dir}`);
-    if (redraw) assert.ok(p.includes('3-now.png は、同じ人物の、描き直す前の絵') && p.includes(`頭の高さ（頭のてっぺんの髪の上から、あごの先まで）: ${faceSize(id).head}（`) && p.includes('- 髪: '), `${id} ${mid}：前の絵は服の形だけに使う・大きさの数字・髪の文`);
+    if (redraw) assert.ok(p.includes('3-now.png は、同じ人物の、描き直す前の絵') === !noArt(id) && p.includes(`頭の高さ（頭のてっぺんの髪の上から、あごの先まで）: ${faceSize(id).head}（`) && p.includes('- 髪: '), `${id} ${mid}：前の絵は服の形だけに使う・大きさの数字・髪の文`);
     assert.equal(p.includes('背中を向けてふり返った姿なので、顔が少し小さく'), redraw && backIdle(id), `${id} ${mid}：立ち絵が後ろ向きの子は、ほかの向きの顔を、数字に合わせる`);
     assert.ok(!motionsFor(id).includes(mid) && !promptMotions(id).includes(mid), `${mid}：足りない絵として数えない`);
   }
@@ -68,6 +68,10 @@ for (const id of ids) {
   for (const [, rel] of doc.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(DIR, rel)), `見本の絵がある：${rel}`);
   // ふだんの待機の依頼文も、いまのポーズが基準
   const idle = spritePrompt(id, 'idle');
+  if (noArt(id)) {   // まだ絵が無い子（2026-12-30。花ひらく水の都）：前の絵の見本は無い。借りている絵を、まねさせない
+    assert.ok(!nowPose(id) && !/now\.png|描き直す前/.test(doc) && doc.includes('はじめて描く子') && doc.includes(idle), `${id}：はじめて描く子の依頼文`);
+    continue;
+  }
   assert.ok(nowPose(id) && idle.includes('now.png（いまの待機の絵）の左端が、ポーズの基準') && !idle.includes('立ち姿のポーズ:') && doc.includes(`img/${id}/now.png`) && (!redraw || doc.includes(idle)), `${id}：待機の依頼文`);
 }
 assert.ok(allSpriteIds().filter((id) => spriteEntry(id).kind === 'man').every((id) => !nowPose(id)), '男の人は、いままでどおり');

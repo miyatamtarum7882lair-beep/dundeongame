@@ -11,7 +11,7 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO, TILE } from '../dungeon/tiles.js';
 import { surveyDomain } from '../dungeon/domainGround.js';
-import { SHORE_WORDS } from '../data/lagoonCast.js';
+import { SHORE_WORDS, SHORE_BY } from '../data/lagoonCast.js';
 import { nowSec, pickLine } from '../core/util.js';
 
 const inside = (z, u) => Boolean(u) && chebyshev(z.cx, z.cy, u.tx, u.ty) <= z.r;
@@ -32,7 +32,7 @@ export const shoreBloomMethods = {
   shoreSay(e, key) {
     if (!e?.shore || e.shore.said[key] || e.hp <= 0 || !this.exp.map.isVisible(e.tx, e.ty)) return;
     e.shore.said[key] = true;
-    this.speak(e, pickLine(SHORE_WORDS[key]));
+    this.speak(e, pickLine(SHORE_BY[e.speciesId]?.[key] ?? SHORE_WORDS[key]));
   },
 
   /** つぼみを出す子（combatDomainMulti.domainPlanStart の、くじより先に）。出すなら { id, kind, plan } */
@@ -57,7 +57,7 @@ export const shoreBloomMethods = {
   /** その子が、いま、つぼみを出せるか。気づいているかは見ない（水ぎわまで来れば、かならず咲く） */
   shoreReady(e, turn = this.exp.turnCount ?? 0) {
     return e.hp > 0 && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= turn && chebyshev(e.tx, e.ty, e.shore.cx, e.shore.cy) <= this.B.girlDomain.r
-      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.npcHold && !e.bonding && !e.allyRub && !e.pendingSkill && !e.charging;
+      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.npcHold && !e.bonding && !e.allyRub && !e.pendingSkill && !e.charging && !this.kitBusy(e) && !this.huntQuiet(e);
   },
 
   /** 岸の子が入ってはいけないマス（dungeon/explore/enemyMoves.js の leashBlocked から）：よその島・橋・咲いていない水の上 */
@@ -69,6 +69,24 @@ export const shoreBloomMethods = {
     return !(z && !z.ending && chebyshev(z.cx, z.cy, x, y) <= z.r && isleAt(map, x, y) === 0 && map.tileAt(x, y) !== TILE.WALL);
   },
 
+  /**
+   * 持ち場で手まねきして待つ番か（頭の上の札 enemy/intents.js と、行動 shoreAct の両方が、これを見る）
+   *   となりにいる・水ぎわまで来た（つぼみを叩いたあとなど）・遠くから叩かれた：同じ島なら、ふつうに寄ってくる
+   */
+  shoreHolds(e) {
+    const S = e.shore;
+    if (!S || this.bound || this.solo || this.domainOf(e)) return false;
+    const { map, hero } = this.exp, at = isleAt(map, e.tx, e.ty);
+    if (at !== S.isle && at !== 0) return false;
+    const home = isleAt(map, hero.tx, hero.ty) === S.isle, close = chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1;
+    return !(close || (home && (e.hp < e.maxHp || chebyshev(S.cx, S.cy, hero.tx, hero.ty) <= this.B.girlDomain.r)));
+  },
+  /** 蜜室の持ち主が、外にいる主人公を待って、まん中へもどる・見送るだけの番か（girlDomainAct → domainAwait・shoreWait と同じ条件） */
+  domainWaits(e) {
+    const { map, hero } = this.exp, z = map.domains ? this.domainOf(e) : null;
+    if (!z || z.ending || inside(z, hero) || chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) return false;
+    return chebyshev(z.cx, z.cy, e.tx, e.ty) > 1 || Boolean(z.shore && isleAt(map, hero.tx, hero.ty) !== e.shore?.isle);
+  },
   /** 岸の子の番（enemyTurn.js の表から。蜜室の持ち主の番のあと）。true：この番は、これでおしまい */
   shoreAct(e) {
     const S = e.shore;
@@ -77,10 +95,9 @@ export const shoreBloomMethods = {
     if (this.domainOf(e)) return false;
     const at = isleAt(map, e.tx, e.ty);
     if (at !== S.isle && at !== 0) { e.shore = null; return false; }   // 押されたり、引き寄せられたりして、よその島に出た：ふつうの子になる
-    // となりにいる・水ぎわまで来た（つぼみを叩いたあとなど）・遠くから叩かれた：同じ島なら、ふつうに寄ってくる
-    const home = isleAt(map, hero.tx, hero.ty) === S.isle, close = chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1;
-    if (close || (home && (e.hp < e.maxHp || chebyshev(S.cx, S.cy, hero.tx, hero.ty) <= this.B.girlDomain.r))) return false;
-    // まだ島の奥・水の向こう・橋の上：持ち場へもどって、手まねきする。迎えには出ない
+    if (!this.shoreHolds(e)) return false;
+    // まだ島の奥・水の向こう・橋の上：持ち場へもどって、手まねきする。迎えには出ない。溜め・構えの途中なら、やめる（前は、札が出たまま固まっていた）
+    e.charging = null; e.pendingSkill = null; e.windupMark = null;
     if (e.tx !== S.x || e.ty !== S.y) { this.exp.stepTowardTile?.(e, S.x, S.y); return true; }
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     if (map.isVisible(e.tx, e.ty) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 9 && !map.district.beckoned) {   // 階に 1 回

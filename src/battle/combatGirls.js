@@ -205,6 +205,7 @@ export const girlMethods = {
 
   /** ほかの子の番（その子の kit 以外。階にいる子の kit の otherAct）：true なら、その番はおしまい（2026-12-01：人形の同期） */
   girlOtherAct(e) {
+    if (this.kitStrikeHold?.(e)) return true;   // 看板を構えている（床が光っている）あいだは、動かない（2026-12-30。combatLagoon.js）
     return this.girlKitsHere().some((kit) => Boolean(kit.otherAct?.call(this, e)));
   },
 
@@ -291,6 +292,7 @@ export const girlMethods = {
     if (this.tentacleState) this.tentacleEnd?.('cancel');   // 触手（2026-12-17。combatTentacle.js）：吸いつき・ウェブに入った分も、持ちこまない
     run.tentacleWeb = 0;
     this.academyBaseReset?.();    // 学園の子の続いている搾り取り（2026-12-18。combatAcademy.js）
+    this.lagoonReset?.();         // 塗りたての爪・紅の跡（2026-12-30。combatLagoon.js）
     this.eastBaseReset?.();       // おあずけの札・鈴の札・指わっか・堕ちるおくすり（2026-12-15。combatEast.js）
     for (const l of this.earLocks?.() ?? []) if (l.style === 'vacuum') this.emit('earLockSound', { phase: 'end', id: l.id });
     this.earLockList = [];

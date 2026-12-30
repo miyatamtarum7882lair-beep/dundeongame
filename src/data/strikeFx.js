@@ -159,6 +159,8 @@ Object.assign(SKILL_FX, {
  *     hud        HUD の演出（2026-12-18。サキュバス学園の子の看板）：左下の管・オーブに、その子のチャームポイントで直接（ui/academyFx.js）
  */
 import { ACADEMY_SKILL_OWN } from './academyGirls.js';
+import { LAGOON_SKILL_FX } from './lagoonGirls.js';
+Object.assign(SKILL_FX, LAGOON_SKILL_FX);   // 花ひらく水の都の 15 人（2026-12-30）
 export const SKILL_OWN = {
   niShot: 'inject', niBig: 'inject', niFall: 'injectFall',
   snSeal: 'seal', snBell: 'seal', snPeel: 'peel',

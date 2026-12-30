@@ -62,7 +62,10 @@ const FAV = {
   hipSwayDancer: 'back', brushSensei: 'side', cleavageWitch: 'front', kissmarkCheer: 'front', toeGymnast: 'front', padlockMaid: 'front',
   heartHandsMaid: 'front', hipDropNurse: 'back', lickClerk: 'front', candyBunny: 'front', stockingHonor: 'side', flickRunner: 'front',
   fanserviceIdol: 'front', pressChemist: 'front', pafuMaid: 'front', thighSensei: 'front', heartbeatLibrarian: 'front', stringSensei: 'front',
-  bustPresident: 'front', kneadKickSwimmer: 'front', bosomMiko: 'front', thighClampAdventurer: 'front', liftGal: 'front'
+  bustPresident: 'front', kneadKickSwimmer: 'front', bosomMiko: 'front', thighClampAdventurer: 'front', liftGal: 'front',
+  // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
+  sweetsBunny: 'front', shoeCat: 'back', beddingOnee: 'front', powderImp: 'side', jewelSeer: 'front', rougeVampire: 'side', tapeCat: 'back', windupLady: 'front',
+  nailArtist: 'front', ferryCaptain: 'front', roseWitch: 'front', wrapBunny: 'side', railingGal: 'side', flowerWolf: 'front', parasolSuccubus: 'back'
 };
 
 /** その子の得意な向き（front・side・back） */

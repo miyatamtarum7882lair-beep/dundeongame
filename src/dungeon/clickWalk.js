@@ -11,6 +11,7 @@ import { DIRS8, canStep, chebyshev } from './gridMath.js';
 import { hasLevels, climbOk, reachOk, standTop, standLow } from './levels.js';
 
 const STEP = 10;   // 1 歩の重さ。避けたいマスは、これに足す（balance.explore.walk）
+const STICKY = new Set(['slick', 'sofa', 'ribbon']);   // 踏むと足を取られる床：ぬるぬる・ソファ・リボン（水の都。2026-12-30）
 
 /** 小さい順に取り出す箱（道さがし用。番号と重さ） */
 class Heap {
@@ -82,7 +83,7 @@ export const clickWalkMethods = {
     if (this.fountain && this.fountain.x === x && this.fountain.y === y) return '捧げの泉';
     if (this.floorTraps?.some((t) => t.revealed && t.x === x && t.y === y)) return 'トラップ';
     if (this.traps?.some((t) => t.x === x && t.y === y)) return '罠';
-    const tr = this.terrain?.find((t) => (t.kind === 'slick' || t.kind === 'sofa') && t.x === x && t.y === y);
+    const tr = this.terrain?.find((t) => STICKY.has(t.kind) && t.x === x && t.y === y);
     if (tr) return tr.label || 'ぬるぬるの床';
     if (c.barrierAt?.(x, y)) return '結界';
     const rite = c.riteDangerAt?.(x, y);
@@ -110,7 +111,9 @@ export const clickWalkMethods = {
         for (const d of DIRS8) if (m.inBounds(u.tx + d.dx, u.ty + d.dy) && reachOk(m, u.tx, u.ty, u.tx + d.dx, u.ty + d.dy)) add(u.tx + d.dx, u.ty + d.dy, W.contact);
         for (const t of u.telegraph?.tiles ?? []) add(t.x, t.y, W.aimed);
       }
+      if (!bold) for (const t of this.litTiles()) add(t.x, t.y, W.aimed);
       if (!bold) for (const t of this.specialTiles ?? []) if (m.explored[t.y * w + t.x]) add(t.x, t.y, W.special);
+      if (!bold) for (const t of this.terrain ?? []) if (t.kind === 'powder' || t.kind === 'sweet') add(t.x, t.y, W.special);   // 粉・甘い香り：まわり道があれば、よける（すぐ消えるので、聞かない）
       if (!bold) for (const t of this.terrain ?? []) if (t.cloud) for (let y = t.cy - t.r; y <= t.cy + t.r; y++) for (let x = t.cx - t.r; x <= t.cx + t.r; x++) add(x, y, W.special);
       for (const [x, y] of this.hazardTiles()) if (this.walkHazardAt(x, y)) add(x, y, W.hazard);
     }
@@ -150,13 +153,17 @@ export const clickWalkMethods = {
     return { cost, enter, w };
   },
 
+  /** 主人公が 1 回動くと弾ける、床の光（看板の攻め。battle/signature/）。味方への合図（mark）と、見せかけ（fake）は、数えない（2026-12-31） */
+  litTiles() { return (this.strikes ?? []).filter((k) => !k.mark && !k.fake && k.delay <= 1).flatMap((k) => k.tiles); },
+  litAt(x, y) { return this.litTiles().some((k) => k.x === x && k.y === y); },
+
   /** 踏みたくないものが、ありそうなマス（walkHazardAt で確かめる前の候補） */
   hazardTiles() {
     const out = [];
     if (this.fountain) out.push([this.fountain.x, this.fountain.y]);
     for (const t of this.floorTraps ?? []) if (t.revealed) out.push([t.x, t.y]);
     for (const t of this.traps ?? []) out.push([t.x, t.y]);
-    for (const t of this.terrain ?? []) if (!t.cloud && (t.kind === 'slick' || t.kind === 'sofa')) out.push([t.x, t.y]);
+    for (const t of this.terrain ?? []) if (!t.cloud && STICKY.has(t.kind)) out.push([t.x, t.y]);
     for (const b of this.combat.barriers?.() ?? []) out.push([b.x, b.y]);
     for (const r of this.combat.npcRiteMarks?.() ?? []) if (r.phase === 'hunger') for (let y = r.y - 2; y <= r.y + 2; y++) for (let x = r.x - 2; x <= r.x + 2; x++) out.push([x, y]);
     const seen = new Set();
@@ -276,7 +283,7 @@ export const clickWalkMethods = {
   /** 下見のための道さがし（同じターン・同じ並びのあいだは、使い回す）：{ field, plans } */
   walkCache() {
     const hero = this.hero;
-    let sig = `${this.turnCount}|${hero.tx},${hero.ty}|${this.terrain?.length ?? 0}|${this.save.currentRun.floor}`;
+    let sig = `${this.turnCount}|${hero.tx},${hero.ty}|${this.terrain?.length ?? 0},${this.strikes?.length ?? 0}|${this.save.currentRun.floor}`;
     for (const u of this.units) sig += `|${u.tx},${u.ty}`;
     if (this._walkMemo?.sig !== sig || this._walkMemo.map !== this.map) this._walkMemo = { sig, map: this.map, field: this.walkField(), plans: new Map() };
     return this._walkMemo;
@@ -440,9 +447,9 @@ export const clickWalkMethods = {
     return null;
   },
 
-  /** そのマスが、見えている子の技の予告に入っているか */
+  /** そのマスが、見えている子の技の予告・床の光に入っているか */
   aimedAt(x, y) {
-    return this.units.some((u) => u.kind === 'enemy' && this.unitShown(u) && u.telegraph?.tiles?.some((k) => k.x === x && k.y === y));
+    return this.litAt(x, y) || this.units.some((u) => u.kind === 'enemy' && this.unitShown(u) && u.telegraph?.tiles?.some((k) => k.x === x && k.y === y));
   },
 
   /** 見えていない子が、すぐとなりにいる（甘い気配）。同じ子では、しばらく 1 回だけ */
@@ -484,8 +491,8 @@ export const clickWalkMethods = {
         this.walkAsked(t.goal?.x ?? t.tx, t.goal?.y ?? t.ty, hz);
         return this.stopTravel('hazard', hz);
       }
-      // 技の予告の中を歩いていて、次の 1 歩でも抜けられない：止まって、選べるように（抜けられるなら、そのまま歩いてよける）
-      if (t.steps > 0 && this.aimedAt(next.x, next.y) && this.aimedAt(hero.tx, hero.ty)) return this.stopTravel('aimed');
+      // 技の予告の中を歩いていて、次の 1 歩でも抜けられない・次の 1 歩が、光っている床（踏んだとたんに弾ける）：止まって、選べるように（抜けられるなら、そのまま歩いてよける）
+      if (t.steps > 0 && this.aimedAt(next.x, next.y) && (this.litAt(next.x, next.y) || this.aimedAt(hero.tx, hero.ty))) return this.stopTravel('aimed');
       if (t.steps > 0 && !arriving && !target && this.foeBeside(next.x, next.y) && !this.foeBeside(hero.tx, hero.ty)) return this.stopTravel('contact');
     }
     t.steps += 1;

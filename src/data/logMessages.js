@@ -536,6 +536,7 @@ export const LOG_KINDS = {
   noteMinor: { mark: '・', color: 'cyan', importance: 'minor', se: null, text: '{text}' },
   // 看板の攻め（battle/combatSignature.js）
   sigStrikeSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」。床の予告の外へ！' },
+  sigMarkSet: { mark: '!', color: 'pink', importance: 'major', se: null, text: '{name}の「{label}」。{hint}' },   // 味方への合図（主人公には当たらない）
   sigStrikeHit: { mark: '▼', color: 'pink', importance: 'minor', se: null, text: '「{label}」に、つかまった' },
   girlNote: { mark: '♥', color: 'pink', importance: 'normal', se: null, text: '{text}' },   // 女の子ごとのしくみ（battle/girls/*.js）
   sigStrikeDodged: { mark: '✦', color: 'cyan', importance: 'minor', se: null, text: '「{label}」をよけた！' },
@@ -601,7 +602,7 @@ export const LOG_KINDS = {
   },
   primped: {
     mark: '♪', color: 'pink', importance: 'major', se: null,
-    text: '{name}がおめかしした。技が強くなる'
+    text: '{name}が身じたくをした。技が強くなる'
   },
   intentInterrupted: {
     mark: '✦', color: 'cyan', importance: 'minor', se: null,

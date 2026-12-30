@@ -151,7 +151,23 @@ export const GIRL_BRAINS = {
   kneadKickSwimmer: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりでオーブをもみほぐして、ほぐれたところを蹴り、こぼれた雫を泳ぐように拾う' },
   bosomMiko: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりでウェブのオーブを懐に抱き入れて溶かし、果てたときに、溶けたノードをぜんぶもらう' },
   thighClampAdventurer: { role: 'binder', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで濃さの管を太ももではさんで締め、濃くして、果てたときの上乗せをもらう' },
-  liftGal: { role: 'collector', quirks: ['hunter', 'tease'], line: 'となりでオーブを足の甲ではずませて雫を飛ばし、あとで拾い集める' }
+  liftGal: { role: 'collector', quirks: ['hunter', 'tease'], line: 'となりでオーブを足の甲ではずませて雫を飛ばし、あとで拾い集める' },
+  // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
+  sweetsBunny: { role: 'collector', quirks: ['hunter', 'feeder'], line: 'ワゴンで押して雫をこぼさせ、お店に並べる' },
+  shoeCat: { role: 'trickster', quirks: ['opportunist', 'pounce'], line: '橋や台の下をくぐって、背中に回ってから捕まえる' },
+  beddingOnee: { role: 'binder', quirks: ['pounce', 'loner'], line: 'カーテンの中で待って、となりを通った所を引き入れる' },
+  powderImp: { role: 'teaser', quirks: ['early', 'tease'], line: 'そばにいるだけで濃くして、粉でまとめてこぼさせる' },
+  jewelSeer: { role: 'sniper', quirks: ['tease', 'opportunist'], line: '進む先を読んで、向こう岸から宝石の光を落とす' },
+  rougeVampire: { role: 'binder', quirks: ['feeder', 'pounce'], line: '跡をつけて、だれが吸っても自分が元気になる' },
+  tapeCat: { role: 'striker', quirks: ['early', 'hunter'], line: '駆けぬけて雫をこぼさせ、折り返して拾う' },
+  windupLady: { role: 'support', quirks: ['crowd', 'tease'], line: 'ほかの子をおめかしして、2 回動かせる' },
+  nailArtist: { role: 'support', quirks: ['crowd', 'opportunist'], line: '手を取って攻撃を弱め、まわりの子を治す' },
+  ferryCaptain: { role: 'support', quirks: ['crowd', 'early'], line: '合図でみんなを寄せて、道をふさぐ' },
+  roseWitch: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 900, line: '吸われるたびに薔薇を咲かせて、咲ききったら花びらの帯' },
+  wrapBunny: { role: 'sniper', quirks: ['tease', 'loner'], line: '通り道にリボンを張って、離れて待つ' },
+  railingGal: { role: 'striker', quirks: ['tease', 'feeder'], line: '欄干に座ったまま、脚で通せんぼ' },
+  flowerWolf: { role: 'binder', quirks: ['hunter', 'pounce'], line: '濃い匂いに飛びついて、物も水路も跳びこえる' },
+  parasolSuccubus: { role: 'teaser', quirks: ['ripe', 'opportunist'], ripeAt: 800, line: 'ゆっくり近づいて、手まねきで引き寄せてから、まとめて' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

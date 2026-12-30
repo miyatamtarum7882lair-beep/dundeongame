@@ -18,7 +18,7 @@ import { allCharacterIds, sheetsOf } from './sprite-missing.mjs';
 import { sizeLines } from '../src/data/faceSize.js';
 import { legLines } from '../src/data/legSize.js';
 import { lashLines } from '../src/data/portraitLooks.js';
-import { GROUP_TITLE, HEIGHT_RULE, backIdle, hairLines, needsRedraw, redrawBuild, redrawDir, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
+import { GROUP_TITLE, HEIGHT_RULE, backIdle, hairLines, needsRedraw, noArt, redrawBuild, redrawDir, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REL = 'docs/girls/prompts/walk8';
@@ -44,8 +44,8 @@ export const DIAG = {
 const usesDoll = (id) => id === 'hero';
 /** 斜めの歩きを頼む子 */
 export const diagIds = () => allCharacterIds().filter((id) => motionsFor(id).some(S.isDiagMotion));
-/** その子の髪型 [{ sheet: シートの名前, dir: 元の絵の置き場所（work/ の中）, key: 髪型の ID }]（髪型の無い子は 1 つ。key は空） */
-export const stylesOf = (id) => sheetsOf(id).map((s) => ({ ...s, key: s.sheet.includes('.') ? s.sheet.split('.')[1] : '' }));
+/** その子の髪型 [{ sheet: シートの名前, dir: 元の絵の置き場所（work/ の中）, key: 髪型の ID }]（髪型の無い子は 1 つ。key は空）。まだ絵が無い子（noArt）は、借りている絵ではなく、これから作る自分の絵 */
+export const stylesOf = (id) => (noArt(id) ? ['a', 'b'].map((k) => ({ sheet: `${id}.${k}`, dir: `${id}/${k}` })) : sheetsOf(id)).map((s) => ({ ...s, key: s.sheet.includes('.') ? s.sheet.split('.')[1] : '' }));
 const metaOf = (sheet) => { const f = path.join(ROOT, 'public', 'assets', 'sprites', `${sheet}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
 /** いまの絵が、前の小さい絵（1 コマ 64×96）か。そのままでは、斜めの絵を組み込めない */
 export const isSmallArt = (id) => stylesOf(id).some((s) => metaOf(s.sheet)?.frameW <= SMALL_W);
@@ -95,6 +95,8 @@ const walkPose = (D, old, legs = []) => ['', '【ポーズ】', `- 向き: ${D.d
   '- ふつうの速さの、落ち着いた歩き。体の線を見せつけるポーズ・腰をひねる・前へかがむ・走る形にしない。',
   '- 髪・帽子・マント・スカートの形と長さは、3コマで変えない（すそと毛先が、歩きに合わせて少し後ろへ流れるのはよい）。',
   ...legs, S.EFFECT_NOTE];
+/** まだ絵が無い子（noArt）の、斜めの歩きの 3 枚目：前の絵のかわりに、できあがった横の歩き */
+const NEW_SIDE = '- 3-walk.png は、同じ人物の、できあがった右向きの歩きの絵（左から、立ち姿・右足が前・左足が前）。服と小物の横の形・手の形を、これに合わせる。';
 /** 前の絵（描き直す子の、いまのドット絵）の使い方。立ち姿の依頼文（tools/idle-pose-docs.mjs）と同じ決まり */
 export const OLD_ART = (png, row) => `- ${png} は、同じ人物の、描き直す前の絵（${row}）。使うのは、1-base.png では見えない所（服・羽・しっぽ・持ち物の、横と後ろの形）だけ。髪型・髪の塗り方・目・顔の大きさは、まねしない。`;
 /** 待機が後ろ向きの子：立ち絵の顔は、ふり返っているので少し小さい。ほかの向きは、数字に合わせる */
@@ -111,7 +113,7 @@ function redrawWalkPrompt(id, D, spec) {
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
     '- 1-base.png のキャラクターが、斜めの向きで、ふつうに歩いている絵を描く。',
     '- キャラクターは、1-base.png とまったく同じ人物（顔・髪型・目・服・持ち物・配色・頭と顔の大きさ・体つき・ドットの細かさを変えない）。服は 1-base.png のとおり、きちんと着たまま。',
-    ...turnedNote(id), OLD_ART('3-self.png', SELF_NOTE[selfMode(id)]),
+    ...turnedNote(id), noArt(id) ? NEW_SIDE : OLD_ART('3-self.png', SELF_NOTE[selfMode(id)]),
     '- 大人の女性（成人）として描く。子どもに見せない。',
     '- 添付の 2-pose.png は、向きと足の出し方の見本（別の人物。このゲームの主人公の、できあがった絵が 3 コマ）。この 3 コマと、同じ向き・同じ足の出し方・同じ順番にする。',
     '- 2-pose.png の人物の顔・髪・服・体つき・頭身は、まねしない。使うのは、体の向きと、手足の動きだけ。',
@@ -120,7 +122,7 @@ function redrawWalkPrompt(id, D, spec) {
     `- 同じキャラ1体を、3回、横一列に等間隔で並べる（左から順。2-pose.png と同じ場所）。身長は画像の高さの${spec.heightPct}%。`, HEIGHT_RULE,
     `- 足元は全コマ、画像の下端から${FEET_LINE_PCT}%の高さの同じ水平線上にそろえる。`,
     '- 頭のてっぺんの高さも、3コマでほぼ同じ（歩きのコマは、ドット 1〜3 個ぶん低くてよい）。キャラは画像の端に触れない。となりのコマの髪・帽子・服・羽・しっぽとも重ならない。',
-    ...walkPose(D, '3-self.png', legLines(id, { front: '1-base.png の', side: false, diag: true, walk: true }))].join('\n'));
+    ...walkPose(D, noArt(id) ? '3-walk.png' : '3-self.png', legLines(id, { front: '1-base.png の', side: false, diag: true, walk: true }))].join('\n'));
 }
 /** 主人公のほかの子（いまの絵のままの子）の依頼文：見本は、できあがった主人公の斜めの絵。使うのは、向きと、手足の動きだけ */
 function poseCopyPrompt(D, spec, kind, d, mid) {
@@ -193,24 +195,25 @@ const posed = {};   // 主人公の見本は、全員同じ絵なので、1 回�
 /** 1 人分の依頼書。返すのは README の行 */
 export async function writeDocs(id = 'hero') {
   const out = path.join(ROOT, REL), img = path.join(out, 'img', id), doll = usesDoll(id), common = path.join(out, 'img', 'common');
-  fs.mkdirSync(img, { recursive: true });
+  if (!noArt(id)) fs.mkdirSync(img, { recursive: true });
   const name = spriteEntry(id)?.d?.name ?? id, man = spriteEntry(id)?.kind === 'man';
   const mids = motionsFor(id).filter(S.isDiagMotion);
   if (!mids.length) throw new Error(`${id} には、斜めの歩きがありません（src/data/motions.js の CHARACTER_MOTIONS に walk_diag_down・walk_diag_up を足す）`);
   const styles = stylesOf(id), [one, two] = styles, mode = selfMode(id), small = isSmallArt(id), redraw = !doll && needsRedraw(id), dirOf = (s) => (redraw ? redrawDir(s.dir) : `work/${s.dir}`);
-  await writeSelf(path.join(img, 'self.png'), id, one.sheet, mode);
-  if (two) await writeSelf(path.join(img, 'self-b.png'), id, two.sheet, mode === 'full' ? 'full' : 'hair');
+  const fresh = noArt(id);   // まだ絵が無い子：前の絵の見本は作らない
+  if (!fresh) await writeSelf(path.join(img, 'self.png'), id, one.sheet, mode);
+  if (two && !fresh) await writeSelf(path.join(img, 'self-b.png'), id, two.sheet, mode === 'full' ? 'full' : 'hair');
   // もう組み込んである子は、はじめに、そう書く（2026-12-26：主人公と、仲間 7 人）
   const have = styles.every((s) => mids.every((m) => metaOf(s.sheet)?.tags[m]));
   const done = have ? [doll ? '**この依頼は、済んでいる（2 枚とも組み込み済み）。** 描き直しを頼むときは、先に、見本の人形の比率（`tools/pose-doll.mjs` の `BODY`）が、いまの絵に合っているかを確かめる。' : '**この依頼は、済んでいる（組み込み済み）。**', '']
     : small ? [`**先に、ふつうの絵を描き直す。** この人の、いまの絵は、前の小さい絵（1 コマ 64×96 ピクセル）なので、斜めの絵（1 コマ 216×324 ピクセル）といっしょには組み込めない。先に [ふつうの絵の依頼文](../${spriteEntry(id)?.group}/${id}.md) の待機から描き直して組み込み、\`node tools/walk8-docs.mjs ${id}\` で下の見本（1-self.png）を作り直してから、この依頼文を使う。`, '']
-    : redraw ? [`**先に、[立ち姿の依頼文](../idle-pose/${id}.md) の 1 番で、新しい立ち絵（\`${redrawDir(one.dir)}/idle.png\`）を作る。** ここでは、その絵を見本（1-base.png）にする。前の絵のまま斜めを頼むと、髪型・目・顔の大きさが、新しい絵と食い違う。`, ''] : [];
+    : redraw ? [`**先に、[立ち姿の依頼文](../idle-pose/${id}.md) の 1 番で、新しい立ち絵（\`${redrawDir(one.dir)}/idle.png\`）を作る。** ここでは、その絵を見本（1-base.png）にする。${fresh ? `[歩き（横）](../${spriteEntry(id).group}/${id}.md) の絵も、先に作る（3-walk.png）。` : '前の絵のまま斜めを頼むと、髪型・目・顔の大きさが、新しい絵と食い違う。'}`, ''] : [];
   const guide = doll ? '2-guide.png' : '2-pose.png', size = canvasSpec(3), build = `npm run sprite -- build ${[id, styles.map((s) => s.key).filter(Boolean).join(',')].filter(Boolean).join(' ')}`;
   const L = [`# 斜めの歩きの依頼文：${name}（${id}）`, '',
     ...done,
-    `ゲームのキャラは 8 方向に歩く。${have ? '' : `${man ? 'この人' : 'この子'}は、まだ正面・背面・横の絵しか無く、斜めに歩くときも横の絵を使っている。`}**斜め前と斜め後ろの 2 枚**${have ? 'を描く' : 'が欲しい'}。右を向いた絵だけでよい（左向きは、ゲームが左右を反転して使う）。`, '',
+    `ゲームのキャラは 8 方向に歩く。${have ? '' : fresh ? 'この子は、まだ絵が無い。' : `${man ? 'この人' : 'この子'}は、まだ正面・背面・横の絵しか無く、斜めに歩くときも横の絵を使っている。`}**斜め前と斜め後ろの 2 枚**${have ? 'を描く' : 'が欲しい'}。右を向いた絵だけでよい（左向きは、ゲームが左右を反転して使う）。`, '',
     '## 頼みかた', '',
-    `1. 1 回に、絵を 1 枚だけ頼む（${two ? '1 つ目の髪型で 2 回、2 つ目の髪型で 2 回' : '全部で 2 回'}）。依頼文といっしょに、**見本の絵 ${redraw ? '3 枚（1-base.png・2-pose.png・3-self.png）' : `2 枚（1-self.png・${guide}）`}を、必ず見てもらう**。`,
+    `1. 1 回に、絵を 1 枚だけ頼む（${two ? '1 つ目の髪型で 2 回、2 つ目の髪型で 2 回' : '全部で 2 回'}）。依頼文といっしょに、**見本の絵 ${redraw ? `3 枚（1-base.png・2-pose.png・${fresh ? '3-walk.png' : '3-self.png'}）` : `2 枚（1-self.png・${guide}）`}を、必ず見てもらう**。`,
     `2. できた絵の保存先：${mids.map((mid) => `\`${dirOf(one)}/${mid}.png\``).join(' と ')}（1 枚に 3 コマ、横並びのまま。横 ${size.w}×縦 ${size.h} ピクセル）。`,
     redraw ? `3. ${redrawBuild(id, styles.map((s) => s.key).filter(Boolean))}` : `3. \`${build}\` で組み込む。片方だけ${two ? '・1 つ目の髪型だけ' : ''}でも組み込める（無い向きは、横の絵のまま）。`, '',
     `\`node tools/walk8-docs.mjs\` で作り直せる（手で直さない）。${doll ? '人形の比率とポーズは `tools/pose-doll.mjs`。' : '向きと足の出し方の見本は、できあがった主人公の斜めの絵。'}`, ''];
@@ -218,11 +221,11 @@ export async function writeDocs(id = 'hero') {
     const rel = doll ? `img/${id}/${mid}-guide.png` : `img/common/${mid}-pose.png`;
     if (doll) await writeGuide(path.join(out, rel), mid);
     else { fs.mkdirSync(common, { recursive: true }); await (posed[mid] ??= writePose(path.join(out, rel), mid)); }
-    L.push(`## ${DIAG[mid].title} → \`${mid}.png\``, '', `| ${redraw ? '3-self.png（この人の、描き直す前の絵。服の横と後ろ・歩きの手の形だけに使う）' : '1-self.png（この人の、いまの絵）'} |`, '|---|', `| ![${redraw ? '3-self.png' : '1-self.png'}](img/${id}/self.png) |`, '', `| ${guide}（${doll ? 'ポーズの見本の人形' : '向きと足の出し方の見本'}） |`, '|---|', `| ![${guide}](${rel}) |`, '',
+    L.push(`## ${DIAG[mid].title} → \`${mid}.png\``, '', ...(fresh ? [] : [`| ${redraw ? '3-self.png（この人の、描き直す前の絵。服の横と後ろ・歩きの手の形だけに使う）' : '1-self.png（この人の、いまの絵）'} |`, '|---|', `| ![${redraw ? '3-self.png' : '1-self.png'}](img/${id}/self.png) |`, '']), `| ${guide}（${doll ? 'ポーズの見本の人形' : '向きと足の出し方の見本'}） |`, '|---|', `| ![${guide}](${rel}) |`, '',
       '```', diagPrompt(id, mid), '', `■ 添付する画像（この順に、${redraw ? 3 : 2} 枚とも添付してください）`,
       ...(redraw ? [`1. 1-base.png（${redrawDir(one.dir)}/idle.png）：このキャラの、描き直した立ち絵。顔・髪・目・服・頭と顔の大きさを、これとまったく同じに`,
         `2. 2-pose.png（リポジトリの ${REL}/${rel}）：向きと足の出し方の見本（主人公）。左から、立ち姿・右足が前・左足が前。体の向きと手足の動きだけを、これに合わせる`,
-        `3. 3-self.png（リポジトリの ${REL}/img/${id}/self.png）：このキャラの、描き直す前の絵。${SELF_NOTE[mode]}。服の横と後ろ・歩きの手の形だけを見る`, '```', ''] : [
+        fresh ? `3. 3-walk.png（${redrawDir(one.dir)}/walk_side.png）：このキャラの、できあがった歩き（横）。服と小物の横の形・手の形を見る` : `3. 3-self.png（リポジトリの ${REL}/img/${id}/self.png）：このキャラの、描き直す前の絵。${SELF_NOTE[mode]}。服の横と後ろ・歩きの手の形だけを見る`, '```', ''] : [
       `1. 1-self.png（リポジトリの ${REL}/img/${id}/self.png）：このキャラの確定済みのドット絵。${SELF_NOTE[mode]}。顔・髪・服・配色・ドットの大きさを、これとまったく同じに`,
       doll ? `2. 2-guide.png（リポジトリの ${REL}/${rel}）：ポーズの見本の人形。だいだい色＝右の腕と脚、青＝左の腕と脚。この場所・大きさ・向き・ポーズのとおりに、1-self.png のキャラを描く`
         : `2. 2-pose.png（リポジトリの ${REL}/${rel}）：向きと足の出し方の見本（主人公）。左から、立ち姿・右足が前・左足が前。体の向きと手足の動きだけを、これに合わせる`, '```', '']));

@@ -26,6 +26,7 @@ import { vertMotionMethods } from './view/vertMotion.js';
 import { enterMotionMethods } from './view/enterMotion.js';
 import { rushMotionMethods } from './view/rushMotion.js';
 import { domainLayerMethods } from './domain/layer.js';
+import { paintLagoonMarks } from './lagoon/marks.js';
 
 /** 自分の足で歩いていない動き（足を出さない）：ワープ・踏みこみ・床を滑る・主人公が、運ばれる・引き寄せられる・押しやられる（道すじに沿って歩くときは、足を出す） */
 const carried = (u) => Boolean(u.warpFx || (u.lunge && !u.glide) || u.glide?.ease === 'out' || (u.kind === 'hero' && u.glide && !u.glide.path));
@@ -158,6 +159,7 @@ export class DungeonView {
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }
     this.drawGround(F);
+    if (!F.isle) paintLagoonMarks(F);   // 床に残ったリボン・粉（水の都。2026-12-30）：影・柱・欄干・キャラの下
     this.groupUnits(F);
     this.wallAlphas(F);
     this.drawReflections(F);

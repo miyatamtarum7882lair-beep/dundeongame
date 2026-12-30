@@ -28,7 +28,7 @@ export function drawStatusIcons(g) {
     smallTurns: combat.shrunk?.() ? (save.currentRun.shrinkUntil ?? -1) - (exploration.turnCount ?? 0) + 1 : 0,   // 小さくされている（2026-12-02）
     smallTotalTurns: 6,
     buffTurns: B.buffs.durationTurns
-  }).concat(combat.conditions.entries());
+  }).concat(combat.conditions.entries(), combat.lagoonStatus());   // 水の都の子の、塗りたて・紅の跡も
   statusHud.k = hudScaleOf(save);
   statusHud.ay = H - 16 - ffBadgeLift();   // 早送りのボタンの、すぐ上から積む
   withHudScale(g, statusHud.k, W - 16, statusHud.ay, () => {

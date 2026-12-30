@@ -131,14 +131,15 @@ export const DISPLAY = {
   //   chargeLine：突進の通り道から外れると空振り、whiffStun ターン動けない
   //   pincer：挟み撃ち（styles の子が、近くの仲間と）／cover：かばう（仲間の HP が allyHp を切ったら）
   //   chargeUp：溜めの大技（turns ターン溜めて、威力 ×powerMul・蓄積デバフ ×condMul。回避できない。溜めの間に最大 HP の breakRate を削ると崩れる）
-  //   callAllies：仲間を呼ぶ（range マス以内の子を maxCall 人まで呼び寄せ、足りなければ spawn 人の援軍）／primp：おめかし（技 ×mul、上限 cap、max 回まで）
+  //   callAllies：仲間を呼ぶ（range マス以内の子を maxCall 人まで呼び寄せ、足りなければ spawn 人の援軍）／primp：身じたく（技 ×mul、上限 cap、max 回まで）
   //   flee：逃げる（恥ずかしがりは shyHp、ほかは anyHp を切ると anyChance で。escapeDist 離れたら逃げきって HP を healRate まで回復）
   intentPlus: {
     chargeLine: { whiffStun: 1 },
     pincer: { chance: 0.5, styles: ['pack', 'cling'], pairChance: 0.8, pairDrainMul: 1.35 },   // pairChance・pairDrainMul：挟み撃ちの相方（組・連携の二人）
     cover: { chance: 0.7, allyHp: 0.5, heroDist: 3, styles: ['pack'] },
+    // styles が空：いまは、くじでは出ない（2026-12-30。どっしり・術師は水の都の子だけで、待たせる技が決まりに合わないため）。必殺の溜めなどは、いままでどおり
     // 溜めた大技は避けられない（離れるか、崩すしかない）。届く範囲は rangeAdd だけ広がる。頭上に技の名前と届くマス数、床に届く範囲が出る
-    chargeUp: { chance: 0.22, styles: ['tank', 'caster'], turns: 2, breakRate: 0.4, powerMul: 5, condMul: 3, rangeAdd: 1, statusTurns: 2 },
+    chargeUp: { chance: 0.22, styles: [], turns: 2, breakRate: 0.4, powerMul: 5, condMul: 3, rangeAdd: 1, statusTurns: 2 },
     callAllies: { chance: 0.15, styles: ['pack'], range: 10, maxCall: 2, spawn: [1, 1], cooldownTurns: 8 },
     primp: { chance: 0.08, styles: ['tease', 'tempter'], mul: 1.25, cap: 2, max: 2 },
     flee: { shyHp: 0.45, anyHp: 0.25, anyChance: 0.25, steps: 2, escapeDist: 5, healRate: 1 }

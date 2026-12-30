@@ -35,7 +35,7 @@ export const INTENT_STYLE = {
   cover: { label: 'かばう', color: '#9fe3ff', heart: false },
   chargeUp: { label: '溜め', color: '#ffb020', heart: true },
   callAllies: { label: '仲間を呼ぶ', color: '#ffd36b', heart: false },
-  primp: { label: 'おめかし', color: '#ff9fd0', heart: false },
+  primp: { label: '身じたく', color: '#ff9fd0', heart: false },
   flee: { label: '逃げようとしている', color: '#c9b8ff', heart: false },
   domain: { label: '蜜室', color: '#ffb3e0', heart: true },   // 女の子の蜜室（2026-12-30。battle/combatDomainMulti.js）。色は、その子の色（intent.color）
   domainJoin: { label: '蜜室を重ねる', color: '#ffb3e0', heart: true },

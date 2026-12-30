@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import { EAST_DESIGNS } from '../src/data/eastGirlDesigns.js';
 import { ACADEMY_DESIGNS } from '../src/data/academyGirlDesigns.js';
+import { LAGOON_DESIGNS } from '../src/data/lagoonGirlDesigns.js';
 import path from 'node:path';
 import sharp from 'sharp';
 import { B } from '../src/data/balance.js';
@@ -172,7 +173,7 @@ export const isBindPack = (mid) => mid.startsWith('bind_') || mid === 'bound';
 const FALLEN_CHARM = { fallenPriest: 'bust', fallenMage: 'foot', fallenMonk: 'bust' };
 export function bindPartOf(id) {
   const isPart = (a) => a && a !== 'all' && S.BIND_PLAIN_POSES[a];
-  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
+  const eAttr = ENEMIES_BY_ID[id]?.attr ?? EAST_DESIGNS[id]?.attr ?? ACADEMY_DESIGNS[id]?.attr ?? LAGOON_DESIGNS[id]?.attr, sAttr = SKILL_DEFS[ENEMIES_BY_ID[id]?.bindSkills?.[0]]?.attr;
   return FALLEN_CHARM[id] ?? (isPart(eAttr) ? eAttr : isPart(sAttr) ? sAttr : 'all');
 }
 

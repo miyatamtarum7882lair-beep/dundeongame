@@ -13,6 +13,8 @@ import { EAST_DESIGNS } from './eastGirlDesigns.js';
 import { EAST_ART } from './eastGirls.js';
 import { ACADEMY_DESIGNS } from './academyGirlDesigns.js';
 import { ACADEMY_ART, ACADEMY_ENEMY } from './academyGirls.js';
+import { LAGOON_DESIGNS } from './lagoonGirlDesigns.js';
+import { LAGOON_ART } from './lagoonGirls.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -189,6 +191,12 @@ for (const [id, d] of Object.entries(EAST_DESIGNS)) {
 for (const id of Object.keys(ACADEMY_ENEMY)) {
   const d = ACADEMY_DESIGNS[id];
   GIRL_LOOKS[id] = ACADEMY_ART[id] ? { art: ACADEMY_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
+  GIRL_NAMES[id] = d.name;
+}
+
+// 花ひらく水の都の子 15 人（2026-12-30。docs/girls/prompts/lagoon/<ID>.md）。絵が届くまで、いまの子の絵を借りる（LAGOON_ART）
+for (const [id, d] of Object.entries(LAGOON_DESIGNS)) {
+  GIRL_LOOKS[id] = LAGOON_ART[id] ? { art: LAGOON_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;
 }
 

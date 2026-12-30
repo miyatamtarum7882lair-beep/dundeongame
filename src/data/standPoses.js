@@ -146,5 +146,10 @@ export const STAND_OF = {
   // 堕ちた仲間
   fallenPriest: { kind: 'one', tempo: 0.85 },
   fallenMage: { kind: 'one', tempo: 1 },
-  fallenMonk: { kind: 'knees', tempo: 1 }
+  fallenMonk: { kind: 'knees', tempo: 1 },
+  // 花ひらく水の都（2026-12-30）
+  sweetsBunny: { kind: 'toe', tempo: 1.05 }, shoeCat: { kind: 'sleepy', tempo: 1 }, beddingOnee: { kind: 'sleepy', tempo: 0.8 }, powderImp: { kind: 'open', tempo: 1.2 },
+  jewelSeer: { kind: 'prim', tempo: 0.75 }, rougeVampire: { kind: 'knees', tempo: 0.9 }, tapeCat: { kind: 'toe', tempo: 1.25 }, windupLady: { kind: 'still', tempo: 1 },
+  nailArtist: { kind: 'one', tempo: 0.9 }, ferryCaptain: { kind: 'prim', tempo: 1 }, roseWitch: { kind: 'one', tempo: 0.75 }, wrapBunny: { kind: 'knees', tempo: 1.15 },
+  railingGal: { kind: 'one', tempo: 1.1 }, flowerWolf: { kind: 'open', tempo: 1.15 }, parasolSuccubus: { kind: 'one', tempo: 0.7 }
 };

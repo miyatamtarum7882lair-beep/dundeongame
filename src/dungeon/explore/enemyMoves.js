@@ -7,9 +7,9 @@ import { EnemyPhase } from '../../battle/enemyPhase.js';
 
 /** 敵の番と、敵の歩き方 */
 export const enemyMoveMethods = {
-  /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、自分からは外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない */
+  /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、自分からは外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない・子ごとの苦手（noStep。水鏡の吸血鬼は、橋） */
   leashBlocked(unit, x, y) {
-    return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)));
+    return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)) || Boolean(this.combat?.girlHook?.('noStep', unit, x, y)) || Boolean(this.combat?.kitRooted?.(unit)));   // 着がえているあいだは、歩かない（combatLagoon.js）
   },
 
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true
@@ -175,12 +175,16 @@ export const enemyMoveMethods = {
   },
 
   enemiesAct(boundPhase = false, onDone = null) {
-    const list = this.units.filter((u) => u.kind === 'enemy');
+    // おめかしした子は、しばらく 2 回ずつ動く（2026-12-30。着せかえの令嬢。battle/girls/lagoon/shore.js）。捕まっているあいだは、数えない
+    const list = this.units.filter((u) => u.kind === 'enemy').flatMap((u) => { if (boundPhase || !(u.dressed > 0)) return [u]; u.dressed -= 1; return [u, u]; });
     this.combat.phaseSerial = (this.combat.phaseSerial ?? 0) + 1;   // 敵の番の通し番号（連携攻撃で動いた相方は、この番ではもう動かない）
+    const began = new Map();   // その番の始めに、構えていた技（おめかしの 2 回目のため）
     this.enemyPhase = new EnemyPhase({
       units: list,
       isPresent: (enemy) => this.units.includes(enemy),
       act: (enemy) => {
+        if (!began.has(enemy)) began.set(enemy, enemy.pendingSkill);
+        else if (enemy.charging || (enemy.pendingSkill && enemy.pendingSkill !== began.get(enemy))) return;   // 2 回目：1 回目に構えた技・溜めている大技は、進めない（よける番が無くなる）
         this.combat.actBegin(enemy);   // 動いてから攻めたら、体の動きが先（2026-12-29。battle/combatApproach.js）
         this.actEnemy(enemy, boundPhase);
         this.combat.actEnd(enemy);

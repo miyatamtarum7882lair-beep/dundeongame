@@ -23,6 +23,7 @@ import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { weakTo } from '../battle/weakness.js';
 import { combosWith } from '../data/girlCombos.js';
 import { DOMAIN_TRAITS, girlDomainOf, isDomainSkill } from '../data/girlDomains.js';
+import { LAGOON_IDS } from '../data/lagoonGirls.js';
 
 const PINK = '#ff7ab8';
 
@@ -190,7 +191,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   }
   const dom = girlDomainOf(id);   // 蜜室（2026-12-30。docs/girl-domains.md）
   listS.append(el('span', '蜜室', { color: '#bba' }), el('span', dom.name, { fontWeight: 'bold' }));
-  listS.append(el('span', ''), el('span', `魔性になると使う。${dom.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}`, { color: '#cbbbd0', fontSize: '11px', marginTop: '-2px', marginBottom: '2px' }));
+  listS.append(el('span', ''), el('span', `${LAGOON_IDS.includes(id) ? 'はじめから使う。' : '魔性になると使う。'}${dom.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}`, { color: '#cbbbd0', fontSize: '11px', marginTop: '-2px', marginBottom: '2px' }));
   sk.append(listS);
   right.append(sk);
 

@@ -199,7 +199,7 @@ export const allyMethods = {
     for (const d of DIRS8) {
       const nx = a.tx + d.dx;
       const ny = a.ty + d.dy;
-      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy) || !climbOk(this.map, a.tx, a.ty, nx, ny)) continue;
+      if (!this.map.inBounds(nx, ny) || this.unitAt(nx, ny) || !canStep(this.walk, a.tx, a.ty, d.dx, d.dy) || !climbOk(this.map, a.tx, a.ty, nx, ny) || this.leashBlocked(a, nx, ny)) continue;
       const f = far(nx, ny);
       const hd = this.heroDist?.[ny * w + nx] ?? 99;
       if (f < now || (f === now && hd >= here)) continue;

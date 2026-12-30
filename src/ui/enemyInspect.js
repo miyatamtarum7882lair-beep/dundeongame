@@ -47,7 +47,7 @@ function skillLines(skillId, raceId, p, B, lvK = 1, defMul = 1) {
   const n = B.skills[skillId] ?? {};
   const out = [];
   const parts = [];
-  if (n.range && n.range > 1) parts.push(`射程 ${n.range}`);
+  if (n.range && n.range > 1 && ![def.setup].flat().some((s) => s?.mark)) parts.push(`射程 ${n.range}`);
   if (n.windup) parts.push('構えてから使う');
   if (def.resist) parts.push(RESIST_NAMES[def.resist] ?? def.resist);
   if (parts.length) out.push(parts.join('・'));

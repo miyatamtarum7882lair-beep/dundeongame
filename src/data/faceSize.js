@@ -20,9 +20,9 @@ export const FACE_SHAPES = {
   heart: ['あごの小さい顔', '額とほおは広めで、あごだけ小さく細い。先はとがらせない', 0, 0]
 };
 const SHAPE_IDS = {
-  round: 'thiefChan peachGal plumpGal pinkBreathImp nekoMaid nigiIdol thighBunny twinAngel gooGirl bigHipBunny pleadBunny brattyMaid smugAngel skirtMaid bellGirl copyImp squatBunny bully pinkSaint roseBride sealNymph nurseImp pandaMaid heartHandsMaid candyBunny lickClerk pafuMaid padlockMaid priest fallenPriest loverAlly',
-  long: 'fallenDancer sweetOnee hipOnee bustOnee casinoBunny pamperOnee witchSuccubus headMaid hoseOnee oldFox secretarySucc veilDancer queenSucc lickOnee crowdOnee rainOnee clawFiend seniorWitch violetHorn goldEmpress hornNun moonWolf fallenPaladin brushSensei hipSwayDancer bustPresident pressChemist thighSensei stringSensei chinaAlly',
-  heart: 'bustSuccubus kissDevil hipThief soleImp princess sexyBunny backBunny shrinkWitch twinDevil bustFox latexDoll peonyFox hushCat crestGal scentBunny collarImp pirate tongueFiend tailMaw yuFox goldBikini cleavageWitch kissmarkCheer fanserviceIdol flickRunner bosomMiko liftGal mage fallenMage gyaruAlly'
+  round: 'thiefChan peachGal plumpGal pinkBreathImp nekoMaid nigiIdol thighBunny twinAngel gooGirl bigHipBunny pleadBunny brattyMaid smugAngel skirtMaid bellGirl copyImp squatBunny bully pinkSaint roseBride sealNymph nurseImp pandaMaid heartHandsMaid candyBunny lickClerk pafuMaid padlockMaid priest fallenPriest loverAlly sweetsBunny powderImp tapeCat wrapBunny flowerWolf',
+  long: 'fallenDancer sweetOnee hipOnee bustOnee casinoBunny pamperOnee witchSuccubus headMaid hoseOnee oldFox secretarySucc veilDancer queenSucc lickOnee crowdOnee rainOnee clawFiend seniorWitch violetHorn goldEmpress hornNun moonWolf fallenPaladin brushSensei hipSwayDancer bustPresident pressChemist thighSensei stringSensei chinaAlly beddingOnee jewelSeer roseWitch parasolSuccubus',
+  heart: 'bustSuccubus kissDevil hipThief soleImp princess sexyBunny backBunny shrinkWitch twinDevil bustFox latexDoll peonyFox hushCat crestGal scentBunny collarImp pirate tongueFiend tailMaw yuFox goldBikini cleavageWitch kissmarkCheer fanserviceIdol flickRunner bosomMiko liftGal mage fallenMage gyaruAlly rougeVampire windupLady railingGal'
 };
 const SHAPE = Object.fromEntries(Object.entries(SHAPE_IDS).flatMap(([k, s]) => s.split(' ').map((id) => [id, k])));
 export const faceShape = (id) => SHAPE[id] ?? 'oval';

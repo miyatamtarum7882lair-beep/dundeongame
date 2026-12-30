@@ -88,6 +88,7 @@ import { refTricksMethods } from './combatRefTricks.js';
 import { kneadMethods } from './combatKnead.js';   // もみほぐし（2026-12-15）
 import { kickMethods } from './combatKick.js';   // 金的（2026-12-15）
 import { finSuckMethods } from './combatFinSuck.js';   // 必殺ゲージに吸いつく（2026-12-16）
+import { lagoonMethods } from './combatLagoon.js';   // 水の都の子：床に残る物・塗りたての爪（2026-12-30）
 import { academyMethods } from './combatAcademy.js';   // サキュバス学園の子：続いている搾り取り（腰振り・淫紋・谷間・キスマーク・足指・南京錠。2026-12-18）
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
@@ -721,6 +722,7 @@ mixin(Combat,
   finSuckMethods,
   eastMethods,
   academyMethods,
+  lagoonMethods,
   otamaMethods,
   appearMethods,
   approachMethods,

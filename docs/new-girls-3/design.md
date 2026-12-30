@@ -1,6 +1,9 @@
 # 追加の 15 人と、新しいステージ：設計案（4 回目）
 
-2026-12-30（Claude Code）。**案。まだ何も作っていない。** 名前・ID・数値は、どれも仮。
+2026-12-30（Claude Code）。設計のときの案。**選ばれたのは「花ひらく水の都」で、15 人とも作った。いまの名前・ID・しくみは [water-city.md](water-city.md) の 5 章と 11 章**（ここの名前は、百貨店の案のときのもの）。
+
+この案から ID が変わったのは 4 人：`elevatorLady` → `ferryCaptain`（渡し場の船長）・`parlorGal` → `railingGal`（欄干のギャル）・`waitressWolf` → `flowerWolf`（花冠の狼）・`furSuccubus` → `parasolSuccubus`（月傘のサキュバス）。髪型と顔（9 章）は、そのあと少し変えた。正しいのは `src/data/hairPlan.js` と `src/data/faceTypes.js`。
+
 もとの絵は `追加キャラ2/` の 15 枚（コミットしない・依頼文にも付けない）。
 
 利用者の返事（2026-12-30）で決まったこと：

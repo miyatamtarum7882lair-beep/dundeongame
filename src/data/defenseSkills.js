@@ -10,6 +10,7 @@ const SOFT_FX = new Set(['pose', 'blowKiss', 'breath']);
 /** 種類からは分からないもの（すぐそばで使う、囁き・見下ろし・香りの技） */
 const SOFT_EXTRA = new Set([
   'idolWhisper', 'boLullaby', 'hypWhisper', 'hypBustHypno', 'twaBlow', 'twaOrder', 'twaPraise', 'twdTease', 'twdSecret', 'shrLook',
+  'pwiMirror', 'frcAlt', 'fwfAlt', 'nlaAlt', 'pwiAlt',   // 水の都（2026-12-30）：見せる・ささやく・吹きかけるだけの技
   'mmBaby', 'saScore', 'saBless', 'hcPeek', 'sbMelt', 'sbBig', 'bgBeat', 'prGuide', 'byNick', 'hnRosary', 'mwBig', 'paSpell', 'tsRead', 'hlRead'
 ]);
 

@@ -101,6 +101,11 @@ export const signatureStrikeMethods = {
         const tiles = around(hero.tx, hero.ty, s.r ?? 1, (x, y) => map.isWalkable(x, y));
         return [{ tiles, delay: s.delay ?? S.landDelay, center: { x: hero.tx, y: hero.ty }, landing: true }];
       }
+      case 'kit': {
+        // その子のしくみが決めるマス（2026-12-30。水の都の子。battle/girls/lagoon/ の strikeTiles）
+        const tiles = (this.girlHook('strikeTiles', e, s) ?? []).filter(walk);
+        return tiles.length ? [{ tiles: uniq(tiles), delay }] : [];
+      }
       default: {
         const tiles = areaTiles(s.area ?? { shape: 'blast', r: 1 }, e.tx, e.ty, hero.tx, hero.ty).filter(walk);
         return [{ tiles: uniq(tiles), delay }];
@@ -150,7 +155,7 @@ export const signatureStrikeMethods = {
     const P = STRIKE_PATTERNS[s.pattern] ?? STRIKE_PATTERNS.area;
     const style = strikeStyleOf(e.speciesId, s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr);
     for (const g of groups) {
-      const terr = this.strikeTerrain(e, g.tiles, style, g.holes);   // 高低差（2026-12-03）
+      const terr = this.strikeTerrain(e, g.tiles, style, g.holes, s.pattern !== 'kit');   // 高低差（2026-12-03）。水の都の子の形は、1 歩でよけられるように決めてあるので、高い所からも広げない
       g.tiles = terr.tiles;
       g.blocked = terr.blocked;
       g.high = terr.high;
@@ -160,9 +165,9 @@ export const signatureStrikeMethods = {
       if (!g.tiles.length) continue;   // 高低差で、まるごと届かない組
       this.strikes().push({
         style, blocked: g.blocked ?? [], high: Boolean(g.high), ownerLevel: hasLevels(this.exp.map) ? standTop(this.exp.map, e.tx, e.ty) : 0,
-        id: serial++, group, owner: e.id, skillId: this.castingId ?? null, species: e.speciesId, pattern: s.pattern ?? 'area', born: this.exp.turnCount,
+        id: serial++, group, owner: e.id, ox: e.tx, oy: e.ty, skillId: this.castingId ?? null, species: e.speciesId, pattern: s.pattern ?? 'area', born: this.exp.turnCount,
         tiles: g.tiles, holes: g.holes ?? null, center: g.center ?? null, delay: g.delay, total: g.delay, order: g.order ?? 0,
-        fake: Boolean(g.fake), real: Boolean(g.real), landing: Boolean(g.landing),
+        fake: Boolean(g.fake), real: Boolean(g.real), landing: Boolean(g.landing), mark: Boolean(s.mark),   // mark：味方への合図（主人公には当たらない）
         mpRate: s.mpRate ?? this.B.signature.strike.mpRate, attr: s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr ?? null,
         status: s.status ?? null, label: s.label ?? P.label, color: th.main, sub: th.glow, awake,
         charm: s.pattern === 'charm' ? (s.charm ?? this.charmOf(e)) : (s.charm ?? null)
@@ -172,16 +177,16 @@ export const signatureStrikeMethods = {
     const b = this.body(e);
     const mul = this.sigFxMul(e);
     this.fx({ type: 'swirl', x: b.x, y: b.y - 14, shapes: [style.shape, 'heart', 'heartLine'], colors: [th.main, th.glow, awake ? AWAKE_GOLD : '#ffffff'], count: Math.round(22 * mul), r0: 20, r1: 110, turns: 1.0, life: 1.0, size: [5, 10], glow: true });
-    this.strikeCastFx(e, groups, style);
+    this.strikeCastFx(e, groups, style, s.pattern);
     const hb = this.body(this.exp.hero);
     const hint = {
       timed: `${groups[0].delay} ターン後に弾ける！`, predict: '動く先を読まれている――止まれば外れる', safe: 'ハートの穴へ！',
       ripple: '波紋が広がる――内側へ', rhythm: '拍に合わせて、1 歩ずつ', bounce: '壁で跳ね返る！', feint: 'しっぽの印が、本命……？',
       landing: '跳ぶ構え――！ 印の上に、降ってくる'
-    }[s.pattern] ?? '予告の外へ';
+    }[s.pattern] ?? s.hint ?? '予告の外へ';
     this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(this.exp.hero).y - 84, text: `「${s.label ?? P.label}」${hint}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
     this.emit('se', { id: 'sigMark', tx: e.tx, ty: e.ty });
-    this.emit('log', 'sigStrikeSet', { name: e.name, label: s.label ?? P.label });
+    this.emit('log', s.mark ? 'sigMarkSet' : 'sigStrikeSet', { name: e.name, label: s.label ?? P.label, hint: s.hint });
     if (this.exp.travel) this.exp.stopTravel?.('予告');
     if (groups.some((g) => g.landing)) {
       this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
@@ -195,6 +200,7 @@ export const signatureStrikeMethods = {
     const owner = this.ownerOf(k.owner);
     const hero = this.exp.hero;
     if (!owner) return;
+    if (k.pattern === 'kit' && (owner.bonding || owner.allyRub || owner.tx !== k.ox || owner.ty !== k.oy)) { owner.dressing = null; return; }   // 構えた所から動かされた・ほかのことを始めた：光は、弾けずに消える（2026-12-30）
     if (k.landing && owner.sigCrouch?.group === k.group) {
       owner.sigCrouch = null;
       // 降ってくる：真ん中（空いていなければ近く）へ
@@ -209,10 +215,11 @@ export const signatureStrikeMethods = {
         this.exp.refresh?.();
       }
     }
+    if (k.mark) { this.girlHook?.('strikePop', owner, k); return; }
     if (busy) return;
     const th = this.theme(owner);
     const mul = this.sigFxMul(owner);
-    const hit = k.tiles.some((t) => t.x === hero.tx && t.y === hero.ty);
+    let hit = k.tiles.some((t) => t.x === hero.tx && t.y === hero.ty);
     if (k.fake) {
       const step = Math.max(1, Math.ceil(k.tiles.length / 14));
       k.tiles.forEach((t, i) => {
@@ -234,6 +241,7 @@ export const signatureStrikeMethods = {
       this.emit('se', { id: 'dokkan', tx: owner.tx, ty: owner.ty });
     }
     this.girlHook?.('strikePop', owner, k);   // 女の子ごとのしくみ（弾けたマスに、もやが残る など）
+    if (k.noLand) hit = false;   // 跳びついて着く所が無かった（花冠の狼）：体が着いていないので、当たらない
     if (hit) {
       this.voiceCast?.(owner, k.skillId, { at: 0.55, k: 0.6, over: { m: k.mpRate > 0 ? 'drain' : 'charm' } });   // 予告の、続き（battle/skillVoice.js）
       this.sigHit(owner, k);
@@ -263,7 +271,7 @@ export const signatureStrikeMethods = {
     const cond = SKILL_DEFS[ENEMIES_BY_ID[owner.speciesId]?.normalSkill]?.cond;
     if (cond) this.handleEvents(this.conditions.gain(cond.id, 1, { floorKey: this.floorKey() }), owner, null);
     const tm = this.strikeHeightMul(owner, k);   // 高低差：見下ろされて強い
-    this.gimmickDrain(owner, k.mpRate * tm, k.attr, k.label);
+    this.lagoonDrained(owner, this.gimmickDrain(owner, k.mpRate * tm, k.attr, k.label));   // 紅の跡・薔薇（combatLagoon.js）
     this.sigStyleHit(owner, k);   // 2026-12-03：その子ならではの効き目（部位ごとの余韻の代わり）
     this.declareTick(owner);
     this.girlHook?.('strikeHit', owner, k);   // 女の子ごとのしくみ（うしろから抱きつき など）
@@ -275,7 +283,7 @@ export const signatureStrikeMethods = {
    *   ground：その子の高さから 2 段以上ちがう床・手すりには届かない／liquid：その子より高い床には届かない／
    *   air：高さに関係なく届く。その子が主人公より 2 段以上高い所にいると、ひとまわり広い（安全の穴はそのまま）
    */
-  strikeTerrain(e, tiles, style, holes = null) {
+  strikeTerrain(e, tiles, style, holes = null, widen = true) {
     const map = this.exp.map;
     if (!hasLevels(map) || !tiles?.length) return { tiles: tiles ?? [], blocked: [], high: false };
     const spread = IMPACTS[style?.impact]?.spread ?? 'air';
@@ -293,7 +301,7 @@ export const signatureStrikeMethods = {
     }
     let high = false;
     const hero = this.exp.hero;
-    if (spread === 'air' && hero && top - standTop(map, hero.tx, hero.ty) >= 2) {
+    if (widen && spread === 'air' && hero && top - standTop(map, hero.tx, hero.ty) >= 2) {
       high = true;
       const seen = new Set(keep.map((t) => key(t.x, t.y)));
       const isHole = (x, y) => (holes ?? []).some((h) => h.x === x && h.y === y);
@@ -323,7 +331,7 @@ export const signatureStrikeMethods = {
   },
 
   /** 予告を刻んだときの演出：その子から予告の真ん中へ、印が飛ぶ。真ん中に大きな魔法陣 */
-  strikeCastFx(e, groups, style) {
+  strikeCastFx(e, groups, style, pattern = null) {
     const th = this.theme(e);
     const b = this.body(e);
     const all = groups.flatMap((g) => g.tiles ?? []);
@@ -332,7 +340,7 @@ export const signatureStrikeMethods = {
     const pc = this.body({ tx: Math.round(c.x), ty: Math.round(c.y) });
     this.fx({ type: 'flow', from: { x: b.x, y: this.head(e).y }, to: { x: pc.x, y: pc.y - 20 }, shapes: [style.shape, 'heart'], colors: [th.main, '#ffffff'], count: 22, size: [5, 10], life: 0.5, arc: 60, glow: true });
     this.fx({ type: 'glyph', delay: 0.35, x: pc.x, y: pc.y + 10, style: style.shape, r: 90 + 8 * Math.min(10, all.length / 3), color: th.main, sub: '#ffffff', life: 1.6, spin: 0.8 });
-    this.fx({ type: 'callout', delay: 0.1, x: b.x, y: this.head(e).y - 52, text: `${IMPACTS[style.impact]?.label ?? ''}の予告……♡`, color: th.main, size: 16, life: 1.3 });
+    if (pattern !== 'kit') this.fx({ type: 'callout', delay: 0.1, x: b.x, y: this.head(e).y - 52, text: `${IMPACTS[style.impact]?.label ?? ''}の予告……♡`, color: th.main, size: 16, life: 1.3 });
   },
 
   /** 弾ける演出：女の子ごとの弾け方（data/strikeStyles.js の impact） */

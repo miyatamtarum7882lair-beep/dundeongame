@@ -31,7 +31,11 @@ export const PORTRAIT_HAIR_COLOR = {
   hipSwayDancer: '#8a5a3a', brushSensei: '#2a2030', cleavageWitch: '#f0d070', kissmarkCheer: '#f490c0', toeGymnast: '#f0d070', padlockMaid: '#f4a0c8',
   heartHandsMaid: '#7fd0ff', hipDropNurse: '#c8a8f0', lickClerk: '#2a2030', candyBunny: '#f0d070', stockingHonor: '#f0d070', flickRunner: '#3fc060',
   fanserviceIdol: '#f0d070', pressChemist: '#2a2030', pafuMaid: '#f4a0c8', thighSensei: '#2a2030', heartbeatLibrarian: '#c8a8f0', stringSensei: '#2a2030',
-  bustPresident: '#e8e8f4', kneadKickSwimmer: '#e8eef8', bosomMiko: '#f0f0f8', thighClampAdventurer: '#f0c850', liftGal: '#a06a48'
+  bustPresident: '#e8e8f4', kneadKickSwimmer: '#e8eef8', bosomMiko: '#f0f0f8', thighClampAdventurer: '#f0c850', liftGal: '#a06a48',
+  // 花ひらく水の都の子（2026-12-30。15 人で、似た色が並ばないように）
+  sweetsBunny: '#f4d8a0', shoeCat: '#b0a8d8', beddingOnee: '#c8a088', powderImp: '#e05048', jewelSeer: '#3a4878',
+  rougeVampire: '#e8e4ee', tapeCat: '#d09058', windupLady: '#b8d0ec', nailArtist: '#6a4a3c', ferryCaptain: '#f0d070',
+  roseWitch: '#7a2850', wrapBunny: '#e0b0b0', railingGal: '#f4a878', flowerWolf: '#a8a8b8', parasolSuccubus: '#d0c0ee'
 };
 
 // ステージ 1〜2：一枚絵の雰囲気で描き直す（目・髪・服・描かない物。性格・チャームポイント・ポーズは前のまま）

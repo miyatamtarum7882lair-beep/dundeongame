@@ -157,7 +157,7 @@ export const companionTurnMethods = {
     }
     if (!path.length) return;
     const free = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && u.planned && !u.tactic && !u.pendingSkill && !u.npcHold && !u.herdSlot && !u.perch
-      && (u.intent?.kind === 'move' || u.intent?.kind === 'attack' || u.intent?.kind === 'idle') && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (A.blockRange ?? 6) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1);
+      && (u.intent?.kind === 'move' || u.intent?.kind === 'attack' || u.intent?.kind === 'idle') && !u.intent?.hold && !this.kitBusy(u) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= (A.blockRange ?? 6) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1);
     const C = COMPANIONS[a.adv.companion];
     let n = 0;
     for (const p of path.slice(0, A.blockers ?? 2)) {

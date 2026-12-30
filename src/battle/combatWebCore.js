@@ -153,7 +153,7 @@ export const webCoreMethods = {
       this.emit('persist');
     }
     if (core.type === 'collar') {
-      const id = GEAR_BY_GIRL[e.speciesId]?.gear ?? 'loserCollar';
+      const id = core.gear ?? GEAR_BY_GIRL[e.speciesId]?.gear ?? 'loserCollar';
       if (this.gearPut?.(e, id)) this.webCoreShow(e, core);
     }
     if (core.type === 'tribute') {

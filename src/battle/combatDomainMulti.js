@@ -37,10 +37,10 @@ export const domainMultiMethods = {
     return Math.max(1, e.level ?? 1) * (C.hpFloor + (1 - C.hpFloor) * (e.hp / Math.max(1, e.maxHp))) * (1 + C.lapMul * Math.max(0, lapsDone(this.p, e.speciesId, this.B) - 1)) * (e.elite || e.boss ? C.eliteMul : 1);
   },
 
-  /** この番に、蜜室の予告を出せる子か（ほかのことの最中なら、出さない） */
+  /** この番に、蜜室の予告を出せる子か（ほかのことの最中・襲ってこない役目の子（お腹を空かせた・看病・逃げている など）なら、出さない） */
   domainFree(e) {
     const h = this.exp.hero, aware = e.noticed || e.lured || chebyshev(e.tx, e.ty, h.tx, h.ty) <= (this.B.threat?.notice?.minDist ?? 0);   // まだ気づいていない子は、技を予告しない（planIntents と同じ）
-    return aware && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= (this.exp.turnCount ?? 0) && this.exp.map.isVisible(e.tx, e.ty)
+    return aware && !this.kitBusy(e) && !this.huntQuiet(e) && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= (this.exp.turnCount ?? 0) && this.exp.map.isVisible(e.tx, e.ty)
       && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.dormant && !e.seated && !e.caged && !e.bonding && !e.allyRub && !e.npcHold && !e.pendingSkill && !e.charging && !e.tactic && !e.spillFinale && !e.perch && !e.hiding && !e.schemeCall && !this.exp.scheme?.ids?.includes(e.id);
   },
 
@@ -121,6 +121,7 @@ export const domainMultiMethods = {
     const z = intent.zone, host = this.exp.units.find((u) => u.id === z.owner && u.hp > 0);
     if (!z.live || z.ending || z.met || !host || !inside(z, e) || !inside(z, host)) return this.closeOrIdle(e, dist);
     z.met = true;
+    e.ambushSprung = true;
     this.actedThisTurn = true;
     if (intent.kind === 'domainJoin') this.domainJoin(e, z, host); else this.domainClash(e, z, host);
     return null;

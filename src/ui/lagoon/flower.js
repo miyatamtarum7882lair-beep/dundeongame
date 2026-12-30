@@ -6,6 +6,7 @@ import { TILE, DECO } from '../../dungeon/tiles.js';
 import { flowerOf } from '../../data/lagoonCast.js';
 import { clamp01, nowSec } from '../../core/util.js';
 import { art } from '../dungeonRealism.js';
+import { stepRow } from '../../dungeon/landRows.js';
 import { paintDeep } from '../domain/floors.js';
 
 const TAU = Math.PI * 2, OPEN = 1.15, SHUT = 0.75;   // 咲く秒・水に沈む秒
@@ -45,8 +46,8 @@ function flowerSheet(species, r) {
 }
 
 // ---------------- 倒したあとの、花の道（床の層から） ----------------
-/** そのマスにかかる花の道（ふちの花びらも）。無ければ null */
-export const flowerAt = (m, x, y) => { const L = m.petalBridges; if (!L?.length) return null; for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i].cx - x) <= L[i].r + 1 && Math.abs(L[i].cy - y) <= L[i].r + 1) return L[i]; return null; };
+/** そのマスにかかる花の道（ふちの花びらも。石段の行には、かからない：花びらが、段に沿って細長くのびてしまう）。無ければ null */
+export const flowerAt = (m, x, y) => { const L = m.petalBridges; if (!L?.length || stepRow(m, y)) return null; for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i].cx - x) <= L[i].r + 1 && Math.abs(L[i].cy - y) <= L[i].r + 1) return L[i]; return null; };
 /** 覚えた床の絵の印に足す：花がかかっているマスだけ */
 export const flowerSig = (m, x, y) => { const f = flowerAt(m, x, y); return f ? `:${f.species}` : ''; };
 /** 同じ印を、整数で（view/floorRing.js の draw） */
@@ -84,6 +85,8 @@ export function drawBloom(g, map, z, sheet, sheet2, side, color) {
   const now = nowSec(), k = bloomK(z, now), S = sheet.width, cx = (z.cx + 0.5) * T, cy = (z.cy + 0.5) * T;
   if (k <= 0) return;
   g.save();
+  const n = z.r + 1, rows = Array.from({ length: n * 2 + 1 }, (_, i) => z.cy - n + i).filter((y) => !stepRow(map, y));
+  if (rows.length <= n * 2) { g.beginPath(); for (const y of rows) g.rect((z.cx - n - 1) * T, y * T, (n * 2 + 3) * T, T); g.clip(); }   // 石段の行を、よける
   g.translate(cx, cy);
   if (k < 1) {   // 水の輪
     g.strokeStyle = color;

@@ -181,7 +181,7 @@ export const heroMethods = {
       mul = d <= 1 ? Math.min(1, W.nearMul + rel.nearMulAdd) : d >= W.farFrom ? W.farMul : 1;
     }
     const top = attackPower(this.save, B) * mul * (1 - cut) * relicMul * this.eco.attackMul() * this.buffs.mult('damage')
-      * damageTakenMul(this, u) * this.charmBurnMul(u) * (this.heroGimmickAttackMul?.() ?? 1) * (this.exp.map?.domains ? this.domainGuard(u) : 1);
+      * damageTakenMul(this, u) * this.charmBurnMul(u) * (this.heroGimmickAttackMul?.() ?? 1) * (this.exp.map?.domains ? this.domainGuard(u) : 1) * this.lagoonGuess(u);
     const max = Math.max(1, Math.round(top));
     const min = Math.max(1, Math.round(top * B.weapons.rollMin));
     return { min, max, kill: min >= u.hp };
@@ -339,6 +339,7 @@ export const heroMethods = {
 
   /** 空振り（2026-12-08）：誰もいない向きへ振る。ターンは使う。連撃は途切れる */
   heroSwing(dx, dy) {
+    this.girlEach?.('heroSwing', dx, dy);   // 床に残った物を切る（花束のバニーのリボン。2026-12-30）
     const weapon = this.heroWeaponId();
     const hero = this.exp.hero;
     this.comboChain = 0;

@@ -276,7 +276,7 @@ export const skillMethods = {
       chain = n;
     }
     const countered = this.checkCounter(u);   // 見せつけ返し：隣の子を技で叩こうとしても、手が止まる（離れていれば来ない）
-    dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1);   // エリート・鉄壁・守護・目に焼き付いた子など
+    dmg *= damageTakenMul(this, u) * this.charmBurnMul(u) * (countered ? this.B.counter.damageMul : 1) * this.lagoonSoft(u);   // エリート・鉄壁・守護・目に焼き付いた子など
     dmg = Math.max(1, Math.round(dmg));
     if (chain > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n: chain, w: this.hitWeight(u, dmg) } });
     const was = u.hp;
@@ -322,6 +322,7 @@ export const skillMethods = {
 
   // 敵をひるませる（動けない）
   skillStun(u, turns, delay = 0.2, label = 'ひるんだ') {
+    this.kitBreak(u);   // 看板の構え・着がえは、止まる（2026-12-30。combatLagoon.js）
     u.stunTurns = Math.max(u.stunTurns ?? 0, turns);
     const b = this.body(u);
     this.fx({ type: 'damage', delay, x: b.x, y: this.head(u).y - 24, text: label, style: 'heal' });
@@ -439,6 +440,7 @@ export const skillMethods = {
     u.sealTurns = Math.max(u.sealTurns ?? 0, A.turns + 1);   // このターンの終わりに 1 減るぶん
     u.intent = null;
     u.pendingSkill = null;
+    this.kitBreak(u);
     this.bonds?.interrupt?.(u);
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 30 }, to: { x: tb.x, y: tb.y - 20 }, shapes: ['star', 'dot'], colors: ['#e0c0ff', '#ffffff'], count: 14, size: [4, 7], life: 0.4, glow: true });
     this.fx({ type: 'ring', delay: 0.35, x: tb.x, y: tb.y - 20, r: 44, color: s.color, width: 6, alpha: 0.95, life: 0.6 });

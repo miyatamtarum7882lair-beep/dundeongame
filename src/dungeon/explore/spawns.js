@@ -10,6 +10,7 @@ import { bfsDistances, chebyshev } from '../gridMath.js';
 import { Unit } from '../unit.js';
 import { TILE, DECO } from '../tiles.js';
 import { speciesPicker } from '../floor/spawns.js';
+import { terrainCastOf } from '../../data/terrainCast.js';
 
 /** 敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限） */
 export const spawnMethods = {
@@ -253,7 +254,9 @@ export const spawnMethods = {
   randomSpecies() {
     const run = this.save.currentRun;
     // 援軍も、設定の出現率（ステージのよく出る子・デバッグのステージごとの頻度を含む）だけで選ぶ
-    const picker = speciesPicker(run.floor, this.B, this.castWeights ?? spawnWeightsFor(this.save.persistent, this.B, run.stageId));
+    const W = this.castWeights ?? spawnWeightsFor(this.save.persistent, this.B, run.stageId);
+    const T = run.stageId === 'lagoon' ? terrainCastOf(run.stageId, this.map?.terrain) : null;   // 水の都だけ：持ち場の無い岸の子は、援軍では、めったに来ない（階の始めと同じ重み。2026-12-30）
+    const picker = speciesPicker(run.floor, this.B, T ? Object.fromEntries(this.B.dungeon.enemySpecies.map((id) => [id, (Number(W[id] ?? this.B.dungeon.defaultSpawnWeight ?? 1) || 0) * (T[id] ?? 1)])) : W);
     const here = {};
     for (const u of this.units ?? []) if (u.kind === 'enemy' && u.hp > 0) here[u.speciesId] = (here[u.speciesId] ?? 0) + 1;
     let sp = picker.pickVaried(Math.random, here);   // いま階にいる種族は、出にくい

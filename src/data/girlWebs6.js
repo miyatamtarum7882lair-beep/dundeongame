@@ -21,7 +21,7 @@ function web(id, { branchNames, favorite, st, kiwami, words }) {
   const spills = [...singles, ...s.bindSkills].filter((x) => STAGE5_SPILL_SKILLS.includes(x) || STAGE5_SPILL_BINDS[x]);
   const big = s.skills.find((x) => STAGE5_TABLE[id].skills.find((y) => y[0] === x)?.[3] === 'big');
   const [w1, w2, w3] = words;
-  const list = (ids) => ids.map(name).join('・');
+  const list = (ids) => ids.map((x) => `「${name(x)}」`).join('');
   const hits = drains(singles).length ? drains(singles) : [s.normalSkill];
   const hitMul = hits.length < singles.length ? 1.3 : 1.2;   // 吸わない技が入っている子は、残りの 1 つを強く
   return {
@@ -159,7 +159,23 @@ const SPEC = {
   kneadKickSwimmer: { branchNames: { charm: '手と足の道', cruel: '学園の道', tease: 'ほぐし蹴りの道' }, favorite: ['skill', 'bind'], st: ['handLed', 'limp'], kiwami: 'ほぐし蹴りの極み', words: ['水泳部の手と脚', '水泳部', 'ほぐし蹴り'] },
   bosomMiko: { branchNames: { charm: '胸の道', cruel: '魔物娘の道', tease: '懐の道' }, favorite: ['bind', 'skill'], st: ['dreamFog', 'manaLeak'], kiwami: '懐の極み', words: ['狐巫女の懐', '狐巫女', '懐'] },
   thighClampAdventurer: { branchNames: { charm: '足の道', cruel: '堕ちた冒険者の道', tease: '太もも挟みの道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '太もも挟みの極み', words: ['冒険部の太もも', '冒険部', '太もも挟み'] },
-  liftGal: { branchNames: { charm: '足と胸の道', cruel: 'ギャルの道', tease: 'リフティングの道' }, favorite: ['skill', 'gaze'], st: ['footTamed', 'gazeLocked'], kiwami: 'リフティングの極み', words: ['ギャルの素足', '臨海ギャル', 'リフティング'] }
+  liftGal: { branchNames: { charm: '足と胸の道', cruel: 'ギャルの道', tease: 'リフティングの道' }, favorite: ['skill', 'gaze'], st: ['footTamed', 'gazeLocked'], kiwami: 'リフティングの極み', words: ['ギャルの素足', '臨海ギャル', 'リフティング'] },
+  // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
+  sweetsBunny: { branchNames: { charm: 'お尻と口の道', cruel: 'バニーの道', tease: 'お菓子の道' }, favorite: ['skill','bind'], st: ['limp','weakExposed'], kiwami: 'あーんの極み', words: ['売り子の腰つき','菓子舟のバニー','お菓子'] },
+  shoeCat: { branchNames: { charm: '足と口の道', cruel: 'メイドの道', tease: 'くぐり抜けの道' }, favorite: ['bind','skill'], st: ['footTamed','gazeLocked'], kiwami: '脱げない靴の極み', words: ['つま先','橋下のメイド','くぐり抜け'] },
+  beddingOnee: { branchNames: { charm: '胸と口の道', cruel: 'おねえさんの道', tease: '寝ごこちの道' }, favorite: ['bind','gaze'], st: ['dreamFog','limp'], kiwami: '朝寝坊の極み', words: ['寝起きの抱っこ','お姉さん','天蓋'] },
+  powderImp: { branchNames: { charm: 'お尻の道', cruel: '小悪魔の道', tease: 'おしろいの道' }, favorite: ['skill','gaze'], st: ['gazeLocked','weakExposed'], kiwami: '粉雪の極み', words: ['お化粧の後ろ姿','小悪魔','おしろい'] },
+  jewelSeer: { branchNames: { charm: '手と胸の道', cruel: 'アイドル・プリンセスの道', tease: '占いの道' }, favorite: ['skill','gaze'], st: ['dreamFog','gazeLocked'], kiwami: '予言の極み', words: ['指輪の指先','占い師','宝石'] },
+  rougeVampire: { branchNames: { charm: '口と手の道', cruel: 'サキュバスの道', tease: '紅の道' }, favorite: ['bind','skill'], st: ['manaLeak','weakExposed'], kiwami: '晩餐の極み', words: ['紅い唇','吸血鬼','紅の跡'] },
+  tapeCat: { branchNames: { charm: '手とお尻の道', cruel: 'メイドの道', tease: '採寸の道' }, favorite: ['skill','bind'], st: ['handLed','limp'], kiwami: 'お仕立ての極み', words: ['巻き尺の手','採寸のメイド','採寸'] },
+  windupLady: { branchNames: { charm: '足の道', cruel: 'アイドル・プリンセスの道', tease: 'おめかしの道' }, favorite: ['gaze','skill'], st: ['gazeLocked','footTamed'], kiwami: '飾り棚の極み', words: ['令嬢の靴先','令嬢','おめかし'] },
+  nailArtist: { branchNames: { charm: '手の道', cruel: 'おねえさんの道', tease: 'お手入れの道' }, favorite: ['bind','skill'], st: ['handLed','manaLeak'], kiwami: '桃色の極み', words: ['塗りたての指','お姉さん','お手入れ'] },
+  ferryCaptain: { branchNames: { charm: '足とお尻の道', cruel: 'アイドル・プリンセスの道', tease: '渡し舟の道' }, favorite: ['bind','gaze'], st: ['limp','footTamed'], kiwami: '最終便の極み', words: ['船長の立ち姿','船長','出航の合図'] },
+  roseWitch: { branchNames: { charm: '口と胸の道', cruel: 'サキュバスの道', tease: '薔薇の道' }, favorite: ['skill','gaze'], st: ['dreamFog','manaLeak'], kiwami: '満開の極み', words: ['花びらの唇','魔女','薔薇'] },
+  wrapBunny: { branchNames: { charm: '足と手の道', cruel: 'バニーの道', tease: 'リボンの道' }, favorite: ['gaze','bind'], st: ['handLed','footTamed'], kiwami: 'ちょう結びの極み', words: ['リボンの足もと','花束のバニー','リボン'] },
+  railingGal: { branchNames: { charm: '足と手の道', cruel: 'ギャルの道', tease: '通せんぼの道' }, favorite: ['skill','gaze'], st: ['footTamed','gazeLocked'], kiwami: '通せんぼの極み', words: ['組んだ脚','ギャル','通せんぼ'] },
+  flowerWolf: { branchNames: { charm: '手と口の道', cruel: '魔物娘の道', tease: 'じゃれつきの道' }, favorite: ['bind','skill'], st: ['limp','handLed'], kiwami: '満月の極み', words: ['狼の抱きつき','狼','花冠'] },
+  parasolSuccubus: { branchNames: { charm: 'お尻と胸の道', cruel: 'サキュバスの道', tease: '手まねきの道' }, favorite: ['gaze','bind'], st: ['gazeLocked','dreamFog'], kiwami: '散歩の極み', words: ['日傘の後ろ姿','サキュバス','手まねき'] }
 };
 
 // しくみの数値のノード（2026-12-05。battle/girls/stage5/ が読む balance.girls[子].kit）。数値は仮
@@ -222,7 +238,23 @@ const MECH = {
   kneadKickSwimmer: [N('よくほぐれる', 'ほぐれのハートの上限 +1', cfgAdd('kit.heartMax', 1, { max: 6 })), N('さめないほぐれ', 'ハートが消えるまでのターン +2', cfgAdd('kit.heartTurns', 2, { max: 12 })), N('深い当たり', 'ほぐし蹴りのあとの、じんじん +1 歩', cfgAdd('kit.acheAdd', 1, { max: 5 }))],
   bosomMiko: [N('長いおつとめ', '懐のぬくもりが 1 ターン長い', cfgAdd('kit.bosomTurns', 1, { max: 9 })), N('あついご利益', '懐の中で果てたときの吸う量 +0.05 倍', cfgAdd('kit.harvestMul', 0.05, { max: 1.4 })), N('さめない懐', '溶けたぶんが残るターン +2', cfgAdd('kit.keepTurns', 2, { max: 14 }))],
   thighClampAdventurer: [N('長い訓練', '太もも挟みが 1 ターン長い', cfgAdd('kit.clampTurns', 1, { max: 11 })), N('きつい締め', '1 回の濃さ +2', cfgAdd('kit.clampDensity', 2, { max: 14 })), N('戦利品', '果てたときの上乗せの上限 +0.05 倍', cfgAdd('kit.mulCap', 0.05, { max: 0.5 }))],
-  liftGal: [N('ラリー', 'リフティングが 1 ターン長い', cfgAdd('kit.liftTurns', 1, { max: 9 })), N('すぐ高く', '高くなるまでの回数 -1', cfgAdd('kit.stageEvery', -1, { min: 2 })), N('ナイストラップ', '胸でトラップしたときのノード +1', cfgAdd('kit.trapNodes', 1, { max: 2 }))]
+  liftGal: [N('ラリー', 'リフティングが 1 ターン長い', cfgAdd('kit.liftTurns', 1, { max: 9 })), N('すぐ高く', '高くなるまでの回数 -1', cfgAdd('kit.stageEvery', -1, { min: 2 })), N('ナイストラップ', '胸でトラップしたときのノード +1', cfgAdd('kit.trapNodes', 1, { max: 2 }))],
+  // 花ひらく水の都（2026-12-30。battle/girls/lagoon/ が読む数値）
+  sweetsBunny: [N('甘い道', 'ワゴンの通ったマスに残る、甘い香り +2 ターン', cfgAdd('kit.scentTurns', 2, { max: 4 })), N('早い補充', 'ワゴンが戻るまでのターン -1', cfgAdd('kit.cartBack', -1, { min: 1 })), N('大きなひと口', 'ワゴンで濃くなる量 +5', cfgAdd('kit.cartDensity', 5, { max: 30 }))],
+  shoeCat: [N('長い抜け道', 'くぐれるマス +1', cfgAdd('kit.dive', 1, { max: 3 })), N('何度でも', 'くぐる間隔 -1 ターン', cfgAdd('kit.diveEvery', -1, { min: 2 })), N('背中のないしょ話', '背後から吸う量 +0.1 倍', cfgAdd('kit.backMul', 0.1, { max: 2 }))],
+  beddingOnee: [N('大きな寝台', '引き入れるマス +1', cfgAdd('kit.reach', 1, { max: 2 })), N('眠たい歌', '子守歌で濃くなる量 +4', cfgAdd('kit.lullDensity', 4, { max: 20 }))],
+  powderImp: [N('大きなパフ', '粉の届くマス +1', cfgAdd('kit.fanLen', 1, { max: 5 })), N('いい匂い', 'そばにいるだけで濃くなる量 +1', cfgAdd('kit.auraDensity', 1, { max: 8 })), N('たっぷりの粉', '粉でこぼれる数 +1', cfgAdd('kit.spill', 1, { max: 3 }))],
+  jewelSeer: [N('五つの宝石', '落ちる宝石 +2', cfgAdd('kit.gems', 2, { max: 5 })), N('よく当たる占い', '宝石で吸われる経験値 +25%', cfgAdd('kit.levels', 0.2, { max: 1.8 }))],
+  rougeVampire: [N('消えない跡', '跡が 3 ターン長い', cfgAdd('kit.markTurns', 3, { max: 15 })), N('おいしい跡', '跡から治る量 +2%', cfgAdd('kit.markHeal', 0.02, { max: 0.12 })), N('長いひとっ飛び', '飛んでくるマス +1', cfgAdd('kit.flyLen', 1, { max: 5 }))],
+  tapeCat: [N('折り返し', '駆けぬけるマス +3。壁に当たると、はね返る', cfgAdd('kit.bounces', 1, { max: 1 })), N('長い巻き尺', '駆けぬけるマス +1', cfgAdd('kit.dashLen', 1, { max: 7 })), N('大いそぎ', '駆けぬけたときにこぼれる数 +1', cfgAdd('kit.spill', 1, { max: 3 }))],
+  windupLady: [N('二人いっしょに', '一度におめかしする子 +1', cfgAdd('kit.dressN', 1, { max: 3 })), N('遠くまで目が届く', 'おめかしの届くマス +1', cfgAdd('kit.dressR', 1, { max: 7 }))],
+  nailArtist: [N('重ね塗り', '力の入らない攻撃の回数 +1', cfgAdd('kit.wetHits', 1, { max: 5 })), N('手厚いお手入れ', 'となりの子を治す量 +1%', cfgAdd('kit.tendHeal', 0.01, { max: 0.07 }))],
+  ferryCaptain: [N('大きな合図', '合図で詰めよるマス +1', cfgAdd('kit.callSteps', 1, { max: 4 })), N('遠くまで届く声', '合図の届くマス +2', cfgAdd('kit.callR', 2, { max: 14 }))],
+  roseWitch: [N('はじめの一輪', 'はじめから咲いている薔薇 +1 輪', cfgAdd('kit.roseStart', 1, { max: 3 })), N('濃い香り', '薔薇 1 輪ごとの吸う量 +2%', cfgAdd('kit.rosePer', 0.02, { max: 0.16 })), N('長い花びら', '花びらの届くマス +1', cfgAdd('kit.petalLen', 1, { max: 7 }))],
+  wrapBunny: [N('もう一本', '張るリボン +1 本', cfgAdd('kit.ribbonN', 1, { max: 3 })), N('ほどけにくい結び', 'リボンが 2 ターン長く残る', cfgAdd('kit.ribbonTurns', 2, { max: 11 })), N('きついちょう結び', 'リボンで濃くなる量 +5', cfgAdd('kit.ribbonDensity', 5, { max: 36 }))],
+  railingGal: [N('のびのびした脚', '脚の届くはば +2 マス（左右に 1 ずつ）', cfgAdd('kit.rowHalf', 1, { max: 2 })), N('大きなひとなで', '脚でこぼれる数 +1', cfgAdd('kit.spill', 1, { max: 3 }))],
+  flowerWolf: [N('身軽な着地', '飛びつきが外れても、隙ができない', cfgAdd('kit.missGap', -1, { min: 0 })), N('大跳び', '飛びつけるマス +1', cfgAdd('kit.leapLen', 1, { max: 6 })), N('よく利く鼻', '速くなりはじめる濃さ -10', cfgAdd('kit.keenDensity', -10, { min: 20 }))],
+  parasolSuccubus: [N('遠くの手まねき', '手まねきの届くマス +1', cfgAdd('kit.beckonR', 1, { max: 5 })), N('ゆったりした夜', '落ち着いているあいだの吸う量 +10%', cfgAdd('kit.calmMul', 0.1, { max: 1.65 }))]
 };
 
 export const STAGE5_TREES = Object.fromEntries(Object.entries(SPEC).map(([id, spec]) => {

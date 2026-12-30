@@ -64,6 +64,8 @@ export const tacticsMethods = {
    *   その子のしくみ（girls/*.js の act）が、予告より先に動くため、札をそろえる
    */
   girlStateIntent(e) {
+    if (this.kitStrikeHold(e)) return { kind: 'idle', label: '構えている', sub: '床の光が弾けるまで、動かない', hold: true };   // 水の都の子（2026-12-30。combatLagoon.js）
+    if (this.shoreHolds(e)) return { kind: 'idle', label: '手まねきしている', sub: '持ち場から動かない', hold: true };   // 岸の子（combatShoreBloom.js）
     const own = this.girlHook?.('stateIntent', e);   // その子のしくみが決める札
     if (own) return own;
     if (e.hthLoot) return { kind: 'flee', label: '持ち逃げ中', sub: '離れていく（逃げきられると、次の階へ持ち越される）' };
@@ -75,6 +77,18 @@ export const tacticsMethods = {
     if (gv === 'go') return { kind: 'move', label: 'お店を開きに行く', sub: '' };
     if (gv === 'open') return { kind: 'idle', label: 'お店を開いている', sub: '入ると、お客さんにされる' };
     if (gv === 'beg' || (gv && gv !== 'done')) return { kind: 'idle', label: 'イベント中', sub: '' };
+    return this.stillIntent(e);
+  },
+
+  /**
+   * この番、動けない・襲ってこない・待っているだけの子の札（2026-12-31）。前は、攻める札を出したまま、何もしなかった
+   *   hold：挟み撃ち・輪・通せんぼ・連携の相手にも選ばない
+   */
+  stillIntent(e) {
+    if (e.npcHold || this.domainNext?.id === e.id) return null;   // 冒険者を吸っている子・蜜室を予告する子
+    if (e.stunTurns > 0 && !e.pendingSkill && !e.charging) return { kind: 'move', label: '動けない', sub: '', hold: true };
+    if (this.huntQuiet(e)) return { kind: 'move', label: '襲ってこない', sub: '', hold: true };
+    if (this.domainWaits(e)) return { kind: 'move', label: '待っている', sub: '蜜室の中へもどる', hold: true };
     return null;
   },
 

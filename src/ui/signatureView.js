@@ -7,6 +7,7 @@ import { drawShape } from './fxShapes.js';
 import { IMPACTS } from '../data/strikeStyles.js';
 import { markHeartPath } from './drawKit.js';
 import { drawDomain } from './domainView.js';
+import { isLagoonMark } from './lagoon/marks.js';
 import { LASTING } from '../battle/combatDomain.js';
 
 const GOLD = '#ffd36b';
@@ -114,6 +115,7 @@ function drawTerrainMarks({ g, exp, B, time, T, map, vis, tl, mid, labelUp }) {
     if (!vis(t.x, t.y)) continue;
     const p = tl(t.x, t.y);
     const c = mid(t.x, t.y);
+    if (isLagoonMark(t)) continue;   // 水の都の子の、リボン・粉・甘い香りは、床の段で（dungeonView.drawFrame → lagoon/marks.js の paintLagoonMarks）
     if (t.kind === 'slick' && t.label === 'クリームの床') {
       // 厨房のクリームの床（2026-12-03）：ぽってりした生クリームのこぼれ。つやと、苺の小さなハート
       g.globalAlpha = 0.95;
@@ -348,7 +350,7 @@ function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near
     // 組の札：型の名前と残りターン（最初のマスの上）
     const first = k.center ?? k.tiles[0];
     if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
-      const name = `${P.mark} ${k.label}${k.fake || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`;
+      const name = `${P.mark} ${k.label}${k.fake || k.pattern === 'kit' || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`;
       const spot = groupLabelSpot({ tiles: k.tiles, from: first, half: Math.max(30, name.length * 7), toScreen: at, taken, ok: (x, y) => vis(x, y) && near(x, y) });
       taken.push(spot.rect);
       const c = mid(spot.x, spot.y);

@@ -47,6 +47,7 @@ export const enemyIntentMethods = {
     this.clearPlusIntentState();
     this.domainPlanStart();    // 蜜室：この番に、予告を出す子を 1 人だけ（2026-12-30。combatDomainMulti.js）
     if (this.domainNext) plan.leaders.add(this.domainNext.id);   // その子を、ほかの子の連携の相方に選ばない
+    for (const u of this.exp.units) if (u.kind === 'enemy' && this.stillIntent(u)) plan.leaders.add(u.id);   // 動けない・襲ってこない子も
     this.brainPlanStart?.();   // 女の子の AI：この番の場面・拘束を予告した数（2026-12-02。combatBrain.js）
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy') continue;
@@ -56,7 +57,7 @@ export const enemyIntentMethods = {
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
       // 2026-11-30：耳に吸い付いている子・封印の印で封じられた子は、技を予告しない（実際に、技を使わない）
       if (this.earLockActs?.(e)) { e.intent = { kind: 'idle', label: '耳に吸いついている', sub: '耳元から離れない（この番は、ほかのことをしない）' }; e.planned = true; continue; }
-      { const st = this.girlStateIntent?.(e) ?? this.companionFallenIntent?.(e); if (st) { e.intent = st; e.planned = true; continue; } }   // イベント・持ち逃げの最中（2026-11-30）
+      { const st = this.girlStateIntent?.(e) ?? this.companionFallenIntent?.(e); if (st) { if (st.hold) e.npcTarget = null; e.intent = st; e.planned = true; continue; } }   // イベント・持ち逃げの最中（2026-11-30）
       if (e.sealTurns > 0) { e.intent = { kind: 'move', label: '封じられている', sub: '技も拘束も使えず、ついてくるだけ' }; e.planned = true; continue; }
       // 冒険者を狙う（吸っている最中なら、吸い続ける）。構えている技があれば、そちらが先
       const prey = e.pendingSkill ? null : this.adventurerTargetOf(e);
@@ -102,6 +103,7 @@ export const enemyIntentMethods = {
         const pick = this.spillSeekPlan?.(e, chebyshev(e.tx, e.ty, hero.tx, hero.ty), e.intent);
         if (pick) e.intent = { kind: 'spillPick', tile: pick };
       }
+      if (this.kitRooted(e) && ['move', 'spillPick', undefined].includes(e.intent?.kind)) e.intent = { kind: 'idle', label: 'おめかし中', sub: 'この番は、歩かない' };   // 着せかえの令嬢の相手（2026-12-30。combatLagoon.js）
       this.brainPlanNote?.(e);
       if (e.intent?.kind === 'showOff' || e.intent?.kind === 'mockRub') plan.shows += 1;
       if (e.intent?.kind === 'combo' || e.intent?.kind === 'unite' || (e.intent?.kind === 'mockRub' && e.intent.partnerId != null)) {
@@ -214,7 +216,7 @@ export const enemyIntentMethods = {
 
   /** 技の射程。遠間の狙い（冒険者から吸い取った能力）があれば、離れて使う技（射程 2 以上）はさらに遠くまで */
   skillRangeOf(e, skillId) {
-    const r0 = this.B.skills[skillId]?.range ?? 1;
+    const r0 = this.girlHook?.('sigRange', e, skillId) ?? this.B.skills[skillId]?.range ?? 1;   // 看板の届くマスは、その子のしくみの数値（ウェブで育つ。水の都の子）
     const r = r0 + this.styleRangeAdd(e, r0);   // 間合い取り：離れて使う技の射程が伸びる
     return this.domainRange(e, r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r);   // 自分の蜜室では、どこへでも届く（2026-12-30）
   },
@@ -288,7 +290,7 @@ export const enemyIntentMethods = {
   mockRubPartner(e, pull) {
     // 冒険者を吸っている子は、呼び寄せない（吸うのをやめない）
     // 技を構えている子は、相方にしない（構えた技を、こすり合わせで取りやめさせない）
-    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && !u.npcHold && !u.pendingSkill && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
+    const ok = (u) => u !== e && u.kind === 'enemy' && !u.bonding && !u.npcHold && !u.pendingSkill && !this.kitBusy(u) && !this.shoreHolds(u) && u.hp > 0 && this.exp.map.isVisible(u.tx, u.ty)
       && !this.bound?.binders.some((b) => b.unit === u) && !(e.bondDoneWith ?? []).includes(u.id);
     // 予告で決めた相方がいれば、その子（「こすり合わせ」の札を出していた子）
     const pref = e.intent?.kind === 'mockRub' ? this.exp.units.find((u) => u.id === e.intent.partnerId && ok(u)) : null;

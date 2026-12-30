@@ -1254,6 +1254,7 @@ export function fxLabStates(combat) {
   if (combat.ring) rows.push({ id: 'fx:ring', group: '技', label: `指わっか ×${combat.ring.stacks}`, detail: '', color: combat.ring.color });
   if (combat.seal) rows.push({ id: 'fx:seal', group: '技', label: 'おあずけの札', detail: `${combat.sealLeft?.() ?? 0}ターン`, color: combat.seal.color });
   for (const r of combat.academyStatus?.() ?? []) rows.push({ id: `fx:aca:${r.key}`, group: '技', label: r.label, detail: r.detail, color: r.color });   // サキュバス学園の子（2026-12-18）
+  for (const r of combat.lagoonStatus?.() ?? []) rows.push({ id: r.id, group: '技', label: r.label, detail: r.detail, color: r.color });   // 水の都の子（2026-12-30）
   if (combat.bellTagOn?.()) rows.push({ id: 'fx:bell', group: '技', label: '鈴の札', detail: `${run.bellTagUntil - turn + 1}ターン`, color: '#ffd36b' });
   if ((run.shrinkUntil ?? -1) >= turn) rows.push({ id: 'fx:shrink', group: '技', label: 'ちっちゃくされた', detail: `${run.shrinkUntil - turn + 1}ターン`, color: '#9fd0ff' });
   if (combat.bound) rows.push({ id: 'fx:bound', group: '技', label: '拘束されている', detail: (combat.bound.binders ?? []).map((b) => b.unit?.name).filter(Boolean).join('・'), color: '#ff4fa3' });
@@ -1287,6 +1288,8 @@ export function fxLabRemove(combat, id) {
   if (id === 'fx:ring') return fxLabRun(combat, {}, 'ringEnd');
   if (id === 'fx:seal') { combat.sealClear('base'); return '札を消した'; }
   if (id.startsWith('fx:aca:')) return combat.acaEnd(id.slice(7), 'floor') ? '消した' : '';   // サキュバス学園の子の、続いている搾り取り
+  if (id === 'lagoon:nail') { combat.nailWet = null; return '爪が乾いた'; }
+  if (id === 'lagoon:rouge') { combat.rougeMark = null; return '紅の跡を消した'; }
   if (id === 'fx:bell') { run.bellTagUntil = null; combat.emit('bellTag', { on: false }); return '鈴の札を消した'; }
   if (id === 'fx:shrink') { run.shrinkUntil = null; combat.exp.refresh?.(); return 'もとの大きさに戻った'; }
   if (id === 'fx:bound') { if (combat.bound) combat.escapeBound('escape'); return '拘束をといた'; }

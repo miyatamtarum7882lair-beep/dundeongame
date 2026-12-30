@@ -4,7 +4,7 @@
 //                ③挟み撃ち（二人が左右・前後から挟むマス。間を抜ければ外れる）。挟み撃ちの効き目は、ここだけ（2026-12-01 にまとめた）
 //                  挟み撃ちの相方（data/girlCombos.js で ai か syn が pincer の組・data/lineages.js の WEB_LINKS の pair）は、
 //                  戦い方に関係なく、pairChance で狙う。決まると、その拘束は pairDrainMul 倍で吸う
-//   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥おめかし（どちらも、その番に叩けば止まる）
+//   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥身じたく（どちらも、その番に叩けば止まる）
 //   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
@@ -31,7 +31,7 @@ const sign = Math.sign;
 // 予告した行動のひとこと（どの子が言ってもよい形）
 const CHARGE_LINES = ['ふふ……ちょっと、待っててね。とっておき、溜めてるから♡', 'いまのうちに逃げる？ ……それとも、待っててくれる？', 'すごいの、いくからね。……じっとしてて♡', '溜めてるあいだに叩かれたら、困っちゃうな……叩けないよね？'];
 const CALL_LINES = ['みんなー、こっちこっち♡ いいの、見つけたよ！', 'ねえみんな、ここにいるよー♡', 'ひとりじゃもったいない♡ ……みんな、おいで！'];
-const PRIMP_LINES = ['じゃーん♡ ……ねえ、さっきより可愛いでしょ？', 'ほら、塗りなおしたの。……見とれてもいいよ？', 'おめかし、ばっちり♡ ……どこ見てるか、わかってるよ'];
+const PRIMP_LINES = ['じゃーん♡ ……ねえ、さっきより可愛いでしょ？', 'ほら、塗りなおしたの。……見とれてもいいよ？', 'これで、ばっちり♡ ……どこ見てるか、わかってるよ'];
 const FLEE_LINES = ['や、やだ……来ないで……！', 'きゃっ、こ、こわい……！', 'ま、待って……いまは、だめ……！'];
 const COVER_LINES = ['この子には、指一本……触れさせないんだから', 'その子をいじめるなら、先にわたしが相手だよ', 'だめ、この子はわたしが守るの'];
 
@@ -176,7 +176,7 @@ export function reflectArea(shape, ex, ey, hx, hy, walk, mirror) {
 }
 
 export const intentPlusMethods = {
-  /** 予告のくじの前に：この子だけの新しい予告（溜め・仲間を呼ぶ・おめかし・ポーチ・逃げる）。無ければ null */
+  /** 予告のくじの前に：この子だけの新しい予告（溜め・仲間を呼ぶ・身じたく・ポーチ・逃げる）。無ければ null */
   rollPlusIntent(e, dist, sees) {
     const { B } = this;
     const I = B.intentPlus;
@@ -185,7 +185,8 @@ export const intentPlusMethods = {
     if (!sees) return null;
     // 逃げようとしている：恥ずかしがりは弱ると、ほかの子もひどく弱ると、ときどき
     const hpRate = e.hp / Math.max(1, e.maxHp);
-    if (!e.fled && style !== 'tank' && ((style === 'shy' && hpRate < I.flee.shyHp) || (hpRate < I.flee.anyHp && Math.random() < I.flee.anyChance))) {
+    if (!e.fled && style !== 'tank' && (e.fleeAt ?? -9) < this.exp.turnCount - 1 && ((style === 'shy' && hpRate < I.flee.shyHp) || (hpRate < I.flee.anyHp && Math.random() < I.flee.anyChance))) {
+      e.fleeAt = this.exp.turnCount;   // 続けては逃げない：1 回に 2 マス離れるので、毎ターン逃げると、かならず逃げきって全快していた（2026-12-31）
       return { kind: 'flee' };
     }
     // 溜めの大技：届く必殺技があるとき
@@ -197,7 +198,7 @@ export const intentPlusMethods = {
     if (I.callAllies.styles.includes(style) && dist >= 2 && (e.calledTurn ?? -99) + I.callAllies.cooldownTurns <= this.exp.turnCount && Math.random() < I.callAllies.chance) {
       return { kind: 'callAllies' };
     }
-    // おめかし
+    // 身じたく（化粧を直して、技が強くなる。2026-12-30：「おめかし」から改名。水の都の着せかえの令嬢の看板と、名前が重なっていた）
     if (I.primp.styles.includes(style) && (e.primpCount ?? 0) < I.primp.max && dist >= 2 && Math.random() < I.primp.chance) {
       return { kind: 'primp' };
     }
@@ -210,7 +211,7 @@ export const intentPlusMethods = {
     const I = B.intentPlus;
     const hero = this.exp.hero;
     const units = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && !u.npcHold);
-    const free = (u) => !u.pendingSkill && !u.charging && (!u.intent || ['move', 'attack', 'bind', 'idle'].includes(u.intent.kind)) && !u.counterReady;
+    const free = (u) => !u.pendingSkill && !u.charging && (!u.intent || ['move', 'attack', 'bind', 'idle'].includes(u.intent.kind)) && !u.counterReady && !u.intent?.hold && !this.kitBusy(u) && !this.shoreHolds(u);
     // ⑨かばう：弱った仲間の隣にいる群れたがりの子
     for (const u of units) {
       if (!free(u) || !I.cover.styles.includes(styleIdOf(u.speciesId)) || Math.random() >= I.cover.chance) continue;
@@ -354,7 +355,7 @@ export const intentPlusMethods = {
         this.emit('anim', { unit: e, tag: 'skill_blowKiss' });
         let n = 0;
         for (const u of this.exp.units) {
-          if (n >= I.callAllies.maxCall || u === e || u.kind !== 'enemy' || u.hp <= 0 || u.npcHold) continue;
+          if (n >= I.callAllies.maxCall || u === e || u.kind !== 'enemy' || u.hp <= 0 || u.npcHold || this.kitBusy(u)) continue;
           if (chebyshev(u.tx, u.ty, e.tx, e.ty) > I.callAllies.range || chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 2) continue;
           u.lured = true;
           for (let i = 0; i < 2; i++) this.exp.stepToward?.(u);
@@ -370,15 +371,15 @@ export const intentPlusMethods = {
       case 'primp': {
         this.actedThisTurn = true;
         if (e.intentBroken) {
-          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: 'おめかし、台無し……', color: '#9fe3ff', size: 18 });
-          this.emit('log', 'intentInterrupted', { name: e.name, what: 'おめかし' });
+          this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 30, text: '身じたく、台無し……', color: '#9fe3ff', size: 18 });
+          this.emit('log', 'intentInterrupted', { name: e.name, what: '身じたく' });
           return null;
         }
         e.primpCount = (e.primpCount ?? 0) + 1;
         e.bondPower = Math.min(I.primp.cap, (e.bondPower ?? 1) * I.primp.mul);
         this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
         this.fx({ type: 'burst', x: this.body(e).x, y: this.head(e).y, shapes: ['star', 'heart'], colors: ['#ffffff', th.main, '#ffd36b'], count: 20, speed: [60, 180], size: [4, 8], life: 1.0, gravity: -40, glow: true });
-        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'おめかし完了♡', color: th.main, size: 22 });
+        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: '身じたく完了♡', color: th.main, size: 22 });
         say(pickOne(PRIMP_LINES));
         this.emit('log', 'primped', { name: e.name });
         return null;
@@ -466,7 +467,7 @@ export const intentPlusMethods = {
     return true;
   },
 
-  /** 主人公の攻撃が当たった：溜め・呼ぶ・おめかしの子は、崩れる */
+  /** 主人公の攻撃が当たった：溜め・呼ぶ・身じたくの子は、崩れる */
   onEnemyDamaged(e, dmg) {
     if (dmg > 0) earLickDamaged(this, e);   // 遠隔耳舐め（2026-12-03）：叩くと途切れる
     if (dmg > 0) slimeSleeveDamaged(this, e);   // 遠隔スライム操作魔法（2026-12-20）：叩くと、筒がほどける

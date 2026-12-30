@@ -87,7 +87,23 @@ export const STRIKE_STYLES = {
   veilDancer: S('ribbon', 'feather', 'しゃらり……', 'ヴェールに、からめとられた', [st('gazeLocked', 2), { do: 'lure', r: 5 }], 'sigStrike'),
   bustFox: S('heart', 'foxfire', 'ぼうっ……むにゅっ♡', '狐火と胸に、もみくちゃにされた', [{ do: 'clone', n: 1 }, st('limp', 1)], 'foxPoof'),
   peonyFox: S('petal', 'foxfire', 'ひらり……', '牡丹の狐火に、包まれた', [{ do: 'clone', n: 1 }, st('gazeLocked', 1)], 'foxPoof'),
-  oldFox: S('flame', 'foxfire', 'こーん……', '千年の狐火に、化かされた', [{ do: 'turn' }, st('dreamFog', 2), { do: 'clone', n: 1 }], 'foxPoof')
+  oldFox: S('flame', 'foxfire', 'こーん……', '千年の狐火に、化かされた', [{ do: 'turn' }, st('dreamFog', 2), { do: 'clone', n: 1 }], 'foxPoof'),
+  // ---- 花ひらく水の都（2026-12-30）----  濃くする・こぼす・捕まえるは、その子のしくみの側（battle/girls/lagoon/）
+  sweetsBunny: S('heart', 'wave', 'がらがら……♡', 'ワゴンの甘い匂いに、包まれた', [{ do: 'push', n: 1 }], 'hipBounce'),
+  shoeCat: S('paw', 'grab', 'ちゃぷ……きゅっ', '足首を、つかまれた', [], 'waterRise'),
+  beddingOnee: S('feather', 'feather', 'ふわっ……', 'カーテンの中へ、引き入れられた', [], 'curtainOut'),
+  powderImp: S('bubble', 'rain', 'ぽんぽんっ♡', '粉まみれにされた', [], 'heartPop'),
+  jewelSeer: S('star', 'pillar', 'きらり……', '宝石の光に、射抜かれた', [], 'sigStrike'),
+  rougeVampire: S('bat', 'stamp', 'ばさっ……ちゅっ', '紅の跡を、つけられた', [], 'kissLayer'),
+  tapeCat: S('ribbon', 'wave', 'しゅるるっ♡', 'くるっと、採寸された', [], 'curtainOut'),
+  windupLady: S('ribbon', 'feather', 'くるくる……', 'おめかしされた', [], 'heartPop'),
+  nailArtist: S('petal', 'grab', 'ぴとっ♡', '手を、取られた', [], 'heartPop'),
+  ferryCaptain: S('bell', 'notes', 'ぼーっ……', '舟に、乗せられた', [], 'heartPop'),
+  roseWitch: S('petal', 'feather', 'はらり……', '花びらに、包まれた', [], 'kissLayer'),
+  wrapBunny: S('ribbon', 'grab', 'しゅるっ', 'リボンに、からまった', [], 'curtainOut'),
+  railingGal: S('sole', 'stomp', 'ぶらん♡', '脚に、通せんぼされた', [], 'thud'),
+  flowerWolf: S('paw', 'drop', 'がばっ♡', '飛びつかれた', [], 'landLight'),
+  parasolSuccubus: S('moon', 'feather', 'くるり……', '手まねきに、引き寄せられた', [], 'sigStrike')
 };
 
 // 部位ごとの、表に無い子の型

@@ -78,6 +78,7 @@ export class Exploration extends Emitter {
 
   removeUnit(unit) {
     this.units = this.units.filter((u) => u !== unit);
+    if (unit.kind === 'enemy') this.combat.lagoonGone(unit);   // 水の都の子：床の光と、主人公に残した印を消す（2026-12-30）
     if (unit.keyHolder) this.revealDistrictExit(unit);   // 繁華街：鍵を持っていた子がいなくなった（倒れた・去った）
     if (unit.boss) this.openBossGate(unit);   // ボスを倒した：出口の階段が現れる（2026-12-28）
     // 模擬戦で敵を全員倒したら、回想を終える

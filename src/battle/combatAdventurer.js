@@ -11,7 +11,7 @@ import { bindTag } from './combatShared.js';
 import { GUARANTOR_TEASE } from './combatSpite.js';
 import { WITCH_LINES } from '../data/companions.js';
 import { eventHostOf } from './girls/girlEvent.js';
-import { chebyshev } from '../dungeon/gridMath.js';
+import { chebyshev, DIRS8 } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
 import { conditionOfRace } from './economy.js';
 import { expNeeded } from './damage.js';
@@ -62,6 +62,7 @@ export const adventurerMethods = {
       if (!this.adventurerPrey(a)) continue;
       const d = chebyshev(e.tx, e.ty, a.tx, a.ty);
       if (d > R.huntRange + (isFallen(e) ? 2 : 0) || d >= bestD) continue;
+      if (d > 1 && this.exp.leashBlocked?.(e, a.tx, a.ty) && DIRS8.every((o) => this.exp.leashBlocked(e, a.tx + o.dx, a.ty + o.dy))) continue;   // 持ち場・蜜室から出ないと届かない相手（2026-12-31）
       best = a;
       bestD = d;
     }

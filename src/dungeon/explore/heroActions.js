@@ -237,6 +237,7 @@ export const heroActionMethods = {
     }
     this.beginTurn();
     const r = this.combat.heroAttackDir(dx, dy);
+    this.combat.girlEach('heroSwing', Math.sign(dx), Math.sign(dy));   // だれかに当てた振りでも、先の床に残った物は切れる（空振りは heroSwing の中で）
     if (r.combo) {
       // 連撃：敵は動かず、もう一度自分のターン
       this.turnCount += 1;
@@ -482,6 +483,7 @@ export const heroActionMethods = {
         this.limitSlowPending = false;
         if (this.slowByDomain) this.combat.domainSlowFx?.(); else this.combat.limitSlowFx?.();
         this.slowByDomain = false;
+        for (const k of this.combat.strikes()) if (k.born === this.turnCount) k.born += 1;   // いま光ったばかりの床は、この続きの番では弾けない（どの看板も、主人公が 1 回動いてから。2026-12-30）
         this.endHeroAction(null);
         return;
       }

@@ -17,7 +17,10 @@ export const HEIGHT_K = {
   kissDevil: 0.95, pinkBreathImp: 0.94, soleImp: 0.95, copyImp: 0.95, collarImp: 0.95, traineeSuccubus: 0.96,
   nekoMaid: 0.96, brattyMaid: 0.95, hushCat: 0.96, twinAngel: 0.95, twinDevil: 0.95, smugAngel: 0.96, nigiIdol: 0.96,
   bellGirl: 0.95, gooGirl: 0.96, bully: 0.97, princess: 0.97, thiefChan: 0.98, fallingAngel: 0.97, dropoutMage: 0.97,
-  clingBunny: 0.97, pleadBunny: 0.97, prefect: 0.98, crestGal: 0.98, peachGal: 0.98
+  clingBunny: 0.97, pleadBunny: 0.97, prefect: 0.98, crestGal: 0.98, peachGal: 0.98,
+  // 花ひらく水の都（2026-12-30）
+  roseWitch: 1.05, parasolSuccubus: 1.05, beddingOnee: 1.04, jewelSeer: 1.04, nailArtist: 1.03, ferryCaptain: 1.03, rougeVampire: 1.01,
+  powderImp: 0.95, tapeCat: 0.96, shoeCat: 0.97, windupLady: 0.98, flowerWolf: 0.98
 };
 export const heightK = (id) => HEIGHT_K[id] ?? 1;
 
@@ -25,7 +28,8 @@ export const heightK = (id) => HEIGHT_K[id] ?? 1;
 export const HEAD_COVER = {
   witchSuccubus: 0.08, shrinkWitch: 0.08, dropoutMage: 0.08, mage: 0.08, fallenMage: 0.08, cleavageWitch: 0.08,
   fallenSister: 0.06, hypnoSister: 0.06, glassSaint: 0.06, maskedNun: 0.06,
-  bellGirl: 0.04, pirate: 0.04
+  bellGirl: 0.04, pirate: 0.04,
+  roseWitch: 0.08, ferryCaptain: 0.04, nailArtist: 0.04, sweetsBunny: 0.03
 };
 
 export const ORNAMENT_TOP = {

@@ -20,7 +20,11 @@ export const approachMethods = {
   staged() { return Boolean(this.viewPoint && this.handlers.get('later')?.size && !this.exp?.base); },
 
   /** 番の始めに、いる所を覚える（exploration.enemiesAct）。あとで動いていたら、ここからの動きとして見せる */
-  actBegin(e) { this.actFrom = { e, x: e.tx, y: e.ty, shown: false }; this.rushLead = 0; },
+  actBegin(e) {
+    const p = this.actLast, again = p?.e === e && p.serial === this.phaseSerial && !p.shown;   // おめかしで 2 回動く子の 2 回目：1 回目の動きをまだ見せていなければ、1 回目に立っていたマスからの動きにする（2026-12-31）
+    this.actFrom = this.actLast = { e, x: again ? p.x : e.tx, y: again ? p.y : e.ty, shown: false, serial: this.phaseSerial };
+    this.rushLead = 0;
+  },
 
   /** 番の終わり：攻めずに 2 マス以上動いた子は、走って見せる（前は、0.12 秒で 2 マス、角を突っ切って移っていた） */
   actEnd(e) {

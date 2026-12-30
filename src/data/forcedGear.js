@@ -15,6 +15,9 @@ export const FORCED_GEAR = {
   maidDress: { forced: true, cursed: true, name: 'メイド服', icon: '♣', desc: 'メイドの寮で、着せられた', cost: '防御力 -10・経験値が濃くなる量 +15%（メイドたちに、新人あつかいでお世話される）', eff: { def: -10, densityMul: 1.15 } },
   pageCostume: { forced: true, cursed: true, name: '小姓の衣装', icon: '♠', desc: '淫魔城の衣装室で、着せられた', cost: '防御力 -10・経験値が濃くなる量 +15%（城の淫魔たちに、新しい小姓あつかいされる）', eff: { def: -10, densityMul: 1.15 } },
   loserCollar: { forced: true, cursed: true, name: '負け犬の首輪', icon: '◎', desc: '魔性の子に、果てさせられて付けられた', cost: '防御力 -10・永続デバフの効果 +10%', eff: { def: -10, debuffMul: 1.1 } },
+  // 花ひらく水の都（2026-12-30）：魔性の力「首輪」（data/webCores.js の gear）。効き目は、負け犬の首輪と同じ
+  giftRibbon: { forced: true, cursed: true, name: '贈り物のリボン', icon: '❀', desc: '花束のバニーに結ばれた', cost: '防御力 -10・永続デバフの効果 +10%', eff: { def: -10, debuffMul: 1.1 } },
+  moonCollar: { forced: true, cursed: true, name: '月の首輪', icon: '☾', desc: '月傘のサキュバスに付けられた', cost: '防御力 -10・永続デバフの効果 +10%', eff: { def: -10, debuffMul: 1.1 } },
   // 最後のステージ（2026-12-05。battle/girls/stage5/）
   lewdCrest: { forced: true, cursed: true, name: '淫紋', icon: '♡', desc: '淫紋ギャルに刻まれた', cost: '経験値が濃くなる量 +30%・防御力 -10。誰で果てても育つ（拘束のたびに光る）', eff: { densityMul: 1.3, def: -10 } },
   bellCollar: { forced: true, cursed: true, name: '金の鈴', icon: '♪', desc: '鈴の子につけられた', cost: '歩くたびに鈴が鳴り、まわりの子に居場所が知られる。階段を降りると、鈴の子が追ってくる', eff: { bell: true } },

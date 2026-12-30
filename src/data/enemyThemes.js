@@ -124,7 +124,23 @@ export const ENEMY_THEMES = {
   kneadKickSwimmer: { main: '#ff8fc8', sub: '#7fd8f0', glow: '#f0faff', accent: '#202028' },
   bosomMiko: { main: '#ff8fb0', sub: '#e03a3a', glow: '#fff4ec', accent: '#a05a3a' },
   thighClampAdventurer: { main: '#ff8fb8', sub: '#f0c850', glow: '#fff8e0', accent: '#202020' },
-  liftGal: { main: '#ff8fc0', sub: '#8fd0f0', glow: '#f0faff', accent: '#203060' }
+  liftGal: { main: '#ff8fc0', sub: '#8fd0f0', glow: '#f0faff', accent: '#203060' },
+  // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----  この都の床は藤色なので、main に青・藤色を使わない（予告の光が、床にとけて見えない）
+  sweetsBunny: { main: '#ff8fa8', sub: '#fff0d8', glow: '#fff4f0', accent: '#e8485a' },
+  shoeCat: { main: '#e06bff', sub: '#a8c0ff', glow: '#eef4ff', accent: '#ff8fc0' },
+  beddingOnee: { main: '#f07aff', sub: '#c9b6ff', glow: '#f6f0ff', accent: '#ff9fc8' },
+  powderImp: { main: '#ff9fd8', sub: '#fff0fa', glow: '#fff6fc', accent: '#ff4fa0' },
+  jewelSeer: { main: '#c77dff', sub: '#ffd98a', glow: '#eeecff', accent: '#8f8cff' },
+  rougeVampire: { main: '#e8406a', sub: '#ffc0cc', glow: '#ffe4ea', accent: '#7a1030' },
+  tapeCat: { main: '#6fcfc0', sub: '#ffe08a', glow: '#eafff9', accent: '#ff7ab0' },
+  windupLady: { main: '#ff6fd0', sub: '#7fa8ff', glow: '#eef4ff', accent: '#ffcf6a' },
+  nailArtist: { main: '#ff8478', sub: '#ffd8d0', glow: '#fff0ec', accent: '#ff4f8a' },
+  ferryCaptain: { main: '#ff7ab8', sub: '#7f98e8', glow: '#eef2ff', accent: '#ffc850' },
+  roseWitch: { main: '#e0508a', sub: '#8f5ac0', glow: '#ffe0ee', accent: '#ffd06a' },
+  wrapBunny: { main: '#ffb0dc', sub: '#ffffff', glow: '#fff4fb', accent: '#ff6fb0' },
+  railingGal: { main: '#ff9a50', sub: '#8fe8f0', glow: '#fff2e0', accent: '#ff5f90' },
+  flowerWolf: { main: '#ffcf58', sub: '#ff9fc8', glow: '#fffae0', accent: '#ff6f90' },
+  parasolSuccubus: { main: '#ff7fe0', sub: '#c8d4ff', glow: '#f6f8ff', accent: '#9a7af0' }
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

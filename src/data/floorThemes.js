@@ -35,7 +35,7 @@ export const FLOOR_THEMES = {
     desc: '焦らしが 2 倍の長さ。抜けると、焦らさせ癖が 1 段浅くなる'
   },
   darkness: {
-    name: '暗闇の階', color: '#8a6fb0', notStages: ['meadow', 'district'],   // ステージ 2 は、夕暮れの野ばら。ステージ 3 は、街区（地下のクラブ・雨の裏通り）が暗い
+    name: '暗闇の階', color: '#8a6fb0', notStages: ['meadow', 'district', 'lagoon'],   // ステージ 2 は、夕暮れの野ばら。ステージ 3 は、街区（地下のクラブ・雨の裏通り）が暗い。水の都は、遠くの岸と灯りが見えてこその道えらび（2026-12-30）
     desc: '視界が狭い。濃いほど、匂いで見つかる',
     dark: true
   },

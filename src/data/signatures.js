@@ -26,6 +26,7 @@ export const STRIKE_PATTERNS = {
   feint: { label: 'うその予告', mark: '尾' },
   landing: { label: '着地', mark: '着' },
   charm: { label: 'チャームポイント', mark: '♥' },
+  kit: { label: '予告', mark: '♥' },   // その子のしくみが決めるマス（水の都の子。battle/girls/lagoon/）
   area: { label: '範囲', mark: '♥' }
 };
 
@@ -46,5 +47,9 @@ export const TERRAIN_KINDS = {
   light: { label: 'スポットライト', icon: '✦', color: '#fff3c0' },
   stage: { label: '舞台', icon: '★', color: '#ff4f7a' },
   fence: { label: 'ハートの柵', icon: '♥', color: '#ff4fa3' },
+  // 水の都の子が、床に残す物（2026-12-30。battle/combatLagoon.js・ui/lagoon/marks.js）
+  ribbon: { label: 'リボン', icon: '🎀', color: '#ffb0dc' },
+  powder: { label: 'おしろいの粉', icon: '✿', color: '#ff9fd8' },
+  sweet: { label: '甘い香り', icon: '♨', color: '#ff8fa8' },
   mist: { label: '桃色のもや', icon: '♨', color: '#ff9ab8' }   // 桃色吐息小悪魔（battle/girls/pinkBreathImp.js）：上にいると、口から吸われやすい
 };

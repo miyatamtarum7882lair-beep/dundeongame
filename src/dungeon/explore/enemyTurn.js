@@ -52,6 +52,7 @@ export const enemyTurnMethods = {
     if (e.bonding || e.allyRub) return;   // 相方・エロ味方とこすり合わせている間は、動かない
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、ほかのしくみが先に動いて離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
+    if (combat.kitStrikeHold(e)) { if (e.stunTurns > 0) e.stunTurns -= 1; return; }   // 看板を構えている（床が光っている）：どのしくみよりも先に、その場で（2026-12-30。battle/combatLagoon.js）
     if (this.askActs(BEFORE_STUN, e, boundPhase)) return;
     if (e.stunTurns > 0) { e.stunTurns -= 1; return; }   // ひるみ中は動かない
     if (this.askActs(AFTER_STUN, e, boundPhase)) return;

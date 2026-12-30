@@ -180,6 +180,21 @@ bosomMiko ｜ ribbonbun 腰 p ; 結び目に、赤いひも ｜ lowpony ひざ p
 thighClampAdventurer ｜ pony 背中 p ｜ crown 胸 r
 liftGal ｜ sidepony 胸 t ; 結び目に、黒いリボン ｜ medium 肩 t
 padlockMaid ｜ drill 胸 p ; 縦ロールの根もとに、黒いリボン（左右同じ） ｜ halftwin 腰 p ; 結び目に、黒いリボン
+sweetsBunny ｜ bubblepony 腰 t ; とめる所は、桃色の細いリボン ｜ half 背中 p
+shoeCat ｜ twobraid 腰 r ; 毛先に、藤色の細いリボン ｜ medium 肩 s
+beddingOnee ｜ wave 腰 r ｜ onebraid 胸 s
+powderImp ｜ hightwin 腰 x ; 結び目は、角のすぐ後ろ ｜ sidepony 胸 s ; 結び目に、赤い髪ゴム
+jewelSeer ｜ lowbun 胸 x ; ベールの下に見える ｜ straight 背中 p ; ベールの下から流す
+rougeVampire ｜ halftwin 腰 p ; 結び目に、こうもりの髪飾り ｜ crown 胸 x
+tapeCat ｜ roundbob あご t ｜ twobun 背中 r
+windupLady ｜ drill 腰 p ｜ hime 腰 r
+nailArtist ｜ lowpony 胸 s ; 結び目に、紺色の細いひも ｜ braidband 背中 t
+ferryCaptain ｜ curlpony 腰 s ; 結び目は、帽子のすぐ下 ｜ twist 胸 x
+roseWitch ｜ longcurl 太もも x ｜ highbun 胸 s ; おだんごは、帽子の下に見える
+wrapBunny ｜ rollbun 胸 r ｜ oneside 胸 p
+railingGal ｜ curltwin 腰 s ; 結び目は、角のすぐ後ろ ｜ pony 腰 x ; 結び目に、珊瑚色の髪ゴム
+flowerWolf ｜ bubbletwin 腰 t ; とめる所は、クリーム色の細いリボン ｜ buntail 背中 p
+parasolSuccubus ｜ looptwin 胸 x ｜ wave 背中 s
 `;
 
 const part = (s) => { const [head, extra = ''] = s.split(';').map((x) => x.trim()), [kind, len, bangs] = head.split(/\s+/); return { kind, len, bangs, extra }; };

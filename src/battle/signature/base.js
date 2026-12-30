@@ -66,7 +66,7 @@ export const signatureBaseMethods = {
     switch (s.kind) {
       case 'strike': {
         const groups = new Set(this.strikes().filter((k) => k.owner === e.id).map((k) => k.group));
-        return groups.size >= S.strike.maxPerOwner;
+        return groups.size >= S.strike.maxPerOwner || (s.pattern === 'kit' && this.girlHook('strikeReady', e) === false);   // 届かない・相手がいないときは使わない（水の都の子）
       }
       case 'terrain':
         return this.terrain().some((t) => t.owner === e.id && t.kind === s.terrain);
@@ -224,7 +224,7 @@ export const signatureBaseMethods = {
       else keep.push(k);
     }
     this.exp.strikes = keep;
-    for (const k of fire) this.fireStrike(k, busy);
+    for (const k of fire) this.fireStrike(k, Boolean(this.bound || this.solo || this.defeated));   // 1 つごとに見る：先に弾けた光で捕まったら、残りは当たらない
     if (fire.length) this.exp.strikes = this.strikes().filter((k) => !fire.includes(k));
     // 跳んだままの子（予告が消えた）は降りる
     for (const u of this.exp.units) if (u.sigCrouch && !this.strikes().some((k) => k.group === u.sigCrouch.group)) u.sigCrouch = null;

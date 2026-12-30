@@ -16,10 +16,14 @@ import { DECO, TILE } from '../dungeon/tiles.js';
 import { planDomain, surveyDomain, openDomainGround, closeDomainGround, keepDomainGround, resizeDomainGround, domainAt, domainKind, DOM } from '../dungeon/domainGround.js';
 import { DOMAIN_TRAITS, girlDomainOf, isDomainSkill } from '../data/girlDomains.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { LAGOON_IDS } from '../data/lagoonGirls.js';
 import { setWebField, clearWebField, treeComplete } from './skillTree.js';
 import { nowSec, pickLine } from '../core/util.js';
 import { domainCloseFx, domainDiceFx, domainOpenFx, domainSwellFx } from './domainStageFx.js';
 import { rise, ripples, seenAt, thread } from './indirectFx.js';
+
+/** はじめから魔性で、蜜室を開ける子（2026-12-30。花ひらく水の都の 15 人） */
+const BORN_DOMAIN = new Set(LAGOON_IDS);
 
 const LEAVE_LINES = ['もう、帰っちゃうの？ ……じゃあ、こっちから行くね', '出口まで、お見送りしてあげる', 'お部屋の外でも、逃がさないよ？', '待ってるの、飽きちゃった♡'];
 const AWAIT_LINES = ['ほら、中においで？ ……外からじゃ、触れてあげられないよ', '出ていっちゃうの？ ……まだ、途中なのに', '扉は、開けたままにしてあるから♡', 'そこで見てるだけで、いいの？'];
@@ -51,14 +55,15 @@ export const girlDomainMethods = {
   // ---------------- 覚える・使うか決める ----------------
   /** 魔性になった（combatTree.showTreeEvent から）：その子は、蜜室を覚える */
   domainLearn(speciesId, unit = null) {
+    if (BORN_DOMAIN.has(speciesId)) return;   // はじめから開ける子は、「覚えた」と言わない
     const D = girlDomainOf(speciesId), e = unit && this.exp.units.includes(unit) ? unit : null;
     this.emit('log', 'girlNote', { text: `${e?.name ?? ENEMIES_BY_ID[speciesId]?.name ?? 'その子'}は、蜜室「${D.name}」を覚えた` });
     if (e && this.exp.map.isVisible(e.tx, e.ty)) this.fx({ type: 'callout', delay: 2.0, x: this.body(e).x, y: this.head(e).y - 66, text: `蜜室「${D.name}」を覚えた`, color: this.theme(e).main, size: 20, life: 2.4 });
   },
 
-  /** 蜜室を覚えている子か：魔性の子（戦いの中で分かれた分身は、開けない。おひめさまは、ふつうの階では分身の姿で出るので、その子は開ける）。domainLearned：演出の確認で、この場だけ */
+  /** 蜜室を覚えている子か：水の都の 15 人は、はじめから（BORN_DOMAIN）。ほかは、魔性の子（戦いの中で分かれた分身は、開けない。おひめさまは、ふつうの階では分身の姿で出るので、その子は開ける）。domainLearned：演出の確認で、この場だけ */
   domainKnown(e) {
-    return Boolean(e?.kind === 'enemy' && e.hp > 0 && (!e.clone || e.fieldClone) && e.foxCloneOf == null && e.decoyOf == null && !this.exp.base && (e.domainLearned || treeComplete(this.p, e.speciesId)));
+    return Boolean(e?.kind === 'enemy' && e.hp > 0 && (!e.clone || e.fieldClone) && e.foxCloneOf == null && e.decoyOf == null && !this.exp.base && (e.domainLearned || BORN_DOMAIN.has(e.speciesId) || treeComplete(this.p, e.speciesId)));
   },
   /** いま、開けるか（覚えている・閉じてから間がある・ほかに開いている蜜室が無い） */
   canOpenDomain(e) {
@@ -103,6 +108,7 @@ export const girlDomainMethods = {
       return null;
     }
     const z = this.domainBirth(e, plan);
+    e.ambushSprung = true;   // 待ち伏せの子も、蜜室を開いたら、もう隠れない（前は、自分の蜜室の中で固まっていた。2026-12-31）
     domainOpenFx(this, e, z);
     this.emit('log', 'girlNote', { text: `${e.name}の蜜室「${z.name}」が開いた（${z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}）` });
     this.domainDiceSay(e, z, 1.75);
@@ -268,6 +274,10 @@ export const girlDomainMethods = {
     const move = (list) => { for (const o of list ?? []) if (shutSet.has(key(o))) { const t = this.domainNearFloor(o.x, o.y, linked); if (t) { o.x = t.x; o.y = t.y; } } };
     move(this.spills?.()); move(ex.pickups);
     for (const k of ['floorTraps', 'traps', 'hazards', 'gooSwamp', 'barriers', 'specialTiles']) if (Array.isArray(ex[k]) && ex[k].some((o) => shutSet.has(key(o)))) ex[k] = ex[k].filter((o) => !shutSet.has(key(o)));
+    // 床に残った物（リボン・粉 など）と、床の光：水や壁に戻ったマスの分だけ消す
+    const lost = (o) => !o.cloud && shutSet.has(key(o)) && !map.isWalkable(o.x, o.y);
+    if (ex.terrain?.some(lost)) ex.terrain = ex.terrain.filter((t) => !lost(t));
+    if (ex.strikes?.some((k) => k.tiles.some(lost))) ex.strikes = ex.strikes.filter((k) => { k.tiles = k.tiles.filter((t) => !lost(t)); return k.tiles.length > 0; });
   },
   domainNearFloor(x, y, ok) {
     const { map } = this.exp;

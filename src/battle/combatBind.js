@@ -750,5 +750,6 @@ export const bindMethods = {
   boundTurnElapsed() {
     this.exp.refresh();
     this.exp.turnCount += 1;
+    if (this.bound) this.lagoonDrained(this.bound.binders?.[0]?.unit, 1);   // 紅の跡・薔薇：拘束で吸われても、1 ターンに 1 回（2026-12-30。combatLagoon.js）
   },
 };

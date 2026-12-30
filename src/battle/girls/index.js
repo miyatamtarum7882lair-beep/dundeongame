@@ -33,6 +33,7 @@ import { SUMMON_KITS } from './summon/index.js';
 import { EAST_KITS } from './east/index.js';
 // サキュバス学園の子（2026-12-18。docs/academy/design.md。battle/girls/academy/）
 import { ACADEMY_KITS } from './academy/index.js';
+import { LAGOON_KITS } from './lagoon/index.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -60,5 +61,6 @@ export const GIRL_KITS = {
   ...STAGE5_KITS,
   ...SUMMON_KITS,
   ...EAST_KITS,
-  ...ACADEMY_KITS
+  ...ACADEMY_KITS,
+  ...LAGOON_KITS
 };

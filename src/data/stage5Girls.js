@@ -14,6 +14,7 @@
 import { SUMMON_TABLE, SUMMON_NUMS_OVERRIDE, SUMMON_SIG_SETUP, SUMMON_PULL, SUMMON_GIRL_CFG } from './summonGirls.js';
 import { EAST_TABLE, EAST_NUMS_OVERRIDE, EAST_GIRL_CFG } from './eastGirls.js';
 import { ACADEMY_TABLE, ACADEMY_NUMS_OVERRIDE, ACADEMY_GIRL_CFG } from './academyGirls.js';
+import { LAGOON_TABLE, LAGOON_NUMS_OVERRIDE, LAGOON_SIG_SETUP, LAGOON_GIRL_CFG } from './lagoonGirls.js';
 import { sigDefOf, defOf, numsOf } from './girlSkillKit.js';
 
 export const STAGE5_POWER = 2.2;
@@ -494,9 +495,9 @@ const NUMS_OVERRIDE = {
 
 // 召喚の子 7 人（2026-12-12。data/summonGirls.js）も、同じ表の書き方で作る。STAGE5_TABLE は最後のステージの 23 人のまま
 // 東洋の町の子 6 人（2026-12-15。data/eastGirls.js）も
-// サキュバス学園の子（2026-12-18。data/academyGirls.js）も
-export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE, ...EAST_TABLE, ...ACADEMY_TABLE };
-Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE, EAST_NUMS_OVERRIDE, ACADEMY_NUMS_OVERRIDE);
+// サキュバス学園の子（2026-12-18。data/academyGirls.js）も・水の都の子（2026-12-30。data/lagoonGirls.js）も
+export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE, ...EAST_TABLE, ...ACADEMY_TABLE, ...LAGOON_TABLE };
+Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE, EAST_NUMS_OVERRIDE, ACADEMY_NUMS_OVERRIDE, LAGOON_NUMS_OVERRIDE);
 
 export const STAGE5_SKILL_DEFS = {};
 export const STAGE5_SKILL_NUMS = {};
@@ -504,6 +505,7 @@ for (const g of Object.values(GIRL5_TABLE)) {
   for (const [id, , attr, kind] of g.skills) {
     STAGE5_SKILL_DEFS[id] = kind === 'sig' ? sigDef(attr, g.sig) : defOf(kind, attr);
     if (kind === 'sig' && SUMMON_SIG_SETUP[id]) Object.assign(STAGE5_SKILL_DEFS[id].setup, SUMMON_SIG_SETUP[id]);
+    if (kind === 'sig' && LAGOON_SIG_SETUP[id]) Object.assign(STAGE5_SKILL_DEFS[id].setup, LAGOON_SIG_SETUP[id], { mpRate: P(LAGOON_SIG_SETUP[id].mpRate) });
     const n = { ...numsOf(kind), ...(NUMS_OVERRIDE[id] ?? {}) };
     STAGE5_SKILL_NUMS[id] = { ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {}) };
   }
@@ -551,4 +553,4 @@ export const STAGE5_GIRL_CFG = {
   violetHorn: { body: { bust: true }, kit: {} },
   pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35], blessMp: 0.1 } }
 };
-Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG, ACADEMY_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）
+Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG, ACADEMY_GIRL_CFG, LAGOON_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）
