@@ -8,7 +8,7 @@ import { chebyshev, bfsDistances, NEAR8 } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { BAIT, BAIT_GIRLS } from '../data/milkBait.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 import { alive } from './unitQuery.js';
 
 // 役目のある子は、囮・隠れ役にしない
@@ -49,7 +49,7 @@ export const baitMethods = {
     // 冒険者のそばの子（冒険者を狙っている）は、動かさない
     const advs = ex.units.filter((u) => u.kind === 'adventurer' && !u.adv?.lewdAlly);
     const ok = (u) => free(u) && !advs.some((a) => chebyshev(a.tx, a.ty, u.tx, u.ty) <= 6);
-    const bait = ex.units.filter((u) => ok(u) && BAIT_GIRLS.includes(u.speciesId)).sort(() => Math.random() - 0.5)[0];
+    const bait = shuffle(ex.units.filter((u) => ok(u) && BAIT_GIRLS.includes(u.speciesId)), Math.random)[0];
     if (!bait) return false;
     // 巣：勇者から歩いて minDist〜maxDist、見えない、開けた所
     const dist = bfsDistances(map.w, map.h, (x, y) => ex.walk(x, y), hero.tx, hero.ty);
@@ -68,7 +68,7 @@ export const baitMethods = {
     for (let r = 1; r <= 2; r++) for (const [dx, dy] of NEAR8) {
       const x = nest.x + dx * r;
       const y = nest.y + dy * r;
-      if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });
+      if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !ex.stepAt?.(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });
     }
     const others = ex.units.filter((u) => u !== bait && ok(u) && !map.isVisible(u.tx, u.ty))
       .sort((a, b) => chebyshev(a.tx, a.ty, nest.x, nest.y) - chebyshev(b.tx, b.ty, nest.x, nest.y)).slice(0, C.crew ?? 2);

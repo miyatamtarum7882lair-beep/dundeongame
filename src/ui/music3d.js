@@ -176,7 +176,7 @@ function musicWallFace(T, WH, v) {
       g.strokeStyle = '#ff6fae';
       g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(cx, top + 12); g.lineTo(cx - 3, top + 24); g.moveTo(cx, top + 12); g.lineTo(cx + 4, top + 22); g.stroke();
-    } else {
+    } else if (v === 2) {
       // 金の枠の羽目板と、譜面の額
       g.strokeStyle = 'rgba(217,180,90,0.7)';
       g.lineWidth = 2;
@@ -207,8 +207,8 @@ function musicCap(T) {
     g.fillRect(0, 0, T, 2);
   });
 }
-export function musicWallArt(T, WH, x, y) {
-  return { face: musicWallFace(T, WH, (x * 5 + y) % 3), cap: musicCap(T) };
+export function musicWallArt(T, WH, x, y, bare = 0) {
+  return { face: musicWallFace(T, WH, bare ? 3 : (x * 5 + y) % 3), cap: musicCap(T) };
 }
 
 // ---------------- 立ちのぼる音符（立体の中に浮かぶ）----------------

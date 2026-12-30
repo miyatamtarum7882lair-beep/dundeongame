@@ -93,7 +93,7 @@ export const heroFinisherMethods = {
   /** ターンの終わり（combat.endTurn から）：ゲージが 1 たまる。満タンのあいだは、そばの子が誘ってくる */
   finTurn() {
     const run = this.save.currentRun;
-    if (!run || !this.finCfg().enabled || !this.exp || this.exp.base) return;
+    if (!run || !this.finCfg().enabled || !this.exp || this.exp.base || this.exp.haven) return;   // セーフティルームを歩き回っても、たまらない（2026-12-31）
     const need = this.finNeed();
     const g0 = this.finGauge();
     if (g0 < need) {

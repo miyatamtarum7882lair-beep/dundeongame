@@ -11,6 +11,15 @@ import { speciesPicker } from './spawns.js';
 import { floorThemePairs } from '../../data/floorThemes.js';
 import { inBloom } from '../shoreGirls.js';
 
+/** 城の主の間（2026-12-31）：玉座のある大広間の外の、玉座からいちばん遠い部屋から始める（前は、大広間のまん中＝ボスの目の前から始まることがあった） */
+function farFromThrone(rooms, pool, open) {
+  const hall = rooms.find((r) => r.hall);
+  const c = (r) => centerOf(r);
+  const list = hall ? pool.filter((r) => r !== hall && open(c(r).x, c(r).y)) : [];
+  const far = (r) => Math.hypot(c(r).x - (hall.x + hall.w / 2), c(r).y - hall.y) + (c(r).y > hall.y + hall.h / 2 ? 6 : 0);   // 同じくらいなら、南から（玉座は北の奥）
+  return list.sort((a, b) => far(b) - far(a))[0] ?? null;
+}
+
 /** 始まりの場所 */
 export function pickStart(F) {
   const { w, h, tiles, bossGarden, rooms, district, meadow, dist0, ri, castleBase, stairHalls } = F;
@@ -21,7 +30,8 @@ export function pickStart(F) {
   const startRooms0 = bossGarden ? rooms.filter((r) => r.entrance) : district ? [] : meadow ? rooms.filter((r) => !r.deadEnd && tiles[r.cy * w + r.cx] !== TILE.WALL) : rooms;
   const startRooms = startRooms0.filter((r) => !r.atrium).length ? startRooms0.filter((r) => !r.atrium) : startRooms0;   // 吹き抜けの広間からは始めない
   // 繁華街：街区が決めた始まりの場所。そのまわり（7×7）を、始まりの部屋とみなす
-  const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : startRooms[ri(0, startRooms.length - 1)];
+  const lot = district ? null : startRooms[ri(0, startRooms.length - 1)];
+  const startRoom = district ? { x: dist0.start.x - 3, y: dist0.start.y - 3, w: 7, h: 7 } : (F.variant?.throne && farFromThrone(rooms, startRooms, walkable)) || lot;
   const start = castleBase && stairHalls ? { x: stairHalls[0].cx, y: stairHalls[0].yTop } : bossGarden ? { ...bossGarden.start } : district ? { ...dist0.start } : meadow ? { x: startRoom.cx, y: startRoom.cy } : centerOf(startRoom);   // 淫魔城の上の階：西の大階段の上（部屋はほとんど吹き抜け）
   Object.assign(F, { walkable, startRoom, start });
 }
@@ -78,14 +88,28 @@ export function collectCells(F) {
   Object.assign(F, { cells });
 }
 
+/** そのマスをふさいでも、まわりの道が切れないか：歩けるとなりのマスどうしが、まわりの 8 マスだけで、つながっている */
+export function freeCell(walkable, x, y) {
+  const ring = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]].map(([dx, dy]) => walkable(x + dx, y + dy));
+  let parts = 0;
+  for (let k = 0; k < 8; k += 2) if (ring[k] && !(ring[(k + 7) % 8] && ring[(k + 6) % 8])) parts++;   // たて・よこのとなりが、1 つ前のとなりと、角を通ってつながっていなければ、別のまとまり
+  return parts <= 1;
+}
+
 /** 出口の階段：始まりから遠い所 */
 export function pickStairs(F) {
-  const { cells, preRelief, w, deco, bossGarden, dist0, ri, castleLevel, stairHalls, tiles } = F;
+  const { cells, preRelief, mansion, w, deco, bossGarden, dist0, ri, castleLevel, stairHalls, tiles } = F;
   const far = cells.filter((c) => !c.start);
   const pool = far.length ? far : cells;
   const maxD = Math.max(...pool.map((c) => c.d));
-  const onStructure = (c) => Boolean(preRelief?.used?.[c.y * w + c.x]) || deco[c.y * w + c.x] === DECO.STEPS || deco[c.y * w + c.x] === DECO.LADDER;   // 2026-12-03：出口は、段・梯子・立体構造の上に置かない
-  const candidates0 = pool.filter((c) => c.d >= maxD * 0.85 && !onStructure(c));
+  const spring = mansion?.fountain;   // 屋敷の源泉・噴水：先に決まっているので、そのとなりを出口にしない（2026-12-31）
+  const onStructure = (c) => Boolean(preRelief?.used?.[c.y * w + c.x]) || [DECO.STEPS, DECO.LADDER, DECO.BALCONY].includes(deco[c.y * w + c.x])   // 2026-12-03・2026-12-31 回廊の上にも：出口は、段・梯子・立体構造の上に置かない
+    || Boolean(spring && Math.max(Math.abs(spring.x - c.x), Math.abs(spring.y - c.y)) <= 1);
+  // 2026-12-31：出口は、手前（南）が床の所に（穴の口は南を向く。壁のすぐ裏では、出口が見えなかった）。戸口・橋のたもと・細い道のまん中（通るたびに、出口を踏む所）には置かない
+  const open = (x, y) => x >= 0 && y >= 0 && x < w && y * w + x < tiles.length && tiles[y * w + x] !== TILE.WALL;
+  const doorway = (c) => [DECO.DOOR, DECO.ROOMDOOR, DECO.BRIDGE].includes(deco[c.y * w + c.x]);
+  const fine = (c) => !onStructure(c) && !doorway(c) && open(c.x, c.y + 1) && freeCell(open, c.x, c.y);
+  const candidates0 = [0.85, 0.75, 0.65].map((k) => pool.filter((c) => c.d >= maxD * k && fine(c))).find((l) => l.length) ?? pool.filter((c) => c.d >= maxD * 0.85 && !onStructure(c));
   const candidates = candidates0.length ? candidates0 : pool.filter((c) => !onStructure(c)).sort((a, b) => b.d - a.d).slice(0, 8);
   let stairs = bossGarden ? { ...bossGarden.stairs } : dist0?.info?.stairs ? { ...dist0.info.stairs } : candidates[ri(0, candidates.length - 1)];   // 東洋の町の楼閣の庭（2026-12-15）：楼閣の扉の前
   // 淫魔城の下の階（2026-12-05 作り直し）：出口の階段は無い。上の階へは、西と東の大階段を歩いて上る（map.stairs は、西の大階段の下）
@@ -94,6 +118,8 @@ export function pickStairs(F) {
   else {
     tiles[stairs.y * w + stairs.x] = TILE.STAIRS;
     deco[stairs.y * w + stairs.x] = DECO.NONE;
+    // 洗濯場（2026-12-31）：出口のすぐ手前（南 2 マス）の、干したシーツ・たらいは外す（出口が、シーツの真うしろで見えなかった）
+    if (mansion) for (const k of [1, 2]) { const i = (stairs.y + k) * w + stairs.x; if (deco[i] === DECO.SHEET || deco[i] === DECO.TUB) { tiles[i] = TILE.FLOOR; deco[i] = DECO.NONE; } }
   }
   Object.assign(F, { stairs });
 }

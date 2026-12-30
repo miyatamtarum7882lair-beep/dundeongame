@@ -41,6 +41,12 @@ function masonry(g, T, x, y, px, py, top, bottom, h, w, base, k) {
   }
 }
 
+/** 窓・看板・貼り紙などの飾りがある壁か（街灯を、その上に掛けない。2026-12-31）。[乱数の番号, しきい値] は、下の WALLS の絵と同じ */
+const BUSY = { plaza: [2, 0.62], rain: [12, 0.58], slum: [20, 0.65], gymField: [1350, 0.72], poolBeach: [1360, 0.6], dormShrine: [1371, 0.58] };
+export const wallBusy = (terrain, x, y) => Boolean(BUSY[terrain]) && hash(x, y, BUSY[terrain][0]) < BUSY[terrain][1];
+/** 飾りの無い壁の割合 */
+export const wallBare = (terrain) => 1 - (BUSY[terrain]?.[1] ?? 0);
+
 const WALLS = {
   // ---- 噴水の広場：切り石・軒・アーチ窓 ----
   plaza(g, T, x, y, px, py, time) {
@@ -154,22 +160,22 @@ const WALLS = {
       g.fillRect(px + 8, py + 20, 10, 3);
       g.fillRect(px + 8, py + 46, 10, 3);
     } else if (r < 0.46) {
-      // ネオン看板（ときどき、ちらつく）
+      // ネオン看板：明るさが、4〜6 秒でゆっくり変わる（2026-12-31：前は、ちらついていた）
       const c = NEON[Math.floor(hash(x, y, 13) * NEON.length)];
-      const off = Math.sin(time * 9 + x * 3) > 0.93 && hash(x, y, 14) < 0.5;
+      const lit = 0.9 + 0.1 * Math.sin(time * (1.05 + 0.5 * hash(x, y, 14)) + x * 3);
       g.fillStyle = '#140c1a';
       g.fillRect(px + 8, py + 12, T - 16, 22);
-      if (!off) {
-        g.shadowColor = c;
-        g.shadowBlur = 12;
-        g.fillStyle = c;
-        g.fillRect(px + 12, py + 16, T - 24, 2);
-        g.fillRect(px + 12, py + 28, T - 24, 2);
-        for (let i = 0; i < 3; i++) g.fillRect(px + 14 + i * 12, py + 20, 7, 6);
-        g.shadowBlur = 0;
-        g.fillStyle = `${c}33`;   // 濡れた壁に映る光
-        g.fillRect(px + 4, py + 36, T - 8, 14);
-      }
+      g.globalAlpha = lit;
+      g.shadowColor = c;
+      g.shadowBlur = 12;
+      g.fillStyle = c;
+      g.fillRect(px + 12, py + 16, T - 24, 2);
+      g.fillRect(px + 12, py + 28, T - 24, 2);
+      for (let i = 0; i < 3; i++) g.fillRect(px + 14 + i * 12, py + 20, 7, 6);
+      g.shadowBlur = 0;
+      g.fillStyle = `${c}33`;   // 濡れた壁に映る光
+      g.fillRect(px + 4, py + 36, T - 8, 14);
+      g.globalAlpha = 1;
     } else if (r < 0.58) {
       // 室外機（しずくが垂れる）
       g.fillStyle = '#5a5e6a';
@@ -254,171 +260,6 @@ const WALLS = {
       g.fillStyle = 'rgba(120,60,30,0.4)';   // 錆の垂れ
       g.fillRect(px + 16, py + 28, 3, 14 + Math.floor(hash(x, y, 31) * 10));
     }
-  },
-
-  // ---- 地下のクラブ：黒いつやの壁板・ネオン管・スピーカー・ポスター ----
-  club(g, T, x, y, px, py, time) {
-    g.fillStyle = '#120a18';
-    g.fillRect(px, py, T, T);
-    g.fillStyle = '#1c1224';
-    g.fillRect(px + 2, py + 2, T / 2 - 3, T - 4);
-    g.fillRect(px + T / 2 + 1, py + 2, T / 2 - 3, T - 4);
-    const sheen = g.createLinearGradient(px, py, px + T, py + T);
-    sheen.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.45, 'rgba(255,200,255,0.07)');
-    sheen.addColorStop(0.55, 'rgba(255,200,255,0)');
-    g.fillStyle = sheen;
-    g.fillRect(px, py, T, T);
-    // ネオン管（となりのマスとつながる 2 本。脈打つ）
-    const c1 = NEON[Math.floor(hash(Math.floor(x / 3), y, 1) * NEON.length)];
-    const c2 = NEON[Math.floor(hash(Math.floor(x / 3), y, 2) * NEON.length)];
-    const beat = 0.7 + 0.3 * Math.sin(time * 4 + x * 0.6);
-    g.shadowBlur = 14;
-    g.globalAlpha = beat;
-    g.shadowColor = c1;
-    g.fillStyle = c1;
-    g.fillRect(px, py + 10, T, 2);
-    g.shadowColor = c2;
-    g.fillStyle = c2;
-    g.fillRect(px, py + T - 18, T, 2);
-    g.globalAlpha = 1;
-    g.shadowBlur = 0;
-    const r = hash(x, y, 3);
-    if (r < 0.25) {   // スピーカー
-      g.fillStyle = '#08060a';
-      g.fillRect(px + 14, py + 16, 36, 28);
-      for (const [cx, cy, rr] of [[32, 24, 5], [32, 37, 8]]) {
-        g.fillStyle = '#222';
-        g.beginPath();
-        g.arc(px + cx, py + cy, rr + Math.sin(time * 12) * 0.6, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#444';
-        g.beginPath();
-        g.arc(px + cx, py + cy, rr * 0.35, 0, Math.PI * 2);
-        g.fill();
-      }
-    } else if (r < 0.45) {   // ポスター（桃色の、女の子の影）
-      g.fillStyle = '#2a0e24';
-      g.fillRect(px + 18, py + 16, 28, 30);
-      g.fillStyle = '#ff5fd2';
-      g.globalAlpha = 0.8;
-      g.beginPath();
-      g.arc(px + 32, py + 24, 4, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.moveTo(px + 26, py + 44);
-      g.quadraticCurveTo(px + 32, py + 26, px + 38, py + 44);
-      g.fill();
-      g.globalAlpha = 1;
-      g.strokeStyle = '#ffd36b';
-      g.lineWidth = 1;
-      g.strokeRect(px + 18.5, py + 16.5, 27, 29);
-    }
-  },
-
-  // ---- 酒場：木目の板壁・梁・ランプ・酒瓶の棚 ----
-  tavern(g, T, x, y, px, py, time) {
-    const W = 16;
-    for (let i = 0; i < T / W; i++) {
-      const v = hash(x * 4 + i, y, 1);
-      g.fillStyle = ['#5a3820', '#62402a', '#523218', '#6a4628'][Math.floor(v * 4)];
-      g.fillRect(px + i * W, py, W, T);
-      g.strokeStyle = 'rgba(30,15,5,0.35)';   // 木目
-      g.lineWidth = 1;
-      for (let k = 0; k < 2; k++) {
-        const gx = px + i * W + 4 + k * 7;
-        g.beginPath();
-        g.moveTo(gx, py);
-        g.bezierCurveTo(gx + 3 * Math.sin(v * 9 + k), py + 20, gx - 3, py + 40, gx + 2 * Math.cos(v * 7), py + T);
-        g.stroke();
-      }
-      if (hash(x * 4 + i, y, 2) < 0.25) { g.fillStyle = 'rgba(20,10,4,0.6)'; g.beginPath(); g.ellipse(px + i * W + 8, py + 30 + v * 20, 3, 2, 0, 0, Math.PI * 2); g.fill(); }   // 節
-      g.fillStyle = 'rgba(0,0,0,0.45)';
-      g.fillRect(px + i * W, py, 1, T);
-    }
-    // 梁
-    g.fillStyle = '#3a2412';
-    g.fillRect(px, py, T, 9);
-    g.fillStyle = 'rgba(255,220,180,0.12)';
-    g.fillRect(px, py, T, 2);
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(px, py + 9, T, 3);
-    const r = hash(x, y, 3);
-    if (r < 0.2) {   // 壁のランプ：暖かい光が、ゆらぐ
-      const fl = 0.85 + 0.15 * Math.sin(time * 8 + x) * Math.sin(time * 5.3);
-      const glow = g.createRadialGradient(px + 32, py + 26, 2, px + 32, py + 26, 30);
-      glow.addColorStop(0, `rgba(255,200,120,${(0.5 * fl).toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(255,200,120,0)');
-      g.fillStyle = glow;
-      g.fillRect(px, py, T, T);
-      g.fillStyle = '#2a1a0a';
-      g.fillRect(px + 30, py + 32, 4, 10);
-      g.fillStyle = `rgba(255,220,140,${fl.toFixed(3)})`;
-      g.fillRect(px + 27, py + 20, 10, 12);
-      g.fillStyle = '#ffffff';
-      g.fillRect(px + 31, py + 24, 2, 4);
-    } else if (r < 0.45) {   // 酒瓶の棚
-      g.fillStyle = '#2e1a0c';
-      g.fillRect(px + 4, py + 38, T - 8, 4);
-      g.fillRect(px + 4, py + 20, T - 8, 3);
-      for (let i = 0; i < 6; i++) {
-        const c = ['#3a7a4a', '#8a2a2a', '#c9a24a', '#5a3a8a'][Math.floor(hash(x, y, 10 + i) * 4)];
-        const h = 10 + Math.floor(hash(x, y, 20 + i) * 6);
-        g.fillStyle = c;
-        g.fillRect(px + 7 + i * 9, py + 38 - h, 6, h);
-        g.fillRect(px + 9 + i * 9, py + 38 - h - 4, 2, 4);
-        g.fillStyle = 'rgba(255,255,255,0.3)';
-        g.fillRect(px + 8 + i * 9, py + 38 - h + 2, 1, h - 4);
-      }
-    }
-  },
-
-  // ---- カジノ：赤い壁紙に金の模様・金の縁・腰板・燭台 ----
-  casino(g, T, x, y, px, py, time) {
-    g.fillStyle = '#5a1230';
-    g.fillRect(px, py, T, T);
-    // 金のダマスク模様（菱形とふくらみ）
-    g.fillStyle = 'rgba(255,211,107,0.16)';
-    for (const [cx, cy] of [[16, 16], [48, 16], [32, 34], [16, 52], [48, 52]]) {
-      if (cy > T - 22) continue;
-      g.beginPath();
-      g.moveTo(px + cx, py + cy - 7);
-      g.quadraticCurveTo(px + cx + 7, py + cy, px + cx, py + cy + 7);
-      g.quadraticCurveTo(px + cx - 7, py + cy, px + cx, py + cy - 7);
-      g.fill();
-    }
-    // 金の縁（上）
-    g.fillStyle = '#b8902f';
-    g.fillRect(px, py, T, 4);
-    g.fillStyle = '#ffd36b';
-    g.fillRect(px, py, T, 1);
-    // 腰板（濃い木・金の線・はめ板）
-    g.fillStyle = '#2a0e18';
-    g.fillRect(px, py + T - 22, T, 22);
-    g.fillStyle = '#b8902f';
-    g.fillRect(px, py + T - 23, T, 2);
-    g.strokeStyle = 'rgba(255,211,107,0.35)';
-    g.lineWidth = 1;
-    g.strokeRect(px + 5.5, py + T - 18.5, T / 2 - 9, 13);
-    g.strokeRect(px + T / 2 + 3.5, py + T - 18.5, T / 2 - 9, 13);
-    if (hash(x, y, 3) < 0.25) {   // 燭台
-      const fl = 0.8 + 0.2 * Math.sin(time * 9 + x * 2);
-      const glow = g.createRadialGradient(px + 32, py + 18, 2, px + 32, py + 18, 26);
-      glow.addColorStop(0, `rgba(255,210,120,${(0.45 * fl).toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(255,210,120,0)');
-      g.fillStyle = glow;
-      g.fillRect(px, py, T, T);
-      g.fillStyle = '#d8b04a';
-      g.fillRect(px + 24, py + 30, 16, 3);
-      g.fillRect(px + 31, py + 30, 2, 10);
-      for (const cx of [26, 32, 38]) {
-        g.fillStyle = '#fff4dc';
-        g.fillRect(px + cx - 1, py + 22, 3, 8);
-        g.fillStyle = `rgba(255,190,90,${fl.toFixed(3)})`;
-        g.beginPath();
-        g.ellipse(px + cx + 0.5, py + 19, 1.6, 3, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
   }
+  // 地下のクラブ・酒場・カジノは、ui/districtRooms.js（本当の縦横の比の絵。2026-12-31）
 };

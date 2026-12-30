@@ -8,7 +8,8 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { ZONES } from '../data/skillTrees.js';
 import { BRANCH_IDS, branchLabel } from '../data/skillTrees.js';
 import { listWeaknesses } from '../battle/weakness.js';
-import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe, eraseMarkStep, eraseMarkCost, eraseLapPlan, eraseWebLap } from '../battle/webTrade.js';
+import { zoneState, eraseWebNode, sellWebNode, eraseNodeCost, eraseWeakStep, eraseWeakCost, webOpenSe, eraseMarkStep, eraseMarkCost, eraseLapPlan, eraseWebLap, lastPlanRoom, erasePlanRoom } from '../battle/webTrade.js';
+import { planOpen, PLAN_ROW_IDS } from '../battle/domainPlan.js';
 import { socketsOf, socketReclaim, socketReclaimCost, socketDesc } from '../battle/girlSockets.js';
 import { listMarks } from '../battle/defeatMarks.js';
 import { webOpenCount, WEB_NODE_TOTAL } from '../battle/skillTree.js';
@@ -114,6 +115,17 @@ export function openWebAltar({ save, B, onClose, onChange = () => {}, playSE = (
         const row = el('div', '', rowStyle);
         row.append(el('div', plan.n ? `${plan.lap} 周目のノード ${plan.n} 個を、まとめて消す（1 つずつより ${Math.round((1 - (B.webTrade.lapEraseMul ?? 1)) * 100)}% 安い）` : '一周分をまとめて消す', { flex: '1', minWidth: '220px', fontSize: '13px', color: '#e6d8ea' }));
         row.append(btn(`一周分消す：${plan.cost} ポイント`, () => after(eraseWebLap(p, selected, B), `${plan.lap} 周目のノード ${plan.n} 個を消した`), { disabled: !plan.n || (p.rp ?? 0) < plan.cost }));
+        zcAppend(row);
+      }
+      // 蜜室の間取り（2026-12-31）：段ごとに、いちばん後にふえた部屋を消す
+      const rooms = planOpen(p, selected, B);
+      if (rooms.n) {
+        const row = el('div', '', { ...rowStyle, flexWrap: 'wrap' });
+        row.append(el('div', `蜜室の間取り　${rooms.n} / 8`, { flex: '1', minWidth: '160px', fontWeight: 'bold', color: '#ffd36b' }));
+        for (const r of PLAN_ROW_IDS) {
+          const last = lastPlanRoom(p, selected, r, B);
+          if (last) row.append(btn(`「${last.name}」を消す：${last.cost} ポイント`, () => after(erasePlanRoom(p, selected, r, B), `「${last.name}」を消した`), { disabled: (p.rp ?? 0) < last.cost }));
+        }
         zcAppend(row);
       }
       // 奪った力の枠（2026-11-29）：宿っている力を、取り返す

@@ -50,7 +50,7 @@ export function makeFloorPickups(exp, gen, floor, B) {
   const cells = [];
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
-      if (map.tileAt(x, y) !== TILE.FLOOR || exp.unitAt(x, y)) continue;
+      if (exp.dropSpot ? !exp.dropSpot(x, y) : map.tileAt(x, y) !== TILE.FLOOR || exp.unitAt(x, y)) continue;   // 段・はしごの上・閉じた牢の中・賭けの場・泉の上には落とさない（explore/spots.js）
       if (Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) < 3) continue;
       cells.push({ x, y });
     }

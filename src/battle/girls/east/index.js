@@ -3,6 +3,7 @@
 //   クリア後のステージなので、看板のしくみだけを強めにした（HP・吸う量・拘束・我慢を削る量は、ふつうの子と同じ）
 //   ほかのしくみに差しこむところ（札・鈴・おくすり・指わっか）は battle/combatEast.js。HUD の演出は ui/sealTagFx.js・ringStrokeFx.js・syringeFx.js・tipScratchFx.js
 //   主人公は自分では歩かない（引き寄せ・運ぶは、女の子がする）。強い看板の技は、予告 1 ターン（data/eastGirls.js の windup）
+import { shuffle } from '../../../core/util.js';
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { turnOf, heroOf, distTo, kitOf, log, note, weakestPart, sayFrom } from '../common.js';
@@ -66,7 +67,7 @@ const YF_MAIN_ONLY = new Set(['yfClone', 'yfBig', 'yfUlt', 'yfCenter', 'yfAsk', 
 const clonesNearHero = (c, main) => clonesOfFox(c, main).filter((u) => distTo(c, u) <= 1).length;
 function foxSplit(c, e, n) {
   const C = kitOf(c, YF);
-  const spots = aroundHero(c).sort(() => Math.random() - 0.5);
+  const spots = shuffle(aroundHero(c), Math.random);
   let made = 0;
   for (const t of spots) {
     if (made >= n) break;

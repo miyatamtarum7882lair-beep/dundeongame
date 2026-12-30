@@ -15,14 +15,15 @@ import { STAGES, STAGES_BY_ID } from '../data/stages.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_TREES, ZONES, branchLabel } from '../data/skillTrees.js';
 import { CONDITIONS } from '../data/conditioning.js';
-import { treeView, wantBranch, webOpenCount, WEB_NODE_TOTAL, treeSkillsOf } from '../battle/skillTree.js';
+import { treeView, wantBranch, webOpenCount, WEB_NODE_TOTAL, treeSkillsOf, treeComplete } from '../battle/skillTree.js';
 import { getMarkScore, markTier, MARK_TIER_NAMES } from '../battle/learning.js';
 import { buildWebCard } from './webCard.js';
 import { withSpriteFallback, isSpriteArt } from './girlArt.js';
 import { LINEAGES, lineageOf } from '../data/lineages.js';
 import { weakTo } from '../battle/weakness.js';
 import { combosWith } from '../data/girlCombos.js';
-import { DOMAIN_TRAITS, girlDomainOf, isDomainSkill } from '../data/girlDomains.js';
+import { isDomainSkill } from '../data/girlDomains.js';
+import { buildPlanCard } from './domainPlanCard.js';
 import { LAGOON_IDS } from '../data/lagoonGirls.js';
 
 const PINK = '#ff7ab8';
@@ -132,6 +133,9 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   }
   right.append(rec);
 
+  // 蜜室の間取り（2026-12-31。domainPlanCard.js）
+  right.append(buildPlanCard({ p, B, id, born: LAGOON_IDS.includes(id), knows: treeComplete(p, id) }));
+
   // その子のウェブ
   const tv = treeView(p, id, B);
   if (tv) {
@@ -181,7 +185,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   const listS = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', fontSize: '13px', alignItems: 'baseline' });
   const kinds = [[def?.normalSkill, '通常'], ...(def?.bindSkills ?? []).map((s) => [s, '拘束']), ...(def?.skills ?? []).map((s) => [s, '必殺技']), ...treeSkillIds.map((s) => [s, 'ウェブ'])].filter(([s]) => s);
   for (const [sid, kind] of kinds) {
-    if (isDomainSkill(sid)) continue;   // 蜜室は、下に 1 行で
+    if (isDomainSkill(sid)) continue;   // 蜜室は、上の見取り図で
     const lost = entry.defeatsBySkill?.[sid] ?? 0;
     const locked = kind === 'ウェブ' && !learned.has(sid);
     listS.append(el('span', kind, { color: '#bba' }));
@@ -189,9 +193,6 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     const st = [locked ? 'まだ覚えていない' : kind === 'ウェブ' ? '覚えた' : '', lost ? `この技で ${lost} 回負けた` : ''].filter(Boolean).join('・');
     if (st) listS.append(el('span', ''), el('span', st, { color: lost ? PINK : '#cbbbd0', fontSize: '11px', marginTop: '-2px', marginBottom: '2px' }));
   }
-  const dom = girlDomainOf(id);   // 蜜室（2026-12-30。docs/girl-domains.md）
-  listS.append(el('span', '蜜室', { color: '#bba' }), el('span', dom.name, { fontWeight: 'bold' }));
-  listS.append(el('span', ''), el('span', `${LAGOON_IDS.includes(id) ? 'はじめから使う。' : '魔性になると使う。'}${dom.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}`, { color: '#cbbbd0', fontSize: '11px', marginTop: '-2px', marginBottom: '2px' }));
   sk.append(listS);
   right.append(sk);
 

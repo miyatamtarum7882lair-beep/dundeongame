@@ -264,8 +264,13 @@ export class SkillHud {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = `bold ${c.fontPx}px ${this.fontFamily}`;
-    const w = Math.max(c.minWidthPx, g.measureText(b.title).width + 96);
-    const h = c.fontPx + (b.sub ? c.subPx + 26 : 22);
+    let w = Math.max(c.minWidthPx, g.measureText(b.title).width + 96);
+    // 2026-12-31：説明が帯より長いと、はみ出していた。帯をのばし、画面の 9 割を超えるなら 2 行に折る
+    g.font = `${c.subPx}px ${this.fontFamily}`;
+    const subs = b.sub ? wrapText(g, b.sub, lw * 0.9 - 48).slice(0, 2) : [];
+    for (const s of subs) w = Math.max(w, g.measureText(s).width + 48);
+    g.font = `bold ${c.fontPx}px ${this.fontFamily}`;
+    const h = c.fontPx + (subs.length ? subs.length * c.subPx + (subs.length - 1) * 5 + 26 : 22);
     const x = Math.round(lw / 2 - w / 2 + bannerSlide(b.age, c.fadeInSec, c.slidePx));
     const y = c.y;
     const cx = x + w / 2;
@@ -276,10 +281,10 @@ export class SkillHud {
     g.fillRect(x, y, 6, h);
     g.fillRect(x + w - 6, y, 6, h);
 
-    if (b.sub) {
+    if (subs.length) {
       g.font = `${c.subPx}px ${this.fontFamily}`;
       g.fillStyle = '#d8cfe8';
-      g.fillText(b.sub, cx, y + 8 + c.subPx / 2);
+      subs.forEach((s, i) => g.fillText(s, cx, y + 8 + c.subPx / 2 + i * (c.subPx + 5)));
     }
     g.font = `bold ${c.fontPx}px ${this.fontFamily}`;
     g.lineJoin = 'round';

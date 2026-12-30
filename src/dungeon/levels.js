@@ -96,6 +96,29 @@ export function underAt(map, x, y) {
   return set.has(y * map.w + x);
 }
 
+const underMasks = new WeakMap();
+/**
+ * 掘った地下のうち、上に地面がかぶさっている所（床・水・柱・置き物。入口の段は入らない）：{ mask（マスごとに 0・1）, cells（番号の並び）}。地下が無ければ null
+ *   見た目に使う：地上からは見えない所（ui/dungeonView.js の hideUnder）・石の床を敷く所
+ */
+export function underMask(map) {
+  const U = map?.under;
+  if (!U || !map.height) return null;
+  let m = underMasks.get(U);
+  if (!m) {
+    const mask = new Uint8Array(map.w * map.h), cells = [], depth = U.depth ?? 6;
+    const steps = new Set((U.steps ?? []).map((q) => q.y * map.w + q.x));
+    for (let y = Math.max(0, U.y - 1); y <= Math.min(map.h - 1, U.y + U.h); y++) for (let x = Math.max(0, U.x - 1); x <= Math.min(map.w - 1, U.x + U.w); x++) {
+      const i = y * map.w + x;
+      if (map.height[i] <= -depth && !steps.has(i)) { mask[i] = 1; cells.push(i); }
+    }
+    underMasks.set(U, m = { mask, cells });
+  }
+  return m;
+}
+/** 掘った地下のマスか（段も・水や柱のマスも） */
+export const inUnder = (map, x, y) => underAt(map, x, y) || Boolean(inMap(map, x, y) && underMask(map)?.mask[y * map.w + x]);
+
 /** そのマスに立ったときの、いちばん高い所（段なら段の上） */
 export function standTop(map, x, y) {
   const st = stairAt(map, x, y);

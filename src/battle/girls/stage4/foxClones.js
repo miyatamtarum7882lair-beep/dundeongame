@@ -20,7 +20,7 @@ export function spawnFoxClone(c, e, { at = null, hpMul = 0.3, max = 3 } = {}) {
   if (isFoxClone(e) || clonesOfFox(c, e).length >= max) return null;
   const base = at ?? { x: e.tx, y: e.ty };
   const spot = at && c.exp.map.isWalkable(at.x, at.y) && !c.exp.unitAt(at.x, at.y) ? at : c.exp.freeNear(base.x, base.y);
-  if (!spot || c.exp.unitAt(spot.x, spot.y)) return null;
+  if (!spot || c.exp.unitAt(spot.x, spot.y) || !c.exp.map.isWalkable(spot.x, spot.y)) return null;   // 空きが無いと、freeNear は、たずねた場所をそのまま返す（2026-12-31）
   const u = c.exp.spawnEnemy(e.speciesId, spot.x, spot.y, e.level);
   if (!u) return null;
   u.foxCloneOf = e.id;

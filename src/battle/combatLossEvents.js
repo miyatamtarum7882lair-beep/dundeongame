@@ -13,7 +13,7 @@ import { brainOf } from '../data/girlBrains.js';
 import { ADVENTURERS } from '../data/adventurers.js';
 import { COMPANIONS } from '../data/companions.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
 const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged && !u.shore;   // shore：水の都の岸の子（持ち場を離れない）
@@ -334,7 +334,7 @@ export const lossEventMethods = {
     const girls = ex.units.filter((u) => girlOk(u) && !u.npcHold && !u.bait && !u.baitHide && !u.tactic && !u.bonding && !u.perch && !ENEMIES_BY_ID[u.speciesId]?.boss && !ENEMIES_BY_ID[u.speciesId]?.unique && !map.isVisible(u.tx, u.ty));
     if (!girls.length) return false;
     const trick = (u) => (brainOf(u.speciesId).role === 'trickster' || this.B.girlTactics?.mimic?.species?.includes(u.speciesId) ? 3 : 1);
-    const planter = girls.sort((a, b) => trick(b) - trick(a) || Math.random() - 0.5)[0];
+    const planter = shuffle([...girls], Math.random).sort((a, b) => trick(b) - trick(a))[0];
     const dist = bfsDistances(map.w, map.h, (x, y) => ex.walk(x, y), hero.tx, hero.ty);
     const cands = [];
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
@@ -351,7 +351,7 @@ export const lossEventMethods = {
     for (let r = 1; r <= 2; r++) for (const [dx, dy] of AROUND8) {
       const x = spot.x + dx * r;
       const y = spot.y + dy * r;
-      if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });
+      if (ex.walk(x, y) && !ex.unitAt(x, y) && !map.isVisible(x, y) && !ex.stepAt?.(x, y) && !hideAt.some((p) => p.x === x && p.y === y)) hideAt.push({ x, y });
     }
     const crew = [planter, ...girls.filter((u) => u !== planter).sort((a, b) => chebyshev(a.tx, a.ty, spot.x, spot.y) - chebyshev(b.tx, b.ty, spot.x, spot.y)).slice(0, C.crew ?? 2)];
     const hiders = [];

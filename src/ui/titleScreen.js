@@ -1,7 +1,7 @@
 // File: src/ui/titleScreen.js
 // タイトル画面（2026-12-15 作り直し）。
-//   後ろ：動く絵（桃色の霧・ゆっくり回るハートの紋・上からの光・ふわふわ昇るハート・ぼやけた光の粒）
-//         足もとには、女の子たちのドット絵が並んで待っている（ときどき、頭の上にハート）
+//   後ろ：動く絵（拠点「星空の浮島」の空と雲海＝isle/titleSky.js・ゆっくり回るハートの紋・月の光の筋・ふわふわ昇るハート・ぼやけた光の粒・花びら）
+//         足もとの白い石のふちには、女の子たちのドット絵が並んで待っている（ときどき、頭の上にハート）
 //   前：題字（桃色の光）・ひとこと・これまでの記録（雪辱ポイント・負けた回数・出会った子・開いたステージ）・ボタン
 //   Enter で、いちばん上のボタン（冒険を始める）
 import { el } from './uiKit.js';
@@ -11,8 +11,10 @@ import { loadSpriteSheet, getSpriteSheet, pickFrame, drawFrame, spriteScale } fr
 import { Life } from './spriteLife.js';
 import { ENEMIES } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
+import { drawTitleLedge, drawTitleMoon, drawTitlePetals, drawTitleSky, titleFloor, titleMoon } from './isle/titleSky.js';
 
 const PARADE = 9;   // 足もとに並ぶ子の数
+const LOW = 720;    // 窓がこれより低いときは、題字とボタンを全体に縮める（足もとの女の子に、かぶらないように）
 
 /**
  * @param {{ B, save, title: string, subtitle: string, buttons: Array<[string, Function, boolean?, string?]>, onKeyStart?: boolean }} o
@@ -32,7 +34,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
 
   // ---- 前：題字とボタン ----
   const front = el('div', '', {
-    position: 'absolute', inset: '0', paddingBottom: '16vh', boxSizing: 'border-box',
+    position: 'absolute', inset: '0', paddingBottom: 'min(31vh, 300px)', boxSizing: 'border-box',   // 下は、並んでいる女の子の高さ（2026-12-31：ボタンが、顔をふさいでいた）
     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center'
   });
   front.classList.add('rich-panel');
@@ -65,9 +67,11 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
     front.append(row);
   }
 
-  const list = el('div', '', { display: 'grid', gap: '12px', width: 'min(360px, 80vw)', marginTop: chips.length ? '22px' : '30px' });
+  const list = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', width: 'min(360px, 80vw)', marginTop: chips.length ? '22px' : '30px' });
+  const small = buttons.filter((x) => !x[2] && !x[3]);   // ひとことの無いボタン（設定・ゲームを終了）は、横に 2 つずつ
   for (const [label, action, primary, note] of buttons) {
     const b = el('button', '', {
+      gridColumn: primary || note || (small.length % 2 && label === small.at(-1)[0]) ? '1 / -1' : 'auto',
       padding: primary ? '16px 20px' : '12px 18px', cursor: 'pointer', color: '#fff', borderRadius: '999px',
       font: `${primary ? 800 : 600} ${primary ? 19 : 15}px ${font}`, letterSpacing: '.12em',
       border: primary ? '1px solid #ffb6dc' : '1px solid rgba(255,190,225,.35)',
@@ -88,7 +92,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
   }
   front.append(list);
   root.append(el('div', `Enter：${(buttons.find((x) => x[2]) ?? buttons[0])?.[0] ?? ''}`, {
-    position: 'absolute', right: '18px', bottom: '12px', fontSize: '12px', color: '#b79ac0', opacity: '.8', letterSpacing: '.08em'
+    position: 'absolute', right: '18px', bottom: '8px', fontSize: '12px', color: '#f3e2f4', letterSpacing: '.08em', textShadow: '0 0 4px #1a0b22, 0 1px 3px #1a0b22'
   }));
 
   const onKey = (ev) => {
@@ -100,6 +104,9 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
     first[1](root);
   };
   window.addEventListener('keydown', onKey);
+  const fit = () => { front.style.zoom = String(Math.min(1, window.innerHeight / LOW)); };
+  fit();
+  window.addEventListener('resize', fit);
   document.body.append(root);
   registerWorldCover(root);   // 透けない・画面いっぱい：下のマップを描かない（2026-12-19）
 
@@ -122,6 +129,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
     close() {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', fit);
       root.remove();
     }
   };
@@ -165,7 +173,7 @@ function createBackdrop(cv) {
   let H = 0;
   let t = 0;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const bokeh = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), r: 20 + Math.random() * 70, v: 0.004 + Math.random() * 0.01, ph: Math.random() * 6.28, hue: Math.random() < 0.6 ? '255,110,180' : '180,120,255' }));
+  const bokeh = Array.from({ length: 12 }, () => ({ x: Math.random(), y: Math.random(), r: 20 + Math.random() * 70, v: 0.004 + Math.random() * 0.01, ph: Math.random() * 6.28, hue: Math.random() < 0.6 ? '255,110,180' : '180,120,255' }));
   const hearts = [];
   let heartT = 0;
   let parade = [];
@@ -194,24 +202,36 @@ function createBackdrop(cv) {
     g.clearRect(0, 0, W, H);
     const cx = W / 2;
     const cy = H * 0.42;
+    drawTitleSky(g, W, H, t);
+    // 題字とボタンのうしろだけ、桃色がかった夜の色を重ねる（白い字が読める。空は、ふちまで見える）
+    const veil = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.5);
+    veil.addColorStop(0, 'rgba(48,14,58,.6)');
+    veil.addColorStop(0.5, 'rgba(42,14,56,.32)');
+    veil.addColorStop(1, 'rgba(30,12,50,0)');
+    g.fillStyle = veil;
+    g.fillRect(0, 0, W, H);
 
-    // 上からの光の筋
+    // 月からの光の筋（2026-12-31：1 本を 3 枚に分けて、ふちをなだらかに。前は、定規で切った三角形に見えた）
     g.save();
     g.globalCompositeOperation = 'lighter';
+    const { x: mx, y: my } = titleMoon(W, H), far = Math.hypot(W, H);
     for (let i = 0; i < 5; i++) {
-      const a = -0.5 + i * 0.25 + Math.sin(t * 0.25 + i) * 0.05;
-      const grd = g.createLinearGradient(cx, -40, cx + Math.sin(a) * H, H);
-      grd.addColorStop(0, `rgba(255,150,210,${0.10 + 0.04 * Math.sin(t * 0.6 + i * 1.7)})`);
-      grd.addColorStop(1, 'rgba(255,150,210,0)');
+      const a = 0.12 + i * 0.3 + Math.sin(t * 0.25 + i) * 0.04, dx = -Math.sin(a), dy = Math.cos(a);
+      const k = 0.032 + 0.012 * Math.sin(t * 0.6 + i * 1.7);
+      const grd = g.createLinearGradient(mx, my, mx + dx * far * 0.72, my + dy * far * 0.72);
+      grd.addColorStop(0, `rgba(255,190,228,${k})`);
+      grd.addColorStop(1, 'rgba(255,170,220,0)');
       g.fillStyle = grd;
-      g.beginPath();
-      g.moveTo(cx - 20, -40);
-      g.lineTo(cx + Math.sin(a - 0.07) * H * 1.3, H * 1.1);
-      g.lineTo(cx + Math.sin(a + 0.07) * H * 1.3, H * 1.1);
-      g.lineTo(cx + 20, -40);
-      g.fill();
+      for (const half of [0.09, 0.06, 0.03]) {
+        g.beginPath();
+        g.moveTo(mx, my);
+        g.lineTo(mx - Math.sin(a - half) * far, my + Math.cos(a - half) * far);
+        g.lineTo(mx - Math.sin(a + half) * far, my + Math.cos(a + half) * far);
+        g.fill();
+      }
     }
     g.restore();
+    drawTitleMoon(g, W, H);
 
     // ぼやけた光の粒
     g.save();
@@ -292,26 +312,21 @@ function createBackdrop(cv) {
     }
     g.restore();
 
+    drawTitleLedge(g, W, H);
     drawParade();
+    drawTitlePetals(g, W, H, t);
 
     // ふちを暗く
-    const vg = g.createRadialGradient(cx, H * 0.45, Math.min(W, H) * 0.35, cx, H * 0.45, Math.max(W, H) * 0.75);
+    const vg = g.createRadialGradient(cx, H * 0.45, Math.min(W, H) * 0.5, cx, H * 0.45, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(4,1,8,.78)');
+    vg.addColorStop(1, 'rgba(4,1,8,.55)');
     g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
   }
 
   function drawParade() {
     if (!parade.length) return;
-    const floorY = H * 0.93;
-    // 床の光
-    const fl = g.createLinearGradient(0, floorY - 40, 0, H);
-    fl.addColorStop(0, 'rgba(255,79,163,0)');
-    fl.addColorStop(0.5, 'rgba(255,79,163,.10)');
-    fl.addColorStop(1, 'rgba(120,40,140,.25)');
-    g.fillStyle = fl;
-    g.fillRect(0, floorY - 40, W, H - floorY + 40);
+    const floorY = titleFloor(H);
     const n = parade.length;
     const span = Math.min(W * 0.92, n * 150);
     const k = Math.max(1.2, Math.min(2.1, H / 430));
@@ -320,21 +335,25 @@ function createBackdrop(cv) {
       const sheet = getSpriteSheet(P.id);
       if (!sheet?.image) continue;
       const fx = W / 2 - span / 2 + span * ((i + 0.5) / n);
-      const fy = floorY + Math.sin(t * 0.9 + i) * 1.5;
+      const fy = floorY;   // 2026-12-31：足は床に。息の動きは、絵のほう（Life）に入っている（前は、影ごと上下に滑っていた）
       // 足もとの影
-      g.fillStyle = 'rgba(255,79,163,.18)';
+      g.fillStyle = 'rgba(52,34,92,.42)';
       g.beginPath();
       g.ellipse(fx, fy, 30 * k * 0.6, 7 * k * 0.6, 0, 0, Math.PI * 2);
       g.fill();
       const tag = sheet.meta.tags?.idle ? 'idle' : Object.keys(sheet.meta.tags ?? {})[0];
-      const frame = pickFrame(sheet, tag, t + P.ph);
-      g.save();
-      g.translate(fx, fy);
-      g.scale(k, k);
-      g.imageSmoothingEnabled = spriteScale(sheet) > 1;
-      g.globalAlpha = Math.min(1, (t - P.born) * 1.5);
-      drawFrame(g, sheet, frame, 0, 0, { flip: fx > W / 2, life: (P.life ??= new Life()).at(t) });
-      g.restore();
+      const frame = pickFrame(sheet, tag, t + P.ph), look = { flip: fx > W / 2, life: (P.life ??= new Life()).at(t) };
+      const shown = Math.min(1, (t - P.born) * 1.5);
+      for (const [dir, a] of [[-1, 0.13], [1, 1]]) {   // みがいた石に、うすく映る（ふちの手前まで）→ 本人
+        g.save();
+        if (dir < 0) { g.beginPath(); g.rect(fx - 90 * k, fy, 180 * k, H * 0.0115); g.clip(); }
+        g.translate(fx, fy);
+        g.scale(k, k * dir);
+        g.imageSmoothingEnabled = spriteScale(sheet) > 1;
+        g.globalAlpha = shown * a;
+        drawFrame(g, sheet, frame, 0, 0, look);
+        g.restore();
+      }
       // ときどき頭の上にハート
       const beat = (t * 0.35 + P.ph) % 4;
       if (beat < 1) {

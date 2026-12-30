@@ -166,6 +166,7 @@ export const limitMethods = {
   limitIntentFinishes(e, it) {
     if (!it || !this.limitFinishReady()) return false;
     if (it.kind !== 'combo') return this.limitUltKind(SKILL_DEFS[it.skillId]);
+    if (it.duet) return !this.comboKeepsMp({ def: { id: it.comboId } });   // 重ね看板（水の都）
     const p = this.exp.units.find((u) => u.id === it.partnerId && u.hp > 0);
     return Boolean(p && !this.comboKeepsMp?.(this.comboOf(e, p)));
   },

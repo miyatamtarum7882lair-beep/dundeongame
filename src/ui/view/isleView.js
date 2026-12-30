@@ -9,14 +9,16 @@ import { isleFloor, poolRect } from '../isle/floor.js';
 import { isleShape } from '../isle/shape.js';
 import { drawIsleSky } from '../isle/sky.js';
 import { drawCliffs, drawBridgeSides, drawRailRow, drawIsleFoot, drawSkirtMist } from '../isle/rim.js';
-import { isleLook, lifted } from '../isle/tint.js';
+import { isleLook, lifted, setIsleMood } from '../isle/tint.js';
 import { tileHash } from '../mapRealism.js';
+import { drawFixture } from '../baseFixtures3d.js';
 
 export const isleViewMethods = {
   /** 空・雲海・崖・床 */
   isleGround(F) {
     const { g, map, A, T, lw, lh, camX, camYt, time } = F;
     const inv = map.camp?.invasion ?? 0;
+    setIsleMood(map.camp?.mood);   // ボス戦の前のセーフティルーム：ステージごとの空の色（data/havens.js）
     const L = F.isleLook = isleLook(inv);
     const S = F.isleShape = isleShape(map, T, (map.camp?.gaps ?? []).map((q) => q.map((v) => v * T)));
     const G = F.isleG = (wx, wy, h = 0) => persp.ground(wx - camX, wy - camYt, h);
@@ -40,6 +42,7 @@ export const isleViewMethods = {
     const { g, map, T, time } = F;
     const R = map._islePool ??= poolRect(map, T);
     if (!R) return;
+    this.poolGates(F, R);
     g.save();
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 16; i++) {
@@ -49,6 +52,23 @@ export const isleViewMethods = {
       g.fillStyle = i % 4 ? `rgba(220,230,255,${(0.75 * a).toFixed(2)})` : `rgba(255,190,226,${(0.8 * a).toFixed(2)})`;
       g.beginPath(); g.ellipse(p.x, p.y, (4 + 5 * a) * p.s, 1.3 * p.s, 0, 0, Math.PI * 2); g.fill();
     }
+    g.restore();
+  },
+
+  /** 水鏡に、奥の門と置き物が、さかさに映る（2026-12-31）：高さ h の点 → 高さ −h の点 */
+  poolGates(F, R) {
+    const { g, map, T, camX, camYt, time } = F;
+    const list = (map.camp?.fixtures ?? []).filter((f) => (f.y + 1) * T <= R.y + 8 && f.y * T > R.y - T * 4 && (f.x + 2) * T > R.x && (f.x - 1) * T < R.x + R.w);
+    if (!list.length) return;
+    const P = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]].map(([x, y]) => persp.ground(x - camX, y - camYt));
+    if (P.some((p) => p.z != null && p.z <= 1)) return;
+    const M = (wx, wy, h = 0) => persp.ground(wx - camX + 1.4 * Math.sin(time * 1.1 + h * 0.06), wy - camYt, -h);
+    M.camX = camX;
+    M.camX0 = persp.tx + camX;
+    g.save();
+    g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.clip();
+    g.globalAlpha *= 0.3;
+    for (const f of list) drawFixture(g, M, f, T, time);
     g.restore();
   },
 

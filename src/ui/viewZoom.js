@@ -82,6 +82,16 @@ export const viewZoom = {
   },
   /** 遠近で、そのマスが手前の壁に隠れているか（dungeonView が決める。無ければ隠れない） */
   hiddenAt: null,
+  /** そのマスに置いた背の高い物（祭壇・泉）が、手前の高い台の陰になる、画面の高さ（そこより下は隠れる）。隠れないなら null（view/finishLayers.js） */
+  hideLine: null,
+  /** 手前の台の陰になる分を切って、背の高い物を描く */
+  drawBehind(g, tx, ty, draw) {
+    const line = this.hideLine?.(tx, ty) ?? null;
+    if (line == null) { draw(g); return; }
+    g.save();
+    g.beginPath(); g.rect(-4000, -4000, 12000, 4000 + line); g.clip();
+    try { draw(g); } finally { g.restore(); }
+  },
   /**
    * 立っているものの大きさ（遠近：その点の奥行きの大きさ。傾きなら 1）。p は、画面でその所に重なる、高さ 0 の床の点
    *   2026-12-29：主人公の立つ床の高さ（base）で測り直す（高さ 0 で測ると、地下では大きすぎ、塔の上では小さすぎた）

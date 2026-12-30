@@ -10,6 +10,7 @@
 //   叩けば止まるのは、ほかの蜜室と同じ。止めると、近道も無くなる
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO, TILE } from '../dungeon/tiles.js';
+import { flatRows } from '../dungeon/landRows.js';
 import { surveyDomain } from '../dungeon/domainGround.js';
 import { SHORE_WORDS, SHORE_BY } from '../data/lagoonCast.js';
 import { nowSec, pickLine } from '../core/util.js';
@@ -46,11 +47,21 @@ export const shoreBloomMethods = {
       // 前の花が、まだ開いている：主人公はもう降りているので、いま閉じる（次のつぼみを待たせない）
       const old = this.liveDomains();
       if (old.some((z) => !z.shore || inside(z, hero) || z.owner === e.id)) return null;
-      const plan = surveyDomain(map, e.shore.cx, e.shore.cy, r, { x: e.tx, y: e.ty });
-      if (!plan || plan.floor < this.B.girlDomain.minFloor) continue;
+      const plan = this.shoreSurvey(e);
+      if (!plan) continue;
       for (const z of old) this.shoreFold(z);
       map.domainRest = Math.min(map.domainRest ?? -Infinity, turn);
       return { id: e.id, kind: 'domain', plan, shore: true };
+    }
+    return null;
+  },
+  /** 花の咲くマス：間取りの、いちばん奥の部屋まで開いた子は、ひとまわり大きく咲く（石段にかかるなら、もとの大きさ）。つぼみを出す近さは、変わらない */
+  shoreSurvey(e) {
+    const { map } = this.exp, { cx, cy } = e.shore;
+    for (const C of this.domainSizes(e.speciesId)) {
+      if (C.r > this.B.girlDomain.r && !flatRows(map, cy - C.r, cy + C.r)) continue;
+      const s = surveyDomain(map, cx, cy, C.r, { x: e.tx, y: e.ty });
+      if (s && s.floor >= C.minFloor) return s;
     }
     return null;
   },
@@ -90,7 +101,7 @@ export const shoreBloomMethods = {
   /** 岸の子の番（enemyTurn.js の表から。蜜室の持ち主の番のあと）。true：この番は、これでおしまい */
   shoreAct(e) {
     const S = e.shore;
-    if (!S || this.bound || this.solo) return false;
+    if (!S || this.bound || this.solo || e.intent?.duet) return false;   // 重ね看板の予告を出した：持ち場へもどらず、そちらを
     const { map, hero } = this.exp;
     if (this.domainOf(e)) return false;
     const at = isleAt(map, e.tx, e.ty);

@@ -28,7 +28,7 @@ export const TIMES = {
   // 真珠の夜：水の都だけの、桃色をふくんだ明るい月夜。白い石と花の色が、青くしずまない（2026-12-30）
   pearl: { label: '真珠の夜', sky: ['#0d1546', '#403c8c', '#d592ba'], haze: '146,116,178', amb: [204, 188, 226], key: '240,226,255', keyK: 0.5, dir: { x: -0.8, y: 0.85 }, shadow: 0.32, stars: 0.75, orb: { kind: 'moon', x: 0.66, y: 0.4, r: 26, phase: 0.86 }, cloud: '#4a4690', cloudLit: '#f2c6e2', sil: ['#6a5c9c', '#3a336c'] },
   // 星の夜：雲の海の上（拠点の浮島）。大きな満月と、天の川。空の色は ui/isle/sky.js も使う
-  starNight: { label: '星の夜', sky: ['#04061f', '#141450', '#5d50ae'], haze: '93,80,174', amb: [202, 198, 232], key: '216,222,255', keyK: 0.42, dir: { x: -0.28, y: 1 }, shadow: 0.36, stars: 1, orb: { kind: 'moon', x: 0.4, y: 0.4, r: 40, phase: 1 }, cloud: '#6b66ae', cloudLit: '#f4f2ff', sil: ['#5a5490', '#3f3b84'] },
+  starNight: { label: '星の夜', sky: ['#04061f', '#141450', '#5d50ae'], haze: '93,80,174', amb: [202, 198, 232], key: '216,222,255', keyK: 0.42, dir: { x: -0.28, y: 1 }, shadow: 0.36, stars: 1, orb: { kind: 'moon', x: 0.6, y: 0.4, r: 40, phase: 1 }, cloud: '#6b66ae', cloudLit: '#f4f2ff', sil: ['#5a5490', '#3f3b84'] },
   // 紅い月：城の奥だけの、桃色の夜
   bloodMoon: { label: '紅い月', sky: ['#16041f', '#4c1038', '#b8386a'], haze: '150,44,96', amb: [196, 132, 172], key: '255,140,176', keyK: 0.5, dir: { x: 0.4, y: 0.9 }, shadow: 0.36, stars: 0.5, orb: { kind: 'moon', x: 0.56, y: 0.44, r: 32, phase: 1, tint: '#ff7ca4' }, cloud: '#4a1440', cloudLit: '#ff8ab0', sil: ['#5a1a4a', '#240a26'] }
 };
@@ -59,9 +59,9 @@ export const ATMOS = {
   dungeon: {
     _: { indoor: true, amb: [128, 112, 158] },
     stone: { indoor: true, amb: [150, 132, 182], air: [['dust', 20]], note: '乾いた石の回廊。割れ目からの光に、ほこりが舞う' },
-    prison: { indoor: true, amb: [112, 134, 180], torch: '255,150,170', beamMix: 0.45, rain: 0.35, air: [['drip', 9]], note: '外は雨。鉄格子の窓から、冷たい青い光。天井からしずく' },
+    prison: { indoor: true, amb: [118, 138, 182], torch: '255,150,170', beamMix: 0.45, rain: 0.35, note: '外は雨。鉄格子の窓から、冷たい青い光。天井からしずく' },
     bath: { indoor: true, amb: [198, 148, 178], torch: '255,176,206', mist: 0.55, air: [['steam', 8]], note: '湯気に灯りがにじむ、桃色のあたたかい明るさ' },
-    library: { indoor: true, amb: [168, 128, 104], torch: '255,190,140', beamMix: 0.2, air: [['dust', 34]], note: '高窓の光の中を、金色のほこり。灯りはろうそくの色' },
+    library: { indoor: true, amb: [168, 128, 104], torch: '255,190,140', beamMix: 0.2, air: [['dust', 34], ['paper', 6]], note: '高窓の光の中を、金色のほこり。灯りはろうそくの色' },
     boss: { indoor: true, amb: [136, 122, 198], air: [['dust', 26], ['heart', 6]], note: '高い天窓。夜明け前のうす桃色の光が、何本も落ちる' }
   },
   // ---------------- ステージ 2：甘い香りの草原。1 階の西日から、最後の満月まで ----------------
@@ -75,13 +75,15 @@ export const ATMOS = {
   },
   // 拠点「星空の浮島」：いつも星の夜。浸食が進むほど、桃色の夜へ（pink。atmosSpecOf が ISLE_PINK の割合で混ぜる）
   isle: {
-    _: { outdoor: true, time: 'starNight', clouds: 0, wind: 0.3, horizon: 'none', air: [['stardust', 30], ['petal', 5]], pink: { amb: [240, 186, 214], key: '255,190,222', haze: '240,140,192' }, note: '雲の海に浮かぶ、白い石の庭園。大きな月と、舞いあがる星の粉' }
+    _: { outdoor: true, time: 'starNight', clouds: 0, wind: 0.3, horizon: 'none', air: [['stardust', 30], ['petal', 5]], pink: { amb: [240, 186, 214], key: '255,190,222', haze: '240,140,192' }, note: '雲の海に浮かぶ、白い石の庭園。大きな月と、舞いあがる星の粉' },
+    // 面影の間（2026-12-31）：前は表に無く、灯りのまわりだけ明るい暗い部屋で、奥の列の子の色が見えなかった
+    gallery: { indoor: true, amb: [206, 184, 214], torch: '255,190,170', lamp: '255,210,200', air: [['stardust', 14]], note: '思い出の子たちが並ぶ、静かな広間' }
   },
   // ---------------- ステージ 3：淫魔の繁華街。日の沈んだ直後から、深夜まで ----------------
   district: {
     _: { outdoor: true, clouds: 0.4, horizon: 'town' },
     plaza: { outdoor: true, clouds: 0.35, horizon: 'town', wet: 0.35, air: [['petal', 10]], note: '雨上がりの広場。街灯と店の灯りが、敷石ににじむ' },
-    rain: { outdoor: true, clouds: 1, fog: 0.35, horizon: 'town', wet: 1, ambK: 1.22, stars: 0, note: '雨の裏通り。ネオンが、ぬれた路面に長くのびる' },
+    rain: { outdoor: true, clouds: 1, fog: 0.35, horizon: 'town', wet: 1, rain: 0.9, ambK: 1.12, stars: 0, note: '雨の裏通り。ネオンが、ぬれた路面に長くのびる' },
     slum: { outdoor: true, clouds: 0.8, fog: 0.5, horizon: 'slum', wet: 0.15, ambK: 1.12, stars: 0.2, air: [['dust', 18], ['ember', 8]], note: 'もやの低くたまる路地。裸電球の、とぼしい灯り' },
     club: { indoor: true, amb: [196, 144, 232], torch: '255,110,210', mist: 0.35, sweep: true, air: [['heart', 8]], note: '暗いフロアに、桃色と青の照明がめぐる。床に煙' },
     tavern: { indoor: true, amb: [166, 122, 96], torch: '255,190,110', air: [['dust', 18]], note: 'ランプの琥珀色。煙ったあたたかい空気' },
@@ -89,49 +91,51 @@ export const ATMOS = {
   },
   // ---------------- ステージ 4：夢見の屋敷。扉を開けるたびに、時刻も天気も変わる ----------------
   mansion: {
-    _: { indoor: true, time: 'night', amb: [126, 100, 134] },
-    hall: { indoor: true, time: 'dusk', amb: [136, 106, 138], air: [['dust', 14]], note: '宵の玄関。高窓の残り日と、シャンデリア' },
-    bath: { indoor: true, time: 'night', amb: [160, 124, 150], mist: 0.55, air: [['steam', 9]], note: '月明かりの大浴場。湯気' },
-    shrine: { outdoor: true, time: 'fullMoon', clouds: 0.3, fog: 0.4, horizon: 'none', air: [['leaf', 14], ['firefly', 8]], ambK: 0.86, note: '満月の社。朱の鳥居と石灯籠、散る紅葉' },
-    lab: { indoor: true, time: 'late', amb: [170, 142, 218], air: [['pollen', 14]], note: '夜更けの研究室。大釜の火と、魔法陣の紫' },
-    library: { indoor: true, time: 'golden', amb: [218, 174, 142], air: [['dust', 40]], note: '西日の図書室。金色のほこり' },
-    garden: { outdoor: true, time: 'night', clouds: 0.45, fog: 0.45, horizon: 'none', ambK: 0.95, air: [['firefly', 18], ['petal', 10]], note: '月夜の庭園。夜霧と街灯' },
-    greenhouse: { indoor: true, time: 'morning', amb: [214, 228, 206], rain: 0.5, glassRoof: true, air: [['pollen', 16]], note: '朝の温室。ガラス屋根を伝う、にわか雨と、日の光' },
-    ballroom: { indoor: true, time: 'sunset', amb: [156, 120, 112], air: [['dust', 14], ['heart', 6]], note: '夕焼けの舞踏室。金の燭台と、めぐるスポット' },
-    music: { indoor: true, time: 'dusk', amb: [170, 142, 196], air: [['dust', 12]], note: '宵の音楽室。三日月と、桃色の灯' },
-    chapel: { indoor: true, time: 'golden', amb: [130, 118, 156], air: [['dust', 26]], note: '西日のステンドグラス。色ガラスの光が、床に落ちる' },
-    punish: { indoor: true, time: 'late', amb: [200, 152, 190], rain: 0.3, air: [['drip', 7]], note: '雨の夜更け。鉄格子の、細い光' },
-    kitchen: { indoor: true, time: 'morning', amb: [188, 164, 146], air: [['steam', 5]], note: '朝の厨房。窓の日の光と、かまどの火' },
-    laundry: { indoor: true, time: 'morning', amb: [160, 168, 192], air: [['steam', 5], ['pollen', 8]], note: '晴れた朝の洗濯場。白い光' },
-    portrait: { indoor: true, time: 'late', amb: [168, 130, 152], air: [['dust', 14]], note: '夜更けの回廊。額ごとの、上からの灯り' },
-    clock: { indoor: true, time: 'predawn', amb: [200, 172, 178], air: [['dust', 26]], note: '夜明け前の時計塔。琥珀の灯と、歯車のほこり' },
-    dining: { indoor: true, time: 'dusk', amb: [150, 114, 118], air: [['dust', 10]], note: '晩餐の時刻。卓の燭台' },
-    dorm: { indoor: true, time: 'dusk', amb: [160, 122, 138], air: [['dust', 8]], note: '灯りを落とした寮' },
-    throne: { indoor: true, time: 'fullMoon', amb: [140, 108, 166], air: [['dust', 18], ['heart', 8]], note: '満月の主の間。月の光が、玉座へ何本も' }
+    // 2026-12-31：屋根の上に、その時刻の空と、遠くの景色（horizon）。skyK は空の明るさ（朝の空は、部屋より明るくなりすぎるので下げる）
+    _: { indoor: true, time: 'night', amb: [126, 100, 134], clouds: 0.3, horizon: 'castle' },
+    hall: { indoor: true, time: 'dusk', amb: [136, 106, 138], clouds: 0.4, horizon: 'castle', air: [['dust', 14]], note: '宵の玄関。高窓の残り日と、シャンデリア' },
+    bath: { indoor: true, time: 'night', amb: [160, 124, 150], clouds: 0.4, horizon: 'forest', mist: 0.55, air: [['steam', 9]], note: '月明かりの大浴場。湯気' },
+    shrine: { outdoor: true, time: 'fullMoon', clouds: 0.35, cloudShadow: 0.35, fog: 0.4, horizon: 'pagoda', air: [['petal', 12], ['firefly', 8]], ambK: 0.86, note: '満月の社。朱の鳥居と石灯籠、散る夜桜' },
+    lab: { indoor: true, time: 'late', amb: [170, 142, 218], clouds: 0.3, horizon: 'castle', air: [['pollen', 14]], note: '夜更けの研究室。大釜の火と、魔法陣の紫' },
+    library: { indoor: true, time: 'golden', amb: [218, 174, 142], clouds: 0.45, horizon: 'hills', skyK: 0.86, air: [['dust', 40]], note: '西日の図書室。金色のほこり' },
+    garden: { outdoor: true, time: 'night', clouds: 0.45, cloudShadow: 0.45, fog: 0.45, horizon: 'castle', ambK: 0.95, air: [['firefly', 18], ['petal', 10]], note: '月夜の庭園。夜霧と街灯' },
+    greenhouse: { indoor: true, time: 'morning', amb: [214, 228, 206], clouds: 0.8, horizon: 'forest', skyK: 0.6, rain: 0.5, glassRoof: true, air: [['pollen', 16]], note: '朝の温室。ガラス屋根を伝う、にわか雨と、日の光' },
+    ballroom: { indoor: true, time: 'sunset', amb: [156, 120, 112], clouds: 0.5, horizon: 'hills', skyK: 0.9, air: [['dust', 14], ['heart', 6]], note: '夕焼けの舞踏室。金の燭台と、めぐるスポット' },
+    music: { indoor: true, time: 'dusk', amb: [170, 142, 196], clouds: 0.4, horizon: 'castle', air: [['dust', 12]], note: '宵の音楽室。三日月と、桃色の灯' },
+    chapel: { indoor: true, time: 'golden', amb: [130, 118, 156], clouds: 0.4, horizon: 'hills', skyK: 0.8, air: [['dust', 26]], note: '西日のステンドグラス。色ガラスの光が、床に落ちる' },
+    punish: { indoor: true, time: 'late', amb: [200, 152, 190], clouds: 0.9, horizon: 'castle', rain: 0.3, note: '雨の夜更け。鉄格子の、細い光' },
+    kitchen: { indoor: true, time: 'morning', amb: [188, 164, 146], clouds: 0.35, horizon: 'forest', skyK: 0.62, air: [['steam', 5]], note: '朝の厨房。窓の日の光と、かまどの火' },
+    laundry: { indoor: true, time: 'morning', amb: [160, 168, 192], clouds: 0.3, horizon: 'hills', skyK: 0.62, air: [['steam', 5], ['pollen', 8]], note: '晴れた朝の洗濯場。白い光' },
+    portrait: { indoor: true, time: 'late', amb: [168, 130, 152], clouds: 0.4, horizon: 'castle', air: [['dust', 14]], note: '夜更けの回廊。額ごとの、上からの灯り' },
+    clock: { indoor: true, time: 'predawn', amb: [200, 172, 178], clouds: 0.4, horizon: 'mountain', air: [['dust', 26]], note: '夜明け前の時計塔。琥珀の灯と、歯車のほこり' },
+    dining: { indoor: true, time: 'dusk', amb: [150, 114, 118], clouds: 0.45, horizon: 'castle', air: [['dust', 10]], note: '晩餐の時刻。卓の燭台' },
+    dorm: { indoor: true, time: 'dusk', amb: [160, 122, 138], clouds: 0.35, horizon: 'forest', air: [['dust', 8]], note: '灯りを落とした寮' },
+    throne: { indoor: true, time: 'fullMoon', amb: [140, 108, 166], clouds: 0.35, horizon: 'castle', air: [['dust', 18], ['heart', 8]], note: '満月の主の間。月の光が、玉座へ何本も' }
   },
   // ---------------- ステージ 5：淫魔城。登るほど夜が深まり、最上階で夜明け前 ----------------
   brothel: {
-    _: { indoor: true, amb: [128, 90, 122] },
+    // 2026-12-31：屋根の上に、その時刻の空と、遠くの景色（のぼるほど、山が低く、空が広い）
+    _: { indoor: true, amb: [128, 90, 122], clouds: 0.35, horizon: 'forest' },
     gate: { outdoor: true, clouds: 0.55, fog: 0.4, ambK: 1.12, horizon: 'castle', wet: 0.3, air: [['petal', 14], ['firefly', 8]], note: '雨上がりの宵。城の窓の灯りと、低い霧' },
-    servants: { indoor: true, amb: [186, 156, 158], torch: '255,178,150', lamp: '255,200,170', air: [['steam', 6]], note: '使用人の区画。洗い場の湯気と、ランプ' },
-    academy: { indoor: true, amb: [142, 146, 214], torch: '206,176,255', lamp: '214,200,255', air: [['dust', 24]], note: '月夜の学び舎。高窓の月明かり' },
-    greatHall: { indoor: true, amb: [188, 146, 130], torch: '255,186,130', lamp: '255,208,146', air: [['dust', 14], ['heart', 6]], note: '宴の大広間。大シャンデリアの金色' },
-    gallery: { indoor: true, amb: [190, 154, 158], torch: '255,190,140', lamp: '255,206,160', air: [['dust', 20]], note: '楽士の桟敷。舞台の色の光' },
-    milkery: { indoor: true, amb: [172, 122, 160], torch: '255,150,214', lamp: '255,180,226', beam: '255,190,226', air: [['drip', 6]], note: '搾精場。格子窓の細い光と、桃色に光る雫' },
-    overlook: { indoor: true, amb: [194, 134, 164], torch: '255,140,180', lamp: '255,170,190', mist: 0.45, air: [['heart', 10]], note: 'お香のもやがたなびく桟敷' },
-    corridor: { indoor: true, amb: [178, 110, 128], torch: '255,120,136', lamp: '255,150,160', air: [['heart', 8]], note: '紅い月の光の差す、寝室の廊下' },
-    mirrorHall: { indoor: true, amb: [156, 160, 222], torch: '206,190,255', lamp: '214,214,255', air: [['dust', 18]], note: '魔鏡が月の光を返す、冷たい明るさ' },
-    throne: { indoor: true, amb: [198, 148, 176], torch: '255,160,180', lamp: '255,196,196', beam: '255,186,214', air: [['heart', 12], ['dust', 14]], note: '夜明け前。長い夜の終わりの、桃色の光' }
+    servants: { indoor: true, amb: [186, 156, 158], clouds: 0.5, horizon: 'forest', torch: '255,178,150', lamp: '255,200,170', air: [['steam', 6]], note: '使用人の区画。洗い場の湯気と、ランプ' },
+    academy: { indoor: true, amb: [142, 146, 214], clouds: 0.25, horizon: 'forest', torch: '206,176,255', lamp: '214,200,255', air: [['dust', 24]], note: '月夜の学び舎。高窓の月明かり' },
+    greatHall: { indoor: true, amb: [188, 146, 130], clouds: 0.35, horizon: 'hills', torch: '255,186,130', lamp: '255,208,146', air: [['dust', 14], ['heart', 6]], note: '宴の大広間。大シャンデリアの金色' },
+    gallery: { indoor: true, amb: [190, 154, 158], clouds: 0.35, horizon: 'hills', torch: '255,190,140', lamp: '255,206,160', air: [['dust', 20]], note: '楽士の桟敷。舞台の色の光' },
+    milkery: { indoor: true, amb: [172, 122, 160], clouds: 0.6, horizon: 'forest', torch: '255,150,214', lamp: '255,180,226', beam: '255,190,226', note: '搾精場。格子窓の細い光と、桃色に光る雫' },
+    overlook: { indoor: true, amb: [194, 134, 164], clouds: 0.4, horizon: 'mountain', torch: '255,140,180', lamp: '255,170,190', mist: 0.45, air: [['heart', 10]], note: 'お香のもやがたなびく桟敷' },
+    corridor: { indoor: true, amb: [178, 110, 128], clouds: 0.3, horizon: 'mountain', torch: '255,120,136', lamp: '255,150,160', air: [['heart', 8]], note: '紅い月の光の差す、寝室の廊下' },
+    mirrorHall: { indoor: true, amb: [156, 160, 222], clouds: 0.25, horizon: 'mountain', torch: '206,190,255', lamp: '214,214,255', air: [['dust', 18]], note: '魔鏡が月の光を返す、冷たい明るさ' },
+    throne: { indoor: true, amb: [198, 148, 176], clouds: 0.35, horizon: 'mountain', torch: '255,160,180', lamp: '255,196,196', beam: '255,186,214', air: [['heart', 12], ['dust', 14]], note: '夜明け前。長い夜の終わりの、桃色の光' }
   },
   // ---------------- 東洋の町：夕暮れに着き、満月の楼閣で終わる ----------------
   east: {
     _: { outdoor: true, clouds: 0.35, horizon: 'oldtown', air: [['petal', 10]] },
     onsen: { outdoor: true, clouds: 0.4, fog: 0.55, horizon: 'mountain', wet: 0.3, air: [['steam', 10], ['leaf', 8]], note: '湯けむりの温泉街。山の稜線に日が沈む' },
     inn: { indoor: true, amb: [196, 158, 132], torch: '255,206,150', air: [['dust', 10]], note: '行灯のともる座敷。障子ごしの、やわらかい光' },
-    apothecary: { outdoor: true, clouds: 0.6, fog: 0.35, horizon: 'oldtown', air: [['pollen', 14], ['ember', 6]], note: '薬種の匂う路地。煎じ薬の湯気と、軒の提灯' },
+    apothecary: { outdoor: true, clouds: 0.6, fog: 0.35, horizon: 'oldtown', wet: 0.2, air: [['pollen', 14], ['ember', 6]], note: '薬種の匂う路地。煎じ薬の湯気と、軒の提灯' },
     sakura: { outdoor: true, clouds: 0.2, wind: 0.8, horizon: 'oldtown', air: [['petal', 40]], note: '夜桜の道。提灯に照らされた花吹雪' },
-    lakeside: { outdoor: true, clouds: 0.3, fog: 0.5, horizon: 'lake', air: [['firefly', 24]], note: '湖の霧と、水面の光の道。蛍' },
-    pavilion: { outdoor: true, time: 'fullMoon', clouds: 0.2, horizon: 'pagoda', air: [['petal', 20], ['heart', 6]], note: '満月の楼閣。参道の灯籠' }
+    lakeside: { outdoor: true, clouds: 0.3, fog: 0.5, horizon: 'lake', farLights: 7, air: [['firefly', 24]], note: '湖の霧と、水面の光の道。蛍。向こう岸に、小さな灯り' },
+    pavilion: { outdoor: true, time: 'fullMoon', clouds: 0.2, horizon: 'pagoda', wet: 0.3, air: [['petal', 20], ['heart', 6]], note: '満月の楼閣。参道の灯籠' }
   },
   // ---------------- サキュバス学園：放課後の西日から、残照の生徒会室へ ----------------
   academy: {
@@ -142,7 +146,7 @@ export const ATMOS = {
     poolBeach: { outdoor: true, clouds: 0.45, horizon: 'sea', wet: 0.4, air: [['pollen', 10]], note: '海の夕日。水面に、光の道' },
     canteen: { indoor: true, amb: [184, 148, 126], air: [['steam', 5], ['dust', 10]], note: '夕方の食堂。湯気と、西日' },
     bookMusic: { indoor: true, amb: [200, 162, 158], air: [['dust', 30]], note: '図書室と音楽室。静かな西日と、ほこり' },
-    dormShrine: { outdoor: true, clouds: 0.3, fog: 0.3, horizon: 'campus', air: [['leaf', 14], ['firefly', 6]], note: '寮の灯りがともるころ。社へ続く石段' },
+    dormShrine: { outdoor: true, clouds: 0.3, fog: 0.3, horizon: 'campus', air: [['petal', 9], ['leaf', 5], ['firefly', 6, ['sunset', 'dusk']]], note: '寮の灯りがともるころ。社へ続く石段' },
     councilRoom: { indoor: true, amb: [176, 134, 150], air: [['dust', 18], ['heart', 6]], note: '日が沈んだあとの生徒会室。残照と、机のランプ' }
   },
   // ---------------- 花ひらく水の都：月の夜の、水に浮かぶ白い都 ----------------
@@ -153,7 +157,7 @@ export const ATMOS = {
     floatMarket: { outdoor: true, clouds: 0.3, horizon: 'lagoon', ambK: 1.16, air: [['petal', 8], ['ember', 4]], note: '舟の屋台の灯りが、水に映る' },
     canalRow: { outdoor: true, clouds: 0.3, horizon: 'lagoon', ambK: 1.12, air: [['petal', 12]], note: '白と桃色の家。窓の灯りと、窓辺の花' },
     fountainCourt: { outdoor: true, clouds: 0.15, horizon: 'lagoon', ambK: 1.14, wet: 0.15, air: [['petal', 14]], note: '噴水のしぶきに、月の光' },
-    glassHouse: { outdoor: true, clouds: 0.1, fog: 0.2, horizon: 'lagoon', ambK: 1.12, air: [['pollen', 18], ['petal', 8]], note: 'ガラスごしの月。花のかおりの霧' },
+    glassHouse: { outdoor: true, clouds: 0.1, fog: 0.2, horizon: 'lagoon', ambK: 1.12, glassRoof: true, air: [['pollen', 18], ['petal', 8]], note: 'ガラスごしの月。花のかおりの霧' },
     boatInn: { outdoor: true, clouds: 0.3, fog: 0.25, horizon: 'lagoon', ambK: 1.12, air: [['firefly', 14]], note: '舟の灯りと、川霧' },
     moonPalace: { outdoor: true, time: 'fullMoon', clouds: 0.12, horizon: 'lagoon', ambK: 1.1, air: [['petal', 22], ['heart', 5]], note: '満月の池。向こう岸の、白い御殿' }
   }
@@ -163,6 +167,7 @@ export const ATMOS = {
 export function atmosKeyOf(map) {
   if (!map) return null;
   if (map.look === 'isle') return ['isle', '_'];
+  if (map.camp) return ['isle', 'gallery'];
   if (map.mansionLook) return ['mansion', map.mansionLook];
   if (map.castleLook) return ['brothel', map.castleLook];
   const st = map.stageId === 'castle' ? 'brothel' : map.stageId;
@@ -189,6 +194,8 @@ export function atmosSpecOf(map, floor = 1) {
   const mix = (a, b, k) => { const p = a.split(',').map(Number); const q = b.split(',').map(Number); return p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(','); };
   const pk = M.pink ? ISLE_PINK[Math.max(0, Math.min(ISLE_PINK.length - 1, map.camp?.invasion ?? 0))] : 0;   // 拠点の浸食（2026-12-28）
   if (pk > 0) amb.forEach((v, i) => { amb[i] = Math.round(v + (M.pink.amb[i] - v) * pk); });
+  const md = map.camp?.mood;   // ボス戦の前のセーフティルーム（2026-12-30。data/havens.js）：ステージごとの光
+  if (md) amb.splice(0, 3, ...md.light.amb);
   return {
     stage: st, id, time, ...Tm, ...M, amb,
     outdoor: Boolean(M.outdoor), indoor: Boolean(M.indoor),
@@ -196,7 +203,9 @@ export function atmosSpecOf(map, floor = 1) {
     stars: M.stars ?? Tm.stars * (1 - Math.max(0, cl - 0.35)),
     shadow: Tm.shadow * (1 - 0.75 * Math.max(0, cl - 0.5) * 2 * (M.rain ? 1 : 0.6)),
     beam: M.beam ?? mix(Tm.key, '214,222,255', mixK),
-    air: M.air ?? [],
-    ...(pk > 0 ? { key: mix(Tm.key, M.pink.key, pk), haze: mix(Tm.haze, M.pink.haze, pk), beam: mix(Tm.key, M.pink.key, pk), air: [...M.air, ['heart', Math.round(16 * pk)]].filter(([, n]) => n > 0) } : null)
+    air: (M.air ?? []).filter(([, , when]) => !when || when.includes(time))   // 3 つめ：その時刻にだけ舞う（学園の寮の蛍。2026-12-31）
+      .map((q) => (q[0] === 'firefly' ? [q[0], Math.round(q[1] * Math.min(1, Tm.stars * 2.2))] : q)).filter(([, n]) => n > 0),   // 蛍は、暗くなってから（2026-12-31：西日の湖にも 24 匹が、白い玉になって浮いていた）
+    ...(pk > 0 ? { key: mix(Tm.key, M.pink.key, pk), haze: mix(Tm.haze, M.pink.haze, pk), beam: mix(Tm.key, M.pink.key, pk), air: [...M.air, ['heart', Math.round(16 * pk)]].filter(([, n]) => n > 0) } : null),
+    ...(md ? { key: md.light.key, haze: md.light.haze, beam: md.light.key, air: md.air } : null)
   };
 }

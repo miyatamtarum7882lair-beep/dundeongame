@@ -6,6 +6,7 @@ import { lampBloom } from './lens.js';   // 遠くのピントぼけ・灯りの
 import { loadSpriteSheet } from './spriteSheet.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { heightK } from '../data/spriteBody.js';
+import { underMask } from '../dungeon/levels.js';
 import { viewZoom } from './viewZoom.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { gardenFogCache } from './view/castleAir.js';
@@ -153,8 +154,26 @@ export class DungeonView {
     try { this.drawFrame(g, exp, shake); } finally { back?.(); }
   }
 
+  /**
+   * 地上にいるあいだは、掘った地下（入口の段のほか）を、まだ見ていない所として描く（2026-12-31）。返り値：もとに戻す関数（地下が無い・地下にいるときは null）
+   *   前は、いちど下りたことのある地下の床・壁が、地上の床の上に切れはしのまま出ていた。まだ見ていない地下は、真っ黒な穴に見えた
+   */
+  hideUnder(map) {
+    const U = (this.cellarK ?? 0) < 0.02 ? underMask(map) : null;
+    if (!U) return null;
+    const keep = [];
+    for (const i of U.cells) if (map.explored[i] || map.visible[i]) { keep.push(i, map.explored[i], map.visible[i]); map.explored[i] = 0; map.visible[i] = 0; }
+    map.roofed = U.mask;   // 景色（ui/voidScenery.js）：岩としてふさぐ
+    return () => { map.roofed = null; for (let k = 0; k < keep.length; k += 3) { map.explored[keep[k]] = keep[k + 1]; map.visible[keep[k]] = keep[k + 2]; } };
+  }
+
   drawFrame(g, exp, shake) {
     const F = this.beginFrame(g, exp, shake);
+    const back = this.hideUnder(exp.map);
+    try { this.paintFrame(F, g, exp); } finally { back?.(); }
+  }
+
+  paintFrame(F, g, exp) {
     this.drawFloorLayer(F);
     g.save();
     if (viewZoom.k !== 1) { g.translate(viewZoom.cx, viewZoom.cy); g.scale(viewZoom.k, viewZoom.k); g.translate(-viewZoom.cx, -viewZoom.cy); }

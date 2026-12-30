@@ -1,12 +1,13 @@
 // File: src/dungeon/explore/fixtures.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢）
+import { shuffle } from '../../core/util.js';
 import { bfsDistances } from '../gridMath.js';
 import { stageCfg } from '../../data/stages.js';
 import { isShooter } from '../../data/girlShots.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { charmAttrsOf } from '../../data/charmAttrs.js';
 import { ALTAR_ATTRS } from '../../battle/combatPartAltar.js';
-import { TILE, DECO } from '../tiles.js';
+import { TILE } from '../tiles.js';
 
 /** 階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢） */
 export const fixtureMethods = {
@@ -19,7 +20,7 @@ export const fixtureMethods = {
     if (run.stageId !== 'district' || floor < (this.dcfg.floorsPerDungeon ?? Infinity)) return [];
     if (this.hero) this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, this.hero.tx, this.hero.ty);
     // 3 種類から、tables 台（くじ）
-    const all = [['casinoSlot', 'スロットの台'], ['casinoRoulette', 'ルーレットの台'], ['casinoHighLow', 'ハイ＆ローの台']].sort(() => Math.random() - 0.5);
+    const all = shuffle([['casinoSlot', 'スロットの台'], ['casinoRoulette', 'ルーレットの台'], ['casinoHighLow', 'ハイ＆ローの台']], Math.random);
     const kinds = all.slice(0, stageCfg(this.B, run.stageId).casino?.tables ?? 3);
     const cells = [];
     for (let y = 1; y < this.map.h - 1; y++) for (let x = 1; x < this.map.w - 1; x++) {
@@ -64,7 +65,7 @@ export const fixtureMethods = {
     const inDoorRoom = (u) => doorRooms.some((r) => u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
     for (const d of gen.relief.daises ?? []) {
       if (Math.random() >= (S.chance ?? 0.75)) continue;
-      const spots = d.perch.filter((p) => !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 5).sort(() => Math.random() - 0.5);
+      const spots = shuffle(d.perch.filter((p) => !this.unitAt(p.x, p.y) && Math.max(Math.abs(p.x - gen.start.x), Math.abs(p.y - gen.start.y)) >= 5), Math.random);
       const n = (S.min ?? 1) + Math.floor(Math.random() * ((S.max ?? 2) - (S.min ?? 1) + 1));
       for (const p of spots.slice(0, n)) {
         // その階にいる、遠くから撃てる子を台へ（階の子の数は変えない）。いなければ、新しく
@@ -119,7 +120,7 @@ export const fixtureMethods = {
     this.prisonCells = gen.cells ?? [];   // 地下室の牢も入る（はじめは空）
     const T = stageCfg(this.B, this.save.currentRun.stageId)?.terrains?.prison;
     if (gen.terrain !== 'prison' || !T || !this.prisonCells.length) return;
-    const closed = this.prisonCells.filter((c) => !c.open).sort(() => Math.random() - 0.5);
+    const closed = shuffle(this.prisonCells.filter((c) => !c.open), Math.random);
     const n = Math.min(closed.length, T.prisoners.min + Math.floor(Math.random() * (T.prisoners.max - T.prisoners.min + 1)));
     for (const c of closed.slice(0, n)) {
       const p = c.inside.find((q) => !this.unitAt(q.x, q.y));
@@ -137,20 +138,16 @@ export const fixtureMethods = {
     const bm = gen.relief?.basement;   // 地下室（2026-12-02）：あれば、必ずそのまん中に
     if (C && bm) {
       this.combat.emit('log', 'girlNote', { text: bm.note ?? 'この階には地下室がある……細い階段の下から、捧げの泉の水音と、牢の鎖の音が聞こえる' });   // 地下の種類ごと（2026-12-18）
+      const u = this.unitAt(bm.cx, bm.cy);   // 先に来ていた子・冒険者は、となりへ（2026-12-31）
+      if (u && u !== this.hero) { const p = this.freeNear(bm.cx, bm.cy); u.tx = u.fromX = p.x; u.ty = u.fromY = p.y; }
       return { x: bm.cx, y: bm.cy, offered: 0, basement: true };
     }
     if (!C || Math.random() >= (C.chance ?? 0)) return null;
-    const st = this.map.stairs;
     const rooms = (gen.rooms ?? []).filter((r) => r.w >= 3 && r.h >= 3 && !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
-    for (const r of rooms.sort(() => Math.random() - 0.5)) {
-      const x = r.x + Math.floor(r.w / 2);
-      const y = r.y + Math.floor(r.h / 2);
-      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
-      if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
-      const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）
-      if (m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) continue;
-      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、置かない
-      return { x, y, offered: 0 };
+    for (const r of shuffle(rooms, Math.random)) {
+      const m = this.merchant;   // 2026-12-01：行商ちゃんの店と重ならない（2 マスあける）・2026-12-19：奥の床を閉じこめる所には、置かない
+      const p = this.roomSpot(r, (x, y) => this.propSpot(x, y) && !(m && Math.max(Math.abs(m.tx - x), Math.abs(m.ty - y)) <= 2) && !this.sealsFloor(x, y));
+      if (p) return { ...p, offered: 0 };
     }
     return null;
   },
@@ -172,22 +169,18 @@ export const fixtureMethods = {
     }
     const inStart = (r) => gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h;
     const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !r.noFixture && !inStart(r));
-    const st = this.map.stairs;
     const out = [];
     const ok = (x, y) => {
-      if (this.map.tileAt(x, y) !== TILE.FLOOR || !this.walk(x, y) || this.unitAt(x, y)) return false;
-      if (this.map.deco?.[y * this.map.w + x] === DECO.STEPS) return false;
-      if (this.specialTiles.some((t) => t.x === x && t.y === y) || this.pickups?.some((p) => p.x === x && p.y === y)) return false;
-      if (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1) return false;
+      if (!this.propSpot(x, y)) return false;
       const far = (o, d) => !o || Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) > d;
       if (!far(this.fountain, 2) || !far(this.merchant && { x: this.merchant.tx, y: this.merchant.ty }, 2)) return false;
       return out.every((a) => far(a, 6));
     };
-    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+    for (const r of shuffle(rooms, Math.random)) {
       if (out.length >= kinds.length) break;
       const cands = [];
       for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (ok(x, y)) cands.push({ x, y, d: Math.abs(x - (r.x + r.w / 2)) + Math.abs(y - (r.y + r.h / 2)) });
-      const c = cands.sort((a, b) => a.d - b.d)[0];
+      const c = cands.sort((a, b) => a.d - b.d).find((p) => !this.sealsFloor(p.x, p.y));   // 台へ上がる 1 本道のまん中にも、置かない（2026-12-31）
       if (c) out.push({ x: c.x, y: c.y, attr: kinds[out.length], offered: 0 });
     }
     if (out.length) this.combat.emit('log', 'girlNote', { text: `この階には、${out.map((a) => this.combat.altarLook?.(a.attr)?.label ?? a.attr).join('と')}がある……その部位の子に、運ばれるかもしれない` });
@@ -200,16 +193,12 @@ export const fixtureMethods = {
     if (!S || Math.random() >= (S.chance ?? 0)) return [];
     const n = 1 + Math.floor(Math.random() * (S.max ?? 1));
     const rooms = (gen.rooms ?? []).filter((r) => r.w >= 4 && r.h >= 4 && !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
-    const st = this.map.stairs;
     const out = [];
-    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+    for (const r of shuffle(rooms, Math.random)) {
       if (out.length >= n) break;
       const x = r.x + 1 + Math.floor(Math.random() * (r.w - 2));
       const y = r.y + 1 + Math.floor(Math.random() * (r.h - 2));
-      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
-      if (this.pickups?.some((p) => p.x === x && p.y === y) || (st && Math.max(Math.abs(st.x - x), Math.abs(st.y - y)) <= 1)) continue;
-      if (this.fountain && this.fountain.x === x && this.fountain.y === y) continue;
-      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、立てない
+      if (!this.propSpot(x, y) || this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、立てない
       const u = this.spawn({ kind: 'prop', speciesId: 'kissStatue', name: '口づけの像', spriteId: null, color: '#ff4f7a' }, x, y);
       u.prop = { kind: 'kissStatue', kissStatue: true, hp: S.hp ?? 3, t: Math.random() * (S.every ?? 2.4), aim: null };
       out.push(u);
@@ -219,7 +208,7 @@ export const fixtureMethods = {
 
   /** 置き物（部位の祭壇・捧げの泉・置き物・行商ちゃん）のマスか、置き物を置かない部屋（noFixture）の中か。床の罠を置かない所（2026-12-22：あとから置く罠も、ここで避ける） */
   fixtureAt(x, y) {
-    if ((this.partAltars ?? []).some((a) => a.x === x && a.y === y)) return true;
+    if ((this.partAltars ?? []).some((a) => a.x === x && a.y === y) || (this.specialTiles ?? []).some((t) => t.kind === 'altar' && t.x === x && t.y === y)) return true;
     if (this.fountain && this.fountain.x === x && this.fountain.y === y) return true;
     if (this.units.some((u) => (u.kind === 'prop' || u.kind === 'npc') && u.tx === x && u.ty === y)) return true;
     return (this.bareRooms ?? []).some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -229,11 +218,10 @@ export const fixtureMethods = {
   placeAltar(gen) {
     if (Math.random() >= (this.B.altar?.chance ?? 0)) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.noFixture && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
-    for (const r of rooms.sort(() => Math.random() - 0.5)) {
+    for (const r of shuffle(rooms, Math.random)) {
       const x = r.x + Math.floor(r.w / 2);
       const y = r.y + 1 + Math.floor(Math.random() * Math.max(1, r.h - 2));
-      if (this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y) || this.specialTiles.some((t) => t.x === x && t.y === y)) continue;
-      if (this.pickups?.some((p) => p.x === x && p.y === y)) continue;
+      if (!this.propSpot(x, y) || this.sealsFloor(x, y)) continue;
       const tile = { x, y, kind: 'altar' };
       this.specialTiles.push(tile);
       return tile;

@@ -91,7 +91,7 @@ export const RELIEF_DRESS = {
   'city:poolBeach': { pier: pier('tile', '#9fd8e0', '#e8fbff', '#4a94a4', '#ffffff'), niche: niche(['buoy', 'towels'], { step: 2, a: '#ff7a9a' }), plinth: '#e6f2f4', rail: rail('pipe', '#f0f6fa', { cap: 'flat', a: '#5ac0d8' }), rim: rim('low', '#f0f6fa', { h: 13 }), corner: 'none' },
   'city:canteen': { pier: pier('timber', '#c08a54', '#ecc08a', '#63401e', '#ff9cb0'), niche: niche(['bottles', 'menu'], { step: 2 }), plinth: '#8e6238', rail: rail('post', '#e0b076', { cap: 'ball', p: '#c08a54' }), rim: rim('low', '#e0b076', { h: 13 }), lamp: '255,206,150', corner: 'pot' },
   'city:bookMusic': { pier: pier('timber', '#5a3426', '#94604a', '#26130c', '#d8b060', { every: 2 }), niche: niche(['books', 'lyre'], { step: 2, a: '#e0ba66' }), plinth: '#45271c', rail: rail('post', '#8a5638', { cap: 'lamp', p: '#5a3426', a: GOLD }), rim: rim('low', '#8a5638', { h: 13 }), lamp: '255,206,140', corner: 'ball' },
-  'city:dormShrine': { niche: niche(['lanternHole', 'roots'], { step: 3, glow: '255,190,130' }), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#5f9648', { a: '#ffc0dc', bloom: true }), lamp: '255,190,130', corner: 'lantern' },
+  'city:dormShrine': { niche: niche(['lanternHole', 'vine'], { step: 3, glow: '255,190,130' }), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#5f9648', { a: '#ffc0dc', bloom: true }), lamp: '255,190,130', corner: 'lantern' },
   'city:councilRoom': { pier: pier('timber', '#5a3024', '#94584a', '#26100c', '#e2b456', { every: 2 }), niche: niche('crest'), plinth: '#7a4a38', rail: rail('velvet', '#e2b456', { a: '#a81e3c' }), rim: rim('low', '#8a5638', { h: 12 }), corner: 'heart' },
 
 };

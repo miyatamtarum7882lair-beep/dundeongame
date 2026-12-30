@@ -3,6 +3,8 @@
 //   二段の台座（薄桃色の大理石）→ 背の高い柱（金の帯）→ 上に、ハートを抱いた大きな唇。奥ほど小さい
 //   構えているあいだ：唇が赤く光り、足もとに桃色の光が広がる。ひびは、柱の手前の面に入る
 import { drawBox } from './district3d.js';
+import { putPropLabel, textLabel } from './propLabels.js';
+import { viewZoom } from './viewZoom.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 
@@ -65,7 +67,7 @@ export function drawKissStatuePersp(g, P, u, cx, cy, T, time, { lift = 0, visibl
   g.ellipse(base.x + 4 * base.s, base.y + 2 * base.s, T * 0.5 * base.s, T * 0.16 * base.s, 0, 0, Math.PI * 2);
   g.fill();
   if (aiming) {
-    const k = 0.6 + 0.4 * Math.sin(time * 14);
+    const k = 0.7 + 0.3 * Math.sin(time * 3.2);   // ゆっくり脈打つ（2026-12-31：1 秒に 2 回を超えて、またたいていた）
     const gl = g.createRadialGradient(base.x, base.y, 2, base.x, base.y, T * 1.2 * base.s);
     gl.addColorStop(0, `rgba(255,60,120,${(0.45 * k).toFixed(3)})`);
     gl.addColorStop(1, 'rgba(255,60,120,0)');
@@ -116,7 +118,7 @@ export function drawKissStatuePersp(g, P, u, cx, cy, T, time, { lift = 0, visibl
   g.strokeStyle = '#b8879f';
   g.lineWidth = Math.max(1, 1.5 * s);
   g.stroke();
-  const lp = aiming ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
+  const lp = aiming ? 0.5 + 0.5 * Math.sin(time * 3.2) : 0;
   g.fillStyle = aiming ? `rgb(255,${Math.round(45 + 40 * lp)},${Math.round(106 + 30 * lp)})` : '#d97796';
   if (aiming) { g.shadowColor = '#ff2d6a'; g.shadowBlur = 16 * s; }
   lipsPath(g, top.x, top.y + 2 * s, (aiming ? 30 + 3 * lp : 28) * s);
@@ -125,16 +127,9 @@ export function drawKissStatuePersp(g, P, u, cx, cy, T, time, { lift = 0, visibl
   g.strokeStyle = 'rgba(255,240,246,0.8)';
   g.lineWidth = Math.max(1, 1.2 * s);
   g.beginPath(); g.moveTo(top.x - 11 * s, top.y + 2 * s); g.lineTo(top.x + 11 * s, top.y + 2 * s); g.stroke();
-  // 名札
-  if (visible) {
-    g.font = `bold ${Math.max(8, Math.round(12 * base.s))}px sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(60,0,40,0.8)';
-    g.strokeText('口づけの像', base.x, base.y + 14 * base.s);
-    g.fillStyle = '#ffd6ec';
-    g.fillText('口づけの像', base.x, base.y + 14 * base.s);
-  }
   g.restore();
+  if (visible) {   // 名札：マップの物と体のあとに（ui/propLabels.js。2026-12-31）
+    const at = viewZoom.zoomOnly({ x: base.x, y: base.y + 14 * base.s });
+    putPropLabel({ x: at.x, y: at.y, s: Math.max(0.7, base.s * viewZoom.k), w: 70, h: 15, paint: textLabel('口づけの像', 'bold 12px sans-serif') });
+  }
 }

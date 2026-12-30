@@ -126,7 +126,7 @@ function laundryWallFace(T, WH, v) {
         g.fillRect(T * 0.57 + k * 10, top + 20, 8, 8);
       }
       heart(g, T * 0.74, top + 42, 4, 'rgba(255,111,174,0.6)');
-    } else {
+    } else if (v === 2) {
       // 壁の釘に掛けた、桃色のリボンと、干し籠
       g.strokeStyle = '#8a6a48';
       g.lineWidth = 2;
@@ -152,8 +152,8 @@ function laundryCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-export function laundryWallArt(T, WH, x, y) {
-  return { face: laundryWallFace(T, WH, (x + y * 2) % 3), cap: laundryCap(T) };
+export function laundryWallArt(T, WH, x, y, bare = 0) {
+  return { face: laundryWallFace(T, WH, bare ? 3 : (x + y * 2) % 3), cap: laundryCap(T) };
 }
 
 // ---------------- 干したシーツ（立体。マスごと。となりとつながる）----------------

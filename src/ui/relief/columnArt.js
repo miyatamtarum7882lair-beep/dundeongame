@@ -255,7 +255,11 @@ const LINKS = {
     g.restore();
     g.save(); archPath(g, W, H, p.r, L.kind === 'point', y0); g.lineWidth = 2.6; g.strokeStyle = L.gold ? p.a : p.l; g.stroke(); g.restore();
     cutArch(g, W, H, p.r, L.kind === 'point', y0);
-    if (L.open) { g.save(); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const s of [0.13, 0.87]) { g.beginPath(); g.arc(W * s, H * 0.42, Math.min(W * 0.075, H * 0.18), 0, Math.PI * 2); g.fill(); } g.restore(); }
+    if (L.open) {   // 三角の所の、小さな丸い抜き（2026-12-31：前は大きく低い所にあって、アーチの脚に空いた穴に見えた）
+      const at = [0.06, 0.94].map((s) => [W * s, H * 0.3]), R = Math.min(W * 0.034, H * 0.1, 7);
+      g.save(); g.lineWidth = 3; g.strokeStyle = mix(b, p.d, 0.35); for (const [x, y] of at) { g.beginPath(); g.arc(x, y, R + 1.6, 0, Math.PI * 2); g.stroke(); }
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; for (const [x, y] of at) { g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill(); } g.restore();
+    }
     box(g, L.gold ? p.a : b, 0, 0, W, 6); box(g, 'rgba(255,255,255,0.42)', 0, 0, W, 1.4); box(g, `${INK}0.44)`, 0, 6, W, 2);
     g.fillStyle = mix(b, '#ffffff', 0.12); g.beginPath(); g.moveTo(W / 2 - 9, 1); g.lineTo(W / 2 + 9, 1); g.lineTo(W / 2 + 6, y0 + 5); g.lineTo(W / 2 - 6, y0 + 5); g.fill();
     g.strokeStyle = `${INK}0.45)`; g.lineWidth = 1; g.stroke(); g.fillStyle = PINK; smallHeart(g, W / 2, 9.4, 4.6);

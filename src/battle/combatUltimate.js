@@ -49,7 +49,7 @@ export const ultimateMethods = {
     const bindId = ENEMIES_BY_ID[e.speciesId]?.bindSkills?.find((id) => SKILL_DEFS[id]);
     if (bindId && Math.random() < U.bindChance && this.exp.units.includes(e)) {
       this.later(1.0, () => {
-        if (this.bound || this.defeated || !this.exp.units.includes(e)) return;
+        if (this.bound || this.defeated || !this.exp.units.includes(e) || this.escapeInvulnTurns > 0 || e.bindImmune) return;
         if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1) this.pullToward(e, true);
         if (chebyshev(e.tx, e.ty, this.exp.hero.tx, this.exp.hero.ty) > 1) return;
         const L = ENEMY_DIALOGUE[e.speciesId]?.lines;

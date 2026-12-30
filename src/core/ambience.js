@@ -29,7 +29,7 @@ export class AmbiencePlayer {
     this.duck = 1;
     this.driftT = 0;
     this.placeT = 0;
-    this.place = null;   // { bed(id), shot(id, rand) } → { pan, k, lp } | null
+    this.place = null;   // { bed(id, bed), shot(id, rand) } → { pan, k, lp } | null・under() → 地下にどれだけ下りているか（0〜1）
   }
 
   /** 場面を替える（data/ambience.js の ambienceOf。null なら、静かに消える） */
@@ -111,10 +111,11 @@ export class AmbiencePlayer {
 
   /** 流し続ける音を、いまの場所に合わせる（now：始めたところなので、すべらせずに置く） */
   placeBed(b, bed, now = false) {
-    const at = this.place?.bed(b.id) ?? null, P = this.C.place, t = this.audio.ctx.currentTime;
-    const k = at?.k ?? 1, pan = at?.pan ?? 0, lp = Math.min(b.lp ?? OPEN_HZ, at?.lp ?? OPEN_HZ);
+    const at = this.place?.bed(b.id, b) ?? null, P = this.C.place, t = this.audio.ctx.currentTime;
+    const u = b.deep ? this.place?.under?.() ?? 0 : 0, deep = b.deep ? b.deep[0] + (b.deep[1] - b.deep[0]) * u : 1;   // 地下の音（2026-12-31）：下りるにつれて入り、上がると消える
+    const k = (at?.k ?? 1) * deep, pan = at?.pan ?? 0, lp = Math.min(b.lp ?? OPEN_HZ, at?.lp ?? OPEN_HZ);
     const was = bed.at;
-    if (!at && !was) return;
+    if (!at && !was && deep === 1) return;
     if (was && Math.abs(was.k - k) < 0.01 && Math.abs(was.pan - pan) < 0.01 && Math.abs(was.lp - lp) < 60) return;   // ほとんど動いていない
     bed.at = { k, pan, lp };
     const sec = now ? 0.01 : P.glideSec;
@@ -158,7 +159,7 @@ export class AmbiencePlayer {
   /**
    * 毎フレーム。duck：0〜1（拘束中・メニュー中は小さく。0 で無音）
    * @param {number} dt
-   * @param {{ duck?: number, place?: { bed: (id: string) => object|null, shot: (id: string, rand: () => number) => object|null }|null }} [o] place：音の出どころ
+   * @param {{ duck?: number, place?: { bed: (id: string, b: object) => object|null, shot: (id: string, rand: () => number) => object|null, under?: () => number }|null }} [o] place：音の出どころ
    */
   update(dt, { duck = 1, place = null } = {}) {
     const { ctx } = this.audio;

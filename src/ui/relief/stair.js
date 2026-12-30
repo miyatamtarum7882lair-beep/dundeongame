@@ -17,8 +17,9 @@ const D = 16;   // 踏み面の絵の奥行き
  * 階段 1 マス。RH：1 段（高さ 1）の px／sd：stairAt の { top, bot, dx, dy }／st：reliefStyleOf の作り
  *   low：{ w, e, s } となりの床の高さ（px。壁なら null：その横の面は見えない）
  *   run：{ l, r } 左右（段の向きの左右。南北の段は西・東、東西の段は北・南）に、同じ段が続くか／wall：{ l, r } 左右の、となりの高さ（px。壁なら Infinity）
+ *   rim：下りる段の、手前のふちまで（ワールドの量。view/pitRim.js）
  */
-export function stairGL(P, x0, y0, T, RH, sd, st, { low, run, wall, v = 0, alpha = 1, tint = FLAT, noClip = false }) {
+export function stairGL(P, x0, y0, T, RH, sd, st, { low, run, wall, v = 0, alpha = 1, tint = FLAT, noClip = false, rim = 0 }) {
   const hi = sd.top * RH, lo = sd.bot * RH;
   const N = hi - lo > RH * 1.5 ? 6 : 4;
   const rise = (hi - lo) / N;
@@ -36,7 +37,7 @@ export function stairGL(P, x0, y0, T, RH, sd, st, { low, run, wall, v = 0, alpha
   for (let k = 0; k < N; k++) order.push(k);   // k = 0：いちばん高い段
   if (sd.dy === -1) order.reverse();   // 奥から手前へ
   else if (sd.dx) { const mid = (k) => (sd.dx === 1 ? x0 + (k + 0.5) * step : x0 + T - (k + 0.5) * step); order.sort((a, b) => Math.abs(mid(b) - P.tx) - Math.abs(mid(a) - P.tx)); }
-  if (lo < 0 && !noClip) glClipBelow(G(x0, y0 + T, 0).y);
+  if (lo < 0 && !noClip) glClipBelow(G(x0, y0 + T + rim, 0).y);
   // 横の面：段の形に切った、材料の絵（絵の上のはしは、段のいちばん上の高さ）。a → b：画面の左から右の向き、(ua, ub)：絵の中の位置
   const flank = (a, b, ua, ub, h, base, shade) => {
     if (base >= h) return;

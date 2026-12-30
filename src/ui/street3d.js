@@ -18,12 +18,13 @@ import { drawLagoonFloor } from './lagoon/floors.js';
 import { drawLagoonRoof } from './lagoon/walls.js';
 import { inMap } from '../dungeon/gridMath.js';
 import { hashStreet } from './cellHash.js';
-import { decoHeart } from './drawKit.js';
+import { decoHeart, poly as fillPoly } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { domainCovers } from './domain/cover.js';
 import { drawAcademyFloor } from './academy/floors.js';
 import { drawAcademyRoof } from './academy/walls.js';
 import { dimPen } from './dimPen.js';
+import { drawEastString, drawTreeStrings } from './east/strings.js';
 
 const OUTDOOR = new Set(['plaza', 'rain', 'slum']);
 // 家具（建物ではない壁）
@@ -55,13 +56,15 @@ export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
   if (!OUTDOOR.has(terrain)) return false;
   const px = x * T;
   const py = y * T;
+  const high = map.height?.[y * map.w + x] > 0;   // 台・橋の上：輪の石畳とマンホールは、地面だけ（2026-12-31）
+  if (deco === DECO.PAVE && high) { drawSidewalk(g, map, T, px, py, x, y, false, terrain); return true; }
   if (deco === DECO.PAVE) { drawPlazaStone(g, T, px, py, x, y, info?.fountain ?? null); return true; }
   if (deco === DECO.LANE || deco === DECO.DEBRIS) { drawMud(g, T, px, py, x, y, deco === DECO.DEBRIS); return true; }
   if (deco === DECO.FOUNTAIN) { drawPlazaStone(g, T, px, py, x, y, info?.fountain ?? null); return true; }   // 噴水の下（噴水は、立体で）
-  if (!ROADLIKE.has(deco) || deco === DECO.PUDDLE) return false;
+  if (!ROADLIKE.has(deco)) return false;   // 水たまりの下も、まわりと同じ道（水は ui/realism/puddles.js。2026-12-31：前は黒い四角に、丸い水が乗っていた）
   const wet = terrain === 'rain';
   if (walkAt(map, x, y)) drawSidewalk(g, map, T, px, py, x, y, wet, terrain);
-  else drawCobbles(g, T, px, py, x, y, wet, terrain);
+  else drawCobbles(g, T, px, py, x, y, wet, terrain, high);
   if (deco === DECO.EAVES) {
     // 軒下：上の建物の影。雨が当たらず、乾いている
     g.fillStyle = 'rgba(0,0,0,0.3)';
@@ -72,8 +75,47 @@ export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
   return true;
 }
 
+const HOME_FLOOR = { plaza: DECO.PAVE, rain: DECO.ROAD, slum: DECO.LANE, club: DECO.CLUB, tavern: DECO.TAVERN, casino: DECO.CARPET };
+const NOT_UNDER = new Set([DECO.PUDDLE, DECO.EAVES, DECO.SLIME, DECO.DANCE, DECO.CSTAGE, DECO.DEBRIS]);
+/**
+ * 立体の置き物の下の床（2026-12-31）：まわりの床と同じ絵と、足もとのやわらかい影。
+ *   前は、昔の平らな絵（屋台・卓・長椅子）が下に残っていて、立体の置き物のまわりから、はみ出して見えた
+ *   plain(d)：道の絵が無い床（酒場の板など）を描く
+ */
+export function drawFurnGround(g, map, T, x, y, terrain, info, plain) {
+  const votes = new Map();
+  for (const [dx, dy, w] of [[0, 1, 3], [1, 0, 3], [-1, 0, 3], [0, -1, 2], [1, 1, 1], [-1, 1, 1], [1, -1, 1], [-1, -1, 1]]) {
+    const k = (y + dy) * map.w + x + dx;
+    if (!inMap(map, x + dx, y + dy) || map.tiles[k] !== TILE.FLOOR || map.height?.[k] || NOT_UNDER.has(map.deco[k])) continue;
+    votes.set(map.deco[k], (votes.get(map.deco[k]) ?? 0) + w);
+  }
+  let best = HOME_FLOOR[terrain] ?? DECO.NONE, top = 0;
+  for (const [d, n] of votes) if (n > top) { best = d; top = n; }
+  if (!drawStreetTile(g, map, T, x, y, best, terrain, info)) plain(best);
+  const cx = (x + 0.5) * T, cy = (y + 0.5) * T, gr = g.createRadialGradient(cx, cy, T * 0.2, cx, cy, T * 0.74);
+  gr.addColorStop(0, 'rgba(6,2,12,0.62)'); gr.addColorStop(1, 'rgba(6,2,12,0)');
+  g.fillStyle = gr;
+  g.fillRect(x * T, y * T, T, T);
+}
+
+let mudFog = null;
+/** 貧民街の、まだ見ていない地面（2026-12-31）：歩ける所と同じ土を、暗く。前は屋根の並ぶ街の絵で、土の路地のとなりで床が切れて見えた */
+export function fogMud(g, x, y, w, h) {
+  if (!mudFog) {
+    const N = 8, T = 64, c = document.createElement('canvas');
+    c.width = c.height = N * T;
+    const cg = c.getContext('2d');
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) drawMud(cg, T, i * T, j * T, i, j, false);
+    cg.fillStyle = 'rgba(14,8,20,0.62)';
+    cg.fillRect(0, 0, N * T, N * T);
+    mudFog = g.createPattern(c, 'repeat');
+  }
+  g.fillStyle = mudFog;
+  g.fillRect(x, y, w, h);
+}
+
 /** 濡れた小舗石（車道）：石を 1 つずつ。行ごとにずらす */
-function drawCobbles(g, T, px, py, x, y, wet, terrain) {
+function drawCobbles(g, T, px, py, x, y, wet, terrain, high = false) {
   const slum = terrain === 'slum';
   g.fillStyle = slum ? '#1e1a1c' : '#1a1424';   // 目地
   g.fillRect(px, py, T, T);
@@ -108,7 +150,7 @@ function drawCobbles(g, T, px, py, x, y, wet, terrain) {
     g.fillRect(cx - 2, py, 4, T);
   }
   // マンホール（ハートの浮き彫り）
-  if (hashStreet(x, y, 91) < 0.035) {
+  if (!high && hashStreet(x, y, 91) < 0.035) {
     const cx = px + T / 2; const cy = py + T / 2;
     g.fillStyle = '#121018'; g.beginPath(); g.arc(cx, cy, T * 0.34, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#3a3448'; g.beginPath(); g.arc(cx, cy, T * 0.31, 0, Math.PI * 2); g.fill();
@@ -400,6 +442,8 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
   const RIM = 10;
   const RIM_H = 24;
   const WATER = 15;
+  // カメラから見える側の半分（2026-12-31：前は、いつも真南の半分だけを描いていて、横から見ると、縁の片側が欠けていた）
+  const face = Math.atan2(P.ty + P.D - cy, P.tx - cx), S0 = face - Math.PI / 2, S1 = face + Math.PI / 2, N1 = S1 + Math.PI;
   const ring = (r, h, a0 = 0, a1 = Math.PI * 2, n = 40) => {
     const pts = [];
     for (let k = 0; k <= n; k++) { const a = a0 + ((a1 - a0) * k) / n; pts.push(P.ground(cx + Math.cos(a) * r, cy + Math.sin(a) * r, h)); }
@@ -413,7 +457,7 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
   // 足もとの影
   poly(ring(R + 6, 0), 'rgba(0,0,0,0.28)');
   // 内側の奥の壁（水面から縁の上まで）
-  band(R - RIM, WATER, R - RIM, RIM_H, Math.PI, Math.PI * 2, '#5a4a6e');
+  band(R - RIM, WATER, R - RIM, RIM_H, S1, N1, '#5a4a6e');
   // 縁石の上面（ぜんぶ）
   band(R, RIM_H, R - RIM, RIM_H, 0, Math.PI * 2, '#b8a8c8', 40);
   // 水面：桃色の灯りのにじむ、深い水
@@ -446,34 +490,43 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
     g.restore();
   }
   // 台座の柱と、下の大きな受け皿（水の幕が落ちる）
-  const col = (r, h0, h1, a, b) => { band(r, h0, r, h1, 0, Math.PI, b); poly(ring(r, h1), a); };
+  const col = (r, h0, h1, a, b) => { band(r, h0, r, h1, S0, S1, b); poly(ring(r, h1), a); };
+  // 落ちる水の幕：縦の筋が、上から下へ、だんだん速く流れ続ける（1.1 秒で 1 周）。落ちた所には、白い泡の輪
+  const curtain = (r0, h0, r1, h1, n, a) => {
+    poly([...ring(r0, h0, S0, S1, 20), ...ring(r1, h1, S0, S1, 20).reverse()], `rgba(222,214,255,${(a * 0.4).toFixed(3)})`);
+    const at = (an, t) => P.ground(cx + Math.cos(an) * (r0 + (r1 - r0) * t), cy + Math.sin(an) * (r0 + (r1 - r0) * t), h0 + (h1 - h0) * t);
+    g.lineCap = 'round';
+    for (let k = 0; k < n; k++) {
+      const an = S0 + ((k + 0.2 + 0.6 * hashStreet(k, n, 64)) / n) * Math.PI;
+      for (let j = 0; j < 2; j++) {
+        const u = (time / 1.1 + hashStreet(k, n, 61) + j / 2) % 1, t0 = u * (0.5 + 0.5 * u), p0 = at(an, t0), p1 = at(an, Math.min(1, t0 + 0.28 + 0.3 * hashStreet(k, j, 65)));
+        g.strokeStyle = `rgba(255,250,255,${(a * Math.sin(Math.PI * Math.min(1, u * 1.05)) * (0.3 + 0.6 * hashStreet(k, j, 62))).toFixed(3)})`;
+        g.lineWidth = (1 + 1.5 * hashStreet(k, j, 66)) * p0.s;
+        g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+      }
+    }
+    g.lineCap = 'butt';
+    for (let k = 0; k < n; k++) {
+      const an = S0 + ((k + 0.5) / n) * Math.PI, r = r1 + 2.5 * Math.sin(time * 2.6 + k * 2.1), q = P.ground(cx + Math.cos(an) * r, cy + Math.sin(an) * r, h1 + 0.5);
+      g.fillStyle = `rgba(255,255,255,${(a * (0.55 + 0.3 * Math.sin(time * 3.1 + k * 1.7))).toFixed(3)})`;
+      g.beginPath(); g.ellipse(q.x, q.y, (3.4 + 2.4 * hashStreet(k, n, 63)) * q.s, (1.3 + 0.8 * hashStreet(n, k, 63)) * q.s, 0, 0, Math.PI * 2); g.fill();
+    }
+  };
   col(T * 0.32, WATER, 44, '#d8c8e0', '#9a8aae');
   // 下の受け皿：外へ広がる皿の側面（手前の半分）と、皿の中の水
   const B1 = T * 1.15;
-  band(T * 0.45, 40, B1, 52, 0, Math.PI, '#a898bc');
+  band(T * 0.45, 40, B1, 52, S0, S1, '#a898bc');
   poly(ring(B1, 52), '#c8b8d8');
   poly(ring(B1 - 5, 52), '#6a3a7a');
   poly(ring(B1 - 8, 52.5), 'rgba(255,150,210,0.35)');
-  // 下の受け皿から落ちる水の幕（手前の半分。ゆらぐ筋）
-  {
-    const pts = [...ring(B1 + 1, 51, 0, Math.PI, 20), ...ring(B1 + 8, WATER, 0, Math.PI, 20).reverse()];
-    g.fillStyle = 'rgba(235,215,255,0.22)';
-    g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1;
-    for (let k = 0; k < 14; k++) {
-      const a = (k + 0.5) / 14 * Math.PI;
-      const off = (time * 2.2 + k * 0.37) % 1;
-      const p0 = P.ground(cx + Math.cos(a) * (B1 + 1), cy + Math.sin(a) * (B1 + 1), 51 - off * 8);
-      const p1 = P.ground(cx + Math.cos(a) * (B1 + 6), cy + Math.sin(a) * (B1 + 6), 51 - off * 8 - 16);
-      g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
-    }
-  }
+  curtain(B1 + 1, 51, B1 + 8, WATER, 46, 0.62);   // 下の受け皿から
   // 上の柱と、小さな受け皿
   col(T * 0.18, 52, 80, '#e0d0e8', '#a898bc');
   const B2 = T * 0.55;
-  band(T * 0.22, 76, B2, 86, 0, Math.PI, '#b0a0c4');
+  band(T * 0.22, 76, B2, 86, S0, S1, '#b0a0c4');
   poly(ring(B2, 86), '#d8c8e0');
   poly(ring(B2 - 4, 86.5), '#7a4a8a');
+  curtain(B2 + 1, 85, B2 + 5, 53, 26, 0.5);   // 上の受け皿から
   // てっぺんの、桃色の大理石のハート
   {
     const p = P.ground(cx, cy, 104);
@@ -496,8 +549,8 @@ export function drawFountainPersp(g, P, x0, y0, T, fr, time, { alpha = 1, dim = 
     g.fillRect(q.x - 1.2 * q.s, q.y - 1.2 * q.s, 2.4 * q.s, 2.4 * q.s);
   }
   // 手前の縁（外の側面と、縁の上面の手前の半分）：水の手前のふちを隠す
-  band(R, 0, R, RIM_H, 0, Math.PI, '#8a7aa2', 32);
-  band(R, RIM_H, R - RIM, RIM_H, 0, Math.PI, '#c0b0d0', 32);
+  band(R, 0, R, RIM_H, S0, S1, '#8a7aa2', 32);
+  band(R, RIM_H, R - RIM, RIM_H, S0, S1, '#c0b0d0', 32);
   // 縁の上の、ハートの飾り（等間隔）
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2;
@@ -519,21 +572,28 @@ export function streetSpans(map, terrain) {
   if (s) return s;
   s = { v: [], h: [], byRow: new Map() };
   if ((OUTDOOR.has(terrain) && terrain !== 'plaza') || EAST_SPANS.has(terrain)) {
-    const floorAt = (x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL;
+    const roofed = EAST_SPANS.has(terrain) ? (i) => map.deco[i] === DECO.PLANK || map.deco[i] === DECO.TATAMI || Boolean(map.height?.[i]) : () => false;   // 東洋の町：店の板の間・座敷・台と橋のあるマスには、綱を渡さない（2026-12-31）
+    const floorAt = (x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL && !roofed(y * map.w + x);
+    // 2026-12-31：場所は、階ごとに変える（前は、座標だけで決めていて、どの階でも同じ所に渡っていた）。始まりのすぐ手前には渡さない（はじめの姿が隠れる）
+    const r0 = map.rooms?.[0] ?? { x: 1, y: 1 }, sd = (r0.x * 31 + r0.y * 17 + (map.stairs?.x ?? 0) * 7 + (map.stairs?.y ?? 0) * 13) % 997;
+    const st = map.start, atStart = (xa, xb, ya, yb) => Boolean(st) && xb >= st.x - 4 && xa <= st.x + 4 && yb >= st.y && ya <= st.y + 5;
+    // 貧民街は、小屋の壁にも、電線とひもを掛ける（渡り廊下は、建物にだけ）
+    const shackAt = (x, y) => terrain === 'slum' && inMap(map, x, y) && map.deco[y * map.w + x] === DECO.SHACK_WALL;
+    const holds = (x, y) => streetBuildingAt(map, x, y) || shackAt(x, y);
     for (let x = 1; x < map.w - 1; x++) for (let y = 1; y < map.h - 1; y++) {
-      if (!streetBuildingAt(map, x, y - 1) || !floorAt(x, y)) continue;
+      if (!holds(x, y - 1) || !floorAt(x, y)) continue;
       let y1 = y;
       while (floorAt(x, y1 + 1)) y1++;
       const len = y1 - y + 1;
-      if (len >= 2 && len <= 5 && streetBuildingAt(map, x, y1 + 1) && hashStreet(x, y, 301) < 0.2 && !s.v.some((q) => q.y0 === y && Math.abs(q.x - x) < 4)) s.v.push({ x, y0: y, y1 });
+      if (len >= 2 && len <= 5 && holds(x, y1 + 1) && hashStreet(x + sd, y, 301) < 0.2 && !atStart(x, x, y, y1) && !s.v.some((q) => Math.abs(q.y0 - y) < 3 && Math.abs(q.x - x) < 4)) s.v.push({ x, y0: y, y1, shack: shackAt(x, y - 1) || shackAt(x, y1 + 1) });
       y = y1;
     }
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
-      if (!streetBuildingAt(map, x - 1, y) || !floorAt(x, y)) continue;
+      if (!holds(x - 1, y) || !floorAt(x, y)) continue;
       let x1 = x;
       while (floorAt(x1 + 1, y)) x1++;
       const len = x1 - x + 1;
-      if (len >= 2 && len <= 5 && streetBuildingAt(map, x1 + 1, y) && hashStreet(x, y, 311) < 0.2 && !s.h.some((q) => q.x0 === x && Math.abs(q.y - y) < 4)) s.h.push({ y, x0: x, x1 });
+      if (len >= 2 && len <= 5 && holds(x1 + 1, y) && hashStreet(x + sd, y, 311) < 0.2 && !atStart(x, x1, y, y) && !s.h.some((q) => Math.abs(q.x0 - x) < 3 && Math.abs(q.y - y) < 4)) s.h.push({ y, x0: x, x1, shack: shackAt(x - 1, y) || shackAt(x1 + 1, y) });
       x = x1;
     }
     for (const q of s.v) { const r = q.y1; if (!s.byRow.has(r)) s.byRow.set(r, []); s.byRow.get(r).push({ kind: 'v', ...q }); }
@@ -544,14 +604,17 @@ export function streetSpans(map, terrain) {
 }
 
 const BULB = ['#ff6fb5', '#fff0c8', '#c89bff', '#ff9fd0'];
+const CLOTH = ['#d8c8d4', '#c884a4', '#8a96c4', '#e4d8b8', '#a0b8a8'];   // 洗濯物
+const SHACK_H = 64 * 1.35;   // 小屋の高さ（ui/district3d.js の FURN）
 /** その行に下がる綱を描く（行のキャラのあと）。hero：主人公のマス（真上は薄く） */
 export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero, WH) {
   const s = streetSpans(map, terrain);
+  if (terrain === 'sakura') drawTreeStrings(g, map, row, { terrain, T, P, camX, camY, time, hero });   // 桜から桜へ、ぼんぼりの綱（2026-12-31。ui/east/strings.js）
   const list = s.byRow.get(row);
   if (!list) return;
-  const H = Math.min(WH * 0.92, 118);
   const SAG = 14;
   for (const q of list) {
+    const H = q.shack ? SHACK_H + 40 : Math.min(WH * 0.92, 118);
     if (!map.explored[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0]) continue;
     if (q.kind === 'v' ? domainCovers(map, q.x, q.y0) || domainCovers(map, q.x, q.y1) : domainCovers(map, q.x0, q.y) || domainCovers(map, q.x1, q.y)) continue;   // 女の子の蜜室の上には、綱を渡さない
     let a, b;
@@ -559,8 +622,9 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     else { a = { x: q.x0 * T, y: (q.y + 0.5) * T }; b = { x: (q.x1 + 1) * T, y: (q.y + 0.5) * T }; }
     const under = hero && (q.kind === 'v' ? Math.abs(hero.x - q.x) <= 1 && hero.y >= q.y0 - 1 && hero.y <= q.y1 + 0.5 : Math.abs(hero.y - q.y) <= 1.2 && hero.x >= q.x0 - 1 && hero.x <= q.x1 + 1);
     const vis = map.visible[q.kind === 'v' ? q.y0 * map.w + q.x : q.y * map.w + q.x0];
+    if (isEast(terrain)) { drawEastString(g, map, q.kind === 'v' ? { ...q, y: q.y1 } : q, { terrain, T, P, camX, camY, time, hero, vis: vis ? 1 : 0.6 }); continue; }   // 東洋の町は、紙の提灯の綱（2026-12-31。ui/east/strings.js）
     // 2026-12-10：ところどころ、綱でなく屋根つきの渡り廊下（建物と建物をつなぐ空中の橋。窓が桃色に灯る）
-    if (!isEast(terrain) && hashStreet(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
+    if (!isEast(terrain) && !q.shack && hashStreet(q.x ?? q.x0, q.y ?? q.y0, 321) < (terrain === 'slum' ? 0.3 : 0.45)) {
       // 2026-12-24：下をくぐる主人公・女の子の所だけ溶ける（ui/meltLayer.js。前は、渡り廊下ごと 0.3 に薄くしていて、足もとが隠れていた）
       const v = q.kind === 'v';
       const box = cellBox(P, v ? q.x : (q.x0 + q.x1) / 2, v ? (q.y0 + q.y1) / 2 : q.y, T, camX, camY, { mx: v ? 0.3 : (q.x1 - q.x0) / 2 + 0.3, back: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, front: v ? (q.y1 - q.y0) / 2 + 0.3 : 0.3, h1: WH * 1.1 });
@@ -577,6 +641,11 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     g.globalAlpha = (under ? 0.35 : 1) * (vis ? 1 : 0.5);
     const N = 16;
     const pt = (t) => P.ground(a.x + (b.x - a.x) * t - camX, a.y + (b.y - a.y) * t - camY, H - SAG * 4 * t * (1 - t));
+    if (q.shack) for (const e of [a, b]) {   // 小屋の屋根に立てた、綱の棒
+      const p0 = P.ground(e.x - camX, e.y - camY, SHACK_H - 6), p1 = P.ground(e.x - camX, e.y - camY, H + 3);
+      g.strokeStyle = '#3a2c22'; g.lineWidth = Math.max(1.5, 3 * p1.s);
+      g.beginPath(); g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y); g.stroke();
+    }
     // 綱
     g.strokeStyle = 'rgba(30,16,36,0.9)';
     g.lineWidth = Math.max(1, 1.2 * pt(0.5).s);
@@ -587,6 +656,13 @@ export function drawSpansRow(g, map, terrain, row, T, P, camX, camY, time, hero,
     const n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (T * 0.45)));
     for (let k = 1; k < n; k++) {
       const p = pt(k / n);
+      if (q.shack && k % 4 !== 2) {   // 貧民街の洗濯物：すそが、ゆっくりゆれる
+        const w = (5 + 2.5 * hashStreet(k, q.x ?? q.x0, 331)) * p.s, h = (13 + 7 * hashStreet(k, q.y ?? q.y0, 332)) * p.s, sw = Math.sin(time * 1.25 + k * 1.1 + (q.x ?? q.y)) * 2.6 * p.s;
+        fillPoly(g, [{ x: p.x - w, y: p.y }, { x: p.x + w, y: p.y }, { x: p.x + w + sw, y: p.y + h }, { x: p.x - w + sw, y: p.y + h }], CLOTH[Math.floor(hashStreet(k, (q.x ?? q.x0) + (q.y ?? q.y0), 333) * CLOTH.length)]);
+        fillPoly(g, [{ x: p.x + w * 0.35, y: p.y }, { x: p.x + w, y: p.y }, { x: p.x + w + sw, y: p.y + h }, { x: p.x + w * 0.35 + sw, y: p.y + h }], 'rgba(20,10,30,0.22)');
+        g.fillStyle = '#e8d8b0'; for (const o of [-0.7, 0.55]) g.fillRect(p.x + w * o, p.y - 1.5 * p.s, 1.6 * p.s, 4 * p.s);
+        continue;
+      }
       const c = BULB[(k + (q.x ?? q.x0) + (q.y0 ?? q.y)) % BULB.length];
       const tw = 0.75 + 0.25 * Math.sin(time * 2.4 + k * 1.7 + (q.x ?? q.y));
       g.globalCompositeOperation = 'lighter';
@@ -653,6 +729,18 @@ function skyBridge(g, P, x0, y0, x1, y1, WH, time, ew, terrain, seed) {
     quad(G(x0 - 3, y0, zt), G(xm, y0, zr), G(xm, y1, zr), G(x0 - 3, y1, zt), roof);
     quad(G(xm, y0, zr), G(x1 + 3, y0, zt), G(x1 + 3, y1, zt), G(xm, y1, zr), slum ? '#6a6070' : '#4a3a66');
     quad(G(x0 - 3, y1, zt), G(xm, y1, zr), G(x1 + 3, y1, zt), G(x0 - 3, y1, zt), roof);
+  }
+  // 屋根の板の継ぎ目と、棟の照り（雨の街は、ぬれて光る）
+  {
+    const L = ew ? x1 - x0 : y1 - y0, n = Math.max(2, Math.round(L / 20)), seam = (a, b, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
+    const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+    for (let k = 0; k <= n; k++) {
+      const u = k / n;
+      if (ew) { const x = x0 + (x1 - x0) * u; seam(G(x, ym, zr), G(x, y1 + 3, zt), 'rgba(0,0,0,0.3)', 1.2); seam(G(x, y0 - 2, zt), G(x, ym, zr), 'rgba(0,0,0,0.3)', 1.2); }
+      else { const y = y0 + (y1 - y0) * u; seam(G(xm, y, zr), G(x1 + 3, y, zt), 'rgba(0,0,0,0.3)', 1.2); seam(G(xm, y, zr), G(x0 - 3, y, zt), 'rgba(0,0,0,0.3)', 1.2); }
+    }
+    const a = ew ? G(x0 - 3, ym, zr) : G(xm, y0, zr), b = ew ? G(x1 + 3, ym, zr) : G(xm, y1, zr);
+    seam(a, b, terrain === 'rain' ? 'rgba(206,214,255,0.55)' : 'rgba(255,230,250,0.28)', Math.max(1, 1.6 * b.s));
   }
   // ふちのハートの小さなネオン（真ん中）
   if (!slum) {

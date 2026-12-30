@@ -13,8 +13,20 @@ import { heartPath } from './voidScenery.js';
 import { leaning } from './drawKit.js';
 import { inMap } from '../dungeon/gridMath.js';
 import { TILE } from '../dungeon/tiles.js';
+import { cellBox } from './cellBox.js';
+import { meltLayer } from './meltLayer.js';
+import { topKind } from './wallMelt.js';
 
 const cache = gpuCache(new Map());
+/**
+ * 橋の 1 マスを、主人公・女の子の体の所だけ溶かして描く（2026-12-31。橋の下・奥にいる子が、桁や手すりに隠れて見えなかった）
+ *   橋の上にいる子の穴は、同じ高さなので、あかない（ui/wallMelt.js の topKind）
+ */
+function meltSpan(g, P, sp, x, y, T, cam, RH, alpha, draw) {
+  const lo = Math.min(0, sp.own, sp.n ?? 0, sp.s ?? 0, sp.w ?? 0, sp.e ?? 0);
+  const box = cellBox(P, x, y, T, cam.x, cam.y, { mx: 0.5, back: 0.5, front: 0.5, h0: lo * RH - 20, h1: sp.own * RH + 100 });
+  meltLayer(g, box, y, alpha, (gg, a) => { gg.save(); if (a < 1) gg.globalAlpha *= a; draw(gg); gg.restore(); }, 0, topKind(sp.own));
+}
 function art(key, w, h, paint) {
   let c = cache.get(key);
   if (c) return c;
@@ -126,12 +138,14 @@ function deckImg(style, S, dir, v, T) {
 
 /**
  * 橋 1 マス（床・奥の手すり・橋の面）。P：persp。cam：{ x, y }（マスの絵のカメラ）。RH：1 段の高さ
- *   opt：{ style, dim, cap（高い橋の床の絵。無ければ橋の床の絵）, fill（裂け目の底：abyss/spring/books/oubliette）, time }
+ *   opt：{ style, dim, cap（高い橋の床の絵。無ければ橋の床の絵）, fill（裂け目の底：abyss/spring/books/oubliette）, time, alpha（濃さ）}
  */
 export function drawSpanPersp(g, P, map, x, y, T, cam, RH, opt = {}) {
   if (!canMake()) return;
   const sp = spanAt(map, x, y);
-  if (!sp) return;
+  if (sp) meltSpan(g, P, sp, x, y, T, cam, RH, opt.alpha ?? 1, (gg) => paintSpan(gg, P, map, sp, x, y, T, cam, RH, opt));
+}
+function paintSpan(g, P, map, sp, x, y, T, cam, RH, opt) {
   const style = opt.style ?? 'stone';
   const S0 = SPAN_STYLES[style] ?? SPAN_STYLES.stone;
   const S = opt.dim ? dimStyle(S0) : S0;
@@ -171,15 +185,11 @@ export function drawSpanFrontRow(g, P, map, y, xa, xb, T, cam, RH, styleOf, alph
     const S = map.visible[i] ? SPAN_STYLES[style] ?? SPAN_STYLES.stone : dimStyle(SPAN_STYLES[style] ?? SPAN_STYLES.stone);
     const x0 = x * T - cam.x, y0 = y * T - cam.y, x1 = x0 + T, y1 = y0 + T;
     const H = sp.own * RH;
-    g.save();
-    const al = alphaOf ? alphaOf(x, y) : 1;
-    if (al < 1) g.globalAlpha *= al;
-    if (sp.dir === 'ew') railLine(g, P, x0, y1 - 4, x1, y1 - 4, H, S, style, { endA: !spanAt(map, x - 1, y), endB: !spanAt(map, x + 1, y), seed: x + 7 });
-    else {
-      railLine(g, P, x0 + 4, y0, x0 + 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y });
-      railLine(g, P, x1 - 4, y0, x1 - 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y + 3 });
-    }
-    g.restore();
+    meltSpan(g, P, sp, x, y, T, cam, RH, alphaOf ? alphaOf(x, y) : 1, (gg) => {
+      if (sp.dir === 'ew') { railLine(gg, P, x0, y1 - 4, x1, y1 - 4, H, S, style, { endA: !spanAt(map, x - 1, y), endB: !spanAt(map, x + 1, y), seed: x + 7 }); return; }
+      railLine(gg, P, x0 + 4, y0, x0 + 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y });
+      railLine(gg, P, x1 - 4, y0, x1 - 4, y1, H, S, style, { endA: !spanAt(map, x, y - 1), endB: !spanAt(map, x, y + 1), seed: y + 3 });
+    });
   }
 }
 

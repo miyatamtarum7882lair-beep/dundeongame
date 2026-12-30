@@ -11,6 +11,8 @@ export function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpa
   const isFloor = (x, y) => x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[y * w + x] !== TILE.WALL;
   const isStart = (x, y) => x === start.x && y === start.y;
   const isStairs = (x, y) => x === stairs.x && y === stairs.y;
+  // 扉の並びの両はしが、壁につながるか（2026-12-31：通路のかどに、枠の無い扉だけが立っていた）
+  const framed = (c, mine) => [[1, 0], [0, 1]].some(([dx, dy]) => [1, -1].every((k) => { let x = c.x, y = c.y; do { x += dx * k; y += dy * k; } while (mine.some((o) => o.x === x && o.y === y)); return !isFloor(x, y); }));
   const startRoom = rooms.findIndex((r) => inRoom(r, start.x, start.y));
   const doors = [];
   const kinds = {};
@@ -45,7 +47,7 @@ export function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpa
     for (const c of mine) {
       doors.push({ x: c.x, y: c.y, room: ri0, kind: kinds[ri0] });
       doorSet.add(c.y * w + c.x);
-      if (kinds[ri0] !== 'lattice') deco[c.y * w + c.x] = DECO.ROOMDOOR;
+      if (kinds[ri0] !== 'lattice' && framed(c, mine)) deco[c.y * w + c.x] = DECO.ROOMDOOR;
     }
   });
   // 鏡張りの壁：部屋の床に、縦か横で接している壁。扉のそばと、角は除く
@@ -57,7 +59,7 @@ export function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpa
       const k = c.y * w + c.x;
       if (c.x <= 0 || c.y <= 0 || c.x >= w - 1 || c.y >= h - 1 || tiles[k] !== TILE.WALL) continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => doorSet.has((c.y + dy) * w + c.x + dx))) continue;
-      if (rnd() < (V.mirrorRate ?? 0.2)) deco[k] = DECO.MIRROR;
+      if (rnd() < (V.mirrorRate ?? 0.2) && [[0, 1], [1, 0], [-1, 0]].some(([dx, dy]) => isFloor(c.x + dx, c.y + dy))) deco[k] = DECO.MIRROR;   // 北だけに面した壁の鏡は、だれにも見えない（2026-12-31）
     }
   }
   const taken = new Set([...enemySpawns.map((sp) => sp.y * w + sp.x), ...doorSet, start.y * w + start.x, stairs.y * w + stairs.x]);
@@ -106,16 +108,16 @@ export function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpa
       taken.add(y * w + x);
     }
   }
-  // 城の主の間（いちばん上の階。2026-12-05）：大広間の、始まりから遠いほうの端のまん中に玉座（ボスの場所）
+  // 城の主の間（いちばん上の階。2026-12-05）：大広間の奥（北）の、まん中に玉座（ボスの場所）
+  //   2026-12-31：いつも奥に。前は、始まりより南に置くことがあり、北から近づくと、ボスが画面の下の外にいて見えなかった
   let throne = null;
   if (V.throne && hall) {
-    const far = start.y < hall.y + hall.h / 2;
-    const sy0 = far ? hall.y + hall.h - 2 : hall.y + 1;
+    const sy0 = hall.y + 1;
     const tx0 = hall.x + Math.floor(hall.w / 2);
     // 2026-12-09：まん中が床でない（柱など）ときは、近くの床へ（前は、玉座が無くなった）
     let tx = tx0, sy = sy0;
     const okAt = (x, y) => x > hall.x && x < hall.x + hall.w - 1 && y >= hall.y && y < hall.y + hall.h && isFloor(x, y) && !isStairs(x, y) && !isStart(x, y);
-    search: for (const dy of [0, far ? -1 : 1, far ? -2 : 2]) {
+    search: for (const dy of [0, 1, 2]) {
       for (let k = 0; k <= Math.floor(hall.w / 2); k++) {
         for (const dx of k ? [-k, k] : [0]) {
           if (okAt(tx0 + dx, sy0 + dy)) { tx = tx0 + dx; sy = sy0 + dy; break search; }

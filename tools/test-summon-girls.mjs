@@ -47,12 +47,12 @@ const K = GIRL_KITS;
   // しっぽのある 5 人
   assert.deepEqual(SUMMON_IDS.filter((id) => SUMMON_TABLE[id].tail).sort(), ['hornNun', 'moonWolf', 'roseBride', 'tailMaw', 'tongueFiend']);
   // 予告：拘束は 1 ターン（いつもの構え）・看板の攻めは 2 ターン。金の鎖・玉座へ・尾の丸呑みは 1 ターンの構え
-  for (const sid of ['geChain', 'thCarry', 'tmSwallow']) assert.ok(B.skills[sid].windup, `${sid}：予告 1 ターン`);
+  for (const sid of ['geChain', 'thCarry', 'tmwSwallow']) assert.ok(B.skills[sid].windup, `${sid}：予告 1 ターン`);
   for (const sid of ['tfSig', 'hnSig', 'thSig']) assert.equal(SKILL_DEFS[sid].setup.delay, 2, `${sid}：予告 2 ターン`);
   assert.equal(SKILL_DEFS.tfSig.setup.area.r, 3, '舐めとりの雨：まわり 3 マス');
   assert.equal(SKILL_DEFS.hnSig.setup.area.r, 4, '祈りの奪取：まわり 4 マス');
   assert.equal(B.skills.tfReach.range, 3, '舌の届く間合い：3 マス');
-  assert.equal(B.skills.tmSwallow.range, 4, '尾の丸呑み：4 マス');
+  assert.equal(B.skills.tmwSwallow.range, 4, '尾の丸呑み：4 マス');
   for (const k of ['summon.vessel', 'hornNun.sin', 'roseBride.mero', 'moonWolf.photo', 'goldEmpress.paid']) assert.ok(GIRL_METERS[k], `${k} を表示できる`);
 }
 
@@ -307,9 +307,9 @@ for (const level of [1, 30, 300, 5000]) {
   const u = t.c.summonSpawn(t.hero.tx + 4, t.hero.ty, { id: 'tailMaw' });
   let bound = null;
   t.c.startBound = (e, sid) => { bound = sid; };
-  K.tailMaw.skillHit.call(t.c, u, { skillId: 'tmSwallow' });
+  K.tailMaw.skillHit.call(t.c, u, { skillId: 'tmwSwallow' });
   assert.ok(Math.max(Math.abs(u.tx - t.hero.tx), Math.abs(u.ty - t.hero.ty)) <= 1, '尾で引き寄せられた');
-  assert.equal(bound, 'tmKiss', '呑まれた（拘束）');
+  assert.equal(bound, 'tmwKiss', '呑まれた（拘束）');
   assert.ok(K.tailMaw.bindMul.call(t.c, u) >= 2, 'ふたつの口：2 倍');
 }
 // ---- まとめてどっぴゅん♡（2026-12-12）：耐性をぜんぶまとめて搾る。演出は 1 回（batch）。ウェブで、鍛えた攻撃力・会心率も ----

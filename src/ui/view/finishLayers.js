@@ -1,12 +1,13 @@
 // File: src/ui/view/finishLayers.js
 // DungeonView のメソッド：行を描き終わったあとの段（2026-12-27 に drawPersp から分けた）：宙を飛ぶ物 → カーソルの下のマスの探し方 → 明かり → 画面のふちの印
-import { hasLevels, liftAt, underAt } from '../../dungeon/levels.js';
+import { hasLevels, levelH, liftAt, underAt } from '../../dungeon/levels.js';
 import { viewZoom } from '../viewZoom.js';
 import { persp } from '../perspective.js';
-import { meltAt } from '../wallMelt.js';
+import { meltAt, topKind } from '../wallMelt.js';
+import { spanAt } from '../span3d.js';
 import { solidAt } from '../dungeon3d.js';
 import { castleWallStyle } from '../castleView.js';
-import { drawDistrictOver } from '../districtView.js';
+
 import { furnOf } from '../district3d.js';
 import { lagoonWallH } from '../lagoon3d.js';
 import { mansionTallAt } from '../mansion3d.js';
@@ -21,8 +22,15 @@ import { AIR_H } from './groundKit.js';
 import { drawKisses, drawShots } from './shots.js';
 import { drawChaseMarkers, drawNpcSos } from './zones.js';
 import { layoutOverlays } from './overlayLayout.js';
-import { DECO } from '../../dungeon/tiles.js';
+import { DECO, TILE } from '../../dungeon/tiles.js';
 import { drawTorchGlowPersp } from '../stone/persp.js';
+import { drawLifeAir } from '../life/life.js';
+import { addFloorShine, lifeOf } from '../life/where.js';
+import { floorLamps } from '../life/lean.js';
+import { airInside } from '../academy/rooms.js';
+import { orbSeen } from '../academy/sun.js';
+import { isAcademy } from '../academy3d.js';
+import { academyCover } from './lights.js';
 
 /** 行を描き終わったあとの段 */
 export const finishLayerMethods = {
@@ -41,10 +49,11 @@ export const finishLayerMethods = {
     const liftOf = hasLevels(map) ? (x, y) => liftAt(map, x, y, PC) : null;   // 高台から撃つ・高台へ撃つ（2026-12-03）
     drawKisses(g, exp, T, time, 'air', place, liftOf);
     drawShots(g, exp, T, time, 'air', place, liftOf);
+    drawLifeAir(F);   // 落ちるしずく・湯気（2026-12-31。ui/life/）
     if (under) return;   // 地下にいるときは、雨も蛍も無い（2026-12-18）
-    if (city) drawDistrictOver(g, exp, T, 0, 0, lw, lh, time);   // 雨の裏通り：雨（画面の座標で）
+
     if (A) {   // 舞うもの・雨（2026-12-24）
-      const o = { P: persp, hero: hr, camX, camY: camYt, T, time, lw, lh };
+      const o = { P: persp, hero: hr, camX, camY: camYt, T, time, lw, lh, k: airInside(map, hr) };   // k：学園の寮・体育館の中では、花びらと蛍を舞わせない
       if (F.openAir) drawRain(g, A, o);
       drawAir(g, A, o);
     } else if (meadow) drawFirefliesPersp(g, persp, hr, camX, camYt, T, time);   // 草原の蛍（2026-12-08。ui/meadow3d.js）
@@ -65,12 +74,37 @@ export const finishLayerMethods = {
       if (city) return furnOf(d) || d === DECO.HEDGE ? 0 : wallHs;
       if (d === DECO.SHELF) return wallHs * (PC.shelfK ?? 0.6);
       if (mansion) return !d || mansionTallAt(map, exp, x, y) ? (gardenRoomAt(exp, x, y) || gardenVoidH(exp) != null ? gardenTopAt(exp, map, x, y, wallHs) : wallHs) : 0;   // 庭園の生け垣は、塀より低い（2026-12-28）
-      return d && d !== DECO.MIRROR && d !== DECO.HEDGE ? 0 : wallHs * (map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1);
+      return d && d !== DECO.MIRROR && d !== DECO.HEDGE ? 0 : wallHs * this.tallWallK(map, i, y);
     };
     viewZoom.pickWall = (sx, sy, floor) => this.pickWallPersp(map, sx, sy, camX, camYt, floor, wallTopAt, kindOf);
-    // 重ね描き（拾える物・床のトラップ）：手前の高い壁に隠れるマス（その壁が透けていないとき）
-    viewZoom.hiddenAt = (tx, ty) => {
+    // 手前（南の 1〜3 行）の、高い台・段・橋。高さ h の点を隠していれば true。line：その点の列で、台の奥のふちの、画面の高さ（そこより下は隠れる）
+    const RH = hasLevels(map) ? levelH(map, PC) : 0;
+    const relief = (tx, ty, h) => {
+      const own = liftAt(map, tx, ty, PC), X = (tx + 0.5) * T - camX, p = persp.ground(X, (ty + 0.5) * T - camYt, own + h);
+      let line = null, hit = false;
+      for (let y = ty + 1; y <= ty + 3 && y < map.h; y++) {
+        const k = y * map.w + tx;
+        if (!map.explored[k] || map.tiles[k] === TILE.WALL) continue;
+        const top = liftAt(map, tx, y, PC);
+        if (top < own + 12 || meltAt(p.x, p.y, y, topKind(top / RH)) < 0.55) continue;   // 溶けている台は、向こうが見える
+        const back = persp.ground(X, y * T - camYt, top).y, span = spanAt(map, tx, y);
+        if (!span && (line == null || back < line)) line = back;   // 橋の下は、アーチのあいだから見える
+        if (p.y > back && p.y < persp.ground(X, (y + 1) * T - camYt, span ? top - 14 : own).y) hit = true;
+      }
+      return { hit, line };
+    };
+    /** 高い台の陰になる所の、画面の高さ（寄りのあと）。隠れないなら null */
+    viewZoom.hideLine = (tx, ty) => { const y = RH && !F.isle ? relief(tx, ty, 12).line : null; return y == null ? null : viewZoom.zoomOnly({ x: 0, y }).y; };
+    /** すぐ南に、低い置き物（机・台・竹垣）があるときの、その高さ。無ければ 0 */
+    viewZoom.lowFront = (tx, ty) => {
+      const k = (ty + 1) * map.w + tx;
+      if (F.isle || ty + 1 >= map.h || !solidAt(map, tx, ty + 1) || !map.explored[k] || !map.deco[k] || (map.height && map.height[k] < 0) || wallTopAt(tx, ty + 1)) return 0;
+      return city ? (furnOf(map.deco[k])?.h ?? 0) * T : 32;
+    };
+    // 重ね描き（拾える物・床のトラップ）：手前の高い壁・台・橋に隠れるマス（それが透けていないとき）。h：物の、見える所の高さ
+    viewZoom.hiddenAt = (tx, ty, h = 12) => {
       if (F.isle) return false;
+      if (RH && relief(tx, ty, h).hit) return true;   // 2026-12-31：台のうしろの金貨が、台の上に浮いて見えた
       if ((this.cellarK ?? 0) > 0.5 && !(map.height && map.heightAt(tx, ty) < 0)) return true;   // 地下室にいる：上の階の物は見えない（2026-12-02）
       if (this.cellarK < 0.3 && underAt(map, tx, ty) && map.heightAt(tx, ty) < -2) return true;   // 地上にいる：地下の物は、床を突き抜けて見えない（2026-12-29）
       for (let dy = 1; dy <= 2; dy++) {
@@ -79,7 +113,7 @@ export const finishLayerMethods = {
         const k = yy * map.w + tx;
         // 2026-12-20：低い置き物（机・ベッド・ベンチ…）は、向こうを隠さない。
         //   前は、ここで「透けていない壁」と数えられて、机の 2 マス北までの祭壇・泉・拾える物・罠が、描かれなかった
-        if (city && (furnOf(map.deco[k])?.h ?? 9) <= 0.62) continue;
+        if (city && (furnOf(map.deco[k])?.h ?? 9) <= 1.2) continue;   // 屋台・竹垣・樽も（2026-12-31：竹垣の 2 マス北の物が、歩くたびに出たり消えたりした）
         if (!map.explored[k] || !map.edge[k]) continue;
         const q = persp.ground((tx + 0.5) * T - camX, (ty + 0.5) * T - camYt, 12);   // その物の所で、手前の壁が溶けていれば見える（2026-12-24）
         if (meltAt(q.x, q.y, yy, kindOf(k)) > 0.55) return true;
@@ -90,20 +124,22 @@ export const finishLayerMethods = {
 
   /** 明かり：まわりの明るさ × 灯りの色（2026-12-24。ui/atmosphere.js の光の場）。天候の表に無いマップは、明かりの地図 */
   drawLightLayer(F) {
-    const { g, exp, map, A, T, PC, lw, lh, time, camX, camY, camYt, xa, xb, ya, yb, meadow, city, mansion, brothel, cellarK, under } = F;
+    const { g, exp, map, A, T, PC, lw, lh, time, camX, camY, camYt, xa, xb, ya, yb, meadow, city, mansion, brothel, cellarK, under } = F;   // 屋敷の部屋の中には、空の月の光は届かない（窓から。ui/windowLight.js）
     if (!exp.hero) return;
     const roofH = mansion ? PC.mansionWallH ?? 184 : brothel ? PC.brothelWallH ?? 184 : F.WH;
     const spots = () => this.lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, roofH, time);
     if (A) {
       const lights = spots();
-      if (city && !under) for (const L of lampLights(map, F.cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: lagoonWallH(F.cityT, PC.cityWallH ?? 128), view: this, hero: this.heroPos, fadeY: F.farFade })) lights.push(L);
+      if (city && !under) for (const L of lampLights(map, F.cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: lagoonWallH(F.cityT, PC.cityWallH ?? 128), view: this, hero: this.heroPos, fadeY: F.farFade, cover: isAcademy(F.cityT) ? academyCover(map, T, (PC.cityWallH ?? 236) * (A.indoor ? 0.85 : 1), camX, camYt, this.heroPos) : null })) lights.push(L);
+      this._lamps = floorLamps(lights, T * 5.6 * viewZoom.k);   // 床の灯り：つぎのコマの、屋内の影の向き（ui/life/lean.js）
+      if (!A.outdoor || under) addFloorShine(lights, lifeOf(map, under).shine);
       this.unitLights(exp, F.rows, camX, camY, lights, A);
       const UN = meadow ? [120, 118, 150] : [98, 88, 134];   // 地下の明るさ（外の光は届かない）
-      drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * cellarK), orb: F.skyOn && !under ? F.orb : null, vig: F.isle ? 0.3 : 1 });   // 浮島：月と空が沈まないように、ふちは暗くしない
+      drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * cellarK), orb: F.skyOn && !F.roofSky && !under ? orbSeen(this, F) : null, vig: F.isle ? 0.3 : 1 });   // 浮島：月と空が沈まないように、ふちは暗くしない
       if (under) return;
       g.save();   // 光るもの（蛍・光の中のほこり）は、明かりのあとに
       viewZoom.transform(g);
-      drawAir(g, A, { P: persp, hero: F.hr, camX, camY: camYt, T, time, glow: true });
+      drawAir(g, A, { P: persp, hero: F.hr, camX, camY: camYt, T, time, glow: true, k: airInside(map, F.hr) });
       g.restore();
     } else if ((!meadow && !city) || (city && under)) {   // 2026-12-18：街の地下は、明かりの地図で（吊り灯・水面・格子の光だけが明るい）
       // 2026-12-03：明かりの地図。部屋は暗く、燭台・シャンデリア・主人公の手もとだけが明るい

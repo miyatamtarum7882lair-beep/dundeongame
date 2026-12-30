@@ -144,17 +144,17 @@ export const ACADEMY_TABLE = {
   hipDropNurse: {
     color: '#c8a8f0', sig: '保健室のベッド',
     skills: [
-      ['hnForehead', 'おでこぴた', 'bust', 'atk', ['あら、お熱？', 'ぴた♡', 'じっとしててね', 'はい、診せて']],
-      ['hnNurse', '添い寝の看病', 'bust', 'bind', 'はーい、横になって。……先生が、添い寝で看てあげる♡'],
-      ['hnDrop', 'ヒップドロップ', 'hip', 'single', 'はーい、じっとしてて……どすんっ♡', '白いナース服のお尻が、左下の濃さの管へ、どすん、と落ちてくる……'],
-      ['hnBump', 'お尻でどーん', 'hip', 'single', 'どーん♡', '振り向きざまに、まるいお尻が、どーん、とぶつかってくる……'],
-      ['hnShow', 'おしり見せ', 'hip', 'pose', 'あら、どこを診てほしいの？ ……ふふ、目は、うそをつかないのね'],
-      ['hnBig', 'おしりの診察', 'hip', 'big', '診察のお時間よ♡ ……はい、もう一回、どすん'],
-      ['hnAsk', 'もう一回、どすんってしてほしい？', 'hip', 'ask', 'もう一回、どすんってしてほしい？ ……お願いできたら、座ってあげる♡'],
-      ['hnSig', '保健室のベッド', 'hip', 'sig'],
-      ['hnAlt', 'お尻でとん', 'hip', 'alt', 'とん♡', 'すれ違いざまに、白いお尻が、腰を、とん、と押していく……'],
-      ['hnUlt', '保健室の全員診察', 'hip', 'ult', 'みんな、手伝って。……この子、お尻で診ると、すぐ出しちゃうの'],
-      ['hnCenter', 'ヒップドロップの保健の先生・どかないお尻', 'hip', 'center', 'もう、どいてあげない♡ ……ずっと、先生のお尻で、こすられていなさい']
+      ['hdnForehead', 'おでこぴた', 'bust', 'atk', ['あら、お熱？', 'ぴた♡', 'じっとしててね', 'はい、診せて']],
+      ['hdnNurse', '添い寝の看病', 'bust', 'bind', 'はーい、横になって。……先生が、添い寝で看てあげる♡'],
+      ['hdnDrop', 'ヒップドロップ', 'hip', 'single', 'はーい、じっとしてて……どすんっ♡', '白いナース服のお尻が、左下の濃さの管へ、どすん、と落ちてくる……'],
+      ['hdnBump', 'お尻でどーん', 'hip', 'single', 'どーん♡', '振り向きざまに、まるいお尻が、どーん、とぶつかってくる……'],
+      ['hdnShow', 'おしり見せ', 'hip', 'pose', 'あら、どこを診てほしいの？ ……ふふ、目は、うそをつかないのね'],
+      ['hdnBig', 'おしりの診察', 'hip', 'big', '診察のお時間よ♡ ……はい、もう一回、どすん'],
+      ['hdnAsk', 'もう一回、どすんってしてほしい？', 'hip', 'ask', 'もう一回、どすんってしてほしい？ ……お願いできたら、座ってあげる♡'],
+      ['hdnSig', '保健室のベッド', 'hip', 'sig'],
+      ['hdnAlt', 'お尻でとん', 'hip', 'alt', 'とん♡', 'すれ違いざまに、白いお尻が、腰を、とん、と押していく……'],
+      ['hdnUlt', '保健室の全員診察', 'hip', 'ult', 'みんな、手伝って。……この子、お尻で診ると、すぐ出しちゃうの'],
+      ['hdnCenter', 'ヒップドロップの保健の先生・どかないお尻', 'hip', 'center', 'もう、どいてあげない♡ ……ずっと、先生のお尻で、こすられていなさい']
     ]
   },
   // #8 舐めあげの購買部：濃さの管を、下から上へ舐めあげる。先からあふれた雫を、舌で舐めとる（経験値）
@@ -365,17 +365,17 @@ export const ACADEMY_TABLE = {
   bosomMiko: {
     color: '#f0f0f8', sig: '懐のお守り',
     skills: [
-      ['bmWand', '大幣でさらさら', 'bust', 'atk', ['さらさら♡', 'はらいたまえ～', 'えいっ、お祓い', 'じっとしててね']],
-      ['bmSleeve', '袖の包みこみ', 'bust', 'bind', 'つかまえた♡ ……袖の中、あったかいでしょ。神さまの言うことは、聞くものだよ'],
-      ['bmBosom', '懐のぬくもり', 'bust', 'single', 'ほら、あったかいでしょ♡ ……あなたのウェブ、ありがたーく溶かしてあげる', '巫女装束の胸もとを、両手で少し開いて「おいで」。左下のウェブのオーブが、懐へ、すぽっと抱き入れられる……'],
-      ['bmKiss', 'お祓いの口づけ', 'mouth', 'single', 'ちゅっ♡ ……はい、お祓い', '紅の線の顔が近づいて、額に、やわらかい口づけが落ちる……'],
-      ['bmOpen', '胸もとを開く', 'bust', 'pose', 'ここ、あったかいんだよ？ ……入りたそうな顔、してる'],
-      ['bmBig', 'ありがたい抱擁', 'bust', 'big', 'ありがたーい抱擁だよ♡ ……ぎゅうっ。ほら、ひとつ溶けた'],
-      ['bmAsk', 'もっと、奥まで入っておく？', 'bust', 'ask', 'もっと、奥まで入っておく？ ……いいよ、神さまがゆるしてあげる♡'],
-      ['bmSig', '懐のお守り', 'bust', 'sig'],
-      ['bmAlt', '狐の耳のぴこぴこ', 'bust', 'alt', 'ぴこっ♡', '白い狐の耳が、目の前で、ぴこぴこと動く……'],
-      ['bmUlt', '狐巫女の大祓', 'bust', 'ult', 'みんな、集まって。……この人、懐に入れると、すぐ溶けるんだよ'],
-      ['bmCenter', '懐であたためる狐巫女・出られない懐', 'bust', 'center', 'もう、出なくていいよ。……ずっと、懐の中で、とろとろになってて♡']
+      ['bmkWand', '大幣でさらさら', 'bust', 'atk', ['さらさら♡', 'はらいたまえ～', 'えいっ、お祓い', 'じっとしててね']],
+      ['bmkSleeve', '袖の包みこみ', 'bust', 'bind', 'つかまえた♡ ……袖の中、あったかいでしょ。神さまの言うことは、聞くものだよ'],
+      ['bmkBosom', '懐のぬくもり', 'bust', 'single', 'ほら、あったかいでしょ♡ ……あなたのウェブ、ありがたーく溶かしてあげる', '巫女装束の胸もとを、両手で少し開いて「おいで」。左下のウェブのオーブが、懐へ、すぽっと抱き入れられる……'],
+      ['bmkKiss', 'お祓いの口づけ', 'mouth', 'single', 'ちゅっ♡ ……はい、お祓い', '紅の線の顔が近づいて、額に、やわらかい口づけが落ちる……'],
+      ['bmkOpen', '胸もとを開く', 'bust', 'pose', 'ここ、あったかいんだよ？ ……入りたそうな顔、してる'],
+      ['bmkBig', 'ありがたい抱擁', 'bust', 'big', 'ありがたーい抱擁だよ♡ ……ぎゅうっ。ほら、ひとつ溶けた'],
+      ['bmkAsk', 'もっと、奥まで入っておく？', 'bust', 'ask', 'もっと、奥まで入っておく？ ……いいよ、神さまがゆるしてあげる♡'],
+      ['bmkSig', '懐のお守り', 'bust', 'sig'],
+      ['bmkAlt', '狐の耳のぴこぴこ', 'bust', 'alt', 'ぴこっ♡', '白い狐の耳が、目の前で、ぴこぴこと動く……'],
+      ['bmkUlt', '狐巫女の大祓', 'bust', 'ult', 'みんな、集まって。……この人、懐に入れると、すぐ溶けるんだよ'],
+      ['bmkCenter', '懐であたためる狐巫女・出られない懐', 'bust', 'center', 'もう、出なくていいよ。……ずっと、懐の中で、とろとろになってて♡']
     ]
   },
   // #21 太もも挟みの冒険部（名前は仮）：濃さの管を、太ももで左右からはさんで、きゅっ、と締める。締めるたびに濃くなって、果てたときの上乗せは彼女へ（溜めて収穫）
@@ -456,7 +456,7 @@ export const ACADEMY_NUMS_OVERRIDE = {
   tgPick: { mpRate: 0.02, range: 1, evade: 0, windup: true },     // 足指つまみ（となり。離れればよけられる）
   pkLock: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },   // 愛の南京錠（錠をちらつかせる予告）
   hhHands: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },  // ハートのお手々（両手でハートを作る予告）
-  hnDrop: { mpRate: 0.03, range: 1, evade: 0, windup: true },     // ヒップドロップ（となり。予告のあいだに離れれば、空振り）
+  hdnDrop: { mpRate: 0.03, range: 1, evade: 0, windup: true },     // ヒップドロップ（となり。予告のあいだに離れれば、空振り）
   lcLick: { mpRate: 0.02, range: 1, evade: 0, windup: true },     // 舐めあげ（となり。舌をゆっくり出す予告）
   cbCandy: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 飴玉（となり。口をあーんと開ける予告）
   shWrap: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },   // ストッキングでこす（3 マス。脚を組みかえる予告）
@@ -470,7 +470,7 @@ export const ACADEMY_NUMS_OVERRIDE = {
   bpScale: { mpRate: 0.02, range: 4, evade: 0.1, windup: true },  // 胸の天秤（4 マス。腕を組んで、胸を持ち上げる予告）
   ksKnead: { mpRate: 0.02, range: 1, evade: 0 },                  // もみほぐし（となり。予告なし：いまのもみほぐしと同じ）
   ksKick: { mpRate: 0.03, range: 1, evade: 0, windup: true },     // 蹴り上げ（となり。脚を後ろへ引く予告。離れれば、空振り）
-  bmBosom: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 懐のぬくもり（となり。胸もとを開いて「おいで」の予告）
+  bmkBosom: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 懐のぬくもり（となり。胸もとを開いて「おいで」の予告）
   taClamp: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 太もも挟み（となり。脚を組みかえる予告）
   lgLift: { mpRate: 0.02, range: 1, evade: 0, windup: true }      // リフティング（となり。つま先で、とん、とんの予告）
 };
@@ -478,9 +478,9 @@ export const ACADEMY_NUMS_OVERRIDE = {
 // 看板の技は、チャームポイントの一枚絵を出さずに、HUD に直接（data/strikeFx.js の SKILL_OWN に足す。型は 'hud'）
 export const ACADEMY_SKILL_OWN = {
   hdSway: 'hud', hdOnce: 'hud', brCrest: 'hud', cwSink: 'hud', kcMark: 'hud', tgPick: 'hud', pkLock: 'hud',
-  hhHands: 'hud', hnDrop: 'hud', lcLick: 'hud', cbCandy: 'hud', shWrap: 'hud', frFlick: 'hud',
+  hhHands: 'hud', hdnDrop: 'hud', lcLick: 'hud', cbCandy: 'hud', shWrap: 'hud', frFlick: 'hud',
   fiCall: 'hud', pcPress: 'hud', paPafu: 'hud', tsPinch: 'hud', hlBeat: 'hud', ssString: 'hud',
-  bpScale: 'hud', ksKnead: 'hud', ksKick: 'hud', bmBosom: 'hud', taClamp: 'hud', lgLift: 'hud'
+  bpScale: 'hud', ksKnead: 'hud', ksKick: 'hud', bmkBosom: 'hud', taClamp: 'hud', lgLift: 'hud'
 };
 
 // 技 → その技で出すコマ（data/motions.js の SKILL_MOTIONS に足す。絵が無いコマは、近いコマで出る：app/wire/skillFx.js の ANIM_FALLBACK）
@@ -494,7 +494,7 @@ export const ACADEMY_SKILL_MOTIONS = {
   tgPick: 'skill_signature', tgBig: 'skill_signature', tgSig: 'skill_signature', tgSole: 'skill_stomp', tgY: 'skill_tell',
   pkLock: 'skill_signature', pkSig: 'skill_signature', pkBig: 'skill_cast',
   hhHands: 'skill_signature', hhBig: 'skill_signature', hhSig: 'skill_signature', hhHug: 'skill_carry', hhPose: 'skill_tell',
-  hnDrop: 'skill_signature', hnBig: 'skill_signature', hnSig: 'skill_signature', hnBump: 'skill_hip', hnShow: 'skill_tell',
+  hdnDrop: 'skill_signature', hdnBig: 'skill_signature', hdnSig: 'skill_signature', hdnBump: 'skill_hip', hdnShow: 'skill_tell',
   lcLick: 'skill_signature', lcBig: 'skill_signature', lcSig: 'skill_signature', lcTaste: 'skill_kiss', lcLips: 'skill_tell',
   cbCandy: 'skill_signature', cbBig: 'skill_signature', cbSig: 'skill_signature', cbPeck: 'skill_kiss',
   shWrap: 'skill_signature', shBig: 'skill_signature', shSig: 'skill_signature', shToe: 'skill_stomp', shLegs: 'skill_tell',
@@ -507,7 +507,7 @@ export const ACADEMY_SKILL_MOTIONS = {
   ssString: 'skill_signature', ssBig: 'skill_signature', ssSig: 'skill_signature', ssKiss: 'skill_kiss', ssLips: 'skill_tell',
   bpScale: 'skill_signature', bpBig: 'skill_signature', bpSig: 'skill_signature', bpVote: 'skill_cast', bpArms: 'skill_tell',
   ksKnead: 'skill_signature', ksBig: 'skill_signature', ksSig: 'skill_signature', ksKick: 'skill_stomp', ksStretch: 'skill_tell',
-  bmBosom: 'skill_signature', bmBig: 'skill_signature', bmSig: 'skill_signature', bmKiss: 'skill_kiss', bmOpen: 'skill_tell',
+  bmkBosom: 'skill_signature', bmkBig: 'skill_signature', bmkSig: 'skill_signature', bmkKiss: 'skill_kiss', bmkOpen: 'skill_tell',
   taClamp: 'skill_signature', taBig: 'skill_signature', taSig: 'skill_signature', taFace: 'skill_signature', taCross: 'skill_tell',
   lgLift: 'skill_signature', lgBig: 'skill_signature', lgSig: 'skill_signature', lgSole: 'skill_signature', lgShow: 'skill_tell'
 };

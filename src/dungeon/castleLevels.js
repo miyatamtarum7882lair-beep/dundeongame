@@ -17,14 +17,14 @@ import { chebyshev } from './gridMath.js';
 import { climbOk } from './levels.js';
 import { TILE, DECO } from './tiles.js';
 import { nearVoid } from './stairHalls.js';
-import { pickLine } from '../core/util.js';
+import { pickLine, shuffle } from '../core/util.js';
 
 /** 階ごとに残しておく、探索側の値（Exploration のフィールド）。仲間・主人公は残さない */
 const FLOOR_KEYS = [
   'map', 'pickups', 'floorBoost', 'stairsRevealed', 'reinforceTurns', 'night', 'merchant', 'traps', 'specialTiles', 'hiddenTiles',
   'district', 'brothel', 'brothelVariant', 'waveQueue', 'partAltars', 'halls', 'floorWarned', 'floorSurged', 'floorTraps', 'fakeSos', 'bigPursuerCame',
-  'ambushes', 'structures', 'prisonCells', 'mansion', 'lastPlannedEnemies', 'fountain', 'floorWasArena', 'floorStartTurn', 'floorStart', 'comboAfters',
-  'cellar', 'stairsForgetUntil', 'schemeUsed', 'schemeSpawned', 'castleLv', 'pendingPursuer', 'castWeights'
+  'ambushes', 'structures', 'prisonCells', 'keepOut', 'mansion', 'lastPlannedEnemies', 'fountain', 'floorWasArena', 'floorStartTurn', 'floorStart', 'comboAfters',
+  'hazards', 'barriers', 'cellar', 'stairsForgetUntil', 'schemeUsed', 'schemeSpawned', 'castleLv', 'pendingPursuer', 'castWeights'
 ];
 
 /** 数値は仮 */
@@ -187,7 +187,7 @@ export const castleLevelMethods = {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = u.tx + dx; const ny = u.ty + dy; const j = ny * m.w + nx;
         if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || d[j] < 0 || d[j] >= here) continue;
-        if (!squeeze && below.units.some((o) => o !== u && o.hp > 0 && o.tx === nx && o.ty === ny)) continue;
+        if (!squeeze && below.units.some((o) => o !== u && (o.kind !== 'enemy' || o.hp > 0) && o.tx === nx && o.ty === ny)) continue;   // 行商・冒険者（HP を持たない）も、よける（2026-12-31）
         if (!best || d[j] < best.d) best = { x: nx, y: ny, d: d[j] };
       }
       if (!best) { u.castleClimb.stuck = (u.castleClimb.stuck ?? 0) + 1; continue; }
@@ -346,8 +346,8 @@ export const castleLevelMethods = {
     const hero = this.hero;
     if (!nearVoid(this.map, hero.tx, hero.ty, CASTLE_LEVEL.fall.edge)) return;
     if (Math.random() >= CASTLE_LEVEL.fall.climaxChance) return;
-    const by = this.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.boss && !u.watchPost && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1)
-      .sort(() => Math.random() - 0.5)[0] ?? null;
+    const by = shuffle(this.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.boss && !u.watchPost && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 1)
+      , Math.random)[0] ?? null;
     if (!by) return;
     this.castlePending = { reason: Math.random() < 0.5 ? 'hug' : 'push', by };
   },

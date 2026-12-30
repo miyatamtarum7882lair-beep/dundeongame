@@ -189,10 +189,10 @@ const DRAW = {
     syms.forEach((s, i) => {
       g.fillStyle = '#14060f';
       g.fillRect(x - 18 + i * 12.5, y - 50, 11, 18);
-      g.fillStyle = ['#ff2d86', '#ff7ab8', '#ff9f6b'][(i + Math.floor(t * 6)) % 3];
+      g.fillStyle = ['#ff2d86', '#ff7ab8', '#ff9f6b'][i % 3];   // 止まっているあいだは、色を変えない（2026-12-31：1 秒に 6 回またたいていた）
       g.fillText(s, x - 12.5 + i * 12.5, y - 41);
     });
-    g.fillStyle = `rgba(255,211,107,${(0.5 + 0.5 * Math.sin(t * 5)).toFixed(3)})`;
+    g.fillStyle = `rgba(255,211,107,${(0.85 + 0.15 * Math.sin(t * 1.57)).toFixed(3)})`;
     g.fillRect(x - 18, y - 60, 36, 5);
     g.fillStyle = '#ffd36b';
     g.fillRect(x + 20, y - 46, 4, 18);

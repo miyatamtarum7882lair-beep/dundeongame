@@ -29,9 +29,10 @@ function paper(w, h) {
  *   draw(画面, 濃さ)：置き物を描く。紙に描くときは、濃さ 1 で呼ぶ
  *   dim：いま見えていない置き物を、どれだけ暗くするか（0.4 で、明るさ 0.6 倍）。穴がかからなければ、暗い色のペン（ui/dimPen.js）でじかに描く。
  *     穴がかかるときは、紙に描いてから、黒を 1 回重ねる（2026-12-27：前は、暗い置き物を全部、紙に描いて貼っていた。鳥居や桜の並ぶ所で 1 コマ 3〜6 ms）
+ *   kind：面の種類（1 置き物・topKind(高さ) 高い所の橋。ui/wallMelt.js）
  */
-export function meltLayer(g, box, row, alpha, draw, dim = 0) {
-  const holes = holesOver(box, row, 1);
+export function meltLayer(g, box, row, alpha, draw, dim = 0, kind = 1) {
+  const holes = holesOver(box, row, kind);
   if (!holes.length && dim) { g.save(); draw(dimPen(g, 1 - dim), alpha); g.restore(); return; }
   if (!holes.length || typeof document === 'undefined') { draw(g, alpha); return; }
   const m = g.getTransform();

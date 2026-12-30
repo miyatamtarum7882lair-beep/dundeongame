@@ -76,6 +76,7 @@ import { baitMethods } from './combatBait.js';
 import { heroFinisherMethods } from './combatHeroFinisher.js';
 import { heroSkillFxMethods } from './heroSkillFx.js';
 import { safeLoungeMethods } from './combatSafeLounge.js';
+import { combatHavenMethods } from './combatHaven.js';   // ボス戦の前のセーフティルーム（2026-12-30）
 import { growthMethods } from './combatGrowth.js';
 import { aimMethods } from './combatAim.js';
 import { enemySynergyMethods } from './combatSynergy.js';
@@ -89,6 +90,7 @@ import { kneadMethods } from './combatKnead.js';   // もみほぐし（2026-12-
 import { kickMethods } from './combatKick.js';   // 金的（2026-12-15）
 import { finSuckMethods } from './combatFinSuck.js';   // 必殺ゲージに吸いつく（2026-12-16）
 import { lagoonMethods } from './combatLagoon.js';   // 水の都の子：床に残る物・塗りたての爪（2026-12-30）
+import { lagoonDuoMethods } from './combatLagoonDuo.js';   // 水の都の組み合わせ：床の光が重なる「重ね看板」（2026-12-30）
 import { academyMethods } from './combatAcademy.js';   // サキュバス学園の子：続いている搾り取り（腰振り・淫紋・谷間・キスマーク・足指・南京錠。2026-12-18）
 import { eastMethods } from './combatEast.js';   // 東洋の町の子：おあずけの札・鈴の札・おくすり・指わっか（2026-12-15）
 import { tentacleMethods } from './combatTentacle.js';   // 触手で、レベルの宝石・ウェブに吸いつく（2026-12-17）
@@ -119,6 +121,7 @@ import { gearMethods } from './combatGear.js';
 import { domainMethods } from './combatDomain.js';
 import { domainMultiMethods } from './combatDomainMulti.js';
 import { shoreBloomMethods } from './combatShoreBloom.js';   // 水の都の岸の子と、花の近道（2026-12-30）
+import { domainPlanMethods } from './combatDomainPlan.js';   // 蜜室の間取り（2026-12-31）
 import { girlDomainMethods } from './combatGirlDomain.js';   // 女の子の蜜室：9×9 のマップが変わる（2026-12-30）
 import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
@@ -687,6 +690,7 @@ mixin(Combat,
   domainMultiMethods,
   shoreBloomMethods,
   girlDomainMethods,
+  domainPlanMethods,
   fountainMethods,
   trapHarvestMethods,
   portraitKissMethods,   // 肖像画のキス（2026-12-14）
@@ -723,6 +727,7 @@ mixin(Combat,
   eastMethods,
   academyMethods,
   lagoonMethods,
+  lagoonDuoMethods,
   otamaMethods,
   appearMethods,
   approachMethods,
@@ -786,6 +791,7 @@ mixin(Combat,
   baitMethods,
   heroFinisherMethods,
   heroSkillFxMethods,
+  combatHavenMethods,   // ボス戦の前のセーフティルーム：仲間を出す・薬・武器の持ちかえ（2026-12-30。combatHaven.js）
   safeLoungeMethods,   // セーフティルームのエロ味方：くつろぐ・膝枕などの誘い（2026-12-14。combatSafeLounge.js）
   aimMethods,
   growthMethods   // 女の子が、どれだけ強くなったか（2026-12-11。combatGrowth.js）

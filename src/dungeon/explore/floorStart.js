@@ -2,6 +2,7 @@
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：階を始める
 //   startFloor：前の階の後片付け → 特別な階・城の並びを決める → 地図を作る → 主人公と女の子 → 起伏・人・物を置く → 戦闘側の「階の始め」→ 知らせ
 //   乱数を引く順（run.seed・Math.random）が変わると、同じ種の階が別の階になる。並びは変えないこと
+import { shuffle } from '../../core/util.js';
 import { makeFloorPickups } from '../../battle/pickups.js';
 import { makeFloorTraps, moreFloorTraps } from '../../battle/combatFloorTraps.js';
 import { relicEff } from '../../battle/heroBonus.js';
@@ -12,7 +13,7 @@ import { rollBrothelOrder, brothelFloorOf } from '../../data/brothelFloors.js';
 import { generateFloor, generateArena } from '../generate.js';
 import { FloorMap } from '../floorMap.js';
 import { holdFloorWaves } from '../floorWaves.js';
-import { inRect } from '../gridMath.js';
+import { bfsDistances, inRect } from '../gridMath.js';
 import { ALLY_INFO } from './allies.js';
 
 const mapWeights = (w, fn) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, fn(k, v)]));
@@ -44,6 +45,13 @@ export const floorStartMethods = {
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
+    this.fountain = null;        // 前の階の物が、置く所えらびに残らないように（2026-12-31）
+    this.specialTiles = gen.specialTiles ?? [];
+    this.pickups = [];
+    this.partAltars = [];
+    this.traps = [];
+    this.prisonCells = gen.cells ?? [];
+    this.planKeepOut(gen);       // 物を置かない所（explore/spots.js）
     this.combat.resetFloor();
 
     this.placeParty(gen);
@@ -77,6 +85,8 @@ export const floorStartMethods = {
     this.waveQueue = [];         // 段階的に出す、待っている子（floorWaves.js）
     this.stairsRevealed = false;
     this.bossGate = null;        // ボスが守っている出口（2026-12-28。bossGate.js）
+    this.haven = null;           // ボス戦の前のセーフティルーム（2026-12-30。haven.js）
+    this.safeRoom = null;
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
     this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
     this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
@@ -148,6 +158,7 @@ export const floorStartMethods = {
   /** 主人公と、はじめからの味方 */
   placeParty(gen) {
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
+    this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, gen.start.x, gen.start.y);   // 2026-12-31：前の階の距離の地図のまま、子や物の置き場所を選ばないように
     for (const id of this.B.dungeon.allies) {
       if (id === 'priest' && this.save.persistent.debugSettings?.priestCompanion === false) continue;
       const spot = this.freeNear(gen.start.x, gen.start.y);
@@ -162,7 +173,7 @@ export const floorStartMethods = {
     this.limitStrongSpawns(gen.enemySpawns, floor);   // 強敵は、浅い階には出ない・1 階に 1 体まで
     this.floorSpawning = true;   // 階の始めの湧き（組み合わせの相方が一緒に来るのは、このときだけ。援軍では来ない）
     for (const s of gen.enemySpawns) {
-      if (s.extra) { const c = this.freeNear(s.x, s.y); s.x = c.x; s.y = c.y; }
+      if (s.extra || !this.map.isWalkable(s.x, s.y)) { const c = this.freeNear(s.x, s.y); s.x = c.x; s.y = c.y; }   // 篝火のマス（FloorMap.solid）に決まっていた子は、となりへ
       const u = this.spawnEnemy(s.species, s.x, s.y);
       if (!u) continue;
       if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
@@ -200,6 +211,7 @@ export const floorStartMethods = {
     }
     if (gen.atrium) this.setupAtrium(gen);   // ステージ 1 の最後の階：回廊の上から撃つ子・1 階の子
     if (gen.mansion?.perch?.length) this.placePerchers(gen);
+    this.offTheSteps();   // 段・はしごの途中には、立たせない（explore/spots.js）
     this.placeStageBoss(floor);   // ステージのボス（最後の階。ボスの庭園なら玉座に）
     this.placeCasinoTables(floor);   // 繁華街の最後の階：カジノの台（スロット・ルーレット・ハイ＆ロー）
     this.announceTerrain(gen);   // ステージ 2 の地形（草原・森・川辺・姫の庭園）
@@ -211,9 +223,9 @@ export const floorStartMethods = {
     for (const u of this.units) if (u.kind === 'enemy' && this.map.onBalcony?.(u.tx, u.ty) && Math.random() < (H?.perchChance ?? 0.6)) u.perch = true;
     const most = Math.min(H?.perchMax ?? 3, this.bossFloorCfg()?.perchMax ?? 9);   // ボスの階は、少なめに（2026-12-29）
     let added = 0;
-    for (const p of [...gen.mansion.perch].sort(() => Math.random() - 0.5)) {
+    for (const p of shuffle([...gen.mansion.perch], Math.random)) {
       if (added >= most) break;
-      if (Math.random() >= (H?.perchSpawn ?? 0.25) || this.unitAt(p.x, p.y)) continue;
+      if (Math.random() >= (H?.perchSpawn ?? 0.25) || this.unitAt(p.x, p.y) || (gen.stairs && gen.stairs.x === p.x && gen.stairs.y === p.y)) continue;
       const sp = gen.enemySpawns?.[Math.floor(Math.random() * Math.max(1, gen.enemySpawns.length))]?.species;
       const u = sp ? this.spawnEnemy(sp, p.x, p.y) : null;
       if (u) { u.perch = true; u.setDir?.(0, 1); added += 1; }
@@ -231,6 +243,7 @@ export const floorStartMethods = {
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = !plain ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 捧げの泉（2026-12-01。battle/combatFountain.js）。屋敷は、大浴場の源泉・庭園の噴水
+    this.map.fountain = this.fountain && { x: this.fountain.x, y: this.fountain.y };   // 環境音の鳴る場所（ambienceSpots.js。2026-12-31：前は、だれも入れていなくて、噴水の音が噴水から聞こえなかった）
     if (plain) this.placeKissStatues(gen);   // 口づけの像（2026-12-01。battle/combatTrapHarvest.js）
     this.partAltars = plain ? this.placePartAltars(gen) : [];   // 部位の祭壇（2026-12-03。battle/combatPartAltar.js）：運ばれる先
     this.bareRooms = (gen.rooms ?? []).filter((r) => r.noFixture);   // 置き物を置かない部屋（サキュバス学園の、会長の部屋）：罠も置かない

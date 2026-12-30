@@ -11,7 +11,7 @@
 //   ・階を移っても、スライムは体内に残る。その魔女も、匂いを追って次の階に来る
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 
 const S = (c) => c.B.drainSlime ?? {};
 const LINES = {
@@ -128,7 +128,7 @@ export const drainSlimeMethods = {
   /** 1 ターンごと（planIntents から） */
   drainSlimeTurn() {
     const sl = this.drainSlime();
-    if (!sl || this.defeated || this.solo) return;
+    if (!sl || this.defeated || this.solo || this.exp.haven) return;   // ボス戦の前のセーフティルームでは、育たない（2026-12-31）
     if (sl.burst) { this.drainSlimeCrawl(); return; }
     if (sl.charging) { sl.charging = false; this.drainSlimeBurst(); return; }   // ための途中で止まっていた（読みこみ直しなど）：そのまま噴き出す
     const C = S(this);
@@ -283,7 +283,7 @@ export const drainSlimeMethods = {
     // 1) ためこんだ経験値：特大のスライムの雫（いくつにも分けて、まわりへ）
     const n = Math.max(6, Math.min(C.burstDrops ?? 14, Math.ceil(sl.exp / Math.max(1, this.expForLevels(this.spillLevels())))));
     const spots = this.spillFreeTiles?.(1, 6) ?? [];
-    spots.sort(() => Math.random() - 0.5);
+    shuffle(spots, Math.random);
     const list = this.spills();
     let made = 0;
     for (let i = 0; i < n && spots[i]; i++) {

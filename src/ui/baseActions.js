@@ -31,7 +31,7 @@ import { openWebMap } from './webMapView.js';
 export function createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
   heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
-  openGuide, openDebugArmory, startFxLab
+  openGuide, openDebugArmory, startFxLab, preloadGallery = null
 }) {
   // 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
   /** 立ち姿の図鑑ページ。「チャームポイントを設定し直す」でキャラ設定へ（閉じると、図鑑に戻る） */
@@ -99,6 +99,7 @@ export function createBaseActions({
   function warpRoom({ to }) {
     if (!exploration.base) return;
     audio.playSE('heroWarp', { gain: 0.8 });
+    if (to === 'gallery') preloadGallery?.();   // 立ち姿の絵を、暗転のあいだに読む（2026-12-31。足もとの輪だけが先に出ていた）
     const hb0 = combat.body(exploration.hero);
     combat.fx({ type: 'ring', x: hb0.x, y: hb0.y - 10, r: 90, color: '#ff9fd0', width: 6, alpha: 0.9, life: 0.5 });
     later(0.3, () => {

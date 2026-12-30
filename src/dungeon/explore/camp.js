@@ -7,6 +7,7 @@ import { ENEMIES, ENEMIES_BY_ID, ATTRS } from '../../data/enemies.js';
 import { COMPANIONS, COMPANION_MEMENTOS } from '../../data/companions.js';
 import { FloorMap } from '../floorMap.js';
 import { canStep } from '../gridMath.js';
+import { TILE } from '../tiles.js';
 
 /** 浸食の最後の段の、勇者の東屋（桃色の屋根・ハートの紋。2026-12-11） */
 const HERO_PAVILION_INVADED = { cloth: '#f4a8cc', shade: '#c87aa0', trim: '#ffffff', flag: '#ff4fa3', inner: '255,170,210', mark: '♥' };
@@ -45,7 +46,8 @@ export const campMethods = {
     return u;
   },
 
-  startBase(room = 'camp', { arrive = false } = {}) {
+  /** 拠点を始める。arrive：魔法陣から着く。near：この置き物の前に立つ（回想を終えたら、水晶の前。2026-12-31） */
+  startBase(room = 'camp', { arrive = false, near = null } = {}) {
     this.base = true;
     this.baseRoom = room;
     // 2026-12-02：拠点では、限界は解除（我慢のゲージは、もとに戻す）
@@ -56,6 +58,8 @@ export const campMethods = {
       if (hs && hs.maxMp > 0) hs.mp = hs.maxMp;
     }
     this.arena = null;
+    this.haven = null;            // ボス戦の前のセーフティルームから、撤退した（2026-12-30。haven.js）
+    this.safeRoom = null;
     this.brothel = null;          // 大娼館の扉・呼び鈴・鏡は、階をまたがない
     this.brothelVariant = null;
     this.enemyPhase = null;
@@ -79,12 +83,26 @@ export const campMethods = {
     this.prisonCells = [];
     this.fountain = null;
     this.huntNight = null;
+    // 階だけの物も、持ちこまない（2026-12-31。挟み撃ちの人影が、拠点の床にちらついていた。目隠しのまま戻ると、離れた仲間を押せなかった）
+    this.ambushes = [];
+    this.blindLeft = 0;
+    this.bossGate = null;
+    this.castleLv = null;
+    this.structures = [];
+    this.cellar = null;
+    this.mansion = null;
+    this.district = null;
+    this.castWeights = null;
+    this.bareRooms = [];
     // 面影の間の立ち姿（一枚絵・チャームポイントを設定できる）：2026-12-11、堕ちた仲間は堕ちる前から・エロ味方も、会う前から並べる（前は、堕ちてから・エロ味方は無し）
     // もう一度の門（2026-12-19）：さっき行ったステージ（save.persistent.lastStageId。ui/stageFlow.js の enterStage が書く）
     const lastId = this.save.persistent.lastStageId;
     const retryStageId = lastId && stageUnlocked(this.save.persistent, lastId) ? lastId : null;
     const gen = generateBaseMap([...ENEMIES.map((e) => e.id), ...LEWD_ALLY_IDS], STAGES, room, Math.random, { retryStageId });
     if (arrive) gen.start = arrivalSpot(gen);
+    const by = near ? gen.props.find((p) => p.kind === near) : null;
+    const front = by ? [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1]].map(([dx, dy]) => ({ x: by.x + dx, y: by.y + dy })).find((q) => gen.tiles[q.y * gen.w + q.x] === TILE.FLOOR && !gen.props.some((p) => p.x === q.x && p.y === q.y)) : null;
+    if (front) gen.start = front;
     // 仲間の立つ場所（2026-12-06）：拠点に戻るたびに選び直す。面影の間から浮島へ戻ったときは、そのまま
     if (room === 'camp') {
       const memo = arrive ? this.campBuddyMemo : null;

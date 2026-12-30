@@ -114,12 +114,20 @@ export function bar(g, x, y, w, h, ratio, color) {
 const NO_HEAD = new Set('、。，．」』）】！？!?…ー々〜♡♥♪・ぁぃぅぇぉっゃゅょァィゥェォッャュョ％%)');   // 行の頭に置かない字
 /** 決まった幅で、文字を折り返す（日本語なので、1 字ずつ。句読点・小さい字は、行の頭に置かない）。いまの g.font で測る */
 export function wrapText(g, text, maxW) {
+  const hard = wrapLines(g, text, maxW, false);
+  if (hard.length < 2) return hard;
+  const soft = wrapLines(g, text, maxW, true);   // 読点・句点の切れ目で折る。行が増えてしまうなら、つめて折る（2026-12-31）
+  return soft.length <= hard.length ? soft : hard;
+}
+function wrapLines(g, text, maxW, soft) {
   const out = [];
   let line = '';
   for (const ch of text) {
     if (line && g.measureText(line + ch).width > maxW) {
       let head = ch;
       while (NO_HEAD.has(head[0]) && line.length > 2) { head = line.at(-1) + head; line = line.slice(0, -1); }   // 前の字も、いっしょに次の行へ
+      const cut = soft ? Math.max(...[...'、。！？　 …'].map((c) => line.lastIndexOf(c))) + 1 : 0;   // 行の後ろの半分にある切れ目
+      if (cut > line.length * 0.5 && cut < line.length) { head = line.slice(cut) + head; line = line.slice(0, cut); }
       out.push(line);
       line = head;
     } else line += ch;

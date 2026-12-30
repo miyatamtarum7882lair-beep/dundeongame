@@ -120,18 +120,18 @@ export const SUMMON_TABLE = {
   tailMaw: {
     color: '#a070e0', sig: '尾の影', native: ['swift', 'leech', 'gaze'], summon: true, tail: 'maw',
     skills: [
-      ['tmLick', 'ねっとり舐め', 'mouth', 'atk', ['ん～♡', 'れろ……', 'あむっ♡', 'ぺろっ♡']],
-      ['tmKiss', 'ふたつの口', 'mouth', 'bind', '尾っぽで呑んだまま、こっちの口でも……ちゅっ♡'],
-      ['tmSwallow', '尾の丸呑み', 'mouth', 'single', 'ほーら、尾っぽで、ぱくっ♡', '尾の口が伸びてきて、下半身をまるごと呑みこまれた……'],
-      ['tmBite', '甘噛み', 'mouth', 'single', 'かぷっ♡', '尾の口に、腕をやさしく甘噛みされる……'],
-      ['tmDoppyun', 'まとめてどっぴゅん♡', 'mouth', 'single', '尾っぽで束ごと、ちゅーっ……まとめて、どっぴゅん♡', '尾の口に、耐性の束をまるごと咥えられて、吸い上げられる……'],
-      ['tmPose', '尾の口あけ', 'mouth', 'pose', 'ほら、中、見る？ ……入りたくなったでしょ'],
-      ['tmBig', '底なしの尾', 'mouth', 'big', '奥まで、どうぞ♡ ……もう、出られないけど'],
-      ['tmAsk', '入っちゃお♡', 'mouth', 'ask', '入っちゃお♡ ……あったかいよ？ 尾っぽのなか'],
-      ['tmSig', '尾の影', 'mouth', 'sig'],
-      ['tmAlt', '羽のゆりかご', 'bust', 'alt', 'こうもりの羽で、くるんであげる', 'こうもりの羽に包まれて、ゆらゆら揺らされる……'],
-      ['tmUlt', 'ふたつの口の晩餐', 'mouth', 'ult', 'いただきまーす♡ ……上の口と、尾っぽの口で'],
-      ['tmCenter', '尾の口・永遠の胃袋', 'mouth', 'center', 'ん～……ごちそうさま。……でも、まだ出してあげない♡']
+      ['tmwLick', 'ねっとり舐め', 'mouth', 'atk', ['ん～♡', 'れろ……', 'あむっ♡', 'ぺろっ♡']],
+      ['tmwKiss', 'ふたつの口', 'mouth', 'bind', '尾っぽで呑んだまま、こっちの口でも……ちゅっ♡'],
+      ['tmwSwallow', '尾の丸呑み', 'mouth', 'single', 'ほーら、尾っぽで、ぱくっ♡', '尾の口が伸びてきて、下半身をまるごと呑みこまれた……'],
+      ['tmwBite', '甘噛み', 'mouth', 'single', 'かぷっ♡', '尾の口に、腕をやさしく甘噛みされる……'],
+      ['tmwDoppyun', 'まとめてどっぴゅん♡', 'mouth', 'single', '尾っぽで束ごと、ちゅーっ……まとめて、どっぴゅん♡', '尾の口に、耐性の束をまるごと咥えられて、吸い上げられる……'],
+      ['tmwPose', '尾の口あけ', 'mouth', 'pose', 'ほら、中、見る？ ……入りたくなったでしょ'],
+      ['tmwBig', '底なしの尾', 'mouth', 'big', '奥まで、どうぞ♡ ……もう、出られないけど'],
+      ['tmwAsk', '入っちゃお♡', 'mouth', 'ask', '入っちゃお♡ ……あったかいよ？ 尾っぽのなか'],
+      ['tmwSig', '尾の影', 'mouth', 'sig'],
+      ['tmwAlt', '羽のゆりかご', 'bust', 'alt', 'こうもりの羽で、くるんであげる', 'こうもりの羽に包まれて、ゆらゆら揺らされる……'],
+      ['tmwUlt', 'ふたつの口の晩餐', 'mouth', 'ult', 'いただきまーす♡ ……上の口と、尾っぽの口で'],
+      ['tmwCenter', '尾の口・永遠の胃袋', 'mouth', 'center', 'ん～……ごちそうさま。……でも、まだ出してあげない♡']
     ]
   }
 };
@@ -166,13 +166,13 @@ export const SUMMON_NUMS_OVERRIDE = {
   rbVow: { mpRate: 0.12, range: 1 },
   mwFlash: { mpRate: 0.06, range: 4, evade: 0.2 },
   mwPhoto: { mpRate: 0.12, range: 1 },
-  tmSwallow: { mpRate: 0.06, range: 4, evade: 0.1, windup: true },   // 尾の丸呑み（4 マス先・予告 1 ターン）
-  tmKiss: { mpRate: 0.12, range: 1 },
+  tmwSwallow: { mpRate: 0.06, range: 4, evade: 0.1, windup: true },   // 尾の丸呑み（4 マス先・予告 1 ターン）
+  tmwKiss: { mpRate: 0.12, range: 1 },
   // まとめてどっぴゅん♡（2026-12-12）：強い技なので予告 1 ターン（2 マス）
-  ...Object.fromEntries(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tm'].map((p) => [`${p}Doppyun`, { mpRate: 0.05, range: 2, evade: 0.15, windup: true }]))
+  ...Object.fromEntries(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tmw'].map((p) => [`${p}Doppyun`, { mpRate: 0.05, range: 2, evade: 0.15, windup: true }]))
 };
 /** まとめてどっぴゅん♡ の技（battle/girls/summon/index.js の doppyun） */
-export const DOPPYUN_SKILLS = new Set(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tm'].map((p) => `${p}Doppyun`));
+export const DOPPYUN_SKILLS = new Set(['tf', 'hn', 'ge', 'th', 'rb', 'mw', 'tmw'].map((p) => `${p}Doppyun`));
 
 // 看板の攻め（床の予告。2 ターン）の形：無い子は、いつもの「チャームポイントの形」
 //   ring：彼女のまわり r マス（外へ出れば外れる）

@@ -160,8 +160,8 @@ function chapelCap(T) {
   });
 }
 /** 礼拝堂の壁の、上面と手前の面の絵（mansion3d から） */
-export function chapelWallArt(T, WH, x, y) {
-  return { face: chapelWallFace(T, WH, chapelWindowAt(x, y) ? 1 + (hashRoom(x, y, 18) < 0.5 ? 1 : 0) : 0), cap: chapelCap(T) };
+export function chapelWallArt(T, WH, x, y, bare = 0) {
+  return { face: chapelWallFace(T, WH, chapelWindowAt(x, y) && !bare ? 1 + (hashRoom(x, y, 18) < 0.5 ? 1 : 0) : 0), cap: chapelCap(T) };
 }
 
 // ---------------- 長椅子（立体）----------------

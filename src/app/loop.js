@@ -4,8 +4,8 @@ import { membersOf } from '../battle/pairBond.js';
 import { CONDITIONS } from '../data/conditioning.js';
 import { B } from '../data/balance.js';
 import { densityTierOf } from '../ui/densityAura.js';
-import { ambienceOf } from '../data/ambience.js';
-import { bedPlace, shotPlace } from '../dungeon/ambienceSpots.js';
+import { ambienceOf, TITLE_AMB } from '../data/ambience.js';
+import { bedPlace, shotPlace, deepK, gateNear, gatePlace } from '../dungeon/ambienceSpots.js';
 import { app } from './state.js';
 import {
   clock, debugHud, timeMode, combat, input, exploration, bgm, ambience, eventState, dungeonView, battleFx, audio, heroMpRatio, save, heartFx, kissMarks,
@@ -73,18 +73,21 @@ function stepWatching(dt) {
   combat.adventurerWatchTick(watch?.adv ?? null, watch?.k ?? 0, dt);
 }
 
-/** 環境音（2026-12-28。core/ambience.js）：題名の画面と、倒れたあとは消える。拘束中・メニュー中は、小さく */
+/** 環境音（2026-12-28。core/ambience.js）：題名の画面は、浮島の風だけ（2026-12-31）。倒れたあとは消える。拘束中・メニュー中は、小さく */
 /** 音の出どころ（2026-12-29）：噴水の水は噴水から。いまの主人公の場所から見て */
 const ambPlace = {
-  bed: (id) => bedPlace(exploration.map, id, exploration.hero.tx, exploration.hero.ty, B.audio.ambience.place),
+  bed: (id, b) => (b?.at ? gatePlace(b.at, exploration.hero.tx, exploration.hero.ty, B.audio.ambience.place) : null) ?? bedPlace(exploration.map, id, exploration.hero.tx, exploration.hero.ty, B.audio.ambience.place, Boolean(b?.deep?.[1])),
+  under: () => deepK(exploration.map, exploration.hero.tx, exploration.hero.ty),
   shot: (id, rand) => shotPlace(exploration.map, id, exploration.hero.tx, exploration.hero.ty, B.audio.ambience.place, rand)
 };
 let ambOf = {};   // いまの場面を決めたもの（変わったときだけ、表を引く）
 function stepAmbience() {
   const D = B.audio.ambience.duck;
   const map = app.titleActive || combat.defeated ? null : exploration.map, floor = exploration.base ? 1 : save.currentRun?.floor ?? 1;
-  if (ambOf.map !== map || ambOf.floor !== floor) { ambOf = { map, floor }; ambience.setScene(ambienceOf(map, floor)); }
-  ambience.update(clock.realDtSec, { duck: clock.paused ? D.paused : combat.bound ? D.bound : 1, place: map && B.audio.ambience.place.enabled && !combat.bothEarsLocked?.() ? ambPlace : null });
+  const gate = map && exploration.hero ? gateNear(map, exploration.hero.tx, exploration.hero.ty) : null;   // 夢の門の向こうの音（拠点と、ボス戦の前の部屋）
+  const title = app.titleActive;
+  if (ambOf.map !== map || ambOf.floor !== floor || ambOf.gate !== gate?.key || ambOf.title !== title) { ambOf = { map, floor, gate: gate?.key, title }; ambience.setScene(title ? TITLE_AMB : ambienceOf(map, floor, gate)); }
+  ambience.update(clock.realDtSec, { duck: title ? 1 : clock.paused ? D.paused : combat.bound ? D.bound : 1, place: map && B.audio.ambience.place.enabled && !combat.bothEarsLocked?.() ? ambPlace : null });
 }
 
 /** ターンを待たずに進むもの（吸われている冒険者・女の子ごとのしくみ）と、カーソルの合っているマス */

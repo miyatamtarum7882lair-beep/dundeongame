@@ -51,6 +51,7 @@ export const bossGateMethods = {
     gen.tiles[k] = TILE.STAIRS;
     if (gen.deco) gen.deco[k] = DECO.NONE;   // 階段のマスは、飾りなし（どのステージの絵も、そういう決まり）
     gen.stairs = at;
+    if (X.throne) gen.throne = this.throneCell(gen);
     this.bossGate = { x: at.x, y: at.y, where: X.where, seat: { x: gen.bossSpot.x, y: gen.bossSpot.y }, bossId: def.id, name: def.name, open: false, met: false };
   },
 
@@ -76,6 +77,23 @@ export const bossGateMethods = {
       if (!best || d < best.d) best = { x, y, d };
     }
     return best ? { x: best.x, y: best.y } : { x: gen.stairs.x, y: gen.stairs.y };
+  },
+
+  /**
+   * 玉座を置く所（2026-12-31）：席の 1 マス北の、3 マス（まん中を返す）。ただの平らな床で、ふさいでも、ほかの床への道が切れない所だけ。無ければ null
+   */
+  throneCell(gen) {
+    const { w, h, tiles, deco, height, start, stairs } = gen, S = gen.bossSpot, y = S.y - 1, lv = (i) => height?.[i] ?? 0;
+    const cols = new Set((gen.columns?.list ?? []).map((c) => c.y * w + c.x)), cells = [-1, 0, 1].map((dx) => y * w + S.x + dx);
+    const open = (i) => tiles[i] !== TILE.WALL && !cols.has(i);
+    if (!cells.every((i) => open(i) && FLAT.has(deco?.[i] ?? DECO.NONE) && lv(i) === lv(S.y * w + S.x) && i !== stairs.y * w + stairs.x)) return null;
+    const reach = (shut) => {
+      const seen = new Uint8Array(w * h), q = [start.y * w + start.x];
+      seen[q[0]] = 1;
+      for (let k = 0; k < q.length; k++) for (const d of [1, -1, w, -w]) { const i = q[k] + d; if (i >= 0 && i < w * h && !seen[i] && open(i) && !shut.includes(i)) { seen[i] = 1; q.push(i); } }
+      return q.length;
+    };
+    return reach([]) - reach(cells) === 3 ? { x: S.x, y } : null;
   },
 
   /** 玉座の向き（部屋の広いほう）：1 下・-1 上 */
@@ -125,6 +143,7 @@ export const bossGateMethods = {
   catchBreath() {
     const run = this.save.currentRun;
     const hs = run.hero;
+    if (run.havenDone && run.havenDone === run.floor) return;   // セーフティルームで休んできた（2026-12-30。そこで我慢をほどかれたなら、そのまま）
     if (!this.bossFloorCfg().rest || !(hs?.maxMp > 0) || (hs.mp >= hs.maxMp && !run.limit)) return;
     if (run.limit) this.combat.exitLimit?.();
     hs.mp = hs.maxMp;

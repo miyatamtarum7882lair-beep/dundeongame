@@ -6,7 +6,7 @@
 //   本棚・手すり・生け垣は、ステージ 1・2 の立体を使う
 import { drawMansionWall, drawMansionSprite, portraitArt } from './mansionView.js';
 import { paintTile, drawBox } from './district3d.js';
-import { glSceneActive, glSnap } from './glScene.js';
+import { glSceneActive, glSnap, glQuad } from './glScene.js';
 import { drawBoxGL } from './district3d.js';
 import { drawHedgePersp } from './meadow3d.js';
 import { liftAt, levelH } from '../dungeon/levels.js';
@@ -39,6 +39,38 @@ import { torchAt } from './stone/walls.js';
 import { shadeQuad, drawFaceTrap, drawSconce } from './stone/light.js';
 import { drawWallPersp, drawRailPersp } from './stone/persp.js';
 import { SHADE01, glSconce } from './stone/gpu.js';
+import { addedWindowAt } from './windowLight.js';
+import { nearHearth } from '../dungeon/hearths.js';
+import { glowArt } from './relief/columnArt.js';
+
+/**
+ * 部屋の壁の絵（2026-12-03。書庫は壁いっぱいの本棚、大浴場はタイル…。壁の高さぶんの絵で、引き伸ばさない）。上から順に、当てはまる部屋
+ *   2026-12-31：燭台・足した窓・暖炉・柱時計のあるマスは、飾りの無い壁に（額や皿の棚に、窓と燭台が重なっていた）
+ */
+const ROOM_WALLS = [
+  ['portrait', galleryWallArt], ['dorm', dormWallArt], ['punish', punishWallArt], ['library', libraryWallArt], ['bath', bathWallArt], ['chapel', chapelWallArt], ['garden', gardenWallArt],
+  ['greenhouse', greenhouseWallArt], ['ballroom', ballroomWallArt], ['music', musicWallArt], ['dining', diningWallArt], ['kitchen', kitchenWallArt], ['laundry', laundryWallArt], ['lab', labWallArt], ['clock', clockWallArt]
+];
+/** 飾りの無い壁にするか：0 そのまま・1 燭台のうしろ・2 窓・暖炉・柱時計のうしろ */
+const bareWall = (map, x, y) => (addedWindowAt(map, x, y) || nearHearth(map, x, y) || map.decoAt?.(x, y + 1) === DECO.GCLOCK ? 2 : torchAt(map, x, y) ? 1 : 0);
+function roomWallArt(exp, map, T, WH, x, y) {
+  const row = ROOM_WALLS.find(([kind]) => wallOfKindAt(exp, map, kind, x, y));
+  return row ? row[1](T, WH, x, y, bareWall(map, x, y)) : null;
+}
+
+/** 肖像画の額（GPU。2026-12-31）：壁は、となりと同じ面。前は、この壁だけ 2D で描いていて、金の回りぶちと天板が、となりとずれていた */
+function portraitGL(P, exp, x, y, T, cam, WH, time, { alpha, dim }) {
+  const pu = exp?.mansion?.portraitUnits?.find((u) => u.tx === x && u.ty === y);
+  const kiss = pu?.prop?.aim != null;   // 構えている（投げキッスの前）：片目をつむって、手のひらを差し出す。額のまわりが桃色に光る
+  const img = portraitArt(kiss, pu?.prop?.girl ?? null);   // 2026-12-04：口がチャームポイントの子の肖像
+  if (!img) return;
+  const fy = (y + 1) * T - cam.y + 0.7, ax = x * T - cam.x + 10, bx = ax + T - 20, hb = Math.min(WH * 0.3, 56), ht = hb + (bx - ax) * (80 / 60);
+  const G = (wx, h) => P.ground(wx, fy, h), quad = (im, e, c, blend) => glQuad(im, G(ax - e, ht + e), G(bx + e, ht + e), G(bx + e, hb - e), G(ax - e, hb - e), 0, 0, im.width, im.height, c, blend);
+  if (kiss) quad(glowArt('255,60,140'), 26, [1, 1, 1, (0.75 + 0.2 * Math.sin(time * 1.8)) * alpha], 'add');
+  glQuad(null, G(ax + 3, hb + 1), G(bx + 4, hb + 1), G(bx + 4, hb - 4), G(ax + 3, hb - 4), 0, 0, 0, 0, [0.1, 0, 0.07, 0.4 * alpha]);   // 額の下の影（壁から少し浮いている）
+  const t = dim ? 0.5 : 1;
+  quad(img, 0, [t, t, t, alpha]);
+}
 
 /** 狐の社の立体の置き物（2026-12-03。ui/shrine3d.js）：鳥居（床）・社・石灯籠・桜（壁） */
 const SHRINE_PROPS = new Set([DECO.TORII, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA]);
@@ -76,8 +108,8 @@ export function mansionWallGLAt(map, exp, x, y) {
   if (d === DECO.HEDGE || (d === DECO.SHELF && libraryRoomAt(exp, x, y))) return true;
   return !isProp(map, x, y) && !NOT_PAPER.has(d);
 }
-const NOT_PAPER = new Set([DECO.PORTRAIT, DECO.SHELF, DECO.RAIL, DECO.WATER, DECO.TABLE, DECO.CONFESS, DECO.ARCH, DECO.BARS, DECO.BARREL]);
-/** 2D で描く、背の高い壁の仲間か（肖像画の壁・本棚・生け垣）：主人公の手前では、置き物より広く溶ける */
+const NOT_PAPER = new Set([DECO.SHELF, DECO.RAIL, DECO.WATER, DECO.TABLE, DECO.CONFESS, DECO.ARCH, DECO.BARS, DECO.BARREL]);
+/** 2D で描く、背の高い壁の仲間か（本棚・生け垣）：主人公の手前では、置き物より広く溶ける */
 export function mansionTallAt(map, exp, x, y) {
   const d = map.deco[y * map.w + x];
   return d === DECO.PORTRAIT || d === DECO.SHELF || d === DECO.HEDGE || (!d && gardenCorridorWallAt(exp, map, x, y));
@@ -243,30 +275,31 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
   const wallMap = portrait ? { ...map, deco: { [i]: 0 }, w: map.w } : map;
   // 狐の社の中庭を囲む壁は、土塀（2026-12-03。屋敷の壁紙とは別）
   const court = shrineWallAt(exp, map, x, y);
-  // 書庫は壁いっぱいの本棚、大浴場はタイルとモザイク（2026-12-03。壁の高さぶんの絵。引き伸ばさない）
-  const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, true) : wallOfKindAt(exp, map, 'portrait', x, y) ? galleryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dorm', x, y) ? dormWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'punish', x, y) ? punishWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'library', x, y) ? libraryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'bath', x, y) ? bathWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'chapel', x, y) ? chapelWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'garden', x, y) ? gardenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'greenhouse', x, y) ? greenhouseWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'ballroom', x, y) ? ballroomWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'music', x, y) ? musicWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'dining', x, y) ? diningWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'kitchen', x, y) ? kitchenWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'laundry', x, y) ? laundryWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'lab', x, y) ? labWallArt(T, WH, x, y) : wallOfKindAt(exp, map, 'clock', x, y) ? clockWallArt(T, WH, x, y) : manorWallArt(exp, map, T, WH, x, y, torchAt(map, x, y));   // 2026-12-08：廊下・玄関ホール・客室（ui/manor3d.js）
+  const roomArt = court ? null : portrait ? galleryWallArt(T, WH, x, y, 2) : roomWallArt(exp, map, T, WH, x, y) ?? manorWallArt(exp, map, T, WH, x, y, torchAt(map, x, y));   // 2026-12-08：廊下・玄関ホール・客室（ui/manor3d.js）
   // 2026-12-04（軽量化）：動かない壁（社の土塀・ふつうの壁紙）の絵は、覚えておく（前は、壁ごとに毎フレーム描き直していた）
   const plain = !court && !roomArt && !map.deco[i];
   const keep = (key, fn) => cachedArt(key, T, T, (gs) => { gs.translate(-x * T, -y * T); fn(gs); });
   const faceAll = roomArt?.face ?? (court ? keep(`shrineWall:f:${T}:${x},${y}`, (gs) => drawShrineWall(gs, x, y, T, true)) : plain ? keep(`mansionWall:f:${T}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, true, time), 'face');
   const face = southOpen ? faceAll : null;
   const cap = roomArt?.cap ?? (court ? keep(`shrineWall:c:${T}`, (gs) => drawShrineWall(gs, x, y, T, false)) : plain ? keep(`mansionWall:c:${T}:${(x + y) % 2}`, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time)) : null) ?? paintTile(T, x, y, (gs) => drawMansionWall(view, gs, wallMap, x, y, false, time), 'cap');
-  // 2026-12-04：GPU が使えれば、壁紙の壁は GPU にためる（ui/glScene.js）。肖像画の壁は 2D のまま
+  // 2026-12-04：GPU が使えれば、壁紙の壁は GPU にためる（ui/glScene.js）。2026-12-31：肖像画の壁も
   //   使い回しのキャンバス（paintTile）の絵は、いまの中身を写してから（glSnap）
-  if (!portrait && glSceneActive()) {
+  if (glSceneActive()) {
     const al = alpha;   // 2026-12-24：主人公の手前は、点ごとに溶ける（ui/wallMelt.js）。alpha は、地下にいるとき・いちばん奥の行だけ
     const fromScratch = !roomArt && !court && !plain;
     const fA = fromScratch ? glSnap(faceAll) : faceAll;
     const cp = fromScratch && !roomArt?.cap ? glSnap(cap) : cap;
     if (fA && cp && drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, { cap: cp, face: southOpen ? fA : null, sideColor: '#2a1024', sideImg: roomArt?.side ?? fA, showW: !wallAt(-1, 0), showE: !wallAt(1, 0), showS: southOpen, lit: true }, { alpha: al, dim: dim ? 0.5 : 0 })) {
       // 2026-12-27：回りぶち・角の柱・土台を、出っぱらせる（ui/relief/wallTrim.js）
-      const trim = court ? COURT_TRIM : wallOfKindAt(exp, map, 'portrait', x, y) ? null : trimOfStyle(view.reliefAt(map, exp, x, y, 'mansion', levelH(map, view.B.render.persp)), WALL_TRIM.mansion);   // 肖像画のマスは 2D で描くので、その壁には付けない（1 マスおきに途切れる）
+      const trim = court ? COURT_TRIM : trimOfStyle(view.reliefAt(map, exp, x, y, 'mansion', levelH(map, view.B.render.persp)), WALL_TRIM.mansion);
       const tk = { alpha: al, tint: dim ? SHADE01(0.5) : undefined, bare: Boolean(d) };
       wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, tk);
       if (outer) {
         for (const b of outer.boxes) drawBoxGL(P, x * T - cam.x, y * T - cam.y, T, WH, b, { alpha: al, dim: dim ? 0.5 : 0 });
         if (trim) wallTrimGL(P, x * T - cam.x, y * T - cam.y, T, WH, { roof: trim.roof }, outer.open, { x, y }, tk);
       }
+      if (portrait && southOpen) portraitGL(P, exp, x, y, T, cam, WH, time, { alpha: al, dim });
+      if (southOpen) roomArt?.over?.(P, { x0: x * T - cam.x, y1: (y + 1) * T - cam.y, T, WH, time, x, y, alpha: al, dim });   // 壁の動くもの：回る歯車・伝う雨つぶ（2026-12-31）
       if (southOpen && torchAt(map, x, y) && !court && !roomArt?.noTorch) {
         const dc = dim ? SHADE01(0.5) : [1, 1, 1];
         glSconce(P.ground(x * T + T / 2 - cam.x, (y + 1) * T - cam.y, Math.min(WH * 0.55, 104)), time, x * 31 + y, true, [dc[0], dc[1], dc[2], al]);
@@ -294,7 +327,7 @@ export function drawMansionPersp(view, g, map, exp, x, y, T, P, cam, { time = 0,
       const ht = hb + ph;
       const tl = P.ground(ax, fy, ht), tr = P.ground(bx, fy, ht), bl = P.ground(ax, fy, hb), br = P.ground(bx, fy, hb);
       if (kiss) {
-        const k = 0.6 + 0.4 * Math.sin(time * 14);
+        const k = 0.7 + 0.3 * Math.sin(time * 3.2);
         g.save();
         g.shadowColor = '#ff2d86';
         g.shadowBlur = 22 * tl.s * k;

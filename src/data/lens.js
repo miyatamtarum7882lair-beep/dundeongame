@@ -20,7 +20,7 @@ const inn = (o) => ({ ...IN, ...o });
 
 /** ステージ → マップ（_ は、名前の無いマップ） */
 export const LENS = {
-  isle: { _: out({ far: 40, soft: 1, deep: 1, bloom: 0.35, gate: 4 }) },   // 拠点の浮島：遠くはぼかさない（島の端の門まで、くっきり。2026-12-28）。灯りのにじみだけ
+  isle: { _: out({ far: 40, soft: 1, deep: 1, bloom: 0.35, gate: 4 }), gallery: inn({ far: 40, soft: 1, deep: 1, bloom: 0.35, gate: 4 }) },   // gallery：面影の間（像の顔は、奥の列まで、くっきり）。拠点の浮島：遠くはぼかさない（島の端の門まで、くっきり。2026-12-28）。灯りのにじみだけ
   dungeon: { _: inn(), stone: inn(), prison: inn(), bath: inn({ bloom: 0.5 }), library: inn(), boss: inn({ far: 8 }) },
   meadow: {
     _: out(), meadow: out(), forest: out({ soft: 2.2, deep: 4, spark: 0.35 }), riverside: out(), flowerField: out({ bloom: 0.6 }), boss: out({ far: 7 })

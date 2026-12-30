@@ -11,11 +11,11 @@ import { WATER_DROP } from './puddles.js';
 export function drawShaftPools(g, map, look, T, xa, xb, ya, yb, time) {
   if (!canMake() || !look) return;
   g.save();
-  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'screen';   // 明るい床でも、白く飛ばない（2026-12-31）
   for (const s of shaftsOf(map, look, T)) {
     if (s.under || !inView(s, xa, xb, ya, yb) || !map.explored[s.ty * map.w + s.tx]) continue;
     const vis = map.visible[s.ty * map.w + s.tx] ? 1 : 0.4;
-    const br = (0.9 + 0.1 * Math.sin(time * 0.35 + s.seed)) * vis;
+    const br = (0.9 + 0.1 * Math.sin(time * 0.35 + s.seed)) * vis * (s.under ? 1 : map.light?.k ?? 1);   // k：雲のかげり
     const w = s.w * 0.62, d = s.d * 0.62;
     const col = beamOf(map, look, s);
     g.save();
@@ -144,9 +144,9 @@ export function drawShaftRow(g, ctx, y) {
     for (const k of [0, 1]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) pts.push(corner(u, v, k));
     if (pts.some((q) => q.z != null && q.z <= 1)) continue;
     const top = G(tcx, tcy, Hc), bot = G(s.wx, s.wy, hb);
-    const br = (0.85 + 0.15 * Math.sin(time * 0.35 + s.seed)) * fade * (s.under ? 0.6 : 1);   // 地下の格子からの光は、細く淡く
+    const br = (0.85 + 0.15 * Math.sin(time * 0.35 + s.seed)) * fade * (s.under ? 0.6 : map.light?.k ?? 1);   // 地下の格子からの光は、細く淡く
     g.save();
-    g.globalCompositeOperation = 'lighter';
+    g.globalCompositeOperation = 'screen';
     if (s.under) {
       // 地下：床（水面）の光だまりは、ここで（地下の床は、床の絵に描かないので）。格子の影の縞も
       const N = 20;

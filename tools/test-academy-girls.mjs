@@ -58,9 +58,9 @@ const phases = (ev) => ev.map((x) => x.phase);
 // ---- 登録：23 人とも、敵・しくみ・台詞・数値・技の表・看板の技の演出・SE ----
 assert.equal(ACADEMY_IDS.length, 23);
 const SIG = { hipSwayDancer: 'hdSway', brushSensei: 'brCrest', cleavageWitch: 'cwSink', kissmarkCheer: 'kcMark', toeGymnast: 'tgPick', padlockMaid: 'pkLock',
-  heartHandsMaid: 'hhHands', hipDropNurse: 'hnDrop', lickClerk: 'lcLick', candyBunny: 'cbCandy', stockingHonor: 'shWrap', flickRunner: 'frFlick',
+  heartHandsMaid: 'hhHands', hipDropNurse: 'hdnDrop', lickClerk: 'lcLick', candyBunny: 'cbCandy', stockingHonor: 'shWrap', flickRunner: 'frFlick',
   fanserviceIdol: 'fiCall', pressChemist: 'pcPress', pafuMaid: 'paPafu', thighSensei: 'tsPinch', heartbeatLibrarian: 'hlBeat', stringSensei: 'ssString',
-  bustPresident: 'bpScale', kneadKickSwimmer: 'ksKnead', bosomMiko: 'bmBosom', thighClampAdventurer: 'taClamp', liftGal: 'lgLift' };
+  bustPresident: 'bpScale', kneadKickSwimmer: 'ksKnead', bosomMiko: 'bmkBosom', thighClampAdventurer: 'taClamp', liftGal: 'lgLift' };
 const MECH = { hipSwayDancer: 'hipSway', brushSensei: 'crest', cleavageWitch: 'cleavage', kissmarkCheer: 'kissMark', toeGymnast: 'toePick', padlockMaid: 'padlock',
   heartHandsMaid: 'heartHands', hipDropNurse: 'hipDrop', lickClerk: 'lickUp', candyBunny: 'candy', stockingHonor: 'stocking', flickRunner: 'flick',
   fanserviceIdol: 'fanService', pressChemist: 'bustPress', pafuMaid: 'pafu', thighSensei: 'thighPinch', heartbeatLibrarian: 'heartbeat', stringSensei: 'stringPull',
@@ -557,7 +557,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const hx0 = heroExp(t);
   const n0 = ownedHeroNodes(t.c.p).length;
   t.run.expDensity = 0;
-  ACADEMY_KITS.hipDropNurse.skillHit.call(t.c, e, { skillId: 'hnDrop' });
+  ACADEMY_KITS.hipDropNurse.skillHit.call(t.c, e, { skillId: 'hdnDrop' });
   const st = t.c.aca('hipDrop');
   assert.ok(st && st.by === e.id && st.left === C.sitTurns, 'どすん、と押しつけて、居すわる');
   assert.equal(ev[0].phase, 'drop');
@@ -575,7 +575,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(t.c.aca('hipDrop'), null, '座り終えたら、立つ');
   assert.equal(ev.at(-1).why, 'done');
   // 次のどすんまで、間がある
-  const acts = () => { const a = [{ skillId: 'hnDrop', weight: 1 }]; ACADEMY_KITS.hipDropNurse.weights.call(t.c, e, a, 1); return a[0].weight; };
+  const acts = () => { const a = [{ skillId: 'hdnDrop', weight: 1 }]; ACADEMY_KITS.hipDropNurse.weights.call(t.c, e, a, 1); return a[0].weight; };
   assert.equal(acts(), 0, '続けては、座らない');
   t.exp.turnCount += C.dropEvery;
   assert.ok(acts() > 1, '間があいたら、また どすん');
@@ -586,7 +586,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(t.c.aca('hipDrop'), null, '離れると、お尻の下から抜ける');
   assert.equal(ev.at(-1).why, 'away');
   // 空振り：予告のあいだに離れられた
-  ACADEMY_KITS.hipDropNurse.skillMiss.call(t.c, e, 'hnDrop', 3);
+  ACADEMY_KITS.hipDropNurse.skillMiss.call(t.c, e, 'hdnDrop', 3);
   assert.equal(ev.at(-1).phase, 'miss');
   assert.ok(e.stunTurns >= 1, 'しりもちで、1 ターン動けない');
   assert.equal(t.c.aca('hipDrop'), null);
@@ -1497,7 +1497,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const ev = listen(t.c, 'bosom');
   const web0 = t.c.climaxWebCount();
   const n0 = ownedHeroNodes(t.c.p).length;
-  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmBosom' });
+  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmkBosom' });
   const st = t.c.aca('bosom');
   assert.ok(st && st.by === e.id && st.active && st.left === C.bosomTurns && st.melt === 0, '懐に入る');
   assert.equal(ev[0].phase, 'on');
@@ -1556,13 +1556,13 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(t.c.aca('bosom'), null, '溶けていなければ、何も残らない');
   // 誘い・ありがたい抱擁・倒す
   e.moveTo(t.hero.tx + 1, t.hero.ty);
-  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmAsk', 'accept');
+  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmkAsk', 'accept');
   assert.equal(t.c.aca('bosom').melt, Math.min(C.meltMax, C.askMelt), `受けると、すぐ ${C.askMelt} つ溶ける`);
   const m1 = t.c.aca('bosom').melt;
-  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmAsk', 'resist');
+  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmkAsk', 'resist');
   assert.equal(ev.at(-1).phase, 'close');
   assert.equal(t.c.aca('bosom').melt, m1, '断っても、何も失わない');
-  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmBig' });
+  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmkBig' });
   assert.equal(t.c.aca('bosom').melt, Math.min(C.meltMax, m1 + C.bigMelt));
   const n1 = ownedHeroNodes(t.c.p).length;
   kill(t, e);

@@ -2,7 +2,7 @@
 // 仲間を助けに行く：つかまる手前・見張り・助ける番
 import { CB } from './common.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
-import { pickSafe } from '../../core/util.js';
+import { pickSafe, shuffle } from '../../core/util.js';
 import { RESCUE_LINES, COMPANION_IDS, COMPANIONS } from '../../data/companions.js';
 
 export const companionRescueMethods = {
@@ -25,7 +25,7 @@ export const companionRescueMethods = {
       const y = e.ty + dy;
       if (ex.walk(x, y) && !ex.unitAt(x, y)) spots.push({ x, y });
     }
-    spots.sort(() => Math.random() - 0.5);
+    shuffle(spots, Math.random);
     for (let i = 0; i < (R.guards ?? 2) && spots.length; i++) {
       const p = spots.shift();
       const sp = ex.randomSpecies?.() ?? e.speciesId;

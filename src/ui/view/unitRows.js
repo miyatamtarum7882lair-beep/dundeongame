@@ -12,6 +12,8 @@ import { glRaw2D, glFx, glInBox } from '../glScene.js';
 import { spillBox, drawSpillGround, drawLevelMark, drawWarpColumn, drawWarpOrb } from './spills.js';
 import { paintTile, drawBox } from '../district3d.js';
 import { meltHole, MELT } from '../wallMelt.js';
+import { meltLayer } from '../meltLayer.js';
+import { cellBox } from '../cellBox.js';
 import { drawHeroDollPersp, drawRitualCircle } from '../magic3d.js';
 import { drawKissStatuePersp } from '../statue3d.js';
 import { tileFeet } from '../../dungeon/gridMath.js';
@@ -244,20 +246,21 @@ export const unitRowMethods = {
   meltHoles(map, rows, camX, camY) {
     const T = this.B.tile.size;
     const out = [];
-    const units = [];
+    const units = [], high = hasLevels(map);
     let hero = null;
     for (const list of rows.values()) for (const d of list) {
       if (d.unit.kind === 'prop' || d.unit.cloaked) continue;
-      const at = persp.ground(d.feet.x - camX, d.feet.y - camY, map.height ? this.unitLift(map, d) : 0);
+      const lift = high ? this.unitLift(map, d) : 0;
+      const at = persp.ground(d.feet.x - camX, d.feet.y - camY, lift);
       if (!(at.z > 40)) continue;
-      const h = { at, row: d.feet.y / T - 1 };
+      const h = { at, row: d.feet.y / T - 1, lv: high ? lift / levelH(map, this.B.render.persp) : null };
       if (d.unit.kind === 'hero') hero = h;
       else units.push(h);
     }
-    if (hero) out.push(meltHole(MELT.hero, hero.at, hero.row, 0), meltHole(MELT.body, hero.at, hero.row, 2), meltHole(MELT.ahead, hero.at, hero.row - 4, 3));
+    if (hero) out.push(meltHole(MELT.hero, hero.at, hero.row, 0), meltHole(MELT.body, hero.at, hero.row, 2, 1, hero.lv), meltHole(MELT.ahead, hero.at, hero.row - 4, 3));
     const c = hero?.at ?? { x: persp.SX, y: persp.SY };
     units.sort((a, b) => Math.hypot(a.at.x - c.x, a.at.y - c.y) - Math.hypot(b.at.x - c.x, b.at.y - c.y));
-    for (const u of units) out.push(meltHole(MELT.unit, u.at, u.row, 2));
+    for (const u of units) out.push(meltHole(MELT.unit, u.at, u.row, 2, 1, u.lv));
     return out;
   },
 
@@ -308,6 +311,11 @@ export const unitRowMethods = {
         // 段・台で、主人公のすぐうしろ（手前）の、高い所にいる子：主人公の姿に重なるので、薄く（2026-12-29。階段を下りると、ついて来る仲間が主人公を隠した）
         const hp = this.heroPos, back = d.feet.y / this.B.tile.size - 1 - hp.y, off = Math.abs(d.feet.x / this.B.tile.size - 0.5 - hp.x);
         if (back > 0.2) nearFade *= 1 - 0.7 * Math.max(0, Math.min(1, 1.5 - off)) * Math.max(0, Math.min(1, 3.5 - back)) * Math.min(1, (lift - heroLift) / RH);
+        nearFade = Math.max(PCq.nearFadeMin ?? 0.35, nearFade);   // 2026-12-31：重ねて掛かると 0.15 まで下がり、名札だけが残っていた
+      }
+      if (u0.kind === 'statue') {   // 面影の間：主人公より手前の立ち姿は、薄く（見に来たのは奥の子。主人公をすっかり隠していた。2026-12-31。ui/tilePick.js の inFront と同じ広さ）
+        const hp = this.heroPos, back = u0.ty - hp.y, off = Math.abs(u0.tx - hp.x);
+        if (back > 0.2) nearFade *= 1 - 0.75 * Math.max(0, Math.min(1, 2.5 - off)) * Math.max(0, Math.min(1, 3.5 - back));
       }
       if (this.cellarK < 0.5 && lift < heroLift - RH * 2.5 && !bindLink && underAt(map, u0.tx, u0.ty)) nearFade *= Math.max(map.peek?.has(u0.ty * map.w + u0.tx) || !map.isVisible(u0.tx, u0.ty) ? 0 : 0.35, this.cellarK * 2);   // 地上から見た、地下の子：床を突き抜けて見えない（2026-12-29）
       if (d.unit.kind === 'prop' && d.unit.prop?.doll) {   // 身代わり人形（2026-12-02。ui/magic3d.js）
@@ -324,7 +332,8 @@ export const unitRowMethods = {
         const T = this.B.tile.size;
         const u = d.unit;
         if (!map.explored?.[u.ty * map.w + u.tx]) continue;
-        drawKissStatuePersp(g, persp, u, u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camYt, T, time, { lift, visible: map.isVisible(u.tx, u.ty), maxHp: this.B.trapHarvest?.statue?.hp ?? 5 });
+        const box = cellBox(persp, u.tx, u.ty, T, camX, camYt, { mx: 0.8, back: 0.7, front: 0.7, h0: lift - 10, h1: lift + 210 });
+        meltLayer(g, box, u.ty, 1, (gg) => drawKissStatuePersp(gg, persp, u, u.tx * T + T / 2 - camX, u.ty * T + T / 2 - camYt, T, time, { lift, visible: map.isVisible(u.tx, u.ty), maxHp: this.B.trapHarvest?.statue?.hp ?? 5 }));   // 2026-12-31：すぐ北に立つ子が、像に隠れて頭しか見えなかった
         continue;
       }
       if (d.unit.kind === 'prop' && map.camp && d.unit.prop?.fx3d) continue;   // 拠点の置き物は、立体で（2026-12-11。ui/baseFixtures3d.js。camp3d が行ごとに描く）

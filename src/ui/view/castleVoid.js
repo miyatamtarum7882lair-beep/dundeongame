@@ -9,6 +9,10 @@ import { tileFeet } from '../../dungeon/gridMath.js';
 import { castleRailImg } from './castleAir.js';
 import { heartAt } from './groundKit.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
+import { levelAt, levelH, stairAt } from '../../dungeon/levels.js';
+import { drawCurtain } from '../landmarks3d.js';
+import { castlePropAt, drawCastlePropPersp } from '../castle3d.js';
+import { CASTLE_MAPS } from '../../data/castleMaps.js';
 
 /** 感覚共有の糸（2026-11-30）：主人公の胸と、つながった冒険者の胸を結ぶ、たわんだ桃色の糸。冒険者から主人公へ、小さなハートが流れてくる */
 /** 高台・段・窪地の色（2026-12-02。ステージごと）：face 手前の面・side 横の面・edge ふちの光・stair 段・pit* 窪地の内側 */
@@ -19,6 +23,7 @@ export function castleHallCell(map, x, y) {
 
 /** 城の吹き抜けと、天窓 */
 const RAIL_H = 30;   // 欄干の高さ
+const NO_HERO = { heroPos: null };   // 下の階の置き物は、主人公のうしろでも透けない
 
 const ease = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
 /** 光の絵を作る：点 (u, v)（0〜1）の濃さ k(u, v)・色 col(v) */
@@ -53,6 +58,27 @@ function poolOfLight(g, a, b, c, d) {
   }
 }
 
+/**
+ * 深い所の床の絵を、画面の細い横の帯で貼る（2026-12-31）。奥行きの逆数は、画面の縦にまっすぐ比例するので、帯ごとに、ちょうど合う所を切りだせる
+ *   前は、床を同じ幅に分けて貼っていて、手前の帯が太く、床の模様とふちが、のこぎりの歯になっていた
+ *   sx・sy・sw・sh：絵の使う所／x0…y1・h：貼る四角（ワールド − カメラ）と高さ
+ */
+function flatFine(g, src, sx, sy, sw, sh, x0, y0, x1, y1, h, lh, px = 3) {
+  const A = persp.ground(x0, y0, h), B = persp.ground(x1, y0, h), C = persp.ground(x1, y1, h), D = persp.ground(x0, y1, h);
+  if (D.z <= 1 || D.y - A.y < 0.5 || D.y < 0 || A.y > lh) return;
+  g.save();
+  g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(C.x, C.y); g.lineTo(D.x, D.y); g.closePath(); g.clip();
+  const n = Math.max(1, Math.ceil((D.y - A.y) / px)), ia = 1 / A.z, id = 1 / D.z, H = D.y - A.y;
+  const at = (v) => (1 / (ia + (id - ia) * v) - A.z) / (D.z - A.z);   // 画面の縦の割合 → 床の奥行きの割合
+  for (let k = Math.max(0, Math.floor(((0 - A.y) / H) * n)); k < n; k++) {
+    const v0 = k / n, v1 = (k + 1) / n, y = A.y + H * v0;
+    if (y > lh) break;
+    const t0 = at(v0), t1 = at(v1), xl = Math.min(A.x + (D.x - A.x) * v0, A.x + (D.x - A.x) * v1), xr = Math.max(B.x + (C.x - B.x) * v0, B.x + (C.x - B.x) * v1);
+    g.drawImage(src, sx, sy + sh * t0, sw, Math.max(0.5, sh * (t1 - t0)), xl, y, xr - xl, H / n + 0.7);
+  }
+  g.restore();
+}
+
 export const castleVoidMethods = {
   /** 淫魔城の上の階（2026-12-05）：吹き抜けの下（下の階）の子（2D の地図用） */
   castleLevelFrame(exp, map, brothel) {
@@ -61,7 +87,7 @@ export const castleVoidMethods = {
   },
 
   /** 吹き抜けの下の部屋 1 つ：奥と横の壁・床・柱・下の階の子 */
-  atriumRoom({ A, g, map, xa, xb, ya, yb, camX, camY, camYt, p, time, T, H, isVoid, G, quad, below, bm, bc, lit }) {
+  atriumRoom({ A, g, map, xa, xb, ya, yb, camX, camY, camYt, p, time, T, H, isVoid, G, quad, below, bm, bc, lit, lh }) {
     const r = A.room;
     if (r.x > xb + 1 || r.x + r.w < xa - 1 || r.y > yb + 2 || r.y + r.h < ya - 1) return;
     let roomLit = false;
@@ -89,7 +115,7 @@ export const castleVoidMethods = {
     }
     // 下の部屋の床：下の階の床の絵（陰を焼きこんで、しまっておく）
     const floorImg = this.castleBelowFloorImg(bm, bc, map, r, T);
-    if (floorImg) persp.flat(g, floorImg, 0, 0, floorImg.width, floorImg.height, x0 - camX, y0 - camYt, x1 - camX, y1 - camYt, -H, Math.max(8, r.h * 4), 3);   // 細切れを細かく（深くしたので、ふちのぎざぎざが見えた。2026-12-08）
+    if (floorImg) { g.imageSmoothingEnabled = true; flatFine(g, floorImg, 0, 0, floorImg.width, floorImg.height, x0 - camX, y0 - camYt, x1 - camX, y1 - camYt, -H, lh); }
     else for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) quad([G(x * T, y * T, -H), G(x * T + T, y * T, -H), G(x * T + T, y * T + T, -H), G(x * T, y * T + T, -H)], (x + y) % 2 ? '#7a3a68' : '#5e2a54');
     // 吹き抜けの真下は、上からの明かりで、ほんのり桃色（ゆっくり揺れる）
     {
@@ -99,9 +125,10 @@ export const castleVoidMethods = {
       gr.addColorStop(0, `rgba(255,150,205,${(0.2 + 0.04 * Math.sin(time * 1.3)).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,150,205,0)');
       g.fillStyle = gr; g.fillRect(c0.x - rad, c0.y - rad, rad * 2, rad * 2);
     }
-    // 行ごと：柱（下の床から上の階の床まで。丸みの陰と金の帯）→ 下の階の子
-    const units = (below?.units ?? []).filter((u) => u.kind === 'enemy' && u.hp > 0 && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
+    // 行ごと：高い所（舞台・お立ち台）→ 置き物 → 柱（下の床から上の階の床まで。丸みの陰と金の帯）→ 下の階の子
+    const units = (below?.units ?? []).filter((u) => (u.kind === 'enemy' || u.kind === 'adventurer') && u.hp > 0 && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
     for (let y = r.y; y < r.y + r.h; y++) {
+      if (floorImg) this.atriumDecks({ g, r, y, bm, bc, T, H, camX, camYt, G, quad, floorImg, lh });
       for (const q of r.pillars ?? []) {
         if (q.y !== y) continue;
         const px0 = q.x * T + 4; const px1 = (q.x + 1) * T - 4; const py0 = q.y * T + 4; const py1 = (q.y + 1) * T - 4;
@@ -121,7 +148,7 @@ export const castleVoidMethods = {
         const rt = u.renderTile(p);
         if (Math.round(rt.y) !== y) continue;
         const feet = tileFeet(rt.x, rt.y, T);
-        const q = persp.ground(feet.x - camX, feet.y - camY, -H);
+        const q = persp.ground(feet.x - camX, feet.y - camY, -H + levelAt(bm, u.tx, u.ty) * levelH(bm, this.B.render.persp));   // 舞台の上の子は、舞台の高さに（2026-12-31）
         g.fillStyle = 'rgba(10,0,12,0.35)'; g.beginPath(); g.ellipse(q.x, q.y, 16 * q.s, 5 * q.s, 0, 0, Math.PI * 2); g.fill();   // 足もとの影
         const v = this.viewFor(u);
         v.x = q.x; v.y = q.y;
@@ -132,6 +159,52 @@ export const castleVoidMethods = {
       }
     }
     if (!roomLit) quad([G(x0, y0, -H), G(x1, y0, -H), G(x1, y1, -H), G(x0, y1, -H)], 'rgba(0,0,0,0.5)');
+  },
+
+  /**
+   * 下の階の高い所と置き物の 1 行（2026-12-31）：舞台・お立ち台の上の面と、手前・横の面、段、大燭台や胸像
+   *   前は、どれも床に貼った絵のままで、高い所にいる子が、床にめりこんで見えた
+   */
+  atriumDecks({ g, r, y, bm, bc, T, H, camX, camYt, G, quad, floorImg, lh }) {
+    const RH = levelH(bm, this.B.render.persp), pal = CASTLE_MAPS[bc?.theme]?.pal ?? CASTLE_MAPS.banquet.pal, Y0 = y * T, Y1 = Y0 + T;
+    const lv = (x, yy) => (x >= r.x && x < r.x + r.w && yy >= r.y && yy < r.y + r.h ? Math.max(0, levelAt(bm, x, yy)) : 0);
+    for (let x = r.x; x < r.x + r.w; x++) {
+      const st = stairAt(bm, x, y);
+      if (st && st.bot >= 0) {   // 段：3 つに分けた、のぼる面
+        const h0 = -H + st.bot * RH, h1 = -H + st.top * RH, X0 = x * T, X1 = X0 + T, ns = st.dy != null ? st.dy !== 0 : true;
+        for (let k = 0; k < 4; k++) {
+          const u = k / 4, v = (k + 1) / 4, h = h0 + (h1 - h0) * v;
+          if (ns) { const up = (st.dy ?? 1) > 0, a = up ? Y1 - T * v : Y0 + T * u, b = up ? Y1 - T * u : Y0 + T * v; quad([G(X0, a, h), G(X1, a, h), G(X1, b, h), G(X0, b, h)], pal.stair.tread); if (up) quad([G(X0, b, h), G(X1, b, h), G(X1, b, h - (h1 - h0) / 4), G(X0, b, h - (h1 - h0) / 4)], pal.stair.riser); }
+          else { const up = st.dx > 0, a = up ? X1 - T * v : X0 + T * u, b = up ? X1 - T * u : X0 + T * v; quad([G(a, Y0, h), G(b, Y0, h), G(b, Y1, h), G(a, Y1, h)], pal.stair.tread); quad([G(a, Y1, h), G(b, Y1, h), G(b, Y1, h0), G(a, Y1, h0)], pal.stair.side); }
+        }
+        continue;
+      }
+      const l = lv(x, y);
+      if (l) {
+        let e = x;
+        while (e + 1 < r.x + r.w && lv(e + 1, y) === l && !stairAt(bm, e + 1, y)) e++;
+        const h = -H + l * RH, X0 = x * T, X1 = (e + 1) * T;
+        const wl = lv(x - 1, y), el = lv(e + 1, y);
+        if (wl < l && persp.tx < X0 - camX) quad([G(X0, Y0, h), G(X0, Y1, h), G(X0, Y1, -H + wl * RH), G(X0, Y0, -H + wl * RH)], pal.side);
+        if (el < l && persp.tx > X1 - camX) quad([G(X1, Y0, h), G(X1, Y1, h), G(X1, Y1, -H + el * RH), G(X1, Y0, -H + el * RH)], pal.side);
+        flatFine(g, floorImg, (x - r.x) * T, (y - r.y) * T, X1 - X0, T, X0 - camX, Y0 - camYt, X1 - camX, Y1 - camYt, h, lh);
+        for (let k = x; k <= e; k++) {
+          const s = lv(k, y + 1), low = stairAt(bm, k, y + 1) ? l : s;
+          if (low >= l) continue;
+          quad([G(k * T, Y1, h), G(k * T + T, Y1, h), G(k * T + T, Y1, -H + low * RH), G(k * T, Y1, -H + low * RH)], pal.face);
+          quad([G(k * T, Y1, h), G(k * T + T, Y1, h), G(k * T + T, Y1, h - 3), G(k * T, Y1, h - 3)], pal.edge);
+        }
+        x = e;
+      }
+    }
+    for (let x = r.x; x < r.x + r.w; x++) if (castlePropAt(bm, x, y)) drawCastlePropPersp(NO_HERO, g, bm, x, y, T, this.sunkPersp(-H), { x: camX, y: camYt }, { time: 0, alpha: 1, dim: false, WH: 150 });
+    for (const q of bm.landmarks ?? []) {   // 見世舞台の幕（上の階の床より上は、描かない）
+      if (q.kind !== 'showStage' || q.y !== y || q.x < r.x || q.x >= r.x + r.w) continue;
+      const X0 = q.x * T, X1 = (q.x + q.w) * T, a = G(X0, Y0 + 6, -6), b = G(X1, Y0 + 6, -6);
+      g.save(); g.beginPath(); g.rect(a.x - 30, Math.min(a.y, b.y), b.x - a.x + 60, 4000); g.clip();
+      drawCurtain(g, (wx, wy, h = 0) => G(wx, wy, h - H), X0, X1, Y0 + 6, 4 * RH, 0);
+      g.restore();
+    }
   },
 
   /** 回廊の床板の断面（金の縁・化粧の帯・歯飾り・下の陰） */
@@ -225,7 +298,7 @@ export const castleVoidMethods = {
    * 淫魔城の上の階の吹き抜け（2026-12-05 作り直し 2）：穴の口の中だけに、はるか下（1 階ぶん = 大階段の 10 段）の下の階を描く。
    *   下の部屋の床（回廊の下まで続く）・奥の壁・柱（上の階の柱と同じ所）・下の階の子（いま動いている）・回廊の床板のふち
    */
-  castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time) {
+  castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, p, time, lh = 720) {
     const L = exp.castleLv;
     this._voidStat = { L: Boolean(L), lv: L?.level, at: L?.atrium?.length ?? 0 };
     if (!L || L.level !== 'upper' || !L.atrium?.length) return;
@@ -261,7 +334,7 @@ export const castleVoidMethods = {
     }
     g.clip();
     const lit = (x, y) => map.visible[y * map.w + x];
-    for (const A of L.atrium) this.atriumRoom({ A, g, map, xa, xb, ya, yb, camX, camY, camYt, p, time, T, H, isVoid, G, quad, below, bm, bc, lit });
+    for (const A of L.atrium) this.atriumRoom({ A, g, map, xa, xb, ya, yb, camX, camY, camYt, p, time, T, H, isVoid, G, quad, below, bm, bc, lit, lh });
     // 下の階は、少し暗く・奥ほど霞む
     {
       const top = G(0, -99999, 0).y;
@@ -285,9 +358,9 @@ export const castleVoidMethods = {
     const n = kind === 'far' ? r.w : r.h;
     const fw = Math.max(8, Math.round(face.width / 2)); const fh = Math.max(8, Math.round(face.height / 2));
     const c = document.createElement('canvas');
-    c.width = n * fw; c.height = fh * 2;
+    c.width = n * fw; c.height = fh;   // 壁の絵は、2 段ぶんの高さの 1 枚（2026-12-31）
     const g = c.getContext('2d');
-    for (let k = 0; k < n; k++) { g.drawImage(face, k * fw, 0, fw, fh); g.drawImage(face, k * fw, fh, fw, fh); }
+    for (let k = 0; k < n; k++) g.drawImage(face, k * fw, 0, fw, fh);
     const gr = g.createLinearGradient(0, 0, 0, c.height);
     gr.addColorStop(0, 'rgba(14,2,14,0.78)'); gr.addColorStop(0.35, 'rgba(14,2,14,0.3)'); gr.addColorStop(0.85, 'rgba(14,2,14,0.12)'); gr.addColorStop(1, 'rgba(14,2,14,0.45)');
     g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
@@ -370,8 +443,8 @@ export const castleVoidMethods = {
     const g = c.getContext('2d');
     g.translate(-r.x * T, -r.y * T);
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
-      drawCastleFloor(g, T, bc, bm, x, y, false);
-      if (bm.tileAt(x, y) === TILE.WALL) { g.fillStyle = 'rgba(16,4,16,0.85)'; g.fillRect(x * T, y * T, T, T); }
+      drawCastleFloor(g, T, bc, bm, x, y, false, true);
+      if (bm.tileAt(x, y) === TILE.WALL) { g.fillStyle = castlePropAt(bm, x, y) ? 'rgba(16,4,16,0.35)' : 'rgba(16,4,16,0.85)'; g.fillRect(x * T, y * T, T, T); }   // 置き物の下は、影だけ
       // 回廊（上の階の床）の真下：上からの明かりが届かない
       if (upMap.deco[y * upMap.w + x] !== DECO.VOID) { g.fillStyle = 'rgba(12,0,14,0.32)'; g.fillRect(x * T, y * T, T, T); }
     }

@@ -50,6 +50,9 @@ export const pick = (a) => freshPick(a);
 /** lo 以上・hi 未満の、でたらめな数 */
 export const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 /** いまの時刻（秒） */
+/** 並べかえ（その場で。どの並びも同じ出やすさ）。sort(() => 乱数 - 0.5) は、はじめの並びにかたよるので使わない（2026-12-31） */
+export const shuffle = (a, rnd = Math.random) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
 export const nowSec = () => (globalThis.performance?.now?.() ?? Date.now()) / 1000;
 /** 小数 1 けたに丸める */
 export const round1 = (v) => Math.round(v * 10) / 10;

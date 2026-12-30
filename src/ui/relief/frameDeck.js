@@ -144,10 +144,21 @@ export function frameRoofGL(P, q, T, H, F, { alpha = 1, tint = [1, 1, 1], time =
   face(G(b.x, b.y, top), G(b.x, b.y, top), G(X1, Y0, E), G(X1, Y1, E), 0.72);          // 東
   face(G(a.x, a.y, top), G(b.x, b.y, top), G(X1, Y1, E), G(X0, Y1, E), 1);             // 南
   beamGL(P, { ...a, h: top + 3 }, { ...b, h: top + 3 }, 3.4, 5, F.roof === 'canvas' ? F.c : dark(F.roofA, 0.1), {}, K);
-  if (F.hang === 'flag') facingGL(P, { x: cx, y: cy, h: top + 2 }, flagArt(F.roofA === '#8a6c34' ? '#ff7ab0' : F.roofA), 34, 25, K);
+  if (F.hang === 'flag') waveFlag(P, { x: cx, y: cy, h: top + 2 }, flagArt(F.roofA === '#8a6c34' ? '#ff7ab0' : F.roofA), 34, 25, K, time, q.x0);
   else if (F.hang === 'bell') facingGL(P, { x: cx + swing * 0.6, y: S - 6, h: E - 28 }, bellArt(), 19, 24, K);
   else if (F.hang === 'lamp') lampAt(P, { x: cx + swing, y: S + 2, h: E - 6 }, F.glow, K);
   else if (F.hang === 'heart') { const q2 = G(cx, S + 8, E + 12), r = 17 * q2.s, im = art('frheart', 48, 48, (g) => { g.lineWidth = 5; g.strokeStyle = '#ff5fb8'; const p = () => { g.beginPath(); g.moveTo(24, 42); g.bezierCurveTo(-4, 22, 8, 2, 24, 15); g.bezierCurveTo(40, 2, 52, 22, 24, 42); }; p(); g.stroke(); g.lineWidth = 1.8; g.strokeStyle = '#fff0fa'; p(); g.stroke(); }); glQuad(im, { x: q2.x - r, y: q2.y - r }, { x: q2.x + r, y: q2.y - r }, { x: q2.x + r, y: q2.y + r }, { x: q2.x - r, y: q2.y + r }, 0, 0, 48, 48, [1, 1, 1, alpha]); const r2 = r * 2.2; glQuad(glowArt(F.glow), { x: q2.x - r2, y: q2.y - r2 }, { x: q2.x + r2, y: q2.y - r2 }, { x: q2.x + r2, y: q2.y + r2 }, { x: q2.x - r2, y: q2.y + r2 }, 0, 0, 64, 64, [1, 1, 1, 0.4 * alpha], 'add'); }
+}
+/** 風にはためく旗（2026-12-31：前は止まっていた）：竿から先へいくほど、大きく波うつ */
+function waveFlag(P, p, img, w, h, K, time, seed) {
+  const a = P.ground(p.x, p.y, p.h);
+  if (a.z <= 1) return;
+  const s = a.s, N = 5, X = a.x - w * s / 2, up = (u) => Math.sin(time * 2.1 - u * 4.6 + seed) * 3.6 * u * s, c = [K.tint[0], K.tint[1], K.tint[2], K.alpha];
+  for (let k = 0; k < N; k++) {
+    const u0 = k / N, u1 = (k + 1) / N, y0 = up(u0), y1 = up(u1), x0 = X + w * s * u0, x1 = X + w * s * u1;
+    if (!k) { glQuad(img, { x: x0, y: a.y - h * s }, { x: x1, y: a.y - h * s }, { x: x1, y: a.y }, { x: x0, y: a.y }, 0, 0, img.width / N, img.height, c); continue; }
+    glQuad(img, { x: x0, y: a.y - h * s + y0 }, { x: x1, y: a.y - h * s + y1 }, { x: x1, y: a.y + y1 }, { x: x0, y: a.y + y0 }, img.width * u0, 0, img.width * u1, img.height, c);
+  }
 }
 function lampAt(P, p, rgb, K) {
   prismGL(P, { ...p, h: p.h - 13 }, { ...p, h: p.h - 2 }, 3.6, 3.6, '#fff0d2', { ao: 0.95 }, { tint: [1, 1, 1], alpha: K.alpha });

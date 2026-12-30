@@ -46,7 +46,7 @@ function takeGold(c, pct) {
 function spawnShade(c, owner, speciesId, { at = null, hpMul = 0.3, tag = 'shadeOf', name = null } = {}) {
   const base = at ?? { x: owner.tx, y: owner.ty };
   const spot = at && c.exp.map.isWalkable(at.x, at.y) && !c.exp.unitAt(at.x, at.y) ? at : c.exp.freeNear(base.x, base.y);
-  if (!spot || c.exp.unitAt(spot.x, spot.y)) return null;
+  if (!spot || c.exp.unitAt(spot.x, spot.y) || !c.exp.map.isWalkable(spot.x, spot.y)) return null;
   const u = c.exp.spawnEnemy(speciesId, spot.x, spot.y, owner.level);
   if (!u) return null;
   u.enter = { how: 'mist', say: '幻♡' };   // 幻：霧が、姿になる（2026-12-28）

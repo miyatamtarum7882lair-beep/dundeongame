@@ -53,7 +53,7 @@ function isChoke(map, x, y) {
 function trapOk(exp, gen, T, extra = []) {
   const map = exp.map;
   const taken = new Set([...(exp.pickups ?? []), ...extra].map((p) => `${p.x},${p.y}`));
-  return (x, y) => map.tileAt(x, y) === TILE.FLOOR && !exp.unitAt(x, y) && !taken.has(`${x},${y}`)
+  return (x, y) => (exp.dropSpot ? exp.dropSpot(x, y) : map.tileAt(x, y) === TILE.FLOOR && !exp.unitAt(x, y)) && !taken.has(`${x},${y}`)
     && Math.abs(x - gen.start.x) + Math.abs(y - gen.start.y) >= T.minStartDist
     && !(gen.stairs && Math.abs(x - gen.stairs.x) + Math.abs(y - gen.stairs.y) < 2);
 }
@@ -265,7 +265,7 @@ export const floorTrapMethods = {
     if (!hero || !this.exp.map) return 0;
     const list = (this.exp.floorTraps ??= []);
     const cells = this.freeTilesAround(hero.tx, hero.ty, 2, 7, true)
-      .filter((c) => this.exp.map.tileAt(c.x, c.y) === TILE.FLOOR && !list.some((t) => t.x === c.x && t.y === c.y));
+      .filter((c) => (this.exp.trapSpot ? this.exp.trapSpot(c.x, c.y) : this.exp.map.tileAt(c.x, c.y) === TILE.FLOOR) && !list.some((t) => t.x === c.x && t.y === c.y));
     let k = 0;
     for (; k < n && cells.length; k++) {
       const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];

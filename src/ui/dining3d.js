@@ -153,7 +153,7 @@ function diningWallFace(T, WH, v) {
       g.strokeStyle = '#c9a24a';
       g.lineWidth = 1.5;
       g.strokeRect(8, top - 6, T - 16, bot - top + 12);
-    } else {
+    } else if (v === 2) {
       // 壁の燭台の下の、金の唐草の羽目
       g.strokeStyle = 'rgba(217,180,90,0.6)';
       g.lineWidth = 2;
@@ -180,8 +180,8 @@ function diningCap(T) {
     g.fillRect(0, 0, T, 2);
   });
 }
-export function diningWallArt(T, WH, x, y) {
-  return { face: diningWallFace(T, WH, (x * 7 + y * 3) % 3), cap: diningCap(T) };
+export function diningWallArt(T, WH, x, y, bare = 0) {
+  return { face: diningWallFace(T, WH, bare === 1 ? 2 : bare ? 3 : (x * 7 + y * 3) % 3), cap: diningCap(T) };
 }
 
 // ---------------- 長いテーブル（立体。マスごと。となりのマスとつながる）----------------
@@ -300,7 +300,7 @@ export function drawDiningTablePersp(g, map, x, y, T, P, cam, time, { alpha = 1,
       }
       box(g, P, cx + dx - 1.5, my - 1.5, cx + dx + 1.5, my + 1.5, hb, hb + 12, null, '#fff4f8', '#ecd8e0');
       const f = P.ground(cx + dx, my, hb + 15);
-      const fl = 1 + 0.15 * Math.sin(time * 9 + dx + x);
+      const fl = 1 + 0.08 * Math.sin(time * 2.6 + dx + x);
       g.save();
       g.globalCompositeOperation = 'lighter';
       const gl = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 12 * f.s);

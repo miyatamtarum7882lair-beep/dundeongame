@@ -67,17 +67,32 @@ export function paintPoolTile(g, map, x, y, T) {
   // 縁石と、縁が水面に落とす影（奥の縁は影が深い）
   const rim = '#d8b4c8';
   const rimDark = '#8a6278';
-  if (!water(0, -1)) {
-    g.fillStyle = 'rgba(40,10,30,0.45)';
-    g.fillRect(px, py, T, 12);
+  if (!water(0, -1)) {   // 奥のふち：縁石の下に、湯まで下りる、タイルの内壁（2026-12-31：前は、湯が床と同じ高さで、じゅうたんに見えた）
+    const w = g.createLinearGradient(0, py + 4, 0, py + 20);
+    w.addColorStop(0, '#f0d4e2');
+    w.addColorStop(1, '#a4688c');
+    g.fillStyle = w;
+    g.fillRect(px, py + 4, T, 16);
+    g.fillStyle = 'rgba(110,60,92,0.5)';
+    for (let k = 0; k < 4; k++) g.fillRect(px + k * 16 + ((y + k) % 2 ? 0 : 0.5), py + 4, 1, 16);
+    g.fillRect(px, py + 11.5, T, 1);
     g.fillStyle = rimDark;
-    g.fillRect(px, py, T, 6);
+    g.fillRect(px, py + 3, T, 2);
     g.fillStyle = rim;
-    g.fillRect(px, py, T, 3);
+    g.fillRect(px, py, T, 3.5);
+    g.fillStyle = 'rgba(255,236,246,0.85)';   // 湯の際の、明るい線
+    g.fillRect(px, py + 19.5, T, 1.2);
+    const s = g.createLinearGradient(0, py + 20, 0, py + 32);
+    s.addColorStop(0, 'rgba(60,14,44,0.42)');
+    s.addColorStop(1, 'rgba(60,14,44,0)');
+    g.fillStyle = s;
+    g.fillRect(px, py + 20.7, T, 12);
   }
   if (!water(-1, 0)) {
     g.fillStyle = 'rgba(40,10,30,0.3)';
-    g.fillRect(px, py, 8, T);
+    g.fillRect(px, py, 12, T);
+    g.fillStyle = '#b87e9e';
+    g.fillRect(px + 4, py, 5, T);
     g.fillStyle = rim;
     g.fillRect(px, py, 4, T);
   }
@@ -96,7 +111,7 @@ export function paintPoolTile(g, map, x, y, T) {
   }
 }
 
-const POOL_RIM = { l: 5, t: 8, r: 4, b: 10 };   // 縁石の幅
+const POOL_RIM = { l: 9, t: 21, r: 4, b: 10 };   // 縁石と内壁の幅
 const POOL_PETAL = ['#e0306e', '#ff4f94'];
 /** 湯船の動く所（見えている湯のマスぜんぶ。cells：[x, y, x, y, …]。ui/poolWater.js）：光の網・さざ波・薔薇の花びら・花の灯籠 */
 export function poolAnim(g, map, cells, T, time) {

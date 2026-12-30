@@ -59,6 +59,6 @@ export function generateArena(count, { w = 22, h = 15 } = {}) {
     const [dx, dy] = slots[i % slots.length];
     enemySpawns.push({ x: Math.min(room.x + room.w - 1, start.x + dx), y: start.y + dy + Math.floor(i / slots.length), index: i });
   }
-  return { w, h, tiles, rooms: [room], start, stairs, enemySpawns };
+  return { w, h, tiles, rooms: [room], start, stairs, enemySpawns, stageId: 'dungeon', terrain: 'stone' };   // 景色と音は、地下迷宮の石の回廊（2026-12-31：何の景色の表も当たらず、暗くて無音だった）
 }
 

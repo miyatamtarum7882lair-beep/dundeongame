@@ -267,7 +267,7 @@ export function drawLanternPersp(g, P, x0, y0, T, time, alpha = 1) {
   // 火袋（灯の入った箱）
   box(g, P, cx - 11, cy - 11, cx + 11, cy + 11, 60, 84, null, S2, S3);
   const w = P.ground(cx, cy + 12, 72);
-  const fl = 0.8 + 0.2 * Math.sin(time * 7 + x0 * 0.1) + 0.08 * Math.sin(time * 13.7);
+  const fl = 0.93 + 0.05 * Math.sin(time * 2.1 + x0 * 0.1) + 0.03 * Math.sin(time * 3.7);   // 灯のゆらぎは、ゆっくり（2026-12-31）
   const win = g.createRadialGradient(w.x, w.y, 0, w.x, w.y, 14 * w.s);
   win.addColorStop(0, `rgba(255,236,170,${fl.toFixed(2)})`);
   win.addColorStop(0.5, 'rgba(255,150,80,0.75)');

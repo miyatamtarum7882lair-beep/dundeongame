@@ -3,7 +3,7 @@
 //   face：面の絵（faceArt.js の kind と色）
 //   cope：上のふち石 { top 上の面・front 前の面・joint 目地の間隔（1 マスに何個）・h 前の面の高さ・band 上の面の幅・out せり出し・line 細い飾りの線・grass 草のふち }
 //   stair：段 { kind stone 石・wood 板・metal 鉄・log 丸太・tile タイル、tread 踏み面・riser 蹴上げ・nose 段鼻・run 絨毯の色・trim 絨毯のふち・glow 段の下の光 }
-//   ladder：梯子の柱と横木／deck：高い所の床（無ければ、その階の床の絵）
+//   ladder：梯子の柱と横木／deck：高い所の床（無ければ、その階の床の絵）／section：溶けた壁の切り口の色（漆喰・コンクリート・土壁の建物。無ければ、面の石から）
 import { reliefFaceArt } from '../realism/reliefFace.js';
 import { reliefDressOf } from '../../data/reliefDress.js';
 
@@ -69,21 +69,21 @@ const DISTRICT = {
   club: { deck: { kind: 'tile', c: ['#3c2a58', '#46326a', '#342450'], line: '#1a0e2a' }, face: iron('#4a3e5e', { neon: NEON_PINK, pipe: '#6a5a86', glow: 'rgb(255,110,210)' }), cope: cope('#6e5e8e', { joint: 1, line: '#ff7ad0', glow: 'rgba(255,90,190,0.35)' }), stair: metalStair('#5e5278', { glow: '#ff7ad0' }), ladder: IRON_LADDER },
   tavern: { deck: { kind: 'wood', c: ['#8a5a34', '#96643c', '#7c4e2c'], line: '#341a0c' }, face: wood('#7a5030'), cope: cope('#a87444', { joint: 1 }), stair: woodStair('#a06e40') },
   // 東洋の町（2026-12-28）
-  onsen: { face: ashlar('#6c665e', { base: '#6c665e' }), cope: cope('#948c80', { joint: 2 }), stair: stoneStair('#8f877c', { worn: true }) },
-  inn: { deck: { kind: 'wood', c: ['#96704a', '#a27a52', '#8a6440'], line: '#3a2414' }, face: wood('#6a4a30'), cope: cope('#a47a50', { joint: 1, line: '#d8b070' }), stair: woodStair('#96704a') },
-  apothecary: { deck: { kind: 'wood', c: ['#8a6a48', '#967452', '#7c5e3e'], line: '#33200f' }, face: wood('#5e4430'), cope: cope('#8c6a4a', { joint: 1 }), stair: woodStair('#8a6a48') },
-  sakura: { face: rubble('#7e7a78', { moss: '130,160,90' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
-  lakeside: { deck: { kind: 'wood', c: ['#b89468', '#c4a076', '#a8855a'], line: '#5a3e24' }, face: wood('#8a6a4a'), cope: cope('#b89468', { joint: 1 }), stair: woodStair('#b08c60') },
-  pavilion: { face: rubble('#7a767e'), cope: cope('#a49ea8', { joint: 3 }), stair: stoneStair('#a09aa4') },
+  onsen: { section: '#6a5946', face: ashlar('#6c665e', { base: '#6c665e' }), cope: cope('#948c80', { joint: 2 }), stair: stoneStair('#8f877c', { worn: true }) },
+  inn: { section: '#66533f', deck: { kind: 'wood', c: ['#96704a', '#a27a52', '#8a6440'], line: '#3a2414' }, face: wood('#6a4a30'), cope: cope('#a47a50', { joint: 1, line: '#d8b070' }), stair: woodStair('#96704a') },
+  apothecary: { section: '#5f4d3b', deck: { kind: 'wood', c: ['#8a6a48', '#967452', '#7c5e3e'], line: '#33200f' }, face: wood('#5e4430'), cope: cope('#8c6a4a', { joint: 1 }), stair: woodStair('#8a6a48') },
+  sakura: { section: '#65574a', face: rubble('#7e7a78', { moss: '130,160,90' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
+  lakeside: { section: '#6d5b46', deck: { kind: 'wood', c: ['#b89468', '#c4a076', '#a8855a'], line: '#5a3e24' }, face: wood('#8a6a4a'), cope: cope('#b89468', { joint: 1 }), stair: woodStair('#b08c60') },
+  pavilion: { section: '#5e5249', face: rubble('#7a767e'), cope: cope('#a49ea8', { joint: 3 }), stair: stoneStair('#a09aa4') },
   // サキュバス学園（2026-12-28）
-  classWing: { deck: { kind: 'wood', c: ['#b8946a', '#c4a078', '#aa865c'], line: '#5e4228' }, face: panel('#a88a68', { panel: '#94785a', heart: false, gold: '#e0c090' }), cope: cope('#d8c4a4', { joint: 1 }), stair: woodStair('#c4a478') },
-  clinicLab: { deck: { kind: 'tile', c: ['#eef3f8', '#e2eaf2', '#f8fbfe'], line: '#b4c4d2' }, face: tiles('#dfe7ee', '#ff9cc8'), cope: cope('#f2f7fb', { joint: 2 }), stair: { kind: 'tile', tread: '#dbe4ec', riser: '#96a6b6', nose: '#ffffff' } },
-  gymField: { deck: { kind: 'wood', c: ['#d2a26a', '#deae76', '#c4945c'], line: '#6e4824' }, face: wood('#b88450'), cope: cope('#e0b47c', { joint: 1, line: '#ff9cc8' }), stair: woodStair('#cc9a62') },
-  poolBeach: { deck: { kind: 'tile', c: ['#e8f4f6', '#dceef2', '#f6fcfe'], line: '#9cc8d4' }, face: tiles('#cfeaf0', '#5ac0d8'), cope: cope('#f4fafc', { joint: 2, line: '#ff9cb0' }), stair: { kind: 'tile', tread: '#d8eef2', riser: '#86b4c0', nose: '#ffffff' } },
-  canteen: { deck: { kind: 'wood', c: ['#cc9a60', '#d8a66c', '#be8c52'], line: '#684220' }, face: wood('#b07c4a'), cope: cope('#e2b67e', { joint: 1 }), stair: woodStair('#c8955c') },
-  bookMusic: { deck: { kind: 'wood', c: ['#7a4a34', '#86543c', '#6e402c'], line: '#2c140c' }, face: { kind: 'tiled', books: true }, cope: cope('#8a5638', { joint: 1, line: GOLD }), stair: woodStair('#8a5a3c', carpet('#8a1e3c')), ladder: BRASS_LADDER },
-  dormShrine: { face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
-  councilRoom: { face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
+  classWing: { section: '#75695a', deck: { kind: 'wood', c: ['#b8946a', '#c4a078', '#aa865c'], line: '#5e4228' }, face: panel('#a88a68', { panel: '#94785a', heart: false, gold: '#e0c090' }), cope: cope('#d8c4a4', { joint: 1 }), stair: woodStair('#c4a478') },
+  clinicLab: { section: '#6f757e', deck: { kind: 'tile', c: ['#eef3f8', '#e2eaf2', '#f8fbfe'], line: '#b4c4d2' }, face: tiles('#dfe7ee', '#ff9cc8'), cope: cope('#f2f7fb', { joint: 2 }), stair: { kind: 'tile', tread: '#dbe4ec', riser: '#96a6b6', nose: '#ffffff' } },
+  gymField: { section: '#7a7266', deck: { kind: 'wood', c: ['#d2a26a', '#deae76', '#c4945c'], line: '#6e4824' }, face: wood('#b88450'), cope: cope('#e0b47c', { joint: 1, line: '#ff9cc8' }), stair: woodStair('#cc9a62') },
+  poolBeach: { section: '#737c85', deck: { kind: 'tile', c: ['#e8f4f6', '#dceef2', '#f6fcfe'], line: '#9cc8d4' }, face: tiles('#cfeaf0', '#5ac0d8'), cope: cope('#f4fafc', { joint: 2, line: '#ff9cb0' }), stair: { kind: 'tile', tread: '#d8eef2', riser: '#86b4c0', nose: '#ffffff' } },
+  canteen: { section: '#6b6152', deck: { kind: 'wood', c: ['#cc9a60', '#d8a66c', '#be8c52'], line: '#684220' }, face: wood('#b07c4a'), cope: cope('#e2b67e', { joint: 1 }), stair: woodStair('#c8955c') },
+  bookMusic: { section: '#66503f', deck: { kind: 'wood', c: ['#7a4a34', '#86543c', '#6e402c'], line: '#2c140c' }, face: { kind: 'tiled', books: true }, cope: cope('#8a5638', { joint: 1, line: GOLD }), stair: woodStair('#8a5a3c', carpet('#8a1e3c')), ladder: BRASS_LADDER },
+  dormShrine: { section: '#86685a', face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
+  councilRoom: { section: '#573a2e', face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
   casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) }
 };
 
@@ -125,6 +125,19 @@ const CASTLE = {
 };
 /** 淫魔城の大階段・1 階：深紅の絨毯と、金のふちの大理石 */
 const GRAND = { face: marble('#b890a4', { base: '#a87c94', dark: '#5a2440' }), cope: cope('#f8e0ea', { line: '#ffd36b', h: 9 }), stair: stoneStair('#ecd0dc', carpet('#b81e4c', '#ffd36b')) };
+
+const sections = new WeakMap();
+const MASONRY = new Set(['ashlar', 'rubble', 'tiled']);   // コンクリートの建物（雨の裏通り）の中は、れんが
+/** 溶けた壁の切り口に見せる、壁の中の積み方（ui/view/cutRow.js。2026-12-31）。色は、その階の高い所の面と同じ仲間 */
+export function sectionOf(st) {
+  let s = sections.get(st);
+  if (s) return s;
+  if (st.section) { s = { id: st.id, kind: 'solid', base: st.section, line: light(st.section, 0.3), deep: true }; sections.set(st, s); return s; }   // 学園（2026-12-31）：漆喰とコンクリートの中のつまった壁。石やれんがの積み方は見せない
+  const c = dark(st.face?.stones?.[0] ?? st.face?.base ?? st.cope?.front ?? '#5c4b78', 0.12);
+  s = { id: st.id, kind: MASONRY.has(st.face?.kind) ? 'rubble' : 'brick', stones: stones(c, 0.11), mortar: dark(c, 0.6), line: light(c, 0.34) };
+  sections.set(st, s);
+  return s;
+}
 
 const SPARE = { dungeon: 'dungeon:stone', meadow: 'meadow:meadow', city: 'city:plaza', mansion: 'mansion:hall', castle: 'grand' };   // 表に無いマップの仕上げ
 const cache = new Map();

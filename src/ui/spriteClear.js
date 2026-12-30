@@ -39,10 +39,11 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null, getK = 
   let made = 0;        // このコマで作ったもの（1：形・2：型紙）
   let K = 1;           // 形と型紙の細かさ（このコマの）
   let busy = false;
+  const slips = [];    // behind の、小さな紙（物・体）
   const api = {
     enabled: true,   // 確かめ用（スモークで、抜く・抜かないを比べる）
     thrift: true,    // 確かめ用：false で、画面ぜんぶを写す・重ねる（はぶかない。絵が同じかを比べる）
-    frame, pass, first, under, redraw, hole,
+    frame, pass, first, under, redraw, hole, behind,
     debug: () => ({ count: gather() ? build(true) : 0, mask: mask?.canvas ?? null, bodies })
   };
 
@@ -105,19 +106,21 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null, getK = 
     shapes.save();
     shapes.scale(K, K);
     viewZoom.transform(shapes);
-    for (const d of list) {
-      const { v, q } = d;
-      const k = q.s * (d.k ?? 1);
-      const keep = [v.x, v.y, v.noShadow];
-      shapes.save();
-      if (d.unit.decoyLook === 'ghost') shapes.globalAlpha = 0.55;   // 半透明の分身は、半透明のまま（本物と見分けられるように）
-      shapes.translate(q.x, q.y);
-      shapes.scale(k, k);
-      v.x = 0; v.y = 0; v.noShadow = true;
-      try { v.draw(shapes); } finally { [v.x, v.y, v.noShadow] = keep; }
-      shapes.restore();
-    }
+    for (const d of list) drawBody(shapes, d);
     shapes.restore();
+  }
+  /** 1 人の形を x に描く（寄りは、呼ぶ側で掛けておく） */
+  function drawBody(x, d) {
+    const { v, q } = d;
+    const k = q.s * (d.k ?? 1);
+    const keep = [v.x, v.y, v.noShadow];
+    x.save();
+    if (d.unit.decoyLook === 'ghost') x.globalAlpha = 0.55;   // 半透明の分身は、半透明のまま（本物と見分けられるように）
+    x.translate(q.x, q.y);
+    x.scale(k, k);
+    v.x = 0; v.y = 0; v.noShadow = true;
+    try { v.draw(x); } finally { [v.x, v.y, v.noShadow] = keep; }
+    x.restore();
   }
 
   /** 四角の一覧を包む、1 つの四角 */
@@ -206,6 +209,53 @@ export function createSpriteClear({ B, viewZoom, getDrawn, boxOf = null, getK = 
   /** もう描いてある絵 g から、四角 area（画面の座標）の中の、キャラの形を、すっかり抜く。上の層に描いた大きな置き物（泉）を、手前に立つ子の後ろに見せる（2026-12-27） */
   function hole(g, area) {
     if (api.enabled && C().enabled && gather() && bodies.length) cutOut(g, 1, area);
+  }
+
+  /** 小さな紙（大きくなるときだけ、作り直す） */
+  function slip(x, w, h) {
+    x ??= make();
+    if (x.canvas.width < w || x.canvas.height < h) { x.canvas.width = Math.max(x.canvas.width, Math.ceil(w / 64) * 64); x.canvas.height = Math.max(x.canvas.height, Math.ceil(h / 64) * 64); }
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalAlpha = 1;
+    x.globalCompositeOperation = 'source-over';
+    x.clearRect(0, 0, w, h);
+    return x;
+  }
+
+  /**
+   * マスに置いてある物を 1 つ、同じ行と、それより手前の行に立つ子の後ろに描く（2026-12-31）。
+   *   前は、拾い物は上の層にそのまま描いていたので、物の前に立つ主人公の体に、金貨や宝箱がかさなっていた。奥に立つ子は、いままでどおり物の後ろ
+   *   area：物が収まる四角（画面の座標）・row：物のある行・draw(g)：描く。だれにもかからなければ、そのまま描く
+   */
+  function behind(g, area, row, draw) {
+    const near = !api.enabled || !C().enabled || busy || !gather() ? [] : list.filter((d) => {
+      if (Math.max(d.unit.ty, d.unit.fromY ?? d.unit.ty) < row) return false;
+      if (!boxOf) return true;
+      const [x0, y0, x1, y1] = boxOf(d.unit, d.q, B), a = viewZoom.zoomOnly({ x: x0, y: y0 }), b = viewZoom.zoomOnly({ x: x1, y: y1 });
+      return touches([a.x, a.y, b.x, b.y], area);
+    });
+    if (!near.length) { draw(g); return; }
+    const m = g.getTransform();
+    const x0 = Math.max(0, Math.floor(area[0] * m.a + m.e)), y0 = Math.max(0, Math.floor(area[1] * m.d + m.f));
+    const w = Math.min(g.canvas.width, Math.ceil(area[2] * m.a + m.e)) - x0, h = Math.min(g.canvas.height, Math.ceil(area[3] * m.d + m.f)) - y0;
+    if (!(w > 0 && h > 0)) return;
+    const thing = slips[0] = slip(slips[0], w, h), body = slips[1] = slip(slips[1], w, h);
+    for (const x of [thing, body]) { x.save(); x.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0); }
+    thing.imageSmoothingEnabled = g.imageSmoothingEnabled;
+    draw(thing);
+    body.imageSmoothingEnabled = false;
+    viewZoom.transform(body);
+    for (const d of near) drawBody(body, d);
+    for (const x of [thing, body]) x.restore();
+    thing.save();
+    thing.setTransform(1, 0, 0, 1, 0, 0);
+    thing.globalCompositeOperation = 'destination-out';
+    thing.drawImage(body.canvas, 0, 0, w, h, 0, 0, w, h);
+    thing.restore();
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(thing.canvas, 0, 0, w, h, x0, y0, w, h);
+    g.restore();
   }
 
   /** 床のもの：キャラの足の下に見えるように（ui/viewZoom.js の groundEnd が、床の印を貼るときに通す） */

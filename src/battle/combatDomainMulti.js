@@ -130,15 +130,18 @@ export const domainMultiMethods = {
   // ---------------- 重ねる ----------------
   /** 仲よしの蜜室に、自分の蜜室を重ねる：その子の側の半分が、その子の場所になる。効き目は、二人ぶん */
   domainJoin(e, z, host) {
-    const D = girlDomainOf(e.speciesId), th = this.theme(e);
+    const D = girlDomainOf(e.speciesId), th = this.theme(e), spec = this.domainSpec(e.speciesId);
     let ux = e.tx - host.tx, uy = e.ty - host.ty;
     if (!ux && !uy) ux = 1;
     const len = Math.hypot(ux, uy);
-    z.guest = { id: e.id, species: e.speciesId, name: D.name, look: D.look, tone: D.tone, traits: D.traits, color: th.main, glow: th.glow, accent: th.accent, sub: th.sub, at: nowSec() + 0.35, end: null, dir: { x: ux / len, y: uy / len }, from: { x: e.tx, y: e.ty } };
+    z.guest = { id: e.id, species: e.speciesId, name: D.name, look: D.look, tone: D.tone, traits: spec.traits, spec, color: th.main, glow: th.glow, accent: th.accent, sub: th.sub, at: nowSec() + 0.35, end: null, dir: { x: ux / len, y: uy / len }, from: { x: e.tx, y: e.ty } };
     z.ownTraits = z.traits;
-    z.traits = [...new Set([...z.traits, ...D.traits.filter((t) => t !== 'swell')])];   // 広がるのは、自分で開いたときだけ
-    if (D.traits.includes('mire') && !z.ownTraits.includes('mire')) this.domainSoften(z);
-    const rolled = D.traits.includes('dice') && !z.dice;
+    z.ownUp = z.up;
+    z.traits = [...new Set([...z.traits, ...spec.traits.filter((t) => t !== 'swell')])];   // 広がるのは、自分で開いたときだけ
+    z.up = { ...z.up };
+    for (const [t, lv] of Object.entries(spec.up)) z.up[t] = Math.max(z.up[t] ?? 0, lv);   // 効き目の強さは、よく育っているほう
+    if (spec.traits.includes('mire') && !z.ownTraits.includes('mire')) this.domainSoften(z);
+    const rolled = spec.traits.includes('dice') && !z.dice;
     if (rolled) this.domainRoll(z, { x: z.cx + Math.round(2 * z.guest.dir.x), y: z.cy + Math.round(2 * z.guest.dir.y) });
     this.domainPatch(e, z);
     this.speak(e, pickLine(JOIN_LINES));
@@ -152,7 +155,7 @@ export const domainMultiMethods = {
   domainSoften(z) {
     const { map } = this.exp, d = z.guest.dir, cells = [];
     for (let y = z.cy - z.r; y <= z.cy + z.r; y++) for (let x = z.cx - z.r; x <= z.cx + z.r; x++) if (map.inBounds(x, y) && map.deco[y * map.w + x] === DECO.DOMAIN && (x - z.cx) * d.x + (y - z.cy) * d.y > 0.1) cells.push({ x, y });
-    z.guest.deep = cells.length ? deepenDomain(map, z, cells, cfg(this).traits.mire.share) : [];
+    z.guest.deep = cells.length ? deepenDomain(map, z, cells, this.domainNum(z, 'mire').share) : [];
     z.rev += 1;
   },
   /** 重ねていた子が、抜けた：その子の分だけ消えて、もとの蜜室に戻る */
@@ -160,11 +163,12 @@ export const domainMultiMethods = {
     const g = z.guest, u = this.exp.units.find((x) => x.id === g.id);
     g.end = nowSec();
     z.traits = z.ownTraits ?? z.traits;
+    z.up = z.ownUp ?? z.up;
     if (!z.traits.includes('dice')) z.dice = null;
     if (g.deep?.length) { const { deco } = this.exp.map; for (const i of g.deep) if (deco[i] === DECO.DOMDEEP) deco[i] = DECO.DOMAIN; z.rev += 1; }
     setWebField(this.p, g.species, null);
     this.domainUnpatch(g.id);
-    if (u) u.domainCd = (this.exp.turnCount ?? 0) + cfg(this).cooldown;
+    if (u) u.domainCd = (this.exp.turnCount ?? 0) + Math.round(cfg(this).cooldown * (g.spec?.soon ?? 1));
     domainPartFx(this, z, g);
     this.emit('log', 'girlNote', { text: `重なっていた蜜室「${g.name}」が消えた${why === 'left' ? `（${u?.name ?? 'その子'}を、外へ押し出した）` : ''}` });
   },

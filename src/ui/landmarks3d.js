@@ -1,7 +1,8 @@
 // File: src/ui/landmarks3d.js
 // ステージの名所の飾り（2026-12-04。形は dungeon/terrainRelief.js の BUILD：tower・cliff・neonDeck・showStage・canopy）
 //   遠近の画面で、行ごとに（奥の行から）描く。その行のキャラより先に描くので、手前のキャラ・壁は飾りの上に重なる。
-//   主人公が近くにいると、うすく（姿を隠さない）。点滅はさせない（光は、ゆっくり脈打つだけ）
+//   うしろ（北）に立つ主人公・女の子の所だけ、やわらかく溶かす（ui/meltLayer.js。2026-12-31：前は、手前に立つと飾りごと薄くなり、
+//   うしろに回ると、濃いままの緞帳にすっかり隠れていた）。点滅はさせない（光は、ゆっくり脈打つだけ）
 //   tower    ダンジョン「螺旋の見張り塔」：塔の上の、桃色の炎の篝火と、ハートの旗
 //   cliff    草原「花の崖と滝」：崖のふちから滝つぼへ落ちる、桃色がかった滝・水面・しぶき
 //   neonDeck 繁華街「ネオンの櫓」：看板の台の上の、大きなハートのネオン看板
@@ -12,6 +13,7 @@ import { drawChasmRow } from './stage1Craft.js';
 import { heartPath } from './camp3dKit.js';
 import { line, leaning } from './drawKit.js';
 import { dimPen } from './dimPen.js';
+import { meltLayer } from './meltLayer.js';
 
 const TAU = Math.PI * 2;
 
@@ -24,42 +26,42 @@ function quad(g, a, b, c, d, fill) {
 }
 
 /** その行に描く名所の飾り。G(wx, wy, h)：ワールドの点（カメラを引いた）→ 画面 */
-export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time, heroPos) {
+export function drawLandmarksRow(g, P, map, row, camX, camY, T, RH, time) {
   const list = map.scenery?.length ? [...(map.landmarks ?? []), ...map.scenery] : map.landmarks;   // 景色の飾り（裂け目。2026-12-10）も同じく
   if (!list?.length) return;
   const G = (wx, wy, h = 0) => P.ground(wx - camX, wy - camY, h);
   for (const lm of list) {
-    const near = (x0, y0, x1, y1) => heroPos && heroPos.x >= x0 - 1.5 && heroPos.x <= x1 + 1.5 && heroPos.y >= y0 - 0.5 && heroPos.y <= y1 + 2.5;
+    /** マス x0〜x1（はしのマスを含む）・高さ h0〜h1 に立つ飾り。row の行の、うしろの子の所だけ溶かす。kind：0 壁のような幕・1 置き物 */
+    const stand = (x0, x1, h0, h1, kind, draw) => {
+      const ps = [[x0 - 0.7, row - 0.7], [x1 + 1.7, row - 0.7], [x0 - 0.7, row + 1.7], [x1 + 1.7, row + 1.7]].flatMap(([x, y]) => [G(x * T, y * T, h0), G(x * T, y * T, h1)]);
+      const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+      meltLayer(g, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], row, 1, draw, 0, kind);
+    };
     const seen = (x, y) => map.explored[y * map.w + x];
     const dim = (x, y) => !map.visible?.[y * map.w + x];
     g.save();
     if (lm.kind === 'tower' && row === lm.cy && seen(lm.cx, lm.cy)) {
-      if (near(lm.cx - 1, lm.cy - 1, lm.cx + 1, lm.cy + 1)) g.globalAlpha = 0.35;
-      drawBeacon(g, G, lm.cx * T + T / 2, lm.cy * T + T / 2, 6 * RH, time, dim(lm.cx, lm.cy));
+      stand(lm.cx - 1, lm.cx + 1, 6 * RH - 10, 6 * RH + 170, 1, (gg) => drawBeacon(gg, G, lm.cx * T + T / 2, lm.cy * T + T / 2, 6 * RH, time, dim(lm.cx, lm.cy)));
     } else if (lm.kind === 'cliff' && lm.pond && row >= lm.pond.y && row < lm.pond.y + lm.pond.h && seen(lm.pond.x, row)) {
       const p = lm.pond;
-      if (near(p.x, p.y - 1, p.x + p.w - 1, p.y + p.h - 1)) g.globalAlpha = 0.45;
-      drawPondRow(g, G, p, row, T, -2 * RH, time);
-      if (row === p.y) drawWaterfall(g, G, p, T, 6 * RH, -2 * RH, time);
+      if (row === p.y) drawPond(g, G, p, T, -2 * RH, time);
+      if (row === p.y) stand(p.x, p.x + p.w - 1, -2 * RH, 6 * RH + 20, 1, (gg) => drawWaterfall(gg, G, p, T, 6 * RH, -2 * RH, time));
     } else if (lm.kind === 'neonDeck' && row === lm.sy && seen(lm.sx, lm.sy)) {
-      if (near(lm.sx, lm.sy, lm.sx + 1, lm.sy + 1)) g.globalAlpha = 0.35;
-      drawNeonSign(g, G, (lm.sx + 1) * T, lm.sy * T + T * 0.45, 6 * RH, time, dim(lm.sx, lm.sy));
+      stand(lm.sx, lm.sx + 1, 6 * RH - 10, 6 * RH + 130, 1, (gg) => drawNeonSign(gg, G, (lm.sx + 1) * T, lm.sy * T + T * 0.45, 6 * RH, time, dim(lm.sx, lm.sy)));
     } else if (lm.kind === 'showStage') {
       if (row === lm.y && seen(lm.x, lm.y)) {
-        if (near(lm.x, lm.y, lm.x + lm.w - 1, lm.y + 1)) g.globalAlpha = 0.4;
-        drawCurtain(g, G, lm.x * T, (lm.x + lm.w) * T, lm.y * T + 6, 4 * RH, time);
+        stand(lm.x, lm.x + lm.w - 1, 4 * RH - 20, 4 * RH + 180, 0, (gg) => drawCurtain(gg, G, lm.x * T, (lm.x + lm.w) * T, lm.y * T + 6, 4 * RH, time));
       }
       if (row === lm.tipY && seen(lm.mx, lm.tipY)) {
-        g.globalAlpha = near(lm.mx, lm.tipY, lm.mx + 1, lm.tipY) ? 0.35 : 1;
-        drawPole(g, G, (lm.mx + 1) * T, lm.tipY * T + T / 2, 4 * RH, time);
+        stand(lm.mx, lm.mx + 1, 4 * RH - 20, 4 * RH + 170, 1, (gg) => drawPole(gg, G, (lm.mx + 1) * T, lm.tipY * T + T / 2, 4 * RH, time));
       }
     } else if (lm.kind === 'chasm') {
       drawChasmRow(g, G, lm, row, T, RH, time, seen);   // 奈落の裂け目から昇るもの（2026-12-10。ui/stage1Craft.js）
     } else if (lm.kind === 'canopy' && seen(lm.bx, lm.by)) {
       const front = lm.by + lm.bh - 1;
       if (row === lm.by || row === front) {
-        if (near(lm.bx, lm.by, lm.bx + lm.bw - 1, front)) g.globalAlpha = 0.35;
-        drawCanopyBed(g, G, lm, T, (lm.h ?? 4) * RH, time, row === lm.by ? 'back' : 'front');   // 2026-12-09：高座の高さは、ばらばら
+        const h = (lm.h ?? 4) * RH;   // 2026-12-09：高座の高さは、ばらばら
+        stand(lm.bx, lm.bx + lm.bw - 1, h - 20, h + 200, 1, (gg) => drawCanopyBed(gg, G, lm, T, h, time, row === lm.by ? 'back' : 'front'));
       }
     }
     g.restore();
@@ -90,21 +92,30 @@ function drawBeacon(g, G, wx, wy, H, time, dim) {
   halo.addColorStop(1, 'rgba(255,120,190,0)');
   g.fillStyle = halo;
   g.beginPath(); g.arc(top.x, top.y - 24 * s, 90 * s, 0, TAU); g.fill();
-  // 炎（重ねた舌。ゆらぐ）
-  for (let k = 0; k < 5; k++) {
-    const ph = time * 3 + k * 1.3;
-    const fx = top.x + Math.sin(ph) * 6 * s + (k - 2) * 7 * s;
-    const fh = (34 + 10 * Math.sin(ph * 1.3)) * s * (k === 2 ? 1.3 : 1);
-    const gr = g.createLinearGradient(fx, top.y, fx, top.y - fh);
-    gr.addColorStop(0, 'rgba(255,240,210,0.95)');
-    gr.addColorStop(0.35, 'rgba(255,110,180,0.85)');
-    gr.addColorStop(1, 'rgba(200,40,140,0)');
-    g.fillStyle = gr;
-    g.beginPath();
-    g.moveTo(fx - 9 * s, top.y - 2 * s);
-    g.quadraticCurveTo(fx - 8 * s, top.y - fh * 0.6, fx + Math.sin(ph * 2) * 4 * s, top.y - fh);
-    g.quadraticCurveTo(fx + 8 * s, top.y - fh * 0.6, fx + 9 * s, top.y - 2 * s);
-    g.fill();
+  // 塔の床に落ちる、桃色の光
+  g.save();
+  g.translate(base.x, base.y);
+  g.scale(1, 0.5);
+  const pool = g.createRadialGradient(0, 0, 8 * s, 0, 0, 96 * s);
+  pool.addColorStop(0, `rgba(255,130,190,${((dim ? 0.12 : 0.26) * pulse).toFixed(3)})`);
+  pool.addColorStop(1, 'rgba(255,120,190,0)');
+  g.fillStyle = pool;
+  g.beginPath(); g.arc(0, 0, 96 * s, 0, TAU); g.fill();
+  g.restore();
+  // 炎（下が丸い舌を重ねる。ゆらぐ。2026-12-31：前は、底が一直線の三角の板だった）
+  for (const [k, off, big] of [[0, -13, 0.62], [1, 13, 0.68], [2, -6, 0.9], [3, 7, 0.86], [4, 0, 1.2]]) {
+    const ph = time * 1.9 + k * 1.7, tip = Math.sin(ph * 1.3) * 5 * s;
+    const fx = top.x + off * s + Math.sin(ph) * 1.6 * s, fh = (36 + 5 * Math.sin(ph * 0.9)) * s * big, fw = 10 * s * (0.7 + 0.3 * big), fy = top.y + 3 * s;
+    for (const [q, stops] of [[1, ['rgba(255,150,200,0.9)', 'rgba(255,90,170,0.62)', 'rgba(210,50,150,0)']], [0.55, ['rgba(255,250,236,0.95)', 'rgba(255,196,214,0.7)', 'rgba(255,140,190,0)']]]) {
+      const gr = g.createLinearGradient(fx, fy, fx, fy - fh * q);
+      stops.forEach((c, n) => gr.addColorStop([0, 0.45, 1][n], c));
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(fx + tip * q, fy - fh * q);
+      g.bezierCurveTo(fx + fw * 0.5 * q, fy - fh * 0.66 * q, fx + fw * 1.1 * q, fy, fx, fy);
+      g.bezierCurveTo(fx - fw * 1.1 * q, fy, fx - fw * 0.5 * q, fy - fh * 0.62 * q, fx + tip * q, fy - fh * q);
+      g.fill();
+    }
   }
   // 舞い上がるハートの火の粉
   for (let k = 0; k < 6; k++) {
@@ -134,30 +145,42 @@ function drawBeacon(g, G, wx, wy, H, time, dim) {
   g.fill();
 }
 
-// ---- 草原：滝つぼの水面（その行の分） ----
-function drawPondRow(g, G, p, row, T, H, time) {
-  const y0 = row * T;
-  const a = G(p.x * T, y0, H + 4), b = G((p.x + p.w) * T, y0, H + 4), c = G((p.x + p.w) * T, y0 + T, H + 4), d = G(p.x * T, y0 + T, H + 4);
+// ---- 草原：滝つぼの水面 ----
+//   2026-12-31：池ぜんぶを 1 枚で塗り、輪・もやは、池の形で切る（前は、行ごとに色のぼかしがくり返して継ぎ目が見え、輪が草の上まで広がっていた）
+function drawPond(g, G, p, T, H, time) {
+  const x0 = p.x * T, x1 = (p.x + p.w) * T, y0 = p.y * T, y1 = (p.y + p.h) * T;
+  const a = G(x0, y0, H + 4), b = G(x1, y0, H + 4), c = G(x1, y1, H + 4), d = G(x0, y1, H + 4);
+  if ([a, b, c, d].some((q) => q.z != null && q.z <= 1)) return;
   const gr = g.createLinearGradient(0, a.y, 0, d.y);
-  gr.addColorStop(0, 'rgba(255,150,205,0.78)');
-  gr.addColorStop(1, 'rgba(150,120,230,0.72)');
+  gr.addColorStop(0, 'rgba(255,164,212,0.84)');
+  gr.addColorStop(0.5, 'rgba(196,136,226,0.8)');
+  gr.addColorStop(1, 'rgba(122,112,214,0.8)');
   quad(g, a, b, c, d, gr);
-  // 波紋（ゆっくり広がる輪）
-  g.strokeStyle = 'rgba(255,235,250,0.55)';
-  for (let k = 0; k < 3; k++) {
-    const u = (time * 0.4 + k / 3 + row * 0.37) % 1;
-    const cx = (p.x + p.w / 2) * T + Math.sin(k * 2.3 + row) * T * 0.4 * p.w;
-    const q = G(cx, y0 + T / 2, H + 5);
-    g.lineWidth = Math.max(0.8, 1.6 * q.s * (1 - u));
-    g.beginPath(); g.ellipse(q.x, q.y, (6 + 28 * u) * q.s, (2 + 9 * u) * q.s, 0, 0, TAU); g.stroke();
+  g.save();
+  g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y); g.closePath(); g.clip();
+  // 滝の落ちる所から広がる輪（平たい輪。落ちる所ほど、明るい）
+  for (let k = 0; k < 5; k++) {
+    const u = (time * 0.3 + k / 5) % 1, q = G((x0 + x1) / 2, y0 + T * 0.24, H + 5);
+    g.strokeStyle = `rgba(255,240,252,${(0.62 * (1 - u)).toFixed(3)})`;
+    g.lineWidth = Math.max(0.8, 2.4 * q.s * (1 - u));
+    g.beginPath(); g.ellipse(q.x, q.y, (x1 - x0) * (0.16 + 0.75 * u) * q.s, T * (0.12 + 0.95 * u) * q.s * 0.6, 0, 0, TAU); g.stroke();
   }
-  // 蓮の葉と、ハートの花
-  const L = G((p.x + 0.3) * T, y0 + T * 0.65, H + 5);
-  g.fillStyle = '#5f9a5a';
-  g.beginPath(); g.ellipse(L.x, L.y, 12 * L.s, 4 * L.s, 0, 0.3, TAU - 0.3); g.lineTo(L.x, L.y); g.fill();
-  g.fillStyle = '#ff7fbf';
-  heartPath(g, L.x + 3 * L.s, L.y - 4 * L.s, 4 * L.s);
-  g.fill();
+  for (let k = 0; k < p.w * p.h * 2; k++) {   // 水面の照り：横に長い、短いすじ
+    const u = (k * 0.618) % 1, v = (k * 0.377) % 1, q = G(x0 + (x1 - x0) * u, y0 + (y1 - y0) * (0.3 + 0.68 * v), H + 5), w = (7 + 9 * ((k * 0.73) % 1)) * q.s, s = 0.5 + 0.5 * Math.sin(time * 1.2 + k * 2.1);
+    g.fillStyle = `rgba(255,236,250,${(0.12 + 0.3 * s).toFixed(3)})`;
+    g.fillRect(q.x - w / 2 + Math.sin(time * 0.7 + k) * 2 * q.s, q.y, w, Math.max(1, 1.4 * q.s));
+  }
+  g.restore();
+  // 蓮の葉と、ハートの花（手前の岸のそばに、1 列おき）
+  for (let k = 0; k < p.w; k += 1) {
+    const L = G(x0 + (k + (k % 2 ? 0.72 : 0.3)) * T, y1 - T * (0.28 + 0.34 * (k % 2)), H + 5), bob = Math.sin(time * 0.9 + k * 2) * 1.2 * L.s;
+    g.fillStyle = '#4f8a50';
+    g.beginPath(); g.ellipse(L.x, L.y + bob, 12 * L.s, 4.4 * L.s, 0, 0.3, TAU - 0.3); g.lineTo(L.x, L.y + bob); g.fill();
+    if (k % 2) continue;
+    g.fillStyle = '#ff7fbf';
+    heartPath(g, L.x + 3 * L.s, L.y - 4 * L.s + bob, 4.4 * L.s);
+    g.fill();
+  }
 }
 
 // ---- 草原：滝 ----
@@ -188,11 +211,19 @@ function drawWaterfall(g, G, p, T, H, low, time) {
   // しぶきと霧
   g.globalCompositeOperation = 'lighter';
   const m = G((x0 + x1) / 2, wy + T * 0.3, low + 10);
-  const mist = g.createRadialGradient(m.x, m.y, 2, m.x, m.y, 70 * m.s);
-  mist.addColorStop(0, 'rgba(255,220,240,0.5)');
-  mist.addColorStop(1, 'rgba(255,220,240,0)');
-  g.fillStyle = mist;
-  g.beginPath(); g.ellipse(m.x, m.y, 70 * m.s, 26 * m.s, 0, 0, TAU); g.fill();
+  for (let k = 0; k < 3; k++) {   // しぶきのもや：ふちまで、なめらかに消える平たい雲が 3 つ、ゆっくりふくらむ（前は、ふちの硬い楕円だった）
+    const w = 1 + 0.14 * Math.sin(time * 0.9 + k * 2.1), rx = (x1 - x0) * (0.42 + 0.16 * k) * m.s * w, ry = (18 + 9 * k) * m.s * w;
+    g.save();
+    g.translate(m.x + Math.sin(time * 0.5 + k * 1.7) * 6 * m.s, m.y - 5 * k * m.s);
+    g.scale(1, ry / rx);
+    const mist = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    mist.addColorStop(0, 'rgba(255,226,242,0.3)');
+    mist.addColorStop(0.55, 'rgba(255,222,240,0.11)');
+    mist.addColorStop(1, 'rgba(255,220,240,0)');
+    g.fillStyle = mist;
+    g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill();
+    g.restore();
+  }
   for (let k = 0; k < 8; k++) {
     const u = (time * 0.8 + k / 8) % 1;
     const sx = m.x + Math.sin(k * 2.7) * (x1 - x0) * 0.45 * m.s * (0.5 + u);
@@ -261,15 +292,15 @@ function drawNeonSign(g, G, wx, wy, H, time, dim) {
 }
 
 // ---- 大娼館：緞帳 ----
-function drawCurtain(g, G, x0, x1, wy, H, time) {
+export function drawCurtain(g, G, x0, x1, wy, H, time) {
   const top = H + 150;
   const n = Math.max(4, Math.round((x1 - x0) / 26));
   // 幕（ひだ。ゆっくり揺れる）
   for (let k = 0; k < n; k++) {
     const a0 = x0 + ((x1 - x0) * k) / n;
     const a1 = x0 + ((x1 - x0) * (k + 1)) / n;
-    const sway = Math.sin(time * 0.8 + k) * 3;
-    const p0 = G(a0, wy, top), p1 = G(a1, wy, top), p2 = G(a1 + sway, wy, H), p3 = G(a0 + sway, wy, H);
+    const sway = (j) => (j <= 0 || j >= n ? 0 : Math.sin(time * 0.8 + j) * 3);   // ひだの境目ごとに同じ揺れ（2026-12-31：前は、となりとずれて、すき間から向こうが見えた）
+    const p0 = G(a0, wy, top), p1 = G(a1, wy, top), p2 = G(a1 + sway(k + 1), wy, H), p3 = G(a0 + sway(k), wy, H);
     quad(g, p0, p1, p2, p3, k % 2 ? '#a0144f' : '#c21e63');
     const sh = g.createLinearGradient(p0.x, 0, p1.x, 0);
     sh.addColorStop(0, 'rgba(255,180,210,0.22)');
@@ -286,7 +317,7 @@ function drawCurtain(g, G, x0, x1, wy, H, time) {
   heartPath(g, m.x, m.y, 9 * m.s);
   g.fill();
   // 舞台を照らす桃色のスポット
-  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'screen';
   for (let k = 0; k < 2; k++) {
     const cx = x0 + (x1 - x0) * (0.3 + 0.4 * k) + Math.sin(time * 0.5 + k * 2) * 20;
     const f = G(cx, wy + 34, H);

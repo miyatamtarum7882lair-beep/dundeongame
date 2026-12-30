@@ -41,6 +41,7 @@
 //   jealous（組の項目）             片方を叩くと、もう片方が嫉妬して強くなる（その階のあいだ）
 
 import { ACADEMY_COMBOS } from './academyCombos.js';
+import { LAGOON_COMBOS } from './lagoonCombos.js';
 import { W, ST } from './comboParts.js';
 
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
@@ -1615,7 +1616,9 @@ export const GIRL_COMBOS = [
     }
   }),
   // ================= サキュバス学園（2026-12-20。data/academyCombos.js・docs/academy/combos.md）=================
-  ...ACADEMY_COMBOS.map(P)
+  ...ACADEMY_COMBOS.map(P),
+  // ================= 花ひらく水の都（2026-12-30。data/lagoonCombos.js・docs/new-girls-3/combos.md）：この都では、床の光が重なる「重ね看板」になる（battle/combatLagoonDuo.js） =================
+  ...LAGOON_COMBOS.map(P)
 ];
 
 export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));

@@ -698,5 +698,6 @@ function guestFace(T, WH, v, s) {
 /** その壁の燭台を、出さない（窓・扉・付け柱の上。2026-12-08）：明かりの地図（dungeonView.lightsPersp）も、これで消す */
 export function manorNoTorch(exp, map, x, y) {
   if (!exp?.mansion?.decor) return false;
+  if (wallOfKindAt(exp, map, 'greenhouse', x, y)) return true;   // 温室のガラスの壁（2026-12-31）
   return Boolean(manorWallArt(exp, map, exp.mansion.decor.T ?? 64, 184, x, y, true)?.noTorch);
 }

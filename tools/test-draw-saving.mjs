@@ -238,7 +238,7 @@ const { DensityFeedFx } = await import('../src/ui/densityFeedFx.js');
   assert.ok(caps.every((c) => !c[1]), '確かめ用のスイッチ');
   V.keepCaps = true;
   const still = (kind, d, t = TILE.FLOOR) => { map.deco[0] = d; map.tiles[0] = t; const r = V.capStill(map, kind, 0); map.deco[0] = 0; map.tiles[0] = TILE.FLOOR; return r; };
-  assert.deepEqual([still('meadow', DECO.WATER), still('dungeon', DECO.STEAM), still('dungeon', 0, TILE.STAIRS), still('city', DECO.DANCE), still('city', DECO.PUDDLE), still('city', 0)], [false, false, false, false, false, true], '水・湯気・出口・動く床は、毎コマ描く');
+  assert.deepEqual([still('meadow', DECO.WATER), still('dungeon', DECO.STEAM), still('dungeon', 0, TILE.STAIRS), still('city', DECO.DANCE), still('city', DECO.CSTAGE), still('city', DECO.PUDDLE), still('city', 0)], [false, false, false, false, false, true, true], '水・湯気・出口・動く床は、毎コマ描く');
   const pit = { w, h, height: new Int8Array(w * h).fill(-6), deco: map.deco, tiles: map.tiles, scenery: [{ kind: 'chasm', x: 0, y: 0, w: 2, h: 2 }] };
   assert.equal(V.capStill(pit, 'dungeon', 0), false, '裂け目の底は動く');
 }

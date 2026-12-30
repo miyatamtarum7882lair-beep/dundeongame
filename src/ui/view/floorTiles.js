@@ -2,7 +2,7 @@
 // DungeonView のメソッド：床 1 マスずつの絵（石・草原・町・館・城）と、その絵を覚えておくしくみ（mansionFloorTile・tileSlot）
 import { musicFloorAnim } from '../music3d.js';
 import { greenhouseFloorAnim } from '../greenhouse3d.js';
-import { gardenFloorAnim } from '../garden3d.js';
+import { gardenFloorAnim, gardenTopAt } from '../garden3d.js';
 import { bathFloorAnim } from '../bath3d.js';
 import { ballroomFloorAnim } from '../ballroom3d.js';
 import { drawCastleFloor, drawStairsUp } from '../castleView.js';
@@ -19,13 +19,13 @@ import { steamPuff } from './castleAir.js';
 import { spanAt, drawSpanDeck } from '../span3d.js';
 import { drawCryptFloorDecor } from '../crypt3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
-import { drawWallFoot, drawStoneFloor, drawFloorOcclusion, drawStairsDown } from '../stone/floor.js';
+import { drawWallFoot, WALL_FOOT, drawStoneFloor, drawFloorOcclusion, drawStairsDown } from '../stone/floor.js';
 import { drawBalconyDrop, drawBalconyTile, drawStepsTile } from '../stone/props.js';
 
 // 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
 const FLOOR_PAGE = 8;
 // 繁華街の、動く床（毎フレーム描く。ほかは覚えておく）
-export const CITY_ANIM = new Set([DECO.DANCE, DECO.CSTAGE, DECO.SLIME, DECO.PUDDLE]);
+export const CITY_ANIM = new Set([DECO.DANCE, DECO.CSTAGE]);   // 水たまりと粘液は、動く所だけを別に（2026-12-31）
 const FLOOR_PAGES = 64;
 // 床の絵は覚えておいて、動くところだけ毎フレーム描く部屋（2026-12-04。時計塔は、振り子のマスだけ動く＝ANIM_DECOS）
 export const FLOOR_ANIM = { music: musicFloorAnim, greenhouse: greenhouseFloorAnim, ballroom: ballroomFloorAnim, garden: gardenFloorAnim, bath: bathFloorAnim };
@@ -201,6 +201,7 @@ export const floorTileMethods = {
   paintMansionFloorTile(g, map, exp, x, y, t, dk, time) {
     const T = this.B.tile.size;
     if (t === TILE.WALL && dk === DECO.TABLE) { drawMansionFloor(this, g, map, exp, x, y, false, time, false); return; }   // お茶の席の下の床（席は、立体で）
+    if (t === TILE.WALL && !dk) { drawWallFoot(g, map, x, y, T, gardenTopAt(exp, map, x, y, 999) === 999 ? WALL_FOOT.mansion : WALL_FOOT.hedge); return; }   // 2026-12-31：溶けた壁の下は、壁の切り口（前は、部屋の床が続いて見えて、歩けそうだった）
     drawMansionFloor(this, g, map, exp, x, y, false, time, false);   // 立つ置き物は、あとで立てた絵で。出口の口と段も、遠近で立体に（stairwellRow。2026-12-15）
     if (dk === DECO.STEPS && t !== TILE.STAIRS && !stairAt(map, x, y)) this.drawSteps(g, x, y);
     shadeUnder(g, map, x, y, T);   // 高い所・段の下（上は、立体で）

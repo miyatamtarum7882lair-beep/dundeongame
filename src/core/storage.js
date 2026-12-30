@@ -66,6 +66,25 @@ function dropRemovedGrowth(data) {
   for (const key of ['raceAbilities', 'enemyPerks', 'learnedSkills']) delete data.persistent?.[key];
 }
 
+// 2026-12-31：別の子と ID が重なっていた技（保健の先生・狐巫女・尾の口のサキュバス）の、記録の名前をそろえる。何度呼んでも同じ
+const MOVED_SKILLS = { hipDropNurse: ['hn', 'hdn'], bosomMiko: ['bm', 'bmk'], tailMaw: ['tm', 'tmw'] };
+function renameMovedSkills(data) {
+  const fix = (v, from, to) => {
+    const name = (s) => s.replace(new RegExp(`^${from}(?=[A-Z])`), to);
+    if (typeof v === 'string') return name(v);
+    if (Array.isArray(v)) return v.map((x) => fix(x, from, to));
+    if (!isPlainObject(v)) return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [name(k), fix(x, from, to)]));
+  };
+  const walk = (o) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (MOVED_SKILLS[k] && v && typeof v === 'object') o[k] = fix(v, ...MOVED_SKILLS[k]);
+      else if (isPlainObject(v)) walk(v);
+    }
+  };
+  if (isPlainObject(data.persistent)) walk(data.persistent);
+}
+
 // 保存データの上に、足りない初期値だけを補う。
 // 保存側にしかないキー（辞書型の中身など）は、そのまま残す。
 export function deepMerge(defaults, saved) {
@@ -96,6 +115,7 @@ export function migrate(data) {
   }
   const previousVersion = data.version ?? 0;
   dropRemovedGrowth(data);
+  renameMovedSkills(data);
   // v16：作り直しの前のセーブを、今のしくみに合わせる（何度呼んでも同じだが、版で分けておく）
   if (previousVersion < 16) fitReworkedRun(data);
   if (previousVersion < 9 && isPlainObject(data.currentRun?.hero)) {

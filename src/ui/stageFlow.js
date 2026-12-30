@@ -31,7 +31,7 @@ export function createStageFlow({
   B, save, clock, audio, bgm, floatLog, exploration, combat, timeMode, boundCharm, offers, dock, isTitleActive, leaveTitle, takeRunEndTitle, clearRunFx, clearRecapFx, playIris,
   refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, lewdAllyWelcome, campBanter, heroLevelInfo
 }) {
-  function showBaseCamp({ room = 'camp' } = {}) {
+  function showBaseCamp({ room = 'camp', near = null } = {}) {
     if (!isTitleActive() && !exploration.base) { audio.playSE('irisOpen'); playIris(); }   // 冒険から戻った（2026-12-21）
     leaveTitle();
     bgm.setStage(null);   // 拠点は、いつもの曲
@@ -51,7 +51,7 @@ export function createStageFlow({
     // 冒険は、ここで終わり（2026-12-23）：負け・クリア・撤退では、もう消してある。冒険の途中でページを読み直した・ゲームを終えたときは、ここで消す
     resetRun(save);
     refreshBaseHero();
-    exploration.startBase(room, { arrive: room !== 'camp' });
+    exploration.startBase(room, { arrive: room !== 'camp', near });
     clearNormalDebuffs();
     scheduleSave(save);
     if (room === 'camp') {
@@ -162,9 +162,12 @@ export function createStageFlow({
     refreshCorruption();
     bgm.setStage(kept.stageId);
     const st = STAGES_BY_ID[kept.stageId];
-    floatLog.push({ text: `${st?.name ?? ''}：この階の始めから、続きを始めた`, color: 'gold', mark: '✦', importance: 'major' });
+    floatLog.push({ text: `${st?.name ?? ''}：${save.currentRun.haven === kept.floor ? 'セーフティルームから' : 'この階の始めから'}、続きを始めた`, color: 'gold', mark: '✦', importance: 'major' });
     if (kept.floor <= 1) firstFloor();
-    else {
+    else if (save.currentRun.haven === kept.floor) {   // ボス戦の前のセーフティルームから（2026-12-30）
+      exploration.startHaven(kept.floor);
+      scheduleSave(save);
+    } else {
       exploration.startFloor(kept.floor);   // 選んでいる途中だった候補は、floorStart の知らせで、もう一度出る（app/wire/explore.js）
       scheduleSave(save);
     }

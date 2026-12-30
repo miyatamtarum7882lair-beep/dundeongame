@@ -39,6 +39,7 @@ export function resetEnemyData(persistent, { withHero = false, withCodex = false
   if (everything) {
     p.awakened = {};
     p.skillTrees = {};   // スキルツリー（チャームポイント・見た目は残す）
+    p.domainPlans = {};   // 蜜室の間取り（2026-12-31）
     p.feats = {};
     p.events = {};
     p.spawnSeen = {};

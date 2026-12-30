@@ -11,7 +11,8 @@ import { windupLineFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STAGE5_NAMES } from '../data/conditioning.js';
 import { isEvolved } from './skillEvolution.js';
 import { conditionOfRace } from './economy.js';
-import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul } from './drainLevel.js';
+import { enemyLevelDrainMul as lvMul, enemyLevelMpMul as mpLvMul, softWebMul } from './drainLevel.js';
+import { webSkillMul } from './skillTree.js';
 import { softCrit } from './softness.js';
 import { bindPatternFor, BIND_PATTERNS } from '../data/bindPatterns.js';
 import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
@@ -467,12 +468,13 @@ export const bindPulseMethods = {
     const cti = this.charmTierOf(bound);
     const ct = cti.tier && cti.attr === b.attr ? cti.tier : null;   // 同じ部位を重ねて責めている子だけ
     const surgeK = b.surgeSec > 0 ? B.boundSpecial.bindSurgeDrainMul : 1;   // 拘束技を重ねられている
-    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * lvMul(u.level, B) * surgeK
+    const web = webSkillMul(this.p, u.speciesId, b.skillId, B);   // スキルウェブの「◯◯の吸う量」（2026-12-31：前は、拘束の技のノードが、効いていなかった）
+    const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * lvMul(u.level, B) * surgeK * web
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
       * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
-    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * edge.mp * this.weakDrainMul(b.attr) * this.defMul({ e: u, skillId: b.skillId }))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
+    let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * softWebMul(web, B) / web * edge.mp * this.weakDrainMul(b.attr) * this.defMul({ e: u, skillId: b.skillId }))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない
     // こぼれ拘束（2026-11-29）：果てない。我慢は少ししか削れず、最大値の mpKeep より下がらない
     //   2026-12-01：自分から離れられない（selfLocked：押し付け・あきらめ）あいだは、果てるまで続く拘束なので、残さない（前は、果てられずに永遠に続いた）

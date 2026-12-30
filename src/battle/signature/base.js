@@ -65,6 +65,7 @@ export const signatureBaseMethods = {
     const hero = this.exp.hero;
     switch (s.kind) {
       case 'strike': {
+        if (!this.duetCasting && this.duetLit?.()) return true;   // 重ね看板が光っているあいだは、ほかの子は光を足さない（よけるマスが、なくならないように）
         const groups = new Set(this.strikes().filter((k) => k.owner === e.id).map((k) => k.group));
         return groups.size >= S.strike.maxPerOwner || (s.pattern === 'kit' && this.girlHook('strikeReady', e) === false);   // 届かない・相手がいないときは使わない（水の都の子）
       }
@@ -169,6 +170,7 @@ export const signatureBaseMethods = {
   /** 倒れた（gimmickOnKill から）：その子の予告・地形・宣言を片づける */
   sigOnKill(enemy) {
     if (!this.exp) return;
+    this.duetBreak?.(enemy);   // 重ね看板の 1 人が倒れた：みんなの光が消える（combatLagoonDuo.js）
     this.exp.strikes = this.strikes().filter((k) => k.owner !== enemy.id);
     this.exp.terrain = this.terrain().filter((t) => t.owner !== enemy.id || t.kind === 'slick' || t.kind === 'sofa');
     if (this.declare?.owner === enemy.id) this.declare = null;
@@ -226,6 +228,7 @@ export const signatureBaseMethods = {
     this.exp.strikes = keep;
     for (const k of fire) this.fireStrike(k, Boolean(this.bound || this.solo || this.defeated));   // 1 つごとに見る：先に弾けた光で捕まったら、残りは当たらない
     if (fire.length) this.exp.strikes = this.strikes().filter((k) => !fire.includes(k));
+    if (fire.length) this.duetSettle?.(fire, busy);   // 重ね看板：二人とも当たったか
     // 跳んだままの子（予告が消えた）は降りる
     for (const u of this.exp.units) if (u.sigCrouch && !this.strikes().some((k) => k.group === u.sigCrouch.group)) u.sigCrouch = null;
     // 地形

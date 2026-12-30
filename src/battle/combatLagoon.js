@@ -10,8 +10,8 @@ import { breakSig } from './girls/lagoon/common.js';
 import { LAGOON_KITS } from './girls/lagoon/index.js';
 
 export const lagoonMethods = {
-  /** 看板を構えている（床が光っている）あいだは、その子は動かない（enemyTurn.actEnemy・combatGirls.girlOtherAct から） */
-  kitStrikeHold(e) { return this.strikes().some((k) => k.owner === e.id && k.pattern === 'kit'); },
+  /** 看板を構えている（床が光っている）あいだは、その子は動かない（enemyTurn.actEnemy・combatGirls.girlOtherAct から）。重ね看板は、遊びに来た子も */
+  kitStrikeHold(e) { return this.strikes().some((k) => k.owner === e.id && (k.pattern === 'kit' || k.duet)); },
   /** その子を着がえさせている令嬢（床が光っているあいだだけ） */
   dressingLady(u) { return this.strikes().length ? this.exp.units.find((e) => e.speciesId === 'windupLady' && e.hp > 0 && e.dressing?.includes(u.id) && this.kitStrikeHold(e)) ?? null : null; },
   /** 着がえているあいだは、歩かない（explore/enemyMoves.js の leashBlocked から）。届く技は使う */
@@ -26,13 +26,14 @@ export const lagoonMethods = {
   },
   /** その子が、階からいなくなった（倒れた・契約などで去った。exploration.removeUnit から）：床の光と、残した印を消す */
   lagoonGone(u) {
+    this.duetBreak(u);
     if (this.kitStrikeHold(u)) this.exp.strikes = this.strikes().filter((k) => k.owner !== u.id);
     if (this.nailWet?.id === u.id) this.nailWet = null;
     if (this.rougeMark?.id === u.id) this.rougeMark = null;
   },
 
   /** 階・拠点に入った：塗りたての爪は、持ちこさない */
-  lagoonReset() { this.nailWet = null; this.rougeMark = null; },
+  lagoonReset() { this.nailWet = null; this.rougeMark = null; if (this.exp) { this.exp.duet = null; this.exp.duetRest = null; } },
 
   /** 主人公に残っているもの：右下の状態の印（app/draw/panels.js）と、技の回想の一覧（fxLab.js）に出す */
   lagoonStatus() {

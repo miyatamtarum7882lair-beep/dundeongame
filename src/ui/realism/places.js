@@ -8,6 +8,7 @@ import { tileHash } from '../mapRealism.js';
 import { roomDeco, cryptPropAt } from '../crypt3d.js';
 import { solidAt } from '../dungeon3d.js';
 import { torchAt } from '../stone/walls.js';
+import { nearHearth } from '../../dungeon/hearths.js';
 import { domainCovers, outOfDomain } from '../domain/cover.js';
 
 const placeCache = new WeakMap();
@@ -34,12 +35,13 @@ function places(map, look, T) {
   if (look.puddleDeco != null) puddlesFromDeco(map, look, T, P);
   if (look.streetPuddle) streetPuddles(map, look, T, P);
   const rooms = (map.rooms ?? []).filter((r) => !r.blocker && r.w >= 3 && r.h >= 3);
+  const soft = (room) => map.mansionLook && map.mansionLook !== room.mansionKind && ['guest', 'hall', 'dorm', 'music', 'library', 'portrait'].includes(room.mansionKind);   // 屋敷の、じゅうたん・板の間の部屋（2026-12-31）
   rooms.forEach((room, ri) => {
     const rd = roomDeco(map, room);
     const okN = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!floorOk(map, x + dx, y + dy, look)) return false; return true; };
     // 水たまり（浴場のように、どこもぬれている所は、部屋に 2〜3 つ）
     const h = tileHash(room.x, room.y, 9201);
-    const n = !look.puddle ? 0 : look.puddle >= 0.9 ? (h < 0.5 ? 3 : 2) : h < look.puddle * 0.4 ? 2 : h < look.puddle ? 1 : 0;
+    const n = !look.puddle || soft(room) ? 0 : look.puddle >= 0.9 ? (h < 0.5 ? 3 : 2) : h < look.puddle * 0.4 ? 2 : h < look.puddle ? 1 : 0;
     for (let k = 0; k < n; k++) {
       for (let t = 0; t < 10; t++) {
         const tx = room.x + 1 + Math.floor(tileHash(room.x + k * 7 + t, room.y + ri, 9202) * Math.max(1, room.w - 2));
@@ -79,7 +81,7 @@ function places(map, look, T) {
       const cand = [];
       for (let x = room.x + 1; x < room.x + room.w - 1; x++) {
         if (y < 1 || map.tiles[y * map.w + x] !== TILE.WALL || !solidAt(map, x, y) || map.deco[y * map.w + x]) continue;
-        if (torchAt(map, x, y) || cryptPropAt(map, x, y)) continue;
+        if (torchAt(map, x, y) || cryptPropAt(map, x, y) || nearHearth(map, x, y)) continue;
         if (map.height && map.height[y * map.w + x] !== 0) continue;
         if (map.mansionWindows?.has(y * map.w + x)) continue;   // 屋敷の高窓（2026-12-18）
         if (!(floorOk(map, x, y + 1, look) && floorOk(map, x, y + 2, look) && floorOk(map, x, y + 3, look))) continue;

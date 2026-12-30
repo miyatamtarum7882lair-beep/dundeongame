@@ -9,6 +9,7 @@ import { decoOf, floorOf } from './where.js';
 import { stillCell } from './water.js';
 import { paintLeaves } from './shore.js';
 import { paintSteps, stepRow } from './steps.js';
+import { planksNS } from './planks.js';
 
 const petalDots = (g, px, py, T, x, y, n, k = 0) => {
   for (let i = 0; i < n; i++) {
@@ -144,15 +145,9 @@ function hexes(g, T, x, y) {
   }
   box(g, 'rgba(255,255,255,0.07)', px, py, T, T / 2);
 }
-/** 橋：白い板。渡る向きと直角に並ぶ */
+/** 橋：白い板。渡る向きと直角に並ぶ（向きは、橋ひとかたまりごとに 1 つ：planks.js） */
 function bridge(g, m, T, x, y, d) {
-  const px = x * T, py = y * T, same = (dx, dy) => decoOf(m, x + dx, y + dy) === d && floorOf(m, x + dx, y + dy);
-  let w = 1, h = 1;
-  for (let k = 1; k < 6 && same(k, 0); k++) w++;
-  for (let k = 1; k < 6 && same(-k, 0); k++) w++;
-  for (let k = 1; k < 6 && same(0, k); k++) h++;
-  for (let k = 1; k < 6 && same(0, -k); k++) h++;
-  const ns = h >= w, n = 6, plank = d === DECO.PLANK, cols = plank ? ['#a98a86', '#b2938e', '#9f817e'] : ['#d3cbe4', '#dad3ea', '#cbc3de'];
+  const px = x * T, py = y * T, ns = planksNS(m, x, y), n = 6, plank = d === DECO.PLANK, cols = plank ? ['#a98a86', '#b2938e', '#9f817e'] : ['#d3cbe4', '#dad3ea', '#cbc3de'];
   box(g, plank ? '#4e3850' : '#5f5684', px, py, T, T);
   for (let i = 0; i < n; i++) {
     const o = (i * T) / n, q = T / n, c = cols[Math.floor(hash(ns ? 0 : x * n + i, ns ? y * n + i : 0, 600) * 3)];

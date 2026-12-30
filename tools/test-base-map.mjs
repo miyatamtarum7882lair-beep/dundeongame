@@ -235,6 +235,20 @@ assert.deepEqual(exp.units.filter((u) => u.prop).map((u) => u.prop.kind).sort(),
   for (const u of exp.units.filter((q) => q.prop)) assert.ok(Math.abs(u.ty - gc.y) <= 1 && Math.abs(u.tx - gc.x) <= 4, `${u.prop.kind} は魔法陣のそば（着いてすぐ目に入る）`);
   assert.ok(exp.map.camp.fixtures.length === 3, '水晶・書架・技の水盤は、立体の絵');
 }
+// 歩いて行く道に、魔法陣は入らない（2026-12-31）：着いた所から書架・水盤を押すと、魔法陣に乗って、浮島へ戻されていた。魔法陣そのものを押したときは、乗る
+{
+  const sv = createDefaultSave();
+  freshDreamHero(sv);
+  const e = new Exploration(B, sv);
+  const on = (path) => path.some((t) => e.map.camp.circles.some((c) => c.x === t.x && c.y === t.y));
+  const pathTo = (tx, ty) => { const q = e.planWalk(tx, ty, e.unitAt(tx, ty)); assert.ok(q?.path?.length, `(${tx},${ty}) へ行ける`); return q.path; };
+  for (const room of ['gallery', 'camp']) {
+    e.startBase(room, { arrive: true });
+    const c = e.map.camp.circles[0];
+    for (const u of e.units.filter((q) => q.kind === 'prop' && Math.max(Math.abs(q.tx - e.hero.tx), Math.abs(q.ty - e.hero.ty)) > 1)) assert.ok(!on(pathTo(u.tx, u.ty)), `${room}：${u.prop.kind} への道`);
+    assert.ok(on(pathTo(c.x, c.y)), '魔法陣を押せば、乗る');
+  }
+}
 // 5 人ずつのまとまり：まとまりの中は隣り合い、まとまりのあいだは 1 マス空く
 {
   const row = statues.filter((s) => s.ty === statues[0].ty).sort((a, b) => a.tx - b.tx);

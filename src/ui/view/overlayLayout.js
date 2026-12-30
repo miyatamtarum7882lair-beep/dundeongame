@@ -30,6 +30,12 @@ export function layoutOverlays(overlays, B, hero = null) {
       if (!hit) break;
       ly -= (box.y1 + ly) - hit.y0 + 2;                 // 重なった札の上へ
     }
+    // 高い所の子の名札が、画面の上のはしで切れたり、上のボタンに重なったりしないように、体の上へ下ろす（2026-12-31）
+    const E = B.render?.labelEdge;
+    if (E) {
+      const bar = box.x0 < E.bar.x1 && box.x1 > E.bar.x0 ? E.bar.y1 : E.top;
+      if (o.y > bar && box.y0 + ly < bar) ly = bar - box.y0;
+    }
     o.ly = ly;
     o.box = { x0: box.x0, x1: box.x1, y0: box.y0 + ly, y1: box.y1 + ly };   // 文字の並べ直しで、よける相手（battleFx.layoutText。2026-12-04）
     placed.push(o.box);

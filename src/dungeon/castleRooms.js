@@ -2,6 +2,7 @@
 // 淫魔城の部屋づくり（2026-12-05。data/castleRooms.js・docs/final-girls/castle-rooms.md）。generate.js から、城の扉・鏡（buildBrothel）のあとに呼ぶ
 //   部屋ごとに種類を決め（棟の重み）、種類ごとの印（寝台・絨毯・机・搾りの台など）を床に置く。印は地形を変えない（歩ける床のまま）
 //   kindMap：マスごとの部屋の番号（CASTLE_ROOMS の index + 1。0 は廊下）。床と壁の絵・部屋のしくみに使う
+import { shuffle } from '../core/util.js';
 import { tryRoom as tryRoomBase } from './dungeonTerrains.js';
 import { CASTLE_MAPS } from '../data/castleMaps.js';
 import { CASTLE_WINGS, CASTLE_ROOM_BY_ID, CASTLE_MIX, CASTLE_ROOMS, CASTLE_FAVORITES, CASTLE_FAV_CHANCE, CASTLE_COMBOS } from '../data/castleRooms.js';
@@ -67,6 +68,7 @@ export function buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing
     const k = y * w + x;
     if (tiles[k] !== TILE.WALL || deco[k]) return;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => deco[(y + dy) * w + x + dx] === DECO.ROOMDOOR)) return;
+    if (![[0, 1], [1, 0], [-1, 0]].some(([dx, dy]) => tiles[(y + dy) * w + x + dx] !== TILE.WALL)) return;   // 北だけに面した壁の鏡は、だれにも見えない（2026-12-31）
     deco[k] = DECO.MIRROR;
   }
   // 印
@@ -197,7 +199,7 @@ function carveCastle({ w, h, tiles, deco, out, start, stairs, rnd, CM, taken, st
       if (P.where === 'corner') spots.push({ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y }, { x: r.x, y: r.y + r.h - 1 }, { x: r.x + r.w - 1, y: r.y + r.h - 1 });
       else if (P.where === 'wall') for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y: r.y });
       else for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y });
-      spots.sort(() => rnd() - 0.5);
+      shuffle(spots, rnd);
       // 部屋の中：壁から離れたマスを先に（牢の列などで無ければ、壁ぎわでも）
       const nearWall = (p) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tiles[(p.y + dy) * w + p.x + dx] === TILE.WALL);
       if (P.where === 'inner') spots.sort((a, b) => nearWall(a) - nearWall(b));
@@ -242,7 +244,7 @@ export function castlePropsAfterRelief({ w, h, tiles, deco, castle, height, star
       if (P.where === 'corner') spots.push({ x: r.x, y: r.y }, { x: r.x + r.w - 1, y: r.y }, { x: r.x, y: r.y + r.h - 1 }, { x: r.x + r.w - 1, y: r.y + r.h - 1 });
       else if (P.where === 'wall') for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y: r.y });
       else for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) spots.push({ x, y });
-      spots.sort(() => rnd() - 0.5);
+      shuffle(spots, rnd);
       let n = 0;
       for (const q of spots) {
         if (n >= (P.per ?? 1)) break;
@@ -281,14 +283,14 @@ export function castleMix({ enemySpawns, castle, w, rnd, ri, MX = {}, weights = 
   };
   // 看板の組（2026-12-05。data/castleCast.js）：その地図では、そろえられる組のうち sigN 組は必ず
   const sigOk = (sp) => Boolean(ENEMIES_BY_ID[sp] && !ENEMIES_BY_ID[sp].boss && !ENEMIES_BY_ID[sp].npcOnly && (weights?.[sp] ?? 1) > 0);
-  const sigs = signature.map((id) => COMBO_BY_ID2[id]).filter((c) => c && c.members.every(sigOk)).sort(() => rnd() - 0.5);
+  const sigs = shuffle(signature.map((id) => COMBO_BY_ID2[id]).filter((c) => c && c.members.every(sigOk)), rnd);
   for (const c of sigs.slice(0, sigN)) {
     const slots = enemySpawns.filter(free);
     if (!slots.length) break;
     place(c, slots[ri(0, slots.length - 1)]);
   }
   const roomMax = made + (MX.comboMax ?? 1);
-  for (const s of enemySpawns.filter(free).sort(() => rnd() - 0.5)) {
+  for (const s of shuffle(enemySpawns.filter(free), rnd)) {
     if (made >= roomMax) break;
     if (!free(s)) continue;
     const combos = (CASTLE_COMBOS[roomOf(s)] ?? []).map((id) => COMBO_BY_ID2[id]).filter((c) => c && c.members.every((sp) => mixOk(sp, weights)));

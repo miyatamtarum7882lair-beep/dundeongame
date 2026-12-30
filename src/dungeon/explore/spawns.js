@@ -1,5 +1,6 @@
 // File: src/dungeon/explore/spawns.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
+import { shuffle } from '../../core/util.js';
 import { ENEMIES_BY_ID, ATTRS } from '../../data/enemies.js';
 import { stageCfg, spawnWeightsFor } from '../../data/stages.js';
 import { enemyLevel } from '../../battle/enemyStats.js';
@@ -21,16 +22,11 @@ export const spawnMethods = {
     if (Math.random() >= chance) return null;
     const rooms = (gen.rooms ?? []).filter((r) => !r.hall && !r.noFixture
       && !(gen.start.x >= r.x && gen.start.x < r.x + r.w && gen.start.y >= r.y && gen.start.y < r.y + r.h));
-    const onStairs = (x, y) => this.map.stairs && this.map.stairs.x === x && this.map.stairs.y === y;
-    // 2026-12-01：捧げの泉（屋敷の源泉など、先に決まっている泉）と重ならない（2 マスあける）
-    const fz = gen.mansion?.fountain;
-    const nearFountain = (x, y) => fz && Math.max(Math.abs(fz.x - x), Math.abs(fz.y - y)) <= 2;
-    for (const r of rooms.sort(() => Math.random() - 0.5)) {
-      const x = r.x + Math.floor(r.w / 2);
-      const y = r.y + Math.floor(r.h / 2);
-      if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y)) continue;   // 2026-12-01：階段の上には店を開かない（道がふさがる）・泉のそばにも
-      if (this.sealsFloor(x, y)) continue;   // 2026-12-19：奥の床を閉じこめる所には、店を開かない
-      this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
+    // 出口の前・先に決まっている泉のそば・段やはしごの口・閉じた牢・賭けの場は、propSpot が外す（explore/spots.js）
+    for (const r of shuffle(rooms, Math.random)) {
+      const p = this.roomSpot(r, (x, y) => this.propSpot(x, y) && !this.sealsFloor(x, y));   // 2026-12-19：奥の床を閉じこめる所には、店を開かない
+      if (!p) continue;
+      this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, p.x, p.y);
       return this.merchant;
     }
     // 必ず出すときは、部屋の真ん中が空いていなくても、どこかの部屋で店を開く
@@ -38,7 +34,7 @@ export const spawnMethods = {
       for (const r of [...rooms, ...(gen.rooms ?? []).filter((q) => !q.noFixture)]) {   // 大広間しか無い階なら、大広間でも
         for (let y = r.y; y < r.y + r.h; y++) {
           for (let x = r.x; x < r.x + r.w; x++) {
-            if (!this.map.isWalkable(x, y) || this.unitAt(x, y) || onStairs(x, y) || nearFountain(x, y) || this.sealsFloor(x, y)) continue;
+            if (!this.propSpot(x, y) || this.sealsFloor(x, y)) continue;
             this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, x, y);
             return this.merchant;
           }
@@ -51,7 +47,7 @@ export const spawnMethods = {
   spawnEnemy(speciesId, x, y, levelOverride = null) {
     const { B, save } = this;
     const def = ENEMIES_BY_ID[speciesId];
-    if (!def) return null;
+    if (!def || this.haven) return null;   // セーフティルームには、女の子は出ない（2026-12-30）
     if (save.persistent?.debugSettings?.noEnemies && !this.arena) return null;   // デバッグの立て札「敵を出現させない」（2026-12-03）
     const SCx = stageCfg(B, save.currentRun.stageId);
     const level = levelOverride ?? enemyLevel(def.kitOf ?? def.id, save.currentRun.floor, save.persistent, B) + (SCx.enemyLevelAdd ?? 0) + (this.night?.fallen ? SCx.night?.levelAdd ?? 0 : 0);   // 先のステージほど強い。繁華街の夜は、さらに
@@ -337,7 +333,7 @@ export const spawnMethods = {
 
   // 時間がたつと、見えない所から敵が増える
   tickReinforce() {
-    if (this.arena) return;
+    if (this.arena || this.haven) return;
     if (this.waveQueue?.length && !this.floorSurged) return;   // 段階的に出す子が待っているあいだは、援軍は来ない（floorWaves.js。長居して敵がよく湧きはじめたら、別に来る）
     const R = this.dcfg.reinforce;
     this.reinforceTurns += 1;

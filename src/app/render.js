@@ -119,6 +119,7 @@ function syncDocks() {
     base: Boolean(exploration.base),
     onStairs: exploration.onStairs,
     stairsVerb: stairsVerb(save.currentRun?.stageId),
+    exitLabel: exploration.exitWord,   // ボス戦の前のセーフティルーム（2026-12-30）・模擬戦（2026-12-31）
     paused: clock.paused,
     bound: Boolean(combat.bound)   // 拘束中は、ポーズだけ
   });

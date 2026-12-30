@@ -12,88 +12,25 @@ import { artCache } from './drawKit.js';
 import { drawGapScreen } from './gapScreen.js';
 import { GAP_BASE_H } from './gapBase.js';
 import { drawHedgeBox } from './relief/hedge.js';
-import { ROOM_WALLS, leafLayer } from './brothelWalls.js';
+import { ROOM_WALLS, BARE, NO_DADO, stoneCourses, dado, leafLayer } from './brothelWalls.js';
+import { torchAt } from './stone/walls.js';
+import { nearHearth } from '../dungeon/hearths.js';
+import { mirrorGlass } from './realism/mirrorRoom.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { drawWallPersp } from './stone/persp.js';
 import { drawWallGL } from './stone/gpu.js';
 
 const cached = artCache();
-const BARE = new Set(['flesh', 'womb', 'hedge']);   // 石積みの下地がいらない壁
 
-/** 城の壁の手前の面（T × RISE。ステージ 1 の壁と同じ大きさ。2026-12-05：淫魔城の、黒紫の石積み）
- *   v（0〜5）：0・3 は桃色の垂れ幕（ハートの紋章）、5 はステンドグラスの細い窓、ほかは石だけ */
-function wallpaper(T, v) {
-  return cached(`bWall:${T}:${v}`, T, RISE, (g) => {
-    const H = RISE;
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, '#3a2244');
-    gr.addColorStop(1, '#1e1026');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, T, H);
-    // 石積み：段ごとに半分ずらした目地
-    const rowH = 12;
-    for (let r = 0, y = 4; y < H; r++, y += rowH) {
-      g.fillStyle = 'rgba(0,0,0,0.35)';
-      g.fillRect(0, y, T, 1);
-      const off = (r % 2) * (T / 4);
-      for (let x = off; x < T; x += T / 2) g.fillRect(Math.round(x), y, 1, rowH);
-      g.fillStyle = 'rgba(255,190,230,0.06)';
-      g.fillRect(0, y + 1, T, 1);
-      for (let k = 0; k < 3; k++) {   // 石のまだら
-        g.fillStyle = tileHash(r, k + v * 7, 1911) < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(200,150,220,0.07)';
-        g.fillRect(Math.floor(tileHash(r, k, 1912 + v) * (T - 4)), y + 3 + Math.floor(tileHash(k, r, 1913) * (rowH - 5)), 3, 2);
-      }
-    }
-    if (v === 0 || v === 3) {
-      // 桃色の垂れ幕：上から下がって、先がとがる。まん中にハートの紋章
-      const bw = Math.round(T * 0.42);
-      const bx = Math.round((T - bw) / 2);
-      const bh = H - 26;
-      g.fillStyle = '#b0306e';
-      g.fillRect(bx, 8, bw, bh);
-      for (let i = 0; i < bw / 2; i++) g.fillRect(bx + i, 8 + bh + Math.floor(i / 2) - Math.floor(bw / 4), bw - 2 * i, 1);
-      g.fillStyle = 'rgba(255,255,255,0.12)';
-      g.fillRect(bx + 2, 8, 2, bh);
-      g.fillStyle = '#ffd36b';
-      g.fillRect(bx, 10, bw, 2);
-      const hx = bx + Math.floor(bw / 2) - 4;
-      const hy = 22;
-      g.fillStyle = '#ffd6ec';
-      g.fillRect(hx, hy, 3, 3); g.fillRect(hx + 5, hy, 3, 3); g.fillRect(hx, hy + 2, 8, 3); g.fillRect(hx + 1, hy + 5, 6, 1); g.fillRect(hx + 2, hy + 6, 4, 1); g.fillRect(hx + 3, hy + 7, 2, 1);
-    } else if (v === 5) {
-      // ステンドグラスの細い窓（上が尖る）
-      const ww = 8;
-      const wx = Math.round(T / 2 - ww / 2);
-      const cols = ['#ff7ac0', '#c98aff', '#ffd36b', '#8fd0ff'];
-      for (let y = 14; y < H - 22; y += 4) for (let x = 0; x < ww; x += 4) {
-        g.fillStyle = cols[(x / 4 + y / 4) % cols.length];
-        g.globalAlpha = 0.75;
-        g.fillRect(wx + x, y, 4, 4);
-      }
-      g.globalAlpha = 1;
-      g.fillStyle = '#1a0a12';
-      g.fillRect(wx - 1, 12, ww + 2, 2);
-      g.fillRect(wx + ww / 2 - 1, 10, 2, 2);
-    }
-    // 腰の石の帯（金の線）
-    g.fillStyle = '#140a18';
-    g.fillRect(0, H - 14, T, 14);
-    g.fillStyle = '#c9a24a';
-    g.fillRect(0, H - 15, T, 1);
-    // 上のふちの影
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    g.fillRect(0, 0, T, 4);
-  });
-}
 /** 生け垣の上面（2026-12-06：紫の石ではなく、こんもりした葉） */
 function hedgeCap(T) {
   return cached(`bHedgeCap:${T}`, T, T, (g) => {
-    g.fillStyle = '#1f4a24';
+    g.fillStyle = '#122c16';   // 2026-12-31：芝より暗く（同じ明るさだと、上を歩けそうに見える）
     g.fillRect(0, 0, T, T);
-    leafLayer(g, T, T, 1, 70, ['#24562a', '#2f6a34', '#1a4020'], 4, 3321);
-    leafLayer(g, T, T, 2, 36, ['#4f9a4a', '#5fae52', '#3e8a40'], 4, 3322);
+    leafLayer(g, T, T, 1, 70, ['#163419', '#1c4020', '#102613'], 4, 3321);
+    leafLayer(g, T, T, 2, 36, ['#2f5c2c', '#396831', '#255326'], 4, 3322);
     for (let k = 0; k < 2; k++) {
-      g.fillStyle = k ? '#ffd6ec' : '#ff5f9e';
+      g.fillStyle = k ? '#b98fa5' : '#b04370';
       g.beginPath(); g.arc(8 + tileHash(k, 1, 3323) * (T - 16), 8 + tileHash(k, 2, 3324) * (T - 16), 3, 0, Math.PI * 2); g.fill();
     }
   });
@@ -165,23 +102,24 @@ export function drawIvyScreenPersp(g, map, x, y, T, P, cam, { alpha = 1, screenA
   drawGapScreen(g, P, ivyScreen(T, v), { x0, y0, T, H: WH, base: base - 4, ew: open(0, -1) || open(0, 1), alpha: screenAlpha, k });
 }
 
-/** 吹き抜けの下の部屋の壁の絵（2026-12-06。ui/dungeonView.castleVoidPersp）：部屋の種類の壁 */
-export function castleFaceImg(T, v, style) { return canMake() ? roomWall(T, v, style) : null; }
+/** 吹き抜けの下の部屋の壁の絵（2026-12-06。ui/dungeonView.castleVoidPersp）：部屋の種類の壁（tall 段ぶんの高さの 1 枚） */
+export function castleFaceImg(T, v, style, tall = 2) { return canMake() ? roomWall(T, v, style, tall) : null; }
 
 /**
  * 部屋ごとの壁（2026-12-05。ui/castleView.castleWallStyle）：style ごとの手前の面。stone・banner はいつもの石積み
  *   velvet 寝室の垂れ布・curtain 嬌声の寝所（布の向こうの影）・tile 浴場のタイル・gold 宝物庫・cell 地下牢（鉄の輪と鎖）
  *   board 教室（黒板）・glass 礼拝堂（大きなステンドグラス）・flesh 肉の壁・womb 胎内の膜・tank 搾りの間（桃色の液のタンク）
  */
-function roomWall(T, v, style) {
-  if (style === 'stone' || !style) return wallpaper(T, v);
-  if (style === 'banner') return wallpaper(T, v % 3 === 0 ? 0 : v === 5 ? 5 : 1);
-  return cached(`bWall:${style}:${T}:${v}${style === 'window' ? `:${winSky.id}` : ''}`, T, RISE, (g) => {
-    const H = RISE;
-    if (!BARE.has(style)) g.drawImage(wallpaper(T, 1), 0, 0);
-    ROOM_WALLS[style]?.({ g, T, H, v, style });
+function roomWall(T, v, style, tall = 1, bare = false) {
+  const st = ROOM_WALLS[style] ? style : 'stone', H = RISE * tall;
+  return cached(`bWall:${st}:${T}:${tall}:${v}${bare ? 'b' : ''}${st === 'window' ? `:${winSky.id}` : ''}`, T, H, (g) => {
+    if (!BARE.has(st)) stoneCourses(g, T, H, v);
+    if (!NO_DADO.has(st)) dado(g, T, H);
+    ROOM_WALLS[st]({ g, T, H, v, style: st, bare });
   });
 }
+/** 壁の面に飾り（鏡・燭台）が掛かるマスの、下地の種類：窓・黒板・棚の絵の上に、重ねて掛けない（2026-12-31） */
+const PLAIN = { window: 'stone', glass: 'stone', board: 'stone', gold: 'stone', banner: 'stone' };
 /** 肉の壁の上面（2026-12-05） */
 function fleshCap(T) {
   return cached(`bCapFlesh:${T}`, T, T, (g) => {
@@ -209,48 +147,64 @@ function capTop(T) {
 export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha = 1, dim = false, WH = 120, grand = false, style = 'stone', reflect = null, trim = null, topAt = null } = {}) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 31) * 6);
+  const mirror = map.decoAt?.(x, y) === DECO.MIRROR, hung = mirror || torchAt(map, x, y) || nearHearth(map, x, y);
   // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
-  const opts = { time, alpha, dim, WH, trim, topAt, torch: style !== 'hedge', faceImg: roomWall(T, v, style), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
+  const opts = { time, alpha, dim, WH, trim, topAt, torch: style !== 'hedge', whole: true, faceImg: roomWall(T, v, hung ? PLAIN[style] ?? style : style, Math.max(1, Math.round(WH / RISE)), hung), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
   if (!(glSceneActive() && drawWallGL(map, x, y, T, P, cam, opts))) drawWallPersp(g, map, x, y, T, P, cam, opts);
-  const mirror = map.decoAt?.(x, y) === DECO.MIRROR;
-  if (!mirror || map.tileAt(x, y + 1) === TILE.WALL) return;
+  if (!mirror) return;
+  // 鏡（2026-12-05 から）：床に向いた面に、金の枠。大きな姿見は、壁より背が高い。2026-12-31：東と西の面にも（前は、技がはね返るのに見えなかった）
+  const x0 = x * T - cam.x, x1 = x0 + T, yN = y * T - cam.y, yF = yN + T + 0.5;
+  const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
+  const top = grand ? WH * 1.35 : WH * 0.86, bot = grand ? 2 : WH * 0.18;
+  const faces = [];
+  if (open(-1, 0) && P.tx < x0) faces.push((u, h) => P.ground(x0 - 0.5, yN + u, h));
+  if (open(1, 0) && P.tx > x1) faces.push((u, h) => P.ground(x1 + 0.5, yF - 0.5 - u, h));
+  if (open(0, 1)) faces.push((u, h) => P.ground(x0 + u, yF, h));
+  if (!faces.length) return;
   glSceneFlush(g);
-  // 鏡：手前の面に、金の枠。大きな姿見は、壁より背が高い
-  //   2026-12-05：壁の面に合わせた四隅で描く（前は、上の左と下の右を結んだ四角で、壁の面からずれて傾いて見えた）
-  const x0 = x * T - cam.x;
-  const yF = (y + 1) * T - cam.y + 0.5;
-  const top = grand ? WH * 1.35 : WH * 0.86;
-  const bot = grand ? 2 : WH * 0.18;
-  const quad = (l, r, hT, hB) => [P.ground(x0 + l, yF, hT), P.ground(x0 + r, yF, hT), P.ground(x0 + r, yF, hB), P.ground(x0 + l, yF, hB)];
+  faces.forEach((at, k) => {
+    const south = k === faces.length - 1 && open(0, 1);
+    drawMirrorFace(g, at, { T, top, bot, x, y, time, alpha, dim, grand: grand && south, reflect: south ? reflect : null, side: !south, tx: P.tx - (x0 + T / 2) });
+  });
+}
+
+/** 鏡 1 枚：at(u, h) は、鏡の掛かる面の点（u：面の左からの長さ・h：高さ） */
+function drawMirrorFace(g, at, { T, top, bot, x, y, time, alpha, dim, grand, reflect, side, tx }) {
+  const quad = (l, r, hT, hB) => [at(l, hT), at(r, hT), at(r, hB), at(l, hB)];
   const path = (q) => { g.beginPath(); g.moveTo(q[0].x, q[0].y); for (let i = 1; i < 4; i++) g.lineTo(q[i].x, q[i].y); g.closePath(); };
-  const outer = quad(6, T - 6, top, bot);
-  const inner = quad(10, T - 10, top - 4, bot + 4);
+  const outer = quad(6, T - 6, top, bot), inner = quad(10, T - 10, top - 4, bot + 4);
+  if (outer.some((q) => q.z != null && q.z <= 1)) return;
+  const s0 = outer[0].s;
   g.save();
-  if (alpha < 1) g.globalAlpha = alpha;
-  g.fillStyle = '#ffd36b';
+  if (alpha < 1) g.globalAlpha *= alpha;
+  g.fillStyle = 'rgba(8,0,12,0.4)';   // 壁に落ちる、枠の影
+  path(outer.map((q) => ({ x: q.x + 3 * s0, y: q.y + 4 * s0 })));
+  g.fill();
+  const frame = g.createLinearGradient(0, Math.min(outer[0].y, outer[1].y), 0, Math.max(outer[2].y, outer[3].y));
+  frame.addColorStop(0, '#ffe6a0'); frame.addColorStop(0.3, '#d9a441'); frame.addColorStop(1, '#8a5f1e');
+  g.fillStyle = frame;
   path(outer);
   g.fill();
-  const iy = Math.min(inner[0].y, inner[1].y);
-  const ih = Math.max(inner[2].y, inner[3].y) - iy;
-  const gr = g.createLinearGradient(0, iy, 0, iy + ih);
-  gr.addColorStop(0, '#ffe6f3');
-  gr.addColorStop(0.5, '#c9b8ff');
-  gr.addColorStop(1, '#8f7fd8');
-  g.fillStyle = gr;
-  path(inner);
-  g.fill();
-  if (reflect && !dim) reflect(g, inner);   // 2026-12-18：前に立つキャラが映る（ui/dungeonRealism.reflectMirrorUnits）
-  // 光の筋（ゆっくり流れる）
-  const k = ((time * 0.35 + tileHash(x, y, 3)) % 1.6) - 0.3;
-  const s0 = outer[0].s;
   g.save();
   path(inner);
   g.clip();
-  g.fillStyle = 'rgba(255,255,255,0.45)';
-  const lx = x0 + 10 + k * (T - 20) * 1.4;   // 鏡の面の上の位置（前は、鏡を囲む四角のはばから決めていて、画面の端の鏡ほど、ずれていた。2026-12-27）
-  path([P.ground(lx, yF, top - 4), P.ground(lx + 8, yF, top - 4), P.ground(lx - 12, yF, bot + 4), P.ground(lx - 20, yF, bot + 4)]);
+  mirrorGlass(g, at, { T, l: 10, r: T - 10, top: top - 4, bot: bot + 4, x, y, tx, side });   // 映った部屋（ui/realism/mirrorRoom.js）
+  g.restore();
+  if (reflect && !dim) reflect(g, inner);   // 2026-12-18：前に立つキャラが映る（ui/realism/mirrors.reflectMirrorUnits）
+  // 光の筋（ゆっくり流れる）
+  const k = ((time * 0.16 + tileHash(x, y, 3)) % 1.8) - 0.4;
+  g.save();
+  path(inner);
+  g.clip();
+  g.fillStyle = 'rgba(255,240,255,0.2)';
+  const lx = 10 + k * (T - 20) * 1.4;   // 鏡の面の上の位置（前は、鏡を囲む四角のはばから決めていて、画面の端の鏡ほど、ずれていた。2026-12-27）
+  path([at(lx, top - 4), at(lx + 9, top - 4), at(lx - 11, bot + 4), at(lx - 20, bot + 4)]);
   g.fill();
   g.restore();
+  g.strokeStyle = 'rgba(255,240,255,0.35)';   // ガラスのふちの、面取りの光
+  g.lineWidth = Math.max(0.6, s0);
+  path(inner);
+  g.stroke();
   if (grand) {
     const hx = (outer[0].x + outer[1].x) / 2;
     const hy = Math.min(outer[0].y, outer[1].y);
@@ -295,6 +249,7 @@ function doorSprite(T) {
   });
 }
 /** 扉は、壁と同じ、正面の面（前は、カメラを向いた四角の絵で、画面の端では、かたむいて見える壁とのあいだに、すき間ができていた。2026-12-27） */
-export function drawRoomDoorPersp(g, x, y, T, P, cam, { alpha = 1, dim = false } = {}) {
-  drawGapScreen(g, P, doorSprite(T), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: 130, ew: true, alpha, k: dim ? 0.5 : 1 });
+//   ew：東西にのびる板（南を向く）か、南北にのびる板か（2026-12-31：東と西の壁の扉が、通路と平行に立っていた）
+export function drawRoomDoorPersp(g, x, y, T, P, cam, { alpha = 1, dim = false, ew = true } = {}) {
+  drawGapScreen(g, P, doorSprite(T), { x0: x * T - cam.x, y0: y * T - cam.y, T, H: 130, ew, alpha, k: dim ? 0.5 : 1 });
 }

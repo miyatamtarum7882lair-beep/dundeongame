@@ -1,6 +1,8 @@
 // File: src/ui/view/stageRows.js
 // DungeonView のメソッド：草原（木・生け垣・草むら）と、町（建物・家具）の、1 行ぶん
 import { drawGrassPersp, treeAt, drawHedgePersp, drawTreePersp } from '../meadow3d.js';
+import { drawFlowersRow } from '../life/flowers.js';
+import { gustAt } from '../life/gust.js';
 import { persp } from '../perspective.js';
 import { meadowSceneryAt, drawMeadowSceneryPersp, drawBramblePersp } from '../voidStage2.js';
 import { glFx, glSceneActive, glSceneDebug } from '../glScene.js';
@@ -12,11 +14,18 @@ import { drawCellarBarrels } from '../cellarProps.js';
 import { drawFencePersp, roofThemeOf } from '../voidStage3.js';
 import { districtIndoor } from '../districtView.js';
 import { drawWindowRow } from '../windowLight.js';
+import { isAcademy } from '../academy3d.js';
+import { academyRow } from '../academy/life.js';
+import { frontWall } from '../academy/rooms.js';
 import { lampRow } from '../lampSources.js';
+import { isEast } from '../east3d.js';
+import { drawEastFixtures } from '../east/fixtures.js';
 import { drawVoidRow } from '../voidScenery.js';
 import { drawSpansRow } from '../street3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
 import { drawWallPersp, drawBarsPersp } from '../stone/persp.js';
+import { isLagoon, lagoonGlass } from '../lagoon3d.js';
+import { lagoonWallFoot } from '../lagoon/wallFoot.js';
 
 /** 草原と町の、壁と置き物の行 */
 export const stageRowMethods = {
@@ -29,7 +38,7 @@ export const stageRowMethods = {
     // 2026-12-18：地下（ほら穴・洞窟）にいるあいだは、地上の木・生け垣・草むら・景色を消す（土の中なので見えない。地上の床は暗く沈めてある）
     const up = Math.max(0, 1 - (this.cellarK ?? 0) * 1.4);
     const grassAt = (x) => up > 0.05 && inside(x) && map.explored[y * map.w + x] && map.tiles[y * map.w + x] !== TILE.WALL && map.deco[y * map.w + x] === DECO.GRASS;
-    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, false, time);
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, false, time, gustAt(map, x, y, time));
     const camCol = (persp.tx + camX) / T - 0.5;
     const things = [];
     for (let x = xa; x <= xb && up > 0.05; x++) {
@@ -57,9 +66,12 @@ export const stageRowMethods = {
     const bridgeAt = (x) => inside(x) && map.explored[y * map.w + x] && map.deco[y * map.w + x] === DECO.BRIDGE && !(map.height?.[y * map.w + x] < 0);   // 地下の小川の橋は、地下の高さで（underBridgesRow）
     for (let x = xa; x <= xb; x++) if (bridgeAt(x)) drawRiverBridgePersp(g, persp, map, x, y, T, cam, { part: 'back', dim: !map.visible[y * map.w + x], style: 'wood', alpha: this._farFade?.(y) ?? 1 });
     columns?.();   // 遺跡の柱・藤棚（2026-12-28）
+    const bloom = { xa, xb, T, P: persp, cam, time, hero: up > 0.95 ? this.heroPos : null };   // 立って咲く花（2026-12-31。ui/life/flowers.js）
+    drawFlowersRow(g, map, y, { ...bloom, front: false });
     this.unitsPersp(g, exp, list, camX, camY, time, y);
+    drawFlowersRow(g, map, y, { ...bloom, front: true });
     for (let x = xa; x <= xb; x++) if (bridgeAt(x)) drawRiverBridgePersp(g, persp, map, x, y, T, cam, { part: 'front', dim: !map.visible[y * map.w + x], style: 'wood', alpha: this._farFade?.(y) ?? 1 });
-    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time);
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time, gustAt(map, x, y, time));
   },
 
   /** 遠近の繁華街の 1 行（2026-12-02。ui/district3d.js）：建物・家具（カメラから遠い列から）→ こぼれ・キャラ */
@@ -106,14 +118,17 @@ export const stageRowMethods = {
       if (cellarK > 0.5 && alpha <= 0.01) continue;   // 地下にいる：地上の建物は見えない
       if (prop) glFx(); else if (isLowFurn(F)) AL.fxLow(y); else if (inside(x)) AL.fxWall(i, y); else glFx(y, 0, this._farFog?.(y) ?? 0);
       if (inside(x) && map.deco[i] === DECO.HEDGE) { AL.fxLow(y); drawFencePersp(g, map, x, y, T, persp, cam, { alpha, screenAlpha: Math.max(AL.solidA(i, 90), 0.4) * alpha, dim: !map.visible[i], terrain }); continue; }   // 低い塀と金網のフェンス（2026-12-10。ui/voidStage3.js）
+      if (isLagoon(terrain) && inside(x) && !map.deco[i] && glSceneActive() && (lagoonGlass(terrain) || y > hp.y - 1)) { AL.fxLow(y); lagoonWallFoot(persp, map, x, y, T, x * T - cam.x, y * T - cam.y, terrain, { alpha, tint: map.visible[i] ? null : [0.5, 0.5, 0.5] }); AL.fxWall(i, y); }   // 水の都の壁の根もと：壁が溶けても残る（2026-12-31）
       drawDistrictPersp(this, g, map, x, y, T, persp, cam, { time, alpha, dim: !inside(x) || !map.visible[i], terrain, WH });
       if (skin) this.domainWall(frame, x, y, skin);
       if (inside(x) && districtIndoor(terrain) && this._real?.mirror) this._mirrorOn?.(x, y, i, !map.visible[i]);   // 店の中の壁の鏡（2026-12-18）
     }
     const lampO = this._atmos && (this.cellarK ?? 0) < 0.5 ? { T, P: persp, camX: cam.x, camY: cam.y, hero: this.heroPos, fade: this._farFade?.(y) ?? 1 } : null;   // 足した灯り（2026-12-24。ui/lampSources.js）：壁の街灯はキャラの前に、卓の上の吊り灯はあとに
-    if (this._wins?.rows.has(y)) drawWindowRow(g, map, this._atmos, this._wins, y, { T, P: persp, camX: cam.x, camY: cam.y, time, alphaOf: (i) => { AL.fxWall(i, y); return AL.wallA(i); } });   // 教室・宿の窓の光（2026-12-24）
+    if (this._wins?.rows.has(y)) drawWindowRow(g, map, this._atmos, this._wins, y, { T, P: persp, camX: cam.x, camY: cam.y, time, alphaOf: (i) => { AL.fxWall(i, y); return AL.wallA(i) * (isAcademy(terrain) ? 1 - frontWall(y, this.heroPos) : 1); } });   // 教室・宿の窓の光（2026-12-24）
     columns?.();   // 柱とアーチ（2026-12-28）
-    if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: true });
+    if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: true, time });
+    if (isAcademy(terrain) && (this.cellarK ?? 0) < 0.5) academyRow(map, y, { T, P: persp, camX: cam.x, camY: cam.y, time, xa, xb, AL, hero: this.heroPos });   // 学園：窓のカーテン・舞台の幕・机の上の物（2026-12-31）
+    if (lampO && isEast(terrain)) drawEastFixtures(g, map, terrain, y, { ...lampO, time, xa, xb });   // 七輪・風鈴・湯のみの湯気・桟橋の杭と小舟（2026-12-31。ui/east/fixtures.js）
     this.unitsPersp(g, exp, list, camX, camY, time, y);
     if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: false });
     glFx(y, 0, this._farFog?.(y) ?? 0);   // 屋上の飾りも、建物と同じ穴・もやを受ける

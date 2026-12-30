@@ -81,7 +81,13 @@ function pianoFace(g, T, px, py, x, y) {
   g.fillStyle = '#c8a040'; g.fillRect(X + W * 0.5 - T * 0.03, py + T * 0.34, T * 0.06, T * 0.56); g.fillRect(X + W * 0.5 - T * 0.1, py + T * 0.9, T * 0.2, T * 0.06);
   g.restore();
 }
-function counterFace(g, T, px, py, x, y) {
+function counterFace(g, T, px, py, x, y, terrain) {
+  if (terrain === 'bookMusic') {   // 図書館：腰板だけ
+    g.fillStyle = '#6a452e'; g.fillRect(px, py, T, T); g.fillStyle = '#a5754e'; g.fillRect(px, py, T, T * 0.08);
+    for (const q of [0.08, 0.54]) { g.fillStyle = 'rgba(20,8,4,0.4)'; g.fillRect(px + T * q, py + T * 0.2, T * 0.38, T * 0.62); g.fillStyle = '#7c5438'; g.fillRect(px + T * (q + 0.03), py + T * 0.24, T * 0.32, T * 0.54); }
+    g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(px, py + T * 0.92, T, T * 0.08);
+    return;
+  }
   g.fillStyle = '#8a5a38'; g.fillRect(px, py, T, T);
   g.fillStyle = '#eadfc8'; g.fillRect(px, py, T, T * 0.08);
   for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#ffffff' : '#ff9fc0'; g.fillRect(px + k * (T / 4), py + T * 0.08, T / 4, T * 0.26); }

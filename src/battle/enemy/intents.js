@@ -48,9 +48,10 @@ export const enemyIntentMethods = {
     this.domainPlanStart();    // 蜜室：この番に、予告を出す子を 1 人だけ（2026-12-30。combatDomainMulti.js）
     if (this.domainNext) plan.leaders.add(this.domainNext.id);   // その子を、ほかの子の連携の相方に選ばない
     for (const u of this.exp.units) if (u.kind === 'enemy' && this.stillIntent(u)) plan.leaders.add(u.id);   // 動けない・襲ってこない子も
+    this.duetPlan?.(plan);   // 水の都の「重ね看板」：近くにそろっている組を、1 ターンに 1 つまで（2026-12-30。combatLagoonDuo.js）
     this.brainPlanStart?.();   // 女の子の AI：この番の場面・拘束を予告した数（2026-12-02。combatBrain.js）
     for (const e of this.exp.units) {
-      if (e.kind !== 'enemy') continue;
+      if (e.kind !== 'enemy' || e.intent?.duet) continue;
       if (this.bound || this.defeated || e.hp <= 0 || e.bonding || e.allyRub || e.dormant || e.seated || !this.exp.map.isVisible(e.tx, e.ty)) continue;   // 繁華街：眠っている・踊っている・座っている子は、予告しない
       if (evOutsider(this, e)) continue;   // ほかの子のイベントの最中：予告もしない
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
@@ -127,7 +128,7 @@ export const enemyIntentMethods = {
       if (e.intent?.kind !== 'combo' && e.intent?.kind !== 'unite') continue;
       const p = this.exp.units.find((u) => u.id === e.intent.partnerId);
       // 技を構えている相方は、そちらが先（予告は構えのまま）
-      if (p && !p.pendingSkill) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };
+      if (p && !p.pendingSkill && !e.intent.duet) p.intent = { kind: 'comboPartner', partnerId: e.id, comboName: e.intent.comboName };   // duet：重ね看板の相方の札は、もう出してある
     }
     this.tacticSync?.();   // 相方の札で予告が変わった子の手を取り消す（2026-11-30）
     this.herdPlan?.();     // 追い込み漁：予告が「接近」の子だけ、回り込む（2026-11-30。combatSpite.js）

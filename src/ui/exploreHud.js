@@ -92,9 +92,9 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
   const theme = floorThemeLabel(run.floorTheme);
   // 大娼館：その階の名前（お出迎えのロビー・鏡の大広間 など。data/brothelFloors.js）
   const brothel = run.brothelFloorName ? brothelFloorOf(run, run.floor) : null;
-  g.fillStyle = brothel ? brothel.color : theme ? theme.color : '#ffffff';
+  g.fillStyle = exp.haven ? '#ffe6a8' : brothel ? brothel.color : theme ? theme.color : '#ffffff';
   const cl = brothel ? castleLevelOf(run, run.floor) : null;
-  const title = brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
+  const title = exp.arenaName ? exp.arenaName : exp.haven ? `${stage.short}　セーフティルーム` : brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `${stage.short}　${run.floor}F / ${total}F`;
   g.save();   // 2026-12-15：階の名前は右上（地図の上）。左上は、HP・我慢を上に詰める
   g.textAlign = 'right';
@@ -234,7 +234,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.textBaseline = 'middle';
     g.lineWidth = 6;
     g.fillStyle = '#ffffff';
-    text(g, run.floor === 1 ? `${stage.name}　${run.floor}F` : `${run.floor}F`, lw / 2, lh * 0.28);
+    text(g, exp.arenaName ?? (run.floor === 1 ? `${stage.name}　${run.floor}F` : `${run.floor}F`), lw / 2, lh * 0.28);
     g.globalAlpha = 1;
   }
 
@@ -244,7 +244,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#ffd36b';
-    text(g, `${keyLead('interact')}${isExit ? `出口から出る（${stage.short}クリア）` : `階段を${stairsVerb(run.stageId)}`}`, lw / 2, lh * 0.82);
+    text(g, `${keyLead('interact')}${exp.exitWord ? exp.exitWord : isExit ? `出口から出る（${stage.short}クリア）` : `階段を${stairsVerb(run.stageId)}`}`, lw / 2, lh * 0.82);
   }
   g.restore();
 }

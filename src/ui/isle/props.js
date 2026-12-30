@@ -5,7 +5,7 @@
 import { TAU, airGlow, box, boxRim, cyl, footShadow, glowAt, groundGlow, heartPath, poly, polyline, ring, vp } from '../camp3dKit.js';
 import { line } from '../drawKit.js';
 import { tileHash } from '../mapRealism.js';
-import { css, isleLook, lerp3 } from './tint.js';
+import { css, inHaven, isleLook, lerp3 } from './tint.js';
 
 const M = { top: '#f6f2ff', front: '#cfc8e6', side: '#aaa2cc', dark: '#8d84b4' };
 const GOLD = '#e6c26a', GOLD_D = '#a07c34';
@@ -23,7 +23,8 @@ export function starShape(g, p, r, fill, rot = 0, inner = 0.46, n = 5) {
 function starfire(g, G, s, T, time, inv) {
   const { cx, cy } = mid(s, T), L = isleLook(inv);
   const fire = rgb(L.fire), core = rgb(L.fireCore);
-  groundGlow(g, G(cx, cy + 4, 0), 170, fire, 0.13 + 0.015 * Math.sin(time * 1.4), 0.4);
+  const hv = inHaven();
+  groundGlow(g, G(cx, cy + 4, 0), hv ? 130 : 170, fire, (hv ? 0.09 : 0.13) + 0.015 * Math.sin(time * 1.4), 0.4);
   cyl(g, G, cx, cy, 25, 22, 0, 7, ['#efeaf9', '#9f96c4'], M.top, 18);
   cyl(g, G, cx, cy, 10, 8, 7, 22, ['#efeaf9', '#9f96c4'], null, 12);
   cyl(g, G, cx, cy, 11, 28, 22, 37, ['#fbf8ff', '#a39bc6'], '#b9843c', 22);

@@ -18,8 +18,10 @@ import { campMethods } from './explore/camp.js';
 import { nextFloorMethods } from './explore/nextFloor.js';
 import { spawnMethods } from './explore/spawns.js';
 import { fixtureMethods } from './explore/fixtures.js';
+import { spotMethods } from './explore/spots.js';
 import { stageRuleMethods } from './explore/stageRules.js';
 import { bossGateMethods } from './explore/bossGate.js';
+import { havenMethods } from './explore/haven.js';
 import { pressureMethods } from './explore/pressure.js';
 import { heroInputMethods } from './explore/heroInput.js';
 import { heroActionMethods } from './explore/heroActions.js';
@@ -34,6 +36,12 @@ export class Exploration extends Emitter {
   get dcfg() {
     return this.map?.dcfg ?? stageDungeon(this.B, this.save.currentRun.stageId);
   }
+
+  /** 回想の水晶・技の水盤から始めた部屋の名前（本物の冒険ではない。2026-12-31：「桃色の地下迷宮 1F」と出ていた） */
+  get arenaName() { return !this.arena ? null : this.arena.fxLab ? '技の回想' : this.arena.replaySkill ? '回想' : '模擬戦'; }
+
+  /** 階段に乗ったときの言葉。いつもの階段なら null（stairsVerb の「階段を降りる」など） */
+  get exitWord() { return this.haven ? '門をくぐる' : this.arena ? `${this.arenaName}を終える` : null; }
 
   constructor(B, save) {
     super();
@@ -58,6 +66,8 @@ export class Exploration extends Emitter {
     this.onStairs = false;
     this.enemyPhase = null;
     this.reinforceTurns = 0;
+    this.haven = null;       // ボス戦の前のセーフティルームにいる { next, bossId, boss, heard }（explore/haven.js）
+    this.safeRoom = null;    // エロ味方がくつろぐ所 { x, y, w, h }（battle/combatSafeLounge.js）
     // 拘束されると、声を聞きつけた敵が来る
     this.combat.on('boundStart', () => this.callToBind());
   }
@@ -85,54 +95,23 @@ export class Exploration extends Emitter {
     if (this.arena && !this.arena.fxLab && unit.kind === 'enemy' && this.enemyCount() === 0) this.emit('arenaExit', { reason: 'clear' });   // 技の回想は、倒しても終わらない（2026-12-18）
   }
 
-  /**
-   * そのマスをふさぐと、歩ける床のどこかが、閉じこめられるか（2026-12-19）。
-   *   行商ちゃん・捧げの泉・口づけの像を置く前に確かめる（せまい部室や、机のあいだに置かれて、奥の床に入れなくなることがあった）。
-   *   いまある置き物（行商ちゃん・像・泉）も、ふさぎとして数える。高さは見ない（つながっていない、と出たら置かないだけなので、きびしめでよい）
-   */
-  sealsFloor(x, y) {
-    const m = this.map;
-    const W = m.w;
-    const H = m.h;
-    const block = new Set([y * W + x]);
-    for (const u of this.units) if (u.kind === 'prop' || u.kind === 'npc') block.add(u.ty * W + u.tx);
-    if (this.fountain) block.add(this.fountain.y * W + this.fountain.x);
-    // ふさぐマスのまわりの床から広げて、まわりの床ぜんぶに届けば、閉じこめていない
-    const around = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([ax, ay]) => m.isWalkable(ax, ay) && !block.has(ay * W + ax));
-    if (around.length <= 1) return false;
-    const seen = new Uint8Array(W * H);
-    const q = [around[0][1] * W + around[0][0]];
-    seen[q[0]] = 1;
-    while (q.length) {
-      const i = q.pop();
-      const cx = i % W;
-      const cy = (i - cx) / W;
-      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const j = ny * W + nx;
-        if (seen[j] || block.has(j) || !m.isWalkable(nx, ny)) continue;
-        seen[j] = 1;
-        q.push(j);
-      }
-    }
-    return around.some(([ax, ay]) => !seen[ay * W + ax]);
-  }
-
   unitAt(x, y) {
     return this.units.find((u) => u.tx === x && u.ty === y) ?? null;
   }
 
   freeNear(x, y) {
     // 2026-12-12：高さのある階では、(x, y) と高さの上で触れ合えるマスを先に（高台の上と下に、すぐ隣のつもりで置かない）
-    const passes = hasLevels(this.map) ? [true, false] : [false];
-    for (const same of passes) {
+    // 2026-12-31：主人公から歩いて行ける所を先に（呼ばれた相方や召喚の子が、閉じた牢の中に現れて、出られなくなっていた）
+    const passes = [];
+    for (const near of this.heroDist ? [true, false] : [false]) for (const same of hasLevels(this.map) ? [true, false] : [false]) passes.push({ near, same });
+    for (const { near, same } of passes) {
       for (let r = 1; r <= 3; r++) {
         for (let dy = -r; dy <= r; dy++) {
           for (let dx = -r; dx <= r; dx++) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
             const nx = x + dx;
             const ny = y + dy;
-            if (this.map.tileAt(nx, ny) === TILE.FLOOR && !this.unitAt(nx, ny) && (!same || reachOk(this.map, x, y, nx, ny))) return { x: nx, y: ny };
+            if (this.map.tileAt(nx, ny) === TILE.FLOOR && !this.unitAt(nx, ny) && (!near || this.walkableFromHero(nx, ny)) && (!same || reachOk(this.map, x, y, nx, ny))) return { x: nx, y: ny };
           }
         }
       }
@@ -152,6 +131,7 @@ export class Exploration extends Emitter {
     this.combat?.syncGirlDomains?.();   // 女の子の蜜室（2026-12-30）：持ち主が外へ出たら閉じる・主人公が中なら効く
     this.map.blindR = (this.blindLeft ?? 0) > 0 ? this.B.elite.traits.blindfold.radius : null;   // 目隠しの手
     this.map.updateVisibility(h.tx, h.ty, this.B);
+    for (const s of this.castleLv?.halls ?? []) this.map.exploreWhole?.(s.x0 - 1, s.yTop, s.x1 + 1, s.yBot);   // 大階段：1 マスでも見えたら、全部（2026-12-31：上のほうだけ欠けて見えた）
     this.hiddenTiles = [];
     this.applyHiding();   // 隠れんぼ：離れている子は見えない
     this.heroDist = bfsDistances(this.map.w, this.map.h, this.walk, h.tx, h.ty);
@@ -168,7 +148,7 @@ export class Exploration extends Emitter {
 
     const on = this.map.tileAt(h.tx, h.ty) === TILE.STAIRS;
     if (on && !this.onStairs) {
-      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon, grand: false });
+      this.emit('stairs', { isExit: this.save.currentRun.floor >= this.dcfg.floorsPerDungeon, grand: false, haven: this.haven?.boss ?? null });
     }
     this.onStairs = on;
   }
@@ -217,7 +197,7 @@ export class Exploration extends Emitter {
     if (this.castlePending) this.castleTick();   // 淫魔城：落とし穴・吹き抜けの縁から、下の階へ（2026-12-05）
 
     if (this.buffer) {
-      this.buffer.age += dtSec;
+      this.buffer.age += Math.min(dtSec, E.tapWindowSec / 2);   // 2026-12-31：1 コマが長いとき（早送り・重い PC）に、押した 1 回が、見られる前に消えないように
       // 2026-12-25：クリックの 1 歩は、動きの残り（0.22 秒）のあいだ、待つ。前は 0.2 秒で消えて、押したのに動かないことがあった
       if (this.buffer.age > E.tapWindowSec && !(this.buffer.pointer && wasBusy && this.buffer.age < (E.pointerHoldSec ?? 1.2))) this.buffer = null;
     }
@@ -270,9 +250,11 @@ Object.assign(Exploration.prototype, floorStartMethods);   // 階を始める
 Object.assign(Exploration.prototype, campMethods);   // 拠点（浮島・面影の間）を作る・歩く
 Object.assign(Exploration.prototype, nextFloorMethods);   // 次の階のマップえらび
 Object.assign(Exploration.prototype, spawnMethods);   // 敵を置く・足す（階の始めの顔ぶれ・待ち伏せ・援軍・強敵の上限）
+Object.assign(Exploration.prototype, spotMethods);   // 物を置いてよいマスか（2026-12-31）
 Object.assign(Exploration.prototype, fixtureMethods);   // 階の仕掛けを置く（高低差・吹き抜け・泉・祭壇・像・カジノ・牢）
 Object.assign(Exploration.prototype, stageRuleMethods);   // ステージごとの決まり（娼館の部屋と鏡・歓楽街の夜と隠れ家・瓦礫）
 Object.assign(Exploration.prototype, bossGateMethods);   // ボスが出口を守る（2026-12-28）
+Object.assign(Exploration.prototype, havenMethods);   // ボス戦の前のセーフティルーム（2026-12-30）
 Object.assign(Exploration.prototype, pressureMethods);   // 長居への圧（大広間の霧・草むら・階段の気配・大物・追っ手）
 Object.assign(Exploration.prototype, heroInputMethods);   // 入力を、主人公の行動へ（押しっぱなし・取り置き）
 Object.assign(Exploration.prototype, heroActionMethods);   // 主人公の行動とターン（移動・攻撃・スキル・待つ・調べる・番の始めと終わり）

@@ -9,6 +9,7 @@ import { drawGimmicks } from '../../ui/gimmickView.js';
 import { drawSignature } from '../../ui/signatureView.js';
 import { drawEnemyLabels } from '../../ui/enemyLabels.js';
 import { drawAdventurerLabels } from '../../ui/adventurerLabels.js';
+import { drawPropLabels } from '../../ui/propLabels.js';
 import { drawIntentBadges } from '../../ui/intentBadges.js';
 import { drawRiteHover } from '../../ui/npcRiteMarks.js';
 import { hudScaleOf } from '../../ui/uiKit.js';
@@ -72,11 +73,12 @@ export function drawFloorMarks(gHires) {
   world.drawNightTint(gHires);
   world.drawSpecialTiles(gHires);
   world.drawPickups(gHires);
-  world.drawFloorTraps(gHires);   // 見えている床のトラップ（罠見の水晶）
+  if (exploration.floorTraps?.some((t) => t.revealed)) spriteClear.under(gHires, (f) => world.drawFloorTraps(f));   // 見えている床のトラップ（罠見の水晶）。床の印なので、足の下に（2026-12-31）
 }
 
-/** 女の子・冒険者の名札 */
+/** 置き物・女の子・冒険者の名札 */
 export function drawUnitLabels(gHires) {
+  aim.dimPass(gHires, (g) => drawPropLabels(g));   // 泉・像・祭壇（2026-12-31：絵のあとに。隠れたり、画面の下で切れたりしない）
   aim.dimPass(gHires, (g) => drawEnemyLabels(g, dungeonView, save.persistent, B, clock.time, null, null, (u) => combat.dirTagOf?.(u), null, (u) => combat.comboTagLive?.(u) ?? null, bindQuietHidesLabel));
   aim.dimPass(gHires, (g) => drawAdventurerLabels(g, dungeonView, B, clock.time));
 }

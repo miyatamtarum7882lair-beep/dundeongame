@@ -1,5 +1,6 @@
 // File: src/dungeon/relief/cellar.js
 // 高低差（dungeon/terrainRelief.js）：地下室（下り階段と、6 段低い部屋）
+import { shuffle } from '../../core/util.js';
 import { TILE, DECO } from '../tiles.js';
 import { notRock } from './rock.js';
 
@@ -16,7 +17,7 @@ export function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, u
   const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
   const rock = (x, y) => x >= 1 && y >= 1 && x < w - 1 && y < h - 1 && tiles[at(x, y)] === TILE.WALL && !notRock(deco[at(x, y)]) && !used[at(x, y)];
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-  const cand = [...rooms].filter((r) => r.w >= 3 && r.h >= 3 && (small || !r.hall) && !(start && inRect(r, start.x, start.y))).sort(() => rnd() - 0.5);
+  const cand = shuffle([...rooms].filter((r) => r.w >= 3 && r.h >= 3 && (small || !r.hall) && !(start && inRect(r, start.x, start.y))), rnd);
   // 入口のマスは、始まりから歩いて行けること（閉じた牢の中などから掘らない）
   const reach = new Uint8Array(w * h);
   if (start) {
@@ -39,7 +40,7 @@ export function carveCellar({ w, h, tiles, deco, rooms, start, stairs, height, u
     for (const r of cand) {
       // 部屋のふちのまん中のマス（必ず出る階は、ふちのほかのマスからも）
       const spots = [];
-      for (const [fx, fy] of [...DIRS].sort(() => rnd() - 0.5)) {
+      for (const [fx, fy] of shuffle([...DIRS], rnd)) {
         const len = fx ? r.h : r.w;
         const offs = small ? [0, ...Array.from({ length: len - 1 }, (_, i) => (i % 2 ? 1 : -1) * Math.ceil((i + 1) / 2))] : [0];
         for (const o of offs) {

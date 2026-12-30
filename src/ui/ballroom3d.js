@@ -151,7 +151,7 @@ function ballWallFace(T, WH, v) {
       g.fillStyle = 'rgba(255,255,255,0.45)';
       g.beginPath(); g.moveTo(16, top + 30); g.lineTo(28, top); g.lineTo(36, top); g.lineTo(16, top + 50); g.closePath(); g.fill();
       heart(g, T / 2, top - 8, 5, '#ff6fae');
-    } else {
+    } else if (v === 0) {
       // 楕円の飾りと、金の花づな
       const cy = (top + bot) / 2, ry = (bot - top) / 2 - 2;
       g.fillStyle = 'rgba(255,214,232,0.55)';
@@ -198,8 +198,8 @@ function ballCap(T) {
     g.fillRect(0, 0, T, 2);
   });
 }
-export function ballroomWallArt(T, WH, x, y) {
-  return { face: ballWallFace(T, WH, x % 2 ? 1 : 0), cap: ballCap(T) };
+export function ballroomWallArt(T, WH, x, y, bare = 0) {
+  return { face: ballWallFace(T, WH, bare ? 2 : x % 2 ? 1 : 0), cap: ballCap(T) };
 }
 
 // ---------------- 大燭台（立体）----------------
@@ -230,9 +230,9 @@ export function drawCandelabraPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
     box(g, P, cx + ax - 3.5, cy - 3.5, cx + ax + 3.5, cy + 3.5, hBase, hBase + 3, G1, G2, G3);
     box(g, P, cx + ax - 1.6, cy - 1.6, cx + ax + 1.6, cy + 1.6, hBase + 3, hBase + 20, null, '#fff4e8', '#e8dcc8');
     const f = P.ground(cx + ax, cy, hBase + 24);
-    const fl = 1 + 0.15 * Math.sin(time * 10 + ax);
+    const fl = 1 + 0.12 * Math.sin(time * 3.4 + ax);
     g.save();
-    g.globalCompositeOperation = 'lighter';
+    g.globalCompositeOperation = 'screen';
     const gl = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 16 * f.s);
     gl.addColorStop(0, 'rgba(255,214,150,0.75)');
     gl.addColorStop(1, 'rgba(255,160,120,0)');

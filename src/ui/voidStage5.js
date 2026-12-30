@@ -73,9 +73,9 @@ function capOf(fam, v, T) {
     const c = T / 2;
     switch (fam) {
       case 'hedge':
-        g.fillStyle = '#1e4222'; g.fillRect(0, 0, T, T);
-        for (let k = 0; k < 26; k++) { g.fillStyle = k % 3 ? '#2e6a30' : '#3f8a3e'; g.beginPath(); g.arc(tileHash(v, k, 8111) * T, tileHash(v, k, 8112) * T, 4 + (k % 4), 0, Math.PI * 2); g.fill(); }
-        for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#ff4f8a' : '#ff9fd0'; g.beginPath(); g.arc(tileHash(v, k, 8113) * T, tileHash(v, k, 8114) * T, 2.4, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#122814'; g.fillRect(0, 0, T, T);   // 2026-12-31：芝より暗く
+        for (let k = 0; k < 26; k++) { g.fillStyle = k % 3 ? '#1c401d' : '#265325'; g.beginPath(); g.arc(tileHash(v, k, 8111) * T, tileHash(v, k, 8112) * T, 4 + (k % 4), 0, Math.PI * 2); g.fill(); }
+        for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#a3365c' : '#ad6e8f'; g.beginPath(); g.arc(tileHash(v, k, 8113) * T, tileHash(v, k, 8114) * T, 2.4, 0, Math.PI * 2); g.fill(); }
         break;
       case 'keep': {
         g.fillStyle = '#2a2230'; g.fillRect(0, 0, T, T);
@@ -135,15 +135,21 @@ function capOf(fam, v, T) {
         g.fillStyle = 'rgba(255,200,215,0.25)'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(r() * T, r() * T, 3 + r() * 4, 0, Math.PI * 2); g.fill(); }
         break;
       }
-      case 'tank':
-        tiles(g, T, v, '#3a3038', '#4a3e46', '#241e24', 8201);
-        if (v % 2 === 0) { g.fillStyle = '#ff9fd0'; g.fillRect(0, c - 3, T, 6); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(0, c - 3, T, 1.5); }
+      case 'tank': {   // 桃色の液の管は、マスの列にそって、ずっと続く（v の 1 横・2 縦。2026-12-31：前は、マスごとのくじで、短い棒が散らばっていた）
+        tiles(g, T, v >> 2, '#3a3038', '#4a3e46', '#241e24', 8201);
+        const pipe = (x, y, w, h) => { g.fillStyle = '#1c141a'; g.fillRect(x - (w < h ? 2 : 0), y - (w < h ? 0 : 2), w + (w < h ? 5 : 0), h + (w < h ? 0 : 5)); g.fillStyle = '#c05f92'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,214,236,0.55)'; g.fillRect(x, y, w < h ? 2 : w, w < h ? h : 2); };
+        if (v & 1) pipe(0, c - 4, T, 8);
+        if (v & 2) pipe(c - 4, 0, 8, T);
+        if (v & 1 && v & 2) { g.fillStyle = '#6a5a62'; g.fillRect(c - 8, c - 8, 16, 16); g.fillStyle = '#a08a94'; g.fillRect(c - 8, c - 8, 16, 3); }   // つなぎ目
+        else if (v & 1 && (v >> 2) % 2 === 0) { g.fillStyle = '#6a5a62'; g.fillRect(4, c - 7, 7, 14); }   // 留め金
         break;
+      }
     }
   }, 1);
 }
 function capCastle(x, y, T, map) {
-  return capOf(map ? famAt(map, x, y) : 'keep', Math.floor(tileHash(x, y, 8001) * N), T);
+  const fam = map ? famAt(map, x, y) : 'keep', v = Math.floor(tileHash(x, y, 8001) * N);
+  return capOf(fam, fam === 'tank' ? v * 4 + (y % 4 === 1 ? 1 : 0) + (x % 9 === 4 ? 2 : 0) : v, T);
 }
 
 // ---------------- 飾り ----------------

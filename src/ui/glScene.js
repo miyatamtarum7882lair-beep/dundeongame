@@ -18,7 +18,7 @@ in vec3 aPos;      // 画面の x, y（論理ピクセル）と w
 in vec2 aUv;       // 絵の中の座標（ピクセル。くり返すときは、絵の大きさを超える）
 in vec4 aRect;     // アトラスの中の、絵の場所（x, y, w, h）
 in vec4 aCol;
-in vec4 aFx;       // 行（-1000 なら、穴を受けない）・種類（0 壁、0.25 薄い壁、1 置き物）・もや（0〜1）・切る高さ（論理の y。これより下は描かない）
+in vec4 aFx;       // 行（-1000 なら、穴を受けない）・種類（0 壁、0.25 薄い壁、1 置き物、1＋高さ 高い床・段。ui/wallMelt.js の topKind）・もや（0〜1）・切る高さ（論理の y。これより下は描かない）
 uniform vec2 uView;   // 論理の幅・高さ
 out vec2 vUv;
 flat out vec4 vRect;
@@ -43,7 +43,7 @@ in vec4 vCol;
 flat in vec4 vFx;
 uniform vec3 uPx;               // 画面の 1 点 → 論理の座標（横・縦の倍率、論理の高さ）
 uniform vec4 uHoleA[${HOLES}];  // 穴：中心 x, y、1/横の半径, 1/縦の半径
-uniform vec4 uHoleB[${HOLES}];  // 穴：効きはじめる行、行の数、強さ、種類（0 壁だけ、1 置き物だけ、2 どれでも、3 薄い壁だけ）
+uniform vec4 uHoleB[${HOLES}];  // 穴：効きはじめる行、行の数、強さ、種類（0 壁だけ、1 置き物だけ、2＋足もとの高さ/64 どれでも、3 薄い壁だけ）
 uniform int uHoles;
 uniform vec3 uFog;              // もやの色（地面の近く）
 uniform vec3 uFogTop;           // もやの色（空のまん中）
@@ -68,6 +68,7 @@ void main() {
       vec4 b = uHoleB[i];
       if (b.w < 1.5 ? abs(b.w - vFx.y) > 0.5 : b.w > 2.5 && (vFx.y < 0.1 || vFx.y > 0.5)) continue;
       float r = clamp(vFx.x - b.x, 0.0, 1.0) * clamp(b.x + b.y + 1.0 - vFx.x, 0.0, 1.0);
+      if (b.w > 1.5 && b.w < 2.5 && vFx.y > 1.002) r *= clamp((vFx.y - b.w + 1.0) * 64.0 - 0.5, 0.0, 1.0);
       if (r <= 0.0) continue;
       k *= 1.0 - b.z * r * (1.0 - smoothstep(${HOLE_IN}, 1.0, length((q - uHoleA[i].xy) * uHoleA[i].zw)));
     }
@@ -92,7 +93,7 @@ const S = {
   serial: 1,        // 貼るたびに 1 つ進む番号（絵の場所の 5 つめに書く：その絵を使う面が、まだ残っているか）
   batches: [],      // { mode, start, count }
   rects: new Map(), // 絵 → アトラスの場所
-  shelf: { x: 1, y: 1, h: 0 },
+  shelves: [], top: 1,   // アトラスの棚 { x つぎの場所, y, h 棚の高さ } の並びと、まだ使っていない所の上のはし
   dyn: { x: 1, y: AH - DYN + 1, h: 0 },
   white: null,
   active: false, g: null, lw: 0, lh: 0, W: 0, H: 0, flushes: 0,
@@ -209,7 +210,7 @@ onGpuReset(() => { if (S.gl) resetAtlas(); });
 
 function resetAtlas() {
   S.rects.clear();
-  S.shelf = { x: 1, y: 1, h: 0 };
+  S.shelves = []; S.top = 1;
   // 白い 4×4（塗りつぶし用）
   const c = document.createElement('canvas');
   c.width = 4; c.height = 4;
@@ -240,10 +241,14 @@ function rectOf(img) {
   if (r) return r;
   dirty.delete(img);
   const w = img.width, h = img.height;
-  if (w + 2 > AW || h + 2 > AH - DYN || !w || !h) return null;
-  const sh = S.shelf;
-  if (sh.x + w + 1 > AW) { sh.x = 1; sh.y += sh.h + 2; sh.h = 0; }
-  if (sh.y + h + 1 > AH - DYN) {
+  if (w + 2 > AW || h + 10 > AH - DYN || !w || !h) return null;
+  // 棚は、絵の高さごとに分ける（2026-12-31：前は棚が 1 つで、背の高い絵が 1 枚まじるだけで、その段がぜんぶ高くなった。
+  //   薬屋の通りで入りきらずに、毎コマ 540 枚を送り直していた）。ちょうどよい棚 → 新しい棚 → どれでも入る棚、の順
+  const fit = (max) => { let b = null; for (const q of S.shelves) if (q.h >= h && q.h <= max && q.x + w + 1 <= AW && (!b || q.h < b.h)) b = q; return b; };
+  let sh = fit(h * 1.35 + 8);
+  if (!sh && S.top + h + 1 <= AH - DYN) { S.shelves.push(sh = { x: 1, y: S.top, h }); S.top += h + 2; }
+  sh ??= fit(AH);
+  if (!sh) {
     // いっぱい：ためたものを描いてから、アトラスを空にする
     if (S.active && S.n) flushNow();
     resetAtlas();
@@ -254,7 +259,6 @@ function rectOf(img) {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, sh.x, sh.y, gl.RGBA, gl.UNSIGNED_BYTE, img);
   r = [sh.x, sh.y, w, h];
   sh.x += w + 2;
-  sh.h = Math.max(sh.h, h);
   S.rects.set(img, r);
   return r;
 }
@@ -294,7 +298,7 @@ export function glHoles(holes, { rgb = [0, 0, 0], top = rgb, up = top, y0 = 1, y
   for (let i = 0; i < n; i++) {
     const h = holes[i];
     holeA.set([h.x, h.y, 1 / h.rx, 1 / h.ry], i * 4);
-    holeB.set([h.y0, h.rows, h.k, h.kind], i * 4);
+    holeB.set([h.y0, h.rows, h.k, h.kind === 2 ? 2 + Math.max(-30, Math.min(30, h.lv ?? 0)) / 64 : h.kind], i * 4);
   }
   const { gl, loc } = S;
   gl.useProgram(S.prog);

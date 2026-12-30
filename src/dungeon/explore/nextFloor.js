@@ -44,7 +44,7 @@ export const nextFloorMethods = {
     const run = this.save.currentRun;
     run.nextTerrain = pend.terrains.includes(terrain) ? terrain : pend.terrains[0];
     run.nextExit = pend.exits?.[run.nextTerrain] ?? null;   // 繁華街：札に書いてあった出口の条件
-    this.startFloor(pend.floor);
+    this.goFloor(pend.floor);
   },
 
   /** ステージ 2 の地形を知らせる（階の始め） */

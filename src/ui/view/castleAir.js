@@ -57,23 +57,32 @@ export function drawCastleSilhouette(g, lw, top, camX, time) {
   if (hz < 20) return;
   const cx = lw * 0.5 - camX * 0.04;
   const base = hz + 4;
-  const H = Math.min(hz * 0.95, 220);
+  const H = Math.min((hz - 16) / 1.2, 220);   // 塔の先のハートまで、空の中におさまる高さ（2026-12-31：前は、先が画面の上に切れていた）
   g.save();
   g.fillStyle = 'rgba(30,14,42,0.92)';
-  const tower = (x, w, h, roof) => {
-    g.fillRect(x - w / 2, base - h, w, h);
-    g.beginPath(); g.moveTo(x - w / 2 - 3, base - h); g.lineTo(x, base - h - roof); g.lineTo(x + w / 2 + 3, base - h); g.closePath(); g.fill();
-  };
+  const TOWERS = [[-0.8, 0.16, 0.5, 0.18], [-0.45, 0.2, 0.68, 0.22], [0, 0.26, 0.92, 0.26], [0.45, 0.2, 0.68, 0.22], [0.8, 0.16, 0.5, 0.18]];   // [中心からの左右, 幅, 高さ, 屋根]（H の割合）
   g.fillRect(cx - H * 0.9, base - H * 0.32, H * 1.8, H * 0.32);   // 城壁
-  for (const [dx, w, h, r] of [[-0.8, 0.16, 0.5, 0.18], [-0.45, 0.2, 0.68, 0.22], [0, 0.26, 0.92, 0.3], [0.45, 0.2, 0.68, 0.22], [0.8, 0.16, 0.5, 0.18]]) tower(cx + dx * H, w * H, h * H, r * H);
-  for (let k = 0; k < 16; k++) {   // 窓の灯り（ゆっくりまたたく）
-    const wx = cx + (tileHash(k, 1, 4111) - 0.5) * H * 1.5;
-    const wy = base - H * (0.12 + tileHash(k, 2, 4112) * 0.5);
-    const a = 0.45 + 0.35 * Math.sin(time * (0.8 + tileHash(k, 3, 4113)) + k);
-    g.fillStyle = `rgba(255,120,190,${a.toFixed(2)})`;
-    g.fillRect(wx, wy, 2, 3);
+  for (let k = 0; k < 24; k++) g.fillRect(cx - H * 0.9 + (k + 0.2) * H * 0.075, base - H * 0.32 - 3, H * 0.045, 4);   // 狭間
+  for (const [dx, tw, th, tr] of TOWERS) {
+    const x = cx + dx * H, w = tw * H, h = th * H;
+    g.fillRect(x - w / 2, base - h, w, h);
+    g.beginPath(); g.moveTo(x - w / 2 - 3, base - h); g.lineTo(x, base - h - tr * H); g.lineTo(x + w / 2 + 3, base - h); g.closePath(); g.fill();
   }
-  const hy = base - H * 1.22 - 8;   // 塔の先のハート
+  // 窓の灯り：塔と城壁の中に、段をそろえて（2026-12-31：前は、塔の外の空にも浮いていた）。明るさは 4〜8 秒で、少しだけ変わる
+  const win = (x, y, k) => {
+    const a = 0.8 + 0.18 * Math.sin((time * Math.PI * 2) / (4 + 4 * tileHash(k, 3, 4113)) + k * 2.1), gold = tileHash(k, 5, 4114) < 0.35, w = Math.max(2, H * 0.022), h = w * 1.8;
+    g.fillStyle = gold ? `rgba(255,190,110,${(a * 0.22).toFixed(3)})` : `rgba(255,110,190,${(a * 0.22).toFixed(3)})`;
+    g.fillRect(x - w * 1.1, y - h * 0.8, w * 2.2, h * 1.6);
+    g.fillStyle = gold ? `rgba(255,214,140,${a.toFixed(3)})` : `rgba(255,170,218,${a.toFixed(3)})`;
+    g.fillRect(x - w / 2, y - h / 2, w, h);
+  };
+  let n = 0;
+  for (const [dx, tw, th] of TOWERS) {
+    const cols = tw >= 0.2 ? [-0.24, 0.24] : [0];
+    for (let r = 0; 0.4 + r * 0.13 < th - 0.04; r++) for (const c of cols) if (tileHash(n++, 1, 4111) < 0.72) win(cx + (dx + c * tw) * H, base - H * (0.4 + r * 0.13), n);
+  }
+  for (const u of [-0.62, -0.28, -0.14, 0.14, 0.28, 0.62]) win(cx + u * H, base - H * 0.17, 40 + Math.round(u * 50));
+  const hy = base - H * 1.18 - 7;   // 塔の先のハート
   const pulse = 1 + 0.12 * Math.sin(time * 2.2);
   g.translate(cx, hy); g.scale(pulse, pulse);
   g.fillStyle = '#ff5fb0';

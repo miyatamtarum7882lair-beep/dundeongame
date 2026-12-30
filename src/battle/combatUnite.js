@@ -111,7 +111,7 @@ export const uniteMethods = {
   //   exclude：選ばない相方（予告で、ほかの連携に入っている子など）
   unitePartnerFor(e, dist, exclude = null) {
     const U = this.B.unite;
-    if (dist > 1 || this.bound || this.climax.blocksBinding()) return null;
+    if (dist > 1 || this.bound || this.climax.blocksBinding() || this.duetCfg?.()) return null;   // 水の都：二人の技は「重ね看板」だけ（combatLagoonDuo.js）
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
     const hero = this.exp.hero;
     // 冒険者を吸っている子は、手が離せない

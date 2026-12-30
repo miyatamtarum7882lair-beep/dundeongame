@@ -5,7 +5,7 @@
 //   2D で描く物の式（JS）と、GPU のシェーダーの式が同じ／鏡の描画が、濃さを残さない（前は、鏡より手前の主人公まで薄くなった）
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MELT, THIN, meltBegin, meltHole, meltAt, holeKeep, holesOver, meltNear } from '../src/ui/wallMelt.js';
+import { MELT, THIN, topKind, meltBegin, meltHole, meltAt, holeKeep, holesOver, meltNear } from '../src/ui/wallMelt.js';
 import { HOLES, HOLE_IN } from '../src/ui/glScene.js';
 
 const at = { x: 640, y: 490, s: 1.52 };   // 主人公の足もと（画面の論理の座標）
@@ -67,6 +67,23 @@ assert.ok(holesOver([560, 300, 760, 600], ROW + 1)[0].k > 0.8);
 assert.equal(holesOver([900, 300, 1100, 600], ROW + 1).length, 0, '横の桜');
 assert.equal(holesOver([560, 300, 760, 600], ROW - 1).length, 0, '奥の桜');
 
+// 6c. 高い床・段・橋（topKind）：体の穴は、足もとより高い面だけにあく（2026-12-31。立っている台の床つづきに、灰色の半円があいていた）
+{
+  const on = (lv, top) => { meltBegin([meltHole(MELT.hero, at, ROW, 0), meltHole(MELT.body, at, ROW, 2, 1, lv)], { gpu: false }); return meltAt(640, 440, ROW + 1, topKind(top)); };
+  for (const lv of [0, 2, 5]) {
+    assert.equal(on(lv, lv), 1, `高さ ${lv} に立つ：同じ高さの床は、溶けない`);
+    if (lv) assert.equal(on(lv, lv - 1), 1, '低い床も、溶けない');
+    assert.ok(on(lv, lv + 1) < 0.2, `高さ ${lv} に立つ：1 段高い台は、体の所だけ溶ける`);
+  }
+  assert.ok(on(-6, 0) < 0.2, '地下にいるとき：地上の高さの段は、溶ける');
+  assert.equal(on(0, 0), 1, '地上にいるとき：下りる段（上が地面の高さ）は、溶けない');
+  assert.ok(Math.abs(on(1.5, 2) - (1 - MELT.body.k * 0.5)) < 0.02, '段の途中：なめらかに');
+  meltBegin(heroHoles(), { gpu: false });
+  assert.ok(meltAt(640, 440, ROW + 1, topKind(2)) < 0.2, '高さを知らせない穴は、地面に立っているとみる');
+  assert.equal(holesOver([560, 300, 760, 600], ROW + 1, topKind(3)).length, 1, '橋にも、体の所に穴');
+  assert.equal(holesOver([560, 300, 760, 600], ROW + 1, topKind(0)).length, 0, '同じ高さの橋には、あかない');
+}
+
 // WebGL が無いとき：主人公にかかる木は、まん中がずれていても、丸ごと薄く。かからない木は、そのまま
 assert.ok(meltNear([600, 250, 900, 640], ROW + 2) < 0.05);
 assert.equal(meltNear([1240, 250, 1400, 640], ROW + 2), 1);
@@ -76,6 +93,7 @@ const gl = fs.readFileSync(new URL('../src/ui/glScene.js', import.meta.url), 'ut
 for (const line of [
   'if (b.w < 1.5 ? abs(b.w - vFx.y) > 0.5 : b.w > 2.5 && (vFx.y < 0.1 || vFx.y > 0.5)) continue;',
   'float r = clamp(vFx.x - b.x, 0.0, 1.0) * clamp(b.x + b.y + 1.0 - vFx.x, 0.0, 1.0);',
+  'if (b.w > 1.5 && b.w < 2.5 && vFx.y > 1.002) r *= clamp((vFx.y - b.w + 1.0) * 64.0 - 0.5, 0.0, 1.0);',
   'k *= 1.0 - b.z * r * (1.0 - smoothstep(${HOLE_IN}, 1.0, length((q - uHoleA[i].xy) * uHoleA[i].zw)));'
 ]) assert.ok(gl.includes(line), `シェーダーの式が変わった：${line}`);
 assert.ok(THIN >= 0.1 && THIN <= 0.5 && HOLE_IN > 0 && HOLE_IN < 1);

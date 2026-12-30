@@ -93,14 +93,14 @@ const cooling = (c, e) => e.hipDropAt != null && turnOf(c) - e.hipDropAt < (kitO
 export const hipDropNurseKit = {
   id: ID,
   skillHit(e, pl) {
-    if (pl.skillId === 'hnDrop' || pl.skillId === 'hnBig') this.hipDropLand(e);
+    if (pl.skillId === 'hdnDrop' || pl.skillId === 'hdnBig') this.hipDropLand(e);
   },
   skillMiss(e, skillId) {
-    if (skillId === 'hnDrop') this.hipDropMiss(e);
+    if (skillId === 'hdnDrop') this.hipDropMiss(e);
   },
   /** 誘い：受けると、すぐヒップドロップ。断ると、腰に手をあてて、ちょっと残念そうに笑う */
   choice(e, skillId, answer) {
-    if (skillId !== 'hnAsk') return;
+    if (skillId !== 'hdnAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       const r = this.hipDropLand(e);
       if (r.gain || r.sat) log(this, 'お願いして、自分から、お尻へ（すぐ、ヒップドロップ）');
@@ -116,9 +116,9 @@ export const hipDropNurseKit = {
     const st = this.aca(KEY);
     const wait = Boolean(st) || cooling(this, e);
     for (const a of actions) {
-      if (a.skillId === 'hnDrop') a.weight = wait ? 0 : a.weight * (dist <= 1 ? 7 : 2);   // 間があいたら、まず どすん
-      if (a.skillId === 'hnBig') a.weight *= st && st.by !== e.id ? 0 : cooling(this, e) ? 0.4 : 1.4;
-      if (a.skillId === 'hnAsk') a.weight *= st ? 0.5 : 1.2;
+      if (a.skillId === 'hdnDrop') a.weight = wait ? 0 : a.weight * (dist <= 1 ? 7 : 2);   // 間があいたら、まず どすん
+      if (a.skillId === 'hdnBig') a.weight *= st && st.by !== e.id ? 0 : cooling(this, e) ? 0.4 : 1.4;
+      if (a.skillId === 'hdnAsk') a.weight *= st ? 0.5 : 1.2;
     }
   }
 };

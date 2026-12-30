@@ -10,6 +10,7 @@ import { drawHedgeBox } from './relief/hedge.js';
 import { canMake } from '../core/util.js';
 import { artCache } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { paintRiver, riverEdges, riverTone } from './life/river.js';
 // 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
 const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
@@ -93,10 +94,10 @@ function dirtTile(T, v, mask) {
       g.fillStyle = '#e6d2a8';
       g.fillRect(x, y, 2, 1);
     }
-    // 轍（わだち）
+    // 轍（わだち）：道のつづく向きに。曲がり角・広い所には、引かない（2026-12-31：前は、いつも横線で、南北の道が板張りに見えた）
     g.fillStyle = 'rgba(70,45,22,0.2)';
-    g.fillRect(0, Math.floor(T * 0.3), T, 2);
-    g.fillRect(0, Math.floor(T * 0.7), T, 2);
+    const ns = Boolean(mask & 9), ew = Boolean(mask & 6);
+    if (ns !== ew) for (const k of [0.3, 0.7]) { if (ns) g.fillRect(Math.floor(T * k), 0, 2, T); else g.fillRect(0, Math.floor(T * k), T, 2); }
     g.restore();
     // 2026-12-08：道のへりに、はみ出す草の房（境目をやわらかく）
     const tuft = (x, y) => {
@@ -212,98 +213,19 @@ function groundDecorArt(T, kind, v) {
   });
 }
 
-/** 川：ゆれる水面と、土手（水でないとなりの側） */
-function drawWater(g, map, x, y, T, time) {
-  const px = x * T;
-  const py = y * T;
-  const water = (dx, dy) => map.tileAt(x + dx, y + dy) === TILE.WALL && map.decoAt?.(x + dx, y + dy) === DECO.WATER;
-  g.fillStyle = '#336fa6';   // 水面（マスの境目が出ないように、一色。模様は世界の座標で）
-  g.fillRect(px, py, T, T);
+/** 水面に映る木（さかさ。ui/life/mirror.js。2026-12-31） */
+export function drawTreeMirror(g, x, y, T, P, cam, alpha, time) {
+  if (!canMake() || alpha <= 0.02) return;
+  const kind = TREE_KINDS[Math.floor(tileHash(x, y, 62) * TREE_KINDS.length)];
+  const q = P.ground(x * T + T / 2 + (tileHash(x, y, 71) - 0.5) * T * 0.5 - cam.x, y * T + T * 0.62 - cam.y);
+  if (q.z != null && q.z <= 24) return;
+  const k = q.s * (0.85 + 0.35 * tileHash(x, y, 61)) * TREE_SCALE, W = TREE_W * k, H = TREE_H * k * 0.9;
   g.save();
-  g.beginPath(); g.rect(px, py, T, T); g.clip();
-  g.strokeStyle = 'rgba(190,230,255,0.25)';
-  g.lineWidth = 1.5;
-  for (let k = 0; k < 4; k++) {
-    const yy = py + 8 + k * 16;
-    g.beginPath();
-    for (let j = 0; j <= 8; j++) {
-      const xx = px + (j / 8) * T;
-      const w = x * T + (j / 8) * T;
-      const yv = yy + Math.sin(time * 1.5 + w * 0.06 + k * 1.9) * 3;
-      if (j) g.lineTo(xx, yv); else g.moveTo(xx, yv);
-    }
-    g.stroke();
-  }
-  // きらめき
-  for (let i = 0; i < 2; i++) {
-    const sx = px + Math.floor(tileHash(x, y, 60 + i) * (T - 12)) + Math.round(Math.sin(time * 1.6 + x * 0.7 + i) * 3);
-    const sy = py + 10 + i * 22 + Math.floor(tileHash(x, y, 62 + i) * 6);
-    g.globalAlpha = 0.5 + 0.3 * Math.sin(time * 2 + y + i);
-    g.fillStyle = '#d8f0ff';
-    g.fillRect(sx, sy, 9, 2);
-    g.globalAlpha = 1;
-  }
-  // 2026-12-08：岸からの深さ（岸に近いほど明るく浅い）・月の映りこみ・睡蓮の葉と桃色の花
-  {
-    const shore = !water(0, -1) || !water(0, 1) || !water(-1, 0) || !water(1, 0);
-    // 岸ぎわの浅瀬（岸から内へ、明るい帯がうすれていく。マスの境目は出ない）
-    const shallow = (x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(120,200,220,0.35)'); gr.addColorStop(1, 'rgba(120,200,220,0)'); g.fillStyle = gr; g.fillRect(px, py, T, T); };
-    if (!water(0, -1)) shallow(px, py, px, py + 18);
-    if (!water(0, 1)) shallow(px, py + T, px, py + T - 18);
-    if (!water(-1, 0)) shallow(px, py, px + 18, py);
-    if (!water(1, 0)) shallow(px + T, py, px + T - 18, py);
-    // 月の映りこみ（世界の縦の帯。ゆれる）
-    const mx = Math.floor((x * T) / (T * 9));
-    const band = (x * T) % (T * 9);
-    if (band < T && tileHash(mx, 0, 831) < 0.6) {
-      for (let k = 0; k < 6; k++) {
-        const yy = py + k * (T / 6) + 3;
-        const w = 10 + 6 * Math.sin(time * 2 + y * 3 + k);
-        g.fillStyle = `rgba(255,240,220,${(0.18 + 0.1 * Math.sin(time * 3 + k + y)).toFixed(3)})`;
-        g.fillRect(px + T / 2 - w / 2 + Math.sin(time * 1.4 + k) * 2, yy, w, 2);
-      }
-    }
-    if (shore && tileHash(x, y, 841) < 0.35) {
-      const cx = px + T * (0.25 + 0.5 * tileHash(x, y, 842)); const cy = py + T * (0.3 + 0.4 * tileHash(x, y, 843));
-      const bob = Math.sin(time * 1.2 + x + y) * 0.8;
-      g.fillStyle = 'rgba(10,30,20,0.35)'; g.beginPath(); g.ellipse(cx + 1, cy + 2 + bob, 9, 5, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#3f8a4a'; g.beginPath(); g.moveTo(cx, cy + bob); g.ellipse(cx, cy + bob, 9, 5, 0, 0.35, Math.PI * 2 - 0.35); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(160,220,140,0.35)'; g.fillRect(cx - 5, cy - 2 + bob, 6, 1);
-      if (tileHash(x, y, 844) < 0.5) {
-        for (let p = 0; p < 5; p++) { const a2 = (p / 5) * Math.PI * 2; g.fillStyle = p % 2 ? '#ffb0d8' : '#ff7ab8'; g.beginPath(); g.ellipse(cx + 2 + Math.cos(a2) * 2.5, cy - 1 + bob + Math.sin(a2) * 1.6, 2.4, 1.4, a2, 0, Math.PI * 2); g.fill(); }
-        g.fillStyle = '#ffe36b'; g.fillRect(cx + 1.5, cy - 1.5 + bob, 1.5, 1.5);
-      }
-    }
-  }
+  g.globalAlpha *= alpha;
+  g.translate(q.x + Math.sin(time * 1.5 + x * 0.9) * 1.4 * q.s, q.y);
+  g.scale(1, -1);
+  g.drawImage(treeSprite(kind), -W / 2, -H, W, H);
   g.restore();
-  // 土手：芝のへりと、水ぎわの泥・水面に落ちる影
-  const edge = (cond, fx, fy, fw, fh, sx, sy, sw, sh) => {
-    if (!cond) return;
-    g.fillStyle = 'rgba(10,30,50,0.35)';
-    g.fillRect(sx, sy, sw, sh);
-    g.fillStyle = '#6a5432';
-    g.fillRect(fx, fy, fw, fh);
-  };
-  edge(!water(0, -1), px, py, T, 5, px, py + 5, T, 8);
-  edge(!water(-1, 0), px, py, 5, T, px + 5, py, 6, T);
-  edge(!water(1, 0), px + T - 4, py, 4, T, px + T - 8, py, 4, T);
-  edge(!water(0, 1), px, py + T - 3, T, 3, px, py + T - 6, T, 3);
-  // 水ぎわの白い泡（岸に沿って、ゆっくり寄せては返す）
-  g.fillStyle = `rgba(220,240,255,${(0.25 + 0.15 * Math.sin(time * 1.3 + x * 0.8 + y)).toFixed(3)})`;
-  if (!water(0, -1)) g.fillRect(px, py + 5 + 2 * Math.sin(time * 1.3 + x), T, 1.5);
-  if (!water(0, 1)) g.fillRect(px, py + T - 5 - 2 * Math.sin(time * 1.3 + x), T, 1.5);
-  // 葦（北と南の岸。ところどころ）
-  if ((!water(0, -1) || !water(-1, 0) || !water(1, 0)) && tileHash(x, y, 851) < 0.4) {
-    for (let k = 0; k < 5; k++) {
-      const rx = px + 4 + tileHash(x, y, 852 + k) * (T - 8);
-      const ry = !water(0, -1) ? py + 6 : py + T * 0.5;
-      const hh = 8 + tileHash(x, y, 860 + k) * 8;
-      const sway = Math.sin(time * 1.1 + k + x) * 1.2;
-      g.strokeStyle = '#4a7a3a'; g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(rx, ry + hh); g.quadraticCurveTo(rx + sway, ry + hh / 2, rx + sway * 1.6, ry); g.stroke();
-      if (k % 2 === 0) { g.fillStyle = '#7a4a2a'; g.fillRect(rx + sway * 1.6 - 1, ry - 4, 2.5, 5); }
-    }
-  }
 }
 
 /** 橋：板が渡る（川の流れに直角） */
@@ -312,7 +234,7 @@ function drawBridge(g, map, x, y, T) {
   const py = y * T;
   const wv = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.WATER;
   const vertical = wv(-1, 0) || wv(1, 0);   // 左右が川 → 縦に渡る（板は横向き）
-  g.fillStyle = '#2f6aa0';
+  g.fillStyle = `rgb(${riverTone().map((v) => Math.round(v * 0.72)).join(',')})`;   // 橋の下の水（影）
   g.fillRect(px, py, T, T);
   for (let i = 0; i < 6; i++) {
     const k = tileHash(x, y, 500 + i);
@@ -366,7 +288,8 @@ export function meadowGroundSig(map, x, y, softDim) {
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
   if (!inside) return 0;
   const i = y * map.w + x, d = map.deco[i];
-  if (d === DECO.WATER || d === DECO.BRIDGE) return -1;
+  if (d === DECO.WATER) return map.height?.[i] < 0 ? -1 : 0x40000000 | riverEdges(map, x, y);   // 動く波は、あとでまとめて（ui/life/river.js。2026-12-31）
+  if (d === DECO.BRIDGE) return -1;
   const right = x + 1 < map.w ? map.tiles[i + 1] * 256 + map.deco[i + 1] : 0;
   let path = 0;
   if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
@@ -393,7 +316,7 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   }
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
-    if (inside && d === DECO.WATER) { drawWater(g, map, x, y, T, time); return; }
+    if (inside && d === DECO.WATER) { paintRiver(g, map, x, y, T); return; }
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
     g.drawImage(grassTile(T, v, softDim ? 0 : 1), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
     if (treeAt(map, x, y)) {
@@ -424,14 +347,9 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   if (!softDim && !map.visible[i]) { g.fillStyle = 'rgba(0,8,0,0.5)'; g.fillRect(px, py, T, T); }
 }
 
-/** まだ行っていない草地（2026-12-02）：暗い草に、うっすら霧。道や階段は描かない */
+/** まだ行っていない草地（2026-12-02）：道や階段は描かない。霧は、あとでなめらかに重ねる（view/floorLayer.js の floorLight。2026-12-31：前は、ここでマスごとに暗くしていて、見た所との境が、黒い階段の形に切れていた） */
 function unknownGround(g, x, y, T, v) {
-  // 2026-12-08：霧をかけた草の絵を覚えておく（前は 1 マスごとに草 ＋ 霧の 2 回。毎コマ 550 回ほど）
-  g.drawImage(cached(`grassFog:${T}:${v}`, T, T, (cg) => {
-    cg.drawImage(grassTile(T, v, 1), 0, 0);
-    cg.fillStyle = 'rgba(14,24,30,0.5)';
-    cg.fillRect(0, 0, T, T);
-  }), x * T, y * T);
+  g.drawImage(grassTile(T, v, 0), x * T, y * T);
 }
 
 /**
@@ -546,7 +464,8 @@ function treeSprite(kind) {
         g.fill();
       }
     }
-    // 葉のつぶ（いちばん明るい）・花
+    // 葉のつぶ（いちばん明るい）・花。梢の形の中だけ（2026-12-31：前は、外の空にも、四角いつぶが浮いていた）
+    g.globalCompositeOperation = 'source-atop';
     for (let i = 0; i < 70; i++) {
       const a = r() * Math.PI * 2;
       const d = Math.sqrt(r()) * 50;
@@ -640,16 +559,17 @@ function grassTuft(v) {
     }
   });
 }
-export function drawGrassPersp(g, x, y, T, P, cam, front, time) {
+export function drawGrassPersp(g, x, y, T, P, cam, front, time, gust = 0) {
   const yy = y * T - cam.y + (front ? T * 0.98 : T * 0.45);
   for (let k = 0; k < 2; k++) {
     const xx = x * T - cam.x + T * (k ? 0.68 : 0.28);
     const q = P.ground(xx, yy);
     const img = grassTuft((x * 7 + y * 3 + k + (front ? 5 : 0)) % 6);
-    const sway = Math.sin(time * 1.3 + x + k) * 2 * q.s;
+    const sway = (Math.sin(time * 1.3 + x + k) * 2 + 7 * gust) * q.s;   // 風の帯（ui/life/gust.js）が来ると、大きくなびく。根もとは動かない（2026-12-31）
     const w = 72 * 0.62 * q.s;
     const h = 40 * 0.9 * q.s;
-    if (glSceneActive() && glQuad(img, ...R(q.x - w / 2 + sway, q.y - h, w, h), 0, 0, 72, 40, [1, 1, 1, 1])) continue;
+    const l = q.x - w / 2;
+    if (glSceneActive() && glQuad(img, { x: l + sway, y: q.y - h }, { x: l + w + sway, y: q.y - h }, { x: l + w, y: q.y }, { x: l, y: q.y }, 0, 0, 72, 40, [1, 1, 1, 1])) continue;
     g.drawImage(img, q.x - w / 2 + sway, q.y - h, w, h);
   }
 }

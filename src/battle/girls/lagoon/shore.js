@@ -3,7 +3,8 @@
 //   それぞれ、いつもの性質（1 つ）・看板の攻め（1 ターン前に床が光る）・誘いの答え。数値は data/lagoonGirls.js の LAGOON_GIRL_CFG（どれも仮）
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { DECO } from '../../../dungeon/tiles.js';
-import { say, busy, waver, over, those, matesNear, engaged, isleAt, healGirl, turnOf, heroOf, distTo, kitOf, note, siphon, rayTo, halfOf, arcOf, heroDir, canDodge, drawNear, catchSoon, breakSig, preferSig, openFor, leapTo } from './common.js';
+import { LAGOON_SHOT_FX as SHOT_FX } from '../../../data/lagoonShots.js';
+import { say, busy, waver, over, those, matesNear, engaged, isleAt, healGirl, turnOf, heroOf, distTo, kitOf, note, siphon, rayTo, halfOf, arcOf, heroDir, canDodge, drawNear, catchSoon, breakSig, preferSig, openFor, leapTo, besideHero } from './common.js';
 
 const yes = (answer) => answer === 'accept' || answer === 'timeout';
 
@@ -55,13 +56,15 @@ export const jewelSeerKit = {
     else if (answer === 'resist') waver(this, e);
   },
   killed() {},
-  weights(e, actions, dist) { if (dist >= 2) preferSig(actions, 'jwsSig', 4); }
+  weights(e, actions, dist) { if (dist >= 2) preferSig(actions, 'jwsSig', 4 * ((e.seerUntil ?? -1) >= turnOf(this) ? SHOT_FX.jewelSeer.sigMul : 1)); }   // 宝石の光で照らしたあとは、選びやすい（shots.js）
 };
 
 // ---------------- 6 水鏡の吸血鬼：ひと噛みの跡から、元気をもらう ----------------
 const RV = 'rougeVampire';
+/** 紅の跡をつける・のばす（もう付いていて、そちらが長ければ、そのまま） */
+export const setRouge = (c, e, turns) => { const until = turnOf(c) + turns; if (!(c.rougeMark?.id === e.id && c.rougeMark.until >= until)) c.rougeMark = { id: e.id, until }; };
 const marked = (c, e) => c.rougeMark?.id === e.id && c.rougeMark.until >= turnOf(c);
-const nearMirror = (map, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const d = map.decoAt(x + dx, y + dy); return d === DECO.VANITY || d === DECO.MIRROR; });
+export const nearMirror = (map, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const d = map.decoAt(x + dx, y + dy); return d === DECO.VANITY || d === DECO.MIRROR; });
 export const rougeVampireKit = {
   id: RV,
   sigRange(_e, skillId) { return skillId === 'rgvSig' ? kitOf(this, RV).flyLen : undefined; },
@@ -74,6 +77,7 @@ export const rougeVampireKit = {
   /** まっすぐ飛んで、噛む。水鏡のとなりのマスは、自分が映らないのをいやがって、避ける */
   strikeTiles(e) { return rayTo(this.exp.map, e, heroOf(this), kitOf(this, RV).flyLen).filter((t) => !nearMirror(this.exp.map, t.x, t.y)); },
   strikePop(e, k) {
+    if (k.twist === 'bite') { const at = k.hit && besideHero(this, e)[0]; if (at) leapTo(this, e, at.x, at.y, 0.38); return; }   // 重ね看板「夜会のしたく」：手まねきで引き寄せられた先へ（duets.js）
     const h = heroOf(this), way = [...k.tiles].sort((a, b) => chebyshev(a.x, a.y, e.tx, e.ty) - chebyshev(b.x, b.y, e.tx, e.ty)), stop = way.findIndex((t) => t.x === h.tx && t.y === h.ty);
     const to = (stop >= 0 ? way.slice(0, stop) : way).filter((t) => openFor(this, e, t.x, t.y)).pop();
     if (to) leapTo(this, e, to.x, to.y, 0.38);
@@ -144,7 +148,7 @@ export const windupLadyKit = {
 
 // ---------------- 9 爪塗りのお姉さん：手を取って、乾くまで力を抜かせる ----------------
 const NA = 'nailArtist';
-const paint = (c, e, n) => {
+export const paint = (c, e, n) => {
   const C = kitOf(c, NA);
   c.nailWet = { id: e.id, left: Math.max(c.nailWet?.left ?? 0, Math.round(n)), mul: C.wetMul };
   note(c, `塗りたて：あと ${c.nailWet.left} 回、力が入らない`, c.theme(e).main);
@@ -174,7 +178,7 @@ export const nailArtistKit = {
 // ---------------- 11 薔薇流しの魔女：主人公が吸われるたびに、薔薇が咲く ----------------
 const RW = 'roseWitch';
 export const rosesOf = (c, e) => (e.roses ??= Math.round(kitOf(c, RW).roseStart));
-function bloom(c, e, n = 1) {
+export function bloom(c, e, n = 1) {
   const max = kitOf(c, RW).roseMax, was = rosesOf(c, e);
   e.roses = Math.min(max, was + n);
   if (e.roses === was || !c.exp.map.isVisible(e.tx, e.ty)) return;
@@ -218,16 +222,12 @@ export const parasolSuccubusKit = {
   sigRange(_e, skillId) { return skillId === 'prsSig' ? kitOf(this, PS).beckonR : undefined; },
   drainMul(e) { return calm(e) ? kitOf(this, PS).calmMul : 1; },
   /** 休む番は、頭の上の札に出す（出したら、近くへ来られても休む） */
-  stateIntent(e) {
-    const next = turnOf(this) + 1;
-    e.restAt = restsAt(this, e, next) ? next : null;
-    return e.restAt ? { kind: 'idle', label: 'ひと休み', sub: 'この番は、歩かない' } : null;
-  },
+  stateIntent(e) { return restsAt(this, e, turnOf(this) + 1) ? { kind: 'idle', label: 'ひと休み', sub: 'この番は、歩かない', rest: true } : null; },
   /** 落ち着いているあいだは、離れていると 2 ターンに 1 歩。半分まで傷つくと、早足になる */
   act(e) {
     const dist = distTo(this, e), C = kitOf(this, PS);
     if (busy(this) || !e.noticed) return false;
-    if (e.restAt === turnOf(this)) return true;
+    if (e.intent?.rest) return true;
     if (dist <= 1) return false;
     if (calm(e)) return !e.planned && restsAt(this, e, turnOf(this));   // 札を出していない（見えていない）ときだけ、ここで決める
     if (!e.hurried) { e.hurried = true; say(this, e, 'hurry'); }

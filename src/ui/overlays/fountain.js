@@ -1,12 +1,13 @@
 // File: src/ui/overlays/fountain.js
 // 捧げの泉
 import { viewZoom } from '../viewZoom.js';
+import { labelSpot, putPropLabel, textLabel } from '../propLabels.js';
 import { hose } from './shapes.js';
 import { underAt } from '../../dungeon/levels.js';
 import { clamp01 } from '../../core/util.js';
 
 /** 捧げの泉 */
-export function createFountainOverlay({ battleFx, B, combat, exploration, clock, cutBody, liftXY, depthAt, depthS, unitsAround, redrawUnit }) {
+export function createFountainOverlay({ battleFx, B, combat, exploration, clock, cutBody, liftXY, depthAt, depthS, unitsAround, redrawUnit, unitScale }) {
   /** 足もとの光と霧・床の紋の輪 */
   function drawGlow({ g, t, c, k, RX, RY }) {
     // ---- 足もとの光と霧 ----
@@ -342,7 +343,7 @@ export function createFountainOverlay({ battleFx, B, combat, exploration, clock,
     const f = exploration.fountain;
     if (!f || !exploration.map.explored[f.y * exploration.map.w + f.x]) return;
     // 2026-12-02：見えているときだけ（前は、行ったことがあれば、どれだけ離れていても見えた）。手前の壁に隠れている・遠近の奥の端より遠いときも描かない
-    if (!exploration.map.isVisible(f.x, f.y) || viewZoom.hiddenAt?.(f.x, f.y)) return;
+    if (!exploration.map.isVisible(f.x, f.y) || viewZoom.hiddenAt?.(f.x, f.y, 60)) return;
     const T = B.tile.size;
     if (viewZoom.persp?.on) {
       const P = viewZoom.persp;
@@ -365,8 +366,7 @@ export function createFountainOverlay({ battleFx, B, combat, exploration, clock,
       const fw = combat.feetAt?.(u);
       if (!fw) continue;
       const p = battleFx.toScreen(fw.x, fw.y);
-      const p1 = battleFx.toScreen(fw.x + T, fw.y);
-      const sc = Math.min(3, Math.hypot(p1.x - p.x, p1.y - p.y) / T);   // 2026-12-18：その子の足もとで、1 マスが画面で何ピクセルか（前は高さ 0 の床で測っていて、地下の主人公では窓が大きくなりすぎ、泉が縦に切れていた）
+      const sc = unitScale(u);   // 2026-12-18：その子の足もとで、1 マスが画面で何ピクセルか（前は高さ 0 の床で測っていて、地下の主人公では窓が大きくなりすぎ、泉が縦に切れていた）
       front.push({ x: p.x - T * 0.42 * sc, y: p.y - B.tile.spriteH * 1.05 * sc, w: T * 0.84 * sc, h: B.tile.spriteH * 1.05 * sc + 10 * sc });
     }
     // 2026-12-20：泉の中に誰かがいるあいだは、透かさない。泉を描いたあと、中の子を、水に浸かった姿で描き直す（下の fountainInside）
@@ -435,16 +435,10 @@ export function createFountainOverlay({ battleFx, B, combat, exploration, clock,
     lamp(c.x - RX * 1.5, c.y + RY * 1.75);
     lamp(c.x + RX * 1.5, c.y + RY * 1.75);
     g.globalAlpha = A;
-    // 名札
+    // 名札：マップの物と体のあとに（ui/propLabels.js。2026-12-31）
     if (vis) {
-      g.globalAlpha = 0.92;
-      g.font = `bold 12px ${B.ui.fontFamily}`;
-      g.lineWidth = 3;
-      g.strokeStyle = 'rgba(60, 0, 40, 0.8)';
       const name = (f.offered ?? 0) > 0 ? `捧げの泉（捧げもの ${Math.round(f.offered)}）` : '捧げの泉';
-      g.strokeText(name, c.x, c.y + RY * 1.45 + 26);
-      g.fillStyle = '#ffd6ec';
-      g.fillText(name, c.x, c.y + RY * 1.45 + 26);
+      putPropLabel({ ...labelSpot(g, c.x, c.y + RY * 1.45 + 26), w: name.length * 12.5, h: 15, a: 0.92, paint: textLabel(name, `bold 12px ${B.ui.fontFamily}`) });
     }
     g.restore();
     for (const r of front) cutBody?.(g, [r.x, r.y, r.x + r.w, r.y + r.h]);   // 手前の子の姿をくり抜く。2026-12-27：絵の形そのもので（前は四角で、子のまわりだけ、泉が四角く欠けていた）

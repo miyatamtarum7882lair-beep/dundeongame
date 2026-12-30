@@ -3,6 +3,7 @@
 import { cached, rgb, CAP, RISE, FACE_TOP, FACE_BOT, solidAt } from '../dungeon3d.js';
 import { tileHash } from '../mapRealism.js';
 import { TILE } from '../../dungeon/tiles.js';
+import { nearHearth } from '../../dungeon/hearths.js';
 import { domainCovers } from '../domain/cover.js';
 
 export const CAP_VARIANTS = 12;
@@ -119,6 +120,7 @@ export function torchAt(map, x, y) {
   if (map.tileAt(x, y) !== TILE.WALL || map.tileAt(x, y + 1) === TILE.WALL || !solidAt(map, x, y)) return false;
   if (map.decoAt?.(x, y)) return false;
   if (tileHash(x, y, 777) >= 0.16) return false;
+  if (map.hearths?.length && nearHearth(map, x, y)) return false;   // 暖炉（2026-12-31。dungeon/hearths.js）
   if (domainCovers(map, x, y)) return false;   // 女の子の蜜室の壁（2026-12-30）
   return !(tileHash(x - 1, y, 777) < 0.16 && map.tileAt(x - 1, y) === TILE.WALL && map.tileAt(x - 1, y + 1) !== TILE.WALL);
 }
@@ -158,7 +160,7 @@ export function paintCapEdge(g, m, T) {
 export function drawShelfFace(g, x, y, px, fy, T) {
   g.fillStyle = '#3a2214';
   g.fillRect(px, fy, T, RISE);
-  const cols = ['#c2446f', '#4f6fc2', '#7fae4f', '#d4a24f', '#9c5fc2', '#e8e0d0', '#ff7ab8'];
+  const cols = ['#8a2a3a', '#2e4a6e', '#3a5a3a', '#6a3a6a', '#a8743a', '#b0446c', '#4a3a2a', '#2a5a5a', '#9a5a2a'];   // 塔の壁の本（realism/reliefFace.js）と同じ、沈んだ色（2026-12-31：前は、暗い部屋で本だけが光って見えた）
   const rows = Math.max(2, Math.round(RISE / 18));
   for (let r = 0; r < rows; r++) {
     const ry = fy + 3 + r * ((RISE - 4) / rows);
@@ -175,6 +177,7 @@ export function drawShelfFace(g, x, y, px, fy, T) {
       g.fillRect(bx, ry + (lean ? 2 : 0), 1, rh - (lean ? 2 : 0));
       g.fillStyle = 'rgba(0,0,0,0.25)';
       g.fillRect(bx + bw - 1, ry, 1, rh);
+      if (tileHash(x, y, 200 + r * 10 + i) < 0.5) { g.fillStyle = 'rgba(230,190,90,0.75)'; g.fillRect(bx, ry + 3 + (lean ? 2 : 0), bw, 1); g.fillRect(bx, ry + rh - 4, bw, 1); }   // 背の金の線
       bx += bw + 1;
       i += 1;
     }

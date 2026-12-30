@@ -8,6 +8,7 @@
 //       主人公が外へ逃げると、奥で手まねきする。外からの攻撃は、効きにくい（veil）。何ターンか待つと、たたんで追ってきて、追いつけば、すぐまた予告する
 //   ・だれが開くか・ほかの子の蜜室に重ねる・奪い合う：combatDomainMulti.js
 //   ・賽の目（dice）：開いたときに 1 回だけ振る。出た目が、その蜜室が消えるまでの、吸う量の倍率
+//   ・育つ：中で負けた分だけ、間取りの部屋がふえて、次に開いたときから強い（z.spec・z.up。combatDomainPlan.js・domainPlan.js）
 //   ・こぼれるほど、広がる（swell）：5×5 で開き、経験値がこぼれると 1 マス広がり、その子を叩くと 1 マス縮む（どちらも 1 ターンに 1 回）
 //   中にいるだけでは、我慢も経験値も減らない（docs/skill-kinds.md）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
@@ -77,11 +78,17 @@ export const girlDomainMethods = {
     const C = cfg(this), W = girlDomainOf(speciesId).traits.includes('swell') ? C.traits.swell : null;
     return W ? { r: W.from, minFloor: W.minFloor, maxR: W.to } : { r: C.r, minFloor: C.minFloor, maxR: 0 };
   },
+  /** 大きいほうから試す大きさ：間取りの、いちばん奥の部屋まで開いた子は、ひとまわり大きく。入らなければ、もとの大きさ */
+  domainSizes(speciesId) {
+    const s = this.domainSize(speciesId), n = 2 * s.r + 1;
+    return this.domainSpec(speciesId).wide ? [{ ...s, r: s.r + 1, minFloor: Math.round(s.minFloor * ((n + 2) / n) ** 2) }, s] : [s];
+  },
   /** いまの場所で開くと、どうなるか（ターンごとに 1 回だけ調べる） */
   domainPlan(e) {
-    const { map, hero } = this.exp, C = this.domainSize(e.speciesId), key = `${this.exp.turnCount}:${e.tx},${e.ty}:${hero.tx},${hero.ty}`;
+    const { map, hero } = this.exp, key = `${this.exp.turnCount}:${e.tx},${e.ty}:${hero.tx},${hero.ty}`;
     if (e.domainPlanMemo?.key === key && e.domainPlanMemo.map === map) return e.domainPlanMemo.plan;
-    const plan = planDomain(map, { x: e.tx, y: e.ty }, { x: hero.tx, y: hero.ty }, { r: C.r, minFloor: C.minFloor, deep: Math.max(1, C.r - cfg(this).inset) });
+    let plan = null;
+    for (const C of this.domainSizes(e.speciesId)) if ((plan = planDomain(map, { x: e.tx, y: e.ty }, { x: hero.tx, y: hero.ty }, { r: C.r, minFloor: C.minFloor, deep: Math.max(1, C.r - cfg(this).inset) }))) break;
     e.domainPlanMemo = { key, map, plan };
     return plan;
   },
@@ -91,8 +98,8 @@ export const girlDomainMethods = {
     const p = e.domainPromise;
     e.domainPromise = null;
     if (!p || p.map !== this.exp.map || chebyshev(p.cx, p.cy, e.tx, e.ty) > p.r) return null;
-    const s = surveyDomain(this.exp.map, p.cx, p.cy, p.r, { x: e.tx, y: e.ty });
-    return s && s.floor >= this.domainSize(e.speciesId).minFloor * 0.8 ? s : null;
+    const s = surveyDomain(this.exp.map, p.cx, p.cy, p.r, { x: e.tx, y: e.ty }), sizes = this.domainSizes(e.speciesId);
+    return s && s.floor >= (sizes.find((C) => C.r === p.r) ?? sizes.at(-1)).minFloor * 0.8 ? s : null;
   },
 
   // ---------------- 開く ----------------
@@ -108,6 +115,7 @@ export const girlDomainMethods = {
       return null;
     }
     const z = this.domainBirth(e, plan);
+    if (z.spec.pull) this.pullHeroToward(e, z.spec.pull);   // 間取りの戸口：床が変わるのと同時に、引き寄せる
     e.ambushSprung = true;   // 待ち伏せの子も、蜜室を開いたら、もう隠れない（前は、自分の蜜室の中で固まっていた。2026-12-31）
     domainOpenFx(this, e, z);
     this.emit('log', 'girlNote', { text: `${e.name}の蜜室「${z.name}」が開いた（${z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}）` });
@@ -120,15 +128,15 @@ export const girlDomainMethods = {
 
   /** 地図を変えて、蜜室を 1 つ作る。over：奪った、前の蜜室（絵は、その上に広がる）・delay：絵が広がりはじめるまでの秒 */
   domainBirth(e, plan, { over = null, delay = 0 } = {}) {
-    const C = cfg(this), { map, hero } = this.exp, D = girlDomainOf(e.speciesId), th = this.theme(e);
+    const { map, hero } = this.exp, D = girlDomainOf(e.speciesId), th = this.theme(e), spec = this.domainSpec(e.speciesId);
     const z = openDomainGround(map, plan, {
-      owner: e.id, species: e.speciesId, name: D.name, look: D.look, tone: D.tone, traits: D.traits, color: th.main, glow: th.glow, accent: th.accent, sub: th.sub,
+      owner: e.id, species: e.speciesId, name: D.name, look: D.look, tone: D.tone, traits: spec.traits, up: spec.up, spec, color: th.main, glow: th.glow, accent: th.accent, sub: th.sub,
       home: over?.home ?? { x: hero.tx, y: hero.ty }, at: nowSec() + delay, born: this.exp.turnCount ?? 0, outAt: null, over, from: { x: e.tx, y: e.ty }, hero: { x: hero.tx, y: hero.ty },
-      busy: this.domainBusy(), deepShare: D.traits.includes('mire') ? C.traits.mire.share : 0, layout: layoutOf(e.speciesId), maxR: this.domainSize(e.speciesId).maxR
+      busy: this.domainBusy(), deepShare: spec.traits.includes('mire') ? this.domainNum(spec, 'mire').share : 0, layout: layoutOf(e.speciesId), maxR: this.domainSize(e.speciesId).maxR
     });
     z.shore = Boolean(e.shore);   // 水の都の、近道の花（combatShoreBloom.js）
     z.swell = D.traits.includes('swell');
-    if (D.traits.includes('dice')) this.domainRoll(z);
+    if (z.traits.includes('dice')) this.domainRoll(z);
     if (over) over.heir = z;
     this.domainPatch(e, z);
     return z;
@@ -145,7 +153,8 @@ export const girlDomainMethods = {
   // ---------------- 賽の目（開いたときに、1 回だけ） ----------------
   /** 賽を振る：出た目が、その蜜室の、吸う量の倍率になる（消えるまで変わらない）。at：床に目を描く所 */
   domainRoll(z, near = { x: z.cx, y: z.cy }) {
-    const mul = cfg(this).traits.dice.mul, k = Math.floor(Math.random() * mul.length);
+    const { mul, noOne, twice } = this.domainNum(z, 'dice'), low = noOne ? 1 : 0, roll = () => low + Math.floor(Math.random() * (mul.length - low));   // 間取りで育つと：1 が出ない・2 つ振って、大きいほう
+    const k = twice ? Math.max(roll(), roll()) : roll();
     z.dice = { k, mul: mul[k], at: this.domainDiceSpot(z, near) };
   },
   /** 出た目を床に残すマス。まん中は、その子が立っていて隠れる。手前すぎると、手前の壁に隠れる。それで、ななめ手前の、空いているマスを選ぶ */
@@ -166,7 +175,12 @@ export const girlDomainMethods = {
 
   // ---------------- 広がる・縮む（こぼれるほど、広がる子） ----------------
   /** 経験値がこぼれた（spill/drop.js の spillFrom から）：主人公が中にいれば、ターンの終わりに広がる */
-  domainFed() { const z = this.heroGirlDomain(); if (z?.swell) z.fed = true; },
+  domainFed() {
+    const z = this.heroGirlDomain();
+    if (!z) return;
+    if (z.swell) z.fed = true;
+    this.planSpilled(z);
+  },
   /** その子が叩かれた（combatIntents から）：縮む（1 ターンに 1 回） */
   domainHurt(e) {
     const z = this.domainOf(e), turn = this.exp.turnCount ?? 0;
@@ -174,7 +188,7 @@ export const girlDomainMethods = {
       z.veilSaid = true;
       this.fx({ type: 'callout', delay: 0.35, x: this.body(e).x, y: this.head(e).y - 44, text: '外からは、効きにくい', color: z.color, size: 17, life: 1.5 });
     }
-    if (!z?.swell || z.owner !== e.id || z.hurtAt === turn) return;
+    if (!z?.swell || z.owner !== e.id || (z.hurtAt != null && turn - z.hurtAt < this.domainNum(z, 'swell').hurtEvery)) return;
     z.hurtAt = turn;
     z.hurt = true;
   },
@@ -182,7 +196,7 @@ export const girlDomainMethods = {
   domainResize(z, d) {
     const W = cfg(this).traits.swell, to = z.r + d, { map } = this.exp;
     if (to < W.from || to > W.to || !flatRows(map, z.cy - to, z.cy + to)) return false;   // 段々の地面では、石段の手前まで
-    const shut = resizeDomainGround(map, z, to, { busy: this.domainBusy(), layout: layoutOf(z.species), deepShare: girlDomainOf(z.species).traits.includes('mire') ? cfg(this).traits.mire.share : 0 });
+    const shut = resizeDomainGround(map, z, to, { busy: this.domainBusy(), layout: layoutOf(z.species), deepShare: z.spec?.traits.includes('mire') ? this.domainNum(z, 'mire').share : 0 });
     if (!shut) return false;
     z.sizedAt = nowSec();
     z.sizedFrom = z.r - d;
@@ -206,17 +220,19 @@ export const girlDomainMethods = {
   /** いまの様子に合わせる（主人公が動いた・その子が動いた・倒れたとき。exploration.refresh から）：その子が倒れた・外へ押し出されたら閉じる・中ならウェブを開く */
   syncGirlDomains() {
     const zones = this.liveDomains();
+    this.planFlush();
     if (!zones.length) { if (this.domainFieldOn) { clearWebField(this.p); this.domainFieldOn = false; } return; }
     const hurt = this.bound || this.solo ? null : zones.find((z) => z.hurt && !z.ending);
     if (hurt) { hurt.hurt = false; if (this.domainResize(hurt, -1)) { this.exp.refresh?.(); return; } }   // 叩かれて、縮む。見える所も変わるので、合わせ直す（この中から、もう一度ここへ来る）
     for (const z of zones) {
       if (z.shore) this.shoreRide(z);
+      this.planEnter(z);
       const owner = alive(this, z.owner), on = Boolean(owner) && !z.ending, g = guestOf(z), mate = g ? alive(this, g.id) : null;
       if (!on) { z.ending = true; z.why ??= 'down'; }
       if (g && (!mate || g.shoved)) this.domainPart(z, mate ? 'left' : 'down');   // 重ねていた子だけが、抜けた
       const use = on && inside(z, owner) && inside(z, this.exp.hero);   // 技で外へ飛び出しているあいだは、効き目だけ切れる（ターンの終わりに、中へもどる。domainReturn）
-      setWebField(this.p, z.species, use ? cfg(this).webBoost : null);
-      if (g) setWebField(this.p, g.species, use && guestOf(z) && inside(z, mate) ? cfg(this).webBoost : null);
+      setWebField(this.p, z.species, use ? z.spec?.webBoost ?? cfg(this).webBoost : null);
+      if (g) setWebField(this.p, g.species, use && guestOf(z) && inside(z, mate) ? g.spec?.webBoost ?? cfg(this).webBoost : null);
       this.domainFieldOn = true;
     }
     if (zones.some((z) => z.ending) && !this.bound && !this.solo && !this.sandwich && !this.climax?.isClimax?.()) for (const z of zones) if (z.ending) this.girlDomainClose(z);
@@ -234,7 +250,8 @@ export const girlDomainMethods = {
     if (z.guest) setWebField(this.p, z.guest.species, null);
     this.domainSettle(z, shut);
     const fold = z.why === 'fold';   // その子が自分でたたんだ：休みは無い
-    for (const u of [owner, mate]) if (u) { u.domainCd = turn + (fold ? 0 : bloom && u === owner ? bloom.again : C.cooldown); u.domainPlanMemo = null; u.intent = null; }
+    const soon = (u) => (u === owner ? z.spec : z.guest?.spec)?.soon ?? 1;   // 間取りの戸口：また開けるまでが、短い
+    for (const u of [owner, mate]) if (u) { u.domainCd = turn + (fold ? 0 : Math.round((bloom && u === owner ? bloom.again : C.cooldown) * soon(u))); u.domainPlanMemo = null; u.intent = null; }
     this.shoreSettle(z);
     map.domainRest = turn + (fold ? 0 : this.bloomCfg?.()?.rest ?? C.rest);   // だれの蜜室でも、消えたあとは、しばらく、だれも開かない
     this.exp.refresh?.();
@@ -269,10 +286,12 @@ export const girlDomainMethods = {
       u.glide = { fx: x0, fy: y0, at: nowSec(), dur: 0.4, ease: 'out' };
     };
     const stairs = map.stairs, exitOk = () => { const d = stairs ? bfsDistances(w, map.h, walk, hero.tx, hero.ty)[stairs.y * w + stairs.x] : -1; return d >= 0; };
-    if (shutSet.has(key(hero)) || (!linked(hero.tx, hero.ty) && !exitOk())) { put(hero); ex.turnLockSec = Math.max(ex.turnLockSec ?? 0, 0.45); }
+    const jailed = this.save.currentRun.cellLock?.floor === this.save.currentRun.floor;   // 牢の中（combatCellar.js）：外とつながっていないのが、あたりまえ
+    if (shutSet.has(key(hero)) || (!jailed && !linked(hero.tx, hero.ty) && !exitOk())) { put(hero); ex.turnLockSec = Math.max(ex.turnLockSec ?? 0, 0.45); }
     for (const u of ex.units) if (u !== hero && shutSet.has(key(u))) put(u);
     const move = (list) => { for (const o of list ?? []) if (shutSet.has(key(o))) { const t = this.domainNearFloor(o.x, o.y, linked); if (t) { o.x = t.x; o.y = t.y; } } };
     move(this.spills?.()); move(ex.pickups);
+    if (this.summonFloor?.circle) move([this.summonFloor.circle]);   // 召喚の魔法陣（2026-12-31）
     for (const k of ['floorTraps', 'traps', 'hazards', 'gooSwamp', 'barriers', 'specialTiles']) if (Array.isArray(ex[k]) && ex[k].some((o) => shutSet.has(key(o)))) ex[k] = ex[k].filter((o) => !shutSet.has(key(o)));
     // 床に残った物（リボン・粉 など）と、床の光：水や壁に戻ったマスの分だけ消す
     const lost = (o) => !o.cloud && shutSet.has(key(o)) && !map.isWalkable(o.x, o.y);
@@ -350,15 +369,16 @@ export const girlDomainMethods = {
       return this.domainAwait(e, z, dist);
     }
     z.outAt = null;
-    if (dist <= 2 || e.intent?.kind === 'domainJoin' || e.intent?.kind === 'domainClash') return false;
+    if (dist <= 2 || e.intent?.kind === 'domainJoin' || e.intent?.kind === 'domainClash' || e.intent?.duet) return false;
     if (z.traits.includes('hop') && this.domainHop(e, z)) return true;
-    if (z.traits.includes('swift')) this.exp.stepToward(e);
+    if (z.traits.includes('swift')) for (let i = this.domainNum(z, 'swift').steps; i > 0 && chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 2; i--) this.exp.stepToward(e);
     return false;
   },
 
   /** 置き物の陰に入って、主人公のそばの置き物の陰から出てくる */
   domainHop(e, z) {
-    const { map, hero } = this.exp, turn = this.exp.turnCount ?? 0, H = cfg(this).traits.hop;
+    const { map, hero } = this.exp, turn = this.exp.turnCount ?? 0, H = this.domainNum(z, 'hop');
+    const back = (x, y) => (H.behind && (x - hero.tx) * hero.dir.dx + (y - hero.ty) * hero.dir.dy < 0 ? 1 : 0);   // 間取りで育つと：同じ近さなら、背中のほうから
     if ((z.hopAt ?? -Infinity) + H.every > turn) return false;
     const free = (x, y) => inside(z, { tx: x, ty: y }) && map.isWalkable(x, y) && !this.shoreLeash?.(e, x, y) && !this.exp.unitAt(x, y) && !(hero.tx === x && hero.ty === y);
     let best = null;
@@ -366,7 +386,7 @@ export const girlDomainMethods = {
       const x = p.x + dx, y = p.y + dy;
       if ((!dx && !dy) || !free(x, y)) continue;
       const d = chebyshev(x, y, hero.tx, hero.ty);
-      if (d >= 1 && (!best || d < best.d)) best = { x, y, d, p };
+      if (d >= 1 && (!best || d < best.d || (d === best.d && back(x, y) > best.b))) best = { x, y, d, p, b: back(x, y) };
     }
     if (!best || best.d >= chebyshev(e.tx, e.ty, hero.tx, hero.ty)) return false;
     z.hopAt = turn;
@@ -390,23 +410,23 @@ export const girlDomainMethods = {
     if (z.shore && z.owner === e.id && this.shoreTurn(z)) return;   // 水の都：花を降りて何ターンかで、閉じる
     if (z.fed && z.owner === e.id) { z.fed = false; if (this.domainResize(z, 1)) this.exp.refresh?.(); }   // こぼれた経験値で、広がる。こぼれるのは、たいてい捕まっているあいだなので、手がふさがっていても広がる
     if (!on) return;
-    const { hero } = this.exp, T = cfg(this).traits, turn = this.exp.turnCount ?? 0, hb = this.body(hero);
+    const { hero } = this.exp, T = (trait) => this.domainNum(z, trait), turn = this.exp.turnCount ?? 0, hb = this.body(hero);
     if (z.traits.includes('mend') && e.hp < e.maxHp) {
-      const n = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * T.mend.hpRate)));
+      const n = Math.min(e.maxHp - e.hp, Math.max(1, Math.round(e.maxHp * T('mend').hpRate)));
       e.hp += n;
       if (seenAt(this, e.tx, e.ty)) { this.fx({ type: 'damage', x: this.body(e).x, y: this.head(e).y, text: `+${n}`, style: 'heal' }); rise(this, e.tx, e.ty, z.color, { count: 6 }); }
     }
     if (z.owner !== e.id) return;   // 重ねている子：傷がふさがるのは、それぞれ。ほかは、蜜室で 1 回だけ
     if (z.traits.includes('heat')) {
-      this.addDensity?.(T.heat.density);
+      this.addDensity?.(T('heat').density);
       this.fx({ type: 'cloud', from: { x: hb.x, y: hb.y - 10 }, colors: [z.color, '#ffd6ec'], count: 6, r: [14, 40], life: 1.1, alpha: 0.3 });
     }
     if (z.traits.includes('gather')) {
-      const list = (this.spills?.() ?? []).filter((s) => !this.spillLocked?.(s) && chebyshev(z.cx, z.cy, s.x, s.y) <= z.r).slice(0, T.gather.max);
+      const list = (this.spills?.() ?? []).filter((s) => !this.spillLocked?.(s) && chebyshev(z.cx, z.cy, s.x, s.y) <= z.r).slice(0, T('gather').max);
       for (const s of list) this.spillPick(e, s);
     }
-    if (z.traits.includes('crowd') && (turn - z.born) % T.crowd.every === 0) {
-      const list = this.exp.units.filter((u) => u !== e && u.id !== guestOf(z)?.id && u.kind === 'enemy' && u.hp > 0 && !u.dormant && !u.caged && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= T.crowd.r && !u.lured).slice(0, 3);
+    if (z.traits.includes('crowd') && (turn - z.born) % T('crowd').every === 0) {
+      const list = this.exp.units.filter((u) => u !== e && u.id !== guestOf(z)?.id && u.kind === 'enemy' && u.hp > 0 && !u.dormant && !u.caged && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= T('crowd').r && !u.lured).slice(0, 3);
       for (const u of list) { u.lured = true; u.noticed = true; if (seenAt(this, u.tx, u.ty)) thread(this, this.upAt(e, 46), this.upAt(u, 46), z.color, 0, 0.8); }
       if (list.length) this.callOutFx?.(e, list, { word: null, reply: false });
     }
@@ -415,22 +435,31 @@ export const girlDomainMethods = {
   /** 吸う量の倍率（combatGirls.girlUnitMul から） */
   domainPower(u) {
     const z = u ? this.domainOn(u) : null;
-    if (z) return z.dice?.mul ?? cfg(this).power;   // 賽の目のある蜜室：出た目が、そのまま倍率
+    if (z) return (z.dice?.mul ?? cfg(this).power) + ((z.owner === u.id ? z.spec : z.guest?.spec)?.power ?? 0);   // 賽の目のある蜜室：出た目が、そのまま倍率。間取りの奥の分は、足す
     const h = u?.kind === 'enemy' ? this.heroGirlDomain() : null;   // まわりの子（crowd）：主人公と同じ蜜室の中にいるあいだ
-    return h && h.owner !== u.id && h.traits.includes('crowd') && inside(h, u) && this.domainOn(alive(this, h.owner)) ? cfg(this).traits.crowd.mul : 1;
+    return h && h.owner !== u.id && h.traits.includes('crowd') && inside(h, u) && this.domainOn(alive(this, h.owner)) ? this.domainNum(h, 'crowd').mul : 1;
   },
   /** 主人公の攻撃の通りやすさ（combatGirls.girlDefendMod から）：外からは、効きにくい */
-  domainGuard(target) { return this.domainVeiled(target) ? cfg(this).veil : this.domainHas(target, 'guard') ? cfg(this).traits.guard.mul : 1; },
+  domainGuard(target) {
+    if (this.domainVeiled(target)) return this.domainOf(target).spec?.veil ?? cfg(this).veil;
+    const z = this.domainOn(target);
+    return z?.traits.includes('guard') ? this.domainNum(z, 'guard').mul : 1;
+  },
   /** 蜜室の中の子を、主人公が外からねらっているか */
   domainVeiled(u) { const z = this.domainOf(u); return Boolean(z) && !z.ending && inside(z, u) && !inside(z, this.exp.hero); },
   /** 技の射程（enemy/intents.js の skillRangeOf から） */
   domainRange(e, r) {
     const z = this.domainOn(e);
     if (!z) return r;
-    return r >= 2 ? Math.max(r, z.r * 2) : z.traits.includes('reach') ? r + cfg(this).traits.reach.add : r;
+    return r >= 2 ? Math.max(r, z.r * 2) : z.traits.includes('reach') ? r + this.domainNum(z, 'reach').add : r;
   },
   /** ほどくのに要る力（combatBind.getRequiredClicks から） */
-  domainHold(binders) { return binders.some((b) => this.domainHas(b.unit, 'hold')) ? cfg(this).traits.hold.mul : 1; },
+  domainHold(binders) {
+    const z = binders.map((b) => this.domainOn(b.unit)).find((d) => d?.traits.includes('hold'));
+    return z ? this.domainNum(z, 'hold').mul : 1;
+  },
+  /** 技が深く決まる（フラッシュバック）確率の上乗せ（enemy/useSkill.js の skillCrit から）：「技を、よけられない」が育つと */
+  domainCrit(e) { const z = this.domainOn(e); return z?.traits.includes('sure') ? this.domainNum(z, 'sure').crit : 0; },
 
   /** 離れて触れる技（reach）：床から伸びる光で、どうして届いたかを見せる */
   domainReachFx(e, skillId) {

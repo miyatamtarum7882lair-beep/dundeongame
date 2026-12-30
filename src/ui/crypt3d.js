@@ -14,6 +14,8 @@ import { TILE } from '../dungeon/tiles.js';
 import { torchAt } from './stone/walls.js';
 import { domainCovers } from './domain/cover.js';
 import { SHADE01 } from './stone/gpu.js';
+import { swayAt } from './life/where.js';
+import { winSky } from './atmosphere.js';   // 小窓の向こうの空も、その階の時刻（2026-12-31：前は、いつも桃色の夕焼けだった）
 
 const PH = 212;   // 飾りを貼る高さ（ワールドの量）。天井の高い広間でも、下から PH まで。2026-12-15：176 → 212（壁を人より高くした：balance persp.dungeonWallH）
 const OFF = PH - 176;   // 176 の高さで描いた飾りを、床からの高さはそのままに、下へずらす量（旗と小窓は除く：旗は上から吊る・小窓は、人の頭より高い所）
@@ -302,7 +304,7 @@ function paintWindow(g, T, v) {
   // 窓の奥
   g.save(); hole(0); g.clip();
   const sky = g.createLinearGradient(0, cy - 17, 0, cy + 17);
-  sky.addColorStop(0, '#2c1240'); sky.addColorStop(0.6, '#7a2c68'); sky.addColorStop(1, '#d868a8');
+  sky.addColorStop(0, winSky.sky[0]); sky.addColorStop(0.55, winSky.sky[1]); sky.addColorStop(1, winSky.sky[2]);
   g.fillStyle = sky; g.fillRect(cx - 20, cy - 20, 40, 40);
   g.fillStyle = 'rgba(8,2,16,0.55)'; g.fillRect(cx - 20, cy - 20, 40, 8);   // 上のふちの影
   // 縦の格子と、横の帯
@@ -373,9 +375,14 @@ function paintRelief(g, T, v) {
   g.fillStyle = 'rgba(255,110,180,0.22)'; g.fillRect(x0 + 4, y0 + 4, w - 8, h - 8);
 }
 const PAINT = { banner: paintBanner, alcove: paintAlcove, chains: paintChains, crystal: paintCrystal, window: paintWindow, ivy: paintIvy, relief: paintRelief };
+/** ゆれる飾り（下のはしだけ。2026-12-31。幅と速さは data/mapLife.js の sway）。水晶・浮き彫り・小窓・窪みは動かない */
+const SWAYS = { banner: 1, ivy: 0.7, chains: 0.8 };
 const VARS = { banner: 3, alcove: 2, chains: 2, crystal: 2, window: 2, ivy: 4, relief: 3 };
+const keyOf = (kind, v, T) => `crypt:${kind}:${v}:${T}${kind === 'window' ? `:${winSky.id}` : ''}`;
+/** 小窓からさす光の色：空の、いちばん下の色を明るく */
+const skyGlow = () => { const c = winSky.sky[2]; return [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.55 + 255 * 0.45)).join(','); };
 function propImg(kind, v, T) {
-  return art(`crypt:${kind}:${v}:${T}`, T, PH, (g) => {
+  return art(keyOf(kind, v, T), T, PH, (g) => {
     g.save();
     if (kind !== 'banner' && kind !== 'window') g.translate(0, OFF);
     PAINT[kind](g, T, v);
@@ -426,6 +433,7 @@ function drawSideProp(g, map, x, y, T, P, cam, dir, { alpha = 1, dim = false, ti
   const img = propImg(kind, v, T);
   const sx = (dir < 0 ? x * T : (x + 1) * T) - cam.x + (dir < 0 ? -0.5 : 0.5);
   const ya = y * T - cam.y; const yb = ya + T;
+  const sw = SWAYS[kind] ? swayAt(map, x * 2 + dir, y, time, SWAYS[kind]) : 0;
   if (glSceneActive()) {
     const k = SHADE01(SIDE_K); const kd = dim ? SHADE01(0.55) : [1, 1, 1];
     const c = [k[0] * kd[0], k[1] * kd[1], k[2] * kd[2], alpha];
@@ -434,10 +442,10 @@ function drawSideProp(g, map, x, y, T, P, cam, dir, { alpha = 1, dim = false, ti
       const y0 = ya + (T * j) / n; const y1 = ya + (T * (j + 1)) / n;
       const u0 = dir < 0 ? (img.width * j) / n : img.width * (1 - j / n);
       const u1 = dir < 0 ? (img.width * (j + 1)) / n : img.width * (1 - (j + 1) / n);
-      glQuad(img, P.ground(sx, y0, PH), P.ground(sx, y1, PH), P.ground(sx, y1, 0), P.ground(sx, y0, 0), u0, 0, u1, img.height, c);
+      glQuad(img, P.ground(sx, y0, PH), P.ground(sx, y1, PH), P.ground(sx, y1 + sw, 0), P.ground(sx, y0 + sw, 0), u0, 0, u1, img.height, c);
     }
   } else {
-    const key = `crypt:${kind}:${v}:${T}`;
+    const key = keyOf(kind, v, T);
     let im = dimImg(img, key, SIDE_K);
     if (dim) im = dimImg(im, key + ':s', 0.55);
     g.save();
@@ -448,10 +456,34 @@ function drawSideProp(g, map, x, y, T, P, cam, dir, { alpha = 1, dim = false, ti
   if (dim || (kind !== 'alcove' && kind !== 'crystal')) return;
   const q = P.ground(sx, ya + T / 2, kind === 'alcove' ? 30 : 48);
   const R = (kind === 'alcove' ? 18 : 26) * q.s;
-  const a = kind === 'alcove' ? 0.4 + 0.1 * Math.sin(time * 9 + y) : 0.3 + 0.15 * Math.sin(time * 1.6 + y * 0.7);
+  const a = kind === 'alcove' ? 0.4 + 0.05 * Math.sin(time * 2.6 + y) : 0.3 + 0.1 * Math.sin(time * 1.1 + y * 0.7);
   const gi = glowImg(kind === 'alcove' ? '255,190,140' : '255,120,200');
   if (glSceneActive()) glQuad(gi, { x: q.x - R, y: q.y - R }, { x: q.x + R, y: q.y - R }, { x: q.x + R, y: q.y + R }, { x: q.x - R, y: q.y + R }, 0, 0, gi.width, gi.height, [1, 1, 1, a * alpha], 'add');
   else { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * alpha; g.drawImage(gi, q.x - R, q.y - R, R * 2, R * 2); g.restore(); }
+}
+/**
+ * 雨の日の小窓（2026-12-31。牢獄）：窓の中に、ななめの細い雨。窓の下の壁に、ぬれた筋と、それを伝って落ちる光るしずく（6〜10 秒で床へ）
+ *   外の雨の音が、窓から聞こえるように見せる
+ */
+function rainyWindow(g, P, x0, y1, T, time, seed, a) {
+  const gl = glSceneActive(), at = (dx, h) => P.ground(x0 + T / 2 + dx, y1 + 0.4, h);
+  const bar = (dx0, h0, dx1, h1, w, rgb, k) => {   // 上から下へ、細い帯
+    const p = at(dx0, h0), q = at(dx1, h1), hw = (w * p.s) / 2;
+    if (gl) glQuad(null, { x: p.x - hw, y: p.y }, { x: p.x + hw, y: p.y }, { x: q.x + hw, y: q.y }, { x: q.x - hw, y: q.y }, 0, 0, 0, 0, [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, k * a]);
+    else { g.save(); g.globalAlpha *= k * a; g.strokeStyle = `rgb(${rgb.join(',')})`; g.lineWidth = hw * 2; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.restore(); }
+  };
+  const H = PH - WIN_Y;
+  for (let k = 0; k < 6; k++) {
+    const u = (time * (1.5 + 0.5 * tileHash(k, seed, 9761)) + tileHash(seed, k, 9762)) % 1, dx = -11 + 22 * tileHash(k, seed + Math.floor(time * 1.5), 9763);
+    bar(dx + 2, H + 13 - 24 * u, dx, H + 6 - 24 * u, 1, [206, 220, 250], 0.55);
+  }
+  for (let k = 0; k < 2; k++) {
+    const dx = (k ? 9 : -8) + 5 * (tileHash(seed, k, 9764) - 0.5), len = 62 + 26 * tileHash(k, seed, 9765), top = H - 26;
+    bar(dx, top, dx + 1, top - len, 5, [16, 12, 30], 0.3);
+    bar(dx - 1.5, top, dx - 0.5, top - len, 1, [190, 206, 240], 0.2);
+    const per = 6 + 4 * tileHash(seed, k + 4, 9766), u = ((time + 9 * tileHash(k, seed, 9767)) % per) / per, h = top - (top - 2) * u ** 1.4;
+    bar(dx + Math.sin(h * 0.12) * 1.2, h + 4, dx + Math.sin(h * 0.12) * 1.2, h, 2.2, [226, 236, 255], 0.85);
+  }
 }
 function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time = 0 }) {
   const kind = domainCovers(map, x, y) ? null : cryptPropAt(map, x, y);
@@ -460,7 +492,8 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
   const img = propImg(kind, v, T);
   const x0 = x * T - cam.x;
   const y1 = (y + 1) * T - cam.y + 0.5;   // 面の、ほんの少し手前
-  const tl = P.ground(x0, y1, PH), tr = P.ground(x0 + T, y1, PH), br = P.ground(x0 + T, y1, 0), bl = P.ground(x0, y1, 0);
+  const sw = SWAYS[kind] ? swayAt(map, x, y, time, SWAYS[kind]) : 0;
+  const tl = P.ground(x0, y1, PH), tr = P.ground(x0 + T, y1, PH), br = P.ground(x0 + T + sw, y1, 0), bl = P.ground(x0 + sw, y1, 0);
   if (tl.s <= 0) return;
   const gl = glSceneActive();
   if (gl) {
@@ -469,14 +502,15 @@ function drawFrontProp(g, map, x, y, T, P, cam, { alpha = 1, dim = false, time =
   } else {
     g.save();
     if (alpha < 1) g.globalAlpha = alpha;
-    P.board(g, dim ? dimImg(img, `crypt:${kind}:${v}:${T}`) : img, x0, x0 + T, y1, PH);
+    P.board(g, dim ? dimImg(img, keyOf(kind, v, T)) : img, x0, x0 + T, y1, PH);
     g.restore();
   }
+  if (kind === 'window' && winSky.rain) rainyWindow(g, P, x0, y1, T, time, x * 7 + y, (dim ? 0.5 : 1) * alpha);
   if (dim) return;
   // ゆらめく光（窪みのろうそく・水晶の脈・小窓の明かり）
-  const lights = kind === 'alcove' ? [[T / 2, OFF + 70 + 72 - 26, 22, '255,190,140', 0.5 + 0.12 * Math.sin(time * 9 + x) + 0.08 * Math.sin(time * 14.7 + y)]]
-    : kind === 'crystal' ? [[T / 2 + (v % 2 ? -4 : 5), OFF + 128 - 18, 30, '255,120,200', 0.4 + 0.2 * Math.sin(time * 1.6 + x * 0.7)]]
-    : kind === 'window' ? [[T / 2, WIN_Y, 26, '255,150,205', 0.26 + 0.06 * Math.sin(time * 1.1 + x)]]
+  const lights = kind === 'alcove' ? [[T / 2, OFF + 70 + 72 - 26, 22, '255,190,140', 0.5 + 0.06 * Math.sin(time * 2.6 + x) + 0.04 * Math.sin(time * 4.3 + y)]]
+    : kind === 'crystal' ? [[T / 2 + (v % 2 ? -4 : 5), OFF + 128 - 18, 30, '255,120,200', 0.4 + 0.12 * Math.sin(time * 1.1 + x * 0.7)]]
+    : kind === 'window' ? [[T / 2, WIN_Y, 26, skyGlow(), 0.26 + 0.06 * Math.sin(time * 1.1 + x)]]
     : null;
   if (!lights) return;
   for (const [lx, ly, lr, col, a] of lights) {
@@ -500,7 +534,7 @@ export function drawCryptPools(g, map, x0, x1, y0, y1, T, time) {
       if (kind !== 'alcove' && kind !== 'crystal') continue;
       const vis = map.visible[i] ? 1 : 0.4;
       const col = kind === 'alcove' ? '255,170,130' : '255,110,190';
-      const f = kind === 'alcove' ? 1 + 0.06 * Math.sin(time * 9 + x) : 1 + 0.1 * Math.sin(time * 1.6 + x * 0.7);
+      const f = kind === 'alcove' ? 1 + 0.03 * Math.sin(time * 2.6 + x) : 1 + 0.06 * Math.sin(time * 1.1 + x * 0.7);
       const cx = x * T + T / 2; const cy = (y + 1) * T + T * 0.2;
       const R = T * 1.8 * f;
       const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R);

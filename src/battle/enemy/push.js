@@ -1,7 +1,7 @@
 // File: src/battle/enemy/push.js
 // 敵の技が、体を動かす・床に置く：押し出し・引き寄せ・罠・こぼれた経験値
 import { climbOk, reachOk } from '../../dungeon/levels.js';
-import { chebyshev } from '../../dungeon/gridMath.js';
+import { chebyshev, slideStep } from '../../dungeon/gridMath.js';
 import { clamp } from '../../core/util.js';
 import { CONDITIONS, PERMANENT_STAGE_NAMES, STAGE5_NAMES, condStageLabel, STATUSES } from '../../data/conditioning.js';
 import { sceneLineFor } from '../../data/enemyDialogue.js';
@@ -20,11 +20,10 @@ export const enemyPushMethods = {
     const from = this.body(hero);
     let moved = 0;
     for (let i = 0; i < n; i++) {
-      const x = hero.tx + dx;
-      const y = hero.ty + dy;
-      if (!this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y)) break;
-      if (!climbOk(this.exp.map, hero.tx, hero.ty, x, y)) break;   // 2026-12-12：段差の上へは、押し飛ばさない（下へは落ちる）
-      hero.moveTo(x, y);
+      const map = this.exp.map;
+      const to = slideStep((x, y) => map.isWalkable(x, y), (x, y) => !this.exp.unitAt(x, y) && climbOk(map, hero.tx, hero.ty, x, y), hero.tx, hero.ty, dx, dy);   // 2026-12-12：段差の上へは、押し飛ばさない（下へは落ちる）
+      if (!to) break;
+      hero.moveTo(to.x, to.y);
       moved += 1;
     }
     hero.setDir(-dx, -dy);
@@ -73,7 +72,7 @@ export const enemyPushMethods = {
         const x = hero.tx + dx;
         const y = hero.ty + dy;
         if ((!dx && !dy) || !this.exp.map.isWalkable(x, y) || this.exp.unitAt(x, y)) continue;
-        if (traps.some((t) => t.x === x && t.y === y)) continue;
+        if (traps.some((t) => t.x === x && t.y === y) || this.exp.fixtureAt?.(x, y)) continue;
         cells.push({ x, y });
       }
     }

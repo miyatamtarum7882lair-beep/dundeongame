@@ -1,7 +1,7 @@
 // File: src/ui/view/lights.js
 // DungeonView のメソッド：明かり（暗い所と灯り）・シャンデリア・階段の光
 import { viewZoom } from '../viewZoom.js';
-import { liftAt, levelH, levelAt, stairAt, hasLevels } from '../../dungeon/levels.js';
+import { liftAt, levelH, levelAt, stairAt, hasLevels, inUnder } from '../../dungeon/levels.js';
 import { persp } from '../perspective.js';
 import { shrineWallAt, shrineRooms, shrineRoomAt } from '../shrine3d.js';
 import { manorNoTorch } from '../manor3d.js';
@@ -10,6 +10,9 @@ import { voidLights } from '../voidScenery.js';
 import { spanAt } from '../span3d.js';
 import { chasmAt } from '../stage1Craft.js';
 import { campLights } from '../lampSources.js';
+import { throneLights } from '../throne3d.js';
+import { hearthLights } from '../fireplace3d.js';
+import { drumLights } from '../life/drum.js';
 import { windowLights } from '../windowLight.js';
 import { deskLampSpot } from '../library3d.js';
 import { roomsOfKind } from '../room3dKit.js';
@@ -27,7 +30,28 @@ import { shaftLights } from '../realism/shafts.js';
 import { underLampLights, waterLights } from '../realism/mirrors.js';
 import { torchAt } from '../stone/walls.js';
 import { drawStairwellPersp } from '../stone/gpu.js';
+import { meltLayer } from '../meltLayer.js';
 import { domainCovers } from '../domain/cover.js';
+import { isAcademy } from '../academy3d.js';
+import { frontWall } from '../academy/rooms.js';
+
+/** ワールドの点（高さ h）が、手前の背の高い壁に隠れる度合い（0〜1）：溶けている壁は、溶けたぶんだけ透ける。H：壁の高さ（2026-12-31。学園の窓の光） */
+function wallCover(map, T, H, camX, camY, wx, wy, h) {
+  const q = persp.ground(wx - camX, wy - camY, h);
+  let keep = 1;
+  for (let y = Math.floor(wy / T + 0.02), n = 0; n < 14 && y < map.h; y++, n++) {
+    const a = persp.ground(0, y * T - camY, H), x = Math.floor(((q.x - a.x) / a.s + camX) / T);   // その行で、視線が通るマス
+    if (q.y < a.y) break;   // ここから手前の壁は、もう低くて届かない
+    if (x < 0 || x >= map.w) continue;
+    const i = y * map.w + x;
+    if (map.tiles[i] !== TILE.WALL || (map.deco[i] && map.deco[i] !== DECO.BBOARD) || q.y > persp.ground(0, (y + 1) * T - camY, 0).y) continue;
+    keep *= 1 - meltAt(q.x, q.y, y, 0);
+  }
+  return 1 - keep;
+}
+
+/** 学園の灯りが見えない度合い：手前の壁に隠れた所と、主人公より手前の、無地にした壁の窓・貼り紙（bare。ui/academy/rooms.js の frontWall） */
+export const academyCover = (map, T, H, camX, camY, hero) => (wx, wy, h, bare = true) => Math.max(h && bare ? frontWall(Math.round(wy / T) - 1, hero) : 0, wallCover(map, T, H, camX, camY, wx, wy, h));
 
 /** キャラの手もとの明かりの要る度合い（0〜1）：まわりが暗いほど要る（2026-12-24） */
 const lightNeed = (A, cellarK) => { const m = (A.amb[0] + A.amb[1] + A.amb[2]) / 3; return Math.max(cellarK, A.indoor ? 0.75 : 0.08, Math.min(1, (214 - m) / 52)); };
@@ -56,6 +80,7 @@ function chandeliersOf(map, towers, PC) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (map.inBounds(cx + dx, cy + dy)) m = Math.max(m, levelAt(map, cx + dx, cy + dy));
     return m * RH;
   };
+  if (map.mansionLook === 'garden' || map.mansionLook === 'shrine') { chandelierCache.set(map, list); return list; }   // 屋根の無い中庭（2026-12-31：夜空から下がっていた）
   for (const hl of map.halls ?? []) if (!high(hl.cx, hl.cy, 7)) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   // 淫魔城の吹き抜け（2026-12-08）：上の階の天井から、吹き抜けを貫いて吊る大シャンデリア。
   //   下の階からは高く（天井の無い広間の、はるか上）、上の階からは、回廊の床より少し下（穴の中に下がっている）に見える
@@ -77,6 +102,19 @@ function chandeliersOf(map, towers, PC) {
     if (cx < 0 || cy < 0 || cx >= map.w || cy >= map.h || map.tiles[cy * map.w + cx] === TILE.WALL) continue;
     if (list.some((o) => Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 5) || high(cx, cy, Math.ceil(Math.max(r.w, r.h) / 2))) continue;   // 部屋の中に塔・橋があれば吊らない
     list.push({ cx, cy, hall: false, H: (WH) => Math.min(WH * 1.08, 210) });
+  }
+  // ボスの席の前（2026-12-31）：まん中に吊ると、手前から見たときに、輪がボスの顔と名札に重なる。道の左右に 1 つずつ、分けて吊る
+  const S = map.bossSpot;
+  if (S) {
+    const front = list.filter((c) => !c.atrium && Math.abs(c.cx - S.x) <= 3 && c.cy - S.y >= -2 && c.cy - S.y <= 9);
+    if (front.length) {
+      list = list.filter((c) => !front.includes(c));
+      const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (map.tileAt(x + dx, y + dy) !== TILE.FLOOR) return false; return true; };
+      for (const s of [-1, 1]) {
+        const at = [5, 6, 4, 7].flatMap((dx) => [4, 3, 5, 2, 6].map((dy) => ({ x: S.x + s * dx, y: S.y + dy }))).find((q) => clear(q.x, q.y));
+        if (at) list.push({ cx: at.x, cy: at.y, hall: front[0].hall, H: front[0].H });
+      }
+    }
   }
   for (const c of list) if (!c.atrium) c.up = base(c.cx, c.cy);
   chandelierCache.set(map, list);
@@ -100,11 +138,16 @@ export const lightMethods = {
   },
 
   /** 屋敷の高窓の月明かり */
-  windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k }) {
+  windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k, camX = 0, camYt = 0 }) {
     // 屋敷の高窓（2026-12-08。dungeon/mansionRooms.mansionFloorDecor）：窓の手前の床に、青白い月の光
     const mw = this._atmos ? null : exp?.mansion?.decor?.windows;   // 2026-12-24：窓の光は windowLights が、時刻の色で
     if (map.camp && this._atmos) for (const L of campLights(map, { T, at, k, time })) out.push(L);   // 拠点の浮島：星の火・三日月の灯り・夢の門（2026-12-24・28）
-    if (this._wins) for (const L of windowLights(map, this._atmos, this._wins, { T, xa, xb, ya, yb, at, k })) out.push(L);
+    const seen = exp?.base && exp.baseRoom === 'gallery' ? exp.baseFacing() : null;   // 面影の間：向いている立ち姿に、上からのやわらかい光（2026-12-31）
+    if (seen?.kind === 'statue') for (const [h, r, ry, i, glow] of [[0, 1.2, 0.8, 0.55, 0.08], [64, 1.1, 1.9, 0.5, 0.05]]) {
+      const q = at((seen.tx + 0.5) * T, (seen.ty + 0.8) * T, h);
+      out.push({ x: q.x, y: q.y, r: T * r * q.s * k, ry: T * ry * q.s * k, i, col: '255,226,238', glow });
+    }
+    if (this._wins) for (const L of windowLights(map, this._atmos, this._wins, { T, xa, xb, ya, yb, at, k, ...(isAcademy(map.terrain) && { cover: academyCover(map, T, (this.B.render.persp.cityWallH ?? 236) * 0.85, camX, camYt, this.heroPos) }) })) out.push(L);
     if (mw?.size) for (const wi of mw) {
       const x = wi % map.w; const y = Math.floor(wi / map.w);
       if (x < xa - 2 || x > xb + 2 || y < ya - 2 || y > yb + 1 || !map.explored[wi]) continue;
@@ -155,9 +198,11 @@ export const lightMethods = {
         const dim = map.visible[i] ? 1 : 0.6;
         const L = deskLampSpot(x, y, T);
         const f = at(x * T + T / 2, y * T + T / 2);
-        out.push({ x: f.x, y: f.y, r: T * 3.4 * f.s * k, ry: T * 2.0 * f.s * k, i: 1 * dim, col: '255,200,130', glow: 0.16 * dim });
+        let run = 0;
+        while (x - run > 0 && map.deco[i - run - 1] === DECO.DESK) run++;
+        if (run % 3 === (map.deco[i - run + 1] === DECO.DESK ? 1 : 0)) out.push({ x: f.x, y: f.y, r: T * 3.4 * f.s * k, ry: T * 2.0 * f.s * k, i: 1 * dim, col: '255,200,130', glow: 0.16 * dim });   // 並んだ机は、3 つで 1 つの光（2026-12-31：重なって、床が白く飛んでいた）
         const w = at(L.wx, L.wy, L.h);
-        out.push({ x: w.x, y: w.y, r: T * 1.4 * w.s * k, i: 0.85 * dim, col: '255,220,160', glow: 0.24 * dim });
+        out.push({ x: w.x, y: w.y, r: T * 1.4 * w.s * k, i: 0.7 * dim, col: '255,220,160', glow: 0.14 * dim });
       }
     }
     for (const r of roomsOfKind(exp, 'library')) {
@@ -234,6 +279,11 @@ export const lightMethods = {
     // 厨房（2026-12-03）：かまどの火の灯・部屋の暖かい白。洗濯場：窓からの昼の光
     // 研究室（2026-12-03）：大釜の火・魔法陣の光・うすい紫。時計塔：琥珀色の灯と、柱時計の文字盤
     // 肖像画の回廊（2026-12-03）：額ごとの、上からの絵の灯。メイドの寮：あたたかい桃色の灯
+    const gc = exp.mansion?.gclock;   // 玄関の広間・肖像画の回廊の柱時計（2026-12-31）：文字盤の灯り
+    if (gc && map.explored[gc.y * map.w + gc.x] && gc.x >= xa - 2 && gc.x <= xb + 2 && gc.y >= ya - 2 && gc.y <= yb + 1) {
+      const w = at(gc.x * T + T / 2, gc.y * T + T / 2 + 6, GCLOCK_FACE_H), dim = map.visible[gc.y * map.w + gc.x] ? 1 : 0.6;
+      out.push({ x: w.x, y: w.y, r: T * w.s * k, i: 0.6 * dim, col: '255,220,160', glow: 0.18 * dim });
+    }
     for (const kind of ['music', 'dining', 'kitchen', 'laundry', 'lab', 'clock', 'portrait', 'dorm', 'punish']) for (const r of roomsOfKind(exp, kind)) {
       if (r.y + r.h < ya - 2 || r.y > yb + 2 || r.x + r.w < xa - 4 || r.x > xb + 4) continue;
       if (!map.explored[(r.y + (r.h >> 1)) * map.w + r.x + (r.w >> 1)]) continue;
@@ -305,30 +355,47 @@ export const lightMethods = {
   lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, WH, time) {
     const T = this.B.tile.size;
     const out = [];
-    const at = (wx, wy, h = 0) => viewZoom.zoomOnly(persp.ground(wx - camX, wy - camYt, h));
+    // 奥の端の数行の灯りは、壁や床と同じに、もやへ消える（2026-12-31：屋敷の屋根の上に空が入って、端の灯りが、もやに重なって白く飛んでいた）
+    //   at で決めた場所の行を覚えておいて、そのあとに足す灯りを弱くする。返す前に、ふつうの並びへ戻す
+    //   空の近く（地平の上と、すぐ下）では、空の明るさのぶんも弱く（明るい夕空の前のシャンデリアが、白い玉になっていた）
+    const cut = this._farFade ?? (() => 1), fog = this._farFog ?? (() => 0), fade = (y) => cut(y) * (1 - fog(y)), sky = this._skyline;
+    let row = null;
+    const at = (wx, wy, h = 0) => { row = wy / T - 0.5; return viewZoom.zoomOnly(persp.ground(wx - camX, wy - camYt, h)); };
+    out.push = (L) => {
+      const f = (row == null ? 1 : fade(row)) * (sky ? 1 - 0.8 * sky.lum * Math.max(0, Math.min(1, 1 - (L.y - sky.y) / (T * 2.4))) : 1);
+      if (f > 0.02) Array.prototype.push.call(out, f < 1 ? Object.assign(L, { i: L.i * f, glow: (L.glow ?? 0) * f }) : L);
+      return out.length;
+    };
     const k = viewZoom.k;
     const noTorch = map.dcfg?.layout === 'district' || map.stageId === 'meadow' || map.look === 'isle';   // 街・草原・拠点の浮島には、壁の燭台は無い
+    const surf = 1 - Math.max(0, Math.min(1, this.cellarK ?? 0));   // 地上の灯りの効き（地下に下りるほど 0。2026-12-31：前は、地下の床を、真上の部屋の燭台が照らしていた）
+    const surfDim = (from) => { for (let j = from; j < out.length; j++) { out[j].i *= surf; out[j].glow = (out[j].glow ?? 0) * surf; } if (surf <= 0.01) out.length = from; };
+    const RHt = levelH(map, this.B.render.persp);
     const tCol = this._atmos?.torch ?? '255,140,200';   // 燭台の光の色（マップごと。2026-12-24）
     for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
       for (let x = Math.max(0, xa - 2); x <= Math.min(map.w - 1, xb + 2); x++) {
         const i = y * map.w + x;
         if (noTorch || !map.explored[i] || !torchAt(map, x, y) || shrineWallAt(exp, map, x, y) || manorNoTorch(exp, map, x, y)) continue;   // 狐の社の土塀には、燭台が無い（2026-12-03）。屋敷の窓・扉の上も（2026-12-08）
-        const flick = 1 + 0.06 * Math.sin(time * 9 + x * 31 + y) + 0.04 * Math.sin(time * 15.3 + x * 7);
+        const low = map.height?.[i] < 0 ? map.height[i] * RHt : 0, reach = low && inUnder(map, x, y) ? 1 - surf : surf;   // 地下の仕切りの燭台は、地下の高さで、地下にいるときだけ（2026-12-31）
+        if (reach <= 0.01) continue;
+        const flick = 1 + 0.045 * Math.sin(time * 2.9 + x * 31 + y) + 0.025 * Math.sin(time * 4.7 + x * 7);   // 2026-12-31：ゆっくり（前は、床の明かりが細かくふるえていた）
         const mt = persp.ground(x * T + T / 2 - camX, (y + 1) * T - camYt, Math.min(WH * 0.6, 110));
         const melt = meltAt(mt.x, mt.y, y, 0);   // 2026-12-24：主人公の手前で溶けている壁の燭台は、光も弱く（光だけが宙に浮かない）
-        const dim = (map.visible[i] ? 1 : 0.6) * melt;
-        const dimF = (map.visible[i] ? 1 : 0.6) * (0.45 + 0.55 * melt);
-        const f = at(x * T + T / 2, (y + 1) * T + T * 0.6);   // 床の光だまり
+        const dim = (map.visible[i] ? 1 : 0.6) * melt * reach;
+        const dimF = (map.visible[i] ? 1 : 0.6) * (0.45 + 0.55 * melt) * reach;
+        const f = at(x * T + T / 2, (y + 1) * T + T * 0.6, low);   // 床の光だまり
         out.push({ x: f.x, y: f.y, r: T * 3.0 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.95 * dimF, col: tCol, glow: 0.16 * dimF });
-        const w = at(x * T + T / 2, (y + 1) * T, Math.min(WH * 0.6, 110));   // 燭台のまわりの壁
+        const w = at(x * T + T / 2, (y + 1) * T, Math.min(WH * 0.6, 110) + low);   // 燭台のまわりの壁
         out.push({ x: w.x, y: w.y, r: T * 1.7 * w.s * k * flick, i: 0.9 * dim, col: tCol, glow: 0.2 * dim });
       }
     }
     // 2026-12-10：景色の灯（水晶・篝火・ろうそく。ui/voidScenery.js）・橋の親柱の灯・裂け目の底の光
-    for (const L of voidLights) { const q = viewZoom.zoomOnly(L); out.push({ x: q.x, y: q.y, r: L.r * k, i: L.i, col: L.col, glow: L.glow }); }
+    row = null;
+    if (surf > 0.01) for (const L of voidLights) { const q = viewZoom.zoomOnly(L); out.push({ x: q.x, y: q.y, r: L.r * k, i: L.i, col: L.col, glow: L.glow }); }
     if (this._real && (this.cellarK ?? 0) >= 0.5) for (const L of waterLights(map, this._real, T, xa, xb, ya, yb, at, k, levelH(map, this.B.render.persp))) out.push(L);
     if (this._real?.lamp && (this.cellarK ?? 0) >= 0.5) for (const L of underLampLights(map, this._real, T, xa, xb, ya, yb, at, k, levelH(map, this.B.render.persp), time)) out.push(L);   // 街の地下の吊り灯（2026-12-18）   // 地下の水面の明かり（2026-12-18）
     if (this._real) for (const L of shaftLights(map, this._real, T, xa, xb, ya, yb, at, k, WH, (this.cellarK ?? 0) >= 0.5, levelH(map, this.B.render.persp))) out.push(L);   // 光の差しこみ（2026-12-17。地下は格子から：2026-12-18）
+    const n1 = out.length;
     if (map.height) {
       const RHl = levelH(map, this.B.render.persp);
       for (let y = Math.max(0, ya - 1); y <= Math.min(map.h - 1, yb + 1); y++) for (let x = Math.max(0, xa - 1); x <= Math.min(map.w - 1, xb + 1); x++) {
@@ -351,7 +418,9 @@ export const lightMethods = {
         }
       }
     }
-    this.windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k });
+    this.windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k, camX, camYt });
+    throneLights(map, { T, at, k, time, out });
+    if (surf > 0.01) { const n2 = out.length; hearthLights(map, { T, xa, xb, ya, yb, at, k, time, out }); drumLights(map, { T, xa, xb, ya, yb, at, k, time, out }); surfDim(n2); }
     this.shrineLights({ map, exp, xa, xb, ya, yb, time, T, out, at, k });
     this.libraryLights({ map, exp, xa, xb, ya, yb, T, out, at, k });
     this.bathLights({ map, exp, xa, xb, ya, yb, time, T, out, at, k });
@@ -385,6 +454,7 @@ export const lightMethods = {
       const ry = Math.abs(at((r.x + r.w / 2) * T, (r.y + r.h - 2) * T).y - at((r.x + r.w / 2) * T, (r.y + 2) * T).y) * 0.62 + 1;
       out.push({ x: m.x, y: m.y, r: R, ry: Math.max(ry, R * 0.3), i: 0.8, col: '255,185,220', glow: 0.08 });
     }
+    surfDim(n1);
     this.domainLights(out, { T, at, k });   // 女の子の蜜室（2026-12-30。ui/domain/layer.js）
     // 主人公の手もと（小さな明かり。足もとが見えるくらい）
     if (exp.hero) {
@@ -396,10 +466,11 @@ export const lightMethods = {
         const ck3 = this.cellarK ?? 0;
         const out2 = At.outdoor && ck3 < 0.5;
         const need = lightNeed(At, ck3);   // 明るい時刻（西日・朝）の外では、手もとの明かりは要らない（白い丸に見えてしまう）
-        out.push({ x: h.x, y: h.y - T * 0.3 * h.s * k, r: T * 2.9 * h.s * k, ry: T * 2.0 * h.s * k, i: (out2 ? 0.13 : 0.5) * need, col: '255,214,196', glow: out2 ? 0 : 0.035 * need });
+        out.push({ own: true, x: h.x, y: h.y - T * 0.3 * h.s * k, r: T * 2.9 * h.s * k, ry: T * 2.0 * h.s * k, i: (out2 ? 0.13 : 0.5) * need, col: '255,214,196', glow: out2 ? 0 : 0.035 * need });
         out.push({ x: h.x, y: h.y - T * 0.85 * h.s * k, r: T * 1.2 * h.s * k, ry: T * 1.5 * h.s * k, i: 0.6 * need, col: '255,236,232', glow: 0 });   // 主人公の姿
       } else out.push({ x: h.x, y: h.y - T * 0.4 * h.s * k, r: T * 2.6 * h.s * k, ry: T * 2.0 * h.s * k, i: 0.8, col: '255,200,180', glow: 0.05 });
     }
+    delete out.push;   // ここから先に足される灯り（街の灯り・キャラの明かり）は、自分で奥行きを見る
     return out;
   },
 
@@ -444,12 +515,27 @@ export const lightMethods = {
       if (nearK > 0) g.globalAlpha *= 1 - nearK * (hl.big ? 0.82 : 0.6);
       // 床の光
       g.globalCompositeOperation = 'lighter';
-      const gl = g.createRadialGradient(floor.x, floor.y, 4, floor.x, floor.y, T * 2.2 * floor.s);
+      const R = T * 2.2 * floor.s;
+      g.save();
+      g.translate(floor.x, floor.y);
+      g.scale(1, 0.8 / 2.2);   // 円のまま、ふちまでぼかしてから、縦を縮める（2026-12-31：前は、円のぼかしを楕円で切っていて、上下のふちが、くっきり見えた）
+      const gl = g.createRadialGradient(0, 0, 4, 0, 0, R);
       gl.addColorStop(0, 'rgba(255,120,180,0.22)');
       gl.addColorStop(1, 'rgba(255,120,180,0)');
       g.fillStyle = gl;
-      g.beginPath(); g.ellipse(floor.x, floor.y, T * 2.2 * floor.s, T * 0.8 * floor.s, 0, 0, Math.PI * 2); g.fill();
+      g.fillRect(-R, -R, R * 2, R * 2);
+      g.restore();
       g.globalCompositeOperation = 'source-over';
+      const up = (hl.big ? 600 : 200) * s;
+      meltLayer(g, [top.x - 66 * s, top.y - up, top.x + 66 * s, top.y + 100 * s], row, 1, (gg) => this.chandelierBody(gg, hl, top, s, time), 0, 1);
+      g.restore();
+    }
+  },
+
+  /** シャンデリアの鎖・輪・灯（うしろの行の子の所は、呼ぶ側が溶かす。2026-12-31：前は、鎖と輪が、体の前を横切っていた） */
+  chandelierBody(g, hl, top, s, time) {
+    {
+      g.save();
       // 鎖
       g.strokeStyle = 'rgba(201,162,74,0.85)';
       g.lineWidth = Math.max(1, 2 * s);
@@ -468,7 +554,7 @@ export const lightMethods = {
         const cy = top.y + 10 * s + Math.sin(a) * 12 * s;
         g.fillStyle = '#fff0f6';
         g.fillRect(cx - 1.5 * s, cy - 8 * s, 3 * s, 8 * s);
-        const fl = 0.8 + 0.2 * Math.sin(time * 9 + k * 1.7);
+        const fl = 0.88 + 0.12 * Math.sin(time * 4.2 + k * 1.7);
         const fg = g.createRadialGradient(cx, cy - 11 * s, 0, cx, cy - 11 * s, 9 * s);
         fg.addColorStop(0, `rgba(255,240,200,${fl.toFixed(2)})`);
         fg.addColorStop(0.4, 'rgba(255,110,170,0.7)');

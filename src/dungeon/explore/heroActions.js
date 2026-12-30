@@ -44,6 +44,9 @@ export const heroActionMethods = {
     const w = m.w;
     const h = m.h;
     if (!m.height) return bfsDistances(w, h, pass, tx, ty);
+    // 同じマスを何度も聞くので、答えを覚えておく（2026-12-31。段のある階では、敵の数だけ流すので、いちばん重かった）
+    const memo = new Int8Array(w * h), ask = pass;
+    pass = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? ask(x, y) : (memo[y * w + x] ||= ask(x, y) ? 1 : -1) > 0);
     const dist = new Int16Array(w * h).fill(-1);
     const queue = new Int32Array(w * h);
     let head = 0;
@@ -167,6 +170,7 @@ export const heroActionMethods = {
       return false;
     }
     if (prop?.casino) { this.emit('casinoTable', other); return false; }   // カジノの台（ターンは進まない）
+    if (prop?.haven) return this.havenUse(other);   // セーフティルームの置き物（2026-12-30。haven.js。ターンは進まない）
     // 捧げの泉（2026-12-20：壊せない。歩いて入れる ＝ 泉の中で、搾られる。combatFountain.fountainTurn）。まかせ歩きは、泉の手前で止まる（知らずに入らない）
     const fo = this.fountain;
     if (fo && fo.x === nx && fo.y === ny && this.travel && !this.travel.ok?.has('捧げの泉')) { this.stopTravel('泉'); return false; }
@@ -189,6 +193,7 @@ export const heroActionMethods = {
 
   /** 踏んだマスで起きること */
   steppedOn(nx, ny, dx, dy) {
+    if (this.haven) this.havenStep();   // 門に近づくと、ボスの声（2026-12-30）
     this.openRoomDoor(nx, ny, true);   // 大娼館：個室の扉を開けた
     this.ringBell(nx, ny);            // 大娼館：呼び鈴を鳴らした
     const trap = this.traps?.find((t) => t.x === nx && t.y === ny);
@@ -400,7 +405,9 @@ export const heroActionMethods = {
       if (u) this.emit('baseInteract', u);
       return true;
     }
+    const near = this.havenFacing();   // セーフティルーム：向いている先の置き物・行商ちゃん（2026-12-30）
     if (this.onStairs) this.descend();
+    else if (near) this.havenUse(near);
     else if (!this.combat.yieldStartNear?.()) this.emit('nothing');   // 隣の子に、身を委ねる（2026-12-08。combatYield.js）
     return true;
   },

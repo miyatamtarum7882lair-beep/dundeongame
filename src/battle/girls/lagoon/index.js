@@ -1,8 +1,9 @@
 // File: src/battle/girls/lagoon/index.js
-// 花ひらく水の都の子 15 人のしくみ（2026-12-30）。岸の子は shore.js・橋の子は bridge.js・みんなで使う道具は common.js
+// 花ひらく水の都の子 15 人のしくみ（2026-12-30）。岸の子は shore.js・橋の子は bridge.js・投げた小物が当たったときは shots.js・みんなで使う道具は common.js
 import { LAGOON_TABLE } from '../../../data/lagoonGirls.js';
 import { beddingOneeKit, jewelSeerKit, rougeVampireKit, windupLadyKit, nailArtistKit, roseWitchKit, parasolSuccubusKit } from './shore.js';
 import { sweetsBunnyKit, shoeCatKit, powderImpKit, tapeCatKit, ferryCaptainKit, wrapBunnyKit, railingGalKit, flowerWolfKit } from './bridge.js';
+import { LAGOON_SHOT_HOOKS } from './shots.js';
 
 /**
  * 誘いの技は、選ぶ窓を出さずに、ふつうの技として当たる（B.temptation.choiceSkills に無い）。
@@ -17,7 +18,8 @@ function withAsk(kit) {
   };
 }
 
+/** 投げた小物が当たったとき（shots.js）も、いっしょに */
 export const LAGOON_KITS = Object.fromEntries([
   sweetsBunnyKit, shoeCatKit, beddingOneeKit, powderImpKit, jewelSeerKit, rougeVampireKit, tapeCatKit, windupLadyKit,
   nailArtistKit, ferryCaptainKit, roseWitchKit, wrapBunnyKit, railingGalKit, flowerWolfKit, parasolSuccubusKit
-].map((k) => [k.id, withAsk(k)]));
+].map((k) => [k.id, { ...withAsk(k), ...LAGOON_SHOT_HOOKS[k.id] }]));

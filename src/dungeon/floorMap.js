@@ -4,6 +4,7 @@ import { computeFov } from './fov.js';
 import { TILE, DECO } from './tiles.js';
 import { stairAt, underAt } from './levels.js';
 import { lightDomain } from './domainGround.js';
+import { hearthSpots } from './hearths.js';
 
 const SEE_THROUGH = new Set([DECO.VOID, DECO.WATER, DECO.HEDGE, DECO.TABLE, DECO.BARS, DECO.RAIL, DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.PEW, DECO.PIANO, DECO.CAULDRON, DECO.SHRINE, DECO.LANTERN, DECO.SAKURA, DECO.DESK, DECO.ALTAR, DECO.GLAMP, DECO.CANDELA, DECO.HARP, DECO.TUB, DECO.HCAGE, DECO.ONSEN, DECO.ROCK, DECO.LAKE, DECO.PARASOL, DECO.ZATAKU, DECO.KUSURI,
   DECO.SDESK, DECO.TDESK, DECO.SICKBED, DECO.POOLW, DECO.VAULT, DECO.GPIANO, DECO.KCOUNTER, DECO.FLOWERBED, DECO.BENCH, DECO.PRESDESK, DECO.CAFETBL, DECO.TORIIP, DECO.DOMPROP,
@@ -31,7 +32,12 @@ export class FloorMap {
     this.camp = gen.camp ?? null;   // 2026-12-06：拠点の飾り・置き物・魔法陣（ui/camp3d.js・ui/isle/）。面影の間も魔法陣だけ持つ
     this.look = gen.look ?? null;   // 'isle'：拠点の星空の浮島（ui/view/isleView.js）
     this.scenery = (gen.relief?.structures ?? []).filter((o) => o.scenery).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.scenery }));   // 2026-12-10：名所でない景色の飾り（奈落の裂け目。ui/stage1Craft.js）
-    this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ kind: o.kind, x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
+    this.landmarks = (gen.relief?.structures ?? []).filter((o) => o.landmark).map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, ...o.landmark, kind: o.kind }));   // 2026-12-04：ステージの名所（飾りは ui/landmarks3d.js）
+    // 入れない置き物のマス（2026-12-31。塔の上の篝火）：柱と同じで、歩けず弾も通らないが、向こうは見える
+    const posts = this.landmarks.filter((o) => o.kind === 'tower').map((o) => o.cy * this.w + o.cx);
+    this.throne = gen.throne ?? null;   // ボスの玉座（2026-12-31。幅 3 マスの、まん中のマス。決めるのは explore/bossGate.js・絵は ui/throne3d.js）
+    if (this.throne) for (const dx of [-1, 0, 1]) posts.push(this.throne.y * this.w + this.throne.x + dx);
+    this.posts = posts.length ? new Set(posts) : null;
     // 骨組みの台（2026-12-28。櫓・見張り台。dungeon/relief/structures.js の yagura）：マス → 台。箱ではなく、柱と床板で描く（ui/relief/frameDeck.js）
     const frames = (gen.relief?.structures ?? []).filter((o) => o.frame);
     this.frames = frames.length ? new Map(frames.flatMap((o) => { const f = { ...o.frame, top: o.top }, out = []; for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) out.push([y * this.w + x, f]); return out; })) : null;
@@ -50,6 +56,8 @@ export class FloorMap {
     this.columns = gen.columns?.list?.length ? new Map(gen.columns.list.map((c) => [c.y * this.w + c.x, c])) : null;
     this.columnLinks = gen.columns?.links ?? [];   // 柱から柱へ渡すもの（アーチ・梁・綱）
     this.arches = gen.columns?.arches ?? [];   // 通路の、壁から壁へのアーチ
+    // 暖炉（2026-12-31。dungeon/hearths.js）：大食堂と酒場の、北の壁。壁の飾りだけ（歩ける所は変わらない）
+    this.hearths = hearthSpots(this, gen.terrain === 'tavern' && gen.dcfg?.layout === 'district' ? gen.rooms : [...(gen.mansion?.rooms ?? []).filter((r) => r.kind === 'dining'), ...(gen.brothel?.castle?.rooms ?? []).filter((r) => r.kind === 'banquet' && r.w >= 7)]);   // 淫魔城の宴の間も
     this.domains = null;   // 開いている、女の子の蜜室（2026-12-30。dungeon/domainGround.js）
     this.explored = new Uint8Array(this.w * this.h);
     this.visible = new Uint8Array(this.w * this.h);
@@ -88,7 +96,7 @@ export class FloorMap {
   tileAt(x, y) {
     if (!this.inBounds(x, y)) return TILE.WALL;
     const i = y * this.w + x;
-    return this.columns?.has(i) ? TILE.WALL : this.tiles[i];
+    return this.columns?.has(i) || this.posts?.has(i) ? TILE.WALL : this.tiles[i];
   }
 
   columnAt(x, y) {
@@ -112,7 +120,7 @@ export class FloorMap {
     //   お花畑の生け垣（DECO.HEDGE）も、低いので向こうが見える
     const d = this.decoAt(x, y);
     //   繁華街の噴水・屋台・カウンター・ソファ・テーブルも、低いので向こうが見える
-    return (this.tileAt(x, y) === TILE.WALL && !SEE_THROUGH.has(d) && !this.columnAt(x, y)) || d === DECO.ROOMDOOR;
+    return (this.tileAt(x, y) === TILE.WALL && !SEE_THROUGH.has(d) && !this.columnAt(x, y) && !this.posts?.has(y * this.w + x)) || d === DECO.ROOMDOOR;
   }
 
   /** 2 階の回廊の上か（吹き抜けの大広間） */
@@ -146,6 +154,14 @@ export class FloorMap {
 
   roomAt(x, y) {
     return this.rooms.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) ?? null;
+  }
+
+  /** 四角（x0..x1, y0..y1）の中に、見たことのあるマスが 1 つでもあれば、全部を見たことにする（淫魔城の大階段。2026-12-31） */
+  exploreWhole(x0, y0, x1, y1) {
+    let any = false, all = true;
+    for (let y = Math.max(0, y0); y <= Math.min(this.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(this.w - 1, x1); x++) if (this.explored[y * this.w + x]) any = true; else all = false;
+    if (!any || all) return;
+    for (let y = Math.max(0, y0); y <= Math.min(this.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(this.w - 1, x1); x++) this.explored[y * this.w + x] = 1;
   }
 
   // 主人公が動くたびに呼ぶ
@@ -183,6 +199,7 @@ export class FloorMap {
         }
       }
     }
+    if (this.height && this.blindR == null && !dark && steamR == null) this.seeDecks(hx, hy);
     if (this.domains && this.blindR == null) lightDomain(this, hx, hy);   // 女の子の蜜室の中（2026-12-30）
     for (let i = 0; i < this.visible.length; i++) {
       if (this.visible[i]) this.explored[i] = 1;
@@ -204,6 +221,20 @@ export class FloorMap {
         if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) > see) this.visible[i] = 0;
       }
     }
+  }
+
+  /** 高い床の上の面（2026-12-31）：見えているマスの、同じ高さのとなりも見える。下から見上げた台の、角や奥の 1 マスだけが、見ていない黒い四角に抜けていた */
+  seeDecks(hx, hy) {
+    const add = [], R = this.fovR + 1;
+    for (let y = Math.max(1, hy - R); y <= Math.min(this.h - 2, hy + R); y++) for (let x = Math.max(1, hx - R); x <= Math.min(this.w - 2, hx + R); x++) {
+      const i = y * this.w + x;
+      if (!this.visible[i] || this.height[i] <= 0 || this.tiles[i] === TILE.WALL) continue;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = i + dy * this.w + dx;
+        if (!this.visible[k] && this.height[k] === this.height[i] && this.tiles[k] !== TILE.WALL) add.push(k);
+      }
+    }
+    for (const k of add) this.visible[k] = 1;
   }
 
   /**

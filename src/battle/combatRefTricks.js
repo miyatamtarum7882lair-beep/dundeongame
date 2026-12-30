@@ -45,12 +45,17 @@ export const refTricksMethods = {
   },
 
   // ================= 階の始め（combatFloor.floorStart から） =================
-  refFloorStart() {
+  /** 鍵と禁断症状は、階をまたがない（セーフティルームでも。combatHaven.js） */
+  refFloorClear() {
     const hs = this.hs;
     if (hs.lockMpCut > 0) { hs.maxMp += hs.lockMpCut; hs.lockMpCut = 0; }   // 禁断症状は、その階だけ
     this.lock = null;   // 鍵は、階をまたがない
     this.lockFloorUsed = 0;
     this.envoy = null;
+  },
+
+  refFloorStart() {
+    this.refFloorClear();
     const ex = this.exp;
     if (!ex || ex.arena) return;
     const run = this.save.currentRun;

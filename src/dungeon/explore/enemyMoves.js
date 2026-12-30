@@ -9,7 +9,7 @@ import { EnemyPhase } from '../../battle/enemyPhase.js';
 export const enemyMoveMethods = {
   /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、自分からは外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない・子ごとの苦手（noStep。水鏡の吸血鬼は、橋） */
   leashBlocked(unit, x, y) {
-    return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)) || Boolean(this.combat?.girlHook?.('noStep', unit, x, y)) || Boolean(this.combat?.kitRooted?.(unit)));   // 着がえているあいだは、歩かない（combatLagoon.js）
+    return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)) || Boolean(this.combat?.girlHook?.('noStep', unit, x, y)) || Boolean(this.combat?.duetKeep?.(x, y)) || Boolean(this.combat?.kitRooted?.(unit)));   // 水の都：duetKeep＝重ね看板の、よけるための 1 マス・kitRooted＝着がえているあいだは、歩かない
   },
 
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true

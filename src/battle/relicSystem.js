@@ -4,6 +4,7 @@
 //   ・持っている物：currentRun.relics = [{ id }]（重なる。skill のものは、runSkills[id] も同じ数だけ）
 //   ・宝箱を開けると、候補（balance.relics.offer 個）から 1 つ選ぶ（選ばなくてもよい）
 //   ・拠点に戻るとき：持っていたレリックを雪辱ポイントに換える（relicCashOut。rpEach・呪いは rpCursed）
+import { shuffle } from '../core/util.js';
 import { RELICS } from '../data/relics.js';
 import { RUN_SKILLS, RUN_SKILLS_BY_ID, runSkillDesc } from '../data/runSkills.js';
 
@@ -60,7 +61,7 @@ export function relicCandidates(run, B, n = B.relics.offer, rnd = Math.random) {
   if (cursed.length && rnd() < B.relics.cursedChance) picks.push(take(cursed));
   while (picks.length < n && blessed.length) picks.push(take(blessed));
   while (picks.length < n && cursed.length && !picks.some((id) => RELICS[id]?.cursed)) picks.push(take(cursed));
-  return picks.sort(() => rnd() - 0.5);
+  return shuffle(picks, rnd);
 }
 
 /** レリックを 1 つ足す（skill のものは runSkills も）。max を超えるなら false */

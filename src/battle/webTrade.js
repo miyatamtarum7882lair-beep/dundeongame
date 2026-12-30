@@ -3,6 +3,7 @@
 //   ・永続デバフ「◯◯に弱い」を消す（7% ずつ。雪辱ポイントを払う）
 //   ・敵のウェブのノードを消す（ゾーンの、いちばん後に開いたノードから 1 つずつ。雪辱ポイントを払う）
 //   ・敵のウェブのノードを開く（その子を強くするかわりに、雪辱ポイントを少しもらう）
+//   ・蜜室の間取り（data/domainPlans.js）の部屋を消す（段ごとに、いちばん後にふえた部屋から。雪辱ポイントを払う）
 //     自分で開いたノードも、あとで雪辱ポイントを払えば消せる（消す値段 ≥ eraseBase なので、開いて消すをくり返しても得はしない）
 //   数値は balance.js の webTrade。ウェブの点は persistent.skillTrees[子].pts（battle/skillTree.js）
 import { BRANCH_IDS, ZONE_SIZE, SKILL_TREES } from '../data/skillTrees.js';
@@ -11,6 +12,8 @@ import { easeWeakness, weakPct } from './weakness.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { DEFEAT_MARKS } from '../data/defeatMarks.js';
 import { markStacks, easeMark } from './defeatMarks.js';
+import { planRow } from './domainPlan.js';
+import { planRoomsOf } from '../data/domainPlans.js';
 
 /** 1 周ぶんの、ゾーンのノードが開く点（順に）。大きなノードと小さなノードが交互。最後の「伸びきり」はブリッジのための点 */
 function lapSteps(B) {
@@ -152,6 +155,24 @@ export function sellWebNode(p, speciesId, zone, B) {
   const gain = B.webTrade.sellGain;
   p.rp = (p.rp ?? 0) + gain;
   return { ok: true, gain, name: z.next, complete: !was && st.complete };
+}
+
+/** 蜜室の間取り：その段の、いちばん後にふえた部屋（無ければ null）。{ name, cost } */
+export function lastPlanRoom(p, speciesId, row, B) {
+  const n = planRow(p, speciesId, row, B);
+  return n ? { name: planRoomsOf(speciesId, B.girlDomain.plan).find((r) => r.row === row && r.n === n - 1).name, cost: B.webTrade.planCost[n - 1], n } : null;
+}
+/**
+ * 蜜室の間取りの部屋を 1 つ消す（雪辱ポイントを払う）。その段の点は、ひとつ前の部屋がふえた所まで戻る
+ * @returns {{ ok: boolean, message?: string, cost?: number, name?: string }}
+ */
+export function erasePlanRoom(p, speciesId, row, B) {
+  const r = lastPlanRoom(p, speciesId, row, B);
+  if (!r) return { ok: false, message: 'まだ、部屋がふえていない' };
+  if ((p.rp ?? 0) < r.cost) return { ok: false, message: `雪辱ポイントが足りない（${r.cost} 必要）` };
+  p.rp -= r.cost;
+  p.domainPlans[speciesId][row] = r.n >= 2 ? B.girlDomain.plan.need[row][r.n - 2] : 0;
+  return { ok: true, cost: r.cost, name: r.name };
 }
 
 /** 負けの証を 1 つ消す値段（balance.defeatMarks.eraseCost） */

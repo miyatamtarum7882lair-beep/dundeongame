@@ -15,7 +15,7 @@ import { themeOf } from '../data/enemyThemes.js';
 import { withSpriteFallback } from '../ui/girlArt.js';
 import { applyDream } from '../battle/dream.js';
 import { app } from './state.js';
-import { floatLog, audio, bgm, clock, combat, exploration, save, kissMarks, bodyMarks, sensual, loadEnemyPortrait } from './core.js';
+import { floatLog, audio, battleFx, bgm, clock, combat, exploration, save, kissMarks, bodyMarks, sensual, loadEnemyPortrait } from './core.js';
 import { atBase } from './scene.js';
 import { crest, recapView, webToast, girlGrowth } from './battleViews.js';
 import {
@@ -124,6 +124,7 @@ exploration.on('dungeonClear', (info) => {
 /** 続きの階の呼び名（「淫魔城 第2階層（上の階）」「草原 3階」） */
 function keptPlace({ stageId, floor, data }) {
   const st = stageOf(stageId);
+  if (data.currentRun?.haven === floor) return `${st.name} セーフティルーム`;
   if (stageId !== 'brothel') return `${st.name} ${floor}階`;
   const { tier, level } = castleLevelOf(data.currentRun, floor);
   return `${st.name} 第${tier.no}階層${level === 'lower' ? '（下の階）' : level === 'upper' ? '（上の階）' : ''}`;
@@ -168,6 +169,7 @@ export function showTitleScreen() {
 
 /** 拠点へ戻るとき：冒険の画面に残った演出を消す（ui/stageFlow.js の showBaseCamp から） */
 export function clearRunFx() {
+  battleFx.items.length = 0;   // 話している最中の吹き出しも（2026-12-31）
   kissMarks.clearNow();
   bodyMarks.clearNow();   // 画面に残ったキスマークは、拠点に戻ったら消す（2026-11-28）
   sensual.clear();   // 吐息・汗・つや（2026-12-15）
@@ -179,6 +181,7 @@ export function clearRunFx() {
   academyFx.clear();   // 学園の子の演出（2026-12-18）
   slimeSleeveFx.clear();
   offerDrainFx.clear();
+  densityFeed.clear(); app.feedLead = null;   // 「◯◯のウェブ」の玉（2026-12-31。模擬戦のあと、面影の間に残っていた）
   densityGauge.resetLevel();   // 拠点へ戻ったら、経験値の濃さは 0（管もすぐ細く）
 }
 /** 冒険の終わりの全体図（スキルウェブの進み）を出す前に：知らせの演出を消す（ui/stageFlow.js から） */

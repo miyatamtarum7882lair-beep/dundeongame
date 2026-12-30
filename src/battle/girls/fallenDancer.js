@@ -148,7 +148,7 @@ export const dancerKit = {
       if (Math.random() < 0.5) sayLater(this, near.unit, 0.3, SYS.dazzle);
     }
     // 100：虜の舞台（自分から歩み寄る）
-    if (f >= captureAt(this) && near.dist >= 2) this.pullHeroToward(near.unit, 1);
+    if (f >= captureAt(this) && near.dist >= 2 && !near.unit.caged && this.exp.walkableFromHero(near.unit.tx, near.unit.ty)) this.pullHeroToward(near.unit, 1);   // 閉じた牢の中の子は、そばへ行って止められないので、引き寄せない（2026-12-31：毎ターン引き戻されて、先へ進めなかった）
   },
 
   /** 声援の舞：まわりの子がいれば、踊って強くする（every ターンに 1 回）。舞台回し（ウェブのブリッジ）：見える所を回りながら踊り、熱狂 70 で詰める */

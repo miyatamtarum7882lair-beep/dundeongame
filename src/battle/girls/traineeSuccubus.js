@@ -6,6 +6,7 @@
 //   イベント「実習のお願い」（1 階に 1 回。docs/stage2/design.md 14 章）：見つかると、隣まで来て「練習させてください」。
 //     断らない・黙っていると、もともと持っている技で 3 回練習（最後で果てる）。終わると、その技が永続で強くなる（p.trnMastery）
 //   数値は balance.js の girls.traineeSuccubus（data/stage2Girls.js）、台詞は data/dialogue/stage2.js の TRN_DIALOGUE
+import { shuffle } from '../../core/util.js';
 import { TRN_DIALOGUE } from '../../data/dialogue/stage2.js';
 import { SKILL_DEFS } from '../../data/skills.js';
 import { lineageOf } from '../../data/lineages.js';
@@ -73,7 +74,7 @@ const lessonEsc = (c) => { const X = ecfg(c).escalate ?? {}; return Math.min(X.l
 
 /** 練習する技：もともと持っている技のうち、いちばん練習していないもの（同じなら、くじ） */
 function pickPractice(c) {
-  const list = [...ecfg(c).practice].sort(() => Math.random() - 0.5);
+  const list = shuffle([...ecfg(c).practice], Math.random);
   return list.sort((a, b) => Math.min(ecfg(c).masteryMax, masteryOf(c, a)) - Math.min(ecfg(c).masteryMax, masteryOf(c, b)))[0];
 }
 

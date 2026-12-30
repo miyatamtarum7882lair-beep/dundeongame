@@ -166,11 +166,11 @@ function glow(P, x, y, h, r, rgbText, a, K) {
 }
 /** 柱に掛けた灯り：腕と、ほのおの入った灯籠 */
 function lamp(P, cx, cy, h, st, K, time, seed) {
-  const y = cy + st.r + 9, fl = 0.86 + 0.14 * Math.sin(time * 5.3 + seed * 2.1) * Math.sin(time * 3.1 + seed);
-  prismGL(P, { x: cx, y: cy + st.r, h: h + 11 }, { x: cx, y: y + 2, h: h + 12.6 }, 1.6, 1.6, '#4a3626', {}, K);
-  boxArt(P, cx - 5, y - 5, cx + 5, y + 5, h - 7, h + 7, { top: '#3a2a22', front: '#ffe6b8', side: '#e8b070', ks: 0.94, ao: 0.82 }, K);
-  slab(P, cx, y, 6.6, h + 7, h + 10, '#4a3626', K);
-  slab(P, cx, y, 6, h - 9, h - 7, '#4a3626', K);
+  const cap = st.lampCap ?? '#4a3626', y = cy + st.r + 9, fl = 0.86 + 0.14 * Math.sin(time * 5.3 + seed * 2.1) * Math.sin(time * 3.1 + seed);
+  prismGL(P, { x: cx, y: cy + st.r, h: h + 11 }, { x: cx, y: y + 2, h: h + 12.6 }, 1.6, 1.6, cap, {}, K);
+  boxArt(P, cx - 5, y - 5, cx + 5, y + 5, h - 7, h + 7, { top: st.lampCap ?? '#3a2a22', front: '#ffe6b8', side: '#e8b070', ks: 0.94, ao: 0.82 }, K);
+  slab(P, cx, y, 6.6, h + 7, h + 10, cap, K);
+  slab(P, cx, y, 6, h - 9, h - 7, cap, K);
   glow(P, cx, y + 6, h, 30, st.lamp, 0.62 * fl, K);
 }
 
@@ -203,9 +203,13 @@ export function columnGL(P, cx, cy, h0, st, c, K, time) {
   }
   if (cut) { rubble(P, cx, cy, h0, h1, st, c, K); return; }
   capital(P, cx, cy, h1, h0 + top, st, fan, K, time);
-  if (st.mat === 'bark') crown(P, cx, cy, h0 + top, c, K);
+  if (st.mat === 'bark' && !st.thin) crown(P, cx, cy, h0 + top, c, K);
   if (st.lamp && st.cap !== 'pagoda' && st.cap !== 'flood') lamp(P, cx, cy, h0 + top * 0.6, st, K, time, c.x + c.y * 3);
 }
+/** 蔦や薬草の綱をかける、細い幹（2026-12-31：前は、支えが無くて、蔦だけが宙に浮いていた） */
+const stem = (P, cx, cy, st, a, K, time) => columnGL(P, cx, cy, 0, { ...st, r: Math.min(8, st.r * 0.42), base: 'none', thin: true }, { x: a.x0, y: a.y0, v: a.v ?? 0, cut: 1 }, K, time);
+/** 2 本の細い幹の上に渡す横木（幹が 2 本立っているだけだと、アーチに見えない） */
+const lintel = (P, A, B, st, K) => { const h = st.H - 2; beamGL(P, { ...A, h }, { ...B, h }, 4.2, 7, mix(st.c, st.l, 0.25), {}, K); };
 /** 大木の枝葉：幹の先に、手前と奥の 2 枚 */
 function crown(P, cx, cy, h, c, K) {
   const im = crownArt(c.v);
@@ -250,6 +254,7 @@ function spanNS(P, x, y0, y1, ya, yb, h0, st, v, K, r) {
     glQuad(im, P.ground(x + s * t, ya, top), P.ground(x + s * t, yb, top), P.ground(x + s * t, yb, bot), P.ground(x + s * t, ya, bot), u(ya), 0, u(yb), im.height, f);
   }
   if (t) glQuad(null, P.ground(x - t, ya, top), P.ground(x + t, ya, top), P.ground(x + t, yb, top), P.ground(x - t, yb, top), 0, 0, 0, 0, shade(col(topColor(st)), 1.08, K));
+  if (t && yb >= y1 - 0.5) glQuad(null, ...P.front(x - t, x + t, y1, top, bot), 0, 0, 0, 0, shade(col(topColor(st)), 0.86, K));   // 手前のはしの面（2026-12-31：中が、がらんどうに見えていた）
 }
 
 // ---------------- 行ごと ----------------
@@ -269,7 +274,7 @@ function index(map) {
 export const hasColumns = (map) => Boolean(map.columns || map.arches?.length);
 
 /**
- * その行の柱とアーチ。o：{ P, T, camX, camYt, RH, time, xa, xb, alphaOf(i)：濃さ, fx(i)：穴ともや, dim：見えていない所に掛ける色 }
+ * その行の柱とアーチ。o：{ P, T, camX, camYt, RH, time, xa, xb, alphaOf(i)：濃さ, fx(i)：穴ともや, fxCol：柱だけの穴ともや（無ければ fx）, dim：見えていない所に掛ける色 }
  */
 export function drawColumnsRow(map, y, o) {
   const row = index(map).get(y);
@@ -285,6 +290,7 @@ export function drawColumnsRow(map, y, o) {
     o.fx(s.i);
     const st = COLUMN_STYLES[a.style], x0 = a.x0 * T - camX, x1 = (a.x1 + 1) * T - camX, yy = Y(y), w = Math.min(12, st.r * 0.72);
     if (st.mat !== 'bark' && st.link.kind !== 'herbs') for (const [px, sd] of [[x0 + w, 1], [x1 - w, -1]]) pier(P, px, yy, w, (st.link.t ?? 6) + 2, st, sd, K1(s.K));
+    else { for (const px of [x0 + 5, x1 - 5]) stem(P, px, yy, st, a, s.K, time); lintel(P, { x: x0 - 5, y: yy }, { x: x1 + 5, y: yy }, st, s.K); }
     spanEW(P, x0, x1, yy, 0, st, a.v, s.K, w * 2);
   }
   for (const a of row.halls) {
@@ -293,14 +299,17 @@ export function drawColumnsRow(map, y, o) {
     if (!s || s.K.alpha <= 0.01) continue;
     o.fx(s.i);
     const st = COLUMN_STYLES[a.style], y0 = a.y0 * T - camYt, y1 = (a.y1 + 1) * T - camYt, w = Math.min(12, st.r * 0.72), x = X(a.x0);
+    const soft = st.mat === 'bark' || st.link.kind === 'herbs';
+    if (soft && y === a.y0) stem(P, x, y0 + 5, st, a, s.K, time);
     if (st.mat !== 'bark' && st.link.kind !== 'herbs' && y === a.y0) pier(P, x, y0 + w, (st.link.t ?? 6) + 2, w, st, 0, s.K);
     spanNS(P, x, y0, y1, y * T - camYt, (y + 1) * T - camYt, 0, st, a.v, s.K, w * 2);
     if (st.mat !== 'bark' && st.link.kind !== 'herbs' && y === a.y1) pier(P, x, y1 - w, (st.link.t ?? 6) + 2, w, st, 0, s.K);
+    if (soft && y === a.y1) { stem(P, x, y1 - 5, st, a, s.K, time); lintel(P, { x, y: y0 - 6 }, { x, y: y1 + 6 }, st, s.K); }
   }
   for (const l of row.ns) {
     if (off(l.x0, l.x0)) continue;
     const s = seen(l.x0, y);
-    if (!s || s.K.alpha <= 0.01) continue;
+    if (!s || s.K.alpha <= 0.01 || (!seen(l.x0, l.y0) && !seen(l.x0, l.y1))) continue;   // 両はしの柱が、どちらも見えていない梁は、描かない（宙に浮いて見えた。2026-12-31）
     o.fx(s.i);
     const y0 = Y(l.y0), y1 = Y(l.y1);
     spanNS(P, X(l.x0), y0, y1, Math.max(y0, y * T - camYt), Math.min(y1, (y + 1) * T - camYt), Math.max(0, l.h) * RH, COLUMN_STYLES[l.style], l.v, s.K);
@@ -318,7 +327,7 @@ export function drawColumnsRow(map, y, o) {
     if (off(c.x, c.x)) continue;
     const s = seen(c.x, y);
     if (!s || s.K.alpha <= 0.01) continue;
-    o.fx(s.i);
+    (o.fxCol ?? o.fx)(s.i);
     columnGL(P, X(c.x), Y(y), Math.max(0, map.height?.[s.i] ?? 0) * RH, COLUMN_STYLES[c.style], c, s.K, time);
   }
   for (const l of row.ew) if (above(l)) span(l);

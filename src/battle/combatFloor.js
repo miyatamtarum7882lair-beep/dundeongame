@@ -51,21 +51,18 @@ export const floorMethods = {
     if (got.length) this.emit('log', 'note', { text: `勇者のウェブの深層：${got.join('・')}` });
   },
 
-  // 階に入った（exploration.startFloor から。敵を置いたあと）
-  floorStart(theme) {
+  /** 前の階から続いているものを、片づける（1）。セーフティルーム（combatHaven.js）でも */
+  floorLinger() {
     this.earLockFloorStart?.();   // 耳拘束：階を移ると、ほどける
     this.spillFloorStart?.();   // 踏みこぼし：拾われなかった加護は戻り、こぼれ経験値は消える
     this.escalateFloorStart?.();   // 書き換えられたノードが戻る・約束や印が消える（combatEscalation.js）
     this.aphroClear?.();        // 媚薬が抜ける（ウィッチサキュバス）
     this.stage3FloorStart?.();  // ステージ 3：吸い込まれたノードの行方・縮みぐせ（combatWeakness.js）
     this.syncMarkMp?.();        // 負けの証「媚薬漬け」：我慢の最大値
-    const run = this.save.currentRun;
-    this.deepFloorGifts();      // 勇者のウェブの深層：旅の極意・階の癒し・静かな足取り（2026-12-07）
-    run.floorTheme = theme ?? null;
-    run.floorMarkRp = 0;
-    this.meadowFloorStart?.(theme);   // ステージ 2 だけの特別な階（お茶会・収穫祭・夕暮れ）
-    this.huntFloorStart?.(theme);   // 誘惑して狩る：狩人が狩られる夜・お腹を空かせた子（2026-12-07。combatHunt.js）
-    this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
+  },
+
+  /** 前の階から続いているものを、片づける（2）：女の子ごとのしくみ */
+  floorLingerGirls() {
     this.kneadFloorStart?.();   // もみほぐしは、階をまたがない（2026-12-15）
     this.kickFloorStart?.();   // 金的の構えも（2026-12-15）
     this.finSuckFloorStart?.();   // 必殺ゲージに吸いつくのも（2026-12-16）
@@ -73,6 +70,19 @@ export const floorMethods = {
     this.lagoonReset?.();   // 塗りたての爪・紅の跡も、階をまたがない（2026-12-30。combatLagoon.js）
     this.academyFloorStart?.();   // 学園の子の続いている搾り取りも、階をまたがない（2026-12-18）
     this.eastFloorStart?.();   // おあずけの札・鈴の札・指わっか・堕ちるおくすりも（おくすりは残る。2026-12-15）
+  },
+
+  // 階に入った（exploration.startFloor から。敵を置いたあと）
+  floorStart(theme) {
+    this.floorLinger();
+    const run = this.save.currentRun;
+    this.deepFloorGifts();      // 勇者のウェブの深層：旅の極意・階の癒し・静かな足取り（2026-12-07）
+    run.floorTheme = theme ?? null;
+    run.floorMarkRp = 0;
+    this.meadowFloorStart?.(theme);   // ステージ 2 だけの特別な階（お茶会・収穫祭・夕暮れ）
+    this.huntFloorStart?.(theme);   // 誘惑して狩る：狩人が狩られる夜・お腹を空かせた子（2026-12-07。combatHunt.js）
+    this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
+    this.floorLingerGirls();
     this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
     if (!theme) return;
     const cfg = this.floorCfg();
@@ -187,7 +197,10 @@ export const floorMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'burst', x: hb.x, y: hb.y + 20, shapes: ['petal', 'heart'], colors: ['#ffb3d9', '#fff3a0', '#ffffff'], count: 10, speed: [30, 90], size: [3, 6], life: 0.9, gravity: -40 });
-    this.fx({ type: 'callout', se: ['breathScent', 0.5], x: hb.x, y: hy - 40, text: `甘い香り……${mp > 0 ? `　我慢 +${mp}` : ''}　濃さ +${Math.round(dg)}`, color: '#ffb3d9', size: 16, life: 1.2 });
+    // 2026-12-31：1 歩ぶんが 1 に満たない花（お花畑）は、たまって 1 以上になったときだけ、字を出す（前は、1 歩ごとに「濃さ +0」と出た）
+    const sum = (this.scentSum ?? 0) + dg, dens = Math.floor(sum);
+    this.scentSum = sum - dens;
+    if (dens > 0 || mp > 0) this.fx({ type: 'callout', se: ['breathScent', 0.5], x: hb.x, y: hy - 40, text: `甘い香り……${mp > 0 ? `　我慢 +${mp}` : ''}${dens > 0 ? `　濃さ +${dens}` : ''}`, color: '#ffb3d9', size: 16, life: 1.2 });
     let lured = 0;
     for (const u of this.exp.units) {
       if (u.kind !== 'enemy' || u.hp <= 0 || u.lured) continue;
@@ -195,7 +208,8 @@ export const floorMethods = {
       u.lured = true;
       lured += 1;
     }
-    this.emit('log', 'flowerScent', { mp, density: Math.round(dg), lured });
+    if (dens > 0 || mp > 0) this.emit('log', 'flowerScent', { mp, density: dens, lured });
+    else if (lured) this.emit('log', 'girlNote', { text: `花の甘い香りに、${lured} 人が気づいた` });
   },
 
   // カジノのルーレット

@@ -9,9 +9,13 @@
 //     ・見えていない子を避けて歩いた（いる場所が、道で分かってしまう）
 import { DIRS8, canStep, chebyshev } from './gridMath.js';
 import { hasLevels, climbOk, reachOk, standTop, standLow } from './levels.js';
+import { DECO } from './tiles.js';
 
 const STEP = 10;   // 1 歩の重さ。避けたいマスは、これに足す（balance.explore.walk）
 const STICKY = new Set(['slick', 'sofa', 'ribbon']);   // 踏むと足を取られる床：ぬるぬる・ソファ・リボン（水の都。2026-12-30）
+
+/** 夢見の屋敷の、踏むと悪いことが起きる床（効き目は battle/combatMansion.js の mansionStep）：2026-12-31 前は、部屋のまん中の魔法陣や蔓の上を、よけずに通っていた */
+const ROOM_HAZARD = { [DECO.RUNE]: '魔法陣', [DECO.VINE]: '蔓', [DECO.TORII]: '鳥居', [DECO.BED]: 'ベッド', [DECO.CONFESS]: '告解室' };
 
 /** 小さい順に取り出す箱（道さがし用。番号と重さ） */
 class Heap {
@@ -76,7 +80,7 @@ export const clickWalkMethods = {
 
   /**
    * 知らずに踏みたくない、見えているもの（名前）。無ければ null
-   *   見えているトラップ・女の子の罠・ぬるぬるの床・ソファ・結界・飢えた祭壇・捧げの泉。隠れているトラップは、数えない（道で、ばれないように）
+   *   見えているトラップ・女の子の罠・ぬるぬるの床・ソファ・結界・飢えた祭壇・捧げの泉・屋敷の仕掛けの床。隠れているトラップは、数えない（道で、ばれないように）
    */
   walkHazardAt(x, y) {
     const c = this.combat;
@@ -86,17 +90,23 @@ export const clickWalkMethods = {
     const tr = this.terrain?.find((t) => STICKY.has(t.kind) && t.x === x && t.y === y);
     if (tr) return tr.label || 'ぬるぬるの床';
     if (c.barrierAt?.(x, y)) return '結界';
+    const room = this.roomHazard(x, y);
+    if (room) return room;
     const rite = c.riteDangerAt?.(x, y);
     if (rite?.kind === 'hunger' && c.riteDangerAt(this.hero.tx, this.hero.ty)?.kind !== 'hunger') return `飢えた${rite.label ?? '祭壇'}`;
     return null;
   },
 
+  /** 屋敷の仕掛けの床の名前（ほかのステージでは、同じ飾りでも効かない） */
+  roomHazard(x, y) { return this.mansion && !this.base ? ROOM_HAZARD[this.map.decoAt(x, y)] ?? null : null; },
+
   /**
    * 主人公から、行ける所ぜんぶへの重さ（いちばん軽い道）。1 歩 10 に、避けたいマスのぶんを足す
    * @param {boolean} [bold] 女の子のそば・予告・特別なマスを、避けない（踏みたくないものは、避ける）
+   * @param {{ crowd?: boolean }} [o] crowd: false＝ふさいでいる子を、いないものとして数える（だれがふさいでいるかを調べる：walkJam）
    * @returns {{ cost: Int32Array, enter: Int32Array, w: number }} cost：行けない所は -1。enter：そのマスへ入る重さ（ふさがっていれば -1）
    */
-  walkField(bold = false) {
+  walkField(bold = false, { crowd = true } = {}) {
     const m = this.map;
     const { w, h } = m;
     const W = this.B.explore.walk;
@@ -104,6 +114,7 @@ export const clickWalkMethods = {
     const enter = new Int32Array(w * h).fill(-1);
     for (let i = 0; i < enter.length; i++) if (m.explored[i] && this.walk(i % w, (i / w) | 0)) enter[i] = STEP;
     const add = (x, y, n) => { if (x >= 0 && y >= 0 && x < w && y < h && enter[y * w + x] >= 0) enter[y * w + x] += n; };
+    if (this.base) for (const c of m.camp?.circles ?? []) add(c.x, c.y, W.hazard);   // 魔法陣：乗ると、すぐ別の部屋へ移る。通りぬけでは踏まない（2026-12-31。面影の間で書架へ歩くと、浮島へ戻されていた）
     if (!this.base) {
       // 見えている子のとなり・技の予告のマス・特別なマス・踏みたくないもの：まわり道があれば、よける
       if (!bold) for (const u of this.units) {
@@ -116,9 +127,13 @@ export const clickWalkMethods = {
       if (!bold) for (const t of this.terrain ?? []) if (t.kind === 'powder' || t.kind === 'sweet') add(t.x, t.y, W.special);   // 粉・甘い香り：まわり道があれば、よける（すぐ消えるので、聞かない）
       if (!bold) for (const t of this.terrain ?? []) if (t.cloud) for (let y = t.cy - t.r; y <= t.cy + t.r; y++) for (let x = t.cx - t.r; x <= t.cx + t.r; x++) add(x, y, W.special);
       for (const [x, y] of this.hazardTiles()) if (this.walkHazardAt(x, y)) add(x, y, W.hazard);
+      if (this.mansion) for (let i = 0; i < enter.length; i++) if (enter[i] >= 0) {
+        if (ROOM_HAZARD[m.deco[i]]) enter[i] += W.hazard;
+        else if (!bold && m.deco[i] === DECO.PENDULUM) enter[i] += W.special;   // 時計塔の振り子の床：立っていると、いちばん近い子が寄ってくる
+      }
     }
     // ふさがっているマス：見えている子・置き物（入れ替われる仲間・冒険者は通れる）
-    for (const u of this.units) {
+    if (crowd) for (const u of this.units) {
       if (u === hero || !this.unitShown(u)) continue;
       if (u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0))) continue;
       enter[u.ty * w + u.tx] = -1;
@@ -211,9 +226,30 @@ export const clickWalkMethods = {
   },
 
   /**
+   * 女の子が道をふさいでいるだけの所か（2026-12-31）：いないことにすれば行ける道の、いちばん手前の子と、その子の手前のマス。壁・段差・暗がりのせいなら null
+   *   前は、「そこへ上がる道・回る道が、まだ見つかっていない」と出たり、壁ごしに近い、関係のない所へ歩いたりしていた
+   * @returns {{ unit: object, at: { x: number, y: number } | null } | null}
+   */
+  walkJam(tx, ty) {
+    const m = this.map, w = m.w, hero = this.hero;
+    if (this.base || !m.inBounds(tx, ty) || !m.explored[ty * w + tx] || !this.walk(tx, ty)) return null;
+    const memo = this.walkCache(), open = memo.open ??= this.walkField(true, { crowd: false });
+    const path = this.walkPath(open, tx, ty);
+    if (!path) return null;
+    let at = null;
+    for (const p of path) {
+      const u = this.shownUnitAt(p.x, p.y);
+      if (u && u !== hero && u.kind !== 'ally' && !(u.kind === 'adventurer' && !u.adv.binders.length && !(u.adv.down > 0))) return { unit: u, at };
+      at = p;
+    }
+    return null;
+  },
+
+  /**
    * 押したマス → 実際に行くマスと道。
    *   人がいる：その子のとなりの、いちばん近いマスまで／行ける：そのマス／行けない（壁・暗がり・段差の上）：行ける所のうち、そこにいちばん近いマス
-   * @returns {{ tx: number, ty: number, path: {x: number, y: number}[], exact: boolean } | null} 今より近づけなければ null
+   *   女の子が道をふさいでいる：その子の手前まで（jam にその子。path が空なら、もう手前にいる）
+   * @returns {{ tx: number, ty: number, path: {x: number, y: number}[], exact: boolean, jam?: object } | null} 今より近づけなければ null
    */
   planWalk(tx, ty, unit = null, field = this.walkField()) {
     const hero = this.hero;
@@ -243,6 +279,10 @@ export const clickWalkMethods = {
       }
       if (best) return done(best.x, best.y, true);
     } else if (cost[ty * w + tx] >= 0) return done(tx, ty, true);
+    else {
+      const jam = this.walkJam(tx, ty), to = jam?.at && cost[jam.at.y * w + jam.at.x] >= 0 ? done(jam.at.x, jam.at.y, false) : null;
+      if (jam) return { ...(to ?? { tx: hero.tx, ty: hero.ty, path: [], exact: false }), jam: jam.unit };
+    }
     // そこへは行けない：近さ（まっすぐの距離）に、歩数を少し足して選ぶ（壁の裏の、遠い部屋へ回りこまない）
     const near = (x, y) => Math.hypot(x - tx, y - ty);
     const now = near(hero.tx, hero.ty);
@@ -272,7 +312,7 @@ export const clickWalkMethods = {
     const unit = this.shownUnitAt(tx, ty);
     const near = chebyshev(tx, ty, hero.tx, hero.ty) === 1;
     if (near && unit?.kind === 'enemy') return { kind: 'foe', unit, plan: null };
-    if (near && this.stepsAsIs(tx, ty, unit)) return { kind: unit?.kind === 'npc' ? 'talk' : 'step', unit, plan: null };
+    if (near && this.stepsAsIs(tx, ty, unit)) return { kind: unit?.kind === 'npc' || unit?.prop?.haven ? 'talk' : 'step', unit, plan: null };
     const { field, plans } = this.walkCache();
     const key = ty * m.w + tx;
     if (!plans.has(key)) plans.set(key, this.planWalk(tx, ty, this.walkTargetUnit(unit), field));
@@ -351,6 +391,7 @@ export const clickWalkMethods = {
     }
     const target = this.walkTargetUnit(unit);
     const plan = this.planWalk(tx, ty, target);
+    if (plan?.jam && !plan.path.length) return void this.emit('travelStop', 'blocked', plan.jam.name);
     if (!plan) {
       const u = this.walkBlocker(tx, ty);
       const known = this.map.explored[ty * this.map.w + tx] && this.map.isWalkable(tx, ty);
@@ -364,6 +405,7 @@ export const clickWalkMethods = {
       this.walkAsked(tx, ty, 'detour');
       return void this.emit('travelStop', 'detour', plan.path.length);
     }
+    if (plan.jam) this.emit('travelStop', 'blocked', plan.jam.name);   // わけを言ってから、手前まで歩く
     this.travel = { tx: plan.tx, ty: plan.ty, goal: { x: tx, y: ty }, unitId: target?.id ?? null, seen: new Set(this.visibleEnemyIds()), beside: new Set(this.foesBeside(hero.tx, hero.ty).map((u) => u.id)), ok, steps: 0, vit: this.walkVitals() };
     this.noteSight();
   },
@@ -523,6 +565,7 @@ export const clickWalkMethods = {
     hero.setDir(target.tx - hero.tx, target.ty - hero.ty);
     this.stopTravel();
     if (this.base && ['prop', 'statue', 'buddy'].includes(target.kind)) this.emit('baseInteract', target);
+    else if (target.prop?.haven) this.havenUse(target);   // セーフティルームの置き物（2026-12-30）
     else if (target.kind === 'npc') this.emit('merchant', target);
     return false;
   },

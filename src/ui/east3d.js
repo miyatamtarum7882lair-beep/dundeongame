@@ -7,11 +7,13 @@
 import { EAST_TERRAINS, EAST_INDOOR } from '../dungeon/eastTerrains.js';
 import { drawLanternPersp } from './shrine3d.js';
 import { drawSakuraPersp } from './sakura3d.js';
+import { breezeAt } from './east/breeze.js';
 import { cellBox } from './cellBox.js';
 import { meltLayer } from './meltLayer.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { hash } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
+import { groundUnder, paintEastGround, stageSkirt } from './east/ground.js';
 
 export { EAST_TERRAINS };
 
@@ -204,6 +206,8 @@ function ground(g, T, px, py, x, y, kind, map) {
 /** 床 1 マス（真上から）。東洋の町の街区なら true */
 export function drawEastFloor(g, map, T, x, y, deco, terrain) {
   if (!isEast(terrain)) return false;
+  if (deco === DECO.LADDER || deco === DECO.STEPS) deco = groundUnder(map, x, y, terrain);   // はしご・段の足もと：まわりと同じ床（2026-12-31。前は、砂利の庭のはしごの下に、畳があった）
+  if (paintEastGround(g, map, T, x, y, deco, terrain)) { if (terrain === 'sakura') stageSkirt(g, map, T, x, y, deco); return true; }   // 苔・砂・土・畳・桟橋（2026-12-31。ui/east/ground.js）
   const px = x * T;
   const py = y * T;
   switch (deco) {
@@ -392,6 +396,12 @@ function machiya(g, T, px, py, x, y, opt = {}) {
     g.fillStyle = plaster;
     for (let k = 1; k < 5; k++) g.fillRect(px + T * 0.25 + k * (T * 0.5) / 5 - 1, py + 9, 2, T * 0.2);
     if (hash(x, y, 701) < 0.5) { g.fillStyle = 'rgba(255,190,120,0.35)'; g.fillRect(px + T * 0.25, py + 9, T * 0.5, T * 0.2); }
+    if (hash(x, y, 703) < (opt.up ?? 0)) {   // 灯った窓（2026-12-31）：格子の奥の、行灯の明かり。前は、どの窓も暗く、閉まった町に見えた
+      const gr = g.createLinearGradient(0, py + 9, 0, py + 9 + T * 0.2);
+      gr.addColorStop(0, '#ffb259'); gr.addColorStop(1, '#ffd98c');
+      g.fillStyle = gr; g.fillRect(px + T * 0.25, py + 9, T * 0.5, T * 0.2);
+      g.fillStyle = '#4a2c1c'; for (let k = 1; k < 5; k++) g.fillRect(px + T * 0.25 + k * (T * 0.5) / 5 - 1, py + 9, 2, T * 0.2);
+    }
   }
   // 下：格子
   g.fillStyle = '#2a1810';
@@ -449,7 +459,7 @@ const FACES = {
     }
   },
   apothecary(g, T, px, py, x, y) {
-    machiya(g, T, px, py, x, y, { lit: 0.55 });
+    machiya(g, T, px, py, x, y, { lit: 0.55, up: 0.45 });
     const v = hash(x, y, 720);
     if (v < 0.2) {
       // 看板（縦の板に「薬」）
@@ -470,7 +480,7 @@ const FACES = {
     } else if (v < 0.42) hangLantern(g, px + T / 2, py + T * 0.62, 7);
   },
   sakura(g, T, px, py, x, y) {
-    machiya(g, T, px, py, x, y, { lit: 0.6 });
+    machiya(g, T, px, py, x, y, { lit: 0.6, up: 0.4 });
     if (hash(x, y, 730) < 0.3) hangLantern(g, px + T / 2, py + T * 0.6, 7, hash(x, y, 731) < 0.5 ? '#d8443e' : '#ff8fb8');
   },
   lakeside(g, T, px, py, x, y) {
@@ -498,11 +508,16 @@ const FACES = {
     if (x % 2 === 0) g.fillRect(px, py, 7, T);
     g.fillStyle = '#d8b04a';
     g.fillRect(px, py + 6, T, 3);
-    if (hash(x, y, 750) < 0.5) {
-      g.fillStyle = '#2a1a14';
-      g.beginPath(); g.moveTo(px + T * 0.3, py + T * 0.75); g.lineTo(px + T * 0.3, py + T * 0.38); g.quadraticCurveTo(px + T * 0.5, py + T * 0.12, px + T * 0.7, py + T * 0.38); g.lineTo(px + T * 0.7, py + T * 0.75); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,170,190,0.4)';
-      g.beginPath(); g.moveTo(px + T * 0.34, py + T * 0.72); g.lineTo(px + T * 0.34, py + T * 0.4); g.quadraticCurveTo(px + T * 0.5, py + T * 0.18, px + T * 0.66, py + T * 0.4); g.lineTo(px + T * 0.66, py + T * 0.72); g.closePath(); g.fill();
+    const win = (m) => { g.beginPath(); g.moveTo(px + T * (0.3 + m), py + T * (0.75 - m * 0.75)); g.lineTo(px + T * (0.3 + m), py + T * (0.38 + m * 0.5)); g.quadraticCurveTo(px + T * 0.5, py + T * (0.12 + m * 1.5), px + T * (0.7 - m), py + T * (0.38 + m * 0.5)); g.lineTo(px + T * (0.7 - m), py + T * (0.75 - m * 0.75)); g.closePath(); g.fill(); };
+    if (hash(x, y, 750) < 0.62) {
+      g.fillStyle = '#5a1c1c'; win(-0.03);
+      g.fillStyle = '#2a1a14'; win(0);
+      if (hash(x, y, 751) < 0.68) {   // 灯った花頭窓（2026-12-31。前は 1 つも灯らず、だれもいない建物に見えた）
+        const gr = g.createLinearGradient(0, py + T * 0.2, 0, py + T * 0.74);
+        gr.addColorStop(0, '#ff9f4a'); gr.addColorStop(0.6, '#ffc46a'); gr.addColorStop(1, '#ffe39a');
+        g.fillStyle = gr; win(0.04);
+        g.fillStyle = 'rgba(74,34,22,0.85)'; for (const u of [0.42, 0.5, 0.58]) g.fillRect(px + T * u - 0.8, py + T * 0.24, 1.6, T * 0.49); g.fillRect(px + T * 0.33, py + T * 0.5, T * 0.34, 1.6);
+      } else { g.fillStyle = 'rgba(255,170,190,0.28)'; win(0.04); }
     }
   },
   // 宿の座敷（中）：木の腰板の上の、障子の窓と、ときどき桜の絵の掛け軸
@@ -688,7 +703,7 @@ export function drawEastPropPersp(view, g, map, x, y, T, P, cam, time, alpha, di
   const y0 = y * T - cam.y;
   meltLayer(g, cellBox(P, x, y, T, cam.x, cam.y, { mx: 1.25, back: 1.25, front: 1.25, h1: 230 }), y, alpha, (c, a) => {
     if (d === DECO.LANTERN) drawLanternPersp(c, P, x0, y0, T, time, a);
-    else if (d === DECO.SAKURA) drawSakuraPersp(c, P, x0, y0, T, time, a, x * 7 + y * 13);
+    else if (d === DECO.SAKURA) drawSakuraPersp(c, P, x0, y0, T, time, a, x * 7 + y * 13, breezeAt(map, x, y, time));
     else drawParasolPersp(c, P, x0, y0, T, time, a, x + y);
   }, dim ? 0.4 : 0);
   return true;

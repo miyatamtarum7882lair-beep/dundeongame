@@ -66,7 +66,7 @@ export const tacticsMethods = {
   girlStateIntent(e) {
     if (this.kitStrikeHold(e)) return { kind: 'idle', label: '構えている', sub: '床の光が弾けるまで、動かない', hold: true };   // 水の都の子（2026-12-30。combatLagoon.js）
     if (this.shoreHolds(e)) return { kind: 'idle', label: '手まねきしている', sub: '持ち場から動かない', hold: true };   // 岸の子（combatShoreBloom.js）
-    const own = this.girlHook?.('stateIntent', e);   // その子のしくみが決める札
+    const own = this.girlHook?.('stateIntent', e) ?? this.schemeIntent?.(e);   // その子のしくみが決める札・企みの子の札（combatPlot.js）
     if (own) return own;
     if (e.hthLoot) return { kind: 'flee', label: '持ち逃げ中', sub: '離れていく（逃げきられると、次の階へ持ち越される）' };
     const hv = e.hthEvent?.phase;

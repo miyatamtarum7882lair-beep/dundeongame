@@ -142,9 +142,9 @@ function galleryCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-/** plain：肖像画の後ろの壁（絵を入れない） */
-export function galleryWallArt(T, WH, x, y, plain = false) {
-  return { face: galleryWallFace(T, WH, plain ? 0 : (x + y * 2) % 3), cap: galleryCap(T) };
+/** bare：燭台のうしろは、真鍮の銘板（1）。肖像画・窓・柱時計のうしろは、絵の無い壁（2） */
+export function galleryWallArt(T, WH, x, y, bare = 0) {
+  return { face: galleryWallFace(T, WH, bare === 1 ? 2 : bare ? 0 : (x + y * 2) % 3), cap: galleryCap(T) };
 }
 
 // ---------------- 胸像（立体）----------------

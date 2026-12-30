@@ -220,7 +220,7 @@ export function drawAcademyWall(g, T, x, y, deco, face, terrain, time) {
   if (!isAcademy(terrain)) return false;
   const px = x * T;
   const py = y * T;
-  if (deco === DECO.POOLW) { poolTile(g, T, px, py, x, y, time); return true; }
+  if (deco === DECO.POOLW) { poolTile(g, T, px, py, x, y); return true; }
   if (deco === DECO.LAKE) { waterCached(g, T, px, py, x, y, time, false); return true; }
   if (deco === DECO.SOFA) { sofaTop(g, T, px, py, x, y, terrain); return true; }
   if (deco === DECO.ROCK) { paintFloor(g, T, x, y, underDeco(x, y, terrain), terrain); rockTop(g, T, px, py, x, y); return true; }
@@ -265,8 +265,8 @@ export function drawAcademyCeiling(g, T, x, y, unseen, terrain) {
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(px, py, T, 1); g.fillRect(px, py, 1, T);
     speck(g, px, py, T, x, y, 1400, 6, 'rgba(255,255,255,0.05)', 2);
     if (x % 3 === 1 && y % 2 === 0) {
-      g.fillStyle = 'rgba(255,236,214,0.1)'; g.fillRect(px + 4, py + T / 2 - 9, T - 8, 18);
-      g.fillStyle = unseen ? '#8a8490' : '#e8e0d8'; g.fillRect(px + 8, py + T / 2 - 3, T - 16, 6);
+      g.fillStyle = 'rgba(255,236,214,0.06)'; g.fillRect(px + 4, py + T / 2 - 9, T - 8, 18);
+      g.fillStyle = unseen ? 'rgba(138,132,144,0.45)' : 'rgba(232,224,216,0.26)'; g.fillRect(px + 8, py + T / 2 - 3, T - 16, 6);   // 溶けた手前の壁の上で、白い線だけが浮いて見えたので、うすく（2026-12-31）
     }
   }
   if (unseen) { g.fillStyle = 'rgba(4,0,10,0.45)'; g.fillRect(px, py, T, T); }

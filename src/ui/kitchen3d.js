@@ -117,7 +117,7 @@ function kitchenWallFace(T, WH, v) {
           g.fillRect(cx - 5, sy - 1, 10, 1);
         }
       }
-    } else {
+    } else if (v === 2) {
       // 桃色の格子のカーテンの窓（昼の光）
       const wx = 12, wy = top + 4, ww = T - 24, wh = Math.min(ty - wy - 8, 48);
       g.fillStyle = '#fff';
@@ -151,8 +151,8 @@ function kitchenCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-export function kitchenWallArt(T, WH, x, y) {
-  return { face: kitchenWallFace(T, WH, (x * 5 + y * 3) % 3), cap: kitchenCap(T) };
+export function kitchenWallArt(T, WH, x, y, bare = 0) {
+  return { face: kitchenWallFace(T, WH, bare ? 3 : (x * 5 + y * 3) % 3), cap: kitchenCap(T) };
 }
 
 // ---------------- 調理台（立体。マスごと。となりとつながる）----------------
@@ -175,7 +175,7 @@ export function drawCounterPersp(g, map, x, y, T, P, cam, time, { alpha = 1, dim
   if (stove) {
     box(g, P, ax, ay, bx, by, 0, H - 4, null, '#3a3036', wE ? null : '#2a2228', eE ? null : '#221c20');
     const win = P.front(x0 + T * 0.25, x0 + T * 0.75, by, H * 0.62, H * 0.18);
-    const fl = 0.7 + 0.3 * Math.sin(time * 9 + x);
+    const fl = 0.8 + 0.12 * Math.sin(time * 2.1 + x) + 0.08 * Math.sin(time * 3.7 + x * 2);   // 2026-12-31：ゆっくり（前は、1 秒に 1.5 回ちらついた）
     const gr = g.createLinearGradient(0, win[2].y, 0, win[0].y);
     gr.addColorStop(0, `rgba(255,${120 + 60 * fl},80,1)`);
     gr.addColorStop(1, 'rgba(255,90,140,0.9)');

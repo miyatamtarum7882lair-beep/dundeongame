@@ -536,6 +536,7 @@ export class BattleFx {
         if (!TOP_KINDS.has(it.kind)) continue;
         const q = proj(it);
         if (it.layDy) q.y += it.layDy;
+        if (it.layDx) q.x += it.layDx;
         if (hr && (it.kind === 'callout' || it.kind === 'bubble')) {
           const hw = (it.kind === 'bubble' ? it.w : it.w ?? 120) / 2;
           const yy = it.kind === 'callout' ? q.y - it.rise * Math.min(1, it.age / Math.max(0.01, it.life)) : q.y - 30;
@@ -563,7 +564,8 @@ export class BattleFx {
     const placed = (ob.labels ?? []).filter(Boolean).map((b) => ({ ...b }));
     const bodies = (ob.girls ?? []).map((o) => { const sc = o.s ?? 1; return { x0: o.x - 26 * sc, x1: o.x + 26 * sc, y0: o.y - 84 * sc, y1: o.y - 6 }; });
     const top = 100;   // これより上は HUD（左上のレベル・経験値、上のまん中の帯）
-    const lh = this.B.render.logicalHeight;
+    const { logicalWidth: lw, logicalHeight: lh } = this.B.render;
+    const inside = (x0, x1) => (x1 - x0 > lw - 16 ? 0 : Math.max(8 - x0, Math.min(0, lw - 8 - x1)));   // 横に、どれだけずらすか（2026-12-31：左右のはしで切れていた）
     const hits = (r, dy) => placed.find((p) => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 + dy < p.y1 && r.y1 + dy > p.y0);
     items.sort((a, b) => b.age - a.age);
     for (const it of items) {
@@ -574,10 +576,12 @@ export class BattleFx {
         const cy = p.y - it.rise * k * easeOut(it.age / it.life);
         const hw = (it.w ?? 120) * 0.5 * Math.min(1.1, k);
         const hh = it.size * 0.6 * Math.min(1.1, k);
-        r = { x0: p.x - hw, x1: p.x + hw, y0: cy - hh, y1: cy + hh };
+        it.layDx = inside(p.x - hw, p.x + hw);
+        r = { x0: p.x - hw + it.layDx, x1: p.x + hw + it.layDx, y0: cy - hh, y1: cy + hh };
       } else {
         const hw = it.w * 0.5 * Math.min(1.1, k);
-        r = { x0: p.x - hw, x1: p.x + hw, y0: p.y - 46 * k, y1: p.y - 12 * k };
+        it.layDx = inside(p.x - hw, p.x + hw);
+        r = { x0: p.x - hw + it.layDx, x1: p.x + hw + it.layDx, y0: p.y - 46 * k, y1: p.y - 12 * k };
         // 2026-12-06：吹き出しは、よけない（その子の頭の上のまま）。少し透かして、重なった名札・ほかの吹き出しも見えるように
         it.layDy = r.y0 < top ? top - r.y0 : 0;   // 上の HUD にかかるときだけ、下へ
         it.layK = k;

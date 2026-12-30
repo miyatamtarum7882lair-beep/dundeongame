@@ -29,7 +29,8 @@ function readyStageSprites() {
 
 let shopView = null;
 
-exploration.on('floorStart', ({ floor, total, revisit }) => {
+/** 前の階の演出を、持ちこさない（階の始め・ボス戦の前のセーフティルーム） */
+export function clearFloorViews() {
   readyStageSprites();
   if (!app.titleActive) startFxPreload();   // 演出の絵も、ここから少しずつ（ui/fxImages.js）
   kissMarks.clearNow();
@@ -41,7 +42,11 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   slimeSleeveFx.clear();
   offerDrainFx.clear();
   bodyMarks.clearNow();
-  floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
+}
+
+exploration.on('floorStart', ({ floor, total, revisit }) => {
+  clearFloorViews();
+  if (!exploration.arena) floatLog.push({ text: `${floor}階（全${total}階）${revisit ? '・もどってきた' : ''}`, color: 'white', mark: '◇' });
   if (!exploration.base) audio.playSE('floorArrive');   // 2026-12-11：階に着いた音（前は無音）
   // 2026-12-21：画面の切り替わり。暗い桃色の幕が、まん中から丸くひらく（階の名前は、もとからある題字が出すので、幕には書かない）
   if (!exploration.base && !app.titleActive) { audio.playSE('irisOpen'); playIris(); }
@@ -50,10 +55,10 @@ exploration.on('floorStart', ({ floor, total, revisit }) => {
   if (exploration.merchant) floatLog.pushKind('merchantHere', {});
   scheduleSave(save);
 });
-exploration.on('stairs', ({ isExit, grand }) => {
+exploration.on('stairs', ({ isExit, grand, haven }) => {
   audio.playSE('stairsFound');   // 2026-12-11
   floatLog.push({
-    text: isExit ? '出口がある。Eで外へ出る' : grand ? '大階段がある。Eで上の階へ' : `階段がある。Eで${stairsVerb(save.currentRun?.stageId) === '上る' ? '上る' : '降りる'}`,
+    text: haven ? `門の先に、${haven}がいる。Eで進む` : exploration.arena ? `階段がある。Eで${exploration.exitWord}` : isExit ? '出口がある。Eで外へ出る' : grand ? '大階段がある。Eで上の階へ' : `階段がある。Eで${stairsVerb(save.currentRun?.stageId) === '上る' ? '上る' : '降りる'}`,
     color: 'cyan', mark: '◇', key: 'stairs'
   });
 });
@@ -274,7 +279,7 @@ exploration.on('itemUsed', (res) => {
   scheduleSave(save);
 });
 
-exploration.on('floorStart', () => later(1.2, () => offers.showNext()));   // 選んでいる途中で閉じた：階の始めに、もう一度
+for (const e of ['floorStart', 'havenStart']) exploration.on(e, () => later(1.2, () => offers.showNext()));   // 選んでいる途中で閉じた：階（とボス前の部屋）の始めに、もう一度
 exploration.on('nothing', () => {
   audio.playSE('tick');
   floatLog.push({ text: 'ここには何もない', color: 'white', mark: '◇', key: 'nothing' });
@@ -321,7 +326,7 @@ const WALK_NOTE = {
   hazard: (what) => `その先に、${what}。もう一度クリックで進む`,
   blocked: (name) => `${name}が、道をふさいでいる`,
   boxed: () => '囲まれていて、通れない',
-  unknown: () => 'そこへ行く道が、まだ見つかっていない',
+  unknown: () => 'そこへ上がる道・回る道が、まだ見つかっていない',
   aimed: () => '狙われていて、足が止まった……',
   detour: (n) => `${n} 歩の遠回りになる。もう一度クリックで向かう`,
   nowhere: () => 'そこへは、行けない'

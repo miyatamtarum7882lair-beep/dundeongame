@@ -32,6 +32,14 @@ export function createPlace({ battleFx, B, combat, exploration, unitView }) {
     g.scale(k, k);
     g.translate(-p.x, -p.y);
   };
+  /** その子の絵の、画面での大きさ（ワールドの 1 が、画面で何ピクセルか）。立っている床の高さで測る
+   *    （2026-12-31：足もとの点は「画面でそこに重なる、高さ 0 の床」なので、そこで測ると、祭壇や地下の泉に乗った主人公の大きさが変わった） */
+  const unitScale = (u) => {
+    const P = viewZoom.persp, T = B.tile.size;
+    if (!P?.on) return viewZoom.k;
+    const r = battleFx.toScreenRaw(u.tx * T + T / 2, (u.ty + 1) * T);
+    return Math.min(3, P.ground(r.x, r.y, combat.liftOf?.(u) ?? 0).s * viewZoom.k);
+  };
   /**
    * キャラの絵を、この面に、もう一度描く（2026-12-20）。泉・祭壇は、キャラの上の層に描くので、中にいる子・乗っている子は、置き物を描いたあとに、描き直す
    *   （前は、置き物ごと透かしていて、「中にいる・乗っている」ように見えなかった）。変換は、ループの前のもの（画面の座標）で呼ぶ。
@@ -42,10 +50,8 @@ export function createPlace({ battleFx, B, combat, exploration, unitView }) {
     const v = unitView?.(u);
     const fw = combat.feetAt?.(u);
     if (!v || !fw || typeof v.draw !== 'function') return null;
-    const T = B.tile.size;
     const p = battleFx.toScreen(fw.x, fw.y);
-    const p1 = battleFx.toScreen(fw.x + T, fw.y);
-    const sc = Math.min(3, Math.hypot(p1.x - p.x, p1.y - p.y) / T);
+    const sc = unitScale(u);
     const H = B.tile.spriteH * sc;
     const x = p.x + (o.ox ?? 0);
     const y = p.y + (o.oy ?? 0);
@@ -65,8 +71,8 @@ export function createPlace({ battleFx, B, combat, exploration, unitView }) {
   };
   /** (cx, cy) のまわり（横 ±rx・縦 y0〜y1 マス）にいる、見えている子を、奥から順に */
   const unitsAround = (cx, cy, rx, y0, y1) => (exploration.units ?? [])
-    .filter((u) => u && u.hp !== 0 && !u.cloaked && Math.abs(u.tx - cx) <= rx && u.ty - cy >= y0 && u.ty - cy <= y1 && exploration.map.isVisible(u.tx, u.ty))
+    .filter((u) => u && (u.kind !== 'enemy' || u.hp > 0) && u.kind !== 'prop' && !u.cloaked && Math.abs(u.tx - cx) <= rx && u.ty - cy >= y0 && u.ty - cy <= y1 && exploration.map.isVisible(u.tx, u.ty))
     .sort((a, b) => a.ty - b.ty);
 
-  return { liftXY, depthAt, depthS, unitsAround, redrawUnit };
+  return { liftXY, depthAt, depthS, unitsAround, redrawUnit, unitScale };
 }

@@ -486,14 +486,14 @@ function swallow(c, e, { long = false } = {}) {
   c.pullHeroToward?.(e, kitOf(c, TM).swallowR ?? 4);
   if (distTo(c, e) > 1) return false;
   c.save.currentRun.tmLong = long;
-  c.later?.(0.5, () => { if (c.exp.units.includes(e) && e.hp > 0 && !c.bound) c.startBound(e, 'tmKiss', true); });
+  c.later?.(0.5, () => { if (c.exp.units.includes(e) && e.hp > 0 && !c.bound) c.startBound(e, 'tmwKiss', true); });
   say(c, e, 'swallow');
   return true;
 }
 const tailMawKit = {
   id: TM,
   skillHit(e, pl) {
-    if (pl.skillId === 'tmSwallow') swallow(this, e);
+    if (pl.skillId === 'tmwSwallow') swallow(this, e);
   },
   bindStart(e) {
     if (this.save.currentRun.tmLong && this.bound) this.bound.styleEscapeMul = (this.bound.styleEscapeMul ?? 1) * 1.5;   // 自分から入った：そのぶん長い
@@ -509,12 +509,12 @@ const tailMawKit = {
   },
   bindEnd() { this.save.currentRun.tmLong = false; },
   choice(e, skillId, answer) {
-    if (skillId !== 'tmAsk' || answer !== 'accept') return;
+    if (skillId !== 'tmwAsk' || answer !== 'accept') return;
     swallow(this, e, { long: true });
   },
   weights(e, actions, dist) {
     const r = kitOf(this, TM).swallowR ?? 4;
-    for (const a of actions) if (a.skillId === 'tmSwallow') a.weight = dist >= 2 && dist <= r ? a.weight * 4 : 0;
+    for (const a of actions) if (a.skillId === 'tmwSwallow') a.weight = dist >= 2 && dist <= r ? a.weight * 4 : 0;
   },
   /** 彼女で果てると、尾に呑まれたまま、次の階へ運ばれる */
   climaxStart() {

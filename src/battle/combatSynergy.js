@@ -12,7 +12,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
 import { syncToughHp } from './combatElite.js';
 import { SISTERS } from '../data/lineages.js';
-import { pickLine } from '../core/util.js';
+import { pickLine, shuffle } from '../core/util.js';
 
 const pairId = (a, b) => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);
 
@@ -201,7 +201,7 @@ export const enemySynergyMethods = {
     if (this.exp.arena) return 0;
     this.exp.synergy = { active: new Set(), revived: new Set() };
     const G = this.B.girlCombo?.invite ?? { maxPerFloor: 1 };
-    const enemies = this.exp.units.filter((u) => this.synergyOk(u)).sort(() => Math.random() - 0.5);
+    const enemies = shuffle(this.exp.units.filter((u) => this.synergyOk(u)), Math.random);
     const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
     // 淫魔城：その地図で出てよい子だけ（地図ごとの顔ぶれ。data/castleCast.js。ほかのステージの子は、その地図のゲストだけ）
     const cast = this.exp.castWeights;

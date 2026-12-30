@@ -65,6 +65,10 @@ export function raiseColumns(F) {
     }
     return runs <= 1;
   };
+  // ボスの席の前（2026-12-31）：左右 2 マス・席の 1 マス奥から 7 マス手前までは空ける。前は、待っているボスと玉座の真ん前に、柱が立つことがあった
+  const seat = F.bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? F.dist0?.info?.bossSpot ?? null;
+  const beforeSeat = (x, y) => Boolean(seat) && Math.abs(x - seat.x) <= 2 && y >= seat.y - 1 && y <= seat.y + 7;
+  const off = new Set((plan.off ?? []).map((k) => DECO[k]));   // この床には立てない（庭園の石の道）
   const blocked = (x, y) => !inside(x, y) || tiles[at(x, y)] === TILE.WALL;
   /** 入口（両わきが壁の、せまい所）の、まっすぐ正面か：部屋に入る所の前には立てない */
   const atDoor = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
@@ -77,7 +81,7 @@ export function raiseColumns(F) {
     return false;
   });
   const legal = (x, y, near = false) => {
-    if (!inside(x, y) || !open(x, y) || tiles[at(x, y)] !== TILE.FLOOR || NO_DECO.has(deco[at(x, y)]) || spots.has(`${x},${y}`)) return false;
+    if (!inside(x, y) || !open(x, y) || tiles[at(x, y)] !== TILE.FLOOR || NO_DECO.has(deco[at(x, y)]) || off.has(deco[at(x, y)]) || spots.has(`${x},${y}`) || beforeSeat(x, y)) return false;
     const hh = hOf(x, y);
     if (hh < 0 || onSteps(y) || !far(start, x, y, 2) || !far(stairs, x, y, 2)) return false;
     if (F.dist0?.info?.shores?.some((b) => !far({ x: b.cx, y: b.cy }, x, y, 5))) return false;   // 水の都：花の開く所には立てない
@@ -124,8 +128,8 @@ export function raiseColumns(F) {
     return made.filter(Boolean).length;
   };
   const marks = (a, b, step) => {   // a..b を、step くらいの間隔で割る（両はしに寄せて、左右対称に）
-    const n = Math.max(1, Math.round((b - a) / step));
-    return b <= a ? [a] : [...new Set(Array.from({ length: n + 1 }, (_, k) => Math.round(a + ((b - a) * k) / n)))];
+    const n = Math.max(1, Math.round((b - a) / step)), near = (k) => Math.round(a + ((b - a) * k) / n);
+    return b <= a ? [a] : [...new Set(Array.from({ length: n + 1 }, (_, k) => (k * 2 > n ? a + b - near(n - k) : near(k))))];   // 後ろの半分は、前の半分の鏡うつし（2026-12-31：0.5 の切り上げで、1 マスずれていた）
   };
 
   // ---- 前からの 1 マスの壁の柱（淫魔城） ----

@@ -34,6 +34,10 @@ const TRIMS = {
   gymField: { roof: { kind: 'parapet', up: 7, b: 6, c: '#c2b9a8' }, belt: { kind: 'band', h: 6, d: 4, c: '#e0d8c8' }, post: { every: 4, w: 11, d: 4, c: '#bfb6a5' }, foot: { h: 9, d: 3, c: '#8a8274' } },
   poolBeach: { roof: { kind: 'parapet', up: 7, b: 6, c: '#dfe5ea' }, belt: { kind: 'band', h: 5, d: 4, c: '#f4f7fa' }, post: { every: 4, w: 10, d: 3, c: '#dbe2e8' }, foot: { h: 8, d: 3, c: '#9aa6b0' } },
   dormShrine: { roof: { ...KAWARA, wood: '#4a2a22' }, belt: { kind: 'band', h: 6, d: 4, c: '#e6dac6' }, post: { every: 4, w: 7, d: 3, c: '#834c3c' }, foot: { h: 9, d: 3, c: '#7d7470' } },
+  // 学園の外のマップの、部屋の中（寮の部屋と廊下・体育館と部室・更衣室。2026-12-31）
+  'dormShrine:room': schoolRoom('#b98a64', '#dcc9b0', '#63412e'),
+  'gymField:room': schoolRoom('#8a5a32', '#aab0bc', '#6e4526'),
+  'poolBeach:room': schoolRoom('#9fb2bd', '#d7e4ea', '#7f9cab'),
   // 花ひらく水の都（2026-12-30）：白い軒と、細い柱。温室は、白い鉄の骨
   canalRow: { roof: { kind: 'cornice', h: 6, d: 4, c: '#cfc4dc' }, post: { every: 0, w: 6, d: 3, c: '#c3b8d4' }, foot: { h: 8, d: 3, c: '#8d83a6' } },
   glassHouse: { roof: { kind: 'cornice', h: 5, d: 4, c: '#c9cee2' }, post: { every: 2, w: 4, d: 3, c: '#c0c6dc' }, foot: { h: 9, d: 3, c: '#9ba2bc' } },

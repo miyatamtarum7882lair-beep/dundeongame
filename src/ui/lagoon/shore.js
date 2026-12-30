@@ -9,6 +9,8 @@ import { box, fade } from '../relief/paintKit.js';
 import { bankOf, decoOf, floorOf, waterOf } from './where.js';
 import { stillCell } from './water.js';
 import { paintCascade, paintSpout, stepRow } from './steps.js';
+import { houseGlow } from './houseGlow.js';
+import { bridgeMirror } from './bridgeMirror.js';
 
 export const BANK = 17;   // 奥の岸の、見える面の高さ（px）
 const N4 = [[0, -1], [0, 1], [-1, 0], [1, 0]], N8 = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -81,16 +83,20 @@ function paintBank(g, T, [n, s, w, e], cs, v) {
     box(g, c === 1 ? '#d6cfe8' : '#f0e8f4', R ? T - 5 : 0, B ? T - 4 : 0, 5, 4);
   });
 }
-/** 灯りが、水に映る：灯籠・舟のすぐ手前の、たての光の帯 */
-function mirrorLamp(g, T, near, far) {
-  const k = near || far;
-  if (!k) return;
-  const col = k === 1 ? '255,196,150' : '255,214,170', y0 = near ? 0 : 0, h = near ? T : T * 0.6, a = near ? 0.42 : 0.2;
-  for (let i = 0; i < 7; i++) {
-    const w = (k === 1 ? 22 : 30) * (0.5 + 0.5 * hash(i, near ? 1 : 2, 51)), yy = y0 + (i / 7) * h;
-    g.fillStyle = `rgba(${col},${(a * (1 - i / 9)).toFixed(3)})`;
-    g.fillRect(T / 2 - w / 2 + (hash(i, k, 52) - 0.5) * 8, yy + 2, w, 3);
+/** 灯りが、水に映る：灯籠・舟の足もとから手前へ、細くなりながら薄れていく、やわらかい光。前は、同じ幅の横棒が 7 本並んで、はしごに見えた（2026-12-31） */
+const GLOW = 2.2;   // 光の長さ（マス）。灯りのあるマスの、上から 0.6 の所（足もと）から
+const glowArt = (T, k) => art(`lagoon:glow:${k}:${T}`, T, Math.round(T * GLOW), (g) => {
+  const H = Math.round(T * GLOW), col = k === 1 ? '255,196,150' : '255,214,170', W = k === 1 ? 17 : 21;
+  for (let y = 0; y < H; y += 2) {
+    const t = y / H, w = W * (1 - 0.74 * t) * (0.9 + 0.1 * Math.sin(y * 0.5)), cx = T / 2 + (Math.sin(y * 0.21 + k) + 0.5 * Math.sin(y * 0.47)) * 2.6 * t, a = 0.52 * (1 - t) ** 1.25 * (0.8 + 0.2 * Math.sin(y * 0.36 + 1));
+    const q = g.createLinearGradient(cx - w, 0, cx + w, 0);
+    q.addColorStop(0, `rgba(${col},0)`); q.addColorStop(0.5, `rgba(${col},${a.toFixed(3)})`); q.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = q; g.fillRect(cx - w, y, w * 2, 2);
   }
+});
+/** here：このマスの灯り・near：1 つ奥・far：2 つ奥 */
+function mirrorLamp(g, T, here, near, far) {
+  for (const [k, from, len, y] of [[far, 1.4, 0.8, 0], [near, 0.4, 1, 0], [here, 0, 0.4, 0.6]]) if (k) g.drawImage(glowArt(T, k), 0, from * T, T, len * T, 0, y * T, T, len * T);
 }
 
 /** 睡蓮の葉：いくつもの丸い葉（info.pads）の、このマスにかかる所。葉は、マスの目に関係なく丸い */
@@ -130,6 +136,26 @@ export function paintLeaves(g, m, T, x, y) {
   }
 }
 
+/**
+ * 葉を、水の照り返しとさざ波の上に、もう 1 度（2026-12-31。ui/atmosphere.js から）
+ *   前は、葉のうち水のマスに出た所にだけ、空の照り返しが重なって、丸い葉に四角い段が見えた。skip(x, y)：花びらのかぶさるマス
+ */
+export function leavesOver(g, m, T, xa, xb, ya, yb, skip = () => false) {
+  for (const [i, p] of (m.district?.pads ?? []).entries()) {
+    const R = p.r + 1;
+    if (p.x + R < xa || p.x - R > xb || p.y + R < ya || p.y - R > yb) continue;
+    const im = leafArt(p.r, T, i % 3), S = im.width, ox = Math.round((p.x + 0.5) * T - S / 2), oy = Math.round((p.y + 0.5) * T - S / 2);
+    for (let y = Math.max(0, p.y - R); y <= Math.min(m.h - 1, p.y + R); y++) for (let x = Math.max(0, p.x - R); x <= Math.min(m.w - 1, p.x + R); x++) {
+      const ok = (a) => m.explored[y * m.w + a] && (waterOf(m, a, y) || decoOf(m, a, y) === DECO.LILYPAD) && !skip(a, y);
+      if (!ok(x)) continue;
+      const a = x;
+      while (x < Math.min(m.w - 1, p.x + R) && ok(x + 1)) x++;   // 横につないで、貼る回数をへらす
+      const x0 = Math.max(ox, a * T), y0 = Math.max(oy, y * T), x1 = Math.min(ox + S, (x + 1) * T), y1 = Math.min(oy + S, (y + 1) * T);
+      if (x1 > x0 && y1 > y0) g.drawImage(im, x0 - ox, y0 - oy, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    }
+  }
+}
+
 /** 浮いている小さな物：葉と睡蓮・花びら（岸から離れた水のところどころ） */
 function drift(g, T, x, y, code) {
   const px = x * T, py = y * T, r = hash(x, y, 71);
@@ -149,7 +175,7 @@ export function paintLagoonWater(g, m, T, x, y) {
   const code = shoreCode(m, x, y), px = x * T, py = y * T;
   g.save();
   g.translate(px, py);
-  mirrorLamp(g, T, lampAt(m, x, y - 1) || (lampAt(m, x, y) ? lampAt(m, x, y) : 0), lampAt(m, x, y - 2));
+  mirrorLamp(g, T, lampAt(m, x, y), lampAt(m, x, y - 1), lampAt(m, x, y - 2));
   g.restore();
   const fall = stepRow(m, y);   // 石段の行：段々の滝（2026-12-30）
   if (fall) paintCascade(g, T, x, y); else drift(g, T, x, y, code);
@@ -157,13 +183,17 @@ export function paintLagoonWater(g, m, T, x, y) {
     const K = (dx, dy) => bankOf(m, x + dx, y + dy), k = N4.map(([a, b]) => K(a, b));
     const cs = [[-1, -1, 0, 2], [1, -1, 0, 3], [-1, 1, 1, 2], [1, 1, 1, 3]].map(([dx, dy, a, b]) => (k[a] || k[b] ? 0 : K(dx, dy)));
     const v = Math.floor(hash(x, y, 24) * 5);
+    const top = k[0];
+    if (fall) k[0] = 0;   // 石段の行：奥の岸の絵は、立った面に掛かって縦に伸びる。かわりに、平らな所だけの口を（paintSpout。2026-12-31）
     if (k.some((q) => q && q !== 4) || cs.some((q) => q === 1 || q === 2)) g.drawImage(art(`lagoon:bank:${T}:${v}:${k.join('')}:${cs.join('')}`, T, T, (cg) => paintBank(cg, T, k, cs, v)), px, py);
-    if (fall && k[0] === 1) paintSpout(g, T, x, y, BANK);
+    if (fall && (top === 1 || top === 3)) paintSpout(g, T, x, y, top);
+    if (!fall && top === 3 && decoOf(m, x, y - 1) === DECO.BRIDGE) bridgeMirror(g, T, px, py);   // 橋が、水に映る（2026-12-31）
+    houseGlow(g, m, T, x, y, fall ? 0 : BANK);   // 家の窓の灯りが、水に落ちる（2026-12-31）
   }
   paintLeaves(g, m, T, x, y);
 }
 /** 覚えた絵を描き直すかどうかの印 */
-export const waterSig = (m, x, y) => shoreCode(m, x, y) * 9 + (lampAt(m, x, y - 1) || lampAt(m, x, y)) * 3 + lampAt(m, x, y - 2);
+export const waterSig = (m, x, y) => shoreCode(m, x, y) * 27 + lampAt(m, x, y) * 9 + lampAt(m, x, y - 1) * 3 + lampAt(m, x, y - 2);
 
 /** 陸のマスの、水に面した辺のふち石（床の絵の上に） */
 export function lagoonEdge(g, m, T, x, y, dk) {

@@ -89,7 +89,8 @@ function floorTile(T, v) {
 
 /** 敷石の床 */
 /** 壁の足もと（2026-12-24）：手前の壁が溶けたとき（ui/wallMelt.js）に見える、壁の切り口。前は、床を描かず、黒い四角の穴に見えた。床に面したふちだけ、少し明るい */
-export const WALL_FOOT = { dungeon: { body: '#1d1426', rim: '#4a3850', lit: 'rgba(214,170,206,0.22)' }, brothel: { body: '#24101e', rim: '#5e3348', lit: 'rgba(255,196,170,0.24)' } };
+export const WALL_FOOT = { dungeon: { body: '#1d1426', rim: '#4a3850', lit: 'rgba(214,170,206,0.22)' }, brothel: { body: '#24101e', rim: '#5e3348', lit: 'rgba(255,196,170,0.24)' },
+  mansion: { body: '#21131f', rim: '#5e4152', lit: 'rgba(255,214,190,0.2)' }, hedge: { body: '#101f12', rim: '#2c4a2a', lit: 'rgba(190,230,170,0.16)' } };   // 屋敷の壁・庭の生け垣（2026-12-31）
 export function drawWallFoot(g, map, x, y, T, pal = WALL_FOOT.dungeon) {
   const wall = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL; };
   const X = x * T, Y = y * T, r = 5;

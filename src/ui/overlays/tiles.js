@@ -3,7 +3,7 @@
 import { viewZoom } from '../viewZoom.js';
 
 /** 特別なマスと、予告のマス */
-export function createTileOverlays({ battleFx, B, combat, exploration, clock, isTitle, liftXY, depthAt, drawCauldronPots, drawNpcBinds, drawNpcAbsorbs, drawKissStatues, drawTrapCage, drawPartAltars, drawFountain }) {
+export function createTileOverlays({ battleFx, B, combat, exploration, clock, isTitle, liftXY, depthAt, depthS, behind, drawCauldronPots, drawNpcBinds, drawNpcAbsorbs, drawKissStatues, drawTrapCage, drawPartAltars, drawFountain }) {
   function drawSpecialTiles(g) {
     drawCauldronPots(g);   // 大釜の中身（2026-12-02）
     drawNpcBinds(g);   // 冒険者が吸われている（2026-12-01）
@@ -16,12 +16,22 @@ export function createTileOverlays({ battleFx, B, combat, exploration, clock, is
     if (!tiles.length) return;
     const T = B.tile.size;
     const t = clock.time;
-    g.save();
-    const m0 = g.getTransform();
     for (const tile of tiles) {
       if (!exploration.map.explored[tile.y * exploration.map.w + tile.x]) continue;
-      const p = battleFx.toScreen(...liftXY(tile.x, tile.y, tile.x * T + T / 2, tile.y * T + T - 10));
-      depthAt(g, m0, p, tile.x * T + T / 2, tile.y * T + T - 10);
+      if (viewZoom.hiddenAt?.(tile.x, tile.y)) continue;   // 手前の壁・高い台・橋に隠れている（2026-12-31）
+      const wx = tile.x * T + T / 2, wy = tile.y * T + T - 10;
+      const p = battleFx.toScreen(...liftXY(tile.x, tile.y, wx, wy)), k = depthS(wx, wy);
+      behind(g, [p.x - 44 * k, p.y - 96 * k, p.x + 44 * k, p.y + 26 * k], tile.y, (f) => {
+        f.save();
+        depthAt(f, f.getTransform(), p, wx, wy);
+        drawSpecialTile(f, tile, p, t);
+        f.restore();
+      });
+    }
+  }
+
+  /** 特別なマス 1 つ。p：足もとの画面の点 */
+  function drawSpecialTile(g, tile, p, t) {
       if (tile.kind === 'soulScent') {
         // 魂の残り香：その子の色の、ゆらめく甘い霧とハート（期限が近いほど薄く）
         const vis = exploration.map.isVisible(tile.x, tile.y);
@@ -42,7 +52,7 @@ export function createTileOverlays({ battleFx, B, combat, exploration, clock, is
         g.textBaseline = 'middle';
         g.fillText('♡', p.x, p.y - 22 + bob);
         g.restore();
-        continue;
+        return;
       }
       if (tile.kind === 'altar') {
         // 祭壇：白い光の柱と、浮かぶ眼のしるし
@@ -70,7 +80,7 @@ export function createTileOverlays({ battleFx, B, combat, exploration, clock, is
         g.textBaseline = 'middle';
         g.fillText('◉', p.x, p.y - 40 + bob);
         g.restore();
-        continue;
+        return;
       }
       const pulse = 0.55 + 0.45 * Math.sin(t * 4 + tile.x);
       const color = tile.kind === 'roulette' ? '#ffd36b' : '#ffcf4f';
@@ -110,8 +120,6 @@ export function createTileOverlays({ battleFx, B, combat, exploration, clock, is
         g.fillText('♥', 0, 0);
       }
       g.restore();
-    }
-    g.restore();
   }
 
   // 予告のマス（2026-11-23。combat.warnTile）：床に光る印と、ひとこと

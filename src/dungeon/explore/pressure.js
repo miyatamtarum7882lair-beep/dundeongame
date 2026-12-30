@@ -125,7 +125,7 @@ export const pressureMethods = {
 
   // 長居すると：warnTurn で知らせる → surgeTurn から敵がよく湧く → bigTurn で大物が階段から追ってくる
   checkFloorPressure() {
-    if (this.arena) return;
+    if (this.arena || this.haven) return;
     const F = this.B.floorPressure;
     const t = this.floorTurns() / this.pressureMul();   // 森は緩い（地形の pressureMul）
     if (!this.floorWarned && t >= F.warnTurn) {

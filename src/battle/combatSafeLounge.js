@@ -1,7 +1,6 @@
 // File: src/battle/combatSafeLounge.js
 // セーフティルームのエロ味方（2026-12-14）
-//   【いまは眠っている】2026-12-30：マップの中のセーフティルームは、利用者の決定でなくした。ボス戦の前に作る部屋（docs/safe-room.md）で使うために、ここだけ残してある。
-//     部屋を作ったら、exp.safeRoom に { x, y, w, h } を入れれば動く（部屋の無い階では null）
+//   場所は、ボス戦の前のセーフティルーム（2026-12-30。docs/safe-room.md。dungeon/explore/haven.js が、exp.safeRoom に島の上 { x, y, w, h } を入れる。ほかの階では null で、何も起きない）
 //   主人公がセーフティルームに入ると、連れているエロ味方も部屋に入って、くつろぐ（ひとこと・しぐさ）。
 //   しばらくいると、部屋ごとに 1 回、ひとりが誘ってくる（会話 → 選択肢）：
 //     メイド＝膝枕・ギャル＝胸で添い寝・チャイナ＝マッサージ・恋人ねこちゃん＝いちゃいちゃ。
@@ -180,7 +179,11 @@ export const safeLoungeMethods = {
     if (C.enabled === false || L.done) return;
     // 誘いの画面が取りやめになった（前置きのあいだに捕まった など。答えは来ない）：あとで、もう一度
     if (L.phase === 'ask' && !this.choice && this.lewdAskPending?.skillId !== LOUNGE_ASK) this.loungeAbort(L, turn);
-    if (L.phase === 'talk' && turn - (L.startTurn ?? turn) > (C.talkTimeoutTurns ?? 4)) this.loungeAbort(L, turn);   // 会話が終わらないまま：必ず終わらせる
+    if (L.phase === 'talk') {   // 会話が終わらないまま：必ず終わらせる。主人公が歩いて離れた：すぐ取りやめる
+      const asker = this.exp.units.find((u) => u.adv?.lewdAlly === L.askerId), hero = this.exp.hero;
+      const gone = !asker || (turn > L.startTurn && chebyshev(asker.tx, asker.ty, hero.tx, hero.ty) >= (C.leaveDist ?? 3));
+      if (gone || turn - (L.startTurn ?? turn) > (C.talkTimeoutTurns ?? 40)) this.loungeAbort(L, turn);
+    }
     if (L.phase || L.t < (C.askAfterTurns ?? 2) || turn < (L.retryAt ?? 0)) return;
     if (!this.loungeOk() || Math.random() >= (C.chance ?? 0.5)) return;
     const ex = this.exp;
@@ -211,19 +214,18 @@ export const safeLoungeMethods = {
     L.phase = 'talk';
     L.startTurn = turn;
     L.askerId = id;
-    // 主人公のとなりへ寄ってくる（部屋の中の空きマス）
+    // 主人公のとなりへ、道なりに 1 マスずつ歩いて来る（2026-12-31。前は、10 マス先からでも 1 手で滑ってきた）
+    let walk = 0;
     if (chebyshev(a.tx, a.ty, ex.hero.tx, ex.hero.ty) > 1) {
       const near = this.loungeNear(a);
-      if (near) { a.moveTo(near.x, near.y); ex.emit?.('unitStep', a); }
+      if (near) walk = this.walkUnitTo(a, near.x, near.y);
     }
-    a.setDir?.(ex.hero.tx - a.tx, ex.hero.ty - a.ty);
     const ok = () => L.seq === seq && L.phase === 'talk' && ex.units.includes(a) && this.loungeOk();
     const gap = C.talkGapSec ?? 1.6;
-    this.speak(a, pickSafe(T.talk1), { bubble: true });
-    this.emit('anim', { unit: a, tag: 'charm' });
-    const ab = this.body(a);
-    this.fx({ type: 'burst', delay: 0.1, x: ab.x, y: this.head(a).y, shapes: ['heart'], colors: [LEWD_ALLIES[id]?.ring ?? '#ff5fa8', '#ffffff'], count: 6, speed: [15, 50], size: [4, 7], life: 1.0, gravity: -40 });
-    this.later(gap, () => {
+    // 打ち切りは、秒で（歩きつづけると、4 ターンは 1 秒ほどで過ぎて、最初の会話ばかりくり返していた）
+    this.later(walk + gap * 2 + (C.talkSlackSec ?? 2.8), () => { if (L.seq === seq && L.phase === 'talk') this.loungeAbort(L, ex.turnCount ?? 0); });
+    if (walk) this.later(walk, () => { if (ok()) this.safeLoungeOpen(a, T); }); else this.safeLoungeOpen(a, T);
+    this.later(walk + gap, () => {
       if (!ok()) { if (L.seq === seq) this.loungeAbort(L, ex.turnCount ?? 0); return; }
       this.speak(a, pickSafe(T.talk2), { bubble: true });   // 主人公の気持ちを、言い当てる
       // ほかの子が部屋にいれば、ひとこと（やきもち・はやしたて）
@@ -245,6 +247,15 @@ export const safeLoungeMethods = {
       });
     });
     return true;
+  },
+
+  /** 会話の始まりのひとこと（主人公のほうを向いて） */
+  safeLoungeOpen(a, T) {
+    const hero = this.exp.hero, ab = this.body(a);
+    a.setDir?.(hero.tx - a.tx, hero.ty - a.ty);
+    this.speak(a, pickSafe(T.talk1), { bubble: true });
+    this.emit('anim', { unit: a, tag: 'charm' });
+    this.fx({ type: 'burst', delay: 0.1, x: ab.x, y: this.head(a).y, shapes: ['heart'], colors: [LEWD_ALLIES[a.adv.lewdAlly]?.ring ?? '#ff5fa8', '#ffffff'], count: 6, speed: [15, 50], size: [4, 7], life: 1.0, gravity: -40 });
   },
 
   /** 主人公のとなりの、部屋の中の空きマス */

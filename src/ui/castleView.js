@@ -8,6 +8,8 @@ import { tileHash } from './mapRealism.js';
 import { winSky } from './atmosphere.js';   // 窓の外の空は、その階の時刻（2026-12-24）。窓の光は ui/windowLight.js
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { persp } from './perspective.js';
+import { SOLID_MARKS } from './castleMarks3d.js';   // 立体の家具（2026-12-31）
 
 const roomOf = (castle, w, x, y) => {
   const k = castle?.kindMap?.[y * w + x] ?? 0;
@@ -107,8 +109,8 @@ function flesh(g, px, py, T, x, y, a, b, deep = false) {
   g.lineCap = 'butt';
 }
 
-/** 1 マスの床（動かない絵）。room：CASTLE_ROOMS の項目（廊下なら null） */
-export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
+/** 1 マスの床（動かない絵）。room：CASTLE_ROOMS の項目（廊下なら null）。flat：立体で描く家具も、床の絵に（吹き抜けから見下ろす、下の階） */
+export function drawCastleFloor(g, T, castle, map, x, y, stairs, flat = false) {
   const px = x * T;
   const py = y * T;
   const r = kindOf(castle, map.w, x, y);
@@ -234,7 +236,7 @@ export function drawCastleFloor(g, T, castle, map, x, y, stairs) {
   const rn = castle.runner?.[i] ?? 0;
   if (rn && !cellar) drawRunnerTile(g, T, px, py, castle, map, x, y, rn);
   const m = markAt(castle, x, y);
-  if (m && !m.hidden) drawMark(g, T, px, py, m, id);
+  if (m && !m.hidden && (flat || !persp.useGL || !SOLID_MARKS.has(m.id))) drawMark(g, T, px, py, m, id);
   if (stairs) drawStairsUp(g, T, px, py);
 }
 
@@ -523,11 +525,11 @@ export function drawCastleFloorAnim(g, T, castle, map, x, y, time) {
     g.fill();
   }
   const m = markAt(castle, x, y);
-  if (!m || m.hidden) return;
+  if (!m || m.hidden || (persp.useGL && SOLID_MARKS.has(m.id))) return;
   const cx = px + T / 2;
   const cy = py + T / 2;
   if (m.id === 'core') {
-    const beat = Math.max(0, Math.sin(time * 4.8)) ** 3;
+    const beat = Math.max(0, Math.sin(time * 2.8)) ** 3;   // 2026-12-31：ゆっくり（1 拍 2 秒あまり）
     const s = 1.6 + beat * 0.8;
     g.fillStyle = `rgba(255,79,138,${(0.5 + 0.4 * beat).toFixed(3)})`;
     g.beginPath(); g.arc(cx, cy, 14 + beat * 8, 0, Math.PI * 2); g.fill();

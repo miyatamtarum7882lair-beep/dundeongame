@@ -4,6 +4,7 @@
 //   2026-12-06：耳舐め魔法・耳拘束の耳舐め／耳キスの録音、拘束中のボイス（assets/stream/voice/。git には入れない）
 //   src/app の変数には触らず、渡されたものだけを使う（installGameAudio の引数）
 import { isKissBind } from '../data/kissSounds.js';
+import { shuffle } from '../core/util.js';
 import { bindSideOf } from '../dungeon/gridMath.js';
 import { bindVoiceMix } from './bindVoiceMix.js';
 import { SE_LAYERS, SE_LAYER_NEAR } from '../data/seLayers.js';
@@ -106,7 +107,7 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   //   連続キス（double）は、さらに 2 つ（420・610 ミリ秒）。再生速度は、毎回ゆらぐ（audio.playSE のピッチのゆらぎ）
   const KISS_LAYER_IDS = Array.from({ length: 13 }, (_, i) => `kissLayer${String(i + 1).padStart(2, '0')}`);
   function playKissLayer({ pan = 0, vertical = 0, behind = false, gain = 1, double = false, dry = false, clear = false, dist = null, near = 0 }) {
-    const ids = [...KISS_LAYER_IDS].sort(() => Math.random() - 0.5);
+    const ids = shuffle([...KISS_LAYER_IDS]);
     const at = [0, 0.145, 0.31, ...(double ? [0.42, 0.61] : [])];
     at.forEach((t, i) => later(t, () => audio.playSE(ids[i], { pan, vertical, behind, dry, clear, dist, near, gain: gain * (0.8 + Math.random() * 0.35) })));
     later(0.19, () => audio.playSE('lipSmack', { pan, vertical, behind, dry, clear, dist, near, gain: gain * 0.85 }));

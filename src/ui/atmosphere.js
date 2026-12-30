@@ -12,6 +12,10 @@ import { tileHash } from './mapRealism.js';
 import { gpuCache } from './gpuReset.js';
 import { canMake } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { drawGusts } from './life/gust.js';
+import { farShoreAt, farShoreLights } from './east/farShore.js';
+import { leavesOver } from './lagoon/shore.js';
+import { flowerAt } from './lagoon/flower.js';
 
 const cache = gpuCache(new Map());
 function art(key, w, h, paint) {
@@ -47,14 +51,17 @@ export function atmosFrame(map, floor) {
   }
   const A = e.A;
   winSky.on = Boolean(A);
-  if (A && winSky.id !== A.time) Object.assign(winSky, { id: A.time, sky: A.sky, orb: A.orb ? A.orb.tint ?? (A.orb.kind === 'sun' ? '#fff0c4' : '#fff6d8') : null, phase: A.orb?.phase ?? 1, stars: A.stars, sil: A.sil[1] });
+  const id = A && (A.rain ? `${A.time}:rain` : A.time);
+  if (A && winSky.id !== id) {   // 雨の日の窓の外は、雲に閉ざされた青灰色（2026-12-31：前は、雨の音がするのに、窓の外が夕焼けや星空だった）
+    Object.assign(winSky, { id, rain: A.rain, sky: A.rain ? A.sky.map((c) => `#${lerp3(hexRgb(c), [70, 86, 122], 0.62).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`) : A.sky, orb: A.orb && !A.rain ? A.orb.tint ?? (A.orb.kind === 'sun' ? '#fff0c4' : '#fff6d8') : null, phase: A.orb?.phase ?? 1, stars: A.rain ? 0 : A.stars, sil: A.sil[1] });
+  }
   return A;
 }
 
 /** 掛け算で暗くなるぶん、空の色を先に明るくしておく（空は、まわりの明るさの影響を受けない） */
 function lifted(A, c) {
   const rgb = typeof c === 'string' ? (c[0] === '#' ? hexRgb(c) : c.split(',').map(Number)) : c;
-  return rgb.map((v, i) => Math.min(255, (v * 255) / Math.max(40, A.amb[i])));
+  return rgb.map((v, i) => Math.min(255, (v * (A.skyK ?? 1) * 255) / Math.max(40, A.amb[i])));   // skyK：屋根の上の空を、部屋より明るくしすぎない（屋敷の朝の部屋）
 }
 
 // ---------------- 床：影・雲の影・木漏れ・見えていない所 ----------------
@@ -64,10 +71,15 @@ function lifted(A, c) {
 export function drawFloorAtmos(g, A, o) {
   if (!canMake() || !A) return;
   if (o.outdoor) {
+    const pads = o.map.district?.pads;   // 水の都の睡蓮の葉（2026-12-31）：照り返し → 葉 → 影の順に
+    if (pads) { waterLight(g, A, o); leavesOver(g, o.map, o.T, o.xa, o.xb, o.ya, o.yb, (x, y) => flowerAt(o.map, x, y)); }
     castShadows(g, A, o);
-    waterLight(g, A, o);
+    if (!pads) waterLight(g, A, o);
     if (A.cloudShadow) cloudShadows(g, A, o);
+    drawGusts(g, o.map, o);   // 草をわたる風の帯（2026-12-31）
     if (A.dapple) dapple(g, A, o);
+    const box = A.glassRoof && glassBox(o.map);   // 水の都の温室（2026-12-31）：ガラスの壁の内がわだけに
+    if (box) glassRoof(g, A, { ...o, k: 0.4, xa: Math.max(o.xa, box[0]), xb: Math.min(o.xb, box[2]), ya: Math.max(o.ya, box[1]), yb: Math.min(o.yb, box[3]) });
   }
   if (A.glassRoof && !o.outdoor && o.glass !== false) glassRoof(g, A, o);
   fovShade(g, A, o);
@@ -135,6 +147,14 @@ function castPath(p, cells, vx, vy, T) {
   return p;
 }
 
+/** 水の都：地図の外の水（2026-12-31）。描くはんいは、地図のふちから 3 マスまでなので、その先にも同じ色を続ける（前は、水の上に、まっすぐな明暗の線が出た） */
+function beyond(map, xa, xb, ya, yb, [L, U, R, B], N, rect) {
+  if (ya < 0) rect(L - N, U - N, R - L + 2 * N, N);
+  if (yb >= map.h) rect(L - N, B, R - L + 2 * N, N);
+  if (xa < 0) rect(L - N, U, N, B - U);
+  if (xb >= map.w) rect(R, U, N, B - U);
+}
+
 /**
  * 水面：空の色をうすく映して、日・月の下に、光の道ができる（きらめきが、横長の点で並ぶ）
  *   orb：前のコマの、日・月の画面の位置。scaleAt(y)：その行（ワールドの y）の、画面の大きさ・cx：見る先のワールドの x・sx：画面のまん中
@@ -143,7 +163,7 @@ function waterLight(g, A, { map, xa, xb, ya, yb, T, time, orb, scaleAt, cx, sx }
   const cells = [];
   for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) {
     const i = y * map.w + x;
-    if (map.explored[i] && map.tiles[i] === TILE.WALL && WATERS.has(map.deco[i]) && !(map.height && map.height[i] < 0)) cells.push(x, y);
+    if (map.explored[i] && (map.tiles[i] === TILE.WALL ? WATERS.has(map.deco[i]) : map.deco[i] === DECO.LILYPAD) && !(map.height && map.height[i] < 0)) cells.push(x, y);   // LILYPAD：丸い葉の、マスの角の水
   }
   if (!cells.length) return;
   g.save();
@@ -151,10 +171,13 @@ function waterLight(g, A, { map, xa, xb, ya, yb, T, time, orb, scaleAt, cx, sx }
   g.fillStyle = css(hexRgb(A.sky[2]).map((v) => v * 0.5), 0.34);   // 空の照り返し
   g.beginPath();
   for (let k = 0; k < cells.length; k += 2) g.rect(cells[k] * T, cells[k + 1] * T, T, T);
-  if (map.district?.lagoon) for (let y = ya; y <= yb; y++) for (let x = xa, x0 = null; x <= xb + 1; x++) {   // 水の都：まだ見ていない所・地図の外も、つづきの水（ここだけ空を映さないと、四角い段に見える）
-    const far = x <= xb && (x <= 0 || y <= 0 || x >= map.w - 1 || y >= map.h - 1 || !map.explored[y * map.w + x]);   // いちばん外の 1 マスは、何も置いていない水
+  const shore = map.terrain === 'lakeside' ? map.district?.shore : 0;   // 湖のほとり（2026-12-31）も同じ：岸より北の、まだ見ていない所と地図の外
+  if (map.district?.lagoon || shore) for (let y = ya; y <= (shore ? Math.min(yb, shore - 1) : yb); y++) for (let x = xa, x0 = null; x <= xb + 1; x++) {   // 水の都：まだ見ていない所・地図の外も、つづきの水（ここだけ空を映さないと、四角い段に見える）
+    const far = x <= xb && (shore ? x < 0 || y < 0 || x >= map.w || !map.explored[y * map.w + x] : x <= 0 || y <= 0 || x >= map.w - 1 || y >= map.h - 1 || !map.explored[y * map.w + x]);   // いちばん外の 1 マスは、何も置いていない水
     if (far) x0 ??= x; else if (x0 !== null) { g.rect(x0 * T, y * T, (x - x0) * T, T); x0 = null; }
   }
+  if (shore > ya) { const n = 16, h = Math.min(yb + 1, shore) - ya; g.rect((xa - n) * T, (ya - n) * T, (xb - xa + 1 + 2 * n) * T, n * T); g.rect((xa - n) * T, ya * T, n * T, h * T); g.rect((xb + 1) * T, ya * T, n * T, h * T); }   // さらに外（もやの手前まで）
+  if (map.district?.lagoon) beyond(map, xa, xb, ya, yb, [xa * T, ya * T, (xb + 1) * T, (yb + 1) * T], 16 * T, (x, y, w, h) => g.rect(x, y, w, h));
   g.fill();
   g.fillStyle = `rgb(${A.key})`;
   for (let k = 0; k < cells.length; k += 2) {
@@ -301,8 +324,22 @@ function dapple(g, A, { xa, xb, ya, yb, T, time }) {
   g.restore();
 }
 
+const boxes = new WeakMap();
+/** ガラスの壁に囲まれた広さ [左, 上, 右, 下]（マス）。壁が無ければ null */
+function glassBox(map) {
+  if (boxes.has(map)) return boxes.get(map);
+  let b = null;
+  for (let i = 0; i < map.tiles.length; i++) {
+    if (map.tiles[i] !== TILE.WALL || map.deco[i] !== DECO.NONE) continue;
+    const x = i % map.w, y = Math.floor(i / map.w);
+    b = b ? [Math.min(b[0], x + 1), Math.min(b[1], y + 1), Math.max(b[2], x - 1), Math.max(b[3], y - 1)] : [x + 1, y + 1, x - 1, y - 1];
+  }
+  boxes.set(map, b);
+  return b;
+}
+
 /** 温室：ガラス屋根の桟と、葉の影のあいだから落ちる日の光（ななめの格子）。にわか雨の、ガラスを伝う水の影が、ゆっくり流れる */
-function glassRoof(g, A, { xa, xb, ya, yb, T, time }) {
+function glassRoof(g, A, { xa, xb, ya, yb, T, time, k = 1 }) {
   const key = `glass:${A.key}`;
   let pat = cache.get(key);
   if (!pat) {
@@ -331,7 +368,7 @@ function glassRoof(g, A, { xa, xb, ya, yb, T, time }) {
   g.globalCompositeOperation = 'lighter';
   g.beginPath(); g.rect(xa * T, ya * T, (xb - xa + 1) * T, (yb - ya + 1) * T); g.clip();
   g.transform(1, 0, A.dir.x * 0.4, 1, 0, 0);
-  g.globalAlpha = 0.3 * (0.93 + 0.07 * Math.sin(time * 0.35));
+  g.globalAlpha = 0.3 * k * (0.93 + 0.07 * Math.sin(time * 0.35));
   g.fillStyle = pat;
   const pad = Math.abs(A.dir.x) * 0.4 * (yb + 1) * T + T * 2;
   g.fillRect(xa * T - pad, ya * T, (xb - xa + 1) * T + pad * 2, (yb - ya + 1) * T);
@@ -356,7 +393,8 @@ const fov = { map: null, k: null, t: 0, c: null, img: null };
 function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade, unseen = 1 }) {   // unseen：まだ見ていない所の暗さ（1：真っ暗。暗い地面を描くマップでは、うっすら見せる。2026-12-28）
   const w = map.w, h = map.h;
   const DIM = outdoor ? 0.42 : 0.5;
-  const val = (i) => (!map.explored[i] ? unseen : Math.max(map.visible[i] ? 0 : DIM, shade ? shade(i) : 0));   // shade：木の下のように、いつも暗い所
+  const lake = map.terrain === 'lakeside' ? map.district?.shore ?? 0 : 0;   // 湖のほとり（2026-12-31）：岸より北の水は、見えている所と、まだの所で、明るさを分けない（湖のまん中に、四角い段が見えた）
+  const val = (i) => (lake && i < lake * w && (!map.explored[i] || map.tiles[i] === TILE.WALL) ? 0 : !map.explored[i] ? unseen : Math.max(map.visible[i] ? 0 : DIM, shade ? shade(i) : 0));   // shade：木の下のように、いつも暗い所
   if (fov.map !== map || !fov.k) { fov.map = map; fov.k = new Float32Array(w * h).fill(-1); fov.t = time; }
   const dt = Math.max(0, Math.min(0.1, time - fov.t));
   fov.t = time;
@@ -369,7 +407,9 @@ function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade, uns
     const want = val(i);
     K[i] = K[i] < 0 || want >= unseen ? want : K[i] + (want - K[i]) * ease;
   }
-  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? (outdoor ? DIM : unseen) : K[y * w + x]);
+  const lag = outdoor && map.district?.lagoon;
+  const past = (x, y) => { const cx = Math.max(0, Math.min(w - 1, x)), cy = Math.max(0, Math.min(h - 1, y)), k = Math.min(1, Math.max(Math.abs(x - cx), Math.abs(y - cy)) / 3); return Math.max(0, K[cy * w + cx]) * (1 - k) + DIM * k; };   // 水の都の地図の外：ふちのマスの明るさから、3 マスかけて暗く（ふちで、まっすぐに切れて見えた）
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? (lag ? past(x, y) : outdoor ? (y < lake ? 0 : DIM) : unseen) : K[y * w + x]);
   const W = (xb - xa + 1) * 2 + 1, H = (yb - ya + 1) * 2 + 1;
   if (!fov.c) fov.c = document.createElement('canvas');
   if (fov.c.width !== W || fov.c.height !== H || !fov.img) { fov.c.width = W; fov.c.height = H; fov.img = fov.c.getContext('2d').createImageData(W, H); }
@@ -398,6 +438,7 @@ function fovShade(g, A, { map, xa, xb, ya, yb, T, time, fog, outdoor, shade, uns
   g.imageSmoothingQuality = 'low';
   if (outdoor) g.globalAlpha = 0.7;   // 外は、まだ見ていない地面・街並みも、うっすら見える
   g.drawImage(fov.c, xa * T - T / 4, ya * T - T / 4, W * T / 2, H * T / 2);
+  if (map.district?.lagoon && outdoor) { g.fillStyle = `rgba(${fog.join(',')},${DIM})`; const L = xa * T - T / 4, U = ya * T - T / 4; beyond(map, xa, xb, ya, yb, [L, U, L + W * T / 2, U + H * T / 2], 16 * T, (x, y, bw, bh) => g.fillRect(x, y, bw, bh)); }
   g.restore();
 }
 
@@ -681,6 +722,7 @@ export function drawSky(g, A, lw, hz, camX, time, { silhouette = true } = {}) {
     g.imageSmoothingEnabled = false;
     for (let x = -off; x < lw; x += W2) g.drawImage(im, Math.round(x), Math.round(hz + 4 - STH * 2), W2, STH * 2);
     g.restore();
+    if (A.farLights) farShoreAt(A, lw, hz, W2, off, time);   // 湖の向こう岸の灯り（2026-12-31。ui/east/farShore.js）。描くのは、もやのあと
   }
   return orb;
 }
@@ -705,7 +747,10 @@ export function drawHaze(g, A, lw, lh, hz, k = 1) {
   stop(len, 0);
   g.fillStyle = m;
   g.fillRect(0, y0 - up, lw, H);
+  if (A.farLights) farShoreLights(g, A);
 }
+/** 空の色 k（0 高い所・1 まん中・2 地平）を [r, g, b] で。水に映す色（ui/realism/puddles.js） */
+export const skyRgb = (A, k) => hexRgb(A.sky[k]);
 /** もやの色（[r, g, b] 0〜255）。奥の数行の壁・木・建物も、この色へ溶ける（dungeonView の farRgb） */
 export function hazeRgb(A, c = A.haze) {
   return lifted(A, c).slice(0, 3).map(Math.round);
@@ -736,9 +781,9 @@ export function drawGroundMist(g, A, { P, hero, camX, camY, T, time, k = 1, col 
   g.restore();
 }
 
-/** キャラの長い影（日・月の向き）。units：[{ fx, fy（足もと。カメラからの座標）, h（床の高さ）, k }] */
+/** キャラの長い影（日・月の向き）。units：[{ fx, fy（足もと。カメラからの座標）, h（床の高さ）, k, dir・a（屋内：その子だけの向きと濃さ。ui/life/lean.js） }] */
 export function drawUnitShadows(g, A, units, P, T) {
-  if (!canMake() || A.shadow < 0.03) return;
+  if (!canMake() || (A.shadow < 0.03 && !units[0]?.dir)) return;
   const im = art('ushade', 24, 64, (c) => {
     c.filter = 'none';
     for (let y = 0; y < 64; y++) {
@@ -758,12 +803,12 @@ export function drawUnitShadows(g, A, units, P, T) {
   g.imageSmoothingEnabled = true;
   const base = g.getTransform();
   for (const u of units) {
-    const p0 = P.ground(u.fx, u.fy - 4, u.h), p1 = P.ground(u.fx + A.dir.x * T * 0.95, u.fy + A.dir.y * T * 0.95, u.h);
+    const dir = u.dir ?? A.dir, p0 = P.ground(u.fx, u.fy - 4, u.h), p1 = P.ground(u.fx + dir.x * T * 0.95, u.fy + dir.y * T * 0.95, u.h);
     if (p0.z <= 1 || p1.z <= 1) continue;
     const w = T * 0.62 * p0.s;
     g.setTransform(base);
     g.transform(w / 24, 0, (p1.x - p0.x) / 64, (p1.y - p0.y) / 64, p0.x - w / 2, p0.y);
-    g.globalAlpha = Math.min(0.75, A.shadow * 1.5) * (u.k ?? 1);
+    g.globalAlpha = u.a ?? Math.min(0.75, A.shadow * 1.5) * (u.k ?? 1);
     g.drawImage(im, 0, 0);
   }
   g.restore();
@@ -781,11 +826,12 @@ const AIR = {
   ember: { h: [4, 140], fall: -26, wind: 0.25, sway: 0.5, size: 1.8, cols: ['#ffb060', '#ff7a5a', '#ffd890'], a: 0.9, shape: 'dot', glow: true },
   heart: { h: [8, 130], fall: -9, wind: 0.08, sway: 0.7, size: 5, cols: ['#ff9ccc', '#ffc4e0'], a: 0.6, shape: 'heart', glow: true },
   steam: { h: [4, 120], fall: -12, wind: 0.1, sway: 0.5, size: 44, cols: ['#fff0f6'], a: 0.13, shape: 'puff' },
-  drip: { h: [0, 176], fall: 230, wind: 0, sway: 0, size: 2, cols: ['#b8ccf0'], a: 0.8, shape: 'drip' }
+  paper: { h: [3, 120], fall: 25, wind: 0.04, sway: 0.7, size: 6.5, cols: ['#f2e4c2', '#e6d6ae', '#faf0d6'], a: 0.95, shape: 'paper', every: 3 }   // 書庫：棚の上から、ときどき 1 枚（2026-12-31）。しずくは ui/life/drips.js
 };
 const airSprite = (shape, col, S) => art(`air:${shape}:${col}`, S, S, (g) => {
   const c = S / 2;
   if (shape === 'petal') { g.translate(c, c); g.fillStyle = col; g.beginPath(); g.moveTo(-c * 0.9, 0); g.quadraticCurveTo(0, -c * 0.95, c * 0.9, -c * 0.1); g.quadraticCurveTo(0, c * 0.75, -c * 0.9, 0); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(-c * 0.4, -c * 0.3, c * 0.7, 1); return; }
+  if (shape === 'paper') { g.fillStyle = col; g.fillRect(c * 0.32, c * 0.12, c * 1.36, c * 1.76); g.fillStyle = 'rgba(90,60,40,0.45)'; for (let k = 0; k < 4; k++) g.fillRect(c * 0.55, c * (0.42 + 0.32 * k), c * (k === 3 ? 0.5 : 0.9), 0.8); return; }
   if (shape === 'heart') { g.fillStyle = col; const s = c * 0.8; g.beginPath(); g.moveTo(c, c + s * 0.9); g.bezierCurveTo(c - s * 1.3, c + s * 0.1, c - s * 0.8, c - s * 0.9, c, c - s * 0.35); g.bezierCurveTo(c + s * 0.8, c - s * 0.9, c + s * 1.3, c + s * 0.1, c, c + s * 0.9); g.fill(); return; }
   const gr = g.createRadialGradient(c, c, 0, c, c, c);
   const [r, gg, b] = hexRgb(col);
@@ -817,6 +863,7 @@ export function drawAir(g, A, { P, hero, camX, camY, T, time, glow = false, k = 
       const tx = (u - 0.5) * SX + hero.x, ty = (v - 0.72) * SY + hero.y;
       const ph = tileHash(s0, 3, 9951) + (time * D.fall) / Hs * (0.8 + 0.4 * tileHash(s0, 8, 9951));
       const life = wrap(ph, 1);
+      if (D.every && wrap(Math.floor(ph), D.every) !== Math.floor(tileHash(s0, 11, 9951) * D.every)) continue;   // 何回かに 1 回だけ
       const h = D.fall ? D.h[1] - life * Hs : D.h[0] + Hs * tileHash(s0, 4, 9951) + Math.sin(time * 1.1 + i) * 9;
       const q = P.ground(tx * T - camX, ty * T - camY, h);
       if (q.z <= 60) continue;
@@ -830,15 +877,11 @@ export function drawAir(g, A, { P, hero, camX, camY, T, time, glow = false, k = 
       const col = D.cols[i % D.cols.length] === 'key' ? keyHex(A) : D.cols[i % D.cols.length];
       g.globalAlpha = a;
       const sz = D.size * q.s;
-      if (D.shape === 'drip') {
-        if (life < 0.94) { g.fillStyle = col; g.fillRect(q.x - 0.7 * q.s, q.y - 7 * q.s, 1.4 * q.s, 9 * q.s); }
-        continue;
-      }
       const S = D.shape === 'fly' ? 32 : D.shape === 'puff' ? 64 : D.shape === 'dot' ? 12 : 14;
       const im = airSprite(D.shape, col, S);
       const r = D.shape === 'fly' ? sz * 5 : D.shape === 'dot' ? sz * 1.6 : sz;
-      if (D.shape === 'petal') {
-        const rot = time * (1 + tileHash(s0, 10, 9951)) + i;
+      if (D.shape === 'petal' || D.shape === 'paper') {
+        const rot = time * (D.shape === 'paper' ? 0.8 : 1) * (1 + tileHash(s0, 10, 9951)) + i;
         const m = g.getTransform();
         g.translate(q.x, q.y);
         g.rotate(rot);
@@ -933,7 +976,7 @@ export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = 
   b.globalAlpha = 1;
   b.fillStyle = '#000';
   b.fillRect(0, 0, W, H);
-  b.globalCompositeOperation = 'lighter';
+  b.globalCompositeOperation = 'screen';   // 2026-12-31：前は足し算で、灯りが重なる所（燭台のそば・読書机）が、色を失って白く飛んでいた
   b.imageSmoothingEnabled = true;
   let glows = 0;
   for (const L of lights) {
@@ -945,7 +988,7 @@ export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = 
       f.drawImage(lightSprite(col, 0.3), (L.x - L.r) / Q, (L.y - ry) / Q, (L.r * 2) / Q, (ry * 2) / Q);
     }
     if (L.glow > 0.004) {
-      const w = 1 + 0.05 * Math.sin(time * 8 + L.x * 0.01) + 0.03 * Math.sin(time * 13.7 + L.y * 0.02);
+      const w = 1 + 0.035 * Math.sin(time * 2.7 + L.x * 0.01) + 0.02 * Math.sin(time * 4.3 + L.y * 0.02);
       const r = L.r * 0.85 * w, r2 = ry * 0.85 * w;
       b.globalAlpha = Math.min(1, L.glow);
       b.drawImage(lightSprite(col, 0), (L.x - r) / Q, (L.y - r2) / Q, (r * 2) / Q, (r2 * 2) / Q);
@@ -969,7 +1012,7 @@ export function drawLightField(g, A, lights, lw, lh, time, { amb = A.amb, orb = 
   g.globalCompositeOperation = 'multiply';
   g.drawImage(fA.c, 0, 0, W * Q, H * Q);
   if (glows) {
-    g.globalCompositeOperation = 'lighter';
+    g.globalCompositeOperation = 'screen';
     g.drawImage(fB.c, 0, 0, W * Q, H * Q);
   }
   g.restore();

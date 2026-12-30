@@ -334,7 +334,7 @@ function buildPoolBeach(o) {
   const ph = rnd() * 6;
   const shore = [];
   for (let x = 0; x < w; x++) shore[x] = seaY + Math.round(1.4 * Math.sin(x * 0.21 + ph) + 0.7 * Math.sin(x * 0.57 + ph * 2));
-  for (let x = 1; x < w - 1; x++) for (let y = 1; y < shore[x]; y++) K.wall(x, y, DECO.LAKE);
+  for (let x = 0; x < w; x++) for (let y = 0; y < shore[x]; y++) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = DECO.LAKE; }   // 地図のふちまで海（2026-12-31：前は、ふちの 1 マスが建物になり、海の向こうに 2 階建ての壁が立って、水平線を隠していた）
   const beach = ri(6, 7);
   const walkY = seaY + beach + 1;
   for (let x = 2; x < w - 2; x++) for (let y = shore[x]; y < walkY; y++) K.carve(x, y, DECO.SAND);

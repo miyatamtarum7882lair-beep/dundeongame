@@ -83,7 +83,8 @@ export function raiseRelief(F) {
   const relief = RL && mansion && !bossGarden
     ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', terrain: terrain ?? (floor >= D.floorsPerDungeon ? 'throne' : null), baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && !(RL.flat ?? []).includes(terrain) && (RL.stages ?? []).includes(stageId ?? 'dungeon')
-    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain: variant?.id ?? terrain, forceBasement: hoseHere }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+    ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain: variant?.id ?? terrain, forceBasement: hoseHere,
+      keep: brothel?.throne ? [{ x0: brothel.throne.x - 3, x1: brothel.throne.x + 3, y0: brothel.throne.y - 2, y1: brothel.throne.y + 6 }] : null }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   Object.assign(F, { relief });
 }
@@ -133,7 +134,7 @@ export function openGaps(F) {
   // 2026-12-10：ステージ 1（地下迷宮）：薄い壁を、ところどころ「石垣と、根と蔦の格子」に（DECO.HEDGE。通れない・すき間から奥が少し見える。ui/stage1Craft.js）
   const rootGaps = (stageId ?? 'dungeon') === 'dungeon' && !brothel && !mansion && !district && !meadow && terrain !== 'boss' && !fixedMap;
   if (rootGaps) hedgeGaps({ w, h, tiles, deco, rnd, chance: ROOT_GAP.chance, maxThick: ROOT_GAP.maxThick, height: relief?.height ?? null });
-  if (district && FENCE_TERRAINS.has(terrain) && !fixedMap) hedgeGaps({ w, h, tiles, deco, rnd, chance: FENCE_GAP.chance, maxThick: FENCE_GAP.maxThick });   // 金網のフェンス（すき間から向こうが見える）
+  if (district && FENCE_TERRAINS.has(terrain) && !fixedMap) hedgeGaps({ w, h, tiles, deco, rnd, chance: FENCE_GAP.chance, maxThick: FENCE_GAP.maxThick, height: relief?.height ?? null });   // 金網のフェンス（すき間から向こうが見える）。height：地下の壁・段のきわは、金網にしない（2026-12-31）
   // 2026-12-10：ステージ 2 の森：木と木のあいだの薄い所を、ところどころ「茨の茂み」に（通れない・茂みの上から奥が見える。ui/voidStage2.js）
   if (meadow && !district && terrain === 'forest') hedgeGaps({ w, h, tiles, deco, rnd, chance: VINE_GAP.chance, maxThick: VINE_GAP.maxThick, height: relief?.height ?? null });
   Object.assign(F, { rootGaps });

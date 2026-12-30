@@ -16,8 +16,12 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
 import { webShot } from './skillTree.js';
 import { blownKissCfg, echoLead, hitPart, kissApproach, kissLeadIn, kissPitch } from './blownKiss.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+
+/** 小物を投げる子の弾（2026-12-30。水の都の 15 人。look.art）の、はじける粒：うしろに残るかけらと、そろえる。唇の印は出さない */
+const BIT_SHAPES = { petal: ['petal', 'heart'], spark: ['star', 'dot'], drop: ['bubble', 'dot'], fluff: ['fluff', 'heart'], dust: ['dot', 'bubble'], crumb: ['dot', 'heart'] };
+const shapesOf = (D, usual) => (D?.look?.art ? BIT_SHAPES[D.look.bit] ?? ['star', 'dot'] : usual);
 
 /**
  * まっすぐ飛ぶ弾（2026-12-03）：ビーム・吐息。障害物（壁・家具・柵・格子など）に当たると、そこで止まる。
@@ -25,8 +29,9 @@ import { TILE, DECO } from '../dungeon/tiles.js';
  */
 export const shotStraight = (D) => D?.kind === 'beam' || D?.kind === 'breath';
 /** (fx,fy) → (tx,ty) の途中で、最初にさえぎるマス。無ければ null。{ x, y, stopX, stopY }：止まるのは、その手前のマス */
+const LOW = new Set([DECO.WATER, DECO.LAKE, DECO.ONSEN, DECO.POOLW, DECO.FLOATLAMP, DECO.BOAT, DECO.VOID]);   // 歩けないが、床より低い（2026-12-31：前は堀だけ。水の都の運河・湖の上で、弾が消えていた）
 export function shotBlockOnLine(map, fx, fy, tx, ty) {
-  const blocks = (x, y) => map.tileAt(x, y) === TILE.WALL && map.decoAt?.(x, y) !== DECO.WATER;   // 湯船・堀は低いので、越える
+  const blocks = (x, y) => map.tileAt(x, y) === TILE.WALL && !LOW.has(map.decoAt?.(x, y));   // 水・吹き抜けは低いので、越える
   const n = Math.ceil(Math.hypot(tx - fx, ty - fy) * 8);
   let px = fx;
   let py = fy;
@@ -109,7 +114,7 @@ export const shotMethods = {
     const crowd = Math.max(0, active.length - 1);
     const floorMul = this.floorCfg?.()?.shotEveryMul ?? 1;
     const crowdMul = Math.min(M.everyMax ?? 1, 1 + (M.everyPer ?? 0) * crowd);
-    const gap = crowd ? (M.gapSec ?? 0) * floorMul : 0;
+    const gap = crowd ? (active.some(([, D]) => D.look?.art) ? M.crowdGap ?? M.gapSec ?? 0 : M.gapSec ?? 0) * floorMul : 0;   // 水の都：ほとんどの子が撃つので、間を長く（2026-12-30）
     for (const [e, D] of active) {
       const W = webShot(this.p, e.speciesId, this.B);
       if (e.shotAim != null) {
@@ -134,7 +139,7 @@ export const shotMethods = {
       const b = this.body(e);
       const col = D.look.color;
       this.fx({ type: 'ring', x: b.x, y: this.head(e).y + 8, r: 16 * (D.look.size ?? 1) * SM.sizeMul, color: col, width: 3 + SM.k, alpha: 0.9, life: aim });
-      this.fx({ type: 'burst', x: b.x, y: this.head(e).y + 8, shapes: ['heart'], colors: [col, '#ffffff'], count: 6 + 4 * SM.k, speed: [20, 50], size: [4 * SM.sizeMul, 7 * SM.sizeMul], life: aim, glow: true });
+      this.fx({ type: 'burst', x: b.x, y: this.head(e).y + 8, shapes: shapesOf(D, ['heart']), colors: [col, '#ffffff'], count: 6 + 4 * SM.k, speed: [20, 50], size: [4 * SM.sizeMul, 7 * SM.sizeMul], life: aim, glow: true });
       if (SM.k > 0) this.shotStreakTaunt(e, D, SM, aim);
       if (D.kind === 'beam') {
         const T = this.B.tile.size;
@@ -195,6 +200,7 @@ export const shotMethods = {
     const hy = this.head(hero).y;
     const S = this.B.shots ?? {};
     const ears = dir === 'left' || dir === 'right';
+    const things = [e, other].some((u) => u && SHOTS[u.speciesId]?.look?.art);   // 小物を投げる子（水の都。2026-12-30）
     this.save.currentRun.crossHits = (this.save.currentRun.crossHits ?? 0) + 1;
     // 我慢を、多く吸う（2 人ぶん。果てない）
     for (const u of [e, other]) {
@@ -203,7 +209,13 @@ export const shotMethods = {
     }
     this.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.28, mode: 'edge', life: 1.4, inSec: 0.05 });
     this.fx({ type: 'shake', power: 1.2 });
-    if (ears) {
+    if (ears && things) {
+      // 左右から、小物がそろって当たった：当てた部位どうしに、弱くなる
+      for (const u of [e, other]) { const wid = u && ATTR_WEAKNESS[SHOTS[u.speciesId]?.attr]; if (wid) this.gainWeakness(wid, S.sideEarPct ?? 2, { delay: 0.5 }); }
+      this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '左右から……挟み撃ち♡', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });
+      this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['はさみうち、大成功♡', '右も左も、わたしたち♡ ……どっちを見る？', 'ふたつとも受けとめるなんて、欲ばりさん♡'])); });
+      this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、左右からそろって当てられた（我慢を多く吸われた）` });
+    } else if (ears) {
       // 両耳キス：耳に、とても弱くなる・左右の耳に、かわるがわる音が残る
       this.gainWeakness('ear', (S.sideEarPct ?? 2) * C.earMul, { delay: 0.5 });
       for (let i = 0; i < 8; i++) this.emit('se', { id: 'lipSmack', ear: i % 2 ? 'R' : 'L', delay: 0.3 + 0.24 * i, gain: 0.7 / (1 + i * 0.35) });   // 左右の耳に、かわるがわる（その耳だけ）
@@ -217,11 +229,11 @@ export const shotMethods = {
       this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、左右からそろって当てられた（両耳キス。耳にとても弱くなる・我慢を多く吸われた）` });
     } else {
       // 前後から：顔いっぱいのキスマークと、背中からのまき散らし
-      this.emit('screenKissMark', { n: 2, scale: C.markScale });
+      if (!things) this.emit('screenKissMark', { n: 2, scale: C.markScale });
       if (this.limitOn?.() && this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, C.spill, { label: '前と後ろから……挟まれて、こぼれた', log: `挟み撃ち：前と後ろから、そろって当てられて、経験値がこぼれた` });
       this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 160, text: '前と後ろから……挟み撃ち♡', color: '#ff4fa3', size: 28, life: 2.2, wobble: 0.12 });
       this.later(0.7, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['前も、うしろも……ぜんぶ、わたしたちの♡', 'はさまれて、こぼしちゃったね……拾うのは、わたしたち', '逃げる向き、もうどこにも無いでしょ？'])); });
-      this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、前と後ろからそろって当てられた（大きなキスマーク・経験値がこぼれた）` });
+      this.emit('log', 'girlNote', { text: `挟み撃ち：${other?.name ?? 'だれか'}と${e.name}に、前と後ろからそろって当てられた（${things ? '' : '大きなキスマーク・'}経験値がこぼれた）` });
     }
     void kind;
     return ears ? 'ears' : 'frontBack';
@@ -264,7 +276,7 @@ export const shotMethods = {
       const n = Math.min(3, 1 + Math.floor(g / 0.6));
       const around = [];
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && this.exp.map.isWalkable(to.x + dx, to.y + dy)) around.push({ x: to.x + dx, y: to.y + dy });
-      around.sort(() => Math.random() - 0.5);
+      shuffle(around, Math.random);
       for (let i = 1; i < n && around[i - 1]; i++) shot(around[i - 1].x, around[i - 1].y, true);   // 予告の無い、まわりの弾（よけた先で当たっても「自分から」にしない）
     }
     // 2 連射（double）：もう一度、すぐに構える（よけた先を狙い直す）
@@ -292,7 +304,7 @@ export const shotMethods = {
     const D = SHOTS[e?.speciesId];
     const M = this.B.shots?.move;
     if (!D || !M || dist <= 1 || this.bound) return false;
-    const hold = dist <= D.range ? M.inRangeHold : M.outRangeHold;
+    const hold = (dist <= D.range ? M.inRangeHold : M.outRangeHold) * (D.hold ?? 1);   // hold：近づいてくる子は、小さい（2026-12-30。data/lagoonShots.js）
     if (Math.random() >= hold) return false;
     e.setDir?.(this.exp.hero.tx - e.tx, this.exp.hero.ty - e.ty);
     return true;
@@ -310,7 +322,7 @@ export const shotMethods = {
       const bx = (s.tx + (s.blockAt.x - s.tx) * 0.5) * T + T / 2;
       const by = (s.ty + (s.blockAt.y - s.ty) * 0.5) * T + T / 2;
       const col = D?.look?.color ?? '#ff7ab8';
-      this.fx({ type: 'burst', x: bx, y: by - 20, shapes: ['heartLine', 'dot'], colors: [col, '#ffffff'], count: 12, speed: [30, 90], size: [3, 6], life: 0.5 });
+      this.fx({ type: 'burst', x: bx, y: by - 20, shapes: shapesOf(D, ['heartLine', 'dot']), colors: [col, '#ffffff'], count: 12, speed: [30, 90], size: [3, 6], life: 0.5 });
       this.fx({ type: 'ring', x: bx, y: by - 20, r: 26, color: col, width: 2, alpha: 0.6, life: 0.4 });
       this.fx({ type: 'callout', x: bx, y: by - 60, text: 'さえぎられた', color: '#e8d8ff', size: 13, life: 0.8 });
       this.emit('se', { id: 'bubblePop', tx: s.tx, ty: s.ty, gain: 0.6 });   // 2026-12-11
@@ -323,7 +335,7 @@ export const shotMethods = {
       this.emit('se', { id: 'afterglowCalm', gain: 0.45 });   // 2026-12-11：余韻で、ふわっと消える
       return;
     }
-    this.fx({ type: 'burst', ...this.spot(s.tx, s.ty), shapes: ['heart', 'dot'], colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
+    this.fx({ type: 'burst', ...this.spot(s.tx, s.ty), shapes: shapesOf(D, ['heart', 'dot']), colors: [D?.look?.color ?? '#ff7ab8', '#ffffff'], count: 8, speed: [20, 60], size: [3, 6], life: 0.5 });
     const BK = s.side ? null : blownKissCfg(this.B, D);   // 2026-12-25：投げキッスをよけた音は、はっきり（まわりに散った弾は、小さいまま）
     if (!held) this.emit('se', { id: 'missWhoosh', tx: s.tx, ty: s.ty, gain: BK?.missGain ?? 0.4 });   // 2026-12-11：よけた（拘束中に届いたものは鳴らさない）
   },
@@ -363,8 +375,8 @@ export const shotMethods = {
     if (s?.finish && e && this.mpSpent?.()) this.gimmickFinish(e, D.label);   // 罠・像の弾（2026-12-01）：我慢が尽きたら、その子のシーン
     const big = (D.look.size ?? 1) * (s?.size ?? 1);
     const src = s?.src ? (s.h0 != null ? this.spot(s.src.x, s.src.y, 0, s.fdy ?? 0, s.h0) : this.spot(s.src.x, s.src.y, 24)) : e ? { x: this.body(e).x, y: this.head(e).y + 8 } : null;   // 罠・像の弾は、撃った場所から
-    if (src) this.fx({ type: 'beam', from: src, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
-    this.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: D.kind === 'kiss' ? ['lips', 'heart'] : D.kind === 'breath' ? ['bubble', 'dot', 'heart'] : ['heart', 'heartLine', 'star'], colors: [col, '#ffffff', D.look.trail], count: Math.round(16 * big), speed: [50, 150 * big], size: [5, 10 * big], life: 0.8, gravity: -40, glow: true });
+    if (src && (!D.look.art || D.look.art === 'gem')) this.fx({ type: 'beam', from: src, to: { x: hb.x, y: hy + 6 }, color: col, width: D.kind === 'beam' ? 12 : 5, life: D.kind === 'beam' ? 0.5 : 0.3 });
+    this.fx({ type: 'burst', x: hb.x, y: hy + 4, shapes: shapesOf(D, D.kind === 'kiss' ? ['lips', 'heart'] : D.kind === 'breath' ? ['bubble', 'dot', 'heart'] : ['heart', 'heartLine', 'star']), colors: [col, '#ffffff', D.look.trail], count: Math.round(16 * big), speed: [50, 150 * big], size: [5, 10 * big], life: 0.8, gravity: -40, glow: true });
     this.fx({ type: 'ring', x: hb.x, y: hy + 4, r: 34 * big, color: col, width: 4, alpha: 0.9, life: 0.6 });
     if (D.kind === 'breath') this.fx({ type: 'wash', color: col, alpha: 0.18, mode: 'full', life: 1.0, inSec: 0.1 });
     if (D.kind === 'breath') this.fx({ type: 'breathFog', k: 0.9 });   // 吐息の曇り（2026-11-30）
@@ -375,7 +387,7 @@ export const shotMethods = {
     const hitId = s?.hitId ?? pick(D.se.hit);
     this.emit('se', { ...this.shotHitAt(e), id: hitId, gain: this.shotHitGain(D, s, hitId), params: hitPart(BK, hitId) });
     if (e && Math.random() < 0.3 && D.lines?.hit) this.later(0.3, () => { if (this.exp.units.includes(e)) this.speak(e, pick(D.lines.hit)); });
-    const dir = this.shotDirFx(e, D.kind, { seId: D.se.hit[0], seGain: BK?.hitGain[D.se.hit[0]] ?? 1, seLead: echoLead(BK, D.se.hit[0]), color: col, scale: s?.size ?? 1, echo: s?.style === 'echo' ? 1 + (s.grow ?? 0) : 1 });
+    const dir = this.shotDirFx(e, D.kind, { seId: D.se.hit[0], seGain: BK?.hitGain[D.se.hit[0]] ?? 1, seLead: echoLead(BK, D.se.hit[0]), color: col, scale: s?.size ?? 1, echo: s?.style === 'echo' ? 1 + (s.grow ?? 0) : 1, shapes: D.look.art ? shapesOf(D) : null });
     // 2026-11-29：正面・横から当たっても、ときどき、こぼれる（背後は、shotDirFx で必ず多く）
     if (e && dir && dir !== 'back' && !this.defeated && this.limitOn?.() && Math.random() < (S.hitSpillChance ?? 0) && this.spillOtherOk?.('ranged') !== false) {   // 2026-12-01：こぼれるのは、限界のあいだだけ
       this.spillFrom?.(e, S.hitSpill ?? 1, { noCallout: true, log: `${D.label}が当たって、経験値がこぼれた` });
@@ -517,7 +529,7 @@ export const shotMethods = {
    *   背後：画面の下から紫の気配・背中側から噴き出す粒・ぞくっと震える輪・揺れ・主人公がびくっ
    *   左右：その側の画面のふちだけ桃色に染まる・その耳の位置に唇の粒と、耳に残る音に合わせて広がる輪・その側にキスマーク
    */
-  shotDirShow(e, dir, { color = '#ff4f7a', scale = 1, echo = 1, times = 3 } = {}) {
+  shotDirShow(e, dir, { color = '#ff4f7a', scale = 1, echo = 1, times = 3, shapes = null } = {}) {
     const hero = this.exp.hero;
     if (!hero || !dir) return;
     const hb = this.body(hero);
@@ -529,7 +541,7 @@ export const shotMethods = {
       this.fx({ type: 'wash', color, alpha: 0.14 + 0.05 * k, mode: 'full', life: 0.7, inSec: 0.03 });
       this.fx({ type: 'ring', x: hb.x, y: hy + 2, r: 90 * k, color, width: 7, alpha: 0.9, life: 0.45 });
       this.fx({ type: 'ring', delay: 0.08, x: hb.x, y: hy + 2, r: 150 * k, color: '#ffffff', width: 3, alpha: 0.6, life: 0.5 });
-      this.fx({ type: 'burst', x: hb.x, y: hy + 2, shapes: ['lips', 'heart'], colors: [color, '#ffffff', '#ffd6ec'], count: Math.round(22 * k), speed: [120, 260], size: [7, 14], life: 0.7, gravity: 0, glow: true });
+      this.fx({ type: 'burst', x: hb.x, y: hy + 2, shapes: shapes ?? ['lips', 'heart'], colors: [color, '#ffffff', '#ffd6ec'], count: Math.round(22 * k), speed: [120, 260], size: [7, 14], life: 0.7, gravity: 0, glow: true });
       this.fx({ type: 'shake', power: 0.7 });
     } else if (dir === 'back') {
       const d = hero.dir ?? { dx: 0, dy: 1 };
@@ -547,9 +559,9 @@ export const shotMethods = {
       const ex = hb.x + sx * 22;
       const ey = hy + 6;
       this.fx({ type: 'wash', color, alpha: 0.34, mode: ear === 'R' ? 'right' : 'left', life: 1.1, inSec: 0.03 });
-      this.fx({ type: 'burst', x: ex, y: ey, shapes: ['lips', 'heart'], colors: [color, '#ffd6ec', '#ffffff'], count: Math.round(14 * k), speed: [40, 140], size: [5, 10], life: 0.7, gravity: -20, glow: true });
+      this.fx({ type: 'burst', x: ex, y: ey, shapes: shapes ?? ['lips', 'heart'], colors: [color, '#ffd6ec', '#ffffff'], count: Math.round(14 * k), speed: [40, 140], size: [5, 10], life: 0.7, gravity: -20, glow: true });
       for (let i = 0; i < times; i++) this.fx({ type: 'ring', delay: 0.35 + 0.38 * i, x: ex, y: ey, r: 26 + 10 * i * Math.min(1.5, echo), color, width: 3, alpha: 0.8 / (1 + 0.5 * i), life: 0.45 });   // 耳に残る音に合わせて
-      this.emit('earKissMark', { side: ear });   // その側の画面に、キスマーク
+      if (!shapes) this.emit('earKissMark', { side: ear });   // その側の画面に、キスマーク
       this.fx({ type: 'shake', power: 0.5 });
     }
   },
@@ -581,14 +593,15 @@ export const shotMethods = {
   },
 
   /** 向きの効果（リアルタイムの遠距離攻撃・投げキッスのバニー） */
-  shotDirFx(e, kind, { seId = 'kissLayer', seGain = 1, seLead = 0, color = '#ff4f7a', scale = 1, echo = 1 } = {}) {
+  //   shapes：小物を投げる子の弾（水の都）の、はじける粒。唇の印（画面・耳）は出さず、耳に残る音も 1 回だけ
+  shotDirFx(e, kind, { seId = 'kissLayer', seGain = 1, seLead = 0, color = '#ff4f7a', scale = 1, echo = 1, shapes = null } = {}) {
     const S = this.B.shots ?? {};
     const dir = this.shotDir(e);
     if (!dir) return dir;
     let times = 0;
     if (dir === 'front') {
       // 正面：画面に、大きなキスマーク
-      this.emit('screenKissMark', { n: scale >= 1.5 ? 2 : 1, scale: (S.frontMarkScale ?? 1.8) * scale });   // 育って大きい唇は、さらに大きく・多く
+      if (!shapes) this.emit('screenKissMark', { n: scale >= 1.5 ? 2 : 1, scale: (S.frontMarkScale ?? 1.8) * scale });   // 育って大きい唇は、さらに大きく・多く
     } else if (dir === 'back') {
       // 背後：まき散らしが多い
       if (this.limitOn?.() && this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, S.backSpill ?? 2, { noCallout: true, log: `背後から${kind === 'beam' ? '撃たれて' : '当たって'}、経験値がこぼれた` });
@@ -596,10 +609,10 @@ export const shotMethods = {
       // 左右：耳に弱い・音がその耳に残る（残響）
       this.gainWeakness('ear', (S.sideEarPct ?? 2) * echo, { delay: 0.6 });
       const ear = this.shotEarOf(e);   // 見えている側の耳から・その耳だけ（2026-11-29）
-      times = 3 + Math.round(2 * (echo - 1));   // 耳に残る（echo：悪魔の投げキッスは、もっと長く）
+      times = shapes ? 1 : 3 + Math.round(2 * (echo - 1));   // 耳に残る（echo：悪魔の投げキッスは、もっと長く）
       for (let i = 0; i < times; i++) this.emit('se', { id: seId === 'kissLayer' ? 'lipSmack' : seId, ear, delay: 0.35 + 0.38 * i - seLead, gain: (0.55 * seGain) / (1 + i * 0.7) });
     }
-    this.shotDirShow(e, dir, { color, scale, echo, times });   // 向きごとの演出（2026-11-29）
+    this.shotDirShow(e, dir, { color, scale, echo, times, shapes });   // 向きごとの演出（2026-11-29）
     this.shotCross(e, dir, kind);   // 挟み撃ち（2026-11-29）
     return dir;
   },
@@ -618,7 +631,7 @@ export const shotMethods = {
     const col = D?.look?.color ?? '#ff7ab8';
     this.fx({ type: 'swirl', x: b.x, y: this.head(e).y + 8, shapes: ['heart', 'dot'], colors: [col, '#ffffff'], count: 8 + 4 * SM.k, r0: 40 + 12 * SM.k, r1: 6, turns: 1, life: aim, size: [4, 6 + 2 * SM.k], glow: true });
     this.fx({ type: 'callout', se: ['chargeRise', 0.5], x: b.x, y: this.head(e).y - 40, text: `連続 ${SM.k}♡ ……溜めている`, color: col, size: 14 + 2 * SM.k, life: aim + 0.3, rise: 6 });
-    if (Math.random() < 0.5) this.speak(e, pick(STREAK_TAUNT));
+    if (Math.random() < 0.5) this.speak(e, pick(D?.lines?.taunt ?? STREAK_TAUNT));
   },
 
   /** 当たった：その子の連続が 1 つ増える。その子ごとの回数に届くと、その子だけの行動 */
@@ -655,18 +668,19 @@ export const shotMethods = {
       this.spillFrom?.(e, 1, { near: true, noCallout: true, label: '続けて当たって、こぼれた', log: `${e.name}の弾に続けて当たって、経験値がこぼれた（${streak} 連続）` });
     }
     const status = (id, turns) => this.handleEvents(this.conditions.addStatus(id, turns), e, null);
+    const own = (i, lines) => (D.lines?.love?.[i] ? [D.lines.love[i]] : lines);   // 水の都の子は、その子の声で（2026-12-30）
     if (n === (L.gazeAt ?? 3)) {
       status('gazeLocked', 2);
       this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、つのってきた……（見とれ。${e.name}のどの技でも、吸われやすい）` });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ねえ、よけないの？ ……わたしの、好きになってきた？', 'ふふ、目で追ってるの、ばれてるよ♡', '飛んでくるの、待ってる顔してるよ？', 'よけたら損って、思いはじめてるでしょ', 'わたしのだけ、ちゃんと受けとめてくれるんだね'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(own(0, ['ねえ、よけないの？ ……わたしの、好きになってきた？', 'ふふ、目で追ってるの、ばれてるよ♡', '飛んでくるの、待ってる顔してるよ？', 'よけたら損って、思いはじめてるでしょ', 'わたしのだけ、ちゃんと受けとめてくれるんだね']))); });
     }
     if (n === (L.weakAt ?? 6)) {
       const wid = ATTR_WEAKNESS[D.attr];
       if (wid) this.gainWeakness?.(wid, L.weakPct ?? 2, { delay: 0.6 });
       this.emit('log', 'girlNote', { text: `${e.name}への恋わずらいが、体に刻まれた（ずっと残る）` });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['もう、わたしの弾じゃないと、だめでしょ？', 'こんなに当たってくれるなんて……刻んであげる♡', 'この感じ、からだが覚えちゃったね。もう消えないよ', 'ほかの子のじゃ、物足りなくなっちゃうかもね', 'よけなかったぶん、ちゃんと残しておいてあげる'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(own(1, ['もう、わたしの弾じゃないと、だめでしょ？', 'こんなに当たってくれるなんて……刻んであげる♡', 'この感じ、からだが覚えちゃったね。もう消えないよ', 'ほかの子のじゃ、物足りなくなっちゃうかもね', 'よけなかったぶん、ちゃんと残しておいてあげる']))); });
     }
-    if (n >= (L.captureAt ?? 10) && !e.shotCaptured && !this.bound && !this.solo) {
+    if (n >= (L.captureAt ?? 10) && !e.shotCaptured && !this.bound && !this.solo && !(this.escapeInvulnTurns > 0) && !e.bindImmune) {
       e.shotCaptured = true;   // その階で 1 回
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 120, text: `とりこ……${e.name}のもとへ、引き寄せられる`, color: col, size: 22, life: 2.2, wobble: 0.06 });
       this.emit('log', 'girlNote', { text: `${e.name}の弾に当たり続けて「とりこ」……そのもとへ引き寄せられて、捕まった` });
@@ -676,7 +690,7 @@ export const shotMethods = {
         if (this.bound || this.defeated || !this.exp.units.includes(e) || !bind) return;
         if (Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty)) <= 1) this.startBound(e, bind, true, { answer: 'accept', drainMul: L.captureDrainMul ?? 1.3 });
       });
-      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['やっと、来てくれた♡ ……ずっと、わたしの弾を待ってたんだよね', 'つかまえた♡ よけなかったの、あなただよ？', '遠くから眺めるの、もうおしまい。ここからは近くでね', '自分の足で来たみたいな顔してる……かわいい', '何回も当たってくれたもんね。ごほうび、あげる'])); });
+      this.later(0.4, () => { if (this.exp.units.includes(e)) this.speak(e, pick(own(2, ['やっと、来てくれた♡ ……ずっと、わたしの弾を待ってたんだよね', 'つかまえた♡ よけなかったの、あなただよ？', '遠くから眺めるの、もうおしまい。ここからは近くでね', '自分の足で来たみたいな顔してる……かわいい', '何回も当たってくれたもんね。ごほうび、あげる']))); });
     }
   },
 
@@ -689,7 +703,7 @@ export const shotMethods = {
   /** 外れた（よけられた）：連続が切れる（恋わずらいは残る） */
   shotStreakMiss(e) {
     if (!e) return;
-    if ((e.shotStreak ?? 0) >= 2 && this.exp.units.includes(e) && Math.random() < 0.6) this.speak(e, pick(STREAK_BROKE));
+    if ((e.shotStreak ?? 0) >= 2 && this.exp.units.includes(e) && Math.random() < 0.6) this.speak(e, pick(SHOTS[e.speciesId]?.lines?.miss ?? STREAK_BROKE));
     e.shotStreak = 0;
   },
 
@@ -717,28 +731,32 @@ export const shotMethods = {
           e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
         }
         if (this.spillOtherOk?.('ranged') !== false) this.spillFrom?.(e, 2, { piece: true, label: '飛びつかれて、こぼれた……', log: `${e.name}に飛びつかれて、こぼれた` });
-        this.speak(e, 'いただき♡ ……よけないんだもん');
+        this.speak(e, st.line ?? 'いただき♡ ……よけないんだもん');
         break;
       }
       case 'fog':   // 吐息の霧：画面が曇り、見とれる。甘い匂いの霧が残る
         this.fx({ type: 'breathFog', k: 1 });
         this.later(0.6, () => this.fx({ type: 'breathFog', k: 1 }));
         status('gazeLocked', 2);
-        this.placeTerrain?.(e, { terrain: 'scent', label: '桃色の霧' });
-        this.speak(e, 'ふぅ～……♡ もう、霧の中だね');
+        this.placeTerrain?.(e, { terrain: 'scent', label: st.line ? st.label : '桃色の霧' });
+        this.speak(e, st.line ?? 'ふぅ～……♡ もう、霧の中だね');
         break;
       case 'fullBurst':   // 全力のビーム：見とれ・胸に弱い・大きく吸う
         this.fx({ type: 'flash', color: col, alpha: 0.4 });
         this.fx({ type: 'beam', from: { x: b.x, y: this.head(e).y + 8 }, to: { x: hb.x, y: this.head(hero).y + 6 }, color: col, width: 22, life: 0.8 });
         status('gazeLocked', 2);
-        this.gainWeakness('bust', 1);
-        this.gimmickDrain(e, (D.mpRate ?? 0.05) * 2, D.attr ?? 'bust', '全力のビーム', { noFinish: true, soft: true });
-        this.speak(e, '全力、いっくよー♡ ……目、そらさないでね');
+        this.gainWeakness(D.attr ?? 'bust', 1);
+        this.gimmickDrain(e, (D.mpRate ?? 0.05) * 2, D.attr ?? 'bust', st.line ? st.label : '全力のビーム', { noFinish: true, soft: true });
+        this.speak(e, st.line ?? '全力、いっくよー♡ ……目、そらさないでね');
         break;
       case 'pull':   // 両想いの引き寄せ：主人公を、その子のほうへ引き寄せる（女の子が動かす）
         this.pullHeroToward?.(e, 2);
         status('charmed', 1);
-        this.speak(e, 'こっち来て？ ……両想いだもんね♡');
+        this.speak(e, st.line ?? 'こっち来て？ ……両想いだもんね♡');
+        break;
+      case 'own':   // その子だけの行動（2026-12-30。battle/girls/lagoon/shots.js の shotStreak）
+        this.girlHook?.('shotStreak', e);
+        if (st.line) this.speak(e, st.line);
         break;
       case 'kissStorm':   // キスの嵐：画面がキスマークだらけ・唇に弱い・吸う
         this.emit('screenKissMark', { n: 4, scale: 1.3 });

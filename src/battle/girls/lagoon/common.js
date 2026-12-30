@@ -116,6 +116,7 @@ export const catchSoon = (c, e, skillId, sec) => c.later(sec, () => {
 export const pendingOf = (c, e) => c.strikes().filter((k) => k.owner === e.id && k.pattern === 'kit');
 /** 叩かれて、看板が止まる：予告が消えて、1 ターンの隙。止まったら true */
 export function breakSig(c, e) {
+  if (c.duetBreak(e)) return true;   // 重ね看板の 1 人：みんなの光が消える（combatLagoonDuo.js）
   if (!pendingOf(c, e).length) return false;
   c.exp.strikes = c.strikes().filter((k) => k.owner !== e.id);
   e.dressing = null;   // 着せかえの令嬢：着がえも、やめる

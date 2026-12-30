@@ -15,6 +15,12 @@ import { hazeRgb, drawUnitShadows } from '../atmosphere.js';
 import { drawWindowRow } from '../windowLight.js';
 import { treeAt } from '../meadow3d.js';
 import { drawLandmarksRow } from '../landmarks3d.js';
+import { drawThroneRow } from '../throne3d.js';
+import { drawHearthRow } from '../fireplace3d.js';
+import { drawCastleMarksRow } from '../castleMarks3d.js';
+import { drawLowBedGL } from '../bed3d.js';
+import { drawFloorGloss } from '../life/gloss.js';
+import { drawWaterMirror } from '../life/mirror.js';
 import { drawCampRow } from '../camp3d.js';
 import { drawSpanFrontRow } from '../span3d.js';
 import { drawVoidRow, voidLights, voidThemeOf } from '../voidScenery.js';
@@ -40,6 +46,13 @@ import { drawWallPersp, drawBarsPersp, drawRailPersp } from '../stone/persp.js';
 import { drawWallGL, STAIRWELL_PAL, drawStairsUpPersp, SHADE01 } from '../stone/gpu.js';
 import { RISE, solidAt, sunkAt } from '../dungeon3d.js';
 import { drawCutRow } from './cutRow.js';
+import { clamp01 } from '../../core/util.js';
+import { drawLifeFloor } from '../life/life.js';
+import { lifeOf } from '../life/where.js';
+import { leanShades } from '../life/lean.js';
+import { meltLayer } from '../meltLayer.js';
+import { isLagoon } from '../lagoon3d.js';
+import { lagoonRowLife } from '../lagoon/rowLife.js';
 
 const WALL_DIM = SHADE01(0.55);
 const SOFT_WALLS = new Set(['hedge', 'flesh', 'womb']);   // 生け垣・肉・胎内の壁には、石の柱や回りぶちを付けない
@@ -52,7 +65,8 @@ export const mapRowMethods = {
     const rows = F.rows = new Map();
     this._drawn = [];   // このコマで描いたキャラ（奥 → 手前。主人公の輪郭。2026-12-22）
     for (const u of this.drawnUnits(exp)) {
-      const seen = (u.kind !== 'enemy' && u.kind !== 'adventurer') || map.isVisible(u.tx, u.ty) || map.isVisible(u.fromX, u.fromY);
+      // 2026-12-31：行商ちゃん・像・置き物は、いちど見たマスだけ（前は、まだ見ていない部屋の行商ちゃんが、暗がりに立って見えた）
+      const seen = u.kind === 'hero' || u.kind === 'ally' || exp.base || map.isVisible(u.tx, u.ty) || (u.kind === 'enemy' || u.kind === 'adventurer' ? map.isVisible(u.fromX, u.fromY) : Boolean(map.explored[u.ty * map.w + u.tx]));
       if (!seen) continue;
       const r = this.poseOf(u, p, map);
       const feet = tileFeet(r.x, r.y, T);
@@ -61,7 +75,12 @@ export const mapRowMethods = {
       if (!rows.has(row)) rows.set(row, []);
       rows.get(row).push(r.lift != null ? { unit: u, feet, pose: r } : { unit: u, feet });
     }
-    if (!F.openAir || F.under) return;
+    if (!F.openAir || F.under) {   // 屋内：灯りの反対へ（2026-12-31。ui/life/lean.js）
+      const k = F.A && !F.isle && this._lamps?.length ? lifeOf(map, F.under).lean : 0, us = [];
+      if (k) for (const list of rows.values()) for (const d of list) if (d.unit.kind !== 'prop') us.push({ unit: d.unit, fx: d.feet.x - camX, fy: d.feet.y - camY, h: map.height ? this.unitLift(map, d) : 0 });
+      if (us.length) drawUnitShadows(g, F.A, leanShades(this._lamps, us, k, F.time), persp, T);
+      return;
+    }
     const sh = [];
     for (const list of rows.values()) for (const d of list) {
       if (d.unit.kind === 'prop') continue;
@@ -75,7 +94,9 @@ export const mapRowMethods = {
   drawReflections(F) {
     const { g, exp, map, T, PC, camX, camY, camYt, time, RL, under } = F;
     F.realUnits = [];
-    if (RL) {
+    const mirror = under ? 0 : lifeOf(map).mirror ?? 0;   // 広い水面の映りこみ（2026-12-31。ui/life/mirror.js）
+    const gloss = under ? 0 : lifeOf(map).gloss ?? 0;   // 磨いた床の映りこみ（2026-12-31。ui/life/gloss.js）
+    if (RL || mirror || gloss) {
       for (const u of exp.units) {
         if (u.kind === 'prop' || u.cloaked) continue;
         if ((u.kind === 'enemy' || u.kind === 'adventurer') && !map.isVisible(u.tx, u.ty)) continue;
@@ -89,8 +110,11 @@ export const mapRowMethods = {
         if (q.z != null && q.z <= 1) continue;
         F.realUnits.push({ unit: u, v: this.viewFor(u), q, fx, fy, hf });
       }
-      drawPuddleReflections(g, { map, look: RL, P: persp, T, RH: F.RH, camX, camY, camYt, time, WH: F.WH, units: F.realUnits, under, fade: F.farFade, treeAt: F.meadow ? treeAt : null });   // 草原の水たまりには、木の影も（2026-12-18）
+      if (mirror) drawWaterMirror(F, mirror, F.realUnits);
+      if (gloss) drawFloorGloss(F, gloss, F.realUnits);
+      if (RL) drawPuddleReflections(g, { map, look: RL, P: persp, T, RH: F.RH, camX, camY, camYt, time, WH: F.WH, units: F.realUnits, under, fade: F.farFade, treeAt: F.meadow ? treeAt : null, A: F.A });   // 草原の水たまりには、木の影も（2026-12-18）
     }
+    drawLifeFloor(F);   // しずくの輪・ぬれた足あと（2026-12-31。ui/life/）
     this._mirrorOn = F.mirrorOn = (x, y, i, dim) => {   // 壁の古い鏡。2026-12-18：繁華街の店の中（クラブ・酒場・カジノ）の壁の鏡も（cityRowPersp）
       const m = RL && !under ? mirrorAt(map, RL, T, x, y) : null;
       if (!m) return;
@@ -179,13 +203,16 @@ export const mapRowMethods = {
   /** ステージの名所の飾り（2026-12-04。ui/landmarks3d.js）と、拠点の飾り・置き物・魔法陣（2026-12-06。ui/camp3d.js） */
   landmarkRow(F, y) {
     const { map, gm, T, camX, camYt, time } = F;
+    if (map.throne?.y === y) drawThroneRow(F, y);
+    if (map.hearths?.length && !F.city) drawHearthRow(F, y);   // 街（酒場）では、壁のあとに（cityRow）
+    if (this._castle) drawCastleMarksRow(F, this._castle, y);   // 淫魔城の低い家具（2026-12-31。ui/castleMarks3d.js）
     const marks = map.landmarks?.length || map.scenery?.length;
     if (!marks && !map.camp) return;   // 名所も拠点の飾りも無いマップ：何もしない（2026-12-19）
     const ff = F.farFade(y);
     if (ff <= 0) return;
     gm.save();
     gm.globalAlpha *= ff;
-    if (marks) drawLandmarksRow(gm, persp, map, y, camX, camYt, T, F.RH, time, this.heroPos);
+    if (marks) drawLandmarksRow(gm, persp, map, y, camX, camYt, T, F.RH, time);
     if (map.camp) drawCampRow(gm, persp, map, y, camX, camYt, T, time, this.heroPos);
     gm.restore();
   },
@@ -212,7 +239,7 @@ export const mapRowMethods = {
     const { map } = F;
     this.domainRow(F, y);   // 女の子の蜜室の置き物・沈む壁（2026-12-30。ui/domain/layer.js）
     if (!hasColumns(map) || y < 0 || y >= map.h) return;
-    drawColumnsRow(map, y, { P: persp, T: F.T, camX: F.camX, camYt: F.camYt, RH: F.RH, time: F.time, xa: F.xa, xb: F.xb, alphaOf: F.wallA, fx: (i) => F.fxWall(i, y), dim: WALL_DIM });
+    drawColumnsRow(map, y, { P: persp, T: F.T, camX: F.camX, camYt: F.camYt, RH: F.RH, time: F.time, xa: F.xa, xb: F.xb, alphaOf: F.wallA, fx: (i) => F.fxWall(i, y), fxCol: isLagoon(F.cityT) ? () => F.AL.fxLow(y) : null, dim: WALL_DIM });   // 水の都の細い柱：体に重なる所だけ、すかす（2026-12-31。丸ごと溶けると、床に四角い影だけが残って見えた）
     glFx();
   },
   /** 列の並びを、カメラから遠い順に（同じ行の中で、手前の側の壁があとに重なるように） */
@@ -240,7 +267,7 @@ export const mapRowMethods = {
     this.levelsRowPersp(gm, map, exp, y, xa, xb, camX, camYt, time, 'city', cityT);
     if (!under) this.stairwellRow(gm, map, y, xa, xb, camX, camYt, time, STAIRWELL_PAL.city);
     this.landmarkRow(F, y);
-    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => { drawCutRow(this, F, y); this.columnsRow(F, y); }, F);
+    this.cityRowPersp(gm, map, exp, y, xa, xb, F.rows.get(y), cam, time, camX, camY, F.AL, cityT, () => { drawCutRow(this, F, y); if (map.hearths?.length) drawHearthRow(F, y); if (isLagoon(cityT)) lagoonRowLife(F, y, this.heroPos); this.columnsRow(F, y); }, F);
     this.underBridges(F, y);
     if (F.RL?.lamp && under) this.underLampsRow(gm, map, y, camX, camYt, time);
     this.shaftRow(F, y);
@@ -261,7 +288,8 @@ export const mapRowMethods = {
         if (!map.explored[i]) continue;
         const dk = map.deco[i];
         const stands = mansionSpriteAt(map, x, y) || (wall(i) && (map.edge[i] || dk)) || dk === DECO.CONFESS || dk === DECO.ARCH   // 告解室・薔薇のアーチは、床の上に立つ立体（2026-12-03）
-          || (wall(i) && y + 1 < map.h && map.deco[i + map.w] === DECO.TABLE && wall(i + map.w));
+          || (wall(i) && y + 1 < map.h && map.deco[i + map.w] === DECO.TABLE && wall(i + map.w))
+          || dk === DECO.BED;   // 客室の低いベッド（2026-12-31。ui/bed3d.js）
         if (stands) xs.push(x);
       }
       for (const x of this.farFirst(F, xs)) this.domainOver(F, x, y, this.mansionStand);
@@ -288,6 +316,7 @@ export const mapRowMethods = {
     const isWall = map.tiles[i] === TILE.WALL;
     if (map.height && map.height[i] < 0 && isWall) { this.mansionUnderStand(F, x, y, i); return; }
     if (F.cellarA(i) <= 0.01) return;   // 地下室にいる：上の階の壁は描かない
+    if (dk === DECO.BED && !isWall) { glFx(y - 0.5, 1, F.farFog(y)); drawLowBedGL(persp, x * T - camX, y * T - camYt, T, y, { alpha: F.cellarA(i) * F.farCut(y), dim }); glFx(); return; }
     const mWH = PC.mansionWallH ?? 184;
     const glw = F.gl && mansionWallGLAt(map, exp, x, y);   // 壁紙の壁（GPU）。ほかは 2D：背の高い壁の仲間（肖像画・本棚・生け垣）と、置き物
     const alpha = glw ? F.wallA(i) : isWall && mansionTallAt(map, exp, x, y) ? F.solidA(i) : F.propA(i);
@@ -323,7 +352,7 @@ export const mapRowMethods = {
     const shelfK = dk === DECO.SHELF ? PC.shelfK ?? 0.6 : 1;
     const wb = map.height[i] * F.RH;
     if (dk === DECO.WATER) return;   // 地下の水（水面は床の絵。2026-12-18）
-    if (F.gl && this.underWallGL(map, x, y, cam, wb, { alpha: F.farCut(y), dim, time, shelf: false, WH: dk === DECO.SHELF ? Math.min(WH, -wb) * shelfK : WH })) return;
+    if (F.gl && this.underWallGL(map, x, y, cam, wb, { alpha: F.farCut(y), dim, time, WH: dk === DECO.SHELF ? Math.min(WH, -wb) * shelfK : WH })) return;
     const px = x * T - camX, py = y * T - camYt;
     gm.save();
     if (!under) clipAboveSouth(gm, persp, px, py, T);   // 2026-12-03：上の階からは、床の下に隠れる（部屋の床に、格子が透けて見えていた）
@@ -355,7 +384,7 @@ export const mapRowMethods = {
       drawCutRow(this, F, y);
       if (brothel) for (let x = xa; x <= xb; x++) {
         const i = y * map.w + x;
-        if (map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) { F.glFlush(); drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: F.solidA(i), dim: !map.visible[i] }); }
+        if (map.explored[i] && map.tiles[i] !== TILE.WALL && map.deco[i] === DECO.ROOMDOOR) { F.glFlush(); const side = (dy) => map.tiles[i + dy * map.w] === TILE.WALL || map.deco[i + dy * map.w] === DECO.ROOMDOOR; drawRoomDoorPersp(g, x, y, T, persp, cam, { alpha: F.solidA(i), dim: !map.visible[i], ew: !(side(-1) && side(1)) }); }
       }
     }
     this.windowRow(F, y);
@@ -376,29 +405,41 @@ export const mapRowMethods = {
       if (map.explored[i] && map.tiles[i] === TILE.STAIRS && !stairAt(map, x, y)) drawStairsUpPersp(gm, persp, x * T - camX, y * T - camYt, T, time, { dim: !map.visible[i], seed: x * 31 + y, base: Math.max(0, standTop(map, x, y)) * F.RH });
     }
   },
+  /** 天井の高い広間（2026-12-02）の壁の、高さの倍率。主人公より手前の行は、ふつうの高さまで、なめらかに下げる
+   *    （2026-12-31：カメラより高い壁が、画面の左右の半分をふさいでいた） */
+  tallWallK(map, i, y) {
+    if (!map.tallMask?.[i]) return 1;
+    return 1 + ((this.B.relief?.tall?.wallMul ?? 1.9) - 1) * (this.heroPos ? clamp01(1 - (y - this.heroPos.y)) : 1);
+  },
   /** 石のダンジョン・淫魔城の、壁の上面の高さ（まだ見ていない所・マップの外は、景色の上面＝ふつうの壁の高さ） */
   stoneTops(F) {
-    const { map, WH, PC, brothel } = F, H = brothel ? PC.brothelWallH ?? 184 : WH, tall = this.B.relief?.tall?.wallMul ?? 1.9;
+    const { map, WH, PC, brothel } = F, H = brothel ? PC.brothelWallH ?? 184 : WH;
     return (x, y) => {
       if (x < 0 || y < 0 || x >= map.w || y >= map.h) return H;
       const i = y * map.w + x;
-      return !map.explored[i] || !map.edge[i] ? H : H * (map.tallMask?.[i] ? tall : 1) * (!brothel && map.deco[i] === DECO.SHELF ? PC.shelfK ?? 0.6 : 1);
+      return !map.explored[i] || !map.edge[i] ? H : H * this.tallWallK(map, i, y) * (!brothel && map.deco[i] === DECO.SHELF ? PC.shelfK ?? 0.6 : 1);
     };
   },
   /** 石のダンジョン・淫魔城の壁・置き物 1 マス */
   stoneStand(F, x, y) {
-    const { g, map, T, PC, WH, cam, time, cellarK, brothel } = F;
+    const { g, map, T, PC, WH, cam, camX, camYt, time, cellarK, brothel } = F;
     const i = y * map.w + x;
     const dk = map.deco[i];
     const dim = !map.visible[i];
     const under = Boolean(map.height && map.height[i] < 0);   // 地下室・窪地の中の格子・仕切り（2026-12-05：淫魔城でも、地下の高さに描く。前は地上に城の壁として立っていた）
     if (cellarK > 0.98 && !under && !F.cellarRim(i)) return;   // 地下室にいる：上の階の壁は描かない
-    const tallK = map.tallMask?.[i] ? this.B.relief?.tall?.wallMul ?? 1.9 : 1;   // 天井の高い広間（2026-12-02）
+    const tallK = this.tallWallK(map, i, y);
     if (brothel && !under) { this.castleStand(F, x, y, i, tallK); return; }
     if (this._crypt && dk === DECO.HEDGE) { if (F.gl) F.AL.fxLow(y); else glFx(); drawRootGrillePersp(g, map, x, y, T, persp, cam, { alpha: F.gl ? F.wallA(i) : F.propA(i), screenAlpha: F.solidA(i), dim, WH: WH * tallK }); glFx(); return; }   // 石垣と、根と蔦の格子（2026-12-10。2026-12-29：通れないと分かる形に）
     const wb = under ? map.height[i] * F.RH : 0;   // 地下室の中の格子・仕切り
     const shelf = dk === DECO.SHELF;
     const shelfK = shelf ? PC.shelfK ?? 0.6 : 1;   // 2026-12-10：本棚の列は、壁より低く（狭い通路の奥が見えるように）
+    if (dk === DECO.RAIL && !wb) {   // 手すり：うしろの子の体の所だけ溶ける（2026-12-31：前は、すぐ手前の手すりが、マスごと消えた）
+      const base = levelAt(map, x, y) > 0 ? F.RH : 0;
+      F.glFlush();
+      meltLayer(g, cellBox(persp, x, y, T, camX, camYt, { mx: 0.2, back: 0.1, front: 0.1, h0: base, h1: base + T * 0.65 }), y, F.railA(i), (gg, a) => { gg.save(); if (a < 1) gg.globalAlpha *= a; drawRailPersp(gg, map, x, y, T, persp, cam, { dim, base }); gg.restore(); }, 0, 1);
+      return;
+    }
     const cutW = cellarK > 0.5 && this._heroBox && y > this._heroBox.row;   // 2026-12-18：地下にいる：主人公より手前の壁は、主人公の姿の所をくり抜く（2D で描く。heroWindowDraw）
     if (F.gl && (wb || dk === DECO.BARS) && this.underWallGL(map, x, y, cam, wb, { alpha: F.wallA(i), dim, time, WH: WH * shelfK })) return;   // 2026-12-25：地下の壁・格子・樽も GPU で（手前の壁は、地上と同じように、主人公のまわりだけ溶ける）
     F.fxWall(i, y);
@@ -410,7 +451,7 @@ export const mapRowMethods = {
       return;
     }
     F.glFlush();
-    const alpha = dk === DECO.RAIL || dk === DECO.BARREL ? F.propA(i) : F.solidA(i, WH * tallK * shelfK);
+    const alpha = dk === DECO.BARREL ? F.propA(i) : F.solidA(i, WH * tallK * shelfK);
     const draw = (k) => this.stoneStand2D(F, x, y, i, { alpha: alpha * k, whole: k === 1, wb, shelf, shelfK, tallK });
     if (cutW) this.heroWindowDraw(g, draw); else draw(1);
   },
@@ -445,7 +486,7 @@ export const mapRowMethods = {
     const lower = (dx, dy, o) => !o && F.topAt(x + dx, y + dy) < H - 1;
     const low = { n: lower(0, -1, open.n), s: lower(0, 1, open.s), w: lower(-1, 0, open.w), e: lower(1, 0, open.e) };
     if (trim && (low.s || low.w || low.e)) wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, { roof: trim.roof }, low, { x, y }, { alpha, tint: map.visible[i] ? undefined : WALL_DIM });   // となりが低い壁の側：上のはしだけ
-    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trim, open, { x, y, fw: floorAlong(map, x - 1, y).map((v) => v * F.RH), fe: floorAlong(map, x + 1, y).map((v) => v * F.RH) }, { stories: Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
+    wallTrimGL(persp, x * T - camX, y * T - camYt, T, H, trim, open, { x, y, fw: floorAlong(map, x - 1, y).map((v) => v * F.RH), fe: floorAlong(map, x + 1, y).map((v) => v * F.RH) }, { stories: F.brothel ? 1 : Math.max(1, Math.round(H / RISE)), alpha, tint: map.visible[i] ? undefined : WALL_DIM });
   },
   /** 淫魔城の、地上の壁・置き物 1 マス */
   castleStand(F, x, y, i, tallK) {
@@ -462,7 +503,7 @@ export const mapRowMethods = {
     const style = castleWallStyle(this._castle, map, x, y);
     if (mirror) glFx(-1000, 0, F.farFog(y)); else F.fxWall(i, y);
     drawBrothelWallPersp(g, map, x, y, T, persp, cam, {
-      time, alpha: mirror ? F.solidA(i) : F.wallA(i), dim, WH: wallH, topAt: F.topAt, grand: Boolean(grand && grand.x === x && grand.y === y), style, trim: mirror || SOFT_WALLS.has(style) ? null : () => this.wallTrims(F, x, y, wallH, F.wallA(i)),
+      time, alpha: mirror ? F.solidA(i) : F.wallA(i), dim, WH: wallH, topAt: F.topAt, grand: Boolean(grand && grand.x === x && grand.y === y), style, trim: SOFT_WALLS.has(style) ? null : () => this.wallTrims(F, x, y, wallH, mirror ? F.solidA(i) : F.wallA(i)),
       reflect: F.RL && !F.under && mirror ? (gg, q) => reflectMirrorUnits(gg, { P: persp, T, camX, camYt, units: F.realUnits }, x, y, q) : null   // 2026-12-18：魔鏡に、前のキャラが映る
     });
     glFx();

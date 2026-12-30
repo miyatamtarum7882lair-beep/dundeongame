@@ -45,7 +45,7 @@ export function createNpcTurnBanner({ B, combat, audio, canAct, isTitle, isHidde
     const idle = st.idle > IDLE_SEC;
     const w = 470;
     const x = Math.round(lw / 2 + 80 - w / 2);   // 上のまん中（左上の HUD・右上のミニマップと重ならない）
-    const y = 10;
+    const y = 46;   // 上のボタンの下（2026-12-31：見出しが、ボタンに隠れていた）
     const rowH = 24;
     const h = 34 + rows.length * rowH + (idle ? 18 : 0) + 6;
     const act = st.wasAct;
@@ -108,7 +108,7 @@ export function createNpcTurnBanner({ B, combat, audio, canAct, isTitle, isHidde
       g.textAlign = 'left';
       g.font = `700 12px ${font}`;
       let t = r.absorb ? `吸収 あと約 ${r.sec} 秒` : r.lv != null ? `Lv${r.lv}・果てるまで約 ${r.sec ?? r.turns} 秒` : r.sec != null ? `あと約 ${r.sec} 秒` : `あと ${r.turns} ターン`;   // 仲間（2026-12-06）：レベルと、果てるまでのターン
-      let c = r.absorb ? (beat > 0.5 ? '#ff2d6a' : '#ff9fd0') : '#ffd6ec';
+      let c = r.absorb ? '#ff6f9f' : '#ffd6ec';
       if (r.rite?.phase === 'rite') { t = r.riteLoss != null ? `捧げの絶頂まで ${r.rite.left}（Lv−${r.riteLoss}）` : `捧げまで あと ${r.rite.left} ターン`; c = beat > 0.5 ? '#ff2d6a' : '#ff7ab8'; }
       else if (r.rite) { t = `${r.rite.label}へ連行中`; c = '#ff7ab8'; }
       g.fillStyle = c;

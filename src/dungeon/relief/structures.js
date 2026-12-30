@@ -1,5 +1,6 @@
 // File: src/dungeon/relief/structures.js
 // 高低差（dungeon/terrainRelief.js）：大きな立体構造を、部屋に建てる
+import { shuffle } from '../../core/util.js';
 import { DECO } from '../tiles.js';
 import { canopyBridge } from './skyBridge.js';
 
@@ -25,8 +26,9 @@ export function structureKinds(F) {
         cut = [[q.x, q.y + q.h - 1], [q.x + q.w - 1, q.y + q.h - 1]];
       }
       for (const [x, y] of cut) setH(x, y, 0);
-      const sx = q.x + 1 + ri(0, Math.max(0, q.w - 3));
-      const n = Math.min(top, q.h - 2);
+      const n = Math.min(top, q.h - 2), cols = [];
+      for (let x = q.x + 1; x <= q.x + q.w - 2; x++) if (height[at(x, q.y + n)] === top) cols.push(x);   // 上り切った先が、欠いた角（崖）になる列は避ける（2026-12-31）
+      const sx = cols.length ? cols[ri(0, cols.length - 1)] : q.x + 1 + ri(0, Math.max(0, q.w - 3));
       const steps = flight(sx, q.y, 0, 1, 0, top, n);   // 北のふち → 南へ上る
       if (q.w >= 6 && shape === 'rect' && top <= q.h - 1) steps.push(...flight(rnd() < 0.5 ? q.x : q.x + q.w - 1, q.y + q.h - 1, 0, -1, 0, top, top));   // 広ければ、横からも
       const frontY = q.y + q.h - 1;
@@ -302,7 +304,7 @@ export function structureKinds(F) {
         ? [...flight(mx, q.y + q.h - 1, 0, -1, 0, low, 1), ...flight(mx, q.y + q.h - 2, 0, -1, low, top, 1)]
         : flight(mx, q.y + q.h - 1, 0, -1, 0, top, 2);
       const perch = frontPerch({ x: q.x + 1, w: q.w - 2 }, q.y + q.h - 3, steps);
-      return { ...q, steps, perch, top, landmark: { bx: q.x + 1, by: q.y, bw: q.w - 2, bh: q.h - 2, h: top, kind } };
+      return { ...q, steps, perch, top, landmark: { bx: q.x + 1, by: q.y, bw: q.w - 2, bh: q.h - 2, h: top, form: kind } };   // form：kind にすると、名所の名前（canopy）を上書きする（2026-12-31：寝台が一度も描かれていなかった）
     }
   };
   Object.assign(F, { BUILD });
@@ -320,7 +322,7 @@ export function placeLandmark(F) {
     const scan = [];
     const pos = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pos.push([x, y]);
-    pos.sort(() => rnd() - 0.5);
+    shuffle(pos, rnd);
     for (const [sw, sh] of [[12, 10], [10, 9], [9, 8], [8, 7], [6, 6]]) for (const [x, y] of pos) if (x + sw <= w && y + sh <= h) scan.push({ x, y, w: sw, h: sh });
     mode.landmark = true;
     for (const r of [...rooms2, ...scan]) {

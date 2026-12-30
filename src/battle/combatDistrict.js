@@ -12,8 +12,8 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { GIRL_KITS } from './girls/index.js';
 import { stageCfg } from '../data/stages.js';
-import { SHOOTERS } from '../data/girlShots.js';
-import { pick } from '../core/util.js';
+import { SHOOTERS, shotDef } from '../data/girlShots.js';
+import { pick, shuffle } from '../core/util.js';
 import { DECO } from '../dungeon/tiles.js';
 
 const SEAT_INVITE = ['ねえ、そこのきみ……♡ となり、空いてるよ？', '一杯だけ、付き合って？ ……ね♡', 'あ、目が合った♡ 座って座って', 'ひとりで飲むの、さみしくて……♡', 'ねえ、素通りなんてひどくない？ ……座ってって♡', 'ここ、あったかいよ？ ……肩、くっつけちゃお'];
@@ -184,7 +184,7 @@ export const districtMethods = {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 2 || !ex.map.isWalkable(x, y) || ex.unitAt(x, y)) continue;
       cells.push({ x, y, hidden: !ex.map.isVisible(x, y) });
     }
-    cells.sort((a, b) => Number(b.hidden) - Number(a.hidden) || Math.random() - 0.5);
+    shuffle(cells, Math.random).sort((a, b) => Number(b.hidden) - Number(a.hidden));
     const spawned = [];
     for (const c of cells.slice(0, want)) {
       const u = ex.spawnEnemy(ex.randomSpecies(), c.x, c.y);
@@ -401,12 +401,12 @@ export const districtMethods = {
     if (!st || !C) return 0;
     d.stageCalls ??= 0;
     if (d.stageCalls >= C.max) return 0;
-    const pool = [...SHOOTERS].filter((id) => ENEMIES_BY_ID[id] && !ENEMIES_BY_ID[id].boss);
+    const pool = [...SHOOTERS].filter((id) => ENEMIES_BY_ID[id] && !ENEMIES_BY_ID[id].boss && !shotDef(id)?.look?.art);   // 水の都の子は、よその舞台には出ない（2026-12-30）
     const cells = [];
     for (let y = st.y; y < st.y + st.h; y++) for (let x = st.x; x < st.x + st.w; x++) if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y)) cells.push({ x, y });
     if (!pool.length || !cells.length) return 0;
     d.stageCalls += 1;
-    cells.sort(() => Math.random() - 0.5);
+    shuffle(cells, Math.random);
     const k = Math.min(cells.length, C.n[0] + Math.floor(Math.random() * (C.n[1] - C.n[0] + 1)));
     const T2 = this.B.tile.size;
     const made = [];

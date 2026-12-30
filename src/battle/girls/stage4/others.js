@@ -9,6 +9,7 @@
 //     操り糸（スキルの封印）・再起動（一度だけ、倒れても起き上がり、まわりの雫を吸いこむ）
 //   小生意気な天使（smugAngel）：採点（'smugAngel.score'。誘いを受ける・拘束から逃げる・採点で減点。点が低いほど吸う）。
 //     ざこ認定（30 点以下）：その階の子みんなに居場所が知られる。天使の檻（結界）。さかさまの祝福（我慢のゆるみ）
+import { shuffle } from '../../../core/util.js';
 import { STAGE4_DIALOGUE } from '../../../data/dialogue/stage4.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { reachOk } from '../../../dungeon/levels.js';
@@ -34,7 +35,7 @@ const MENU = `${HM}.menu`;
 export function menuOf(c) {
   const run = c.save.currentRun;
   if (!run.hmMenu) {
-    const order = [...PARTS].sort(() => Math.random() - 0.5);
+    const order = shuffle([...PARTS], Math.random);
     run.hmMenu = { order, i: 0, scold: false };
   }
   return run.hmMenu;
@@ -55,7 +56,7 @@ export const headMaidKit = {
     const m = menuOf(this);
     const attr = SKILL_DEFS[pl.skillId]?.attr;
     if (m.i < 5 && attr === m.order[m.i]) menuAdvance(this, e);
-    if (pl.skillId === 'hmBig' && m.i >= 5) { m.i = 0; m.order = [...PARTS].sort(() => Math.random() - 0.5); this.setMeter(MENU, 0); }
+    if (pl.skillId === 'hmBig' && m.i >= 5) { m.i = 0; m.order = shuffle([...PARTS], Math.random); this.setMeter(MENU, 0); }
     if (pl.skillId === 'hmCall') {
       const t = this.freeTilesAround?.(e.tx, e.ty, 1, 1, true)?.[0];
       if (t) this.warpArm(e, t, { label: 'お呼び出し', delay: 1, color: '#e0a030' });

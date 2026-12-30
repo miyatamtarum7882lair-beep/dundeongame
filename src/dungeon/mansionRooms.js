@@ -61,13 +61,14 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
     torii: [],
     portraits: [],   // 肖像画（壁のマス。口づけの像と同じく、ウインクを撃つ）
     traps: [],       // お仕置き部屋の罠（隠れている）
-    fountain: null
+    fountain: null,
+    gclock: null   // 玄関の広間・肖像画の回廊の柱時計（2026-12-31）
   };
   let throne = null;  // 主の間（最後の階）の玉座：ボスの居場所
   for (const r of out) {
     const c = centerOf(r);
     const free = (x, y) => tiles[y * w + x] !== TILE.WALL && !(x === start.x && y === start.y) && !reserved?.[y * w + x];
-    FURNISH[r.kind]?.({ r, c, free, w, h, tiles, deco, rnd, S });
+    FURNISH[r.kind]?.({ r, c, free, w, h, tiles, deco, rnd, S, seat: Boolean(last) && r === mustRoom });   // seat：玉座の間
   }
   // 主の間（最後の階）：いちばん大きな部屋の奥（上の辺の真ん中）が、玉座
   if (last && mustRoom) {
@@ -161,6 +162,7 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
         const out = [[x - 1, y], [x + 1, y], [x, y - 1]].some(([nx, ny]) => floor(nx, ny) && (nx < r.x || nx >= r.x + r.w || ny < r.y));
         if (out) deco[y * w + x] = DECO.STEPS;
       }
+      openTerrace({ w, tiles, deco, r, yb, sx, floor });
     } else if (r.kind === 'bath' && r.w >= 7 && r.h >= 7) {
       // 湯船の中の十字の通り道：一段低い。縁とのつなぎ目は段
       const inner = (x, y) => x > r.x + 1 && y > r.y + 1 && x < r.x + r.w - 2 && y < r.y + r.h - 2;
@@ -174,6 +176,25 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
     }
   }
   return { height: any ? height : null, perch };
+}
+
+/** 狐の社の高台：石段の先が、社と灯籠でふさがって、奥の床へ行けないときは、灯籠と植え込みを床に戻す（2026-12-31。1,350 階に 1 回あった） */
+function openTerrace({ w, tiles, deco, r, yb, sx, floor }) {
+  const at = (x, y) => y * w + x;
+  const reach = () => {
+    const seen = new Set([at(sx, yb - 1)]), q = [[sx, yb - 1]];
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (nx >= r.x && nx < r.x + r.w && ny >= r.y && ny < yb && floor(nx, ny) && !seen.has(at(nx, ny))) { seen.add(at(nx, ny)); q.push([nx, ny]); }
+    }
+    return seen;
+  };
+  if (!floor(sx, yb - 1)) return;
+  const seen = reach();
+  let shut = false;
+  for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) if (floor(x, y) && !seen.has(at(x, y))) shut = true;
+  if (!shut) return;
+  for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) if (deco[at(x, y)] === DECO.LANTERN || deco[at(x, y)] === DECO.HEDGE) { tiles[at(x, y)] = TILE.FLOOR; deco[at(x, y)] = DECO.NONE; }
 }
 
 /**

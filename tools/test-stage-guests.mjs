@@ -41,11 +41,12 @@ for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
     assert.ok(c && c.guest === stageId, `${stageId}：${cid}`);
     assert.ok(c.members.some((m) => roster.has(m)), `${cid}：そのステージの子がいる`);
     assert.ok(c.members.some((m) => G.girls.includes(m)), `${cid}：ゲストがいる`);
+    if (c.duet) continue;   // 水の都の組は、長い見せ場のかわりに、床の光が重なる（tools/test-lagoon-combos.mjs）
     const S = COMBO_SHOWS[c.show];
     assert.ok(S?.start && S.hit && S.finish && COMBO_STYLES[S.style], `${cid}：固有の演出と動きの型`);
   }
 }
-assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 31, 'ゲストとの組 31（2026-12-20：サキュバス学園 6。2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
+assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 36, 'ゲストとの組 36（2026-12-30：水の都 5。2026-12-20：サキュバス学園 6。2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
 // 淫魔城：ゲストとの組は、部屋の組にも入っている
 for (const cid of STAGE_GUESTS.brothel.combos) assert.ok(Object.values(CASTLE_COMBOS).some((l) => l.includes(cid)), `${cid}：城の部屋の組`);
 
@@ -70,7 +71,7 @@ function setup(stageId) {
 }
 
 // ---- どの組も、技が最後まで出る。弱さが進む ----
-for (const E of GIRL_COMBOS.filter((c) => c.guest)) {
+for (const E of GIRL_COMBOS.filter((c) => c.guest && !c.duet)) {
   const t = setup(E.guest);
   const units = E.members.map((m, i) => t.exp.spawnEnemy(m, t.hero.tx + [1, -1, 0][i], t.hero.ty + [0, 0, 1][i], 20));
   assert.ok(units.every(Boolean), `${E.id}：みんな出た`);
@@ -87,7 +88,7 @@ for (const E of GIRL_COMBOS.filter((c) => c.guest)) {
 }
 
 // ---- 階の始め：そのステージの子が湧くと、ゲストの相方を連れてくる ----
-for (const E of GIRL_COMBOS.filter((c) => c.guest && c.guest !== 'brothel')) {
+for (const E of GIRL_COMBOS.filter((c) => c.guest && c.guest !== 'brothel' && !c.duet)) {
   const t = setup(E.guest);
   const roster = stageRoster(E.guest);
   const host = E.members.find((m) => roster.has(m));

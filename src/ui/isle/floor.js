@@ -224,7 +224,7 @@ function shadows(g, map, T) {
     if (s.kind === 'starTree') { g.beginPath(); g.ellipse(X + T * 0.4, Y + T * 0.95, 40, 24, 0, 0, TAU); g.fill(); continue; }
     if (s.kind === 'pavilion') { g.beginPath(); g.moveTo(X + 4, Y + 10); g.lineTo(X + w * T - 4, Y + 10); g.lineTo(X + w * T - 22, Y + h * T + 46); g.lineTo(X - 22, Y + h * T + 46); g.closePath(); g.fill(); continue; }
     if (s.kind === 'shrine') { g.fillRect(X - 6, Y + T * 0.7, w * T, 26); continue; }
-    if (s.kind === 'station' || s.kind === 'starfire' || s.kind === 'lamp') continue;
+    if (s.kind === 'station' || s.kind === 'starfire' || s.kind === 'lamp') { g.globalAlpha = 0.55; g.beginPath(); g.ellipse(X + (w * T) / 2 - 7, Y + h * T * 0.62 + 6, w * T * 0.36, 10, 0, 0, TAU); g.fill(); g.globalAlpha = 1; continue; }   // 足もとの、小さな影（2026-12-31）
     g.beginPath(); g.ellipse(X + (w * T) / 2 - 8, Y + h * T * 0.62 + 8, w * T * 0.44, 15, 0, 0, TAU); g.fill();
   }
   g.restore();

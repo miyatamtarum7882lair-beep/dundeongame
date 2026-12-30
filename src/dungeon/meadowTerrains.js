@@ -396,8 +396,8 @@ export function buildBossGarden({ w, h, tiles, deco }) {
   }
   // 部屋：玉座の広場（北）と、入口の庭（南）
   out.rooms = [
-    { x: ox + 10, y: oy + 2, w: 20, h: 8, cx: ox + 19, cy: oy + 6, rx: 9, ry: 4, clearing: true, throne: true },
-    { x: ox + 7, y: oy + 13, w: 26, h: 13, cx: ox + 19, cy: oy + 24, rx: 12, ry: 6, clearing: true, entrance: true }
+    { x: ox + 10, y: oy + 2, w: 19, h: 8, cx: ox + 19, cy: oy + 6, rx: 9, ry: 4, clearing: true, throne: true },
+    { x: ox + 7, y: oy + 13, w: 25, h: 13, cx: ox + 19, cy: oy + 24, rx: 12, ry: 6, clearing: true, entrance: true }
   ];
   return out;
 }

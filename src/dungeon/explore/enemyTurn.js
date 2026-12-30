@@ -4,7 +4,7 @@
 //             ②主人公に気づいているかを決める（enemySenses） ③拘束のターンなら加わりに、そうでなければ技を選ぶか、歩く
 import { ambushWaiting, styleCfg } from '../../battle/enemyStyle.js';
 import { eliteHas } from '../../battle/combatElite.js';
-import { chebyshev } from '../gridMath.js';
+import { chebyshev, inRect } from '../gridMath.js';
 
 const ANY = 'any';     // いつでも
 const FREE = 'free';   // 拘束のターンではないとき
@@ -55,6 +55,7 @@ export const enemyTurnMethods = {
     if (combat.kitStrikeHold(e)) { if (e.stunTurns > 0) e.stunTurns -= 1; return; }   // 看板を構えている（床が光っている）：どのしくみよりも先に、その場で（2026-12-30。battle/combatLagoon.js）
     if (this.askActs(BEFORE_STUN, e, boundPhase)) return;
     if (e.stunTurns > 0) { e.stunTurns -= 1; return; }   // ひるみ中は動かない
+    if (e.charging) { if (!boundPhase) combat.continueCharge(e); return; }   // 溜めの大技の途中：ほかのしくみより先に、その場で溜めつづける（2026-12-31。冒険者を追ったり、拘束に加わったりして、溜めたまま歩いていた）
     if (this.askActs(AFTER_STUN, e, boundPhase)) return;
     if (this.greeterTurn(e, boundPhase) || this.cagedTurn(e, boundPhase)) return;
     if (this.askActs(BEFORE_MOVE, e, boundPhase)) return;
@@ -104,8 +105,10 @@ export const enemyTurnMethods = {
   /** 格子見世：格子の向こうの子は、格子が壊れるまで出てこない（見せつけ・遠くからの技はしてくる）。すり抜けの技などで外へ出た子は、もう閉じ込められていない */
   cagedTurn(e, boundPhase) {
     if (!e.caged) return false;
-    const r = this.map.rooms[e.cageRoom];
-    if (!r || e.tx < r.x || e.tx >= r.x + r.w || e.ty < r.y || e.ty >= r.y + r.h) e.caged = false;
+    // 2026-12-31：牢獄の子は、部屋ではなく、牢（prisonCells）の中にいる。前は、はじめの番で「外へ出た」ことになり、格子の手を、ほとんど出さなかった
+    const r = e.cageRoom != null ? this.map.rooms[e.cageRoom] : null;
+    const inside = r ? inRect(r, e.tx, e.ty) : (this.prisonCells ?? []).some((c) => !c.open && !c.broken && c.inside.some((p) => p.x === e.tx && p.y === e.ty));
+    if (!inside) e.caged = false;
     if (!e.caged || boundPhase) return false;
     const dist = this.enemyDist(e);
     if (this.map.isVisible(e.tx, e.ty)) this.combat.enemyDecide(e, { dist, sees: true });

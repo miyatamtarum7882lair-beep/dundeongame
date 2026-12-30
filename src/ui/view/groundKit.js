@@ -3,12 +3,31 @@
 import { stairAt, levelAt, hasLevels, standTop } from '../../dungeon/levels.js';
 import { paintLevelShade } from '../levels3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
+import { artCache } from '../drawKit.js';
+
+const art = artCache();
+/** 見張り台・はしごの下の、ふちのやわらかい影（2026-12-31：前は、ふちのかたい黒い四角）。open：となりが同じ台でない側（西 1・東 2・北 4・南 8） */
+const softShade = (T, open) => art(`soft:${T}:${open}`, T, T, (g) => {
+  const N = 16, c = T / N, ease = (d) => { const t = Math.max(0, Math.min(1, d / 0.44)); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N, v = (j + 0.5) / N;
+    const k = (open & 1 ? ease(u) : 1) * (open & 2 ? ease(1 - u) : 1) * (open & 4 ? ease(v) : 1) * (open & 8 ? ease(1 - v) : 1);
+    g.fillStyle = `rgba(8,2,14,${(0.42 * k).toFixed(3)})`;
+    g.fillRect(i * c, j * c, c, c);
+  }
+});
 
 /** 床の裏の絵：高い所・段の下は暗く、低い所（窪地・地下室）と下りる段は、ほぼ黒（すき間から平らな絵が見えないように。2026-12-02） */
 export function shadeUnder(gf, map, x, y, T) {
   const st = stairAt(map, x, y);
   const lv = levelAt(map, x, y);
   if (lv < 0 || (st && st.bot < 0)) { gf.fillStyle = 'rgba(6,2,10,0.95)'; gf.fillRect(x * T, y * T, T, T); return; }
+  const see = (dx, dy) => Boolean(map.frames?.has((y + dy) * map.w + x + dx));   // 骨組みの台（下が見える）
+  if (see(0, 0) || st?.ladder) {
+    const same = st?.ladder ? () => false : see;
+    gf.drawImage(softShade(T, (same(-1, 0) ? 0 : 1) | (same(1, 0) ? 0 : 2) | (same(0, -1) ? 0 : 4) | (same(0, 1) ? 0 : 8)), x * T, y * T);
+    return;
+  }
   if (lv > 0 || st) { gf.fillStyle = 'rgba(10,0,10,0.6)'; gf.fillRect(x * T, y * T, T, T); }
 }
 

@@ -85,7 +85,7 @@ export const huntMethods = {
     const cells = [];
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
       if (!map.isWalkable(x, y) || ex.unitAt(x, y) || taken.has(`${x},${y}`)) continue;
-      if (ex.fixtureAt?.(x, y)) continue;   // 部位の祭壇・泉・置き物の上、置き物を置かない部屋には置かない（2026-12-22）
+      if (ex.trapSpot ? !ex.trapSpot(x, y) : ex.fixtureAt?.(x, y)) continue;   // 部位の祭壇・泉・置き物の上（2026-12-22）、段・はしごの上、閉じた牢の中（2026-12-31。explore/spots.js）には置かない
       if (Math.abs(x - start.x) + Math.abs(y - start.y) < 6) continue;
       if (st && Math.abs(x - st.x) + Math.abs(y - st.y) < 3) continue;
       const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => map.isWalkable(x + dx, y + dy)).length;
@@ -205,6 +205,7 @@ export const huntMethods = {
     if (!e || e.kind !== 'enemy' || this.defeated || ex.arena) return false;
     // 看病している子：そばで撫でつづける（動かない）
     if (ex.nurse?.id === e.id) return true;
+    if (e.stunTurns > 0) return false;   // ひるんでいる：逃げる子・お腹を空かせた子も、動けない（2026-12-31。このしくみは、ひるみより先に聞かれる）
     if (this.bound || this.solo) return false;
     // 逃げる子
     if (this.huntIsFleeing(e)) {

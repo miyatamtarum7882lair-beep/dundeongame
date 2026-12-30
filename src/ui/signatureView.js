@@ -11,6 +11,8 @@ import { isLagoonMark } from './lagoon/marks.js';
 import { LASTING } from '../battle/combatDomain.js';
 
 const GOLD = '#ffd36b';
+/** 組の札の 1 行めの高さ（マスのまん中から、マスの割合）と、2 行めまでの間（画面の px。2026-12-30：前は、2 行ともマスの割合で置いていて、奥のマスほど重なった） */
+const LABEL_UP = -0.78, LABEL_LOW = 0.54, LABEL_GAP = 21;
 
 /**
  * 組の札（型の名前と「あと ○」）の置き場所（2026-12-23）：だれの体にも、ほかの札にも重ならないマスの、上か下。
@@ -20,9 +22,8 @@ const GOLD = '#ffd36b';
 export function groupLabelSpot({ tiles, from, half, toScreen, taken, ok = () => true }) {
   const base = { x: from.x, y: from.y, up: true };
   const rect = (t, up) => {
-    const a = toScreen(t.x, t.y, up ? -0.78 : 0.54);
-    const b = toScreen(t.x, t.y, up ? -0.42 : 0.86);
-    return { x0: a.x - half, x1: a.x + half, y0: Math.min(a.y, b.y) - 11, y1: Math.max(a.y, b.y) + 11 };
+    const a = toScreen(t.x, t.y, up ? LABEL_UP : LABEL_LOW);
+    return { x0: a.x - half, x1: a.x + half, y0: a.y - 11, y1: a.y + LABEL_GAP + 11 };
   };
   const free = (r) => !taken.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0);
   const list = [from, ...tiles.filter((t) => ok(t.x, t.y) && (t.x !== from.x || t.y !== from.y))
@@ -207,8 +208,8 @@ function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near
       soonest.set(id, Math.min(soonest.get(id) ?? Infinity, k.delay));
     }
   }
-  const firstOf = new Map();
-  for (const k of exp.strikes ?? []) if (!k.real && (!firstOf.has(k.group) || k.delay < firstOf.get(k.group).delay)) firstOf.set(k.group, k);
+  const firstOf = new Map(), groupOf = (k) => k.duet ?? k.group;   // duet：重ね看板（水の都）は、二人ぶんで 1 枚の札
+  for (const k of exp.strikes ?? []) if (!k.real && (!firstOf.has(groupOf(k)) || k.delay < firstOf.get(groupOf(k)).delay)) firstOf.set(groupOf(k), k);
   for (const k of exp.strikes ?? []) {
     const P = STRIKE_PATTERNS[k.pattern] ?? STRIKE_PATTERNS.area;
     const urgent = k.delay <= 1;
@@ -232,6 +233,14 @@ function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near
       g.globalAlpha = k.real ? 0.1 : 0.12 + 0.1 * close;
       g.fillStyle = k.color;
       g.fillRect(p.x + 1, p.y + 1, T - 2, T - 2);
+      // 降る技：落ちてくるものの影が、だんだん大きく（印の下に。2026-12-31：前は、影が印の半分を隠していた）
+      if (spread === 'air' && !k.fake && !k.real) {
+        g.globalAlpha = 0.18 + 0.32 * close;
+        g.fillStyle = '#2a0420';
+        g.beginPath();
+        g.ellipse(c.x, c.y + T * 0.18, T * (0.14 + 0.26 * close), T * (0.06 + 0.1 * close), 0, 0, Math.PI * 2);
+        g.fill();
+      }
       // その子の印（唇・桃・足の裏・手・肉球……）。弾けるのが近いほど、大きく・濃く
       if (!k.fake) {
         g.save();
@@ -240,14 +249,6 @@ function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near
         g.globalAlpha = (k.real ? 0.35 : 0.35 + 0.45 * close) * (0.85 + 0.15 * beat);
         drawShape(g, st.shape ?? 'heart', T * (0.2 + 0.12 * close), k.awake ? GOLD : '#ffffff');
         g.restore();
-      }
-      // 降る技：落ちてくるものの影が、だんだん大きく
-      if (spread === 'air' && !k.fake && !k.real) {
-        g.globalAlpha = 0.18 + 0.32 * close;
-        g.fillStyle = '#2a0420';
-        g.beginPath();
-        g.ellipse(c.x, c.y + T * 0.18, T * (0.14 + 0.26 * close), T * (0.06 + 0.1 * close), 0, 0, Math.PI * 2);
-        g.fill();
       }
       // 床を伝う技・流れる技：さざ波
       if (spread !== 'air' && !k.fake && !k.real) {
@@ -349,14 +350,14 @@ function drawStrikes({ g, exp, B, time, T, vis, tl, mid, labelUp, standing, near
     }
     // 組の札：型の名前と残りターン（最初のマスの上）
     const first = k.center ?? k.tiles[0];
-    if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(k.group) === k) {
-      const name = `${P.mark} ${k.label}${k.fake || k.pattern === 'kit' || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`;
+    if (first && vis(first.x, first.y) && near(first.x, first.y) && firstOf.get(groupOf(k)) === k) {
+      const name = k.duet ? `${P.mark} ${k.duetName}` : `${P.mark} ${k.label}${k.fake || k.pattern === 'kit' || IMPACTS[k.style?.impact]?.label === k.label ? '' : `（${IMPACTS[k.style?.impact]?.label ?? '範囲'}）`}`;
       const spot = groupLabelSpot({ tiles: k.tiles, from: first, half: Math.max(30, name.length * 7), toScreen: at, taken, ok: (x, y) => vis(x, y) && near(x, y) });
       taken.push(spot.rect);
       const c = mid(spot.x, spot.y);
       g.globalAlpha = 0.95;
-      labelUp(g, B, name, c.x, c.y + T * (spot.up ? -0.78 : 0.86), k.awake ? GOLD : '#ffd6ec', 14);
-      if (!k.fake) labelUp(g, B, `あと ${k.delay}`, c.x, c.y + T * (spot.up ? -0.42 : 0.54), k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18);
+      const rows = [[name, k.awake ? GOLD : '#ffd6ec', 14], ...(k.fake ? [] : [[`あと ${k.delay}`, k.delay <= 1 ? '#ffffff' : k.color, k.delay <= 1 ? 22 : 18]])];
+      labelUp(g, B, spot.up ? rows : rows.reverse(), c.x, c.y + T * (spot.up ? LABEL_UP : LABEL_LOW));
     }
   }
 }
@@ -427,7 +428,11 @@ export function drawSignature(g, exp, combat, fx, B, time, overlays = []) {
   // 1・2（地面）は、寄り・傾きを掛けた中で描く（2026-12-02）。座標は寄っていない画面のもの
   const tl = (x, y) => fx.toScreenRaw(x * T, y * T);
   const mid = (x, y) => fx.toScreenRaw(x * T + T / 2, y * T + T / 2);
-  const labelUp = (gg, BB, text, x, y, color, size, o) => { const ga = gg.globalAlpha; viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; label(gc, BB, text, px, py, color, size); }, o); };
+  //   text に [文, 色, 大きさ] の並びを渡すと、何行かの札（行の間は、画面の px）
+  const labelUp = (gg, BB, text, x, y, color, size, o) => {
+    const ga = gg.globalAlpha, rows = Array.isArray(text) ? text : [[text, color, size]];
+    viewZoom.textAt(gg, x, y, (gc, px, py) => { gc.globalAlpha = ga; rows.forEach(([t, c, s], i) => label(gc, BB, t, px, py + i * LABEL_GAP, c, s)); }, o);
+  };
   const standing = (x, y) => (x === hero.tx && y === hero.ty) || Boolean(exp.unitAt?.(x, y));   // だれか立っているマスの数字は、足の上に出す（ほかのマスの数字は、体のうしろ）
   const dark = (combat?.darkTurns ?? 0) > 0;
   const sight = combat?.darkSight ?? B.signature.dark.sight;

@@ -98,6 +98,7 @@ export const bindMethods = {
     this.emit('se', { id: 'bindLock', tx: e.tx, ty: e.ty, gain: 1 });   // ガチャ（2026-12-13）：捕まった
     this.growthWins?.delete('bind');   // 前の拘束の窓が残っていたら捨てる（古い強さと比べないように）
     this.growthMark?.('bind', { label: '拘束で吸われた分', color: this.theme(e).main, sids: [e.speciesId], closeIn: null });   // 2026-12-11：拘束が終わったら、吸った子がどれだけ強くなったか（combatGrowth.js）
+    if (this.exp.map.domains) this.planGain('caught');   // 蜜室の中で捕まった：その子の間取りがふえる（2026-12-31。combatDomainPlan.js）
     // 気配を感じ取って集まっていた子が、そろって加わる（連携）
     if (e.sensing === 'pack') this.later(0.5, () => this.packJoin(e));
     if (!this.bound) return;   // 始まった直後に終わった（吸い尽くされて倒れた など）
@@ -252,7 +253,7 @@ export const bindMethods = {
       const sides = this.binderSides();
       for (const [side, line] of Object.entries(f.lines ?? {})) {
         const i = sides.indexOf(side);
-        if (i >= 0) this.later(d + 0.3, () => this.bound && this.speak(this.bound.binders[i]?.unit, line));
+        if (i >= 0) this.later(d + 0.3, () => { const u = this.bound?.binders[i]?.unit; if (u) this.speak(u, line); });
       }
       if (f.chorus) {
         this.fx({ type: 'callout', delay: d + 0.6, x: hb.x, y: hh.y - 120, text: f.chorus, color: f.color, size: 34, wobble: 0.08, life: 2.0 });

@@ -234,7 +234,7 @@ function labWallFace(T, WH, v) {
       }
       g.stroke();
       heart(g, cx, cy + 1, 4, 'rgba(220,60,120,0.8)');
-    } else {
+    } else if (v === 2) {
       // 細いアーチ窓（紫の夜空と、星）
       const wx = T / 2 - 14, wy = top + 6, ww = 28, wh = Math.min(WH - wy - 40, 72);
       g.fillStyle = '#1a1424';
@@ -264,8 +264,8 @@ function labCap(T) {
     g.fillRect(0, T - 3, T, 2);
   });
 }
-export function labWallArt(T, WH, x, y) {
-  return { face: labWallFace(T, WH, (x + y * 2) % 3), cap: labCap(T) };
+export function labWallArt(T, WH, x, y, bare = 0) {
+  return { face: labWallFace(T, WH, bare ? 3 : (x + y * 2) % 3), cap: labCap(T) };
 }
 
 // ---------------- 大釜（立体）----------------
@@ -321,7 +321,7 @@ function drawFire({ g, P, time, seed, cx, cy }) {
     g.save();
     g.globalCompositeOperation = 'lighter';
     for (let k = 0; k < 6; k++) {
-      const fl = 0.78 + 0.22 * Math.sin(time * 9 + k * 1.7 + seed);
+      const fl = 0.86 + 0.14 * Math.sin(time * 2.7 + k * 1.7 + seed);
       const q = P.ground(cx + (k - 2.5) * 5, cy, 4);
       g.fillStyle = k % 2 ? `rgba(255,110,200,${0.8 * fl})` : `rgba(255,180,110,${0.85 * fl})`;
       g.beginPath();

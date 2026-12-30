@@ -201,7 +201,7 @@ export class PairBonds {
       for (const b of units) {
         if (a === b || a.id > b.id) continue;
         if (chebyshev(a.tx, a.ty, b.tx, b.ty) !== 1 || !this.reach(a, b)) continue;   // 2026-12-09：高台の上と下では、こすり合わせない
-        if ((a.bondDoneWith ?? []).includes(b.id)) continue;
+        if ((a.bondDoneWith ?? []).includes(b.id) || c.duetPair?.(a, b)) continue;   // duetPair：主人公の近くで「重ね看板」を組める二人は、そちらを（水の都）
         cands.push([a, b]);
       }
     }

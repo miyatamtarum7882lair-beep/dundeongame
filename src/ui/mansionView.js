@@ -23,6 +23,7 @@ import { drawPunishFloor } from './punish3d.js';
 import { drawManorFloor } from './manor3d.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { hashRoom } from './cellHash.js';
+import { persp } from './perspective.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 
 const STAIRS = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
@@ -107,7 +108,7 @@ export function drawMansionFloor(view, g, map, exp, x, y, stairs, time, sprites 
   else if (deco === DECO.BOOKS) view.drawBooks(g, x, y);
   else if (deco === DECO.RUNE) drawRune(g, map, x, y, T, time);
   else if (deco === DECO.TORII) { if (sprites) drawTorii(g, x, y, T, time); }
-  else if (deco === DECO.BED) drawBed(g, x, y, T);
+  else if (deco === DECO.BED) { if (!persp.useGL) drawBed(g, x, y, T); }   // 低いベッドは、立体で（2026-12-31。ui/bed3d.js）
   else if (deco === DECO.CHAIR) { if (sprites) drawChair(g, x, y, T); }
   else if (deco === DECO.CONFESS) drawConfess(g, x, y, T);
   else if (deco === DECO.DRESS) drawDress(g, x, y, T);

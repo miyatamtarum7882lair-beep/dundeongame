@@ -2,7 +2,7 @@
 // ステージ 3（淫魔の繁華街）の街区の描画（2026-11-28。dungeon/districtTerrains.js）。dungeonView.js から呼ぶ。
 //   床：石畳・ダンスフロア・クラブの通路・ソファの席・軒下・水たまり・酒場の板の床・路地・小屋・がれき・カジノの絨毯
 //   壁：噴水・屋台・カウンター・ソファ・酒場のテーブル・カジノのテーブル・樽・小屋の壁・がらくた・がれき（壊せる）・建物
-//   上に重ねる：スポットライト（クラブ）・賭けのイベントの印・雨（雨の裏通り）
+//   上に重ねる：スポットライト（クラブ）・賭けのイベントの印（雨は、天候の表から ui/atmosphere.js の drawRain）
 import { drawRichDistrictWall } from './districtWalls.js';
 import { drawEastWall, drawEastCeiling, isEast } from './east3d.js';
 import { isAcademy } from './academy3d.js';
@@ -10,11 +10,11 @@ import { isLagoon } from './lagoon3d.js';
 import { drawLagoonWall } from './lagoon/walls.js';
 import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
 import { hashStreet } from './cellHash.js';
-import { DECO } from '../dungeon/tiles.js';
+import { DECO, TILE } from '../dungeon/tiles.js';
 import { drawAcademyWall, drawAcademyCeiling } from './academy/walls.js';
+import { roomFace, ROOM_H } from './districtRooms.js';
 
 const STAIR_SHADES = ['#e6d28f', '#c9b46d', '#a8944f', '#857535'];
-const NEON = ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'];
 const INDOOR = new Set(['club', 'tavern', 'casino', 'inn', ...ACADEMY_INDOOR]);   // inn：東洋の町の宿（2026-12-15）・サキュバス学園の中の区画（2026-12-19）
 
 /** 中の街区（屋根の下）か */
@@ -27,8 +27,61 @@ function fill(g, px, py, T, a, b, x, y) {
   g.fillRect(px, py, T, T);
 }
 
+const danceMid = new WeakMap();
+/** 踊り場（つながった床）の、まん中。マス → { x, y } */
+function danceCenter(map, x, y) {
+  if (!map?.decoAt) return { x: 0, y: 0 };
+  let m = danceMid.get(map);
+  if (!m) {
+    danceMid.set(map, m = new Map());
+    for (let i = 0; i < map.deco.length; i++) {
+      if (map.deco[i] !== DECO.DANCE || m.has(i)) continue;
+      const st = [i], mid = { x: 0, y: 0 };
+      m.set(i, mid);
+      for (let k = 0; k < st.length; k++) for (const d of [1, -1, map.w, -map.w]) if (map.deco[st[k] + d] === DECO.DANCE && !m.has(st[k] + d)) { m.set(st[k] + d, mid); st.push(st[k] + d); }
+      for (const j of st) { mid.x += (j % map.w) / st.length; mid.y += Math.floor(j / map.w) / st.length; }
+    }
+  }
+  return m.get(y * map.w + x) ?? { x, y };
+}
+
+/** 粘液の溜まり（2026-12-31）：つながったマスは、1 つの形に（前は、マスごとの丸い皿が並んで見えた）。動く照りと泡は slimeAnim */
+export function drawSlime(g, map, T, x, y) {
+  const at = (dx, dy) => map?.decoAt?.(x + dx, y + dy) === DECO.SLIME;
+  const w = at(-1, 0), e = at(1, 0), n = at(0, -1), s = at(0, 1), px = x * T, py = y * T;
+  const shape = (m, r) => {
+    const x0 = px + (w ? 0 : m), x1 = px + T - (e ? 0 : m), y0 = py + (n ? 0 : m), y1 = py + T - (s ? 0 : m);
+    g.beginPath();
+    g.roundRect(x0, y0, x1 - x0, y1 - y0, [w || n ? 0 : r, e || n ? 0 : r, e || s ? 0 : r, w || s ? 0 : r]);
+    for (let k = 0; k < 4; k++) {   // ふちの、でこぼこ
+      const u = (0.2 + 0.2 * k + 0.1 * hashStreet(x + k, y, 21)) * T, q = T * (0.05 + 0.06 * hashStreet(x, y + k, 22));
+      if (!n) { g.moveTo(px + u + q, y0); g.arc(px + u, y0, q, 0, Math.PI * 2); }
+      if (!s) { g.moveTo(px + u + q, y1); g.arc(px + u, y1, q, 0, Math.PI * 2); }
+      if (!w) { g.moveTo(x0 + q, py + u); g.arc(x0, py + u, q, 0, Math.PI * 2); }
+      if (!e) { g.moveTo(x1 + q, py + u); g.arc(x1, py + u, q, 0, Math.PI * 2); }
+    }
+    g.fill();
+  };
+  g.fillStyle = 'rgba(214,72,150,0.3)'; shape(T * 0.09, T * 0.3);
+  g.fillStyle = 'rgba(26,8,28,0.96)'; shape(T * 0.13, T * 0.28);
+}
+/** 粘液の、動く照りと泡（cells：[x, y, x, y, …]） */
+export function slimeAnim(g, map, cells, T, time) {
+  for (let q = 0; q < cells.length; q += 2) {
+    const x = cells[q], y = cells[q + 1], px = x * T, py = y * T, vis = map.visible[y * map.w + x] ? 1 : 0.5;
+    const gl = 0.5 + 0.5 * Math.sin(time * 1.1 + x * 0.7 + y * 0.4);
+    g.fillStyle = `rgba(255,120,190,${((0.14 + 0.14 * gl) * vis).toFixed(3)})`;
+    g.beginPath(); g.ellipse(px + T * (0.32 + 0.36 * hashStreet(x, y, 3)), py + T * (0.34 + 0.3 * hashStreet(y, x, 4)), T * (0.16 + 0.1 * hashStreet(x, y, 5)), T * 0.055, -0.25, 0, Math.PI * 2); g.fill();
+    for (let k = 0; k < 2; k++) {
+      const u = (time * (0.3 + 0.2 * hashStreet(x, y, 11 + k)) + hashStreet(x, y, 13 + k)) % 1;
+      g.strokeStyle = `rgba(255,150,206,${(0.55 * (1 - u) * vis).toFixed(3)})`; g.lineWidth = 1.5;
+      g.beginPath(); g.ellipse(px + T * (0.25 + 0.5 * hashStreet(x, y, 15 + k)), py + T * (0.3 + 0.4 * hashStreet(y, x, 17 + k)), 2 + 7 * u, 1.4 + 4.6 * u, 0, 0, Math.PI * 2); g.stroke();
+    }
+  }
+}
+
 /** 床 */
-export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
+export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time, map = null) {
   const px = x * T;
   const py = y * T;
   switch (deco) {
@@ -41,12 +94,14 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       break;
     }
     case DECO.DANCE: {
-      const on = Math.sin(time * 2.2 + (x * 0.9 + y * 1.3)) > 0.6 && hashStreet(x, y, 5) < 0.4;
+      // 光る床：桃 → 紫 → 青 の輪が、まん中から外へ、ゆっくり広がる（2026-12-31：前は、マスごとに、ついたり消えたりしていた）
+      const mid = danceCenter(map, x, y), d = Math.hypot(x - mid.x, y - mid.y);
+      const lit = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 1.4 - d * 0.9)), hue = 0.5 + 0.5 * Math.sin(d * 0.5 - time * 0.3);
       fill(g, px, py, T, '#2e1640', '#25112f', x, y);
-      g.fillStyle = on ? NEON[Math.floor(hashStreet(x, y, 6) * NEON.length)] : 'rgba(255,255,255,0.05)';
-      g.globalAlpha = on ? 0.35 : 1;
-      g.fillRect(px + 4, py + 4, T - 8, T - 8);
-      g.globalAlpha = 1;
+      g.fillStyle = `rgba(${Math.round(255 - 130 * hue)},${Math.round(96 + 50 * hue)},${Math.round(206 + 46 * hue)},${(0.42 * lit).toFixed(3)})`;
+      g.fillRect(px + 3, py + 3, T - 6, T - 6);
+      g.fillStyle = `rgba(255,255,255,${(0.1 * lit).toFixed(3)})`;   // ガラスの照り
+      g.fillRect(px + 3, py + 3, T - 6, 2); g.fillRect(px + 3, py + 3, 2, T - 6);
       break;
     }
     case DECO.CLUB: fill(g, px, py, T, '#33224a', '#2c1d41', x, y); break;   // 2026-12-24：床を明るく（照明の色が乗る。前は、ほとんど黒で、何を当てても暗いままだった）
@@ -56,7 +111,7 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
       g.fillRect(px, py + 2, T, 2);
       g.fillStyle = 'rgba(0,0,0,0.35)';
       g.fillRect(px, py + T / 2, T, 1);
-      const beat = 0.6 + 0.4 * Math.sin(time * 4 + x * 0.9);
+      const beat = 0.78 + 0.22 * Math.sin(time * 1.5 + x * 0.9);   // 4 秒でゆっくり（2026-12-31。前は 1.6 秒で強くまたたいていた）
       g.fillStyle = `rgba(255,95,210,${(0.35 * beat).toFixed(3)})`;
       g.fillRect(px + 4, py + T - 6, T - 8, 3);
       g.fillStyle = `rgba(255,242,168,${(0.6 * beat).toFixed(3)})`;
@@ -65,23 +120,7 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
     }
     case DECO.SLIME: {   // 粘液の溜まり場（2026-11-30）：黒くつやのある粘液。桃色の照り返しと、ふつふつ上がる泡
       fill(g, px, py, T, '#252036', '#221d31', x, y);
-      g.fillStyle = 'rgba(22,6,22,0.88)';
-      g.beginPath();
-      g.ellipse(px + T / 2, py + T / 2, T * 0.56, T * 0.5, 0, 0, Math.PI * 2);
-      g.fill();
-      const gl = 0.5 + 0.5 * Math.sin(time * 1.6 + x * 0.7 + y * 0.4);
-      g.fillStyle = `rgba(255,79,163,${(0.2 + 0.16 * gl).toFixed(3)})`;
-      g.beginPath();
-      g.ellipse(px + T * (0.35 + 0.2 * hashStreet(x, y, 3)), py + T * 0.4, T * 0.22, T * 0.08, -0.3, 0, Math.PI * 2);
-      g.fill();
-      for (let k = 0; k < 2; k++) {
-        const u = (time * (0.5 + 0.3 * hashStreet(x, y, 11 + k)) + hashStreet(x, y, 13 + k)) % 1;
-        g.strokeStyle = `rgba(255,140,200,${(0.55 * (1 - u)).toFixed(3)})`;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(px + T * (0.25 + 0.5 * hashStreet(x, y, 15 + k)), py + T * (0.6 - 0.25 * u), 2 + 4 * u, 0, Math.PI * 2);
-        g.stroke();
-      }
+      drawSlime(g, map, T, x, y);
       break;
     }
     case DECO.BOOTH: {
@@ -304,28 +343,10 @@ export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
       break;
   }
   if (face && drawRichDistrictWall(g, T, x, y, terrain, time)) return true;   // 2026-11-29：街区ごとに作り込んだ壁（ui/districtWalls.js）
+  const room = face ? roomFace(T, ROOM_H, x, y, terrain) : null;   // 屋内（2026-12-31）：本当の縦横の比の絵（ui/districtRooms.js）。ここでは、灯りの場所を読むために、縮めて
+  if (room) { g.drawImage(room, px, py, T, T); return true; }
   if (!INDOOR.has(terrain)) return false;
-  // 屋内の壁：クラブは黒い壁にネオン管、酒場は板張り、カジノは金の壁紙
-  if (face) {
-    const c = terrain === 'club' ? ['#34224a', '#281a3a'] : terrain === 'tavern' ? ['#4a3020', '#3a2418'] : ['#4a1a30', '#3a1426'];
-    g.fillStyle = c[0];
-    g.fillRect(px, py, T, T);
-    g.fillStyle = c[1];
-    g.fillRect(px, py + T - 6, T, 6);
-    if (terrain === 'club' && hashStreet(x, y, 40) < 0.5) {
-      g.globalAlpha = 0.7 + 0.3 * Math.sin(time * (2 + hashStreet(x, y, 42) * 3) + x);
-      g.fillStyle = NEON[Math.floor(hashStreet(x, y, 41) * NEON.length)];
-      g.fillRect(px + 4, py + 18, T - 8, 3);
-      g.globalAlpha = 1;
-    } else if (terrain === 'tavern') {
-      g.fillStyle = '#2e1c12';
-      for (let i = 1; i < 4; i++) g.fillRect(px + i * (T / 4), py, 2, T - 6);
-      if (hashStreet(x, y, 43) < 0.15) { g.fillStyle = '#ffd36b'; g.globalAlpha = 0.7; g.fillRect(px + T / 2 - 4, py + 10, 8, 10); g.globalAlpha = 1; }
-    } else if (terrain === 'casino') {
-      g.fillStyle = 'rgba(255,211,107,0.3)';
-      for (let i = 0; i < 3; i++) g.fillRect(px + 6 + i * 14, py + 6, 4, T - 16);
-    }
-  } else drawDistrictCeiling(g, T, x, y, terrain, false);
+  drawDistrictCeiling(g, T, x, y, terrain, false);
   return true;
 }
 
@@ -348,11 +369,16 @@ export function drawDistrictCeiling(g, T, x, y, terrain, unseen) {
 export function drawDistrictUnder(g, exp, T, time) {
   const d = exp.district;
   if (!d) return;
+  const map = exp.map;
   // スポットライト（クラブ）：光の輪。中に入ると見つかる
   for (const l of d.lights ?? []) {
     const cx = l.x * T;
     const cy = l.y * T;
     const r = l.r * T;
+    g.save();
+    g.beginPath();   // 見た床の上だけに（2026-12-31：見ていない所と、壁の足もとにも、輪が乗っていた）
+    for (let y = Math.floor(l.y - l.r); y <= l.y + l.r; y++) for (let x = Math.floor(l.x - l.r); x <= l.x + l.r; x++) if (map.inBounds(x, y) && map.explored[y * map.w + x] && map.tiles[y * map.w + x] !== TILE.WALL) g.rect(x * T, y * T, T, T);
+    g.clip();
     g.save();
     g.globalCompositeOperation = 'lighter';
     const grad = g.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
@@ -369,9 +395,9 @@ export function drawDistrictUnder(g, exp, T, time) {
     g.beginPath();
     g.arc(cx, cy, r * 0.96, 0, Math.PI * 2);
     g.stroke();
+    g.restore();
   }
   // 賭けのイベントの印（見たことのあるマス）
-  const map = exp.map;
   for (const gm of d.gambles ?? []) {
     if (gm.done) continue;
     const spot = gm.kind === 'show' ? gm.seat : gm;
@@ -409,25 +435,3 @@ export function drawDistrictUnder(g, exp, T, time) {
   }
 }
 
-/** いちばん上（キャラのあと）：雨 */
-export function drawDistrictOver(g, exp, T, camX, camY, lw, lh, time) {
-  const d = exp.district;
-  if (!d || d.terrain !== 'rain') return;
-  g.save();
-  g.strokeStyle = 'rgba(190,210,255,0.35)';
-  g.lineWidth = 1.5;
-  g.beginPath();
-  const n = 140;
-  for (let i = 0; i < n; i++) {
-    const sx = (hashStreet(i, 1, 70) * (lw + 80) + time * 60) % (lw + 80) - 40;
-    const sy = (hashStreet(i, 2, 71) * lh + time * (520 + hashStreet(i, 3, 72) * 200)) % (lh + 40) - 20;
-    const x = camX + sx;
-    const y = camY + sy;
-    g.moveTo(x, y);
-    g.lineTo(x - 5, y + 16);
-  }
-  g.stroke();
-  g.fillStyle = 'rgba(40,50,90,0.12)';
-  g.fillRect(camX, camY, lw, lh);
-  g.restore();
-}

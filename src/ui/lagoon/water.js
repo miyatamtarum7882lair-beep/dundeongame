@@ -8,6 +8,8 @@ import { gpuCache } from '../gpuReset.js';
 import { hash } from '../cellHash.js';
 import { rectInset, shoreCode } from './shore.js';
 import { cascadeAnim, cascadeFog, stepRow } from './steps.js';
+import { dryFog } from './dryFog.js';
+import { PAST, fallFoot, moonOnWater, padRings, shoreWaves } from './splash.js';
 
 const N = 256, PX = 2;   // 256 × 256 の点を、2 倍に
 export const WATER_TILE = N * PX;
@@ -69,6 +71,7 @@ export function lagoonFog(g, x, y, w, h, map = null, T = 64) {
   g.fillStyle = pattern(g, 'far', farWater());
   g.fillRect(x, y, w, h);
   cascadeFog(g, map, T, x, x + w, y, y + h);
+  dryFog(g, map, T, x, y, w, h);
 }
 /** 止まった水 1 マス（世界の座標でつながる） */
 export function stillCell(g, T, x, y) {
@@ -78,8 +81,8 @@ export function stillCell(g, T, x, y) {
   if (w < T) g.drawImage(im, 0, v, T - w, h, px + w, py, T - w, h);
   if (h < T) { g.drawImage(im, u, 0, w, T - h, px, py + h, w, T - h); if (w < T) g.drawImage(im, 0, 0, T - w, T - h, px + w, py + h, T - w, T - h); }
 }
-/** さざ波：見えている水のマス cells（[x, y, x, y, …]）の上に。岸の石にはかけない */
-export function lagoonWaterAnim(g, map, cells, T, time) {
+/** さざ波：見えている水のマス cells（[x, y, x, y, …]）の上に。岸の石にはかけない。look：{ hero 主人公のマス, moon 満月の映る所 [y, at]（splash.js の moonOnWater。無ければ映らない） } */
+export function lagoonWaterAnim(g, map, cells, T, time, look = {}) {
   if (!cells.length || typeof document === 'undefined') return;
   const falls = [];
   g.save();
@@ -90,7 +93,8 @@ export function lagoonWaterAnim(g, map, cells, T, time) {
     let x1 = x;
     if (!shoreCode(map, x, y)) {   // 岸の無いマスは、横につないで 1 つの四角に
       while (k + 2 < cells.length && cells[k + 2] === x1 + 1 && cells[k + 3] === y && !shoreCode(map, x1 + 1, y)) { x1++; k += 2; }
-      g.rect(x * T, y * T, (x1 - x + 1) * T, T);
+      const L = x === 0 ? -PAST : x, R = x1 === map.w - 1 ? x1 + PAST : x1, U = y === 0 ? -PAST : y, B = y === map.h - 1 ? y + PAST : y;   // 地図のふちの水は、外まで続ける（さざ波が、まっすぐに途切れて見えた。2026-12-31）
+      g.rect(L * T, U * T, (R - L + 1) * T, (B - U + 1) * T);
     } else { const [n, s, w, e] = rectInset(map, x, y); g.rect(x * T + w, y * T + n, T - w - e, T - n - s); }
   }
   for (const [k, vx, vy] of [[0, 5, 2.5], [1, -3.5, 3]]) {
@@ -99,6 +103,9 @@ export function lagoonWaterAnim(g, map, cells, T, time) {
     g.fillStyle = p;
     g.fill();
   }
+  if (look.moon || map.district?.pads) { g.clip(); if (look.moon) moonOnWater(g, ...look.moon, time); padRings(g, map, T, time, look.hero); }
   g.restore();
+  shoreWaves(g, map, cells, T, time);
   cascadeAnim(g, falls, T, time);
+  fallFoot(g, map, cells, T, time);
 }

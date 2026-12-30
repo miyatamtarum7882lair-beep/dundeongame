@@ -125,7 +125,7 @@ function punishWallFace(T, WH, v) {
     } else if (v === 1) {
       // リボンを巻いた鞭（交差して掛けてある）と、桃色の房
       for (const [sx, ex] of [[T * 0.2, T * 0.8], [T * 0.8, T * 0.2]]) {
-        g.strokeStyle = '#1a0a14';
+        g.strokeStyle = '#7a4a86';   // 2026-12-31：前の色は、暗い壁に溶けて見えなかった
         g.lineWidth = 3;
         g.beginPath(); g.moveTo(sx, top); g.lineTo(ex, top + 56); g.stroke();
         g.strokeStyle = '#ff8ac0';
@@ -135,7 +135,7 @@ function punishWallFace(T, WH, v) {
         g.beginPath(); g.moveTo(ex, top + 56); g.lineTo(ex - 6, top + 66); g.lineTo(ex + 6, top + 66); g.closePath(); g.fill();
       }
       heart(g, T / 2, top + 26, 5, '#ff6fae');
-    } else {
+    } else if (v === 2) {
       // 金のハートの錠前の飾り
       heartLock(g, T / 2, top + 26, 16, '#d9b45a', '#2a0e2a');
       heart(g, T / 2, top + 30, 4, '#ff6fae');
@@ -157,8 +157,8 @@ function punishCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-export function punishWallArt(T, WH, x, y) {
-  return { face: punishWallFace(T, WH, (x + y * 2) % 3), cap: punishCap(T) };
+export function punishWallArt(T, WH, x, y, bare = 0) {
+  return { face: punishWallFace(T, WH, bare ? 3 : (x + y * 2) % 3), cap: punishCap(T) };
 }
 
 // ---------------- ハートの鳥籠（立体）----------------

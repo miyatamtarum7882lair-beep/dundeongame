@@ -9,6 +9,7 @@ import { roomOfKindAt, cachedArt, box, shadowEllipse, heart } from './room3dKit.
 import { hashRoom } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
 import { dimPen } from './dimPen.js';
+import { glQuad } from './glScene.js';
 
 export const greenhouseRoomAt = (exp, x, y) => roomOfKindAt(exp, 'greenhouse', x, y);
 
@@ -118,8 +119,8 @@ export function drawGreenhouseFloor(g, exp, map, x, y, T, stairs, time) {
 function glassWallFace(T, WH, v) {
   return cachedArt(`gh:wall:${T}:${WH}:${v}`, T, WH, (g) => {
     const gr = g.createLinearGradient(0, 0, 0, WH);
-    gr.addColorStop(0, '#2a4a58');
-    gr.addColorStop(1, '#1a3a30');
+    gr.addColorStop(0, '#8fbcd0');   // 朝の空と、外の木立（2026-12-31：前は夜の色で、日の差す朝の部屋に合わなかった）
+    gr.addColorStop(1, '#c4dcc0');
     g.fillStyle = gr;
     g.fillRect(0, 0, T, WH);
     // 向こうの葉の影
@@ -162,8 +163,19 @@ function glassCap(T) {
     g.fillRect(0, 0, 3, T);
   });
 }
+/** ガラスを伝う雨つぶ（2026-12-31）：1 枚に 2 本。途中で 1 回、止まってから落ちる */
+function glassDropsGL(P, { x0, y1, T, WH, time, x, y, alpha }) {
+  for (let k = 0; k < 2; k++) {
+    const t = (time / (4.5 + 3.5 * hashRoom(x, y, 60 + k)) + hashRoom(x, y, 64 + k)) % 1;
+    const u = t < 0.38 ? t : t < 0.55 ? 0.38 : 0.38 + (t - 0.55) * 1.378;
+    const wx = x0 + 5 + hashRoom(x, y, 68 + k) * (T - 10), h = WH - 8 - u * (WH - 52), a = alpha * 0.55 * Math.min(1, t * 9, (1 - t) * 9);
+    const q = (dx, hh) => P.ground(wx + dx, y1 + 0.6, hh);
+    glQuad(null, q(-0.7, h + 13), q(0.7, h + 13), q(0.9, h), q(-0.9, h), 0, 0, 0, 0, [[1, 1, 1, 0], [1, 1, 1, 0], [1, 1, 1, a], [1, 1, 1, a]]);
+  }
+}
+/** ガラスの壁には、燭台を掛けない（noTorch）。over：伝う雨つぶ */
 export function greenhouseWallArt(T, WH, x, y) {
-  return { face: glassWallFace(T, WH, Math.floor(hashRoom(x, y, 21) * 4)), cap: glassCap(T) };
+  return { face: glassWallFace(T, WH, Math.floor(hashRoom(x, y, 21) * 4)), cap: glassCap(T), noTorch: true, over: glassDropsGL };
 }
 
 // ---------------- 鉢植え（立体）----------------

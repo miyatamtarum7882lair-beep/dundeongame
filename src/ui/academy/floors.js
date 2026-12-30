@@ -1,11 +1,11 @@
 // File: src/ui/academy/floors.js
 // サキュバス学園の見た目：床（真上から）とプールの水
 import { speck, boards, petals, slabs, gravel, sand, ebutai, isAcademy } from '../academy3d.js';
-import { INFO, dAt, stairsAtM, M, underDeco, GROUND_OF, lookAt } from './where.js';
+import { INFO, dAt, onDeco, stairsAtM, M, underDeco, GROUND_OF, lookAt } from './where.js';
 import { hash } from '../cellHash.js';
 import { DECO } from '../../dungeon/tiles.js';
 import { decoHeart } from '../drawKit.js';
-import { gpuCache } from '../gpuReset.js';
+import { sandCell, stillWaterCell } from './water.js';
 
 const PAVE_COLS = ['#8c8890', '#84808a', '#938f99'];
 
@@ -50,8 +50,44 @@ function gymFloor(g, T, px, py, x, y) {
   g.restore();
 }
 
+/** グラウンドの楕円の内がわ（芝）・外がわ（土）で切り抜いて描く：前は、マスの階段の形で、芝とトラックがぶつかっていた */
+function inTrack(g, T, px, py, inner, draw) {
+  const K = INFO?.track;
+  if (!K) return;
+  const rx = (inner ? K.rx - 2.5 : K.rx + 0.5) * T, ry = (inner ? K.ry - 1.5 : K.ry + 0.5) * T, cx = (K.x + 0.5) * T, cy = (K.y + 0.5) * T;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); if (!inner) g.rect(cx - rx * 3, cy - ry * 3, rx * 6, ry * 6);
+  g.clip(inner ? 'nonzero' : 'evenodd');
+  draw();
+  g.restore();
+  g.save();   // さかい目の縁石
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  g.strokeStyle = 'rgba(30,16,12,0.34)'; g.lineWidth = 5; g.beginPath(); g.ellipse(cx, cy + 1.4, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = inner ? '#e6dccb' : '#cdb79c'; g.lineWidth = 2.6; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+/** グラウンドの芝の白線：まん中の丸とハート・まん中の線・外の四角・両はしの四角 */
+function pitchLines(g, T, px, py) {
+  const K = INFO?.track;
+  if (!K) return;
+  const cx = (K.x + 0.5) * T, cy = (K.y + 0.5) * T, a = (K.rx - 2.5) * T * 0.8, b = (K.ry - 1.5) * T * 0.56, r = Math.min(b * 0.62, T * 1.9), pw = Math.min(a * 0.3, T * 2.4), ph = b * 1.15;
+  g.save();
+  g.beginPath(); g.rect(px, py, T, T); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,0.62)'; g.lineWidth = 3;
+  g.strokeRect(cx - a, cy - b, a * 2, b * 2);
+  g.beginPath(); g.moveTo(cx, cy - b); g.lineTo(cx, cy + b); g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  g.strokeRect(cx - a, cy - ph / 2, pw, ph); g.strokeRect(cx + a - pw, cy - ph / 2, pw, ph);
+  g.beginPath(); g.arc(cx - a + pw, cy, ph * 0.26, -Math.PI / 2, Math.PI / 2); g.stroke(); g.beginPath(); g.arc(cx + a - pw, cy, ph * 0.26, Math.PI / 2, Math.PI * 1.5); g.stroke();
+  decoHeart(g, cx, cy, 9, 'rgba(255,170,200,0.85)');
+  g.restore();
+}
 /** トラック：れんが色のゴム。レーンの線は、グラウンドの楕円に沿う */
 function track(g, T, px, py, x, y) {
+  trackBase(g, T, px, py, x, y);
+  if (INFO?.track) { inTrack(g, T, px, py, true, () => lawn(g, T, px, py, x, y, 'gymField', true)); inTrack(g, T, px, py, false, () => yard(g, T, px, py, x, y, true)); }
+}
+function trackBase(g, T, px, py, x, y) {
   g.fillStyle = (x + y) % 2 ? '#a5523e' : '#a04e3b';
   g.fillRect(px, py, T, T);
   speck(g, px, py, T, x, y, 905, 10, 'rgba(60,20,14,0.25)', 2);
@@ -113,7 +149,7 @@ function redCarpet(g, T, px, py, x, y) {
   speck(g, px, py, T, x, y, 945, 12, 'rgba(0,0,0,0.14)', 2);
   speck(g, px, py, T, x, y, 965, 8, 'rgba(255,150,180,0.08)', 2);
   if ((x + y) % 2 === 0) decoHeart(g, px + T / 2, py + T / 2, T * 0.08, 'rgba(255,170,190,0.16)');
-  const e = (dx, dy) => dAt(x + dx, y + dy) !== DECO.REDCARPET && !stairsAtM(x + dx, y + dy);   // 階段のマス（飾りが無い）へは、金のふちを引かない
+  const e = (dx, dy) => dAt(x + dx, y + dy) !== DECO.REDCARPET && !stairsAtM(x + dx, y + dy) && !onDeco(x + dx, y + dy, DECO.REDCARPET);   // 階段のマス（飾りが無い）と、絨毯の上の置き物（机・本棚）へは、金のふちを引かない
   g.fillStyle = '#d8b04a';
   if (e(0, -1)) g.fillRect(px, py + 3, T, 2);
   if (e(0, 1)) g.fillRect(px, py + T - 5, T, 2);
@@ -121,22 +157,38 @@ function redCarpet(g, T, px, py, x, y) {
   if (e(1, 0)) g.fillRect(px + T - 5, py, 2, T);
 }
 
-/** グラウンドの土 */
-function yard(g, T, px, py, x, y) {
+/** グラウンドの土。inner：トラックの切り抜きの中（もう 1 回トラックを描かない） */
+function yard(g, T, px, py, x, y, inner = false) {
   g.fillStyle = (x + y) % 2 ? '#9a8062' : '#967b5d';
   g.fillRect(px, py, T, T);
   speck(g, px, py, T, x, y, 970, 10, 'rgba(60,44,28,0.22)', 2);
   speck(g, px, py, T, x, y, 990, 7, 'rgba(255,236,200,0.2)', 2);
   if (hash(x, y, 995) < 0.1) { g.fillStyle = 'rgba(60,44,28,0.18)'; g.beginPath(); g.ellipse(px + T * 0.5, py + T * 0.55, T * 0.3, T * 0.07, hash(x, y, 996) * 3, 0, Math.PI * 2); g.fill(); }
+  const K = INFO?.track;   // トラックのふちのマス：楕円の中は、トラック
+  if (!inner && K && nearTrack(x, y, K.rx + 0.5, K.ry + 0.5)) inTrack2(g, T, px, py, x, y);
+}
+/** そのマスを、楕円のふちが通りそうか */
+const nearTrack = (x, y, rx, ry) => { const K = INFO.track, q = Math.hypot((x - K.x) / rx, (y - K.y) / ry); return q > 0.7 && q < 1.4; };
+function inTrack2(g, T, px, py, x, y) {   // 土のマスに、はみ出したトラック
+  const K = INFO.track;
+  g.save(); g.beginPath(); g.rect(px, py, T, T); g.clip(); g.beginPath(); g.ellipse((K.x + 0.5) * T, (K.y + 0.5) * T, (K.rx + 0.5) * T, (K.ry + 0.5) * T, 0, 0, Math.PI * 2); g.clip(); trackBase(g, T, px, py, x, y); g.restore();
+  inTrack(g, T, px, py, false, () => {});
 }
 
-/** 芝：刈りあとのしま。裏庭には花びら */
-function lawn(g, T, px, py, x, y, terrain) {
+/** 芝：刈りあとのしま。裏庭には花びら。グラウンドには白線（inner：トラックの切り抜きの中） */
+function lawn(g, T, px, py, x, y, terrain, inner = false) {
   g.fillStyle = Math.floor(x / 2) % 2 ? '#46703a' : '#416a36';
   g.fillRect(px, py, T, T);
   speck(g, px, py, T, x, y, 1000, 12, 'rgba(140,190,100,0.3)', 2);
   speck(g, px, py, T, x, y, 1020, 8, 'rgba(20,40,16,0.3)', 2);
   if (terrain === 'dormShrine' && hash(x, y, 1030) < 0.35) petals(g, px, py, T, x, y, 2);
+  if (terrain !== 'gymField' || !INFO?.track) return;
+  if (!inner && nearTrack(x, y, INFO.track.rx - 2.5, INFO.track.ry - 1.5)) {   // 芝のマスに、はみ出したトラック
+    const K = INFO.track;
+    g.save(); g.beginPath(); g.rect(px, py, T, T); g.clip(); g.beginPath(); g.rect(px - 9, py - 9, T + 18, T + 18); g.ellipse((K.x + 0.5) * T, (K.y + 0.5) * T, (K.rx - 2.5) * T, (K.ry - 1.5) * T, 0, 0, Math.PI * 2); g.clip('evenodd'); trackBase(g, T, px, py, x, y); g.restore();
+    inTrack(g, T, px, py, true, () => {});
+  }
+  pitchLines(g, T, px, py);
 }
 
 function pier(g, T, px, py, x, y) {
@@ -148,11 +200,18 @@ function pier(g, T, px, py, x, y) {
 
 /** 寮のベッド（床。歩ける）：木の枠・白い布団・桃色の掛け布団・枕は北 */
 function dormBed(g, T, px, py, x, y) {
-  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(px + 6, py + 6, T - 8, T - 6);
-  g.fillStyle = '#6e4a30'; g.fillRect(px + 3, py + 2, T - 6, T - 4);
-  g.fillStyle = '#f0ebe6'; g.fillRect(px + 6, py + 6, T - 12, T - 10);
-  g.fillStyle = hash(x, y, 1040) < 0.5 ? '#f09ab8' : '#d8a0e0'; g.fillRect(px + 6, py + T * 0.42, T - 12, T * 0.5);
-  g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(px + 6, py + T * 0.42, T - 12, 4);
+  //   2026-12-31：板 1 枚に見えていたので、頭の板・手前の面（掛け布団のたれと、木の脚）・足もとの影を足した
+  const pink = hash(x, y, 1040) < 0.5, F = T - 15;   // F：上の面と、手前の面のさかい
+  const sh = g.createLinearGradient(0, py + T - 5, 0, py + T); sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(px + 3, py + T - 5, T - 4, 5);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(px + T - 5, py + 8, 4, T - 11);
+  g.fillStyle = '#5a3a24'; g.fillRect(px + 2, py, T - 6, 8); g.fillStyle = '#a5754e'; g.fillRect(px + 2, py, T - 6, 2.4);   // 頭の板
+  g.fillStyle = '#7a5436'; g.fillRect(px + 3, py + 6, T - 8, F - 4);
+  g.fillStyle = '#f7f2ee'; g.fillRect(px + 5, py + 7, T - 12, F - 7);
+  g.fillStyle = pink ? '#f09ab8' : '#d8a0e0'; g.fillRect(px + 4, py + T * 0.42, T - 10, F - T * 0.42);
+  g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(px + 4, py + T * 0.42, T - 10, 4);
+  g.fillStyle = pink ? '#c96a90' : '#a870b8'; g.fillRect(px + 4, py + F, T - 10, 8); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(px + 4, py + F, T - 10, 1.4);   // 布団のたれ
+  g.fillStyle = 'rgba(0,0,0,0.16)'; for (const q of [0.3, 0.52, 0.74]) g.fillRect(px + T * q, py + F + 1, 1.6, 7);
+  g.fillStyle = '#4a2e1c'; g.fillRect(px + 3, py + F + 8, T - 8, 3); g.fillRect(px + 4, py + F + 11, 4, 3); g.fillRect(px + T - 10, py + F + 11, 4, 3);
   g.fillStyle = '#ffffff'; g.fillRect(px + T * 0.26, py + 9, T * 0.48, T * 0.2);
   g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(px + T * 0.26, py + 9 + T * 0.16, T * 0.48, 3);
   decoHeart(g, px + T / 2, py + T * 0.68, T * 0.08, 'rgba(255,255,255,0.7)');
@@ -173,13 +232,13 @@ export function paintFloor(g, T, x, y, deco, terrain) {
     case DECO.MOSS: lawn(g, T, px, py, x, y, terrain); break;
     case DECO.PAVE: slabs(g, T, px, py, x, y, PAVE_COLS); break;
     case DECO.GRAVEL: gravel(g, T, px, py, x, y); break;
-    case DECO.SAND: sand(g, T, px, py, x, y, M); break;
+    case DECO.SAND: if (terrain === 'poolBeach' && typeof document !== 'undefined') sandCell(g, T, x, y); else sand(g, T, px, py, x, y, M); break;
     case DECO.BRIDGE: pier(g, T, px, py, x, y); break;
-    case DECO.EBUTAI: ebutai(g, T, px, py, x, y, M); break;
+    case DECO.EBUTAI: ebutai(g, T, px, py, x, y, { decoAt: (a, b) => (onDeco(a, b, DECO.EBUTAI) ? DECO.EBUTAI : dAt(a, b)) }); break;
     case DECO.BED: classFloor(g, T, px, py, x, y); dormBed(g, T, px, py, x, y); break;
     default: {
       // 飾りの無い床（階段のマスなど）：となりの床と同じ床に見せる（2026-12-19。生徒会室の絨毯のまん中に、廊下の床が 1 マス見えていた）
-      const d = deco === DECO.NONE ? underDeco(x, y, terrain) : GROUND_OF[terrain] ?? DECO.HALLWAY;
+      const d = deco === DECO.NONE || deco === DECO.LADDER || deco === DECO.STEPS ? underDeco(x, y, terrain) : GROUND_OF[terrain] ?? DECO.HALLWAY;
       if (d !== deco && d !== DECO.NONE) paintFloor(g, T, x, y, d, terrain); else hallway(g, T, px, py, x, y);
     }
   }
@@ -193,55 +252,9 @@ export function drawAcademyFloor(g, map, T, x, y, deco, terrain, info) {
   return true;
 }
 
-const WATER_LOOP = 6;
-const WATER_W = (Math.PI * 2) / WATER_LOOP;
-const WATER_FPS = 8;
-const WATER_VAR = 4;
-function poolWater(g, T, px, py, x, y, time) {
-  g.fillStyle = '#35aecb';
-  g.fillRect(px, py, T, T);
-  // 底のタイルの目（ゆらいで見える）
-  g.strokeStyle = 'rgba(20,90,130,0.25)';
-  g.lineWidth = 1;
-  for (let k = 0; k < 2; k++) {
-    const o = 2 * Math.sin(time * WATER_W + x + k * 2);
-    g.beginPath(); g.moveTo(px, py + T * (0.25 + 0.5 * k) + o); g.quadraticCurveTo(px + T / 2, py + T * (0.25 + 0.5 * k) - o, px + T, py + T * (0.25 + 0.5 * k) + o); g.stroke();
-    g.beginPath(); g.moveTo(px + T * (0.25 + 0.5 * k) + o, py); g.quadraticCurveTo(px + T * (0.25 + 0.5 * k) - o, py + T / 2, px + T * (0.25 + 0.5 * k) + o, py + T); g.stroke();
-  }
-  // 光の網（水面の照り返し）
-  for (let k = 0; k < 3; k++) {
-    const w = 0.5 + 0.5 * Math.sin(time * WATER_W * (1 + (k % 2)) + x * 1.3 + y * 0.7 + k * 2.1);
-    g.strokeStyle = `rgba(215,250,255,${(0.14 + 0.2 * w).toFixed(3)})`;
-    g.lineWidth = 1.5;
-    const yy = py + T * (0.2 + 0.3 * k) + 3 * Math.sin(time * WATER_W + y + k);
-    g.beginPath(); g.moveTo(px + 4 + k * 6, yy); g.quadraticCurveTo(px + T * 0.4, yy - 5, px + T * 0.62, yy + 1); g.quadraticCurveTo(px + T * 0.8, yy + 5, px + T - 4, yy); g.stroke();
-  }
-  const w2 = 0.5 + 0.5 * Math.sin(time * WATER_W + x * 0.7 + y * 1.9);
-  g.fillStyle = `rgba(255,200,225,${(0.05 + 0.07 * w2).toFixed(3)})`;   // 夕焼けの照り
-  g.beginPath(); g.ellipse(px + T * 0.5, py + T * 0.5, T * 0.34, T * 0.12, 0.3, 0, Math.PI * 2); g.fill();
-}
-const poolFrames = gpuCache(new Map());
-function poolCached(g, T, px, py, x, y, time) {
-  if (typeof document === 'undefined') { poolWater(g, T, px, py, x, y, time); return; }
-  const v = Math.floor(hash(x, y, 1050) * WATER_VAR);
-  const f = Math.floor(time * WATER_FPS) % (WATER_LOOP * WATER_FPS);
-  const key = `${T}:${v}:${f}`;
-  let c = poolFrames.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = T; c.height = T;
-    const gc = c.getContext('2d');
-    gc.save();
-    gc.beginPath(); gc.rect(0, 0, T, T); gc.clip();
-    poolWater(gc, T, 0, 0, v * 3 + 1, v * 5 + 2, f / WATER_FPS);
-    gc.restore();
-    poolFrames.set(key, c);
-  }
-  g.drawImage(c, px, py);
-}
-/** プールの 1 マス：水・ふちの影（水面は、プールサイドより低い）・コースロープ（大きいプール） */
-export function poolTile(g, T, px, py, x, y, time) {
-  poolCached(g, T, px, py, x, y, time);
+/** プールの 1 マス：水・ふちの影（水面は、プールサイドより低い）。光の網・空の色・コースロープは、あとでまとめて（./water.js） */
+export function poolTile(g, T, px, py, x, y) {
+  if (typeof document === 'undefined') { g.fillStyle = '#33a9ca'; g.fillRect(px, py, T, T); } else stillWaterCell(g, T, x, y, 'pool');
   const land = (dx, dy) => dAt(x + dx, y + dy) !== DECO.POOLW;
   if (land(0, -1)) {
     // 奥の壁（2026-12-27）：水面がプールサイドより低い。白い縁石・青いタイルの面・水ぎわの線
@@ -264,8 +277,4 @@ export function poolTile(g, T, px, py, x, y, time) {
     g.fillStyle = '#7fc3d6'; g.fillRect(side < 0 ? px : px + T - 3, py, 3, T);
   }
   if (land(0, 1)) { g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(px, py + T - 3, T, 1.2); }
-  const P = INFO?.pools?.find((p) => x >= p.x && y >= p.y && x < p.x + p.w && y < p.y + p.h);
-  if (P && P.w >= 14 && y > P.y && (y - P.y) % 2 === 0) {
-    for (let k = 0; k < 8; k++) { g.fillStyle = (k + x * 8) % 4 < 2 ? '#f4f6fa' : '#f06a8a'; g.fillRect(px + k * (T / 8), py - 2, T / 8 - 1, 4); }
-  }
 }

@@ -18,7 +18,8 @@ import { openLewdAllyTalk } from '../ui/lewdAllyView.js';
 import { availableLewdAllies, LEWD_ALLIES, invasionOf } from '../data/lewdAllies.js';
 import { openCompanionChat, openCompanionTalk, openStageConfirm } from '../ui/companionView.js';
 import { app } from './state.js';
-import { save, clock, later, audio, floatLog, exploration, combat, loadEnemyPortrait, openCharmEditor, bgm, timeMode } from './core.js';
+import { ENEMIES } from '../data/enemies.js';
+import { save, clock, later, audio, floatLog, exploration, combat, loadEnemyPortrait, openCharmEditor, bgm, timeMode, dungeonView } from './core.js';
 import { boundCharm } from './battleViews.js';
 import { baseDock } from './docks.js';
 import { showTitleScreen, clearRunFx, clearRecapFx, refreshCorruption, clearNormalDebuffs } from './runFlow.js';
@@ -36,7 +37,7 @@ const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = creat
 export const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero } = createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
   heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
-  openGuide, openDebugArmory, startFxLab
+  openGuide, openDebugArmory, startFxLab, preloadGallery: () => { void dungeonView.preload(ENEMIES.map((e) => e.id)); }
 });
 
 // 選択画面の順番待ち（技能 → レリック → レアスキル。ui/offerQueue.js）
@@ -74,9 +75,10 @@ function relicCompare(id) {
   const more = resistBonus(after, B) - resistBonus(save, B);
   return statDiffs(snapshot(save, B, env), snapshot(after, B, { resistBaseOf: (a) => env.resistBaseOf(a) + more }));
 }
-function rackCompare(id) {
+/** item：棚に置いてある、拾った武器（ボス戦の前のセーフティルーム。app/wire/haven.js） */
+export function rackCompare(id, item = null) {
   const env = statusEnv();
-  const after = withChange(save, (s) => { s.persistent.selectedWeapon = id; s.currentRun.hero.weapon = id; s.currentRun.hero.weaponItem = null; });
+  const after = withChange(save, (s) => { s.persistent.selectedWeapon = id; s.currentRun.hero.weapon = id; s.currentRun.hero.weaponItem = item; });
   const a = snapshot(save, B, env), b = snapshot(after, B, env), rows = statDiffs(a, b, { all: true });
   return statBars(rows.filter((r) => r.id === 'attack' || r.from !== r.to), { size: 13, compact: true });
 }
@@ -172,7 +174,7 @@ function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
   combat.lastLoverInfluence = 0;
   if (lk > 0 && Object.values(save.persistent.companions ?? {}).some((c) => c && !c.lost)) floatLog.push({ text: `${LEWD_ALLIES.loverAlly.name}の「ダーリンは、わたしの」……仲間たちの心が、甘く揺れる（穢れ +${lk}）`, color: LEWD_ALLIES.loverAlly.ring, mark: '♥' });
   const inv = invasionOf(save.persistent, B);
-  if (inv.lv > (invBefore ?? 0)) { floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」（${inv.desc}）`, color: '#ff7ab8', mark: '❀', importance: 'major' }); later(1.2, () => audio.playSE('debuffDeepen', { gain: 0.8 })); }   // 2026-12-11
+  if (inv.lv > (invBefore ?? 0)) { floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」`, color: '#ff7ab8', mark: '❀', importance: 'major' }); later(1.2, () => audio.playSE('debuffDeepen', { gain: 0.8 })); }   // 2026-12-11
   return t;
 }
 function openCompanionTalkAt(id) {

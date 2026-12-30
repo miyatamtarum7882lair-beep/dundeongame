@@ -362,10 +362,7 @@ export function createHeroMarks({ battleFx, B, save, combat, exploration, clock,
       g.lineJoin = 'round';
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(40, 0, 25, 0.9)';
-      const label = `${Math.ceil(bonds.remainingSec(pair))}s`;
-      g.fillStyle = '#ffffff';
-      g.strokeText(label, 0, r + 12);
-      g.fillText(label, 0, r + 12);
+      // 残りの秒は、二人の枠（ui/pairBondView.js の「あと◯秒」）にだけ出す（2026-12-31：同じ数が 2 つ並んでいた）
       // 段階の印（♡ が満ちるごとに増える）
       const marks = '♥'.repeat(pair.stage) + '♡'.repeat(B.pairBond.stages.length + 1 - pair.stage);
       g.font = `bold 11px ${B.ui.fontFamily}`;

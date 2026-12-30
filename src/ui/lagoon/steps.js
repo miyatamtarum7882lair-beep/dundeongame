@@ -69,20 +69,27 @@ export function cascadeAnim(g, cells, T, time) {
     while (k + 2 < cells.length && cells[k + 2] === x1 + 1 && cells[k + 3] === y) { x1++; k += 2; }
     for (const t of tops) g.rect(x * T, y * T + t - 4, (x1 - x + 1) * T, RISER + 12);
   }
-  p.setTransform(new DOMMatrix([1, 0, 0, 1, 0, Math.round(time * 34) % T]));
+  p.setTransform(new DOMMatrix([1, 0, 0, 1, 0, Math.round(time * 68) % T]));   // 1 秒に 1 マス（2026-12-31：前は半分で、滝が止まって見えた）
   g.fillStyle = p;
   g.fill();
   g.restore();
 }
-/** 石段のわきの滝の、いちばん上：上の庭の石垣に、水の出る口（アーチ） */
-export function paintSpout(g, T, x, y, bank) {
-  const px = x * T, py = y * T;
-  for (const q of [0.27, 0.73]) {
-    const cx = px + T * q, w = T * 0.17;
-    g.fillStyle = '#f1ecfa'; g.beginPath(); g.moveTo(cx - w - 2.5, py + bank); g.lineTo(cx - w - 2.5, py + 9); g.arc(cx, py + 9, w + 2.5, Math.PI, Math.PI * 2); g.lineTo(cx + w + 2.5, py + bank); g.closePath(); g.fill();
-    g.fillStyle = '#1b1d4c'; g.beginPath(); g.moveTo(cx - w, py + bank); g.lineTo(cx - w, py + 9.5); g.arc(cx, py + 9.5, w, Math.PI, Math.PI * 2); g.lineTo(cx + w, py + bank); g.closePath(); g.fill();
-    for (let i = 0; i < 7; i++) box(g, `rgba(232,242,255,${(0.4 + 0.5 * hash(i, x, 652)).toFixed(2)})`, cx - w + 1 + i * (w * 2 - 2) / 7, py + 9 + 2 * hash(i, y, 653), 2, bank - 6);
-  }
+/**
+ * 滝の、いちばん上：平らな所（最初の立った面の手前）だけに、上の庭の石垣と、横長の水の口を描く。そこから先は、なめらかな滝のまま
+ *   前は、石垣とアーチの絵が立った面にまで掛かって、縦に引き伸ばされ、白いくしの歯に見えた（2026-12-31）。kind：1 石垣・3 橋の下
+ */
+export function paintSpout(g, T, x, y, kind) {
+  const lip = riserTops(T)[0] - 1;
+  g.drawImage(art(`lagoon:spout:${kind}:${T}`, T, Math.ceil(lip), (c) => {
+    if (kind === 3) { box(c, '#d9d2ea', 0, 0, T, 3); fade(c, 0, 3, T, lip - 3, 'rgba(8,8,40,0.8)', 'rgba(8,8,40,0.12)'); return; }
+    box(c, '#aea7c9', 0, 0, T, lip); box(c, '#f1ecfa', 0, 0, T, 2); box(c, 'rgba(70,62,112,0.5)', T - 1.2, 2, 1.2, lip - 2);
+    c.fillStyle = '#efe9f8'; c.beginPath(); c.roundRect(4, 3.4, T - 9, lip, 6); c.fill();
+    c.save(); c.beginPath(); c.roundRect(6.5, 5.4, T - 14, lip, 5); c.clip();
+    box(c, '#262a66', 0, 0, T, lip);
+    for (let i = 0; i < 9; i++) strand(c, T * 4, 9 + i * ((T - 18) / 8), 3 + 3 * hash(i, 1, 652), 6 + 2 * hash(i, 2, 652), lip, '214,228,255', (0.35 + 0.4 * hash(i, 3, 652)).toFixed(2));
+    fade(c, 0, lip - 4, T, 4, 'rgba(222,234,255,0)', 'rgba(222,234,255,0.7)');
+    c.restore();
+  }), x * T, y * T);
 }
 
 // ---------------------------------------------------------------- 石段

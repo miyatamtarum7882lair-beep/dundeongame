@@ -15,6 +15,7 @@ const MID = 1750;         // ここより遠い帯は、空といっしょに動
 const NEAR = 470;
 const SP = 270;           // 帯の間隔
 const BW = 1024, BH = 230;   // 帯の絵の大きさ
+export const BAND = { w: BW, h: BH };
 const M = 80;             // 画面の外まで描く余白（画面のゆれ）
 const H = (a, b, n) => tileHash(a, b, 7700 + n);
 const wrap = (v, m) => ((v % m) + m) % m;
@@ -31,7 +32,7 @@ function art(key, w, h, paint) {
 }
 
 /** 雲の帯 1 本：もくもくの上のふち・下は透けて消える。左右はつながる。lv：0 手前〜3 奥（奥ほど、空の色に近い） */
-function cloudBand(L, A, v, lv) {
+export function cloudBand(L, A, v, lv) {
   return art(`band:${L.inv}:${v}:${lv}`, BW, BH, (g) => {
     const f = lv / 3;
     const lit = lifted(A, lerp3(lerp3(L.cloudBody, L.cloudLit, 0.7 + 0.3 * f), L.skyLow, 0.2 * f));
@@ -75,7 +76,8 @@ function cloudBand(L, A, v, lv) {
 
 /** 星空：細かい星と、ななめの天の川 */
 const SKY_W = 1600, SKY_H = 240;
-function starField(L, A) {
+export const STARS = { w: SKY_W, h: SKY_H };
+export function starField(L, A) {
   return art(`stars:${L.inv}`, SKY_W, SKY_H, (g) => {
     const band = lifted(A, lerp3(L.skyLow, [255, 255, 255], 0.15)), rose = lifted(A, lerp3([236, 150, 214], L.skyLow, 0.2));
     for (let i = 0; i < 90; i++) {   // 天の川：うすい霞を重ねる
@@ -99,7 +101,8 @@ function starField(L, A) {
 
 /** 月：半径 R。海（暗い所）は、ハートの形 */
 const MR = 78;
-function moonArt(L) {
+export const MOON_R = MR;
+export function moonArt(L) {
   const S = 2, C = MR * 3;
   return art(`moon:${L.inv}`, C * 2 * S, C * 2 * S, (g) => {
     g.scale(S, S);
@@ -124,7 +127,7 @@ function moonArt(L) {
 }
 
 /** 遠くの浮島（小さな影）：岩の下半分・白い柱の庭・木 */
-function isletArt(L, A, v) {
+export function isletArt(L, A, v) {
   return art(`islet:${L.inv}:${v}`, 220, 170, (g) => {
     const haze = (c, k) => css(lifted(A, lerp3(c, L.skyLow, k)));
     const cx = 110, y = 78, w = [74, 52, 62][v];
@@ -177,7 +180,7 @@ export function drawIsleSky(g, L, A, { P, camX, camY, lw, lh, time }) {
   }
   shootingStar(g, lw, hz, time);
   // 月：雲海から昇りきった、大きな満月
-  const mx = lw * 0.4 - (eyeX - 800) * 0.03, my = hz - 46;
+  const mx = lw * 0.6 - (eyeX - 800) * 0.03, my = hz - 46;   // 画面の右寄り：石の明るい側も、床の影も、北東の月で描いてある（2026-12-31。月だけが左にあった）
   const im = moonArt(L), C = MR * 3;
   g.drawImage(im, mx - C, my - C, C * 2, C * 2);
   // 遠くの浮島

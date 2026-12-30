@@ -257,6 +257,7 @@ export const comboMethods = {
     if (this.defeated || this.bound || this.solo || this.climax.isClimax() || this.climax.blocksBinding()) return;
     if (!this.exp.units.includes(a) || !this.exp.units.includes(b)) return;
     if (a.npcHold || b.npcHold) return;
+    if (this.escapeInvulnTurns > 0 || a.bindImmune || b.bindImmune) return;   // 抜け出した直後（2026-12-31）
     if (this.comboKeepsMp?.(combo)) return;   // 果てない組み合わせ技（女の子の組）：連携拘束はしない。我慢 1 のまま、焦らして離れる   // 連撃の間に、どちらかが冒険者に群がった：二人がかりの拘束はしない
     const bindA = ENEMIES_BY_ID[a.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
     const bindB = ENEMIES_BY_ID[b.speciesId]?.bindSkills.find((id) => SKILL_DEFS[id]);
@@ -301,6 +302,7 @@ export const comboMethods = {
 
   // 予告を出すか（rollIntent から）
   rollComboIntent(e, dist, sees) {
+    if (this.duetCfg?.()) return null;   // 水の都：床の光が重なる「重ね看板」だけ（2026-12-30。combatLagoonDuo.js の duetPlan）
     const C = this.B.combo;
     if (!sees || dist > C.intentMaxDist || this.bound || e.bonding || this.climax.blocksBinding()) return null;
     if ((e.uniteReadyTurn ?? 0) > this.exp.turnCount) return null;
@@ -353,6 +355,7 @@ export const comboMethods = {
    * @returns {null|undefined} undefined なら、いつもの流れ
    */
   resolveComboIntent(e, intent, dist) {
+    if (intent.duet) return this.resolveDuet(e, intent);
     const hero = this.exp.hero;
     const p = this.exp.units.find((u) => u.id === intent.partnerId && u.hp > 0 && !u.bonding);
     if (!p || !this.stage.canStart('unite') || this.climax.blocksBinding()) return undefined;

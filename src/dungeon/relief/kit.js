@@ -1,5 +1,6 @@
 // File: src/dungeon/relief/kit.js
 // 高低差（dungeon/terrainRelief.js）：下ごしらえ。建てられる床か・階段や梯子の置き方
+import { shuffle } from '../../core/util.js';
 import { DECO, TILE } from '../tiles.js';
 
 /** 立体構造を建ててよい床の飾り（街区の石畳・路地・板張りも） */
@@ -42,6 +43,7 @@ export function reliefKit(F) {
   if (!R) return out;
   const height = baseHeight ? Int8Array.from(baseHeight) : new Int8Array(w * h);   // 屋敷：もとの高さに重ねる
   const used = new Uint8Array(w * h);
+  for (const k of F.keep ?? []) for (let y = Math.max(0, k.y0); y <= Math.min(h - 1, k.y1); y++) for (let x = Math.max(0, k.x0); x <= Math.min(w - 1, k.x1); x++) used[y * w + x] = 1;
   out.used = used;
   const at = (x, y) => y * w + x;
   const isStart = (x, y) => (start && start.x === x && start.y === y) || (stairs && stairs.x === x && stairs.y === y);
@@ -58,7 +60,7 @@ export function reliefKit(F) {
 /** 立体構造の道具：場所えらび・階段・梯子・高さの四角 */
 export function structureKit(F) {
   const { rooms, rnd, ri, fits, R, stageId, terrain, height, at, deco, meta } = F;
-  const order = [...rooms].filter((r) => r.w >= 6 && r.h >= 5).sort(() => rnd() - 0.5);
+  const order = shuffle([...rooms].filter((r) => r.w >= 6 && r.h >= 5), rnd);
   const place = (r, minW, maxW, minH, maxH) => {
     for (let k = 0; k < 10; k++) {
       const rw = ri(minW, Math.min(maxW, r.w - 2));

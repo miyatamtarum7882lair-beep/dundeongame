@@ -16,6 +16,7 @@ import './app/wire/webs.js';
 import './app/wire/hudFx.js';
 import './app/wire/bound.js';
 import './app/wire/explore.js';
+import './app/wire/haven.js';
 import './app/wire/obey.js';
 import { showTitleScreen } from './app/runFlow.js';
 import { loop } from './app/loop.js';

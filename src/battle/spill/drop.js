@@ -1,5 +1,6 @@
 // File: src/battle/spill/drop.js
 // 床へこぼす：散る場所をえらぶ、床の経験値を置く、音の大きさ
+import { shuffle } from '../../core/util.js';
 import { S, STAT_KINDS, SPILL_LOOK } from './common.js';
 import { hasLevels, standLow, standTop, underAt } from '../../dungeon/levels.js';
 import { heroSpillLocked, heroSpillSkipChance } from '../heroUps.js';
@@ -39,7 +40,7 @@ export const spillDropMethods = {
         if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || taken.has(`${x},${y}`) || (st && st.x === x && st.y === y) || !this.spillSeen(x, y, loose)) continue;
         ring.push({ x, y });
       }
-      ring.sort(() => Math.random() - 0.5);
+      shuffle(ring, Math.random);
       for (const p of ring) { if (out.length >= n) break; out.push(p); taken.add(`${p.x},${p.y}`); }
     }
     // 2026-11-29 直し：まわりが埋まっている（拘束中・狭い通路）と、何もこぼれなかった → もっと外へ広げて、それでも無ければ、雫の上に重ねる
@@ -107,8 +108,14 @@ export const spillDropMethods = {
         if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || used.has(`${x},${y}`) || (st && st.x === x && st.y === y) || !this.spillSeen(x, y, loose)) continue;
         ring.push({ x, y });
       }
-      ring.sort(() => Math.random() - 0.5);
+      shuffle(ring, Math.random);
       out.push(...ring);
+    }
+    // 壁の向こうの部屋は、あとまわし（2026-12-31）：歩いて行くと遠回りになる所に落ちた雫は、拾いに行けなかった
+    if (out.length > 1) {
+      const m = this.exp.map, walk = this.exp.climbDistances?.((x, y) => this.exp.walk(x, y), hero.tx, hero.ty) ?? null;
+      const far = (p) => { const d = walk ? walk[p.y * m.w + p.x] : 0; return d < 0 || d > 2 * Math.max(Math.abs(p.x - hero.tx), Math.abs(p.y - hero.ty)) + 2 ? 1 : 0; };
+      if (walk) out.sort((a, b) => far(a) - far(b));   // 同じ組の中では、近い順のまま（安定な並べかえ）
     }
     return out;
   },

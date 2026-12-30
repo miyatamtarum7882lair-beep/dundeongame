@@ -8,6 +8,9 @@
 //   映りこみは、平らな鏡の決まりどおり：床の水面なら「高さ h の点 → 高さ −h の点」、壁の鏡なら「鏡の面で前後を折り返した点」を、同じカメラで写す
 import { artCache } from './drawKit.js';
 import { DECO } from '../dungeon/tiles.js';
+import { EAST_LOOKS } from './realism/eastLooks.js';
+import { ACADEMY_LOOKS } from './realism/academyLooks.js';
+import { LAGOON_LOOKS } from './realism/lagoonLooks.js';
 
 export const art = artCache();
 
@@ -80,31 +83,31 @@ const DISTRICT_LOOKS = {
  */
 const MANSION_LOOKS = {
   hall: { lamp: '255,200,150', puddle: 0, underPuddle: 0.15, shaft: 0.3, mirror: 0.45, water: '20,10,40', sheen: '230,200,240', beam: '224,228,255', dust: 18, reflWall: '74,40,70', bridge: 'stone' },
-  bath: { lamp: '255,190,220', puddle: 0.95, underPuddle: 0.35, shaft: 0.45, mirror: 0.5, water: '70,24,60', sheen: '255,206,234', beam: '255,236,246', mist: true, hot: true, reflWall: '120,90,120',
+  bath: { lamp: '255,190,220', puddle: 0.95, underPuddle: 0.35, shaft: 0.45, mirror: 0.5, water: '196,120,176', sheen: '255,206,234', beam: '255,236,246', mist: true, hot: true, reflWall: '120,90,120',
     okDeco: [DECO.STEAM], waterCap: ['#3c2a5e', '#4a2c64', '#2c1e48'], caustic: '255,168,222', canalWall: '#b48aa2', canalNorth: '#caa2b8', bridge: 'lacquer' },
-  shrine: { lamp: '255,150,90', outdoor: true, puddle: 0.35, underPuddle: 0.15, shaft: 0, mirror: 0, water: '16,18,30', sheen: '255,190,170', beam: '255,200,170', reflWall: '80,40,40',
+  shrine: { lamp: '255,150,90', outdoor: true, puddle: 0.35, underPuddle: 0.15, shaft: 0, mirror: 0, water: '66,82,150', sheen: '255,190,170', beam: '255,200,170', reflWall: '80,40,40',
     okDeco: [DECO.BLOOM], waterCap: ['#1c2234', '#22283c', '#141a28'], caustic: '255,170,140', canalWall: '#5a3030', canalNorth: '#6a3a3a', bridge: 'lacquer' },
-  lab: { lamp: '190,140,255', puddle: 0.35, underPuddle: 0.2, shaft: 0, mirror: 0.3, water: '46,16,70', sheen: '200,150,255', beam: '210,180,255', reflWall: '60,40,90',
+  lab: { lamp: '190,140,255', puddle: 0.35, underPuddle: 0.2, shaft: 0, mirror: 0.3, water: '150,60,214', glow: true, sheen: '200,150,255', beam: '210,180,255', reflWall: '60,40,90',
     waterCap: ['#2c1a48', '#341e54', '#20123a'], caustic: '190,140,255', canalWall: '#3a2a48', canalNorth: '#4a3a58', bridge: 'iron' },
   library: { lamp: '255,214,150', puddle: 0, underPuddle: 0, shaft: 0.85, mirror: 0, water: '20,10,30', sheen: '230,200,170', beam: '255,224,170', dust: 44, reflWall: '80,56,36',
     okDeco: [DECO.BOOKS], bridge: 'wood' },
-  garden: { lamp: '255,210,160', outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '16,20,34', sheen: '186,196,236', beam: '214,222,255', reflWall: '50,60,44',
+  garden: { lamp: '255,210,160', outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '60,78,140', sheen: '186,196,236', beam: '214,222,255', reflWall: '50,60,44',
     waterCap: ['#1a3046', '#1e3650', '#142638'], caustic: '150,210,250', canalWall: '#4a4a52', canalNorth: '#5a5a64', bridge: 'stone' },
-  greenhouse: { lamp: '220,255,200', puddle: 0.5, underPuddle: 0, shaft: 0.7, mirror: 0, water: '14,30,24', sheen: '200,240,210', beam: '214,240,255', dust: 20, reflWall: '50,80,56', bridge: 'wood' },
+  greenhouse: { lamp: '220,255,200', puddle: 0.5, underPuddle: 0, shaft: 0.7, mirror: 0, water: '96,150,136', sheen: '200,240,210', beam: '214,240,255', dust: 20, reflWall: '50,80,56', bridge: 'wood' },
   ballroom: { lamp: '255,214,150', puddle: 0, underPuddle: 0.1, shaft: 0.35, mirror: 0.95, water: '40,20,10', sheen: '255,214,150', beam: '224,228,255', dust: 16, reflWall: '96,74,40',
     okDeco: [DECO.DANCE], bridge: 'wood' },
   music: { puddle: 0, underPuddle: 0, shaft: 0.35, mirror: 0.35, water: '20,10,40', sheen: '216,184,255', beam: '230,214,255', dust: 14, reflWall: '62,42,74', bridge: 'stone' },
   chapel: { lamp: '255,220,160', puddle: 0, underPuddle: 0.1, shaft: 0.9, shaftPer: 110, mirror: 0, water: '20,14,30', sheen: '255,230,170', beam: '255,226,170', dust: 30, reflWall: '76,72,94',
     beams: ['255,120,170', '150,170,255', '255,214,120', '190,130,255', '140,230,200'], stained: true, okDeco: [DECO.GLASS], bridge: 'stone' },
-  punish: { lamp: '255,110,190', puddle: 0.3, underPuddle: 0.25, shaft: 0.5, mirror: 0, water: '30,8,20', sheen: '255,130,200', beam: '222,218,255', shaftBars: true, reflWall: '60,30,44',
+  punish: { lamp: '255,110,190', puddle: 0.3, underPuddle: 0.25, shaft: 0.5, mirror: 0, water: '120,50,90', sheen: '255,130,200', beam: '222,218,255', shaftBars: true, reflWall: '60,30,44',
     waterCap: ['#26202c', '#2a2234', '#1a1622'], caustic: '230,150,200', canalWall: '#3a2a34', canalNorth: '#4a3644', bridge: 'iron' },
-  kitchen: { lamp: '255,210,160', puddle: 0.3, underPuddle: 0.15, shaft: 0, mirror: 0, water: '40,46,60', sheen: '230,240,255', beam: '255,236,210', reflWall: '110,100,90',
+  kitchen: { lamp: '255,210,160', puddle: 0.3, underPuddle: 0.15, shaft: 0, mirror: 0, water: '120,140,170', sheen: '230,240,255', beam: '255,236,210', reflWall: '110,100,90',
     waterCap: ['#1a2a38', '#1e3040', '#14202c'], caustic: '170,214,240', canalWall: '#4a4440', canalNorth: '#5a544e', bridge: 'wood' },
-  laundry: { lamp: '220,236,255', puddle: 0.85, underPuddle: 0.3, shaft: 0.4, mirror: 0, water: '40,56,84', sheen: '226,240,255', beam: '236,244,255', mist: true, suds: true, reflWall: '96,108,120',
+  laundry: { lamp: '220,236,255', puddle: 0.85, underPuddle: 0.3, shaft: 0.4, mirror: 0, water: '130,160,200', sheen: '226,240,255', beam: '236,244,255', mist: true, suds: true, reflWall: '96,108,120',
     waterCap: ['#2a3a50', '#30425a', '#1e2c3e'], caustic: '200,230,255', canalWall: '#56606a', canalNorth: '#68727c', bridge: 'iron' },
   portrait: { lamp: '255,214,150', puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0.3, water: '20,10,40', sheen: '230,200,170', beam: '214,222,255', dust: 22, reflWall: '74,32,48', bridge: 'stone' },
   clock: { lamp: '255,220,170', puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '230,210,170', beam: '255,236,200', dust: 30, reflWall: '58,52,64', okDeco: [DECO.PENDULUM], bridge: 'iron' },
-  dining: { lamp: '255,200,150', puddle: 0.2, underPuddle: 0.1, shaft: 0, mirror: 0.5, water: '70,8,24', sheen: '255,170,190', beam: '255,226,200', reflWall: '74,58,74', bridge: 'wood' },
+  dining: { lamp: '255,200,150', puddle: 0.2, underPuddle: 0.1, shaft: 0, mirror: 0.5, water: '150,30,60', sheen: '255,170,190', beam: '255,226,200', reflWall: '74,58,74', bridge: 'wood' },
   throne: { puddle: 0, underPuddle: 0, shaft: 1, shaftPer: 40, mirror: 0.6, water: '20,10,40', sheen: '255,190,230', beam: '255,218,238', dust: 30, reflWall: '90,40,80', bridge: 'stone' }
 };
 /**
@@ -113,14 +116,14 @@ const MANSION_LOOKS = {
  *   光：学び舎＝高窓の月の光／大広間＝高窓の光／楽士の桟敷＝舞台の色の光（beams）／搾精場＝格子窓の光／見下ろしの桟敷＝お香の靄の光／魔鏡の吹き抜け・主の間＝何本もの光
  */
 const CASTLE_LOOKS = {
-  gate: { outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '16,18,34', sheen: '255,190,230', beam: '214,222,255', reflWall: '50,40,60',
+  gate: { outdoor: true, puddle: 0.45, underPuddle: 0.2, shaft: 0, mirror: 0, water: '60,72,130', sheen: '255,190,230', beam: '214,222,255', reflWall: '50,40,60',
     waterCap: ['#1a2440', '#1e2a4a', '#141a30'], caustic: '160,200,255', canalWall: '#4a4458', canalNorth: '#5a5468', bridge: 'stone' },
-  servants: { puddle: 0.3, underPuddle: 0.25, shaft: 0.3, mirror: 0, water: '40,56,84', sheen: '226,240,255', beam: '236,226,255', mist: true, reflWall: '70,50,70',
+  servants: { puddle: 0.3, underPuddle: 0.25, shaft: 0.3, mirror: 0, water: '130,160,200', sheen: '226,240,255', beam: '236,226,255', mist: true, reflWall: '70,50,70',
     waterCap: ['#2a3a50', '#30425a', '#1e2c3e'], caustic: '200,230,255', canalWall: '#4a3e4a', canalNorth: '#5a4c5a', bridge: 'iron' },
   academy: { puddle: 0, underPuddle: 0, shaft: 0.55, mirror: 0, water: '20,10,40', sheen: '216,200,255', beam: '214,222,255', dust: 30, reflWall: '60,48,80', bridge: 'stone' },
-  greatHall: { puddle: 0.3, underPuddle: 0, shaft: 0.45, mirror: 0, water: '70,8,24', sheen: '255,170,190', beam: '255,226,200', dust: 20, reflWall: '80,40,50', bridge: 'stone' },
+  greatHall: { puddle: 0.3, underPuddle: 0, shaft: 0.45, mirror: 0, water: '150,30,60', sheen: '255,170,190', beam: '255,226,200', dust: 20, reflWall: '80,40,50', bridge: 'stone' },
   gallery: { puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '255,230,170', beam: '255,226,170', beams: ['255,214,120', '255,150,210', '214,180,255'], dust: 26, reflWall: '80,70,50', bridge: 'stone' },
-  milkery: { puddle: 0.55, underPuddle: 0, shaft: 0.45, mirror: 0, water: '110,30,80', sheen: '255,180,225', beam: '255,190,230', shaftBars: true, glow: true, reflWall: '74,50,66', bridge: 'iron' },
+  milkery: { puddle: 0.55, underPuddle: 0, shaft: 0.45, mirror: 0, water: '210,90,160', sheen: '255,180,225', beam: '255,190,230', shaftBars: true, glow: true, reflWall: '74,50,66', bridge: 'iron' },
   overlook: { puddle: 0, underPuddle: 0, shaft: 0.5, mirror: 0, water: '40,14,40', sheen: '255,170,220', beam: '255,170,220', mist: true, reflWall: '80,40,70', bridge: 'stone' },
   corridor: { puddle: 0, underPuddle: 0, shaft: 0.2, mirror: 0, water: '40,10,30', sheen: '255,160,210', beam: '255,190,220', dust: 14, reflWall: '90,30,60', bridge: 'stone' },
   mirrorHall: { puddle: 0, underPuddle: 0, shaft: 0.6, mirror: 0, water: '20,10,40', sheen: '220,200,255', beam: '226,214,255', beams: ['226,214,255', '255,190,230'], dust: 24, reflWall: '60,56,90', bridge: 'stone' },
@@ -128,12 +131,15 @@ const CASTLE_LOOKS = {
 };
 /** 屋敷の階の、橋の形（ui/span3d.js。2026-12-18）：書庫は木・時計塔は鉄・狐の社は朱塗り。ほかは大理石 */
 export const MANSION_SPAN = { library: 'wood', clock: 'iron', shrine: 'lacquer', bath: 'lacquer', garden: 'stone', greenhouse: 'wood' };
+const TOWN_LOOKS = { east: EAST_LOOKS, academy: ACADEMY_LOOKS, lagoon: LAGOON_LOOKS };
 export function realismOf(map) {
   if (!map || map.look) return null;
   if (map.stageId === 'meadow') return MEADOW_LOOKS[map.terrain] ?? null;   // ボスの庭（boss）は、これまでどおり
   if (map.stageId === 'district') return DISTRICT_LOOKS[map.terrain] ?? null;
   if (map.mansionLook) return MANSION_LOOKS[map.mansionLook] ?? null;   // 2026-12-18：ステージ 4
   if (map.castleLook) return CASTLE_LOOKS[map.castleLook] ?? null;   // 2026-12-18：ステージ 5
+  const town = TOWN_LOOKS[map.stageId];   // 2026-12-31：東洋の町・学園・水の都
+  if (town) return town[map.terrain] ?? null;
   if (map.stageId !== 'dungeon') return null;
   return LOOKS[map.terrain] ?? null;
 }

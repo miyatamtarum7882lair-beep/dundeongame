@@ -108,7 +108,7 @@ function voidCellDist(map, x, y, R, th = null) {
   const out = Math.max(Math.abs(x - cx), Math.abs(y - cy));
   const i = cy * w + cx;
   if (!out) {
-    if (map.tiles[i] !== TILE.WALL) return -1;   // 床：見ていなくても描かない（暗いすき間＝通り道）
+    if (map.tiles[i] !== TILE.WALL && !map.roofed?.[i]) return -1;   // 床：見ていなくても描かない（暗いすき間＝通り道）。地上から見た地下の上は、岩（2026-12-31）
     if (map.explored[i] && (map.edge[i] || th?.skipExplored)) return -1;   // 壁として描く（skipExplored：見た壁は、ステージの描き方で描いてある）
     const dk = map.deco[i];
     if (dk === DECO.VOID) return -1;   // 吹き抜け・奈落（見ていなくても、ふたをしない）
@@ -128,7 +128,7 @@ export function voidDeep(map, x, y) {
 
 /** まだ見ていない床・吹き抜けに面した側（西・東・南）：上面だけだと、板が宙に浮いて見える（2026-12-28） */
 function dropSides(map, x, y) {
-  const open = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return false; const i = yy * map.w + xx; return map.tiles[i] !== TILE.WALL || map.deco[i] !== DECO.NONE; };   // 街灯・家具のような低い物の側も（となりが背の高い壁なら、その天板に隠れるので、描いても見えない）
+  const open = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return false; const i = yy * map.w + xx; return !map.roofed?.[i] && (map.tiles[i] !== TILE.WALL || map.deco[i] !== DECO.NONE); };   // 街灯・家具のような低い物の側も（となりが背の高い壁なら、その天板に隠れるので、描いても見えない）
   const w = open(x - 1, y), e = open(x + 1, y), s = open(x, y + 1);
   return w || e || s ? { w, e, s } : null;
 }
@@ -177,10 +177,11 @@ export function drawVoidRow(g, ctx) {
     return a;
   };
   const props = [];
+  const front = hp ? 1 - 0.5 * Math.max(0, Math.min(1, y - hp.y)) : 1;   // 主人公より手前の上面は、暗く（明るいままだと、床に見える。2026-12-31）
   for (const [x, d] of cells) {
     const a = alphaOf(x);
     if (a <= 0.01) continue;
-    const k = Math.max(0.18, 1 - Math.max(0, d - 1) / R * 0.85);
+    const k = Math.max(0.18, 1 - Math.max(0, d - 1) / R * 0.85) * front;
     const x0 = x * T - cam.x, y0 = y * T - cam.y;
     if (!th.propsOnly) {
     const img = th.cap(x, y, T, map);

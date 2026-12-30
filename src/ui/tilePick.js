@@ -4,6 +4,8 @@
 //      枠からはみ出た髪や羽を押すと、裏の床になっていた）。重なっていれば、手前に見えている子
 //   2. 壁（溶けていない壁）の上：その壁のマス（歩くのは、その壁の手前まで）。前は、壁の裏に隠れた床を選んでいて、壁ぎわを押すと、裏の部屋へ回りこんで歩いた
 //   3. ほか：床のマス（高い床・段は、その高さで。dungeonView.pickTilePersp）
+import { propTileAt } from './propBoxes.js';
+
 const HALO = 1;        // 体のふちから、これだけ外（論理のピクセル）までは、体とみる
 const SOLID = 40;      // これより薄い点（光・影）は、体とみない（0〜255）
 const GAP = [5, 10];   // 足のあいだかどうかを見る、左右のはば（ドット絵の画素）
@@ -42,7 +44,9 @@ export function createTilePick({ B, exploration, combat, battleFx, viewZoom, get
 
   /** 選べる子か：女の子・行商ちゃん・冒険者・仲間・拠点の立ち姿・主人公（置き物・像は、そのマスを指せば選べる） */
   const pickable = (u) => exploration.unitShown(u) && exploration.map.isVisible(u.tx, u.ty)
-    && (u.kind === 'enemy' || u.kind === 'npc' || u.kind === 'adventurer' || u === exploration.hero || u.kind === 'buddy' || u.kind === 'statue');
+    && (u.kind === 'enemy' || u.kind === 'npc' || u.kind === 'adventurer' || u === exploration.hero || u.kind === 'buddy' || (u.kind === 'statue' && !inFront(u)));
+  /** 面影の間で、主人公より手前の行にいて、薄く描いている立ち姿（view/unitRows.js の STATUE_CLEAR と同じ広さ）：うしろの通路を押せるように */
+  const inFront = (u) => { const h = exploration.hero, dy = u.ty - h.ty; return dy > 0 && dy <= 3 && Math.abs(u.tx - h.tx) <= 2; };
 
   /** 画面の点に見えている人（手前から）。self：主人公も見る */
   function unitAtPoint(x, y, { self = true } = {}) {
@@ -76,6 +80,11 @@ export function createTilePick({ B, exploration, combat, battleFx, viewZoom, get
     // 床そのものが、その子のマス（足もと）なら、体に当たらなくても、その子
     const u = unitAtPoint(x, y, { self });
     if (u && u !== hero) return { tx: u.tx, ty: u.ty, unit: u };
+    // 拠点とセーフティルーム：置き物の絵・名札のどこでも、その置き物（2026-12-31）
+    if (exploration.base || exploration.haven) {
+      const p = propTileAt(x, y);
+      if (p && !(u === hero && ground.tx === hero.tx && ground.ty === hero.ty)) return p;
+    }
     if (u === hero && !exploration.base) {
       // 2026-12-11：主人公の体は、すぐ奥（1〜2 マス北）の床に重なって見える。そこを指したら、主人公ではなく、その床へ歩く
       const open = !ground.wall && map.isWalkable(ground.tx, ground.ty) && !exploration.unitAt(ground.tx, ground.ty);

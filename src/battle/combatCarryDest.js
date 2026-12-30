@@ -16,7 +16,7 @@ import { hasCharmAttr } from '../data/charmAttrs.js';
 import { WEAKNESSES } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { DRAIN_SCENE } from '../data/drainScenes.js';
-import { pick, nowSec } from '../core/util.js';
+import { pick, nowSec, shuffle } from '../core/util.js';
 import { DECO } from '../dungeon/tiles.js';
 
 const D = (c) => c.B.carryDest ?? {};
@@ -71,7 +71,7 @@ export const carryDestMethods = {
     // 祭壇は、自分の部位の祭壇なら、だれでも。運び手は、どの祭壇へも（2026-12-03）
     const all = [...(carrier ? ['fountain', 'cauldron'] : []), 'altar'].flatMap((d) => this.carryDestSpots(d))
       .filter((s) => s.dest !== 'altar' || carrier || hasCharmAttr(e.speciesId, s.attr));
-    const near = all.filter((s) => { const d = chebyshev(s.target.x, s.target.y, hero.tx, hero.ty); return d >= 1 && d <= (C.seek ?? Infinity) && this.carryWalkDist(s.target) <= (C.steps ?? Infinity) + 1; });   // 2026-12-01：距離の上限は無し（道のつながった先なら、どこへでも）
+    const near = all.filter((s) => { const d = chebyshev(s.target.x, s.target.y, hero.tx, hero.ty), way = d >= 1 && d <= (C.seek ?? Infinity) ? this.carryWalkDist(s.target) : Infinity; return Number.isFinite(way) && way <= (C.steps ?? Infinity) + 1; });   // 2026-12-01：距離の上限は無し（道のつながった先なら、どこへでも）
     if (!near.length) return null;
     const pref = C.prefer?.[e.speciesId];
     const mine = near.filter((s) => s.dest === pref);
@@ -368,13 +368,13 @@ export const carryDestMethods = {
       });
     }
     // ②材料
-    const ING = [
+    const ING = shuffle([
       { name: 'ちいさくなる茸', color: '#ffb36b', text: 'ちぢんでいく……', fn: () => { run.shrinkUntil = Math.max(run.shrinkUntil ?? -1, turn + shrinkT + 2); } },
       { name: '惚れ薬', color: '#ff4fa3', text: 'くらっ……彼女から、目が離せない', fn: () => this.handleEvents(this.conditions.addStatus('charmed', 1), e, null) },
       { name: '弱点の見える露', color: '#ff3fa0', text: '弱いところが、透けて見える……', fn: () => this.handleEvents(this.conditions.addStatus('weakExposed', 4), e, null) },
       { name: '我慢ほどきの粉', color: '#c9a6ff', text: '我慢が、ほどけていく……', fn: () => this.handleEvents(this.conditions.addStatus('manaLeak', 4), e, null) },
       { name: 'とろける花蜜', color: '#ffd36b', text: '経験値が、とろとろに濃くなる……', fn: () => this.addDensity?.(C.density ?? 80, { full: true }) }
-    ].sort(() => Math.random() - 0.5);
+    ], Math.random);
     for (let i = 0; i < rolls; i++) {
       const g = ING[i % ING.length];
       this.later(1.0 + gap * i, () => {

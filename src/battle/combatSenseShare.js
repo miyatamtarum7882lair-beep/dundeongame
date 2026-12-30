@@ -15,7 +15,7 @@ import { chebyshev } from '../dungeon/gridMath.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { weakPct } from './weakness.js';
 import { lxSyncThread } from './girls/stage4/others.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 
 const SS = (c) => c.B.senseShare;
 const REASON_TEXT = {
@@ -302,7 +302,7 @@ export const senseShareMethods = {
         if (!this.exp.walk(x, y) || this.exp.unitAt(x, y) || taken.has(`${x},${y}`) || (st0 && st0.x === x && st0.y === y) || !this.spillSeen(x, y)) continue;
         ring.push({ x, y });
       }
-      ring.sort(() => Math.random() - 0.5);
+      shuffle(ring, Math.random);
       free.push(...ring);
     }
     const lv = Math.max(1, Math.round(st.level0 * P.levelRate));

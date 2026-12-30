@@ -16,6 +16,7 @@ import { seenDist } from '../voidScenery.js';
 import { bathRoomAt } from '../bath3d.js';
 import { shrineRoomAt } from '../shrine3d.js';
 import { castleHallCell } from './castleVoid.js';
+import { rimRows } from './pitRim.js';
 import { hasBalconyNear } from './groundKit.js';
 
 const DIM = [0.5, 0.5, 0.5], LIT = [1, 1, 1];
@@ -163,7 +164,7 @@ export const reliefCellMethods = {
     const high = (h) => (h === undefined ? 0 : h === null ? Infinity : h * RH);
     stairGL(persp, x0, y0, T, RH, st, style, {
       low: { w: px(W), e: px(E), s: px(S) }, run: { l: l === undefined, r: r === undefined }, wall: { l: high(l), r: high(r) },
-      v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint, noClip
+      v: Math.floor(tileHash(x, y, 7302) * 3), alpha, tint, noClip, rim: st.bot < 0 && !noClip ? rimRows(map, x, y) * T : 0
     });
     if (!style.dress?.rail || alpha < 0.5 || st.bot < 0) return;
     // 手すり（2026-12-28）：東西の段の手前がわは、段に立つ子のあとに（reliefFrontRow）

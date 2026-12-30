@@ -92,6 +92,7 @@ export const saveSchema = {
     equipment: { armor: null },
     tributes: {},      // v14 種族ID → 貢いだお金の累計
     events: {},        // イベントの進み具合 ID → { n, seen, done }（元の data/events.js は消えた。古いセーブとの互換のために残す）
+    domainPlans: {},   // 蜜室の間取り（battle/domainPlan.js）：子 → { door, floor, inner } の点。ゲームをまたいで残る
     skillTrees: {},    // 敵ごとのスキルツリー（battle/skillTree.js）：{ pts: { charm, cruel, tease }, complete }。ゲームをまたいで残る
     girlLooks: {},     // 子ごとの見た目（data/girlLooks.js）：{ style: 髪型ID, hairColor: '#rrggbb' | null }。キャラ設定画面で選ぶ
     awakened: {},      // 目覚めた敵の力 ID → true（元の data/awakenings.js は消えた。古いセーブとの互換のために残す）

@@ -5,7 +5,7 @@ import { FLOOR_TRAPS } from '../../data/floorTraps.js';
 import { heartPath, drawTwinkle, RELIC_COLOR, drawChestIcon, drawTreatIcon, drawYarnIcon, drawDropIcon, drawStoneIcon, drawSwordIcon, drawArmorIcon } from './shapes.js';
 
 /** 床のトラップ・落ちている物・仕掛けの罠 */
-export function createFloorThings({ battleFx, B, exploration, clock, liftXY, depthAt }) {
+export function createFloorThings({ battleFx, B, exploration, clock, liftXY, depthAt, depthS, behind }) {
   // 見えている床のトラップ（罠見の水晶で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
   function drawFloorTraps(g) {
     const list = (exploration.floorTraps ?? []).filter((t) => t.revealed);
@@ -50,13 +50,22 @@ export function createFloorThings({ battleFx, B, exploration, clock, liftXY, dep
     if (!list.length) return;
     const T = B.tile.size;
     const t = clock.time;
-    g.save();
-    const m0 = g.getTransform();
     for (const pk of list) {
       if (!exploration.map.isVisible(pk.x, pk.y)) continue;
-      if (viewZoom.hiddenAt?.(pk.x, pk.y)) continue;   // 遠近：手前の壁に隠れている（2026-12-02）
-      const p = battleFx.toScreen(...liftXY(pk.x, pk.y, pk.x * T + T / 2, pk.y * T + T - 14));
-      depthAt(g, m0, p, pk.x * T + T / 2, pk.y * T + T - 14);
+      if (viewZoom.hiddenAt?.(pk.x, pk.y)) continue;   // 遠近：手前の壁・高い台・橋に隠れている（2026-12-02・2026-12-31）
+      const wx = pk.x * T + T / 2, wy = pk.y * T + T - 14 - Math.min(32, (viewZoom.lowFront?.(pk.x, pk.y) ?? 0) * 0.75);   // すぐ南に低い台があるときは、少し奥に（2026-12-31：台の上に乗って見えた）
+      const p = battleFx.toScreen(...liftXY(pk.x, pk.y, wx, wy)), k = depthS(wx, wy);
+      behind(g, [p.x - 38 * k, p.y - 62 * k, p.x + 38 * k, p.y + 18 * k], pk.y, (f) => {
+        f.save();
+        depthAt(f, f.getTransform(), p, wx, wy);
+        drawPickup(f, pk, p, t);
+        f.restore();
+      });
+    }
+  }
+
+  /** 落ちている物 1 つ。p：足もとの画面の点 */
+  function drawPickup(g, pk, p, t) {
       const bob = Math.sin(t * 3 + pk.x * 1.7) * 3;
       if (pk.kind === 'gold') {
         g.save();
@@ -80,7 +89,7 @@ export function createFloorThings({ battleFx, B, exploration, clock, liftXY, dep
         }
         drawTwinkle(g, p.x + 6 + Math.sin(t * 0.8 + pk.x) * 3, p.y - 13, 2 + Math.sin(t * 1.2 + pk.y) * 0.6, '#fffbe0');
         g.restore();
-        continue;
+        return;
       }
       const rare = pk.kind === 'weapon';
       const chest = pk.kind === 'chest';
@@ -124,8 +133,6 @@ export function createFloorThings({ battleFx, B, exploration, clock, liftXY, dep
         g.fillText(`+${pk.item.plus}`, p.x + 13, y - 12);
       }
       g.restore();
-    }
-    g.restore();
   }
 
   function drawTraps(g) {

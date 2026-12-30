@@ -54,10 +54,10 @@ export const STAGE_GUESTS = {
     girls: ['prefect', 'seniorWitch', 'bully', 'dropoutMage', 'traineeSuccubus', 'nigiIdol'],
     combos: ['dressCheck', 'witchLesson', 'libraryTutor', 'nurseIntern', 'idolUnit', 'patrolTrio']   // 2026-12-20：学園のゲストとの組（data/academyCombos.js）。いじめっ子は、組に入らない
   },
-  // 花ひらく水の都（2026-12-30）：この都の 15 人（data/lagoonGirls.js）と、水辺が似合う、遊びに来た子。組み合わせは、まだ無い
+  // 花ひらく水の都（2026-12-30）：この都の 15 人（data/lagoonGirls.js）と、水辺が似合う、遊びに来た子。組は、この都の子と組むものだけ（data/lagoonCombos.js の guest: 'lagoon'）
   lagoon: {
     theme: '水の都へ、遊びに来た子',
     girls: ['sealNymph', 'veilDancer', 'goldBikini', 'pirate', 'sexyBunny'],
-    combos: []
+    combos: ['canopyVeil', 'twoCaptains', 'galEvening', 'starAndSeal', 'bunnyParade']
   }
 };

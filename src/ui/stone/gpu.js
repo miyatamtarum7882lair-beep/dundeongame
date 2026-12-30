@@ -212,7 +212,7 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
     // 蹴上げ（奥の段との段差。こちらを向く面）
     poly([G(ax, ty0, h + rise), G(bx, ty0, h + rise), G(bx, ty0, h), G(ax, ty0, h)], rgb(...C.riser, -44 * kk));
     // 踏み面
-    poly([G(ax, ty0, h), G(bx, ty0, h), G(bx, ty1, h), G(ax, ty1, h)], rgb(...C.tread, -96 * kk));
+    poly([G(ax, ty0, h), G(bx, ty0, h), G(bx, ty1, h), G(ax, ty1, h)], rgb(...C.tread.map((v) => v * 0.7), -86 * kk));   // 2026-12-31：床より暗く（前は、踏み板が床の 2 倍も明るく、小さな椅子に見えた）
     // 段の鼻の光・すり減った真ん中
     const a = G(ax, ty0, h + rise); const b = G(bx, ty0, h + rise);
     g.fillStyle = `rgba(240,220,255,${(0.7 * (1 - kk * 0.7)).toFixed(3)})`;
@@ -231,7 +231,7 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
   {
     const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + seed);
     const c = G((ax + bx) / 2, ay + (by - ay) * 0.45, -D * 0.35);
-    const r = (bx - ax) * c.s * 1.1;
+    const r = (bx - ax) * c.s * 1.35;
     const gr = g.createRadialGradient(c.x, c.y, 1, c.x, c.y, r);
     gr.addColorStop(0, `rgba(255,120,190,${(0.55 + 0.18 * pulse).toFixed(3)})`);
     gr.addColorStop(0.5, `rgba(220,80,160,${(0.16 + 0.06 * pulse).toFixed(3)})`);
@@ -255,7 +255,7 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
   }
   // 低い石の囲い（西・東・奥。手前は入り口）：角に柱、上に笠石
   {
-    const H = 20, Hp = 30, t = 5;
+    const H = 11, Hp = 19, t = 5;
     const box = (x0b, y0b, x1b, y1b, hh, top, front, side) => {
       if (P.tx > x1b) poly([G(x1b, y0b, hh), G(x1b, y1b, hh), G(x1b, y1b, 0), G(x1b, y0b, 0)], side);
       if (P.tx < x0b) poly([G(x0b, y0b, hh), G(x0b, y1b, hh), G(x0b, y1b, 0), G(x0b, y0b, 0)], side);
@@ -267,7 +267,7 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
     box(bx, ay, bx + t, by, H, C.capTop, C.capFront, C.capSide);                    // 東
     for (const [px, py] of [[ax - t - 1, ay - t - 1], [bx - 1, ay - t - 1], [ax - t - 1, by - t], [bx - 1, by - t]]) box(px, py, px + t + 2, py + t + 1, Hp, C.postTop, C.postFront, C.postSide);
     // 手前の柱の上に、小さな桃色の灯
-    const fl = 0.6 + 0.4 * Math.sin(time * 6 + seed);
+    const fl = 0.9 + 0.1 * Math.sin(time * 1.7 + seed);   // 点滅に見えないように、ゆっくり、少しだけ（2026-12-31）
     for (const px of [ax - t / 2, bx + t / 2]) {
       const q = G(px, by - t / 2, Hp + 4);
       const r = 9 * q.s;
@@ -276,9 +276,15 @@ export function drawStairwellPersp(g, P, x0, y0, T, time = 0, { dim = false, see
       g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(q.x - r * 2.4, q.y - r * 2.4, r * 4.8, r * 4.8); g.globalCompositeOperation = 'source-over';
     }
   }
-  // 口から立ちのぼる淡い靄と、小さなハート
+  // 口から立ちのぼる淡い靄と、小さなハート・光の中のほこり
   {
     g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const ph = (time * 0.12 + tileHash(seed, i, 1611)) % 1;
+      const p = G(ax + (bx - ax) * (0.15 + 0.7 * tileHash(seed, i, 1613)) + Math.sin(time * 0.6 + i * 2) * 4, ay + (by - ay) * (0.2 + 0.6 * tileHash(i, seed, 1615)), -20 + ph * 74);
+      g.fillStyle = `rgba(255,214,236,${(0.6 * Math.sin(ph * Math.PI)).toFixed(3)})`;
+      g.fillRect(p.x - 0.8 * p.s, p.y - 0.8 * p.s, 1.6 * p.s, 1.6 * p.s);
+    }
     for (let i = 0; i < 3; i++) {
       const ph = (time * 0.35 + i / 3 + tileHash(seed, i, 1607)) % 1;
       const p = G(ax + (bx - ax) * (0.25 + 0.5 * tileHash(seed, i, 1609)), ay + (by - ay) * 0.5, ph * 70);

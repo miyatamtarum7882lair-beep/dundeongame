@@ -139,7 +139,7 @@ export function drawRailRow(g, G, L, S, T, row) {
     q(G(x - 2.6, y, 4), G(x + 2.6, y, 4), G(x + 1.9, y, h), G(x - 1.9, y, h));
   });
   // 上の手すり：手前の面と、上の面
-  const across = (p, s, k) => [p.x + s.nx * k, p.y + s.ny * k];
+  const across = (p, s, k) => [p.x + (p.nx ?? s.nx) * k, p.y + (p.ny ?? s.ny) * k];   // 点ごとの外向き（2026-12-31：区切りごとの向きだと、曲がり角で面のあいだが開いて、ギザギザに見えた）
   quads(css(m), (s, q) => { const h = hOf(s); q(G(s.a.x, s.a.y + 3, h), G(s.b.x, s.b.y + 3, h), G(s.b.x, s.b.y + 3, h - 6), G(s.a.x, s.a.y + 3, h - 6)); });
   quads(css(w), (s, q) => { const h = hOf(s); q(G(...across(s.a, s, -4), h), G(...across(s.b, s, -4), h), G(...across(s.b, s, 4), h), G(...across(s.a, s, 4), h)); });
   // 親柱：およそ 2 マスごと

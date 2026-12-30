@@ -119,11 +119,10 @@ export function shoreOver(g, map, T, x, y, dk, terrain) {
 const LOW = [DECO.GRAVEL, DECO.STONES, DECO.MOSS, DECO.PETALS, DECO.ROAD, DECO.SAND, DECO.GROUND];
 const HIGH = {
   [DECO.PLANK]: { h: 10, face: '#4e3422', top: '#a07850', gap: true, over: new Set([...LOW, DECO.PAVE, DECO.LANE]) },
-  [DECO.EBUTAI]: { h: 12, face: '#8e2430', top: '#e0606a', gap: false, over: new Set([...LOW, DECO.PAVE, DECO.LANE]) },
+  [DECO.EBUTAI]: { h: 12, face: '#8e2430', top: '#e0606a', gap: false, over: new Set([...LOW, DECO.PAVE, DECO.LANE, DECO.GYMFLOOR, DECO.CLASSFLOOR]) },
   [DECO.TATAMI]: { h: 4, face: '#5a4028', top: '#8a7a4a', gap: false, over: new Set([DECO.PLANK]) },
   [DECO.PAVE]: { h: 4, face: '#4c4854', top: '#a8a2ae', gap: false, over: new Set(LOW) },
-  [DECO.POOLDECK]: { h: 6, face: '#7f8d99', top: '#eef4f8', gap: false, over: new Set([DECO.SAND, DECO.PAVE]) },
-  [DECO.TRACK]: { h: 2, face: '#5c3a30', top: '#c8a090', gap: false, over: new Set([DECO.MOSS, DECO.GROUND]) }
+  [DECO.POOLDECK]: { h: 6, face: '#7f8d99', top: '#eef4f8', gap: false, over: new Set([DECO.SAND, DECO.PAVE]) }
 };
 
 /** 陸のマス：岸の石の上半分・波うちぎわ・となりの一段高い床の面と影。床の絵の上に */
@@ -136,9 +135,14 @@ export function landEdge(g, map, T, x, y, dk, terrain) {
   g.translate(px, py);
   g.beginPath(); g.rect(0, 0, T, T); g.clip();
   const wet = (dx, dy) => isWet(at(dx, dy)) && at(dx, dy) !== DECO.POOLW;
-  if (dk === DECO.SAND || (dk !== DECO.BRIDGE && dk !== DECO.PLANK && terrain === 'lakeside' && wet(0, -1))) {
+  if (dk === DECO.SAND && terrain === 'poolBeach') {   // 臨海の浜：ぬれた砂の色だけ。泡は、寄せる波が動かす（academy/water.js）
+    const c = 'rgba(96,78,74,0.46)', z = 'rgba(96,78,74,0)';
+    if (wet(0, -1)) fade(g, 0, 0, T, 30, c, z);
+    if (wet(-1, 0)) fadeX(g, 0, 0, 16, T, c, z);
+    if (wet(1, 0)) fadeX(g, T - 16, 0, 16, T, z, c);
+  } else if (dk === DECO.SAND || (dk !== DECO.BRIDGE && dk !== DECO.PLANK && terrain === 'lakeside' && wet(0, -1))) {
     const c = 'rgba(92,84,84,0.62)', z = 'rgba(92,84,84,0)';
-    if (wet(0, -1)) { fade(g, 0, 0, T, 34, c, z); foam(g, 0, 3, T, 3, 9, 0.75, 2.4); foam(g, 0, 15, T, 15, -6, 0.2, 1.2); }
+    if (wet(0, -1) && !(terrain === 'lakeside' && dk === DECO.SAND)) { fade(g, 0, 0, T, 34, c, z); foam(g, 0, 3, T, 3, 9, 0.75, 2.4); foam(g, 0, 15, T, 15, -6, 0.2, 1.2); }
     if (wet(0, 1)) { fade(g, 0, T - 24, T, 24, z, c); foam(g, 0, T - 3, T, T - 3, -7, 0.7, 2.2); }
     if (wet(-1, 0)) { fadeX(g, 0, 0, 26, T, c, z); foam(g, 3, 0, 3, T, 7, 0.7, 2.2); }
     if (wet(1, 0)) { fadeX(g, T - 26, 0, 26, T, z, c); foam(g, T - 3, 0, T - 3, T, -7, 0.7, 2.2); }

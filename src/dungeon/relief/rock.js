@@ -1,5 +1,7 @@
 // File: src/dungeon/relief/rock.js
 // 高低差（dungeon/terrainRelief.js）：岩を掘る道具：掘ってよい壁か・つながり・まわりの四角
+import { shuffle } from '../../core/util.js';
+export { shuffle };
 import { DECO, TILE } from '../tiles.js';
 
 /** 掘ってはいけない「壁」（2026-12-18 ステージ 2：草原の川・生け垣・川の橋。木の壁は掘れる） */
@@ -29,7 +31,6 @@ export function reachFrom(w, h, tiles, start) {
   }
   return reach;
 }
-export const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** 四角い範囲（マスの点の列）→ { x, y, w, h } */
 export function boxOf(pts) {
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);

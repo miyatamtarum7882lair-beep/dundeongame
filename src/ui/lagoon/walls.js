@@ -122,6 +122,15 @@ export function lagoonFace(T, x, y, terrain, side = false) {
   return houseFace(T, H, c, corner ? 1 : 0, Math.floor(hash(x, y, 83) * 3));
 }
 
+/** 霧の奥の家の、窓の中（2026-12-31）：窓は紙の穴なので、奥の家では、もやを通らない空と水が、窓の形にくっきり見えていた。もやの濃い行だけ、灯りのついた部屋の色を、うしろに敷く */
+export const lagoonPane = (T, H, terrain) => (terrain === 'glassHouse' || terrain === 'moonPalace' ? null : art(`lagoon:pane:${T}:${H}`, T, H, (g) => {
+  const gr = g.createLinearGradient(0, 20, 0, H - 46);
+  gr.addColorStop(0, '#8f7cc0'); gr.addColorStop(0.55, '#c99ac4'); gr.addColorStop(1, '#f6c9a8');
+  g.fillStyle = gr; g.fillRect(0, 0, T, H);
+}));
+/** その行の窓に、部屋の色をどれだけ敷くか（もやの濃さから。なめらかに） */
+export const paneK = (fog) => Math.max(0, Math.min(1, (fog - 0.25) / 0.3));
+
 /** 壁の上の面・御殿の屋根 */
 export function drawLagoonRoof(g, T, x, y, unseen, terrain) {
   const px = x * T, py = y * T;

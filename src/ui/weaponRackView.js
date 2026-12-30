@@ -7,10 +7,12 @@ import { el, button, closeButton, helpTip, fitPanel, uiScaleOf, UI } from './uiK
 import { reachArt } from './reachArt.js';
 
 /**
- * @param {{ B: object, save: object, onChange: () => void, onClose: () => void, compareFor?: (id: string) => (HTMLElement|null) }} o
+ * @param {{ B: object, save: object, onChange: () => void, onClose: () => void, compareFor?: (id: string, item?: object|null) => (HTMLElement|null),
+ *   inRun?: () => { current: string, item: object|null, kept: object|null }, onPick?: (id: string) => (string|null) }} o
  *   compareFor：その武器に持ち替えたら、ステータスがどう変わるか（カードの中の、小さな棒グラフ。ui/statBars.js）
+ *   inRun・onPick（2026-12-30。ボス戦の前のセーフティルーム）：この冒険で持つ武器を替える。拾った武器は、その種類のカードに名前が出る。開放は拠点だけ
  */
-export function openWeaponRackView({ B, save, onChange, onClose, compareFor = null }) {
+export function openWeaponRackView({ B, save, onChange, onClose, compareFor = null, inRun = null, onPick = null }) {
   const p = save.persistent;
   const root = el('div', '', {
     position: 'fixed', inset: '0', zIndex: '940', display: 'grid', placeItems: 'center', fontFamily: B.ui.fontFamily, color: '#fff',
@@ -26,25 +28,35 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
   const head = el('div', '', { display: 'flex', alignItems: 'center', gap: '10px' });
   const rpLabel = el('div', '', { fontSize: '16px', fontWeight: 'bold', color: '#9fe3ff', marginLeft: '8px', flex: '1' });
   head.append(el('div', '武器の棚', { fontSize: '22px', fontWeight: 'bold', color: '#ffd6ec' }),
-    helpTip('冒険に持っていく 1 本を選ぶ。冒険中は、床で拾った武器に替えられる。'), rpLabel, closeButton(() => finish()));
+    helpTip(inRun ? '持つ武器を替える。武器技の上がった分と、砥石の + は残る。' : '冒険に持っていく 1 本を選ぶ。冒険中は、床で拾った武器に替えられる。'), rpLabel, closeButton(() => finish()));
   const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' });
   const msg = el('div', '', { minHeight: '1.3em', color: '#ff9fd0', fontSize: '13px' });
   panel.append(head, grid, msg);
 
   const render = () => {
     grid.textContent = '';
-    rpLabel.textContent = `雪辱ポイント ${p.rp ?? 0}`;
-    const cur = selectedWeapon(p);
+    rpLabel.textContent = inRun ? '' : `雪辱ポイント ${p.rp ?? 0}`;
+    const rack = inRun?.() ?? null;
+    const cur = rack ? rack.current : selectedWeapon(p);
     for (const id of WEAPON_IDS) {
       const info = WEAPON_INFO[id];
       const W = B.weapons[id];
-      const open = weaponUnlocked(p, id);
+      const found = rack ? [rack.item, rack.kept].find((x) => x?.type === id) ?? null : null;   // この種類の、拾った武器
+      const open = weaponUnlocked(p, id) || Boolean(found);
       const on = id === cur;
       const card = el('div', '', {
         display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px 12px', borderRadius: '14px', minHeight: '220px', boxSizing: 'border-box', cursor: open && !on ? 'pointer' : 'default',
         background: on ? `${info.color}26` : 'rgba(255,255,255,.05)', border: `2px solid ${on ? info.color : 'transparent'}`
       });
       const choose = () => {
+        if (rack) {
+          const name = id === rack.current ? null : onPick?.(id);
+          if (!name) return;
+          msg.textContent = `${name}に持ちかえた`;
+          onChange?.();
+          render();
+          return;
+        }
         if (id === selectedWeapon(p)) return;
         p.selectedWeapon = id;
         msg.textContent = `${W.name}を持っていく`;
@@ -54,9 +66,9 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
       const mv = masteryLevel(p, id);
       card.append(
         el('div', open ? info.glyph : '🔒', { fontSize: '34px', fontWeight: 'bold', textAlign: 'center', color: open ? info.color : '#94879c' }),
-        el('div', `${W.name}${mv ? `　熟練 ${'★'.repeat(mv)}` : ''}`, { fontSize: '17px', fontWeight: 'bold', textAlign: 'center' }),
+        el('div', `${found?.name ?? W.name}${mv ? `　熟練 ${'★'.repeat(mv)}` : ''}`, { fontSize: '17px', fontWeight: 'bold', textAlign: 'center' }),
         reachArt(info),
-        compareFor?.(id) ?? el('div', `攻撃力 ${W.attack}`, { fontSize: '13px' }),
+        compareFor?.(id, found) ?? el('div', `攻撃力 ${W.attack}`, { fontSize: '13px' }),
         el('div', info.trait, { fontSize: '13px', color: '#e6d8ea', lineHeight: '1.45', flex: '1' })
       );
       let btn;
@@ -65,6 +77,8 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
           : button('これにする', (ev) => { ev.stopPropagation(); choose(); }, { small: true });
         card.addEventListener('click', choose);   // 開放した武器は、カードのどこを押しても選べる
         if (!on) card.classList.add('rich-pick');
+      } else if (rack) {
+        btn = el('div', '拠点で開放', { padding: '6px 0', fontSize: '13px', textAlign: 'center', color: '#94879c' });
       } else {
         const up = BASE_UPGRADES[info.unlock];
         const cost = up?.cost?.(0) ?? 0;

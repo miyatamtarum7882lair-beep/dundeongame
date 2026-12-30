@@ -10,6 +10,8 @@ import { glQuad } from '../glScene.js';
 import { rgba01 } from '../pitGL.js';
 import { box, fade, bevel, smallHeart } from './paintKit.js';
 import { boxArt, latheGL, underShade, withK } from './shapes.js';
+import { isDrum } from '../../dungeon/hearths.js';
+import { drumGL } from '../life/drum.js';
 
 const rnd = (g, n, seed, fn) => { for (let i = 0; i < n; i++) fn(hash(i, seed, 61), hash(i, seed, 62), hash(i, seed, 63)); };
 
@@ -265,7 +267,7 @@ export function furnitureGL(P, x0, y0, T, H, o, K) {
     case DECO.COUNTER: counter(P, x0, y0, T, H, o, K); return true;
     case DECO.SOFA: sofa(P, x0, y0, T, H, o, K); return true;
     case DECO.BARREL: barrel(P, cx, cy, 20, H, T, K); return true;
-    case DECO.JUNK: junk(P, x0, y0, T, o, K); return true;
+    case DECO.JUNK: if (isDrum(o.map, o.x, o.y)) drumGL(P, x0, y0, T, o, K); else junk(P, x0, y0, T, o, K); return true;
     case DECO.RUBBLE: rubble(P, x0, y0, T, o, o.time, K); return true;
     case DECO.ROCK: {
       const [b, m] = ROCKS[o.terrain] ?? ROCKS.onsen, s = o.x * 13 + o.y * 29, h = (k) => hash(o.x, o.y, 100 + k);

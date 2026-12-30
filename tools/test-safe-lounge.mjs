@@ -1,5 +1,5 @@
 // File: tools/test-safe-lounge.mjs
-// 2026-12-14：セーフティルームのエロ味方（battle/combatSafeLounge.js。2026-12-30 から眠っている：ボス戦の前の部屋ができたら使う。docs/safe-room.md）
+// 2026-12-14：セーフティルームのエロ味方（battle/combatSafeLounge.js。2026-12-30 から、ボス戦の前のセーフティルームで。docs/safe-room.md。そこでの流れは test-haven.mjs）
 //   部屋に入ってくつろぐ・部屋ごとに 1 回の誘い（会話 → 選択肢）・乗ると限界に入るが、結界の中では果てない・
 //   断るとすねるだけ・黙っているとされるがまま（堕ち度は上がらない）・拘束などの最中は始まらない・途中で崩れたら取りやめ（必ず終わる）
 import assert from 'node:assert/strict';
@@ -41,7 +41,7 @@ function setup(id = 'maidAlly') {
   const c = exp.combat;
   c.lewdAllyStartRun();
   exp.startFloor(3);
-  // ボス戦の前の部屋が、まだ無い（2026-12-30）：平らな 9×9 の床を作り、そのまん中の 5×5 を部屋にする
+  // 部屋への出入りも見たいので、平らな 9×9 の床を作り、そのまん中の 5×5 を部屋にする（本番の島は、着いたときから部屋の中）
   const m = exp.map, x0 = 6, y0 = 6;
   for (let y = y0; y < y0 + 9; y++) for (let x = x0; x < x0 + 9; x++) { const i = y * m.w + x; m.tiles[i] = TILE.FLOOR; m.deco[i] = 0; if (m.height) m.height[i] = 0; }
   Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
@@ -49,8 +49,9 @@ function setup(id = 'maidAlly') {
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   const q = [];
-  c.later = (_s, fn) => q.push(fn);
-  const flush = () => { for (let i = 0; i < 20 && q.length; i++) q.shift()(); };
+  let now = 0;   // 時間の順に動かす（2026-12-31：会話の打ち切りを、秒で数えるようにした）
+  c.later = (sec, fn) => { q.push({ at: now + (sec ?? 0), fn }); q.sort((x, y) => x.at - y.at); };
+  const flush = () => { for (let i = 0; i < 40 && q.length; i++) { const e = q.shift(); now = e.at; e.fn(); } };
   const se = [];
   c.on('se', (p) => se.push(p.id));
   exp.hero.moveTo(r.x + 1, r.y + 1);   // 部屋のふちは入口になりうる（主人公がふさぐと、味方が入れない）。内側に立つ

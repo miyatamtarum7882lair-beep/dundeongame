@@ -11,6 +11,8 @@ import { hashRoom } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
 import { poly } from './drawKit.js';
 import { dimPen } from './dimPen.js';
+import { glQuad } from './glScene.js';
+import { persp } from './perspective.js';
 
 export const clockRoomAt = (exp, x, y) => roomOfKindAt(exp, 'clock', x, y);
 
@@ -148,10 +150,12 @@ function clockWallFace(T, WH, v) {
       g.beginPath(); g.arc(cx, cy, 2.5, 0, Math.PI * 2); g.fill();
     } else if (v === 1) {
       // むき出しの歯車（大小）
-      g.save(); g.translate(T * 0.38, top + 30); gear(g, 24, 12, '#a8843a'); g.restore();
-      g.save(); g.translate(T * 0.75, top + 56); g.rotate(0.2); gear(g, 14, 8, '#c9a24a'); g.restore();
-      g.save(); g.translate(T * 0.25, top + 76); gear(g, 10, 7, '#8a6a2a'); g.restore();
-    } else {
+      for (const [x, y, R, n, col] of WALL_GEARS) {
+        g.save(); g.translate(T * x, y);
+        if (persp.useGL) { g.fillStyle = 'rgba(12,6,4,0.55)'; g.beginPath(); g.arc(2, 3, R + 1.5, 0, Math.PI * 2); g.fill(); } else gear(g, R, n, col);   // 歯車は、あとで回しながら貼る（wallGearsGL）
+        g.restore();
+      }
+    } else if (v === 2) {
       // 振り子の柱時計（2026-12-29：前は、床まである羽目板。扉に見えた）
       const cx = T / 2;
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - 14, top + 6, 34, 78);
@@ -181,8 +185,22 @@ function clockCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-export function clockWallArt(T, WH, x, y) {
-  return { face: clockWallFace(T, WH, (x + y * 2) % 3), cap: clockCap(T) };
+/** 壁の歯車：[横の割合, 上からの高さ, 半径, 歯の数, 色, 速さ] */
+const WALL_GEARS = [[0.38, 60, 24, 12, '#a8843a', 0.16], [0.75, 86, 14, 8, '#c9a24a', -0.27], [0.25, 106, 10, 7, '#8a6a2a', -0.38]];
+const gearArt = (R, n, col) => cachedArt(`clock:gear:${R}:${n}:${col}`, 64, 64, (g) => { g.translate(32, 32); gear(g, 31, n, col); });
+/** 壁の歯車（2026-12-31）：噛みあって、ゆっくり回る（前は、壁に描いた絵で止まっていた） */
+function wallGearsGL(P, { x0, y1, T, WH, time, alpha, dim }) {
+  const t = dim ? 0.5 : 1;
+  for (const [x, y, R, n, col, w] of WALL_GEARS) {
+    const im = gearArt(R, n, col), a = time * w + x * 9, r = R * Math.SQRT2 * (32 / 31);
+    const [A, B, C, D] = [-0.75, -0.25, 0.25, 0.75].map((q) => P.ground(x0 + T * x + Math.cos(a + q * Math.PI) * r, y1 + 0.6, WH - y - Math.sin(a + q * Math.PI) * r));
+    glQuad(im, A, B, C, D, 0, 0, 64, 64, [t, t, t, alpha]);
+  }
+}
+/** bare：燭台（1）・窓や柱時計（2）のあるマス＝飾りの無い壁（どの部屋の壁も同じ。2026-12-31）。over：壁のあとに、動くものを重ねる（ui/mansion3d.js） */
+export function clockWallArt(T, WH, x, y, bare = 0) {
+  const v = bare ? 3 : (x + y * 2) % 3;
+  return { face: clockWallFace(T, WH, v), cap: clockCap(T), over: v === 1 ? wallGearsGL : null };
 }
 
 // ---------------- 大歯車（立体）----------------
@@ -246,8 +264,8 @@ export function drawGrandClockPersp(g, P, x0, y0, T, time, { alpha = 1, dim = fa
     const a = (k / 12) * Math.PI * 2;
     g.fillRect(fc.x + Math.cos(a) * R * 0.8 - 0.8 * fc.s, fc.y + Math.sin(a) * R * 0.8 - 0.8 * fc.s, 1.6 * fc.s, 1.6 * fc.s);
   }
-  const am = time * 0.4;
-  const ah = time * 0.4 / 12;
+  const am = (time * Math.PI * 2) / 1200;   // 長い針は 20 分で 1 周（2026-12-31：前は 16 秒で、くるくる回っていた）
+  const ah = 0.9 + am / 12;
   g.strokeStyle = '#3a2416';
   g.lineWidth = Math.max(1, 1.4 * fc.s);
   g.beginPath(); g.moveTo(fc.x, fc.y); g.lineTo(fc.x + Math.sin(ah) * R * 0.5, fc.y - Math.cos(ah) * R * 0.5); g.stroke();

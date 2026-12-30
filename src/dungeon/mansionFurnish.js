@@ -2,10 +2,23 @@
 // 屋敷の、部屋の種類ごとの置き物（ステージ 4。dungeon/mansionRooms.buildMansion が、部屋を 1 つずつ渡す）
 //   渡るもの：r 部屋・c 部屋の真ん中・free(x, y) 置いてよい床か・w,h,tiles,deco マップ・rnd 乱数・S 階ぜんぶの記録（fountain 泉・torii 鳥居・portraits 肖像画・traps 罠・cream クリーム）
 //   部屋の種類を足すとき：ここに 1 つ足し、data/mansionRooms.js の表に 1 行足す。乱数を引く順番を変えると、同じ種でも別の階になる
+import { shuffle } from '../core/util.js';
 import { tryRoom } from './dungeonTerrains.js';
 import { TILE, DECO } from './tiles.js';
 
+/** 柱時計を 1 台だけ、奥の壁ぎわに（2026-12-31。玄関の広間・肖像画の回廊）：時計の音がするのに、時計がどこにも無かった。乱数は使わない */
+function wallClock({ r, c, free, w, h, tiles, deco, S }, xs) {
+  if (S.gclock || r.w < 7) return;
+  for (const x of xs) {
+    if (x <= r.x || x >= r.x + r.w - 1 || !free(x, r.y) || deco[r.y * w + x] !== DECO.NONE) continue;
+    if (tryRoom(w, h, tiles, deco, (set) => { set(x, r.y, TILE.WALL, DECO.GCLOCK); return true; })) { S.gclock = { x, y: r.y }; return; }
+  }
+}
+
 export const FURNISH = {
+  /** 玄関の広間：柱時計（まん中から、2 マスわき。玉座の間では、玉座から離して） */
+  hall(room) { const c = room.c.x; wallClock(room, room.seat ? [c + 6, c - 6, c + 5, c - 5] : [c + 2, c - 2, c + 3]); },
+
   /** 大浴場：ふちと真ん中の十字を残して、湯船。床は湯気。真ん中は源泉 */
   bath({ r, c, free, w, h, tiles, deco, S }) {
     tryRoom(w, h, tiles, deco, (set) => {
@@ -108,7 +121,8 @@ export const FURNISH = {
   },
 
   /** 肖像画の回廊：上の壁に、ひとつおきに肖像画 */
-  portrait({ r, free, w, h, tiles, deco, S }) {
+  portrait(room) {
+    const { r, free, w, h, tiles, deco, S } = room;
     for (let x = r.x + 1; x < r.x + r.w - 1; x += 2) {
       const y = r.y - 1;
       if (y >= 0 && tiles[y * w + x] === TILE.WALL && free(x, r.y)) { deco[y * w + x] = DECO.PORTRAIT; S.portraits.push({ x, y }); }
@@ -116,6 +130,8 @@ export const FURNISH = {
     // 赤い絨毯の通り道（床の絵。portrait3d）
     // 胸像（2026-12-03）：手前の両すみ
     if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.BUST); return true; });
+    const even = (x) => x + ((x - r.x) % 2);   // 肖像画は、ひとつおき（r.x + 1 から）。時計は、額と額のあいだに
+    wallClock(room, [even(room.c.x + 1), even(room.c.x - 2)]);
   },
 
   /** 厨房：クリームのこぼれた床（ぬるぬる床。滑ると、おっぱいダイブ）。壁ぎわに調理台（テーブル） */
@@ -175,7 +191,7 @@ export const FURNISH = {
     if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HCAGE); return true; });
     const spots = [];
     for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) spots.push({ x, y });
-    spots.sort(() => rnd() - 0.5);
+    shuffle(spots, rnd);
     for (const id of ['heartCage', 'heartShackle']) { const p = spots.pop(); if (p) S.traps.push({ ...p, id }); }
   },
 

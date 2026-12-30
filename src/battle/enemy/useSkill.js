@@ -157,6 +157,8 @@ export const enemySkillMethods = {
     else if (flags.evolved && Math.random() < FS.evolvedChance * cm) crit = this.requestFlashback('strong', e, attr, `evo:${skillId}:${fbN}`);
     else if (def.category === 'special' && Math.random() < FS.specialChance * cm) crit = this.requestFlashback('strong', e, attr, `sp:${skillId}:${fbN}`);
     else if (def.category !== 'bind' && Math.random() < sc.chance) crit = this.requestFlashback('strong', e, attr, `soft:${skillId}:${fbN}`);
+    const deep = !crit && def.category !== 'bind' && this.exp.map?.domains ? this.domainCrit(e) : 0;   // 蜜室の間取りで「技を、よけられない」が育った子（2026-12-31）
+    if (deep > 0 && Math.random() < deep) crit = this.requestFlashback('strong', e, attr, `room:${skillId}:${fbN}`);
     return crit;
   },
 

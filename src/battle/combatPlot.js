@@ -45,6 +45,18 @@ export const plotMethods = {
     return this.schemeTryCall(e);
   },
 
+  /** 企みの子の札（2026-12-31）：前は、攻める札を出したまま、相方を呼んだり、相談したりしていた */
+  schemeIntent(e) {
+    const S = this.schemeCfg();
+    if (!S || this.schemeBusy() || e.pendingSkill || e.charging || e.stunTurns > 0) return null;
+    if (e.schemeCall) return { kind: 'idle', label: '相方を呼んでいる', sub: '叩くと、途切れる', hold: true };
+    const s = this.exp.scheme;
+    if (!s?.ids.includes(e.id)) return null;
+    if (s.phase === 'plan') return { kind: 'idle', label: '相談している', sub: `${S.breakHits} 回叩くと、やめる`, hold: true };
+    if (s.kind === 'bell') return null;   // 鐘を鳴らしたら、いつもどおり
+    return { kind: s.kind === 'cage' ? 'idle' : 'move', label: s.label, sub: '', hold: true };
+  },
+
   /** 予告（いつもの行動の予告）をやめる：企みの子は、企みのとおりに動く */
   schemeClearIntent(u) {
     u.intent = null;
@@ -65,7 +77,7 @@ export const plotMethods = {
     if (Math.random() >= S.callChance) return false;
     let best = null;
     for (const E of combosWith(e.speciesId)) {
-      if (E.members.length !== 2 || ex.schemeUsed?.[E.id]) continue;
+      if (E.duet || E.members.length !== 2 || ex.schemeUsed?.[E.id]) continue;   // duet：水の都の組は、企み（待ちぶせ・檻）をしない
       const mate = E.members.find((m) => m !== e.speciesId);
       const u = ex.units.find((o) => o.speciesId === mate && alive(this, o) && !o.dormant);
       if (u && chebyshev(u.tx, u.ty, e.tx, e.ty) <= S.callFar) return false;   // 相方はもうそばにいる：呼ばない（相談のほうで）
@@ -190,7 +202,7 @@ export const plotMethods = {
     const cands = [];
     for (const u of seen) {
       for (const E of combosWith(u.speciesId)) {
-        if (ex.schemeUsed?.[E.id] || E.members[0] !== u.speciesId) continue;
+        if (E.duet || ex.schemeUsed?.[E.id] || E.members[0] !== u.speciesId) continue;
         const units = E.members.map((m) => (m === u.speciesId ? u : ex.units.find((o) => o.speciesId === m && ok(o) && chebyshev(o.tx, o.ty, u.tx, u.ty) <= S.planRange)));
         if (units.every(Boolean)) cands.push({ E, units });
       }
@@ -538,12 +550,12 @@ export const plotMethods = {
       ring.push({ x: hero.tx + dx, y: hero.ty + dy, a: Math.atan2(dy, dx) });
     }
     // 3 人の立つ所：輪の上で、だいたい 3 等分の向き
-    const free = (c) => ex.map.isWalkable(c.x, c.y) && (!ex.unitAt(c.x, c.y) || units.includes(ex.unitAt(c.x, c.y)));
+    const free = (c, u) => ex.map.isWalkable(c.x, c.y) && (!ex.unitAt(c.x, c.y) || ex.unitAt(c.x, c.y) === u);
     const taken = new Set();
     units.forEach((u, i) => {
       const want = -Math.PI / 2 + (i * 2 * Math.PI) / units.length;
       const diff = (c) => Math.abs(Math.atan2(Math.sin(c.a - want), Math.cos(c.a - want)));
-      const c = ring.filter((r) => free(r) && !taken.has(`${r.x},${r.y}`)).sort((p, q) => diff(p) - diff(q))[0];
+      const c = ring.filter((r) => free(r, u) && !taken.has(`${r.x},${r.y}`)).sort((p, q) => diff(p) - diff(q))[0];
       if (!c) return;
       taken.add(`${c.x},${c.y}`);
       this.walkUnitTo(u, c.x, c.y, { stepSec: 0.14, maxSec: 0.9 });   // 輪の上へ歩いて立つ（2026-12-08：前は、パッと移っていた）

@@ -7,8 +7,8 @@ import { TILE, DECO } from '../dungeon/tiles.js';
 import { DOM, domainAt, domainKind } from '../dungeon/domainGround.js';
 import { stepRow } from './landProfile.js';
 
-/** 水の都（2026-12-30）：水のマス・渡れる所（橋・睡蓮の葉・花の道）の色 [見えている, 見た] */
-const WATER = new Set([DECO.LAKE, DECO.FLOATLAMP, DECO.BOAT]);
+/** 水のマス（どのマップでも、水の色で。2026-12-31：前は水の都だけで、川・湖・湯船が、壁と同じ色だった）・渡れる所（水の都の橋・睡蓮の葉・花の道）の色 [見えている, 見た] */
+const WATER = new Set([DECO.LAKE, DECO.FLOATLAMP, DECO.BOAT, DECO.WATER, DECO.ONSEN, DECO.POOLW]);
 const ROAD = { [DECO.BRIDGE]: ['#ffffff', '#cfc8e6'], [DECO.LILYPAD]: ['#8fd6b4', '#6a9c88'], [DECO.PETALBR]: ['#ff9cc8', '#c878a0'] };
 
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
@@ -32,7 +32,7 @@ function tileLayer(exp, s) {
       if (!map.explored[i]) continue;
       const t = map.tiles[i];
       const seen = map.visible[i] === 1;
-      if (t === TILE.WALL && WATER.has(map.deco[i]) && map.district?.lagoon) {   // 水の都：水路は、島の形が分かるように、水の色で（2026-12-30）
+      if (t === TILE.WALL && WATER.has(map.deco[i])) {   // 水路・川・湖・湯船：島や部屋の形が分かるように、水の色で（2026-12-30）
         g.fillStyle = steps ? (seen ? '#7d94dc' : '#5c6ca8') : seen ? '#3f4f9c' : '#303b78';
       } else if (t === TILE.WALL) {
         if (!map.edge[i]) continue;
@@ -51,7 +51,7 @@ function tileLayer(exp, s) {
       if (steps && s > 2) { g.fillStyle = 'rgba(52,40,96,0.55)'; g.fillRect(x * s, y * s + Math.floor(s / 2), s, 1); g.fillRect(x * s, (y + 1) * s - 1, s, 1); }
       const zone = map.domains ? domainAt(map, x, y) : null;   // 女の子の蜜室（2026-12-30）：その子の色に
       if (zone && domainKind(zone, x, y) !== DOM.NONE) { g.save(); g.globalAlpha = t === TILE.WALL ? 0.5 : 0.75; g.fillStyle = zone.color; g.fillRect(x * s, y * s, s, s); g.restore(); }
-      if (map.columns?.has(i)) { g.fillStyle = seen ? '#6a5a98' : '#4a4170'; const p = Math.max(1, Math.round(s * 0.2)); g.fillRect(x * s + p, y * s + p, s - p * 2, s - p * 2); }   // 柱：床の中の、小さな四角（2026-12-28）
+      if (map.columns?.has(i) || map.posts?.has(i)) { g.fillStyle = seen ? '#6a5a98' : '#4a4170'; const p = Math.max(1, Math.round(s * 0.2)); g.fillRect(x * s + p, y * s + p, s - p * 2, s - p * 2); }   // 柱：床の中の、小さな四角（2026-12-28）
     }
   }
   // 空中回廊・吊り橋（2026-12-18）：橋のマスを木の色で、ふちに綱の線
@@ -224,13 +224,14 @@ export function drawMinimap(g, exp, B) {
     if (u.kind === 'enemy') continue;
     if (u.kind === 'npc' && !map.explored[u.ty * map.w + u.tx]) continue;
     if (u.kind === 'adventurer') {
-      // 冒険者：見えていなくても、どこにいるか分かる。捕まっている子は、桃色に点滅
+      // 冒険者：見えていなくても、どこにいるか分かる。捕まっている子は、桃色で、まわりに輪（ゆっくり広がる。2026-12-31：前は、桃色と水色に点滅していた）
       const cx = x0 + u.tx * s + s / 2;
       const cy = y0 + u.ty * s + s / 2;
       const caught = (u.adv?.binders?.length ?? 0) > 0;
-      const beat = 0.5 + 0.5 * Math.sin(t * (caught ? 8 : 3) + u.id);
+      const beat = 0.5 + 0.5 * Math.sin(t * 2 + u.id);
       g.save();
-      g.fillStyle = caught ? (beat > 0.5 ? '#ff4fa3' : '#9fe3ff') : '#9fe3ff';
+      if (caught) { g.strokeStyle = 'rgba(255, 79, 163, 0.7)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, s + 4 + 3 * beat, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = caught ? '#ff4fa3' : '#9fe3ff';
       g.beginPath();
       g.moveTo(cx, cy - s - 2);
       g.lineTo(cx + s + 2, cy);

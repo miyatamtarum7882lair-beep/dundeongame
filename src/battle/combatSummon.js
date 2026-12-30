@@ -61,7 +61,7 @@ export const summonMethods = {
     const cells = [];
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
       const d = chebyshev(x, y, h.tx, h.ty);
-      if (d < min || d > max || !ex.walk(x, y) || ex.unitAt(x, y)) continue;
+      if (d < min || d > max || !ex.walk(x, y) || ex.unitAt(x, y) || !ex.walkableFromHero(x, y)) continue;   // 閉じた牢の中には出さない（2026-12-31）
       if (hidden && map.isVisible?.(x, y)) continue;
       cells.push({ x, y });
     }
@@ -163,7 +163,7 @@ export const summonMethods = {
       const h = this.exp.hero;
       const c = this.exp.freeNear?.(h.tx, h.ty);
       const u = c && (c.x !== h.tx || c.y !== h.ty) ? this.summonSpawn(c.x, c.y, { id: 'tailMaw', via: 'carry', fx: false, count: false }) : null;
-      if (u) this.later?.(1.0, () => { if (this.exp.units.includes(u) && !this.bound) this.startBound(u, 'tmKiss', true); });
+      if (u) this.later?.(1.0, () => { if (this.exp.units.includes(u) && !this.bound) this.startBound(u, 'tmwKiss', true); });
     }
     // 4 深い階にたまに出る：後半の階（ボスの階は除く）
     const last = this.exp.dcfg?.floorsPerDungeon ?? 99;
@@ -210,7 +210,7 @@ export const summonMethods = {
       else {
         const c = fl.circle;
         fl.circle = null;
-        const at = !this.exp.unitAt(c.x, c.y) ? c : this.exp.freeNear?.(c.x, c.y);
+        const at = this.exp.walk(c.x, c.y) && !this.exp.unitAt(c.x, c.y) ? c : this.exp.freeNear?.(c.x, c.y);   // 2026-12-31：蜜室の床が閉じて、水の上に立つことがあった
         if (at && this.summonSpawn(at.x, at.y, { via: 'vessel' })) this.setMeter(VESSEL, 0);
       }
     }

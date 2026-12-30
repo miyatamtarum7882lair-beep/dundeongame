@@ -1,6 +1,7 @@
 // File: src/dungeon/floor/spawns.js
 // 階を作る：だれを、どこに置くか
 // 敵の種族を、設定の出現率だけで選ぶ（階・格・前に出た種族などは見ない）。rnd は 0〜1 を返す関数
+import { shuffle } from '../../core/util.js';
 import { relatedSpecies } from '../../data/enemyGroups.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { MANSION_ROOMS, MANSION_GUESTS, MANSION_COMBOS } from '../../data/mansionRooms.js';
@@ -55,7 +56,7 @@ export function mansionMix({ enemySpawns, kindMap, w, rnd, ri, MX }) {
     if (free(s) && list.length && rnd() < (MX.guestChance ?? 0)) { s.species = list[ri(0, list.length - 1)]; s.guest = true; }
   }
   let made = 0;
-  const order = enemySpawns.filter(free).sort(() => rnd() - 0.5);
+  const order = shuffle(enemySpawns.filter(free), rnd);
   for (const s of order) {
     if (made >= (MX.comboMax ?? 0)) break;
     if (!free(s)) continue;

@@ -71,7 +71,7 @@ function drawZones({ g, exp, fx, B, time, T, map, vis, tl }) {
       g.textBaseline = 'middle';
       g.lineWidth = 4;
       g.strokeStyle = 'rgba(40, 0, 30, 0.85)';
-      const label = `${L.icon} ${z.label}（${Math.max(0, z.turns)}）`;
+      const label = `${L.icon} ${z.label}${z.turns >= 1000 ? '' : `（${Math.max(0, z.turns)}）`}`;   // ずっとある場（淫魔城の魔香など）は、名前だけ（2026-12-31）
       textUp(g, 'strokeText', label, c.x, c.y - 70);
       g.fillStyle = L.edge;
       textUp(g, 'fillText', label, c.x, c.y - 70);
@@ -267,6 +267,7 @@ function drawBetweenPairs({ g, combat, B, time, T, vis, tl }) {
 function drawSynergyLinks({ g, combat, fx, B, time, T, vis }) {
 
   // 5c. 敵どうしの相乗効果（battle/combatSynergy.js）：二人のあいだを、ハートの点線でつなぐ
+  const tags = [];   // 置いた札（2026-12-31：3 人が集まると、札どうしが重なっていた。下へずらして積む）
   for (const l of combat?.synergyLinks?.() ?? []) {
     if (!vis(l.a.tx, l.a.ty) || !vis(l.b.tx, l.b.ty)) continue;
     const a = fx.toScreenRaw(l.a.tx * T + T / 2, l.a.ty * T + T / 2);
@@ -293,12 +294,17 @@ function drawSynergyLinks({ g, combat, fx, B, time, T, vis }) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const t = l.kinds.map((k) => SYNERGY_KINDS[k]?.label ?? k).join('・');
-    const ty = Math.max(a.y, b.y) + 24;   // 2026-12-23：二人の足もとの床に（前は、二人のあいだに立っている子・主人公の胴に重なっていた）
-    g.lineWidth = 3;
-    g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
-    textUp(g, 'strokeText', t, mx, ty, { low: true });
-    g.fillStyle = '#ffffff';
-    textUp(g, 'fillText', t, mx, ty, { low: true });
+    let ty = Math.max(a.y, b.y) + 24;   // 2026-12-23：二人の足もとの床に（前は、二人のあいだに立っている子・主人公の胴に重なっていた）
+    const w = g.measureText(t).width / 2 + 5;
+    for (let n = 0; n < 6 && tags.some((q) => Math.abs(q.x - mx) < q.w + w && Math.abs(q.y - ty) < 16); n++) ty += 16;
+    tags.push({ x: mx, y: ty, w });
+    if (!(mx + w > 1016 && ty < 196)) {   // 右上の小さい地図の下には、書かない
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(30, 6, 20, 0.9)';
+      textUp(g, 'strokeText', t, mx, ty, { low: true });
+      g.fillStyle = '#ffffff';
+      textUp(g, 'fillText', t, mx, ty, { low: true });
+    }
     g.restore();
   }
 }

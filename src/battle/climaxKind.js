@@ -135,6 +135,7 @@ export const climaxKindMethods = {
       for (const [k, n] of Object.entries(W.climaxBonus ?? {})) pts[k] = (pts[k] ?? 0) + n;
       this.treeGain(u, pts, u);
     }
+    if (this.exp?.map?.domains) { this.planGain('climax'); if (ck.deep) this.planGain('deep'); }   // 蜜室の中で果てた：その子の間取りがふえる（2026-12-31。combatDomainPlan.js）
     const p = this.p;
     p.stats.climaxByAttr ??= {};   // どの部位の子に果てたか（メイドさんが、弱点を読む）
     for (const b of this.climaxBinders()) if (b.attr) p.stats.climaxByAttr[b.attr] = (p.stats.climaxByAttr[b.attr] ?? 0) + 1;

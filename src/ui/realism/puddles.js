@@ -5,6 +5,7 @@ import { puddlesOf, inView, waterOf } from './places.js';
 import { tileHash } from '../mapRealism.js';
 import { TILE } from '../../dungeon/tiles.js';
 import { torchAt } from '../stone/walls.js';
+import { skyRgb } from '../atmosphere.js';
 
 /** 床の絵（真上から。ワールドの座標）に：まわりの湿り・水の暗さ */
 export function drawPuddleFloor(g, map, look, T, xa, xb, ya, yb) {
@@ -67,7 +68,9 @@ export const WATER_DROP = 14;
 
 const ripples = [];   // { x, y（ワールド）, t0, big }
 const lastTile = new Map();
-function inPuddle(p, wx, wy, k = 1.05) {
+/** その水たまりの、いま描く分（地上・地下） */
+export const drawnPuddles = (map, look, T, under) => puddlesOf(map, look, T).filter((p) => p.under === Boolean(under));
+export function inPuddle(p, wx, wy, k = 1.05) {
   for (const b of p.blobs) {
     const dx = (wx - p.cx - b.dx) / (b.rx * k);
     const dy = (wy - p.cy - b.dy) / (b.ry * k);
@@ -334,10 +337,13 @@ export function drawPuddleReflections(g, ctx) {
 function outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
   const { map, P, T, camX, camYt, time } = ctx;
   if (ctx.look?.city) { cityReflect(g, ctx, p, hw, bx0, bx1, top, bot); return; }
+  // 2026-12-31：その時刻の空の色（前は、西日の階でも、紺の夜空と星が映って、黒い穴に見えた）。奥ほど地平の色・手前ほど高い所の色
+  const A = ctx.A, tone = (k, m) => (A ? skyRgb(A, k).map((v) => Math.round(v * m)).join(',') : ['52,46,112', '30,26,70', '16,12,40'][2 - k]);
+  const night = A ? Math.min(1, (A.stars ?? 0) * 1.6) : 1, day = 1 - night;
   const sky = g.createLinearGradient(0, top.y, 0, bot.y);
-  sky.addColorStop(0, 'rgba(52,46,112,0.6)');
-  sky.addColorStop(0.6, 'rgba(30,26,70,0.34)');
-  sky.addColorStop(1, 'rgba(16,12,40,0.16)');
+  sky.addColorStop(0, `rgba(${tone(2, 0.92)},${0.6 + 0.12 * day})`);
+  sky.addColorStop(0.6, `rgba(${tone(1, 0.85)},${0.36 + 0.2 * day})`);
+  sky.addColorStop(1, `rgba(${tone(0, 0.8)},${0.18 + 0.2 * day})`);
   g.fillStyle = sky;
   g.fillRect(bx0, top.y - 4, bx1 - bx0, bot.y - top.y + 8);
   // 奥の木の影（水たまりの北 1〜4 行の木）
@@ -348,7 +354,7 @@ function outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
       const wx = (x + 0.5 + (tileHash(x, y, 71) - 0.5) * 0.5) * T - camX, wy = (y + 0.8) * T - camYt;
       const a = P.ground(wx, wy, 2 * hw), b = P.ground(wx, wy, 2 * hw - 70), c = P.ground(wx, wy, 2 * hw - 150);
       if (a.z != null && a.z <= 1) continue;
-      g.fillStyle = 'rgba(6,12,10,0.5)';
+      g.fillStyle = A ? `rgba(${skyRgb(A, 2).map((v, n) => Math.round(v * 0.18 + [6, 14, 10][n])).join(',')},0.5)` : 'rgba(6,12,10,0.5)';
       const tw = 6 * a.s;
       g.beginPath(); g.moveTo(a.x - tw, a.y); g.lineTo(a.x + tw, a.y); g.lineTo(b.x + tw * 0.7, b.y); g.lineTo(b.x - tw * 0.7, b.y); g.closePath(); g.fill();
       g.beginPath(); g.ellipse(c.x, c.y, T * 0.85 * c.s, T * 0.6 * c.s, 0, 0, Math.PI * 2); g.fill();
@@ -357,18 +363,19 @@ function outdoorReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
   // 星のまたたき・月の照り
   g.save();
   g.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < 5; k++) {
+  if (night > 0.3) for (let k = 0; k < 5; k++) {
     const u = tileHash(k, Math.round(p.seed * 97), 9611), v = tileHash(Math.round(p.seed * 53), k, 9612);
     const q = P.ground(p.x0 + (p.x1 - p.x0) * u - camX, p.y0 + (p.y1 - p.y0) * v * 0.7 - camYt, hw);
     const tw = 0.5 + 0.5 * Math.sin(time * (1.3 + k * 0.4) + k * 2 + p.seed * 9);
-    g.fillStyle = 'rgba(230,236,255,' + (0.25 + 0.5 * tw).toFixed(3) + ')';
+    g.fillStyle = 'rgba(230,236,255,' + ((0.25 + 0.5 * tw) * night).toFixed(3) + ')';
     g.fillRect(q.x - 0.8, q.y - 0.8, 1.6, 1.6);
   }
   const m = P.ground(p.x0 + (p.x1 - p.x0) * (0.3 + 0.4 * tileHash(3, Math.round(p.seed * 31), 9613)) - camX, p.y0 + (p.y1 - p.y0) * 0.3 - camYt, hw);
   const R = T * 0.5 * m.s;
   const mg = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R);
-  mg.addColorStop(0, 'rgba(240,236,255,0.32)');
-  mg.addColorStop(1, 'rgba(240,236,255,0)');
+  const lit = A?.key ?? '240,236,255';   // 月・太陽の照り
+  mg.addColorStop(0, `rgba(${lit},${0.32 + 0.12 * day})`);
+  mg.addColorStop(1, `rgba(${lit},0)`);
   g.fillStyle = mg;
   g.beginPath(); g.ellipse(m.x, m.y, R, R * 0.45, 0, 0, Math.PI * 2); g.fill();
   g.restore();
@@ -409,13 +416,18 @@ function cityReflect(g, ctx, p, hw, bx0, bx1, top, bot) {
       const hgt = WH * (0.3 + 0.5 * tileHash(k, x + y, 9624));
       const c = P.ground(x * T + T * u - camX, yw, 2 * hw - hgt);
       const flick = 0.75 + 0.25 * Math.sin(time * (1.1 + k * 0.7) + x * 3 + y);
-      const rw = T * 0.16 * c.s, rh = T * 0.5 * c.s;
-      const gr = g.createLinearGradient(0, c.y - rh, 0, c.y + rh);
-      gr.addColorStop(0, `rgba(${col},0)`);
-      gr.addColorStop(0.5, `rgba(${col},${(0.62 * flick).toFixed(3)})`);
+      // 2026-12-31：左右のふちも消えていく、にじんだ光。水のゆれで、3 秒に 1 回、少しだけ左右へ（前は、かたい縦の棒だった）
+      const rw = T * 0.26 * c.s, rh = T * 0.56 * c.s;
+      g.save();
+      g.translate(c.x + Math.sin(time * 2.1 + x * 2.3 + k * 1.7) * 1.5 * c.s, c.y);
+      g.scale(rw, rh);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      gr.addColorStop(0, `rgba(${col},${(0.66 * flick).toFixed(3)})`);
+      gr.addColorStop(0.45, `rgba(${col},${(0.3 * flick).toFixed(3)})`);
       gr.addColorStop(1, `rgba(${col},0)`);
       g.fillStyle = gr;
-      g.fillRect(c.x - rw, c.y - rh, rw * 2, rh * 2);
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
     }
     g.restore();
   }

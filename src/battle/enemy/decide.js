@@ -100,6 +100,7 @@ export const enemyDecideMethods = {
       this.girlHook('skillMiss', e, pending.skillId, dist);   // 予告のあいだに離れられた（2026-12-19：ヒップドロップの空振り）
       return 'move';
     }
+    if (pending.category === 'bind' && (this.escapeInvulnTurns > 0 || e.bindImmune)) return this.closeOrIdle(e, dist);   // 抜け出した直後：予告していた拘束でも、捕まえられない（2026-12-31）
     if (pending.category === 'bind') this.startBound(e, pending.skillId, pending.ctx?.preFlashed);
     else this.useSkill(e, pending.skillId, pending.ctx);
     return null;
@@ -123,7 +124,7 @@ export const enemyDecideMethods = {
       return this.closeOrIdle(e, dist);
     }
     // 連携待ち：相方が始めるのを待つ（自分では攻撃しない。離れていれば近づく）
-    if (intent?.kind === 'comboPartner') return dist > 1 ? 'move' : null;
+    if (intent?.kind === 'comboPartner') return dist > 1 && !intent.duet ? 'move' : null;   // 重ね看板（水の都）：寄るのは、始める子の番に、いっしょに（combatLagoonDuo.resolveDuet）
     // こすり合わせの相方：呼ばれるのを待つ（その場で、相手のほうを向いて）
     if (intent?.kind === 'mockRubPartner') {
       const mate = this.exp.units.find((u) => u.id === intent.partnerId);

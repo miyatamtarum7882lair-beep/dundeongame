@@ -395,6 +395,8 @@ export const climaxFlowMethods = {
     e.pendingSkill = null;
     this.later(0.5, () => {
       if (this.bound || this.defeated || !this.exp.units.includes(e)) return;
+      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) this.pullToward(e, true);   // 待っているあいだに、離れた（押し出された・運ばれた。2026-12-31）
+      if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return;
       this.startBound(e, bindId, true, { answer: 'timeout', drainMul: 1 });
     });
     return true;

@@ -157,12 +157,13 @@ export const enemyStageHitMethods = {
     // 我慢：身構え・加護・状態異常は、ぜんぶ防御力に入っている（hitLosses の defMul）。経験値：加護と状態異常は、いままでどおりの倍率（防御力は効かない）
     const mpScale = this.climax.drainScale() * (pl.choiceDrainMul ?? 1);
     const scale = mpScale * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const { hpLoss, mpLoss, mpWanted, spillSk } = this.hitLosses(pl, per, guard, mpScale);
+    const { hpLoss, mpLoss: mpPlan, mpWanted, spillSk } = this.hitLosses(pl, per, guard, mpScale);
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
     const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher, edge: Boolean(pl.edge) }) + this.densityBurstOnHit(def?.densityBurst ? def : { densityBurst: this.girlHook?.('densityBurst', e, skillId) }, count);   // 女の子のイベントの責め：一気に濃くなる
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     const { expLost, expUnits } = this.hitDrainExp(pl, per, guard, scale, spillSk);
+    const mpLoss = Math.min(mpPlan, this.mpRoom());   // 2026-12-31：経験値を吸われてレベルが下がると、最大の我慢も下がる。決めておいた量をそのまま引くと、マイナスになった
     hs.hp -= hpLoss;
     hs.mp -= mpLoss;
     pl.total.hp += hpLoss;

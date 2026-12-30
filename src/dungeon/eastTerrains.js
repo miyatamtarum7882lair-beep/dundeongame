@@ -8,6 +8,8 @@
 //   夜桜の舞台（sakura）：桜の公園。真ん中に舞台と、それを囲む灯籠。花びらの小道・池と橋。まわりは町家
 //   湖畔の浜（lakeside）：地図の上は湖（通れない・見える）。砂浜・湖へのびる桟橋・浜の日傘と岩・遊歩道・茶屋の並び
 //   楼閣の庭（pavilion）：最後の階（ボスの階）。南の門から、灯籠の並ぶ参道が楼閣へ。左右に池と桜。楼閣の前の石の壇が、ボスの場所
+import { shuffle } from '../core/util.js';
+export { shuffle };
 import { TILE, DECO } from './tiles.js';
 import { floorConnected } from './terrainKit.js';
 
@@ -61,7 +63,6 @@ export function kit(w, h, tiles, deco) {
 }
 
 export const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-export const shuffle = (arr, rnd) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
 /** 置き物を、間をあけて散らす（候補のマスから。gap：ほかの同じ置き物とのあいだ） */
 export function scatter(K, cells, d, n, gap, rnd, placed = []) {
@@ -249,6 +250,13 @@ function buildApothecary({ w, h, tiles, deco, rnd, ri, T }) {
       K.rect(a.x, yy, b.x - a.x + 2, 2, DECO.LANE);
     }
   }
+  // 薬草を干す広場（2026-12-31）：大通りに面した空き地。細い通りばかりで、櫓（やぐら）や台を建てる広さがどこにも無く、5 階に 2 階は、まっ平らだった
+  let yard = null;
+  if (rnd() < (A.yard ?? 0.85)) {
+    const rw = ri(...(A.yardW ?? [9, 11])), rh = ri(...(A.yardH ?? [7, 8])), x0 = ri(9, w - rw - 9), north = rnd() < 0.5, y0 = north ? my - 1 - rh : my + 2;
+    K.rect(x0, y0, rw, rh, DECO.ROAD);
+    yard = { x: x0, y: y0, w: rw, h: rh, cx: x0 + Math.floor(rw / 2), cy: y0 + Math.floor(rh / 2), kind: 'yard', back: north ? y0 : y0 + rh - 1 };
+  }
   // 4. 店：大通り・路地に面した建物の中に、入れる店（床は板）。いちばん大きいのが診療所
   const shops = [];
   const solid = (x0, y0, rw, rh) => { for (let y = y0 - 1; y <= y0 + rh; y++) for (let x = x0 - 1; x <= x0 + rw; x++) if (K.isFloor(x, y)) return false; return true; };
@@ -296,7 +304,8 @@ function buildApothecary({ w, h, tiles, deco, rnd, ri, T }) {
     for (let x = s.x; x < s.x + s.w; x++) back.push({ x, y: s.y }, { x, y: s.y + s.h - 1 });
     scatter(K, back.filter((c) => K.isFloor(c.x, c.y)), DECO.KUSURI, 1, 2, rnd);
   }
-  const rooms = [{ x: 2, y: my - 1, w: w - 4, h: 3, cx: Math.floor(w / 2), cy: my }, ...shops];
+  if (yard) scatter(K, [{ x: yard.x, y: yard.back }, { x: yard.x + yard.w - 1, y: yard.back }], DECO.KUSURI, 2, 3, rnd);   // 広場の奥の角に、薬草を干す棚
+  const rooms = [{ x: 2, y: my - 1, w: w - 4, h: 3, cx: Math.floor(w / 2), cy: my }, ...shops, ...(yard ? [yard] : [])];
   return { rooms, start: { x: 3, y: my }, info: { shops } };
 }
 
@@ -375,11 +384,12 @@ function buildLakeside({ w, h, tiles, deco, rnd, ri, T }) {
   const shore = [];
   for (let x = 0; x < w; x++) shore[x] = lakeY + Math.round(1.6 * Math.sin(x * 0.23 + ph) + 0.8 * Math.sin(x * 0.61 + ph * 2));
   // 1. 湖（壁・見える）
-  for (let x = 1; x < w - 1; x++) for (let y = 1; y < shore[x]; y++) K.wall(x, y, DECO.LAKE);
+  //   地図のふちまで水にする（2026-12-31）：ふちの 1 マスが家のままだと、そこから外へ、湖の向こうの家の壁が立っていた（kit の wall は、ふちを書けないので、じかに）
+  for (let x = 0; x < w; x++) for (let y = 0; y < shore[x]; y++) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = DECO.LAKE; }
   // 2. 砂浜（湖から 7〜9 マス）と、遊歩道（幅 2）
   const beach = ri(7, 9);
-  for (let x = 2; x < w - 2; x++) for (let y = shore[x]; y < shore[x] + beach; y++) K.carve(x, y, DECO.SAND);
   const walkY = lakeY + beach + 1;
+  for (let x = 2; x < w - 2; x++) for (let y = shore[x]; y < Math.max(shore[x] + beach, walkY); y++) K.carve(x, y, DECO.SAND);   // 砂浜は、遊歩道まで切れめなく（2026-12-31。前は、岸が奥へ引いた所に、厚さ 1〜2 マスの家の列が残っていた）
   K.rect(2, walkY, w - 4, 2, DECO.PAVE);
   // 3. 桟橋：湖へのびる板の道と、先の広い台
   const piers = [];

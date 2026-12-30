@@ -12,7 +12,7 @@ export const EXPLORE = {
     //   exit：倒すと、決まった場所に出口の階段が現れる（dungeon/explore/bossGate.js）。at：'stairs' もとの階段の場所・'throne' 玉座の前 ahead マス・{ x, y } そのマス／seat：玉座の無い階で、ボスが待っている場所／where：画面に出す場所の名前
     //   ボスのいないステージ（桃色の地下迷宮・東洋の町）には、無い（はじめから階段がある）
     meadow: {
-      boss: { exit: { at: 'stairs', where: '玉座のうしろ' } },
+      boss: { exit: { at: 'stairs', where: '玉座のうしろ', throne: true } },
       enemyLevelAdd: 4,          // 敵のレベル（ダンジョンより強い）
       //   2026-12-28：最後の階でボスを倒すことになったので、途中の階を、その分やさしくした（人数 3〜5・援軍 58 ターンごと・拘束の声で来にくい。docs/difficulty.md）
       dungeon: {
@@ -202,7 +202,7 @@ export const EXPLORE = {
     // ステージ 4：夢見の屋敷（2026-12-01。docs/new-stage4/plan.md）。6 階。部屋ごとに種類があり、棟（階のくじ）で出やすい部屋が変わる
     //   女の子はステージ 4 の 16 人（メイド長がボス）。屋敷ぜんたいのしくみ（おもてなし・決まり・巡回・鍵）は、あとで
     mansion: {
-      boss: { hpMul: 3, exit: { at: 'throne', ahead: 2, where: '主の間の玉座の前' } },
+      boss: { hpMul: 3, exit: { at: 'throne', ahead: 2, where: '主の間の玉座の前', throne: true } },
       enemyLevelAdd: 12,
       // 2026-12-04：屋敷は広いので、階段の場所が早く分かる（revealStairsTurns。ほかのステージは explore.revealStairsTurns）・長居の締めつけ（警告・敵がよく湧く・大物）が遅い（pressureMul 倍のターン）
       //   段階的に出す（floorWaves）：強敵が入ってくるのも遅い
@@ -273,7 +273,7 @@ export const EXPLORE = {
       }
     },
     brothel: {
-      boss: { hpMul: 1.2, guards: 1, maxEnemies: 3, exit: { at: 'throne', ahead: 2, where: '玉座の前' } },   // まわりの子が強いので、少なめ
+      boss: { hpMul: 1.2, guards: 1, maxEnemies: 3, exit: { at: 'throne', ahead: 2, where: '玉座の前', throne: true } },   // まわりの子が強いので、少なめ
       enemyLevelAdd: 15,
       // よく出る子：結界を張る強敵・メイド・バニー・サキュバス（重み ×mul）
       spawnBias: {
@@ -366,7 +366,7 @@ export const EXPLORE = {
         // 薬屋通り：大通りと細い路地。店の中に入れる。いちばん大きな建物は診療所
         apothecary: { weight: 1, label: '薬屋通り', icon: '⚕', color: '#c8e0ff',
           desc: '路地が入り組む。店の中を抜けられる',
-          apothecary: { laneGap: [8, 12], backLane: 0.55, shops: [6, 9], racks: [6, 9] },
+          apothecary: { laneGap: [8, 12], backLane: 0.55, shops: [6, 9], racks: [6, 9], yard: 0.85, yardW: [9, 11], yardH: [7, 8] },   // yard（2026-12-31）：薬草を干す広場のある割合と広さ（櫓や台は、ここに建つ）
           dungeon: { width: 66, height: 44 } },
         // 夜桜の舞台：桜の公園。真ん中に舞台と灯籠の輪。花びらの小道・池と橋。夜なので、見通しが短い
         sakura: { weight: 1, label: '夜桜の舞台', icon: '❀', color: '#ff9ad0',
@@ -480,6 +480,14 @@ export const EXPLORE = {
         wait: 4,                  // 向こう岸へ渡る・遠くへ行くと、このターンで閉じる
         rest: 2,                  // 次の花が咲くまでの休み（ふだんの蜜室は 8）
         again: 6                  // つぼみを叩かれた・花の外へ押し出された子が、もう一度咲かせるまで
+      },
+      // 組み合わせ「重ね看板」（battle/combatLagoonDuo.js・docs/new-girls-3/combos.md）。どれも仮
+      duet: {
+        range: 5,                 // 主人公からこのマス数までに、組の子がそろっていると、予告する
+        chance: 0.5,              // そろっているとき、1 ターンごとに予告する見こみ
+        steps: 2,                 // まだ届かない子が、始まる番に駆けよる歩数
+        rest: 6,                  // 次の重ね看板まで（階のだれでも）
+        dressN: 3                 // 「おめかしして、ご乗船」で、おめかしする人数
       },
       randomTerrains: true,
       terrains: {

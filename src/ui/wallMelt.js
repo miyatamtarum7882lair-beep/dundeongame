@@ -6,11 +6,15 @@
 //   2D で描く背の高い物（肖像画の壁・鏡・蔦の帳・フェンス）は、同じ式の meltAt を、その物のまん中で 1 回だけ使う。桜・灯籠・鳥居・社は、ui/meltLayer.js
 //
 //   穴：{ x, y, rx, ry（画面の論理の座標。寄りの前）, y0, rows（効く行：y0 より手前へ rows 行。はしの 1 行は、なめらかに）, k（強さ 0〜1）, kind（0 壁・木・建物、1 台・置き物、2 どれでも、3 薄い壁だけ）}
-//   面の種類：0 壁・木・建物、THIN 薄い壁（すぐ裏に床がある。壁の穴も受ける）、1 台・置き物
+//   面の種類：0 壁・木・建物、THIN 薄い壁（すぐ裏に床がある。壁の穴も受ける）、1 台・置き物、topKind(高さ) 高い床・段・橋
+//   2026-12-31：高い床・段・橋には、上の面の高さも持たせる。体の穴（種類 2）は、その子の立つ高さ（lv）より上の面だけにあく
+//     （前は、立っている台の、同じ高さの床にもあいて、足もとに灰色の半円ができていた）
 import { HOLES, HOLE_IN, glHoles } from './glScene.js';
 import { clamp01 } from '../core/util.js';
 
 export const THIN = 0.25;   // 薄い壁（面の種類）
+/** 高い床・段・橋の、面の種類：台（1）に、上の面の高さ（段の数）を足したもの */
+export const topKind = (top) => 1 + (Math.max(0, top) + 0.5) / 64;
 
 /** 穴の大きさ（主人公の足もとの大きさを 1 とした、ワールドの量） */
 export const MELT = {
@@ -28,13 +32,15 @@ export function meltBegin(holes, { gpu = true, fog } = {}) {
   if (gpu) glHoles(M.holes, fog);
 }
 
-/** 穴を 1 つ作る。at：足もとの画面の点 { x, y, s }・row：足もとの行（歩いているあいだは小数） */
-export function meltHole(spec, at, row, kind, k = 1) {
-  return { x: at.x, y: at.y - spec.up * at.s, rx: spec.rx * at.s, ry: spec.ry * at.s, y0: row, rows: spec.rows, k: spec.k * k, kind };
+/** 穴を 1 つ作る。at：足もとの画面の点 { x, y, s }・row：足もとの行（歩いているあいだは小数）・lv：足もとの高さ（段の数。高低差の無い階は null） */
+export function meltHole(spec, at, row, kind, k = 1, lv = null) {
+  return { x: at.x, y: at.y - spec.up * at.s, rx: spec.rx * at.s, ry: spec.ry * at.s, y0: row, rows: spec.rows, k: spec.k * k, kind, ...(lv != null ? { lv } : {}) };
 }
 
+/** 高い床・段・橋の上の面が、穴の主の足もとより、どれだけ上にあるか（0〜1。1 段で 1） */
+const above = (h, kind) => (h.kind === 2 && kind > 1.002 ? clamp01((kind - 1) * 64 - 0.5 - (h.lv ?? 0)) : 1);
 /** その行・その種類の面に、穴がどれだけ効くか（0〜1） */
-const holeOn = (h, row, kind) => ((h.kind < 1.5 ? Math.abs(h.kind - kind) > 0.5 : h.kind > 2.5 && (kind < 0.1 || kind > 0.5)) ? 0 : clamp01(row - h.y0) * clamp01(h.y0 + h.rows + 1 - row));
+const holeOn = (h, row, kind) => ((h.kind < 1.5 ? Math.abs(h.kind - kind) > 0.5 : h.kind > 2.5 && (kind < 0.1 || kind > 0.5)) ? 0 : clamp01(row - h.y0) * clamp01(h.y0 + h.rows + 1 - row) * above(h, kind));
 /** 穴 1 つが、その点・その行の面を、どれだけ残すか（0〜1）。ui/glScene.js のシェーダーと同じ式 */
 export function holeKeep(h, x, y, row, kind) {
   const r = holeOn(h, row, kind);

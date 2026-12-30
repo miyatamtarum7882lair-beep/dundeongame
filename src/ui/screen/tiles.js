@@ -149,7 +149,7 @@ export function createTileMarks({ B, save, combat, exploration, battleFx, clock,
     }
     let label = '';
     let color = '#ffd6ec';
-    if (self) label = exploration.onStairs ? `階段を${stairsVerb(save.currentRun?.stageId)}` : '足踏み';
+    if (self) label = exploration.onStairs && exploration.exitWord ? exploration.exitWord : exploration.onStairs ? `階段を${stairsVerb(save.currentRun?.stageId)}` : '足踏み';
     else if (unit?.kind === 'enemy') {
       label = combat.gaze.locked && combat.gaze.target === unit ? '目が離せない……' : d === 1 ? `${unit.name}（なぞって攻撃）` : `${unit.name}に近づく`;   // 2026-12-06：だれを選んでいるか、名前で
       color = PINK_HOVER;
@@ -157,6 +157,7 @@ export function createTileMarks({ B, save, combat, exploration, battleFx, clock,
       drawTargetMark(g, unit);
     }
     else if (unit?.kind === 'npc') { label = d === 1 ? '話す' : '話しに行く'; color = '#ffd36b'; }
+    else if (unit?.prop?.haven) { label = unit.name; color = '#ffd36b'; }   // セーフティルームの置き物（2026-12-30）
     else if (pv.kind === 'none') { label = '行けない'; color = '#b9a7c8'; }
     else if (exploration.travel && exploration.travel.tx === tile.tx && exploration.travel.ty === tile.ty) label = '移動中';
     else if (!exploration.base && pv.kind === 'walk' && pv.plan.path.length - d >= B.explore.walk.detour) label = `遠回り（${pv.plan.path.length} 歩）`;
@@ -213,6 +214,7 @@ export function createTileMarks({ B, save, combat, exploration, battleFx, clock,
       f.fillStyle = '#ffd6ec';
       for (const t of path) {
         if (viewZoom.hiddenAt?.(t.x, t.y)) continue;
+        if (exploration.baseRoom === 'gallery' && exploration.base && [1, 2].some((n) => exploration.unitAt(t.x, t.y + n)?.kind === 'statue')) continue;   // 立ち姿のうしろの通路：体や顔の上に、点が浮いていた（2026-12-31）
         const s = battleFx.toScreenRaw(t.x * T, t.y * T);
         const q = viewZoom.liftedAt(s.x + T / 2, s.y + T / 2, combat.liftOf({ tx: t.x, ty: t.y }));
         const k = viewZoom.scaleAt({ x: s.x + T / 2, y: s.y + T / 2 }) * viewZoom.k;

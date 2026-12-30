@@ -25,7 +25,7 @@ function fake2D(canvas) {
   const g = {
     canvas, drawn: 0, m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, globalAlpha: 1, globalCompositeOperation: 'source-over', shadowColor: 'rgba(0, 0, 0, 0)', filter: 'none', imageSmoothingEnabled: false,
     getTransform() { return { ...this.m }; }, setTransform() {},
-    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), measureText: () => ({ width: 1 })
+    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, measureText: () => ({ width: 1 })
   };
   for (const k of ['save', 'restore', 'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'quadraticCurveTo', 'bezierCurveTo', 'translate', 'scale', 'rotate', 'transform', 'clip', 'setLineDash', 'putImageData']) g[k] = () => {};
   for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText']) g[k] = () => { g.drawn += 1; };
@@ -109,13 +109,17 @@ assert.deepEqual(tint01('rgba(255,0,51,0.5)', 0.5), [1, 0, 0.2, 0.25]);
   const look = REALISM({ stageId: 'dungeon', terrain: 'stone' });
   const draw = (x, y, time) => faces(() => drawPitGL(P(600), 500, 300, T, 14, { water: { look, x, y, time }, noClip: true }, 1));
   const first = draw(0, 0, 0);
-  assert.ok(first.list.length >= 6, '3 色のぼかし 2 枚・ゆらめき・陰り');
+  assert.ok(first.list.length >= 3, '深さの濃淡 1 枚と、光の網 2 枚');
   const n = uploads;
   for (let k = 0; k < 60; k++) {
     const { list } = draw(k % 7, k % 5, k * 0.37);
     for (const f of list) assert.ok(f.x0 >= 500 - 1e-3 && f.x1 <= 500 + T + 1e-3 && f.y0 >= 314 - 1e-3 && f.y1 <= 314 + T + 1e-3, `水のゆらめきが、マスの外へ出た ${box(f)}`);
-    for (const f of list) assert.ok(f.u.every((u) => u >= -1e-3 && u <= 64 + 1e-3), '絵の外を読まない');
+    for (const f of list) assert.ok([...f.u, ...f.v].every((u) => u >= -1e-3 && u <= 320 + 1e-3), '絵の外を読まない');
   }
+  // 2026-12-31：となりのマスと、濃淡も光の網もつながる（前は、マスごとに同じ絵で、敷石に見えた）
+  const a = draw(2, 3, 1.7).list, b = draw(3, 3, 1.7).list, corner = (f, right) => f.col.slice(0, 3).map((v) => +v.toFixed(4)).join();
+  assert.ok(a.length === b.length && corner(a[0]) !== corner(b[0]), '濃淡は、場所で変わる');
+  for (const k of [1, 2]) assert.ok(Math.abs(((a[k].u[1] - b[k].u[0]) % 256 + 256) % 256) < 1e-2 || Math.abs(((a[k].u[1] - b[k].u[0]) % 256 + 256) % 256 - 256) < 1e-2, '光の網が、となりへつながる');
   assert.equal(uploads, n, '水は動いても、絵を送り直さない');
 }
 

@@ -150,7 +150,7 @@ function dormWallFace(T, WH, v) {
       g.beginPath(); g.moveTo(wx + ww + 4, wy - 4); g.lineTo(wx + ww - 12, wy - 4); g.quadraticCurveTo(wx + ww - 2, wy + wh * 0.5, wx + ww - 6, wy + wh + 4); g.lineTo(wx + ww + 4, wy + wh + 4); g.closePath(); g.fill();
       g.fillStyle = '#ff8ac0';
       g.fillRect(wx - 5, wy - 7, ww + 10, 5);
-    } else {
+    } else if (v === 2) {
       // 写真とメモを留めた板（コルク）
       const bx = 12, by = top + 6, bw = T - 24, bh = 50;
       g.fillStyle = '#8a5e40';
@@ -188,8 +188,8 @@ function dormCap(T) {
     g.fillRect(0, T - 4, T, 3);
   });
 }
-export function dormWallArt(T, WH, x, y) {
-  return { face: dormWallFace(T, WH, (x + y * 2) % 3), cap: dormCap(T) };
+export function dormWallArt(T, WH, x, y, bare = 0) {
+  return { face: dormWallFace(T, WH, bare ? 3 : (x + y * 2) % 3), cap: dormCap(T) };
 }
 
 // ---------------- 二段ベッド（立体）----------------

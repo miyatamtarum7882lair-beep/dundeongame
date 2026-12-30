@@ -132,12 +132,12 @@ export const bosomMech = {
 export const bosomMikoKit = {
   id: ID,
   skillHit(e, pl) {
-    if (pl.skillId === 'bmBosom') this.bosomStart(e);
-    if (pl.skillId === 'bmBig') this.bosomMelt(e, kitOf(this, ID).bigMelt ?? 1);   // ありがたい抱擁：すぐ 1 つ溶かす
+    if (pl.skillId === 'bmkBosom') this.bosomStart(e);
+    if (pl.skillId === 'bmkBig') this.bosomMelt(e, kitOf(this, ID).bigMelt ?? 1);   // ありがたい抱擁：すぐ 1 つ溶かす
   },
   /** 誘い：受けると、すぐ 2 つ溶ける。断ると、胸もとを閉じて、目をそらす */
   choice(e, skillId, answer) {
-    if (skillId !== 'bmAsk') return;
+    if (skillId !== 'bmkAsk') return;
     if (answer === 'accept' || answer === 'timeout') {
       const n = kitOf(this, ID).askMelt ?? 2;
       if (this.bosomMelt(e, n)) log(this, `自分から、懐の奥へ入った（すぐ、ノードが ${n} つ溶ける）`);
@@ -156,9 +156,9 @@ export const bosomMikoKit = {
     const on = Boolean(st?.active);
     const blocked = !on && !free(this);
     for (const a of actions) {
-      if (a.skillId === 'bmBosom') a.weight = on || blocked || (st && !mine) ? 0 : a.weight * (dist <= 1 ? 7 : 2);   // 抱いていなければ、まず抱き入れる
-      if (a.skillId === 'bmBig') a.weight *= blocked || (st && !mine) ? 0 : on ? 2 : 1.2;
-      if (a.skillId === 'bmAsk') a.weight *= blocked || (st && !mine) ? 0.3 : on ? 2 : 0.8;
+      if (a.skillId === 'bmkBosom') a.weight = on || blocked || (st && !mine) ? 0 : a.weight * (dist <= 1 ? 7 : 2);   // 抱いていなければ、まず抱き入れる
+      if (a.skillId === 'bmkBig') a.weight *= blocked || (st && !mine) ? 0 : on ? 2 : 1.2;
+      if (a.skillId === 'bmkAsk') a.weight *= blocked || (st && !mine) ? 0.3 : on ? 2 : 0.8;
     }
   }
 };

@@ -44,7 +44,7 @@ export function clickedTile(ev) {
 Object.assign(input.gesture, { flickPx: B.aim?.flickPx ?? 26, padPx: B.aim?.padPx ?? 0 });   // padPx（2026-12-21）：押した所の 3×3 のます目で、攻撃の向きを決める
 
 // マップの上に描くもの（ui/worldOverlays.js）
-export const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => app.titleActive, unitView: (u) => dungeonView.viewFor(u), cutBody: (g, area) => spriteClear.hole(g, area) });
+export const world = createWorldOverlays({ B, save, combat, exploration, battleFx, clock, isTitle: () => app.titleActive, unitView: (u) => dungeonView.viewFor(u), cutBody: (g, area) => spriteClear.hole(g, area), behind: (g, area, row, draw) => spriteClear.behind(g, area, row, draw) });
 
 // 左上の HUD の枠（スキル・アイテム・レリック。ui/hudSlots.js）
 export const hud = createHudSlots({ B, save, combat, clock, input, isTitle: () => app.titleActive, atBase, onHover: () => audio.playSE('uiHover') });

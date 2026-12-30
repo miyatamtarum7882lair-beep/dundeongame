@@ -30,6 +30,19 @@ export function canStep(isWalkable, x, y, dx, dy) {
   return true;
 }
 
+/**
+ * 押された・引かれた 1 歩（2026-12-31）：(dx, dy) へ。斜めの先へ行けないときは、横か縦だけ（壁に沿ってすべる）。壁の角は、すり抜けない
+ * @param {(x: number, y: number) => boolean} isWalkable 壁かどうか（角を見る）
+ * @param {(x: number, y: number) => boolean} free 着くマスに、立てるか（ほかの子・段差）
+ * @returns {{ x: number, y: number } | null}
+ */
+export function slideStep(isWalkable, free, x, y, dx, dy) {
+  for (const [sx, sy] of dx && dy ? [[dx, dy], [dx, 0], [0, dy]] : [[dx, dy]]) {
+    if (canStep(isWalkable, x, y, sx, sy) && free(x + sx, y + sy)) return { x: x + sx, y: y + sy };
+  }
+  return null;
+}
+
 // (sx, sy) からの歩数。行けない場所は -1
 export function bfsDistances(w, h, isWalkable, sx, sy) {
   const dist = new Int16Array(w * h).fill(-1);

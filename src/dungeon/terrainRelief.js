@@ -16,10 +16,11 @@ import { raiseTallHalls, findAmbushes } from './relief/halls.js';
 /**
  * @returns {{ height: Int8Array|null, daises: Array, hollows: Array, ambushes: Array, stairMeta: Map, used: Uint8Array }}
  *   onlyStructures：大きな立体構造だけ（屋敷：部屋の置き物より先に。used は置き物を避ける印）
+ *   keep：建ててはいけない四角 [{ x0, y0, x1, y1 }, …]（ボスの玉座のまわり。2026-12-31）
  *   stairMeta：段・梯子の向きと高さ（ほかの呼び出しと、まとめて持つときに渡す）
  */
-export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', terrain = null, baseHeight = null, onlyBasement = false, forceBasement = false, onlyStructures = false, stairMeta = null }) {
-  const F = { w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId, terrain, baseHeight, onlyBasement, forceBasement, onlyStructures, stairMeta };
+export function addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId = 'dungeon', terrain = null, baseHeight = null, onlyBasement = false, forceBasement = false, onlyStructures = false, stairMeta = null, keep = null }) {
+  const F = { w, h, tiles, deco, rooms, start, stairs, rnd, ri, R, stageId, terrain, baseHeight, onlyBasement, forceBasement, onlyStructures, stairMeta, keep };
   { const done = reliefKit(F); if (done) return done; }   // 材料をそろえる：高さの地図・使った所の印・建てられる床か
   { const done = digUnderground(F); if (done) return done; }   // 地下：地下水路・貯水槽・地下室
   structureKit(F);   // 立体構造の道具：場所えらび・階段・梯子・高さの四角

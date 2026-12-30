@@ -3,7 +3,7 @@
 import { stageCfg } from '../../data/stages.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { ADVENTURERS, pickAdventurer } from '../../data/adventurers.js';
-import { pick as pickLine } from '../../core/util.js';
+import { pick as pickLine, shuffle } from '../../core/util.js';
 import { chebyshev, bfsDistances } from '../gridMath.js';
 import { pickTerrain } from '../meadowTerrains.js';
 import { TILE, DECO } from '../tiles.js';
@@ -47,7 +47,7 @@ export const stageRuleMethods = {
     }
     // 囚われの客の間：接客中の部屋で、冒険者（NPC）が吸われている。助けると、お礼
     if (V.captives) {
-      const busy = Object.entries(G.kinds).filter(([, k]) => k === 'busy').map(([i]) => +i).sort(() => Math.random() - 0.5);
+      const busy = shuffle(Object.entries(G.kinds).filter(([, k]) => k === 'busy').map(([i]) => +i), Math.random);
       let n = V.captives[0] + Math.floor(Math.random() * (V.captives[1] - V.captives[0] + 1));
       const used = new Set(this.units.filter((u) => u.kind === 'adventurer').map((u) => u.speciesId));
       for (const idx of busy) {

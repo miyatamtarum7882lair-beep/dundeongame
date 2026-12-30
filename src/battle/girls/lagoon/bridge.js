@@ -18,7 +18,7 @@ const clearToHero = (c, e) => clearTo(c, e, heroOf(c).tx, heroOf(c).ty);
 export const callable = (c, u) => !u.shore && !engaged(c, u);
 
 const yes = (answer) => answer === 'accept' || answer === 'timeout';
-const onHero = (c, k) => k.tiles.some((t) => t.x === heroOf(c).tx && t.y === heroOf(c).ty);
+const onHero = (c, k) => k.hit ?? k.tiles.some((t) => t.x === heroOf(c).tx && t.y === heroOf(c).ty);   // hit：弾けたときに決まった当たり（signature/strikes.js の fireStrike）
 /** 光った列を、まっすぐ駆けて行ける、いちばん先のマス（主人公・ほかの子・置き物があれば、その手前） */
 function dashEnd(c, e, tiles) {
   const { map, walk } = c.exp;
@@ -205,7 +205,7 @@ export const powderImpKit = {
 // ---------------- 10 渡し場の船長：合図で、みんなが詰めよる。捕まえると、舟が着く ----------------
 const FC = 'ferryCaptain';
 /** 合図の届く子：同じ島と、橋の上の子（水の都のほかの地図では、まわりの子） */
-const crew = (c, e) => {
+export const crew = (c, e) => {
   const map = c.exp.map, here = isleAt(map, e.tx, e.ty);
   return c.exp.units.filter((u) => {
     if (u === e || !callable(c, u) || chebyshev(u.tx, u.ty, e.tx, e.ty) > kitOf(c, FC).callR) return false;
@@ -213,9 +213,11 @@ const crew = (c, e) => {
     return at === here || at === 0 || here === 0;
   });
 };
-const callCrew = (c, e, steps) => {
+/** 合図の届く子が、steps 歩ずつ詰めよる。most：近い順に、何人まで。戻り値：動いた人数 */
+export const callCrew = (c, e, steps, most = Infinity) => {
   let n = 0;
-  for (const u of crew(c, e)) {
+  for (const u of crew(c, e).sort((a, b) => distTo(c, a) - distTo(c, b))) {
+    if (n >= most) break;
     let moved = false;
     for (let k = 0; k < steps && distTo(c, u) > 1; k++) moved = c.exp.stepToward(u) || moved;
     if (moved) { u.noticed = true; n += 1; }
@@ -264,7 +266,7 @@ export const ferryCaptainKit = {
 // ---------------- 12 花束のバニー：進む先に、リボンを張る ----------------
 const WB = 'wrapBunny';
 /** 主人公の進む先を横切る帯。k 本目は、2 マスずつ先 */
-function ribbonLine(c, k) {
+export function ribbonLine(c, k) {
   const map = c.exp.map, h = heroOf(c), d0 = heroDir(h), run = (d, n) => rayDir(map, h.tx, h.ty, d, n).filter((t) => map.isWalkable(t.x, t.y));
   const d = d0.dx && d0.dy ? [{ dx: d0.dx, dy: 0 }, { dx: 0, dy: d0.dy }].sort((a, b) => run(b, 5).length - run(a, 5).length)[0] : d0;   // ななめを向いているときは、床が長く続く方
   const far = kitOf(c, WB).ribbonAhead - (d.dy > 0 ? 1 : 0) + 2 * k, way = run(d, far), at = way[far - 1] ?? way[way.length - 1];   // 手前へ歩いているときは、1 マス近く（画面の下の外に、張らない）
@@ -349,10 +351,11 @@ const FW = 'flowerWolf';
 export const flowerWolfKit = {
   id: FW,
   sigRange(_e, skillId) { return skillId === 'fwfSig' ? kitOf(this, FW).leapLen : undefined; },
-  /** 主人公が濃くなっていると、もう 1 マス進む */
+  /** 主人公が濃くなっている・匂いがついていると、もう 1 マス進む */
   act(e) {
     const C = kitOf(this, FW);
-    if (busy(this) || !e.noticed || (this.save.currentRun.expDensity ?? 0) < C.keenDensity || distTo(this, e) <= 2) return false;
+    const keen = (this.save.currentRun.expDensity ?? 0) >= C.keenDensity || (e.keenUntil ?? -1) >= turnOf(this);   // keenUntil：花まりが当たって、匂いがついた（shots.js）
+    if (busy(this) || !e.noticed || !keen || distTo(this, e) <= 2) return false;
     if (!e.keen) { e.keen = true; say(this, e, 'sniff'); }
     for (let k = 0; k < C.keenSteps && distTo(this, e) > 2; k++) this.exp.stepToward(e);
     return false;

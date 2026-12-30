@@ -17,6 +17,7 @@
 // 立て方（MAPS の plans。上から順に、合う部屋で試す）
 //   aisle 長い向きに 2 列（step：間隔・inset：壁からのすき間）・line まん中に 1 列・ring まん中を囲む・corners 四すみ・grid 碁盤の目・
 //   gate 道をまたぐ 1 対（on の飾りの道に）・scatter ばらばら（n 本まで）・edge 床の種類（on）のふち
+//   off：この床には立てない（マップの項目。plans とならべて書く）・vertical：aisle を、いつも南北に（奥の祭壇や玉座へ続く並び）
 //   p：この立て方をする割合・min：[部屋の幅, 奥行き]・max：1 つの階で何か所まで・on：この飾りの床にだけ・link：柱のあいだに渡す・style：別の形（STYLES の名前）
 //   portal … 壁から壁へ渡すアーチ（通路・部屋の入口。歩ける所はふさがない）：{ style, p 割合, gap 次までの間隔, wide 幅の上限 }
 
@@ -92,7 +93,7 @@ export const COLUMN_STYLES = {
   // ---------------- 花ひらく水の都 ----------------
   moonWhite: { mat: 'flute', form: 'round', r: 13, H: 156, c: '#dfe2f4', l: '#ffffff', d: '#8d90b8', a: '#ffb3d6', b: '#eef0fc', base: 'plinth', cap: 'scroll', over: ['ribbon'], link: { kind: 'garland', h: 42, t: 5 } },
   lilyBower: { mat: 'marble', form: 'round', r: 10, H: 142, c: '#eceaf8', l: '#ffffff', d: '#9a97bf', a: '#ff9fcb', b: '#f6f4ff', base: 'round', cap: 'lotus', over: ['vine'], link: { kind: 'pergola', h: 36, t: 7 } },
-  waterLamp: { mat: 'iron', form: 'round', r: 6, H: 112, c: '#c9cdea', l: '#ffffff', d: '#6a6e98', a: '#ffc7de', base: 'round', cap: 'ball', lamp: '255,226,206' },
+  waterLamp: { mat: 'iron', form: 'round', r: 6, H: 112, c: '#c9cdea', l: '#ffffff', d: '#6a6e98', a: '#ffc7de', base: 'round', cap: 'ball', lamp: '255,226,206', lampCap: '#d9b866' },
   boatMast: { mat: 'timber', form: 'round', r: 8, H: 168, c: '#c9a98a', l: '#f0d8bc', d: '#6b4c36', a: '#ffb3d2', base: 'none', cap: 'ball', over: ['ribbon'], lamp: '255,214,176', link: { kind: 'rope', h: 40, t: 2 } }
 };
 
@@ -112,7 +113,7 @@ export const COLUMN_MAPS = {
   'meadow:forest': { style: 'greatTree', plans: [{ k: 'corners', min: [7, 7], p: 0.7, link: true }], portal: { style: 'greatTree', p: 0.5, gap: 8, wide: 3 } },
   'meadow:riverside': { style: 'mossRuin', plans: [{ k: 'aisle', min: [13, 9], step: 4, inset: 2, link: true, p: 0.5, max: 2 }, { k: 'scatter', min: [9, 7], n: 3, p: 0.6 }, { k: 'edge', on: ['PATH'], by: ['WATER'], step: 3, style: 'mooring', link: true, max: 6 }] },
   'meadow:flowerField': { style: 'pergola', plans: [{ k: 'gate', on: ['PATH'], step: 3, link: true, max: 7 }, { k: 'aisle', min: [15, 11], step: 3, inset: 3, link: true, p: 0.55, max: 2 }, { k: 'ring', min: [11, 9], step: 3, inset: 3, link: true, p: 0.5, max: 2 }] },
-  'meadow:boss': { style: 'roseTemple', plans: [{ k: 'ring', min: [18, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'aisle', min: [14, 7], step: 4, inset: 1, link: true, p: 1 }] },
+  'meadow:boss': { style: 'roseTemple', off: ['PATH'], plans: [{ k: 'ring', min: [18, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'aisle', min: [14, 7], step: 4, inset: 1, link: true, p: 1 }] },
   // ステージ 3：広場＝広告塔と、ネオンの門／クラブ＝ネオンの塔と照明の骨組み／雨の裏通り＝高架の橋脚と配管／酒場＝木の柱と梁／貧民街＝足場の鉄パイプ／カジノ＝赤い大理石と金
   'district:plaza': { style: 'adPillar', plans: [{ k: 'ring', min: [20, 14], step: 7, inset: 3, p: 1 }, { k: 'corners', min: [11, 9], p: 0.6 }], portal: { style: 'streetGate', p: 0.6, gap: 10, wide: 5 } },
   'district:club': { style: 'clubTower', plans: [{ k: 'grid', on: ['CLUB'], step: 6, link: true, max: 14 }, { k: 'edge', on: ['DANCE'], by: ['CLUB'], step: 4, link: true, max: 12 }] },
@@ -137,7 +138,7 @@ export const COLUMN_MAPS = {
   'mansion:portrait': { style: 'darkMarble', plans: [{ k: 'aisle', min: [13, 8], step: 4, inset: 2, link: true, p: 0.9 }], portal: hallArch('darkMarble') },
   'mansion:clock': { style: 'clockwork', plans: [{ k: 'ring', min: [9, 9], step: 4, inset: 2, link: true, p: 0.8 }], portal: hallArch('clockwork') },
   'mansion:dining': { style: 'banquet', plans: [{ k: 'aisle', min: [13, 9], step: 4, inset: 1, link: true, p: 0.9 }], portal: hallArch('banquet') },
-  'mansion:throne': { style: 'heartThrone', plans: [{ k: 'aisle', min: [14, 11], step: 4, inset: 2, link: true, p: 1 }, { k: 'corners', min: [8, 7], p: 0.4 }], portal: hallArch('heartThrone') },
+  'mansion:throne': { style: 'heartThrone', plans: [{ k: 'aisle', min: [14, 11], step: 4, inset: 2, link: true, p: 1, vertical: true }, { k: 'corners', min: [8, 7], p: 0.4 }], portal: hallArch('heartThrone') },
   // ステージ 5：前からあった 1 マスの壁の柱（角ばった箱）を、マップごとの柱に（pillars）。列になっている所は、アーチや垂れ幕でつなぐ
   'brothel:gate': { style: 'gatePier', plans: [{ k: 'aisle', min: [10, 8], step: 4, inset: 2, link: true, p: 0.8 }, { k: 'corners', min: [8, 7], p: 0.5 }], pillars: true },
   'brothel:servants': { style: 'servantPost', plans: [{ k: 'corners', min: [8, 7], p: 0.4 }], pillars: true, portal: hallArch('servantPost') },
@@ -148,7 +149,7 @@ export const COLUMN_MAPS = {
   'brothel:overlook': { style: 'balconyGothic', plans: [{ k: 'aisle', min: [9, 8], step: 4, inset: 2, link: true, p: 0.5 }], pillars: true, portal: hallArch('balconyGothic') },
   'brothel:corridor': { style: 'velvet', plans: [{ k: 'corners', min: [9, 7], p: 0.5 }], pillars: true, portal: hallArch('velvet') },
   'brothel:mirrorHall': { style: 'mirrorCol', plans: [{ k: 'aisle', min: [9, 8], step: 4, inset: 2, link: true, p: 0.9 }, { k: 'corners', min: [8, 6], p: 0.7 }, { k: 'line', min: [7, 5], step: 4, link: true, p: 0.6 }], pillars: true, portal: hallArch('mirrorCol') },
-  'brothel:throne': { style: 'queen', plans: [{ k: 'aisle', min: [14, 9], step: 4, inset: 2, link: true, p: 1 }, { k: 'corners', min: [8, 7], p: 0.5 }], pillars: true, portal: hallArch('queen') },
+  'brothel:throne': { style: 'queen', plans: [{ k: 'aisle', min: [14, 9], step: 4, inset: 2, link: true, p: 1, vertical: true }, { k: 'corners', min: [8, 7], p: 0.5 }], pillars: true, portal: hallArch('queen') },
   // 東洋の町：温泉街＝湯屋の軒を支える丸太／旅籠＝檜の柱と欄間／薬屋の路地＝薬草を干す綱／桜＝朱の鳥居の並ぶ参道／湖畔＝もやい杭と綱／楼閣＝朱の円柱
   'east:onsen': { style: 'bathLog', plans: [{ k: 'edge', on: ['PAVE'], by: ['ONSEN'], step: 4, link: true, max: 12 }, { k: 'scatter', min: [15, 12], n: 2, p: 0.8, style: 'stoneLamp' }] },
   'east:inn': { style: 'hinoki', plans: [{ k: 'line', min: [6, 5], step: 3, link: true, p: 0.5 }, { k: 'edge', on: ['PLANK'], by: ['GRAVEL'], step: 4, link: true, max: 12 }] },
@@ -164,7 +165,7 @@ export const COLUMN_MAPS = {
   'academy:canteen': { style: 'cafePole', plans: [{ k: 'grid', on: ['TILEF'], step: 5, link: true, max: 14 }] },
   'academy:bookMusic': { style: 'reading', plans: [{ k: 'grid', on: ['REDCARPET'], step: 5, link: true, max: 14 }, { k: 'corners', min: [12, 9], p: 0.6 }] },
   'academy:dormShrine': { style: 'shrineRow', plans: [{ k: 'gate', on: ['PAVE', 'GRAVEL'], step: 3, link: true, max: 8 }, { k: 'grid', on: ['HALLWAY'], step: 5, max: 6, style: 'schoolPier' }] },
-  'academy:councilRoom': { style: 'council', plans: [{ k: 'aisle', min: [20, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'gate', on: ['REDCARPET'], step: 4, link: true, max: 6 }, { k: 'grid', on: ['HALLWAY'], step: 6, max: 6 }] },
+  'academy:councilRoom': { style: 'council', plans: [{ k: 'aisle', min: [20, 10], step: 4.4, inset: 2, link: true, p: 1 }, { k: 'gate', on: ['REDCARPET'], step: 4, link: true, max: 6 }, { k: 'grid', on: ['HALLWAY'], step: 6, max: 6 }] },
   // 花ひらく水の都：睡蓮の庭＝花の棚の東屋／市場・家並み＝街灯／噴水の宮＝白い柱の並び／温室＝鉄の柱と蔓／舟の宿＝帆柱と灯りの綱／水殿＝前庭の白い柱
   'lagoon:lilyGarden': { style: 'lilyBower', plans: [{ k: 'gate', on: ['MARBLE'], step: 5, link: true, max: 5 }] },
   'lagoon:floatMarket': { style: 'waterLamp', plans: [{ k: 'grid', on: ['PAVE'], step: 5, max: 6 }] },

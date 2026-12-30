@@ -3,8 +3,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { B } from '../src/data/balance.js';
-import { AMB_FILES, AMB_FROM, AMBIENCE, ambienceOf } from '../src/data/ambience.js';
-import { ambienceSpots, bedPlace, shotPlace } from '../src/dungeon/ambienceSpots.js';
+import { AMB_FILES, AMB_FROM, AMBIENCE, GATE_AMB, UNDER_AMB, ambienceOf } from '../src/data/ambience.js';
+import { STAGES } from '../src/data/stages.js';
+import { HAVENS } from '../src/data/havens.js';
+import { UG_KINDS } from '../src/data/undergroundKinds.js';
+import { ambienceSpots, bedPlace, deepK, gateNear, gatePlace, shotPlace } from '../src/dungeon/ambienceSpots.js';
 import { DECO, TILE } from '../src/dungeon/tiles.js';
 import { ATMOS } from '../src/data/atmosphere.js';
 import { SE_TABLE } from '../src/data/seTable.js';
@@ -67,7 +70,7 @@ for (const [st, maps] of Object.entries(AMBIENCE)) {
 assert.deepEqual(names.filter((n) => !used.has(n)), [], '使っていない録音が無い');
 
 // 昼と夜：ステージ 2 は、西日の 1 階は鳥、月夜の 4 階は虫
-const mapOf = (st, id) => (st === 'isle' ? { look: 'isle' } : st === 'mansion' ? { mansionLook: id } : st === 'brothel' ? { castleLook: id } : { stageId: st, terrain: id });
+const mapOf = (st, id) => (st === 'isle' ? (id === 'gallery' ? { camp: {} } : { look: 'isle' }) : st === 'mansion' ? { mansionLook: id } : st === 'brothel' ? { castleLook: id } : { stageId: st, terrain: id });
 const day = new Set(), night = new Set();
 for (const st of Object.keys(ATMOS)) for (const id of Object.keys(ATMOS[st])) for (let fl = 1; fl <= 5; fl++) { const a = ambienceOf(mapOf(st, id), fl); assert.ok(a?.beds.length, `${st}/${id} の ${fl} 階で鳴る`); assert.ok(a.key.startsWith(`${st}:${id}`)); (a.key.endsWith(':day') ? day : night).add(a.key); }
 const ids = (st, id, fl) => ambienceOf(mapOf(st, id), fl).beds.map((b) => b.id);
@@ -147,8 +150,8 @@ const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve()
   for (const [id, F] of Object.entries(AMB_FROM)) {
     assert.ok(AMB_FILES[id], `${id}：録音の名前`);
     for (const d of F.of ?? []) assert.ok(DECO[d] > 0, `${id}：${d} は、置き物の名前`);
-    assert.ok(F.of || F.edge || F.fire, `${id}：場所がある`);
-    if (beds.has(id)) assert.ok(F.wide >= 0.2 && F.wide <= 0.7, `${id}：向きは、ほどほど`);
+    assert.ok(F.of || F.edge || F.fire || F.sky, `${id}：場所がある（雨・風は、地下で遠くなるだけ）`);
+    if (beds.has(id) && (F.of || F.edge || F.fire)) assert.ok(F.wide >= 0.2 && F.wide <= 0.7, `${id}：向きは、ほどほど`);
   }
   const w = 41, h = 41, C = B.audio.ambience.place, map = { w, h, tiles: new Uint8Array(w * h).fill(TILE.FLOOR), deco: new Uint8Array(w * h), visible: new Uint8Array(w * h).fill(1) };
   const put = (x, y, d) => { map.deco[y * w + x] = DECO[d]; map.tiles[y * w + x] = TILE.WALL; };
@@ -164,9 +167,35 @@ const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve()
   const page = shotPlace(map, 'page1', 10, 30, C, () => 0.5);
   assert.ok(page.pan < -0.3 && page.k <= C.shotPeak, '本のページは、本棚から');
   assert.equal(shotPlace(map, 'page1', 38, 2, C, () => 0.5), null, '本棚が遠ければ、くじ');
-  map.under = { tiles: [{ x: 30, y: 30 }], steps: [] }; map.tiles[0] = TILE.WALL;
-  const cellar = bedPlace(map, 'birds', 30, 30, C);
-  assert.ok(cellar.k <= C.underMul && cellar.lp === C.underHz, '地下では、地上の鳥が遠い');
+  // 地下（30, 29）〜（32, 31）と、その入口の段（30, 28）。地下の水は（32, 30）
+  map.height = new Int8Array(w * h); map.under = { kind: 'waterway', depth: 6, x: 30, y: 29, w: 3, h: 3, tiles: [], steps: [{ x: 30, y: 28 }] }; map.tiles[0] = TILE.WALL;
+  for (let y = 29; y <= 31; y++) for (let x = 30; x <= 32; x++) { map.height[y * w + x] = -6; map.under.tiles.push({ x, y }); }
+  map.height[28 * w + 30] = -3;
+  put(32, 30, 'WATER');
+  const M2 = { ...map };   // 場所は、マップごとに覚えている
+  assert.deepEqual([deepK(M2, 20, 20), deepK(M2, 30, 30)], [0, 1], '地上 0・地下 1');
+  assert.ok(deepK(M2, 30, 28) > 0 && deepK(M2, 30, 28) < 1, '段の上では、あいだ');
+  for (const id of ['birds', 'rainStreet']) {
+    const cellar = bedPlace(M2, id, 30, 30, C);
+    assert.ok(cellar.k <= C.underMul + 1e-9 && Math.abs(cellar.lp - C.underHz) < 1e-6, `地下では、地上の音が遠い（${id}）`);
+  }
+  assert.ok(bedPlace(M2, 'brook', 31, 30, C, true).pan > 0.1 && bedPlace(M2, 'brook', 31, 30, C, true).lp > C.underHz, '地下の水は、地下の水から');
+  assert.ok(bedPlace(M2, 'brook', 25, 10, C).pan < 0, '地上では、噴水から（地下の水は、足もとから鳴らない）');
+  const shelf = shotPlace(M2, 'page1', 30, 30, C, () => 0.5);
+  assert.ok(!shelf || shelf.lp <= C.underHz + 1e-6, '地上の本棚の音は、地下では上から');
+  // 地下の音の表：どの地下にも 1〜2 本。地上の表と合わせても、同じ録音は 1 本
+  assert.deepEqual(Object.keys(UNDER_AMB).sort(), Object.keys(UG_KINDS).sort(), 'どの地下にも、地下の音がある');
+  for (const [k, list] of Object.entries(UNDER_AMB)) {
+    const sum = list.reduce((n, b) => n + b[1], 0);
+    assert.ok(list.length >= 1 && list.length <= 2 && list.every(([b, v]) => beds.has(b) && v > 0 && v <= 0.8) && sum >= 0.25 && sum <= 1.1, `${k}：地下の音は、ほどほど（${sum.toFixed(2)}）`);
+    if (UG_KINDS[k].flow) assert.ok(list.some(([b]) => ['brook', 'river', 'hotSpring', 'lapping'].includes(b)), `${k}：流れる水の音がする`);
+  }
+  for (const [t, kind] of [['stone', 'waterway'], ['stone', 'cellar'], ['bath', 'hotRiver']]) {
+    const top = ambienceOf(mapOf('dungeon', t), 2), low = ambienceOf({ ...mapOf('dungeon', t), under: { kind } }, 2);
+    assert.equal(new Set(low.beds.map((b) => b.id)).size, low.beds.length, `${t}/${kind}：同じ録音を 2 回流さない`);
+    for (const b of top.beds) { const q = low.beds.find((o) => o.id === b.id); assert.ok(Math.abs(q.gain * (q.deep?.[0] ?? 1) - b.gain) < 1e-9, `${t}/${kind}：地上の大きさは、変わらない（${b.id}）`); }
+    for (const [id, gain] of UNDER_AMB[kind]) { const q = low.beds.find((o) => o.id === id); assert.ok(Math.abs(q.gain * q.deep[1] - gain) < 1e-9, `${t}/${kind}：地下の大きさ（${id}）`); }
+  }
   // 鳴らす側：向きと近さが、録音ごとの道に伝わる
   const audio = makeAudio(), p = new AmbiencePlayer({ audio, B, rand: () => 0.5, load: async (id) => ({ id }) });
   p.setScene({ key: 'a', beds: [{ id: 'brook', gain: 1 }, { id: 'cave', gain: 1 }], shots: [] });
@@ -177,6 +206,34 @@ const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve()
   assert.equal(p.beds.get('cave').pan.pan.aim, 0);
   pan = -0.6; p.update(0.2, { place }); assert.equal(bed.pan.pan.aim, -0.6, '歩くと、向きが変わる');
   p.update(0.2); assert.ok(bed.pan.pan.aim === 0 && bed.near.gain.aim === 1, '場所を教えなければ、どこからともなく');
+  // 地下の音は、下りるにつれて入り、上がると消える
+  p.setScene({ key: 'u', beds: [{ id: 'river', gain: 0.6, deep: [0, 1] }], shots: [] }); await settle();
+  let down = 0; const dig = { bed: () => null, shot: () => null, under: () => down };
+  const river = () => p.beds.get('river').near.gain.aim;
+  p.update(0.2, { place: dig }); assert.equal(river(), 0, '地上では、鳴らない');
+  down = 0.5; p.update(0.2, { place: dig }); assert.equal(river(), 0.5);
+  down = 1; p.update(0.2, { place: dig }); assert.equal(river(), 1, '地下では、鳴る');
+  down = 0; p.update(0.2, { place: dig }); assert.equal(river(), 0);
+}
+
+// ---- 夢の門の向こうの音（2026-12-31）：どのステージの門にもある・いちばん近い門 1 つだけ・遠いほど小さい ----
+{
+  for (const st of STAGES) assert.ok(AMB_FILES[GATE_AMB[st.id]], `${st.id} の門の音`);
+  const door = (stageId, x) => ({ kind: 'door', stageId, x, y: 3 });
+  const isle = { look: 'isle', camp: { mood: null, fixtures: [door('dungeon', 4), door('meadow', 7), { kind: 'board', x: 9, y: 3 }] } };
+  assert.equal(gateNear(isle, 20, 12), null, '遠ければ、鳴らない');
+  assert.equal(gateNear({ ...isle, look: 'stone' }, 4, 4), null, '拠点と、ボス戦の前の部屋だけ');
+  const g = gateNear(isle, 5, 5), plain = ambienceOf(isle), S = ambienceOf(isle, 1, g);
+  assert.equal(g.stage, 'dungeon');
+  assert.equal(S.beds.length, plain.beds.length + 1);
+  assert.notEqual(S.key, plain.key);
+  assert.ok(S.beds.at(-1).gain <= 0.5 && S.beds.at(-1).lp <= 2000, '門の向こうなので、小さく、こもる');
+  const P = B.audio.ambience.place, near = gatePlace(g, 4, 4, P), far = gatePlace(g, 7, 6, P);
+  assert.ok(near.k > far.k && far.k > 0 && far.pan < 0, '近いほど大きく、門のある側から');
+  for (const id of Object.keys(HAVENS)) {
+    const h = { look: 'isle', camp: { mood: HAVENS[id], fixtures: [door(id, 9)] } }, q = ambienceOf(h, 1, gateNear(h, 9, 9)), b = ambienceOf(h);
+    assert.equal(q.beds.length + q.shots.length, b.beds.length + b.shots.length + 1, `${id} の部屋の門`);
+  }
 }
 
 // ---- 6. ゲームの乱数を使わない（同じ種の結果を変えない） ----

@@ -217,6 +217,12 @@ function concrete(g, T, H, C, v) {
   for (let k = 0; k < 4; k++) { const x = tileHash(k, v + 3, 9303) * T; fade(g, x, 0, 3 + 3 * tileHash(k, 5, 9304), H * (0.4 + 0.5 * tileHash(v, k, 9305)), 'rgba(8,0,18,0.34)', 'rgba(8,0,18,0)'); }
   if (C.neon && H > 26) { fade(g, 0, 6, T, 10, 'rgba(0,0,0,0)', C.neon[1]); fade(g, 0, 16, T, 16, C.neon[1], 'rgba(0,0,0,0)'); box(g, C.neon[0], 0, 14, T, 3); box(g, '#ffffff', 0, 15, T, 1); }
 }
+/** 中のつまった漆喰・コンクリート（溶けた壁の切り口。2026-12-31）：目地も積み方も無い。細かい砂つぶと、うすいむらだけ */
+function solid(g, T, H, C, v) {
+  box(g, C.base, 0, 0, T, H);
+  for (let k = 0; k < 5; k++) { const x = tileHash(k, v, 9311) * T, y = tileHash(v, k, 9312) * H, r = 12 + 14 * tileHash(k, 3, 9313); wrap(T, x, r, (cx) => { const gr = g.createRadialGradient(cx, y, 0, cx, y, r); gr.addColorStop(0, k % 2 ? 'rgba(255,240,230,0.07)' : 'rgba(0,0,10,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(cx - r, y - r, r * 2, r * 2); }); }
+  for (let k = 0; k < 60; k++) box(g, k % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,10,0.10)', tileHash(k, v, 9314) * T, tileHash(v, k, 9315) * H, 2, 1.4);
+}
 /** すでにある絵（ステージ 1 の、2 段ぶんの面）を、上から重ねる */
 function tiled(g, T, H, C) {
   const src = C.src();
@@ -224,7 +230,7 @@ function tiled(g, T, H, C) {
   for (let y = 0; y < H; y += src.height) g.drawImage(src, 0, y);
 }
 
-const PAINT = { ashlar, panel, plank, marble, iron, tiles, velvet, rubble, brick, concrete, tiled };
+const PAINT = { ashlar, panel, plank, marble, iron, tiles, velvet, rubble, brick, concrete, solid, tiled };
 
 /**
  * 仕上げ：上のふち石の影・下ほど陰る・床と接する所の暗さ
@@ -246,5 +252,6 @@ function finish(g, T, H, { under = 0.62, foot = 0.5 } = {}, lip = 0) {
 /** 面の絵を描く（g：幅 T・高さ H のまっさらな絵）。lip：上のふち石の高さ（0 なら、ふち石の無い面） */
 export function paintFace(g, T, H, face, v = 0, lip = 0) {
   PAINT[face.kind](g, T, H, face, v);
+  if (face.kind === 'solid') return;   // 切り口：マスごとの影を付けると、積み木の目に見える
   finish(g, T, H, lip ? face : { ...face, under: 0 }, lip);
 }

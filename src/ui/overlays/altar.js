@@ -1,6 +1,7 @@
 // File: src/ui/overlays/altar.js
 // 部位の祭壇
 import { viewZoom } from '../viewZoom.js';
+import { labelSpot, putPropLabel } from '../propLabels.js';
 import { hose, hexA } from './shapes.js';
 
 /** 祭壇の紋：その部位の、記号の形（線と面だけ） */
@@ -61,7 +62,7 @@ export function createAltarOverlay({ battleFx, B, combat, exploration, clock, li
     const m0 = g.getTransform();
     for (const a of list) {
       if (!map.explored[a.y * map.w + a.x]) continue;
-      if (!map.isVisible(a.x, a.y) || viewZoom.hiddenAt?.(a.x, a.y)) continue;
+      if (!map.isVisible(a.x, a.y) || viewZoom.hiddenAt?.(a.x, a.y, 60)) continue;
       if (viewZoom.persp?.on) {
         const P = viewZoom.persp;
         const r0 = battleFx.toScreenRaw(a.x * T + T / 2, a.y * T + T / 2);
@@ -79,10 +80,12 @@ export function createAltarOverlay({ battleFx, B, combat, exploration, clock, li
       if (!rider) for (let dy = -3; dy <= 0 && !busy; dy++) for (let dx = -1; dx <= 1; dx++) if (exploration.unitAt?.(a.x + dx, a.y + dy)) { busy = true; break; }
       const hero = exploration.hero;
       const kOff = Math.min(1, (a.offered ?? 0) / 12);
-      g.save();
-      depthAt(g, m0, c, wx, wy);
-      drawAltarBody(g, c.x, c.y, t, L, kOff, busy, a, Boolean(rider));
-      g.restore();
+      viewZoom.drawBehind(g, a.x, a.y, () => {
+        g.save();
+        depthAt(g, m0, c, wx, wy);
+        drawAltarBody(g, c.x, c.y, t, L, kOff, busy, a, Boolean(rider));
+        g.restore();
+      });
       g.setTransform(m0);
       const kd = depthS(wx, wy);
       let on = null;
@@ -92,10 +95,12 @@ export function createAltarOverlay({ battleFx, B, combat, exploration, clock, li
         on = redrawUnit(g, rider, lie ? { oy: -30 * kd, lie: true } : { oy: -18 * kd });
         for (const u of unitsAround(a.x, a.y, 2, 0, 0)) if (u !== rider) redrawUnit(g, u);
       }
+      viewZoom.drawBehind(g, a.x, a.y, () => {
       g.save();
       depthAt(g, m0, c, wx, wy);
       drawAltarFront(g, c.x, c.y, t, L, kOff, busy, a, on && { x: c.x + (on.x - c.x) / kd, y: c.y + (on.y - c.y) / kd, H: on.H / kd, lie: Boolean(a.rite) && rider === hero, hero: rider === hero });
       g.restore();
+      });
       g.setTransform(m0);
       for (const u of unitsAround(a.x, a.y, 2, 1, 3)) redrawUnit(g, u);   // 手前の子
     }
@@ -472,13 +477,18 @@ export function createAltarOverlay({ battleFx, B, combat, exploration, clock, li
 
   /** リボンの名札 */
   function drawNameTag({ g, x, y, L, a, ridden, col, A, RY, GOLD }) {
-    // ---- リボンの名札 ----（上に誰かいるあいだは、描かない：寝かされた姿に、かからないように）
+    // ---- リボンの名札 ----（上に誰かいるあいだは、描かない：寝かされた姿に、かからないように）。描くのは、マップの物と体のあと（ui/propLabels.js。2026-12-31）
     if (ridden) return;
-    g.globalAlpha = 0.95 * A;
+    const n = ((a.offered ?? 0) > 0 ? `♥ ${L.label}（捧げもの ${a.offered}） ♥` : `♥ ${L.label} ♥`).length;
+    putPropLabel({ ...labelSpot(g, x, y + RY + 34), w: n * 15 + 52, h: 24, a: 0.95 * A, paint: (gg) => nameRibbon(gg, L, a, col, GOLD) });
+  }
+
+  /** 名札の絵（まん中が (0, 0)） */
+  function nameRibbon(g, L, a, col, GOLD) {
+    const x = 0, ny = 0;
     g.font = `bold 15px ${B.ui.fontFamily}`;
     const label = (a.offered ?? 0) > 0 ? `♥ ${L.label}（捧げもの ${a.offered}） ♥` : `♥ ${L.label} ♥`;
     const w = g.measureText(label).width + 28;
-    const ny = y + RY + 34;
     g.fillStyle = hexA(col, 0.9);
     g.beginPath();
     g.moveTo(x - w / 2 - 12, ny - 10); g.lineTo(x - w / 2, ny - 10); g.lineTo(x - w / 2, ny + 10); g.lineTo(x - w / 2 - 12, ny + 10); g.lineTo(x - w / 2 - 6, ny);

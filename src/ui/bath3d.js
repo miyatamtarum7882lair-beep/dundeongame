@@ -333,7 +333,7 @@ function bathCap(T) {
   });
 }
 /** 大浴場の壁の、上面と手前の面の絵（mansion3d から） */
-export function bathWallArt(T, WH, x, y) {
+export function bathWallArt(T, WH, x, y, bare = 0) {
   const r = hashRoom(x, y, 15);
-  return { face: bathWallFace(T, WH, r < 0.28 ? 1 : r < 0.4 ? 2 : 0), cap: bathCap(T), bright: true };   // bright：明るい壁（透けるときは、もっと薄く）
+  return { face: bathWallFace(T, WH, bare ? 0 : r < 0.28 ? 1 : r < 0.4 ? 2 : 0), cap: bathCap(T), bright: true };   // bright：明るい壁（透けるときは、もっと薄く）
 }

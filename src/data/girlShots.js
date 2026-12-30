@@ -18,7 +18,11 @@
 //   streak（2026-12-01。battle/combatShots.js の shotStreak*）：その子の弾が need 回つづけて当たると、その子だけが act をする（外れると数え直し）。
 //     つづけて当たるほど、その子は「どうせ、よけない」と思って、溜めが長く・ハートが大きく・遅い弾を投げてくる（balance.shots.streak）
 //     act：snatch 飛びついてスリ／fog 吐息の霧／fullBurst 全力のビーム／pull 両想いの引き寄せ／kissStorm キスの嵐／callTwin 双子を呼ぶ／earWhisper 耳元のいじわる／lipsRain 唇の雨
+//   水の都の 15 人は、その子の小物を投げる（2026-12-30。data/lagoonShots.js。look.art・hold・streak.line は、そこだけの欄）
+import { LAGOON_SHOTS } from './lagoonShots.js';
+
 export const SHOTS = {
+  ...LAGOON_SHOTS,
   thiefChan: {
     label: '特大の投げキッス', kind: 'kiss', grow: 'size', growText: '特大の♡が、もっと大きくなる（大きくなると、まわりにも当たる）', everySec: 6.5, aimSec: 0.9, speedTiles: 1.5, range: 7, mpRate: 0.06, area: 0, attr: 'mouth',
     look: { glyph: '♥', size: 2.2, color: '#ff3d7f', trail: '#ffb3d0' },

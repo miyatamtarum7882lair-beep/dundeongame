@@ -105,11 +105,12 @@ export function endRecollection() {
   if (recollectFromBase) {
     recollectFromBase = false;
     flushSave(save);
-    showBaseCamp({ room: recollectRoom });
+    showBaseCamp({ room: recollectRoom, near: recollectRoom === 'gallery' ? 'memoryCrystal' : null });
     floatLog.push({ text: recollectRoom === 'gallery' ? '回想を終えた。面影の間に戻った' : '回想を終えた。夢の入り口に戻った', color: 'white', mark: '◇' });
     return;
   }
-  exploration.startFloor(save.currentRun.floor || 1);
+  if (save.currentRun.haven) exploration.startHaven(save.currentRun.haven);   // ボス戦の前のセーフティルームから始めた回想（2026-12-30）
+  else exploration.startFloor(save.currentRun.floor || 1);
   bgm.play('explore');
   flushSave(save);
   floatLog.push({ text: '回想を終えた。元の冒険に戻った', color: 'white', mark: '◇' });

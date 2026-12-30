@@ -370,6 +370,7 @@ export const domainLayerMethods = {
     const i = y * map.w + x, k = this._dom.wOf(U, x, y);
     if (map.tiles[i] !== TILE.WALL) return null;
     if (map.deco[i] === DECO.DOMPROP) return { prop: true, k: 1 };
+    if (U.z.shore) return null;   // 水の都の岸の花（2026-12-31）：花は床に開く。そばの家の壁は、家のまま（前は、角だけ、星空の黒い箱になっていた）
     return k > 0 && !map.deco[i] && !map.height?.[i] && map.explored[i] && map.edge[i] && !F.meadow ? { U, k } : null;
   },
   /** 壁 1 マス：base（もとの描き方）と入れかわる。入れかわりの途中は、上に重ねて濃くしていく */
@@ -400,7 +401,7 @@ export const domainLayerMethods = {
         const k = this._dom.kOf(U, c.x, c.y);
         if (k <= 0 || c.x < F.xa - 1 || c.x > F.xb + 1) continue;
         const was = alive(U, c) ? c.was : c.org;
-        if (c.kind !== DOM.FLOOR && was?.tile === TILE.WALL && was.deco !== DECO.DOMPROP && !wasWater(was) && k < 1 && !U.heir) {   // 壁だった所：蜜室の壁になって、床へ沈む
+        if (c.kind !== DOM.FLOOR && was?.tile === TILE.WALL && was.deco !== DECO.DOMPROP && !wasWater(was) && k < 1 && !U.heir && !U.z.shore) {   // 壁だった所：蜜室の壁になって、床へ沈む
           const left = 1 - smooth(k);
           if (F.meadow) { if (F.gl) F.AL.fxLow(y); drawTreePersp(gm, map, c.x, y, T, persp, cam, { alpha: left, dim: false, time }); glFx(); }
           else if (left > 0.02) this.domainWall(F, c.x, y, { U, k: 1 }, left);

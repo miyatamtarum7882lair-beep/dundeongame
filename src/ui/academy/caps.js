@@ -65,16 +65,15 @@ function tableCap(g, T, px, py, x, y, terrain) {
     g.fillStyle = '#2a2c34'; g.fillRect(px, py, T, T);
     rimEdges(g, T, px, py, x, y, DECO.TDESK, '#d8dce4', 3);
     if (v < 0.45) {   // フラスコ（桃色の薬）
-      g.fillStyle = 'rgba(220,240,255,0.55)'; g.beginPath(); g.arc(px + T * 0.4, py + T * 0.55, T * 0.16, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ff7fb0'; g.beginPath(); g.arc(px + T * 0.4, py + T * 0.57, T * 0.11, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(220,240,255,0.7)'; g.fillRect(px + T * 0.36, py + T * 0.3, T * 0.08, T * 0.14);
+      // フラスコは立っている（./life.js）。ここは、下の白い敷き紙と、書きつけだけ
+      g.fillStyle = 'rgba(236,244,250,0.85)'; g.beginPath(); g.ellipse(px + T * 0.4, py + T * 0.6, T * 0.17, T * 0.12, 0, 0, Math.PI * 2); g.fill();
+      paper(g, px + T * 0.64, py + T * 0.36, T * 0.24, T * 0.34);
     } else if (v < 0.7) {   // 流し
       g.fillStyle = '#9aa0ae'; g.fillRect(px + T * 0.22, py + T * 0.28, T * 0.56, T * 0.46);
       g.fillStyle = '#6a7080'; g.fillRect(px + T * 0.27, py + T * 0.34, T * 0.46, T * 0.34);
       g.fillStyle = '#c8ccd8'; g.fillRect(px + T * 0.47, py + T * 0.18, T * 0.06, T * 0.2);
     } else {   // 試験管立て
-      g.fillStyle = '#8a6a44'; g.fillRect(px + T * 0.2, py + T * 0.42, T * 0.6, T * 0.16);
-      for (let i = 0; i < 4; i++) { g.fillStyle = ['#ff7fb0', '#b08fff', '#7fd0ff', '#ffd070'][i]; g.beginPath(); g.arc(px + T * (0.28 + 0.15 * i), py + T * 0.5, T * 0.045, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(px + T * 0.24, py + T * 0.5, T * 0.56, T * 0.1);   // 立てた試験管立て（./life.js）の影
     }
     return;
   }
@@ -95,7 +94,7 @@ function tableCap(g, T, px, py, x, y, terrain) {
     g.fillStyle = 'rgba(255,255,255,0.18)'; for (let i = 0; i < 6; i++) g.fillRect(px, py + 4 + i * (T / 6), T, 1);
     rimEdges(g, T, px, py, x, y, DECO.TDESK, '#8a8e9c', 3);
     if (v < 0.4) { g.fillStyle = '#c89a62'; g.fillRect(px + T * 0.18, py + T * 0.28, T * 0.6, T * 0.44); g.fillStyle = '#ff8fb0'; g.beginPath(); g.arc(px + T * 0.42, py + T * 0.5, T * 0.09, 0, Math.PI * 2); g.fill(); g.fillStyle = '#d8dce6'; g.fillRect(px + T * 0.58, py + T * 0.34, 3, T * 0.3); }   // まな板
-    else if (v < 0.7) { g.fillStyle = '#4a4e5a'; g.beginPath(); g.arc(px + T * 0.5, py + T * 0.5, T * 0.26, 0, Math.PI * 2); g.fill(); g.fillStyle = '#e8a0b8'; g.beginPath(); g.arc(px + T * 0.5, py + T * 0.5, T * 0.2, 0, Math.PI * 2); g.fill(); }   // 鍋
+    else if (v < 0.7) { g.fillStyle = '#3a3e4a'; g.beginPath(); g.arc(px + T * 0.5, py + T * 0.56, T * 0.34, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#ff9a6a'; g.lineWidth = 2; g.beginPath(); g.arc(px + T * 0.5, py + T * 0.56, T * 0.27, 0, Math.PI * 2); g.stroke(); }   // こんろ（鍋は立っている。./life.js）
     return;
   }
   if (kind === 'reading') {
@@ -110,8 +109,6 @@ function tableCap(g, T, px, py, x, y, terrain) {
       const gr = g.createRadialGradient(px + T / 2, py + T / 2, 2, px + T / 2, py + T / 2, T * 0.46);
       gr.addColorStop(0, 'rgba(255,230,160,0.4)'); gr.addColorStop(1, 'rgba(255,230,160,0)');
       g.fillStyle = gr; g.fillRect(px, py, T, T);
-      g.fillStyle = '#2e7a52'; g.beginPath(); g.ellipse(px + T / 2, py + T * 0.42, T * 0.2, T * 0.1, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#c8a040'; g.fillRect(px + T / 2 - 2, py + T * 0.46, 4, T * 0.14);
     }
     return;
   }
@@ -163,12 +160,12 @@ function pianoCap(g, T, px, py, x, y) {
   // 胴（鍵盤は南。右の奥がくびれる）
   g.fillStyle = '#15131b';
   g.beginPath();
-  g.moveTo(X + W * 0.04, Y + H * 0.96);
+  g.moveTo(X + W * 0.04, Y + H);   // 胴は、手前の面とつながる所まで（2026-12-31：0.96 で終わっていて、すき間から床が見えた）
   g.lineTo(X + W * 0.04, Y + H * 0.3);
   g.quadraticCurveTo(X + W * 0.04, Y + H * 0.03, X + W * 0.36, Y + H * 0.03);
   g.quadraticCurveTo(X + W * 0.66, Y + H * 0.03, X + W * 0.7, Y + H * 0.32);
   g.quadraticCurveTo(X + W * 0.74, Y + H * 0.5, X + W * 0.96, Y + H * 0.56);
-  g.lineTo(X + W * 0.96, Y + H * 0.96);
+  g.lineTo(X + W * 0.96, Y + H);
   g.closePath(); g.fill();
   // 屋根のつや
   g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 2;
@@ -191,7 +188,16 @@ function pianoCap(g, T, px, py, x, y) {
   g.restore();
 }
 
-function counterCap(g, T, px, py, x, y) {
+/** 図書館の貸し出しカウンター：返却された本の山・貸し出し札の箱（2026-12-31：購買のパンのかごが置いてあった） */
+function loanCap(g, T, px, py, x, y) {
+  woodTop(g, T, px, py, x, y, '#4a3020', '#8a5e3e', 1088);
+  const v = hash(x, y, 1090), B = ['#8a3a4a', '#3a5a7a', '#5a7a4a', '#b8863a', '#6a4a7a'];
+  if (v < 0.4) for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(px + T * 0.25 + i * 3, py + T * 0.32 + i * 4, T * 0.4, T * 0.34); g.fillStyle = B[Math.floor(hash(x + i, y, 1092) * 5)]; g.fillRect(px + T * 0.23 + i * 3, py + T * 0.28 + i * 4, T * 0.4, T * 0.34); g.fillStyle = 'rgba(255,240,210,0.6)'; g.fillRect(px + T * 0.28 + i * 3, py + T * 0.34 + i * 4, T * 0.22, 2); }
+  else if (v < 0.65) { g.fillStyle = '#5a3a24'; g.fillRect(px + T * 0.24, py + T * 0.34, T * 0.52, T * 0.32); for (let i = 0; i < 7; i++) { g.fillStyle = i % 3 ? '#f6eeda' : '#ffb0c8'; g.fillRect(px + T * (0.27 + 0.065 * i), py + T * 0.37, T * 0.045, T * 0.26); } }
+  else if (v < 0.8) paper(g, px + T * 0.3, py + T * 0.28, T * 0.34, T * 0.44);
+}
+function counterCap(g, T, px, py, x, y, terrain) {
+  if (terrain === 'bookMusic') { loanCap(g, T, px, py, x, y); return; }
   g.fillStyle = '#eadfc8'; g.fillRect(px, py, T, T);
   rimEdges(g, T, px, py, x, y, DECO.KCOUNTER, '#8a5a38', 4);
   const v = hash(x, y, 1090);

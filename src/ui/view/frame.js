@@ -27,6 +27,7 @@ import { academyFrame } from '../academy/where.js';
 import { setManorRooms } from '../voidStage4.js';
 import { setCastleRooms } from '../voidStage5.js';
 import { landOf } from '../landProfile.js';
+import { cloudK } from '../life/where.js';
 
 /** 1 コマぶんの準備 */
 export const frameMethods = {
@@ -84,15 +85,17 @@ export const frameMethods = {
     this._castleMap = map;
     this.castleLevelFrame(exp, map, F.brothel);   // 吹き抜け・落とし穴（2026-12-05）
     // マップの作りこみ（2026-12-17。ui/dungeonRealism.js）：段の面の石積み・水たまり・光の差しこみ・古い鏡。どのステージも、地形ごと（2026-12-18）
-    this._real = F.RL = this._crypt || (F.meadow && map.stageId === 'meadow') || (F.city && map.stageId === 'district') || (F.mansion && map.mansionLook) || (F.brothel && map.castleLook) ? realismOf(map) : null;
+    this._real = F.RL = this._crypt || (F.meadow && map.stageId === 'meadow') || F.city || (F.mansion && map.mansionLook) || (F.brothel && map.castleLook) ? realismOf(map) : null;
   },
 
   /** 天候・時刻・光（2026-12-24。data/atmosphere.js・ui/atmosphere.js）：マップと階で決まる。表に無いマップは null（前の明かりのまま） */
   frameSky(F) {
     const A = this._atmos = F.A = atmosFrame(F.map, F.exp.save?.currentRun?.floor ?? 1);
+    if (A) { A.cloudK = cloudK(F.map, F.time); if (F.map.light) F.map.light.k = A.cloudK; }   // 雲のかげり（2026-12-31。ui/life/life.js）：窓・天窓の光が、ゆっくり弱まって、もどる
     setBreeze((this.cellarK ?? 0) >= 0.5 ? 0.1 : A?.indoor ? 0.2 : A?.wind);   // 髪の揺れ（2026-12-25。ui/spriteLife.js）：風のある所ほど大きい。地下・屋内は少しだけ
     F.openAir = Boolean(A?.outdoor);
-    F.skyOn = F.openAir && (F.isle || F.meadow || F.garden || F.outdoorCity);   // 空の見えるマップ（屋敷の中庭は、空は見えない）
+    F.roofSky = Boolean((F.mansion || (F.brothel && !F.garden)) && A);   // 屋敷と城の中：空は、屋根の上にだけ見える
+    F.skyOn = (F.openAir && (F.isle || F.meadow || F.garden || F.outdoorCity)) || F.roofSky;   // 空の見えるマップ。屋敷と城は、屋根の上に（2026-12-31：前は、朝の部屋も夕焼けの部屋も、屋根の上が真っ黒だった）
     this._softDim = Boolean(A);   // 見えていない所の暗さは、あとでまとめて、なめらかに（drawFloorAtmos）
   },
 
@@ -115,7 +118,7 @@ export const frameMethods = {
     // 地下にいる度合い（0〜1）：上の階を、下りた深さのぶんだけ透かす。掘った地下（map.under）だけ。すり鉢・窪地は、まわりが見えたまま
     const [from, to] = PC.underFade ?? [0.4, 4];   // 何段下りたら、透けはじめる・すっかり地下になるか
     const deep = hero && underAt(map, Math.round(hr.x), Math.round(hr.y)) ? smooth(clamp01((-lift / levelH(map, PC) - from) / (to - from))) : 0;
-    this.cellarK = F.cellarK = near(this.cellarK ?? 0, deep, PC.liftFollowSec ?? 0.07);
+    this.cellarK = F.cellarK = near(this.cellarK ?? 0, deep, deep > (this.cellarK ?? 0) ? PC.underInSec ?? 0.22 : PC.liftFollowSec ?? 0.07);   // 下りるときは、ゆっくり暗く（2026-12-31：前は 0.16 秒で、木と空がいっぺんに消えた）
     const lookX = hr.x * T + T / 2 - camX, lookY = hr.y * T + T * 0.6 - camY;
     const PCv = F.isle ? { ...PC, ahead: Math.max(PC.ahead ?? 12, map.h) } : PC;   // 浮島：島の端まで、いつも見渡せる
     viewZoom.base = Math.abs(this.camLift) > 0.01 ? this.camLift : 0;
@@ -172,11 +175,12 @@ export const frameMethods = {
    */
   wallAlphas(F) {
     const { map, T, camX, camYt, cellarK, farFade, farCut, farFog, meadow, wallHs } = F;
-    /** 薄い壁か（すぐ裏の 1〜2 行に床がある・本棚の列）：主人公のすぐ奥では、向こうの床が見えるように、半分溶ける */
+    /** 薄い壁か（すぐ裏の 1〜2 行に、もう見た床がある・本棚の列）：主人公のすぐ奥では、向こうの床が見えるように、半分溶ける（まだ見ていない裏は、黒い穴になるだけなので溶かさない。2026-12-31） */
+    const floorAt = (i) => map.tiles[i] !== TILE.WALL && Boolean(map.explored[i]);
     const kindOf = (i) => {
       if (map.tiles[i] !== TILE.WALL) return 0;
       const y = Math.floor(i / map.w);
-      return map.deco[i] === DECO.SHELF || (y > 0 && map.tiles[i - map.w] !== TILE.WALL) || (y > 1 && map.tiles[i - map.w * 2] !== TILE.WALL) ? THIN : 0;
+      return map.deco[i] === DECO.SHELF || (y > 0 && floorAt(i - map.w)) || (y > 1 && floorAt(i - map.w * 2)) ? THIN : 0;
     };
     const topK = 0.55;   // 2D で描く壁の、濃さを決める点の高さ（壁の高さの割合）
     // 2026-12-17：地下室・下りる階段のとなりの壁（上の階の高さ）：地下室にいても消さない（前は、階段の両脇の壁が消えて、まわりが真っ暗だった）
@@ -205,7 +209,8 @@ export const frameMethods = {
       const x = i % map.w, y = Math.floor(i / map.w);
       const a = at(x, y, 0.7, 26);
       const b = at(x, y, 0.7, 62);
-      return cellarA(i) * farFade(y) * (a.z > 1 && !MELT_PROPS.has(map.deco[i]) ? Math.min(meltAt(a.x, a.y, y, 1), meltAt(b.x, b.y, y, 1)) : 1);
+      const c = map.deco[i] === DECO.CANDELA ? at(x, y, 0.5, 112) : b;   // 大燭台：広い腕と炎は、上のほう（2026-12-31）
+      return cellarA(i) * farFade(y) * (a.z > 1 && !MELT_PROPS.has(map.deco[i]) ? Math.min(meltAt(a.x, a.y, y, 1), meltAt(b.x, b.y, y, 1), c === b ? 1 : meltAt(c.x, c.y, y, 1)) : 1);
     };
     const flatA = (i) => {   // WebGL が無いとき：その壁・木が主人公にかかっていたら、丸ごと薄く（点ごとには溶かせない）
       const x = i % map.w, y = Math.floor(i / map.w);
@@ -216,7 +221,8 @@ export const frameMethods = {
     const wallA = (i) => (F.gl ? cellarA(i) * farCut(Math.floor(i / map.w)) : flatA(i));
     const fxWall = (i, y) => glFx(y, kindOf(i), farFog(y));
     const fxLow = (y) => glFx(y, 1, farFog(y));
-    Object.assign(F, { kindOf, cellarRim, cellarA, solidA, propA, wallA, fxWall });
+    const railA = (i) => cellarA(i) * farFade(Math.floor(i / map.w));   // 手すり：穴は、描く側が、点ごとにあける（meltLayer）
+    Object.assign(F, { kindOf, cellarRim, cellarA, solidA, propA, railA, wallA, fxWall });
     F.AL = this._alphas = { wallA, solidA, propA, fxWall, fxLow, kindOf };   // 行ごとの描き方（meadowRowPersp・cityRowPersp）でも使う
   }
 };

@@ -22,8 +22,12 @@ import { drawAcademyPropPersp } from './academy/props.js';
 import { shadeQuad, drawFaceTrap, faceLightTrap } from './stone/light.js';
 import { SHADE01, mulC, LIGHT_STOPS } from './stone/gpu.js';
 import { furnitureGL, stallFrontArt } from './relief/furniture.js';
-import { lagoonFace } from './lagoon/walls.js';
+import { lagoonFace, lagoonPane, paneK } from './lagoon/walls.js';
 import { lagoonPropGL, lagoonRailGL } from './lagoon/props.js';
+import { nearHearth } from '../dungeon/hearths.js';
+import { roomFace } from './districtRooms.js';   // 屋内の壁の絵（2026-12-31）
+import { academyFace, roomSides, roomCap, frontWall } from './academy/rooms.js';   // 学園の部屋の壁（2026-12-31）
+import { shopWall } from './east/shopWall.js';   // 薬屋・茶屋の、店の中の壁（2026-12-31）
 import { wallTrimGL, wallTrimOf } from './relief/wallTrim.js';   // 壁の出っぱり（軒・柱・土台。2026-12-27）
 
 const scratch = {};
@@ -128,8 +132,9 @@ const FURN = {
 
 /** 置き物の高さ・平らか・立体の置き物か（影の長さに使う。2026-12-24 ui/atmosphere.js の solidOf） */
 export const furnOf = (deco) => FURN[deco] ?? null;
-/** 低い置き物か（机・ベッド・長椅子・花壇・卓…）：手前の壁のようには溶かさない。主人公・女の子の体にかかる所だけ溶ける（ui/wallMelt.js。2026-12-24） */
-export const isLowFurn = (F) => Boolean(F && !F.prop && (F.h ?? 0) <= 0.8);
+/** 低い置き物か（机・ベッド・長椅子・花壇・卓・屋台…）：手前の壁のようには溶かさない。主人公・女の子の体にかかる所だけ溶ける（ui/wallMelt.js。2026-12-24）。
+ *   屋台（0.95）も入れる：うすい壁とみなされて、主人公のうしろの屋台まで、すけて見えていた（2026-12-31） */
+export const isLowFurn = (F) => Boolean(F && !F.prop && (F.h ?? 0) < 1);
 
 /** 屋台の日よけの布（桃色と白のしま。奥ほど影） */
 const awnCache = gpuCache(new Map());
@@ -202,7 +207,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
     if (b0 >= H) return;
     const a = P.ground(sx, ay, H), b = P.ground(sx, by, H), c = P.ground(sx, by, b0), d = P.ground(sx, ay, b0);
     if (sideImg) {   // 2026-12-03：横の面も壁の絵で（黒い板にしない）。影は乗算で
-      P.side(g, sideImg, sx, ay, by, H, b0, { reps: Math.max(1, stories) });   // 2026-12-04：外形で切りぬいて
+      P.side(g, sideImg, sx, ay, by, H, b0, { reps: sideImg.whole ? 1 : Math.max(1, stories) });   // 2026-12-04：外形で切りぬいて
       shadeQuad(g, [a, b, c, d], sideShade[sx === ax ? 0 : 1]);
       return;
     }
@@ -222,7 +227,7 @@ export function drawBox(g, P, x0, y0, T, H, { cap, face, faceColor, sideColor, s
       // 台形で（2026-12-03：上ほど外へ広がる。四角だと、画面の右の壁の右に、床の黒が透けた）
       const tr = P.ground(bx, by, H);
       const bl = P.ground(ax, by, baseS);
-      drawFaceTrap(g, face, tl, tr, bl, br, stories);
+      drawFaceTrap(g, face, tl, tr, bl, br, face.whole ? 1 : stories);
       if (lit) faceLightTrap(g, tl, tr, bl, br, tl.s);   // 上ほど明るく、足もとは陰る（2026-12-03）
     } else {
       const tr = P.ground(bx, by, H);
@@ -317,7 +322,7 @@ function drawStallAwning(g, P, x0, y0, T, H, { gl = false, alpha = 1, tint = nul
  *   alpha：透明度、dim：影の濃さ（0 で無し。見えていない壁）。影・光は、面の色に影の色を掛けて表す
  */
 //   sideShade（2026-12-27）：横の面の暗さ [西, 東]。flipE：東の面の絵を左右に返す（看板の字が、裏返しにならない）
-export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, sideShade = SIDE_SHADE, flipE = false, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }, { alpha = 1, dim = 0, tint = null } = {}) {
+export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, sideImg = null, sideShade = SIDE_SHADE, flipE = false, showW, showE, showS, stories = 1, inset = 0, baseW = 0, baseE = 0, baseS = 0, lit = false }, { alpha = 1, dim = 0, tint = null, edge = null } = {}) {   // edge：[左のはし, 右のはし] の明るさ（正面と、上の面）
   if (!glSceneActive()) return false;
   const ax = x0 + inset;
   const bx = x0 + T - inset;
@@ -325,13 +330,14 @@ export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, si
   const by = y0 + T - inset;
   const dimC = tint ?? (dim > 0 ? SHADE01(dim) : [1, 1, 1]);
   const col = (c) => [c[0], c[1], c[2], alpha];
+  const colW = (c) => (edge ? [c[0] * edge[0], c[1] * edge[0], c[2] * edge[0], alpha] : col(c)), colE = (c) => (edge ? [c[0] * edge[1], c[1] * edge[1], c[2] * edge[1], alpha] : col(c));
   const G = (wx, wy, h) => P.ground(wx, wy, h);
   const reps = Math.max(1, stories);
   const side = (sx, b0 = 0) => {
     if (b0 >= H) return;
     const a = G(sx, ay, H), b = G(sx, by, H), c = G(sx, by, b0), d = G(sx, ay, b0);
     const east = sx !== ax, sw = sideImg?.width;
-    if (sideImg) glQuad(sideImg, a, b, c, d, east && flipE ? sw : 0, 0, east && flipE ? 0 : sw, sideImg.height * reps, col(mulC(SHADE01(sideShade[east ? 1 : 0]), dimC)));
+    if (sideImg) glQuad(sideImg, a, b, c, d, east && flipE ? sw : 0, 0, east && flipE ? 0 : sw, sideImg.height * (sideImg.whole ? 1 : reps), col(mulC(SHADE01(sideShade[east ? 1 : 0]), dimC)));
     else glQuad(null, a, b, c, d, 0, 0, 0, 0, col(mulC(hexRgb(sideColor), dimC)));
   };
   if (showW && P.tx < ax) side(ax, baseW);
@@ -339,18 +345,18 @@ export function drawBoxGL(P, x0, y0, T, H, { cap, face, faceColor, sideColor, si
   if (cap) {
     const img = cap.img ?? cap;
     const sx = cap.sx ?? 0, sy = cap.sy ?? 0;
-    glQuad(img, G(ax, ay, H), G(bx, ay, H), G(bx, by, H), G(ax, by, H), sx, sy, sx + T, sy + T, col(dimC));
+    glQuad(img, G(ax, ay, H), G(bx, ay, H), G(bx, by, H), G(ax, by, H), sx, sy, sx + T, sy + T, edge ? [colW(dimC), colE(dimC), colE(dimC), colW(dimC)] : col(dimC));
   }
   if (showS && baseS < H) {
     if (face) {
-      const fw = face.width, fh = face.height * reps;
+      const fw = face.width, fh = face.height * (face.whole ? 1 : reps);
       const bands = lit ? LIGHT_STOPS : [[0, 0], [1, 0]];
       for (let k = 0; k < bands.length - 1; k++) {
         const [t0, k0] = bands[k];
         const [t1, k1] = bands[k + 1];
         const h0 = H - (H - baseS) * t0, h1 = H - (H - baseS) * t1;
-        const top = col(mulC(SHADE01(k0), dimC)), bot = col(mulC(SHADE01(k1), dimC));
-        glQuad(face, G(ax, by, h0), G(bx, by, h0), G(bx, by, h1), G(ax, by, h1), 0, fh * t0, fw, fh * t1, [top, top, bot, bot]);
+        const top = mulC(SHADE01(k0), dimC), bot = mulC(SHADE01(k1), dimC);
+        glQuad(face, G(ax, by, h0), G(bx, by, h0), G(bx, by, h1), G(ax, by, h1), 0, fh * t0, fw, fh * t1, [colW(top), colE(top), colE(bot), colW(bot)]);
       }
       if (lit) glQuad(null, G(ax, by, H), G(bx, by, H), G(bx, by, H - 4), G(ax, by, H - 4), 0, 0, 0, 0, [1, 0.882, 0.961, 0.10 * alpha]);
     } else {
@@ -390,17 +396,28 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   if (!FURN[deco] && glSceneActive()) {
     const indoor = districtIndoor(terrain);
     const H = indoor ? WH * 0.85 : WH;
-    const southOpen = !wallAt(0, 1);
-    const faceImg = southOpen ? (water ? lagoonFace(T, x, y, terrain) : tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
+    const southOpen = !wallAt(0, 1), front = isAcademy(terrain) ? frontWall(y, view.heroPos) : 0;   // front：学園の、主人公より手前の壁（無地に）
+    const faceImg = southOpen ? (water ? lagoonFace(T, x, y, terrain) : roomFace(T, H, x, y, terrain, nearHearth(map, x, y)) ?? academyFace(map, T, H, x, y, terrain, 0, front >= 1) ?? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
       if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
     }, 'face')) : null;
-    const cap = (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
+    const cap = (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : roomCap(gs, map, T, x, y, terrain) || view.drawRooftop(gs, x, y, false, time)), 'cap'));
     const tint = dim ? [0.5, 0.5, 0.5] : [1, 1, 1];
     const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
-    const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : wallSideArt(view, map, T, x, y, terrain)) : null;
-    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, stories: storiesN, lit: true }, { alpha, tint })) {
+    const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : roomFace(T, H, Math.max(0, y), x & 3, terrain) ?? academyFace(map, T, H, x, y, terrain, showW ? -1 : 1, front >= 1) ?? wallSideArt(view, map, T, x, y, terrain)) : null;
+    // 見える範囲のはし：となりの壁との間を、なめらかにつなぐ（2026-12-31：前は、マスの境目でまっすぐに暗くなっていた）
+    const me = dim ? 0.5 : 1, edgeAt = (dx) => (inside && x + dx >= 0 && x + dx < map.w && wallAt(dx, 0) ? ((map.visible[i + dx] ? 1 : 0.5) + me) / 2 / me : 1);
+    const pk = water ? paneK(view._farFog?.(y) ?? 0) : 0, pane = pk > 0 && (southOpen || showW || showE) ? lagoonPane(T, H, terrain) : null;   // 水の都の、霧の奥の家の窓
+    if (pane) drawBoxGL(P, x0, y0, T, H, { face: southOpen ? pane : null, sideImg: showW || showE ? pane : null, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, lit: true }, { alpha: alpha * pk, tint, edge: [edgeAt(-1), edgeAt(1)] });
+    const shop = inside && !deco ? shopWall(map, x, y, terrain, P.tx < x0) : null;   // 店の中に面した辺は、中の壁の絵で、軒を付けない
+    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: shop ? shop.face(faceImg) : faceImg, sideImg: shop ? shop.side(sideImg) : sideImg, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, stories: shop ? 1 : storiesN, lit: true }, { alpha, tint, edge: [edgeAt(-1), edgeAt(1)] })) {
+      if (front > 0 && front < 1) {   // 行をまたぐあいだは、無地の絵を重ねて、なめらかに
+        const bare = southOpen ? academyFace(map, T, H, x, y, terrain, 0, true) : null, bs = showW || showE ? academyFace(map, T, H, x, y, terrain, showW ? -1 : 1, true) : null;
+        if (bare || bs) drawBoxGL(P, x0, y0, T, H, { face: bare, sideImg: bs, sideShade: WALL_SIDE, flipE: true, showW: showW && Boolean(bs), showE: showE && Boolean(bs), showS: Boolean(bare), lit: true }, { alpha: alpha * front, tint, edge: [edgeAt(-1), edgeAt(1)] });
+      }
       const trim = wallTrimOf(terrain);
-      if (trim) wallTrimGL(P, x0, y0, T, H, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { stories: storiesN, alpha, tint, bare: Boolean(inside && (deco || map.decoAt?.(x - 1, y) === DECO.BBOARD || map.decoAt?.(x + 1, y) === DECO.BBOARD)) });
+      const S = trim ? roomSides(map, x, y, { n: !wallAt(0, -1), s: southOpen && !shop?.s, w: !wallAt(-1, 0) && !shop?.w, e: !wallAt(1, 0) && !shop?.e }) : null;   // 学園の寮・体育館の、部屋がわの辺には、軒・階のさかい目を付けない
+      if (S?.inn) wallTrimGL(P, x0, y0, T, H, wallTrimOf(`${terrain}:room`), S.inn, { x, y }, { alpha, tint });
+      if (trim) wallTrimGL(P, x0, y0, T, H, trim, S.out, { x, y }, { stories: storiesN, alpha, tint, bare: Boolean(inside && (deco || map.decoAt?.(x - 1, y) === DECO.BBOARD || map.decoAt?.(x + 1, y) === DECO.BBOARD)) });
       else if (!indoor && southOpen) {
         const a = P.ground(x0, y0 + T, H);
         const b = P.ground(x0 + T, y0 + T, H);
@@ -422,7 +439,7 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   if (alpha < 1) g.globalAlpha = alpha;
   const aca = isAcademy(terrain);
   const F = (aca && ACADEMY_BORROW[deco]) || FURN[deco];   // 学園：借りている置き物（長椅子）は、学園の色で
-  if (water && LAGOON_WATER.has(deco) && glSceneActive()) lagoonRailGL(P, map, x, y, T, x0, y0, { alpha, tint: dim ? [0.5, 0.5, 0.5] : null });   // 橋の手すり：水のマスから、となりの橋の辺に
+  if (water && LAGOON_WATER.has(deco) && glSceneActive()) lagoonRailGL(P, map, x, y, T, x0, y0, { alpha, tint: dim ? [0.5, 0.5, 0.5] : null }, time);   // 橋の手すり：水のマスから、となりの橋の辺に
   if (water && LAGOON_FURN[deco] && glSceneActive() && !glSceneDebug.eager && lagoonPropGL(P, x0, y0, T, { map, x, y, deco, time }, { alpha: alpha * alpha, tint: dim ? [0.5, 0.5, 0.5] : null })) { g.restore(); return; }
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
   if (F?.prop) { if (!drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim)) drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
@@ -499,12 +516,12 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const indoor = districtIndoor(terrain);
   const H = indoor ? WH * 0.85 : WH;
   const southOpen = !wallAt(0, 1);
-  const faceImg = southOpen ? water ? lagoonFace(T, x, y, terrain) : tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
+  const faceImg = southOpen ? water ? lagoonFace(T, x, y, terrain) : roomFace(T, H, x, y, terrain, nearHearth(map, x, y)) ?? academyFace(map, T, H, x, y, terrain) ?? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
     if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
   }, 'face') : null;
-  const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap');
+  const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : roomCap(gs, map, T, x, y, terrain) || view.drawRooftop(gs, x, y, false, time)), 'cap');
   const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
-  const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : wallSideArt(view, map, T, x, y, terrain)) : null;
+  const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : roomFace(T, H, Math.max(0, y), x & 3, terrain) ?? academyFace(map, T, H, x, y, terrain, showW ? -1 : 1) ?? wallSideArt(view, map, T, x, y, terrain)) : null;
   drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, showW, showE, showS: southOpen, stories: storiesN, lit: true });
   if (!indoor && southOpen) {
     // 屋上のふち（手すりの光）

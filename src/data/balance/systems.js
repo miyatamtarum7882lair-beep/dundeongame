@@ -71,7 +71,8 @@ export const SYSTEMS = {
     overload: { limitOnly: true, climaxAt: 12, holdSec: 3, decaySec: 5, warnAt: 0.6, selfHeat: 1.5 },
     density: { gain: 6, selfMul: 1.8, lickPerSec: 1.5, lickSelfMul: 3.0 },
     love: { streakMpPer: 0.35, streakMax: 3, drainPer: 0.06, max: 0.9, spillPer: 0.2, spillMax: 0.8, gazeAt: 3, weakAt: 6, weakPct: 2, captureAt: 10, captureDrainMul: 1.3 }, speedMul: 0.7, streak: { need: 4, aimPer: 0.45, sizePer: 0.35, slowPer: 0.3, maxK: 4 }, frontMarkScale: 1.2, backSpill: 2, sideEarPct: 2, hitSpillChance: 0.45, hitSpill: 1,
-    multi: { gapSec: 0.9, everyPer: 0.25, everyMax: 1.75 },
+    //   crowdGap（2026-12-30）：水の都のように、ほとんどの子が撃つ所での、構えの間（秒）。次から次へと飛んでこないように、長く
+    multi: { gapSec: 0.9, crowdGap: 2.2, everyPer: 0.25, everyMax: 1.75 },
     // 移動を控えめに（2026-11-29。combatShots.shooterRest）：射程の内側では inRangeHold、外では outRangeHold の確率で、その番は歩かない
     move: { inRangeHold: 0.75, outRangeHold: 0.45 },
     // 挟み撃ち（2026-11-29。combatShots.shotCross）：反対側どうし（左と右・前と後ろ）の 2 人の弾が windowSec 秒のうちにそろって当たると、挟み撃ち。
@@ -91,14 +92,27 @@ export const SYSTEMS = {
   //   clash：奪い合いの強さ＝レベル ×（残り HP。0 でも hpFloor）×（ウェブの周 1 つごとに lapMul）× ボス級 eliteMul。開いているほうは homeMul・luck：運のはば・stun：負けた子が動けないターン・sec：ぶつかり合う秒
   //   traits：子ごとの効き目（data/girlDomains.js）。mire.share 濃い床の割合・hop.every 何ターンに 1 回・mend.hpRate 1 ターンの回復・guard.mul 受ける傷・reach.add 射程・hold.mul ほどく力
   //     gather.max 1 ターンに集めるこぼれ・crowd 何ターンごとに r マスまで呼ぶか・中の子の倍率・heat.density 1 ターンの濃さ・dice.mul 開いたときに振る賽の目 1〜6 の、吸う量の倍率（power のかわり。消えるまで変わらない）
-  //     swell：半径 from（5×5）で開き、こぼれるたびに 1 マスずつ to（11×11）まで広がる・叩かれると縮む。minFloor 開くのに要る床
+  //     swell：半径 from（5×5）で開き、こぼれるたびに 1 マスずつ to（11×11）まで広がる・叩かれると縮む（hurtEvery ターンに 1 回）。minFloor 開くのに要る床・swift.steps 余分に動くマス・sure.crit 深く決まる（フラッシュバック）確率の上乗せ
+  //   plan：蜜室の間取り（2026-12-31。data/domainPlans.js・battle/domainPlan.js）。数はぜんぶ仮。gain：その子の蜜室の中で、捕まる（caught）・外から自分で入る（enter。1 つの蜜室で 1 回）・こぼす（spill。1 ターンに 1 回）・果てる（climax。深ければ +deep）で入る点
+  //     need：部屋がふえる点（戸口 door・床 floor・奥 inner）。戸口 1 pull 開いたとき引き寄せるマス／2 veil 外からの攻撃の通り方／3 soon また開くまでの間の倍率。奥 1 power 吸う量に足す／2 webBoost 上の webBoost のかわり／3 ひとまわり大きく開く
+  //     ups：床の部屋。効き目の数値を、1 段目・2 段目（効き目が 1 つだけの子は、2 段目まで）でどこまでよくするか
   girlDomain: {
     r: 4, minFloor: 40, openRange: 4, inset: 2, chance: 0.35, wait: 5, veil: 0.4, back: 3, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 1.25, cooldownMul: 0.5,
     guest: { wait: 3, chance: 0.4 }, clash: { hpFloor: 0.4, lapMul: 0.15, eliteMul: 1.5, homeMul: 1.1, luck: 0.25, stun: 2, sec: 1.1 },
     traits: {
-      mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.03 }, guard: { mul: 0.55 }, reach: { add: 2 }, hold: { mul: 1.35 },
+      mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.03 }, guard: { mul: 0.55 }, reach: { add: 2 }, hold: { mul: 1.35 }, swift: { steps: 1 }, sure: { crit: 0 },
       gather: { max: 3 }, crowd: { every: 4, r: 9, mul: 1.2 }, heat: { density: 14 }, dice: { mul: [0.8, 1, 1.2, 1.5, 2, 2.6] },
-      swell: { from: 2, to: 5, minFloor: 14 }
+      swell: { from: 2, to: 5, minFloor: 14, hurtEvery: 1 }
+    },
+    plan: {
+      gain: { caught: 1, enter: 1, spill: 1, climax: 3, deep: 1 },
+      need: { door: [2, 5, 10], floor: [4, 10], inner: [3, 9, 18] },
+      pull: 1, veil: 0.25, soon: 0.6, power: 0.1, webBoost: 1.5,
+      ups: {
+        mire: [{ share: 0.44 }, { share: 0.52 }], hop: [{ every: 1 }, { every: 1, behind: true }], swift: [{ steps: 2 }], mend: [{ hpRate: 0.045 }, { hpRate: 0.06 }], guard: [{ mul: 0.45 }, { mul: 0.38 }],
+        reach: [{ add: 3 }, { add: 4 }], hold: [{ mul: 1.5 }, { mul: 1.65 }], gather: [{ max: 5 }, { max: 8 }], crowd: [{ every: 3, mul: 1.3 }, { every: 2, mul: 1.4 }], heat: [{ density: 20 }, { density: 26 }],
+        sure: [{ crit: 0.15 }, { crit: 0.3 }], dice: [{ noOne: true }, { noOne: true, twice: true }], swell: [{ hurtEvery: 2 }, { hurtEvery: 3 }]
+      }
     }
   },
   // 敵の意地悪な作戦（2026-11-29。battle/combatScheme.js）
@@ -106,7 +120,8 @@ export const SYSTEMS = {
   //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）
   //   growUntil：濃さがこれに届くまで、果てさせる技 ×growFinishMul・焦らしの技 ×growEdgeMul。届いたら、果てさせる技 ×ripeFinishMul
   scheme: { finishAt: 0.012, finishMul: 10, finishOtherMul: 0.3, keepBelow: 0.3, keepMul: 3, keepOtherMul: 0.3, growUntil: 400, growFinishMul: 0.15, growEdgeMul: 1.6, ripeFinishMul: 2.2 },
-  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4, lapEraseMul: 0.8, socketCost: 80 },   // socketCost：奪われた力を取り返す値段（段ごと。battle/girlSockets.js）   // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
+  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4, lapEraseMul: 0.8, socketCost: 80, planCost: [30, 60, 100] },   // planCost：蜜室の間取りを 1 部屋消す値段（その段の 1・2・3 番目）
+    // socketCost：奪われた力を取り返す値段（段ごと。battle/girlSockets.js）   // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
   // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブのブリッジの先。冒険に持っていけるのは 1 つだけ
   //   cost：開く値段（雪辱ポイント）。bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
   // 女の子ごとの立ち回り（2026-11-19。docs/girls/tactics.md）：似たり寄ったりにならないよう、ひとりずつ違う役割

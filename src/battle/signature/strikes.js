@@ -12,6 +12,8 @@ import { SKILL_DEFS } from '../../data/skills.js';
 import { earUp, isEarLicker, lickFree, lickAim } from '../girls/stage4/earLick.js';
 import { isFoxClone, foxMain, spawnFoxClone } from '../girls/stage4/foxClones.js';
 import { DECO } from '../../dungeon/tiles.js';
+import { softWebMul } from '../drainLevel.js';
+import { webSkillMul } from '../skillTree.js';
 
 let serial = 1;
 
@@ -103,7 +105,7 @@ export const signatureStrikeMethods = {
       }
       case 'kit': {
         // その子のしくみが決めるマス（2026-12-30。水の都の子。battle/girls/lagoon/ の strikeTiles）
-        const tiles = (this.girlHook('strikeTiles', e, s) ?? []).filter(walk);
+        const tiles = (this.duetTiles?.(e) ?? this.girlHook('strikeTiles', e, s) ?? []).filter(walk);   // duetTiles：重ね看板で、形が変わる子（combatLagoonDuo.js）
         return tiles.length ? [{ tiles: uniq(tiles), delay }] : [];
       }
       default: {
@@ -155,7 +157,7 @@ export const signatureStrikeMethods = {
     const P = STRIKE_PATTERNS[s.pattern] ?? STRIKE_PATTERNS.area;
     const style = strikeStyleOf(e.speciesId, s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr);
     for (const g of groups) {
-      const terr = this.strikeTerrain(e, g.tiles, style, g.holes, s.pattern !== 'kit');   // 高低差（2026-12-03）。水の都の子の形は、1 歩でよけられるように決めてあるので、高い所からも広げない
+      const terr = this.strikeTerrain(e, g.tiles, style, g.holes, s.pattern !== 'kit' && !this.duetCasting);   // 高低差（2026-12-03）。水の都の子の形は、1 歩でよけられるように決めてあるので、高い所からも広げない
       g.tiles = terr.tiles;
       g.blocked = terr.blocked;
       g.high = terr.high;
@@ -166,7 +168,7 @@ export const signatureStrikeMethods = {
       this.strikes().push({
         style, blocked: g.blocked ?? [], high: Boolean(g.high), ownerLevel: hasLevels(this.exp.map) ? standTop(this.exp.map, e.tx, e.ty) : 0,
         id: serial++, group, owner: e.id, ox: e.tx, oy: e.ty, skillId: this.castingId ?? null, species: e.speciesId, pattern: s.pattern ?? 'area', born: this.exp.turnCount,
-        tiles: g.tiles, holes: g.holes ?? null, center: g.center ?? null, delay: g.delay, total: g.delay, order: g.order ?? 0,
+        tiles: g.tiles, holes: g.holes ?? null, center: g.center ?? null, delay: this.duetCasting ? 1 : g.delay, total: this.duetCasting ? 1 : g.delay, order: g.order ?? 0,   // 重ね看板：みんな、次の番に弾ける
         fake: Boolean(g.fake), real: Boolean(g.real), landing: Boolean(g.landing), mark: Boolean(s.mark),   // mark：味方への合図（主人公には当たらない）
         mpRate: s.mpRate ?? this.B.signature.strike.mpRate, attr: s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr ?? null,
         status: s.status ?? null, label: s.label ?? P.label, color: th.main, sub: th.glow, awake,
@@ -184,9 +186,11 @@ export const signatureStrikeMethods = {
       ripple: '波紋が広がる――内側へ', rhythm: '拍に合わせて、1 歩ずつ', bounce: '壁で跳ね返る！', feint: 'しっぽの印が、本命……？',
       landing: '跳ぶ構え――！ 印の上に、降ってくる'
     }[s.pattern] ?? s.hint ?? '予告の外へ';
-    this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(this.exp.hero).y - 84, text: `「${s.label ?? P.label}」${hint}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
     this.emit('se', { id: 'sigMark', tx: e.tx, ty: e.ty });
-    this.emit('log', s.mark ? 'sigMarkSet' : 'sigStrikeSet', { name: e.name, label: s.label ?? P.label, hint: s.hint });
+    if (!this.duetCasting) {   // 重ね看板：よけ方と記録は、二人ぶんを 1 つにまとめて出す（combatLagoonDuo.duetShow）
+      this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(this.exp.hero).y - 84, text: `「${s.label ?? P.label}」${hint}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
+      this.emit('log', s.mark ? 'sigMarkSet' : 'sigStrikeSet', { name: e.name, label: s.label ?? P.label, hint: s.hint });
+    }
     if (this.exp.travel) this.exp.stopTravel?.('予告');
     if (groups.some((g) => g.landing)) {
       this.emit('anim', { unit: e, tag: 'skill_sexyPose' });
@@ -219,7 +223,9 @@ export const signatureStrikeMethods = {
     if (busy) return;
     const th = this.theme(owner);
     const mul = this.sigFxMul(owner);
-    let hit = k.tiles.some((t) => t.x === hero.tx && t.y === hero.ty);
+    const at = this.duetAt?.(k) ?? { x: hero.tx, y: hero.ty };   // 重ね看板：先の子に引き寄せられても、弾けたときのマスで決める
+    let hit = k.tiles.some((t) => t.x === at.x && t.y === at.y);
+    k.hit = hit;
     if (k.fake) {
       const step = Math.max(1, Math.ceil(k.tiles.length / 14));
       k.tiles.forEach((t, i) => {
@@ -243,9 +249,11 @@ export const signatureStrikeMethods = {
     this.girlHook?.('strikePop', owner, k);   // 女の子ごとのしくみ（弾けたマスに、もやが残る など）
     if (k.noLand) hit = false;   // 跳びついて着く所が無かった（花冠の狼）：体が着いていないので、当たらない
     if (hit) {
+      if (k.duet) this.duetHit(k);   // 重ね看板：だれの光に当たったか
       this.voiceCast?.(owner, k.skillId, { at: 0.55, k: 0.6, over: { m: k.mpRate > 0 ? 'drain' : 'charm' } });   // 予告の、続き（battle/skillVoice.js）
       this.sigHit(owner, k);
-    } else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
+    } else if (k.duet) this.voiceCast?.(owner, k.skillId, { cut: true });   // 「よけた！」は、みんなの光が弾けてから 1 回（duetSettle）
+    else if (!this.strikes().some((o) => o.group === k.group && o !== k && o.delay > 0)) {
       this.voiceCast?.(owner, k.skillId, { cut: true });
       const hb = this.body(hero);
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'よけた！', color: '#9fe3ff', size: 20 });
@@ -270,8 +278,9 @@ export const signatureStrikeMethods = {
     if (k.status && Math.random() < (k.status.chance ?? 1)) this.handleEvents(this.conditions.addStatus(k.status.id, k.status.turns), owner, null);
     const cond = SKILL_DEFS[ENEMIES_BY_ID[owner.speciesId]?.normalSkill]?.cond;
     if (cond) this.handleEvents(this.conditions.gain(cond.id, 1, { floorKey: this.floorKey() }), owner, null);
-    const tm = this.strikeHeightMul(owner, k);   // 高低差：見下ろされて強い
-    this.lagoonDrained(owner, this.gimmickDrain(owner, k.mpRate * tm, k.attr, k.label));   // 紅の跡・薔薇（combatLagoon.js）
+    const web = owner?.speciesId ? softWebMul(webSkillMul(this.p, owner.speciesId, k.skillId, this.B), this.B) : 1;   // スキルウェブの「◯◯の吸う量」（2026-12-31：前は、床の予告の技のノードが、効いていなかった）
+    const tm = this.strikeHeightMul(owner, k) * web;   // 高低差：見下ろされて強い
+    this.lagoonDrained(owner, this.gimmickDrain(owner, k.mpRate * tm, k.attr, k.label, { noFinish: Boolean(k.duet) }));   // 紅の跡・薔薇（combatLagoon.js）。重ね看板：果てるかは、みんなの光が弾けてから
     this.sigStyleHit(owner, k);   // 2026-12-03：その子ならではの効き目（部位ごとの余韻の代わり）
     this.declareTick(owner);
     this.girlHook?.('strikeHit', owner, k);   // 女の子ごとのしくみ（うしろから抱きつき など）
@@ -340,7 +349,7 @@ export const signatureStrikeMethods = {
     const pc = this.body({ tx: Math.round(c.x), ty: Math.round(c.y) });
     this.fx({ type: 'flow', from: { x: b.x, y: this.head(e).y }, to: { x: pc.x, y: pc.y - 20 }, shapes: [style.shape, 'heart'], colors: [th.main, '#ffffff'], count: 22, size: [5, 10], life: 0.5, arc: 60, glow: true });
     this.fx({ type: 'glyph', delay: 0.35, x: pc.x, y: pc.y + 10, style: style.shape, r: 90 + 8 * Math.min(10, all.length / 3), color: th.main, sub: '#ffffff', life: 1.6, spin: 0.8 });
-    if (pattern !== 'kit') this.fx({ type: 'callout', delay: 0.1, x: b.x, y: this.head(e).y - 52, text: `${IMPACTS[style.impact]?.label ?? ''}の予告……♡`, color: th.main, size: 16, life: 1.3 });
+    if (pattern !== 'kit' && !this.duetCasting) this.fx({ type: 'callout', delay: 0.1, x: b.x, y: this.head(e).y - 52, text: `${IMPACTS[style.impact]?.label ?? ''}の予告……♡`, color: th.main, size: 16, life: 1.3 });
   },
 
   /** 弾ける演出：女の子ごとの弾け方（data/strikeStyles.js の impact） */

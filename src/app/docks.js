@@ -44,13 +44,14 @@ export const pauseView = new PauseView({
     ...(atBase() || combat.bound ? [] : [{ label: `ステータス${keyNote('menu')}`, act: () => openStatus() }]),
     { label: '設定', act: () => openMenu('settings') },
     { label: '遊び方', act: () => openGuide() },
+    ...(save.sandboxBackup && exploration.arena ? [{ label: exploration.exitWord, act: () => { unpause(); endRecollection(); }, note: '結果は残りません' }] : []),   // 2026-12-31：終え方が、左上の階段だけだった
     ...(isApp() ? [{ label: 'セーブして終了', act: () => { saveNow(save); quitGame(); }, note: quitNote() }] : [])
   ]
 });
 /** 終えると失うもの（いつも見えるところに。docs/ui-rules.md） */
 function quitNote() {
   if (atBase()) return '';
-  return save.sandboxBackup ? 'この回想は、残りません' : '次は、この階の始めからになります';
+  return save.sandboxBackup ? 'この回想は、残りません' : exploration.haven ? '次は、この部屋からになります' : '次は、この階の始めからになります';
 }
 
 // 拠点の用事の帯（2026-12-15）：拠点でできることを、右に並べる。押すと歩かずにすぐ開く

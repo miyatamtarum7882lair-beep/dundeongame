@@ -3,7 +3,7 @@
 //   すり抜け（blink）・引き寄せ（pullHero）・時限の印（timed）・背後技（backSkill）・その気が深まる（deepen）
 //   戦い方の強み：どっしりの拘束・待ち伏せの飛びつき拘束・べったりの追いすがり拘束・間合い取りの弱い拘束・
 //                術師の蓄積デバフ・恥ずかしがりの遠くからの技・気まぐれの焼き付き中の技・せっかちの突進のあとの拘束
-import { chebyshev } from '../dungeon/gridMath.js';
+import { chebyshev, slideStep } from '../dungeon/gridMath.js';
 import { healShare } from './enemyStats.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { styleIdOf } from './enemyStyle.js';
@@ -45,11 +45,11 @@ export const skillTypeMethods = {
     let moved = 0;
     for (let i = 0; i < n; i++) {
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) break;
-      const nx = hero.tx + Math.sign(e.tx - hero.tx);
-      const ny = hero.ty + Math.sign(e.ty - hero.ty);
-      if (!this.exp.map.isWalkable(nx, ny) || this.exp.unitAt(nx, ny)) break;
-      if (!climbOk(this.exp.map, hero.tx, hero.ty, nx, ny)) break;   // 2026-12-12：段差の上へは、引き上げない（下へは落ちる）
-      hero.moveTo(nx, ny);
+      const map = this.exp.map;
+      const to = slideStep((x, y) => map.isWalkable(x, y), (x, y) => !this.exp.unitAt(x, y) && climbOk(map, hero.tx, hero.ty, x, y),   // 2026-12-12：段差の上へは、引き上げない（下へは落ちる）
+        hero.tx, hero.ty, Math.sign(e.tx - hero.tx), Math.sign(e.ty - hero.ty));
+      if (!to) break;
+      hero.moveTo(to.x, to.y);
       moved += 1;
     }
     if (!moved) return 0;

@@ -1,6 +1,6 @@
 // File: src/ui/lagoon/props.js
 // 水の都の置き物と、橋の手すり（2026-12-30）：種類ごとの形を、GPU の面でためる（ui/relief/furniture.js と同じ部品）
-//   灯籠・舟（水の上）・天蓋の寝椅子・鏡台・小さな噴水・花の鉢。女の子が使う物として、やわらかい形と、桃・白・金でそろえる
+//   灯籠・舟（水の上。boat.js）・天蓋の寝椅子・鏡台・小さな噴水・花の鉢。女の子が使う物として、やわらかい形と、桃・白・金でそろえる
 import { TILE, DECO } from '../../dungeon/tiles.js';
 import { hash } from '../cellHash.js';
 import { art } from '../dungeonRealism.js';
@@ -10,6 +10,9 @@ import { rgba01 } from '../pitGL.js';
 import { decoHeart } from '../drawKit.js';
 import { box, fade } from '../relief/paintKit.js';
 import { boxArt, latheGL, underShade, withK } from '../relief/shapes.js';
+import { boat } from './boat.js';
+import { grandFountain } from './fountain.js';
+import { gunwaleGL } from './gunwale.js';
 import { decoOf, floorOf } from './where.js';
 
 const W1 = [1, 1, 1, 1];
@@ -33,34 +36,6 @@ function floatLamp(P, x0, y0, T, o, K) {
   ovalGL(q.x, q.y, 25 * k * q.s, 10 * k * q.s, 'rgba(255,190,150,0.32)', K);
   ovalGL(q.x, q.y, 15 * k * q.s, 6 * k * q.s, '#6a4a78', K);
   card(P, lotus(), cx - 27 * k, cx + 27 * k, cy + 2, 43 * k + up, -2 + up, K);
-}
-
-// ---- 舟：両はしの細い小舟。花か、灯り付きの日よけ ----
-const plank = () => art('lagoon:hull', 64, 32, (g) => { box(g, '#8c6f8e', 0, 0, 64, 32); for (let k = 0; k < 5; k++) box(g, k % 2 ? 'rgba(255,240,250,0.16)' : 'rgba(40,20,60,0.12)', 0, k * 6.4, 64, 6); box(g, 'rgba(24,12,48,0.35)', 0, 0, 64, 8); });
-const bouquet = (v) => art(`lagoon:heap:${v}`, 56, 34, (g) => {
-  for (let i = 0; i < 46; i++) {
-    const t = hash(i, v, 111), a = 28 + (hash(i, v, 112) - 0.5) * 46 * (0.4 + 0.6 * t), b = 30 - (1 - Math.abs(a - 28) / 28) * 24 * hash(i, v, 113) ** 0.6, c = [['#ffb0cf', '#ffd9e8'], ['#fff2f8', '#ffd0e2'], ['#d9bcff', '#efe0ff'], ['#ffd2a8', '#fff0d6']][(v + (i % 5 === 0 ? 1 : 0)) % 4];
-    if (i % 4 === 0) { g.fillStyle = '#4e8a72'; g.beginPath(); g.ellipse(a, b, 5, 3, t * 3, 0, Math.PI * 2); g.fill(); continue; }
-    g.fillStyle = 'rgba(70,24,80,0.35)'; g.beginPath(); g.arc(a, b + 1.6, 4, 0, Math.PI * 2); g.fill();
-    g.fillStyle = c[0]; g.beginPath(); g.arc(a, b, 3.8, 0, Math.PI * 2); g.fill(); g.fillStyle = c[1]; g.beginPath(); g.arc(a - 0.8, b - 1, 2, 0, Math.PI * 2); g.fill();
-  }
-});
-const awning = () => art('lagoon:awning', 48, 24, (g) => { for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#fff5fa' : '#f29ac0'; g.fillRect(k * 8, 0, 8, 17); g.beginPath(); g.arc(k * 8 + 4, 17, 4, 0, Math.PI); g.fill(); } fade(g, 0, 0, 48, 17, 'rgba(255,255,255,0.25)', 'rgba(80,10,60,0.22)'); });
-function boat(P, x0, y0, T, o, K) {
-  const s = hash(o.x, o.y, 103), up = 1.2 * Math.sin((o.time ?? 0) * 0.7 + s * 6), cx = x0 + T / 2, cy = y0 + T * 0.55;
-  const q = P.ground(cx, cy); ovalGL(q.x, q.y, 36 * q.s, 13 * q.s, 'rgba(12,12,48,0.42)', K);
-  const c = rgba01(s < 0.5 ? '#f1e9f7' : '#f0b7ce'), hi = rgba01('#ffffff');
-  const tip = (k) => { const a = (k / 14) * Math.PI * 2; return 0.8 + 0.42 * Math.abs(Math.cos(a)) ** 5; };
-  latheGL(P, cx, cy, [{ h: up, r: 20 }, { h: 9 + up, r: 28 }, { h: 12 + up, r: 29 }], { seg: 14, sy: 0.5, noise: (k, j) => tip(k) * (j ? 1 : 0.9), col: (j) => (j === 2 ? hi : c), lid: plank() }, K);
-  for (const d of [-1, 1]) { const a = P.ground(cx + d * 34, cy, 12 + up), b = P.ground(cx + d * 40, cy, 24 + up); lineGL(a, b, 3.4 * a.s, '#e8c66a', K); ovalGL(b.x, b.y, 2.8 * b.s, 2.8 * b.s, '#ffe7a8', K); }   // 舳先の金の渦
-  if (s < 0.62) card(P, bouquet(Math.floor(s * 40) % 4), cx - 23, cx + 23, cy + 3, 34 + up, 7 + up, K);
-  else {
-    const top = 56 + up;
-    for (const d of [-17, 17]) lineGL(P.ground(cx + d, cy, 12 + up), P.ground(cx + d, cy, top - 6), 2.2 * q.s, '#f6eefc', K);
-    boxArt(P, cx - 13, cy - 6, cx + 13, cy + 5, 9 + up, 19 + up, { top: '#f6b9d2', front: '#d97aa6', ks: 0.8 }, K);
-    card(P, awning(), cx - 23, cx + 23, cy + 6, top + 6, top - 15, K);
-    const l = P.ground(cx, cy + 6, top - 20); ovalGL(l.x, l.y, 9 * l.s, 9 * l.s, 'rgba(255,204,140,0.3)', K); ovalGL(l.x, l.y, 4 * l.s, 5 * l.s, '#ffe0a0', K);
-  }
 }
 
 // ---- 天蓋の寝椅子 ----
@@ -155,7 +130,7 @@ export function lagoonPropGL(P, x0, y0, T, o, K) {
     case DECO.BOAT: boat(P, x0, y0, T, o, K); return true;
     case DECO.DAYBED: dayBed(P, x0, y0, T, K); return true;
     case DECO.VANITY: vanity(P, x0, y0, T, K); return true;
-    case DECO.WFOUNT: fountain(P, x0, y0, T, o, K); return true;
+    case DECO.WFOUNT: (o.map?.terrain === 'fountainCourt' ? grandFountain : fountain)(P, x0, y0, T, o, K); return true;
     case DECO.PLANTER: planter(P, x0, y0, T, o, K); return true;
     default: return false;
   }
@@ -163,7 +138,7 @@ export function lagoonPropGL(P, x0, y0, T, o, K) {
 
 // ---- 橋の手すり：水のマスから、となりの橋の辺に立てる ----
 const RAIL_H = 24;
-const rail = (T) => art(`lagoon:rail:${T}`, T, RAIL_H, (g) => {
+export const rail = (T) => art(`lagoon:rail:${T}`, T, RAIL_H, (g) => {
   box(g, '#fbf8ff', 0, 0, T, 4); box(g, '#b3a9cc', 0, 4, T, 1.4); box(g, '#ddd5ea', 0, RAIL_H - 4, T, 4);
   for (let k = 0; k < 4; k++) {
     const cx = (k + 0.5) * (T / 4);
@@ -172,7 +147,8 @@ const rail = (T) => art(`lagoon:rail:${T}`, T, RAIL_H, (g) => {
   for (const x of [0, T - 3.5]) { box(g, '#fbf8ff', x, 0, 3.5, RAIL_H); box(g, '#b3a9cc', x + 2.4, 0, 1.1, RAIL_H); }
 });
 /** この水のマスの、橋に面した辺の手すり */
-export function lagoonRailGL(P, map, x, y, T, x0, y0, K) {
+export function lagoonRailGL(P, map, x, y, T, x0, y0, K, time = 0) {
+  if (map.terrain === 'boatInn') gunwaleGL(P, map, x, y, T, x0, y0, K, time);   // 舟の宿：甲板のふちの囲い（2026-12-31）
   const br = (dx, dy) => floorOf(map, x + dx, y + dy) && decoOf(map, x + dx, y + dy) === DECO.BRIDGE && map.explored[(y + dy) * map.w + x + dx];   // 橋がまだ見えていなければ、手すりだけを宙に出さない
   const n = br(0, -1), s = br(0, 1), w = br(-1, 0), e = br(1, 0);
   if (!(n || s || w || e)) return false;

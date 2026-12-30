@@ -29,7 +29,7 @@ import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev, inRect } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
-import { pick, nowSec } from '../core/util.js';
+import { pick, nowSec, shuffle } from '../core/util.js';
 import { DECO } from '../dungeon/tiles.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
@@ -67,10 +67,11 @@ export const mansionMethods = {
     // 2026-12-04：肖像画に描かれているのは、口がチャームポイントの子（その階にいる子を先に。いなければ、ほかの口の子から）
     const mouthOf = (id) => charmAttrsOf(id)[0] === 'mouth';
     const here = [...new Set(this.exp.units.filter((u) => u.kind === 'enemy' && mouthOf(u.speciesId)).map((u) => u.speciesId))];
-    const pool = (here.length ? here : Object.keys(ENEMIES_BY_ID).filter(mouthOf)).sort(() => Math.random() - 0.5);
+    const pool = shuffle((here.length ? here : Object.keys(ENEMIES_BY_ID).filter(mouthOf)), Math.random);
     m.portraitUnits = (m.portraits ?? []).map((p, i) => ({ tx: p.x, ty: p.y, kind: 'portrait', prop: { kissStatue: true, portrait: true, girl: pool.length ? pool[i % pool.length] : null, hp: Infinity, t: Math.random() * 2, aim: null } }));
     // お仕置き部屋の罠
-    for (const t of m.traps ?? []) if (!(this.exp.floorTraps ?? []).some((q) => q.x === t.x && q.y === t.y)) (this.exp.floorTraps ??= []).push({ x: t.x, y: t.y, id: t.id, revealed: false });
+    this.exp.floorTraps ??= [];
+    for (const t of m.traps ?? []) if (this.exp.trapSpot ? this.exp.trapSpot(t.x, t.y) : !this.exp.floorTraps.some((q) => q.x === t.x && q.y === t.y)) this.exp.floorTraps.push({ x: t.x, y: t.y, id: t.id, revealed: false });
     m.cellReady = {};
     m.cellIn = null;
     m.tags = this.mansionPlaceTags();

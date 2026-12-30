@@ -147,3 +147,14 @@
 - 対象は `isBlownKiss`（投げる音が `kittenBlowKiss`・`statueKiss` のもの）と、投げキッスのバニー。ハート・吐息・ビーム・見せなめは、前のまま。
 - 音の高さは、`combat.emit('se', { …, pitch })` で変えられる（`core/audio.js` の `playSE`）。音の中身は同じで、低いほどゆっくりにもなる。
 - 合成で新しい「ちゅっ」は作らない。録音の粒が入った、いまの音のほうがよい（利用者が、GPT の試作と聞きくらべて決めた）。
+
+## 2026-12-30：小物を投げる子（花ひらく水の都の 15 人）
+
+表：`src/data/lagoonShots.js`（`girlShots.js` が `SHOTS` にまとめる）・一覧：[water-city.md](new-girls-3/water-city.md) の 12 章・テスト：`tools/test-lagoon-shots.mjs`
+
+- 弾の絵は、ハートや唇の字ではなく、その子の小物（`look.art`。絵は `src/ui/lagoon/shotArt.js`）。うしろに残るかけら（`look.bit`）と、はじける粒もそろえる。飛び方は `look.path`（はねる・はずむ・ふらふら・高く）。
+- 小物の弾（`look.art` のある弾）は、画面にも耳にも、唇の印を出さない。横から当たったときの、耳に残る音は 1 回だけ。挟み撃ちも「両耳キス」ではなく「左右から……挟み撃ち♡」（弱くなるのは、当てた子の部位）。
+- 当たったときの、その子だけのおまけは `girlHook('shotHit' | 'shotLand')`、連続ヒットの、その子だけの行動は `streak.act: 'own'`（`girlHook('shotStreak')`）。
+- `hold`：その場にとどまって撃つ確率への倍率。近づいてくる子は小さくする。
+- 撃つ子ばかりの所では、`shots.multi.crowdGap`（2.2 秒）が、`gapSec` のかわりになる。
+- 新しい子に小物を投げさせるときは、`shotArt.js` に絵を足し、`look.art` に名前を書く。

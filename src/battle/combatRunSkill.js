@@ -1,6 +1,7 @@
 // File: src/battle/combatRunSkill.js
 // Combat のメソッド群：その冒険だけの技能（data/runSkills.js）。
 //   敵を balance.runSkills.everyKills 体倒すごとに 'runSkillOffer' を出す → 画面で選ぶ → chooseRunSkill(id か null)
+import { shuffle } from '../core/util.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, weaponTechIds } from '../data/runSkills.js';
 import { techStartLevel } from '../data/weapons.js';
 import { relicCandidates, relicDef, addRelic, relicCount } from './relicSystem.js';
@@ -40,7 +41,7 @@ export const runSkillMethods = {
     take(pool.filter((x) => x.active && !x.weapon));
     take(pool.filter((x) => x.active && x.weapon));
     while (picks.length < this.B.runSkills.offer + heroOfferPlus(this.save.persistent, this.B, 'skillOffer') && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
-    picks.sort(() => Math.random() - 0.5);
+    shuffle(picks, Math.random);
     run.runSkillOffer = picks;
     this.emit('log', 'runSkillOffer', { kills: run.kills });
     this.emit('runSkillOffer', { options: picks, kills: run.kills });

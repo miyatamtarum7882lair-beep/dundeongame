@@ -9,6 +9,7 @@
 //   酒場（tavern）：テーブルの並ぶ広間がいくつか。テーブル（壁・見える）のそばの席に、女の子が座っている
 //   スラム街（slum）：小屋とがれきの入り組んだ路地。がれきの壁は、2 回叩くと壊れる
 //   カジノの館（casino）：最後の階。テーブルの島の並び方が 3 通り
+import { shuffle } from '../core/util.js';
 import { centerOf } from './gridMath.js';
 import { EAST_BUILDERS } from './eastTerrains.js';
 import { ACADEMY_BUILDERS } from './academyTerrains.js';
@@ -258,6 +259,7 @@ function buildRain({ w, h, tiles, deco, rnd, ri, T }) {
   }
   // つながっていない床（入り口を塞がれた中庭）は、壁に戻す
   pruneFrom(w, h, tiles, deco, xs[0], ys[0]);
+  for (let k = rooms.length - 1; k >= 0; k--) if (!isFloor(rooms[k].cx, rooms[k].cy)) rooms.splice(k, 1);   // 壁に戻った中庭は、部屋の一覧からも外す（2026-12-31）
   // 4. 軒下：建物（壁）が北側にある道のマス。続きで、ところどころ
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     if (!isFloor(x, y) || isFloor(x, y - 1)) continue;
@@ -486,7 +488,7 @@ export function pickGambleSpots({ w, tiles, cells, start, stairs, taken, rnd, ri
   const isFloor = (x, y) => tiles[y * w + x] === TILE.FLOOR;
   const around = (x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isFloor(x + dx, y + dy)) n += 1; return n; };
   const pool = cells.filter((c) => c.d >= (G.minDist ?? 10) && !taken.has(c.y * w + c.x) && !(c.x === stairs.x && c.y === stairs.y));
-  const kinds = Object.keys(G.kinds ?? {}).filter((k) => (G.kinds[k].weight ?? 1) > 0).sort(() => rnd() - 0.5);
+  const kinds = shuffle(Object.keys(G.kinds ?? {}).filter((k) => (G.kinds[k].weight ?? 1) > 0), rnd);
   const n = Math.min(kinds.length, ri(G.perFloor?.[0] ?? 1, G.perFloor?.[1] ?? 2));
   const out = [];
   const far = (c) => out.every((o) => Math.max(Math.abs(o.x - c.x), Math.abs(o.y - c.y)) >= (G.apart ?? 10)) && Math.max(Math.abs(start.x - c.x), Math.abs(start.y - c.y)) >= 6;

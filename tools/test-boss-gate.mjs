@@ -160,7 +160,7 @@ for (const id of WITH_BOSS) {
     exp.startFloor(floor);
     return { exp, run: save.currentRun };
   };
-  const last = B.stages.meadow.dungeon.floorsPerDungeon;
+  const last = B.stages.meadow.dungeon?.floorsPerDungeon ?? B.dungeon.floorsPerDungeon;
   const a = start(last);
   assert.ok(a.run.hero.mp === a.run.hero.maxMp && !a.run.limit, 'ボスの階：我慢が満タン・限界が解ける');
   assert.equal(a.exp.pendingPursuer, null, 'ボスの階：匂いを追ってくる子は来ない');

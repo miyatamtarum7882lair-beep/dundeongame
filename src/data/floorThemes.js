@@ -11,7 +11,7 @@ const ATTR_FLOOR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '
 
 export const FLOOR_THEMES = {
   kissRain: {
-    name: '投げキッスの雨', color: '#ff4f7a',
+    name: '投げキッスの雨', color: '#ff4f7a', notStages: ['lagoon'],   // 水の都の子は、投げキッスではなく小物を投げる（2026-12-30）
     desc: '飛び道具を使う子だけ。あちこちから飛んでくる',
     species: () => [...SHOOTERS]
   },

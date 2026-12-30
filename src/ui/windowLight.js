@@ -12,10 +12,13 @@ import { glSceneActive, glQuad } from './glScene.js';
 import { wallOfKindAt } from './room3dKit.js';
 import { chapelWindowAt, GLASS_COLS } from './chapel3d.js';
 import { castleWallStyle } from './castleView.js';
+import { castleWindowSpan, CASTLE_WINDOW_W } from './brothelWalls.js';
+import { RISE } from './dungeon3d.js';
 import { innShojiAt } from './east3d.js';
 import { hashRoom } from './cellHash.js';
-import { TILE } from '../dungeon/tiles.js';
-import { academyWindowAt } from './academy/walls.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
+import { nearHearth } from '../dungeon/hearths.js';
+import { outWindow } from './academy/rooms.js';
 import { torchAt } from './stone/walls.js';
 import { domainCovers } from './domain/cover.js';
 
@@ -46,16 +49,18 @@ const NEW = {
   library: { every: 4, hw: 17, h0: 58, h1: 164, shape: 'lancet', frame: '#3a2214', trim: '#c9a24a', k: 1 },
   ballroom: { every: 4, hw: 21, h0: 40, h1: 158, shape: 'arch', frame: '#d9b45a', trim: '#fff0c0', drape: ['#b02858', '#7a1840'], k: 1 },
   dining: { every: 5, hw: 20, h0: 62, h1: 154, shape: 'arch', frame: '#4a2018', trim: '#d9a441', drape: ['#8a1a34', '#5a0e20'], k: 0.9 },
-  portrait: { every: 5, hw: 17, h0: 56, h1: 158, shape: 'lancet', frame: '#3a1420', trim: '#d9a441', drape: ['#5a1430', '#3a0c20'], k: 1.05 },
-  clock: { at: (x, y) => (x + y * 2) % 3 === 2, every: 6, hw: 27, h0: 78, h1: 132, shape: 'rose', frame: '#8a6420', trim: '#e0b85a', k: 1 },
+  portrait: { every: 5, hw: 17, h0: 56, h1: 158, shape: 'lancet', frame: '#3a1420', trim: '#d9a441', drape: ['#a8842e', '#6e4a1c'], k: 1.05 },
+  clock: { every: 6, hw: 27, h0: 78, h1: 132, shape: 'rose', frame: '#8a6420', trim: '#e0b85a', k: 1 },
   bath: { every: 5, hw: 22, h0: 98, h1: 142, shape: 'round', frame: '#f0dce6', trim: '#d9b45a', k: 0.9 },
   punish: { every: 5, hw: 17, h0: 112, h1: 150, shape: 'bars', frame: '#241a24', trim: '#4a3a48', k: 1.1 }
 };
 const PLAIN_WALLS = ['garden', 'greenhouse', 'shrine', 'dorm'];   // 高窓の無い壁
 const KINDS = [...Object.keys(OLD), ...Object.keys(NEW)];
 const lists = new WeakMap();
+/** そのマスに、足した窓（NEW）があるか（2026-12-31）：そこの壁の絵は、飾りの無い壁に（額や棚に、窓が重なっていた。ui/mansion3d.js） */
+export const addedWindowAt = (map, x, y) => Boolean(lists.get(map)?.rows.get(y)?.some((w) => w.add && w.x === x));
 /** そのマップの窓の一覧（1 回だけ作る）：{ all, rows: Map(行 → 窓) } */
-export function windowsOf(map, exp, { T, WH, mirrored = null } = {}) {
+export function windowsOf(map, exp, { T, WH, mirrored = null, tallMul = 1.9 } = {}) {   // tallMul：天井の高い広間の、壁の高さの倍率
   let L = lists.get(map);
   if (L) return L;
   L = { all: [], rows: new Map() };
@@ -78,14 +83,17 @@ export function windowsOf(map, exp, { T, WH, mirrored = null } = {}) {
     if (!wall(x, y) || map.deco[i] || !flat(x, y + 1)) continue;
     const K = WH / 184;
     if (city) {
-      const W = academyWindowAt(map.terrain, x, y);
+      const W = outWindow(map, map.terrain, x, y);   // 学園の窓（壁の絵と同じ決め方・同じ大きさ。となりの部屋に向いた窓からは、光を入れない。2026-12-31）
       const H = (WH) * 0.85;   // 建物の中の壁の高さ（ui/district3d.js と同じ）
-      if (W) add(x, y, { hw: W.hw * T, h0: H * (1 - W.v1), h1: H * (1 - W.v0), shape: 'grid', k: 1 });
+      if (W) add(x, y, { hw: W.hw, h0: W.h0, h1: W.h1, shape: 'grid', k: 1 });
       else if (map.terrain === 'inn' && innShojiAt(x, y) && (x + y) % 2 === 0) add(x, y, { hw: T * 0.44, h0: H * 0.36, h1: H * 0.94, shape: 'shoji', k: 0.55 });   // 腰板の上から（2026-12-29）
       continue;
     }
     if (castle) {
-      if (castleWallStyle(castle, map, x, y) === 'window') for (const s of [0, 1]) add(x, y, { hw: T * 0.25, h0: WH * (0.105 + s * 0.5), h1: WH * (0.445 + s * 0.5), shape: 'arch', k: 1.05 });   // 城の壁は、絵を 2 段に重ねる：窓も上下に 2 つ
+      if (castleWallStyle(castle, map, x, y) === 'window' && !torchAt(map, x, y)) {   // 窓の絵（ui/brothelWalls.js）と同じ所から。燭台の掛かるマスには、窓が無い
+        const H = WH * (map.tallMask?.[i] ? tallMul : 1), S = castleWindowSpan(Math.max(1, Math.round(H / RISE)));
+        add(x, y, { hw: T * CASTLE_WINDOW_W / 2, h0: H * (1 - S.v1), h1: H * (1 - S.v0), shape: 'arch', k: 1.05 });
+      }
       continue;
     }
     if (!exp?.mansion) continue;
@@ -95,11 +103,11 @@ export function windowsOf(map, exp, { T, WH, mirrored = null } = {}) {
       continue;
     }
     const O = OLD[kind];
-    if (O) { if (O.at(x, y)) add(x, y, O); continue; }
+    if (O) { if (O.at(x, y) && !torchAt(map, x, y) && map.deco[i + map.w] !== DECO.GCLOCK) add(x, y, O); continue; }   // 燭台・柱時計のあるマスは、窓の無い壁（2026-12-31）
     // 足す窓：両どなりも壁・北の 3 マスも壁（となりの部屋に向いた窓は作らない）・燭台と鏡の無い所
     const S = NEW[kind];
     if (!wall(x - 1, y) || !wall(x + 1, y) || map.deco[i - 1] || map.deco[i + 1] || !flat(x, y + 2) || torchAt(map, x, y) || (S.at && !S.at(x, y))) continue;
-    if (!wall(x, y - 1) || !wall(x, y - 2) || !wall(x, y - 3) || mirrored?.(x, y)) continue;
+    if (!wall(x, y - 1) || !wall(x, y - 2) || !wall(x, y - 3) || mirrored?.(x, y) || nearHearth(map, x, y) || map.deco[i + map.w] === DECO.GCLOCK) continue;
     const key = `${kind}:${y}`;
     if (x - (last[key] ?? -99) < S.every) continue;
     last[key] = x;
@@ -183,7 +191,7 @@ function castArt(shape, col, seed) {
     for (const [b, a] of [[4, 0.35], [1.4, 0.75]]) { g.save(); g.filter = `blur(${b}px)`; g.globalAlpha = a; g.drawImage(tmp, 0, 0); g.restore(); }
   });
 }
-const power = (w, A) => w.k * (0.62 + 0.62 * A.keyK);
+const power = (w, A) => w.k * (0.62 + 0.62 * A.keyK) * (A.cloudK ?? 1);   // cloudK：雲のかげり（ui/life/life.js）
 const seen = (map, w) => { const j = w.i + map.w; return domainCovers(map, w.x, w.y) ? 0 : !map.explored[w.i] && !map.explored[j] ? 0 : map.visible[w.i] || map.visible[j] || map.visible[j + map.w] ? 1 : 0.42; };
 const near = (w, xa, xb, ya, yb) => w.x >= xa - 3 && w.x <= xb + 3 && w.y >= ya - 4 && w.y <= yb + 1;
 
@@ -192,7 +200,7 @@ export function drawWindowPools(g, map, A, L, { T, xa, xb, ya, yb, time }) {
   if (!canMake() || !L.all.length) return;
   g.save();
   g.imageSmoothingEnabled = true;
-  g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'screen';
   for (const w of L.all) {
     if (!near(w, xa, xb, ya, yb)) continue;
     const vis = seen(map, w);
@@ -266,7 +274,8 @@ export function drawWindowRow(g, map, A, L, y, { T, P, camX, camY, time, alphaOf
 }
 
 /** 光の場に足す光：床の光・窓のまわりの壁。at(wx, wy, h)：画面の点 */
-export function windowLights(map, A, L, { T, xa, xb, ya, yb, at, k }) {
+//   cover(wx, wy, h, y)：その点が、手前の壁に隠れる度合い（0〜1。view/lights.js。2026-12-31：手前の壁の面に、窓の光が丸く写っていた）
+export function windowLights(map, A, L, { T, xa, xb, ya, yb, at, k, cover = () => 0 }) {
   const out = [];
   for (const w of L.all) {
     if (!near(w, xa, xb, ya, yb)) continue;
@@ -277,10 +286,11 @@ export function windowLights(map, A, L, { T, xa, xb, ya, yb, at, k }) {
     const f = at(m0.x, m0.y, 0);
     const stained = w.shape === 'stained';
     const col = stained ? GLASS_COLS[(w.x * 7 + w.y) % GLASS_COLS.length] : A.beam;
-    const cells = cellsOf(w, A, T, map);
-    if (cells.length >= 4) out.push({ x: f.x, y: f.y, r: T * 2 * f.s * k, ry: T * 1.35 * f.s * k, i: Math.min(1, 1.25 * p) * (stained ? 0.75 : 1), col, glow: 0.09 * p });
+    const cells = cellsOf(w, A, T, map), kf = 1 - cover(m0.x, m0.y, 0), kw = 1 - cover((w.x + 0.5) * T, (w.y + 1) * T, (w.h0 + w.h1) / 2);
+    if (cells.length >= 4 && kf > 0.02) out.push({ x: f.x, y: f.y, r: T * 2 * f.s * k, ry: T * 1.35 * f.s * k, i: Math.min(1, 1.25 * p) * (stained ? 0.75 : 1) * kf, col, glow: 0.09 * p * kf });
+    if (kw <= 0.02) continue;
     const g = at((w.x + 0.5) * T, (w.y + 1) * T, (w.h0 + w.h1) / 2);
-    out.push({ x: g.x, y: g.y, r: Math.max(T * 1.1, (w.h1 - w.h0) * 0.95) * g.s * k, i: Math.min(1, 1.15 * p), col, glow: 0.1 * p });
+    out.push({ x: g.x, y: g.y, r: Math.max(T * 1.1, (w.h1 - w.h0) * 0.95) * g.s * k, i: Math.min(1, 1.15 * p) * kw, col, glow: 0.1 * p * kw });
   }
   return out;
 }

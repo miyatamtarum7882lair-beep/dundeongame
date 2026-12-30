@@ -147,6 +147,7 @@ export const DEBUG_ACTIONS = [
       const p = save.persistent;
       delete p.skillTrees?.[raceId];
       delete p.webTrophies?.[raceId];
+      delete p.domainPlans?.[raceId];
       return `${ENEMIES_BY_ID[raceId].name} のウェブを消した（いまの階にいる子は、次に出てきたときから）`;
     }
   },
@@ -157,6 +158,7 @@ export const DEBUG_ACTIONS = [
       const n = Object.keys(p.skillTrees ?? {}).length;
       p.skillTrees = {};
       p.webTrophies = {};
+      p.domainPlans = {};
       return `女の子のウェブを全て消した（${n} 人分。いまの階にいる子は、次に出てきたときから）`;
     }
   },

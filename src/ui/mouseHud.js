@@ -66,7 +66,7 @@ export class MouseHud {
   }
 
   /** 毎フレーム：見せる・隠す、ラベルと強調を更新する */
-  update({ visible, onStairs, paused, bound, base = false, stairsVerb = '降りる' }) {
+  update({ visible, onStairs, paused, bound, base = false, stairsVerb = '降りる', exitLabel = null }) {
     // 拠点は、右の「拠点の用事」の帯で（ステータスは姿見）
     const show = visible && !base;
     this.root.style.display = show ? 'block' : 'none';
@@ -75,7 +75,7 @@ export class MouseHud {
     vis('menu', !bound);
     vis('pause', !paused);
     vis('interact', Boolean(onStairs) && !bound);
-    const st = `階段を${stairsVerb} ${stairsVerb === '上る' ? '▲' : '▼'}`;
+    const st = exitLabel ?? `階段を${stairsVerb} ${stairsVerb === '上る' ? '▲' : '▼'}`;
     if (this.buttons.interact.textContent !== st) this.buttons.interact.textContent = st;
   }
 }

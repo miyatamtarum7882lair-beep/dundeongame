@@ -252,7 +252,7 @@ function drawTubeFx(g, at) {
 export function drawGaugeCluster(g) {
   withHudScale(g, L.k, LEFT, BOTTOM, () => {
     levelHud.squash = squashOf('level', L.kickLv, L.press.level);   // EXP の札は動かさない（2026-12-18）
-    drawTube(g);
+    if (!exploration.base) drawTube(g);   // 経験値の濃さの管は、冒険の中だけ（docs/base-camp.md。空の管が、左の門と名札に重なっていた。2026-12-31）
     spots = spotsNow();
     drawOrbs(g, spots);
     if (!exploration.base) { kickFx.draw(g); drawFallHearts(g); }

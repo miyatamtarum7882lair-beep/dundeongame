@@ -68,7 +68,7 @@ floorRingDebug.on = false;
 { const cv = fakeCanvas(40 * T, 40 * T); ring.begin(cv.getContext('2d'), other, T, 0, 5, 0, 5); assert.equal(ring.gf, null); }
 floorRingDebug.on = true;
 
-// ---- 草原の床の印：中身が変わったら、ちがう数になる。水と橋は、毎コマ描く ----
+// ---- 草原の床の印：中身が変わったら、ちがう数になる。橋は、毎コマ描く。水は、止まった絵を覚え、動く所だけを毎コマ重ねる（2026-12-31。ui/life/river.js） ----
 const { meadowGroundSig } = await import('../src/ui/meadow3d.js');
 assert.ok(Math.max(...Object.values(DECO)) < 256 && Math.max(...Object.values(TILE)) < 4, '印に入る番号の大きさをこえた（meadowGroundSig の桁を広げる）');
 const mk = (f = {}) => { const m = { w: 3, h: 3, tiles: new Uint8Array(9).fill(TILE.FLOOR), deco: new Uint8Array(9), explored: new Uint8Array(9).fill(1), visible: new Uint8Array(9).fill(1), decoAt: (x, y) => m.deco[y * 3 + x] }; for (const [k, v] of Object.entries(f)) if (Array.isArray(v)) m[k][v[0]] = v[1]; else m[k] = v; return m; };
@@ -77,6 +77,8 @@ const all = [sig(), sig({ explored: [4, 0] }), sig({ deco: [4, DECO.GRASS] }), s
 assert.equal(new Set(all).size, all.length, '中身がちがうのに、同じ印');
 assert.ok(all.every((v) => v >= 0));
 assert.equal(sig({ visible: [4, 0] }), sig(), 'まとめて暗くするときは、見えているかで描き直さない');
-assert.equal(sig({ deco: [4, DECO.WATER] }), -1);
+const wet = (n, more = []) => { const m = { deco: Array(9).fill(0), tiles: Array(9).fill(TILE.FLOOR) }; for (const k of [4, ...more]) { m.deco[k] = DECO.WATER; m.tiles[k] = TILE.WALL; } const o = mk(); o.deco.set(m.deco); o.tiles.set(m.tiles); return meadowGroundSig(o, 1, 1, true); };
+assert.ok(wet() > 0 && !all.includes(wet()), '水のマスの印が、草と同じ');
+assert.equal(new Set([wet(), wet(0, [5]), wet(0, [3]), wet(0, [1]), wet(0, [7]), wet(0, [3, 5])]).size, 6, '岸の向きがちがうのに、同じ印');
 assert.equal(sig({ deco: [4, DECO.BRIDGE] }), -1);
 console.log('test-floor-ring: ok');

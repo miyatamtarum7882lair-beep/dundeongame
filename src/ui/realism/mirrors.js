@@ -25,6 +25,7 @@ function glassOutline(x0, x1, h0, h1, grow = 0) {
  * 壁の鏡（壁を描いたあと）。ctx：{ map, P, T, camX, camY, camYt, time, units, alpha, dim, heroLight }
  *   鏡の面（壁の南の面）で、前のキャラを前後に折り返して写す（奥ほど小さく・左右逆）
  */
+const TURNED = { up: 'down', down: 'up', left: 'right', right: 'left' };
 /** 壁の鏡に映るキャラ（鏡の面 ymR で前後に折り返す。鏡から遠い子＝鏡の奥の子から。左右逆）。cx：鏡のまん中（カメラからの座標） */
 function reflectUnits(g, P, T, units, ymR, cx, spread = 1.2) {
   const near = units.filter((d) => d.fy > ymR - T * 0.2 && d.fy < ymR + T * 6.5 && Math.abs(d.fx - cx) < T * (spread + (d.fy - ymR) / T * 0.45));
@@ -38,8 +39,10 @@ function reflectUnits(g, P, T, units, ymR, cx, spread = 1.2) {
     g.scale(-qm.s, qm.s);
     g.translate(-qm.x, -qm.y);
     d.v.x = qm.x; d.v.y = qm.y;
-    d.v.noShadow = true;
-    try { d.v.draw(g); } finally { d.v.noShadow = false; }
+    const v = d.v, was = [v.facing, v.diag];
+    v.facing = TURNED[v.facing] ?? v.facing; v.diag = TURNED[v.diag] ?? v.diag;   // 半回りさせて、左右を逆に描く＝鏡に映った姿（2026-12-31：前は、鏡の中も背中のままだった）
+    v.noShadow = true;
+    try { v.draw(g); } finally { v.noShadow = false; [v.facing, v.diag] = was; }
     g.restore();
     if (d.unit.kind === 'hero') {   // 主人公の手もとの明かりも映る
       const R = 40 * qm.s;
@@ -229,12 +232,12 @@ export function underLampSpots(map, look) {
   if (!U || !look?.lamp) return [];
   if (U._lamps) return U._lamps;
   const out = [];
-  const wallN = (x, y) => y > 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL;
+  const wallN = (x, y) => y > 0 && map.tiles[(y - 1) * map.w + x] === TILE.WALL && !map.deco[(y - 1) * map.w + x];   // 樽・格子・本棚の前には、掛けない（2026-12-31）
   for (const q of U.walks ?? []) {
     if (!wallN(q.x, q.y) || out.some((p) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < 3)) continue;
     if (tileHash(q.x, q.y, 9701) < 0.75) out.push({ x: q.x, y: q.y });
   }
-  if (!out.length && U.walks?.length) out.push(U.walks[Math.floor(U.walks.length / 2)]);
+  if (!out.length && U.walks?.length) out.push(U.walks.find((q) => wallN(q.x, q.y)) ?? U.walks[Math.floor(U.walks.length / 2)]);
   U._lamps = out;
   return out;
 }

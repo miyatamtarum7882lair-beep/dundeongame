@@ -256,11 +256,14 @@ export const BATTLE = {
   //   vesselMinLevel：経験値の少ないうちは、このレベルの合計で数える・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
   //   chantChance：詠唱する子が召喚の詠唱を始める確率（1 ターン）・chantTurns・chantRange ／ deepChance：後半の階にはじめからいる確率 ／ goldReward：倒したときのお金（レアスキルが無いとき）
   summon: { runChance: 0.36, maxPerRun: 2, levelAdd: 8, hpMul: 3, traits: 3, vesselRate: 0.6, vesselMinLevel: 15, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
-  // セーフティルームの lounge（2026-12-14。battle/combatSafeLounge.js。2026-12-30 から眠っている：ボス戦の前の部屋ができたら使う。docs/safe-room.md）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
+  // ボス戦の前のセーフティルーム（2026-12-30。dungeon/explore/haven.js・docs/safe-room.md）：voiceRange：門からこのマス数に近づくと、ボスの声
+  haven: { enabled: true, voiceRange: 3 },
+  // セーフティルームの lounge（2026-12-14。battle/combatSafeLounge.js。ボス戦の前のセーフティルームで。docs/safe-room.md）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
   //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
   //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・
   //     gaugeCut：乗ったとき、限界の絶頂ゲージを削る割合（最大の我慢に対して。底の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
-  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 3, talkGapSec: 1.6, talkTimeoutTurns: 4, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 } },
+  //     talkSlackSec：会話の打ち切りまでの余り（秒。会話 2 つぶんに足す）・leaveDist：主人公がこのマス数より離れたら、すぐ取りやめる（2026-12-31）
+  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 12, talkGapSec: 1.6, talkTimeoutTurns: 40, talkSlackSec: 2.8, leaveDist: 3, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 } },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）

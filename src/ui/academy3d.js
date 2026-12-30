@@ -32,7 +32,7 @@ export const ACADEMY_FURN = {
   [DECO.SICKBED]: { h: 0.34, art: true, inset: 4, side: '#cfcbd8' },
   [DECO.POOLW]: { h: 0, flat: true },
   [DECO.VAULT]: { h: 0.6, art: true, inset: 8, side: '#a88244' },
-  [DECO.GPIANO]: { h: 0.58, art: true, inset: 1, open: true },
+  [DECO.GPIANO]: { h: 0.58, art: true, inset: 0, open: true },
   [DECO.KCOUNTER]: { h: 0.56, art: true, side: '#6e452a' },
   [DECO.FLOWERBED]: { h: 0.24, art: true, inset: 3, side: '#7a4a3e' },
   [DECO.BENCH]: { h: 0.26, art: true, open: true },

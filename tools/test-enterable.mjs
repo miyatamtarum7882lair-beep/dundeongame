@@ -35,7 +35,7 @@ function sealedOff(g) {
   flood(g.start.y * w + g.start.x, (x, y, nx, ny, dx, dy) => W(nx, ny) && !(dx && dy && (!W(nx, y) || !W(x, ny))) && climbOk(m, x, y, nx, ny), N8, seen);
   const bad = [], mark = new Uint8Array(w * g.h);
   for (let i = 0; i < w * g.h; i++) {
-    if (g.tiles[i] === TILE.WALL || seen[i] || mark[i] || m.columns?.has(i)) continue;
+    if (g.tiles[i] === TILE.WALL || seen[i] || mark[i] || m.columns?.has(i) || m.posts?.has(i)) continue;   // 柱・塔の上の篝火（posts。2026-12-31）は、物が立っていて入れない
     const part = flood(i, (x, y, nx, ny) => g.tiles[ny * w + nx] !== TILE.WALL && !seen[ny * w + nx], N4, mark);
     const barred = part.some((k) => N4.some(([dx, dy]) => g.deco[k + dy * w + dx] === DECO.BARS));
     if (!barred) bad.push({ x: i % w, y: Math.floor(i / w), n: part.length });

@@ -312,10 +312,13 @@ export class Economy {
     return { ok: true, message: `${item.name}を着た${d > 0 ? `（我慢の最大値 +${d}）` : ''}${cur ? `（${cur.name}は置いていった）` : ''}` };
   }
 
+  /** 店の「この階」の名前。ボス戦の前のセーフティルームは、階の数に入らないので、手前の階と分ける（2026-12-31。手前の階で買うと、部屋の店が売り切れだった） */
+  get shopFloor() { return this.run.haven ? `haven${this.run.haven}` : this.run.floor; }
+
   // ---- 行商ちゃんの品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）----
   merchantStock() {
     const run = this.run;
-    if (run.merchantStock?.floor === run.floor && run.merchantStock?.stage === run.stageId) return run.merchantStock.slots;
+    if (run.merchantStock?.floor === this.shopFloor && run.merchantStock?.stage === run.stageId) return run.merchantStock.slots;
     const S = this.B.merchant.stock;
     const items = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive);
     const pickItem = (not) => {
@@ -345,7 +348,7 @@ export class Economy {
       const c = pickItem(slots.filter((x) => x.kind === 'item').map((x) => x.id));
       slots.push({ kind: 'item', id: c, base: ITEMS[c].price });
     }
-    run.merchantStock = { floor: run.floor, stage: run.stageId, slots };
+    run.merchantStock = { floor: this.shopFloor, stage: run.stageId, slots };
     return slots;
   }
 
@@ -421,7 +424,7 @@ export class Economy {
   restoreInfo() {
     const lost = this.levelsLostThisRun();
     const n = Math.ceil(lost * Math.min(1, this.B.merchant.restore.share + this.B.baseUpgradeValues.restoreUp * (this.p.baseUpgrades?.restoreUp ?? 0)));
-    const used = this.run.merchantRestoreFloor === `${this.run.stageId}:${this.run.floor}`;
+    const used = this.run.merchantRestoreFloor === `${this.run.stageId}:${this.shopFloor}`;
     return { lost, n, used, price: this.price(this.B.merchant.restore.price) };
   }
 
@@ -435,7 +438,7 @@ export class Economy {
     hs.level += r.n;
     hs.maxMp += r.n * this.B.battle.levelUp.mp;   // 最大MPも、呼び戻したレベルの分だけ戻る
     hs.exp = 0;
-    this.run.merchantRestoreFloor = `${this.run.stageId}:${this.run.floor}`;
+    this.run.merchantRestoreFloor = `${this.run.stageId}:${this.shopFloor}`;
     this.combat.emit('log', 'merchantRestore', { levels: r.n, level: hs.level });
     this.combat.emit('persist');
     return { ...res, levels: r.n };

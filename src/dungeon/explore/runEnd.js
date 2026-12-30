@@ -155,6 +155,7 @@ export const runEndMethods = {
 
   descend() {
     if (this.pendingNext) return;   // 次の階のマップを選んでいる最中
+    if (this.leaveHaven()) return;   // ボス戦の前のセーフティルーム：門の先の、ボスの階へ（2026-12-30）
     if (!this.arena && this.castleClimb()) return;   // 淫魔城の下の階：大階段で、上の階へ（2026-12-05）
     if (!this.arena && this.combat.stairToll?.()) return;   // 階段番のエリート：一度だけ引き止められる
     this.combat.floorExit();   // 特別な階を抜けたご褒美
@@ -170,7 +171,7 @@ export const runEndMethods = {
     else {
       // 次の階のマップを選べるステージは、選んでから降りる（選ぶ画面が無いときは、そのまま降りる）
       const terrains = this.handlers.get('nextFloor')?.size ? this.terrainOptions(run.floor + 1) : [];
-      if (!terrains.length) return void this.startFloor(run.floor + 1);
+      if (!terrains.length) return void this.goFloor(run.floor + 1);   // ボスの階なら、その前にセーフティルームへ（haven.js）
       this.pendingNext = { floor: run.floor + 1, terrains, exits: this.exitOptions(terrains) };
       this.emit('nextFloor', this.pendingNext);
     }

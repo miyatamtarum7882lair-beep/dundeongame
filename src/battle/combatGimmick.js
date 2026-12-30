@@ -97,7 +97,7 @@ export const gimmickMethods = {
     this.emit('se', { id: def.se ?? 'warning', tx: e.tx, ty: e.ty });
     this.voiceCast?.(e, skillId, { at: 0.7 });   // 技に重ねる音（battle/skillVoice.js）
     this.castingId = skillId;   // 床の予告が、どの技のものか（弾けたときに、同じ気分の音で鳴る。signature/strikes.js）
-    this.emitSkillName(e, skillId, 0.9);
+    if (!this.duetCasting) this.emitSkillName(e, skillId, 0.9);   // 重ね看板：名前・せりふ・記録は、二人ぶんを 1 つにまとめて（combatLagoonDuo.duetShow）
     const eb = this.body(e);
     this.fx({ type: 'swirl', x: eb.x, y: eb.y - 14, shapes: ['heart', 'heartLine', 'star'], colors: [th.main, th.glow, th.accent], count: 14, r0: 20, r1: 90, turns: 0.8, life: 0.8, size: [4, 8], glow: true });
     let ok = false;
@@ -111,10 +111,10 @@ export const gimmickMethods = {
     this.castingId = null;
     const said = this.girlHook?.('setupCast', e, skillId, ok);   // 女の子ごとのしくみ（見せつけの延長・舞台 など）
     (e.gimmickCd ??= {})[skillId] = this.exp.turnCount + (this.B.skills[skillId]?.cooldown ?? 6);
-    const line = ok && said !== 'said' ? this.gimmickLine(e, skillId) : null;
+    const line = ok && !this.duetCasting && said !== 'said' ? this.gimmickLine(e, skillId) : null;
     if (line && this.exp.map.isVisible?.(e.tx, e.ty)) this.later(0.3, () => this.speak(e, line));
     if (!ok) this.fx({ type: 'callout', x: eb.x, y: this.head(e).y - 30, text: 'あれ……？', color: th.glow, size: 18 });
-    this.emit('log', ok ? 'gimmickSet' : 'gimmickFailed', { name: e.name, skill: this.skillLabel(skillId, e) });
+    if (!this.duetCasting) this.emit('log', ok ? 'gimmickSet' : 'gimmickFailed', { name: e.name, skill: this.skillLabel(skillId, e) });
     this.actedThisTurn = true;
     this.exp.refresh?.();
     this.emit('persist');

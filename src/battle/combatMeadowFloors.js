@@ -7,8 +7,9 @@
 //           ときどき収穫の鐘が鳴って、みんな集まってくる。階を出るとき、順位が発表され、女王のウェブが育ち、次の階まで追ってくる
 //   夕暮れの野ばら：階に入ってから、だんだん日が暮れる。視界が狭くなり、濃いほど匂いで見つかる。野ばら（花）の香りも濃くなる
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
-import { pick } from '../core/util.js';
+import { pick, shuffle } from '../core/util.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
+import { levelAt } from '../dungeon/levels.js';
 
 const CFG = (c, id) => c.B.floorThemes.themes[id] ?? {};
 
@@ -72,17 +73,23 @@ export const meadowFloorMethods = {
     const open8 = (x, y) => {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if ((dx || dy) && (!walk(x + dx, y + dy) || this.exp.unitAt(x + dx, y + dy) || (x + dx === st.x && y + dy === st.y))) return false;
+        // 2026-12-31：机と席は、平らな地面に、何も無い所だけ（台へ上がる口をふさいだり、泉や宝箱の上に机が乗ったりしていた）
+        if (levelAt(map, x + dx, y + dy) !== 0 || this.exp.spotTaken(x + dx, y + dy) || (this.exp.floorTraps ?? []).some((t) => t.x === x + dx && t.y === y + dy)) return false;
       }
-      return true;
+      return !this.exp.unevenAt(x, y);
     };
     const cands = [];
-    for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < w - 2; x++) {
-      const d = fromStairs[y * w + x];
-      if (d < dMin || d > dMax || this.exp.unitAt(x, y) || !open8(x, y)) continue;
-      cands.push({ x, y });
-    }
+    const find = (far) => {
+      for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < w - 2; x++) {
+        const d = fromStairs[y * w + x];
+        if (d < dMin || d > far || this.exp.unitAt(x, y) || !open8(x, y)) continue;
+        cands.push({ x, y });
+      }
+    };
+    find(dMax);
+    if (!cands.length) find(C.stairsFar ?? 12);   // 段や木の多いマップ：もう少し先まで
     const hero = this.exp.hero;
-    for (const c of cands.sort(() => Math.random() - 0.5)) {
+    for (const c of shuffle(cands, Math.random)) {
       const k = c.y * w + c.x;
       const before = [map.tiles[k], map.deco[k]];
       map.tiles[k] = TILE.WALL;

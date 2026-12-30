@@ -5,7 +5,7 @@ import { TERRAIN_KINDS } from '../../data/signatures.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { areaTiles } from '../combatIntents.js';
 import { key, AWAKE_GOLD } from './common.js';
-import { chebyshev } from '../../dungeon/gridMath.js';
+import { chebyshev, slideStep } from '../../dungeon/gridMath.js';
 import { nowSec } from '../../core/util.js';
 import { pillar, ripples, rise, PALE } from '../indirectFx.js';
 
@@ -21,12 +21,11 @@ export const signatureGroundMethods = {
     const dy = Math.sign(hero.ty - e.ty);
     let moved = 0;
     for (let i = 0; i < n; i++) {
-      const nx = hero.tx + dx;
-      const ny = hero.ty + dy;
-      if (!this.exp.walk(nx, ny) || this.exp.unitAt(nx, ny)) break;
-      if (hasLevels(this.exp.map) && standLow(this.exp.map, nx, ny) > standTop(this.exp.map, hero.tx, hero.ty)) break;
-      hero.moveTo(nx, ny);
-      hero.fromX = nx; hero.fromY = ny;
+      const map = this.exp.map;
+      const to = slideStep(this.exp.walk, (x, y) => !this.exp.unitAt(x, y) && !(hasLevels(map) && standLow(map, x, y) > standTop(map, hero.tx, hero.ty)), hero.tx, hero.ty, dx, dy);
+      if (!to) break;
+      hero.moveTo(to.x, to.y);
+      hero.fromX = to.x; hero.fromY = to.y;
       moved += 1;
     }
     if (moved) this.exp.refresh?.();

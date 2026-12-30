@@ -9,7 +9,7 @@
 import { glQuad, glSnap, glUnder, glClipBelow } from './glScene.js';
 import { gpuCache } from './gpuReset.js';
 import { tileHash } from './mapRealism.js';
-import { artCache } from './drawKit.js';
+import { artCache, canvasOf } from './drawKit.js';
 
 const art = artCache();
 
@@ -81,15 +81,16 @@ const earth = gpuCache(new Map());
 /**
  * 一段低い床 1 マス（引数は levels3d.drawPitPersp と同じ）。ためられたら true
  *   water：水面にする（{ look, x, y, time }。cap の代わり）・over(h, alpha)：床の絵の上に重ねる、動く光（裂け目の底）・alpha：濃さ
+ *   rim：手前のふちが、このマスの南のふちから、どれだけ先か（ワールドの量。view/pitRim.js）
  */
-export function drawPitGL(P, x0, y0, T, D, { cap = null, water = null, over = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, wallsAlpha = 1, masonry = false, wallArt = null } = {}, alpha = 1) {
+export function drawPitGL(P, x0, y0, T, D, { cap = null, water = null, over = null, walls = {}, dim = false, wallCol = '#8a5a78', northCol = '#b0789a', lipCol = 'rgba(255,240,248,0.6)', noClip = false, rim = 0, wallsAlpha = 1, masonry = false, wallArt = null } = {}, alpha = 1) {
   if (!glUnder()) return false;
   const h = -D;
   const x1 = x0 + T, y1 = y0 + T;
   const img = cap ? (cap.img ? cap : glSnap(cap)) : null;
   if (cap && !img) return false;
   const A = P.ground(x0, y0, h), B = P.ground(x1, y0, h), C = P.ground(x1, y1, h), E = P.ground(x0, y1, h);
-  if (!noClip) glClipBelow(P.ground(x0, y1, 0).y);
+  if (!noClip) glClipBelow(P.ground(x0, y1 + rim, 0).y);
   if (img) {
     const src = cap.img ?? img, sx = cap.sx ?? 0, sy = cap.sy ?? 0;
     glQuad(src, A, B, C, E, sx, sy, sx + T, sy + T, [1, 1, 1, alpha]);
@@ -118,35 +119,50 @@ export function drawPitGL(P, x0, y0, T, D, { cap = null, water = null, over = nu
 }
 const FINE = 1.7;   // これより大きく映る壁は、2 倍の細かさの絵で
 
-/** 地下の水面 1 マス（dungeonRealism.waterCapArt と同じ絵を、四角の重ねで）：3 色のぼかしと、水底のゆらめき 5 つ */
+/**
+ * 地下の水面 1 マス（2026-12-31）：濃淡も、光の網も、ワールドの座標で決める。前は、マスごとに同じぼかしと丸い光で、青い敷石が並んで見えた
+ *   光の網は、2 枚が別の向きに、ゆっくり流れる
+ */
 function waterGL(P, x0, y0, T, h, { look, x, y, time }, alpha) {
-  const wc = look.waterCap ?? ['#2c3a6e', '#33306a', '#241c4c'];
-  const c = wc.map((v) => tint(rgba01(v), alpha));
-  for (let k = 0; k < 2; k++) {
-    const ya = y0 + (T * k) / 2, yb = ya + T / 2;
-    glQuad(null, P.ground(x0, ya, h), P.ground(x0 + T, ya, h), P.ground(x0 + T, yb, h), P.ground(x0, yb, h), 0, 0, 0, 0, [c[k], c[k], c[k + 1], c[k + 1]]);
-  }
-  const spot = causticArt(look);
-  const S = spot.width;
-  for (let k = 0; k < 5; k++) {
-    const cx = (tileHash(x, y, 9241 + k) * T + Math.sin(time * 0.7 + k) * 6) % T;
-    const cy = tileHash(y, x, 9246 + k) * T + Math.cos(time * 0.6 + k * 2) * 4;
-    const R = T * (0.18 + 0.12 * tileHash(k, x, 9251));
-    const ax = Math.max(0, cx - R), bx = Math.min(T, cx + R), ay = Math.max(0, cy - R), by = Math.min(T, cy + R);   // マスの外へは出さない
-    if (!(bx > ax && by > ay)) continue;
-    const u = (v, o) => ((v - o + R) / (2 * R)) * S;
-    glQuad(spot, P.ground(x0 + ax, y0 + ay, h), P.ground(x0 + bx, y0 + ay, h), P.ground(x0 + bx, y0 + by, h), P.ground(x0 + ax, y0 + by, h),
-      u(ax, cx), u(ay, cy), u(bx, cx), u(by, cy), [1, 1, 1, (0.16 + 0.07 * Math.sin(time * 1.3 + k + x)) * alpha]);
+  const wc = (look.waterCap ?? ['#2c3a6e', '#33306a', '#241c4c']).map((v) => tint(rgba01(v), alpha));
+  const deep = (X, Y) => {   // その角の色（明るい → 暗い）
+    const v = Math.max(0, Math.min(1, 0.5 + 0.28 * Math.sin(X * 0.53 + Y * 0.31 + time * 0.22) + 0.22 * Math.sin(Y * 0.71 - X * 0.19 - time * 0.17))) * 2;
+    const k = v < 1 ? 0 : 1, f = v - k;
+    return wc[k].map((c, i) => c + (wc[k + 1][i] - c) * f);
+  };
+  const A = P.ground(x0, y0, h), B = P.ground(x0 + T, y0, h), C = P.ground(x0 + T, y0 + T, h), E = P.ground(x0, y0 + T, h);
+  glQuad(null, A, B, C, E, 0, 0, 0, 0, [deep(x, y), deep(x + 1, y), deep(x + 1, y + 1), deep(x, y + 1)]);
+  const web = causticWeb(look);
+  for (const [sx, sy, a] of [[5.4, 2.6, 0.3], [-3.6, 3.4, 0.2]]) {
+    const u = wrap(x * CELL + time * sx, WEB), v = wrap(y * CELL + time * sy, WEB);
+    glQuad(web, A, B, C, E, u, v, u + CELL, v + CELL, [1, 1, 1, a * alpha]);
   }
 }
-/** 水底のゆらめき 1 つ（まん中が濃く、外へ消える。濃さは貼るときに掛ける） */
-function causticArt(look) {
-  const col = look.caustic ?? '170,200,255';
-  return art(`caustic:${col}:${look.sheen}`, 64, 64, (g) => {
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, `rgba(${col},1)`);
-    gr.addColorStop(1, `rgba(${look.sheen},0)`);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
+const CELL = 64, WEB = 256;   // 光の網：1 マスのドット・1 回りの長さ（4 マス）
+const wrap = (v, n) => ((v % n) + n) % n;
+/** 水底の光の網：細胞のような、明るい線の網目（くり返しの絵。はしの 1 マスぶんは、はじめの所のつづき） */
+function causticWeb(look) {
+  const col = (look.caustic ?? '170,200,255').split(',').map(Number);
+  return art(`web:${col}`, WEB + CELL, WEB + CELL, (g) => {
+    const S = (WEB + CELL) / 2, N = 7, step = WEB / 2 / N, c = canvasOf(S, S), cg = c.getContext('2d'), im = cg.createImageData(S, S);
+    const seeds = Array.from({ length: N * N }, (_, i) => ({ x: ((i % N) + 0.15 + 0.7 * tileHash(i, 3, 9241)) * step, y: (Math.floor(i / N) + 0.15 + 0.7 * tileHash(3, i, 9242)) * step }));
+    const Q = (Math.PI * 2 * 2) / WEB;   // くり返しに合う波
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      // 線を、まっすぐな多角形ではなく、ゆらいだ曲線に（まっすぐだと、割れたガラスに見える）
+      const px = x + 4.5 * Math.sin(y * Q * 2 + 1.3) + 2.6 * Math.sin((x + y) * Q * 3), py = y + 4.5 * Math.cos(x * Q * 2 + 0.4) + 2.6 * Math.sin((2 * x - y) * Q * 2 + 2);
+      const gx = Math.floor(px / step), gy = Math.floor(py / step);
+      let a = 1e9, b = 1e9;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const s = seeds[wrap(gy + dy, N) * N + wrap(gx + dx, N)];
+        const d = Math.hypot(s.x + (gx + dx - wrap(gx + dx, N)) * step - px, s.y + (gy + dy - wrap(gy + dy, N)) * step - py);
+        if (d < a) { b = a; a = d; } else if (d < b) b = d;
+      }
+      const soft = Math.max(0, 1 - (b - a) / 9), thin = Math.max(0, 1 - (b - a) / 3), o = (y * S + x) * 4;
+      const patch = 0.62 + 0.38 * Math.sin(x * Q + 0.8) * Math.sin(y * Q + 2.1);   // 濃い所と、うすい所
+      im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = Math.round(255 * patch * (0.4 * soft * soft + 0.6 * thin * thin));
+    }
+    cg.putImageData(im, 0, 0);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(c, 0, 0, WEB + CELL, WEB + CELL);
   });
 }
