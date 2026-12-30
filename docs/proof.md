@@ -183,7 +183,7 @@ TEST_SEED=42 node --import ./tools/test-seed.mjs tools/test-x.mjs   1 本だけ�
 
 「誘惑に乗ったら、そのあとどうなるか」「絶頂のしかたが、かたよっていないか」を測る。画面は使わない。
 
-    npm run audit                                    … 4 人の性格 × 全 7 ステージ × 4 回（1 分ほど）
+    npm run audit                                    … 4 人の性格 × 全 8 ステージ × 4 回（1 分ほど）
     npm run audit -- --stages east,academy --runs 12 … ステージと、1 組の回数
     npm run audit -- --web-lap 1                     … 女の子のウェブを回り終えた状態で
     npm run audit -- --read --out work/audit/fresh   … 回さずに、前の結果をまとめ直す

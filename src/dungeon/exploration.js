@@ -9,7 +9,6 @@ import { Combat } from '../battle/combat.js';
 import { reachOk, hasLevels } from './levels.js';
 import { castleLevelMethods } from './castleLevels.js';
 import { clickWalkMethods } from './clickWalk.js';
-import { safeRoomMethods } from './safeRoom.js';
 import { Camera } from './camera.js';
 import { bfsDistances, chebyshev, tileFeet } from './gridMath.js';
 import { stageDungeon } from '../data/stages.js';
@@ -266,7 +265,6 @@ export class Exploration extends Emitter {
 
 Object.assign(Exploration.prototype, clickWalkMethods);   // クリックで歩く（2026-12-25。dungeon/clickWalk.js）
 Object.assign(Exploration.prototype, castleLevelMethods);   // 淫魔城の 2 枚の地図（2026-12-05）
-Object.assign(Exploration.prototype, safeRoomMethods);   // セーフティルーム（2026-12-12。dungeon/safeRoom.js）
 Object.assign(Exploration.prototype, floorStartMethods);   // 階を始める
 Object.assign(Exploration.prototype, campMethods);   // 拠点（浮島・面影の間）を作る・歩く
 Object.assign(Exploration.prototype, nextFloorMethods);   // 次の階のマップえらび

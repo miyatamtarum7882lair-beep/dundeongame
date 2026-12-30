@@ -75,7 +75,7 @@ assert.ok(mates && foes, `仲よしの組と、そうでない組がある`);
   assert.ok(c.domainOf(t.f) === z && c.domainOn(t.f) === z && c.domainOn(t.e) === z, '二人とも、自分の蜜室');
   assert.equal(webFieldOf(c.p, a), G.webBoost);
   assert.equal(webFieldOf(c.p, b), G.webBoost, '重ねた子も、強くなる');
-  assert.ok(t.exp.safeBlocked(t.f, z.cx - z.r - 1, z.cy), '重ねた子も、外へは出ない');
+  assert.ok(t.exp.leashBlocked(t.f, z.cx - z.r - 1, z.cy), '重ねた子も、外へは出ない');
   assert.equal(plan(t).length, 0, '重ねるのは、1 つの蜜室に 1 回だけ');
   // 重ねた子だけが、抜ける
   t.f.moveTo(1, t.cx);

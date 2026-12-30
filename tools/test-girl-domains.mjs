@@ -137,13 +137,13 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   const t = room('thiefChan'), { c, exp } = t;
   awake(t);
   const z = c.girlDomainOpen(t.e);
-  assert.ok(exp.safeBlocked(t.e, z.cx - z.r - 1, z.cy), '外へは出ない');
-  assert.ok(!exp.safeBlocked(t.e, z.cx, z.cy));
+  assert.ok(exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy), '外へは出ない');
+  assert.ok(!exp.leashBlocked(t.e, z.cx, z.cy));
   t.hero.moveTo(2, t.cx);
   exp.refresh();
-  for (let i = 0; i < G.wait; i++) { assert.ok(c.girlDomainAct(t.e), '待つ'); assert.ok(exp.safeBlocked(t.e, z.cx - z.r - 1, z.cy)); exp.turnCount += 1; }
+  for (let i = 0; i < G.wait; i++) { assert.ok(c.girlDomainAct(t.e), '待つ'); assert.ok(exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy)); exp.turnCount += 1; }
   assert.ok(!c.girlDomainAct(t.e) && z.leave, '待ちくたびれた');
-  assert.ok(!exp.safeBlocked(t.e, z.cx - z.r - 1, z.cy), '追ってくる');
+  assert.ok(!exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy), '追ってくる');
   // 拘束のあいだは、地図を戻さない（戻すと、壁の中で捕まっていることになる）
   t.hero.moveTo(z.cx, z.cy);
   exp.refresh();
@@ -224,7 +224,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
     const rnd = mulberry32(floor * 97 + s.id.length);
     const dist = () => bfsDistances(map.w, map.h, (x, y) => map.isWalkable(x, y), hero.tx, hero.ty);
     const spots = [];
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.isWalkable(x, y) && map.tileAt(x, y) === TILE.FLOOR && !map.heightAt(x, y) && !exp.inSafeRoom(x, y) && dist()[y * map.w + x] >= 0) spots.push({ x, y });
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.isWalkable(x, y) && map.tileAt(x, y) === TILE.FLOOR && !map.heightAt(x, y) && dist()[y * map.w + x] >= 0) spots.push({ x, y });
     for (let k = 0; k < 6; k++) {
       const a = spots[Math.floor(rnd() * spots.length)], near = spots.filter((q) => chebyshev(q.x, q.y, a.x, a.y) <= 3 && (q.x !== a.x || q.y !== a.y));
       if (!near.length) continue;

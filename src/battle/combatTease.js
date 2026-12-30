@@ -395,7 +395,7 @@ export const teaseMethods = {
     const st = ex.map?.stairs;
     if (run.soldStairs && st) {
       run.soldStairs = false;
-      const girls = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !ENEMIES_BY_ID[u.speciesId]?.boss)
+      const girls = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf && !u.shore && !ENEMIES_BY_ID[u.speciesId]?.boss)
         .sort((a, b) => chebyshev(a.tx, a.ty, st.x, st.y) - chebyshev(b.tx, b.ty, st.x, st.y)).slice(0, SELL.ambush);
       for (const u of girls) {
         const p = ex.freeNear(st.x, st.y);

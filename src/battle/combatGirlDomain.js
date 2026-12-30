@@ -11,7 +11,7 @@
 //   中にいるだけでは、我慢も経験値も減らない（docs/skill-kinds.md）
 import { chebyshev, bfsDistances } from '../dungeon/gridMath.js';
 import { DECO, TILE } from '../dungeon/tiles.js';
-import { planDomain, surveyDomain, openDomainGround, closeDomainGround, resizeDomainGround, domainAt, domainKind, DOM } from '../dungeon/domainGround.js';
+import { planDomain, surveyDomain, openDomainGround, closeDomainGround, keepDomainGround, resizeDomainGround, domainAt, domainKind, DOM } from '../dungeon/domainGround.js';
 import { DOMAIN_TRAITS, girlDomainOf, isDomainSkill } from '../data/girlDomains.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { setWebField, clearWebField, treeComplete } from './skillTree.js';
@@ -73,19 +73,17 @@ export const girlDomainMethods = {
   domainPlan(e) {
     const { map, hero } = this.exp, C = this.domainSize(e.speciesId), key = `${this.exp.turnCount}:${e.tx},${e.ty}:${hero.tx},${hero.ty}`;
     if (e.domainPlanMemo?.key === key && e.domainPlanMemo.map === map) return e.domainPlanMemo.plan;
-    const plan = planDomain(map, { x: e.tx, y: e.ty }, { x: hero.tx, y: hero.ty }, { r: C.r, minFloor: C.minFloor, keep: this.domainKeep() });
+    const plan = planDomain(map, { x: e.tx, y: e.ty }, { x: hero.tx, y: hero.ty }, { r: C.r, minFloor: C.minFloor });
     e.domainPlanMemo = { key, map, plan };
     return plan;
   },
 
-  /** 変えてはいけない所（セーフティルームのまわり） */
-  domainKeep() { return (x, y) => Boolean(this.exp.nearSafeRoom?.(x, y, 1)); },
   /** 予告した場所に開く。予告のあとで地図が変わっていれば、測り直す（まん中は動かさない） */
   domainPromised(e) {
     const p = e.domainPromise;
     e.domainPromise = null;
     if (!p || p.map !== this.exp.map || chebyshev(p.cx, p.cy, e.tx, e.ty) > p.r) return null;
-    const s = surveyDomain(this.exp.map, p.cx, p.cy, p.r, { x: e.tx, y: e.ty }, this.domainKeep());
+    const s = surveyDomain(this.exp.map, p.cx, p.cy, p.r, { x: e.tx, y: e.ty });
     return s && s.floor >= this.domainSize(e.speciesId).minFloor * 0.8 ? s : null;
   },
 
@@ -118,6 +116,7 @@ export const girlDomainMethods = {
       home: over?.home ?? { x: hero.tx, y: hero.ty }, at: nowSec() + delay, born: this.exp.turnCount ?? 0, outAt: null, over, from: { x: e.tx, y: e.ty }, hero: { x: hero.tx, y: hero.ty },
       busy: this.domainBusy(), deepShare: D.traits.includes('mire') ? C.traits.mire.share : 0, layout: layoutOf(e.speciesId), maxR: this.domainSize(e.speciesId).maxR
     });
+    z.shore = Boolean(e.shore);   // 水の都の、近道の花（combatShoreBloom.js）
     z.swell = D.traits.includes('swell');
     if (D.traits.includes('dice')) this.domainRoll(z);
     if (over) over.heir = z;
@@ -169,7 +168,7 @@ export const girlDomainMethods = {
   domainResize(z, d) {
     const W = cfg(this).traits.swell, to = z.r + d, { map } = this.exp;
     if (to < W.from || to > W.to) return false;
-    const shut = resizeDomainGround(map, z, to, { busy: this.domainBusy(), layout: layoutOf(z.species), keep: this.domainKeep(), deepShare: girlDomainOf(z.species).traits.includes('mire') ? cfg(this).traits.mire.share : 0 });
+    const shut = resizeDomainGround(map, z, to, { busy: this.domainBusy(), layout: layoutOf(z.species), deepShare: girlDomainOf(z.species).traits.includes('mire') ? cfg(this).traits.mire.share : 0 });
     if (!shut) return false;
     z.sizedAt = nowSec();
     z.sizedFrom = z.r - d;
@@ -197,6 +196,7 @@ export const girlDomainMethods = {
     const hurt = this.bound || this.solo ? null : zones.find((z) => z.hurt && !z.ending);
     if (hurt) { hurt.hurt = false; if (this.domainResize(hurt, -1)) { this.exp.refresh?.(); return; } }   // 叩かれて、縮む。見える所も変わるので、合わせ直す（この中から、もう一度ここへ来る）
     for (const z of zones) {
+      if (z.shore) this.shoreRide(z);
       const owner = alive(this, z.owner), on = Boolean(owner) && !z.ending && inside(z, owner), g = guestOf(z), mate = g ? alive(this, g.id) : null;
       if (!on) { z.ending = true; z.why ??= owner ? 'left' : 'down'; }
       if (g && !inside(z, mate)) this.domainPart(z, mate ? 'left' : 'down');   // 重ねていた子だけが、抜けた
@@ -211,19 +211,21 @@ export const girlDomainMethods = {
   /** 蜜室を閉じて、もとの地図に戻す。壁に戻るマスにいた子・落ちていた物は、近くの床へ */
   girlDomainClose(z, { quiet = false } = {}) {
     const { map } = this.exp, C = cfg(this), turn = this.exp.turnCount ?? 0, owner = alive(this, z.owner), g = guestOf(z), mate = g ? alive(this, g.id) : null;
-    const shut = closeDomainGround(map, z);
+    z.kept = Boolean(z.shore && z.why === 'down');   // 花の上で倒した：水の上だった床は、橋として残る
+    const shut = z.kept ? keepDomainGround(map, z) : closeDomainGround(map, z), bloom = z.shore ? this.bloomCfg?.() : null;
     z.end = nowSec();
     if (g) g.end = z.end;
     this.domainUnpatch(z.owner, z.guest?.id);
     setWebField(this.p, z.species, null);
     if (z.guest) setWebField(this.p, z.guest.species, null);
     this.domainSettle(z, shut);
-    for (const u of [owner, mate]) if (u) { u.domainCd = turn + C.cooldown; u.domainPlanMemo = null; u.intent = null; }
-    map.domainRest = turn + C.rest;   // だれの蜜室でも、消えたあとは、しばらく、だれも開かない
+    for (const u of [owner, mate]) if (u) { u.domainCd = turn + (bloom && u === owner ? bloom.again : C.cooldown); u.domainPlanMemo = null; u.intent = null; }
+    this.shoreSettle(z);
+    map.domainRest = turn + (this.bloomCfg?.()?.rest ?? C.rest);   // だれの蜜室でも、消えたあとは、しばらく、だれも開かない
     this.exp.refresh?.();
     this.emit('girlDomain', { on: false, unit: owner, zone: z });
     if (quiet) return;
-    this.emit('log', 'girlNote', { text: `蜜室「${z.name}」が消えた${z.why === 'left' ? `（${owner?.name ?? 'その子'}が、外へ出た）` : z.why === 'slip' ? `（縮んで、${owner?.name ?? 'その子'}がはみ出した）` : ''}` });
+    this.emit('log', 'girlNote', { text: `蜜室「${z.name}」が消えた${z.why === 'left' ? `（${owner?.name ?? 'その子'}が、外へ出た）` : z.why === 'slip' ? `（縮んで、${owner?.name ?? 'その子'}がはみ出した）` : ''}${z.kept ? '。花は、橋になって残った' : ''}` });
     domainCloseFx(this, z);
   },
 
@@ -273,7 +275,7 @@ export const girlDomainMethods = {
   },
 
   // ---------------- 中での、その子の番 ----------------
-  /** 蜜室の持ち主は、主人公が中にいるあいだ、外へ踏み出さない（dungeon/safeRoom.js の safeBlocked から） */
+  /** 蜜室の持ち主は、主人公が中にいるあいだ、外へ踏み出さない（dungeon/explore/enemyMoves.js の leashBlocked から） */
   domainLeash(u, x, y) {
     const z = this.domainOf(u);
     return Boolean(z) && !z.leave && !z.ending && chebyshev(z.cx, z.cy, x, y) > z.r;
@@ -284,6 +286,7 @@ export const girlDomainMethods = {
     const z = this.domainOf(e);
     if (!z || z.ending || this.bound || this.solo) return false;
     const { hero } = this.exp, C = cfg(this), dist = chebyshev(e.tx, e.ty, hero.tx, hero.ty), turn = this.exp.turnCount ?? 0;
+    if (z.shore && !inside(z, hero)) return this.shoreWait(e, dist);   // 水の都の岸の子：追わない（閉じるのは shoreTurn）
     if (!inside(z, hero)) {
       // 主人公が、外へ逃げた：ふちで待つ（離れて使う技は、撃つ）。待ちくたびれたら、追ってくる
       z.outAt ??= turn;
@@ -309,7 +312,7 @@ export const girlDomainMethods = {
   domainHop(e, z) {
     const { map, hero } = this.exp, turn = this.exp.turnCount ?? 0, H = cfg(this).traits.hop;
     if ((z.hopAt ?? -Infinity) + H.every > turn) return false;
-    const free = (x, y) => inside(z, { tx: x, ty: y }) && map.isWalkable(x, y) && !this.exp.unitAt(x, y) && !(hero.tx === x && hero.ty === y);
+    const free = (x, y) => inside(z, { tx: x, ty: y }) && map.isWalkable(x, y) && !this.shoreLeash?.(e, x, y) && !this.exp.unitAt(x, y) && !(hero.tx === x && hero.ty === y);
     let best = null;
     for (const p of z.props) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx, y = p.y + dy;
@@ -335,6 +338,7 @@ export const girlDomainMethods = {
   girlDomainTurn(e, on) {
     const z = this.domainOf(e);
     if (!z || z.ending || !inside(z, e)) return;
+    if (z.shore && z.owner === e.id && this.shoreTurn(z)) return;   // 水の都：花を降りて何ターンかで、閉じる
     if (z.fed && z.owner === e.id) { z.fed = false; if (this.domainResize(z, 1)) this.exp.refresh?.(); }   // こぼれた経験値で、広がる。こぼれるのは、たいてい捕まっているあいだなので、手がふさがっていても広がる
     if (!on) return;
     const { hero } = this.exp, T = cfg(this).traits, turn = this.exp.turnCount ?? 0, hb = this.body(hero);

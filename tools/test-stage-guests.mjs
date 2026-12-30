@@ -18,7 +18,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 表：ゲストは、ほかのステージの子（ボスでない）。出現の重みがつく。決めていない子は出ない ----
 for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
   const no = STAGES_BY_ID[stageId].no;
-  assert.ok(G.theme && G.girls.length >= 4, `${stageId}：ゲストの顔ぶれ`);
+  assert.ok(G.theme && (G.girls.length >= 4 || G.fill?.length >= 4), `${stageId}：ゲストの顔ぶれ`);   // 自分の子がまだいないステージ（水の都）は、仮の顔ぶれ（fill）だけでよい
   for (const id of G.girls) {
     const e = ENEMIES_BY_ID[id];
     assert.ok(e && !e.boss && (e.stage ?? 1) !== no, `${stageId}：${id} は、ほかのステージの子`);

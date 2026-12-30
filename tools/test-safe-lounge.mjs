@@ -1,5 +1,5 @@
 // File: tools/test-safe-lounge.mjs
-// 2026-12-14：セーフティルームのエロ味方（battle/combatSafeLounge.js）
+// 2026-12-14：セーフティルームのエロ味方（battle/combatSafeLounge.js。2026-12-30 から眠っている：ボス戦の前の部屋ができたら使う。docs/safe-room.md）
 //   部屋に入ってくつろぐ・部屋ごとに 1 回の誘い（会話 → 選択肢）・乗ると限界に入るが、結界の中では果てない・
 //   断るとすねるだけ・黙っているとされるがまま（堕ち度は上がらない）・拘束などの最中は始まらない・途中で崩れたら取りやめ（必ず終わる）
 import assert from 'node:assert/strict';
@@ -9,10 +9,12 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, lewdAllyState } from '../src/data/lewdAllies.js';
 import { LOUNGE, LOUNGE_ASK } from '../src/battle/combatSafeLounge.js';
 import { climbOk } from '../src/dungeon/levels.js';
+import { TILE } from '../src/dungeon/tiles.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 
 const loseAll = (p) => { for (const b of Object.keys(ALLY_OF)) p.companions[b] = { ...(p.companions[b] ?? {}), lost: true, join: false }; };
 const charmGirls = (p) => { p.skillTrees ??= {}; for (const id of ['kissDevil', 'peachGal', 'thiefChan', 'jitoMaid', 'sweetOnee']) p.skillTrees[id] = { pts: {}, complete: true }; };
+const inside = (exp, x, y) => { const r = exp.safeRoom; return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
 // ---- データ：4 人ぶん・音は今ある SE ----
@@ -39,8 +41,11 @@ function setup(id = 'maidAlly') {
   const c = exp.combat;
   c.lewdAllyStartRun();
   exp.startFloor(3);
-  const r = exp.safeRoom;
-  assert.ok(r, 'セーフティルームがある');
+  // ボス戦の前の部屋が、まだ無い（2026-12-30）：平らな 9×9 の床を作り、そのまん中の 5×5 を部屋にする
+  const m = exp.map, x0 = 6, y0 = 6;
+  for (let y = y0; y < y0 + 9; y++) for (let x = x0; x < x0 + 9; x++) { const i = y * m.w + x; m.tiles[i] = TILE.FLOOR; m.deco[i] = 0; if (m.height) m.height[i] = 0; }
+  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
+  const r = exp.safeRoom = { x: x0 + 2, y: y0 + 2, w: 5, h: 5 };
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
   const q = [];
@@ -50,7 +55,6 @@ function setup(id = 'maidAlly') {
   c.on('se', (p) => se.push(p.id));
   exp.hero.moveTo(r.x + 1, r.y + 1);   // 部屋のふちは入口になりうる（主人公がふさぐと、味方が入れない）。内側に立つ
   exp.refresh?.();
-  exp.safeRoomStep();   // はじめて入った：回復
   // 部屋の外、ふちのそばに出す
   //   2026-12-22：上下のふちしか探していなかったので、左右にしか出入り口のない部屋で見つからなかった。部屋の中から歩いて、いちばん近い外のマス
   let spot = null;
@@ -65,7 +69,7 @@ function setup(id = 'maidAlly') {
         // 2026-12-28：段差も見る（1 段低い通路に出すと、階段まで遠回りになって、12 ターンでは入れないことがあった）
         if (seen.has(`${x},${y}`) || !exp.map.isWalkable(x, y) || !climbOk(exp.map, x, y, x0, y0)) continue;
         seen.add(`${x},${y}`);
-        if (!exp.inSafeRoom(x, y) && !exp.unitAt(x, y)) { spot = { x, y }; break; }
+        if (!inside(exp, x, y) && !exp.unitAt(x, y)) { spot = { x, y }; break; }
         q.push([x, y]);
       }
     }
@@ -85,10 +89,9 @@ function setup(id = 'maidAlly') {
   let said = [];
   c.on('speak', (p) => said.push(p.text ?? p.line));
   const mp0 = c.hs.mp;
-  for (let i = 0; i < 12 && !t.exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
-  assert.ok(t.exp.inSafeRoom(a.tx, a.ty), '部屋に入ってくる');
-  assert.ok(!(a.tx === r.cx && a.ty === r.cy && r.potion), '薬の上には立たない');
+  for (let i = 0; i < 12 && !inside(t.exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  assert.ok(inside(t.exp, a.tx, a.ty), '部屋に入ってくる');
   t.step(1, 0.99);
   assert.ok(r.lounge.said.gyaruAlly, 'くつろぎのひとこと');
   t.s.t = 99; t.s.signT = 99; t.s.magicT = 99;
@@ -101,8 +104,8 @@ function setup(id = 'maidAlly') {
 for (const id of LEWD_ALLY_IDS) {
   const t = setup(id);
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  for (let i = 0; i < 12 && !inside(exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   assert.equal(r.lounge.phase, 'talk', `${id}：会話が始まる`);
   assert.equal(c.choice, null, 'まだ選択肢は出ない（会話が先）');
@@ -127,13 +130,10 @@ for (const id of LEWD_ALLY_IDS) {
   assert.ok((c.lewdStacks()[LEWD_ALLIES[id].sign.stack] ?? 0) > st0, '印が重なる');
   assert.ok(t.se.filter((x) => x === 'fallSting').length > fallSe, '堕ち度');
   assert.ok(r.lounge.done, '部屋ごとに 1 回');
-  // 次のターン：もう誘わない・部屋で我慢は戻らない
-  const mp1 = c.hs.mp;
+  // 次のターン：もう誘わない
   t.step(6, 0);
   t.flush();
   assert.equal(c.choice, null, '2 回目は無い');
-  exp.safeRoomStep();
-  assert.equal(c.hs.mp, mp1, '限界のあいだ、部屋で戻らない');
 }
 
 // ---- もう限界のときに乗る：絶頂ゲージが削れる（底の手前まで） ----
@@ -142,8 +142,8 @@ for (const id of LEWD_ALLY_IDS) {
   const { c, exp, a } = t;
   c.enterLimit();
   c.hs.mp = c.limitFloor() + 20;
-  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  for (let i = 0; i < 12 && !inside(exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   assert.ok(c.choice);
@@ -156,8 +156,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('maidAlly');
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  for (let i = 0; i < 12 && !inside(exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   const mp0 = c.hs.mp;
@@ -175,8 +175,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('loverAlly');
   const { c, exp, a } = t;
-  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  for (let i = 0; i < 12 && !inside(exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   t.step(B.safeRoom.lounge.askAfterTurns + 1, 0);
   t.flush();
   const fallSe = t.se.filter((x) => x === 'fallSting').length;
@@ -189,8 +189,8 @@ for (const id of LEWD_ALLY_IDS) {
 {
   const t = setup('maidAlly');
   const { c, exp, a, r } = t;
-  for (let i = 0; i < 12 && !exp.inSafeRoom(a.tx, a.ty); i++) t.step(1, 0.99);
-  assert.ok((t.exp ?? exp).inSafeRoom(a.tx, a.ty), `${t.id}：部屋に入ってくる`);
+  for (let i = 0; i < 12 && !inside(exp, a.tx, a.ty); i++) t.step(1, 0.99);
+  assert.ok(inside(t.exp, a.tx, a.ty), `${t.id}：部屋に入ってくる`);
   c.bound = { binders: [] };
   t.step(4, 0);
   assert.equal(r.lounge.phase, null, '拘束のあいだは始まらない');
@@ -199,7 +199,7 @@ for (const id of LEWD_ALLY_IDS) {
   assert.equal(r.lounge.phase, 'talk');
   // 会話の途中で、主人公が部屋を出る
   let out = null;
-  for (let y = r.y - 1; y <= r.y + r.h && !out; y++) for (let x = r.x - 1; x <= r.x + r.w && !out; x++) if (!exp.inSafeRoom(x, y) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
+  for (let y = r.y - 1; y <= r.y + r.h && !out; y++) for (let x = r.x - 1; x <= r.x + r.w && !out; x++) if (!inside(exp, x, y) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
   const back = { x: exp.hero.tx, y: exp.hero.ty };
   exp.hero.moveTo(out.x, out.y);
   t.flush();
@@ -221,7 +221,7 @@ for (const id of LEWD_ALLY_IDS) {
   const t = setup('gyaruAlly');
   const { c, exp, r } = t;
   let out = null;
-  for (let y = r.y - 2; y <= r.y + r.h + 1 && !out; y++) for (let x = r.x - 2; x <= r.x + r.w + 1 && !out; x++) if (!exp.nearSafeRoom(x, y, 0) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
+  for (let y = r.y - 2; y <= r.y + r.h + 1 && !out; y++) for (let x = r.x - 2; x <= r.x + r.w + 1 && !out; x++) if (!inside(exp, x, y) && exp.map.isWalkable(x, y) && !exp.unitAt(x, y)) out = { x, y };
   exp.hero.moveTo(out.x, out.y);
   assert.equal(c.safeLoungeAct(t.a), false);
 }

@@ -106,7 +106,7 @@ for (const id of swellers) {
     for (const s of STAGES) for (let floor = 1; floor <= 2; floor++) {
       const t = onFloor(s.id, floor, 'gooGirl', 5000 + floor), { map, exp, c, hero } = t, rnd = mulberry32(floor * 31 + s.id.length), view = { ...domainLayerMethods };
       const dist = () => bfsDistances(map.w, map.h, (x, y) => map.isWalkable(x, y), hero.tx, hero.ty), d0 = dist(), spots = [];
-      for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.isWalkable(x, y) && map.tileAt(x, y) === TILE.FLOOR && !map.heightAt(x, y) && !exp.inSafeRoom(x, y) && d0[y * map.w + x] >= 0) spots.push({ x, y });
+      for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.isWalkable(x, y) && map.tileAt(x, y) === TILE.FLOOR && !map.heightAt(x, y) && d0[y * map.w + x] >= 0) spots.push({ x, y });
       const frame = (look) => { const a = snap(map, keys), back = view.domainFrame(map); try { look?.(); } finally { back?.(); } assert.deepEqual(snap(map, keys), a, '描いたあと、地図は、もとに戻る'); };
       for (let k = 0; k < 5; k++) {
         const a = spots[Math.floor(rnd() * spots.length)], near = spots.filter((q) => chebyshev(q.x, q.y, a.x, a.y) === 1);

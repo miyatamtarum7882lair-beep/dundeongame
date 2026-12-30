@@ -24,7 +24,7 @@ const FLOOR_KEYS = [
   'map', 'pickups', 'floorBoost', 'stairsRevealed', 'reinforceTurns', 'night', 'merchant', 'traps', 'specialTiles', 'hiddenTiles',
   'district', 'brothel', 'brothelVariant', 'waveQueue', 'partAltars', 'halls', 'floorWarned', 'floorSurged', 'floorTraps', 'fakeSos', 'bigPursuerCame',
   'ambushes', 'structures', 'prisonCells', 'mansion', 'lastPlannedEnemies', 'fountain', 'floorWasArena', 'floorStartTurn', 'floorStart', 'comboAfters',
-  'cellar', 'stairsForgetUntil', 'schemeUsed', 'schemeSpawned', 'castleLv', 'pendingPursuer', 'castWeights', 'safeRoom'
+  'cellar', 'stairsForgetUntil', 'schemeUsed', 'schemeSpawned', 'castleLv', 'pendingPursuer', 'castWeights'
 ];
 
 /** 数値は仮 */

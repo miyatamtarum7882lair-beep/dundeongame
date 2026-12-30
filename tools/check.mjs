@@ -78,7 +78,7 @@ if (has('quick')) {
     const parts = [
       smoke('1', ['--stages', 'dungeon,meadow']),
       smoke('2', ['--no-companions', '--no-rite', '--stages', 'district,mansion,brothel']),
-      smoke('3', ['--no-companions', '--no-rite', '--stages', 'east,academy'])
+      smoke('3', ['--no-companions', '--no-rite', '--stages', 'east,academy,lagoon'])
     ];
     if (has('one')) for (const p of parts) await p(); else await Promise.all(parts.map((p) => p()));
   }

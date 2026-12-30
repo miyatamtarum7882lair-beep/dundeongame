@@ -2,6 +2,8 @@
 // マップ（地形）ごとの、よく出る子（2026-12-10。docs/enemy-restage.md）
 //   迷宮・草原・繁華街：その地形らしい子の出やすさの倍率（ここに無い子は ×1）。数値は仮
 //   屋敷は部屋ごと（data/mansionRooms.js の MANSION_FAVORITES）、淫魔城は地図ごと（data/castleCast.js）
+import { LAGOON_SHORE } from './lagoonCast.js';
+
 export const TERRAIN_CAST = {
   dungeon: {
     prison: { collarImp: 3, thiefChan: 1.5 },                       // 牢獄：首輪とペット
@@ -40,7 +42,17 @@ export const TERRAIN_CAST = {
     bookMusic: { heartbeatLibrarian: 4, fanserviceIdol: 4, hipSwayDancer: 4, nigiIdol: 2, seniorWitch: 1.5 },         // 図書室と音楽室：図書委員・軽音部のアイドル・舞姫
     dormShrine: { padlockMaid: 4, candyBunny: 4, bosomMiko: 4, traineeSuccubus: 2 },                                  // 寮と裏庭の社：寮のメイド・飼育委員・狐巫女
     councilRoom: { stockingHonor: 3, padlockMaid: 2, prefect: 3 }                                                     // 生徒会室：生徒会長のそばに、優等生と風紀委員長
-  }
+  },
+  // 花ひらく水の都（2026-12-30）：橋の子。岸の子は、花の数だけ別に置く（dungeon/shoreGirls.js）ので、ここでは少なめに
+  lagoon: Object.fromEntries(Object.entries({
+    lilyGarden: { sealNymph: 3, backBunny: 2, bustOnee: 2 },        // 睡蓮の庭：仙女・葉の陰からのバニー
+    floatMarket: { sexyBunny: 3, pirate: 3, pandaMaid: 2 },         // 水上の市場：売り子と、荷を揚げる海賊
+    canalRow: { nekoMaid: 3, skirtMaid: 3, clingBunny: 2 },         // 運河の家並み：家のメイド
+    fountainCourt: { veilDancer: 3, kissBunny: 2 },                 // 噴水の宮：踊り子
+    glassHouse: { thighBunny: 2, backBunny: 2, violetHorn: 2 },     // 硝子の温室
+    boatInn: { goldBikini: 3, pirate: 2, thighBunny: 2 },           // 舟の宿
+    moonPalace: { sealNymph: 2, veilDancer: 2, violetHorn: 2 }      // 月の水殿
+  }).map(([k, v]) => [k, { ...Object.fromEntries(LAGOON_SHORE.map((id) => [id, 0.15])), ...v }]))
 };
 
 /** その地形の倍率（無ければ null） */

@@ -249,8 +249,6 @@ export const BATTLE = {
   pursuer: { minDrain: 1, delayTurns: 14, collarDelay: 5, levelAdd: 4 },
   // 祭壇：ときどき部屋に置いてある。調べる（上に乗る）と、その階の全域が見える（代償は無し）
   altar: { chance: 0.4 },
-  // セーフティルーム（2026-12-12。dungeon/safeRoom.js）：every の倍数の階に、5×5 の部屋が 1 つ。結界で女の子は入れない。
-  //   はじめて入ると HP と我慢がいっぱいまで・まん中にレベルもどし薬。lines：結界の外で待つ子のひとこと（仮）
   // 召喚の子 7 人（2026-12-12。docs/summon-girls/design.md・battle/combatSummon.js）。数値は仮
   //   runChance：召喚の子が出る冒険の割合（2026-12-28。冒険のはじめのくじ。外れた冒険では、器も見えず、詠唱も始まらない。罠と大釜は、いつもの子を呼ぶ）
   //   maxPerRun：1 回の冒険で出る数（1 つの階には 1 人まで）・levelAdd：その階のふつうの子のレベルへの上乗せ（ボスと同じ）・hpMul：HP（ボスと同じ ×3）・traits：エリートの能力
@@ -258,11 +256,11 @@ export const BATTLE = {
   //   vesselMinLevel：経験値の少ないうちは、このレベルの合計で数える・circleMin〜Max：魔法陣の開く距離・circleTurns：予告
   //   chantChance：詠唱する子が召喚の詠唱を始める確率（1 ターン）・chantTurns・chantRange ／ deepChance：後半の階にはじめからいる確率 ／ goldReward：倒したときのお金（レアスキルが無いとき）
   summon: { runChance: 0.36, maxPerRun: 2, levelAdd: 8, hpMul: 3, traits: 3, vesselRate: 0.6, vesselMinLevel: 15, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
-  //   lounge（2026-12-14。battle/combatSafeLounge.js）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
+  // セーフティルームの lounge（2026-12-14。battle/combatSafeLounge.js。2026-12-30 から眠っている：ボス戦の前の部屋ができたら使う。docs/safe-room.md）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
   //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
   //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・
   //     gaugeCut：乗ったとき、限界の絶頂ゲージを削る割合（最大の我慢に対して。底の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
-  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 3, talkGapSec: 1.6, talkTimeoutTurns: 4, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 }, every: 3, lines: ['出ておいで……♡', 'ずっと、そこにいるつもり？', '待ってるからね♡', 'そこ、ずるい……♡', '出てきたら、いっぱい吸ってあげる♡'] },
+  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 3, talkGapSec: 1.6, talkTimeoutTurns: 4, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 } },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
@@ -413,9 +411,9 @@ export const BATTLE = {
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
   //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
   relief: {
-    stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）
-    flat: ['pavilion', 'councilRoom'],   // ボスのいる階は、平らなまま
-    noAmbush: ['east', 'academy'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
+    stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy', 'lagoon'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）
+    flat: ['pavilion', 'councilRoom', 'lilyGarden', 'floatMarket', 'canalRow', 'glassHouse', 'boatInn', 'moonPalace'],   // ボスのいる階は、平らなまま。水の都は、噴水の宮だけ段がある
+    noAmbush: ['east', 'academy', 'lagoon'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
     daisMaxW: 7, daisMaxH: 4,
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
     //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
@@ -473,21 +471,23 @@ export const BATTLE = {
         poolBeach: { yagura: 3, dais: 1.6, terrace: 1 },
         canteen: { mezzanine: 2.6, dais: 1.2, imperial: 0.6, loft: 0.4 },
         bookMusic: { mezzanine: 2.6, loft: 1.4, bridge: 1.8, dais: 0.8, skyBridge: 2, imperial: 0.8 },
-        dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 }
+        dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 },
+        // エクストラ 3 水の都（2026-12-30）：噴水の宮の、段のある広場と見晴らしの台
+        fountainCourt: { terrace: 2, dais: 2, ziggurat: 0.8 }
       },
       // 2026-12-18 ステージ 2：木の上の吊り橋（2 つの空き地のふちの岩の塔を、森の上で結ぶ。dungeon/terrainRelief.js の canopyBridge）。地形ごとの出る確率。
       //   お花畑・ボスの庭は平らなまま（高い構造は出さない）
       canopyBridge: { forest: 0.75, meadow: 0.45, riverside: 0.4, plaza: 0.6, rain: 0.75, apothecary: 0.7, onsen: 0.4, classWing: 0.5, slum: 0.4 },   // 2026-12-28：東洋の町・学園の、屋根から屋根への渡り橋も   // 2026-12-18 ステージ 3：屋上の渡り橋（広場・裏通り。建物の屋根の上を、塔から塔へ）
-      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1, east: 1, academy: 1 },
-      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4, east: 2, academy: 2 },
-      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7, east: 4, academy: 4 },
+      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1, east: 1, academy: 1, lagoon: 1 },
+      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4, east: 2, academy: 2, lagoon: 1 },
+      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7, east: 4, academy: 4, lagoon: 2 },
       weights: {
         dungeon: { dais: 1, terrace: 1.2, arena: 1, ziggurat: 1, mezzanine: 1.2, bridge: 1.3, imperial: 1, loft: 1, chasm: 1.4 },   // chasm：奈落の裂け目と石橋（2026-12-10）
         meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
         district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
         brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
         mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.6, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 0.8 },
-        east: {}, academy: {}   // 街区ごとの出やすさだけ（terrainMul）
+        east: {}, academy: {}, lagoon: {}   // 街区ごとの出やすさだけ（terrainMul）
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）

@@ -7,6 +7,7 @@
 //   ボスは来ない
 import { MANSION_GUESTS } from './mansionRooms.js';
 import { CASTLE_ALL_GUESTS } from './castleCast.js';
+import { LAGOON_SHORE, LAGOON_BRIDGE } from './lagoonCast.js';
 
 export const STAGE_GUESTS = {
   // 2026-12-10：子の出るステージを付け替えた（data/enemies.js の RESTAGE）。組み合わせの改革（docs/combo-reform.md）で、組がそのステージでそろうように、ゲストを足した
@@ -53,5 +54,12 @@ export const STAGE_GUESTS = {
     theme: '学園に通う子・見学に来た子',
     girls: ['prefect', 'seniorWitch', 'bully', 'dropoutMage', 'traineeSuccubus', 'nigiIdol'],
     combos: ['dressCheck', 'witchLesson', 'libraryTutor', 'nurseIntern', 'idolUnit', 'patrolTrio']   // 2026-12-20：学園のゲストとの組（data/academyCombos.js）。いじめっ子は、組に入らない
+  },
+  // 花ひらく水の都（エクストラステージ 3。2026-12-30）：この都の 15 人（docs/new-girls-3/）ができるまでの、仮の顔ぶれ
+  lagoon: {
+    theme: '水の都に来た子',
+    fill: [...LAGOON_SHORE, ...LAGOON_BRIDGE],
+    girls: [],
+    combos: []
   }
 };

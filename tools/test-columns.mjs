@@ -109,7 +109,7 @@ function check(st, floor, seed, v = null) {
     }
   }
 }
-const FLOORS = { dungeon: [1, 2, 3, 5], meadow: [1, 2, 3, 5], district: [1, 2, 3, 5], mansion: [1, 2, 3, 4, 5, 9], east: [1, 2, 3, 5], academy: [1, 2, 3, 5] };
+const FLOORS = { dungeon: [1, 2, 3, 5], meadow: [1, 2, 3, 5], district: [1, 2, 3, 5], mansion: [1, 2, 3, 4, 5, 9], east: [1, 2, 3, 5], academy: [1, 2, 3, 5], lagoon: [1, 2, 3, 5] };
 const only = process.argv[2];
 for (const [st, fl] of Object.entries(FLOORS)) if (!only || only === st) for (const f of fl) for (let s = 1; s <= 5; s++) check(st, f, s * 7919 + f * 131 + 5);
 if (!only || only === 'brothel') CASTLE_FLOOR_ORDER.forEach((v, i) => { for (let s = 1; s <= 3; s++) check('brothel', i + 1, s * 7919 + i * 131 + 5, v); });

@@ -32,7 +32,7 @@ export function room(species, { half = 2, w = 31 } = {}) {
   m.stairs = { x: 1, y: c };
   m.tiles[c * w + 1] = TILE.STAIRS;
   m.computeEdges();
-  Object.assign(t.exp, { safeRoom: null, pickups: [], floorTraps: [], traps: [], hazards: [], specialTiles: [], terrain: [], barriers: [], waveQueue: [], district: null, brothel: null, night: null });
+  Object.assign(t.exp, { pickups: [], floorTraps: [], traps: [], hazards: [], specialTiles: [], terrain: [], barriers: [], waveQueue: [], district: null, brothel: null, night: null });
   t.hero.moveTo(c - 1, c);
   t.e = t.exp.spawnEnemy(species, c + 1, c, 30);
   t.cx = c;

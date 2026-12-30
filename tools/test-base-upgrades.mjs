@@ -23,7 +23,7 @@ function enter(stageId = 'dungeon') {
 }
 
 // 階段（2026-12-29：「寄り道」は取り除いた）：マップを選べるステージは、選んでから降りる。ほかは、何も聞かずに、そのまま次の階へ
-for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy']) {
+for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy', 'lagoon']) {
   const picks = ['dungeon', 'meadow', 'district', 'mansion'].includes(stageId);
   const { exp, save } = enter(stageId);
   exp.castleClimb = () => false;

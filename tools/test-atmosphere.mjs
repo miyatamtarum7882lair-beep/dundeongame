@@ -6,6 +6,7 @@ import { TIMES, ARCS, ATMOS, atmosKeyOf, atmosSpecOf } from '../src/data/atmosph
 import { MANSION_ROOMS } from '../src/data/mansionRooms.js';
 import { EAST_TERRAINS } from '../src/dungeon/eastTerrains.js';
 import { ACADEMY_TERRAINS } from '../src/dungeon/academyTerrains.js';
+import { LAGOON_TERRAINS } from '../src/dungeon/lagoonTerrains.js';
 
 const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
 const lum = (c) => (c[0] + c[1] + c[2]) / 3;
@@ -29,7 +30,7 @@ const need = {
   dungeon: ['stone', 'prison', 'bath', 'library', 'boss'], meadow: ['meadow', 'forest', 'riverside', 'flowerField', 'boss'],
   district: ['plaza', 'club', 'rain', 'tavern', 'slum', 'casino'], mansion: [...MANSION_ROOMS.map((r) => r.id).filter((q) => q !== 'guest'), 'throne'],
   brothel: [...src('data/brothelFloors.js').matchAll(/id: '(\w+)', name: '[^']+', color: '#\w+', level:/g)].map((m) => m[1]),
-  east: [...EAST_TERRAINS], academy: [...ACADEMY_TERRAINS]
+  east: [...EAST_TERRAINS], academy: [...ACADEMY_TERRAINS], lagoon: [...LAGOON_TERRAINS]
 };
 assert.equal(need.brothel.length, 10, '城のマップの数');
 for (const [st, ids] of Object.entries(need)) for (const id of ids) assert.ok(ATMOS[st][id], `${st}:${id} の天候・時刻・光が無い`);

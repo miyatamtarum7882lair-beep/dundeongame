@@ -10,7 +10,7 @@ import { bfsDistances } from '../src/dungeon/gridMath.js';
 import { TILE, DECO } from '../src/dungeon/tiles.js';
 
 const WITH_BOSS = ['meadow', 'district', 'mansion', 'brothel', 'academy'];
-const NO_BOSS = ['dungeon', 'east'];
+const NO_BOSS = ['dungeon', 'east', 'lagoon'];
 
 function lastFloor(stageId, seed) {
   const save = createDefaultSave();

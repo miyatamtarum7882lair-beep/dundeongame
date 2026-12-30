@@ -1,7 +1,7 @@
 // File: src/dungeon/domainGround.js
 // 女の子の蜜室で、マップそのものを変える・元に戻す（2026-12-30。docs/girl-domains.md）
 //   9×9 の中の壁を開き、床を蜜室の床にし、置き物を立てる。閉じると、もとの地図に戻る（変えたマスだけを覚えておく）
-//   変えない所：階段・段と梯子・高さのちがう床・吹き抜け・名所・しくみのある置き物（噴水・大釜・社 など）・セーフティルーム。
+//   変えない所：階段・段と梯子・高さのちがう床・吹き抜け・名所・しくみのある置き物（噴水・大釜・社 など）。
 //     高さのちがう床のとなりの壁も、開けない（がけの横が、がらんどうに見えてしまう）
 //   大きさ：r がいまの半径・R が印（kinds）の枠の半径。ふつうは同じ（9×9）。「こぼれるほど、広がる」子は、枠だけ大きく取って、r を 1 マスずつ変える（resizeDomainGround）
 //   画面は知らない。描くほう（ui/domain/）は、map.domains の印（kinds・props・at・end・rev）を見る
@@ -26,9 +26,9 @@ const LAYOUTS = [
 
 const inRect = (o, x, y) => x >= o.x && y >= o.y && x < o.x + (o.w ?? 1) && y < o.y + (o.h ?? 1);
 
-/** そのマスを、蜜室でどう扱うか（keep：呼ぶ側が決める、変えてはいけない所） */
-function kindAt(map, x, y, keep) {
-  if (!map.inBounds(x, y) || keep?.(x, y)) return DOM.NONE;
+/** そのマスを、蜜室でどう扱うか*/
+function kindAt(map, x, y) {
+  if (!map.inBounds(x, y)) return DOM.NONE;
   const i = y * map.w + x, d = map.deco[i], t = map.tiles[i];
   if (levelAt(map, x, y) !== 0 || t === TILE.STAIRS || KEEP_FLOOR.has(d) || KEEP_WALL.has(d) || stairAt(map, x, y)) return DOM.NONE;
   if (map.frames?.has(i) || map.landmarks.some((o) => inRect(o, x, y)) || map.scenery.some((o) => inRect(o, x, y))) return DOM.NONE;
@@ -36,15 +36,15 @@ function kindAt(map, x, y, keep) {
   if (x < 1 || y < 1 || x >= map.w - 1 || y >= map.h - 1) return DOM.WALL;   // 地図のふち
   for (const [dx, dy] of N8) {
     const nx = x + dx, ny = y + dy;
-    if (levelAt(map, nx, ny) !== 0 || stairAt(map, nx, ny) || map.decoAt(nx, ny) === DECO.VOID || keep?.(nx, ny)) return DOM.WALL;
+    if (levelAt(map, nx, ny) !== 0 || stairAt(map, nx, ny) || map.decoAt(nx, ny) === DECO.VOID) return DOM.WALL;
   }
   return DOM.OPENED;
 }
 
 /** まん中 (cx, cy) に開くと、どうなるか。from：その子のいるマス（ここからつながる壁だけを開く）。床でなければ null */
-export function surveyDomain(map, cx, cy, r, from, keep) {
+export function surveyDomain(map, cx, cy, r, from) {
   const n = 2 * r + 1, kinds = new Uint8Array(n * n);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) kinds[y * n + x] = kindAt(map, cx - r + x, cy - r + y, keep);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) kinds[y * n + x] = kindAt(map, cx - r + x, cy - r + y);
   const seen = new Uint8Array(n * n), q = [[from.x - cx + r, from.y - cy + r]];
   if (chebyshev(cx, cy, from.x, from.y) > r || kinds[q[0][1] * n + q[0][0]] !== DOM.FLOOR) return null;
   seen[q[0][1] * n + q[0][0]] = 1;
@@ -62,13 +62,13 @@ export function surveyDomain(map, cx, cy, r, from, keep) {
  * いちばん広く開けるまん中を選ぶ（その子のまわり 2 マスまで。その子と主人公は、中に入れる）。せまければ null
  * @param {{ x, y }} from その子 @param {{ x, y }} hero 主人公
  */
-export function planDomain(map, from, hero, { r = 4, minFloor = 30, keep = null } = {}) {
+export function planDomain(map, from, hero, { r = 4, minFloor = 30 } = {}) {
   let best = null, top = -Infinity;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const cx = from.x + dx, cy = from.y + dy;
     if (hero && chebyshev(cx, cy, hero.x, hero.y) > r) continue;
     if ((map.domains ?? []).some((z) => z.live && chebyshev(z.cx, z.cy, cx, cy) <= z.r + r + 1)) continue;   // 蜜室どうしは、重ならない
-    const s = surveyDomain(map, cx, cy, r, from, keep);
+    const s = surveyDomain(map, cx, cy, r, from);
     const score = s ? s.floor - 2 * Math.max(Math.abs(dx), Math.abs(dy)) : -Infinity;
     if (score > top) { top = score; best = s; }
   }
@@ -192,13 +192,13 @@ function giveBack(map, z, shut, ok = () => true) {
  * 開いている蜜室の大きさを、1 マス変える（「こぼれるほど、広がる」子）。まん中は動かさない
  * @returns {{ x, y }[] | null} 壁や置き物に戻って、立っていられなくなったマス。変えられなければ null
  */
-export function resizeDomainGround(map, z, to, { busy = () => false, rnd = Math.random, deepShare = 0, layout = 0, keep = null } = {}) {
+export function resizeDomainGround(map, z, to, { busy = () => false, rnd = Math.random, deepShare = 0, layout = 0 } = {}) {
   if (!z?.live || Math.abs(to - z.r) !== 1 || to > z.R || to < 1) return null;
   const shut = [], was = z.r, ring = (x, y) => Math.max(Math.abs(x - z.cx), Math.abs(y - z.cy));
   if (to > was) {
     // 外側の 1 周を調べる。いまの床からつながる壁だけを開く
     const cells = [];
-    for (let y = z.cy - to; y <= z.cy + to; y++) for (let x = z.cx - to; x <= z.cx + to; x++) if (ring(x, y) === to) cells.push({ x, y, k: kindAt(map, x, y, keep) });
+    for (let y = z.cy - to; y <= z.cy + to; y++) for (let x = z.cx - to; x <= z.cx + to; x++) if (ring(x, y) === to) cells.push({ x, y, k: kindAt(map, x, y) });
     const on = new Set();
     for (let y = z.cy - was; y <= z.cy + was; y++) for (let x = z.cx - was; x <= z.cx + was; x++) if ([DOM.FLOOR, DOM.OPENED].includes(domainKind(z, x, y))) on.add(`${x},${y}`);
     for (let go = true; go;) {
@@ -254,6 +254,26 @@ export function closeDomainGround(map, z) {
   putColumns(map, z, shut, true);
   map.computeEdges();
   return shut;
+}
+
+/**
+ * 蜜室を閉じるが、水の上だった床は、橋として残す（水の都の岸の子を、花の上で倒したとき。battle/combatShoreBloom.js）
+ *   残した花は map.petalBridges に：描くほうが、その子の花の色で塗る
+ */
+export function keepDomainGround(map, z) {
+  if (!z?.live) return [];
+  const wet = z.undo.filter((u) => u.tile === TILE.WALL && (u.deco === DECO.LAKE || u.deco === DECO.WATER));
+  const shut = closeDomainGround(map, z), on = new Set();
+  for (const u of wet) {
+    if (map.tiles[u.i] !== TILE.WALL || map.deco[u.i] !== u.deco) continue;   // ほかのしくみが、あとから変えたマス
+    map.tiles[u.i] = TILE.FLOOR;
+    map.deco[u.i] = DECO.PETALBR;
+    map.explored[u.i] = 1;
+    on.add(u.i);
+  }
+  map.petalBridges = [...(map.petalBridges ?? []), { cx: z.cx, cy: z.cy, r: z.r, species: z.species, cells: on }];
+  map.computeEdges();
+  return shut.filter((t) => !on.has(t.y * map.w + t.x));
 }
 
 /** 描き終えた、閉じた蜜室を捨てる */

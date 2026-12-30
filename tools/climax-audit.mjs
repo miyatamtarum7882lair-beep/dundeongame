@@ -1,7 +1,7 @@
 // File: tools/climax-audit.mjs
 // 絶頂のしかたの総ざらい（2026-12-22）：性格のちがう遊び方（tools/sim/personas.mjs）× ステージ を、並べて自動プレイして、まとめる。
 //
-//   npm run audit                                   … 4 人の性格 × 全 7 ステージ × 4 回
+//   npm run audit                                   … 4 人の性格 × 全 8 ステージ × 4 回
 //   npm run audit -- --stages east,academy --runs 8 … ステージと、1 つの組の回数
 //   npm run audit -- --personas waver,tempted       … 性格（resist 断る ／ waver 迷う ／ tempted 誘われたら乗る ／ seek 自分から負けに行く）
 //   npm run audit -- --out work/audit/前            … 1 回ごとの結果（JSON）の置き場。--read で、回さずに、その結果だけをまとめ直す

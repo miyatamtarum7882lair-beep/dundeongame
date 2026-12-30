@@ -41,7 +41,6 @@ export const floorStartMethods = {
       : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? this.pickEastTerrain(floor) });
     run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
     this.planBossGate(gen, floor);   // 2026-12-28：ボスの階：出口の場所を、決まった所に（bossGate.js。人や物を置く前に）
-    this.setupSafeRoom(gen, floor, { arena: Boolean(arena) });   // セーフティルーム（3 の倍数の階。5×5。地図を作る前に場所を決める）
     this.map = new FloorMap(gen);
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.units = [];
@@ -63,7 +62,6 @@ export const floorStartMethods = {
     this.holdSec = 0;
     this.onStairs = false;
     this.bannerSec = B.explore.bannerSec;
-    this.safeRoomFinalize();   // セーフティルーム：中に置かれた女の子・像・祭壇を外へ
     this.refresh();
     this.closeBossGate();   // ボスの階：倒すまで、出口の階段は無い
     this.camera.snap(this.heroFeet(), this.map);
@@ -169,6 +167,7 @@ export const floorStartMethods = {
       if (!u) continue;
       if (s.comboId) { u.comboId = s.comboId; u.comboPack = s.pack; }   // 組み合わせ技の試練の二人組
       if (s.role) { u.dojoRole = s.role; u.dojoPack = s.pack; }         // 道場の先輩と後輩
+      if (s.shore) this.combat.shoreSetup?.(u, s.shore);                // 水の都の、岸の子（battle/combatShoreBloom.js）
     }
     this.combat.synergyInvite?.();   // 組み合わせの相方が、一緒に出てくる（相乗効果）
     this.combat.teaseFloorStart?.();   // 話してしまった階段で待ちかまえる・飼い主のあいさつ（2026-12-05。combatTease.js）
@@ -229,7 +228,6 @@ export const floorStartMethods = {
     this.mansion = arena ? null : gen.mansion ?? null;   // 夢見の屋敷の部屋（2026-12-01。dungeon/mansionRooms.js）
     this.pickups = arena ? [] : makeFloorPickups(this, gen, floor, B);   // 床に落ちているお金・装備
     this.floorTraps = plain ? makeFloorTraps(this, gen, floor, B) : [];   // 床のトラップ（踏むまで分からない）
-    this.safeRoomPickups();   // セーフティルーム：中の物・罠をどけて、まん中にレベルもどし薬
     if (!arena) this.setupDistrict(gen);   // 繁華街：夜・客引き
     if (!arena) this.placeAltar(gen);      // 祭壇：調べると、その階の全域が見える
     this.fountain = !plain ? null : gen.mansion?.fountain ? { ...gen.mansion.fountain, offered: 0 } : this.placeFountain(gen);   // 捧げの泉（2026-12-01。battle/combatFountain.js）。屋敷は、大浴場の源泉・庭園の噴水

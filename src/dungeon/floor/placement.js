@@ -9,6 +9,7 @@ import { terrainCastOf } from '../../data/terrainCast.js';
 import { isShooter } from '../../data/girlShots.js';
 import { speciesPicker } from './spawns.js';
 import { floorThemePairs } from '../../data/floorThemes.js';
+import { inBloom } from '../shoreGirls.js';
 
 /** 始まりの場所 */
 export function pickStart(F) {
@@ -102,8 +103,9 @@ export function placePacks(F) {
   const { cells, D, stairs, floor, district, SC, bossGarden, ri, terrain, stageId, B, enemySpawnWeights, rnd, runUsed, w, theme } = F;
 
   // 4. 敵の初期位置（開始位置から離れた、部屋の中）。数体ずつの群れで置く
+  const shores = F.dist0?.info?.shores;   // 水の都：花の開く所には、橋の子を置かない
   const spawnPool = cells.filter(
-    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y)
+    (c) => !c.start && c.d >= D.enemyMinDistance && !(c.x === stairs.x && c.y === stairs.y) && !(shores && inBloom(shores, c.x, c.y, 5))
   );
   const perFloor = D.enemiesPerFloor;
   const deeper = Math.floor((Math.min(Math.max(1, floor), D.floorsPerDungeon) - 1) * (perFloor.perFloor ?? 0));   // perFloor は小数でもよい（0.5 なら 2 階ごとに +1）

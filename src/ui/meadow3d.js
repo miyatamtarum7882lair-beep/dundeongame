@@ -371,7 +371,7 @@ export function meadowGroundSig(map, x, y, softDim) {
   let path = 0;
   if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
   const lit = map.visible[i] || (softDim && !(map.under && map.height?.[i] < 0)) ? 1 : 0;   // 見えていない所の暗さを、マスの絵に入れるとき（地下・まとめて暗くしないとき）
-  return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 13 | map.tiles[i] << 23;   // 置き物の番号は 127 まで（tools/test-floor-ring.mjs）
+  return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 14 | map.tiles[i] << 24;   // 置き物の番号は 255 まで（tools/test-floor-ring.mjs。2026-12-30：127 から広げた）
 }
 
 /** 床のマス 1 つぶんの、止まった絵（右の木の影の、はみ出しも） */

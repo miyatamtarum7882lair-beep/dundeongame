@@ -16,7 +16,7 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 import { pick } from '../core/util.js';
 
 const LE = (c) => c.B.lossEvents ?? {};
-const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged;
+const girlOk = (u) => u?.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.dormant && !u.seated && !u.caged && !u.shore;   // shore：水の都の岸の子（持ち場を離れない）
 
 const DIVE_HIT = {
   bust: { text: 'むにゅうっ……真上から、おっぱいで押しつぶされた', se: 'pafuDrain' },

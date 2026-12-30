@@ -11,6 +11,7 @@ import { glQuad, glSceneActive, glInvalidate, glSceneDebug } from './glScene.js'
 import { drawFountainPersp } from './street3d.js';
 import { EAST_FURN, drawEastPropPersp, eastStill, isEast } from './east3d.js';
 import { ACADEMY_FURN, ACADEMY_BORROW, academyStill, isAcademy } from './academy3d.js';
+import { LAGOON_FURN, LAGOON_WATER, isLagoon, lagoonStill, lagoonStories, lagoonWallH } from './lagoon3d.js';
 import { gpuCache, onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { canMake } from '../core/util.js';
 import { poly } from './drawKit.js';
@@ -21,6 +22,8 @@ import { drawAcademyPropPersp } from './academy/props.js';
 import { shadeQuad, drawFaceTrap, faceLightTrap } from './stone/light.js';
 import { SHADE01, mulC, LIGHT_STOPS } from './stone/gpu.js';
 import { furnitureGL, stallFrontArt } from './relief/furniture.js';
+import { lagoonFace } from './lagoon/walls.js';
+import { lagoonPropGL, lagoonRailGL } from './lagoon/props.js';
 import { wallTrimGL, wallTrimOf } from './relief/wallTrim.js';   // 壁の出っぱり（軒・柱・土台。2026-12-27）
 
 const scratch = {};
@@ -82,7 +85,7 @@ export function tileArt(map, T, x, y, deco, time, fn, slot = 'a') {
   if (!e) {
     const c = document.createElement('canvas');
     c.width = T; c.height = T;
-    if (eastStill(map.terrain, deco) || academyStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
+    if (eastStill(map.terrain, deco) || academyStill(map.terrain, deco) || lagoonStill(map.terrain, deco)) {   // 東洋の町（2026-12-15）・サキュバス学園（2026-12-19）：湯・湖のほかは動かない。描き比べ（4 回描いて画素を読む）を省く。歩いて新しいマスが見えるたびに重かった
       paint(c, ART_PROBE[0]);
       e = { c, anim: false, q: -1 };
       if (m.size >= ART_MAX) m.delete(m.keys().next().value);
@@ -119,6 +122,7 @@ const FURN = {
   [DECO.JUNK]: { h: 0.45, face: '#4e4436' },
   [DECO.RUBBLE]: { h: 0.55, face: '#6e604f' },
   ...EAST_FURN,   // 東洋の町（2026-12-15。ui/east3d.js）：湯・湖は平ら、桜・灯籠・日傘は立体の置き物
+  ...LAGOON_FURN,   // 花ひらく水の都（2026-12-30。ui/lagoon3d.js）：灯籠・舟・寝椅子・鏡台・噴水・花の鉢
   ...ACADEMY_FURN   // サキュバス学園（2026-12-19。ui/academy3d.js）：机・ベッド・棚は箱（上面と手前の面を絵で）、プールは平ら、社・鳥居は立体の置き物
 };
 
@@ -372,6 +376,9 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const deco = inside ? map.deco[i] : 0;
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
+  const water = isLagoon(terrain);   // 水の都（2026-12-30）：壁の絵は、ほんとうの縦横の比（ui/lagoon/walls.js）・階の数と高さは区画ごと
+  const storiesN = districtIndoor(terrain) ? 1 : water ? lagoonStories(terrain) : 2;
+  if (water) WH = lagoonWallH(terrain, WH);
   const out = !districtIndoor(terrain);   // 外：まだ建っていない（遠くて描いていない）となりの側にも、面を描く。屋根だけが宙に浮かないように（2026-12-28）
   const wallAt = (dx, dy) => {
     const xx = x + dx;
@@ -384,16 +391,16 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
     const indoor = districtIndoor(terrain);
     const H = indoor ? WH * 0.85 : WH;
     const southOpen = !wallAt(0, 1);
-    const faceImg = southOpen ? (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
+    const faceImg = southOpen ? (water ? lagoonFace(T, x, y, terrain) : tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
       if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
     }, 'face')) : null;
     const cap = (tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap'));
     const tint = dim ? [0.5, 0.5, 0.5] : [1, 1, 1];
     const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
-    const sideImg = showW || showE ? wallSideArt(view, map, T, x, y, terrain) : null;
-    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, stories: indoor ? 1 : 2, lit: true }, { alpha, tint })) {
+    const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : wallSideArt(view, map, T, x, y, terrain)) : null;
+    if (cap && (!southOpen || faceImg) && drawBoxGL(P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, flipE: true, showW, showE, showS: southOpen, stories: storiesN, lit: true }, { alpha, tint })) {
       const trim = wallTrimOf(terrain);
-      if (trim) wallTrimGL(P, x0, y0, T, H, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { stories: indoor ? 1 : 2, alpha, tint, bare: Boolean(inside && (deco || map.decoAt?.(x - 1, y) === DECO.BBOARD || map.decoAt?.(x + 1, y) === DECO.BBOARD)) });
+      if (trim) wallTrimGL(P, x0, y0, T, H, trim, { n: !wallAt(0, -1), s: southOpen, w: !wallAt(-1, 0), e: !wallAt(1, 0) }, { x, y }, { stories: storiesN, alpha, tint, bare: Boolean(inside && (deco || map.decoAt?.(x - 1, y) === DECO.BBOARD || map.decoAt?.(x + 1, y) === DECO.BBOARD)) });
       else if (!indoor && southOpen) {
         const a = P.ground(x0, y0 + T, H);
         const b = P.ground(x0 + T, y0 + T, H);
@@ -415,6 +422,8 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   if (alpha < 1) g.globalAlpha = alpha;
   const aca = isAcademy(terrain);
   const F = (aca && ACADEMY_BORROW[deco]) || FURN[deco];   // 学園：借りている置き物（長椅子）は、学園の色で
+  if (water && LAGOON_WATER.has(deco) && glSceneActive()) lagoonRailGL(P, map, x, y, T, x0, y0, { alpha, tint: dim ? [0.5, 0.5, 0.5] : null });   // 橋の手すり：水のマスから、となりの橋の辺に
+  if (water && LAGOON_FURN[deco] && glSceneActive() && !glSceneDebug.eager && lagoonPropGL(P, x0, y0, T, { map, x, y, deco, time }, { alpha: alpha * alpha, tint: dim ? [0.5, 0.5, 0.5] : null })) { g.restore(); return; }
   if (F?.flat) { g.restore(); return; }   // 湯船・湖：床の絵だけ（床のパスで描いた）
   if (F?.prop) { if (!drawEastPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim)) drawAcademyPropPersp(view, g, map, x, y, T, P, cam, time, 1, dim); g.restore(); return; }
   // 卓・長椅子・カウンター・岩・樽・がらくた・がれき（2026-12-27）：種類ごとの形で（ui/relief/furniture.js）
@@ -490,13 +499,13 @@ export function drawDistrictPersp(view, g, map, x, y, T, P, cam, { time = 0, alp
   const indoor = districtIndoor(terrain);
   const H = indoor ? WH * 0.85 : WH;
   const southOpen = !wallAt(0, 1);
-  const faceImg = southOpen ? tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
+  const faceImg = southOpen ? water ? lagoonFace(T, x, y, terrain) : tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => {
     if (!drawDistrictWall(gs, T, x, y, inside ? deco : 0, true, terrain, time)) view.drawCityWall(gs, x, y, true, time);
   }, 'face') : null;
   const cap = tileArt(map, T, x, y, inside ? deco : -1, time, (gs, time) => (indoor ? drawDistrictCeiling(gs, T, x, y, terrain, false) : view.drawRooftop(gs, x, y, false, time)), 'cap');
   const showW = P.tx < x0 && !wallAt(-1, 0), showE = P.tx > x0 + T && !wallAt(1, 0);
-  const sideImg = showW || showE ? wallSideArt(view, map, T, x, y, terrain) : null;
-  drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, showW, showE, showS: southOpen, stories: indoor ? 1 : 2, lit: true });
+  const sideImg = showW || showE ? (water ? lagoonFace(T, x, y, terrain, true) : wallSideArt(view, map, T, x, y, terrain)) : null;
+  drawBox(g, P, x0, y0, T, H, { cap, face: faceImg, sideImg, sideShade: WALL_SIDE, showW, showE, showS: southOpen, stories: storiesN, lit: true });
   if (!indoor && southOpen) {
     // 屋上のふち（手すりの光）
     const a = P.ground(x0, y0 + T, H);

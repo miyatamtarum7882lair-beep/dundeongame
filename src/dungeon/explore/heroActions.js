@@ -204,7 +204,6 @@ export const heroActionMethods = {
     this.combat.kickAcheStep?.();   // 金的のあと、じんじん：歩くたびに濃くなる（2026-12-18。combatKick.js）
     this.combat.otamaStep?.();   // おたま肥大魔法：ふくらんだ玉が、歩くたびにこすれて濃くなる（2026-12-15。combatOtama.js）
     this.checkPickup(nx, ny);        // 床に落ちている物
-    this.safeRoomStep();             // セーフティルーム：はじめて入ると、HP と我慢がいっぱいまで
     this.castleStepHall(nx, ny);     // 淫魔城：大階段を上りきる・下りきる
     this.combat.districtStep?.(nx, ny);   // 繁華街：水たまり
     this.checkGrassAmbush(nx, ny);   // 草原：草むらの待ち伏せ

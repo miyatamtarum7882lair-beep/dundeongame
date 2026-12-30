@@ -92,7 +92,10 @@ export const RELIEF_DRESS = {
   'city:canteen': { pier: pier('timber', '#c08a54', '#ecc08a', '#63401e', '#ff9cb0'), niche: niche(['bottles', 'menu'], { step: 2 }), plinth: '#8e6238', rail: rail('post', '#e0b076', { cap: 'ball', p: '#c08a54' }), rim: rim('low', '#e0b076', { h: 13 }), lamp: '255,206,150', corner: 'pot' },
   'city:bookMusic': { pier: pier('timber', '#5a3426', '#94604a', '#26130c', '#d8b060', { every: 2 }), niche: niche(['books', 'lyre'], { step: 2, a: '#e0ba66' }), plinth: '#45271c', rail: rail('post', '#8a5638', { cap: 'lamp', p: '#5a3426', a: GOLD }), rim: rim('low', '#8a5638', { h: 13 }), lamp: '255,206,140', corner: 'ball' },
   'city:dormShrine': { niche: niche(['lanternHole', 'roots'], { step: 3, glow: '255,190,130' }), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#5f9648', { a: '#ffc0dc', bloom: true }), lamp: '255,190,130', corner: 'lantern' },
-  'city:councilRoom': { pier: pier('timber', '#5a3024', '#94584a', '#26100c', '#e2b456', { every: 2 }), niche: niche('crest'), plinth: '#7a4a38', rail: rail('velvet', '#e2b456', { a: '#a81e3c' }), rim: rim('low', '#8a5638', { h: 12 }), corner: 'heart' }
+  'city:councilRoom': { pier: pier('timber', '#5a3024', '#94584a', '#26100c', '#e2b456', { every: 2 }), niche: niche('crest'), plinth: '#7a4a38', rail: rail('velvet', '#e2b456', { a: '#a81e3c' }), rim: rim('low', '#8a5638', { h: 12 }), corner: 'heart' },
+
+  // ================ エクストラ 3 花ひらく水の都 ================
+  'city:fountainCourt': { pier: pier('flute', '#cfc7e2', '#ffffff', '#8a82aa', '#ff9cc8', { every: 2 }), niche: niche(['lion', 'crest'], { step: 2, a: '#9fd4f0', glow: '255,206,226' }), plinth: '#e6dff2', rail: rail('baluster', '#efe9f8', { cap: 'heart', a: '#ff9cc8' }), rim: rim('low', '#efe9f8', { h: 13 }), lamp: '255,206,190', corner: 'pot' }
 };
 
 /** そのマップの仕上げ（id：ui/relief/styles.js の作りの名前。無ければ null） */
@@ -123,6 +126,7 @@ export const FRAME_STYLES = {
   gymField: { kind: 'steel', c: '#f0f2f6', d: '#ff8fb4', deck: '#d8b078', roof: 'canvas', roofC: '#ffffff', roofA: '#ff7ab0', hang: 'flag', under: 'none' },
   poolBeach: { kind: 'steel', c: '#fafcff', d: '#ff8f9a', deck: '#e8d0a8', roof: 'canvas', roofC: '#ffffff', roofA: '#ff6f8a', hang: 'flag', under: 'buoy' },
   dormShrine: { kind: 'timber', c: '#6a4a30', d: '#84603e', deck: '#a07a50', roof: 'tile', roofC: '#50485a', roofA: '#8c8298', hang: 'bell', under: 'none' },
+  fountainCourt: { kind: 'steel', c: '#f4effc', d: '#e8c66a', deck: '#d8cfe8', roof: 'canvas', roofC: '#fff4fa', roofA: '#ff9cc8', hang: 'heart', glow: '255,170,214', under: 'none' },
   gate: { kind: 'timber', c: '#5a4658', d: '#74607a', deck: '#7e6a80', roof: 'none', hang: 'lamp', glow: '255,150,210', under: 'barrel' }
 };
 export const frameStyleOf = (terrain) => FRAME_STYLES[terrain] ?? FRAME_STYLES.stone;

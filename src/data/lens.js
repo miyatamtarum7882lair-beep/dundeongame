@@ -42,6 +42,12 @@ export const LENS = {
   academy: {
     _: out(), classWing: inn({ bloom: 0.5 }), clinicLab: inn({ bloom: 0.5 }), gymField: out(), poolBeach: out({ bloom: 0.6 }), canteen: inn({ bloom: 0.5 }), bookMusic: inn({ bloom: 0.5 }),
     dormShrine: out(), councilRoom: inn({ far: 8, bloom: 0.5 })
+  },
+  // 水の都：向こう岸の子と花が、いつもはっきり見えるように、遠くまでぼかさない（2026-12-30）
+  lagoon: {
+    _: out({ far: 12, bloom: 0.6 }),
+    ...Object.fromEntries(['lilyGarden', 'floatMarket', 'canalRow', 'fountainCourt', 'glassHouse', 'boatInn'].map((id) => [id, out({ far: 12, bloom: 0.6 })])),
+    moonPalace: out({ far: 14, bloom: 0.6 })
   }
 };
 

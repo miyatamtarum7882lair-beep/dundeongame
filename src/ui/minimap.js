@@ -6,6 +6,10 @@ import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻った�
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { DOM, domainAt, domainKind } from '../dungeon/domainGround.js';
 
+/** 水の都（2026-12-30）：水のマス・渡れる所（橋・睡蓮の葉・花の道）の色 [見えている, 見た] */
+const WATER = new Set([DECO.LAKE, DECO.FLOATLAMP, DECO.BOAT]);
+const ROAD = { [DECO.BRIDGE]: ['#ffffff', '#cfc8e6'], [DECO.LILYPAD]: ['#8fd6b4', '#6a9c88'], [DECO.PETALBR]: ['#ff9cc8', '#c878a0'] };
+
 // マスの層（2026-12-04：軽くする）：見たマスの絵は、裏の絵に描いておく。描き直すのは、主人公が動いた・ターンが進んだ・階が変わった・2 秒たったとき
 //   （前は毎フレーム、マスの数だけ四角を描いていた）
 const layer = { c: null, key: '', at: 0 };
@@ -26,7 +30,9 @@ function tileLayer(exp, s) {
       if (!map.explored[i]) continue;
       const t = map.tiles[i];
       const seen = map.visible[i] === 1;
-      if (t === TILE.WALL) {
+      if (t === TILE.WALL && WATER.has(map.deco[i]) && map.district?.lagoon) {   // 水の都：水路は、島の形が分かるように、水の色で（2026-12-30）
+        g.fillStyle = seen ? '#3f4f9c' : '#303b78';
+      } else if (t === TILE.WALL) {
         if (!map.edge[i]) continue;
         g.fillStyle = seen ? '#6a5a98' : '#4a4170';
       } else if (t === TILE.STAIRS) {
@@ -34,6 +40,7 @@ function tileLayer(exp, s) {
       } else {
         const hh = map.height?.[i] ?? 0;
         if (map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER) g.fillStyle = seen ? '#f0e6ff' : '#c4b8e4';   // 段・梯子：明るく（2026-12-18）
+        else if (ROAD[map.deco[i]] && map.district?.lagoon) g.fillStyle = ROAD[map.deco[i]][seen ? 0 : 1];   // 橋・花の道：渡れる所
         else if (hh < 0 && map.under) g.fillStyle = seen ? '#7d86c4' : '#5c6496';   // 地下：青く暗く
         else if (hh >= 3) g.fillStyle = seen ? '#ddd4ff' : '#aaa0d0';   // 塔・高台の上：明るく
         else g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';

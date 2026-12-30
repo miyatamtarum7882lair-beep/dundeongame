@@ -17,7 +17,7 @@ import { pick } from '../core/util.js';
 import { alive, bindSkillOf } from './unitQuery.js';
 
 // 役目のある子（その役目を、お腹を空かせた子で上書きしない）
-const ROLE_KEYS = ['caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
+const ROLE_KEYS = ['shore', 'caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
   'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned', 'bait', 'baitHide'];
 const isGirl = (u) => u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && !u.npcOnly && !ENEMIES_BY_ID[u.speciesId]?.boss;
 

@@ -278,6 +278,7 @@ export const spawnMethods = {
     let n = 0;
     for (const s of spawns) {
       if (!ENEMIES_BY_ID[s.species]?.strong) continue;
+      if (s.shore) continue;   // 水の都の岸の子：選び直さない（橋になる花が咲かなくなる）
       if (s.comboId || s.role) { n += 1; continue; }   // 特別な階の二人組は、そのまま（数には入れる）
       if (floor >= S.minFloor && n < S.maxPerFloor) { n += 1; continue; }
       for (let i = 0; i < 12; i++) {
@@ -289,7 +290,7 @@ export const spawnMethods = {
     const want = (S.guarantee ?? []).filter((id) => ENEMIES_BY_ID[id] && (weights[id] ?? 1) > 0);
     if (want.length && floor >= S.minFloor && !spawns.some((s) => want.includes(s.species)) && (this.brothelVariant?.vip || Math.random() < (S.guaranteeChance ?? 1))) {   // 貴賓室は、指名ナンバーワンのために必ず
       // 強敵がまだ上限に届いていなければ、ふつうの子と入れ替える。届いていれば、強敵どうしで入れ替える
-      const free = (s) => !s.comboId && !s.role;
+      const free = (s) => !s.comboId && !s.role && !s.shore;
       const slot = n < S.maxPerFloor
         ? [...spawns].reverse().find((s) => free(s) && !ENEMIES_BY_ID[s.species]?.strong)
         : [...spawns].reverse().find((s) => free(s) && ENEMIES_BY_ID[s.species]?.strong);
@@ -312,7 +313,7 @@ export const spawnMethods = {
     let extra = enemies.length - budget;
     if (extra <= 0) return 0;
     const brought = new Set(enemies.map((u) => u.companionOf).filter((x) => x != null));
-    const free = enemies.filter((u) => !ENEMIES_BY_ID[u.speciesId]?.strong && u.twinId == null && u.companionOf == null && !brought.has(u.id) && !u.comboId && !u.dojoRole && !inProtected(u))
+    const free = enemies.filter((u) => !ENEMIES_BY_ID[u.speciesId]?.strong && u.twinId == null && u.companionOf == null && !brought.has(u.id) && !u.comboId && !u.dojoRole && !u.shore && !inProtected(u))
       .sort((a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty));
     // 特別な階（道場・組み合わせの試練）で、帰せるふつうの子がいなければ：一緒に来た相方 → 自動で出た双子の相方 の順に帰す
     const far = (a, b) => chebyshev(b.tx, b.ty, this.hero.tx, this.hero.ty) - chebyshev(a.tx, a.ty, this.hero.tx, this.hero.ty);

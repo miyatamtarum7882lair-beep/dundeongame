@@ -15,6 +15,8 @@ import { persp } from '../perspective.js';
 import { glFx } from '../glScene.js';
 import { districtIndoor } from '../districtView.js';
 import { isAcademy } from '../academy3d.js';
+import { isLagoon, lagoonWallH } from '../lagoon3d.js';
+import { lagoonFrame } from '../lagoon/where.js';
 import { atmosFrame, hazeRgb } from '../atmosphere.js';
 import { setBreeze } from '../spriteLife.js';
 import { realismOf } from '../dungeonRealism.js';
@@ -73,6 +75,7 @@ export const frameMethods = {
     F.grand = exp.brothel?.grandMirror ?? null;
     F.garden = F.brothel && exp.brothelVariant?.id === 'gate';   // 城門前（2026-12-06）：外。黒で埋めず、夜空と芝
     if (F.city && isAcademy(F.cityT)) academyFrame(map, map.district ?? null);   // サキュバス学園（2026-12-19。ui/academy3d.js）：となりのマス・部屋の種類を見て描く
+    if (F.city && isLagoon(F.cityT)) lagoonFrame(map);   // 花ひらく水の都（2026-12-30。ui/lagoon3d.js）：となりのマスを見て描く
     this._cityMap = F.outdoorCity ? map : null;   // 屋上の手すり（ui/street3d.drawRoofTile）
     this._fountain = F.city ? exp.district?.info?.fountain ?? null : null;   // 広場の噴水（立体。ui/street3d.drawFountainPersp）
     this._crypt = !F.isle && !F.meadow && !F.city && !F.mansion && !F.brothel && map.stageId !== 'castle';   // ステージ 1 の地下迷宮の飾り（2026-12-08。ui/crypt3d.js）
@@ -133,7 +136,7 @@ export const frameMethods = {
     F.ya = Math.max(-out, Math.floor((bd.y0 + camYt) / T));
     F.yb = Math.min(map.h - 1 + out, Math.floor((bd.y1 + camYt) / T));
     F.RH = levelH(map, PC);
-    F.wallHs = F.mansion ? PC.mansionWallH ?? 184 : F.brothel ? PC.brothelWallH ?? 184 : F.city ? (PC.cityWallH ?? 128) * (F.outdoorCity ? 1 : 0.85) : F.WH;
+    F.wallHs = F.mansion ? PC.mansionWallH ?? 184 : F.brothel ? PC.brothelWallH ?? 184 : F.city ? lagoonWallH(F.cityT, PC.cityWallH ?? 128) * (F.outdoorCity ? 1 : 0.85) : F.WH;
     setManorRooms(F.mansion ? F.exp.mansion : null);   // 部屋のあいだの屋根の種類（部屋ごと。ui/voidStage4.js・voidStage5.js）。床（deepCell）でも使うので、描く前に決める
     setCastleRooms(F.brothel ? F.exp.brothel?.castle : null);
     F.under = F.cellarK >= 0.5;   // 2026-12-18：主人公が地下にいる：地下の水・光だけ（地上の鏡・光の柱は見えない）

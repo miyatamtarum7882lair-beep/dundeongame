@@ -25,6 +25,8 @@ export const TIMES = {
   late: { label: '夜更け', sky: ['#04071c', '#10163e', '#332a62'], haze: '54,48,104', amb: [122, 128, 194], key: '172,184,250', keyK: 0.34, dir: { x: -1.3, y: 0.6 }, shadow: 0.3, stars: 1, orb: { kind: 'moon', x: 0.84, y: 0.66, r: 17, phase: 0.4 }, cloud: '#1a1c44', cloudLit: '#6d74b8', sil: ['#201f4c', '#0e102c'] },
   // 満月：まひるのように明るい、青い夜
   fullMoon: { label: '満月', sky: ['#0a1240', '#243078', '#7468ba'], haze: '112,104,180', amb: [166, 178, 236], key: '222,232,255', keyK: 0.6, dir: { x: 0.35, y: 1.05 }, shadow: 0.42, stars: 0.7, orb: { kind: 'moon', x: 0.44, y: 0.42, r: 34, phase: 1 }, cloud: '#33397a', cloudLit: '#c4ccff', sil: ['#363a7c', '#171b46'] },
+  // 真珠の夜：水の都だけの、桃色をふくんだ明るい月夜。白い石と花の色が、青くしずまない（2026-12-30）
+  pearl: { label: '真珠の夜', sky: ['#0d1546', '#403c8c', '#d592ba'], haze: '146,116,178', amb: [204, 188, 226], key: '240,226,255', keyK: 0.5, dir: { x: -0.8, y: 0.85 }, shadow: 0.32, stars: 0.75, orb: { kind: 'moon', x: 0.66, y: 0.4, r: 26, phase: 0.86 }, cloud: '#4a4690', cloudLit: '#f2c6e2', sil: ['#6a5c9c', '#3a336c'] },
   // 星の夜：雲の海の上（拠点の浮島）。大きな満月と、天の川。空の色は ui/isle/sky.js も使う
   starNight: { label: '星の夜', sky: ['#04061f', '#141450', '#5d50ae'], haze: '93,80,174', amb: [202, 198, 232], key: '216,222,255', keyK: 0.42, dir: { x: -0.28, y: 1 }, shadow: 0.36, stars: 1, orb: { kind: 'moon', x: 0.4, y: 0.4, r: 40, phase: 1 }, cloud: '#6b66ae', cloudLit: '#f4f2ff', sil: ['#5a5490', '#3f3b84'] },
   // 紅い月：城の奥だけの、桃色の夜
@@ -39,7 +41,8 @@ export const ARCS = {
   mansion: ['night'],
   brothel: ['dusk', 'dusk', 'night', 'night', 'night', 'late', 'late', 'bloodMoon', 'bloodMoon', 'predawn'],
   east: ['golden', 'sunset', 'dusk', 'night', 'fullMoon'],
-  academy: ['golden', 'golden', 'sunset', 'sunset', 'dusk']
+  academy: ['golden', 'golden', 'sunset', 'sunset', 'dusk'],
+  lagoon: ['dusk', 'dusk', 'pearl', 'pearl', 'fullMoon']   // 水の都：宵に着いて、満月の水殿で終わる
 };
 
 /**
@@ -141,6 +144,18 @@ export const ATMOS = {
     bookMusic: { indoor: true, amb: [200, 162, 158], air: [['dust', 30]], note: '図書室と音楽室。静かな西日と、ほこり' },
     dormShrine: { outdoor: true, clouds: 0.3, fog: 0.3, horizon: 'campus', air: [['leaf', 14], ['firefly', 6]], note: '寮の灯りがともるころ。社へ続く石段' },
     councilRoom: { indoor: true, amb: [176, 134, 150], air: [['dust', 18], ['heart', 6]], note: '日が沈んだあとの生徒会室。残照と、机のランプ' }
+  },
+  // ---------------- 花ひらく水の都：月の夜の、水に浮かぶ白い都 ----------------
+  //   ほかの夜のマップ（繁華街のネオン・東洋の町の提灯）より、白くて静か。ambK：水と石が暗く沈まないように、少し明るく
+  lagoon: {
+    _: { outdoor: true, clouds: 0.25, horizon: 'lagoon', ambK: 1.12, air: [['petal', 10]] },
+    lilyGarden: { outdoor: true, clouds: 0.2, fog: 0.15, horizon: 'lagoon', ambK: 1.14, air: [['firefly', 20], ['petal', 8]], note: '月の庭。葉の上の蛍と、睡蓮の花びら' },
+    floatMarket: { outdoor: true, clouds: 0.3, horizon: 'lagoon', ambK: 1.16, air: [['petal', 8], ['ember', 4]], note: '舟の屋台の灯りが、水に映る' },
+    canalRow: { outdoor: true, clouds: 0.3, horizon: 'lagoon', ambK: 1.12, air: [['petal', 12]], note: '白と桃色の家。窓の灯りと、窓辺の花' },
+    fountainCourt: { outdoor: true, clouds: 0.15, horizon: 'lagoon', ambK: 1.14, wet: 0.15, air: [['petal', 14]], note: '噴水のしぶきに、月の光' },
+    glassHouse: { outdoor: true, clouds: 0.1, fog: 0.2, horizon: 'lagoon', ambK: 1.12, air: [['pollen', 18], ['petal', 8]], note: 'ガラスごしの月。花のかおりの霧' },
+    boatInn: { outdoor: true, clouds: 0.3, fog: 0.25, horizon: 'lagoon', ambK: 1.12, air: [['firefly', 14]], note: '舟の灯りと、川霧' },
+    moonPalace: { outdoor: true, time: 'fullMoon', clouds: 0.12, horizon: 'lagoon', ambK: 1.1, air: [['petal', 22], ['heart', 5]], note: '満月の池。向こう岸の、白い御殿' }
   }
 };
 

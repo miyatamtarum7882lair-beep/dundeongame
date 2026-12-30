@@ -53,7 +53,7 @@ export const summonMethods = {
     return pick(fresh.length ? fresh : SUMMON_IDS);
   },
 
-  /** 主人公から min〜max マスの、空いた床（セーフティルームの中は除く） */
+  /** 主人公から min〜max マスの、空いた床 */
   summonCell(min, max, { hidden = false } = {}) {
     const ex = this.exp;
     const h = ex.hero;
@@ -62,7 +62,6 @@ export const summonMethods = {
     for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
       const d = chebyshev(x, y, h.tx, h.ty);
       if (d < min || d > max || !ex.walk(x, y) || ex.unitAt(x, y)) continue;
-      if (ex.nearSafeRoom?.(x, y, 0)) continue;
       if (hidden && map.isVisible?.(x, y)) continue;
       cells.push({ x, y });
     }

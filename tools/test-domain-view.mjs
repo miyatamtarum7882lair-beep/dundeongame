@@ -67,7 +67,7 @@ const clock = globalThis.performance, real = clock.now.bind(clock);
 let now = 1e6;
 clock.now = () => now;
 try {
-  for (const stageId of ['dungeon', 'meadow', 'mansion', 'brothel', 'academy']) {
+  for (const stageId of ['dungeon', 'meadow', 'mansion', 'brothel', 'academy', 'lagoon']) {
     let done = 0;
     for (let seed = 1; seed <= 6 && !done; seed++) {
       const save = createDefaultSave();

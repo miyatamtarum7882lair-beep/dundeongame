@@ -110,7 +110,6 @@ export const campMethods = {
     this.map.explored.fill(1);   // 拠点は、はじめから全部見えている
     this.walk = (x, y) => this.map.isWalkable(x, y);
     this.partAltars = [];   // 部位の祭壇は、拠点には無い（2026-12-03）
-    this.safeRoom = null;   // セーフティルームも、拠点には無い（2026-12-12）
     this.fakeSos = null;
     this.units = [];
     this.combat.resetFloor();

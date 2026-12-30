@@ -101,7 +101,15 @@ export const MAP_ENTERS = {
   'academy:canteen': E('curtain', 'shadow', 'mist'),
   'academy:bookMusic': E('locker', 'curtain', 'mist'),
   'academy:dormShrine': E('grass', 'bloom', 'shadow', 'mist'),
-  'academy:councilRoom': E('curtain', 'door', 'mist')
+  'academy:councilRoom': E('curtain', 'door', 'mist'),
+  // エクストラ 3 花ひらく水の都
+  'lagoon:lilyGarden': E('water', 'bloom', 'mist'),
+  'lagoon:floatMarket': E('water', 'curtain', 'mist'),
+  'lagoon:canalRow': E('water', 'door', 'mist'),
+  'lagoon:fountainCourt': E('water', 'bloom', 'mist'),
+  'lagoon:glassHouse': E('bloom', 'water', 'mist'),
+  'lagoon:boatInn': E('water', 'curtain', 'mist'),
+  'lagoon:moonPalace': E('water', 'curtain', 'mist')
 };
 export const entersOf = (stage, look) => MAP_ENTERS[`${stage ?? 'dungeon'}:${look}`] ?? ['shadow', 'mist'];
 

@@ -12,7 +12,7 @@ import { pick } from '../core/util.js';
 import { alive } from './unitQuery.js';
 
 // 役目のある子は、囮・隠れ役にしない
-const ROLE_KEYS = ['caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
+const ROLE_KEYS = ['shore', 'caged', 'seated', 'dormant', 'perch', 'chief', 'dojoRole', 'comboId', 'greeter', 'vip', 'watchPost', 'sosHide', 'sniper', 'pursuer',
   'lurking', 'keyHolder', 'castleClimb', 'ambushPounce', 'eventMark', 'prop', 'stairsGuard', 'rescueGuard', 'huntFleeing', 'npcOnly', 'decoyOf', 'pairSpawned',
   'hungry', 'npcHold', 'bonding', 'elite', 'bait', 'baitHide', 'cellarHome'];
 const free = (u) => u.kind === 'enemy' && u.hp > 0 && !ENEMIES_BY_ID[u.speciesId]?.boss && !ENEMIES_BY_ID[u.speciesId]?.unique && !ROLE_KEYS.some((k) => u[k] != null && u[k] !== false);

@@ -21,5 +21,6 @@ import mansion from './bgm/mansion.js';
 import brothel from './bgm/brothel.js';
 import east from './bgm/east.js';
 import academy from './bgm/academy.js';
+import lagoon from './bgm/lagoon.js';
 
-export const BGM_SONGS = { title, base, dungeon, meadow, district, mansion, brothel, east, academy };
+export const BGM_SONGS = { title, base, dungeon, meadow, district, mansion, brothel, east, academy, lagoon };

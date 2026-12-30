@@ -105,7 +105,7 @@ for (const how of ['grass', 'stairs', 'mist', 'drop', 'lift', 'none']) {
   assert.equal(fx.length, 0);
 }
 // 書いていない子：そのマップの表から
-for (const [stage, terr] of [['dungeon', 'bath'], ['meadow', 'forest'], ['district', 'club'], ['east', 'onsen'], ['academy', 'gymField']]) {
+for (const [stage, terr] of [['dungeon', 'bath'], ['meadow', 'forest'], ['district', 'club'], ['east', 'onsen'], ['academy', 'gymField'], ['lagoon', 'canalRow']]) {
   const { exp } = setup(stage, terr, 2);
   const list = entersOf(stage, mapLookOf(exp.map));
   const kinds = new Set();

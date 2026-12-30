@@ -30,6 +30,7 @@ const AFTER_STUN = [
   ['kickAct', ANY],             // 金的：足技の子が構えて、次の番に蹴り上げる（2026-12-15。combatKick.js）
   ['otamaAct', ANY],            // おたま肥大魔法：魔法を使う子が、近くから唱える（2026-12-15。combatOtama.js）
   ['girlDomainAct', FREE],      // 蜜室の持ち主：中を動く・ふちで待つ（2026-12-30。combatGirlDomain.js）
+  ['shoreAct', FREE],           // 水の都の岸の子：水の向こうの主人公を、持ち場で手まねき（2026-12-30。combatShoreBloom.js）
   ['warpAct', ANY]              // 予告したワープ：その子の行動として、印のマスへ引き寄せる（2026-12-01。combatDomain.js）
 ];
 const BEFORE_MOVE = [
@@ -48,7 +49,6 @@ export const enemyTurnMethods = {
     const { combat } = this;
     if (combat.bound?.binders.some((b) => b.unit === e) || combat.defeated) return;
     if (e.fxLabHold || this.arena?.fxLab) return;   // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は、ボタンで技を出すまで動かない。技で出てきた分身・呼ばれた子も
-    if (this.safeRoomEnemyTurn(e, boundPhase)) return;   // セーフティルーム：主人公が結界の中なら、手を出せない
     if (e.bonding || e.allyRub) return;   // 相方・エロ味方とこすり合わせている間は、動かない
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、ほかのしくみが先に動いて離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;

@@ -19,6 +19,7 @@ export const TOUR = {
   brothel: [['gate', 1, null], ['servants', 2, null], ['academy', 3, null], ['greatHall', 4, null], ['gallery', 5, null], ['milkery', 6, null], ['overlook', 7, null], ['corridor', 8, null], ['mirrorHall', 9, null], ['throne', 10, null]],
   east: [['onsen', 2], ['inn', 2], ['apothecary', 2], ['sakura', 2], ['lakeside', 2], ['pavilion', 5, null]],
   academy: [['classWing', 2], ['clinicLab', 2], ['gymField', 2], ['poolBeach', 2], ['canteen', 2], ['bookMusic', 2], ['dormShrine', 2], ['councilRoom', 5, null]],
+  lagoon: [['lilyGarden', 2], ['floatMarket', 2], ['canalRow', 2], ['fountainCourt', 2], ['glassHouse', 2], ['boatInn', 2], ['moonPalace', 5, null]],
   base: [['camp', 0, null]]
 };
 

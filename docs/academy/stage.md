@@ -32,7 +32,6 @@
 - 札は出さない。階に着くと、まだ通っていない区画から 1 つ選ばれる（東洋の町と同じ `exploration.pickEastTerrain`・`run.eastTerrains`）。
   - 同じ区画は 1 回の冒険で 1 回まで。7 つの区画から 4 つを通るので、毎回 3 つは通らない。
 - 出口は、ふつうの階段。生徒会室では、会長の机のうしろ。
-- 3 階には、どの区画でもセーフティルームがある。開けた 5×5 の床も、掘れる岩も無い区画（教室棟など）では、**机を片づけて**作る（`safeRoom.js` の `tidySafeRoom`。どけてよい置き物は `academyMovable`：机・教卓・丸い卓・長椅子・跳び箱・ベッド）。
 - 特別な階：学園に当てはまる子・二人組のいないものは選ばれない（口づけの雨・メイドの館・組み合わせ技の試練）。属性の階・道場・暗闇の階などは出る。道場の二人は、学園に出る子から選ぶ（`floorThemes.js` の `can`）。
 - 敵の数は、歩ける床の広さに合わせる（`refArea: 1400`）。
 
@@ -115,7 +114,7 @@
 | `data/stages.js` | `academy`（`extra`・`unlockAfter: 'east'`）・`stageLabel`（2 つめからは「エクストラ2」） |
 | `data/balance/explore.js` の `stages.academy` | 5 階・7 区画・生徒会室（`randomTerrains`・`lastTerrain`・`lastFloor`） |
 | `dungeon/academyTerrains.js` | 7 つの区画と生徒会室の地形（`ACADEMY_BUILDERS`・`ACADEMY_INDOOR`）・戸の前をあける `clearDoorways`・どけてよい置き物 `academyMovable` |
-| `dungeon/safeRoom.js`・`dungeon/exploration.js` | 机を片づけて作るセーフティルーム・置き物を置かない部屋（`noFixture`）・床を閉じこめない（`sealsFloor`） |
+| `dungeon/exploration.js` | 置き物を置かない部屋（`noFixture`）・床を閉じこめない（`sealsFloor`） |
 | `ui/labelPlace.js`・`ui/mainOverlays.js` | 拠点の名札は、右上のミニマップと場所の名前の行もよける（7 つ目の門の名札が、ミニマップの下にもぐっていた） |
 | `dungeon/eastTerrains.js` | 地形を作る道具を、学園からも使えるように（`kit`・`scatter` など） |
 | `dungeon/generate.js`・`dungeon/floorMap.js` | 床と置き物の種類（`DECO.HALLWAY`〜`TORIIP`）・向こうが見える置き物 |
@@ -125,7 +124,7 @@
 | `data/terrainCast.js`・`data/stageGuests.js` | 区画ごとの出やすさ・ゲスト |
 | `dungeon/baseMap.js`・`ui/campBoardView.js`・`ui/companionView.js` | 7 つ目の門・呼び名 |
 | `data/bgmSongs.js` | 2 曲 |
-| `tools/test-academy-stage.mjs` | 解放・呼び名・顔ぶれ・区画の作り・つながり・部屋に入れる・見通し・絵が描ける・くじ（1 回ずつ）・生徒会室と会長・入れない戸が無い・教卓・ピアノ・3 階のセーフティルーム・閉じこめられた床が無い・会長の部屋に置き物が無い・特別な階 |
+| `tools/test-academy-stage.mjs` | 解放・呼び名・顔ぶれ・区画の作り・つながり・部屋に入れる・見通し・絵が描ける・くじ（1 回ずつ）・生徒会室と会長・入れない戸が無い・教卓・ピアノ・閉じこめられた床が無い・会長の部屋に置き物が無い・特別な階 |
 
 ## 8. このあと
 

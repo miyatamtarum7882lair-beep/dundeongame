@@ -77,6 +77,7 @@ export function raiseColumns(F) {
     if (!inside(x, y) || !open(x, y) || tiles[at(x, y)] !== TILE.FLOOR || NO_DECO.has(deco[at(x, y)]) || spots.has(`${x},${y}`)) return false;
     const hh = hOf(x, y);
     if (hh < 0 || !far(start, x, y, 2) || !far(stairs, x, y, 2)) return false;
+    if (F.dist0?.info?.shores?.some((b) => !far({ x: b.cx, y: b.cy }, x, y, 5))) return false;   // 水の都：花の開く所には立てない
     let free = 0;
     for (const [dx, dy] of N8) {
       const nx = x + dx, ny = y + dy;
@@ -294,13 +295,4 @@ export function raiseColumns(F) {
     }
   }
   F.columns = { list: [...cols.values()], links, arches };
-}
-
-/** 四角の中の柱をどける（あとから場所を決めるもの：セーフティルーム）。どけた柱へ渡していたアーチ・綱も外す */
-export function clearColumns(gen, r) {
-  const C = gen.columns;
-  if (!C) return;
-  const inside = (x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-  C.list = C.list.filter((c) => !inside(c.x, c.y));
-  C.links = (C.links ?? []).filter((l) => !inside(l.x0, l.y0) && !inside(l.x1, l.y1));
 }

@@ -88,7 +88,12 @@ export const COLUMN_STYLES = {
   cafePole: { mat: 'marble', form: 'round', r: 13, H: 166, c: '#f2c9d8', l: '#fff4f8', d: '#a87a8e', a: '#c98a4a', b: '#d9a868', base: 'round', cap: 'flare', over: ['stripe'], link: { kind: 'garland', h: 38, t: 4 } },
   reading: { mat: 'timber', form: 'square', r: 14, H: 172, c: '#7e4f30', l: '#b97f4c', d: '#38200f', a: '#e6b95e', base: 'plinth', cap: 'scroll', over: ['gold'], lamp: '255,220,160', link: { kind: 'arch', h: 50, t: 8, wood: true } },
   shrineRow: { mat: 'lacquer', form: 'round', r: 11, H: 146, c: '#cc4438', l: '#f48a76', d: '#64161a', a: '#1d1418', b: '#241a1e', base: 'stone', cap: 'none', link: { kind: 'torii', h: 32, t: 8 } },
-  council: { mat: 'marble', form: 'round', r: 17, H: 176, c: '#f0e4d8', l: '#ffffff', d: '#9c8672', a: '#eebb52', b: '#eec462', base: 'plinth', cap: 'lotus', over: ['gold'], link: { kind: 'swag', h: 48, t: 6 } }
+  council: { mat: 'marble', form: 'round', r: 17, H: 176, c: '#f0e4d8', l: '#ffffff', d: '#9c8672', a: '#eebb52', b: '#eec462', base: 'plinth', cap: 'lotus', over: ['gold'], link: { kind: 'swag', h: 48, t: 6 } },
+  // ---------------- エクストラ 3 花ひらく水の都 ----------------
+  moonWhite: { mat: 'flute', form: 'round', r: 13, H: 156, c: '#dfe2f4', l: '#ffffff', d: '#8d90b8', a: '#ffb3d6', b: '#eef0fc', base: 'plinth', cap: 'scroll', over: ['ribbon'], link: { kind: 'garland', h: 42, t: 5 } },
+  lilyBower: { mat: 'marble', form: 'round', r: 10, H: 142, c: '#eceaf8', l: '#ffffff', d: '#9a97bf', a: '#ff9fcb', b: '#f6f4ff', base: 'round', cap: 'lotus', over: ['vine'], link: { kind: 'pergola', h: 36, t: 7 } },
+  waterLamp: { mat: 'iron', form: 'round', r: 6, H: 112, c: '#c9cdea', l: '#ffffff', d: '#6a6e98', a: '#ffc7de', base: 'round', cap: 'ball', lamp: '255,226,206' },
+  boatMast: { mat: 'timber', form: 'round', r: 8, H: 168, c: '#c9a98a', l: '#f0d8bc', d: '#6b4c36', a: '#ffb3d2', base: 'none', cap: 'ball', over: ['ribbon'], lamp: '255,214,176', link: { kind: 'rope', h: 40, t: 2 } }
 };
 
 /** 屋敷・城の通路のアーチ */
@@ -159,7 +164,15 @@ export const COLUMN_MAPS = {
   'academy:canteen': { style: 'cafePole', plans: [{ k: 'grid', on: ['TILEF'], step: 5, link: true, max: 14 }] },
   'academy:bookMusic': { style: 'reading', plans: [{ k: 'grid', on: ['REDCARPET'], step: 5, link: true, max: 14 }, { k: 'corners', min: [12, 9], p: 0.6 }] },
   'academy:dormShrine': { style: 'shrineRow', plans: [{ k: 'gate', on: ['PAVE', 'GRAVEL'], step: 3, link: true, max: 8 }, { k: 'grid', on: ['HALLWAY'], step: 5, max: 6, style: 'schoolPier' }] },
-  'academy:councilRoom': { style: 'council', plans: [{ k: 'aisle', min: [20, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'gate', on: ['REDCARPET'], step: 4, link: true, max: 6 }, { k: 'grid', on: ['HALLWAY'], step: 6, max: 6 }] }
+  'academy:councilRoom': { style: 'council', plans: [{ k: 'aisle', min: [20, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'gate', on: ['REDCARPET'], step: 4, link: true, max: 6 }, { k: 'grid', on: ['HALLWAY'], step: 6, max: 6 }] },
+  // エクストラ 3：睡蓮の庭＝花の棚の東屋／市場・家並み＝街灯／噴水の宮＝白い柱の並び／温室＝鉄の柱と蔓／舟の宿＝帆柱と灯りの綱／水殿＝前庭の白い柱
+  'lagoon:lilyGarden': { style: 'lilyBower', plans: [{ k: 'gate', on: ['MARBLE'], step: 5, link: true, max: 5 }] },
+  'lagoon:floatMarket': { style: 'waterLamp', plans: [{ k: 'grid', on: ['PAVE'], step: 5, max: 6 }] },
+  'lagoon:canalRow': { style: 'waterLamp', plans: [{ k: 'grid', on: ['PAVE', 'MARBLE'], step: 7, max: 6 }] },
+  'lagoon:fountainCourt': { style: 'moonWhite', plans: [{ k: 'grid', on: ['MARBLE'], step: 4, link: true, max: 12 }] },
+  'lagoon:glassHouse': { style: 'glasshouse', plans: [{ k: 'grid', on: ['TILEF'], step: 6, link: true, max: 12 }] },
+  'lagoon:boatInn': { style: 'boatMast', plans: [{ k: 'grid', on: ['BOATDECK'], step: 6, link: true, max: 8 }] },
+  'lagoon:moonPalace': { style: 'moonWhite', plans: [{ k: 'gate', on: ['REDCARPET', 'PAVE'], step: 3, link: true, max: 6 }] }
 };
 
 /** その階の柱の立て方（無ければ null） */

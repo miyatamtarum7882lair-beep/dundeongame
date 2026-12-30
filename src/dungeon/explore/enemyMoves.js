@@ -7,11 +7,16 @@ import { EnemyPhase } from '../../battle/enemyPhase.js';
 
 /** 敵の番と、敵の歩き方 */
 export const enemyMoveMethods = {
+  /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、主人公が中にいるあいだ、外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない */
+  leashBlocked(unit, x, y) {
+    return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)));
+  },
+
   // 歩数地図を使って、主人公へ1歩近づく。動けたら true
   stepToward(unit) {
     const w = this.map.w;
     const walkable = (x, y) => {
-      if (!this.walk(x, y) || this.safeBlocked(unit, x, y)) return false;
+      if (!this.walk(x, y) || this.leashBlocked(unit, x, y)) return false;
       const other = this.unitAt(x, y);
       return !other || other === unit || other === this.hero;
     };
@@ -40,7 +45,7 @@ export const enemyMoveMethods = {
   stepTowardTile(unit, tx, ty) {
     const w = this.map.w;
     const walkable = (x, y) => {
-      if (!this.walk(x, y) || this.safeBlocked(unit, x, y)) return false;
+      if (!this.walk(x, y) || this.leashBlocked(unit, x, y)) return false;
       const other = this.unitAt(x, y);
       return !other || other === unit;
     };
@@ -128,7 +133,7 @@ export const enemyMoveMethods = {
       const other = this.unitAt(x, y);
       return other && other !== unit;
     };
-    const walkable = (x, y) => this.walk(x, y) && !occupied(x, y) && !this.safeBlocked(unit, x, y);
+    const walkable = (x, y) => this.walk(x, y) && !occupied(x, y) && !this.leashBlocked(unit, x, y);
     let best = null;
 
     for (const d of [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }]) {
@@ -180,7 +185,6 @@ export const enemyMoveMethods = {
         this.actEnemy(enemy, boundPhase);
         this.combat.actEnd(enemy);
         if (this.map.domains) this.combat.syncGirlDomains();   // 蜜室の持ち主が、外へ出た（2026-12-30）
-        this.safeRoomBounce(enemy);   // セーフティルーム：結界の中に入った子は、弾き出される
         this.applyHiding();   // 動いたあとも、隠れんぼの子は見えないまま
       },
       shouldStop: () => Boolean(this.combat.defeated) || (!boundPhase && Boolean(this.combat.bound)),
@@ -219,7 +223,7 @@ export const enemyMoveMethods = {
     const d = DIRS8[Math.floor(Math.random() * DIRS8.length)];
     const nx = e.tx + d.dx;
     const ny = e.ty + d.dy;
-    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny) && climbOk(this.map, e.tx, e.ty, nx, ny) && !this.safeBlocked(e, nx, ny)) {   // 2026-12-11：段差は、段・梯子から
+    if (canStep(this.walk, e.tx, e.ty, d.dx, d.dy) && !this.unitAt(nx, ny) && climbOk(this.map, e.tx, e.ty, nx, ny) && !this.leashBlocked(e, nx, ny)) {   // 2026-12-11：段差は、段・梯子から
       e.moveTo(nx, ny);
       this.emit('unitStep', e);
     }

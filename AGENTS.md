@@ -60,7 +60,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 | 画面・文 | [docs/ui-rules.md](docs/ui-rules.md) | 文は短く、見れば分かることは書かない。比べる数値はグラフ。1 つの物に名前は 1 つ。点滅・画面の揺れは無し |
 | マップ | [docs/map-look.md](docs/map-look.md)・[docs/webgl-plan.md](docs/webgl-plan.md) | 入れない所を、入れそうに見せない。壁を変えたら `node tools/wall-gaps.mjs` |
 | 音 | [docs/se-master.md](docs/se-master.md)・[docs/ambience.md](docs/ambience.md) | 敵の側の音で、音程のある音を 3 つ以上並べない。環境音は本物の録音だけ。「ちゅっ」は録音のまま |
-| 難しさ | [docs/difficulty.md](docs/difficulty.md) | 変える前と後を、同じ種で比べる |
+| 難しさ | [docs/difficulty.md](docs/difficulty.md) | **いまは調整しない**（要素がそろってから、まとめて合わせる）。足したステージが進めなくならないかだけ見る |
 | 我慢・防御・限界 | [docs/defense.md](docs/defense.md)・[docs/limit.md](docs/limit.md) | 我慢を削る所は `defMul` を通す。経験値を吸われる量を減らすしくみは作らない。HP が減るのは絶頂のときだけ |
 | 敵の動き | [docs/enemy-approach.md](docs/enemy-approach.md)・[docs/entrances.md](docs/entrances.md) | 体が着いてから攻める。わけのない瞬間移動をさせない |
 | ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。背の高さを変えない。頬の赤みを頼まない |
@@ -69,6 +69,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 利用者の決定で取り除いたもの。もう一度作らない・提案しない：
 
 - 寄り道（階のあいだの寄り道の場所）。テンポが悪くなるため。
+- マップの中のセーフティルーム（3 の倍数の階の、結界の部屋）。代わりに、ボス戦の前の部屋をこれから作る（[docs/safe-room.md](docs/safe-room.md)。利用者の合図を待つ）。
 - 高い所にいる子が、だれでも投げキッスをするしくみ。投げるのは、投げキッスを持つ子だけ。
 
 ## 作業の終わりに

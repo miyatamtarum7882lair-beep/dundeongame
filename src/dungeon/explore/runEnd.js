@@ -20,10 +20,6 @@ export const runEndMethods = {
   checkPickup(x, y) {
     const pk = this.pickups?.find((p) => p.x === x && p.y === y);
     if (!pk) return;
-    if (pk.kind === 'levelPotion') {   // セーフティルームのレベルもどし薬（2026-12-12）
-      this.drinkSafePotion(pk);
-      return;
-    }
     if (pk.kind === 'gold') {
       this.pickups = this.pickups.filter((p) => p !== pk);
       const b = this.combat.body(this.hero);

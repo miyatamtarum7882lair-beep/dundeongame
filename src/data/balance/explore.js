@@ -451,6 +451,62 @@ export const EXPLORE = {
       lastFloor: { label: '生徒会室', desc: '生徒会長が待っている',
         dungeon: { width: 52, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
+    },
+    // エクストラ 3「花ひらく水の都」（2026-12-30。docs/new-girls-3/water-city.md。地図は dungeon/lagoonTerrains.js）
+    lagoon: {
+      enemyLevelAdd: 29,
+      floorWaves: { minStart: 4, every: 10, holdStrong: false },
+      spawnBias: { mul: 2, species: [], groups: [], groupMembers: {} },
+      dungeon: {
+        layout: 'district',
+        width: 36,
+        height: 58,
+        floorsPerDungeon: 5,
+        // 橋と岸で、かならず女の子に会う地図なので、ほかのエクストラより、人数・体力・援軍を少なくする（docs/difficulty.md）
+        hpPerFloor: 0.15,
+        hpMul: 0.9,
+        fovRadius: 12,            // 向こう岸の子と花が、いつも見えるように（気づかれる距離は、aggroRange の道のりで決まる）
+        roomLit: true,
+        enemiesPerFloor: { min: 2, max: 3, perFloor: 0.25 },   // 橋の子。岸の子 3 人は、これとは別（地図の info.shores）
+        packSize: { min: 1, max: 2 },   // 橋の上でかたまると、通れない
+        packSpread: 10,
+        reinforce: { everyTurns: 36, maxEnemies: 8, minPathDist: 9 },
+        bindCall: { chance: 0.2, min: 1, max: 1, cooldownTurns: 24, minPathDist: 5, maxPathDist: 14 },
+        aggroRange: 10            // 道のり。水をはさんだ子は、橋の道のりで測るので、すぐには来ない
+      },
+      // 岸の子の花（battle/combatShoreBloom.js）。蜜室の数値（girlDomain）のうち、このステージだけ変えるもの
+      bloom: {
+        near: 4,                  // 主人公が、岸の子からこのマス数に入ると、かならずつぼみが浮かぶ
+        wait: 4,                  // 主人公が花を降りて、このターンで閉じる
+        rest: 2,                  // 次の花が咲くまでの休み（ふだんの蜜室は 8）
+        again: 6                  // 同じ子が、もう一度咲かせるまで（主人公が離れれば、すぐ）
+      },
+      randomTerrains: true,
+      terrains: {
+        // 睡蓮の庭：丸い芝の島と、人が乗れる大きな葉の道。南から北へ
+        lilyGarden: { weight: 1, label: '睡蓮の庭', icon: '✿', color: '#ffc4e4', desc: '大きな葉を渡る、丸い島の庭',
+          dungeon: { width: 36, height: 58 } },
+        // 水上の市場：小さな島と橋が多い。東西
+        floatMarket: { weight: 1, label: '水上の市場', icon: '⛵', color: '#ffd79a', desc: '小さな島と、橋の多い市場',
+          dungeon: { width: 58, height: 36 } },
+        // 運河の家並み：まっすぐな水路。家の中も通れる
+        canalRow: { weight: 1, label: '運河の家並み', icon: '⌂', color: '#ffb9c8', desc: '家の中を、通り抜けられる',
+          dungeon: { width: 40, height: 58 } },
+        // 噴水の宮：白い石畳の広場
+        fountainCourt: { weight: 1, label: '噴水の宮', icon: '⛲', color: '#b9d8ff', desc: '白い広場。高い所から見わたせる',
+          dungeon: { width: 48, height: 58 } },
+        // 硝子の温室：ガラスの壁に囲まれた、細い水路
+        glassHouse: { weight: 1, label: '硝子の温室', icon: '❀', color: '#bdf0cc', desc: '橋は、右のはしか左のはしに 1 本ずつ',
+          dungeon: { width: 35, height: 58 } },
+        // 舟の宿：舟から舟へ、板を渡る
+        boatInn: { weight: 1, label: '舟の宿', icon: '☾', color: '#e0c2ff', desc: 'つながれた舟から舟へ、板を渡る',
+          dungeon: { width: 58, height: 36 } }
+      },
+      // 最後の階：月の水殿。ボスは、まだいない（御殿の門に着けば抜けられる）
+      lastTerrain: 'moonPalace',
+      lastFloor: { label: '月の水殿', desc: '円い池の向こうに、御殿の門',
+        dungeon: { width: 37, height: 52, fovRadius: 13, enemiesPerFloor: { min: 4, max: 5, perFloor: 0 } } },
+      equipChance: 0.4
     }
   },
   dungeon: {

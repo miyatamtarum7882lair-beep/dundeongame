@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : def; };
 const OUT = path.resolve(ROOT, arg('out', 'tools/out/smoke'));
-const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel,east,academy').split(',').filter(Boolean);
+const STAGES = arg('stages', 'dungeon,meadow,district,mansion,brothel,east,academy,lagoon').split(',').filter(Boolean);
 const STEPS = Number(arg('steps', 40));
 const MAX_MS = Number(arg('max-ms', 50));
 const CPU = Math.max(1, Number(arg('cpu', 1)));

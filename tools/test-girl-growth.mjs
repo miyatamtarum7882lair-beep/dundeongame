@@ -133,7 +133,7 @@ function setup(species) {
     if (allow.some((re) => re.test(f)) || /fxLab|combatFx/.test(f)) continue;
     fs.readFileSync(`src/battle/${f}`, 'utf8').split('\n').forEach((line, i) => {
       const code = line.replace(/\s\/\/.*$/, '');
-      if (/(callout|emit\('(log|skillName)').*Lv ?[+$]/.test(code) && !/hs\.level|safeRoom/.test(code)) bad.push(`${f}:${i + 1} ${code.trim().slice(0, 120)}`);
+      if (/(callout|emit\('(log|skillName)').*Lv ?[+$]/.test(code) && !/hs\.level/.test(code)) bad.push(`${f}:${i + 1} ${code.trim().slice(0, 120)}`);
     });
   }
   assert.deepEqual(bad, [], '女の子が育った文は、combatGrowth の webWord・growWord で書く');

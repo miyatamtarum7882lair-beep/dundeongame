@@ -1,5 +1,5 @@
 // File: src/ui/view/zones.js
-// 床の区域と、居場所の印：匂いの床・セーフティルーム・イベントの床・追いかける子の矢印・助けを呼ぶ冒険者
+// 床の区域と、居場所の印：匂いの床・イベントの床・追いかける子の矢印・助けを呼ぶ冒険者
 import { zoneTiles } from '../../battle/girls/girlEvent.js';
 import { viewZoom } from '../viewZoom.js';
 
@@ -25,65 +25,6 @@ export function drawAuraZones(g, exp, T, time) {
     }
     g.restore();
   }
-}
-
-/** セーフティルーム（2026-12-12。dungeon/safeRoom.js）：やわらかい金色の床と、脈打つ結界の線・ふちに浮かぶハート */
-export function drawSafeRoom(g, exp, T, time) {
-  const r = exp.safeRoom;
-  const m = exp.map;
-  if (!r || !m) return;
-  let seen = false;
-  for (let y = r.y; y < r.y + r.h && !seen; y++) for (let x = r.x; x < r.x + r.w; x++) if (m.explored?.[y * m.w + x]) { seen = true; break; }
-  if (!seen) return;
-  const beat = 0.5 + 0.5 * Math.sin(time * 2.2);
-  const x0 = r.x * T;
-  const y0 = r.y * T;
-  const W = r.w * T;
-  const H = r.h * T;
-  g.save();
-  g.globalCompositeOperation = 'lighter';
-  const gr = g.createRadialGradient(x0 + W / 2, y0 + H / 2, T * 0.5, x0 + W / 2, y0 + H / 2, W * 0.75);
-  gr.addColorStop(0, '#fff2c844');
-  gr.addColorStop(0.7, '#ffd6e622');
-  gr.addColorStop(1, '#ffd6e600');
-  g.globalAlpha = 0.7 + 0.3 * beat;
-  g.fillStyle = gr;
-  g.fillRect(x0, y0, W, H);
-  // 結界の線（二重。外は桃色・内は金色）
-  g.globalAlpha = 0.55 + 0.35 * beat;
-  g.strokeStyle = '#ff9ec8';
-  g.lineWidth = 3;
-  g.setLineDash([10, 6]);
-  g.lineDashOffset = -time * 18;
-  g.strokeRect(x0 + 2, y0 + 2, W - 4, H - 4);
-  g.setLineDash([]);
-  g.strokeStyle = '#fff2c8';
-  g.lineWidth = 1.5;
-  g.strokeRect(x0 + 7, y0 + 7, W - 14, H - 14);
-  // ふちを回るハート
-  g.fillStyle = '#ffc4de';
-  const per = 2 * (W + H);
-  for (let i = 0; i < 6; i++) {
-    let d = ((time * 22 + (i * per) / 6) % per);
-    let hx;
-    let hy;
-    if (d < W) { hx = x0 + d; hy = y0; } else if ((d -= W) < H) { hx = x0 + W; hy = y0 + d; } else if ((d -= H) < W) { hx = x0 + W - d; hy = y0 + H; } else { d -= W; hx = x0; hy = y0 + H - d; }
-    g.globalAlpha = 0.5 + 0.4 * Math.sin(time * 3 + i);
-    const s = 4;
-    g.beginPath();
-    g.moveTo(hx, hy + s);
-    g.bezierCurveTo(hx - s * 1.6, hy - s * 0.2, hx - s * 0.6, hy - s * 1.6, hx, hy - s * 0.4);
-    g.bezierCurveTo(hx + s * 0.6, hy - s * 1.6, hx + s * 1.6, hy - s * 0.2, hx, hy + s);
-    g.fill();
-  }
-  g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 0.85;
-  g.fillStyle = '#fff2c8';
-  g.font = 'bold 13px sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'bottom';
-  g.fillText('セーフティルーム', x0 + W / 2, y0 - 2);
-  g.restore();
 }
 
 export function drawEventZones(g, exp, T, time) {

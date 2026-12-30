@@ -49,6 +49,13 @@ export const STAGES = [
     desc: '放課後のサキュバス学園。教室棟・保健室と理科室・体育館とグラウンド・プールと臨海の浜・購買と調理室・図書室と音楽室・寮と裏庭の社……と、階ごとに区画がくじで変わる。最後は生徒会室',
     color: '#ff9fc6', bg: '#0c0812',
     unlockAfter: 'east'
+  },
+  {
+    // エクストラステージ 3（2026-12-30。docs/new-girls-3/water-city.md）：学園を抜けたあと。水に浮かぶ白い都。ランダムな区画の 4 階と、最後に月の水殿
+    id: 'lagoon', no: 8, name: '花ひらく水の都', short: '水の都', extra: true,
+    desc: '月の夜の、水に浮かぶ白い都。出口は水路の向こう。橋なら遠回り。岸の子の花に乗れば、まっすぐ渡れる',
+    color: '#c9b4ff', bg: '#0a0c1e',
+    unlockAfter: 'academy'
   }
 ];
 

@@ -26,6 +26,7 @@ import { floorSheet } from './floors.js';
 import { wallCap, wallFace } from './walls.js';
 import { FOOT, PROP_H, PROP_W, propArt } from './props.js';
 import { setCover } from './cover.js';
+import { bloomK, bloomSheet, drawBloom, wasWater } from '../lagoon/flower.js';
 
 const CLOSE_K = 0.5;       // 閉じるときは、開くときの、この割合の時間で
 const SWEEP = 1.6;         // 閉じてから、この秒で片づける
@@ -117,7 +118,7 @@ function artOf(U, H = 0) {
       if (arts.size > 7) arts.delete(arts.keys().next().value);
       arts.set(U.id, A = { cap: wallCap(U.P), faces: new Map() });
     }
-    if (A.key !== key) A.floor = floorSheet(U.P, U.z.n, deep, props);   // 濃い床・置き物が変わったときだけ、床の絵を描き直す
+    if (A.key !== key) A.floor = U.z.shore ? bloomSheet((U.g ?? U.z).species, U.P, U.z.n, deep, props) : floorSheet(U.P, U.z.n, deep, props);   // 濃い床・置き物が変わったときだけ、床の絵を描き直す
     Object.assign(A, { key, rev: U.z.rev });
   }
   if (H && !A.faces.has(H)) A.faces.set(H, [0, 1, 2, 3].map((v) => wallFace(U.P, H, v)));
@@ -202,11 +203,12 @@ export const domainLayerMethods = {
     for (const U of units) {
       const { z } = U;
       if (z.heir) continue;
+      const bud = z.shore && bloomK(z, now) < 1;   // 水の都の花：咲ききるまで、花の下は水のまま（ui/lagoon/flower.js）
       let changed = false;
       for (const c of U.cells) {
         if (map.tiles[c.i] === TILE.STAIRS) continue;   // 蜜室の中に、あとから現れた階段（ボスの出口）は、いつもそのまま見せる
         const k = U.K[at(z, c.x, c.y)];
-        if (alive(U, c)) { c.visible = map.visible[c.i]; if (k <= 0 && c.was) { put(c.i, c.was.tile, c.was.deco, map.explored[c.i], map.visible[c.i]); changed = true; } }
+        if (bud && wasWater(c.was) && c.kind !== DOM.PROP) { if (alive(U, c)) { put(c.i, c.was.tile, c.was.deco, map.explored[c.i], map.visible[c.i]); changed = true; } } else if (alive(U, c)) { c.visible = map.visible[c.i]; if (k <= 0 && c.was) { put(c.i, c.was.tile, c.was.deco, map.explored[c.i], map.visible[c.i]); changed = true; } }
         else if (k > 0 && (map.tiles[c.i] !== c.tile || map.deco[c.i] !== c.deco)) { put(c.i, c.tile, c.deco, 1, c.visible); changed = true; }
       }
       if (changed) edgesAround(map, z, edges);
@@ -234,7 +236,8 @@ export const domainLayerMethods = {
       if (z.cx + z.R < xa || z.cx - z.R > xb || z.cy + z.R < ya || z.cy - z.R > yb) continue;
       const sheet = artOf(U).floor, sheet2 = G && artOf(G).floor;
       g.save();
-      for (const c of U.cells) {
+      if (z.shore) this.domainBloom(F, g, U, sheet, sheet2);
+      else for (const c of U.cells) {
         const { x, y } = c, k = this._dom.kOf(U, x, y);
         if (k <= 0 || x < xa || x > xb || y < ya || y > yb || !map.explored[c.i] || map.tiles[c.i] === TILE.STAIRS) continue;
         g.globalAlpha = 1 - (1 - k) ** 2;
@@ -255,23 +258,20 @@ export const domainLayerMethods = {
     }
   },
 
+  /** 水の都の、岸の子の蜜室：床は、水の上に咲いた花 1 輪（ui/lagoon/flower.js） */
+  domainBloom(F, g, U, sheet, sheet2) {
+    const { map, T, xa, xb, ya, yb } = F, { z, P } = U;
+    drawBloom(g, map, z, sheet, sheet2, sheet2 ? U.cells.map((c) => [c.x, c.y, U.guest.K[at(z, c.x, c.y)]]) : null, light(P.col, 0.5));
+    if (bloomK(z) < 1) return;
+    g.fillStyle = 'rgba(10,3,22,0.5)';
+    for (const c of U.cells) if (!map.visible[c.i] && c.x >= xa && c.x <= xb && c.y >= ya && c.y <= yb) g.fillRect(c.x * T, c.y * T, T, T);
+  },
+
   /** 外の床と地続きの所：ふちに、淡い光の線（歩いて出入りできる所） */
   domainEdge(F, g, U) {
     const { map, T } = F, { z } = U, G = U.guest;
     if (U.done < 1) return;
-    g.strokeStyle = css(U.P.glow, 0.6 + 0.15 * Math.sin(F.time * 1.4));
-    g.lineWidth = 3;
-    g.beginPath();
-    for (const c of U.cells) {
-      if (!map.visible[c.i] || !alive(U, c)) continue;
-      const out = (dx, dy) => Math.max(Math.abs(c.x + dx - z.cx), Math.abs(c.y + dy - z.cy)) > z.r && map.isWalkable(c.x + dx, c.y + dy);
-      const X = c.x * T, Y = c.y * T;
-      if (out(0, -1)) { g.moveTo(X, Y + 2); g.lineTo(X + T, Y + 2); }
-      if (out(0, 1)) { g.moveTo(X, Y + T - 2); g.lineTo(X + T, Y + T - 2); }
-      if (out(-1, 0)) { g.moveTo(X + 2, Y); g.lineTo(X + 2, Y + T); }
-      if (out(1, 0)) { g.moveTo(X + T - 2, Y); g.lineTo(X + T - 2, Y + T); }
-    }
-    g.stroke();
+    if (!z.shore) this.domainRim(F, g, U);
     if (!(G?.on > 0)) return;
     // 重ねた蜜室の、つなぎ目：二人の色の、光の線
     const half = (x, y) => G.side[at(z, x, y)];
@@ -289,6 +289,23 @@ export const domainLayerMethods = {
       g.stroke();
     }
     g.globalAlpha = 1;
+  },
+  /** ふちの、淡い光の線 */
+  domainRim(F, g, U) {
+    const { map, T } = F, { z } = U;
+    g.strokeStyle = css(U.P.glow, 0.6 + 0.15 * Math.sin(F.time * 1.4));
+    g.lineWidth = 3;
+    g.beginPath();
+    for (const c of U.cells) {
+      if (!map.visible[c.i] || !alive(U, c)) continue;
+      const out = (dx, dy) => Math.max(Math.abs(c.x + dx - z.cx), Math.abs(c.y + dy - z.cy)) > z.r && map.isWalkable(c.x + dx, c.y + dy);
+      const X = c.x * T, Y = c.y * T;
+      if (out(0, -1)) { g.moveTo(X, Y + 2); g.lineTo(X + T, Y + 2); }
+      if (out(0, 1)) { g.moveTo(X, Y + T - 2); g.lineTo(X + T, Y + T - 2); }
+      if (out(-1, 0)) { g.moveTo(X + 2, Y); g.lineTo(X + 2, Y + T); }
+      if (out(1, 0)) { g.moveTo(X + T - 2, Y); g.lineTo(X + T - 2, Y + T); }
+    }
+    g.stroke();
   },
 
   /** 賽の目（z.dice）：床の少し手前に、出た目と倍率が残る */
@@ -383,7 +400,7 @@ export const domainLayerMethods = {
         const k = this._dom.kOf(U, c.x, c.y);
         if (k <= 0 || c.x < F.xa - 1 || c.x > F.xb + 1) continue;
         const was = alive(U, c) ? c.was : c.org;
-        if (c.kind !== DOM.FLOOR && was?.tile === TILE.WALL && was.deco !== DECO.DOMPROP && k < 1 && !U.heir) {   // 壁だった所：蜜室の壁になって、床へ沈む
+        if (c.kind !== DOM.FLOOR && was?.tile === TILE.WALL && was.deco !== DECO.DOMPROP && !wasWater(was) && k < 1 && !U.heir) {   // 壁だった所：蜜室の壁になって、床へ沈む
           const left = 1 - smooth(k);
           if (F.meadow) { if (F.gl) F.AL.fxLow(y); drawTreePersp(gm, map, c.x, y, T, persp, cam, { alpha: left, dim: false, time }); glFx(); }
           else if (left > 0.02) this.domainWall(F, c.x, y, { U, k: 1 }, left);
@@ -420,7 +437,7 @@ export const domainLayerMethods = {
       const { z, P } = U, on = U.on, f = at((z.cx + 0.5) * T, (z.cy + 0.5) * T), G = U.guest;
       if (on <= 0 || !Number.isFinite(f.x)) continue;
       const dim = P.dim ?? 0, col = rgbOf(light(isHex(P.glow) ? P.glow : '#ffe0f0', 0.45));
-      out.push({ x: f.x, y: f.y, r: T * (U.size + 2.6) * f.s * k, ry: T * (U.size + 2.2) * 0.62 * f.s * k, i: (1 - 0.55 * dim) * on, col, glow: 0.05 * on });
+      out.push({ x: f.x, y: f.y, r: T * (U.size + 2.6) * f.s * k, ry: T * (U.size + 2.2) * 0.62 * f.s * k, i: (1 - 0.55 * dim) * (z.shore ? 0.55 : 1) * on, col, glow: 0.05 * on });
       if (G?.on > 0) {   // 重ねた子の側に、その子の色の光
         const q = at((z.cx + 0.5 + G.g.dir.x * 2.4) * T, (z.cy + 0.5 + G.g.dir.y * 2.4) * T);
         if (Number.isFinite(q.x)) out.push({ x: q.x, y: q.y, r: T * (z.r + 0.4) * q.s * k, ry: T * z.r * 0.62 * q.s * k, i: 0.6 * G.on * on, col: rgbOf(light(isHex(G.P.glow) ? G.P.glow : '#ffe0f0', 0.3)), glow: 0.06 * G.on * on });

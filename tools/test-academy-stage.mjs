@@ -14,8 +14,7 @@ import { ACADEMY_BOSS } from '../src/data/academyGirls.js';
 import { TERRAIN_CAST } from '../src/data/terrainCast.js';
 import { STAGE_GUESTS } from '../src/data/stageGuests.js';
 import { BGM_SONGS } from '../src/data/bgmSongs.js';
-import { ACADEMY_TERRAINS, ACADEMY_INDOOR, clearDoorways, academyMovable } from '../src/dungeon/academyTerrains.js';
-import { placeSafeRoom } from '../src/dungeon/safeRoom.js';
+import { ACADEMY_TERRAINS, ACADEMY_INDOOR, clearDoorways } from '../src/dungeon/academyTerrains.js';
 import { pickFloorTheme, floorThemePairs } from '../src/data/floorThemes.js';
 import { FloorMap } from '../src/dungeon/floorMap.js';
 import { isAcademy, academyStill, ACADEMY_FURN, ACADEMY_BORROW } from '../src/ui/academy3d.js';
@@ -274,25 +273,7 @@ for (const k of ['LOCKER', 'BOOKCASE', 'YASHIRO', 'TORIIP']) assert.ok(!isLowFur
 for (const k of ['SOFA', 'ROCK']) assert.ok(isLowFurn(furnOf(DECO[k])), `${k}：低い置き物（借りもの）`);
 assert.ok(ACADEMY_BORROW[DECO.SOFA]?.face && ACADEMY_BORROW[DECO.SOFA].h <= 0.62, '長椅子の横の面は、学園の色');
 
-// ---- セーフティルーム：開けた床も岩も無いときは、机を片づけて作る ----
-{
-  const w = 11, h = 11;
-  const tiles = new Uint8Array(w * h).fill(TILE.WALL);
-  const deco = new Uint8Array(w * h).fill(DECO.NONE);
-  for (let y = 2; y <= 8; y++) for (let x = 2; x <= 8; x++) { tiles[y * w + x] = TILE.FLOOR; deco[y * w + x] = DECO.CLASSFLOOR; }
-  for (let y = 3; y <= 7; y += 2) for (let x = 3; x <= 7; x += 2) { tiles[y * w + x] = TILE.WALL; deco[y * w + x] = DECO.SDESK; }
-  const gen = () => ({ w, h, tiles: tiles.slice(), deco: deco.slice(), rooms: [], start: { x: 50, y: 50 }, stairs: { x: 60, y: 60 } });
-  assert.equal(placeSafeRoom(gen(), () => 0.5), null, '机の並ぶ部屋だけ（どける物の表が無い）：作れない');
-  const g2 = gen();
-  const r = placeSafeRoom(g2, () => 0.5, academyMovable());
-  assert.ok(r && r.tidied && r.w === 5 && r.h === 5, '机を片づけて作る');
-  for (let y = r.y; y < r.y + 5; y++) for (let x = r.x; x < r.x + 5; x++) assert.ok(g2.tiles[y * w + x] === TILE.FLOOR && g2.deco[y * w + x] === DECO.CLASSFLOOR, '中は、ぜんぶ教室の床');
-  const g3 = gen();
-  g3.deco[5 * w + 5] = DECO.BOOKCASE;   // どけられない物（本棚）が、どの 5×5 にも入る
-  assert.equal(placeSafeRoom(g3, () => 0.5, academyMovable()), null, '本棚は、どけない');
-}
-
-// ---- 本物の階（Exploration）：3 階には、どの区画でもセーフティルーム・置き物で床が閉じこめられない・置き物の下に罠が無い ----
+// ---- 本物の階（Exploration）：置き物で床が閉じこめられない・置き物の下に罠が無い ----
 const runFloor = (t, floor) => {
   const save = createDefaultSave();
   save.currentRun.stageId = 'academy';
@@ -339,9 +320,6 @@ for (const t of BLOCKS) {
   for (let k = 0; k < 8; k++) {
     const exp = runFloor(t, 3);
     assert.equal(exp.map.terrain, t);
-    const r = exp.safeRoom;
-    assert.ok(r, `${t}：3 階にセーフティルームがある`);
-    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) assert.ok(exp.map.isWalkable(x, y), `${t}：セーフティルームの中は床`);
     assert.equal(lostCells(exp), 0, `${t}：行商ちゃん・泉・像で、閉じこめられた床が無い`);
     assert.equal(underFixture(exp), 0, `${t}：置き物の下に、罠が無い`);
   }
@@ -389,7 +367,7 @@ for (const t of BLOCKS) {
   //   学園に出る固有の二人組は、ゲストの 1 組だけ（2 組に足りないので、試練の階にはならない）。デバッグで試練にしたときも、出る子の組だけ
   for (let i = 0; i < 40; i++) { const duo = floorThemePairs({ id: 'comboTrial' }, Math.random, can); assert.ok(!duo || duo.members.every(can), '試練の二人組は、学園に出る子'); }
   // ほかのステージ：試練の二人は、二人ともそのステージに出る子
-  for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east']) {
+  for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'lagoon']) {
     const ws = spawnWeightsFor(null, B, st);
     const canS = (id) => (ws[id] ?? 0) > 0;
     for (let i = 0; i < 60; i++) {

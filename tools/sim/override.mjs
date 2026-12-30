@@ -7,7 +7,9 @@ registerHooks({ load(url, ctx, next) {
   const r = next(url, ctx);
   if (!url.endsWith('/src/data/balance.js') || !Object.keys(O).length) return r;
   const s = String(r.source);
-  const t = s.replace('export const B = deepFreeze(withStage1Rework({', 'const __set = (b) => { for (const [p, v] of Object.entries(' + JSON.stringify(O) + ')) { const k = p.split("."); let o = b; for (const x of k.slice(0, -1)) o = (o[x] ??= {}); o[k.at(-1)] = v; } return b; };\nexport const B = deepFreeze(__set(withStage1Rework({').replace('...DISPLAY }));', '...DISPLAY })));');
+  // 「export const B = deepFreeze(…);」の 1 行の、中身を __set で包む（2026-12-30：表が増えても壊れないように、行ごと見つける）
+  const set = `const __set = (b) => { for (const [p, v] of Object.entries(${JSON.stringify(O)})) { const k = p.split('.'); let o = b; for (const x of k.slice(0, -1)) o = (o[x] ??= {}); o[k.at(-1)] = v; } return b; };\n`;
+  const t = s.replace(/^export const B = deepFreeze\((.*)\);$/m, (_, body) => `${set}export const B = deepFreeze(__set(${body}));`);
   if (s === t) throw new Error('差し替えられない');
   return { ...r, source: t };
 } });

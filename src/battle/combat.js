@@ -117,6 +117,7 @@ import { bigBodyMethods } from './combatBigBody.js';
 import { gearMethods } from './combatGear.js';
 import { domainMethods } from './combatDomain.js';
 import { domainMultiMethods } from './combatDomainMulti.js';
+import { shoreBloomMethods } from './combatShoreBloom.js';   // 水の都の岸の子と、花の近道（2026-12-30）
 import { girlDomainMethods } from './combatGirlDomain.js';   // 女の子の蜜室：9×9 のマップが変わる（2026-12-30）
 import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
@@ -683,6 +684,7 @@ mixin(Combat,
   gearMethods,
   domainMethods,
   domainMultiMethods,
+  shoreBloomMethods,
   girlDomainMethods,
   fountainMethods,
   trapHarvestMethods,

@@ -605,8 +605,8 @@ function buildCouncilRoom(o) {
 // （generate.js と、たがいに読みこむので、DECO を使う表は、はじめて使うときに作る）
 let movable = null;
 let doorClear = null;
-/** どけられる置き物（机・長椅子・ベッド・跳び箱・丸テーブル）。セーフティルームを作るときに、片づけてよいもの（safeRoom.js） */
-export const academyMovable = () => (movable ??= new Set([DECO.SDESK, DECO.TDESK, DECO.CAFETBL, DECO.BENCH, DECO.VAULT, DECO.SICKBED, DECO.BED]));
+/** どけられる置き物（机・長椅子・ベッド・跳び箱・丸テーブル） */
+const academyMovable = () => (movable ??= new Set([DECO.SDESK, DECO.TDESK, DECO.CAFETBL, DECO.BENCH, DECO.VAULT, DECO.SICKBED, DECO.BED]));
 // 戸の前からどける置き物（上に、カウンター・戸棚・長椅子・花壇も）。水・木・社・鳥居・ピアノ・会長の机は、動かさない
 const doorClearSet = () => (doorClear ??= new Set([...academyMovable(), DECO.KCOUNTER, DECO.LOCKER, DECO.BOOKCASE, DECO.SOFA, DECO.FLOWERBED]));
 

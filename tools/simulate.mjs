@@ -104,6 +104,12 @@ if (CROWD > 1) {
   }
 }   // 時間切れのとき、止まっている理由を書き出す   // 特別な階を決め打ち（data/floorThemes.js の ID）
 const DT = 1 / 20;
+// 時計は、ゲームの中の時間で進める（2026-12-30）：自動プレイは、本当の時間の 100 倍より速く進む。本当の時計のままだと、「捕まえる子が駆けてくるあいだは、
+//   もがけない」（core/util.js の nowSec を見る、短い待ち）が、ゲームの中では何十秒にもなり、同じ種でも、PC の忙しさで結果がずれていた
+const realNow = Date.now.bind(Date);
+let simMs = 1000;
+performance.now = () => simMs;
+Date.now = () => 1798000000000 + simMs;
 const CLIMAX_TALLY = { kinds: {}, deep: 0, densities: [], stages: 0, complete: 0 };
 const POSES = args.includes('--poses'), POSE_TALLY = {};
 const GIRL_TALLY = { skills: {}, notes: {}, meters: {} };   // --only のとき：技の回数・しくみの記録・冒険の終わりの、たまっていくもの   // 絶頂のしかた（battle/climaxKind.js）の集計
@@ -276,6 +282,7 @@ function runOnce(save, index) {
   let hang = 0;   // 相手の番が、終わらないまま過ぎた秒（--debug。2026-12-28）
   while (!ended && stat.sec < limit) {
     stat.sec += DT;
+    simMs += DT * 1000;
     tally?.tick(DT);
     watch?.tick(DT);
     gapTick?.();
@@ -599,7 +606,7 @@ function installAudit(combat, exp) {
 // ---- まとめ ----
 const stats = [];
 let save = createDefaultSave();
-const t0 = Date.now();
+const t0 = realNow();
 for (let i = 0; i < RUNS; i++) {
   if (!CARRY) save = createDefaultSave();
   else resetRun(save);

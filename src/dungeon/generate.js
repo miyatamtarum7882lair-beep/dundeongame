@@ -6,6 +6,7 @@ import { floorSetup } from './floor/setup.js';
 import { buildLandscape, planCastleFloor, placeRooms, linkRooms, carveTerrain, castleBaseOnly, carveUpperFloor } from './floor/landscape.js';
 import { pickStart, furnishMansion, collectCells, pickStairs, placePacks, placeSpecialTiles } from './floor/placement.js';
 import { raiseColumns } from './columns.js';
+import { placeShoreGirls } from './shoreGirls.js';
 import { dressDistrict, dressCastle, dressMansion, raiseRelief, dressCastleRelief, raiseStairHalls, openGaps, floorResult } from './floor/dressing.js';
 
 // theme：特別な階（data/floorThemes.js）。地形・出る子・二人組・特別なマスが変わる
@@ -27,6 +28,7 @@ export function generateFloor(seed, floor, B, enemySpawnWeights = {}, runUsed = 
   collectCells(F);   // 女の子や物を置ける床を、始まりからの遠さつきで集める
   pickStairs(F);   // 出口の階段：始まりから遠い所
   placePacks(F);   // 女の子を、数体ずつの群れで置く
+  placeShoreGirls(F);   // 水の都：水路ごとに、近道の花を咲かせる「岸の子」（shoreGirls.js）
   placeSpecialTiles(F);   // 特別なマス（ルーレット・必殺技の印）
   dressDistrict(F);   // 繁華街：街区のしくみの場所と、賭けのイベント
   dressCastle(F);   // 淫魔城：扉・鏡・呼び鈴・部屋の種類・看板の組

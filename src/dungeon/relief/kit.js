@@ -14,7 +14,7 @@ export const LM_DECO = new Set([DECO.TAVERN, DECO.CLUB, DECO.DANCE, DECO.EAVES, 
 export const GROUND_OK = {
   club: [DECO.CLUB], rain: [DECO.ROAD, DECO.PUDDLE], tavern: [DECO.TAVERN, DECO.PLANK], slum: [DECO.LANE],   // 繁華街の、床に模様のある街区（前は、名所のほかは建たなかった）
   onsen: [DECO.PAVE, DECO.STONES], inn: [DECO.PLANK, DECO.TATAMI, DECO.GRAVEL], apothecary: [DECO.LANE, DECO.ROAD, DECO.PLANK], sakura: [DECO.MOSS, DECO.PETALS], lakeside: [DECO.SAND, DECO.PAVE, DECO.LANE],
-  classWing: [DECO.CLASSFLOOR, DECO.GRAVEL], clinicLab: [DECO.TILEF, DECO.CLASSFLOOR], gymField: [DECO.GROUND, DECO.MOSS, DECO.GYMFLOOR], poolBeach: [DECO.POOLDECK, DECO.SAND], canteen: [DECO.TILEF], bookMusic: [DECO.REDCARPET, DECO.GYMFLOOR], dormShrine: [DECO.MOSS]
+  classWing: [DECO.CLASSFLOOR, DECO.GRAVEL], clinicLab: [DECO.TILEF, DECO.CLASSFLOOR], gymField: [DECO.GROUND, DECO.MOSS, DECO.GYMFLOOR], poolBeach: [DECO.POOLDECK, DECO.SAND], canteen: [DECO.TILEF], bookMusic: [DECO.REDCARPET, DECO.GYMFLOOR], fountainCourt: [DECO.MARBLE], dormShrine: [DECO.MOSS]
 };
 /** 広い街区は「部屋 1 つ」で掘ってあるので、建てる場所を 14 × 12 マスほどに分ける（分けないと、広場に 1 つしか建たない） */
 function parcels(rooms) {

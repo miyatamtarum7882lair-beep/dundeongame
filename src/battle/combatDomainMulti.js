@@ -52,8 +52,10 @@ export const domainMultiMethods = {
     const byPower = (a, b) => this.domainStrength(b) - this.domainStrength(a);
     const z = this.heroGirlDomain();
     if (!z) {
+      const bloom = this.shorePlanStart?.();   // 水の都の岸の子：近づけば、かならず（combatShoreBloom.js）
+      if (bloom) { this.domainNext = bloom; return; }
       if (this.liveDomains().length || (map.domainRest ?? -Infinity) > turn) return;
-      const list = units.filter((e) => chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.openRange && this.domainFree(e) && this.domainPlan(e)).sort(byPower);
+      const list = units.filter((e) => !e.shore && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.openRange && this.domainFree(e) && this.domainPlan(e)).sort(byPower);
       if (list.length && Math.random() < C.chance) this.domainNext = { id: list[0].id, kind: 'domain', plan: this.domainPlan(list[0]) };
       return;
     }
@@ -69,7 +71,7 @@ export const domainMultiMethods = {
     const D = girlDomainOf(e.speciesId), color = this.theme(e).main;
     if (N.kind === 'domain') {
       const p = N.plan;
-      return { kind: 'domain', label: `蜜室「${D.name}」`, sub: '光るマスが変わる。叩くと止まる', color, area: { cx: p.cx, cy: p.cy, r: p.r, n: p.n, kinds: p.kinds, map: this.exp.map } };
+      return { kind: 'domain', label: `蜜室「${D.name}」`, sub: N.shore ? '水の上に、花の道。叩くと止まる' : '光るマスが変わる。叩くと止まる', color, area: { cx: p.cx, cy: p.cy, r: p.r, n: p.n, kinds: p.kinds, map: this.exp.map } };
     }
     const host = this.exp.units.find((u) => u.id === N.zone.owner)?.name ?? 'その子';
     return N.kind === 'domainJoin'
@@ -98,6 +100,7 @@ export const domainMultiMethods = {
       this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: '蜜室が、ほどけた！', color: '#9fe3ff', size: 22 });
       this.emit('se', { id: 'senseBreak', tx: e.tx, ty: e.ty, gain: 0.8 });
       this.emit('log', 'intentInterrupted', { name: e.name, what: '蜜室' });
+      this.shoreBudBroken?.(e);
       this.actedThisTurn = true;
       return null;
     }

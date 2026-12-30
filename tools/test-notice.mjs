@@ -7,7 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 
 const NL = B.dungeon.noticeLess;
 let wider = 0, lit = 0;
-for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy']) for (let n = 0; n < 6; n++) {
+for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy', 'lagoon']) for (let n = 0; n < 6; n++) {
   const save = createDefaultSave();
   save.currentRun.stageId = st;
   const exp = new Exploration(B, save);

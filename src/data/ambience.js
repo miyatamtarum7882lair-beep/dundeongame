@@ -106,6 +106,17 @@ export const AMBIENCE = {
     bookMusic: [[['smallClock', 0.45], ['cicadas', 0.35, { lp: 2400 }]], [[PAGE, 0.38, [9, 24]]]],
     dormShrine: [[['cicadas', 0.5, { at: 'day' }], ['bellInsects', 0.5, { at: 'night' }], ['leafWind', 0.45]], [['crows', 0.3, [26, 60], { at: 'day', lp: 3600 }], ['templeBell', 0.3, [60, 120], { lp: 1500, pan: 0.4 }]]],
     councilRoom: [[['clock', 0.4], ['cicadas', 0.3, { lp: 2000, at: 'day' }], ['crickets', 0.3, { lp: 3000, at: 'night' }]], [[PAGE, 0.25, [18, 44]]]]
+  },
+  // 花ひらく水の都（2026-12-30）：岸をたたく水。遠くの鐘は、間を長く
+  lagoon: {
+    _: [[['lapping', 0.8], ['leafWind', 0.2]], [['churchBell', 0.2, [90, 200], { lp: 1100, pan: 0.5 }]]],
+    lilyGarden: [[['lapping', 0.6], ['frogs', 0.25], ['bellInsects', 0.35]], [['churchBell', 0.18, [90, 200], { lp: 1000, pan: 0.5 }]]],
+    floatMarket: [[['lapping', 0.75], ['hallCrowd', 0.22, { lp: 900 }]], [[FLOOR, 0.2, [18, 40], { lp: 2600 }], [DISH, 0.18, [14, 34]]]],
+    canalRow: [[['lapping', 0.85], ['bellInsects', 0.2]], [['churchBell', 0.22, [80, 170], { lp: 1200, pan: 0.5 }]]],
+    fountainCourt: [[['brook', 0.75], ['lapping', 0.4]], [['churchBell', 0.2, [90, 200], { lp: 1100, pan: 0.5 }]]],
+    glassHouse: [[['brook', 0.4], ['bellInsects', 0.3, { lp: 2800 }], ['lapping', 0.4]]],
+    boatInn: [[['lapping', 1]], [[FLOOR, 0.32, [12, 30]], [CREAK, 0.16, [34, 80], { lp: 1500 }]]],
+    moonPalace: [[['lapping', 0.7], ['bellInsects', 0.35]], [['churchBell', 0.25, [70, 150], { lp: 1100, pan: 0.5 }]]]
   }
 };
 
@@ -117,7 +128,7 @@ export const AMBIENCE = {
  */
 export const AMB_FROM = {
   // 水
-  cave: { of: ['WATER', 'STEAM'], wide: 0.65 }, spring: { of: ['WATER', 'TUB', 'CAULDRON'], wide: 0.35 }, brook: { of: ['FOUNTAIN', 'WATER', 'LAKE', 'ONSEN'], wide: 0.3 }, river: { of: ['WATER'], wide: 0.55 },
+  cave: { of: ['WATER', 'STEAM'], wide: 0.65 }, spring: { of: ['WATER', 'TUB', 'CAULDRON'], wide: 0.35 }, brook: { of: ['FOUNTAIN', 'WFOUNT', 'WATER', 'LAKE', 'ONSEN'], wide: 0.3 }, river: { of: ['WATER'], wide: 0.55 },
   lapping: { of: ['LAKE', 'WATER', 'ONSEN'], wide: 0.6 }, waves: { of: ['LAKE'], wide: 0.7 }, hotSpring: { of: ['ONSEN'], wide: 0.35 }, tubWater: { of: ['TUB', 'WATER', 'ONSEN'], wide: 0.3 },
   bubbles: { of: ['CAULDRON', 'TDESK'], wide: 0.3 }, pot: { of: ['CAULDRON', 'KCOUNTER', 'KUSURI', 'TABLE'], wide: 0.35 },
   // 鳥・虫・風鈴

@@ -6,6 +6,8 @@
 import { drawRichDistrictWall } from './districtWalls.js';
 import { drawEastWall, drawEastCeiling, isEast } from './east3d.js';
 import { isAcademy } from './academy3d.js';
+import { isLagoon } from './lagoon3d.js';
+import { drawLagoonWall } from './lagoon/walls.js';
 import { ACADEMY_INDOOR } from '../dungeon/academyTerrains.js';
 import { hashStreet } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
@@ -161,6 +163,7 @@ export function drawDistrictFloor(g, T, x, y, deco, terrain, stairs, time) {
 
 /** 壁。face：下が床（手前の面が見える）。描いたら true（建物の壁は dungeonView の drawCityWall に任せる：false） */
 export function drawDistrictWall(g, T, x, y, deco, face, terrain, time) {
+  if (isLagoon(terrain)) return drawLagoonWall(g, T, x, y, deco, face, terrain);   // 花ひらく水の都（ui/lagoon3d.js。2026-12-30）
   if (isEast(terrain)) return drawEastWall(g, T, x, y, deco, face, terrain, time);   // 東洋の町（ui/east3d.js）
   if (isAcademy(terrain) && drawAcademyWall(g, T, x, y, deco, face, terrain, time)) return true;   // サキュバス学園（ui/academy3d.js）
   const px = x * T;

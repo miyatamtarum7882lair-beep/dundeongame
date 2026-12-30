@@ -85,6 +85,8 @@ const DISTRICT = {
   dormShrine: { face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
   councilRoom: { face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
   casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) },
+  // エクストラ 3 花ひらく水の都（2026-12-30）：段があるのは噴水の宮だけ
+  fountainCourt: { face: marble('#b9b0d2', { heart: true }), cope: cope('#efe9f8', { joint: 2, line: GOLD }), stair: stoneStair('#d3cbe4', carpet('#c25a86')) }
 };
 
 // ---- ステージ 4（夢見の屋敷）：部屋の種類ごと ----

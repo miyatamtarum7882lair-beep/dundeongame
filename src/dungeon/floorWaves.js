@@ -27,7 +27,7 @@ export function holdFloorWaves(exp, protectRooms = null) {
   const inProtected = (u) => protectRooms && exp.map.rooms.some((r, i) => protectRooms.has(i) && u.tx >= r.x && u.tx < r.x + r.w && u.ty >= r.y && u.ty < r.y + r.h);
   const enemies = exp.units.filter((u) => u.kind === 'enemy');
   const brought = new Set(enemies.map((u) => u.companionOf).filter((x) => x != null));
-  const free = enemies.filter((u) => u.twinId == null && u.companionOf == null && !brought.has(u.id) && !u.comboId && !u.dojoRole && !u.npcOnly && !u.keyHolder && u.decoyOf == null && !inProtected(u));
+  const free = enemies.filter((u) => u.twinId == null && u.companionOf == null && !brought.has(u.id) && !u.comboId && !u.dojoRole && !u.npcOnly && !u.keyHolder && u.decoyOf == null && !u.shore && !inProtected(u));
   const far = (u) => -Math.max(Math.abs(u.tx - exp.hero.tx), Math.abs(u.ty - exp.hero.ty));
   const isStrong = (u) => Boolean(ENEMIES_BY_ID[u.speciesId]?.strong || u.elite);   // 強敵（enemies.js の strong）とエリート
   const strong = free.filter(isStrong);

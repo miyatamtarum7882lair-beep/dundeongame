@@ -58,6 +58,8 @@ export function faceGlow(map, x, y, T, paint, time) {
 const PROP = {
   [DECO.STALL]: { h: 74, r: 2.2, col: '255,196,120', i: 0.7, glow: 0.1, dy: 1.1, each: 1 },
   [DECO.FOUNTAIN]: { h: 10, r: 2, col: '255,160,214', i: 0.4, glow: 0.035, each: 2 },
+  [DECO.FLOATLAMP]: { h: 16, r: 2.1, col: '255,190,150', i: 0.62, glow: 0.1, each: 1 },   // 水の都（2026-12-30）：蓮の灯籠・舟の灯り
+  [DECO.BOAT]: { h: 34, r: 1.7, col: '255,206,150', i: 0.4, glow: 0.05, each: 1 },
   [DECO.PRESDESK]: { h: 60, r: 2.4, col: '255,210,150', i: 0.8, glow: 0.12, dy: 0.9, each: 3 },
   [DECO.YASHIRO]: { h: 50, r: 2, col: '255,180,110', i: 0.7, glow: 0.12, dy: 1.1, each: 1 },
   [DECO.SLIME]: { h: 0, r: 1.3, col: '255,130,205', i: 0.35, glow: 0.05, each: 2, floor: true },
@@ -66,7 +68,7 @@ const PROP = {
 };
 
 // ---------------- 足した灯り ----------------
-/** 建物の壁の、腕つきの灯り：rate マスあたり・kind 形・col 光 */
+/** 建物の壁の、腕つきの灯り：rate マスあたり・kind 形・col 光・k 光の強さ（無ければ 1。白い壁の町は、弱めないと白く飛ぶ） */
 const BRACKET = {
   plaza: { rate: 0.13, kind: 'gas', col: '255,206,146' },
   rain: { rate: 0.09, kind: 'gas', col: '255,190,130' },
@@ -78,7 +80,9 @@ const BRACKET = {
   pavilion: { rate: 0.1, kind: 'chochin', col: '255,150,96' },
   gymField: { rate: 0.09, kind: 'globe', col: '255,232,196' },
   poolBeach: { rate: 0.1, kind: 'globe', col: '255,232,196' },
-  dormShrine: { rate: 0.1, kind: 'globe', col: '255,222,176' }
+  dormShrine: { rate: 0.1, kind: 'globe', col: '255,222,176' },
+  canalRow: { rate: 0.07, kind: 'globe', col: '255,206,180', k: 0.42 },
+  moonPalace: { rate: 0.1, kind: 'globe', col: '255,216,190', k: 0.55 }
 };
 /** 卓の上に吊った灯り：deco の、まとまりごとに 1 つ */
 const HANG = {
@@ -101,7 +105,7 @@ export function lampSpots(map, terrain) {
     if (map.tiles[i] !== TILE.WALL || (map.deco[i] && !shack) || map.tiles[i + map.w] === TILE.WALL || tileHash(x, y, 9971) >= B.rate * 1.6) continue;
     if (map.height && (map.height[i] || map.height[i + map.w])) continue;
     if (P.all.some((q) => Math.abs(q.x - x) + Math.abs(q.y - y) < 5)) continue;
-    add({ x, y, kind: B.kind, col: B.col, h: shack ? 66 : 104, wall: true });
+    add({ x, y, kind: B.kind, col: B.col, h: shack ? 66 : 104, wall: true, k: B.k ?? 1 });
   }
   const H = HANG[terrain];
   if (H) {
@@ -302,10 +306,11 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
     if (!map.explored[i] || domainCovers(map, Math.round(L.x), L.y)) continue;
     const vis = (map.visible[i] ? 1 : 0.62) * (L.wall ? far(L.x, L.y) : fadeY(L.y));
     if (vis < 0.03) continue;
+    const lk = L.k ?? 1;
     const fl = 1 + 0.03 * Math.sin(time * 5 + L.x * 7) + (L.kind === 'bulb' ? 0.05 * Math.sin(time * 11 + L.y) : 0);
     const w = L.wall ? at((L.x + 0.5) * T, (L.y + 1) * T + 3, L.h) : at((L.x + 0.5) * T, (L.y + 0.5) * T, L.h - 6);
-    out.push({ x: w.x, y: w.y, r: T * 1.6 * w.s * k * fl, i: 0.95 * vis, col: L.col, glow: 0.3 * vis });
-    pool((L.x + 0.5) * T, (L.y + (L.wall ? 1.55 : 0.8)) * T, L.wall ? 2.5 : 2.9, L.col, 0.85 * vis, 0.09 * vis, fl);
+    out.push({ x: w.x, y: w.y, r: T * 1.6 * w.s * k * fl, i: 0.95 * vis * lk, col: L.col, glow: 0.3 * vis * lk });
+    pool((L.x + 0.5) * T, (L.y + (L.wall ? 1.55 : 0.8)) * T, L.wall ? 2.5 : 2.9, L.col, 0.85 * vis * lk, 0.09 * vis * lk, fl);
   }
   return out;
 }

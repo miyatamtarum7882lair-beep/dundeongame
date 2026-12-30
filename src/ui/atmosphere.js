@@ -151,6 +151,10 @@ function waterLight(g, A, { map, xa, xb, ya, yb, T, time, orb, scaleAt, cx, sx }
   g.fillStyle = css(hexRgb(A.sky[2]).map((v) => v * 0.5), 0.34);   // 空の照り返し
   g.beginPath();
   for (let k = 0; k < cells.length; k += 2) g.rect(cells[k] * T, cells[k + 1] * T, T, T);
+  if (map.district?.lagoon) for (let y = ya; y <= yb; y++) for (let x = xa, x0 = null; x <= xb + 1; x++) {   // 水の都：まだ見ていない所・地図の外も、つづきの水（ここだけ空を映さないと、四角い段に見える）
+    const far = x <= xb && (x < 0 || y < 0 || x >= map.w || y >= map.h || !map.explored[y * map.w + x]);
+    if (far) x0 ??= x; else if (x0 !== null) { g.rect(x0 * T, y * T, (x - x0) * T, T); x0 = null; }
+  }
   g.fill();
   g.fillStyle = `rgb(${A.key})`;
   for (let k = 0; k < cells.length; k += 2) {
@@ -439,6 +443,24 @@ const HORIZON = {
     treeline(g, 12, 4, 5, 10, c1);
   },
   lake(g, c0, c1) { ridge(g, 13, 14, 22, 80, c0, 1.3); treeline(g, 14, 15, 3, 16, c0); g.clearRect(0, STH - 14, STW, 14); },
+  // 水の都（2026-12-30）：水の向こうの、白い塔と丸屋根。窓に、小さな灯り
+  lagoon(g, c0, c1, lit) {
+    const dome = (x, w, h, col, tip) => { g.fillStyle = col; g.fillRect(x, STH - h, w, h); g.beginPath(); g.ellipse(x + w / 2, STH - h, w / 2 + 1, w * 0.62, 0, Math.PI, Math.PI * 2); g.fill(); g.fillRect(x + w / 2 - 0.5, STH - h - w * 0.62 - tip, 1, tip); };
+    const spire = (x, w, h, col) => { g.fillStyle = col; g.fillRect(x, STH - h, w, h); g.beginPath(); g.moveTo(x - 1, STH - h); g.lineTo(x + w / 2, STH - h - w * 1.7); g.lineTo(x + w + 1, STH - h); g.fill(); };
+    const row = (seed, col, hmin, hv, gap, winK) => {
+      let x = 0, k = 0;
+      while (x < STW) {
+        const w = Math.round(7 + 13 * tileHash(k, seed, 9861)), h = Math.round(hmin + hv * tileHash(k, seed, 9862) ** 1.8), q = tileHash(k, seed, 9863);
+        if (x + w < STW) {
+          if (q < 0.34) dome(x, w, h, col, 4); else if (q < 0.62) spire(x, Math.max(5, w * 0.55), h + 5, col); else { g.fillStyle = col; g.fillRect(x, STH - h, w, h); g.fillRect(x + 1, STH - h - 2, w - 2, 2); }
+          for (let wy = STH - h + 3; wy < STH - 9; wy += 5) for (let wx = x + 2; wx < x + (q < 0.62 && q >= 0.34 ? w * 0.55 : w) - 2; wx += 4) if (tileHash(wx, wy, 9864 + seed) < winK) { g.fillStyle = lit[tileHash(wy, wx, 9865) < 0.4 ? 1 : 0]; g.fillRect(wx, wy, 1, 2); }
+        }
+        x += w + Math.round(gap * tileHash(k, seed, 9866) ** 2); k++;
+      }
+    };
+    row(31, c0, 18, 22, 16, 0.14); row(32, c1, 14, 12, 34, 0.26);
+    g.clearRect(0, STH - 9, STW, 9);
+  },
   sea(g, c0) { ridge(g, 15, 9, 8, 160, c0, 3); g.clearRect(0, STH - 14, STW, 14); },
   town(g, c0, c1, lit) {
     const row = (seed, col, wmin, wv, hmin, hv, winK) => {
@@ -632,7 +654,7 @@ export function drawSky(g, A, lw, hz, camX, time, { silhouette = true } = {}) {
   g.restore();
   // 遠くの景色
   if (silhouette && HORIZON[A.horizon] && A.horizon !== 'none') {
-    const water = A.horizon === 'lake' || A.horizon === 'sea';
+    const water = A.horizon === 'lake' || A.horizon === 'sea' || A.horizon === 'lagoon';
     if (water) {   // 水平線：空の色を映す水と、日・月の光の道
       const wy = hz - 28;
       const wg = g.createLinearGradient(0, wy, 0, hz + 6);
@@ -973,4 +995,4 @@ export function solidOf(map, { treeAt = null, furnOf = null, propK = 0.42 } = {}
   };
 }
 /** 水面のマス（水面の光・影） */
-export const WATERS = new Set([DECO.WATER, DECO.LAKE, DECO.ONSEN, DECO.POOLW]);
+export const WATERS = new Set([DECO.WATER, DECO.LAKE, DECO.ONSEN, DECO.POOLW, DECO.FLOATLAMP, DECO.BOAT]);   // 灯籠・舟（水の都）の下も水

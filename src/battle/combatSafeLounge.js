@@ -1,6 +1,8 @@
 // File: src/battle/combatSafeLounge.js
 // セーフティルームのエロ味方（2026-12-14）
-//   主人公がセーフティルーム（dungeon/safeRoom.js）に入ると、連れているエロ味方も部屋に入って、くつろぐ（ひとこと・しぐさ）。
+//   【いまは眠っている】2026-12-30：マップの中のセーフティルームは、利用者の決定でなくした。ボス戦の前に作る部屋（docs/safe-room.md）で使うために、ここだけ残してある。
+//     部屋を作ったら、exp.safeRoom に { x, y, w, h } を入れれば動く（部屋の無い階では null）
+//   主人公がセーフティルームに入ると、連れているエロ味方も部屋に入って、くつろぐ（ひとこと・しぐさ）。
 //   しばらくいると、部屋ごとに 1 回、ひとりが誘ってくる（会話 → 選択肢）：
 //     メイド＝膝枕・ギャル＝胸で添い寝・チャイナ＝マッサージ・恋人ねこちゃん＝いちゃいちゃ。
 //   乗る：結界の中では果てられない。我慢をぜんぶほどかれて「限界」に入り（combatLimit.js の enterLimit）、絶頂ゲージも少し削られたまま、
@@ -14,6 +16,9 @@ import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { pickSafe } from '../core/util.js';
 
 const LB = (c) => c.B.safeRoom?.lounge ?? {};
+/** 部屋の中か（部屋が無ければ、いつも外） */
+const inRoom = (ex, x, y) => { const r = ex?.safeRoom; return Boolean(r) && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
+const heroIn = (ex) => Boolean(ex?.hero) && inRoom(ex, ex.hero.tx, ex.hero.ty);
 export const LOUNGE_ASK = 'allyLoungeAsk';
 
 /**
@@ -93,8 +98,7 @@ export const safeLoungeMethods = {
    */
   safeLoungeAct(a, skip = null) {
     const ex = this.exp;
-    const r = ex?.safeRoom;
-    if (!r || !ex.heroSafe?.() || this.defeated) return false;
+    if (!heroIn(ex) || this.defeated) return false;
     const id = a.adv?.lewdAlly;
     const T = LOUNGE[id];
     if (!T) return false;
@@ -104,7 +108,7 @@ export const safeLoungeMethods = {
     if (a === skip) return true;
     const hero = ex.hero;
     // 部屋の外：主人公のそばの、空いている部屋のマスへ
-    if (!ex.inSafeRoom(a.tx, a.ty)) {
+    if (!inRoom(ex, a.tx, a.ty)) {
       const spot = this.loungeSpot(a);
       const x0 = a.tx;
       const y0 = a.ty;
@@ -137,7 +141,7 @@ export const safeLoungeMethods = {
     return true;
   },
 
-  /** 部屋の中の、主人公にいちばん近い空きマス（まん中のレベルもどし薬の上は空けておく） */
+  /** 部屋の中の、主人公にいちばん近い空きマス */
   loungeSpot(a) {
     const ex = this.exp;
     const r = ex.safeRoom;
@@ -146,7 +150,7 @@ export const safeLoungeMethods = {
     let bestD = 99;
     for (let y = r.y; y < r.y + r.h; y++) {
       for (let x = r.x; x < r.x + r.w; x++) {
-        if ((x === hero.tx && y === hero.ty) || (x === r.cx && y === r.cy && r.potion)) continue;
+        if (x === hero.tx && y === hero.ty) continue;
         if (!ex.map.isWalkable(x, y)) continue;
         const u = ex.unitAt(x, y);
         if (u && u !== a) continue;
@@ -180,14 +184,14 @@ export const safeLoungeMethods = {
     if (L.phase || L.t < (C.askAfterTurns ?? 2) || turn < (L.retryAt ?? 0)) return;
     if (!this.loungeOk() || Math.random() >= (C.chance ?? 0.5)) return;
     const ex = this.exp;
-    const inRoom = this.lewdAllyUnits().filter((u) => ex.inSafeRoom(u.tx, u.ty) && LOUNGE[u.adv.lewdAlly] && this.lewdRun(u.adv.lewdAlly));
-    const a = pickSafe(inRoom);
+    const here = this.lewdAllyUnits().filter((u) => inRoom(ex, u.tx, u.ty) && LOUNGE[u.adv.lewdAlly] && this.lewdRun(u.adv.lewdAlly));
+    const a = pickSafe(here);
     if (a) this.safeLoungeStart(a, L, turn);
   },
 
   /** イベントを始められるか（拘束・シーン・ほかの選択肢・果てる最中は、しない） */
   loungeOk() {
-    return Boolean(this.exp?.heroSafe?.()) && this.lewdCanTease() && !this.choice && !this.choiceBlocked?.() && !this.inviteSequence && !this.lewdAskPending;
+    return heroIn(this.exp) && this.lewdCanTease() && !this.choice && !this.choiceBlocked?.() && !this.inviteSequence && !this.lewdAskPending;
   },
 
   loungeAbort(L, turn) {
@@ -223,7 +227,7 @@ export const safeLoungeMethods = {
       if (!ok()) { if (L.seq === seq) this.loungeAbort(L, ex.turnCount ?? 0); return; }
       this.speak(a, pickSafe(T.talk2), { bubble: true });   // 主人公の気持ちを、言い当てる
       // ほかの子が部屋にいれば、ひとこと（やきもち・はやしたて）
-      const other = this.lewdAllyUnits().find((u) => u !== a && ex.inSafeRoom(u.tx, u.ty) && LOUNGE[u.adv.lewdAlly]);
+      const other = this.lewdAllyUnits().find((u) => u !== a && inRoom(ex, u.tx, u.ty) && LOUNGE[u.adv.lewdAlly]);
       if (other) this.later(gap * 0.5, () => { if (L.seq === seq && ex.units.includes(other)) this.speak(other, pickSafe(LOUNGE[other.adv.lewdAlly].chime), { bubble: true }); });
       this.later(gap, () => {
         if (!ok()) { if (L.seq === seq) this.loungeAbort(L, ex.turnCount ?? 0); return; }
@@ -246,13 +250,12 @@ export const safeLoungeMethods = {
   /** 主人公のとなりの、部屋の中の空きマス */
   loungeNear(a) {
     const ex = this.exp;
-    const r = ex.safeRoom;
     const hero = ex.hero;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const x = hero.tx + dx;
         const y = hero.ty + dy;
-        if ((!dx && !dy) || !ex.inSafeRoom(x, y) || !ex.map.isWalkable(x, y) || (x === r.cx && y === r.cy && r.potion)) continue;
+        if ((!dx && !dy) || !inRoom(ex, x, y) || !ex.map.isWalkable(x, y)) continue;
         const u = ex.unitAt(x, y);
         if (!u || u === a) return { x, y };
       }

@@ -8,6 +8,7 @@ import { solidAt } from '../dungeon3d.js';
 import { castleWallStyle } from '../castleView.js';
 import { drawDistrictOver } from '../districtView.js';
 import { furnOf } from '../district3d.js';
+import { lagoonWallH } from '../lagoon3d.js';
 import { mansionTallAt } from '../mansion3d.js';
 import { GAP_BASE_H } from '../gapBase.js';
 import { gardenRoomAt, gardenTopAt, gardenVoidH } from '../garden3d.js';
@@ -95,7 +96,7 @@ export const finishLayerMethods = {
     const spots = () => this.lightsPersp(map, exp, xa, xb, ya, yb, camX, camYt, roofH, time);
     if (A) {
       const lights = spots();
-      if (city && !under) for (const L of lampLights(map, F.cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: PC.cityWallH ?? 128, view: this, hero: this.heroPos, fadeY: F.farFade })) lights.push(L);
+      if (city && !under) for (const L of lampLights(map, F.cityT, { T, xa, xb, ya, yb, camX, camY: camYt, P: persp, zoom: (q) => viewZoom.zoomOnly(q), k: viewZoom.k, time, A, WH: lagoonWallH(F.cityT, PC.cityWallH ?? 128), view: this, hero: this.heroPos, fadeY: F.farFade })) lights.push(L);
       this.unitLights(exp, F.rows, camX, camY, lights, A);
       const UN = meadow ? [120, 118, 150] : [98, 88, 134];   // 地下の明るさ（外の光は届かない）
       drawLightField(g, A, lights, lw, lh, time, { amb: A.amb.map((v, i) => v + (UN[i] - v) * cellarK), orb: F.skyOn && !under ? F.orb : null, vig: F.isle ? 0.3 : 1 });   // 浮島：月と空が沈まないように、ふちは暗くしない

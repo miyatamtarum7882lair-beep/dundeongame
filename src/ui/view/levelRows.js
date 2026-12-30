@@ -73,7 +73,7 @@ const RELIEF_PAL = {
 };
 
 /** 橋の形（東洋の町・学園。ほかの街は鉄骨） */
-const CITY_SPAN = { onsen: 'lacquer', inn: 'wood', apothecary: 'wood', sakura: 'lacquer', lakeside: 'wood', dormShrine: 'lacquer', bookMusic: 'wood', canteen: 'wood', gymField: 'marble', poolBeach: 'marble' };
+const CITY_SPAN = { fountainCourt: 'marble', onsen: 'lacquer', inn: 'wood', apothecary: 'wood', sakura: 'lacquer', lakeside: 'wood', dormShrine: 'lacquer', bookMusic: 'wood', canteen: 'wood', gymField: 'marble', poolBeach: 'marble' };
 
 /** 高い床・段・地下の、面と天板 */
 export const levelRowMethods = {

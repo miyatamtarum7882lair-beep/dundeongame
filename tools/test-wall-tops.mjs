@@ -21,7 +21,7 @@ for (const [stage, list] of Object.entries(TOUR)) {
   if (stage === 'base' || stage === 'meadow') continue;   // 拠点は空・草原は森（ui/meadow3d.js がマップの外まで描く）
   for (const [id, , terrain = id] of list) {
     const map = { stageId: stage, terrain: terrain ?? id, boss: false };
-    const town = ['district', 'east', 'academy'].includes(stage);
+    const town = ['district', 'east', 'academy', 'lagoon'].includes(stage);
     assert.ok(town && !districtIndoor(map.terrain) ? true : voidThemeOf(map), `${stage}:${id}：部屋のあいだの景色が無い（真っ黒になる）`);
     n++;
   }

@@ -68,7 +68,7 @@ export const fixtureMethods = {
       const n = (S.min ?? 1) + Math.floor(Math.random() * ((S.max ?? 2) - (S.min ?? 1) + 1));
       for (const p of spots.slice(0, n)) {
         // その階にいる、遠くから撃てる子を台へ（階の子の数は変えない）。いなければ、新しく
-        let u = this.units.find((x) => x.kind === 'enemy' && !x.perch && !x.decoyOf && !x.caged && !x.seated && !x.dojoRole && !x.lurking && !inDoorRoom(x) && !ENEMIES_BY_ID[x.speciesId]?.lurksDeadEnd && !ENEMIES_BY_ID[x.speciesId]?.unique && !ENEMIES_BY_ID[x.speciesId]?.boss && ranged(x.speciesId) && Math.max(Math.abs(x.tx - this.hero.tx), Math.abs(x.ty - this.hero.ty)) >= 5);
+        let u = this.units.find((x) => x.kind === 'enemy' && !x.perch && !x.shore && !x.decoyOf && !x.caged && !x.seated && !x.dojoRole && !x.lurking && !inDoorRoom(x) && !ENEMIES_BY_ID[x.speciesId]?.lurksDeadEnd && !ENEMIES_BY_ID[x.speciesId]?.unique && !ENEMIES_BY_ID[x.speciesId]?.boss && ranged(x.speciesId) && Math.max(Math.abs(x.tx - this.hero.tx), Math.abs(x.ty - this.hero.ty)) >= 5);
         if (u) { u.moveTo(p.x, p.y); u.fromX = p.x; u.fromY = p.y; }
         else if (!this.bossGate) {   // ボスの階では、新しく足さない（まわりの子は bossFloor.guards 人まで。2026-12-29）
           const sp = pickSp();

@@ -11,6 +11,7 @@ import { buildingAt, furnOf } from '../district3d.js';
 import { mansionTallAt } from '../mansion3d.js';
 import { gardenTopAt } from '../garden3d.js';
 import { castlePropAt } from '../castle3d.js';
+import { isLagoon, lagoonGlass } from '../lagoon3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
 
 const FAR = 4;   // 見た所から何マスまで、部屋のあいだの上面があるか（ui/voidScenery.js の R）
@@ -40,7 +41,9 @@ export function drawCutRow(view, F, y) {
   const a = clamp01(y + 1 - hp.y) - clamp01(y - hp.y);
   if (a <= 0.01) return;
   const { map, T, camX, camYt } = F, top = F.massTop ??= massTop(view, F), art = voidThemeOf(map), wy = (y + 1) * T - camYt;
-  const hi = [0.085, 0.06, 0.13, a], lo = [0.045, 0.03, 0.075, a];   // 外の街区の建物：中は暗い
+  const lag = isLagoon(F.cityT);
+  if (lag && lagoonGlass(F.cityT)) return;   // 硝子の温室：ガラスは、中がつまっていない
+  const hi = lag ? [0.42, 0.38, 0.54, a] : [0.085, 0.06, 0.13, a], lo = lag ? [0.27, 0.24, 0.4, a] : [0.045, 0.03, 0.075, a];   // 外の街区の建物：中は暗い（水の都の白い家は、漆喰の色）
   glFx(y, 0, F.farFog(y));
   for (let x = F.xa; x <= F.xb; x++) {
     const h = Math.min(top(x, y), top(x, y + 1));   // となりより高い分は、壁の側で面を描いてある

@@ -1,7 +1,7 @@
 // File: tools/difficulty.mjs
 // 難しさの順番と、召喚の子の出番を測る（2026-12-28。docs/difficulty.md）：全ステージを、並べて自動プレイして、クリアの割合を出す。
 //
-//   npm run difficulty                              … 断る人で、全 7 ステージ × 16 回（1 分ほど）
+//   npm run difficulty                              … 断る人で、全 8 ステージ × 16 回（2 分ほど）
 //   npm run difficulty -- --runs 48 --seed 3        … 回数と、乱数の種（同じ種なら同じ結果）。16 回では ±12% ほど、ぶれる。決めるときは 48 回より多く
 //   npm run difficulty -- --stages dungeon,meadow   … ステージ
 //   npm run difficulty -- --persona waver           … 遊ぶ人の性格（tools/sim/personas.mjs）
