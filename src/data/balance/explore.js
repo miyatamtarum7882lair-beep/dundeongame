@@ -476,26 +476,27 @@ export const EXPLORE = {
       },
       // 岸の子の花（battle/combatShoreBloom.js）。蜜室の数値（girlDomain）のうち、このステージだけ変えるもの
       bloom: {
-        near: 4,                  // 主人公が、岸の子からこのマス数に入ると、かならずつぼみが浮かぶ
-        wait: 4,                  // 主人公が花を降りて、このターンで閉じる
+        stay: 10,                 // 主人公が、その子の島にいて、花のまん中からこのマス数までにいるあいだは、咲いたまま待つ（つぼみが浮かぶのは、花の咲く 9×9 マスに入ってから）
+        wait: 4,                  // 向こう岸へ渡る・遠くへ行くと、このターンで閉じる
         rest: 2,                  // 次の花が咲くまでの休み（ふだんの蜜室は 8）
-        again: 6                  // 同じ子が、もう一度咲かせるまで（主人公が離れれば、すぐ）
+        again: 6                  // つぼみを叩かれた・花の外へ押し出された子が、もう一度咲かせるまで
       },
       randomTerrains: true,
       terrains: {
         // 睡蓮の庭：丸い芝の島と、人が乗れる大きな葉の道。南から北へ
-        lilyGarden: { weight: 1, label: '睡蓮の庭', icon: '✿', color: '#ffc4e4', desc: '大きな葉を渡る、丸い島の庭',
-          dungeon: { width: 36, height: 58 } },
-        // 水上の市場：小さな島と橋が多い。東西
+        //   どの区画も、南から北へ、石段で上がっていく（舟の宿だけ平ら）。高さ：島 1 つの石段 3 行・岸 4 行ずつが入る広さ
+        lilyGarden: { weight: 1, label: '睡蓮の庭', icon: '✿', color: '#ffc4e4', desc: '大きな葉を渡って、上の庭へ',
+          dungeon: { width: 37, height: 62 } },
+        // 水上の市場：小さな島と橋が多い
         floatMarket: { weight: 1, label: '水上の市場', icon: '⛵', color: '#ffd79a', desc: '小さな島と、橋の多い市場',
-          dungeon: { width: 58, height: 36 } },
-        // 運河の家並み：まっすぐな水路。家の中も通れる
-        canalRow: { weight: 1, label: '運河の家並み', icon: '⌂', color: '#ffb9c8', desc: '家の中を、通り抜けられる',
-          dungeon: { width: 40, height: 58 } },
-        // 噴水の宮：白い石畳の広場
-        fountainCourt: { weight: 1, label: '噴水の宮', icon: '⛲', color: '#b9d8ff', desc: '白い広場。高い所から見わたせる',
-          dungeon: { width: 48, height: 58 } },
-        // 硝子の温室：ガラスの壁に囲まれた、細い水路
+          dungeon: { width: 36, height: 62 } },
+        // 運河の家並み：坂の町。まっすぐな水路。家の中も通れる
+        canalRow: { weight: 1, label: '運河の家並み', icon: '⌂', color: '#ffb9c8', desc: '坂の町。家の中を、通り抜けられる',
+          dungeon: { width: 40, height: 62 } },
+        // 噴水の宮：白い石畳の広場と、滝にはさまれた大階段
+        fountainCourt: { weight: 1, label: '噴水の宮', icon: '⛲', color: '#b9d8ff', desc: '滝と噴水の、白い大階段',
+          dungeon: { width: 48, height: 62 } },
+        // 硝子の温室：ガラスの壁に囲まれた、細い水路と、段々の花壇
         glassHouse: { weight: 1, label: '硝子の温室', icon: '❀', color: '#bdf0cc', desc: '橋は、右のはしか左のはしに 1 本ずつ',
           dungeon: { width: 35, height: 58 } },
         // 舟の宿：舟から舟へ、板を渡る
@@ -504,8 +505,8 @@ export const EXPLORE = {
       },
       // 最後の階：月の水殿。ボスは、まだいない（御殿の門に着けば抜けられる）
       lastTerrain: 'moonPalace',
-      lastFloor: { label: '月の水殿', desc: '円い池の向こうに、御殿の門',
-        dungeon: { width: 37, height: 52, fovRadius: 13, enemiesPerFloor: { min: 4, max: 5, perFloor: 0 } } },
+      lastFloor: { label: '月の水殿', desc: '池を上がった先に、御殿の門',
+        dungeon: { width: 37, height: 61, fovRadius: 13, enemiesPerFloor: { min: 4, max: 5, perFloor: 0 } } },
       equipChance: 0.4
     }
   },

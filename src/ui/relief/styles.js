@@ -84,9 +84,7 @@ const DISTRICT = {
   bookMusic: { deck: { kind: 'wood', c: ['#7a4a34', '#86543c', '#6e402c'], line: '#2c140c' }, face: { kind: 'tiled', books: true }, cope: cope('#8a5638', { joint: 1, line: GOLD }), stair: woodStair('#8a5a3c', carpet('#8a1e3c')), ladder: BRASS_LADDER },
   dormShrine: { face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
   councilRoom: { face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
-  casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) },
-  // 花ひらく水の都（2026-12-30）：段があるのは噴水の宮だけ
-  fountainCourt: { face: marble('#b9b0d2', { heart: true }), cope: cope('#efe9f8', { joint: 2, line: GOLD }), stair: stoneStair('#d3cbe4', carpet('#c25a86')) }
+  casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) }
 };
 
 // ---- ステージ 4（夢見の屋敷）：部屋の種類ごと ----

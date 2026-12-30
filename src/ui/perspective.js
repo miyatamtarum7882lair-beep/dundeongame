@@ -5,6 +5,7 @@
 //   fromScreen(sx, sy) → 床（h = 0）の点。マウスのマス・絵の位置に使う
 //   projectGround：真上から描いた床の絵を、画面の 1 行ずつに引き伸ばして貼る（遠近の床）
 import { glProjectGround } from './glGround.js';
+import { rayLand } from './landProfile.js';
 
 /** 細切れの数：両はしの辺の差 diff（画面のピクセル）を、切れ目 1 つあたり STRIP_PX までに（少なくとも n・多くても STRIP_MAX） */
 const STRIP_PX = 1;
@@ -24,6 +25,11 @@ export const persp = {
   // 2026-12-03：マスの絵（床・壁・段）を、キャラの足もとの座標から半マス南へずらす量。キャラ（足もと＝マスの南のふち）が、マスの真ん中に立つ
   //   ずらすのは、マスの絵だけ（dungeonView.drawPersp・viewZoom.groundBegin・マウスのマス）。キャラ・演出の座標は、そのまま
   tileShift: 0,
+
+  // 2026-12-30：段々の地面（ui/landProfile.js。水の都）。無ければ null。高さ h は、いつも「その所の地面から」。oy：絵の y ＝ 画面の座標の y ＋ oy
+  land: null, oy: 0,
+  /** その行の、地面の高さ */
+  landAt(y) { return this.land ? this.land.at(y + this.oy) : 0; },
 
   /** カメラの設定（毎フレーム。cfg は balance.render.persp） */
   setup(cfg, lw, lh, tx, ty, T, th = 0) {
@@ -48,7 +54,7 @@ export const persp = {
   ground(x, y, h = 0) {
     const vx = x - this.tx;
     const vy = y - this.ty - this.D;
-    const vz = h - this.H - (this.th ?? 0);
+    const vz = (this.land ? h + this.land.at(y + this.oy) : h) - this.H - (this.th ?? 0);
     const z = -this.a * vy - this.b * vz;
     const yc = -this.b * vy + this.a * vz;
     const zz = Math.max(1, z);
@@ -63,6 +69,10 @@ export const persp = {
     const dx = u;
     const dy = -this.a - w * this.b;
     const dz = -this.b + w * this.a;
+    if (this.land) {
+      const hit = rayLand(this.land.ramp, this.ty + this.D + this.oy, this.H + (this.th ?? 0) - h, dy, dz);
+      return hit && { x: this.tx + dx * hit.t, y: hit.y - this.oy };
+    }
     if (dz >= -1e-6) return null;
     // h：高さ h の面との交点（2026-12-03：台の上のマスを選ぶ）
     const t = -(this.H + (this.th ?? 0) - h) / dz;
@@ -85,8 +95,24 @@ export const persp = {
   /** 見る先での「奥へ 1 進むと、画面で上へいくつ」÷「大きさ」：足もとからの高さを、ワールドの北への量に直す倍率 */
   heightK() {
     const p0 = this.ground(this.tx, this.ty);
-    const p1 = this.ground(this.tx, this.ty - 1);
+    const p1 = this.ground(this.tx, this.ty - 1, this.landAt(this.ty) - this.landAt(this.ty - 1));   // 坂の上でも、平らな床として測る
     return (p0.y - p1.y) / p0.s;
+  },
+
+  /**
+   * 段々の地面の、画面の 1 行ごとの当たり [奥行き, 絵の y, …]（n 行。scale：1 行の細かさ）。当たらない行は奥行き 0
+   *   同じ画面の行は、どこも同じ奥行き・同じ行（高さが行だけで決まるので）。床の絵は、行ごとに 1 本の帯で貼れる
+   */
+  landRows(n, scale, out = new Float32Array(n * 2)) {
+    const { knots } = this.land, y0 = this.ty + this.D + this.oy, z0 = this.H + (this.th ?? 0);
+    let k = 0;
+    for (let i = n - 1; i >= 0; i--) {   // 手前（画面の下）から奥へ：折れ線も、手前から順にたどる
+      const w = -((i + 0.5) / scale - this.SY) / this.F, hit = rayLand(knots, y0, z0, -this.a - w * this.b, -this.b + w * this.a, k);
+      if (!hit) { out[i * 2] = 0; continue; }
+      k = hit.k;
+      out[i * 2] = hit.t; out[i * 2 + 1] = hit.y - this.oy;
+    }
+    return out;
   },
 
   /** 描く床のはん囲（寄っていない画面の座標）。奥ほど横に広い */
@@ -113,8 +139,9 @@ export const persp = {
     // 2D：画面の 1 行ずつ。
     // 重ねる印（overlay）は、帯の幅を変える（2026-12-08）：手前ほど遠近の伸びが小さいので、太い帯で貼っても、ふちのずれは 1 ピクセル以内。
     //   奥は 2 行ずつ、手前は最大 32 行ずつ。貼る回数が 1/5 ほどに
+    if (!onGpu && this.land) this.projectLand(g, src, ox, oy, k, lw, lh, yStart);
     const maxErr = this.overlayErr ?? 1;
-    for (let sy = onGpu ? lh : yStart, step = 1; sy < lh; sy += step) {
+    for (let sy = onGpu || this.land ? lh : yStart, step = 1; sy < lh; sy += step) {
       const p0 = this.fromScreen(this.SX, sy);
       step = 1;
       if (overlay && p0) {
@@ -149,6 +176,17 @@ export const persp = {
     }
   },
 
+  /** 段々の地面に、床の絵を貼る（2D。画面の 1 行ずつ。WebGL が使えないとき） */
+  projectLand(g, src, ox, oy, k, lw, lh, yStart) {
+    const rows = this.landRows(lh, 1), far = this.ty - this.far * this.T;
+    for (let sy = yStart; sy < lh; sy++) {
+      const t = rows[sy * 2], y = rows[sy * 2 + 1];
+      if (!t || y < far) continue;
+      const s = this.F / t, up = sy && rows[sy * 2 - 2] ? rows[sy * 2 - 1] : y - 1, sh = Math.max(0.5, (y - up) * k);
+      g.drawImage(src, (this.tx - this.SX / s - ox) * k, (y - oy) * k - sh / 2, (lw / s) * k, sh, 0, sy, lw, 1);
+    }
+  },
+
   /**
    * 真上から描いた床の絵のうち、parts（絵の画素の四角 [x0, y0, x1, y1]。重ならないこと）だけを、遠近で画面に貼る（2026-12-25）。床の印（viewZoom.groundEnd）用。
    *   前は projectGround（overlay）で、マスを 1 つ描いただけでも、画面の 2 行ずつ、はばいっぱいに 265 本貼っていた。
@@ -167,6 +205,7 @@ export const persp = {
     const tail = this.fromScreen(this.SX, lh);
     const yMax = Math.min(tail ? tail.y : Infinity, this.ty + this.near * this.T);
     const yMin = this.ty - this.far * this.T;
+    if (this.land) { this.landParts(g, src, ox, oy, k, lh, parts, yMin, yMax); return; }
     for (const [bx0, by0, bx1, by1] of parts) {
       const gy0 = Math.max(yMin, oy + by0 / k), gy1 = Math.min(yMax, oy + by1 / k);
       if (!(gy1 > gy0)) continue;
@@ -204,6 +243,17 @@ export const persp = {
       }
     }
     g.setTransform(base);
+  },
+
+  /** projectParts の、段々の地面の版（2026-12-30）：平らな所・坂ごとに切って、それぞれを傾いた 1 枚の面（slope）として貼る */
+  landParts(g, src, ox, oy, k, lh, parts, yMin, yMax) {
+    const cuts = this.land.flights.flatMap((f) => [f.s - this.oy, f.n - this.oy]);
+    for (const [bx0, by0, bx1, by1] of parts) {
+      const gy0 = Math.max(yMin, oy + by0 / k), gy1 = Math.min(yMax, oy + by1 / k);
+      if (!(gy1 > gy0)) continue;
+      const ys = [gy1, ...cuts.filter((c) => c > gy0 && c < gy1), gy0];
+      for (let i = 0; i + 1 < ys.length; i++) this.slope(g, src, ox + bx0 / k, ox + bx1 / k, ys[i + 1], 0, ys[i], 0, { sx: bx0, sy: (ys[i + 1] - oy) * k, sw: bx1 - bx0, sh: (ys[i] - ys[i + 1]) * k });
+    }
   },
 
   /**

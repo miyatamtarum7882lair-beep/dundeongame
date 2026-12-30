@@ -384,6 +384,7 @@ export const weaponSkillMethods = {
     this.heroJumpTo(ux, uy);
     u.tx = ux;
     u.moveTo(hx, hy);
+    this.domainShoved(u);
     u.intent = null;
     u.pendingSkill = null;
     this.bonds?.interrupt?.(u);

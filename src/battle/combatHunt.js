@@ -110,9 +110,9 @@ export const huntMethods = {
     return this.buffs.items.find((b) => b.id === 'huntIncense')?.turnsLeft ?? 0;
   },
 
-  /** 香が効いていて、その子が逃げている */
+  /** 香が効いていて、その子が逃げている（水の都の岸の子は、逃げずに、花のそばで待つ。2026-12-30） */
   huntIsFleeing(e) {
-    return Boolean(e.huntFleeing && this.exp.huntNight && !this.exp.huntNight.expired && this.buffs.has('huntIncense'));
+    return Boolean(e.huntFleeing && !e.shore && this.exp.huntNight && !this.exp.huntNight.expired && this.buffs.has('huntIncense'));
   },
 
   /** 逃げる子の 1 歩：主人公から遠ざかる。罠が近くにあれば、罠の向こうへ誘う。動けなければ false */
@@ -140,7 +140,7 @@ export const huntMethods = {
     for (const [dx, dy] of NEAR8) {
       const nx = e.tx + dx;
       const ny = e.ty + dy;
-      if (!canStep(ex.walk, e.tx, e.ty, dx, dy) || ex.unitAt(nx, ny)) continue;
+      if (!canStep(ex.walk, e.tx, e.ty, dx, dy) || ex.unitAt(nx, ny) || ex.leashBlocked(e, nx, ny)) continue;   // 蜜室の持ち主は、逃げるときも、外へは出ない（2026-12-30）
       if (!climbOk(ex.map, e.tx, e.ty, nx, ny)) continue;   // 2026-12-12：段差をよじ登って逃げない
       const d = chebyshev(nx, ny, hero.tx, hero.ty);
       if (d < d0) continue;

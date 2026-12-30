@@ -47,6 +47,9 @@ export function raiseColumns(F) {
   const at = (x, y) => y * w + x;
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
   const hOf = (x, y) => height?.[at(x, y)] ?? 0;
+  const land = F.dist0?.info?.land;   // 水の都の、段々の地面（2026-12-30）：石段の行と、そのとなりの行には立てない・高さのちがう所へは渡さない
+  const onSteps = (y) => Boolean(land?.some((s) => y >= s.y - 1 && y <= s.y + s.rows));
+  const terrace = (y) => land?.filter((s) => y < s.y).length ?? 0;
   const cols = new Map();   // マスの番号 → 柱
   const links = [];
   // district1：繁華街の賭けの場所・席（2026-12-29。前は、ただの印の F.district を渡していて、うたた寝の子や舞台の子が、まれに柱の中にいた）
@@ -76,7 +79,7 @@ export function raiseColumns(F) {
   const legal = (x, y, near = false) => {
     if (!inside(x, y) || !open(x, y) || tiles[at(x, y)] !== TILE.FLOOR || NO_DECO.has(deco[at(x, y)]) || spots.has(`${x},${y}`)) return false;
     const hh = hOf(x, y);
-    if (hh < 0 || !far(start, x, y, 2) || !far(stairs, x, y, 2)) return false;
+    if (hh < 0 || onSteps(y) || !far(start, x, y, 2) || !far(stairs, x, y, 2)) return false;
     if (F.dist0?.info?.shores?.some((b) => !far({ x: b.cx, y: b.cy }, x, y, 5))) return false;   // 水の都：花の開く所には立てない
     let free = 0;
     for (const [dx, dy] of N8) {
@@ -104,7 +107,7 @@ export function raiseColumns(F) {
   const linked = new Set();
   const join = (a, b, style) => {
     if (!a || !b || a === b || (a.x !== b.x && a.y !== b.y)) return;
-    if (a.cut < 1 || b.cut < 1 || hOf(a.x, a.y) !== hOf(b.x, b.y)) return;   // 折れた柱には、何も渡っていない
+    if (a.cut < 1 || b.cut < 1 || hOf(a.x, a.y) !== hOf(b.x, b.y) || terrace(a.y) !== terrace(b.y)) return;   // 折れた柱には、何も渡っていない
     const L = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     if (L < 2 || L > 8 || !clearBetween(a, b)) return;
     const [p, q] = a.x + a.y < b.x + b.y ? [a, b] : [b, a];

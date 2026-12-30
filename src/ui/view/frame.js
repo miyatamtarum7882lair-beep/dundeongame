@@ -26,6 +26,7 @@ import { TILE, DECO } from '../../dungeon/tiles.js';
 import { academyFrame } from '../academy/where.js';
 import { setManorRooms } from '../voidStage4.js';
 import { setCastleRooms } from '../voidStage5.js';
+import { landOf } from '../landProfile.js';
 
 /** 1 コマぶんの準備 */
 export const frameMethods = {
@@ -119,7 +120,9 @@ export const frameMethods = {
     const PCv = F.isle ? { ...PC, ahead: Math.max(PC.ahead ?? 12, map.h) } : PC;   // 浮島：島の端まで、いつも見渡せる
     viewZoom.base = Math.abs(this.camLift) > 0.01 ? this.camLift : 0;
     viewZoom.underK = this.cellarK;
-    persp.setup(PCv, lw, lh, lookX, lookY, T, viewZoom.base);
+    persp.land = landOf(map, T, PC.landRise ?? 30);   // 段々の地面（2026-12-30。水の都）：カメラも、主人公の足もとの坂といっしょに上がる
+    persp.oy = F.camYt;
+    persp.setup(PCv, lw, lh, lookX, lookY, T, viewZoom.base + persp.landAt(tileFeet(hr.x, hr.y, T).y - camY));
     this.heroPos = hr;   // 主人公のいる行・列（手前の木を透かす）
     this._heroBox = null;   // 主人公の姿の窓（主人公を描くときに決まる。heroWindowDraw）
     persp.on = true;

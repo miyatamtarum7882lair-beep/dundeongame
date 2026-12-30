@@ -1,6 +1,6 @@
 // File: tools/test-shore-bloom.mjs
 // 水の都の「岸の子」と、花の近道（2026-12-30。docs/new-girls-3/water-city.md・battle/combatShoreBloom.js・dungeon/shoreGirls.js）
-//   近づけば、かならずつぼみ・咲くと、まっすぐ渡れる・渡ると、追わずに閉じて、自分の島へもどる・倒すと、花が橋になって残る・叩けば止まる
+//   水ぎわまで来れば、かならずつぼみ（それまでは、迎えに出ない）・咲いた花は、入るまで待っている・まっすぐ渡れる・渡ると、追わずに閉じて、自分の島へもどる・倒すと、花が橋になって残る・叩けば止まる
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { TILE, DECO } from '../src/dungeon/tiles.js';
@@ -65,11 +65,11 @@ function scene(terrain = 'lilyGarden', i = 0, seed = seed0) {
   return t;
 }
 
-// ---- つぼみ：くじに外れても（chance に関係なく）、near マスに入ったら、かならず。遠いうちは出ない ----
+// ---- つぼみ：くじに外れても（chance に関係なく）、花の咲く 9×9 マスに入ったら、かならず。その手前では出ない・その子も迎えに出ない ----
 for (const terrain of TERR) for (let i = 0; i < 3; i++) {
   const t = scene(terrain, i);
   t.goto(t.near.x, t.near.y);
-  assert.ok(chebyshev(t.e.tx, t.e.ty, t.hero.tx, t.hero.ty) <= C.near);
+  assert.equal(chebyshev(t.S.cx, t.S.cy, t.hero.tx, t.hero.ty), B.girlDomain.r, 'いちばん手前の、花の咲くマス');
   always(() => {
     const it = t.plan();
     assert.equal(it?.kind, 'domain', `${terrain}・${i + 1} 本目：くじに外れても、つぼみが浮かぶ`);
@@ -78,6 +78,26 @@ for (const terrain of TERR) for (let i = 0; i < 3; i++) {
   }, 0.999);
   t.goto(t.far.x, t.far.y);
   assert.notEqual(t.plan()?.kind, 'domain', '水の向こうの人には、咲かせない');
+  // 1 マスでも手前なら、出ない。その子は、持ち場で待っている（前は、迎えに出てきて、花から離せた）
+  const back = [...Array(12)].map((_, k) => ({ x: t.near.x - t.fwd.x * (1 + k), y: t.near.y - t.fwd.y * (1 + k) })).filter((p) => t.map.isWalkable(p.x, p.y) && t.isle(p.x, p.y) === t.S.isle && chebyshev(p.x, p.y, t.e.tx, t.e.ty) > 1);
+  for (const p of back) {
+    t.goto(p.x, p.y);
+    assert.notEqual(t.plan()?.kind, 'domain', `${terrain}・${i + 1} 本目：まだ水ぎわではない`);
+    t.turn();
+    assert.deepEqual([t.e.tx, t.e.ty], [t.S.x, t.S.y], '持ち場で、手まねき');
+  }
+  if (back.length) { t.e.hp -= 1; assert.ok(!t.c.shoreAct(t.e), '遠くから叩かれたら、だまっていない'); }
+}
+
+// ---- 咲いた花は、入るまで待っている：岸で引き返しても、誘い出そうとしても、消えない ----
+for (const terrain of TERR) {
+  const t = scene(terrain, 1);
+  t.goto(t.near.x, t.near.y);
+  const z = t.open(), out = { x: t.near.x - t.fwd.x, y: t.near.y - t.fwd.y };
+  if (!t.map.isWalkable(out.x, out.y)) continue;
+  t.goto(out.x, out.y);
+  for (let k = 0; k < 14; k++) { t.c.bound = null; t.turn(); assert.ok(z.live && chebyshev(z.cx, z.cy, t.e.tx, t.e.ty) <= z.r, `${terrain}：${k + 1} ターンたっても、咲いたまま・その子も中`); t.goto(out.x, out.y); }
+  assert.ok(t.c.domainVeiled(t.e), '外からの攻撃は、効きにくい');
 }
 
 // ---- 渡る：手前から向こう岸まで、花を通れば近い。渡って wait ターンで閉じ、追ってこない ----
@@ -89,7 +109,7 @@ for (const terrain of TERR) {
   t.goto(t.S.cx, t.S.cy);
   if (!t.map.isWalkable(t.S.cx, t.S.cy)) continue;
   t.turn();
-  if (!z.live) continue;   // 技で、その子が外へ出ることもある
+  assert.ok(z.live);
   assert.ok(z.rode, '花に乗った');
   t.goto(t.far.x + t.fwd.x * 2, t.far.y + t.fwd.y * 2);
   let n = 0;

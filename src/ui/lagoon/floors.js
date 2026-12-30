@@ -8,6 +8,7 @@ import { box, fade } from '../relief/paintKit.js';
 import { decoOf, floorOf } from './where.js';
 import { stillCell } from './water.js';
 import { paintLeaves } from './shore.js';
+import { paintSteps, stepRow } from './steps.js';
 
 const petalDots = (g, px, py, T, x, y, n, k = 0) => {
   for (let i = 0; i < n; i++) {
@@ -179,6 +180,7 @@ export function drawLagoonFloor(g, m, T, x, y, deco, terrain) {
     case DECO.BRIDGE: case DECO.PLANK: bridge(g, m, T, x, y, deco); break;
     default: marble(g, T, x, y); break;
   }
+  if (stepRow(m, y)) paintSteps(g, m, T, x, y, deco);   // 石段の行（2026-12-30）
   if (deco !== DECO.PETALBR && deco !== DECO.LILYPAD && !floorOf(m, x, y - 1) && decoOf(m, x, y - 1) === DECO.NONE) fade(g, px, py, T, 16, 'rgba(20,12,50,0.45)', 'rgba(20,12,50,0)');   // 建物の足もとの影
   return true;
 }

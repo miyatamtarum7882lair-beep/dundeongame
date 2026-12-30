@@ -411,9 +411,9 @@ export const BATTLE = {
   //   sniper：高台の狙撃（台の手前のふちに、上から撃つ子 min〜max 人。chance：その高台に置く確率。powerMul・rangeAdd：上から撃つと強い・遠くまで届く）
   //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
   relief: {
-    stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy', 'lagoon'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）
-    flat: ['pavilion', 'councilRoom', 'lilyGarden', 'floatMarket', 'canalRow', 'glassHouse', 'boatInn', 'moonPalace'],   // ボスのいる階は、平らなまま。水の都は、噴水の宮だけ段がある
-    noAmbush: ['east', 'academy', 'lagoon'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
+    stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）   // 水の都（lagoon）は入れない：地面そのものが、段々に上がっていく（2026-12-30。dungeon/lagoonTerrains.js の info.land）
+    flat: ['pavilion', 'councilRoom'],   // ボスのいる階は、平らなまま
+    noAmbush: ['east', 'academy'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
     daisMaxW: 7, daisMaxH: 4,
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
     //   2026-12-03：高低差をかなり大きく（1 階ぶん＝ 4 段）。imperial 大階段（踊り場と回廊）・loft 梯子のロフトを足し、数も増やした。mansion：屋敷（部屋の置き物より先に置く）
@@ -471,23 +471,21 @@ export const BATTLE = {
         poolBeach: { yagura: 3, dais: 1.6, terrace: 1 },
         canteen: { mezzanine: 2.6, dais: 1.2, imperial: 0.6, loft: 0.4 },
         bookMusic: { mezzanine: 2.6, loft: 1.4, bridge: 1.8, dais: 0.8, skyBridge: 2, imperial: 0.8 },
-        dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 },
-        // 水の都（2026-12-30）：噴水の宮の、段のある広場と見晴らしの台
-        fountainCourt: { terrace: 2, dais: 2, ziggurat: 0.8 }
+        dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 }
       },
       // 2026-12-18 ステージ 2：木の上の吊り橋（2 つの空き地のふちの岩の塔を、森の上で結ぶ。dungeon/terrainRelief.js の canopyBridge）。地形ごとの出る確率。
       //   お花畑・ボスの庭は平らなまま（高い構造は出さない）
       canopyBridge: { forest: 0.75, meadow: 0.45, riverside: 0.4, plaza: 0.6, rain: 0.75, apothecary: 0.7, onsen: 0.4, classWing: 0.5, slum: 0.4 },   // 2026-12-28：東洋の町・学園の、屋根から屋根への渡り橋も   // 2026-12-18 ステージ 3：屋上の渡り橋（広場・裏通り。建物の屋根の上を、塔から塔へ）
-      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1, east: 1, academy: 1, lagoon: 1 },
-      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4, east: 2, academy: 2, lagoon: 1 },
-      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7, east: 4, academy: 4, lagoon: 2 },
+      chance: { dungeon: 1, meadow: 1, district: 0.95, brothel: 0.95, mansion: 1, east: 1, academy: 1 },
+      min: { dungeon: 3, meadow: 3, district: 2, brothel: 3, mansion: 4, east: 2, academy: 2 },
+      max: { dungeon: 5, meadow: 5, district: 4, brothel: 4, mansion: 7, east: 4, academy: 4 },
       weights: {
         dungeon: { dais: 1, terrace: 1.2, arena: 1, ziggurat: 1, mezzanine: 1.2, bridge: 1.3, imperial: 1, loft: 1, chasm: 1.4 },   // chasm：奈落の裂け目と石橋（2026-12-10）
         meadow: { dais: 0.8, terrace: 1.5, arena: 1, ziggurat: 1.6, mezzanine: 0.4, bridge: 0.8, imperial: 0.3, loft: 0.8 },
         district: { dais: 1, terrace: 1.2, arena: 0.8, ziggurat: 0.6, mezzanine: 1.4, bridge: 1.3, imperial: 0.8, loft: 1.2 },
         brothel: { dais: 1.2, terrace: 1, arena: 1.2, ziggurat: 0.6, mezzanine: 1.5, bridge: 1, imperial: 1.2, loft: 1 },
         mansion: { dais: 0.8, terrace: 0.9, arena: 0.5, ziggurat: 0.6, mezzanine: 1.6, bridge: 1.3, imperial: 2.2, loft: 0.8 },
-        east: {}, academy: {}, lagoon: {}   // 街区ごとの出やすさだけ（terrainMul）
+        east: {}, academy: {}   // 街区ごとの出やすさだけ（terrainMul）
       }
     },
     // 2026-12-02：天井の高い広間（まわりの壁が高い・シャンデリア）。ステージごとの出やすさ（丘は、2026-12-03 から structures の ziggurat に）

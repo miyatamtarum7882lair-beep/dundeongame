@@ -7,7 +7,7 @@ import { EnemyPhase } from '../../battle/enemyPhase.js';
 
 /** 敵の番と、敵の歩き方 */
 export const enemyMoveMethods = {
-  /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、主人公が中にいるあいだ、外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない */
+  /** その子が、踏み出してはいけないマスか：蜜室の持ち主は、自分からは外へ出ない（2026-12-30）・水の都の岸の子は、水を渡らない */
   leashBlocked(unit, x, y) {
     return unit?.kind === 'enemy' && (Boolean(this.map?.domains && this.combat?.domainLeash?.(unit, x, y)) || Boolean(unit.shore && this.combat?.shoreLeash?.(unit, x, y)));
   },

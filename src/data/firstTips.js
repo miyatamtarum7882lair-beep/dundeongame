@@ -63,7 +63,7 @@ export const FIRST_TIPS = [
   },
   {
     id: 'domain', where: 'run', topic: 'domain', title: 'その子の蜜室',
-    text: () => ['中では、その子がずっと強い。外へ逃げてもいい。', 'その子が外へ出るか、倒すと、消える。'],
+    text: () => ['中では、その子がずっと強い。外へ逃げてもいい。', 'その子を倒すか、技で外へ押し出すと、消える。'],
     when: (s) => s.inDomain, sec: 16
   },
   {

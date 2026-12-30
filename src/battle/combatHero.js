@@ -181,7 +181,7 @@ export const heroMethods = {
       mul = d <= 1 ? Math.min(1, W.nearMul + rel.nearMulAdd) : d >= W.farFrom ? W.farMul : 1;
     }
     const top = attackPower(this.save, B) * mul * (1 - cut) * relicMul * this.eco.attackMul() * this.buffs.mult('damage')
-      * damageTakenMul(this, u) * this.charmBurnMul(u) * (this.heroGimmickAttackMul?.() ?? 1);
+      * damageTakenMul(this, u) * this.charmBurnMul(u) * (this.heroGimmickAttackMul?.() ?? 1) * (this.exp.map?.domains ? this.domainGuard(u) : 1);
     const max = Math.max(1, Math.round(top));
     const min = Math.max(1, Math.round(top * B.weapons.rollMin));
     return { min, max, kill: min >= u.hp };
@@ -200,7 +200,7 @@ export const heroMethods = {
       u.setDir?.(-dx, -dy);
       moved += 1;
     }
-    if (moved) this.bonds?.interrupt?.(u);
+    if (moved) { this.bonds?.interrupt?.(u); this.domainShoved(u); }
     return moved;
   },
 

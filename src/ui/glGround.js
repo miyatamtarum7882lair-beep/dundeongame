@@ -20,12 +20,22 @@ uniform float uTop;        // 床を描く、いちばん上の行（遠くの�
 uniform vec4 uCam;         // SX, SY, F, H + th
 uniform vec4 uCam2;        // a, b, tx, ty
 uniform float uD;
+uniform sampler2D uRows;   // 段々の地面（2026-12-30）：画面の 1 行ごとの [奥行き, 絵の y]。上の行から
+uniform float uLand;       // 1：段々の地面
 out vec4 outColor;
 void main() {
   float sx = gl_FragCoord.x / uScale;
   float sy = uLH - gl_FragCoord.y / uScale;
   if (sy < uTop) discard;
   float u = (sx - uCam.x) / uCam.z;
+  if (uLand > 0.5) {   // 高さは行だけで決まるので、同じ画面の行は、どこも同じ奥行き
+    vec2 r = texelFetch(uRows, ivec2(0, int(floor(sy * uScale))), 0).xy;
+    if (r.x <= 0.0) discard;
+    vec2 lc = (vec2(uCam2.z + u * r.x, r.y) - uOrigin) * uK / uTexSize;
+    if (lc.x < 0.0 || lc.y < 0.0 || lc.x > 1.0 || lc.y > 1.0) discard;
+    outColor = texture(uTex, lc);
+    return;
+  }
   float w = -(sy - uCam.y) / uCam.z;
   float a = uCam2.x;
   float b = uCam2.y;
@@ -43,7 +53,7 @@ void main() {
 import { gpuResetNow } from './gpuReset.js';
 import { makeGlCanvas, pasteGl } from './glCanvas.js';
 
-const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0, still: null, aniso: undefined };
+const S = { gl: null, cv: null, prog: null, tex: null, loc: null, failed: false, lost: false, texW: 0, texH: 0, still: null, aniso: undefined, rows: null, rowsN: 0, rowsBuf: null };
 
 function init() {
   if (S.gl || S.failed || S.lost) return Boolean(S.gl);
@@ -78,10 +88,11 @@ function init() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     const loc = {};
-    for (const n of ['uTex', 'uTexSize', 'uOrigin', 'uK', 'uScale', 'uLH', 'uTop', 'uCam', 'uCam2', 'uD']) loc[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uTex', 'uTexSize', 'uOrigin', 'uK', 'uScale', 'uLH', 'uTop', 'uCam', 'uCam2', 'uD', 'uRows', 'uLand']) loc[n] = gl.getUniformLocation(prog, n);
     gl.uniform1i(loc.uTex, 0);
+    gl.uniform1i(loc.uRows, 1);
     cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); S.lost = true; S.gl = null; });
-    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; S.still = null; gpuResetNow('webgl ground'); });
+    cv.addEventListener('webglcontextrestored', () => { S.lost = false; S.cv = null; S.texW = S.texH = 0; S.still = null; S.rows = null; S.rowsN = 0; gpuResetNow('webgl ground'); });
     Object.assign(S, { gl, cv, prog, tex, loc });
     return true;
   } catch (err) {
@@ -89,6 +100,27 @@ function init() {
     S.failed = true;
     return false;
   }
+}
+
+/** 段々の地面の表（画面の 1 行ごとの [奥行き, 絵の y]）を、GPU へ送る */
+function sendRows(gl, persp, H, scale) {
+  if (!S.rows) {
+    S.rows = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, S.rows);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    S.rowsN = 0;
+  }
+  if (!S.rowsBuf || S.rowsBuf.length < H * 2) S.rowsBuf = new Float32Array(Math.ceil(H * 1.15) * 2);
+  persp.landRows(H, scale, S.rowsBuf);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, S.rows);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const n = S.rowsBuf.length / 2;
+  if (S.rowsN === n) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, n, gl.RG, gl.FLOAT, S.rowsBuf);
+  else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, n, 0, gl.RG, gl.FLOAT, S.rowsBuf); S.rowsN = n; }
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.activeTexture(gl.TEXTURE0);
 }
 
 /** 変わらない絵は、縮めた絵を作って、遠くをなめらかに。毎コマ変わる絵は、これまでどおり */
@@ -141,6 +173,8 @@ export function glProjectGround(persp, g, src, ox, oy, k, lw, lh, still = null) 
   gl.uniform4f(loc.uCam, persp.SX, persp.SY, persp.F, persp.H + (persp.th ?? 0));
   gl.uniform4f(loc.uCam2, persp.a, persp.b, persp.tx, persp.ty);
   gl.uniform1f(loc.uD, persp.D);
+  gl.uniform1f(loc.uLand, persp.land ? 1 : 0);
+  if (persp.land) sendRows(gl, persp, H, scale);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   pasteGl(g, cv, 0, cv.height - H, W, H, 0, 0, lw, lh);
   return true;

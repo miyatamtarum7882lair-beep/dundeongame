@@ -56,7 +56,8 @@ export const domainMultiMethods = {
       if (bloom) { this.domainNext = bloom; return; }
       if (this.liveDomains().length || (map.domainRest ?? -Infinity) > turn) return;
       const list = units.filter((e) => !e.shore && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.openRange && this.domainFree(e) && this.domainPlan(e)).sort(byPower);
-      if (list.length && Math.random() < C.chance) this.domainNext = { id: list[0].id, kind: 'domain', plan: this.domainPlan(list[0]) };
+      const again = list.find((e) => e.domainAgain), e = again ?? list[0];   // 逃げられて、たたんだ子：追いつけば、かならず
+      if (e && (again || Math.random() < C.chance)) this.domainNext = { id: e.id, kind: 'domain', plan: this.domainPlan(e) };
       return;
     }
     if (z.met || turn - z.born < C.guest.wait) return;
@@ -106,7 +107,12 @@ export const domainMultiMethods = {
     }
     if (this.bound || this.solo) return null;
     if (intent.kind === 'domain') {
-      if (!this.canOpenDomain(e) || intent.area.map !== this.exp.map || chebyshev(intent.area.cx, intent.area.cy, e.tx, e.ty) > intent.area.r) return this.closeOrIdle(e, dist);
+      const { hero } = this.exp, A = intent.area;
+      if (!this.canOpenDomain(e) || A.map !== this.exp.map || chebyshev(A.cx, A.cy, e.tx, e.ty) > A.r) return this.closeOrIdle(e, dist);
+      if (chebyshev(A.cx, A.cy, hero.tx, hero.ty) > A.r) {   // 主人公が、もう中にいない：開かない（だれも入らない蜜室は、開かない）。休みも置かない
+        this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'あれ、来ないの？', color: this.theme(e).main, size: 18, life: 1.3 });
+        return e.shore ? null : this.closeOrIdle(e, dist);
+      }
       e.domainPromise = intent.area;
       e.intent = { ...intent, casting: true };
       this.useSkill(e, domainSkillOf(e.speciesId), {});
@@ -159,7 +165,7 @@ export const domainMultiMethods = {
     this.domainUnpatch(g.id);
     if (u) u.domainCd = (this.exp.turnCount ?? 0) + cfg(this).cooldown;
     domainPartFx(this, z, g);
-    this.emit('log', 'girlNote', { text: `重なっていた蜜室「${g.name}」が消えた${why === 'left' ? `（${u?.name ?? 'その子'}が、外へ出た）` : ''}` });
+    this.emit('log', 'girlNote', { text: `重なっていた蜜室「${g.name}」が消えた${why === 'left' ? `（${u?.name ?? 'その子'}を、外へ押し出した）` : ''}` });
   },
 
   // ---------------- 奪い合い ----------------

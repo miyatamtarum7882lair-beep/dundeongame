@@ -8,6 +8,7 @@ import { decoHeart } from '../drawKit.js';
 import { box, fade } from '../relief/paintKit.js';
 import { bankOf, decoOf, floorOf, waterOf } from './where.js';
 import { stillCell } from './water.js';
+import { paintCascade, paintSpout, stepRow } from './steps.js';
 
 export const BANK = 17;   // 奥の岸の、見える面の高さ（px）
 const N4 = [[0, -1], [0, 1], [-1, 0], [1, 0]], N8 = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
@@ -150,12 +151,14 @@ export function paintLagoonWater(g, m, T, x, y) {
   g.translate(px, py);
   mirrorLamp(g, T, lampAt(m, x, y - 1) || (lampAt(m, x, y) ? lampAt(m, x, y) : 0), lampAt(m, x, y - 2));
   g.restore();
-  drift(g, T, x, y, code);
+  const fall = stepRow(m, y);   // 石段の行：段々の滝（2026-12-30）
+  if (fall) paintCascade(g, T, x, y); else drift(g, T, x, y, code);
   if (code) {
     const K = (dx, dy) => bankOf(m, x + dx, y + dy), k = N4.map(([a, b]) => K(a, b));
     const cs = [[-1, -1, 0, 2], [1, -1, 0, 3], [-1, 1, 1, 2], [1, 1, 1, 3]].map(([dx, dy, a, b]) => (k[a] || k[b] ? 0 : K(dx, dy)));
     const v = Math.floor(hash(x, y, 24) * 5);
     if (k.some((q) => q && q !== 4) || cs.some((q) => q === 1 || q === 2)) g.drawImage(art(`lagoon:bank:${T}:${v}:${k.join('')}:${cs.join('')}`, T, T, (cg) => paintBank(cg, T, k, cs, v)), px, py);
+    if (fall && k[0] === 1) paintSpout(g, T, x, y, BANK);
   }
   paintLeaves(g, m, T, x, y);
 }

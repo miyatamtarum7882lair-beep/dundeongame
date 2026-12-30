@@ -5,6 +5,7 @@ import { drawRiteMinimap } from './npcRiteMarks.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { DOM, domainAt, domainKind } from '../dungeon/domainGround.js';
+import { stepRow } from './landProfile.js';
 
 /** 水の都（2026-12-30）：水のマス・渡れる所（橋・睡蓮の葉・花の道）の色 [見えている, 見た] */
 const WATER = new Set([DECO.LAKE, DECO.FLOATLAMP, DECO.BOAT]);
@@ -25,13 +26,14 @@ function tileLayer(exp, s) {
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
   for (let y = 0; y < map.h; y++) {
+    const steps = stepRow(map, y);   // 水の都の石段の行：段・滝が分かるように、明るい横しま（2026-12-30）
     for (let x = 0; x < map.w; x++) {
       const i = y * map.w + x;
       if (!map.explored[i]) continue;
       const t = map.tiles[i];
       const seen = map.visible[i] === 1;
       if (t === TILE.WALL && WATER.has(map.deco[i]) && map.district?.lagoon) {   // 水の都：水路は、島の形が分かるように、水の色で（2026-12-30）
-        g.fillStyle = seen ? '#3f4f9c' : '#303b78';
+        g.fillStyle = steps ? (seen ? '#7d94dc' : '#5c6ca8') : seen ? '#3f4f9c' : '#303b78';
       } else if (t === TILE.WALL) {
         if (!map.edge[i]) continue;
         g.fillStyle = seen ? '#6a5a98' : '#4a4170';
@@ -39,13 +41,14 @@ function tileLayer(exp, s) {
         g.fillStyle = '#ffd36b';
       } else {
         const hh = map.height?.[i] ?? 0;
-        if (map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER) g.fillStyle = seen ? '#f0e6ff' : '#c4b8e4';   // 段・梯子：明るく（2026-12-18）
+        if (steps || map.deco[i] === DECO.STEPS || map.deco[i] === DECO.LADDER) g.fillStyle = seen ? '#f0e6ff' : '#c4b8e4';   // 段・梯子：明るく（2026-12-18）
         else if (ROAD[map.deco[i]] && map.district?.lagoon) g.fillStyle = ROAD[map.deco[i]][seen ? 0 : 1];   // 橋・花の道：渡れる所
         else if (hh < 0 && map.under) g.fillStyle = seen ? '#7d86c4' : '#5c6496';   // 地下：青く暗く
         else if (hh >= 3) g.fillStyle = seen ? '#ddd4ff' : '#aaa0d0';   // 塔・高台の上：明るく
         else g.fillStyle = seen ? '#b9b0e0' : '#8f86b8';
       }
       g.fillRect(x * s, y * s, s, s);
+      if (steps && s > 2) { g.fillStyle = 'rgba(52,40,96,0.55)'; g.fillRect(x * s, y * s + Math.floor(s / 2), s, 1); g.fillRect(x * s, (y + 1) * s - 1, s, 1); }
       const zone = map.domains ? domainAt(map, x, y) : null;   // 女の子の蜜室（2026-12-30）：その子の色に
       if (zone && domainKind(zone, x, y) !== DOM.NONE) { g.save(); g.globalAlpha = t === TILE.WALL ? 0.5 : 0.75; g.fillStyle = zone.color; g.fillRect(x * s, y * s, s, s); g.restore(); }
       if (map.columns?.has(i)) { g.fillStyle = seen ? '#6a5a98' : '#4a4170'; const p = Math.max(1, Math.round(s * 0.2)); g.fillRect(x * s + p, y * s + p, s - p * 2, s - p * 2); }   // 柱：床の中の、小さな四角（2026-12-28）

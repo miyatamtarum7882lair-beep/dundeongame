@@ -152,7 +152,7 @@ function waterLight(g, A, { map, xa, xb, ya, yb, T, time, orb, scaleAt, cx, sx }
   g.beginPath();
   for (let k = 0; k < cells.length; k += 2) g.rect(cells[k] * T, cells[k + 1] * T, T, T);
   if (map.district?.lagoon) for (let y = ya; y <= yb; y++) for (let x = xa, x0 = null; x <= xb + 1; x++) {   // 水の都：まだ見ていない所・地図の外も、つづきの水（ここだけ空を映さないと、四角い段に見える）
-    const far = x <= xb && (x < 0 || y < 0 || x >= map.w || y >= map.h || !map.explored[y * map.w + x]);
+    const far = x <= xb && (x <= 0 || y <= 0 || x >= map.w - 1 || y >= map.h - 1 || !map.explored[y * map.w + x]);   // いちばん外の 1 マスは、何も置いていない水
     if (far) x0 ??= x; else if (x0 !== null) { g.rect(x0 * T, y * T, (x - x0) * T, T); x0 = null; }
   }
   g.fill();

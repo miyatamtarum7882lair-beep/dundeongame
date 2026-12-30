@@ -29,6 +29,8 @@ function opened(a, b) {
   const t = pair(a, b);
   t.z = t.c.girlDomainOpen(t.e);
   assert.ok(t.z, `${a}：開けない`);
+  if (Math.max(Math.abs(t.f.tx - t.z.cx), Math.abs(t.f.ty - t.z.cy)) > t.z.r) t.f.moveTo(...[[0, 2], [1, 2], [-1, 2], [0, -2]].map(([x, y]) => [t.z.cx + x, t.z.cy + y]).find(([x, y]) => t.map.isWalkable(x, y) && !t.exp.unitAt(x, y)));   // 5×5 で開く子：中に入れる
+  t.exp.refresh();
   t.exp.turnCount += G.guest.wait;
   return t;
 }
@@ -77,15 +79,17 @@ assert.ok(mates && foes, `仲よしの組と、そうでない組がある`);
   assert.equal(webFieldOf(c.p, b), G.webBoost, '重ねた子も、強くなる');
   assert.ok(t.exp.leashBlocked(t.f, z.cx - z.r - 1, z.cy), '重ねた子も、外へは出ない');
   assert.equal(plan(t).length, 0, '重ねるのは、1 つの蜜室に 1 回だけ');
-  // 重ねた子だけが、抜ける
-  t.f.moveTo(1, t.cx);
+  // 重ねた子だけが、押し出される
+  t.f.moveTo(z.cx + z.r + 1, t.cx);
+  t.c.domainShoved(t.f);
   t.exp.refresh();
   assert.ok(z.live && z.guest.end != null && !c.domainOf(t.f), '蜜室は残る');
   assert.deepEqual(z.traits, own, '効き目は、もとの子の分だけに');
   assert.equal(webFieldOf(c.p, b), null);
   assert.equal(t.exp.terrain.filter((x) => x.kind === 'domain').length, 1);
-  // 持ち主が抜けると、ぜんぶ消える
+  // 持ち主が押し出されると、ぜんぶ消える
   t.e.moveTo(z.cx - z.r - 1, t.cx);
+  t.c.domainShoved(t.e);
   t.exp.refresh();
   assert.ok(!z.live && webFieldOf(c.p, a) == null);
   assert.deepEqual(snap(t.map), t.before, 'もとの地図');
@@ -146,6 +150,7 @@ for (const guest of ['casinoBunny', 'glassSaint', 'gooGirl']) {
   }
   assert.ok(!z.traits.includes('swell') && !c.domainResize(z, 2), '重ねても、広がらない');
   t.f.moveTo(1, t.cx);
+  c.domainShoved(t.f);
   t.exp.refresh();
   assert.ok(z.live && !z.dice && deep() === 0, '抜けると、その子の分は消える');
   c.girlDomainDrop();
@@ -185,7 +190,8 @@ for (const [a, b] of [['gooGirl', 'jitoMaid'], ['jitoMaid', 'gooGirl']]) {
     const t = pair(...foes);
     t.f.level = 5; t.e.level = 90;
     assert.deepEqual(plan(t).map((u) => u.id), [t.e.id]);
-    t.hero.moveTo(t.cx - 3, t.cx - 3);
+    const A = t.e.intent.area;   // 主人公は、光るマスの中にいるまま、離れる
+    t.hero.moveTo(...[[-1, -1], [-1, 1], [0, -1], [1, -1]].map(([x, y]) => [A.cx + x, A.cy + y]).find(([x, y]) => t.map.isWalkable(x, y) && !t.exp.unitAt(x, y)));
     if (stun) t.e.stunTurns = 1;
     t.exp.actEnemy(t.e, false);
     for (let i = 0; i < 400 && t.c.director.busy(); i++) t.c.director.update(0.05);

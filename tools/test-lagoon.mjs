@@ -19,7 +19,6 @@ import { BGM_SONGS } from '../src/data/bgmSongs.js';
 import { AMBIENCE } from '../src/data/ambience.js';
 import { MAP_ENTERS } from '../src/data/entrances.js';
 import { columnPlanOf } from '../src/data/columns.js';
-import { reliefDressOf } from '../src/data/reliefDress.js';
 import { wallTrimOf } from '../src/ui/relief/wallTrim.js';
 import { furnOf } from '../src/ui/district3d.js';
 import { isLagoon, lagoonWallH, LAGOON_FURN, LAGOON_WATER } from '../src/ui/lagoon3d.js';
@@ -51,7 +50,6 @@ for (const t of ALL) {
   assert.ok(columnPlanOf('lagoon', t), `${t}：柱`);
 }
 for (const t of ['canalRow', 'glassHouse', 'moonPalace']) assert.ok(wallTrimOf(t) && lagoonWallH(t, 1) > 100, `${t}：軒と、壁の高さ`);
-assert.ok(reliefDressOf('city:fountainCourt'), '噴水の宮：段の仕上げ');
 for (const d of Object.keys(LAGOON_FURN)) assert.ok(furnOf(Number(d)), `${d}：置き物の形`);
 
 // ---- 区画の作り ----

@@ -8,6 +8,7 @@
 import { TILE, DECO } from './tiles.js';
 import { levelAt, stairAt } from './levels.js';
 import { chebyshev } from './gridMath.js';
+import { flatRows } from './landRows.js';
 
 /** 蜜室の中のマスの印（zone.kinds）。NONE は、もとのまま残した所 */
 export const DOM = { NONE: 0, FLOOR: 1, OPENED: 2, WALL: 3, PROP: 4 };
@@ -60,13 +61,14 @@ export function surveyDomain(map, cx, cy, r, from) {
 
 /**
  * いちばん広く開けるまん中を選ぶ（その子のまわり 2 マスまで。その子と主人公は、中に入れる）。せまければ null
- * @param {{ x, y }} from その子 @param {{ x, y }} hero 主人公
+ *   段々の地面（水の都）では、石段にかからない所だけ：1 つの蜜室は、ぜんぶ同じ高さ
+ * @param {{ x, y }} from その子 @param {{ x, y }} hero 主人公 @param deep 主人公を、まん中からこのマス数より内側に入れる（ふちに置くと、1 歩で出られてしまう）
  */
-export function planDomain(map, from, hero, { r = 4, minFloor = 30 } = {}) {
+export function planDomain(map, from, hero, { r = 4, minFloor = 30, deep = r } = {}) {
   let best = null, top = -Infinity;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const cx = from.x + dx, cy = from.y + dy;
-    if (hero && chebyshev(cx, cy, hero.x, hero.y) > r) continue;
+    if ((hero && chebyshev(cx, cy, hero.x, hero.y) > deep) || !flatRows(map, cy - r, cy + r)) continue;
     if ((map.domains ?? []).some((z) => z.live && chebyshev(z.cx, z.cy, cx, cy) <= z.r + r + 1)) continue;   // 蜜室どうしは、重ならない
     const s = surveyDomain(map, cx, cy, r, from);
     const score = s ? s.floor - 2 * Math.max(Math.abs(dx), Math.abs(dy)) : -Infinity;

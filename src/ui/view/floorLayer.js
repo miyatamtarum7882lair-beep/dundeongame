@@ -94,7 +94,7 @@ export const floorLayerMethods = {
     gf.fillStyle = `rgb(${F.fogRgb.join(',')})`;
     gf.fillRect(0, 0, fc.width, fc.height);
     gf.setTransform(1, 0, 0, 1, -(bd.x0 + camX), -(bd.y0 + camYt));
-    if (skyOn && isLagoon(cityT)) lagoonFog(gf, bd.x0 + camX, bd.y0 + camYt, bd.x1 - bd.x0, bd.y1 - bd.y0);   // 水の都：見えていない所も、ずっと水
+    if (skyOn && isLagoon(cityT)) lagoonFog(gf, bd.x0 + camX, bd.y0 + camYt, bd.x1 - bd.x0, bd.y1 - bd.y0, F.map, T);   // 水の都：見えていない所も、ずっと水
     else if (skyOn && city) fogTown(gf, isEast(cityT) ? 'old' : isAcademy(cityT) ? 'campus' : 'city', bd.x0 + camX, bd.y0 + camYt, bd.x1 - bd.x0, bd.y1 - bd.y0);   // まだ見ていない街並み（2026-12-24）：屋根の並びが、もやの中にうっすら
     if (garden) gardenFogFill(gf, bd, camX, camYt, T);   // 2026-12-08：城門前の暗い芝は、模様で 1 回に（前は 1 マスずつ 7 回。毎コマ 2500 回ほど塗っていた）
     return gf;

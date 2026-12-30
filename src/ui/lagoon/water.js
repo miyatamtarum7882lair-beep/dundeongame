@@ -7,6 +7,7 @@ import { art } from '../dungeonRealism.js';
 import { gpuCache } from '../gpuReset.js';
 import { hash } from '../cellHash.js';
 import { rectInset, shoreCode } from './shore.js';
+import { cascadeAnim, cascadeFog, stepRow } from './steps.js';
 
 const N = 256, PX = 2;   // 256 × 256 の点を、2 倍に
 export const WATER_TILE = N * PX;
@@ -63,10 +64,11 @@ function pattern(g, id, src) {
   return p;
 }
 /** まだ見ていない所：ずっと水（陸は、見えるまで描かない。ミニマップと同じ） */
-export function lagoonFog(g, x, y, w, h) {
+export function lagoonFog(g, x, y, w, h, map = null, T = 64) {
   if (typeof document === 'undefined') return;
   g.fillStyle = pattern(g, 'far', farWater());
   g.fillRect(x, y, w, h);
+  cascadeFog(g, map, T, x, x + w, y, y + h);
 }
 /** 止まった水 1 マス（世界の座標でつながる） */
 export function stillCell(g, T, x, y) {
@@ -79,10 +81,12 @@ export function stillCell(g, T, x, y) {
 /** さざ波：見えている水のマス cells（[x, y, x, y, …]）の上に。岸の石にはかけない */
 export function lagoonWaterAnim(g, map, cells, T, time) {
   if (!cells.length || typeof document === 'undefined') return;
+  const falls = [];
   g.save();
   g.beginPath();
   for (let k = 0; k < cells.length; k += 2) {
     const x = cells[k], y = cells[k + 1];
+    if (stepRow(map, y)) { falls.push(x, y); continue; }   // 石段の行は、滝（steps.js）
     let x1 = x;
     if (!shoreCode(map, x, y)) {   // 岸の無いマスは、横につないで 1 つの四角に
       while (k + 2 < cells.length && cells[k + 2] === x1 + 1 && cells[k + 3] === y && !shoreCode(map, x1 + 1, y)) { x1++; k += 2; }
@@ -96,4 +100,5 @@ export function lagoonWaterAnim(g, map, cells, T, time) {
     g.fill();
   }
   g.restore();
+  cascadeAnim(g, falls, T, time);
 }

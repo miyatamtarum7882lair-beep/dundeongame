@@ -1,5 +1,5 @@
 // File: tools/test-girl-domains.mjs
-// 女の子の蜜室（2026-12-30。docs/girl-domains.md）：魔性の子だけが覚える・予告してから開く・9×9 のマップが変わる・もとに戻る・出たら消える・中で強くなる
+// 女の子の蜜室（2026-12-30。docs/girl-domains.md）：魔性の子だけが覚える・予告してから開く・主人公が内側にいるときだけ開く・9×9 のマップが変わる・もとに戻る・誘い出しても消えない・押し出すと消える・中で強くなる
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -46,7 +46,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
     const size = c.domainSize(id);
     assert.equal(size.r, id === 'gooGirl' ? 2 : 4, 'ふつうは 9×9・広がる子は 5×5 から');
     assert.ok(it.label.includes(girlDomainOf(id).name) && A.r === size.r && A.kinds.length === (2 * size.r + 1) ** 2, '名前と、開く範囲');
-    assert.ok(chebyshev(A.cx, A.cy, t.hero.tx, t.hero.ty) <= A.r && !t.map.domains, '予告のあいだは、まだ変わらない');
+    assert.ok(chebyshev(A.cx, A.cy, t.hero.tx, t.hero.ty) <= Math.max(1, A.r - G.inset) && !t.map.domains, '主人公は、ふちより内側。予告のあいだは、まだ変わらない');
     // 叩かれると、ほどける
     e.intentBroken = true;
     assert.equal(c.resolveDomainIntent(e, it, 2), null);
@@ -54,10 +54,17 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
     e.intentBroken = false;
     t.exp.turnCount += G.broken;
     assert.ok(c.canOpenDomain(e), `${id}：しばらくすると、また開ける`);
+    // 主人公が、光るマスの外へ出てしまった：開かない。休みは無いので、追いつけば、また予告する
+    const it1 = plan(), at = [t.hero.tx, t.hero.ty];
+    assert.equal(it1?.kind, 'domain');
+    t.hero.moveTo(2, t.cx);
+    c.resolveDomainIntent(e, it1, 9);
+    assert.ok(!t.map.domains?.some((z) => z.live) && !c.director.busy() && c.canOpenDomain(e), `${id}：だれも入らない蜜室は、開かない`);
+    t.hero.moveTo(...at);
     // 予告どおりの所に開く（その子が、少し動いていても）
     const it2 = plan();
     assert.equal(it2?.kind, 'domain');
-    t.hero.moveTo(t.cx - 2, t.cx);
+    if (chebyshev(it2.area.cx, it2.area.cy, t.cx - 2, t.cx) <= it2.area.r) t.hero.moveTo(t.cx - 2, t.cx);
     c.resolveDomainIntent(e, it2, 3);
     for (let i = 0; i < 400 && !c.domainOf(e); i++) c.director.update(0.05);
     const z = c.domainOf(e);
@@ -72,7 +79,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   assert.ok(!t.c.showTreeEvent || notes.some((x) => x.includes('覚えた') && x.includes(girlDomainOf('gooGirl').name)), '「蜜室を覚えた」');
 }
 
-// ---- 9×9 のマップが変わり、その子の外へ出ると、もとに戻る ----
+// ---- 9×9 のマップが変わり、その子を外へ押し出すと、もとに戻る ----
 {
   const t = room('stringSensei'), { map, c, exp } = t;
   awake(t);
@@ -98,10 +105,17 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   exp.refresh();
   assert.ok(z.live && webFieldOf(c.p, 'stringSensei') == null, '主人公が外なら、強くならない');
   assert.equal(c.girlUnitMul(t.e), t.e.girlBoost ?? 1);
-  // その子が外へ：消えて、もとの地図に戻る
+  // その子が、技で外へ飛び出した：消えない。ターンの終わりに、中へもどる
   t.e.moveTo(z.cx - z.r - 1, t.cx);
   exp.refresh();
-  assert.ok(!z.live && !c.domainOf(t.e), 'その子が外へ出たら、消える');
+  assert.ok(z.live && !z.ending && !c.domainOn(t.e), '外へ出ただけでは、消えない（効き目は、切れる）');
+  c.girlDomainTurn(t.e, false);
+  assert.ok(z.live && chebyshev(z.cx, z.cy, t.e.tx, t.e.ty) === z.r, '中へもどる');
+  // 主人公の技で、外へ押し出された：消えて、もとの地図に戻る
+  t.e.moveTo(z.cx - z.r, z.cy);
+  assert.equal(c.pushEnemy(t.e, -1, 0, 1), 1);
+  exp.refresh();
+  assert.ok(!z.live && !c.domainOf(t.e), '外へ押し出したら、消える');
   assert.deepEqual(snap(map), s0, 'もとの地図に戻った');
   assert.ok(!exp.terrain.some((x) => x.kind === 'domain'));
   assert.ok(!c.canOpenDomain(t.e), '閉じてから、しばらくは開けない');
@@ -132,7 +146,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   assert.equal(webFieldOf(c.p, 'thiefChan'), null);
 }
 
-// ---- 持ち主は、主人公が中にいるあいだ、外へ踏み出さない。外へ逃げられると、少し待ってから追ってくる（＝蜜室を捨てる） ----
+// ---- 誘い出しても、消せない：持ち主は、自分からは外へ踏み出さない。主人公が外なら、奥で手まねき・外からの攻撃は効きにくい。wait ターンで、たたんで追ってきて、すぐまた予告する ----
 {
   const t = room('thiefChan'), { c, exp } = t;
   awake(t);
@@ -141,14 +155,31 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   assert.ok(!exp.leashBlocked(t.e, z.cx, z.cy));
   t.hero.moveTo(2, t.cx);
   exp.refresh();
-  for (let i = 0; i < G.wait; i++) { assert.ok(c.girlDomainAct(t.e), '待つ'); assert.ok(exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy)); exp.turnCount += 1; }
-  assert.ok(!c.girlDomainAct(t.e) && z.leave, '待ちくたびれた');
-  assert.ok(!exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy), '追ってくる');
+  assert.ok(c.domainVeiled(t.e) && c.girlDefendMod(t.e)?.mul === G.veil, '外からは、効きにくい');
+  const say = [];
+  c.on('fx', (f) => { if (f.type === 'callout') say.push(f.text); });
+  c.domainHurt(t.e); c.domainHurt(t.e);
+  assert.equal(say.filter((x) => /効きにくい/.test(x)).length, 1, '1 回だけ知らせる');
+  for (let i = 0; i < G.wait; i++) { assert.ok(c.girlDomainAct(t.e), '待つ'); assert.ok(z.live && exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy)); exp.turnCount += 1; }
+  assert.ok(chebyshev(t.e.tx, t.e.ty, z.cx, z.cy) <= 1, '奥へ下がって、手まねき');
+  assert.ok(!c.girlDomainAct(t.e) && !z.live, '待ちくたびれて、たたむ');
+  assert.ok(!exp.leashBlocked(t.e, z.cx - z.r - 1, z.cy) && c.canOpenDomain(t.e), '追ってくる。休みは無い');
+  t.hero.moveTo(t.cx - 1, t.cx);
+  exp.refresh();
+  c.domainPlanStart();
+  assert.ok(always(() => { t.e.intent = null; c.planIntents(); return t.e.intent?.kind === 'domain'; }, 0.999), '追いつけば、かならず、また予告する');
+}
+{
+  const t = room('thiefChan'), { c, exp } = t;
+  awake(t);
+  const z = c.girlDomainOpen(t.e);
+  // 遠くまで行ってしまった（捕まえて運んだあとなど）：もどらずに、たたむ
   // 拘束のあいだは、地図を戻さない（戻すと、壁の中で捕まっていることになる）
   t.hero.moveTo(z.cx, z.cy);
   exp.refresh();
   c.bound = { binders: [] };
   t.e.moveTo(z.cx - z.r - 1, z.cy);
+  c.domainShoved(t.e);
   exp.refresh();
   assert.ok(z.live && z.ending && webFieldOf(c.p, 'thiefChan') == null, '拘束のあいだは、効き目だけ切れる');
   c.bound = null;

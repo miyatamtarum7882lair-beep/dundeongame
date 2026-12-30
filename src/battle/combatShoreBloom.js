@@ -1,9 +1,10 @@
 // File: src/battle/combatShoreBloom.js
 // Combat のメソッド群：水の都の「岸の子」と、花の近道（2026-12-30。docs/new-girls-3/water-city.md。数値は B.stages.lagoon.bloom）
 //   蜜室のしくみ（combatGirlDomain.js・combatDomainMulti.js）を、そのまま使う。岸の子だけ、ちがう所：
-//     ・覚えていなくても開ける。主人公が near マスまで近づくと、くじではなく、かならず予告（つぼみ）を出す：咲くかどうかを、待って試す場面を作らない
+//     ・覚えていなくても開ける。主人公が水ぎわ（花の咲く 9×9 マスの中）まで来ると、くじではなく、かならず予告（つぼみ）を出す：咲くかどうかを、待って試す場面を作らない
+//       それまでは、持ち場で手まねきするだけで、迎えに出ない（前は、4 マスまで近づくと咲いて、入らずに離れると、すぐ閉じていた）
 //     ・開く所は、水路のまん中（決まっている）。両岸にかかるので、花の床を通って、まっすぐ渡れる
-//     ・主人公が花を降りて wait ターンたつと、追わずに閉じる。水を渡っては来ない（自分の島と、咲いている花の上だけ）
+//     ・咲いた花は、主人公がその岸の近く（stay マス）にいるあいだ、ずっと待っている。向こう岸へ渡る・遠くへ行くと、wait ターンで、追わずに閉じる。水を渡っては来ない（自分の島と、咲いている花の上だけ）
 //     ・花が咲いているあいだに倒すと、水の上だった床は、橋として残る（domainGround.js の keepDomainGround）
 //     ・主人公が、よその島や橋にいるあいだは、持ち場で手まねきするだけ
 //   叩けば止まるのは、ほかの蜜室と同じ。止めると、近道も無くなる
@@ -39,13 +40,13 @@ export const shoreBloomMethods = {
     const C = this.bloomCfg();
     if (!C) return null;
     const { map, hero, units } = this.exp, turn = this.exp.turnCount ?? 0;
-    const near = units.filter((e) => e.shore && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.near && isleAt(map, hero.tx, hero.ty) === e.shore.isle && this.shoreReady(e, turn))
+    const r = this.B.girlDomain.r, near = units.filter((e) => e.shore && chebyshev(e.shore.cx, e.shore.cy, hero.tx, hero.ty) <= r && isleAt(map, hero.tx, hero.ty) === e.shore.isle && this.shoreReady(e, turn))
       .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty));
     for (const e of near) {
       // 前の花が、まだ開いている：主人公はもう降りているので、いま閉じる（次のつぼみを待たせない）
       const old = this.liveDomains();
       if (old.some((z) => !z.shore || inside(z, hero) || z.owner === e.id)) return null;
-      const plan = surveyDomain(map, e.shore.cx, e.shore.cy, this.B.girlDomain.r, { x: e.tx, y: e.ty });
+      const plan = surveyDomain(map, e.shore.cx, e.shore.cy, r, { x: e.tx, y: e.ty });
       if (!plan || plan.floor < this.B.girlDomain.minFloor) continue;
       for (const z of old) this.shoreFold(z);
       map.domainRest = Math.min(map.domainRest ?? -Infinity, turn);
@@ -53,7 +54,7 @@ export const shoreBloomMethods = {
     }
     return null;
   },
-  /** その子が、いま、つぼみを出せるか。気づいているかは見ない（近づけば、かならず咲く） */
+  /** その子が、いま、つぼみを出せるか。気づいているかは見ない（水ぎわまで来れば、かならず咲く） */
   shoreReady(e, turn = this.exp.turnCount ?? 0) {
     return e.hp > 0 && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= turn && chebyshev(e.tx, e.ty, e.shore.cx, e.shore.cy) <= this.B.girlDomain.r
       && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.npcHold && !e.bonding && !e.allyRub && !e.pendingSkill && !e.charging;
@@ -76,8 +77,10 @@ export const shoreBloomMethods = {
     if (this.domainOf(e)) return false;
     const at = isleAt(map, e.tx, e.ty);
     if (at !== S.isle && at !== 0) { e.shore = null; return false; }   // 押されたり、引き寄せられたりして、よその島に出た：ふつうの子になる
-    if (isleAt(map, hero.tx, hero.ty) === S.isle || chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1) return false;   // 同じ島：ふつうに寄ってくる
-    // 主人公は、水の向こうか橋の上：持ち場へもどって、手まねきする
+    // となりにいる・水ぎわまで来た（つぼみを叩いたあとなど）・遠くから叩かれた：同じ島なら、ふつうに寄ってくる
+    const home = isleAt(map, hero.tx, hero.ty) === S.isle, close = chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1;
+    if (close || (home && (e.hp < e.maxHp || chebyshev(S.cx, S.cy, hero.tx, hero.ty) <= this.B.girlDomain.r))) return false;
+    // まだ島の奥・水の向こう・橋の上：持ち場へもどって、手まねきする。迎えには出ない
     if (e.tx !== S.x || e.ty !== S.y) { this.exp.stepTowardTile?.(e, S.x, S.y); return true; }
     e.setDir?.(hero.tx - e.tx, hero.ty - e.ty);
     if (map.isVisible(e.tx, e.ty) && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 9 && !map.district.beckoned) {   // 階に 1 回
@@ -94,18 +97,20 @@ export const shoreBloomMethods = {
     z.rode = true;
     this.shoreSay(units.find((u) => u.id === z.owner), 'ride');
   },
-  /** ターンの終わりに 1 回（combatGirlDomain.girlDomainTurn から）：主人公が花の外にいるターンを数える。閉じたら true */
+  /** ターンの終わりに 1 回（combatGirlDomain.girlDomainTurn から）：主人公が、向こう岸へ渡った・遠くへ行ったターンを数える。閉じたら true */
   shoreTurn(z) {
-    const { hero } = this.exp, turn = this.exp.turnCount ?? 0;
-    if (inside(z, hero)) { z.outAt = null; return false; }
+    const { hero, map } = this.exp, turn = this.exp.turnCount ?? 0, e = this.exp.units.find((u) => u.id === z.owner);
+    const waits = isleAt(map, hero.tx, hero.ty) === e?.shore?.isle && chebyshev(z.cx, z.cy, hero.tx, hero.ty) <= (this.bloomCfg()?.stay ?? 10);   // まだ、その子の岸の近くにいる
+    if (inside(z, hero) || waits) { z.outAt = null; return false; }
     z.outAt ??= turn;
     if (turn - z.outAt < (this.bloomCfg()?.wait ?? 4) || this.bound || this.solo) return false;
     this.shoreFold(z);
     return true;
   },
-  /** 主人公が花の外にいるあいだの、岸の子の番：となりにいれば、ふつうに攻める。ほかは、見送る */
-  shoreWait(e, dist) {
-    if (dist <= 1 || isleAt(this.exp.map, this.exp.hero.tx, this.exp.hero.ty) === e.shore?.isle) return false;
+  /** 主人公が花の外にいるあいだの、岸の子の番：こちらの岸にいれば、花の奥から手まねき（combatGirlDomain.domainAwait）。渡ったあとは、見送る */
+  shoreWait(e, z, dist) {
+    if (dist <= 1) return false;
+    if (isleAt(this.exp.map, this.exp.hero.tx, this.exp.hero.ty) === e.shore?.isle) return this.domainAwait(e, z, dist);
     this.exp.faceHero?.(e);
     return true;
   },

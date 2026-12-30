@@ -118,6 +118,7 @@ export const tilePickMethods = {
     const hp = this.heroPos;
     const south = hp ? Math.round(hp.y) + (persp.near ?? 3) : map.h - 1;
     const tOf = (y) => (y * T - camYt - o.y) / d.y;   // 視線が、床の y の線（マス）を通る所
+    const up = (t) => o.h + d.h * t - persp.landAt(o.y + d.y * t);   // 視線の、地面からの高さ（段々の地面。2026-12-30）
     // 手前の行から：視線がその行を横切るあいだに、壁の箱（高さ H）に入るか
     for (let y = Math.min(map.h - 1, south); y > floor.ty && y >= 0; y--) {
       const t0 = Math.max(40, tOf(y + 1));   // 40：カメラのすぐ前は、描いていない
@@ -134,7 +135,7 @@ export const tilePickMethods = {
         const inAt = Math.abs(d.x) < 1e-6 ? t0 : Math.max(t0, (((step > 0 ? x : x + 1) * T) - camX - o.x) / d.x);
         const outAt = Math.abs(d.x) < 1e-6 ? t1 : Math.min(t1, (((step > 0 ? x + 1 : x) * T) - camX - o.x) / d.x);
         if (outAt < inAt) continue;
-        if (o.h + d.h * outAt > H || o.h + d.h * inAt < 0) continue;   // ずっと壁の上・もう床より下
+        if (up(outAt) > H || up(inAt) < 0) continue;   // ずっと壁の上・もう床より下
         if (meltAt(px, py, y, kindOf(y * map.w + x)) > 0.55) return { x, y };
       }
     }

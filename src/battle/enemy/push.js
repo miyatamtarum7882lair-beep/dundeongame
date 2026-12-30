@@ -149,7 +149,7 @@ export const enemyPushMethods = {
     const hero = this.exp.hero;
     const x = e.tx + Math.sign(e.tx - hero.tx);
     const y = e.ty + Math.sign(e.ty - hero.ty);
-    if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && climbOk(this.exp.map, e.tx, e.ty, x, y)) e.moveTo(x, y);   // 2026-12-12：段差の上へは、押し返せない
+    if (this.exp.map.isWalkable(x, y) && !this.exp.unitAt(x, y) && climbOk(this.exp.map, e.tx, e.ty, x, y)) { e.moveTo(x, y); this.domainShoved(e); }   // 2026-12-12：段差の上へは、押し返せない
     e.stunTurns = 1;
     this.emit('log', 'contestWin', { name: e.name });
     this.handleEvents(this.conditions.recordResist('hipPressure'), e, 'foxPushContest');

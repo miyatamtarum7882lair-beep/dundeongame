@@ -84,8 +84,8 @@ export const SYSTEMS = {
   // 直接は攻めない技（2026-12-29。data/indirectSkills.js・battle/combatIndirect.js）：使ったあと、この数のターンは、同じ技を選ばない（種類ごと）
   indirect: { cooldown: { clone: 3, swap: 3, barrier: 5, place: 4, call: 5, stance: 3, bless: 5 } },
   // 女の子の蜜室（2026-12-30。docs/girl-domains.md。battle/combatGirlDomain.js・dungeon/domainGround.js）：魔性になった子が、まわりのマップを自分の場所に変える
-  //   r：まん中からのマス（4 なら 9×9）・minFloor：床がこれより少ない所では開けない・openRange：主人公がこの近さに来ると予告する・chance：開ける子がいるとき、1 ターンに予告を出す確率
-  //   wait：主人公が外へ逃げたあと、中で待つターン・cooldown：閉じてから、その子がまた開けるまで・rest：だれの蜜室でも、消えてから、だれかが開くまで・broken：叩かれてほどけたあと・retry：せまくて開けなかったあと
+  //   r：まん中からのマス（4 なら 9×9）・minFloor：床がこれより少ない所では開けない・openRange：主人公がこの近さに来ると予告する・inset：開くとき、主人公がふちから何マス内側にいる所を選ぶか（ふちに置くと、1 歩で出られてしまう）・chance：開ける子がいるとき、1 ターンに予告を出す確率
+  //   wait：主人公が外へ逃げたあと、中で待つターン。すぎると、たたんで追ってくる（休みは無く、追いつけば、かならずまた予告する）・veil：外からの攻撃の通り方（中へ入らないと、まともに効かない）・back：技で外へ飛び出しても、ふちからこのマス数までなら、中へもどる・cooldown：外へ押し出されて（縮んで）消えてから、その子がまた開けるまで・rest：だれの蜜室でも、消えてから、だれかが開くまで・broken：叩かれてほどけたあと・retry：せまくて開けなかったあと
   //   webBoost：開いているウェブのノードを、さらに何周ぶん強くするか・power：吸う量の倍率・cooldownMul：分身・結界など、直接は攻めない技の間隔
   //   guest：ほかの魔性の子が、開いてから wait ターンたつと、毎ターン chance の確率で、重ねる（仲よし）か、奪い合う（ちがう子）。1 つの蜜室で 1 回
   //   clash：奪い合いの強さ＝レベル ×（残り HP。0 でも hpFloor）×（ウェブの周 1 つごとに lapMul）× ボス級 eliteMul。開いているほうは homeMul・luck：運のはば・stun：負けた子が動けないターン・sec：ぶつかり合う秒
@@ -93,7 +93,7 @@ export const SYSTEMS = {
   //     gather.max 1 ターンに集めるこぼれ・crowd 何ターンごとに r マスまで呼ぶか・中の子の倍率・heat.density 1 ターンの濃さ・dice.mul 開いたときに振る賽の目 1〜6 の、吸う量の倍率（power のかわり。消えるまで変わらない）
   //     swell：半径 from（5×5）で開き、こぼれるたびに 1 マスずつ to（11×11）まで広がる・叩かれると縮む。minFloor 開くのに要る床
   girlDomain: {
-    r: 4, minFloor: 40, openRange: 4, chance: 0.35, wait: 4, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 1.25, cooldownMul: 0.5,
+    r: 4, minFloor: 40, openRange: 4, inset: 2, chance: 0.35, wait: 5, veil: 0.4, back: 3, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 1.25, cooldownMul: 0.5,
     guest: { wait: 3, chance: 0.4 }, clash: { hpFloor: 0.4, lapMul: 0.15, eliteMul: 1.5, homeMul: 1.1, luck: 0.25, stun: 2, sec: 1.1 },
     traits: {
       mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.03 }, guard: { mul: 0.55 }, reach: { add: 2 }, hold: { mul: 1.35 },
