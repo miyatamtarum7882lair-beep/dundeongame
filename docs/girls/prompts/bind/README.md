@@ -13,32 +13,4 @@
 3. できた絵は `work/<ID>/<髪型>/<コマ>.png` に置いて、`npm run sprite -- build <ID>`。大きさは、1 コマが横 216×縦 324 ピクセル（2 コマの絵は 432×324）。64×96 などの小さい絵で届いたら、この大きさで描き直してもらう。
 4. `npm run check:sprites` で、足りないコマが減ったのを確かめて、`npm run bind-docs` を流す。
 
-## 3. 残り
-
-### stage4
-
-- [メイド長（headMaid）](headMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [生意気なネコメイド（brattyMaid）](brattyMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [濡れたメイド（wetMaid）](wetMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [たくし上げのメイド（skirtMaid）](skirtMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [マスクのシスター（maskedNun）](maskedNun.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ステンドグラスの聖女（glassSaint）](glassSaint.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [なつかせ上手のトレーナー（tamer）](tamer.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [パンストのお姉さん（hoseOnee）](hoseOnee.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ミルクのお姉さん（milkMama）](milkMama.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [秘書のサキュバス（secretarySucc）](secretarySucc.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ラバースーツの人形（latexDoll）](latexDoll.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [小生意気な天使（smugAngel）](smugAngel.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [ヴェールの踊り子（veilDancer）](veilDancer.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [もみくちゃの狐（bustFox）](bustFox.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [牡丹の狐（peonyFox）](peonyFox.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [千年の狐（oldFox）](oldFox.md)：bind_side・bind_down・bind_up・髪型 2 つ
-
-### east
-
-- [おあずけ札の仙女（sealNymph）](sealNymph.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [幻の九尾（yuFox）](yuFox.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [堕ちた聖騎士（fallenPaladin）](fallenPaladin.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [注射の小悪魔ナース（nurseImp）](nurseImp.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [お世話係のチャイナメイド（pandaMaid）](pandaMaid.md)：bind_side・bind_down・bind_up・髪型 2 つ
-- [金ビキニのギャル（goldBikini）](goldBikini.md)：bind_side・bind_down・bind_up・髪型 2 つ
+いま足りない拘束コマは、ありません。

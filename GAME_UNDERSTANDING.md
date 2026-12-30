@@ -44,8 +44,8 @@
 - `finalGirlDesigns.js`（最終ステージ23人＋`FINAL_WALK`）、`companionDesigns.js`（仲間）、`summonGirlDesigns.js`（召喚7人）、`eastGirlDesigns.js`（東洋6人）、`academyGirlDesigns.js`（学園23人）、`castDesigns.js`（主人公・男たち・行商ちゃん）、`characterDesigns.js`（hero＋描画規格 `canvasSpec`、`FEET_LINE_PCT=15`）
 
 共通スタイルと上書き層（`src/data/spriteStyle.js`）：
-- 共通の決まり文：`STYLE_BACKGROUND`（背景は単色マゼンタ #ff00ff）、`STYLE_PIXEL`（ドット均一・輪郭は暗色1ドット・陰影3段・24色以内など）、`BODY_GIRL`（約3.6頭身・頭28%・あご〜股1.5／股〜足1.1・顔幅＝頭高の約3/4・胸幅≈顔幅・ウエスト≈顔幅0.7・腰と尻＝顔幅1.2〜1.4倍・太もも1本≈顔幅1/2・服は体に沿わせる）、`HAIR_KEY`（髪は緑3色のみ、他に緑を使わない）、`NO_UNDRESS`、`EFFECT_NOTE`
-- 見本：`IDEAL_REFS`（skirtMaid／oldFox／tamer、`docs/girls/prompts/ideal/*.png`）、`IDEAL_CHART`（proportions.png）、`IDEAL_NOTE`
+- 共通の決まり文：`STYLE_BACKGROUND`（背景は単色マゼンタ #ff00ff）、`STYLE_PIXEL`（ドット均一・輪郭は暗色1ドット・陰影3段・24色以内など）、`BODY_GIRL`（約4頭身・頭25%・足の裏からの高さは くびれ55%／股45%／ひざ25%・顔幅＝頭高の約3/4・胸幅≈顔幅1.2・ウエスト≈顔幅0.85・腰と尻＝顔幅1.4〜1.6倍・太もも1本≈顔幅0.6・服は体に沿わせる）、`HAIR_KEY`（髪は緑3色のみ、他に緑を使わない）、`NO_UNDRESS`、`EFFECT_NOTE`
+- 見本：`IDEAL_REFS`（hoseOnee／tailMaw／whiteSucc、`docs/girls/prompts/ideal/*.png`。作り直しは `node tools/ideal-docs.mjs`）、`IDEAL_CHART`（proportions.png）、`IDEAL_NOTE`
 - 子ごとの見直し：`HAIR_REVISIONS`、`NARROW_SHOULDERS`、`TALL_PRONE`（縦長化しやすい子）＋`TALL_FIX`、`EMPHASIS`（チャームポイント強調文）
 - 部位別ポーズ表：`ATTACK_POSES[attr]`、`ATTACK_UP_POSES[attr]`、`SKILL_TELL_POSES[attr]`、`ATTACK_REVISIONS[id]`（打撃だった子の個別書き換え）、`HIP_POSES[id]`（お尻の子専用）、`PART_NAME`、`ATTACK_RULE(part)`、`STRIKE_RE`（打撃表現の検出）
 - 拘束用：`BIND_PLAIN_POSES[attr]`、`BIND_MOTION_RULE`、`BOUND_RULE`、`BIND_FACE`

@@ -31,8 +31,8 @@ const SCALE = 4;
 const T = B.tile;   // { size: 64, spriteW: 64, spriteH: 96, anchorX: 32, anchorY: 96 }
 const BG = { r: 40, g: 34, b: 48, alpha: 1 };
 // 絵柄の見本（仲間・それ以外）
-// 2026-12-11：女の子の見本は、理想の体つきの 3 人（docs/girls/prompts/ideal/。髪型つきのシート名で指定）
-const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: ['skirtMaid.a', 'oldFox.b', 'tamer.a'] };
+// 女の子の見本は、理想の体つきの子（src/data/spriteStyle.js の IDEAL_REFS。髪型つきのシート名）
+const STYLE_REFS = { companion: ['priest', 'mage', 'monk'], girl: IDEAL_REFS.map((r) => path.basename(r.sheet, '.png')) };
 // 向きの近いコマ（そのモーションを描くときに、いちばん参考になる確定済みのコマ）
 const NEAR = { bind_side: ['walk_side', 'attack_side'], bind_down: ['walk_down', 'attack_down'], bind_up: ['walk_up'], attack_side: ['walk_side'], attack_down: ['walk_down'], attack_up: ['walk_up'] };
 // 主人公の絵を添えるモーション（主人公が相手になるもの）と、そのときの主人公のコマ
@@ -280,7 +280,7 @@ export async function buildPack({ id, motionId, workDir, prompt, companion, targ
   const refIds = (companion ? STYLE_REFS.companion : STYLE_REFS.girl).filter((r) => r.split('.')[0] !== id);
   const styleFrames = await Promise.all(refIds.map((r) => refFrame(r.split('.')[0], sheetOf(r), 'idle')));
   if (await writeRow(path.join(out, '4-style.png'), styleFrames, 16, rowScale(styleFrames.find(Boolean)))) {
-    attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : `絵柄の見本（理想の体つきの女の子：${IDEAL_REFS.map((r) => r.name).join('・')}。リポジトリの ${IDEAL_CHART} にも、頭・あご・股・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）`]);
+    attach.push(['4-style.png', companion ? '絵柄の見本（今の仲間）。頭身・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる' : `絵柄の見本（理想の体つきの女の子：${IDEAL_REFS.map((r) => r.name).join('・')}。リポジトリの ${IDEAL_CHART} にも、頭・あご・くびれ・ひざ・足の裏の線つきで置いてある）。頭身・顔の大きさ・体つき・線の太さ・塗りの段数・ドットの大きさをそろえる（服・髪・顔はまねしない）`]);
   }
   const rules = [
     '■ プログラムの決まり（ずれると、ゲームの中でずれて見えます）',

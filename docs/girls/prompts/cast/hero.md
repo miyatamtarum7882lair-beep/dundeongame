@@ -5,7 +5,7 @@
 ## 使い方
 
 1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。
-   - 最初に待機（idle）を作る。頭身・体つきの見本はリポジトリの `docs/girls/prompts/ideal/`（`proportions.png`・`skirtMaid.png`・`oldFox.png`・`tamer.png`）。添付できるなら `proportions.png` を「絵柄の見本」として添付する。2 枚目からは、毎回その子の待機の絵を添付する。
+   - 最初に待機（idle）を作る。頭身・体つきの見本はリポジトリの `docs/girls/prompts/ideal/`（`proportions.png`・`hoseOnee.png`・`tailMaw.png`・`whiteSucc.png`）。添付できるなら `proportions.png` を「絵柄の見本」として添付する。2 枚目からは、毎回その子の待機の絵を添付する。
    - 保存先：`work/hero/<ファイル名>`
 3. 横に並べたコマが崩れたら、1 コマずつ（1 枚を横 216×縦 324 ピクセルで）頼み、`walk_side_1.png` `walk_side_2.png` …の名前で保存する。
 4. 絵の大きさは、**1 コマが横 216×縦 324 ピクセル**（2 コマなら 432×324、3 コマなら 648×324、4 コマなら 864×324）。64×96 などの小さい絵で届いたら、組み込まずに、この大きさで描き直してもらう（小さい絵を引きのばしても、細かさは戻らない）。
@@ -21,7 +21,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の「絵柄の見本」があれば、その絵と同じタッチ（輪郭線・陰影の段数・肌の色）で描く。見本のキャラの服・髪・目の描き方・頭の大きさはまねしないで、下の文と数字に合わせる。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -69,7 +69,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -117,7 +117,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -169,7 +169,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -220,7 +220,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -270,7 +270,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -320,7 +320,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -372,7 +372,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -420,7 +420,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -468,7 +468,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。
@@ -516,7 +516,7 @@
 - 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。
 - オリジナルキャラクター。既存の作品のキャラクターに似せない。
 - 添付の立ち姿のドット絵と、まったく同じキャラクター・同じ髪型・同じ目・同じ配色・同じドットの粗さ・同じ肩幅で描く。頭と顔の大きさは、下の【大きさ】の画素数に合わせる（添付の絵が数字とちがえば、顔立ちはそのままで、大きさだけ直す）。
-- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/skirtMaid.png、docs/girls/prompts/ideal/oldFox.png、docs/girls/prompts/ideal/tamer.png）。体つき・服・髪はまねしない。
+- 頭身の見本（リポジトリの中の絵。女の子だが、体の比率だけ合わせる。頭と顔の大きさは、下の【大きさ】の画素数のとおり）: docs/girls/prompts/ideal/proportions.png（docs/girls/prompts/ideal/hoseOnee.png、docs/girls/prompts/ideal/tailMaw.png、docs/girls/prompts/ideal/whiteSucc.png）。体つき・服・髪はまねしない。
 
 【背景】
 - 背景は単色のマゼンタ（#ff00ff）だけ。影・床・地面の線・模様・グラデーション・エフェクト・文字は描かない。

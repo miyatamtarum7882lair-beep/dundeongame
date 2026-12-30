@@ -99,7 +99,7 @@ async function main() {
     R.push('## 3. 残り', '');
     for (const g of [...new Set(rest.map((r) => r.group))]) R.push(`### ${g}`, '', ...rest.filter((r) => r.group === g).map((r) => r.text), '');
   }
-  if (!rows.length) R.push('いま足りない拘束コマは、ありません。', '');
+  if (!rows.length) { R.push('いま足りない拘束コマは、ありません。', ''); fs.rmSync(path.join(OUT, 'img'), { recursive: true, force: true }); }
   fs.writeFileSync(path.join(OUT, 'README.md'), R.join('\n'));
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`拘束コマの依頼文：${rows.length} 人ぶんを ${REL}/ に書き出しました`);

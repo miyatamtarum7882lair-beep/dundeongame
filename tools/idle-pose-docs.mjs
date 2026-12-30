@@ -162,7 +162,7 @@ function redrawDoc(id, one, two) {
     `| now.png（描き直す前の絵。${NOW_ROW}） |`, '|---|', `| ![now.png](img/${id}/now.png) |`, '',
     `## 1. ${TITLE.idle} → \`idle.png\``, '', '```', spritePrompt(id, 'idle'), '', '■ 添付する画像（この順に、全部添付してください）',
     `1. now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。左端が、ポーズの基準。2〜4 番目（正面・横・背面）は、服の形の見本`,
-    `2. proportions.png（リポジトリの ${S.IDEAL_CHART}）：絵柄と体つきの見本（別の人物が 3 人）`,
+    `2. proportions.png（リポジトリの ${S.IDEAL_CHART}）：絵柄と体つきの見本（別の人物が ${S.IDEAL_REFS.length} 人）`,
     ...(kind === 'fallen' ? [`3. 堕ちる前の絵（リポジトリの ${REL}/img/${d.base}/now.png の左端）：同じ人物の、堕ちる前の姿。顔立ちと髪型を合わせる`] : []), '```', ''];
   POSE_SHEETS.forEach((mid, i) => L.push(`## ${i + 2}. ${TITLE[mid]} → \`${mid}.png\``, '', ...dirsTable(mid),
     '```', posePrompt(id, mid), '', '■ 添付する画像（この順に、3 枚とも添付してください）',

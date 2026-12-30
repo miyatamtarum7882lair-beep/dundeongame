@@ -54,7 +54,7 @@
 | [map-look.md](map-look.md) | マップの見た目（柱・登れる構造物・視界・天候と光まで） | 2026-12-29 |
 | [ui-rules.md](ui-rules.md) | 画面の決まり（名前・文は短く・比べる数値はグラフ・色・並べ方・部品） | 2026-12-29 |
 | [safe-room.md](safe-room.md) | セーフティルーム：マップの中の部屋はなくした。ボス戦の前に、小さな拠点のような部屋をこれから作る（決まったこと・残してあるもの・決めること） | 2026-12-30 |
-| [stage-select.md](stage-select.md) | ステージを自由に選び、過半数を抜けると淫魔城が開く案（まだ決まっていない）。変わる所と、決めること | 2026-12-30 |
+| [stage-select.md](stage-select.md) | ステージの選び方：通常ステージ 7 つを好きな順に。4 つ抜けると淫魔城の門が開く。画面では番号でなく名前で呼ぶ | 2026-12-30 |
 | [summon-girls/design.md](summon-girls/design.md) | 召喚の子 7 人（ボス級・召喚の器・召喚陣の罠・召喚の詠唱・深い階・耐性のしっぽ吸い） | 2026-12-12 |
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
@@ -65,7 +65,8 @@
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
 | [hair-eye-plan.md](hair-eye-plan.md) | 髪型・目・顔の大きさのそろえ方（組み込むとき、大きすぎる頭だけ縮める） | 2026-12-30 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
-| [girls/prompts/bind/README.md](girls/prompts/bind/README.md) | いま足りない拘束コマの依頼文と見本の絵（`npm run bind-docs` で作り直す） | 2026-12-23 |
+| [girls/prompts/remake/README.md](girls/prompts/remake/README.md) | 4 頭身に近づける描き直し 20 人の依頼文と見本の絵（`node tools/remake-docs.mjs` で作り直す） | 2026-12-30 |
+| [girls/prompts/bind/README.md](girls/prompts/bind/README.md) | 足りない拘束コマの依頼文（いまは 0 人。`npm run bind-docs` で作り直す） | 2026-12-23 |
 
 ## 案（確認用・まだ実装していないもの）
 
@@ -74,7 +75,7 @@
 | メモ | 中身 | 日付 |
 |---|---|---|
 | [new-girls-3/design.md](new-girls-3/design.md) | 追加の 15 人（蜜室使い）と、蜜室を主役にした新しいステージの 5 つの案（おすすめは「夢のパッチワーク」）。1 人ずつの性能・決めること | 2026-12-30 |
-| [new-girls-3/water-city.md](new-girls-3/water-city.md) | 「花ひらく水の都」（エクストラ 3。地図 7 枚は作った。15 人はまだ）：蜜室が水の上の近道になるしくみ・15 人の花とはたらきの案・作ったものと場所（10 章） | 2026-12-30 |
+| [new-girls-3/water-city.md](new-girls-3/water-city.md) | 「花ひらく水の都」（地図 7 枚は作った。15 人はまだ）：蜜室が水の上の近道になるしくみ・15 人の花とはたらきの案・作ったものと場所（10 章） | 2026-12-30 |
 | [new-systems-1201.md](new-systems-1201.md) | 戦闘のしくみを変える新しいシステム案 | 2026-12-01 |
 | [new-ideas-1130.md](new-ideas-1130.md) | 新しいアイデア集（3・4・8・14・47 は [tactics.md](tactics.md) で実装済み） | 2026-11-30 |
 | [girl-web-escalation.md](girl-web-escalation.md) | 女の子の技のテコ入れ：設計案 | 2026-11-30 |
