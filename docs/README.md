@@ -9,6 +9,7 @@
 |---|---|---|
 | [../AGENTS.md](../AGENTS.md) | どの AI にも共通の決まり（命令・してはいけないこと・分野ごとの決まり） | 2026-12-29 |
 | [teamwork.md](teamwork.md) | Codex・Claude Code・Muse・GPT で分けて進めるときの決まり（別の作業場所・分け方・頼み方） | 2026-12-29 |
+| [cheat-hero/README.md](cheat-hero/README.md) | **これから作る**：チート勇者の作り直し。Lv9999 とウェブ全部開放で始まり、レベルが体力の代わり。魔力・ゲージ・勇者のウェブ・雪辱ポイント・はじめから・結末・アイテム・音の 7 つの仕事（Codex 向け） | 2026-12-31 |
 | [rework-plan.md](rework-plan.md) | 作り直しの方針（敵の女の子・ドット絵・スキルウェブ・RP）。新しいチャットへの引き継ぎ | 2026-12-01 |
 | [webgl-plan.md](webgl-plan.md) | 描画を WebGL へ移す計画（絵は Canvas 2D、遠近の貼り付けだけ GPU） | 2026-12-04 |
 
