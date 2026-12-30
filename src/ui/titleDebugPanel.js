@@ -169,7 +169,7 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   sel.append(none);
   for (const s of STAGES.filter((x) => !x.planned)) {
     const grp = el('optgroup');
-    grp.label = `ステージ${s.no} ${s.name}`;
+    grp.label = s.name;
     for (const e of ENEMIES.filter((x) => (x.stage ?? 1) === s.no && B.dungeon.enemySpecies.includes(x.id) && !x.npcOnly)) {
       const o = el('option', e.name);
       o.value = e.id;

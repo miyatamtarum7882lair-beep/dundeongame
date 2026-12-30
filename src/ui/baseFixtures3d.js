@@ -37,18 +37,22 @@ const wob = (time, k = 1, f = 1.6) => Math.sin(time * f + k) ;
 // ---------------- 出立の広場 ----------------
 
 /**
- * 夢の門：白い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門は、星の蔦にふさがれて錠前（中は、眠った夜空）。抜けた門は、要石に金の星
- *   2026-12-11 軽く：動かない正面（柱の正面・アーチ・要石・番号・蔦・入口の中）は、門の状態ごとに 1 度だけ絵にして、正面の向きに合わせて貼る。
+ * 夢の門：白い石のアーチ。中に、ステージの色の夢が渦を巻く。入れない門（淫魔城）は、星の蔦にふさがれて錠前（中は、眠った夜空）。抜けた門は、要石に金の星
+ *   2026-12-11 軽く：動かない正面（柱の正面・アーチ・要石・蔦・入口の中）は、門の状態ごとに 1 度だけ絵にして、正面の向きに合わせて貼る。
  *   毎コマ描くのは、柱の上と横・石段・光・渦・ハート・星だけ
  */
 const GATE = { PW: 15, IN: 22, AH: 104 };
+/** 淫魔城の門の大きさ（ほかの門の何倍か）。アーチの石には、開くのに要る数のハートが並び、抜けたステージの数だけ灯る（2026-12-30） */
+export const FINAL_GATE_K = 1.4;
+const ROSE = { top: '#fbeaf4', front: '#e3c3da', side: '#b48bae', dark: '#86597f', light: '#ffffff' };   // 淫魔城の門：桃色がかった石
 const GATE_SC = 3;   // 絵の細かさ（正面の 1 単位 → 3 ピクセル）
 const gateCache = gpuCache(new Map());
 function gateFront(f) {
-  const key = `${f.open ? 1 : 0}|${f.cleared ? 1 : 0}|${f.color}|${f.no}`;
+  const key = `${f.open ? 1 : 0}|${f.cleared ? 1 : 0}|${f.color}|${f.final ? `${f.lit}/${f.need}` : ''}`;
   let c = gateCache.get(key);
   if (c) return c;
   const { PW, IN, AH } = GATE;
+  const ST = f.final ? ROSE : STONE;
   const R = IN + PW;
   const U0 = -R - 4, U1 = R + 4, H1 = AH + R + 8;
   const W = Math.ceil((U1 - U0) * GATE_SC), H = Math.ceil(H1 * GATE_SC) + 4;
@@ -60,11 +64,11 @@ function gateFront(f) {
   // 柱の正面（積んだ石）
   for (const sx of [-1, 1]) {
     const u0 = sx < 0 ? -R : IN, u1 = sx < 0 ? -IN : R;
-    vRect(g, V, u0, 0, u1, AH, STONE.front);
-    vRect(g, V, u0 + 3, 12, u1 - 3, AH - 10, '#dcd5ee');   // 彫りこんだ面
+    vRect(g, V, u0, 0, u1, AH, ST.front);
+    vRect(g, V, u0 + 3, 12, u1 - 3, AH - 10, f.final ? '#f0d8e8' : '#dcd5ee');   // 彫りこんだ面
     line(g, V(u0 + 3, 12), V(u0 + 3, AH - 10), 'rgba(110,100,160,0.55)', 1.2 * GATE_SC);
     line(g, V(u1 - 3, 12), V(u1 - 3, AH - 10), 'rgba(255,255,255,0.8)', 1.2 * GATE_SC);
-    for (const [h0, h1] of [[0, 8], [AH - 7, AH]]) { vRect(g, V, u0 - 2, h0, u1 + 2, h1, STONE.top); vRect(g, V, u0 - 2, h0 ? h0 - 2 : h1, u1 + 2, h0 ? h0 : h1 + 2, '#d8b25c'); }
+    for (const [h0, h1] of [[0, 8], [AH - 7, AH]]) { vRect(g, V, u0 - 2, h0, u1 + 2, h1, ST.top); vRect(g, V, u0 - 2, h0 ? h0 - 2 : h1, u1 + 2, h0 ? h0 : h1 + 2, '#d8b25c'); }
     line(g, V(u0 + 1, 2), V(u0 + 1, AH), 'rgba(255,255,255,0.6)', 1.5 * GATE_SC);
   }
   // 入口の中
@@ -84,7 +88,7 @@ function gateFront(f) {
     g.beginPath(); g.arc(p.x, p.y, (i % 5 ? 0.6 : 1.1) * GATE_SC, 0, TAU); g.fill();
   }
   if (!f.open) {   // 蔦：入口をふさぐ・錠前
-    for (let k = 0; k < 6; k++) {
+    for (let k = f.lit ?? 0; k < 6; k++) {   // 淫魔城の門は、ハートが灯るたびに、蔦が 1 本ずつほどける
       const u0 = -IN + 3 + k * 8;
       const pts = [];
       for (let i = 0; i <= 10; i++) { const h = (i / 10) * (AH + IN * 0.6); pts.push(V(u0 + Math.sin(i * 1.3 + k) * 5, h)); }
@@ -98,11 +102,19 @@ function gateFront(f) {
     }
     padlock(g, V(0, 52), '#e6c26a');
   }
-  // アーチ（くさび石）と要石・番号
-  archRing(g, V, IN, R, AH, STONE.front, STONE.top, true);
+  // アーチ（くさび石）と要石
+  archRing(g, V, IN, R, AH, ST.front, ST.top, true);
   { const gold = []; for (let i = 0; i <= 20; i++) { const an = Math.PI - (i / 20) * Math.PI; gold.push(V(Math.cos(an) * (IN + 1.5), AH + Math.sin(an) * (IN + 1.5))); } polyline(g, gold, '#d8b25c', 1.6 * GATE_SC); }
   poly(g, [V(-8, AH + IN - 4), V(8, AH + IN - 4), V(10, AH + R + 4), V(-10, AH + R + 4)], f.cleared ? '#f0cc70' : '#ffffff', '#c9a24e', GATE_SC);
-  label(g, V(0, AH + R - 2), String(f.no ?? ''), 12, f.cleared ? '#5a3a10' : '#4a3f7c', 'rgba(255,255,255,0.4)');
+  // 2026-12-30：番号はやめた（ステージは好きな順に選べる）。ふつうの門はハート・淫魔城は王冠（アーチの石のハートと、数えまちがえないように）
+  if (f.final) poly(g, [[-6, -5], [6, -5], [7.5, 5], [3.4, 0.5], [0, 7], [-3.4, 0.5], [-7.5, 5]].map(([u, h]) => V(u, AH + R - 6 + h)), f.cleared ? '#b4761c' : '#d8a63c', '#8a5a1c', GATE_SC * 0.7);
+  else heart(g, V(0, AH + R - 3), 5, f.cleared ? '#b4761c' : mix(col, '#5a2a6a', 0.25));
+  if (f.final) for (let i = 0; i < f.need; i++) {   // アーチの石のハート：抜けたステージの数だけ灯る
+    const an = Math.PI * (1 - (i + 0.5) / f.need), r = (IN + R) / 2, q = V(Math.cos(an) * r, AH + Math.sin(an) * r), on = i < f.lit;
+    if (on) airGlow(g, q, 11, '255,110,180', 0.55);
+    heart(g, q, 6.4, on ? '#ffffff' : '#86597f');
+    heart(g, q, 4.8, on ? '#ff4fa3' : '#5c3a5e');
+  }
   // 柱にからむ星の蔦と、桃色の花
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
@@ -121,17 +133,20 @@ function drawGate(g, G, f, T, time) {
   const c = f.color ?? '#ff9dcc';
   const rgb = hexRgb(c);
   const { PW, IN, AH } = GATE;
+  const ST = f.final ? ROSE : STONE;
+  const K = f.final ? FINAL_GATE_K : 1;
   const R = IN + PW;
   const yp = cy + 8;   // 手前の面
-  const V = vp(G, cx, yp);
+  const big = (V0) => (K === 1 ? V0 : (u, h) => { const p = V0(u * K, h * K); return { ...p, s: p.s * K }; });
+  const V = big(vp(G, cx, yp));
   // 足もとの石段と、こぼれる夢の光
-  if (f.open) groundGlow(g, G(cx, cy + 26, 0), 110, rgb, 0.3 + 0.05 * wob(time, cx));
-  boxRim(g, G, cx - 46, cy + 8, cx + 46, cy + 26, 0, 7, STONE.top, STONE.front, STONE.side, STONE.light);
+  if (f.open) groundGlow(g, G(cx, cy + 26, 0), 110 * K, rgb, 0.3 + 0.05 * wob(time, cx));
+  boxRim(g, G, cx - 46 * K, cy + 8, cx + 46 * K, cy + 26, 0, 7, ST.top, ST.front, ST.side, ST.light);
   // 奥のアーチ（厚み）と、柱の上・横（向きで変わるところ）
-  archRing(g, vp(G, cx, cy - 10), IN, R, AH, STONE.dark, null, false, 5);
+  archRing(g, big(vp(G, cx, cy - 10)), IN, R, AH, ST.dark, null, false, 5);
   for (const sx of [-1, 1]) {
     const u0 = sx < 0 ? -R : IN, u1 = sx < 0 ? -IN : R;
-    box(g, G, cx + u0, cy - 10, cx + u1, yp, 0, AH, STONE.top, null, STONE.side);
+    box(g, G, cx + u0 * K, cy - 10, cx + u1 * K, yp, 0, AH * K, ST.top, null, ST.side);
   }
   // 正面（覚えておいた絵を、正面の向きに合わせて貼る）
   const F = gateFront(f);

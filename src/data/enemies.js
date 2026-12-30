@@ -206,14 +206,14 @@ for (const [id, [name, attr, sourceAttrs]] of Object.entries(SUMMON_ENEMY)) {
 }
 
 // ---- 東洋の町の子 6 人（2026-12-15。docs/new-girls-2/design.md・data/eastGirls.js）----
-//   エクストラステージ「東洋の町」（ステージ 6）の子。生まれつきのエリートではない（エリートは、ふつうの子と同じ割合）
+//   ステージ「東洋の町」（ステージ 6）の子。生まれつきのエリートではない（エリートは、ふつうの子と同じ割合）
 for (const [id, [name, attr, sourceAttrs]] of Object.entries(EAST_ENEMY)) {
   const s = stage5Skills(id);
   ENEMIES.push({ id, name, attr, sourceAttrs, stage: 6, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill });
 }
 
 // ---- サキュバス学園の子（2026-12-18。docs/academy/design.md・data/academyGirls.js）----
-//   2 つめのエクストラステージ「サキュバス学園」（ステージ 7）の子。ステージは、まだ無い（いまは、技の回想・模擬戦から）。生まれつきのエリートではない
+//   ステージ「サキュバス学園」（ステージ 7）の子。ステージは、まだ無い（いまは、技の回想・模擬戦から）。生まれつきのエリートではない
 //   ボスは、胸の天秤の生徒会長（ACADEMY_BOSS。ステージができたら、最後の階にだけ出る：exploration.placeStageBoss）
 for (const [id, [name, attr, sourceAttrs]] of Object.entries(ACADEMY_ENEMY)) {
   const s = stage5Skills(id);

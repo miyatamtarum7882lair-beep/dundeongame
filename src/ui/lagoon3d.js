@@ -1,5 +1,5 @@
 // File: src/ui/lagoon3d.js
-// エクストラステージ「花ひらく水の都」の見た目（2026-12-30。dungeon/lagoonTerrains.js・docs/new-girls-3/water-city.md）。繁華街・東洋の町・学園と同じ描き方（ui/district3d.js）に差しこむ
+// ステージ「花ひらく水の都」の見た目（2026-12-30。dungeon/lagoonTerrains.js・docs/new-girls-3/water-city.md）。繁華街・東洋の町・学園と同じ描き方（ui/district3d.js）に差しこむ
 //   水（ui/lagoon/water.js）：マスごとではなく、つながった 1 枚の模様。動くのは、上に重ねるさざ波 2 枚だけ（水のマスが画面の半分を占めるので、マスごとに描くと重い）
 //   床と岸（floors.js・shore.js）：月の色の切り石・睡蓮の葉・花びらの道・舟の板・白い橋／水ぎわの石積み・舟の横腹
 //   壁（walls.js）：運河の家（レースの大きな窓。中が見える）・温室のガラス・月の水殿

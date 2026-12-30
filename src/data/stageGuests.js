@@ -41,21 +41,21 @@ export const STAGE_GUESTS = {
     girls: CASTLE_ALL_GUESTS,
     combos: ['veiledConfession', 'milkSqueeze', 'jealousPamper', 'remedialDemo', 'afterSchool', 'scentQueue']   // 2026-12-10 改革：落ちこぼれ魔導師・香りのバニー（城のゲスト）との組も
   },
-  // 東洋の町（エクストラステージ。2026-12-15）：町の 6 人（data/eastGirls.js）と、町に来た理由のある子
+  // 東洋の町（2026-12-15）：町の 6 人（data/eastGirls.js）と、町に来た理由のある子
   //   街区ごとの出やすさは data/terrainCast.js の east
   east: {
     theme: '東洋の町に来た子',
     girls: ['bustFox', 'peonyFox', 'oldFox', 'shrinkWitch', 'milkMama', 'fallenSister', 'veilDancer', 'bellGirl', 'pirate', 'dragonMiko'],
     combos: []
   },
-  // サキュバス学園（エクストラステージ 2。2026-12-19）：学園の 23 人（data/academyGirls.js）と、学園に通う・見学に来た子
+  // サキュバス学園（2026-12-19）：学園の 23 人（data/academyGirls.js）と、学園に通う・見学に来た子
   //   区画ごとの出やすさは data/terrainCast.js の academy
   academy: {
     theme: '学園に通う子・見学に来た子',
     girls: ['prefect', 'seniorWitch', 'bully', 'dropoutMage', 'traineeSuccubus', 'nigiIdol'],
     combos: ['dressCheck', 'witchLesson', 'libraryTutor', 'nurseIntern', 'idolUnit', 'patrolTrio']   // 2026-12-20：学園のゲストとの組（data/academyCombos.js）。いじめっ子は、組に入らない
   },
-  // 花ひらく水の都（エクストラステージ 3。2026-12-30）：この都の 15 人（docs/new-girls-3/）ができるまでの、仮の顔ぶれ
+  // 花ひらく水の都（2026-12-30）：この都の 15 人（docs/new-girls-3/）ができるまでの、仮の顔ぶれ
   lagoon: {
     theme: '水の都に来た子',
     fill: [...LAGOON_SHORE, ...LAGOON_BRIDGE],

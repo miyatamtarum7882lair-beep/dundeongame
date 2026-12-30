@@ -5,7 +5,7 @@
 //   見るだけ（ここでは何も変えない）。それぞれの用事は、右の「拠点の用事」から、すぐに開ける
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { LEWD_ALLIES, ALLY_OF, INVASION, lewdWebOpen } from '../data/lewdAllies.js';
-import { STAGES, stageUnlocked, stageLabel } from '../data/stages.js';
+import { STAGES, stageUnlocked, finalGate } from '../data/stages.js';
 import { baseTodo } from '../battle/baseTodo.js';
 import { el, closeButton, helpTip, fitPanel, uiScaleOf } from './uiKit.js';
 
@@ -72,14 +72,12 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
 
   // ---- ステージ ----
   const sp = paper('夢の門', '#f0f6ff');
-  let locked = false;   // 開く条件は、次の 1 つだけ
   for (const s of STAGES) {
     const open = stageUnlocked(p, s.id) && !s.planned;
     const n = p.stageClears?.[s.id] ?? 0;
-    const why = open || locked ? '' : `${STAGES.find((q) => q.id === s.unlockAfter)?.name ?? '前のステージ'}を抜けると開く`;
-    if (!open) locked = true;
+    const G = open ? null : finalGate(p);
     const r = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px', fontSize: '14px', lineHeight: '1.6', color: open ? '#3a2618' : '#8a7a86' });
-    r.append(el('div', `${stageLabel(s)}　${s.name}`, { fontWeight: open && !n ? 'bold' : 'normal' }), el('div', open ? (n ? `${n} 回抜けた` : 'まだ抜けていない') : why, { color: open ? '#6a4c3c' : '#8a7a86' }));
+    r.append(el('div', s.name, { fontWeight: open && !n ? 'bold' : 'normal' }), el('div', open ? (n ? `${n} 回抜けた` : 'まだ抜けていない') : `${G.pips}　あと ${G.left} つ`, { color: open ? '#6a4c3c' : '#b8326f' }));
     sp.append(r);
   }
   left.append(sp);

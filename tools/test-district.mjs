@@ -37,8 +37,7 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
 // 解放・階の数
 {
   assert.equal(STAGES_BY_ID.district.no, 3);
-  assert.ok(!stageUnlocked({ stageClears: {}, debugSettings: {} }, 'district'));
-  assert.ok(stageUnlocked({ stageClears: { meadow: 1 }, debugSettings: {} }, 'district'));
+  assert.ok(stageUnlocked({ stageClears: {}, debugSettings: {} }, 'district'), 'はじめから選べる（2026-12-30）');
   assert.equal(FLOORS, 5, '5 階（ランダムな 4 階＋カジノの館）');
   assert.deepEqual(Object.keys(SC.terrains).sort(), ['club', 'plaza', 'rain', 'slum', 'tavern']);
   assert.equal(SC.touts, undefined, '客引きは無い');

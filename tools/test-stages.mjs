@@ -13,16 +13,14 @@ import { TILE, DECO } from '../src/dungeon/tiles.js';
 // ステージの一覧と解放
 {
   assert.equal(STAGES.length, 8);
-  assert.deepEqual(STAGES.map((s) => s.no), [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(STAGES.map((s) => s.id), ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy', 'lagoon'], '屋敷が 4、大娼館が 5（2026-12-01：夢魔の寝室を消した）・6 はエクストラの東洋の町（2026-12-15）・7 はエクストラ 2 のサキュバス学園（2026-12-19）');
-  assert.ok(STAGES.find((s) => s.id === 'east').extra && STAGES.find((s) => s.id === 'academy').extra && STAGES.find((s) => s.id === 'lagoon').extra && FINAL_STAGE_ID === 'brothel', 'エクストラは、物語の最後のステージに数えない');
+  assert.deepEqual(STAGES.map((s) => `${s.id}${s.no}`), ['dungeon1', 'meadow2', 'district3', 'mansion4', 'east6', 'academy7', 'lagoon8', 'brothel5'], '淫魔城がいちばん後ろ。no は、女の子の表とつなぐ番号なので変えない（2026-12-30）');
+  assert.equal(FINAL_STAGE_ID, 'brothel');
   const p = { stageClears: {}, debugSettings: {} };
   assert.ok(stageUnlocked(p, 'dungeon'));
-  assert.ok(!stageUnlocked(p, 'meadow'), 'ダンジョンをクリアするまで、草原には入れない');
-  p.stageClears.dungeon = 1;
-  assert.ok(stageUnlocked(p, 'meadow'));
+  assert.ok(stageUnlocked(p, 'meadow'), 'はじめから、好きな順に選べる（くわしくは test-stage-gate.mjs）');
+  assert.ok(!stageUnlocked(p, 'brothel'));
   assert.ok(!stageUnlocked(p, 'stage4'), '準備中のステージには入れない');
-  assert.ok(stageUnlocked({ debugSettings: { allStages: true } }, 'meadow'), 'デバッグなら選べる');
+  assert.ok(stageUnlocked({ debugSettings: { allStages: true } }, 'brothel'), 'デバッグなら選べる');
   assert.equal(stageDungeon(B, 'meadow').layout, 'meadow');
   assert.deepEqual(stageDungeon(B, 'dungeon'), { ...B.dungeon, ...B.stages.dungeon.dungeon }, 'ステージ 1 も、上書きを重ねる（2026-12-28）');
 }
@@ -163,7 +161,7 @@ function enter(stageId, theme = null) {
   assert.ok(logs.includes('flowerScent'));
 }
 
-// クリアすると、次のステージが入れるようになる
+// クリアすると、記録に残る
 {
   const d = enter('dungeon');
   const seen = [];
@@ -171,7 +169,6 @@ function enter(stageId, theme = null) {
   d.exp.clearDungeon();
   assert.equal(d.save.persistent.stageClears.dungeon, 1);
   assert.equal(seen[0]?.stageId, 'dungeon');
-  assert.ok(stageUnlocked(d.save.persistent, 'meadow'));
 }
 
 // 永続デバフ：効いている間は光る（欄のID）。その子に吸われた瞬間にも光る

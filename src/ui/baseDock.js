@@ -5,7 +5,7 @@
 //   それぞれの横に、いまできることの印（battle/baseTodo.js と同じもの）。置き物を歩いて調べるのも、今までどおりできる。
 //   2026-12-24：画面の決まり（docs/ui-rules.md）：名前は、開く画面・置き物と同じ。飾りの記号・同じ数字の繰り返し（雪辱ポイントは左上にある）を無くした
 //   「畳む」で細く畳める（save.settings.baseDockOpen）。ゲーム画面の論理座標（1280×720）で置き、画面の拡大率に合わせて縮める（ui/mouseHud.js と同じ）
-import { STAGES, stageLabel } from '../data/stages.js';
+import { STAGES } from '../data/stages.js';
 
 const PINK = '#ff4fa3';
 const GOLD = '#ffd36b';
@@ -112,7 +112,7 @@ export class BaseDock {
     P.append(go);
     // もう一度（2026-12-19）：さっきのステージへ、すぐ入り直す（ステージを選ぶ小窓を開かない）
     if (st.retry) {
-      const again = this.btn(`もう一度：${st.retry.name}`, () => this.act('door', st.retry.id), { title: `さっきの夢（ステージ${st.retry.no}「${st.retry.name}」）へ、もう一度（歩いて「もう一度の門」を調べても同じ）` });
+      const again = this.btn(`もう一度：${st.retry.name}`, () => this.act('door', st.retry.id), { title: `さっきの夢「${st.retry.name}」へ、もう一度（歩いて「もう一度の門」を調べても同じ）` });
       Object.assign(again.style, { width: '100%', marginTop: '4px', textAlign: 'center', border: `1px solid ${PINK}`, font: `700 12.5px ${this.B.ui.fontFamily}` });
       again.dataset.act = 'retry';
       P.append(again);
@@ -191,24 +191,24 @@ export class BaseDock {
     h.textContent = 'どの夢へ行く？';
     Object.assign(h.style, { font: `700 14px ${this.B.ui.fontFamily}`, color: '#ffd0e6', marginBottom: '6px' });
     pop.append(h);
-    const nextLocked = stages.find((s) => !s.open);   // ひらき方は、次の 1 つだけ書く（その先は、カーソルを合わせると出る）
     for (const s of stages) {
-      const b = this.btn('', () => { this.closePop(); this.act('door', s.id); }, { disabled: !s.open, title: s.open ? `${stageLabel(s)}「${s.name}」へ` : s.why });
+      const b = this.btn('', () => { this.closePop(); this.act('door', s.id); }, { disabled: !s.open, title: s.open ? '' : s.why });
       b.replaceChildren();
       Object.assign(b.style, { width: '100%', display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left', padding: '7px 10px', marginTop: '4px', minHeight: '38px' });
       const no = document.createElement('span');
-      no.textContent = s.open ? String(s.no) : '🔒';
-      Object.assign(no.style, { flex: '0 0 22px', height: '22px', borderRadius: '50%', display: 'grid', placeItems: 'center', font: `700 12px ${this.B.ui.fontFamily}`, background: s.open ? PINK : 'rgba(255,255,255,0.12)', color: '#fff' });
+      no.textContent = !s.open ? '🔒' : s.cleared ? '★' : '♥';
+      Object.assign(no.style, { flex: '0 0 22px', height: '22px', borderRadius: '50%', display: 'grid', placeItems: 'center', font: `700 12px ${this.B.ui.fontFamily}`, background: s.open ? s.color : 'rgba(255,255,255,0.12)', color: s.open ? '#3a1230' : '#fff' });
       const nm = document.createElement('span');
       Object.assign(nm.style, { flex: '1', display: 'flex', flexDirection: 'column', lineHeight: '1.25' });
       const n1 = document.createElement('span');
       n1.textContent = s.name;
       n1.style.font = `700 13px ${this.B.ui.fontFamily}`;
       const n2 = document.createElement('span');
-      n2.textContent = s.open ? (s.cleared ? 'クリア済み' : '') : s === nextLocked ? s.why : '';
-      Object.assign(n2.style, { font: `500 12px ${this.B.ui.fontFamily}`, whiteSpace: 'normal', color: s.open ? (s.cleared ? GOLD : 'rgba(255,220,238,0.75)') : 'rgba(255,220,238,0.55)' });
+      n2.textContent = s.open ? (s.cleared ? 'クリア済み' : '') : s.pips;
+      Object.assign(n2.style, { font: `500 12px ${this.B.ui.fontFamily}`, whiteSpace: 'normal', color: s.open ? GOLD : PINK });
       nm.append(n1);
       if (n2.textContent) nm.append(n2);
+      if (s.pips) b.style.opacity = '0.9';   // 閉じていても、あといくつかは読めるように
       b.append(no, nm);
       pop.append(b);
     }
@@ -250,11 +250,10 @@ export class BaseDock {
   }
 }
 
-/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id) は src/app から */
-export function dockStages(unlocked, cleared) {
+/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id)・gate（淫魔城の門。data/stages.js の finalGate）は src/app から */
+export function dockStages(unlocked, cleared, gate) {
   return STAGES.filter((s) => !s.planned).map((s) => {
-    const need = s.unlockAfter ? STAGES.find((x) => x.id === s.unlockAfter) : null;
     const open = unlocked(s.id);
-    return { id: s.id, no: s.no, name: s.name, open, cleared: cleared(s.id), why: open ? '' : `${need ? stageLabel(need) : 'ステージ?'}「${need?.name ?? ''}」をクリアすると開く` };
+    return { id: s.id, name: s.name, color: s.color, open, cleared: cleared(s.id), why: open ? '' : gate.why, pips: open ? '' : `${gate.pips}　あと ${gate.left} つ` };
   });
 }

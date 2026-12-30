@@ -54,7 +54,8 @@ for (const s of structs) for (const inv of [0, 5]) {
 }
 const f0 = (C.fixtures ?? [])[0] ?? { x: 12, y: 10 };
 const fixtures = [...(C.fixtures ?? []), ...[...fx.FIXTURE_KINDS].filter((k) => !(C.fixtures ?? []).some((f) => f.kind === k)).map((kind) => ({ kind, x: f0.x, y: f0.y, id: st0.id }))];
-for (const f of fixtures) safe(f.kind, () => test(f.kind, only({ fixtures: [f] }), f.y, f.x + 0.5, f.y + 0.5, [f.x, f.y, f.x + 1, f.y + 1, m.CAMP_BOX[f.kind] ?? m.CAMP_BOX.fixture]));
+const doorOf = (f) => (f.final ? '淫魔城の門' : f.kind);
+for (const f of fixtures) safe(doorOf(f), () => test(doorOf(f), only({ fixtures: [f] }), f.y, f.x + 0.5, f.y + 0.5, [f.x, f.y, f.x + 1, f.y + 1, m.fixtureBox(f)]));
 for (const ci of (C.circles ?? []).slice(0, 1)) safe('circle', () => test('circle', only({ circles: [ci] }), ci.y, ci.x + 0.5, ci.y + 0.5, [ci.x, ci.y, ci.x + 1, ci.y + 1, m.CAMP_BOX.circle]));
 const rows = [...res.entries()].map(([k, r]) => ({ kind: k, n: r.n, out: r.out }));
 return { worst: rows.reduce((w, r) => (r.n ? Math.max(w, r.out) : w), -1e9), rows, errs, drawn: rows.filter((r) => r.n).length };

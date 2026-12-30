@@ -1,5 +1,7 @@
 // File: src/data/stages.js
-// ステージ（拠点から選んで入る冒険の舞台）。名前・説明・解放条件・見た目。数値は balance.js の stages。
+// ステージ（拠点から選んで入る冒険の舞台）。名前・説明・開く条件・見た目。数値は balance.js の stages。
+//   通常ステージ 7 つは、はじめから好きな順に選べる。過半数を抜けると、最終ステージ（final。淫魔城）の門が開く（2026-12-30。docs/stage-select.md）
+//   no：そのステージの子（enemies.js の stage）とつなぐ番号。順番ではないので、画面には出さない（呼ぶときは名前で）
 //   ステージごとに、地形の作り（generate.js の layout）・視界・敵の強さ・特別な地面（草むら・花畑）が変わる
 //   planned: まだ作っていないステージ（拠点では「準備中」と出す）
 import { ENEMIES_BY_ID } from './enemies.js';
@@ -8,66 +10,56 @@ import { STAGE_GUESTS } from './stageGuests.js';
 
 export const STAGES = [
   {
-    id: 'dungeon', no: 1, name: '桃色の地下迷宮', short: 'ダンジョン',
+    id: 'dungeon', no: 1, name: '桃色の地下迷宮', short: '地下迷宮',
     desc: '石造りの部屋と通路。大広間には、甘い霧が漂っている',
     color: '#ff9dcc', bg: '#06050c'
   },
   {
     id: 'meadow', no: 2, name: '甘い香りの草原', short: '草原',
     desc: '森に囲まれた野原と小道。草むらの奥は見えず、花畑の香りは経験値を濃くする',
-    color: '#9fe39a', bg: '#0b1a0d',
-    unlockAfter: 'dungeon'   // このステージを1回クリアすると入れる
+    color: '#9fe39a', bg: '#0b1a0d'
   },
   {
     id: 'district', no: 3, name: '淫魔の繁華街', short: '繁華街',
     desc: 'ネオンの灯る夜の街。夜が更けるまで出口は開かない。客引き・ネオン看板・夜の店に気をつけて',
-    color: '#ff5fd2', bg: '#0a0614',
-    unlockAfter: 'meadow'
+    color: '#ff5fd2', bg: '#0a0614'
   },
   {
     id: 'mansion', no: 4, name: '夢見の屋敷', short: '屋敷',
     desc: 'メイドたちが仕える、広いお屋敷。部屋ごとに、魔女の研究室・庭園・狐の社・大浴場……と、場面が変わる',
-    color: '#c9a6ff', bg: '#0e0814',
-    unlockAfter: 'district'
+    color: '#c9a6ff', bg: '#0e0814'
   },
   {
-    id: 'brothel', no: 5, name: '淫魔城', short: '淫魔城',
-    desc: '淫魔たちの住む城。6 つの階層を、上へ上へと登っていく。階層は下の階と上の階の 2 枚。西と東の大階段には、見張りが 1 人ずつ。上の階の吹き抜けや落とし穴から落ちれば、下からやり直し。いちばん上で、城の主が待っている',
-    color: '#ff6fae', bg: '#14060e',
-    unlockAfter: 'mansion'
-  },
-  {
-    // エクストラステージ（2026-12-15。docs/new-girls-2/east-stage.md）：淫魔城を抜けたあと。ランダムな街区の 4 階と、最後に楼閣の庭
-    id: 'east', no: 6, name: '東洋の町', short: '東洋の町', extra: true,
+    // 2026-12-15。docs/new-girls-2/east-stage.md。ランダムな街区の 4 階と、最後に楼閣の庭
+    id: 'east', no: 6, name: '東洋の町', short: '東洋の町',
     desc: '瓦屋根と提灯の町。露天風呂・宿の座敷・薬屋通り・夜桜の舞台・湖畔の浜……と、階ごとに街区がくじで変わる。最後は楼閣の庭',
-    color: '#ff8fa8', bg: '#100a08',
-    unlockAfter: 'brothel'
+    color: '#ff8fa8', bg: '#100a08'
   },
   {
-    // エクストラステージ 2（2026-12-19。docs/academy/stage.md）：東洋の町を抜けたあと。ランダムな区画の 4 階と、最後に生徒会室
-    id: 'academy', no: 7, name: 'サキュバス学園', short: '学園', extra: true,
+    // 2026-12-19。docs/academy/stage.md。ランダムな区画の 4 階と、最後に生徒会室
+    id: 'academy', no: 7, name: 'サキュバス学園', short: '学園',
     desc: '放課後のサキュバス学園。教室棟・保健室と理科室・体育館とグラウンド・プールと臨海の浜・購買と調理室・図書室と音楽室・寮と裏庭の社……と、階ごとに区画がくじで変わる。最後は生徒会室',
-    color: '#ff9fc6', bg: '#0c0812',
-    unlockAfter: 'east'
+    color: '#ff9fc6', bg: '#0c0812'
   },
   {
-    // エクストラステージ 3（2026-12-30。docs/new-girls-3/water-city.md）：学園を抜けたあと。水に浮かぶ白い都。ランダムな区画の 4 階と、最後に月の水殿
-    id: 'lagoon', no: 8, name: '花ひらく水の都', short: '水の都', extra: true,
+    // 2026-12-30。docs/new-girls-3/water-city.md。水に浮かぶ白い都。ランダムな区画の 4 階と、最後に月の水殿
+    id: 'lagoon', no: 8, name: '花ひらく水の都', short: '水の都',
     desc: '月の夜の、水に浮かぶ白い都。出口は水路の向こう。橋なら遠回り。岸の子の花に乗れば、まっすぐ渡れる',
-    color: '#c9b4ff', bg: '#0a0c1e',
-    unlockAfter: 'academy'
+    color: '#c9b4ff', bg: '#0a0c1e'
+  },
+  {
+    id: 'brothel', no: 5, name: '淫魔城', short: '淫魔城', final: true,
+    desc: '淫魔たちの住む城。6 つの階層を、上へ上へと登っていく。階層は下の階と上の階の 2 枚。西と東の大階段には、見張りが 1 人ずつ。上の階の吹き抜けや落とし穴から落ちれば、下からやり直し。いちばん上で、城の主が待っている',
+    color: '#ff6fae', bg: '#14060e'
   }
 ];
 
-/** ステージの呼び名（「ステージ3」。エクストラステージは「エクストラ」。2 つ目からは「エクストラ2」。2026-12-19） */
-export const stageLabel = (s) => {
-  if (!s?.extra) return `ステージ${s?.no ?? ''}`;
-  const n = STAGES.filter((t) => t.extra).findIndex((t) => t.id === s.id) + 1;
-  return n > 1 ? `エクストラ${n}` : 'エクストラ';
-};
-
-/** 物語の最後のステージ（抜けると、勇者が目を覚ます。エクストラステージは数えない） */
-export const FINAL_STAGE_ID = [...STAGES].reverse().find((s) => !s.extra)?.id ?? STAGES.at(-1).id;
+/** 最終ステージ（淫魔城。抜けると、勇者が目を覚ます） */
+export const FINAL_STAGE_ID = STAGES.find((s) => s.final).id;
+/** 通常ステージ（好きな順に選べる） */
+export const NORMAL_STAGES = STAGES.filter((s) => !s.final && !s.planned);
+/** 淫魔城の門が開くのに要る、抜けた通常ステージの数（過半数） */
+export const FINAL_NEED = Math.floor(NORMAL_STAGES.length / 2) + 1;
 
 export const STAGES_BY_ID = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
@@ -79,9 +71,23 @@ export function stageOf(id) {
 export function stageUnlocked(persistent, id) {
   const s = STAGES_BY_ID[id];
   if (!s || s.planned) return false;
-  if (!s.unlockAfter || persistent?.debugSettings?.allStages) return true;
-  // 鏡の迷宮（撤廃。大娼館に置き換え）を抜けた記録は、大娼館を抜けたことにする
-  return (persistent?.stageClears?.[s.unlockAfter] ?? 0) > 0;
+  if (!s.final || persistent?.debugSettings?.allStages) return true;
+  return (persistent?.stageClears?.[id] ?? 0) > 0 || finalGate(persistent).left === 0;   // 1 度抜けた門は、閉じない
+}
+
+/** 淫魔城の門：抜けた通常ステージの数 n（need まで。total は全部）・要る数 need・あと left・ハートの並び（♥♥♡♡）・閉じているわけ why（開いていれば ''） */
+export function finalGate(persistent) {
+  const total = NORMAL_STAGES.filter((s) => (persistent?.stageClears?.[s.id] ?? 0) > 0).length;
+  const n = Math.min(FINAL_NEED, total);
+  const left = FINAL_NEED - n;
+  return { n, total, need: FINAL_NEED, left, pips: '♥'.repeat(n) + '♡'.repeat(left), why: left ? `あと ${left} つのステージをクリアすると開く` : '' };
+}
+
+/** ステージをはじめて抜けた直後の、淫魔城の門（opened：これで開いた）。前から開いていた・淫魔城を抜けたときは null */
+export function gateAfterClear(persistent, stageId) {
+  const G = finalGate(persistent);
+  if (STAGES_BY_ID[stageId]?.final || (persistent?.stageClears?.[FINAL_STAGE_ID] ?? 0) > 0 || G.total > G.need) return null;
+  return { ...G, opened: G.left === 0 };
 }
 
 /** そのステージの地形・敵の設定（balance.dungeon に、stages[id].dungeon を重ねたもの） */

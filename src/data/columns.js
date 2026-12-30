@@ -71,7 +71,7 @@ export const COLUMN_STYLES = {
   velvet: { mat: 'velvet', form: 'round', r: 18, H: 178, c: '#b02a62', l: '#ff7fb0', d: '#4b0a28', a: '#f3c55c', b: '#e6b54e', base: 'plinth', cap: 'lotus', over: ['ribbon'], link: { kind: 'swag', h: 54, t: 6 } },
   mirrorCol: { mat: 'chrome', form: 'round', r: 18, H: 178, c: '#a9a4d8', l: '#ffffff', d: '#3c3668', a: '#ffb0dc', b: '#d8d2f4', base: 'round', cap: 'flare', over: ['hearts'], link: { kind: 'arch', h: 54, t: 7, open: true } },
   queen: { mat: 'spiral', form: 'round', r: 24, H: 182, c: '#a93a78', l: '#ff9fd0', d: '#460f36', a: '#ffd06a', b: '#f1bf5c', base: 'plinth', cap: 'lotus', over: ['hearts', 'gold'], link: { kind: 'swag', h: 58, t: 7 } },
-  // ---------------- エクストラ 1 東洋の町 ----------------
+  // ---------------- 東洋の町 ----------------
   bathLog: { mat: 'timber', form: 'round', r: 11, H: 142, c: '#93704a', l: '#c79f6e', d: '#46301a', a: '#3a2a1c', base: 'stone', cap: 'bracket', lamp: '255,190,120', link: { kind: 'eaves', h: 34, t: 20 } },
   hinoki: { mat: 'timber', form: 'square', r: 11, H: 168, c: '#b58a58', l: '#e6c08a', d: '#5c3d1e', a: '#6a4a28', base: 'stone', cap: 'bracket', link: { kind: 'ranma', h: 38, t: 5 } },
   herbPost: { mat: 'timber', form: 'round', r: 9, H: 134, c: '#7c5a3a', l: '#ab8358', d: '#38240f', a: '#88a860', base: 'stone', cap: 'none', over: ['rope'], link: { kind: 'herbs', h: 44, t: 3 } },
@@ -79,7 +79,7 @@ export const COLUMN_STYLES = {
   stoneLamp: { mat: 'drum', form: 'square', r: 13, H: 118, c: '#8d8a86', l: '#bcb8b0', d: '#474440', a: '#ffbf7a', base: 'plinth', cap: 'pagoda', lamp: '255,190,120' },
   pier: { mat: 'timber', form: 'round', r: 9, H: 104, c: '#6f5740', l: '#9d8264', d: '#2f2114', a: '#efe6d2', base: 'none', cap: 'ball', over: ['rope'], lamp: '255,200,140', link: { kind: 'rope', h: 34, t: 2 } },
   palace: { mat: 'lacquer', form: 'round', r: 17, H: 176, c: '#c4342f', l: '#f47a68', d: '#560d11', a: '#efc35a', b: '#2f3d5e', base: 'stone', cap: 'bracket', over: ['gold'], lamp: '255,180,110', link: { kind: 'nuki', h: 44, t: 8, gold: true } },
-  // ---------------- エクストラ 2 サキュバス学園 ----------------
+  // ---------------- サキュバス学園 ----------------
   schoolPier: { mat: 'concrete', form: 'square', r: 14, H: 168, c: '#ddd3c2', l: '#fbf6ea', d: '#8c8070', a: '#e58cb0', b: '#cdbfa8', base: 'plinth', cap: 'none', over: ['stripe'], link: { kind: 'beam', h: 26, t: 7, flat: true } },
   clinic: { mat: 'tile', form: 'square', r: 14, H: 166, c: '#e4edf0', l: '#ffffff', d: '#94a4ae', a: '#ff9cc4', base: 'plinth', cap: 'none', link: { kind: 'beam', h: 24, t: 7, flat: true } },
   gymTruss: { mat: 'iron', form: 'square', r: 13, H: 176, c: '#c3cad6', l: '#f0f4fa', d: '#6c7484', a: '#ff8ab8', b: '#e06a9a', base: 'plinth', cap: 'none', over: ['pad'], link: { kind: 'truss', h: 34, t: 8 } },
@@ -89,7 +89,7 @@ export const COLUMN_STYLES = {
   reading: { mat: 'timber', form: 'square', r: 14, H: 172, c: '#7e4f30', l: '#b97f4c', d: '#38200f', a: '#e6b95e', base: 'plinth', cap: 'scroll', over: ['gold'], lamp: '255,220,160', link: { kind: 'arch', h: 50, t: 8, wood: true } },
   shrineRow: { mat: 'lacquer', form: 'round', r: 11, H: 146, c: '#cc4438', l: '#f48a76', d: '#64161a', a: '#1d1418', b: '#241a1e', base: 'stone', cap: 'none', link: { kind: 'torii', h: 32, t: 8 } },
   council: { mat: 'marble', form: 'round', r: 17, H: 176, c: '#f0e4d8', l: '#ffffff', d: '#9c8672', a: '#eebb52', b: '#eec462', base: 'plinth', cap: 'lotus', over: ['gold'], link: { kind: 'swag', h: 48, t: 6 } },
-  // ---------------- エクストラ 3 花ひらく水の都 ----------------
+  // ---------------- 花ひらく水の都 ----------------
   moonWhite: { mat: 'flute', form: 'round', r: 13, H: 156, c: '#dfe2f4', l: '#ffffff', d: '#8d90b8', a: '#ffb3d6', b: '#eef0fc', base: 'plinth', cap: 'scroll', over: ['ribbon'], link: { kind: 'garland', h: 42, t: 5 } },
   lilyBower: { mat: 'marble', form: 'round', r: 10, H: 142, c: '#eceaf8', l: '#ffffff', d: '#9a97bf', a: '#ff9fcb', b: '#f6f4ff', base: 'round', cap: 'lotus', over: ['vine'], link: { kind: 'pergola', h: 36, t: 7 } },
   waterLamp: { mat: 'iron', form: 'round', r: 6, H: 112, c: '#c9cdea', l: '#ffffff', d: '#6a6e98', a: '#ffc7de', base: 'round', cap: 'ball', lamp: '255,226,206' },
@@ -149,14 +149,14 @@ export const COLUMN_MAPS = {
   'brothel:corridor': { style: 'velvet', plans: [{ k: 'corners', min: [9, 7], p: 0.5 }], pillars: true, portal: hallArch('velvet') },
   'brothel:mirrorHall': { style: 'mirrorCol', plans: [{ k: 'aisle', min: [9, 8], step: 4, inset: 2, link: true, p: 0.9 }, { k: 'corners', min: [8, 6], p: 0.7 }, { k: 'line', min: [7, 5], step: 4, link: true, p: 0.6 }], pillars: true, portal: hallArch('mirrorCol') },
   'brothel:throne': { style: 'queen', plans: [{ k: 'aisle', min: [14, 9], step: 4, inset: 2, link: true, p: 1 }, { k: 'corners', min: [8, 7], p: 0.5 }], pillars: true, portal: hallArch('queen') },
-  // エクストラ 1：温泉街＝湯屋の軒を支える丸太／旅籠＝檜の柱と欄間／薬屋の路地＝薬草を干す綱／桜＝朱の鳥居の並ぶ参道／湖畔＝もやい杭と綱／楼閣＝朱の円柱
+  // 東洋の町：温泉街＝湯屋の軒を支える丸太／旅籠＝檜の柱と欄間／薬屋の路地＝薬草を干す綱／桜＝朱の鳥居の並ぶ参道／湖畔＝もやい杭と綱／楼閣＝朱の円柱
   'east:onsen': { style: 'bathLog', plans: [{ k: 'edge', on: ['PAVE'], by: ['ONSEN'], step: 4, link: true, max: 12 }, { k: 'scatter', min: [15, 12], n: 2, p: 0.8, style: 'stoneLamp' }] },
   'east:inn': { style: 'hinoki', plans: [{ k: 'line', min: [6, 5], step: 3, link: true, p: 0.5 }, { k: 'edge', on: ['PLANK'], by: ['GRAVEL'], step: 4, link: true, max: 12 }] },
   'east:apothecary': { style: 'herbPost', plans: [{ k: 'grid', on: ['ROAD'], step: 5, link: true, max: 8 }], portal: { style: 'herbPost', p: 0.6, gap: 6, wide: 4 } },
   'east:sakura': { style: 'vermilion', plans: [{ k: 'gate', on: ['PETALS'], step: 4, link: true, max: 9 }, { k: 'scatter', min: [30, 20], n: 6, p: 1, style: 'stoneLamp' }] },
   'east:lakeside': { style: 'pier', plans: [{ k: 'edge', on: ['PLANK', 'SAND'], by: ['LAKE'], step: 3, link: true, max: 14 }, { k: 'grid', on: ['PAVE', 'ROAD'], step: 6, max: 5, style: 'stoneLamp' }] },
   'east:pavilion': { style: 'palace', plans: [{ k: 'gate', on: ['PAVE'], step: 4, link: true, max: 6 }, { k: 'ring', min: [40, 24], step: 6, inset: 7, link: true, p: 1 }] },
-  // エクストラ 2：教室棟＝廊下の角柱／保健室と理科室＝白いタイルの柱／体育館と校庭＝鉄骨の柱と照明塔／プール＝日よけの柱／食堂＝喫茶の丸柱／図書室と音楽室＝木の柱とアーチ／寮と社＝鳥居の並び／生徒会室＝白い大理石
+  // サキュバス学園：教室棟＝廊下の角柱／保健室と理科室＝白いタイルの柱／体育館と校庭＝鉄骨の柱と照明塔／プール＝日よけの柱／食堂＝喫茶の丸柱／図書室と音楽室＝木の柱とアーチ／寮と社＝鳥居の並び／生徒会室＝白い大理石
   'academy:classWing': { style: 'schoolPier', plans: [{ k: 'grid', on: ['HALLWAY'], step: 5, max: 14, link: true }, { k: 'line', on: ['GRAVEL'], min: [10, 3], step: 4, p: 1 }] },
   'academy:clinicLab': { style: 'clinic', plans: [{ k: 'grid', on: ['HALLWAY'], step: 5, link: true, max: 12 }, { k: 'corners', min: [10, 9], p: 0.6 }] },
   'academy:gymField': { style: 'gymTruss', plans: [{ k: 'edge', on: ['GYMFLOOR'], by: ['WALL'], step: 4, link: true, max: 14 }, { k: 'edge', on: ['GROUND', 'MOSS'], by: ['TRACK'], step: 9, max: 6, style: 'floodlight' }] },
@@ -165,7 +165,7 @@ export const COLUMN_MAPS = {
   'academy:bookMusic': { style: 'reading', plans: [{ k: 'grid', on: ['REDCARPET'], step: 5, link: true, max: 14 }, { k: 'corners', min: [12, 9], p: 0.6 }] },
   'academy:dormShrine': { style: 'shrineRow', plans: [{ k: 'gate', on: ['PAVE', 'GRAVEL'], step: 3, link: true, max: 8 }, { k: 'grid', on: ['HALLWAY'], step: 5, max: 6, style: 'schoolPier' }] },
   'academy:councilRoom': { style: 'council', plans: [{ k: 'aisle', min: [20, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'gate', on: ['REDCARPET'], step: 4, link: true, max: 6 }, { k: 'grid', on: ['HALLWAY'], step: 6, max: 6 }] },
-  // エクストラ 3：睡蓮の庭＝花の棚の東屋／市場・家並み＝街灯／噴水の宮＝白い柱の並び／温室＝鉄の柱と蔓／舟の宿＝帆柱と灯りの綱／水殿＝前庭の白い柱
+  // 花ひらく水の都：睡蓮の庭＝花の棚の東屋／市場・家並み＝街灯／噴水の宮＝白い柱の並び／温室＝鉄の柱と蔓／舟の宿＝帆柱と灯りの綱／水殿＝前庭の白い柱
   'lagoon:lilyGarden': { style: 'lilyBower', plans: [{ k: 'gate', on: ['MARBLE'], step: 5, link: true, max: 5 }] },
   'lagoon:floatMarket': { style: 'waterLamp', plans: [{ k: 'grid', on: ['PAVE'], step: 5, max: 6 }] },
   'lagoon:canalRow': { style: 'waterLamp', plans: [{ k: 'grid', on: ['PAVE', 'MARBLE'], step: 7, max: 6 }] },

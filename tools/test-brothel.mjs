@@ -18,9 +18,8 @@ assert.equal(STAGES_BY_ID.brothel.no, 5);
 assert.equal(STAGES_BY_ID.brothel.name, '淫魔城', '2026-12-05：大娼館から淫魔城へ');
 assert.equal(STAGES_BY_ID.boudoir, undefined);
 assert.equal(B.stages.brothel.dungeon.floorsPerDungeon, 10, '10 枚（6 階層）');
-assert.ok(stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'mansion'));
-assert.ok(!stageUnlocked({ stageClears: { district: 1 }, debugSettings: {} }, 'brothel'));
-assert.ok(stageUnlocked({ stageClears: { mansion: 1 }, debugSettings: {} }, 'brothel'));
+assert.ok(!stageUnlocked({ stageClears: { dungeon: 1, meadow: 1, district: 1 }, debugSettings: {} }, 'brothel'), '4 つ抜けるまで開かない（test-stage-gate.mjs）');
+assert.ok(stageUnlocked({ stageClears: { dungeon: 1, meadow: 1, district: 1, lagoon: 1 }, debugSettings: {} }, 'brothel'));
 
 // ---- 階：決まった並び。それぞれ名前 ----
 assert.equal(BROTHEL_FLOORS.length, 8, '2〜9 階は 8 枚（4 階層 × 下・上）');

@@ -3,7 +3,7 @@
 //   camp（星空の浮島。2026-12-28：前は、森の空き地の野営地だった）：雲の海に浮かぶ、白い石の庭園。形は下の ISLE の図（1 文字が 1 マス）
 //     描くのは ui/isle/（空と雲海・島の縁と崖・床・置き物）と ui/view/isleView.js。置き物は ui/baseFixtures3d.js。考え方は docs/base-camp.md
 //     帰ってきて、整えて、すぐまた出る（2026-12-19 から変わらない）。着く場所のまわりに、用事が 1 列に並ぶ
-//     北の島「門のテラス」：北の縁に、夢の門が 7 つ。その手前に「整えの列」（着く場所は、道のまん中）：
+//     北の島「門のテラス」：北の縁に、夢の門が 8 つ（通常ステージ 7 つ。まん中のとなりに、大きな淫魔城の門）。その手前に「整えの列」（着く場所は、道のまん中）：
 //       西に雪辱（鍛錬の柱・織り直しの祭壇・雪辱の祭壇・レベルもどし薬。うしろに祠）。レベルもどし薬は、いつも雪辱の祭壇のとなり
 //       東に支度（補充の箱・武器の棚・姿見・旅の掲示板。うしろに、星をうつす水鏡）
 //       まん中の 1 歩先に「もう一度の門」（さっき行ったステージへ。行ったことがあれば）
@@ -80,7 +80,8 @@ const ISLE_GAPS = [[24.7, 18.1, 25.6, 19.1], [12, 20.7, 13, 21.6]];
 const CW = ISLE[0].length;
 const CH = ISLE.length;
 const GATE_Y = 3;
-const GATE_X = [2, 5, 8, 11, 14, 17, 20, 23];   // 3 マスおき。2026-12-30：8 つ目（エクストラステージ 3・花ひらく水の都）
+const GATE_X = [2, 5, 8, 11, 14, 17, 20, 23];   // 3 マスおき
+const FINAL_GATE = 4;           // 淫魔城の門の場所（GATE_X の番号）：着く場所のまん前のすぐ右。もう一度の門に隠れず、いつも見える（2026-12-30）
 const ROW_Y = 7;                // 整えの列（雪辱・支度の置き物）。前の道（ROW_Y + 1）から調べる
 const FIRE = { x: 12, y: 13 };
 /** 着く場所（整えの道のまん中。北を向く）：1 歩先に、もう一度の門 */
@@ -285,7 +286,7 @@ function galleryMap(statueIds) {
 /**
  * 拠点マップを作る。
  * @param {string[]} statueIds 立ち姿を並べるキャラ（敵の ID。面影の間）
- * @param {{ id: string }[]} stages ステージ（門の順）
+ * @param {{ id: string, final?: boolean }[]} stages ステージ（門の順。final は、淫魔城の門の場所へ）
  * @param {'camp'|'gallery'} room 部屋
  * @param {() => number} rnd 乱数（仲間の立つ場所）
  * @param {{ retryStageId?: string|null }} o retryStageId：さっき行ったステージ（もう一度の門。2026-12-19）
@@ -293,7 +294,8 @@ function galleryMap(statueIds) {
 export function generateBaseMap(statueIds, stages, room = 'camp', rnd = Math.random, { retryStageId = null } = {}) {
   if (room === 'gallery') return galleryMap(statueIds);
   const gen = campMap(rnd);
-  for (const p of gen.props) if (p.kind === 'door') p.stageId = stages[p.i]?.id;
+  const normal = stages.filter((s) => !s.final), last = stages.find((s) => s.final);
+  for (const p of gen.props) if (p.kind === 'door') p.stageId = (last && p.i === FINAL_GATE ? last : normal[last && p.i > FINAL_GATE ? p.i - 1 : p.i])?.id;
   gen.props = gen.props.filter((p) => p.kind !== 'door' || p.stageId);
   // もう一度の門（2026-12-19）：着く場所の 1 歩先。さっき行ったステージへ、すぐ入り直せる。まだ無ければ、そこに道しるべ
   const retry = retryStageId ? stages.find((s) => s.id === retryStageId && !s.planned) : null;

@@ -263,7 +263,7 @@ exploration.on('relicCashOut', ({ count, rp, rare }) => {
 });
 // 敗北：夢魔の夢に囚われる
 exploration.on('dreamCaptured', ({ stageId } = {}) => {
-  const text = stageId === FINAL_STAGE_ID   // いちばん奥のステージ（2026-12-01：大娼館。エクストラステージは数えない）
+  const text = stageId === FINAL_STAGE_ID   // 最終ステージ（淫魔城）
     ? '夢のいちばん深いところで、勇者は囚われた……「ずっと、ここにいていいんだよ♡」もう、目を覚ましたいとも思えない。――それでも、夢の入り口で、また目を開ける'
     : '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます';
   floatLog.push({ text, color: 'pink', mark: '♥', importance: 'major' });

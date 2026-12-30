@@ -1,4 +1,4 @@
-// エクストラステージ 2「サキュバス学園」（2026-12-19。docs/academy/stage.md・dungeon/academyTerrains.js・ui/academy3d.js）
+// ステージ「サキュバス学園」（2026-12-19。docs/academy/stage.md・dungeon/academyTerrains.js・ui/academy3d.js）
 //   東洋の町のあと・ランダムな区画の 4 階（同じ区画は 1 回まで・札は出さない）＋最後に生徒会室（ボスの曲・生徒会長）
 //   区画ごとの作り（教室・ベッド・トラック・プール・カウンター・本棚・社）・どの階も全部つながっている・置き物に戸をふさがれない
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { generateFloor } from '../src/dungeon/generate.js';
 import { bfsDistances } from '../src/dungeon/gridMath.js';
-import { STAGES, STAGES_BY_ID, stageUnlocked, spawnWeightsFor, FINAL_STAGE_ID, stageRoster, stageLabel } from '../src/data/stages.js';
+import { STAGES, STAGES_BY_ID, stageUnlocked, spawnWeightsFor, FINAL_STAGE_ID, stageRoster } from '../src/data/stages.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { ACADEMY_BOSS } from '../src/data/academyGirls.js';
 import { TERRAIN_CAST } from '../src/data/terrainCast.js';
@@ -35,14 +35,8 @@ const LAST = SC.lastTerrain;
 // 解放・数え方・呼び名
 {
   const st = STAGES_BY_ID.academy;
-  assert.ok(st && st.extra && st.no === 7, 'エクストラステージ（7 番目）');
-  assert.equal(st.unlockAfter, 'east', '東洋の町を抜けると開く');
-  assert.ok(!stageUnlocked({ stageClears: { brothel: 1 }, debugSettings: {} }, 'academy'));
-  assert.ok(stageUnlocked({ stageClears: { east: 1 }, debugSettings: {} }, 'academy'));
+  assert.ok(st && st.no === 7 && !st.final && stageUnlocked({ stageClears: {}, debugSettings: {} }, 'academy'), '通常ステージ（はじめから選べる。2026-12-30）');
   assert.equal(FINAL_STAGE_ID, 'brothel', '物語の最後は淫魔城のまま');
-  assert.equal(stageLabel(STAGES_BY_ID.east), 'エクストラ', '東洋の町の呼び名は、そのまま');
-  assert.equal(stageLabel(st), 'エクストラ2', '2 つ目のエクストラ');
-  assert.equal(stageLabel(STAGES[0]), 'ステージ1');
   assert.equal(FLOORS, 5);
   assert.equal(BLOCKS.length, 7, '区画は 7 つ');
   assert.ok(SC.randomTerrains && LAST === 'councilRoom');

@@ -76,7 +76,7 @@ export const RELIEF_DRESS = {
   'castle:banquet': { pier: pier('timber', '#6a2c24', '#b06048', '#2c0e0a', '#ffb020'), niche: niche(['bottles', 'crest'], { a: '#ffb020' }), plinth: '#a86a50', rail: rail('baluster', '#e8c8b8', { cap: 'lamp', a: '#ffb020' }), rim: rim('low', '#e8c8b8', { h: 12 }), lamp: '255,196,130', corner: 'pot' },
   'castle:milking': { pier: pier('iron', '#7a6474', '#c4a8b8', '#33242e', '#ff9cd0', { every: 2 }), niche: niche(['tank', 'vent'], { step: 2 }), plinth: '#6e5a68', rail: rail('pipe', '#c0a8b6', { cap: 'flat', a: '#ff9cd0', neon: '255,140,200' }), rim: rim('low', '#c0a8b6', { h: 13 }), corner: 'none' },
 
-  // ================ エクストラ 1 東洋の町 ================
+  // ================ 東洋の町 ================
   'city:onsen': { pier: pier('timber', '#5a3e28', '#8f6a48', '#24160c', '#3a2a1c'), niche: niche(['lattice', 'lanternHole'], { step: 2, glow: '255,190,120' }), plinth: '#6e665c', rail: rail('bamboo', '#b89a58', { cap: 'flat', p: '#6e4e30' }), rim: rim('low', '#b89a58', { h: 13 }), lamp: '255,190,120', corner: 'lantern' },
   'city:inn': { pier: pier('timber', '#6a4a30', '#a47a50', '#2c1a0e', '#c79a4a'), niche: niche(['shoji', 'lanternHole'], { step: 2, glow: '255,214,160' }), plinth: '#4a3220', rail: rail('giboshi', '#8a5a38', { a: '#c79a4a' }), rim: rim('low', '#8a5a38', { h: 13 }), lamp: '255,206,140', corner: 'lantern' },
   'city:apothecary': { pier: pier('timber', '#5e4430', '#94704e', '#281a10', '#7fb070'), niche: niche(['drawers', 'lattice'], { step: 2, a: '#7fb070' }), plinth: '#4c3828', rail: rail('post', '#94704e', { cap: 'flat', p: '#5e4430' }), rim: rim('low', '#94704e', { h: 13 }), lamp: '255,200,130', corner: 'lantern' },
@@ -84,7 +84,7 @@ export const RELIEF_DRESS = {
   'city:lakeside': { pier: pier('timber', '#8a6a4a', '#c09a6e', '#3e2a18', '#e6d4a8'), niche: niche(['buoy', 'boards'], { step: 2, a: '#ff8fa8' }), plinth: '#7a6048', rail: rail('rope', '#8a6a4a', { cap: 'flat', a: '#e6d4a8' }), rim: rim('low', '#8a6a4a', { h: 13 }), lamp: '255,206,150', corner: 'none' },
   'city:pavilion': { pier: pier('lacquer', '#c93a34', '#f2766a', '#5f1014', '#e9bd57'), niche: niche('lanternHole'), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('low', '#c4403a', { h: 13 }), lamp: '255,190,130', corner: 'lantern' },
 
-  // ================ エクストラ 2 サキュバス学園 ================
+  // ================ サキュバス学園 ================
   'city:classWing': { pier: pier('concrete', '#cfc4b4', '#f6efe4', '#8a7e6e', '#ff9cc8'), niche: niche(['lockers', 'notice'], { step: 2 }), plinth: '#a89a88', rail: rail('pipe', '#b8c0cc', { cap: 'flat', a: '#ff9cc8' }), rim: rim('low', '#b8c0cc', { h: 13 }), corner: 'none' },
   'city:clinicLab': { pier: pier('tile', '#e4eaf0', '#ffffff', '#94a4b4', '#ff9cc8'), niche: niche(['cabinet', 'vent'], { step: 2, a: '#ff8fb8' }), plinth: '#c4d0da', rail: rail('pipe', '#c0ccd8', { cap: 'flat', a: '#ff9cc8' }), rim: rim('low', '#c0ccd8', { h: 13 }), corner: 'none' },
   'city:gymField': { pier: pier('timber', '#b88450', '#e6b47a', '#5e3c1c', '#ff7ab0', { every: 2 }), niche: niche(['mats', 'balls'], { step: 2 }), plinth: '#8a6038', rail: rail('pipe', '#e8ecf2', { cap: 'flat', a: '#ff7ab0' }), rim: rim('low', '#e8ecf2', { h: 13 }), corner: 'none' },
@@ -94,7 +94,7 @@ export const RELIEF_DRESS = {
   'city:dormShrine': { niche: niche(['lanternHole', 'roots'], { step: 3, glow: '255,190,130' }), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#5f9648', { a: '#ffc0dc', bloom: true }), lamp: '255,190,130', corner: 'lantern' },
   'city:councilRoom': { pier: pier('timber', '#5a3024', '#94584a', '#26100c', '#e2b456', { every: 2 }), niche: niche('crest'), plinth: '#7a4a38', rail: rail('velvet', '#e2b456', { a: '#a81e3c' }), rim: rim('low', '#8a5638', { h: 12 }), corner: 'heart' },
 
-  // ================ エクストラ 3 花ひらく水の都 ================
+  // ================ 花ひらく水の都 ================
   'city:fountainCourt': { pier: pier('flute', '#cfc7e2', '#ffffff', '#8a82aa', '#ff9cc8', { every: 2 }), niche: niche(['lion', 'crest'], { step: 2, a: '#9fd4f0', glow: '255,206,226' }), plinth: '#e6dff2', rail: rail('baluster', '#efe9f8', { cap: 'heart', a: '#ff9cc8' }), rim: rim('low', '#efe9f8', { h: 13 }), lamp: '255,206,190', corner: 'pot' }
 };
 

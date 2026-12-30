@@ -5,7 +5,8 @@ import { viewZoom } from './viewZoom.js';
 import { COMPANIONS } from '../data/companions.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { hasCharmSetup } from './girlCodexView.js';
-import { STAGES_BY_ID, stageUnlocked, stageLabel } from '../data/stages.js';
+import { STAGES_BY_ID, stageUnlocked, finalGate } from '../data/stages.js';
+import { FINAL_GATE_K } from './baseFixtures3d.js';
 import { keyName } from '../data/keys.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../dungeon/baseMap.js';
 import { placeLabels, BASE_LABEL_AVOID, minimapAvoid } from './labelPlace.js';
@@ -90,13 +91,14 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       if (u.kind !== 'prop' && u.kind !== 'statue' && u.kind !== 'buddy') continue;
       if (u.kind === 'statue' && u !== facing) continue;   // 立ち姿の名前は、向いている子だけ
       // 足もとから、画面で何ピクセル上か（遠近では、奥ほど小さく。2026-12-02）
-      const above = u.kind === 'statue' || u.kind === 'buddy' ? 104 : u.prop?.kind === 'door' ? (u.prop.camp ? 136 : 134) : 110;   // 2026-12-06：仲間・立ち姿は、頭のすぐ上（手前の子で、名札が浮きすぎていた）
+      const above = u.kind === 'statue' || u.kind === 'buddy' ? 104 : u.prop?.kind === 'door' ? (u.prop.final ? 158 * FINAL_GATE_K : u.prop.camp ? 136 : 134) : 110;   // 2026-12-06：仲間・立ち姿は、頭のすぐ上（手前の子で、名札が浮きすぎていた）
       const fw = combat.spot(u.tx, u.ty);   // 足もと（高い床・段の上なら、その上。2026-12-03）
       const fp = battleFx.toScreen(fw.x, fw.y);
       const pt = { x: fp.x, y: fp.y - above * viewZoom.scaleAt(battleFx.toScreenRaw(fw.x, fw.y)) * viewZoom.k };
       const isFacing = u === facing;
       let name = u.name;
       let color = '#ffe3f2';
+      let why = '';   // 閉じた門：開く条件
       if (u.kind === 'buddy') {   // 仲間（2026-12-03）：同行するかどうか
         const LA = LEWD_ALLIES[u.speciesId];   // エロ味方（2026-12-10）
         const C = COMPANIONS[u.speciesId] ?? LA ?? null;
@@ -106,7 +108,8 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       } else if (u.prop?.kind === 'door') {
         const s = STAGES_BY_ID[u.prop.stageId];
         const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
-        name = u.prop.retry ? `↻ もう一度　${s?.name ?? ''}` : `${stageLabel(s)}　${s?.name ?? ''}`;
+        name = u.prop.retry ? `↻ もう一度　${s?.name ?? ''}` : s?.name ?? '';
+        if (!open && s?.final) why = finalGate(save.persistent).why;
         color = open ? s.color : '#c9bcd8';   // 閉じた門：うすい灰紫（2026-12-28：明るい雲の上でも読めるように、少し明るく）
       } else if (u.prop?.kind === 'allyNook') {   // エロ味方の家具（2026-12-11）
         color = LEWD_ALLIES[u.prop.id]?.color ?? color;
@@ -119,6 +122,7 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
       // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）
       const act = (t) => `クリック${keyName('interact') && `／${keyName('interact')}`}：${t}`;
       const hint = !isFacing ? null
+        : why ? why
         : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古で鍛える・同行・見た目）')
         : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) && !LEWD_ALLIES[u.speciesId] ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.retry ? 'さっきの夢へ、もう一度' : u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));

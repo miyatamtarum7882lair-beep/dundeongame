@@ -10,7 +10,7 @@ import { installRichTheme } from './richTheme.js';
 import { loadSpriteSheet, getSpriteSheet, pickFrame, drawFrame, spriteScale } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 import { ENEMIES } from '../data/enemies.js';
-import { STAGES, stageUnlocked } from '../data/stages.js';
+import { STAGES } from '../data/stages.js';
 
 const PARADE = 9;   // 足もとに並ぶ子の数
 
@@ -133,13 +133,13 @@ function recordChips(save) {
   const out = [];
   const seen = Object.values(p.codex?.entries ?? {}).filter((e) => e?.seen).length;
   const defeats = p.stats?.defeatCount ?? 0;
-  const open = STAGES.filter((s) => !s.planned && stageUnlocked(p, s.id)).length;
+  const cleared = STAGES.filter((s) => !s.planned && (p.stageClears?.[s.id] ?? 0) > 0).length;
   const total = STAGES.filter((s) => !s.planned).length;
   if (!seen && !defeats && !(p.rp > 0)) return out;
   out.push(['出会った子', `${seen} / ${ENEMIES.length}`, '#ffb9dc']);
   out.push(['負けた回数', `${defeats.toLocaleString()} 回`, '#ff6fb5']);
   if (p.rp > 0) out.push(['雪辱ポイント', p.rp.toLocaleString(), '#ffd36b']);
-  out.push(['開いたステージ', `${open} / ${total}`, '#c9a5ff']);
+  out.push(['クリアしたステージ', `${cleared} / ${total}`, '#c9a5ff']);
   return out;
 }
 

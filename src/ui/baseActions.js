@@ -11,7 +11,7 @@ import { scheduleSave } from '../core/storage.js';
 import { COMPANION_IDS, COMPANIONS } from '../data/companions.js';
 import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { ITEMS } from '../data/shopCatalog.js';
-import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
+import { STAGES_BY_ID, stageUnlocked, finalGate } from '../data/stages.js';
 import { dockStages } from './baseDock.js';
 import { openCampBoard } from './campBoardView.js';
 import { openMementoView } from './companionView.js';
@@ -136,9 +136,8 @@ export function createBaseActions({
           audio.playSE('uiDeny');
           floatLog.push({ text: 'この扉の先は、まだ準備中', color: 'white', mark: '◇' });
         } else if (!stageUnlocked(save.persistent, s.id)) {
-          const need = s.unlockAfter ? STAGES_BY_ID[s.unlockAfter] : null;
           audio.playSE('uiDeny');
-          floatLog.push({ text: `扉は閉ざされている（ステージ${need?.no}「${need?.name}」をクリアすると開く）`, color: 'white', mark: '🔒' });
+          floatLog.push({ text: `${s.name}の門は閉ざされている（${finalGate(save.persistent).why}）`, color: 'white', mark: '🔒' });
         } else {
           audio.playSE('holyChime');
           startStageWithConfirm(s);   // 仲間を連れていくか、確かめてから（2026-12-03）
@@ -213,7 +212,7 @@ export function createBaseActions({
     } else {
       for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null, color: null });
     }
-    const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0);
+    const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0, finalGate(p));
     const retry = stages.find((s) => s.id === p.lastStageId && s.open) ?? null;   // 2026-12-19：さっきのステージへ、もう一度
     const lv = heroLevelInfo();
     const first = !TIPS_OFF && p.runCount === 0 && !save.settings.dockAll;   // はじめての冒険の前：要る用事だけ（2026-12-28）

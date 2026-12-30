@@ -86,14 +86,14 @@ export const MAP_ENTERS = {
   'brothel:corridor': E('curtain', 'door', 'mist'),
   'brothel:mirrorHall': E('mirror', 'mist'),
   'brothel:throne': E('curtain', 'drop', 'mist'),
-  // エクストラ 1 東洋の町
+  // 東洋の町
   'east:onsen': E('water', 'shadow', 'mist'),
   'east:inn': E('curtain', 'shadow', 'mist'),
   'east:apothecary': E('locker', 'curtain', 'mist'),
   'east:sakura': E('bloom', 'drop', 'shadow'),
   'east:lakeside': E('water', 'shadow', 'mist'),
   'east:pavilion': E('curtain', 'bloom', 'mist'),
-  // エクストラ 2 サキュバス学園
+  // サキュバス学園
   'academy:classWing': E('locker', 'door', 'shadow', 'mist'),
   'academy:clinicLab': E('curtain', 'locker', 'mist'),
   'academy:gymField': E('drop', 'shadow', 'mist'),
@@ -102,7 +102,7 @@ export const MAP_ENTERS = {
   'academy:bookMusic': E('locker', 'curtain', 'mist'),
   'academy:dormShrine': E('grass', 'bloom', 'shadow', 'mist'),
   'academy:councilRoom': E('curtain', 'door', 'mist'),
-  // エクストラ 3 花ひらく水の都
+  // 花ひらく水の都
   'lagoon:lilyGarden': E('water', 'bloom', 'mist'),
   'lagoon:floatMarket': E('water', 'curtain', 'mist'),
   'lagoon:canalRow': E('water', 'door', 'mist'),

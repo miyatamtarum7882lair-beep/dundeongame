@@ -4,7 +4,7 @@ import { CORRUPTION } from '../data/corruption.js';
 import { scheduleSave, saveNow } from '../core/storage.js';
 import { inUnfinishedRun, readKeep } from '../core/runKeep.js';
 import { castleLevelOf } from '../data/brothelFloors.js';
-import { STAGES, stageLabel, stageOf } from '../data/stages.js';
+import { stageOf, gateAfterClear, FINAL_STAGE_ID } from '../data/stages.js';
 import { openStageClearView } from '../ui/stageClearView.js';
 import { B } from '../data/balance.js';
 import { openTitleScreen } from '../ui/titleScreen.js';
@@ -87,14 +87,12 @@ exploration.on('retreat', () => {
   showBaseCamp();
 });
 exploration.on('stageClear', ({ stageId, count }) => {
-  // はじめてクリアした：次のステージに入れるようになる
-  const next = STAGES.find((st) => st.unlockAfter === stageId && !st.planned);
-  if (count === 1 && next) floatLog.push({ text: `${stageLabel(next)}「${next.name}」に入れるようになった！`, color: 'gold', mark: '★', importance: 'major' });
+  if (count === 1 && gateAfterClear(save.persistent, stageId)?.opened) floatLog.push({ text: `${stageOf(FINAL_STAGE_ID).name}の門が開いた！`, color: 'gold', mark: '★', importance: 'major' });
 });
 // ステージクリア（2026-11-22）：その場で止めて、クリアの演出。閉じたら、冒険を片付けて（finish）拠点へ
 exploration.on('dungeonClear', (info) => {
   const st = stageOf(info.stageId);
-  const next = info.first ? STAGES.find((x) => x.unlockAfter === info.stageId && !x.planned) : null;
+  const gate = info.first ? gateAfterClear(save.persistent, info.stageId) : null;
   floatLog.push({ text: `${st.name}をクリアした！`, color: 'gold', mark: '★', importance: 'major' });
   combat.clearChoice?.();
   clock.pause('stageClear');
@@ -105,10 +103,11 @@ exploration.on('dungeonClear', (info) => {
     ...(info.startLevel ? [{ label: '吸われたレベル', value: `${Math.max(0, info.startLevel - info.level).toLocaleString()} 段` }] : []),
     { label: '果てた回数', value: `${info.climaxes} 回` },
     { label: '持ち帰った所持金', value: `${info.gold.toLocaleString()} G` },
-    { label: '雪辱ポイント', value: `+${info.rp}` }
+    { label: '雪辱ポイント', value: `+${info.rp}` },
+    ...(gate ? [{ label: `${stageOf(FINAL_STAGE_ID).name}の門`, value: gate.pips }] : [])
   ];
   openStageClearView({
-    name: st.name, no: st.no, rows, unlock: next ? `${stageLabel(next)}「${next.name}」` : null,
+    name: st.name, head: st.final ? '最終ステージ' : null, rows, unlock: gate?.opened ? `${stageOf(FINAL_STAGE_ID).name}の門が開いた！` : null,
     fontFamily: B.ui.fontFamily, autoSec: 14,
     playSe: (id, o) => audio.playSE(id, o),
     onDone: () => {

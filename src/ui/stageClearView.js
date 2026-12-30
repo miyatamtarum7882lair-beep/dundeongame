@@ -9,10 +9,10 @@ const GOLD = '#ffd36b';
 /**
  * @param {object} o
  * @param {string} o.name ステージの名前
- * @param {number} [o.no] ステージの番号
+ * @param {string|null} [o.head] 名前の上の見出し（最終ステージだけ）
  * @param {string} o.fontFamily
  * @param {{ label: string, value: string }[]} o.rows 持ち帰ったもの
- * @param {string|null} [o.unlock] はじめてのクリアで入れるようになったステージ
+ * @param {string|null} [o.unlock] 開いたもの（淫魔城の門）の知らせ
  * @param {() => void} o.onDone
  * @param {(id: string, opts?: object) => void} [o.playSe]
  * @param {number} [o.autoSec]
@@ -50,7 +50,7 @@ export function openStageClearView(o) {
     }));
   }
   const panel = el('div', '', { position: 'relative', textAlign: 'center', width: 'min(720px, calc(100vw - 32px))' });
-  panel.append(el('div', o.no ? `― ステージ ${o.no} ―` : '― ステージ ―', { color: '#ffd6ec', letterSpacing: '.35em', fontSize: '16px', marginBottom: '6px' }));
+  if (o.head) panel.append(el('div', `― ${o.head} ―`, { color: '#ffd6ec', letterSpacing: '.35em', fontSize: '16px', marginBottom: '6px' }));
   panel.append(el('div', o.name, { fontSize: '26px', fontWeight: 'bold', color: '#fff0f7', textShadow: `0 0 14px ${PINK}` }));
   const title = el('div', 'ステージクリア', {
     fontSize: 'clamp(44px, 9vw, 86px)', fontWeight: '900', margin: '10px 0 18px', color: '#fff',
@@ -68,7 +68,7 @@ export function openStageClearView(o) {
   });
   panel.append(list);
   if (o.unlock) {
-    panel.append(el('div', `★ ${o.unlock} に入れるようになった！`, {
+    panel.append(el('div', `★ ${o.unlock}`, {
       marginTop: '14px', fontSize: '18px', fontWeight: 'bold', color: GOLD, textShadow: `0 0 10px ${GOLD}`, opacity: '0',
       animation: `scRow .5s ease-out ${1.6 + o.rows.length * 0.28}s both`
     }));
@@ -79,7 +79,7 @@ export function openStageClearView(o) {
   document.body.append(root);
   requestAnimationFrame(() => { root.style.opacity = '1'; });
   o.playSe?.('stageClear');
-  // 2026-12-11：表の行が出るたびに、ぽっ（一段ずつ上がる）。新しいステージが開いたら、上る和音
+  // 2026-12-11：表の行が出るたびに、ぽっ（一段ずつ上がる）。淫魔城の門が開いたら、上る和音
   const rowTimers = o.rows.map((r, i) => setTimeout(() => { if (!done) o.playSe?.('uiRow', { params: { step: i } }); }, (1.45 + i * 0.28) * 1000));
   if (o.unlock) rowTimers.push(setTimeout(() => { if (!done) o.playSe?.('uiUnlock'); }, (1.65 + o.rows.length * 0.28) * 1000));
 

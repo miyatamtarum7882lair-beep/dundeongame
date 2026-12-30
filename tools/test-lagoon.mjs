@@ -1,5 +1,5 @@
 // File: tools/test-lagoon.mjs
-// エクストラステージ 3「花ひらく水の都」（2026-12-30。docs/new-girls-3/water-city.md・dungeon/lagoonTerrains.js・ui/lagoon/）
+// ステージ「花ひらく水の都」（2026-12-30。docs/new-girls-3/water-city.md・dungeon/lagoonTerrains.js・ui/lagoon/）
 //   解放・数え方／どの区画も、橋だけで出口まで行ける（花は近道で、無くても困らない）／島と水のつじつま／見た目の表がそろっている
 //   花の見た目：咲ききるまで、花の下は水のまま（壁を立てない）・倒したあとの花の道
 import assert from 'node:assert/strict';
@@ -32,10 +32,7 @@ const SC = B.stages.lagoon, FLOORS = SC.dungeon.floorsPerDungeon, BLOCKS = Objec
 // ---- 解放・数え方 ----
 {
   const st = STAGES_BY_ID.lagoon;
-  assert.ok(st?.extra && st.no === 8, 'エクストラステージ');
-  assert.equal(st.unlockAfter, 'academy', '学園を抜けると開く');
-  assert.ok(!stageUnlocked({ stageClears: { east: 1 }, debugSettings: {} }, 'lagoon'));
-  assert.ok(stageUnlocked({ stageClears: { academy: 1 }, debugSettings: {} }, 'lagoon'));
+  assert.ok(st?.no === 8 && !st.final && stageUnlocked({ stageClears: {}, debugSettings: {} }, 'lagoon'), '通常ステージ（はじめから選べる。2026-12-30）');
   assert.equal(FINAL_STAGE_ID, 'brothel', '物語の最後は、淫魔城のまま');
   assert.equal(BLOCKS.length, 6);
   assert.ok(SC.randomTerrains && SC.lastTerrain === 'moonPalace' && FLOORS === 5);

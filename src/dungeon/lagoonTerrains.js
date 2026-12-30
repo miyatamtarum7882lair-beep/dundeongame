@@ -1,5 +1,5 @@
 // File: src/dungeon/lagoonTerrains.js
-// エクストラステージ「花ひらく水の都」の区画（2026-12-30。docs/new-girls-3/water-city.md）。districtTerrains.js の BUILDERS から呼ぶ。
+// ステージ「花ひらく水の都」の区画（2026-12-30。docs/new-girls-3/water-city.md）。districtTerrains.js の BUILDERS から呼ぶ。
 //   どの区画も、水（DECO.LAKE）の上に島を並べ、島と島のあいだを水路で切る。出口は水路の正面に見えているが、橋は遠回り。
 //   水路のそばに「岸の子」を 1 人ずつ置く（info.shores）。その子の蜜室が水の上に開くと、花の床を通ってまっすぐ渡れる（battle/combatShoreBloom.js）
 //   決まり

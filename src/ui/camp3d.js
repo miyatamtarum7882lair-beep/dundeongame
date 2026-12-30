@@ -100,9 +100,12 @@ export const CAMP_BOX = {
   boat: { mx: 1.2, back: 0.8, front: 1.4, up: 3 },         // 星の小舟：帆・もやい綱
   other: { mx: 0.9, back: 0.7, front: 0.9, up: 3.2 },      // そのほかの飾り（長椅子・荷・びん・石柱・鉢・人形・祠・道しるべ・持ち場・燭台・日よけ・ハートのアーチ）
   door: { mx: 1.6, back: 0.8, front: 1.5, up: 3.6 },       // 夢の門：柱が、となりのマスまで張り出す
+  finalGate: { mx: 2.1, back: 0.8, front: 1.9, up: 4.8 },  // 淫魔城の門：一回り大きい
   exitPath: { mx: 1.5, back: 0.8, front: 5.2, up: 2.6, down: 2.6 },   // 帰り道：桟橋の先から、雲の中へ下りていく飛び石
   fixture: { mx: 1.1, back: 0.8, front: 1, up: 3.5 }       // 置き物（本棚・柱・掲示板・武器の棚・姿見・オルゴール など）
 };
+/** 置き物の四角 */
+export const fixtureBox = (f) => CAMP_BOX[f.kind === 'door' && f.final ? 'finalGate' : f.kind] ?? CAMP_BOX.fixture;
 export function campItemBox(G, T, x0, y0, x1, y1, m = CAMP_BOX.other) {
   const xs = [(x0 - m.mx) * T, (x1 + m.mx) * T];
   const ys = [(y0 - m.back) * T, (y1 + m.front) * T];
@@ -155,7 +158,7 @@ export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
     if (f.y !== row || offscreen(f.x, 1)) continue;
     const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'trainPillar' || f.kind === 'board' || f.kind === 'weaponRack';
     const hidden = heroPos && Math.abs(heroPos.x - f.x) <= 1 && heroPos.y < f.y - 0.3 && heroPos.y >= f.y - (tall ? 2 : 1);
-    const g = glRaw2D(gg, campItemBox(G, T, f.x, f.y, f.x + 1, f.y + 1, CAMP_BOX[f.kind] ?? CAMP_BOX.fixture));
+    const g = glRaw2D(gg, campItemBox(G, T, f.x, f.y, f.x + 1, f.y + 1, fixtureBox(f)));
     g.save();
     if (hidden) g.globalAlpha *= 0.4;
     drawFixture(g, G, f, T, time);

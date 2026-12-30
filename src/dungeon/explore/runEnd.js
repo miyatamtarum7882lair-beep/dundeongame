@@ -211,7 +211,7 @@ export const runEndMethods = {
   clearDungeon() {
     if (this.clearSeq) return;
     const p = this.save.persistent;
-    // ステージのクリア回数（次のステージが解放される）
+    // ステージのクリア回数（通常ステージの過半数で、淫魔城の門が開く）
     const sid = this.save.currentRun.stageId ?? 'dungeon';
     const hs = this.save.currentRun.hero;
     const rs = this.combat.runStats?.() ?? {};
@@ -229,7 +229,7 @@ export const runEndMethods = {
     p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
     this.cashOutGold('clear');
     // 最後のステージを抜けた：勇者は目を覚ます（2026-12-01：夢魔の寝室を消して、大娼館が最後に）
-    if (sid === FINAL_STAGE_ID) {   // 2026-12-15：エクストラステージ（東洋の町）は数えない
+    if (sid === FINAL_STAGE_ID) {
       p.awakenings = (p.awakenings ?? 0) + 1;
       this.emit('awaken', { count: p.awakenings });
     }

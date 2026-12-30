@@ -6,7 +6,7 @@
 //     「見出し：説明」の形の行は、見出しが太くなる。仕組みを変えたら、ここも直す。テスト：tools/test-guide.mjs
 import { CORRUPTION } from './corruption.js';
 import { keyName, walkKeys } from './keys.js';
-import { STAGES } from './stages.js';
+import { STAGES, FINAL_NEED } from './stages.js';
 
 const pc = (v) => `${Math.round(v * 100)}%`;
 /** エリートの多いステージの名前（balance.stages[id].elite があるもの） */
@@ -28,6 +28,7 @@ export function guideTopics(B) {
   return [
     // ---- はじめに ----
     topic('start', 'start', '遊びの流れ', [
+      `ステージは、好きな順に選べる。${FINAL_NEED} つクリアすると、淫魔城の門が開く。`,
       '階段をたどって、最後の階を抜けるとクリア。',
       'HP が 0 か、レベルが 1 になると負け。何度でも挑める。',
       '負けても、雪辱ポイントが手に入る。それで勇者を強くして、また挑む。'

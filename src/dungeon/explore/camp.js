@@ -2,7 +2,7 @@
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：拠点（星空の浮島・面影の間）を作る・歩く
 import { LEWD_ALLIES, LEWD_ALLY_IDS, ALLY_OF, invasionOf, lewdAllyAvailable } from '../../data/lewdAllies.js';
 import { CAMP_BUDDY_SPOTS, CANOPY, generateBaseMap, arrivalSpot, furnishCamp, EXTRA_PROPS, BASE_PROPS, LOVER_HOME, FIXTURE_PROPS } from '../baseMap.js';
-import { stageUnlocked, STAGES } from '../../data/stages.js';
+import { stageUnlocked, finalGate, STAGES } from '../../data/stages.js';
 import { ENEMIES, ENEMIES_BY_ID, ATTRS } from '../../data/enemies.js';
 import { COMPANIONS, COMPANION_MEMENTOS } from '../../data/companions.js';
 import { FloorMap } from '../floorMap.js';
@@ -191,7 +191,8 @@ export const campMethods = {
         pr.open = Boolean(st && stageUnlocked(p, st.id) && !st.planned);
         pr.cleared = (p.stageClears?.[pr.stageId] ?? 0) > 0;
         pr.color = st?.color;
-        pr.no = st?.no;
+        pr.final = Boolean(st?.final) && !pr.retry;   // 淫魔城の門：大きなアーチに、抜けたステージの数だけハートが灯る
+        if (pr.final) { const G = finalGate(p); pr.lit = pr.open ? G.need : G.n; pr.need = G.need; }
       } else if (pr.kind === 'weaponRack') pr.sel = p.selectedWeapon ?? 'sword';
       else if (pr.kind === 'board') pr.inv = inv;
       list.push(pr);

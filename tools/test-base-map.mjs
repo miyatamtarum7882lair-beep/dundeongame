@@ -19,8 +19,8 @@ exp.on('baseInteract', (u) => seen.push(u));
 assert.ok(exp.base, '拠点モード');
 assert.equal(exp.units.filter((u) => u.kind === 'enemy').length, 0, '敵はいない');
 const doors = exp.units.filter((u) => u.kind === 'prop' && u.prop.kind === 'door');
-assert.equal(doors.length, STAGES.length, '扉はステージの数（2026-12-15：エクストラの東洋の町で 6 つ）');
-assert.deepEqual(doors.map((d) => d.prop.stageId), STAGES.map((s) => s.id), 'ステージの順');
+assert.equal(doors.length, STAGES.length, '扉はステージの数');
+assert.deepEqual(new Set(doors.map((d) => d.prop.stageId)), new Set(STAGES.map((s) => s.id)), 'どのステージの門もある（並びは test-stage-gate.mjs）');
 assert.ok(doors.every((d) => exp.units.every((u) => u.ty >= d.ty)), '扉は上側（いちばん上の行）');
 // デバッグの一角（立て札・装備棚・浄化の泉）は、開発中（vite・npm run app）だけ。テスト（Node）は配った exe と同じく、置かない（2026-12-09）
 const DEBUG_PROPS = new Set(['debugSign', 'debugArmory', 'debuffWipe']);
@@ -30,12 +30,12 @@ for (const [k, def] of Object.entries(BASE_PROPS)) {
   else if (def.room === 'gallery') assert.ok(!exp.units.some((u) => u.prop?.kind === k), `${k} は面影の間（2026-12-11）`);
   else assert.ok(exp.units.some((u) => u.prop?.kind === k), `置き物 ${k}`);
 }
-// 2026-12-11 拠点の改修：置き物は立体の絵（map.camp.fixtures）。門には、開いているか・番号・色
+// 2026-12-11 拠点の改修：置き物は立体の絵（map.camp.fixtures）。門には、開いているか・色
 {
   const fx = exp.map.camp.fixtures;
   assert.ok(fx.length >= 10 && fx.every((f) => FIXTURE_PROPS.has(f.kind) && f.fx3d), '置き物は、立体の絵に渡る');
   const g1 = fx.find((f) => f.kind === 'door' && f.stageId === STAGES[0].id);
-  assert.ok(g1.open && g1.no === STAGES[0].no && g1.color, '最初の門は開いている');
+  assert.ok(g1.open && g1.color, '最初の門は開いている');
   assert.ok(fx.some((f) => f.kind === 'door' && !f.open), 'まだ開かない門もある');
   assert.equal(fx.find((f) => f.kind === 'weaponRack').sel, save.persistent.selectedWeapon ?? 'sword', '持っていく武器');
   // 用事ごとの一角：祠の前に並ぶ（同じ行・となり合う）。鍛錬の柱は、武闘家ちゃんがさらわれたら現れる（2026-12-12）。支度の置き物は、門のすぐ手前

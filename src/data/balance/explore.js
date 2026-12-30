@@ -324,7 +324,7 @@ export const EXPLORE = {
         moanCharm: 0.25, moanDensity: 8, moanEvery: 4             // 嬌声の寝所：まわりの声で、見とれる・濃くなる
       }
     },
-    // エクストラステージ：東洋の町（2026-12-15。docs/new-girls-2/east-stage.md）。淫魔城を抜けたあと。数値は仮
+    // 東洋の町（2026-12-15。docs/new-girls-2/east-stage.md）。数値は仮
     //   5 階：はじめの 4 階は、5 つの街区からくじ（札は選ばない。同じ街区は 1 回の冒険で 1 回まで）。最後の階は楼閣の庭（ボスの階）
     //   街区だけのしくみは持たない。地図の作り（dungeon/eastTerrains.js）と見た目（ui/east3d.js）で個性を出す
     //   作りは繁華街と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
@@ -385,7 +385,7 @@ export const EXPLORE = {
         dungeon: { width: 56, height: 40, fovRadius: 12, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     },
-    // エクストラステージ 2：サキュバス学園（2026-12-19。docs/academy/stage.md）。東洋の町を抜けたあと。数値は仮
+    // サキュバス学園（2026-12-19。docs/academy/stage.md）。数値は仮
     //   5 階：はじめの 4 階は、7 つの区画からくじ（札は選ばない。同じ区画は 1 回の冒険で 1 回まで）。最後の階は生徒会室（ボスの階）
     //   区画だけのしくみは持たない。地図の作り（dungeon/academyTerrains.js）と見た目（ui/academy3d.js）で個性を出す
     //   作りは繁華街・東洋の町と同じ（layout: 'district'）。夜・出口の条件・賭けのイベントは無い
@@ -452,7 +452,7 @@ export const EXPLORE = {
         dungeon: { width: 52, height: 40, fovRadius: 10, enemiesPerFloor: { min: 5, max: 7, perFloor: 0 } } },
       equipChance: 0.4
     },
-    // エクストラ 3「花ひらく水の都」（2026-12-30。docs/new-girls-3/water-city.md。地図は dungeon/lagoonTerrains.js）
+    // ステージ「花ひらく水の都」（2026-12-30。docs/new-girls-3/water-city.md。地図は dungeon/lagoonTerrains.js）
     lagoon: {
       enemyLevelAdd: 29,
       floorWaves: { minStart: 4, every: 10, holdStrong: false },
@@ -462,7 +462,7 @@ export const EXPLORE = {
         width: 36,
         height: 58,
         floorsPerDungeon: 5,
-        // 橋と岸で、かならず女の子に会う地図なので、ほかのエクストラより、人数・体力・援軍を少なくする（docs/difficulty.md）
+        // 橋と岸で、かならず女の子に会う地図なので、東洋の町や学園より、人数・体力・援軍を少なくする（docs/difficulty.md）
         hpPerFloor: 0.15,
         hpMul: 0.9,
         fovRadius: 12,            // 向こう岸の子と花が、いつも見えるように（気づかれる距離は、aggroRange の道のりで決まる）

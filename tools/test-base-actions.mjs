@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const { B } = await import('../src/data/balance.js');
 const { createDefaultSave } = await import('../src/data/saveSchema.js');
-const { STAGES } = await import('../src/data/stages.js');
+const { STAGES, FINAL_STAGE_ID } = await import('../src/data/stages.js');
 const { LEWD_ALLIES } = await import('../src/data/lewdAllies.js');
 const { refillTargets } = await import('../src/battle/refill.js');
 const { createBaseActions } = await import('../src/ui/baseActions.js');
@@ -34,14 +34,14 @@ const prop = (kind, o = {}) => ({ kind: 'prop', speciesId: kind, name: kind, pro
   const s = setup();
   s.interact(prop('door', { stageId: 'dungeon' }));
   assert.deepEqual([s.went, s.se], [[['startStageWithConfirm', 'dungeon']], ['holyChime']]);
-  const locked = STAGES.find((x) => x.unlockAfter && !x.planned);
+  const locked = STAGES.find((x) => x.final);
   s.went.length = 0; s.se.length = 0;
   s.interact(prop('door', { stageId: locked.id }));
   assert.deepEqual([s.went, s.se], [[], ['uiDeny']]);
-  assert.match(s.log.pop(), /^扉は閉ざされている（ステージ.+をクリアすると開く）$/);
+  assert.match(s.log.pop(), /^淫魔城の門は閉ざされている（あと 4 つのステージをクリアすると開く）$/);
   s.interact(prop('door', { stageId: 'no-such-stage' }));
   assert.equal(s.log.pop(), 'この扉の先は、まだ準備中');
-  s.save.persistent.stageClears = { [locked.unlockAfter]: 1 };
+  s.save.persistent.stageClears = { dungeon: 1, east: 1, academy: 2, lagoon: 1 };
   s.baseDockAction('door', locked.id);   // 帯の「出撃」も、同じ処理
   assert.deepEqual(s.went, [['startStageWithConfirm', locked.id]]);
 }
@@ -140,7 +140,7 @@ for (const [kind, want] of [
   // さっきのステージへ：開いているときだけ
   p.lastStageId = 'dungeon';
   assert.equal(s.baseDockState().retry?.id, 'dungeon');
-  p.lastStageId = STAGES.find((x) => x.unlockAfter && !x.planned).id;
+  p.lastStageId = FINAL_STAGE_ID;
   assert.equal(s.baseDockState().retry, null);
   // 面影の間：仲間は、いなくなった子を除いて並べる。空いた場所は出さない
   s.exploration.baseRoom = 'gallery'; p.companions.priest.lost = true; s.level = { can: true, before: 3, after: 9 };

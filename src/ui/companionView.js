@@ -8,7 +8,7 @@ import { COMPANIONS, COMPANION_IDS, kegareStage, AFTER_RUN_KEYS, COMPANION_MEMEN
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenStageOf } from '../data/fallenWebs.js';
 import { CONFESS_LINES, CHAT_TALKS, CHAT_NOTICED } from '../data/dialogue/companionEvents.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { stageLabel } from '../data/stages.js';
+import { FINAL_NEED } from '../data/stages.js';
 const ENEMY_ATTR = (sid) => ENEMIES_BY_ID[sid]?.attr ?? null;
 import { getGirlLook, setGirlLook, hairStylesFor } from '../data/girlLooks.js';
 import { HAIR_COLOR_PRESETS } from './hairTint.js';
@@ -59,7 +59,7 @@ function faceOf(id, size = 84) {
 /** 魔法使いちゃんの Q&A：「遊び方」（data/guide.js）を、魔法使いちゃんの口調で。拠点の話だけは、本人の言葉 */
 export function mageTopics(B) {
   return guideTopics(B).map((t) => ({ ...t, a: t.a.map(mageLine) }))
-    .map((t) => (t.id === 'base' ? { ...t, a: ['ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、ステージを攻略していくしかないの。', '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。勇者のウェブで強くなって、織り直しの祭壇で弱さを消す。となりの柱で鍛錬もできるわ。オルゴールは勇者の東屋の横よ。', '僧侶ちゃんは、弱さを清めたり、吸われたレベルを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
+    .map((t) => (t.id === 'base' ? { ...t, a: [`ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、淫魔城を抜けるしかないの。ほかのステージを ${FINAL_NEED} つ抜けると、門が開くわ。どこから行くかは、あなたの自由よ。`, '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。勇者のウェブで強くなって、織り直しの祭壇で弱さを消す。となりの柱で鍛錬もできるわ。オルゴールは勇者の東屋の横よ。', '僧侶ちゃんは、弱さを清めたり、吸われたレベルを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
 }
 
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
@@ -452,7 +452,7 @@ export function openStageConfirm({ B, save, stage, onGo, onCancel = null, onChan
     borderRadius: '18px', background: 'linear-gradient(160deg, rgba(60,30,70,.96), rgba(20,10,26,.98))', border: `2px solid ${stage.color ?? '#ffb9dc'}`, boxShadow: '0 0 26px #ffb9dc44'
   });
   root.append(panel);
-  panel.append(el('div', `${stageLabel(stage)}「${stage.name ?? ''}」へ`, { fontSize: '22px', fontWeight: 'bold', color: stage.color ?? '#ffd6ec' }));
+  panel.append(el('div', `「${stage.name ?? ''}」へ`, { fontSize: '22px', fontWeight: 'bold', color: stage.color ?? '#ffd6ec' }));
   panel.append(el('div', '連れていく仲間（守りきれないと、さらわれる）', { fontSize: '13px', color: '#d8c8e0' }));
   const rows = el('div', '', { display: 'flex', flexDirection: 'column', gap: '8px' });
   panel.append(rows);

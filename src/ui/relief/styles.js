@@ -68,14 +68,14 @@ const DISTRICT = {
   slum: { deck: { kind: 'wood', c: ['#6e5444', '#7d6150', '#644a3a'], line: '#2c1c14' }, face: brick('#7a5248', { ivy: 0 }), cope: cope('#8a8074', { joint: 3 }), stair: metalStair('#8a6450') },
   club: { deck: { kind: 'tile', c: ['#3c2a58', '#46326a', '#342450'], line: '#1a0e2a' }, face: iron('#4a3e5e', { neon: NEON_PINK, pipe: '#6a5a86', glow: 'rgb(255,110,210)' }), cope: cope('#6e5e8e', { joint: 1, line: '#ff7ad0', glow: 'rgba(255,90,190,0.35)' }), stair: metalStair('#5e5278', { glow: '#ff7ad0' }), ladder: IRON_LADDER },
   tavern: { deck: { kind: 'wood', c: ['#8a5a34', '#96643c', '#7c4e2c'], line: '#341a0c' }, face: wood('#7a5030'), cope: cope('#a87444', { joint: 1 }), stair: woodStair('#a06e40') },
-  // エクストラ 1 東洋の町（2026-12-28）
+  // 東洋の町（2026-12-28）
   onsen: { face: ashlar('#6c665e', { base: '#6c665e' }), cope: cope('#948c80', { joint: 2 }), stair: stoneStair('#8f877c', { worn: true }) },
   inn: { deck: { kind: 'wood', c: ['#96704a', '#a27a52', '#8a6440'], line: '#3a2414' }, face: wood('#6a4a30'), cope: cope('#a47a50', { joint: 1, line: '#d8b070' }), stair: woodStair('#96704a') },
   apothecary: { deck: { kind: 'wood', c: ['#8a6a48', '#967452', '#7c5e3e'], line: '#33200f' }, face: wood('#5e4430'), cope: cope('#8c6a4a', { joint: 1 }), stair: woodStair('#8a6a48') },
   sakura: { face: rubble('#7e7a78', { moss: '130,160,90' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
   lakeside: { deck: { kind: 'wood', c: ['#b89468', '#c4a076', '#a8855a'], line: '#5a3e24' }, face: wood('#8a6a4a'), cope: cope('#b89468', { joint: 1 }), stair: woodStair('#b08c60') },
   pavilion: { face: rubble('#7a767e'), cope: cope('#a49ea8', { joint: 3 }), stair: stoneStair('#a09aa4') },
-  // エクストラ 2 サキュバス学園（2026-12-28）
+  // サキュバス学園（2026-12-28）
   classWing: { deck: { kind: 'wood', c: ['#b8946a', '#c4a078', '#aa865c'], line: '#5e4228' }, face: panel('#a88a68', { panel: '#94785a', heart: false, gold: '#e0c090' }), cope: cope('#d8c4a4', { joint: 1 }), stair: woodStair('#c4a478') },
   clinicLab: { deck: { kind: 'tile', c: ['#eef3f8', '#e2eaf2', '#f8fbfe'], line: '#b4c4d2' }, face: tiles('#dfe7ee', '#ff9cc8'), cope: cope('#f2f7fb', { joint: 2 }), stair: { kind: 'tile', tread: '#dbe4ec', riser: '#96a6b6', nose: '#ffffff' } },
   gymField: { deck: { kind: 'wood', c: ['#d2a26a', '#deae76', '#c4945c'], line: '#6e4824' }, face: wood('#b88450'), cope: cope('#e0b47c', { joint: 1, line: '#ff9cc8' }), stair: woodStair('#cc9a62') },
@@ -85,7 +85,7 @@ const DISTRICT = {
   dormShrine: { face: rubble('#86827a', { moss: '120,156,84' }), cope: cope('#b0aca2', { joint: 3 }), stair: stoneStair('#a8a49a', { worn: true }) },
   councilRoom: { face: panel('#5a3024'), cope: cope('#c89a5a', { joint: 1 }), stair: woodStair('#8a5434', carpet('#a81e3c')) },
   casino: { face: velvet('#7a1436'), cope: cope('#d8b060', { joint: 1, front: '#8a6424' }), stair: stoneStair('#d8c4b0', carpet('#a81c44')) },
-  // エクストラ 3 花ひらく水の都（2026-12-30）：段があるのは噴水の宮だけ
+  // 花ひらく水の都（2026-12-30）：段があるのは噴水の宮だけ
   fountainCourt: { face: marble('#b9b0d2', { heart: true }), cope: cope('#efe9f8', { joint: 2, line: GOLD }), stair: stoneStair('#d3cbe4', carpet('#c25a86')) }
 };
 

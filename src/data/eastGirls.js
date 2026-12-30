@@ -1,5 +1,5 @@
 // File: src/data/eastGirls.js
-// 東洋の町（エクストラステージ）の子 6 人（2026-12-15。docs/new-girls-2/design.md 3 版）の、技の表。
+// 東洋の町の子 6 人（2026-12-15。docs/new-girls-2/design.md 3 版）の、技の表。
 //   書き方は最後のステージ（data/stage5Girls.js）と同じ。stage5Girls.js が、この表もいっしょに読んで、技の定義・数値・演出・台詞・ウェブを作る。
 //   クリア後のステージなので、その子だけのしくみ（看板）を強めにした。HP・レベル・吸う量・拘束・我慢を削る量は、ふつうの子と同じ（design.md 2 章）。
 //   しくみは battle/girls/east/index.js と battle/combatEast.js。HUD の演出は ui/sealTagFx.js・ringStrokeFx.js・syringeFx.js・tipScratchFx.js。数値はすべて仮

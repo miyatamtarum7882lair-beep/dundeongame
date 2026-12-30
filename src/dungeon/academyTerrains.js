@@ -1,5 +1,5 @@
 // File: src/dungeon/academyTerrains.js
-// エクストラステージ「サキュバス学園」の区画（2026-12-19。docs/academy/stage.md）。districtTerrains.js の BUILDERS から呼ぶ。
+// ステージ「サキュバス学園」の区画（2026-12-19。docs/academy/stage.md）。districtTerrains.js の BUILDERS から呼ぶ。
 //   東洋の町と同じく、しくみは持たせず、地図の作りで個性を出す。どの区画も、地図を壁で埋めてから掘る。返すのは { rooms, start, info }
 //   壁のうち、置き物（DECO）の無いものは校舎の壁として描く（ui/academy3d.js）。黒板（BBOARD）は、校舎の壁のうち、手前の面に黒板のあるもの
 //   教室棟（classWing・中）：東西の廊下 2 本と、南北の廊下 3 本。廊下の両がわに教室（黒板・教卓・生徒の机）。まん中に中庭。1 部屋は、学園祭のメイド喫茶

@@ -1,5 +1,5 @@
 // File: src/dungeon/eastTerrains.js
-// エクストラステージ「東洋の町」の街区（2026-12-15。docs/new-girls-2/east-stage.md）。districtTerrains.js の BUILDERS から呼ぶ。
+// ステージ「東洋の町」の街区（2026-12-15。docs/new-girls-2/east-stage.md）。districtTerrains.js の BUILDERS から呼ぶ。
 //   しくみは持たせず、地図の作りで個性を出す。どの街区も、地図を壁で埋めてから掘る。返すのは { rooms, start, info }
 //   壁のうち、置き物（DECO）の無いものは建物（町家・湯屋・宿の部屋の壁）として描く（ui/east3d.js）
 //   露天風呂（onsen）：湯屋の建物に囲まれた、いくつもの湯の庭。岩で囲んだ湯船・湯船を渡る飛び石・竹の垣・石灯籠と桜。お風呂はここだけ

@@ -11,7 +11,7 @@ import { themeOf } from '../data/enemyThemes.js';
 import { charmAttrsOf } from '../data/charmAttrs.js';
 import { getCharmPoints } from '../data/charmPoint.js';
 import { ENEMY_PROFILES } from '../data/enemyProfiles.js';
-import { STAGES_BY_ID, stageLabel } from '../data/stages.js';
+import { STAGES, STAGES_BY_ID } from '../data/stages.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_TREES, ZONES, branchLabel } from '../data/skillTrees.js';
 import { CONDITIONS } from '../data/conditioning.js';
@@ -99,7 +99,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   rec.append(tiles);
   if ((entry.defeats ?? 0) > 0) rec.append(el('div', '負けた階', { fontWeight: 'bold', color: PINK, margin: '4px 0' }));
   const floors = Object.entries(entry.defeatFloors ?? {})
-    .map(([k, n]) => { const [st, f] = k.split(':'); return { st, f: Number(f), n, no: STAGES_BY_ID[st]?.no ?? 99 }; })
+    .map(([k, n]) => { const [st, f] = k.split(':'); return { st, f: Number(f), n, no: STAGES.findIndex((s) => s.id === st) }; })
     .sort((a, b) => a.no - b.no || a.f - b.f);
   if (!floors.length) {
     if ((entry.defeats ?? 0) > 0) rec.append(el('div', '次に負けたときから残る', { color: '#cbbbd0', fontSize: '13px' }));
@@ -108,14 +108,14 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     const list = el('div', '', { display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px 10px', alignItems: 'center', fontSize: '13px' });
     for (const x of floors) {
       const s = STAGES_BY_ID[x.st];
-      list.append(el('span', `${s ? stageLabel(s) : 'ステージ?'}「${s?.short ?? x.st}」${x.f}階`, { color: '#ffd6ec' }));
+      list.append(el('span', `${s?.short ?? x.st} ${x.f}階`, { color: '#ffd6ec' }));
       const track = el('div', '', { height: '10px', borderRadius: '5px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' });
       track.append(el('div', '', { width: `${Math.round((x.n / max) * 100)}%`, height: '100%', background: th.main }));
       list.append(track, el('span', `${x.n} 回`, { color: PINK, fontWeight: 'bold' }));
     }
     rec.append(list);
-    const first = floors.reduce((a, b) => (a.no < b.no || (a.no === b.no && a.f < b.f) ? a : b));
-    rec.append(el('div', `いちばん浅いところで負けたのは、ステージ${STAGES_BY_ID[first.st]?.no ?? '?'}の ${first.f} 階`, { color: '#cbbbd0', fontSize: '12px', marginTop: '6px' }));
+    const first = floors.reduce((a, b) => (a.f <= b.f ? a : b));
+    rec.append(el('div', `いちばん浅いところで負けたのは、${STAGES_BY_ID[first.st]?.short ?? '？'}の ${first.f} 階`, { color: '#cbbbd0', fontSize: '12px', marginTop: '6px' }));
   }
   const row = rowGrid(rec, { fontSize: 12, labelMin: 120 });
   const drained = Math.round(p.drainedBy?.[id] ?? 0);

@@ -112,7 +112,7 @@ export const saveSchema = {
     debugSettings: { priestCompanion: true, enemySpawnWeights: {}, startLevel: 1, maxHpBonus: 0, maxMpBonus: 0 },
     drainedBy: {},    // 吸われた経験値の行き先（種族ID → 累計）
     comboCodex: {},   // 図鑑：組み合わせ技の試練で見つけた固有の組み合わせ技（技ID → 回数）
-    stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。次のステージが解放される
+    stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。通常ステージの過半数で、淫魔城の門が開く
     corruptionShift: 0,   // 堕ち度の点数の増減（堕落の蜜・清めの聖水）
     edgeMastery: {},  // 焦らしの腕前（種族ID → { level, xp }）。焦らすほど上手くなる
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }

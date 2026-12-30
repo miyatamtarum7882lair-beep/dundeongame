@@ -34,7 +34,7 @@ assert.ok(of('merchant').includes(`${Math.round(B.merchant.restore.share * 100)}
 assert.ok(of('stairs').includes('桃色の地下迷宮・甘い香りの草原・淫魔の繁華街・夢見の屋敷では、次の階のマップを 2 つから'), of('stairs'));
 assert.ok(of('elite').includes('東洋の町とサキュバス学園では、どの階にも 4 人まで'), of('elite'));
 assert.ok(of('summon').includes('3 回に 1 回くらい') && of('summon').includes(`${B.summon.circleTurns} ターン後`) && of('summon').includes(`${B.summon.maxPerRun} 人まで`), of('summon'));
-assert.ok(of('boss').includes('甘い香りの草原・淫魔の繁華街・夢見の屋敷・淫魔城・サキュバス学園の最後の階') && of('boss').includes(`${B.bossFloor.wakeRange} マス`) && B.bossFloor.rest, of('boss'));
+assert.ok(of('boss').includes('甘い香りの草原・淫魔の繁華街・夢見の屋敷・サキュバス学園・淫魔城の最後の階') && of('boss').includes(`${B.bossFloor.wakeRange} マス`) && B.bossFloor.rest, of('boss'));
 assert.equal(B.expDensity.floorKeep, 1, '「階段を降りても、薄まらない」と書いてある。変えたら、本文も直す');
 assert.ok(of('keys').includes('吸われる経験値も、半分になる') === (B.battle.guardMul === 0.5) && of('keys').includes(`防御力が +${B.defense.guard}`));
 assert.ok(of('defense').includes(`防御力が ${B.defense.break.per} 下がる（${B.defense.break.max} つまで`) && of('defense').includes(`${B.defense.break.turns} ターンごと`), of('defense'));

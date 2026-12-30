@@ -458,13 +458,13 @@ export const BATTLE = {
         },
         // ステージ 5（2026-12-18）：城門前＝城壁の塔と、塔の上の渡り橋（空中回廊）。2 枚の階層のマップは、上の階と重なるので高い塔は出さない
         brothel: { gate: { skyBridge: 6, terrace: 0.7, yagura: 1.4 } },
-        // エクストラ 1 東洋の町（2026-12-28）：温泉街＝石段と火の見櫓・太鼓橋／宿＝床の間の高座・中二階／薬屋の通り＝櫓／桜の庭＝石垣の段と、花見の桟敷／湖畔＝見張り台
+        // 東洋の町（2026-12-28）：温泉街＝石段と火の見櫓・太鼓橋／宿＝床の間の高座・中二階／薬屋の通り＝櫓／桜の庭＝石垣の段と、花見の桟敷／湖畔＝見張り台
         onsen: { terrace: 1.6, bridge: 1.4, yagura: 2, mezzanine: 1, dais: 1, ziggurat: 0.4 },
         inn: { dais: 2, mezzanine: 1.4, loft: 0.8 },
         apothecary: { yagura: 2, dais: 1.4, loft: 0.6, mezzanine: 0.6 },
         sakura: { terrace: 2, dais: 1.2, yagura: 1.6, ziggurat: 1, bridge: 1.2 },
         lakeside: { yagura: 2.6, dais: 1.4, terrace: 1, bridge: 0.6 },
-        // エクストラ 2 サキュバス学園（2026-12-28）：運動場＝観客席と指令台・体育館の舞台／プール＝監視台と日光浴の台／食堂＝中二階のカフェ／図書室＝書架の中二階と渡り廊下／寮の裏庭＝石段と鐘つき堂
+        // サキュバス学園（2026-12-28）：運動場＝観客席と指令台・体育館の舞台／プール＝監視台と日光浴の台／食堂＝中二階のカフェ／図書室＝書架の中二階と渡り廊下／寮の裏庭＝石段と鐘つき堂
         classWing: { dais: 2, loft: 0.8 },
         clinicLab: { dais: 1.6, mezzanine: 1.2, loft: 0.8 },
         gymField: { terrace: 2.6, yagura: 2, dais: 1.4, bridge: 0.5 },
@@ -472,7 +472,7 @@ export const BATTLE = {
         canteen: { mezzanine: 2.6, dais: 1.2, imperial: 0.6, loft: 0.4 },
         bookMusic: { mezzanine: 2.6, loft: 1.4, bridge: 1.8, dais: 0.8, skyBridge: 2, imperial: 0.8 },
         dormShrine: { terrace: 2.2, dais: 1, yagura: 1.6, ziggurat: 1, bridge: 0.8 },
-        // エクストラ 3 水の都（2026-12-30）：噴水の宮の、段のある広場と見晴らしの台
+        // 水の都（2026-12-30）：噴水の宮の、段のある広場と見晴らしの台
         fountainCourt: { terrace: 2, dais: 2, ziggurat: 0.8 }
       },
       // 2026-12-18 ステージ 2：木の上の吊り橋（2 つの空き地のふちの岩の塔を、森の上で結ぶ。dungeon/terrainRelief.js の canopyBridge）。地形ごとの出る確率。
