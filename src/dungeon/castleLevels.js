@@ -10,9 +10,9 @@
 //   続きから上の階で始めたときは、先に下の階を作っておく（castlePrebuildBelow）
 //   数値は仮
 import { castleLevelOf } from '../data/brothelFloors.js';
-import { CASTLE_QUEEN, CASTLE_VOICE, CASTLE_FALL_VOICE, WATCH_LINES, WATCH_SPOT_LINES, FALL_LINES, CROSS_LINES } from '../data/castleVoice.js';
+import { CASTLE_QUEEN, CASTLE_VOICE, CASTLE_GROWN_VOICE, CASTLE_FALL_VOICE, WATCH_LINES, WATCH_SPOT_LINES, FALL_LINES, CROSS_LINES } from '../data/castleVoice.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { CASTLE_CAST } from '../data/castleCast.js';
+import { castleHeads, castlePlanOf } from '../battle/castleCall.js';
 import { chebyshev } from './gridMath.js';
 import { climbOk } from './levels.js';
 import { TILE, DECO } from './tiles.js';
@@ -36,7 +36,7 @@ export const CASTLE_LEVEL = {
   cross: { climbChance: 0.12, climbRange: 16, maxClimbers: 1, climbGap: 8, stairTurns: 2, dropChance: 0.25, dropRange: 5, dropGap: 10, perVisit: 4 }
 };
 
-const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && (u.adv?.companion || u.adv?.lewdAlly));
+const isParty = (u) => u.kind === 'hero' || u.kind === 'ally' || u.kind === 'buddy' || (u.kind === 'adventurer' && u.adv?.companion);
 
 export const castleLevelMethods = {
   /** 階の始め（startFloor から）：大階段の見張り・落とし穴・城の主の声 */
@@ -253,8 +253,8 @@ export const castleLevelMethods = {
       const spot = this.castleFreeNear(g.x, g.y, null, true);
       if (!spot) return;
       const strong = i === strongI;
-      // 見張りの子は、地図ごとに決まっている（data/castleCast.js の watchers [ふつう, もっと強い]）
-      let sp = CASTLE_CAST[this.brothelVariant?.id]?.watchers?.[strong ? 1 : 0] ?? null;
+      // 見張りの子：ウェブの育った順の上から 8 人が、下の階ほど若い順に（battle/castleCall.js の watchers [ふつう, もっと強い]）
+      let sp = castlePlanOf(this.save, this.B).maps[this.brothelVariant?.id]?.watchers?.[strong ? 1 : 0] ?? null;
       if (!ENEMIES_BY_ID[sp]) sp = this.randomSpecies();
       if (!sp || ENEMIES_BY_ID[sp]?.boss) return;
       const u = this.spawnEnemy(sp, spot.x, spot.y);
@@ -494,7 +494,8 @@ export const castleLevelMethods = {
     run.castleVoiced ??= {};
     if (run.castleVoiced[id]) return;
     run.castleVoiced[id] = true;
-    const lines = CASTLE_VOICE[id];
+    let lines = CASTLE_VOICE[id];
+    if (id === 'gate' && castleHeads(this.save.persistent, this.B, 1).length) lines = [lines[0], pickLine(CASTLE_GROWN_VOICE)];   // だれを呼んだか
     if (lines?.length) this.castleQueenSay(lines, CASTLE_QUEEN.delaySec);
   },
 

@@ -1,7 +1,7 @@
 // File: src/ui/view/floorLayer.js
 // DungeonView のメソッド：床の段（2026-12-27 に drawPersp から分けた）。床は、真上から裏の絵に描いてから、遠近で 1 行ずつ貼る。
 //   drawFloorLayer：マスの絵 → 影・光だまり → 床の印。 drawGround：空・床・霧・吹き抜け
-import { hasLevels, liftAt, stairAt, inUnder } from '../../dungeon/levels.js';
+import { hasLevels, liftAt, inUnder } from '../../dungeon/levels.js';
 import { persp } from '../perspective.js';
 import { viewZoom } from '../viewZoom.js';
 import { bathRoomAt, paintBathPool, bathPoolAnim } from '../bath3d.js';
@@ -11,15 +11,17 @@ import { academyStill, isAcademy } from '../academy3d.js';
 import { academyWaterOf, academyWaterAnim, stillWaterCell, seaCell, seaFog } from '../academy/water.js';
 import { isLagoon, lagoonSeeThrough, lagoonStill, LAGOON_WATER } from '../lagoon3d.js';
 import { lagoonFog, lagoonWaterAnim } from '../lagoon/water.js';
-import { riverAnim } from '../life/river.js';
+import { riverAnim, riverEdges } from '../life/river.js';
+import { hasCanal, paintCanal, canalAnim } from '../terrains/canal.js';
 import { eastWaterAnim, lakeFog, paintEastWater } from '../east/water.js';
 import { paintEastUnder } from '../east/ground.js';
 import { lagoonEdge, paintLagoonWater, waterSig } from '../lagoon/shore.js';
-import { flowerAt, flowerNo, flowerSig, paintFlower } from '../lagoon/flower.js';
+import { drawPetalPaths, flowerAt, flowerNo, flowerSig, paintFlower } from '../lagoon/flower.js';
 import { drawDistrictFloor, drawDistrictWall, drawDistrictUnder, drawSlime, slimeAnim } from '../districtView.js';
 import { drawStreetTile, drawFurnGround, fogMud } from '../street3d.js';
 import { buildingAt, furnOf } from '../district3d.js';
-import { glSceneActive } from '../glScene.js';
+import { roofValley } from '../rooftop/valley.js';
+import { glSceneReady } from '../glScene.js';
 import { drawMeadowGround, meadowGroundSig, paintMeadowGround, drawMeadowSky, treeAt } from '../meadow3d.js';
 import { drawVoidTile, drawCastleFloorAnim } from '../castleView.js';
 import { castlePropAt } from '../castle3d.js';
@@ -53,7 +55,7 @@ export const floorLayerMethods = {
     const { map, xa, xb, ya, yb } = F;
     if (F.isle) return;   // 拠点の浮島：床は 1 枚の絵（view/isleView.js）
     const gf = this.floorPaper(F);
-    const moving = F.moving = { rose: [], pool: [], runes: [], lagoon: [], slime: [], river: [], acaPond: [], acaPool: [], east: [] };   // 動く所を、あとでまとめて描くマス（屋敷の大浴場・ほかの湯船・魔法陣。[x, y, x, y, …]）
+    const moving = F.moving = { rose: [], pool: [], runes: [], lagoon: [], slime: [], river: [], acaPond: [], acaPool: [], east: [], canal: [] };   // 動く所を、あとでまとめて描くマス（屋敷の大浴場・ほかの湯船・魔法陣。[x, y, x, y, …]）
     const cell = F.mansion ? this.mansionFloorCell : F.city ? this.cityFloorCell : F.meadow ? null : F.brothel ? this.castleFloorCell : this.stoneFloorCell;
     const deep = F.deep = (!F.skyOn || F.roofSky) && !F.garden && !F.under && voidThemeOf(map);
     (this.floorRing ??= new FloorRing()).begin(gf, map, F.T, xa, xb, ya, yb);   // 前のコマと同じ床を、まとめて写す（2026-12-27）
@@ -70,8 +72,10 @@ export const floorLayerMethods = {
     if (moving.rose.length) bathPoolAnim(gf, map, moving.rose, F.T, F.time);
     if (moving.pool.length) poolAnim(gf, map, moving.pool, F.T, F.time);
     if (moving.lagoon.length) lagoonWaterAnim(gf, map, moving.lagoon, F.T, F.time, { hero: this.heroPos, moon: F.cityT === 'moonPalace' && this._orb ? this.moonSpot(F) : null });   // 水の都（2026-12-30）：さざ波は、水のマスぜんぶに 1 回で
+    if (F.city && map.petalPaths?.length) drawPetalPaths(gf, map);   // 水の都の花びらの道：開くとちゅう・沈むとちゅう（2026-12-31。ui/lagoon/flower.js）
     if (F.city && isAcademy(F.cityT)) academyWaterAnim(gf, F);   // 学園の海・池・プール（2026-12-31。ui/academy/water.js）
     if (moving.river.length) riverAnim(gf, map, moving.river, F.T, F.time, F.A?.rain);   // 草原の川と堀（2026-12-31。ui/life/river.js）
+    if (moving.canal.length) canalAnim(gf, map, moving.canal, F.T, F.time);   // 地下水路と、洞の泉（2026-12-31。ui/terrains/canal.js）
     if (moving.east.length) eastWaterAnim(gf, map, moving.east, F.T, F.time, F.cityT, F.A);   // 東洋の町の湖・池・湯（2026-12-31。ui/east/water.js）
     if (moving.runes.length) drawRunes(gf, map, moving.runes, F.T, F.time);
     if (moving.slime.length) slimeAnim(gf, map, moving.slime, F.T, F.time);   // 雨の裏通りの粘液の照りと泡（2026-12-31）
@@ -206,7 +210,7 @@ export const floorLayerMethods = {
         const e = this.tileSlot(map, 'w' + i, dk, x, y, (cg) => drawDistrictWall(cg, T, x, y, dk, false, cityT, 0));
         if (e) { this.pasteTile(gf, e, x, y); return; }
       }
-      if (dk !== DECO.NONE && !isEast(cityT) && !isAcademy(cityT) && !lag && furnOf(dk) && glSceneActive()) {   // 繁華街の立体の置き物の下（2026-12-31）：まわりと同じ床と、足もとの影
+      if (dk !== DECO.NONE && !isEast(cityT) && !isAcademy(cityT) && !lag && furnOf(dk) && glSceneReady() && persp.useGL && !persp.glWallsOff) {   // 繁華街の立体の置き物の下（2026-12-31）：まわりと同じ床と、足もとの影（glSceneActive は、床を描くときは、いつも false だった）
         const info = exp.district?.info ?? null;
         const paint = (cg) => drawFurnGround(cg, map, T, x, y, cityT, info, (d) => drawDistrictFloor(cg, T, x, y, d, cityT, false, 0, map));
         const e = this.tileSlot(map, 'f' + i, dk, x, y, paint);
@@ -255,6 +259,12 @@ export const floorLayerMethods = {
     const t = map.tiles[i], dk = map.deco[i];
     if (t === TILE.WALL && dk === DECO.WATER) {
       if (map.height && map.height[i] < 0) return;   // 地下の水路・水槽（2026-12-18）：地下の高さで、段といっしょに（levelCell2D）
+      if (hasCanal(map)) {   // 地下水路と、洞の泉（2026-12-31）：止まった水と岸を覚えて、流れは、あとでまとめて
+        const paint = (cg) => paintCanal(cg, map, x, y, T), e = this.tileSlot(map, 'c' + i, riverEdges(map, x, y), x, y, paint);
+        if (e) this.pasteTile(gf, e, x, y); else paint(gf);
+        F.moving.canal.push(x, y);
+        return;
+      }
       this.poolCell(F, gf, x, y, i);
       return;
     }
@@ -277,6 +287,7 @@ export const floorLayerMethods = {
     // 影（太陽・月の向き）・雲の影・木漏れ・見えていない所の暗さ（2026-12-24）。灯りの光だまりは、この上に
     //   草原：まだ見ていない所は、暗い草の色に、その時刻のもやの色を少しだけ（2026-12-31。もやの色を強くすると、夕焼けの階で、土の地面に見えた）
     const mist = meadow && A && !under ? grassMist(hazeRgb(A)) : F.fogRgb;
+    this._mist = meadow && A && !under ? mist : null;   // まだ見ていない台にも、同じ色（view/reliefCells.js の veilBox）
     if (A) drawFloorAtmos(gf, A, { unseen: F.deep ? 0.62 : isLagoon(F.cityT) || F.cityT === 'poolBeach' ? 0.6 : meadow && !under ? 0.92 : 1, map, xa, xb, ya, yb, T, time, fog: mist, outdoor: F.openAir && !under, solid: solidOf(map, { treeAt: meadow ? treeAt : null, furnOf: city ? furnOf : null }), orb: this._orb, scaleAt: (wy) => persp.scaleAtY(wy - camYt), cx: persp.tx + camX, sx: persp.SX, shade: meadow ? (i) => (map.tiles[i] === TILE.WALL && treeAt(map, i % map.w, Math.floor(i / map.w)) ? 0.5 : 0) : null });
     // 窓の光（2026-12-24。ui/windowLight.js）：北の壁の窓から、窓の形の光が床に落ちる
     this._wins = F.winL = A && !A.outdoor && !meadow && !under ? windowsOf(map, exp, { T, WH: city ? PC.cityWallH ?? 236 : mansion ? PC.mansionWallH ?? 184 : PC.brothelWallH ?? 184, mirrored: RL ? (x, y) => mirrorAt(map, RL, T, x, y) : null }) : null;
@@ -287,7 +298,7 @@ export const floorLayerMethods = {
     if ((meadow || city || brothel) && hasLevels(map)) {   // 高台・段の下（上は立体で。2026-12-02）
       for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) {
         const seen = map.explored[y * map.w + x];
-        if (seen || !(map.height?.[y * map.w + x] < 0 || (stairAt(map, x, y)?.bot ?? 0) < 0)) shadeUnder(gf, map, x, y, T);   // まだ見ていない低い所は、ほかの見ていない地面と同じに（2026-12-31。真っ黒な穴に見えた）
+        if (seen || this.unseenTop(map, x, y) || this.stairSeen(map, x, y)) shadeUnder(gf, map, x, y, T);   // まだ見ていない所は、上に台や段を描くときだけ（2026-12-31：低い所は真っ黒な穴に、描いていない段の下は、黒い帯に見えた）
         if (seen) levelShade(gf, map, x, y, T);
       }
     }
@@ -361,6 +372,7 @@ export const floorLayerMethods = {
       g.fillRect(-lw, -lh, lw * 3, lh * 3);
     }
     if (A && !under) drawGroundMist(g, A, { P: persp, hero: F.hr, camX, camY: camYt, T, time });   // 低い霧・湯気（キャラの下）
+    if (F.cityT === 'rooftop') roofValley(g, F);   // 屋上のネオン（2026-12-31）：ビルの谷間から、下の夜の通り
     if (F.brothel) {
       this.castleVoidPersp(g, exp, map, xa, xb, ya, yb, camX, camY, camYt, F.p, time, lh);   // 淫魔城の上の階：吹き抜けから、下の階（2026-12-05 作り直し 2）
       this.castleSkylightPersp(g, exp, map, xa, xb, ya, yb, camX, camYt, time);   // 淫魔城の下の階：吹き抜けから落ちる光（2026-12-08）

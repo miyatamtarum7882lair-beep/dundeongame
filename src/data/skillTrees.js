@@ -11,6 +11,7 @@
 //     { kind: 'skill', id }            技を覚える（data/skills.js の技。特殊攻撃・拘束技どちらも）
 //     { kind: 'mul', key, value }      倍率。key は drain（MP・経験値を吸う量）・climaxDrain（絶頂の瞬間の吸い上げ）
 //     { kind: 'flag', id }             その子だけのしくみを開く（battle/girls/<子のID>.js が treeFlag で見る）
+//     { kind: 'talent', id }           素質（data/girlTalents.js）。ここには書かない：数が増えるだけの大きなノードに、あとから置く
 //   branchNames：画面に出す枝の名前を、その子だけのものにする（中身の分類は 魅力・凶悪・意地悪 のまま）
 //   favorite：得意な絶頂（その種類で果てさせると、点が skillTree.favoriteMul 倍）
 //   points：絶頂の種類ごとの点を、その子だけ変える（例: { gaze: { charm: 3 } }）
@@ -85,6 +86,8 @@ import { WCH_TREE, KB_TREE, HYP_TREE, TWA_TREE, TWD_TREE, MLT_TREE, BH_TREE, PLD
 
 import { STAGE4_TREES } from './girlWebs5.js';
 import { STAGE5_TREES } from './girlWebs6.js';
+import { FOUR_TREES } from './girlWebsFour.js';
+import { plantTalents } from './girlTalents.js';
 
 export const SKILL_TREES = {
   thiefChan: THIEF_TREE,
@@ -115,7 +118,9 @@ export const SKILL_TREES = {
   // ステージ 4（data/girlWebs5.js。2026-12-01）
   ...STAGE4_TREES,
   // 最後のステージ（data/girlWebs6.js。2026-12-05）
-  ...STAGE5_TREES
+  ...STAGE5_TREES,
+  // もと仲間の 4 人（data/girlWebsFour.js。2026-12-31）
+  ...FOUR_TREES
 };
 // あとから足した子（2026-12-11）：系統（data/lineages.js の members）にいて、ウェブがまだ書かれていない子は、
 //   その子の技・しくみからウェブを組み立てる（data/girlWebAuto.js の autoTree）。書いたら、上の一覧に足せば置きかわる
@@ -128,6 +133,9 @@ for (const [id, core] of Object.entries(WEB_CORES)) {
 }
 // ステージ 1・2 の子の 3 周目「極み」（2026-11-28。data/kiwami12.js）
 for (const [id, node] of Object.entries(KIWAMI12)) if (SKILL_TREES[id]) SKILL_TREES[id].laps = { ...(SKILL_TREES[id].laps ?? {}), 3: node };
+
+// 素質（2026-12-31。data/girlTalents.js）：数が増えるだけだった大きなノードを、見て分かる変化に置きかえる
+plantTalents(SKILL_TREES);
 
 // ---- 周回のごほうび（2026-11-28。balance.skillTree.laps）：その周の中央が開くと ----
 //   2 周目「必殺技・改」：その子の必殺技（ultimate の技）の吸う量 ×1.4。技の名前に「・改」、チャームポイントの演出が一段派手に

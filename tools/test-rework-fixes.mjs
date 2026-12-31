@@ -123,7 +123,7 @@ console.log('rework fixes: ok');
 {
   const { migrate } = await import('../src/core/storage.js');
   const { SAVE_VERSION } = await import('../src/data/saveSchema.js');
-  assert.equal(SAVE_VERSION, 22);
+  assert.equal(SAVE_VERSION, 23);
   const old = createDefaultSave();
   old.version = 15;
   old.persistent.consumables = { manaVial: 1, charmAmulet: 2 };
@@ -133,6 +133,19 @@ console.log('rework fixes: ok');
   const now = createDefaultSave();
   now.persistent.consumables = { manaVial: 1 };
   assert.equal(migrate(structuredClone(now)).version, SAVE_VERSION, '今の版はそのまま');
+  // v23（2026-12-31）：エロ仲間のしくみは無くなった。育てた記録と、連れていた子は、だまって外す。ほかの記録は、そのまま
+  const lewd = createDefaultSave();
+  lewd.version = 22;
+  const web = { pts: { a: 9 }, core: 2 };
+  lewd.persistent.lewdAllies = { maidAlly: { met: true, join: true, runs: 12, teases: 80, web }, loverAlly: { met: true, join: false, runs: 3, web } };
+  lewd.persistent.companions.priest = { ...lewd.persistent.companions.priest, lost: true, kegare: 40 };
+  lewd.persistent.girlLooks = { maidAlly: { style: 'b', hairColor: '#ffffff' } };
+  lewd.persistent.stats = { ...lewd.persistent.stats, climaxKinds: { allyHand: 3, bind: 5 } };
+  Object.assign(lewd.currentRun, { lewdAllies: { maidAlly: { status: 'ACTIVE', t: 4 } }, lewdStacks: { spoil: 3, sense: 1 }, loverVow: true, banterSeen: ['x'], gold: 55 });
+  const L = migrate(structuredClone(lewd));
+  assert.equal(L.version, SAVE_VERSION);
+  assert.ok(!('lewdAllies' in L.persistent) && !['lewdAllies', 'lewdStacks', 'loverVow', 'banterSeen'].some((k) => k in L.currentRun), '連れていた子の記録は、残らない');
+  assert.deepEqual([L.persistent.companions.priest.lost, L.persistent.companions.priest.kegare, L.persistent.girlLooks.maidAlly.style, L.persistent.stats.climaxKinds, L.currentRun.gold], [true, 40, 'b', { bind: 5 }, 55], 'ほかの記録（選んだ髪型も）は、そのまま');
 }
 console.log('save migration: ok');
 

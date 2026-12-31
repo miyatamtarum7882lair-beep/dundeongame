@@ -111,6 +111,24 @@ for (const n of [2, 9, 20]) {
   F.clear();
 }
 
+// ---- 途中から加わった子が正面に来ても、窓は、果てさせた子のまま（加わった子には点が入らないので、進まないウェブが出ていた。2026-12-31） ----
+{
+  const p = make({ charm: 12, cruel: 12, tease: 12 }), JOIN = 'thiefChan';
+  const F = new DensityFeedFx({ getP: () => p, getB: () => B });
+  const at = { x: 200, y: 300, r: 90 };
+  const step = (sid, name, sec) => { for (let i = 0; i < sec * 60; i++) { F.setHost(sid, at, name); F.update(1 / 60); } };
+  F.beginClimax({ from: { [SID]: webPoints(p, SID) }, names: { [SID]: 'シスター' }, sec: 11 });
+  addTreePoints(p, SID, { charm: 9, cruel: 14, tease: 9 }, B);
+  for (let k = 0; k < 8; k++) { F.launch({ x: 200, y: 450 }, { k: 0.5, sid: JOIN, panelAt: at }); step(JOIN, 'シーフちゃん', 0.9); assert.equal(F.panel.sid, SID, '窓は、進んでいる子'); }
+  assert.ok(F.panel.track.count > 0, '拍で開いた');
+  assert.equal(F.names[SID], 'シスター', '名前も、その子');
+  F.endClimax();
+  step(JOIN, 'シーフちゃん', 3);
+  assert.equal(F.climax, null);
+  assert.equal(F.panel.sid, JOIN, '見せ終わったら、いま相手をしている子に戻る');
+  F.clear();
+}
+
 // ---- 戦闘：果てた瞬間に、入る前の点が渡される。知らせは、果て終わってから ----
 {
   const save = createDefaultSave();
@@ -136,6 +154,7 @@ for (const n of [2, 9, 20]) {
   c.climaxKindStart();
   assert.equal(got.length, 1);
   assert.deepEqual(got[0].from[SID], before, '入る前の点');
+  assert.equal(got[0].names[SID], e.name, 'その子の名前も');
   assert.notDeepEqual(webPoints(save.persistent, SID).pts, before.pts, '点は、すぐ入っている');
   flush();
   assert.equal(prog.length, 0, '果てているあいだは、知らせない');

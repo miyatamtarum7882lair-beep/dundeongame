@@ -10,16 +10,14 @@
 import { WEB_SLOTS, LINEAGES, LINEAGE_IDS, WEB_LINKS, WEB_NEIGHBORS, lineageOf } from '../data/lineages.js';
 import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { SUMMON_IDS } from '../data/summonGirls.js';
-import { LEWD_ALLY_IDS } from '../data/lewdAllies.js';
 import { seeded } from '../core/util.js';
 
-// 系統の外の区画（2026-12-12）：召喚の子・堕ちた仲間・エロ仲間も、全体図に席を持つ（系統の連携・陣形・かんむりには入らない）
-//   kind：girl＝ふつうのウェブ（data/skillTrees.js。隣の子と結び・三つ結びを作る）・fallenAlly／lewdAlly＝自分のウェブ（data/fallenWebs.js・data/lewdAllies.js。結びは作らない）
+// 系統の外の区画（2026-12-12）：召喚の子・堕ちた仲間も、全体図に席を持つ（系統の連携・陣形・かんむりには入らない）
+//   kind：girl＝ふつうのウェブ（data/skillTrees.js。隣の子と結び・三つ結びを作る）・fallenAlly＝自分のウェブ（data/fallenWebs.js。結びは作らない）
 export const WEB_GROUPS = {
   //   at：全体図のふちの、どの向きに、ひとかたまりで置くか（度。0 が右、90 が下）
   summon: { name: '召喚の子', color: '#ff5fd2', kind: 'girl', members: SUMMON_IDS, at: 180 },
-  fallenAlly: { name: '堕ちた仲間', color: '#c070ff', kind: 'fallenAlly', members: ['fallenPriest', 'fallenMage', 'fallenMonk'], at: -60 },
-  lewdAlly: { name: 'エロ仲間', color: '#ff9fd0', kind: 'lewdAlly', members: LEWD_ALLY_IDS, at: 0 }
+  fallenAlly: { name: '堕ちた仲間', color: '#c070ff', kind: 'fallenAlly', members: ['fallenPriest', 'fallenMage', 'fallenMonk'], at: -60 }
 };
 export const WEB_GROUP_IDS = Object.keys(WEB_GROUPS);
 const SECTORS = () => [...LINEAGE_IDS, ...WEB_GROUP_IDS];

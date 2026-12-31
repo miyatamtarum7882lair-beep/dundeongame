@@ -68,12 +68,22 @@ export class DensityFeedFx {
 
   /**
    * 果てた瞬間（2026-12-22）：その子たちの、果てる直前の点を覚える。ここから、拍ごとに、いまの点まで進めて見せる
-   * @param {{ from: { [sid: string]: { pts: object, complete: boolean } }, sec?: number }} o  sec：絶頂の長さ（拍の数の目安。1 秒に 0.8 回ほど）
+   * @param {{ from: { [sid: string]: { pts: object, complete: boolean } }, names?: { [sid: string]: string }, sec?: number }} o  sec：絶頂の長さ（拍の数の目安。1 秒に 0.8 回ほど）
    */
-  beginClimax({ from, sec = 11 }) {
+  beginClimax({ from, names = null, sec = 11 }) {
+    if (names) this.names = { ...(this.names ?? {}), ...names };
     this.climax = { from, tracks: new Map(), beats: [], n: Math.max(4, Math.min(12, Math.round(sec * 0.8))), over: false };
     this.climaxSeen.clear();
     if (this.panel) this.attachTrack(this.panel);
+  }
+
+  /**
+   * 絶頂のあいだ、窓に出す子（2026-12-31）：点が入る（拍ごとにウェブが進む）のは、果てさせた子だけ。途中から加わった子が正面に来ても、進んでいる子の窓のまま
+   *   （前は、加わった子の、進まないウェブに替わって、拍が来ても、何も開かなかった）
+   */
+  growing(sid) {
+    const from = this.climax?.from;
+    return !sid || !from || from[sid] ? sid : Object.keys(from)[0] ?? sid;
   }
 
   /** 絶頂が終わった（毎コマ呼んでよい）：残りを見せきる */
@@ -132,6 +142,7 @@ export class DensityFeedFx {
     this.hostSid = sid;
     if (!sid) return;
     if (name && this.names?.[sid] !== name) this.names = { ...(this.names ?? {}), [sid]: name };   // 毎フレーム作り直さない
+    sid = this.growing(sid);
     if (this.panel?.sid !== sid) {
       if (this.drops.length || this.pulses.length) return;   // 飛んでいる最中は、替えない
       const P = this.panelFor(sid);
@@ -185,7 +196,7 @@ export class DensityFeedFx {
    * @param {{ k: number, big: boolean, sid: string|null, charm: {x:number,y:number,r:number}|null, panelAt: {x:number,y:number,r:number} }} o
    */
   launch(from, { k = 0.5, big = false, sid = null, charm = null, panelAt, bloom = 0, jet = false }) {
-    const panel = this.panelFor(sid);
+    const panel = this.panelFor(this.growing(sid));
     if (!panel && !charm) return;
     // 胸ドレイン（2026-12-23）：管を胸ではさんでいるあいだは、ウェブの窓へ飛ばさない。管の口の液は、そのまま胸にかかり、
     //   谷間でドレインされる。ウェブの進み（絶頂の拍・満ちる輪）は、窓を出さずに、中で進める

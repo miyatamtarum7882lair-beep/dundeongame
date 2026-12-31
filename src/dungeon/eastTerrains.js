@@ -7,11 +7,14 @@
 //   薬屋通り（apothecary）：真ん中の大通りと、何本もの細い路地。店の中に入れる。いちばん大きな建物は診療所（待合と診察の間）
 //   夜桜の舞台（sakura）：桜の公園。真ん中に舞台と、それを囲む灯籠。花びらの小道・池と橋。まわりは町家
 //   湖畔の浜（lakeside）：地図の上は湖（通れない・見える）。砂浜・湖へのびる桟橋・浜の日傘と岩・遊歩道・茶屋の並び
+//   竹林の小道（bamboo）は bambooTerrain.js・縁日の参道（festival）は festivalTerrain.js（2026-12-31）
 //   楼閣の庭（pavilion）：最後の階（ボスの階）。南の門から、灯籠の並ぶ参道が楼閣へ。左右に池と桜。楼閣の前の石の壇が、ボスの場所
 import { shuffle } from '../core/util.js';
 export { shuffle };
 import { TILE, DECO } from './tiles.js';
 import { floorConnected } from './terrainKit.js';
+import { buildBamboo } from './bambooTerrain.js';
+import { buildFestival } from './festivalTerrain.js';
 
 /** 掘る道具（学園の区画 dungeon/academyTerrains.js でも使う） */
 export function kit(w, h, tiles, deco) {
@@ -470,7 +473,8 @@ function nearestFloor(w, h, tiles, p) {
 }
 export const wrap = (fn) => (o) => { const out = fn(o); out.start = nearestFloor(o.w, o.h, o.tiles, out.start); return out; };
 
-export const EAST_BUILDERS = { onsen: wrap(buildOnsen), inn: wrap(buildInn), apothecary: wrap(buildApothecary), sakura: wrap(buildSakura), lakeside: wrap(buildLakeside), pavilion: wrap(buildPavilion) };
+export const EAST_BUILDERS = { onsen: wrap(buildOnsen), inn: wrap(buildInn), apothecary: wrap(buildApothecary), sakura: wrap(buildSakura), lakeside: wrap(buildLakeside), pavilion: wrap(buildPavilion),
+  bamboo: wrap(buildBamboo), festival: wrap(buildFestival) };   // 竹林の小道・縁日の参道（2026-12-31）
 /** 東洋の町の街区（地形の名前） */
 export const EAST_TERRAINS = new Set(Object.keys(EAST_BUILDERS));
 /** 中の街区（屋根の下） */

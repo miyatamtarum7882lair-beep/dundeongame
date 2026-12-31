@@ -86,7 +86,8 @@ export class FloatLog {
       life: major ? this.cfg.majorLifeSec : this.cfg.minorLifeSec,
       bornAt: this.time,
       y: 0,
-      rankAlpha: 1
+      rankAlpha: 1,
+      yield: 1   // 吹き出しと重なっているあいだ、下がる
     };
     line.y = -this.lineHeight(line) * 0.8;   // 下から滑り込む
     this.lines.push(line);
@@ -127,6 +128,7 @@ export class FloatLog {
       const targetAlpha = Math.max(0, 1 - this.cfg.rankFade * rank);
       line.y += (offset - line.y) * follow;
       line.rankAlpha += (targetAlpha - line.rankAlpha) * follow;
+      line.yield += ((line.under ? this.cfg.underAlpha : 1) - line.yield) * follow;
       offset += this.lineHeight(line);
     }
   }
@@ -136,7 +138,9 @@ export class FloatLog {
   }
 
   // 高解像度層（gHires）に描く。rect は文字を出す範囲（論理座標）
-  draw(g, rect) {
+  //   boxes：女の子の吹き出しと大きな文字の四角（battleFx.textBoxes）。重なった行は、そのあいだ薄くする
+  //   （2026-12-31：手前にいる子の言葉が、記録の字の下になって読めなかった。記録は ☰ の「ログ」でも読める）
+  draw(g, rect, boxes = []) {
     const c = this.cfg;
     const baseY = rect.y + rect.h - c.bottomMarginPx;
     const x = rect.x + c.leftMarginPx;
@@ -153,7 +157,7 @@ export class FloatLog {
       const major = line.importance === 'major';
       const fadeIn = clamp01(line.age / c.fadeInSec);
       const fadeOut = clamp01((line.life - line.age) / c.fadeOutSec);
-      const alpha = line.rankAlpha * fadeIn * fadeOut;
+      const alpha = line.rankAlpha * line.yield * fadeIn * fadeOut;
       if (alpha <= 0.01) continue;
 
       const px = major ? c.majorFontPx : c.fontPx;
@@ -163,6 +167,9 @@ export class FloatLog {
       const said = /「/.test(label);
       const strong = said && isStrongText(label);
       g.font = `${major || said ? 'bold ' : ''}${strong ? Math.round(px * 1.15) : px}px ${said ? FONT.speech : this.fontFamily}`;
+      const near = boxes.filter((b) => b.y0 < y && b.y1 > y - px);
+      const right = near.length ? x + Math.min(maxWidth, g.measureText(label).width) : x;
+      line.under = near.some((b) => b.x0 < right && b.x1 > x);
       g.globalAlpha = alpha;
       g.strokeText(label, x, y, maxWidth);
       g.fillStyle = COLORS[line.color] ?? line.color;

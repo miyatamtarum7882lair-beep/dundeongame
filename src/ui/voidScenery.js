@@ -100,6 +100,35 @@ function exploredDist(map) {
 /** 見た所から何マスか（マップの中のマス） */
 export const seenDist = (map, x, y) => exploredDist(map)[y * map.w + x];
 
+const BRIDGE = 6;   // これより広い抜けは、まだ見ていない所として、暗いまま残す（マス）
+const bridgeCache = new WeakMap();
+/**
+ * 上面のかたまりの、まん中の抜け（2026-12-31）：見た所から R マスまでしか描かないので、R の 2 倍より厚いかたまりは、まん中が細く抜けて、
+ *   高い所から見ると、屋根の中に空が見えた。両がわ（東西か南北）を描いているあいだの、狭い抜けは、つづけて描く。
+ *   d：見た所からの距離の表。solid(i)：上面のあるマスか（床をまたいでは、つながない。見ていない床の中の柱が、ぽつんと現れるため）
+ */
+export function bridgeGaps(d, w, h, R, solid, most = BRIDGE) {
+  const out = new Uint8Array(w * h);
+  const line = (at, n) => {
+    let from = -1;   // さいごに描いたマス
+    for (let k = 0; k < n; k++) {
+      if (!solid(at(k))) { from = -1; continue; }
+      if (d[at(k)] > R) continue;
+      if (from >= 0 && k - from > 1 && k - from - 1 <= most) for (let q = from + 1; q < k; q++) out[at(q)] = 1;
+      from = k;
+    }
+  };
+  for (let y = 0; y < h; y++) line((k) => y * w + k, w);
+  for (let x = 0; x < w; x++) line((k) => k * w + x, h);
+  return out;
+}
+function bridged(map, i, R) {
+  const d = exploredDist(map), t = distCache.get(map).t;
+  let e = bridgeCache.get(map);
+  if (!e || e.t !== t || e.R !== R) bridgeCache.set(map, e = { t, R, on: bridgeGaps(d, map.w, map.h, R, (j) => map.tiles[j] === TILE.WALL || Boolean(map.roofed?.[j])) });
+  return e.on[i] === 1;
+}
+
 /** そのマスに景色を描くか：距離（描かないなら -1） */
 function voidCellDist(map, x, y, R, th = null) {
   const { w, h } = map;
@@ -115,7 +144,7 @@ function voidCellDist(map, x, y, R, th = null) {
     if (map.explored[i] && (dk === DECO.WATER || dk === DECO.FOUNTAIN)) return -1;
   }
   const d = exploredDist(map)[i] + out;
-  return d <= R ? d : -1;
+  return d <= R ? d : !out && bridged(map, i, R) ? R : -1;
 }
 
 /** 景色の上面の絵（そのマスの） */
@@ -235,7 +264,7 @@ function drawProp(g, ctx, { x, k, a, pr }, th) {
     g.drawImage(img, left, top, w, h);
     g.restore();
   }
-  if (pr.anim) pr.anim({ g, gl, q, s, time, seed: x * 31 + y * 17, k, a, w, h, left, top });
+  if (pr.anim) pr.anim({ g, gl, q, s, time, seed: x * 31 + y * 17, v, k, a, w, h, left, top });
   if (pr.light && a > 0.3) {
     const L = pr.light;
     const lq = P.ground(x * T - cam.x + T / 2 + ox, y * T - cam.y + T / 2 + oy, WH + (L.h ?? pr.h * 0.5));

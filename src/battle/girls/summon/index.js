@@ -93,7 +93,7 @@ export function doppyun(c, e) {
   const extra = [];
   if (K.doppyunMana > 0 && c.harvestTake(e, 'mana', null, K.doppyunMana, { quiet: true })) extra.push('魔力');
   if (total || extra.length) {
-    c.emit('log', 'girlNote', { text: `まとめてどっぴゅん♡：${e.name}に、耐性をまとめて搾られた（ぜんぶで -${Math.round(total)}${extra.length ? `・${extra.join('・')}も` : ''}。戻らない）` });
+    c.emit('log', 'girlNote', { text: `まとめてどっぴゅん♡：${e.name}に、耐性をまとめて搾られた（ぜんぶで -${Math.round(total)}。戻らない）${extra.length ? `。${extra.join('・')}も吸われた` : ''}` });
     c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.22, mode: 'full', life: 0.9, inSec: 0.05 });
     c.fx({ type: 'heartBurst', x: c.body(e).x, y: c.head(e).y - 10, size: 150, delay: 2.2 });
     say(c, e, 'doppyun');

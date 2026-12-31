@@ -72,7 +72,6 @@ export const climaxFlowMethods = {
     const { B } = this;
     const bound = this.bound;
     if (!bound) {
-      if (this.lewdReleaseSecond?.({ drainMult, progress })) return;   // エロ味方の「こっそり出しちゃお」（combatLewdAllyTech.js）
       this.soloClimaxSecond({ drainMult, progress });   // 技で果てた（その子のシーン）
       return;
     }
@@ -252,7 +251,6 @@ export const climaxFlowMethods = {
   onClimaxEnd(payload) {
     this.webFlushAfterClimax?.();   // スキルウェブの知らせ（2026-12-22：絶頂のあいだは、ためておく。combatTree.js）
     this.academyClimaxEnd?.();   // 学園の子：淫紋は流れて消える・南京錠は外れる（2026-12-18。combatAcademy.js）
-    this.lewdReleaseEnd?.();   // こっそり出しちゃお：ウェブに点（combatLewdAllyTech.js）
     this.later?.(0.6, () => this.gearClimaxEnd?.());
     { const site = this.siteClimax; this.siteClimax = null; if (site) this.later?.(0.5, () => this.siteClimaxEnd?.(site)); }   // 泉・祭壇の中で果てた：出した分を、その場所へ（2026-12-09）
     this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）

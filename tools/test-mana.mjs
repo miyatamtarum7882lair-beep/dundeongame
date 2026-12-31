@@ -1,6 +1,7 @@
 // File: tools/test-mana.mjs
 // 使用・回復と敵の技を、実際のターン・当たり・床の拾得から確かめる。保存領域はテスト内だけ。
 import assert from 'node:assert/strict';
+import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { importSaveText } from '../src/core/storage.js';
@@ -28,6 +29,7 @@ function setup(species = 'kissDevil') {
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);
+  plainFloor(exp);
   exp.arena = null;
   const m = exp.map, x = Math.floor(m.w / 2), y = Math.floor(m.h / 2);
   for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
@@ -36,7 +38,7 @@ function setup(species = 'kissDevil') {
     m.deco[n] = 0;
     if (m.height) m.height[n] = 0;
   }
-  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
   m.isVisible = () => true;
   exp.traps = [];
   exp.units = [exp.hero];
@@ -74,7 +76,7 @@ function setup(species = 'kissDevil') {
 }
 
 {
-  const { c, save, run } = setup();
+  const { c, save, run, h } = setup();
   for (const [id, cost] of Object.entries({ backstep: 16, lunge: 16, whirl: 28, barrier: 48, thunder: 60, deepBreath: 24 })) {
     assert.equal(c.skillMana(id), cost, id);
   }
@@ -86,19 +88,25 @@ function setup(species = 'kissDevil') {
   assert.equal(c.skillMana('deepBreath'), Math.round(24 * 0.8 * 0.7));
   const diff = skillLevelDiff(B, 'heal', 1, 2, mul);
   assert.equal(diff.find((d) => d.label === '消費魔力').after, String(c.skillMana('heal')));
-  // 最大割引でも、6 ターン分の回復を含めた予算から、閃光は 2 回まで。封印との交互使用もできない。
-  const budget = B.mana.max + B.mana.perTurn * 6;
-  const flash = skillParams(B, 'flash', 3, mul);
-  assert.ok(Math.floor(budget / flash.mana) * flash.stun <= 6);
-  for (const id of ['seal', 'stealth']) {
-    const cost = skillParams(B, id, 3, mul).mana;
-    assert.ok(cost * 2 > budget && cost + flash.mana > budget, id);
+  // 最大割引でも、6 ターン分の回復を含めた予算から、閃光は 2 回まで。封印との交互使用もできない。最大魔力がいくつでも同じ（器の強化・初期能力で増えるので）
+  for (const max of [B.mana.max, 280, 500]) {
+    const budget = max + B.mana.perTurn * 6;
+    const flash = skillParams(B, 'flash', 3, mul, max);
+    assert.ok(Math.floor(budget / flash.mana) * flash.stun <= 6, `閃光（最大魔力 ${max}）`);
+    for (const id of ['seal', 'stealth']) {
+      const cost = skillParams(B, id, 3, mul, max).mana;
+      assert.ok(cost * 2 > budget && cost + flash.mana > budget, `${id}（最大魔力 ${max}）`);
+    }
   }
+  h.maxMana = 280;
+  run.runSkills.flash = 1;
+  assert.equal(c.skillMana('flash'), Math.round(280 * 0.54 * 0.8 * 0.7) < Math.round(280 * 0.38) ? Math.round(280 * 0.38) : Math.round(280 * 0.54 * 0.8 * 0.7), '画面に出る数も、いまの最大魔力から');
+  h.maxMana = B.mana.max;
   run.heroStatus.statuses = [{ id: 'relicSealed' }];
   assert.equal(c.skillMana('heal'), Math.round(24 * 0.85 * 0.8));
 }
 
-// 直接当たる技だけ。1 人につき 1 技。8 ステージに分散している。
+// 直接当たる技だけ。1 人につき 1 技。8 ステージに分散している（2026-12-31：淫魔城に残る子は、城の主だけ。ほかの子は、ウェブが育つと城にも来る）。
 {
   const byStage = new Map(), seen = new Set();
   const { c, h } = setup();
@@ -117,7 +125,7 @@ function setup(species = 'kissDevil') {
   }
   assert.equal(byStage.size, 8);
   assert.ok(seen.size >= 20 && seen.size <= 30);
-  for (const n of byStage.values()) assert.ok(n >= 2 && n <= 3);
+  for (const [stage, n] of byStage) assert.ok(stage === 5 ? n === 1 : n >= 2 && n <= 4, `ステージ ${stage}：魔力を奪う技 ${n}`);
   h.mana = 3;
   const before = { ...h, mana: 0 };
   assert.equal(c.drainMana('kissVacuum'), 3);

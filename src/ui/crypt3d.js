@@ -37,9 +37,11 @@ const WEIGHTS = {
   prison: [8, 14, 30, 10, 20, 8, 10],
   bath: [10, 16, 4, 22, 4, 30, 14],
   library: [30, 22, 2, 10, 10, 8, 18],
+  aqueduct: [0, 14, 16, 6, 16, 36, 12],   // 地下水路（2026-12-31）：旗は掛けない。蔦・鎖・小窓
 };
 const propCache = new WeakMap();
 function eligible(map, x, y) {
+  if (map.terrain === 'fungus') return false;   // 自然の岩肌（2026-12-31）
   if (x < 1 || y < 0 || x >= map.w - 1 || y >= map.h - 1) return false;
   if (map.tileAt(x, y) !== TILE.WALL || !solidAt(map, x, y) || map.decoAt?.(x, y)) return false;
   const open = map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL;
@@ -61,11 +63,11 @@ function pick(map, x, y) {
 function eligibleSide(map, x, y, dir) {
   if (x < 1 || y < 1 || x >= map.w - 1 || y >= map.h - 1) return false;
   if (map.tileAt(x, y) !== TILE.WALL || !solidAt(map, x, y) || map.decoAt?.(x, y)) return false;
-  if (map.tileAt(x + dir, y) === TILE.WALL) return false;
+  if (map.tileAt(x + dir, y) === TILE.WALL || map.terrain === 'fungus') return false;
   if (map.height && (map.height[y * map.w + x] < 0 || map.height[y * map.w + x + dir] !== 0)) return false;   // 段の上・地下室は、つけない
   return true;
 }
-const SIDE_KINDS = [0, 1, 2, 3, 5, 6, 5, 0];   // 小窓は横の面にはつけない（ivy・banner を多めに）
+const SIDE_KINDS = [0, 1, 2, 3, 5, 6, 5, 0], WET_SIDES = [5, 1, 2, 5, 5, 6, 5, 3];   // 小窓は横の面にはつけない（ivy・banner を多めに）
 const sideCache = new WeakMap();
 function cryptSideAt(map, x, y, dir) {
   let c = sideCache.get(map);
@@ -75,7 +77,7 @@ function cryptSideAt(map, x, y, dir) {
   if (c[i] === -2) {
     let k = -1;
     const hs = (yy) => tileHash(x * 2 + (dir > 0 ? 1 : 0), yy, 1305);
-    if (eligibleSide(map, x, y, dir) && hs(y) < 0.4 && !(hs(y - 1) < 0.4 && eligibleSide(map, x, y - 1, dir))) k = SIDE_KINDS[Math.floor(tileHash(x, y, 1306 + dir) * SIDE_KINDS.length)];
+    if (eligibleSide(map, x, y, dir) && hs(y) < 0.4 && !(hs(y - 1) < 0.4 && eligibleSide(map, x, y - 1, dir))) k = (map.terrain === 'aqueduct' ? WET_SIDES : SIDE_KINDS)[Math.floor(tileHash(x, y, 1306 + dir) * SIDE_KINDS.length)];
     c[i] = k;
   }
   return c[i] < 0 ? null : KINDS[c[i]];
@@ -556,7 +558,7 @@ export function roomDeco(map, room) {
   let d = m.get(room);
   if (d === undefined) {
     d = null;
-    if (!room.blocker && room.w >= 6 && room.h >= 5 && map.terrain !== 'bath' && map.terrain !== 'library') {
+    if (!room.blocker && room.w >= 6 && room.h >= 5 && !['bath', 'library', 'aqueduct', 'fungus'].includes(map.terrain)) {
       const h = tileHash(room.x, room.y, 1341);
       if (h < 0.4 && room.w >= 7) d = { type: 'rug', x0: room.x + 2, y0: room.y + 2, x1: room.x + room.w - 2, y1: room.y + room.h - 2, pal: Math.floor(tileHash(room.x, room.y, 1342) * 3) };
       else if (h < 0.7) d = { type: 'circle', cx: room.x + room.w / 2, cy: room.y + room.h / 2, r: Math.min(room.w, room.h) / 2 - 1.2 };

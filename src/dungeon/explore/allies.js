@@ -73,7 +73,7 @@ export const allyMethods = {
   adventurersWithCrowd(enemies) {
     const R = this.B.adventurer;
     if (!R || this.arena || (enemies?.length ?? 0) < 2 || Math.random() >= (R.crowdChance ?? 0)) return [];
-    const alive = this.units.filter((u) => u.kind === 'adventurer' && !u.adv?.lewdAlly);
+    const alive = this.units.filter((u) => u.kind === 'adventurer');
     const [lo, hi] = R.crowdCount ?? [1, 1];
     const n = Math.min((R.maxAlive ?? 3) - alive.length, lo + Math.floor(Math.random() * (hi - lo + 1)));
     const used = new Set(alive.map((a) => a.speciesId));
@@ -122,7 +122,6 @@ export const allyMethods = {
     for (const a of [...this.units]) {
       if (a.kind !== 'adventurer' || !this.units.includes(a)) continue;
       const st = a.adv;
-      if (st.lewdAlly) { c.lewdAllyTurn(a, skip); continue; }   // エロ味方（2026-12-10。combatLewdAlly.js）：そばで誘惑する（助けない）
       if (st.companion) { c.companionTurn(a, skip); continue; }   // 仲間（2026-12-03。combatCompanion.js）：ついて歩き、加護・魔法
       if (st.absorb) continue;   // 吸収されている（2026-12-02。combatNpcAbsorb.js）：2026-12-13 からリアルタイムで進む（adventurerUpdate → npcAbsorbTick）
       if (st.down > 0) {

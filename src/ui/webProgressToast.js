@@ -3,7 +3,7 @@
 //   新しく開いたノードを、中央に近い順に 1 つずつ光らせる（輪が広がる・数字が増える・音が一段ずつ上がる）。シンプルに、進んだ感だけ
 //   ノードの位置は layoutFor（子の ID）から取るので、ウェブの形・全体図の並べ方を変えても、そのまま動く
 import { drawWeb, nodeRadius } from './webDraw.js';
-import { layoutFor } from '../data/webLayout.js';
+import { layoutFor, webNodeInfo } from '../data/webLayout.js';
 import { treeView } from '../battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { webDiff, webTotalOf, orderFromCenter } from '../battle/webProgress.js';
@@ -79,6 +79,7 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
     requestAnimationFrame(() => { box.style.opacity = '1'; box.style.transform = 'translateX(0)'; });
 
     const order = orderFromCenter(speciesId, diff.fresh);
+    const talents = order.map((id) => webNodeInfo(view, id, speciesId)?.node).filter((n) => n?.talent).slice(0, 2).map((n) => n.name);   // 新しく身についた素質（2026-12-31）
     const stepped = order.slice(0, MAX_STEPS);
     const hide = new Set(order);
     const total0 = webTotalOf(before, speciesId);
@@ -134,6 +135,13 @@ export function createWebProgressToast({ save, B, playSE = () => {}, fontFamily 
       for (const p of pulses) drawWeaveIn(g, { seed: speciesId, id: p.id, from: p.from, cam: { x: cx, y: cy, scale: sc }, k: (now - p.t) / 1000, color: accent });
       if (waveAt == null && gold && !hide.size) waveAt = now;
       if (waveAt != null) drawWebWave(g, { x: cx, y: cy, R: Math.min(W, H) / 2, k: (now - waveAt) / 1100, color: accent, time: t });
+      const ka = Math.min(1, Math.max(0, (t - revealEnd + 0.2) / 0.3));
+      if (talents.length && ka > 0) {
+        g.save();
+        g.globalAlpha = ka; g.font = `900 14px ${fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(16,5,22,0.95)'; g.fillStyle = '#ffd36b';
+        talents.forEach((n, i) => { const y = H - 6 - 18 * (talents.length - 1 - i); g.strokeText(`素質「${n}」`, cx, y); g.fillText(`素質「${n}」`, cx, y); });
+        g.restore();
+      }
       if (t < holdEnd) { requestAnimationFrame(frame); return; }
       box.style.opacity = '0';
       box.style.transform = 'translateX(24px)';

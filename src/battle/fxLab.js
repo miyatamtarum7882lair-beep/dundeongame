@@ -238,17 +238,6 @@ export const FX_LAB_KINDS = [
     ]
   },
   {
-    id: 'lickUp', name: '舐めあげ（舐めあげの購買部）', tab: '舐めあげ', girls: ['lickClerk'].filter(has),
-    note: '管を、下から上へ舐めあげる。先からあふれた雫を、舌が舐めとる（経験値が、その場で彼女へ。濃いほど多い）。舐めるほど速くなる。となりから離れれば、舐められない',
-    actions: () => [
-      { id: 'aca:lick', label: '舐めあげる' },
-      { id: 'aca:lickFast', label: '速くなる', hint: '速さ +1（3 まで）' },
-      { id: 'aca:lickTilt', label: '首をかしげる', hint: '誘いを断ったとき' },
-      { id: 'aca:turn', label: '1 ターンぶん' },
-      { id: 'aca:end:lickUp', label: '元に戻す' }
-    ]
-  },
-  {
     id: 'candy', name: '飴玉（飴玉うさぎの飼育委員）', tab: '飴玉', girls: ['candyBunny'].filter(has),
     note: 'レベルのオーブを、くちびるにふくんで、ほっぺの中で転がす。転がすたびに、レベルが溶ける。離れると、ちゅぽっと出る（しばらく小さい）',
     actions: () => [
@@ -283,20 +272,6 @@ export const FX_LAB_KINDS = [
     ]
   },
   // ---- 3 回目の 6 人（2026-12-19） ----
-  {
-    id: 'fanService', name: 'ファンサ（ファンサの軽音部アイドル）', tab: 'ファンサ', girls: ['fanserviceIdol'].filter(has),
-    note: '彼女が見えていると、2 ターンに 1 回、ファンサ。EXP が小さなハートになって、彼女の手のひらへ吸い寄せられる。受けるほど「推し度」がたまって、量が増える。見えない所にいれば、冷めていく',
-    actions: () => [
-      { id: 'aca:fan:heart', label: 'ハートの手' },
-      { id: 'aca:fan:beckon', label: '手招き', hint: 'ガチ恋（推し度がいっぱい）なら、ハートが 2 列' },
-      { id: 'aca:fan:point', label: '指さし' },
-      { id: 'aca:fanOshi:up', label: '推し度 +1' },
-      { id: 'aca:fanOshi:down', label: '冷める', hint: '推し度 −1' },
-      { id: 'aca:fanWink', label: '固まる', hint: '誘いを断ったとき' },
-      { id: 'aca:turn', label: '1 ターンぶん' },
-      { id: 'aca:end:fanService', label: 'ファンサをやめる' }
-    ]
-  },
   {
     id: 'bustPress', name: '乳圧（のしかかりの化学部長）', tab: '乳圧', girls: ['pressChemist'].filter(has),
     note: '濃さの管と 2 つのオーブの上に、ラテックスの胸が乗る。ターンごとに体重がかかって、段の数だけ、雫が床へ押し出される。最後の段は、ノードの雫も。となりから離れれば、抜け出せる',
@@ -346,20 +321,6 @@ export const FX_LAB_KINDS = [
       { id: 'aca:end:heartbeat', label: '外す' }
     ]
   },
-  {
-    id: 'stringPull', name: '糸引き（糸引きの数学教師）', tab: '糸引き', girls: ['stringSensei'].filter(has),
-    note: '指先が、濃さの管の先をつまんで、白いとろみを、糸を引いて のばす。のびきった糸は、ちゅるん、とすすられて、経験値が彼女へ。濃いほど、糸が太い。3 マス離れれば、糸は切れて、管に戻る',
-    actions: () => [
-      { id: 'aca:stringOn', label: 'つまむ' },
-      { id: 'aca:stringStretch', label: 'のばす' },
-      { id: 'aca:stringSlurp', label: 'すする', hint: '経験値が、彼女へ。糸の長さが出る' },
-      { id: 'aca:stringThick', label: '太い糸をすする', hint: '誘いを受けたとき' },
-      { id: 'aca:stringSnap', label: '切れる', hint: '離れたとき。のびていたぶんは、取られない' },
-      { id: 'aca:stringShh', label: 'しー', hint: '誘いを断ったとき' },
-      { id: 'aca:turn', label: '1 ターンぶん' },
-      { id: 'aca:end:stringPull', label: '手袋をはめなおす' }
-    ]
-  },
   // 4 回目の 5 人（2026-12-19。水泳部のボタンは、金的・もみほぐしの中）
   {
     id: 'scale', name: '胸の天秤（胸の天秤の生徒会長【ボス】）', tab: '天秤', girls: ['bustPresident'].filter(has),
@@ -374,19 +335,6 @@ export const FX_LAB_KINDS = [
       { id: 'aca:scaleTease', label: '腕組みをほどく', hint: '誘いを断ったとき' },
       { id: 'aca:turn', label: '1 ターンぶん' },
       { id: 'aca:end:scale', label: 'おろす' }
-    ]
-  },
-  {
-    id: 'bosom', name: '懐のぬくもり（懐であたためる狐巫女）', tab: '懐', girls: ['bosomMiko'].filter(has),
-    note: 'ウェブのオーブが、巫女装束の懐に抱き入れられて、あたためられる。2 ターンに 1 つ、ノードが溶けて、濃さの管へ流れこむ（3 つまで。その場では取られない）。溶けたまま果てると、ぜんぶ彼女へ・吸われる量 ×1.2。3 マスより離れれば、懐から出る（溶けたぶんは、しばらく残って、元に戻る）',
-    actions: () => [
-      { id: 'aca:bosomOn', label: '懐に入れる' },
-      { id: 'aca:bosomMelt', label: '溶かす（1 つ）' },
-      { id: 'aca:bosomHarvest', label: '果てる（収穫）', hint: '見た目だけ：溶けたぶんが、彼女へ流れる' },
-      { id: 'aca:bosomStop', label: '出す', hint: '溶けたぶんは、残る' },
-      { id: 'aca:bosomClose', label: '胸もとを閉じる', hint: '誘いを断ったとき' },
-      { id: 'aca:turn', label: '1 ターンぶん' },
-      { id: 'aca:end:bosom', label: '溶けたぶんを消す' }
     ]
   },
   {
@@ -917,19 +865,6 @@ export function fxLabAcademy(combat, girl, what, arg = null) {
       combat.hipDropMiss(girl);
       girl.stunTurns = 0;   // 回想の中では、動けなくしない
       return '空振り（しりもち）';
-    // 舐めあげの購買部
-    case 'lick': return `舐めあげ：EXP −${combat.lickUpLick(girl)}`;
-    case 'lickFast': {
-      const st = mine('lickUp') ?? combat.lickUpStart(girl);
-      if (!st) return '舐められない';
-      if (st.stage >= 3) return 'いちばん速い（速さ 3）';
-      st.stage += 1;
-      combat.emit('aca', { key: 'lickUp', phase: 'stage', color: st.color, stage: st.stage });
-      return `速さ ${st.stage}`;
-    }
-    case 'lickTilt':
-      combat.emit('aca', { key: 'lickUp', phase: 'tilt', color: combat.theme(girl).main });
-      return '舌を出したまま、首をかしげる';
     // 飴玉うさぎの飼育委員
     case 'candyIn': { const st = combat.candyStart(girl); return st ? `飴玉 あと ${st.left} ターン` : 'ふくめない（オーブを、ほかの子が押さえている）'; }
     case 'candyRoll': {
@@ -966,19 +901,6 @@ export function fxLabAcademy(combat, girl, what, arg = null) {
       combat.emit('aca', { key: 'flick', phase: 'open', color: combat.theme(girl).main });
       return '指の輪を、ほどく';
     // ---- 3 回目の 6 人（2026-12-19） ----
-    // ファンサの軽音部アイドル
-    case 'fan': {
-      const lost = combat.fanService(girl, { kind: arg });
-      const st = mine('fanService');
-      return st ? `ファンサ：EXP −${lost}・推し度 ${st.oshi}/${st.max}${st.oshi >= st.max ? '（ガチ恋）' : ''}` : 'ファンサが届かない';
-    }
-    case 'fanOshi': {
-      if (arg === 'down' && !mine('fanService')) return 'ファンサが始まっていない';
-      return `推し度 ${combat.fanServiceOshi(girl, arg === 'down' ? -1 : 1)}`;
-    }
-    case 'fanWink':
-      combat.emit('aca', { key: 'fanService', phase: 'wink', color: combat.theme(girl).main });
-      return 'ウインクしたまま、固まる';
     // のしかかりの化学部長
     case 'pressOn': { const st = combat.bustPressStart(girl); return st ? `乳圧 ${st.stage}/${st.max} 段` : '乗せられない（オーブを、ほかの子が押さえている）'; }
     case 'pressAdd': {
@@ -1046,20 +968,6 @@ export function fxLabAcademy(combat, girl, what, arg = null) {
     case 'beatHide':
       combat.emit('aca', { key: 'heartbeat', phase: 'hide', color: combat.theme(girl).main });
       return '本で、顔をかくす';
-    // 糸引きの数学教師
-    case 'stringOn': { const st = combat.stringPullStart(girl); return st ? `糸引き あと ${st.left} ターン` : 'つまめない'; }
-    case 'stringStretch': return combat.stringPullStretch(girl) ? '糸が、のびる' : 'つまめない';
-    case 'stringSlurp':
-    case 'stringThick': {
-      const lost = combat.stringPullSlurp(girl, what === 'stringThick' ? { mul: 1.6 } : {});
-      const st = mine('stringPull');
-      return st ? `ちゅるん：${st.last}cm・EXP −${lost}` : 'つまめない';
-    }
-    case 'stringSnap': return combat.stringPullSnap(girl) ? '糸が、ぷつんと切れた' : 'つまんでいない';
-    case 'stringShh':
-      combat.emit('aca', { key: 'stringPull', phase: 'shh', color: combat.theme(girl).main });
-      combat.emit('se', { id: 'cowbell', gain: 0.8 });
-      return '指先を、くちびるにあてる';
     // 胸の天秤の生徒会長（2026-12-19）
     case 'scaleOn': { const st = combat.scaleStart(girl); return st ? `胸の天秤 没収 ${st.n}/${st.max}` : '乗せられない（オーブを、ほかの子が押さえている）'; }
     case 'scaleSeize': {
@@ -1114,26 +1022,6 @@ export function fxLabAcademy(combat, girl, what, arg = null) {
     case 'loosenAdd': { const st = combat.loosenAdd(girl, 1); return st ? `ほぐれ ♥${st.hearts}/${st.max}` : ''; }
     case 'swimKick': { const r = combat.swimKick(girl, 'up'); return r ? `蹴り上げ：雫 ${r.made}・ノード ${r.nodes}` : ''; }
     case 'swimCombo': return combat.swimCombo(girl) ? 'ほぐし蹴り：もんで、すぐ蹴る' : '';
-    // 懐であたためる狐巫女
-    case 'bosomOn': { const st = combat.bosomStart(girl); return st ? `懐のぬくもり あと ${st.left} ターン` : '抱き入れられない（ウェブのオーブを、ほかの子が押さえている）'; }
-    case 'bosomMelt': { const n = combat.bosomMelt(girl, 1); const st = combat.aca('bosom'); return n ? `ノードが溶けた（${st.melt}）` : 'もう溶かせない（上限か、ノードが無い）'; }
-    case 'bosomHarvest': {
-      const st = mine('bosom');
-      if (!st) return '懐に入っていない（先に「懐に入れる」）';
-      const pool = { start: combat.expDensity(), mul: combat.densityExpMul(), webN: 0 };
-      combat.academyClimaxOpen(pool);
-      combat.later(1.6, () => { if (combat.aca('bosom') === st) combat.acaEnd('bosom', 'harvest'); });
-      return `吸われる量 ×${(pool.acaMul ?? 1).toFixed(2)}・溶けたノード ${st.melt}（見た目だけ）`;
-    }
-    case 'bosomStop': {
-      const st = mine('bosom');
-      if (!st?.active) return '懐に入っていない';
-      combat.bosomStop(st, 'done');
-      return st.melt > 0 ? `懐から出た（溶けたぶんは、あと ${st.keep} ターン残る）` : '懐から出た（溶けたぶんは無い）';
-    }
-    case 'bosomClose':
-      combat.emit('aca', { key: 'bosom', phase: 'close', color: combat.theme(girl).main });
-      return '胸もとを閉じて、目をそらす';
     // 太もも挟みの冒険部
     case 'clampOn': { const st = combat.thighClampStart(girl); return st ? `太もも挟み あと ${st.left} ターン` : 'はさめない'; }
     case 'clampSqueeze': { const d = combat.thighClampSqueeze(girl); const st = combat.aca('thighClamp'); return st ? `きゅっ（${st.n} 回・締め ${st.stage} 段）：濃さ +${Math.round(d)}` : 'はさめない'; }

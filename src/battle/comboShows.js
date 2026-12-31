@@ -527,7 +527,7 @@ Object.assign(COMBO_SHOWS, {
   beachJuggle: castleShow({style: 'rain',ring: ['bubble','heart'],ringColors: ['#80e0ff','#ffb040','#ffffff'],start: 'いくよー、ぽーん♡',hit: [[['bubble'],['#80e0ff','#ffffff']],[['heart'],['#ffb040','#ffd6ec']]],se: ['soleStep','pafuBounce'],finish: 'ないすー♡',color: '#80e0ff'}),
   // 谷間の調合実習：紫の泡と、採点の星
   potionCleavage: castleShow({style: 'spiral',ring: ['bubble','star'],ringColors: ['#b080ff','#60d0a0','#ffffff'],start: '材料は、あなた♡',hit: [[['bubble'],['#b080ff','#e0d0ff']],[['star'],['#60d0a0','#ffffff']]],se: ['pafuBounce','soleStep'],finish: '調合、完成♡',color: '#b080ff'}),
-  // 静かな懐：月と、ゆっくりの鼓動
+  // 静かなお社：月と、ゆっくりの鼓動
   quietBosom: castleShow({style: 'heartbeat',ring: ['moon','heart'],ringColors: ['#ffe0a0','#ff9fd0','#ffffff'],start: 'しー……おいで',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['moon'],['#ffe0a0','#ffffff']]],se: ['pamperPat','heartPop'],finish: '……静かに、濃く♡',color: '#ffe0a0'}),
   // お習字と飴玉：墨の点と、くちびる
   inkCandy: castleShow({style: 'spiral',ring: ['dot','lips'],ringColors: ['#503060','#ff9fd0','#ffffff'],start: '筆を入れますよ',hit: [[['dot'],['#503060','#c080d0']],[['lips'],['#ff9fd0','#ffd6ec']]],se: ['domainSway','heartPop'],finish: 'はらい……♡',color: '#c080d0'}),
@@ -555,4 +555,31 @@ Object.assign(COMBO_SHOWS, {
   councilWeigh: castleShow({style: 'heartbeat',ring: ['star','heart'],ringColors: ['#ffd36b','#ff9fd0','#ffffff'],start: '計量を始めます',hit: [[['heart'],['#ff9fd0','#ffd6ec']],[['star'],['#ffd36b','#fff0b0']]],se: ['pafuBounce','royalBell'],finish: '計量、完了♡',color: '#ffd36b'}),
   // 生徒会の監査：金の星・はんこの札・鼓動
   councilAudit: castleShow({style: 'pincer',ring: ['star','card'],ringColors: ['#ffd36b','#60d0a0','#ff9fd0'],start: '監査を行います',hit: [[['star'],['#ffd36b','#fff0b0']],[['card'],['#60d0a0','#ffffff']],[['heart'],['#ff9fd0','#ffd6ec']]],se: ['royalBell','soleStep','heartPop'],finish: '全額、没収ですわ',color: '#ffd36b'}),
+});
+
+// 相手のいなかった子の組（2026-12-31。data/townCombos.js）：その子たちの色・道具の音で
+Object.assign(COMBO_SHOWS, {
+  // かつぎこみ診療：聖騎士からナースへ、受け渡す。注射と、お大事にの手
+  carriedIn: castleShow({ style: 'relay', ring: ['cross', 'heart'], ringColors: ['#ffd36b', '#ff5fc8', '#ffffff'], start: '急患です♡', hit: [[['cross'], ['#ffd36b', '#fff8e0']], [['heart'], ['#ff5fc8', '#ffe6f6']]], se: ['pamperPat', 'needlePrick'], finish: '入院、決定♡', color: '#ff5fc8', gravity: 40 }),
+  // おあずけのお膳：札を貼る音と、湯のみ
+  waitService: castleShow({ style: 'heartbeat', ring: ['card', 'bubble'], ringColors: ['#ffe08a', '#ff8fd8', '#9fd0ff'], start: 'お膳に、おあずけの札♡', hit: [[['card'], ['#ffe08a', '#ffffff']], [['bubble'], ['#9fd0ff', '#f0f8ff']]], se: ['talismanSlap', 'teacupClink'], finish: '「よし」は、まだ♡', color: '#ff8fd8', gravity: 20 }),
+  // 浜辺の旗とり：両がわから引っぱりあう。ネイルと、金貨
+  flagRace: castleShow({ style: 'pincer', ring: ['star', 'drop'], ringColors: ['#ffc23a', '#40c8e0', '#ffffff'], start: 'よーい……どん♡', hit: [[['star'], ['#ffc23a', '#fff4d0']], [['drop'], ['#40c8e0', '#ffffff']]], se: ['nailScratch', 'coinTribute'], finish: '引き分け～♡', color: '#ff6fa8', gravity: 180 }),
+  // 見つめる懺悔室：ひとつずつ数える声と、鼓動
+  confessGaze: castleShow({ style: 'waltz', ring: ['moon', 'heart'], ringColors: ['#d9b8ff', '#ff4fa3', '#ffffff'], start: '目を、そらさないで', hit: [[['moon'], ['#d9b8ff', '#fff6d6']], [['heart'], ['#ff4fa3', '#ffe3f2']]], se: ['coldTick', 'heartPop'], finish: 'ぜんぶ、聞こえました♡', color: '#ff8fc8', gravity: 10 })
+});
+// もと仲間の 4 人の組（2026-12-31。data/fourCombos.js）：その子たちの色・音で
+Object.assign(COMBO_SHOWS, {
+  // お世話の当番表：お茶の音と、ベル。交代で、ハートを渡していく
+  careShift: castleShow({ style: 'relay', ring: ['heart', 'card'], ringColors: ['#ff8fbe', '#ffffff', '#c0c0d0'], start: '本日の当番は、ふたりです♡', hit: [[['heart'], ['#ff8fbe', '#ffe9f3']], [['card'], ['#ffffff', '#c0c0d0']]], se: ['teaPour', 'maidBell'], finish: '当番は、朝まで♡', color: '#ff8fbe', gravity: 30 }),
+  // ふたりじめ：左右から、なでる手と、むくれたため息
+  bothMine: castleShow({ style: 'pincer', ring: ['heart', 'ribbon'], ringColors: ['#ff8fbe', '#c86bff', '#ffffff'], start: 'わたしの、ご主人様です', hit: [[['heart'], ['#ff8fbe', '#ffe9f3']], [['ribbon'], ['#c86bff', '#e6c8ff']]], se: ['pamperPat', 'sulkySigh'], finish: 'ふたりで、ひとりじめ♡', color: '#ff8fbe' }),
+  // 敏感投げキッス：指先の魔法の星と、唇
+  tunedKiss: castleShow({ style: 'rain', ring: ['star', 'lips'], ringColors: ['#ffc85a', '#ff4f7a', '#ffffff'], start: '感度、あげといた♡', hit: [[['star'], ['#ffc85a', '#fff2cc']], [['lips'], ['#ff4f7a', '#ffd6ec']]], se: ['heartEyeSpell', 'kissLayer'], finish: '一発で、とろとろ♡', color: '#ffc85a' }),
+  // 茶館の足つぼ：足音と、気の流れ
+  footParlor: castleShow({ style: 'heartbeat', ring: ['star', 'bubble'], ringColors: ['#d06bff', '#9fd0ff', '#ffffff'], start: 'はい、足、出して〜', hit: [[['star'], ['#d06bff', '#f1e6ff']], [['bubble'], ['#9fd0ff', '#ffffff']]], se: ['soleStep', 'qiFlow'], finish: '立てる？ ……無理か笑', color: '#d06bff', gravity: 20 }),
+  // 恋人は、どの子でしょう：狐の煙と、鈴。まわりを回る
+  whichDarling: castleShow({ style: 'spiral', ring: ['paw', 'heart'], ringColors: ['#ff5f92', '#8fc8ff', '#ffffff'], start: '恋人は、ど〜れだ♡', hit: [[['paw'], ['#8fc8ff', '#ffffff']], [['heart'], ['#ff5f92', '#ffe6e2']]], se: ['foxPoof', 'heroBell'], finish: 'はずれ♡', color: '#ff5f92' }),
+  // やきもち按摩：さする手と、むくれたため息
+  jealousMassage: castleShow({ style: 'tether', ring: ['heart', 'dot'], ringColors: ['#d06bff', '#ff5f92', '#ffffff'], start: 'もむよ〜。……後ろ、こわいけど笑', hit: [[['dot'], ['#d06bff', '#f1e6ff']], [['heart'], ['#ff5f92', '#ffe6e2']]], se: ['stroke', 'sulkySigh'], finish: 'まんなかで、ふにゃふにゃ♡', color: '#d06bff' })
 });

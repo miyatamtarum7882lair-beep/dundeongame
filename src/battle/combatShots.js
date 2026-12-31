@@ -67,12 +67,15 @@ export const shotMethods = {
       const u = Math.min(1, s.t / s.dur);
       const D = shotDef(s.sp);
       // 追いかける（homing）：途中で、主人公のいまのマスへ曲がる（1 マスまで）
-      if (s.style === 'homing' && !s.homed && u >= 0.5 && hero && s.grow >= 0.5 && Math.max(Math.abs(hero.tx - s.tx), Math.abs(hero.ty - s.ty)) === 1) {
+      //   蜜室の「よけられない」（2026-12-31）：どの弾も、着くまで何度でも曲がる（2 マスまで）
+      const off = hero ? chebyshev(hero.tx, hero.ty, s.tx, s.ty) : 0, room = off && off <= 2 && u < 0.94 ? this.shotNoDodge(s) : null;
+      if (room || (s.style === 'homing' && !s.homed && u >= 0.5 && hero && s.grow >= 0.5 && off === 1)) {
+        const first = !s.homed;
         s.homed = true;
         s.tx = hero.tx;
         s.ty = hero.ty;
         s.clipChecked = false;
-        if (this.exp.map.isVisible(hero.tx, hero.ty)) { const hb0 = this.body(hero); this.fx({ type: 'callout', x: hb0.x, y: this.head(hero).y - 50, text: '曲がった……♡', color: D?.look?.color ?? '#ff9fd0', size: 14, life: 0.8 }); }
+        if (first && this.exp.map.isVisible(hero.tx, hero.ty)) { const hb0 = this.body(hero); this.fx({ type: 'callout', x: hb0.x, y: this.head(hero).y - 50, text: '曲がった……♡', color: D?.look?.color ?? '#ff9fd0', size: 14, life: 0.8 }); }
       }
       const BK = blownKissCfg(this.B, D);   // 投げキッス（2026-12-25）：「ちゅっ」のかわりに、近づく合図
       if (BK) {

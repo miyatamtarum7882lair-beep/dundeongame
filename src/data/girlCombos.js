@@ -42,6 +42,8 @@
 
 import { ACADEMY_COMBOS } from './academyCombos.js';
 import { LAGOON_COMBOS } from './lagoonCombos.js';
+import { TOWN_COMBOS } from './townCombos.js';
+import { FOUR_COMBOS } from './fourCombos.js';
 import { W, ST } from './comboParts.js';
 
 // 専用イベントの文：「」で始まらない文は地の文なので、（）で囲む（画面は、括弧のついた文をそのまま出す）
@@ -633,7 +635,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'tinyToy', members: ['shrinkWitch', 'prefect', 'copyImp'], name: '小さな玩具', attr: 'bust', shapes: ['heart', 'star'], show: 'tinyToy',
+    id: 'tinyToy', guest: 'academy', members: ['shrinkWitch', 'prefect', 'copyImp'], name: '小さな玩具', attr: 'bust', shapes: ['heart', 'star'], show: 'tinyToy',
     ai: 'surround', climax: true, syn: ['gaze', 'soft'],
     intro: ['ちっちゃくなぁれ♡', '校内に、おもちゃの持ちこみは禁止です。……没収します', 'じゃあ、まねっこ♡ 没収でーす♡'],
     texts: ['つんつん♡', 'ちっさ♡', 'こぼれた～', 'まねっこ♡', '没収です', 'ぽろぽろ♡'],
@@ -1126,7 +1128,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'remedialDemo', guest: 'brothel', members: ['seniorWitch', 'dropoutMage'], name: '補習の実演', attr: 'bust', shapes: ['star', 'heart'], show: 'remedialDemo',
+    id: 'remedialDemo', guest: 'academy', members: ['seniorWitch', 'dropoutMage'], name: '補習の実演', attr: 'bust', shapes: ['star', 'heart'], show: 'remedialDemo',
     ai: 'guard', climax: false, syn: ['guard', 'mend'],
     intro: ['では、実演します。……落ちこぼれさん、よく見ていて', 'は、はいっ！ 先輩の、お手本……！'],
     texts: ['ここが弱点です', 'はい、ここ♡', '失敗しました……！', 'ちっちゃく……なっちゃった', 'よく見て', '復習です♡', 'もう一回♡'],
@@ -1153,7 +1155,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'almsCleansing', members: ['fallingAngel', 'whiteSucc'], name: '施しと清め', attr: 'bust', shapes: ['heart', 'cross'], show: 'almsCleansing',
+    id: 'almsCleansing', duet: { twist: 'two', hint: '施しと、清め――空いている方へ 1 歩' }, members: ['fallingAngel', 'whiteSucc'], name: '施しと清め', attr: 'bust', shapes: ['heart', 'cross'], show: 'almsCleansing',
     ai: 'guard', climax: false, syn: ['mend', 'soft'],
     intro: ['疲れたでしょう？ ……少し、わけてあげますね', 'その弱さ、清めてさしあげます♡'],
     texts: ['はい、施し♡', '清めます', '楽になった？', 'そのぶん、借りね', '白く……', 'いただきます♡', 'もう少し、清めましょう'],
@@ -1189,7 +1191,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'scentQueue', guest: 'brothel', members: ['squatBunny', 'scentBunny'], name: '香りの順番待ち', attr: 'hip', shapes: ['heart', 'bubble'], show: 'scentQueue',
+    id: 'scentQueue', guest: 'meadow', members: ['squatBunny', 'scentBunny'], name: '香りの順番待ち', attr: 'hip', shapes: ['heart', 'bubble'], show: 'scentQueue',
     ai: 'guard', climax: true, syn: ['soft', 'breath'],
     intro: ['はい、次の方どうぞ♡ ……お席は、わたくしの下', '残り香、たっぷり吸ってから、並んでね'],
     texts: ['次の方♡', 'すーっ……', 'ずっしり♡', 'いい匂い？', '順番です', 'もう一周♡', 'まだ並んでますよ'],
@@ -1244,7 +1246,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'castleLords', members: ['clawFiend', 'queenSucc', 'violetHorn'], name: '城の主たちの宴', attr: 'foot', shapes: ['heart', 'star'], show: 'castleLords',
+    id: 'castleLords', guest: 'dungeon', members: ['clawFiend', 'queenSucc', 'violetHorn'], name: '城の主たちの宴', attr: 'foot', shapes: ['heart', 'star'], show: 'castleLords',
     ai: 'surround', climax: true, syn: ['guard', 'power'],
     intro: ['皆の者、見ておれ', '跪きなさい。……宴の主役よ', 'わたしは、上から眺めているわ'],
     texts: ['献上じゃ', '踏むわよ♡', '見てるよ', 'もっと低く', 'いい顔♡', '宴の主役♡', 'まだ足りぬ'],
@@ -1262,7 +1264,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'afterSchool', guest: 'brothel', members: ['seniorWitch', 'prefect', 'dropoutMage'], name: '放課後の居残り', attr: 'hand', shapes: ['card', 'star'], show: 'afterSchool',
+    id: 'afterSchool', guest: 'academy', members: ['seniorWitch', 'prefect', 'dropoutMage'], name: '放課後の居残り', attr: 'hand', shapes: ['card', 'star'], show: 'afterSchool',
     ai: 'herd', climax: false, syn: ['hunt', 'guard'],
     intro: ['では、居残りの授業を始めます', '違反、三つ。……残りなさい', 'せ、先輩！ 今日こそ、失敗しません……！'],
     texts: ['はい、ここ', '違反♡', '失敗しました……！', '記録しました', '復習です', 'ちっちゃく……', 'まだ終わりませんよ'],
@@ -1412,7 +1414,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'start', do: 'gear', who: 0, id: 'petCollar' }, W('hand'), ST('footTamed', 3), ST('dependent', 3), { do: 'leash', who: 1, turns: 10, range: 3, drain: 0.04 }]
   }),
   P({
-    id: 'veiledConfession', guest: 'brothel', members: ['fallingAngel', 'maskedNun'], name: '仮面の告解', attr: 'mouth', shapes: ['cross', 'heart'], show: 'veiledConfession',
+    id: 'veiledConfession', guest: 'lagoon', duet: { twist: 'guest', hint: '祈りと、告解――空いている方へ 1 歩' }, members: ['fallingAngel', 'maskedNun'], name: '仮面の告解', attr: 'mouth', shapes: ['cross', 'heart'], show: 'veiledConfession',
     ai: 'guard', climax: true, invite: 0.5, syn: ['guard', 'breath'],
     intro: ['わたし……まだ、堕ちきっていないんです。……一緒に、祈ってくれますか？', '……告解なさい。堕ちかけの天使と、ふたりで聞きます'],
     texts: ['……告白を', 'ゆるして♡', 'ちゅ……', 'もっと話して', '……罪です', 'いっしょに堕ちよ', 'アーメン♡'],
@@ -1430,7 +1432,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'shrinkLesson', members: ['seniorWitch', 'shrinkWitch'], name: 'ちいさくする補習', attr: 'hand', shapes: ['star', 'heart'], show: 'shrinkLesson',
+    id: 'shrinkLesson', guest: 'academy', members: ['seniorWitch', 'shrinkWitch'], name: 'ちいさくする補習', attr: 'hand', shapes: ['star', 'heart'], show: 'shrinkLesson',
     ai: 'guard', climax: false, invite: 0.5, syn: ['guard', 'mend'],
     intro: ['今日は、外部の先生に来ていただきました。……ちいさくする魔法です', 'よろしくお願いするわ。……さあ、ちいさくなりなさい'],
     texts: ['ちいさく♡', 'はい、ここ', 'もっと♡', '手のひらサイズ', 'よく見て', '復習よ', 'かわいい♡'],
@@ -1438,7 +1440,7 @@ export const GIRL_COMBOS = [
     chant: ['ちいさく♡', 'はい、ここ', '復習よ', '手のひらに、のせて', 'もっと、ちいさく♡'],
     fx: [{ at: 'start', do: 'shrink', turns: 5 }, { at: 'hit', do: 'spill', n: 1, chance: 0.3 }, W('hand'), ST('weakExposed', 3)]
   }),
-  // ---- 淫魔城の地図ごとのゲストとの組（2026-12-05 作り直し。data/castleCast.js） ----
+  // ---- 2026-12-05 に、淫魔城のゲストとの組として作ったもの（2026-12-31：淫魔城には、組の相方ごと、だれでも来る。ふだんは、それぞれのステージで） ----
   P({
     id: 'banquetDance', members: ['bellGirl', 'veilDancer'], name: '宴の余興', attr: 'hip', shapes: ['ribbon', 'star'], show: 'banquetDance',
     ai: 'herd', climax: false, invite: 0.5, syn: ['gaze', 'hunt'],
@@ -1449,7 +1451,7 @@ export const GIRL_COMBOS = [
     fx: [{ do: 'meter', key: 'bellGirl.bell', n: 1, max: 3 }, W('gaze'), W('hip', 7), ST('gazeLocked', 3)]
   }),
   P({
-    id: 'milkSqueeze', guest: 'brothel', members: ['milkMama', 'squatBunny'], name: '授乳と搾り', attr: 'bust', shapes: ['drop', 'heart'], show: 'milkSqueeze',
+    id: 'milkSqueeze', guest: 'meadow', members: ['milkMama', 'squatBunny'], name: '授乳と搾り', attr: 'bust', shapes: ['drop', 'heart'], show: 'milkSqueeze',
     ai: 'guard', climax: true, invite: 0.5, syn: ['soft', 'mend'],
     intro: ['はーい、お乳の時間よ♡ ……吸っていていいからね', '下は、わたくしが搾っておきますね♡ ……ご安心を'],
     texts: ['ちゅう、ちゅう♡', 'いい子ね', 'ぎゅっ', 'ずっしり♡', '搾れてますよ', 'もっと吸って', 'ぴゅっ♡'],
@@ -1467,7 +1469,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'jealousPamper', guest: 'brothel', members: ['pamperOnee', 'violetHorn'], name: '甘やかしの取り合い', attr: 'hand', shapes: ['heart', 'moon'], show: 'jealousPamper',
+    id: 'jealousPamper', guest: 'east', members: ['pamperOnee', 'violetHorn'], name: '甘やかしの取り合い', attr: 'hand', shapes: ['heart', 'moon'], show: 'jealousPamper',
     ai: 'pincer', climax: true, invite: 0.5, syn: ['pincer', 'soft'],
     intro: ['この子は、わたしが甘やかすの。……ね？', 'あら、わたしの寝室に来た子よ？ ……返してもらうわ'],
     texts: ['こっちよ♡', 'わたしの', 'よしよし', 'かぷっ', '取らないで', 'どっちが好き？', 'ふたりで♡'],
@@ -1571,7 +1573,7 @@ export const GIRL_COMBOS = [
   }),
   // 淫魔城：風紀の取り締まり（風紀委員長＋いじめっ子）／竜と爪の狩り（見晴らし台）／淫紋の刻印式（大広間）
   P({
-    id: 'disciplineCopy', members: ['prefect', 'copyImp'], name: '風紀の取り締まり', attr: 'mouth', shapes: ['card', 'heart'], show: 'disciplineCopy',
+    id: 'disciplineCopy', guest: 'academy', members: ['prefect', 'copyImp'], name: '風紀の取り締まり', attr: 'mouth', shapes: ['card', 'heart'], show: 'disciplineCopy',
     ai: 'leash', climax: false, syn: ['guard', 'gaze'],
     intro: ['服装違反です。……指導を始めます', 'ふくそういはんです♡ ……まねっこで、押さえとくね'],
     texts: ['違反です', 'いはんです♡', '動かない', 'まねっこ♡', '記録しました', 'もう一回'],
@@ -1580,7 +1582,7 @@ export const GIRL_COMBOS = [
     fx: [{ at: 'start', do: 'leash', who: 0, turns: 8, range: 2, drain: 0.05 }, W('gaze'), W('tempt', 7), ST('limp', 3)]
   }),
   P({
-    id: 'dragonClaw', members: ['dragonMiko', 'clawFiend'], name: '竜と爪の狩り', attr: 'bust', shapes: ['star', 'heart'], show: 'dragonClaw',
+    id: 'dragonClaw', guest: 'dungeon', members: ['dragonMiko', 'clawFiend'], name: '竜と爪の狩り', attr: 'bust', shapes: ['star', 'heart'], show: 'dragonClaw',
     ai: 'stalk', climax: true, syn: ['hunt', 'power'],
     intro: ['見つけたぞ、ぬし。……宝は、どこに隠しておる？', 'くく……竜が見つけ、我が爪で捕らえる'],
     texts: ['がおっ♡', 'つかまえた', 'ぜんぶ、置いていけ', 'ぎりっ♡', '逃げられない', 'いただくぞ'],
@@ -1598,7 +1600,7 @@ export const GIRL_COMBOS = [
     }
   }),
   P({
-    id: 'crestSeal', members: ['queenSucc', 'crestGal'], name: '淫紋の刻印式', attr: 'foot', shapes: ['heart', 'star'], show: 'crestSeal',
+    id: 'crestSeal', guest: 'dungeon', members: ['queenSucc', 'crestGal'], name: '淫紋の刻印式', attr: 'foot', shapes: ['heart', 'star'], show: 'crestSeal',
     ai: 'leash', climax: true, syn: ['power', 'gaze'],
     intro: ['ひざまずきなさい。……刻印式を始めるわ', 'はーい、女王さまの紋、きざんじゃうね♡ おそろいだよ'],
     texts: ['ひざまずいて', 'じわっ♡', '光ってきた♡', 'いいこね', 'おそろい♡', 'もっと、濃く'],
@@ -1618,7 +1620,11 @@ export const GIRL_COMBOS = [
   // ================= サキュバス学園（2026-12-20。data/academyCombos.js・docs/academy/combos.md）=================
   ...ACADEMY_COMBOS.map(P),
   // ================= 花ひらく水の都（2026-12-30。data/lagoonCombos.js・docs/new-girls-3/combos.md）：この都では、床の光が重なる「重ね看板」になる（battle/combatLagoonDuo.js） =================
-  ...LAGOON_COMBOS.map(P)
+  ...LAGOON_COMBOS.map(P),
+  // ================= 相手のいなかった子の組（2026-12-31。data/townCombos.js）：東洋の町 3・繁華街 1 =================
+  ...TOWN_COMBOS.map(P),
+  // ================= もと仲間の 4 人（2026-12-31。data/fourCombos.js・docs/four-girls.md）：屋敷 2・繁華街 1・東洋の町 3 =================
+  ...FOUR_COMBOS.map(P)
 ];
 
 export const COMBO_BY_ID2 = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));

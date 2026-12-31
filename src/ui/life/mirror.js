@@ -10,6 +10,9 @@ import { isLagoon } from '../lagoon3d.js';
 import { BANK } from '../lagoon/shore.js';
 import { bankOf } from '../lagoon/where.js';
 import { stepRow } from '../landProfile.js';
+import { hasCanal } from '../terrains/canal.js';
+import { inBasin } from '../terrains/meadowLook.js';
+import { riverEdges } from './river.js';
 
 export const waterAt = (map, x, y) => {
   if (x < 0 || y < 0 || x >= map.w || y >= map.h) return false;
@@ -25,7 +28,8 @@ export function drawWaterMirror(F, k, units) {
   if (F.under) return;
   let any = false;
   const G = (x, y) => persp.ground(x * T - camX, y * T - camYt);
-  const cut = isLagoon(F.cityT) ? (x, y) => { const k = bankOf(map, x, y - 1); return k && k < 4 ? BANK / T : 0; } : () => 0;   // 水の都：奥の岸の石の面の高さ（マス）
+  const cut = isLagoon(F.cityT) ? (x, y) => { const k = bankOf(map, x, y - 1); return k && k < 4 ? BANK / T : 0; }   // 水の都：奥の岸の石の面の高さ（マス）
+    : hasCanal(map) ? (x, y) => (riverEdges(map, x, y) & 1 ? (map.terrain === 'aqueduct' ? 27 : 23) / 64 : 0) : (x, y) => (inBasin(map, x, y) && riverEdges(map, x, y) & 1 ? 27 / 64 : 0);   // 地下水路・洞の泉・遺跡の泉も（2026-12-31。石の面に、頭が映っていた）
   g.save();
   g.beginPath();
   for (let y = Math.max(0, ya); y <= Math.min(map.h - 1, yb); y++) for (let x = Math.max(0, xa); x <= Math.min(map.w - 1, xb); x++) {

@@ -65,7 +65,9 @@ const FAV = {
   bustPresident: 'front', kneadKickSwimmer: 'front', bosomMiko: 'front', thighClampAdventurer: 'front', liftGal: 'front',
   // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
   sweetsBunny: 'front', shoeCat: 'back', beddingOnee: 'front', powderImp: 'side', jewelSeer: 'front', rougeVampire: 'side', tapeCat: 'back', windupLady: 'front',
-  nailArtist: 'front', ferryCaptain: 'front', roseWitch: 'front', wrapBunny: 'side', railingGal: 'side', flowerWolf: 'front', parasolSuccubus: 'back'
+  nailArtist: 'front', ferryCaptain: 'front', roseWitch: 'front', wrapBunny: 'side', railingGal: 'side', flowerWolf: 'front', parasolSuccubus: 'back',
+  // もと仲間の 4 人（2026-12-31）：だーれだ・うしろからぎゅーの 2 人は、背後
+  maidAlly: 'back', gyaruAlly: 'front', chinaAlly: 'side', loverAlly: 'back'
 };
 
 /** その子の得意な向き（front・side・back） */

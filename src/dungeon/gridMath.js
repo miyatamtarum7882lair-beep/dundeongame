@@ -43,6 +43,15 @@ export function slideStep(isWalkable, free, x, y, dx, dy) {
   return null;
 }
 
+/**
+ * マス (x, y) に通れない物を置くと、1 マス幅の通り道がふさがるか（2026-12-31）。floor(x, y)：歩けるか
+ *   通り道の中と、その出口の正面。L 字に欠けた部屋の首に研究室の大釜・時計塔の歯車が、家の戸口に天蓋の寝台が立って、行き止まりになっていた
+ */
+export function shutsLane(floor, x, y) {
+  if ((!floor(x - 1, y) && !floor(x + 1, y)) || (!floor(x, y - 1) && !floor(x, y + 1))) return true;
+  return [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => floor(x + dx, y + dy) && !floor(x + dx + dy, y + dy + dx) && !floor(x + dx - dy, y + dy - dx));
+}
+
 // (sx, sy) からの歩数。行けない場所は -1
 export function bfsDistances(w, h, isWalkable, sx, sy) {
   const dist = new Int16Array(w * h).fill(-1);

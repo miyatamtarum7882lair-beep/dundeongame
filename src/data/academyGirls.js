@@ -5,14 +5,15 @@
 //     腰振りの舞姫（お尻・こぼし）／淫紋の書道教師（筆・溜めて収穫）／谷間の魔女（胸・レベル）／
 //     キスマークの応援団長（口・経験値）／足指の新体操部（足・ウェブ）／南京錠の地雷メイド（手・絶頂ロック）
 //   2 回目（2026-12-19）は 6 人：
-//     ハートのお手々のメイド（手・溜めて収穫）／ヒップドロップの保健の先生（お尻・こぼし）／舐めあげの購買部（口・経験値）／
+//     ハートのお手々のメイド（手・溜めて収穫）／ヒップドロップの保健の先生（お尻・こぼし）／食いしんぼうの購買部（口。ふつうの技だけ）／
 //     飴玉うさぎの飼育委員（口・レベル）／ストッキングの魔法薬学の優等生（足・ウェブ）／でこぴんの陸上部（手・こぼし）
 //   3 回目（2026-12-19）は 6 人：
-//     ファンサの軽音部アイドル（手・経験値）／のしかかりの化学部長（胸・こぼし）／ぱふぱふのメイド喫茶（胸・溜めて収穫）／
-//     太ももの古文教師（足・ウェブ）／心音の図書委員（胸・経験値）／糸引きの数学教師（口・経験値）
+//     あざとい軽音部アイドル（手。ふつうの技だけ）／のしかかりの化学部長（胸・こぼし）／ぱふぱふのメイド喫茶（胸・溜めて収穫）／
+//     太ももの古文教師（足・ウェブ）／心音の図書委員（胸・経験値）／カウベルの数学教師（口。ふつうの技だけ）
 //   4 回目（2026-12-19）は、のこりの 5 人：
-//     胸の天秤の生徒会長【ボス】（胸・レベル）／ほぐし蹴りの水泳部（手と足・こぼし。名前は仮）／懐であたためる狐巫女（胸・溜めて収穫）／
+//     胸の天秤の生徒会長【ボス】（胸・レベル）／ほぐし蹴りの水泳部（手と足・こぼし。名前は仮）／お祓いの狐巫女（胸。ふつうの技だけ）／
 //     太もも挟みの冒険部（足・溜めて収穫。名前は仮）／リフティングの臨海ギャル（足・こぼし）
+//   2026-12-31：利用者の決定で、舐めあげ・ファンサ・糸引き・懐のぬくもりの 4 つの技を外した（その 4 人は、ふつうの技だけの子。もう一度作らない）
 //   看板のしくみ（搾り取り）は battle/girls/academy/<ID>.js。まとめるところ（ターン・階・絶頂・拠点）は battle/combatAcademy.js。
 //   HUD の演出は ui/academyFx.js と、1 人 1 つの ui/<看板>Fx.js。数値はすべて仮
 //   強めにしてあるのは、看板のしくみだけ（HP・レベル・吸う量・拘束・我慢を削る量は、ふつうの子と同じ）
@@ -157,21 +158,21 @@ export const ACADEMY_TABLE = {
       ['hdnCenter', 'ヒップドロップの保健の先生・どかないお尻', 'hip', 'center', 'もう、どいてあげない♡ ……ずっと、先生のお尻で、こすられていなさい']
     ]
   },
-  // #8 舐めあげの購買部：濃さの管を、下から上へ舐めあげる。先からあふれた雫を、舌で舐めとる（経験値）
+  // #8 食いしんぼうの購買部：何でも、ひと口味見したがる（ふつうの技だけ。2026-12-31）
   lickClerk: {
     color: '#a070e0', sig: '購買部の味見',
     skills: [
       ['lcFlick', 'おつりのでこぴん', 'hand', 'atk', ['はい、おつり♡', 'ぴんっ', 'まいどあり～', 'よそ見は、高くつくよ']],
       ['lcCorset', 'コルセットの抱擁', 'bust', 'bind', 'つかまえた♡ ……コルセット、きついでしょ。胸は、やわらかいけど'],
-      ['lcLick', '舐めあげ', 'mouth', 'single', 'れろ～……♡ ほら、あふれてきた', '桃色の長い舌が、濃さの管の、いちばん下に、ぺたりと当てられる……'],
+      ['lcBag', 'おまけの紙袋', 'bust', 'single', 'はい、おまけ♡ ……ぎゅうぎゅうに詰めといたよ', '甘いパンの紙袋ごと、胸もとへ抱きよせられる。あたたかくて、やわらかくて、前が見えない……'],
       ['lcTaste', 'ひと舐め', 'mouth', 'single', 'ぺろ♡', '舌の先が、頬を、下から上へ、ぺろりと舐めていく……'],
       ['lcLips', '舌なめずり', 'mouth', 'pose', 'おいしそう……♡ ……あ、いま、舌を見てたでしょ'],
       ['lcBig', '味見の時間', 'mouth', 'big', '味見の時間だよ♡ ……れろ、れろ～'],
-      ['lcAsk', 'もう一回、下から舐めてほしい？', 'mouth', 'ask', 'もう一回、下から舐めてほしい？ ……言えたら、ゆっくりやってあげる♡'],
+      ['lcAsk', 'おかわり、いる？', 'mouth', 'ask', 'おかわり、いる？ ……「ください」って言えたら、もうひとくち、味見してあげる♡'],
       ['lcSig', '購買部の味見', 'mouth', 'sig'],
       ['lcAlt', '舌先でちろり', 'mouth', 'alt', 'ちろ♡', '舌の先が、耳のふちを、ちろりとかすめる……'],
-      ['lcUlt', '購買部の大売り出し', 'mouth', 'ult', 'みんなー、味見していいよ♡ ……この人、舐めるだけで、あふれるから'],
-      ['lcCenter', '舐めあげの購買部・止まらない舌', 'mouth', 'center', 'もう、舌が止まらないや♡ ……ぜーんぶ、いただき']
+      ['lcUlt', '購買部の大売り出し', 'mouth', 'ult', 'みんなー、味見していいよ♡ ……この人、ひと口でとろけるから'],
+      ['lcCenter', '食いしんぼうの購買部・止まらない味見', 'mouth', 'center', 'もう、止まらないや♡ ……ぜーんぶ、いただき']
     ]
   },
   // #9 飴玉うさぎの飼育委員：レベルのオーブを口にふくんで、飴玉のように転がす（レベル）
@@ -225,21 +226,21 @@ export const ACADEMY_TABLE = {
       ['frCenter', 'でこぴんの陸上部・止まらない指', 'hand', 'center', 'もう、弾かなくても、こぼれてるじゃん♡ ……でも、弾くけどね']
     ]
   },
-  // #10 ファンサの軽音部アイドル：ファンサ（ハートの手・手招き・指さし）のたびに、EXP が小さなハートになって、彼女の手のひらへ（経験値）
+  // #10 あざとい軽音部アイドル：握手会とハグ会で、推しにさせる（ふつうの技だけ。2026-12-31）
   fanserviceIdol: {
     color: '#f0d070', sig: 'アンコールの嵐',
     skills: [
-      ['fiMic', 'マイクでつん', 'hand', 'atk', ['つん♡', 'こっち見て', 'よそ見は、だめ', 'はい、ファンサ']],
+      ['fiMic', 'マイクでつん', 'hand', 'atk', ['つん♡', 'こっち見て', 'よそ見は、だめ', 'はい、サービス♡']],
       ['fiHug', 'ハグ会', 'bust', 'bind', 'はい、ハグ会の時間♡ ……はがしは、いないよ？'],
-      ['fiCall', '手招き', 'hand', 'single', 'こっち、見て♡ ……おいで、おいで', '画面のはしから、白い手がのびてきて、ひらひらと手招きする。EXP が、小さなハートになって浮かび上がる……'],
+      ['fiLight', 'ペンライトの魔法', 'hand', 'single', 'ほら、こっちの色だけ見て♡', '目の前で、桃色のライトが、右へ、左へ。目が、勝手に追いかける……'],
       ['fiShake', '握手会', 'hand', 'single', 'はい、握手♡', '両手で、ぎゅっと手を包まれる。やわらかくて、あたたかくて、離してくれない……'],
       ['fiHeart', 'ハートの手', 'hand', 'pose', '指で、ハート♡ ……いま、目が合ったよね？'],
       ['fiBig', 'アンコール', 'hand', 'big', 'アンコール、ありがと♡ ……もう一回、ぜんぶちょうだい'],
       ['fiAsk', '最前列、来てくれる？', 'hand', 'ask', '最前列、来てくれる？ ……いちばん近くで、見ててほしいな♡'],
       ['fiSig', 'アンコールの嵐', 'hand', 'sig'],
       ['fiAlt', '指さしウインク', 'hand', 'alt', 'ばーん♡', '指先が、まっすぐこちらを指して、ウインクがひとつ飛んでくる……'],
-      ['fiUlt', '全員ファンサ', 'hand', 'ult', 'みんな、いっしょに♡ ……この子、推し変できないようにしちゃお'],
-      ['fiCenter', 'ファンサの軽音部アイドル・ガチ恋の最前列', 'hand', 'center', 'もう、わたししか見えないよね♡ ……ぜんぶ、貢いで']
+      ['fiUlt', '全員でアンコール', 'hand', 'ult', 'みんな、いっしょに♡ ……この子、推し変できないようにしちゃお'],
+      ['fiCenter', 'あざとい軽音部アイドル・ガチ恋の最前列', 'hand', 'center', 'もう、わたししか見えないよね♡ ……ぜんぶ、貢いで']
     ]
   },
   // #11 のしかかりの化学部長：濃さの管と 2 つのオーブの上に、ラテックスの胸が、ずっしり。体重をかけるたびに、雫が押し出される（こぼし）
@@ -310,21 +311,21 @@ export const ACADEMY_TABLE = {
       ['hlCenter', '心音の図書委員・はずれない鼓動', 'bust', 'center', 'もう、ずっと、おんなじ音。……あなたの中身、ぜんぶ、わたしの胸に流れてくる']
     ]
   },
-  // #19 糸引きの数学教師：濃さの管の先をつまんで、白いとろみを、糸を引いて長くのばす。のびきった糸を、ちゅるん、とすする（経験値）
+  // #19 カウベルの数学教師：甘い個別指導で、数字も力も抜けていく（ふつうの技だけ。2026-12-31）
   stringSensei: {
     color: '#2a2030', sig: '放課後の特別授業',
     skills: [
       ['ssPoint', '指し棒でつん', 'hand', 'atk', ['はい、そこ', 'つん♡', 'ここ、テストに出ます', 'よそ見しないの']],
       ['ssTutor', '個別指導', 'bust', 'bind', 'はい、個別指導です。……先生のひざの上で、解きましょうね'],
-      ['ssString', '糸引き', 'mouth', 'single', 'ほら、こんなにのびる……。ちゅるっ。はい、よくできました', '手袋の指先を、唇で軽くくわえて引き抜く。素手の指先が、濃さの管の先を、ちょん、とつまむ……'],
+      ['ssWhisper', '耳もとの解説', 'mouth', 'single', 'いい？ ……ここが、こうなるの。……わかった？', '耳のすぐそばで、低くてやさしい声が、ゆっくり式を読みあげる。数字が、ひとつも頭に入らない……'],
       ['ssKiss', '答え合わせのキス', 'mouth', 'single', 'はい、正解♡ ……ちゅ', 'くちびるが、おでこに、ちゅ、とふれる。カウベルが、からん、と鳴る……'],
       ['ssLips', '唇に指', 'mouth', 'pose', 'しー……。授業中ですよ？ ……どこを、見ているのかしら'],
-      ['ssBig', '特別授業', 'mouth', 'big', '特別授業です♡ ……この糸、何センチのびるか、測りましょう'],
-      ['ssAsk', 'この問題、解いてみる？', 'mouth', 'ask', 'この問題、解いてみる？ ……解けたら、ごほうびに、太い糸を引いてあげる'],
+      ['ssBig', '特別授業', 'mouth', 'big', '特別授業です♡ ……今日は、目をそらさない練習をしましょうね'],
+      ['ssAsk', 'この問題、解いてみる？', 'mouth', 'ask', 'この問題、解いてみる？ ……解けても、解けなくても、ごほうびよ♡'],
       ['ssSig', '放課後の特別授業', 'mouth', 'sig'],
       ['ssAlt', 'チョークのこつん', 'hand', 'alt', 'こつん♡', 'チョークの先が、おでこを、こつん、とつつく。白い粉が、ふわりと舞う……'],
-      ['ssUlt', '職員室の合同授業', 'mouth', 'ult', 'みなさん、教材を見てください。……この子、糸がよくのびるんです'],
-      ['ssCenter', '糸引きの数学教師・終わらない補習', 'mouth', 'center', '補習は、終わりません。……最後の一滴まで、糸にして、すすってあげます']
+      ['ssUlt', '職員室の合同授業', 'mouth', 'ult', 'みなさん、教材を見てください。……この子、とっても素直なんです'],
+      ['ssCenter', 'カウベルの数学教師・終わらない補習', 'mouth', 'center', '補習は、終わりません。……最後の一滴まで、教えてあげます']
     ]
   },
   // #9 胸の天秤の生徒会長【ボス】：2 つのオーブを、左右の胸に乗せて量る。重いほうを、谷間ではさんで没収（レベル／ウェブ）
@@ -361,21 +362,21 @@ export const ACADEMY_TABLE = {
       ['ksCenter', 'ほぐし蹴りの水泳部・終わらないインターバル', 'foot', 'center', 'もんで、蹴って、もんで、蹴って。……インターバル、ずっとつづくよ♡']
     ]
   },
-  // #20 懐であたためる狐巫女：ウェブのオーブを、巫女装束の懐に抱き入れて、あたためる。溶けたノードは、果てたときに、ぜんぶ彼女へ（溜めて収穫）
+  // #20 お祓いの狐巫女：鈴と袖で、ゆっくり力を抜いていく（ふつうの技だけ。2026-12-31）
   bosomMiko: {
-    color: '#f0f0f8', sig: '懐のお守り',
+    color: '#f0f0f8', sig: '縁結びのお守り',
     skills: [
       ['bmkWand', '大幣でさらさら', 'bust', 'atk', ['さらさら♡', 'はらいたまえ～', 'えいっ、お祓い', 'じっとしててね']],
       ['bmkSleeve', '袖の包みこみ', 'bust', 'bind', 'つかまえた♡ ……袖の中、あったかいでしょ。神さまの言うことは、聞くものだよ'],
-      ['bmkBosom', '懐のぬくもり', 'bust', 'single', 'ほら、あったかいでしょ♡ ……あなたのウェブ、ありがたーく溶かしてあげる', '巫女装束の胸もとを、両手で少し開いて「おいで」。左下のウェブのオーブが、懐へ、すぽっと抱き入れられる……'],
+      ['bmkSuzu', '神楽鈴の清め', 'hand', 'single', 'しゃらん♡ ……ほら、力が抜けてきた', '鈴の音が、頭の上から、しゃらん、しゃらん、と降ってくる。肩から、力が抜けていく……'],
       ['bmkKiss', 'お祓いの口づけ', 'mouth', 'single', 'ちゅっ♡ ……はい、お祓い', '紅の線の顔が近づいて、額に、やわらかい口づけが落ちる……'],
-      ['bmkOpen', '胸もとを開く', 'bust', 'pose', 'ここ、あったかいんだよ？ ……入りたそうな顔、してる'],
-      ['bmkBig', 'ありがたい抱擁', 'bust', 'big', 'ありがたーい抱擁だよ♡ ……ぎゅうっ。ほら、ひとつ溶けた'],
-      ['bmkAsk', 'もっと、奥まで入っておく？', 'bust', 'ask', 'もっと、奥まで入っておく？ ……いいよ、神さまがゆるしてあげる♡'],
-      ['bmkSig', '懐のお守り', 'bust', 'sig'],
+      ['bmkOpen', '袖をひろげて「おいで」', 'bust', 'pose', 'おいで？ ……あったかいよ。……来たそうな顔、してる'],
+      ['bmkBig', 'ありがたい抱擁', 'bust', 'big', 'ありがたーい抱擁だよ♡ ……ぎゅうっ。ほら、力が抜けた'],
+      ['bmkAsk', 'お祓い、もう一回する？', 'bust', 'ask', 'お祓い、もう一回する？ ……いいよ、神さまがゆるしてあげる♡'],
+      ['bmkSig', '縁結びのお守り', 'bust', 'sig'],
       ['bmkAlt', '狐の耳のぴこぴこ', 'bust', 'alt', 'ぴこっ♡', '白い狐の耳が、目の前で、ぴこぴこと動く……'],
-      ['bmkUlt', '狐巫女の大祓', 'bust', 'ult', 'みんな、集まって。……この人、懐に入れると、すぐ溶けるんだよ'],
-      ['bmkCenter', '懐であたためる狐巫女・出られない懐', 'bust', 'center', 'もう、出なくていいよ。……ずっと、懐の中で、とろとろになってて♡']
+      ['bmkUlt', '狐巫女の大祓', 'bust', 'ult', 'みんな、集まって。……この人、鈴を鳴らすと、すぐとろけるんだよ'],
+      ['bmkCenter', 'お祓いの狐巫女・帰れないお社', 'bust', 'center', 'もう、帰らなくていいよ。……ずっと、ここで、とろとろになってて♡']
     ]
   },
   // #21 太もも挟みの冒険部（名前は仮）：濃さの管を、太ももで左右からはさんで、きゅっ、と締める。締めるたびに濃くなって、果てたときの上乗せは彼女へ（溜めて収穫）
@@ -429,19 +430,19 @@ export const ACADEMY_ENEMY = {
   padlockMaid: ['南京錠の地雷メイド', 'hand', ['bust', 'hand']],
   heartHandsMaid: ['ハートのお手々のメイド', 'hand', ['bust', 'hand']],
   hipDropNurse: ['ヒップドロップの保健の先生', 'hip', ['bust', 'hip']],
-  lickClerk: ['舐めあげの購買部', 'mouth', ['mouth', 'bust']],
+  lickClerk: ['食いしんぼうの購買部', 'mouth', ['mouth', 'bust']],
   candyBunny: ['飴玉うさぎの飼育委員', 'mouth', ['mouth', 'bust']],
   stockingHonor: ['ストッキングの魔法薬学の優等生', 'foot', ['bust', 'foot']],
   flickRunner: ['でこぴんの陸上部', 'hand', ['hand', 'mouth']],
-  fanserviceIdol: ['ファンサの軽音部アイドル', 'hand', ['bust', 'hand']],
+  fanserviceIdol: ['あざとい軽音部アイドル', 'hand', ['bust', 'hand']],
   pressChemist: ['のしかかりの化学部長', 'bust', ['bust']],
   pafuMaid: ['ぱふぱふのメイド喫茶', 'bust', ['bust']],
   thighSensei: ['太ももの古文教師', 'foot', ['foot']],
   heartbeatLibrarian: ['心音の図書委員', 'bust', ['bust']],
-  stringSensei: ['糸引きの数学教師', 'mouth', ['mouth', 'hand']],
+  stringSensei: ['カウベルの数学教師', 'mouth', ['mouth', 'hand']],
   bustPresident: ['胸の天秤の生徒会長', 'bust', ['bust', 'hand']],
   kneadKickSwimmer: ['ほぐし蹴りの水泳部', 'hand', ['hand', 'foot']],          // 名前は仮（ユーザーが決める）
-  bosomMiko: ['懐であたためる狐巫女', 'bust', ['bust']],
+  bosomMiko: ['お祓いの狐巫女', 'bust', ['bust']],
   thighClampAdventurer: ['太もも挟みの冒険部', 'foot', ['foot']],            // 名前は仮（ユーザーが決める）
   liftGal: ['リフティングの臨海ギャル', 'foot', ['foot', 'bust']]
 };
@@ -457,20 +458,16 @@ export const ACADEMY_NUMS_OVERRIDE = {
   pkLock: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },   // 愛の南京錠（錠をちらつかせる予告）
   hhHands: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },  // ハートのお手々（両手でハートを作る予告）
   hdnDrop: { mpRate: 0.03, range: 1, evade: 0, windup: true },     // ヒップドロップ（となり。予告のあいだに離れれば、空振り）
-  lcLick: { mpRate: 0.02, range: 1, evade: 0, windup: true },     // 舐めあげ（となり。舌をゆっくり出す予告）
   cbCandy: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 飴玉（となり。口をあーんと開ける予告）
   shWrap: { mpRate: 0.02, range: 3, evade: 0.1, windup: true },   // ストッキングでこす（3 マス。脚を組みかえる予告）
   frFlick: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // でこぴん（となり。指を引きしぼる予告）
-  fiCall: { mpRate: 0.02, range: 6, evade: 0 },                   // 手招き（予告なし。見えていれば届く）
   pcPress: { mpRate: 0.03, range: 1, evade: 0, windup: true },    // 乳圧（となり。胸を下から持ち上げる予告）
   paPafu: { mpRate: 0.02, range: 1, evade: 0, windup: true },     // ぱふぱふ（となり。胸を両手で持って、ゆらす予告）
   tsPinch: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 太ももではさむ（となり。ひざをゆっくり開く予告）
   hlBeat: { mpRate: 0.02, range: 5, evade: 0.1, windup: true },   // 心音のポンプ（5 マス。ニットの胸もとを引っぱる予告）
-  ssString: { mpRate: 0.02, range: 1, evade: 0, windup: true },   // 糸引き（となり。手袋の指先を、唇で引き抜く予告）
   bpScale: { mpRate: 0.02, range: 4, evade: 0.1, windup: true },  // 胸の天秤（4 マス。腕を組んで、胸を持ち上げる予告）
   ksKnead: { mpRate: 0.02, range: 1, evade: 0 },                  // もみほぐし（となり。予告なし：いまのもみほぐしと同じ）
   ksKick: { mpRate: 0.03, range: 1, evade: 0, windup: true },     // 蹴り上げ（となり。脚を後ろへ引く予告。離れれば、空振り）
-  bmkBosom: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 懐のぬくもり（となり。胸もとを開いて「おいで」の予告）
   taClamp: { mpRate: 0.02, range: 1, evade: 0, windup: true },    // 太もも挟み（となり。脚を組みかえる予告）
   lgLift: { mpRate: 0.02, range: 1, evade: 0, windup: true }      // リフティング（となり。つま先で、とん、とんの予告）
 };
@@ -478,9 +475,9 @@ export const ACADEMY_NUMS_OVERRIDE = {
 // 看板の技は、チャームポイントの一枚絵を出さずに、HUD に直接（data/strikeFx.js の SKILL_OWN に足す。型は 'hud'）
 export const ACADEMY_SKILL_OWN = {
   hdSway: 'hud', hdOnce: 'hud', brCrest: 'hud', cwSink: 'hud', kcMark: 'hud', tgPick: 'hud', pkLock: 'hud',
-  hhHands: 'hud', hdnDrop: 'hud', lcLick: 'hud', cbCandy: 'hud', shWrap: 'hud', frFlick: 'hud',
-  fiCall: 'hud', pcPress: 'hud', paPafu: 'hud', tsPinch: 'hud', hlBeat: 'hud', ssString: 'hud',
-  bpScale: 'hud', ksKnead: 'hud', ksKick: 'hud', bmkBosom: 'hud', taClamp: 'hud', lgLift: 'hud'
+  hhHands: 'hud', hdnDrop: 'hud', cbCandy: 'hud', shWrap: 'hud', frFlick: 'hud',
+  pcPress: 'hud', paPafu: 'hud', tsPinch: 'hud', hlBeat: 'hud',
+  bpScale: 'hud', ksKnead: 'hud', ksKick: 'hud', taClamp: 'hud', lgLift: 'hud'
 };
 
 // 技 → その技で出すコマ（data/motions.js の SKILL_MOTIONS に足す。絵が無いコマは、近いコマで出る：app/wire/skillFx.js の ANIM_FALLBACK）
@@ -495,19 +492,19 @@ export const ACADEMY_SKILL_MOTIONS = {
   pkLock: 'skill_signature', pkSig: 'skill_signature', pkBig: 'skill_cast',
   hhHands: 'skill_signature', hhBig: 'skill_signature', hhSig: 'skill_signature', hhHug: 'skill_carry', hhPose: 'skill_tell',
   hdnDrop: 'skill_signature', hdnBig: 'skill_signature', hdnSig: 'skill_signature', hdnBump: 'skill_hip', hdnShow: 'skill_tell',
-  lcLick: 'skill_signature', lcBig: 'skill_signature', lcSig: 'skill_signature', lcTaste: 'skill_kiss', lcLips: 'skill_tell',
+  lcBig: 'skill_signature', lcSig: 'skill_signature', lcTaste: 'skill_kiss', lcLips: 'skill_tell',
   cbCandy: 'skill_signature', cbBig: 'skill_signature', cbSig: 'skill_signature', cbPeck: 'skill_kiss',
   shWrap: 'skill_signature', shBig: 'skill_signature', shSig: 'skill_signature', shToe: 'skill_stomp', shLegs: 'skill_tell',
   frFlick: 'skill_signature', frBig: 'skill_signature', frSig: 'skill_signature', frLick: 'skill_kiss',
-  fiCall: 'skill_signature', fiBig: 'skill_signature', fiSig: 'skill_signature', fiHeart: 'skill_tell', fiAlt: 'skill_cast',
+  fiBig: 'skill_signature', fiSig: 'skill_signature', fiLight: 'skill_cast', fiHeart: 'skill_tell', fiAlt: 'skill_cast',
   pcPress: 'skill_signature', pcLean: 'skill_signature', pcBig: 'skill_signature', pcSig: 'skill_signature', pcLift: 'skill_tell',
   paPafu: 'skill_signature', paBig: 'skill_signature', paSig: 'skill_signature', paSpell: 'skill_cast', paBow: 'skill_tell',
   tsPinch: 'skill_signature', tsBig: 'skill_signature', tsSig: 'skill_signature', tsRead: 'skill_breath', tsLegs: 'skill_tell',
   hlBeat: 'skill_signature', hlBig: 'skill_signature', hlSig: 'skill_signature', hlRead: 'skill_breath', hlPeek: 'skill_tell',
-  ssString: 'skill_signature', ssBig: 'skill_signature', ssSig: 'skill_signature', ssKiss: 'skill_kiss', ssLips: 'skill_tell',
+  ssBig: 'skill_signature', ssSig: 'skill_signature', ssKiss: 'skill_kiss', ssLips: 'skill_tell',
   bpScale: 'skill_signature', bpBig: 'skill_signature', bpSig: 'skill_signature', bpVote: 'skill_cast', bpArms: 'skill_tell',
   ksKnead: 'skill_signature', ksBig: 'skill_signature', ksSig: 'skill_signature', ksKick: 'skill_stomp', ksStretch: 'skill_tell',
-  bmkBosom: 'skill_signature', bmkBig: 'skill_signature', bmkSig: 'skill_signature', bmkKiss: 'skill_kiss', bmkOpen: 'skill_tell',
+  bmkBig: 'skill_signature', bmkSig: 'skill_signature', bmkKiss: 'skill_kiss', bmkOpen: 'skill_tell',
   taClamp: 'skill_signature', taBig: 'skill_signature', taSig: 'skill_signature', taFace: 'skill_signature', taCross: 'skill_tell',
   lgLift: 'skill_signature', lgBig: 'skill_signature', lgSig: 'skill_signature', lgSole: 'skill_signature', lgShow: 'skill_tell'
 };
@@ -525,26 +522,18 @@ export const ACADEMY_SKILL_MOTIONS = {
 //     heldSec 拘束の中で、底についたまま何秒であけるか・heldDensity その毎秒の濃さ・askFall 誘いを受けたときの堕ち度
 //   heartHandsMaid：handsTurns 手が待つターン・pokeDensity 1 回つつく濃さ・catchMul 手の中で果てたときの吸われる量・askTurns 誘いでのびるターン・askDensity 誘いを受けたときの濃さ・bigPokes お手々でご奉仕の回数
 //   hipDropNurse：dropDensity どすんで濃くなる量・grindDensity ぐりぐり 1 回で濃くなる量・sitTurns 押しつけているターン・leaveR 離れると、どくマス・dropEvery 次のどすんまでのターン
-//   lickClerk：lickEvery 段ごとの、何ターンに 1 回・lick 1 回で舐めとる経験値（1 つぶんの何倍か）・stageMul 段ごとの倍率・densityK 濃さの倍率 1 つぶんで、どれだけ増えるか・densityCap その上限・
-//     lickDensity 舐めあげの濃さ・stageEvery 何回で 1 段速くなるか・lickMax おなかいっぱいになる回数・waitTurns となりにいないまま待つターン・bigLicks 味見の時間・askLicks 誘い
 //   candyBunny：candyTurns ふくんでいるターン・roll 1 回転がして溶けるレベル（1 つぶんの何倍か）・leaveR 離れると出すマス・smallTurns 出したあと、小さく見えるターン（見た目だけ）・askTurns 誘いでのびるターン・bigRolls おくちの中
 //   stockingHonor：wringEvery 何ターンに 1 回絞るか・wringMax 絞る回数（1 回でノード 1 つ）・leaveR 離れると、ほどけるマス
-//   fanserviceIdol：fanEvery 何ターンに 1 回ファンサ・fan 1 回で吸い寄せる経験値（1 つぶんの何倍か）・oshiMax 推し度の上限・oshiMul 推し度 1 つの倍率・coolEvery 何ターンで 1 つ冷めるか・
-//     fanR 届くマス（見えていること）・askOshi 誘いの推し度・bigFans アンコールの回数
 //   pressChemist：stages こする段・pressDensity 1 段の濃さ（× 段）・finalMul 最後の段の倍率・leaveR 離れると持ち上がるマス・bigStages 最大荷重の段・pressEvery 次にはさむまでのターン
 //   pafuMaid：pafuTurns 続けるターン・perTurn 1 ターンの回数・pafuDensity 1 回の濃さ・pafuMul 1 回で増える、果てたときの吸われる量・mulCap その上限・nodeEvery 何回ごとに、溶けこむノード +1・nodeMax その上限・
 //     keepTurns やめたあと、溶けこんだぶんが残るターン・leaveR 離れると、やめるマス・bigPafu 特製ぱふぱふ・askPafu 誘い
 //   thighSensei：pinchEvery 何ターンに 1 回閉じるか・pinchMax 閉じる回数（1 回でノード 1 つ）・trickle 1 回で伝う経験値（1 つぶんの何倍か）・leaveR 離れると、ひざを開くマス・askExtra 誘いでのびる回数
 //   heartbeatLibrarian：syncTurns 重なるまでのターン・beatTurns 重なっているターン・beat ひと打ちでくむ経験値（1 つぶんの何倍か）・fallMul 堕ち度 1 段の倍率・driftTurns 見えないと外れるターン・
 //     beatR 届くマス・askTurns 誘いでのびるターン・bigBeats 閉館まで
-//   stringSensei：pullTurns 手袋をはめなおすまでのターン・stringEvery 何ターンに 1 本・slurp 1 本ですする経験値（1 つぶんの何倍か）・densityK 濃さの倍率 1 つぶんで、どれだけ増えるか・densityCap その上限・
-//     slurpDensity つまむ濃さ・snapR 離れると切れるマス・askMul 誘いの太い糸
 //   bustPresident：seizeEvery 何ターンに 1 回没収・seizeMax 没収の回数・seizeDensity 1 回の没収で濃くなる量（レベルが重いとき）・evenK 釣り合っているときの倍率・evenBand 釣り合いとみなす差（割合）・
 //     tightMax 締めつけの段・tightMul 段ごとの没収の倍率・rageEvery ボスの体力が半分を切ったあとの間隔（おろさない）・scaleR 量れるマス（見えていること）・unseenTurns 見えないまま、何ターンでおろすか
 //   kneadKickSwimmer：heartMax ほぐれのハートの上限・heartTurns ハートが消えるまでのターン（もまれるたびに数え直し）・heartDrops ハート 1 つで増える雫・nodeEvery ハート何個で、ノードの雫 +1・
 //     acheAdd ほぐし蹴りのあとの「じんじん」がのびる歩数・kickEvery 金的の間隔（ふつうは balance の kick.cooldown）・stackAdd もみほぐしを重ねられる数の上乗せ・askFall 誘いを受けたときの堕ち度
-//   bosomMiko：bosomTurns 抱いているターン・meltEvery 何ターンに 1 つ溶けるか・meltMax その上限・harvestMul 懐の中（溶けたぶんが残っているあいだ）で果てたときの吸われる量・
-//     keepTurns 出たあと、溶けたぶんが残るターン・leaveR 離れると、懐から出るマス・bigMelt ありがたい抱擁・askMelt 誘い
 //   thighClampAdventurer：clampTurns はさんでいるターン（1 ターンに 1 回締める）・clampDensity 1 回の濃さ・stageEvery 何回で 1 段強くなるか・stageMax 段の上限・stageMul 段ごとの濃さの倍率・
 //     clampMul 1 回で増える、果てたときの上乗せ・mulCap その上限（上乗せのぶんは、彼女へ）・leaveR 離れると、ひらくマス・bigClamps 締めつけ・askClamps 誘い
 //   liftGal：liftTurns はずませるターン・perTurn 1 ターンの回数・bounceDrops 1 回でこぼれる数・stageEvery 何回で 1 段高くなるか（3 段まで）・trapNodes 胸でトラップしたときのノード・leaveR 離れると、返すマス・bigBounces ビーチリフティング
@@ -558,19 +547,19 @@ export const ACADEMY_GIRL_CFG = {
   padlockMaid: { body: { bust: true }, kit: { lockTurns: 10, leakR: 4, leakEvery: 2, leak: 0.5, leakDensity: 6, heldSec: 8, heldDensity: 3, askFall: 0.5 } },
   heartHandsMaid: { body: { bust: true }, kit: { handsTurns: 6, pokeDensity: 6, catchMul: 1.4, askTurns: 4, askDensity: 20, bigPokes: 2 } },
   hipDropNurse: { body: { bust: true, hip: true, bounce: 'back' }, kit: { dropDensity: 20, grindDensity: 8, sitTurns: 2, leaveR: 1, dropEvery: 4 } },
-  lickClerk: { body: { bust: true }, kit: { lickEvery: [2, 2, 1], lick: 0.3, stageMul: [1, 1.3, 1.6], densityK: 0.5, densityCap: 1.5, lickDensity: 4, stageEvery: 2, lickMax: 7, waitTurns: 3, bigLicks: 2, askLicks: 2 } },
+  lickClerk: { body: { bust: true }, kit: {} },
   candyBunny: { body: { bust: true }, kit: { candyTurns: 4, roll: 0.8, leaveR: 3, smallTurns: 8, askTurns: 2, bigRolls: 2 } },
   stockingHonor: { body: { bust: true }, kit: { wringEvery: 2, wringMax: 3, leaveR: 4 } },
   flickRunner: { kit: { flickDrops: [1, 2], bigEvery: 3, bigNodes: 1, stageEvery: 2, flickMax: 6, waitTurns: 3, bigFlicks: 3 } },
-  fanserviceIdol: { body: { bust: true }, kit: { fanEvery: 2, fan: 0.25, oshiMax: 5, oshiMul: 1.2, coolEvery: 8, fanR: 7, askOshi: 2, bigFans: 2 } },
+  fanserviceIdol: { body: { bust: true }, kit: {} },
   pressChemist: { body: { bust: true, bounce: 'front' }, kit: { stages: 3, pressDensity: 8, finalMul: 1.5, leaveR: 1, bigStages: 2, pressEvery: 5 } },
   pafuMaid: { body: { bust: true, bounce: 'front' }, kit: { pafuTurns: 8, perTurn: 2, pafuDensity: 3, pafuMul: 0.03, mulCap: 0.6, nodeEvery: 6, nodeMax: 3, keepTurns: 8, leaveR: 1, bigPafu: 4, askPafu: 4 } },
   thighSensei: { kit: { pinchEvery: 2, pinchMax: 3, trickle: 0.4, leaveR: 1, askExtra: 1 } },
   heartbeatLibrarian: { body: { bust: true }, kit: { syncTurns: 2, beatTurns: 6, beat: 0.3, fallMul: 1.15, driftTurns: 2, beatR: 6, askTurns: 3, bigBeats: 2 } },
-  stringSensei: { body: { bust: true }, kit: { pullTurns: 8, stringEvery: 2, slurp: 0.5, densityK: 0.5, densityCap: 1.5, slurpDensity: 5, snapR: 3, askMul: 1.6 } },
+  stringSensei: { body: { bust: true }, kit: {} },
   bustPresident: { body: { bust: true, bounce: 'front' }, kit: { seizeEvery: 3, seizeMax: 3, seizeDensity: 30, evenK: 0.5, evenBand: 0.06, tightMax: 3, tightMul: 1.25, rageEvery: 2, scaleR: 6, unseenTurns: 4 } },
   kneadKickSwimmer: { kit: { heartMax: 4, heartTurns: 6, heartDrops: 1, nodeEvery: 2, acheAdd: 2, kickEvery: 4, stackAdd: 1, askFall: 0.4 } },
-  bosomMiko: { body: { bust: true, bounce: 'front' }, kit: { bosomTurns: 6, meltEvery: 2, meltMax: 3, harvestMul: 1.2, keepTurns: 8, leaveR: 3, bigMelt: 1, askMelt: 2 } },
+  bosomMiko: { body: { bust: true, bounce: 'front' }, kit: {} },
   thighClampAdventurer: { kit: { clampTurns: 8, clampDensity: 6, stageEvery: 3, stageMax: 3, stageMul: 1.25, clampMul: 0.04, mulCap: 0.3, leaveR: 1, bigClamps: 2, askClamps: 2 } },
   liftGal: { body: { bust: true }, kit: { liftTurns: 6, perTurn: 2, bounceDrops: 1, stageEvery: 4, trapNodes: 1, leaveR: 1, bigBounces: 4 } }
 };

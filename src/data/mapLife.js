@@ -25,6 +25,8 @@ export const LIFE = {
     prison: { drip: [['floor', 0.6, [5, 11]]], steps: 4, shade: [0.12, 34], under: { drip: [['water', 3, [3, 6]], ['floor', 0.8, [4, 8]]], steps: 4 } },
     bath: { drip: [['water', 0.9, [3, 7]], ['floor', 0.35, [6, 12]]], steam: [['WATER'], 2.4, 0.17, 66, '255,238,246'], spout: { of: 'WATER', look: 'heart' }, shine: 0.2, steps: 5, under: { drip: [['water', 3, [3, 6]], ['floor', 0.5, [5, 9]]], steps: 5 } },
     library: { shade: [0.18, 46], sway: [1.6, 6] },
+    aqueduct: { drip: [['water', 0.9, [3, 7]], ['floor', 0.25, [7, 13]], ['span', 1.4, [3, 7], 20]], mirror: 0.34, steps: 5, shade: [0.14, 40], under: { drip: [['water', 3, [3, 6]], ['floor', 0.5, [5, 9]]], steps: 5 } },   // 地下水路（2026-12-31）
+    fungus: { drip: [['water', 1.4, [4, 8]], ['floor', 0.3, [7, 14]]], mirror: 0.3, steps: 3, under: { drip: [['water', 3, [4, 7]], ['floor', 0.5, [5, 9]]] } },
     boss: { shine: 0.14, shade: [0.22, 28], sway: [5, 6] }
   },
   // ---------------- 草原 ----------------
@@ -34,6 +36,8 @@ export const LIFE = {
     forest: { drip: [['edge', 0.35, [5, 10], 150]], steps: 4 },
     riverside: { drip: [['span', 2, [2, 5], 20]], steps: 5, mirror: 0.42, gust: [0.06, 4] },
     flowerField: { gust: [0.11, 4.5, '255,226,214'] },
+    windmill: { gust: [0.16, 5, '255,240,190'] },   // 風車の丘（2026-12-31）：風が強い
+    ruins: { gust: [0.06, 3.5], mirror: 0.36, drip: [['edge', 0.14, [7, 13], 120]] },
     boss: { mirror: 0.46 }
   },
   // ---------------- 淫魔の繁華街 ----------------
@@ -42,6 +46,8 @@ export const LIFE = {
     plaza: { steps: 4, steam: [['STALL'], 10, 0.3, 62, '255,240,232', 82] },
     rain: { drip: [['edge', 2.4, [0.8, 1.7], 118], ['span', 6, [0.7, 1.4]]], steps: 5 },
     slum: { drip: [['edge', 0.7, [3, 7], 84]], steps: 4 },
+    arcade: { steps: 4, shine: 0.12, gloss: 0.1 },
+    rooftop: { steps: 4 },
     club: { lean: 0.2, shine: 0.16, gloss: 0.16, ball: [150, 15] },
     tavern: { lean: 0.26, sway: [2, 5], steam: [['TTABLE'], 1.4, 0.12, 44, '255,238,214', 26], drip: [['BARREL', 1.4, [3, 6], 24, '255,190,104']] },
     casino: { lean: 0.22, shine: 0.16 }
@@ -88,6 +94,8 @@ export const LIFE = {
     apothecary: { steps: 4 },
     sakura: { steps: 4, mirror: 0.4, breeze: [16, 8, 12] },
     lakeside: { steps: 5, mirror: 0.42 },
+    bamboo: { steps: 4 },   // 2026-12-31
+    festival: { steps: 4 },
     pavilion: { steps: 4, mirror: 0.46, breeze: [18, 8, 8] }
   },
   // ---------------- サキュバス学園 ----------------

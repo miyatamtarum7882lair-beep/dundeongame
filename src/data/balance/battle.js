@@ -260,12 +260,6 @@ export const BATTLE = {
   summon: { runChance: 0.36, maxPerRun: 2, levelAdd: 8, hpMul: 3, traits: 3, vesselRate: 0.6, vesselMinLevel: 15, circleMin: 6, circleMax: 10, circleTurns: 3, chantChance: 0.03, chantTurns: 3, chantRange: 8, deepChance: 0.08, goldReward: { base: 300, perFloor: 60 } },
   // ボス戦の前のセーフティルーム（2026-12-30。dungeon/explore/haven.js・docs/safe-room.md）：voiceRange：門からこのマス数に近づくと、ボスの声
   haven: { enabled: true, voiceRange: 3 },
-  // セーフティルームの lounge（2026-12-14。battle/combatSafeLounge.js。ボス戦の前のセーフティルームで。docs/safe-room.md）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
-  //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
-  //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・
-  //     gaugeCut：乗ったとき、限界ゲージを進める割合（通常の上限の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
-  //     talkSlackSec：会話の打ち切りまでの余り（秒。会話 2 つぶんに足す）・leaveDist：主人公がこのマス数より離れたら、すぐ取りやめる（2026-12-31）
-  safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 12, talkGapSec: 1.6, talkTimeoutTurns: 40, talkSlackSec: 2.8, leaveDist: 3, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 } },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
   //   drainSec：捕まってから吸い尽くされる（さらわれる）までの秒・rescueDrainSec：救出の階で、吸い尽くされるまでの秒
   //   rescueMinDist〜rescueMaxDist：救出の階で、さらった子がいる所（主人公から何歩）・shockMp：さらわれた瞬間に削られる我慢（最大の割合）
@@ -417,7 +411,7 @@ export const BATTLE = {
   //   ambush：まん中まで来ると、両端に 1 人ずつ現れる（tell：この距離まで近づくと、奥で影がちらつく）
   relief: {
     stages: ['dungeon', 'meadow', 'district', 'brothel', 'east', 'academy'],   // 2026-12-28：東洋の町・学園にも（登れる所が 1 つも無かった）   // 水の都（lagoon）は入れない：地面そのものが、段々に上がっていく（2026-12-30。dungeon/lagoonTerrains.js の info.land）
-    flat: ['pavilion', 'councilRoom'],   // ボスのいる階は、平らなまま
+    flat: ['pavilion', 'councilRoom', 'arcade', 'festival'],   // ボスのいる階は、平らなまま。アーケード通り（2026-12-31）も：ガラス屋根の下の、まっすぐな通り
     noAmbush: ['east', 'academy'],       // 構造物だけを足す（挟み撃ちの通路は、これまでどおり無し）
     daisMaxW: 7, daisMaxH: 4,
     // 2026-12-03：大きな立体構造（dungeon/terrainRelief.js）。chance：階に置く確率・min〜max：数・weights：種類ごとの出やすさ（ステージごと）
@@ -436,6 +430,8 @@ export const BATTLE = {
         // yagura（2026-12-28）：骨組みの台。牢獄＝看守の見張り台・草原＝物見やぐら・繁華街＝足場と売り子の台・東洋の町＝火の見櫓・学園＝監視台
         prison: { bridge: 3, chasm: 1.3, arena: 0.6, skyBridge: 2.4, yagura: 1.6 },   // 2026-12-18：監視塔の鉄の渡り橋（高さ 6 の塔 2 つ）
         bath: { chasm: 2.4, terrace: 1.4, ziggurat: 0.5 },                 // 浴場は平らな湯殿（高い構造は出さない）
+        aqueduct: { terrace: 1.3, chasm: 0, dais: 1.2 },   // 2026-12-31：水路が割れ目の代わり
+        fungus: { chasm: 0.6, bridge: 0, mezzanine: 0, loft: 0.4, dais: 1.6, terrace: 1.4 },   // 自然の洞：人の作った渡り廊下は、似合わない
         library: { mezzanine: 2.6, loft: 1.8, chasm: 1.2, arena: 0.5, skyBridge: 7 },   // 2026-12-18：書架の塔と、木の渡り橋
         // ステージ 2：森＝木の上の吊り橋（渡り廊下）・物見の台／川辺＝段々の土手／お花畑＝花の高台・小山／草原＝小山
         forest: { bridge: 3, loft: 1, arena: 0.6, yagura: 2.4 },
@@ -446,6 +442,7 @@ export const BATTLE = {
         plaza: { skyBridge: 2.5, bridge: 1.4, ziggurat: 0.5, loft: 0.4, yagura: 1 },
         rain: { yagura: 1.6, loft: 0.8, dais: 0.8, ziggurat: 0, arena: 0, imperial: 0 },
         slum: { yagura: 2.4, loft: 0.8, terrace: 0.9, arena: 0.4, imperial: 0, ziggurat: 0.4 },
+        rooftop: { dais: 2.4, loft: 1.8, mezzanine: 1, terrace: 0.6, yagura: 1.2, arena: 0, ziggurat: 0, imperial: 0, bridge: 0, chasm: 0, skyBridge: 0 },   // 屋上のネオン（2026-12-31）：塔屋の台と、鉄の階段・はしご
         club: { dais: 1.8, mezzanine: 1.4, bridge: 1.3, loft: 0.8, arena: 1.2, ziggurat: 0, imperial: 0.4, terrace: 0.6 },
         tavern: { mezzanine: 2.2, loft: 1.6 },
         // ステージ 4（2026-12-18）：部屋の種類の階ごと。書庫＝書架の塔と木の渡り橋／時計塔＝歯車の塔の鉄の渡り橋／礼拝堂＝聖歌隊席（中二階）／
@@ -469,6 +466,7 @@ export const BATTLE = {
         apothecary: { yagura: 2, dais: 1.4, loft: 0.6, mezzanine: 0.6 },
         sakura: { terrace: 2, dais: 1.2, yagura: 1.6, ziggurat: 1, bridge: 1.2 },
         lakeside: { yagura: 2.6, dais: 1.4, terrace: 1, bridge: 0.6 },
+        bamboo: { terrace: 1.6, dais: 1.4, yagura: 0.8, mezzanine: 0, loft: 0, arena: 0, ziggurat: 0, imperial: 0, bridge: 0, chasm: 0, skyBridge: 0 },   // 竹林の小道（2026-12-31）：苔むした石垣の段と、月見の台
         // サキュバス学園（2026-12-28）：運動場＝観客席と指令台・体育館の舞台／プール＝監視台と日光浴の台／食堂＝中二階のカフェ／図書室＝書架の中二階と渡り廊下／寮の裏庭＝石段と鐘つき堂
         classWing: { dais: 2, loft: 0.8 },
         clinicLab: { dais: 1.6, mezzanine: 1.2, loft: 0.8 },
@@ -508,6 +506,9 @@ export const BATTLE = {
       bath: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'grotto', medium: 'spring', large: 'hotRiver' } },
       // 崩れた書庫：地下書庫（小）／封印書庫（中）／地下の書架の回廊（大）。水は無い
       library: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'archive', medium: 'sealed', large: 'stacks' } },
+      // 地下水路（2026-12-31）：石の回廊と同じ 3 つ（貯水槽・水路）。光るきのこの洞：ほら穴と、湧き水の洞窟
+      aqueduct: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'cellar', medium: 'cistern', large: 'waterway' } },
+      fungus: { none: 0.3, small: 0.4, medium: 0.3, kinds: { small: 'glowPit', medium: 'glowSpring' } },
       // ステージ 2（甘い香りの草原。2026-12-18）：木の根の下の、土と岩のほら穴。ボスの庭には無し
       //   草原：土のほら穴（小）／洞窟の泉（中）／地下の小川（大。木の橋）
       meadow: { none: 0.3, small: 0.3, medium: 0.25, large: 0.15, kinds: { small: 'burrow', medium: 'caveSpring', large: 'creek' } },
@@ -517,6 +518,9 @@ export const BATTLE = {
       riverside: { none: 0.2, small: 0.25, medium: 0.25, large: 0.3, kinds: { small: 'riverCave', medium: 'springCave', large: 'undercurrent' } },
       //   お花畑：たいていは地下なし。ときどき球根の地下室（小）だけ
       flowerField: { none: 0.6, small: 0.4, kinds: { small: 'bulbCellar' } },
+      //   風車の丘・苔むした遺跡（2026-12-31）：開けた土地で、掘れる岩が無い（地下は無し）
+      windmill: { none: 1, kinds: {} },
+      ruins: { none: 1, kinds: {} },
       // ステージ 3（淫魔の繁華街。2026-12-18）：街の下の地下。カジノの館（最後の階）には無し
       //   噴水の広場：噴水の水槽室（小）／地下のポンプ室（中）／地下の水道（大。石橋）
       plaza: { none: 0.25, small: 0.3, medium: 0.25, large: 0.2, kinds: { small: 'fountainVault', medium: 'pumpHall', large: 'aqueduct' }, street: true },
@@ -528,6 +532,7 @@ export const BATTLE = {
       tavern: { none: 0.3, small: 0.4, medium: 0.3, kinds: { small: 'wineCellar', medium: 'aleVault' }, street: true },
       //   スラム街：小屋とがれきばかりで、掘れる岩が無い（地下は無し）
       slum: { none: 1, kinds: {} },
+      rooftop: { none: 1, kinds: {} },   // 屋上のネオン（2026-12-31）：ビルの上なので、地下は無し
       // ステージ 4（夢見の屋敷。2026-12-18）：部屋の種類の階ごと（大浴場・書庫は、ステージ 1 と名前が同じなので、別の表）。1 階（玄関）は basement のとおり。主の間には無し
       mansion: {
         bath: { none: 0.2, small: 0.3, medium: 0.3, large: 0.2, kinds: { small: 'boilerRoom', medium: 'sourceSpring', large: 'hotConduit' }, street: true, forceCellar: 0.4 },   // 湯沸かしの釜場／源泉の湯殿／地下の湯の樋
@@ -676,7 +681,7 @@ export const BATTLE = {
   // 捧げの泉（2026-12-01。battle/combatFountain.js）：女の子に捧げるための泉。主人公には損しかない
   //   chance：その階にある確率（ボスの階・模擬戦には無い）／pull：雫が這い寄ってくる範囲（マス）
   //   nearDrip・onDrip：となり・泉の中に立つと、毎ターン泉へしたたる つぶん／onMpRate：泉の中で削られる我慢（最大の割合）
-  //   offerPts：捧げられた重さ 1 あたり、その階の女の子みんなのウェブに入る点（経験値の雫は大きさ、能力は statMul、スキル・ノードは pieceMul）
+  //   offerPts：捧げられた重さ 1 あたり、その階の女の子みんなのウェブに入る点（経験値の雫は大きさ、能力は statMul、スキル・ノードは pieceMul）。2026-12-31：1 → 0.4（草原では、点の半分が泉からだった）
   //   carriers：泉へ運べる子（girlTactics.carry.species に足す）／carryChance・stepSec・maxSec（距離の上限は無し。2026-12-01）・cdTurns
   //   squeeze：泉の絞り。pulses 拍・gap 秒おき。拍ごとに drops つぶん・我慢 mpRate。最後の拍で能力（stat の量）
   fountain: {
@@ -685,7 +690,7 @@ export const BATTLE = {
     //   nearCarry：泉の近く（range マス以内）では、運ばれやすい（近いほど chance に近づく）。anyGirl マス以内なら、どの子でも運ぶ
     chance: 0.5, pull: 3, nearDrip: 0, onDrip: 2, onMpRate: 0.03, enterDrip: 2,
     nearCarry: { range: 6, chance: 0.85, anyGirl: 3 },
-    offerPts: { charm: 1, cruel: 1, tease: 1 }, statMul: 4, pieceMul: 6,
+    offerPts: { charm: 0.4, cruel: 0.4, tease: 0.4 }, statMul: 4, pieceMul: 6,
     carriers: ['milkMama', 'bustFox', 'peonyFox', 'oldFox', 'headMaid', 'hoseOnee', 'tamer'], carryChance: 0.3, stepSec: 0.28, maxSec: 4, cdTurns: 8,   // 2026-12-01：距離の上限は無し
     // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
     //   2026-12-04：大きく（前は pulses 6・drops 3・boost 1.1）。markDrip：刻印「泉の捧げ癖」があると、泉の markRange マス以内で毎ターンしたたる つぶん
@@ -882,8 +887,11 @@ export const BATTLE = {
   // 歩きの足の出し方（2026-12-26。ui/spriteActor.js の gaitStep）：進んだ距離で足を出す。1 歩は、tiles マス進み、sec 秒たったら終わり（速いときは、1 歩で 2 マス近く進む）。
   //   out：1 歩のうち、足を出した絵を見せる割合（残りは立ち姿）／restSec：止まってから、立ち姿に戻るまでの秒（マスとマスのあいだで、足がそろってしまわないように）／jump：1 コマでこれより遠くへ動いたら、歩きではない（ワープ・階の移動）
   gait: { tiles: 1, sec: 0.2, quick: 0.09 /* 走っている・突進（2026-12-29） */, out: 0.7, restSec: 0.07, jump: 1.6 },
-  // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
-  hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, held: 0.06 /* 捕まっている・果てているあいだに吸われた・叩かれた（2026-12-26） */, heldGap: 1.5 /* そのあいだ、のけぞる絵は、この秒に 1 回まで（ほかは、体が弾むだけ） */, max: 0.24, decay: 9, freq: 24, sec: 0.5,
+  // 主人公の攻撃の間（2026-12-31。battle/heroBlade.js の swingTimes）：wind 構えてから、腕が出て、刃が走りはじめる秒・hit 当たる秒（のけぞり・数字・当たりの音・ヒットストップ）・shot 矢と光が届く秒・dash 踏み込んでから振るとき、着くころまで遅らせる秒（移動は explore.combatSec）・recoil 叩かれた子が、のけぞりを見せてから、攻撃の姿に替わるまでの秒（ui/recoil.js）
+  //   more：間の絵（attack_side_more）があるときの 6 コマ（ui/swingFrames.js）：step 腕が出る何秒前に踏み込むか・follow 当たってから振り抜くまで・back 当たってから腕を戻しはじめるまで
+  heroSwing: { wind: 0.07, hit: 0.12, shot: 0.29, dash: 0.09, recoil: 0.12, more: { step: 0.035, follow: 0.1, back: 0.21 } },
+  // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ。横向きは、つぶれず、つぶれる割合 × pushPx だけ、うしろへ押される（2026-12-31）
+  hitSquash: { amount: 0.13, pushPx: 30, big: 0.05, splash: 0.6, held: 0.06 /* 捕まっている・果てているあいだに吸われた・叩かれた（2026-12-26） */, heldGap: 1.5 /* そのあいだ、のけぞる絵は、この秒に 1 回まで（ほかは、体が弾むだけ） */, max: 0.24, decay: 9, freq: 24, sec: 0.5,
     popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）
   // 命中時だけ溜めの呼吸が乗る。スキルは同じ相手を 1 回だけ数え、上限を適用してから補正。
   heroFinisher: { enabled: true, max: 100, gain: { weapon: 6, skill: 4, skillMax: 12, climax: 20 }, range: 3, mul: 4.5, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
@@ -942,9 +950,10 @@ export const BATTLE = {
     promise: { resistMp: 0.04, kegare: 25, fall: 1.2 }
   },
   // 特別な階（data/floorThemes.js・battle/combatFloor.js）。chanceByFloor：何階目に、どれくらいの確率でなるか。weights：種類の出やすさ
+  //   minKinds：「◯◯だけ」の階は、そのステージに、その子が何種類からいれば作るか
   floorThemes: {
     enabled: true,
-    chanceByFloor: [0.25, 0.45, 0.5],
+    chanceByFloor: [0.25, 0.45, 0.5], minKinds: 3,
     weights: { kissRain: 1.2, maidManor: 1, bunnyCasino: 1, comboTrial: 1, edgeCorridor: 1, darkness: 1, attrFloor: 1, bigHall: 1, lureFloor: 1, backCorridor: 1, dojo: 1, teaParty: 1.5, harvestFest: 1.5, duskRoses: 1.5, huntedNight: 1.2 },
     themes: {
       maidManor: { comboMul: 2.5, chiefLevel: 6, chiefHpMul: 1.8, dungeon: { enemiesPerFloor: { min: 5, max: 7, perFloor: 1 }, packSize: { min: 2, max: 3 } } },

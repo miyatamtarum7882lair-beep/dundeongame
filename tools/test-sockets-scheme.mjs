@@ -98,6 +98,7 @@ const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.
   assert.ok(ENEMIES_BY_ID.thiefChan.bindSkills.includes('thiefSpillHold') && ENEMIES_BY_ID.backBunny.bindSkills.includes('bkSpillBind'));
   const t = setup();
   const e = put(t, 'thiefChan', 1);
+  t.c.bindReachOk = () => true;   // 種によっては、高台の上に出て、体が届かない（ここでは、高さは見ない）
   t.c.startBound(e, 'thiefSpillHold', true, { answer: 'charge', drainMul: 1 });
   assert.ok(t.c.bound?.spill && t.c.bound.isBackBind, '背後からの、こぼれ拘束');
   const n0 = t.c.spills().length;

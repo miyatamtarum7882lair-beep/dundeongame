@@ -18,7 +18,7 @@ export const FIRST_TIPS = [
   },
   {
     id: 'web', where: 'base', topic: 'rp', title: '失った力を戻す',
-    text: () => ['レベルもどし薬で、レベルとウェブが戻る。', 'すんだら「もう一度」で、同じステージへ。'],
+    text: () => ['ちからもどし薬で、レベルとウェブが戻る。', 'すんだら「もう一度」で、同じステージへ。'],
     when: (s) => s.runs > 0 && s.webReady, done: (s) => s.webOpened
   },
   // ---- 冒険 ----

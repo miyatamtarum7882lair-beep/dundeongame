@@ -2,7 +2,7 @@
 // 織り直しの祭壇。見積もりでは保存データを変えず、確定時にも残高と育ちを調べ直す。
 import { B as balance } from '../data/balance.js';
 import { BRANCH_IDS, ZONE_SIZE, SKILL_TREES } from '../data/skillTrees.js';
-import { minorNeed, lapStart, treeEffects, webOpenCount, treeLap } from './skillTree.js';
+import { minorNeed, lapStart, treeEffects, webOpenCount, treeLap, stackMul } from './skillTree.js';
 import { planOpen } from './domainPlan.js';
 import { socketsOf } from './girlSockets.js';
 
@@ -72,7 +72,7 @@ export function resetGirlEffects(p, id, B = balance) {
   const effects = treeEffects(p, id, B);
   const summary = [];
   for (const [key, label] of [['drain', '吸う量'], ['climaxDrain', '絶頂で吸う量'], ['hp', '体力'], ['damage', '威力']]) {
-    const m = effects.reduce((v, e) => e.kind === 'mul' && e.key === key ? v * e.value : v, 1);
+    const m = stackMul(effects, (e) => e.kind === 'mul' && e.key === key);
     if (m > 1) summary.push(`${label} +${Math.round((m - 1) * 100).toLocaleString()}%`);
   }
   const skills = new Set(effects.filter((e) => e.kind === 'skill').map((e) => e.id));

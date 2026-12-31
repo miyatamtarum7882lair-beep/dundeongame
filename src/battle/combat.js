@@ -76,7 +76,7 @@ import { milkMethods } from './combatMilk.js';
 import { baitMethods } from './combatBait.js';
 import { heroFinisherMethods } from './combatHeroFinisher.js';
 import { heroSkillFxMethods } from './heroSkillFx.js';
-import { safeLoungeMethods } from './combatSafeLounge.js';
+import { heroBladeMethods } from './heroBlade.js';
 import { combatHavenMethods } from './combatHaven.js';   // ボス戦の前のセーフティルーム（2026-12-30）
 import { growthMethods } from './combatGrowth.js';
 import { aimMethods } from './combatAim.js';
@@ -112,9 +112,6 @@ import { limitMethods } from './combatLimit.js';
 import { defenseMethods } from './combatDefense.js';   // 防御力（2026-12-29）
 import { breathMethods } from './combatBreath.js';
 import { siteClimaxMethods } from './combatSiteClimax.js';
-import { lewdAllyMethods } from './combatLewdAlly.js';
-import { allyBanterMethods } from './combatAllyBanter.js';
-import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { skillKindMethods } from './combatSkillKind.js';
 import { indirectMethods } from './combatIndirect.js';   // 直接は攻めない技：分身・蜜室など（2026-12-29）
 import { bigBodyMethods } from './combatBigBody.js';
@@ -123,6 +120,7 @@ import { domainMethods } from './combatDomain.js';
 import { domainMultiMethods } from './combatDomainMulti.js';
 import { shoreBloomMethods } from './combatShoreBloom.js';   // 水の都の岸の子と、花の近道（2026-12-30）
 import { domainPlanMethods } from './combatDomainPlan.js';   // 蜜室の間取り（2026-12-31）
+import { domainSenseMethods } from './combatDomainSense.js';   // 蜜室の効き目を、効かせて・見せる（2026-12-31）
 import { girlDomainMethods } from './combatGirlDomain.js';   // 女の子の蜜室：9×9 のマップが変わる（2026-12-30）
 import { fountainMethods } from './combatFountain.js';
 import { trapHarvestMethods } from './combatTrapHarvest.js';
@@ -147,8 +145,10 @@ import { companionEventMethods } from './combatCompanionEvents.js';
 import { companionTheme } from '../data/companions.js';
 import { carryDestMethods } from './combatCarryDest.js';
 import { lossLedgerMethods } from './combatLossLedger.js';
+import { webDrainMethods } from './combatWebDrain.js';
 import { climaxDrainMethods } from './combatClimaxDrain.js';
 import { webCoreMethods } from './combatWebCore.js';
+import { talentMethods } from './combatTalents.js';   // 女の子の素質（2026-12-31）
 import { directionMethods } from './combatDirection.js';
 import { hasBlessing } from '../data/fallBlessings.js';
 import { heroRegenMul, heroAfterglowAdd } from './heroUps.js';
@@ -450,8 +450,6 @@ export class Combat extends Emitter {
   }
 
   theme(unit) {
-    const la = LEWD_ALLIES[unit?.adv?.lewdAlly ?? (unit?.kind === 'buddy' ? unit.speciesId : null)];   // エロ味方（2026-12-10）
-    if (la) return { main: la.ring, glow: la.glow, accent: la.color, sub: la.color };
     const cid = unit?.adv?.companion ?? (unit?.kind === 'buddy' ? unit.speciesId : null);   // 仲間（2026-12-03）：僧侶ちゃん・魔法使いちゃんの色
     if (cid) return companionTheme(cid) ?? themeOf(unit?.speciesId);
     return themeOf(unit?.speciesId);
@@ -673,8 +671,6 @@ mixin(Combat,
   limitMethods, defenseMethods,
   breathMethods,
   siteClimaxMethods,
-  lewdAllyMethods,
-  allyBanterMethods,
   skillKindMethods,
   indirectMethods,
   bigBodyMethods,
@@ -684,6 +680,7 @@ mixin(Combat,
   shoreBloomMethods,
   girlDomainMethods,
   domainPlanMethods,
+  domainSenseMethods,
   fountainMethods,
   trapHarvestMethods,
   portraitKissMethods,   // 肖像画のキス（2026-12-14）
@@ -707,7 +704,9 @@ mixin(Combat,
   carryDestMethods,
   climaxDrainMethods,
   lossLedgerMethods,
+  webDrainMethods,   // 勇者のウェブを吸われた見せ場（2026-12-31。combatWebDrain.js）
   webCoreMethods,
+  talentMethods,
   heroMethods,
   sandwichMethods,
   schemeMethods,
@@ -785,8 +784,8 @@ mixin(Combat,
   baitMethods,
   heroFinisherMethods,
   heroSkillFxMethods,
+  heroBladeMethods,
   combatHavenMethods,   // ボス戦の前のセーフティルーム：仲間を出す・薬・武器の持ちかえ（2026-12-30。combatHaven.js）
-  safeLoungeMethods,   // セーフティルームのエロ味方：くつろぐ・膝枕などの誘い（2026-12-14。combatSafeLounge.js）
   aimMethods,
   growthMethods   // 女の子が、どれだけ強くなったか（2026-12-11。combatGrowth.js）
 );

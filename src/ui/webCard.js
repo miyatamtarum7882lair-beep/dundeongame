@@ -11,9 +11,9 @@ import { createWebViewer } from './webWorld.js';
  *   fill（2026-12-15）：決まった高さにせず、親の残りの高さいっぱいに広がる（図鑑の 3 段組み）
  */
 export function buildWebCard(view, { save, B, id, title = 'ウェブ', fill = false, height = 560 } = {}) {
-  const box = card(view.complete ? `${title}（中央まで開いた）` : title, { help: 'ドラッグで動かす・ホイールで拡大・ノードに合わせると効き目' });
+  const box = card(view.complete ? `${title}（中央まで開いた）` : title, { help: 'ドラッグで動かす・ホイールで拡大・ノードに合わせると効き目\n得意な果て方をすると、よく伸びる' });
   const area = el('div', '', fill
-    ? { position: 'relative', flex: '1', minHeight: '280px', borderRadius: '12px', border: '1px solid #ffffff1a', overflow: 'hidden' }
+    ? { position: 'relative', flex: '1', minHeight: '160px', borderRadius: '12px', border: '1px solid #ffffff1a', overflow: 'hidden' }
     : { position: 'relative', height: `${height}px`, borderRadius: '12px', border: '1px solid #ffffff1a' });
   box.append(area);
   const tools = el('div', '', { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', flexWrap: 'wrap' });
@@ -33,7 +33,7 @@ export function buildWebCard(view, { save, B, id, title = 'ウェブ', fill = fa
   mk('縮小', () => viewer?.zoomBy(1 / 1.3));
   mk('この子へ戻る', () => { viewer?.focus(id, fit()); viewer?.showLayer(2); });
   if (view.favorite?.length) {
-    box.append(el('div', `得意な果て方：${view.favorite.map((k) => CLIMAX_KINDS[k]?.label ?? k).join('・')}（その果て方をすると、よく伸びる）`, { fontSize: '13px', color: '#ffb9dc', marginTop: '8px' }));
+    box.append(el('div', `得意な果て方：${view.favorite.map((k) => CLIMAX_KINDS[k]?.label ?? k).join('・')}`, { fontSize: '13px', color: '#ffb9dc', marginTop: '8px' }));
   }
   return box;
 }

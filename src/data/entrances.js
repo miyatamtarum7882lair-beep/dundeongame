@@ -43,12 +43,16 @@ export const MAP_ENTERS = {
   'dungeon:prison': E('shadow', 'drop', 'mist'),
   'dungeon:bath': E('water', 'shadow', 'mist'),
   'dungeon:library': E('locker', 'shadow', 'mist'),
+  'dungeon:aqueduct': E('water', 'shadow', 'drop', 'mist'),   // 地下水路（2026-12-31）
+  'dungeon:fungus': E('drop', 'shadow', 'mist'),
   'dungeon:boss': E('drop', 'shadow', 'mist'),
   // ステージ 2 甘い香りの草原：草・木の陰・水ぎわ・花
   'meadow:meadow': E('grass', 'shadow', 'bloom'),
   'meadow:forest': E('grass', 'drop', 'shadow', 'bloom'),
   'meadow:riverside': E('water', 'grass', 'shadow', 'bloom'),
   'meadow:flowerField': E('bloom'),
+  'meadow:windmill': E('grass', 'shadow', 'bloom'),   // 風車の丘・遺跡（2026-12-31）
+  'meadow:ruins': E('shadow', 'grass', 'water', 'bloom'),
   'meadow:boss': E('water', 'bloom'),
   // ステージ 3 淫魔の繁華街：のれん・店の戸・路地の陰・水たまり・足場
   'district:plaza': E('door', 'curtain', 'shadow', 'mist'),
@@ -56,6 +60,8 @@ export const MAP_ENTERS = {
   'district:rain': E('water', 'shadow', 'mist'),
   'district:tavern': E('curtain', 'shadow', 'mist'),
   'district:slum': E('drop', 'shadow', 'mist'),
+  'district:arcade': E('door', 'curtain', 'shadow', 'mist'),
+  'district:rooftop': E('shadow', 'mist'),
   'district:casino': E('curtain', 'shadow', 'mist'),
   // ステージ 4 夢見の屋敷
   'mansion:hall': E('curtain', 'shadow', 'mist'),
@@ -93,6 +99,8 @@ export const MAP_ENTERS = {
   'east:sakura': E('bloom', 'drop', 'shadow'),
   'east:lakeside': E('water', 'shadow', 'mist'),
   'east:pavilion': E('curtain', 'bloom', 'mist'),
+  'east:bamboo': E('grass', 'shadow', 'mist'),
+  'east:festival': E('curtain', 'shadow', 'mist'),
   // サキュバス学園
   'academy:classWing': E('locker', 'door', 'shadow', 'mist'),
   'academy:clinicLab': E('curtain', 'locker', 'mist'),

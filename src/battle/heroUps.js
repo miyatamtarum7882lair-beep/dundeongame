@@ -65,13 +65,6 @@ export function heroFloorGifts(p, B) {
   return { mp, quiet: lv(p, 'quietStep') > 0 ? D.quietTurns ?? 0 : 0 };
 }
 
-/** 拘束されているあいだに吸われる経験値（拘束の耐え）。抜け出すのに要る回数は変えない */
-export function heroBindDrainMul(p, B) {
-  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
-  void p; void B;
-  return 1;
-}
-
 /** 抜け出したあと、捕まらないターン（解き放ち。ふだんは 1） */
 export function heroEscapeInvulnTurns(save, B) {
   return (rareOn(save, 'rareBreak') ? B.rareSkills.breakTurns ?? 1 : 1) + per(B, 'escapeGrace') * lv(save.persistent, 'escapeGrace');   // 深層の橋「抜け出しの間合い」
@@ -82,19 +75,7 @@ export function heroWeakGainMul(p, B) {
   return Math.max(0.3, 1 - per(B, 'heartWard') * lv(p, 'heartWard'));
 }
 
-/** 経験値の濃くなり方（濃さの手綱） */
-export function heroDensityMul(p, B) {
-  // 2026-12-16：吸われる量を減らすノードはやめた（段が残っていても効かない）
-  void p; void B;
-  return 1;
-}
-
-/** まき散らし：1 つぶんごとに、こぼれない確率（こぼれ止め）／量の倍率（こぼれぬ器） */
-export function heroSpillSkipChance(p, B) {
-  // 2026-12-16：やめた（段が残っていても効かない）
-  void p; void B;
-  return 0;
-}
+/** まき散らしが軽くなる（レアスキル「こぼれぬ器」） */
 export function heroSpillLocked(save) {
   return rareOn(save, 'rareSpillLock');
 }

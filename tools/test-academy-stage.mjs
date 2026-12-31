@@ -45,10 +45,10 @@ const LAST = SC.lastTerrain;
   assert.ok(BGM_SONGS.academy?.boss, '曲と、生徒会室の曲');
 }
 
-// 出てくる子：学園の 22 人＋ボス。区画ごとの看板・ゲストは、みな名簿にいる。ボスは、ふつうには湧かない
+// 出てくる子：学園の 25 人（2026-12-31：淫魔城から、風紀委員長・上級生・いじめっ子が移ってきた）＋ボス。区画ごとの看板・ゲストは、みな名簿にいる。ボスは、ふつうには湧かない
 {
   const roster = stageRoster('academy');
-  assert.equal(roster.size, 23, '学園の 23 人');
+  assert.equal(roster.size, 26, '学園の 26 人');
   assert.ok(roster.has(ACADEMY_BOSS) && ENEMIES_BY_ID[ACADEMY_BOSS].boss, 'ボスは生徒会長');
   const guests = STAGE_GUESTS.academy.girls;
   assert.ok(guests.length >= 4 && guests.every((id) => ENEMIES_BY_ID[id] && !ENEMIES_BY_ID[id].boss && ENEMIES_BY_ID[id].stage !== 7), 'ゲストは、ほかのステージの、ボスでない子');
@@ -66,7 +66,7 @@ const LAST = SC.lastTerrain;
       if (roster.has(id)) featured.add(id);
     }
   }
-  assert.equal(featured.size, 22, '学園の 22 人は、みなどこかの区画の看板');
+  assert.equal(featured.size, 25, '学園の 25 人は、みなどこかの区画の看板');
 }
 
 // 区画ごとの作り：全部つながっている・はじめの場所は床・区画の飾りがある

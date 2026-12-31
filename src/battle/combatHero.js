@@ -9,6 +9,7 @@ import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
 import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, fullBladeMul, weaponRange, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
+import { hasBlade } from './heroBlade.js';
 
 // 武器ごとの、振る音（空振りでも鳴る。2026-12-08）
 const SWING_SE = { sword: 'swingSword', spear: 'swingSpear', fist: 'swingFist', bow: 'bowLoose', staff: 'staffFizzle' };
@@ -20,6 +21,7 @@ import { heroAttackUpMul, heroKeyBladeCrit } from './heroUps.js';
 import { rareOn } from './rareSkill.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 import { pickLine } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 
 export const heroMethods = {
   // ---- 主人公の行動 ----
@@ -101,36 +103,39 @@ export const heroMethods = {
     const b = this.body(enemy);
     const hb = this.body(hero);
 
-    if (!splash) this.emit('anim', { unit: hero, tag: attackTag(Math.sign(dx), Math.sign(dy)) });
-    if (weapon === 'sword' || weapon === 'spear') this.fx({ type: 'slash', delay: d, x: b.x, y: b.y, dx: Math.sign(dx), dy: Math.sign(dy) });
-    else if (weapon === 'fist') this.fx({ type: 'impact', delay: d + 0.04, x: b.x, y: b.y, size: 36 });
+    // 2026-12-31：腕が出た瞬間（out）に刃と矢が出て、hit に当たる。のけぞり・数字・当たりの音・ヒットストップは、ぜんぶ td に
+    const { out, hit, shot } = this.swingTimes(d);
+    const ranged = weapon === 'bow' || weapon === 'staff';
+    const td = ranged ? shot : hit;
+    if (!splash) this.emit('anim', { unit: hero, tag: attackTag(Math.sign(dx), Math.sign(dy)), swing: out });
+    if (hasBlade(weapon)) this.blade({ at: out, to: b, dx, dy, look: weapon, size: crit || enemy.hp <= 0 ? 1.15 : 1 });
+    else if (weapon === 'fist') this.fx({ type: 'impact', delay: hit, x: b.x, y: b.y, size: 36 });
     else if (weapon === 'bow' && !splash) {
-      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'dot', 'star'], colors: ['#c8f7a8', '#ffffff'], count: 10, size: [2, 4], life: 0.22, spread: 4 });
+      this.fx({ type: 'flow', delay: out, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'dot', 'star'], colors: ['#c8f7a8', '#ffffff'], count: 10, size: [2, 4], life: 0.22, spread: 4 });
     } else if (weapon === 'staff' && !splash) {
-      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 30 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d9b8ff', '#ffffff', '#ff9bd0'], count: 16, size: [3, 7], life: 0.3, glow: true });
-      this.fx({ type: 'ring', delay: d + 0.28, x: b.x, y: b.y - 16, r: 70, color: '#d9b8ff', width: 5, alpha: 0.85, life: 0.4 });
+      this.fx({ type: 'flow', delay: out, from: { x: hb.x, y: hb.y - 30 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d9b8ff', '#ffffff', '#ff9bd0'], count: 16, size: [3, 7], life: 0.3, glow: true });
+      this.fx({ type: 'ring', delay: shot, x: b.x, y: b.y - 16, r: 70, color: '#d9b8ff', width: 5, alpha: 0.85, life: 0.4 });
     }
-    this.fx({ type: 'sparks', delay: d + 0.05, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
-    const td = weapon === 'bow' || weapon === 'staff' ? d + 0.24 : d + 0.06;
+    this.fx({ type: 'sparks', delay: td, x: b.x, y: b.y, color: '#fff0b8', count: weapon === 'fist' ? 10 : 6 });
     if (touched) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: 'ふにっ♡', style: 'mp' });
     else if (dodged) this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: pleaded ? 'お願い♡' : pressed ? 'むにゅっ♡' : w10?.kawarimi ? '丸太♡' : 'ひらり♡', style: pressed ? 'mp' : 'heal' });
     else this.fx({ type: 'damage', delay: td, x: b.x, y: this.head(enemy).y, text: crit ? `会心 ${dmg}` : String(dmg), style: 'enemy', big: crit });
     if (!splash) {
       const se = { sword: 'slash', spear: 'slash', fist: 'thud', bow: 'bowShot', staff: 'staffShot' }[weapon] ?? 'slash';
-      this.emit('se', { id: se, tx: enemy.tx, ty: enemy.ty, delay: d });
-      if (weapon === 'bow' || weapon === 'staff') this.emit('se', { id: 'thud', tx: enemy.tx, ty: enemy.ty, delay: d + 0.22, gain: 0.5 });
-      this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx, ty: hero.ty, delay: Math.max(0, d - 0.04), gain: 0.7 });   // 振る音（2026-12-08）
+      this.emit('se', { id: se, tx: enemy.tx, ty: enemy.ty, delay: weapon === 'fist' ? hit : out });
+      if (ranged) this.emit('se', { id: 'thud', tx: enemy.tx, ty: enemy.ty, delay: td, gain: 0.5 });
+      this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx, ty: hero.ty, delay: Math.max(0, out - 0.04), gain: 0.7 });   // 振る音（2026-12-08）
     }
     // 手応え（2026-12-08）：会心・ひらり・胸で止められた・刃が入った
     if (crit) this.emit('se', { id: 'critHit', tx: enemy.tx, ty: enemy.ty, delay: td, params: { w: this.hitWeight(enemy, dmg) } });
     else if (pressed) this.emit('se', { id: 'pressBounce', tx: enemy.tx, ty: enemy.ty, delay: td });
     else if (dodged) this.emit('se', { id: 'dodgeFlit', tx: enemy.tx, ty: enemy.ty, delay: td - 0.04 });
-    else if (!touched && (weapon === 'sword' || weapon === 'spear')) this.emit('se', { id: 'hitCut', tx: enemy.tx, ty: enemy.ty, delay: d + 0.03, gain: splash ? 0.5 : 0.8 });
+    else if (!touched && (weapon === 'sword' || weapon === 'spear')) this.emit('se', { id: 'hitCut', tx: enemy.tx, ty: enemy.ty, delay: td, gain: splash ? 0.5 : 0.8 });
 
 
     // ヒットストップ（2026-12-13）：当たった瞬間に、時間が一瞬止まる（会心・倒した一撃は長く）
     if (!touched && !dodged && dmg > 0) {
-      if (was > 0 && enemy.decoyOf == null) {
+      if (was > 0 && !isCopy(enemy)) {   // 分身・幻では、必殺ゲージはたまらない
         // 正拳・発勁は通常攻撃の当たり判定を使うが、必殺と捨て身はスキル扱い。
         if (this.skillTargets) this.skillTargets.add(enemy);
         else this.finGain('weapon');
@@ -139,19 +144,19 @@ export const heroMethods = {
       this.hitStopAt(td, enemy.hp <= 0 ? 'kill' : crit ? 'crit' : splash ? 'splash' : 'normal', w);
       this.hitSquashAt(enemy, td, w, { big: crit || enemy.hp <= 0, splash });
     }
-    if (!touched && !dodged && dmg > 0) this.heroHitFx?.(enemy, { td, d, crit, kill: enemy.hp <= 0, splash, weapon, dx, dy, w: this.hitWeight(enemy, dmg) });   // 当たりの演出と手応えの音（2026-12-21。heroSkillFx.js）
+    if (!touched && !dodged && dmg > 0) this.heroHitFx?.(enemy, { td, out, crit, kill: enemy.hp <= 0, splash, weapon, dx, dy, w: this.hitWeight(enemy, dmg) });   // 当たりの演出と手応えの音（2026-12-21。heroSkillFx.js）
     if (enemy.hp > 0 && !touched && !dodged) {
       this.emit('anim', { unit: enemy, tag: 'hit', delay: td });
       // 槍：2 マス先の子は、ときどき 1 マス押し返す
       if (far && weapon === 'spear' && Math.random() < spearFar(this.save, B).push) this.pushEnemy(enemy, Math.sign(dx), Math.sign(dy), 1);
     }
-    if (!touched && !dodged) this.eliteThorns(enemy, d);
+    if (!touched && !dodged) this.eliteThorns(enemy, out);
     if (!touched && !dodged) this.bodyUnderHit?.(enemy);   // 下敷き：叩くと早く抜ける
-    if (!touched && !dodged && enemy.hp > 0) this.bodyBounceAfter?.(enemy, d); else if (enemy) enemy.bodyBounced = false;   // 弾力：押し戻され、こぼれる   // エリートの甘い棘
-    if (touched) this.touchCheck(enemy, d, touchGear, true);
+    if (!touched && !dodged && enemy.hp > 0) this.bodyBounceAfter?.(enemy, out); else if (enemy) enemy.bodyBounced = false;   // 弾力：押し戻され、こぼれる   // エリートの甘い棘
+    if (touched) this.touchCheck(enemy, out, touchGear, true);
     if (touched) this.sigPresentTouched?.(enemy);   // 見せつけている子に触れてしまった
     if (enemy.hp <= 0 && this.exp.units.includes(enemy)) this.killEnemy(enemy, td + 0.1, was);
-    else if (countered) this.counterShowOff(enemy, d + 0.1);
+    else if (countered) this.counterShowOff(enemy, out + 0.1);
     return { dmg, touched, dodged };
   },
 
@@ -162,7 +167,11 @@ export const heroMethods = {
     const rel = relicEff(this.save);
     const cut = 0;
     const avg = attackPower(this.save, B) * (1 - cut) * ((1 + B.weapons.rollMin) / 2) * this.eco.attackMul() * this.buffs.mult('damage') * damageTakenMul(this, u) * this.charmBurnMul(u);
-    return avg > 0 ? Math.ceil(u.hp / avg) : 0;
+    if (!(avg > 0)) return 0;
+    // 素質の「攻撃が通りにくい」は、はじめの何回かだけ。「立ちなおる」子は、立ちなおったぶんも（2026-12-31）
+    const guard = this.talentGuardMul(u), soft = guard < 1 ? this.talentGuardLeft(u) : 0, held = Math.min(soft, Math.ceil(u.hp / avg));
+    const full = avg / guard;
+    return held + Math.ceil(Math.max(0, u.hp - held * avg) / full) + Math.ceil(this.talentRiseHp(u) / full);
   },
 
   /**
@@ -189,7 +198,7 @@ export const heroMethods = {
       * damageTakenMul(this, u) * this.charmBurnMul(u) * (this.heroGimmickAttackMul?.() ?? 1) * (this.exp.map?.domains ? this.domainGuard(u) : 1) * this.lagoonGuess(u);
     const max = Math.max(1, Math.round(top));
     const min = Math.max(1, Math.round(top * B.weapons.rollMin));
-    return { min, max, kill: min >= u.hp };
+    return { min, max, kill: min >= u.hp && !this.talentRiseHp(u) };   // 立ちなおる子には、「撃破」と出さない
   },
 
   /** 敵を n マス押す（壁やほかの子で止まる） */
@@ -289,10 +298,11 @@ export const heroMethods = {
     const hero = this.exp.hero;
     const chain = this.comboChain ?? 0;
     this.touchedOnAttack = false;
+    this.bladeGather();
     let hits = 0;
     if (weapon === 'bow' || weapon === 'staff') {
       const hit = this.lineTarget(dx, dy, weaponRange(this.save, B));
-      if (!hit) return { hits: 0, combo: false };
+      if (!hit) { this.bladeHold = null; return { hits: 0, combo: false }; }
       hits = 1;
       if (weapon === 'bow') {
         const W = B.weapons.bow;
@@ -314,7 +324,7 @@ export const heroMethods = {
       const targets = tiles
         .map((t) => ({ u: this.exp.unitAt(t.tx, t.ty), far: chebyshev(t.tx, t.ty, hero.tx, hero.ty) >= 2 }))
         .filter((t) => t.u?.kind === 'enemy' && t.u.hp > 0);
-      if (!targets.length) return { hits: 0, combo: false };
+      if (!targets.length) { this.bladeHold = null; return { hits: 0, combo: false }; }
       hits = targets.length;
       // 剣：連撃が続くほど、一撃ごとに強くなる
       const chainMul = weapon === 'sword' ? 1 + (B.weapons.sword.chainMul + relicEff(this.save).chainAdd) * chain : 1;   // 連鎖のサーベル
@@ -330,6 +340,7 @@ export const heroMethods = {
     const combo = !stopped && !this.bound && !this.defeated && chain < comboMaxFor(this.save, B)
       && this.exp.units.some((u) => u.kind === 'enemy') && Math.random() < (relicEff(this.save).noCombo ? 0 : rate);
     this.comboChain = combo ? chain + 1 : 0;
+    this.bladeRelease(chain > 0 && !combo);   // 連撃の最後の一撃は、大きい刃
     if (combo) {
       const hb = this.body(hero);
       this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: this.head(hero).y - 70, text: chain ? `連撃発生！×${chain + 2}` : '連撃発生！', color: '#ffe066', size: 30, life: 1.1, wobble: 0.08 });
@@ -353,14 +364,16 @@ export const heroMethods = {
     const far = weapon === 'bow' || weapon === 'staff' || weapon === 'spear' ? 2 : 1;
     const p = this.spot(hero.tx + dx * far, hero.ty + dy * far, 44);
     const hb = this.body(hero);
-    this.emit('anim', { unit: hero, tag: attackTag(dx, dy) });
-    if (weapon === 'sword' || weapon === 'spear') this.fx({ type: 'slash', delay: d, x: p.x, y: p.y, dx, dy });
-    else if (weapon === 'fist') this.fx({ type: 'ring', delay: d + 0.03, x: p.x, y: p.y, r: 26, color: '#ffffff', width: 3, alpha: 0.5, life: 0.25 });
+    const { out, hit } = this.swingTimes(d);
+    this.emit('anim', { unit: hero, tag: attackTag(dx, dy), swing: out });
+    this.bladeCount = -1;
+    if (hasBlade(weapon)) this.blade({ at: out, to: p, dx, dy, look: weapon });
+    else if (weapon === 'fist') this.fx({ type: 'ring', delay: hit, x: p.x, y: p.y, r: 26, color: '#ffffff', width: 3, alpha: 0.5, life: 0.25 });
     else {
       const q = this.spot(hero.tx + dx * 4, hero.ty + dy * 4, 44);
-      this.fx({ type: 'flow', delay: d, from: { x: hb.x, y: hb.y - 24 }, to: { x: q.x, y: q.y - 20 }, shapes: weapon === 'staff' ? ['star', 'heart', 'dot'] : ['dot', 'dot', 'star'], colors: weapon === 'staff' ? ['#d9b8ff', '#ffffff'] : ['#c8f7a8', '#ffffff'], count: 10, size: [2, 5], life: 0.4, spread: 4 });
+      this.fx({ type: 'flow', delay: out, from: { x: hb.x, y: hb.y - 24 }, to: { x: q.x, y: q.y - 20 }, shapes: weapon === 'staff' ? ['star', 'heart', 'dot'] : ['dot', 'dot', 'star'], colors: weapon === 'staff' ? ['#d9b8ff', '#ffffff'] : ['#c8f7a8', '#ffffff'], count: 10, size: [2, 5], life: 0.4, spread: 4 });
     }
-    this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx + dx, ty: hero.ty + dy, delay: d });
+    this.emit('se', { id: SWING_SE[weapon] ?? 'swingSword', tx: hero.tx + dx, ty: hero.ty + dy, delay: Math.max(0, out - 0.04) });
   },
 
   // 拳で非拘束の敵を殴ったときの接触ペナルティ（5.3）
@@ -432,6 +445,7 @@ export const heroMethods = {
 
   /** d：弾けて消える時刻（当たりの 0.1 秒あと）。was：この一撃の前の HP（消えるまでのあいだの、名札の HP） */
   killEnemy(enemy, d, was = 0) {
+    if (this.talentRise?.(enemy, d)) return;   // 素質「立ちなおる」（2026-12-31。combatTalents.js）
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
@@ -458,7 +472,7 @@ export const heroMethods = {
       const hb0 = this.body(hero);
       this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `我慢 +${heal}`, style: 'heal' });
     }
-    if (enemy.decoyOf == null && this.save.currentRun.runSkills?.victoryMana) {
+    if (!isCopy(enemy) && this.save.currentRun.runSkills?.victoryMana) {
       const n = this.restoreMana(B.runSkills.values.victoryMana);
       if (n) this.fx({ type: 'damage', delay: d, x: this.body(hero).x, y: this.head(hero).y - 30, text: `魔力 +${n}`, style: 'heal' });
     }
@@ -469,7 +483,6 @@ export const heroMethods = {
     this.bodyOnKill?.(enemy);   // 谷間にしまった雫がこぼれ出る・下敷きが解ける（2026-12-01）
     this.domainOnKill?.(enemy);   // 領域（2026-12-01）：持ち主が倒れると消える   // 付けられ物（2026-12-01）：その子が付けたものは、全部外れる
     this.gimmickOnKill?.(enemy);   // 強敵：分身・結界を片づける。双子は起こしあう
-    this.lewdOnGirlDown?.(enemy);   // エロ味方がひとこと（2026-12-11。combatLewdAllyTech.js）
 
     let ups = 0;
     while (hs.level < B.battle.heroLevelMax && hs.exp >= expNeeded(hs.level, B)) {

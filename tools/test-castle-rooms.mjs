@@ -2,14 +2,14 @@
 // 2026-12-05：淫魔城の部屋の種類（data/castleRooms.js・dungeon/castleRooms.js・battle/combatCastle.js）
 //   どの階にも部屋の種類が付く・棟の顔の部屋がある・印の置き方・部屋のしくみ・生々しい部屋・部屋の地の利
 import assert from 'node:assert/strict';
-import { CASTLE_ALL_GUESTS } from '../src/data/castleCast.js';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { BROTHEL_FLOORS, BROTHEL_BY_ID, CASTLE_FLOOR_ORDER } from '../src/data/brothelFloors.js';
-import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_FAVORITES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
+import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_ROOM_LINEAGES, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../src/data/castleRooms.js';
 import { GIRL_COMBOS } from '../src/data/girlCombos.js';
-import { ENEMIES_BY_ID } from '../src/data/enemies.js';
+import { LINEAGES, lineageOf } from '../src/data/lineages.js';
+import { comboFormsIn } from '../src/data/comboHome.js';
 import { FORCED_GEAR } from '../src/data/forcedGear.js';
 import { CASTLE_MAPS, CASTLE_MIXED_SOUND } from '../src/data/castleMaps.js';
 import { SE_TABLE } from '../src/data/seTable.js';
@@ -23,12 +23,11 @@ for (const V of CASTLE_FLOOR_ORDER.map((f) => f.id)) {
   assert.ok(W, `${V}：棟がある`);
   for (const id of [W.must, W.start, W.theme, ...Object.keys(W.rooms ?? {})].filter(Boolean)) assert.ok(CASTLE_ROOMS.some((r) => r.id === id), `${V}：${id} は部屋の種類`);
 }
-for (const [room, list] of Object.entries(CASTLE_FAVORITES)) for (const id of list) assert.equal(ENEMIES_BY_ID[id]?.stage, 5, `${room}：${id} は淫魔城の子`);
+for (const r of CASTLE_ROOMS) { assert.ok(CASTLE_ROOM_LINEAGES[r.id]?.length, `${r.id}：得意な系統`); for (const l of CASTLE_ROOM_LINEAGES[r.id]) assert.ok(LINEAGES[l], `${r.id}：系統 ${l}`); }
 const COMBO = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 for (const [room, list] of Object.entries(CASTLE_COMBOS)) {
   assert.ok(CASTLE_ROOM_COMBO[room], `${room}：地の利がある`);
-  // 2026-12-10：城の子か、城のゲスト（data/castleCast.js）だけでそろう組
-  for (const id of list) assert.ok(COMBO[id]?.members.every((m) => ENEMIES_BY_ID[m]?.stage === 5 || CASTLE_ALL_GUESTS.includes(m)), `${room}：${id} は、城でそろう組`);
+  for (const id of list) assert.ok(COMBO[id] && comboFormsIn(COMBO[id], 'brothel'), `${room}：${id} は、城でそろう組`);
 }
 assert.ok(FORCED_GEAR.pageCostume, '小姓の衣装（付けられ物）');
 
@@ -232,7 +231,7 @@ const girlNear = (t, x, y, id = 'queenSucc') => {
     const t = setup('academy');
     for (const u of t.exp.units.filter((q) => q.kind === 'enemy')) {
       const room = t.c.castleRoomAt(u.tx, u.ty);
-      if (room && (CASTLE_FAVORITES[room.id] ?? []).includes(u.speciesId)) hit += 1;
+      if (room && CASTLE_ROOM_LINEAGES[room.id].includes(lineageOf(u.speciesId))) hit += 1;
     }
   }
   assert.ok(hit > 0, '部屋が得意な子が出る');

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createBasicHeroSave } from './hero-baseline.mjs';
+import { plainFloor } from './testFixtures.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { DECO, TILE } from '../src/dungeon/tiles.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
@@ -27,8 +28,9 @@ function setup({ w = 61 } = {}) {
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
   exp.startFloor(1);
+  plainFloor(exp);
   const m = exp.map;
-  Object.assign(m, { columns: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
   m.w = w; m.h = w;
   for (const k of ['tiles', 'deco', 'explored', 'visible', 'edge']) m[k] = new Uint8Array(w * w);
   for (let y = 1; y < w - 1; y++) for (let x = 1; x < w - 1; x++) m.tiles[y * w + x] = TILE.FLOOR;

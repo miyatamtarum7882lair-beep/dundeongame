@@ -32,6 +32,7 @@ function setup({ join = [] } = {}) {
     for (let y = 5; y < exp.map.h - 5 && !s0; y++) for (let x = 5; x < exp.map.w - 5 && !s0; x++) if (ok(x, y)) s0 = { x, y };
   }
   assert.ok(s0, '開けた所がある');
+  exp.castWeights = null;   // 「◯◯だけ」の特別な階に当たる種では、呼んだ相方が来ない（それは正しい）。ここは、ふつうの階で確かめる
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero' || u.adv?.companion);
   const hero = exp.hero;

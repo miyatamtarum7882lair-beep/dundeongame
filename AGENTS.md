@@ -16,10 +16,12 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 
 二人以上で同時に進めるときは [docs/teamwork.md](docs/teamwork.md)。
 
-## いま進めている大きな仕事（2026-12-31）
+## 土台の決まり（チート勇者。2026-12-31 に 7 つの仕事が全部入った）
 
-**チート勇者の作り直し**：[docs/cheat-hero/README.md](docs/cheat-hero/README.md)。Lv9999・ウェブ全部開放で始まり、レベルが体力の代わりになる。HP・鍛錬・スキルの待ち時間をなくし、魔力を足す。作る順番・利用者の決定・まだ決まっていないことが書いてある。
-下の表や `docs/` の決まりのうち、この設計とぶつかる所（HP・鍛錬・限界のゲージの向き・雪辱ポイントの使い道）は、**その仕事が終わるまでは今のまま、終わったら書類も直す。**
+- **Lv9999・勇者のウェブ全部開放で始まり、レベルが体力の代わり。** 主人公の HP・鍛錬・スキルの待ち時間は無い。スキルは**魔力**で使う（コードの `hero.mp` は我慢、`hero.mana` が魔力）。
+- 女の子は敵だけ。連れて歩けるのは冒険者の仲間 3 人（僧侶・魔法使い・武闘家）。
+- 数字はどれも仮（難しさは、あとで、まとめて合わせる）。
+- 利用者の決定と、仕事ごとの中身：[docs/cheat-hero/README.md](docs/cheat-hero/README.md)
 
 ## 命令
 
@@ -55,7 +57,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 - 戦闘（`src/battle/`）と地形（`src/dungeon/`）は、画面を知らない。演出は `fx`・`se`・`log` などの知らせで `src/app/wire/` へ渡す。`src/core/`・`src/battle/`・`src/dungeon/`・`src/data/` から、`src/ui/` と `src/app/` を取り込まない。
 - 大きなクラスは `Object.assign(X.prototype, …Methods)` で分けてある。新しいしくみは、新しいファイルに分ける。
 - 新しいファイルの 1 行目は `// File: 場所`、その下に、何をするかを短く。説明は日本語で、なぜそうしたかを書く。
-- しくみを足したら `tools/test-◯◯.mjs` を作る（並べたテストに自動で入る）。乱数と、PC の忙しさに左右されないように書く（床を平らにするときは、柱・段・橋の表も空にする。時計は `performance.now` を差し替える。例：`tools/test-approach.mjs`）。種を変えて `--seeds 1-60` で確かめる。
+- しくみを足したら `tools/test-◯◯.mjs` を作る（並べたテストに自動で入る）。乱数と、PC の忙しさに左右されないように書く（床を平らにするときは、柱（`columns` と `posts`）・段・橋の表も空にし、`startFloor` のすぐあとに `tools/testFixtures.mjs` の `plainFloor(exp)`（特別な階を外す）と `exp.castWeights = null`。本物の階で拘束を始めるときの、となりのますは `besideHero(exp)`（高台の上と下では、拘束できない）。時計は `performance.now` を差し替える。例：`tools/test-approach.mjs`）。種を変えて `--seeds 1-60` で確かめる。
 - 並びをまぜるときは `src/core/util.js` の `shuffle`（`sort(() => rnd() - 0.5)` は片寄る。`tools/test-exit-spots.mjs` が見張る）。
 - 依存パッケージを増やすときは、先に利用者に聞く。
 
@@ -65,11 +67,11 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 |---|---|---|
 | 画面・文 | [docs/ui-rules.md](docs/ui-rules.md) | 文は短く、見れば分かることは書かない。比べる数値はグラフ。1 つの物に名前は 1 つ。点滅・画面の揺れは無し |
 | マップ | [docs/map-look.md](docs/map-look.md)・[docs/webgl-plan.md](docs/webgl-plan.md) | 入れない所を、入れそうに見せない。壁を変えたら `node tools/wall-gaps.mjs` |
-| 音 | [docs/se-master.md](docs/se-master.md)・[docs/ambience.md](docs/ambience.md) | 敵の側の音で、音程のある音を 3 つ以上並べない。環境音は本物の録音だけ。「ちゅっ」は録音のまま |
+| 音 | [docs/se-master.md](docs/se-master.md)・[docs/ambience.md](docs/ambience.md) | 敵の側の音で、音程のある音を 3 つ以上並べない。環境音は本物の録音だけ。「ちゅっ」は録音のまま。新しい音に、息・衣ずれを入れない |
 | 難しさ | [docs/difficulty.md](docs/difficulty.md) | **いまは調整しない**（要素がそろってから、まとめて合わせる）。足したステージが進めなくならないかだけ見る |
 | 我慢・防御・限界 | [docs/defense.md](docs/defense.md)・[docs/limit.md](docs/limit.md) | 我慢を削る所は `defMul` を通す。経験値を吸われる量を減らすしくみは作らない。主人公は Lv1 で経験値も 0 になると敗北。絶頂ごとに最大魔力の 20% を失う |
 | 敵の動き | [docs/enemy-approach.md](docs/enemy-approach.md)・[docs/entrances.md](docs/entrances.md) | 体が着いてから攻める。わけのない瞬間移動をさせない |
-| ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。背の高さを変えない。頬の赤みを頼まない |
+| ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。背の高さを変えない。頬の赤みを頼まない。横を向いているあいだは、伸び縮み・傾きをつけない（[docs/sprite-life.md](docs/sprite-life.md)） |
 | クリックで歩く | [docs/click-walk.md](docs/click-walk.md) | クリックを無視しない。行けないときは、わけを出す |
 
 利用者の決定で取り除いたもの。もう一度作らない・提案しない：
@@ -77,6 +79,8 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 - 寄り道（階のあいだの寄り道の場所）。テンポが悪くなるため。
 - マップの中のセーフティルーム（3 の倍数の階の、結界の部屋）。代わりに、ボス戦の前に小さな島のセーフティルームがある（[docs/safe-room.md](docs/safe-room.md)）。
 - 高い所にいる子が、だれでも投げキッスをするしくみ。投げるのは、投げキッスを持つ子だけ。
+- 技の「ファンサ」「懐のぬくもり」「糸引き」「舐めあげ」（2026-12-31）。
+- エロ仲間（連れて歩く淫魔のしくみ。2026-12-31）。4 人は、敵として出る（[docs/four-girls.md](docs/four-girls.md)）。
 
 ## 作業の終わりに
 

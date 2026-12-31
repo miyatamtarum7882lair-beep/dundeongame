@@ -22,7 +22,7 @@ const R_OF = 0.31;        // 胸の丸みの半径（2 つのオーブに、ま�
 /** はさんでいるあいだ、谷間の上に見えている管の割合（2026-12-20（10）：管の上 1 割だけが、谷間から出る） */
 export const PINCH_SHOW = 0.1;
 /** 包みこみの深さ（子ごと。2026-12-23 再読：大きい子ほど、根もとまで沈んで、胸が上からかぶさる）。chest-prompts.md 11 の _pair_wrap と対 */
-export const PINCH_SHOW_BY_NAME = { press: 0.06, cleavage: 0.08, bosom: 0.08 };
+export const PINCH_SHOW_BY_NAME = { press: 0.06, cleavage: 0.08 };
 /**
  * はさんでいるあいだの、管の高さ（src/app が、管を、この高さまで縮める）。w：2 つのオーブに、またがる幅
  *   胸の下のふちが、管の根もと（＋2）・谷間の上のふちが、胸のまん中から 0.5R 上 → 見えているのは、高さ − 1.5R ＋ 2。これが、高さの show 倍になる高さ

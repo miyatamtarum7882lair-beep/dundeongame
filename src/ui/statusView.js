@@ -307,7 +307,7 @@ export function openStatusView(o) {
     ids.forEach((id, i) => {
       const s = RUN_SKILLS_BY_ID[id];
       const n = have[id];
-      const mana = o.skillMana?.(id) ?? skillParams(B, id, n, manaCostMul(save, B)).mana;
+      const mana = o.skillMana?.(id) ?? skillParams(B, id, n, manaCostMul(save, B), save.currentRun.hero.maxMana).mana;
       grid.append(slot(`${i + 1} キー・${skillKindName(s)}`, s.icon, s.color ?? '#ffe066', `${s.name}${s.max > 1 ? `　Lv${n} / ${s.max}` : ''}`, skillEffect(s, B, n), { note: `消費魔力 ${mana}`, short: mana - save.currentRun.hero.mana }));
     });
     for (const id of traits) {

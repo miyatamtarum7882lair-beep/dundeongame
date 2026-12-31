@@ -118,7 +118,7 @@ const open = (id, pts, half = 6) => { const t = room(id, { half, w: 41 }); awake
   assert.equal(chebyshev(b.hero.tx, b.hero.ty, b.e.tx, b.e.ty), 2, '1 マス引き寄せる');
   assert.deepEqual([za.r, zb.r], [G.r, G.r + 1], 'ひとまわり大きく開く');
   a.exp.refresh(); b.exp.refresh();
-  assert.ok(Math.abs(b.c.domainPower(b.e) - a.c.domainPower(a.e) - P.power) < 1e-9);
+  assert.ok(Math.abs(b.c.domainMul(zb) - a.c.domainMul(za) - P.power) < 1e-9, '奥の部屋で、吸われる経験値の倍率が増える');
   assert.deepEqual([webFieldOf(a.c.p, 'peachGal'), webFieldOf(b.c.p, 'peachGal')], [G.webBoost, P.webBoost]);
   assert.ok(zb.traits.includes(planExtraTrait('peachGal')) && !za.traits.includes(planExtraTrait('peachGal')));
   for (const [t, veil] of [[a, G.veil], [b, P.veil]]) { t.hero.moveTo(2, t.cx); t.exp.refresh(); assert.equal(t.c.domainGuard(t.e), veil, '外からの攻撃'); }

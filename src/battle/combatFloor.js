@@ -1,7 +1,7 @@
 // File: src/battle/combatFloor.js
 // Combat のメソッド群：特別な階（data/floorThemes.js）の効果。数値は balance.js の floorThemes。
 import { earnRp } from './rewardPoints.js';
-//   メイド屋敷：メイドだけ・組み合わせ技が起きやすい・最奥にメイド長
+//   メイド屋敷：メイドだけ・組み合わせ技が起きやすい・最奥にメイド頭（屋敷のボスの「メイド長」とは別の子）
 //   バニーズのカジノ：ルーレットのマス（踏むと何かが起きる。当たれば雪辱ポイント）
 //   組み合わせ技の試練：固有の二人組だけ。二人とも倒すと、図鑑に載る
 //   寸止めの回廊：焦らしが長い。抜けると、焦らさせ癖が浅くなる
@@ -11,14 +11,15 @@ import { earnRp } from './rewardPoints.js';
 //   必殺技の印の床：踏むと近くの子の必殺技を食らう。踏んだ数だけ、帰りに雪辱ポイント
 //   後ろを向いて♡の回廊：細い通路。何人かが後ろからついてくる。後ろからの技が来やすく、強い
 //   先輩と後輩の道場：先輩と後輩の組。そばにいると、後輩が教わって強くなる
-import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
+import { LINEAGES } from '../data/lineages.js';
 import { COMBO_BY_ID } from '../data/comboSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { reachOk } from '../dungeon/levels.js';
 import { enemyLevelUp } from './enemyStats.js';
 import { easeWeakness } from './weakness.js';
 import { heroFloorGifts } from './heroUps.js';
+import { castleHeads } from './castleCall.js';
 import { pick } from '../core/util.js';
 import { DECO } from '../dungeon/tiles.js';
 
@@ -85,18 +86,20 @@ export const floorMethods = {
     this.summonFloorStart?.();   // 召喚の子：深い階にたまに出る・持ち越し（2026-12-12。combatSummon.js）
     this.floorLingerGirls();
     this.refFloorStart?.();   // 契約の子・鍵の持ち主が会いに来る。鍵と禁断症状は階をまたがない（2026-12-12。combatRefTricks.js）
+    const heads = run.stageId === 'brothel' && run.floor === 1 ? castleHeads(this.p, this.B) : [];   // 淫魔城：だれが集まっているか（2026-12-31）
+    if (heads.length) this.emit('log', 'castleArrive', { names: heads.join('・') });
     if (!theme) return;
     const cfg = this.floorCfg();
     const label = floorThemeLabel(theme);
     const enemies = this.exp.units.filter((u) => u.kind === 'enemy');
     if (theme.id === 'maidManor') {
-      // メイド長：階段にいちばん近いメイド
+      // メイド頭：階段にいちばん近いメイド
       const st = this.exp.map.stairs;
-      const chief = enemies.filter((u) => ENEMIES_BY_ID[u.speciesId]?.maid).sort((a, b) => chebyshev(a.tx, a.ty, st.x, st.y) - chebyshev(b.tx, b.ty, st.x, st.y))[0];
+      const chief = enemies.filter((u) => LINEAGES.maid.members.includes(u.speciesId)).sort((a, b) => chebyshev(a.tx, a.ty, st.x, st.y) - chebyshev(b.tx, b.ty, st.x, st.y))[0];
       if (chief) {
         chief.level += cfg.chiefLevel;
         chief.toughMul = (chief.toughMul ?? 1) / cfg.chiefHpMul;   // 女中頭は硬い（受けるダメージが減る）
-        chief.name = `メイド長・${chief.name}`;
+        chief.name = `メイド頭・${chief.name}`;
         chief.chief = true;
       }
     }

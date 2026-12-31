@@ -69,9 +69,12 @@ function dropRemovedGrowth(data) {
 
 // 2026-12-31：別の子と ID が重なっていた技（保健の先生・狐巫女・尾の口のサキュバス）の、記録の名前をそろえる。何度呼んでも同じ
 const MOVED_SKILLS = { hipDropNurse: ['hn', 'hdn'], bosomMiko: ['bm', 'bmk'], tailMaw: ['tm', 'tmw'] };
+//   2026-12-31：外した 4 つの技（舐めあげ・ファンサ・糸引き・懐のぬくもり）は、その子の代わりの技の記録にする
+const SWAPPED_SKILLS = { lcLick: 'lcBag', fiCall: 'fiLight', ssString: 'ssWhisper', bmkBosom: 'bmkSuzu' };
+const SWAPPED_GIRLS = ['lickClerk', 'fanserviceIdol', 'stringSensei', 'bosomMiko'];
 function renameMovedSkills(data) {
   const fix = (v, from, to) => {
-    const name = (s) => s.replace(new RegExp(`^${from}(?=[A-Z])`), to);
+    const name = (s) => { const t = from ? s.replace(new RegExp(`^${from}(?=[A-Z])`), to) : s; return SWAPPED_SKILLS[t] ?? t; };
     if (typeof v === 'string') return name(v);
     if (Array.isArray(v)) return v.map((x) => fix(x, from, to));
     if (!isPlainObject(v)) return v;
@@ -79,7 +82,7 @@ function renameMovedSkills(data) {
   };
   const walk = (o) => {
     for (const [k, v] of Object.entries(o)) {
-      if (MOVED_SKILLS[k] && v && typeof v === 'object') o[k] = fix(v, ...MOVED_SKILLS[k]);
+      if ((MOVED_SKILLS[k] || SWAPPED_GIRLS.includes(k)) && v && typeof v === 'object') o[k] = fix(v, ...(MOVED_SKILLS[k] ?? []));
       else if (isPlainObject(v)) walk(v);
     }
   };
@@ -169,6 +172,16 @@ function migrateItemsAndFinisher(data) {
     const max = B.heroFinisher.max;
     run.finGauge = Math.max(0, Math.min(max, Math.floor(run.finGauge * max / oldMax)));
   }
+}
+
+// v23（2026-12-31）：エロ仲間のしくみは無くなり、4 人は敵の女の子になった。育てた記録・連れていた子・冒険の中の値を、だまって外す（階の控えも、ここを通る）
+const LEWD_RUN_KEYS = ['lewdAllies', 'lewdStacks', 'lewdInvasionDone', 'lewdReleaseFloor', 'loverVow', 'gyaruPhotosRun', 'chinaPointUntil', 'chinaLeakUntil', 'chinaBoneless', 'senseHotUntil', 'banterSeen', 'banterNext'];
+function dropLewdAllies(data) {
+  if (isPlainObject(data.persistent)) {
+    delete data.persistent.lewdAllies;
+    if (isPlainObject(data.persistent.stats?.climaxKinds)) delete data.persistent.stats.climaxKinds.allyHand;   // 「味方の手で、こっそり果てる」は、もう無い
+  }
+  if (isPlainObject(data.currentRun)) for (const k of LEWD_RUN_KEYS) delete data.currentRun[k];
 }
 
 export function migrate(data, { keepLevel = false } = {}) {
@@ -269,6 +282,7 @@ export function migrate(data, { keepLevel = false } = {}) {
     if (data.currentRun?.spiteLast?.kind === 'rp') data.currentRun.spiteLast = null;
     if (data.currentRun?.spillStatFloor) delete data.currentRun.spillStatFloor;
   }
+  if (previousVersion < 23) dropLewdAllies(data);
   data.version = SAVE_VERSION;
   return data;
 }
@@ -425,7 +439,7 @@ export function freshDreamHero(save, { enter = false } = {}) {
 
 /**
  * 吸われたまま持ち帰ったレベル（2026-12-11）：冒険の終わりに、開始レベルより低ければ p.heroReturnLevel に残る。
- *   拠点でも次の冒険でも、そのレベルのまま。僧侶ちゃん（レベルを戻してもらう）・レベルもどし薬で消える
+ *   拠点でも次の冒険でも、そのレベルのまま。僧侶ちゃん（レベルを戻してもらう）・ちからもどし薬で消える
  *   enter：ダンジョンに入るとき。低すぎると入ってすぐ果てるので、B.battle.heroReturn.minEnterLevel より下げない（開始レベルは超えない）
  */
 export function heroCarryLevel(persistent, B, { enter = false } = {}) {

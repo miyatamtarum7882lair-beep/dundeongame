@@ -49,7 +49,7 @@ function setup(sp, { web = 0 } = {}) {
   Object.assign(exp, { barriers: [], hazards: [], terrain: [] });
   // 平らな、広い床にする（柱・段・罠・拾い物は、置かない）
   const m = exp.map;
-  Object.assign(m, { height: null, stairs: null, columns: null, bridges: null });
+  Object.assign(m, { height: null, stairs: null, columns: null, posts: null, bridges: null });
   m.isVisible = () => true;
   const { hero } = exp;
   hero.moveTo(Math.floor(m.w / 2), Math.floor(m.h / 2));

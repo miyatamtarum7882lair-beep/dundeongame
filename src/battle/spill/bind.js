@@ -281,12 +281,7 @@ export const spillBindMethods = {
     if (!u || u.kind !== 'enemy' || !s?.id) return null;
     const res = socketTake(this.p, u.speciesId, { kind: s.kind, id: s.id, name: s.name ?? s.id });
     if (!res) return null;
-    const ub = this.body(u);
-    const th = this.theme(u);
-    this.fx({ type: 'ring', delay: 0.5, x: ub.x, y: this.head(u).y - 10, r: 46, color: '#7ff0ff', width: 4, alpha: 0.9, life: 0.8 });
-    this.fx({ type: 'callout', delay: 0.6, x: ub.x, y: this.head(u).y - 88, text: res.upgraded ? `奪った「${s.name}」が、深く宿った（${res.entry.lv} 段）` : `奪った「${s.name}」が、ウェブに宿った`, color: '#7ff0ff', size: 18, life: 2.2, wobble: 0.06 });
     this.emit('log', 'girlNote', { text: `${u.name}のウェブの「奪った力の枠」に、主人公の「${s.name}」が宿った${res.upgraded ? `（${res.entry.lv} 段）` : ''}${res.replaced ? `（「${res.replaced.name}」と入れかわった）` : ''}。勇者の力は拠点で戻せる` });
-    void th;
     this.emit('persist');
     return res;
   }

@@ -31,7 +31,7 @@ export const ACADEMY_FURN = {
   [DECO.TDESK]: { h: 0.46, art: true, side: '#4e3a2c' },
   [DECO.SICKBED]: { h: 0.34, art: true, inset: 4, side: '#cfcbd8' },
   [DECO.POOLW]: { h: 0, flat: true },
-  [DECO.VAULT]: { h: 0.6, art: true, inset: 8, side: '#a88244' },
+  [DECO.VAULT]: { h: 0.6, art: true, inset: 8, side: '#a88244', taper: 0.15 },   // taper：正面の絵が台形（上がせまい）。横の面と上の面も合わせる（2026-12-31。角に三角の穴があき、床が見えていた）
   [DECO.GPIANO]: { h: 0.58, art: true, inset: 0, open: true },
   [DECO.KCOUNTER]: { h: 0.56, art: true, side: '#6e452a' },
   [DECO.FLOWERBED]: { h: 0.24, art: true, inset: 3, side: '#7a4a3e' },

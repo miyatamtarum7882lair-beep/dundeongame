@@ -40,7 +40,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('runSkill');
     audio.playSE('skillBuff');   // バフがかかったような音
     view = openRunSkillView({
-      B, ...look(), options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, manaMul: manaCostMul(save, B), title: run().runSkillOfferTitle ?? null,
+      B, ...look(), options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, manaMul: manaCostMul(save, B), maxMana: run().hero.maxMana, title: run().runSkillOfferTitle ?? null,
       onChoose: (id) => {
         run().runSkillOfferTitle = null;
         combat.chooseRunSkill(id);

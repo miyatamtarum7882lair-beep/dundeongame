@@ -14,6 +14,8 @@ import { centerOf } from './gridMath.js';
 import { EAST_BUILDERS } from './eastTerrains.js';
 import { ACADEMY_BUILDERS } from './academyTerrains.js';
 import { LAGOON_BUILDERS } from './lagoonTerrains.js';
+import { buildArcade } from './arcadeTerrain.js';
+import { buildRooftop } from './rooftopTerrain.js';
 import { TILE, DECO } from './tiles.js';
 import { tools, tryEdit, pruneFrom } from './terrainKit.js';
 
@@ -465,7 +467,7 @@ function buildCasino({ w, h, tiles, deco, rnd, ri, T, layout }) {
   return { rooms, start, info: { casinoLayout: kind } };
 }
 
-const BUILDERS = { plaza: buildPlaza, club: buildClub, rain: buildRain, tavern: buildTavern, slum: buildSlum, casino: buildCasino, ...EAST_BUILDERS, ...ACADEMY_BUILDERS, ...LAGOON_BUILDERS };   // 2026-12-15：東洋の町の街区（eastTerrains.js）
+const BUILDERS = { plaza: buildPlaza, club: buildClub, rain: buildRain, tavern: buildTavern, slum: buildSlum, arcade: buildArcade, rooftop: buildRooftop, casino: buildCasino, ...EAST_BUILDERS, ...ACADEMY_BUILDERS, ...LAGOON_BUILDERS };   // 2026-12-15：東洋の町の街区（eastTerrains.js）
 
 /**
  * 街区を作る（壁で埋めてから掘る）。つながっていない床は壁に戻す

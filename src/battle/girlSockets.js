@@ -61,9 +61,10 @@ export function socketEffects(p, speciesId) {
 
 /**
  * 拾った力を、枠に宿す。{ slot, entry, upgraded, replaced }（宿らなければ null）
+ *   keep：空いた枠にだけ宿す（負けて全部を渡すとき。上書きすると、だれに負けても最後の 3 つになる）
  * @param {{ kind: 'node'|'skill'|'rare', id: string, name: string }} src
  */
-export function socketTake(p, speciesId, src, maxLv = 3) {
+export function socketTake(p, speciesId, src, maxLv = 3, { keep = false } = {}) {
   if (!p || !speciesId || !src?.id) return null;
   p.girlSockets ??= {};
   const list = (p.girlSockets[speciesId] ??= [null, null, null]);
@@ -75,6 +76,7 @@ export function socketTake(p, speciesId, src, maxLv = 3) {
     return { slot: same, entry: list[same], upgraded: true };
   }
   let slot = !list[want] ? want : list.findIndex((s) => !s);
+  if (slot < 0 && keep) return null;
   const replaced = slot < 0 ? list[want] : null;
   if (slot < 0) slot = want;
   list[slot] = { kind: src.kind, id: src.id, name: src.name, lv: 1 };

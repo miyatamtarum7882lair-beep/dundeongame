@@ -202,7 +202,7 @@ export const enterMotionMethods = {
       }
       g.globalAlpha *= p.a;
       g.translate(at.x, at.y + p.sink * BODY * at.s);
-      g.scale(at.s * p.sx, at.s * p.sy);
+      g.scale(at.s * (v.rigid ? 1 : p.sx), at.s * (v.rigid ? 1 : p.sy));   // 横向きの体は、伸び縮みさせない（ui/spriteActor.js の rigid）
       g.translate(-q.x, -q.y);
       this.drawUnitBody(g, d, v, exp, time);
       if (p.glow > 0.02) {
@@ -230,7 +230,7 @@ export const enterMotionMethods = {
     const es = 1 - (1 - e) * (1 - e);
     g.save();
     g.globalAlpha *= e * fade;
-    g.translate(q.x, q.y); g.scale(q.s * (0.08 + 0.92 * es), q.s * (1 + 0.3 * (1 - es))); g.translate(-q.x, -q.y - 26 * (1 - es));
+    g.translate(q.x, q.y); g.scale(q.s * (v.rigid ? 1 : 0.08 + 0.92 * es), q.s * (v.rigid ? 1 : 1 + 0.3 * (1 - es))); g.translate(-q.x, -q.y - 26 * (1 - es));
     this.drawUnitBody(g, d, v, exp, time);
     if (e < 1) {   // 結ばれるまでは、光をまとう（足し合わせで、白っぽく光る）
       g.globalCompositeOperation = 'lighter';

@@ -5,7 +5,8 @@ import { selectedWeapon } from './weapons.js';
 
 import { restoreHeroWeb } from './heroNodes.js';
 
-export const SAVE_VERSION = 22;   // v22：夢の地図・取り戻しの蜜・命中でたまる必殺・階のスキル選択
+export const SAVE_VERSION = 23;   // v23（2026-12-31）：エロ仲間のしくみの削除（core/storage.js の dropLewdAllies）
+// v22：夢の地図・取り戻しの蜜・命中でたまる必殺・階のスキル選択
 // v17（2026-11-28）：敵のスキルウェブの周回。1 周目の上限を超えて貯まっていた点は、上限までにそろえる（core/storage.js）
 // v16 まで：   // v16（2026-11-27）：アイテム・スキル・レリック・レアスキルの作り直し、盗品のクエストの削除（core/storage.js の fitReworkedRun）
 
@@ -107,7 +108,6 @@ export const saveSchema = {
     awakened: {},      // 目覚めた敵の力 ID → true（元の data/awakenings.js は消えた。古いセーブとの互換のために残す）
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
     // 同行する仲間（2026-12-03。battle/combatCompanion.js）：join 次の冒険に連れていく・lost さらわれて戻らなかった（もう、いない）・purifyReady 僧侶ちゃんのお祈り
-    lewdAllies: {},   // エロ味方（2026-12-10。data/lewdAllies.js。子の ID → { met, join, runs, teases, web }）
     companions: { priest: { join: false, lost: false, purifyReady: true, kegare: 0 }, mage: { join: false, lost: false, kegare: 0 }, monk: { join: false, lost: false, kegare: 0 } },   // monk：武闘家ちゃん（2026-12-04）   // kegare：穢れ（0〜100）
     selectedWeapon: 'sword',   // v15 次の冒険に持っていく武器（data/weapons.js。剣のほかは拠点の強化で開放）
     tacticWeights: {
@@ -130,6 +130,7 @@ export const saveSchema = {
     seed: 0, dungeon: 1, floor: 1, floorState: {}, gold: 0,
     earnedRp: 0,        // 結果に出す、今回の冒険の獲得分
     stageId: 'dungeon',     // ステージ（data/stages.js）。拠点で選ぶ
+    castleCast: null,       // 淫魔城に来ている子と、地図ごとの顔ぶれ（battle/castleCall.js の castlePlan）
     kills: 0,               // この冒険で倒した敵の数（何体かごとに、技能を選べる）
     honeyTaken: false,      // 持ち込み・入手で 1 回。使ったり盗まれたりしても次の冒険まで補充しない
     runSkills: {},          // この冒険だけの技能（data/runSkills.js の ID → 取った回数）

@@ -5,6 +5,7 @@
 //   PROOF_WATCH=1 のときだけ見張る：Chrome を開いたまま、絵を直しては撮る、をくり返すとき（ページは、開き直すまで変わらない。2026-12-28）
 //   使い方：node tools/proof/viteServer.mjs <port>
 //   PROOF_SPRITES=フォルダ のとき、そこにあるドット絵のシートを、いまの絵のかわりに出す（組み込む前の絵を、ゲームの中で見る。2026-12-30）
+//   PROOF_ROOT=フォルダ のとき、そのフォルダの src で動かす（2026-12-31。直す前の写しと、同じ道具で比べる。写しの中には、何も書かない）
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
@@ -19,7 +20,10 @@ const swap = { name: 'trial-sprites', configureServer(s) {
     res.end(fs.readFileSync(file));
   });
 } };
+const other = process.env.PROOF_ROOT && path.resolve(process.env.PROOF_ROOT);
+const names = (dir) => { try { return fs.readdirSync(path.join(other, 'public', 'assets', dir)); } catch { return []; } };
 const server = await createServer({
+  ...(other ? { root: other, configFile: false, base: './', cacheDir: path.resolve('node_modules/.vite-other'), define: { __AUDIO_FILES__: JSON.stringify({ se: names('se'), bgm: names('bgm') }), __PORTRAIT_FILES__: 'null' } } : {}),
   plugins: trial ? [swap] : [],
   server: { port, strictPort: true, hmr: false, watch: process.env.PROOF_WATCH ? undefined : null },
   clearScreen: false,

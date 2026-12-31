@@ -10,5 +10,6 @@ export const EAST_LOOKS = {
   apothecary: { ...TOWN, mud: '58,44,32', puddle: 0.3, streetPuddle: 0.014, okDeco: [DECO.ROAD, DECO.LANE] },
   sakura: { ...TOWN, mud: '56,44,36', puddle: 0.3, streetPuddle: 0.008, sheen: '255,212,228', okDeco: [DECO.PETALS] },
   pavilion: { ...TOWN, puddle: 0.4, streetPuddle: 0.01, okDeco: [DECO.PAVE] },
-  inn: { ...TOWN, shaft: 1, shaftPer: 60, shaftTop: 1.6, beam: '206,220,255', okDeco: [DECO.GRAVEL] }
+  inn: { ...TOWN, shaft: 1, shaftPer: 60, shaftTop: 1.6, beam: '206,220,255', okDeco: [DECO.GRAVEL] },
+  bamboo: { ...TOWN, underPuddle: 0, shaft: 0.85, shaftTop: 1.8, beam: '206,232,255', dust: 22, glades: true, okDeco: [DECO.GROVE, DECO.SANDO] }   // 竹林の小道（2026-12-31）：林の広場（glades）に、竹のすき間からもれる月の光
 };

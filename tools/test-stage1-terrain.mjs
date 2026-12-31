@@ -12,7 +12,7 @@ const walkable = (g) => (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.ti
 const count = (g, d) => g.deco.reduce((n, v) => n + (v === d ? 1 : 0), 0);
 
 // ---- どの地形も：入口から階段・敵の場所まで行ける ----
-for (const t of ['stone', 'prison', 'bath', 'library']) {
+for (const t of ['stone', 'prison', 'bath', 'library', 'aqueduct', 'fungus']) {
   for (let seed = 1; seed <= 12; seed++) {
     const g = generateFloor(seed * 7717, 2, B, {}, {}, null, 'dungeon', null, { terrain: t });
     assert.equal(g.terrain, t);

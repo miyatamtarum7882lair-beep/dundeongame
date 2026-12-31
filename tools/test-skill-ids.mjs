@@ -6,6 +6,7 @@
 //   ・企み（呼ぶ・相談）のあいだは、攻める札を出さない
 //   ・前のセーブの、技の記録の名前がそろう
 import assert from 'node:assert/strict';
+import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
@@ -46,8 +47,9 @@ function setup() {
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1e6, maxMp: 1e6 });
   const exp = new Exploration(B, save);
   exp.startFloor(1);
+  plainFloor(exp);
   const m = exp.map, w = 31;
-  Object.assign(m, { columns: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null, w, h: w });
+  Object.assign(m, { columns: null, posts: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null, w, h: w });
   for (const k of ['tiles', 'deco', 'explored', 'visible', 'edge']) m[k] = new Uint8Array(w * w);
   m.deco.fill(DECO.NONE ?? 0);
   for (let y = 1; y < w - 1; y++) for (let x = 1; x < w - 1; x++) m.tiles[y * w + x] = TILE.FLOOR;

@@ -86,7 +86,7 @@ export const liftMech = {
       if (st.stage >= 3 && !st.trapped) {
         st.trapped = true;
         nodes = spillNodes(this, e, C.trapNodes ?? 1);
-        if (nodes) log(this, `胸でトラップ：ウェブのノードも ${nodes} つ、床に飛んだ（拾われると戻らない）`);
+        if (nodes) log(this, `胸でトラップ：ウェブのノードも ${nodes} つ、床に飛んだ（拾われると、拠点まで戻らない）`);
       }
       hud(this, KEY, 'bounce', { color: st.color, which: w, n: st.n, stage: st.stage, part, made, node: nodes > 0, left: st.left, up: st.stage > stage0 });
       this.emit('se', { id: part === 'chest' ? 'liftPoyon' : 'liftPon', gain: 0.8 + 0.07 * st.stage });

@@ -29,7 +29,7 @@ function setup() {
   const L = layoutFor('hero');
   const rares = L.nodes.filter((n) => n.kind === 'rare');
   assert.equal(rares.length, RARE_IDS.length);
-  for (const n of rares) assert.equal(n.ring, 4);
+  for (const n of rares) assert.equal(n.ring, 6);
   assert.equal(layoutFor('kissDevil').nodes.filter((n) => n.kind === 'rare').length, 0, '女の子のウェブには無い');
 }
 {

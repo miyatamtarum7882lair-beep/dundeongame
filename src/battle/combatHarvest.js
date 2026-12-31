@@ -126,9 +126,9 @@ export const harvestMethods = {
     const p = this.p;
     if (!(amt > 0)) return 0;
     if (kind === 'mana') {
-      amt = this.loseMana(amt);
+      amt = this.loseMana(amt, u);
       if (!amt) return 0;
-      this.ledgerStat?.('魔力', amt, '', u);
+      this.ledgerStat?.('魔力', amt, '', u, { back: true });
     }
     else if (kind === 'resist') {
       // 2026-12-13：搾る量を、大・中・小のくじで（演出も大・中・小）。見せる値は HUD と同じ（防具・技能の分も入れた耐性）

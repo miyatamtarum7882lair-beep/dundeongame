@@ -6,7 +6,6 @@ globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem
 const { B } = await import('../src/data/balance.js');
 const { createDefaultSave } = await import('../src/data/saveSchema.js');
 const { STAGES, FINAL_STAGE_ID } = await import('../src/data/stages.js');
-const { LEWD_ALLIES } = await import('../src/data/lewdAllies.js');
 const { refillTargets } = await import('../src/battle/refill.js');
 const { createBaseActions } = await import('../src/ui/baseActions.js');
 
@@ -22,7 +21,7 @@ function setup() {
     B, save, clock, later: (sec, fn) => s.timers.push({ sec, fn }), audio: { playSE: (id) => s.se.push(id) }, floatLog: { push: (l) => s.log.push(l.text) }, exploration, combat, dock: () => s.dock,
     loadEnemyPortrait: async () => null, openCharmEditor: (id, done) => { s.went.push(['openCharmEditor', id]); s.done = done; }, refreshBaseHero: () => { s.refreshed++; }, rackCompare: () => null,
     heroLevelInfo: () => s.level, drinkLevelPotion: go('drinkLevelPotion'), wipeDebuffsAtBase: go('wipeDebuffsAtBase'), openMenu: go('openMenu'), openStatus: go('openStatus'), showTitleScreen: go('showTitleScreen'),
-    startStageWithConfirm: (st) => s.went.push(['startStageWithConfirm', st.id]), openCompanionTalkAt: go('openCompanionTalkAt'), openLewdAllyTalkAt: go('openLewdAllyTalkAt'),
+    startStageWithConfirm: (st) => s.went.push(['startStageWithConfirm', st.id]), openCompanionTalkAt: go('openCompanionTalkAt'),
     openGuide: go('openGuide'), openDebugArmory: go('openDebugArmory'), startFxLab: go('startFxLab')
   });
   return Object.assign(s, api, { clock, exploration, combat });
@@ -61,9 +60,8 @@ for (const [kind, want] of [
 {
   const s = setup();
   s.interact({ kind: 'buddy', speciesId: 'mage' });
-  s.interact(prop('allyNook', { id: 'loverAlly' }));
   s.baseDockAction('buddy', 'priest');
-  assert.deepEqual(s.went, [['openCompanionTalkAt', 'mage'], ['openLewdAllyTalkAt', 'loverAlly'], ['openCompanionTalkAt', 'priest']]);
+  assert.deepEqual(s.went, [['openCompanionTalkAt', 'mage'], ['openCompanionTalkAt', 'priest']]);
   // 稽古：武闘家ちゃんが拠点にいれば、その子と
   s.went.length = 0;
   s.exploration.units = [{ kind: 'buddy', speciesId: 'monk', name: '武闘家ちゃん' }];
@@ -131,12 +129,10 @@ for (const [kind, want] of [
 // 7. 帯に出す様子
 {
   const s = setup();
-  const ally = Object.keys(LEWD_ALLIES)[0];
   const p = s.save.persistent;
-  s.exploration.units = [{ kind: 'buddy', speciesId: 'mage', name: '魔法使いちゃん' }, { kind: 'buddy', speciesId: ally, name: LEWD_ALLIES[ally].name }, { ...prop('memento', { id: 'priest' }), name: '空いた場所' }, prop('mirror')];
+  s.exploration.units = [{ kind: 'buddy', speciesId: 'mage', name: '魔法使いちゃん' }, { kind: 'buddy', speciesId: 'monk', name: '武闘家ちゃん' }, { ...prop('memento', { id: 'priest' }), name: '空いた場所' }, prop('mirror')];
   let d = s.baseDockState();
-  assert.deepEqual([d.room, d.buddies.map((b) => b.id), d.extras, d.retry, d.level], ['camp', ['mage', ally], [{ kind: 'memento', id: 'priest', name: '空いた場所' }], null, null]);
-  assert.deepEqual(d.buddies.map((b) => b.color), [null, LEWD_ALLIES[ally].color ?? null]);
+  assert.deepEqual([d.room, d.buddies.map((b) => b.id), d.extras, d.retry, d.level], ['camp', ['mage', 'monk'], [{ kind: 'memento', id: 'priest', name: '空いた場所' }], null, null]);
   // さっきのステージへ：開いているときだけ
   p.lastStageId = 'dungeon';
   assert.equal(s.baseDockState().retry?.id, 'dungeon');

@@ -15,10 +15,11 @@ import { SUMMON_TABLE, SUMMON_NUMS_OVERRIDE, SUMMON_SIG_SETUP, SUMMON_PULL, SUMM
 import { EAST_TABLE, EAST_NUMS_OVERRIDE, EAST_GIRL_CFG } from './eastGirls.js';
 import { ACADEMY_TABLE, ACADEMY_NUMS_OVERRIDE, ACADEMY_GIRL_CFG } from './academyGirls.js';
 import { LAGOON_TABLE, LAGOON_NUMS_OVERRIDE, LAGOON_SIG_SETUP, LAGOON_GIRL_CFG } from './lagoonGirls.js';
+import { FOUR_TABLE, FOUR_NUMS_OVERRIDE, FOUR_SIG_SETUP, FOUR_GIRL_CFG } from './fourGirls.js';
 import { sigDefOf, defOf, numsOf } from './girlSkillKit.js';
 
 export const STAGE5_POWER = 2.2;
-const P = (x) => Math.round(x * STAGE5_POWER * 1000) / 1000;
+const mulBy = (power) => (x) => Math.round(x * power * 1000) / 1000;
 
 export const STAGE5_TABLE = {
   // 1 女王さまサキュバス：命令に従わせ、従っても破っても証を刻む
@@ -443,9 +444,6 @@ export const STAGE5_SPILL_BINDS = {
   psPenance: { line: 'お名前を呼びましょう。……ひとりずつ、その子の分だけ' }
 };
 
-// ---- 技の定義（skills.js に足す） ----
-const sigDef = sigDefOf(P);
-
 // ---- 技の数値（balance の skills に足す） ----
 // 表の型のままでは合わない技の数値（遠くから届く技・吸うより仕掛ける技）
 const NUMS_OVERRIDE = {
@@ -495,17 +493,19 @@ const NUMS_OVERRIDE = {
 
 // 召喚の子 7 人（2026-12-12。data/summonGirls.js）も、同じ表の書き方で作る。STAGE5_TABLE は最後のステージの 23 人のまま
 // 東洋の町の子 6 人（2026-12-15。data/eastGirls.js）も
-// サキュバス学園の子（2026-12-18。data/academyGirls.js）も・水の都の子（2026-12-30。data/lagoonGirls.js）も
-export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE, ...EAST_TABLE, ...ACADEMY_TABLE, ...LAGOON_TABLE };
-Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE, EAST_NUMS_OVERRIDE, ACADEMY_NUMS_OVERRIDE, LAGOON_NUMS_OVERRIDE);
+// サキュバス学園の子（2026-12-18。data/academyGirls.js）も・水の都の子（2026-12-30。data/lagoonGirls.js）も・もとは仲間だった 4 人（2026-12-31。data/fourGirls.js）も
+export const GIRL5_TABLE = { ...STAGE5_TABLE, ...SUMMON_TABLE, ...EAST_TABLE, ...ACADEMY_TABLE, ...LAGOON_TABLE, ...FOUR_TABLE };
+Object.assign(NUMS_OVERRIDE, SUMMON_NUMS_OVERRIDE, EAST_NUMS_OVERRIDE, ACADEMY_NUMS_OVERRIDE, LAGOON_NUMS_OVERRIDE, FOUR_NUMS_OVERRIDE);
 
 export const STAGE5_SKILL_DEFS = {};
 export const STAGE5_SKILL_NUMS = {};
 for (const g of Object.values(GIRL5_TABLE)) {
+  const P = mulBy(g.power ?? STAGE5_POWER), sigDef = sigDefOf(P);   // power：ほかのステージに出る子の強さ（2026-12-31。屋敷・繁華街の子）
   for (const [id, , attr, kind] of g.skills) {
     STAGE5_SKILL_DEFS[id] = kind === 'sig' ? sigDef(attr, g.sig) : defOf(kind, attr);
     if (kind === 'sig' && SUMMON_SIG_SETUP[id]) Object.assign(STAGE5_SKILL_DEFS[id].setup, SUMMON_SIG_SETUP[id]);
-    if (kind === 'sig' && LAGOON_SIG_SETUP[id]) Object.assign(STAGE5_SKILL_DEFS[id].setup, LAGOON_SIG_SETUP[id], { mpRate: P(LAGOON_SIG_SETUP[id].mpRate) });
+    const kit = kind === 'sig' && (LAGOON_SIG_SETUP[id] ?? FOUR_SIG_SETUP[id]);
+    if (kit) Object.assign(STAGE5_SKILL_DEFS[id].setup, kit, { mpRate: P(kit.mpRate) });
     const n = { ...numsOf(kind), ...(NUMS_OVERRIDE[id] ?? {}) };
     STAGE5_SKILL_NUMS[id] = { ...n, ...(n.mpRate != null ? { mpRate: P(n.mpRate) } : {}), ...(n.expRate != null ? { expRate: P(n.expRate) } : {}) };
   }
@@ -553,4 +553,4 @@ export const STAGE5_GIRL_CFG = {
   violetHorn: { body: { bust: true }, kit: {} },
   pinkSaint: { body: { bust: true, hip: true, bounce: 'front' }, kit: { phase: [0.7, 0.35], blessMp: 0.1 } }
 };
-Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG, ACADEMY_GIRL_CFG, LAGOON_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）
+Object.assign(STAGE5_GIRL_CFG, SUMMON_GIRL_CFG, EAST_GIRL_CFG, ACADEMY_GIRL_CFG, LAGOON_GIRL_CFG, FOUR_GIRL_CFG);   // 召喚の子（2026-12-12）・東洋の町の子（2026-12-15）

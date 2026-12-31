@@ -54,11 +54,16 @@ function setup() {
   const t = setup();
   assert.equal(t.tryBreath(), true);
   assert.deepEqual([t.s.breaths, t.s.log.length], [1, 0]);
-  // 何も言わずに使えない：題名・時間が止まっている・拠点・回想・まだ覚えていない
+  // 何も言わずに使えない：題名・時間が止まっている・拠点・回想
   for (const [name, on, off] of [
     ['題名', () => { t.s.title = true; }, () => { t.s.title = false; }], ['停止中', () => t.clock.pause('x'), () => t.clock.resume('x')], ['拠点', () => { t.s.base = true; }, () => { t.s.base = false; }],
-    ['回想', () => { t.s.recap = true; }, () => { t.s.recap = false; }], ['未習得', () => { t.combat.breathKnown = () => false; }, () => { t.combat.breathKnown = () => true; }]
+    ['回想', () => { t.s.recap = true; }, () => { t.s.recap = false; }]
   ]) { on(); assert.equal(t.tryBreath(), false, name); assert.equal(t.s.log.length, 0, `${name}：知らせは出さない`); off(); }
+  // 失っている（2026-12-31：前は、キーを押しても、何も出なかった）
+  t.combat.breathKnown = () => false; t.combat.breathBlocked = () => '深呼吸を失っている';
+  assert.equal(t.tryBreath(), false);
+  assert.equal(t.s.log.pop(), '深呼吸を失っている');
+  t.combat.breathKnown = () => true;
   // 理由を出して使えない：自分の番でない
   for (const [name, on, off] of [
     ['歩けない', () => { t.s.explore = false; }, () => { t.s.explore = true; }], ['動けない', () => { t.s.act = false; }, () => { t.s.act = true; }], ['攻撃の準備', () => { t.s.aim = true; }, () => { t.s.aim = false; }],

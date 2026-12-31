@@ -6,6 +6,7 @@ export default {
     4: ['Cm9 | Abmaj7 | Dm7b5 | G7b9 | Cm9 | F13 | Abmaj7 Db7 | G7sus4 G7', 'G4:3 Ab4 G4:2 Eb4:2 | C5:3 Bb4 G4:4 | F5:3 Eb5 D5:2 C5:2 | B4:2 D5 F5 Ab5:4 | G5:3 Ab5 G5:2 Eb5:2 | D5:3 Eb5 D5:2 A4:2 | C5:2 Eb5:2 F5:2 B4:2 | C5:4 B4:2 D5:2']
   },
   main: 'plaza',
+  like: { arcade: 'plaza', rooftop: 'rain' },   // 曲を借りるマップ（2026-12-31）：アーケード通りは広場の曲・屋上は雨の街の曲
   maps: {
     // 広場：サックスと歩くウッドベース。夜の街の、まん中
     plaza: {

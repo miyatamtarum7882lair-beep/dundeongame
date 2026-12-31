@@ -2,7 +2,7 @@
 // ステージ 4「夢見の屋敷」の部屋づくり（2026-12-01。data/mansionRooms.js）。generate.js から、部屋と通路を掘ったあとに呼ぶ
 //   部屋ごとに種類を決め（棟の重み）、種類ごとの置き物を置く。どれも、ほかの床がつながらなくなるなら、その置き物はやめる（tryRoom）
 //   kindMap：マスごとの部屋の番号（MANSION_ROOMS の index + 1。0 は廊下）。床の色と、部屋のしくみに使う
-import { tryRoom } from './dungeonTerrains.js';
+import { mouthBehind, tryRoom } from './dungeonTerrains.js';
 import { MANSION_WINGS, MANSION_ROOM_BY_ID, MANSION_MIX } from '../data/mansionRooms.js';
 import { centerOf } from './gridMath.js';
 import { FURNISH } from './mansionFurnish.js';
@@ -33,10 +33,12 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   const others = list.filter((r) => r !== startRoom);
   const big = [...others].sort((a, b) => b.w * b.h - a.w * a.h);
   const mustRoom = big[0] ?? null;
+  // 空の下の階（庭園・狐の社）：始まりの場所も、同じ庭の続き。置き物と高低は無し（plain。2026-12-31。前は、庭のまん中に、客室のじゅうたんとベッドがあった）
+  const court = Boolean(MANSION_ROOM_BY_ID[theme]?.openAir);
   // 顔の部屋を先に決める（上限を数えるため）
   for (const r of [mustRoom, ...list.filter((q) => q !== mustRoom)].filter(Boolean)) {
     let kind;
-    if (r === startRoom) kind = wing === 'front' && !theme ? 'hall' : 'guest';
+    if (r === startRoom) kind = court ? theme : wing === 'front' && !theme ? 'hall' : 'guest';
     else if (theme && MANSION_ROOM_BY_ID[theme]) kind = theme;
     else if (r === mustRoom) kind = W.must;
     else {
@@ -48,7 +50,7 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
       kind = Object.keys(table).length ? pickWeighted(table, rnd) : 'guest';
     }
     r.mansionKind = kind;
-    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, structure: r.structure ?? null, shape: r.shape ?? 'rect' });
+    out.push({ x: r.x, y: r.y, w: r.w, h: r.h, kind, structure: r.structure ?? null, shape: r.shape ?? 'rect', plain: court && r === startRoom });
   }
   // 部屋の番号を、マスに（大きい部屋から。重なった所は、あとの部屋）
   for (const r of out) {
@@ -68,17 +70,17 @@ export function buildMansion({ w, h, tiles, deco, rooms, start, rnd, wing, last 
   for (const r of out) {
     const c = centerOf(r);
     const free = (x, y) => tiles[y * w + x] !== TILE.WALL && !(x === start.x && y === start.y) && !reserved?.[y * w + x];
-    FURNISH[r.kind]?.({ r, c, free, w, h, tiles, deco, rnd, S, seat: Boolean(last) && r === mustRoom });   // seat：玉座の間
+    if (!r.plain) FURNISH[r.kind]?.({ r, c, free, w, h, tiles, deco, rnd, S, seat: Boolean(last) && r === mustRoom });   // seat：玉座の間
   }
-  // 主の間（最後の階）：いちばん大きな部屋の奥（上の辺の真ん中）が、玉座
+  // 主の間（最後の階）：いちばん大きな部屋の奥（上の辺の真ん中）が、玉座。うしろに通路の口がある階は、1 マス手前（2026-12-31。前は、3 階に 1 階で、玉座が口をふさいで、通路が行き止まりだった）
   if (last && mustRoom) {
     const c = centerOf(mustRoom);
-    for (let y = mustRoom.y + 1; y < mustRoom.y + mustRoom.h && !throne; y++) if (tiles[y * w + c.x] !== TILE.WALL) throne = { x: c.x, y };
+    for (let y = mustRoom.y + (mouthBehind(mustRoom, w, tiles, c.x) ? 2 : 1); y < mustRoom.y + mustRoom.h && !throne; y++) if (tiles[y * w + c.x] !== TILE.WALL) throne = { x: c.x, y };
     mustRoom.throne = true;
   }
   // 鳥居は 2 つで 1 組：社が 1 つだけなら、もう 1 つは、ほかの部屋の真ん中に
   if (S.torii.length === 1) {
-    const far = out.filter((r) => r.kind !== 'shrine').sort((a, b) => Math.abs(centerOf(b).x - S.torii[0].x) + Math.abs(centerOf(b).y - S.torii[0].y) - Math.abs(centerOf(a).x - S.torii[0].x) - Math.abs(centerOf(a).y - S.torii[0].y))[0];
+    const far = out.filter((r) => r.kind !== 'shrine' || r.plain).sort((a, b) => Math.abs(centerOf(b).x - S.torii[0].x) + Math.abs(centerOf(b).y - S.torii[0].y) - Math.abs(centerOf(a).x - S.torii[0].x) - Math.abs(centerOf(a).y - S.torii[0].y))[0];
     const c = far ? centerOf(far) : null;
     if (c && tiles[c.y * w + c.x] !== TILE.WALL && deco[c.y * w + c.x] === DECO.NONE) { deco[c.y * w + c.x] = DECO.TORII; S.torii.push(c); }
   }
@@ -115,7 +117,7 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
   const notStart = (x, y) => !(x === start.x && y === start.y);
   for (const r of rooms) {
     const c = centerOf(r);
-    if (r.structure) continue;   // 2026-12-03：大きな立体構造のある部屋には、回廊・高台を足さない
+    if (r.structure || r.plain) continue;   // 2026-12-03：大きな立体構造のある部屋には、回廊・高台を足さない
     if (r.shape && r.shape !== 'rect') continue;   // 2026-12-03：丸・八角・十字・L 字の部屋にも足さない（四角を前提にした作り）
     if (['ballroom', 'chapel', 'portrait'].includes(r.kind) && r.w >= 9 && r.h >= 8) {
       // 回廊：北の 2 列。その下の列に手すり（両端は階段）
@@ -159,8 +161,11 @@ function addElevation({ w, h, tiles, deco, rooms, start }) {
       // 高台から廊下（部屋の外の床）へ出るところも、石段
       for (let y = r.y; y < yb; y++) for (let x = r.x; x < r.x + r.w; x++) {
         if (!floor(x, y) || deco[y * w + x] !== DECO.NONE) continue;
-        const out = [[x - 1, y], [x + 1, y], [x, y - 1]].some(([nx, ny]) => floor(nx, ny) && (nx < r.x || nx >= r.x + r.w || ny < r.y));
-        if (out) deco[y * w + x] = DECO.STEPS;
+        const outs = [[x - 1, y], [x + 1, y], [x, y - 1]].filter(([nx, ny]) => floor(nx, ny) && (nx < r.x || nx >= r.x + r.w || ny < r.y));
+        if (!outs.length) continue;
+        deco[y * w + x] = DECO.STEPS;
+        // 石段を上がった先の植え込みは、花の床に（2026-12-31。廊下からの石段の半分ほどが、植え込みに突きあたっていた）
+        for (const [nx, ny] of outs) { const k = (2 * y - ny) * w + 2 * x - nx; if (deco[k] === DECO.HEDGE) { tiles[k] = TILE.FLOOR; deco[k] = DECO.BLOOM; } }
       }
       openTerrace({ w, tiles, deco, r, yb, sx, floor });
     } else if (r.kind === 'bath' && r.w >= 7 && r.h >= 7) {

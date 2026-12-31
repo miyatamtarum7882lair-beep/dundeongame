@@ -5,11 +5,11 @@
 //   画面遷移（showBaseCamp・enterStage・題名へ）は src/app のまま。ここからは、受け取った関数で呼ぶ
 //   テスト：tools/test-base-actions.mjs
 import { baseNoticeOf, baseTodo } from '../battle/baseTodo.js';
+import { castleHeads } from '../battle/castleCall.js';
 import { refillItems, refillTargets } from '../battle/refill.js';
 import { TIPS_OFF } from '../core/debugFlag.js';
 import { scheduleSave } from '../core/storage.js';
 import { COMPANION_IDS, COMPANIONS } from '../data/companions.js';
-import { LEWD_ALLIES } from '../data/lewdAllies.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { STAGES_BY_ID, stageUnlocked, finalGate } from '../data/stages.js';
 import { dockStages } from './baseDock.js';
@@ -25,11 +25,11 @@ import { openWebMap } from './webMapView.js';
 /**
  * @param {object} o src/app の部品と、src/app の画面を開く関数
  *   later(秒, 関数)：ゲームの時計で、あとで呼ぶ。dock()：用事の帯（ui/baseDock.js）。rackCompare(武器の ID)：持ち替えたときの差の表
- *   openMenu・openStatus・showTitleScreen・startStageWithConfirm・openCompanionTalkAt・openLewdAllyTalkAt・openGuideCat・openDebugArmory・startFxLab
+ *   openMenu・openStatus・showTitleScreen・startStageWithConfirm・openCompanionTalkAt・openGuideCat・openDebugArmory・startFxLab
  */
 export function createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
-  heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
+  heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt,
   openGuide, openDebugArmory, startFxLab, preloadGallery = null
 }) {
   // 拠点の画面（武器の棚・デバッグ）を開いている間は、時間を止める（主人公が歩かない）
@@ -116,13 +116,11 @@ export function createBaseActions({
     if (u.kind === 'statue') {
       audio.playSE('heartPop');
       // チャームポイントを設定した子は、図鑑ページ（そこから設定し直せる）。まだの子は、キャラ設定
-      //   エロ味方（2026-12-11）は図鑑が無いので、いつもキャラ設定
-      if (!LEWD_ALLIES[u.speciesId] && hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
+      if (hasCharmSetup(save.persistent, u.speciesId)) openBaseOverlay('codex', (done) => openStatueCodex(u.speciesId, done));
       else openBaseOverlay('charm', (done) => openCharmEditor(u.speciesId, done));
       return;
     }
     if (u.kind === 'buddy') { openCompanionTalkAt(u.speciesId); return; }   // 僧侶ちゃん・魔法使いちゃん（2026-12-03）
-    if (u.prop?.kind === 'allyNook') { openLewdAllyTalkAt(u.prop.id); return; }   // エロ味方の家具（2026-12-11）：その子と話す
     if (u.prop?.kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: u.prop.id, playSE: (x) => audio.playSE(x), onClose: done })); return; }   // 空いた場所（2026-12-04）
     runBaseProp(u.prop);
   }
@@ -200,13 +198,14 @@ export function createBaseActions({
     const p = save.persistent;
     if (room === 'camp') {
       for (const u of exploration.units) {
-        if (u.kind === 'buddy') buddies.push({ id: u.speciesId, name: u.name, notice: baseNoticeOf(todo, u), color: LEWD_ALLIES[u.speciesId]?.color ?? null });
+        if (u.kind === 'buddy') buddies.push({ id: u.speciesId, name: u.name, notice: baseNoticeOf(todo, u) });
         else if (u.prop?.kind === 'memento') extras.push({ kind: 'memento', id: u.prop.id, name: u.name });
       }
     } else {
-      for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null, color: null });
+      for (const id of COMPANION_IDS) if (p.companions?.[id] && !p.companions[id].lost) buddies.push({ id, name: COMPANIONS[id].name, notice: null });
     }
-    const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0, finalGate(p));
+    const heads = castleHeads(p, B);   // 淫魔城に来る子（ウェブの育った順。2026-12-31）
+    const stages = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears?.[id] ?? 0) > 0, finalGate(p), { brothel: heads.length ? `♛ ${heads.join('・')}` : '' });
     const retry = stages.find((s) => s.id === p.lastStageId && s.open) ?? null;   // 2026-12-19：さっきのステージへ、もう一度
     const lv = heroLevelInfo();
     const first = !TIPS_OFF && p.runCount === 0 && !save.settings.dockAll;   // はじめての冒険の前：要る用事だけ（2026-12-28）

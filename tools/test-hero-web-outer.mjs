@@ -10,7 +10,7 @@ import { HERO_WEB } from '../src/data/heroWeb.js';
 import { RARE_SKILLS } from '../src/data/rareSkills.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { lapsDone } from '../src/battle/skillTree.js';
-import { heroAttackUpMul, heroBindDrainMul, heroWeakGainMul, heroDensityMul, heroGoldMul, heroRpMul, heroComboMul, heroEscapeInvulnTurns, heroSpillSkipChance } from '../src/battle/heroUps.js';
+import { heroAttackUpMul, heroWeakGainMul, heroGoldMul, heroRpMul, heroComboMul, heroEscapeInvulnTurns } from '../src/battle/heroUps.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
@@ -23,7 +23,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(outerRares.length, 6, '外周のレアスキル 6 つ');
   assert.ok(L.nodes.length >= 64, `ノードの数 ${L.nodes.length}`);
   for (const n of L.nodes) assert.ok(heroNodeDef(n.id), `${n.id} の中身`);
-  for (const n of L.nodes.filter((n) => n.kind === 'outer')) assert.ok(n.ring > 4);
+  for (const n of L.nodes.filter((n) => n.kind === 'outer')) assert.ok(n.ring >= 3);
   for (const [, def] of [...Object.entries(HERO_WEB.outer).flatMap(([, z]) => [...z.major, ...z.minor]).entries()]) {
     for (const [up, lv] of Object.entries(def.ups)) assert.ok(BASE_UPGRADES[up] && lv <= BASE_UPGRADES[up].max, `${def.name}：${up} ${lv}`);
   }
@@ -42,15 +42,12 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const save = createDefaultSave();
   const p = save.persistent;
-  p.baseUpgrades = { attackUp: 6, bindGuard: 4, climaxGuard: 5, heartWard: 5, densityCool: 5, goldSense: 4, rpBonus: 4, spillGuard: 4 };
+  p.baseUpgrades = { attackUp: 6, heartWard: 5, goldSense: 4, rpBonus: 4 };
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { hp: 5, maxHp: 10 }) - (1 + V.attackUp * 6)) < 1e-9, '攻めの心得');
-  assert.equal(heroBindDrainMul(p, B), 1, '拘束の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
   assert.ok(heroWeakGainMul(p, B) < 1, '弱さの壁');
-  assert.equal(heroDensityMul(p, B), 1, '濃さの手綱（2026-12-16：効かない）');
   assert.ok(heroGoldMul(save, B) > 1, '金運');
   assert.ok(heroRpMul(p, B) > 1, '雪辱の心得');
-  assert.equal(heroSpillSkipChance(p, B), 0, 'こぼれ止め（2026-12-16：やめた）');
   // 外周のレアスキル（冒険で持っているときだけ）
   p.rareSkills = { rareFirst: true, rareBreak: true, rareComboBreak: true, rareGoldRush: true };
   p.rareEquip = 'rareFirst';

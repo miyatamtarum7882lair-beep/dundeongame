@@ -31,5 +31,7 @@ export const SKILL_SE = {
   succAsk: 'kittenDare', succSig: 'muchiPress', succUltFlood: 'impactBoom', succUltQueen: 'succubusSuck',
   // むちむちギャル
   plumpHug: 'squeezeHug', plumpHold: 'bindBuzz', plumpThigh: 'thighSquish', plumpCome: 'kittenTease', plumpWatch: 'gazeLock',
-  plumpAsk: 'mikuPlease', plumpSig: 'dokkan', plumpUltWrap: 'rocketImpact', plumpUltSeat: 'uniteStrike'
+  plumpAsk: 'mikuPlease', plumpSig: 'dokkan', plumpUltWrap: 'rocketImpact', plumpUltSeat: 'uniteStrike',
+  // サキュバス学園（2026-12-31）：カウベルの数学教師・お祓いの狐巫女・軽音部アイドル・購買部の、技の名前どおりの音
+  ssLips: 'cowbell', ssWhisper: 'whisperPosho', bmkSuzu: 'omamoriBell', fiLight: 'idolSparkle', lcBag: 'squeezeHug'
 };

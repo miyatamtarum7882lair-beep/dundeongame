@@ -94,6 +94,7 @@ export const heroActionMethods = {
     if (bump !== undefined) return bump;
 
     this.beginTurn();
+    if (this.unitAt(nx, ny) !== other) { this.endHeroAction(null); return true; }   // 淫魔城：ふみ出す瞬間に、大階段・吹き抜けから来た子が、そのマスに着いた（2026-12-31。重ならないよう、その場で止まる）
     let swapped = null;
     if (other && (other.kind === 'ally' || other.kind === 'adventurer')) {
       swapped = other;

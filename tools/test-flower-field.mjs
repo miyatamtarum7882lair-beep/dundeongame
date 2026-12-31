@@ -47,9 +47,9 @@ for (let seed = 1; seed <= 15; seed++) {
 assert.ok(flowerShare / 15 >= 0.3, `花が多い（床の ${(100 * flowerShare / 15).toFixed(0)}%）`);
 assert.ok(hedgeN / 15 >= 15, `生け垣がある（平均 ${(hedgeN / 15).toFixed(1)} マス）`);
 
-// ---- 地形の候補：4 つから、重ならないように 2 つ。どれも出る ----
+// ---- 地形の候補：6 つから（2026-12-31：風車の丘・苔むした遺跡を足した）、重ならないように 2 つ。どれも出る ----
 {
-  assert.equal(Object.keys(SC.terrains).length, 4, '地形は 4 つ');
+  assert.equal(Object.keys(SC.terrains).length, 6, '地形は 6 つ');
   const seen = {};
   for (let i = 0; i < 200; i++) {
     const o = pickTerrainChoices(SC.terrains, 2);

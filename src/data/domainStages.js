@@ -139,6 +139,11 @@ const TABLE = {
   railingGal: ['south', 'pair:parasol', 'rain:drop', 'glass'],
   flowerWolf: ['hero', 'ring:flowerbed', 'march:paw', 'leaf'],
   parasolSuccubus: ['north', 'raise:umbrella', 'swirl:petal', 'wind'],
+  // ---- もと仲間の 4 人（2026-12-31。data/fourGirls.js） ----
+  maidAlly: ['rows', 'pair:teapot', 'float:bell', 'bell'],
+  gyaruAlly: ['checker', 'raise:book', 'rain:card', 'neon'],   // 大きなアルバム
+  chinaAlly: ['drip', 'drop:gong', 'wave:steam', 'drum'],
+  loverAlly: ['heart', 'raise:door', 'float:bell', 'door'],   // ふたりのおうちの、玄関
   // ---- 堕ちた仲間 ----
   fallenPriest: ['cross', 'dome:light', 'float:cross', 'choir'],
   fallenMage: ['spiral', 'draw:sigil', 'orbit:star', 'magic'],

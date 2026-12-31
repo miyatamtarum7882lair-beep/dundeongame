@@ -143,7 +143,7 @@ for (const guest of ['casinoBunny', 'glassSaint', 'gooGirl']) {
   t.exp.refresh();
   c.domainJoin(t.f, z, t.e);
   const D = girlDomainOf(guest);
-  if (D.traits.includes('dice')) { const m = z.dice.mul; assert.ok(G.traits.dice.mul.includes(m)); assert.deepEqual([c.domainPower(t.e), c.domainPower(t.f)], [m, m], '二人とも、出た目の倍率'); } else assert.equal(c.domainPower(t.f), G.power);
+  if (D.traits.includes('dice')) { const m = z.dice.mul; assert.ok(G.traits.dice.mul.includes(m)); assert.equal(c.domainMul(z), m + G.guest.add, '出た目が倍率に。重ねた分は、足す'); } else assert.equal(c.domainMul(z), G.power + G.guest.add, '重ねると、その分だけ増える');
   if (D.traits.includes('mire')) {
     assert.ok(deep() >= 3, '濃い床ができる');
     for (let i = 0; i < map.deco.length; i++) if (map.deco[i] === DECO.DOMDEEP) assert.ok((i % map.w - z.cx) * z.guest.dir.x + (Math.floor(i / map.w) - z.cy) * z.guest.dir.y > 0, '重ねた子の側だけ');

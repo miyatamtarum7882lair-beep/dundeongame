@@ -8,6 +8,7 @@ import { B } from './balance.js';
 import { ENEMIES_BY_ID } from './enemies.js';
 import { weakStageTo } from '../battle/weakness.js';
 import { STAGE_GUESTS } from './stageGuests.js';
+import { castleCalled } from '../battle/castleCall.js';
 
 export const STAGES = [
   {
@@ -45,7 +46,7 @@ export const STAGES = [
   {
     // 2026-12-30。docs/new-girls-3/water-city.md。水に浮かぶ白い都。ランダムな区画の 4 階と、最後に月の水殿
     id: 'lagoon', no: 8, name: '花ひらく水の都', short: '水の都',
-    desc: '月の夜の、水に浮かぶ白い都。出口は水路の向こう。橋なら遠回り。岸の子の花に乗れば、まっすぐ渡れる',
+    desc: '月の夜の、水に浮かぶ白い都。出口は水路の向こう。橋なら遠回り。岸の子の花びらの道なら、まっすぐ渡れる',
     color: '#c9b4ff', bg: '#0a0c1e'
   },
   {
@@ -141,10 +142,12 @@ export function spawnBalanceMuls(persistent, B, ids) {
 /**
  * そのステージに出る子（ENEMIES の stage）。ステージの番号と同じ子がいれば、その子たちだけ。
  *   まだ子のいないステージ（3〜5）は、その番号までの子みんな（作るまでのつなぎ）
+ *   淫魔城（2026-12-31）：城の主と、女の子のウェブのいちばん育った子たち（persistent から。battle/castleCall.js）
  */
-export function stageRoster(stageId) {
-  const no = STAGES_BY_ID[stageId]?.no ?? 1;
+export function stageRoster(stageId, persistent = null) {
+  const S = STAGES_BY_ID[stageId], no = S?.no ?? 1;
   const own = new Set(Object.values(ENEMIES_BY_ID).filter((e) => (e.stage ?? 1) === no).map((e) => e.id));
+  if (S?.final) for (const id of castleCalled(persistent, B)) own.add(id);
   if (own.size) return own;
   // 2026-12-15：子のまだいないステージで、仮の顔ぶれ（data/stageGuests.js の fill）があれば、その子たち（東洋の町：6 人を入れるまで）
   const fill = STAGE_GUESTS[stageId]?.fill;
@@ -168,13 +171,13 @@ export function stageGuests(stageId) {
 
 export function spawnWeightsFor(persistent, B, stageId) {
   const d = persistent?.debugSettings ?? {};
-  const roster = stageRoster(stageId);
+  const roster = stageRoster(stageId, persistent), final = STAGES_BY_ID[stageId]?.final;
   const base = d.enemySpawnWeights ?? {};
   const st = d.stageSpawnWeights?.[stageId] ?? {};
   const bias = B.stages?.[stageId]?.spawnBias;
   const favored = new Set(bias ? [...(bias.species ?? []), ...(bias.groups ?? []).flatMap((g) => bias.groupMembers?.[g] ?? [])] : []);
   const out = {};
-  const balance = spawnBalanceMuls(persistent, B, B.dungeon.enemySpecies.filter((sp) => (st[sp] ?? base[sp] ?? 1) > 0));   // 満遍なく
+  const balance = final ? {} : spawnBalanceMuls(persistent, B, B.dungeon.enemySpecies.filter((sp) => (st[sp] ?? base[sp] ?? 1) > 0));   // 満遍なく（淫魔城は、育った子ほど出る。地図ごとの重みは castleCall.js の castleWeights）
   for (const sp of B.dungeon.enemySpecies) {
     if (!roster.has(sp)) { out[sp] = 0; continue; }   // ほかのステージの子は出ない
     if (ENEMIES_BY_ID[sp]?.boss && !ENEMIES_BY_ID[sp]?.cloneSpawn) { out[sp] = 0; continue; }   // ボス（カジノのバニー）：最後の階だけ

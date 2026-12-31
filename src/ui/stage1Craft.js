@@ -35,7 +35,7 @@ const CH = 176;   // 格子の上のはし（ワールドの量。壁の高さ�
 /** 橋の形（地形ごと） */
 export function stage1SpanStyle(map) {
   const t = map?.terrain;
-  return t === 'prison' ? 'iron' : t === 'bath' ? 'lacquer' : t === 'library' ? 'wood' : 'stone';
+  return t === 'prison' ? 'iron' : t === 'bath' ? 'lacquer' : t === 'library' || t === 'fungus' ? 'wood' : t === 'aqueduct' ? 'moss' : 'stone';
 }
 
 // ---------------- 根と蔦の格子（2026-12-29：前は「帳」。床の上に蔦だけが垂れていて、くぐれそうに見えた） ----------------
@@ -116,7 +116,7 @@ export function drawRootGrillePersp(g, map, x, y, T, P, cam, { alpha = 1, screen
   const gap = (dx, dy) => map.decoAt?.(x + dx, y + dy) === DECO.HEDGE, floor = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
   const ew = (floor(0, -1) || gap(0, -1)) && (floor(0, 1) || gap(0, 1));   // 北と南が開いている → 東西にのびる格子
   const x0 = x * T - cam.x, y0 = y * T - cam.y, k = dim ? 0.5 : 1;
-  drawGapBase(g, P, style, { x0, y0, T, x, y, low: { w: floor(-1, 0), e: floor(1, 0), s: !gap(0, 1) }, alpha, k });
+  drawGapBase(g, P, style, { x0, y0, T, x, y, ew, low: { w: floor(-1, 0), e: floor(1, 0), s: !gap(0, 1) }, alpha, k });
   drawGapScreen(g, P, grilleImg(T, v, style, Math.round(WH - base)), { x0, y0, T, H: WH, base, ew, alpha: screenAlpha, k });
 }
 

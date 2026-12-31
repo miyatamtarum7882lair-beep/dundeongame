@@ -53,16 +53,16 @@ function pinchOf(t, id) {
 
 // ---- データ ----
 {
-  assert.equal(ACADEMY_COMBOS.length, 23, '学園の組 23（学園どうし 15・ゲストと 6・生徒会長と 2）');
+  assert.equal(ACADEMY_COMBOS.length, 23, '学園の組 23（学園どうし 18・ゲストと 3・生徒会長と 2）');
   const roster = stageRoster('academy');
-  for (const id of roster) assert.ok(ACADEMY_COMBOS.some((c) => c.members.includes(id)), `学園の ${id} は、組がある`);
+  for (const id of roster) if (id !== 'bully') assert.ok(ACADEMY_COMBOS.some((c) => c.members.includes(id)), `学園の ${id} は、組がある`);
   const boss = Object.values(ENEMIES_BY_ID).find((e) => e.stage === 7 && e.boss).id;
   assert.ok(ACADEMY_COMBOS.some((c) => c.members.includes(boss)), '生徒会長の組がある');
   assert.ok(!GIRL_COMBOS.some((c) => c.members.includes('bully')), 'いじめっ子は、組に入らない');
   const guests = STAGE_GUESTS.academy.girls;
   for (const c of ACADEMY_COMBOS) {
     const hasBoss = c.members.includes(boss);
-    assert.deepEqual(COMBO_HOMES[c.id], [hasBoss ? 'boss' : 'academy'], `${c.id}：そろう所`);
+    assert.deepEqual(COMBO_HOMES[c.id], hasBoss ? ['boss'] : ['academy', 'brothel'], `${c.id}：そろう所（淫魔城では、来た子どうしなら、どの組も）`);
     assert.equal(comboFormsIn(COMBO_BY_ID2[c.id], 'academy'), true, `${c.id}：学園で組める`);
     assert.equal(comboFormsIn(COMBO_BY_ID2[c.id], 'district'), hasBoss, `${c.id}：ほかのステージでは組まない（ボスの組だけ、どこでも）`);
     for (const m of c.members) assert.ok(roster.has(m) || m === boss || guests.includes(m), `${c.id}：${m} は、学園の子かゲスト`);
@@ -70,7 +70,7 @@ function pinchOf(t, id) {
     const S = COMBO_SHOWS[c.show];
     assert.ok(S?.start && S.hit && S.finish && COMBO_STYLES[S.style], `${c.id}：固有の演出と動きの型`);
   }
-  assert.deepEqual([...STAGE_GUESTS.academy.combos].sort(), ACADEMY_COMBOS.filter((c) => c.guest).map((c) => c.id).sort(), 'ゲストとの組の表');
+  assert.deepEqual([...STAGE_GUESTS.academy.combos].sort(), GIRL_COMBOS.filter((c) => c.guest === 'academy').map((c) => c.id).sort(), 'ゲストとの組の表');
   assert.ok(ACADEMY_PINCH_COMBOS.length >= 12, `ふたりはさみの組が 12 以上（${ACADEMY_PINCH_COMBOS.length}）`);
 }
 

@@ -35,6 +35,7 @@ export const INDIRECT = {
   hthSwap: { type: 'swap' },
   bkSlip: { type: 'swap', note: '背中へ、すり抜けた' },
   hthLure: { type: 'swap', note: '離れて、誘っている' },
+  lvrShoo: { type: 'swap', note: 'その場所を、とられた' },   // 恋人ねこちゃん（2026-12-31）：主人公のとなりの子・仲間と、入れ替わる
   // 蜜室：9×9 のマップを、その子の場所に変える。魔性の子だけ（2026-12-30。data/girlDomains.js。girlDomain は、みんなで使う 1 つ）
   girlDomain: { type: 'domain' },
   mmCradle: { type: 'domain' },
@@ -66,6 +67,7 @@ export const INDIRECT = {
   swClass: { type: 'call' },
   hmCall: { type: 'call' },
   tmCall: { type: 'call' },
+  mdaBell: { type: 'call' },   // ご奉仕メイドちゃんのベル（2026-12-31）
   cfThrone: { type: 'call' },
   // 構え・祝福
   hoStance: { type: 'stance' },

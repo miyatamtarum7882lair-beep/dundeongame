@@ -1,7 +1,7 @@
 // File: src/data/seTable.js
 // synth は audio.js の合成音の名前。assets/se/<ID>.ogg などを置くと、そちらが優先される。
 export const SE_TABLE = {
-  // エロ味方の技（2026-12-11。core/allySynth.js・battle/combatLewdAllyTech.js）：自撮り・お茶・じゃんけん・足払い・気の流れ・ハート目
+  // 夢見の屋敷・繁華街・東洋の町にいる 4 人の技（core/allySynth.js・data/fourGirls.js）：自撮り・お茶・じゃんけん・足払い・気の流れ・ハート目
   selfieShutter: { synth: 'selfieShutter', gain: 0.9, spatial: true },
   teaPour: { synth: 'teaPour', gain: 0.8, spatial: true },
   dareJanken: { synth: 'dareJanken', gain: 0.8, spatial: true },
@@ -491,8 +491,6 @@ export const SE_TABLE = {
   hipDrop: { synth: 'hipDrop', gain: 1, spatial: false, maxSame: 2 },   // ヒップドロップ：どすん
   orbSquish: { synth: 'orbSquish', gain: 0.9, spatial: false, maxSame: 2 },   // むぎゅっ
   dropSplash: { synth: 'dropSplash', gain: 0.85, spatial: false, maxSame: 2 },   // ぱしゃっ
-  lickUp: { synth: 'lickUp', gain: 0.9, spatial: false, maxSame: 2 },   // 舐めあげ：れろ～っ
-  lickCatch: { synth: 'lickCatch', gain: 0.9, spatial: false, maxSame: 2 },   // とろっ……ぺろっ、こくん
   candyIn: { synth: 'candyIn', gain: 0.95, spatial: false, maxSame: 2 },   // 飴玉：はむっ
   candyRoll: { synth: 'candyRoll', gain: 0.85, spatial: false, maxSame: 2 },   // ころん
   candyPop: { synth: 'candyPop', gain: 0.95, spatial: false, maxSame: 2 },   // ちゅぽっ
@@ -503,7 +501,6 @@ export const SE_TABLE = {
   flickSnap: { synth: 'flickSnap', gain: 0.95, spatial: false, maxSame: 3 },   // ぴんっ
   orbWobble: { synth: 'orbWobble', gain: 0.85, spatial: false, maxSame: 3 },   // ぷるん
   // 3 回目の 6 人（2026-12-19）
-  fanSparkle: { synth: 'fanSparkle', gain: 0.85, spatial: false, maxSame: 2 },   // ファンサ：きらっ
   heartFloat: { synth: 'heartFloat', gain: 0.85, spatial: false, maxSame: 2 },   // ハートが、ふわっ
   bustLand: { synth: 'bustLand', gain: 1, spatial: false, maxSame: 2 },   // 乳圧：ずしっ（ラテックスのきしみは、前からある latexSqueak）
   pafu: { synth: 'pafu', gain: 0.95, spatial: false, maxSame: 3 },   // ぱふっ
@@ -515,9 +512,6 @@ export const SE_TABLE = {
   heartThump: { synth: 'heartThump', gain: 1, spatial: false, maxSame: 2 },   // 心音：とくん
   pulseFlow: { synth: 'pulseFlow', gain: 0.85, spatial: false, maxSame: 2 },   // 脈が流れる
   knitRub: { synth: 'knitRub', gain: 0.8, spatial: false, maxSame: 2 },   // ニットが、こすれる
-  stringPinch: { synth: 'stringPinch', gain: 0.9, spatial: false, maxSame: 2 },   // 糸引き：つまむ
-  stringStretch: { synth: 'stringStretch', gain: 0.85, spatial: false, maxSame: 2 },   // とろ～
-  stringSlurp: { synth: 'stringSlurp', gain: 0.95, spatial: false, maxSame: 2 },   // ちゅるん
   cowbell: { synth: 'cowbell', gain: 0.85, spatial: false, maxSame: 2 },   // カウベル：からん
   // 4 回目の 5 人（2026-12-19）
   scaleSet: { synth: 'scaleSet', gain: 0.9, spatial: false, maxSame: 2 },   // 胸の天秤：ことん
@@ -525,9 +519,7 @@ export const SE_TABLE = {
   seizeSnap: { synth: 'seizeSnap', gain: 0.9, spatial: false, maxSame: 2 },   // ぱちん
   loosenHeart: { synth: 'loosenHeart', gain: 0.85, spatial: false, maxSame: 3 },   // ほぐれのハート：ぽわっ
   heartBurstPop: { synth: 'heartBurstPop', gain: 0.95, spatial: false, maxSame: 2 },   // ハートが、はじける
-  bosomTuck: { synth: 'bosomTuck', gain: 0.9, spatial: false, maxSame: 2 },   // 懐：すぽっ
-  bosomMelt: { synth: 'bosomMelt', gain: 0.85, spatial: false, maxSame: 2 },   // とろ……
-  omamoriBell: { synth: 'omamoriBell', gain: 0.8, spatial: false, maxSame: 2 },   // お守りの鈴：ちりん
+  omamoriBell: { synth: 'omamoriBell', gain: 0.8, spatial: false, maxSame: 2 },   // 神楽鈴：ちりん
   sockRub: { synth: 'sockRub', gain: 0.8, spatial: false, maxSame: 2 },   // ニーハイが、しゅりっ
   tubeSurge: { synth: 'tubeSurge', gain: 0.85, spatial: false, maxSame: 2 },   // 液面が、ぐぐっ
   liftPon: { synth: 'liftPon', gain: 0.9, spatial: false, maxSame: 3 },   // リフティング：ぽーん

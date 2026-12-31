@@ -8,6 +8,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { openAround } from '../src/battle/girls/hipThief.js';
+import { besideHero } from './testFixtures.mjs';
 
 const kit = (id) => GIRL_KITS[id];
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
@@ -126,7 +127,7 @@ for (const id of ['soleImp', 'sexyBunny', 'traineeSuccubus']) {
 {
   const t = setup({ floor: 1, level: 5000 });
   t.exp.arena = { enemies: [] };
-  const p = t.exp.freeNear(t.hero.tx + 1, t.hero.ty);
+  const p = besideHero(t.exp);
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 10);
   t.c.hs.mp = 1;
   t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });

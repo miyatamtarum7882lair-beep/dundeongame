@@ -11,6 +11,8 @@ import { canMake } from '../core/util.js';
 import { artCache } from './drawKit.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { paintRiver, riverEdges, riverTone } from './life/river.js';
+import { stoneBank } from './terrains/canal.js';
+import { GRASS_HUE, BASIN_LOOK, inBasin, paveTile, wheatSoil, wheatTuft } from './terrains/meadowLook.js';
 // 2026-12-04：木・生け垣・草むらは、GPU が使えれば GPU にためる（ui/glScene.js）。見えていない所は、色を暗く掛けて
 const R = (x, y, w, h) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];   // 画面にまっすぐな四角（GPU）
 
@@ -19,11 +21,11 @@ const rgb = (r, g, b, k = 0) => `rgb(${Math.max(0, Math.min(255, Math.round(r + 
 
 // ---------------- 床 ----------------
 const GV = 16;
-function grassTile(T, v, dark = 0) {
-  return cached(`grass:${T}:${v}:${dark}`, T, T, (g) => {
+function grassTile(T, v, dark = 0, hue = null) {
+  return cached(`grass:${T}:${v}:${dark}${hue ? `:${hue.r}` : ''}`, T, T, (g) => {
     let n = 0;
     const r = () => tileHash(v, n++, 1201 + dark * 7);
-    const base = dark ? { r: 34, g: 70, b: 32 } : { r: 76, g: 138, b: 60 };
+    const base = dark ? { r: 34, g: 70, b: 32 } : hue ?? { r: 76, g: 138, b: 60 };
     g.fillStyle = rgb(base.r, base.g, base.b);
     g.fillRect(0, 0, T, T);
     // むら（明るい・暗いかたまり）
@@ -56,9 +58,9 @@ function grassTile(T, v, dark = 0) {
     }
   });
 }
-function dirtTile(T, v, mask) {
-  return cached(`dirt:${T}:${v}:${mask}`, T, T, (g) => {
-    g.drawImage(grassTile(T, v), 0, 0);
+function dirtTile(T, v, mask, hue = null) {
+  return cached(`dirt:${T}:${v}:${mask}${hue ? `:${hue.r}` : ''}`, T, T, (g) => {
+    g.drawImage(grassTile(T, v, 0, hue), 0, 0);
     let n = 0;
     const r = () => tileHash(v, n++, 1301);
     // 土（端はぎざぎざ。となりも小道なら、端まで）
@@ -74,11 +76,16 @@ function dirtTile(T, v, mask) {
     for (let y = T - b; y >= t; y -= 8) g.lineTo((mask & 2) ? 0 : jag(l), y);
     g.closePath();
     g.clip();
-    const gr = g.createLinearGradient(0, 0, T, T);
-    gr.addColorStop(0, '#a5855a');
-    gr.addColorStop(1, '#8c6c45');
-    g.fillStyle = gr;
+    g.fillStyle = '#997950';
     g.fillRect(0, 0, T, T);
+    // 土のむら：マスのふちまでは、かけない（2026-12-31。前は、マスごとに斜めの明暗があって、広い土の道が、四角い板を並べたように見えた）
+    for (let i = 0, m = 2 + Math.floor(r() * 4); i < m; i++) {
+      const w = T * (0.14 + r() * 0.2), x = w + r() * (T - w * 2), y = w + r() * (T - w * 2), c = r() < 0.5 ? '190,156,108' : '104,76,46', gr = g.createRadialGradient(x, y, 0, x, y, w);
+      gr.addColorStop(0, `rgba(${c},0.34)`);
+      gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr;
+      g.fillRect(x - w, y - w, w * 2, w * 2);
+    }
     for (let i = 0; i < 50; i++) {
       g.fillStyle = r() < 0.5 ? 'rgba(60,40,20,0.25)' : 'rgba(230,200,150,0.18)';
       g.fillRect(Math.floor(r() * T), Math.floor(r() * T), 1 + Math.floor(r() * 2), 1);
@@ -292,10 +299,13 @@ export function meadowGroundSig(map, x, y, softDim) {
   if (d === DECO.BRIDGE) return -1;
   const right = x + 1 < map.w ? map.tiles[i + 1] * 256 + map.deco[i + 1] : 0;
   let path = 0;
-  if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
+  if (d === DECO.PAVE) path = pavedMask(map, x, y); else if (d === DECO.PATH) path = (map.decoAt?.(x, y - 1) === DECO.PATH ? 1 : 0) | (map.decoAt?.(x - 1, y) === DECO.PATH ? 2 : 0) | (map.decoAt?.(x + 1, y) === DECO.PATH ? 4 : 0) | (map.decoAt?.(x, y + 1) === DECO.PATH ? 8 : 0);
   const lit = map.visible[i] || (softDim && !(map.under && map.height?.[i] < 0)) ? 1 : 0;   // 見えていない所の暗さを、マスの絵に入れるとき（地下・まとめて暗くしないとき）
   return (map.explored[i] ? 1 : 0) | lit << 1 | path << 2 | d << 6 | right << 14 | map.tiles[i] << 24;   // 置き物の番号は 255 まで（tools/test-floor-ring.mjs。2026-12-30：127 から広げた）
 }
+
+/** 石畳のつながり（1 北・2 西・4 東・8 南） */
+const pavedMask = (map, x, y) => [[0, -1], [-1, 0], [1, 0], [0, 1]].reduce((m, [dx, dy], k) => m | (map.decoAt?.(x + dx, y + dy) === DECO.PAVE ? 1 << k : 0), 0);
 
 /** 床のマス 1 つぶんの、止まった絵（右の木の影の、はみ出しも） */
 export function paintMeadowGround(g, map, x, y, T, softDim) {
@@ -308,7 +318,7 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   if (!canMake()) return;
   const inside = x >= 0 && y >= 0 && x < map.w && y < map.h;
   const i = y * map.w + x;
-  const v = Math.floor(tileHash(x, y, 3) * GV);
+  const v = Math.floor(tileHash(x, y, 3) * GV), hue = GRASS_HUE[map.terrain] ?? null;
   // 2026-12-18：地下（ほら穴・洞窟・地下の小川）の床と水の下：しめった土（ui/meadowCave.js）。水面・橋は、地下の高さで別に描く
   if (inside && map.under && map.height?.[i] <= -(map.under.depth ?? 6) && map.deco[i] !== DECO.BRIDGE) {
     if (!map.explored[i]) { unknownGround(g, x, y, T, v); return; }
@@ -316,9 +326,9 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   }
   if (!inside || map.tiles[i] === TILE.WALL) {
     const d = inside ? map.deco[i] : 0;
-    if (inside && d === DECO.WATER) { paintRiver(g, map, x, y, T); return; }
+    if (inside && d === DECO.WATER) { paintRiver(g, map, x, y, T); if (inBasin(map, x, y)) { const m = riverEdges(map, x, y); stoneBank(g, BASIN_LOOK, x * T, y * T, T, x, m & 1, m & 2, m & 4, m & 8); } return; }   // 遺跡の泉は、石のふち（2026-12-31）
     if (!inside || !map.explored[i]) { if (!treeAt(map, x, y)) { unknownGround(g, x, y, T, v); return; } }   // 2026-12-02：黒く抜かず、霧の草地
-    g.drawImage(grassTile(T, v, softDim ? 0 : 1), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
+    g.drawImage(grassTile(T, v, softDim ? 0 : 1, hue), x * T, y * T);   // 森の地面（2026-12-24：暗さは、あとでなめらかに。前は、草地とのさかいが、マスの階段の形になっていた）
     if (treeAt(map, x, y)) {
       treeShade(g, x, y, T);
     }
@@ -328,15 +338,17 @@ export function drawMeadowGround(g, map, x, y, T, time, softDim = false) {   // 
   const d = map.deco[i];
   const px = x * T;
   const py = y * T;
-  if (map.tiles[i] === TILE.STAIRS) g.drawImage(grassTile(T, v), px, py);   // 口と段は、遠近で立体に（drawStairwellPersp。2026-12-15）
+  if (map.tiles[i] === TILE.STAIRS) g.drawImage(grassTile(T, v, 0, hue), px, py);   // 口と段は、遠近で立体に（drawStairwellPersp。2026-12-15）
   else if (d === DECO.BRIDGE) drawBridge(g, map, x, y, T);
   else if (d === DECO.PATH) {
     const path = (dx, dy) => { const dd = map.decoAt?.(x + dx, y + dy); return dd === DECO.PATH || dd === DECO.BRIDGE || map.tileAt(x + dx, y + dy) === TILE.STAIRS; };
     const mask = (path(0, -1) ? 1 : 0) | (path(-1, 0) ? 2 : 0) | (path(1, 0) ? 4 : 0) | (path(0, 1) ? 8 : 0);
-    g.drawImage(dirtTile(T, v, mask), px, py);
+    g.drawImage(dirtTile(T, v, mask, hue), px, py);
   } else if (d === DECO.FLOWER) g.drawImage(flowerTile(T, v), px, py);
+  else if (d === DECO.PAVE) g.drawImage(paveTile(T, Math.floor(tileHash(x, y, 8551) * 16), pavedMask(map, x, y), grassTile(T, v)), px, py);   // 遺跡の石畳（2026-12-31）
+  else if (d === DECO.GRASS && map.terrain === 'windmill') g.drawImage(wheatSoil(T, v, grassTile(T, v, 0, hue)), px, py);   // 麦畑
   else {
-    g.drawImage(grassTile(T, v), px, py);
+    g.drawImage(grassTile(T, v, 0, hue), px, py);
     const gd = groundDecorAt(map, x, y);   // 2026-12-08：花びら・きのこ・苔の石・綿毛・落ち葉・ハートの花
     if (gd) g.drawImage(groundDecorArt(T, gd, Math.floor(tileHash(x, y, 811) * 3)), px, py);
     if (d === DECO.GRASS) {   // 草むらの根もと（濃い）
@@ -559,17 +571,17 @@ function grassTuft(v) {
     }
   });
 }
-export function drawGrassPersp(g, x, y, T, P, cam, front, time, gust = 0) {
+export function drawGrassPersp(g, x, y, T, P, cam, front, time, gust = 0, wheat = false, h0 = 0) {   // wheat：風車の丘の麦・h0：床の高さ（px）。2026-12-31：台の上の草むらが、台の下の高さに生えていた
   const yy = y * T - cam.y + (front ? T * 0.98 : T * 0.45);
   for (let k = 0; k < 2; k++) {
     const xx = x * T - cam.x + T * (k ? 0.68 : 0.28);
-    const q = P.ground(xx, yy);
-    const img = grassTuft((x * 7 + y * 3 + k + (front ? 5 : 0)) % 6);
+    const q = P.ground(xx, yy, h0);
+    const n = (x * 7 + y * 3 + k + (front ? 5 : 0)) % 6, img = wheat ? wheatTuft(n) : grassTuft(n), ih = wheat ? 48 : 40;
     const sway = (Math.sin(time * 1.3 + x + k) * 2 + 7 * gust) * q.s;   // 風の帯（ui/life/gust.js）が来ると、大きくなびく。根もとは動かない（2026-12-31）
     const w = 72 * 0.62 * q.s;
-    const h = 40 * 0.9 * q.s;
+    const h = ih * 0.9 * q.s;
     const l = q.x - w / 2;
-    if (glSceneActive() && glQuad(img, { x: l + sway, y: q.y - h }, { x: l + w + sway, y: q.y - h }, { x: l + w, y: q.y }, { x: l, y: q.y }, 0, 0, 72, 40, [1, 1, 1, 1])) continue;
+    if (glSceneActive() && glQuad(img, { x: l + sway, y: q.y - h }, { x: l + w + sway, y: q.y - h }, { x: l + w, y: q.y }, { x: l, y: q.y }, 0, 0, 72, ih, [1, 1, 1, 1])) continue;
     g.drawImage(img, q.x - w / 2 + sway, q.y - h, w, h);
   }
 }

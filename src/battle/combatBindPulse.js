@@ -19,6 +19,7 @@ import { SAME_ATTR_TIERS, sameAttrTierName } from '../data/charmTiers.js';
 import { drainMulFor, weakShareMulFor } from './enemyMemory.js';
 import { pick as pickOne, pickLine } from '../core/util.js';
 import { expFocusOf } from './climax/common.js';
+import { isCopy } from './unitQuery.js';
 
 // 女の子のひとこと（どの子が言ってもよい形）
 const BRAND_LINES = ['ふふ……これで、ずーっとわたしのもの♡', '刻んじゃった♡ ……もう、消えないよ', 'ほら、しるし。……わたしを見るたびに、うずくからね', 'もう、ほかの子じゃ満足できないね♡', 'おめでとう♡ ……今日から、わたしの'];
@@ -472,7 +473,7 @@ export const bindPulseMethods = {
     const k = mul * scale * choiceMul * (P.amountMul ?? 1) * this.charmTierDrainMul(b, cti) * this.bindEscalation(bound) * lvMul(u.level, B) * surgeK * web
       * (b.taughtMul ?? 1)   // 先輩に教わった
       * this.wallBindMul()   // 壁際
-      * (u.decoyOf != null ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束
+      * (isCopy(u) && !u.clone ? B.gimmick.decoyBindDrain : 1)   // 分身の拘束（おひめさまの分身の強さは、自分の表 girls.princess.clone で決まる）
       * (this.girlHook('bindMul', u, b, bound) ?? 1);   // 女の子ごとのしくみ（背面ホールドの段 など）
     let amount = Math.min(hs.mp, Math.max(1, Math.round(B.bound.mpPerSec / this.tuning().bindLen * durationSec * k * softWebMul(web, B) / web * edge.mp * this.weakDrainMul(b.attr) * this.defMul({ e: u, skillId: b.skillId }))));   // 技能「吸われにくい体」・永続デバフ「◯◯に弱い」
     if (edge.floor) amount = Math.max(0, Math.min(amount, hs.mp - 1));   // 寸止め：絶頂させない

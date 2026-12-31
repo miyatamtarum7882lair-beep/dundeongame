@@ -1,4 +1,4 @@
-# ドット絵の依頼文：舐めあげの購買部（lickClerk）
+# ドット絵の依頼文：食いしんぼうの購買部（lickClerk）
 
 `node tools/sprite-prompts.mjs` で作り直せる（全員共通の決まり：`src/data/spriteStyle.js`）。体つきの見本：`docs/girls/prompts/ideal/`・全 14 種類 26 コマ・髪型 2 つ。拘束のコマは、参考パック（`npm run sprite -- pack lickClerk bind_side` など）で別に作る。
 
@@ -915,7 +915,7 @@
 - エフェクト（光・ハート・効果線・吐息・しずく・魔法）は描かない。
 ```
 
-### 8. ① 必殺技＝看板「舐めあげ」 skill_signature（2コマ・正面・任意）→ `skill_signature.png`　※待機の絵を添付
+### 8. ① 必殺技＝大技「味見の時間」・得意技 skill_signature（2コマ・正面・任意）→ `skill_signature.png`　※待機の絵を添付
 
 ```
 【共通の指示】
@@ -1166,7 +1166,7 @@
 - エフェクト（光・ハート・効果線・吐息・しずく・魔法）は描かない。
 ```
 
-### 10. ② 技の予告（構え）＝舐めあげの予告・舌なめずり skill_tell（2コマ・正面・任意）→ `skill_tell.png`　※待機の絵を添付
+### 10. ② 技の予告（構え）＝舌なめずり skill_tell（2コマ・正面・任意）→ `skill_tell.png`　※待機の絵を添付
 
 ```
 【共通の指示】

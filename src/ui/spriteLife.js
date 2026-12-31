@@ -4,11 +4,13 @@
 //     ・まばたき：目の枠（シートの JSON の eyes。tools/sprite-eyes.mjs が探す）の中だけを、まぶたの肌とまつげに塗り替えた小さな絵を、上に重ねる
 //     ・髪の揺れ：髪（緑で塗ってある画素。ui/hairTint.js）の、体から離れている側の端だけを、行ごとに左右へ動かした絵を作って、覚えておく。
 //       体・顔・服は 1 画素も動かさない。体の側の端は止めるので、すき間もできない
+//     ・動きに反応する髪（2026-12-31）：止まった・向きを変えた・当たったときの、流れて揺れる形は ui/hairSwing.js。絵の作り方は、髪の揺れと同じ
 //   上の半分（〜Pixels・hairMaskOf・swayRows）は、画素の並びだけを扱う（ブラウザ無しで確かめられる）。下の半分が、シートごとに覚える所
 import { B } from '../data/balance.js';
 import { isHairColor } from './hairTint.js';
 import { onGpuReset } from './gpuReset.js';
 import { findEye, groups, isFace, lumOf, skinNear } from './eyeParts.js';
+import { HairSwing, swingRows } from './hairSwing.js';
 import { chance, eyePiece, Gazer, spread, turnEyes } from './spriteGaze.js';
 
 export const SWAY_PHASES = 12;      // 1 周りを何枚で描くか（同じ形になる枚は、1 つを使い回す）
@@ -94,12 +96,12 @@ export function swayBottom(runs) {
 }
 
 /**
- * 髪のかたまり（行ごと）：[左, 右, 左が空いているか, 右が空いているか]。動かせるもの（どちらかが空いている）だけ
+ * 髪のかたまり（行ごと）：[左, 右, 左が空いているか, 右が空いているか, 動かしてよい画素（runLimits）, 左へ・右へ流れるときの割合（runShares）]。動かせるもの（どちらかが空いている）だけ
  *   体につながっている髪は、体の側の端を止める。体に挟まれた髪（胸の前の房など）は、動かさない
  */
-export function hairRuns(d, mask, w, h, top) {
-  const rows = [];
-  const solid = (x, y) => x >= 0 && x < w && d[(y * w + x) * 4 + 3] > 0;
+export function hairRuns(d, plain, w, h, top) {
+  const rows = [], mask = withRim(d, plain, w, h, top);
+  const solid = (x, y) => x >= 0 && x < w && y >= 0 && y < h && d[(y * w + x) * 4 + 3] > 0;
   let free = [];   // 上の行の、両側が空いているかたまり（先に付いた飾りも、いっしょに動かすため）
   for (let y = 0; y < h; y++) {
     const row = [], next = [];
@@ -108,7 +110,7 @@ export function hairRuns(d, mask, w, h, top) {
       const a = x; let n = 0;
       while (solid(x, y)) { n += mask[y * w + x]; x++; }
       const b = x - 1;
-      if (n >= 2) {
+      if (n >= 2 || n === b - a + 1) {
         const L = reach(mask, w, y, a, b, 1), R = reach(mask, w, y, b, a, -1);
         if (L !== null && L >= b - RIM) { row.push([a, b, true, true]); next.push([a, b, 0]); continue; }   // 体から離れた髪（輪郭も、いっしょに）
         if (L !== null && L - a >= 3) row.push([a, L, true, false]);
@@ -121,7 +123,40 @@ export function hairRuns(d, mask, w, h, top) {
     }
     rows.push(row); free = next;
   }
+  runLimits(rows, solid);
+  runShares(rows);
   return rows;
+}
+
+/** 毛先のまわりの、暗い輪郭線も、髪のうち（2 画素以内に、髪と、空いている所があって、肌や服は無い。無いと、髪が流れたとき、線や点だけが置いていかれる） */
+function withRim(d, mask, w, h, top) {
+  const out = mask.slice(), light = (i) => Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) > 110;
+  for (let y = Math.max(2, top); y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const i = y * w + x;
+    if (mask[i] || !d[i * 4 + 3] || light(i)) continue;
+    let hair = 0, open = 0, body = 0;
+    for (let q = -2; q <= 2 && !body; q++) for (let p = -2; p <= 2; p++) { const j = i + q * w + p; if (mask[j]) hair++; else if (!d[j * 4 + 3]) open++; else if (light(j)) { body++; break; } }
+    if (hair > 1 && open > 2 && !body) out[i] = 1;
+  }
+  return out;
+}
+
+/**
+ * 行ごとの、動かしてよい画素（2026-12-31）。体につながった髪は、その幅まで。髪のふちが、そのまま動かない物（しっぽ・服）へ続く所は、1 画素。
+ *   上下の行とは、0.5 画素ずつしか変えない：動く所と動かない所の境に、段が付かない・細い毛先がばらけない
+ */
+function runLimits(rows, solid) {
+  for (const row of rows) for (const r of row) r.push(r[2] && r[3] ? 99 : (r[1] - r[0] - 2) * 0.8);
+  const pass = (from, to, dir) => {
+    for (let y = from; y !== to; y += dir) for (const r of rows[y]) for (const s of [2, 3]) {
+      if (!r[s]) continue;
+      const near = (rows[y - dir] ?? []).filter((q) => q[0] <= r[1] && q[1] >= r[0]), x = r[s - 2];
+      if (near.length) r[4] = Math.min(r[4], Math.max(...near.map((q) => q[4])) + 0.5);
+      else if (solid(x, y - dir) || solid(x + (s === 2 ? 1 : -1), y - dir)) r[4] = Math.min(r[4], 1);
+    }
+  };
+  pass(rows.length - 1, -1, -1);
+  pass(0, rows.length, 1);
 }
 
 const RIM = 4;   // 髪の外側の、輪郭の太さ（ここまでは、髪の色でなくても、髪のうち）
@@ -141,19 +176,40 @@ function skinIn(d, w, a, b, y) {
   return n > 2;
 }
 
-/** 髪だけを動かした 1 コマ。d：いまの色の画素、runs・rows：上の 2 つ */
-export function swayPixels(d, w, h, runs, rows) {
-  const out = new Uint8ClampedArray(d);
+/** 揺れる髪から、絵の端までの、空いている画素 [左, 右]（ここまでなら、髪の先が切れない） */
+export function hairRoom(runs, w) {
+  let left = w, right = w;
+  for (const row of runs) for (const [a, b, l, r] of row) { if (l) left = Math.min(left, a); if (r) right = Math.min(right, w - 1 - b); }
+  return [left, right];
+}
+
+/**
+ * 体から離れた毛束が、流れる割合 [5] 左へ・[6] 右へ（2026-12-31）。
+ *   体につながった髪は、外へ流れるとき、体の側ほど動かない（伸ばすだけ）。その下で分かれた毛束も、同じ割合から始めて、下へ行くほど、だんだん自由に（ぜんぶ同じだけ動かすと、分かれ目で、横に切れて見える）
+ */
+function runShares(rows) {
+  const at = (q, x, s) => (q[2] && q[3] ? Math.min(1, q[s + 3] + 0.025) : q[s] ? Math.max(0, Math.min(1, (s === 2 ? q[1] - x : x - q[0]) / Math.max(1, q[1] - q[0]))) : 1);
+  rows.forEach((row, y) => { for (const r of row) {
+    const near = (rows[y - 1] ?? []).filter((q) => q[0] <= r[1] && q[1] >= r[0]), x = (r[0] + r[1]) / 2;
+    for (const s of [2, 3]) r.push(r[2] && r[3] && near.length ? Math.min(...near.map((q) => at(q, x, s))) : 1);
+  } });
+}
+
+/**
+ * 髪だけを動かした 1 コマ。d：いまの色の画素、runs・rows：上の 2 つ・out：入れ物（使い回すとき）
+ *   体につながった髪：外へは、体の側の端を止めて伸ばす。体のほうへは、そのままずらして、体のうしろへ隠す（縮めると、毛の筋がつぶれる）
+ */
+export function swayPixels(d, w, h, runs, rows, out = new Uint8ClampedArray(d.length)) {
+  out.set(d);
   const src = new Uint32Array(d.buffer, d.byteOffset, w * h);
   const dst = new Uint32Array(out.buffer);
   for (let y = 0; y < h; y++) {
     const dx = rows[y];
     if (!dx || !runs[y].length) continue;
-    const list = runs[y].filter((r) => r[1] - r[0] >= Math.abs(dx) * 2 + 2 || (r[2] && r[3]));
-    for (const [a, b] of list) for (let x = a; x <= b; x++) dst[y * w + x] = 0;
-    for (const [a, b, l, r] of list) {
-      const na = l ? a + dx : a, nb = r ? b + dx : b;
-      for (let x = Math.max(0, na); x <= nb && x < w; x++) dst[y * w + x] = src[y * w + a + Math.round(((x - na) / (nb - na || 1)) * (b - a))];
+    for (const [a, b] of runs[y]) for (let x = a; x <= b; x++) dst[y * w + x] = 0;
+    for (const [a, b, l, r, max, toL, toR] of runs[y]) {
+      const by = Math.sign(dx) * Math.min(Math.round(Math.abs(dx) * (dx < 0 ? toL : toR)), Math.max(0, Math.floor(max))), na = l ? a + by : a, nb = r ? b + by : b, hide = l !== r && (l ? by > 0 : by < 0);
+      for (let x = Math.max(0, na); x <= nb && x < w; x++) dst[y * w + x] = src[y * w + (hide ? x - by : a + Math.round(((x - na) / (nb - na || 1)) * (b - a)))];
     }
   }
   return out;
@@ -260,14 +316,14 @@ const MAX_FRAMES = 360;       // 覚えておく絵の数の上限（1 枚 160KB
 const KEEP_MS = 4000;         // 使わなくなって、これより経ったものから捨てる
 const LID_FIRST_MS = 60;      // まぶたを待っている子がいたら、髪の絵は、これだけ後にする
 const BAKE_GAP_MS = 5;        // 1 枚作ったら、次まで、これだけ空ける（1 コマに 1〜2 枚まで）
-export const spriteLifeDebug = { enabled: true, gaze: true, baked: 0, looks: 0, kept: 0, sec: 0 };   // 確かめ用：enabled = false で、前の描き方（動かない）
+export const spriteLifeDebug = { enabled: true, gaze: true, hair: true, baked: 0, swings: 0, looks: 0, kept: 0, sec: 0 };   // 確かめ用：enabled = false で、前の描き方（動かない）
 
 let books = new WeakMap();    // シート → Map(コマ → 本)
 let shelf = [];               // 覚えた絵の一覧（捨てる順を決めるため）
 let lastBake = -1e9;
 let lidWait = -1e9;           // まぶたの用意を待っている子が、最後にいた時刻（待っているあいだは、髪の絵を作らない）
 let scratch = null;
-onGpuReset(() => { books = new WeakMap(); shelf = []; scratch = null; });
+onGpuReset(() => { books = new WeakMap(); shelf = []; scratch = null; ring = []; inks = []; });
 
 const clock = () => globalThis.performance?.now?.() ?? 0;
 
@@ -301,7 +357,7 @@ function openBook(sheet, frame) {
   const mask = hairMaskOf(d, w, h, rule);
   const boxes = eyes?.[frame] ?? null;
   const runs = hairRuns(d, mask, w, h, swayTop(mask, w, h, boxes, rule));
-  b = { w, h, runs, top: runs.findIndex((r) => r.length), bottom: swayBottom(runs), lids: boxes && face ? null : [], looks: new Map(), look: null, blind: !boxes || !face, poses: new Map(), last: null };
+  b = { w, h, runs, top: runs.findIndex((r) => r.length), bottom: swayBottom(runs), room: hairRoom(runs, w), swings: new Map(), swung: null, lids: boxes && face ? null : [], looks: new Map(), look: null, blind: !boxes || !face, poses: new Map(), last: null };
   byFrame.set(frame, b);
   lastBake = clock();
   spriteLifeDebug.sec += (lastBake - now) / 1000;
@@ -364,18 +420,25 @@ function oneSheet(steps) {
   return steps.map((list) => list?.map((p) => ({ image, sx: at.get(p), sy: 0, x: p.x, y: p.y, w: p.w, h: p.h })) ?? null);
 }
 
+/** もうすぐ見せるコマの、まぶたを、先に作っておく（替わったとたんに、目の開いた絵が 1 コマだけ出ないように）。1 回に 1 段ずつなので、見せるまで毎コマ呼ぶ */
+export function readyLids(sheet, frame) {
+  const b = spriteLifeDebug.enabled ? openBook(sheet, frame) : null;
+  return Boolean(b && openLids(sheet, frame, b));
+}
+
 /**
- * 立っているコマの、いまの絵。life：{ sway：0〜1（揺れの位置）か null、amp：揺れ幅（画素）、lid：まぶたの段（LID）、gaze：視線 { x, y } }・flip：左右を逆に描くか（視線は画面の向きなので、絵の向きに直す）
+ * 立っているコマの、いまの絵。life：{ swing：動きに反応した髪のずれ { a, b }（ui/hairSwing.js。画面の右が ＋。あるあいだは、sway は見ない）、sway：0〜1（揺れの位置）か null、amp：揺れ幅（画素）、lid：まぶたの段（LID）、gaze：視線 { x, y } }・flip：左右を逆に描くか（視線は画面の向きなので、絵の向きに直す）
  *   返す：{ image（髪を動かした絵。null なら、もとの絵）, lids（上に重ねる、目とまぶたの絵 [{ image, sx, sy, x, y, w, h }]） } か null（何もしない）
  */
 export function lifeFrame(sheet, frame, life, flip = false) {
   const gx = (spriteLifeDebug.gaze && life?.gaze?.x * (flip ? -1 : 1)) || 0, gy = (spriteLifeDebug.gaze && life?.gaze?.y) || 0;
-  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.lid && !gx && !gy)) return null;
+  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.swing && !life.lid && !gx && !gy)) return null;
   const b = openBook(sheet, frame);
   if (!b) return null;
   const steps = openLids(sheet, frame, b), look = gx || gy ? openLook(sheet, frame, b, gx, gy) : (b.look = null), lids = look ? look[life.lid ?? 0] : life.lid ? steps?.[life.lid] ?? null : null;
   let image = null;
-  if (life.sway != null && b.bottom >= 0) {
+  if (life.swing && spriteLifeDebug.hair) image = b.bottom >= 0 ? swingImage(sheet, frame, b, life.swing.a * (flip ? -1 : 1), life.swing.b * (flip ? -1 : 1)) : null;
+  else if (life.sway != null && life.amp && b.bottom >= 0) {
     const n = Math.floor((((life.sway % 1) + 1) % 1) * SWAY_PHASES);
     const key = `${life.amp}:${n}`;
     let pose = b.poses.get(key);
@@ -405,6 +468,56 @@ function bakePose(sheet, frame, b, key, phase, amp) {
   b.poses.set(key, pose);
   pose?.keys.push(key);
   return pose;
+}
+
+// 動きに反応する髪の絵：形が次々に替わるので、覚えずに、RING 枚の入れ物を使い回す（いちばん長く使っていない 1 枚に描き直す）。
+//   作るのに使う時間は、全部の子を合わせて、経った時間の SWING_SHARE まで（貯められるのは SWING_BURST ミリ秒）。足りないときは、その子のひとつ前の形のまま
+const RING = 96, INKS = 64, SWING_SHARE = 0.12, SWING_BURST = 3;
+let ring = [], inks = [];     // 入れ物・もとの画素（髪の色を替えたあとの絵から取り出すのは重いので、最近使った INKS コマぶんを覚える）
+let paid = 0, paidAt = 0, sheetOut = null;
+
+/** 髪が流れた形の 1 枚。まっすぐなら null（もとの絵） */
+function swingImage(sheet, frame, b, a, tip) {
+  const k = Math.min(1, b.room[tip < 0 ? 0 : 1] / Math.max(1, Math.abs(tip))), key = `${a},${tip}`, now = clock();
+  let pose = b.swings.get(key);
+  if (pose === undefined) {
+    const rows = swingRows(b.h, b.top, b.bottom, a * k, tip * k);
+    if (!rows.some(Boolean)) b.swings.set(key, pose = null);
+    else {
+      paid = Math.max(0, paid - (now - paidAt) * SWING_SHARE); paidAt = now;
+      if (paid >= SWING_BURST) return b.swung?.book === b ? b.swung.image : null;
+      pose = swingCell(now, b, key);
+      const S = b.w * b.h * 4;
+      if (sheetOut?.length !== S) sheetOut = new Uint8ClampedArray(S);
+      pose.g.putImageData(new ImageData(swayPixels(inkOf(sheet, frame, b), b.w, b.h, b.runs, rows, sheetOut), b.w, b.h), 0, 0);
+      const took = clock() - now;
+      paid += took;
+      spriteLifeDebug.swings++; spriteLifeDebug.sec += took / 1000;
+    }
+  }
+  if (pose) pose.at = now;
+  b.swung = pose;
+  return pose?.image ?? null;
+}
+
+/** 入れ物を 1 つ：まだ少なければ新しく、いっぱいなら、いちばん長く使っていないものを空ける */
+function swingCell(now, b, key) {
+  let c = null;
+  if (ring.length < RING) { const image = document.createElement('canvas'); ring.push(c = { image, g: image.getContext('2d') }); }
+  else { for (const q of ring) if (!c || q.at < c.at) c = q; c.book.swings.delete(c.key); }
+  if (c.image.width !== b.w || c.image.height !== b.h) { c.image.width = b.w; c.image.height = b.h; }
+  b.swings.set(key, Object.assign(c, { at: now, book: b, key }));
+  return c;
+}
+
+/** そのコマの、いまの色の画素（最近使ったものは、覚えておく） */
+function inkOf(sheet, frame, b) {
+  const i = inks.findIndex((q) => q.b === b);
+  if (i >= 0) { const [q] = inks.splice(i, 1); inks.push(q); return q.d; }
+  if (inks.length >= INKS) inks.shift();
+  const d = grab(sheet.image, frame, b.w, b.h);
+  inks.push({ b, d });
+  return d;
 }
 
 /** 覚えた絵がいっぱいなら、しばらく使っていないものを捨てる。捨てられなければ false（作らない） */
@@ -458,6 +571,7 @@ export class Life {
     this.seed = (++born * 0.618034) % 1;
     this.blinker = new Blinker(this.seed * 97);
     this.gazer = new Gazer(this.seed * 61);
+    this.hair = new HairSwing();
   }
 
   at(time, look = null) {
@@ -465,6 +579,14 @@ export class Life {
     if (!L?.enabled) return null;
     const gaze = this.gazer.at(time, look, L.gaze);
     if (gaze.jump) this.blinker.soon(time);
-    return { ...swayOf(time, this.seed, L), lid: this.blinker.lid(time, L), gaze, turn: gaze.turn };
+    const sway = swayOf(time, this.seed, L);
+    sway.amp = Math.round(sway.amp * this.hair.calm(time) * 2) / 2;   // 髪が流れたあとは、止まってから、また風に揺れはじめる
+    return { ...sway, swing: this.hair.at(time), lid: this.blinker.lid(time, L), gaze, turn: gaze.turn };
+  }
+
+  /** 髪だけ（のけぞった絵のあいだ）。揺れていなければ null */
+  hairOnly(time) {
+    const swing = B.render.spriteLife?.enabled ? this.hair.at(time) : null;
+    return swing && { swing, lid: LID.open };
   }
 }

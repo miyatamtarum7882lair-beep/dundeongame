@@ -1,5 +1,5 @@
 // File: src/core/allySynth.js
-// 2026-12-11：エロ味方の技の音（battle/combatLewdAllyTech.js）。ピンクとハートの世界の、軽くて甘い音色
+// 2026-12-11：4 人の敵（ご奉仕メイドちゃん・おっぱいギャルちゃん・黒チャイナのおねえさん・恋人ねこちゃん）の技の音（battle/girls/four/）。ピンクとハートの世界の、軽くて甘い音色
 //   assets/se/<ID> を置くと、そちらが優先される（data/seTable.js）
 import { tone, noise, chime, vib, breath, heartbeat } from './synthParts.js';
 import { wind } from './synth/real.js';

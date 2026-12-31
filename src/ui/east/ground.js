@@ -120,7 +120,7 @@ function sand(g, map, T, px, py, x, y) {
   }
 }
 
-const HOME = { onsen: DECO.PAVE, inn: DECO.TATAMI, apothecary: DECO.ROAD, sakura: DECO.MOSS, lakeside: DECO.SAND, pavilion: DECO.GRAVEL };
+const HOME = { onsen: DECO.PAVE, inn: DECO.TATAMI, apothecary: DECO.ROAD, sakura: DECO.MOSS, lakeside: DECO.SAND, pavilion: DECO.GRAVEL, bamboo: DECO.GROVE, festival: DECO.GRAVEL };
 /** 舞台の手前と横：板の側面と影（見た目だけ 1 段高く。歩ける所は変えない） */
 export function stageSkirt(g, map, T, x, y, deco) {
   if (deco === DECO.EBUTAI) return;

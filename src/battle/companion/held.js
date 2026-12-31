@@ -178,7 +178,6 @@ export const companionHeldMethods = {
     this.fx({ type: 'callout', x: ab.x + side * (70 + 40 * Math.random()), y: this.head(a).y - 10 - 40 * Math.random(), text, color: stage >= 2 ? '#ff7ab8' : C.ring, size: 14 + 3 * stage, life: 1.2 + 0.2 * stage, rise: 14, wobble: 0.02 + 0.03 * stage });
     if (stage >= 2 && Math.random() < 0.5) this.fx({ type: 'burst', x: ab.x, y: ab.y - 36, shapes: ['heart', 'drop'], colors: ['#ff9fd0', '#ffffff'], count: 3 + stage, speed: [20, 60], size: [3, 6], life: 0.7, gravity: -30 });
     if (Math.random() < (M.logChance ?? 0.45)) this.emit('log', 'girlNote', { text: `${C.name}「${text}」` });
-    this.allyBanterOnDrain?.(a, stage);   // エロ味方が、吸われている仲間をからかう（2026-12-11。combatAllyBanter.js）
   },
 
   // ================= 女の子の AI（2026-12-03） =================

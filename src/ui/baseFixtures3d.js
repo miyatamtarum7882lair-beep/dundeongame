@@ -6,7 +6,6 @@
 //   点滅はさせない（光は、ゆっくり脈打つだけ）。色は桃色とハートに寄せる
 import {
   TAU,
-  heartPath,
   heart,
   poly,
   
@@ -313,7 +312,7 @@ function drawMirror(g, G, f, T, time) {
   heart(g, V(0, C + RY + 8), 4.5, '#ff7ab8');
 }
 
-/** 旅の掲示板：屋根つきの板に、紙が留めてある。浸食が進むと、桃色の紙（彼女たちの「お知らせ」）が増える */
+/** 旅の掲示板：屋根つきの板に、紙が留めてある */
 function drawBoard(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
   footShadow(g, G, cx, cy + 4, 34, 12);
@@ -325,15 +324,12 @@ function drawBoard(g, G, f, T, time) {
   line(g, V(-38, 88), V(38, 88), '#e6c26a', Math.max(1, 2 * V(0, 0).s));
   // 紙
   const papers = [[-22, 72, '#fff4e0', -0.06], [-4, 74, '#f0f6ff', 0.04], [12, 70, '#fff4e0', 0.08], [-18, 52, '#f6f0ff', 0.05], [2, 54, '#fff4e0', -0.04], [18, 50, '#f0f6ff', 0.02]];
-  const pinkN = Math.min(papers.length, (f.inv ?? 0) + 0);
-  papers.forEach(([u, h, col, r], i) => {
-    const pink = i >= papers.length - pinkN;
+  papers.forEach(([u, h, col, r]) => {
     const q = [V(u - 7, h + 8), V(u + 7, h + 8 + r * 20), V(u + 7, h - 9 + r * 20), V(u - 7, h - 9)];
-    poly(g, q, pink ? '#ffc6e2' : col);
-    for (let k = 0; k < 3; k++) line(g, V(u - 5, h + 3 - k * 4), V(u + 5, h + 3 - k * 4 + r * 10), pink ? 'rgba(200,60,130,0.6)' : 'rgba(80,60,90,0.45)', Math.max(0.6, 0.9 * V(0, 0).s));
-    if (pink) heart(g, V(u, h - 5), 2.6, '#ff4fa3');
+    poly(g, q, col);
+    for (let k = 0; k < 3; k++) line(g, V(u - 5, h + 3 - k * 4), V(u + 5, h + 3 - k * 4 + r * 10), 'rgba(80,60,90,0.45)', Math.max(0.6, 0.9 * V(0, 0).s));
     const pin = V(u, h + 6);
-    g.fillStyle = pink ? '#ff4fa3' : '#d84a4a';
+    g.fillStyle = '#d84a4a';
     g.beginPath(); g.arc(pin.x, pin.y, 1.8 * pin.s, 0, TAU); g.fill();
   });
   if (f.notice) airGlow(g, V(0, 60), 40, '255,210,120', 0.2 + 0.05 * wob(time));
@@ -458,7 +454,7 @@ function drawExitPath(g, G, f, T, time) {
   star(g, lp, 6.5, '#ffe9a8');
 }
 
-/** レベルもどし薬：小さな丸テーブルの上に、金色の大きな小瓶 */
+/** ちからもどし薬（ボス戦の前の小島のレベルもどし薬も、同じ絵）：小さな丸テーブルの上に、金色の大きな小瓶 */
 function drawLevelPotion(g, G, f, T, time) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
   footShadow(g, G, cx, cy + 4, 22, 10);
@@ -587,12 +583,12 @@ function drawCandelabra(g, G, s, T, time) {
   }
 }
 
-// ---------------- 仲間の持ち場・空いた場所・エロ味方の家具 ----------------
+// ---------------- 仲間の持ち場・空いた場所 ----------------
 
 /**
  * 仲間の持ち場（いる子）／空いた場所（いなくなった子：色が抜け、うっすら埃。持ち主の物が残る）
  *   僧侶ちゃん：祈りの台（ろうそく・白いヘッドドレス）・魔法使いちゃん：書見台（開いた魔導書・魔女の帽子）・武闘家ちゃん：稽古の杭（縄を巻いた巻き藁・金の髪飾り）
- *   穢れ（kegare）が濃いほど、持ち場に桃色のリボンとハートが増える（拠点の浸食が、仲間にも染みている）
+ *   穢れ（kegare）が濃いほど、持ち場に桃色のリボンとハートが増える
  */
 function drawStation(g, G0, s, T, time) {
   const cx = s.x * T + T / 2, cy = s.y * T + T / 2;
@@ -670,84 +666,7 @@ function drawStation(g, G0, s, T, time) {
   }
 }
 
-/**
- * エロ味方の家具（いなくなった仲間の東屋の入口の前に、勝手に置かれる）。調べると、その子と話す
- *   メイドちゃん：お茶の席（フリルのクロス・ポット・カップふたつ・ケーキスタンド・湯気）
- *   ギャルちゃん：鏡台（ハートの鏡を電球が囲む・化粧品・きらきら）
- *   チャイナさん：施術台（黒い台に紫の縁・たたんだタオル・香炉の煙）
- */
-function drawAllyNook(g, G0, f, T, time) {
-  const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
-  const G = scaled(G0, cx, cy, 1.2);
-  footShadow(g, G, cx, cy + 4, 30, 14);
-  if (f.id === 'maidAlly') {
-    groundGlow(g, G(cx, cy + 4, 0), 60, '255,170,210', 0.18);
-    cyl(g, G, cx, cy, 4, 4, 0, 30, ['#3a2a30', '#1c1418'], null, 8);
-    // テーブルクロス（すそがフリル）
-    cyl(g, G, cx, cy, 24, 22, 20, 32, ['#ffffff', '#e8d8e0'], '#fff8fb', 20);
-    const fr = [];
-    for (let i = 0; i <= 20; i++) { const a = (i / 20) * Math.PI; const r = 24 + (i % 2) * 1.5; fr.push(G(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 19 + (i % 2) * 2)); }
-    polyline(g, fr, '#ff9fc8', Math.max(1, 1.6 * fr[0].s));
-    // ポット・カップ・ケーキスタンド
-    const pp = G(cx - 9, cy - 4, 32);
-    g.fillStyle = '#fff6fb'; g.strokeStyle = '#ff9fc8'; g.lineWidth = Math.max(0.8, pp.s);
-    g.beginPath(); g.ellipse(pp.x, pp.y - 6 * pp.s, 7 * pp.s, 6.5 * pp.s, 0, 0, TAU); g.fill(); g.stroke();
-    line(g, G(cx - 3, cy - 4, 40), G(cx + 1, cy - 4, 44), '#fff6fb', Math.max(1, 2 * pp.s));
-    heart(g, { x: pp.x, y: pp.y - 6 * pp.s, s: pp.s }, 2.4, '#ff6fae');
-    for (const [u, v] of [[6, 8], [12, -2]]) { const cp = G(cx + u, cy + v, 32); g.fillStyle = '#fff6fb'; g.beginPath(); g.ellipse(cp.x, cp.y - 2 * cp.s, 3.6 * cp.s, 3 * cp.s, 0, 0, TAU); g.fill(); g.fillStyle = '#c98a5a'; g.beginPath(); g.ellipse(cp.x, cp.y - 3.6 * cp.s, 2.6 * cp.s, 1 * cp.s, 0, 0, TAU); g.fill(); }
-    const st = G(cx + 2, cy - 10, 32);
-    line(g, st, G(cx + 2, cy - 10, 60), '#e8c060', Math.max(1, 1.4 * st.s));
-    for (const [h, r] of [[38, 9], [48, 7], [58, 5]]) { const p = G(cx + 2, cy - 10, h); g.fillStyle = '#fff6fb'; g.beginPath(); g.ellipse(p.x, p.y, r * p.s, r * 0.35 * p.s, 0, 0, TAU); g.fill(); g.fillStyle = ['#ffb0d0', '#fff0a0', '#ff8ab8'][r % 3]; g.beginPath(); g.arc(p.x, p.y - 2 * p.s, 2.2 * p.s, 0, TAU); g.fill(); }
-    for (let i = 0; i < 3; i++) {   // 湯気
-      const u = (time * 0.3 + i / 3) % 1;
-      const p = G(cx - 9 + Math.sin(u * 6 + i) * 3, cy - 4, 46 + u * 26);
-      g.fillStyle = `rgba(255,240,250,${((1 - u) * 0.4).toFixed(2)})`;
-      g.beginPath(); g.arc(p.x, p.y, (2 + u * 3) * p.s, 0, TAU); g.fill();
-    }
-  } else if (f.id === 'gyaruAlly') {
-    groundGlow(g, G(cx, cy + 4, 0), 64, '255,200,120', 0.2);
-    boxRim(g, G, cx - 22, cy - 10, cx + 22, cy + 8, 0, 34, '#ffe6f0', '#f4b8d0', '#d890b0', GOLD);
-    const V = vp(G, cx, cy + 8);
-    for (const u of [-11, 11]) { vRect(g, V, u - 8, 6, u + 8, 28, '#ffd0e4', '#d890b0', Math.max(0.8, V(0, 0).s)); const kp = V(u, 17); g.fillStyle = GOLD; g.beginPath(); g.arc(kp.x, kp.y, 1.6 * kp.s, 0, TAU); g.fill(); }
-    // ハートの鏡と、まわりの電球
-    const Vm = vp(G, cx, cy - 8);
-    const mc = Vm(0, 62);
-    const s = mc.s;
-    g.fillStyle = GOLD; heartPath(g, mc.x, mc.y, 25 * s); g.fill();
-    const mg = g.createLinearGradient(mc.x - 20 * s, mc.y - 20 * s, mc.x + 20 * s, mc.y + 20 * s);
-    mg.addColorStop(0, '#fff4fb'); mg.addColorStop(0.5, '#c8b0d8'); mg.addColorStop(1, '#ffd6ec');
-    g.fillStyle = mg; heartPath(g, mc.x, mc.y, 21 * s); g.fill();
-    for (let i = 0; i < 9; i++) {
-      const a = Math.PI * 1.15 + (i / 8) * Math.PI * 1.7;
-      const bp = { x: mc.x + Math.cos(a) * 27 * s, y: mc.y + Math.sin(a) * 24 * s - 2 * s };
-      airGlow(g, { ...bp, s }, 9, '255,230,170', 0.4 + 0.1 * Math.sin(time * 1.5 + i));
-      g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(bp.x, bp.y, 2.2 * s, 0, TAU); g.fill();
-    }
-    // 化粧品
-    for (const [u, col, hgt] of [[-14, '#ff6fae', 10], [-6, '#c9a6ff', 7], [14, '#ffd36b', 8]]) cyl(g, G, cx + u, cy, 2.6, 2.6, 34, 34 + hgt, [col, mix(col, '#000000', 0.3)], '#ffffff', 8);
-    star(g, G(cx + 20 + 3 * Math.sin(time), cy - 6, 80), 3.5, '#ffffff');
-  } else {
-    groundGlow(g, G(cx, cy + 4, 0), 60, '180,150,255', 0.18);
-    // 施術台（足・台・クッション）
-    for (const [u, v] of [[-22, -10], [22, -10], [-22, 10], [22, 10]]) box(g, G, cx + u - 2, cy + v - 2, cx + u + 2, cy + v + 2, 0, 20, '#2a2238', '#1c1626', '#14101c');
-    boxRim(g, G, cx - 26, cy - 13, cx + 26, cy + 13, 20, 30, '#2a2440', '#1c1a2a', '#12101c', '#b69cff');
-    boxRim(g, G, cx - 24, cy - 11, cx + 24, cy + 11, 30, 34, '#3a3456', '#2a2440', '#1c1a2a', null);
-    // たたんだタオル・香炉の煙
-    boxRim(g, G, cx + 6, cy - 8, cx + 20, cy + 6, 34, 40, '#fff8fb', '#e8dce8', '#c8bcc8', '#ff9fd0');
-    const ip = G(cx - 14, cy - 2, 34);
-    cyl(g, G, cx - 14, cy - 2, 5, 4, 34, 40, ['#c9963a', '#7a5a20'], '#e8c060', 10);
-    for (let i = 0; i < 4; i++) {
-      const u = (time * 0.18 + i / 4) % 1;
-      const p = G(cx - 14 + Math.sin(u * 7 + i * 2) * (4 + u * 8), cy - 2, 42 + u * 50);
-      g.fillStyle = `rgba(200,180,255,${((1 - u) * 0.35).toFixed(2)})`;
-      g.beginPath(); g.ellipse(p.x, p.y, (2.5 + u * 6) * p.s, (1.8 + u * 3) * p.s, 0, 0, TAU); g.fill();
-    }
-    label(g, G(cx, cy + 13, 26), '☯', 8, '#b69cff', 'rgba(0,0,0,0.3)');
-    void ip;
-  }
-}
-
-// ---------------- 祠・道しるべ・浸食の飾り ----------------
+// ---------------- 祠・道しるべ ----------------
 
 /** 雪辱の祠（祭壇の、すぐ奥）：低い石垣の上に、星の玉をのせた柱の列。金の鎖にハート。まん中に「雪辱」の額。うしろの夢の門が見えるように、低く */
 function drawShrine(g, G, s, T, time) {
@@ -811,50 +730,6 @@ function drawSignpost(g, G, s, T, time) {
   heart(g, V(0, 114 + 2 * Math.sin(time)), 4, '#ff9fd0');
 }
 
-/** 天蓋の休憩所（浸食 2〜）：四本柱に桃色の薄布。ハートのクッションを並べた寝台。彼女たちの場所 */
-function drawCanopy(g, G, s, T, time) {
-  const x0 = s.x * T + 8, x1 = (s.x + s.w) * T - 8;
-  const y0 = s.y * T + 8, y1 = (s.y + s.h) * T - 8;
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  groundGlow(g, G(cx, cy, 0), 150, '255,110,180', 0.2 + 0.04 * Math.sin(time * 0.8));
-  footShadow(g, G, cx, cy + 6, (x1 - x0) * 0.55, (y1 - y0) * 0.5, 0.3);
-  const H = 128;
-  // 奥の柱
-  for (const px of [x0, x1]) cyl(g, G, px, y0, 3, 3, 0, H, ['#e8c060', '#9a7a30'], null, 8);
-  // 寝台（白いシーツと、桃色の掛け布・ハートのクッション）
-  boxRim(g, G, x0 + 10, y0 + 10, x1 - 10, y1 - 6, 0, 22, '#ffe8f2', '#e8a8c8', '#c888a8', GOLD);
-  boxRim(g, G, x0 + 12, y0 + 12, x1 - 12, y1 - 8, 22, 30, '#ffffff', '#f4e0ea', '#e0c8d6', null);
-  poly(g, [G(cx - 4, y0 + 12, 31), G(x1 - 12, y0 + 12, 31), G(x1 - 12, y1 - 8, 31), G(cx - 4, y1 - 8, 31)], '#ff9fc8');
-  for (const [u, col] of [[-36, '#ff6fae'], [-16, '#ffd6ec'], [4, '#ff8ab8']]) { const p = G(cx + u, y0 + 22, 40); heart(g, p, 9, col); }
-  // 手前の柱と、薄布（ゆっくり揺れる）
-  for (const px of [x0, x1]) cyl(g, G, px, y1, 3, 3, 0, H, ['#e8c060', '#9a7a30'], null, 8);
-  poly(g, [G(x0, y0, H), G(x1, y0, H), G(x1, y1, H), G(x0, y1, H)], 'rgba(255,170,215,0.35)');
-  for (const [px, sx] of [[x0, 1], [x1, -1]]) {
-    const sway = Math.sin(time * 0.9 + px) * 6;
-    poly(g, [G(px, y1, H), G(px + sx * 34, y1, H), G(px + sx * (20 + sway), y1, 20), G(px, y1, 10)], 'rgba(255,150,205,0.42)');
-  }
-  const top = [G(x0, y1, H), G(x1, y1, H)];
-  line(g, top[0], top[1], GOLD, Math.max(1.5, 3 * top[0].s));
-  for (let i = 0; i <= 6; i++) { const p = G(x0 + ((x1 - x0) * i) / 6, y1, H - 6 - Math.sin((i / 6) * Math.PI) * 10); heart(g, p, 4, i % 2 ? '#ff6fae' : '#ffe0ee'); }
-  risingHearts(g, G, cx, cy, 40, 5, time, { spread: 40, rise: 80, size: 3, speed: 0.18, alpha: 0.5 });
-}
-
-/** ハートのアーチ（浸食 3〜）：帰り道の上に。ふたつの柱を、ハートを連ねた弓がつなぐ */
-function drawHeartArch(g, G, s, T, time) {
-  const cy = s.y * T + T / 2;
-  const xa = s.x * T + T / 2, xb = (s.x + s.w - 1) * T + T / 2;
-  const cx = (xa + xb) / 2;
-  for (const px of [xa, xb]) { footShadow(g, G, px, cy + 3, 14, 8); cyl(g, G, px, cy, 5, 4, 0, 96, ['#ffd0e6', '#c87aa0'], '#fff0f8', 10); }
-  const half = (xb - xa) / 2;
-  const pts = [];
-  for (let i = 0; i <= 14; i++) { const a = Math.PI - (i / 14) * Math.PI; pts.push(G(cx + Math.cos(a) * half, cy, 96 + Math.sin(a) * 40)); }
-  polyline(g, pts, '#ff9fd0', Math.max(1.5, 3 * pts[0].s));
-  pts.forEach((p, i) => { if (i % 2 === 0) heart(g, { x: p.x, y: p.y + Math.sin(time * 1.2 + i) * 1.2 * p.s, s: p.s }, 5.5, i % 4 ? '#ff6fae' : '#ffe0ee'); });
-  const c = G(cx, cy, 150);
-  airGlow(g, c, 40, '255,110,180', 0.3);
-  heart(g, c, 11, '#ff4fa3');
-}
-
 // ---------------- デバッグの一角 ----------------
 function drawDebugSign(g, G, f, T) {
   const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
@@ -911,7 +786,7 @@ const FIXTURES = {
   door: drawGate, weaponRack: drawWeaponRack, supplyBox: drawSupplyBox, mirror: drawMirror, board: drawBoard,
   upgradeAltar: drawUpgradeAltar, webAltar: drawWebAltar, musicBox: drawMusicBox, exitPath: drawExitPath,
   levelPotion: drawLevelPotion, memoryCrystal: drawMemoryCrystal, techBasin: drawTechBasin, bookshelf: drawBookshelf, memento: (g, G, f, T, time) => drawStation(g, G, { ...f, lost: true }, T, time),
-  allyNook: drawAllyNook, debugSign: drawDebugSign, debugArmory: drawDebugArmory, debuffWipe: drawDebuffWipe
+  debugSign: drawDebugSign, debugArmory: drawDebugArmory, debuffWipe: drawDebuffWipe
 };
 export const FIXTURE_KINDS = new Set(Object.keys(FIXTURES));
 /** 置き物の立体の絵 */
@@ -919,7 +794,7 @@ export function drawFixture(g, G, f, T, time) {
   FIXTURES[f.kind]?.(g, G, f, T, time);
 }
 /** 拠点の飾り（structures のうち、ここで描くもの） */
-const STRUCTS = { shrine: drawShrine, signpost: drawSignpost, station: drawStation, candelabra: drawCandelabra, canopy: drawCanopy, heartArch: drawHeartArch };
+const STRUCTS = { shrine: drawShrine, signpost: drawSignpost, station: drawStation, candelabra: drawCandelabra };
 export function drawExtraStructure(g, G, s, T, time) {
   const fn = STRUCTS[s.kind];
   if (!fn) return false;

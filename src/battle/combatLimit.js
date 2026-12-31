@@ -337,7 +337,7 @@ export const limitMethods = {
     if (hs.mp < (run.lastGauge ?? Infinity)) run.stallT = 0;
     else run.stallT = (run.stallT ?? 0) + dt;
     if (run.stallT >= C.stallSec && hs.mp > 0) {
-      run.stallCarry = (run.stallCarry ?? 0) + hs.maxMp * C.stallDrainPerSec * dt;
+      run.stallCarry = (run.stallCarry ?? 0) + Math.max(1, hs.maxMp * C.stallDrainPerSec) * dt;   // 少なくとも 1 秒に 1（2026-12-31。我慢の最大が 1 まで下がると、50 秒に 1 しか進まなかった）
       const k = Math.min(hs.mp, Math.floor(run.stallCarry));
       if (k > 0) { run.stallCarry -= k; hs.mp -= k; }
     }

@@ -44,7 +44,7 @@ const flush = (c) => { for (let i = 0; i < 400 && (c.director.busy() || c.stage.
 const runSkill = (c, g, id) => { const out = fxLabRun(c, g, id); flush(c); return out; };
 
 // データ：4 種類。見せる子は実在して、その技を使う子
-assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'lickUp', 'candy', 'stocking', 'flick', 'fanService', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'stringPull', 'scale', 'bosom', 'thighClamp', 'lift', 'tube', 'own', 'domain', 'calm', 'squeeze', 'parts', 'webLoss', 'sensual', 'swallow', 'skill']);
+assert.deepEqual(FX_LAB_KINDS.map((k) => k.id), ['kick', 'knead', 'otama', 'syringe', 'tentacle', 'finSuck', 'scratch', 'ring', 'seal', 'hipSway', 'crest', 'cleavage', 'kissMark', 'toePick', 'padlock', 'heartHands', 'hipDrop', 'candy', 'stocking', 'flick', 'bustPress', 'pafu', 'thighPinch', 'heartbeat', 'scale', 'thighClamp', 'lift', 'tube', 'own', 'domain', 'calm', 'squeeze', 'parts', 'webLoss', 'sensual', 'swallow', 'skill']);
 assert.deepEqual(fxLabKind('tentacle').girls, Object.keys(TENTACLE_OF).filter((id) => ENEMIES_BY_ID[id]), '触手は、触手を使う子');
 assert.ok(fxLabKind('finSuck').girls.every((id) => ENEMIES_BY_ID[id].attr === 'mouth'), 'ゲージ吸いは、口の子');
 {
@@ -413,20 +413,16 @@ assert.ok(FIXTURE_PROPS.has('techBasin'));
     padlock: [['aca:lock', 'on'], ['aca:leak', 'leak'], ['aca:lockStrain', 'strain'], ['aca:unlock', 'open']],
     heartHands: [['aca:hands', 'on'], ['aca:poke', 'poke'], ['aca:handsSad', 'sad'], ['aca:end:heartHands', 'off'], ['aca:hands', 'on'], ['aca:handsCatch', 'catch']],
     hipDrop: [['aca:drop', 'drop'], ['aca:grind', 'grind'], ['aca:end:hipDrop', 'off'], ['aca:dropMiss', 'miss']],
-    lickUp: [['aca:lick', 'lick'], ['aca:lickFast', 'stage'], ['aca:lickTilt', 'tilt'], ['aca:end:lickUp', 'off']],
     candy: [['aca:candyIn', 'in'], ['aca:candyRoll', 'roll'], ['aca:candyTease', 'tease'], ['aca:candyOut', 'off']],
     stocking: [['aca:wrap', 'wrap'], ['aca:twist', 'twist'], ['aca:wring', 'wring'], ['aca:twirl', 'twirl'], ['aca:end:stocking', 'off']],
     flick: [['aca:flickAim', 'aim'], ['aca:flick:level', 'flick'], ['aca:flick:web', 'flick'], ['aca:flickBig', 'flick'], ['aca:flickOpen', 'open'], ['aca:end:flick', 'off']],
     // 3 回目の 6 人（2026-12-19）
-    fanService: [['aca:fan:heart', 'fan'], ['aca:fan:beckon', 'fan'], ['aca:fan:point', 'fan'], ['aca:fanOshi:up', 'oshi'], ['aca:fanOshi:down', 'cool'], ['aca:fanWink', 'wink'], ['aca:end:fanService', 'off']],
     bustPress: [['aca:pressOn', 'on'], ['aca:pressAdd', 'stage'], ['aca:pressTease', 'tease'], ['aca:end:bustPress', 'off']],
     pafu: [['aca:pafu:level', 'pafu'], ['aca:pafu:web', 'pafu'], ['aca:pafuFast', 'fast'], ['aca:pafuStop', 'stop'], ['aca:pafuPout', 'pout'], ['aca:end:pafu', 'off'], ['aca:pafu:level', 'pafu'], ['aca:pafuHarvest', 'harvest']],
     thighPinch: [['aca:thighOn', 'on'], ['aca:thighSqueeze', 'squeeze'], ['aca:thighTease', 'tease'], ['aca:end:thighPinch', 'off']],
     heartbeat: [['aca:beatOn', 'on'], ['aca:beatSync', 'synced'], ['aca:beatOnce', 'beat'], ['aca:beatDrift', 'drift'], ['aca:beatHide', 'hide'], ['aca:end:heartbeat', 'off']],
-    stringPull: [['aca:stringOn', 'pinch'], ['aca:stringStretch', 'stretch'], ['aca:stringSlurp', 'slurp'], ['aca:stringThick', 'slurp'], ['aca:stringShh', 'shh'], ['aca:end:stringPull', 'off'], ['aca:stringOn', 'pinch'], ['aca:stringSnap', 'snap']],
     // 4 回目（2026-12-19）
     scale: [['aca:scaleOn', 'on'], ['aca:turn', 'weigh'], ['aca:scaleSeize:level', 'seize'], ['aca:scaleSeize:web', 'seize'], ['aca:scaleTight', 'tight'], ['aca:scaleTease', 'tease'], ['aca:scaleRage', 'rage'], ['aca:scaleSeize', 'seize'], ['aca:end:scale', 'off']],
-    bosom: [['aca:bosomOn', 'on'], ['aca:turn', 'warm'], ['aca:bosomMelt', 'melt'], ['aca:bosomStop', 'stop'], ['aca:turn', 'keep'], ['aca:bosomClose', 'close'], ['aca:end:bosom', 'off'], ['aca:bosomOn', 'on'], ['aca:bosomHarvest', 'harvest']],
     thighClamp: [['aca:clampOn', 'on'], ['aca:clampSqueeze', 'squeeze'], ['aca:clampTight', 'tight'], ['aca:turn', 'squeeze'], ['aca:clampTease', 'tease'], ['aca:end:thighClamp', 'off'], ['aca:clampOn', 'on'], ['aca:clampHarvest', 'harvest']],
     lift: [['aca:liftOn', 'on'], ['aca:liftBounce', 'bounce'], ['aca:liftBounce:2', 'bounce'], ['aca:liftBounce:3', 'bounce'], ['aca:turn', 'bounce'], ['aca:liftTease', 'tease'], ['aca:end:lift', 'off']]
   };

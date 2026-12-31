@@ -1,6 +1,6 @@
 // File: src/ui/webWorld.js
 // スキルウェブの世界（全体図と、図鑑の切り抜き表示で共通）。すべての子のウェブを 1 枚の絵に並べる（docs/skill-web.md 2 章）
-//   ・並びは battle/webWorldLayout.js（六角形の格子にすき間なく。系統は扇形にゆるく。召喚の子・堕ちた仲間・エロ仲間は、系統の外の区画）
+//   ・並びは battle/webWorldLayout.js（六角形の格子にすき間なく。系統は扇形にゆるく。召喚の子・堕ちた仲間は、系統の外の区画）
 //   ・2 層（2026-12-12）：
 //       1 層目（縮めたとき）：子ごとに、中心のノードにドット絵の上半身。そのまわりに、種族どうしのノード
 //                           （結び＝隣り合う 2 人・三つ結び＝3 人のすき間・系統の真ん中＝かんむり）
@@ -11,13 +11,13 @@ import { el } from './uiKit.js';
 import { LINEAGES, LINEAGE_IDS, LINEAGE_CORES, formationSize, formationName } from '../data/lineages.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { treeView, webOpenCount, lineageCoreLevel, WEB_NODE_TOTAL, linkReadyOf } from '../battle/skillTree.js';
+import { castleCalled } from '../battle/castleCall.js';
 import { drawWeb, hitWebNode, drawIcon } from './webDraw.js';
 import { webNodeInfo, layoutFor, ICON_LABEL } from '../data/webLayout.js';
 import { webShapeOf, shapeRadius } from '../data/webShapes.js';
 import { buildWorldLayout, WEB_GROUPS, WEB_GROUP_IDS } from '../battle/webWorldLayout.js';
 import { getIdleSheet, idleLoading, pickFrame, drawFrame } from './spriteSheet.js';
 import { FALLEN_WEBS, FALLEN_WEB_BRANCHES, fallenWebOpen } from '../data/fallenWebs.js';
-import { LEWD_WEBS, LEWD_ALLIES, lewdWebOpen } from '../data/lewdAllies.js';
 import { seeded } from '../core/util.js';
 
 // 全体図の並べ方（2026-12-11 作り直し。battle/webWorldLayout.js）
@@ -41,11 +41,10 @@ export const sectorOf = (lin) => LINEAGES[lin] ?? WEB_GROUPS[lin] ?? { name: '',
 /** 席の子の名前 */
 export function placeName(s) {
   if (!s?.id) return '？？？';
-  if (s.kind === 'lewdAlly') return LEWD_ALLIES[s.id]?.name ?? s.id;
   return ENEMIES_BY_ID[s.id]?.name ?? s.id;
 }
 const isGirlPlace = (s) => Boolean(s?.id && (s.kind ?? 'girl') === 'girl' && ENEMIES_BY_ID[s.id]);
-const isAllyPlace = (s) => Boolean(s?.id && (s.kind === 'fallenAlly' || s.kind === 'lewdAlly'));
+const isAllyPlace = (s) => Boolean(s?.id && s.kind === 'fallenAlly');
 
 /** 結びの説明（効果は battle/combatLink.js の bondDrainMul・数値は balance.link.bond） */
 function bondDesc(j, B) {
@@ -88,21 +87,16 @@ export function junctionOpen(p, j, B) {
   return ids.length > 0 && ids.every((id) => linkReadyOf(p, id, B));
 }
 
-// ---------------- 堕ちた仲間・エロ仲間のウェブ（枝ごとに段が並ぶ、小さなウェブ） ----------------
+// ---------------- 堕ちた仲間のウェブ（枝ごとに段が並ぶ、小さなウェブ） ----------------
 /** { branches, labels, def }（def[枝] がノードの並び、def.core が中央） */
 function allyDef(s) {
-  if (s.kind === 'fallenAlly') { const d = FALLEN_WEBS[s.id]; return d ? { branches: FALLEN_WEB_BRANCHES, labels: d.labels, def: d } : null; }
-  if (s.kind === 'lewdAlly') { const d = LEWD_WEBS[s.id]; return d ? { branches: d.branches, labels: d.labels, def: d } : null; }
-  return null;
+  const d = s.kind === 'fallenAlly' ? FALLEN_WEBS[s.id] : null;
+  return d ? { branches: FALLEN_WEB_BRANCHES, labels: d.labels, def: d } : null;
 }
 /** 開いたノードの集まり（'枝:段'。中央は 'core:0'） */
 function allyOpen(p, s, B) {
-  let list = [];
-  if (s.kind === 'fallenAlly') {
-    const pc = p.companions?.[ENEMIES_BY_ID[s.id]?.fallenOf];
-    list = pc ? fallenWebOpen(pc, s.id, B) : [];
-  } else if (s.kind === 'lewdAlly') list = lewdWebOpen(p, s.id, B);
-  return new Set(list.map((x) => `${x.branch}:${x.i}`));
+  const pc = s.kind === 'fallenAlly' ? p.companions?.[ENEMIES_BY_ID[s.id]?.fallenOf] : null;
+  return new Set((pc ? fallenWebOpen(pc, s.id, B) : []).map((x) => `${x.branch}:${x.i}`));
 }
 const allyCache = new Map();
 /** 小さなウェブの形：{ nodes:[{ key, branch, i, x, y }], edges } （世界の単位。真ん中が 0,0） */
@@ -168,9 +162,10 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     return b;
   });
   container.append(layerBar);
-  let views = {};
+  let views = {}, castle = new Set();   // castle：淫魔城に来る子（名前に ♛。2026-12-31）
   const loadViews = () => {
     views = {};
+    castle = new Set(castleCalled(p, B));
     for (const s of WEB_WORLD.places) if (isGirlPlace(s)) views[s.id] = treeView(p, s.id, B);
   };
   loadViews();
@@ -376,11 +371,12 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       g.beginPath(); g.arc(q.x, q.y, R + Math.max(8, 70 * z), 0, Math.PI * 2); g.stroke();
     }
     g.restore();
+    if (castle.has(s.id)) label(g, '♛', q.x, q.y - R - Math.max(3, 20 * z), Math.max(12, Math.min(30, 120 * z)), '#ffd34d');   // 淫魔城に来る子：頭の上に冠（名前の出ない縮め方でも分かる。2026-12-31）
     // 名前
     const v = views[s.id];
     const lap = v?.lapsDone >= 1 ? ` ${Math.min(v.lapsDone + 1, v.lapMax)}周` : '';
     if (z < NAME_ZOOM && !isSel && !isHover) return;   // 縮めすぎると名前が重なる（カーソルを合わせれば出る）
-    label(g, `${placeName(s)}${lap}`, q.x, q.y + R + Math.max(12, 80 * z), Math.max(9, Math.min(18, 62 * z)), '#fff0f7', 0.95);
+    label(g, `${placeName(s)}${lap}`, q.x, q.y + R + Math.max(12, 80 * z), Math.max(9, Math.min(18, 62 * z)), castle.has(s.id) ? '#ffe08a' : '#fff0f7', 0.95);
   }
 
   function drawLayer1(g, w, h) {
@@ -426,7 +422,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     }
   }
 
-  // ---- 2 層目：堕ちた仲間・エロ仲間の小さなウェブ ----
+  // ---- 2 層目：堕ちた仲間の小さなウェブ ----
   function drawAllyWeb(g, s, q) {
     const z = cam.z;
     const L = allyLayout(s);
@@ -484,7 +480,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
       const sel = selected && selected === s.id;
       // 2026-12-25：名前は、外枠の上に（前は、外枠が付く前の位置で、ノードに重なっていた）
       const topR = isGirlPlace(s) ? shapeRadius(webShapeOf(s.id), -90) + 62 : 450;
-      label(g, has ? placeName(s) : '？？？', q.x, q.y - topR * z, Math.max(8, Math.min(22, 46 * z)), sel ? '#ffffff' : has ? '#fff0f7' : '#6f6178', has ? 0.95 : 0.6);
+      label(g, has ? `${castle.has(s.id) ? '♛' : ''}${placeName(s)}` : '？？？', q.x, q.y - topR * z, Math.max(8, Math.min(22, 46 * z)), sel ? '#ffffff' : castle.has(s.id) ? '#ffe08a' : has ? '#fff0f7' : '#6f6178', has ? 0.95 : 0.6);
       if (sel) {
         g.save();
         g.setLineDash([8, 6]);
@@ -624,7 +620,7 @@ export function createWebViewer({ save, B, container, focusId = null, zoom = nul
     if (h.type === 'web') {
       const v = views[h.place.id];
       const lapText = v?.lapsDone >= 1 ? (v.lapsDone >= v.lapMax ? `${v.lapMax} 周 回り終えた（極み）` : `${v.lap} 周目`) : null;
-      return [`${placeName(h.place)}（${sec.name}）`, `開いたノード ${webOpenCount(p, h.place.id, B)} / ${WEB_NODE_TOTAL}`, lapText, zoomHint, ...(onOpenGirl ? [onOpenGirlHint] : [])];
+      return [`${placeName(h.place)}（${sec.name}）`, castle.has(h.place.id) ? '♛ 淫魔城に来る' : null, `開いたノード ${webOpenCount(p, h.place.id, B)} / ${WEB_NODE_TOTAL}`, lapText, zoomHint, ...(onOpenGirl ? [onOpenGirlHint] : [])];
     }
     const it = webNodeInfo(views[h.place.id], h.node, h.place.seed);
     return [`${placeName(h.place)}：${ICON_LABEL[it.icon]}「${it.node?.name ?? '？'}」${it.got ? '（開いた）' : ''}`, it.head, it.node?.desc ?? ''];

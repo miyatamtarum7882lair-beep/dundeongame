@@ -1,8 +1,8 @@
 // File: src/ui/isle/pavilion.js
 // 浮島の東屋（2026-12-28。前は、野営地のテント）：白い石の台・4 本の柱・色ガラスの丸屋根・奥と横の薄布・寝台・つり星の灯り。入口は南
-//   勇者・僧侶ちゃん・魔法使いちゃん・武闘家ちゃんで、色と紋がちがう。いなくなった子の東屋は、エロ味方の色に張り替わる（camp.allyPavilions）
-//   浸食 2〜：ハートの飾り。遠近：屋根は、円を積んだ立体（どこから見ても、形が変わらない）
-import { TAU, airGlow, boxRim, cyl, groundGlow, heart, heartPath, label, poly, polyline, vp } from '../camp3dKit.js';
+//   勇者・僧侶ちゃん・魔法使いちゃん・武闘家ちゃんで、色と紋がちがう
+//   遠近：屋根は、円を積んだ立体（どこから見ても、形が変わらない）
+import { TAU, airGlow, boxRim, cyl, groundGlow, label, poly, polyline, vp } from '../camp3dKit.js';
 import { line } from '../drawKit.js';
 
 // 屋根の色（明るい面・影の面）・ふち・先の飾り・中の灯り・紋
@@ -16,8 +16,8 @@ const MARBLE = { top: '#f6f2ff', front: '#cfc8e6', side: '#aaa2cc', line: '#8d84
 const rgbOf = (h) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const mix = (a, b, k) => { const p = rgbOf(a), q = rgbOf(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(',')})`; };
 
-export function drawPavilion(g, G, s, T, time, inv, style) {
-  const C = style ?? STYLE[s.variant] ?? STYLE.hero;
+export function drawPavilion(g, G, s, T, time) {
+  const C = STYLE[s.variant] ?? STYLE.hero;
   const hero = s.variant === 'hero';
   const x0 = s.x * T + 5, x1 = (s.x + s.w) * T - 5, y0 = s.y * T + 7, y1 = (s.y + s.h) * T - 3;
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0;
@@ -73,7 +73,6 @@ export function drawPavilion(g, G, s, T, time, inv, style) {
   g.fillStyle = MARBLE.top; g.beginPath(); g.arc(mk.x, mk.y, 9.5 * mk.s, 0, TAU); g.fill();
   g.strokeStyle = C.trim; g.lineWidth = Math.max(1, 1.8 * mk.s); g.stroke();
   label(g, mk, C.mark, 11, C.shade, 'rgba(255,255,255,0.4)');
-  if (inv >= 2) hearts(g, G, cx, w, y1, H1, time, inv, style);
 }
 
 function pillar(g, G, x, y, h0, h1) {
@@ -123,16 +122,4 @@ function star(g, p, r, fill) {
   g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU, rr = (i % 2 ? r * 0.46 : r) * p.s; g.lineTo(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr); }
   g.closePath(); g.fill();
-}
-/** 浸食 2〜：屋根のふちに、ハートの飾り綱。エロ味方の東屋は、大きなリボンも */
-function hearts(g, G, cx, w, y1, H1, time, inv, ally) {
-  const n = 7 + inv * 2, V = vp(G, cx, y1 + 6);
-  const pts = Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return V((u - 0.5) * (w + 6), H1 + 1 - 9 * Math.abs(Math.sin(u * Math.PI * 3))); });
-  polyline(g, pts, 'rgba(255,170,212,0.9)', Math.max(1, 1.5 * pts[0].s));
-  pts.forEach((p, i) => { g.fillStyle = i % 2 ? '#ff7ab8' : '#ffe0ee'; heartPath(g, p.x, p.y + (2 + Math.sin(time * 1.2 + i)) * p.s, 4.6 * p.s); g.fill(); });
-  if (!ally) return;
-  const p = V(0, H1 + 24);
-  g.fillStyle = ally.flag;
-  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + sx * 16 * p.s, p.y - 8 * p.s); g.lineTo(p.x + sx * 16 * p.s, p.y + 8 * p.s); g.closePath(); g.fill(); }
-  heart(g, p, 5, '#ffffff');
 }

@@ -50,7 +50,7 @@ function setup(dx, dy, { live = true, id = 'jitoMaid' } = {}) {
   const m = exp.map, spot = { x: Math.floor(m.w / 2), y: Math.floor(m.h / 2) };
   for (let j = -4; j <= 4; j++) for (let i = -7; i <= 7; i++) { const n = (spot.y + j) * m.w + spot.x + i; m.tiles[n] = TILE.FLOOR; m.deco[n] = 0; if (m.height) m.height[n] = 0; }   // 開けた床を作る
   exp.units = exp.units.filter((u) => u.kind === 'hero');
-  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });   // もとの階の柱・段・橋が残っていると、まっすぐ寄れない（2026-12-29）
+  Object.assign(m, { columns: null, posts: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });   // もとの階の柱・段・橋が残っていると、まっすぐ寄れない（2026-12-29）
   exp.traps = [];
   exp.hero.moveTo(spot.x, spot.y);
   exp.hero.beginTurn();

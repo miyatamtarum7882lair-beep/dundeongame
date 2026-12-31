@@ -45,6 +45,18 @@ for (const id of Object.keys(B.stages.mansion.terrains)) {
   assert.equal(g.terrain, id);
   assert.ok(g.mansion.rooms.filter((r) => r.kind === id).length >= 3, `${id}：部屋がそろう`);
 }
+// 空の下の階（2026-12-31）：始まりの場所も、その庭の続き。客室のじゅうたんもベッドも無く、床は平ら。屋内の階は、いままでどおり客室から
+for (let seed = 1; seed <= 12; seed++) for (const id of ['garden', 'shrine', 'library']) {
+  const g = generateFloor(seed * 977, 3, B, {}, {}, null, 'mansion', null, { terrain: id });
+  const r = g.mansion.rooms.find((q) => g.start.x >= q.x && g.start.x < q.x + q.w && g.start.y >= q.y && g.start.y < q.y + q.h);
+  if (!r) continue;   // 始まりが、部屋の外の階
+  if (id === 'library') { assert.equal(r.kind, 'guest', '屋内の階の始まりは、客室'); continue; }
+  assert.equal(r.kind, id, `${id}：始まりの場所も、${id}`);
+  assert.equal(r.plain, true);
+  assert.ok(!g.deco.includes(DECO.BED), `${id}：外に、ベッドは無い`);
+  const h = g.height ?? g.mansion.height;
+  assert.ok(!(h?.[g.start.y * g.w + g.start.x]), `${id}：始まりは、平らな所`);
+}
 
 // ---- 部屋のしくみ ----
 function setup() {

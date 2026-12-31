@@ -56,7 +56,7 @@ assert.ok(neko.includes('縦長にしない（この子はとくに注意'), '�
 assert.ok(neko.includes('小さなメイドのカチューシャ'), 'ねこみみメイド：カチューシャは小さく');
 const girl = spritePrompt('thiefChan', 'idle');
 assert.ok(girl.includes('縦に引きのばさない') && girl.includes('文とちがう、よくある髪型に直さない') && girl.includes('服は、体のラインが出るもの'), '全員の決まり（縦に伸ばさない・髪型・服）');
-// 2026-12-26（利用者の指定）：エロ味方 4 人は「甘サド」・恋人ねこの服に猫のマークなし・ギャルの髪は毛先まで緑
+// 2026-12-26（利用者の指定）：ご奉仕メイドちゃん・おっぱいギャルちゃん・黒チャイナのおねえさん・恋人ねこちゃんは「甘サド」・恋人ねこの服に猫のマークなし・ギャルの髪は毛先まで緑
 for (const id of ['maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']) for (const mid of promptMotions(id)) {
   const p = spritePrompt(id, mid);
   assert.ok(p.includes('雰囲気は「甘サド」'), `${id} ${mid}：甘サド`);

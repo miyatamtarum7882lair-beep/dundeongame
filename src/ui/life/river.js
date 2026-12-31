@@ -98,6 +98,8 @@ function pattern(g, n, c) {
   return (m[n] ??= g.createPattern(waves(n, c), 'repeat'));
 }
 
+export { pattern as wavePattern };   // 地下水路も同じさざ波（ui/terrains/canal.js。2026-12-31）
+
 /** 動く物：見えている水のマス cells（[x, y, x, y, …]）の上に。rain：雨の強さ（0〜1） */
 export function riverAnim(g, map, cells, T, time, rain = 0) {
   if (!cells.length || typeof DOMMatrix === 'undefined') return;

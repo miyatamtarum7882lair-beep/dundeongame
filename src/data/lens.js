@@ -21,12 +21,12 @@ const inn = (o) => ({ ...IN, ...o });
 /** ステージ → マップ（_ は、名前の無いマップ） */
 export const LENS = {
   isle: { _: out({ far: 40, soft: 1, deep: 1, bloom: 0.35, gate: 4 }), gallery: inn({ far: 40, soft: 1, deep: 1, bloom: 0.35, gate: 4 }) },   // gallery：面影の間（像の顔は、奥の列まで、くっきり）。拠点の浮島：遠くはぼかさない（島の端の門まで、くっきり。2026-12-28）。灯りのにじみだけ
-  dungeon: { _: inn(), stone: inn(), prison: inn(), bath: inn({ bloom: 0.5 }), library: inn(), boss: inn({ far: 8 }) },
+  dungeon: { _: inn(), stone: inn(), prison: inn(), bath: inn({ bloom: 0.5 }), library: inn(), aqueduct: inn({ far: 8, bloom: 0.65 }), fungus: inn({ far: 8, soft: 1.7, bloom: 0.8 }), boss: inn({ far: 8 }) },
   meadow: {
-    _: out(), meadow: out(), forest: out({ soft: 2.2, deep: 4, spark: 0.35 }), riverside: out(), flowerField: out({ bloom: 0.6 }), boss: out({ far: 7 })
+    _: out(), meadow: out(), forest: out({ soft: 2.2, deep: 4, spark: 0.35 }), riverside: out(), flowerField: out({ bloom: 0.6 }), windmill: out({ far: 8, soft: 1.8, deep: 3.2 }), ruins: out(), boss: out({ far: 7 })
   },
   district: {
-    _: out(), plaza: out({ spark: 0.5, bloom: 0.75, vivid: true }), rain: out({ spark: 0.7, bloom: 1, gate: 2, wide: 0.8, vivid: true }), slum: out({ spark: 0.5 }),
+    _: out(), plaza: out({ spark: 0.5, bloom: 0.75, vivid: true }), rain: out({ spark: 0.7, bloom: 1, gate: 2, wide: 0.8, vivid: true }), slum: out({ spark: 0.5 }), arcade: out({ far: 8, spark: 0.4, bloom: 0.65, vivid: true }), rooftop: out({ far: 8, spark: 0.6, bloom: 0.8, vivid: true }),
     club: inn({ spark: 0.6, bloom: 0.85, gate: 2, vivid: true }), tavern: inn({ bloom: 0.7 }), casino: inn({ far: 8, bloom: 0.7 })
   },
   mansion: {
@@ -38,7 +38,7 @@ export const LENS = {
     _: inn(), gate: out(), servants: inn({ bloom: 0.5 }), academy: inn({ bloom: 0.5 }), greatHall: inn({ far: 8 }), gallery: inn({ bloom: 0.5 }), milkery: inn(), overlook: inn({ bloom: 0.5 }),
     corridor: inn(), mirrorHall: inn({ bloom: 0.5 }), throne: inn({ far: 8 })
   },
-  east: { _: out(), onsen: out(), inn: inn({ bloom: 0.5 }), apothecary: out(), sakura: out({ bloom: 0.6 }), lakeside: out(), pavilion: out({ far: 7 }) },
+  east: { _: out(), onsen: out(), inn: inn({ bloom: 0.5 }), apothecary: out(), sakura: out({ bloom: 0.6 }), lakeside: out(), pavilion: out({ far: 7 }), bamboo: out({ bloom: 0.55 }), festival: out({ far: 7, bloom: 0.6 }) },
   academy: {
     _: out(), classWing: inn({ bloom: 0.5 }), clinicLab: inn({ bloom: 0.5 }), gymField: out(), poolBeach: out({ bloom: 0.6 }), canteen: inn({ bloom: 0.5 }), bookMusic: inn({ bloom: 0.5 }),
     dormShrine: out(), councilRoom: inn({ far: 8, bloom: 0.5 })

@@ -62,8 +62,8 @@ function drawBack({ g, x, y, scale, seed, T, screenR, rich, lw, corrupt, gold, g
       g.fill();
     }
     g.restore();
-    // 細工の輪：ゾーンの境目（内・外周・深層）
-    for (const [rr, w, dots] of [[330, 1.4, 36], [700, 1.8, 60], [1140, 2.2, 90]]) {
+    // 細工の輪：芯と 2 の輪の外・5 の輪の外・いちばん外の輪と星のあいだ
+    for (const [rr, w, dots] of [[250, 1.4, 36], [550, 1.8, 60], [850, 2.2, 90]]) {
       const R = rr * scale;
       g.strokeStyle = rgba(gold, 0.22);
       g.lineWidth = lw(w);

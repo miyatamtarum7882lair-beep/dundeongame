@@ -56,7 +56,7 @@ export const fountainMethods = {
       else {
         this.spillForget?.(s);   // もう戻らない
         mul += ['mana', 'resist'].includes(s.kind) ? C.statMul ?? 4 : C.pieceMul ?? 6;
-        if (!quiet) this.emit('log', 'girlNote', { text: `「${s.name ?? 'こぼれたもの'}」が、泉に捧げられた（もう戻らない）` });
+        if (!quiet) this.emit('log', 'girlNote', { text: `「${s.name ?? 'こぼれたもの'}」が、泉に捧げられた（${s.kind === 'resist' ? 'もう' : '拠点まで'}戻らない）` });
       }
     }
     f.offered = (f.offered ?? 0) + mul;

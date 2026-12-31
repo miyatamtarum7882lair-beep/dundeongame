@@ -32,6 +32,7 @@
   - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。
 - **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公と仲間 7 人は組み込み済み。敵の女の子・堕ちた仲間・行商ちゃん・冒険者の依頼書も、全員分ある。
 - **待機のポーズは、いまの絵が基準**（2026-12-27）：待機を描き直すときは、いまの待機の絵（`idle-pose/img/<ID>/now.png`）を添付して、同じポーズにする。部位ごとの決まり文句（みんな片足重心）はやめた。引きつぐのは、ポーズ・服・持ち物。髪・目・顔の大きさは、文と数字のとおりに新しく描く。まだ絵が無い新しい子だけ、性格に合う足の置き方を選ぶ（`src/data/portraitLooks.js` の `IDLE_STANCE`）。
+- **攻撃をなめらかにする絵は別**（2026-12-31。いまは主人公の横だけ）：描いてもらわない。いまある絵を部品に切って、`node tools/attack-more.mjs` が間のコマを作る（[hero-blade.md](../../hero-blade.md)）。
 - **できた絵の一部だけの描き直しは別**（2026-12-28）：[redo/README.md](redo/README.md)（`node tools/redo-docs.mjs` で作り直せる）。届いた絵のうち、道具で直せなかったコマだけを、見本の絵を付けて頼む。
 - **4 頭身に近づける描き直しは別**（2026-12-30）：頭が小さい子と、顔を描き直す子など。一覧はリンク先。その子たちは、ここの依頼文を使わず、[remake/README.md](remake/README.md)（`node tools/remake-docs.mjs` で作り直せる）で頼む。
 - **片目を隠す前髪をやめる直しも別**（2026-12-30）：8 人。前髪と隠れていた目だけを直す → [bangs/README.md](bangs/README.md)。これから描く絵は、どの子も、前髪で目を隠さない。
@@ -156,10 +157,10 @@
 - [ヒップドロップの保健の先生（hipDropNurse）](academy/hipDropNurse.md)：14 種類 52 コマ
 - [谷間の魔女（cleavageWitch）](academy/cleavageWitch.md)：14 種類 52 コマ
 - [キスマークの応援団長（kissmarkCheer）](academy/kissmarkCheer.md)：14 種類 52 コマ
-- [舐めあげの購買部（lickClerk）](academy/lickClerk.md)：14 種類 52 コマ
+- [食いしんぼうの購買部（lickClerk）](academy/lickClerk.md)：14 種類 52 コマ
 - [飴玉うさぎの飼育委員（candyBunny）](academy/candyBunny.md)：14 種類 52 コマ
 - [胸の天秤の生徒会長（bustPresident）](academy/bustPresident.md)：14 種類 52 コマ
-- [ファンサの軽音部アイドル（fanserviceIdol）](academy/fanserviceIdol.md)：14 種類 52 コマ
+- [あざとい軽音部アイドル（fanserviceIdol）](academy/fanserviceIdol.md)：14 種類 52 コマ
 - [のしかかりの化学部長（pressChemist）](academy/pressChemist.md)：13 種類 48 コマ
 - [ぱふぱふのメイド喫茶（pafuMaid）](academy/pafuMaid.md)：14 種類 52 コマ
 - [足指の新体操部（toeGymnast）](academy/toeGymnast.md)：14 種類 52 コマ
@@ -167,9 +168,9 @@
 - [太ももの古文教師（thighSensei）](academy/thighSensei.md)：14 種類 52 コマ
 - [心音の図書委員（heartbeatLibrarian）](academy/heartbeatLibrarian.md)：14 種類 52 コマ
 - [ほぐし蹴りの水泳部（kneadKickSwimmer）](academy/kneadKickSwimmer.md)：14 種類 52 コマ
-- [糸引きの数学教師（stringSensei）](academy/stringSensei.md)：14 種類 52 コマ
+- [カウベルの数学教師（stringSensei）](academy/stringSensei.md)：14 種類 52 コマ
 - [でこぴんの陸上部（flickRunner）](academy/flickRunner.md)：14 種類 52 コマ
-- [懐であたためる狐巫女（bosomMiko）](academy/bosomMiko.md)：14 種類 52 コマ
+- [お祓いの狐巫女（bosomMiko）](academy/bosomMiko.md)：14 種類 52 コマ
 - [太もも挟みの冒険部（thighClampAdventurer）](academy/thighClampAdventurer.md)：13 種類 48 コマ
 - [リフティングの臨海ギャル（liftGal）](academy/liftGal.md)：14 種類 52 コマ
 - [南京錠の地雷メイド（padlockMaid）](academy/padlockMaid.md)：14 種類 52 コマ

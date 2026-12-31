@@ -175,7 +175,7 @@ exploration.on('unitStep', (unit) => {
 });
 exploration.on('fallDecay', (info) => floatLog.pushKind('fallDecay', info));
 exploration.on('magicFail', (why) => {
-  floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' });
+  floatLog.push({ text: why, color: 'white', mark: '✦' });
 });
 // 床に落ちている物
 exploration.on('pickupGold', () => audio.playSE('coinTribute'));

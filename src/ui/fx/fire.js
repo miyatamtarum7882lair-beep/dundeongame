@@ -8,6 +8,8 @@ import { SWALLOW } from '../swallowFx.js';
 import { isOnomaText, isStrongText, FONT } from '../fonts.js';
 import { PACE, CROWD } from './crowd.js';
 import { BUBBLE_CPS } from './words.js';
+import { bladeItems } from './blade.js';
+import { webDrainItems, levelRadius, WEB_DRAIN } from './webDrain.js';
 
 // ハートの弾ける絵（2026-12-12。public/assets/fx/heart_burst_01〜04.png。依頼文：docs/fx/mark-prompts.md）。無ければ、粒のハートで代わりに
 let heartBurstImages = [];
@@ -41,6 +43,11 @@ export const FIRES = {
     });
   },
 
+  /** 主人公の刃（2026-12-31。ui/fx/blade.js）。e.from 主人公・e.x, y 当たる所 */
+  blade(e) {
+    for (const it of bladeItems(e, this)) this.push(it);
+  },
+
   impact(e) {
     this.push({
       kind: 'impact', x: e.x, y: e.y, size: e.size ?? 34, color: e.color ?? '#fff0b8',
@@ -67,6 +74,19 @@ export const FIRES = {
       kind: 'particles', x: e.x, y: e.y, gravity: -20, alpha: 0.9, age: 0, life: 0.95,
       parts: makeParticles(12, 20, 70, 2, 4, [e.color ?? '#ffb3d9', '#ffffff', '#ff7ac0'], -Math.PI / 2, Math.PI)
     });
+  },
+
+  /** 勇者のウェブを吸われた（2026-12-31。battle/combatWebDrain.js → ui/fx/webDrain.js）：奪う子は豪華に、主人公はみじめに */
+  webDrain(e) {
+    for (const it of webDrainItems(e, this)) this.push(it);
+    const land = e.taken ? 0.4 : WEB_DRAIN.land;
+    const r = levelRadius(e.level);
+    const { x, y } = e.to;
+    const colors = [e.color, '#ffd77a', '#fff0f8'];
+    this.handle({ type: 'burst', delay: land, x, y, shapes: ['petal', 'heart', 'star'], colors, count: 14 + 5 * e.level, speed: [110, 320], size: [6, 13], life: [0.9, 1.6], gravity: 90, drag: 1.7, spin: 4, glow: true });
+    this.handle({ type: 'burst', delay: land + 0.3, x, y: y - r * 0.8, shape: 'petal', colors: [e.color, '#ffe3f1'], count: 6 + 3 * e.level, speed: [20, 110], size: [7, 12], life: [1.3, 2.1], gravity: 48, sway: 18 });
+    this.handle({ type: 'ring', delay: land, x, y, r: r * 1.35, color: '#ffd77a', width: 5, alpha: 0.85, life: 0.7, glow: true });
+    this.handle({ type: 'wash', delay: land, color: e.color, alpha: 0.14 + 0.03 * e.level, mode: 'edge', inSec: 0.14, life: 1.4 });
   },
 
   ring(e) {
@@ -96,7 +116,7 @@ export const FIRES = {
     const style = expPopupStyle(e.amount, e.ref, { lowRatio: e.low ?? 0.01, tMax: e.tMax ?? 1 });
     const got = {
       kind: 'expGain', x: e.x, y: e.y, text: expPopupText(e.amount), style,
-      font: `900 ${style.size}px ${this.fontFamily}`, age: 0, life: style.life
+      font: `900 ${style.size}px ${this.fontFamily}`, age: 0, life: style.life, room: e.room ?? null   // 蜜室で増えた数（2026-12-31）
     };
     const [ox, oy] = this.damageSlot(got);
     got.x += ox;

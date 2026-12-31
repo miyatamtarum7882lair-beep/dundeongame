@@ -3,7 +3,7 @@
 //   drawWallPersp と同じ絵を、GPU にためる面として出す。影（乗算）は、面の色に影の色を掛けて表す（2D の乗算と同じ色になる）。
 //   面の光（上ほど明るい）は、面を高さで 3 段に分けて、角ごとの色で。角の暗いすじ（幅 3）は、面を横に分けて
 import { SHADE_RGB, drawCandelabra } from './light.js';
-import { cached, solidAt, sunkAt, RISE, rgb } from '../dungeon3d.js';
+import { cached, solidAt, sunkAt, RISE, rgb, overWater } from '../dungeon3d.js';
 import { canMake } from '../../core/util.js';
 import { glSceneActive, glQuad } from '../glScene.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
@@ -57,7 +57,7 @@ export function drawWallGL(map, x, y, T, P, cam, { time = 0, alpha = 1, dim = fa
   const x1 = x0 + T;
   const y0 = y * T - cam.y;
   const y1 = y0 + T;
-  const face = (map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL) || (sunkAt(map, x, y + 1) && !sunkAt(map, x, y));
+  const face = (map.openAt ? map.openAt(x, y + 1) : map.tileAt(x, y + 1) !== TILE.WALL) || overWater(map, x, y + 1) || (sunkAt(map, x, y + 1) && !sunkAt(map, x, y));
   const up = !sunkAt(map, x, y);   // 地上の壁：となりが地下の物なら、床が開いているのと同じ
   const westOpen = !solidAt(map, x - 1, y) || (up && sunkAt(map, x - 1, y));
   const eastOpen = !solidAt(map, x + 1, y) || (up && sunkAt(map, x + 1, y));

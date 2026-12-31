@@ -15,15 +15,15 @@ function setup() {
   const exploration = { base: false, startBase: (room, o) => { s.calls.push(`startBase(${room},${o.arrive})`); exploration.base = true; }, startFloor: (n) => { s.calls.push(`startFloor(${n})`); exploration.base = false; } };
   const combat = {
     climax: { reset: call('climax.reset') }, baseReset: call('baseReset'), pendingSettle: null, eco: { applyBaseStats: call('applyBaseStats') },
-    lewdAllySettle: call('lewdAllySettle', []), companionsSettle: call('companionsSettle', { lost: [], went: [] }), companionsStartRun: call('companionsStartRun', []), lewdAllyStartRun: call('lewdAllyStartRun', []), grantEntrySkill: call('grantEntrySkill')
+    companionsSettle: call('companionsSettle', { lost: [], went: [] }), companionsStartRun: call('companionsStartRun', []), grantEntrySkill: call('grantEntrySkill')
   };
   const api = createStageFlow({
     B, save, clock: { pause: call('pause'), resume: call('resume') }, audio: { playSE: call('se'), setMuffle: call('setMuffle') }, bgm: { setStage: (id) => s.calls.push(`bgm(${id})`) }, floatLog: { push: (l) => s.log.push(l.text) },
     exploration, combat, timeMode: { mode: 'TURN', leave: call('timeMode.leave') }, boundCharm: { clear: call('boundCharm.clear') }, offers: { showNext: call('offers.showNext') }, dock: () => ({ dirty: call('dock.dirty') }),
     isTitleActive: () => s.title, leaveTitle: () => { s.calls.push('leaveTitle'); s.title = false; }, takeRunEndTitle: () => { const t = s.endTitle; s.endTitle = null; return t; },
     clearRunFx: call('clearRunFx'), clearRecapFx: call('clearRecapFx'), playIris: call('playIris'), refreshBaseHero: call('refreshBaseHero'), refreshCorruption: call('refreshCorruption'), clearNormalDebuffs: call('clearNormalDebuffs'),
-    applyDebugLoadout: call('applyDebugLoadout'), companionsWelcome: (x) => { s.calls.push('companionsWelcome'); s.settle = x; return 3; }, lewdAllyWelcome: (went, settle, inv, t) => { s.calls.push(`lewdAllyWelcome(${went.join()},${t})`); return 5; },
-    campBanter: call('campBanter'), heroLevelInfo: () => ({ can: Boolean(s.canLevel) })
+    applyDebugLoadout: call('applyDebugLoadout'), companionsWelcome: (x) => { s.calls.push('companionsWelcome'); s.settle = x; return 3; },
+    heroLevelInfo: () => ({ can: Boolean(s.canLevel) })
   });
   return Object.assign(s, api, { exploration, combat });
 }
@@ -49,7 +49,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   assert.equal(run.entryHero.level, run.hero.level);
   for (const [id, n] of Object.entries(refillTargets(p, B))) assert.equal(p.consumables[id], n, `出かける前の補充：${id}`);
   assert.match(s.log[0], /^出かける前に補充した/);
-  inOrder(s.calls, ['bgm(meadow)', 'applyBaseStats', 'applyDebugLoadout', 'companionsStartRun', 'lewdAllyStartRun', 'startFloor(1)', 'clearNormalDebuffs', 'grantEntrySkill', 'offers.showNext']);
+  inOrder(s.calls, ['bgm(meadow)', 'applyBaseStats', 'applyDebugLoadout', 'companionsStartRun', 'startFloor(1)', 'clearNormalDebuffs', 'grantEntrySkill', 'offers.showNext']);
 }
 
 // 2. 冒険から戻る：幕 → 片づけ → 精算 → 拠点 → 出迎え → 進みの全体図
@@ -60,19 +60,19 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   // 全体図の画面は、ここでは作らない：回想の最中（sandboxBackup）と同じ扱いにして、別に見る
   Object.defineProperty(s.save, 'sandboxBackup', { value: '{}', configurable: true, enumerable: false });
   s.showBaseCamp();
-  inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshCorruption', 'lewdAllySettle', 'companionsSettle', 'refreshBaseHero', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'lewdAllyWelcome(,3)', 'campBanter(5.6)', 'dock.dirty']);
+  inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshCorruption', 'companionsSettle', 'refreshBaseHero', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'dock.dirty']);
   assert.ok(!s.calls.includes('timeMode.leave') && !s.calls.includes('clearRecapFx') && s.endTitle === '撤退', '回想の最中は、全体図を出さない（見出しも、使わない）');
-  assert.ok(s.log[0].includes('目の前の門で、もう一度') && s.log[1].startsWith('レベルもどし薬で力を戻せる'));
+  assert.ok(s.log[0].includes('目の前の門で、もう一度') && s.log[1].startsWith('ちからもどし薬で、吸われた力を戻せる'));
 }
 
 // 3. 精算が先に決まっているとき（負けた・撤退・クリア）：それを使い、2 回めはしない
 {
   const s = setup();
   s.exploration.base = true;
-  s.combat.pendingSettle = { lewdWent: ['maidAlly'], settle: { lost: ['priest'], went: ['priest'] } };
+  s.combat.pendingSettle = { lost: ['priest'], went: ['priest'] };
   s.showBaseCamp();
   assert.deepEqual(s.settle, { lost: ['priest'], went: ['priest'] });
-  assert.ok(s.calls.includes('lewdAllyWelcome(maidAlly,3)') && !s.calls.includes('companionsSettle') && !s.calls.includes('lewdAllySettle'));
+  assert.ok(!s.calls.includes('companionsSettle'));
   assert.equal(s.combat.pendingSettle, null);
   assert.ok(!s.calls.includes('playIris'), '拠点から拠点へは、幕を下ろさない');
   assert.match(s.log[0], /^夢の入り口/, 'まだ、どこにも入っていない');
@@ -85,7 +85,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   s.showBaseCamp({ room: 'gallery' });
   assert.equal(s.title, false);
   assert.ok(!s.calls.includes('playIris') && s.calls.includes('startBase(gallery,true)'));
-  assert.ok(!s.calls.some((x) => /Welcome|campBanter/.test(x)) && s.log.length === 0);
+  assert.ok(!s.calls.some((x) => /Welcome/.test(x)) && s.log.length === 0);
 }
 console.log('stage flow: ok');
 process.exit(0);

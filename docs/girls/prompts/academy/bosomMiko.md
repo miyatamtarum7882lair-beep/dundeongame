@@ -1,4 +1,4 @@
-# ドット絵の依頼文：懐であたためる狐巫女（bosomMiko）
+# ドット絵の依頼文：お祓いの狐巫女（bosomMiko）
 
 `node tools/sprite-prompts.mjs` で作り直せる（全員共通の決まり：`src/data/spriteStyle.js`）。体つきの見本：`docs/girls/prompts/ideal/`・全 14 種類 26 コマ・髪型 2 つ。拘束のコマは、参考パック（`npm run sprite -- pack bosomMiko bind_side` など）で別に作る。
 
@@ -922,7 +922,7 @@
 - エフェクト（光・ハート・効果線・吐息・しずく・魔法）は描かない。
 ```
 
-### 8. ① 必殺技＝看板「懐のぬくもり」（抱き入れる） skill_signature（2コマ・正面・任意）→ `skill_signature.png`　※待機の絵を添付
+### 8. ① 必殺技＝大技「ありがたい抱擁」・得意技 skill_signature（2コマ・正面・任意）→ `skill_signature.png`　※待機の絵を添付
 
 ```
 【共通の指示】
@@ -1175,7 +1175,7 @@
 - エフェクト（光・ハート・効果線・吐息・しずく・魔法）は描かない。
 ```
 
-### 10. ② 技の予告（構え）＝懐のぬくもりの予告（おいで） skill_tell（2コマ・正面・任意）→ `skill_tell.png`　※待機の絵を添付
+### 10. ② 技の予告（構え）＝袖をひろげて「おいで」 skill_tell（2コマ・正面・任意）→ `skill_tell.png`　※待機の絵を添付
 
 ```
 【共通の指示】

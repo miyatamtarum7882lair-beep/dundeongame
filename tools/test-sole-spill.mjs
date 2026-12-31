@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
+import { TILE } from '../src/dungeon/tiles.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { spillCount, nyukkoReady, trip } from '../src/battle/girls/soleImp.js';
@@ -23,6 +24,7 @@ function setup() {
   save.currentRun.stageId = 'meadow';
   Object.assign(save.currentRun.hero, { level: 3000, startLevel: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
+  exp.combat.eco.applyBaseStats();   // 勇者のウェブの器の分を、先に足す（あとで器のノードがこぼれたときに、まとめて足されて、我慢の計算がずれないように）
   exp.startFloor(2);
   exp.map.isVisible = () => true;
   exp.units = exp.units.filter((u) => u.kind === 'hero');
@@ -46,6 +48,19 @@ const besideHero = (t, e) => {
     if (ok(x, y) && t.exp.walk(x, y) && !t.exp.unitAt(x, y)) { e.moveTo(x, y); return e; }
   }
   return e;
+};
+/** 主人公のまわりを、平らな床にする（道のつながりに左右される所で使う。柱・段・橋の表も空に） */
+const flat = (t) => {
+  const m = t.exp.map; const h = t.hero;
+  for (let y = h.ty - 7; y <= h.ty + 7; y++) for (let x = h.tx - 7; x <= h.tx + 7; x++) {
+    if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
+    const n = y * m.w + x;
+    m.tiles[n] = TILE.FLOOR; m.deco[n] = 0;
+    if (m.height) m.height[n] = 0;
+  }
+  Object.assign(m, { columns: null, posts: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
+  t.exp.traps = [];
+  t.exp.refresh();
 };
 const far = (t, e) => { const q = t.exp.freeNear(t.hero.tx + 12, t.hero.ty + 8); e.moveTo(q.x, q.y); };
 const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?? {}).reduce((a, b) => a + b, 0);
@@ -414,6 +429,7 @@ for (const id of ['spillDrop', 'spillSkill', 'spillNode', 'spillPick', 'spillReg
   assert.ok(isSpillBind('soleSpillBind') && isSpillBind('gooCenter') && isSpillSkill('wchSpillBind'), 'こぼれ拘束');
   assert.ok(SKILL_DEFS.soleSpillBind && SKILL_DEFS.bhSpillBind && SKILL_DEFS.pmpSpillBind && SKILL_DEFS.wchSpillBind, '技の定義');
   const t = setup();
+  flat(t);
   t.c.later = (_s, fn) => fn();
   const e = put(t, 'soleImp', 1);
   const g = put(t, 'nekoMaid', -4);

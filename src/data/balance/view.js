@@ -21,8 +21,15 @@ export const VIEW = {
     //   swayPx 長い髪の先の揺れ幅（シートの画素。［風の無い所, 強い所］）・swaySec 1 周りの秒（同じ順）。風は data/atmosphere.js の wind
     spriteLife: { enabled: true, blinkGap: [0.9, 3.4, 9], blinkSec: { half: 0.04, low: 0.04, shut: 0.08, shutLong: 0.4, rise: 0.06, riseHalf: 0.07, wide: 0.09 }, blinkTwice: 0.2, blinkLong: 0.18, swayPx: [2, 4.5], swaySec: [4, 2.6],
       // 視線（2026-12-31。ui/spriteGaze.js・ui/view/lookAt.js）：side 横へ 1・2 画素動かす、相手の向きのずれ（1 で真横）・down 上下・keep 境目の余裕・hold 相手を見ている秒・glance そのあと、ちらっと外す割合・away 外している秒・wander 相手がいないとき、1 か所を見ている秒（どれも［最短, 平均, 最長］）
-      //   react 気づいてから目が向くまでの秒・passSec 端から端へ動くとき、まん中を通る秒・blink 大きく動いたとき、いっしょにまばたきする割合・head ひとみ 1 画素あたりの、頭のずれ（画素）・headSec 頭がついていく遅れ（秒）・headSide 横顔での割合・see 見える角度（度。まっすぐ前から）・range 見る遠さ（マス。girl 女の子が主人公を・hero 主人公が女の子を・mate 仲間やほかの人が、主人公を）
-      gaze: { side: [0.2, 0.6], down: 0.5, keep: 0.07, hold: [1.4, 3.6, 9], glance: 0.45, away: [0.3, 0.7, 1.6], wander: [0.6, 1.9, 6], react: 0.22, passSec: 0.035, blink: 0.45, head: 0.8, headSec: 0.22, headSide: 0.4, see: 105, range: { girl: 9, hero: 6, mate: 4 } } },
+      //   react 気づいてから目が向くまでの秒・passSec 端から端へ動くとき、まん中を通る秒・blink 大きく動いたとき、いっしょにまばたきする割合・head ひとみ 1 画素あたりの、頭のずれ（画素）・headSec 頭がついていく遅れ（秒）（横顔は、動かさない）・see 見える角度（度。まっすぐ前から）・range 見る遠さ（マス。girl 女の子が主人公を・hero 主人公が女の子を・mate 仲間やほかの人が、主人公を）
+      gaze: { side: [0.2, 0.6], down: 0.5, keep: 0.07, hold: [1.4, 3.6, 9], glance: 0.45, away: [0.3, 0.7, 1.6], wander: [0.6, 1.9, 6], react: 0.22, passSec: 0.035, blink: 0.45, head: 0.8, headSec: 0.22, see: 105, range: { girl: 9, hero: 6, mate: 4 } },
+      // 動きに反応する髪（2026-12-31。ui/hairSwing.js）：root まんなか・tip 毛先（hz 1 秒に揺れる回数・damp 減り方・start はじめのまんなかの割合・follow 毛先がまんなかの何倍を追うか）・sec 揺れを見せる秒・fps 形を替える回数・max いちばん大きいずれ（画素）・calmSec そのあと、風の揺れに戻る秒
+      //   毛先のずれ（シートの画素）：walk 歩いて止まった・run 走って止まった・front 手前や奥へ歩いて止まった・turn 向きを変えた・hit 当たった
+      // 絵の切り替わりをやわらげるまぶた（2026-12-31。ui/easeLid.js）：かわいいポーズの前に close 秒で目を細め、替わったあと open 秒で開く
+      hairSwing: { root: { hz: 1.8, damp: 0.4, start: 0.42 }, tip: { hz: 1.6, damp: 0.25, follow: 1.5 }, sec: 1.5, fps: 30, max: 8, calmSec: 1.2, walk: 6, run: 7.5, front: 3, turn: 5, hit: 6.5 },
+      easeLid: { close: 0.18, open: 0.24 } },
+    // 主人公の刃（2026-12-31。ui/fx/blade.js・色と形は data/bladeLooks.js）：dot 1 ドットの大きさ（ワールドの px）・fps 1 秒のコマ数・sweep 刃先まで走る秒（heroSwing の wind〜hit より短く）・hold 崩れはじめるまでの秒・fade 筋と点に崩れて消える秒
+    blade: { dot: 1, fps: 30, sweep: 0.0333, hold: 0.0333, fade: 0.2333 },
     // 立ち方の動き（2026-12-26。ui/standMove.js・data/standPoses.js）：enabled false で止まる（足の置き方の絵は、そのまま）・easeSec 立ち止まってから、ふつうの大きさになるまでの秒
     standMove: { enabled: true, easeSec: 0.9 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）

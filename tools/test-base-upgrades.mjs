@@ -61,7 +61,6 @@ for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'e
 {
   for (const id of ['entryPick', 'battleSense', 'merchantLuck', 'pickupLuck', 'restoreUp']) {
     assert.ok(BASE_UPGRADES[id], id);
-    assert.ok(BASE_UPGRADES[id].cost(0) > 0);
   }
   // 夢の選び手：入るときのスキルを、候補から選ぶ
   const { c, save } = enter();

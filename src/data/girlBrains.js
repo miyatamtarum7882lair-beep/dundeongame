@@ -137,19 +137,19 @@ export const GIRL_BRAINS = {
   padlockMaid: { role: 'teaser', quirks: ['ripe', 'tease'], ripeAt: 1200, line: '錠をかけて溜めさせ、鍵を少しずつ回して、最後は自分の前であける' },
   heartHandsMaid: { role: 'support', quirks: ['ripe', 'crowd'], ripeAt: 1000, line: '管の先にハートの手を出して待ち、だれかに果てさせて、ぜんぶ受け止める' },
   hipDropNurse: { role: 'striker', quirks: ['pounce', 'ripe'], ripeAt: 1000, line: 'となりに来て、お尻でどすん。濃さの管に、ぐりぐりこすりつけて濃くし、熟したら収穫する' },
-  lickClerk: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、管を下から舐めあげ、あふれたぶんを舐めとる' },
+  lickClerk: { role: 'binder', quirks: ['early', 'opportunist'], line: 'となりに張りついて、紙袋ごと抱きよせ、ひと口ずつ味見する' },
   candyBunny: { role: 'binder', quirks: ['early', 'loner'], line: 'となりでレベルのオーブを口にふくみ、転がして溶かす' },
   stockingHonor: { role: 'trickster', quirks: ['opportunist', 'loner'], line: '見える所からウェブのオーブをストッキングで包み、網目からノードをこし出す' },
   flickRunner: { role: 'collector', quirks: ['hunter', 'pounce'], line: 'となりでオーブを弾いて雫を飛ばし、ダッシュで拾う' },
-  fanserviceIdol: { role: 'sniper', quirks: ['tease', 'crowd'], line: '見える所からファンサを送って、EXP をハートにして吸い寄せる。近づかれると、ハグ会' },
+  fanserviceIdol: { role: 'sniper', quirks: ['tease', 'crowd'], line: '離れた所から、ペンライトと投げキッスで目を引く。近づかれると、ハグ会' },
   pressChemist: { role: 'striker', quirks: ['pounce', 'ripe'], ripeAt: 1000, line: 'となりに来て、濃さの管を胸ではさみ、段ごとに強くこすって濃くする。熟したら収穫する' },
   pafuMaid: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで、濃さの管を胸ではさんで、ぱふぱふして濃くし、果てたときに、ぜんぶもらう' },
   thighSensei: { role: 'binder', quirks: ['early', 'loner'], line: 'となりで 2 つのオーブを太ももにはさみ、きゅっ、と閉じて、ノードを押し出す' },
   heartbeatLibrarian: { role: 'sniper', quirks: ['opportunist', 'loner'], line: '見える所から鼓動を重ねて、ひと打ちごとに経験値をくみ出す' },
-  stringSensei: { role: 'binder', quirks: ['early', 'tease'], line: 'となりで管の先をつまんで、糸を引いてのばし、すする' },
+  stringSensei: { role: 'binder', quirks: ['early', 'tease'], line: 'となりで、耳もとの解説とおでこのキス。気がゆるんだら、ひざの上の個別指導' },
   bustPresident: { role: 'trickster', quirks: ['opportunist', 'tease'], line: '見える所から濃さの管を胸ではさんで量り、重いほうを、谷間でしごき上げて没収する' },
   kneadKickSwimmer: { role: 'striker', quirks: ['pounce', 'feeder'], line: 'となりでオーブをもみほぐして、ほぐれたところを蹴り、こぼれた雫を泳ぐように拾う' },
-  bosomMiko: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりでウェブのオーブを懐に抱き入れて溶かし、果てたときに、溶けたノードをぜんぶもらう' },
+  bosomMiko: { role: 'support', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで鈴を鳴らして力を抜かせ、袖に包んで、ゆっくりもらう' },
   thighClampAdventurer: { role: 'binder', quirks: ['ripe', 'early'], ripeAt: 1000, line: 'となりで濃さの管を太ももではさんで締め、濃くして、果てたときの上乗せをもらう' },
   liftGal: { role: 'collector', quirks: ['hunter', 'tease'], line: 'となりでオーブを足の甲ではずませて雫を飛ばし、あとで拾い集める' },
   // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
@@ -167,7 +167,12 @@ export const GIRL_BRAINS = {
   wrapBunny: { role: 'sniper', quirks: ['tease', 'loner'], line: '通り道にリボンを張って、離れて待つ' },
   railingGal: { role: 'striker', quirks: ['tease', 'feeder'], line: '欄干に座ったまま、脚で通せんぼ' },
   flowerWolf: { role: 'binder', quirks: ['hunter', 'pounce'], line: '濃い匂いに飛びついて、物も水路も跳びこえる' },
-  parasolSuccubus: { role: 'teaser', quirks: ['ripe', 'opportunist'], ripeAt: 800, line: 'ゆっくり近づいて、手まねきで引き寄せてから、まとめて' }
+  parasolSuccubus: { role: 'teaser', quirks: ['ripe', 'opportunist'], ripeAt: 800, line: 'ゆっくり近づいて、手まねきで引き寄せてから、まとめて' },
+  // ---- もと仲間の 4 人（2026-12-31。data/fourGirls.js） ----
+  maidAlly: { role: 'support', quirks: ['tease', 'opportunist'], line: '来た道へ手を引いて、ベルでみんなを呼ぶ' },
+  gyaruAlly: { role: 'teaser', quirks: ['tease', 'crowd'], line: '感度を上げて、ほかの子の誘いも受けさせる' },
+  chinaAlly: { role: 'trickster', quirks: ['opportunist', 'early'], line: 'ツボで力を抜いて、ほぐれたところを仕上げる' },
+  loverAlly: { role: 'binder', quirks: ['pounce', 'early'], line: 'となりの子を追い払って、うしろから抱きしめる' }
 };
 
 /** その子の AI（無ければ、役割の初期値） */

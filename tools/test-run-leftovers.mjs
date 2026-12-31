@@ -25,7 +25,7 @@ function boot(save) {
   const flow = createStageFlow({
     B, save, clock: { pause: no, resume: no }, audio: { playSE: no, setMuffle: no }, bgm: { setStage: no }, floatLog: { push: (l) => logs.push(l.text) }, exploration: exp, combat: c,
     timeMode: { mode: 'TURN', leave: no }, boundCharm: { clear: no }, offers: { showNext: no }, dock: () => null, isTitleActive: () => false, leaveTitle: no, takeRunEndTitle: () => null,
-    clearRunFx: no, clearRecapFx: no, playIris: no, refreshBaseHero, refreshCorruption: no, clearNormalDebuffs, applyDebugLoadout: no, companionsWelcome: (x) => { g.settle = x; return 0; }, lewdAllyWelcome: () => 0, campBanter: no, heroLevelInfo: () => ({ can: false })
+    clearRunFx: no, clearRecapFx: no, playIris: no, refreshBaseHero, refreshCorruption: no, clearNormalDebuffs, applyDebugLoadout: no, companionsWelcome: (x) => { g.settle = x; return 0; }, heroLevelInfo: () => ({ can: false })
   });
   const g = { save, exp, c, logs, enter: flow.enterStage, camp: () => { save.currentRun.webStart = null; flow.showBaseCamp(); } };   // webStart：進みの全体図（DOM）は開かない
   exp.on('retreat', g.camp);
@@ -47,7 +47,7 @@ assert.ok(keys.size > 150 && keys.has('heroSeal'), `冒険の記録の項目：$
 
 const MARK = '前の冒険の残り';
 // 冒険の始めに、しくみが値を読む項目（目印のままでは動かない）：下で、本物の値で確かめる
-const REAL = new Set(['hero', 'seed', 'floor', 'stageId', 'companions', 'lewdAllies', 'lewdStacks', 'webStart', 'relics', 'runSkills', 'skillSlots', 'runStats', 'heroStatus', 'buffs', 'girlMeters', 'gold']);
+const REAL = new Set(['hero', 'seed', 'floor', 'stageId', 'companions', 'webStart', 'relics', 'runSkills', 'skillSlots', 'runStats', 'heroStatus', 'buffs', 'girlMeters', 'gold']);
 function dirty({ save, c, exp }) {
   const run = save.currentRun;
   for (const k of keys) if (!REAL.has(k)) run[k] = MARK;

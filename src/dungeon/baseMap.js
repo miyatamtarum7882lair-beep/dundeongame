@@ -4,15 +4,14 @@
 //     描くのは ui/isle/（空と雲海・島の縁と崖・床・置き物）と ui/view/isleView.js。置き物は ui/baseFixtures3d.js。考え方は docs/base-camp.md
 //     帰ってきて、整えて、すぐまた出る（2026-12-19 から変わらない）。着く場所のまわりに、用事が 1 列に並ぶ
 //     北の島「門のテラス」：北の縁に、夢の門が 8 つ（通常ステージ 7 つ。まん中のとなりに、大きな淫魔城の門）。その手前に「整えの列」（着く場所は、道のまん中）：
-//       西に雪辱（織り直しの祭壇・雪辱の祭壇・レベルもどし薬。うしろに祠）。レベルもどし薬は、いつも雪辱の祭壇のとなり
+//       西に雪辱（織り直しの祭壇・雪辱の祭壇・ちからもどし薬。うしろに祠）。ちからもどし薬は、いつも雪辱の祭壇のとなり
 //       東に支度（補充の箱・武器の棚・姿見・旅の掲示板。うしろに、星をうつす水鏡）
 //       まん中の 1 歩先に「もう一度の門」（さっき行ったステージへ。行ったことがあれば）
 //     まん中の島「星の火」：落ちてきた星が燃える火皿と、白い長椅子
 //     東の島「仲間の東屋」：僧侶ちゃん・魔法使いちゃん・武闘家ちゃん。入口の横に、その子の持ち場（祈りの台・書見台・稽古の杭）
-//       いなくなった子：持ち場は色が抜けて「空いた場所」に。入口の前に、代わりに来たエロ味方の家具（お茶の席・鏡台・施術台）
+//       いなくなった子：持ち場は色が抜けて「空いた場所」に（東屋は、空いたまま）
 //     西の島：勇者の東屋（オルゴール）。南西の小島：面影の間への魔法陣。南東：星の花の庭と、もやってある星の小舟。南：帰り道の桟橋
-//     仲間・エロ味方は、入るたびに、いくつかの種類の場所（CAMP_BUDDY_SPOTS）からランダム
-//     浸食（data/lewdAllies.js の INVASION）が進むと、空と雲海が桃色に染まる・庭に天蓋の休憩所（2〜）・桟橋にハートのアーチ（3〜）・勇者の東屋まで桃色に（4）
+//     仲間は、入るたびに、いくつかの種類の場所（CAMP_BUDDY_SPOTS）からランダム
 //   gallery（面影の間）：キャラの立ち姿を並べた石の広間。回想の水晶・図鑑の書架も、ここ（夢で出会った子の記録は、ひとつの部屋に）
 // 調べたときの処理は ui/baseActions.js（interact・warpRoom）。
 import { DEBUG_ENABLED } from '../core/debugFlag.js';
@@ -25,7 +24,7 @@ export const BASE_PROPS = {
   supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のウェブで増える）', room: 'camp' },
   webAltar: { name: '織り直しの祭壇', hint: '女の子のウェブをはじめに戻す', room: 'camp' },
   mirror: { name: '姿見', hint: 'ステータス', room: 'camp' },
-  board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },
+  board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間のまとめ', room: 'camp' },
   bookshelf: { name: '図鑑の書架', hint: '図鑑', room: 'gallery' },
   memoryCrystal: { name: '回想の水晶', hint: '回想部屋', room: 'gallery' },
   techBasin: { name: '技の水盤', hint: '技の回想（金的・もみほぐし・おたま肥大魔法・注射を見る。状態異常の管理も）', room: 'gallery' },
@@ -36,11 +35,11 @@ export const BASE_PROPS = {
   exitPath: { name: '帰り道', hint: 'タイトルへ戻る', room: 'camp' }
 };
 
-// BASE_PROPS に無い置き物。レベルもどし薬は、2026-12-19 から、いつも雪辱の祭壇のとなり（前は、僧侶ちゃんがいなくなったときだけ）
+// BASE_PROPS に無い置き物。ちからもどし薬は、2026-12-19 から、いつも雪辱の祭壇のとなり（前は、僧侶ちゃんがいなくなったときだけ）
+//   2027-01-01：前の名前は「レベルもどし薬」。ボス戦の前の小島の薬（レベルだけを戻す。havenMap.js の HAVEN_NAMES）と、同じ名前だった
 export const EXTRA_PROPS = {
-  levelPotion: { name: 'レベルもどし薬', hint: 'レベルとウェブを戻す（無料・何度でも。僧侶ちゃんに頼んでも同じ）' },
-  memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' },   // 2026-12-04：さらわれて戻らなかった子の場所
-  allyNook: { name: 'エロ味方の席', hint: '話す（連れていく・一枚絵・ウェブ・浸食）' }   // 2026-12-11：代わりに来たエロ味方の家具（名前は data/lewdAllies.js の nook）
+  levelPotion: { name: 'ちからもどし薬', hint: 'レベルとウェブを戻す（無料・何度でも。僧侶ちゃんに頼んでも同じ）' },
+  memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' }   // 2026-12-04：さらわれて戻らなかった子の場所
 };
 
 const COMPANIONS_ORDER = ['priest', 'mage', 'monk'];
@@ -94,21 +93,15 @@ const PAVILIONS = [
   { x: 20, y: 12, w: 2, h: 2, variant: 'mage' },
   { x: 23, y: 12, w: 2, h: 2, variant: 'monk' }   // 東のはし（x = 25）は空ける：持ち場の東どなりから、空いた場所を調べられるように
 ];
-/** 仲間の東屋の入口の前（いる子の立つ場所の候補。いなくなった子は、ここにエロ味方の家具） */
-export const PAVILION_DOOR = { priest: { x: 17, y: 14 }, mage: { x: 20, y: 14 }, monk: { x: 23, y: 14 } };
 /** 仲間の持ち場（入口の東どなり）。いなくなった子は、ここが「空いた場所」 */
 export const STATION = { priest: { x: 18, y: 14 }, mage: { x: 21, y: 14 }, monk: { x: 24, y: 14 } };
-/** 整えの列（西：雪辱。東：支度）。レベルもどし薬は、雪辱の祭壇のとなり（着く場所から 2 歩） */
+/** 整えの列（西：雪辱。東：支度）。ちからもどし薬は、雪辱の祭壇のとなり（着く場所から 2 歩） */
 export const PREP_ROW = {
   webAltar: { x: 6, y: ROW_Y }, upgradeAltar: { x: 8, y: ROW_Y }, levelPotion: { x: 10, y: ROW_Y },
   supplyBox: { x: 14, y: ROW_Y }, weaponRack: { x: 16, y: ROW_Y }, mirror: { x: 18, y: ROW_Y }, board: { x: 20, y: ROW_Y }
 };
-/** 浸食の休憩所（庭のまん中。浸食 2〜） */
-export const CANOPY = { x: 19, y: 17, w: 3, h: 2 };
-/** 恋人ねこちゃんの、いつもの場所（勇者の東屋の前） */
-export const LOVER_HOME = { x: 5, y: 14 };
 /**
- * 仲間・エロ味方の立つ場所の候補（入るたびに、ここからランダムに選ぶ）。dir：向き・tag：場所の種類。橋の上には立たせない（道をふさぐ）
+ * 仲間の立つ場所の候補（入るたびに、ここからランダムに選ぶ）。dir：向き・tag：場所の種類。橋の上には立たせない（道をふさぐ）
  *   fire 星の火のそば（火のほうを向く）・pavilion 自分の東屋の前・shrine 雪辱の祠の前・prep 支度の置き物の前・gate 夢の門の前・sendoff もう一度の門のわき（見送り）
  *   heroPavilion 勇者の東屋のそば・circle 魔法陣のそば・garden 星の花の庭・path 帰り道の桟橋
  */
@@ -116,12 +109,12 @@ export const CAMP_BUDDY_SPOTS = [
   { x: 11, y: 12, dir: [1, 1], tag: 'fire' }, { x: 13, y: 12, dir: [-1, 1], tag: 'fire' },
   { x: 11, y: 14, dir: [1, -1], tag: 'fire' }, { x: 13, y: 14, dir: [-1, -1], tag: 'fire' },
   { x: 17, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'priest' }, { x: 20, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'mage' }, { x: 23, y: 14, dir: [0, 1], tag: 'pavilion', owner: 'monk' },
-  { x: 5, y: 9, dir: [0, -1], tag: 'shrine' }, { x: 9, y: 9, dir: [-1, -1], tag: 'shrine' },
-  { x: 17, y: 9, dir: [0, -1], tag: 'prep' }, { x: 21, y: 9, dir: [-1, -1], tag: 'prep' },
+  { x: 5, y: 9, dir: [0, -1], tag: 'shrine' }, { x: 8, y: 9, dir: [-1, -1], tag: 'shrine' },   // 花壇と花壇のあいだの石の床（2026-12-31：前は、花壇の花の上に立っていた）
+  { x: 16, y: 9, dir: [0, -1], tag: 'prep' }, { x: 19, y: 9, dir: [-1, -1], tag: 'prep' },
   { x: 10, y: 5, dir: [0, -1], tag: 'gate' }, { x: 16, y: 5, dir: [0, -1], tag: 'gate' },
   { x: 13, y: 6, dir: [-1, 1], tag: 'sendoff' },
   { x: 2, y: 15, dir: [1, -1], tag: 'heroPavilion' },
-  { x: 8, y: 18, dir: [-1, 0], tag: 'circle' },
+  { x: 5, y: 16, dir: [1, 1], tag: 'circle' },   // 魔法陣の手前から見て、左の奥（2026-12-31：前の (8,18) は花壇の上。石柱のうしろにも立たせない）
   { x: 18, y: 17, dir: [1, 0], tag: 'garden' }, { x: 22, y: 16, dir: [0, 1], tag: 'garden' },
   { x: 13, y: 18, dir: [-1, 0], tag: 'path' }
 ];
@@ -168,7 +161,7 @@ function campMap(rnd) {
   const props = [];
   GATE_X.forEach((x, i) => props.push({ x, y: GATE_Y, kind: 'door', i, camp: true }));
   const place = (kind, x, y) => props.push({ x, y, kind, camp: true });
-  // 整えの列：西に雪辱・東に支度。レベルもどし薬も、ここ（いつも置く）
+  // 整えの列：西に雪辱・東に支度。ちからもどし薬も、ここ（いつも置く）
   for (const [kind, q] of Object.entries(PREP_ROW)) place(kind, q.x, q.y);
   // 勇者の東屋の脇
   place('musicBox', 6, 13);
@@ -185,7 +178,7 @@ function campMap(rnd) {
   const taken = new Set([...props.map((p) => `${p.x},${p.y}`), `${CAMP_START.x},${CAMP_START.y}`]);
   const spots = CAMP_BUDDY_SPOTS.filter((sp) => !taken.has(`${sp.x},${sp.y}`) && tiles[at(sp.x, sp.y)] !== TILE.WALL);
   const buddySpots = pickBuddySpots(spots, rnd);
-  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, door: PAVILION_DOOR[id], station: STATION[id] });
+  for (const id of COMPANIONS_ORDER) props.push({ ...buddySpots[id], kind: 'companion', id, station: STATION[id] });
 
   return {
     w: W, h: H, tiles, deco, rooms: [{ x: 1, y: GATE_Y, w: W - 2, h: H - GATE_Y - 1 }], start: { ...CAMP_START }, stairs: { x: -1, y: -1 },
@@ -196,36 +189,23 @@ function campMap(rnd) {
 
 /** 立体で描く置き物（ui/baseFixtures3d.js。exploration が prop.fx3d を付けて、map.camp.fixtures に積む） */
 export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'musicBox', 'exitPath',
-  'levelPotion', 'memoryCrystal', 'techBasin', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
-/** ハートのアーチ（浸食 3〜。帰り道の桟橋の上）：柱のマス */
-export const HEART_ARCH = { x: 11, y: 17, w: 3, h: 1 };
+  'levelPotion', 'memoryCrystal', 'techBasin', 'bookshelf', 'memento', 'debugSign', 'debugArmory', 'debuffWipe']);
 
 /**
  * 浮島を、いまの状態に合わせて整える（2026-12-11。FloorMap を作る前に。exploration.startBase）
  *   lost：いなくなった仲間（持ち場の飾りを外して、床に戻す。そこが「空いた場所」）・kegare：いる子の穢れ（持ち場の印）
- *   inv：拠点の浸食の段（2〜：庭に天蓋の休憩所・3〜：帰り道の桟橋にハートのアーチ）
  */
-export function furnishCamp(gen, { lost = [], kegare = {}, inv = 0 } = {}) {
+export function furnishCamp(gen, { lost = [], kegare = {} } = {}) {
   const C = gen.camp;
   if (!C || gen.room !== 'camp') return gen;
   const at = (x, y) => y * gen.w + x;
   const open = (x, y) => { gen.tiles[at(x, y)] = TILE.FLOOR; gen.deco[at(x, y)] = DECO.PATH; };
-  const solid = (x, y) => { gen.tiles[at(x, y)] = TILE.WALL; gen.deco[at(x, y)] = DECO.CAMP; };
   C.structures = C.structures.filter((st) => {
     if (st.kind !== 'station') return true;
     if (lost.includes(st.id)) { open(st.x, st.y); return false; }
     st.kegare = kegare[st.id] ?? 0;
     return true;
   });
-  if (inv >= 2) {
-    C.structures.push({ kind: 'canopy', ...CANOPY });
-    for (let y = CANOPY.y; y < CANOPY.y + CANOPY.h; y++) for (let x = CANOPY.x; x < CANOPY.x + CANOPY.w; x++) solid(x, y);
-  }
-  if (inv >= 3) {
-    C.structures.push({ kind: 'heartArch', ...HEART_ARCH });
-    solid(HEART_ARCH.x, HEART_ARCH.y);
-    solid(HEART_ARCH.x + HEART_ARCH.w - 1, HEART_ARCH.y);
-  }
   return gen;
 }
 
@@ -239,7 +219,7 @@ function pickBuddySpots(spots, rnd) {
     const sp = ok[Math.floor(rnd() * ok.length)] ?? spots.find((x) => !used.has(x));
     used.add(sp);
     if (sp.tag === 'fire') fire += 1;
-    out[id] = { x: sp.x, y: sp.y, dir: sp.dir, spot: sp.tag };
+    out[id] = { x: sp.x, y: sp.y, dir: sp.dir };
   }
   return out;
 }

@@ -7,7 +7,7 @@ import { expNeeded } from '../damage.js';
 import { evOutsider, evStepTo } from '../girls/girlEvent.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
 import { regainHeroNode } from '../heroWeb.js';
-import { RUN_SKILLS_BY_ID } from '../../data/runSkills.js';
+import { RUN_SKILLS_BY_ID, slotOpenFor } from '../../data/runSkills.js';
 
 const STAT_LINES = {
   resist: ['耐える力も、もらっちゃった♡ ……もう、逃げられないね', '耐性、拾っちゃった。これからは、ぜんぶまともに効くよ', 'がんばって身につけたのに……わたしのになっちゃった'],
@@ -57,6 +57,7 @@ export const spillPickMethods = {
     const list = this.spills();
     const i = list.indexOf(s);
     if (i < 0) return;
+    if (hero && this.spillNoRoom(s)) return;
     list.splice(i, 1);
     if (!hero && s.kind === 'mana') {
       // 敵が拾うと消えるだけ。口移しや成長、ほかの拾得効果も起こさない。
@@ -134,11 +135,10 @@ export const spillPickMethods = {
       this.ledgerItem?.(u, `「${s.name}」`);
       this.spillForget(s);   // 拾われた：もう戻らない
       if (s.kind === 'node') this.heroWebLoss([s.id], null, 'taken', u);
+      else this.webDrainFx?.([`s:${s.id}`], u, 'taken');
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * mul, { fromHero: false });
       this.treeGain(u, scalePts(C.pick.webPoints, mul), u);
-      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: `「${s.name}」を拾われた……`, color: L.color, size: 20, life: 2.2, wobble: 0.08 });
-      this.fx({ type: 'wash', color: L.color, alpha: 0.22, mode: 'edge', life: 1.0, inSec: 0.05 });
       this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${s.kind === 'skill' ? 'スキル' : 'ノード'}「${s.name}」を拾った（${u.name}のウェブが大きく進む）` });
     }
     this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'heart', 'star'], colors: [L.color, '#ffffff', th.main], count: 12, size: [3, 8], life: 0.45, glow: true });
@@ -148,6 +148,20 @@ export const spillPickMethods = {
     if (!this.spillGulpQuiet) this.emit('se', { id: 'spillGulp', delay: 0.18, gain: 0.7 + 0.35 * big, params: { size: big, web: s.kind !== 'exp' } });
     if (!this.spillGulpQuiet) this.fx({ type: 'callout', delay: 0.2, x: to.x + 56, y: this.head(u).y + 14, text: big >= 4 ? 'ゴクッ、ゴクッ……ゴクン♡♡' : big >= 3 ? 'ゴクッ……ゴクン♡' : big >= 2 ? 'ゴクッ♡' : 'こくっ', color: th.main, size: 14 + 4 * big, life: 1.0, rise: 12, wobble: 0.06 });
     this.exp.refresh?.();
+  },
+
+  /** こぼれたあとに別のスキルを覚えて、枠がいっぱい：床に残して、わけを出す（立ち止まっているあいだは、1 回だけ） */
+  spillNoRoom(s) {
+    const skill = RUN_SKILLS_BY_ID[s.kind === 'skill' ? s.id : s.prev?.skill];
+    if (!skill || slotOpenFor(this.save.currentRun, this.B, skill)) return false;
+    const turn = this.exp.turnCount ?? 0;
+    if (!(turn - (s.fullAt ?? -9) <= 1)) {
+      const hero = this.exp.hero;
+      this.fx({ type: 'callout', x: this.body(hero).x, y: this.head(hero).y - 50, text: 'スキルの枠がいっぱい', color: SPILL_LOOK.skill.color, size: 18, life: 1.6 });
+      this.emit('log', 'girlNote', { text: `「${s.name}」は、スキルの枠がいっぱいで持てない` });
+    }
+    s.fullAt = turn;
+    return true;
   },
 
   /** 主人公のもとへ戻す（拾い戻した） */

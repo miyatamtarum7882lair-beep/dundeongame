@@ -219,6 +219,20 @@ function chimney(v) {
   });
 }
 
+/** 室外機（2026-12-31）：正面に羽根の格子、上に板。2 台ならぶ物も */
+function acUnit(v) {
+  return art(`c3ac:${v}`, 56, 40, (g) => {
+    const one = (x, y, s) => {
+      g.fillStyle = '#2e2838'; g.fillRect(x + 2, y + s * 0.82, 4, 5); g.fillRect(x + s - 6, y + s * 0.82, 4, 5);
+      g.fillStyle = '#c9c6d4'; g.fillRect(x, y, s, 4); g.fillStyle = '#9c98ac'; g.fillRect(x, y + 4, s, s * 0.8);
+      g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(x, y + 4, s, 1); g.fillStyle = '#4a4658'; g.beginPath(); g.arc(x + s * 0.42, y + 4 + s * 0.4, s * 0.32, 0, 7); g.fill();
+      g.strokeStyle = '#7d788e'; g.lineWidth = 1; for (let k = 0; k < 6; k++) { const a = k * 1.05; g.beginPath(); g.moveTo(x + s * 0.42, y + 4 + s * 0.4); g.lineTo(x + s * 0.42 + Math.cos(a) * s * 0.3, y + 4 + s * 0.4 + Math.sin(a) * s * 0.3); g.stroke(); }
+      g.fillStyle = '#6a6578'; for (let k = 0; k < 4; k++) g.fillRect(x + s * 0.8, y + 8 + k * 4, s * 0.13, 1.6);
+    };
+    if (v % 2) one(14, 4, 30); else { one(1, 8, 26); one(29, 8, 26); }
+  });
+}
+
 // ---------------- 上面の絵 ----------------
 const neonRow = (y) => tileHash(0, y, 9411) < 0.25;
 function capClub(x, y, T) {
@@ -328,6 +342,15 @@ registerVoidTheme('c_roof_slum', {
     { salt: 9554, rate: 0.04, sprite: crates, variants: 1, w: 44, h: 40 }
   ]
 });
+registerVoidTheme('c_roof_arcade', {   // アーケード通り（2026-12-31）
+  propsOnly: true, cellOk: roofCell('arcade'),
+  props: [
+    { salt: 9561, rate: 0.07, sprite: acUnit, variants: 2, w: 56, h: 40 },
+    { salt: 9562, rate: 0.03, sprite: waterTank, variants: 1, w: 44, h: 66 },
+    { salt: 9563, rate: 0.03, sprite: billboard, variants: 2, w: 64, h: 60, anim: pulse(20, 22, 30, '255,79,163', 0.4) },
+    { salt: 9564, rate: 0.03, sprite: pottedTree, variants: 1, w: 32, h: 60 }
+  ]
+});
 registerVoidPicker('district', (map) => {
   const t = map.terrain;
   if (t === 'club' || t === 'tavern' || t === 'casino') return `c_${t}`;
@@ -345,7 +368,7 @@ for (const [stage, list] of [['east', ['inn']], ['academy', [...ACADEMY_INDOOR]]
 /** 外の街区の屋上の飾りのテーマ（null：無い） */
 export function roofThemeOf(map) {
   const t = map?.terrain;
-  return t === 'plaza' || t === 'rain' || t === 'slum' ? `c_roof_${t}` : null;
+  return t === 'plaza' || t === 'rain' || t === 'slum' || t === 'arcade' ? `c_roof_${t}` : null;
 }
 
 // ---------------- 金網のフェンス ----------------
@@ -393,6 +416,6 @@ export function drawFencePersp(g, map, x, y, T, P, cam, { alpha = 1, screenAlpha
   const open = (dx, dy) => map.tileAt(x + dx, y + dy) !== TILE.WALL;
   const ew = open(0, -1) || open(0, 1);
   const x0 = x * T - cam.x, y0 = y * T - cam.y, k = dim ? 0.55 : 1, base = GAP_BASE_H[terrain];
-  drawGapBase(g, P, terrain, { x0, y0, T, x, y, low: { w: open(-1, 0), e: open(1, 0), s: map.decoAt?.(x, y + 1) !== DECO.HEDGE }, alpha, k });
+  drawGapBase(g, P, terrain, { x0, y0, T, x, y, ew, low: { w: open(-1, 0), e: open(1, 0), s: map.decoAt?.(x, y + 1) !== DECO.HEDGE }, alpha, k });
   drawGapScreen(g, P, fenceImg(T, v, terrain), { x0, y0, T, H: base + FH, base, ew, alpha: screenAlpha, k });
 }

@@ -31,7 +31,7 @@ function boot(save) {
     B, save, clock: { pause: no, resume: no }, audio: { playSE: no, setMuffle: no }, bgm: { setStage: (id) => { g.bgm = id; } }, floatLog: { push: (l) => g.logs.push(l.text) }, exploration: exp, combat: c,
     timeMode: { mode: 'TURN', leave: no }, boundCharm: { clear: no }, offers: { showNext: no }, dock: () => null, isTitleActive: () => false, leaveTitle: no, takeRunEndTitle: () => null,
     clearRunFx: no, clearRecapFx: no, playIris: no, refreshBaseHero: () => { if (!c.bound && !c.solo) { freshDreamHero(save); c.eco.applyBaseStats(); save.currentRun.relics = []; } }, refreshCorruption: no, clearNormalDebuffs: () => { c.conditions.reset(); c.climax.restore({ afterglowTurns: 0 }); exp.refresh(); },
-    applyDebugLoadout: no, companionsWelcome: () => 0, lewdAllyWelcome: () => 0, campBanter: no, heroLevelInfo: () => ({ can: false })
+    applyDebugLoadout: no, companionsWelcome: () => 0, heroLevelInfo: () => ({ can: false })
   });
   Object.assign(g, flow);
   exp.startBase();
@@ -103,6 +103,22 @@ for (const s of STAGES) for (const f of s.id === 'brothel' ? [1, 2, 3, 4, 5] : [
   assert.equal(h.c.heroSealed(), seal, '封印の残りは、延びない');
   assert.deepEqual([p.charmPoints.thiefChan?.[0]?.cx, settings.volume.se], [0.4, 0.25], '設定・チャームポイントは、いまのまま');
   assert.ok(h.logs.some((t) => t.includes('続きを始めた')));
+}
+
+// 3b. 前の版（v22）の控え：エロ仲間を連れていた冒険も、そのまま続けられる（連れていた子は、だまって外れる。2026-12-31）
+{
+  const g = start('mansion');
+  g.exp.startFloor(4);
+  const kept = JSON.parse(mem.get('dungeonGame.runKeep'));
+  kept.version = 22;
+  kept.persistent.lewdAllies = { maidAlly: { met: true, join: true, runs: 7, web: { pts: { a: 9 }, core: 1 } } };
+  Object.assign(kept.currentRun, { lewdAllies: { maidAlly: { status: 'ACTIVE', t: 3 } }, lewdStacks: { spoil: 2 }, loverVow: true });
+  mem.set('dungeonGame.runKeep', JSON.stringify(kept));
+  const h = reopen(g);
+  assert.equal(h.resumeStage(), true, '前の版の控えから、続けられる');
+  assert.equal(h.save.currentRun.floor, 4);
+  assert.ok(!('lewdAllies' in h.save.persistent) && !['lewdAllies', 'lewdStacks', 'loverVow'].some((k) => k in h.save.currentRun), '連れていた子は、外れている');
+  for (let i = 0; i < 6 && !h.c.defeated; i++) h.exp.doWait();
 }
 
 // 4. 続けられないとき

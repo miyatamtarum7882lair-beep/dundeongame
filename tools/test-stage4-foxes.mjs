@@ -46,6 +46,12 @@ const K = GIRL_KITS;
   const s0 = t.c.spills().length;
   withRandom(0.1, () => K.bustFox.damaged.call(t.c, cl[0], 10));
   assert.ok(t.c.spills().length <= s0 && (e.bodyPts ?? 0) > 0, '分身を叩くと、こぼれて分身が拾う（本体が育つ）');
+  // とどめの一撃では、拾わない（2026-12-31。拾って HP が戻り、倒したはずの分身が残ることがあった）
+  const s1 = t.c.spills().length;
+  cl[1].hp = 0;
+  withRandom(0.1, () => K.bustFox.damaged.call(t.c, cl[1], 10));
+  assert.equal(cl[1].hp, 0);
+  assert.ok(t.c.spills().length > s1, 'こぼれは、床に残る');
   e.hp = 0;
   K.bustFox.killed.call(t.c, e);
   assert.equal(clonesOfFox(t.c, e).length, 0, '本体が倒れると、分身も消える');

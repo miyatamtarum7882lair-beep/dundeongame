@@ -215,6 +215,10 @@ export const LOG_KINDS = {
     mark: '♥', color: 'pink', importance: 'major', se: null,
     text: '{name}の陣形：{n} 人がそろって、かこまれた。吸う量 +{pct}%'
   },
+  castleArrive: {   // 2026-12-31：淫魔城の 1 階（battle/castleCall.js の castleHeads）
+    mark: '♛', color: 'gold', importance: 'major', se: null,
+    text: 'ウェブの育った子が、城で待っている：{names}'
+  },
   webBridge: {
     mark: '★', color: 'gold', importance: 'major', se: null,
     text: '{name}のウェブ：ブリッジ「{node}」がひらいた（{desc}）'
@@ -874,7 +878,7 @@ export const LOG_KINDS = {
   },
   itemStolen: {
     mark: '▼', color: 'gold', importance: 'major', se: null,
-    text: '{name}に「{item}」を盗まれた…（行商ちゃんの店で買い戻せる）'
+    text: '{name}に「{item}」を盗まれた…{buy}'
   },
   tribute: {
     mark: '♥', color: 'gold', importance: 'major', se: null,

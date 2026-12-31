@@ -121,7 +121,12 @@ function leafArt(r, T, v) {
     g.fillStyle = hi; g.beginPath(); g.arc(c, c, 5, 0, Math.PI * 2); g.fill();
     for (let i = 0; i < 22; i++) { const a = hash(i, v, 61) * 6.283, q = Math.sqrt(hash(i, v, 62)) * 0.82; g.fillStyle = i % 3 ? 'rgba(236,250,255,0.55)' : 'rgba(255,255,255,0.85)'; g.fillRect(c + Math.cos(a) * R * q, c + Math.sin(a) * ry * q, i % 3 ? 2 : 3, 2); }   // 露
     g.restore();
-    g.fillStyle = 'rgba(10,14,52,0.75)'; g.beginPath(); g.moveTo(c + Math.cos(a0 + 0.21) * R * 0.24, c + Math.sin(a0 + 0.21) * ry * 0.24); g.lineTo(c + Math.cos(a0 + 0.16) * R, c + Math.sin(a0 + 0.16) * ry); g.lineTo(c + Math.cos(a0 + 0.26) * R, c + Math.sin(a0 + 0.26) * ry); g.closePath(); g.fill();   // 葉の切れこみ
+    // 葉の切れこみ：切りぬいて、下の水を見せる。葉のへりの色を、切れこみのふちにも続ける（2026-12-31。前は暗い色の細い三角で、葉に刺さった黒い針に見えた）
+    const at = (a, k) => [c + Math.cos(a) * R * k, c + Math.sin(a) * ry * k], notch = () => { g.beginPath(); g.moveTo(...at(a0 + 0.21, 0.4)); g.quadraticCurveTo(...at(a0 + 0.17, 0.74), ...at(a0 + 0.09, 1.02)); g.lineTo(...at(a0 + 0.33, 1.02)); g.quadraticCurveTo(...at(a0 + 0.25, 0.74), ...at(a0 + 0.21, 0.4)); g.closePath(); };
+    g.save(); g.beginPath(); g.ellipse(c, c, R * 0.975, ry * 0.975, 0, 0, Math.PI * 2); g.clip();
+    for (const [col, w] of [[low, 9], ['#d88fae', 5]]) { g.strokeStyle = col; g.lineWidth = w; notch(); g.stroke(); }
+    g.restore();
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; notch(); g.fill(); g.globalCompositeOperation = 'source-over';
   });
 }
 export function paintLeaves(g, m, T, x, y) {

@@ -103,7 +103,12 @@ export const STRIKE_STYLES = {
   wrapBunny: S('ribbon', 'grab', 'しゅるっ', 'リボンに、からまった', [], 'curtainOut'),
   railingGal: S('sole', 'stomp', 'ぶらん♡', '脚に、通せんぼされた', [], 'thud'),
   flowerWolf: S('paw', 'drop', 'がばっ♡', '飛びつかれた', [], 'landLight'),
-  parasolSuccubus: S('moon', 'feather', 'くるり……', '手まねきに、引き寄せられた', [], 'sigStrike')
+  parasolSuccubus: S('moon', 'feather', 'くるり……', '手まねきに、引き寄せられた', [], 'sigStrike'),
+  // ---- もと仲間の 4 人（2026-12-31）----  連れもどす・元気になる・ころぶ・引き寄せるは、その子のしくみの側（battle/girls/four/）
+  maidAlly: S('ribbon', 'feather', 'きゅっ♡', '手を引かれて、来た道をもどった', [], 'curtainOut'),
+  gyaruAlly: S('star', 'cards', 'パシャッ♡', '負け顔を、撮られた', [], 'heartPop'),
+  chinaAlly: S('streak', 'stomp', 'ひゅっ', '足を、払われた', [], 'thud'),
+  loverAlly: S('bell', 'notes', 'ちりん……', '鈴の音に、呼ばれた', [], 'heartPop')
 };
 
 // 部位ごとの、表に無い子の型

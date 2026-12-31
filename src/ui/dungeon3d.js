@@ -43,3 +43,5 @@ export const sunkAt = (map, x, y) => Boolean(map.height && x >= 0 && y >= 0 && x
 
 // ---------------- 下り階段（出口） ----------------
 
+/** 地下水路（2026-12-31）：水だけに面した壁か（水の落ちる口・水路のはし）。床に面した壁と同じように、面を描く */
+export const overWater = (map, x, y) => map.terrain === 'aqueduct' && map.tileAt(x, y) === TILE.WALL && map.decoAt?.(x, y) === DECO.WATER;

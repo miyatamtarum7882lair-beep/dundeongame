@@ -103,15 +103,15 @@ for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.json'))) { const 
   assert.deepEqual([b.cut - a.cut, b.ank - a.ank, b.x[0] - a.x[0], b.over[0][0][0] - a.over[0][0][0], b.over[0][0][1] - a.over[0][0][1], b.near[0][0] - a.near[0][0], b.near[0][1] - a.near[0][1]], [11, 11, 10, 10, 11, 11, 10]);
 }
 
-// 5. キャラ：横・後ろは立ち方の絵で立つ。歩き・技・石像では、動かない
+// 5. キャラ：横・後ろは立ち方の絵で立つ。歩き・技・石像・横向き（2026-12-31）では、動かない
 {
   const v = new SpriteActor({ id: 'thiefChan', name: '', x: 0, y: 0, speed: 0 }), tags = { idle: { from: 0, to: 1, fps: 2 }, walk_side: { from: 10, to: 13 }, walk_up: { from: 20, to: 23 }, walk_diag_down: { from: 30, to: 33 }, stand_side: { from: 40, to: 40 } }, sheet = { meta: { tags } };
   v.facing = 'left'; assert.equal(v.standingFrame(sheet), 40);
   v.diag = 'down'; assert.equal(v.standingFrame(sheet), 30, '斜めの絵があれば、斜めの立ち姿');
   v.diag = 'up'; assert.equal(v.standingFrame(sheet), 40);
   v.diag = null; v.facing = 'up'; assert.equal(v.standingFrame(sheet), 20, '後ろの立ち方の絵が無ければ、前のまま');
-  v.facing = 'right';
   for (let i = 0; i < 120; i++) v.update(1 / 60);
+  v.facing = 'right'; assert.equal(v.leanNow(), null, '横向きの体は、傾けない'); v.facing = 'up';
   assert.ok(v.leanNow()); v.still = true; assert.equal(v.leanNow(), null); v.still = false;
   v.moving = true; assert.equal(v.leanNow(), null); v.update(1 / 60); assert.equal(v.stood, 0); v.moving = false;
   v.action = { tag: 'hit', elapsed: 0, loop: false, duration: 1 }; assert.equal(v.leanNow(), null);

@@ -4,7 +4,7 @@ import { pickGambleSpots } from '../districtTerrains.js';
 import { buildBrothel } from './brothel.js';
 import { buildCastle, castleMix, castlePropsAfterRelief } from '../castleRooms.js';
 import { castleFloorDecor } from '../castleLayout.js';
-import { CASTLE_CAST, CASTLE_CAST_CFG } from '../../data/castleCast.js';
+import { CASTLE_CAST_CFG } from '../../data/castleCast.js';
 import { DECO, TILE, CASTLE_OPEN_DECO, ROOT_OPEN_DECO } from '../tiles.js';
 import { MANSION_ROOMS, MANSION_FAVORITES, MANSION_FAV_CHANCE } from '../../data/mansionRooms.js';
 import { ENEMIES_BY_ID } from '../../data/enemies.js';
@@ -41,7 +41,7 @@ export function dressCastle(F) {
     brothel.castle = buildCastle({ w, h, tiles, deco, rooms, start, stairs, rnd, wing: variant.id, taken: tk, closed: new Set(prisonCells.filter((c) => !c.open).flatMap((c) => c.inside.map((q) => q.y * w + q.x))) });
     const gals = castleGrid?.galleries ?? castleBase?.grid?.galleries ?? null;
     if (gals) Object.assign(brothel.castle, castleFloorDecor({ w, h, tiles, deco, rooms, galleries: gals, level: castleLevel }));   // 床の飾り：回廊の絨毯・広間の敷物（2026-12-08）
-    if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights, signature: CASTLE_CAST[variant.id]?.combos ?? [], sigN: CASTLE_CAST_CFG.signature });   // 看板の組（data/castleCast.js）
+    if (!variant.throne) castleMix({ enemySpawns, castle: brothel.castle, w, rnd, ri, MX: SC.mix ?? {}, weights: enemySpawnWeights, combos: F.opts.combos ?? [], sigN: CASTLE_CAST_CFG.signature });   // 看板の組（battle/castleCall.js）
   }
   Object.assign(F, { brothel });
 }
@@ -80,11 +80,16 @@ export function raiseRelief(F) {
   const RL0c = RLc ?? B.relief;
   const RL = stairHalls && RL0c ? { ...RL0c, basement: { ...RL0c.basement, brothel: 0 } } : RL0c;   // 淫魔城の 2 枚の階：地下室は無し（下は、もう 1 枚の地図）
   const hoseHere = enemySpawns.some((s) => s.species === 'hoseOnee');   // 地下室の番人（パンストのお姉さん）がいる階は、地下室を掘ってみる
-  const relief = RL && mansion && !bossGarden
-    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', terrain: terrain ?? (floor >= D.floorsPerDungeon ? 'throne' : null), baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
+  const own = F.own, ownKeep = [...(F.shut ?? [])].map((i) => ({ x0: i % w, x1: i % w, y0: Math.floor(i / w), y1: Math.floor(i / w) }));   // 低い壁・風車のマスには、何も建てない
+  if (own?.basin) ownKeep.push({ x0: own.basin.x - 2, x1: own.basin.x + own.basin.w + 1, y0: own.basin.y - 2, y1: own.basin.y + own.basin.h + 1 });   // 遺跡の泉のまわりにも
+  const relief = RL && own?.height
+    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain, baseHeight: own.height, stairMeta: own.stairMeta, onlyBasement: true, forceBasement: hoseHere, keep: ownKeep })   // 風車の丘（2026-12-31）：高さは、もう決まっている。足すのは地下だけ
+    : RL && mansion && !bossGarden
+    ? addRelief({ w, h, tiles, deco, rooms, start, stairs, rnd, ri, R: RL, stageId: 'mansion', terrain: terrain ?? (floor >= D.floorsPerDungeon ? 'throne' : null), baseHeight: mansion.height, onlyBasement: true, forceBasement: hoseHere, stairMeta: preRelief?.stairMeta ?? null,
+      keep: mansion.throne ? [{ x0: mansion.throne.x - 2, x1: mansion.throne.x + 2, y0: mansion.throne.y - 3, y1: mansion.throne.y + 6 }] : null   /* 主の間：玉座のうしろに、地下の入口を掘らない（2026-12-31。掘ると、玉座が置けなかった） */ })   // 屋敷：地下室だけ（2026-12-02）。立体構造は、置き物より先に（preRelief）
     : RL && !mansion && !bossGarden && terrain !== 'casino' && !(RL.flat ?? []).includes(terrain) && (RL.stages ?? []).includes(stageId ?? 'dungeon')
     ? addRelief({ w, h, tiles, deco, rooms: brothel ? rooms.filter((r, k) => !r.atrium && !r.openAbove && (brothel.castle?.reserved?.some((q) => q.x === r.x && q.y === r.y) || !brothel.doors?.some((d) => d.room === k))) : rooms,   /* 淫魔城の 2〜6 階：空けておいた大きな部屋 2 つにも（2026-12-05） */ start, stairs, rnd, ri, R: RL, stageId: stageId ?? 'dungeon', terrain: variant?.id ?? terrain, forceBasement: hoseHere,
-      keep: brothel?.throne ? [{ x0: brothel.throne.x - 3, x1: brothel.throne.x + 3, y0: brothel.throne.y - 2, y1: brothel.throne.y + 6 }] : null }) : null;   // 大娼館の扉のある部屋（個室）には足さない
+      keep: own ? ownKeep : brothel?.throne ? [{ x0: brothel.throne.x - 3, x1: brothel.throne.x + 3, y0: brothel.throne.y - 2, y1: brothel.throne.y + 6 }] : null }) : null;   // 大娼館の扉のある部屋（個室）には足さない
   if (relief && preRelief) Object.assign(relief, { daises: preRelief.daises, structures: preRelief.structures, hills: preRelief.hills });
   Object.assign(F, { relief });
 }
@@ -152,8 +157,9 @@ const isDeadEnd = (F, end) => openAround8(F.tiles, F.w, F.h, end.x, end.y) <= DE
 /** できあがった階 */
 export function floorResult(F) {
   const { variant, brothel, rootGaps, castleLevel, atrium, stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs, enemySpawns, theme, specialTiles,
-    stageId, D, district1, mansion, castleHeight, relief, stairMeta, terrain, prisonCells, deadEnds, bridges, bossGarden, dist0, district, SC } = F;
-  return { columns: F.columns ?? null, castleVariant: variant?.id ?? null, openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : null,
+    stageId, D, district1, mansion, castleHeight, relief, stairMeta, terrain, prisonCells, deadEnds, bridges, bossGarden, dist0, district, SC, own } = F;
+  return { own: own ? { skylights: own.skylights ?? [], inlets: own.inlets ?? [], mills: own.mills ?? [], fields: own.fields ?? [], basin: own.basin ?? null } : null,
+    columns: F.columns ?? null, castleVariant: variant?.id ?? null, openDeco: brothel ? CASTLE_OPEN_DECO : rootGaps ? ROOT_OPEN_DECO : null, castleLevel, castleAtrium: atrium, castleHalls: stairHalls, tallMask, w, h, tiles, deco, rooms, start, stairs: { x: stairs.x, y: stairs.y }, enemySpawns, theme, specialTiles, stageId: stageId ?? null, dcfg: D, district: district1, mansion, brothel, height: castleHeight ?? relief?.height ?? mansion?.height ?? own?.height ?? null, relief, stairMeta: stairMeta?.size ? stairMeta : own?.stairMeta?.size ? own.stairMeta : null,
     terrain, cells: [...prisonCells, ...(relief?.basement?.cells ?? [])],   // 地下室の牢も（2026-12-02）
      goldSpots: prisonCells.filter((c) => c.open).map((c) => c.inside[0]), deadEnds: deadEnds.filter((d) => isDeadEnd(F, d.end)).map((d) => ({ ...d.end, mouth: d.mouth ?? null })), bridges, bossSpot: bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? dist0?.info?.bossSpot ?? null, boss: Boolean(bossGarden),
     bossMusic: Boolean(district && SC.lastTerrain && terrain === SC.lastTerrain),   // 2026-12-15：東洋の町の楼閣の庭（ボスの曲。ボスの庭園の決まりごと＝罠なしなどは使わない）

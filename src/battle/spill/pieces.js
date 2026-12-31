@@ -203,7 +203,8 @@ export const spillPieceMethods = {
   },
 
   /** 自分のウェブが無くなった：左の演出へ（by：その子。色と名前。force：回想の中でも見せる＝技の回想 battle/fxLab.js。2026-12-18） */
-  heroWebLoss(ids, before, mode, by = null, { force = false } = {}) {
+  heroWebLoss(ids, before, mode, by = null, { force = false, done = false } = {}) {
+    const shown = Boolean(by) && (mode === 'absorb' || mode === 'taken') && Boolean(this.webDrainFx?.(ids, by, mode, { done }));   // 奪う子の見せ場（2026-12-31）
     if (this.save.sandboxBackup && !force) return;
     if (mode === 'taken') for (const id of ids) {
       if (this.p.heroWebLost?.[id]) this.p.heroWebLost[id] = { mode, by: by?.name, speciesId: by?.speciesId };
@@ -213,7 +214,7 @@ export const spillPieceMethods = {
     const lead = by ? null : this.squeezeLead?.();
     const who = by ?? lead?.unit ?? null;
     const part = who ? (tentacleOf(who.speciesId) ? 'mouth' : [charmAttrsOf(who.speciesId)?.[0]].find((a) => a && a !== 'all' && ATTRS[a]) ?? 'bust') : null;
-    this.emit('heroWebLoss', { ids, before, mode, names, part, partColor: who ? this.theme(who)?.main ?? '#ff4fa3' : null, by: by ? { name: by.name, color: this.theme(by)?.main ?? '#ff4fa3', speciesId: by.speciesId } : null });
+    this.emit('heroWebLoss', { ids, before, mode, shown, names, part, partColor: who ? this.theme(who)?.main ?? '#ff4fa3' : null, by: by ? { name: by.name, color: this.theme(by)?.main ?? '#ff4fa3', speciesId: by.speciesId } : null });
   },
 
   /** スキルウェブのノードがひとつこぼれる（そのノードは閉じる） */

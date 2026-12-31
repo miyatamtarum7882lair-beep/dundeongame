@@ -1,6 +1,6 @@
 // ステージ「東洋の町」（2026-12-15。docs/new-girls-2/east-stage.md・dungeon/eastTerrains.js）
 //   淫魔城のあと・ランダムな街区の 4 階（同じ街区は 1 回まで・札は出さない）＋最後に楼閣の庭（ボスの曲）
-//   街区ごとの作り（湯船・宿の座敷・薬屋の棚・桜の公園・湖）・どの階も全部つながっている
+//   街区ごとの作り（湯船・宿の座敷・薬屋の棚・桜の公園・湖・竹林の庵・縁日の石段と屋台）・どの階も全部つながっている
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -22,7 +22,7 @@ const BLOCKS = Object.keys(SC.terrains);
   assert.ok(st && !st.final && stageUnlocked({ stageClears: {}, debugSettings: {} }, 'east'), '通常ステージ（はじめから選べる。2026-12-30）');
   assert.equal(FINAL_STAGE_ID, 'brothel', '物語の最後は淫魔城のまま（東洋の町を抜けても、目は覚めない）');
   assert.equal(FLOORS, 5);
-  assert.equal(BLOCKS.length, 5, '街区は 5 つ（露天風呂・宿・薬屋通り・夜桜・湖畔）');
+  assert.equal(BLOCKS.length, 7, '街区は 7 つ（露天風呂・宿・薬屋通り・夜桜・湖畔・竹林の小道・縁日の参道）');
   assert.ok(SC.randomTerrains && SC.lastTerrain === 'pavilion');
   assert.ok(stageRoster('east').size >= 6, '出てくる子がいる（仮の顔ぶれ）');
   assert.ok(Object.values(spawnWeightsFor(null, B, 'east')).filter((w) => w > 0).length >= 6);
@@ -36,7 +36,9 @@ const TRAIT = {
   inn: (g) => g.deco.includes(DECO.TATAMI) && g.deco.includes(DECO.ZATAKU),
   apothecary: (g) => g.deco.includes(DECO.KUSURI),
   sakura: (g) => g.deco.includes(DECO.SAKURA) && g.deco.includes(DECO.PETALS),
-  lakeside: (g) => g.deco.includes(DECO.LAKE) && g.deco.includes(DECO.SAND)
+  lakeside: (g) => g.deco.includes(DECO.LAKE) && g.deco.includes(DECO.SAND),
+  bamboo: (g) => g.district.bamboo?.huts.length >= 2 && g.deco.includes(DECO.TSUKUBAI) && g.deco.includes(DECO.SANDO),   // 2026-12-31。くわしくは test-bamboo.mjs
+  festival: (g) => g.district.land?.length === 2 && g.deco.includes(DECO.YATAI) && g.deco.includes(DECO.SANDO)   // test-festival.mjs
 };
 for (const t of [...BLOCKS, 'pavilion']) {
   for (let seed = 1; seed <= 8; seed++) {

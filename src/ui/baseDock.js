@@ -18,7 +18,7 @@ export const DOCK_TOP = 104;
  * @param {object} o.B
  * @param {object} o.save
  * @param {(kind: string, arg?: any) => void} o.act  用事を開く（ui/baseActions.js の baseDockAction）
- * @param {() => object} o.state  いまの拠点の様子：{ room, todo, buddies: [{ id, name, notice, color }], extras: [{ kind, id, name }], stages: [{ id, no, name, open, why, cleared }] }
+ * @param {() => object} o.state  いまの拠点の様子：{ room, todo, buddies: [{ id, name, notice }], extras: [{ kind, id, name }], stages: [{ id, no, name, open, why, cleared }] }
  * @param {(id: string) => void} o.playSE
  */
 export class BaseDock {
@@ -68,7 +68,7 @@ export class BaseDock {
     if (this.root.style.display !== want) this.root.style.display = want;
     if (!visible) { this.closePop(); return; }
     const st = this.state();
-    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open, s.cleared, s.pips]), st.first, st.retry?.id ?? null, st.level]);
+    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.supply.length, Boolean(st.todo.chat)], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open, s.cleared, s.pips]), st.first, st.retry?.id ?? null, st.level]);
     if (sig === this.sig) return;
     this.sig = sig;
     this.build(st);
@@ -104,7 +104,7 @@ export class BaseDock {
       P.append(grid);
       return grid;
     };
-    const todo = st.todo ?? { web: 0, supply: [], newAllies: [] };
+    const todo = st.todo ?? { web: 0, supply: [] };
 
     // 出かける
     const go = this.btn('夢の門へ', (b) => this.openStagePop(b, st.stages), { primary: true, title: 'ステージを選んで、冒険に出る（歩いて夢の門を調べても同じ）' });
@@ -125,22 +125,24 @@ export class BaseDock {
       this.btn('武器の棚', () => this.act('weaponRack'), { title: '持っていく武器を選ぶ' }),
       this.btn('補充の箱', () => this.act('supplyBox'), { badge: todo.supply.length ? '♥' : null, title: todo.supply.length ? `補充できる：${todo.supply.map((x) => `${x.name} ${x.now}→${x.target}`).join('・')}` : '道具はもう足りている' }),
       this.btn('ステータス', () => this.act('mirror'), { title: '攻撃力・耐性・永続デバフ（姿見と同じ）' }),
-      this.btn('旅の掲示板', () => this.act('board'), { title: 'できること・仲間・浸食のまとめ' })
+      this.btn('旅の掲示板', () => this.act('board'), { title: 'できること・仲間のまとめ' })
     );
 
     g = sec('雪辱');
+    // ちからもどし薬（2026-12-19）：いつも、ここに（前は、僧侶ちゃんがいなくなったときだけ）。2026-12-31：2 マスの幅に（♥の印が付くと、名前が途中で切れていた）
+    const potion = this.btn('ちからもどし薬', () => this.act('levelPotion'), { badge: st.level ? '♥' : null, title: st.level ? 'レベルとウェブをすべて戻す（無料）' : '戻す力は無い' });
+    potion.style.gridColumn = '1 / -1';
     g.append(
       this.btn('勇者のウェブ', () => this.act('upgradeAltar'), { title: '勇者の力と、失った能力を見る' }),
       this.btn('織り直しの祭壇', () => this.act('webAltar'), { title: '女の子を 1 人選んで、ウェブをはじめに戻す' }),
-      // レベルもどし薬（2026-12-19）：いつも、勇者のウェブのとなり（前は、僧侶ちゃんがいなくなったときだけ）
-      this.btn('レベルもどし薬', () => this.act('levelPotion'), { badge: st.level ? '♥' : null, title: st.level ? 'レベルとウェブをすべて戻す（無料）' : '戻す力は無い' })
+      potion
     );
 
     if (st.buddies.length || st.extras.length) {
       const long = [...st.buddies, ...st.extras].some((x) => x.name.length > 8);
       g = sec(st.room === 'camp' ? '仲間と話す' : '仲間（浮島にいる）', long ? 1 : 2);
       for (const b of st.buddies) {
-        const el = this.btn(b.name, () => this.act('buddy', b.id), { badge: b.notice ? '♥' : null, title: b.notice ? `${b.name}：${b.notice}` : `${b.name}と話す`, color: b.color, disabled: st.room !== 'camp' });
+        const el = this.btn(b.name, () => this.act('buddy', b.id), { badge: b.notice ? '♥' : null, title: b.notice ? `${b.name}：${b.notice}` : `${b.name}と話す`, disabled: st.room !== 'camp' });
         g.append(el);
       }
       for (const x of st.extras) g.append(this.btn(x.name, () => this.act(x.kind, x.id), { title: `${x.name}を調べる`, disabled: st.room !== 'camp' }));
@@ -203,8 +205,9 @@ export class BaseDock {
       n1.textContent = s.name;
       n1.style.font = `700 13px ${this.B.ui.fontFamily}`;
       const n2 = document.createElement('span');
-      n2.textContent = s.open ? (s.cleared ? 'クリア済み' : '') : s.pips;
+      n2.textContent = s.open ? [s.cleared ? 'クリア済み' : '', s.note].filter(Boolean).join('\n') : s.pips;
       Object.assign(n2.style, { font: `500 12px ${this.B.ui.fontFamily}`, whiteSpace: 'pre-line', color: s.open ? GOLD : PINK });
+      if (s.note) Object.assign(n2.style, { wordBreak: 'keep-all', overflowWrap: 'anywhere' });   // 名前の途中で、行を折らない
       nm.append(n1);
       if (n2.textContent) nm.append(n2);
       if (s.pips) b.style.opacity = '0.9';   // 閉じていても、あといくつかは読めるように
@@ -220,7 +223,7 @@ export class BaseDock {
     this.pop = null;
   }
 
-  btn(label, onClick, { primary = false, small = false, disabled = false, badge = null, title = '', color = null } = {}) {
+  btn(label, onClick, { primary = false, small = false, disabled = false, badge = null, title = '' } = {}) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'rich-btn';
@@ -230,7 +233,7 @@ export class BaseDock {
     Object.assign(b.style, {
       position: 'relative', cursor: disabled ? 'default' : 'pointer', color: '#ffe9f4', borderRadius: '9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       font: `600 ${small ? 12 : 12.5}px ${this.B.ui.fontFamily}`, padding: primary ? '8px 10px' : small ? '3px 8px' : '6px 8px', textAlign: 'left',
-      border: `1px solid ${primary ? PINK : color ? `${color}99` : '#7b4f74'}`, opacity: disabled ? '0.45' : '1',
+      border: `1px solid ${primary ? PINK : '#7b4f74'}`, opacity: disabled ? '0.45' : '1',
       background: primary ? '#b8326f' : '#331b3b'
     });
     if (primary) Object.assign(b.style, { textAlign: 'center', font: `700 14px ${this.B.ui.fontFamily}` });
@@ -249,10 +252,10 @@ export class BaseDock {
   }
 }
 
-/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id)・gate（淫魔城の門。data/stages.js の finalGate）は src/app から */
-export function dockStages(unlocked, cleared, gate) {
+/** ステージの一覧（出撃の小窓）。unlocked(id)・cleared(id)・gate（淫魔城の門。data/stages.js の finalGate）は src/app から。notes：ステージ → 名前の下のひとこと */
+export function dockStages(unlocked, cleared, gate, notes = {}) {
   return STAGES.filter((s) => !s.planned).map((s) => {
     const open = unlocked(s.id);
-    return { id: s.id, name: s.name, color: s.color, open, cleared: cleared(s.id), why: open ? '' : gate.why, pips: open ? '' : gate.lines.join('\n') };
+    return { id: s.id, name: s.name, color: s.color, open, cleared: cleared(s.id), why: open ? '' : gate.why, pips: open ? '' : gate.lines.join('\n'), note: notes[s.id] ?? '' };
   });
 }

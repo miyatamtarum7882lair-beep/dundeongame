@@ -3,14 +3,14 @@
 //   渡るもの：r 部屋・c 部屋の真ん中・free(x, y) 置いてよい床か・w,h,tiles,deco マップ・rnd 乱数・S 階ぜんぶの記録（fountain 泉・torii 鳥居・portraits 肖像画・traps 罠・cream クリーム）
 //   部屋の種類を足すとき：ここに 1 つ足し、data/mansionRooms.js の表に 1 行足す。乱数を引く順番を変えると、同じ種でも別の階になる
 import { shuffle } from '../core/util.js';
-import { tryRoom } from './dungeonTerrains.js';
+import { tryRoom, shutsMouth } from './dungeonTerrains.js';
 import { TILE, DECO } from './tiles.js';
 
 /** 柱時計を 1 台だけ、奥の壁ぎわに（2026-12-31。玄関の広間・肖像画の回廊）：時計の音がするのに、時計がどこにも無かった。乱数は使わない */
 function wallClock({ r, c, free, w, h, tiles, deco, S }, xs) {
   if (S.gclock || r.w < 7) return;
   for (const x of xs) {
-    if (x <= r.x || x >= r.x + r.w - 1 || !free(x, r.y) || deco[r.y * w + x] !== DECO.NONE) continue;
+    if (x <= r.x || x >= r.x + r.w - 1 || !free(x, r.y) || deco[r.y * w + x] !== DECO.NONE || shutsMouth(r, w, tiles, x, r.y)) continue;
     if (tryRoom(w, h, tiles, deco, (set) => { set(x, r.y, TILE.WALL, DECO.GCLOCK); return true; })) { S.gclock = { x, y: r.y }; return; }
   }
 }
@@ -38,7 +38,7 @@ export const FURNISH = {
   lab({ r, c, free, w, h, tiles, deco }) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (free(c.x + dx, c.y + dy)) deco[(c.y + dy) * w + c.x + dx] = DECO.RUNE;
     const corners = [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]];
-    for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CAULDRON); return true; });
+    for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CAULDRON); return true; });   // 欠けた部屋の首・通路の口はあける（2026-12-31）
   },
 
   /** 書庫：本棚の列（縦か横。真ん中は通り道）（2026-12-03：動く本棚は削除） */
@@ -129,7 +129,7 @@ export const FURNISH = {
     }
     // 赤い絨毯の通り道（床の絵。portrait3d）
     // 胸像（2026-12-03）：手前の両すみ
-    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.BUST); return true; });
+    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.BUST); return true; });
     const even = (x) => x + ((x - r.x) % 2);   // 肖像画は、ひとつおき（r.x + 1 から）。時計は、額と額のあいだに
     wallClock(room, [even(room.c.x + 1), even(room.c.x - 2)]);
   },
@@ -137,7 +137,7 @@ export const FURNISH = {
   /** 厨房：クリームのこぼれた床（ぬるぬる床。滑ると、おっぱいダイブ）。壁ぎわに調理台（テーブル） */
   kitchen({ r, c, free, w, h, tiles, deco, rnd, S }) {
     for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE && rnd() < 0.18) S.cream.push({ x, y });
-    tryRoom(w, h, tiles, deco, (set) => { for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x && free(x, r.y)) set(x, r.y, TILE.WALL, DECO.TABLE); return true; });
+    tryRoom(w, h, tiles, deco, (set) => { for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (x !== c.x && free(x, r.y) && tiles[(r.y - 1) * w + x] === TILE.WALL) set(x, r.y, TILE.WALL, DECO.TABLE); return true; });   // 奥の通路の口では、とぎれる（2026-12-31。通路の先が、調理台で行き止まりだった）
   },
 
   /** 洗濯場：干したシーツの列（向こうが見えない）。真ん中は通り道 */
@@ -147,7 +147,7 @@ export const FURNISH = {
       return true;
     });
     // 洗濯桶（2026-12-03）：手前の両すみ
-    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.TUB); return true; });
+    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]]) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.TUB); return true; });
   },
 
   /** 舞踏室：真ん中のダンスフロア（女の子に手を取られて、くるくる回される） */
@@ -157,7 +157,7 @@ export const FURNISH = {
     if (r.w >= 6 && r.h >= 6) {
       const corners = [[r.x, r.y + r.h - 1], [r.x + r.w - 1, r.y + r.h - 1]];
       if (!(r.w >= 9 && r.h >= 8)) corners.push([r.x, r.y], [r.x + r.w - 1, r.y]);
-      for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CANDELA); return true; });
+      for (const [x, y] of corners) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.CANDELA); return true; });
     }
   },
 
@@ -165,7 +165,7 @@ export const FURNISH = {
   music({ r, c, free, w, h, tiles, deco }) {
     if (free(c.x, r.y + 1)) tryRoom(w, h, tiles, deco, (set) => { set(c.x, r.y + 1, TILE.WALL, DECO.PIANO); if (free(c.x + 1, r.y + 1)) set(c.x + 1, r.y + 1, TILE.WALL, DECO.PIANO); return true; });
     // 金の竪琴（2026-12-03）：奥の両すみ
-    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HARP); return true; });
+    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HARP); return true; });
   },
 
   /** 礼拝堂：長椅子の列（見える）・床にステンドグラスの光 */
@@ -188,7 +188,7 @@ export const FURNISH = {
   /** お仕置き部屋：床に、ハートの檻と引き寄せの鎖の罠が隠れている */
   punish({ r, free, w, h, tiles, deco, rnd, S }) {
     // 金のハートの鳥籠（2026-12-03。飾り）：奥の両すみ。罠の場所を選ぶ前に置く
-    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HCAGE); return true; });
+    if (r.w >= 6 && r.h >= 5) for (const [x, y] of [[r.x, r.y], [r.x + r.w - 1, r.y]]) if (free(x, y) && deco[y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, y)) tryRoom(w, h, tiles, deco, (set) => { set(x, y, TILE.WALL, DECO.HCAGE); return true; });
     const spots = [];
     for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (free(x, y) && deco[y * w + x] === DECO.NONE) spots.push({ x, y });
     shuffle(spots, rnd);
@@ -206,10 +206,10 @@ export const FURNISH = {
 
   /** 時計塔：歯車（壁）と、振り子の床（真ん中の縦の列） */
   clock({ r, c, free, w, h, tiles, deco }) {
-    tryRoom(w, h, tiles, deco, (set) => { for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]]) if (free(x, y)) set(x, y, TILE.WALL, DECO.COG); return true; });
+    tryRoom(w, h, tiles, deco, (set) => { for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]]) if (free(x, y) && !shutsMouth(r, w, tiles, x, y)) set(x, y, TILE.WALL, DECO.COG); return true; });   // 欠けた部屋の首・通路の口はあける（2026-12-31）
     for (let y = r.y + 1; y < r.y + r.h - 1; y++) if (free(c.x, y) && deco[y * w + c.x] === DECO.NONE) deco[y * w + c.x] = DECO.PENDULUM;
     // 柱時計（2026-12-03）：奥の壁ぞいの、振り子の列の両わき
-    if (r.w >= 7) for (const x of [c.x - 2, c.x + 2]) if (free(x, r.y) && deco[r.y * w + x] === DECO.NONE) tryRoom(w, h, tiles, deco, (set) => { set(x, r.y, TILE.WALL, DECO.GCLOCK); return true; });
+    if (r.w >= 7) for (const x of [c.x - 2, c.x + 2]) if (free(x, r.y) && deco[r.y * w + x] === DECO.NONE && !shutsMouth(r, w, tiles, x, r.y)) tryRoom(w, h, tiles, deco, (set) => { set(x, r.y, TILE.WALL, DECO.GCLOCK); return true; });
   },
 
   /** 温室：大きな葉（壁）と、蔓の床（踏むと巻きつかれる）・花の香り */

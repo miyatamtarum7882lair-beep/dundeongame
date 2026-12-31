@@ -67,7 +67,6 @@ export class Exploration extends Emitter {
     this.enemyPhase = null;
     this.reinforceTurns = 0;
     this.haven = null;       // ボス戦の前のセーフティルームにいる { next, bossId, boss, heard }（explore/haven.js）
-    this.safeRoom = null;    // エロ味方がくつろぐ所 { x, y, w, h }（battle/combatSafeLounge.js）
     // 拘束されると、声を聞きつけた敵が来る
     this.combat.on('boundStart', () => this.callToBind());
   }

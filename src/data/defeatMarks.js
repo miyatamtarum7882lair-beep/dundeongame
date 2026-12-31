@@ -1,6 +1,6 @@
 // File: src/data/defeatMarks.js
 // 負けの証（2026-11-27。docs/stage3/design.md 4 章）。女の子に負けると、操作画面のどこかに、その子の証が残る。
-//   拠点に戻っても残る（persistent.defeatMarks）。織り直しの祭壇で、雪辱ポイントを払えば 1 つずつ消せる（battle/webTrade.js）
+//   拠点に戻っても残る（persistent.defeatMarks）。行商ちゃんの「癖ほどき」で、1 つずつ消せる
 //   証の一つひとつに、対応するデバフが付く（証を消すと、デバフも消える）。効き目は battle/defeatMarks.js の markMul・markAdd
 //
 // 書き方

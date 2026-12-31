@@ -5,8 +5,7 @@
 //     さらわれた仲間の救出も、門の先の階で（ここで数えると、助ける機会が 1 階ぶん消える）
 //   用事：レベルもどし薬（この冒険で吸われたレベルを、ぜんぶ戻す）・武器の持ちかえ（ここだけ。武器技のレベルは引きつぐ。拾った武器は棚に残り、選び直せる）
 import { COMPANION_IDS } from '../data/companions.js';
-import { BANTER_TEMPTED_AT } from '../data/dialogue/campBanter.js';
-import { HAVEN_TALK } from '../data/dialogue/haven.js';
+import { HAVEN_TALK, TEMPTED_AT } from '../data/dialogue/haven.js';
 import { weaponTechIds } from '../data/runSkills.js';
 import { techStartLevel, weaponUnlocked } from '../data/weapons.js';
 import { pickLine } from '../core/util.js';
@@ -25,7 +24,6 @@ export const combatHavenMethods = {
     this.floorLingerGirls();
     this.refFloorClear?.();   // 鍵と禁断症状（会いに来る子は、門の先の階で）
     this.havenCompanions();
-    this.havenLewdAllies();
   },
 
   /** 連れが立つ、空いたマス（無ければ null）：主人公の左右 → うしろ → 前。門への道のまん中には、立たない */
@@ -51,19 +49,8 @@ export const combatHavenMethods = {
     const id = who.adv.companion;
     const T = HAVEN_TALK[id];
     const kegare = this.p.companions?.[id]?.kegare ?? 0;
-    const line = pickLine(kegare >= BANTER_TEMPTED_AT ? T?.tempted : T?.wary);
+    const line = pickLine(kegare >= TEMPTED_AT ? T?.tempted : T?.wary);
     if (line) this.later(2.2, () => { if (ex.haven && ex.units.includes(who)) this.speak(who, line, { bubble: true }); });
-  },
-
-  /** エロ味方を、そばに出す（くつろぎと誘いは combatSafeLounge.js が、そのまま動かす） */
-  havenLewdAllies() {
-    for (const id of Object.keys(this.lewdRuns?.() ?? {})) {
-      const c = this.havenSpot();
-      const a = c && this.lewdAllySpawn(id, c.x, c.y);
-      if (!a) continue;
-      Object.assign(this.lewdRun(id), { rub: null, rubTarget: null, boundSeen: null, lowMpSaid: false, techT: 0 });
-      this.lewdEntrance(a);
-    }
   },
 
   /** 置き物の名札の印：いま、できることがあるか（無ければ null） */

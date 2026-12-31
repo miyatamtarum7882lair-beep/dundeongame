@@ -1,26 +1,25 @@
 // File: tools/test-base-tools.mjs
-// 2026-12-23：拠点の小さな用事（src/ui/baseTools.js。main.js から切り出し）：掛け合い・浄化の泉（2 回で確定）・レベルもどし薬
+// 2026-12-23：拠点の小さな用事（src/ui/baseTools.js。main.js から切り出し）：浄化の泉（2 回で確定）・ちからもどし薬
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const { B } = await import('../src/data/balance.js');
 const { createDefaultSave } = await import('../src/data/saveSchema.js');
 const { heroStartLevel } = await import('../src/battle/heroBonus.js');
-const { CAMP_BANTER, BANTER_TEMPTED_AT } = await import('../src/data/dialogue/campBanter.js');
 const { createBaseTools } = await import('../src/ui/baseTools.js');
 
 function setup() {
   const save = createDefaultSave();
-  const log = [], se = [], fx = [], said = [], timers = [];
+  const log = [], se = [], fx = [];
   let refreshed = 0;
   const hero = { kind: 'hero' };
   const exploration = { base: true, units: [], hero };
-  const combat = { body: () => ({ x: 0, y: 0 }), head: () => ({ x: 0, y: -80 }), fx: (o) => fx.push(o.type), speak: (u, t) => said.push([u.speciesId, t]) };
+  const combat = { body: () => ({ x: 0, y: 0 }), head: () => ({ x: 0, y: -80 }), fx: (o) => fx.push(o.type) };
   const clock = { time: 100 };
-  const t = createBaseTools({ B, save, clock, later: (sec, fn) => timers.push({ sec, fn }), audio: { playSE: (id) => se.push(id) }, floatLog: { push: (l) => log.push(l.text) }, exploration, combat, refreshBaseHero: () => { refreshed++; } });
-  return { ...t, save, log, se, fx, said, timers, exploration, combat, clock, refreshed: () => refreshed };
+  const t = createBaseTools({ B, save, clock, audio: { playSE: (id) => se.push(id) }, floatLog: { push: (l) => log.push(l.text) }, exploration, combat, refreshBaseHero: () => { refreshed++; } });
+  return { ...t, save, log, se, fx, exploration, combat, clock, refreshed: () => refreshed };
 }
 
-// レベルもどし薬：吸われていなければ、何も変えない
+// ちからもどし薬：吸われていなければ、何も変えない
 {
   const s = setup();
   const info = s.heroLevelInfo();
@@ -73,28 +72,5 @@ function setup() {
   s.wipeDebuffsAtBase();
   assert.equal(Object.keys(s.save.persistent.weak ?? {}).length, 0, '続けて 2 回で消える');
   assert.equal(s.combat.debuffEpoch, 1, '重なる堕落を数え直す');
-}
-// 掛け合い：組が無ければ、時間を取らない。いれば 2 人が順に話す。穢れが濃いと、揺れている台詞
-{
-  const random = Math.random;
-  try {
-    Math.random = () => 0;
-    const [c, a] = Object.entries(CAMP_BANTER).flatMap(([x, o]) => Object.keys(o).map((y) => [x, y])).find(([x, y]) => CAMP_BANTER[x][y].tempted?.length);
-    const none = setup();
-    assert.equal(none.campBanter(1), 1);
-    assert.equal(none.timers.length, 0);
-    for (const [kegare, key] of [[0, 'wary'], [BANTER_TEMPTED_AT, 'tempted']]) {
-      const s = setup();
-      s.exploration.units = [{ kind: 'buddy', speciesId: c }, { kind: 'buddy', speciesId: a }];
-      s.save.persistent.companions = { ...s.save.persistent.companions, [c]: { ...s.save.persistent.companions?.[c], kegare } };
-      assert.equal(s.campBanter(1), 6.2);
-      assert.deepEqual(s.timers.map((q) => q.sec), [1, 3.6]);
-      for (const q of s.timers) q.fn();
-      assert.deepEqual(s.said, [[c, CAMP_BANTER[c][a][key][0][0]], [a, CAMP_BANTER[c][a][key][0][1]]], `${key} の台詞`);
-      s.exploration.base = false;
-      for (const q of s.timers) q.fn();
-      assert.equal(s.said.length, 2, '拠点を出たら、話さない');
-    }
-  } finally { Math.random = random; }
 }
 console.log('base tools: ok');

@@ -34,6 +34,8 @@ import { EAST_KITS } from './east/index.js';
 // サキュバス学園の子（2026-12-18。docs/academy/design.md。battle/girls/academy/）
 import { ACADEMY_KITS } from './academy/index.js';
 import { LAGOON_KITS } from './lagoon/index.js';
+// ご奉仕メイドちゃん・おっぱいギャルちゃん・黒チャイナのおねえさん・恋人ねこちゃん（2026-12-31。docs/four-girls.md。battle/girls/four/）
+import { FOUR_KITS } from './four/index.js';
 
 export const GIRL_KITS = {
   thiefChan: thiefKit,
@@ -62,5 +64,6 @@ export const GIRL_KITS = {
   ...SUMMON_KITS,
   ...EAST_KITS,
   ...ACADEMY_KITS,
-  ...LAGOON_KITS
+  ...LAGOON_KITS,
+  ...FOUR_KITS
 };

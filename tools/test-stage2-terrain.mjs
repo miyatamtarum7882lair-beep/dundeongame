@@ -16,14 +16,15 @@ const last = D.floorsPerDungeon;
 const walkable = (g) => (x, y) => x >= 0 && y >= 0 && x < g.w && y < g.h && g.tiles[y * g.w + x] !== TILE.WALL;
 
 // ---- ふつうの階：3 つの地形が、くじで出る。どの階も、入口から階段まで行ける ----
-const seen = { meadow: 0, forest: 0, riverside: 0, flowerField: 0 };
-const deadByTerrain = { meadow: [], forest: [], riverside: [], flowerField: [] };
+// 2026-12-31：風車の丘・苔むした遺跡も（形は、test-windmill.mjs・test-ruins.mjs）
+const seen = { meadow: 0, forest: 0, riverside: 0, flowerField: 0, windmill: 0, ruins: 0 };
+const deadByTerrain = { meadow: [], forest: [], riverside: [], flowerField: [], windmill: [], ruins: [] };
 let grassMax = 0;
 const bridgeN = [];
-for (let seed = 1; seed <= 60; seed++) {
+for (let seed = 1; seed <= 90; seed++) {
   const floor = 1 + (seed % (last - 1));
   const g = generateFloor(seed * 7919, floor, B, {}, {}, null, 'meadow');
-  assert.ok(['meadow', 'forest', 'riverside', 'flowerField'].includes(g.terrain), `地形（${g.terrain}）`);
+  assert.ok(g.terrain in seen, `地形（${g.terrain}）`);
   seen[g.terrain] += 1;
   const dist = bfsDistances(g.w, g.h, walkable(g), g.start.x, g.start.y);
   assert.ok(dist[g.stairs.y * g.w + g.stairs.x] > 0, `${g.terrain}：入口から階段まで行ける（seed ${seed}）`);
@@ -35,7 +36,8 @@ for (let seed = 1; seed <= 60; seed++) {
   }
   deadByTerrain[g.terrain].push(g.deadEnds.length);
   const grass = g.deco.reduce((n, d, k) => n + (d === DECO.GRASS && g.tiles[k] !== TILE.WALL ? 1 : 0), 0);
-  if (g.terrain !== 'meadow') assert.equal(grass, 0, `${g.terrain}：草むらは無い`);
+  if (g.terrain === 'windmill') assert.ok(grass > 20, `風車の丘：麦畑がある（${grass}）`);
+  else if (g.terrain !== 'meadow') assert.equal(grass, 0, `${g.terrain}：草むらは無い`);
   else grassMax = Math.max(grassMax, grass);
   // 川辺：川は通れない。見通しは通す。橋がある
   if (g.terrain === 'riverside') {

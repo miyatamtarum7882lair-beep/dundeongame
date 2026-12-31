@@ -90,7 +90,8 @@ function floorTile(T, v) {
 /** 敷石の床 */
 /** 壁の足もと（2026-12-24）：手前の壁が溶けたとき（ui/wallMelt.js）に見える、壁の切り口。前は、床を描かず、黒い四角の穴に見えた。床に面したふちだけ、少し明るい */
 export const WALL_FOOT = { dungeon: { body: '#1d1426', rim: '#4a3850', lit: 'rgba(214,170,206,0.22)' }, brothel: { body: '#24101e', rim: '#5e3348', lit: 'rgba(255,196,170,0.24)' },
-  mansion: { body: '#21131f', rim: '#5e4152', lit: 'rgba(255,214,190,0.2)' }, hedge: { body: '#101f12', rim: '#2c4a2a', lit: 'rgba(190,230,170,0.16)' } };   // 屋敷の壁・庭の生け垣（2026-12-31）
+  mansion: { body: '#21131f', rim: '#5e4152', lit: 'rgba(255,214,190,0.2)' }, hedge: { body: '#101f12', rim: '#2c4a2a', lit: 'rgba(190,230,170,0.16)' },
+  earth: { body: '#1d130c', rim: '#46301c', lit: 'rgba(230,190,140,0.18)' }, cave: { body: '#1b1714', rim: '#3f3830', lit: 'rgba(206,196,176,0.14)' } };   // 屋敷の壁・庭の生け垣（2026-12-31）
 export function drawWallFoot(g, map, x, y, T, pal = WALL_FOOT.dungeon) {
   const wall = (dx, dy) => { const nx = x + dx, ny = y + dy; return nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL; };
   const X = x * T, Y = y * T, r = 5;
@@ -109,6 +110,15 @@ export function drawWallFoot(g, map, x, y, T, pal = WALL_FOOT.dungeon) {
   if (w) g.fillRect(X, Y, 1.5, T);
   if (e) g.fillRect(X + T - 1.5, Y, 1.5, T);
 }
+/** 地下の壁・土の柱の足もと（2026-12-31）：主人公の手前で溶けたとき、床に真っ黒な四角の穴が空いて見えた。壁の切り口と同じ絵を、GPU の面にする（m：床に面した側。北 1・南 2・西 4・東 8） */
+export function wallFootTile(T, m, kind) {
+  return cached(`foot:${kind}:${m}:${T}`, T, T, (g) => {
+    const tiles = new Uint8Array(9).fill(TILE.WALL);
+    [1, 7, 3, 5].forEach((at, k) => { if (m & (1 << k)) tiles[at] = TILE.FLOOR; });
+    g.translate(-T, -T);
+    drawWallFoot(g, { w: 3, h: 3, tiles }, 1, 1, T, WALL_FOOT[kind]);
+  });
+}
 export function drawStoneFloor(g, x, y, T) {
   if (!canMake()) return;
   const v = Math.floor(tileHash(x, y, 9) * FLOOR_VARIANTS);
@@ -118,7 +128,8 @@ export function drawStoneFloor(g, x, y, T) {
 /** 床の陰（壁の足もと・壁の右の影）：壁の手前は濃く、左右の壁ぎわはうすく */
 export function drawFloorOcclusion(g, map, x, y, T) {
   if (!canMake()) return;
-  const sv = (dx, dy) => solidAt(map, x + dx, y + dy);
+  // 2026-12-31：柱・大きなきのこは、壁ではない（丸い影を、自分の足もとに持つ）。前は、柱のまわりが四角い板のように浮いて見えた
+  const sv = (dx, dy) => solidAt(map, x + dx, y + dy) && !map.columnAt?.(x + dx, y + dy);
   const mask = (sv(0, -1) ? 1 : 0) | (sv(-1, 0) ? 2 : 0) | (sv(1, 0) ? 4 : 0) | (sv(-1, -1) ? 8 : 0) | (sv(0, 1) ? 16 : 0);
   if (!mask) return;
   g.save();

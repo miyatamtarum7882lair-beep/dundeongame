@@ -6,7 +6,7 @@
 
 | もの | 場所 |
 |---|---|
-| 魔力と我慢 | 左上は `src/ui/hud/heroBars.js` の魔力のみ。管の縁は `src/ui/tubeRim.js`、残像と連続ダメージは `src/ui/hudBarFx.js` |
+| 魔力と我慢 | 左上は `src/ui/hud/heroBars.js` の魔力のみ（絵は `src/ui/hud/manaBar.js`。2026-12-31 に作り直し：結晶と、光の流れる細い管 16px。文字は管の上・20% ごとの刻み・スキルの枠に合わせると、使う分を囲む・女の子に吸われた分は、その子へ流れる）。管の縁は `src/ui/tubeRim.js`、残像と連続ダメージは `src/ui/hudBarFx.js` |
 | 左下の並び（置き場所と拡大） | `src/app/draw/gaugeCluster.js` |
 | 管の形と中身 | `src/ui/densityGauge.js` の `tubePath`、`src/ui/tubeLiquid.js` の液面と反射、`src/ui/tubeMotion.js` の 2 段階の伸縮とオーブの位置 |
 | 限界 | `src/battle/combatLimit.js` の `limitPct()` と `limitReading()`。内部の mp を共用。セーブ版は 19 のまま |

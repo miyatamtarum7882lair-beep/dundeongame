@@ -2,35 +2,16 @@
 import { heroOwnedIds, restoreHeroWeb } from '../battle/heroWeb.js';
 import { HERO_IDS } from '../data/heroNodes.js';
 // 拠点の小さな用事（2026-12-23 main.js から切り出し。動きは変えていない）：
-//   campBanter：仲間とエロ味方の掛け合い／wipeDebuffsAtBase：浄化の泉（デバッグ）／heroLevelInfo・drinkLevelPotion：レベルもどし薬
+//   wipeDebuffsAtBase：浄化の泉（デバッグ）／heroLevelInfo・drinkLevelPotion：ちからもどし薬
 //   テスト：tools/test-base-tools.mjs
 import { heroStartLevel } from '../battle/heroBonus.js';
 import { heroCarryLevel, scheduleSave } from '../core/storage.js';
-import { BANTER_TEMPTED_AT, CAMP_BANTER } from '../data/dialogue/campBanter.js';
 import { wipePermanentDebuffs } from '../data/saveSchema.js';
 
 /**
- * @param {object} o src/app の部品。later(秒, 関数)：ゲームの時計で、あとで呼ぶ。refreshBaseHero()：拠点の主人公の強さを作り直す
+ * @param {object} o src/app の部品。refreshBaseHero()：拠点の主人公の強さを作り直す
  */
-export function createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero }) {
-  /**
-   * 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：残っている仲間と、代わりに来たエロ味方。拠点に戻ったとき、ときどき 1 組だけ
-   *   仲間の穢れが濃いと、揺れている台詞（負けたくない／負けたい）
-   */
-  function campBanter(t0) {
-    const here = exploration.units.filter((u) => u.kind === 'buddy');
-    const pairs = [];
-    for (const c of here) for (const a of here) { const set = CAMP_BANTER[c.speciesId]?.[a.speciesId]; if (set) pairs.push({ c, a, set }); }
-    if (!pairs.length || Math.random() > (B.lewdAllies?.banterChance ?? 0.6)) return t0;
-    const { c, a, set } = pairs[Math.floor(Math.random() * pairs.length)];
-    const kg = save.persistent.companions?.[c.speciesId]?.kegare ?? 0;
-    const pool = kg >= BANTER_TEMPTED_AT && set.tempted?.length ? set.tempted : set.wary;
-    const [lc, la] = pool[Math.floor(Math.random() * pool.length)];
-    later(t0, () => { if (exploration.base) combat.speak(c, lc); });
-    later(t0 + 2.6, () => { if (exploration.base) { combat.speak(a, la); audio.playSE('heartPop'); } });
-    return t0 + 5.2;
-  }
-
+export function createBaseTools({ B, save, clock, audio, floatLog, exploration, combat, refreshBaseHero }) {
   /** 浄化の泉（デバッグ）：永続デバフをすべて消す。2 回調べると確定 */
   let wipeArmedAt = -Infinity;
   function wipeDebuffsAtBase() {
@@ -52,7 +33,7 @@ export function createBaseTools({ B, save, clock, later, audio, floatLog, explor
     scheduleSave(save);
   }
 
-  /** 持ち帰ったレベルを、僧侶ちゃんかレベルもどし薬で無料で戻す。 */
+  /** 持ち帰ったレベルを、僧侶ちゃんかちからもどし薬で無料で戻す。 */
   function heroLevelInfo() {
     const before = heroCarryLevel(save.persistent, B);
     const after = heroStartLevel(save.persistent, B);
@@ -69,7 +50,7 @@ export function createBaseTools({ B, save, clock, later, audio, floatLog, explor
     const hb = combat.body(hero);
     if (!info.can) {
       audio.playSE('tick');
-      floatLog.push({ text: `レベルもどし薬：吸われた力は無い（Lv${before} のまま）`, color: 'white', mark: '◇' });
+      floatLog.push({ text: `ちからもどし薬：吸われた力は無い（Lv${before} のまま）`, color: 'white', mark: '◇' });
       return;
     }
     delete p.heroReturnLevel;
@@ -85,5 +66,5 @@ export function createBaseTools({ B, save, clock, later, audio, floatLog, explor
     scheduleSave(save);
   }
 
-  return { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion };
+  return { wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion };
 }

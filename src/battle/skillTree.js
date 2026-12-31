@@ -7,6 +7,7 @@ import { minorNodesOf } from '../data/girlWebAuto.js';
 import { LINEAGE_CORES, WEB_SLOTS, lineageOf } from '../data/lineages.js';
 import { outerNodes } from '../data/girlOuter.js';
 import { rimNodes, EDGE_SIZE, RIM_SIZE } from '../data/girlWebRim.js';
+import { TALENT_MAX, TALENT_ROMAN, talentDesc } from '../data/girlTalents.js';
 import { socketEffects, socketsView } from './girlSockets.js';
 import { knotsOf } from './webWorldLayout.js';
 
@@ -306,7 +307,22 @@ function lapBridges(st, k, B) {
 function lapDone(st, k, B) {
   return BRANCH_IDS.every((b) => lapStageOf(st.pts?.[b] ?? 0, k, B).stage >= FULL(B));   // 2026-11-29：外周まで開いて、回り終える
 }
-/** 1 周目の効果を、もう一段（f 倍ぶん）強くした効果。技・flag・set は、くり返さない */
+/**
+ * 倍率を重ねる（2026-12-31）：1 周目で開いたノードどうしは掛け合わせ、周の上乗せ（up の印）は足し合わせて、最後に 1 回だけ掛ける。
+ *   前は、上乗せもぜんぶ掛け合わせていた。10 周で数百倍にふくらみ、よく育った子ほど速く育って、1 回の冒険で何周も進んでいた。
+ *   1 より小さい倍率（間が短くなる など）は、足すと 0 を下回るので、これまでどおり掛ける
+ */
+export function stackMul(effects, test, value = (e) => e.value) {
+  let m = 1, up = 0;
+  for (const e of effects) {
+    if (!test(e)) continue;
+    const v = value(e) ?? 1;
+    if (e.up && v > 1) up += v - 1; else m *= v;
+  }
+  return m * (1 + up);
+}
+
+/** 1 周目の効果を、もう一段（f 倍ぶん）強くした効果（up：周の上乗せの印）。技・flag・set は、くり返さない */
 function boostEffects(effects, f) {
   const out = [];
   for (const e of effects ?? []) {
@@ -318,11 +334,12 @@ function boostEffects(effects, f) {
     else if (e.kind === 'onHit' || e.kind === 'defBreak') out.push({ ...e, chance: (e.chance ?? 1) * f });
     else if (e.kind === 'defPierce') out.push({ ...e, value: e.value * f });
     else if (e.kind === 'art') out.push({ ...e, power: 1 + ((e.power ?? 1) - 1) * f, speed: 1 + ((e.speed ?? 1) - 1) * f });
+    else if (e.kind === 'talent') out.push(e);   // 素質：周ごとに、1 段（webTalents が数える）
     else if (e.kind === 'learn') out.push({ kind: 'art', art: e.art, power: 1 + 0.2 * f, speed: 1 + 0.1 * f });   // 習得：周では、その技が、少し強くなる
     else if (e.kind === 'cfg' && e.add != null) out.push({ ...e, add: e.add * f });
     else if (e.kind === 'cfg' && e.mul != null) out.push({ ...e, mul: 1 + (e.mul - 1) * f });
   }
-  return out;
+  return out.map((e) => ({ ...e, up: true }));
 }
 
 /** 回り終えた周の数（0〜max）。1 周目の中央（魔性）で 1 */
@@ -370,10 +387,11 @@ export function webOpenCount(p, speciesId, B) {
 export function webShot(p, speciesId, B) {
   const open = webFieldOf(p, speciesId) != null ? 1 : webOpenCount(p, speciesId, B) / WEB_NODE_TOTAL;
   const laps = lapsDone(p, speciesId, B);
-  let power = 1 + 0.5 * open + 0.12 * laps;
-  let every = 1 - 0.25 * open - 0.04 * laps;
+  const effs = treeEffects(p, speciesId, B), isShot = (e) => e.kind === 'shot';
+  let power = (1 + 0.5 * open + 0.12 * laps) * stackMul(effs, isShot, (e) => e.power);
+  const every = (1 - 0.25 * open - 0.04 * laps) * stackMul(effs, isShot, (e) => e.every);
   let grow = 0.8 * open + 0.15 * laps;
-  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'shot') { power *= e.power ?? 1; every *= e.every ?? 1; grow += e.grow ?? 0; }
+  for (const e of effs) if (isShot(e)) grow += e.grow ?? 0;
   // ノードの効果（2026-11-29）：吸う量の強化は、遠距離攻撃の威力にも乗る。そのぶん、育ち具合も
   const dm = treeMul(p, speciesId, 'drain', B);
   power *= dm;
@@ -395,10 +413,9 @@ export function lineageCoreLevel(p, lineage, B) {
   return { level, total, next: core.at[level] ?? null, max: core.at.length };
 }
 
-/** 倍率の効果（key）を掛け合わせたもの */
+/** 倍率の効果（key）を重ねたもの */
 export function treeMul(p, speciesId, key, B) {
-  let m = 1;
-  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'mul' && e.key === key) m *= e.value;
+  let m = stackMul(treeEffects(p, speciesId, B), (e) => e.kind === 'mul' && e.key === key);
   // 6 人の系統の中央のノード：系統の子すべての吸う量
   if (key === 'drain') {
     const lin = lineageOf(speciesId);
@@ -484,7 +501,7 @@ export function treeView(p, speciesId, B) {
   const lapInfo = { lap, lapsDone: done, lapMax: L.max, lapColor: LAP_COLORS[Math.min(done, LAP_COLORS.length - 1)], lapPrevColor: done ? LAP_COLORS[Math.min(done - 1, LAP_COLORS.length - 1)] : null };
   if (done < 1) return { ...base, ...lapInfo };
   const k = done >= L.max ? L.max : lap;   // 最後の周を回り終えたら、最後の周を見せる
-  const tag = (n) => (n ? { ...n, desc: `${n.desc}（${k} 周目：効果がもう一段強い）` } : n);
+  const tag = (n) => (n?.talent ? talentAt(n, k, B) : n ? { ...n, desc: `${n.desc}（${k} 周目：効果がもう一段強い）` } : n);
   const lapBranches = BRANCH_IDS.map((b) => {
     const pts = st.pts?.[b] ?? 0;
     const ls = lapStageOf(pts, k, B);
@@ -536,7 +553,12 @@ export function webCfg(p, speciesId, B, more = []) {
   const val = structuredClone(base);
   // min・max：重なっても、この範囲から出ない（周回で何度も強くなるので）
   const lim = (e, v) => Math.min(e.max ?? Infinity, Math.max(e.min ?? -Infinity, v));
-  for (const e of effs) setPath(val, e.path, (v) => lim(e, e.set != null ? e.set : ((v ?? 0) + (e.add ?? 0)) * (e.mul ?? 1)));
+  const ups = new Map();   // 周の上乗せの倍率：同じ数値のものを足し合わせて、最後に 1 回だけ掛ける（stackMul と同じ考え）
+  for (const e of effs) {
+    if (e.up && (e.mul ?? 1) > 1) { ups.set(e.path, [...(ups.get(e.path) ?? []), e]); continue; }
+    setPath(val, e.path, (v) => lim(e, e.set != null ? e.set : ((v ?? 0) + (e.add ?? 0)) * (e.mul ?? 1)));
+  }
+  for (const [path, list] of ups) setPath(val, path, (v) => list.reduce((x, e) => lim(e, x), (v ?? 0) * (1 + list.reduce((s, e) => s + e.mul - 1, 0))));
   m.set(key, { base, val });
   return val;
 }
@@ -553,26 +575,20 @@ const sumAdd = (p, speciesId, kind, B) => treeEffects(p, speciesId, B).filter((e
 export function webSpillAdd(p, speciesId, B) { return sumAdd(p, speciesId, 'spillAdd', B); }
 /** 拾ったときの育ち方の倍率 */
 export function webPickMul(p, speciesId, B) {
-  let m = 1;
-  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'pickMul') m *= e.value;
-  return m;
+  return stackMul(treeEffects(p, speciesId, B), (e) => e.kind === 'pickMul');
 }
 /** こぼれに気づくマス数の上乗せ */
 export function webPickReach(p, speciesId, B) { return Math.round(sumAdd(p, speciesId, 'pickReach', B)); }
 
 /** その技の吸う量の倍率（skillMul） */
 export function webSkillMul(p, speciesId, skillId, B) {
-  let m = 1;
-  for (const e of treeEffects(p, speciesId, B)) if (e.kind === 'skillMul' && e.skills.includes(skillId)) m *= e.value;
-  return m;
+  return stackMul(treeEffects(p, speciesId, B), (e) => e.kind === 'skillMul' && e.skills.includes(skillId));
 }
 
 /** たまっていくものの、溜まる量の倍率（meterGain。メーターの名前の頭が、その子の ID） */
 export function webMeterGain(p, meterKey, B) {
   const id = String(meterKey).split('.')[0];
-  let m = 1;
-  for (const e of treeEffects(p, id, B)) if (e.kind === 'meterGain' && e.meter === meterKey) m *= e.value;
-  return m;
+  return stackMul(treeEffects(p, id, B), (e) => e.kind === 'meterGain' && e.meter === meterKey);
 }
 
 /** 周ごとの様子（段・ブリッジ・中央）を写しておく（点を足す前と後で比べる） */
@@ -603,6 +619,35 @@ function lapEvents(st, speciesId, def, before, B) {
 // 2026-11-29：10 周まで（4 周目から 水色・若草・紫・橙・白・濃い桃・淡い金）
 export const LAP_COLORS = ['#ff2a3d', '#ff5fd2', '#ffd36b', '#7fd8ff', '#9fffb8', '#b46bff', '#ff9a4a', '#ffffff', '#ff4f9a', '#ffe9a0', '#ffe9a0'];
 
+// ---- 素質（2026-12-31。data/girlTalents.js・battle/combatTalents.js） ----
+const talentCache = new WeakMap();   // セーブの続くデータ（p）→ Map（子 → { key, val }）
+const NO_TALENTS = Object.freeze({ lv: Object.freeze({}), plus: new Set() });
+const PLUS_AT = 1.25;   // 吸う量がこれだけ増えた技は、名前に「＋」
+/** その子の素質の段 lv: { 素質: 1〜3 } と、名前に「＋」が付く技 plus: Set。点が変わるまで、覚えておく */
+export function webTalents(p, speciesId, B) {
+  const st = p?.skillTrees?.[speciesId], field = webFieldOf(p, speciesId);
+  if (!st && field == null) return NO_TALENTS;
+  let m = talentCache.get(p);
+  if (!m) talentCache.set(p, (m = new Map()));
+  const key = `${BRANCH_IDS.map((b) => st?.pts?.[b] ?? 0).join(',')}|${Boolean(st?.complete)}|${field ?? ''}`;
+  const hit = m.get(speciesId);
+  if (hit?.key === key) return hit.val;
+  const lv = {}, effs = treeEffects(p, speciesId, B), skills = new Set();
+  for (const e of effs) {
+    if (e.kind === 'talent') lv[e.id] = Math.min(TALENT_MAX, (lv[e.id] ?? 0) + 1);
+    else if (e.kind === 'skillMul') for (const s of e.skills) skills.add(s);
+  }
+  const val = { lv, plus: new Set([...skills].filter((s) => stackMul(effs, (e) => e.kind === 'skillMul' && e.skills.includes(s)) >= PLUS_AT)) };
+  m.set(speciesId, { key, val });
+  return val;
+}
+/** 素質のノードの、k 周目の見せ方（2 周目からは、名前に II・III） */
+function talentAt(n, k, B) {
+  if (!n?.talent) return n;
+  const lv = Math.min(TALENT_MAX, k);
+  return { ...n, name: lv > 1 ? `${n.name} ${TALENT_ROMAN[lv]}` : n.name, desc: talentDesc(n.talent, lv, B) };
+}
+
 // ---- 習った技（2026-12-20。縁のいちばん遠いノード。data/girlWebRim.js）：遠隔耳舐め魔法 lick・金的 kick・もみほぐし knead ----
 const artCache = new WeakMap();
 /** その子の、ウェブで習った技と、技の強さ：{ learned: Set, lick: { power, speed }, kick: …, knead: … }。点が変わるまで、覚えておく */
@@ -612,11 +657,8 @@ export function webArts(p, speciesId, B) {
   const key = `${BRANCH_IDS.map((b) => st.pts?.[b] ?? 0).join(',')}|${webFieldOf(p, speciesId) ?? ''}`;
   const hit = artCache.get(st);
   if (hit && hit.key === key) return hit.val;
-  const val = { learned: new Set(), lick: { power: 1, speed: 1 }, kick: { power: 1, speed: 1 }, knead: { power: 1, speed: 1 } };
-  for (const e of treeEffects(p, speciesId, B)) {
-    if (e.kind === 'learn') val.learned.add(e.art);
-    else if (e.kind === 'art' && val[e.art]) { val[e.art].power *= e.power ?? 1; val[e.art].speed *= e.speed ?? 1; }
-  }
+  const effs = treeEffects(p, speciesId, B), art = (id) => { const is = (e) => e.kind === 'art' && e.art === id; return { power: stackMul(effs, is, (e) => e.power), speed: stackMul(effs, is, (e) => e.speed) }; };
+  const val = { learned: new Set(effs.filter((e) => e.kind === 'learn').map((e) => e.art)), lick: art('lick'), kick: art('kick'), knead: art('knead') };
   artCache.set(st, { key, val });
   return val;
 }

@@ -1,15 +1,15 @@
 // File: tools/test-academy-girls.mjs
 // 2026-12-18：サキュバス学園の子（1 回目の 6 人・2026-12-19：2 回目・3 回目の 6 人ずつ・4 回目の 5 人（ボスの生徒会長まで）。data/academyGirls.js・battle/combatAcademy.js・battle/girls/academy/）
 //   登録・技の表・SE・看板のしくみ（腰振り・淫紋・谷間の夜・吸い口・足指つまみ・愛の南京錠・
-//     ハートのお手々・ヒップドロップ・舐めあげ・飴玉・ストッキングでこす・でこぴん・
-//     ファンサ・乳圧・ぱふぱふ・太ももではさむ・心音のポンプ・糸引き・
-//     胸の天秤・ほぐれ（ほぐし蹴り）・懐のぬくもり・太もも挟み・リフティング）：始まる・1 ターンごとに搾る・かならず終わる（ターン・離れる・見えない・倒す・階・拠点）
+//     ハートのお手々・ヒップドロップ・飴玉・ストッキングでこす・でこぴん・
+//     乳圧・ぱふぱふ・太ももではさむ・心音のポンプ・
+//     胸の天秤・ほぐれ（ほぐし蹴り）・太もも挟み・リフティング）：始まる・1 ターンごとに搾る・かならず終わる（ターン・離れる・見えない・倒す・階・拠点）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
-import { ACADEMY_IDS, ACADEMY_GIRL_CFG, ACADEMY_SKILL_OWN, ACADEMY_ENEMY, ACADEMY_BOSS } from '../src/data/academyGirls.js';
+import { ACADEMY_IDS, ACADEMY_GIRL_CFG, ACADEMY_SKILL_OWN, ACADEMY_ENEMY, ACADEMY_BOSS, ACADEMY_TABLE } from '../src/data/academyGirls.js';
 import { KNEADERS, KNEAD_CHANCE } from '../src/data/kneadLines.js';
 import { ACADEMY_KITS, ACADEMY_MECHS } from '../src/battle/girls/academy/index.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
@@ -59,17 +59,20 @@ const phases = (ev) => ev.map((x) => x.phase);
 // ---- 登録：23 人とも、敵・しくみ・台詞・数値・技の表・看板の技の演出・SE ----
 assert.equal(ACADEMY_IDS.length, 23);
 const SIG = { hipSwayDancer: 'hdSway', brushSensei: 'brCrest', cleavageWitch: 'cwSink', kissmarkCheer: 'kcMark', toeGymnast: 'tgPick', padlockMaid: 'pkLock',
-  heartHandsMaid: 'hhHands', hipDropNurse: 'hdnDrop', lickClerk: 'lcLick', candyBunny: 'cbCandy', stockingHonor: 'shWrap', flickRunner: 'frFlick',
-  fanserviceIdol: 'fiCall', pressChemist: 'pcPress', pafuMaid: 'paPafu', thighSensei: 'tsPinch', heartbeatLibrarian: 'hlBeat', stringSensei: 'ssString',
-  bustPresident: 'bpScale', kneadKickSwimmer: 'ksKnead', bosomMiko: 'bmkBosom', thighClampAdventurer: 'taClamp', liftGal: 'lgLift' };
+  heartHandsMaid: 'hhHands', hipDropNurse: 'hdnDrop', candyBunny: 'cbCandy', stockingHonor: 'shWrap', flickRunner: 'frFlick',
+  pressChemist: 'pcPress', pafuMaid: 'paPafu', thighSensei: 'tsPinch', heartbeatLibrarian: 'hlBeat',
+  bustPresident: 'bpScale', kneadKickSwimmer: 'ksKnead', thighClampAdventurer: 'taClamp', liftGal: 'lgLift' };
 const MECH = { hipSwayDancer: 'hipSway', brushSensei: 'crest', cleavageWitch: 'cleavage', kissmarkCheer: 'kissMark', toeGymnast: 'toePick', padlockMaid: 'padlock',
-  heartHandsMaid: 'heartHands', hipDropNurse: 'hipDrop', lickClerk: 'lickUp', candyBunny: 'candy', stockingHonor: 'stocking', flickRunner: 'flick',
-  fanserviceIdol: 'fanService', pressChemist: 'bustPress', pafuMaid: 'pafu', thighSensei: 'thighPinch', heartbeatLibrarian: 'heartbeat', stringSensei: 'stringPull',
-  bustPresident: 'scale', kneadKickSwimmer: 'loosen', bosomMiko: 'bosom', thighClampAdventurer: 'thighClamp', liftGal: 'lift' };
+  heartHandsMaid: 'heartHands', hipDropNurse: 'hipDrop', candyBunny: 'candy', stockingHonor: 'stocking', flickRunner: 'flick',
+  pressChemist: 'bustPress', pafuMaid: 'pafu', thighSensei: 'thighPinch', heartbeatLibrarian: 'heartbeat',
+  bustPresident: 'scale', kneadKickSwimmer: 'loosen', thighClampAdventurer: 'thighClamp', liftGal: 'lift' };
+// 2026-12-31：利用者の決定で、看板の技を外した 4 人（舐めあげ・ファンサ・糸引き・懐のぬくもり）。代わりの、ふつうの技
+const PLAIN = { lickClerk: 'lcBag', fanserviceIdol: 'fiLight', stringSensei: 'ssWhisper', bosomMiko: 'bmkSuzu' };
 for (const id of ACADEMY_IDS) {
   const def = ENEMIES_BY_ID[id];
   assert.ok(def, `${id} が敵の一覧にいる`);
   assert.equal(def.name, ACADEMY_ENEMY[id][0]);
+  if (PLAIN[id]) continue;   // 看板を外した 4 人は、下で見る
   assert.ok(ACADEMY_KITS[id] && GIRL_KITS[id] === ACADEMY_KITS[id], `${id} のしくみ`);
   assert.ok(CFG[id], `${id} の数値`);
   assert.ok(GIRL_LOOKS[id], `${id} の見た目`);
@@ -84,10 +87,10 @@ for (const id of ACADEMY_IDS) {
   for (const k of ['skillHit', 'choice', 'killed', 'weights']) assert.equal(typeof ACADEMY_KITS[id][k], 'function', `${id} の ${k}`);
 }
 for (const id of ['hipSway', 'bangleJingle', 'brushStroke', 'crestPulse', 'inkWash', 'cleavageSink', 'cleavagePop', 'bustSqueeze', 'kissSuck', 'toePinch', 'toePull', 'toePluck', 'padlockClick', 'keyTurn', 'padlockOpen', 'keyDrop',
-  'handsCup', 'fingerPoke', 'handsCatch', 'handsGulp', 'hipDrop', 'orbSquish', 'dropSplash', 'lickUp', 'lickCatch', 'candyIn', 'candyRoll', 'candyPop',
+  'handsCup', 'fingerPoke', 'handsCatch', 'handsGulp', 'hipDrop', 'orbSquish', 'dropSplash', 'candyIn', 'candyRoll', 'candyPop',
   'stockingSlip', 'stockingWring', 'nodeOoze', 'flickDraw', 'flickSnap', 'orbWobble',
-  'fanSparkle', 'heartFloat', 'bustLand', 'pafu', 'softSink', 'pipeFlow', 'thighClamp', 'thighSqueeze', 'tightsRub', 'heartThump', 'pulseFlow', 'knitRub', 'stringPinch', 'stringStretch', 'stringSlurp', 'cowbell',
-  'scaleSet', 'bustSeize', 'seizeSnap', 'loosenHeart', 'heartBurstPop', 'bosomTuck', 'bosomMelt', 'omamoriBell', 'sockRub', 'tubeSurge', 'liftPon', 'liftPoyon', 'barefootPat']) {
+  'heartFloat', 'bustLand', 'pafu', 'softSink', 'pipeFlow', 'thighClamp', 'thighSqueeze', 'tightsRub', 'heartThump', 'pulseFlow', 'knitRub', 'cowbell',
+  'scaleSet', 'bustSeize', 'seizeSnap', 'loosenHeart', 'heartBurstPop', 'omamoriBell', 'sockRub', 'tubeSurge', 'liftPon', 'liftPoyon', 'barefootPat']) {
   assert.ok(SE_TABLE[id], `SE ${id}`);
   assert.equal(typeof ENEMY_SYNTH[SE_TABLE[id].synth], 'function', `SE ${id} の合成音`);
 }
@@ -610,66 +613,6 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(t.c.cleavageSink(w, 1), null, 'お尻の下のオーブは、谷間に沈められない');
 }
 
-// ---- 舐めあげの購買部：となりで、何ターンかに 1 回。経験値が、その場で彼女へ（濃いほど多い）。3 段まで速くなる。おなかいっぱいで終わる ----
-{
-  const t = setup();
-  const e = girl(t, 'lickClerk', 1, 0);
-  const C = live(t, 'lickClerk');
-  const ev = listen(t.c, 'lickUp');
-  t.run.expDensity = 0;
-  const x0 = t.c.hs.exp + levelOf(t) * 1e12;
-  const g0 = e.exp + e.level * 1e9;
-  ACADEMY_KITS.lickClerk.skillHit.call(t.c, e, { skillId: 'lcLick' });
-  const st = t.c.aca('lickUp');
-  assert.ok(st && st.by === e.id && st.stage === 1 && st.licks === 1, '始めに、ひと舐め');
-  assert.deepEqual(phases(ev).slice(0, 2), ['on', 'lick']);
-  assert.ok(t.c.hs.exp + levelOf(t) * 1e12 < x0, '経験値を、舐めとられる');
-  assert.ok(e.exp + e.level * 1e9 > g0, 'その場で、彼女へ');
-  assert.ok(st.total > 0);
-  // lickEvery ターンに 1 回
-  turn(t, C.lickEvery[0] - 1);
-  assert.equal(st.licks, 1, 'まだ舐めない');
-  turn(t, 1);
-  assert.equal(st.licks, 2);
-  assert.ok(st.stage >= 2 || C.stageEvery > 2, '舐めるほど、速くなる');
-  assert.ok(phases(ev).includes('stage'));
-  // 濃いほど、多い
-  const one = (density) => { const u = setup(); const g = girl(u, 'lickClerk', 1, 0); u.run.expDensity = density; u.c.lickUpStart(g); return u.c.aca('lickUp').total; };
-  assert.ok(one(400) > one(0), '濃いほど、あふれる');
-  // となりにいないと、舐められない。waitTurns ターンで、あきらめる
-  const n = st.licks;
-  e.moveTo(t.hero.tx + 2, t.hero.ty);
-  turn(t, C.waitTurns);
-  assert.equal(st.licks, n, '離れていると、舐められない');
-  assert.ok(t.c.aca('lickUp'), 'しばらくは、舌を出したまま待つ');
-  turn(t, 1);
-  assert.equal(t.c.aca('lickUp'), null, '離れたままなら、あきらめる');
-  assert.equal(ev.at(-1).why, 'away');
-  // おなかいっぱいで、終わる
-  e.moveTo(t.hero.tx + 1, t.hero.ty);
-  t.c.lickUpStart(e);
-  for (let i = 0; i < 40 && t.c.aca('lickUp'); i++) turn(t, 1);
-  assert.equal(t.c.aca('lickUp'), null, 'かならず終わる（おなかいっぱい）');
-  assert.equal(ev.at(-1).why, 'done');
-  assert.equal(Math.max(...ev.filter((x) => x.phase === 'lick').map((x) => x.stage)), 3, '3 段まで');
-  const a = [{ skillId: 'lcLick', weight: 1 }];
-  ACADEMY_KITS.lickClerk.weights.call(t.c, e, a, 1);
-  assert.equal(a[0].weight, 0, 'おなかいっぱいのあとは、すぐには舐めない');
-  // 倒すと、止まる
-  t.exp.turnCount += 10;
-  t.c.lickUpStart(e);
-  kill(t, e);
-  assert.equal(t.c.aca('lickUp'), null);
-  // 誘い：受けると、続けて舐める。断ると、何も失わない
-  const e2 = girl(t, 'lickClerk', 0, 1);
-  ACADEMY_KITS.lickClerk.choice.call(t.c, e2, 'lcAsk', 'accept');
-  assert.equal(t.c.aca('lickUp')?.licks, C.askLicks);
-  const tot = t.c.aca('lickUp').total;
-  ACADEMY_KITS.lickClerk.choice.call(t.c, e2, 'lcAsk', 'resist');
-  assert.equal(ev.at(-1).phase, 'tilt');
-  assert.equal(t.c.aca('lickUp').total, tot);
-}
-
 // ---- 飴玉うさぎの飼育委員：口の中で、毎ターン、レベルが溶ける。ターン・離れる・倒すで、口から出る ----
 {
   const t = setup();
@@ -838,77 +781,6 @@ const girlExp = (e) => e.exp + e.level * 1e9;
 }
 
 // ================= 3 回目の 6 人（2026-12-19） =================
-
-// ---- ファンサの軽音部アイドル：見えていれば fanEvery ターンに 1 回。経験値が、その場で彼女へ。推し度がたまるほど多い。見えなければ、冷めて終わる ----
-{
-  const t = setup();
-  const e = girl(t, 'fanserviceIdol', 3, 0);
-  const C = live(t, 'fanserviceIdol');
-  const ev = listen(t.c, 'fanService');
-  const x0 = heroExp(t);
-  const g0 = girlExp(e);
-  ACADEMY_KITS.fanserviceIdol.skillHit.call(t.c, e, { skillId: 'fiCall' });
-  const st = t.c.aca('fanService');
-  assert.ok(st && st.by === e.id && st.oshi === 1 && st.n === 1, '始めに、ファンサを 1 回（推し度 1）');
-  assert.deepEqual(phases(ev).slice(0, 2), ['on', 'fan']);
-  assert.ok(heroExp(t) < x0, '経験値が、ハートになって吸い寄せられる');
-  assert.ok(girlExp(e) > g0, 'その場で、彼女へ');
-  // fanEvery ターンに 1 回。ハートの手 → 手招き → 指さし
-  turn(t, C.fanEvery - 1);
-  assert.equal(st.n, 1, 'まだ');
-  turn(t, 1);
-  assert.equal(st.n, 2, `${C.fanEvery} ターンに 1 回`);
-  turn(t, C.fanEvery);
-  assert.deepEqual(ev.filter((x) => x.phase === 'fan').slice(0, 3).map((x) => x.kind), ['heart', 'beckon', 'point']);
-  assert.equal(st.oshi, 3, 'ファンサのたびに、推し度 +1');
-  // 推し度がたまるほど、多い
-  const amount = (oshi) => { const u = setup(); const g = girl(u, 'fanserviceIdol', 3, 0); u.c.fanServiceStart(g); u.c.aca('fanService').oshi = oshi; return u.c.fanService(g, { kind: 'heart' }); };
-  assert.ok(amount(4) > amount(0), '推し度が高いほど、吸い寄せる量が多い');
-  // ガチ恋：手招きで、ハートが 2 列
-  st.oshi = st.max;
-  t.c.fanService(e, { kind: 'beckon' });
-  assert.equal(ev.at(-1).rows, 2, 'ガチ恋の手招きは、2 列');
-  t.c.fanService(e, { kind: 'heart' });
-  assert.equal(ev.at(-1).rows, 1);
-  // 拘束のあいだは、ファンサしない
-  const n = st.n;
-  t.c.bound = { binders: [], edge: false };
-  turn(t, C.fanEvery * 2);
-  assert.equal(st.n, n, '拘束のあいだは、ファンサしない');
-  t.c.bound = null;
-  // 見えない所：届かない。冷めていって、0 で終わる
-  t.exp.map.isVisible = () => false;
-  const x1 = heroExp(t);
-  for (let i = 0; i < 120 && t.c.aca('fanService'); i++) turn(t, 1);
-  assert.equal(t.c.aca('fanService'), null, '見えない所にいれば、冷めきって終わる');
-  assert.equal(st.n, n, '見えなければ、ファンサは届かない');
-  assert.equal(heroExp(t), x1);
-  assert.ok(phases(ev).includes('cool'));
-  assert.equal(ev.at(-1).why, 'unseen');
-  t.exp.map.isVisible = () => true;
-  // 誘い：受けると、推し度 +askOshi。断ると、何も失わない
-  t.c.fanServiceStart(e);
-  const o0 = t.c.aca('fanService').oshi;
-  ACADEMY_KITS.fanserviceIdol.choice.call(t.c, e, 'fiAsk', 'accept');
-  assert.equal(t.c.aca('fanService').oshi, Math.min(C.oshiMax, o0 + C.askOshi));
-  const x2 = heroExp(t);
-  ACADEMY_KITS.fanserviceIdol.choice.call(t.c, e, 'fiAsk', 'resist');
-  assert.equal(ev.at(-1).phase, 'wink');
-  assert.equal(heroExp(t), x2, '断っても、何も失わない');
-  // アンコール：すぐ bigFans 回
-  const n1 = t.c.aca('fanService').n;
-  ACADEMY_KITS.fanserviceIdol.skillHit.call(t.c, e, { skillId: 'fiBig' });
-  assert.equal(t.c.aca('fanService').n, n1 + C.bigFans);
-  // ほかのアイドルは、重ねない
-  const e2 = girl(t, 'fanserviceIdol', 0, 3);
-  assert.equal(t.c.fanServiceStart(e2), null);
-  const a = [{ skillId: 'fiCall', weight: 1 }];
-  ACADEMY_KITS.fanserviceIdol.weights.call(t.c, e2, a, 3);
-  assert.equal(a[0].weight, 0);
-  kill(t, e);
-  assert.equal(t.c.aca('fanService'), null, '倒すと、ぜんぶ冷める');
-  assert.equal(ev.at(-1).why, 'killed');
-}
 
 // ---- のしかかりの化学部長：濃さの管をはさんで、ターンごとに 1 段。段が進むほど、強くこすられて濃くなる。雫はこぼれない。離れれば、抜け出せる ----
 {
@@ -1218,71 +1090,6 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   t.c.bound = null;
 }
 
-// ---- 糸引きの数学教師：つまんで、stringEvery ターンで のびきって、すする。濃いほど多い。snapR マス離れると、切れる ----
-{
-  const t = setup();
-  const e = girl(t, 'stringSensei', 1, 0);
-  const C = live(t, 'stringSensei');
-  const ev = listen(t.c, 'stringPull');
-  t.run.expDensity = 0;
-  const x0 = heroExp(t);
-  ACADEMY_KITS.stringSensei.skillHit.call(t.c, e, { skillId: 'ssString' });
-  const st = t.c.aca('stringPull');
-  assert.ok(st && st.by === e.id && st.left === C.pullTurns && st.n === 0, '指先が、管の先をつまむ');
-  assert.equal(ev[0].phase, 'pinch');
-  assert.equal(t.run.expDensity, C.slurpDensity, 'つままれて、濃くなる');
-  assert.equal(heroExp(t), x0, 'つまんだだけでは、取られない');
-  turn(t, C.stringEvery - 1);
-  if (C.stringEvery > 1) assert.equal(ev.at(-1).phase, 'stretch');
-  assert.equal(st.n, 0);
-  const g0 = girlExp(e);
-  turn(t, 1);
-  assert.equal(st.n, 1, `${C.stringEvery} ターンで のびきって、すする`);
-  assert.ok(heroExp(t) < x0, '経験値を、すすられる');
-  assert.ok(girlExp(e) > g0, 'その場で、彼女へ');
-  const sl = () => ev.filter((x) => x.phase === 'slurp');
-  assert.ok(sl()[0].len > 0 && sl()[0].longer === false, '糸の長さ（cm）');
-  // 2 マスなら、まだ のびる。snapR マス離れると、切れる（のびていたぶんは、取られない）
-  e.moveTo(t.hero.tx + C.snapR - 1, t.hero.ty);
-  turn(t, 1);
-  assert.ok(t.c.aca('stringPull') && st.t === 1, '少し離れても、糸は のびる');
-  const x1 = heroExp(t);
-  e.moveTo(t.hero.tx + C.snapR, t.hero.ty);
-  turn(t, 1);
-  assert.equal(t.c.aca('stringPull'), null, `${C.snapR} マス離れると、切れる`);
-  assert.equal(heroExp(t), x1, 'のびていたぶんは、取られない');
-  assert.ok(phases(ev).includes('snap'));
-  assert.equal(ev.at(-1).why, 'snap');
-  // pullTurns ターンで、手袋をはめなおす。3 本目からは、前より長い
-  e.moveTo(t.hero.tx + 1, t.hero.ty);
-  t.c.stringPullStart(e);
-  const st2 = t.c.aca('stringPull');
-  const k0 = sl().length;
-  for (let i = 0; i < 40 && t.c.aca('stringPull'); i++) turn(t, 1);
-  assert.equal(t.c.aca('stringPull'), null, 'かならず終わる');
-  assert.equal(st2.n, Math.floor(C.pullTurns / C.stringEvery));
-  assert.equal(ev.at(-1).why, 'done');
-  const mine = sl().slice(k0);
-  for (let i = 2; i < mine.length; i++) { assert.equal(mine[i].longer, true); assert.ok(mine[i].len > mine[i - 1].len, '3 本目からは、前より長い'); }
-  // 濃いほど、多い
-  const one = (density) => { const u = setup(); const g = girl(u, 'stringSensei', 1, 0); u.c.stringPullStart(g); u.run.expDensity = density; return u.c.stringPullSlurp(g); };
-  assert.ok(one(400) > one(0), '濃いほど、糸が太くて多い');
-  // 誘い：受けると、太い糸を 1 本。断ると、何も失わない。特別授業：すぐ 1 本
-  const thin = withRandom(0.5, () => { const u = setup(); const g = girl(u, 'stringSensei', 1, 0); u.run.expDensity = 0; return u.c.stringPullSlurp(g); });
-  const thick = withRandom(0.5, () => { const u = setup(); const g = girl(u, 'stringSensei', 1, 0); u.run.expDensity = 0; const x = heroExp(u); ACADEMY_KITS.stringSensei.choice.call(u.c, g, 'ssAsk', 'accept'); return x - heroExp(u); });
-  assert.ok(thick > thin, `受けると、太い糸（${thin} → ${thick}）`);
-  const x2 = heroExp(t);
-  ACADEMY_KITS.stringSensei.choice.call(t.c, e, 'ssAsk', 'resist');
-  assert.equal(ev.at(-1).phase, 'shh');
-  assert.equal(heroExp(t), x2);
-  assert.equal(t.c.aca('stringPull'), null, '断っても、つままれない');
-  ACADEMY_KITS.stringSensei.skillHit.call(t.c, e, { skillId: 'ssBig' });
-  assert.equal(t.c.aca('stringPull').n, 1, '特別授業：すぐ 1 本');
-  kill(t, e);
-  assert.equal(t.c.aca('stringPull'), null, '倒すと、手袋をはめなおす');
-  assert.equal(ev.at(-1).why, 'killed');
-}
-
 // =====================================================================
 // 4 回目の 5 人（2026-12-19）
 // =====================================================================
@@ -1491,87 +1298,28 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(heroExp(t), x4, '断っても、何も失わない');
 }
 
-// ---- 懐であたためる狐巫女：meltEvery ターンに 1 つ、ノードが溶ける（その場では取られない）。果てると、ぜんぶ彼女へ。離れれば、出る ----
+// ---- 看板を外した 4 人（2026-12-31）：しくみは持たない。代わりの技・名前・台詞は、ふつうの子と同じようにそろっている ----
 {
-  const t = setup();
-  const e = girl(t, 'bosomMiko', 1, 0);
-  const C = live(t, 'bosomMiko');
-  const ev = listen(t.c, 'bosom');
-  const web0 = t.c.climaxWebCount();
-  const n0 = ownedHeroNodes(t.c.p).length;
-  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmkBosom' });
-  const st = t.c.aca('bosom');
-  assert.ok(st && st.by === e.id && st.active && st.left === C.bosomTurns && st.melt === 0, '懐に入る');
-  assert.equal(ev[0].phase, 'on');
-  turn(t, C.meltEvery - 1);
-  assert.equal(st.melt, 0);
-  assert.ok(phases(ev).includes('warm') || C.meltEvery === 1);
-  turn(t, 1);
-  assert.equal(st.melt, 1, `${C.meltEvery} ターンで、ノードが 1 つ溶ける`);
-  assert.ok(phases(ev).includes('melt'));
-  assert.equal(ownedHeroNodes(t.c.p).length, n0, 'その場では、取られない');
-  assert.equal(t.c.climaxWebCount(), web0 + 1, '溶けたノードは、絶頂で吸われるぶんに上乗せ');
-  // 抱いているあいだは、ほかの子が、ウェブのオーブをさわれない（レベルのオーブは、さわれる）
-  const s = girl(t, 'stockingHonor', 0, 1);
-  assert.equal(t.c.stockingStart(s), null, '懐の中のオーブは、ストッキングで包めない');
-  // meltMax まで
-  turn(t, C.bosomTurns - C.meltEvery);
-  assert.ok(st.melt <= C.meltMax && st.melt >= 2);
-  const meltAll = st.melt;
-  // bosomTurns ターンで、懐から出る。溶けたぶんは keepTurns ターン残る
-  turn(t, 1);
-  assert.equal(st.active, false, `${C.bosomTurns} ターンで、懐から出る`);
-  assert.equal(ev.at(-1).phase, 'stop');
-  assert.equal(t.c.climaxWebCount(), web0 + meltAll, '出ても、溶けたぶんは残る');
-  assert.ok(t.c.stockingStart(s), '出たあとは、ほかの子がさわれる');
-  t.c.acaEnd('stocking', 'done');
-  // 果てた：×harvestMul・溶けたノードは、ぜんぶ彼女へ（収穫そのものは、取らない）
-  const pool = { start: 30, mul: 2, webN: 1 };
-  t.c.climaxPool = pool;
-  t.c.academyClimaxOpen(pool);
-  assert.ok(Math.abs(pool.mul - 2 * C.harvestMul) < 1e-9, `吸われる量 ×${C.harvestMul}`);
-  assert.equal(pool.nodeTaker, e, '溶けたノードは、彼女へ');
-  assert.equal(pool.harvester ?? null, null, '収穫は、ふつうどおり');
-  assert.ok(phases(ev).includes('harvest'));
-  t.c.academyClimaxEnd();
-  assert.equal(t.c.aca('bosom'), null, '果てたら、懐から出る');
-  assert.equal(ev.at(-1).why, 'harvest');
-  assert.equal(t.c.climaxWebCount(), web0);
-  t.c.climaxPool = null;
-  // 果てずにいれば、keepTurns ターンで元に戻る
-  t.c.bosomStart(e);
-  t.c.bosomMelt(e, 1);
-  e.moveTo(t.hero.tx + C.leaveR + 1, t.hero.ty);
-  turn(t, 1);
-  assert.equal(t.c.aca('bosom').active, false, `${C.leaveR} マスより離れると、懐から出る`);
-  assert.ok(ev.at(-1).phase === 'stop' && ev.at(-1).why === 'away');
-  turn(t, C.keepTurns - 1);
-  assert.ok(t.c.aca('bosom'));
-  turn(t, 1);
-  assert.equal(t.c.aca('bosom'), null, `${C.keepTurns} ターン果てずにいれば、元に戻る`);
-  assert.equal(ev.at(-1).why, 'fade');
-  // 溶けていなければ、出たら、そのまま終わる
-  e.moveTo(t.hero.tx + 1, t.hero.ty);
-  t.c.bosomStart(e);
-  e.moveTo(t.hero.tx + C.leaveR + 1, t.hero.ty);
-  turn(t, 1);
-  assert.equal(t.c.aca('bosom'), null, '溶けていなければ、何も残らない');
-  // 誘い・ありがたい抱擁・倒す
-  e.moveTo(t.hero.tx + 1, t.hero.ty);
-  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmkAsk', 'accept');
-  assert.equal(t.c.aca('bosom').melt, Math.min(C.meltMax, C.askMelt), `受けると、すぐ ${C.askMelt} つ溶ける`);
-  const m1 = t.c.aca('bosom').melt;
-  ACADEMY_KITS.bosomMiko.choice.call(t.c, e, 'bmkAsk', 'resist');
-  assert.equal(ev.at(-1).phase, 'close');
-  assert.equal(t.c.aca('bosom').melt, m1, '断っても、何も失わない');
-  ACADEMY_KITS.bosomMiko.skillHit.call(t.c, e, { skillId: 'bmkBig' });
-  assert.equal(t.c.aca('bosom').melt, Math.min(C.meltMax, m1 + C.bigMelt));
-  const n1 = ownedHeroNodes(t.c.p).length;
-  kill(t, e);
-  assert.equal(t.c.aca('bosom'), null, '倒すと、すぐ戻る');
-  assert.equal(ev.at(-1).why, 'killed');
-  assert.equal(ownedHeroNodes(t.c.p).length, n1, '果てなければ、ノードは 1 つも取られない');
-  assert.equal(t.c.climaxWebCount(), web0);
+  const gone = /舐めあげ|舐め上げ|ファンサ|糸引き|懐/;
+  for (const [id, sk] of Object.entries(PLAIN)) {
+    assert.equal(ACADEMY_KITS[id], undefined, `${id}：しくみは持たない`);
+    assert.equal(GIRL_KITS[id], undefined);
+    assert.ok(!Object.values(ACADEMY_MECHS).some((m) => m.girl === id));
+    const row = ACADEMY_TABLE[id].skills.find((x) => x[0] === sk);
+    assert.equal(row?.[3], 'single', `${id}：${sk} は、ふつうの技`);
+    assert.notEqual(ownFxOf(sk), 'hud', `${sk}：HUD に直接は描かない`);
+    assert.ok(!gone.test(ENEMIES_BY_ID[id].name), `${id}：名前に、外した技が残っていない（${ENEMIES_BY_ID[id].name}）`);
+    assert.ok(!gone.test(JSON.stringify(ACADEMY_TABLE[id])), `${id}：技の文に、外した技が残っていない`);
+    assert.ok(!gone.test(JSON.stringify(STAGE5_DIALOGUE[id])), `${id}：台詞に、外した技が残っていない`);
+    assert.deepEqual(Object.keys(STAGE5_DIALOGUE[id].sys).filter((k) => !['hit', 'killed'].includes(k)), ['waver'], `${id}：しくみの台詞は、迷わせる台詞だけ`);
+    // 代わりの技が当たっても、何も続かない（落ちない）
+    const t = setup();
+    const e = girl(t, id, 1, 0);
+    assert.doesNotThrow(() => t.c.girlSkillHit?.(e, { skillId: sk }));
+    turn(t, 3);
+    assert.equal(t.c.acaList().length, 0, `${id}：続く状態を残さない`);
+  }
+  for (const k of ['lickUp', 'fanService', 'stringPull', 'bosom']) assert.equal(ACADEMY_MECHS[k], undefined, `${k} は、外した`);
 }
 
 // ---- 太もも挟みの冒険部：となりで、1 ターンに 1 回締めて、濃くなる。段が進むほど濃い。はさまれたまま果てると、上乗せのぶんが彼女へ ----
@@ -1717,8 +1465,6 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   t.c.acaEnd('cleavage', 'done');
   assert.ok(t.c.liftStart(e));
   assert.ok(!t.c.cleavageSink(w, 1), 'はずませているあいだは、谷間に沈められない');
-  const m = girl(t, 'bosomMiko', 0, -1);
-  assert.equal(t.c.bosomStart(m), null, 'はずませているあいだは、懐に入れられない');
   // ビーチリフティング：bigBounces 回。誘い：受けると、いっきに胸でトラップまで。断ると、何も失わない
   const st2 = t.c.aca('lift');
   ACADEMY_KITS.liftGal.skillHit.call(t.c, e, { skillId: 'lgBig' });
@@ -1747,19 +1493,17 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   const m = girl(t, 'heartHandsMaid', -2, 0);
   const f = girl(t, 'flickRunner', 1, 0);
   const s = girl(t, 'stockingHonor', 0, -2);
-  const l = girl(t, 'lickClerk', 0, 1);
   t.c.heartHandsStart(m);
   t.c.flickStart(f);
   t.c.stockingStart(s);
-  t.c.lickUpStart(l);
   const rows = t.c.academyStatus();
-  assert.equal(rows.length, 7);
+  assert.equal(rows.length, 6);
   for (const r of rows) assert.ok(r.key && r.label && r.color, '状態の一覧の行');
   const all = [];
   t.c.on('aca', (ev) => all.push(ev));
   t.c.academyFloorStart();
   assert.equal(t.c.acaList().length, 0, '階を移ると、ぜんぶ終わる');
-  assert.equal(all.filter((x) => x.phase === 'off').length, 7);
+  assert.equal(all.filter((x) => x.phase === 'off').length, 6);
   t.c.hipSwayStart(a);
   t.c.academyBaseReset();
   assert.equal(t.c.acaList().length, 0);

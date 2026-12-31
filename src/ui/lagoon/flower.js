@@ -2,8 +2,9 @@
 // 水の都の、大きな花（2026-12-30。docs/new-girls-3/water-city.md）。岸の子の蜜室は、水の上に咲いた、その子の花の上に開く
 //   花は、蜜室（9×9）より 1 マスずつ外まである 1 枚の絵。四角い床ではなく花に見えるように、花びらの先が、岸と水にかぶさる
 //   咲いているあいだは蜜室の層（ui/domain/layer.js）が、倒したあとの花の道（map.petalBridges）は床の層が、同じ絵を使う。だから、消える・変わる瞬間に、つぎ目が出ない
+//   花びらの道（map.petalPaths。2026-12-31）：その子の色の小さな花を、水路に並べたもの。開くとちゅう・沈むとちゅうは drawPetalPaths、開ききったら床の層
 import { TILE, DECO } from '../../dungeon/tiles.js';
-import { flowerOf } from '../../data/lagoonCast.js';
+import { FLOWERS, flowerOf } from '../../data/lagoonCast.js';
 import { clamp01, nowSec } from '../../core/util.js';
 import { art } from '../dungeonRealism.js';
 import { stepRow } from '../../dungeon/landRows.js';
@@ -45,17 +46,53 @@ function flowerSheet(species, r) {
   });
 }
 
-// ---------------- 倒したあとの、花の道（床の層から） ----------------
-/** そのマスにかかる花の道（ふちの花びらも。石段の行には、かからない：花びらが、段に沿って細長くのびてしまう）。無ければ null */
-export const flowerAt = (m, x, y) => { const L = m.petalBridges; if (!L?.length || stepRow(m, y)) return null; for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i].cx - x) <= L[i].r + 1 && Math.abs(L[i].cy - y) <= L[i].r + 1) return L[i]; return null; };
+// ---------------- 倒したあとの花・花びらの道（床の層から） ----------------
+const LAY = 0.55, STEP = 0.17, SINK = 0.5;   // 花びらの道の、花 1 輪が開く秒・となりの花までの間・沈む秒
+/** 道の、j 番めの花の開きぐあい 0〜1 */
+const pathK = (P, j, now) => (P.live ? clamp01((now - P.at - STEP * j) / LAY) : 1 - clamp01((now - (P.end ?? 0) - STEP * 0.5 * (P.flowers.length - 1 - j)) / SINK));
+const laid = (P, now) => P.live && now - P.at >= LAY + STEP * (P.flowers.length - 1);
+const covers = (f, x, y) => Math.abs(f.cx - x) <= f.r + 1 && Math.abs(f.cy - y) <= f.r + 1;
+const NONE = [], KINDS = Object.keys(FLOWERS);
+/** そのマスにかかる花（下から順に。ふちの花びらも。石段の行には、かからない：花びらが、段に沿って細長くのびてしまう） */
+function flowersAt(m, x, y) {
+  if ((!m.petalBridges?.length && !m.petalPaths?.length) || stepRow(m, y)) return NONE;
+  const out = [], now = nowSec();
+  for (const P of m.petalPaths ?? NONE) if (laid(P, now)) for (const f of P.flowers) if (covers(f, x, y)) out.push(f);
+  for (const f of m.petalBridges ?? NONE) if (covers(f, x, y)) out.push(f);
+  return out;
+}
+/** いちばん上の花（無ければ null） */
+export const flowerAt = (m, x, y) => flowersAt(m, x, y).at(-1) ?? null;
+/** 花びらの道の花だけ・残った大きな花だけ・両方（1〜3） */
+const stateOf = (l) => (l.some((f) => f.r === 1) ? 1 : 0) + (l.some((f) => f.r !== 1) ? 2 : 0);
 /** 覚えた床の絵の印に足す：花がかかっているマスだけ */
-export const flowerSig = (m, x, y) => { const f = flowerAt(m, x, y); return f ? `:${f.species}` : ''; };
-/** 同じ印を、整数で（view/floorRing.js の draw） */
-export const flowerNo = (m, x, y) => { const f = flowerAt(m, x, y); if (!f) return 0; let h = 0; for (const c of f.species) h = (h * 31 + c.charCodeAt(0)) % 17; return (h + 1) * 1e8; };
-/** 花の道の、このマスにかかる所 */
+export const flowerSig = (m, x, y) => { const l = flowersAt(m, x, y); return l.length ? `:${l.at(-1).species}${stateOf(l)}` : ''; };
+/** 同じ印を、整数で（view/floorRing.js の draw）。1〜21 億 */
+export const flowerNo = (m, x, y) => { const l = flowersAt(m, x, y); return l.length ? (Math.max(0, KINDS.indexOf(l.at(-1).species)) * 3 + stateOf(l)) * 1e8 : 0; };
+/** 花の、このマスにかかる所 */
 export function paintFlower(g, m, x, y) {
-  const f = flowerAt(m, x, y);
-  if (f && typeof document !== 'undefined') g.drawImage(flowerSheet(f.species, f.r), (x - f.cx + f.r + 1) * T, (y - f.cy + f.r + 1) * T, T, T, x * T, y * T, T, T);
+  if (typeof document === 'undefined') return;
+  for (const f of flowersAt(m, x, y)) g.drawImage(flowerSheet(f.species, f.r), (x - f.cx + f.r + 1) * T, (y - f.cy + f.r + 1) * T, T, T, x * T, y * T, T, T);
+}
+/** 花びらの道が、開いていくとちゅう・沈んでいくとちゅう（床の絵の上に、毎フレーム） */
+export function drawPetalPaths(g, m) {
+  const now = nowSec();
+  for (const P of m.petalPaths ?? NONE) {
+    if (laid(P, now)) continue;
+    P.flowers.forEach((f, j) => {
+      const k = pathK(P, j, now);
+      if (k <= 0) return;
+      const s = flowerSheet(f.species, f.r), e = 1 - (1 - k) ** 3, q = P.live ? 0.12 + 0.88 * e : 0.5 + 0.5 * e;
+      g.save();
+      g.translate((f.cx + 0.5) * T, (f.cy + 0.5) * T);
+      if (P.live && k < 1) { g.globalAlpha = 0.5 * (1 - k); g.strokeStyle = flowerOf(f.species).petal; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, T * (0.6 + 1.7 * e), 0, TAU); g.stroke(); }   // 水の輪
+      g.globalAlpha = Math.min(1, k * (P.live ? 4 : 1.6));
+      g.rotate((P.live ? -0.7 : 0.3) * (1 - e) * (j % 2 ? -1 : 1));
+      g.scale(q, q);
+      g.drawImage(s, -s.width / 2, -s.height / 2);
+      g.restore();
+    });
+  }
 }
 
 // ---------------- 咲いている花（蜜室の層から） ----------------

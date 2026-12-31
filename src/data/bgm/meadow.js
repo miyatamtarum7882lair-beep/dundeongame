@@ -7,6 +7,7 @@ export default {
     3: ['G | Em | C | D7 | G/B | Cm6 | G/D | D7', 'D5:3 E5 D5 B4 | G5:3 F#5 E5:2 | E5:3 F#5 G5 E5 | A5:4 D5:2 | B5:3 C6 B5 G5 | G5:3 Eb5 C5:2 | D5:2 G5 A5 B5:2 | A5:3 F#5 D5:2']
   },
   main: 'meadow',
+  like: { windmill: 'meadow', ruins: 'forest' },   // 曲を借りる（2026-12-31）：風車の丘＝風の吹く草原の曲／苔むした遺跡＝オカリナの森の曲
   maps: {
     // 草原：フルートとギターのストローク。風が吹いて、だれかが手をふっている
     meadow: {

@@ -115,7 +115,6 @@ export const SKILL_FX = {
 Object.assign(SKILL_FX, {
   // 手：にぎにぎ・搾るのは、名前がそうなっている技だけ。手をつなぐ・誘う・教わるは、なでる
   nekoPounce: { motion: 'pop', pulse: 'double' }, nekoUltCenter: { motion: 'caress', pulse: 'build' },
-  allyTeaAsk: { motion: 'caress', pulse: 'trickle' }, allySparAsk: { motion: 'caress', pulse: 'trickle' }, allyLoveAsk: { motion: 'caress', pulse: 'heartbeat' }, allyDateAsk: { motion: 'caress', pulse: 'heartbeat' },
   trnStudy: { motion: 'caress', pulse: 'trickle' }, trnAsk: { motion: 'caress', pulse: 'heartbeat' }, trnSig: { motion: 'caress', pulse: 'wave' },
   idolAsk: { motion: 'caress', pulse: 'heartbeat' }, idolSig: { motion: 'caress', pulse: 'double' }, idolUltLive: { motion: 'caress', pulse: 'build' },
   casWager: { motion: 'caress', pulse: 'double' }, pldStay: { motion: 'caress', pulse: 'linger' }, pldAsk: { motion: 'caress', pulse: 'heartbeat' }, pldSig: { motion: 'caress', pulse: 'heartbeat' },
@@ -160,7 +159,10 @@ Object.assign(SKILL_FX, {
  */
 import { ACADEMY_SKILL_OWN } from './academyGirls.js';
 import { LAGOON_SKILL_FX } from './lagoonGirls.js';
-Object.assign(SKILL_FX, LAGOON_SKILL_FX);   // 花ひらく水の都の 15 人（2026-12-30）
+import { FOUR_SKILL_FX } from './fourGirls.js';
+Object.assign(SKILL_FX, LAGOON_SKILL_FX, FOUR_SKILL_FX);   // 花ひらく水の都の 15 人（2026-12-30）・もとは仲間だった 4 人（2026-12-31）
+// サキュバス学園（2026-12-31。看板を外した 4 人の、代わりの技）：目で追うライト・鈴の輪・紙袋で前が見えない
+Object.assign(SKILL_FX, { fiLight: { motion: 'hypno', pulse: 'wave' }, bmkSuzu: { motion: 'hypno', pulse: 'heartbeat' }, lcBag: { motion: 'smother', pulse: 'linger' }, ssWhisper: { motion: 'whisper', pulse: 'linger' } });
 export const SKILL_OWN = {
   niShot: 'inject', niBig: 'inject', niFall: 'injectFall',
   snSeal: 'seal', snBell: 'seal', snPeel: 'peel',

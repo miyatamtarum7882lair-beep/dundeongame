@@ -55,6 +55,15 @@ for (let k = 0; k < 6; k++) {
     assert.equal(ex.specialTiles.length, n - 1, '踏んだマスは消える');
   }
 }
+// 「◯◯だけ」の階は、どのステージでも 3 種類から（2026-12-31：メイド屋敷が、メイドさん 1 人の種類だけの階だった）
+for (const s of STAGES) {
+  const ok = can(s);
+  for (let i = 0; i < 2500; i++) {
+    const t = pickFloorTheme(3, B, Math.random, null, s, ok), only = t && FLOOR_THEMES[t.id].species?.(t.attr).filter(ok);
+    if (only) assert.ok(only.length >= B.floorThemes.minKinds, `${s} の「${FLOOR_THEMES[t.id].name}」${t.attr ?? ''}：${only.join('・')}`);
+  }
+}
+assert.ok(seen.mansion.has('maidManor') && !seen.academy.has('maidManor'), 'メイド屋敷は、夢見の屋敷で');
 // 「◯◯だけ」のほかの階も、相方と援軍まで、その子たちだけ
 for (const [stage, id] of [['mansion', 'maidManor'], ['district', 'attrFloor']]) for (let k = 0; k < 4; k++) {
   const save = createDefaultSave();

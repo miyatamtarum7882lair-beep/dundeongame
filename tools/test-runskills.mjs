@@ -149,7 +149,7 @@ console.log('fall decay / density / edge / lose habit: ok');
 // スキル（押して使う）：武器技 2 ＋ 汎用スキル 2 の 4 枠。強いものほど消費魔力が多い
 {
   const A = B.runSkills.active;
-  assert.ok(ACTIVE_SKILLS.every((x) => A[x.id]?.mana > 0), '消費魔力がある');
+  assert.ok(ACTIVE_SKILLS.every((x) => A[x.id]?.mana > 0 || A[x.id]?.manaRate > 0), '消費魔力がある');
   assert.equal(B.runSkills.maxActive, 4);
   assert.ok(!['magic', 'shockwave', 'cleanse', 'drainBack', 'focus', 'thornAura', 'comboStance', 'parry', 'barrage', 'kiai', 'hedge', 'pinShot', 'meditate', 'holyChain'].some((id) => RUN_SKILLS.find((x) => x.id === id)), '整理したスキルは無い');
   const general = ACTIVE_SKILLS.filter((x) => !x.weapon);

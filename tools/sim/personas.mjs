@@ -55,7 +55,7 @@ export function createPersona(id, { exp, combat, tally }) {
 
   return {
     id, P,
-    /** 選択肢（誘惑・エロ味方の誘い など） */
+    /** 選択肢（誘惑 など） */
     choice(dt) {
       const c = combat.choice;
       if (!c) { choiceAt = null; return; }

@@ -51,20 +51,6 @@ export const ACADEMY_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 1400, f1: 700, q: 2, dur: 0.12, gain: 0.1, attack: 0.003 });
     for (let i = 0; i < 5; i++) bubble(rig, { start: 0.05 + i * 0.05, f: 900 + ((i * 370) % 800), rise: 1.4, gain: 0.05 });
   },
-  // れろ～っ（長い舌が、下から上へ）
-  lickUp(rig) {
-    noise(rig, { filter: 'bandpass', f0: 600, f1: 2000, q: 2.2, dur: 0.6, gain: 0.12, attack: 0.15 });
-    vib(rig, { type: 'sine', f0: 260, f1: 520, dur: 0.6, gain: 0.05, attack: 0.15, vibHz: 7, vibDepth: 8 });
-    slosh(rig, { start: 0.06, dur: 0.5, count: 6, lo: 500, hi: 1500, gain: 0.04, dense: 0.7 });
-  },
-  // とろっ……ぺろっ、こくん（あふれた雫を、舌で受けて、飲みこむ）
-  lickCatch(rig) {
-    bubble(rig, { f: 700, rise: 0.8, gain: 0.07 });
-    noise(rig, { filter: 'bandpass', f0: 1800, f1: 900, q: 3, start: 0.1, dur: 0.07, gain: 0.1, attack: 0.01 });
-    smack(rig, { start: 0.14, gain: 0.1, pitch: 1.1 });
-    tone(rig, { type: 'sine', f0: 200, f1: 118, start: 0.3, dur: 0.1, gain: 0.18, attack: 0.004 });
-    noise(rig, { filter: 'lowpass', f0: 650, f1: 250, start: 0.3, dur: 0.08, gain: 0.08, attack: 0.004 });
-  },
   // はむっ（くちびるで、ふくむ）
   candyIn(rig) {
     noise(rig, { filter: 'lowpass', f0: 1200, f1: 420, dur: 0.1, gain: 0.2, attack: 0.01 });
@@ -124,12 +110,6 @@ export const ACADEMY_SYNTH = {
     slosh(rig, { start: 0.05, dur: 0.25, count: 3, lo: 360, hi: 900, gain: 0.03, dense: 0.5 });
   },
   // ---- 3 回目の 6 人（2026-12-19） ----
-  // ファンサ：きらっ
-  fanSparkle(rig) {
-    // 客席の光が、ちらちらまたたく（2026-12-29：ガラスのふしをやめて、細かい擦れだけ）
-    for (let i = 0; i < 9; i++) noise(rig, { filter: 'highpass', f0: 6000 + 2500 * Math.random(), f1: 5200, q: 0.8, start: i * 0.045 + Math.random() * 0.02, dur: 0.03, gain: 0.07, attack: 0.002 });
-    noise(rig, { filter: 'bandpass', f0: 1600, f1: 2600, q: 0.8, dur: 0.4, gain: 0.05, attack: 0.16 });
-  },
   // ハートが、ふわっと浮かんで、吸い寄せられる
   heartFloat(rig) {
     vib(rig, { type: 'sine', f0: 520, f1: 1040, dur: 0.6, gain: 0.07, attack: 0.15, vibHz: 6, vibDepth: 8 });
@@ -198,26 +178,6 @@ export const ACADEMY_SYNTH = {
     noise(rig, { filter: 'bandpass', f0: 900, f1: 1700, q: 1.1, dur: 0.3, gain: 0.08, attack: 0.1 });
     noise(rig, { filter: 'lowpass', f0: 1400, f1: 700, start: 0.12, dur: 0.24, gain: 0.05, attack: 0.08 });
   },
-  // ちょん、ぷに（指先で、管の先をつまむ）
-  stringPinch(rig) {
-    tone(rig, { type: 'sine', f0: 820, f1: 1150, dur: 0.045, gain: 0.12, attack: 0.002 });
-    noise(rig, { filter: 'bandpass', f0: 1900, f1: 1300, q: 4, dur: 0.035, gain: 0.07, attack: 0.002 });
-    bubble(rig, { start: 0.05, f: 900, rise: 1.2, gain: 0.05 });
-  },
-  // とろ～（白いとろみが、糸を引いて のびる）
-  stringStretch(rig) {
-    vib(rig, { type: 'sine', f0: 240, f1: 560, dur: 0.7, gain: 0.06, attack: 0.25, vibHz: 4, vibDepth: 6 });
-    noise(rig, { filter: 'bandpass', f0: 600, f1: 1500, q: 3.2, dur: 0.65, gain: 0.06, attack: 0.25 });
-    slosh(rig, { start: 0.1, dur: 0.5, count: 4, lo: 420, hi: 1100, gain: 0.03, dense: 0.5 });
-  },
-  // ちゅるん（糸を、すする）
-  stringSlurp(rig) {
-    noise(rig, { filter: 'bandpass', f0: 700, f1: 3400, q: 4, dur: 0.3, gain: 0.14, attack: 0.1 });
-    tone(rig, { type: 'sine', f0: 340, f1: 1500, dur: 0.3, gain: 0.1, attack: 0.08 });
-    smack(rig, { start: 0.3, gain: 0.14, pitch: 1.25 });
-    bubble(rig, { start: 0.36, f: 1250, rise: 1.5, gain: 0.06 });
-    chime(rig, { f: 2093, start: 0.4, dur: 0.5, gain: 0.035 });
-  },
   // からん（首のカウベル）
   cowbell(rig) {
     [0, 0.19].forEach((at, i) => {
@@ -265,20 +225,7 @@ export const ACADEMY_SYNTH = {
     for (let i = 0; i < 5; i++) bubble(rig, { start: 0.08 + i * 0.07, f: 1500 - i * 150, rise: 0.8, gain: 0.06 });
     sparkle(rig, { start: 0.05, count: 5, spread: 0.3, base: 2349, gain: 0.035 });
   },
-  // すぽっ（オーブを、巫女装束の懐へ、抱き入れる）
-  bosomTuck(rig) {
-    noise(rig, { filter: 'bandpass', f0: 1100, f1: 2000, q: 1.2, dur: 0.16, gain: 0.07, attack: 0.05 });
-    tone(rig, { type: 'sine', f0: 420, f1: 170, start: 0.1, dur: 0.14, gain: 0.2, attack: 0.008 });
-    noise(rig, { filter: 'lowpass', f0: 900, f1: 300, start: 0.1, dur: 0.12, gain: 0.14, attack: 0.01 });
-    boing(rig, { start: 0.2, f0: 250, f1: 320, dur: 0.2, gain: 0.05 });
-  },
-  // とろ……（あたためられたノードが、溶けて、流れだす）
-  bosomMelt(rig) {
-    vib(rig, { type: 'sine', f0: 700, f1: 300, dur: 0.6, gain: 0.07, attack: 0.15, vibHz: 5, vibDepth: 9 });
-    noise(rig, { filter: 'bandpass', f0: 800, f1: 420, q: 2.6, dur: 0.5, gain: 0.05, attack: 0.18 });
-    for (let i = 0; i < 3; i++) bubble(rig, { start: 0.28 + i * 0.11, f: 700 - i * 90, rise: 1.2, gain: 0.05 });
-  },
-  // ちりん（お守りの小さな鈴が、灯る）
+  // ちりん（神楽鈴）
   omamoriBell(rig) {
     [2637, 3520].forEach((f, i) => chime(rig, { f, start: i * 0.03, dur: 0.9, gain: 0.05 - i * 0.015, bright: 1.4 }));
     tone(rig, { type: 'sine', f0: 5274, f1: 5200, dur: 0.3, gain: 0.012, attack: 0.002 });

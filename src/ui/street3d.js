@@ -25,10 +25,16 @@ import { drawAcademyFloor } from './academy/floors.js';
 import { drawAcademyRoof } from './academy/walls.js';
 import { dimPen } from './dimPen.js';
 import { drawEastString, drawTreeStrings } from './east/strings.js';
+import { ARCADE_FURN } from './arcade/props.js';
+import { drawArcadeFloor } from './arcade/floor.js';
+import { drawArcadeRoof } from './arcade/roofTop.js';
+import { ROOFTOP_FURN } from './rooftop/props.js';
+import { drawRooftopFloor } from './rooftop/floor.js';
 
-const OUTDOOR = new Set(['plaza', 'rain', 'slum']);
+const OUTDOOR = new Set(['plaza', 'rain', 'slum', 'arcade', 'rooftop']);
+const NO_SPAN = new Set(['plaza', 'arcade', 'rooftop']);   // 綱と渡り廊下をかけない街区（アーケード通りは、ガラス屋根の下・屋上のネオンは、建物の上。2026-12-31）
 // 家具（建物ではない壁）
-const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number), ...Object.keys(ACADEMY_FURN).map(Number), ...Object.keys(LAGOON_FURN).map(Number)]);
+const FURN = new Set([DECO.FOUNTAIN, DECO.STALL, DECO.COUNTER, DECO.SOFA, DECO.TTABLE, DECO.CTABLE, DECO.BARREL, DECO.SHACK_WALL, DECO.JUNK, DECO.RUBBLE, ...Object.keys(EAST_FURN).map(Number), ...Object.keys(ACADEMY_FURN).map(Number), ...Object.keys(LAGOON_FURN).map(Number), ...Object.keys(ARCADE_FURN).map(Number), ...Object.keys(ROOFTOP_FURN).map(Number)]);
 // 東洋の町（2026-12-15）：提灯の綱を渡す街区（渡り廊下はかけない）
 const EAST_SPANS = new Set(['onsen', 'apothecary', 'sakura']);
 const ROADLIKE = new Set([DECO.NONE, DECO.ROAD, DECO.EAVES, DECO.PUDDLE]);
@@ -56,6 +62,8 @@ export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
   if (!OUTDOOR.has(terrain)) return false;
   const px = x * T;
   const py = y * T;
+  if (terrain === 'rooftop' && drawRooftopFloor(g, map, T, x, y, deco)) return true;   // 屋上と渡り板（2026-12-31）
+  if (terrain === 'arcade' && drawArcadeFloor(g, map, T, x, y, deco)) return true;   // 通りと店の中（2026-12-31）。裏道は、下の石畳
   const high = map.height?.[y * map.w + x] > 0;   // 台・橋の上：輪の石畳とマンホールは、地面だけ（2026-12-31）
   if (deco === DECO.PAVE && high) { drawSidewalk(g, map, T, px, py, x, y, false, terrain); return true; }
   if (deco === DECO.PAVE) { drawPlazaStone(g, T, px, py, x, y, info?.fountain ?? null); return true; }
@@ -75,7 +83,7 @@ export function drawStreetTile(g, map, T, x, y, deco, terrain, info) {
   return true;
 }
 
-const HOME_FLOOR = { plaza: DECO.PAVE, rain: DECO.ROAD, slum: DECO.LANE, club: DECO.CLUB, tavern: DECO.TAVERN, casino: DECO.CARPET };
+const HOME_FLOOR = { arcade: DECO.ARCADE, rooftop: DECO.ROOFTOP, plaza: DECO.PAVE, rain: DECO.ROAD, slum: DECO.LANE, club: DECO.CLUB, tavern: DECO.TAVERN, casino: DECO.CARPET };
 const NOT_UNDER = new Set([DECO.PUDDLE, DECO.EAVES, DECO.SLIME, DECO.DANCE, DECO.CSTAGE, DECO.DEBRIS]);
 /**
  * 立体の置き物の下の床（2026-12-31）：まわりの床と同じ絵と、足もとのやわらかい影。
@@ -83,6 +91,7 @@ const NOT_UNDER = new Set([DECO.PUDDLE, DECO.EAVES, DECO.SLIME, DECO.DANCE, DECO
  *   plain(d)：道の絵が無い床（酒場の板など）を描く
  */
 export function drawFurnGround(g, map, T, x, y, terrain, info, plain) {
+  if (terrain === 'rooftop') { drawRooftopFloor(g, map, T, x, y, map.deco[y * map.w + x] === DECO.ROOFGAP ? DECO.ROOFGAP : DECO.ROOFTOP); return; }   // 屋上と、ビルの谷間（2026-12-31）：マスの形の影は付けない
   const votes = new Map();
   for (const [dx, dy, w] of [[0, 1, 3], [1, 0, 3], [-1, 0, 3], [0, -1, 2], [1, 1, 1], [-1, 1, 1], [1, -1, 1], [-1, -1, 1]]) {
     const k = (y + dy) * map.w + x + dx;
@@ -353,8 +362,12 @@ function drawVelvet(g, T, px, py, x, y) {
 
 // ================= 屋上（真上から） =================
 
-/** 屋上の 1 マス。map があれば、ふちの手すり（となりが建物でない辺） */
-export function drawRoofTile(g, T, x, y, unseen, time, map) {
+/**
+ * 屋上の 1 マス。map があれば、ふちの手すり（となりが建物でない辺）
+ *   bare：真上から描いた立体の置き物（室外機・煙突・給水塔・鉢など）を描かない。遠近の画面では、屋根に貼った絵に見え、手前の暗がりに輪だけが大きく浮くため（2026-12-31）。天窓は平らなので残す
+ */
+export function drawRoofTile(g, T, x, y, unseen, time, map, bare = false) {
+  if (map?.terrain === 'arcade') { drawArcadeRoof(g, T, x, y, unseen, map); return; }   // アーケード通りの店の屋根（2026-12-31）
   if (map && isEast(map.terrain)) { drawEastRoof(g, T, x, y, unseen, time, map); return; }   // 瓦の屋根（ui/east3d.js）
   if (map && isLagoon(map.terrain)) { drawLagoonRoof(g, T, x, y, unseen, map.terrain); return; }   // 水の都の家・温室・水殿（ui/lagoon/walls.js）
   if (map && isAcademy(map.terrain)) { drawAcademyRoof(g, T, x, y, unseen, time, map); return; }   // 校舎の屋上（ui/academy3d.js）
@@ -382,7 +395,9 @@ export function drawRoofTile(g, T, x, y, unseen, time, map) {
   }
   const r = hashStreet(x, y, 50);
   const cx = px + T / 2; const cy = py + T / 2;
-  if (r < 0.1) {
+  if (bare && (r < 0.25 || r >= 0.31)) {
+    // 置き物なし
+  } else if (r < 0.1) {
     // 屋上の看板（ネオンの文字の枠。ゆらぐ）
     const cols = ['#ff5fd2', '#b46bff', '#ff8fe0', '#7f9cff', '#ffd36b'];
     const c = cols[Math.floor(hashStreet(x, y, 51) * cols.length)];
@@ -571,7 +586,7 @@ export function streetSpans(map, terrain) {
   let s = spanCache.get(map);
   if (s) return s;
   s = { v: [], h: [], byRow: new Map() };
-  if ((OUTDOOR.has(terrain) && terrain !== 'plaza') || EAST_SPANS.has(terrain)) {
+  if ((OUTDOOR.has(terrain) && !NO_SPAN.has(terrain)) || EAST_SPANS.has(terrain)) {
     const roofed = EAST_SPANS.has(terrain) ? (i) => map.deco[i] === DECO.PLANK || map.deco[i] === DECO.TATAMI || Boolean(map.height?.[i]) : () => false;   // 東洋の町：店の板の間・座敷・台と橋のあるマスには、綱を渡さない（2026-12-31）
     const floorAt = (x, y) => inMap(map, x, y) && map.tiles[y * map.w + x] !== TILE.WALL && !roofed(y * map.w + x);
     // 2026-12-31：場所は、階ごとに変える（前は、座標だけで決めていて、どの階でも同じ所に渡っていた）。始まりのすぐ手前には渡さない（はじめの姿が隠れる）

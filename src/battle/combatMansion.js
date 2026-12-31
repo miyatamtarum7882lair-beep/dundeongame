@@ -30,7 +30,7 @@ import { charmAttrsOf } from '../data/charmAttrs.js';
 import { chebyshev, inRect } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { pick, nowSec, shuffle } from '../core/util.js';
-import { DECO } from '../dungeon/tiles.js';
+import { TILE, DECO } from '../dungeon/tiles.js';
 
 const R = (c) => c.B.stages?.mansion?.rooms ?? {};
 const FOXES = new Set(['bustFox', 'peonyFox', 'oldFox']);
@@ -60,9 +60,9 @@ export const mansionMethods = {
     if (!m) return;
     const run = this.save.currentRun;
     Object.assign(run, { nobose: 0, drowse: 0, hallGreeted: false, clockTurn: 0 });
-    // 厨房のクリーム：消えないぬるぬる床
+    // 厨房のクリーム：消えないぬるぬる床。出口のマスには、こぼさない（2026-12-31。踏むたびにすべって通りすぎ、階を下りられなかった）
     const list = this.terrain();
-    for (const c of m.cream ?? []) list.push({ kind: 'slick', owner: null, x: c.x, y: c.y, turns: 99999, born: this.exp.turnCount ?? 0, label: 'クリームの床', color: '#fff3e0', ready: 0 });
+    for (const c of m.cream ?? []) if (this.exp.map.tileAt(c.x, c.y) !== TILE.STAIRS) list.push({ kind: 'slick', owner: null, x: c.x, y: c.y, turns: 99999, born: this.exp.turnCount ?? 0, label: 'クリームの床', color: '#fff3e0', ready: 0 });
     // 肖像画：口づけの像と同じしくみ（壊せない）
     // 2026-12-04：肖像画に描かれているのは、口がチャームポイントの子（その階にいる子を先に。いなければ、ほかの口の子から）
     const mouthOf = (id) => charmAttrsOf(id)[0] === 'mouth';
@@ -76,13 +76,12 @@ export const mansionMethods = {
     m.cellIn = null;
     m.tags = this.mansionPlaceTags();
     this.mansionMixNotes();
-    const kinds = [...new Set(m.rooms.map((r) => r.kind))].map((id) => MANSION_ROOMS.find((q) => q.id === id)?.label).filter(Boolean);
     if (m.theme) {
       const R0 = MANSION_ROOMS.find((q) => q.id === m.theme);
       const hb = this.body(this.exp.hero);
       this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(this.exp.hero).y - 130, text: `――${R0?.label ?? '屋敷'}の階`, color: '#e8d8ff', size: 26, life: 2.4, wobble: 0.03 });
       this.emit('log', 'girlNote', { text: `この階：${R0?.label ?? '屋敷'}の階（どの部屋も${R0?.label ?? ''}）` });
-    } else this.emit('log', 'girlNote', { text: `この階：${MANSION_WINGS[m.wing]?.label ?? '屋敷'}（${kinds.join('・')}）` });
+    } else this.emit('log', 'girlNote', { text: `この階：${MANSION_WINGS[m.wing]?.label ?? '屋敷'}` });   // 2026-12-31：部屋の名前は並べない（10 部屋ぶんは、だれも読まない。入れば分かる）
   },
 
   /** 主人公が 1 歩（combatFloor.floorStep から） */

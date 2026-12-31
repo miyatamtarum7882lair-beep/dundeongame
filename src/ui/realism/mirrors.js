@@ -241,7 +241,7 @@ export function underLampSpots(map, look) {
   U._lamps = out;
   return out;
 }
-export function underLampLights(map, look, T, xa, xb, ya, yb, at, k, RH, time) {
+export function underLampLights(map, look, T, xa, xb, ya, yb, at, k, RH, time, melt = () => 1) {   // melt：灯の掛かった壁の、残る濃さ（2026-12-31）
   const out = [];
   const lv = -(map.under?.depth ?? 6) * RH;
   for (const q of underLampSpots(map, look)) {
@@ -251,7 +251,8 @@ export function underLampLights(map, look, T, xa, xb, ya, yb, at, k, RH, time) {
     const f = at((q.x + 0.5) * T, (q.y + 0.3) * T, lv);
     out.push({ x: f.x, y: f.y, r: T * 2.8 * f.s * k * flick, ry: T * 1.5 * f.s * k * flick, i: 0.9 * dim, col: look.lamp, glow: 0.1 * dim });
     const w = at((q.x + 0.5) * T, q.y * T + 2, lv + 70);
-    out.push({ x: w.x, y: w.y, r: T * 1.5 * w.s * k * flick, i: 0.95 * dim, col: look.lamp, glow: 0.3 * dim });
+    const m = dim * melt((q.x + 0.5) * T, q.y * T + 2, lv + 70, q.y - 1);
+    out.push({ x: w.x, y: w.y, r: T * 1.5 * w.s * k * flick, i: 0.95 * m, col: look.lamp, glow: 0.3 * m });
   }
   return out;
 }

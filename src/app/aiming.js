@@ -99,7 +99,7 @@ export function aimSkillEnter(ev) {
   const dirs = [[Math.sign(d0.dx), Math.sign(d0.dy)], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
   const ok = dirs.some(([dx, dy]) => (dx || dy) && !combat.aimPreview(id, dx, dy).why);
   if (!ok) {
-    floatLog.push({ text: combat.skillBlocked(id) ?? '今は使えない', color: 'white', mark: '✦', key: 'magicFail' });
+    floatLog.push({ text: combat.skillBlocked(id) ?? '今は使えない', color: 'white', mark: '✦' });
     if (combat.heroSealed?.()) { audio.playSE('sealDeny'); hud.sealEvent({ phase: 'deny' }); }   // 封印：押しても開かない（2026-12-21）
     return true;
   }

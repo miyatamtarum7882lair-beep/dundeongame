@@ -9,12 +9,13 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { closeDomainGround, deepenDomain, domainKinds, DOM } from '../dungeon/domainGround.js';
 import { DECO, TILE } from '../dungeon/tiles.js';
-import { DOMAIN_TRAITS, domainSkillOf, girlDomainOf } from '../data/girlDomains.js';
+import { domainSkillOf, girlDomainOf } from '../data/girlDomains.js';
 import { combosWith } from '../data/girlCombos.js';
 import { SISTERS, WEB_LINKS } from '../data/lineages.js';
 import { lapsDone, setWebField } from './skillTree.js';
 import { nowSec, pickLine } from '../core/util.js';
 import { domainClashFx, domainJoinFx, domainPartFx } from './domainStageFx.js';
+import { mulText } from './combatDomainSense.js';
 
 export const DOMAIN_INTENTS = new Set(['domain', 'domainJoin', 'domainClash']);
 const JOIN_LINES = ['ねえ、わたしの部屋も、つなげていい？', 'ふたりぶんなら、もっと広いよ♡', 'じゃあ、半分こね。……あなたは、ふたりのもの', 'お邪魔しまーす♡ ……お部屋ごと'];
@@ -41,18 +42,19 @@ export const domainMultiMethods = {
   domainFree(e) {
     const h = this.exp.hero, aware = e.noticed || e.lured || chebyshev(e.tx, e.ty, h.tx, h.ty) <= (this.B.threat?.notice?.minDist ?? 0);   // まだ気づいていない子は、技を予告しない（planIntents と同じ）
     return aware && !this.kitBusy(e) && !this.huntQuiet(e) && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= (this.exp.turnCount ?? 0) && this.exp.map.isVisible(e.tx, e.ty)
-      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.dormant && !e.seated && !e.caged && !e.bonding && !e.allyRub && !e.npcHold && !e.pendingSkill && !e.charging && !e.tactic && !e.spillFinale && !e.perch && !e.hiding && !e.schemeCall && !this.exp.scheme?.ids?.includes(e.id);
+      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.dormant && !e.seated && !e.caged && !e.bonding && !e.npcHold && !e.pendingSkill && !e.charging && !e.tactic && !e.spillFinale && !e.perch && !e.hiding && !e.schemeCall && !this.exp.scheme?.ids?.includes(e.id);
   },
 
   /** 主人公の番の始め（enemy/intents.planIntents から）：この番に、蜜室の予告を出す子を、1 人だけ決める */
   domainPlanStart() {
     this.domainNext = null;
+    if (this.exp.hero && !this.defeated) this.shorePaths?.();   // 水の都の、花びらの道（combatShoreBloom.js）
     const { map, hero, units } = this.exp, C = cfg(this), turn = this.exp.turnCount ?? 0;
     if (this.bound || this.defeated || this.solo || !hero) return;
     const byPower = (a, b) => this.domainStrength(b) - this.domainStrength(a);
     const z = this.heroGirlDomain();
     if (!z) {
-      const bloom = this.shorePlanStart?.();   // 水の都の岸の子：近づけば、かならず（combatShoreBloom.js）
+      const bloom = this.shorePlanStart?.();   // 水の都の岸の子：花びらの道を、水のまん中まで来れば、かならず（combatShoreBloom.js）
       if (bloom) { this.domainNext = bloom; return; }
       if (this.liveDomains().length || (map.domainRest ?? -Infinity) > turn) return;
       const list = units.filter((e) => !e.shore && chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= C.openRange && this.domainFree(e) && this.domainPlan(e)).sort(byPower);
@@ -72,7 +74,7 @@ export const domainMultiMethods = {
     const D = girlDomainOf(e.speciesId), color = this.theme(e).main;
     if (N.kind === 'domain') {
       const p = N.plan;
-      return { kind: 'domain', label: `蜜室「${D.name}」`, sub: N.shore ? '水の上に、花の道。叩くと止まる' : '光るマスが変わる。叩くと止まる', color, area: { cx: p.cx, cy: p.cy, r: p.r, n: p.n, kinds: p.kinds, map: this.exp.map } };
+      return { kind: 'domain', label: `蜜室「${D.name}」`, sub: `${D.traits.includes('dice') ? '吸われる経験値は、賽の目で' : `吸われる経験値 ${mulText(cfg(this).power + (this.domainSpec(e.speciesId).power ?? 0))}`}。叩くと止まる`, color, area: { cx: p.cx, cy: p.cy, r: p.r, n: p.n, kinds: p.kinds, map: this.exp.map, mid: N.mid ?? null } };
     }
     const host = this.exp.units.find((u) => u.id === N.zone.owner)?.name ?? 'その子';
     return N.kind === 'domainJoin'
@@ -109,7 +111,7 @@ export const domainMultiMethods = {
     if (intent.kind === 'domain') {
       const { hero } = this.exp, A = intent.area;
       if (!this.canOpenDomain(e) || A.map !== this.exp.map || chebyshev(A.cx, A.cy, e.tx, e.ty) > A.r) return this.closeOrIdle(e, dist);
-      if (chebyshev(A.cx, A.cy, hero.tx, hero.ty) > A.r) {   // 主人公が、もう中にいない：開かない（だれも入らない蜜室は、開かない）。休みも置かない
+      if (chebyshev(A.cx, A.cy, hero.tx, hero.ty) > (A.mid ?? A.r)) {   // 主人公が、もう中にいない（岸の子の花は、まん中にいない）：開かない（だれも入らない蜜室は、開かない）。休みも置かない
         this.fx({ type: 'callout', x: this.body(e).x, y: this.head(e).y - 34, text: 'あれ、来ないの？', color: this.theme(e).main, size: 18, life: 1.3 });
         return e.shore ? null : this.closeOrIdle(e, dist);
       }
@@ -147,7 +149,7 @@ export const domainMultiMethods = {
     this.speak(e, pickLine(JOIN_LINES));
     domainJoinFx(this, e, host, z);
     if (rolled) this.domainDiceSay(e, z, 1.6);
-    this.emit('log', 'girlNote', { text: `${e.name}が、${host.name}の蜜室に「${D.name}」を重ねた（${z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}）` });
+    this.emit('log', 'girlNote', { text: `${e.name}が、${host.name}の蜜室に「${D.name}」を重ねた（吸われる経験値 ×${this.domainMul(z)}）` });
     this.exp.refresh?.();
     this.emit('persist');
   },

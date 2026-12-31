@@ -19,7 +19,7 @@ export function heroArena() {
   m.tiles.fill(TILE.FLOOR);
   m.deco.fill(0);
   m.height?.fill(0);
-  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
   exp.units = [hero];
   exp.traps = [];
   exp.floorTraps = [];

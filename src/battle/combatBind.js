@@ -95,7 +95,7 @@ export const bindMethods = {
     this.emit('se', { id: 'bindLock', tx: e.tx, ty: e.ty, gain: 1 });   // ガチャ（2026-12-13）：捕まった
     this.growthWins?.delete('bind');   // 前の拘束の窓が残っていたら捨てる（古い強さと比べないように）
     this.growthMark?.('bind', { label: '拘束で吸われた分', color: this.theme(e).main, sids: [e.speciesId], closeIn: null });   // 2026-12-11：拘束が終わったら、吸った子がどれだけ強くなったか（combatGrowth.js）
-    if (this.exp.map.domains) this.planGain('caught');   // 蜜室の中で捕まった：その子の間取りがふえる（2026-12-31。combatDomainPlan.js）
+    if (this.exp.map.domains) { this.domainCaught(); this.planGain('caught'); }   // 蜜室の中で捕まった：その子の間取りがふえる（2026-12-31。combatDomainPlan.js）
     // 気配を感じ取って集まっていた子が、そろって加わる（連携）
     if (e.sensing === 'pack') this.later(0.5, () => this.packJoin(e));
     if (!this.bound) return;   // 始まった直後に終わった（吸い尽くされて倒れた など）
@@ -119,6 +119,7 @@ export const bindMethods = {
     this.girlHook('bindStart', e, skillId);   // 女の子ごとのしくみ
     this.refBindStart?.(e, skillId);   // 慣れきった子・スイッチ・捕食中（2026-12-12。combatRefTricks.js）
     this.webCoreBindStart?.(e);   // 魔性の力：見物・貢がせ（2026-12-01）
+    this.talentBindStart(e);   // 素質：ほどきにくい・みんなを呼ぶ（2026-12-31）
     if (this.mocked?.() && this.bound) this.later(0.6, () => { if (this.bound && this.exp.units.includes(e)) this.speak(e, pickLine(BURST_MOCK.bind)); });   // なめられ：わざと優しく
     this.bindEffect(e, skillId, false);
     this.fx({ type: 'tint', delay: 0.15 });
@@ -329,7 +330,7 @@ export const bindMethods = {
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
     const mul = Math.min(this.B.escape.maxMul ?? 1.5, raw > 1 ? 1 + (raw - 1) * damp : raw);   // 2026-11-24：増えても +50% まで
-    return Math.max(1, Math.round(base * mul * this.domainHold(binders)) + (this.lewdEscapeAdd?.() ?? 0));   // エロ味方：ほぐれ（2026-12-10）
+    return Math.max(1, Math.round(base * mul * Math.max(this.domainHold(binders), this.talentHold(binders))));
   },
 
   struggle() {
@@ -594,7 +595,7 @@ export const bindMethods = {
 
   // npc：冒険者から吸った分（主人公の敗北にはつながらない）
   // shown：ポップアップに見せる量（主人公の経験値の単位。冒険者から吸った分など、育つ量と見せる量が違うとき）
-  // fromHero：主人公から吸った分か（false：誘いを受けた・お金や雪辱ポイントを貢いだなど、経験値は減らない育ち）
+  // fromHero：主人公から吸った分か（false：誘いを受けた・お金を貢いだなど、経験値は減らない育ち）
   // 主人公から吸った分は、敵が得た経験値（見せる量）と、主人公が失った経験値をそろえる（2026-11-20）：
   //   失った量（帳簿 expLedger）が足りなければ、足りない分を主人公から吸う。多ければ、敵が得る量をそこまで増やす
   // 戻り値：見せる量（主人公が失った量と同じ）
@@ -633,7 +634,7 @@ export const bindMethods = {
     if (!shared && !npc) this.harvestTrack?.(enemy, show ?? absorbedExp * this.stackedFallMul());   // 収穫祭：搾った量くらべ
     enemy.exp += absorbedExp;
     if (!shared && !npc && fromHero && enemy.fallenCompanion) this.companionFallenFed?.(enemy, show ?? absorbedExp);   // 堕ちた仲間：献上ぶんに貯める（2026-12-05。combatFallenTribute.js）
-    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: show ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig) });
+    this.emit('enemyExperience', { enemy, amount: absorbedExp, shown: show ?? absorbedExp * this.stackedFallMul(), big: Boolean(this.drainBig), room: fromHero && !npc && !shared ? this.expRoom ?? 1 : 1 });
     // 一気に何レベルも上がっても、演出とログは1回にまとめる
     let gained = 0;
     const raceId = enemy.speciesId;
@@ -707,7 +708,6 @@ export const bindMethods = {
       this.condenseAfterEscape(bound);   // 焦らされたまま逃げた：凝縮が残る（D・暴発）
       this.onBindEscaped(bound);         // べったりの子は、追いすがってくる
       this.showOffPriority = true;   // 抜け出したら、次は見せつけ
-      this.lewdOnEscape?.();   // エロ味方：チャイナのからかい・ひとこと（2026-12-11）
       if (!bound.noEscapeMp) this.hs.mp = Math.min(this.hs.maxMp, this.hs.mp + Math.round(this.B.bound.escapeRecoverMp));
     }
     for (const b of bound.binders) this.girlHook('bindEnd', b.unit, b, byClimax ? 'climax' : 'escape');   // 女の子ごとのしくみ

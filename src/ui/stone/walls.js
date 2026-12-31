@@ -118,7 +118,7 @@ export function faceTile(T, v, tall = 1) {
 /** 燭台のある壁か（手前の面が見える壁の、ところどころ。となり合わない） */
 export function torchAt(map, x, y) {
   if (map.tileAt(x, y) !== TILE.WALL || map.tileAt(x, y + 1) === TILE.WALL || !solidAt(map, x, y)) return false;
-  if (map.decoAt?.(x, y)) return false;
+  if (map.decoAt?.(x, y) || map.terrain === 'fungus') return false;   // きのこの洞に、燭台は無い（2026-12-31）
   if (tileHash(x, y, 777) >= 0.16) return false;
   if (map.hearths?.length && nearHearth(map, x, y)) return false;   // 暖炉（2026-12-31。dungeon/hearths.js）
   if (domainCovers(map, x, y)) return false;   // 女の子の蜜室の壁（2026-12-30）

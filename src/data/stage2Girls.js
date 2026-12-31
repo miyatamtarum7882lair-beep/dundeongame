@@ -60,17 +60,6 @@ export const STAGE2_SKILL_DEFS = {
   pactAsk: { ...ask('mouth'), eventOnly: true }, pactOrder: { ...ask('all'), eventOnly: true },   // 誓いの契約（選択肢だけ。2026-12-12。combatRefTricks.js）
   lockAsk: { ...ask('all'), eventOnly: true }, lockTribute: { ...ask('all'), eventOnly: true },   // おあずけの鍵・貢ぎ物（選択肢だけ。2026-12-12）      // お腹を空かせた子（選択肢だけ。2026-12-07）
   milkAsk: { ...ask('bust'), eventOnly: true },
-  allyCareAsk: { ...ask('all'), eventOnly: true },     // エロ味方の誘い（選択肢だけ。2026-12-10。combatLewdAlly.js）
-  allyBustAsk: { ...ask('bust'), eventOnly: true },
-  allyMassageAsk: { ...ask('hand'), eventOnly: true },
-  allyHomeAsk: { ...ask('all'), eventOnly: true },
-  allyLoungeAsk: { ...ask('all'), eventOnly: true },   // セーフティルームのエロ味方（2026-12-14。combatSafeLounge.js）
-  allyTeaAsk: { ...ask('hand'), eventOnly: true },     // エロ味方の技の誘い（選択肢だけ。2026-12-11。combatLewdAllyTech.js）
-  allyDareAsk: { ...ask('bust'), eventOnly: true },
-  allySparAsk: { ...ask('hand'), eventOnly: true },
-  allyReleaseAsk: { ...ask('hand'), eventOnly: true },   // こっそり出しちゃお（2026-12-11）
-  allyLoveAsk: { ...ask('hand'), eventOnly: true },      // 恋人ねこちゃん（2026-12-12）：恋人ごっこ・デート
-  allyDateAsk: { ...ask('hand'), eventOnly: true },
   chargeAsk: { ...ask('mouth'), eventOnly: true },   // 必殺の溜めの最中の誘い（選択肢だけ。2026-12-08。combatHeroFinisher.js）       // ママのミルク（選択肢だけ。2026-12-08。combatMilk.js）
   dealAsk: { ...ask('all'), eventOnly: true },     // 寸止め中の、無茶なおねだり（選択肢だけ。2026-12-05）   // 献上を見せつけられる（選択肢だけ。2026-12-05。combatCompanionEvents.js）   // 仲間が捕まった瞬間の誘い（選択肢だけ。どの子も。2026-12-03。combatCompanion.js）   // 暴発のあと：出しきりの誘い（選択肢だけ。どの子も。combatRelease.js）
   soleCourse1: { ...big('foot', 'heelStep'), eventOnly: true },
@@ -200,7 +189,7 @@ const RAW_NUMS = {
   soleTap: atk(), soleClamp: bind(), soleSpillBind: bind(), soleTrip: { mpRate: 0.03, range: 2, evade: 0.25 }, soleShow: ranged(0.05, 3, 14),
   soleNyukko: bigN(0.46), soleAsk: askN(), soleSig: { range: 4 }, soleTickle: { mpRate: 0.08, range: 1 },
   soleUltMassage: ultN(0.36), soleUltCenter: center(),
-  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), pactAsk: askN(), pactOrder: askN(), lockAsk: askN(), lockTribute: askN(), milkAsk: askN(), allyCareAsk: askN(), allyTeaAsk: askN(), allyDareAsk: askN(), allySparAsk: askN(), allyReleaseAsk: askN(), allyLoveAsk: askN(), allyDateAsk: askN(), allyBustAsk: askN(), allyMassageAsk: askN(), allyHomeAsk: askN(), allyLoungeAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
+  soleSalon: askN(), releaseAsk: askN(), companionLure: askN(), fallenRite: askN(), keptAsk: askN(), sellAsk: askN(), pledgeAsk: askN(), dealAsk: askN(), surrenderAsk: askN(), hungryAsk: askN(), pactAsk: askN(), pactOrder: askN(), lockAsk: askN(), lockTribute: askN(), milkAsk: askN(), chargeAsk: askN(), soleCourse1: { mpRate: 0.2, expRate: 0.06, range: 1 }, soleCourse2: { mpRate: 0.3, expRate: 0.08, range: 1 }, soleCourse3: { mpRate: 0.6, expRate: 0.14, range: 1 },
 
   bunnyBow: atk(0.045), bunnyEscort: bind(0.11), bunnyBeam: { range: 7 }, bunnyPull: { range: 3 },
   bunnyZero: bigN(0.48), bunnyAsk: askN(), bunnySig: { range: 4 }, bunnyWide: { range: 5 }, bunnyUltFull: ultN(0.36), bunnyUltCenter: center(),
@@ -333,7 +322,8 @@ export const STAGE2_GIRL_CFG = {
       },
       //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
       //   2026-11-23：拾った子のウェブの進みを、かなり大きく（経験値 0.3 → 1.5、スキル・ノード 3 → 12）
-      pick: { points: { charm: 1.5, cruel: 1.5, tease: 1.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },
+      //   2026-12-31：経験値 1.5 → 0.5。レベル 9999 では粒が何十もこぼれ、外周の「拾い」の倍率も重なって、拾うだけで 1 回の冒険に何周も進んだ（それでも、いちばん多い育ち方）
+      pick: { points: { charm: 0.5, cruel: 0.5, tease: 0.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },
       //   seek：拾いに行くマス数と確率。シーフ系統（thief）は、主人公の隣にいても、何より先に
       seek: { self: 6, selfChance: 0.6, others: 3, othersUp: 6, chance: 0.4, chanceUp: 0.75, thief: 10, thiefChance: 0.95 } },
     // ほぐれ（主人公につく。0〜100）：足の技で上がる。花畑の上で ×flowerMul。高いほど、にゅっこにゅっこの拍が増える

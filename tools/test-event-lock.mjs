@@ -7,6 +7,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { eventHostOf, evOutsider, evBesideHero } from '../src/battle/girls/girlEvent.js';
+import { reachOk } from '../src/dungeon/levels.js';
 
 const cheb = (a, b) => Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 
@@ -35,7 +36,7 @@ const near = (t, dx, dy = 0) => t.exp.freeNear(t.hero.tx + dx, t.hero.ty + dy);
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = t.hero.tx + dx;
     const y = t.hero.ty + dy;
-    if ((!dx && !dy) || !t.exp.walk(x, y) || t.exp.unitAt(x, y)) continue;
+    if ((!dx && !dy) || !t.exp.walk(x, y) || t.exp.unitAt(x, y) || !reachOk(t.exp.map, t.hero.tx, t.hero.ty, x, y)) continue;   // 高さのちがうマスには、降りてこない（段々の丘。2026-12-31）
     assert.ok(Math.max(Math.abs(q.x - before.tx), Math.abs(q.y - before.ty)) <= Math.max(Math.abs(x - before.tx), Math.abs(y - before.ty)), '舞台の側（背中側へ回らない）');
   }
   // フィナーレの回の始まり（evRealtime の onRound）

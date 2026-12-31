@@ -15,7 +15,6 @@ import { applyKeep, readKeep } from '../core/runKeep.js';
 import { COMPANIONS } from '../data/companions.js';
 import { resetFall } from '../data/corruption.js';
 import { hasBlessing } from '../data/fallBlessings.js';
-import { LEWD_ALLIES, invasionOf } from '../data/lewdAllies.js';
 import { ITEMS, ITEM_IDS } from '../data/shopCatalog.js';
 import { STAGES_BY_ID } from '../data/stages.js';
 import { webSnapshotAll } from '../battle/webProgress.js';
@@ -25,11 +24,11 @@ import { openWebRecap } from './webRecapView.js';
  * @param {object} o src/app の部品と、src/app に残した状態への口
  *   isTitleActive()・leaveTitle()：題名の画面。takeRunEndTitle()：冒険の終わり方の見出し（受け取ると消える）
  *   clearRunFx()：冒険の画面に残った演出を消す。clearRecapFx()：進みの全体図を出す前に、知らせの演出を消す。playIris()：場面の切り替えの幕
- *   companionsWelcome・lewdAllyWelcome・campBanter：出迎え（次の台詞の秒を返す）。dock()：用事の帯
+ *   companionsWelcome：仲間の出迎え。dock()：用事の帯
  */
 export function createStageFlow({
   B, save, clock, audio, bgm, floatLog, exploration, combat, timeMode, boundCharm, offers, dock, isTitleActive, leaveTitle, takeRunEndTitle, clearRunFx, clearRecapFx, playIris,
-  refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, lewdAllyWelcome, campBanter, heroLevelInfo
+  refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, heroLevelInfo
 }) {
   function showBaseCamp({ room = 'camp', near = null } = {}) {
     if (!isTitleActive() && !exploration.base) { audio.playSE('irisOpen'); playIris(); }   // 冒険から戻った（2026-12-21）
@@ -46,25 +45,19 @@ export function createStageFlow({
     // 2026-12-11：負けた・撤退・クリアのときは、冒険の記録を消す前に決めてある（exploration.settleRunParty）。それ以外は、ここで
     const pend = combat.pendingSettle;
     combat.pendingSettle = null;
-    const lewdWent = pend?.lewdWent ?? combat.lewdAllySettle?.() ?? [];   // エロ味方（2026-12-10）：拠点の浸食で、残っている仲間が染まる
-    const settle = pend?.settle ?? combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
+    const settle = pend ?? combat.companionsSettle?.() ?? { lost: [], went: [] };   // 同行した仲間：戻らなかった子は、もういない（2026-12-03）
     // 冒険は、ここで終わり（2026-12-23）：負け・クリア・撤退では、もう消してある。冒険の途中でページを読み直した・ゲームを終えたときは、ここで消す
     resetRun(save);
     refreshBaseHero();
     exploration.startBase(room, { arrive: room !== 'camp', near });
     clearNormalDebuffs();
     scheduleSave(save);
-    if (room === 'camp') {
-      const t = companionsWelcome(settle);
-      const t2 = lewdAllyWelcome(lewdWent, settle, save.persistent.lewdInvasionSeen ?? 0, t);
-      campBanter(Math.max(t ?? 0, t2 ?? 0) + 0.6);
-    }
-    save.persistent.lewdInvasionSeen = invasionOf(save.persistent, B).lv;
+    if (room === 'camp') companionsWelcome(settle);
     showWebRecapIfAny();
     if (room === 'camp') {
       const last = STAGES_BY_ID[save.persistent.lastStageId];
       floatLog.push({ text: last ? `目の前の門で、もう一度「${last.name}」へ` : '夢の入り口：できることは、右の「拠点の用事」から', color: 'gold', mark: '✦', importance: 'major' });
-      if (heroLevelInfo().can) floatLog.push({ text: 'レベルもどし薬で力を戻せる', color: 'gold', mark: '▲', importance: 'major' });
+      if (heroLevelInfo().can) floatLog.push({ text: 'ちからもどし薬で、吸われた力を戻せる', color: 'gold', mark: '▲', importance: 'major' });
     }
     dock()?.dirty();
   }
@@ -83,7 +76,7 @@ export function createStageFlow({
 
   /** ステージに入る（拠点の扉から） */
   function enterStage(stageId = 'dungeon') {
-    combat.baseReset?.();   // 拠点の掛け合いの続き・（拠点を通らずに入ったときの）前の冒険の残り
+    combat.baseReset?.();   // 拠点の仲間の台詞の続き・（拠点を通らずに入ったときの）前の冒険の残り
     combat.pendingSettle = null;
     blankRun(save);   // 冒険の記録は、まっさらから（2026-12-23）
     save.currentRun.stageId = stageId;   // ステージ（data/stages.js）
@@ -128,8 +121,6 @@ export function createStageFlow({
     }
     const went = combat.companionsStartRun?.() ?? [];   // 同行する仲間（2026-12-03。combatCompanion.js）
     if (went.length) floatLog.push({ text: `${went.map((id) => COMPANIONS[id].name).join('と')}が、いっしょに来てくれた`, color: '#ffe9a8', mark: '◆', importance: 'major' });
-    const lewdWent = combat.lewdAllyStartRun?.() ?? [];   // エロ味方（2026-12-10）
-    if (lewdWent.length) floatLog.push({ text: `${lewdWent.map((id) => LEWD_ALLIES[id].name).join('と')}が、ついてきた`, color: LEWD_ALLIES[lewdWent[0]].color, mark: '♥', importance: 'major' });
     firstFloor();
   }
 

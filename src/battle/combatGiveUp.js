@@ -23,7 +23,7 @@ const WEB_DRAIN_LINES = [
   'ここも、もらい♡ ……ほら、また糸が切れた',
   '抵抗しないから、するする抜けちゃう♡',
   'わたしのウェブに、あなたの力が咲いてく……♡',
-  'これ、がんばって覚えたやつでしょ？ ……もらっちゃった♡',
+  'これ、いちばん頼りにしてたやつでしょ？ ……もらっちゃった♡',
   'ほら、また一本。あなたの冒険、軽くなってくね♡',
   'ほどけたところ、わたしの色で上書きしとくね'
 ];
@@ -44,13 +44,19 @@ export const giveUpMethods = {
     if (this.bound?.defeatShow) return 'もう倒れている';
     if (this.bound?.giveUp) return 'もう、あきらめている';
     if (this.climax.isClimax()) return '絶頂の最中';
+    if (this.solo) return 'その子のシーンの最中';
+    if (this.exp.haven) return 'セーフティルームの中';   // 女の子が出ないので、始まらない
     return null;
   },
 
   /** あきらめる。始まったら true */
   giveUp() {
     if (this.giveUpBlocked()) return false;
+    // 寄ってくる子を、先に決める。だれも来られないなら、何も払わない（2026-12-31。前は、我慢と堕ち度を先に払って、そのあとで「あきらめられなかった」になっていた）
+    const units = this.bound ? null : this.giveUpGather();
+    if (units && !units.length) return false;
     this.save.currentRun.gaveUp = true;   // 自分からあきらめた（負け癖は、このときだけ負けで上がる）
+    this.keepRpTerms();
     const { B, hs } = this;
     const G = B.giveUp;
     const hero = this.exp.hero;
@@ -65,9 +71,7 @@ export const giveUpMethods = {
     this.clearChoice?.();
     this.clearIntents?.();
     // 拘束されていなければ：近くの子たちが寄ってきて、抱きすくめる
-    if (!this.bound) {
-      const units = this.giveUpGather();
-      if (!units.length) return false;
+    if (units) {
       const first = units[0];
       const skillOf = (u) => ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0] ?? ENEMIES_BY_ID[u.speciesId]?.normalSkill;
       this.startBound(first, skillOf(first), false, { answer: 'accept', drainMul: G.drainMul, deliberate: true });
@@ -123,8 +127,8 @@ export const giveUpMethods = {
     if (!out.length) {
       // 誰もいない：どこからか、ひとり現れる
       const spot = free.shift() ?? ex.freeNear(hero.tx, hero.ty);
-      const roster = stageRoster(this.save.currentRun.stageId);   // そのステージの子だけ
-      const ids = B.dungeon.enemySpecies.filter((id) => roster.has(id));
+      const cast = ex.castWeights, roster = stageRoster(this.save.currentRun.stageId, this.save.persistent);   // そのステージの子だけ（淫魔城は、その地図の顔ぶれだけ）
+      const ids = B.dungeon.enemySpecies.filter((id) => (cast ? cast[id] > 0 : roster.has(id)));
       const u = spot ? ex.spawnEnemy(ids[Math.floor(Math.random() * ids.length)], spot.x, spot.y) : null;
       if (u) {
         ex.refresh?.();
@@ -171,18 +175,25 @@ export const giveUpMethods = {
       const id = heroNodePick(this.p, run);
       if (!id || !this.closeHeroNode(id, { mode: 'absorb', by: u, batch: true })) break;
       ids.push(id);
-      if (u) socketTake(this.p, u.speciesId, socketSource(id));
+      if (u) socketTake(this.p, u.speciesId, socketSource(id), undefined, { keep: true });
     }
     if (!ids.length) return 0;
-    this.eco.syncCapacity(['maxMp', 'maxMana']);
-    this.heroWebLoss(ids, before, 'absorb', u);
-    if (u) {
-      const pts = this.B.giveUp.webDrain.points;
-      this.treeGain(u, Object.fromEntries(Object.entries(pts).map(([k, n]) => [k, n * ids.length])), u);
-      this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * ids.length, { fromHero: false });
-    }
+    this.eco.syncCapacity(['maxMp', 'maxMana'], 0, { quiet: true });
+    this.heroWebLoss(ids, before, 'absorb', u, { done: beats <= 1 });
+    if (u) this.webDrainGrow(u, ids.length, this.B.giveUp.webDrain.points, beats);
     this.emit('persist');
     return ids.length;
+  },
+
+  /** 負けで吸い出したノードで、その子が育つ。1 回の負けで growMax 個ぶんまで（残りの拍で分ける） */
+  webDrainGrow(u, n, points, beats = 1) {
+    const left = Math.max(0, (this.B.giveUp.webDrain.growMax ?? n) - (this.webDrainGrown ?? 0));
+    const k = Math.min(n, Math.ceil(left / Math.max(1, beats)));
+    if (!(k > 0)) return 0;
+    this.webDrainGrown = (this.webDrainGrown ?? 0) + k;
+    this.treeGain?.(u, Object.fromEntries(Object.entries(points).map(([key, v]) => [key, v * k])), u);
+    this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * k, { fromHero: false });
+    return k;
   },
 
   /**
@@ -196,16 +207,17 @@ export const giveUpMethods = {
     const name = heroNodeDef(id)?.name ?? id;
     if (!this.closeHeroNode(id, { mode: 'absorb', by: u })) return false;
     this.girlSocketTake?.(u, socketSource(id));
-    this.treeGain?.(u, points, u);
-    this.gainDrainExperience(u, this.B.rpDrain.expPerLevel, { fromHero: false });
-    const hero = this.exp.hero;
-    const hb = this.body(hero);
-    const th = this.theme(u);
-    this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(u), shapes: ['star', 'heart', 'dot'], colors: ['#7ff0ff', th.main, '#ffffff'], count: 18, size: [4, 9], life: 0.8, spread: 20, glow: true });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `「${name}」を吸い出された……`, color: '#9fe3ff', size: 18, life: 1.6, rise: 12 });
+    if (this.bound?.giveUp) this.webDrainGrow(u, 1, points);   // あきらめたあとも、1 回の負けの上限に数える
+    else {
+      this.treeGain?.(u, points, u);
+      this.gainDrainExperience(u, this.B.rpDrain.expPerLevel, { fromHero: false });
+    }
     this.emit('se', { id: 'succubusSuck', tx: u.tx, ty: u.ty, gain: 0.7 });
-    this.emit('log', 'girlNote', { text: `${u.name}に、勇者のウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。拠点で戻せる）` });
-    if (Math.random() < talk) this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
+    const star = id.startsWith('s:');   // 冒険中に覚えたスキル（1 段ずつ。拠点で戻すものではない）
+    const left = star ? this.save.currentRun.runSkills?.[id.slice(2)] ?? 0 : 0;
+    const what = !star ? `勇者のウェブの「${name}」` : left ? `スキル「${name}」の 1 段（Lv${left} に）` : `スキル「${name}」`;
+    this.emit('log', 'girlNote', { text: `${u.name}に、${what}を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る${star ? '' : '。拠点で戻せる'}）` });
+    if (Math.random() < talk) this.later(1.3, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
     this.emit('persist');
     return true;
   },

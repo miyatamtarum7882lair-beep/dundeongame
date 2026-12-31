@@ -1,4 +1,4 @@
-# 4 頭身の描き直し：懐であたためる狐巫女（bosomMiko）
+# 4 頭身の描き直し：お祓いの狐巫女（bosomMiko）
 
 `node tools/remake-docs.mjs` で作り直せる（手で直さない）。進めかたは [README.md](README.md)。
 

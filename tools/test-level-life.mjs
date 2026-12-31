@@ -1,6 +1,7 @@
 // File: tools/test-level-life.mjs
 // 実際の戦闘と帰還を通し、経験値が尽きても、演出や記録が途中で切れないことを確かめる。
 import assert from 'node:assert/strict';
+import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { readKeep, writeKeepText } from '../src/core/runKeep.js';
@@ -23,6 +24,7 @@ function setup(species = 'kissDevil') {
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);
+  plainFloor(exp);
   exp.arena = null;
   const m = exp.map, x = Math.floor(m.w / 2), y = Math.floor(m.h / 2);
   for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
@@ -31,7 +33,7 @@ function setup(species = 'kissDevil') {
     m.deco[n] = 0;
     if (m.height) m.height[n] = 0;
   }
-  Object.assign(m, { columns: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: null, stairMeta: null, arches: null, bridges: null, skyBridges: null });
   m.isVisible = () => true;
   exp.traps = [];
   exp.units = [exp.hero];

@@ -14,7 +14,8 @@
 //   淫魔の胎内：いるだけで、どんどん濃くなる。まん中の芯に触れると、どろどろに（1 つの階で 1 回）
 //   搾りの間：搾りの台に乗ると、つながれて、毎ターン経験値を搾られる。搾られた分は、城の蓄え（見せつけ。冒険じゅう数える）
 //   嬌声の寝所：まわりの声で、見とれる・濃くなる
-import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_COMBOS, CASTLE_ROOM_COMBO } from '../data/castleRooms.js';
+import { CASTLE_ROOMS, CASTLE_WINGS, CASTLE_COMBOS, CASTLE_ROOM_COMBO, CASTLE_ROOM_LINEAGES } from '../data/castleRooms.js';
+import { lineageOf } from '../data/lineages.js';
 import { BROTHEL_BY_ID } from '../data/brothelFloors.js';
 import { GIRL_COMBOS } from '../data/girlCombos.js';
 import { CASTLE_MAPS, CASTLE_MIXED_SOUND } from '../data/castleMaps.js';
@@ -333,7 +334,7 @@ export const castleMethods = {
     const hb = this.body(hero);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: '机に座ったら……補習が、始まった（1 ターン動けない）', color: '#b89bff', size: 17, life: 1.8 });
     this.emit('se', { id: 'royalBell', gain: 0.5 });
-    const t = this.castleGirlsNear(m.x, m.y, 10).sort((a, b) => (a.speciesId === 'seniorWitch' ? -1 : 0) - (b.speciesId === 'seniorWitch' ? -1 : 0))[0];
+    const t = this.castleGirlsNear(m.x, m.y, 10).sort((a, b) => (lineageOf(b.speciesId) === 'school') - (lineageOf(a.speciesId) === 'school'))[0];   // 学園の子が、先生役
     if (t) this.later(0.4, () => { if (this.exp.units.includes(t)) this.speak(t, pick(['はい、席に着いたわね。……今日の実習台は、あなた', '居残りね♡ 先生が、つきっきりで見てあげる', 'ノートは要らないわ。……からだで、覚えなさい', '黒板の題目、読める？ ……「今日の実習台」。あなたのことよ'])); });
   },
 
@@ -427,14 +428,15 @@ export const castleMethods = {
   },
 
   /**
-   * 部屋の地の利（combatGirlCombo.comboRoomBonus から）：淫魔城で、その組の部屋で放つと、技が強くなり、部屋の効果が足される
+   * 部屋の地の利（combatGirlCombo.comboRoomBonus から）：淫魔城で、その組の部屋（部屋に似合う組・部屋の主の系統の子がいる組）で放つと、技が強くなり、部屋の効果が足される
    *   どの部屋か（id）を返す
    */
   castleComboRoom(combo, E) {
     const c = this.castle();
     if (!c || !E) return null;
     const roomAt = (u) => (u ? this.castleRoomAt(u.tx, u.ty)?.id ?? null : null);
-    const room = [roomAt(this.exp.hero), roomAt(combo.a)].find((r) => r && CASTLE_COMBOS[r]?.includes(E.id));
+    const suits = (r) => CASTLE_COMBOS[r]?.includes(E.id) || E.members.some((m) => lineageOf(m) === CASTLE_ROOM_LINEAGES[r]?.[0]);
+    const room = [roomAt(this.exp.hero), roomAt(combo.a)].find((r) => r && suits(r));
     const RC = room && CASTLE_ROOM_COMBO[room];
     if (!RC) return null;
     const mul = this.B.stages?.brothel?.comboRoom?.mul ?? 1.25;

@@ -1,5 +1,6 @@
 // File: src/dungeon/floor/brothel.js
 // 階を作る：淫魔城の部屋の扉・鏡・呼び鈴・出迎え
+import { mouthBehind } from '../dungeonTerrains.js';
 import { TILE, DECO } from '../tiles.js';
 
 /**
@@ -112,8 +113,8 @@ export function buildBrothel({ w, h, tiles, deco, rooms, start, stairs, enemySpa
   //   2026-12-31：いつも奥に。前は、始まりより南に置くことがあり、北から近づくと、ボスが画面の下の外にいて見えなかった
   let throne = null;
   if (V.throne && hall) {
-    const sy0 = hall.y + 1;
     const tx0 = hall.x + Math.floor(hall.w / 2);
+    const sy0 = hall.y + (mouthBehind(hall, w, tiles, tx0) ? 2 : 1);   // うしろに通路の口があれば、1 マス手前（玉座で口をふさがない）
     // 2026-12-09：まん中が床でない（柱など）ときは、近くの床へ（前は、玉座が無くなった）
     let tx = tx0, sy = sy0;
     const okAt = (x, y) => x > hall.x && x < hall.x + hall.w - 1 && y >= hall.y && y < hall.y + hall.h && isFloor(x, y) && !isStairs(x, y) && !isStart(x, y);

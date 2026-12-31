@@ -185,11 +185,11 @@ export const SHOTS = {
     lines: { throw: ['ふれー♡ ……ちゅっ！', 'エール、とどけー♡', 'はい、応援のキス♡', 'よけたら、応援にならないよ？'], hit: ['命中♡ ……元気、出た？ 力は、抜けたみたいだけど', 'ほら、印がついた♡', 'ちゃんと受け取って、えらい♡'] },
     streak: { need: 4, act: 'kissStorm', label: '応援のキスの嵐' }
   },
-  fanserviceIdol: {   // ファンサの投げキッス：客席へ、いくつも
-    label: 'ファンサの投げキッス', kind: 'kiss', grow: 'volley', growText: '投げキッスが、一度にいくつも飛んでくる（まわりへ散らばる）', everySec: 3.4, aimSec: 0.5, speedTiles: 2.6, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
+  fanserviceIdol: {   // アイドルの投げキッス：客席へ、いくつも
+    label: 'アイドルの投げキッス', kind: 'kiss', grow: 'volley', growText: '投げキッスが、一度にいくつも飛んでくる（まわりへ散らばる）', everySec: 3.4, aimSec: 0.5, speedTiles: 2.6, range: 7, mpRate: 0.028, area: 0, attr: 'mouth',
     look: { glyph: '💋', size: 1.0, color: '#ffb0d8', trail: '#fff0b0' },
     se: { throw: 'kittenBlowKiss', fly: 'kissAir', hit: ['kissLayer', 'heartPop'] },
-    lines: { throw: ['いちばん後ろまで、とどけ♡', 'はい、投げキッス♡', 'いま、目が合ったよね？ ……ちゅっ', 'ファンサ、いくよー♡'], hit: ['受け取ってくれた♡ ……推し、決まりだね', 'いまの、きみにだけだよ？', 'えへへ、顔に出てる♡'] },
+    lines: { throw: ['いちばん後ろまで、とどけ♡', 'はい、投げキッス♡', 'いま、目が合ったよね？ ……ちゅっ', 'つぎ、いくよー♡'], hit: ['受け取ってくれた♡ ……推し、決まりだね', 'いまの、きみにだけだよ？', 'えへへ、顔に出てる♡'] },
     streak: { need: 4, act: 'pull', label: '最前列へ、おいで' }
   },
   heartHandsMaid: {   // 萌え萌えのハート：ゆっくり追いかけてくる

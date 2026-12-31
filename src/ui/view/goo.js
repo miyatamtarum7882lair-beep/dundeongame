@@ -342,7 +342,7 @@ export function drawGoo(g, s, T, time, i, part = 'all') {
     g.fillRect(cx - T * 0.22, floorY - T * 2.6, T * 0.44, T * 2.6);
     g.restore();
   }
-  // 中の印（スキル ★・ノード ◆・レアスキル ✦・雪辱ポイント 雪・我慢の最大値 我・部位への抵抗 守）
+  // 中の印（スキル ★・レアスキル ✦・魔力 魔・耐性 守。ノードは、そのノードの印）
   if (s.kind === 'node') {
     const icon = HERO_NODES[s.id]?.def.icon;
     const y = floorY - R * 1.4 * sy;

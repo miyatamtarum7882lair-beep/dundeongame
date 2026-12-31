@@ -120,6 +120,9 @@ function roomWall(T, v, style, tall = 1, bare = false) {
 }
 /** 壁の面に飾り（鏡・燭台）が掛かるマスの、下地の種類：窓・黒板・棚の絵の上に、重ねて掛けない（2026-12-31） */
 const PLAIN = { window: 'stone', glass: 'stone', board: 'stone', gold: 'stone', banner: 'stone' };
+const capOf = (T, style) => (style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T));   // 生け垣の上は、葉（2026-12-06）
+/** 通り口のアーチの上の壁の絵（2026-12-31。ui/view/archWall.js）：となりの壁と同じ種類の、飾りの無い面と、上面 */
+export const castleArchArt = (T, v, style, tall) => (canMake() ? { img: roomWall(T, v, PLAIN[style] ?? style, tall, true), cap: capOf(T, style) } : null);
 /** 肉の壁の上面（2026-12-05） */
 function fleshCap(T) {
   return cached(`bCapFlesh:${T}`, T, T, (g) => {
@@ -149,7 +152,7 @@ export function drawBrothelWallPersp(g, map, x, y, T, P, cam, { time = 0, alpha 
   const v = Math.floor(tileHash(x, y, 31) * 6);
   const mirror = map.decoAt?.(x, y) === DECO.MIRROR, hung = mirror || torchAt(map, x, y) || nearHearth(map, x, y);
   // 2026-12-04：GPU が使えれば、壁は GPU にためる（ui/glScene.js）。鏡は 2D のまま（ためた壁を貼ってから、上に）
-  const opts = { time, alpha, dim, WH, trim, topAt, torch: style !== 'hedge', whole: true, faceImg: roomWall(T, v, hung ? PLAIN[style] ?? style : style, Math.max(1, Math.round(WH / RISE)), hung), capImg: style === 'flesh' || style === 'womb' ? fleshCap(T) : style === 'hedge' ? hedgeCap(T) : capTop(T) };   // 生け垣の上は、葉（2026-12-06）   // 部屋ごとの壁（2026-12-05）
+  const opts = { time, alpha, dim, WH, trim, topAt, torch: style !== 'hedge', whole: true, faceImg: roomWall(T, v, hung ? PLAIN[style] ?? style : style, Math.max(1, Math.round(WH / RISE)), hung), capImg: capOf(T, style) };   // 部屋ごとの壁（2026-12-05）
   if (!(glSceneActive() && drawWallGL(map, x, y, T, P, cam, opts))) drawWallPersp(g, map, x, y, T, P, cam, opts);
   if (!mirror) return;
   // 鏡（2026-12-05 から）：床に向いた面に、金の枠。大きな姿見は、壁より背が高い。2026-12-31：東と西の面にも（前は、技がはね返るのに見えなかった）

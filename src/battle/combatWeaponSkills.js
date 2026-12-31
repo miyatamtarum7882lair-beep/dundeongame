@@ -95,6 +95,12 @@ export const weaponSkillMethods = {
     return out;
   },
 
+  /** 向いているほうの、となりのマスの、体のまん中 */
+  frontPoint(dx, dy) {
+    const { tx, ty } = this.exp.hero, x = tx + dx, y = ty + dy;
+    return this.body({ tx: x, ty: y, fromX: x, fromY: y });
+  },
+
   enemiesOn(tiles) {
     const seen = new Set();
     const out = [];
@@ -166,12 +172,12 @@ export const weaponSkillMethods = {
       this.fx({ type: 'burst', x: hb0.x, y: hb0.y - 10, shapes: ['dot'], colors: ['#ffe066', '#ffffff'], count: 12, speed: [40, 120], size: [3, 6], life: 0.4 });
       this.heroJumpTo(last.x, last.y);
     }
-    this.swingPose();
-    this.emit('se', { id: 'slash', gain: 1 });
+    const { out, hit } = this.swingTimes(path.length ? this.B.heroSwing.dash : 0);   // 踏み込んで、着くころに振る
+    this.swingPose(dx, dy, out);
+    this.emit('se', { id: 'slash', gain: 1, delay: out });
+    this.blade({ at: out, to: this.frontPoint(dx, dy), dx, dy, look: 'finish', shape: 'great' });   // 前の 3 マスを、ひと振りで
     for (const u of this.enemiesOn(front3(dx, dy).map(([x, y]) => ({ x: hero.tx + x, y: hero.ty + y })))) {
-      const b = this.body(u);
-      this.fx({ type: 'slash', delay: 0.08, x: b.x, y: b.y, dx, dy });
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.12, s.color);
+      this.skillHit(u, this.weaponSkillDmg(A.mul), hit, s.color);
       this.techExtra(u, A, Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
     }
   },
@@ -179,15 +185,14 @@ export const weaponSkillMethods = {
   /** 範囲技：旋風斬り（まわり 8 マス） */
   skill_whirl(s, hero, hb) {
     const A = this.skillA('whirl');
+    const { out, hit } = this.swingTimes();
     this.swingPose();
-    this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: s.color, width: 9, alpha: 0.85, life: 0.4 });
-    this.emit('se', { id: 'slash' });
+    this.blade({ at: out, to: hb, dx: hero.dir.dx, dy: hero.dir.dy, shape: 'whirl' });   // まわりを 1 周する刃（2026-12-31。前は、丸い輪）
+    this.emit('se', { id: 'slash', delay: out });
     for (const [dx, dy] of AROUND8) {
       const u = this.exp.unitAt(hero.tx + dx, hero.ty + dy);
       if (u?.kind !== 'enemy' || u.hp <= 0) continue;
-      const b = this.body(u);
-      this.fx({ type: 'slash', x: b.x, y: b.y, dx, dy });
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.1, s.color);
+      this.skillHit(u, this.weaponSkillDmg(A.mul), hit, s.color);
       this.techExtra(u, A, dx, dy);
     }
   },
@@ -199,8 +204,9 @@ export const weaponSkillMethods = {
     const u = this.facingEnemy();
     const [dx, dy] = this.heroFacing();
     const b = this.body(u);
-    this.fx({ type: 'impact', delay: 0.05, x: b.x, y: b.y, size: 60 });
-    this.fx({ type: 'ring', delay: 0.05, x: b.x, y: b.y - 10, r: 50, color: s.color, width: 6, alpha: 0.9, life: 0.35 });
+    const { hit } = this.swingTimes();
+    this.fx({ type: 'impact', delay: hit, x: b.x, y: b.y, size: 60 });
+    this.fx({ type: 'ring', delay: hit, x: b.x, y: b.y - 10, r: 50, color: s.color, width: 6, alpha: 0.9, life: 0.35 });
     this.heroAttack(u, { mul: A.mul, noTouch: true });
     this.techExtra(u, A, dx, dy);
   },
@@ -211,7 +217,7 @@ export const weaponSkillMethods = {
     const u = this.facingEnemy();
     const [dx, dy] = this.heroFacing();
     const b = this.body(u);
-    this.fx({ type: 'ring', x: b.x, y: b.y - 10, r: 70, color: s.color, width: 8, alpha: 0.9, life: 0.4 });
+    this.fx({ type: 'ring', delay: this.swingTimes().hit, x: b.x, y: b.y - 10, r: 70, color: s.color, width: 8, alpha: 0.9, life: 0.4 });
     this.heroAttack(u, { mul: A.mul, noTouch: true });
     this.techExtra(u, A, dx, dy);
   },
@@ -221,16 +227,18 @@ export const weaponSkillMethods = {
   skill_thrust(s, hero, hb) {
     const A = this.skillA('thrust');
     const [dx, dy] = this.heroFacing();
+    const { out, hit } = this.swingTimes();
     this.swingPose();
     const tiles = this.lineTiles(dx, dy, A.len);
     const end = tiles[tiles.length - 1];
     if (end) {
       const eb = this.body({ tx: end.tx, ty: end.ty, fromX: end.tx, fromY: end.ty });
-      this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x ?? hb.x, y: (eb.y ?? hb.y) - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 14, size: [3, 6], life: 0.25 });
+      this.fx({ type: 'flow', delay: out, from: { x: hb.x, y: hb.y - 20 }, to: { x: eb.x ?? hb.x, y: (eb.y ?? hb.y) - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 14, size: [3, 6], life: 0.25 });
+      if (eb.x !== undefined) this.blade({ at: out, to: eb, dx, dy, look: 'spear', size: 1.8 });
     }
-    this.emit('se', { id: 'slash', gain: 1 });
+    this.emit('se', { id: 'slash', gain: 1, delay: out });
     this.lineEnemies(dx, dy, A.len).forEach((u, i) => {
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.1 + i * 0.05, s.color);
+      this.skillHit(u, this.weaponSkillDmg(A.mul), hit + i * 0.05, s.color);
       this.techExtra(u, A, dx, dy);
     });
   },
@@ -239,13 +247,12 @@ export const weaponSkillMethods = {
   skill_sweep(s, hero, hb) {
     const A = this.skillA('sweep');
     const [dx, dy] = this.heroFacing();
+    const { out, hit } = this.swingTimes();
     this.swingPose();
-    this.fx({ type: 'ring', x: hb.x + dx * 40, y: hb.y - 10 + dy * 30, r: 90, squash: 0.6, color: s.color, width: 7, alpha: 0.85, life: 0.4 });
-    this.emit('se', { id: 'slash', gain: 1 });
+    this.blade({ at: out, to: this.frontPoint(dx, dy), dx, dy, look: 'spear', shape: 'wide' });
+    this.emit('se', { id: 'slash', gain: 1, delay: out });
     for (const u of this.enemiesOn(this.sweepTiles())) {
-      const b = this.body(u);
-      this.fx({ type: 'slash', x: b.x, y: b.y, dx, dy });
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.1, s.color);
+      this.skillHit(u, this.weaponSkillDmg(A.mul), hit, s.color);
       this.techExtra(u, A, Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty));
     }
   },
@@ -255,13 +262,14 @@ export const weaponSkillMethods = {
   skill_pierceShot(s, hero, hb) {
     const A = this.skillA('pierceShot');
     const [dx, dy] = this.heroFacing();
+    const { out, shot } = this.swingTimes();
     this.swingPose();
-    this.emit('se', { id: 'bowShot', gain: 1 });
+    this.emit('se', { id: 'bowShot', gain: 1, delay: out });
     this.lineEnemies(dx, dy, A.range).forEach((u, i) => {
       const b = this.body(u);
-      this.fx({ type: 'flow', delay: i * 0.05, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 12, size: [2, 5], life: 0.22 });
-      this.skillHit(u, this.weaponSkillDmg(A.mul), 0.2 + i * 0.05, s.color);
-      this.techExtra(u, A, dx, dy, 0.3);
+      this.fx({ type: 'flow', delay: out + i * 0.05, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 12, size: [2, 5], life: 0.22 });
+      this.skillHit(u, this.weaponSkillDmg(A.mul), shot + i * 0.05, s.color);
+      this.techExtra(u, A, dx, dy, shot + 0.1);
     });
   },
 
@@ -269,14 +277,15 @@ export const weaponSkillMethods = {
   skill_spreadShot(s, hero, hb) {
     const A = this.skillA('spreadShot');
     const [dx, dy] = this.heroFacing();
+    const { out, shot } = this.swingTimes();
     this.swingPose();
-    this.emit('se', { id: 'bowShot', gain: 1 });
+    this.emit('se', { id: 'bowShot', gain: 1, delay: out });
     spreadDirs(dx, dy, A.side).forEach(([x, y], i) => {
       const hit = this.lineTarget(x, y, weaponRange(this.save, this.B));
       if (!hit) return;
       const b = this.body(hit.u);
-      this.fx({ type: 'flow', delay: i * 0.04, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 10, size: [2, 5], life: 0.22 });
-      this.skillHit(hit.u, this.weaponSkillDmg(A.mul), 0.2 + i * 0.04, s.color);
+      this.fx({ type: 'flow', delay: out + i * 0.04, from: { x: hb.x, y: hb.y - 24 }, to: { x: b.x, y: b.y - 20 }, shapes: ['dot', 'star'], colors: [s.color, '#ffffff'], count: 10, size: [2, 5], life: 0.22 });
+      this.skillHit(hit.u, this.weaponSkillDmg(A.mul), shot + i * 0.04, s.color);
     });
   },
 

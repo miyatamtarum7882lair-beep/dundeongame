@@ -34,7 +34,7 @@ export const spotMethods = {
     for (const g of gen.district?.gambles ?? []) for (const p of g.seat ? [g, g.seat] : [g]) { add(prop, p.x, p.y, 1); add(drop, p.x, p.y, 1); }   // 賭けの場（封じられた宝箱・まき餌・見せ物・うたた寝）
     const bm = gen.relief?.basement;
     for (const f of [gen.mansion?.fountain, bm && { x: bm.cx, y: bm.cy }]) if (f) { add(prop, f.x, f.y, 2); add(drop, f.x, f.y); }   // 先に決まっている泉
-    if (gen.stairs) add(prop, gen.stairs.x, gen.stairs.y, 1);   // 出口の前は空けておく
+    if (gen.stairs) { add(prop, gen.stairs.x, gen.stairs.y, 1); for (let k = 2; k <= 5; k++) for (let d = -1; d <= 1; d++) add(prop, gen.stairs.x + d, gen.stairs.y + k); }   // 出口の前は空けておく。手前（南）は 5 マスまで：背の高い祭壇や泉が、出口を隠していた（2026-12-31）
     const seat = gen.bossSpot;   // ボスの席：まわり 2 マスと、前の 7 マス（城では、玉座への絨毯のまん中に祭壇や泉が立って、ボスが隠れていた）
     if (seat) { add(prop, seat.x, seat.y, 2); add(drop, seat.x, seat.y, 1); for (let k = 3; k <= 7; k++) for (let d = -2; d <= 2; d++) add(prop, seat.x + d, seat.y + k); }
     for (const q of gen.brothel?.castle?.marks ?? []) { add(prop, q.x, q.y); if (q.id !== 'carpet' && q.id !== 'coins') add(drop, q.x, q.y); }   // 淫魔城の、床に描いた家具（寝台・机・搾りの台）

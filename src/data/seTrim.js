@@ -28,8 +28,8 @@ export const SE_TRIM = {
   riteBrand: 0.94, altarOffer: 1.13, altarCall: 1.29, slimeCrawl: 1.83, fleshPulse: 0.93, moanRoom: 1.21,
   densityTier: 0.84, hpCrack: 0.82, girlEmpower: 0.75, brushStroke: 1.08, cleavageSink: 0.85, kissSuck: 1.1,
   toePinch: 1.14, keyTurn: 1.26, handsCup: 1.14, fingerPoke: 1.22, handsCatch: 1.13, hipDrop: 0.68,
-  candyRoll: 1.15, flickDraw: 1.51, fanSparkle: 1.26, bustLand: 0.58, pipeFlow: 1.17, tightsRub: 1.11,
-  knitRub: 1.61, stringPinch: 1.29, cowbell: 1.07, bustSeize: 0.64, sockRub: 1.26, heroSweet: 1.16,
+  candyRoll: 1.15, flickDraw: 1.51, bustLand: 0.58, pipeFlow: 1.17, tightsRub: 1.11,
+  knitRub: 1.61, cowbell: 1.07, bustSeize: 0.64, sockRub: 1.26, heroSweet: 1.16,
   barefootPat: 1.19
 };
 // 低い音が効いている SE：[200 Hz より下だけの大きさ（dB。そろえたあと。主人公の攻撃は +6）, 低い音が響いている秒数]。重なったとき、弱いほうの低音が譲る（core/audio.js の yieldLow）

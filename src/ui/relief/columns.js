@@ -8,6 +8,11 @@ import { boxArt } from './shapes.js';
 import { prismGL, beamGL } from './bars.js';
 import { mix } from './styles.js';
 import { COLUMN_STYLES } from '../../data/columns.js';
+import { shroomGL } from '../terrains/shroom.js';
+import { lowWallGL, fenceGL } from '../terrains/lowWall.js';
+import { millGL } from '../terrains/mill.js';
+import { fountGL } from '../terrains/meadowLook.js';
+import { overSpan, overEW, overNS } from './overArch.js';
 import { shaftArt, lidArt, footShade, glowArt, linkArt, crownArt, FLAT_LINKS, ROOF_LINKS } from './columnArt.js';
 
 for (const [id, st] of Object.entries(COLUMN_STYLES)) st.id = id;
@@ -174,8 +179,19 @@ function lamp(P, cx, cy, h, st, K, time, seed) {
   glow(P, cx, y + 6, h, 30, st.lamp, 0.62 * fl, K);
 }
 
+/** 自分の形を持つ物（2026-12-31。ui/terrains/）：光るきのこ・低い石の壁・木の柵・風車 */
+const OWN = { fount: fountGL, shroom: shroomGL, lowWall: lowWallGL, fence: fenceGL, mill: (P, cx, cy, h0, st, c, K, time) => millGL(P, cx + 32, cy - 32, h0, st, K, time, c.v) };
+/** 風車（2×2 マス）：4 マスそろっていれば、手前の左のマスが 1 つだけ描く。蜜室に、一部がおおわれたら、残りは低い石の台に */
+function millCell(map, c) {
+  if (!c.mill) return c;
+  const has = (x, y) => map.columns.get(y * map.w + x)?.post === 'mill';
+  if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => has(c.mill.x + dx, c.mill.y + dy))) return c.x === c.mill.x && c.y === c.mill.y + 1 ? c : null;
+  return { ...c, style: 'dryStone', m: 0 };
+}
 /** 柱 1 本。cx・cy：床の上の中心（ワールド − カメラ）・h0：床の高さ（px）・c：{ v, cut } */
 export function columnGL(P, cx, cy, h0, st, c, K, time) {
+  const own = OWN[st.mat];
+  if (own) { own(P, cx, cy, h0, st, c, K, time); return; }
   if (P.ground(cx, cy, h0).z <= 24) return;
   const { r } = st, fan = facing(P, cx, cy), top = columnTop(st);
   const sh = footShade(), e = r * 2.5;
@@ -274,8 +290,10 @@ function index(map) {
 export const hasColumns = (map) => Boolean(map.columns || map.arches?.length);
 
 /**
- * その行の柱とアーチ。o：{ P, T, camX, camYt, RH, time, xa, xb, alphaOf(i)：濃さ, fx(i)：穴ともや, fxCol：柱だけの穴ともや（無ければ fx）, dim：見えていない所に掛ける色 }
+ * その行の柱とアーチ。o：{ P, T, camX, camYt, RH, time, xa, xb, over(a, x, y)：アーチの上の壁の絵（無ければ、ふさがない。ui/view/archWall.js）, alphaOf(i)：濃さ, fx(i)：穴ともや, fxCol：柱だけの穴ともや（無ければ fx）, fxNS(i, 手前のはしの行)：奥行きの向きの梁の穴ともや（無ければ fx）, dim：見えていない所に掛ける色 }
  */
+/** 通り口のアーチの足の太さ（半分）。1 マスの口は細く（2026-12-31。左右の足で、すき間が主人公の体より細く見えていた） */
+const legOf = (st, cells) => Math.min(cells > 1 ? 12 : 6, st.r * 0.72);
 export function drawColumnsRow(map, y, o) {
   const row = index(map).get(y);
   if (!row || !glSceneActive()) return;
@@ -288,7 +306,8 @@ export function drawColumnsRow(map, y, o) {
     const s = seen(a.x0, y) ?? seen(a.x1, y);
     if (!s || s.K.alpha <= 0.01) continue;
     o.fx(s.i);
-    const st = COLUMN_STYLES[a.style], x0 = a.x0 * T - camX, x1 = (a.x1 + 1) * T - camX, yy = Y(y), w = Math.min(12, st.r * 0.72);
+    const st = COLUMN_STYLES[a.style], x0 = a.x0 * T - camX, x1 = (a.x1 + 1) * T - camX, yy = Y(y), w = legOf(st, a.x1 - a.x0 + 1);
+    for (let x = a.x0; x <= a.x1; x++) { const W = o.over?.(a, x, y), h = W && overSpan(linkTop(st), W.H); if (h) overEW(P, W, x * T - camX, T, yy, h[0], s.K, { x, y }); }   // アーチの上の壁（2026-12-31）
     if (st.mat !== 'bark' && st.link.kind !== 'herbs') for (const [px, sd] of [[x0 + w, 1], [x1 - w, -1]]) pier(P, px, yy, w, (st.link.t ?? 6) + 2, st, sd, K1(s.K));
     else { for (const px of [x0 + 5, x1 - 5]) stem(P, px, yy, st, a, s.K, time); lintel(P, { x: x0 - 5, y: yy }, { x: x1 + 5, y: yy }, st, s.K); }
     spanEW(P, x0, x1, yy, 0, st, a.v, s.K, w * 2);
@@ -298,8 +317,9 @@ export function drawColumnsRow(map, y, o) {
     const s = seen(a.x0, y);
     if (!s || s.K.alpha <= 0.01) continue;
     o.fx(s.i);
-    const st = COLUMN_STYLES[a.style], y0 = a.y0 * T - camYt, y1 = (a.y1 + 1) * T - camYt, w = Math.min(12, st.r * 0.72), x = X(a.x0);
+    const st = COLUMN_STYLES[a.style], y0 = a.y0 * T - camYt, y1 = (a.y1 + 1) * T - camYt, w = legOf(st, a.y1 - a.y0 + 1), x = X(a.x0);
     const soft = st.mat === 'bark' || st.link.kind === 'herbs';
+    { const W = o.over?.(a, a.x0, y), h = W && overSpan(linkTop(st), W.H); if (h) overNS(P, W, x, y * T - camYt, T, h[0], s.K, { x: a.x0, y }); }
     if (soft && y === a.y0) stem(P, x, y0 + 5, st, a, s.K, time);
     if (st.mat !== 'bark' && st.link.kind !== 'herbs' && y === a.y0) pier(P, x, y0 + w, (st.link.t ?? 6) + 2, w, st, 0, s.K);
     spanNS(P, x, y0, y1, y * T - camYt, (y + 1) * T - camYt, 0, st, a.v, s.K, w * 2);
@@ -310,7 +330,7 @@ export function drawColumnsRow(map, y, o) {
     if (off(l.x0, l.x0)) continue;
     const s = seen(l.x0, y);
     if (!s || s.K.alpha <= 0.01 || (!seen(l.x0, l.y0) && !seen(l.x0, l.y1))) continue;   // 両はしの柱が、どちらも見えていない梁は、描かない（宙に浮いて見えた。2026-12-31）
-    o.fx(s.i);
+    (o.fxNS ?? o.fx)(s.i, l.y1);   // 奥行きの向きの梁：手前のはしの行の穴で、ひと続きに溶ける（2026-12-31。行ごとに溶かすと、手前の柱が消えて、奥の半分だけが宙に残った）
     const y0 = Y(l.y0), y1 = Y(l.y1);
     spanNS(P, X(l.x0), y0, y1, Math.max(y0, y * T - camYt), Math.min(y1, (y + 1) * T - camYt), Math.max(0, l.h) * RH, COLUMN_STYLES[l.style], l.v, s.K);
   }
@@ -322,15 +342,18 @@ export function drawColumnsRow(map, y, o) {
     spanEW(P, X(l.x0), X(l.x1), Y(y), Math.max(0, l.h) * RH, COLUMN_STYLES[l.style], l.v, s.K);
   };
   const above = (l) => (LIFT[COLUMN_STYLES[l.style].link.kind] ?? 1) > 0;   // 柱の上に乗るものは、柱のあと
-  for (const l of row.ew) if (!above(l)) span(l);
-  for (const c of [...row.cols].sort((a, b) => Math.abs(X(b.x) - P.tx) - Math.abs(X(a.x) - P.tx))) {
-    if (off(c.x, c.x)) continue;
+  // 柱と同じく、カメラから横に遠い物から（2026-12-31。日よけの継ぎ目で、奥の斜面が手前の日よけに重なって、黒い三角に見えた）
+  const ew = [...row.ew].sort((a, b) => Math.abs((X(b.x0) + X(b.x1)) / 2 - P.tx) - Math.abs((X(a.x0) + X(a.x1)) / 2 - P.tx));
+  for (const l of ew) if (!above(l)) span(l);
+  for (const c0 of [...row.cols].sort((a, b) => Math.abs(X(b.x) - P.tx) - Math.abs(X(a.x) - P.tx))) {
+    const c = millCell(map, c0);
+    if (!c || off(c.x, c.x)) continue;
     const s = seen(c.x, y);
     if (!s || s.K.alpha <= 0.01) continue;
     (o.fxCol ?? o.fx)(s.i);
     columnGL(P, X(c.x), Y(y), Math.max(0, map.height?.[s.i] ?? 0) * RH, COLUMN_STYLES[c.style], c, s.K, time);
   }
-  for (const l of row.ew) if (above(l)) span(l);
+  for (const l of ew) if (above(l)) span(l);
 }
 const K1 = (K) => K;
 /** 通路のアーチの足：壁に付いた、角ばった柱 */

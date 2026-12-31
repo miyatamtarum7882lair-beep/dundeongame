@@ -101,4 +101,33 @@ const age = (fx, sec) => { for (const it of fx.items) it.age += sec; };
   fx.update(0.01);
   assert.ok(!fx.calloutWait.some((w) => w.e.text === '古い'), '待ちすぎたものは出さない');
 }
+// ---- 吹き出しに重なった記録の行は、そのあいだ薄くなる（2026-12-31。手前の子の言葉が、記録の字の下で読めなかった） ----
+{
+  const { FloatLog } = await import('../src/ui/floatLog.js');
+  const log = new FloatLog(B);
+  const alphas = {};
+  const g = { save() {}, restore() {}, measureText: (t) => ({ width: t.length * 16 }), strokeText() {}, fillText(t) { alphas[t] = this.globalAlpha; } };
+  const area = { x: 280, y: 0, w: 700, h: 720 };
+  log.push({ text: '重なる行' });
+  log.push({ text: 'はなれた行' });
+  const frame = (boxes, n = 60) => { for (let i = 0; i < n; i++) { log.update(1 / 60); log.draw(g, area, boxes); } };
+  frame([]);
+  const [a0, b0] = [alphas['重なる行'], alphas['はなれた行']];
+  assert.ok(a0 > 0.7 && b0 > 0.7, 'ふだんは、くっきり');
+  const y = area.h - B.floatLog.bottomMarginPx - log.lines[0].y;   // 上の行の、字の下のはし
+  const box = { x0: 310, x1: 400, y0: y - 14, y1: y - 4 };
+  frame([box], 30);
+  assert.ok(alphas['重なる行'] < a0 * 0.3, '重なった行は、薄くなる');
+  assert.ok(alphas['はなれた行'] > b0 * 0.9, 'ほかの行は、そのまま');
+  frame([{ ...box, x0: 800, x1: 900 }], 60);
+  assert.ok(alphas['重なる行'] > a0 * 0.9, '文字の右はしより先なら、重なっていない。離れると、もどる');
+  // 文字の並べ直しが、その四角を渡す
+  const fx = make();
+  fx.layoutText();
+  assert.deepEqual(fx.textBoxes, [], '何も出ていなければ、空');
+  fx.fire({ type: 'bubble', x: 600, y: 640, text: 'こっち♡' });
+  fx.layoutText();
+  assert.equal(fx.textBoxes.length, 1);
+  assert.ok(fx.textBoxes[0].x0 < 600 && fx.textBoxes[0].x1 > 600 && fx.textBoxes[0].y1 < 640, '吹き出しの四角');
+}
 console.log('text layout: ok');

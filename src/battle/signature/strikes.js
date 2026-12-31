@@ -180,7 +180,6 @@ export const signatureStrikeMethods = {
     const mul = this.sigFxMul(e);
     this.fx({ type: 'swirl', x: b.x, y: b.y - 14, shapes: [style.shape, 'heart', 'heartLine'], colors: [th.main, th.glow, awake ? AWAKE_GOLD : '#ffffff'], count: Math.round(22 * mul), r0: 20, r1: 110, turns: 1.0, life: 1.0, size: [5, 10], glow: true });
     this.strikeCastFx(e, groups, style, s.pattern);
-    const hb = this.body(this.exp.hero);
     const hint = {
       timed: `${groups[0].delay} ターン後に弾ける！`, predict: '動く先を読まれている――止まれば外れる', safe: 'ハートの穴へ！',
       ripple: '波紋が広がる――内側へ', rhythm: '拍に合わせて、1 歩ずつ', bounce: '壁で跳ね返る！', feint: 'しっぽの印が、本命……？',
@@ -188,7 +187,8 @@ export const signatureStrikeMethods = {
     }[s.pattern] ?? s.hint ?? '予告の外へ';
     this.emit('se', { id: 'sigMark', tx: e.tx, ty: e.ty });
     if (!this.duetCasting) {   // 重ね看板：よけ方と記録は、二人ぶんを 1 つにまとめて出す（combatLagoonDuo.duetShow）
-      this.fx({ type: 'callout', delay: 0.25, x: hb.x, y: this.head(this.exp.hero).y - 84, text: `「${s.label ?? P.label}」${hint}`, color: awake ? AWAKE_GOLD : th.main, size: 19, life: 1.9 });
+      // よけ方は、上の技名の札の下の行に（2026-12-31：前は主人公の頭の上にも出していて、吹き出しや「あと 1」と重なって読めなかった）
+      this.emit('skillName', { key: this.castingId ?? `strike:${e.speciesId}`, title: s.label ?? P.label, sub: hint, tip: true, attr: s.attr ?? ENEMIES_BY_ID[e.speciesId]?.attr ?? null, color: awake ? AWAKE_GOLD : th.main, holdSec: 2.4 });
       this.emit('log', s.mark ? 'sigMarkSet' : 'sigStrikeSet', { name: e.name, label: s.label ?? P.label, hint: s.hint });
     }
     if (this.exp.travel) this.exp.stopTravel?.('予告');
@@ -204,7 +204,7 @@ export const signatureStrikeMethods = {
     const owner = this.ownerOf(k.owner);
     const hero = this.exp.hero;
     if (!owner) return;
-    if (k.pattern === 'kit' && (owner.bonding || owner.allyRub || owner.tx !== k.ox || owner.ty !== k.oy)) { owner.dressing = null; return; }   // 構えた所から動かされた・ほかのことを始めた：光は、弾けずに消える（2026-12-30）
+    if (k.pattern === 'kit' && (owner.bonding || owner.tx !== k.ox || owner.ty !== k.oy)) { owner.dressing = null; return; }   // 構えた所から動かされた・ほかのことを始めた：光は、弾けずに消える（2026-12-30）
     if (k.landing && owner.sigCrouch?.group === k.group) {
       owner.sigCrouch = null;
       // 降ってくる：真ん中（空いていなければ近く）へ

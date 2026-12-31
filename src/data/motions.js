@@ -15,6 +15,7 @@
 // fps: 再生の速さ / loop: false は1回だけ再生（攻撃・特殊攻撃・被弾）/ optional: なくても警告しない
 import { EAST_SKILL_MOTIONS } from './eastGirls.js';
 import { LAGOON_SKILL_MOTIONS } from './lagoonGirls.js';
+import { FOUR_SKILL_MOTIONS } from './fourGirls.js';
 import { ACADEMY_SKILL_MOTIONS } from './academyGirls.js';   // サキュバス学園の子の技のコマ（2026-12-18）   // 東洋の町の子の技のコマ（2026-12-15）
 export const MOTIONS = [
   { id: 'idle', label: '待機', dir: '正面（下向き）', draw: 1, layout: ['d1', '=1'], fps: 2, loop: true,
@@ -45,6 +46,9 @@ export const MOTIONS = [
   // 2026-12-03：上を向いて攻撃（combatShared.attackTag が使う。前は絵が無く、仮の動きだった）
   { id: 'attack_up', label: '攻撃（背面）', dir: '背面（上向き）', draw: 2, layout: ['d1', 'd2'], fps: 8, loop: false,
     poses: ['背面で、右腕を後ろに引いて、拳を握って構える', '背面で、右腕を前（画面の奥）へ振り抜く。拳は握ったまま、体を前へ傾ける'] },
+  // 2026-12-31：横の攻撃を 6 コマに（主人公だけ。MORE_SHEETS）。いまの 2 コマの間と後に入る絵。見せる順と秒は ui/swingFrames.js。絵は描いてもらわず、いまある絵から tools/attack-more.mjs が作る
+  { id: 'attack_side_more', label: '攻撃（横）の間の絵', dir: '右向き', draw: 5, layout: ['d1', 'd2', 'd3', 'd4', 'd5'], fps: 20, loop: false, optional: true,
+    poses: ['踏み込み', '腕が半分', '当たり', '振り抜き', '戻し'] },
   { id: 'guard', label: 'ガード', dir: '正面（下向き）', draw: 1, layout: ['d1'], fps: 8, loop: false,
     poses: ['両腕を前で交差させて身を守る'] },
 
@@ -136,16 +140,49 @@ export const CHARACTER_MOTIONS = {
   // 2026-12-04：3 人目の仲間・武闘家ちゃん
   monk: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'panic', 'trance', 'flee',
          'cast', 'bound', 'down', 'skinship'],
-  // 2026-12-10：エロ味方（docs/lewd-allies.md）：くっつく（skinship）・誘う（charm）と、その子の「お手伝い」（cast：お世話・感度の魔法・マッサージ）
+  // ご奉仕メイドちゃん・おっぱいギャルちゃん・黒チャイナのおねえさん・恋人ねこちゃん（2026-12-31 から敵。data/fourGirls.js）：くっつく（skinship）＝拘束・誘う（charm）・その子の技（cast）。絵の無い動きは、下の MOTION_ALIAS
   maidAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'cast', 'skinship', 'charm', 'gesture_lewd'],
   gyaruAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'cast', 'skinship', 'charm', 'gesture_lewd'],
   chinaAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'cast', 'skinship', 'charm', 'gesture_lewd'],
-  loverAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'cast', 'skinship', 'charm', 'gesture_lewd'],   // 2026-12-12：恋人ねこちゃん（仮の名前）
+  loverAlly: ['idle', 'walk_down', 'walk_up', 'walk_side', 'hit', 'trance', 'cast', 'skinship', 'charm', 'gesture_lewd']
 };
 // 2026-12-04：仲間の穢れの待機・しぐさ（なくても動く。絵があれば使う）
 for (const id of ['priest', 'mage', 'monk']) CHARACTER_MOTIONS[id].push('idle_k2', 'idle_k4', 'gesture_pure', 'gesture_lewd');
 // 2026-12-26：斜めの歩き（8 方向）。主人公の次は、いつもいっしょに歩く仲間 7 人（無くても動く。docs/sprite-walk.md）
 for (const id of ['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly']) CHARACTER_MOTIONS[id].push('walk_diag_down', 'walk_diag_up');
+
+/**
+ * 絵に無い動きを、いまある絵のコマで見せる（2026-12-31。前は連れて歩く仲間だった 4 人：攻撃・構え・拘束・背中の絵が無い）。ui/spriteSheet.js が、読みこむときに足す。
+ *   同じ名前の絵が届いたら、その絵を使う（ここは見ない）
+ *   書き方：動き: [もとの動き, その何コマ目から, 何コマ, fps, くり返すか]
+ */
+export const MOTION_ALIAS = {
+  // ハンカチを差し出す・腕にしがみつく・スカートのすそをつまむ・前かがみ
+  maidAlly: { attack_down: ['cast', 0, 2, 6], attack_side: ['skinship', 0, 1, 6], attack_up: ['walk_up', 1, 1, 6], skill_tell: ['charm', 1, 1, 4], skill_signature: ['charm', 2, 1, 6],
+    bind_side: ['skinship', 0, 2, 0.4, true], bind_down: ['charm', 2, 1, 1, true], bind_up: ['walk_up', 0, 1, 1, true], beg: ['trance', 0, 1, 6], down: ['hit', 0, 1, 6] },
+  // こちらを指さす・腕にしがみつく・手招き・前かがみ
+  gyaruAlly: { attack_down: ['cast', 1, 1, 6], attack_side: ['skinship', 0, 1, 6], attack_up: ['walk_up', 1, 1, 6], skill_tell: ['charm', 1, 1, 4], skill_signature: ['charm', 2, 1, 6],
+    bind_side: ['skinship', 0, 2, 0.4, true], bind_down: ['charm', 2, 1, 1, true], bind_up: ['walk_up', 0, 1, 1, true], beg: ['gesture_lewd', 0, 1, 6], down: ['hit', 0, 1, 6] },
+  // 拳法の構え・両腕を広げる・腕をからめ取る
+  chinaAlly: { attack_down: ['cast', 0, 1, 6], attack_side: ['skinship', 0, 1, 6], attack_up: ['walk_up', 1, 1, 6], skill_tell: ['cast', 0, 1, 4], skill_signature: ['cast', 1, 1, 6],
+    bind_side: ['skinship', 0, 2, 0.4, true], bind_down: ['charm', 2, 1, 1, true], bind_up: ['walk_up', 0, 1, 1, true], beg: ['trance', 0, 1, 6], down: ['hit', 0, 1, 6] },
+  // 両手を前へ・抱きつく・両腕を広げて招く
+  loverAlly: { attack_down: ['cast', 1, 1, 6], attack_side: ['skinship', 0, 1, 6], attack_up: ['walk_up', 1, 1, 6], skill_tell: ['cast', 0, 1, 4], skill_signature: ['charm', 2, 2, 3],
+    bind_side: ['skinship', 0, 2, 0.4, true], bind_down: ['charm', 2, 2, 0.4, true], bind_up: ['walk_up', 0, 1, 1, true], beg: ['trance', 0, 1, 6], down: ['hit', 0, 1, 6] }
+};
+/** そのシート（<子の ID>.<髪型>）の動きの表に、無い動きを足したもの */
+export function withAliases(sheetId, tags) {
+  const list = MOTION_ALIAS[sheetId.split('.')[0]];
+  if (!list) return tags;
+  const out = { ...tags };
+  for (const [tag, [base, at, n, fps, loop = false]] of Object.entries(list)) {
+    const r = tags[base];
+    if (tags[tag] || !r) continue;
+    const from = Math.min(r.to, r.from + at);
+    out[tag] = { from, to: Math.min(r.to, from + n - 1), fps, loop };
+  }
+  return out;
+}
 
 // 冒険者（味方の NPC。data/adventurers.js）。男は捕まって吸われる姿（bound）と、吸い尽くされた姿（down）まで
 const NPC_MAN_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', 'attack_down', 'attack_side', 'hit', 'trance', 'bound', 'down'];
@@ -195,7 +232,7 @@ export const SKILL_MOTIONS = {"impRain":"skill_breath","impRing":"skill_breath",
   "wchSig":"skill_cast","shrShrink":"skill_cast","dpFail":"skill_cast","dpSeal":"skill_cast","dpSig":"skill_cast","swLecture":"skill_cast","gsSpread":"skill_cast","ofSig":"skill_cast","cgGlow":"skill_cast","cgSig":"skill_cast","wsPure":"skill_cast","psBless":"skill_cast","faBless":"skill_cast","mmShrink":"skill_cast",
   "himeSplit":"skill_clone","bfClone":"skill_clone","pfDecoy":"skill_clone","pfSig":"skill_clone","ofClone":"skill_clone",
   "phCarry":"skill_carry","tmSit":"skill_carry","mmBig":"skill_carry"};
-Object.assign(SKILL_MOTIONS, EAST_SKILL_MOTIONS, ACADEMY_SKILL_MOTIONS, LAGOON_SKILL_MOTIONS);   // 東洋の町の子（2026-12-15。data/eastGirls.js）
+Object.assign(SKILL_MOTIONS, EAST_SKILL_MOTIONS, ACADEMY_SKILL_MOTIONS, LAGOON_SKILL_MOTIONS, FOUR_SKILL_MOTIONS);   // 東洋の町の子（2026-12-15。data/eastGirls.js）
 // 子ごとの、技の種類のコマ（SKILL_MOTIONS の技を持つ子）
 export const GIRL_SKILL_MOTIONS = {"pinkBreathImp":["skill_breath"],"peachGal":["skill_breath"],"dragonMiko":["skill_breath"],"scentBunny":["skill_breath"],"fallenSister":["skill_stomp"],"soleImp":["skill_stomp"],"hoseOnee":["skill_stomp"],"queenSucc":["skill_stomp"],"veilDancer":["skill_stomp"],"clawFiend":["skill_stomp"],"jitoMaid":["skill_stomp"],"hipOnee":["skill_hip"],"bigHipBunny":["skill_hip"],"squatBunny":["skill_hip"],"shrinkWitch":["skill_hip","skill_cast"],"meltBunny":["skill_hip"],"maskedNun":["skill_hip"],"headMaid":["skill_hip"],"hipThief":["skill_hip"],"fallenDancer":["skill_hip"],"kissDevil":["skill_kiss"],"thiefChan":["skill_kiss"],"sweetOnee":["skill_kiss"],"kissBunny":["skill_kiss"],"smugAngel":["skill_kiss"],"wetMaid":["skill_kiss"],"nigiIdol":["skill_kiss"],"copyImp":["skill_kiss"],"witchSuccubus":["skill_cast"],"dropoutMage":["skill_cast"],"seniorWitch":["skill_cast"],"glassSaint":["skill_cast"],"oldFox":["skill_cast","skill_clone"],"crestGal":["skill_cast"],"whiteSucc":["skill_cast"],"pinkSaint":["skill_cast"],"fallingAngel":["skill_cast"],"milkMama":["skill_cast","skill_carry"],"princess":["skill_clone"],"bustFox":["skill_clone"],"peonyFox":["skill_clone"],"peachHorn":["skill_carry"],"tamer":["skill_carry"],
   // 召喚の子（2026-12-12）：しっぽのある子は、しっぽで吸う
@@ -214,6 +251,8 @@ for (const [id, list] of Object.entries(CHARACTER_MOTIONS)) if (!list.includes(D
 
 // 2026-12-27：待機のポーズを増やす絵。motionsFor には入れない（足りない絵として数えない・ふだんの依頼文に出さない）。元の絵があるときだけ組み込む
 export const POSE_SHEETS = ['stand_dirs', 'cute'];
+// 2026-12-31：攻撃の間の絵。同じく、元の絵があるときだけ組み込む
+export const MORE_SHEETS = ['attack_side_more'];
 
 export const DEFAULT_MOTIONS = ['idle', 'walk_down', 'walk_up', 'walk_side', ...DIAG_WALKS, 'hit',
                                 'skill_blowKiss', 'skill_pinkBreath', 'skill_sexyPose',

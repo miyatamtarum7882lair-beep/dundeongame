@@ -200,9 +200,9 @@ export const LOSS_SYNTH = {
   },
 
   /**
-   * 能力を奪われた（戻らない。lossPopup）。params.kind：'maxMp'・'guard'・'resist'・'rp'・ほか
+   * 能力を奪われた（戻らない。lossPopup）。params.kind：'maxMp'・'guard'・'resist'・ほか
    *   どれも：吸い上げられて上へ抜ける → 空っぽの響きが残る。能力ごとに、壊れ方を一つ足す
-   *     maxMp：器にひびが入って、中身がこぼれる／guard・resist：守りの金具が外れる／rp：小さな光の粒が、ばらばらに散る
+   *     maxMp：器にひびが入って、中身がこぼれる／guard・resist：守りの金具が外れる
    */
   statStolen(rig) {
     const kind = rig.params?.kind ?? '';
@@ -219,8 +219,6 @@ export const LOSS_SYNTH = {
       clasp(rig, { start: 0.16, gain: 0.11 });
       clasp(rig, { start: 0.34, gain: 0.08 });
       noise(rig, { filter: 'bandpass', f0: 700, f1: 420, q: 4, start: 0.42, dur: 0.25, gain: 0.04, attack: 0.05 });   // ほどけて、ずり落ちる
-    } else if (kind === 'rp') {
-      shards(rig, { start: 0.18, n: 7, spread: 0.55, hi: 3300, lo: 1500, gain: 0.025 });
     }
     hollow(rig, { start: 0.38, f: 208 - 30 * k, gain: 0.09 + 0.03 * k, dur: 1.0 + 0.3 * k });
     chime(rig, { f: 311, start: 0.4, dur: 1.1, gain: 0.1 + 0.03 * k, bright: 0.5 });

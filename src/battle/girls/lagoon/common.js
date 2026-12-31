@@ -25,7 +25,7 @@ export const those = (c, id) => c.exp.units.filter((u) => u.kind === 'enemy' && 
 /** まわり r マスの、ほかの女の子 */
 export const matesNear = (c, e, r) => c.exp.units.filter((u) => u !== e && u.kind === 'enemy' && u.hp > 0 && !u.cloaked && !u.lurking && chebyshev(u.tx, u.ty, e.tx, e.ty) <= r);
 /** ほかのことの途中か：呼ぶ・着がえさせる・舟に乗せる相手には、選ばない */
-const ENGAGED = ['caged', 'seated', 'dormant', 'lurking', 'cloaked', 'npcHold', 'npcTarget', 'npcOnly', 'sosHide', 'bait', 'baitHide', 'huntFleeing', 'bonding', 'allyRub', 'charging', 'pendingSkill', 'tactic', 'assisting', 'sigCrouch'];
+const ENGAGED = ['caged', 'seated', 'dormant', 'lurking', 'cloaked', 'npcHold', 'npcTarget', 'npcOnly', 'sosHide', 'bait', 'baitHide', 'huntFleeing', 'bonding', 'charging', 'pendingSkill', 'tactic', 'assisting', 'sigCrouch'];
 /** 持ち場・役目のある子 */
 const POSTED = ['perch', 'greeter', 'watchPost', 'stairsGuard', 'rescueGuard', 'boss'];
 export const engaged = (c, u) => u.kind !== 'enemy' || !(u.hp > 0) || u.stunTurns > 0 || u.sealTurns > 0 || ENGAGED.some((k) => u[k]) || POSTED.some((k) => u[k]) || Boolean(c.huntQuiet?.(u)) || c.kitBusy(u);

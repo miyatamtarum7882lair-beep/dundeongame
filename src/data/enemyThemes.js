@@ -140,7 +140,12 @@ export const ENEMY_THEMES = {
   wrapBunny: { main: '#ffb0dc', sub: '#ffffff', glow: '#fff4fb', accent: '#ff6fb0' },
   railingGal: { main: '#ff9a50', sub: '#8fe8f0', glow: '#fff2e0', accent: '#ff5f90' },
   flowerWolf: { main: '#ffcf58', sub: '#ff9fc8', glow: '#fffae0', accent: '#ff6f90' },
-  parasolSuccubus: { main: '#ff7fe0', sub: '#c8d4ff', glow: '#f6f8ff', accent: '#9a7af0' }
+  parasolSuccubus: { main: '#ff7fe0', sub: '#c8d4ff', glow: '#f6f8ff', accent: '#9a7af0' },
+  // もと仲間の 4 人（2026-12-31。docs/four-girls.md）
+  maidAlly: { main: '#ff8fbe', sub: '#ffffff', glow: '#ffe9f3', accent: '#5a3a5a' },        // 桃色＋エプロンの白
+  gyaruAlly: { main: '#ff7ab0', sub: '#ffc85a', glow: '#fff2cc', accent: '#9a5ae0' },       // ピンク＋金髪の金＋紫の瞳
+  chinaAlly: { main: '#d06bff', sub: '#ff8fb8', glow: '#f1e6ff', accent: '#2a2440' },       // 紫のけむり＋ピンク＋黒いチャイナ
+  loverAlly: { main: '#ff5f92', sub: '#ffc0a8', glow: '#ffe6e2', accent: '#8a5a48' }        // 恋の赤ピンク＋淡い栗色
 };
 
 const DEFAULT_THEME = { main: '#ff7ac0', sub: '#d17aff', glow: '#ffe3f2', accent: '#ff3d8b' };

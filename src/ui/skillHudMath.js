@@ -26,12 +26,12 @@ export function flashEnvelope(age, sec, peak = 0.4) {
 }
 
 /**
- * 同じ技名が表示中なら、出し直さず表示時間だけ延ばす。
+ * 同じ技名が表示中なら、出し直さず表示時間だけ延ばす（tip：下の行を、よけ方の文に替える。2026-12-31）。
  * holdSec は、いまの時点からの秒数。
  */
-export function nextBanner(cur, { key, title, sub, attr, color = null, holdSec, ultimate = false, raceId = null, raceId2 = null, tag = null }) {
+export function nextBanner(cur, { key, title, sub, attr, color = null, holdSec, ultimate = false, raceId = null, raceId2 = null, tag = null, tip = false }) {
   if (cur && cur.key === key && cur.age < cur.holdSec) {
-    return { ...cur, holdSec: Math.max(cur.holdSec, cur.age + holdSec) };
+    return { ...cur, holdSec: Math.max(cur.holdSec, cur.age + holdSec), ...(tip ? { sub, tip } : {}) };
   }
-  return { key, title, sub, attr, age: 0, holdSec, ...(ultimate ? { ultimate, raceId, ...(raceId2 ? { raceId2 } : {}), ...(tag ? { tag } : {}) } : {}), ...(color ? { color } : {}) };
+  return { key, title, sub, attr, age: 0, holdSec, ...(tip ? { tip } : {}), ...(ultimate ? { ultimate, raceId, ...(raceId2 ? { raceId2 } : {}), ...(tag ? { tag } : {}) } : {}), ...(color ? { color } : {}) };
 }

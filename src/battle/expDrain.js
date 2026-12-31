@@ -22,7 +22,7 @@ export function loseHeroExp(hs, amount, { needFn, levelUp, minLevel = 1 }) {
     hs.exp = 0;
     if (hs.level <= minLevel) break;
     hs.level -= 1;
-    hs.maxMp = Math.max(0, hs.maxMp - levelUp.mp);
+    hs.maxMp = Math.max(1, hs.maxMp - levelUp.mp);   // 1 より下げない（ほかの所と同じ。0 にすると、我慢 1 で「最大を超えた」になる。2026-12-31）
     // 必要値ちょうどだと次の加算で即レベルアップするため、1手前まで戻す
     hs.exp = Math.max(0, needFn(hs.level) - 1);
     levelsLost += 1;

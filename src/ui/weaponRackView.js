@@ -34,7 +34,7 @@ export function openWeaponRackView({ B, save, onChange, onClose, compareFor = nu
 
   const render = () => {
     grid.textContent = '';
-    note.textContent = !inRun && WEAPON_IDS.some((id) => !weaponUnlocked(p, id)) ? '失った武器の開放はレベルもどし薬で戻せる' : '';
+    note.textContent = !inRun && WEAPON_IDS.some((id) => !weaponUnlocked(p, id)) ? '失った武器の開放はちからもどし薬で戻せる' : '';
     const rack = inRun?.() ?? null;
     const cur = rack ? rack.current : selectedWeapon(p);
     for (const id of WEAPON_IDS) {

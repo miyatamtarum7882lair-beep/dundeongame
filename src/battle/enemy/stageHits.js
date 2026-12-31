@@ -153,7 +153,7 @@ export const enemyStageHitMethods = {
       this.runCues(perf, 'hit', index);
       return;
     }
-    if (index === 0) this.drainMana(skillId);   // 連続攻撃でも、魔力を奪うのは最初の一撃だけ
+    if (index === 0) this.drainMana(skillId, e);   // 連続攻撃でも、魔力を奪うのは最初の一撃だけ
     const guard = this.guarding ? B.battle.guardMul : 1;
     // 我慢：身構え・加護・状態異常は、ぜんぶ防御力に入っている（hitLosses の defMul）。経験値：加護と状態異常は、いままでどおりの倍率（防御力は効かない）
     const mpScale = this.climax.drainScale() * (pl.choiceDrainMul ?? 1);
@@ -364,6 +364,7 @@ export const enemyStageHitMethods = {
       else if (pl.blocked && !this.defeated) this.girlHook('skillMiss', e, pl);   // よけられても起きること（狐の分身 など。2026-12-02）
       if (!pl.blocked && !this.defeated) this.drainSlimeFeed?.('hit');   // ドレインスライムが育つ（2026-12-01）
       if (!pl.blocked && !this.defeated) this.webCoreSkillHit?.(e, pl);   // スキルウェブの魔性の力（2026-12-01。combatWebCore.js）
+      if (!pl.blocked && !this.defeated) this.talentSkillHit(e, pl);   // 素質：傷がふさがる・おすそわけ・魔力も吸う・つづけざま（2026-12-31。combatTalents.js）
       if (!pl.blocked && !this.defeated) this.dirSkillFx?.(e, pl);
       if (!pl.blocked && !this.defeated) this.bodyPressOnHit?.(e, pl);
       if (!pl.blocked && !this.defeated) this.bodyUnderOnHit?.(e, pl);   // 下敷き（2026-12-01）

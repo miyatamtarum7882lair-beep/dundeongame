@@ -5,21 +5,24 @@
 //     効き目は 1〜2 つ。どの子の蜜室でも、その子のウェブがぜんぶ開いて、技が蜜室のどこへでも届く（data/balance/systems.js の girlDomain）
 //   名前は場所の名前。せりふは、その子らしく、短く。経験値や我慢が、中にいるだけで減る効き目は、作らない（docs/skill-kinds.md）
 
-/** 効き目：label 札と開くときに出す、短い言葉。数値は B.girlDomain.traits */
+/**
+ * 効き目：label 図鑑と記録に出す言葉・row 中にいるあいだの札（ui/domain/plate.js）に出す、短い言葉・val その右の数。数値は B.girlDomain.traits（間取りで育つと、変わる）
+ *   どの蜜室にも共通の「吸われる経験値 ×2」は、ここには書かない（battle/combatDomainSense.js）
+ */
 export const DOMAIN_TRAITS = {
-  mire: { label: '濃い床は、1 マスに 2 ターン' },      // 沈む床・見とれる床：色の濃いマスだけ
-  hop: { label: '置き物から、置き物へ現れる' },        // 鏡・とばり・本棚の陰から出てくる
-  swift: { label: '2 マスずつ動く' },
-  mend: { label: '傷が、ふさがっていく' },
-  guard: { label: '攻撃が、通りにくい' },
-  reach: { label: '離れていても、触れてくる' },        // となりでしか使えない技も、離れて届く
-  hold: { label: '捕まると、ほどきにくい' },
-  gather: { label: 'こぼれた経験値が、集まっていく' },
-  crowd: { label: 'まわりの子も集まって、強くなる' },
-  heat: { label: '経験値が、濃くなっていく' },
-  sure: { label: '技を、よけられない' },
-  dice: { label: '賽の目で、吸う量が決まる' },         // 開いたときに 1 回だけ振る
-  swell: { label: 'こぼれると広がり、叩くと縮む' }     // 5×5 で開き、11×11 まで
+  mire: { label: '濃い床は、1 マスに 2 ターン', row: '濃い床で止まる', val: () => '2 ターン' },      // 沈む床・見とれる床：色の濃いマスだけ
+  hop: { label: '置き物から、置き物へ現れる', row: '置き物から現れる' },        // 鏡・とばり・本棚の陰から出てくる
+  swift: { label: '2 マスずつ動く', row: '速く動く', val: (n) => `${n.steps + 1} マス` },
+  mend: { label: '傷が、ふさがっていく', row: '傷がふさがる', val: (n) => `+${Math.round(n.hpRate * 1000) / 10}%` },
+  guard: { label: '攻撃が、通りにくい', row: '攻撃が通りにくい', val: (n) => `×${n.mul}` },
+  reach: { label: '離れていても、触れてくる', row: '離れても触れてくる', val: (n) => `+${n.add} マス` },        // となりでしか使えない技も、離れて届く
+  hold: { label: '捕まると、ほどきにくい', row: 'ほどきにくい', val: (n) => `×${n.mul}` },
+  gather: { label: 'こぼれた経験値が、集まっていく', row: 'こぼれを集める', val: (n) => `${n.max} こ` },
+  crowd: { label: 'まわりの子が集まるほど、多く吸われる', row: '集まるほど増える', val: (n) => `+${n.add}` },
+  heat: { label: '経験値が、濃くなっていく', row: '濃くなっていく', val: (n) => `+${n.density}` },
+  sure: { label: '技を、よけられない', row: 'よけられない' },
+  dice: { label: '賽の目で、吸われる量が決まる', row: '賽の目' },         // 開いたときに 1 回だけ振る
+  swell: { label: 'こぼれると広がり、叩くと縮む', row: 'こぼすと広がる', val: (n, z) => `${2 * z.r + 1}×${2 * z.r + 1}` }     // 5×5 で開き、11×11 まで
 };
 
 const TABLE = {
@@ -129,7 +132,7 @@ const TABLE = {
   candyBunny: ['candy', '飴玉の小屋', ['mire', 'heat'], 'ぴょん。……あまーい床、くっつくでしょ？'],
   stockingHonor: ['lab', '優等生の調合室', ['heat', 'sure'], '分量は、完璧です。……あなたの足どりも、計算どおり'],
   flickRunner: ['gym', 'ひとりじめのトラック', ['swift', 'sure'], 'このコース、あたしの庭だから！ ……ゴールは、ないよ？', { base: '#c8604a' }],
-  fanserviceIdol: ['stage', '貸し切りライブ', ['crowd', 'sure'], '今日の客席、キミひとり！ ……ファンサ、ぜんぶあげる♡'],
+  fanserviceIdol: ['stage', '貸し切りライブ', ['crowd', 'sure'], '今日の客席、キミひとり！ ……歌もハートも、ぜんぶあげる♡'],
   pressChemist: ['lab', '化学部の密閉室', ['hold', 'guard'], '換気扇は止めた。……さて、実験を始めようか'],
   pafuMaid: ['cafe', 'ふわふわメイド喫茶', ['mend', 'hold'], '特別メニュー、入りまーす♪ ……お会計は、できませんよ？'],
   thighSensei: ['washitsu', '古文の間', ['hold', 'mire'], '「籠もる」と書いて、なんと読みますか。……今の、あなたです'],
@@ -156,6 +159,11 @@ const TABLE = {
   railingGal: ['beach', '日の暮れない夕涼み', ['mire', 'sure'], 'ここ、ずーっと夕方なんだよね♡ ……帰る時間、来ないよ？', { base: '#e8a070' }],
   flowerWolf: ['garden', '満月の花畑', ['swift', 'hop'], '今夜は満月！ ……ここ、ぜーんぶ、追いかけっこの場所だよ♡', { base: '#5a8a6a' }],
   parasolSuccubus: ['moon', 'お得意さまの月の間', ['hold', 'heat'], 'お得意さまだけの、お部屋ですわ。……月が沈むまで、どうぞ♡'],
+  // ---- もと仲間の 4 人（2026-12-31。data/fourGirls.js） ----
+  maidAlly: ['manor', '外出禁止のご主人様の部屋', ['hold', 'crowd'], 'お部屋の支度が、できました♡ ……外のことは、もう、お忘れくださいね', { base: '#a86a88' }],
+  gyaruAlly: ['club', '負け顔アルバムの部屋', ['heat', 'sure'], 'じゃーん、わたしの部屋♡ ……壁の写真、ぜ〜んぶ、おにーさんの負け顔', { base: '#5a3a68' }],
+  chinaAlly: ['washitsu', '骨抜きの施術院', ['sure', 'hold'], 'はい、いらっしゃ〜い。……帰り道？ 骨がないと、無理じゃない？笑', { base: '#4a3a70' }],
+  loverAlly: ['boudoir', 'ふたりの小さなおうち', ['hold', 'reach'], '「ただいま」って、言って？ ……ここ、わたしたちのおうちだよ♡', { base: '#e89ab0' }],
   // ---- 堕ちた仲間 ----
   fallenPriest: ['chapel', '帰れない祈り場', ['mend', 'hold'], '……もう、帰らなくていいんですよ。ここで、いっしょに'],
   fallenMage: ['witch', '書きかえた魔法陣', ['heat', 'sure'], '見て、ぜんぶ書きかえたの。……あなたを、出さない式に'],

@@ -34,7 +34,8 @@ function places(map, look, T) {
   placeUnder(map, look, T, P);
   if (look.puddleDeco != null) puddlesFromDeco(map, look, T, P);
   if (look.streetPuddle) streetPuddles(map, look, T, P);
-  const rooms = (map.rooms ?? []).filter((r) => !r.blocker && r.w >= 3 && r.h >= 3);
+  const glades = look.glades ? (map.district?.bamboo?.glades ?? []).map((q) => ({ x: q.x - q.rx, y: q.y - q.ry, w: q.rx * 2 + 1, h: q.ry * 2 + 1 })) : [];   // 部屋に数えない広場（竹林。2026-12-31）
+  const rooms = [...(map.rooms ?? []), ...glades].filter((r) => !r.blocker && r.w >= 3 && r.h >= 3);
   const soft = (room) => map.mansionLook && map.mansionLook !== room.mansionKind && ['guest', 'hall', 'dorm', 'music', 'library', 'portrait'].includes(room.mansionKind);   // 屋敷の、じゅうたん・板の間の部屋（2026-12-31）
   rooms.forEach((room, ri) => {
     const rd = roomDeco(map, room);
@@ -94,6 +95,12 @@ function places(map, look, T) {
       }
     }
   });
+  // 地下水路（2026-12-31）：天井の割れ目からの光を、水の上と橋に（部屋の床だけでなく）。場所は、形を作るときに決めてある（dungeon/terrains/aqueduct.js）
+  for (const q of map.own?.skylights ?? []) {
+    if (P.shafts.some((o) => Math.abs(o.tx - q.x) + Math.abs(o.ty - q.y) < 5)) continue;
+    const s = tileHash(q.x, q.y, 9304);
+    P.shafts.push({ tx: q.x, ty: q.y, wx: (q.x + 0.5) * T, wy: (q.y + 0.5) * T, w: T * (0.8 + 0.4 * s), d: T * (0.5 + 0.2 * s), lean: { x: P.sun.x * (0.9 + 0.2 * s), y: P.sun.y * (0.9 + 0.2 * s) }, seed: s * 100, under: false, lv: 0, beam: null });
+  }
   placeCache.set(map, P);
   return P;
 }

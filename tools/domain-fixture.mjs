@@ -23,7 +23,7 @@ export function onFloor(stageId, floor, species, seed = 1) {
 export function room(species, { half = 2, w = 31 } = {}) {
   const t = onFloor('dungeon', 1, species);
   const m = t.map;
-  Object.assign(m, { columns: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [] });
+  Object.assign(m, { columns: null, posts: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [] });
   m.w = w; m.h = w;
   for (const k of ['tiles', 'deco', 'explored', 'visible', 'edge']) m[k] = new Uint8Array(w * w);
   const c = w >> 1;

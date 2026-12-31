@@ -49,7 +49,7 @@ export const enemyTurnMethods = {
     const { combat } = this;
     if (combat.bound?.binders.some((b) => b.unit === e) || combat.defeated) return;
     if (e.fxLabHold || this.arena?.fxLab) return;   // 技の回想（2026-12-18。battle/fxLab.js）：見せる子は、ボタンで技を出すまで動かない。技で出てきた分身・呼ばれた子も
-    if (e.bonding || e.allyRub) return;   // 相方・エロ味方とこすり合わせている間は、動かない
+    if (e.bonding) return;   // 相方とこすり合わせている間は、動かない
     // 冒険者を吸っている最中は、何よりも先に、その場で吸い続ける（2026-12-01：前は、ほかのしくみが先に動いて離れてしまい、捕まえた次の番に拘束が解けていた）
     if (e.npcHold && this.huntAdventurer(e, boundPhase)) return;
     if (combat.kitStrikeHold(e)) { if (e.stunTurns > 0) e.stunTurns -= 1; return; }   // 看板を構えている（床が光っている）：どのしくみよりも先に、その場で（2026-12-30。battle/combatLagoon.js）

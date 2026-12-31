@@ -1,6 +1,6 @@
 // File: src/battle/permanentDebuffs.js
 // 永続デバフの台帳。「◯◯に弱い」（data/weaknesses.js・battle/weakness.js。docs/debuffs.md）と、負けの証（data/defeatMarks.js。2026-11-27）。
-//   雪辱ポイントで消す・行商ちゃんの「癖ほどき」・夢の出来事は、すべてここを通す。
+//   行商ちゃんの「癖ほどき」・夢の出来事は、すべてここを通す。
 //   ID は 'weak:<弱さのID>'（1 段 = balance.weakness.step%）・'mark:<証のID>'（1 段 = 証 1 つ）
 //
 // 各項目：{ id, kind: 'weak', weakId, label, pct, stage（step ごとの段。端数は切り上げ）, erasable }

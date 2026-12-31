@@ -491,7 +491,7 @@ const crowdOf = (c, e) => c.exp.units.filter((u) => u.kind === 'enemy' && u.hp >
 export const crowdOneeKit = {
   id: CO,
   skillHit(e, pl) {
-    if (pl.skillId === 'coCrowd' || pl.skillId === 'coHerd' || pl.skillId === 'coUlt') {
+    if (!isShade(e) && (pl.skillId === 'coCrowd' || pl.skillId === 'coHerd' || pl.skillId === 'coUlt')) {   // 人混みは、人混みを呼ばない（2026-12-31：前は、本体を倒しても、人混みの人混みが残った）
       const max = kitOf(this, CO).cloneMax ?? 4;
       const spots = this.freeTilesAround?.(heroOf(this).tx, heroOf(this).ty, 1, 1, true) ?? [];
       let n = 0;
@@ -503,6 +503,9 @@ export const crowdOneeKit = {
       if (n) { note(this, `人混みが、押しよせる（${crowdOf(this, e).length} 人）`, '#5a4060'); say(this, e, 'crowd'); }
     }
     if (pl.skillId === 'coBig') this.placeBarrier?.(e, { shape: 'cage', r: 1, hp: 3, turns: 5, label: '満員の輪' });
+  },
+  weights(e, actions) {
+    if (isShade(e)) for (const a of actions) if (a.skillId === 'coCrowd' || a.skillId === 'coBig' || a.skillId === 'coUlt') a.weight = 0;
   },
   /** 前後を人混みでふさがれる：満員（吸う量 ×packMul） */
   drainMul(e) {

@@ -2,7 +2,7 @@
 // 同じ組のファイルが、一緒に使う定数と小さな関数
 import { treeFlag } from '../skillTree.js';
 import { lineageOf } from '../../data/lineages.js';
-import { HERO_RINGS } from '../../data/heroNodes.js';
+import { HERO_RINGS, heroNodeTops } from '../../data/heroNodes.js';
 import { heroNodeOwned, heroOwnedIds, heroStars } from '../heroWeb.js';
 import { pick } from '../../core/util.js';
 
@@ -31,7 +31,8 @@ export function heroNodePick(p, run) {
   const stars = heroStars(run);
   if (stars.length) return pick(stars);
   for (let ring = HERO_RINGS.length - 1; ring > 0; ring--) {
-    const pool = HERO_RINGS[ring].filter((id) => heroNodeOwned(p, id));
+    const own = (id) => heroNodeOwned(p, id);
+    const pool = heroNodeTops(HERO_RINGS[ring].filter(own), own);
     if (pool.length) return pick(pool);
   }
   return null;

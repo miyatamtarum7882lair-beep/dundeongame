@@ -7,7 +7,7 @@ import { DEFEAT_SKILLS } from '../../data/defeatSkills.js';
 import { girlDomainOf, isDomainSkill } from '../../data/girlDomains.js';
 import { SKILL_STAGES } from '../../data/skillStages.js';
 import { isEvolved } from '../skillEvolution.js';
-import { treeFlag } from '../skillTree.js';
+import { treeFlag, webTalents } from '../skillTree.js';
 import { cuesFor } from '../skillStage.js';
 import { hitSoundOf } from '../../data/skillSounds.js';
 
@@ -81,7 +81,8 @@ export const enemyCueMethods = {
     const name = (isDomainSkill(skillId) && unit?.speciesId ? girlDomainOf(unit.speciesId).name : null) ?? DEFEAT_SKILLS[skillId]?.name ?? SKILL_STAGES[skillId]?.name ?? (isDomainSkill(skillId) ? '蜜室' : skillId);   // 蜜室の技は、その子の蜜室の名前（2026-12-30）
     const tag = unit ? this.girlHook?.('skillTag', unit, skillId) : null;   // 女の子のしくみ（見習いサキュバスの実習済み）
     const base = tag ? `${name}・${tag}` : name;
-    return unit && (isEvolved(this.p, unit.speciesId, skillId) || this.ultKai(unit, skillId)) ? `${base}・改` : base;
+    const plus = unit?.speciesId && webTalents(this.p, unit.speciesId, this.B).plus.has(skillId) ? '＋' : '';   // ウェブで強くなった技（2026-12-31）
+    return `${unit && (isEvolved(this.p, unit.speciesId, skillId) || this.ultKai(unit, skillId)) ? `${base}・改` : base}${plus}`;
   },
 
   /** ウェブの 2 周目のごほうび「必殺技・改」が開いていて、その技が必殺技か */

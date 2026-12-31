@@ -130,23 +130,24 @@ export function drawRailRow(g, G, L, S, T, row) {
   if (!list.length) return;
   const w = lerp3([255, 255, 255], [255, 214, 232], L.k), m = lerp3([204, 196, 226], [236, 176, 206], L.k * 0.8), d = lerp3([146, 137, 184], [190, 122, 164], L.k * 0.8);
   const quads = (col, each) => { g.fillStyle = col; g.beginPath(); for (const s of list) each(s, (a, b, c, e) => { g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(e.x, e.y); g.closePath(); }); g.fill(); };
-  const hOf = (s) => (s.bridge ? 24 : s.ny > 0.4 ? 23 : 30);
+  // 高さは、縁の点ごとに（南を向くほど低く）。区切りごとに決めると、向きの変わる所で段がつき、上の手すりが切れて見えた（2026-12-31）
+  const hAt = (s, p) => (s.bridge ? 24 : 30 - 7 * Math.max(0, Math.min(1, ((p.ny ?? s.ny) - 0.1) / 0.6)));
   // 土台
   quads(css(d), (s, q) => q(G(s.a.x, s.a.y, 0), G(s.b.x, s.b.y, 0), G(s.b.x, s.b.y, 5), G(s.a.x, s.a.y, 5)));
   // 手すり子（上ほど少し細い）
   quads(css(m), (s, q) => {
-    const x = (s.a.x + s.b.x) / 2, y = (s.a.y + s.b.y) / 2, h = hOf(s) - 4;
+    const x = (s.a.x + s.b.x) / 2, y = (s.a.y + s.b.y) / 2, h = (hAt(s, s.a) + hAt(s, s.b)) / 2 - 4;
     q(G(x - 2.6, y, 4), G(x + 2.6, y, 4), G(x + 1.9, y, h), G(x - 1.9, y, h));
   });
   // 上の手すり：手前の面と、上の面
   const across = (p, s, k) => [p.x + (p.nx ?? s.nx) * k, p.y + (p.ny ?? s.ny) * k];   // 点ごとの外向き（2026-12-31：区切りごとの向きだと、曲がり角で面のあいだが開いて、ギザギザに見えた）
-  quads(css(m), (s, q) => { const h = hOf(s); q(G(s.a.x, s.a.y + 3, h), G(s.b.x, s.b.y + 3, h), G(s.b.x, s.b.y + 3, h - 6), G(s.a.x, s.a.y + 3, h - 6)); });
-  quads(css(w), (s, q) => { const h = hOf(s); q(G(...across(s.a, s, -4), h), G(...across(s.b, s, -4), h), G(...across(s.b, s, 4), h), G(...across(s.a, s, 4), h)); });
+  quads(css(m), (s, q) => { const h = hAt(s, s.a), e = hAt(s, s.b); q(G(s.a.x, s.a.y + 3, h), G(s.b.x, s.b.y + 3, e), G(s.b.x, s.b.y + 3, e - 6), G(s.a.x, s.a.y + 3, h - 6)); });
+  quads(css(w), (s, q) => { const h = hAt(s, s.a), e = hAt(s, s.b); q(G(...across(s.a, s, -4), h), G(...across(s.b, s, -4), e), G(...across(s.b, s, 4), e), G(...across(s.a, s, 4), h)); });
   // 親柱：およそ 2 マスごと
   for (const s of list) {
     const every = s.bridge ? 1e9 : 132;
     if (!(Math.floor(s.at / every) !== Math.floor((s.at + s.len) / every) || (s.bridge && s.at < 1))) continue;
-    const { x, y } = s.b, h = hOf(s) + 6;
+    const { x, y } = s.b, h = hAt(s, s.b) + 6;
     const face = [G(x - 6, y + 5, 0), G(x + 6, y + 5, 0), G(x + 6, y + 5, h), G(x - 6, y + 5, h)];
     g.fillStyle = css(m); g.beginPath(); face.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill();
     const cap = [G(x - 7.5, y - 6, h), G(x + 7.5, y - 6, h), G(x + 7.5, y + 6.5, h), G(x - 7.5, y + 6.5, h)];

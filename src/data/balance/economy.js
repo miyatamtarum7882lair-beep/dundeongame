@@ -388,7 +388,6 @@ export const ECONOMY = {
     tiers: [300, 1500, 6000],                       // この量を超えるごとに、その子のオーラが濃くなる
     tierNames: ['ほんのり', 'たっぷり', 'あなたで育った子']
   },
-  // 雪辱ポイントで得た拠点の強化（永続能力）を、吸われてしまう
   // カジノのゲーム（2026-11-28。battle/casino.js・ui/casinoView.js）。繁華街の最後の階「カジノの館」の台
   //   chipGold：チップ 1 枚のお金／expChips：1 レベルで、もらえるチップ（経験値で買うほうが割が良い）／cashRate：帰るとき、チップをお金に替える割合
   //   debtMax：ツケで遊べる枚数／debtMpPerChip：ツケを残して離れたときの取り立て（我慢の最大値 × 枚数）
@@ -402,11 +401,9 @@ export const ECONOMY = {
     roulette: { maxSectors: 6, payRate: 0.9, spinSec: 4 },
     highLow: { maxRounds: 8 }
   },
-  // 負けの証（2026-11-27。data/defeatMarks.js）：織り直しの祭壇で 1 つ消す値段（雪辱ポイント）
-  defeatMarks: { eraseCost: 150 },
+  // 絶頂のとき、勇者のウェブのノードを吸われる
   rpDrain: {
     climaxChance: 0.35,     // 絶頂の始まりに、拘束している子に吸われる確率
-    defeatCount: 2,         // 吸い尽くされるとき、吸われる段数
     expPerLevel: 80         // 吸った子が得る経験値（1段ごと）
   },
   // チャームポイントに触れる：見つめ続けると一枚絵が浮かび、チャームポイントをクリックすると触れてしまう（gaze.js / charmTouchView.js）
@@ -519,7 +516,6 @@ export const ECONOMY = {
     //   目印は save.currentRun.girlClimaxTag（battle/girls/<子のID>.js が付ける）
     beamed:     { drainMul: 1.2, points: { charm: 2, tease: 1 }, withinTurns: 1 },   // 撃ち抜かれて果てる（セクシーバニーのビーム・ゼロ距離）
     countered:  { drainMul: 1.25, points: { cruel: 2, tease: 1 }, withinTurns: 1 },  // 返されて果てる（お尻お姉さんのカウンター・お仕置き）
-    allyHand:   { drainMul: 1.0, points: {} },                               // エロ味方の手で、こっそり（こっそり出しちゃお。2026-12-11）
     cornered:   { drainMul: 1.2, points: { cruel: 1, tease: 2 }, withinTurns: 1 },   // 追いつめられて果てる（お尻シーフ：壁ぎわ・行き止まり）
     cloned:     { drainMul: 1.15, points: { tease: 3 }, withinTurns: 1 }             // 分身に果てる（おひめさまの分身。寵愛のもと）
   },

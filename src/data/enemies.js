@@ -5,6 +5,7 @@ import { SUMMON_ENEMY } from './summonGirls.js';
 import { EAST_ENEMY } from './eastGirls.js';
 import { ACADEMY_ENEMY, ACADEMY_BOSS } from './academyGirls.js';
 import { LAGOON_ENEMY } from './lagoonGirls.js';
+import { FOUR_ENEMY } from './fourGirls.js';
 // File: src/data/enemies.js
 // 敵ロスター。作り直し（docs/rework-plan.md）で、いままでの 98 人は外した。
 // 新しい子は、キャラ設計書（docs/girls/<子のID>.md）を作ってから一人ずつ足す。いまはステージ 1 の 10 人（うちユニーク 2 人）と、
@@ -178,7 +179,7 @@ ENEMIES.push(
 
 // ---- 2026-12-10：出るステージの付け替え（docs/enemy-restage.md）----
 //   ステージの舞台に合わせて、子の出るステージを変えた。人数もならした（10・10・15・16・23 → 14・14・15・16・15）
-//   強さと組み合わせは考えない。マップごとの出やすさは data/terrainCast.js（迷宮・草原・繁華街）・mansionRooms.js（屋敷）・castleCast.js（城）
+//   強さと組み合わせは考えない。マップごとの出やすさは data/terrainCast.js・mansionRooms.js（屋敷）・castleCast.js（城）
 export const RESTAGE = {
   // 迷宮へ：牢獄の首輪・霧の浴場の見せなめ・崩れた書庫の失敗魔法と、棚の陰のささやき
   collarImp: 1, lickOnee: 1, dropoutMage: 1, twinAngel: 1, twinDevil: 1,
@@ -188,8 +189,13 @@ export const RESTAGE = {
   rainOnee: 3, crowdOnee: 3, pirate: 3,
   // 屋敷へ：メイドのお屋敷（メイド長の下）
   jitoMaid: 4, nekoMaid: 4,
-  // 淫魔城へ：学び舎の補習
-  shrinkWitch: 5
+  // 2026-12-31：淫魔城は、ウェブのいちばん育った子たちが来るステージになった（利用者の決定。battle/castleCall.js）。
+  //   城にしか出なかった 14 人は、それぞれに合うステージへ。城には、育てば、だれでも来る
+  queenSucc: 1, clawFiend: 1,                                               // 迷宮：地の底の女王と、その奥の大悪魔
+  squatBunny: 3, crestGal: 3,                                               // 繁華街：夜の店のバニーメイド・淫紋のギャル
+  dragonMiko: 6, shrinkWitch: 6, copyImp: 6, peachHorn: 6, violetHorn: 6,   // 東洋の町：社の竜娘・薬屋の魔女・縁日の小悪魔・宿の姉妹
+  prefect: 7, seniorWitch: 7, bully: 7,                                     // 学園：風紀委員長・上級生・いじめっ子
+  whiteSucc: 8, fallingAngel: 8                                             // 水の都：白い都の純白と、舞いおりた天使
 };
 // ---- 2026-12-10：ユニーク（特別な敵。HP・吸う量 ×1.3・倒すと雪辱ポイント・金の飾り）を、一度やめた ----
 //   UNIQUE_ON を true に戻すと、元のユニーク（wasUnique）が戻る。しくみのコード（battle/combatUnique.js など）は残してある
@@ -228,6 +234,13 @@ for (const [id, [name, attr, sourceAttrs]] of Object.entries(ACADEMY_ENEMY)) {
 for (const [id, [name, attr, sourceAttrs]] of Object.entries(LAGOON_ENEMY)) {
   const s = stage5Skills(id);
   ENEMIES.push({ id, name, attr, sourceAttrs, stage: 8, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill });
+}
+
+// ---- もとは連れて歩ける仲間だった 4 人（2026-12-31。docs/four-girls.md・data/fourGirls.js）----
+//   メイドちゃんは夢見の屋敷・ギャルちゃんは淫魔の繁華街・チャイナのおねえさんとねこちゃんは東洋の町の、ふつうの子として出る
+for (const [id, [name, attr, sourceAttrs, stage]] of Object.entries(FOUR_ENEMY)) {
+  const s = stage5Skills(id);
+  ENEMIES.push({ id, name, attr, sourceAttrs, stage, normalSkill: s.normalSkill, bindSkills: s.bindSkills, skills: s.skills, advancedSkill: null, choiceSkill: s.choiceSkill });
 }
 
 export const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

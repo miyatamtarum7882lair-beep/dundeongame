@@ -5,7 +5,7 @@
 //   霧の浴場（bath）：広い部屋に湯船（DECO.WATER の壁。見える）。部屋の床は湯気（DECO.STEAM。中にいると、2 マス先までしか見えない）
 //   崩れた書庫（library）：部屋に本棚の列（DECO.SHELF の壁。見えない）。倒れた本棚で、ところどころ通路がふさがる
 //   どれも、ほかの床がつながらなくなるなら、その部屋はやめる（牢の中だけは別）
-import { bfsDistances, centerOf } from './gridMath.js';
+import { bfsDistances, centerOf, shutsLane } from './gridMath.js';
 import { TILE, DECO } from './tiles.js';
 
 /** 床が、ぜんぶつながっているか（ignore：数えないマスの集合。閉じた牢の中など） */
@@ -42,6 +42,19 @@ export function tryRoom(w, h, tiles, deco, fn, ignore = null) {
   }
   return true;
 }
+
+/**
+ * 部屋 r のふちのマス (x, y) に、通れない物を置くと、通路の口がふさがるか（2026-12-31）
+ *   階ぜんぶのつながりは tryRoom が守る。でも、ほかから回れる通路の先は、置き物で行き止まりになっていた（厨房の調理台・お仕置き部屋の鳥籠・柱時計・城の大燭台）
+ */
+export function shutsMouth(r, w, tiles, x, y) {
+  const floor = (a, b) => tiles[b * w + a] !== TILE.WALL, out = (a, b) => a < r.x || b < r.y || a >= r.x + r.w || b >= r.y + r.h;
+  return shutsLane(floor, x, y) || [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => out(x + dx, y + dy) && floor(x + dx, y + dy)
+    && ![-1, 1].some((s) => floor(x + dx + s * dy, y + dy + s * dx) && floor(x + s * dy, y + s * dx)));   // となりから、よけて入れるなら、ふさがない
+}
+
+/** 玉座（幅 3 マス）を奥の壁ぎわに置くと、うしろの通路の口をふさぐか（2026-12-31）。ふさぐなら、席を 1 マス手前にして、玉座のうしろを歩けるようにする */
+export const mouthBehind = (r, w, tiles, cx) => r.y > 0 && [-1, 0, 1].some((d) => tiles[(r.y - 1) * w + cx + d] !== TILE.WALL);
 
 /**
  * 牢獄の区画：部屋の上の 2 行が牢（幅 2 の牢が、仕切りの壁で並ぶ）、3 行目が鉄格子。開いた牢は、格子の 1 マスが床

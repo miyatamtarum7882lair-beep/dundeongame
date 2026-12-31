@@ -116,9 +116,9 @@ export function shoreOver(g, map, T, x, y, dk, terrain) {
 }
 
 /** 一段高い床：h（面の高さ）・face（面の色）・top（ふちの光）・over（この床の上に、段差が見える） */
-const LOW = [DECO.GRAVEL, DECO.STONES, DECO.MOSS, DECO.PETALS, DECO.ROAD, DECO.SAND, DECO.GROUND];
+const LOW = [DECO.GRAVEL, DECO.STONES, DECO.MOSS, DECO.PETALS, DECO.ROAD, DECO.SAND, DECO.GROUND, DECO.GROVE];   // GROVE：竹林の土（庵の縁側の段差。2026-12-31）
 const HIGH = {
-  [DECO.PLANK]: { h: 10, face: '#4e3422', top: '#a07850', gap: true, over: new Set([...LOW, DECO.PAVE, DECO.LANE]) },
+  [DECO.PLANK]: { h: 10, face: '#4e3422', top: '#a07850', gap: true, over: new Set([...LOW, DECO.PAVE, DECO.LANE, DECO.SANDO]) },
   [DECO.EBUTAI]: { h: 12, face: '#8e2430', top: '#e0606a', gap: false, over: new Set([...LOW, DECO.PAVE, DECO.LANE, DECO.GYMFLOOR, DECO.CLASSFLOOR]) },
   [DECO.TATAMI]: { h: 4, face: '#5a4028', top: '#8a7a4a', gap: false, over: new Set([DECO.PLANK]) },
   [DECO.PAVE]: { h: 4, face: '#4c4854', top: '#a8a2ae', gap: false, over: new Set(LOW) },

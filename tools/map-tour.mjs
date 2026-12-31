@@ -12,12 +12,12 @@ import { launch } from './proof/harness.mjs';
 
 /** ステージごとのマップ：[見出し, 階, 地形]。城（brothel）は、階の番号がマップの順 */
 export const TOUR = {
-  dungeon: [['stone', 2], ['prison', 2], ['bath', 2], ['library', 2], ['boss', 5, null]],
-  meadow: [['meadow', 2], ['forest', 2], ['riverside', 2], ['flowerField', 2], ['boss', 5, null]],
-  district: [['plaza', 2], ['club', 2], ['rain', 2], ['tavern', 2], ['slum', 2], ['casino', 5, null]],
+  dungeon: [['stone', 2], ['prison', 2], ['bath', 2], ['library', 2], ['aqueduct', 2], ['fungus', 2], ['boss', 5, null]],
+  meadow: [['meadow', 2], ['forest', 2], ['riverside', 2], ['flowerField', 2], ['windmill', 2], ['ruins', 2], ['boss', 5, null]],
+  district: [['plaza', 2], ['club', 2], ['rain', 2], ['tavern', 2], ['slum', 2], ['arcade', 2], ['rooftop', 2], ['casino', 5, null]],
   mansion: [['hall', 1, null], ['bath', 2], ['shrine', 2], ['lab', 2], ['library', 2], ['garden', 2], ['greenhouse', 2], ['ballroom', 2], ['music', 2], ['chapel', 2], ['punish', 2], ['kitchen', 2], ['laundry', 2], ['portrait', 2], ['clock', 2], ['dining', 2], ['throne', 6, null]],
   brothel: [['gate', 1, null], ['servants', 2, null], ['academy', 3, null], ['greatHall', 4, null], ['gallery', 5, null], ['milkery', 6, null], ['overlook', 7, null], ['corridor', 8, null], ['mirrorHall', 9, null], ['throne', 10, null]],
-  east: [['onsen', 2], ['inn', 2], ['apothecary', 2], ['sakura', 2], ['lakeside', 2], ['pavilion', 5, null]],
+  east: [['onsen', 2], ['inn', 2], ['apothecary', 2], ['sakura', 2], ['lakeside', 2], ['pavilion', 5, null], ['bamboo', 2], ['festival', 2]],
   academy: [['classWing', 2], ['clinicLab', 2], ['gymField', 2], ['poolBeach', 2], ['canteen', 2], ['bookMusic', 2], ['dormShrine', 2], ['councilRoom', 5, null]],
   lagoon: [['lilyGarden', 2], ['floatMarket', 2], ['canalRow', 2], ['fountainCourt', 2], ['glassHouse', 2], ['boatInn', 2], ['moonPalace', 5, null]],
   base: [['camp', 0, null]]

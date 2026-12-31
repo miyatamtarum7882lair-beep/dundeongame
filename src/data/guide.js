@@ -4,6 +4,7 @@
 //   決まり：数値は balance から読む・キーは data/keys.js の名前で書く・「だ／する」の形で言い切る（mageLine が、文の終わりだけを変える）
 //     1 行は短く（2026-12-29。長いと読まれない）：見れば分かること・画面に出ることは書かない
 //     「見出し：説明」の形の行は、見出しが太くなる。仕組みを変えたら、ここも直す。テスト：tools/test-guide.mjs
+import { CASTLE_CAST_CFG } from './castleCast.js';
 import { CORRUPTION } from './corruption.js';
 import { keyName, walkKeys } from './keys.js';
 import { STAGES, FINAL_NEED } from './stages.js';
@@ -117,7 +118,8 @@ export function guideTopics(B) {
     ]),
     topic('fight', 'elite', 'エリートと、追ってくる子', [
       `オーラをまとった子は、エリート。HP が多く、特別な能力を持つ。経験値とお金は ${E.expMul} 倍。`,
-      `淫魔城は、全員がエリート。${eliteStages(B)}では、どの階にも ${B.stages.east.elite.maxPerFloor} 人までいる。`,
+      `淫魔城は、全員がエリート。ウェブの育った順に、${CASTLE_CAST_CFG.called} 人が来る（♛ の印の子）。`,
+      `${eliteStages(B)}では、どの階にも ${B.stages.east.elite.maxPerFloor} 人までいる。`,
       'いちばん経験値を吸った子は、次の階まで追ってくることがある。'
     ]),
     topic('fight', 'boss', 'ボス', [
@@ -149,7 +151,7 @@ export function guideTopics(B) {
     ]),
     topic('run', 'level', 'レベル', [
       `本来は Lv${B.battle.heroLevelMax}。吸われて下がったレベルは、敵を倒して取り戻せる。`,
-      '下がったまま終わったら、拠点の「レベルもどし薬」か僧侶ちゃんで戻せる。'
+      '下がったまま終わったら、拠点の「ちからもどし薬」か僧侶ちゃんで戻せる。'
     ]),
     topic('run', 'equip', '装備とレリック', [
       '武器と防具：床で拾う。その冒険だけ使える。',
@@ -174,7 +176,7 @@ export function guideTopics(B) {
     ]),
     topic('base', 'rp', '雪辱ポイント', [
       '負けたとき・クリアしたときにもらえる。余ったお金とレリックも換わる。',
-      '勇者のウェブは、星、外の輪、芯の順に失う。失った力とレベルは、僧侶ちゃんかレベルもどし薬で無料で戻せる。',
+      '勇者のウェブは、星、外の輪、芯の順に失う。失った力とレベルは、僧侶ちゃんかちからもどし薬で無料で戻せる。',
       '織り直しの祭壇で、女の子 1 人のウェブをはじめに戻せる。',
       '「はじめから」では、吸われない初期能力に使える。余った分は残る。'
     ]),

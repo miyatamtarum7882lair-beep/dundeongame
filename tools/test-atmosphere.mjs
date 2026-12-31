@@ -27,8 +27,8 @@ for (const [st, arc] of Object.entries(ARCS)) for (const t of arc) assert.ok(TIM
 
 // 2. どのマップにも、自分の行がある（「_」に落ちない）
 const need = {
-  dungeon: ['stone', 'prison', 'bath', 'library', 'boss'], meadow: ['meadow', 'forest', 'riverside', 'flowerField', 'boss'],
-  district: ['plaza', 'club', 'rain', 'tavern', 'slum', 'casino'], mansion: [...MANSION_ROOMS.map((r) => r.id).filter((q) => q !== 'guest'), 'throne'],
+  dungeon: ['stone', 'prison', 'bath', 'library', 'aqueduct', 'fungus', 'boss'], meadow: ['meadow', 'forest', 'riverside', 'flowerField', 'windmill', 'ruins', 'boss'],
+  district: ['plaza', 'club', 'rain', 'tavern', 'slum', 'arcade', 'rooftop', 'casino'], mansion: [...MANSION_ROOMS.map((r) => r.id).filter((q) => q !== 'guest'), 'throne'],
   brothel: [...src('data/brothelFloors.js').matchAll(/id: '(\w+)', name: '[^']+', color: '#\w+', level:/g)].map((m) => m[1]),
   east: [...EAST_TERRAINS], academy: [...ACADEMY_TERRAINS], lagoon: [...LAGOON_TERRAINS]
 };
@@ -52,12 +52,9 @@ for (const [st, maps] of Object.entries(ATMOS)) for (const [id, M] of Object.ent
 assert.deepEqual(atmosKeyOf({ stageId: 'mansion', mansionLook: 'library' }), ['mansion', 'library']);
 assert.deepEqual(atmosKeyOf({ stageId: 'brothel', castleLook: 'throne' }), ['brothel', 'throne']);
 assert.deepEqual(atmosKeyOf({ look: 'isle', stageId: 'dungeon' }), ['isle', '_']);
-// 拠点の浮島：浸食が進むほど、桃色の夜へ（明るさは、はじめと変わらず見やすいまま）
-const isle = [0, 1, 2, 3, 4].map((invasion) => atmosSpecOf({ look: 'isle', camp: { invasion } }, 1));
-assert.deepEqual(isle[0].amb, TIMES.starNight.amb);
-assert.deepEqual(isle[4].amb, ATMOS.isle._.pink.amb);
-for (let k = 1; k < 5; k++) { assert.ok(isle[k].amb[0] > isle[k - 1].amb[0] && isle[k].amb[2] < isle[k - 1].amb[2], `浸食 ${k}：桃色へ`); assert.ok(lum(isle[k].amb) >= 180); }
-assert.deepEqual(TIMES.starNight.amb, [202, 198, 232], '浸食の色を混ぜても、もとの表は変わらない');
+// 拠点の浮島：いつも、同じ星の夜
+assert.deepEqual(atmosSpecOf({ look: 'isle', camp: {} }, 1).amb, TIMES.starNight.amb);
+assert.deepEqual(TIMES.starNight.amb, [202, 198, 232], '拠点の明るさ');
 assert.equal(atmosKeyOf({ stageId: 'unknown', terrain: 'x' }), null);
 assert.equal(atmosSpecOf({ stageId: 'unknown' }, 1), null);
 const at = (floor) => atmosSpecOf({ stageId: 'meadow', terrain: 'meadow' }, floor).time;

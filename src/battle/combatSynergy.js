@@ -13,12 +13,13 @@ import { SKILL_DEFS } from '../data/skills.js';
 import { syncToughHp } from './combatElite.js';
 import { SISTERS } from '../data/lineages.js';
 import { pickLine, shuffle } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 
 const pairId = (a, b) => (a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`);
 
 export const enemySynergyMethods = {
   synergyOk(u) {
-    return Boolean(u && u.kind === 'enemy' && u.hp > 0 && u.decoyOf == null && this.exp.units.includes(u));
+    return Boolean(u && u.kind === 'enemy' && u.hp > 0 && !isCopy(u) && this.exp.units.includes(u));
   },
 
   /** いま効いている二人組：[{ a, b, combo, kinds }] */
@@ -168,7 +169,7 @@ export const enemySynergyMethods = {
   /** 敵が倒れた（gimmickOnKill から）：仇討ち・支えあい */
   synergyOnKill(enemy) {
     const S = this.B.synergy;
-    if (enemy.decoyOf != null || enemy.synRevived) return;
+    if (isCopy(enemy) || enemy.synRevived) return;   // 分身を倒しても、仇討ち・支えあいは起きない（起こされるのは、本物の子なので）
     const st = this.exp.synergy ?? (this.exp.synergy = { active: new Set(), revived: new Set() });
     for (const p of this.exp.units) {
       if (!this.synergyOk(p) || p === enemy || p.speciesId === enemy.speciesId || chebyshev(p.tx, p.ty, enemy.tx, enemy.ty) > S.range) continue;
@@ -203,7 +204,7 @@ export const enemySynergyMethods = {
     const G = this.B.girlCombo?.invite ?? { maxPerFloor: 1 };
     const enemies = shuffle(this.exp.units.filter((u) => this.synergyOk(u)), Math.random);
     const strongCap = this.exp.strongCfg?.().maxPerFloor ?? 1;
-    // 淫魔城：その地図で出てよい子だけ（地図ごとの顔ぶれ。data/castleCast.js。ほかのステージの子は、その地図のゲストだけ）
+    // 淫魔城：その地図の顔ぶれの子だけ（battle/castleCall.js）。「◯◯だけ」の特別な階も、その子たちだけ
     const cast = this.exp.castWeights;
     const ok = (m) => ENEMIES_BY_ID[m] && !ENEMIES_BY_ID[m].npcOnly && !ENEMIES_BY_ID[m].pair && !ENEMIES_BY_ID[m].twin && !ENEMIES_BY_ID[m].boss && (!cast || (cast[m] ?? 0) > 0);
     let groups = 0;

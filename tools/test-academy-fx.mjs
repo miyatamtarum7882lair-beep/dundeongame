@@ -1,5 +1,5 @@
 // File: tools/test-academy-fx.mjs
-// 2026-12-19：サキュバス学園の子の HUD の演出（ui/academyFx.js と、その下の 23 こ）
+// 2026-12-19：サキュバス学園の子の HUD の演出（ui/academyFx.js と、その下の 19 こ）
 //   ・どの局面でも、描ける（node には canvas が無いので、何もしない偽の 2D で）
 //   ・始まったら動いていて、札が出る。終わったら（off・clear）、しばらくして、かならず消える
 //   ・オーブの伸び縮み・管の揺れは、いつも ふつうの数（NaN・無限にならない）。何も無いときは 1・0
@@ -99,11 +99,6 @@ const SCRIPTS = {
     mid: [{ phase: 'grind', left: 1 }, { phase: 'drop', sit: true, again: true, left: 2 }, { phase: 'grind' }],
     end: [{ phase: 'off' }]
   },
-  lickUp: {
-    start: [{ phase: 'on', stage: 1 }, { phase: 'lick', stage: 1, lost: 30 }],
-    mid: [{ phase: 'lick', stage: 1 }, { phase: 'stage', stage: 2 }, { phase: 'lick', stage: 2 }, { phase: 'wait' }, { phase: 'tilt' }, { phase: 'lick', stage: 3 }],
-    end: [{ phase: 'off' }]
-  },
   candy: {
     start: [{ phase: 'in', left: 4 }],
     mid: [{ phase: 'roll', side: 1, n: 1, left: 3 }, { phase: 'roll', side: -1, n: 2, left: 2 }, { phase: 'tease' }, { phase: 'in', left: 4, extend: true }, { phase: 'roll', side: 1, n: 3 }],
@@ -120,11 +115,6 @@ const SCRIPTS = {
     end: [{ phase: 'off' }]
   },
   // ---- 3 回目の 6 人 ----
-  fanService: {
-    start: [{ phase: 'on', oshi: 0, max: 5, color: '#ff8fc0' }],
-    mid: [{ phase: 'fan', kind: 'heart', oshi: 1, max: 5 }, { phase: 'fan', kind: 'beckon', oshi: 2, max: 5 }, { phase: 'fan', kind: 'point', oshi: 3, max: 5 }, { phase: 'oshi', oshi: 5, max: 5 }, { phase: 'fan', kind: 'beckon', oshi: 5, max: 5, rows: 2 }, { phase: 'cool', oshi: 4, max: 5 }, { phase: 'wink' }],
-    end: [{ phase: 'off' }]
-  },
   bustPress: {
     start: [{ phase: 'on', stage: 0, max: 3, color: '#ff5f8f' }],
     mid: [{ phase: 'stage', stage: 1, max: 3 }, { phase: 'stage', stage: 2, max: 3 }, { phase: 'tease' }, { phase: 'stage', stage: 3, max: 3, final: true, nodes: 1 }],
@@ -145,11 +135,6 @@ const SCRIPTS = {
     mid: [{ phase: 'sync', k: 0.5 }, { phase: 'synced', left: 6 }, { phase: 'beat', lost: 30, left: 5 }, { phase: 'drift', k: 0.5 }, { phase: 'back', synced: true }, { phase: 'beat', lost: 30, left: 4 }, { phase: 'hide' }],
     end: [{ phase: 'off' }]
   },
-  stringPull: {
-    start: [{ phase: 'pinch', left: 8, fat: 1 }],
-    mid: [{ phase: 'stretch', k: 0.5, fat: 1.2 }, { phase: 'slurp', len: 14, n: 1, lost: 30 }, { phase: 'stretch', k: 0.5 }, { phase: 'slurp', len: 18, n: 2, longer: true, fat: 2 }, { phase: 'shh' }, { phase: 'stretch', k: 1 }],
-    end: [{ phase: 'snap', k: 1 }, { phase: 'off', why: 'snap' }]
-  },
   // 4 回目（2026-12-19）
   scale: {
     start: [{ phase: 'on', heavy: 'even', tilt: 0, n: 0, max: 3, tight: 0, color: '#ff8fc0' }],
@@ -160,11 +145,6 @@ const SCRIPTS = {
     start: [{ phase: 'add', hearts: 1, max: 4, gained: 1, left: 6, color: '#ff8fc8' }],
     mid: [{ phase: 'add', hearts: 2, max: 4, gained: 1, left: 6 }, { phase: 'tick', hearts: 2, max: 4, left: 5 }, { phase: 'add', hearts: 4, max: 4, gained: 2, left: 6 }, { phase: 'tease' }],
     end: [{ phase: 'burst', hearts: 4 }, { phase: 'off', why: 'burst' }]
-  },
-  bosom: {
-    start: [{ phase: 'on', left: 6, melt: 0, max: 3, color: '#ff8fb0' }],
-    mid: [{ phase: 'warm', left: 5, melt: 0 }, { phase: 'melt', melt: 1, max: 3, made: 1, left: 4 }, { phase: 'melt', melt: 3, max: 3, made: 2, left: 2 }, { phase: 'stop', why: 'done', keep: 8, melt: 3 }, { phase: 'keep', keep: 7, melt: 3 }, { phase: 'close' }, { phase: 'on', left: 6, melt: 3, max: 3 }, { phase: 'harvest', melt: 3 }],
-    end: [{ phase: 'off', why: 'harvest' }]
   },
   thighClamp: {
     start: [{ phase: 'on', left: 8, n: 0, stage: 1, mul: 1, color: '#ff8fb8' }],
@@ -311,18 +291,16 @@ const draws = (fx) => {
   return texts;
 };
 
-// ---- 管に付く演出（お手々・舐めあげ）も、管が揺れていても、札が出る ----
+// ---- 管に付く演出（お手々）も、管が揺れていても、札が出る ----
 {
   const fx = new AcademyFx();
   fx.event({ key: 'hipSway', phase: 'on', left: 4 });
   fx.event({ key: 'hipSway', phase: 'swing', side: 1 });
   fx.event({ key: 'heartHands', phase: 'on', left: 6 });
-  fx.event({ key: 'lickUp', phase: 'lick', stage: 2 });
   after(fx, 0.2);
   assert.ok(Math.abs(fx.tubeSwing()) > 0.01);
   const texts = draws(fx);
   assert.ok(texts.some((s) => s.includes('お手々')), `お手々の札が出る（${texts.join('／')}）`);
-  assert.ok(texts.some((s) => s.includes('舐めあげ（速さ 2）')), `舐めあげの札が出る（${texts.join('／')}）`);
   assert.equal(texts.filter((s) => s.includes('お手々')).length, 1, '札は、1 回だけ描く');
 }
 
@@ -451,31 +429,6 @@ const A2 = { ...A, exp: { x: 66, y: 580 }, fall: { hearts: [0, 1, 2, 3, 4].map((
 const draws2 = (fx) => { const texts = []; const g = fakeG(); g.fillText = (t) => { texts.push(String(t)); }; fx.drawBack(g, A2); fx.drawOverLevel(g, A2); fx.draw(g, A2); return texts; };
 const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(1 / 30); draws2(fx); } };
 
-// ---- ファンサ：ハートが、手のひらへ届く。ガチ恋の手招きは 2 列。札に星。オーブは動かさない ----
-{
-  const fx = new AcademyFx();
-  fx.event({ key: 'fanService', phase: 'on', oshi: 0, max: 5 });
-  after2(fx, 0.5);
-  fx.event({ key: 'fanService', phase: 'fan', kind: 'heart', oshi: 3, max: 5 });
-  const one = fx.fx.fanService.fly.length;
-  assert.ok(one >= 5, `ファンサで、ハートが流れる（${one}）`);
-  assert.ok(draws2(fx).some((t) => t.includes('推し度 ★★★☆☆')), '札に、推し度の星');
-  for (let i = 0; i < 75; i++) { fx.update(1 / 30); draws2(fx); assert.deepEqual(fx.squash('level'), ONE); assert.deepEqual(fx.squash('web'), ONE); }
-  assert.equal(fx.fx.fanService.got, one, 'ハートは、ぜんぶ、手のひらへ届く');
-  assert.equal(fx.fx.fanService.fly.length, 0);
-  fx.event({ key: 'fanService', phase: 'fan', kind: 'beckon', oshi: 5, max: 5, rows: 2 });
-  assert.ok(fx.fx.fanService.fly.length >= one * 2, 'ガチ恋の手招きは、ハートが 2 列');
-  assert.ok(draws2(fx).some((t) => t.includes('ガチ恋')), '札が「ガチ恋」に');
-  // 断られて固まる：始まっていなくても見えて、ひとりでに消える。札は出ない
-  const w = new AcademyFx();
-  w.event({ key: 'fanService', phase: 'wink' });
-  after2(w, 0.4);
-  assert.equal(w.active(), true);
-  assert.deepEqual(w.labelKeys(), []);
-  after2(w, 4);
-  assert.equal(w.active(), false, '固まった手は、ひとりでに消える');
-}
-
 // ---- 乳圧（2026-12-20：管をはさんで、こする）：段が進むほど、強くこする。段ごとに、ハートが、管をのぼる。オーブは、つぶれない ----
 {
   const fx = new AcademyFx();
@@ -594,42 +547,6 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   fx.draw(g, { ...A, tube: null, join: null });
 }
 
-// ---- 糸引き：のばすほど、糸がのびる。すすったら、長さが札に出て、つまみなおす。管が揺れていても、札は出る ----
-{
-  const fx = new AcademyFx();
-  const S = fx.fx.stringPull;
-  fx.event({ key: 'stringPull', phase: 'pinch', left: 8, fat: 1 });
-  after2(fx, 1);
-  const a = S.shown;
-  fx.event({ key: 'stringPull', phase: 'stretch', k: 0.5 });
-  after2(fx, 2.5);
-  const b = S.shown;
-  assert.ok(a < 0.2 && b > a + 0.3, `のばすと、のびる（${a.toFixed(2)} → ${b.toFixed(2)}）`);
-  fx.event({ key: 'stringPull', phase: 'slurp', len: 14, n: 1, lost: 30, left: 6 });
-  after2(fx, 0.4);
-  assert.ok(S.slurp > 0, 'すすっている');
-  after2(fx, 2);
-  assert.equal(S.slurp, 0);
-  assert.ok(S.shown < 0.3, 'すすったあと、つまみなおす（糸は短い）');
-  assert.ok(draws2(fx).some((t) => t.includes('糸引き（あと 6）・14cm')), '札に、糸の長さ');
-  fx.event({ key: 'stringPull', phase: 'slurp', len: 18, n: 2, longer: true });
-  after2(fx, 1.2);
-  assert.ok(draws2(fx).some((t) => t.includes('前回より長い')), '3 本目からは「前回より長い♡」');
-  for (let i = 0; i < 30; i++) { assert.deepEqual(fx.squash('level'), ONE); assert.deepEqual(fx.squash('web'), ONE); fx.update(1 / 30); }
-  // 管が揺れていても、札は出る
-  fx.event({ key: 'hipSway', phase: 'on', left: 4 });
-  fx.event({ key: 'hipSway', phase: 'swing', side: 1 });
-  for (let i = 0; i < 6; i++) fx.update(1 / 30);
-  assert.ok(Math.abs(fx.tubeSwing()) > 0.01);
-  assert.ok(draws2(fx).some((t) => t.includes('糸引き')), '管が揺れていても、糸引きの札が出る');
-  // 切れる：ひとりでに消える
-  fx.event({ key: 'stringPull', phase: 'snap', k: 1 });
-  fx.event({ key: 'stringPull', phase: 'off', why: 'snap' });
-  fx.event({ key: 'hipSway', phase: 'off' });
-  after2(fx, 6);
-  assert.equal(fx.active(), false, '切れたら、消える');
-}
-
 // =====================================================================
 // 4 回目の 5 人（2026-12-19）
 // =====================================================================
@@ -717,44 +634,6 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   fx.event({ clear: true });
 }
 
-// ---- 懐のぬくもり（2026-12-20：胸と衣の演出は消した）：オーブは動かさない。溶けるたびに、青い粒と、お守りのハート。出ても、札とハートは残る ----
-{
-  const fx = new AcademyFx();
-  const Bf = fx.fx.bosom;
-  fx.event({ key: 'bosom', phase: 'on', left: 6, melt: 0, max: 3 });
-  after2(fx, 1.2);
-  assert.deepEqual(fx.squash('web'), ONE, 'ウェブのオーブは、動かさない');
-  assert.deepEqual(fx.squash('level'), ONE, 'レベルのオーブは、さわらない');
-  assert.ok(draws2(fx).some((t) => t.includes('懐のぬくもり（あと 6）・溶け 0/3')));
-  fx.event({ key: 'bosom', phase: 'melt', melt: 1, max: 3, made: 1, left: 4 });
-  assert.ok(Bf.flows.length >= 4, '溶けたノードが、枝管を流れる');
-  after2(fx, 1.2);
-  assert.equal(Bf.flows.length, 0, '流れは、管へ届いて消える');
-  assert.equal(Bf.lit.filter((v) => v > 0.9).length, 1, 'お守りのハートが、1 つ灯る');
-  fx.event({ key: 'bosom', phase: 'melt', melt: 3, max: 3, made: 2, left: 2 });
-  after2(fx, 1.2);
-  assert.equal(Bf.lit.filter((v) => v > 0.9).length, 3);
-  // 懐から出る：札とハートは残る
-  fx.event({ key: 'bosom', phase: 'stop', why: 'done', keep: 8, melt: 3 });
-  after2(fx, 2);
-  assert.deepEqual(fx.labelKeys(), ['bosom'], '出ても、溶けたぶんの札は残る');
-  assert.equal(Bf.lit.filter((v) => v > 0.9).length, 3, 'お守りのハートも、残る');
-  fx.event({ key: 'bosom', phase: 'keep', keep: 5, melt: 3 });
-  assert.ok(draws2(fx).some((t) => t.includes('ぬくもりの残り（あと 5）・溶け 3')));
-  // 果てた：管の先から、彼女のほうへ
-  fx.event({ key: 'bosom', phase: 'harvest', melt: 3 });
-  assert.ok(Bf.bits.length >= 10 && Bf.bits.list.some((b) => b.kind === 'dot'), '収穫：青い粒とハート');
-  fx.event({ key: 'bosom', phase: 'off', why: 'harvest' });
-  assert.deepEqual(fx.labelKeys(), []);
-  after2(fx, 4);
-  assert.equal(fx.active(), false);
-  // 誘いを断る：何も出さない
-  fx.event({ key: 'bosom', phase: 'close' });
-  after2(fx, 0.4);
-  assert.equal(fx.active(), false);
-  assert.deepEqual(fx.squash('web'), ONE);
-}
-
 // ---- 太もも挟み：オーブは動かさない。きゅっ、で、管の中を、泡が押し上がる。管が揺れていても、札は出る。札に、上乗せ ----
 {
   const fx = new AcademyFx();
@@ -836,7 +715,7 @@ const after2 = (fx, sec) => { for (let t = 0; t < sec; t += 1 / 30) { fx.update(
   assert.equal(fx.active(), false);
 }
 
-// ---- 23 こ いっぺんに出ても、描けて、札は 決まった順 ----
+// ---- 19 こ いっぺんに出ても、描けて、札は 決まった順 ----
 {
   const fx = new AcademyFx();
   for (const key of ACADEMY_FX_KEYS) for (const ev of [...SCRIPTS[key].start, ...SCRIPTS[key].mid.slice(0, 2)]) fx.event({ key, ...ev });

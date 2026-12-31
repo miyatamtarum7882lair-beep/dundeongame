@@ -11,6 +11,7 @@ import { treeFlag } from './skillTree.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
 import { TILE } from '../dungeon/tiles.js';
 import { pickLine } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 
 // 専用の音があるスキル（SE の ID は hs_<ID>。data/seTable.js）。武器の攻撃技は、振る音・矢の音をそれぞれの技が鳴らす
 const HERO_SKILL_SE = new Set(['vault', 'backstep', 'sprint', 'swap', 'stealth', 'blink', 'heal', 'coolSplash', 'mikiri', 'steadfast', 'barrier', 'flash', 'seal', 'thunder', 'seiken', 'hakkei']);
@@ -32,7 +33,7 @@ export const skillMethods = {
 
   /** いまのレベルでのスキルの数値（balance.runSkills.active ＋ levels） */
   skillA(id) {
-    return skillParams(this.B, id, this.skillLevel(id), manaCostMul(this.save, this.B, id, this.exp?.turnCount ?? 0));
+    return skillParams(this.B, id, this.skillLevel(id), manaCostMul(this.save, this.B, id, this.exp?.turnCount ?? 0), this.hs.maxMana);
   },
 
   /** 主人公のターンの終わり（magicTick から）：静かな呼吸・封印の残り */
@@ -222,8 +223,8 @@ export const skillMethods = {
   },
 
   /** 主人公が、向いているほう（dx, dy を渡せば、そのほう）へ、手を振る。前は、どこを向いていても横の絵だった（2026-12-26） */
-  swingPose(dx = this.exp.hero.dir.dx, dy = this.exp.hero.dir.dy) {
-    this.emit('anim', { unit: this.exp.hero, tag: attackTag(dx, dy) });
+  swingPose(dx = this.exp.hero.dir.dx, dy = this.exp.hero.dir.dy, out = this.swingTimes().out) {
+    this.emit('anim', { unit: this.exp.hero, tag: attackTag(dx, dy), swing: out });
   },
 
   /**
@@ -276,7 +277,7 @@ export const skillMethods = {
     if (chain > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n: chain, w: this.hitWeight(u, dmg) } });
     const was = u.hp;
     u.hp = Math.max(0, u.hp - dmg);
-    if (was > u.hp && u.decoyOf == null) this.skillTargets?.add(u);
+    if (was > u.hp && !isCopy(u)) this.skillTargets?.add(u);
     this.onEnemyDamaged(u, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds?.interrupt?.(u);
     const b = this.body(u);

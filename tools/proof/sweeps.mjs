@@ -19,7 +19,7 @@ const SLIME = ['glassSaint', 'shrinkWitch'];
 // 遠くからの技（data/girlShots.js の SHOTS）
 const SHOOT = ['thiefChan', 'pinkBreathImp', 'kissmarkCheer', 'fanserviceIdol', 'peonyFox', 'dragonMiko'];
 // ターンで動く技（女の子が、自分の番に使う）
-const TURN = ['sweetOnee', 'nekoMaid', 'headMaid', 'pressChemist', 'pafuMaid', 'cleavageWitch', 'bustPresident', 'hipDropNurse', 'hipSwayDancer', 'hornNun'];
+const TURN = ['sweetOnee', 'nekoMaid', 'headMaid', 'pressChemist', 'pafuMaid', 'cleavageWitch', 'bustPresident', 'hipDropNurse', 'hipSwayDancer', 'hornNun', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly'];   // 後ろの 4 人は、2026-12-31 に敵になった子（docs/four-girls.md）
 
 export const SWEEPS = [
   { id: 'control', title: '主人公ひとり（くらべる元）', setup: alone },

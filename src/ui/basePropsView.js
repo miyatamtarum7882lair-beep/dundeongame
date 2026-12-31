@@ -1,6 +1,6 @@
 // File: src/ui/basePropsView.js
 // 拠点マップの置き物（dungeon/baseMap.js）の見た目。dungeonView が、キャラと同じ奥行きの順で呼ぶ（ワールド座標）。
-//   扉（ステージ）・武器の棚・雪辱の祭壇・レベルもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。立ち姿の台座
+//   扉（ステージ）・武器の棚・雪辱の祭壇・ちからもどし薬・姿見・本棚・回想の水晶・オルゴール・立て札・帰り道。立ち姿の台座
 import { STAGES_BY_ID, stageUnlocked } from '../data/stages.js';
 
 function glow(g, x, y, r, color, a) {
@@ -521,17 +521,6 @@ const DRAW = {
     g.fillRect(x + 19, y - 80, 5, 78);
     box(g, x - 28, y - 76, 56, 40, '#a8784a', '#6a4428', 3);
     for (const [dx, dy, c] of [[-20, -70, '#fff4e0'], [-4, -68, '#ffc6e2'], [10, -71, '#f0f6ff']]) { g.fillStyle = c; g.fillRect(x + dx, y + dy, 12, 16); }
-  },
-  // エロ味方の家具（2026-12-11。遠近を切ったときの絵）
-  allyNook(g, x, y, t) {
-    glow(g, x, y - 26, 40, '#ff9fd0', 0.2 + 0.06 * Math.sin(t * 1.5));
-    shadow(g, x, y, 24);
-    box(g, x - 22, y - 28, 44, 24, '#3a2440', '#ff9fd0', 6);
-    g.fillStyle = '#ff6fae';
-    g.font = 'bold 16px sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('♥', x, y - 40);
   },
   exitPath(g, x, y, t) {
     glow(g, x, y - 30, 40, '#ffffff', 0.18 + 0.08 * Math.sin(t * 2));

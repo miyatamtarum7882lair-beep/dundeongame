@@ -54,6 +54,39 @@ function setup() {
   t.exp.refresh();
   assert.equal(t.c.gearMoveCheck(1, 0), 'wait', '遠ざかる向きへは行けない（リードに引かれて止まる）');
   assert.equal(t.c.gearMoveCheck(-1, 0), null, '近づく向きへは行ける');
+  assert.equal(t.c.gearCount('collarLeash'), 1, '付いたまま');
+}
+// ---- リードを持った子は、付いてくる（2026-12-31：高台から降りない子が付けると、どこへも行けなくなっていた） ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('tamer', t.hero.tx, t.hero.ty + 1, 30);
+  Object.assign(e, { perch: true, sniper: true, noticed: false });
+  t.c.gearPut(e, 'collarLeash');
+  assert.ok(!e.perch && !e.sniper && e.noticed && e.lured, '高台の子も、降りて付いてくる');
+  e.moveTo(t.hero.tx - 5, t.hero.ty);
+  t.exp.refresh();
+  Object.assign(e, { noticed: false, lured: false });
+  t.exp.travel = { tx: t.hero.tx + 4, ty: t.hero.ty };
+  assert.equal(t.c.gearMoveCheck(1, 0), 'wait');
+  assert.equal(t.exp.travel, null, 'クリックで歩いている途中なら、そこで止まる');
+  assert.ok(e.noticed && e.lured, 'リードが張ると、気づいて寄ってくる');
+  for (let i = 0; i < 6; i++) t.exp.stepToward(e);
+  assert.ok(Math.abs(e.tx - t.hero.tx) < 5, '寄ってこられる');
+  assert.equal(t.c.gearMoveCheck(1, 0), null, '寄ってきたら、また歩ける');
+}
+// ---- 運ばれて遠く離れた・来られない所にいる：リードは、手から離れる ----
+{
+  const t = setup();
+  const e = t.exp.spawnEnemy('tamer', t.hero.tx, t.hero.ty + 1, 30);
+  t.c.gearPut(e, 'collarLeash');
+  e.tx = t.hero.tx - B.forcedGear.leashSlip - 1;
+  assert.equal(t.c.gearMoveCheck(1, 0), null, '遠くからは、止められない');
+  assert.equal(t.c.gearCount('collarLeash'), 0, '首輪も外れる');
+  e.tx = t.hero.tx - 5; e.ty = t.hero.ty;
+  t.c.gearPut(e, 'collarLeash');
+  t.exp.heroDist[e.ty * t.exp.map.w + e.tx] = -1;   // 歩ける道が無い
+  assert.equal(t.c.gearMoveCheck(1, 0), null, '来られない子のリードは、張らない');
+  assert.equal(t.c.gearCount('collarLeash'), 0);
 }
 // ---- 太もものガーター：足がもつれる／金の足輪：鈴が鳴る ----
 {

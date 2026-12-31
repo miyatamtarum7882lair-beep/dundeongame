@@ -3,13 +3,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { COMPANIONS } from '../src/data/companions.js';
-import { LEWD_ALLIES } from '../src/data/lewdAllies.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { DRAWN_HAND, MIRRORED, handOf, mirrorFrames } from '../src/data/handSide.js';
 
 // 1. 表：いる子だけ・反転するのは、片手だけを使う子
 const ids = Object.keys(DRAWN_HAND);
-for (const id of ids) assert.ok(ENEMIES_BY_ID[id] || COMPANIONS[id] || LEWD_ALLIES[id] || id === 'gyousyoumaid', `${id}：いない子`);
+for (const id of ids) assert.ok(ENEMIES_BY_ID[id] || COMPANIONS[id] || id === 'gyousyoumaid', `${id}：いない子`);
 for (const id of MIRRORED) assert.ok(DRAWN_HAND[id], `${id}：片手を使う子ではない`);
 
 // 2. ステージごとに、左と右の数の差は 1 人まで。全体でも、ほぼ半分ずつ
@@ -32,7 +31,7 @@ for (const f of files) {
   if (!m) continue;
   sheets++;
   const has = (t) => { const r = tags[t]; return r && Array.from({ length: r.to - r.from + 1 }, (_, i) => m.has(r.from + i)); };
-  for (const t of Object.keys(tags)) assert.ok(has(t).every((v) => v === !/_side$|_diag|^flee$/.test(t)), `${sheetId} ${t}：1 つの動きの中で、反転が混ざらない・横と斜めは反転しない`);
+  for (const t of Object.keys(tags)) assert.ok(has(t).every((v) => v === !/_side$|_diag|^flee$|^skinship$/.test(t)), `${sheetId} ${t}：1 つの動きの中で、反転が混ざらない・横と斜めは反転しない`);
   assert.ok([...m].every((n) => n < frameCount), sheetId);
 }
 assert.ok(sheets >= MIRRORED.size, `反転する子の絵がある（${sheets} 枚）`);

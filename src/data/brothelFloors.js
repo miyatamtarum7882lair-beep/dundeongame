@@ -20,9 +20,9 @@
 //     vip         結界を張る強敵が「城の重臣」（エリート）になる
 //     grandMirror 大広間の真ん中の大きな姿見
 //     greeters    お出迎えの列の人数
-//     favor       よく出る子（×3）。ふつうは使わない：地図ごとの顔ぶれは data/castleCast.js
+//     favor       よく出る子（×3）。ふつうは使わない：地図ごとの顔ぶれは battle/castleCall.js
 //     数値は仮
-import { CASTLE_CAST } from './castleCast.js';
+import { CASTLE_PLACES } from './castleCast.js';
 /** 第 1 階層：城門前（庭）。1 枚。城を外から見上げる。奥の城門（上り階段）から、城の中へ */
 export const BROTHEL_LOBBY = {
   id: 'gate', name: '城門前', color: '#9fe39f', level: 'single', tier: 1,
@@ -99,8 +99,8 @@ export const BROTHEL_THRONE = {
 export const CASTLE_FLOOR_ORDER = [BROTHEL_LOBBY, ...BROTHEL_FLOORS, BROTHEL_THRONE];
 // 上の階は、ひとつ前（下の階）の間取りを写す（dungeon/generate.js。2026-12-05 作り直し 2）
 CASTLE_FLOOR_ORDER.forEach((V, i) => { if (V.level === 'upper') V.below = CASTLE_FLOOR_ORDER[i - 1]; });
-// 地図ごとの顔ぶれ（data/castleCast.js）：敵の数の上のせ
-CASTLE_FLOOR_ORDER.forEach((V) => { V.enemyAdd ??= CASTLE_CAST[V.id]?.enemyAdd ?? 0; });
+// 敵の数の上のせ（data/castleCast.js）
+CASTLE_FLOOR_ORDER.forEach((V) => { V.enemyAdd ??= CASTLE_PLACES[V.id]?.enemyAdd ?? 0; });
 
 /** 階層（塔の断面図・階の名前） */
 export const CASTLE_TIERS = [

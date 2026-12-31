@@ -47,6 +47,8 @@ const DUNGEON = {
   prison: { cope: cope('#6e6880', { joint: 3, h: 8 }), stair: stoneStair('#6c667c', { worn: true }), ladder: IRON_LADDER },
   bath: { deck: { kind: 'tile', c: ['#e6cedb', '#f0dce6', '#dcc0cf'], line: '#b08a9c' }, cope: cope('#f0dce8', { line: '#e8a0c4' }), stair: { kind: 'tile', tread: '#e8d2de', riser: '#b890a8', nose: '#fff4fa' } },
   library: { deck: { kind: 'wood', c: ['#8a6038', '#7a5230', '#96683e'], line: '#3a2212' }, cope: cope('#9a6c42', { joint: 1, line: '#d9a860' }), stair: woodStair('#a87848') },
+  aqueduct: { deck: { kind: 'tile', c: ['#5a6e7a', '#647a86', '#50636e'], line: '#24323a' }, cope: cope('#9fb6be'), trimTo: '#2f434d', stair: stoneStair('#8097a0', { worn: true }) },   // 2026-12-31
+  fungus: { face: rubble('#6b6052', { moss: '#4c7a68' }), cope: cope('#978872', { joint: 0 }), stair: stoneStair('#85786a', { worn: true }) },
   boss: { cope: cope('#a48fcc', { line: '#d9b45a' }), stair: stoneStair('#9886ba', carpet('#a02a5e')) },
 };
 /** 2 階の回廊の床と手すりの台（桃色の大理石） */
@@ -57,6 +59,9 @@ const MEADOW = {
   meadow: { cope: { grass: ['#5fa648', '#3f7e36', '#86cc5c'], out: 2, band: 9 }, stair: { kind: 'log', tread: '#9a7a50', riser: '#5e4226', nose: '#c8a070' } },
   forest: { cope: { grass: ['#3f7a46', '#28552f', '#6aa35e'], out: 2, band: 9, leaf: '#b0803a' }, stair: { kind: 'log', tread: '#6e5a3e', riser: '#46331f', nose: '#a08058' } },
   riverside: { cope: { grass: ['#5c9a58', '#386c40', '#8cc67e'], out: 2, band: 9 }, stair: stoneStair('#8f949e', { worn: true }) },
+  // 風車の丘＝野の石を積んだ石垣／苔むした遺跡＝苔のついた切り石（2026-12-31）
+  windmill: { face: rubble('#a39679', { moss: '#7f9a4e' }), cope: { grass: ['#86a844', '#5c7a30', '#c4d470'], out: 2, band: 9, h: 0 }, stair: stoneStair('#b0a48c', { worn: true }) },
+  ruins: { face: ashlar('#8b9286', { moss: '#5f8a4a' }), cope: { grass: ['#5c9a58', '#386c40', '#8cc67e'], out: 2, band: 9, h: 0 }, stair: stoneStair('#a2a898', { worn: true }) },
   flowerField: { cope: { grass: ['#6aa84c', '#41803a', '#9ad068'], out: 2, band: 9, flower: ['#ff9cc8', '#ffe08a', '#ffffff'] }, stair: { kind: 'log', tread: '#b08e62', riser: '#74532f', nose: '#dcb888' } },
 };
 
@@ -64,6 +69,8 @@ const MEADOW = {
 const NEON_PINK = ['#ff7ad0', 'rgba(255,90,190,0.42)'], NEON_BLUE = ['#7ad8ff', 'rgba(90,180,255,0.40)'];
 const DISTRICT = {
   plaza: { face: ashlar('#6e6684'), cope: cope('#a49cbc'), stair: stoneStair('#9a94b0') },
+  arcade: { section: '#6f6478', face: ashlar('#7a6e88'), cope: cope('#b4a8c4'), stair: stoneStair('#a89cb8') },   // アーケード通り（2026-12-31）
+  rooftop: { section: '#5c5a6e', face: concrete('#565a72', { neon: NEON_BLUE }), cope: cope('#8c92ac', { joint: 1, line: '#7ad8ff', glow: 'rgba(90,180,255,0.35)' }), stair: metalStair('#6a7090', { glow: '#7ad8ff' }), ladder: IRON_LADDER },   // 屋上のネオン（2026-12-31）
   rain: { face: concrete('#54566a', { neon: NEON_BLUE }), cope: cope('#84889e', { joint: 1 }), stair: stoneStair('#7c8096', { nose: '#e8d860', safety: true }) },
   slum: { deck: { kind: 'wood', c: ['#6e5444', '#7d6150', '#644a3a'], line: '#2c1c14' }, face: brick('#7a5248', { ivy: 0 }), cope: cope('#8a8074', { joint: 3 }), stair: metalStair('#8a6450') },
   club: { deck: { kind: 'tile', c: ['#3c2a58', '#46326a', '#342450'], line: '#1a0e2a' }, face: iron('#4a3e5e', { neon: NEON_PINK, pipe: '#6a5a86', glow: 'rgb(255,110,210)' }), cope: cope('#6e5e8e', { joint: 1, line: '#ff7ad0', glow: 'rgba(255,90,190,0.35)' }), stair: metalStair('#5e5278', { glow: '#ff7ad0' }), ladder: IRON_LADDER },
@@ -74,6 +81,8 @@ const DISTRICT = {
   apothecary: { section: '#5f4d3b', deck: { kind: 'wood', c: ['#8a6a48', '#967452', '#7c5e3e'], line: '#33200f' }, face: wood('#5e4430'), cope: cope('#8c6a4a', { joint: 1 }), stair: woodStair('#8a6a48') },
   sakura: { section: '#65574a', face: rubble('#7e7a78', { moss: '130,160,90' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
   lakeside: { section: '#6d5b46', deck: { kind: 'wood', c: ['#b89468', '#c4a076', '#a8855a'], line: '#5a3e24' }, face: wood('#8a6a4a'), cope: cope('#b89468', { joint: 1 }), stair: woodStair('#b08c60') },
+  bamboo: { section: '#2f4a30', face: rubble('#6e7468', { moss: '110,160,84' }), cope: cope('#98a08c', { joint: 3 }), stair: stoneStair('#90988a', { worn: true }) },   // 竹林の小道（2026-12-31）
+  festival: { section: '#3a3230', face: rubble('#7e7a78', { moss: '110,140,84' }), cope: cope('#a8a49e', { joint: 3 }), stair: stoneStair('#a09c96', { worn: true }) },
   pavilion: { section: '#5e5249', face: rubble('#7a767e'), cope: cope('#a49ea8', { joint: 3 }), stair: stoneStair('#a09aa4') },
   // サキュバス学園（2026-12-28）
   classWing: { section: '#75695a', deck: { kind: 'wood', c: ['#b8946a', '#c4a078', '#aa865c'], line: '#5e4228' }, face: panel('#a88a68', { panel: '#94785a', heart: false, gold: '#e0c090' }), cope: cope('#d8c4a4', { joint: 1 }), stair: woodStair('#c4a478') },
@@ -134,7 +143,7 @@ export function sectionOf(st) {
   if (s) return s;
   if (st.section) { s = { id: st.id, kind: 'solid', base: st.section, line: light(st.section, 0.3), deep: true }; sections.set(st, s); return s; }   // 学園（2026-12-31）：漆喰とコンクリートの中のつまった壁。石やれんがの積み方は見せない
   const c = dark(st.face?.stones?.[0] ?? st.face?.base ?? st.cope?.front ?? '#5c4b78', 0.12);
-  s = { id: st.id, kind: MASONRY.has(st.face?.kind) ? 'rubble' : 'brick', stones: stones(c, 0.11), mortar: dark(c, 0.6), line: light(c, 0.34) };
+  s = { id: st.id, kind: MASONRY.has(st.face?.kind) && !st.shelves ? 'rubble' : 'brick', stones: stones(c, 0.11), mortar: dark(c, 0.6), line: light(c, 0.34) };
   sections.set(st, s);
   return s;
 }
@@ -157,8 +166,8 @@ export function reliefStyleOf(map, kind, { special = null, theme = null, look = 
       : set === 'castle' ? CASTLE[id]?.(theme.pal) ?? GRAND
         : set === 'city' ? DISTRICT[id] ?? DISTRICT.plaza
           : set === 'meadow' ? { ...(MEADOW[id] ?? MEADOW.meadow), terrain: id, rh: RH }
-            : { ...(DUNGEON[id] ?? DUNGEON.stone), face: look ? old(look, T, RH) : ashlar('#56476e') };
-  if (st.face?.books) st = { ...st, face: old({ face: 'books', stone: ['#6e4a2e'], mortar: '#24160c' }, T, RH) };
+            : { ...(DUNGEON[id] ?? DUNGEON.stone), face: DUNGEON[id]?.face ?? (look ? old(look, T, RH) : ashlar('#56476e')) };
+  if (st.face?.books) st = { ...st, shelves: true, face: old({ face: 'books', stone: ['#6e4a2e'], mortar: '#24160c' }, T, RH) };
   st = { ladder: LADDER, ...st, id: key, dress: reliefDressOf(k) ?? reliefDressOf(SPARE[set]) };   // dress：柱形・手すり・くぼみ（2026-12-28。data/reliefDress.js）
   cache.set(key, st);
   return st;

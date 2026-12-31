@@ -3,13 +3,13 @@
 //   いったん別の紙に、濃いまま 1 枚に描いて、穴をあけてから写す。GPU の壁と同じ見え方になる。
 //   前は、置き物ごと薄くしていた：桜は、丸い花のかたまりを 1 つずつ重ねるので、薄くしても積もって、主人公が隠れていた
 //   穴がかからず、暗くもしない置き物は、紙を使わずに、そのまま描く
-import { HOLE_IN } from './glScene.js';
+import { HOLE_IN, glInBox, glSceneDebug } from './glScene.js';
 import { holesOver } from './wallMelt.js';
 import { dimPen } from './dimPen.js';
 import { DECO } from '../dungeon/tiles.js';
 
 /** この描き方の置き物（濃さを決める側＝dungeonView の propA は、溶かした分を掛けない） */
-export const MELT_PROPS = new Set([DECO.SAKURA, DECO.LANTERN, DECO.PARASOL, DECO.TORII, DECO.SHRINE, DECO.YASHIRO, DECO.TORIIP]);
+export const MELT_PROPS = new Set([DECO.SAKURA, DECO.LANTERN, DECO.PARASOL, DECO.TORII, DECO.SHRINE, DECO.YASHIRO, DECO.TORIIP, DECO.GCLOCK]);
 
 let sheet = null;   // 使い回しの紙（大きくなるときだけ、作り直す）
 let hole = null;    // 穴のぼかし（半径 1 の円）
@@ -32,6 +32,7 @@ function paper(w, h) {
  *   kind：面の種類（1 置き物・topKind(高さ) 高い所の橋。ui/wallMelt.js）
  */
 export function meltLayer(g, box, row, alpha, draw, dim = 0, kind = 1) {
+  if (glSceneDebug.checkBox) { const d0 = draw; draw = (c, a) => glInBox(box, () => d0(c, a)); }   // 確かめ用：四角の外へ描いていないか（紙は四角の大きさなので、はみ出すと、はしがまっすぐ切れる。2026-12-31：桜の冠が切れていた）
   const holes = holesOver(box, row, kind);
   if (!holes.length && dim) { g.save(); draw(dimPen(g, 1 - dim), alpha); g.restore(); return; }
   if (!holes.length || typeof document === 'undefined') { draw(g, alpha); return; }

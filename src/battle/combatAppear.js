@@ -13,7 +13,7 @@ const CLONE_LEASH = 10;   // 分身が、本体からこのマス数以上離れ
 // ---- その場所にある物（出どころ）。返り値：出てくるマス（隣）か、その場（true）、無ければ null ----
 const ROUND = [[0, -1], [-1, 0], [1, 0], [-1, -1], [1, -1], [0, 1], [-1, 1], [1, 1]];   // 奥（北）から
 const WET = new Set([DECO.PUDDLE, DECO.ONSEN, DECO.WATER, DECO.LAKE, DECO.POOLW, DECO.TUB, DECO.FOUNTAIN, DECO.SLIME]);
-const GREEN = new Set([DECO.GRASS, DECO.HEDGE]);
+const GREEN = new Set([DECO.GRASS, DECO.HEDGE, DECO.GROVE]);   // GROVE：竹林・杉林の、落ち葉の土（2026-12-31）
 const BLOOMS = new Set([DECO.FLOWER, DECO.BLOOM, DECO.HEDGE, DECO.FLOWERBED, DECO.PETALS, DECO.SAKURA, DECO.VINE, DECO.LEAF, DECO.GRASS]);
 const CLOSETS = new Set([DECO.LOCKER, DECO.BOOKCASE, DECO.WARDROBE, DECO.SHELF, DECO.KUSURI, DECO.BARREL]);
 const MIRRORS = new Set([DECO.MIRROR, DECO.PORTRAIT]);

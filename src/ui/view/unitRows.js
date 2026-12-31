@@ -43,7 +43,7 @@ export const unitRowMethods = {
       const e = 1 - (1 - k) * (1 - k);
       g.save();
       g.translate(fx, fy);
-      g.scale(1 + 0.3 * e, 1 + 0.16 * e);
+      if (!v.rigid) g.scale(1 + 0.3 * e, 1 + 0.16 * e);   // 横向きは、ふくらまず、光って消える
       g.translate(-fx, -fy);
       g.globalAlpha *= 1 - e;
       v.draw(g);
@@ -403,19 +403,19 @@ export const unitRowMethods = {
         if (m < 1 && !fly) {
           g.save();
           g.globalAlpha *= Math.max(0, 1 - m);
-          g.translate(q.x, q.y); g.scale(q.s * Math.max(0.02, 1 - m * m), q.s * (1 + 0.35 * m)); g.translate(-q.x, -q.y - 26 * m);
+          g.translate(q.x, q.y); g.scale(q.s * (v.rigid ? 1 : Math.max(0.02, 1 - m * m)), q.s * (v.rigid ? 1 : 1 + 0.35 * m)); g.translate(-q.x, -q.y - 26 * m);   // 横向きは、細くせず、うすれて浮く
           this.drawUnitBody(g, d, v, exp, time);
           g.restore();
         }
       } else {
         if (v.trail && !d.unit.cloaked) this.drawTrail(g, d, v, exp, time, camX, camY, lift, nearFade);   // 残像（2026-12-29。view/rushMotion.js）
-        const rush = this.rushLean(d.unit);
+        const rush = v.rigid ? null : this.rushLean(d.unit);   // 横向きの体は、傾けない・伸び縮みさせない（ui/spriteActor.js の rigid）
         glInBox(unitBox(d.unit, q, this.B), () => {
         // 2026-12-19：ふつうに立っている・歩いている姿は、決まった四角（unitBox）に収まる。GPU にためた壁・木が、そこにかかっていなければ、貼らずに描く（ui/glScene.js の glInBox）
         g.save();
         if (nearFade < 1) g.globalAlpha *= nearFade;
         g.translate(q.x, q.y); g.scale(q.s, q.s);
-        if (sk >= 0 && sk < 1) {
+        if (sk >= 0 && sk < 1 && !v.rigid) {
           const lean = (1 - sk) * (1 - sk);   // 速いうちほど、大きく傾く
           g.rotate(-Math.sign(gl.slide.dx) * 0.28 * lean);
           if (gl.slide.dy && !gl.slide.dx) g.scale(1 + 0.06 * lean, 1 - 0.08 * lean);   // 縦に滑る：少し沈みこむ

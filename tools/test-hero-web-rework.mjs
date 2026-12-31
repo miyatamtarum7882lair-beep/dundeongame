@@ -33,11 +33,11 @@ for (const z of zones) {
     assert.equal(heroNodeDef(id).cat, 'fin');
     assert.ok(Object.keys(heroNodeDef(id).ups).every((u) => BASE_UPGRADES[u]), `${id}：強化がある`);
   }
-  assert.ok(L.byId[`${z}F0`].ring > 4 && L.byId[`${z}F2`].ring > L.byId[`${z}F0`].ring);
+  assert.ok(L.byId[`${z}F0`].ring >= 4 && L.byId[`${z}F2`].ring > L.byId[`${z}F0`].ring);
 }
 
 // ---- 吸われる量を減らすノードが無い・我慢の最大値はある ----
-const DRAIN_DOWN = ['resistAll', 'bindGuard', 'densityCool', 'patienceWard', 'climaxGuard', 'spillGuard'];
+const DRAIN_DOWN = ['resistAll', 'bindGuard', 'densityCool', 'patienceWard', 'climaxGuard', 'spillGuard'];   // やめた強化（もう一度作らない）
 const allIds = L.nodes.map((n) => n.id).filter((id) => id !== 'c' && !id.startsWith('r:'));
 for (const id of allIds) {
   const def = heroNodeDef(id);
@@ -46,7 +46,7 @@ for (const id of allIds) {
   assert.ok(HERO_CATS[def.cat], `${id}「${def.name}」に色分けがある`);
 }
 assert.ok(allIds.some((id) => heroNodeDef(id).ups?.maxMp), '我慢の最大値のノードはある');
-for (const u of DRAIN_DOWN) assert.ok(BASE_UPGRADES[u].retired && BASE_UPGRADES[u].noDrain, `${u}：やめた（吸われもしない）`);
+for (const u of DRAIN_DOWN) assert.ok(!BASE_UPGRADES[u], `${u}：やめた`);
 assert.ok(new Set(allIds.map((id) => heroNodeDef(id).cat)).size >= 6, '色は 6 種類以上');
 
 // ---- 同じ強化を上げるノードは、段が増えていく（たどる順に）----

@@ -73,7 +73,7 @@ export const bustFoxKit = {
     const s0 = this.spills?.().length ?? 0;
     this.spillFrom?.(e, 1, { near: true, noCallout: true, label: '分身の胸に弾かれて、こぼれた', log: '分身の胸に弾き返されて、経験値がこぼれた' });
     const made = (this.spills?.() ?? []).slice(s0);
-    for (const s of made) if (chebyshev(s.x, s.y, e.tx, e.ty) <= 2) this.spillPick(e, s);
+    if (e.hp > 0) for (const s of made) if (chebyshev(s.x, s.y, e.tx, e.ty) <= 2) this.spillPick(e, s);   // とどめの一撃では、拾わない（2026-12-31。拾って HP が戻り、倒したはずの分身が残ることがあった）
     const main = foxMain(this, e);
     if (main) this.bodyOnPick?.(main);
   },

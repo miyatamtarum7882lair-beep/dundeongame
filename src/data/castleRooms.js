@@ -62,27 +62,25 @@ export const CASTLE_WINGS = {
   overlook: { must: 'moan', start: 'incense', rooms: { incense: 2, moan: 2, bedchamber: 1 } }                  // 第 4 階層・上：見下ろしの桟敷
 };
 
-/** 部屋が得意な子：その部屋にいる子の一部が、この子たちに入れ替わる（CASTLE_FAV_CHANCE。ボス・ユニークは入れ替えない） */
-export const CASTLE_FAVORITES = {
-  // 2026-12-10：城の子の付け替え（data/enemies.js の RESTAGE）に合わせて、城に残る子で
-  gate: ['queenSucc', 'squatBunny'], bedchamber: ['peachHorn', 'violetHorn', 'whiteSucc'], mirror: ['copyImp', 'queenSucc'],
-  audience: ['queenSucc', 'clawFiend'], bath: ['whiteSucc', 'crestGal'], wardrobe: ['crestGal', 'squatBunny'],
-  banquet: ['queenSucc', 'dragonMiko'], treasury: ['dragonMiko', 'clawFiend'], dungeon: ['clawFiend', 'bully'],
-  incense: ['whiteSucc', 'copyImp'], classroom: ['seniorWitch', 'prefect', 'shrinkWitch'], chapel: ['whiteSucc', 'fallingAngel'],
-  flesh: ['crestGal', 'violetHorn', 'peachHorn'], womb: ['peachHorn', 'violetHorn', 'whiteSucc'],
-  milking: ['squatBunny', 'clawFiend', 'bully'], moan: ['crestGal', 'peachHorn', 'violetHorn'],
-  garden: ['squatBunny', 'copyImp']
+/**
+ * 部屋が得意な系統（はじめが、部屋の主）：その部屋にいる子の一部が、その地図の顔ぶれの、この系統の子に入れ替わる（CASTLE_FAV_CHANCE）
+ *   2026-12-31：前は、子の名前で決めていた。いまは、だれが城に来るか、決まっていない（battle/castleCall.js）
+ */
+export const CASTLE_ROOM_LINEAGES = {
+  gate: ['succubus', 'bunny'], garden: ['bunny', 'gal', 'thief'], bedchamber: ['succubus', 'onee'], mirror: ['imp', 'idol'],
+  audience: ['succubus', 'school'], bath: ['onee', 'monster'], wardrobe: ['maid', 'idol', 'gal'], banquet: ['idol', 'gal', 'bunny'],
+  treasury: ['thief', 'monster'], dungeon: ['imp', 'thief', 'monster'], incense: ['bunny', 'onee'], classroom: ['school'], chapel: ['fallen', 'imp'],
+  flesh: ['monster', 'succubus'], womb: ['succubus', 'onee'], milking: ['onee', 'monster', 'maid'], moan: ['gal', 'succubus', 'fallen']
 };
 export const CASTLE_FAV_CHANCE = 0.45;
 
-/** 部屋の組み合わせ：その部屋で、淫魔城の組（data/girlCombos.js）が、そろって湧く。その部屋で放つと、本領発揮（CASTLE_ROOM_COMBO） */
+/** 部屋の組み合わせ：その部屋に似合う組（data/girlCombos.js）。みんながその地図の顔ぶれなら、そろって湧く。その部屋で放つと、本領発揮（CASTLE_ROOM_COMBO。部屋の主の系統の子がいる組も） */
 export const CASTLE_COMBOS = {
   audience: ['throneFootrest', 'castleLords'], bedchamber: ['hornBedtime', 'crestTongue'], classroom: ['remedialDemo', 'afterSchool'],
   chapel: ['almsCleansing', 'fallenChapel'], treasury: ['lootTribute', 'hoardCopy'], dungeon: ['lootTribute'], bath: ['secretShelter'],
   incense: ['scentQueue'], wardrobe: ['scentQueue'], banquet: ['bellRush'], mirror: ['hoardCopy'],
   flesh: ['crestTongue', 'scentQueue'], womb: ['hornBedtime', 'fallenChapel'], milking: ['lootTribute', 'throneFootrest'], moan: ['crestTongue', 'bellRush'], garden: []
 };
-// ゲストとの組（2026-12-05。data/stageGuests.js）：城に召し上げられた子 ＋ 城の子
 for (const [room, id] of [['dungeon', 'collarHandover'], ['milking', 'collarHandover'], ['chapel', 'veiledConfession'], ['womb', 'veiledConfession'], ['classroom', 'shrinkLesson'], ['banquet', 'banquetDance'], ['milking', 'milkSqueeze'], ['bedchamber', 'jealousPamper'], ['womb', 'jealousPamper']]) CASTLE_COMBOS[room].push(id);
 
 /**

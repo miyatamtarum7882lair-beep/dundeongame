@@ -1,10 +1,9 @@
 // File: src/ui/isle/floor.js
 // 星空の浮島の床（2026-12-28）：真上から見た島の床を、地図ごとに 1 度だけ 1 枚の絵に描く（島の外は透明）。毎コマは、遠近で貼るだけ（ui/view/isleView.js）
-//   白い石の敷石・金の線の入った、みがいた道・星の火のまわりの丸い床絵・着く場所の羅針の星・星の花の花壇・水鏡・石の橋・建物の影・浸食の花びら
+//   白い石の敷石・金の線の入った、みがいた道・星の火のまわりの丸い床絵・着く場所の羅針の星・星の花の花壇・水鏡・石の橋・建物の影
 import { gpuCache } from '../gpuReset.js';
 import { DECO } from '../../dungeon/tiles.js';
 import { tileHash } from '../mapRealism.js';
-import { heartPath } from '../camp3dKit.js';
 import { tracePath } from './shape.js';
 
 const TAU = Math.PI * 2;
@@ -179,14 +178,14 @@ export function poolRect(map, T) {
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.deco[y * map.w + x] === DECO.WATER) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return x1 < 0 ? null : { x: x0 * T + 6, y: y0 * T + 5, w: (x1 - x0 + 1) * T - 12, h: (y1 - y0 + 1) * T - 12 };
 }
-function pool(g, R, pinkK) {
+function pool(g, R) {
   g.fillStyle = '#9d95c4';
   g.beginPath(); g.roundRect(R.x - 7, R.y - 7, R.w + 14, R.h + 14, 20); g.fill();
   g.fillStyle = '#faf7ff';
   g.beginPath(); g.roundRect(R.x - 5, R.y - 5, R.w + 10, R.h + 10, 18); g.fill();
   const gr = g.createLinearGradient(0, R.y, 0, R.y + R.h);
   gr.addColorStop(0, '#141a48');
-  gr.addColorStop(1, pinkK > 0.3 ? '#8a4a92' : '#4a50a0');
+  gr.addColorStop(1, '#4a50a0');
   g.fillStyle = gr;
   g.beginPath(); g.roundRect(R.x, R.y, R.w, R.h, 14); g.fill();
   g.save(); g.clip();
@@ -229,30 +228,14 @@ function shadows(g, map, T) {
   }
   g.restore();
 }
-/** 浸食の花びらと、小さなハート（1〜） */
-function petals(g, map, T, inv) {
-  if (!inv) return;
-  const n = [0, 70, 170, 300, 460][inv];
-  for (let i = 0; i < n; i++) {
-    const x = H(i, 1, 61) * map.w * T, y = H(i, 2, 61) * map.h * T;
-    g.save();
-    g.translate(x, y);
-    g.rotate(H(i, 3, 61) * TAU);
-    g.fillStyle = ['#ff9cc8', '#ffc4de', '#ff7ab4'][i % 3];
-    if (i % 6 === 0) { heartPath(g, 0, 0, 4.4); g.fill(); } else { g.beginPath(); g.ellipse(0, 0, 4.4, 2.4, 0, 0, TAU); g.fill(); }
-    g.restore();
-  }
-}
-
 const cache = gpuCache(new Map());
 let ver = 0;
 /**
  * 島の床の絵（島の外は透明）。{ c, k, ver }：k 絵の細かさ・ver 絵の番号（同じなら、GPU へ送り直さない）
  *   S：島の形（shape.js）
  */
-export function isleFloor(map, T, inv, S) {
-  const key = `${inv}`;
-  let e = cache.get(key);
+export function isleFloor(map, T, S) {
+  let e = cache.get('floor');
   if (e && e.map === map) return e;
   const c = e?.c ?? document.createElement('canvas');
   c.width = map.w * T * FLOOR_K;
@@ -271,19 +254,14 @@ export function isleFloor(map, T, inv, S) {
   if (st) medallion(g, (st.x + 0.5) * T, (st.y + 0.5) * T);
   flowerBeds(g, map, T);
   const pr = poolRect(map, T);
-  if (pr) pool(g, pr, inv / 4);
+  if (pr) pool(g, pr);
   shadows(g, map, T);
   // 島のふち：影の線・白い縁石・金の細い線
   g.lineJoin = 'round';
   for (const [w, col] of [[36, 'rgba(90,80,130,0.35)'], [28, '#978bae'], [25, '#efe8ea'], [5, '#bdb0c4']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); tracePath(g, S); g.stroke(); }
   g.restore();
   for (const b of S.bridges) bridge(g, b);
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  petals(g, map, T, inv);
-  g.restore();
   e = { map, c, k: FLOOR_K, ver: ++ver };
-  cache.clear();
-  cache.set(key, e);
+  cache.set('floor', e);
   return e;
 }

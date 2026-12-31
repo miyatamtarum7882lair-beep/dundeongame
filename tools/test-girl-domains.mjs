@@ -95,7 +95,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   // 中では、ウェブがぜんぶ開いて、強くなる
   assert.equal(webFieldOf(c.p, 'stringSensei'), G.webBoost);
   assert.ok(treeMul(c.p, 'stringSensei', 'drain', B) > 1.5 && treeSkillsOf(c.p, 'stringSensei', B).length >= 3, 'ウェブの効果と技が、ぜんぶ使える');
-  assert.ok(c.girlUnitMul(t.e) >= G.power);
+  assert.equal(c.domainExpMul(), G.power, '中では、だれに吸われても、同じ倍率');
   assert.equal(c.skillRangeOf(t.e, 'ssString'), 1 + G.traits.reach.add, '離れていても、触れてくる');
   // 濃い床は、1 マスに 2 ターン
   const deep = [...map.deco].findIndex((d) => d === DECO.DOMDEEP);
@@ -104,6 +104,7 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
   t.hero.moveTo(t.cx - 10, t.cx);
   exp.refresh();
   assert.ok(z.live && webFieldOf(c.p, 'stringSensei') == null, '主人公が外なら、強くならない');
+  assert.equal(c.domainExpMul(), 1, '外では、増えない');
   assert.equal(c.girlUnitMul(t.e), t.e.girlBoost ?? 1);
   // その子が、技で外へ飛び出した：消えない。ターンの終わりに、中へもどる
   t.e.moveTo(z.cx - z.r - 1, t.cx);
@@ -205,14 +206,14 @@ const snap = (m) => ({ tiles: [...m.tiles], deco: [...m.deco], cols: m.columns?.
       assert.deepEqual([t.z.dice.k, t.z.dice.mul], [k, mul]);
       assert.ok(say.some((x) => x.includes(`×${mul}`)), '出た目を知らせる');
       for (let i = 0; i < 6; i++) { t.exp.turnCount += 1; t.c.girlDomainTurn(t.e, true); }
-      assert.equal(t.c.domainPower(t.e), mul, '何ターンたっても、同じ倍率');
+      assert.equal(t.c.domainMul(t.z), mul, '何ターンたっても、同じ倍率');
       seen.add(t.z.dice.mul);
     }
     assert.equal(seen.size, 6);
     assert.ok(G.traits.dice.mul.every((v, i, l) => !i || v > l[i - 1]), '目が大きいほど、強い');
   }
   { const t = open('dragonMiko'); t.c.spills().push({ x: t.z.cx, y: t.z.cy, kind: 'exp', amount: 5, born: 0, seed: 1 }); t.c.girlDomainTurn(t.e, true); assert.equal(t.c.spills().length, 0, 'こぼれが集まる'); }
-  { const t = open('princess'); const u = t.exp.spawnEnemy('peachGal', t.z.cx + 2, t.z.cy + 2, 10); t.exp.refresh(); assert.equal(t.c.domainPower(u), G.traits.crowd.mul, 'まわりの子も強くなる'); t.exp.turnCount = t.z.born + G.traits.crowd.every; t.c.girlDomainTurn(t.e, true); assert.ok(u.lured, '集まってくる'); }
+  { const t = open('princess'); const u = t.exp.spawnEnemy('peachGal', t.z.cx + 2, t.z.cy + 2, 10); t.exp.refresh(); assert.equal(t.c.domainMul(t.z), G.power + G.traits.crowd.add, 'ほかの子が入ってくるほど、吸われる量が増える'); t.exp.turnCount = t.z.born + G.traits.crowd.every; t.c.girlDomainTurn(t.e, true); assert.ok(u.lured, '集まってくる'); }
   { // 置き物から、置き物へ
     const t = open('backBunny');
     const far = t.z.props.length ? [t.z.cx + 4, t.z.cy + 1] : null;

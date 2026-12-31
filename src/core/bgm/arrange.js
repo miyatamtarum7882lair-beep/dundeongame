@@ -26,7 +26,8 @@ const db = (v) => Math.pow(10, v / 20);
 export function scoreOf(stage, map = null, boss = false) {
   const S = BGM_SONGS[stage] ?? BGM_SONGS.base;
   if (boss && S.boss) return { score: S.boss, theme: S.theme, id: 'boss' };
-  const id = map && S.maps?.[map] ? map : S.main ?? Object.keys(S.maps)[0];
+  const own = map && !S.maps?.[map] ? S.like?.[map] : map;   // 自分の曲が無いマップは、like の曲を借りる（2026-12-31）
+  const id = own && S.maps?.[own] ? own : S.main ?? Object.keys(S.maps)[0];
   return { score: S.maps[id], theme: S.theme, id };
 }
 

@@ -7,6 +7,9 @@ import { clamp01, nowSec } from '../core/util.js';
 import { themeOf } from '../data/enemyThemes.js';
 import { drawShape } from './fxShapes.js';
 import { DIR_ICON } from '../data/girlDirs.js';
+import { TALENTS, TALENT_ROMAN } from '../data/girlTalents.js';
+import { webTalents } from '../battle/skillTree.js';
+import { isCopy } from '../battle/unitQuery.js';
 
 // 勢いづいた度合い（0〜max）。進化した技と、この冒険で上がったレベルから数える
 export function enemyPower(persistent, speciesId, B) {
@@ -110,8 +113,8 @@ function drawExpBar({ g, B, u, bw, bx, by }) {
   }
 }
 
-/** 名前の上：エリート・女の子の組・勢いのハート */
-function drawTopTags({ o, g, view, B, time, comboOf, u, power, theme, baseY }) {
+/** 名前の上：エリート・女の子の組・素質（カーソルを合わせた子だけ）・勢いのハート */
+function drawTopTags({ o, g, view, persistent, B, time, comboOf, u, power, theme, baseY }) {
 
   // エリート個体：名前の上に、金の印。能力は、カーソルを合わせた子だけ（2026-12-06：いつも出すと、札が長くて重なっていた）
   if (u.elite) {
@@ -136,11 +139,22 @@ function drawTopTags({ o, g, view, B, time, comboOf, u, power, theme, baseY }) {
     g.fillText(comboTag.text, o.x, ty);
     g.textAlign = 'left';
   }
+  // 素質（2026-12-31。data/girlTalents.js）：カーソルを合わせた子だけ。1 行に 3 つまで
+  const talents = view.hoverUnit === u && !isCopy(u) ? Object.entries(webTalents(persistent, u.speciesId, B).lv).map(([id, lv]) => `${TALENTS[id].name}${lv > 1 ? ` ${TALENT_ROMAN[lv]}` : ''}`) : [];
+  const lines = Array.from({ length: Math.ceil(talents.length / 3) }, (_, i) => talents.slice(3 * i, 3 * i + 3).join('・')).reverse();
+  if (lines.length) {
+    g.font = `bold 11px ${B.ui.fontFamily}`;
+    g.textAlign = 'center';
+    g.strokeStyle = 'rgba(40, 0, 24, 0.95)';
+    g.fillStyle = '#ffe6f2';
+    lines.forEach((t, i) => { const ty = baseY - 17 - (u.elite ? 15 : 0) - (comboTag ? 15 : 0) - 14 * i; g.strokeText(t, o.x, ty); g.fillText(t, o.x, ty); });
+    g.textAlign = 'left';
+  }
   // 勢いづいた敵：名前の上に、強くなった分だけハートが並ぶ
   for (let i = 0; i < power; i++) {
     const beat = 1 + 0.15 * Math.max(0, Math.sin(time * 5 + i * 0.7));
     g.save();
-    g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0) - (comboTag ? 15 : 0));   // 2026-11-29：札（エリート・♥組）の、さらに上
+    g.translate(o.x - ((power - 1) * 11) / 2 + i * 11, baseY - 22 - (u.elite ? 16 : 0) - (comboTag ? 15 : 0) - 14 * lines.length);   // 2026-11-29：札（エリート・♥組）の、さらに上
     g.scale(beat, beat);
     g.shadowColor = theme.main;
     g.shadowBlur = 6;
@@ -256,7 +270,7 @@ function drawLabel({ o, g, view, persistent, B, time, hitsOf, touchOf, dirOf, bo
     g.restore();
     g.textAlign = 'left';
   }
-  drawTopTags({ o, g, view, B, time, comboOf, u, power, theme, baseY });
+  drawTopTags({ o, g, view, persistent, B, time, comboOf, u, power, theme, baseY });
 }
 
 // view.overlays は DungeonView.draw が作る（各敵の足元の画面座標）

@@ -51,7 +51,8 @@ export const GROWTH = {
     edgeDensityMul: 3,     // 焦らしの間も、濃くなるのが速い
     // あきらめた・倒れたあとの拘束で、スキルウェブのノードを吸い出される（2026-12-11。combatGiveUp.lostWebDrainUpdate）
     // 敗北では残りを defeatBeats 拍に分ける。短い演出は終わる直前に残りを渡す。
-    webDrain: { firstSec: 0.5, everySec: 0.75, defeatEverySec: 0.8, defeatBeats: 6, points: { charm: 4, cruel: 4, tease: 4 } }
+    // growMax：1 回の負けで、女の子のウェブと経験値が育つのは、ノードこの数ぶんまで（全部で 139 個を数えると、1 敗で 4 周も育つ）
+    webDrain: { firstSec: 0.5, everySec: 0.75, defeatEverySec: 0.8, defeatBeats: 6, growMax: 8, points: { charm: 4, cruel: 4, tease: 4 } }
   },
   // 焦らしの腕前（battle/edgeMastery.js）：敵の種族ごと・永続。焦らすほど上手くなる
   //   経験：焦らし役 1秒 xpPerSec／見ている子 その watchShare 倍（上手な子のを見ると seniorMul 倍）／合図 cueXp／焦らしたあとの絶頂 climaxXp

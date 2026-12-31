@@ -34,6 +34,12 @@ const LOOKS = {
   // 崩れた書庫：紙が傷むので水は無い。高窓から、金色のほこりの舞う光
   library: { puddle: 0, underPuddle: 0, shaft: 0.85, mirror: 0, face: 'books', stone: ['#6e4a2e', '#5e3e26', '#7a5434', '#523620'], mortar: '#24160c', water: '20,10,30', sheen: '230,200,170', beam: '255,224,170', dust: 44,
     okDeco: [DECO.BOOKS], bridge: 'wood' },
+  // 地下水路（2026-12-31）：天井の割れ目からの光が、水と橋に何本も。床は、水ぎわだけぬれている
+  aqueduct: { puddle: 0.45, underPuddle: 0.35, shaft: 0.35, mirror: 0, face: 'stone', stone: ['#56707a', '#4c646e', '#607c86', '#465c66'], mortar: '#1a272f', water: '8,34,44', sheen: '176,232,236', beam: '232,248,238', dust: 18,
+    waterCap: ['#17424c', '#1c4e58', '#123640'], caustic: '150,236,226', canalWall: '#4a626c', canalNorth: '#5e7882', bridge: 'stone' },
+  // 光るきのこの洞（2026-12-31）：日の光は差さない。きのこの灯りだけ。床のくぼみに、水がたまる
+  fungus: { puddle: 0.4, underPuddle: 0.3, shaft: 0.12, mirror: 0, face: 'stone', stone: ['#625648', '#564c42', '#6e6252', '#4c4238'], mortar: '#201a16', water: '8,26,38', sheen: '140,240,214', beam: '190,250,232', dust: 20,
+    waterCap: ['#0f3a46', '#144450', '#0c2e3a'], caustic: '130,250,220', canalWall: '#4c4252', canalNorth: '#5c5062', bridge: 'wood' },
   // 吹き抜けの大広間（最後の階）：高い天窓から、何本もの光の柱。大きな姿見
   boss: { puddle: 0, underPuddle: 0, shaft: 1, shaftPer: 40, mirror: 0.6, face: 'stone', stone: ['#5c4c7a', '#524470', '#665684', '#4a3e66'], mortar: '#2a2038', water: '20,10,40', sheen: '200,170,240', beam: '255,218,238', dust: 30, bridge: 'stone' }
 };
@@ -71,6 +77,8 @@ const DISTRICT_LOOKS = {
     okDeco: [DECO.CLUB, DECO.DANCE], canalWall: '#3a2a48', canalNorth: '#4a3a58', bridge: 'iron' },
   tavern: { lamp: '255,190,120', puddle: 0.35, underPuddle: 0.12, shaft: 0, mirror: 0.45, water: '96,52,12', sheen: '255,214,150', beam: '255,220,170', reflWall: '72,48,30',
     okDeco: [DECO.TAVERN, DECO.PLANK], canalWall: '#4a3424', canalNorth: '#5a4030', bridge: 'wood' },
+  // 屋上のネオン（2026-12-31）：雨上がりの水たまりに、夜空とネオンの色。アーケード通りは、屋根の下なので乾いている（表に入れない）
+  rooftop: { lamp: '180,160,255', outdoor: true, city: true, puddle: 0.42, underPuddle: 0, shaft: 0, mirror: 0, water: '92,74,150', sheen: '255,186,236', beam: '214,220,255', reflWall: '60,56,86', okDeco: [DECO.ROOFTOP], bridge: 'iron' },
   casino: { puddle: 0, underPuddle: 0, shaft: 0, mirror: 0.5, water: '20,8,30', sheen: '255,200,150', beam: '255,220,180', okDeco: [DECO.CARPET], bridge: 'stone' }
 };
 

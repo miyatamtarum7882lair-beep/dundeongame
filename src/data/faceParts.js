@@ -176,16 +176,16 @@ scentBunny ｜ 3 丸 上 正 ｜ 弧 ｜ 深笑 薄 ｜ 左5
 squatBunny ｜ 3 たれ 平 正 ｜ 下がり ｜ 微笑 厚 ｜ 左8
 whiteSucc ｜ 2 たれ 平 正 ｜ 長細 ｜ 小笑 並 ｜ 右5
 bellGirl ｜ 4 猫 上 正 ｜ 高弧 ｜ 歯笑 並 ｜ 右10
-copyImp ｜ 4 猫 弓 正 ｜ 片上 ｜ 片歯 並 ｜ 右5
-prefect ｜ 3 猫 平 正 ｜ 水平 ｜ 結び 並 舌右 ｜ 0
+copyImp ｜ 4 猫 弓 正 ｜ 片上 ｜ 三角笑 並 ｜ 右5
+prefect ｜ 3 平 平 正 ｜ 水平 ｜ 結び 並 舌右 ｜ 0
 clawFiend ｜ 2 猫 垂 横 ｜ 水平 ｜ 広弧 厚 ｜ 左5
 collarImp ｜ 2 長 上 近 ｜ 八 ｜ 片笑 並 牙右 ｜ 0引
 rainOnee ｜ 3 たれ 垂 上 ｜ 八 ｜ 小笑 厚 ｜ 右8
 pirate ｜ 3 猫 弓 近 ｜ 弧 ｜ 三角笑 並 牙両 ｜ 左8
-seniorWitch ｜ 2 長 上 正 ｜ 弧 ｜ 斜笑 薄 ｜ 右5
-bully ｜ 3 丸 上 上 ｜ 八 ｜ 片笑 並 ｜ 左5引
+seniorWitch ｜ 3 長 弓 正 ｜ 弧 ｜ 斜笑 薄 ｜ 右5
+bully ｜ 3 丸 上 上 ｜ 八 ｜ 片笑 薄 ｜ 左5引
 peachHorn ｜ 1 とろ 平 正 ｜ 下がり ｜ ゆる 厚 ｜ 右10
-violetHorn ｜ 2 猫 平 遠 ｜ 水平 ｜ 一字 並 舌右 ｜ 0
+violetHorn ｜ 2 猫 平 遠 ｜ 水平 ｜ 一字 並 ｜ 0
 pinkSaint ｜ 4 たれ 上 正 ｜ 弧 ｜ 笑み 厚 ｜ 0
 crowdOnee ｜ 2 平 垂 横 ｜ つまみ ｜ 波口 薄 ｜ 左5
 

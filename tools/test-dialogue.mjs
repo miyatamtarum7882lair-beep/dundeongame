@@ -9,6 +9,8 @@ import { STAGE4_MORE } from '../src/data/dialogue/stage4More.js';
 import { STAGE5_MORE } from '../src/data/dialogue/stage5More.js';
 import { STAGE4_TABLE } from '../src/data/stage4Girls.js';
 import { GIRL5_TABLE } from '../src/data/stage5Girls.js';
+import { FOUR_TABLE } from '../src/data/fourGirls.js';
+import { FOUR_MORE } from '../src/data/dialogue/four.js';
 import { freshPick, freshOrder, noteSaid, forgetSaid } from '../src/core/freshPick.js';
 import { pick, pickLine } from '../src/core/util.js';
 import { choiceMethods } from '../src/battle/combatChoice.js';
@@ -22,9 +24,10 @@ const stageOf = Object.fromEntries(ENEMIES.map((e) => [e.id, e.homeStage ?? e.st
 const owner = new Map();
 for (const [id, d] of Object.entries(ENEMY_DIALOGUE)) for (const l of new Set(strings({ ...d, choice: { ...d.choice, skillId: null } }))) owner.set(l, [...(owner.get(l) ?? []), id]);
 const SCENES = new Set(['sk', 'c', 'req', 'dgr', 'low', 'fam', 'idle', 'bind', 'drain', 'mid', 'defeat', 'hit', 'sys']);
-for (const [no, MORE, TABLE] of [[4, STAGE4_MORE, STAGE4_TABLE], [5, STAGE5_MORE, GIRL5_TABLE]]) {
+// 2026-12-31：もと仲間の 4 人（data/dialogue/four.js の FOUR_MORE）も、同じ決まり
+for (const [no, MORE, TABLE] of [[4, STAGE4_MORE, STAGE4_TABLE], [5, STAGE5_MORE, GIRL5_TABLE], ['もと仲間', FOUR_MORE, FOUR_TABLE]]) {
   const girls = ENEMIES.filter((e) => stageOf[e.id] === no && ENEMY_DIALOGUE[e.id]).map((e) => e.id);
-  assert.deepEqual(girls.filter((id) => !MORE[id]), [], `ステージ ${no}：足したせりふの無い子`);
+  assert.deepEqual(girls.filter((id) => !MORE[id] && !FOUR_MORE[id]), [], `ステージ ${no}：足したせりふの無い子`);
   for (const [id, more] of Object.entries(MORE)) {
     const d = ENEMY_DIALOGUE[id];
     assert.ok(d && TABLE[id], `${id}：いない子`);

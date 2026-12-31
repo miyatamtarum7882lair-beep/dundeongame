@@ -19,9 +19,9 @@ export function starShape(g, p, r, fill, rot = 0, inner = 0.46, n = 5) {
   g.closePath(); g.fill();
 }
 
-/** 星の火：白い石の火皿の上で、落ちてきた星が燃えている。浸食 3〜で桃色 */
-function starfire(g, G, s, T, time, inv) {
-  const { cx, cy } = mid(s, T), L = isleLook(inv);
+/** 星の火：白い石の火皿の上で、落ちてきた星が燃えている */
+function starfire(g, G, s, T, time) {
+  const { cx, cy } = mid(s, T), L = isleLook();
   const fire = rgb(L.fire), core = rgb(L.fireCore);
   const hv = inHaven();
   groundGlow(g, G(cx, cy + 4, 0), hv ? 130 : 170, fire, (hv ? 0.09 : 0.13) + 0.015 * Math.sin(time * 1.4), 0.4);
@@ -47,14 +47,13 @@ function starfire(g, G, s, T, time, inv) {
   g.restore();
   starShape(g, c, 21, css(L.fire), Math.sin(time * 0.5) * 0.14, 0.5);
   starShape(g, c, 15, css(L.fireCore), Math.sin(time * 0.5) * 0.14, 0.52);
-  // のぼっていく、小さな星（浸食 3〜はハート）
+  // のぼっていく、小さな星
   g.save();
   g.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 9; i++) {
     const u = (time * 0.16 + i / 9) % 1, a = (Math.sin(u * Math.PI) * 0.85);
     const p = G(cx + Math.sin(time * 0.6 + i * 2.2) * (9 + 14 * u), cy + Math.cos(i * 1.7) * 7, 74 + u * 118);
-    const col = `rgba(${i % 3 ? core : fire},${a.toFixed(2)})`;
-    if (inv >= 3) { g.fillStyle = col; heartPath(g, p.x, p.y, (3.6 - 1.4 * u) * p.s); g.fill(); } else starShape(g, p, 3.6 - 1.6 * u, col, i, 0.36, 4);
+    starShape(g, p, 3.6 - 1.6 * u, `rgba(${i % 3 ? core : fire},${a.toFixed(2)})`, i, 0.36, 4);
   }
   g.restore();
 }
@@ -68,8 +67,8 @@ function bench(g, G, s, T) {
 }
 
 /** 星の灯り：白い柱の先に、星を抱いた輪 */
-function lamp(g, G, s, T, time, inv) {
-  const { cx, cy } = mid(s, T), L = isleLook(inv), col = rgb(L.lamp);
+function lamp(g, G, s, T, time) {
+  const { cx, cy } = mid(s, T), L = isleLook(), col = rgb(L.lamp);
   footShadow(g, G, cx, cy + 3, 15, 8, 0.24);
   cyl(g, G, cx, cy, 11, 9, 0, 9, ['#efeaf9', '#9f96c4'], M.top, 12);
   cyl(g, G, cx, cy, 3.6, 2.6, 9, 96, ['#fbf8ff', '#9f96c4'], null, 8);
@@ -85,8 +84,8 @@ function lamp(g, G, s, T, time, inv) {
 
 /** 星の木：白い幹・うす紫と桃色の花の雲・枝先に光る星の実 */
 const BLOBS = [[0, 118, 34], [-24, 104, 25], [24, 106, 26], [-10, 138, 24], [14, 140, 22], [-34, 116, 17], [36, 122, 18]];
-function starTree(g, G, s, T, time, inv) {
-  const { cx, cy } = mid(s, T), L = isleLook(inv), v = tileHash(s.x, s.y, 7931);
+function starTree(g, G, s, T, time) {
+  const { cx, cy } = mid(s, T), L = isleLook(), v = tileHash(s.x, s.y, 7931);
   footShadow(g, G, cx, cy + 4, 30, 15, 0.28);
   const V = vp(G, cx, cy), b = V(0, 0), k = b.s;
   // 幹（2 本によじれる）と枝
@@ -117,8 +116,8 @@ function starTree(g, G, s, T, time, inv) {
 }
 
 /** 鉢植え：金のふちの白い鉢に、星の花 */
-function planter(g, G, s, T, time, inv) {
-  const { cx, cy } = mid(s, T), L = isleLook(inv);
+function planter(g, G, s, T, time) {
+  const { cx, cy } = mid(s, T), L = isleLook();
   footShadow(g, G, cx, cy + 4, 22, 11, 0.26);
   cyl(g, G, cx, cy, 12, 19, 0, 24, ['#fbf8ff', '#a39bc6'], '#3c4a7c', 16);
   const R = ring(G, cx, cy, 19, 24.4, 20);
@@ -166,8 +165,8 @@ function trunks(g, G, s, T) {
 }
 
 /** 星のびん：大きなガラスのびんに、つかまえた星くず */
-function starJar(g, G, s, T, time, inv) {
-  const { cx, cy } = mid(s, T), L = isleLook(inv);
+function starJar(g, G, s, T, time) {
+  const { cx, cy } = mid(s, T), L = isleLook();
   footShadow(g, G, cx, cy + 4, 20, 10, 0.26);
   cyl(g, G, cx, cy, 17, 17, 0, 6, [GOLD, GOLD_D], '#ffe9b0', 14);
   const V = vp(G, cx, cy), k = V(0, 0).s, c = V(0, 28);
@@ -235,6 +234,6 @@ function dummy(g, G, s, T) {
 
 const PROPS = { starfire, bench, lamp, starTree, planter, obelisk, trunks, starJar, boat, dummy };
 export const ISLE_KINDS = new Set(Object.keys(PROPS));
-export function drawIsleProp(g, G, s, T, time, inv) {
-  PROPS[s.kind](g, G, s, T, time, inv);
+export function drawIsleProp(g, G, s, T, time) {
+  PROPS[s.kind](g, G, s, T, time);
 }

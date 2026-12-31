@@ -1,9 +1,9 @@
 // File: src/battle/combatAcademy.js
 // サキュバス学園の子（2026-12-18。docs/academy/design.md）：看板のしくみ ＝ 続いている搾り取り。
 //   1 つのしくみに、続いている状態が 1 つ（this.acaStates[key]。key：hipSway 腰振り・crest 淫紋・cleavage 谷間の夜・kissMark 吸い口・toePick 足指つまみ・padlock 愛の南京錠・
-//     heartHands ハートのお手々・hipDrop ヒップドロップ・lickUp 舐めあげ・candy 飴玉・stocking ストッキングでこす・flick でこぴん・
-//     fanService ファンサ・bustPress 乳圧・pafu ぱふぱふ・thighPinch 太ももではさむ・heartbeat 心音のポンプ・stringPull 糸引き・
-//     scale 胸の天秤・loosen ほぐれ（ほぐし蹴り）・bosom 懐のぬくもり・thighClamp 太もも挟み・lift リフティング）。
+//     heartHands ハートのお手々・hipDrop ヒップドロップ・candy 飴玉・stocking ストッキングでこす・flick でこぴん・
+//     bustPress 乳圧・pafu ぱふぱふ・thighPinch 太ももではさむ・heartbeat 心音のポンプ・
+//     scale 胸の天秤・loosen ほぐれ（ほぐし蹴り）・thighClamp 太もも挟み・lift リフティング）。
 //   それぞれの中身は battle/girls/academy/<子>.js の Mech（turn・end・climaxOpen・climaxEnd・webMelt・climaxMul・nodeTaker・harvester・status・methods）。
 //   ここは、そのまとめ役：主人公のターンの終わり・階を移る・拠点・彼女が倒れた・果てた、を、それぞれの Mech へ配る。
 //   HUD の演出へは 'aca' を 1 本だけ出す（{ key, phase, ... }。ui/academyFx.js）。

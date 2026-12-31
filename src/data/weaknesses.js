@@ -3,7 +3,7 @@
 //   果てる・負けるたびに、その果て方・部位の「弱さ」が balance.weakness.step（%）ずつ増える。上限は無い。
 //   弱さの % は、その攻めで吸われる量の倍率になる（14% なら ×1.14）。
 //   そのほか、弱さが step 増えるたびに、すべてのドレインが globalPer（%）増える。
-//   雪辱ポイントで、拠点から消せる（battle/weakness.js の easeWeakness）。
+//   行商ちゃんの「癖ほどき」などで、浅くできる（battle/weakness.js の easeWeakness）。
 //   子によっては、特定の技が当たるたびに弱さを少しずつ足す（スキルウェブ。combat.gainWeakness(id, pct)）。
 //
 //   kind  attr：その部位の攻め（技・拘束）で吸われる量

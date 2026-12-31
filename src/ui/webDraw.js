@@ -10,7 +10,9 @@ import { shapeRadius } from '../data/webShapes.js';
 const rad = (d) => (d * Math.PI) / 180;
 
 /** アイコンを描く（中心 x, y・大きさ r・色 col） */
-export function drawIcon(g, kind, x, y, r, col) {
+const MARK_FONT = '"Noto Sans JP", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif';
+/** mark：素質の 1 文字（kind が 'talent' のとき） */
+export function drawIcon(g, kind, x, y, r, col, mark = '素') {
   g.save();
   g.translate(x, y);
   g.fillStyle = col;
@@ -69,6 +71,11 @@ export function drawIcon(g, kind, x, y, r, col) {
     g.arc(-0.2 * s, 0, 0.6 * s, Math.PI * 0.62, Math.PI * 1.38); g.stroke();
     g.beginPath(); g.arc(0.2 * s, 0, 0.6 * s, -Math.PI * 0.38, Math.PI * 0.38); g.stroke();
     g.beginPath(); g.arc(0, 0, 0.26 * s, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'talent' || kind?.length <= 2) {   // 素質：1 文字。覚えたスキルの記号（✚・⚡ など）も（2026-12-31。前は、失った札の左が空いていた）
+    if (kind !== 'talent') mark = kind;
+    g.font = `900 ${Math.max(6, Math.round(s * 1.75))}px ${MARK_FONT}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(mark, 0, s * 0.08);
   } else if (kind === 'lineage') {   // かんむり
     g.moveTo(-0.7 * s, 0.45 * s); g.lineTo(-0.7 * s, -0.35 * s); g.lineTo(-0.35 * s, 0.05 * s); g.lineTo(0, -0.6 * s); g.lineTo(0.35 * s, 0.05 * s); g.lineTo(0.7 * s, -0.35 * s); g.lineTo(0.7 * s, 0.45 * s); g.closePath(); g.fill();
   }
@@ -329,7 +336,7 @@ function drawNodes({ g, scale, ghost, seed, hover, L, info, T, P, RED, PREV, ric
       g.stroke();
     }
     g.restore();
-    if (!ghost && r >= 5) drawIcon(g, it.icon, p.x, p.y, r * 0.62, got ? it.color : `${it.color}88`);
+    if (!ghost && r >= 5) drawIcon(g, it.icon, p.x, p.y, r * 0.62, got ? it.color : `${it.color}88`, it.mark ?? undefined);
     if (got && rich && r >= 6) {   // 上のつや
       g.fillStyle = 'rgba(255,255,255,0.55)';
       g.beginPath();

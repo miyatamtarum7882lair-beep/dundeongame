@@ -2,7 +2,7 @@
 // 星空の浮島の空（2026-12-28）：星空と天の川・大きな月（海がハートの形）・遠くの浮島・流れ星・見わたすかぎりの雲海
 //   雲海は、島の下 SEA の深さに広がる平らな面。面の上に雲の帯を世界に固定して並べ、遠近で置く（歩くと、島とずれて動く。床より深いので、ゆっくり）
 //   地平線は、カメラの向きでは画面の外（上）になるので、FAR の遠さで雲海を切り上げて、そこから上を星空にする
-//   （奥の帯は、空といっしょに動かない）。帯・月・星・遠くの浮島の絵は、浸食の色ごとに 1 度だけ作る。毎コマは貼るだけ。点滅はさせない（星は、ゆっくりまたたく）
+//   （奥の帯は、空といっしょに動かない）。帯・月・星・遠くの浮島の絵は、色の組ごとに 1 度だけ作る。毎コマは貼るだけ。点滅はさせない（星は、ゆっくりまたたく）
 import { gpuCache } from '../gpuReset.js';
 import { tileHash } from '../mapRealism.js';
 import { heartPath } from '../camp3dKit.js';
@@ -33,7 +33,7 @@ function art(key, w, h, paint) {
 
 /** 雲の帯 1 本：もくもくの上のふち・下は透けて消える。左右はつながる。lv：0 手前〜3 奥（奥ほど、空の色に近い） */
 export function cloudBand(L, A, v, lv) {
-  return art(`band:${L.inv}:${v}:${lv}`, BW, BH, (g) => {
+  return art(`band:${L.id}:${v}:${lv}`, BW, BH, (g) => {
     const f = lv / 3;
     const lit = lifted(A, lerp3(lerp3(L.cloudBody, L.cloudLit, 0.7 + 0.3 * f), L.skyLow, 0.2 * f));
     const body = lifted(A, lerp3(lerp3(L.cloudShade, L.cloudBody, 0.55 + 0.35 * f), L.skyLow, 0.25 * f));
@@ -78,7 +78,7 @@ export function cloudBand(L, A, v, lv) {
 const SKY_W = 1600, SKY_H = 240;
 export const STARS = { w: SKY_W, h: SKY_H };
 export function starField(L, A) {
-  return art(`stars:${L.inv}`, SKY_W, SKY_H, (g) => {
+  return art(`stars:${L.id}`, SKY_W, SKY_H, (g) => {
     const band = lifted(A, lerp3(L.skyLow, [255, 255, 255], 0.15)), rose = lifted(A, lerp3([236, 150, 214], L.skyLow, 0.2));
     for (let i = 0; i < 90; i++) {   // 天の川：うすい霞を重ねる
       const u = H(i, 1, 11);
@@ -104,7 +104,7 @@ const MR = 78;
 export const MOON_R = MR;
 export function moonArt(L) {
   const S = 2, C = MR * 3;
-  return art(`moon:${L.inv}`, C * 2 * S, C * 2 * S, (g) => {
+  return art(`moon:${L.id}`, C * 2 * S, C * 2 * S, (g) => {
     g.scale(S, S);
     const up = (c) => c;   // 月のまわりは、明かりの場（orb）が明るくする：先に明るくしておかない（白く飛ぶ）
     const halo = g.createRadialGradient(C, C, MR * 0.9, C, C, C);
@@ -128,7 +128,7 @@ export function moonArt(L) {
 
 /** 遠くの浮島（小さな影）：岩の下半分・白い柱の庭・木 */
 export function isletArt(L, A, v) {
-  return art(`islet:${L.inv}:${v}`, 220, 170, (g) => {
+  return art(`islet:${L.id}:${v}`, 220, 170, (g) => {
     const haze = (c, k) => css(lifted(A, lerp3(c, L.skyLow, k)));
     const cx = 110, y = 78, w = [74, 52, 62][v];
     const rk = g.createLinearGradient(0, y, 0, y + 76);
@@ -217,7 +217,7 @@ export function drawIsleSky(g, L, A, { P, camX, camY, lw, lh, time }) {
   // 月の光の道：雲海の上に、やわらかくのびる
   g.save();
   g.globalCompositeOperation = 'lighter';
-  const road = art(`road:${L.inv}`, 256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, css(L.moon, 0.42)); gr.addColorStop(0.4, css(L.halo, 0.17)); gr.addColorStop(1, css(L.halo, 0)); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
+  const road = art(`road:${L.id}`, 256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, css(L.moon, 0.42)); gr.addColorStop(0.4, css(L.halo, 0.17)); gr.addColorStop(1, css(L.halo, 0)); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
   g.beginPath(); g.rect(X0, hz + 1, W, lh); g.clip();   // 雲の上だけ
   g.drawImage(road, mx - 360, hz - 150, 720, 360);
   g.restore();

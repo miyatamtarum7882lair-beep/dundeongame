@@ -209,7 +209,7 @@
 
 | 所 | 前 | いま | 確かめ用のスイッチ |
 |---|---|---|---|
-| 高い所・低い所の床の絵（`dungeonView.js` の `capOf`・`capStill`） | 館のほかは、見えている段のマスを毎コマ描いて、1 枚ずつ GPU へ（30 枚ほど） | 館と同じ `tileSlot` に覚える。印は `floorSig`（草原は、見えているか・浸食も） | `dungeonView.keepCaps` |
+| 高い所・低い所の床の絵（`dungeonView.js` の `capOf`・`capStill`） | 館のほかは、見えている段のマスを毎コマ描いて、1 枚ずつ GPU へ（30 枚ほど） | 館と同じ `tileSlot` に覚える。印は `floorSig`（草原は、見えているかも） | `dungeonView.keepCaps` |
 | 床に重ねる印（`viewZoom.groundEnd`） | 画面のはばいっぱいの帯を 260 本ほど | 描いた所だけ（`ui/drawnBox.js` の `watchDrawn` → `persp.projectParts`） | `viewZoom.parts` |
 | キャラの形で抜く（`ui/spriteClear.js`） | 演出があるたびに、画面ぜんぶの型紙と写し | 何も描かれなければ重ねない。床の印がキャラにかからなければ、じかに描く。写すのは描いた所だけ | `spriteClear.thrift` |
 | ためた面を貼る（`glScene.js` の `flush`） | いつも画面いっぱい | 面のある所だけ | `glSceneDebug.fullPaste` |

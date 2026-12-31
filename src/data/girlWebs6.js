@@ -13,7 +13,7 @@ const skill = (id) => ({ kind: 'skill', id });
  * 表から、ウェブを作る
  *   spec：{ branchNames, favorite, st: [一時状態 1, 一時状態 2], kiwami: 極みの名前, words: [魅力の言葉, 系統の言葉, 固有の言葉] }
  */
-function web(id, { branchNames, favorite, st, kiwami, words }) {
+export function web(id, { branchNames, favorite, st, kiwami, words }) {   // 2026-12-31：もと仲間の 4 人（girlWebsFour.js）も使う
   const s = stage5Skills(id);
   const name = (sid) => STAGE5_TABLE[id].skills.find((x) => x[0] === sid)?.[1] ?? sid;
   const singles = STAGE5_TABLE[id].skills.filter((x) => x[3] === 'single').map((x) => x[0]);
@@ -144,20 +144,20 @@ const SPEC = {
   padlockMaid: { branchNames: { charm: '胸と手の道', cruel: 'メイドの道', tease: '南京錠の道' }, favorite: ['bind', 'skill'], st: ['manaLeak', 'gazeLocked'], kiwami: '南京錠の極み', words: ['つないだ手', '地雷メイド', '南京錠'] },
   heartHandsMaid: { branchNames: { charm: '胸と手の道', cruel: 'メイドの道', tease: 'お手々の道' }, favorite: ['skill', 'bind'], st: ['handLed', 'manaLeak'], kiwami: 'お手々の極み', words: ['ハートのお手々', 'メイド', 'お手々'] },
   hipDropNurse: { branchNames: { charm: '胸とお尻の道', cruel: 'おねえさんの道', tease: 'ヒップドロップの道' }, favorite: ['skill', 'bind'], st: ['limp', 'gazeLocked'], kiwami: 'ヒップドロップの極み', words: ['先生のお尻', '保健の先生', 'ヒップドロップ'] },
-  lickClerk: { branchNames: { charm: '口と胸の道', cruel: '小悪魔の道', tease: '舐めあげの道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'manaLeak'], kiwami: '舐めあげの極み', words: ['購買部の舌', '購買部', '舐めあげ'] },
+  lickClerk: { branchNames: { charm: '口と胸の道', cruel: '小悪魔の道', tease: '味見の道' }, favorite: ['skill', 'bind'], st: ['weakExposed', 'manaLeak'], kiwami: '味見の極み', words: ['購買部の舌', '購買部', '味見'] },
   candyBunny: { branchNames: { charm: '口と胸の道', cruel: 'バニーの道', tease: '飴玉の道' }, favorite: ['bind', 'skill'], st: ['dreamFog', 'limp'], kiwami: '飴玉の極み', words: ['うさぎのくちびる', '飼育委員', '飴玉'] },
   stockingHonor: { branchNames: { charm: '胸と足の道', cruel: '学園の道', tease: 'ストッキングの道' }, favorite: ['skill', 'bind'], st: ['footTamed', 'weakExposed'], kiwami: 'ストッキングの極み', words: ['黒いストッキング', '優等生', 'ストッキング'] },
   flickRunner: { branchNames: { charm: '手と口の道', cruel: '学園の道', tease: 'でこぴんの道' }, favorite: ['skill', 'gaze'], st: ['handLed', 'limp'], kiwami: 'でこぴんの極み', words: ['陸上部の指', '陸上部', 'でこぴん'] },
-  fanserviceIdol: { branchNames: { charm: '胸と手の道', cruel: 'アイドルの道', tease: 'ファンサの道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'handLed'], kiwami: 'ファンサの極み', words: ['アイドルの指先', '軽音部アイドル', 'ファンサ'] },
+  fanserviceIdol: { branchNames: { charm: '胸と手の道', cruel: 'アイドルの道', tease: '最前列の道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'handLed'], kiwami: '最前列の極み', words: ['アイドルの指先', '軽音部アイドル', '最前列'] },
   pressChemist: { branchNames: { charm: '胸の道', cruel: '学園の道', tease: '乳圧の道' }, favorite: ['skill', 'bind'], st: ['limp', 'weakExposed'], kiwami: '乳圧の極み', words: ['ラテックスの胸', '化学部長', '乳圧'] },
   pafuMaid: { branchNames: { charm: '胸の道', cruel: 'メイドの道', tease: 'ぱふぱふの道' }, favorite: ['skill', 'bind'], st: ['dreamFog', 'manaLeak'], kiwami: 'ぱふぱふの極み', words: ['ぱふぱふの胸', 'メイド喫茶', 'ぱふぱふ'] },
   thighSensei: { branchNames: { charm: '足の道', cruel: 'おねえさんの道', tease: '太ももの道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '太ももの極み', words: ['タイツの太もも', '古文教師', '太もも'] },
   heartbeatLibrarian: { branchNames: { charm: '胸の道', cruel: '学園の道', tease: '心音の道' }, favorite: ['skill', 'gaze'], st: ['dreamFog', 'gazeLocked'], kiwami: '心音の極み', words: ['ニットの胸', '図書委員', '心音'] },
-  stringSensei: { branchNames: { charm: '口と手の道', cruel: 'おねえさんの道', tease: '糸引きの道' }, favorite: ['skill', 'bind'], st: ['handLed', 'weakExposed'], kiwami: '糸引きの極み', words: ['先生の指先', '数学教師', '糸引き'] },
+  stringSensei: { branchNames: { charm: '口と手の道', cruel: 'おねえさんの道', tease: '補習の道' }, favorite: ['skill', 'bind'], st: ['handLed', 'weakExposed'], kiwami: '補習の極み', words: ['先生の指先', '数学教師', '補習'] },
   // 4 回目（2026-12-19）
   bustPresident: { branchNames: { charm: '胸と手の道', cruel: '学園の道', tease: '天秤の道' }, favorite: ['skill', 'gaze'], st: ['gazeLocked', 'weakExposed'], kiwami: '天秤の極み', words: ['会長の胸', '生徒会長', '天秤'] },
   kneadKickSwimmer: { branchNames: { charm: '手と足の道', cruel: '学園の道', tease: 'ほぐし蹴りの道' }, favorite: ['skill', 'bind'], st: ['handLed', 'limp'], kiwami: 'ほぐし蹴りの極み', words: ['水泳部の手と脚', '水泳部', 'ほぐし蹴り'] },
-  bosomMiko: { branchNames: { charm: '胸の道', cruel: '魔物娘の道', tease: '懐の道' }, favorite: ['bind', 'skill'], st: ['dreamFog', 'manaLeak'], kiwami: '懐の極み', words: ['狐巫女の懐', '狐巫女', '懐'] },
+  bosomMiko: { branchNames: { charm: '胸の道', cruel: '魔物娘の道', tease: 'お祓いの道' }, favorite: ['bind', 'skill'], st: ['dreamFog', 'manaLeak'], kiwami: 'お祓いの極み', words: ['狐巫女の袖', '狐巫女', 'お祓い'] },
   thighClampAdventurer: { branchNames: { charm: '足の道', cruel: '堕ちた冒険者の道', tease: '太もも挟みの道' }, favorite: ['bind', 'skill'], st: ['footTamed', 'limp'], kiwami: '太もも挟みの極み', words: ['冒険部の太もも', '冒険部', '太もも挟み'] },
   liftGal: { branchNames: { charm: '足と胸の道', cruel: 'ギャルの道', tease: 'リフティングの道' }, favorite: ['skill', 'gaze'], st: ['footTamed', 'gazeLocked'], kiwami: 'リフティングの極み', words: ['ギャルの素足', '臨海ギャル', 'リフティング'] },
   // ---- 花ひらく水の都（2026-12-30。data/lagoonGirls.js） ----
@@ -223,20 +223,20 @@ const MECH = {
   padlockMaid: [N('重い錠', '南京錠が 2 ターン長い', cfgAdd('kit.lockTurns', 2, { max: 16 })), N('よく回る鍵', '鍵を回す 1 回で漏れる量 +30%', cfgAdd('kit.leak', 0.15, { max: 1.1 })), N('離さない', '鍵を回しに来るマス +1', cfgAdd('kit.leakR', 1, { max: 7 }))],
   heartHandsMaid: [N('待てるお手々', 'ハートのお手々が 1 ターン長い', cfgAdd('kit.handsTurns', 1, { max: 10 })), N('上手なちょん', '1 回つつく濃さ +2', cfgAdd('kit.pokeDensity', 2, { max: 14 })), N('こぼさない手', '手の中で果てたときの吸う量 +0.1 倍', cfgAdd('kit.catchMul', 0.1, { max: 1.9 }))],
   hipDropNurse: [N('長い診察', '押しつけているターン +1', cfgAdd('kit.sitTurns', 1, { max: 4 })), N('次の患者', '次のどすんまでのターン -1', cfgAdd('kit.dropEvery', -1, { min: 2 })), N('重いお尻', 'ぐりぐり 1 回で濃くなる量 +2', cfgAdd('kit.grindDensity', 2, { max: 14 }))],
-  lickClerk: [N('大きなひと舐め', '1 回で舐めとる量 +20%', cfgAdd('kit.lick', 0.06, { max: 0.6 })), N('底なしのおなか', 'おなかいっぱいになるまでの回数 +1', cfgAdd('kit.lickMax', 1, { max: 10 })), N('待てる舌', 'となりにいないまま待つターン +1', cfgAdd('kit.waitTurns', 1, { max: 6 }))],
+  lickClerk: [N('ぎゅうぎゅうの紙袋', '「おまけの紙袋」の吸う量 ×1.3', skillMul(['lcBag'], 1.3)), N('ひと口の追い打ち', '「ひと舐め」が当たると、半分の確率で吸われやすくなる（2 ターン）', onHit(['lcTaste'], 'weakExposed', 2, 0.5)), N('味見のおかわり', '「味見の時間」の吸う量 ×1.3', skillMul(['lcBig'], 1.3))],
   candyBunny: [N('長いおやつ', '飴玉が 1 ターン長い', cfgAdd('kit.candyTurns', 1, { max: 7 })), N('離さないおくち', '離れても、出さないマス +1', cfgAdd('kit.leaveR', 1, { max: 5 }))],
   stockingHonor: [N('もうひと絞り', '絞る回数 +1', cfgAdd('kit.wringMax', 1, { max: 5 })), N('のびる生地', '離れても、ほどけないマス +1', cfgAdd('kit.leaveR', 1, { max: 6 }))],
   flickRunner: [N('スタミナ', '弾く回数 +1', cfgAdd('kit.flickMax', 1, { max: 9 })), N('待てる指', 'となりにいないまま待つターン +1', cfgAdd('kit.waitTurns', 1, { max: 6 })), N('本気の一発', '本気のでこぴんのノード +1', cfgAdd('kit.bigNodes', 1, { max: 2 }))],
-  fanserviceIdol: [N('神ファンサ', '1 回で吸い寄せる量 +20%', cfgAdd('kit.fan', 0.05, { max: 0.5 })), N('冷めない熱', '推し度が冷めるまでのターン +2', cfgAdd('kit.coolEvery', 2, { max: 14 })), N('遠くの席まで', 'ファンサの届くマス +1', cfgAdd('kit.fanR', 1, { max: 10 }))],
+  fanserviceIdol: [N('ペンライトの海', '「ペンライトの魔法」の吸う量 ×1.3', skillMul(['fiLight'], 1.3)), N('冷めない熱', `「ペンライトの魔法」が当たると、半分の確率で${ST.gazeLocked}（2 ターン）`, onHit(['fiLight'], 'gazeLocked', 2, 0.5)), N('長い握手会', '「握手会」の吸う量 ×1.3', skillMul(['fiShake'], 1.3))],
   pressChemist: [N('追加の荷重', '最大荷重の段 +1', cfgAdd('kit.bigStages', 1, { max: 3 })), N('次の実験', '次にはさむまでのターン -1', cfgAdd('kit.pressEvery', -1, { min: 3 })), N('押しきる', 'しごききったときの濃さ +0.25 倍', cfgAdd('kit.finalMul', 0.25, { max: 2 }))],
   pafuMaid: [N('延長ぱふぱふ', 'ぱふぱふが 1 ターン長い', cfgAdd('kit.pafuTurns', 1, { max: 11 })), N('とろとろ', '1 回で増える、果てたときの吸う量 +0.01 倍', cfgAdd('kit.pafuMul', 0.01, { max: 0.06 })), N('冷めないおかわり', '溶けこんだぶんが残るターン +2', cfgAdd('kit.keepTurns', 2, { max: 14 }))],
   thighSensei: [N('もう一度、きゅっ', '閉じる回数 +1', cfgAdd('kit.pinchMax', 1, { max: 5 })), N('伝う雫', '1 回で伝う経験値 +25%', cfgAdd('kit.trickle', 0.1, { max: 0.8 }))],
   heartbeatLibrarian: [N('長い読書', '重なっているターン +1', cfgAdd('kit.beatTurns', 1, { max: 9 })), N('大きな鼓動', 'ひと打ちでくむ量 +20%', cfgAdd('kit.beat', 0.06, { max: 0.6 })), N('はずれない音', '見えなくても外れないターン +1', cfgAdd('kit.driftTurns', 1, { max: 4 }))],
-  stringSensei: [N('長い補習', '手袋をはめなおすまでのターン +2', cfgAdd('kit.pullTurns', 2, { max: 12 })), N('太い糸', '1 本ですする量 +20%', cfgAdd('kit.slurp', 0.1, { max: 1.0 })), N('切れない糸', '離れても切れないマス +1', cfgAdd('kit.snapR', 1, { max: 5 }))],
+  stringSensei: [N('耳もとの補習', '「耳もとの解説」の吸う量 ×1.3', skillMul(['ssWhisper'], 1.3)), N('頭に入らない声', `「耳もとの解説」が当たると、半分の確率で${ST.dreamFog}（2 ターン）`, onHit(['ssWhisper'], 'dreamFog', 2, 0.5)), N('花まるのキス', '「答え合わせのキス」の吸う量 ×1.3', skillMul(['ssKiss'], 1.3))],
   // 4 回目（2026-12-19）
   bustPresident: [N('長い審議', '没収の回数 +1', cfgAdd('kit.seizeMax', 1, { max: 5 })), N('重い没収', '1 回で濃くなる量 +20%', cfgAdd('kit.seizeDensity', 6, { max: 54 })), N('きつい腕組み', '締めつけの段ごとの倍率 +0.05', cfgAdd('kit.tightMul', 0.05, { max: 1.45 }))],
   kneadKickSwimmer: [N('よくほぐれる', 'ほぐれのハートの上限 +1', cfgAdd('kit.heartMax', 1, { max: 6 })), N('さめないほぐれ', 'ハートが消えるまでのターン +2', cfgAdd('kit.heartTurns', 2, { max: 12 })), N('深い当たり', 'ほぐし蹴りのあとの、じんじん +1 歩', cfgAdd('kit.acheAdd', 1, { max: 5 }))],
-  bosomMiko: [N('長いおつとめ', '懐のぬくもりが 1 ターン長い', cfgAdd('kit.bosomTurns', 1, { max: 9 })), N('あついご利益', '懐の中で果てたときの吸う量 +0.05 倍', cfgAdd('kit.harvestMul', 0.05, { max: 1.4 })), N('さめない懐', '溶けたぶんが残るターン +2', cfgAdd('kit.keepTurns', 2, { max: 14 }))],
+  bosomMiko: [N('よく鳴る鈴', '「神楽鈴の清め」の吸う量 ×1.3', skillMul(['bmkSuzu'], 1.3)), N('力の抜ける音', `「神楽鈴の清め」が当たると、半分の確率で${ST.limp}（2 ターン）`, onHit(['bmkSuzu'], 'limp', 2, 0.5)), N('ありがたいご利益', '「ありがたい抱擁」の吸う量 ×1.3', skillMul(['bmkBig'], 1.3))],
   thighClampAdventurer: [N('長い訓練', '太もも挟みが 1 ターン長い', cfgAdd('kit.clampTurns', 1, { max: 11 })), N('きつい締め', '1 回の濃さ +2', cfgAdd('kit.clampDensity', 2, { max: 14 })), N('戦利品', '果てたときの上乗せの上限 +0.05 倍', cfgAdd('kit.mulCap', 0.05, { max: 0.5 }))],
   liftGal: [N('ラリー', 'リフティングが 1 ターン長い', cfgAdd('kit.liftTurns', 1, { max: 9 })), N('すぐ高く', '高くなるまでの回数 -1', cfgAdd('kit.stageEvery', -1, { min: 2 })), N('ナイストラップ', '胸でトラップしたときのノード +1', cfgAdd('kit.trapNodes', 1, { max: 2 }))],
   // 花ひらく水の都（2026-12-30。battle/girls/lagoon/ が読む数値）

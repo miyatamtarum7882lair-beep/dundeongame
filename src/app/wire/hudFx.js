@@ -1,13 +1,16 @@
 // File: src/app/wire/hudFx.js
 // 配線：左下の管のまわりの演出（2026-12-27。src/main.js から切り出し）
-import { combat } from '../core.js';
+import { battleFx, combat } from '../core.js';
 import { levelHud, crest } from '../battleViews.js';
 import {
   duoPinchFx, kneadFx, kickFx, otamaFx, heroWebHud, tentacleFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, academyFx, slimeSleeveFx,
-  offerDrainFx, statSqueeze
+  offerDrainFx, statSqueeze, hudBarFx
 } from '../gaugeViews.js';
 import { hud } from '../mapViews.js';
 import { clusterAt } from '../draw/gaugeCluster.js';
+
+// 魔力を吸われた：左上のゲージから、吸った子へ流れていく（2026-12-31。ui/hudBarFx.js）
+combat.on('manaTaken', ({ unit }) => hudBarFx.takenBy(() => { const p = combat.body(unit); return battleFx.toScreen(p.x, p.y - 20); }));
 
 combat.on('duoPinch', (ev) => duoPinchFx.event(ev));
 

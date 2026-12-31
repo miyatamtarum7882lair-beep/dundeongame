@@ -12,6 +12,7 @@ import { ENEMY_DIALOGUE } from '../data/enemyDialogue.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { nowSec, pickLine } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 import { BARRIER_RISE } from '../data/domainLooks.js';
 
 /**
@@ -62,7 +63,7 @@ export const gimmickMethods = {
     const def = SKILL_DEFS[skillId];
     if (!def) return false;
     if (!def.setup) return false;
-    if (e.decoyOf != null) return true;   // 分身は、仕掛けを使わない
+    if (isCopy(e)) return true;   // 分身は、仕掛け・得意技を使わない
     if ((e.gimmickCd?.[skillId] ?? -1) > this.exp.turnCount) return true;
     const turn = this.exp.turnCount;
     for (const s of Array.isArray(def.setup) ? def.setup : [def.setup]) {
@@ -475,6 +476,7 @@ export const gimmickMethods = {
     this.exp.hazards = keep;
     this.synergyTurn?.();   // 敵どうしの相乗効果
     this.sigTurn?.();   // 看板の攻め：予告が弾ける・地形が漂う・宣言
+    this.talentTurn?.();   // 素質：こぼれを集める・濃くなっていく（2026-12-31）
     this.exp.refresh?.();
   },
 

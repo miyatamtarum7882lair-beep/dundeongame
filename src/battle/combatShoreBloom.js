@@ -1,19 +1,20 @@
 // File: src/battle/combatShoreBloom.js
-// Combat のメソッド群：水の都の「岸の子」と、花の近道（2026-12-30。docs/new-girls-3/water-city.md。数値は B.stages.lagoon.bloom）
-//   蜜室のしくみ（combatGirlDomain.js・combatDomainMulti.js）を、そのまま使う。岸の子だけ、ちがう所：
-//     ・覚えていなくても開ける。主人公が水ぎわ（花の咲く 9×9 マスの中）まで来ると、くじではなく、かならず予告（つぼみ）を出す：咲くかどうかを、待って試す場面を作らない
-//       それまでは、持ち場で手まねきするだけで、迎えに出ない（前は、4 マスまで近づくと咲いて、入らずに離れると、すぐ閉じていた）
-//     ・開く所は、水路のまん中（決まっている）。両岸にかかるので、花の床を通って、まっすぐ渡れる
-//     ・咲いた花は、主人公がその岸の近く（stay マス）にいるあいだ、ずっと待っている。向こう岸へ渡る・遠くへ行くと、wait ターンで、追わずに閉じる。水を渡っては来ない（自分の島と、咲いている花の上だけ）
-//     ・花が咲いているあいだに倒すと、水の上だった床は、橋として残る（domainGround.js の keepDomainGround）
-//     ・主人公が、よその島や橋にいるあいだは、持ち場で手まねきするだけ
-//   叩けば止まるのは、ほかの蜜室と同じ。止めると、近道も無くなる
+// Combat のメソッド群：水の都の「岸の子」と、花の近道（2026-12-30・12-31 作り直し。docs/new-girls-3/water-city.md 2 章。数値は B.stages.lagoon.bloom）
+//   ・主人公が、その子の島の水ぎわまで来ると、花びらの道を、向こう岸まで渡す（dungeon/petalPath.js）。蜜室ではない。その子は、持ち場で手まねきするだけ
+//   ・道を歩いて、水のまん中まで来ると、かならず蜜室の予告（つぼみ）を出し、次の番に、足もとを中心に咲く。くじは引かない
+//       前は、岸に立つだけで水路のまん中に咲いていたので、主人公はいつも花のはしにいた（利用者：「領域を端っこの方で発動させてるのが仕様としておかしい」）
+//       咲く前に道を引き返せば、咲かない。その子を叩けば止まる：道は残るので、again ターンのあいだは、そのまま渡れる
+//   ・花から出て fold ターンで、花は閉じて、道だけに戻る。追わない。水を渡っては来ない（自分の島と、咲いた花の上だけ）
+//   ・道は、主人公が近く（stay マス）にいるか、道の上にいるあいだ、ずっとある。向こう岸へ渡る・遠くへ行くと、wait ターンで沈む
+//   ・その子を倒すと、道も、咲いていた花も、橋として残る
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DECO, TILE } from '../dungeon/tiles.js';
 import { flatRows } from '../dungeon/landRows.js';
 import { surveyDomain } from '../dungeon/domainGround.js';
+import { closePetalPath, openPetalPath, petalPathAt, sweepPaths } from '../dungeon/petalPath.js';
 import { SHORE_WORDS, SHORE_BY } from '../data/lagoonCast.js';
 import { nowSec, pickLine } from '../core/util.js';
+import { seenAt } from './indirectFx.js';
 
 const inside = (z, u) => Boolean(u) && chebyshev(z.cx, z.cy, u.tx, u.ty) <= z.r;
 /** 島の番号（橋・花・水の上は 0） */
@@ -36,26 +37,75 @@ export const shoreBloomMethods = {
     this.speak(e, pickLine(SHORE_BY[e.speciesId]?.[key] ?? SHORE_WORDS[key]));
   },
 
-  /** つぼみを出す子（combatDomainMulti.domainPlanStart の、くじより先に）。出すなら { id, kind, plan } */
+  // ---------------- 花びらの道 ----------------
+  /** その子が渡した道（沈んだものは数えない） */
+  shorePathOf(e) { return this.exp.map.petalPaths?.find((P) => P.live && P.owner === e.id) ?? null; },
+  /** 主人公の番の始めに 1 回（combatDomainMulti.domainPlanStart から）：近くに来た人の前に渡す・いなくなったら沈める */
+  shorePaths() {
+    const C = this.bloomCfg();
+    if (!C) return;
+    const { map, hero, units } = this.exp, turn = this.exp.turnCount ?? 0, here = isleAt(map, hero.tx, hero.ty);
+    sweepPaths(map, nowSec());
+    for (const P of map.petalPaths ?? []) {
+      if (!P.live || P.kept) continue;
+      const e = units.find((u) => u.id === P.owner && u.hp > 0), on = P.on.has(hero.ty * map.w + hero.tx);
+      if (!e?.shore) { P.kept = true; continue; }   // 倒した・持ち場を離れた：橋として残る
+      if (on && !P.rode) { P.rode = true; this.shoreSay(e, 'ride'); }
+      if (on || (here === P.isle && chebyshev(P.cx, P.cy, hero.tx, hero.ty) <= C.stay) || this.domainOf(e)) { P.outAt = null; continue; }
+      P.outAt ??= turn;
+      if (turn - P.outAt >= C.wait && !this.bound && !this.solo) this.shoreSink(P, e);
+    }
+    const next = units.filter((e) => e.shore && e.shore.isle === here && chebyshev(e.shore.cx, e.shore.cy, hero.tx, hero.ty) <= C.near && !this.shorePathOf(e) && this.shoreReady(e, Infinity))
+      .sort((a, b) => chebyshev(a.shore.cx, a.shore.cy, hero.tx, hero.ty) - chebyshev(b.shore.cx, b.shore.cy, hero.tx, hero.ty))[0];
+    if (next) this.shoreLay(next);
+  },
+  /** 歩くと、花が咲くかもしれない道か（クリックで歩くとき。clickWalk.walkHazardAt）：橋として残った道なら、ふつうの床 */
+  shorePathBold(x, y) { const P = petalPathAt(this.exp.map, x, y); return Boolean(P && !P.kept); },
+  /** 道を渡す：その子の岸から、小さな花が順に開いていく */
+  shoreLay(e) {
+    const { map } = this.exp, S = e.shore, P = openPetalPath(map, S, { owner: e.id, species: e.speciesId, at: nowSec() });
+    if (!P) return null;
+    e.noticed = true;               // 気づいて、渡した（気づいていない子は、技を予告しない：enemy/intents.js）
+    map.district.beckoned = true;   // 手まねきのひとことは、道を渡す子が言う
+    this.shoreSay(e, 'path');
+    if (seenAt(this, S.cx, S.cy)) {
+      const T = this.B.tile.size, th = this.theme(e);
+      P.flowers.forEach((f, j) => { const p = this.spot(f.cx, f.cy); this.fx({ type: 'ring', delay: 0.16 * j, x: p.x, y: p.y, r: T * 0.5, r1: T * 1.9, squash: 0.5, color: th.main, width: 4, alpha: 0.6, life: 0.7 }); });
+      this.emit('se', { id: 'bloomOut', tx: S.cx, ty: S.cy, gain: 0.7 });
+    }
+    this.emit('log', 'girlNote', { text: `${e.name}が、水の上に花びらの道を渡した` });
+    this.exp.refresh?.();
+    return P;
+  },
+  /** 道を沈める。上にいた子や物は、近くの床へ */
+  shoreSink(P, e) {
+    const { map, hero } = this.exp, S = e.shore, shut = closePetalPath(map, P);
+    P.end = nowSec();
+    this.domainSettle({ live: false, home: { x: S.x, y: S.y } }, shut);
+    this.shoreSay(e, P.rode && isleAt(map, hero.tx, hero.ty) !== S.isle ? 'over' : P.rode ? 'back' : 'bridge');
+    this.exp.refresh?.();
+  },
+
+  // ---------------- つぼみ ----------------
+  /** つぼみを出す子（combatDomainMulti.domainPlanStart の、くじより先に）。主人公が、花びらの道の上の、水のまん中にいるときだけ。出すなら { id, kind, plan } */
   shorePlanStart() {
     const C = this.bloomCfg();
     if (!C) return null;
-    const { map, hero, units } = this.exp, turn = this.exp.turnCount ?? 0;
-    const r = this.B.girlDomain.r, near = units.filter((e) => e.shore && chebyshev(e.shore.cx, e.shore.cy, hero.tx, hero.ty) <= r && isleAt(map, hero.tx, hero.ty) === e.shore.isle && this.shoreReady(e, turn))
-      .sort((a, b) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(b.tx, b.ty, hero.tx, hero.ty));
+    const { map, hero, units } = this.exp, turn = this.exp.turnCount ?? 0, P = petalPathAt(map, hero.tx, hero.ty);
+    const near = P && chebyshev(P.cx, P.cy, hero.tx, hero.ty) <= C.mid ? units.filter((e) => e.id === P.owner && e.shore && this.shoreReady(e, turn)) : [];
     for (const e of near) {
-      // 前の花が、まだ開いている：主人公はもう降りているので、いま閉じる（次のつぼみを待たせない）
+      // ほかの子の花が、まだ開いている：主人公はもう降りているので、いま閉じる（次のつぼみを待たせない）
       const old = this.liveDomains();
       if (old.some((z) => !z.shore || inside(z, hero) || z.owner === e.id)) return null;
       const plan = this.shoreSurvey(e);
       if (!plan) continue;
       for (const z of old) this.shoreFold(z);
       map.domainRest = Math.min(map.domainRest ?? -Infinity, turn);
-      return { id: e.id, kind: 'domain', plan, shore: true };
+      return { id: e.id, kind: 'domain', plan, shore: true, mid: C.mid };
     }
     return null;
   },
-  /** 花の咲くマス：間取りの、いちばん奥の部屋まで開いた子は、ひとまわり大きく咲く（石段にかかるなら、もとの大きさ）。つぼみを出す近さは、変わらない */
+  /** 花の咲くマス：間取りの、いちばん奥の部屋まで開いた子は、ひとまわり大きく咲く（石段にかかるなら、もとの大きさ） */
   shoreSurvey(e) {
     const { map } = this.exp, { cx, cy } = e.shore;
     for (const C of this.domainSizes(e.speciesId)) {
@@ -65,10 +115,10 @@ export const shoreBloomMethods = {
     }
     return null;
   },
-  /** その子が、いま、つぼみを出せるか。気づいているかは見ない（水ぎわまで来れば、かならず咲く） */
+  /** その子が、いま、つぼみを出せるか（turn = Infinity なら、休みを数えない：道を渡すとき）。気づいているかは見ない */
   shoreReady(e, turn = this.exp.turnCount ?? 0) {
     return e.hp > 0 && this.domainKnown(e) && (e.domainCd ?? -Infinity) <= turn && chebyshev(e.tx, e.ty, e.shore.cx, e.shore.cy) <= this.B.girlDomain.r
-      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.npcHold && !e.bonding && !e.allyRub && !e.pendingSkill && !e.charging && !this.kitBusy(e) && !this.huntQuiet(e);
+      && !(e.stunTurns > 0) && !(e.sealTurns > 0) && !e.npcHold && !e.bonding && !e.pendingSkill && !e.charging && !this.kitBusy(e) && !this.huntQuiet(e);
   },
 
   /** 岸の子が入ってはいけないマス（dungeon/explore/enemyMoves.js の leashBlocked から）：よその島・橋・咲いていない水の上 */
@@ -82,15 +132,15 @@ export const shoreBloomMethods = {
 
   /**
    * 持ち場で手まねきして待つ番か（頭の上の札 enemy/intents.js と、行動 shoreAct の両方が、これを見る）
-   *   となりにいる・水ぎわまで来た（つぼみを叩いたあとなど）・遠くから叩かれた：同じ島なら、ふつうに寄ってくる
+   *   となりにいる・叩かれた：同じ島なら、ふつうに寄ってくる。水ぎわに来ただけでは、寄ってこない（道の口で、手まねきする）
    */
   shoreHolds(e) {
     const S = e.shore;
-    if (!S || this.bound || this.solo || this.domainOf(e)) return false;
+    if (!S || this.bound || this.solo || this.domainOf(e) || this.domainNext?.id === e.id) return false;   // つぼみを出す番：手まねきの札より、そちらを
     const { map, hero } = this.exp, at = isleAt(map, e.tx, e.ty);
     if (at !== S.isle && at !== 0) return false;
     const home = isleAt(map, hero.tx, hero.ty) === S.isle, close = chebyshev(e.tx, e.ty, hero.tx, hero.ty) <= 1;
-    return !(close || (home && (e.hp < e.maxHp || chebyshev(S.cx, S.cy, hero.tx, hero.ty) <= this.B.girlDomain.r)));
+    return !(close || (home && e.hp < e.maxHp));
   },
   /** 蜜室の持ち主が、外にいる主人公を待って、まん中へもどる・見送るだけの番か（girlDomainAct → domainAwait・shoreWait と同じ条件） */
   domainWaits(e) {
@@ -118,20 +168,18 @@ export const shoreBloomMethods = {
     return true;
   },
 
-  /** 主人公が花の道に乗った（combatGirlDomain.syncGirlDomains から。主人公が動くたび） */
+  /** 主人公が、咲いた花の上にいる（combatGirlDomain.syncGirlDomains から。主人公が動くたび） */
   shoreRide(z) {
-    const { hero, map, units } = this.exp;
+    const { hero, map } = this.exp;
     if (z.rode || !inside(z, hero) || isleAt(map, hero.tx, hero.ty) !== 0) return;
     z.rode = true;
-    this.shoreSay(units.find((u) => u.id === z.owner), 'ride');
   },
-  /** ターンの終わりに 1 回（combatGirlDomain.girlDomainTurn から）：主人公が、向こう岸へ渡った・遠くへ行ったターンを数える。閉じたら true */
+  /** ターンの終わりに 1 回（combatGirlDomain.girlDomainTurn から）：主人公が、花の外にいるターンを数える。fold ターンで、花は閉じて、道だけに戻る。閉じたら true */
   shoreTurn(z) {
-    const { hero, map } = this.exp, turn = this.exp.turnCount ?? 0, e = this.exp.units.find((u) => u.id === z.owner);
-    const waits = isleAt(map, hero.tx, hero.ty) === e?.shore?.isle && chebyshev(z.cx, z.cy, hero.tx, hero.ty) <= (this.bloomCfg()?.stay ?? 10);   // まだ、その子の岸の近くにいる
-    if (inside(z, hero) || waits) { z.outAt = null; return false; }
+    const { hero } = this.exp, turn = this.exp.turnCount ?? 0;
+    if (inside(z, hero)) { z.outAt = null; return false; }
     z.outAt ??= turn;
-    if (turn - z.outAt < (this.bloomCfg()?.wait ?? 4) || this.bound || this.solo) return false;
+    if (turn - z.outAt < (this.bloomCfg()?.fold ?? 2) || this.bound || this.solo) return false;
     this.shoreFold(z);
     return true;
   },
@@ -143,15 +191,13 @@ export const shoreBloomMethods = {
     return true;
   },
 
-  /** 花を閉じる：岸の子は、自分の岸へもどる。渡った人・橋へ回った人・引き返した人に、ひとこと */
+  /** 花を閉じる：岸の子は、自分の岸へもどる。道は残る。引き返した人に、ひとこと（渡った人には、道が沈むとき） */
   shoreFold(z) {
     const { map, hero } = this.exp, e = this.exp.units.find((u) => u.id === z.owner && u.hp > 0), home = e?.shore?.isle, now = isleAt(map, hero.tx, hero.ty);
     z.ending = true;
     z.why = 'fold';
     this.girlDomainClose(z);
-    if (!e?.shore) return;
-    const key = z.rode ? (now === home ? 'back' : 'over') : now === home ? null : 'bridge';
-    if (key) this.shoreSay(e, key);
+    if (e?.shore && z.rode && now === home) this.shoreSay(e, 'back');
   },
 
   /** 閉じたあと（girlDomainClose から）：岸の子を、自分の島へ。仲間は、主人公のいる岸へ */

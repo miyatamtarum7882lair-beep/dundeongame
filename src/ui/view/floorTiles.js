@@ -20,6 +20,7 @@ import { spanAt, drawSpanDeck } from '../span3d.js';
 import { drawCryptFloorDecor } from '../crypt3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
 import { drawWallFoot, WALL_FOOT, drawStoneFloor, drawFloorOcclusion, drawStairsDown } from '../stone/floor.js';
+import { stoneLookOf } from '../terrains/stoneLook.js';
 import { drawBalconyDrop, drawBalconyTile, drawStepsTile } from '../stone/props.js';
 
 // 屋敷の床の絵を覚えておく（2026-12-04。mansionFloorTile）：1 ページのマスの数（一辺）・ページの数まで・動く床（毎フレーム描く）の部屋と置き物
@@ -158,23 +159,26 @@ export const floorTileMethods = {
    * マスの絵を覚えておく場所（ページの 1 枠。{ img, sx, sy }）。key：枠の名前・sig：中身の印（変わったら描き直す）・
    *   paint(cg)：マス x, y の絵を、ワールドの座標で描く。枠が足りなければ null（そのときは、毎フレーム描く）
    */
-  tileSlot(map, key, sig, x, y, paint) {
+  tileSlot(map, key, sig, x, y, paint, gpu = false) {
     const T = this.B.tile.size;
     let A = this.mfCache;
-    if (!A || A.map !== map || A.T !== T) A = this.mfCache = { map, T, pages: [], slots: new Map(), n: 0 };
+    if (!A || A.map !== map || A.T !== T) A = this.mfCache = { map, T, pages: [], slots: new Map(), n: 0, up: { pages: [], n: 0 } };
     let e = A.slots.get(key);
     if (!e) {
-      if (A.n >= FLOOR_PAGE * FLOOR_PAGE * FLOOR_PAGES) return null;
-      const p = Math.floor(A.n / (FLOOR_PAGE * FLOOR_PAGE));
-      const q = A.n % (FLOOR_PAGE * FLOOR_PAGE);
-      A.n += 1;
-      if (!A.pages[p]) {
+      // gpu（2026-12-31）：高い所の床のように、GPU へ送る絵は、別の小さいページ（4 × 4 マス）にまとめる。前は、送らない床の絵とまざって散らばり、
+      //   段々の丘（風車の丘）で、大きいページが 8 枚も要って GPU の置き場からあふれ、毎コマ 100 枚あまりを送り直していた
+      const S = gpu ? A.up : A, N = gpu ? 4 : FLOOR_PAGE;
+      if (S.n >= FLOOR_PAGE * FLOOR_PAGE * FLOOR_PAGES) return null;
+      const p = Math.floor(S.n / (N * N));
+      const q = S.n % (N * N);
+      S.n += 1;
+      if (!S.pages[p]) {
         const c = document.createElement('canvas');
-        c.width = FLOOR_PAGE * T;
-        c.height = FLOOR_PAGE * T;
-        A.pages[p] = { c, g: c.getContext('2d', { alpha: false }) };
+        c.width = N * T;
+        c.height = N * T;
+        S.pages[p] = { c, g: c.getContext('2d', { alpha: false }) };
       }
-      e = { pg: A.pages[p], img: A.pages[p].c, sx: (q % FLOOR_PAGE) * T, sy: Math.floor(q / FLOOR_PAGE) * T, sig: null, ver: 0 };
+      e = { pg: S.pages[p], img: S.pages[p].c, sx: (q % N) * T, sy: Math.floor(q / N) * T, sig: null, ver: 0 };
       A.slots.set(key, e);
     }
     if (e.sig !== sig) {
@@ -245,9 +249,9 @@ export const floorTileMethods = {
   },
 
   // 屋上（見ていない所・地図の外も、街の屋根で埋める。黒くしない）
-  drawRooftop(g, x, y, unseen, time = 0) {
+  drawRooftop(g, x, y, unseen, time = 0, bare = false) {
     const T = this.B.tile.size;
-    if (this._cityMap) { drawRoofTile(g, T, x, y, unseen, time, this._cityMap); return; }   // 2026-12-08：作りこんだ屋上（ui/street3d.js）
+    if (this._cityMap) { drawRoofTile(g, T, x, y, unseen, time, this._cityMap, bare); return; }   // 2026-12-08：作りこんだ屋上（ui/street3d.js）
     const px = x * T;
     const py = y * T;
     g.fillStyle = (x + y) % 2 ? CITY.roofA : CITY.roofB;
@@ -483,14 +487,15 @@ export const floorTileMethods = {
     const i = y * map.w + x;
     const t = map.tiles[i];
     const dk = map.deco[i];
-    if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL && !(dk === DECO.HEDGE && this._crypt)) { if (persp3d) drawWallFoot(g, map, x, y, T); return; }   // 根と蔦の格子のまわりは床（2026-12-10）
+    if (t === TILE.WALL && dk !== DECO.BARS && dk !== DECO.RAIL && !(dk === DECO.HEDGE && this._crypt)) { if (persp3d) drawWallFoot(g, map, x, y, T, WALL_FOOT[stoneLookOf(map)?.foot]); return; }   // 根と蔦の格子のまわりは床（2026-12-10）
     const sp0 = this._crypt && map.height ? spanAt(map, x, y) : null;
-    if (t === TILE.STAIRS && persp3d) drawStoneFloor(g, x, y, T);   // 遠近では、口と段を立体で（drawStairwellPersp。2026-12-15）
+    if (t === TILE.STAIRS && persp3d) (stoneLookOf(map)?.floor ?? ((gg, m, xx, yy, tt) => drawStoneFloor(gg, xx, yy, tt)))(g, map, x, y, T);   // 遠近では、口と段を立体で（drawStairwellPersp。2026-12-15）
     else if (t === TILE.STAIRS) drawStairsDown(g, x, y, T, time);
     else if (sp0 && sp0.own === 0) drawSpanDeck(g, this.spanStyle(map), sp0, x, y, T);   // 裂け目を渡る橋の床（2026-12-10）
     else if (dk === DECO.BALCONY) drawBalconyTile(g, map, x, y, T);
     else if (dk === DECO.STEPS) drawStepsTile(g, x, y, T);
-    else { drawStoneFloor(g, x, y, T); if (this._crypt && persp3d) drawCryptFloorDecor(g, map, x, y, T); }
+    else if (dk === DECO.BRIDGE) drawSpanDeck(g, this.spanStyle(map), { dir: [-1, 1].some((k) => map.decoAt?.(x + k, y) === DECO.WATER) ? 'ns' : 'ew' }, x, y, T);   // 地下水路の石橋（2026-12-31）
+    else { const look = stoneLookOf(map); if (look) look.floor(g, map, x, y, T); else drawStoneFloor(g, x, y, T); if (this._crypt && persp3d && !look?.bare) drawCryptFloorDecor(g, map, x, y, T); }
     if (dk === DECO.STEAM) this.drawSteam(g, x, y, time);
     else if (dk === DECO.BOOKS) this.drawBooks(g, x, y);
     drawFloorOcclusion(g, map, x, y, T);

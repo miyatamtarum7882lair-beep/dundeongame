@@ -70,7 +70,7 @@ export const hipSwayMech = {
       const nodes = final ? spillNodes(this, e, C.finalNodes ?? 1) : 0;
       if (st) st.n += 1;
       if (!quiet && Math.random() < (final ? 1 : 0.45)) say(this, e, final ? 'final' : 'swing');
-      if (final && nodes) log(this, `決めの一振り：ウェブのノードも ${nodes} つ、床にこぼれた（拾われると戻らない）`);
+      if (final && nodes) log(this, `決めの一振り：ウェブのノードも ${nodes} つ、床にこぼれた（拾われると、拠点まで戻らない）`);
       return { made, nodes };
     }
   }

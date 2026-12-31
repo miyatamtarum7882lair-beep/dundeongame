@@ -34,12 +34,25 @@ function spotsOf(roots) {
   return out;
 }
 
+/**
+ * 低い壁・柵・風車を、柱の入れ物へ。m：となりへ続く向き（北 1・東 2・南 4・西 8。壁が切れ目なくつながるように）・look：種類 → 形（data/columns.js の posts）
+ */
+function seatPosts({ w, posts, cols, look, ri, height, mills }) {
+  const kind = new Map(posts.map((p) => [p.y * w + p.x, p.kind])), low = (i, j) => { const k = kind.get(j); return k && k !== 'mill' && (height?.[i] ?? 0) === (height?.[j] ?? 0); };   // 高さのちがうとなりへは、つづけない
+  for (const p of posts) {
+    const i = p.y * w + p.x, m = (low(i, i - w) ? 1 : 0) | (low(i, i + 1) ? 2 : 0) | (low(i, i + w) ? 4 : 0) | (low(i, i - 1) ? 8 : 0);
+    const mill = p.kind === 'mill' ? mills.find((q) => p.x >= q.x && p.x < q.x + 2 && p.y >= q.y && p.y < q.y + 2) ?? null : null;
+    cols.set(i, { x: p.x, y: p.y, style: look[p.kind] ?? look.wall, v: ri(0, 5), cut: 1, post: p.kind, m, ...(mill ? { mill: { x: mill.x, y: mill.y } } : null) });
+  }
+}
+
 /** その階の、柱の表の名前（ステージ:マップ） */
 const mapIdOf = (F) => (F.variant ? F.variant.id : F.mansion ? F.terrain ?? (F.mansion.throne ? 'throne' : 'hall') : F.terrain);
 
 export function raiseColumns(F) {
   const { w, h, tiles, deco, rooms, start, stairs, seed, floor, stageId, brothel, mansion, relief, castleHeight } = F;
-  const plan = columnPlanOf(stageId, mapIdOf(F));
+  const posts = F.own?.posts ?? [];   // 形を自分で決める地形の、低い壁・柵・風車（2026-12-31。dungeon/terrains/）：柱と同じ入れ物で持つ（歩けない・向こうは見える・蜜室におおわれると、しまわれる）
+  const plan = columnPlanOf(stageId, mapIdOf(F)) ?? (posts.length ? { style: null, plans: [] } : null);
   if (!plan) return;
   const rnd = mulberry32((seed ^ Math.imul(floor + 7, 0x51ab3c17)) >>> 0);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -51,6 +64,7 @@ export function raiseColumns(F) {
   const onSteps = (y) => Boolean(land?.some((s) => y >= s.y - 1 && y <= s.y + s.rows));
   const terrace = (y) => land?.filter((s) => y < s.y).length ?? 0;
   const cols = new Map();   // マスの番号 → 柱
+  if (posts.length) seatPosts({ w, posts, cols, look: plan.posts ?? {}, ri, height: F.own.height, mills: F.own.mills ?? [] });
   const links = [];
   // district1：繁華街の賭けの場所・席（2026-12-29。前は、ただの印の F.district を渡していて、うたた寝の子や舞台の子が、まれに柱の中にいた）
   const spots = spotsOf([F.enemySpawns, F.specialTiles, F.dist0, F.district1, mansion, brothel, relief && { ...relief, height: null, used: null }, F.bossGarden, F.deadEnds, F.bridges, F.prisonCells]);
@@ -65,9 +79,9 @@ export function raiseColumns(F) {
     }
     return runs <= 1;
   };
-  // ボスの席の前（2026-12-31）：左右 2 マス・席の 1 マス奥から 7 マス手前までは空ける。前は、待っているボスと玉座の真ん前に、柱が立つことがあった
+  // ボスの席の前（2026-12-31）：左右 2 マス・席の 2 マス奥（玉座と、そのうしろの通り道）から 7 マス手前までは空ける。前は、待っているボスと玉座の真ん前に、柱が立つことがあった
   const seat = F.bossGarden?.bossSpot ?? mansion?.throne ?? brothel?.throne ?? F.dist0?.info?.bossSpot ?? null;
-  const beforeSeat = (x, y) => Boolean(seat) && Math.abs(x - seat.x) <= 2 && y >= seat.y - 1 && y <= seat.y + 7;
+  const beforeSeat = (x, y) => Boolean(seat) && Math.abs(x - seat.x) <= 2 && y >= seat.y - 2 && y <= seat.y + 7;
   const off = new Set((plan.off ?? []).map((k) => DECO[k]));   // この床には立てない（庭園の石の道）
   const blocked = (x, y) => !inside(x, y) || tiles[at(x, y)] === TILE.WALL;
   /** 入口（両わきが壁の、せまい所）の、まっすぐ正面か：部屋に入る所の前には立てない */

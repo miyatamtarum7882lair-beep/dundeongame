@@ -40,8 +40,11 @@ function art(key, w, h, paint) {
 }
 
 /** 形ごとの色（face：橋の面・dark：目地・影・light：ふちの光・deck：床・rail：手すり・cap：笠木・lamp：灯の色 rgb） */
+/** 石橋（地下水路の、苔の石橋も。2026-12-31） */
+const isStone = (style) => style === 'stone' || style === 'moss';
 export const SPAN_STYLES = {
   stone: { face: '#5c4b78', faceLo: '#3a2e52', dark: '#241a34', light: '#a796d8', deck: '#5a4c70', deckLine: '#3a2e4e', rail: '#76649a', cap: '#a596cc', lamp: '255,140,205', kind: 'baluster' },
+  moss: { face: '#5c727c', faceLo: '#35474f', dark: '#16222a', light: '#c2d6da', deck: '#667c86', deckLine: '#2c3c45', rail: '#6d858e', cap: '#a7bdc2', lamp: '255,170,205', kind: 'baluster' },   // 地下水路（2026-12-31）
   iron: { face: '#3c3644', faceLo: '#26212c', dark: '#141018', light: '#9a90ae', deck: '#3a3442', deckLine: '#1c1822', rail: '#5c5468', cap: '#8a809c', lamp: '255,90,150', kind: 'bars', rivets: true },
   lacquer: { face: '#a8283e', faceLo: '#6a1424', dark: '#3a0a14', light: '#ff9aa8', deck: '#8a5a3a', deckLine: '#5a3620', rail: '#c0304a', cap: '#ffd36b', lamp: '255,170,120', kind: 'giboshi' },
   wood: { face: '#6e4a2e', faceLo: '#4a2e1a', dark: '#24160c', light: '#c99a6a', deck: '#8a6040', deckLine: '#4e321e', rail: '#7a5434', cap: '#b8885a', lamp: '255,190,120', kind: 'post' },
@@ -98,13 +101,13 @@ function deckImg(style, S, dir, v, T) {
     // 板・敷石：橋の向きに直交する継ぎ目
     g.strokeStyle = S.deckLine;
     g.lineWidth = 1.5;
-    const across = style === 'stone' || style === 'marble' || style === 'rose' ? 16 : style === 'iron' || style === 'steel' ? 8 : 10;
+    const across = isStone(style) || style === 'marble' || style === 'rose' ? 16 : style === 'iron' || style === 'steel' ? 8 : 10;
     for (let k = 0; k <= T; k += across) {
       g.beginPath();
       if (ew) { g.moveTo(k + 0.5, 0); g.lineTo(k + 0.5, T); } else { g.moveTo(0, k + 0.5); g.lineTo(T, k + 0.5); }
       g.stroke();
     }
-    if (style === 'stone' || style === 'marble' || style === 'rose') {   // 敷石は互い違いに
+    if (isStone(style) || style === 'marble' || style === 'rose') {   // 敷石は互い違いに
       for (let k = 0; k < T; k += across) {
         const off = ((k / across) % 2) * (T / 4);
         g.beginPath();
@@ -287,7 +290,7 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
   g.strokeStyle = S.dark;
   g.globalAlpha = 0.55;
   g.lineWidth = Math.max(0.6, tTop.s * 1.1);
-  if (style === 'stone' || style === 'marble' || style === 'rose') {
+  if (isStone(style) || style === 'marble' || style === 'rose') {
     const course = 20;
     let row = 0;
     for (let h = hTop - slab; h > hBot; h -= course, row++) {
@@ -321,9 +324,9 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
     g.lineWidth = Math.max(1, a.s * 3);
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   }
-  if (style === 'stone') stoneFaceDetail(g, at, hTop - slab, hBot, L, side);   // 切り石の色むら・面取り・雨だれ（2026-12-17）
+  if (isStone(style)) stoneFaceDetail(g, at, hTop - slab, hBot, L, side);   // 切り石の色むら・面取り・雨だれ（2026-12-17）
   g.restore();
-  if (style === 'stone') voussoirs(g, at, arc, p, hs, hc, N, S, dark);   // 迫石の輪・アーチの奥行き（2026-12-17）
+  if (isStone(style)) voussoirs(g, at, arc, p, hs, hc, N, S, dark);   // 迫石の輪・アーチの奥行き（2026-12-17）
   // アーチの縁（迫石・要石）
   if (style !== 'rope') {
     g.strokeStyle = S.light;
@@ -331,12 +334,12 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
     g.lineWidth = Math.max(1, tTop.s * 2);
     g.beginPath(); g.moveTo(arc[0].x, arc[0].y); for (const q of arc) g.lineTo(q.x, q.y); g.stroke();
     g.globalAlpha = 1;
-    if (style === 'stone' || style === 'marble' || style === 'rose') {
+    if (isStone(style) || style === 'marble' || style === 'rose') {
       const kq = arc[N >> 1];
       const kw = 5 * kq.s;
       g.fillStyle = style === 'rose' ? '#ffd36b' : S.light;
       g.fillRect(kq.x - kw / 2, kq.y - kw * 1.2, kw, kw * 1.4);
-      if (style === 'rose' || style === 'stone') { g.fillStyle = style === 'rose' ? '#ff4fa3' : 'rgba(255,120,190,0.9)'; heartPath(g, kq.x, kq.y - kw * 0.5, kw * 0.38); g.fill(); }
+      if (style === 'rose' || isStone(style)) { g.fillStyle = style === 'rose' ? '#ff4fa3' : 'rgba(255,120,190,0.9)'; heartPath(g, kq.x, kq.y - kw * 0.5, kw * 0.38); g.fill(); }
     }
   }
   // 桁（床の厚み）
@@ -347,7 +350,7 @@ function archFace(g, P, L, hTop, hBot, S, style, { dark = false, fill = null, ti
   strip(hTop, hTop - 1.8, S.light);
   g.globalAlpha = 1;
   strip(hTop - slab + 1.2, hTop - slab - 0.4, S.dark);
-  if (style === 'stone') {   // 軒の歯飾り（桁の下の小さな石の並び）と、垂れる蔦と桃色の小花（2026-12-17）
+  if (isStone(style)) {   // 軒の歯飾り（桁の下の小さな石の並び）と、垂れる蔦と桃色の小花（2026-12-17）
     const hb = hTop - slab;
     for (let t = 0.02; t < 0.98; t += 0.07) {
       const a = at(t, hb), b = at(t + 0.035, hb), c = at(t + 0.035, hb - 4), d = at(t, hb - 4);
@@ -502,7 +505,7 @@ function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = fal
         g.lineTo(bot.x - w * 0.35, bot.y);
         g.quadraticCurveTo(mid.x - w * 0.9, mid.y, top.x - w * 0.35, top.y);
         g.fill();
-        if (style === 'stone') {   // 手すり子の丸み（左の光・右の陰。2026-12-17）
+        if (isStone(style)) {   // 手すり子の丸み（左の光・右の陰。2026-12-17）
           g.save();
           g.clip();
           leaning(g, top, bot, () => {
@@ -521,7 +524,7 @@ function railLine(g, P, ax, ay, bx, by, h0, S, style, { endA = false, endB = fal
     }
   }
   // 灯：橋の両はしの親柱の上（裂け目の上の石橋・朱塗りの橋）
-  if ((endA || endB) && (style === 'stone' || style === 'lacquer' || style === 'rose' || style === 'marble') && !back) {
+  if ((endA || endB) && (isStone(style) || style === 'lacquer' || style === 'rose' || style === 'marble') && !back) {
     for (const [on, t] of [[endA, 0.03], [endB, 0.97]]) {
       if (!on) continue;
       const q = at(t, RHt + 12);

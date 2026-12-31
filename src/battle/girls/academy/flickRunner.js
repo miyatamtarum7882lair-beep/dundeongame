@@ -81,7 +81,7 @@ export const flickMech = {
         log: `${e.name}のでこぴん：${which === 'web' ? 'ウェブ' : 'レベル'}のオーブが弾かれて、経験値の雫が床に飛んだ（踏めば拾い戻せる。女の子に拾われると、その子が育つ）`
       }) ?? 0;
       const nodes = isBig ? spillNodes(this, e, C.bigNodes ?? 1) : 0;
-      if (isBig && nodes) log(this, `本気のでこぴん：ウェブのノードも ${nodes} つ、床にこぼれた（拾われると戻らない）`);
+      if (isBig && nodes) log(this, `本気のでこぴん：ウェブのノードも ${nodes} つ、床にこぼれた（拾われると、拠点まで戻らない）`);
       if (!quiet && Math.random() < (isBig ? 1 : 0.5)) say(this, e, isBig ? 'big' : 'flick');
       if (!st) return { made, nodes };
       st.n += 1;

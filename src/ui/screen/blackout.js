@@ -19,11 +19,21 @@ export function createBlackout({ B, exploration }) {
     }
   }
 
-  function drawBlackout(g) {
+  /** spot：明るく残す所 { x, y, r, k }（力を奪う子の、ばら窓。2026-12-31）。まっ暗にする所では、いっしょに暗くなる */
+  function drawBlackout(g, spot = null) {
     if (blackout.a <= 0) return;
+    const a = Math.min(1, blackout.a);
+    const hole = spot ? spot.k * Math.max(0, Math.min(1, (0.8 - a) / 0.25)) : 0;
     g.save();
-    g.globalAlpha = Math.min(1, blackout.a);
-    g.fillStyle = '#000000';
+    if (hole > 0) {
+      const s = g.createRadialGradient(spot.x, spot.y, spot.r * 0.4, spot.x, spot.y, spot.r);
+      s.addColorStop(0, `rgba(0, 0, 0, ${a * (1 - hole)})`);
+      s.addColorStop(1, `rgba(0, 0, 0, ${a})`);
+      g.fillStyle = s;
+    } else {
+      g.globalAlpha = a;
+      g.fillStyle = '#000000';
+    }
     g.fillRect(0, 0, B.render.logicalWidth, B.render.logicalHeight);
     g.restore();
   }

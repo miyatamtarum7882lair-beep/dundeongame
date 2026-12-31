@@ -14,6 +14,7 @@ import { flatRows } from './landRows.js';
 export const DOM = { NONE: 0, FLOOR: 1, OPENED: 2, WALL: 3, PROP: 4 };
 
 const KEEP_WALL = new Set([DECO.VOID, DECO.FOUNTAIN, DECO.CAULDRON, DECO.SHRINE, DECO.BARS, DECO.MIRROR, DECO.ALTAR, DECO.CAMP, DECO.TABLE, DECO.RAIL, DECO.RUBBLE, DECO.YASHIRO]);
+const WET = new Set([DECO.LAKE, DECO.WATER, DECO.FLOATLAMP, DECO.BOAT]);
 const KEEP_FLOOR = new Set([DECO.STEPS, DECO.LADDER, DECO.BALCONY, DECO.ROOMDOOR]);
 const N8 = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];   // 北から右まわり
 /** 置き物の並べ方（まん中からのずれ）。子ごとに、どれか 1 つ */
@@ -56,22 +57,28 @@ export function surveyDomain(map, cx, cy, r, from) {
     q.push([x, y]);
   }
   for (let i = 0; i < kinds.length; i++) if (kinds[i] === DOM.OPENED && !seen[i]) kinds[i] = DOM.WALL;
-  return { cx, cy, r, n, kinds, floor: q.length };
+  let wet = 0;   // 水だったマス（川・湖・水路）
+  for (const [x, y] of q) if (kinds[y * n + x] === DOM.OPENED && WET.has(map.deco[(cy - r + y) * map.w + cx - r + x])) wet += 1;
+  return { cx, cy, r, n, kinds, floor: q.length, wet };
 }
 
+const NEAR_HERO = 4;   // まん中が主人公から 1 マス離れるのは、床が 4 マス減るのと同じ重さ
 /**
- * いちばん広く開けるまん中を選ぶ（その子のまわり 2 マスまで。その子と主人公は、中に入れる）。せまければ null
+ * 広く開けて、主人公が真ん中に近いまん中を選ぶ（その子のまわり 2 マスまで。その子と主人公は、中に入れる）。せまければ null
+ *   2026-12-31：前は、その子の足もとに近い所を選んでいたので、主人公がふちにいて、すぐ外へ出てしまった
  *   段々の地面（水の都）では、石段にかからない所だけ：1 つの蜜室は、ぜんぶ同じ高さ
+ *   maxWet：水の上へはみ出してよい割合。前は、岸にいる子が、半分以上水の上に開いていた（2026-12-31）
  * @param {{ x, y }} from その子 @param {{ x, y }} hero 主人公 @param deep 主人公を、まん中からこのマス数より内側に入れる（ふちに置くと、1 歩で出られてしまう）
  */
-export function planDomain(map, from, hero, { r = 4, minFloor = 30, deep = r } = {}) {
+export function planDomain(map, from, hero, { r = 4, minFloor = 30, deep = r, maxWet = Infinity } = {}) {
   let best = null, top = -Infinity;
   for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const cx = from.x + dx, cy = from.y + dy;
     if ((hero && chebyshev(cx, cy, hero.x, hero.y) > deep) || !flatRows(map, cy - r, cy + r)) continue;
     if ((map.domains ?? []).some((z) => z.live && chebyshev(z.cx, z.cy, cx, cy) <= z.r + r + 1)) continue;   // 蜜室どうしは、重ならない
     const s = surveyDomain(map, cx, cy, r, from);
-    const score = s ? s.floor - 2 * Math.max(Math.abs(dx), Math.abs(dy)) : -Infinity;
+    const own = Math.max(Math.abs(dx), Math.abs(dy)), far = hero ? chebyshev(cx, cy, hero.x, hero.y) : own;
+    const score = s && s.wet <= maxWet * s.floor ? s.floor - s.wet - NEAR_HERO * far - 0.5 * own : -Infinity;
     if (score > top) { top = score; best = s; }
   }
   return best && best.floor >= minFloor ? best : null;

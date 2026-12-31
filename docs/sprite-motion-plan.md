@@ -63,7 +63,7 @@
 | `src/data/standPoses.js` | 立ち方ごとの動き（`STAND_KINDS`）と、子ごとの割り当て（`STAND_OF`） |
 | `tools/sprite-stand.mjs` | 横・後ろの立ち姿の脚を切り分けて、足を置き直した絵を作り、シートの後ろに足す（`stand_side`・`stand_up`）。脚の場所は `GEOM` |
 | `tools/sprite-stand-geom.mjs` | ステージ 1 の 6 人のほかの、脚の場所（150 枚・287 向き） |
-| `src/ui/standMove.js` | 頭と腰を、左右にだけ動かす量。背の高さと、足首から下は動かない |
+| `src/ui/standMove.js` | 頭と腰を、左右にだけ動かす量。背の高さと、足首から下は動かない。**横向きでは動かさない**（2026-12-31、利用者の決定。`docs/sprite-life.md`） |
 | `src/data/balance/view.js` の `render.standMove` | `enabled: false` で、動きだけ止まる |
 | `tools/test-stand-pose.mjs` | 背の高さ・足の裏・つなぎ目・目の場所のテスト |
 

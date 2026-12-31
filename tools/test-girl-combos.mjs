@@ -34,7 +34,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 
 // ---- データ ----
 {
-  assert.equal(GIRL_PAIRS.length, 117, '2 人組 117（2026-12-30：水の都の 11 組を足した。2026-12-20：サキュバス学園の 18 組を足した。2026-12-10 組み合わせの改革：2 人組を 3 つ消して、7 つ足した）');
+  assert.equal(GIRL_PAIRS.length, 127, '2 人組 127（2026-12-31：もと仲間の 4 人の 6 組・相手のいなかった子の 4 組を足した。2026-12-30：水の都の 11 組を足した。2026-12-20：サキュバス学園の 18 組を足した。2026-12-10 組み合わせの改革：2 人組を 3 つ消して、7 つ足した）');
   assert.equal(GIRL_TRIOS.length, 28, '3 人組 28（2026-12-30：水の都の 4 組を足した。2026-12-20：サキュバス学園の 5 組を足した。屋敷の組 2・淫魔城の組 3・2026-12-10 改革で牢番の三人・牧場の品評会を足した）');
   assert.equal(COMBOS, GIRL_PAIRS, '2 人組は、固有の組み合わせ技');
   assert.equal(new Set(GIRL_COMBOS.map((c) => c.id)).size, GIRL_COMBOS.length, 'id は重ならない');
@@ -61,7 +61,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
       assert.ok(c.event?.title && c.event.see && c.event.tease.length >= 3 && c.event.peak && c.event.after && c.mark, `${c.id}：専用イベント`);
     } else assert.equal(c.event, undefined, `${c.id}：果てない組に、イベントは無い`);
   }
-  assert.equal(events, 82, '専用イベント 82（2026-12-30：水の都の組で 5 足した。2026-12-20：サキュバス学園の組で 13 足した。2026-12-10 改革：3 組消して、新しい組で 5 足した）');
+  assert.equal(events, 87, '専用イベント 87（2026-12-31：もと仲間の 4 人の組で 3・相手のいなかった子の組で 2 足した。2026-12-30：水の都の組で 5 足した。2026-12-20：サキュバス学園の組で 13 足した。2026-12-10 改革：3 組消して、新しい組で 5 足した）');
   assert.ok(GIRL_COMBOS.filter((c) => c.fx.some((f) => f.do === 'spill')).length >= 5, 'まき散らしの組');
   assert.ok(GIRL_PAIRS.some((c) => c.members.some((m) => ENEMIES_BY_ID[m].stage !== ENEMIES_BY_ID[c.members[0]].stage)), 'ステージをまたぐ組');
   assert.deepEqual(SYNERGY_OF.heartDuet, ['pincer', 'breath']);

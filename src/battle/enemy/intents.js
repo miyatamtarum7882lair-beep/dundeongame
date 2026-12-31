@@ -52,7 +52,7 @@ export const enemyIntentMethods = {
     this.brainPlanStart?.();   // 女の子の AI：この番の場面・拘束を予告した数（2026-12-02。combatBrain.js）
     for (const e of this.exp.units) {
       if (e.kind !== 'enemy' || e.intent?.duet) continue;
-      if (this.bound || this.defeated || e.hp <= 0 || e.bonding || e.allyRub || e.dormant || e.seated || !this.exp.map.isVisible(e.tx, e.ty)) continue;   // 繁華街：眠っている・踊っている・座っている子は、予告しない
+      if (this.bound || this.defeated || e.hp <= 0 || e.bonding || e.dormant || e.seated || !this.exp.map.isVisible(e.tx, e.ty)) continue;   // 繁華街：眠っている・踊っている・座っている子は、予告しない
       if (evOutsider(this, e)) continue;   // ほかの子のイベントの最中：予告もしない
       if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > B.intent.maxDist) continue;
       if (plan.partners.has(e.id)) continue;   // ほかの子の連携に入っている（あとで「連携待ち」）
@@ -219,7 +219,7 @@ export const enemyIntentMethods = {
   skillRangeOf(e, skillId) {
     const r0 = this.girlHook?.('sigRange', e, skillId) ?? this.B.skills[skillId]?.range ?? 1;   // 看板の届くマスは、その子のしくみの数値（ウェブで育つ。水の都の子）
     const r = r0 + this.styleRangeAdd(e, r0);   // 間合い取り：離れて使う技の射程が伸びる
-    return this.domainRange(e, r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r);   // 自分の蜜室では、どこへでも届く（2026-12-30）
+    return Math.max(this.talentRange(e, r), this.domainRange(e, r >= 2 && hasAbility(e, 'longReach') ? r + this.B.fallenAbility.longReach.rangeAdd : r));   // 自分の蜜室では、どこへでも届く（2026-12-30）・素質「離れても触れてくる」（2026-12-31）
   },
 
   clearIntents() {

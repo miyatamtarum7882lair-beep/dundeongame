@@ -5,6 +5,7 @@
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { hasLooks, sheetIdFor, isCompanionArt } from '../data/girlLooks.js';
 import { mirrorFrames } from '../data/handSide.js';
+import { withAliases } from '../data/motions.js';
 import { tintedSheet, robeTintedSheet, tintAhead } from './hairTint.js';
 import { lifeFrame } from './spriteLife.js';
 import { leanLine } from './standMove.js';
@@ -14,9 +15,7 @@ import { SheetStore } from './spriteStore.js';
 //   2026-12-04：武闘家ちゃん（僧侶ちゃんの絵を橙に）・堕ちた仲間（僧侶ちゃんの白い服を、黒っぽいピンク・紫に。服が白い絵からでないと染まらない）
 const STANDINS = {
   mage: { from: 'priest', tint: '#7d5cd6' }, monk: { from: 'priest', tint: '#ff8a2a' },
-  fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' },
-  // 2026-12-10：エロ味方（絵が届くまで。堕ちた仲間の絵の、白い所を染める）
-  maidAlly: { from: 'fallenPriest', tint: '#ff9fc8' }, gyaruAlly: { from: 'fallenMage', tint: '#ffc85a' }, chinaAlly: { from: 'fallenMonk', tint: '#3a2a5a' }, loverAlly: { from: 'fallenMage', tint: '#1c1a22' }
+  fallenPriest: { from: 'priest', tint: '#6a1848' }, fallenMage: { from: 'priest', tint: '#4a1460' }, fallenMonk: { from: 'priest', tint: '#7a1838' }
 };
 
 // 読んだシートの置き場（2026-12-27。ui/spriteStore.js）：使うときに読み、しばらく使わない物は捨てる
@@ -75,7 +74,8 @@ async function readSheet(id, bust = false) {
       console.warn(`[sprite] ${id}: PNG を読めませんでした: ${pngUrl}`);
       return null;
     }
-    return { image, meta: { ...meta, mirror: mirrorFrames(id, meta.tags) } };   // mirror：左右反転して見せるコマ（使う手のかたより直し。data/handSide.js）
+    const tags = withAliases(id, meta.tags);   // 絵に無い動きを、いまある絵で補う（2026-12-31。data/motions.js の MOTION_ALIAS）
+    return { image, meta: { ...meta, tags, mirror: mirrorFrames(id, tags) } };   // mirror：左右反転して見せるコマ（使う手のかたより直し。data/handSide.js）
   } catch (error) {
     console.warn(`[sprite] ${id}: 読み込み中にエラーが起きました`, error);
     return null;

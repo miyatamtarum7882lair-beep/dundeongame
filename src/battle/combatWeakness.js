@@ -68,9 +68,7 @@ export const weaknessMethods = {
     const held = run.gooHeld ?? [];
     if (held.length) {
       run.gooHeld = [];
-      const p = this.p;
-      p.gooLost = [...(p.gooLost ?? []), ...held.map((n) => n.id)];
-      this.emit('log', 'girlNote', { text: `黒い粘液の子に吸い込まれたまま、階を移った……勇者のウェブの「${held.map((n) => n.name).join('・')}」は、もう戻らない` });
+      this.emit('log', 'girlNote', { text: `黒い粘液の子に吸い込まれたまま、階を移った……勇者のウェブの「${held.map((n) => n.name).join('・')}」は、拠点まで戻らない` });
       this.gainMark('gooGirl', held.length, { delay: 0.8 });
     }
     if ((run.floor ?? 1) <= 1 && markAdd(this.p, 'shrinkTurns') > 0) run.shrinkUntil = (this.exp?.turnCount ?? 0) + 9999;   // 1 階のあいだ小さいまま
@@ -167,12 +165,13 @@ export const weaknessMethods = {
   //   tail（2026-12-12）：しっぽで吸う型（heart・devil・cat・wolf・maw）。省くと、その子の表の tail（召喚の子。data/summonGirls.js）。null ならしっぽを使わない
   //   fx（2026-12-12）：false なら、搾る演出・数字を出さない（まとめてどっぴゅん♡など、呼んだ側がまとめて見せる）。台帳と音はそのまま
   //   tier（2026-12-13）：搾り取りの大・中・小（'small'・'mid'・'big'）。shownBefore：奪われる前の、HUD に出ていた耐性
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, tier = null, shownBefore = null } = {}) {
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, tier = null, shownBefore = null, quiet = false } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
     const label = { maxMp: '我慢の最大値', maxMana: '最大魔力', resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, mp: '我慢', exp: 'EXP' }[kind] ?? kind;
-    if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), '', by);
+    if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), '', by, { back: kind === 'maxMp' || kind === 'maxMana' });
+    if (quiet) return;   // 控えるだけ（ほかの見せ場のあいだ。2026-12-31）
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
     if (!fx) { /* 呼んだ側がまとめて見せる */ }
     else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
@@ -211,7 +210,6 @@ export const weaknessMethods = {
     }
     if (this.bound?.binders?.length >= 2) m *= weakMul(p, 'crowd');
     m *= this.pactDrainMul?.(attr, weakMul) ?? 1;   // 契約した子の部位に逆らえない（2026-12-12。combatRefTricks.js）
-    m *= this.lewdDrainMul?.() ?? 1;   // エロ味方の印（甘やかされ・敏感・ほぐれ。2026-12-10。combatLewdAlly.js）
     const fh = weakMul(p, 'foxHidden');   // 神隠し癖（もみくちゃの狐）：となりに 2 人以上で効く。4 人なら倍
     if (fh > 1) {
       const hero = this.exp?.hero;

@@ -10,6 +10,7 @@ import { boundCharm, drainFx, soloView, soloAnchorWorld, levelHud } from '../bat
 import { effects, world } from '../mapViews.js';
 import { charmAnchorWorld } from './skillFx.js';
 import { announceLearning } from './webs.js';
+import { mulText } from '../../battle/combatDomainSense.js';
 
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
 combat.on('boundSkillShow', ({ unit, title, sub, color, kind }) => {
@@ -26,8 +27,10 @@ combat.on('bindDrainPopup', ({ unit }) => {
   const b = combat.bound.binders.find((x) => x.unit === unit);
   if (b && b.attr === app.sameAttrEmblem.attr) app.sameAttrEmblem.flash = 1;
 });
+/** 蜜室で増えた数の印（右肩の「×2」。2026-12-31。色はその蜜室の色） */
+const roomTag = (mul) => (mul > 1 ? { text: mulText(mul), color: combat.heroGirlDomain()?.color ?? '#ff4fa3', font: B.ui.fontFamily } : null);
 combat.on('bindDrainPopup', ({ unit, exp, mp, pressing, soft }) => {
-  boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5, combat.drainBig ? 1 : B.expPopup.normalMaxT);   // いちばん大きな文字は、経験値ドレインが主体の技と絶頂だけ
+  boundCharm.addExpPopup(unit, exp, expPopupRef(), B.ui.fontFamily, mp, pressing, B.expPopup.smallRatio / B.expPopup.bigRatio, soft ?? 0.5, combat.drainBig ? 1 : B.expPopup.normalMaxT, roomTag(combat.expRoom ?? 1));   // いちばん大きな文字は、経験値ドレインが主体の技と絶頂だけ
   boundCharm.suck(unit, soft ?? 0.5);   // 柔らかさで変わる、吸い上げの波形
   effects.softEdgeOnPulse(soft ?? 0, combat.theme(unit));
 });
@@ -67,7 +70,7 @@ let lastFillSe = -Infinity;
 export function expPopupRef() {
   return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
 }
-combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
+combat.on('enemyExperience', ({ enemy, amount: units, shown, big, room = 1 }) => {
   if (enemy?.bonding) return;   // こすり合わせ中に得た経験値は、ポップアップしない（うるさくなるので）
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
@@ -76,12 +79,13 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
   if (cur) {
     cur.amount += amount;
     cur.big ||= Boolean(big);
+    cur.room = Math.max(cur.room, room);
     return;
   }
-  pendingExpPopups.set(enemy, { amount, big: Boolean(big) });
+  pendingExpPopups.set(enemy, { amount, big: Boolean(big), room });
   later(B.expPopup.mergeSec, () => {
     const total = pendingExpPopups.get(enemy)?.amount ?? amount;
-    const bigOk = pendingExpPopups.get(enemy)?.big ?? false;
+    const bigOk = pendingExpPopups.get(enemy)?.big ?? false, tag = roomTag(pendingExpPopups.get(enemy)?.room ?? 1);
     pendingExpPopups.delete(enemy);
     const ref = expPopupRef();
     // 2026-12-28：吸った子が、ごくっと飲みこんで、満ちる音（その子の側から。core/synth/charm.js）。続けざまの吸い上げ（拘束）では、間をあける
@@ -97,7 +101,7 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big }) => {
     // その子のシーンの最中は、その子の一枚絵の上に
     const onPortrait = soloView.active() ? soloAnchorWorld(enemy) : charmAnchorWorld(enemy, true);   // チャームポイントの絵が出ていれば、その上に
     const pos = onPortrait ?? { x: combat.body(enemy).x, y: combat.head(enemy).y - 24 };
-    battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio, tMax: bigOk ? 1 : B.expPopup.normalMaxT });
+    battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio, tMax: bigOk ? 1 : B.expPopup.normalMaxT, room: tag });
   });
 });
 // 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）

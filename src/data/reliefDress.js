@@ -25,6 +25,8 @@ export const RELIEF_DRESS = {
   'dungeon:prison': { pier: pier('iron', '#4c4660', '#8b84a4', '#201b2c', '#b0a8c8', { every: 2 }), niche: niche('grate', { step: 2 }), plinth: '#575070', rail: rail('bars', '#6b6482', { cap: 'pyramid' }), rim: rim('chain', '#6b6482', { a: '#a39cba', h: 13 }), corner: 'pyramid' },
   'dungeon:bath': { pier: pier('tile', '#edcfdb', '#fff2f7', '#a87a92', '#5fc0c4'), niche: niche(['lion', 'crest'], { a: '#7fd4d8' }), plinth: '#f2dbe6', rail: rail('baluster', '#f0dce6', { cap: 'ball' }), rim: rim('curb', '#f6e4ee', { h: 5 }), corner: 'pot' },
   'dungeon:library': { pier: pier('timber', '#7a5232', '#b07e4c', '#382110', '#d9a84e'), niche: null, plinth: '#5e3c22', rail: rail('post', '#9a6c42', { cap: 'lamp', p: '#7a5232' }), rim: rim('low', '#9a6c42', { h: 13 }), lamp: '255,206,140', corner: 'ball' },
+  'dungeon:aqueduct': { pier: pier('drum', '#6f8791', '#a9c0c6', '#2c3f49'), niche: niche(['arch', 'lion'], { a: '#7fd4d8' }), plinth: '#7f98a2', rail: rail('baluster', '#9fb6be', { cap: 'ball', a: '#ff8cc8' }), rim: rim('curb', '#a9c0c6', { h: 6 }), corner: 'pot' },   // 2026-12-31
+  'dungeon:fungus': { niche: niche(['mushroom', 'roots'], { step: 2 }), plinth: null, rail: rail('rope', '#5e4a50', { cap: 'flat', a: '#b89a9c' }), rim: rim('low', '#75695c', { h: 7 }), lamp: '140,240,214', corner: 'none' },
   'dungeon:boss': { pier: pier('flute', '#8d7cae', '#cbbbe4', '#43345f', '#ff9ccc', { every: 2 }), niche: niche('crest'), plinth: '#9c8abf', rail: rail('baluster', '#b0a0d0', { cap: 'heart', a: '#ff8cc8' }), rim: rim('low', '#b0a0d0', { h: 12 }), lamp: '255,150,210', corner: 'heart' },
   // 桃色の回廊（吹き抜け）と、淫魔城の大階段
   'balcony': { pier: pier('flute', '#e2b8cc', '#fff0f6', '#8d5c78'), niche: niche('crest'), plinth: '#f0d4e0', rail: rail('baluster', '#f2d6e2', { cap: 'ball' }), rim: null, corner: 'none' },
@@ -36,12 +38,16 @@ export const RELIEF_DRESS = {
   'meadow:riverside': { niche: niche(['roots', 'spring'], { step: 2 }), rail: rail('post', '#8d8272', { cap: 'flat', p: '#6e6456' }), rim: rim('tufts', '#5c9a58', { a: '#cfe8ff', reed: true, h: 16 }), corner: 'none' },
   'meadow:flowerField': { niche: niche(['burrow', 'vine'], { step: 2 }), rail: rail('post', '#f2e6ee', { cap: 'heart', a: '#ff8fbf' }), rim: rim('tufts', '#6aa84c', { a: '#ff9cc8', bloom: true, h: 13 }), corner: 'none' },
 
+  'meadow:windmill': { niche: null, rail: rail('post', '#9a7a50', { cap: 'flat', p: '#7a5c3a' }), rim: rim('tufts', '#8fae4a', { a: '#ffe08a', h: 12 }), corner: 'none' },   // 2026-12-31：段は石垣
+  'meadow:ruins': { niche: niche(['roots', 'arch'], { step: 2 }), rail: rail('baluster', '#a8b098', { cap: 'ball' }), rim: rim('tufts', '#5c9450', { a: '#ffd6ea', h: 11 }), corner: 'none' },
+
   // ================ ステージ 3 淫魔の繁華街 ================
   'city:plaza': { pier: pier('drum', '#6e6684', '#a49cbc', '#352f48', '#ff7ac4'), niche: niche(['window', 'poster', 'window'], { step: 2, glow: '255,150,210' }), plinth: '#7d7596', rail: rail('bars', '#4b4168', { cap: 'heart', a: '#ff6fc0' }), rim: rim('low', '#4b4168', { h: 13 }), lamp: '255,140,210', corner: 'lantern' },
   'city:rain': { pier: pier('concrete', '#585a70', '#8b8ea6', '#2a2c3c', '#7ad8ff'), niche: niche(['vent', 'shutter'], { step: 2 }), plinth: '#4a4c60', rail: rail('pipe', '#7e84a0', { cap: 'flat', a: '#e8d860' }), rim: rim('low', '#7e84a0', { h: 13 }), lamp: '140,200,255', corner: 'none' },
   'city:slum': { pier: pier('timber', '#6d5140', '#9d7b60', '#2b1d14', '#c98352'), niche: niche(['boards', 'crates', 'poster'], { step: 2 }), plinth: '#4c3a30', rail: rail('pipe', '#7d6252', { cap: 'flat', a: '#c98352' }), rim: rim('chain', '#6d5347', { a: '#b89a80', h: 14 }), lamp: '255,190,120', corner: 'none' },
   'city:club': { pier: pier('neon', '#241536', '#4b2f6b', '#0d0718', '#ff5fc4', { every: 2 }), niche: niche(['speaker', 'neonHeart'], { step: 2 }), plinth: '#3a2a54', rail: rail('pipe', '#6a5a86', { cap: 'flat', a: '#ff5fc4', neon: '255,90,190' }), rim: rim('neon', '#ff6fcf', { h: 6 }), corner: 'none' },
   'city:tavern': { pier: pier('timber', '#74482a', '#a9713f', '#331a0c', '#e0ab4c', { every: 2 }), niche: niche(['barrels', 'bottles'], { step: 2 }), plinth: '#5a3820', rail: rail('post', '#a06e40', { cap: 'lamp', p: '#74482a' }), rim: rim('low', '#a06e40', { h: 13 }), lamp: '255,196,120', corner: 'lantern' },
+  'city:rooftop': { pier: pier('concrete', '#565a72', '#8c92b0', '#262a3c', '#b48aff'), niche: niche(['vent', 'shutter'], { step: 2 }), plinth: '#4a4e66', rail: rail('pipe', '#7a82a8', { cap: 'flat', a: '#b48aff', neon: '122,200,255' }), rim: rim('low', '#7a82a8', { h: 13 }), lamp: '150,180,255', corner: 'none' },   // 屋上のネオン（2026-12-31）：塔屋の、換気口とシャッター・ネオンの手すり
   'city:casino': { pier: pier('marble', '#8c1f3a', '#d2506e', '#3d0716', '#ffcf62'), niche: niche('crest'), plinth: '#d8b060', rail: rail('velvet', '#d8b060', { a: '#c02a50' }), rim: rim('low', '#d8b060', { h: 12 }), corner: 'ball' },
 
   // ================ ステージ 4 夢見の屋敷 ================
@@ -82,6 +88,8 @@ export const RELIEF_DRESS = {
   'city:apothecary': { pier: pier('timber', '#5e4430', '#94704e', '#281a10', '#7fb070'), niche: niche(['drawers', 'lattice'], { step: 2, a: '#7fb070' }), plinth: '#4c3828', rail: rail('post', '#94704e', { cap: 'flat', p: '#5e4430' }), rim: rim('low', '#94704e', { h: 13 }), lamp: '255,200,130', corner: 'lantern' },
   'city:sakura': { niche: niche(['lanternHole', 'roots'], { step: 3, glow: '255,180,200' }), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#6a9a50', { a: '#ffc0dc', bloom: true }), lamp: '255,180,200', corner: 'lantern' },
   'city:lakeside': { pier: pier('timber', '#8a6a4a', '#c09a6e', '#3e2a18', '#e6d4a8'), niche: niche(['buoy', 'boards'], { step: 2, a: '#ff8fa8' }), plinth: '#7a6048', rail: rail('rope', '#8a6a4a', { cap: 'flat', a: '#e6d4a8' }), rim: rim('low', '#8a6a4a', { h: 13 }), lamp: '255,206,150', corner: 'none' },
+  'city:bamboo': { niche: niche('roots', { step: 3 }), rail: rail('bamboo', '#a8b860', { cap: 'flat', p: '#5e7a34' }), rim: rim('tufts', '#5e8a48', { a: '#a8d88c' }), lamp: '255,206,150', corner: 'lantern' },   // 2026-12-31
+  'city:festival': { rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('tufts', '#4e6e4a', { a: '#8ab07a' }), lamp: '255,180,110', corner: 'lantern' },
   'city:pavilion': { pier: pier('lacquer', '#c93a34', '#f2766a', '#5f1014', '#e9bd57'), niche: niche('lanternHole'), rail: rail('giboshi', '#c4403a', { a: '#e9bd57' }), rim: rim('low', '#c4403a', { h: 13 }), lamp: '255,190,130', corner: 'lantern' },
 
   // ================ サキュバス学園 ================
@@ -108,11 +116,16 @@ export const FRAME_STYLES = {
   prison: { kind: 'iron', c: '#4c4660', d: '#6b6482', deck: '#3e394e', roof: 'none', hang: 'lamp', glow: '255,110,170', under: 'crate' },
   stone: { kind: 'timber', c: '#6a4c34', d: '#7e5c40', deck: '#8a684a', roof: 'none', hang: 'lamp', glow: '255,150,205', under: 'barrel' },
   library: { kind: 'timber', c: '#6c4428', d: '#8a5c38', deck: '#9a6c42', roof: 'none', hang: 'lamp', glow: '255,206,140', under: 'crate' },
+  aqueduct: { kind: 'timber', c: '#5c5650', d: '#746c62', deck: '#837a6e', roof: 'none', hang: 'lamp', glow: '255,206,160', under: 'barrel' },
+  fungus: { kind: 'log', c: '#5c4a3e', d: '#78604e', deck: '#88705a', roof: 'none', hang: 'lamp', glow: '140,240,214', under: 'crate' },
+  windmill: { kind: 'log', c: '#7a5a3a', d: '#94704a', deck: '#a88458', roof: 'cone', roofC: '#c8a860', roofA: '#c2583e', hang: 'flag', under: 'hay' },
+  ruins: { kind: 'log', c: '#6a5c44', d: '#84745a', deck: '#988668', roof: 'cone', roofC: '#8a9a5a', roofA: '#6c7a44', hang: 'flag', under: 'crate' },
   meadow: { kind: 'log', c: '#7a5a3a', d: '#94704a', deck: '#a88458', roof: 'cone', roofC: '#c8a860', roofA: '#8a6c34', hang: 'flag', under: 'hay' },
   forest: { kind: 'log', c: '#5e4630', d: '#785a3c', deck: '#8c6c48', roof: 'cone', roofC: '#6f8a4a', roofA: '#ff9cc0', hang: 'lamp', glow: '255,180,220', under: 'barrel' },
   riverside: { kind: 'log', c: '#756553', d: '#8d7b66', deck: '#a08c72', roof: 'canvas', roofC: '#f0e4d2', roofA: '#7ab0d8', hang: 'lamp', glow: '255,206,150', under: 'barrel' },
   plaza: { kind: 'iron', c: '#4b4168', d: '#6a5e8c', deck: '#54486e', roof: 'canvas', roofC: '#e88ac0', roofA: '#ffe6f2', hang: 'heart', glow: '255,110,200', under: 'crate' },
   rain: { kind: 'iron', c: '#4e5166', d: '#6c7088', deck: '#4a4c5e', roof: 'canvas', roofC: '#4a6a9a', roofA: '#8ac4ff', hang: 'lamp', glow: '140,200,255', under: 'crate' },
+  rooftop: { kind: 'iron', c: '#4a5070', d: '#6e769a', deck: '#565e80', roof: 'none', hang: 'heart', glow: '180,138,255', under: 'crate' },   // 屋上のネオン（2026-12-31）
   slum: { kind: 'iron', c: '#6d5347', d: '#8a6a58', deck: '#7a5c44', roof: 'canvas', roofC: '#8a7a62', roofA: '#5c4a3a', hang: 'lamp', glow: '255,190,120', under: 'crate' },
   tavern: { kind: 'timber', c: '#74482a', d: '#8c5c38', deck: '#a06e40', roof: 'none', hang: 'lamp', glow: '255,196,120', under: 'barrel' },
   onsen: { kind: 'timber', c: '#4a3222', d: '#6a4a32', deck: '#8a6644', roof: 'tile', roofC: '#4a4658', roofA: '#8a8498', hang: 'bell', under: 'barrel' },
@@ -120,6 +133,7 @@ export const FRAME_STYLES = {
   apothecary: { kind: 'timber', c: '#4e3826', d: '#6c5038', deck: '#8a6a48', roof: 'tile', roofC: '#46444e', roofA: '#807c8c', hang: 'bell', under: 'crate' },
   sakura: { kind: 'timber', c: '#b83a34', d: '#8a2824', deck: '#c03048', roof: 'canvas', roofC: '#d83a4c', roofA: '#fff2ea', hang: 'lamp', glow: '255,190,160', under: 'none' },
   lakeside: { kind: 'log', c: '#8a6a4a', d: '#a4825c', deck: '#b89468', roof: 'canvas', roofC: '#f4e8d8', roofA: '#ff8fa8', hang: 'lamp', glow: '255,206,150', under: 'buoy' },
+  bamboo: { kind: 'log', c: '#6e8a44', d: '#8aa858', deck: '#a4b070', roof: 'none', hang: 'bell', under: 'none' },   // 竹のやぐら（2026-12-31）
   classWing: { kind: 'steel', c: '#c8d0da', d: '#98a4b2', deck: '#b8a890', roof: 'none', hang: 'none', under: 'crate' },
   gymField: { kind: 'steel', c: '#f0f2f6', d: '#ff8fb4', deck: '#d8b078', roof: 'canvas', roofC: '#ffffff', roofA: '#ff7ab0', hang: 'flag', under: 'none' },
   poolBeach: { kind: 'steel', c: '#fafcff', d: '#ff8f9a', deck: '#e8d0a8', roof: 'canvas', roofC: '#ffffff', roofA: '#ff6f8a', hang: 'flag', under: 'buoy' },

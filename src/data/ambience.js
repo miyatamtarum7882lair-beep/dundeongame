@@ -33,6 +33,8 @@ export const AMBIENCE = {
     prison: [[['storm', 0.75, { lp: 2400 }], ['cave', 0.45], ['rainRoof', 0.2, { lp: 1100 }]], [[CHAIN, 0.35, [16, 36], { lp: 3200 }], [THUNDER, 0.4, [35, 80], { lp: 700 }]]],
     bath: [[['tubWater', 0.6, { lp: 5200 }], ['cave', 0.4], ['bubbles', 0.2, { lp: 3200 }]]],
     library: [[['candles', 0.75], ['chapelAir', 0.4], ['smallClock', 0.25, { lp: 3000 }]], [[PAGE, 0.35, [12, 30]], [FLOOR, 0.28, [22, 48], { lp: 2600 }]]],
+    aqueduct: [[['river', 0.5, { lp: 3600 }], ['cave', 0.5], ['tubWater', 0.3, { lp: 3800 }]], [[CREAK, 0.2, [34, 70], { lp: 1300 }]]],   // 地下水路（2026-12-31）：石の中にひびく流れ
+    fungus: [[['cave', 0.8], ['bubbles', 0.2, { lp: 2200 }], ['frogs', 0.12, { lp: 1800 }]]],
     boss: [[['chapelAir', 0.65], ['gale', 0.4, { lp: 900 }]], [['churchBell', 0.2, [70, 150], { lp: 900 }]]]
   },
   meadow: {
@@ -41,6 +43,8 @@ export const AMBIENCE = {
     forest: [[['leafWind', 0.7], ['birdsBrook', 0.6, { at: 'day' }], ['crickets', 0.5, { at: 'night' }]], [[OWL, 0.4, [18, 44], { at: 'night', lp: 2400 }]]],
     riverside: [[['river', 0.75], ['rainStreet', 0.3], ['birds', 0.45, { at: 'day' }], ['frogs', 0.4, { at: 'night' }]]],
     flowerField: [[['grassWind', 0.6], ['birds', 0.7, { at: 'day' }], ['crickets', 0.5, { at: 'night' }]]],
+    windmill: [[['grassWind', 0.85], ['gale', 0.22, { lp: 1200 }], ['birds', 0.4, { at: 'day' }], ['crickets', 0.35, { at: 'night' }]], [[CREAK, 0.22, [12, 26], { lp: 2200 }]]],   // 風車の丘（2026-12-31）：風と、木の軸のきしみ
+    ruins: [[['leafWind', 0.65], ['birds', 0.45, { at: 'day' }], ['crickets', 0.45, { at: 'night' }], ['lapping', 0.25]], [[OWL, 0.32, [22, 52], { at: 'night', lp: 2200 }]]],
     boss: [[['leafWind', 0.55], ['crickets', 0.45], ['lapping', 0.35]], [[OWL, 0.4, [16, 40], { lp: 2200 }]]]
   },
   isle: { _: [[['campfire', 0.5], ['grassWind', 0.45, { lp: 2400 }], ['windBells', 0.3]]], gallery: [[['candles', 0.45], ['chapelAir', 0.35], ['windBells', 0.1, { lp: 1600 }]]] },   // 拠点の浮島：高い所の風・星の火・どこかの風鈴（2026-12-28。虫やふくろうは、雲の上にはいない）
@@ -49,6 +53,8 @@ export const AMBIENCE = {
     plaza: [[['hallCrowd', 0.6, { lp: 1500 }], ['brook', 0.5]], [['churchBell', 0.25, [60, 130], { lp: 1500 }]]],
     rain: [[['rainStreet', 1], ['hallCrowd', 0.25, { lp: 800 }]], [[THUNDER, 0.35, [40, 90], { lp: 600 }]]],
     slum: [[['cave', 0.4], ['gale', 0.45, { lp: 1200 }], ['campfire', 0.45]], [[CREAK, 0.35, [18, 40], { lp: 2200 }]]],
+    arcade: [[['hallCrowd', 0.7, { lp: 2000 }], ['tavern', 0.2, { lp: 1200 }]], [[DISH, 0.2, [14, 36]]]],   // 2026-12-31：店のざわめき・遠くの食器
+    rooftop: [[['gale', 0.5, { lp: 1500 }], ['hallCrowd', 0.24, { lp: 600 }]], [['churchBell', 0.16, [70, 150], { lp: 900 }]]],   // 2026-12-31：高い所の風・下の通りのざわめき
     club: [[['hallCrowd', 0.65, { lp: 2600 }]], [[DISH, 0.2, [14, 34]]]],
     tavern: [[['tavern', 0.85], ['hearth', 0.45]], [[DISH, 0.35, [6, 18]]]],
     casino: [[['hallCrowd', 0.75]], [[CHIPS, 0.4, [6, 16]], [COIN, 0.35, [9, 24]]]]
@@ -94,6 +100,8 @@ export const AMBIENCE = {
     apothecary: [[['windBells', 0.5], ['pot', 0.4], ['cicadas', 0.35, { at: 'day' }], ['bellInsects', 0.3, { at: 'night' }]]],
     sakura: [[['leafWind', 0.65], ['birds', 0.4, { at: 'day' }], ['bellInsects', 0.4, { at: 'night' }]]],   // 風鈴は、絵が無いので鳴らさない（2026-12-31）
     lakeside: [[['lapping', 0.7], ['birds', 0.3, { at: 'day' }], ['frogs', 0.45, { at: 'night' }], ['bellInsects', 0.3, { at: 'night' }]]],
+    bamboo: [[['leafWind', 0.75], ['bellInsects', 0.4, { at: 'night' }], ['birds', 0.3, { at: 'day' }], ['brook', 0.3, { lp: 5200 }]]],   // 竹の葉ずれ。brook は、手水鉢へ落ちる水（2026-12-31）
+    festival: [[['hallCrowd', 0.5, { lp: 3400 }], ['cicadas', 0.3, { at: 'day' }], ['bellInsects', 0.35, { at: 'night' }]], [['templeBell', 0.35, [45, 95], { lp: 2600, pan: 0.3 }]]],   // 縁日のざわめき（2026-12-31）
     pavilion: [[['bellInsects', 0.5], ['leafWind', 0.5]], [['templeBell', 0.45, [40, 85], { lp: 2600, pan: 0.4 }]]]
   },
   academy: {
@@ -155,6 +163,7 @@ export const AMB_FROM = {
 export const UNDER_AMB = {
   // 地下迷宮
   cellar: [['cave', 0.45]], cistern: [['cave', 0.6], ['spring', 0.4]], cellblock: [['cave', 0.5]], waterway: [['brook', 0.55], ['cave', 0.4]], sewer: [['brook', 0.4], ['cave', 0.5]],
+  glowPit: [['cave', 0.55]], glowSpring: [['spring', 0.55], ['cave', 0.4]],   // 光るきのこの洞（2026-12-31）
   grotto: [['hotSpring', 0.35], ['cave', 0.4]], spring: [['spring', 0.6], ['cave', 0.3]], hotRiver: [['hotSpring', 0.5], ['cave', 0.3]],
   archive: [['cave', 0.2], ['candles', 0.3]], sealed: [['smallClock', 0.25], ['cave', 0.25]], stacks: [['smallClock', 0.25], ['cave', 0.25]],
   // 草原

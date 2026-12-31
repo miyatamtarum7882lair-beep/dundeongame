@@ -48,6 +48,7 @@ export function drawStatusHover(g) {
 }
 
 let statsVis = 0;   // 攻撃力・耐性の欄の見え方（0〜1）
+export const squeezedVis = () => statsVis;
 /** 攻撃力・部位の耐性（2026-12-12）。2026-12-15：ふだんはステータスへ移した。搾り取られているあいだだけ、画面の右（地図・右上の知らせの下）へ取り出して見せる */
 export function drawSqueezedStats(g, frozen) {
   statSqueeze.update(frozen ? 0 : clock.realDtSec);
@@ -73,11 +74,14 @@ export function drawSqueezedStats(g, frozen) {
   });
 }
 
-/** ログの置き場所（2026-12-15：左下の、レベル・濃さ・ウェブの右から。2026-12-24：「拠点の用事」の帯の下に、文字がもぐらないように） */
+/** 状態の印の列の、左の端（画面の座標。印が無ければ、画面の右の端） */
+const statusLeft = () => statusHud.hits.reduce((x, h) => Math.min(x, W - 16 + (h.x - (W - 16)) * (statusHud.k || 1)), W);
+
+/** ログの置き場所（2026-12-15：左下の、レベル・濃さ・ウェブの右から。2026-12-24：「拠点の用事」の帯の下に、2026-12-31：右下の状態の印に、文字がかからないように） */
 export function logRect() {
   const x = Math.max(0, Math.round(app.hudClusterRight));
   if (exploration.base) return { x, y: 0, w: (baseDock.leftEdge() ?? W) - x - 8, h: H };
-  return { x, y: 0, w: W - x - 120, h: H };
+  return { x, y: 0, w: Math.min(W - 120, statusLeft()) - x, h: H };
 }
 
 /** 開発の数字（F3） */

@@ -27,7 +27,7 @@ const AGAIN_LINES = ['もう一回、ね？♡', 'またよけないの？ …�
 const CHARM_CAPTURE_LINES = ['ほら……もう、つかまえた♡', '動けないなら、こっちから行くね♡', 'とろんとした顔……そのまま、おいで'];
 const streakLines = (n) => [`ふふ……${n}回も乗ってくれたね♡ もう、自分から来てるのと同じだよ？`, '断ろうと思えば、断れたのにね♡ ……つかまえた', 'また乗っちゃった。……もう、迷ってるふりはおしまい♡', '誘うたびに来てくれるんだもん。……今度は、離さないよ'];
 // 選択肢を出したときに、答えを待っている誘い（取りやめたら、出さなかったのと同じに戻す）
-const PENDING_KEYS = ['refAskPending', 'companionLurePending', 'surrenderPending', 'hungryPending', 'lewdAskPending', 'milkPending', 'chargePending', 'keptPending', 'sellPending', 'pledgePending', 'dealPending', 'fallenRitePending'];
+const PENDING_KEYS = ['refAskPending', 'companionLurePending', 'surrenderPending', 'hungryPending', 'milkPending', 'chargePending', 'keptPending', 'sellPending', 'pledgePending', 'dealPending', 'fallenRitePending'];
 
 export const choiceMethods = {
   // 見とれて、その場で当たってしまうような技（投げキッス・セクシーポーズ・視線など）
@@ -54,7 +54,6 @@ export const choiceMethods = {
       const H = B.huntTricks?.hungry ?? {};
       return { skill: 'お腹を空かせた子の、おねだり', resist: `断る（ついてきて、${H.asks ?? 3} 回までねだってくる）`, accept: `経験値を分ける。${enemy.name}は目覚めて、強い狩人になる。堕ち度が上がる`, timeout: '答えないと、分けたことになる' };
     }
-    if (enemy?.adv?.lewdAlly) return this.lewdChoiceNotes?.(enemy, skillId);   // エロ味方の誘い（2026-12-10。combatLewdAlly.js）
     if (skillId === 'milkAsk') {   // ママのミルク（2026-12-08。combatMilk.js）
       const M = B.milkGift ?? {};
       const n = this.milkScent?.() ?? 0;
@@ -138,7 +137,6 @@ export const choiceMethods = {
     if (skillId === 'companionLure') return this.companionLurePending ? companionLureChoice(this.companionLurePending.name) : null;
     if (skillId === 'surrenderAsk') return this.surrenderPending ? { skillId, intro: this.surrenderPending.intro, acceptLabel: SURRENDER.acceptLabel, resistLabel: SURRENDER.resistLabel, acceptLine: SURRENDER.acceptLine, resistLine: SURRENDER.resistLine, timeoutLine: SURRENDER.timeoutLine } : null;   // 2026-12-07
     if (skillId === 'hungryAsk') return this.hungryPending ? { skillId, intro: this.hungryPending.intro, acceptLabel: HUNGRY.acceptLabel, resistLabel: HUNGRY.resistLabel, acceptLine: HUNGRY.acceptLine, resistLine: HUNGRY.resistLine, timeoutLine: HUNGRY.timeoutLine } : null;
-    if (this.lewdAskPending?.skillId === skillId) return { skillId, intro: this.lewdAskPending.intro, acceptLabel: this.lewdAskPending.acceptLabel ?? (skillId === 'allyHomeAsk' ? '帰る' : 'してもらう'), resistLabel: this.lewdAskPending.resistLabel ?? (skillId === 'allyHomeAsk' ? 'まだ帰らない' : '断る'), acceptLine: this.lewdAskPending.acceptLine, resistLine: this.lewdAskPending.resistLine, timeoutLine: this.lewdAskPending.timeoutLine };   // エロ味方（2026-12-10）
     if (skillId === 'milkAsk') return this.milkPending ? { skillId, intro: this.milkPending.intro, acceptLabel: MILK.acceptLabel, resistLabel: MILK.resistLabel, acceptLine: MILK.acceptLine, resistLine: MILK.resistLine, timeoutLine: MILK.timeoutLine } : null;   // 2026-12-08
     if (skillId === 'chargeAsk') return this.chargePending ? { skillId, intro: this.chargePending.intro, acceptLabel: CHARGE.acceptLabel, resistLabel: CHARGE.resistLabel, acceptLine: CHARGE.acceptLine, resistLine: CHARGE.resistLine, timeoutLine: CHARGE.timeoutLine } : null;   // 2026-12-08
     if (skillId === 'keptAsk') return this.keptPending ? { skillId, intro: this.keptPending.intro, acceptLabel: KEPT.acceptLabel, resistLabel: KEPT.resistLabel, acceptLine: KEPT.acceptLine, resistLine: KEPT.resistLine, timeoutLine: KEPT.timeoutLine } : null;   // 2026-12-05
@@ -204,7 +202,6 @@ export const choiceMethods = {
         tempt: this.choiceTempt(enemy, skillId, choice)
       }
     };
-    this.lewdChoiceOffered?.(enemy, active.info);   // エロ味方：ギャルの「受けちゃえ♡」（2026-12-11）
     this.choice = active;
     this.stage.begin('choice', { hold: true });
     this.actedThisTurn = true;
@@ -222,8 +219,8 @@ export const choiceMethods = {
   choiceTempt(enemy, skillId, choice) {
     const H = this.B.temptation.resistHold ?? {};
     const mem = this.temptMemory(enemy.speciesId);
-    const weak = enemy.adv?.lewdAlly ? 0 : weakStageTo(this.p, enemy.speciesId, this.B);
-    const mid = enemy.adv?.lewdAlly ? null : midLineFor(enemy.speciesId, skillId, choice.intro);
+    const weak = weakStageTo(this.p, enemy.speciesId, this.B);
+    const mid = midLineFor(enemy.speciesId, skillId, choice.intro);
     const hits = enemy.deliberateHits ?? 0;
     return {
       pushes: [mid ?? pickOf(CHOICE_PUSH), pickOf(CHOICE_PUSH.filter((l) => l !== mid)), pickOf(CHOICE_LAST)],
@@ -278,7 +275,7 @@ export const choiceMethods = {
     this.choice = null;
     this.stage.end('choice');
     this.emit('enemyChoiceEnd');
-    if (e?.adv?.lewdAlly || REF_ASKS.has(skillId)) {   // エロ味方の誘い・契約とおあずけ：振り払った＝断った（2026-12-10・12）
+    if (REF_ASKS.has(skillId)) {   // 契約とおあずけ：振り払った＝断った（2026-12-12）
       const cur = this.director.current;
       if (cur?.payload?.prelude && cur.payload.active === active) this.director.finish(cur, true);
       active.continueSkill({ answer: 'resist' });
@@ -361,14 +358,6 @@ export const choiceMethods = {
     this.emit('enemyChoiceEnd');
     const { enemy, skillId } = active;
     const def = SKILL_DEFS[skillId];
-    // エロ味方の誘い（2026-12-10。combatLewdAlly.js）：女の子の記録には入れない
-    if (enemy?.adv?.lewdAlly) {
-      if (answer === 'deliberate') answer = 'accept';
-      if (answer === 'accept') this.p.stats.acceptCount = (this.p.stats.acceptCount ?? 0) + 1;
-      if (answer !== 'resist') this.emit('se', { id: 'temptAccept', tx: enemy.tx, ty: enemy.ty, gain: 0.7 });
-      active.continueSkill({ answer });
-      return true;
-    }
     // 見とれて、その場で当たる：見とれる技で答えられないまま時間が切れた（2026-12-11。前の「わざと当たる」ボタンの代わり）
     const deliberate = answer === 'deliberate' || (answer === 'timeout' && this.canDeliberate(skillId));
     if (deliberate) {
@@ -384,8 +373,7 @@ export const choiceMethods = {
     this.rememberTempt(enemy, answer);
     this.promiseOnChoice?.(enemy, answer);   // 約束のお守り（2026-12-07。combatHunt.js）：断れば支え、乗れば砕ける
     this.girlHook('choice', enemy, skillId, answer);   // 女の子ごとのしくみ
-    this.lewdOnEnemyChoice?.(enemy, answer);
-    this.refOnChoice?.(enemy, answer, skillId);   // 慣れきった子のあしらい（2026-12-12）   // エロ味方：ギャルの「受けちゃえ」・チャイナのからかい（2026-12-10）
+    this.refOnChoice?.(enemy, answer, skillId);   // 慣れきった子のあしらい（2026-12-12）
     if (answer === 'resist' && def?.cond) {
       this.handleEvents(this.conditions.recordResist(def.cond.id), enemy, skillId);
     }

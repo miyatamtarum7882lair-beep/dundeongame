@@ -2,7 +2,7 @@
 // 学園の子の、胸の演出の絵（2026-12-20。依頼文は docs/fx/chest-prompts.md）。
 //   public/assets/fx/chest_<名前>_base.png（768×512：鎖骨と服。胸は無い）・_breast.png（512×512：左の胸 1 つ。右は、裏返して使う）・
 //   _breast_press.png（同じ位置の、つぶれた形）・_gloss.png（つやだけ。無くてもよい）。
-//   名前：press（化学部長）・pafu（メイド喫茶）・cleavage（魔女）・bosom（狐巫女）・scale（生徒会長）。
+//   名前：press（化学部長）・pafu（メイド喫茶）・cleavage（魔女）・scale（生徒会長）。
 //   2026-12-20（2）：形ちがい _breast_lift（持ち上げた）・_breast_squeeze（寄せた）、手 _hand・_hand_grip も読む（無ければ、使わない）。小物 _charm は、胸が管をはさむ形にしてから、使っていない（読まない）。
 //   2026-12-20（3）：管をはさんだ形 _pair（1024×768：左右の胸を、押しあわせた形のまま 1 枚に。谷間の線は x = 512・丸みのまん中は (297, 430) と (727, 430)・半径 215）と、
 //     形ちがい _pair_lift（こすり上げた）・_pair_press（こすり下ろした）・_pair_alt（左が上・右が下。逆は、裏返す）。胸が管をはさむ 4 人（press・pafu・cleavage・scale）にある。drawChestPair

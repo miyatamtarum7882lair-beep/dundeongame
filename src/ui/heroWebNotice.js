@@ -7,6 +7,7 @@ import { drawIcon } from './webDraw.js';
 import { MINIMAP_TOP } from './minimap.js';
 
 const F = B.heroWebFx;
+const TOP = 86;   // 札の上の端
 const impact = {
   manaCycle: '魔力の巡りの回復を失う', finForm: '必殺が撃てない', itemUse: 'アイテムが使えない',
   mapReading: '地図を見るには夢の地図が必要', skillMemory: '新しいスキルを選べない', cruelm0: '深呼吸ができない',
@@ -14,11 +15,14 @@ const impact = {
   teaseM0: '見えている敵だけが地図に映る', teasem0: '階段の発見が遅くなる',
   charmG0: '身構えの守りが下がった', charmG2: '勝っても守りが上がらない',
   cruelm2: '経験値の上乗せを失った', cruelG2: '守りくずれが長引く',
-  teaseG0: '防具の守りが下がった', teaseG2: '防具が傷むと守りが下がりやすい'
+  teaseG0: '防具の守りが下がった', teaseG2: '防具が傷むと守りが下がりやすい',
+  'b:charm': '剣の新しいスキルを選びにくい', cruelX1: '我慢の戻りが遅くなった', teaseM1: '補充の箱の小瓶が減った'
 };
 
 export class HeroWebNotice {
-  push(time, ids, mode, defeat = false) {
+  bottom = 0;   // 札の下の端（出ていなければ 0）。「自分のターン」が、下へよける
+  /** left：冒険中に覚えた力（s:）の、いまの段。段が残っていれば「失った」ではなく、段の動きを出す（まだ使えるため。2026-12-31） */
+  push(time, ids, mode, defeat = false, left = {}) {
     if (!ids?.length) return null;
     const old = this.card;
     const join = old && old.mode === mode && (time - old.time <= F.mergeSec || (defeat && old.defeat));
@@ -28,26 +32,34 @@ export class HeroWebNotice {
     const regained = mode === 'regain';
     const core = !regained && ring === 1 && !(join && old.ring === 1);
     const life = regained ? F.regainSec : ring === 1 ? F.coreSec : ring <= 3 ? F.innerSec : F.nameSec;
-    this.card = { time, mode, defeat, ids: list, ring, life, regained, first: join ? old.first : time };
+    this.card = { time, mode, defeat, ids: list, left: { ...(join ? old.left : {}), ...left }, ring, life, regained, first: join ? old.first : time, ...(join ? { y: old.y, drawn: old.drawn } : {}) };
     return { ring, core, sound: !join || ring < old.ring };
   }
 
-  draw(g, time, exp, k = 1) {
+  /** under：技名の帯の下の端（出ていなければ 0）。帯が出ているあいだは、その下へよける（2026-12-31。前は、帯の説明の文に重なっていた） */
+  draw(g, time, exp, k = 1, under = 0) {
     const c = this.card;
+    this.bottom = 0;
     if (!c) return;
     const dt = time - c.time;
     if (dt >= c.life || dt < 0 || exp.base) { this.card = null; return; }
     const { ids, ring, regained } = c;
     const main = ids[0], inner = ring <= 3;
     const col = regained ? '#8ff1d7' : ring === 1 ? '#ffb38f' : heroNodeColor(main);
-    const one = ids.length === 1;
+    const uniq = [...new Set(ids)];   // 同じスキルを、続けて何段も失うことがある
+    const one = uniq.length === 1;
+    const lv = one ? c.left[main] ?? 0 : 0, lv0 = regained ? lv - ids.length : lv + ids.length;
     const suffix = regained ? 'を取り戻した' : c.mode === 'spill' ? 'がこぼれた' : c.mode === 'taken' ? 'を拾われた' : 'を失った';
-    const names = ids.slice(0, 3).map((id) => heroNodeDef(id)?.name ?? id).join('・');
-    const title = names + (ids.length > 3 ? '　ほか ' + (ids.length - 3) + ' 個' : one ? suffix : '');
+    const names = uniq.slice(0, 3).map((id) => heroNodeDef(id)?.name ?? id).join('・');
+    const title = names + (uniq.length > 3 ? '　ほか ' + (uniq.length - 3) + ' 個' : !one ? '' : lv > 0 && lv0 > 0 ? `　Lv${lv0} → Lv${lv}` : suffix);
     const detail = regained || !inner ? '' : ['manaCycle', 'finForm', 'itemUse'].every((id) => ids.includes(id))
       ? '魔力の巡り・必殺・道具が使えない'
       : impact[main] ?? (heroNodeDef(main).name.replace('の開放', '') + 'を選べない');
     const w = B.render.logicalWidth, h = detail ? 65 : 38;
+    const goal = under ? Math.max(TOP, under + 8) : TOP;
+    c.y = c.y == null ? goal : c.y + (goal - c.y) * Math.min(1, Math.max(0, time - (c.drawn ?? time)) * 12);
+    c.drawn = time;
+    this.bottom = c.y + h;
     const mix = Math.min(1, (time - c.first) / 0.1, (c.life - dt) / 0.22);
     g.save();
     g.globalAlpha *= mix;
@@ -73,7 +85,7 @@ export class HeroWebNotice {
     }
     g.font = 'bold ' + (inner ? 19 : 16) + 'px ' + B.ui.fontFamily;
     const box = Math.min(w * 0.39, Math.max(detail ? 315 : 180, g.measureText(title).width + 74));
-    g.translate(Math.max((w - box) / 2, Math.min(516 * k, w - box - 16)), 86);
+    g.translate(Math.max((w - box) / 2, Math.min(516 * k, w - box - 16)), c.y);
     g.fillStyle = 'rgba(19,15,32,0.94)';
     g.strokeStyle = col;
     g.lineWidth = 1.5;

@@ -5,7 +5,7 @@ import { clamp01 } from '../../core/util.js';
 import { easeOut } from './ease.js';
 
 export const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff', maxMp: '#c9a0ff', maxMana: '#bd9aff', resist: '#d6dcef' };
-// 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・最大魔力・耐性・雪辱ポイント）
+// 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・最大魔力・耐性）
 export const STYLE_ICON = { mp: 'patience', exp: 'exp', maxMp: 'maxMp', maxMana: 'maxMana', resist: 'resist' };
 const ATTR_CHAR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
@@ -108,6 +108,24 @@ export function drawDamage(g, it, t) {
 }
 
 // 敵が吸い取った経験値。量が多いほど大きく、濃く、ハートが増える
+/** 蜜室で増えた数の、右肩の「×2」（2026-12-31。ui/domain/plate.js の札と、同じ色・同じ書き方）。w：数字の幅の半分・size：数字の大きさ */
+export function drawRoomTag(g, room, w, size) {
+  const s = Math.max(15, size * 0.5), x = w + s * 0.35, y = -size * 0.62;
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.06);
+  g.font = `900 ${s}px ${room.font ?? 'sans-serif'}`;
+  const tw = g.measureText(room.text).width, pw = tw + s * 0.7, ph = s * 1.18;
+  g.beginPath(); g.roundRect(-s * 0.35, -ph / 2, pw, ph, ph / 2);
+  g.fillStyle = room.color; g.fill();
+  g.lineWidth = Math.max(1.5, s * 0.1); g.strokeStyle = '#ffffff'; g.stroke();
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = s * 0.2; g.strokeStyle = 'rgba(60, 0, 36, 0.75)';
+  g.strokeText(room.text, 0, s * 0.05);
+  g.fillStyle = '#ffffff'; g.fillText(room.text, 0, s * 0.05);
+  g.restore();
+}
+
 export function drawExpGain(g, it, t) {
   const st = it.style;
   const popIn = Math.min(1, it.age / 0.16);
@@ -147,6 +165,7 @@ export function drawExpGain(g, it, t) {
       g.restore();
     }
   }
+  if (it.room) drawRoomTag(g, it.room, g.measureText(it.text).width / 2 + (st.hearts > 0 ? st.size * 0.7 : 0), st.size);
   g.restore();
 }
 

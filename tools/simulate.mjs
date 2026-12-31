@@ -71,7 +71,7 @@ const LAST_FILES = FROM_LAST ? fs.readdirSync(FROM_LAST).filter((f) => f.startsW
 const THEME = opt('theme', null);
 const STAGE = opt('stage', null);
 const ONLY = opt('only', null);
-const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街区を決め打ち（plaza・club・rain・tavern・slum）
+const TERRAIN = opt('terrain', null);   // 繁華街：ランダムな階の街区を決め打ち（plaza・club・rain・tavern・slum・arcade・rooftop）
 const TERRAIN_TALLY = {};
 const COMBO_NAMES = {};   // 組み合わせ技の名前ごとの回数   // 街区・出口の条件ごとの、着いた回数と負けた回数
 const DEBUG = Boolean(opt('debug', false));
@@ -165,6 +165,12 @@ function runOnce(save, index) {
   const exp = new Exploration(BX, save);
   if (kept) { exp.turnCount = kept.turnCount; exp.nextUnitId = kept.nextUnitId; }
   const combat = exp.combat;
+  if (!kept) {   // 拠点の強化とウェブの分（我慢 +1500・魔力 +180）。ゲームは、入るときに足す（ui/stageFlow.js）。2026-12-31：抜けていて、少ないまま測っていた
+    combat.eco.applyBaseStats();
+    const h = save.currentRun.hero;
+    h.mp = h.maxMp;
+    h.mana = h.maxMana;
+  }
   combat.stage.live = () => true;
   if (AUDIT) installAudit(combat, exp);
   // 演出の待ち（later）：ゲームと同じく、ゲーム内の時間で待ってから実行する
@@ -506,8 +512,16 @@ function botSkill(exp) {
 //   2026-12-28：前は、冒険者を通れないと思っていて、戸口に立たれると、時間切れまで足踏みしていた
 const passable = (u) => u.kind === 'ally' || (u.kind === 'adventurer' && !u.adv?.binders?.length && !(u.adv?.down > 0));
 
-// 幅優先探索で、目的地への最初の1歩
+// 踏むと足を取られる床（ぬるぬる・ソファ・リボン。dungeon/clickWalk.js と同じ）は、よける道が先。無いときだけ踏む
+//   2026-12-31：厨房のクリームで、同じ 4 マスをすべり続けて、出口に乗れない回があった
+const STICKY = new Set(['slick', 'sofa', 'ribbon']);
 function nextStepToward(exp, goal, throughEnemies = false) {
+  const sticky = new Set((exp.terrain ?? []).filter((t) => !t.cloud && STICKY.has(t.kind)).map((t) => t.y * exp.map.w + t.x));
+  return (sticky.size ? firstStep(exp, goal, throughEnemies, sticky) : null) ?? firstStep(exp, goal, throughEnemies, null);
+}
+
+// 幅優先探索で、目的地への最初の1歩
+function firstStep(exp, goal, throughEnemies, avoid) {
   const { hero, map } = exp;
   const W = map.w;
   const start = hero.ty * W + hero.tx;
@@ -529,7 +543,7 @@ function nextStepToward(exp, goal, throughEnemies = false) {
         if (dx && dy && (!exp.walk(cx + dx, cy) || !exp.walk(cx, cy + dy))) continue;   // 角は切らない
         if (map.height && !climbOk(map, cx, cy, nx, ny)) continue;   // 2026-12-05：段差（高台は段・梯子からしか上れない）。これを見ないと、段差の前で足踏みし続けて時間切れになっていた
         const k = ny * W + nx;
-        if (prev.has(k)) continue;
+        if (prev.has(k) || (avoid?.has(k) && k !== target)) continue;
         if (fakes.has(k) && k !== target) continue;   // 夢魔の寝室：偽の出口は避けて通る（出口が灯る前の「出口」は、みな偽物）
         const occ = exp.unitAt(nx, ny);
         if (occ && !passable(occ) && !(throughEnemies && occ.kind === 'enemy') && k !== target) continue;   // 仲間とは入れ替われる

@@ -9,6 +9,8 @@ const hexRgb = (hex) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
+const SUB_LEFT = 284;   // 字幕の左はし：左下のレベルの玉・ウェブの丸（ui の gaugeCluster）の右
+
 export class SkillHud {
   /**
    * @param {object} o
@@ -247,6 +249,7 @@ export class SkillHud {
 
   // 技名の帯。HUD の描画の並びに置く
   drawBanner(g) {
+    this.bannerBottom = 0;   // 帯の下の端（出ていなければ 0）。ほかの札（ui/heroWebNotice.js）が、帯に重ならないように見る
     const b = this.banner;
     if (!b) return;
     if (b.ultimate) {
@@ -274,6 +277,7 @@ export class SkillHud {
     const x = Math.round(lw / 2 - w / 2 + bannerSlide(b.age, c.fadeInSec, c.slidePx));
     const y = c.y;
     const cx = x + w / 2;
+    this.bannerBottom = y + h;
 
     g.fillStyle = 'rgba(20, 14, 32, 0.82)';
     g.fillRect(x, y, w, h);
@@ -282,8 +286,8 @@ export class SkillHud {
     g.fillRect(x + w - 6, y, 6, h);
 
     if (subs.length) {
-      g.font = `${c.subPx}px ${this.fontFamily}`;
-      g.fillStyle = '#d8cfe8';
+      g.font = `${b.tip ? 'bold ' : ''}${c.subPx}px ${this.fontFamily}`;
+      g.fillStyle = b.tip ? '#ffe9a8' : '#d8cfe8';   // tip：床の予告の、よけ方（2026-12-31）
       subs.forEach((s, i) => g.fillText(s, cx, y + 8 + c.subPx / 2 + i * (c.subPx + 5)));
     }
     g.font = `bold ${c.fontPx}px ${this.fontFamily}`;
@@ -317,7 +321,7 @@ export class SkillHud {
     const shown = wrapText(g, `「${t.line}」`, maxW).slice(0, 2);
     const w = Math.min(maxW + 80, Math.max(420, Math.max(...shown.map((l) => g.measureText(l).width)) + 80));
     const h = 34 + shown.length * (LPX + 8);
-    const x = Math.round(lw / 2 - w / 2);
+    const x = Math.max(SUB_LEFT, Math.round(lw / 2 - w / 2));   // 長い台詞は、右へ寄せる（左下のウェブの丸と、その数にかからない。2026-12-31）
     const y = Math.round(lh - h - 18 + (t.age < fin ? (1 - t.age / fin) * 8 : 0));
     const [r, gg, b] = hexRgb(t.color.length === 7 ? t.color : '#ff8fc0');
     const bg = g.createLinearGradient(0, y, 0, y + h);
@@ -325,7 +329,7 @@ export class SkillHud {
     bg.addColorStop(1, 'rgba(12, 4, 16, 0.9)');
     g.fillStyle = bg;
     g.beginPath();
-    g.roundRect?.(x, y, w, h, 14) ?? g.rect(x, y, w, h);
+    g.roundRect(x, y, w, h, 14);   // 2026-12-31：前は、角の丸い枠と四角い枠を二重に引いていた
     g.fill();
     g.strokeStyle = `rgba(${r}, ${gg}, ${b}, 0.85)`;
     g.lineWidth = 2;
@@ -335,7 +339,7 @@ export class SkillHud {
     const nw = g.measureText(t.name).width + 34;
     g.fillStyle = `rgba(${r}, ${gg}, ${b}, 0.95)`;
     g.beginPath();
-    g.roundRect?.(x + 18, y - 12, nw, 24, 12) ?? g.rect(x + 18, y - 12, nw, 24);
+    g.roundRect(x + 18, y - 12, nw, 24, 12);
     g.fill();
     g.fillStyle = '#1a0614';
     g.textAlign = 'left';
@@ -348,9 +352,9 @@ export class SkillHud {
     g.strokeStyle = 'rgba(20, 0, 14, 0.9)';
     shown.forEach((l, i) => {
       const ly = y + 30 + i * (LPX + 8);
-      g.strokeText(l, lw / 2, ly);
+      g.strokeText(l, x + w / 2, ly);
       g.fillStyle = strong ? '#ffc4e6' : '#ffeef7';
-      g.fillText(l, lw / 2, ly);
+      g.fillText(l, x + w / 2, ly);
     });
     g.restore();
   }

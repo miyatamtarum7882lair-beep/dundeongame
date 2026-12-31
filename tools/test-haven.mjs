@@ -3,10 +3,10 @@
 //   1 ボスのいるステージだけ、最後の階の手前の階段で 1 回だけ通る。門の先は、ボスの階。階の数は変わらない
 //   2 地図：用事のある所と門へ、どれも歩いて行ける。門のわきに立っても、ふさがらない
 //   3 女の子は、何ターンいても出ない（援軍・長居の圧・追ってくる子・直に呼んでも）
-//   4 着くと HP と我慢がいっぱい・限界が解ける。ボスの階では、もう一度は戻さない（ここでほどかれたなら、そのまま）
+//   4 着くと我慢と魔力がいっぱい・限界が解ける。ボスの階では、もう一度は戻さない（ここでほどかれたなら、そのまま）
 //   5 用事：レベルもどし薬・補充の箱・武器の持ちかえ（行き来しても、技のレベルが増えない・減らない）。ターンは進まない
 //   6 続きから：セーフティルームで閉じたら、セーフティルームから。ボスの階で閉じたら、ボスの階から
-//   7 仲間とエロ味方：同行している子だけ、そばに出る。助けを待っている子・さらわれた子の決まりは、動かさない
+//   7 仲間：同行している子だけ、そばに出る。助けを待っている子・さらわれた子の決まりは、動かさない
 import assert from 'node:assert/strict';
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -18,11 +18,9 @@ const { Exploration } = await import('../src/dungeon/exploration.js');
 const { createStageFlow } = await import('../src/ui/stageFlow.js');
 const { STAGES, stageDungeon } = await import('../src/data/stages.js');
 const { HAVENS, havenOf } = await import('../src/data/havens.js');
-const { HAVEN_GATE, HAVEN_HINTS, HAVEN_PROPS, HAVEN_ROOM, HAVEN_SHOP, HAVEN_START, generateHavenMap } = await import('../src/dungeon/havenMap.js');
+const { HAVEN_GATE, HAVEN_HINTS, HAVEN_NAMES, HAVEN_PROPS, HAVEN_SHOP, HAVEN_START, generateHavenMap } = await import('../src/dungeon/havenMap.js');
 const { HAVEN_TALK } = await import('../src/data/dialogue/haven.js');
 const { COMPANION_IDS } = await import('../src/data/companions.js');
-const { LEWD_ALLY_IDS, ALLY_OF, lewdAllyState } = await import('../src/data/lewdAllies.js');
-const { LOUNGE_ASK } = await import('../src/battle/combatSafeLounge.js');
 const { WEAPON_IDS } = await import('../src/data/weapons.js');
 const { weaponTechIds } = await import('../src/data/runSkills.js');
 const { refillItems, refillTargets } = await import('../src/battle/refill.js');
@@ -106,7 +104,6 @@ for (const { id } of STAGES) {
   assert.deepEqual(seen.floors, Array.from({ length: last }, (_, i) => i + 1), `${id}：階は、1 回ずつ`);
   assert.equal(run.haven ?? null, null, `${id}：出たあとは、残らない`);
   assert.equal(exp.haven, null);
-  assert.equal(exp.safeRoom, null, `${id}：ふつうの階に、部屋は無い`);
   assert.notEqual(exp.map.look, 'isle');
   if (WITH_BOSS.includes(id)) assert.ok(exp.bossGate && exp.gateBoss(), `${id}：門の先に、ボスがいる`);
 }
@@ -143,21 +140,22 @@ for (const id of WITH_BOSS) {
   assert.ok(!c.bound && !c.defeated && exp.haven);
 }
 
-// ---- 4. 休む：HP・我慢・限界。ボスの階で、もう一度は戻さない ----
+// ---- 4. 休む：我慢・魔力・限界。ボスの階で、もう一度は戻さない ----
 {
   const { exp, c, run, save } = world('meadow', 3);
   exp.startFloor(4);
-  run.hero.mp = 5;
+  Object.assign(run.hero, { mp: 5, mana: 3 });
   assert.ok(c.enterLimit());
   exp.goFloor(5);
   assert.ok(!run.limit && run.hero.mp === run.hero.maxMp, '着いたら限界が解け、我慢が満タンになる');
-  // ここで、我慢をほどかれた（エロ味方の誘い）：そのまま、ボスの階へ
+  assert.equal(run.hero.mana, run.hero.maxMana, '魔力も満タン（門の前で、戻るまで待たなくてよいように）');
+  // ここで、また限界に入ったとき：そのまま、ボスの階へ（ボスの階では、もう戻さない）
   assert.ok(c.enterLimit());
   standOn(exp, HAVEN_GATE.x, HAVEN_GATE.y);
   assert.ok(exp.onStairs, '門のマスに乗った');
   exp.doInteract();
   assert.equal(run.floor, 5);
-  assert.ok(run.limit, 'ほどかれたまま');
+  assert.ok(run.limit, '限界のまま');
   assert.equal(run.havenDone, 5);
   void save;
   // デバッグなどで、通らずに始めたときは、いつものように息をととのえる
@@ -212,6 +210,14 @@ for (const id of WITH_BOSS) {
   assert.ok(exp.onStairs && exp.haven, '門に乗っただけでは、進まない');
 }
 
+// 薬の名前（2027-01-01）：拠点の薬はレベルとウェブ、ここの薬はレベルだけを戻すので、別の名前。置き物の名札も、ここの名前で出る
+{
+  const { exp } = inHaven('mansion', 5);
+  const { EXTRA_PROPS } = await import('../src/dungeon/baseMap.js');
+  const potion = exp.units.find((u) => u.prop?.kind === 'levelPotion');
+  assert.equal(potion.name, HAVEN_NAMES.levelPotion);
+  assert.notEqual(EXTRA_PROPS.levelPotion.name, HAVEN_NAMES.levelPotion, '拠点の薬と、同じ名前にしない');
+}
 // レベルもどし薬：この冒険で吸われた分だけ。2 回は効かない
 {
   const { exp, c, run } = world('brothel', 6);
@@ -311,7 +317,7 @@ for (const id of WITH_BOSS) {
       B, save, clock: { pause: no, resume: no }, audio: { playSE: no, setMuffle: no }, bgm: { setStage: (id) => { g.bgm = id; } }, floatLog: { push: (l) => g.logs.push(l.text) }, exploration: exp, combat: c,
       timeMode: { mode: 'TURN', leave: no }, boundCharm: { clear: no }, offers: { showNext: no }, dock: () => null, isTitleActive: () => false, leaveTitle: no, takeRunEndTitle: () => null,
       clearRunFx: no, clearRecapFx: no, playIris: no, refreshBaseHero: () => { if (!c.bound && !c.solo) { freshDreamHero(save); c.eco.applyBaseStats(); save.currentRun.relics = []; } }, refreshCorruption: no, clearNormalDebuffs: () => { c.conditions.reset(); c.climax.restore({ afterglowTurns: 0 }); exp.refresh(); },
-      applyDebugLoadout: no, companionsWelcome: () => 0, lewdAllyWelcome: () => 0, campBanter: no, heroLevelInfo: () => ({ can: false })
+      applyDebugLoadout: no, companionsWelcome: () => 0, heroLevelInfo: () => ({ can: false })
     });
     Object.assign(g, flow);
     exp.startBase();
@@ -358,7 +364,7 @@ for (const id of WITH_BOSS) {
   }
 }
 
-// ---- 7. 仲間とエロ味方 ----
+// ---- 7. 仲間 ----
 {
   // 同行している子は、そばに。助けを待っている子・さらわれた子は、門の先の階のまま
   const ids = COMPANION_IDS.slice(0, 3);
@@ -379,37 +385,5 @@ for (const id of WITH_BOSS) {
   exp.descend();
   assert.equal(save.currentRun.floor, 5);
   assert.ok(exp.units.some((u) => u.adv?.companion === ids[0]), 'ボスの階にも、いっしょに');
-}
-{
-  // エロ味方：部屋でくつろぎ、誘ってくる。乗ると限界に入り、そのままボスの階へ
-  const id = 'maidAlly';
-  const { exp, c, run } = world('mansion', 31, {
-    edit: (s) => { for (const b of Object.keys(ALLY_OF)) s.persistent.companions[b] = { ...(s.persistent.companions[b] ?? {}), lost: true, join: false }; Object.assign(lewdAllyState(s.persistent, id), { met: true, join: true }); }
-  });
-  assert.ok(LEWD_ALLY_IDS.includes(id));
-  c.lewdAllyStartRun();
-  exp.startFloor(floorsOf('mansion') - 1);
-  exp.goFloor(floorsOf('mansion'));
-  assert.ok(exp.units.some((u) => u.lewdAlly || u.adv?.lewdAlly || u.speciesId === id || u.lewd), 'そばに出る');
-  const R = exp.safeRoom;
-  assert.deepEqual(R, { ...HAVEN_ROOM });
-  assert.ok(exp.hero.tx >= R.x && exp.hero.tx < R.x + R.w && exp.hero.ty >= R.y && exp.hero.ty < R.y + R.h);
-  const q = [];
-  let now = 0;   // 時間の順に動かす（会話の打ち切りは、秒で数える）
-  c.later = (sec, fn) => { q.push({ at: now + (sec ?? 0), fn }); q.sort((x, y) => x.at - y.at); };
-  const next = () => { const e = q.shift(); now = e.at; e.fn(); };
-  let asked = false;
-  for (let i = 0; i < 80 && !asked; i++) {
-    exp.doWait();
-    settle(exp);
-    for (let k = 0; k < 10 && q.length; k++) next();
-    asked = c.choice?.id === LOUNGE_ASK || c.choice?.kind === LOUNGE_ASK || Boolean(c.choice);
-  }
-  assert.ok(asked, '誘ってくる');
-  c.resolveChoice('accept');
-  for (let k = 0; k < 20 && q.length; k++) next();
-  assert.ok(run.limit, '乗ると、我慢がほどける');
-  exp.descend();
-  assert.ok(!exp.haven && run.limit, 'そのまま、ボスの階へ');
 }
 console.log(`ボス戦の前のセーフティルーム OK：${WITH_BOSS.length} ステージ・置き物 ${Object.keys(HAVEN_PROPS).length} と店・続きから・持ちかえ・仲間`);

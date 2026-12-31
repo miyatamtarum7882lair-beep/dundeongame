@@ -6,6 +6,7 @@ import { getCharmPointsForAttr } from '../../data/charmPoint.js';
 import { B } from '../../data/balance.js';
 import { buildCharmCanvas } from '../../ui/charmCanvas.js';
 import { FLIRT_TAG, flirtTag, isCutePose } from '../../ui/flirtPose.js';
+import { recoilWait } from '../../ui/recoil.js';
 import { viewZoom } from '../../ui/viewZoom.js';
 import { getSpriteSheet } from '../../ui/spriteSheet.js';
 import { installGameAudio } from '../../ui/gameAudio.js';
@@ -135,7 +136,7 @@ const ANIM_FALLBACK = { bound: ['beg', 'hit'], beg: ['charm', 'skill_signature']
   skill_sexyPose: ['skill_signature', 'charm'], skill_blowKiss: ['charm'], skill_pinkBreath: ['skill_signature'] };
 const SKIP_MISSING = new Set(['gesture_pure', 'gesture_lewd', 'skinship']);   // しぐさ（2026-12-04）：絵も代わりも無ければ、何もしない（仮の跳ねる動きを出さない）
 const LOOP_TAGS = new Set(['bound', 'bind_down', 'bind_side', 'bind_up', 'down']);
-function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
+function playAnim({ unit, tag, alt, hold = false, sec = 0, swing = null }) {
   const view = dungeonView.viewFor(unit);
   if (tag === 'stop') {   // 続けていたモーション（拘束の姿など）をやめる
     view.action = null;
@@ -147,13 +148,14 @@ function playAnim({ unit, tag, alt, hold = false, sec = 0 }) {
   if (SKIP_MISSING.has(tag) && !tags?.[shown]) return;
   // 拘束の姿は続ける（代わりの絵でも）。倒れた姿を続けるのは、冒険者だけ（主人公の敗北の姿は、今までどおり）
   const loop = LOOP_TAGS.has(tag) && (tag !== 'down' || unit.kind === 'adventurer' || hold) && !sec;   // hold（2026-12-07）：転ばされた主人公は、倒れたまま。sec（2026-12-26）：秒を決めた姿は、1 回だけ（祈り）
-  view.play(shown, { once: !loop });
+  if (flirt && isCutePose(flirt)) view.playEased(flirt, sec || B.render.cutePoseSec);   // 替わる前に、目を細める（2026-12-31）
+  else view.play(shown, { once: !loop, swing });
   if (loop && view.action) view.action.loop = true;
-  if (flirt && isCutePose(flirt) && view.action) view.action.duration = B.render.cutePoseSec;
   if (sec && view.action) view.action.duration = sec;   // 見せている秒を決める（行商ちゃんの引き止め。2026-12-23）
-  view.bounce?.(/^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4);   // 胸・お尻がはずむ（2026-11-30）
+  const bounce = /^(skill|charm|bind|beg)/.test(tag) ? 1 : /^(attack|hit|bound)/.test(tag) ? 0.7 : 0.4;   // 胸・お尻がはずむ（2026-11-30）
+  if (view.action?.elapsed < 0) view.action.bounce = bounce; else view.bounce?.(bounce);
 }
-combat.on('anim', ({ delay = 0, ...a }) => later(delay, () => {
+combat.on('anim', ({ delay = 0, ...a }) => later(a.unit.kind === 'hero' ? delay : recoilWait(dungeonView.viewFor(a.unit), clock.time, { tag: a.tag, delay }), () => {   // 叩かれた子の反撃は、のけぞりのあとに（ui/recoil.js）
   if (a.tag === 'hit' && combat.holdTag(a.unit)) {   // 続く姿（拘束・果てている最中）のあいだの被弾：体がびくっと弾む。のけぞる絵は、間をあけて、ときどき（2026-12-26）
     const view = dungeonView.viewFor(a.unit);
     view.hitSquash(B.hitSquash.held);

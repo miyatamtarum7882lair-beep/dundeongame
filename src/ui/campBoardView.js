@@ -1,25 +1,23 @@
 // File: src/ui/campBoardView.js
 // 旅の掲示板（2026-12-11 拠点の改修。dungeon/baseMap.js の board）：次の冒険の前に、拠点で見ておくことを 1 枚にまとめる。
 //   左：いまできること（勇者のウェブ・補充 など。できることだけ）と、ステージ
-//   右：仲間 3 人の場所（いる子：同行・穢れ／いなくなった子：代わりに来たエロ味方・ついてくるか・ウェブ）と、拠点の浸食
+//   右：仲間 3 人（いる子：同行・穢れ／さらわれて戻らなかった子は、いない）
 //   見るだけ（ここでは何も変えない）。それぞれの用事は、右の「拠点の用事」から、すぐに開ける
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
-import { LEWD_ALLIES, ALLY_OF, INVASION, lewdWebOpen } from '../data/lewdAllies.js';
 import { STAGES, stageUnlocked, finalGate } from '../data/stages.js';
 import { baseTodo } from '../battle/baseTodo.js';
-import { el, closeButton, helpTip, fitPanel, uiScaleOf } from './uiKit.js';
+import { el, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 
 const PANEL = { background: 'rgba(48,28,26,.97)', border: '1px solid #c99a5a88', borderRadius: '16px', padding: '14px 18px 18px' };
 
-function paper(title, color = '#fff4e0', { help = null } = {}) {
+function paper(title, color = '#fff4e0') {
   const p = el('div', '', {
     background: color, color: '#3a2618', borderRadius: '4px', padding: '10px 12px 12px', position: 'relative',
     boxShadow: '0 3px 8px rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column', gap: '6px'
   });
-  p.append(el('div', '', { position: 'absolute', top: '-5px', left: '50%', width: '10px', height: '10px', marginLeft: '-5px', borderRadius: '50%', background: color === '#ffd6ea' ? '#ff4fa3' : '#d84a4a', boxShadow: '0 1px 2px rgba(0,0,0,.5)' }));
+  p.append(el('div', '', { position: 'absolute', top: '-5px', left: '50%', width: '10px', height: '10px', marginLeft: '-5px', borderRadius: '50%', background: '#d84a4a', boxShadow: '0 1px 2px rgba(0,0,0,.5)' }));
   const h = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold', fontSize: '16px', marginBottom: '2px' });
   h.append(el('span', title));
-  if (help) { const q = helpTip(help); Object.assign(q.style, { color: '#7a5a48', borderColor: '#7a5a48' }); h.append(q); }
   p.append(h);
   return p;
 }
@@ -61,8 +59,8 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
   // ---- いまできること ----
   const now = paper('いまできること', '#fff4e0');
   const can = [];
-  if (todo.level) can.push(row('レベルもどし薬で力を戻せる', todo.web ? `ウェブ ${todo.web} 個` : '', { on: true }));
-  if (todo.supply.length) can.push(row(`補充の箱：${todo.supply.map((x) => `${x.name} ${x.now} → ${x.target}`).join('、')}`, todo.invasion.fx?.supplyCut ? `浸食で、補充できる数が ${todo.invasion.fx.supplyCut} 減っている` : '', { on: true }));
+  if (todo.level) can.push(row('ちからもどし薬で、吸われた力を戻せる', todo.web ? `ウェブ ${todo.web} 個` : '', { on: true }));
+  if (todo.supply.length) can.push(row(`補充の箱：${todo.supply.map((x) => `${x.name} ${x.now} → ${x.target}`).join('、')}`, '', { on: true }));
   if (todo.chat) can.push(row(`${COMPANIONS[todo.chat.speaker].name}と${COMPANIONS[todo.chat.listener].name}が、ひそひそ話している`, 'どちらかに話しかけると、立ち聞きしてしまう', { on: true }));
   if (!can.length) can.push(row('支度は、もう済んでいる'));
   now.append(...can);
@@ -93,24 +91,9 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
       pc.append(r);
       continue;
     }
-    const aid = ALLY_OF[id];
-    const A = LEWD_ALLIES[aid];
-    const as = p.lewdAllies?.[aid] ?? {};
-    const nodes = lewdWebOpen(p, aid, B).length;
-    pc.append(row(`${C.name}は、いない`, `代わりに、${A.name}がいる。${as.met ? `${as.join ? '次の冒険に、ついてくる。' : ''}ウェブ ${nodes} 段、ついてきたのは ${as.runs ?? 0} 回` : 'まだ話していない'}`, { on: Boolean(as.join), color: '#6a2a4a' }));
+    pc.append(row(`${C.name}は、いない`, '夢の奥に、連れ去られたまま', { color: '#8a7a86' }));
   }
   right.append(pc);
-
-  // ---- 浸食 ----
-  const inv = todo.invasion;
-  const ip = paper(`拠点の浸食　${inv.lv} 段「${inv.name}」`, inv.lv ? '#ffd6ea' : '#f6f0ff', { help: 'エロ味方が育つほど進む。' });
-  ip.append(el('div', inv.desc, { fontSize: '14px', lineHeight: '1.5' }));
-  if (inv.next) { ip.append(el('div', `次の「${inv.next.name}」まで、あと ${inv.next.at - inv.pts}`, { fontSize: '13px', color: '#8a3a5a' })); ip.append(meter(inv.pts, inv.next.at, '#ff4fa3')); }
-  const steps = el('div', '', { display: 'flex', gap: '4px', marginTop: '4px' });
-  INVASION.forEach((x, i) => steps.append(el('div', i <= inv.lv ? '♥' : '♡', { flex: '1', textAlign: 'center', fontSize: '14px', color: i <= inv.lv ? '#d8306f' : '#b8a0b0' })));
-  ip.append(steps);
-  ip.append(el('div', '進んだ浸食は、もう戻らない', { fontSize: '13px', color: '#8a3a5a' }));
-  right.append(ip);
 
   document.body.append(root);
   playSE('heartPop');

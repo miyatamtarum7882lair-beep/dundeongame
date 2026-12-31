@@ -1,5 +1,5 @@
 // ステージ3「淫魔の繁華街」（2026-11-28 作り直し。docs/stage3/district.md）
-//   5 階（ランダムな街区の 4 階 ＋ カジノの館）・5 つの街区のしくみ・出口の条件・賭けのイベント・カジノのくじ・ステージごとの出現頻度
+//   5 階（ランダムな街区の 4 階 ＋ カジノの館）・7 つの街区のしくみ（アーケード通り・屋上のネオンは 2026-12-31。くわしくは test-arcade・test-rooftop）・出口の条件・賭けのイベント・カジノのくじ・ステージごとの出現頻度
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -39,7 +39,7 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
   assert.equal(STAGES_BY_ID.district.no, 3);
   assert.ok(stageUnlocked({ stageClears: {}, debugSettings: {} }, 'district'), 'はじめから選べる（2026-12-30）');
   assert.equal(FLOORS, 5, '5 階（ランダムな 4 階＋カジノの館）');
-  assert.deepEqual(Object.keys(SC.terrains).sort(), ['club', 'plaza', 'rain', 'slum', 'tavern']);
+  assert.deepEqual(Object.keys(SC.terrains).sort(), ['arcade', 'club', 'plaza', 'rain', 'rooftop', 'slum', 'tavern']);
   assert.equal(SC.touts, undefined, '客引きは無い');
   assert.equal(SC.neon, undefined, 'ネオン看板は無い');
   assert.equal(SC.shopGold, undefined, '店は無い');
@@ -52,7 +52,9 @@ const heroTo = (exp, x, y) => { exp.hero.tx = x; exp.hero.ty = y; exp.hero.fromX
     club: (g) => g.district.club?.lights.length >= 2 && g.deco.includes(DECO.DANCE),
     rain: (g) => g.deco.includes(DECO.EAVES) && g.deco.includes(DECO.PUDDLE),
     tavern: (g) => g.district.seats?.length > 4 && g.deco.includes(DECO.TTABLE),
-    slum: (g) => g.district.rubble?.length > 3 && g.deco.includes(DECO.RUBBLE)
+    slum: (g) => g.district.rubble?.length > 3 && g.deco.includes(DECO.RUBBLE),
+    arcade: (g) => g.district.shops?.filter((s) => s.open).length >= 8 && g.deco.includes(DECO.ARCADE) && g.deco.includes(DECO.GACHA),
+    rooftop: (g) => g.district.rooftop?.planks.length >= 8 && g.deco.includes(DECO.ROOFGAP) && g.deco.includes(DECO.ACUNIT)
   };
   for (const t of Object.keys(feature)) {
     for (let seed = 1; seed <= 8; seed++) {

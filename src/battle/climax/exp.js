@@ -2,7 +2,6 @@
 // 絶頂で吸われる経験値：量・上限・分ける
 import { heroStartLevel } from '../heroBonus.js';
 import { expNeeded } from '../damage.js';
-import { heroBindDrainMul } from '../heroUps.js';
 import { fallLevelOf } from '../../data/corruption.js';
 import { loseHeroExp } from '../expDrain.js';
 import { hasBlessing } from '../../data/fallBlessings.js';
@@ -66,7 +65,6 @@ export const climaxExpMethods = {
     if (boost) { rate *= (climaxing ? boost.climaxMul : null) ?? boost.mul ?? 1; focus = true; }   // エスカレートは拍に。絶頂の吸い上げは、ゆるやかに
     rate *= this.conditions.mult('expTaken');   // 弱点看破などで、経験値が吸われやすくなる
     rate *= this.tuning().drainMul;              // 強さの設定：吸われる量
-    if (this.bound) rate *= heroBindDrainMul(this.p, B);   // 勇者のウェブの外周「拘束の耐え」：拘束中に吸われる経験値
     // 経験値の濃さは、絶頂のときだけ。絶頂の間は、絶頂した瞬間の倍率（溜め）で吸われ、吸われるたびに濃さを使う
     if (climaxing) {
       rate *= this.climaxPool?.mul ?? this.densityExpMul();
@@ -89,6 +87,9 @@ export const climaxExpMethods = {
     else if (focus) maxLv = Math.round(maxLv * (B.battle.drainPulseFocusMul ?? 1));
     maxLv = Math.round(maxLv * (1 + (B.fall.capPerLevel ?? 0) * fall));   // 堕ち度：深いほど、一度に吸われる上限も大きい
     maxLv = Math.max(1, Math.round(maxLv * this.drainCapStartMul()));        // 冒険を始めたレベルに比例（低く始めたら、一度に吸われる段も少ない）
+    // 蜜室の中（2026-12-31。battle/combatDomainSense.js）：だれに吸われても、同じ倍率。一度に吸われる上限も、同じだけ大きく（上限で、効き目が消えないように）
+    const room = exact == null ? this.domainExpMul() : 1;
+    if (room !== 1) { amount = Math.max(1, Math.round(amount * room)); maxLv = Math.max(1, Math.round(maxLv * room)); }
     const capMul = boost ? ((climaxing ? boost.climaxCapMul : null) ?? boost.capMul) : null;
     if (capMul) maxLv = Math.round(maxLv * capMul);             // 上限も大きく（絶頂の上限を超えてよい）
     // イベントの責め（エスカレート）でも、冒険を始めたレベルの eventKeepRate より下までは吸わない（最後のドレインが、必ず残るように）
@@ -102,6 +103,8 @@ export const climaxExpMethods = {
     this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
     const res = this.takeHeroExp(amount);
     res.units = res.lost / scale;   // 敵が育つ量（釣り合いの単位）
+    this.expRoom = room;   // 女の子の頭の上の数に「×2」を付ける（gainDrainExperience）
+    if (room > 1 && res.lost > 0) this.domainTook(res.lost, room);
     if (res.lost > 0) {
       this.expLedger = (this.expLedger ?? 0) + res.lost;   // 敵が得た量と合わせるための帳簿（gainDrainExperience で精算）
       if (this.harvest) {
@@ -127,7 +130,7 @@ export const climaxExpMethods = {
       const src = this.solo?.units?.[0] ?? this.bound?.binders?.[0]?.unit ?? null;
       const own = src ? B.girls?.[src.speciesId]?.drainSound : null;
       const sound = own && attr === this.attrOf(src.speciesId) ? own : null;
-      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound });
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound, room });
     }
     if (res.levelsLost > 0) {
       // 絶頂の最中（搾り取りの一撃を含む）にレベルが下がった：射精音を1回

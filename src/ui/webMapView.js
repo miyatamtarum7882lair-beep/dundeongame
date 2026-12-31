@@ -23,11 +23,11 @@ export function openWebMap({ save, B, onPick, onClose }) {
   // 見方（「？」に入れる）：動かし方・アイコン・進む条件
   const guide = () => {
     const box = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px' });
-    box.append(el('div', 'ドラッグで動かす・ホイールで拡大\n顔を押すと寄る。ウェブを押すと図鑑'), legend, grow);
+    box.append(el('div', 'ドラッグで動かす・ホイールで拡大\n顔を押すと寄る。ウェブを押すと図鑑'), el('div', '♛：淫魔城に来る子（ウェブの育った順）', { color: '#ffd34d' }), legend, grow);
     return box;
   };
   const legend = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(4, auto)', justifyContent: 'start', gap: '4px 14px', alignItems: 'center' });
-  for (const k of ['skill', 'ult', 'passive', 'debuff', 'stat', 'core', 'link', 'lineage']) {
+  for (const k of ['skill', 'ult', 'talent', 'passive', 'debuff', 'stat', 'core', 'link', 'lineage']) {
     const c = el('canvas', '', { width: '18px', height: '18px' });
     c.width = 36; c.height = 36;
     drawIcon(c.getContext('2d'), k, 18, 18, 14, '#ff9fd0');

@@ -154,7 +154,8 @@ const SHAPE_OF = {
   queenSucc: 'crown', princess: 'crown', goldEmpress: 'crown', throneHips: 'crown', bustPresident: 'crown',
   roseBride: 'sakura', moonWolf: 'cat', dragonMiko: 'snow', bosomMiko: 'sakura', pandaMaid: 'cat',
   butterflyGirl: 'butterfly', veilDancer: 'butterfly', hipSwayDancer: 'butterfly', fallenDancer: 'butterfly',
-  casinoBunny: 'spade', pirate: 'spade', gooGirl: 'drop', wetMaid: 'drop', rainOnee: 'drop', glassSaint: 'drop'
+  casinoBunny: 'spade', pirate: 'spade', gooGirl: 'drop', wetMaid: 'drop', rainOnee: 'drop', glassSaint: 'drop',
+  maidAlly: 'clover', gyaruAlly: 'star', chinaAlly: 'flower', loverAlly: 'cat'   // もと仲間の 4 人（2026-12-31）
 };
 // 名前（ID）から：うさぎ・ねこ・きつね・天使・魔女・メイド・アイドル……
 const BY_ID = [

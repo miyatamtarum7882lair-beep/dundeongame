@@ -11,7 +11,7 @@
 //   spill   { n, piece }         まき散らし（piece：スキル・ノードも 1 つ）
 //   seal    { turns }            主人公のスキルを封印
 //   node    {}                   スキルウェブのノードを 1 つ、その階のあいだ閉じる（上書き）
-//   stat    { stat }             能力を奪う（rp 雪辱ポイント・mpMax 我慢の最大値・guard 部位への抵抗・resist 耐性）
+//   stat    { stat }             能力を奪う（mana 魔力・resist 耐性）
 //   status  { id, turns }        一時状態（gazeLocked 見とれ・charmed 動けない・weakExposed 吸われやすい）
 //   call    { n, steps }         呼び寄せ：まわりの子が、主人公のほうへ寄ってくる
 //   terrain { terrain, label }   地形変え（slick 滑る床・scent 香り・sofa 座りこむ・light 見とれる光・stage その子の舞台・fence 柵）

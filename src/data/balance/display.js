@@ -17,6 +17,7 @@ export const DISPLAY = {
     fadeInSec: 0.2,
     fadeOutSec: 1.2,
     rankFade: 0.14,
+    underAlpha: 0.15,   // 女の子の吹き出しと重なった行の濃さ
     slideSpeed: 12,
     maxPerSec: 3,
     mergeWindowSec: 3,
@@ -283,7 +284,6 @@ export const DISPLAY = {
       'hungryAsk',           // お腹を空かせた子（2026-12-07）
       'pactAsk', 'pactOrder', 'lockAsk', 'lockTribute',   // 誓いの契約・おあずけの鍵（2026-12-12。combatRefTricks.js）
       'milkAsk',
-      'allyCareAsk', 'allyBustAsk', 'allyMassageAsk', 'allyHomeAsk', 'allyTeaAsk', 'allyDareAsk', 'allySparAsk', 'allyReleaseAsk', 'allyLoveAsk', 'allyDateAsk', 'allyLoungeAsk',   // エロ味方の誘い（allyLoungeAsk：セーフティルーム。2026-12-14）（2026-12-10。combatLewdAlly.js）
       'chargeAsk',           // 必殺の溜めの最中の誘い（2026-12-08。combatHeroFinisher.js）             // ママのミルク（2026-12-08。combatMilk.js）
       'fallenRite',          // 献上を見せつけられる（2026-12-05。combatCompanionEvents.js。主のサキュバスが）       // 仲間が捕まった瞬間の誘い（2026-12-03。combatCompanion.js。どの子も）
       'hthHame',             // お尻シーフ：イベント「お尻を追いかけて」の「許して～♡」

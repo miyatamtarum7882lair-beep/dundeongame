@@ -15,7 +15,7 @@ const PINK = '#ff8fc8';
  * @param {number} [o.scale] 文字の大きさ
  * @param {(id: string|null) => void} o.onChoose
  */
-export function openRunSkillView({ B, options, kills, have, manaMul = 1, onChoose, title = null, scale, playSE = null }) {
+export function openRunSkillView({ B, options, kills, have, manaMul = 1, maxMana = undefined, onChoose, title = null, scale, playSE = null }) {
   const cards = options.map((id) => {
     const s = RUN_SKILLS_BY_ID[id];
     const n = have?.[id] ?? 0;
@@ -25,8 +25,8 @@ export function openRunSkillView({ B, options, kills, have, manaMul = 1, onChoos
       value: id, icon: s.icon, name: s.name, color: up ? PINK : s.color ?? GOLD, tag: skillKindName(s),
       pips: leveled ? { n, next: n + 1, max: s.max, label: up ? `Lv${n} → Lv${n + 1}` : '新しく覚える' } : null,
       text: skillEffect(s, B, n + 1),
-      diff: up ? skillLevelDiff(B, id, n, n + 1, manaMul) : [],   // 2026-11-27：レベル上げのとき、変わるものを並べる
-      note: leveled ? (up && s.weapon ? '' : `消費魔力 ${skillParams(B, id, n + 1, manaMul).mana}`) : s.max > 1 ? `${n} / ${s.max} 回` : ''
+      diff: up ? skillLevelDiff(B, id, n, n + 1, manaMul, maxMana) : [],   // 2026-11-27：レベル上げのとき、変わるものを並べる
+      note: leveled ? (up && s.weapon ? '' : `消費魔力 ${skillParams(B, id, n + 1, manaMul, maxMana).mana}`) : s.max > 1 ? `${n} / ${s.max} 回` : ''
     };
   });
   return openOfferCards({

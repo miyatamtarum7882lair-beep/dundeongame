@@ -67,6 +67,7 @@ const G = B.bigBody;
   const t = setup();
   const e = t.exp.spawnEnemy('bustFox', t.hero.tx + 1, t.hero.ty, 30);
   e.hp = e.maxHp = 1e9;
+  e.elite = null;    // 生まれつきのエリートだと、「ふわり」とよけることがある
   e.setDir(-1, 0);   // 主人公のほうを向く（正面）
   const x0 = t.hero.tx;
   const front = withRandom(0.5, () => t.c.heroAttack(e, { noTouch: true }));

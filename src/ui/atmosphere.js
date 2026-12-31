@@ -40,7 +40,7 @@ export const winSky = { on: false, id: 'night', sky: ['#120e30', '#2a2050', '#4a
 /** このコマの景色（表に無いマップは null）。map.light：窓・天井の光の向きと色（ui/dungeonRealism.js が使う） */
 export function atmosFrame(map, floor) {
   if (!map) { winSky.on = false; return null; }
-  const key = `${floor}:${map.terrain}:${map.mansionLook ?? ''}:${map.castleLook ?? ''}:${map.look ?? ''}:${map.camp?.invasion ?? ''}`;
+  const key = `${floor}:${map.terrain}:${map.mansionLook ?? ''}:${map.castleLook ?? ''}:${map.look ?? ''}`;
   let e = specs.get(map);
   if (!e || e.key !== key) {
     const A = atmosSpecOf(map, floor);
@@ -136,9 +136,10 @@ function castPath(p, cells, vx, vy, T) {
       continue;
     }
     if (h === 'deck') { p.rect(x * T + vx * 0.85, y * T + vy * 0.85, T, T); continue; }
+    const low = h >= 10 ? h - 10 : -1, q = T * 0.24;   // 低い壁：続く向きの印（solidOf）
     const in0 = h < 0.95 ? T * 0.12 : 0;
-    const x0 = x * T + in0, x1 = (x + 1) * T - in0, y0 = y * T + in0, y1 = (y + 1) * T - in0 * 0.5;
-    const sx = vx * h, sy = vy * h;
+    const x0 = x * T + (low < 0 ? in0 : low & 1 ? 0 : q), x1 = (x + 1) * T - (low < 0 ? in0 : low & 2 ? 0 : q), y0 = y * T + (low < 0 ? in0 : low & 4 ? 0 : q), y1 = (y + 1) * T - (low < 0 ? in0 * 0.5 : low & 8 ? 0 : q);
+    const sx = vx * (low < 0 ? h : 0.5), sy = vy * (low < 0 ? h : 0.5);
     p.moveTo(x0, y0); p.lineTo(x1, y0);
     if (sx >= 0) { p.lineTo(x1 + sx, y0 + sy); p.lineTo(x1 + sx, y1 + sy); p.lineTo(x0 + sx, y1 + sy); p.lineTo(x0, y1); }
     else { p.lineTo(x1, y1); p.lineTo(x1 + sx, y1 + sy); p.lineTo(x0 + sx, y1 + sy); p.lineTo(x0 + sx, y0 + sy); }
@@ -1023,7 +1024,11 @@ export function solidOf(map, { treeAt = null, furnOf = null, propK = 0.42 } = {}
   return (x, y) => {
     if (x < 0 || y < 0 || x >= map.w || y >= map.h) return treeAt?.(map, x, y) ? 'tree' : 0;
     const i = y * map.w + x;
-    if (map.columns?.has(i)) return map.explored[i] ? 'post' : 0;   // 柱：細い影（2026-12-28）
+    const col = map.columns?.get(i);
+    if (col) {   // 柱：細い影（2026-12-28）。低い壁（風車の丘・苔むした遺跡。2026-12-31）：となりへ続く側（西 1・東 2・北 4・南 8）は、すき間なく。風車は丘の上なので、地面には落とさない
+      const wall = (dx, dy) => { const o = map.columns.get((y + dy) * map.w + x + dx); return o?.post === 'wall' || o?.post === 'tall'; };
+      return !map.explored[i] || col.post === 'mill' ? 0 : wall(0, 0) ? 10 + (wall(-1, 0) ? 1 : 0) + (wall(1, 0) ? 2 : 0) + (wall(0, -1) ? 4 : 0) + (wall(0, 1) ? 8 : 0) : 'post';
+    }
     if (map.tiles[i] !== TILE.WALL) return map.frames?.has(i) && map.explored[i] ? 'deck' : 0;   // やぐら：床板の影が、離れた所に
     if (treeAt?.(map, x, y)) return 'tree';
     if (map.height && map.height[i] < 0) return 0;

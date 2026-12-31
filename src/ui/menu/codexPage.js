@@ -1,6 +1,6 @@
 // File: src/ui/menu/codexPage.js
-import { expText } from '../expText.js';
 // 図鑑：出会った子の一覧と、1 人ぶんのページ
+import { expText } from '../expText.js';
 import { ENEMIES, ATTRS, ENEMIES_BY_ID } from '../../data/enemies.js';
 import { el, PINK, tabBar, rowGrid, card, button } from '../uiKit.js';
 import { DEBUG_ENABLED } from '../../core/debugFlag.js';
@@ -19,6 +19,7 @@ import { defenseSkillLines } from '../../data/defenseSkills.js';
 import { buildSoftnessList, softHearts } from '../../battle/softness.js';
 import { softHeartsEl } from '../softHearts.js';
 import { buildWebCard } from '../webCard.js';
+import { buildTalentCard } from '../talentCard.js';
 import { rubLabelOf, rubAttrsOf } from '../../battle/pairBond.js';
 
 /** 図鑑：出会った子の一覧と、1 人ぶんのページ */
@@ -173,9 +174,16 @@ export function createCodexPage({ o, B, p, body, render }) {
 
     // 女の子のウェブ（ゲームをまたいで残る）。開いているページのときだけ作る（見えない所で動かさない）
     if (tv && entryPage === 'web') {
+      // 2026-12-31：左にウェブ、右に素質（何ができるようになったか・これから身につくか）と、吸う強さ
+      const row = el('div', '', { flex: '1', minHeight: '0', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 290px)', gridTemplateRows: 'minmax(0, 1fr)', gap: '10px' });
       const wc = buildWebCard(tv, { save: o.save ?? { persistent: p }, B, id, fill: true });
-      Object.assign(wc.style, { flex: '1', minHeight: '0', display: 'flex', flexDirection: 'column', marginBottom: '0' });
-      put('web', wc);
+      Object.assign(wc.style, { minWidth: '0', minHeight: '0', display: 'flex', flexDirection: 'column', marginBottom: '0' });
+      const side = el('div', '', { minHeight: '0', overflowY: 'auto' });
+      const tc = buildTalentCard({ p, B, id });
+      tc.style.marginBottom = '0';
+      side.append(tc);
+      row.append(wc, side);
+      put('web', row);
     }
 
     // 絆

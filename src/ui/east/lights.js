@@ -5,11 +5,13 @@ import { domainCovers } from '../domain/cover.js';
 import { stringLights } from './strings.js';
 import { fixtureLights } from './fixtures.js';
 import { farShoreGlow } from './farShore.js';
+import { fairLights } from './stalls.js';
+import { WOODS } from './woods.js';
 
 const cache = new WeakMap();
 function lightsOf(map, terrain) {
   let L = cache.get(map);
-  if (!L) cache.set(map, L = [...stringLights(map, terrain, streetSpans(map, terrain)), ...fixtureLights(map, terrain)]);
+  if (!L) cache.set(map, L = [...stringLights(map, terrain, streetSpans(map, terrain)), ...fixtureLights(map, terrain), ...(WOODS.has(terrain) ? fairLights(map) : [])]);
   return L;
 }
 /** out へ足す。at(wx, wy, h)：画面の点・pool：床の光だまり・dimOf(x, y)：遠くと、溶けた壁の弱まり */

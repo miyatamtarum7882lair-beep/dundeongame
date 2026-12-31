@@ -9,14 +9,14 @@ import { GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { lineageOf, LINEAGES } from '../data/lineages.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { pick } from '../core/util.js';
-import { alive } from './unitQuery.js';
+import { alive, isCopy } from './unitQuery.js';
 
 const W = (c) => c.B.webCore ?? {};
 
 export const webCoreMethods = {
   /** その子の魔性の力（中央が開いていなければ null） */
   webCoreOf(e) {
-    if (!e?.speciesId || e.decoyOf != null) return null;
+    if (!e?.speciesId || isCopy(e)) return null;   // 素質と同じく、分身は持たない
     return treeEffects(this.p, e.speciesId, this.B).find((x) => x.kind === 'core') ?? null;
   },
 
@@ -139,6 +139,7 @@ export const webCoreMethods = {
   webCoreClimaxEnd() {
     const e = this.webCoreBy;
     this.webCoreBy = null;
+    this.talentClimaxEnd(e);   // 素質「もうひと粒」（2026-12-31）
     const core = this.webCoreOf(e);
     if (!core || !alive(this, e) || this.defeated) return;
     const C = W(this);

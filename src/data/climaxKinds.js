@@ -79,11 +79,6 @@ export const CLIMAX_KINDS = {
     label: '分身に果てる', color: '#ffd36b', shapes: ['heart', 'star', 'lips'], ring: 3, wash: 0.25,
     lines: ['分身に負けるなんて、なさけないですわね♡', '本物は、わたくしですのに♡', 'あなたの力で、本物がまた強くなりますのよ♡', '見分けもつかないまま、果てましたわね♡', '偽物でも、満足できましたの？♡']
   },
-  // エロ味方の「こっそり出しちゃお」（2026-12-11。combatLewdAllyTech.js）：味方の手で、こっそり（……でも、ばれる）
-  allyHand: {
-    label: '味方の手で、こっそり果てる', color: '#ff7ac8', shapes: ['heart', 'bubble', 'heartLine'], ring: 1, wash: 0.1,
-    lines: ['しー……♡ ぜんぶ、出ちゃったね', 'こっそり、のはずだったのにね♡', '仲間の手で、出しちゃったね……♡', '声、がまんできてなかったね♡', 'こっそりでも、ぜーんぶ見えてた♡']
-  }
 };
 
 /**
@@ -93,7 +88,7 @@ export const CLIMAX_KINDS = {
  */
 export const CLIMAX_SUB_ORDER = [
   'counted', 'declared', 'trapped', 'beamed', 'countered', 'cornered', 'cloned', 'ultimate', 'combo', 'showTouch',
-  'selfAccept', 'crowd', 'afterglow', 'edgeBreak', 'gaze', 'burst', 'skill', 'allyHand'
+  'selfAccept', 'crowd', 'afterglow', 'edgeBreak', 'gaze', 'burst', 'skill'
 ];
 
 /** 名乗り：ひとつなら今までどおり「技で果てる」、ふたつ重なったら〈追い絶頂・技で〉のように短く */

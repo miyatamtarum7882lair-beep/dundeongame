@@ -109,9 +109,17 @@ function drawBuffIcon(g, icon, x, y, color) {
 //   カーソルを合わせると、名前と詳しい状態が出る（src/app が hits を見る）
 const ROMAN = { I: 'I', II: 'II', III: 'III', IV: 'IV' };
 
-function shortDetail(detail) {
-  const m = /^(\d+)ターン$/.exec(detail ?? '');
-  return m ? `${m[1]}T` : (detail ?? '');
+/**
+ * 印の下に書く字：いちばん大事な数だけ（2026-12-31。前は説明まで書いて、となりの印や画面の外へはみ出し、読めなかった）。全部は、カーソルを合わせると出る
+ *   「12ターン・守られている」→「12T」・「50/100（見とれ）」→「50」（割合は、下の棒で分かる）・ずっと続くもの →（書かない）
+ */
+export function chipText({ short, detail, ratio }) {
+  const d = String(short ?? detail ?? '').split(/[（・]/)[0].trim();
+  if (d === 'この冒険') return '';
+  const turns = /^(\d+)ターン$/.exec(d);
+  if (turns) return `${turns[1]}T`;
+  const part = ratio != null && /^(\d+)\/(\d+)/.exec(d);
+  return part && Number(part[2]) >= 10 ? part[1] : d;
 }
 
 /**
@@ -159,7 +167,7 @@ export function drawStatusPanel(g, entries, { width, height, fontFamily, margin 
       const glyph = entry.glyph ?? name.replace(/ (I|II|III|IV)$/, '').slice(0, 1);   // glyph：見分けやすい印（女の子ごとの、たまっていくもの）
       g.font = `bold ${fs(18)}px ${fontFamily}`;
       g.fillStyle = '#ffffff';
-      g.fillText(glyph, x + ICON / 2, y + ICON / 2 - fs(4));
+      g.fillText(glyph, x + ICON / 2, y + ICON / 2 - fs(6));
       if (heart) {
         g.font = `bold ${fs(10)}px ${fontFamily}`;
         g.fillStyle = '#ff4fa3';
@@ -174,11 +182,15 @@ export function drawStatusPanel(g, entries, { width, height, fontFamily, margin 
       }
     }
     // 下の小さな文字（段階・残りターン）
-    const d = shortDetail(entry.detail);
+    const d = chipText(entry);
     if (d) {
-      g.font = `bold ${fs(10)}px ${fontFamily}`;
-      g.fillStyle = hot ? '#ffd6ec' : '#d9c8e6';
-      g.fillText(d, x + ICON / 2, y + ICON - fs(10));
+      g.font = `bold ${fs(14)}px ${fontFamily}`;
+      g.lineJoin = 'round';
+      g.lineWidth = 2.5;
+      g.strokeStyle = 'rgba(20, 14, 32, 0.95)';
+      g.strokeText(d, x + ICON / 2, y + ICON - fs(12), ICON - 3);
+      g.fillStyle = hot ? '#ffd6ec' : '#f1e6fa';
+      g.fillText(d, x + ICON / 2, y + ICON - fs(12), ICON - 3);
     }
     // 進み具合
     if (entry.ratio != null) {
@@ -201,7 +213,7 @@ export function drawStatusTooltip(g, hit, { fontFamily, width }) {
   const buff = e.kind === 'buff';
   drawTip(g, {
     font: fontFamily, width, at: hit, color: e.color, center: true, side: item ? 'below' : 'above',   // 右上の欄は、アイコンの下に出す
-    title: buff ? BUFF_NAMES[e.id] ?? e.label ?? e.id : String(e.label ?? ''), sub: buff ? `残り ${e.detail} ターン` : String(e.detail ?? ''),
+    title: buff ? BUFF_NAMES[e.id] ?? e.label ?? e.id : String(e.label ?? ''), sub: buff ? (/^\d+$/.test(e.detail) ? `残り ${e.detail} ターン` : `${e.detail}のあいだ`) : String(e.detail ?? ''),
     text: item?.desc ?? hit.entry?.desc ?? []
   });
 }

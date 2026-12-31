@@ -23,22 +23,20 @@ export const DRAWN_HAND = Object.fromEntries(Object.entries({
 
 /** 左右反転して見せる子。ステージごとに、左と右が同じくらいになるように選んだ（tools/test-hand-side.mjs が見張る）。双子・寝室の姉妹は、片方だけ反転して、向かい合わせに */
 export const MIRRORED = new Set([
-  'twinDevil', 'plumpGal', 'lickOnee',                       // 桃色の地下迷宮
+  'twinDevil', 'plumpGal', 'lickOnee', 'collarImp',          // 桃色の地下迷宮
   'bustOnee', 'hushCat',                                     // 甘い香りの草原
-  'clingBunny', 'gooGirl', 'pleadBunny', 'crowdOnee',        // 淫魔の繁華街
-  'brattyMaid', 'oldFox', 'wetMaid',                         // 夢見の屋敷
-  'violetHorn', 'crestGal', 'seniorWitch', 'copyImp',        // 淫魔城
-  'fallenPaladin', 'nurseImp',                               // 東洋の町
-  'cleavageWitch', 'lickClerk', 'fanserviceIdol', 'stringSensei', 'kneadKickSwimmer', 'flickRunner', 'padlockMaid',   // サキュバス学園
+  'clingBunny', 'gooGirl', 'pleadBunny', 'crowdOnee', 'crestGal',   // 淫魔の繁華街
+  'brattyMaid', 'oldFox', 'wetMaid', 'maidAlly',             // 夢見の屋敷
+  'fallenPaladin', 'nurseImp', 'violetHorn', 'copyImp',      // 東洋の町
+  'cleavageWitch', 'lickClerk', 'fanserviceIdol', 'stringSensei', 'kneadKickSwimmer', 'flickRunner', 'padlockMaid', 'seniorWitch',   // サキュバス学園
   'flowerWolf',                                              // 花ひらく水の都
-  'goldEmpress',                                             // 召喚だけの子
-  'maidAlly'                                                 // 仲間
+  'goldEmpress'                                              // 召喚だけの子
 ]);
 
 /** 画面で使う手（'left'｜'right'｜null） */
 export const handOf = (id) => { const h = DRAWN_HAND[id] ?? null; return h && MIRRORED.has(id) ? (h === 'left' ? 'right' : 'left') : h; };
 
-const TURNED = /_side$|_diag(_|$)|^flee$/;   // 横・斜めを向いたコマ
+const TURNED = /_side$|_diag(_|$)|^flee$|^skinship$/;   // 横・斜めを向いたコマ（skinship は、右にいる人にくっつく絵：2026-12-31）
 /** そのシート（<子の ID>.<髪型>）で、左右反転して見せるコマの番号。反転しない子は null */
 export function mirrorFrames(sheetId, tags) {
   if (!MIRRORED.has(sheetId.split('.')[0])) return null;

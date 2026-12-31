@@ -8,7 +8,7 @@ import { SKILL_DEFS } from './skills.js';
 import { FOCUS_NAMES } from './girlWebRim.js';
 import { webShapeOf, shapeRadius, shapeRot, shapeOutline, shapeStretch } from './webShapes.js';
 import { seeded } from '../core/util.js';
-import { HERO_NODES, HERO_RINGS } from './heroNodes.js';
+import { HERO_NODES, HERO_RINGS, HERO_RANKS } from './heroNodes.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
 const NEXT = { charm: 'cruel', cruel: 'tease', tease: 'charm' };
@@ -72,43 +72,47 @@ const GIRL_BASE = (() => {
 })();
 
 // 勇者のウェブは、実際に失う輪をそのまま描く。中心の紋章は能力ではない。
+//   2026-12-31：輪の間（HERO_GAP）と、輪の中の間（輪の数が外ほど多い。data/heroNodes.js）を、どこでもほぼ同じに。武器の道が真上に来る
+const HERO_GAP = 100;
+const HERO_STAR_R = HERO_RINGS.length * HERO_GAP;   // 冒険のあいだだけの星は、いちばん外の輪のすぐ外
 const HERO_BASE = (() => {
   const nodes = [{ id: 'c', kind: 'center', deg: 0, r: 0, x: 0, y: 0 }];
   const edges = [];
+  const byId = {};
+  const near = (a, b) => Math.cos(rad(a.deg - b.deg));
   let inner = nodes.slice();
   for (let ring = 1; ring < HERO_RINGS.length; ring++) {
     const ids = HERO_RINGS[ring];
+    const step = 360 / ids.length;
+    const top = ids.filter((id) => HERO_NODES[id].zone === 'charm').length;
     const row = ids.map((id, i) => {
       const { zone, kind } = HERO_NODES[id];
-      const deg = -90 + (i + (ring % 2 ? 0 : 0.5)) * 360 / ids.length;
-      const r = ring * 80;
-      return { id, ring, kind, zone, deg, r, ...at(deg, r) };
+      const deg = -90 + (i - (top - 1) / 2) * step;
+      const r = ring * HERO_GAP;
+      return (byId[id] = { id, ring, kind, zone, deg, r, ...at(deg, r) });
     });
-    const nearest = (n, others) => others.reduce((a, b) =>
-      Math.cos(rad(a.deg - n.deg)) >= Math.cos(rad(b.deg - n.deg)) ? a : b);
     row.forEach((n, i) => {
-      edges.push([nearest(n, inner).id, n.id]);
-      if (row.length > 2) edges.push([n.id, row[(i + 1) % row.length].id]);
+      // 内側へ 1 本：同じ強化の下の段が、すぐ内側のそばにあれば、そこへ。無ければ、いちばん近いノードへ
+      const below = HERO_NODES[n.id].ups.map(([key, lv]) => byId[HERO_RANKS[key].filter((x) => x.value < lv).at(-1)?.id]).find((x) => x && x.ring === ring - 1 && near(x, n) > 0.9);
+      edges.push([(below ?? inner.reduce((a, b) => (near(a, n) >= near(b, n) ? a : b))).id, n.id], [n.id, row[(i + 1) % row.length].id]);
     });
     nodes.push(...row);
     inner = row;
   }
-  return { nodes, edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: HERO_RINGS.length * 80 + 40 };
+  return { nodes, edges, byId: { ...byId, c: nodes[0] }, radius: HERO_STAR_R + 45 };
 })();
 
 // 星はその冒険だけ。共通の配置に書き込むと回想や次の冒険にも残ってしまう。
 export function heroLayout(stars) {
   if (!stars?.length) return HERO_BASE;
-  const r = HERO_BASE.radius - 40;
+  const r = HERO_STAR_R;
   const extra = stars.map(({ id }, i) => {
     const deg = -90 + 360 * i / stars.length;
     return { id, deg, r, kind: 'star', ...at(deg, r) };
   });
   const nodes = [...HERO_BASE.nodes, ...extra];
-  const edges = [...HERO_BASE.edges, ...extra.map((n) => {
-    const rim = HERO_RINGS.at(-1);
-    return [rim[Math.round((n.deg + 90) * rim.length / 360) % rim.length], n.id];
-  })];
+  const rim = HERO_RINGS.at(-1).map((id) => HERO_BASE.byId[id]);
+  const edges = [...HERO_BASE.edges, ...extra.map((n) => [rim.reduce((a, b) => (Math.cos(rad(a.deg - n.deg)) >= Math.cos(rad(b.deg - n.deg)) ? a : b)).id, n.id])];
   return { ...HERO_BASE, nodes, edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])) };
 }
 export const HERO_LAYOUT_SEED = 'hero';
@@ -156,7 +160,7 @@ function silkOf(nodes) {
   return { spokes: rim.map((p) => [p, mul(p, 0.3)]), rings };
 }
 
-/** ノードのアイコンの種類：skill 技・ult 必殺技・passive パッシブ・debuff デバフ関係・stat 数値・core 中央 */
+/** ノードのアイコンの種類：skill 技・ult 必殺技・talent 素質（1 文字。node.mark）・passive パッシブ・debuff デバフ関係・stat 数値・core 中央 */
 export function iconKindOf(n, node) {
   if (node?.icon) return node.icon;   // ノードの中身で決めてある（プレイヤーのウェブなど）
   if (n.kind === 'center') return 'core';
@@ -168,7 +172,7 @@ export function iconKindOf(n, node) {
   if (eff.some((e) => e.kind === 'flag')) return 'passive';
   return 'stat';
 }
-export const ICON_LABEL = { edge: '尖り', dense: '濃くする', lick: '耳舐め魔法', kick: '金的', knead: 'もみほぐし', rare: 'レアスキル', skill: '技', ult: '必殺技', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '結び', knot: '三つ結び', lineage: '系統の強化', weapon: '武器', item: '道具' };
+export const ICON_LABEL = { edge: '尖り', dense: '濃くする', lick: '耳舐め魔法', kick: '金的', knead: 'もみほぐし', rare: 'レアスキル', skill: '技', ult: '必殺技', talent: '素質', passive: 'パッシブ', debuff: 'デバフ', stat: '数値', core: '中央', link: '結び', knot: '三つ結び', lineage: '系統の強化', weapon: '武器', item: '道具' };
 
 /** 各ノードの中身と、開いているか（view：battle/skillTree.js の treeView。無ければ影＝まだいない子） */
 export function webNodeInfo(view, id, seed = '') {
@@ -214,5 +218,6 @@ export function webNodeInfo(view, id, seed = '') {
     out = { ...n, got: Boolean(item?.got), lost: Boolean(item?.lost), node: item, color: item?.color ?? view?.zoneColors?.[n.zone] ?? ZONES[n.zone].color, head: `${zoneName}${head}${extra}` };
   }
   out.icon = iconKindOf(n, out.node);
+  out.mark = out.node?.mark ?? null;   // 素質の 1 文字（2026-12-31。data/girlTalents.js）
   return out;
 }

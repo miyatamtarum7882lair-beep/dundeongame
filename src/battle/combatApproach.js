@@ -13,7 +13,7 @@ import { BLINK, RUSH, RUSH_FAR, dragSec, rushSec } from '../data/approach.js';
 /** 遅らせるもの（攻めの見た目と音）。記録・ログ・拘束の始まりなどの、しくみの知らせは、すぐ出す */
 export const LED = new Set(['fx', 'se', 'anim', 'skillFlash', 'skillName', 'skillLine', 'kissSound', 'charmStrike', 'charmGlimpse', 'flashbackStart', 'sealTag', 'syringe', 'statSqueeze', 'breathPuff', 'kick', 'kickWindup', 'hop', 'hitSquash', 'aca', 'duoPinch', 'ringStroke', 'screenKissMark', 'bindFormation', 'drainPulse']);
 const WET = new Set([DECO.PUDDLE, DECO.ONSEN, DECO.WATER, DECO.LAKE, DECO.POOLW, DECO.TUB, DECO.FOUNTAIN, DECO.SLIME]);
-const GREEN = new Set([DECO.GRASS, DECO.FLOWER, DECO.LEAF, DECO.PETALS, DECO.BLOOM]);
+const GREEN = new Set([DECO.GRASS, DECO.FLOWER, DECO.LEAF, DECO.PETALS, DECO.BLOOM, DECO.GROVE]);
 
 export const approachMethods = {
   /** 画面があって、体の動きを見せられるか */

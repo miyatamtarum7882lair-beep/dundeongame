@@ -2,14 +2,13 @@
 // Exploration のメソッド（2026-12-30。docs/safe-room.md）：ボス戦の前のセーフティルーム（星空の小島。地図は dungeon/havenMap.js）
 //   ボスのいるステージで、最後の階の手前の階段を使うと、まずここに着く。北の門（階段あつかい）を通ると、ボスの階が始まる。もどる道は無い
 //   階の数には入れない（run.floor は、手前の階のまま）。女の子はいない。援軍・長居の圧・追ってくる子も、ここでは止まる（this.haven）
-//   着くと、我慢がいっぱいまで戻り、限界も解ける。ボスの階の「息をととのえる」（bossGate.js の catchBreath）は、ここを通ったときは、もうしない
-//     （ここでエロ味方の誘いに乗って、我慢をほどかれたまま行くのも、選べるように）
-//   できること：レベルもどし薬・武器の棚・補充の箱（ぶつかる・クリック・E。用事は app/wire/haven.js）・行商ちゃんの店・エロ味方のくつろぎ（battle/combatSafeLounge.js）
+//   着くと、我慢と魔力がいっぱいまで戻り、限界も解ける。ボスの階の「息をととのえる」（bossGate.js の catchBreath）は、ここを通ったときは、もうしない
+//   できること：レベルもどし薬・武器の棚・補充の箱（ぶつかる・クリック・E。用事は app/wire/haven.js）・行商ちゃんの店
 //   run.haven：いまいる（控えにも入るので、「続きから」も、ここから）・run.havenDone：ここを通って着いた階
 import { havenOf } from '../../data/havens.js';
 import { stageDungeon, stageOf } from '../../data/stages.js';
 import { FloorMap } from '../floorMap.js';
-import { generateHavenMap, HAVEN_ROOM, HAVEN_SHOP } from '../havenMap.js';
+import { generateHavenMap, HAVEN_NAMES, HAVEN_SHOP } from '../havenMap.js';
 import { BASE_PROPS, EXTRA_PROPS } from '../baseMap.js';
 
 export const havenMethods = {
@@ -52,13 +51,13 @@ export const havenMethods = {
     this.hero = this.spawn({ kind: 'hero', speciesId: 'hero', name: '主人公', spriteId: 'hero', color: '#4da3ff' }, gen.start.x, gen.start.y);
     this.hero.setDir(0, -1);   // 門のほうを向く
     for (const p of gen.props) {
-      const u = this.spawn({ kind: 'prop', speciesId: p.kind, name: BASE_PROPS[p.kind]?.name ?? EXTRA_PROPS[p.kind]?.name ?? p.kind, spriteId: null, color: '#ffd36b' }, p.x, p.y);
+      const u = this.spawn({ kind: 'prop', speciesId: p.kind, name: HAVEN_NAMES[p.kind] ?? BASE_PROPS[p.kind]?.name ?? EXTRA_PROPS[p.kind]?.name ?? p.kind, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = { ...p, fx3d: true };   // 立体の絵（ui/baseFixtures3d.js）
       this.map.camp.fixtures.push(u.prop);
     }
     this.merchant = this.spawn({ kind: 'npc', speciesId: 'merchant', name: '行商ちゃん', spriteId: 'gyousyoumaid', color: '#ffd36b' }, HAVEN_SHOP.x, HAVEN_SHOP.y);
     this.clearHavenFloor(gen);
-    combat.havenFloorStart?.();   // 前の階から残っているものを片づけて、仲間とエロ味方を出す（battle/combatHaven.js）
+    combat.havenFloorStart?.();   // 前の階から残っているものを片づけて、仲間を出す（battle/combatHaven.js）
     this.buffer = null;
     this.busySec = 0;
     this.holdSec = 0;
@@ -79,17 +78,20 @@ export const havenMethods = {
     });
     this.floorStart = { x: gen.start.x, y: gen.start.y };
     this.stairsRevealed = true;
-    this.safeRoom = { ...HAVEN_ROOM };   // エロ味方が、くつろぐ所（battle/combatSafeLounge.js）
   },
 
-  /** 着いた：我慢を、いっぱいまで。限界も解ける。戻り値：戻した量 */
+  /**
+   * 着いた：我慢と魔力を、いっぱいまで。限界も解ける。戻り値：戻した量
+   *   魔力（2026-12-31）：ここは急かされず、待てば 1 ターンに 2 ずつ戻る。戻さないと、門の前で 100 ターンあまり待つのが、いちばん得になってしまう
+   */
   havenRest() {
     const hs = this.save.currentRun.hero;
     const limit = Boolean(this.save.currentRun.limit);
     if (limit) this.combat.exitLimit?.();
     const mp = Math.max(0, hs.maxMp - hs.mp);
     hs.mp += mp;
-    return { mp, limit };
+    const mana = this.combat.restoreMana?.(hs.maxMana) ?? 0;
+    return { mp, mana, limit };
   },
 
   /** 門を通った（descend から）：ボスの階へ。ここにいなければ、何もせず false */

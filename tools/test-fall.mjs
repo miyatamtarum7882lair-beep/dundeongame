@@ -35,12 +35,12 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   t.c.climaxDrainHit = () => {};
   for (let k = 0; k < 5; k++) {
     hs.mana = hs.maxMana;
-    const mana0 = hs.mana;
     t.c.climax.reset();
     t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
     hs.mp = 0;
+    const mana0 = hs.mana, want = Math.round(hs.maxMana * B.mana.climaxRate);   // 抱かれたときに、器のノードをこぼしていることがある。そのときの最大魔力で数える
     assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }), `${k + 1} 回目の絶頂`);
-    losses.push(mana0 - hs.mana);
+    losses.push([mana0 - hs.mana, want]);
     assert.equal(fallLevelOf(t.save.persistent), k, '絶頂では、上がらない');
     const need = CORRUPTION.pts[k + 1] - CORRUPTION.pts[k];
     t.save.persistent.runFallPts = CORRUPTION.pts[k];
@@ -52,8 +52,7 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
     assert.ok(!t.c.defeated, 'まだ倒れない');
     t.c.bound = null;
   }
-  assert.deepEqual(losses, Array(5).fill(Math.round(hs.maxMana * B.mana.climaxRate)), '堕ち度で魔力の減りは変わらない');
-  assert.equal(hs.mana, hs.maxMana - losses[0]);
+  for (const [lost, want] of losses) assert.equal(lost, want, '堕ち度で魔力の減りは変わらない');
   // あきらめて身を任せたときの絶頂だけは、ちょうど HP 0
   t.c.climax.reset();
   t.c.bound = null;

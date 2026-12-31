@@ -13,6 +13,7 @@ import { heroAttackUpMul, heroKeyBladeCrit, heroRegenMul, heroVialMul, heroOffer
 import { heroStartLevel } from '../src/battle/heroBonus.js';
 import { defenseOf } from '../src/battle/defense.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
+import { HERO_RINGS } from '../src/data/heroNodes.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const ZONES = ['charm', 'cruel', 'tease'];
@@ -28,9 +29,17 @@ const ZONES = ['charm', 'cruel', 'tease'];
   for (const n of L.nodes) assert.ok(heroNodeDef(n.id), `${n.id} の中身`);
   const v = heroWebView(createDefaultSave().persistent);
   for (const n of L.nodes) assert.ok(webNodeInfo(v, n.id, HERO_LAYOUT_SEED)?.node, `${n.id}：画面に出す中身`);
-  for (const z of ZONES) {
-    assert.ok(L.byId[`${z}V0`].ring > L.byId[`${z}X3`].ring);
+  for (const n of L.nodes.filter((n) => n.kind.startsWith('deep'))) assert.ok(n.ring >= 5, `${n.id} は外の輪（先に失う）`);
+  // 2026-12-31：中央に寄せない。どの輪も、となりとの間隔が、輪と輪の間の 1.4〜2.2 倍。中央から半分までに置くのは、全体の 3 割まで
+  for (let ring = 1; ring < HERO_RINGS.length; ring++) {
+    const row = L.nodes.filter((n) => n.ring === ring);
+    const gap = L.byId[HERO_RINGS[1][0]].r;
+    const side = (2 * Math.PI * row[0].r) / row.length;
+    assert.ok(side >= gap * 1.4 && side <= gap * 2.2, `${ring} の輪の間隔 ${(side / gap).toFixed(2)}`);
+    for (const z of ZONES) assert.ok(Math.abs(row.filter((n) => n.zone === z).length - row.length / 3) < 1, `${ring} の輪は、3 つの道が同じくらい`);
   }
+  const far = Math.max(...L.nodes.map((n) => n.r ?? 0));
+  assert.ok(L.nodes.filter((n) => n.r <= far / 2).length <= L.nodes.length * 0.3, '半分より内側に、3 割まで');
   // ノードどうしが重ならない（描いたときに見分けられる）
   for (let i = 0; i < L.nodes.length; i++) for (let j = i + 1; j < L.nodes.length; j++) {
     const a = L.nodes[i]; const b = L.nodes[j];
@@ -61,7 +70,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
   const p = save.persistent;
   p.baseUpgrades = {};
   const before = { atk: heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }), lvl: heroStartLevel(p, B), def: defenseOf(save, B), esc: heroEscapeInvulnTurns(save, B) };
-  p.baseUpgrades = { eliteHunt: 5, keyBlade: 1, regenUp: 4, vialUp: 4, skillOffer: 1, relicOffer: 1, patienceWard: 5, dreamDepth: 6, keyHeart: 1, escapeGrace: 1 };
+  p.baseUpgrades = { eliteHunt: 5, keyBlade: 1, regenUp: 4, vialUp: 4, skillOffer: 1, relicOffer: 1, dreamDepth: 6, keyHeart: 1, escapeGrace: 1 };
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }) - before.atk * (1 + V.eliteHunt * 5)) < 1e-9, '狩りの心得：エリートに');
   assert.equal(heroAttackUpMul(save, B, { hp: 5, maxHp: 10 }), 1, 'ふつうの子には効かない');

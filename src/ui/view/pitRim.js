@@ -19,3 +19,14 @@ export function rimRows(map, x, y) {
   while (mouth(map, x, y + n + 1)) n++;
   return n;
 }
+
+/**
+ * 低い床・水を切る所（段ではないマス）。掘った地下では、同じ列で南へ続く低い所（床・水・段）の、いちばん手前まで：地上（段のいちばん上）から見ると、その先は地面の下
+ *   2026-12-31：前は「南も低ければ切らない」で、北へ下りる口に立つと、足もとの床の上に、奥の地下の床が 1 枚はみ出していた
+ */
+export function lowRows(map, x, y) {
+  if (!inUnder(map, x, y)) return rimRows(map, x, y);
+  let n = 0;
+  while (y + n + 1 < map.h && (map.height?.[(y + n + 1) * map.w + x] < 0 || (stairAt(map, x, y + n + 1)?.bot ?? 0) < 0)) n++;
+  return n;
+}

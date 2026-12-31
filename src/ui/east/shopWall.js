@@ -3,6 +3,7 @@
 //   前は、店の中（板の間・畳）に面した壁も、外の壁（軒の瓦・格子窓・外の看板）のままで、中にいるのに、外に見えた
 //   絵は 1 マス 64 × 236（壁の高さぶん）を、種類ごとに 1 枚だけ
 import { DECO, TILE } from '../../dungeon/tiles.js';
+import { floorDeco } from '../arcade/fronts.js';
 import { art } from '../dungeonRealism.js';
 import { tileHash } from '../mapRealism.js';
 
@@ -81,6 +82,10 @@ function twice(im) {
  *   返り値 { s, w, e：中に面した辺・face(外の絵)・side(外の絵)：貼る絵（どちらも、壁の高さぶん） }
  */
 export function shopWall(map, x, y, terrain, west) {
+  if (terrain === 'arcade') {   // アーケード通り（2026-12-31）：絵は ui/arcade/fronts.js。ここでは、店の中に面した辺だけを知らせる
+    const at = (dx, dy) => floorDeco(map, x + dx, y + dy) === DECO.SHOPIN, s = at(0, 1), w = at(-1, 0), e = at(1, 0);
+    return s || w || e ? { s, w, e, face: (im) => im, side: (im) => im } : null;
+  }
   if (!SHOPS.has(terrain)) return null;
   const s = shopFloor(map, x, y + 1, terrain), w = shopFloor(map, x - 1, y, terrain), e = shopFloor(map, x + 1, y, terrain);
   if (!s && !w && !e) return null;

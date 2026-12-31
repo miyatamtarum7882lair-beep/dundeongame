@@ -33,7 +33,7 @@ function giveUpNow() {
 
 let pendingItemTurn = false;
 
-// ---- メニューの画面（ひとつずつ独立）：ステータス（ステージ中の M・姿見）・図鑑（本棚）・回想部屋（水晶）・雪辱の祭壇・設定（オルゴール・タイトル）----
+// ---- メニューの画面（ひとつずつ独立）：ステータス（ステージ中の M・姿見）・図鑑（本棚）・回想部屋（水晶）・織り直しの祭壇・設定（オルゴール・タイトル）----
 // ---- ステータス：マップを少しぼかして、その上に（ui/statusView.js）----
 let statusView = null;
 export function openStatus({ tab = null } = {}) {
@@ -61,7 +61,7 @@ export function openStatus({ tab = null } = {}) {
       return { atk: attackPower(save, B) * combat.eco.attackMul() * blade, mul: blade };
     },
     debuffs: () => collectDebuffs(save.persistent, B).filter((d) => !String(d.id).startsWith('mark:')),   // 負けの証は、別の欄に
-    giveUp: atBase() ? null : () => giveUpNow(),
+    giveUp: atBase() || exploration.haven ? null : () => giveUpNow(),   // セーフティルームには、身を任せる相手がいない
     toggleLog: () => { audio.playSE('uiTab'); floatLog.toggleHistory(); },
     toggleMap: () => {
       if (!mapReadable(exploration)) {

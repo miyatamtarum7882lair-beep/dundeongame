@@ -46,7 +46,7 @@ export function spillNodes(c, e, n) {
  *   谷間（cleavage）も、管をはさむ。レベルのオーブの側だけ、ふさぐ扱い（前からの決まりを、そのまま）
  */
 const BOTH = ['hipDrop', 'bustPress', 'pafu', 'thighPinch', 'scale', 'lift'];
-const ORB_HOLD = { level: ['cleavage', 'candy', ...BOTH], web: ['toePick', 'stocking', 'bosom', ...BOTH] };
+const ORB_HOLD = { level: ['cleavage', 'candy', ...BOTH], web: ['toePick', 'stocking', ...BOTH] };
 /** その状態が、オーブを押さえているか（ぱふぱふは、やめたあと、溶けこんだぶんが残っているだけなら、押さえていない） */
 const holding = (st) => Boolean(st) && st.active !== false;
 //   2026-12-21：組み合わせの「ふたりはさみ」は、管の演出を消したので、ふさがない

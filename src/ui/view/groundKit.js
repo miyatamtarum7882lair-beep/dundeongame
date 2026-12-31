@@ -35,15 +35,17 @@ export function shadeUnder(gf, map, x, y, T) {
 export function levelShade(g, map, x, y, T) {
   if (!hasLevels(map) || x < 0 || y < 0 || x >= map.w || y >= map.h) return;
   const i = y * map.w + x;
-  if (map.tiles[i] === TILE.WALL || stairAt(map, x, y)) return;
-  const lv = levelAt(map, x, y);
+  const st = stairAt(map, x, y);
+  if (map.tiles[i] === TILE.WALL || (st && !st.ladder)) return;
+  const lv = st ? st.bot : levelAt(map, x, y);   // 梯子の足もとにも、台の影（2026-12-31：そこだけ、明るい四角に抜けていた）
   g.save();
   g.globalCompositeOperation = 'multiply';   // 2026-12-03：乗算の影
   paintLevelShade(g, x * T, y * T, T, lv, (dx, dy) => {
     const nx = x + dx;
     const ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.tiles[ny * map.w + nx] === TILE.WALL) return null;
-    return standTop(map, nx, ny);
+    const nst = stairAt(map, nx, ny);
+    return nst?.ladder ? nst.bot : standTop(map, nx, ny);   // 梯子は、影を落とす台ではない（2026-12-31：梯子の左右と手前まで、暗くなっていた）
   });
   g.restore();
 }

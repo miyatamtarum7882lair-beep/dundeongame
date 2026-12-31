@@ -5,7 +5,7 @@
 //   ※ 屋敷ぜんたいのしくみ（おもてなし・お屋敷の決まり・メイドの巡回・主の鍵）は、あとで
 
 // 部屋の種類。id の並び（index + 1）は、地図の部屋の番号（kindMap）。0 は廊下
-//   floor：床の色 [a, b]（市松）・line：床の模様の色／label：部屋の名前（階の始めの知らせ・札）
+//   floor：床の色 [a, b]（市松）・line：床の模様の色／label：部屋の名前（階の始めの知らせ・札）／openAir：空の下の場所（その階は、始まりの場所も客室にしない）
 export const MANSION_ROOMS = [
   { id: 'hall', label: '玄関ホール', floor: ['#5a1f33', '#541c30'], line: '#c9a24a' },
   { id: 'guest', label: '客室', floor: ['#6a3350', '#64304b'], line: '#e7a8c8' },
@@ -13,8 +13,8 @@ export const MANSION_ROOMS = [
   { id: 'bath', label: '大浴場', floor: ['#5d7f96', '#58798f'], line: '#a9d2e6' },
   { id: 'lab', label: '魔女の研究室', floor: ['#2e2440', '#2a2139'], line: '#9b6bff' },
   { id: 'library', label: '書庫', floor: ['#4a3324', '#452f21'], line: '#6b4a32' },
-  { id: 'garden', label: '庭園', floor: null, line: null, grass: true },
-  { id: 'shrine', label: '狐の社', floor: ['#6b6256', '#655c51'], line: '#c23b3b' },
+  { id: 'garden', label: '庭園', floor: null, line: null, grass: true, openAir: true },
+  { id: 'shrine', label: '狐の社', floor: ['#6b6256', '#655c51'], line: '#c23b3b', openAir: true },
   // 2026-12-01（2 回目）：残りの 10 種類
   { id: 'portrait', label: '肖像画の回廊', floor: ['#4a2030', '#451d2d'], line: '#c9a24a' },
   { id: 'kitchen', label: '厨房', floor: ['#d9d2c8', '#cfc7bc'], line: '#8a8070', checker: true },
@@ -55,11 +55,12 @@ export const MANSION_WINGS = {
  */
 export const MANSION_FAVORITES = {
   // 2026-12-10：メイドさん（観察して記録する）・ねこみみメイド（つまみ食い）が屋敷の子に。ミルクのお姉さん・トレーナーは草原の子になったので、ゲストへ
-  hall: ['brattyMaid', 'wetMaid', 'skirtMaid', 'jitoMaid'], guest: ['secretarySucc', 'jitoMaid'], dining: ['wetMaid', 'brattyMaid', 'nekoMaid'],
+  // 2026-12-31：ご奉仕メイドちゃん（お出迎え・お食事・寝かしつけ）
+  hall: ['brattyMaid', 'wetMaid', 'skirtMaid', 'jitoMaid', 'maidAlly'], guest: ['secretarySucc', 'jitoMaid', 'maidAlly'], dining: ['wetMaid', 'brattyMaid', 'nekoMaid', 'maidAlly'],
   bath: ['wetMaid', 'hoseOnee'], lab: ['latexDoll', 'smugAngel', 'glassSaint'], library: ['secretarySucc', 'maskedNun', 'jitoMaid'],
   garden: ['peonyFox', 'veilDancer'], shrine: ['bustFox', 'peonyFox'], portrait: ['smugAngel', 'secretarySucc'],
   kitchen: ['brattyMaid', 'skirtMaid', 'nekoMaid'], laundry: ['skirtMaid', 'wetMaid', 'nekoMaid'], ballroom: ['veilDancer', 'peonyFox'],
-  music: ['veilDancer', 'smugAngel'], chapel: ['maskedNun'], punish: ['hoseOnee', 'brattyMaid'], dorm: ['brattyMaid', 'skirtMaid', 'wetMaid', 'nekoMaid'],
+  music: ['veilDancer', 'smugAngel'], chapel: ['maskedNun'], punish: ['hoseOnee', 'brattyMaid'], dorm: ['brattyMaid', 'skirtMaid', 'wetMaid', 'nekoMaid', 'maidAlly'],
   clock: ['latexDoll', 'secretarySucc', 'jitoMaid'], greenhouse: ['peonyFox']
 };
 export const MANSION_FAV_CHANCE = 0.5;
@@ -94,11 +95,12 @@ export const MANSION_GUESTS = {
 //   2026-12-04：ゲストとの組（屋敷の子 ＋ ステージ 1〜3 の子。data/girlCombos.js の後ろの 12 組）を足した
 export const MANSION_COMBOS = {
   // 2026-12-10 改革：屋敷の子が 1 人もいない組（ゲストどうし）は、その子たちのステージへ返した（docs/combo-reform.md）
-  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining', 'maidTraining'], guest: ['cradleFootrest', 'agelessLullaby', 'scoreSummon'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining', 'maidTraining', 'catMaids'],
+  // 2026-12-31：ご奉仕メイドちゃんの組（data/fourCombos.js の careShift・bothMine）
+  hall: ['wetThighCage', 'walkiesPaw', 'kittenTraining', 'maidTraining', 'careShift'], guest: ['cradleFootrest', 'agelessLullaby', 'scoreSummon', 'bothMine'], dorm: ['wetThighCage', 'stealUse', 'kittenTraining', 'maidTraining', 'catMaids', 'careShift'],
   bath: ['cradleFootrest', 'latherPafu', 'wetThighCage'],
   shrine: ['foxPair', 'foxWedding', 'bustContest', 'agelessLullaby'],
   lab: ['slimeBed', 'expFeast', 'dollhouse'],
-  library: ['scoreSummon', 'secretaryLog'],
+  library: ['scoreSummon', 'secretaryLog', 'careShift'],
   garden: ['walkiesPaw', 'peonyStage', 'bustContest'],
   greenhouse: ['thousandLullaby', 'agelessLullaby', 'peonyStage'],
   ballroom: ['puppetDance', 'peonyStage', 'veilFever', 'banquetDance'],
@@ -109,7 +111,7 @@ export const MANSION_COMBOS = {
   laundry: ['wetThighCage', 'stockingStomp', 'footTrio'],
   portrait: ['scoreSummon', 'scoredKisses'],
   clock: ['scoreSummon', 'judgeRecord', 'secretaryLog', 'dollhouse'],
-  dining: ['pleadDuet', 'catMaids', 'secretaryLog']
+  dining: ['pleadDuet', 'catMaids', 'secretaryLog', 'bothMine']
 };
 
 /**

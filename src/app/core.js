@@ -18,6 +18,8 @@ import { Exploration } from '../dungeon/exploration.js';
 import { DungeonView } from '../ui/dungeonView.js';
 import { setCompanionKegareOf } from '../ui/companionView.js';
 import { stageRoster } from '../data/stages.js';
+import { ENEMIES_BY_ID } from '../data/enemies.js';
+import { castlePlanIds } from '../battle/castleCall.js';
 import { initPortraitLoader } from '../ui/portraitLoader.js';
 import { HeartFx, loadHeartOverrides } from '../ui/heartFx.js';
 import { KissMarkLayer, loadKissmarkOverrides } from '../ui/kissmark.js';
@@ -63,7 +65,13 @@ setCompanionKegareOf((id) => save.persistent.companions?.[id]?.kegare ?? 0);   /
 //   前は、ここで全員分（257 枚・1.8GB）を読んで、そのまま持っていた
 const CAST_IDS = ['hero', 'gyousyoumaid', 'priest', 'mage', 'monk'];
 dungeonView.preload(CAST_IDS);
-export const stageGirlIds = () => (exploration.base || !save.currentRun.stageId ? [] : [...stageRoster(save.currentRun.stageId)]);
+export const stageGirlIds = () => {
+  const run = save.currentRun;
+  if (exploration.base || !run.stageId) return [];
+  const own = [...stageRoster(run.stageId, save.persistent)];
+  if (run.stageId !== 'brothel' || !run.castleCast) return own;
+  return [...new Set([...own.filter((id) => ENEMIES_BY_ID[id]?.boss), ...castlePlanIds(run.castleCast)])];   // 淫魔城：城の主と、この冒険で城に来ている子（battle/castleCall.js）
+};
 export const livingSprites = () => exploration.units.filter((u) => u.kind !== 'statue').map((u) => u.spriteId).filter(Boolean);   // 像は、立ち姿の絵だけ（ui/spriteActor.js の still）
 setSheetPins(() => [...CAST_IDS, ...stageGirlIds(), ...livingSprites()]);
 

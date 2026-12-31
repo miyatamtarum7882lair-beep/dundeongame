@@ -23,11 +23,12 @@ import { pick } from '../core/util.js';
 
 // 拠点で積み上げた強化を、吸い取ったときの台詞
 const UPGRADE_DRAIN_LINES = [
-  'その強さ、あなたが頑張って手に入れたんでしょ？ ……ふふ、わたしがもらってあげる♡',
-  '拠点で、こつこつ鍛えてたんだ？ ……それ、いただくね',
-  'ほら、ひとつ減った。せっかく積み上げたのにね♡',
-  'この力、あったかい……あなたの努力の味がする',
-  '取られてるのに、止めないんだ？ ふふ、ありがと♡'
+  'ずるいくらい強かったのにね？ ……その力、わたしがもらってあげる♡',
+  'ぜんぶ持ってるんでしょ？ ……じゃあ、ひとつ、いただくね',
+  'ほら、ひとつ減った。……勇者さま、だんだん、ふつうの人になってくね♡',
+  'この力、あったかい……体の奥まで、しみてくる♡',
+  '取られてるのに、止めないんだ？ ふふ、ありがと♡',
+  '拠点に帰れば戻るもんね？ ……それまでは、わたしの♡'
 ];
 
 export function ensureEconomy(p) {
@@ -165,7 +166,7 @@ export class Economy {
         const id = owned[Math.floor(Math.random() * owned.length)];
         this.p.consumables[id] -= 1;
         // 2026-11-27：盗まれた物は、それきり（取り返す・買い戻すクエストは削除）
-        c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name });
+        c.emit('log', 'itemStolen', { name: e.name, item: ITEMS[id].name, buy: this.itemFull(id) ? '' : '（行商ちゃんの店で買える）' });
         c.emit('se', { id: 'itemStolen', tx: e.tx, ty: e.ty, delay: 0.35 });   // 2026-12-11：前は無音
         c.fx({ type: 'callout', delay: 0.35, x: c.body(e).x, y: c.head(e).y - 30, text: pick([`${ITEMS[id].name}、もーらい♡`, `${ITEMS[id].name}、いただき♡`, `あ、${ITEMS[id].name}みっけ♡`, `${ITEMS[id].name}、借りてくね？`, `${ITEMS[id].name}、返してほしい？ ふふ`]), color: c.theme(e).main, size: 18 });
       }
@@ -182,18 +183,9 @@ export class Economy {
     if (!id || !c.closeHeroNode(id, { mode: 'absorb', by: e })) return null;
     const after = id.startsWith('s:') ? this.run.runSkills[id.slice(2)] ?? 0 : 0;
     const up = heroNodeDef(id);
-    const hero = c.exp.hero;
-    const hb = c.body(hero);
-    const hy = c.head(hero).y;
-    const th = c.theme(e);
-    // 演出：主人公の体から、淡い青の加護が抜け出て、その子の色に染まって吸い込まれる
-    c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 70, color: '#9fe3ff', width: 5, alpha: 0.9, life: 0.6 });
-    c.fx({ type: 'flow', delay: 0.2, from: { x: hb.x, y: hb.y - 10 }, to: c.head(e), shapes: ['star', 'heart', 'dot'], colors: ['#9fe3ff', '#ffffff', th.main], count: 28, size: [5, 10], life: 0.9, glow: true });
-    c.fx({ type: 'callout', delay: 0.1, x: hb.x, y: hy - 120, text: `「${up.name}」が、吸われていく……`, color: '#9fe3ff', size: 24, life: 2.0, rise: 12 });
-    c.fx({ type: 'burst', delay: 1.0, x: c.body(e).x, y: c.head(e).y, shapes: ['heart', 'star'], colors: [th.main, '#9fe3ff', '#ffffff'], count: 18, speed: [60, 160], size: [5, 9], life: 1.0, gravity: -40, glow: true });
     c.emit('se', { id: 'levelDown', gain: 0.9 });
     c.emit('se', { id: 'succubusSuck', delay: 0.2, tx: e.tx, ty: e.ty });
-    c.later(0.8, () => {
+    c.later(1.3, () => {
       if (c.exp.units.includes(e)) c.speak(e, pick(UPGRADE_DRAIN_LINES));
       c.gainDrainExperience(e, this.B.rpDrain.expPerLevel, { fromHero: false });
     });
@@ -252,6 +244,7 @@ export class Economy {
     if (c.defeated || c.climax?.isClimax?.()) return '今は使えない';
     const sealed = c.heroSealed?.({ items: true });
     if (sealed) return `${this.run.heroSeal?.label ?? '封印'}で使えない（あと ${sealed} ターン）`;
+    if (id === 'manaVial' && c.hs.mp >= c.hs.maxMp) return this.run.limit ? '限界ゲージは、まだ 0' : '我慢は満タン';
     if (id === 'dreamMap' && (!c.exp?.map || c.exp.map.dreamMap)) return 'この階の地図は開いている';
     if (id === 'levelHoney') {
       if (this.run.limit) return '限界中は使えない';
@@ -279,9 +272,11 @@ export class Economy {
       message = '体にまとわりつく誘惑が、すっと消えた';
     } else if (id === 'manaVial') {
       const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * E.manaVialRate * pamperHealMul(c) * heroVialMul(this.combat.save.persistent, this.B)));   // 深層「小瓶の心得」   // ひとりじめのお姉さんの依存
+      const before = c.limitOn?.() ? c.limitPct() : null;   // 限界中は、我慢ではなく、限界ゲージが下がる
       hs.mp += n;
-      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `我慢 +${n}`, style: 'heal' });
-      message = `我慢が ${n} 回復した`;
+      const down = before == null ? 0 : Math.max(1, Math.round(before - c.limitPct()));
+      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: down ? `限界ゲージ -${down}` : `我慢 +${n}`, style: 'heal' });
+      message = down ? `限界ゲージが ${down} 下がった` : `我慢が ${n} 回復した`;
     } else if (id === 'purityWater') {
       const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
@@ -413,8 +408,8 @@ export class Economy {
     const n = this.run.runSkills?.[s.id] ?? 0;
     const lvTag = s.max > 1 && n > 0 ? ` Lv${n}→${n + 1}` : '';
     const manaMul = manaCostMul(this.combat.save, this.B);
-    const diff = n > 0 ? skillLevelDiff(this.B, s.id, n, n + 1, manaMul).map((d) => `${d.label} ${d.before}→${d.after}`).join('・') : '';
-    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1, manaMul)}（この冒険だけ）${diff ? `。次のレベル：${diff}` : ''}`, icon: s.icon };
+    const diff = n > 0 ? skillLevelDiff(this.B, s.id, n, n + 1, manaMul, this.run.hero.maxMana).map((d) => `${d.label} ${d.before}→${d.after}`).join('・') : '';
+    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1, manaMul, this.run.hero.maxMana)}（この冒険だけ）${diff ? `。次のレベル：${diff}` : ''}`, icon: s.icon };
   }
 
   // ---- 行商ちゃん（味方。お金だけで、値上がりも無い）----
@@ -492,13 +487,14 @@ export class Economy {
   }
 
   /** 器を奪われたときと、拾い戻したときは、上限だけを動かす。 */
-  syncCapacity(keys, delay = 0.25) {
+  /** quiet：札と音を出さない（敗北の場面。2026-12-31） */
+  syncCapacity(keys, delay = 0.25, { quiet = false } = {}) {
     if (!keys.some((k) => k === 'maxMp' || k === 'maxMana' || k === 'dreamDepth')) return;
     const hero = this.run.hero;
     const { maxMp, maxMana } = hero;
     this.applyBaseStats({ refill: false });
     for (const [kind, loss] of [['maxMp', maxMp - hero.maxMp], ['maxMana', maxMana - hero.maxMana]]) {
-      if (loss > 0) this.combat.lossPopup?.(kind, loss, { delay });
+      if (loss > 0) this.combat.lossPopup?.(kind, loss, { delay, quiet });
     }
   }
 
@@ -517,9 +513,9 @@ export class Economy {
     hero.upMana = mana;
   }
 
-  rpForDefeat(floor, climaxes) {
+  rpForDefeat(floor, climaxes, mul = fallRpMul(this.p, this.B)) {
     const R = this.B.baseCamp.rpOnDefeat;
-    return Math.round((R.base + R.perFloor * Math.max(0, floor - 1) + R.perClimax * climaxes) * fallRpMul(this.p, this.B));
+    return Math.round((R.base + R.perFloor * Math.max(0, floor - 1) + R.perClimax * climaxes) * mul);
   }
 }
 

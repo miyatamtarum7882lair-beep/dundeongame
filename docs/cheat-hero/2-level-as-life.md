@@ -32,7 +32,7 @@
 
 **`maxHp` は、女の子・仲間の HP でもある。まとめて置きかえない。** 主人公の分だけを外す。
 
-- 戦闘：`src/battle/climax/flow.js`（`fallClimaxHpLoss`・`rareEndureLoss`・余韻の回復）・`combat.js`（僧侶の回復・ターンごとの回復）・`economy.js`（`applyBaseStats`）・`expDrain.js`・`enemy/stageHits.js`・`combatHero.js`（レベルアップ）・`combatGiveUp.js`・`combatHunt.js`・`combatLewdAllyTech.js`・`combatFloor.js`・`girls/bustOnee.js`・`girls/thighBunny.js`・`girls/summon/index.js`
+- 戦闘：`src/battle/climax/flow.js`（`fallClimaxHpLoss`・`rareEndureLoss`・余韻の回復）・`combat.js`（僧侶の回復・ターンごとの回復）・`economy.js`（`applyBaseStats`）・`expDrain.js`・`enemy/stageHits.js`・`combatHero.js`（レベルアップ）・`combatGiveUp.js`・`combatHunt.js`・`combatFloor.js`・`girls/bustOnee.js`・`girls/thighBunny.js`・`girls/summon/index.js`
 - 画面：`src/ui/heroStatus.js`・`src/ui/hud/heroBars.js`・`src/ui/hudBarFx.js`
 - ほか：`src/dungeon/explore/haven.js`・`src/app/camp.js`・`src/app/loop.js`・`src/app/recollection.js`・`src/core/debugTools.js`
 - 道具：`tools/simulate.mjs`・`tools/sim/watch.mjs`（主人公の HP の見張りを、魔力の見張りに）
@@ -52,7 +52,7 @@ HP に効いていたものの行き先
 
 - 冒険の始めは、いつも Lv9999。`B.heroDream`（1000 から始まり、1 段 +100）と、強化「勇者の力の解放」（`heroPower`・90 段）は使わない。`src/battle/heroBonus.js` の `heroStartLevel` が、`B.battle.heroLevelMax` を返すだけになる。
 - 「勇者の力の解放」の段を吸うしくみ（`src/battle/economy.js` の `heroPowerDrained`）も外す。始めのレベルの上限は下がらない。
-- 吸われたまま持ち帰るしくみ（`heroReturnLevel`・`heroCarryLevel`）と、僧侶ちゃん・レベルもどし薬は残す（利用者の決定：拠点で、ただで 9999 に戻せる。仕事 4 で、ノードもいっしょに戻るようにする）。
+- 吸われたまま持ち帰るしくみ（`heroReturnLevel`・`heroCarryLevel`）と、僧侶ちゃん・ちからもどし薬（はじめの名前は「レベルもどし薬」）は残す（利用者の決定：拠点で、ただで 9999 に戻せる。仕事 4 で、ノードもいっしょに戻るようにする）。
 - 倒して上がる経験値は残す。吸われたあとの取り返しになる。Lv9999 のときは何も起きないので、数字も出さない。
 - 吸われる量の数は、いまのまま。Lv9999 の必要経験値の合計は約 20 億で、画面の数字が長くなる。省いた書き方があるかを、管のまわり・結果・図鑑で確かめる。
 - レベルが体力なので、レベルの表示をいちばん目立たせる。残りの割合が分かる輪か帯を、レベルのオーブの目盛りに出す（`src/ui/levelHud.js`）。

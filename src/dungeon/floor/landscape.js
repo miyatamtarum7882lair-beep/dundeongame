@@ -12,6 +12,7 @@ import { centerOf } from '../gridMath.js';
 import { CASTLE_MAPS } from '../../data/castleMaps.js';
 import { CASTLE_WINGS } from '../../data/castleRooms.js';
 import { TILE, DECO } from '../tiles.js';
+import { OWN_TERRAINS } from '../terrains/index.js';
 
 /** 決まった作りの地形：街区・ボスの庭・森・野原・川辺・大広間 */
 export function buildLandscape(F) {
@@ -25,7 +26,13 @@ export function buildLandscape(F) {
   const district = D.layout === 'district';
   const meadow = D.layout === 'meadow' || district;   // 繁華街も、部屋と通路の作りは使わない
   let dist0 = null;
-  if (district) {
+  // 形を自分で決める地形（2026-12-31。dungeon/terrains/）：地下水路・光るきのこの洞・風車の丘・苔むした遺跡
+  const own = !district && TT && OWN_TERRAINS[terrain] ? OWN_TERRAINS[terrain]({ w, h, tiles, deco, rnd, ri, T: TT }) : null;
+  if (own) {
+    rooms.push(...own.rooms);
+    bridges.push(...own.bridges);
+    F.shut = new Set((own.posts ?? []).map((p) => p.y * w + p.x));   // 床の上に立つ、入れない置き物のマス（低い壁・柵・風車）。柱の入れ物で持つ（dungeon/columns.js）
+  } else if (district) {
     dist0 = buildDistrictTerrain(terrain, { w, h, tiles, deco, rnd, ri, T: (terrain === (SC.lastTerrain ?? 'casino') ? SC.lastFloor ?? SC.casino : SC.terrains?.[terrain]) ?? {}, layout: opts.casinoLayout ?? null });
     rooms.push(...dist0.rooms);
   } else if (terrain === 'boss' && SC.bossMap?.kind === 'atrium') {
@@ -59,7 +66,7 @@ export function buildLandscape(F) {
       for (let x = room.x; x < room.x + room.w; x++) carve(x, y);
     }
   }
-  Object.assign(F, { rooms, deadEnds, bridges, bossGarden, district, meadow, dist0 });
+  Object.assign(F, { rooms, deadEnds, bridges, bossGarden, district, meadow, dist0, own });
 }
 
 /** 淫魔城：大階段の吹き抜けと、棟の間取り（上の階は、下の階の間取りを写す） */
@@ -90,8 +97,8 @@ export function planCastleFloor(F) {
 
 /** 部屋をばらまく（大広間 → ふつうの部屋） */
 export function placeRooms(F) {
-  const { bossGarden, meadow, castleBase, castleGrid, TC, ri, D, rooms, w, h, carve, rnd, hallBlockers } = F;
-  const fixedMap = (Boolean(bossGarden) && !meadow) || Boolean(castleBase) || Boolean(castleGrid);   // 決まった形の階（吹き抜けの大広間・淫魔城の上の階）：部屋も通路も足さない
+  const { bossGarden, meadow, castleBase, castleGrid, TC, ri, D, rooms, w, h, carve, rnd, hallBlockers, own } = F;
+  const fixedMap = (Boolean(bossGarden) && !meadow) || Boolean(castleBase) || Boolean(castleGrid) || Boolean(own);   // 決まった形の階（吹き抜けの大広間・淫魔城の上の階）：部屋も通路も足さない
   const halls = TC.layout === 'hall' || meadow || fixedMap ? 0 : ri(D.halls.min, D.halls.max);
   for (let i = 0; i < D.rooms.attempts && rooms.filter((r) => r.hall).length < halls; i++) {
     const rw = ri(D.halls.minW, D.halls.maxW);

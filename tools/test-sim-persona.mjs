@@ -14,16 +14,16 @@ import { summary } from './sim/tally.mjs';
 import { CLIMAX_KINDS } from '../src/data/climaxKinds.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'persona-'));
-const run = (persona) => new Promise((ok, no) => {
-  const file = path.join(dir, `${persona}.json`);
-  execFile(process.execPath, ['tools/simulate.mjs', '--stage', 'meadow', '--persona', persona, '--runs', '1', '--seed', '6', '--minutes', '4', '--skills', '--json', file], (err, out, serr) => {
+const run = (persona, seed = 6) => new Promise((ok, no) => {
+  const file = path.join(dir, `${persona}-${seed}.json`);
+  execFile(process.execPath, ['tools/simulate.mjs', '--stage', 'meadow', '--persona', persona, '--runs', '1', '--seed', String(seed), '--minutes', '4', '--skills', '--json', file], (err, out, serr) => {
     if (err) return no(new Error(`${persona}：${serr.slice(0, 800)}`));
     ok(JSON.parse(fs.readFileSync(file, 'utf8')));
   });
 });
 try {
   const ids = Object.keys(PERSONAS);
-  const got = await Promise.all(ids.map(run));
+  const [more, ...got] = await Promise.all([Promise.all([7, 8, 9].map((s) => run('seek', s))), ...ids.map((id) => run(id))]);
   const by = Object.fromEntries(ids.map((id, i) => [id, got[i]]));
   for (const id of ids) {
     const [r] = by[id];
@@ -38,7 +38,9 @@ try {
     assert.equal(Object.values(s.kinds).reduce((a, b) => a + b, 0), s.climaxes);
   }
   assert.ok(by.resist[0].offers.every((o) => o.answer === 'resist' || o.answer === 'refuse'), '断る人は、乗らない');
-  assert.ok(by.seek[0].offers.some((o) => o.kind === 'yield') && by.seek[0].offers.every((o) => o.answer !== 'resist'), '負けに行く人は、誘いを断らない');
+  const seek = [by.seek, ...more].flatMap((r) => r[0].offers);   // 身を任せる機会が来るかは、階の作りしだい。種を変えて 4 回分で見る
+  assert.ok(seek.some((o) => o.kind === 'yield'), '負けに行く人は、身を任せる');
+  assert.ok(seek.every((o) => o.answer !== 'resist'), '負けに行く人は、誘いを断らない');
   assert.ok(!/combat\.on\('soloScene'/.test(fs.readFileSync('tools/sim/tally.mjs', 'utf8')), 'soloScene は聞かない');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 console.log('test-sim-persona: ok');

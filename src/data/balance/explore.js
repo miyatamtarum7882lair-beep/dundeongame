@@ -42,7 +42,7 @@ export const EXPLORE = {
       flowers: { patches: { min: 3, max: 5 }, rMin: 1, rMax: 3, mpHeal: 0.03, density: 10, lureRange: 7, lureChance: 0.35 },
       // 地形（2026-11-21。dungeon/meadowTerrains.js・docs/stage2/design.md 10 章）：階ごとに、重み weight のくじで選ぶ
       //   grass：草むらの数（null なら無し）／flowers：花畑の数／deadEnds：行き止まりの数と長さ／dungeon：その地形だけの地形・視界の上書き
-      terrainChoices: 2,   // 階段を降りるとき、地形の候補をいくつ見せるか（4 つから、くじで。どちらかを選ぶ）
+      terrainChoices: 2,   // 階段を降りるとき、地形の候補をいくつ見せるか（6 つから、くじで。どちらかを選ぶ）
       terrains: {
         //   icon / color：階段を降りるときの、地形を選ぶ札
         meadow: { weight: 1, label: '草原', icon: '☘', color: '#8fd06a', desc: '見通しがいい',
@@ -62,13 +62,21 @@ export const EXPLORE = {
           desc: '見通しがいい。甘い香りで、少しずつ濃くなる',
           grass: null, flowers: { min: 32, max: 38, rMin: 2, rMax: 4 }, hedges: { perRoom: [1, 2], len: [3, 6] },
           flowerStep: { mpHeal: 0.008, density: 3, lureChance: 0.08 },
-          dungeon: { clearings: { min: 6, max: 8, rMin: 6, rMax: 9, attempts: 260, margin: 3 }, treeScatter: 0, aggroRange: 13 } }
+          dungeon: { clearings: { min: 6, max: 8, rMin: 6, rMax: 9, attempts: 260, margin: 3 }, treeScatter: 0, aggroRange: 13 } },
+        // 風車の丘（2026-12-31。dungeon/terrains/windmill.js）：石垣で段々の丘と麦畑。hills：丘の数・いちばん高い丘の段数・風車・麦畑（いまの草むらと同じしくみ）
+        windmill: { weight: 1, label: '風車の丘', icon: '✢', color: '#f0cf6a', desc: '高い所から、遠くまで見える',
+          grass: null, flowers: { min: 1, max: 2 }, hills: { n: [3, 4], tiers: 3, mills: [1, 2], fields: [4, 6], fieldW: [5, 9], fieldH: [3, 5] },
+          dungeon: { width: 62, height: 44 } },
+        // 苔むした遺跡（2026-12-31。dungeon/terrains/ruins.js）：lot：区画のいちばん小さい大きさ・doors：建物の入口・inner：中を分ける割合・tall：すみに高く残る割合・breach：崩れた切れ目
+        ruins: { weight: 1, label: '苔むした遺跡', icon: '∏', color: '#bcd0a0', desc: '低い壁ごしに見えるが、回り道がいる',
+          grass: null, flowers: { min: 1, max: 2 }, ruins: { lot: [9, 8], doors: [1, 2], inner: 0.7, tall: 0.45, breach: 0.05, groves: [2, 3] },
+          dungeon: { width: 58, height: 42 } }
       },
       // 最後の階：決まった形のボスの庭園（meadowTerrains.js の BOSS_GARDEN）。ふつうの子・援軍・冒険者・行商・罠は出ない
       bossMap: { label: '姫の庭園', desc: 'おひめさまの玉座へ続く、花の庭園',
         dungeon: { width: 46, height: 32, fovRadius: 10, reinforce: { everyTurns: 99999, maxEnemies: 0, minPathDist: 10 } } }
     },
-    // ステージ 1：桃色の地下迷宮（2026-11-23。dungeon/dungeonTerrains.js・docs/stage1/design.md 1 章）。地形のくじ（階段で 4 つから 2 つ選ぶ）
+    // ステージ 1：桃色の地下迷宮（2026-11-23。dungeon/dungeonTerrains.js・docs/stage1/design.md 1 章）。地形のくじ（階段で 6 つから 2 つ選ぶ）
     dungeon: {
       // 2026-12-28：はじめのステージなのに、いちばん抜けにくかった（断る人で 6%）ので、人数・待ち伏せ・声を聞きつけて来る子を減らした（前は balance.dungeon の値のまま：3〜4 人・待ち伏せ 3〜5 人・援軍 68 ターンごと 7 人まで・声 25%）
       dungeon: {
@@ -91,7 +99,17 @@ export const EXPLORE = {
           bath: { minW: 9, minH: 7, steamR: 2, leak: 0.5 } },
         // 書庫：部屋に本棚の列。fallenChance：倒れた本棚で、端の通路がふさがる
         library: { weight: 1, label: '崩れた書庫', icon: '▤', color: '#e8c48a', desc: '本棚で、見通しが悪い',
-          library: { minW: 6, minH: 6, fallenChance: 0.5, books: 0.12 }, dungeon: { rooms: { min: 8, max: 11, attempts: 160, minSize: 6, maxSize: 9 } } }
+          library: { minW: 6, minH: 6, fallenChance: 0.5, books: 0.12 }, dungeon: { rooms: { min: 8, max: 11, attempts: 160, minSize: 6, maxSize: 9 } } },
+        // 地下水路（2026-12-31。dungeon/terrains/aqueduct.js）：rows・cols：東西・南北の水路の数／width・bank：水と水ぎわの幅／jog：横へずれる割合／inlet：壁の口から水が落ちる割合／pool：小島のある広い水面の半分
+        //   rooms：小部屋（reach：通路までの長さ・through：反対がわへも抜ける割合）／span：橋の長さの上限／extra：あとから足す橋／detour：この歩数より遠回りなら、橋を足す／see：水ぎわで見える広さ +マス／light：橋に光がさす割合
+        aqueduct: { weight: 1, label: '地下水路', icon: '≋', color: '#7fe0d0', desc: '向こう岸は見えるが、橋は少ない',
+          canal: { rows: [2, 3], cols: [1, 2], width: [2, 3], bank: [1, 2], jog: 0.6, inlet: 0.8, pool: { halfW: [5, 6], halfH: [3, 4] },
+            rooms: { n: [8, 11], w: [5, 9], h: [4, 6], attempts: 700, reach: 7, through: 0.45 }, span: 4, extra: [4, 6], detour: 20, see: 4, light: 0.7 },
+          dungeon: { roomLit: false } },
+        // 光るきのこの洞（2026-12-31。dungeon/terrains/fungus.js）：n・r：丸い洞の数と半径／wide：抜け道が幅 2 になる割合／shortcut：近道の本数／nooks：小さなくぼみ／pools：地底の泉／glow：灯りの見える遠さ・広さ
+        fungus: { weight: 1, label: '光るきのこの洞', icon: '☂', color: '#8ef0b4', desc: '抜け道は細く、きのこのまわりだけ明るい',
+          cave: { n: [9, 12], r: [3.2, 5.6], gap: 3, wide: 0.55, shortcut: [2, 4], nooks: [4, 6], pools: [1, 3], glow: { see: 14, r: 3 } },
+          dungeon: { fovRadius: 6, roomLit: false } }
       },
       // 最後の階：吹き抜けの大広間（dungeonTerrains.js の buildAtrium。docs/stage1/design.md 2 章）。ボスはいない。援軍・冒険者・行商・罠も無し
       //   perch：2 階の回廊に置く、遠くの技を持つ子の数（上から撃つだけで、降りてこない。主人公が上がってくると、ふつうに戦う）／ground：1 階の子の数
@@ -162,7 +180,19 @@ export const EXPLORE = {
           desc: 'がれきの壁は、2 回叩くと壊れる。音で気づかれる',
           slum: { plotW: 7, plotH: 6, emptyPlot: 0.08, junk: [18, 26], rubble: [12, 18] },
           rubble: { hits: 2, noise: 9 },
-          dungeon: { fovRadius: 8 } }
+          dungeon: { fovRadius: 8 } },
+        // アーケード通り（2026-12-31）：明るい大通りは、遠くまで見える（遠くからも見つかる）。店の中を抜けて、暗い裏道へ
+        //   depth 店の奥行き・shopW 間口・open 開いている店の割合・gap 路地の割合・corner 大通りへの口・gacha わきに並ぶ機械のまとまり
+        arcade: { weight: 1, label: 'アーケード通り', icon: '🛍', color: '#ffc58a',
+          desc: '遠くから見つかるが、店の中を抜ければ、隠れて進める',
+          arcade: { depth: [3, 5], shopW: [5, 8], open: 0.62, gap: 0.12, corner: 0.5, gacha: [6, 9] },
+          dungeon: { aggroRange: 13, width: 66, fovRadius: 10 } },
+        // 屋上のネオン（2026-12-31）：谷間の向こうまで見えるが、屋上から屋上へ渡れる所は少ない
+        //   avenue まん中の大通りの谷のはば・gap 屋上のあいだの谷のはば・four 1 列に 4 棟建つ割合・notch 角の欠けた屋上の割合・loops 回り道の渡り板
+        rooftop: { weight: 1, label: '屋上のネオン', icon: '🌃', color: '#8fb0ff',
+          desc: '遠くまで見えるが、屋上をつなぐ渡り板は少ない',
+          rooftop: { avenue: [6, 7], gap: [3, 4], four: 0.3, notch: 0.5, loops: [3, 5] },
+          dungeon: { aggroRange: 12, width: 66, fovRadius: 11 } }
       },
       // 出口の条件（階ごとのくじ。札に書く）。どれでも nightTurns ターン（無ければ night.turns）で夜になる（敵のレベル +levelAdd・援軍が早い）
       //   night：夜になるまで出口が無い／key：鍵を持つ子を倒すと出口が開く（夜になると、その子が自分から来る）／lamp：出口は、はじめから見えている（遠い）
@@ -377,7 +407,17 @@ export const EXPLORE = {
         lakeside: { weight: 1, label: '湖畔の浜', icon: '≈', color: '#8fd8ff',
           desc: '見通しがいい。桟橋は行き止まり',
           lakeside: { lake: 0.36, piers: 3, parasols: [6, 9] },
-          dungeon: { width: 66, height: 44, fovRadius: 12 } }
+          dungeon: { width: 66, height: 44, fovRadius: 12 } },
+        // 竹林の小道（2026-12-31。dungeon/bambooTerrain.js）：竹の林のあいだを、曲がりくねった石畳。明かりが付くのは、庵の中だけ
+        bamboo: { weight: 1, label: '竹林の小道', icon: '🎋', color: '#a8dc94',
+          desc: '竹で先が見えないが、庵の中は明るい',
+          bamboo: { loops: [3, 4], huts: [2, 3], verge: 0.12, basins: [3, 4], lanterns: [10, 13], clumps: [5, 8], fences: [4, 6] },
+          dungeon: { width: 66, height: 42, fovRadius: 7 } },
+        // 縁日の参道（2026-12-31。dungeon/festivalTerrain.js）：石段を 2 回のぼる、まっすぐな参道。両わきに屋台。裏は暗い杉の林
+        festival: { weight: 1, label: '縁日の参道', icon: '🏮', color: '#ffb066',
+          desc: '明るい参道のわきに、屋台の裏を抜ける暗い道がある',
+          festival: { court: [10, 11], courtW: [11, 13], lanterns: [5, 7] },
+          dungeon: { width: 60, height: 46, fovRadius: 8 } }
       },
       // 最後の階：楼閣の庭（ボスの階。ボスは、これから作る新しい子）
       lastTerrain: 'pavilion',
@@ -476,10 +516,13 @@ export const EXPLORE = {
       },
       // 岸の子の花（battle/combatShoreBloom.js）。蜜室の数値（girlDomain）のうち、このステージだけ変えるもの
       bloom: {
-        stay: 10,                 // 主人公が、その子の島にいて、花のまん中からこのマス数までにいるあいだは、咲いたまま待つ（つぼみが浮かぶのは、花の咲く 9×9 マスに入ってから）
-        wait: 4,                  // 向こう岸へ渡る・遠くへ行くと、このターンで閉じる
+        near: 6,                  // 花のまん中からこのマス数まで来ると、花びらの道を渡す（その子の島にいるときだけ）
+        mid: 2,                   // 道の上で、花のまん中からこのマス数までに来ると、つぼみ（次の番に、まだここにいれば咲く）
+        fold: 2,                  // 花から出て、このターンで、花は閉じる（道だけに戻る）
+        stay: 10,                 // 主人公が、その子の島の、花のまん中からこのマス数までにいるあいだは、道は沈まない
+        wait: 4,                  // 向こう岸へ渡る・遠くへ行くと、このターンで道が沈む
         rest: 2,                  // 次の花が咲くまでの休み（ふだんの蜜室は 8）
-        again: 6                  // つぼみを叩かれた・花の外へ押し出された子が、もう一度咲かせるまで
+        again: 6                  // つぼみを叩かれた・花が閉じた子が、もう一度咲かせるまで（そのあいだは、道をそのまま渡れる）
       },
       // 組み合わせ「重ね看板」（battle/combatLagoonDuo.js・docs/new-girls-3/combos.md）。どれも仮
       duet: {
@@ -492,21 +535,21 @@ export const EXPLORE = {
       randomTerrains: true,
       terrains: {
         // 睡蓮の庭：丸い芝の島と、人が乗れる大きな葉の道。南から北へ
-        //   どの区画も、南から北へ、石段で上がっていく（舟の宿だけ平ら）。高さ：島 1 つの石段 3 行・岸 4 行ずつが入る広さ
+        //   どの区画も、南から北へ、石段で上がっていく（舟の宿だけ平ら）。高さ：島 1 つの石段 3 行・岸 4 行ずつと、まん中の 2 つの島の広場 9 行が入る広さ
         lilyGarden: { weight: 1, label: '睡蓮の庭', icon: '✿', color: '#ffc4e4', desc: '大きな葉を渡って、上の庭へ',
-          dungeon: { width: 37, height: 62 } },
+          dungeon: { width: 37, height: 72 } },
         // 水上の市場：小さな島と橋が多い
         floatMarket: { weight: 1, label: '水上の市場', icon: '⛵', color: '#ffd79a', desc: '小さな島と、橋の多い市場',
-          dungeon: { width: 36, height: 62 } },
+          dungeon: { width: 36, height: 72 } },
         // 運河の家並み：坂の町。まっすぐな水路。家の中も通れる
         canalRow: { weight: 1, label: '運河の家並み', icon: '⌂', color: '#ffb9c8', desc: '坂の町。家の中を、通り抜けられる',
-          dungeon: { width: 40, height: 62 } },
+          dungeon: { width: 40, height: 71 } },
         // 噴水の宮：白い石畳の広場と、滝にはさまれた大階段
         fountainCourt: { weight: 1, label: '噴水の宮', icon: '⛲', color: '#b9d8ff', desc: '滝と噴水の、白い大階段',
-          dungeon: { width: 48, height: 62 } },
+          dungeon: { width: 48, height: 72 } },
         // 硝子の温室：ガラスの壁に囲まれた、細い水路と、段々の花壇
         glassHouse: { weight: 1, label: '硝子の温室', icon: '❀', color: '#bdf0cc', desc: '橋は、右のはしか左のはしに 1 本ずつ',
-          dungeon: { width: 35, height: 58 } },
+          dungeon: { width: 35, height: 70 } },
         // 舟の宿：舟から舟へ、板を渡る
         boatInn: { weight: 1, label: '舟の宿', icon: '☾', color: '#e0c2ff', desc: 'つながれた舟から舟へ、板を渡る',
           dungeon: { width: 58, height: 36 } }
@@ -514,7 +557,7 @@ export const EXPLORE = {
       // 最後の階：月の水殿。ボスは、まだいない（御殿の門に着けば抜けられる）
       lastTerrain: 'moonPalace',
       lastFloor: { label: '月の水殿', desc: '池を上がった先に、御殿の門',
-        dungeon: { width: 37, height: 61, fovRadius: 13, enemiesPerFloor: { min: 4, max: 5, perFloor: 0 } } },
+        dungeon: { width: 37, height: 63, fovRadius: 13, enemiesPerFloor: { min: 4, max: 5, perFloor: 0 } } },
       equipChance: 0.4
     }
   },

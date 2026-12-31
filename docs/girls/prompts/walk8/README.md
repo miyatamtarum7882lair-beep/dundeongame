@@ -161,10 +161,10 @@
 - [ヒップドロップの保健の先生（hipDropNurse）](hipDropNurse.md)：4 枚（髪型 2 つ）
 - [谷間の魔女（cleavageWitch）](cleavageWitch.md)：4 枚（髪型 2 つ）
 - [キスマークの応援団長（kissmarkCheer）](kissmarkCheer.md)：4 枚（髪型 2 つ）
-- [舐めあげの購買部（lickClerk）](lickClerk.md)：4 枚（髪型 2 つ）
+- [食いしんぼうの購買部（lickClerk）](lickClerk.md)：4 枚（髪型 2 つ）
 - [飴玉うさぎの飼育委員（candyBunny）](candyBunny.md)：4 枚（髪型 2 つ）
 - [胸の天秤の生徒会長（bustPresident）](bustPresident.md)：4 枚（髪型 2 つ）
-- [ファンサの軽音部アイドル（fanserviceIdol）](fanserviceIdol.md)：4 枚（髪型 2 つ）
+- [あざとい軽音部アイドル（fanserviceIdol）](fanserviceIdol.md)：4 枚（髪型 2 つ）
 - [のしかかりの化学部長（pressChemist）](pressChemist.md)：4 枚（髪型 2 つ）
 - [ぱふぱふのメイド喫茶（pafuMaid）](pafuMaid.md)：4 枚（髪型 2 つ）
 - [足指の新体操部（toeGymnast）](toeGymnast.md)：4 枚（髪型 2 つ）
@@ -172,9 +172,9 @@
 - [太ももの古文教師（thighSensei）](thighSensei.md)：4 枚（髪型 2 つ）
 - [心音の図書委員（heartbeatLibrarian）](heartbeatLibrarian.md)：4 枚（髪型 2 つ）
 - [ほぐし蹴りの水泳部（kneadKickSwimmer）](kneadKickSwimmer.md)：4 枚（髪型 2 つ）
-- [糸引きの数学教師（stringSensei）](stringSensei.md)：4 枚（髪型 2 つ）
+- [カウベルの数学教師（stringSensei）](stringSensei.md)：4 枚（髪型 2 つ）
 - [でこぴんの陸上部（flickRunner）](flickRunner.md)：4 枚（髪型 2 つ）
-- [懐であたためる狐巫女（bosomMiko）](bosomMiko.md)：4 枚（髪型 2 つ）
+- [お祓いの狐巫女（bosomMiko）](bosomMiko.md)：4 枚（髪型 2 つ）
 - [太もも挟みの冒険部（thighClampAdventurer）](thighClampAdventurer.md)：4 枚（髪型 2 つ）
 - [リフティングの臨海ギャル（liftGal）](liftGal.md)：4 枚（髪型 2 つ）
 - [南京錠の地雷メイド（padlockMaid）](padlockMaid.md)：4 枚（髪型 2 つ）

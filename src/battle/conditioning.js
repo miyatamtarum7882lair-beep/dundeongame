@@ -253,7 +253,7 @@ export class HeroConditions {
     const cr = this.getSave().currentRun;
     for (const [key, def] of Object.entries(GIRL_METERS)) {
       const n = cr.girlMeters?.[key] ?? 0;
-      if (def.show ? def.show(n, cr) : n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), ratio: Math.min(1, (def.invert ? def.max - n : n) / def.max), color: def.color, desc: def.desc });   // show：0 でも出す（審判のカウント）。invert：減るほどゲージが満ちる
+      if (def.show ? def.show(n, cr) : n > 0) rows.push({ id: `girl:${key}`, kind: 'state', label: def.label, glyph: def.glyph, detail: def.detail(n, cr), short: def.short?.(n, cr), ratio: Math.min(1, (def.invert ? def.max - n : n) / def.max), color: def.color, desc: def.desc });   // show：0 でも出す（審判のカウント）。invert：減るほどゲージが満ちる
     }
     for (const [id, def] of Object.entries(CONDITIONS)) {
       const v = this.value(id);

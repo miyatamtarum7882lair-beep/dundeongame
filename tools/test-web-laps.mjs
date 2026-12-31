@@ -5,7 +5,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave, SAVE_VERSION } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { SKILL_TREES, lapReward } from '../src/data/skillTrees.js';
-import { addTreePoints, treeLap, lapsDone, treeEffects, treeMul, webOpenCount, webCfg, treeView, lapStart, treeFlag } from '../src/battle/skillTree.js';
+import { addTreePoints, treeLap, lapsDone, treeEffects, treeMul, webOpenCount, webCfg, treeView, lapStart, treeFlag, stackMul, webPickMul, webSkillMul } from '../src/battle/skillTree.js';
 import { migrate } from '../src/core/storage.js';
 
 const L = B.skillTree.laps;
@@ -60,6 +60,22 @@ assert.equal(lapStart(3, B), ONE + ONE * L.needMul[1]);
   assert.equal(webCfg(q, 'backBunny', B).back.warnSec, 0.8, '振り向く時間は 0.8 秒より短くならない');
 }
 
+// ---- 2026-12-31：周の上乗せは、足し合わせる（前は掛け合わせていて、10 周で最大 978 倍。よく育った子ほど、速く育った） ----
+{
+  const all1 = () => true;
+  assert.ok(Math.abs(stackMul([{ value: 2 }, { value: 1.5 }], all1) - 3) < 1e-9, '1 周目どうしは、掛け合わせる');
+  assert.ok(Math.abs(stackMul([{ value: 2 }, { value: 1.5, up: true }, { value: 1.5, up: true }], all1) - 4) < 1e-9, '上乗せは、足し合わせて 1 回だけ掛ける');
+  assert.ok(stackMul([{ value: 0.5, up: true }, { value: 0.5, up: true }, { value: 0.5, up: true }], all1) > 0, '小さくなる倍率は、0 を下回らない');
+  const at = (id, lap) => ({ skillTrees: { [id]: { pts: all(lapStart(lap + 1, B)), complete: true } } });
+  for (const id of Object.keys(SKILL_TREES)) {
+    for (const [what, f] of [['吸う量', (p) => treeMul(p, id, 'drain', B)], ['絶頂の瞬間', (p) => treeMul(p, id, 'climaxDrain', B)], ['拾って育つ量', (p) => webPickMul(p, id, B)]]) {
+      const v = [1, 2, 3, 5, 10].map((lap) => f(at(id, lap)));
+      for (let i = 1; i < v.length; i++) assert.ok(v[i] >= v[i - 1], `${id}：${what}は、周を重ねて弱くならない（${v.map((x) => x.toFixed(2)).join(' → ')}）`);
+      assert.ok(v[4] <= v[0] * 12, `${id}：${what}が、周を重ねてふくらみすぎない（1 周 ×${v[0].toFixed(2)} → 10 周 ×${v[4].toFixed(1)}）`);
+    }
+  }
+}
+
 // ---- 2 周目「必殺技・改」：必殺技の吸う量・名前・演出 ----
 {
   const save = createDefaultSave();
@@ -107,6 +123,28 @@ for (const id of Object.keys(SKILL_TREES)) {
   addTreePoints(save.persistent, 'hypnoSister', all(ONE + ONE * L.needMul[1] + ONE * L.needMul[2]), B);
   c.setMeter('hypnoSister.hypno', 90);
   assert.equal(addHypno(c, e, 50), 100, '極み：2 回目も起きる');
+}
+
+// ---- 「たまっていくものが多いほど吸う」・必殺技・改も、周の上乗せは足し合わせ（2026-12-31。ここだけ掛け合わせたままで、10 周の子が 40〜50 倍になっていた） ----
+{
+  const save = createDefaultSave();
+  save.currentRun.stageId = 'dungeon';
+  const exp = new Exploration(B, save);
+  exp.startFloor(1);
+  const c = exp.combat, p = c.p, all10 = lapStart(11, B), late = {};
+  const mul = (id, n) => {
+    p.skillTrees = { [id]: { pts: all(n), complete: true } };
+    for (const x of treeEffects(p, id, B)) if (x.kind === 'meterDrain') c.setMeter(x.meter, x.max ?? 100);
+    return c.webDrainMul({ speciesId: id }, 'normalAttack') / webSkillMul(p, id, 'normalAttack', B);
+  };
+  for (const id of Object.keys(SKILL_TREES)) {
+    p.skillTrees = { [id]: { pts: all(all10), complete: true } };
+    if (!treeEffects(p, id, B).some((x) => x.kind === 'meterDrain')) continue;
+    late[id] = [1, 4, 7, 10].map((k) => mul(id, lapStart(k + 1, B)));
+    assert.ok(late[id][3] <= 20, `${id}：10 周で ×${late[id][3].toFixed(1)}`);
+    assert.ok(late[id][3] - late[id][2] <= (late[id][2] - late[id][1]) * 1.05 + 1e-6, `${id}：周が進んでも、伸びる幅はふえない`);
+  }
+  assert.ok(Object.keys(late).length >= 40);
 }
 
 // ---- 画面：いまの周と色 ----

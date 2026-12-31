@@ -8,8 +8,9 @@ import { meadowSceneryAt, drawMeadowSceneryPersp, drawBramblePersp } from '../vo
 import { glFx, glSceneActive, glSceneDebug } from '../glScene.js';
 import { drawRiverBridgePersp } from '../span3d.js';
 import { buildingAt, furnOf, isLowFurn, drawDistrictPersp } from '../district3d.js';
-import { levelH } from '../../dungeon/levels.js';
+import { levelH, levelAt } from '../../dungeon/levels.js';
 import { clipAboveSouth } from '../levels3d.js';
+import { lowRows } from './pitRim.js';
 import { drawCellarBarrels } from '../cellarProps.js';
 import { drawFencePersp, roofThemeOf } from '../voidStage3.js';
 import { districtIndoor } from '../districtView.js';
@@ -20,6 +21,12 @@ import { frontWall } from '../academy/rooms.js';
 import { lampRow } from '../lampSources.js';
 import { isEast } from '../east3d.js';
 import { drawEastFixtures } from '../east/fixtures.js';
+import { arcadeFrontRow, arcadeRoofRow } from '../arcade/roof.js';
+import { roofEdgeRow, plankRopeRow } from '../rooftop/edge.js';
+import { WOODS } from '../east/woods.js';
+import { groveRow } from '../east/grove.js';
+import { homeRow } from '../east/hut.js';
+import { lanternRow } from '../east/stalls.js';
 import { drawVoidRow } from '../voidScenery.js';
 import { drawSpansRow } from '../street3d.js';
 import { TILE, DECO } from '../../dungeon/tiles.js';
@@ -38,7 +45,8 @@ export const stageRowMethods = {
     // 2026-12-18：地下（ほら穴・洞窟）にいるあいだは、地上の木・生け垣・草むら・景色を消す（土の中なので見えない。地上の床は暗く沈めてある）
     const up = Math.max(0, 1 - (this.cellarK ?? 0) * 1.4);
     const grassAt = (x) => up > 0.05 && inside(x) && map.explored[y * map.w + x] && map.tiles[y * map.w + x] !== TILE.WALL && map.deco[y * map.w + x] === DECO.GRASS;
-    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, false, time, gustAt(map, x, y, time));
+    const lvH = map.height ? levelH(map, this.B.render.persp) : 0, grassH = (x) => (lvH ? Math.max(0, levelAt(map, x, y)) * lvH : 0);
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, false, time, gustAt(map, x, y, time), map.terrain === 'windmill', grassH(x));
     const camCol = (persp.tx + camX) / T - 0.5;
     const things = [];
     for (let x = xa; x <= xb && up > 0.05; x++) {
@@ -71,7 +79,7 @@ export const stageRowMethods = {
     this.unitsPersp(g, exp, list, camX, camY, time, y);
     drawFlowersRow(g, map, y, { ...bloom, front: true });
     for (let x = xa; x <= xb; x++) if (bridgeAt(x)) drawRiverBridgePersp(g, persp, map, x, y, T, cam, { part: 'front', dim: !map.visible[y * map.w + x], style: 'wood', alpha: this._farFade?.(y) ?? 1 });
-    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time, gustAt(map, x, y, time));
+    for (let x = xa; x <= xb; x++) if (grassAt(x)) drawGrassPersp(g, x, y, T, persp, cam, true, time, gustAt(map, x, y, time), map.terrain === 'windmill', grassH(x));
   },
 
   /** 遠近の繁華街の 1 行（2026-12-02。ui/district3d.js）：建物・家具（カメラから遠い列から）→ こぼれ・キャラ */
@@ -103,7 +111,7 @@ export const stageRowMethods = {
         const al = cellarK > 0.5 && this.heroPos && y > Math.round(this.heroPos.y) + 0.5 ? 0.35 : 1;
         if (this.underWallGL(map, x, y, cam, wb, { alpha: this._farCut?.(y) ?? 1, dim, time, shelf: false, WH: -wb })) continue;
         g.save();
-        if (cellarK < 0.5) clipAboveSouth(g, persp, x * T - cam.x, y * T - cam.y, T);
+        if (cellarK < 0.5) clipAboveSouth(g, persp, x * T - cam.x, (y + lowRows(map, x, y)) * T - cam.y, T);
         if (al < 1) g.globalAlpha *= al;
         if (map.deco[i] === DECO.BARS) drawBarsPersp(g, map, x, y, T, persp, cam, { dim, base: wb });
         else if (map.deco[i] === DECO.BARREL) drawCellarBarrels(g, Pb, x * T - cam.x, y * T - cam.y, T, dim, x * 31 + y * 17);   // 酒蔵の樽（2026-12-18）
@@ -129,7 +137,14 @@ export const stageRowMethods = {
     if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: true, time });
     if (isAcademy(terrain) && (this.cellarK ?? 0) < 0.5) academyRow(map, y, { T, P: persp, camX: cam.x, camY: cam.y, time, xa, xb, AL, hero: this.heroPos });   // 学園：窓のカーテン・舞台の幕・机の上の物（2026-12-31）
     if (lampO && isEast(terrain)) drawEastFixtures(g, map, terrain, y, { ...lampO, time, xa, xb });   // 七輪・風鈴・湯のみの湯気・桟橋の杭と小舟（2026-12-31。ui/east/fixtures.js）
+    const ropes = terrain === 'rooftop' ? { T, P: persp, camX: cam.x, camY: cam.y, xa, xb, hero: this.heroPos, fade: this._farFade?.(y) ?? 1 } : null;   // 屋上のネオン（2026-12-31）：谷のふちの塀・渡り板の灯りの綱
+    if (ropes) { roofEdgeRow(map, y, { ...ropes, AL }); plankRopeRow(map, y, { ...ropes, front: false }); }
+    if (terrain === 'arcade') arcadeFrontRow(map, y, { T, P: persp, camX: cam.x, camY: cam.y, xa, xb, AL });   // アーケード通りの、口の上の壁・日よけ・看板（2026-12-31）
+    const woods = WOODS.has(terrain) && (this.cellarK ?? 0) < 0.5 ? { T, P: persp, camX: cam.x, camY: cam.y, xa, xb, AL, hero: this.heroPos, time, fade: this._farFade?.(y) ?? 1, fogOf: (r) => this._farFog?.(r) ?? 0, buildingAt } : null;   // 竹林の小道・縁日の参道（2026-12-31）：葉のかたまり・茅の軒と社の屋根・提灯の列
+    if (woods) { homeRow(map, y, woods); groveRow(map, y, woods); lanternRow(map, y, woods); }
     this.unitsPersp(g, exp, list, camX, camY, time, y);
+    if (ropes) plankRopeRow(map, y, { ...ropes, front: true });
+    if (terrain === 'arcade' && (this.cellarK ?? 0) < 0.5) arcadeRoofRow(map, y, { T, P: persp, camX: cam.x, camY: cam.y, xa, xb, hero: this.heroPos, fade: this._farFade?.(y) ?? 1, time });   // ガラス屋根
     if (lampO) lampRow(g, map, terrain, y, { ...lampO, wall: false });
     glFx(y, 0, this._farFog?.(y) ?? 0);   // 屋上の飾りも、建物と同じ穴・もやを受ける
     const roofTh = (this.cellarK ?? 0) > 0.5 ? null : roofThemeOf(map);   // 屋上の飾り（2026-12-10。ui/voidStage3.js）：建物の箱のあと。地下にいるときは描かない（2026-12-18）

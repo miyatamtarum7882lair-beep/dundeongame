@@ -199,11 +199,11 @@ export const refTricksMethods = {
     this.emit('huntEvent', { k: `契約:${answer}` });
     if (answer === 'resist') {
       this.skillSay(host, PACT.resistLine, 2.0);
-      const dmg = Math.max(1, Math.round(host.maxHp * (P.finishPct ?? 0.6)));
+      const dmg = Math.max(1, Math.round(host.maxHp * (P.finishPct ?? 0.6) * this.talentGuardMul(host)));   // 素質「攻撃が通りにくい」の子には、半分（2026-12-31。言葉だけ「きかないよ♡」と出ていた）
       host.hp = Math.max(0, host.hp - dmg);
       this.onEnemyDamaged?.(host, dmg);
       const b = this.body(host);
-      this.fx({ type: 'slash', delay: 0.2, x: b.x, y: b.y, dx: 1, dy: 0 });
+      this.blade({ at: 0.2, to: b, dx: host.tx - this.exp.hero.tx, dy: host.ty - this.exp.hero.ty, look: 'finish', shape: 'great' });
       this.fx({ type: 'damage', delay: 0.3, x: b.x, y: this.head(host).y, text: `とどめ ${dmg}`, style: 'enemy', big: true });
       this.emit('se', { id: 'critHit', tx: host.tx, ty: host.ty, delay: 0.25 });
       if (host.hp <= 0 && this.exp.units.includes(host)) this.killEnemy(host, 0.4);

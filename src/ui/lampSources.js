@@ -22,6 +22,9 @@ import { isAcademy } from './academy3d.js';
 import { isEast } from './east3d.js';
 import { eastLights } from './east/lights.js';
 import { shopFloor } from './east/shopWall.js';
+import { ownFace } from './cityFaces.js';
+import { arcadeLights } from './arcade/roof.js';
+import { rooftopLights } from './rooftop/edge.js';
 
 // ---------------- 壁の絵の、光っている所 ----------------
 const glowCache = new WeakMap();   // map → Map(マス → { u, v, col, k } | null)
@@ -226,7 +229,7 @@ export function campLights(map, { T, at, k, time }) {
   const C = map.camp, out = [];
   if (!C) return out;
   setIsleMood(C.mood);
-  const L = isleLook(C.invasion ?? 0), rgb = (c) => c.map(Math.round).join(',');   // 浸食が進むと、灯りも桃色がかる
+  const L = isleLook(), rgb = (c) => c.map(Math.round).join(',');
   const hv = C.mood ? 0.72 : 1;   // ボス戦の前の部屋：小さな島なので、弱める
   const fire = rgb(L.fire), lamp = rgb(L.lamp);
   const put = (x, y, h, r, ry, i, col, glow) => { const q = at(x * T, y * T, h); if (q.z == null || q.z > 1) out.push({ x: q.x, y: q.y, r: T * r * q.s * k, ry: T * ry * q.s * k, i, col, glow }); };
@@ -300,7 +303,7 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
       if (Pr.h > 20) { const w = at((x + 0.5) * T, (y + 0.9) * T, Pr.h); out.push({ x: w.x, y: w.y, r: T * 1.1 * w.s * k, i: 0.7 * vis, col: Pr.col, glow: 0.12 * vis }); }
       continue;
     }
-    if (!wall || y + 1 >= map.h || map.tiles[i + map.w] === TILE.WALL) continue;
+    if (!wall || y + 1 >= map.h || map.tiles[i + map.w] === TILE.WALL || ownFace(terrain)) continue;   // 自分の壁の絵のマップは、灯りも自分で並べる
     if (d && d !== DECO.BBOARD && d !== DECO.SHACK_WALL && d !== DECO.SHOP && d !== DECO.DOOR) continue;
     if (map.height && map.height[i] < 0) continue;
     if (isEast(terrain) && shopFloor(map, x, y + 1, terrain)) continue;   // 店の中の壁には、外の窓が無い（掛け行灯は、ui/east/fixtures.js）
@@ -340,6 +343,8 @@ export function lampLights(map, terrain, { T, xa, xb, ya, yb, camX, camY, P, zoo
     out.push({ x: w.x, y: w.y, r: T * 1.6 * w.s * k * fl, i: 0.95 * vis * lk, col: L.col, glow: 0.3 * vis * lk });
     pool((L.x + 0.5) * T, (L.y + (L.wall ? 1.55 : 0.8)) * T, L.wall ? 2.5 : 2.9, L.col, 0.85 * vis * lk, 0.09 * vis * lk, fl);
   }
+  if (terrain === 'rooftop') rooftopLights(out, map, { T, xa, xb, ya, yb, at, pool, k, dimOf: (x, y) => fadeY(y) });   // 屋上のネオンの、灯りの綱・ネオン管（2026-12-31）
+  if (terrain === 'arcade') arcadeLights(out, map, { T, xa, xb, ya, yb, at, pool, k, dimOf: (x, y) => (map.tiles[y * map.w + x] === TILE.WALL ? far(x, y) : fadeY(y)) });   // アーケード通りの、吊り灯・店の灯り（2026-12-31）
   if (isEast(terrain)) eastLights(out, map, terrain, { T, xa, xb, ya, yb, at, pool, k, time, hero, dimOf: (x, y) => (map.tiles[y * map.w + x] === TILE.WALL ? far(x, y) : fadeY(y)) });   // 東洋の町の、提灯の綱・七輪・桟橋の灯り（2026-12-31）
   return out;
 }

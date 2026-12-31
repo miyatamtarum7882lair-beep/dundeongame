@@ -23,8 +23,9 @@ export function createBegTools({ B, uiScale, clock, combat, exploration, audio, 
    *   使えないときは、理由を出す
    */
   function tryBreath() {
-    if (isTitleActive() || clock.paused || atBase() || recapView.active() || begView || !combat.breathKnown?.()) return false;
-    const fail = (why) => { floatLog.push({ text: why, color: 'white', mark: '✦', key: 'magicFail' }); return false; };
+    if (isTitleActive() || clock.paused || atBase() || recapView.active() || begView) return false;
+    const fail = (why) => { floatLog.push({ text: why, color: 'white', mark: '✦' }); return false; };
+    if (!combat.breathKnown?.()) return fail(combat.breathBlocked?.() ?? '今は使えない');
     if (combat.bound) {
       if (timeMode.mode !== 'BOUND') return fail('今は使えない');
     } else if (!canExplore() || !inputGate.canAct() || exploration.phaseBusy?.() || exploration.enemyPhase || aim.active() || combat.choice || combat.encore) {

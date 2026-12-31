@@ -62,6 +62,8 @@ export const ATMOS = {
     prison: { indoor: true, amb: [118, 138, 182], torch: '255,150,170', beamMix: 0.45, rain: 0.35, note: '外は雨。鉄格子の窓から、冷たい青い光。天井からしずく' },
     bath: { indoor: true, amb: [198, 148, 178], torch: '255,176,206', mist: 0.55, air: [['steam', 8]], note: '湯気に灯りがにじむ、桃色のあたたかい明るさ' },
     library: { indoor: true, amb: [168, 128, 104], torch: '255,190,140', beamMix: 0.2, air: [['dust', 34], ['paper', 6]], note: '高窓の光の中を、金色のほこり。灯りはろうそくの色' },
+    aqueduct: { indoor: true, amb: [140, 172, 186], beamMix: 0.1, mist: 0.2, air: [['dust', 12]], note: '水の青緑が、石に映る。天井の割れ目から、淡い光が水の上へ（2026-12-31）' },
+    fungus: { indoor: true, amb: [108, 118, 136], mist: 0.25, air: [['firefly', 22]], note: '日の光の届かない洞。きのこの灯りだけが、青緑・紫・桃色ににじむ（2026-12-31）' },
     boss: { indoor: true, amb: [136, 122, 198], air: [['dust', 26], ['heart', 6]], note: '高い天窓。夜明け前のうす桃色の光が、何本も落ちる' }
   },
   // ---------------- ステージ 2：甘い香りの草原。1 階の西日から、最後の満月まで ----------------
@@ -71,11 +73,13 @@ export const ATMOS = {
     forest: { outdoor: true, clouds: 0.3, fog: 0.6, dapple: 0.55, horizon: 'forest', ambK: 0.92, air: [['firefly', 18], ['leaf', 8]], note: '森の霧と木漏れ日。梢のすき間から、光の柱' },
     riverside: { outdoor: true, clouds: 0.85, fog: 0.45, rain: 0.3, horizon: 'lake', air: [['firefly', 14]], note: '川霧と、細かな雨。水面に空の色' },
     flowerField: { outdoor: true, clouds: 0.35, wind: 0.8, horizon: 'flowers', air: [['petal', 34], ['pollen', 10]], note: '花吹雪。遠くまで花の丘' },
+    windmill: { outdoor: true, clouds: 0.9, cloudShadow: 0.6, wind: 1, horizon: 'hills', air: [['pollen', 22], ['petal', 6]], note: '高い所の、風の丘。麦の穂がなびき、雲の影がわたる（2026-12-31）' },
+    ruins: { outdoor: true, clouds: 0.45, fog: 0.35, dapple: 0.25, horizon: 'forest', air: [['pollen', 10], ['leaf', 8], ['firefly', 8]], note: '草にのまれた遺跡。うすいもやの中に、苔の石と、折れた柱（2026-12-31）' },
     boss: { outdoor: true, time: 'fullMoon', clouds: 0.15, horizon: 'forest', air: [['firefly', 20], ['petal', 14], ['heart', 6]], note: '雲ひとつない満月の庭。月へ向かって、長い影' }
   },
-  // 拠点「星空の浮島」：いつも星の夜。浸食が進むほど、桃色の夜へ（pink。atmosSpecOf が ISLE_PINK の割合で混ぜる）
+  // 拠点「星空の浮島」：いつも星の夜
   isle: {
-    _: { outdoor: true, time: 'starNight', clouds: 0, wind: 0.3, horizon: 'none', air: [['stardust', 30], ['petal', 5]], pink: { amb: [240, 186, 214], key: '255,190,222', haze: '240,140,192' }, note: '雲の海に浮かぶ、白い石の庭園。大きな月と、舞いあがる星の粉' },
+    _: { outdoor: true, time: 'starNight', clouds: 0, wind: 0.3, horizon: 'none', air: [['stardust', 30], ['petal', 5]], note: '雲の海に浮かぶ、白い石の庭園。大きな月と、舞いあがる星の粉' },
     // 面影の間（2026-12-31）：前は表に無く、灯りのまわりだけ明るい暗い部屋で、奥の列の子の色が見えなかった
     gallery: { indoor: true, amb: [206, 184, 214], torch: '255,190,170', lamp: '255,210,200', air: [['stardust', 14]], note: '思い出の子たちが並ぶ、静かな広間' }
   },
@@ -85,6 +89,8 @@ export const ATMOS = {
     plaza: { outdoor: true, clouds: 0.35, horizon: 'town', wet: 0.35, air: [['petal', 10]], note: '雨上がりの広場。街灯と店の灯りが、敷石ににじむ' },
     rain: { outdoor: true, clouds: 1, fog: 0.35, horizon: 'town', wet: 1, rain: 0.9, ambK: 1.12, stars: 0, note: '雨の裏通り。ネオンが、ぬれた路面に長くのびる' },
     slum: { outdoor: true, clouds: 0.8, fog: 0.5, horizon: 'slum', wet: 0.15, ambK: 1.12, stars: 0.2, air: [['dust', 18], ['ember', 8]], note: 'もやの低くたまる路地。裸電球の、とぼしい灯り' },
+    arcade: { outdoor: true, clouds: 0.3, horizon: 'town', wet: 0.12, ambK: 1.34, air: [['petal', 6]], note: 'ガラス屋根の下の、明るい商店街。店の灯りと、丸い街灯' },   // 2026-12-31
+    rooftop: { outdoor: true, clouds: 0.22, horizon: 'town', wet: 0.22, wind: 1.3, ambK: 1.3, air: [['petal', 4]], note: 'ビルの屋上。月と夜景が見えて、谷間からネオンの光が上がってくる' },   // 2026-12-31
     club: { indoor: true, amb: [196, 144, 232], torch: '255,110,210', mist: 0.35, sweep: true, air: [['heart', 8]], note: '暗いフロアに、桃色と青の照明がめぐる。床に煙' },
     tavern: { indoor: true, amb: [166, 122, 96], torch: '255,190,110', air: [['dust', 18]], note: 'ランプの琥珀色。煙ったあたたかい空気' },
     casino: { indoor: true, amb: [150, 104, 110], torch: '255,204,130', air: [['dust', 12], ['heart', 6]], note: '金のシャンデリアと、卓ごとの明かり。時刻を忘れさせる明るさ' }
@@ -135,6 +141,8 @@ export const ATMOS = {
     apothecary: { outdoor: true, clouds: 0.6, fog: 0.35, horizon: 'oldtown', wet: 0.2, air: [['pollen', 14], ['ember', 6]], note: '薬種の匂う路地。煎じ薬の湯気と、軒の提灯' },
     sakura: { outdoor: true, clouds: 0.2, wind: 0.8, horizon: 'oldtown', air: [['petal', 40]], note: '夜桜の道。提灯に照らされた花吹雪' },
     lakeside: { outdoor: true, clouds: 0.3, fog: 0.5, horizon: 'lake', farLights: 7, air: [['firefly', 24]], note: '湖の霧と、水面の光の道。蛍。向こう岸に、小さな灯り' },
+    bamboo: { outdoor: true, time: 'night', clouds: 0.15, fog: 0.5, dapple: 0.7, wind: 0.6, horizon: 'forest', ambK: 0.96, air: [['leaf', 16], ['firefly', 14]], note: '竹の葉ずれと、もれる月明かり。小道の先に、庵の灯' },   // 2026-12-31
+    festival: { outdoor: true, time: 'dusk', clouds: 0.25, horizon: 'mountain', farLights: 5, air: [['ember', 14], ['petal', 8]], note: '提灯の列の、だいだい色の明かり。石段の上に、社' },   // 2026-12-31
     pavilion: { outdoor: true, time: 'fullMoon', clouds: 0.2, horizon: 'pagoda', wet: 0.3, air: [['petal', 20], ['heart', 6]], note: '満月の楼閣。参道の灯籠' }
   },
   // ---------------- サキュバス学園：放課後の西日から、残照の生徒会室へ ----------------
@@ -174,9 +182,6 @@ export function atmosKeyOf(map) {
   return ATMOS[st] ? [st, map.terrain ?? '_'] : null;
 }
 
-/** 拠点の浸食の段（0〜4）ごとの、桃色の度合い（空・雲海・月・まわりの明るさ。ui/isle/tint.js も使う） */
-export const ISLE_PINK = [0, 0.12, 0.36, 0.66, 1];
-
 const cloudy = (amb, k) => { const m = (amb[0] + amb[1] + amb[2]) / 3; return amb.map((v) => Math.round((v + (m - v) * 0.35 * k) * (1 - 0.1 * k))); };
 
 /** そのマップ・その階の、景色（時刻と天候を重ねたもの）。表に無いステージは null（前の明かりのまま） */
@@ -192,8 +197,6 @@ export function atmosSpecOf(map, floor = 1) {
   const amb = M.indoor ? M.amb : cloudy(Tm.amb, Math.max(0, cl - 0.5) * 2).map((v) => Math.round(v * (M.ambK ?? 1)));
   const mixK = M.beamMix ?? 0;
   const mix = (a, b, k) => { const p = a.split(',').map(Number); const q = b.split(',').map(Number); return p.map((v, i) => Math.round(v + (q[i] - v) * k)).join(','); };
-  const pk = M.pink ? ISLE_PINK[Math.max(0, Math.min(ISLE_PINK.length - 1, map.camp?.invasion ?? 0))] : 0;   // 拠点の浸食（2026-12-28）
-  if (pk > 0) amb.forEach((v, i) => { amb[i] = Math.round(v + (M.pink.amb[i] - v) * pk); });
   const md = map.camp?.mood;   // ボス戦の前のセーフティルーム（2026-12-30。data/havens.js）：ステージごとの光
   if (md) amb.splice(0, 3, ...md.light.amb);
   return {
@@ -205,7 +208,6 @@ export function atmosSpecOf(map, floor = 1) {
     beam: M.beam ?? mix(Tm.key, '214,222,255', mixK),
     air: (M.air ?? []).filter(([, , when]) => !when || when.includes(time))   // 3 つめ：その時刻にだけ舞う（学園の寮の蛍。2026-12-31）
       .map((q) => (q[0] === 'firefly' ? [q[0], Math.round(q[1] * Math.min(1, Tm.stars * 2.2))] : q)).filter(([, n]) => n > 0),   // 蛍は、暗くなってから（2026-12-31：西日の湖にも 24 匹が、白い玉になって浮いていた）
-    ...(pk > 0 ? { key: mix(Tm.key, M.pink.key, pk), haze: mix(Tm.haze, M.pink.haze, pk), beam: mix(Tm.key, M.pink.key, pk), air: [...M.air, ['heart', Math.round(16 * pk)]].filter(([, n]) => n > 0) } : null),
     ...(md ? { key: md.light.key, haze: md.light.haze, beam: md.light.key, air: md.air } : null)
   };
 }

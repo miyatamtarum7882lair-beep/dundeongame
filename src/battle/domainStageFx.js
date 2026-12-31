@@ -25,7 +25,8 @@ export function domainOpenFx(c, e, z) {
   if (!seenAt(c, z.cx, z.cy) && !seenAt(c, e.tx, e.ty)) return;
   const S = domainStageOf(e.speciesId), m = c.spot(z.cx, z.cy, 96);
   stage(c, z, e.speciesId, { life: DOMAIN_OPEN.show, from: { x: e.tx - z.cx, y: e.ty - z.cy } });
-  c.fx({ type: 'callout', delay: 0.1, x: m.x, y: m.y + 6, text: z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・'), color: '#ffe6f2', size: 17, life: 2.8 });
+  c.fx({ type: 'callout', delay: 0.1, x: m.x, y: m.y - 26, text: z.dice ? '吸われる経験値は、賽の目で' : `吸われる経験値 ×${c.domainMul(z)}`, color: z.color, size: 27, life: 2.8, wobble: 0.03 });
+  c.fx({ type: 'callout', delay: 0.25, x: m.x, y: m.y + 6, text: z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・'), color: '#ffe6f2', size: 17, life: 2.8 });
   c.fx({ type: 'wash', color: z.color, alpha: 0.2, mode: 'edge', life: DOMAIN_OPEN.show, inSec: 0.2 });
   c.emit('se', { id: 'domainBloom', tx: z.cx, ty: z.cy, gain: 0.8, params: { big: 1 } });
   c.emit('se', { id: 'domainShift', tx: z.cx, ty: z.cy, gain: 1, params: { mat: S.mat } });
@@ -36,9 +37,9 @@ export function domainOpenFx(c, e, z) {
 export function domainDiceFx(c, e, z, delay = 0) {
   const at = z.dice.at;
   if (!seenAt(c, at.x, at.y) && !seenAt(c, e.tx, e.ty)) return;
-  const p = c.spot(at.x, at.y, 70), f = c.spot(at.x, at.y), good = z.dice.mul >= 1.5;
+  const p = c.spot(at.x, at.y, 70), f = c.spot(at.x, at.y), mul = c.domainMul(z), good = z.dice.mul >= 2;
   ripples(c, f, good ? '#ffd36b' : '#9fd0ff', { n: 3, r: 34, step: 30, gap: 0.1, delay, life: 0.7, width: 5 });
-  c.fx({ type: 'callout', delay, x: p.x, y: p.y, text: `吸う量 ×${z.dice.mul}`, color: good ? '#ffd36b' : '#9fd0ff', size: 28, life: 2.4 });
+  c.fx({ type: 'callout', delay, x: p.x, y: p.y, text: `吸われる経験値 ×${mul}`, color: good ? '#ffd36b' : '#9fd0ff', size: 28, life: 2.4 });
   c.emit('se', { id: 'diceSet', tx: at.x, ty: at.y, gain: 0.9, delay });
 }
 
@@ -69,7 +70,7 @@ export function domainJoinFx(c, e, host, z) {
   thread(c, c.upAt(e, 50), c.upAt(host, 50), g.color, 0.1, 1.2);
   stage(c, { ...g, cx: z.cx, cy: z.cy, r: z.r }, e.speciesId, { delay: 0.3, life: DOMAIN_OPEN.show, shift: { x: g.dir.x * 1.6, y: g.dir.y * 1.6 }, from: { x: e.tx - z.cx, y: e.ty - z.cy } });
   c.fx({ type: 'callout', delay: 0.2, x: m.x, y: m.y - 34, text: `「${z.name}」＋「${g.name}」`, color: g.color, size: 26, life: 2.8, wobble: 0.04 });
-  c.fx({ type: 'callout', delay: 0.16, x: m.x, y: m.y + 2, text: z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・'), color: '#ffe6f2', size: 15, life: 2.8 });
+  c.fx({ type: 'callout', delay: 0.16, x: m.x, y: m.y + 2, text: `吸われる経験値 ×${c.domainMul(z)}・${z.traits.map((t) => DOMAIN_TRAITS[t].label).join('・')}`, color: '#ffe6f2', size: 15, life: 2.8 });
   c.emit('se', { id: 'domainSwell', tx: e.tx, ty: e.ty, gain: 0.8, params: { big: 0 } });
   c.emit('se', { id: 'domainShift', tx: z.cx, ty: z.cy, gain: 0.95, delay: 0.3, params: { mat: S.mat } });
   c.exp.holdBusy?.(DOMAIN_OPEN.spread + 0.8);

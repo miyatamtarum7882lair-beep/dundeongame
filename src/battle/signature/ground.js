@@ -7,6 +7,7 @@ import { areaTiles } from '../combatIntents.js';
 import { key, AWAKE_GOLD } from './common.js';
 import { chebyshev, slideStep } from '../../dungeon/gridMath.js';
 import { nowSec } from '../../core/util.js';
+import { TILE } from '../../dungeon/tiles.js';
 import { pillar, ripples, rise, PALE } from '../indirectFx.js';
 
 export const signatureGroundMethods = {
@@ -175,7 +176,7 @@ export const signatureGroundMethods = {
     if (this.bound || this.defeated || this.solo || depth > 1) return;
     const T = this.B.signature.terrain;
     const hero = this.exp.hero;
-    const slick = this.terrainAt(x, y, 'slick')[0];
+    const slick = this.exp.map.tileAt(x, y) === TILE.STAIRS ? null : this.terrainAt(x, y, 'slick')[0];   // 出口の上では、すべらない（2026-12-31。女の子がぬらした床が出口に重なると、乗れなかった）
     if (slick && (dx || dy)) {
       let n = 0;
       let bump = null;

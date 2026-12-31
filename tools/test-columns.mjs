@@ -53,7 +53,7 @@ function check(st, floor, seed, v = null) {
   for (const c of list) {
     const i = c.y * g.w + c.x;
     assert.ok(COLUMN_STYLES[c.style], `${tag}：柱の形`);
-    assert.equal(g.tiles[i], TILE.FLOOR, `${tag}：床の上`);
+    assert.ok(g.tiles[i] === TILE.FLOOR || (c.post === 'fount' && g.deco[i] === DECO.WATER), `${tag}：床の上（泉の水盤だけは、水の上）`);
     assert.ok(!m.isWalkable(c.x, c.y), `${tag}：柱は、通れない`);
     assert.ok(![DECO.STEPS, DECO.LADDER, DECO.DOOR, DECO.ROOMDOOR, DECO.BRIDGE].includes(g.deco[i]), `${tag}：段・扉・橋の上に、柱`);
     assert.ok(Math.max(Math.abs(c.x - g.start.x), Math.abs(c.y - g.start.y)) > 1, `${tag}：始まりの真横に、柱`);

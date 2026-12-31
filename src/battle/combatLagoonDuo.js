@@ -41,7 +41,7 @@ export const lagoonDuoMethods = {
     const { map, hero, turnCount } = this.exp;
     if (!alive(this, u) || !(u.noticed || u.lured) || u.decoyOf != null || !map.isVisible(u.tx, u.ty) || (u.uniteReadyTurn ?? 0) > turnCount) return false;
     if (u.bonding && !(E && membersOf(u.bonding).every((m) => E.members.includes(m.speciesId)))) return false;
-    if (u.stunTurns > 0 || u.sealTurns > 0 || u.allyRub || u.dormant || u.seated || u.caged || u.perch || u.hiding || u.npcHold || u.pendingSkill || u.charging || u.tactic || u.schemeCall || u.spillFinale || u.dressing?.length) return false;
+    if (u.stunTurns > 0 || u.sealTurns > 0 || u.dormant || u.seated || u.caged || u.perch || u.hiding || u.npcHold || u.pendingSkill || u.charging || u.tactic || u.schemeCall || u.spillFinale || u.dressing?.length) return false;
     const st = this.girlStateIntent?.(u);
     if ((st && (plan || !st.rest)) || evOutsider(this, u) || this.earLockActs?.(u) || this.companionFallenIntent?.(u)) return false;   // イベント・持ち逃げなどの最中・動けない子
     if (u.shore && isleAt(map, hero.tx, hero.ty) !== u.shore.isle && chebyshev(u.tx, u.ty, hero.tx, hero.ty) > 1) return false;
@@ -174,7 +174,7 @@ export const lagoonDuoMethods = {
   /** 始まり：組の名前とよけ方を、上の札 1 枚にまとめて出す（頭の上は、二人のせりふ）。長いカットインは無し */
   duetShow(E, units) {
     const [a] = units, names = units.map((u) => u.name);
-    this.emit('skillName', { key: `duet:${E.id}`, title: E.name, sub: E.duet.hint, attr: E.attr, color: this.theme(a).main, holdSec: 2.2 });
+    this.emit('skillName', { key: `duet:${E.id}`, title: E.name, sub: E.duet.hint, tip: true, attr: E.attr, color: this.theme(a).main, holdSec: 2.2 });
     this.emit('se', { id: 'girlClaim', tx: a.tx, ty: a.ty, gain: 0.7, params: { k: 0.7 } });
     units.forEach((u, i) => {
       const to = units[(i + 1) % units.length], th = this.theme(u);

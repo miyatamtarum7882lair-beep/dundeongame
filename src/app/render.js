@@ -1,13 +1,14 @@
 // File: src/app/render.js
 // 1 コマの描画（2026-12-27。src/main.js から切り出し）：マップ → 体のうしろの演出 → 名札・予告 → 体の上の演出 → 画面の枠 → 帯・字幕 → いちばん前
 import { heroWebNotice, drawNodeDirections } from '../ui/heroWebNotice.js';
+import { webDrainSpot } from '../ui/fx/webDrain.js';
 //   中身は draw/（mapMarks：マップの上・gaugeCluster：左下の管とオーブ・panels：札と文字）
 import { B } from '../data/balance.js';
 import { stairsVerb } from '../data/stages.js';
 import { beginFrame } from '../core/renderScale.js';
 import { meltSway } from '../battle/girls/stage3/meltBunny.js';
 import { drawDensityDanger } from '../ui/densityAura.js';
-import { drawExploreHud, overWeapon } from '../ui/exploreHud.js';
+import { drawExploreHud, overWeapon, rightColumnBottom } from '../ui/exploreHud.js';
 import { drawMinimap } from '../ui/minimap.js';
 import { drawPartyPanel } from '../ui/partyPanel.js';
 import { textStampTick } from '../ui/textStamp.js';
@@ -17,7 +18,8 @@ import { worldCovered } from '../ui/worldCover.js';
 import { app } from './state.js';
 import { battleFx, bgm, clock, combat, debugHud, dungeonView, exploration, floatLog, input, layers, save } from './core.js';
 import { boundCharm, drainFx, encoreShow, enemyChoiceView, girlGrowth, offscreenCues, recapView, skillHud, soloView } from './battleViews.js';
-import { defenseShield, lossAudio, onomaLayer } from './gaugeViews.js';
+import { defenseShield, domainPlate, hudBarFx, lossAudio, onomaLayer } from './gaugeViews.js';
+import { PLATE_TOP } from '../ui/domain/plate.js';
 import { overDefense } from '../ui/hud/defenseShield.js';
 import { defBreakOf } from '../battle/defense.js';
 import { aim, drawEdgeGauge, effects, girlSpots, hud, npcTurnBanner, spriteClear } from './mapViews.js';
@@ -26,7 +28,7 @@ import { updateFirstTips } from './firstTips.js';
 import { choiceWaitFrame } from './wire/skillFx.js';
 import { drawAiming, drawBehindBodies, drawFloorMarks, drawFxOnTop, drawGazed, drawMapMarks, drawUnitLabels } from './draw/mapMarks.js';
 import { drawGaugeCluster, drawWebWindow, gaugeTop, updateGaugeCluster } from './draw/gaugeCluster.js';
-import { debugLines, drawSqueezedStats, drawStatusHover, drawStatusIcons, logRect } from './draw/panels.js';
+import { debugLines, drawSqueezedStats, drawStatusHover, drawStatusIcons, logRect, squeezedVis } from './draw/panels.js';
 
 let limitViewT = performance.now();
 // ゲージと同じ単位で、実際に進んだ量を見せる。
@@ -65,18 +67,35 @@ function drawMap(gPixel) {
 }
 
 const overShield = () => input.pointer.overCanvas && !app.titleActive && !exploration.base && overDefense(input.pointer);
+/** 魔力のゲージに渡す物：減った跡・合わせているスキルの消費・拘束中（戻らない）か（2026-12-31。ui/hud/manaBar.js） */
+function manaLook() {
+  const s = clock.paused ? null : hud.hovered(), id = s?.kind === 'skill' ? s.id : s?.kind === 'breath' ? 'deepBreath' : null;
+  return { fx: hudBarFx.s.mana, cost: id ? combat.skillMana(id) : 0, still: Boolean(combat.bound) };
+}
 /** 左上・左・右上の枠と、拘束の一枚絵 */
 function drawFrames(g) {
   if (save.settings.showMinimap) drawMinimap(g, exploration, B);
-  drawExploreHud(g, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y), hoverWeapon: input.pointer.overCanvas && !clock.paused && overWeapon(input.pointer) });   // 左上の枠（付けられ物など）が多いと、下へ
+  drawExploreHud(g, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y), hoverWeapon: input.pointer.overCanvas && !clock.paused && overWeapon(input.pointer), mana: manaLook() });   // 左上の枠（付けられ物など）が多いと、下へ
   if (!exploration.base && save.currentRun?.hero) {   // 防御力の盾（2026-12-29）
     defenseShield.draw(g, clock.realDtSec, { rows: combat.heroDefenseParts(), total: combat.heroDefense(), off: combat.defenseOff(), breaks: defBreakOf(save)?.n ?? 0, font: B.ui.fontFamily, hover: overShield() });
   }
   lossAudio.update(clock.realDtSec, save.currentRun?.hero, { live: !exploration.base && !clock.paused });
+  drawDomainPlate(g);
   hud.draw(g);
   boundCharm.draw(g);
   drainFx.drawParticles(g);
   withHudScale(g, hudScaleOf(save), 16, 84, () => drawPartyPanel(g, exploration, B));
+}
+
+/** 蜜室の中にいるあいだの札（2026-12-31。ui/domain/plate.js）：右上の列の下。ポーズ中は止めておく */
+function drawDomainPlate(g) {
+  if (app.titleActive || exploration.base || !save.currentRun?.hero) { domainPlate.clear(); return; }
+  domainPlate.update(clock.paused ? 0 : clock.realDtSec, combat.domainReadout());
+  const right = B.render.logicalWidth - 16, top = Math.max(PLATE_TOP, rightColumnBottom(exploration, B) + 4);
+  g.save();
+  g.globalAlpha *= 1 - squeezedVis();   // 攻撃力・耐性を搾り取られているあいだは、同じ所に出るその欄に、場所をゆずる
+  withHudScale(g, hudScaleOf(save), right, top, () => domainPlate.draw(g, right, top));
+  g.restore();
 }
 
 /** 知らせ・帯・字幕・ログ */
@@ -90,9 +109,9 @@ function drawBanners(g) {
   npcTurnBanner.draw(g);   // NPC が捕まっている：あなたの番（2026-12-04）
   skillHud.drawBanner(g);
   if (!soloView.active() && !aim.active() && !combat.encore && !effects.encoreEnding()) skillHud.drawSubtitle(g);   // 技の最中の台詞（2026-12-05）
-  effects.drawTurnBanner(g);
+  effects.drawTurnBanner(g, Math.max(skillHud.bannerBottom, heroWebNotice.bottom));
   onomaLayer.draw(g);   // ぴゅっぴゅのオノマトペ（2026-12-16）
-  if (!soloView.active() && !skillHud.subtitleActive() && !combat.encore && !effects.encoreEnding()) floatLog.draw(g, logRect());   // 字幕・その子のシーンの台詞と、重ならないように
+  if (!soloView.active() && !skillHud.subtitleActive() && !combat.encore && !effects.encoreEnding()) floatLog.draw(g, logRect(), battleFx.textBoxes);   // 字幕・その子のシーンの台詞と、重ならないように
 }
 
 /** 画面のふち・拘束のゲージ・おかわりの誘惑・負けの証 */
@@ -165,7 +184,7 @@ export function render() {
   if (debugHud.visible) debugHud.draw(gHires, debugLines());
   drawScreenEdge(gHires);
   if (levelOnTop) drawGaugeCluster(gHires);
-  if (!app.titleActive) heroWebNotice.draw(gHires, clock.time, exploration, hudScaleOf(save));
-  effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
+  if (!app.titleActive) heroWebNotice.draw(gHires, clock.time, exploration, hudScaleOf(save), skillHud.bannerBottom);
+  effects.drawBlackout(gHires, webDrainSpot(battleFx));   // 敗北の暗転（HUD ごと覆う。力を奪う子のばら窓のまわりだけは、明るく残す）
   syncDocks();
 }

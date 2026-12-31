@@ -6,10 +6,16 @@
 //   置き物：湯船の湯・湖と池（平ら。床と同じ高さ）・岩・竹の垣・座卓・薬草の棚（箱）・桜・石灯籠・浜の日傘（立体）
 import { EAST_TERRAINS, EAST_INDOOR } from '../dungeon/eastTerrains.js';
 import { drawLanternPersp } from './shrine3d.js';
-import { drawSakuraPersp } from './sakura3d.js';
-import { breezeAt } from './east/breeze.js';
+import { SAKURA_BOX, drawSakuraPersp } from './sakura3d.js';
+import { FAIR_FURN } from './east/stalls.js';
+import { drawGroveFloor } from './east/groveFloor.js';
+import { drawGroveRoof } from './east/grove.js';
+import { drawHomeRoof } from './east/hut.js';
+import { WOODS } from './east/woods.js';
+import { breezeAt, breezePetals } from './east/breeze.js';
 import { cellBox } from './cellBox.js';
 import { meltLayer } from './meltLayer.js';
+import { dimPen } from './dimPen.js';
 import { gpuCache } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { hash } from './cellHash.js';
 import { DECO } from '../dungeon/tiles.js';
@@ -31,6 +37,7 @@ export const eastIndoor = (terrain) => EAST_INDOOR.has(terrain);
  *   flat：平ら（床の絵だけ。立体にしない）／prop：立体の置き物（drawEastPropPersp）／art：手前の面も絵で
  */
 export const EAST_FURN = {
+  ...FAIR_FURN,   // 屋台・手水鉢（2026-12-31。ui/east/stalls.js）
   [DECO.ONSEN]: { h: 0, flat: true },
   [DECO.LAKE]: { h: 0, flat: true },
   [DECO.ROCK]: { h: 0.3, face: '#5e5a64' },
@@ -206,7 +213,8 @@ function ground(g, T, px, py, x, y, kind, map) {
 /** 床 1 マス（真上から）。東洋の町の街区なら true */
 export function drawEastFloor(g, map, T, x, y, deco, terrain) {
   if (!isEast(terrain)) return false;
-  if (deco === DECO.LADDER || deco === DECO.STEPS) deco = groundUnder(map, x, y, terrain);   // はしご・段の足もと：まわりと同じ床（2026-12-31。前は、砂利の庭のはしごの下に、畳があった）
+  if (deco === DECO.LADDER || deco === DECO.STEPS || (!deco && WOODS.has(terrain))) deco = groundUnder(map, x, y, terrain);   // はしご・段の足もと：まわりと同じ床（2026-12-31。前は、砂利の庭のはしごの下に、畳があった）
+  if (WOODS.has(terrain) && drawGroveFloor(g, map, T, x, y, deco, terrain)) return true;   // 竹林の小道・縁日の参道（2026-12-31）
   if (paintEastGround(g, map, T, x, y, deco, terrain)) { if (terrain === 'sakura') stageSkirt(g, map, T, x, y, deco); return true; }   // 苔・砂・土・畳・桟橋（2026-12-31。ui/east/ground.js）
   const px = x * T;
   const py = y * T;
@@ -615,6 +623,7 @@ export function drawEastCeiling(g, T, x, y, unseen) {
 
 /** 瓦の屋根（真上から）。map があれば、ふちに軒（となりが建物でない辺） */
 export function drawEastRoof(g, T, x, y, unseen, time, map) {
+  if (WOODS.has(map?.terrain)) { if (!drawHomeRoof(g, map, T, x, y, unseen)) drawGroveRoof(g, T, x, y, unseen, map.terrain); return; }   // 林・庵・社（2026-12-31）
   const px = x * T;
   const py = y * T;
   const pav = map?.terrain === 'pavilion';
@@ -701,11 +710,13 @@ export function drawEastPropPersp(view, g, map, x, y, T, P, cam, time, alpha, di
   if (d !== DECO.SAKURA && d !== DECO.LANTERN && d !== DECO.PARASOL) return false;
   const x0 = x * T - cam.x;
   const y0 = y * T - cam.y;
-  meltLayer(g, cellBox(P, x, y, T, cam.x, cam.y, { mx: 1.25, back: 1.25, front: 1.25, h1: 230 }), y, alpha, (c, a) => {
+  const tree = d === DECO.SAKURA, seed = x * 7 + y * 13, gust = tree ? breezeAt(map, x, y, time) : null;
+  meltLayer(g, cellBox(P, x, y, T, cam.x, cam.y, tree ? SAKURA_BOX : { mx: 1.25, back: 1.25, front: 1.25, h1: 230 }), y, alpha, (c, a) => {
     if (d === DECO.LANTERN) drawLanternPersp(c, P, x0, y0, T, time, a);
-    else if (d === DECO.SAKURA) drawSakuraPersp(c, P, x0, y0, T, time, a, x * 7 + y * 13, breezeAt(map, x, y, time));
+    else if (tree) drawSakuraPersp(c, P, x0, y0, T, time, a, seed, gust);
     else drawParasolPersp(c, P, x0, y0, T, time, a, x + y);
-  }, dim ? 0.4 : 0);
+  }, dim ? 0.22 : 0);   // いま見えていない所の木も、桃色のまま（2026-12-31。0.4 だと、灰色の雲に見えた）
+  if (gust) { g.save(); g.globalAlpha *= alpha; breezePetals(dim ? dimPen(g, 0.78) : g, P, x0 + T / 2, y0 + T / 2, gust, seed); g.restore(); }   // 風で散る花びらは、木の四角の外まで飛ぶ（中で描くと、四角のはしで消えた）
   return true;
 }
 

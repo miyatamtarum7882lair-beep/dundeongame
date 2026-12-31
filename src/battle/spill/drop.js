@@ -3,7 +3,7 @@
 import { shuffle } from '../../core/util.js';
 import { S, STAT_KINDS, SPILL_LOOK } from './common.js';
 import { hasLevels, standLow, standTop, underAt } from '../../dungeon/levels.js';
-import { heroSpillLocked, heroSpillSkipChance } from '../heroUps.js';
+import { heroSpillLocked } from '../heroUps.js';
 import { lapsDone, webOpenCount, WEB_NODE_TOTAL, webSpillAdd, webSpillSkills } from '../skillTree.js';
 
 export const spillDropMethods = {
@@ -135,13 +135,9 @@ export const spillDropMethods = {
     if (this.afterglowShield?.()) return 0;   // 余韻の守り（2026-12-04）：こぼれない
     // まき散らしの技を受けた（2026-11-29）：このあと果てると、絶頂のドレインのたびに、まき散らす（quiet＝絶頂のドレインのまき散らし自身は数えない）
     if (!quiet && e?.kind === 'enemy') this.save.currentRun.spillPrime = { turn: this.exp.turnCount ?? 0, by: e.id, skill: this.spillSkillNow ?? null };   // 回想・模擬戦でも、こぼれる（終わると保存データごと元に戻るので、結果は残らない）
-    // 勇者のウェブの外周（2026-11-29）：こぼれぬ器（量が半分・能力はこぼれない）・こぼれ止め（1 つぶんごとに、こぼれない確率）
-    {
-      if (heroSpillLocked(this.save)) { n = Math.max(0, Math.round(n * (this.B.rareSkills.spillMul ?? 0.5))); piece = false; web = false; }
-      const skip = heroSpillSkipChance(this.p, this.B);
-      if (skip > 0) { let k = 0; for (let i = 0; i < n; i++) if (Math.random() >= skip) k += 1; n = k; }
-      if (n <= 0 && !piece) return 0;
-    }
+    // レアスキル「こぼれぬ器」（2026-11-29）：量が半分・能力はこぼれない
+    if (heroSpillLocked(this.save)) { n = Math.max(0, Math.round(n * (this.B.rareSkills.spillMul ?? 0.5))); piece = false; web = false; }
+    if (n <= 0 && !piece) return 0;
     // 包囲されている（2026-11-30。combatTactics.js）：こぼれる量が増える
     if (!quiet && this.surrounded?.()) n += this.B.girlTactics?.surround?.spillAdd ?? 0;
     if (!quiet) n += this.areaSpillAdd?.() ?? 0;   // 舞台に上げられている・粘液の溜まり場（2026-11-30。combatAreas.js）

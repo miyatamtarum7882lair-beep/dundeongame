@@ -1,7 +1,7 @@
 // File: src/data/girlMeters.js
 // 女の子ごとの「たまっていくもの」（カモ度・キスの印・とろけ・安心 など）。その冒険のあいだだけ（save.currentRun.girlMeters）
 //   画面の状態一覧（右下）に出す。中身のしくみは battle/girls/<子のID>.js、数値は balance.js の girls
-//   glyph 右下のアイコンの 1 文字 / label 名前 / color 色 / max 上限（ゲージの割合）/ detail(n, run) 表示 / desc カーソルを合わせたときの説明
+//   glyph 右下のアイコンの 1 文字 / label 名前 / color 色 / max 上限（ゲージの割合）/ detail(n, run) 表示 / short(n, run) 印の下の字（無ければ detail のはじめの数）/ desc カーソルを合わせたときの説明
 import { B } from './balance.js';
 
 export const GIRL_METERS = {
@@ -53,6 +53,7 @@ export const GIRL_METERS = {
   'headMaid.menu': {
     glyph: '膳', label: 'お給仕の献立', color: '#e0a030', max: 5,
     detail: (n, run) => (run.hmMenu ? run.hmMenu.order.map((p, k) => ({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' }[p] + (k < run.hmMenu.i ? '✓' : k === run.hmMenu.i ? '←' : ''))).join(' ') + (run.hmMenu.scold ? '（おしかり：次は倍）' : '') : ''),
+    short: (n, run) => ({ mouth: '口', bust: '胸', hand: '手', hip: '尻', foot: '足' }[run.hmMenu?.order[run.hmMenu.i]] ?? ''),   // いまの一品
     desc: ['メイド長が責めてくる部位の順番（← がいま）', '5 品受けると「フルコース」', 'よけると「おしかり」：次の 1 品が倍']
   },
   'maskedNun.sin': {
@@ -86,6 +87,7 @@ export const GIRL_METERS = {
     color: '#ffd36b',
     max: 100,
     detail: (n, run) => (run.girlMeters?.['thiefChan.kamoLock'] ? 'カモ確定' : `${Math.floor(n)}/100`),
+    short: (n, run) => (run.girlMeters?.['thiefChan.kamoLock'] ? '確定' : `${Math.floor(n)}`),
     desc: ['上がる：見とれる・受け入れる・連打をやめる', '下がる：振り向く・抜け出す・断る・倒す', '高いほど、シーフちゃんに吸われる', '100：この冒険のあいだ、下がらない']
   },
   'kissDevil.mark': {

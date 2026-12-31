@@ -2,7 +2,7 @@
 // 奪われたものの台帳（2026-12-04）：この冒険で、誰に・何を奪われたか。負けたときの回想の 2 枚目で見せる（ui/defeatRecapView.js）
 //   save.currentRun.lossLedger（冒険ごと。新しい冒険で消える）
 //     girls[speciesId]：name・color・exp（吸った経験値。拾ったこぼれも）・climaxes（果てさせた回数）・stats（吸った能力）・items（拾ったスキル・ノード）
-//     weak[id]：この冒険で深まった弱さ（%）／stats[label]：この冒険で失った能力の合計
+//     weak[id]：この冒険で深まった弱さ（%）／stats[label]：この冒険で失って、拠点でも戻らない能力の合計
 //   記録するところ：gainDrainExperience（combatBind）・climaxStart（combatClimax）・gainWeakness・lossPopup（combatWeakness）・harvestTake（combatHarvest）・spillPick（combatSpill）
 import { WEAKNESSES } from '../data/weaknesses.js';
 
@@ -39,12 +39,12 @@ export const lossLedgerMethods = {
     L.weak[id] = Math.round(((L.weak[id] ?? 0) + gain) * 100) / 100;
   },
 
-  /** 失った能力（合計と、吸った子の分。label・unit は lossPopup の見出しと単位） */
-  ledgerStat(label, amt, unit = '', u = null) {
+  /** 失った能力（合計と、吸った子の分。label・unit は lossPopup の見出しと単位）。back：拠点でただで戻る物（合計には入れない） */
+  ledgerStat(label, amt, unit = '', u = null, { back = false } = {}) {
     if (!(amt > 0) || !label) return;
     const key = `${label}	${unit}`;   // 見出しと単位（回想で「胸への抵抗 -3%」）
     const L = this.ledger();
-    L.stats[key] = (L.stats[key] ?? 0) + amt;
+    if (!back) L.stats[key] = (L.stats[key] ?? 0) + amt;
     const g = u ? this.ledgerGirl(u) : null;
     if (g) g.stats[key] = (g.stats[key] ?? 0) + amt;
   },

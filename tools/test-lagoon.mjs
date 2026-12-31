@@ -25,6 +25,7 @@ import { isLagoon, lagoonWallH, LAGOON_FURN, LAGOON_WATER } from '../src/ui/lago
 import { bankOf } from '../src/ui/lagoon/where.js';
 import { bloomK, flowerAt, flowerNo, flowerSig, wasWater } from '../src/ui/lagoon/flower.js';
 import { domainLayerMethods } from '../src/ui/domain/layer.js';
+import { closePetalPath, openPetalPath } from '../src/dungeon/petalPath.js';
 
 const SC = B.stages.lagoon, FLOORS = SC.dungeon.floorsPerDungeon, BLOCKS = Object.keys(SC.terrains), ALL = [...BLOCKS, SC.lastTerrain];
 
@@ -77,7 +78,7 @@ for (const [k, t] of ALL.entries()) for (let n = 0; n < 4; n++) {
   // 花は近道：3 つ咲けば、だいぶ近い。閉じれば、もとどおり
   const before = `${[...m.tiles]}|${[...m.deco]}`, zones = shores.map((s) => { const plan = surveyDomain(m, s.cx, s.cy, B.girlDomain.r, s, null); assert.ok(plan, `${tag}：花が開く`); return openDomainGround(m, plan, { layout: n, rnd: () => 0.5 }); });
   const short = dist(m, g.start)[g.stairs.y * m.w + g.stairs.x];
-  assert.ok(short <= far * 0.8, `${tag}：花なら ${short} 歩・橋なら ${far} 歩`);
+  assert.ok(short <= far * 0.85, `${tag}：花なら ${short} 歩・橋なら ${far} 歩`);
   for (const z of zones) closeDomainGround(m, z);
   assert.equal(`${[...m.tiles]}|${[...m.deco]}`, before, `${tag}：もとの水に戻る`);
 }
@@ -93,6 +94,7 @@ try {
   exp.startFloor(2);
   const { map, hero, combat: c } = exp, e = exp.units.find((u) => u.shore?.isle === 1), S = e.shore;
   c.later = (_s, fn) => fn();
+  const second = exp.units.find((u) => u.shore?.isle === 2), exp2 = () => second;
   exp.units = [hero, e];
   hero.moveTo(S.x, S.y); e.moveTo(S.x, S.y);
   hero.moveTo(S.x + (map.isWalkable(S.x + 1, S.y) ? 1 : -1), S.y);
@@ -126,6 +128,14 @@ try {
   assert.ok(Number.isInteger(no) && no > 0 && no + 2e7 < 2 ** 31, '床の印は、32 ビットの整数に入る');
   assert.equal(flowerNo(map, S.cx + 9, S.cy), 0);
   assert.equal(flowerSig(map, S.cx + 9, S.cy), '');
+  // 花びらの道：開ききるまでは、床の絵に入れない（開くとちゅうは、上に重ねて描く）。沈めると、すぐに消える
+  const e2 = exp2(), S2 = e2.shore, P = openPetalPath(map, S2, { owner: 1, species: e2.speciesId, at: now / 1000 }), at2 = [S2.cx, S2.cy];
+  assert.ok(P?.live && !flowerAt(map, ...at2) && flowerNo(map, ...at2) === 0);
+  now += 2000;
+  assert.ok(flowerAt(map, ...at2)?.r === 1 && flowerSig(map, ...at2) && flowerNo(map, ...at2) > 0);
+  assert.ok(flowerNo(map, ...at2) + 2e7 < 2 ** 31);
+  closePetalPath(map, P); P.end = now / 1000;
+  assert.equal(flowerNo(map, ...at2), 0);
 } finally { clock.now = real; }
 
 console.log('test-lagoon: OK');

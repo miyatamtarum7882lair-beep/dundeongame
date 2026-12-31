@@ -8,11 +8,12 @@
 import { chebyshev } from '../dungeon/gridMath.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { SKILL_DEFS } from '../data/skills.js';
+import { STAGES_BY_ID } from '../data/stages.js';
 import { combosWith, COMBO_BY_ID2 } from '../data/girlCombos.js';
 import { comboFormsIn } from '../data/comboHome.js';
 import { SCHEME_OF, SCHEMES, STAGE_SCHEME, TRIP_BY_ATTR, CALL_LINES, ARRIVE_LINES, CALL_BROKEN, PLAN_BROKEN, BELL_LINES } from '../data/comboSchemes.js';
 import { pick } from '../core/util.js';
-import { alive } from './unitQuery.js';
+import { alive, isCopy } from './unitQuery.js';
 
 const bindSkillOf = (u, attr = null) => {
   const list = (ENEMIES_BY_ID[u?.speciesId]?.bindSkills ?? []).filter((id) => SKILL_DEFS[id]);
@@ -24,6 +25,9 @@ export const plotMethods = {
   schemeCfg() {
     return this.B.girlCombo?.scheme ?? null;
   },
+
+  /** 水の都の「重ね看板」（床の光が重なる。combatLagoonDuo.js）の組は、企み（待ちぶせ・檻）をしない。ふつうの演出も持つ組は、水の都でだけ */
+  schemeDuet(E) { return Boolean(E.duet && (!E.show || this.duetCfg?.())); },
 
   /** 企みが動いていない・止まっている場面（拘束・シーン・敗北・闘技場） */
   schemeBusy() {
@@ -38,7 +42,8 @@ export const plotMethods = {
   /** 企みの子の番。動いたら true（いつもの行動はしない） */
   schemeAct(e) {
     const S = this.schemeCfg();
-    if (!S || e.kind !== 'enemy' || this.schemeBusy() || e.dormant || e.seated || e.caged || e.decoyOf != null) return false;
+    if (!S || e.kind !== 'enemy' || this.schemeBusy() || e.dormant || e.seated || e.caged || isCopy(e)) return false;
+    if (e.stunTurns > 0) return false;   // ひるんでいる：相方を呼びはじめない・企みも進まない（2026-12-31。このしくみは、ひるみより先に聞かれる）
     if (e.schemeCall) return this.schemeCallTick(e);
     const s = this.exp.scheme;
     if (s && s.ids.includes(e.id)) return this.schemeMemberAct(e, s);
@@ -77,13 +82,13 @@ export const plotMethods = {
     if (Math.random() >= S.callChance) return false;
     let best = null;
     for (const E of combosWith(e.speciesId)) {
-      if (E.duet || E.members.length !== 2 || ex.schemeUsed?.[E.id]) continue;   // duet：水の都の組は、企み（待ちぶせ・檻）をしない
+      if (this.schemeDuet(E) || E.members.length !== 2 || ex.schemeUsed?.[E.id]) continue;
       const mate = E.members.find((m) => m !== e.speciesId);
       const u = ex.units.find((o) => o.speciesId === mate && alive(this, o) && !o.dormant);
       if (u && chebyshev(u.tx, u.ty, e.tx, e.ty) <= S.callFar) return false;   // 相方はもうそばにいる：呼ばない（相談のほうで）
       if (u) { best = { E, mate, id: u.id }; break; }
       // 2026-12-10 組み合わせの改革：この階にいない相方を駆けつけさせるのは、このステージでそろう組だけ（data/comboHome.js）
-      const here = comboFormsIn(E, this.save.currentRun?.stageId) && !ENEMIES_BY_ID[mate]?.boss;
+      const here = comboFormsIn(E, this.save.currentRun?.stageId) && !ENEMIES_BY_ID[mate]?.boss && (!ex.castWeights || ex.castWeights[mate] > 0);   // 顔ぶれの決まった階（淫魔城など）では、その子たちだけ
       if (here && (ex.schemeSpawned ?? 0) < S.spawnMax && !best) best = { E, mate, id: null };
     }
     if (!best) return false;
@@ -197,12 +202,12 @@ export const plotMethods = {
     const ex = this.exp;
     const hero = ex.hero;
     if ((ex.schemeReady ?? 0) > ex.turnCount || Math.random() >= S.planChance) return;
-    const ok = (u) => alive(this, u) && !u.dormant && !u.seated && !u.caged && !u.npcHold && !u.bonding && !u.schemeCall && u.decoyOf == null && !u.bait && !u.baitHide && !u.shore && !this.kitBusy(u);
+    const ok = (u) => alive(this, u) && !u.dormant && !u.seated && !u.caged && !u.npcHold && !u.bonding && !u.schemeCall && !isCopy(u) && !u.bait && !u.baitHide && !u.shore && !this.kitBusy(u);
     const seen = ex.units.filter((u) => ok(u) && ex.map.isVisible(u.tx, u.ty) && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= S.heroRange);
     const cands = [];
     for (const u of seen) {
       for (const E of combosWith(u.speciesId)) {
-        if (E.duet || ex.schemeUsed?.[E.id] || E.members[0] !== u.speciesId) continue;
+        if (this.schemeDuet(E) || ex.schemeUsed?.[E.id] || E.members[0] !== u.speciesId) continue;
         const units = E.members.map((m) => (m === u.speciesId ? u : ex.units.find((o) => o.speciesId === m && ok(o) && chebyshev(o.tx, o.ty, u.tx, u.ty) <= S.planRange)));
         if (units.every(Boolean)) cands.push({ E, units });
       }
@@ -230,7 +235,7 @@ export const plotMethods = {
     const target = this.schemeShowTarget(units);
     if (target && attrs.includes('bust') && attrs.includes('mouth') && Math.random() < S.showChance) return 'showOff';
     if (target && Math.random() < S.showChance) return 'show';
-    const st = STAGE_SCHEME[ENEMIES_BY_ID[E.members[0]]?.stage];
+    const st = STAGE_SCHEME[STAGES_BY_ID[this.save.currentRun?.stageId]?.no ?? ENEMIES_BY_ID[E.members[0]]?.stage];
     if (st && Math.random() < (S.stageChance ?? 0.6)) return st;
     if (['herd', 'pincer', 'crowd'].includes(E.ai) && Math.random() < S.herdChance) return 'deadEnd';
     return 'strike';
@@ -586,7 +591,7 @@ export const plotMethods = {
   schemeShowTarget(units) {
     const ex = this.exp;
     if (!units.some((u) => !this.girlNoNpc?.(u))) return null;   // 冒険者を吸える子がいない組
-    const list = ex.units.filter((a) => a.kind === 'adventurer' && a.adv && !a.adv.lewdAlly && !(a.adv.down > 0) && !a.adv.binders?.length && !a.adv.rescue && ex.map.isVisible(a.tx, a.ty));
+    const list = ex.units.filter((a) => a.kind === 'adventurer' && a.adv && !(a.adv.down > 0) && !a.adv.binders?.length && !a.adv.rescue && ex.map.isVisible(a.tx, a.ty));
     let best = null;
     let bd = Infinity;
     for (const a of list) for (const u of units) {

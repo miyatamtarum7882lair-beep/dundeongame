@@ -74,18 +74,18 @@ export const ACADEMY_COMBOS = [
     }
   },
   {
-    id: 'lockString', members: ['padlockMaid', 'stringSensei'], name: '鍵と糸の宿題', attr: 'hand', shapes: ['heartLine', 'star'], show: 'lockString',
+    id: 'lockString', members: ['padlockMaid', 'stringSensei'], name: '鍵と宿題', attr: 'hand', shapes: ['heartLine', 'star'], show: 'lockString',
     ai: 'leash', climax: false, syn: ['gaze', 'guard'],
-    intro: ['かちゃ。……鍵は、わたしが持ってるからね♡', 'では、宿題です。糸が切れるまでに、解いてごらんなさい'],
-    texts: ['かちゃ♡', 'つー……', 'まだ、だめ', '引きますよ', 'あけてほしい？', '不正解', 'もう一問'],
+    intro: ['かちゃ。……鍵は、わたしが持ってるからね♡', 'では、宿題です。鍵があくまでに、解いてごらんなさい'],
+    texts: ['かちゃ♡', 'からん……', 'まだ、だめ', '減点ですよ', 'あけてほしい？', '不正解', 'もう一問'],
     finish: '時間切れ。……鍵は、また明日ね♡',
-    chant: ['鍵、あけてほしい？ ……だめ♡', 'この糸、どこまで伸びるかしら', '答えは、出させてあげません', 'がまんの宿題、追加です', 'わたしの前でしか、あかないよ♡'],
+    chant: ['鍵、あけてほしい？ ……だめ♡', 'もう一問、むずかしいのを出しましょう', '答えは、出させてあげません', 'がまんの宿題、追加です', 'わたしの前でしか、あかないよ♡'],
     fx: [{ at: 'start', do: 'leash', who: 0, turns: 8, range: 3, drain: 0.04 }, ST('handLed', 3), W('hand'), W('edge', 7)]
   },
   {
     id: 'stageFront', members: ['hipSwayDancer', 'fanserviceIdol'], name: '舞台と最前列', attr: 'hip', shapes: ['heart', 'star'], show: 'stageFront',
     ai: 'bait', climax: true, syn: ['gaze', 'pincer'],
-    intro: ['目の前で、振ってあげる。……目をそらさないで♡', '最前列のきみに、ファンサ♡ ……手、にぎっててあげる'],
+    intro: ['目の前で、振ってあげる。……目をそらさないで♡', '最前列のきみは、とくべつ♡ ……手、にぎっててあげる'],
     texts: ['ふりふり♡', 'ぎゅっ♡', 'こっち見て♡', 'もっと近く♡', 'ウインク♡', 'くいっ♡', 'アンコール♡'],
     finish: 'お尻と手にはさまれて……いちばんのファンになっちゃったね♡',
     chant: ['右見て、左見て♡', 'せーの、ふりふり♡', '最前列は、逃げられないよ♡', '舞台の上まで、濃くなって', 'アンコール、言えるでしょう？'],
@@ -137,12 +137,12 @@ export const ACADEMY_COMBOS = [
     }
   },
   {
-    id: 'quietBosom', members: ['bosomMiko', 'heartbeatLibrarian'], name: '静かな懐', attr: 'bust', shapes: ['heart', 'moon'], show: 'quietBosom',
+    id: 'quietBosom', members: ['bosomMiko', 'heartbeatLibrarian'], name: '静かなお社', attr: 'bust', shapes: ['heart', 'moon'], show: 'quietBosom',
     ai: 'guard', climax: false, syn: ['soft', 'mend'],
-    intro: ['おいで。……懐で、あたためてあげる♡', '……図書室では、お静かに。……音は、ここで聴いて'],
+    intro: ['おいで。……お社で、あたためてあげる♡', '……図書室では、お静かに。……音は、ここで聴いて'],
     texts: ['ぬく……♡', 'とくん', 'しー……', 'あったかい♡', 'とくん、とくん', 'ねむい？', 'もっと奥♡'],
     finish: '……静かに、濃くなったね。……神さまも、ゆるしてくれる♡',
-    chant: ['しー……とくん', '懐の奥は、あったかいよ♡', '……鼓動、そろってきた', 'ねむっても、はさんだままだよ♡', '……声、出したら、だめ'],
+    chant: ['しー……とくん', 'お社の奥は、あったかいよ♡', '……鼓動、そろってきた', 'ねむっても、はさんだままだよ♡', '……声、出したら、だめ'],
     fx: [PINCH({ turns: 5, density: 5, mode: 'sync' }), W('bust'), ST('dreamFog', 4)]
   },
   {
@@ -229,7 +229,7 @@ export const ACADEMY_COMBOS = [
   },
   // ================= 学園のゲストと =================
   {
-    id: 'dressCheck', guest: 'academy', members: ['prefect', 'stockingHonor'], name: '風紀と優等生の服装検査', attr: 'foot', shapes: ['card', 'star'], show: 'dressCheck',
+    id: 'dressCheck', members: ['prefect', 'stockingHonor'], name: '風紀と優等生の服装検査', attr: 'foot', shapes: ['card', 'star'], show: 'dressCheck',
     ai: 'guard', climax: false, syn: ['gaze', 'guard'],
     intro: ['服装検査です。……動かないこと。違反は、口で取り締まります', '押さえておくのは、わたしの足で。……模範解答を、見せてあげるわ'],
     texts: ['違反です', 'すり……', 'ちゅ', '減点よ', '動かない', '再検査', 'よろしい'],
@@ -238,7 +238,7 @@ export const ACADEMY_COMBOS = [
     fx: [PINCH({ turns: 4, density: 6 }), W('foot'), W('mouth', 7), ST('weakExposed', 3)]
   },
   {
-    id: 'witchLesson', guest: 'academy', members: ['seniorWitch', 'cleavageWitch'], name: '先輩魔女の谷間の手ほどき', attr: 'bust', shapes: ['star', 'bubble'], show: 'witchLesson',
+    id: 'witchLesson', members: ['seniorWitch', 'cleavageWitch'], name: '先輩魔女の谷間の手ほどき', attr: 'bust', shapes: ['star', 'bubble'], show: 'witchLesson',
     ai: 'pincer', climax: true, syn: ['soft', 'pincer'],
     intro: ['では、実演します。……はさむときは、こう', 'ふふ……先輩、わたしの谷間のほうが、深いわよ♡'],
     texts: ['むにゅ', 'とぷん♡', 'こうです', 'もっと奥♡', '復習', '沈んで♡', 'よくできました'],
@@ -277,7 +277,7 @@ export const ACADEMY_COMBOS = [
     id: 'idolUnit', guest: 'academy', members: ['fanserviceIdol', 'nigiIdol'], name: '放課後のアイドルユニット', attr: 'hand', shapes: ['star', 'heart'], show: 'idolUnit',
     ai: 'bait', climax: true, syn: ['gaze', 'power'],
     intro: ['今日は、ふたりで握手会♡ ……手、出して？', 'にぎにぎ♡ 左右から、にぎってあげるね'],
-    texts: ['ぎゅっ♡', 'にぎにぎ♡', 'ウインク♡', 'はなさない♡', 'ファンサ♡', 'しこ……♡', 'もう一周♡'],
+    texts: ['ぎゅっ♡', 'にぎにぎ♡', 'ウインク♡', 'はなさない♡', 'きみだけ♡', 'しこ……♡', 'もう一周♡'],
     finish: 'はがしの時間です♡ ……でも、きみだけ、延長してあげる',
     chant: ['せーの、にぎにぎ♡', '右手とわたし、左手とこの子♡', '推しは、どっち？ ……えらべないよね', '握手券、もう一枚♡', 'ずっと、にぎっててほしい顔♡'],
     fx: [PINCH({ turns: 4, density: 6 }), W('hand'), W('gaze', 7), ST('handLed', 3)],
@@ -292,7 +292,7 @@ export const ACADEMY_COMBOS = [
     }
   },
   {
-    id: 'patrolTrio', guest: 'academy', members: ['prefect', 'kissmarkCheer', 'flickRunner'], name: '見回りの三人', attr: 'mouth', shapes: ['lips', 'card'], show: 'patrolTrio',
+    id: 'patrolTrio', members: ['prefect', 'kissmarkCheer', 'flickRunner'], name: '見回りの三人', attr: 'mouth', shapes: ['lips', 'card'], show: 'patrolTrio',
     ai: 'surround', climax: false, syn: ['hunt', 'gaze'],
     intro: ['廊下を走らない。……見回り中です', '見つけたー！ 印、つけちゃうね♡ ちゅっ', '逃げたら、追いかけて、でこぴんね'],
     texts: ['違反です', 'ちゅっ♡', 'ぴんっ', '止まりなさい', 'もう一個♡', '追いついた', '記録します'],

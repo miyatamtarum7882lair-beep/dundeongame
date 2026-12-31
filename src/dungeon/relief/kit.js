@@ -14,7 +14,9 @@ export const LM_DECO = new Set([DECO.TAVERN, DECO.CLUB, DECO.DANCE, DECO.EAVES, 
  */
 export const GROUND_OK = {
   club: [DECO.CLUB], rain: [DECO.ROAD, DECO.PUDDLE], tavern: [DECO.TAVERN, DECO.PLANK], slum: [DECO.LANE],   // 繁華街の、床に模様のある街区（前は、名所のほかは建たなかった）
+  arcade: [], rooftop: [DECO.ROOFTOP],   // 2026-12-31：アーケード通りは、通りも店も、建てない／屋上のネオンは、屋上の床に（渡り板の上には建てない）
   onsen: [DECO.PAVE, DECO.STONES], inn: [DECO.PLANK, DECO.TATAMI, DECO.GRAVEL], apothecary: [DECO.LANE, DECO.ROAD, DECO.PLANK], sakura: [DECO.MOSS, DECO.PETALS], lakeside: [DECO.SAND, DECO.PAVE, DECO.LANE],
+  bamboo: [DECO.GROVE, DECO.SANDO], festival: [],   // 2026-12-31：縁日の参道は、地面そのものが石段で上がる
   classWing: [DECO.CLASSFLOOR, DECO.GRAVEL], clinicLab: [DECO.TILEF, DECO.CLASSFLOOR], gymField: [DECO.GROUND, DECO.MOSS, DECO.GYMFLOOR], poolBeach: [DECO.POOLDECK, DECO.SAND], canteen: [DECO.TILEF], bookMusic: [DECO.REDCARPET, DECO.GYMFLOOR], dormShrine: [DECO.MOSS]
 };
 /** 広い街区は「部屋 1 つ」で掘ってあるので、建てる場所を 14 × 12 マスほどに分ける（分けないと、広場に 1 つしか建たない） */

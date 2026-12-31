@@ -15,7 +15,7 @@ export const ONOMATO_STYLES = {
   slow: { lines: ['びゅ〜……♡ びゅ〜……♡', 'どっ……ぴゅん……♡', 'びゅる、る〜……♡', 'とぷ……とぷん……♡', 'びゅ〜〜……♡ とまらないね……♡'], color: '#d9a0ff' }
 };
 const STYLE_GROUPS = {
-  gal: ['peachGal', 'plumpGal', 'hipOnee', 'hipThief', 'thiefChan', 'fallenDancer', 'veilDancer', 'bigHipBunny', 'casinoBunny', 'crestGal', 'lickOnee', 'pirate', 'squatBunny'],
+  gal: ['peachGal', 'plumpGal', 'hipOnee', 'hipThief', 'thiefChan', 'fallenDancer', 'veilDancer', 'bigHipBunny', 'casinoBunny', 'crestGal', 'lickOnee', 'pirate', 'squatBunny', 'gyaruAlly', 'chinaAlly'],
   brat: ['soleImp', 'twinDevil', 'backBunny', 'brattyMaid', 'smugAngel', 'copyImp', 'collarImp', 'bully', 'dragonMiko'],
   cold: ['jitoMaid', 'headMaid', 'maskedNun', 'latexDoll', 'glassSaint', 'tamer', 'hoseOnee', 'prefect', 'queenSucc', 'clawFiend', 'seniorWitch'],
   slow: ['fallenSister', 'hypnoSister', 'witchSuccubus', 'gooGirl', 'shrinkWitch', 'meltBunny', 'oldFox', 'bustFox', 'peonyFox', 'violetHorn']

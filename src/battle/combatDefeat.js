@@ -1,6 +1,6 @@
 // File: src/battle/combatDefeat.js
 // Combat のメソッド群：敗北（記録・吸い尽くし・敗北後の拘束演出・確定）。combat.js から Combat.prototype へ取り込む。
-import { earnRp } from './rewardPoints.js';
+import { earnRp, rpTerms } from './rewardPoints.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -302,7 +302,7 @@ export const defeatMethods = {
     onEnd?.();
   },
 
-  // 敗北の代償を刻む（負け癖・蓄積デバフ・耐性・拠点の強化）
+  // 敗北の代償を刻む（永続デバフ）。勇者のウェブは、この前の場面で、もう空になっている（combatGiveUp.js の drainDefeatWeb）
   defeatMarks(d, present, culprits, cause) {
     const { B, p } = this;
     const H = B.defeatHarvest;
@@ -313,12 +313,6 @@ export const defeatMethods = {
     {
       // 永続デバフ「◯◯に弱い」：とどめの部位（あきらめたなら、誘いにも）。回想にも並べる
       for (const ev of this.weaknessOnDefeat(d)) harvest.debuffs.push(`${WEAKNESSES[ev.id].label} ${round1(ev.before)}% → ${round1(ev.after)}%`);
-      // ウェブのノードだけを奪う。周回で得た初期能力は残る
-      for (let i = 0; i < (B.rpDrain.defeatCount ?? 0); i++) {
-        const thief = (i === 0 ? cause : null) ?? present[i % Math.max(1, present.length)];
-        const r = thief ? this.eco.drainBaseUpgrade(thief) : null;
-        if (r) harvest.debuffs.push(`${r.name} ${r.before} → ${r.after}段（拠点の強化を吸われた）`);
-      }
       this.fx({ type: 'wash', color: '#c2006b', alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.2 });
       this.fx({ type: 'glyph', x: hb.x, y: hb.y + 42, style: 'heart', color: '#ff2d86', sub: '#ffd6ec', r: 90, life: 2.0, spin: 1.5 });
       this.fx({ type: 'callout', delay: 0.15, x: hb.x, y: hy - 70, text: '弱いところが、刻まれていく……', color: '#ff4fa3', size: 26, life: 1.8, rise: 16 });
@@ -345,12 +339,18 @@ export const defeatMethods = {
     return out;
   },
 
+  /** 雪辱ポイントの倍率を控える。負けの場面はウェブを空にしてから精算するので、それまで効いていた分を使う */
+  keepRpTerms() {
+    return (this.rpKeep ??= rpTerms(this.p, this.B));
+  },
+
   // 学習（カモ度・最後に負けた技）と、癖・耐性の悪化を記録する。ランのリセットは呼び出し側
   finalizeDefeat(cashOut = null) {
     const d = this.defeated;
     if (!d) return;
     const { B, p } = this;
     const run = this.save.currentRun;
+    this.keepRpTerms();
     // 演出を飛ばした場合にも、敗北の結果を同じにする。通常は最後の拍ですでに空。
     this.drainDefeatWeb(this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === d.raceId));
 
@@ -370,7 +370,7 @@ export const defeatMethods = {
     if (!this.harvest) this.weaknessOnDefeat(d);   // 吸い尽くしの演出が無かったとき（テストなど）は、ここで弱さを刻む
     p.stats.defeatCount += 1;
     // 拠点の強化に使う雪辱ポイント
-    const rpGain = this.eco.rpForDefeat(run.floor, this.runStats().climaxes);
+    const rpGain = this.eco.rpForDefeat(run.floor, this.runStats().climaxes, this.rpKeep.fall);
     earnRp(this.save, rpGain);
     cashOut?.();
     this.lastRpGain = run.earnedRp;
@@ -384,6 +384,8 @@ export const defeatMethods = {
     p.runCount += 1;
     this.defeated = null;
     this.harvest = null;
+    this.rpKeep = null;
+    this.webDrainGrown = 0;
     this.stunTurns = 0;
     this.clearChoice();
     this.director.clear();

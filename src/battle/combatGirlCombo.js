@@ -162,7 +162,7 @@ export const girlComboMethods = {
         const u = who(f.who);
         let n = 0;
         for (const s of [...this.spills()]) if (s.kind !== 'exp' && chebyshev(s.x, s.y, u.tx, u.ty) <= (f.range ?? 4)) { this.spillPick(u, s); n += 1; }
-        if (n) this.fx({ type: 'callout', delay: 0.4, x: this.body(u).x, y: this.head(u).y - 60, text: `こぼれた力を、${n} つ飲み込まれた……もう戻らない`, color: '#c070ff', size: 18, life: 2.0 });
+        if (n) this.fx({ type: 'callout', delay: 0.4, x: this.body(u).x, y: this.head(u).y - 60, text: `こぼれた力を、${n} つ飲み込まれた……拠点まで戻らない`, color: '#c070ff', size: 18, life: 2.0 });
         break;
       }
       case 'expTo':

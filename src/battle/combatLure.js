@@ -21,7 +21,6 @@ const FINISHER_LINES = ['ふふ、自分から来たの？♡ ……いいよ、
 // 吸い取ったときの台詞
 const STEAL_LINES = {
   mana: '魔力、まだ残ってたんだね♡',
-  upgrade: 'あなたが積み上げたもの、ぜーんぶ、わたしのものになっていくね♡',
   resist: 'ここ、もう守れないね♡ ……わたしの中で、ずっと溶かしてあげる',
   levels: 'ん……レベル、ごちそうさま♡ あなたの強さ、ちゃーんと覚えたよ'
 };
@@ -287,17 +286,14 @@ export const lureMethods = {
     let gained = '';
     let color = '#b06bff';
     if (id === 'mana') {
-      const n = this.loseMana(Math.max(S.manaMin, Math.round(this.hs.mana * S.manaRate)));
+      const n = this.loseMana(Math.max(S.manaMin, Math.round(this.hs.mana * S.manaRate)), e);
       if (!n) return;
       lost = `魔力 -${n}`;
       gained = '魔力をもらった';
       color = '#bd9aff';
     } else if (id === 'upgrade') {
-      const r = this.eco.drainBaseUpgrade(e);
-      if (!r) return;
-      lost = '拠点の加護';
-      gained = '加護を、わたしの力に';
-      color = '#9fe3ff';
+      this.eco.drainBaseUpgrade(e);   // 見せ場・せりふ・記録は、ウェブを吸われる演出（combatWebDrain.js）にまかせる
+      return;
     } else if (id === 'resist') {
       const a = this.stealResistAttr(e);
       if (!a) return;

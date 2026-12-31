@@ -28,6 +28,7 @@ c.gainDrainExperience(b, 300);
 c.gainDrainExperience(b, 50, { shared: true });   // 分けてもらった分は数えない
 // 能力：吸った子と合計
 c.harvestTake(b, 'mana', null, 20, { quiet: true });
+c.ledgerStat('口の耐性', 5, '', b);
 // 弱さ：この冒険で深まった分
 c.gainWeakness('mouth', 7, { quiet: true });
 // 果てさせた子
@@ -47,7 +48,8 @@ assert.equal(L.girls[0].climaxes, 1);
 assert.equal(L.girls[1].climaxes, 1);
 assert.deepEqual(L.girls[0].items, ['「テストのスキル」']);
 assert.ok(L.girls[1].stats.some((x) => /魔力/.test(x.label) && x.amt === 20), '吸った子の分');
-assert.ok(L.stats.some((x) => /魔力/.test(x.label) && x.amt === 20), '合計');
+assert.ok(L.stats.some((x) => x.label === '口の耐性' && x.amt === 5), '合計');
+assert.ok(!L.stats.some((x) => /魔力/.test(x.label)), '魔力は、拠点でただで戻るので、「失ったもの」の合計には入れない');
 assert.ok(L.weak.some((x) => x.id === 'mouth' && x.pct >= 7), '刻まれた弱さ');
 
 // 負けた：回想に渡る

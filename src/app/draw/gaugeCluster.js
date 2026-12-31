@@ -210,7 +210,7 @@ function spotsNow() {
   if (!L.inRun) return null;
   return {
     tube: densityGauge.tube, surfY: densityGauge.surfY, level: L.level, web: L.web, join: L.join, labelLeft: L.labelLeft, labelYs: L.labels,
-    exp: { x: L.lv0.x, y: L.lv0.y + L.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）
+    exp: { x: L.lv0.x, y: L.lv0.y + L.r + 18 },   // EXP の札（心音：ここから、経験値が流れ出す。2026-12-19）
     fall: { hearts: crest.hearts(L.hearts), level: fallLevelOf(save.persistent) }   // 堕ち度のハートの列（心音）
   };
 }

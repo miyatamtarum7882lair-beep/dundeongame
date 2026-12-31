@@ -1,5 +1,5 @@
 // File: src/app/camp.js
-// 拠点（2026-12-27。src/main.js から切り出し）：置き物・仲間・エロ味方との話、ステージに入る・拠点へ戻る
+// 拠点（2026-12-27。src/main.js から切り出し）：置き物・仲間との話、ステージに入る・拠点へ戻る
 import { createBaseTools } from '../ui/baseTools.js';
 import { B } from '../data/balance.js';
 import { createBaseActions } from '../ui/baseActions.js';
@@ -14,8 +14,6 @@ import { WEAPON_ITEMS, makeWeaponItem, ARMORS, makeArmor } from '../data/equipme
 import { relicDef, addRelic } from '../battle/relicSystem.js';
 import { resistBonus } from '../battle/heroBonus.js';
 import { COMPANIONS, COMPANION_IDS } from '../data/companions.js';
-import { openLewdAllyTalk } from '../ui/lewdAllyView.js';
-import { availableLewdAllies, LEWD_ALLIES, invasionOf } from '../data/lewdAllies.js';
 import { openCompanionChat, openCompanionTalk, openStageConfirm } from '../ui/companionView.js';
 import { app } from './state.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -25,15 +23,14 @@ import { baseDock } from './docks.js';
 import { showTitleScreen, clearRunFx, clearRecapFx, refreshCorruption, clearNormalDebuffs } from './runFlow.js';
 import { openMenu, openStatus, openGuide, openDebugArmory } from './menus.js';
 import { startFxLab } from './recollection.js';
-import { pickLine } from '../core/util.js';
 
 // ---- 拠点マップ（夢の入り口）。主人公を歩かせて、置き物を調べる（dungeon/baseMap.js）----
-//   2026-12-19 拠点の改修 3（docs/base-camp.md）：北の夢の門／着く場所の左右に、雪辱（勇者ウェブ・レベルもどし薬）と支度の 1 列・1 歩先に、もう一度の門／東の仲間のテント（持ち場・エロ味方の家具）
+//   2026-12-19 拠点の改修 3（docs/base-camp.md）：北の夢の門／着く場所の左右に、雪辱（勇者ウェブ・ちからもどし薬）と支度の 1 列・1 歩先に、もう一度の門／東の仲間のテント（持ち場）
 //   面影の間：立ち姿（5 人ずつ） → その子だけのキャラ設定。回想の水晶・図鑑の書架
 
-// 拠点の小さな用事：掛け合い・浄化の泉・レベルもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
-const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({
-  B, save, clock, later, audio, floatLog, exploration, combat,
+// 拠点の小さな用事：浄化の泉・ちからもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
+const { wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({
+  B, save, clock, audio, floatLog, exploration, combat,
   refreshBaseHero: () => {
     refreshBaseHero();
     refreshBaseNotices();   // 薬は画面を閉じずに使うので、名札の用事もここで消す。
@@ -43,7 +40,7 @@ const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = creat
 // 拠点の用事：置き物・面影・用事の帯・魔法陣（ui/baseActions.js。2026-12-23 切り出し）。画面を開く関数は、下で宣言したものを渡す
 export const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero } = createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
-  heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt, openLewdAllyTalkAt,
+  heroLevelInfo, drinkLevelPotion, wipeDebuffsAtBase, openMenu, openStatus, showTitleScreen, startStageWithConfirm, openCompanionTalkAt,
   openGuide, openDebugArmory, startFxLab, preloadGallery: () => { void dungeonView.preload(ENEMIES.map((e) => e.id)); }
 });
 
@@ -54,7 +51,7 @@ export const offers = createOfferQueue({ B, save, combat, clock, audio, later, s
 export const { showBaseCamp, enterStage, resumeStage } = createStageFlow({
   B, save, clock, audio, bgm, floatLog, exploration, combat, timeMode, boundCharm, offers, dock: () => baseDock, isTitleActive: () => app.titleActive,
   leaveTitle: () => { app.closeTitle(); app.titleActive = false; }, takeRunEndTitle: () => { const t = app.runEndTitle; app.runEndTitle = null; return t; }, clearRunFx, clearRecapFx, playIris,
-  refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, lewdAllyWelcome, campBanter, heroLevelInfo
+  refreshBaseHero, refreshCorruption, clearNormalDebuffs, applyDebugLoadout, companionsWelcome, heroLevelInfo
 });
 
 // 冒険の続き（2026-12-28。core/runKeep.js）：階を始めるたびに控える。負けた・クリアしたら、もう続けられない
@@ -62,7 +59,7 @@ exploration.on('floorKeep', ({ floor }) => { keepFloor(save, exploration, floor)
 exploration.on('defeatStart', () => { if (!exploration.arena) dropKeep(); });
 exploration.on('stageClear', dropKeep);
 
-/** 拠点にいる間の勇者：次に入るときのレベル・最大HP/MP（拠点の強化・選んだ武器）。HP・MP は満タン */
+/** 拠点にいる間の勇者：次に入るときのレベル・我慢と魔力の最大値（勇者のウェブ・選んだ武器）。どちらも満タン */
 // 装備を変えたら、ステータスがどう変わるか（床の装備・武器の棚）
 export function statusEnv() {
   return { resistBaseOf: (a) => combat.eco.resistanceOf(a) - gearResist(save, a) };
@@ -140,51 +137,9 @@ function companionsWelcome(settle) {
     for (const u of here) { const line = combat.companionLine?.(u.speciesId, 'console'); if (line) { later(t, () => combat.speak(u, line)); t += 2.4; } }
   }
   app.pendingConsole = false;
-  return t;
 }
 /** 話しかけた */
-/** エロ味方（2026-12-10。ui/lewdAllyView.js）：話しかけた。一枚絵の設定から戻ると、また話す画面 */
-const lewdAfterRun = new Set();
-function openLewdAllyTalkAt(id) {
-  audio.playSE('heartPop');
-  const afterRun = lewdAfterRun.has(id);
-  lewdAfterRun.delete(id);
-  openBaseOverlay('lewdAlly', (done) => openLewdAllyTalk({
-    id, B, save, afterRun, playSE: (x) => audio.playSE(x),
-    onPortrait: () => setTimeout(() => openBaseOverlay('charm', (d2) => openCharmEditor(id, () => { d2(); openLewdAllyTalkAt(id); })), 0),
-    onChange: () => scheduleSave(save),
-    onClose: done
-  }));
-}
-/** 拠点に戻った：エロ味方が現れた（はじめて）・ついてきていた・浸食が進んだ */
-function lewdAllyWelcome(went, settle, invBefore, t0 = 0) {
-  let t = Math.max(t0, 1.4 + (settle?.lost?.length ? 2.2 : 0));
-  for (const id of availableLewdAllies(save.persistent, B)) {
-    const C = LEWD_ALLIES[id];
-    const u = exploration.units.find((x) => x.kind === 'buddy' && x.speciesId === id);
-    if (!save.persistent.lewdAllies?.[id]?.met) {
-      // 2026-12-12：恋人ねこちゃんは、仲間の代わりではなく、魔性の子たちの気配に誘われて来る
-      const where = C.base ? `いなくなった${COMPANIONS[C.base]?.name ?? '仲間'}の東屋の前に……` : '魔性に堕ちた子たちの甘い気配に誘われて……勇者の東屋の前に、';
-      floatLog.push({ text: `${where}${C.name}が立っている（話しかけられる）`, color: C.color, mark: '♥', importance: 'major' });
-      later(Math.max(0.1, t - 0.4), () => audio.playSE('temptPrelude'));   // 2026-12-11
-      if (u) { const line = C.lines.appear[0]; later(t, () => combat.speak(u, line)); t += 2.2; }
-      continue;
-    }
-    if (went?.includes(id)) {
-      lewdAfterRun.add(id);
-      if (u) { const L = C.lines.afterRun; later(t, () => combat.speak(u, pickLine(L))); t += 2.0; }
-    }
-  }
-  // 恋人ねこちゃん（2026-12-12）：残っている仲間の心が、少しずつ染まる
-  const lk = combat.lastLoverInfluence ?? 0;
-  combat.lastLoverInfluence = 0;
-  if (lk > 0 && Object.values(save.persistent.companions ?? {}).some((c) => c && !c.lost)) floatLog.push({ text: `${LEWD_ALLIES.loverAlly.name}の「ダーリンは、わたしの」……仲間たちの心が、甘く揺れる（穢れ +${lk}）`, color: LEWD_ALLIES.loverAlly.ring, mark: '♥' });
-  const inv = invasionOf(save.persistent, B);
-  if (inv.lv > (invBefore ?? 0)) { floatLog.push({ text: `拠点の浸食が進んだ：「${inv.name}」`, color: '#ff7ab8', mark: '❀', importance: 'major' }); later(1.2, () => audio.playSE('debuffDeepen', { gain: 0.8 })); }   // 2026-12-11
-  return t;
-}
 function openCompanionTalkAt(id) {
-  if (LEWD_ALLIES[id]) { openLewdAllyTalkAt(id); return; }
   audio.playSE('heartPop');
   const p = save.persistent;
   // 仲間どうしの会話（2026-12-05）：ひそひそ話していたら、まず立ち聞きしてしまう

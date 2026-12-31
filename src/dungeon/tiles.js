@@ -31,6 +31,13 @@ export const DECO = { NONE: 0, PATH: 1, GRASS: 2, FLOWER: 3, ROAD: 4, SHOP: 5, D
   LOCKER: 112, BOOKCASE: 113, BBOARD: 114, YASHIRO: 115, CAFETBL: 116, TORIIP: 117,
   // 2026-12-30：女の子の蜜室（dungeon/domainGround.js・ui/domain/）：DOMAIN 蜜室の床・DOMDEEP 濃い床（歩くと 2 ターン）・DOMPROP 蜜室の置き物（壁・見える）
   DOMAIN: 118, DOMDEEP: 119, DOMPROP: 120,
+  // 2026-12-31：繁華街の「アーケード通り」「屋上のネオン」（dungeon/arcadeTerrain.js・rooftopTerrain.js）
+  //   床＝ARCADE アーケードの敷石・SHOPIN 店の中・ROOFTOP 屋上の床
+  //   壁で見える＝GACHA カプセル玩具の機械・SHOPSHELF 商品の棚・ACUNIT 室外機・VENTPIPE 換気の筒・ROOFGAP ビルの谷間（平ら）／壁で見えない＝WATERTANK 給水塔・SIGNBACK ネオン看板の裏
+  ARCADE: 140, SHOPIN: 141, GACHA: 142, SHOPSHELF: 143, ROOFTOP: 144, ROOFGAP: 145, ACUNIT: 146, VENTPIPE: 147, WATERTANK: 148, SIGNBACK: 149,
+  // 2026-12-31：東洋の町の「竹林の小道」「縁日の参道」（dungeon/bambooTerrain.js・festivalTerrain.js）
+  //   床＝SANDO 参道の石畳・GROVE 林の土／壁で見える＝TSUKUBAI 手水鉢／壁で見えない＝YATAI 縁日の屋台
+  SANDO: 150, GROVE: 151, TSUKUBAI: 152, YATAI: 153,
   // 2026-12-30：ステージ「花ひらく水の都」（dungeon/lagoonTerrains.js・ui/lagoon/）
   //   床＝MARBLE 白い石畳・LILYPAD 人が乗れる大きな丸い葉・PETALBR 橋になって残った花・BOATDECK 舟の甲板・PARLOR 水辺の家の中
   //   壁で見える・下は水＝FLOATLAMP 水に浮かぶ灯り・BOAT つながれた小舟／壁で見える・床の上＝DAYBED 天蓋の寝台・VANITY 水鏡の鏡台・WFOUNT 白い噴水・PLANTER 花の植えこみ

@@ -43,6 +43,7 @@ assert.equal(HO_TREE.branchNames.cruel, '封印の道');
   assert.equal(t.c.heroSkill('stealth') != null, true, '使おうとしても、使えない');
   assert.equal(t.c.heroSealed({ items: true }), 0, 'ふだんは、アイテムは封印しない');
   t.save.persistent.consumables = { ...(t.save.persistent.consumables ?? {}), manaVial: 1 };
+  t.c.hs.mp = 1;   // 我慢が満タンだと、小瓶は使えない
   assert.equal(t.c.eco.canUseItem('manaVial'), true, 'アイテムは使える');
   t.exp.turnCount += turns;
   assert.equal(t.c.heroSealed(), 0, '解ける');

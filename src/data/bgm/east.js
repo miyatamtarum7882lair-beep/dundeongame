@@ -7,6 +7,7 @@ export default {
     3: ['Am | F | Dm | E7sus4 | Am | Bbmaj7 | Dm7 | E7sus4', 'E5:3 F5 E5 C5 | A5:3 F5 C5:2 | D5:2 F5:2 A5:2 | B5:3 A5 E5:2 | C6:3 B5 A5 E5 | F5:3 A5 D5:2 | A5:2 F5:2 C5:2 | B4:2 D5:2 E5:2']
   },
   main: 'onsen',
+  like: { bamboo: 'inn', festival: 'sakura' },   // 曲を借りるマップ（2026-12-31。core/bgm/arrange.js）
   maps: {
     // 温泉街：箏と尺八。桶の音、湯の音。つい、長湯
     onsen: {

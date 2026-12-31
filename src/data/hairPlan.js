@@ -118,7 +118,7 @@ loveBunny ｜ halftwin 腰 t ; 結び目に、青いリボン ｜ hightwin 腰 t
 meltBunny ｜ pony 腰 t ｜ wave 腰 r
 pamperOnee ｜ lowbun 胸 s ; おだんごに、白い花の髪飾り ｜ wave 胸 s
 pleadBunny ｜ wave 腰 c ｜ lowtwin 胸 s ; 結び目に、黄色いリボン
-shrinkWitch ｜ lowtwin ひざ x ; 毛先に、金の筒の飾り（左右同じ） ｜ lowpony 腰 x ; 毛先に、金の筒の飾り
+shrinkWitch ｜ ropetwin ひざ x ; 毛先に、金の筒の飾り（左右同じ） ｜ lowpony 腰 x ; 毛先に、金の筒の飾り
 twinAngel ｜ looptwin 胸 p ; 結び目に、白い小さな羽根の飾り（左右同じ） ｜ twobraid 胸 p ; 結び目に、白い小さな羽根の飾り（左右同じ）
 twinDevil ｜ drill 胸 p ; 縦ロールの根もとに、赤いリボン（左右同じ） ｜ hime 背中 r
 witchSuccubus ｜ lowpony 腰 s ; 結び目に、黒いリボン ｜ longcurl 腰 s
@@ -148,17 +148,17 @@ dropoutMage ｜ loopbraid 肩 p ; 帽子の下に見える ｜ longcurl 腰 s
 crestGal ｜ hightwin 腰 p ｜ jelly 腰 m
 fallingAngel ｜ crown 胸 r ｜ dutchtwin 胸 p
 scentBunny ｜ straight 足首 p ｜ curlpony ひざ p
-squatBunny ｜ pony ひざ p ｜ halftwin 腰 r
-whiteSucc ｜ rollbun 胸 x ｜ victory 腰 x
+squatBunny ｜ bubblepony ひざ p ｜ halftwin 腰 r
+whiteSucc ｜ sidebun 胸 x ｜ victory 腰 x
 bellGirl ｜ ringlets 胸 t ｜ hightwin 腰 t
 copyImp ｜ bubbletwin 腰 p ｜ hime 背中 r
-prefect ｜ braidband 腰 p ｜ fishtail 腰 g ; 毛先に、赤いリボン
+prefect ｜ onebraid 腰 p ｜ fishtail 腰 g ; 毛先に、赤いリボン
 clawFiend ｜ oneside 腰 s ｜ bubblepony 腰 s
 collarImp ｜ ribbonbun 胸 p ｜ bobtail あご p ; 結び目に、えんじ色の細いリボン
 rainOnee ｜ curltwin ひざ x ｜ wraplock 腰 x
 pirate ｜ fishtail 腰 s ; 帽子の下から編む ｜ sidebun 腰 s ; おだんごの根もとに、えんじ色の細い布を巻く。帽子のふちの下に見える
-seniorWitch ｜ half 腰 x ｜ tuck 胸 x
-bully ｜ sidepony 胸 p ｜ jelly 背中 p
+seniorWitch ｜ lowpony 腰 x ｜ tuck 胸 x
+bully ｜ looptwin 胸 p ｜ jelly 背中 p
 peachHorn ｜ halftwin 胸 x ; 毛先は、内へゆるく巻く ｜ lowpony 胸 b
 violetHorn ｜ twist 胸 x ｜ onebuntail 腰 g
 pinkSaint ｜ bunbraid 胸 r ｜ wraplock ひざ r

@@ -3,6 +3,7 @@
 //
 // 種類（e.type）:
 //   damage / slash / impact / sparks / poof / sparkle / ring / breath   … 従来の演出
+//   blade     主人公の刃：縁取りのある三日月・突き（ui/fx/blade.js）
 //   hearts / bindHeartWave / stream / heartProjectile / kiss            … HeartFx・KissMarkLayer へ渡す
 //   tint / shake                                                       … 画面の桃色の膜・揺れ
 //   burst     一点から飛び散る粒子（shape: heart/star/petal/note/ribbon/lips/bubble/fluff/streak/dot）
@@ -20,12 +21,14 @@ import { drawSwallow } from './swallowFx.js';   // 冒険者を丸呑みにす�
 import { easeOut, range, anchorOf } from './fx/ease.js';
 import { drawLevelSuck, drawDamage, drawExpGain, damageHalfW, damageRise, DAMAGE_SLOTS, FACE_COST } from './fx/numbers.js';
 import { drawHeartBurst, drawSlash, drawImpact, drawParticles, drawBreath, drawRing, drawMotes, drawSwirl, drawFlow, drawCloud } from './fx/particles.js';
+import { drawBlade } from './fx/blade.js';
 import { drawGlyph, drawTelegraph, drawShaft, drawBeam, drawTether, drawTileMark } from './fx/marks.js';
 import { drawCallout, drawOnomaItem, drawBubble } from './fx/words.js';
 import { PACE } from './fx/crowd.js';
 import { FIRES } from './fx/fire.js';
 import { persp } from './perspective.js';
 import { drawDomainCast, drawDomainClash, drawDomainStage } from './domain/stages.js';
+import { drawWebBloom, drawWebCrest, drawWebGem } from './fx/webDrain.js';
 
 // 種類ごとの描き方（ui/fx/）。it.age は経過秒、t は 0〜1 の進み具合
 const DRAWERS = {
@@ -33,6 +36,7 @@ const DRAWERS = {
   levelSuck: drawLevelSuck,
   damage: drawDamage,
   slash: drawSlash,
+  blade: drawBlade,
   impact: drawImpact,
   particles: drawParticles,
   breath: drawBreath,
@@ -52,7 +56,10 @@ const DRAWERS = {
   onoma: drawOnomaItem,
   bubble: drawBubble,
   expGain: drawExpGain,
-  domainClash: drawDomainClash
+  domainClash: drawDomainClash,
+  webBloom: drawWebBloom,   // 勇者のウェブを吸われた（2026-12-31。ui/fx/webDrain.js）
+  webCrest: drawWebCrest,
+  webGem: drawWebGem
 };
 
 // 足元に描く種類（先に描く）と、文字の種類（最後に描く）
@@ -65,12 +72,12 @@ const STAGE_KINDS = {
   domainCast: drawDomainCast
 };
 const TOP_KINDS = new Set(['damage', 'callout', 'bubble', 'expGain', 'onoma']);
-const HIT_KINDS = new Set(['impact', 'slash']);
+const HIT_KINDS = new Set(['impact', 'slash', 'blade']);
 /** 描く順の組：under（床）→ over（体にかかる）→ hit（一瞬の印）→ text（文字） */
 export function fxLayerOf(it) {
   if (GROUND_KINDS.has(it.kind)) return 'under';
   if (TOP_KINDS.has(it.kind)) return 'text';
-  return HIT_KINDS.has(it.kind) || it.hit ? 'hit' : 'over';
+  return (HIT_KINDS.has(it.kind) && !it.behind) || it.hit ? 'hit' : 'over';   // behind：主人公の向こう側を通る刃（体のうしろに見える。2026-12-31）
 }
 
 const MAX_ITEMS = 240;
@@ -78,7 +85,7 @@ const MAX_ITEMS = 240;
 //   budgetFrom 割を越えたら減らし始め、上限で minMul 倍まで。消すのではなく、新しい分を控えめに（音の重なりの抑えと同じ考え）
 const PARTICLE_BUDGET = { max: 2400, from: 0.55, minMul: 0.2 };
 // 上限を越えたとき、先に消してよい飾り（数字・ふきだし・予告は残す）
-const EVICT_FIRST = new Set(['motes', 'particles', 'swirl', 'flow', 'cloud', 'ring', 'sparkle', 'impact', 'speedLines', 'breath', 'fog', 'flash', 'glyph', 'beam', 'slash']);
+const EVICT_FIRST = new Set(['motes', 'particles', 'swirl', 'flow', 'cloud', 'ring', 'sparkle', 'impact', 'speedLines', 'breath', 'fog', 'flash', 'glyph', 'beam', 'slash', 'blade']);
 const partsOf = (it) => (Array.isArray(it.parts) ? it.parts.length : 0);
 const B_ALPHA = 0.8;   // 吹き出しの濃さ（2026-12-06：少し透かす。よけずに、その子の頭の上に重ねて出すので）
 
@@ -351,7 +358,7 @@ export class BattleFx {
     for (const p of ready) p.fn();
     this.updatePace(dtSec);
 
-    for (const it of this.items) it.age += dtSec;
+    for (const it of this.items) { it.age += dtSec; it.step?.(it, dtSec); }   // step：動く物（女の子から女の子へ移る、ばら窓など。ui/fx/webDrain.js）
     this.items = this.items.filter((it) => it.age < it.life);
     this.partCount = this.items.reduce((a, it) => a + partsOf(it), 0);   // 粒の予算（budgetMul）
     for (const w of this.washes) w.age += dtSec;
@@ -512,6 +519,7 @@ export class BattleFx {
       }
       const a0 = viewZoom.onBase(raw.x, raw.y);   // 大きさ・寝かせ方は、主人公の立つ床の高さで測る（2026-12-17）
       const sc = a0.s * viewZoom.k;
+      if (it.kind === 'webGem') q.from = { x: q.x + (q.from.x - q.x) / sc, y: q.y + (q.from.y - q.y) / sc };   // 始まりの点も、このあと sc 倍される
       const flat = it.kind === 'glyph' || it.kind === 'tileMark' || (it.kind === 'ring' && (it.squash ?? 1) < 1);
       const sq = it.kind === 'tileMark' ? 0.55 : it.squash ?? 1;
       const ky = flat ? ((a0.y - a0.up) / a0.s) / sq : 1;
@@ -557,6 +565,7 @@ export class BattleFx {
    *   getObstacles（src/app）：{ labels: [{x0,x1,y0,y1}]（名札・HP・予告の札）, girls: [{ x, y, s }]（足もとの画面の座標） }
    */
   layoutText() {
+    this.textBoxes = [];   // 置いた文字と吹き出しの四角（下の記録の文が、重なった行を薄くする。ui/floatLog.js）
     const items = this.items.filter((it) => it.kind === 'callout' || it.kind === 'bubble');
     if (!items.length) return;
     const ob = this.getObstacles?.() ?? {};
@@ -585,7 +594,9 @@ export class BattleFx {
         // 2026-12-06：吹き出しは、よけない（その子の頭の上のまま）。少し透かして、重なった名札・ほかの吹き出しも見えるように
         it.layDy = r.y0 < top ? top - r.y0 : 0;   // 上の HUD にかかるときだけ、下へ
         it.layK = k;
-        placed.push({ ...r, y0: r.y0 + it.layDy, y1: r.y1 + it.layDy });
+        const box = { ...r, y0: r.y0 + it.layDy, y1: r.y1 + it.layDy };
+        placed.push(box);
+        this.textBoxes.push(box);
         it.layDim = B_ALPHA;
         continue;
       }
@@ -602,6 +613,7 @@ export class BattleFx {
       it.layK = k;
       const rr = { x0: r.x0, x1: r.x1, y0: r.y0 + it.layDy, y1: r.y1 + it.layDy };
       placed.push(rr);
+      this.textBoxes.push(rr);
       it.layDim = bodies.some((b) => rr.x0 < b.x1 && rr.x1 > b.x0 && rr.y0 < b.y1 && rr.y1 > b.y0) ? 0.45 : 1;
     }
   }

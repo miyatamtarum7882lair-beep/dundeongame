@@ -1,7 +1,9 @@
 // File: src/data/dialogue/haven.js
 // ボス戦の前のセーフティルームで、同行した仲間が話すこと（2026-12-30。docs/safe-room.md）
-//   着いたとき、ひとりが 1 つだけ話す。wary：まだ気が張っている・tempted：穢れが濃い（campBanter.js の BANTER_TEMPTED_AT から。負けたくない／負けたいで揺れている）
-//   主人公は話さない。エロ味方のくつろぎと誘いは battle/combatSafeLounge.js・門の向こうのボスの声は data/havens.js の voice
+//   着いたとき、ひとりが 1 つだけ話す。wary：まだ気が張っている・tempted：穢れが濃い（TEMPTED_AT から。負けたくない／負けたいで揺れている）
+//   主人公は話さない。門の向こうのボスの声は data/havens.js の voice
+/** この穢れから、tempted の台詞になる */
+export const TEMPTED_AT = 50;
 export const HAVEN_TALK = {
   priest: {
     wary: [

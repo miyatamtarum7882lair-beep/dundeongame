@@ -165,7 +165,7 @@ console.log('skill tree / climax kinds: ok');
   // 全体図：ウェブどうしが重ならない（ウェブの半径はおよそ 410）
   assert.ok(gap(WEB_WORLD.places) > 850, `ウェブの間 ${Math.round(gap(WEB_WORLD.places))}`);
   const { worldSlots } = await import('../src/battle/webWorldLayout.js');
-  assert.equal(WEB_WORLD.places.length, worldSlots().length, '全体図の席＝系統の席＋系統の外の区画（召喚の子・堕ちた仲間・エロ仲間）');
+  assert.equal(WEB_WORLD.places.length, worldSlots().length, '全体図の席＝系統の席＋系統の外の区画（召喚の子・堕ちた仲間）');
   assert.ok(worldSlots().length > WEB_SLOTS.length);
   // 子を足す・消す：members を変えるだけで、席・段の目安・陣形・全体図が作り直される（ほかは書き直さない）
   const keepThief = [...LINEAGES.thief.members];

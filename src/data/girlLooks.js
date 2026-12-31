@@ -15,6 +15,7 @@ import { ACADEMY_DESIGNS } from './academyGirlDesigns.js';
 import { ACADEMY_ART, ACADEMY_ENEMY } from './academyGirls.js';
 import { LAGOON_DESIGNS } from './lagoonGirlDesigns.js';
 import { LAGOON_ART } from './lagoonGirls.js';
+import { FOUR_IDS } from './fourGirls.js';
 
 // art：ほかの子の絵を借りる（絵が届くまで）。styles：髪型（最初が初期値）
 export const GIRL_LOOKS = {
@@ -200,6 +201,12 @@ for (const [id, d] of Object.entries(LAGOON_DESIGNS)) {
   GIRL_NAMES[id] = d.name;
 }
 
+// もとは仲間だった 4 人（2026-12-31 から敵。data/fourGirls.js）。絵の設計は、仲間と同じ所（companionDesigns.js）にある
+for (const id of FOUR_IDS) {
+  GIRL_LOOKS[id] = { styles: ['a', 'b'].map((k) => ({ id: k, label: COMPANION_DESIGNS[id].hair[k].label })) };
+  GIRL_NAMES[id] = COMPANION_DESIGNS[id].name;
+}
+
 // 一枚絵をもとに描き直した髪型（ステージ 1〜2。2026-12-08）：名前も依頼文に合わせる（ID はそのまま）
 for (const [id, r] of Object.entries(PORTRAIT_REDESIGN)) {
   const styles = GIRL_LOOKS[id]?.styles;
@@ -209,17 +216,17 @@ for (const [id, r] of Object.entries(PORTRAIT_REDESIGN)) {
 
 // 仲間と、堕ちた仲間（2026-12-04。src/data/companionDesigns.js）：髪型 2 つ・髪の色。堕ちた子は、元の仲間の見た目（髪型・髪の色）をそのまま使う
 //   DEFAULT_HAIR：髪の色を選んでいないときの色（髪は緑で描いてあるので、ゲームで塗り替える）
-// エロ味方のシートは、髪型の名前つき（maidAlly.a_long など）だったが、2026-12-18 にドット絵を描き直して、ほかの子と同じ a・b に（maidAlly.a・maidAlly.b）。
+// maidAlly・gyaruAlly・chinaAlly・loverAlly のシートは、髪型の名前つき（maidAlly.a_long など）だったが、2026-12-18 にドット絵を描き直して、ほかの子と同じ a・b に（maidAlly.a・maidAlly.b）。
 //   前の名前で保存された髪型（a_long など）は、a・b に読みかえる（LEGACY_STYLE）
 const SHEET_STYLE = {};
 const LEGACY_STYLE = { a_long: 'a', b_braids: 'b', a_twintails: 'a', b_sidetail: 'b', a_buns_tails: 'a', b_straight: 'b', b_long: 'b' };
-const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk', 'maidAlly', 'gyaruAlly', 'chinaAlly', 'loverAlly'].map((id) => [id, ['a', 'b'].map((k) => ({ id: SHEET_STYLE[id]?.[k] ?? k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
+const COMPANION_STYLES = Object.fromEntries(['priest', 'mage', 'monk'].map((id) => [id, ['a', 'b'].map((k) => ({ id: SHEET_STYLE[id]?.[k] ?? k, label: COMPANION_DESIGNS[id].hair[k].label }))]));
 export const LOOK_ALIAS = { fallenPriest: 'priest', fallenMage: 'mage', fallenMonk: 'monk' };
 //   敵の子は、一枚絵（src/data/portraitRefs.js）の髪の色を初期の色にする
 export const DEFAULT_HAIR = { ...PORTRAIT_HAIR_COLOR, ...COMPANION_HAIR_DEFAULT };
 for (const [id, styles] of Object.entries(COMPANION_STYLES)) GIRL_LOOKS[id] = { styles, companion: true };
 for (const [id, base] of Object.entries(LOOK_ALIAS)) GIRL_LOOKS[id] = { styles: COMPANION_STYLES[base], companion: true };
-Object.assign(GIRL_NAMES, { maidAlly: 'ご奉仕メイドちゃん', gyaruAlly: 'おっぱいギャルちゃん', chinaAlly: '黒チャイナのおねえさん', loverAlly: '恋人ねこちゃん', priest: '僧侶ちゃん', mage: '魔法使いちゃん', monk: '武闘家ちゃん', fallenPriest: '堕ちた僧侶ちゃん', fallenMage: '堕ちた魔法使いちゃん', fallenMonk: '堕ちた武闘家ちゃん' });
+Object.assign(GIRL_NAMES, { priest: '僧侶ちゃん', mage: '魔法使いちゃん', monk: '武闘家ちゃん', fallenPriest: '堕ちた僧侶ちゃん', fallenMage: '堕ちた魔法使いちゃん', fallenMonk: '堕ちた武闘家ちゃん' });
 
 // 主人公・行商ちゃん（2026-12-23）：髪型は選べず、髪の色も塗り替えない（hasLooks は false のまま）。絵は、12-11 に描き直した髪型つきのシートのうち、ここに書いた 1 枚を使う。
 //   もう 1 つの髪型（hero.b：前髪を分けた髪・gyousyoumaid.b：ツインテール）に替えるときは、ここを 'b' に

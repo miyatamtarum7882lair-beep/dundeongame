@@ -15,12 +15,17 @@ export function drawPuddleFloor(g, map, look, T, xa, xb, ya, yb) {
     wetPatch(g, p, look, map.visible[p.ty * map.w + p.tx] ? 1 : 0.55);
   }
 }
+const DAMP = [1.42, 1.32, 1.22, 1.12];   // 水たまりのまわりの湿りの、外から内への大きさ
 function wetPatch(g, p, look, vis) {
   g.save();
-  g.fillStyle = look.mud ? `rgba(${look.mud},${(0.42 * vis).toFixed(3)})` : `rgba(6,0,16,${(0.16 * vis).toFixed(3)})`;   // 湿り（石が濃く見える）。草原は、まわりのぬかるみの泥（2026-12-18）
-  g.beginPath();
-  for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx * 1.3, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx * 1.3, b.ry * 1.35, 0, 0, Math.PI * 2); }
-  g.fill();
+  // 湿り（石が濃く見える）。草原は、まわりのぬかるみの泥（2026-12-18）。外ほどうすく、4 つ重ねる（2026-12-31。1 つだと、ふちのくっきりした灰色の輪に見えた）
+  const damp = 1 - (1 - (look.mud ? 0.42 : 0.16) * vis) ** (1 / DAMP.length);
+  g.fillStyle = `rgba(${look.mud ?? '6,0,16'},${damp.toFixed(3)})`;
+  for (const k of DAMP) {
+    g.beginPath();
+    for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx * k, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx * k, b.ry * (k + 0.05), 0, 0, Math.PI * 2); }
+    g.fill();
+  }
   g.fillStyle = `rgba(${look.water},${(0.5 * vis).toFixed(3)})`;
   g.beginPath();
   for (const b of p.blobs) { g.moveTo(p.cx + b.dx + b.rx, p.cy + b.dy); g.ellipse(p.cx + b.dx, p.cy + b.dy, b.rx, b.ry, 0, 0, Math.PI * 2); }

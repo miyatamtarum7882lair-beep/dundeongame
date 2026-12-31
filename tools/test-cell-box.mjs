@@ -9,6 +9,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { levelAt, levelH, stairAt } from '../src/dungeon/levels.js';
 import { cellBox, levelCellBox } from '../src/ui/cellBox.js';
 import { persp } from '../src/ui/perspective.js';
+import { SAKURA_BOX, SAKURA_REACH } from '../src/ui/sakura3d.js';
 
 const T = B.tile.size;
 const cfg = B.render.persp;
@@ -66,4 +67,8 @@ for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel']) f
   }
 }
 assert.ok(all > 50, `段を確かめた（${all}）`);
+// 3. 桜（2026-12-31）：いちばん大きい木の冠が、風になびいても、決めた四角に収まる（前は 1.25 マスで、大きい木のはしが、まっすぐ切れていた）
+assert.ok((0.5 + 1.25) * T < SAKURA_REACH.half, '前の四角では、外へ出る');
+assert.ok((0.5 + SAKURA_BOX.mx) * T >= SAKURA_REACH.half, `桜の横：${SAKURA_REACH.half.toFixed(1)} px`);
+assert.ok(SAKURA_BOX.h1 >= SAKURA_REACH.top, `桜の高さ：${SAKURA_REACH.top.toFixed(1)} px`);
 console.log(`cell box: ok（段 ${all} 個・うち 2 段下りる ${deep} 個）`);

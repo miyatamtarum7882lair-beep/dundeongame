@@ -129,13 +129,14 @@ export const enemySkillMethods = {
       blocked = flags.interrupted;
     } else if (def.resist === 'guard' && flags.resisted) {
       this.guarding = true;   // 身構える：この技の被害を減らし、追加効果を防ぐ
-    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !charge && !flags.noEvade && !this.domainHas(e, 'sure')) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
+    } else if (def.category === 'special' && !flags.accepted && !ctx?.chargedUp && !charge && !flags.noEvade) {   // 溜めた大技・noEvade（大きなお尻のバニーの夢中 100）は、避けられない
       const bonus = flags.resisted && def.resist === 'dodge' ? B.temptation.resistEvadeBonus : 0;
       const hb0 = this.exp.hero.dir;
       const behind = (e.tx - this.exp.hero.tx) * hb0.dx + (e.ty - this.exp.hero.ty) * hb0.dy < 0;
       if (Math.random() < this.evadeChance(nums, bonus) * (behind ? B.backAttack.evadeMul : 1)) {
-        this.missSkill(e, skillId, flags.resisted);
-        return null;
+        const room = this.domainHas(e, 'sure');
+        if (!room && !this.talentSure(e)) { this.missSkill(e, skillId, flags.resisted); return null; }
+        if (room) this.domainNoDodge(e);   // 蜜室・素質の「よけられない」：よけたはずの技が、曲がって届く（2026-12-31）
       }
       if (flags.resisted) this.emit('log', 'choiceBlocked', { name: e.name });
     }

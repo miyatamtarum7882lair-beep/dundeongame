@@ -7,6 +7,7 @@ import { enemyLevel } from '../../battle/enemyStats.js';
 import { floorHpMul, relicEff } from '../../battle/heroBonus.js';
 import { makeBoss, makeClone } from '../../battle/girls/princess.js';
 import { syncToughHp } from '../../battle/combatElite.js';
+import { castleTraits } from '../../battle/castleCall.js';
 import { bfsDistances, chebyshev } from '../gridMath.js';
 import { Unit } from '../unit.js';
 import { TILE, DECO } from '../tiles.js';
@@ -66,9 +67,10 @@ export const spawnMethods = {
       enemy.maxHp = Math.round(enemy.maxHp * (B.unique?.hpMul ?? 1));
       enemy.hp = enemy.maxHp;
     }
-    // 生まれつきのエリート（2026-12-05。最後のステージの子。docs/final-girls/design.md 1 章）：決まった能力 + 深い階ほど、くじでもう 1 つ
-    if (def.native?.length && this.combat?.makeElite) {
-      this.combat.makeElite(enemy, def.native);
+    // 生まれつきのエリート（2026-12-05。docs/final-girls/design.md 1 章）：決まった能力 + 深い階ほど、くじでもう 1 つ。淫魔城では、来た子の全員（2026-12-31。battle/castleCall.js）
+    const native = save.currentRun.stageId === 'brothel' && !this.arena && !def.npcOnly && !def.boss ? castleTraits(def.id) : def.native;
+    if (native?.length && this.combat?.makeElite) {
+      this.combat.makeElite(enemy, native);
       const C = B.elite.traitCount;
       if (Math.random() < C.third + C.perFloor * ((save.currentRun.floor ?? 1) - 1)) this.combat.addEliteTrait(enemy);
       enemy.elite.native = true;

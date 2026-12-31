@@ -69,7 +69,7 @@ export function createTally({ exp, combat, stat, story = false }) {
 
   return {
     offer(kind, unit, detail = null) {
-      return { kind, by: unit?.speciesId ?? unit?.adv?.lewdAlly ?? null, name: unit?.name ?? null, detail, floor: stat.floor };
+      return { kind, by: unit?.speciesId ?? null, name: unit?.name ?? null, detail, floor: stat.floor };
     },
     answer(row, answer) {
       if (!row) return;

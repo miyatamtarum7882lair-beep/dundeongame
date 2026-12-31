@@ -12,6 +12,7 @@ import { conditionOfRace } from './economy.js';
 import { styleToughMul } from './enemyStyle.js';
 import { stageCfg } from '../data/stages.js';
 import { pickLine } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 
 // 階段番が引き止めるときの、ひとこと（どの子が言ってもよい形）
 const TOLL_LINES = ['だーめ♡ ここを通るなら、通行料をもらわないと', 'もう次の階？ ……払うもの、払ってからね♡', '階段は、わたしの前を通らないと行けないよ？', 'ただで通れると思った？ ……ひとくち、ちょうだい'];
@@ -51,10 +52,10 @@ export function toughMulOf(c, u) {
 
 /**
  * 硬さを HP に置き換える：硬さ ×0.5 なら HP ×2。硬さが変わったら（エリートになった・守りが切れた など）、残りの割合を保ったまま HP を合わせる
- * 分身は本体の HP を写すので、合わせない
+ * 狐の分身・人混み・幻は、本体の HP（硬さの入った数）を写すので、合わせない
  */
 export function syncToughHp(c, u) {
-  if (!u || u.kind !== 'enemy' || u.decoyOf != null) return;
+  if (!u || u.kind !== 'enemy' || (isCopy(u) && !u.clone)) return;
   const f = 1 / toughMulOf(c, u);
   const cur = u.hpToughF ?? 1;
   if (Math.abs(f - cur) < 1e-6) return;
@@ -67,7 +68,7 @@ export function syncToughHp(c, u) {
 /** 主人公から受けるダメージの倍率：もう減らさない（硬さは HP で出す。呼ばれたときに HP を合わせる） */
 export function damageTakenMul(c, u) {
   syncToughHp(c, u);
-  return 1;
+  return c.talentGuardMul?.(u) ?? 1;   // 素質「攻撃が通りにくい」：はじめの何回か（2026-12-31。combatTalents.js）
 }
 
 export const eliteMethods = {

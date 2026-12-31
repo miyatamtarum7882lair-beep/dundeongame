@@ -95,14 +95,17 @@ export function createTileMarks({ B, save, combat, exploration, battleFx, clock,
   }
 
   // 「自分のターン」「連撃！」の表示
-  function drawTurnBanner(g) {
+  let turnY = 0;   // 出ているあいだは、同じ高さのまま（0：出ていない）
+  /** under：上に出ている帯・札の、下の端（無ければ 0）。重なるときは、その下に出す（2026-12-31。特別な階の題と重なって、どちらも読めなかった） */
+  function drawTurnBanner(g, under = 0) {
     const sec = exploration.turnBannerSec ?? 0;
-    if (sec <= 0 || isTitle()) return;
+    if (sec <= 0 || isTitle()) { turnY = 0; return; }
+    turnY ||= under > 124 ? under + 30 : 150;
     const total = B.turn.bannerSec;
     const t = 1 - sec / total;
     const a = Math.min(1, t / 0.15, sec / 0.25);
     const { logicalWidth: lw } = B.render;
-    const y = 150;
+    const y = turnY;
     const combo = (exploration.turnLabel ?? '').startsWith('連撃');
     g.save();
     g.globalAlpha = a;

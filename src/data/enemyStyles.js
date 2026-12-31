@@ -20,7 +20,9 @@ export const ENEMY_STYLES = {
 export const STYLE_OF = {
   // 花ひらく水の都（2026-12-30。docs/new-girls-3/design.md 1 章）
   sweetsBunny: 'tank', shoeCat: 'stalker', beddingOnee: 'ambush', powderImp: 'rush', jewelSeer: 'keep', rougeVampire: 'cling', tapeCat: 'rush', windupLady: 'caster',
-  nailArtist: 'caster', ferryCaptain: 'pack', roseWitch: 'tempter', wrapBunny: 'shy', railingGal: 'tank', flowerWolf: 'rush', parasolSuccubus: 'cling'
+  nailArtist: 'caster', ferryCaptain: 'pack', roseWitch: 'tempter', wrapBunny: 'shy', railingGal: 'tank', flowerWolf: 'rush', parasolSuccubus: 'cling',
+  // もと仲間の 4 人（2026-12-31。docs/four-girls.md）
+  maidAlly: 'tempter', gyaruAlly: 'tease', chinaAlly: 'caster', loverAlly: 'cling'
 };
 
 /** その子の戦い方の id（割り当ての無い子は null） */

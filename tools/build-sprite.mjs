@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { MOTIONS_BY_ID, motionsFor, POSE_SHEETS, SPRITE_SOURCES } from '../src/data/motions.js';
+import { MOTIONS_BY_ID, motionsFor, MORE_SHEETS, POSE_SHEETS, SPRITE_SOURCES } from '../src/data/motions.js';
 import { DESIGNS, SOURCE_FRAME, canvasSpec, FEET_LINE_PCT } from '../src/data/characterDesigns.js';
 import { COMPANION_DESIGNS } from '../src/data/companionDesigns.js';
 import { spritePrompt, spriteEntry, saveDir, backIdle, allSpriteIds } from './sprite-prompts.mjs';
@@ -740,7 +740,7 @@ async function buildOne(id, dir, outId) {
   buildingId = id;
   buildingOut = outId;
   mend.rim = mend.filled = mend.kept = 0;
-  const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle'), ...POSE_SHEETS.filter((m) => findImage(dir, m))];
+  const motionIds = ['idle', ...motionsFor(id).filter((m) => m !== 'idle'), ...[...POSE_SHEETS, ...MORE_SHEETS].filter((m) => findImage(dir, m))];
   setRes(1);
   DOT = 1;
   SX = 1;

@@ -13,6 +13,7 @@ import { climbOk, reachOk } from '../dungeon/levels.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { ATTR_WEAKNESS } from '../data/weaknesses.js';
 import { pick } from '../core/util.js';
+import { isCopy } from './unitQuery.js';
 
 const NR = (c) => c.B.npcRite ?? {};
 
@@ -49,7 +50,7 @@ export const npcRiteMethods = {
   npcRiteRoll(e, a) {
     const C = NR(this);
     const st = a.adv;
-    if (!C.chance || st.rite || st.companion || st.rescue || e.boss || e.decoyOf != null) return false;
+    if (!C.chance || st.rite || st.companion || st.rescue || e.boss || isCopy(e)) return false;
     if (Math.random() >= C.chance) return false;
     const dest = this.riteDest(e);
     if (!dest) return false;

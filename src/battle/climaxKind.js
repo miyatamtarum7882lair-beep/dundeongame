@@ -38,7 +38,6 @@ export const climaxKindMethods = {
     const out = [];
     const add = (kind, on) => { if (on) out.push(kind); };
     const burst = base === 'burst';
-    add('allyHand', this.lewdReleasing && !bound && !this.solo);   // エロ味方の「こっそり出しちゃお」
     add('selfAccept', bound && (bound.answer === 'accept' || bound.giveUp));
     add('counted', !burst && this.countedBy());
     add('edgeBreak', bound && (bound.edgeRounds ?? 0) >= K.edgeBreak.rounds);
@@ -125,7 +124,7 @@ export const climaxKindMethods = {
     // スキルツリー：絶頂させた子（同じ子が二人いても、その子の木に 1 回）
     const seen = new Set();
     // 2026-12-22：絶頂の拍ごとに、ウェブが進んで見えるように、入る前の点を渡しておく（ui/webClimax.js）。回想・模擬戦では育たないので、渡さない
-    if (!this.save.sandboxBackup && !this.exp?.arena) this.emit('climaxWebFrom', { sec: this.climax?.duration, from: Object.fromEntries(units.map((u) => [u.speciesId, webPoints(this.p, u.speciesId)])) });
+    if (!this.save.sandboxBackup && !this.exp?.arena) this.emit('climaxWebFrom', { sec: this.climax?.duration, from: Object.fromEntries(units.map((u) => [u.speciesId, webPoints(this.p, u.speciesId)])), names: Object.fromEntries(units.map((u) => [u.speciesId, u.name])) });
     for (const u of units) {
       if (seen.has(u.speciesId)) continue;
       seen.add(u.speciesId);

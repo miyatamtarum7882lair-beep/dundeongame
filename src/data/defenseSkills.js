@@ -31,7 +31,7 @@ export const DEF_BREAK_SKILLS = {
   // 東洋の町
   niFall: 1, snPeel: 1, fpTongue: 0.6,
   // 学園
-  ksKnead: 1, brMark: 1, tsRead: 1, fiCall: 0.6
+  ksKnead: 1, brMark: 1, tsRead: 1, fiLight: 1, ssWhisper: 1, bmkSuzu: 1
 };
 
 const cache = new Map();

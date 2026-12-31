@@ -41,16 +41,16 @@ const test = (label, camp, row, cx, cy, boxArgs) => {
     d.forEach((v, i) => { if (!edge[i]) r.out = Math.max(r.out, Math.round(v)); });
   }
 };
-const only = (over) => ({ ...C, invasion: 0, structures: [], fixtures: [], circles: [], fire: null, ...over });
+const only = (over) => ({ ...C, structures: [], fixtures: [], circles: [], fire: null, ...over });
 const safe = (label, fn) => { try { fn(); } catch (e) { errs.push(`${label}: ${e.message}`); } };
 const st0 = (C.structures ?? []).find((s) => s.kind === 'station') ?? { kind: 'station', x: 12, y: 10, w: 1, h: 1 };
 const structs = [...(C.structures ?? []),
-  ...['canopy', 'heartArch', 'candelabra'].filter((k) => !(C.structures ?? []).some((s) => s.kind === k)).map((kind) => ({ kind, x: 12, y: 10, w: kind === 'candelabra' ? 1 : 3, h: kind === 'canopy' ? 2 : 1 })),
+  ...(C.structures ?? []).some((s) => s.kind === 'candelabra') ? [] : [{ kind: 'candelabra', x: 12, y: 10, w: 1, h: 1 }],
   { ...st0, kegare: 3 }, { ...st0, lost: true }];
-for (const s of structs) for (const inv of [0, 5]) {
+for (const s of structs) {
   const w = s.w ?? 1, h = s.h ?? 1;
   const label = `${s.kind}${s.variant ? ':' + s.variant : ''}${s.kegare ? '（穢れ）' : s.lost ? '（形見）' : ''}`;
-  safe(label, () => test(label, only({ invasion: inv, structures: [s] }), s.y + h - 1, s.x + w / 2, s.y + h / 2, [s.x, s.y, s.x + w, s.y + h, m.CAMP_BOX[s.kind] ?? m.CAMP_BOX.other]));
+  safe(label, () => test(label, only({ structures: [s] }), s.y + h - 1, s.x + w / 2, s.y + h / 2, [s.x, s.y, s.x + w, s.y + h, m.CAMP_BOX[s.kind] ?? m.CAMP_BOX.other]));
 }
 const f0 = (C.fixtures ?? [])[0] ?? { x: 12, y: 10 };
 const fixtures = [...(C.fixtures ?? []), ...[...fx.FIXTURE_KINDS].filter((k) => !(C.fixtures ?? []).some((f) => f.kind === k)).map((kind) => ({ kind, x: f0.x, y: f0.y, id: st0.id }))];

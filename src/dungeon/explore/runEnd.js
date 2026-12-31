@@ -1,13 +1,11 @@
 // File: src/dungeon/explore/runEnd.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：拾いもの・換金と、冒険の終わり（降りる・撤退・敗北・クリア）
-import { earnRp } from '../../battle/rewardPoints.js';
+import { earnRp, rpTerms } from '../../battle/rewardPoints.js';
 import { hasBlessing, fallRpMul } from '../../data/fallBlessings.js';
 import { pickTreat } from '../../battle/girls/stage4/domainGirls.js';
 import { pickCatYarn, pickBrattyBait } from '../../battle/girls/stage4/brattyMaid.js';
 import { foxTrickTriggered } from '../../battle/girls/stage4/foxes.js';
-import { heroRpMul } from '../../battle/heroUps.js';
 import { relicRpValue } from '../../battle/relicSystem.js';
-import { rareEquipped } from '../../battle/rareSkill.js';
 import { RARE_SKILLS } from '../../data/rareSkills.js';
 import { noteHeroReturnLevel, resetRun } from '../../core/storage.js';
 import { corruptionState, decayCorruption, CORRUPTION } from '../../data/corruption.js';
@@ -84,18 +82,19 @@ export const runEndMethods = {
   cashOutGold(reason) {
     const run = this.save.currentRun;
     const gold = Math.max(0, Math.floor(run.gold ?? 0));
-    const rp = Math.floor((gold / this.B.pickups.goldPerRp) * heroRpMul(this.save.persistent, this.B));   // 雪辱の心得
+    const T = (reason === 'defeat' && this.combat.rpKeep) || rpTerms(this.save.persistent, this.B);
+    const rp = Math.floor((gold / this.B.pickups.goldPerRp) * T.cash);   // 雪辱の心得
     earnRp(this.save, rp);
     run.gold = 0;
     if (gold > 0) this.emit('goldCashOut', { gold, rp, reason });
     // レリック（2026-11-24）：持っていた分を、雪辱ポイントに換えて 0 に
     const n = (run.relics ?? []).length;
-    const rrp = Math.floor(relicRpValue(run, this.B) * heroRpMul(this.save.persistent, this.B));
+    const rrp = Math.floor(relicRpValue(run, this.B) * T.cash);
     earnRp(this.save, rrp);
     run.relics = [];
     if (n > 0) this.emit('relicCashOut', { count: n, rp: rrp, reason });
     // レアスキル：持っていたら、ポイントに（消すのは resetRun）
-    const rid = rareEquipped(this.save.persistent);
+    const rid = T.rare;
     const rarp = rid ? this.B.rareSkills.rpOnReturn : 0;
     if (rarp > 0) {
       earnRp(this.save, rarp);
@@ -110,6 +109,7 @@ export const runEndMethods = {
   handleDefeat() {
     if (this.defeatSeq) return;
     this.defeatSeq = true;
+    this.combat.keepRpTerms();
     this.emit('defeatStart');   // 画面が、だんだん暗くなっていく（ui/screenEffects.js の暗転）
     // 吸い尽くされたあと、真っ暗になってから回想へ（暗転が無いとき＝テストでは、すぐ）
     const fadeThen = (fn) => (this.defeatFade ? this.defeatFade(fn) : fn());
@@ -122,7 +122,7 @@ export const runEndMethods = {
       }
       this.fallDecay('base');   // 拠点に戻った：堕ち度が少し醒める
       this.emit('dreamCaptured', { stageId: this.save.currentRun.stageId });
-      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
+      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
       noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：吸われたレベルのまま、拠点へ（僧侶ちゃんに戻してもらう）
       resetRun(this.save);
       this.combat.eco.applyNewRun();
@@ -131,16 +131,14 @@ export const runEndMethods = {
   },
 
   /**
-   * 冒険の終わり（負けた・撤退・クリア）：冒険の記録（currentRun）を作り直す前に、同行した仲間とエロ味方の行方を決める（2026-12-11）。
+   * 冒険の終わり（負けた・撤退・クリア）：冒険の記録（currentRun）を作り直す前に、同行した仲間の行方を決める（2026-12-11）。
    *   さらわれたまま・連れ去られた仲間は、もういない（persistent に残る）。結果は combat.pendingSettle に置き、拠点に戻ったときに src/app が使う
    */
   settleRunParty() {
     const c = this.combat;
     if (!c || c.pendingSettle) return;
     c.companionsTakenAtEnd?.();   // 捕まったまま・連れ去られる途中の仲間は、戻らない（2026-12-11）
-    const lewdWent = c.lewdAllySettle?.() ?? [];
-    const settle = c.companionsSettle?.() ?? { lost: [], went: [] };
-    c.pendingSettle = { lewdWent, settle };
+    c.pendingSettle = c.companionsSettle?.() ?? { lost: [], went: [] };
   },
 
   // 堕ち度が醒める：次の階へ・クリア・拠点へ戻るたびに 1 段階下がる
@@ -196,7 +194,7 @@ export const runEndMethods = {
     const p = this.save.persistent;
     p.runCount += 1;
     this.cashOutGold('retreat');
-    this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
+    this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
     noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：いまのレベルを持ち帰る
     resetRun(this.save);
     this.combat.eco.applyNewRun();
@@ -242,7 +240,7 @@ export const runEndMethods = {
     const finish = () => {
       if (!this.clearSeq) return;
       this.clearSeq = false;
-      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
+      this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
       resetRun(this.save);
       this.combat.eco.applyNewRun();   // 次の冒険は、拠点の「ダンジョンに入る」から
     };

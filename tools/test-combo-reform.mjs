@@ -1,6 +1,6 @@
 // File: tools/test-combo-reform.mjs
 // 組み合わせの改革（2026-12-10。docs/combo-reform.md）
-//   ・どの組も、どこかのステージでそろう（data/comboHome.js）。屋敷の組には屋敷の子・城の組には城の子がいる
+//   ・どの組も、どこかのステージでそろう（data/comboHome.js）。屋敷の組には屋敷の子がいる。淫魔城では、どの組もそろう（2026-12-31）
 //   ・相方を連れてくるのは、そのステージでそろう組だけ
 //   ・新しい動き方（鎖・つけ回し・取り囲み・押しくら）と、新しい効果（鎖・匂いの跡）
 //   ・書き直した組・新しい組は、どれも技が最後まで出る
@@ -12,7 +12,6 @@ import { GIRL_COMBOS, COMBO_BY_ID2 } from '../src/data/girlCombos.js';
 import { COMBO_HOMES, comboFormsIn } from '../src/data/comboHome.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { MANSION_COMBOS, MANSION_GUESTS } from '../src/data/mansionRooms.js';
-import { CASTLE_CAST } from '../src/data/castleCast.js';
 import { COMBO_SHOWS } from '../src/battle/comboShows.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
 
@@ -42,13 +41,15 @@ const at = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.ty + d
 
 // ---- データ：どの組も、どこかでそろう ----
 {
-  const count = { dungeon: 0, meadow: 0, district: 0, mansion: 0, brothel: 0, academy: 0, lagoon: 0 };   // 2026-12-20：サキュバス学園・2026-12-30：水の都
+  const count = { dungeon: 0, meadow: 0, district: 0, mansion: 0, brothel: 0, east: 0, academy: 0, lagoon: 0 };   // 2026-12-20：サキュバス学園・2026-12-30：水の都
   for (const E of GIRL_COMBOS) {
     const at2 = COMBO_HOMES[E.id];
-    assert.ok(at2.length, `${E.id}：そろうステージがある（${E.members.join('・')}）`);
+    assert.ok(at2.some((s) => s !== 'brothel'), `${E.id}：淫魔城のほかにも、そろう所がある（${E.members.join('・')}）`);
+    assert.ok(at2.includes('brothel') || at2.includes('boss'), `${E.id}：淫魔城でも、そろう（来た子どうしで）`);
     for (const s of at2) if (count[s] != null) count[s] += 1;
   }
-  for (const [s, n] of Object.entries(count)) assert.ok(n >= 15, `${s}：組が 15 以上（${n}）`);
+  for (const [s, n] of Object.entries(count)) assert.ok(n >= (s === 'east' ? 4 : 15), `${s}：組の数（${n}）`);
+  assert.ok(GIRL_COMBOS.filter((E) => COMBO_HOMES[E.id].includes('east')).length >= 3, '東洋の町にも、組がある（2026-12-31。data/fourCombos.js）');
   // 屋敷の部屋の組：屋敷の子がいて、ほかの子はその部屋のゲスト
   for (const [room, list] of Object.entries(MANSION_COMBOS)) {
     for (const id of list) {
@@ -56,15 +57,6 @@ const at = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.ty + d
       assert.ok(E, `${room}：${id}`);
       assert.ok(E.members.some((m) => ENEMIES_BY_ID[m].stage === 4), `${room}：${id} に屋敷の子がいる`);
       for (const m of E.members) if (ENEMIES_BY_ID[m].stage !== 4) assert.ok(MANSION_GUESTS[room]?.includes(m), `${room}：${id} の ${m} は、その部屋のゲスト`);
-    }
-  }
-  // 城の地図の組：城の子がいて、みな、その地図に出る子
-  for (const [map, C] of Object.entries(CASTLE_CAST)) {
-    for (const id of C.combos ?? []) {
-      const E = COMBO_BY_ID2[id];
-      assert.ok(E, `${map}：${id}`);
-      assert.ok(E.members.some((m) => ENEMIES_BY_ID[m].stage === 5), `${map}：${id} に城の子がいる`);
-      for (const m of E.members) assert.ok((C.residents?.[m] ?? 0) > 0 || (C.guests ?? []).includes(m), `${map}：${id} の ${m} は、その地図に出る`);
     }
   }
   // いじめっ子は、組に入らない（主人公専門）

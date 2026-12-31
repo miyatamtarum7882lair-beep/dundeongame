@@ -47,8 +47,8 @@ recapView.onClose = () => {
 
 combat.on('defeatRecap', (info) => {
   if (!exploration.arena && combat.defeated) app.runEndTitle = 'ゲームオーバー';
-  // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
-  if (!exploration.arena && combat.defeated?.raceId) pendingAfterDefeat = { raceId: combat.defeated.raceId };
+  // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）。相手がいない負け（raceId が無い）は、夢を飛ばして拠点へ
+  if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
   if (!exploration.arena && combat.defeated) app.pendingConsole = true;   // 拠点で、仲間が心配して慰めてくれる（2026-12-03）
   clock.pause('recap');
   endDefeatSkip();   // 回想が出たら、早回しと消音をやめる
@@ -206,7 +206,7 @@ export function clearRecapFx() {
 }
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----
-let pendingAfterDefeat = null;   // { raceId }
+let pendingAfterDefeat = null;   // { raceId }（相手がいなければ raceId は無い）
 
 function showDefeatDream() {
   const after = pendingAfterDefeat;

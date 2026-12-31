@@ -339,6 +339,8 @@ export function glSnap(img) {
 export const glPlates = () => S.active && glSceneDebug.plates;
 /** 地下の壁・床・水も、GPU へためてよいか（2026-12-25。ui/pitGL.js） */
 export const glUnder = () => S.active && glSceneDebug.under;
+/** GPU が使えるか（床を描くときは、そのコマのためこみが、まだ始まっていない＝ glSceneActive は、いつも false。2026-12-31） */
+export const glSceneReady = () => Boolean(S.gl) && !S.lost;
 /** いま GPU でためているか */
 export function glSceneActive() {
   return S.active;

@@ -3,6 +3,7 @@
 //   付けるとき：その子の「付ける技」が当たった（拘束したとき・技の終わり。skillChance の確率）／その子で果てたあと（かならず）
 //   外れるとき：付けた子を倒す（その子が付けたものは全部）／付けた子がいない階を floorsToLoosen 階抜ける／拠点に戻る（レリックと一緒に消える）
 //   同じ物は perGearMax まで（重なると、効き目も重なる）。全部で totalMax まで
+//   首輪とリード：付けた子は付いてくる（高台の子も降りる）。運ばれて leashSlip マスより離れるか、その子が来られない所なら、外れる
 //   持っている物：currentRun.relics の { id, forced: true, by（付けた子の ID）, sp（種族）, floor（付けた階）}
 import { FORCED_GEAR, GEAR_BY_GIRL } from '../data/forcedGear.js';
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -30,6 +31,7 @@ export const gearMethods = {
     const run = this.save.currentRun;
     run.relics ??= [];
     run.relics.push({ id, forced: true, by: e.id, sp: e.speciesId, floor: run.floor ?? 1 });
+    if (def.eff?.leash) this.leashFollow(e);
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const th = this.theme(e);
@@ -97,6 +99,23 @@ export const gearMethods = {
     this.gearRemoveBy((r) => (run.floor ?? 1) - (r.floor ?? 1) >= need, 'ゆるんだ');
   },
 
+  /**
+   * リードを持った子は、付いてくる（付けたとき・リードが張ったとき）。高台の子も、降りてくる
+   *   なぜ（2026-12-31）：高台から降りない子が付けると、寄っても来ず、出口の手前でリードだけが張りつづけて、どこへも行けなくなっていた
+   */
+  leashFollow(e) {
+    e.perch = false;
+    e.sniper = false;
+    e.noticed = true;
+    e.lured = true;
+  },
+
+  /** リードが、手から離れるか：主人公が運ばれるなどして、遠く離れた・その子がこちらへ来られない（歩ける道が無い） */
+  leashSlips(owner, dist) {
+    const { exp } = this;
+    return dist > (C(this).leashSlip ?? 10) || exp.heroDist?.[owner.ty * exp.map.w + owner.tx] < 0;
+  },
+
   // ---------------- 付けられ物の効き目（レリックの効き目にない物） ----------------
   /** 付けられ物の効き目の合計（stumble：足がもつれる確率／leash：付けた子との最大の距離（いちばん短いもの）／bell） */
   gearEff() {
@@ -121,7 +140,10 @@ export const gearMethods = {
       if (owner) {
         const now = chebyshev(owner.tx, owner.ty, hero.tx, hero.ty);
         const next = chebyshev(owner.tx, owner.ty, hero.tx + dx, hero.ty + dy);
-        if (next > g.leash && next > now) {
+        if (this.leashSlips(owner, now)) this.gearRemoveBy((r) => r.by === owner.id && FORCED_GEAR[r.id]?.eff?.leash, 'リードが、手から離れた');
+        else if (next > g.leash && next > now) {
+          this.leashFollow(owner);   // 引かれて、寄ってくる
+          if (this.exp.travel) this.exp.stopTravel();   // クリックで歩いている途中なら、ここで止まる（わけは、下の札）
           const hb = this.body(hero);
           this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: 'リードが、ぴんと張る……（これ以上、離れられない）', color: '#ffb020', size: 15, life: 1.1 });
           this.fx({ type: 'flow', from: this.body(owner), to: hb, shapes: ['heartLine'], colors: ['#ffb020', '#ffffff'], count: 8, size: [3, 5], life: 0.4 });

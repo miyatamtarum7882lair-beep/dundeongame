@@ -1,10 +1,11 @@
 // File: src/data/floorThemes.js
 // 特別な階。階に入るとき、ときどき（balance.floorThemes.chanceByFloor）どれか一つになる。デバッグで決め打ちもできる。
 //   ここは名前・説明・どの子が出るか・地形。数値は balance.js の floorThemes、効果は battle/combatFloor.js
-import { ENEMIES } from './enemies.js';
+import { ENEMIES, ENEMIES_BY_ID } from './enemies.js';
 import { COMBOS } from './comboSkills.js';
 import { charmAttrsOf } from './charmAttrs.js';
 import { SHOOTERS } from './girlShots.js';
+import { lineageMembers } from './lineages.js';
 
 const ATTR_FLOOR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
@@ -21,9 +22,9 @@ export const FLOOR_THEMES = {
     species: () => [...SHOOTERS]
   },
   maidManor: {
-    name: 'メイド屋敷', color: '#ff8fc4', notStages: ['meadow'],   // ステージ 2 にはメイドがいない（姫のお茶会が代わり）
-    desc: 'メイドだけ。呼び鈴で集まる。奥にメイド長',
-    species: () => ENEMIES.filter((e) => e.maid).map((e) => e.id)
+    name: 'メイド屋敷', color: '#ff8fc4', stages: ['mansion'],   // メイドがそろうのは、夢見の屋敷だけ（2026-12-31）
+    desc: 'メイドだけ。呼び鈴で集まる。奥にメイド頭',
+    species: () => lineageMembers('maid').filter((id) => !ENEMIES_BY_ID[id].boss)   // 2026-12-31：メイドの系統の子みんな。前は、印のあるメイドさん 1 人だけで、同じ子ばかりの階だった
   },
   bunnyCasino: {
     name: 'バニーズのカジノ', color: '#ffd36b', stages: ['district'],   // バニーがそろうのは、繁華街だけ
@@ -115,11 +116,12 @@ function trialCombos(can = null) {
  *   2026-12-19：can（そのステージに出る子か）があれば、そのステージに出る子で数える。前は、ほかのステージにだけいる子でも「作れる」になり、
  *   学園・東洋の町で、名前だけの特別な階になっていた（メイド屋敷にメイドがいない・試練に二人組がいない）
  */
-function themeAvailable(id, attr, stageId = null, can = null) {
+function themeAvailable(id, attr, stageId = null, can = null, minKinds = 1) {
   const def = FLOOR_THEMES[id];
   if (def.stages && !def.stages.includes(stageId)) return false;
   if (def.notStages?.includes(stageId)) return false;
-  if (def.species && !(can ? def.species(attr).some(can) : def.species(attr).length)) return false;
+  //   「◯◯だけ」：minKinds 種類から（2026-12-31。1〜2 種類しかいないと、同じ子ばかりの階になる）
+  if (def.species && def.species(attr).filter((x) => !can || can(x)).length < (can ? minKinds : 1)) return false;
   //   試練：そのステージに、組が 2 つ以上（1 つだけだと、同じ二人ばかりの階になる。学園は、いまはゲストの 1 組だけ）
   if (def.pairs === 'combo' && trialCombos(can).length < (can ? 2 : 1)) return false;
   if (def.pairs === 'dojo' && dojoIds(can).length < 2) return false;
@@ -171,7 +173,7 @@ export function pickFloorTheme(floor, B, rnd, force = null, stageId = null, can 
   const chance = F.chanceByFloor[Math.min(F.chanceByFloor.length, Math.max(1, floor)) - 1] ?? 0;
   if (rnd() >= chance) return null;
   const attr = pickAttr();
-  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0 && themeAvailable(id, attr, stageId, can));
+  const ids = FLOOR_THEME_IDS.filter((id) => (F.weights[id] ?? 1) > 0 && themeAvailable(id, attr, stageId, can, F.minKinds));
   const total = ids.reduce((s, id) => s + (F.weights[id] ?? 1), 0);
   let r = rnd() * total;
   for (const id of ids) {

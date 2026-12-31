@@ -10,7 +10,6 @@ import { COMBO_STYLES } from '../src/battle/comboStyles.js';
 import { STAGE_GUESTS } from '../src/data/stageGuests.js';
 import { STAGES_BY_ID, stageGuests, stageRoster, spawnWeightsFor } from '../src/data/stages.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
-import { CASTLE_COMBOS } from '../src/data/castleRooms.js';
 
 const COMBO = Object.fromEntries(GIRL_COMBOS.map((c) => [c.id, c]));
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
@@ -18,6 +17,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 // ---- 表：ゲストは、ほかのステージの子（ボスでない）。出現の重みがつく。決めていない子は出ない ----
 for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
   const no = STAGES_BY_ID[stageId].no;
+  if (STAGES_BY_ID[stageId].final) { assert.deepEqual([G.girls, G.combos], [[], []], '淫魔城：ゲストはいない（ウェブの育った子が来る。test-castle-cast.mjs）'); continue; }
   assert.ok(G.theme && (G.girls.length >= 4 || G.fill?.length >= 4), `${stageId}：ゲストの顔ぶれ`);   // 自分の子がまだいないステージ（水の都）は、仮の顔ぶれ（fill）だけでよい
   for (const id of G.girls) {
     const e = ENEMIES_BY_ID[id];
@@ -46,16 +46,14 @@ for (const [stageId, G] of Object.entries(STAGE_GUESTS)) {
     assert.ok(S?.start && S.hit && S.finish && COMBO_STYLES[S.style], `${cid}：固有の演出と動きの型`);
   }
 }
-assert.equal(GIRL_COMBOS.filter((c) => c.guest).length, 36, 'ゲストとの組 36（2026-12-30：水の都 5。2026-12-20：サキュバス学園 6。2026-12-10 組み合わせの改革：迷宮 5・草原 6・繁華街 8・淫魔城 6）');
-// 淫魔城：ゲストとの組は、部屋の組にも入っている
-for (const cid of STAGE_GUESTS.brothel.combos) assert.ok(Object.values(CASTLE_COMBOS).some((l) => l.includes(cid)), `${cid}：城の部屋の組`);
+assert.deepEqual(GIRL_COMBOS.filter((c) => c.guest).map((c) => c.id).sort(), Object.values(STAGE_GUESTS).flatMap((G) => G.combos).sort(), 'ゲストとの組は、どれも、どこかのステージの表にある');
 
-function setup(stageId) {
+function setup(stageId, B1 = B) {
   const save = createDefaultSave();
   save.currentRun.stageId = stageId;
   save.currentRun.gold = 1000;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
-  const exp = new Exploration(B, save);
+  const exp = new Exploration(B1, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);
   exp.arena = null;
@@ -87,9 +85,10 @@ for (const E of GIRL_COMBOS.filter((c) => c.guest && !c.duet)) {
   if (E.id === 'pocketPlead') assert.ok(t.run.gold < 1000, 'お金を盗まれる');
 }
 
-// ---- 階の始め：そのステージの子が湧くと、ゲストの相方を連れてくる ----
-for (const E of GIRL_COMBOS.filter((c) => c.guest && c.guest !== 'brothel' && !c.duet)) {
-  const t = setup(E.guest);
+// ---- 階の始め：そのステージの子が湧くと、ゲストの相方を連れてくる（ゲストの相方が何人もいる子がいるので、1 階に来る組の数の上限は外して見る）----
+const noCap = { ...B, girlCombo: { ...B.girlCombo, invite: { ...B.girlCombo.invite, maxPerFloor: 9 } } };
+for (const E of GIRL_COMBOS.filter((c) => c.guest && !c.duet)) {
+  const t = setup(E.guest, noCap);
   const roster = stageRoster(E.guest);
   const host = E.members.find((m) => roster.has(m));
   const guest = E.members.find((m) => m !== host);

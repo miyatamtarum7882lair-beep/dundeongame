@@ -90,6 +90,7 @@ export const clickWalkMethods = {
     const tr = this.terrain?.find((t) => STICKY.has(t.kind) && t.x === x && t.y === y);
     if (tr) return tr.label || 'ぬるぬるの床';
     if (c.barrierAt?.(x, y)) return '結界';
+    if (this.map.petalPaths && c.shorePathBold?.(x, y)) return '花びらの道';
     const room = this.roomHazard(x, y);
     if (room) return room;
     const rite = c.riteDangerAt?.(x, y);
@@ -180,6 +181,7 @@ export const clickWalkMethods = {
     for (const t of this.traps ?? []) out.push([t.x, t.y]);
     for (const t of this.terrain ?? []) if (!t.cloud && STICKY.has(t.kind)) out.push([t.x, t.y]);
     for (const b of this.combat.barriers?.() ?? []) out.push([b.x, b.y]);
+    for (const P of this.map.petalPaths ?? []) if (P.live) for (const i of P.on) out.push([i % this.map.w, Math.floor(i / this.map.w)]);   // 水の都の、花びらの道（まん中で、蜜室の花が咲く）
     for (const r of this.combat.npcRiteMarks?.() ?? []) if (r.phase === 'hunger') for (let y = r.y - 2; y <= r.y + 2; y++) for (let x = r.x - 2; x <= r.x + 2; x++) out.push([x, y]);
     const seen = new Set();
     return out.filter(([x, y]) => { const k = y * this.map.w + x; return !seen.has(k) && seen.add(k); });

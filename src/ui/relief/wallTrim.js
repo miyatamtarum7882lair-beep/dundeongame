@@ -46,6 +46,10 @@ const TRIMS = {
   plaza: { roof: { kind: 'parapet', up: 8, b: 6, c: '#55497a' }, belt: { kind: 'band', h: 6, d: 5, c: '#7d72a6' }, post: { every: 0, w: 7, d: 3, c: '#4c4366' }, foot: { h: 9, d: 3, c: '#4a4362' } },
   rain: { roof: { kind: 'parapet', up: 8, b: 6, c: '#3c3654' }, belt: { kind: 'band', h: 4, d: 3, c: '#48426a' }, post: { every: 5, w: 6, d: 4, c: '#332f48' }, foot: { h: 8, d: 3, c: '#3a3650' } },
   slum: { roof: { kind: 'parapet', up: 6, b: 5, c: '#4a4038' }, belt: { kind: 'band', h: 5, d: 4, c: '#51463c' }, foot: { h: 7, d: 3, c: '#3c342e' } },
+  arcade: { roof: { kind: 'parapet', up: 9, b: 7, c: '#8f86a8' }, foot: { h: 7, d: 3, c: '#5a5068' } },   // 2026-12-31：屋根の骨を受ける、鉄の縁
+  // 東洋の町の、竹林と参道（2026-12-31）：林と庵の足もとの、低いふち石だけ（上は、葉と茅の屋根）
+  bamboo: { foot: { h: 6, d: 4, c: '#4c5244' } },
+  festival: { foot: { h: 6, d: 4, c: '#56504e' } },
   shack: { roof: { kind: 'cornice', h: 3, d: 7, c: '#74747f' }, post: { every: 0, w: 5, d: 2, c: '#6e553e' }, foot: { h: 5, d: 2, c: '#4a3828' } },   // 貧民街の小屋（トタンの軒）
   club: { roof: { kind: 'cornice', h: 6, d: 4, c: '#3a2452' }, post: { every: 4, w: 7, d: 4, c: '#2a1a3e' }, foot: { h: 7, d: 3, c: '#241634' } },
   tavern: { roof: { kind: 'cornice', h: 7, d: 4, c: '#6e4526' }, post: { every: 3, w: 7, d: 4, c: '#5a3820' }, foot: { h: 8, d: 3, c: '#3a2212' } },
@@ -64,7 +68,7 @@ export function trimOfStyle(st, how) {
   let t = byStyle.get(st);
   if (t !== undefined) return t;
   const top = st.cope?.top;
-  const deep = (k) => mix(top, how.to, Math.min(1, how.k + k));
+  const deep = (k) => mix(top, st.trimTo ?? how.to, Math.min(1, how.k + k));   // trimTo：石の色に合わせた、かげの色（地下水路。2026-12-31）
   t = top ? {
     roof: { kind: 'cornice', h: 8, d: 5, c: deep(0) },
     post: { every: how.every, w: how.w, d: how.d, c: deep(how.quoin ? 0.06 : 0.12), quoin: how.quoin, cap: st.cope.line && !how.quoin ? mix(st.cope.line, how.to, 0.3) : undefined },

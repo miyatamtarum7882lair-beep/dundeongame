@@ -5,12 +5,18 @@
 //   舞い落ちる花びらは、これまでどおり
 import { artCache } from './drawKit.js';
 import { hashRoom } from './cellHash.js';
-import { breezePetals } from './east/breeze.js';
 
 const art = artCache(1.5);   // 1.5 倍の細かさで焼く（近くの木は、画面で大きくなる）
 const KINDS = 4;
 const W = 230, H = 130;      // 花の絵の大きさ（px。木の中心が W / 2）
 const TW = 120, TH = 132;    // 幹の絵
+const SIZE = [0.92, 0.18];   // 木の大きさ（下限・木ごとの差）
+const CROWN = 72;            // 奥の花の、下のはしの高さ
+const SWAY = [2, 0.8, 9];    // こずえのゆれ（ゆっくり・細かく）と、風のなびき
+/** いちばん大きい木の、横の半分と高さ（px。ゆれ・風のなびきもふくむ） */
+export const SAKURA_REACH = { half: (W / 2) * (SIZE[0] + SIZE[1]) + SWAY[0] + SWAY[1] + SWAY[2] * 1.14, top: (CROWN + H) * (SIZE[0] + SIZE[1]) };
+/** 木の絵の収まる四角（マス。ui/cellBox.js の cellBox に渡す）。2026-12-31：前は、ほかの置き物と同じ 1.25 マスで、大きい木のはしが、人がうしろに立つとまっすぐ切れていた（tools/test-cell-box.mjs） */
+export const SAKURA_BOX = { mx: 1.7, back: 1.25, front: 1.25, h1: 230 };
 const RND = (seed) => { let k = 0; return () => { k += 1; return hashRoom(seed, k, 31); }; };
 
 /** 小さな花（5 枚の花びら。r：大きさ） */
@@ -70,10 +76,11 @@ const shadowArt = () => art('sakura:s', 160, 52, (g) => {   // 木漏れのあ�
   for (let k = 0; k < 22; k++) { const a = k * 2.4, q = Math.sqrt((k + 0.5) / 22); g.beginPath(); g.ellipse(80 + Math.cos(a) * q * 56, 26 + Math.sin(a) * q * 15, 16 + 8 * hashRoom(k, 3, 41), 6 + 3 * hashRoom(k, 5, 41), 0, 0, Math.PI * 2); g.fill(); }
 });
 
-export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0, gust = null) {   // gust：木をわたる風（ui/east/breeze.js の breezeAt）
+/** gust：木をわたる風（ui/east/breeze.js の breezeAt）。風で散る花びらは、四角の外まで飛ぶので、呼ぶ側が別に描く（breezePetals） */
+export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0, gust = null) {
   if (typeof document === 'undefined') return;
   const cx = x0 + T / 2, cy = y0 + T / 2;
-  const v = Math.floor(hashRoom(seed, 1, 29) * KINDS), size = 0.92 + 0.18 * hashRoom(seed, 2, 29);
+  const v = Math.floor(hashRoom(seed, 1, 29) * KINDS), size = SIZE[0] + SIZE[1] * hashRoom(seed, 2, 29);
   g.save();
   g.globalAlpha *= alpha;
   g.imageSmoothingEnabled = true;
@@ -82,7 +89,7 @@ export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0, gust
   // 立てた板：下のはしの高さ hBottom から、上へ h。2026-12-27：まん中の線を、上は hi・下は lo に通す
   //   （前は上も下も lo.x で、画面の端の木ほど、幹と梢が左右にずれていた）
   //   sway：こずえの、横のゆれ（2026-12-31：木ごとに 2〜3 px・4〜5 秒。幹は動かない）
-  const sway = 2 * Math.sin((time * Math.PI * 2) / (4.3 + 0.9 * hashRoom(seed, 4, 29)) + seed) + 0.8 * Math.sin((time * Math.PI * 2) / 3.1 + seed * 1.7) + 9 * (gust?.k ?? 0);
+  const sway = SWAY[0] * Math.sin((time * Math.PI * 2) / (4.3 + 0.9 * hashRoom(seed, 4, 29)) + seed) + SWAY[1] * Math.sin((time * Math.PI * 2) / 3.1 + seed * 1.7) + SWAY[2] * (gust?.k ?? 0);
   const put = (img, w, h, y, hBottom, flip, sw = 0) => {
     const lo = P.ground(cx + sw * 0.45, y, hBottom), hi = P.ground(cx + sw, y, hBottom + h * size), ww = w * size * (lo.s + hi.s) / 2, f = flip ? -1 : 1;
     g.save();
@@ -91,7 +98,7 @@ export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0, gust
     g.restore();
   };
   const flip = hashRoom(seed, 3, 29) < 0.5;
-  put(canopyArt(v, false), W, H, cy - 16, 72 * size, flip, sway * 0.7);
+  put(canopyArt(v, false), W, H, cy - 16, CROWN * size, flip, sway * 0.7);
   put(trunkArt(v), TW, TH, cy, -4, flip);
   put(canopyArt((v + 1) % KINDS, true), W * 0.94, H * 0.94, cy + 18, 66 * size, !flip, sway);
   // 舞い落ちる花びら
@@ -103,6 +110,5 @@ export function drawSakuraPersp(g, P, x0, y0, T, time, alpha = 1, seed = 0, gust
     g.fillStyle = `rgba(255,200,222,${(0.9 * Math.min(1, (1 - ph) * 4)).toFixed(3)})`;
     g.beginPath(); g.ellipse(q.x, q.y, 3 * q.s, 1.8 * q.s, time * 2 + i, 0, Math.PI * 2); g.fill();
   }
-  if (gust) breezePetals(g, P, cx, cy, gust, seed);
   g.restore();
 }

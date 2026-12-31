@@ -169,8 +169,9 @@ export function runSkillCandidates(run, B = null, persistent = null) {
 /**
  * レベル level のスキルの数値（balance.runSkills.active に levels.grow を足し、消費魔力を levels.manaCut ずつ減らす）
  *   もとが整数の値（ターン・マス）は、切り捨てて整数のまま
+ *   maxMana：主人公の最大魔力。敵を止めるスキル（manaRate）は、その割合で払う
  */
-export function skillParams(B, id, level = 1, manaMul = 1) {
+export function skillParams(B, id, level = 1, manaMul = 1, maxMana = B.mana.max) {
   const base = B.runSkills.active[id] ?? {};
   const L = B.runSkills.levels;
   const tech = Boolean(RUN_SKILLS_BY_ID[id]?.weapon);   // 武器技：weaponMax まで・消費の減り方は weaponManaCut
@@ -181,10 +182,9 @@ export function skillParams(B, id, level = 1, manaMul = 1) {
     const v = b0 + d * k;
     out[f] = INT_FIELDS.has(f) ? Math.floor(v + 1e-9) : Math.round(v * 1000) / 1000;
   }
-  if (base.mana) {
-    const cut = (tech ? L.weaponManaCut : L.manaCut) * k;
-    out.mana = Math.max(base.minMana ?? 1, Math.round(base.mana * (1 - cut) * manaMul));
-  }
+  const cut = 1 - (tech ? L.weaponManaCut : L.manaCut) * k;
+  if (base.mana) out.mana = Math.max(1, Math.round(base.mana * cut * manaMul));
+  else if (base.manaRate) out.mana = Math.max(1, Math.round(maxMana * Math.max(base.minRate, base.manaRate * cut * manaMul)));
   return out;
 }
 
@@ -201,10 +201,10 @@ export function skillEffect(skill, B, level = 1) {
   return skill.desc(R.values, skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active);
 }
 /** 説明文：種類・効き目・消費魔力を 1 行に（店・ログ） */
-export function runSkillDesc(skill, B, level = 1, manaMul = 1) {
+export function runSkillDesc(skill, B, level = 1, manaMul = 1, maxMana = undefined) {
   const kind = skillKindName(skill);
   const text = `${kind ? `【${kind}】` : ''}${skillEffect(skill, B, level)}`;
-  return skill.active ? `${text}。消費魔力 ${skillParams(B, skill.id, level, manaMul).mana}` : text;
+  return skill.active ? `${text}。消費魔力 ${skillParams(B, skill.id, level, manaMul, maxMana).mana}` : text;
 }
 
 // 次のレベルで変わるものの名前（skillLevelDiff）。fmt：値の見せ方
@@ -220,9 +220,9 @@ const DIFF_LABELS = {
  * スキルのレベル from → to で変わるもの：[{ label, before, after, unlock }]（unlock：0 から増えた＝新しく付く）
  *   例：旋風斬り Lv2 → 3 は「押し返す なし → 1マス（新しく）」
  */
-export function skillLevelDiff(B, id, from, to, manaMul = 1) {
-  const a = skillParams(B, id, from, manaMul);
-  const b = skillParams(B, id, to, manaMul);
+export function skillLevelDiff(B, id, from, to, manaMul = 1, maxMana = undefined) {
+  const a = skillParams(B, id, from, manaMul, maxMana);
+  const b = skillParams(B, id, to, manaMul, maxMana);
   const out = [];
   for (const [k, [label, fmt]] of Object.entries(DIFF_LABELS)) {
     if (a[k] === undefined && b[k] === undefined) continue;

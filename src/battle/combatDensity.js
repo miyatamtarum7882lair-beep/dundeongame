@@ -7,7 +7,6 @@
 import { densityGainMul } from './heroBonus.js';
 import { tasteOf, tasteExpMul } from '../data/expTaste.js';
 import { edgeLevelOf, edgeMasteryMul } from './edgeMastery.js';
-import { heroDensityMul } from './heroUps.js';
 import { treeMul } from './skillTree.js';
 import { pickLine } from '../core/util.js';
 import { ownedHeroNodes } from './spill/common.js';
@@ -97,7 +96,6 @@ export const densityMethods = {
   addDensity(gain, { full = false, noMpCut = false } = {}) {
     if (!(gain > 0)) return 0;
     gain *= densityGainMul(this.save, this.B);   // 技能「冷静な頭」
-    gain *= heroDensityMul(this.p, this.B);   // 勇者のウェブの外周「濃さの手綱」
     gain *= this.kneadMul?.() ?? 1;   // もみほぐされている（2026-12-15。combatKnead.js）
     gain *= this.sealDensityMul?.() ?? 1;   // おあずけの札（2026-12-15。combatEast.js）
     const D = this.B.expDensity;

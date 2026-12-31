@@ -10,6 +10,7 @@
 //     ・高さは行だけで決まる。水路と、その両岸・橋・回り道の島は、ひとつの高さ（花は、どこに咲いても、ひとつの高さに収まる）
 //     ・石段の行では、水も段々の滝になって落ちる。となりの行へは、いつも歩いて行ける（段差で止まる所・飛び降りる所は無い）
 //     ・石段の行には、置き物・舟・柱を置かない
+//     ・まん中の 2 つの島と、御殿の前庭には、石段の上に 9 行の広場がある（2026-12-31）：ふつうの蜜室は、そこに、まるごと開く。前は、どこも岸だけで、半分が水の上だった
 //     ・舟の宿だけは平ら：つながれた舟は、みな同じ水に浮いているので、段にすると、舟が坂に乗ってしまう
 //   睡蓮の庭（lilyGarden）：丸い芝の島と、大きな丸い葉の道。島のまん中に、滝にはさまれた石段
 //   水上の市場（floatMarket）：小さな島と橋が多い。岸に、屋台の小舟
@@ -20,13 +21,14 @@
 //   月の水殿（moonPalace）：最後の階。御殿へ上がっていく池。S の字の大きな橋か、まんなかの小島 2 つと花 3 つ
 import { TILE, DECO } from './tiles.js';
 import { floorConnected } from './terrainKit.js';
-import { bfsDistances } from './gridMath.js';
+import { bfsDistances, shutsLane } from './gridMath.js';
 
-/** 花（9×9）の届く広さ：まん中から 4 マス。置き物は、その外（5 マスより遠く）に */
-const REACH = 4;
+/** 花（9×9。まん中から 4 マス）のために、置き物を置かない広さ：5 マスより遠くに */
 const CLEAR = 5;
 /** 岸の、平らな行の数（回り道の橋と島・花が、ここに収まる）・はじまりと出口のまわりの平らな行の数 */
 const BANK = 4, START = 4, GOAL = 3;
+/** まん中の 2 つの島の、石段の上の広場（2026-12-31）：蜜室（9×9）が、水の上ではなく、まるごと島の上に開ける行の数。水路の岸の行も、この中 */
+const PLAZA = 9;
 
 /**
  * 進む向き（u：0 が入口がわ）と、横（v）で書くための道具。
@@ -63,14 +65,15 @@ function ground({ w, h, tiles, deco, rnd, ri }, north) {
 
 /**
  * 島 4 つと水路 3 本の割りつけ（u の向きに一列）。canal は [最小, 最大]
- *   stairs：島の石段の行の数（0 なら平ら）・bank：岸の平らな行の数
+ *   stairs：島の石段の行の数（0 なら平ら）・bank：岸の平らな行の数・plaza：まん中の島の、石段の上の広場の行の数
  *   turns：橋のある側が、入れかわる回数 [最小, 最大]。斜めに歩けるので、入れかわるほど回り道が長い（橋だけで 70〜90 歩になるように、区画ごとに決めた）
  */
-function lineUp(G, { n = 4, canal = [4, 6], margin = 2, jitter = 1, turns = [1, 2], stairs = 3, bank = BANK } = {}) {
+function lineUp(G, { n = 4, canal = [4, 6], margin = 2, jitter = 1, turns = [1, 2], stairs = 3, bank = BANK, plaza = PLAZA } = {}) {
   const { U, V, ri, rnd } = G;
   const wide = Array.from({ length: n - 1 }, () => ri(...canal));
   const land = U - margin * 2 - wide.reduce((a, b) => a + b, 0);
-  const len = Array.from({ length: n }, (_, i) => (stairs ? (i ? bank : START) + stairs + (i < n - 1 ? bank : GOAL) : Math.floor(land / n)));   // 石段と両岸の、いる行をとってから、余りを配る
+  const low = (i) => (i ? bank : START), high = (i) => (i === n - 1 ? GOAL : i ? Math.max(plaza, bank) : bank);   // 石段の下と上の、平らな行
+  const len = Array.from({ length: n }, (_, i) => (stairs ? low(i) + stairs + high(i) : Math.floor(land / n)));   // 石段と両岸の、いる行をとってから、余りを配る
   for (let k = land - len.reduce((a, b) => a + b, 0); k > 0; k--) len[ri(0, n - 1)] += 1;
   const mid = Math.floor(V / 2);
   const flips = new Set(turns[0] >= n - 2 ? [1, 2] : ri(...turns) >= 2 ? [1, 2] : [ri(1, n - 2)]);
@@ -80,8 +83,8 @@ function lineUp(G, { n = 4, canal = [4, 6], margin = 2, jitter = 1, turns = [1, 
     u += len[i];
     if (i < n - 1) { G.canals.push({ i, u0: u, c: wide[i] }); u += wide[i]; }
   }
-  for (const r of G.isles) {   // 石段：両岸の平らな行を残した、まん中
-    const len = r.u1 - r.u0 + 1, lo = r.i ? bank : START, hi = r.i < n - 1 ? bank : GOAL, rows = Math.min(stairs, len - lo - hi);
+  for (const r of G.isles) {   // 石段：下の岸と、上の広場のあいだ
+    const len = r.u1 - r.u0 + 1, lo = low(r.i), hi = high(r.i), rows = Math.min(stairs, len - lo - hi);
     if (rows > 0) climbAt(r, r.u0 + lo + Math.floor((len - lo - hi - rows) / 2), rows);
   }
   for (const c of G.canals) {
@@ -143,8 +146,9 @@ function furnish(G, d, n, gap, { on = null, isle = null } = {}) {
   const cells = [];
   G.rect(1, G.U - 2, 1, G.V - 2, (u, v) => {
     const k = G.id(u, v);
-    if (!G.isFloor(u, v) || !isClear(G, u, v) || (isle != null && G.isleOf[k] !== isle) || (on && !on.includes(deco[k]))) return;
+    if (!G.isFloor(u, v) || !isClear(G, u, v) || (isle != null && G.isleOf[k] !== isle) || (on ? !on.includes(deco[k]) : deco[k] === DECO.REDCARPET)) return;   // 赤い絨毯の上には置かない（2026-12-31。御殿の通り道のまん中に、植木鉢が立った）
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const e = G.decoAt(u + a, v + b); return e === DECO.BRIDGE || e === DECO.PLANK; })) return;   // 橋の口をふさがない
+    if (shutsLane((a, b) => G.isFloor(a, b), u, v)) return;   // 家の戸口・1 マス幅の道をふさがない（2026-12-31）
     cells.push({ u, v });
   });
   const out = [];
@@ -331,7 +335,7 @@ function buildFountainCourt(o) {
   // 滝の下の噴水：通り道のまんなかは空けて、両わきに 1 つずつ
   G.props = [];
   for (const r of G.isles.slice(1, 3)) for (const s of [-1, 1]) { const u = r.climb.u0 - 2, v = r.vc + s * 6; if (G.isFloor(u, v) && isClear(G, u, v)) { G.solid(u, v, DECO.WFOUNT); G.props.push({ u, v }); } }
-  for (const r of G.isles.slice(1, 3)) for (const s of [-1, 1]) for (const du of [-4, 4]) if (G.decoAt(r.uc + du, r.vc + s * 12) === DECO.MARBLE) { G.solid(r.uc + du, r.vc + s * 12, DECO.PLANTER); G.props.push({ u: r.uc + du, v: r.vc + s * 12 }); }
+  for (const r of G.isles.slice(1, 3)) for (const s of [-1, 1]) for (const u of [r.climb.u0 - 2, r.climb.u1 + 4]) if (G.decoAt(u, r.vc + s * 12) === DECO.MARBLE) { G.solid(u, r.vc + s * 12, DECO.PLANTER); G.props.push({ u, v: r.vc + s * 12 }); }
   furnish(G, DECO.PLANTER, ri(3, 5), 4, { on: [DECO.PAVE] });
   lampsBy(G, ri(9, 12));
   for (const r of G.isles.slice(1, 3)) for (const s of [-1, 1]) G.rooms.push(G.room(r.u0, r.u1, r.vc + (s > 0 ? 6 : -12), r.vc + (s > 0 ? 12 : -6), { wing: true }));
@@ -418,7 +422,7 @@ function buildMoonPalace(o) {
   const vc = Math.floor(V / 2), c = 5;
   // 入口の岸・小島 2 つ・御殿の前庭。あいだに水路 3 本。[奥行き, 半分の幅, 石段の始まり]
   let u = 2;
-  [[10, 7, 4], [10, 3, 2], [10, 3, 2], [13, 12, 3]].forEach(([len, half, at], i) => {
+  [[10, 7, 4], [10, 3, 2], [10, 3, 2], [15, 12, 3]].forEach(([len, half, at], i) => {
     const u0 = u, u1 = u + len - 1, r = { i, u0, u1, uc: Math.round((u0 + u1) / 2), vc, v0: vc - half, v1: vc + half };
     u = u1 + 1 + c;
     climbAt(r, u0 + at, 3);
@@ -463,5 +467,3 @@ function buildMoonPalace(o) {
 export const LAGOON_BUILDERS = { lilyGarden: buildLilyGarden, floatMarket: buildFloatMarket, canalRow: buildCanalRow, fountainCourt: buildFountainCourt, glassHouse: buildGlassHouse, boatInn: buildBoatInn, moonPalace: buildMoonPalace };
 /** 花ひらく水の都の区画（地形の名前） */
 export const LAGOON_TERRAINS = new Set(Object.keys(LAGOON_BUILDERS));
-/** 花の届く広さ（しくみの側と、同じ値を見る） */
-export const BLOOM_REACH = REACH;

@@ -2,6 +2,7 @@
 // 2026-12-30：花ひらく水の都の 15 人の、リアルタイムの遠距離攻撃（data/lagoonShots.js・battle/girls/lagoon/shots.js・ui/lagoon/shotArt.js）
 //   15 人とも撃てる・投げキッスではない（唇の印も出ない）・その子だけのおまけ・次から次へと飛んでこない・よその舞台には出ない
 import assert from 'node:assert/strict';
+import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
@@ -31,8 +32,9 @@ function setup() {
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
   exp.startFloor(1);
+  plainFloor(exp);
   const m = exp.map;
-  Object.assign(m, { columns: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
   m.w = w; m.h = w;
   for (const k of ['tiles', 'deco', 'explored', 'visible', 'edge']) m[k] = new Uint8Array(w * w);
   for (let y = 1; y < w - 1; y++) for (let x = 1; x < w - 1; x++) m.tiles[y * w + x] = TILE.FLOOR;

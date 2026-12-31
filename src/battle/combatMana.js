@@ -35,18 +35,20 @@ export const manaMethods = {
     if (!this.bound) this.restoreMana(manaPerTurn(this.p, this.B));
   },
 
-  drainMana(skillId) {
-    return this.loseManaFraction(MANA_SKILLS[skillId]);
+  // by：吸った子（画面で、魔力がその子へ流れる。無ければ、その場でほどける）
+  drainMana(skillId, by = null) {
+    return this.loseManaFraction(MANA_SKILLS[skillId], by);
   },
 
-  loseManaFraction(rate) {
-    return this.loseMana(Math.round(this.hs.maxMana * (rate ?? 0)));
+  loseManaFraction(rate, by = null) {
+    return this.loseMana(Math.round(this.hs.maxMana * (rate ?? 0)), by);
   },
 
-  loseMana(amount) {
+  loseMana(amount, by = null) {
     const lost = Math.min(this.hs.mana, amount);
     if (!(lost > 0)) return 0;
     this.hs.mana -= lost;
+    if (by) this.emit('manaTaken', { unit: by, amount: lost });
     this.manaLossFx(lost);
     return lost;
   },

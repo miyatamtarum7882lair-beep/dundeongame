@@ -10,7 +10,6 @@ import { defenseParts } from '../src/battle/defense.js';
 import { runSkillCandidates, RUN_SKILLS_BY_ID, activeSkillIds } from '../src/data/runSkills.js';
 import { WEAPON_IDS, WEAPON_SKILLS, techStartLevel, weaponUnlocked, selectedWeapon } from '../src/data/weapons.js';
 import { RELICS } from '../src/data/relics.js';
-import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { stageDungeon } from '../src/data/stages.js';
 import { TILE } from '../src/dungeon/tiles.js';
 
@@ -306,8 +305,6 @@ const passTurns = (t, n) => {
   p.baseUpgrades.unlockBow = 1;
   assert.equal(selectedWeapon(p), 'bow');
   assert.equal(newRunHero(p, B.battle.levelUp, 1000).weapon, 'bow', '選んだ武器で入る');
-  assert.ok(BASE_UPGRADES.unlockBow.noDrain, '開放は吸われない');
-  assert.ok(!BASE_UPGRADES.mastery_bow.when({ baseUpgrades: {} }) && BASE_UPGRADES.mastery_bow.when(p), '開放するまで熟練は出ない');
   // 剣の型・拳の型は、払った分が戻る
   const old = { version: 14, persistent: { rp: 0, baseUpgrades: { swordForm: 2, fistForm: 1 } }, currentRun: { hero: { weapon: 'fist', mainWeapon: { id: 'axe', plus: 2 }, glove: null } } };
   const m = migrate(old);

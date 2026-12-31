@@ -3,13 +3,17 @@
 import { B } from '../data/balance.js';
 import { clamp } from '../core/util.js';
 import { getSpriteSheet, spriteLoading, getIdleSheet, idleLoading, pickFrame, pickFrameOnce, drawFrame, isMirrored, spriteScale } from './spriteSheet.js';
-import { Life } from './spriteLife.js';
+import { closing, lower, opening } from './easeLid.js';
+import { Life, readyLids } from './spriteLife.js';
 import { standMove } from './standMove.js';
+import { moreFrame } from './swingFrames.js';
 
 const HOLD_SEC = 0.25;      // 1回再生のモーションが、最後のコマで止まっている時間
 const MISSING_SEC = 0.45;   // 絵が未作成のモーションを、仮の動きで見せる時間
 const ATTACK_MISSING_SEC = 0.28;
 const missingSec = (tag) => (tag.startsWith('attack') ? ATTACK_MISSING_SEC : MISSING_SEC);
+/** 攻撃の 1 枚目（構え）を、a.swing 秒で切り上げたときの、コマの上での秒 */
+const swungSec = (a, r) => a.swing == null ? a.elapsed : a.elapsed < a.swing ? 0 : a.elapsed - a.swing + 1 / (r.fps ?? 8) + 1e-6;
 const SIDE_TAGS = /_side$|^flee$/;   // 右向きで描いてあり、左向きでは反転するモーション
 const GAIT = B.gait;
 // 拘束の絵を、相手のほうへ寄せる量（マスの割合。2026-12-07）。絵は、この位置で相手を抱き寄せるように描く（tools/sprite-pack.mjs の置き方の図）
@@ -47,6 +51,7 @@ export class SpriteActor {
     this.look = null;          // 見ている相手の向き { x, y }（画面の右・下が ＋。−1〜1）。null なら、あちこちを見る（2026-12-31。ui/view/lookAt.js）
     this.still = false;        // 石像など：まばたきも、髪の揺れも無し
     this.stood = 0;            // 立ち止まってからの秒（立ち方の動きを、だんだん大きくする。2026-12-26。ui/standMove.js）
+    this.easedAt = null;       // かわいいポーズが終わって、細めた目を開きはじめた時刻（2026-12-31。ui/easeLid.js）
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
   }
 
@@ -59,19 +64,51 @@ export class SpriteActor {
 
   /** 攻撃が当たった：足もとを止めたまま、つぶれて、伸びて、戻る（power：つぶれる割合） */
   hitSquash(power) {
-    if (power > 0) this.squash = { power, age: 0 };
+    if (power > 0) { this.squash = { power, age: 0 }; this.hairHit(); }
+  }
+
+  // 動きに反応する髪（2026-12-31。ui/hairSwing.js）。画面の右が ＋
+  /** 体の、画面での横の向き（右 1・左 −1・手前と奥 0。斜めは、その間） */
+  get sideways() { return this.facing === 'right' ? (this.diag ? 0.7 : 1) : this.facing === 'left' ? (this.diag ? -0.7 : -1) : 0; }
+
+  /**
+   * 横を向いている（斜めも）。横向きの体は、伸び縮みも、傾きもさせない（2026-12-31、利用者の決定。docs/sprite-life.md の 8）。
+   *   前は、立っているときの頭と腰の揺れ・胸の帯・当たったときのつぶれ・走るときの前のめりを、横向きにもかけていて、体がゆがんで見えた。動くのは、髪と目と、描いてあるコマだけ
+   */
+  get rigid() { return this.facing === 'left' || this.facing === 'right'; }
+
+  hairKick(px, push = false) { if (!this.still) this.life.hair.kick(this.time, px, push); }
+
+  /** 当たった：体は押されて、髪は、その場に残る（向いているほうへ流れる）。正面・後ろ姿は、左右どちらかへ */
+  hairHit() {
+    if (this.time - (this.hairHitAt ?? -9) < 0.12) return;   // つぶれる弾みと、のけぞりの絵が、続けて来る
+    this.hairHitAt = this.time;
+    this.hairKick(B.render.spriteLife.hairSwing.hit * (Math.sign(this.sideways) || (this.hairSide = -(this.hairSide ?? (this.life.seed < 0.5 ? 1 : -1)))), true);
+  }
+
+  /** 歩いて止まった：うしろへ流れていた髪が、前へ振れて、戻る。手前や奥へ歩いていたときは、出した足のほうへ、小さく */
+  hairStop(quick) {
+    const S = B.render.spriteLife.hairSwing, x = this.sideways;
+    this.hairKick(x ? -x * (quick ? S.run : S.walk) : S.front * (this.gait.leg ? 1 : -1));
   }
 
   /** いまの弾み：つぶれた割合（＋ つぶれ・− 伸び）。当たった瞬間がいちばん大きいので、ヒットストップのあいだは、つぶれたまま止まる */
   squashNow() {
     const q = this.squash;
-    if (!q) return 0;
+    if (!q || this.rigid) return 0;
     const S = B.hitSquash;
     return q.power * Math.exp(-q.age * S.decay) * Math.cos(q.age * S.freq);
   }
 
+  /** 横向きで当たったとき：つぶれる代わりに、形はそのまま、うしろへ押されて戻る（px） */
+  pushNow() {
+    const q = this.squash;
+    return q && this.rigid ? -Math.sign(this.sideways) * q.power * B.hitSquash.pushPx * Math.exp(-q.age * B.hitSquash.decay) : 0;
+  }
+
   /** いまの揺れ（px）：はずみ（減っていく揺れ）＋歩きの揺れ＋待機の柔らかい揺れ */
   jiggleNow() {
+    if (this.rigid) return 0;
     let d = 0;
     if (this.jiggleK > 0) {
       if (this.moving) d = Math.sin(this.walkTime * 13) * 0.9;
@@ -102,9 +139,14 @@ export class SpriteActor {
 
   face(dx, dy) {
     if (dx === 0 && dy === 0) return;
+    const was = this.facing, x = this.sideways;
     if (Math.abs(dx) >= Math.abs(dy)) this.facing = dx < 0 ? 'left' : 'right';
     else this.facing = dy < 0 ? 'up' : 'down';
     this.diag = Math.abs(dx) === Math.abs(dy) ? (dy < 0 ? 'up' : 'down') : null;
+    if (this.facing !== was && this.stood > 0) {   // 立ったまま向きを変えた：髪は、遅れてついてくる
+      const by = this.sideways - x;
+      this.hairKick(-(Math.sign(by) || (this.life.seed < 0.5 ? 1 : -1)) * B.render.spriteLife.hairSwing.turn * (Math.abs(by) > 1 ? 1.5 : 1));
+    }
   }
 
   /**
@@ -129,7 +171,7 @@ export class SpriteActor {
       g.rest = 0;
     } else if (this.moving) {
       g.rest += dt;
-      if (g.rest > GAIT.restSec) this.moving = false;
+      if (g.rest > GAIT.restSec) { this.moving = false; this.hairStop(g.sec === GAIT.quick); }
     }
   }
 
@@ -185,20 +227,37 @@ export class SpriteActor {
   }
 
   // シートのタグ名でモーションを再生する。無いタグは仮の動きで見せる
-  play(tag, { once = false } = {}) {
+  //   swing（2026-12-31）：1 枚目（構え）を見せる秒。そのあと、腕が出る（攻撃。battle/heroBlade.js の swingTimes）。同じ瞬間に続けて頼まれたら（何人もに当たるとき・スキルの姿）、はじめの秒のまま
+  play(tag, { once = false, swing = null } = {}) {
+    const was = this.action;
+    if (swing !== null && was?.tag === tag && was.elapsed === 0 && was.swing !== null) return;
     const range = this.sheet?.meta.tags[tag];
     const count = range ? range.to - range.from + 1 : 0;
     this.action = {
       tag,
       elapsed: 0,
+      swing: range ? swing : null,
       loop: !once && Boolean(range?.loop),
       missing: !range,
       late: !this.sheet,   // 絵を読んでいる途中に始まった（読めたら、その絵で続ける。catchUp）
       duration: range
-        ? count / (range.fps ?? 8) + HOLD_SEC
+        ? (swing === null ? count : count - 1) / (range.fps ?? 8) + (swing ?? 0) + HOLD_SEC
         : missingSec(tag)
     };
+    if (tag === 'hit') this.hairHit();
   }
+
+  /** 1 枚の絵のポーズを、sec 秒見せる。替わる前に、立ったまま目を細める（ui/easeLid.js）。目が見えていないとき（後ろ姿・歩いている）は、すぐに替わる */
+  playEased(tag, sec) {
+    this.play(tag, { once: true });
+    const a = this.action, sheet = this.sheet;
+    a.duration = sec;
+    a.eased = Boolean(B.render.spriteLife?.enabled && !this.still && !a.missing);
+    if (a.eased && !this.moving && !this.climb && sheet.meta.eyes?.[this.standingFrame(sheet)]?.length) a.elapsed = -B.render.spriteLife.easeLid.close;   // 0 になるまでは、立ち姿
+  }
+
+  /** まだ替わっていない（目を細めている）あいだは、立ち姿のうち */
+  get shown() { return this.action && this.action.elapsed >= 0 ? this.action : null; }
 
   update(dt) {
     this.time += dt;
@@ -207,10 +266,11 @@ export class SpriteActor {
     if (this.leap && (this.leap.age += dt) >= this.leap.sec) this.leap = null;
     if (this.squash) { this.squash.age += dt; if (this.squash.age > B.hitSquash.sec) this.squash = null; }
     const a = this.action;
-    this.stood = this.moving || a ? 0 : this.stood + dt;
+    this.stood = this.moving || this.shown ? 0 : this.stood + dt;
     if (!a) return;
+    if (a.elapsed < 0 && a.elapsed + dt >= 0 && a.bounce) this.bounce(a.bounce);   // 胸・お尻がはずむのは、ポーズに替わったとき
     a.elapsed += dt;
-    if (!a.loop && a.elapsed >= a.duration) this.action = null;
+    if (!a.loop && a.elapsed >= a.duration) { if (a.eased) this.easedAt = this.time; this.action = null; }
   }
 
   // 止まっているときのコマ。向きに応じて、立ち方の絵（stand_side・stand_up。tools/sprite-stand.mjs）か、歩きの立ち姿のコマを使う
@@ -234,17 +294,22 @@ export class SpriteActor {
 
   /** まばたき・視線・髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ（抱きつきは、絵の視線のまま） */
   lifeNow() {
-    const a = this.action;
-    if (this.still || this.moving || this.climb || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
+    const a = this.shown, E = B.render.spriteLife?.easeLid;
+    if (this.still || this.moving || this.climb) return null;
+    if (a?.eased) return { lid: a.elapsed < E.open ? opening(a.elapsed / E.open) : closing(1 - (a.duration - a.elapsed) / E.close) };   // かわいいポーズ：細めた目から開いて、終わる前に、また細める
+    if (a?.tag === 'hit') return this.life.hairOnly(this.time);   // のけぞった絵：髪だけ
+    if (a && !(a.loop && a.tag.startsWith('bind_'))) return null;
     const life = this.life.at(this.time, a ? false : this.look);
-    if (life && (this.facing === 'left' || this.facing === 'right')) life.turn *= B.render.spriteLife.gaze.headSide;   // 横顔は、頭がうしろへ倒れて見えるので、小さく
+    if (life && !a && this.action) life.lid = lower(closing(1 + this.action.elapsed / E.close), life.lid);
+    else if (life && !a && this.easedAt !== null && this.time - this.easedAt < E.open) life.lid = lower(opening((this.time - this.easedAt) / E.open), life.lid);
+    if (life && this.rigid) life.turn = 0;   // 横顔は、頭が倒れて見えるので、目だけで見る
     return life;
   }
 
   /** 立ち方の、頭と腰の動き（2026-12-26。ui/standMove.js）。立って、何もしていないあいだだけ */
   leanNow() {
-    if (this.still || this.moving || this.climb || this.action || this.leap) return null;
-    return standMove(this.id, this.facing === 'up' ? 'up' : this.facing === 'down' ? 'front' : 'side', this.time, this.stood, this.life.seed);
+    if (this.still || this.moving || this.climb || this.shown || this.leap || this.rigid) return null;
+    return standMove(this.id, this.facing === 'up' ? 'up' : 'front', this.time, this.stood, this.life.seed);
   }
 
   // ドット層（gPixel）に描く
@@ -272,7 +337,8 @@ export class SpriteActor {
       return;
     }
 
-    const a = this.action;
+    const a = this.shown;
+    if (this.action && !a) readyLids(sheet, sheet.meta.tags[this.action.tag].from);
     const faceFlip = this.facing === 'left';
     let frame;
     let flip = faceFlip;
@@ -280,7 +346,7 @@ export class SpriteActor {
     let offY = 0;
 
     if (a && !a.missing) {
-      frame = a.loop ? pickFrame(sheet, a.tag, a.elapsed) : pickFrameOnce(sheet, a.tag, a.elapsed);
+      frame = a.loop ? pickFrame(sheet, a.tag, a.elapsed) : moreFrame(sheet.meta.tags, a) ?? pickFrameOnce(sheet, a.tag, swungSec(a, sheet.meta.tags[a.tag]));
       flip = SIDE_TAGS.test(a.tag) && faceFlip;
       // 拘束の絵（2026-12-07）：相手のほうへ寄せて描く（隣のマスに立ったままだと、抱き寄せが届かない）。寄り切るまで少しかけて
       const pull = BIND_PULL[a.tag];
@@ -314,6 +380,7 @@ export class SpriteActor {
       frame = this.standingFrame(sheet);
     }
 
+    offX += Math.round(this.pushNow());
     if (this.leap) offY -= Math.sin((this.leap.age / this.leap.sec) * Math.PI) * this.leap.height;
     const d = this.jiggleNow();
     const q = this.squashNow();

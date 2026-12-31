@@ -8,6 +8,8 @@
 //   ・必殺（finFireFx）：画面いっぱいの閃光・集中線・大きな魔法陣・天からの光の柱が、範囲の子それぞれに落ちる
 //   画面は揺らさない。主人公にかぶる大きな絵は出さない（足もとと、まわりだけ）
 
+/** まわりへ振る刃の絵があるので、大きな輪は重ねない（2026-12-31） */
+const BLADE_AREA = new Set(['whirl', 'sweep']);
 const isAttack = (s) => Boolean(s?.weapon && s.tech);
 const isMove = (s) => Boolean(s?.move);
 
@@ -22,12 +24,12 @@ export const heroSkillFxMethods = {
     this.fx({ type: 'ring', x: hb.x, y: hb.y + 18, r: 44, squash: 0.45, color: '#ffffff', width: 3, alpha: 0.9, life: 0.35 });
     this.fx({ type: 'ring', delay: 0.06, x: hb.x, y: hb.y + 18, r: 86, squash: 0.45, color: col, width: 5, alpha: 0.85, life: 0.5 });
     if (isAttack(s)) {
-      const d = hero.dir ?? { dx: 0, dy: 1 };
+      const d = hero.dir ?? { dx: 0, dy: 1 }, { out } = this.swingTimes();   // 腕が出る瞬間に（2026-12-31）
       this.fx({ type: 'speedLines', x: hb.x, y: hb.y - 20, color: col, count: 40, alpha: 0.4, life: 0.32 });
       this.fx({ type: 'flash', color: col, alpha: 0.1, life: 0.18 });
-      this.fx({ type: 'impact', x: hb.x + d.dx * 30, y: hb.y - 16 + d.dy * 18, size: 46, color: col, life: 0.24 });
-      this.fx({ type: 'burst', x: hb.x + d.dx * 24, y: hb.y - 20 + d.dy * 14, shapes: ['star', 'dot'], colors: [col, '#ffffff'], count: 14, speed: [120, 260], size: [3, 6], life: 0.4 });
-      if (s.tech === 'area') {
+      this.fx({ type: 'impact', delay: out, x: hb.x + d.dx * 30, y: hb.y - 16 + d.dy * 18, size: 46, color: col, life: 0.24 });
+      this.fx({ type: 'burst', delay: out, x: hb.x + d.dx * 24, y: hb.y - 20 + d.dy * 14, shapes: ['star', 'dot'], colors: [col, '#ffffff'], count: 14, speed: [120, 260], size: [3, 6], life: 0.4 });
+      if (s.tech === 'area' && !BLADE_AREA.has(id)) {
         this.fx({ type: 'ring', delay: 0.08, x: hb.x, y: hb.y + 10, r: 150, squash: 0.5, color: col, width: 9, alpha: 0.9, life: 0.45 });
         this.fx({ type: 'ring', delay: 0.16, x: hb.x, y: hb.y + 10, r: 190, squash: 0.5, color: '#ffffff', width: 3, alpha: 0.7, life: 0.45 });
       }
@@ -49,16 +51,16 @@ export const heroSkillFxMethods = {
    * 武器の攻撃が当たった瞬間（combatHero.heroAttack から。2026-12-21）：武器の向きの衝撃・輪・粒。会心は集中線、倒した一撃は大きな輪と星
    *   画面ぜんたいは光らせない・揺らさない（当たった子のまわりだけ）
    */
-  heroHitFx(u, { td, d, crit, kill, splash, weapon, dx, dy, w = 1 }) {
+  heroHitFx(u, { td, out, crit, kill, splash, weapon, dx, dy, w = 1 }) {
     const b = this.body(u);
     const col = { sword: '#ffe9a8', spear: '#bfe8ff', fist: '#ffc48a', bow: '#c8f7a8', staff: '#d9b8ff' }[weapon] ?? '#ffe9a8';
     const k = splash ? 0.6 : 1;
     const sx = Math.sign(dx);
     const sy = Math.sign(dy);
-    // 振り抜く線：主人公から、その子へ（近い武器だけ）
-    if (!splash && (weapon === 'sword' || weapon === 'spear' || weapon === 'fist')) {
+    // 振り抜く線：主人公から、その子へ（拳だけ。剣と槍は、刃の絵がある。2026-12-31）
+    if (!splash && weapon === 'fist') {
       const hb = this.body(this.exp.hero);
-      this.fx({ type: 'flow', delay: Math.max(0, d - 0.02), from: { x: hb.x + sx * 10, y: hb.y - 22 + sy * 6 }, to: { x: b.x, y: b.y - 18 }, shapes: ['dot', 'star'], colors: [col, '#ffffff'], count: 8, size: [2, 5], life: 0.14, spread: 6, glow: true });
+      this.fx({ type: 'flow', delay: Math.max(0, out - 0.03), from: { x: hb.x + sx * 10, y: hb.y - 22 + sy * 6 }, to: { x: b.x, y: b.y - 18 }, shapes: ['dot', 'star'], colors: [col, '#ffffff'], count: 8, size: [2, 5], life: 0.14, spread: 6, glow: true });
     }
     this.fx({ type: 'impact', delay: td, x: b.x, y: b.y - 16, size: (crit ? 58 : 42) * k, color: col, life: 0.22 });
     this.fx({ type: 'ring', delay: td, x: b.x, y: b.y - 14, r: (crit ? 62 : 44) * k, color: col, width: crit ? 6 : 4, alpha: 0.9, life: 0.28 });

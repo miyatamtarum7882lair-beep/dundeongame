@@ -19,6 +19,18 @@ function text(g, str, x, y) {
 // 2026-12-15：階の名前を右上へ移したので、左上の魔力・武器は、いちばん上に詰める
 export const WEAPON_BUTTON = { x: 234, y: 9, w: 40, h: 40 };
 
+/** 右上の列（地図・出口の案内・夜まで など）の、いちばん下。蜜室の札は、その下に出す（ui/domain/plate.js。2026-12-31） */
+export function rightColumnBottom(exp, B) {
+  const run = exp.save?.currentRun, under = MINIMAP_TOP + (exp.map?.h ?? 0) * B.explore.minimapScale + 8;
+  const gateY = Math.max(186, under), slimeY = Math.max(240, exp.bossGate ? gateY + 40 : gateY);
+  let y = exp.save?.settings?.showMinimap === false ? 40 : under;
+  if (exp.bossGate) y = Math.max(y, gateY + 38);
+  if (run?.drainSlime && !run.drainSlime.burst) y = Math.max(y, slimeY + 38);
+  if (run?.nickname && run.nickname.floor === run.floor) y = Math.max(y, slimeY + 64);
+  if (exp.nightLeft?.() != null) y = Math.max(y, exp.night?.exit === 'boss' ? gateY + 56 : 224);
+  return y;
+}
+
 /** 武器のボタンの上か */
 export const overWeapon = (p) => p.x >= WEAPON_BUTTON.x && p.x <= WEAPON_BUTTON.x + WEAPON_BUTTON.w && p.y >= WEAPON_BUTTON.y && p.y <= WEAPON_BUTTON.y + WEAPON_BUTTON.h;
 
@@ -56,8 +68,8 @@ function drawWeaponIcon(g, hero, font, hover) {
 }
 
 // 高解像度層（gHires）に描く
-/** shiftY：左上の枠が多いとき、その下の字を下へ（2026-12-02）・hoverWeapon：武器のボタンに合わせている */
-export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = {}) {
+/** shiftY：左上の枠が多いとき、その下の字を下へ（2026-12-02）・hoverWeapon：武器のボタンに合わせている・mana：魔力のゲージに渡す物 { fx, cost, still }（hud/heroBars.js） */
+export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false, mana = {} } = {}) {
   const run = exp.save.currentRun;
   const hero = run.hero;
   const total = exp.dcfg?.floorsPerDungeon ?? B.dungeon.floorsPerDungeon;
@@ -131,7 +143,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     text(g, gate.open ? `${gate.where}（地図に印）` : `階段が出る所：${gate.where}`, lw - 16, gateY + 20);
     g.restore();
   }
-  const slimeY = gate ? Math.max(240, gateY + 40) : 240;   // その下の行（広い地図では、下へずらす）
+  const slimeY = Math.max(240, gate ? gateY + 40 : gateY);   // その下の行（広い地図では、下へずらす）
   // ドレインスライム（2026-12-01）：お腹のスライムが、あと何ターンで大噴出するか
   const sl = exp.save?.currentRun?.drainSlime ?? exp.combat?.save?.currentRun?.drainSlime;
   if (sl && !sl.burst) {
@@ -179,7 +191,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.restore();
   }
 
-  drawHeroBars(g, hero, { B });
+  drawHeroBars(g, hero, { B, ...mana });
   drawWeaponIcon(g, hero, B.ui.fontFamily, hoverWeapon);
   // 連続絶頂の残り：解放されてから chainTurns ターンのあいだ「♡ 連続絶頂まで あと N ターン」
   const sinceClimax = (exp.turnCount ?? 0) - (run.lastClimaxEndTurn ?? -Infinity);

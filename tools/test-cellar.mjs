@@ -6,18 +6,24 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE } from '../src/dungeon/tiles.js';
 
+/** 牢のある地下室の階（9 階に 1 つ）をさがして、番人を置く。番人がくじで来るのを待つと、60 階さがしても無い種があった（2027-01-01） */
 function setup() {
-  for (let s = 1; s <= 60; s++) {
+  const keeper = (u) => u.kind === 'enemy' && u.speciesId === 'hoseOnee' && !u.caged;
+  for (let s = 1; s <= 240; s++) {
     const save = createDefaultSave();
     save.currentRun.stageId = 'mansion';
     save.currentRun.seed = s * 6151;
-    save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), enemySpawnWeights: { hoseOnee: 1 } };
     Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
     const exp = new Exploration(B, save);
     exp.startFloor(2);
-    if (!exp.cellar) continue;
-    const hose = exp.units.find((u) => u.kind === 'enemy' && u.speciesId === 'hoseOnee');
-    if (!hose || !hose.cellarHome) continue;
+    if (!exp.cellar?.cells?.length) continue;
+    if (!exp.units.some(keeper)) {
+      const p = exp.hiddenSpawnCell(4) ?? exp.farthestFreeCell();
+      if (!p || !exp.spawnEnemy('hoseOnee', p.x, p.y)) continue;
+      exp.placeCellarKeeper();
+    }
+    const hose = exp.units.find((u) => keeper(u) && u.cellarHome);
+    if (!hose) continue;
     exp.combat.later = (_s, fn) => fn();
     exp.map.isVisible = () => true;
     return { save, exp, c: exp.combat, hero: exp.hero, hose };

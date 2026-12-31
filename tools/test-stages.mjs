@@ -34,11 +34,11 @@ for (let seed = 1; seed <= 12; seed++) {
   for (let k = 0; k < g.tiles.length; k++) if (g.tiles[k] !== TILE.WALL) assert.ok(dist[k] >= 0, '床はぜんぶつながっている');
   assert.equal(g.tiles[g.stairs.y * g.w + g.stairs.x], TILE.STAIRS);
   const count = (d) => g.deco.reduce((s, v) => s + (v === d ? 1 : 0), 0);
-  assert.ok(count(DECO.PATH) > 50, '小道');
+  assert.ok(count(g.terrain === 'ruins' ? DECO.PAVE : DECO.PATH) > 50, '小道（苔むした遺跡は、石畳。2026-12-31）');
   if (g.terrain === 'meadow') assert.ok(count(DECO.GRASS) > 0 && count(DECO.FLOWER) > 0, '草原：草むら（少し）・花畑');
   if (g.terrain === 'riverside') assert.ok(count(DECO.WATER) > 0, '川辺：川');
   assert.ok(g.enemySpawns.length >= B.stages.meadow.dungeon.enemiesPerFloor.min - 1, '敵がいる');
-  assert.ok(g.rooms.every((r) => r.clearing || r.deadEnd), '部屋は野原（森は空き地）か、行き止まり');
+  if (!['windmill', 'ruins'].includes(g.terrain)) assert.ok(g.rooms.every((r) => r.clearing || r.deadEnd), '部屋は野原（森は空き地）か、行き止まり');
 }
 // ダンジョンは今までどおり（飾りなし）
 {
@@ -196,7 +196,7 @@ console.log('stages / debuff glow: ok');
   for (const u of exp.units.filter((x) => x !== exp.hero)) exp.removeUnit(u);
   for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) map.tiles[y * map.w + x] = TILE.FLOOR;
   map.height?.fill(0);   // 2026-12-03：高低差のない平らな床で
-  map.columns = null;    // 2026-12-28：柱と、祭壇などの特別なマスも片づける（まっすぐの道に残ると、よけて斜めになる）
+  map.columns = null; map.posts = null;    // 2026-12-28：柱と、祭壇などの特別なマスも片づける（まっすぐの道に残ると、よけて斜めになる）
   exp.walkHazardAt = () => null;   // 罠・ぬるぬるの床・泉なども、よけない
   exp.specialTiles = [];
   exp.terrain = [];

@@ -226,4 +226,18 @@ for (let rep = 0; rep < 4; rep++) {
   const { exp, run } = setup(2);
   assert.ok(run.castleVoiced.servants);
 }
+// ---- ふみ出す瞬間に、大階段から来た子が、そのマスに着いた：重ならずに、その場で止まる（2026-12-31。自動プレイの見張りが見つけた） ----
+{
+  const { exp } = setup(2);
+  const hero = exp.hero, girl = exp.units.find((u) => u.kind === 'enemy' && !u.watchPost);
+  exp.units = [hero];
+  const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => exp.moveWalled(dx, dy) === undefined);
+  const nx = hero.tx + dir[0], ny = hero.ty + dir[1], from = [hero.tx, hero.ty], turn = exp.turnCount;
+  exp.castleCrossTurn = () => { if (!exp.units.includes(girl)) { Object.assign(girl, { tx: nx, ty: ny, fromX: nx, fromY: ny }); exp.units.push(girl); } };
+  exp.enemiesAct = () => {};
+  exp.moveHindered = () => null;
+  assert.equal(exp.doMove(...dir, false), true, 'ターンは進む');
+  assert.deepEqual([hero.tx, hero.ty], from, '主人公は、その場で止まる');
+  assert.equal(exp.turnCount, turn + 1);
+}
 console.log('castle levels: ok');

@@ -14,6 +14,7 @@ import { drawnPuddles } from '../realism/puddles.js';
 const FALL = 1100;      // 落ちる速さの増え方（世界の高さ/秒²）
 const RING = 1.3;       // 輪の広がる秒
 const HIGH = 176, COL = '206,222,255';
+const SOFT = [1.3, 1.05, 0.8, 0.55];   // ぬれた跡の、重ねる楕円（外ほどうすい）
 const WATERY = new Set([DECO.WATER, DECO.ONSEN, DECO.LAKE, DECO.POOLW, DECO.FLOATLAMP, DECO.BOAT]);
 /** 水のマスか（壁のうち、上から水の面が見えるもの） */
 export const isWatery = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] === TILE.WALL && WATERY.has(map.deco[y * map.w + x]);
@@ -87,9 +88,10 @@ export function drawDripRings(g, F, rows) {
     if (q.z != null && q.z <= 40) return;
     const fade = F.farFade(s.ty);
     if (!s.wet) {   // 落ちる所は、いつも少しぬれている
-      g.globalAlpha = 0.2 * fade;
+      const rx = (7 + 5 * tileHash(s.tx, s.ty, 9738)) * q.s, ry = (3.4 + 2 * tileHash(s.ty, s.tx, 9738)) * q.s;
+      g.globalAlpha = 0.055 * fade;   // ふちをぼかす（2026-12-31。1 枚の楕円だと、床に灰色の札が落ちているように見えた）
       g.fillStyle = 'rgb(12,8,26)';
-      g.beginPath(); g.ellipse(q.x, q.y, (7 + 5 * tileHash(s.tx, s.ty, 9738)) * q.s, (3.4 + 2 * tileHash(s.ty, s.tx, 9738)) * q.s, 0, 0, Math.PI * 2); g.fill();
+      for (const k of SOFT) { g.beginPath(); g.ellipse(q.x, q.y, rx * k, ry * k, 0, 0, Math.PI * 2); g.fill(); }
     }
     if (k > RING) return;
     const rings = s.wet ? 2 : 1, big = s.wet ? 26 : 10;

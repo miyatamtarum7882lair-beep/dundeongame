@@ -17,9 +17,8 @@ export const isleViewMethods = {
   /** 空・雲海・崖・床 */
   isleGround(F) {
     const { g, map, A, T, lw, lh, camX, camYt, time } = F;
-    const inv = map.camp?.invasion ?? 0;
     setIsleMood(map.camp?.mood);   // ボス戦の前のセーフティルーム：ステージごとの空の色（data/havens.js）
-    const L = F.isleLook = isleLook(inv);
+    const L = F.isleLook = isleLook();
     const S = F.isleShape = isleShape(map, T, (map.camp?.gaps ?? []).map((q) => q.map((v) => v * T)));
     const G = F.isleG = (wx, wy, h = 0) => persp.ground(wx - camX, wy - camYt, h);
     F.hzY = 0;
@@ -30,7 +29,7 @@ export const isleViewMethods = {
     drawCliffs(g, G, L, map, S, T, eyeX, eyeY);
     drawBridgeSides(g, G, L, S, eyeX);
     drawSkirtMist(g, G, L, S, time, glowAt, rgb(L.cloudLit));
-    const fl = isleFloor(map, T, inv, S);
+    const fl = isleFloor(map, T, S);
     g.imageSmoothingEnabled = true;
     persp.projectGround(g, fl.c, -camX, -camYt, fl.k, lw, lh, { still: `${fl.ver}:${gpuEpoch()}` });
     this.islePool(F, G);

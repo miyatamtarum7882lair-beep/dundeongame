@@ -7,8 +7,8 @@ import { makeFloorPickups } from '../../battle/pickups.js';
 import { makeFloorTraps, moreFloorTraps } from '../../battle/combatFloorTraps.js';
 import { relicEff } from '../../battle/heroBonus.js';
 import { pickFloorTheme, floorThemeSpecies, FLOOR_THEMES } from '../../data/floorThemes.js';
-import { stageDungeon, stageCfg, spawnWeightsFor, stageRoster } from '../../data/stages.js';
-import { castleCastWeights } from '../../data/castleCast.js';
+import { stageDungeon, stageCfg, spawnWeightsFor } from '../../data/stages.js';
+import { castlePlanOf, castleWeights } from '../../battle/castleCall.js';
 import { rollBrothelOrder, brothelFloorOf } from '../../data/brothelFloors.js';
 import { generateFloor, generateArena } from '../generate.js';
 import { FloorMap } from '../floorMap.js';
@@ -39,7 +39,7 @@ export const floorStartMethods = {
     const weights = this.floorWeights(theme, variant);
     const gen = arena
       ? generateArena(arena.enemies.length)
-      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? this.pickEastTerrain(floor) });
+      : generateFloor(run.seed, floor, B, weights, run.speciesUsed ?? {}, theme, run.stageId ?? null, variant, { terrain: run.nextTerrain ?? this.pickEastTerrain(floor), combos: variant ? castlePlanOf(save, B).maps[variant.id]?.combos : null });
     run.nextTerrain = null;   // 階段で選んだ地形（ステージ 2）は、この階だけ
     this.planBossGate(gen, floor);   // 2026-12-28：ボスの階：出口の場所を、決まった所に（bossGate.js。人や物を置く前に）
     this.map = new FloorMap(gen);
@@ -86,7 +86,6 @@ export const floorStartMethods = {
     this.stairsRevealed = false;
     this.bossGate = null;        // ボスが守っている出口（2026-12-28。bossGate.js）
     this.haven = null;           // ボス戦の前のセーフティルーム（2026-12-30。haven.js）
-    this.safeRoom = null;
     this.floorWarned = false;    // 長居の警告（floorPressure.warnTurn）
     this.floorSurged = false;    // 敵がよく湧きはじめた（floorPressure.surgeTurn）
     this.bigPursuerCame = false; // 階段から大物が追ってきた（floorPressure.bigTurn）
@@ -143,13 +142,12 @@ export const floorStartMethods = {
     return variant;
   },
 
-  /** その階の、子ごとの出やすさ。淫魔城：地図ごとの顔ぶれ（2026-12-05。data/castleCast.js）。援軍も同じ顔ぶれから */
+  /** その階の、子ごとの出やすさ。淫魔城：ウェブのいちばん育った子たちの、地図ごとの顔ぶれ（2026-12-31。battle/castleCall.js）。援軍も同じ顔ぶれから */
   floorWeights(theme, variant) {
     const { B, save } = this;
     const { stageId } = save.currentRun;
-    let w = spawnWeightsFor(save.persistent, B, stageId);
+    let w = variant ? castleWeights(castlePlanOf(save, B), variant.id, B.dungeon.enemySpecies) : spawnWeightsFor(save.persistent, B, stageId);
     if (variant?.favor) w = mapWeights(w, (k, v) => (variant.favor.includes(k) ? v * 3 : v));
-    if (variant) w = castleCastWeights(w, variant.id, stageRoster(stageId));
     // 2026-12-31：「◯◯だけ」の特別な階は、組み合わせの相方と援軍も、その子たちだけから（前は、カジノやメイド屋敷に、ほかの子が混ざった）
     const only = variant ? null : (floorThemeSpecies(theme) ?? []).filter((id) => (w[id] ?? 0) > 0);
     this.castWeights = variant ? w : only?.length ? Object.fromEntries(B.dungeon.enemySpecies.map((id) => [id, only.includes(id) ? w[id] : 0])) : null;
@@ -261,7 +259,6 @@ export const floorStartMethods = {
     const { combat, arena } = this;
     combat.floorStart(theme);
     if (!arena) {
-      combat.lewdAllyFloorStart?.();   // エロ味方（2026-12-10）：となりに出る・なかよしの子を呼ぶ
       combat.companionFloorStart?.();   // 同行する仲間（2026-12-03）：そばに出る・さらわれた子の救出
       combat.campSetup?.();   // 野営の焚き火（2026-12-05。combatCompanionEvents.js）
     }

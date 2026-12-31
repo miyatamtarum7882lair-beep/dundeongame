@@ -1,6 +1,6 @@
 // File: src/data/bgmSongs.js
 // BGM の楽譜の入口（2026-12-28：マップごとに 1 曲。前はステージに 1 曲だった）。鳴らすのは core/bgm.js、編曲は core/bgm/arrange.js、読み方は core/bgmTheory.js
-//   BGM_SONGS[ステージ] = { theme, main, maps: { マップ: 曲 }, boss }
+//   BGM_SONGS[ステージ] = { theme, main, maps: { マップ: 曲 }, boss, like: { 曲の無いマップ: 借りるマップ } }
 //     theme：ステージの主題 { key, 4: [和音, 旋律], 3: [...] }（4 拍子・3 拍子）。曲の form の T で、調を合わせて借りる
 //     main：マップの曲が無いときの曲／boss：ボスの階の曲
 //   曲 = {

@@ -64,7 +64,7 @@ const strong = all.filter((s) => ENEMIES_BY_ID[s].strong);
   const save = createDefaultSave();
   const seenTotal = {};
   for (let r = 0; r < 36; r++) {   // 2026-11-28：繁華街は 1 階の敵が少ないので、数を多めに見る
-    for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'east', 'academy']) {   // 2026-12-19：サキュバス学園の 22 人も   // 2026-12-15：東洋の町の 6 人も   // 2026-12-05：23 人は大娼館（最後のステージ）へ   // 2026-12-01：16 人は屋敷（ステージ 4）へ
+    for (const st of ['dungeon', 'meadow', 'district', 'mansion', 'east', 'academy', 'lagoon']) {   // 2026-12-31：淫魔城は、ウェブの育った子が来るので、ならさない。純白のサキュバスと堕ちかけの天使は、水の都に   // 2026-12-19：サキュバス学園の 22 人も   // 2026-12-15：東洋の町の 6 人も   // 2026-12-05：23 人は大娼館（最後のステージ）へ   // 2026-12-01：16 人は屋敷（ステージ 4）へ
       // 2026-12-19：サキュバス学園は 22 人と多いので、冒険 2 回ぶん（4 階 × 2）を見る。冒険ごとに、区画のくじを引き直す
       for (let rep = 0; rep < (st === 'academy' ? 2 : 1); rep++) {
       save.currentRun.stageId = st;

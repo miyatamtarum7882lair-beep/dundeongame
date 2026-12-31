@@ -4,7 +4,7 @@ import { buildCharmCanvas } from './charmCanvas.js';
 import { expPopupStyle } from './expPopupStyle.js';
 import { drawShape } from './fxShapes.js';
 import { smooth } from '../core/util.js';
-import { drawLossIcon } from './fx/numbers.js';
+import { drawLossIcon, drawRoomTag } from './fx/numbers.js';
 
 export class BoundCharmView {
   constructor({ cfg, getPoint, loadPortrait, getHero, getAnchor }) {
@@ -85,7 +85,8 @@ export class BoundCharmView {
   }
 
   // 拘束中に敵が吸い取った経験値。量が多いほど大きく濃く出す（ref は主人公の必要EXP）
-  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5, tMax = 1) {
+  //   room：蜜室で増えた数なら { text: '×2', color }（2026-12-31。右肩に出す）
+  addExpPopup(unit, amount, ref = 0, fontFamily = 'sans-serif', mp = 0, pressing = false, lowRatio = null, soft = 0.5, tMax = 1, room = null) {
     if (!this.entries.has(unit)) return false;
     if (!(amount > 0) && !(mp > 0)) return false;
     // 拘束中は分かりやすいよう、大きく・長く出す（チャームポイントの絵の真ん中）
@@ -105,7 +106,7 @@ export class BoundCharmView {
       sub: amount > 0 && mp > 0 ? gauge : '吸われた♡', style, age: 0, life: style.life,
       icon: amount > 0 ? 'exp' : 'patience', subIcon: amount > 0 && mp > 0 ? 'patience' : null,   // 2026-12-01：拘束中も、アイコンつき（ふだんのポップアップと同じ）
       font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
-      jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft
+      jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft, room: amount > 0 ? room : null
     });
     return true;
   }
@@ -549,6 +550,7 @@ export class BoundCharmView {
           }
           g.font = popup.font;
         }
+        if (popup.room) drawRoomTag(g, popup.room, g.measureText(popup.text).width / 2 + (st.hearts > 0 ? st.size * 0.7 : 0), st.size);
         if (popup.icon) {   // 2026-12-01：経験値（星）・我慢（ハート）のアイコン。左のハートのさらに外側に
           const w = g.measureText(popup.text).width / 2 + (st.hearts > 0 ? st.size * 0.95 : st.size * 0.2);
           const s = st.size * 0.34;

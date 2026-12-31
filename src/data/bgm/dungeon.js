@@ -7,6 +7,7 @@ export default {
     3: ['Em | C | Am7 | B7 | Em/G | Fmaj7 | Am6 | B7', 'B4:3 C5 B4 G4 | E5:3 D5 B4:2 | C5:3 D5 C5 A4 | F#5:3 E5 D#5:2 | B5:3 A5 G5:2 | A5:2 E5:2 C5:2 | F#5:2 E5 C5 A4:2 | B4:4 D#5:2']
   },
   main: 'stone',
+  like: { aqueduct: 'stone', fungus: 'bath' },   // 曲を借りる（2026-12-31）：地下水路＝しずくの響く石の迷宮の曲／光るきのこの洞＝ふわふわと溶ける浴場の曲
   maps: {
     // 石の迷宮：グラスハーモニカとハープ、しずく。ひんやりして、奥へ誘う
     stone: {

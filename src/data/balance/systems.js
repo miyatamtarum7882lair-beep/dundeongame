@@ -8,6 +8,7 @@ export const SYSTEMS = {
   //   showTouch 見せつけに触れた（invited：誘いに乗って触れた）／bindIdle 拘束中、もがかない（bindIdleAfter 秒から、毎秒）
   //   crit 女の子の攻めが、クリティカルに当たった
   //   climaxMul：絶頂のしかたで入る点の倍率／climaxBonus：絶頂させた子に、さらに（3 本とも）
+  //     2026-12-31：2.5 → 8・2 → 4。入る点の 9 割以上が「こぼれを拾う」と「広がり」（どのゾーンにも同じだけ入る）で、「果て方が、育ち方を決める」が感じられなかった（docs/skill-web.md 1 章「育ち方」）
   web: { spreadLineage: 6, spreadStage: 2,
     deeds: {
       accept: { charm: 4, tease: 2 },
@@ -20,11 +21,8 @@ export const SYSTEMS = {
       crit: { cruel: 3, charm: 1 }
     },
     bindIdleAfter: 2,
-    climaxMul: 2.5,
-    climaxBonus: { charm: 2, cruel: 2, tease: 2 } },
-  // 拠点の「織り直しの祭壇」（battle/webTrade.js）：雪辱ポイントの出し入れ
-  //   weakStepCost：永続デバフを 7% 消す値段／eraseBase + erasePerStep × 段：敵のウェブのノードを 1 つ消す値段（後ろほど高い）
-  //   sellGain：敵のウェブのノードを 1 つ開いたときにもらえる雪辱ポイント（少なめ。消す値段より必ず安い）
+    climaxMul: 8,
+    climaxBonus: { charm: 4, cruel: 4, tease: 4 } },
   // 拠点の「補充の箱」：持っている数が、この数より少なければ、この数にする（補充の心得の段 0〜3）
   refill: [
     { manaVial: 1 },
@@ -53,8 +51,8 @@ export const SYSTEMS = {
   //   bounceMul：弾力の側から叩いたときのダメージ ×／bounceSpill・bounceSpillPer：弾かれてこぼれる確率（＋大きさ 1 つごと）
   //   pressPer：胸・お尻の技 1 回でたまる圧（× 大きさ）／pressDecay：まわりに大きい子がいないターンに抜ける圧／pressSpillDiv：圧のこぼれの量
   // 付けられ物（デメリット装備。2026-12-01。combatGear.js・data/forcedGear.js）
-  //   skillChance：付ける技が当たったとき／perGearMax：同じ物の上限／totalMax：全部の上限／floorsToLoosen：何階抜けるとゆるむか
-  forcedGear: { skillChance: 0.35, perGearMax: 2, totalMax: 5, floorsToLoosen: 2 },
+  //   skillChance：付ける技が当たったとき／perGearMax：同じ物の上限／totalMax：全部の上限／floorsToLoosen：何階抜けるとゆるむか／leashSlip：リードが手から離れる距離
+  forcedGear: { skillChance: 0.35, perGearMax: 2, totalMax: 5, floorsToLoosen: 2, leashSlip: 10 },
   bigBody: { growNeed: 5, drainPts: 1, pickPts: 2, max: 5, drainPer: 0.06, burstTurns: 3, burstDrainMul: 1.3, afterBurst: 3, burstShots: 4, buttonSpeed: 4,
     bounceMul: 0.5, bounceSpill: 0.25, bounceSpillPer: 0.08, pressPer: 7, pressDecay: 12, pressSpillDiv: 3,
     underTurns: 2, rippleAt: 3, ripplePer: 0.12, cleaveAt: 2 },   // 下敷きのターン（＋大きさ/2）・揺れの波紋・谷間にしまう大きさ
@@ -87,44 +85,55 @@ export const SYSTEMS = {
   // 女の子の蜜室（2026-12-30。docs/girl-domains.md。battle/combatGirlDomain.js・dungeon/domainGround.js）：魔性になった子が、まわりのマップを自分の場所に変える
   //   r：まん中からのマス（4 なら 9×9）・minFloor：床がこれより少ない所では開けない・openRange：主人公がこの近さに来ると予告する・inset：開くとき、主人公がふちから何マス内側にいる所を選ぶか（ふちに置くと、1 歩で出られてしまう）・chance：開ける子がいるとき、1 ターンに予告を出す確率
   //   wait：主人公が外へ逃げたあと、中で待つターン。すぎると、たたんで追ってくる（休みは無く、追いつけば、かならずまた予告する）・veil：外からの攻撃の通り方（中へ入らないと、まともに効かない）・back：技で外へ飛び出しても、ふちからこのマス数までなら、中へもどる・cooldown：外へ押し出されて（縮んで）消えてから、その子がまた開けるまで・rest：だれの蜜室でも、消えてから、だれかが開くまで・broken：叩かれてほどけたあと・retry：せまくて開けなかったあと
-  //   webBoost：開いているウェブのノードを、さらに何周ぶん強くするか・power：吸う量の倍率・cooldownMul：分身・結界など、直接は攻めない技の間隔
-  //   guest：ほかの魔性の子が、開いてから wait ターンたつと、毎ターン chance の確率で、重ねる（仲よし）か、奪い合う（ちがう子）。1 つの蜜室で 1 回
+  //   webBoost：開いているウェブのノードを、さらに何周ぶん強くするか・power：中で吸われる経験値の倍率（だれに吸われても、同じ。画面の札にも、この数が出る。我慢の減りは、変わらない。2026-12-31：前は「その子の技だけ、我慢も経験値も ×1.25」で、効いているのが分からなかった）・cooldownMul：分身・結界など、直接は攻めない技の間隔
+  //   guest：ほかの魔性の子が、開いてから wait ターンたつと、毎ターン chance の確率で、重ねる（仲よし。倍率に +add）か、奪い合う（ちがう子）。1 つの蜜室で 1 回
   //   clash：奪い合いの強さ＝レベル ×（残り HP。0 でも hpFloor）×（ウェブの周 1 つごとに lapMul）× ボス級 eliteMul。開いているほうは homeMul・luck：運のはば・stun：負けた子が動けないターン・sec：ぶつかり合う秒
   //   traits：子ごとの効き目（data/girlDomains.js）。mire.share 濃い床の割合・hop.every 何ターンに 1 回・mend.hpRate 1 ターンの回復・guard.mul 受ける傷・reach.add 射程・hold.mul ほどく力
-  //     gather.max 1 ターンに集めるこぼれ・crowd 何ターンごとに r マスまで呼ぶか・中の子の倍率・heat.density 1 ターンの濃さ・dice.mul 開いたときに振る賽の目 1〜6 の、吸う量の倍率（power のかわり。消えるまで変わらない）
+  //     gather.max 1 ターンに集めるこぼれ・crowd 何ターンごとに r マスまで呼ぶか・中にいる子 1 人ごとに、倍率へ足す分（max 人まで）・heat.density 1 ターンの濃さ・dice.mul 開いたときに振る賽の目 1〜6 の倍率（power のかわり。消えるまで変わらない）
   //     swell：半径 from（5×5）で開き、こぼれるたびに 1 マスずつ to（11×11）まで広がる・叩かれると縮む（hurtEvery ターンに 1 回）。minFloor 開くのに要る床・swift.steps 余分に動くマス・sure.crit 深く決まる（フラッシュバック）確率の上乗せ
   //   plan：蜜室の間取り（2026-12-31。data/domainPlans.js・battle/domainPlan.js）。数はぜんぶ仮。gain：その子の蜜室の中で、捕まる（caught）・外から自分で入る（enter。1 つの蜜室で 1 回）・こぼす（spill。1 ターンに 1 回）・果てる（climax。深ければ +deep）で入る点
-  //     need：部屋がふえる点（戸口 door・床 floor・奥 inner）。戸口 1 pull 開いたとき引き寄せるマス／2 veil 外からの攻撃の通り方／3 soon また開くまでの間の倍率。奥 1 power 吸う量に足す／2 webBoost 上の webBoost のかわり／3 ひとまわり大きく開く
+  //     need：部屋がふえる点（戸口 door・床 floor・奥 inner）。戸口 1 pull 開いたとき引き寄せるマス／2 veil 外からの攻撃の通り方／3 soon また開くまでの間の倍率。奥 1 power 倍率に足す／2 webBoost 上の webBoost のかわり／3 ひとまわり大きく開く
   //     ups：床の部屋。効き目の数値を、1 段目・2 段目（効き目が 1 つだけの子は、2 段目まで）でどこまでよくするか
   girlDomain: {
-    r: 4, minFloor: 40, openRange: 4, inset: 2, chance: 0.35, wait: 5, veil: 0.4, back: 3, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 1.25, cooldownMul: 0.5,
-    guest: { wait: 3, chance: 0.4 }, clash: { hpFloor: 0.4, lapMul: 0.15, eliteMul: 1.5, homeMul: 1.1, luck: 0.25, stun: 2, sec: 1.1 },
+    r: 4, minFloor: 40, maxWet: 0.25, openRange: 4, inset: 2, chance: 0.35, wait: 5, veil: 0.4, back: 3, cooldown: 16, rest: 8, broken: 6, retry: 3, webBoost: 1, power: 2, cooldownMul: 0.5,
+    guest: { wait: 3, chance: 0.4, add: 0.5 }, clash: { hpFloor: 0.4, lapMul: 0.15, eliteMul: 1.5, homeMul: 1.1, luck: 0.25, stun: 2, sec: 1.1 },
     traits: {
-      mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.03 }, guard: { mul: 0.55 }, reach: { add: 2 }, hold: { mul: 1.35 }, swift: { steps: 1 }, sure: { crit: 0 },
-      gather: { max: 3 }, crowd: { every: 4, r: 9, mul: 1.2 }, heat: { density: 14 }, dice: { mul: [0.8, 1, 1.2, 1.5, 2, 2.6] },
+      mire: { share: 0.34 }, hop: { every: 2 }, mend: { hpRate: 0.05 }, guard: { mul: 0.5 }, reach: { add: 3 }, hold: { mul: 1.6 }, swift: { steps: 1 }, sure: { crit: 0 },
+      gather: { max: 3 }, crowd: { every: 3, r: 9, add: 0.25, max: 4 }, heat: { density: 24 }, dice: { mul: [1, 1.5, 2, 2.5, 3, 4] },
       swell: { from: 2, to: 5, minFloor: 14, hurtEvery: 1 }
     },
     plan: {
       gain: { caught: 1, enter: 1, spill: 1, climax: 3, deep: 1 },
       need: { door: [2, 5, 10], floor: [4, 10], inner: [3, 9, 18] },
-      pull: 1, veil: 0.25, soon: 0.6, power: 0.1, webBoost: 1.5,
+      pull: 1, veil: 0.25, soon: 0.6, power: 0.5, webBoost: 1.5,
       ups: {
-        mire: [{ share: 0.44 }, { share: 0.52 }], hop: [{ every: 1 }, { every: 1, behind: true }], swift: [{ steps: 2 }], mend: [{ hpRate: 0.045 }, { hpRate: 0.06 }], guard: [{ mul: 0.45 }, { mul: 0.38 }],
-        reach: [{ add: 3 }, { add: 4 }], hold: [{ mul: 1.5 }, { mul: 1.65 }], gather: [{ max: 5 }, { max: 8 }], crowd: [{ every: 3, mul: 1.3 }, { every: 2, mul: 1.4 }], heat: [{ density: 20 }, { density: 26 }],
+        mire: [{ share: 0.44 }, { share: 0.52 }], hop: [{ every: 1 }, { every: 1, behind: true }], swift: [{ steps: 2 }], mend: [{ hpRate: 0.065 }, { hpRate: 0.08 }], guard: [{ mul: 0.42 }, { mul: 0.35 }],
+        reach: [{ add: 4 }, { add: 5 }], hold: [{ mul: 1.85 }, { mul: 2.1 }], gather: [{ max: 5 }, { max: 8 }], crowd: [{ every: 2, add: 0.35 }, { every: 2, add: 0.45 }], heat: [{ density: 32 }, { density: 40 }],
         sure: [{ crit: 0.15 }, { crit: 0.3 }], dice: [{ noOne: true }, { noOne: true, twice: true }], swell: [{ hurtEvery: 2 }, { hurtEvery: 3 }]
       }
     }
+  },
+  // 素質（2026-12-31。女の子のウェブの大きなノード。data/girlTalents.js・battle/combatTalents.js）。並びは、1 周目・2 周目・3 周目から
+  //   swift：from マスより遠いと、every ターンに 1 回もう 1 歩／reach：となりの技の射程 +add／hold：ほどくのに要る力 ×mul／mend・rise・share：HP の割合
+  //   guard：はじめの hits 回、ダメージ ×mul／sure：every ターンに 1 回、よけた技が当たる／gather：r マス以内のこぼれ／heat：毎ターンの濃さ
+  //   again・pluck：起きる確率／call：r マス以内の子が steps マス／mana：いちばん多いときの魔力の割合
+  talent: {
+    swift: { from: 3, every: [3, 2, 1] }, reach: { add: [1, 1, 2] }, hold: { mul: [1.15, 1.3, 1.45] }, mend: { hpRate: [0.06, 0.09, 0.12] },
+    guard: { hits: [1, 2, 3], mul: 0.5 }, sure: { every: [6, 4, 3] }, gather: { r: [2, 3, 4] }, heat: { density: [6, 9, 12] },
+    again: { chance: [0.3, 0.4, 0.5] }, call: { r: [6, 8, 10], steps: 2 }, rise: { hpRate: [0.3, 0.45, 0.6] }, mana: { rate: [0.04, 0.06, 0.08] },
+    share: { r: 3, hpRate: 0.05, turns: [2, 2, 3] }, pluck: { chance: [0.34, 0.5, 0.7] }
   },
   // 敵の意地悪な作戦（2026-11-29。battle/combatScheme.js）
   //   finishAt：我慢がこの割合以下で、こぼれのとどめ（こぼれ技 ×finishMul・ほかの技と拘束 ×finishOtherMul）
   //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）
   //   growUntil：濃さがこれに届くまで、果てさせる技 ×growFinishMul・焦らしの技 ×growEdgeMul。届いたら、果てさせる技 ×ripeFinishMul
   scheme: { finishAt: 0.012, finishMul: 10, finishOtherMul: 0.3, keepBelow: 0.3, keepMul: 3, keepOtherMul: 0.3, growUntil: 400, growFinishMul: 0.15, growEdgeMul: 1.6, ripeFinishMul: 2.2 },
-  // 旧 1 周分の重みを全周で足す。全 10 周で約 220 ポイントになる単位に換算。
+  // 拠点の「織り直しの祭壇」（battle/webTrade.js）：女の子ひとりを、はじめに戻す値段（雪辱ポイント）。
+  //   育った段の重み（eraseBase × 周 ＋ erasePerStep × 段）を全周で足し、全 10 周で約 220 ポイントになる単位に換算
   webTrade: { eraseBase: 25, erasePerStep: 6, lapEraseMul: 0.8, resetMul: 0.6, unit: 120, minimum: 1 },
     // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
-  // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブの第 4 の輪。冒険に持っていけるのは 1 つだけ
-  //   cost：開く値段（雪辱ポイント）。bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
+  // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブの第 6 の輪。冒険に持っていけるのは 1 つだけ
+  //   bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
   // 女の子ごとの立ち回り（2026-11-19。docs/girls/tactics.md）：似たり寄ったりにならないよう、ひとりずつ違う役割
   //   thiefSteal：拘束されている主人公から、隣でスリを働く（every ターンに 1 回）
   //   kissSignal：キスの印が at になると、階の子みんなに居場所を知らせる（1 階に 1 回）
@@ -379,10 +388,10 @@ export const SYSTEMS = {
     pickupLuck: 0.12,      // 落とし物の勘：装備が落ちている確率 +12%/段
     restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
-    attackUp: 0.06, bindGuard: 0.05, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
+    attackUp: 0.06, heartWard: 0.08, goldSense: 0.12, rpBonus: 0.08,
     // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと
     finPower: 0.1, finCharge: 0.05, finRange: 1, finStart: 0.2, finKeep: 0.25, finResist: 0.25,
-    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 5, escapeGrace: 1,
+    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, regenUp: 0.25, vialUp: 0.1, dreamDepth: 5, escapeGrace: 1,
     // 守り（2026-12-29。battle/defense.js・docs/defense.md）：1 段ごと。defLast 我慢が at を切ったとき・defWin 敵を倒したあとの turns ターン
     defUp: 6, defFirm: 1, defSteady: 0.25, defLast: 40, defGuard: 20, defWin: 20, defGear: 0.1, defMend: 0.3, defFit: 0.5
   },
@@ -393,106 +402,10 @@ export const SYSTEMS = {
   //   fountainBoost 泉：この階の子みんなが強くなる倍率・soakTurns ずぶ濡れ・altarWeakPct 祭壇：刻まれる弱さ
   siteClimax: { fountainR: 1, treeMul: 2, fountainBoost: 1.08, soakTurns: 3, altarWeakPct: 4 },
   deepBreath: { mpRate: 0.15, mana: 24, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
-  // エロ味方（2026-12-10。battle/combatLewdAlly.js・data/lewdAllies.js・docs/lewd-allies.md。数値は仮）
-  //   every 誘惑の間（主人公のターン）・minMpPct 自分では、我慢をここまでしか削らない（生殺し）
-  //   press 胸を当てる・whisper ささやき・collude 女の子と組む・boundJoin 捕まったとき後ろから
-  //   sign：その子の誘い（every ターンごと・受けたときに戻る我慢 heal・重なる印の上限 max・1 つごとの吸われる量 drain）
-  //     maid お世話（甘やかされ）・gyaru 感度の魔法（敏感。magicEvery ごとに勝手にかかる）と胸の誘い・china マッサージ（ほぐれ。escape：振りほどきの回数 +）
-  //   home メイドの「帰りましょう」（甘やかされ need 以上・確率）
-  //   rub 敵の女の子とのこすり合わせ（範囲・確率・ターン・1 ターンごとの強化・完遂の強化・見ている我慢の削れ）
-  //   combo 相性のいい子との組み合わせ技（間のターン・拘束の吸う量）・affinity 相性のいい子を呼ぶ確率（階の始まり）
-  //   webNeed ウェブの段に要る点（誘惑するたびに、その枝に 1。目の前で果てると、ぜんぶの枝に climaxPts）
-  lewdAllies: {
-    // 仲間との掛け合い（2026-12-11。battle/combatAllyBanter.js）：everyTurns ターンに walkChance で歩きながら・吸われている仲間には喘ぎ moanEvery 回ごと。
-    //   fallenAt 穢れ以上の仲間は、エロ味方の側へ揺れる（揺れる掛け合いで穢れ +fallenKegare・受け入れたのを見て +acceptKegare）
-    banter: { range: 5, everyTurns: 7, walkChance: 0.45, gapSec: 1.7, fallenAt: 60, fallenKegare: 1, watchRange: 7, moanEvery: 4, replyChance: 0.75, seeRange: 7, temptChance: 0.4, acceptChance: 0.8, retortChance: 0.6, acceptKegare: 1 },
-    banterChance: 0.6,   // 拠点の掛け合い（2026-12-11。data/dialogue/campBanter.js）：拠点に戻ったとき、残っている仲間とエロ味方が 1 組話す割合
-    every: 4, minMpPct: 0.02,
-    press: { mpPct: 0.05, density: 6 },
-    whisper: { range: 2, mpPct: 0.03, temptTurns: 1 },
-    collude: { range: 5, chance: 0.4, boostMul: 1.1, holdTurns: 1 },
-    boundJoin: { escapeKeep: 0.6, escapeKeepMore: 0.3, surrender: 0.06, surgeSec: 2, mpPct: 0.04 },
-    sign: {
-      every: 9, heal: 0.05, max: 5,
-      // 2026-12-11 強化：誘いは受けるたびに次の段へ（courseHeal は段ごとの、えさの我慢の戻り）
-      maid: {
-        drain: 0.05, density: 10, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.12],
-        earWeak: 0.3, lapPin: 2, lapLure: 2, sleepPin: 2, sleepDensity: 25,
-        jealousMax: 3, jealousDensity: 15, jealousPin: 1,   // やきもち：たまると、上書きのお世話（選べない）
-        homeNeedBase: 4                                    // ウェブ無しでも、甘やかされがこれだけあれば「帰りましょう」
-      },
-      gyaru: {
-        drain: 0.04, magicEvery: 7, bustDensity: 12, temptTurns: 1, courseHeal: [0.05, 0.07, 0.09, 0.12],
-        faceGaze: 2, pafuGaze: 2, pafuBustWeak: 0.3, magicBustWeak: 0.5, magicEarWeak: 0.5,
-        tiers: [2, 4], earWeak: 0.3, hotTurns: 3, hotMul: 1.3, hotDensity: 20,   // 感度の魔法：敏感 2 で耳・4 で全身びんかん
-        urgeDensity: 8, poutTurns: 2, poutMul: 1.5, lickAt: 3, lickMul: 1.2       // 敏感 3 からは、ウェブ無しでも弱い耳なめ
-      },
-      china: {
-        drain: 0.04, escape: 1, pinTurns: 1, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.12],
-        pointEscape: 2, pointTurns: 8, footPin: 1, footWeak: 0.3, bodyPin: 2, bonelessSurrender: 0.2,
-        tenketsuChance: 0.35, tenketsuPin: 1, tauntMpPct: 0.02, escapeTauntMpPct: 0.03, blessedEscape: 2
-      },
-      // 恋人ねこちゃん（2026-12-12。battle/combatLewdAllyLover.js）：恋人の段（手つなぎ → 腕組み → ちゅー → 「すき」 → 恋人宣言）
-      //   confessKegare：「すき」を見ていた仲間の穢れ・vowBuffDelay：恋人宣言で、この冒険の仲間の加護が遅れるターン・vowKegare：恋人宣言で仲間の穢れ
-      lover: {
-        drain: 0.05, courseHeal: [0.05, 0.06, 0.08, 0.1, 0.13],
-        handTempt: 1, armPin: 1, armWeak: 0.3, kissWeak: 0.3, kissDensity: 14,
-        confessKegare: 3, confessFall: 0.4, vowKegare: 4, vowBuffDelay: 3,
-        cheatStack: 1   // 浮気（ほかの子の誘いに乗った）で重くなる恋心（ウェブ jealousStack で +）
-      }
-    },
-    home: { need: 2, chance: 0.5 },
-    rub: { range: 6, chance: 0.35, turns: 4, levelPer: 3, boostPer: 0.06, doneLevels: 10, doneBoost: 1.3, watchMpPct: 0.02, density: 5, cooldownTurns: 6 },
-    combo: { cooldownTurns: 10, chance: 0.6, drainMul: 1.5, pinTurns: 1 },
-    affinity: { callChance: 0.35, rubMul: 1.5 },
-    webNeed: [3, 5, 8, 12, 16], climaxPts: 1,   // 2026-12-11：ウェブを 4 本 × 5 段に（5 段目に 16 点）
-    // その子の技（2026-12-11。battle/combatLewdAllyTech.js）：every ターンごとに 1 つ（ウェブ techCut で縮む）。数は仮
-    //   maid：report ご報告（呼ぶ人数 n・歩数 steps・範囲 range）・speakFor 代弁（強さ ×boost・範囲 range）・tea お茶会（えさ heal・座る pin・招く範囲 range・寄る歩数 steps・強さ ×boost）
-    //   gyaru：selfie 自撮り（見せる人数 n・強さ ×boost・我慢 mpPct・拡散 spreadPer／spreadMax）・heartEye ハート目（目が離せない turns・寄る歩数 steps・見とれ癖 weak）・
-    //          dare ゲーム（えさ heal・罰ゲーム 敏感 stack・胸に弱い bustWeak・目が離せない gaze）
-    //   china：sweep 足払い（倒れている pin・我慢 mpPct）・qiDraw 気の吸い出し（我慢 mpPct・その子の Lv levels・強さ ×boost・HP heal・しみ出し leakPct）・
-    //          spar 稽古（えさ heal・押さえこみ pin・ほぐれ relax・型を教わった子 teach 人）
-    tech: {
-      every: 7, askEvery: 16, deepAt: 10,   // askEvery：選択肢で聞いてくる技どうしの間（ターン）・deepAt：ウェブがこれだけ開くと、台詞が深くなる（〜Deep の台詞が混ざる）
-      maid: {
-        report: { n: 3, steps: 2, range: 18, mpPct: 0.02 },
-        speakFor: { boost: 1.08, range: 4, tempt: 1 },
-        tea: { heal: 0.08, pin: 2, range: 10, steps: 3, boost: 1.05, density: 18 }
-      },
-      gyaru: {
-        selfie: { n: 3, perFloor: 2, boost: 1.04, mpPct: 0.03, density: 10, spreadPer: 0.03, spreadMax: 0.15, range: 9 },
-        heartEye: { turns: 2, steps: 2, weak: 0.3, range: 5 },
-        dare: { heal: 0.1, stack: 1, bustWeak: 0.3, gaze: 1, density: 14 }
-      },
-      china: {
-        sweep: { pin: 1, mpPct: 0.02, range: 3 },
-        qiDraw: { mpPct: 0.05, levels: 2, boost: 1.04, heal: 0.2, leakPct: 0.01, range: 6 },
-        spar: { heal: 0.08, pin: 2, relax: 2, teach: 1, pointTurns: 6 },
-        limpPoint: { turns: 3, limp: 2 }
-      },
-      // 恋人ねこちゃん（2026-12-12）：kissMark キスマーク（唇に弱い weak・燃える子 n 人 ×boost）・hugBack うしろからぎゅー（動けない pin・寄る歩数 steps）・
-      //   shoo 泥棒猫（勇者から range マス以内の仲間：穢れ kegare・加護が buffDelay ターン遅れる）・date デート（えさ heal・座る pin・恋心 stack・招く範囲 range・寄る歩数 steps・強さ ×boost）
-      lover: {
-        kissMark: { weak: 0.3, n: 2, boost: 1.05, range: 7, density: 10 },
-        hugBack: { pin: 1, steps: 2, range: 6, mpPct: 0.02 },
-        shoo: { kegare: 2, buffDelay: 2, range: 2 },
-        date: { heal: 0.1, pin: 2, stack: 2, range: 10, steps: 3, boost: 1.05, density: 18 }
-      },
-      maidBlind: { turns: 2, steps: 2, range: 6, exposed: 1 },
-      gyaruLip: { aphro: 2, leak: 2, weak: 0.3 },
-      // こっそり出しちゃお（2026-12-11）：我慢が mpPct 以下・階に 1 回（3 人で 1 回）。受けると拘束なしで果てる（durationMul）。
-      //   経験値は expRate（絶頂の吸い上げに対して）をその子が受け止め、ウェブの全部の枝に pts。匂い：alertRange の女の子が steps 歩寄り、×boost
-      release: { mpPct: 0.22, durationMul: 0.7, expRate: 1.0, pts: 2, alertRange: 24, steps: 4, boost: 1.06, density: 20, fall: 0.8, resistMpPct: 0.03 },
-      gesture: { chance: 0.14, gapTurns: 6 }
-    },
-    // 恋人ねこちゃんの来る条件と、拠点での悪い影響（2026-12-12）：魔性の子が appearAt 人以上で、勇者の東屋の前に来る。
-    //   会ったあとは、連れていかなくても、拠点に戻るたびに残っている仲間の穢れ +homeKegare（連れていったら +joinKegare・恋人宣言した冒険なら +vowKegare）
-    lover: { appearAt: 3, homeKegare: 1, joinKegare: 1, vowKegare: 3 },
-    lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ
-  },
   heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendMp: 0.2, quietTurns: 3 },
   // 芯と内側の輪を失ったときの札。短い間に複数を失っても、減速と鼓動は一度だけ。
-  heroWebFx: { coreSec: 1.8, innerSec: 1.2, regainSec: 0.8, slowSec: 0.45, slow: 0.55, mergeSec: 0.92, revealSec: 1.15, muffle: 0.8, nearTiles: 3, nameSec: 0.95 },
+  heroWebFx: { coreSec: 1.8, innerSec: 1.2, regainSec: 0.8, slowSec: 0.45, slow: 0.55, mergeSec: 0.92, revealSec: 1.15, muffle: 0.8, nearTiles: 3, nameSec: 0.95,
+    drain: { chainSec: 2.4, max: 6 } },   // 吸われた見せ場：chainSec 秒のうちに続けて吸われると、段が上がる（max まで。battle/combatWebDrain.js）
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {
     everyKills: 15,   // 2026-11-24：武器技のレベル上げが入って、選ぶ機会が増えたので 10 → 15
@@ -566,10 +479,10 @@ export const SYSTEMS = {
       heal: { mana: 24, mpRate: 0.25 },                      // MP 回復
       coolSplash: { mana: 24, densityMul: 0.6 },             // 濃さを下げる
       mikiri: { mana: 32, turns: 4, evade: 0.25 },           // 敵の技を避けやすい
-      // 閃光は最大 3 ターンを 2 回まで。封印・気配消しとの交互使用も、回復込みで 6 ターンに抑える。
-      seal: { mana: 90, minMana: 75, range: 5, turns: 3 },                // 1 体の技・拘束を封じる
-      flash: { mana: 54, minMana: 38, range: 4, stun: 2 },                // 近くの敵をひるませる
-      stealth: { mana: 90, minMana: 75, turns: 6 },                       // 気づかれにくい
+      // 敵を止める 3 つだけは、最大魔力の割合で払う（manaRate。割引しても minRate まで）。器の強化で最大魔力が増えても、止め続けられるのは、回復込みで 6 ターンまで（閃光は最大 3 ターンを 2 回）
+      seal: { manaRate: 0.9, minRate: 0.75, range: 5, turns: 3 },         // 1 体の技・拘束を封じる
+      flash: { manaRate: 0.54, minRate: 0.38, range: 4, stun: 2 },        // 近くの敵をひるませる
+      stealth: { manaRate: 0.9, minRate: 0.75, turns: 6 },                // 気づかれにくい
       blink: { mana: 44, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
       steadfast: { mana: 44, turns: 4, gaugeDrop: 3 },       // 状態異常を消す・かからない（清めの息をまとめた）
       barrier: { mana: 48, turns: 5, drainMul: 0.4, def: 180 },   // 防御力 +def・吸われる経験値 ×drainMul

@@ -26,10 +26,12 @@ combat.on('webProgress', (info) => {
 });
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
 // 2026-12-15：右下の別の枠はやめた。左下の勇者のウェブの窓から、そのノードが抜き取られて、枝管 → 濃さの管 → ぴゅっと、その子のウェブへ
+/** 冒険中に覚えた力（s:）の、いまの段（0：なくなった） */
+const starLevels = (ids) => Object.fromEntries(ids.filter((id) => id.startsWith('s:')).map((id) => [id, save.currentRun.runSkills?.[id.slice(2)] ?? 0]));
 combat.on('heroWebLoss', (info) => {
   const sid = info.by?.speciesId ?? null;
   const ids = info.ids ?? [];
-  const cue = heroWebNotice.push(clock.time, ids, info.mode, combat.defeated);
+  const cue = heroWebNotice.push(clock.time, ids, info.mode, combat.defeated, starLevels(ids));
   if (cue?.sound) audio.playSE(info.mode === 'rewrite' && !cue.core ? 'webRewrite' : 'webAbsorbed', { params: { ring: cue.ring } });
   if (cue?.core) {
     const f = B.heroWebFx;
@@ -56,7 +58,7 @@ combat.on('heroWebLoss', (info) => {
 
 combat.on('heroWebRegain', ({ ids, base }) => {
   heroWebHud.regain(ids, base);
-  if (!base) heroWebNotice.push(clock.time, ids, 'regain');
+  if (!base) heroWebNotice.push(clock.time, ids, 'regain', false, starLevels(ids));
 });
 
 combat.on('girlGrowth', (info) => girlGrowth.push(info));

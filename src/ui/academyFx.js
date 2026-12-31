@@ -14,19 +14,15 @@ import { ToePickFx } from './toePickFx.js';
 import { PadlockFx } from './padlockFx.js';
 import { HeartHandsFx } from './heartHandsFx.js';
 import { HipDropFx } from './hipDropFx.js';
-import { LickUpFx } from './lickUpFx.js';
 import { CandyFx } from './candyFx.js';
 import { StockingFx } from './stockingFx.js';
 import { FlickFx } from './flickFx.js';
-import { FanServiceFx } from './fanServiceFx.js';
 import { BustPressFx } from './bustPressFx.js';
 import { PafuFx } from './pafuFx.js';
 import { ThighPinchFx } from './thighPinchFx.js';
 import { HeartbeatFx } from './heartbeatFx.js';
-import { StringPullFx } from './stringPullFx.js';
 import { BustScaleFx } from './bustScaleFx.js';
 import { LoosenFx } from './loosenFx.js';
-import { BosomFx } from './bosomFx.js';
 import { ThighClampFx } from './thighClampFx.js';
 import { LiftFx } from './liftFx.js';
 import { CleavageDrips, lastBust, climaxPinch } from './tubeBust.js';
@@ -42,27 +38,23 @@ const MAKE = {
   // 2 回目（2026-12-19）
   heartHands: (o) => new HeartHandsFx(o),
   hipDrop: (o) => new HipDropFx(o),
-  lickUp: (o) => new LickUpFx(o),
   candy: (o) => new CandyFx(o),
   stocking: (o) => new StockingFx(o),
   flick: (o) => new FlickFx(o),
   // 3 回目（2026-12-19）
-  fanService: (o) => new FanServiceFx(o),
   bustPress: (o) => new BustPressFx(o),
   pafu: (o) => new PafuFx(o),
   thighPinch: (o) => new ThighPinchFx(o),
   heartbeat: (o) => new HeartbeatFx(o),
-  stringPull: (o) => new StringPullFx(o),
   // 4 回目（2026-12-19）
   scale: (o) => new BustScaleFx(o),
   loosen: (o) => new LoosenFx(o),
-  bosom: (o) => new BosomFx(o),
   thighClamp: (o) => new ThighClampFx(o),
   lift: (o) => new LiftFx(o)
 };
 export const ACADEMY_FX_KEYS = Object.keys(MAKE);
 // 管に付く演出（管が揺れたら、いっしょに揺れる）
-const ON_TUBE = new Set(['crest', 'padlock', 'heartHands', 'lickUp', 'stringPull', 'thighClamp']);
+const ON_TUBE = new Set(['crest', 'padlock', 'heartHands', 'thighClamp']);
 // 胸で管をはさむ演出（管の弾力の元）
 /** 管の先の弾み（2026-12-23：ユーザーの指示でオフ。管は、まっすぐ固定して見せる。計算と、はじく処理は残してある） */
 const TUBE_FLEX_ON = false;
@@ -206,7 +198,7 @@ export class AcademyFx {
    * いちばん前。
    * @param {CanvasRenderingContext2D} g
    * @param {{ tube: object, surfY?: number, level: object, web: object, join?: object, exp?: { x: number, y: number }, fall?: { hearts: object[], level: number }, labelLeft?: number, labelYs?: Record<string, number> }} A
-   *   exp：EXP の札のまん中（ファンサ・心音）。fall：堕ち度のハートの場所と、いまの段（心音）
+   *   exp：EXP の札のまん中（心音）。fall：堕ち度のハートの場所と、いまの段（心音）
    */
   draw(g, A) {
     const swing = this.tubeSwing();

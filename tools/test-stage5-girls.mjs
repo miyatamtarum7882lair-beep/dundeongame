@@ -13,7 +13,7 @@ import { ENEMY_DIALOGUE } from '../src/data/enemyDialogue.js';
 import { STAGE5_TABLE } from '../src/data/stage5Girls.js';
 import { FINAL_IDS } from '../src/data/finalGirlDesigns.js';
 import { lineageOf, LINEAGES } from '../src/data/lineages.js';
-import { stageRoster } from '../src/data/stages.js';
+import { STAGES, stageRoster } from '../src/data/stages.js';
 import { artIdOf, hairStylesFor } from '../src/data/girlLooks.js';
 import { isShooter } from '../src/data/girlShots.js';
 import { FORCED_GEAR, GEAR_BY_GIRL } from '../src/data/forcedGear.js';
@@ -26,11 +26,11 @@ const K = GIRL_KITS;
 {
   assert.equal(IDS.length, 23, '23 人');
   assert.deepEqual([...IDS].sort(), [...FINAL_IDS].sort(), 'ドット絵の依頼文と同じ 23 人');
-  const roster = stageRoster('brothel');
+  const at = Object.fromEntries(STAGES.map((s) => [s.no, stageRoster(s.id)]));
   for (const id of IDS) {
     const e = ENEMIES_BY_ID[id];
     assert.ok(e && (e.homeStage ?? e.stage) === 5, `${id}：ステージ 5 で作った子`);
-    assert.ok(roster.has(id) === (e.stage === 5), `${id}：出るステージ（2026-12-10：付け替えた子は、移った先）`);
+    assert.ok(e.stage === 5 ? e.boss : at[e.stage]?.has(id), `${id}：出るステージ（2026-12-31：淫魔城に残るのは、城の主だけ。ほかの子は、移った先）`);
     assert.ok(e.native?.length >= 2, `${id}：生まれつきのエリート`);
     for (const t of e.native) assert.ok(B.elite.traits[t], `${id}：能力 ${t}`);
     assert.ok(lineageOf(id), `${id}：系統`);

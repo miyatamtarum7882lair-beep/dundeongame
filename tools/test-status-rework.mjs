@@ -8,6 +8,7 @@ import { HeroConditions } from '../src/battle/conditioning.js';
 import { addWeakness, weakPct, weakTotal } from '../src/battle/weakness.js';
 import { collectDebuffs } from '../src/ui/debuffPanel.js';
 import { spillCount } from '../src/battle/girls/soleImp.js';
+import { besideHero } from './testFixtures.mjs';
 
 // ---- 10 種類以内。まとめた名前でも付く ----
 assert.ok(Object.keys(STATUSES).length <= 10);
@@ -33,7 +34,7 @@ function setup() {
 // ---- 抜け出す回数：+50% まで ----
 {
   const t = setup();
-  const p = t.exp.freeNear(t.exp.hero.tx + 1, t.exp.hero.ty);
+  const p = besideHero(t.exp);
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
   t.c.startBound(e, 'kissHug');
   const base = t.c.bound.requiredClicks;

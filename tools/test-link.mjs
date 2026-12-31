@@ -125,9 +125,9 @@ function room() {
   assert.equal(junctionOpen(p, both, B), false, '片方だけでは開かない');
   ready(p, both.b.id);
   assert.equal(junctionOpen(p, both, B), true);
-  // 系統の外の区画（2026-12-12）：堕ちた仲間・エロ仲間は、結びを作らない。召喚の子は作れる
+  // 系統の外の区画（2026-12-12）：堕ちた仲間は、結びを作らない。召喚の子は作れる
   const { WEB_GROUPS } = await import('../src/battle/webWorldLayout.js');
-  const allyIds = [...WEB_GROUPS.fallenAlly.members, ...WEB_GROUPS.lewdAlly.members];
+  const allyIds = WEB_GROUPS.fallenAlly.members;
   assert.ok(!WEB_WORLD.junctions.some((j) => allyIds.includes(j.a.id) || allyIds.includes(j.b.id)), '仲間とは結ばない');
   assert.ok(!WEB_WORLD.knots.some((k) => k.ids.some((id) => allyIds.includes(id))), '仲間とは三つ結びにならない');
   for (const id of [...allyIds, ...WEB_GROUPS.summon.members]) assert.ok(WEB_WORLD.places.some((s) => s.id === id), `全体図に席：${id}`);

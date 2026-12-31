@@ -31,18 +31,20 @@ const H = ISLET.length;
 export const HAVEN_START = { x: 9, y: 12 };
 export const HAVEN_GATE = { x: 9, y: 3 };
 const FIRE = { x: 9, y: 8 };
-/** 用事のある所（置き物の種類 → マス）。名前と絵は、拠点の同じ置き物と同じ */
+/** 用事のある所（置き物の種類 → マス）。名前と絵は、拠点の同じ置き物と同じ（薬の名前だけ、下の HAVEN_NAMES） */
 export const HAVEN_PROPS = {
   weaponRack: { x: 4, y: 7 },
   levelPotion: { x: 5, y: 10 },
   supplyBox: { x: 14, y: 7 }
 };
+/** 拠点の置き物と、効き目がちがう物の名前（2027-01-01）：拠点の「ちからもどし薬」は、レベルとウェブ。ここの薬は、この冒険で吸われたレベルだけ */
+export const HAVEN_NAMES = { levelPotion: 'レベルもどし薬' };
 /** 向いたときの案内（ui/mainOverlays.js の名札） */
 export const HAVEN_HINTS = { weaponRack: '武器を持ちかえる', levelPotion: '吸われたレベルを戻す', supplyBox: '道具を補充する' };
 /** 行商ちゃんの店（2026-12-31：1 マス西へ。補充の箱が、うしろに隠れていた） */
 export const HAVEN_SHOP = { x: 12, y: 10 };
-/** 島の上（柵の内）：エロ味方がくつろぐ所（battle/combatSafeLounge.js） */
-export const HAVEN_ROOM = { x: 2, y: 2, w: 15, h: 12 };
+/** 島の上（柵の内）：1 つの部屋 */
+const HAVEN_ROOM = { x: 2, y: 2, w: 15, h: 12 };
 
 /** 飾り（どれも 1 マス。足もとは通れない） */
 const DECOR = [
@@ -82,6 +84,6 @@ export function generateHavenMap({ mood = null, gate = {} } = {}) {
     w: W, h: H, tiles, deco, rooms: [{ ...HAVEN_ROOM }], start: { ...HAVEN_START }, stairs: { ...HAVEN_GATE },
     enemySpawns: [], specialTiles: [], stageId: null, look: 'isle', haven: true,
     props: Object.entries(HAVEN_PROPS).map(([kind, q]) => ({ kind, ...q, camp: true, haven: true })),
-    camp: { structures, circles: [], fire: { ...FIRE }, fixtures: [door], home: { ...HAVEN_START }, gaps: [], invasion: 0, mood }
+    camp: { structures, circles: [], fire: { ...FIRE }, fixtures: [door], home: { ...HAVEN_START }, gaps: [], mood }
   };
 }

@@ -53,7 +53,7 @@ export function openHeroWeb({ save, onClose, playSE = () => {}, onFall = null })
   let selected = null;
   countLabel.textContent = `能力　${HERO_IDS.length - view.lostCount} / ${HERO_IDS.length}`;
   rareLabel.textContent = `レアスキル　${view.rares.filter((x) => x.got).length} / ${view.rares.length}`;
-  msg.textContent = '失った力は僧侶ちゃんかレベルもどし薬で戻せる';
+  msg.textContent = '失った力は僧侶ちゃんかちからもどし薬で戻せる';
   const fit = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;

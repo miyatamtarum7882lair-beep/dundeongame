@@ -37,14 +37,14 @@ assert.equal(B.floorTraps.goodRate, 0.25);   // 2026-12-01：悪い罠を多く
   assert.ok(list.every((k) => FLOOR_TRAPS[k.id]), '中身がある');
   const start = t.exp.floorStart;
   assert.ok(list.every((k) => Math.abs(k.x - start.x) + Math.abs(k.y - start.y) >= B.floorTraps.minStartDist), '来た階段のそばには置かない');
-  // たくさんの階で、良い効果がおよそ 3 割
+  // たくさんの階で、良い効果が、およそ goodRate（ぶれは 0.1 まで。階が少ないと、たまたま外れて落ちる）
   let good = 0;
   let all = 0;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 110; i++) {
     t.exp.startFloor(1);
     for (const k of t.exp.floorTraps) { all++; if (FLOOR_TRAPS[k.id].good) good++; }
   }
-  assert.ok(good / all > 0.18 && good / all < 0.42, `良い効果の割合 ${(good / all).toFixed(2)}`);
+  assert.ok(Math.abs(good / all - B.floorTraps.goodRate) < 0.1, `良い効果の割合 ${(good / all).toFixed(2)}`);
 }
 
 // ---- 夢の地図 ----

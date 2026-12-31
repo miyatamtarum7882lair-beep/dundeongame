@@ -14,6 +14,7 @@ import './app/wire/gaugeFeed.js';
 import './app/wire/drains.js';
 import './app/wire/webs.js';
 import './app/wire/hudFx.js';
+import './app/wire/domains.js';
 import './app/wire/bound.js';
 import './app/wire/explore.js';
 import './app/wire/haven.js';

@@ -23,6 +23,7 @@ export function spawnFoxClone(c, e, { at = null, hpMul = 0.3, max = 3 } = {}) {
   if (!spot || c.exp.unitAt(spot.x, spot.y) || !c.exp.map.isWalkable(spot.x, spot.y)) return null;   // 空きが無いと、freeNear は、たずねた場所をそのまま返す（2026-12-31）
   const u = c.exp.spawnEnemy(e.speciesId, spot.x, spot.y, e.level);
   if (!u) return null;
+  u.elite = null;   // 分身は、★ を持たない（2026-12-31：淫魔城の子は全員が生まれつきのエリートなので、分身まで、エリートの経験値・お金・置き土産を持っていた）
   u.foxCloneOf = e.id;
   u.decoyLook = 'ghost';
   u.name = `${e.name}の分身`;

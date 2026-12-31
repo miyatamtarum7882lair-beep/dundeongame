@@ -34,7 +34,7 @@ const SPOTS = [[1, 0], [-1, 0], [0, 1]];
 const mine = GIRL_COMBOS.filter((c) => c.show && !c.guest && (COMBO_HOMES[c.id].includes('mansion') || (COMBO_HOMES[c.id].includes('boss') && c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 4))));
 
 // ---- データ：屋敷の 16 人は、みな組がある。組ごとに固有の演出 ----
-assert.equal(mine.length, 27);   // 2026-12-10 改革：ゲストどうしの組を部屋から外し、経験値の宴・ねこねこご奉仕・宴の余興を足した
+assert.equal(mine.length, 29);   // 2026-12-31：ご奉仕メイドちゃんの 2 組を足した。2026-12-10 改革：ゲストどうしの組を部屋から外し、経験値の宴・ねこねこご奉仕・宴の余興を足した
 for (const c of mine) assert.ok(c.members.some((m) => ENEMIES_BY_ID[m]?.stage === 4), `${c.id}：屋敷の子がいる`);
 for (const id of stageRoster('mansion')) assert.ok(mine.some((c) => c.members.includes(id)), `${id} は屋敷の組がある`);
 for (const c of mine) {

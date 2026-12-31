@@ -187,7 +187,7 @@ export const treeMethods = {
     const h = this.head(unit);
     const now = this.webNow?.(speciesId);   // 2026-12-25：いくつ開いたかと、いまの進み（「ウェブ +5（23/55）」）
     if (!this.growthCovers?.(speciesId)) this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `ウェブ +${n}${now ? `（${now.open}/${now.size}）` : ''}${bridge ? '・ブリッジも' : ''}`, color: col, size: 22, life: 2.2, rise: 14 });
-    this.fx({ type: 'callout', delay: 0.25, x: b.x, y: h.y - 38, text: evs.slice(-2).map((ev) => `「${ev.node?.name ?? ''}」`).join(''), color: '#ffd6ec', size: 14, life: 2.0, rise: 10 });
+    this.fx({ type: 'callout', delay: 0.25, x: b.x, y: h.y - 38, text: [...evs.filter((ev) => ev.node?.talent), ...evs.filter((ev) => !ev.node?.talent).reverse()].slice(0, 2).map((ev) => `${ev.node?.talent ? '素質' : ''}「${ev.node?.name ?? ''}」`).join(''), color: '#ffd6ec', size: 14, life: 2.0, rise: 10 });
     this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 70, squash: 0.45, color: col, width: 5, alpha: 0.9, life: 0.9 });
     this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [col, '#ff4fa3', '#ffffff'], count: 18 + 3 * Math.min(6, evs.length), speed: [60, 200], size: [5, 10], life: 1.1, gravity: -45, glow: true });
   },
@@ -253,6 +253,12 @@ export const treeMethods = {
     this.later(0.8, () => { if (this.exp.units.includes(e)) this.speak(e, ENEMY_DIALOGUE[e.speciesId]?.lines?.complete ?? 'ふふ……今のわたしから、逃げられると思う？♡'); });
   },
 
+  /** 素質が身についた：名前だけ（2026-12-31。何が変わるかは、ウェブの札と行動の記録に出る。画面の中ほどを文でふさがない） */
+  talentLearnt(ev, unit) {
+    const b = this.body(unit), h = this.head(unit);
+    this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `素質「${ev.node.name}」♡`, color: '#ffd36b', size: 20, life: 2.4, rise: 12 });
+  },
+
   /** 段が上がった・魔性になった */
   showTreeEvent(ev, unit, { se = true } = {}) {
     const name = ENEMIES_BY_ID[ev.speciesId]?.name ?? ev.speciesId;
@@ -260,11 +266,12 @@ export const treeMethods = {
     const lapTag = ev.lap ? `${ev.lap} 周目・` : '';   // 周回（2 周目・3 周目）
     if (ev.kind === 'treeStage') {
       const br = BRANCHES[ev.branch];
+      if (ev.node?.talent && shown) this.talentLearnt(ev, unit);   // 素質（2026-12-31）
       this.emit('log', 'treeStage', { name, branch: lapTag + branchLabel(ev.speciesId, ev.branch), stage: ev.stage, node: ev.node?.name ?? '', desc: ev.node?.desc ?? '' });
       if (shown) {
         const b = this.body(unit);
         const h = this.head(unit);
-        this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `${lapTag}${branchLabel(ev.speciesId, ev.branch)} ${ev.rim ? ev.stage : `${ev.stage}段`}「${ev.node?.name ?? ''}」${ev.lap ? '＋' : ''}`, color: br.color, size: 20, life: 2.2, rise: 14 });
+        if (!ev.node?.talent) this.fx({ type: 'callout', x: b.x, y: h.y - 64, text: `${lapTag}${branchLabel(ev.speciesId, ev.branch)} ${ev.rim ? ev.stage : `${ev.stage}段`}「${ev.node?.name ?? ''}」${ev.lap ? '＋' : ''}`, color: br.color, size: 20, life: 2.2, rise: 14 });
         this.fx({ type: 'ring', x: b.x, y: b.y + 24, r: 60, squash: 0.45, color: br.color, width: 5, alpha: 0.85, life: 0.8 });
         this.fx({ type: 'burst', x: b.x, y: h.y, shapes: ['heart', 'star'], colors: [br.color, '#ff4fa3', '#ffffff'], count: 18, speed: [60, 180], size: [5, 9], life: 1.0, gravity: -50, glow: true });
       }

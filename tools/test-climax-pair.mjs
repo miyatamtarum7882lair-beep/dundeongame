@@ -10,12 +10,14 @@ import { climaxKindMethods } from '../src/battle/climaxKind.js';
 import { addTreePoints, climaxPoints } from '../src/battle/skillTree.js';
 import { GIRL_BEG } from '../src/data/girlBegs.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
+import { setGauge } from './testFixtures.mjs';
 
 const F = B.limit.finish;
 const later = [];
 function setup({ hold = false } = {}) {
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
+  save.currentRun.hero.level = 3000;
+  setGauge(save, 800);
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);

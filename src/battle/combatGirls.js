@@ -34,7 +34,7 @@ import { kitIdOf } from '../data/enemies.js';
 import { earLickRealtime, lickAttackMul } from './girls/stage4/earLick.js';
 import { slimeSleeveRealtime } from './girls/slimeSleeve.js';
 import { STAGE1_WEB_MILESTONES } from '../data/stage1Rework.js';
-import { treeEffects, webSkillMul } from './skillTree.js';
+import { treeEffects, webSkillMul, stackMul, clearWebField } from './skillTree.js';
 import { SKILL_DEFS } from '../data/skills.js';
 
 export const girlMethods = {
@@ -139,7 +139,7 @@ export const girlMethods = {
     const T = this.B.tactics?.dancerCheer;
     const cheer = u && (u.cheerUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? (T?.mul ?? 1) : 1;
     const heat = u && (u.aphroHeatUntil ?? -1) >= (this.exp?.turnCount ?? 0) ? 1.2 : 1;   // 媚薬入りの雫を踏んで発情（ウィッチサキュバス）
-    return cheer * heat * (this.exp?.map?.domains ? this.domainPower(u) : 1) * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
+    return cheer * heat * (u?.girlBoost ?? 1) * (this.harvestUnitMul?.(u) ?? 1);   // 収穫祭の女王   // girlBoost：その子だけの強さ（ねこみみメイドの盗品をもらった・おひめさまの寵愛 など）
   },
 
   girlDrainMul(e, skillId, flags) {
@@ -150,14 +150,12 @@ export const girlMethods = {
   /** スキルウェブの汎用の効果：その技の吸う量（skillMul）・たまっていくものが多いほど（meterDrain） */
   webDrainMul(e, skillId) {
     if (!e?.speciesId) return 1;
-    let m = webSkillMul(this.p, e.speciesId, skillId, this.B);
-    const ult = Boolean(SKILL_DEFS[skillId]?.ultimate);
-    for (const x of treeEffects(this.p, e.speciesId, this.B)) {
-      if (x.kind === 'ultMul' && ult) m *= x.value;   // 周回の「必殺技・改」
-      if (x.kind !== 'meterDrain') continue;
-      m *= 1 + x.per * Math.max(0, Math.min(1, this.meter(x.meter) / (x.max ?? 100)));
-    }
-    return m;
+    const ult = Boolean(SKILL_DEFS[skillId]?.ultimate), effects = treeEffects(this.p, e.speciesId, this.B);
+    const full = (x) => Math.max(0, Math.min(1, this.meter(x.meter) / (x.max ?? 100)));
+    // 周の上乗せは、ほかの倍率と同じく、足し合わせてから 1 回だけ掛ける（2026-12-31。ここだけ掛け合わせたままで、10 周の子が 300 倍をこえて吸っていた）
+    return webSkillMul(this.p, e.speciesId, skillId, this.B)
+      * stackMul(effects, (x) => ult && x.kind === 'ultMul')   // 周回の「必殺技・改」
+      * stackMul(effects, (x) => x.kind === 'meterDrain', (x) => 1 + x.per * full(x));
   },
 
   /** スキルウェブの汎用の効果：その子の技が当たると、主人公に一時状態（onHit） */
@@ -274,6 +272,7 @@ export const girlMethods = {
   /** 拠点に入った（2026-11-29。main.showBaseCamp から）：冒険の中の状態を、すべて消す */
   baseReset() {
     const run = this.save.currentRun;
+    clearWebField(this.p);        // 蜜室の中で冒険が終わると、その子のウェブが「ぜんぶ開いた」まま残っていた（2026-12-31。開いた印は、この先の wipeRunState で先に消える）
     this.webSnap = null;          // ウェブの小さな知らせの、前の開き具合（combatTree.js）
     run.girlMeters = {};          // 女の子のしくみの値（唇の跡・恋心・しつけ・催眠 など）
     run.girlMeterHold = {};

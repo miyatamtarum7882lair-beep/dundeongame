@@ -3,6 +3,7 @@
 //   組の表・本拠地。どの組も、どこに立っていても：みんなの光が同じ番に出て、同じ番に弾ける／となりに、よけるマスがかならず 1 つある（ほかの子も入らない）／
 //   よければ何も起きない／二人とも当たると、組の効果／だれか 1 人を叩けば、ぜんぶ消える。ほかのステージでは、いつもの組み合わせ技のまま
 import assert from 'node:assert/strict';
+import { plainFloor } from './testFixtures.mjs';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
@@ -20,6 +21,7 @@ import { duetSigOf } from '../src/battle/combatLagoonDuo.js';
 import { duetPartOf } from '../src/battle/girls/lagoon/duets.js';
 
 const D = B.stages.lagoon.duet;
+const DUETS = GIRL_COMBOS.filter((E) => E.duet);   // 都の組と、2026-12-31 に移ってきた天使たちの組（ほかのステージでは、いつもの組み合わせ技）
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 const rnd = (n) => Math.floor(Math.random() * n);
 
@@ -30,8 +32,9 @@ function setup({ w = 41, stage = 'lagoon' } = {}) {
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
   exp.startFloor(1);
+  plainFloor(exp);
   const m = exp.map;
-  Object.assign(m, { columns: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
+  Object.assign(m, { columns: null, posts: null, columnLinks: [], arches: [], height: null, landmarks: [], scenery: [], frames: null, stairMeta: null, under: null, rooms: [], district: null });
   m.w = w; m.h = w;
   for (const k of ['tiles', 'deco', 'explored', 'visible', 'edge']) m[k] = new Uint8Array(w * w);
   for (let y = 1; y < w - 1; y++) for (let x = 1; x < w - 1; x++) m.tiles[y * w + x] = TILE.FLOOR;
@@ -93,15 +96,16 @@ function light(t, E, tries = 400) {
 {
   assert.equal(LAGOON_COMBOS.length, 15);
   for (const id of LAGOON_IDS) assert.ok(LAGOON_COMBOS.some((E) => E.members.includes(id)), `${id}：組がある`);
-  assert.deepEqual(LAGOON_COMBOS.filter((E) => E.guest === 'lagoon').map((E) => E.id).sort(), [...STAGE_GUESTS.lagoon.combos].sort(), '遊びに来た子との組');
-  for (const E of LAGOON_COMBOS) {
+  assert.equal(DUETS.length, 17);
+  assert.deepEqual(DUETS.filter((E) => E.guest === 'lagoon').map((E) => E.id).sort(), [...STAGE_GUESTS.lagoon.combos].sort(), '遊びに来た子との組');
+  for (const E of DUETS) {
     const at = `${E.id}：`;
     assert.ok(E.duet?.twist && E.duet.hint && E.duet.hint.length <= 32, `${at}重なり方と、よけ方のひとこと`);
     assert.equal(E.intro.length, E.members.length, `${at}始まりの台詞は、人数ぶん`);
     assert.ok(E.texts.length >= 5 && E.chant.length >= 3 && E.finish, `${at}台詞`);
     assert.equal(Boolean(E.climax), Boolean(E.event && E.mark), `${at}果てる組だけ、専用イベントと癖がある`);
-    assert.deepEqual(COMBO_HOMES[E.id], ['lagoon'], `${at}そろうのは、水の都だけ`);
-    assert.ok(E.members.some((id) => LAGOON_IDS.includes(id)), `${at}都の子がいる`);
+    assert.deepEqual(COMBO_HOMES[E.id], ['lagoon', 'brothel'], `${at}そろうのは、水の都（と、だれでも来る淫魔城）`);
+    assert.ok(E.members.some((id) => ENEMIES_BY_ID[id].stage === 8), `${at}都の子がいる`);
     for (const id of E.members) {
       assert.ok(ENEMIES_BY_ID[id], `${at}${id}`);
       assert.equal(SKILL_DEFS[duetSigOf(id)]?.setup?.kind, 'strike', `${at}${id} の看板は、床の光`);
@@ -117,7 +121,7 @@ function light(t, E, tries = 400) {
 
 // ---- どの組も、よけるマスが 1 つある・よければ何も起きない ----
 const t = setup();
-for (const E of LAGOON_COMBOS) {
+for (const E of DUETS) {
   for (let n = 0; n < 12; n++) {
     const r = light(t, COMBO_BY_ID2[E.id]);
     assert.ok(r, `${E.id}：重ねられる並びが見つかる`);

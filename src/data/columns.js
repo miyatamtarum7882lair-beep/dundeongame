@@ -27,6 +27,10 @@ export const COLUMN_STYLES = {
   jail: { mat: 'brick', form: 'square', r: 17, H: 172, c: '#575068', l: '#837a98', d: '#231d30', a: '#8f8aa6', base: 'plinth', cap: 'abacus', over: ['chain'], link: { kind: 'beam', h: 40, t: 8, iron: true } },
   thermae: { mat: 'tile', form: 'round', r: 17, H: 164, c: '#f0cfdc', l: '#ffeef5', d: '#a87a92', a: '#5fc0c4', b: '#f3dbe6', base: 'round', cap: 'flare', over: ['hearts'], link: { kind: 'arch', h: 58, t: 9 } },
   stacks: { mat: 'timber', form: 'square', r: 13, H: 170, c: '#7a5232', l: '#b07e4c', d: '#382110', a: '#d9a84e', base: 'plinth', cap: 'bracket', lamp: '255,214,150', link: { kind: 'beam', h: 44, t: 7 } },
+  // 地下水路（2026-12-31）：苔のついた太い石の柱と、丸いアーチ
+  sluice: { mat: 'drum', form: 'round', r: 18, H: 172, c: '#5f7a7c', l: '#93b3b0', d: '#273a40', a: '#7fd8c8', base: 'round', cap: 'abacus', over: ['ivy'], link: { kind: 'arch', h: 64, t: 10, ivy: true } },
+  // 光るきのこの洞（2026-12-31）：人より大きな、光るきのこ（ui/terrains/shroom.js が描く）。glow：灯り（dungeon/floorMap.js の seeGlow・ui/view/lights.js）
+  glowShroom: { mat: 'shroom', form: 'round', r: 15, H: 150, c: '#cfe9dc', l: '#f4fff8', d: '#4a6a72', a: '#7ff0d0', base: 'none', cap: 'none', glow: ['120,240,210', '170,150,255', '255,140,215'] },
   greatNave: { mat: 'flute', form: 'round', r: 23, H: 206, c: '#8d7cae', l: '#cbbbe4', d: '#43345f', a: '#ff9ccc', b: '#b3a3d0', base: 'plinth', cap: 'lotus', over: ['hearts', 'gold'], link: { kind: 'swag', h: 50, t: 5 } },
   // ---------------- ステージ 2 甘い香りの草原 ----------------
   ruin: { mat: 'flute', form: 'round', r: 15, H: 150, c: '#cfc7bb', l: '#f3eee4', d: '#7d7468', a: '#7fae5a', b: '#d8d0c4', base: 'plinth', cap: 'scroll', over: ['ivy'], broken: 0.6, link: { kind: 'arch', h: 50, t: 8, ivy: true } },
@@ -34,6 +38,13 @@ export const COLUMN_STYLES = {
   mossRuin: { mat: 'drum', form: 'round', r: 15, H: 146, c: '#8f938c', l: '#c0c6ba', d: '#4a5148', a: '#6c9a58', base: 'plinth', cap: 'abacus', over: ['ivy'], broken: 0.65, link: { kind: 'arch', h: 48, t: 8, ivy: true } },
   mooring: { mat: 'timber', form: 'round', r: 8, H: 92, c: '#7d5c3e', l: '#ab8660', d: '#3a2616', a: '#cdb184', base: 'none', cap: 'ball', over: ['rope'], lamp: '255,206,150', link: { kind: 'rope', h: 34, t: 2 } },
   pergola: { mat: 'timber', form: 'square', r: 9, H: 138, c: '#eadfd6', l: '#fffaf4', d: '#a08e84', a: '#ff8fbf', b: '#efe5dc', base: 'plinth', cap: 'bracket', over: ['vine'], link: { kind: 'pergola', h: 40, t: 8 } },
+  // 風車の丘・苔むした遺跡（2026-12-31）：低い壁・柵・風車は、ui/terrains/lowWall.js・mill.js が描く（low：高さ px）
+  dryStone: { mat: 'lowWall', form: 'square', r: 13, H: 30, low: 30, c: '#a89c88', l: '#d0c5ae', d: '#5c5344', a: '#86a860', base: 'none', cap: 'none' },
+  woodFence: { mat: 'fence', form: 'square', r: 5, H: 44, low: 44, c: '#9a7448', l: '#c89e68', d: '#523a20', a: '#c8b070', base: 'none', cap: 'none' },
+  mill: { mat: 'mill', form: 'round', r: 40, H: 232, c: '#efe4d0', l: '#fffaf0', d: '#a08a6c', a: '#c2583e', base: 'none', cap: 'none' },
+  ruinWall: { mat: 'lowWall', form: 'square', r: 14, H: 58, low: 58, c: '#8f948a', l: '#c2c8b8', d: '#454c42', a: '#6f9c52', base: 'none', cap: 'none', moss: true },
+  fount: { mat: 'fount', form: 'round', r: 28, H: 104, low: 104, c: '#969d8c', l: '#ccd2c0', d: '#474e44', a: '#ffb0d0', base: 'none', cap: 'none' },   // 泉のまん中の水盤（ui/terrains/meadowLook.js）
+  ruinTall: { mat: 'lowWall', form: 'square', r: 15, H: 132, low: 132, c: '#959a8e', l: '#ccd2c0', d: '#474e44', a: '#6f9c52', base: 'none', cap: 'none', moss: true, tall: true },
   roseTemple: { mat: 'flute', form: 'round', r: 17, H: 168, c: '#e8dbe2', l: '#fff8fb', d: '#9a8492', a: '#ff7fb4', b: '#efe3ea', base: 'plinth', cap: 'scroll', over: ['vine'], link: { kind: 'garland', h: 44, t: 4 } },
   // ---------------- ステージ 3 淫魔の繁華街 ----------------
   adPillar: { mat: 'concrete', form: 'round', r: 19, H: 128, c: '#6d6390', l: '#9b90bf', d: '#332b52', a: '#ff6fc0', base: 'round', cap: 'dome', over: ['poster'], lamp: '255,140,210' },
@@ -107,12 +118,18 @@ export const COLUMN_MAPS = {
   'dungeon:prison': { style: 'jail', plans: [{ k: 'aisle', min: [9, 7], step: 4, inset: 2, link: true, p: 0.8 }, { k: 'line', min: [7, 6], step: 3, link: true, p: 0.45 }], portal: { style: 'jail', p: 0.55, gap: 8, wide: 3 } },
   'dungeon:bath': { style: 'thermae', plans: [{ k: 'ring', min: [8, 7], step: 3, inset: 2, link: true, p: 0.85 }, { k: 'corners', min: [6, 5], p: 0.6 }], portal: { style: 'thermae', p: 0.5, gap: 9, wide: 3 } },
   'dungeon:library': { style: 'stacks', plans: [{ k: 'line', min: [7, 6], step: 3, link: true, p: 0.7 }, { k: 'corners', min: [6, 6], p: 0.5 }], portal: { style: 'stacks', p: 0.5, gap: 9, wide: 3 } },
+  // 2026-12-31 新しい地形：地下水路＝苔の柱とアーチ／光るきのこの洞＝洞ごとに大きなきのこ
+  'dungeon:aqueduct': { style: 'sluice', plans: [{ k: 'edge', on: ['NONE'], by: ['WATER'], step: 4, link: true, max: 16 }, { k: 'corners', min: [7, 6], p: 0.5 }], portal: { style: 'sluice', p: 0.6, gap: 8, wide: 3 } },
+  'dungeon:fungus': { style: 'glowShroom', plans: [{ k: 'scatter', min: [11, 9], n: 5, p: 1 }, { k: 'scatter', min: [8, 7], n: 4, p: 1 }, { k: 'scatter', min: [5, 5], n: 2, p: 1 }], portal: null },
   'dungeon:boss': { style: 'greatNave', plans: [{ k: 'aisle', min: [20, 12], step: 5, inset: 5, link: true, p: 1 }], portal: null },
   // ステージ 2：草原＝花に埋もれた神殿の跡／森＝大木と蔦のアーチ／川辺＝苔むした遺跡と、もやい杭／お花畑＝藤棚／ボスの庭＝薔薇の円堂
   'meadow:meadow': { style: 'ruin', plans: [{ k: 'aisle', min: [13, 9], step: 4, inset: 2, link: true, p: 0.6, max: 2 }, { k: 'ring', min: [9, 7], step: 4, inset: 2, link: true, p: 0.45, max: 2 }, { k: 'scatter', min: [9, 7], n: 3, p: 0.6 }] },
   'meadow:forest': { style: 'greatTree', plans: [{ k: 'corners', min: [7, 7], p: 0.7, link: true }], portal: { style: 'greatTree', p: 0.5, gap: 8, wide: 3 } },
   'meadow:riverside': { style: 'mossRuin', plans: [{ k: 'aisle', min: [13, 9], step: 4, inset: 2, link: true, p: 0.5, max: 2 }, { k: 'scatter', min: [9, 7], n: 3, p: 0.6 }, { k: 'edge', on: ['PATH'], by: ['WATER'], step: 3, style: 'mooring', link: true, max: 6 }] },
   'meadow:flowerField': { style: 'pergola', plans: [{ k: 'gate', on: ['PATH'], step: 3, link: true, max: 7 }, { k: 'aisle', min: [15, 11], step: 3, inset: 3, link: true, p: 0.55, max: 2 }, { k: 'ring', min: [11, 9], step: 3, inset: 3, link: true, p: 0.5, max: 2 }] },
+  // 2026-12-31 新しい地形：風車の丘＝木の柵と石垣・風車／苔むした遺跡＝低い石の壁と、折れた柱。posts：低い壁の種類 → 形
+  'meadow:windmill': { style: 'dryStone', posts: { wall: 'dryStone', fence: 'woodFence', mill: 'mill' }, plans: [] },
+  'meadow:ruins': { style: 'mossRuin', posts: { wall: 'ruinWall', tall: 'ruinTall', fount: 'fount' }, plans: [{ k: 'ring', min: [9, 7], step: 4, inset: 2, link: true, p: 0.35, max: 2 }, { k: 'aisle', min: [9, 7], step: 4, inset: 2, link: true, p: 0.45, max: 2 }, { k: 'scatter', min: [7, 6], n: 2, p: 0.7 }] },
   'meadow:boss': { style: 'roseTemple', off: ['PATH'], plans: [{ k: 'ring', min: [18, 10], step: 4, inset: 2, link: true, p: 1 }, { k: 'aisle', min: [14, 7], step: 4, inset: 1, link: true, p: 1 }] },
   // ステージ 3：広場＝広告塔と、ネオンの門／クラブ＝ネオンの塔と照明の骨組み／雨の裏通り＝高架の橋脚と配管／酒場＝木の柱と梁／貧民街＝足場の鉄パイプ／カジノ＝赤い大理石と金
   'district:plaza': { style: 'adPillar', plans: [{ k: 'ring', min: [20, 14], step: 7, inset: 3, p: 1 }, { k: 'corners', min: [11, 9], p: 0.6 }], portal: { style: 'streetGate', p: 0.6, gap: 10, wide: 5 } },
@@ -120,6 +137,8 @@ export const COLUMN_MAPS = {
   'district:rain': { style: 'viaduct', plans: [{ k: 'grid', on: ['ROAD'], step: 6, link: true, max: 14 }], portal: { style: ['viaduct', 'streetGate'], p: 0.7, gap: 7, wide: 5 } },
   'district:tavern': { style: 'pubPost', plans: [{ k: 'aisle', min: [13, 9], step: 4, inset: 3, link: true, p: 1 }], portal: null },
   'district:slum': { style: 'scaffold', plans: [{ k: 'grid', on: ['LANE'], step: 5, max: 10 }], portal: { style: 'scaffold', p: 0.7, gap: 6, wide: 4, walls: ['SHACK_WALL', 'JUNK', 'RUBBLE'] } },
+  'district:arcade': { style: 'adPillar', plans: [{ k: 'grid', on: ['ARCADE'], step: 8, max: 5 }], portal: null },   // アーケード通り（2026-12-31）：大通りのまん中に、広告塔。屋根の骨と柱は、ガラス屋根のしくみで描く（ui/arcade/roof.js）
+  'district:rooftop': { style: 'washPost', plans: [{ k: 'line', min: [7, 5], step: 4, link: true, p: 0.55, max: 3 }], portal: null },   // 屋上のネオン（2026-12-31）：物干しの柱と、洗濯物の綱（看板の骨組みと、谷のふちの塀は ui/rooftop/）
   'district:casino': { style: 'goldMarble', plans: [{ k: 'aisle', min: [30, 20], step: 4, inset: 5, link: true, p: 1 }] },
   // ステージ 4：部屋の種類の階ごと
   'mansion:hall': { style: 'manor', plans: [{ k: 'aisle', min: [11, 9], step: 4, inset: 2, link: true, p: 0.9 }, { k: 'corners', min: [8, 7], p: 0.35 }], portal: hallArch('manor') },
@@ -157,6 +176,9 @@ export const COLUMN_MAPS = {
   'east:sakura': { style: 'vermilion', plans: [{ k: 'gate', on: ['PETALS'], step: 4, link: true, max: 9 }, { k: 'scatter', min: [30, 20], n: 6, p: 1, style: 'stoneLamp' }] },
   'east:lakeside': { style: 'pier', plans: [{ k: 'edge', on: ['PLANK', 'SAND'], by: ['LAKE'], step: 3, link: true, max: 14 }, { k: 'grid', on: ['PAVE', 'ROAD'], step: 6, max: 5, style: 'stoneLamp' }] },
   'east:pavilion': { style: 'palace', plans: [{ k: 'gate', on: ['PAVE'], step: 4, link: true, max: 6 }, { k: 'ring', min: [40, 24], step: 6, inset: 7, link: true, p: 1 }] },
+  // 2026-12-31：竹林＝古い石灯籠／縁日＝参道の石畳をまたぐ、朱の鳥居の列
+  'east:bamboo': { style: 'stoneLamp', plans: [{ k: 'grid', on: ['GROVE'], step: 5, max: 5 }], portal: null },
+  'east:festival': { style: 'vermilion', plans: [{ k: 'gate', on: ['SANDO'], step: 4, link: true, max: 8 }] },
   // サキュバス学園：教室棟＝廊下の角柱／保健室と理科室＝白いタイルの柱／体育館と校庭＝鉄骨の柱と照明塔／プール＝日よけの柱／食堂＝喫茶の丸柱／図書室と音楽室＝木の柱とアーチ／寮と社＝鳥居の並び／生徒会室＝白い大理石
   'academy:classWing': { style: 'schoolPier', plans: [{ k: 'grid', on: ['HALLWAY'], step: 5, max: 14, link: true }, { k: 'line', on: ['GRAVEL'], min: [10, 3], step: 4, p: 1 }] },
   'academy:clinicLab': { style: 'clinic', plans: [{ k: 'grid', on: ['HALLWAY'], step: 5, link: true, max: 12 }, { k: 'corners', min: [10, 9], p: 0.6 }] },

@@ -75,7 +75,7 @@ export const growthMethods = {
     for (const w of this.growthWins.values()) {
       if (!w.before.has(sid)) continue;
       const list = w.nodes.get(sid) ?? [];
-      for (const ev of events) if (ev.speciesId === sid && ev.node?.name) list.push(ev.node.name);
+      for (const ev of events) if (ev.speciesId === sid && ev.node?.name) { if (ev.node.talent) list.unshift(ev.node.name); else list.push(ev.node.name); }   // 素質（見て分かる変化）を、先に（2026-12-31）
       w.nodes.set(sid, list);
     }
   },

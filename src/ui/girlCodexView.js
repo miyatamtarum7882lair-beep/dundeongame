@@ -26,7 +26,9 @@ import { weakTo } from '../battle/weakness.js';
 import { combosWith } from '../data/girlCombos.js';
 import { isDomainSkill } from '../data/girlDomains.js';
 import { buildPlanCard } from './domainPlanCard.js';
+import { buildTalentCard } from './talentCard.js';
 import { LAGOON_IDS } from '../data/lagoonGirls.js';
+import { castleCalled } from '../battle/castleCall.js';
 
 const PINK = '#ff7ab8';
 
@@ -54,6 +56,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   top.append(el('div', def?.name ?? id, { fontSize: '24px', fontWeight: '900', color: th.main }));
   const lin = lineageOf(id);
   if (lin) top.append(el('div', LINEAGES[lin].name, { color: '#e6d8ea' }));
+  if (castleCalled(p, B).includes(id)) top.append(el('div', '♛ 淫魔城に来る', { color: '#ffd36b', fontWeight: '700' }));   // ウェブの育った順（2026-12-31）
   top.append(el('div', `チャームポイント：${charmAttrsOf(id).map((a) => ATTRS[a]?.label ?? a).join('・')}`, { color: '#e6d8ea' }), el('div', '', { flex: '1' }));
   top.append(button('チャームポイントを設定し直す', () => { close(); onRecharm(); }, { small: true }));
   if (onMap) top.append(button('女の子のウェブ 全体図', () => { close(); onMap(); }, { small: true }));
@@ -134,6 +137,9 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     row('この子の蓄積デバフ', `${CONDITIONS[condId].name}${stage ? `（永続 ${['', 'I', 'II', 'III', 'IV', 'V'][stage]}）` : ''}`, stage ? PINK : '#fff0f7');
   }
   right.append(rec);
+
+  // 素質と、吸う強さ（2026-12-31。talentCard.js）
+  if (SKILL_TREES[id]) right.append(buildTalentCard({ p, B, id }));
 
   // 蜜室の間取り（2026-12-31。domainPlanCard.js）
   right.append(buildPlanCard({ p, B, id, born: LAGOON_IDS.includes(id), knows: treeComplete(p, id) }));

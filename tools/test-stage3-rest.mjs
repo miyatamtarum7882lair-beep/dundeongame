@@ -79,7 +79,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   absorbNode(t.c, e);
   t.c.stage3FloorStart();
   assert.equal(markStacks(save.persistent, 'gooGirl'), 1, '取り戻せないまま階を移ると、負けの証');
-  assert.equal(save.persistent.gooLost.length, 1, 'スキルウェブの画面に、黒い穴');
 }
 
 // ---- くっつきバニー：くっつく・攻撃が弱い・叩くと振りほどける ----

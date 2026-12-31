@@ -149,7 +149,7 @@ function characterLines(id, entry, style, mid) {
   const L = ['', '【キャラクター】', `- ${S.fixLook(d.who)}`];
   if (d.charm) L.push(`- ${S.fixLook(d.charm)}`);
   if (d.eyes) L.push(`- ${d.eyes}`);
-  if (d.mood) L.push(...d.mood);   // その子たちに共通の雰囲気（2026-12-26。エロ味方の「甘サド」）
+  if (d.mood) L.push(...d.mood);   // その子たちに共通の雰囲気（2026-12-26。companionDesigns.js の「甘サド」）
   if (kind === 'man') {
     L.push(...d.look.map(S.fixOutfit));
   } else {
@@ -165,7 +165,7 @@ function characterLines(id, entry, style, mid) {
     L.push(...lashLines(id));   // 2026-12-29：まつ毛に色のある子（少しだけ）
     if (kind !== 'man') {
       L.push(...EYE_RULES, ...(d.plain ? OUTFIT_RULES_PLAIN : OUTFIT_RULES));
-      L.push(`  ・この子の飾りどころ: ${d.motif ?? OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);   // motif：その子だけの飾りどころ（2026-12-10。エロ味方の、受けついだ形見）
+      L.push(`  ・この子の飾りどころ: ${d.motif ?? OUTFIT_MOTIF[attrOf(id)] ?? OUTFIT_MOTIF.all}。`);   // motif：その子だけの飾りどころ（2026-12-10）
     }
     if (S.NARROW_SHOULDERS.has(id)) L.push(S.SHOULDER_FIX);
     if (S.TALL_PRONE.has(id)) L.push(...S.TALL_FIX);   // 顔や体が縦長に描かれやすい子（2026-12-18）   // 肩幅が広く描かれやすい子（2026-12-10）
@@ -448,6 +448,7 @@ function writeAll() {
     '- **拘束は別**：bind_side・bind_down・bind_up・bound は、参考パック（`npm run sprite -- pack <ID> <モーション>`）で作る。ここの依頼文には入れていない。', '  - **いま足りない拘束コマは [bind/README.md](bind/README.md)**（2026-12-23）：依頼文と見本の絵を、そのまま使える形で置いてある（`npm run bind-docs`）。前に渡した参考パックは使わない。',
     '- **斜めの歩きは別**（2026-12-26。8 方向）：walk_diag_down・walk_diag_up は、向きと足の出し方の見本を添えて頼む。[walk8/README.md](walk8/README.md)（`node tools/walk8-docs.mjs` で作り直せる）。主人公と仲間 7 人は組み込み済み。敵の女の子・堕ちた仲間・行商ちゃん・冒険者の依頼書も、全員分ある。',
     '- **待機のポーズは、いまの絵が基準**（2026-12-27）：待機を描き直すときは、いまの待機の絵（`idle-pose/img/<ID>/now.png`）を添付して、同じポーズにする。部位ごとの決まり文句（みんな片足重心）はやめた。引きつぐのは、ポーズ・服・持ち物。髪・目・顔の大きさは、文と数字のとおりに新しく描く。まだ絵が無い新しい子だけ、性格に合う足の置き方を選ぶ（`src/data/portraitLooks.js` の `IDLE_STANCE`）。',
+    '- **攻撃をなめらかにする絵は別**（2026-12-31。いまは主人公の横だけ）：描いてもらわない。いまある絵を部品に切って、`node tools/attack-more.mjs` が間のコマを作る（[hero-blade.md](../../hero-blade.md)）。',
     '- **できた絵の一部だけの描き直しは別**（2026-12-28）：[redo/README.md](redo/README.md)（`node tools/redo-docs.mjs` で作り直せる）。届いた絵のうち、道具で直せなかったコマだけを、見本の絵を付けて頼む。',
     '- **4 頭身に近づける描き直しは別**（2026-12-30）：頭が小さい子と、顔を描き直す子など。一覧はリンク先。その子たちは、ここの依頼文を使わず、[remake/README.md](remake/README.md)（`node tools/remake-docs.mjs` で作り直せる）で頼む。',
     '- **片目を隠す前髪をやめる直しも別**（2026-12-30）：8 人。前髪と隠れていた目だけを直す → [bangs/README.md](bangs/README.md)。これから描く絵は、どの子も、前髪で目を隠さない。',

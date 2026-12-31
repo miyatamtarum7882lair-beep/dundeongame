@@ -110,6 +110,7 @@ export const domainMethods = {
     const z = this.deepAt(hero.tx, hero.ty);
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: `${z ? SLOW_WORD[z.look] ?? '足が、沈む……' : '見下ろされて、足が止まる……'}（もう 1 ターン）`, color: z?.color ?? '#e0b060', size: 15, life: 1.0, rise: 8 });
     this.emit('se', { id: 'domainSway' });
+    if (z) this.domainFire(z, 'mire');
   },
 
   /** 技が当たった（onStageEnd から）：主人公のいる領域の持ち主のしくみ（kit の domainHit） */

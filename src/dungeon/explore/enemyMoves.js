@@ -101,6 +101,7 @@ export const enemyMoveMethods = {
       if (!(e.tx === bx && e.ty === by) && this.walk(bx, by) && !this.unitAt(bx, by) && this.stepTowardTile(e, bx, by)) return true;
     }
     const moved = this.stepToward(e);
+    if (moved && this.combat.talentStep?.(e)) this.stepToward(e);   // 素質「速く動く」（2026-12-31。battle/combatTalents.js）
     if (this.hunterExtraStep(e)) return true;
     if (id === 'rush' && moved && chebyshev(e.tx, e.ty, hero.tx, hero.ty) >= S.extraStepFrom) this.stepToward(e);
     return moved;
@@ -176,7 +177,8 @@ export const enemyMoveMethods = {
 
   enemiesAct(boundPhase = false, onDone = null) {
     // おめかしした子は、しばらく 2 回ずつ動く（2026-12-30。着せかえの令嬢。battle/girls/lagoon/shore.js）。捕まっているあいだは、数えない
-    const list = this.units.filter((u) => u.kind === 'enemy').flatMap((u) => { if (boundPhase || !(u.dressed > 0)) return [u]; u.dressed -= 1; return [u, u]; });
+    //   ひるんでいる子は、1 回だけ（2 回ぶん数えると、1 回めでひるみが解けて、その番のうちに動いていた。2026-12-31）。「つづけざま」は、次の番まで残る
+    const list = this.units.filter((u) => u.kind === 'enemy').flatMap((u) => { if (boundPhase) return [u]; const down = u.stunTurns > 0, twice = !down && this.combat.talentTwice?.(u); if (!(u.dressed > 0)) return twice ? [u, u] : [u]; u.dressed -= 1; return down ? [u] : [u, u]; });   // 素質「つづけざま」も 2 回（2026-12-31）
     this.combat.phaseSerial = (this.combat.phaseSerial ?? 0) + 1;   // 敵の番の通し番号（連携攻撃で動いた相方は、この番ではもう動かない）
     const began = new Map();   // その番の始めに、構えていた技（おめかしの 2 回目のため）
     this.enemyPhase = new EnemyPhase({

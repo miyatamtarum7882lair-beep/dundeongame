@@ -34,6 +34,7 @@ import { meltLayer } from '../meltLayer.js';
 import { domainCovers } from '../domain/cover.js';
 import { isAcademy } from '../academy3d.js';
 import { frontWall } from '../academy/rooms.js';
+import { shroomGlow, shroomSize } from '../terrains/shroom.js';
 
 /** ワールドの点（高さ h）が、手前の背の高い壁に隠れる度合い（0〜1）：溶けている壁は、溶けたぶんだけ透ける。H：壁の高さ（2026-12-31。学園の窓の光） */
 function wallCover(map, T, H, camX, camY, wx, wy, h) {
@@ -80,7 +81,7 @@ function chandeliersOf(map, towers, PC) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (map.inBounds(cx + dx, cy + dy)) m = Math.max(m, levelAt(map, cx + dx, cy + dy));
     return m * RH;
   };
-  if (map.mansionLook === 'garden' || map.mansionLook === 'shrine') { chandelierCache.set(map, list); return list; }   // 屋根の無い中庭（2026-12-31：夜空から下がっていた）
+  if (map.mansionLook === 'garden' || map.mansionLook === 'shrine' || (map.stageId === 'dungeon' && (map.terrain === 'aqueduct' || map.terrain === 'fungus'))) { chandelierCache.set(map, list); return list; }   // 屋根の無い中庭（2026-12-31：夜空から下がっていた）
   for (const hl of map.halls ?? []) if (!high(hl.cx, hl.cy, 7)) list.push({ cx: hl.cx, cy: hl.cy, hall: true, H: (WH) => Math.min(WH * 1.35, 250) });
   // 淫魔城の吹き抜け（2026-12-08）：上の階の天井から、吹き抜けを貫いて吊る大シャンデリア。
   //   下の階からは高く（天井の無い広間の、はるか上）、上の階からは、回廊の床より少し下（穴の中に下がっている）に見える
@@ -189,6 +190,18 @@ export const lightMethods = {
   },
 
   /** 書庫のランプ */
+  /** 光るきのこの洞の灯り（2026-12-31。ui/terrains/shroom.js）：足もとの床と、かさ */
+  shroomLights({ map, xa, xb, ya, yb, time, T, out, at, k }) {
+    const RH = levelH(map, this.B.render.persp);
+    for (const c of map.columns.values()) {
+      if (c.style !== 'glowShroom' || c.x < xa - 4 || c.x > xb + 4 || c.y < ya - 2 || c.y > yb + 3) continue;
+      const i = c.y * map.w + c.x;
+      if (!map.explored[i]) continue;
+      const s = shroomSize(c), h0 = Math.max(0, map.height?.[i] ?? 0) * RH, a = (map.visible[i] ? 1 : 0.6) * (0.94 + 0.06 * Math.sin(time * 0.8 + c.x * 2.1 + c.y)), col = shroomGlow(c.v), f = at((c.x + 0.5) * T, (c.y + 0.6) * T, h0), q = at((c.x + 0.5) * T, (c.y + 0.5) * T, h0 + 110 * s);
+      out.push({ x: f.x, y: f.y, r: T * 3.6 * s * f.s * k, ry: T * 2.2 * s * f.s * k, i: a, col, glow: 0.16 * a });
+      out.push({ x: q.x, y: q.y, r: T * 1.9 * s * q.s * k, i: 0.8 * a, col, glow: 0.14 * a });
+    }
+  },
   libraryLights({ map, exp, xa, xb, ya, yb, T, out, at, k }) {
     // 書庫（2026-12-03）：読書机の緑のランプ（暖かい光）・本棚の列のあいだの、うすい暖色
     for (let y = Math.max(0, ya - 2); y <= Math.min(map.h - 1, yb + 1); y++) {
@@ -393,7 +406,10 @@ export const lightMethods = {
     row = null;
     if (surf > 0.01) for (const L of voidLights) { const q = viewZoom.zoomOnly(L); out.push({ x: q.x, y: q.y, r: L.r * k, i: L.i, col: L.col, glow: L.glow }); }
     if (this._real && (this.cellarK ?? 0) >= 0.5) for (const L of waterLights(map, this._real, T, xa, xb, ya, yb, at, k, levelH(map, this.B.render.persp))) out.push(L);
-    if (this._real?.lamp && (this.cellarK ?? 0) >= 0.5) for (const L of underLampLights(map, this._real, T, xa, xb, ya, yb, at, k, levelH(map, this.B.render.persp), time)) out.push(L);   // 街の地下の吊り灯（2026-12-18）   // 地下の水面の明かり（2026-12-18）
+    if (this._real?.lamp && (this.cellarK ?? 0) >= 0.5) {
+      const melt = (wx, wy, h, r) => { const q = persp.ground(wx - camX, wy - camYt, h); return meltAt(q.x, q.y, r, 0); };
+      for (const L of underLampLights(map, this._real, T, xa, xb, ya, yb, at, k, levelH(map, this.B.render.persp), time, melt)) out.push(L);
+    }   // 街の地下の吊り灯（2026-12-18）   // 地下の水面の明かり（2026-12-18）
     if (this._real) for (const L of shaftLights(map, this._real, T, xa, xb, ya, yb, at, k, WH, (this.cellarK ?? 0) >= 0.5, levelH(map, this.B.render.persp))) out.push(L);   // 光の差しこみ（2026-12-17。地下は格子から：2026-12-18）
     const n1 = out.length;
     if (map.height) {
@@ -421,6 +437,7 @@ export const lightMethods = {
     this.windowLights({ map, exp, xa, xb, ya, yb, WH, time, T, out, at, k, camX, camYt });
     throneLights(map, { T, at, k, time, out });
     if (surf > 0.01) { const n2 = out.length; hearthLights(map, { T, xa, xb, ya, yb, at, k, time, out }); drumLights(map, { T, xa, xb, ya, yb, at, k, time, out }); surfDim(n2); }
+    if (map.columns && this._crypt) this.shroomLights({ map, xa, xb, ya, yb, time, T, out, at, k });
     this.shrineLights({ map, exp, xa, xb, ya, yb, time, T, out, at, k });
     this.libraryLights({ map, exp, xa, xb, ya, yb, T, out, at, k });
     this.bathLights({ map, exp, xa, xb, ya, yb, time, T, out, at, k });
