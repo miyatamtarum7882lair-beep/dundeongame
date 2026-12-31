@@ -2,7 +2,7 @@
 // 防御力（2026-12-29。docs/defense.md）：戦いの中での使い方。Combat に mixin で取り込む。計算は battle/defense.js
 //   我慢を削るところは、どこも defMul を掛ける。掛けないのは、次の 2 つだけ
 //     ・自分から受けたもの：賭け・契約・誘いに乗ったあと・自分で払うもの
-//     ・限界の絶頂ゲージと、絶頂の最中（defMul が、いつも 1 を返す）
+//     ・限界ゲージと、絶頂の最中（defMul が、いつも 1 を返す）
 //   経験値を吸うところ（drainHeroExp）には、掛けない
 import { defenseParts, defenseTotal, defenseMul, defBreakOf } from './defense.js';
 import { isSoftSkill, defBreakChance, DEF_BREAK_LINES, DEF_BREAK_MAX_LINES } from '../data/defenseSkills.js';
@@ -20,7 +20,7 @@ export const defenseMethods = {
     return defenseTotal(this.heroDefenseParts(), this.B);
   },
 
-  /** 防御力が関係ないとき：限界（減るのは絶頂ゲージ）・絶頂の最中 */
+  /** 防御力が関係ないとき：限界（進むのは限界ゲージ）・絶頂の最中 */
   defenseOff() {
     return Boolean(this.save.currentRun.limit) || Boolean(this.climax?.isClimax?.());
   },

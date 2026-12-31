@@ -3,7 +3,6 @@
 import { DensityGauge } from '../ui/densityGauge.js';
 import { B } from '../data/balance.js';
 import { HeroWebHud } from '../ui/heroWebHud.js';
-import { heroOwnedIds } from '../battle/heroWeb.js';
 import { DensityFeedFx } from '../ui/densityFeedFx.js';
 import { OnomaLayer } from '../ui/onoma.js';
 import { loadGameFonts } from '../ui/fonts.js';
@@ -28,8 +27,7 @@ import { levelHud } from './battleViews.js';
 
 // 経験値の濃さ（画面の左側。上限なし）
 export const densityGauge = new DensityGauge(B);
-// 2026-12-16：getStart＝冒険の始めに持っていたノード（save.currentRun.heroWebStart。冒険に出て最初に見たときに写す。resetRun で消える）。吸われたノードを割れた台座で見せる
-export const heroWebHud = new HeroWebHud({ getP: () => save.persistent, getStart: () => (exploration.base || !save.currentRun?.hero ? null : (save.currentRun.heroWebStart ??= heroOwnedIds(save.persistent))), font: B.ui.fontFamily });   // 2026-12-15：レベルの横の、勇者のウェブ
+export const heroWebHud = new HeroWebHud({ getRun: () => exploration.base ? null : save.currentRun, getP: () => save.persistent, font: B.ui.fontFamily });
 // 2026-12-14：ぴゅっぴゅの雫が、相手にかかる（ふだんはその子のスキルウェブへ・一枚絵の絶頂ではチャームポイントへ → 吸いこんで、その子のウェブへ）
 export const densityFeed = new DensityFeedFx({ getP: () => save.persistent, getB: () => B });
  densityFeed.font = B.ui.fontFamily;
@@ -37,7 +35,7 @@ export const onomaLayer = new OnomaLayer();   // 画面の座標のオノマト�
 
 void loadGameFonts();
 
-// 2026-12-11：失うときの音（我慢の段・削れ・HP・濃さ。ui/lossAudio.js）
+// 2026-12-11：失うときの音（我慢の段・削れ・濃さ。ui/lossAudio.js）
 export const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
 
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
@@ -75,6 +73,6 @@ export const slimeSleeveFx = new SlimeSleeveFx({ font: B.ui.fontFamily, len: B.s
 // 管から捧げる（2026-12-20。battle/combatFountain.js・combatPartAltar.js・ui/offerDrainFx.js）：濃さの管から、泉・祭壇の器へ、吸い出される
 export const offerDrainFx = new OfferDrainFx({ font: B.ui.fontFamily });
 
-// 2026-12-11：HP・我慢のバーが減ったときの演出（なごり・ふちの光・欠片・「-N」）
+// 2026-12-11：魔力のバー・管の縁の我慢が減ったときの演出（なごり・ふちの光・欠片・「-N」）
 export const hudBarFx = new HudBarFx();
 export const defenseShield = new DefenseShield();   // 左上の防御力の盾（2026-12-29）

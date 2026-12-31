@@ -55,9 +55,9 @@ const opt = (name, def) => {
 const RUNS = Number(opt('runs', 20));
 const SEED = Number(opt('seed', 1));
 const CARRY = Boolean(opt('carry', false));
-const LEVEL = Number(opt('level', 5000));
+const LEVEL = Number(opt('level', B.battle.heroLevelMax));
 const EAR_FACE_SEC = 0.5;   // 耳拘束を振りほどくとき、振り向く間（秒）
-const WEB_LAP = opt('web-lap', null) == null ? null : Number(opt('web-lap', 0));   // 基本はレベル 5000（--level で変えられる）
+const WEB_LAP = opt('web-lap', null) == null ? null : Number(opt('web-lap', 0));
 const CPS = Number(opt('cps', 5));
 const CHOICE = String(opt('choice', 'resist'));
 const MINUTES = Number(opt('minutes', 15));
@@ -80,6 +80,7 @@ const watcher = args.includes('--check') ? createWatch() : null;
 const seGaps = args.includes('--se-gaps') ? createSeGaps() : null;
 const ALLIES = args.includes('--allies');
 const SKILLS = Boolean(opt('skills', false));
+const EMPTY_WEB = Boolean(opt('empty-web', false));   // 全喪失のまま、薬を使わずに再出発
 const RARES = Boolean(opt('rares', false));
 const BOUND_MOVE = !args.includes('--no-bound-move');   // 拘束中の、まわりの子の動き（ゲームでは app/wire/bound.js の timeMode が動かす）
 const SKILL_TALLY = { uses: {}, picks: {}, relics: {}, rares: {} };
@@ -141,15 +142,25 @@ function runOnce(save, index) {
     save.persistent.skillTrees = Object.fromEntries(Object.keys(SKILL_TREES).map((id) => [id, { pts: { charm: pts, cruel: pts, tease: pts }, complete: WEB_LAP > 0 }]));
   }
   if (RARES) save.persistent.rareSkills = Object.fromEntries(['rareBlade', 'rareEndure', 'rareReason', 'rareSeal', 'rareVow', 'rareGuide'].map((id) => [id, true]));
+  if (EMPTY_WEB) {
+    save.persistent.baseUpgrades = {};
+    save.persistent.rareSkills = {};
+    save.persistent.rareEquip = null;
+  }
   if (ALLIES) for (const c of Object.values(save.persistent.companions ?? {})) { c.join = true; c.lost = false; }
   const rp0 = save.persistent.rp ?? 0;
   save.currentRun.floor = 1;
   if (LEVEL > 1) save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, LEVEL);   // ゲームと同じ作り方（最大MPもレベルの分）
-  save.currentRun.hero.hp = save.currentRun.hero.maxHp;
   save.currentRun.hero.mp = save.currentRun.hero.maxMp;
 
   const kept = LAST_FILES.length ? JSON.parse(fs.readFileSync(LAST_FILES[(SEED + index) % LAST_FILES.length], 'utf8')) : null;   // 最後の階の控えから
-  if (kept) { save.persistent = kept.persistent; save.currentRun = kept.currentRun; }
+  if (kept) {
+    save.persistent = kept.persistent;
+    save.currentRun = kept.currentRun;
+    // 最終階の控えにはセーブの版がない。魔力を導入する前の控えも使えるようにする。
+    save.currentRun.hero.maxMana ??= B.mana.max;
+    save.currentRun.hero.mana ??= save.currentRun.hero.maxMana;
+  }
 
   const exp = new Exploration(BX, save);
   if (kept) { exp.turnCount = kept.turnCount; exp.nextUnitId = kept.nextUnitId; }
@@ -254,7 +265,7 @@ function runOnce(save, index) {
   exp.on('floorStart', () => {
     if (!exp.bossGate) return;
     const hs = save.currentRun.hero;
-    stat.boss = { heroHp: hs.hp / hs.maxHp, heroLv: hs.level, turn0: exp.turnCount, climax0: stat.climaxes, left: 1 };
+    stat.boss = { heroMana: hs.mana / hs.maxMana, heroLv: hs.level, turn0: exp.turnCount, climax0: stat.climaxes, left: 1 };
   });
   exp.on('turn', () => { const b = stat.boss && exp.gateBoss(); if (b) stat.boss.left = Math.min(stat.boss.left, b.hp / b.maxHp); });
   exp.on('bossGateOpen', () => { Object.assign(stat.boss, { down: true, left: 0, turns: exp.turnCount - stat.boss.turn0, climaxes: stat.climaxes - stat.boss.climax0 }); });
@@ -266,7 +277,7 @@ function runOnce(save, index) {
   });
   exp.startFloor(kept?.floor ?? 1);
   if (SKILLS && !kept) {
-    save.currentRun.entryHero = { level: save.currentRun.hero.level, exp: save.currentRun.hero.exp, hpLevel: save.currentRun.hero.hpLevel, maxHp: save.currentRun.hero.maxHp, maxMp: save.currentRun.hero.maxMp };
+    save.currentRun.entryHero = { level: save.currentRun.hero.level, exp: save.currentRun.hero.exp, maxMp: save.currentRun.hero.maxMp };
     combat.grantEntrySkill();   // 武器技と、汎用スキルを 1 つ
     stat.techLv = Math.max(stat.techLv, 1);
   }
@@ -477,7 +488,7 @@ function botSkill(exp) {
   const hs = c.hs;
   const near = (r) => exp.units.some((u) => u.kind === 'enemy' && u.hp > 0 && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= r && exp.map.isVisible(u.tx, u.ty));
   for (const id of c.skillSlotIds()) {
-    if (c.skillBlocked(id)) continue;
+    if (hs.mana < c.skillMana(id) || c.skillBlocked(id)) continue;
     const s = RUN_SKILLS_BY_ID[id];
     const want = s.weapon || ATTACK_SKILLS.has(id) ? near(3)
       : GUARD_SKILLS.has(id) ? near(2)
@@ -631,7 +642,7 @@ const row = (label, xs, fmt = (v) => v.toFixed(1)) => {
   return { 項目: label, 平均: fmt(avg(v)), 中央: fmt(med(v)), 最小: fmt(Math.min(...v)), 最大: fmt(Math.max(...v)) };
 };
 const pct = (n) => `${Math.round((n / Math.max(1, stats.length)) * 100)}%`;
-console.log(`\nシミュレーション：${RUNS}回（種 ${SEED}${STAGE ? `・ステージ「${STAGE}」` : ""}${THEME ? `・特別な階「${THEME}」` : ''}・Lv${LEVEL}・もがく ${CPS}回/秒・誘いには「${CHOICE}」${CARRY ? '・成長を持ち越す' : ''}）　${((Date.now() - t0) / 1000).toFixed(1)}秒`);
+console.log(`\nシミュレーション：${RUNS}回（種 ${SEED}${STAGE ? `・ステージ「${STAGE}」` : ""}${THEME ? `・特別な階「${THEME}」` : ''}・Lv${LEVEL}・もがく ${CPS}回/秒・誘いには「${CHOICE}」${CARRY ? '・成長を持ち越す' : ''}）　${((realNow() - t0) / 1000).toFixed(1)}秒`);
 console.log(`クリア ${pct(stats.filter((s) => s.outcome === 'clear').length)}　敗北 ${pct(stats.filter((s) => s.outcome === 'defeat').length)}　時間切れ ${pct(stats.filter((s) => s.outcome === 'timeout').length)}`);
 console.table([
   row('到達した階', stats.map((s) => s.floor)),

@@ -77,6 +77,7 @@ export function drawIcon(g, kind, x, y, r, col) {
 
 /** ノードの大きさ（ウェブの座標） */
 export function nodeRadius(kind) {
+  if (kind === 'star') return 31;
   return kind === 'center' ? 32 : kind === 'deepKey' ? 31 : kind === 'bridge' || kind === 'rare' || kind === 'deepBridge' ? 27 : kind === 'major' || kind === 'outer' || kind === 'deep' ? 23 : kind === 'rimKey' ? 25 : kind === 'socket' ? 19 : kind === 'fin' || kind === 'guard' || kind === 'rim' ? 18 : kind === 'edge' ? 16 : 14;
 }
 
@@ -455,13 +456,13 @@ export function edgeNeighbors(seed, id) {
 }
 
 /** 画面の点が、どのノードに当たっているか（無ければ null） */
-export function hitWebNode(px, py, { x, y, scale = 1, seed = '' }) {
-  const L = layoutFor(seed);
+export function hitWebNode(px, py, { x, y, scale = 1, seed = '', layout = null }) {
+  const L = layout ?? layoutFor(seed);
   let best = null;
   let bestD = Infinity;
   for (const n of L.nodes) {
     const d = Math.hypot(px - (x + n.x * scale), py - (y + n.y * scale));
-    const r = (nodeRadius(n.kind) + 6) * scale;
+    const r = Math.max(seed === HERO_LAYOUT_SEED ? 8 : 0, (nodeRadius(n.kind) + 6) * scale);
     if (d <= r && d < bestD) { best = n.id; bestD = d; }
   }
   return best;

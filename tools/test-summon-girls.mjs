@@ -233,9 +233,9 @@ for (const level of [1, 30, 300, 5000]) {
 {
   const t = setup();
   const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'hornNun' });
-  t.c.hs.hp = 1;
+  t.c.hs.mp = 1;
   K.hornNun.choice.call(t.c, u, 'hnAsk', 'accept');
-  assert.ok(t.c.hs.hp > 1, '赦し：HP が少し戻る');
+  assert.ok(t.c.hs.mp > 1, '赦し：我慢が少し戻る');
   assert.equal(t.c.meter('hornNun.sin'), 2, '罪 +2');
   assert.ok(K.hornNun.drainMul.call(t.c, u) > 1, '罪のぶん、重い');
 }
@@ -316,7 +316,6 @@ for (const level of [1, 30, 300, 5000]) {
 {
   const { DOPPYUN_SKILLS } = await import('../src/data/summonGirls.js');
   const { STAGE5_TREES } = await import('../src/data/girlWebs6.js');
-  const { trainLv, setTrainLv } = await import('../src/battle/heroTrain.js');
   for (const id of SUMMON_IDS) {
     const d = SUMMON_TABLE[id].skills.find((x) => DOPPYUN_SKILLS.has(x[0]));
     assert.ok(d && d[1] === 'まとめてどっぴゅん♡', `${id}：まとめてどっぴゅん♡を持つ`);
@@ -333,10 +332,10 @@ for (const level of [1, 30, 300, 5000]) {
   t.c.on('statSqueeze', (x) => ev.push(x));
   Object.assign(t.p.resistances, { mouth: 10, bust: 3, hip: 0, foot: -20, hand: B.resist.floor });
   const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'hornNun' });
-  const kit = { ...B.girls.hornNun.kit, doppyunAtk: 2 };   // B は凍っているので、写しで（ウェブの「力ごと、どっぴゅん」を開いたのと同じ）
+  const kit = { ...B.girls.hornNun.kit, doppyunMana: 2 };   // B は凍っているので、写しで（ウェブの「力ごと、どっぴゅん」を開いたのと同じ）
   const B0 = t.c.B;
   t.c.B = { ...B, girls: { ...B.girls, hornNun: { ...B.girls.hornNun, kit } } };
-  setTrainLv(t.p, 'atk', 5);
+  const mana = t.c.hs.mana;
   K.hornNun.skillHit.call(t.c, u, { skillId: 'hnDoppyun' });
   const per = kit.doppyunPer;
   assert.equal(t.p.resistances.mouth, 10 - per, 'まとめて：口');
@@ -347,20 +346,19 @@ for (const level of [1, 30, 300, 5000]) {
   assert.equal(batch.length, 1, '演出は 1 回にまとめる');
   assert.equal(batch[0].items.length, 4, '搾った耐性 4 つ');
   assert.ok(!ev.some((x) => x.kind === 'resist'), '耐性ごとの演出は出さない');
-  assert.equal(trainLv(t.p, 'atk'), 3, 'ウェブ：鍛えた攻撃力も 2 段');
+  assert.equal(t.c.hs.mana, mana - 2, 'ウェブ：魔力も吸う');
   t.c.B = B0;
 }
 
 // ---- 能力のドレインの強化（2026-12-12）：鍛えた能力も吸える ----
 {
-  const { trainLv, setTrainLv } = await import('../src/battle/heroTrain.js');
   const t = setup();
   const u = t.c.summonSpawn(t.hero.tx + 1, t.hero.ty, { id: 'tongueFiend' });
-  setTrainLv(t.p, 'critRate', 4);
-  assert.equal(t.c.harvestHave('critRate'), 4);
-  assert.equal(t.c.harvestTake(u, 'critRate', null, 3, { quiet: true }), 3);
-  assert.equal(trainLv(t.p, 'critRate'), 1);
-  assert.equal(t.c.harvestTake(u, 'critRate', null, 5, { quiet: true }), 1, 'ある分だけ');
+  t.c.hs.mana = 4;
+  assert.equal(t.c.harvestHave('mana'), 4);
+  assert.equal(t.c.harvestTake(u, 'mana', null, 3, { quiet: true }), 3);
+  assert.equal(t.c.hs.mana, 1);
+  assert.equal(t.c.harvestTake(u, 'mana', null, 5, { quiet: true }), 1, 'ある分だけ');
   assert.ok(t.c.harvestInspect().every((x) => x.have > 0));
 }
 console.log('summon girls: ok');

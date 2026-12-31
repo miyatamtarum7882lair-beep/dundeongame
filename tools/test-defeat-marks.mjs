@@ -7,7 +7,7 @@ import { Exploration } from '../src/dungeon/exploration.js';
 import { DEFEAT_MARKS, markIdOfGirl } from '../src/data/defeatMarks.js';
 import { addMark, markStacks, markMul, markAdd, easeMark, listMarks, heroTitle, heroRelations } from '../src/battle/defeatMarks.js';
 import { listPermanentDebuffs, easePermanentDebuff } from '../src/battle/permanentDebuffs.js';
-import { eraseMarkStep, eraseMarkCost } from '../src/battle/webTrade.js';
+import { resetGirl } from '../src/battle/webTrade.js';
 import { collectDebuffs } from '../src/ui/debuffPanel.js';
 
 // ---- 台帳 ----
@@ -46,11 +46,10 @@ import { collectDebuffs } from '../src/ui/debuffPanel.js';
   assert.ok(easePermanentDebuff(p, B, 'mark:hypnoSister', 1), '行商ちゃんの癖ほどきでも、消せる');
   assert.equal(listMarks(p).length, 0);
   addMark(p, 'gooGirl', 2);
-  p.rp = eraseMarkCost(B) - 1;
-  assert.equal(eraseMarkStep(p, 'gooGirl', B).ok, false, '雪辱ポイントが足りない');
-  p.rp = eraseMarkCost(B) * 2;
-  const r = eraseMarkStep(p, 'gooGirl', B);
-  assert.ok(r.ok && r.after === 1 && p.rp === eraseMarkCost(B), '1 つ消して、ポイントを払う');
+  p.rp = 1000;
+  p.skillTrees.gooGirl = { pts: { charm: 20 } };
+  assert.ok(resetGirl(p, 'gooGirl', B).ok);
+  assert.equal(markStacks(p, 'gooGirl'), 2, '祭壇でウェブを戻しても負けの証は残る');
 }
 
 // ---- 戦闘の中で刻む：大きな文字・ログ・保存 ----

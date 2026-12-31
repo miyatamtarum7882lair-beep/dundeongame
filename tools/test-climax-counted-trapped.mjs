@@ -296,24 +296,12 @@ const climaxBy = (t, e, skillId) => {
 
 // ---- スキルウェブが進んだ音：戦闘でも、拠点の祭壇で自分から開いたときも同じ ----
 {
-  const { webOpenSe, sellWebNode, zoneState } = await import('../src/battle/webTrade.js');
   const t = setup();
   const e = put(t, 'kissDevil');
   t.c.treeGain(e, { charm: 999, cruel: 999, tease: 999 }, e);
   // 2026-12-02：いくつ進んでも、音は 1 回（いちばん大きいもの）
   const webSe = t.ev.se.filter((id) => id === 'webNode' || id === 'webBridge' || id === 'webCore');
   assert.deepEqual(webSe, ['webCore'], '戦闘：まとめて 1 回（中央が開いたので webCore）');
-  const p = createDefaultSave().persistent;
-  const z0 = zoneState(p, 'peachGal', 'charm', B);
-  const r0 = sellWebNode(p, 'peachGal', 'charm', B);
-  assert.equal(webOpenSe(r0, z0.opened, z0.total), 'webNode', '祭壇：ノード');
-  let z = zoneState(p, 'peachGal', 'charm', B);
-  let r = { ok: true };
-  for (let i = 0; i < 200 && r.ok; i++) { r = sellWebNode(p, 'peachGal', 'charm', B); z = zoneState(p, 'peachGal', 'charm', B); }
-  assert.ok(!r.ok && z.opened < z.total, '2026-12-02：1 つのゾーンだけで、周の先へは進めない（ほかのゾーンが回り終えるまで）');
-  assert.equal(webOpenSe({ ok: true }, z.total - 1, z.total), 'webBridge', '祭壇：ブリッジ');
-  assert.equal(webOpenSe({ ok: true, complete: true }, 0, 5), 'webCore');
-  assert.equal(webOpenSe({ ok: false }, 0, 5), 'tick');
 }
 
 console.log('climax counted & trapped: ok');

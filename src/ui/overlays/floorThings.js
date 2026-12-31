@@ -6,7 +6,7 @@ import { heartPath, drawTwinkle, RELIC_COLOR, drawChestIcon, drawTreatIcon, draw
 
 /** 床のトラップ・落ちている物・仕掛けの罠 */
 export function createFloorThings({ battleFx, B, exploration, clock, liftXY, depthAt, depthS, behind }) {
-  // 見えている床のトラップ（罠見の水晶で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
+  // 見えている床のトラップ（夢の地図で見えたもの）：床に光る円と 1 文字（良い効果は水色の縁、悪い効果はピンクの縁）
   function drawFloorTraps(g) {
     const list = (exploration.floorTraps ?? []).filter((t) => t.revealed);
     if (!list.length) return;

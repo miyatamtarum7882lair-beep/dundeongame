@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { heroNodeDef, buyHeroNode, heroNodeOwned } from '../src/battle/heroWeb.js';
+import { heroNodeDef, heroNodeOwned } from '../src/battle/heroWeb.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { SYNTH } from '../src/core/audio.js';
 
@@ -12,7 +12,7 @@ function setup({ learned = true } = {}) {
   const save = createDefaultSave();
   save.currentRun.stageId = 'district';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
-  if (learned) save.persistent.baseUpgrades = { ...(save.persistent.baseUpgrades ?? {}), deepBreath: 1 };
+  if (!learned) save.persistent.baseUpgrades.deepBreath = 0;
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(1);
@@ -37,21 +37,17 @@ function setup({ learned = true } = {}) {
   assert.equal(def.name, '深呼吸');
   assert.equal(def.ups.deepBreath, 1);
   const p = createDefaultSave().persistent;
-  p.rp = 99999;
-  assert.equal(heroNodeOwned(p, 'cruelm0'), false);
-  assert.ok(buyHeroNode(p, 'cruelM0').ok, '中央のとなり（体力の器 I）から');
-  const r = buyHeroNode(p, 'cruelm0');
-  assert.ok(r.ok, r.message);
+  assert.ok(heroNodeOwned(p, 'cruelm0'));
   assert.equal(p.baseUpgrades.deepBreath, 1);
 }
 // ---- 覚えていなければ使えない ----
 {
   const t = setup({ learned: false });
   t.c.hs.mp = 100;
-  assert.match(t.c.heroBreath(), /覚えていない/);
+  assert.match(t.c.heroBreath(), /深呼吸を失っている/);
   assert.equal(t.c.hs.mp, 100);
 }
-// ---- ふつう：我慢が戻る・ターンを使わない・クールダウン。満タンでは押せない ----
+// ---- ふつう：我慢が戻る・ターンを使わない・魔力を消費。満タンでは押せない ----
 {
   const t = setup();
   t.c.hs.mp = 100;
@@ -60,9 +56,11 @@ function setup({ learned = true } = {}) {
   assert.equal(t.c.hs.mp, 100 + Math.round(800 * B.deepBreath.mpRate));
   assert.equal(t.exp.turnCount, turn, 'ターンは進まない');
   assert.ok(t.se.includes('breathCalm'));
-  assert.match(t.c.heroBreath(), /あと \d+ ターン/, 'クールダウン');
-  for (let i = 0; i < B.deepBreath.cooldown; i++) t.c.skillTick();
-  assert.equal(t.c.breathWait(), 0);
+  assert.equal(t.c.hs.mana, B.mana.max - B.deepBreath.mana);
+  assert.equal(t.c.heroBreath(), null, '魔力が足りれば、続けて吸える');
+  assert.equal(t.c.hs.mana, B.mana.max - 2 * B.deepBreath.mana);
+  t.c.hs.mana = B.deepBreath.mana - 1;
+  assert.match(t.c.heroBreath(), /魔力が足りない（あと 1）/);
   t.c.hs.mp = t.c.hs.maxMp;
   assert.equal(t.c.heroBreath(), '我慢は満タン');
 }

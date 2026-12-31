@@ -4,9 +4,9 @@ import { drawShape } from '../fxShapes.js';
 import { clamp01 } from '../../core/util.js';
 import { easeOut } from './ease.js';
 
-export const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff', maxMp: '#c9a0ff', guard: '#ffb38a', resist: '#d6dcef', rp: '#b8f5d8' };
-// 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・部位への抵抗・耐性・雪辱ポイント）
-export const STYLE_ICON = { mp: 'patience', exp: 'exp', maxMp: 'maxMp', guard: 'guard', resist: 'resist', rp: 'rp' };
+export const STYLE_COLORS = { enemy: '#ffffff', hero: '#ff6b8a', heal: '#9bffb8', mp: '#8fe3ff', info: '#ffd36b', exp: '#b77cff', maxMp: '#c9a0ff', maxMana: '#bd9aff', resist: '#d6dcef' };
+// 失った能力のアイコン（2026-11-30）：数字の左に、その能力の印を出す（我慢・経験値・我慢の最大値・最大魔力・耐性・雪辱ポイント）
+export const STYLE_ICON = { mp: 'patience', exp: 'exp', maxMp: 'maxMp', maxMana: 'maxMana', resist: 'resist' };
 const ATTR_CHAR = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
 function shieldPath(g, s) {
@@ -40,18 +40,13 @@ export function drawLossIcon(g, icon, s, color, attr) {
       g.lineWidth = 2.2;
       g.beginPath(); g.moveTo(-s * 0.05, -s * 0.55); g.lineTo(s * 0.15, -s * 0.15); g.lineTo(-s * 0.12, s * 0.15); g.lineTo(s * 0.08, s * 0.55); g.stroke();
       break;
-    case 'guard':   // 部位への抵抗：盾と、部位の字
-      shieldPath(g, s);
+    case 'maxMana':   // 魔力の器
+      g.beginPath();
+      g.moveTo(0, -s); g.lineTo(s * 0.7, 0); g.lineTo(0, s); g.lineTo(-s * 0.7, 0);
+      g.closePath();
       g.stroke();
       g.fillStyle = color;
       g.fill();
-      if (attr && ATTR_CHAR[attr]) {
-        g.font = `bold ${Math.round(s * 1.05)}px sans-serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = '#4a1630';
-        g.fillText(ATTR_CHAR[attr], 0, s * 0.05);
-      }
       break;
     case 'resist':   // 耐性：塗りつぶした盾と、大きなひび・部位の字（2026-12-02：細い線だけで見えなかった）
       shieldPath(g, s * 1.1);
@@ -69,29 +64,6 @@ export function drawLossIcon(g, icon, s, color, attr) {
       g.strokeStyle = '#ff2d6a';
       g.lineWidth = 2.6;
       g.beginPath(); g.moveTo(s * 0.15, -s * 0.85); g.lineTo(s * 0.4, -s * 0.2); g.lineTo(s * 0.12, s * 0.15); g.lineTo(s * 0.38, s * 0.7); g.stroke();
-      break;
-    case 'rp':   // 雪辱ポイント：丸いメダルの上の、白い雪の結晶（2026-12-02：細い線だけで見えなかった）
-      g.beginPath();
-      g.arc(0, 0, s * 1.05, 0, Math.PI * 2);
-      g.lineWidth = 3.5;
-      g.stroke();
-      g.fillStyle = color;
-      g.fill();
-      g.strokeStyle = '#1d4a3a';
-      g.lineWidth = Math.max(2, s * 0.18);
-      g.lineCap = 'round';
-      for (let i = 0; i < 3; i++) {
-        const a = (i * Math.PI) / 3 + Math.PI / 2;
-        const r = s * 0.72;
-        g.beginPath(); g.moveTo(-Math.cos(a) * r, -Math.sin(a) * r); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke();
-        for (const sg of [1, -1]) {   // 枝
-          const bx = Math.cos(a) * r * 0.55 * sg;
-          const by = Math.sin(a) * r * 0.55 * sg;
-          for (const d of [0.6, -0.6]) {
-            g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + d) * r * 0.32 * sg, by + Math.sin(a + d) * r * 0.32 * sg); g.stroke();
-          }
-        }
-      }
       break;
     default:
       break;

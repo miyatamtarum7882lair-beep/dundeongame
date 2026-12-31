@@ -8,7 +8,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { KICKERS, KICK_WINDUP_LINES, KICK_HIT_LINES, KICK_WHIFF_LINES, KICK_TYPES, KICK_STYLES } from '../src/data/kickLines.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
-import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
+import { restoreHeroWeb } from '../src/battle/heroWeb.js';
 import { KickFx } from '../src/ui/kickFx.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
@@ -20,7 +20,7 @@ function setup() {
   save.currentRun.floor = 2;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   save.persistent.rp = 4000;
-  autoBuyHeroWeb(save.persistent);
+  restoreHeroWeb(save.persistent);
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(2);

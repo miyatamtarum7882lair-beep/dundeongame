@@ -29,8 +29,8 @@ export const SYSTEMS = {
   refill: [
     { manaVial: 1 },
     { manaVial: 2, purifyingDrop: 1 },
-    { manaVial: 2, purifyingDrop: 2, trapSight: 1 },
-    { manaVial: 3, purifyingDrop: 2, trapSight: 2 }
+    { manaVial: 2, purifyingDrop: 2, dreamMap: 1 },
+    { manaVial: 3, purifyingDrop: 2, dreamMap: 2 }
   ],
   spillBindWeightMul: 1.8,   // こぼれ拘束を持つ子は、拘束を選ぶとき、こぼれ拘束をこの倍選びやすい（2026-11-29）
   // リアルタイムの遠距離攻撃（2026-11-29。battle/combatShots.js・data/girlShots.js）
@@ -120,9 +120,10 @@ export const SYSTEMS = {
   //   keepBelow：この割合以下（finishAt より上）で、こぼし続ける（こぼれ技 ×keepMul・果てさせる技 ×keepOtherMul）
   //   growUntil：濃さがこれに届くまで、果てさせる技 ×growFinishMul・焦らしの技 ×growEdgeMul。届いたら、果てさせる技 ×ripeFinishMul
   scheme: { finishAt: 0.012, finishMul: 10, finishOtherMul: 0.3, keepBelow: 0.3, keepMul: 3, keepOtherMul: 0.3, growUntil: 400, growFinishMul: 0.15, growEdgeMul: 1.6, ripeFinishMul: 2.2 },
-  webTrade: { weakStepCost: 30, eraseBase: 25, erasePerStep: 6, sellGain: 4, lapEraseMul: 0.8, socketCost: 80, planCost: [30, 60, 100] },   // planCost：蜜室の間取りを 1 部屋消す値段（その段の 1・2・3 番目）
-    // socketCost：奪われた力を取り返す値段（段ごと。battle/girlSockets.js）   // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
-  // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブのブリッジの先。冒険に持っていけるのは 1 つだけ
+  // 旧 1 周分の重みを全周で足す。全 10 周で約 220 ポイントになる単位に換算。
+  webTrade: { eraseBase: 25, erasePerStep: 6, lapEraseMul: 0.8, resetMul: 0.6, unit: 120, minimum: 1 },
+    // lapEraseMul：一周分まとめて消すと、1 つずつ消す合計の、この倍（2026-11-29）
+  // レアスキル（data/rareSkills.js・battle/rareSkill.js）。勇者のウェブの第 4 の輪。冒険に持っていけるのは 1 つだけ
   //   cost：開く値段（雪辱ポイント）。bladeMul 剣気のダメージ・reasonMul 理性の吸われる量・sealMul 封印で残る弱さの割合・vowRpMul 誓いの雪辱ポイント
   // 女の子ごとの立ち回り（2026-11-19。docs/girls/tactics.md）：似たり寄ったりにならないよう、ひとりずつ違う役割
   //   thiefSteal：拘束されている主人公から、隣でスリを働く（every ターンに 1 回）
@@ -143,7 +144,7 @@ export const SYSTEMS = {
     impSupport: { mul: 3 },
     dancerCheer: { range: 3, turns: 3, mul: 1.25, every: 5 }
   },
-  // 床のトラップ（docs/traps.md・data/floorTraps.js・battle/combatFloorTraps.js）。踏むまで分からない（罠見の水晶で見える）
+  // 床のトラップ（docs/traps.md・data/floorTraps.js・battle/combatFloorTraps.js）。踏むまで分からない（夢の地図で見える）
   //   perFloor：1 階あたりの数（perFloorAdd × (階 - 1) を足す）／onPath・onChoke：踏まれやすい所に置く／goodRate：良い効果の割合／minStartDist：来た階段からこのマス数より近くには置かない
   //   heal：癒やしの泉の MP（最大の割合）／buffTurns：加護・力・苔のターン／rpBase：雪辱の欠片（+ 階）
   //   fogTurns・leakTurns・pitTurns・exposeTurns：一時状態のターン／shackleSteps：近くの子が寄ってくる歩数
@@ -159,7 +160,7 @@ export const SYSTEMS = {
   unique: { spawnMul: 0.7, hpMul: 1.3, drainMul: 1.3, rp: 30, spreadMul: 2 },
   //   2026-11-24：金の宝箱（各ステージの中ほどの階に 1 つ・ほかの階に goldChance）から。offer 個から選ぶ。rpOnReturn：拠点に戻ったときのポイント。guideChest：導きの星の宝箱 +
   // 2026-11-29：外周のレアスキル（firstMul 先手の極意・breakTurns 解き放ち（抜け出したあと捕まらないターン）・comboMul 組み破り・spillMul こぼれぬ器・goldMul 黄金の夢）
-  rareSkills: { cost: 500, bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5, goldChance: 0.08, offer: 2, rpOnReturn: 60, guideChest: 0.2,
+  rareSkills: { bladeMul: 1.4, reasonMul: 0.85, sealMul: 0.5, vowRpMul: 1.5, goldChance: 0.08, offer: 2, rpOnReturn: 60, guideChest: 0.2,
     firstMul: 1.8, breakTurns: 3, comboMul: 0.6, spillMul: 0.5, goldMul: 2 },
   // 連携（battle/combatLink.js）：主人公のまわり 8 マスの同じ系統の子。ウェブで開いたノードが openNeed 以上の子だけ加われる
   //   perMember：2 人目から 1 人ごとに吸う量 +・formMul：系統の人数がそろった陣形（三角・菱形・環）の吸う量
@@ -272,20 +273,20 @@ export const SYSTEMS = {
     surround: { at: 4, drainAdd: 0.3, spillAdd: 1 }
   },
   // 我慢の二重底「限界」（2026-12-01。battle/combatLimit.js・docs/limit.md）
-  //   我慢が尽きると「限界」：我慢のゲージは絶頂ゲージ（満タンから）。0 で果てる
-  //   floorRate：拘束の外では、絶頂ゲージはこれより下がらない（女の子はとどめを刺せない）／skillCap：女の子の技 1 回で削られる上限（最大の割合）
+  //   mp は限界に入ると最大に戻り、0 まで減る。見える限界ゲージは 0 → 100。
+  //   floorRate は拘束の外で残る mp の割合（0.3 なら限界 70）。skillCap は技 1 回で進む上限。
   //   bindRatePerSec：拘束の中で、1 秒に削ってよい量（焦らしながら、ゆっくり）。持ち分は bindBudgetMax まで貯まる
   //   density・spill：どんな技でも、濃くなり、こぼれる／bindSpillSec・bindDensity：拘束の中でも、この秒ごとに
   //   holdLineSec・holdLineChance：なかなか果てさせてくれない一言／zoom：画面の寄り
   //   beg：おねだり（rateMul：おねだりした拘束の削る速さ・drainPerSec：その子が自分から削る量（1 秒に最大の割合）・weakPct：その部位の弱さ・density：濃さ）
-  //   finish（2026-12-22）：限界のとどめ。拘束の外でも、その技が始まったときの絶頂ゲージが最大の at 以下なら、連携・最上位技・宣言が決まると果てる。
+  //   finish.at 以下の mp で受けた連携・最上位技・宣言は、拘束の外でもとどめになる。
   //     ultCap：最上位技 1 回で削られる上限（ふつうの技は skillCap）
   //   beg の ultDensityMul：最上位技をおねだりしたときの、濃くなる量の倍率・comboRange：ふたりでを頼めるとき、相方がいてよいマス・declareCount：数えてもらう回数
   limit: {
     finish: { enabled: true, at: 0.5, ultCap: 0.2 },
     enabled: true, floorRate: 0.3, skillCap: 0.05, bindRatePerSec: 0.03, bindBudgetMax: 0.08,
-    density: 6, spill: 1, bindSpillSec: 3, bindDensity: 4, holdLineSec: 9, holdLineChance: 0.25, zoom: 1.06,
-    stallSec: 8, stallDrainPerSec: 0.02,   // 拘束されたまま絶頂ゲージが stallSec 秒減らなければ、女の子が自分から削る（もがけないので、止まらないように）
+    density: 6, densityStep: 50, spill: 1, bindSpillSec: 3, bindDensity: 4, holdLineSec: 9, holdLineChance: 0.25, zoom: 1.06,
+    stallSec: 8, stallDrainPerSec: 0.02,   // 拘束されたまま限界が stallSec 秒進まなければ、自動で進む（もがけないので、止まらないように）
     beg: { rateMul: 4, drainPerSec: 0.06, weakPct: 2, density: 20, charmWeakMul: 2, spamTurns: 3, refuseSpill: 2, ultDensityMul: 2, comboRange: 3, declareCount: 3 }   // 2026-12-01：charmWeakMul（チャームポイントで、を選ぶと、その部位に ×倍 弱く）・spamTurns（聞いてもらえないと、こぼれ技の連発）・refuseSpill（こぼれ技が無い子）
   },
   // ハメの追加と、いちばん嫌な行動（2026-11-30。battle/combatSpite.js・docs/hame-ideas.md）
@@ -297,7 +298,7 @@ export const SYSTEMS = {
   //   denyRange・denyChance：主人公から denyRange マス以内の雫は、横取りしに行く確率が少なくとも denyChance
   spite: {
     herd: { range: 9, minGirls: 2, trapR: 5, minScore: 9, stairsWatch: 7 },
-    last: { callRange: 12, take: { rp: { rate: 0.2, min: 1 }, mpMax: { rate: 0.2, min: 1 }, guard: { rate: 0.25, min: 1 }, resist: { flat: 2 } } },
+    last: { callRange: 12, take: { mana: { rate: 0.2, min: 1 }, resist: { flat: 2 } } },
     empty: { weakPct: 1 },
     // 保証人（2026-12-01 作り直し）：吸われる速さ ×slowMul（じっくり）。主人公が near マスより 1 マス遠いごとに k +1：
     //   こぼれ spillPer × k の確率で 1 + floor(k/2) つ（spillMax まで）・その子の部位の弱さ weakPer × k %（weakMax まで）・我慢 mpPer × k
@@ -323,7 +324,7 @@ export const SYSTEMS = {
     charge: { bigSec: 1.6, bigMul: 1.15, t3Sec: 1.0, t3Mul: 1.2, hissatsuSec: 2.6, hissatsuMul: 1.6 },
     reworkMpMul: 0.6, reworkExpMpMul: 0.6, reworkExpRate: 0.02,
     buffCap: 2.2, pamperCut: 0.02, nodeFallbackLevels: 2, sigilLevels: 3, jarLevels: 4,
-    stat: { rp: { rate: 0.05, min: 1 }, mpMax: { rate: 0.04, min: 1 }, guard: { rate: 0.05, min: 1 }, resist: { flat: 2 } },
+    stat: { mana: { rate: 0.04, min: 1 }, resist: { flat: 2 } },
     call: { range: 9, stepSec: 0.3 },
     copy: { turns: 4, levels: 2 },
     promise: { brokeMpRate: 0.15, brokeLevels: 3, keptMul: 1.5 },
@@ -348,7 +349,7 @@ export const SYSTEMS = {
   },
   // 最後まで搾り取る（2026-11-30。battle/combatHarvest.js）
   //   lowRate：レベルが、冒険を始めたレベルのこの割合以下で「低い」（身体検査・搾り出し）
-  //   taste：系統ごとに、最後のドレインでいっしょに吸う能力（rp 雪辱ポイント・mpMax 我慢の最大値（鍛えた段）・guard その子の部位への抵抗（段）・resist その子の部位の耐性）
+  //   taste：最後に吸う能力の好み。雪辱ポイント・魔力・その子の部位の耐性。
   //   final：最後のドレインで吸う量（いまの量 × rate。最低 min。耐性は flat）／norm：身体検査で「多い」を比べる、ふつうの量
   //   inspect：身体検査（everyTurns ターンごと・range マス以内のこぼせる子）
   //   squeeze：搾り出し（chance で構える・range マスまで届く・使ったら cdTurns 休む・能力を drops 種類 × amount、スキル・ノードを pieces こ。何も無ければ emptyTurns の骨抜きと弱点むき出し・こぼれ癖 +emptyHabit）
@@ -356,59 +357,42 @@ export const SYSTEMS = {
   //   weakPct：吸われるたびに、その部位の「◯◯に弱い」が +weakPct%／statPerPulse：能力のドレインが貯まる量（1 を越えた回に吸う）・stat：1 回に吸う量（harvest.final と同じ形）
   //   kissMarkEvery：口で吸われると、この回数ごとに画面にキスマーク
   //   popupMergeSec：この秒数のうちに吸われた弱さは、部位ごとに 1 行へまとめて出す（何人にも吸われたとき）
-  climaxDrain: { weakPct: 0.3, statPerPulse: 0.34, stat: { rp: { rate: 0.02, min: 3 }, mpMax: { rate: 0, min: 1 }, guard: { rate: 0, min: 1 }, resist: { flat: 2 } }, kissMarkEvery: 3, popupMergeSec: 0.2 },
+  climaxDrain: { weakPct: 0.3, statPerPulse: 0.34, stat: { mana: { rate: 0, min: 1 }, resist: { flat: 2 } }, kissMarkEvery: 3, popupMergeSec: 0.2 },
   harvest: {
     lowRate: 0.05,
-    // 2026-12-12：主人公の能力のドレインを強化（量を約 1.5 倍。鍛えた能力＝攻撃力・会心率・会心の威力・振りほどく力も吸える）
-    taste: { thief: 'rp', idol: 'rp', succubus: 'mpMax', onee: 'mpMax', imp: 'guard', gal: 'critRate', bunny: 'guard', maid: 'resist', fallen: 'def', monster: 'atk', school: 'critMul' },
-    final: { rp: { rate: 0.09, min: 15 }, mpMax: { rate: 0.12, min: 1 }, guard: { rate: 0.15, min: 1 }, resist: { flat: 12 }, atk: { rate: 0.15, min: 1 }, critRate: { rate: 0.15, min: 1 }, critMul: { rate: 0.15, min: 1 }, def: { rate: 0.15, min: 1 }, escape: { rate: 0.15, min: 1 } },
-    norm: { rp: 500, mpMax: 20, guard: 20, resist: 20, skill: 3, node: 8, atk: 15, critRate: 8, critMul: 8, def: 8, escape: 5 },
+    taste: { thief: 'mana', idol: 'mana', succubus: 'mana', onee: 'mana', imp: 'mana', gal: 'mana', bunny: 'mana', maid: 'resist', fallen: 'mana', monster: 'mana', school: 'mana' },
+    final: { mana: { rate: 0.12, min: 1 }, resist: { flat: 12 } },
+    norm: { mana: 20, resist: 20, skill: 3, node: 8 },
     inspect: { everyTurns: 6, range: 8 },
     // 拘束のドレインパルスごとに吸う（2026-12-11。combatHarvest.pulseAbilityDrain。数値は仮）
-    //   resistPerPulse：1 回で溜まる量（1 で毎回）・resistPerStep：耐性を 1 回で吸う量・guardPerStep：耐性が無いとき、部位への抵抗を吸う段
+    //   resistPerPulse：1 回で溜まる量（1 で毎回）・resistPerStep：耐性を 1 回で吸う量
     //   webPerPulse：スキルウェブの糸がほどける量（1 になるとノードを 1 つ。1 人ずつ数える）・webMax：1 回の拘束で吸い出すノードの上限
-    //   trainPerPulse（2026-12-12）：鍛えた能力（攻撃力など）が溜まる量（1 になると 1 段吸う）
-    pulse: { resistPerPulse: 1, resistPerStep: 2, guardPerStep: 1, trainPerPulse: 0.2, webPerPulse: 0.35, webMax: 4, webPoints: { charm: 3, cruel: 3, tease: 3 } },
+    pulse: { resistPerPulse: 1, resistPerStep: 2, webPerPulse: 0.35, webMax: 4, webPoints: { charm: 3, cruel: 3, tease: 3 } },
     squeeze: { chance: 0.6, range: 2, cdTurns: 3, drops: 3, pieces: 2, emptyTurns: 3, emptyHabit: 30,
-      amount: { rp: { rate: 0.18, min: 30 }, mpMax: { rate: 0.22, min: 1 }, guard: { rate: 0.3, min: 1 }, resist: { flat: 15 }, atk: { rate: 0.25, min: 1 }, critRate: { rate: 0.25, min: 1 }, critMul: { rate: 0.25, min: 1 }, def: { rate: 0.25, min: 1 }, escape: { rate: 0.25, min: 1 } } }
-  },
-  // 鍛錬（2026-12-12 作り直し。battle/heroTrain.js・ui/heroTrainView.js・武闘家ちゃんの稽古は ui/companionView.js。数値は仮）
-  //   1 周（冒険）に 1 回。per：1 段の上げ幅／max：段の上限／cap：割合の上限
-  //   atk 攻撃力 +%・critRate 会心率・critMul 会心倍率（heroWebDeep.bladeMul に足す）・def 防御力・maxMp 我慢の最大値・escape 振りほどくのに要る回数 −%
-  //   pillar：鍛錬の柱（武闘家ちゃんがいないとき）で、ひとつ選んだときの量（耐性は量・ほかは段）
-  //   guard：部位への抵抗（旧仕様。もう鍛えられないが、持っている段は効く。吸われる量 ×100 / (100 + %)）
-  heroTrain: {
-    maxMp: { per: 50, max: 300 },
-    atk: { per: 0.04, max: 100 },
-    critRate: { per: 0.02, cap: 0.6, max: 30 },
-    critMul: { per: 0.1, max: 40 },
-    def: { per: 3, max: 40 },   // 防御力（2026-12-29。削られる我慢だけに効く。battle/defense.js）
-    escape: { per: 0.03, cap: 0.45, max: 15 },
-    pillar: { resist: 8, atk: 2, critRate: 2, critMul: 2, def: 3, maxMp: 2, escape: 2 },
-    guard: { per: 2, max: 250 }
+      amount: { mana: { rate: 0.22, min: 1 }, resist: { flat: 15 } } }
   },
   baseUpgradeValues: {
-    maxMp: 50, maxHp: 10, expBonus: 0.08,
+    maxMp: 50, maxMana: 5, expBonus: 0.08,
     entryPick: 1,          // 夢の選び手：入るときのスキルの候補 +1/段（0 段はランダムに 1 つ）
     battleSense: 1,        // 戦いの勘：技能を選べるまでの撃破数 -1/段
     merchantLuck: 0.1,     // 行商ちゃんとの縁：行商ちゃんがいる確率 +10%/段
     pickupLuck: 0.12,      // 落とし物の勘：装備が落ちている確率 +12%/段
     restoreUp: 0.1,        // 呼び戻しの心得：「力を呼び戻す」で戻るレベルの割合 +10%/段
     // 勇者のウェブの外周（2026-11-29。battle/heroUps.js）：1 段ごと
-    attackUp: 0.06, bindGuard: 0.05, climaxGuard: 0.08, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
+    attackUp: 0.06, bindGuard: 0.05, heartWard: 0.08, densityCool: 0.06, spillGuard: 0.12, goldSense: 0.12, rpBonus: 0.08,
     // 勇者のウェブの深層（2026-12-07。battle/heroUps.js）：1 段ごと
     finPower: 0.1, finCharge: 0.05, finRange: 1, finStart: 0.2, finKeep: 0.25, finResist: 0.25,
-    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 50, escapeGrace: 1,
+    eliteHunt: 0.08, skillOffer: 1, relicOffer: 1, statusWard: 1, patienceWard: 0.04, regenUp: 0.25, vialUp: 0.1, dreamDepth: 5, escapeGrace: 1,
     // 守り（2026-12-29。battle/defense.js・docs/defense.md）：1 段ごと。defLast 我慢が at を切ったとき・defWin 敵を倒したあとの turns ターン
     defUp: 6, defFirm: 1, defSteady: 0.25, defLast: 40, defGuard: 20, defWin: 20, defGear: 0.1, defMend: 0.3, defFit: 0.5
   },
   // 深層の要石・橋（2026-12-07。数値は仮）：会心の確率と倍率・余韻の追加ターン・階を降りたときに戻る割合・入ってすぐ捕まらないターン
-  // 深呼吸（2026-12-09。battle/combatBreath.js。数値は仮）：戻る我慢の割合・クールダウン（主人公のターン）
+  // 深呼吸（2026-12-09。battle/combatBreath.js。数値は仮）：戻る我慢の割合・消費魔力
   //   scent：香りの中で吸った（削られる我慢の倍率・濃さ・誘惑のターン）／bound：拘束中に吸った（もがいた分の残り・あきらめ・吸われる間隔が詰まる秒）
   // 泉・祭壇の中で果てた（2026-12-09。battle/combatSiteClimax.js。数値は仮）：fountainR 泉の水盤の広さ（マス）・treeMul ウェブの点の倍率・
   //   fountainBoost 泉：この階の子みんなが強くなる倍率・soakTurns ずぶ濡れ・altarWeakPct 祭壇：刻まれる弱さ
   siteClimax: { fountainR: 1, treeMul: 2, fountainBoost: 1.08, soakTurns: 3, altarWeakPct: 4 },
-  deepBreath: { mpRate: 0.15, cooldown: 12, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
+  deepBreath: { mpRate: 0.15, mana: 24, scent: { mpRate: 0.08, density: 25, temptTurns: 2 }, bound: { escapeKeep: 0.4, surrender: 0.1, surgeSec: 3 } },
   // エロ味方（2026-12-10。battle/combatLewdAlly.js・data/lewdAllies.js・docs/lewd-allies.md。数値は仮）
   //   every 誘惑の間（主人公のターン）・minMpPct 自分では、我慢をここまでしか削らない（生殺し）
   //   press 胸を当てる・whisper ささやき・collude 女の子と組む・boundJoin 捕まったとき後ろから
@@ -506,45 +490,40 @@ export const SYSTEMS = {
     lover: { appearAt: 3, homeKegare: 1, joinKegare: 1, vowKegare: 3 },
     lowMpPct: 0.25, stackMid: 3, compareChance: 0.3   // 2026-12-11：我慢がこれより少ないと、ひとこと（階に 1 回）・印がこの数で、ひとこと・ひとりごとの、あの子との比べ
   },
-  heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendHp: 0.2, quietTurns: 3 },
-  // 勇者のウェブの周回（2026-11-29。battle/heroWeb.js）：ぜんぶ開くと 2 周目、その次が 3 周目（max で打ち止め）。
-  //   周のノード：そのノードが上げる段を、1 周目の上げ幅の boost 倍ずつ上乗せ（段の上限は越える）。段で伸びない強化（武器の開放・索敵 など）は、ゾーンの alt。ブリッジは alt ×2
-  //   値段：1 周目の値段 × costMul[周 - 1]。rewards[k]：k 周目を回り終えたごほうび（入るときのレベル・攻撃・防御力）
-  heroWebLaps: {
-    max: 3, costMul: [1, 1.5, 2], boost: 0.5, minCost: 60,
-    alt: { charm: { attackUp: 1 }, cruel: { maxHp: 1, maxMp: 1 }, tease: { expBonus: 1, goldSense: 1 } },
-    rewards: {
-      2: { name: '勇者の力・改', desc: 'ダンジョンに入るときのレベル +300・攻撃のダメージ ×1.1', startLevel: 300, attackMul: 1.1, def: 0 },
-      3: { name: '勇者の極み', desc: 'ダンジョンに入るときのレベル +600・攻撃のダメージ ×1.25・防御力 +15（2 周目のぶんと重ならない）', startLevel: 600, attackMul: 1.25, def: 15 }
-    }
-  },
+  heroWebDeep: { bladeChance: 0.15, bladeMul: 2, heartAfterglow: 1, roadMp: 0.2, mendMp: 0.2, quietTurns: 3 },
+  // 芯と内側の輪を失ったときの札。短い間に複数を失っても、減速と鼓動は一度だけ。
+  heroWebFx: { coreSec: 1.8, innerSec: 1.2, regainSec: 0.8, slowSec: 0.45, slow: 0.55, mergeSec: 0.92, revealSec: 1.15, muffle: 0.8, nearTiles: 3, nameSec: 0.95 },
   // その冒険だけの技能（data/runSkills.js）。敵を everyKills 体倒すごとに、offer 個から 1 つ選べる
   runSkills: {
     everyKills: 15,   // 2026-11-24：武器技のレベル上げが入って、選ぶ機会が増えたので 10 → 15
     offer: 3,
+    floorOffer: 2,
     values: {
+      // 冒険で選ぶ常時スキル。レリックと違い、ウェブの星として失うことがある。
+      victoryMana: 15, fullBladeAt: 0.8, fullBlade: 0.4, lastPushAt: 0.2, lastPush: 1,
+      alternateCut: 0.3, scarPower: 0.01, openSeatAt: 30, openSeat: 1, limitFin: 2, lightStep: 0.15,
       swordCombo: 0.2, fistCombo: 0.15, attackCap: 0.15,
       // 武器の能力（data/weapons.js）
       swordChain: 1, swordEdge: 0.15, fistPower: 0.15, spearReach: 0.2, spearPush: 0.25, spearEdge: 0.15,
       bowRange: 2, bowRapid: 0.15, bowPower: 0.15, staffThrift: 0.3, staffPower: 0.15, staffSplash: 0.25,
       mpUp: 60, drainGuard: 20, coolHead: 0.2, killHeal: 0.05, steadyHand: 0.15, heartGuard: 10,
-      quickMind: 0.1,     // 早い立ち直り：スキルのクールダウン -10%/回
+      quickMind: 0.1,     // 早い立ち直り：スキルの消費魔力 -10%/回
       keenEye: 0.05,      // 見切りの目：敵の技を避ける確率 +5%/回
       calmBreath: 0.01    // 静かな呼吸：毎ターン MP 最大値の 1%/回
     },
-    // スキル（押して使う技能）。左上に maxActive 枠まで（武器のスキル weaponSlots 枠・ほかのスキル otherSlots 枠）。強いものほど cooldown（主人公のターン数）が長い
+    // スキル（押して使う技能）。左上に maxActive 枠まで（武器のスキル weaponSlots 枠・ほかのスキル otherSlots 枠）。強いものほど魔力を多く使う
     //   power：攻撃のスキルの威力（攻撃力 power。敵の HP は enemy.hpBase ×階の増え幅）
     maxActive: 4,   // 武器技 2 ＋ 汎用スキル 2（2026-11-24）
     focusBuffMul: 1.6,   // イベントでかかる「集中」の、与えるダメージの倍率
     // スキルレベル（武器以外のスキル）。もう一度選ぶと 1 上がる（max まで）。
-    //   1 レベルごとに grow の値を足し（ターン・マスは切り捨て）、クールダウンを cdCut ずつ縮める
+    //   1 レベルごとに grow の値を足し（ターン・マスは切り捨て）、消費魔力を manaCut ずつ減らす
     levels: {
       max: 3,            // 汎用スキル
-      cdCut: 0.15,
+      manaCut: 0.15,
       weaponMax: 5,      // 武器技
       // 2026-11-27：武器技は、使うほどレベルが上がる。使った回数（その冒険の合計）が useNeed に届くたびに +1（技能の「Lv+1」とは別に）
       useNeed: [6, 14, 26, 42],
-      weaponCdCut: 0.08,
+      weaponManaCut: 0.08,
       // 整数の値（ターン・マス）は切り捨てるので、+0.5 は Lv3・Lv5 で 1 ずつ、+0.25 は Lv5 で 1 増える
       grow: {
         // 武器技
@@ -564,7 +543,7 @@ export const SYSTEMS = {
         vault: { dist: 0.5 },
         swap: { range: 1, stun: 0.5 },
         stealth: { turns: 2 },
-        blink: {},                               // クールダウンだけ縮む
+        blink: {},                               // 消費魔力だけ減る
         heal: { mpRate: 0.1 },
         coolSplash: { densityMul: -0.12 },
         mikiri: { turns: 1, evade: 0.08 },
@@ -579,32 +558,33 @@ export const SYSTEMS = {
     otherSlots: 2,
     active: {
       // ---- 汎用スキル ----
-      pressSelf: { cooldown: 1, expRate: 0.1, boost: 0.05 },      // 押し付け自慰（負けの証）：経験値を自分から出す・彼女の強さ +boost
-      backstep: { cooldown: 8, dist: 3 },                        // 飛び退き
-      sprint: { cooldown: 10, dist: 6 },                         // 駆け抜け
-      vault: { cooldown: 12, dist: 3 },                          // 跳躍（敵を越える）
-      swap: { cooldown: 14, range: 4, stun: 1 },                 // 入れ替わり
-      heal: { cooldown: 12, mpRate: 0.25 },                      // MP 回復
-      coolSplash: { cooldown: 12, densityMul: 0.6 },             // 濃さを下げる
-      mikiri: { cooldown: 16, turns: 4, evade: 0.25 },           // 敵の技を避けやすい
-      seal: { cooldown: 18, range: 5, turns: 3 },                // 1 体の技・拘束を封じる
-      flash: { cooldown: 18, range: 4, stun: 2 },                // 近くの敵をひるませる
-      stealth: { cooldown: 20, turns: 6 },                       // 気づかれにくい
-      blink: { cooldown: 22, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
-      steadfast: { cooldown: 22, turns: 4, gaugeDrop: 3 },       // 状態異常を消す・かからない（清めの息をまとめた）
-      barrier: { cooldown: 24, turns: 5, drainMul: 0.4, def: 180 },   // 防御力 +def・吸われる経験値 ×drainMul
-      thunder: { cooldown: 30, rate: 0.35 },                     // 見えている敵すべて
+      pressSelf: { mana: 2, expRate: 0.1, boost: 0.05 },      // 押し付け自慰（負けの証）：経験値を自分から出す・彼女の強さ +boost
+      backstep: { mana: 16, dist: 3 },                        // 飛び退き
+      sprint: { mana: 20, dist: 6 },                         // 駆け抜け
+      vault: { mana: 24, dist: 3 },                          // 跳躍（敵を越える）
+      swap: { mana: 28, range: 4, stun: 1 },                 // 入れ替わり
+      heal: { mana: 24, mpRate: 0.25 },                      // MP 回復
+      coolSplash: { mana: 24, densityMul: 0.6 },             // 濃さを下げる
+      mikiri: { mana: 32, turns: 4, evade: 0.25 },           // 敵の技を避けやすい
+      // 閃光は最大 3 ターンを 2 回まで。封印・気配消しとの交互使用も、回復込みで 6 ターンに抑える。
+      seal: { mana: 90, minMana: 75, range: 5, turns: 3 },                // 1 体の技・拘束を封じる
+      flash: { mana: 54, minMana: 38, range: 4, stun: 2 },                // 近くの敵をひるませる
+      stealth: { mana: 90, minMana: 75, turns: 6 },                       // 気づかれにくい
+      blink: { mana: 44, minDist: 10, safeRange: 4 },        // 遠くへ跳ぶ
+      steadfast: { mana: 44, turns: 4, gaugeDrop: 3 },       // 状態異常を消す・かからない（清めの息をまとめた）
+      barrier: { mana: 48, turns: 5, drainMul: 0.4, def: 180 },   // 防御力 +def・吸われる経験値 ×drainMul
+      thunder: { mana: 60, rate: 0.35 },                     // 見えている敵すべて
       // ---- 武器技（data/weapons.js）。[固有技, 範囲技] ----
-      lunge: { cooldown: 8, steps: 2, mul: 1.5, stun: 0 },        // 剣：踏み込み斬り
-      whirl: { cooldown: 14, mul: 0.9, push: 0 },                 // 剣：旋風斬り（まわり 8 マス）
-      seiken: { cooldown: 8, mul: 2.5, stun: 0 },                 // 拳：正拳（触れない）
-      hakkei: { cooldown: 12, push: 3, stun: 2, mul: 0.8 },       // 拳：発勁
-      thrust: { cooldown: 10, len: 4, mul: 1.4, stun: 0 },        // 槍：突進突き（直線を貫く）
-      sweep: { cooldown: 12, mul: 1.0, push: 0 },                 // 槍：薙ぎ払い（前 3 マス ＋ 2 マス先の 3 マス）
-      pierceShot: { cooldown: 10, range: 8, mul: 1.2, stun: 0 },  // 弓：貫通矢
-      spreadShot: { cooldown: 12, mul: 0.8, side: 1 },            // 弓：拡散矢（向きと、左右 side 本ずつ）
-      flamePillar: { cooldown: 10, range: 5, mul: 1.3, wide: 0 }, // 杖：炎の柱（十字）
-      purgeLight: { cooldown: 18, mul: 0.5, stun: 0 }             // 杖：浄化の光（見えている子すべて ＋ 状態異常を消す）
+      lunge: { mana: 16, steps: 2, mul: 1.5, stun: 0 },        // 剣：踏み込み斬り
+      whirl: { mana: 28, mul: 0.9, push: 0 },                 // 剣：旋風斬り（まわり 8 マス）
+      seiken: { mana: 16, mul: 2.5, stun: 0 },                 // 拳：正拳（触れない）
+      hakkei: { mana: 24, push: 3, stun: 2, mul: 0.8 },       // 拳：発勁
+      thrust: { mana: 20, len: 4, mul: 1.4, stun: 0 },        // 槍：突進突き（直線を貫く）
+      sweep: { mana: 24, mul: 1.0, push: 0 },                 // 槍：薙ぎ払い（前 3 マス ＋ 2 マス先の 3 マス）
+      pierceShot: { mana: 20, range: 8, mul: 1.2, stun: 0 },  // 弓：貫通矢
+      spreadShot: { mana: 24, mul: 0.8, side: 1 },            // 弓：拡散矢（向きと、左右 side 本ずつ）
+      flamePillar: { mana: 20, range: 5, mul: 1.3, wide: 0 }, // 杖：炎の柱（十字）
+      purgeLight: { mana: 36, mul: 0.5, stun: 0 }             // 杖：浄化の光（見えている子すべて ＋ 状態異常を消す）
     }
   },
   // 堕ち度を操作するアイテム（堕落の蜜・清めの聖水）

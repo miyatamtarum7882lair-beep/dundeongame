@@ -152,7 +152,7 @@ export const signatureCharmMethods = {
       this.fx({ type: 'damage', delay: 0.2, x: hb.x, y: this.head(hero).y - 30, text: `我慢 -${mp}`, style: 'mp' });
       this.emit('drainPulse', { strength: 1 });
     }
-    // 限界のとどめ（2026-12-22。combatLimit.js）：絶頂ゲージが半分を切っているか、自分から数えてもらった宣言なら、拘束の外でも、宣言どおりに果てる
+    // 限界のとどめ（2026-12-22。combatLimit.js）：限界ゲージが 50 に届いているか、自分から数えてもらった宣言なら、拘束の外でも、宣言どおりに果てる
     const begged = Boolean(d.begged && this.limitOn?.());
     if (begged || this.limitFinishReady?.(from)) {
       this.later(0.6, () => {

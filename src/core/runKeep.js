@@ -44,7 +44,7 @@ export function readKeep(save) {
     if (!kept || kept.currentRun?.seed !== save.currentRun.seed || kept.currentRun?.stageId !== save.currentRun.stageId) return null;
     const floor = Math.floor(Number(kept.floor));
     if (!(floor >= 1)) return null;
-    const data = importSaveText(raw);
+    const data = importSaveText(raw, { keepLevel: true });
     return { stageId: data.currentRun.stageId, floor, clock: kept.clock ?? {}, data };
   } catch (error) {
     console.warn('冒険の続きを読めません', error);

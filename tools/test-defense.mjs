@@ -19,12 +19,11 @@ import { STATUSES } from '../src/data/conditioning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { HERO_WEB, HERO_CATS } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
-import { heroNodeDef, heroLapGain, heroLapDesc, HERO_SEED, buyHeroNode, heroNodeOwned } from '../src/battle/heroWeb.js';
+import { heroNodeDef, HERO_SEED, heroNodeOwned } from '../src/battle/heroWeb.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 import { layoutFor } from '../src/data/webLayout.js';
 import { minorNodesOf } from '../src/data/girlWebAuto.js';
 import { rimNodes } from '../src/data/girlWebRim.js';
-import { applyTrain, setTrainLv, trainLv, trainDefense } from '../src/battle/heroTrain.js';
 
 const D = B.defense;
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}（${a} / ${b}）`);
@@ -35,7 +34,7 @@ function setup({ up = {}, level = 300, stage = 'mansion' } = {}) {
   save.currentRun.stageId = stage;
   save.currentRun.floor = 2;
   Object.assign(save.currentRun.hero, { level, hpLevel: level, mp: 10000, maxMp: 10000 });
-  save.persistent.baseUpgrades = { ...save.persistent.baseUpgrades, ...up };
+  save.persistent.baseUpgrades = { defUp: 2, ...up };
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(2);
@@ -57,7 +56,8 @@ assert.ok(defenseMul(120, D.softPierce, B) > defenseMul(120, 0, B), '触れな�
 for (let d = D.min; d < D.max; d += 5) assert.ok(defenseMul(d + 5, 0, B) < defenseMul(d, 0, B), `${d}：上がるほど、いつも減る`);
 
 // ---- レベルでは変わらない ----
-for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroDefense(), D.base, `Lv${lv} でも同じ`);
+const basicDefense = D.base + 2 * B.baseUpgradeValues.defUp;
+for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroDefense(), basicDefense, `Lv${lv} でも同じ`);
 
 // ---- 効くのは、我慢だけ ----
 {
@@ -114,7 +114,7 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
   const always = Object.keys(DEF_BREAK_SKILLS).find((id) => DEF_BREAK_SKILLS[id] === 1);
   for (let i = 1; i <= D.break.max + 2; i++) s.c.defBreakBySkill(e, always);
   assert.equal(defBreakOf(s.save).n, D.break.max, '重なるのは、上限まで');
-  assert.equal(s.c.heroDefense(), D.base - D.break.per * D.break.max);
+  assert.equal(s.c.heroDefense(), basicDefense - D.break.per * D.break.max);
   assert.ok(s.c.conditions.entries().some((r) => r.id === 'defBreak' && r.desc[0].includes('防御力')), '状態の欄に出る');
   for (let i = 0; i < D.break.turns; i++) s.c.defBreakTick();
   assert.equal(defBreakOf(s.save).n, D.break.max - 1, `${D.break.turns} ターンで、1 つ戻る`);
@@ -132,7 +132,7 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
   const s = setup();
   s.p.equipment.armor = makeArmor('knightArmor');
   const full = s.c.heroDefense();
-  assert.equal(full, D.base + ARMORS.knightArmor.def, '防具');
+  assert.equal(full, basicDefense + ARMORS.knightArmor.def, '防具');
   s.p.equipment.armor.dur = 1;
   assert.ok(s.c.heroDefense() < full && s.c.heroDefense() > D.base, '傷むほど、守りが薄くなる');
   s.p.equipment.armor = null;
@@ -142,25 +142,22 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
   const w = Object.keys(WEAPON_ITEMS).find((id) => WEAPON_ITEMS[id].eff?.def > 0);
   s.run.hero.weaponItem = makeWeaponItem(w);
   s.run.hero.weapon = WEAPON_ITEMS[w].type;
-  assert.equal(s.c.heroDefense(), D.base + WEAPON_ITEMS[w].eff.def, '武器');
+  assert.equal(s.c.heroDefense(), basicDefense + WEAPON_ITEMS[w].eff.def, '武器');
   s.run.hero.weaponItem = null;
   s.c.guarding = true;
-  assert.equal(s.c.heroDefense(), D.base + D.guard, '身構え');
+  assert.equal(s.c.heroDefense(), basicDefense + D.guard, '身構え');
   s.c.guarding = false;
   s.p.runFall = 3;
-  assert.equal(s.c.heroDefense(), D.base + 3 * D.fallPer, '堕ち度');
+  assert.equal(s.c.heroDefense(), basicDefense + 3 * D.fallPer, '堕ち度');
   s.p.runFall = 0;
   const st = Object.keys(STATUSES).find((id) => STATUSES[id].def < 0);
   s.c.conditions.addStatus(st, 3);
-  assert.equal(s.c.heroDefense(), D.base + STATUSES[st].def, `状態異常「${STATUSES[st].name}」`);
+  assert.equal(s.c.heroDefense(), basicDefense + STATUSES[st].def, `状態異常「${STATUSES[st].name}」`);
   s.c.conditions.clearStatuses();
-  setTrainLv(s.p, 'def', 10);
-  assert.equal(trainDefense(s.p, B), 10 * B.heroTrain.def.per);
-  assert.equal(s.c.heroDefense(), D.base + 10 * B.heroTrain.def.per, '鍛錬');
+  assert.equal(s.c.heroDefense(), basicDefense);
   const e = s.exp.spawnEnemy('kissDevil', s.exp.hero.tx + 1, s.exp.hero.ty, 300);
-  assert.ok(s.c.harvestTake(e, 'def', null, 2, { quiet: true }) > 0 && trainLv(s.p, 'def') === 8, '鍛えた防御力は、搾り取られる');
-  applyTrain(s.p, B, { def: 3 }, { force: true });
-  assert.equal(trainLv(s.p, 'def'), 11);
+  assert.equal(s.c.harvestTake(e, 'def', null, 2, { quiet: true }), 0, '防御力は奪われない');
+  assert.equal(s.c.heroDefense(), basicDefense);
 }
 
 // ---- 勇者のウェブの守りの道 ----
@@ -174,18 +171,14 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
       assert.equal(heroNodeDef(id), n);
       assert.equal(n.cat, 'def');
       for (const [up, lv] of Object.entries(n.ups)) assert.ok(BASE_UPGRADES[up] && lv <= BASE_UPGRADES[up].max, `${id}：${up} ${lv}`);
-      assert.ok(heroLapDesc(id).length > 0, `${id}：周の説明`);
     });
-    assert.ok(L.edges.some(([a, b]) => a === `${z}M1` && b === `${z}G0`), '大きなノード 2 から、守りの道へ');
+    assert.ok(L.byId[`${z}G0`].ring < L.byId[`${z}G6`].ring);
   }
   assert.ok(HERO_CATS.def);
   // どのノードも、根もとからたどって開ける
   const p = createDefaultSave().persistent;
-  p.rp = 1e8;
-  for (let g = 0; g < 400; g++) if (!L.nodes.some((n) => n.id !== 'c' && buyHeroNode(p, n.id).ok)) break;
   for (const z of ['charm', 'cruel', 'tease']) for (let i = 0; i < 7; i++) assert.ok(heroNodeOwned(p, `${z}G${i}`), `${z}G${i} を開けた`);
   assert.ok(ownedHeroNodes(p).includes('cruelG0'), '守りの道も、吸われる候補に入る');
-  assert.ok(heroLapGain('cruelG0').defUp > 0, '周回で伸びる');
 
   const V = B.baseUpgradeValues;
   const a = setup({ up: { defUp: 10, defLast: 1, defGuard: 8 } });
@@ -198,15 +191,15 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
   const b = setup({ up: { defGear: 8, defMend: 2, defFit: 1, defSteady: 2, defFirm: 2, defWin: 3 } });
   b.p.equipment.armor = makeArmor('ironPlate');
   b.p.equipment.armor.dur = 1;
-  assert.equal(b.c.heroDefense(), D.base + Math.round(ARMORS.ironPlate.def * (1 + 8 * V.defGear)), '防具の手入れ・仕立て直し：傷んでも下がらない');
+  assert.equal(b.c.heroDefense(), basicDefense + Math.round(ARMORS.ironPlate.def * (1 + 8 * V.defGear)), '防具の手入れ・仕立て直し：傷んでも下がらない');
   b.p.equipment.armor = null;
   const st = Object.keys(STATUSES).find((id) => STATUSES[id].def < 0);
   b.c.conditions.addStatus(st, 3);
-  assert.equal(b.c.heroDefense(), D.base + Math.round(STATUSES[st].def * (1 - 2 * V.defSteady)), '動じない心');
+  assert.equal(b.c.heroDefense(), basicDefense + Math.round(STATUSES[st].def * (1 - 2 * V.defSteady)), '動じない心');
   b.c.conditions.clearStatuses();
   assert.equal(b.c.defBreakTurns(), D.break.turns - 2, '立てなおし');
   b.c.winGuard();
-  assert.equal(b.c.heroDefense(), D.base + 3 * V.defWin, '勝ちの勢い');
+  assert.equal(b.c.heroDefense(), basicDefense + 3 * V.defWin, '勝ちの勢い');
 }
 
 // ---- 敵の選び方 ----
@@ -224,6 +217,6 @@ for (const lv of [1, 300, 5000, 9999]) assert.equal(setup({ level: lv }).c.heroD
   assert.ok(a1[0].weight > 1 && a1[1].weight === 1 && a1[2].weight > 1, '固いと、触れない技・守りくずしが増える');
   assert.ok(a1[0].weight <= D.ai.max);
 }
-assert.equal(defenseOf(createDefaultSave(), B), D.base);
+assert.equal(defenseOf(createDefaultSave(), B), D.base + 10 * B.baseUpgradeValues.defUp);
 assert.equal(defenseParts(createDefaultSave(), B)[0].id, 'base');
 console.log('defense: ok');

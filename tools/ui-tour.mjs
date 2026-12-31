@@ -1,6 +1,6 @@
 // 画面（メニュー・店・図鑑など）を、同じ中身のセーブで、つづけて撮る（docs/ui-rules.md の 7 章）
 //   node tools/ui-tour.mjs 出力先 [--ui normal|large|xlarge] [--only 02,05,20] [--part base|stage|first]
-//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜18：拠点、20〜29：ステージ。23〜27 は、1 つ選ぶ画面、40〜：はじめて遊ぶ人の案内。ふだんは出さない）。部分ごとに分けて、同時に走らせるとよい
+//   大きさは 1280×720。--only は、はじめの番号で選ぶ（00〜18：拠点、20〜30：ステージ。23〜27 は、1 つ選ぶ画面、40〜：はじめて遊ぶ人の案内。ふだんは出さない）。部分ごとに分けて、同時に走らせるとよい
 import fs from 'node:fs';
 import { launch } from './proof/harness.mjs';
 
@@ -36,7 +36,7 @@ const view = (file, call) => p.run(`${p.G} const m = await import('/src/ui/${fil
 /** 出会い・敗北・弱さ・雪辱ポイントが、少しずつあるセーブにする */
 const fill = () => p.run(`${p.G} const P = g.save.persistent; g.save.settings.uiScale = '${ui}';
   const W = await import('/src/battle/weakness.js'); const D = await import('/src/battle/defeatMarks.js'); const E = await import('/src/data/enemies.js');
-  const MD = await import('/src/data/defeatMarks.js'); const T = await import('/src/battle/webTrade.js');
+  const MD = await import('/src/data/defeatMarks.js'); const T = await import('/src/battle/skillTree.js');
   W.addWeakness(P, g.B, 'foot', 7);
   D.addMark(P, MD.DEFEAT_MARK_IDS[0], 2);
   const ids = (window.__ids = E.ENEMIES.slice(0, 9).map((e) => e.id));
@@ -47,7 +47,7 @@ const fill = () => p.run(`${p.G} const P = g.save.persistent; g.save.settings.ui
   });
   P.stageClears = { ...(P.stageClears ?? {}), dungeon: 2, meadow: 2 };
   P.consumables.manaVial = 3;
-  for (let i = 0; i < 6; i++) T.sellWebNode(P, ids[0], 'charm', g.B);
+  T.treeState(P, ids[0]).pts.charm = 40;
   P.rp = 640;
   return 1;`);
 
@@ -63,13 +63,12 @@ try {
     await page('03_status', () => click('ステータス', true));
     await page('04_board', () => click('旅の掲示板'));
     await page('05_web', () => click('勇者のウェブ'));
-    await page('06_exchange', async () => { await click('勇者のウェブ'); await p.step(0.5); await click('堕ちた者の交換所'); });
+    await page('06_exchange', async () => { await click('勇者のウェブ'); await p.step(0.5); await click('堕ち度の効果'); });
     await page('07_altar', () => click('織り直しの祭壇'));
     await page('08_codex', () => click('図鑑', true), async () => { for (const [i, t] of ['技', 'ウェブ'].entries()) { await click(t, true); await shot(`08_codex${i + 1}`); } });
     await page('09_recollection', () => click('回想部屋'));
     await page('10_settings', () => click('設定', true), async () => { await p.run(`for (const d of document.querySelectorAll('div')) if (d.scrollHeight > d.clientHeight + 40 && getComputedStyle(d).overflowY === 'auto') d.scrollTop = 99999; return 1;`); await shot('10_settings_end'); });
     await page('11_priest', () => click('僧侶ちゃん'));
-    await page('12_train', () => view('heroTrainView', 'm.openHeroTrainView({ B: g.B, save: g.save });'));
     await page('14_girl', () => p.run(`${p.G} g.openStatueCodex(window.__ids[1], () => {}); return 1;`));
     await page('15_map', () => view('webMapView', 'm.openWebMap({ B: g.B, save: g.save, onPick() {}, onClose() {} });'), async () => { await p.run(`document.querySelector('button[aria-label="全体図の見方"]')?.click(); return 1;`); await shot('15_map_help'); });
     await page('16_charm', () => p.run(`${p.G} g.openCharmEditor(window.__ids[1], () => {}); return 1;`));
@@ -109,20 +108,45 @@ try {
     await pickPage('27_obey', "const T = await import('/src/battle/girls/stage4/domainGirls.js'); const u = ex.units.find((x) => x.kind === 'enemy'); c.pendingObey = u.id; c.emit('tamerObey', { unit: u, options: T.OBEY_OPTIONS });");
     // 左上の枠（ui/hudSlots.js）：ふだん・スキル・レリックに合わせた
     if (want('28_slots')) {
-      await p.run(`${p.G} const run = g.save.currentRun; run.runSkills.barrier = 1; run.runSkills.thunder = 2; run.skillSlots = c.skillSlotIds(); run.skillCd = { ...(run.skillCd ?? {}), thunder: ex.turnCount + 7 };
+      await p.run(`${p.G} const run = g.save.currentRun; run.runSkills = { lunge: 1, whirl: 1, barrier: 1, thunder: 2 }; run.skillSlots = c.skillSlotIds(); run.hero.mana = c.skillMana('thunder') - 1;
         for (const id of ['luckyBell', 'cravingBlade', 'warmRing', 'sharpCharm', 'luckyCat']) { run.relicOffer = [id]; c.chooseRelic(id); } return 1;`);
       await p.move(900, 500, false);
       await shot('28_slots', 4);
       const at = (kind, i) => p.run(`const s = window.__game.hud.slotsOf('${kind}')[${i}]; return s ? { x: s.x + s.w / 2, y: s.y + s.h / 2 } : null;`);
-      for (const [kind, i] of [['skill', 0], ['skill', 1], ['finisher', 0], ['relic', 1]]) {
+      for (const [kind, i] of [['skill', 0], ['skill', 1], ['skill', 3], ['finisher', 0], ['relic', 1]]) {
         const s = await at(kind, i);
         if (!s) { console.log('枠が無い', kind); continue; }
         await p.move(s.x, s.y, false);
         await shot(`28_slots_${kind}${i}`, 0.3);
       }
       await p.move(900, 500, false);
+      // 結界を使い、同じ枠をもう一度押して不足分を出す。ほかの場面の状態は変えない。
+      if (only.includes('28')) {
+        const state = () => p.run(`${p.G} return [c.hs.mana, ex.turnCount];`);
+        const before = await state();
+        await p.key('3', 'Digit3', 51);
+        await p.step(0.3);
+        await p.key('3', 'Digit3', 51);
+        await shot('28_slots_used', 1.5);
+        const used = await state();
+        const bar = await at('skill', 2);
+        await p.move(bar.x, bar.y, false);
+        await p.press(bar.x, bar.y);
+        await p.step(0.05);
+        await p.release(bar.x, bar.y);
+        await shot('28_slots_short', 0.5);
+        console.log('魔力・ターン（使用前／使用後／不足時）', before, used, await state());
+      }
     }
     await page('22_inspect', () => p.run(`${p.G} g.inspectEnemy(ex.units.find((x) => x.kind === 'enemy')); return 1;`));
+    // 外周の残りレベルと、中の経験値の量が別々に読めるか。
+    if (want('30_level')) {
+      const before = await p.run(`${p.G} return { level: c.hs.level, exp: c.hs.exp };`);
+      await shot('30_level');
+      await p.run(`${p.G} Object.assign(c.hs, { level: 5000, exp: 150000 }); return 1;`);
+      await shot('30_level_half');
+      await p.run(`${p.G} Object.assign(c.hs, ${JSON.stringify(before)}); return 1;`);
+    }
     await page('29_pause', () => p.key('Escape', 'Escape', 27));
   }
   // はじめて遊ぶ人（2026-12-28。data/firstTips.js）：まっさらなセーブで、案内を出したまま

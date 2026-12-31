@@ -1,7 +1,12 @@
 // File: src/data/saveSchema.js
+import { HERO_LEVEL_MAX } from './balance/battle.js';
+import { MANA } from './balance/mana.js';
 import { selectedWeapon } from './weapons.js';
 
-export const SAVE_VERSION = 17;   // v17（2026-11-28）：敵のスキルウェブの周回。1 周目の上限を超えて貯まっていた点は、上限までにそろえる（core/storage.js）
+import { restoreHeroWeb } from './heroNodes.js';
+
+export const SAVE_VERSION = 22;   // v22：夢の地図・取り戻しの蜜・命中でたまる必殺・階のスキル選択
+// v17（2026-11-28）：敵のスキルウェブの周回。1 周目の上限を超えて貯まっていた点は、上限までにそろえる（core/storage.js）
 // v16 まで：   // v16（2026-11-27）：アイテム・スキル・レリック・レアスキルの作り直し、盗品のクエストの削除（core/storage.js の fitReworkedRun）
 
 export const DEFAULT_KEY_BINDINGS = {
@@ -66,6 +71,10 @@ export const saveSchema = {
     runCount: 0,
     clearCount: 0,
     rp: 0,
+    plays: [],          // 「はじめから」で閉じた記録。再集計しない
+    metThisPlay: {},    // 図鑑は引き継ぐので、今回会った子だけ別に記録
+    innate: { maxMp: 0, maxMana: 0, manaRegen: 0, attack: 0, defense: 0 },
+    awakenings: 0, dreamLoops: 0,
     unlocks: [],
     stats: {
       climaxCount: 0, allyClimaxCount: 0, defeatCount: 0,
@@ -87,7 +96,7 @@ export const saveSchema = {
       // 前の癖（負け癖・レベル漏れ癖・焦らさせ癖・見とれ癖・連携の印）は外した。永続デバフは persistent.weak（◯◯に弱い）
     },
     resistances: { mouth: 0, bust: 0, hip: 0, foot: 0, hand: 0 },
-    consumables: { purifyingDrop: 0, manaVial: 0, trapSight: 0, purityWater: 0 },
+    consumables: { purifyingDrop: 0, manaVial: 0, dreamMap: 0, levelHoney: 0, purityWater: 0 },
     // 防具（data/equipment.js）。その冒険だけ。武器は currentRun.hero.weaponItem、レリックは currentRun.relics / relicBag
     equipment: { armor: null },
     tributes: {},      // v14 種族ID → 貢いだお金の累計
@@ -97,7 +106,6 @@ export const saveSchema = {
     girlLooks: {},     // 子ごとの見た目（data/girlLooks.js）：{ style: 髪型ID, hairColor: '#rrggbb' | null }。キャラ設定画面で選ぶ
     awakened: {},      // 目覚めた敵の力 ID → true（元の data/awakenings.js は消えた。古いセーブとの互換のために残す）
     baseUpgrades: {},  // v14 拠点の強化 id → 段階
-    heroPowerDrained: 0,       // v15 敵に吸われた「勇者の力の解放」の段（拠点の僧侶ちゃんに戻してもらえる）
     // 同行する仲間（2026-12-03。battle/combatCompanion.js）：join 次の冒険に連れていく・lost さらわれて戻らなかった（もう、いない）・purifyReady 僧侶ちゃんのお祈り
     lewdAllies: {},   // エロ味方（2026-12-10。data/lewdAllies.js。子の ID → { met, join, runs, teases, web }）
     companions: { priest: { join: false, lost: false, purifyReady: true, kegare: 0 }, mage: { join: false, lost: false, kegare: 0 }, monk: { join: false, lost: false, kegare: 0 } },   // monk：武闘家ちゃん（2026-12-04）   // kegare：穢れ（0〜100）
@@ -110,23 +118,27 @@ export const saveSchema = {
     characterProfiles: {}, // 敵ID・仲間ID → { cx, cy, rx, ry, intro } など
     charmPoints: {},   // { [speciesId]: [{ attr, cx, cy, zoom }] } チャームポイントの数だけ
     // v13 デバッグ設定。ランをまたいで残る（敗北・クリアで新しいランになっても戻らない）
-    debugSettings: { priestCompanion: true, enemySpawnWeights: {}, startLevel: 1, maxHpBonus: 0, maxMpBonus: 0 },
+    debugSettings: { priestCompanion: true, enemySpawnWeights: {}, maxMpBonus: 0 },
     drainedBy: {},    // 吸われた経験値の行き先（種族ID → 累計）
     comboCodex: {},   // 図鑑：組み合わせ技の試練で見つけた固有の組み合わせ技（技ID → 回数）
-    stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。通常ステージの過半数で、淫魔城の門が開く
+    stageClears: {},  // ステージごとのクリア回数（ステージID → 回数）。通常ステージの過半数、または負けの回数で淫魔城へ
     corruptionShift: 0,   // 堕ち度の点数の増減（堕落の蜜・清めの聖水）
     edgeMastery: {},  // 焦らしの腕前（種族ID → { level, xp }）。焦らすほど上手くなる
     pairBonds: {}     // v13 敵どうしの絆（チャームポイントのこすり合わせ）。'a|b' → { count, completed, lastAt }
   },
   currentRun: {
     seed: 0, dungeon: 1, floor: 1, floorState: {}, gold: 0,
+    earnedRp: 0,        // 結果に出す、今回の冒険の獲得分
     stageId: 'dungeon',     // ステージ（data/stages.js）。拠点で選ぶ
     kills: 0,               // この冒険で倒した敵の数（何体かごとに、技能を選べる）
+    honeyTaken: false,      // 持ち込み・入手で 1 回。使ったり盗まれたりしても次の冒険まで補充しない
     runSkills: {},          // この冒険だけの技能（data/runSkills.js の ID → 取った回数）
     runSkillOffer: null,    // 選んでいる最中の技能の候補
+    skillQueue: [],          // 複数の選択が重なったら順に出す
+    skillFloor: 1,           // 階のスキルを出したいちばん奥の階
     entryHero: null,        // ステージに入ったときのレベル・経験値（技能「取り戻す」）
     skillSlots: [],         // 覚えたスキル（押して使う技能）の、左上の枠の順
-    skillCd: {},            // スキルのクールダウン（ID → 残りターン）
+    skillCopied: {},        // 敵に写し取られているスキル（ID → 残りターン）
     skillTaken: {},         // 補習で取り上げられたスキル（2026-12-05）
     runSkillOfferTitle: null,
     yielded: 0,             // 身を委ねる（2026-12-08）：この冒険で委ねた・迷って引き返した回数
@@ -141,7 +153,7 @@ export const saveSchema = {
     expDensity: 0,          // 経験値の濃さ（上限なし。MP が少ないときに技を受けると濃くなる）
     defeatHistory: [],
     // weapon：持っていった武器（sword / fist / spear / bow / staff。冒険の中では持ち替えない）。weaponPlus：砥石で上げた +
-    hero: { hp: 100, maxHp: 100, mp: 800, maxMp: 800, level: 1, hpLevel: 1, exp: 0, regretStacks: 0, weapon: 'sword', weaponPlus: 0 },
+    hero: { mp: 800, maxMp: 800, mana: MANA.max, maxMana: MANA.max, level: 1, exp: 0, regretStacks: 0, weapon: 'sword', weaponPlus: 0 },
     relics: [],             // v15 着けている装飾品（data/relics.js。呪いを含む。2 枠）{ id }
     relicBag: [],           // （使っていない。2026-11-24 にレリックへまとめた）{ id, known }
     pursuer: null,          // v15 前の階でいちばん吸った子（次の階で追ってくる）
@@ -169,20 +181,19 @@ export function wipePermanentDebuffs(persistent) {
 }
 
 export function createDefaultSave() {
-  return structuredClone(saveSchema);
+  const save = structuredClone(saveSchema);
+  restoreHeroWeb(save.persistent);
+  return save;
 }
 
-/** 新しいランの主人公。startLevel：夢の中の勇者のレベル（デバッグ設定の開始レベルが 2 以上なら、そちら）。最大HP/MPの上乗せも反映する */
-export function newRunHero(persistent, levelUp, startLevel = 1) {
+/** 新しい冒険は満タンから。吸われたままのレベルを持ち帰ったときだけ開始値が変わる。 */
+export function newRunHero(persistent, levelUp, startLevel = HERO_LEVEL_MAX) {
   const hero = structuredClone(saveSchema.currentRun.hero);
   const d = persistent?.debugSettings ?? {};
-  const level = Math.max(1, Math.round(startLevel));   // 開始レベルは、勇者の力の解放で決まる（デバッグで上書きしない）
+  const level = Math.min(HERO_LEVEL_MAX, Math.max(1, Math.round(startLevel)));
   hero.level = level;
-  hero.hpLevel = level;
   hero.startLevel = level;   // 冒険を始めたレベル（ドレインの上限が、これに比例する）
-  hero.maxHp = Math.max(1, hero.maxHp + (level - 1) * levelUp.hp + (d.maxHpBonus ?? 0));
-  hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0));   // 拠点の強化（魔力の器・体力の器）は economy.applyBaseStats で足す
-  hero.hp = hero.maxHp;
+  hero.maxMp = Math.max(0, hero.maxMp + (level - 1) * levelUp.mp + (d.maxMpBonus ?? 0));   // 拠点の強化（我慢の器・魔力の器）は economy.applyBaseStats で足す
   hero.mp = hero.maxMp;
   hero.weapon = selectedWeapon(persistent);   // 拠点で選んだ武器（開放されていなければ剣）
   hero.weaponPlus = 0;

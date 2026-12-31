@@ -1,6 +1,6 @@
 // File: src/battle/combatBreath.js
 // Combat のメソッド群：深呼吸（2026-12-09）。勇者のスキルウェブ（data/heroWeb.js の「深呼吸」。拠点の強化 deepBreath）で覚える。
-//   ・ターンを使わずに、我慢が少し戻る。クールダウンは主人公のターン数（currentRun.skillCd.deepBreath。skillTick で減る）
+//   ・ターンを使わずに、我慢が少し戻る。拘束中も魔力を使う
 //   ・限界のあいだも押せるが、息が整わず、何も戻らない（限界の決まりを壊さない）
 //   ・甘い香りの中（看板の香りの霧・香りの領域・場の霧・魂の残り香）で吸うと、香りを胸いっぱいに吸いこんでしまう：
 //     戻らず、我慢が削られ、濃くなり、ぼうっとする（誘惑）
@@ -48,18 +48,9 @@ export const breathMethods = {
     return null;
   },
 
-  /** あと何ターンで吸えるか */
-  breathWait() {
-    return Math.max(0, this.save.currentRun?.skillCd?.deepBreath ?? 0);
-  },
-
-  breathCooldown() {
-    return Math.max(1, Math.round(DB(this).cooldown ?? 12));
-  },
-
   /** 吸えないなら、その理由（吸えるなら null）。限界・香り・拘束では、吸える（効き目が違うだけ） */
   breathBlocked() {
-    if (!this.breathKnown()) return 'まだ「深呼吸」を覚えていない（拠点の「勇者のウェブ」で開く）';
+    if (!this.breathKnown()) return '深呼吸を失っている';
     if (!this.exp?.hero || this.exp.base) return '今は使えない';
     if (this.defeated || this.exp.defeatSeq) return '今は使えない';
     if (this.climax?.isClimax?.()) return '果てている最中は、息を整えられない';
@@ -71,11 +62,9 @@ export const breathMethods = {
     } else {
       const sealed = this.heroSealed?.() ?? 0;
       if (sealed) return `${this.save.currentRun.heroSeal.label}で、スキルが使えない（あと ${sealed} ターン）`;
-      const wait = this.breathWait();
-      if (wait > 0) return `深呼吸は、あと ${wait} ターンで使える`;
       if (this.breathMode() === 'calm' && this.hs.mp >= this.hs.maxMp) return '我慢は満タン';
     }
-    return null;
+    return this.manaBlocked('deepBreath');
   },
 
   /**
@@ -85,10 +74,8 @@ export const breathMethods = {
   heroBreath() {
     const why = this.breathBlocked();
     if (why) return why;
-    const run = this.save.currentRun;
     const mode = this.breathMode();
-    run.skillCd ??= {};
-    run.skillCd.deepBreath = this.breathCooldown();
+    this.spendMana('deepBreath');
     if (this.bound) this.bound.breathUsed = true;   // 拘束 1 回につき 1 度（拘束のあいだは、ターンが進まないので）
     const hero = this.exp.hero;
     const hb = this.body(hero);

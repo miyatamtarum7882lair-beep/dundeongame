@@ -133,7 +133,7 @@ export const BO_TREE = {
     { name: '包容', desc: 'おっぱい枕で吸う量 +30%', effects: [flag('bo.pillow')] },
     { name: 'お姉さんの余裕', desc: '叩かれても甘えが下がらない。叩いた手をなでて、甘え +3', effects: [flag('bo.calm'), mul('drain', 1.1)] },
     { name: '寝顔を見守る', desc: '眠っているあいだ、まわりのこすり合わせ・冒険者の吸われ方がもっと速い', effects: [flag('bo.all')] },
-    { name: '母性', desc: '主人公の HP が半分以下だと、吸う量 ×1.3（弱っている子ほど、甘やかす）', effects: [flag('bo.mother'), mul('climaxDrain', 1.25)] },
+    { name: '母性', desc: '主人公のレベルが上限の半分以下だと、吸う量 ×1.3（弱っている子ほど、甘やかす）', effects: [flag('bo.mother'), mul('climaxDrain', 1.25)] },
     { name: '寝かしつけ', desc: '行動が賢くなる：まず子守唄、うとうとしたら抱きしめに来る', effects: [flag('bo.ai'), mul('drain', 1.15)] }
   ],
   tease: [
@@ -250,7 +250,7 @@ export const TB_TREE = {
     { name: 'やさしい手当て', desc: '太もも枕で、刻みのたまり ×2', effects: [flag('tb.pillow')] },
     { name: 'おっとり', desc: '叩かれても怒らず、太ももがふれて、刻み +1', effects: [flag('tb.calm'), mul('drain', 1.1)] },
     { name: 'むちむち', desc: 'むちもも挟みの刻み +1', effects: [flag('tb.squeeze')] },
-    { name: 'やさしさ', desc: '主人公の HP が半分以下だと、刻みが 1 つ多くたまる（弱っている子に、やさしく）', effects: [flag('tb.kind'), mul('climaxDrain', 1.25)] },
+    { name: 'やさしさ', desc: '主人公のレベルが上限の半分以下だと、刻みが 1 つ多くたまる（弱っている子に、やさしく）', effects: [flag('tb.kind'), mul('climaxDrain', 1.25)] },
     { name: 'そばにいるね', desc: '行動が賢くなる：主人公のそばを離れず、刻みがたまったら挟みに来る', effects: [flag('tb.ai'), mul('drain', 1.15)] }
   ],
   tease: [

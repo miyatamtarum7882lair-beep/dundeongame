@@ -68,17 +68,19 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const t = setup([]);
   const p = t.exp.freeNear(t.hero.tx, t.hero.ty);
   const e = t.exp.spawnEnemy('soleImp', p.x, p.y, 30);
-  const s0 = t.c.spills().length;
+  // 同じマスの雫はまとまるので、床の場所の数ではなく元の個数を比べる。
+  const total = () => t.c.spills().reduce((n, s) => n + (s.count ?? 1), 0);
+  const s0 = total();
   withRandom(0, () => t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial }));
   assert.ok(e.spillRepeat?.skillId === 'bhDrop', '次の番も、続けて使うつもり');
   const acts = [{ id: 'move', weight: 5 }, { id: 'bhDrop', skillId: 'bhDrop', weight: 1 }, { id: 'kissPeck', skillId: 'kissPeck', weight: 3 }];
   t.c.spillChainWeights(e, acts);
   assert.ok(acts[1].weight > 0 && acts[0].weight === 0 && acts[2].weight === 0, 'その技だけを選ぶ');
   assert.equal(e.spillRepeat, null, '1 回きり');
-  const mid = t.c.spills().length;
+  const mid = total();
   withRandom(0, () => t.c.spillSkillDone(e, { skillId: 'bhDrop', attr: 'hip', spillSerial0: t.c.spillSerial }));
   assert.equal(t.c.spillChainNow(), 2, 'こぼれ連鎖 ×2');
-  assert.ok(t.c.spills().length - mid > mid - s0, `連鎖すると、多くこぼれる（${mid - s0} → ${t.c.spills().length - mid}）`);
+  assert.ok(total() - mid > mid - s0, `連鎖すると、多くこぼれる（${mid - s0} → ${total() - mid}）`);
 }
 
 // ---- こぼれ技以外のこぼれは、減った ----
@@ -86,12 +88,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const t = setup([]);
   const p = t.exp.freeNear(t.hero.tx, t.hero.ty);
   const e = t.exp.spawnEnemy('kissDevil', p.x, p.y, 30);
+  // 両方とも同じ 400 分位で比べ、確率の大小が乱数で逆転しないようにする。
   let n = 0;
-  for (let i = 0; i < 400; i++) if (t.c.spillOtherOk('strike')) n += 1;
+  for (let i = 0; i < 400; i++) if (withRandom((i + 0.5) / 400, () => t.c.spillOtherOk('strike'))) n += 1;
   assert.ok(n < 400 * 0.6, `ほかの子の技でのこぼれは、確率で（${n}/400）`);
   // 2026-12-06（2 回目）：遠距離攻撃でのこぼれは、さらに少なく
   let r = 0;
-  for (let i = 0; i < 400; i++) if (t.c.spillOtherOk('ranged')) r += 1;
+  for (let i = 0; i < 400; i++) if (withRandom((i + 0.5) / 400, () => t.c.spillOtherOk('ranged'))) r += 1;
   assert.ok(r < n && r < 400 * 0.3, `遠距離攻撃でのこぼれは、もっと少なく（${r}/400）`);
   void e;
 }

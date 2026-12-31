@@ -102,22 +102,18 @@ for (const stageId of ['dungeon', 'meadow', 'district', 'mansion', 'brothel', 'e
 
 // 拠点の表示と、入ったときのレベルは同じ。開始レベルは勇者の力の解放だけで決まり（デバッグで上書きしない）、上限は Lv9999
 {
-  const { heroStartLevel, heroDreamLevel } = await import('../src/battle/heroBonus.js');
+  const { heroStartLevel } = await import('../src/battle/heroBonus.js');
   const { freshDreamHero } = await import('../src/core/storage.js');
   const save = createDefaultSave();
-  save.persistent.baseUpgrades.heroPower = 3;
-  assert.equal(heroStartLevel(save.persistent, B), B.heroDream.startLevel + 3 * B.heroDream.levelPerUnlock);
+  assert.equal(heroStartLevel(save.persistent, B), B.battle.heroLevelMax);
   assert.equal(freshDreamHero(save).level, heroStartLevel(save.persistent, B), '入ったときのレベル ＝ 拠点の表示');
   save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), startLevel: 5000 };
   assert.equal(freshDreamHero(save).level, heroStartLevel(save.persistent, B), '前のセーブに残ったデバッグの開始レベルは、効かない');
-  save.persistent.baseUpgrades.heroPower = BASE_UPGRADES.heroPower.max;
-  assert.equal(heroDreamLevel(save.persistent, B), 9999, '最大まで上げると Lv9999');
+  assert.equal(BASE_UPGRADES.heroPower, undefined);
   assert.equal(B.battle.heroLevelMax, 9999);
   // 勇者の力の解放の説明：いま → 次（最大まで上げたら）
   const { upgradeDesc } = await import('../src/data/shopCatalog.js');
-  const d = upgradeDesc(BASE_UPGRADES.heroPower, 3, B);
-  assert.ok(d.includes('Lv1300') && d.includes('Lv1400'), d);
-  assert.ok(upgradeDesc(BASE_UPGRADES.heroPower, BASE_UPGRADES.heroPower.max, B).includes('Lv9999（最大）'));
+  assert.match(upgradeDesc(BASE_UPGRADES.maxMana, 0, B), /最大魔力/);
   assert.equal(upgradeDesc(BASE_UPGRADES.maxMp, 0, B), BASE_UPGRADES.maxMp.desc, 'ふつうの説明はそのまま');
 }
 
@@ -129,7 +125,7 @@ console.log('stairs / new base upgrades / fast forward: ok');
   const save = createDefaultSave();
   const same = save;
   save.persistent.rp = 999;
-  save.persistent.baseUpgrades.heroPower = 40;
+  save.persistent.baseUpgrades.maxMana = 20;
   save.persistent.enemyPerks = { kitten: { raceLevel: 50 } };
   save.persistent.weak = { bust: 14 };
   save.persistent.stageClears = { dungeon: 2 };
@@ -142,7 +138,7 @@ console.log('stairs / new base upgrades / fast forward: ok');
   assert.ok(done.length > 0);
   assert.equal(save, same, '同じ save のまま（画面じゅうが持っている）');
   assert.equal(save.persistent.rp ?? 0, 0, '雪辱ポイント');
-  assert.equal(save.persistent.baseUpgrades.heroPower ?? 0, 0, '拠点の強化');
+  assert.equal(save.persistent.baseUpgrades.maxMana, createDefaultSave().persistent.baseUpgrades.maxMana, '全開放に戻る');
   assert.deepEqual(save.persistent.enemyPerks ?? {}, {}, '種族レベル・育った能力');
   assert.deepEqual(save.persistent.weak ?? {}, {}, '永続デバフ（◯◯に弱い）');
   assert.deepEqual(save.persistent.stageClears ?? {}, {}, 'クリア記録');

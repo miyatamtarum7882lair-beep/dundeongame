@@ -8,15 +8,12 @@
 //     次の番、届けば、レベルのかわりに、ほかの能力だけを、ぜんぶ床にこぼさせる。何も残っていなければ「もう、何もないね♡」（強いデバフ）
 import { chebyshev } from '../dungeon/gridMath.js';
 import { lineageOf } from '../data/lineages.js';
-import { ATTRS } from '../data/enemies.js';
-import { trainLv, setTrainLv, TRAIN_PARTS, trainAtkMul } from './heroTrain.js';
-import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
+import { ATTRS, RESIST_PARTS } from '../data/enemies.js';
+import { heroStars } from './heroWeb.js';
 import { pick as pickOne } from '../core/util.js';
 import { ownedHeroNodes } from './spill/common.js';
 
-const KIND_NAME = { rp: '雪辱ポイント', mpMax: '我慢の最大値', guard: '抵抗', resist: '耐性', skill: 'スキル', node: '勇者のウェブ', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', def: '防御力', escape: '振りほどく力' };
-// 鍛錬で上げた能力（2026-12-12：吸える能力に足した。段で持つ。battle/heroTrain.js）
-export const TRAIN_KINDS = ['atk', 'critRate', 'critMul', 'def', 'escape'];
+const KIND_NAME = { mana: '魔力', resist: '耐性', skill: 'スキル', node: '勇者のウェブ' };
 const H = (c) => c.B.harvest;
 // 女の子のひとこと（どの子が言ってもよい形）
 const HARVEST_LINES = ['レベルだけじゃ、もったいないでしょ？ ……ほかのも、ぜんぶもらうね♡', 'レベルのついでに、こっちも♡ ……いいよね？', '経験値だけじゃ足りないの。……あなたの力も、ちょうだい', 'ほら、ほかにも残ってる。……ぜーんぶ、わたしのもの♡'];
@@ -31,13 +28,10 @@ export const harvestMethods = {
   /** 主人公の、まだ吸える能力の量（kind・attr ごと） */
   harvestHave(kind, attr = null) {
     const p = this.p;
-    if (kind === 'rp') return p.rp ?? 0;
-    if (kind === 'mpMax') return trainLv(p, 'maxMp');
-    if (kind === 'guard') return trainLv(p, `guard.${attr}`);
+    if (kind === 'mana') return this.hs.mana;
     if (kind === 'resist') return Math.max(0, p.resistances?.[attr] ?? 0);
-    if (kind === 'skill') return Object.entries(this.save.currentRun.runSkills ?? {}).filter(([id, lv]) => lv > (RUN_SKILLS_BY_ID[id]?.weapon ? 1 : 0) && RUN_SKILLS_BY_ID[id]?.active).length;
+    if (kind === 'skill') return heroStars(this.save.currentRun).length;
     if (kind === 'node') return ownedHeroNodes(p).length;
-    if (TRAIN_KINDS.includes(kind)) return trainLv(p, kind);
     return 0;
   },
 
@@ -52,10 +46,8 @@ export const harvestMethods = {
       const have = this.harvestHave(kind, attr);
       if (have > 0) out.push({ kind, attr, have, size: have / (N[kind] ?? 1) });
     };
-    add('rp');
-    add('mpMax');
-    for (const a of TRAIN_PARTS) { add('guard', a); add('resist', a); }
-    for (const k of TRAIN_KINDS) add(k);
+    add('mana');
+    for (const a of RESIST_PARTS) add('resist', a);
     add('skill');
     add('node');
     return out.sort((a, b) => b.size - a.size);
@@ -63,12 +55,12 @@ export const harvestMethods = {
 
   /** その子が、最後のドレインで好んで吸う能力（系統ごと） */
   harvestTasteOf(u) {
-    return H(this)?.taste?.[lineageOf(u?.speciesId)] ?? 'mpMax';
+    return H(this)?.taste?.[lineageOf(u?.speciesId)] ?? 'mana';
   },
 
   /** 能力の名前（「胸の耐性」など） */
   harvestLabel(kind, attr) {
-    if ((kind === 'guard' || kind === 'resist') && attr) return `${ATTRS[attr]?.label ?? attr}${kind === 'guard' ? 'への抵抗' : 'の耐性'}`;
+    if (kind === 'resist' && attr) return `${ATTRS[attr]?.label ?? attr}の耐性`;
     return KIND_NAME[kind] ?? kind;
   },
 
@@ -90,7 +82,7 @@ export const harvestMethods = {
 
   /**
    * 拘束のドレインパルスごとに、経験値といっしょに、耐性とスキルウェブも吸う（2026-12-11。数値は balance.harvest.pulse）
-   *   耐性：その子が責めている部位の耐性。残っていなければ、その部位への抵抗（鍛錬）。1 回ごとに少しずつ
+   *   耐性：その子が責めている部位に残る耐性を少しずつ吸う。
    *   スキルウェブ：1 回ごとに糸が少しずつほどけ（その子へ流れる光）、溜まりきると、ノードを 1 つ吸い出す（1 回の拘束で webMax まで）
    *   binderPulse（combatBindPulse.js）の、小さな追加の吸収ではない 1 回から
    */
@@ -104,18 +96,8 @@ export const harvestMethods = {
     if (b.resistAcc >= 1) {
       const n = Math.floor(b.resistAcc);
       b.resistAcc -= n;
-      let kind = 'resist';
-      let have = this.harvestHave('resist', b.attr);
-      if (have <= 0) { kind = 'guard'; have = this.harvestHave('guard', b.attr); }
-      const amt = Math.min(have, n * (kind === 'guard' ? PD.guardPerStep ?? 1 : PD.resistPerStep ?? 1));
-      if (amt > 0) this.harvestTake(u, kind, b.attr, amt, { quiet: true, delay: 0.15 });
-      // 2026-12-12：鍛えた能力も、拘束のたびに少しずつ（攻撃力・会心・振りほどく力。残っている多いものから）
-      b.trainAcc = (b.trainAcc ?? 0) + (PD.trainPerPulse ?? 0);
-      if (b.trainAcc >= 1) {
-        b.trainAcc -= 1;
-        const k = [...TRAIN_KINDS].sort((x, y) => this.harvestHave(y) - this.harvestHave(x))[0];
-        if (k && this.harvestHave(k) > 0) this.harvestTake(u, k, null, 1, { quiet: true, delay: 0.3 });
-      }
+      const amt = Math.min(this.harvestHave('resist', b.attr), n * PD.resistPerStep);
+      if (amt > 0) this.harvestTake(u, 'resist', b.attr, amt, { quiet: true, delay: 0.15 });
     }
     // スキルウェブ
     bound.pulseWebTaken ??= 0;
@@ -143,10 +125,11 @@ export const harvestMethods = {
   harvestTake(u, kind, attr, amt, { quiet = false, delay = 0.25, tail, fx = true, fixed = false } = {}) {   // tail：しっぽで吸う型（combatWeakness.lossPopup。2026-12-12）・fx：false なら、搾る演出・数字は出さない（まとめて見せるとき）
     const p = this.p;
     if (!(amt > 0)) return 0;
-    const T = this.B.heroTrain ?? {};
-    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt, { delay, by: u }); }
-    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1), { delay, by: u }); }
-    else if (kind === 'guard') { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr, delay, by: u }); }
+    if (kind === 'mana') {
+      amt = this.loseMana(amt);
+      if (!amt) return 0;
+      this.ledgerStat?.('魔力', amt, '', u);
+    }
     else if (kind === 'resist') {
       // 2026-12-13：搾る量を、大・中・小のくじで（演出も大・中・小）。見せる値は HUD と同じ（防具・技能の分も入れた耐性）
       const tier = fx && !fixed && u?.kind === 'enemy' ? this.squeezeTier() : null;   // fixed：量が決まっている（まとめてどっぴゅん♡ など）
@@ -158,23 +141,15 @@ export const harvestMethods = {
       if (!(amt > 0)) return 0;
       this.lossPopup?.('resist', amt, { attr, delay, by: u, tail, fx, tier: tier?.id, shownBefore: shown0 });
     }
-    else if (TRAIN_KINDS.includes(kind)) {
-      const tier = fx && !fixed && kind === 'atk' && u?.kind === 'enemy' ? this.squeezeTier() : null;   // 攻撃力も、大・中・小（2026-12-13）
-      if (tier) amt = Math.max(1, Math.round(amt * tier.mul));
-      amt = Math.min(amt, trainLv(p, kind));
-      if (!(amt > 0)) return 0;
-      const m0 = trainAtkMul(p, this.B);
-      setTrainLv(p, kind, trainLv(p, kind) - amt);
-      this.lossPopup?.(kind, amt, { delay, by: u, fx, atkBefore: m0, atkAfter: trainAtkMul(p, this.B), tier: tier?.id });
-    } else return 0;
+    else return 0;
     // 吸った子が育つ（こぼれた能力を拾ったときと同じ考え）
-    const R = this.B.girls.soleImp.spill.stat?.[kind === 'resist' || TRAIN_KINDS.includes(kind) ? 'guard' : kind] ?? {};
+    const R = this.B.girls.soleImp.spill.stat?.[kind] ?? {};
     this.gainDrainExperience?.(u, this.B.rpDrain.expPerLevel * Math.min(R.expMax ?? 4, amt / (R.expPer ?? 20)), { fromHero: false });
     const hero = this.exp.hero;
     const hb = this.body(hero);
     if (u && this.exp.units.includes(u)) this.harvestAbsorbFx(u, kind, attr, quiet);   // 2026-12-11：吸った子の側（受け取って、強くなる）
     if (u && this.exp.units.includes(u)) this.fx({ type: 'flow', delay: 0.3, from: { x: hb.x, y: hb.y - 20 }, to: { x: this.body(u).x, y: this.head(u).y + 20 }, shapes: ['star', 'heart', 'dot'], colors: ['#d6dcef', '#c9a0ff', this.theme(u).main], count: 18, size: [4, 9], life: 0.8, spread: 24, glow: true });
-    if (!quiet) this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}${kind === 'guard' || TRAIN_KINDS.includes(kind) ? ' 段' : ''}。戻らない）` });
+    if (!quiet && kind !== 'mana') this.emit('log', 'girlNote', { text: `${u?.name ?? '女の子'}に、${this.harvestLabel(kind, attr)}を吸われた（-${amt}。戻らない）` });
     this.emit('persist');
     return amt;
   },
@@ -193,9 +168,9 @@ export const harvestMethods = {
     const last = this.save.currentRun.spiteLast;   // 最後のひとつ（2026-11-30。combatSpite.js）：みんな、それを狙う
     if (last && this.harvestHave(last.kind, last.attr) > 0) return { kind: last.kind, attr: last.attr };
     const kind = this.harvestTasteOf(u);
-    const attr = kind === 'guard' || kind === 'resist' ? this.attrOf?.(u.speciesId) ?? 'mouth' : null;
+    const attr = kind === 'resist' ? this.attrOf?.(u.speciesId) ?? 'mouth' : null;
     if (this.harvestHave(kind, attr) > 0) return { kind, attr };
-    const top = this.harvestInspect().find((x) => ['rp', 'mpMax', 'guard', 'resist', ...TRAIN_KINDS].includes(x.kind));
+    const top = this.harvestInspect().find((x) => ['mana', 'resist'].includes(x.kind));
     return top ? { kind: top.kind, attr: top.attr } : null;
   },
 
@@ -329,7 +304,7 @@ export const harvestMethods = {
     this.emit('se', { id: 'spillDrop', gain: 1, params: { n: 4, amt: 1, huge: true } });
     // 狙う順：身体検査で見つけたもの → 残りの多い順
     const run = this.save.currentRun;
-    const list = this.harvestInspect().filter((x) => ['rp', 'mpMax', 'guard', 'resist'].includes(x.kind));
+    const list = this.harvestInspect().filter((x) => ['mana', 'resist'].includes(x.kind));
     const first = run.inspect && list.find((x) => x.kind === run.inspect.kind && x.attr === run.inspect.attr);
     const order = first ? [first, ...list.filter((x) => x !== first)] : list;
     let made = 0;

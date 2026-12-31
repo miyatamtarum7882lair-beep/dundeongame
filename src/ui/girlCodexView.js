@@ -1,4 +1,6 @@
 // File: src/ui/girlCodexView.js
+import { expText } from './expText.js';
+import { manaSkillNote } from '../data/manaSkills.js';
 // 拠点の立ち姿から開く、その子の図鑑ページ（チャームポイントを設定したあと）。
 // 2026-12-15：スクロールを減らす 3 段組み。左：絵と性格／真ん中：スキルウェブ（残りの高さいっぱい）／右：記録・組み合わせ・技
 //   入りきらないときだけ、その段の中でスクロールする（ページ全体は動かさない）。一枚絵が無い子は、ドット絵で
@@ -121,7 +123,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
   }
   const row = rowGrid(rec, { fontSize: 12, labelMin: 120 });
   const drained = Math.round(p.drainedBy?.[id] ?? 0);
-  row('あなたから吸った経験値', drained ? drained.toLocaleString() : 'まだ吸われていない', drained ? '#d7b5ff' : '#fff0f7');
+  row('あなたから吸った経験値', drained ? expText(drained) : 'まだ吸われていない', drained ? '#d7b5ff' : '#fff0f7');
   const score = getMarkScore(p, id);
   row('カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)] ?? ''}）`, th.main);
   const wk = weakTo(p, id);
@@ -190,7 +192,7 @@ export function openGirlCodex({ save, B, id, loadPortrait, onRecharm, onClose, o
     const locked = kind === 'ウェブ' && !learned.has(sid);
     listS.append(el('span', kind, { color: '#bba' }));
     listS.append(el('span', DEFEAT_SKILLS[sid]?.name ?? sid, { fontWeight: 'bold', color: locked ? '#8a7a92' : '#fff' }));
-    const st = [locked ? 'まだ覚えていない' : kind === 'ウェブ' ? '覚えた' : '', lost ? `この技で ${lost} 回負けた` : ''].filter(Boolean).join('・');
+    const st = [manaSkillNote(sid), locked ? 'まだ覚えていない' : kind === 'ウェブ' ? '覚えた' : '', lost ? `この技で ${lost} 回負けた` : ''].filter(Boolean).join('・');
     if (st) listS.append(el('span', ''), el('span', st, { color: lost ? PINK : '#cbbbd0', fontSize: '11px', marginTop: '-2px', marginBottom: '2px' }));
   }
   sk.append(listS);

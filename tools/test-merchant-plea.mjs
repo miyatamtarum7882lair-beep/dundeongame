@@ -46,13 +46,16 @@ for (const off of [(s) => { s.exploration.units = []; }, (s) => { s.combat.bound
   assert.deepEqual([s.said, s.anim], [[], []]);
 }
 { // 買えるものがあるか
-  const e = { run: { gold: 0 }, price: (base) => base * 2, canBuyAny: Economy.prototype.canBuyAny };
-  let slots = [{ kind: 'heal', base: 30 }, { kind: 'item', base: 10 }];
+  const e = { run: { gold: 0 }, price: (base) => base * 2, itemFull: Economy.prototype.itemFull, canBuyAny: Economy.prototype.canBuyAny };
+  let slots = [{ kind: 'heal', base: 30 }, { kind: 'item', id: 'manaVial', base: 10 }];
   let restore = { used: false, n: 0, price: 5 };
   e.merchantStock = () => slots; e.restoreInfo = () => restore;
   assert.equal(e.canBuyAny(), false);
   e.run.gold = e.price(10);
   assert.equal(e.canBuyAny(), true);
+  e.run.honeyTaken = true;
+  slots = [{ kind: 'item', id: 'levelHoney', base: 10 }];
+  assert.equal(e.canBuyAny(), false, '蜜は使用後にもう 1 個買えない');
   slots = [{ kind: 'item', base: 10, sold: true }];
   assert.equal(e.canBuyAny(), false, '売り切れは数えない');
   restore = { used: false, n: 3, price: 5 };

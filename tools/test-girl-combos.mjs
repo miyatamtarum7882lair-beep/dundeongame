@@ -3,7 +3,7 @@
 //   交代搾り・嫉妬・相方を連れてくる（ステージをまたぐ）・組の動き方・「♥組」の札
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_COMBOS, GIRL_PAIRS, GIRL_TRIOS } from '../src/data/girlCombos.js';
 import { COMBOS, uniqueComboOf } from '../src/data/comboSkills.js';
@@ -18,7 +18,7 @@ import { earClimaxLines, EAR_CLIMAX_LINES } from '../src/data/earClimaxLines.js'
 import { treeState } from '../src/battle/skillTree.js';
 
 function setup(stageId = 'district') {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = stageId;
   Object.assign(save.currentRun.hero, { level: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
@@ -298,7 +298,7 @@ const spawnAt = (t, id, dx, dy) => t.exp.spawnEnemy(id, t.hero.tx + dx, t.hero.t
 
 // ---- 永続デバフの欄：その組の癖 ----
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   p.debuffs.comboMarks = { bustPrison: 2 };
   const rows = collectDebuffs(p, B).filter((r) => r.comboId);
   assert.equal(rows.length, 1);

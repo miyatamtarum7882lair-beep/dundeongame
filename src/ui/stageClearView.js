@@ -30,7 +30,6 @@ export function openStageClearView(o) {
     '@keyframes scTitle { 0% { transform: scale(2.4); opacity: 0; letter-spacing: .6em; filter: blur(8px) } 55% { transform: scale(.94); opacity: 1; filter: blur(0) } 100% { transform: scale(1); letter-spacing: .18em } }',
     '@keyframes scBeat { 0%, 100% { transform: scale(1) } 12% { transform: scale(1.06) } 24% { transform: scale(.99) } 36% { transform: scale(1.03) } }',
     '@keyframes scRow { from { transform: translateX(-24px); opacity: 0 } to { transform: none; opacity: 1 } }',
-    '@keyframes scBlink { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }'
   ].join('\n');
   root.append(style);
   // 光の輪（ハートの形に広がる）
@@ -63,17 +62,17 @@ export function openStageClearView(o) {
   });
   o.rows.forEach((r, i) => {
     const row = el('div', '', { display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '17px', opacity: '0', animation: `scRow .45s ease-out ${1.4 + i * 0.28}s both` });
-    row.append(el('span', `♡ ${r.label}`, { color: '#ffd6ec' }), el('span', r.value, { fontWeight: 'bold', color: GOLD }));
+    row.append(el('span', `♡ ${r.label}`, { color: '#ffd6ec' }), el('span', r.value, { whiteSpace: 'pre-line', textAlign: 'right', fontWeight: 'bold', color: r.label === '雪辱ポイント' ? '#9fe3ff' : GOLD }));
     list.append(row);
   });
   panel.append(list);
   if (o.unlock) {
-    panel.append(el('div', `★ ${o.unlock}`, {
+    panel.append(el('div', o.unlock, {
       marginTop: '14px', fontSize: '18px', fontWeight: 'bold', color: GOLD, textShadow: `0 0 10px ${GOLD}`, opacity: '0',
       animation: `scRow .5s ease-out ${1.6 + o.rows.length * 0.28}s both`
     }));
   }
-  const hint = el('div', 'クリックで、夢の入り口（拠点）へ', { marginTop: '20px', fontSize: '14px', color: '#ffd6ec', animation: 'scBlink 1.6s ease-in-out infinite', opacity: '0' });
+  const hint = el('div', 'クリックで、夢の入り口（拠点）へ', { marginTop: '20px', fontSize: '14px', color: '#ffd6ec', opacity: '1' });
   panel.append(hint);
   root.append(panel);
   document.body.append(root);

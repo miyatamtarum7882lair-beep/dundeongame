@@ -5,7 +5,7 @@
 //   限界のとき（1 回の行動で 2 ターン進む）でも、光ったばかりの床は、もう 1 回動けてから弾ける
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { DECO, TILE } from '../src/dungeon/tiles.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
@@ -22,7 +22,7 @@ const K = (id) => LAGOON_GIRL_CFG[id].kit;
 
 /** 平らな広い所（柱・段・橋・置き物・大広間の待ち伏せ halls なし。halls が残っていると、押された先で我慢が戻る・だれかが来る） */
 function setup({ w = 61 } = {}) {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'dungeon';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
@@ -188,7 +188,7 @@ for (const id of LAGOON_IDS) {
   const nodes = BRANCH_IDS.flatMap((b) => SKILL_TREES[id][b]), base = B.girls[id], get = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
   const effs = nodes.flatMap((n) => (n.effects ?? []).filter((x) => x.kind === 'cfg' && x.path.startsWith('kit.')).map((x) => ({ n, x })));
   assert.ok(effs.length >= 2, `${id}：しくみの数値のノードがある`);
-  const p = createDefaultSave().persistent, keep = SKILL_TREES[id];
+  const p = createBasicHeroSave().persistent, keep = SKILL_TREES[id];
   for (const { n, x } of effs) {
     assert.equal(typeof get(base, x.path), 'number', `${id}「${n.name}」：${x.path} という数値は無い（書きまちがい）`);
     SKILL_TREES[id] = { ...keep, charm: [n], cruel: [], tease: [], laps: {} };

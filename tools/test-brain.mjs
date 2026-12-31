@@ -2,13 +2,13 @@
 // 2026-12-02：女の子の AI（battle/combatBrain.js・data/girlBrains.js）と、行動の競合の直し
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { GIRL_BRAINS, BRAIN_ROLES, brainOf } from '../src/data/girlBrains.js';
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'district';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1000, maxMp: 1000 });
   const exp = new Exploration(B, save);

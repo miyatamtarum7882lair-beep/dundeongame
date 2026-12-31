@@ -1,7 +1,7 @@
 // 新しい行動予告（battle/combatIntents.js）：突進の通り道・範囲技・挟み撃ち・溜め・仲間を呼ぶ・おめかし・ポーチ・逃げる・かばう
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
 import { STYLE_OF } from '../src/data/enemyStyles.js';
@@ -12,7 +12,7 @@ STYLE_OF.kissDevil = 'cling';
 STYLE_OF.thiefChan = 'pack';
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };

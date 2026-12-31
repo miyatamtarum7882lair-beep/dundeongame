@@ -26,6 +26,7 @@ window.addEventListener('resize', () => firstTipsView.fit());   // docks.js が�
 // ---- できたこと（回数）。設定の「もう一度出す」（seen を新しくする）で、数え直す ----
 let count = null, counted = null, last = null;
 const blank = () => ({ steps: 0, attacks: 0, skills: 0, climaxes: 0, floorsDown: 0, webOpened: false });
+combat.on('manaSpent', () => { if (count && !exploration.base) count.skills += 1; });
 exploration.on('unitStep', (u) => { if (count && u === exploration.hero && !exploration.base) count.steps += 1; });
 
 /** 前のコマと比べて、できたことを数える */
@@ -33,12 +34,11 @@ function tally() {
   if (counted !== store().seen) { counted = store().seen; count = blank(); last = null; }
   const run = save.currentRun;
   const now = {
-    seed: run.seed, floor: run.floor, attackTurn: run.lastHeroAttackTurn ?? null, cd: Object.values(run.skillCd ?? {}).reduce((a, b) => a + b, 0),
+    seed: run.seed, floor: run.floor, attackTurn: run.lastHeroAttackTurn ?? null,
     climax: save.persistent.stats.climaxCount
   };
   if (last && last.seed === now.seed) {
     if (now.attackTurn !== null && now.attackTurn !== last.attackTurn) count.attacks += 1;
-    if (now.cd > last.cd) count.skills += 1;
     if (now.floor > last.floor) count.floorsDown += 1;
     if (now.climax > last.climax) count.climaxes += 1;
   }

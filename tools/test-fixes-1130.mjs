@@ -92,8 +92,8 @@ function setup() {
   const t = setup();
   const fx = [];
   t.c.on('fx', (x) => fx.push(x));
-  for (const k of ['maxMp', 'guard', 'resist', 'rp']) t.c.lossPopup(k, 10, { attr: 'mouth' });
-  assert.deepEqual(fx.filter((x) => x.type === 'damage').map((x) => x.style), ['maxMp', 'guard', 'resist', 'rp'], 'アイコンつきの数字');
+  for (const k of ['maxMp', 'guard', 'resist', 'maxMana']) t.c.lossPopup(k, 10, { attr: 'mouth' });
+  assert.deepEqual(fx.filter((x) => x.type === 'damage').map((x) => x.style), ['maxMp', 'guard', 'resist', 'maxMana'], 'アイコンつきの数字');
   const e = t.exp.spawnEnemy('kissDevil', t.hero.tx + 1, t.hero.ty, 30);
   fx.length = 0;
   const b = { skillId: 'kdHold', unit: e };

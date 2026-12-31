@@ -2,7 +2,7 @@
 // #15 ストッキングの魔法薬学の優等生（docs/academy/design.md 2-14）　胸・足　ウェブを搾る型
 //   看板「ストッキングでこす」：黒いストッキングの足先の袋に、ウェブのオーブが、するんと包まれる。
 //     彼女がストッキングの両はしを持って、ねじるように絞る（wringEvery ターンに 1 回。wringMax 回まで）。
-//     絞るたびに、オーブがストッキングの中でくびれて、細かい網目から、ノードがひとつ、にゅるっとこし出される（彼女のものに。祭壇で取り返せる）。
+//     絞るたびに、オーブがストッキングの中でくびれて、細かい網目から、ノードがひとつ、にゅるっとこし出される（彼女のものに。拠点で戻せる）。
 //     絞り終えたら、ストッキングをはきなおす。
 //   逃げ道：彼女から leaveR マスより離れると、ストッキングがほどけて、オーブが戻る。彼女を倒すと、ほどける
 //   ウェブのオーブを、ほかの子が押さえているとき（足の指・お尻の下）は、包めない
@@ -32,7 +32,7 @@ export const stockingMech = {
     this.emit('se', { id: 'stockingSlip', gain: 0.7 });
     if (why === 'away') { note(this, 'ストッキングが、ほどけた（オーブが戻る）', '#cfc4dc', { size: 15 }); log(this, `${st.name}から離れて、ストッキングがほどけた（こし出されたのは ${st.taken} つ）`); }
     if (why === 'killed') { note(this, 'ストッキングが、はらりとほどけた', '#cfc4dc', { size: 15 }); log(this, `${st.name}が倒れて、ストッキングはほどけた（こし出されたのは ${st.taken} つ）`); }
-    if (why === 'done') log(this, `${st.name}が、ストッキングをはきなおした（こし出されたのは ${st.taken} つ。祭壇で取り返せる）`);
+    if (why === 'done') log(this, `${st.name}が、ストッキングをはきなおした（こし出されたのは ${st.taken} つ。拠点で戻せる）`);
     if (why === 'empty') log(this, 'もう、こし出せるノードが無い');
   },
   methods: {
@@ -44,7 +44,7 @@ export const stockingMech = {
       let st = this.aca(KEY);
       if (st) return st.by === e.id ? st : null;   // ほかの子のストッキングに、もう包まれている
       if (orbHeld(this, 'web', KEY)) return null;   // ほかの子が、ウェブのオーブを押さえている
-      if (!ownedHeroNodes(this.p).length) { note(this, 'ストッキングが、空のオーブをなでる（こせるノードが無い）', '#cfc4dc', { size: 15 }); return null; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { note(this, 'ストッキングが、空のオーブをなでる（こせるノードが無い）', '#cfc4dc', { size: 15 }); return null; }
       st = this.acaStart(KEY, e, { taken: 0, max: C.wringMax ?? 3, wait: 0, every: Math.max(1, C.wringEvery ?? 2) });
       face(this, e, 'attack');
       hud(this, KEY, 'wrap', { color, taken: 0, max: st.max });
@@ -61,7 +61,7 @@ export const stockingMech = {
       if (!alive(this, e) || this.defeated) return false;
       const st = this.aca(KEY) ?? this.stockingStart(e);
       if (!st || st.by !== e.id) return false;
-      if (!ownedHeroNodes(this.p).length) { this.acaEnd(KEY, 'empty'); return false; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { this.acaEnd(KEY, 'empty'); return false; }
       this.emit('se', { id: 'stockingWring', gain: 0.95 });
       const ok = Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
       st.wait = 0;
@@ -72,7 +72,7 @@ export const stockingMech = {
         say(this, e, 'wring');
       }
       if (st.taken >= st.max) { this.later(1.1, () => { if (this.aca(KEY) === st) { say(this, e, 'done'); this.acaEnd(KEY, 'done'); } }); return ok; }
-      if (!ownedHeroNodes(this.p).length) { this.later(1.1, () => { if (this.aca(KEY) === st) this.acaEnd(KEY, 'empty'); }); return ok; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { this.later(1.1, () => { if (this.aca(KEY) === st) this.acaEnd(KEY, 'empty'); }); return ok; }
       this.emit('persist');
       return ok;
     }
@@ -102,7 +102,7 @@ export const stockingHonorKit = {
   weights(e, actions, dist) {
     const st = this.aca(KEY);
     const mine = st?.by === e.id;
-    const has = ownedHeroNodes(this.p).length > 0;
+    const has = ownedHeroNodes(this.p, this.save.currentRun).length > 0;
     const blocked = !st && orbHeld(this, 'web', KEY);
     for (const a of actions) {
       if (a.skillId === 'shWrap') a.weight = st || !has || blocked ? 0 : a.weight * (dist <= 3 ? 6 : 2);   // 包んでいなければ、まず包む

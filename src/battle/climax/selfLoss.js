@@ -96,7 +96,7 @@ export const selfLossMethods = {
       const hero = this.exp.hero;
       const hb = this.body(hero);
       if (!this.climaxMark?.(`堕ち度 ${lv}「${CORRUPTION.names[lv]}」`, '#c2006b')) this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 120, text: `堕ち度 ${lv}「${CORRUPTION.names[lv]}」……自分から、堕ちていく`, color: '#c2006b', size: 20, life: 2.2, rise: 6 });
-      this.emit('log', 'girlNote', { text: `堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった（自分から負けに向かったぶん。防御力が下がり、吸われる経験値・絶頂で減る HP が増える）` });
+      this.emit('log', 'girlNote', { text: `堕ち度が ${lv}「${CORRUPTION.names[lv]}」に上がった（自分から負けに向かったぶん。防御力が下がり、吸われる経験値が増える）` });
     }
     this.companionSawSelfLoss?.(kind, pts);
     this.emit('persist');

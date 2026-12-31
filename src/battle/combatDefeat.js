@@ -1,5 +1,6 @@
 // File: src/battle/combatDefeat.js
 // Combat のメソッド群：敗北（記録・吸い尽くし・敗北後の拘束演出・確定）。combat.js から Combat.prototype へ取り込む。
+import { earnRp } from './rewardPoints.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -29,14 +30,14 @@ export const defeatMethods = {
       raceId: d.raceId,
       name,
       skill: DEFEAT_SKILLS[d.skillId]?.name ?? SKILL_STAGES[d.skillId]?.name ?? d.skillId,
-      line: sceneLineFor(d.raceId, 'defeat'),
-      theme: themeOf(d.raceId),
+      line: d.raceId ? sceneLineFor(d.raceId, 'defeat') : null,
+      theme: d.raceId ? themeOf(d.raceId) : null,
       expLost: rs.expLost,
       climaxes: rs.climaxes,
       peakLevel: rs.peakLevel,
       level: this.hs.level,
       defeats: p.codex?.entries?.[d.raceId]?.defeats ?? 0,
-      weakTo: weakTo(p, d.raceId),   // その子への弱さ（負け癖の代わり）
+      weakTo: d.raceId ? weakTo(p, d.raceId) : 1,
       harvest: this.harvest ? { ...this.harvest } : null,
       rpGain: this.lastRpGain ?? 0,
       companions: this.defeatCompanionLosses(),   // さらわれた仲間（2026-12-04）
@@ -47,18 +48,43 @@ export const defeatMethods = {
     };
   },
 
-  // 経験値を、すべて吸い尽くされた（レベル1・経験値0）：強制敗北
+  // 敵が経験値を受け取らないまき散らしでも、最後の 1 点を見落とさない。
+  resolveExhaustion(enemy = null) {
+    if (!this.exhausted || this.defeated) return;
+    if (enemy && !this.exhaustedBy) this.exhaustedBy = enemy;
+    if (!this.climax.isClimax() && !this.bound?.giveUp) this.exhaustDefeat(this.exhaustedBy);
+  },
+
+  exhaustedAtFinish() {
+    if (this.defeated || this.bound?.defeatShow) return false;
+    // 手動であきらめたときだけ、最後の拍の後で残りもすべて渡す。
+    if (this.bound?.giveUp) this.loseMatchedExp(Number.MAX_SAFE_INTEGER, this.bound.binders[0]?.unit);
+    return this.hs.level <= 1 && this.hs.exp <= 0;
+  },
+
+  /** Lv1 で経験値が尽きたときだけ。絶頂中は最後の演出まで待つ。 */
   exhaustDefeat(enemy) {
-    if (this.defeated) return;
+    if (this.defeated || this.hs.level > 1 || this.hs.exp > 0) return;
+    const binders = this.climaxBinders();
+    // 味方の技や床にこぼした分で尽きることもある。無関係な敵には敗北を記録しない。
+    enemy ??= binders[0]?.unit ?? this.debuffFrom;
+    if (this.climax.isClimax()) {
+      this.exhausted = true;
+      this.exhaustedBy ??= enemy;
+      return;
+    }
     this.exhausted = false;
-    const binder = this.bound?.binders.find((b) => b.unit === enemy) ?? this.bound?.binders[0];
-    const def = ENEMIES_BY_ID[enemy.speciesId];
-    const skillId = binder?.skillId ?? def?.bindSkills?.[0] ?? def?.normalSkill;
+    this.exhaustedBy = null;
+    const binder = binders.find((b) => b.unit === enemy);
+    const skillOf = (u) => ENEMIES_BY_ID[u.speciesId]?.bindSkills?.[0] ?? ENEMIES_BY_ID[u.speciesId]?.normalSkill;
+    const skillId = enemy ? binder?.skillId ?? this.exhaustedSkill ?? skillOf(enemy) : null;
+    this.exhaustedSkill = null;
     this.defeated = {
-      raceId: enemy.speciesId, skillId, attr: binder?.attr ?? this.attrOf(enemy.speciesId), name: enemy.name, exhausted: true,
-      binders: (this.bound?.binders ?? []).map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr, skillId: b.skillId, name: b.unit.name }))
+      raceId: enemy?.speciesId ?? null, name: enemy?.name ?? null, skillId, exhausted: true,
+      attr: binder?.attr ?? this.solo?.attr ?? (enemy ? this.attrOf(enemy.speciesId) : null),
+      binders: binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr ?? this.solo?.attr, skillId: b.skillId ?? skillOf(b.unit), name: b.unit.name }))
     };
-    this.treeDefeatGain([enemy, ...this.defeated.binders.map((b) => b.unit)], 'exhausted');   // スキルツリー：吸い尽くした
+    this.treeDefeatGain([enemy, ...binders.map((b) => b.unit)], this.bound?.giveUp ? 'giveUp' : 'exhausted');
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const hy = this.head(hero).y;
@@ -67,46 +93,21 @@ export const defeatMethods = {
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'], count: 40, speed: [80, 260], size: [5, 11], life: 1.3, gravity: 60, glow: true });
     this.emit('se', { id: 'levelDown', gain: 1.2 });
     this.fallSting(1);
-    this.emit('log', 'expExhausted', { name: enemy.name });
-    this.later(0.5, () => { if (this.exp.units.includes(enemy)) this.speak(enemy, pickLine(['あれ……もう、なんにも残ってない♡ ぜーんぶ、わたしのものになっちゃったね', 'からっぽ♡ ……あなたの冒険、ぜんぶここに入ってるよ', 'ふふ、最後の一滴まで。……もう、何も出ないね♡'])); });
-    if (this.bound) {
-      this.climax.abort?.();
-      this.bound = null;
-      this.emit('bindFormation', { formation: null });
-      this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
-    }
-    this.emit('anim', { unit: hero, tag: 'down' });
-    this.emit('persist');
-  },
-
-  // 絶頂開始時のHPドレインで倒れたとき
-  defeatByClimax() {
-    const binders = this.climaxBinders();   // 拘束役、または技で果てたシーンの子
-    const soloAttr = this.solo?.attr;
-    const first = binders[0];
-    // 技の無いシーン（暴発など）で果てたときは、その子の拘束技（無ければ通常攻撃）で倒れたことにする
-    const skillOf = (b) => b.skillId ?? ENEMIES_BY_ID[b.unit.speciesId]?.bindSkills?.[0] ?? ENEMIES_BY_ID[b.unit.speciesId]?.normalSkill;
-    if (first && !this.defeated) {
-      this.defeated = {
-        raceId: first.unit.speciesId,
-        skillId: skillOf(first),
-        attr: first.attr ?? soloAttr,
-        name: first.unit.name,
-        binders: binders.map((b) => ({ unit: b.unit, raceId: b.unit.speciesId, attr: b.attr ?? soloAttr, skillId: skillOf(b), name: b.unit.name }))
-      };
-      const skillName = DEFEAT_SKILLS[this.defeated.skillId]?.name ?? this.defeated.skillId;
-      this.emit('log', 'heroDefeated', { name: first.unit.name, skill: skillName });
-      if (this.bound?.giveUp) this.treeDefeatGain(binders.map((b) => b.unit), 'giveUp');   // スキルツリー：あきらめさせた
-    }
-    this.emit('anim', { unit: this.exp.hero, tag: 'down' });
+    if (enemy) this.emit('log', 'expExhausted', { name: enemy.name });
+    else this.emit('log', 'girlNote', { text: '経験値が尽きた……（レベル1・経験値0）' });
+    if (enemy) this.later(0.5, () => { if (this.exp.units.includes(enemy)) this.speak(enemy, pickLine(['あれ……もう、なんにも残ってない♡ ぜーんぶ、わたしのものになっちゃったね', 'からっぽ♡ ……あなたの冒険、ぜんぶここに入ってるよ', 'ふふ、最後の一滴まで。……もう、何も出ないね♡'])); });
     if (this.solo) {
-      this.solo = null;   // その子のシーンの最中に、果てて倒れた
+      this.solo = null;
       this.emit('soloSceneEnd', { defeated: true });
     }
-    this.bound = null;
-    this.emit('bindFormation', { formation: null });
-    this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
-    this.emit('se', { id: 'bindRelease', tx: this.exp.hero.tx, ty: this.exp.hero.ty });
+    if (this.bound) {
+      this.bound = null;
+      this.emit('bindFormation', { formation: null });
+      this.emit('boundEnd', { escaped: false, defeated: true });
+      this.growthWins?.delete('bind');
+      this.emit('se', { id: 'bindRelease', tx: hero.tx, ty: hero.ty });
+    }
+    this.emit('anim', { unit: hero, tag: 'down' });
     this.emit('persist');
   },
 
@@ -145,12 +146,18 @@ export const defeatMethods = {
     // 拘束していた子がいれば：もう一度抱きすくめられ、絶頂が終わるまで吸われ続ける
     //   まわりにいたほかの子（拘束の技を持つ子）も、群がってきて拘束に加わる（拘束していた子がいなくても）
     const joiners = H.bindShow ? present.filter((u) => !binderUnits.includes(u) && u.decoyOf == null && !u.npcHold && ENEMIES_BY_ID[u.speciesId]?.bindSkills?.length) : [];
-    const showUnits = H.bindShow ? [...binderUnits, ...joiners].slice(0, B.bound.maxBinders) : [];
+    const showUnits = H.bindShow && d.raceId ? [...binderUnits, ...joiners].slice(0, B.bound.maxBinders) : [];
     // 暗転と、勝ち誇る声
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.45, mode: 'full', life: showUnits.length ? 2.4 : H.firstWaveSec + H.waves * H.waveGapSec + H.tailSec + 0.6, inSec: 0.4 });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 80, text: '敗北……', color: '#ff4fa3', size: 46, life: 2.2, rise: 10 });
     this.emit('se', { id: 'levelDown', gain: 1.2 });
     this.emit('se', { id: 'temptPrelude', delay: 0.3, gain: 0.8 });
+    if (!d.raceId) {
+      // 相手のいない敗北は結果に進み、架空の相手を図鑑や回想に残さない。
+      this.drainDefeatWeb(null);
+      this.later(H.tailSec, () => onDone?.());
+      return H.tailSec;
+    }
     const speaker = cause ?? present[0];
     if (speaker) this.later(0.6, () => this.speak(speaker, sceneLineFor(speaker.speciesId, 'defeat')));
     // 拘束していたほかの子たちも、順に勝ち誇る
@@ -159,6 +166,7 @@ export const defeatMethods = {
 
     if (showUnits.length) {
       this.later(H.bindShow.startDelaySec, () => this.startDefeatShow(showUnits, () => {
+        this.drainDefeatWeb(speaker);
         this.defeatMarks(d, present, culprits, cause);
         this.later(H.tailSec, () => onDone?.());
       }));
@@ -170,9 +178,10 @@ export const defeatMethods = {
     const total = B.battle.expDrainBase * H.expRate * (1 + H.perEnemy * Math.max(0, present.length - 1));
     for (let w = 0; w < waves; w++) {
       this.later(H.firstWaveSec + w * H.waveGapSec, () => {
+        this.drainDefeatWeb(present[w % present.length] ?? speaker, waves - w);
         const sc = this.stackedFallMul();   // 重なる堕落
         const res = loseHeroExp(hs, Math.round((total / waves) * sc), {
-          needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: 1, keepHp: true
+          needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: 1
         });
         res.units = res.lost / sc;
         harvest.expLost += res.lost;
@@ -255,7 +264,7 @@ export const defeatMethods = {
       joined.forEach((u, i) => this.later(1.0 + 0.6 * i, () => { if (this.exp.units.includes(u)) this.speak(u, sceneLineFor(u.speciesId, 'bind') ?? pickLine(['わたしも、まぜて♡', 'ずるい、わたしの分も残しておいて♡', 'みんなで、ぎゅー♡ ……もうほどけないね'])); }));
       this.exp.refresh?.();
     }
-    // 絶頂（HP は減らない）。ふだんより長く
+    // 絶頂。ふだんより長く
     this.climax.startForced(climaxDurationSec(this.save.currentRun.climaxCount ?? 0) * S.durationMul);
   },
 
@@ -282,6 +291,7 @@ export const defeatMethods = {
     const bound = this.bound;
     if (!bound?.defeatShow) return;
     const onEnd = bound.onShowEnd;
+    this.drainDefeatWeb(bound.binders[0]?.unit);
     this.bound = null;
     this.emit('bindFormation', { formation: null });
     this.emit('boundEnd', { escaped: false, defeated: true }); this.growthWins?.delete('bind');
@@ -303,7 +313,7 @@ export const defeatMethods = {
     {
       // 永続デバフ「◯◯に弱い」：とどめの部位（あきらめたなら、誘いにも）。回想にも並べる
       for (const ev of this.weaknessOnDefeat(d)) harvest.debuffs.push(`${WEAKNESSES[ev.id].label} ${round1(ev.before)}% → ${round1(ev.after)}%`);
-      // 雪辱ポイントで得た永続能力まで、吸われる
+      // ウェブのノードだけを奪う。周回で得た初期能力は残る
       for (let i = 0; i < (B.rpDrain.defeatCount ?? 0); i++) {
         const thief = (i === 0 ? cause : null) ?? present[i % Math.max(1, present.length)];
         const r = thief ? this.eco.drainBaseUpgrade(thief) : null;
@@ -336,16 +346,18 @@ export const defeatMethods = {
   },
 
   // 学習（カモ度・最後に負けた技）と、癖・耐性の悪化を記録する。ランのリセットは呼び出し側
-  finalizeDefeat() {
+  finalizeDefeat(cashOut = null) {
     const d = this.defeated;
     if (!d) return;
     const { B, p } = this;
     const run = this.save.currentRun;
+    // 演出を飛ばした場合にも、敗北の結果を同じにする。通常は最後の拍ですでに空。
+    this.drainDefeatWeb(this.exp.units.find((u) => u.kind === 'enemy' && u.speciesId === d.raceId));
 
     const present = this.exp.units
       .filter((u) => u.kind === 'enemy' && this.exp.map.isVisible(u.tx, u.ty))
       .map((u) => u.speciesId);
-    this.emit('learning', recordDefeat(p, {
+    if (d.raceId) this.emit('learning', recordDefeat(p, {
       causeRaceId: d.raceId,
       skillId: d.skillId,
       defeatType: 'beatenDown',
@@ -359,8 +371,9 @@ export const defeatMethods = {
     p.stats.defeatCount += 1;
     // 拠点の強化に使う雪辱ポイント
     const rpGain = this.eco.rpForDefeat(run.floor, this.runStats().climaxes);
-    p.rp = (p.rp ?? 0) + rpGain;
-    this.lastRpGain = rpGain;
+    earnRp(this.save, rpGain);
+    cashOut?.();
+    this.lastRpGain = run.earnedRp;
     // 図鑑・回想部屋：どの技で何回負けたか
     const entry = p.codex.entries[d.raceId];
     if (entry && d.skillId) {

@@ -1,5 +1,6 @@
 // File: src/battle/combatDistrict.js
 // Combat のメソッド群：ステージ 3（淫魔の繁華街）の街区のしくみと、賭けのイベント（2026-11-28。docs/stage3/district.md）
+import { earnRp } from './rewardPoints.js';
 //   街区（exp.district.terrain）
 //     噴水の広場：噴水のふちに立つと、我慢が戻る。広場じゅうの子が気づいて集まる
 //     地下のクラブ：スポットライト（リアルタイムで回る光の輪）に入ると、フロアじゅうの子に見つかる
@@ -309,9 +310,8 @@ export const districtMethods = {
         this.exp.barriers = this.barriers().filter((b) => !(b.sealChest && chebyshev(b.x, b.y, g.x, g.y) <= 1));
         if (Math.random() < (K.rpChance ?? 0.4)) {
           const rp = K.rp ?? 40;
-          this.p.rp = (this.p.rp ?? 0) + rp;
-          this.fx({ type: 'callout', delay: 0.3, x: p.x, y: p.y - 130, text: `雪辱ポイント +${rp}`, color: '#7ff0ff', size: 24, life: 2.0 });
-          this.emit('log', 'girlNote', { text: `封じられた宝箱を開けた……雪辱ポイント +${rp}` });
+          earnRp(this.save, rp);
+          this.emit('log', 'girlNote', { text: '封じられた宝箱を開けた！' });
           this.emit('persist');
         } else {
           this.emit('log', 'girlNote', { text: '封じられた宝箱を開けた……中には、レリック' });
@@ -355,7 +355,7 @@ export const districtMethods = {
       this.speak(u, pick(SHOW_DONE));
       this.fx({ type: 'callout', x: ub.x, y: this.head(u).y - 50, text: '最後まで見届けた……ごほうびに、レアスキル', color: '#7ff0ff', size: 20, life: 1.8 });
       this.emit('log', 'girlNote', { text: `見せつけの舞台を、最後まで見届けた……${u.name}から、ごほうび` });
-      this.openGoldChest();
+      this.openRareReward();
       return;
     }
     this.speak(u, hit ? 'いったぁい……♡ 舞台の上の子を叩くなんて、ひどい人' : pick(SHOW_LEFT));

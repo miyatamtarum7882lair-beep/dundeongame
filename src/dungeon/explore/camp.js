@@ -161,7 +161,6 @@ export const campMethods = {
         u.baseSpot = p.spot ?? null;
         continue;
       }
-      if (p.kind === 'trainPillar' && !this.save.persistent.companions?.monk?.lost) continue;   // 鍛錬の柱は、武闘家ちゃんがさらわれたら現れる（2026-12-12）
       const name = p.kind === 'door' ? `${p.retry ? 'もう一度の門' : p.camp ? '夢の門' : '扉'}：${STAGES.find((s) => s.id === p.stageId)?.name ?? ''}` : BASE_PROPS[p.kind]?.name ?? EXTRA_PROPS[p.kind]?.name ?? p.kind;
       const u = this.spawn({ kind: 'prop', speciesId: p.kind, name, spriteId: null, color: '#ffd36b' }, p.x, p.y);
       u.prop = p;
@@ -210,7 +209,7 @@ export const campMethods = {
         pr.cleared = (p.stageClears?.[pr.stageId] ?? 0) > 0;
         pr.color = st?.color;
         pr.final = Boolean(st?.final) && !pr.retry;   // 淫魔城の門：大きなアーチに、抜けたステージの数だけハートが灯る
-        if (pr.final) { const G = finalGate(p); pr.lit = pr.open ? G.need : G.n; pr.need = G.need; }
+        if (pr.final) { const G = finalGate(p); pr.lit = G.n; pr.need = G.need; }
       } else if (pr.kind === 'weaponRack') pr.sel = p.selectedWeapon ?? 'sword';
       else if (pr.kind === 'board') pr.inv = inv;
       list.push(pr);

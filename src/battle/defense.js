@@ -1,13 +1,12 @@
 // File: src/battle/defense.js
 // 主人公の防御力の計算（2026-12-29。画面にも戦いにも依存しない。数値は balance.defense、決まりは docs/defense.md）
-//   防御力で軽くなるのは、削られる我慢だけ。経験値（レベル）・限界の絶頂ゲージ・絶頂で減る HP には、どこからも使わない
+//   防御力で軽くなるのは、削られる我慢だけ。経験値（レベル）・限界ゲージには、どこからも使わない
 //   レベルは、ここに一度も出てこない（レベルでは上がらない）
 import { relicsOf, RELICS } from '../data/relics.js';
 import { weaponItemEff, armorDefense } from '../data/equipment.js';
 import { STATUSES } from '../data/conditioning.js';
 import { BUFFS } from './buffs.js';
-import { trainDefense } from './heroTrain.js';
-import { lapRewardOf, weaponItemOf } from './heroBonus.js';
+import { weaponItemOf, innateBonus } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
 import { heroDefUps } from './heroUps.js';
 
@@ -43,15 +42,14 @@ export function defenseParts(save, B, { buffs = null, guarding = false } = {}) {
   const run = save.currentRun ?? {};
   const rs = run.runSkills ?? {};
   const U = heroDefUps(p, B);   // 勇者のウェブの守りの道
-  const rows = [{ id: 'base', label: '旅の服', value: D.base }];
+  const rows = [{ id: 'base', label: '旅の服', value: p.baseUpgrades?.defUp >= 2 ? D.base : 0 }];
   const add = (id, label, value) => { const v = Math.round(value); if (v) rows.push({ id, label, value: v }); };
+  add('innate', '初期能力', innateBonus(p, 'defense', B));
   const armor = p.equipment?.armor;
   if (armor?.dur > 0) { const v = armorDefense(armor, B, U.keep); add('armor', armor.name, v > 0 ? v * U.gear : v); }
   rows.push(...gearParts(save, U));
   add('web', '勇者のウェブ', U.up);
   if (U.last && run.hero && run.hero.mp < run.hero.maxMp * D.lastAt) add('last', '土壇場の守り', U.last);
-  add('lap', '勇者のウェブの周', lapRewardOf(p, B)?.def ?? 0);
-  add('train', '鍛錬', trainDefense(p, B));
   add('skill', 'スキル「かたい守り」', (rs.drainGuard ?? 0) * (B.runSkills.values.drainGuard ?? 0));
   if (rareOn(save, 'rareReason')) add('rare', 'レアスキル「鋼の理性」', D.reason);
   for (const b of buffs ?? run.buffs ?? []) {

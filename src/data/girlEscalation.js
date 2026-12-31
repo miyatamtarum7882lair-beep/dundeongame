@@ -34,7 +34,7 @@ export const GIRL_ESCALATION = {
   thiefChan: {
     t2: E('スキルを盗み見', { kind: 'seal', turns: 2 }),
     t3: E('盗んだものを、床に', { kind: 'spill', n: 1, piece: true }),
-    t4: { name: '大泥棒', fx: [{ kind: 'stat', stat: 'rp' }, { kind: 'seal', turns: 3 }, { kind: 'spill', n: 2, piece: true }] },
+    t4: { name: '大泥棒', fx: [{ kind: 'stat', stat: 'mana' }, { kind: 'seal', turns: 3 }, { kind: 'spill', n: 2, piece: true }] },
     rework: { thiefPeek: { kind: 'copy' } }
   },
   kissDevil: {
@@ -52,14 +52,14 @@ export const GIRL_ESCALATION = {
   jitoMaid: {
     t2: E('宣言した部位を封印', { kind: 'seal', turns: 2 }),
     t3: E('お嬢様方、こちらに', { kind: 'call', n: 3, steps: 3 }),
-    t4: { name: '総点検', fx: [{ kind: 'call', n: 5, steps: 4 }, { kind: 'stat', stat: 'guard' }, { kind: 'stat', stat: 'resist' }] },
+    t4: { name: '総点検', fx: [{ kind: 'call', n: 5, steps: 4 }, { kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'resist' }] },
     rework: { maidReport: { kind: 'seal', turns: 2 }, maidZone: { kind: 'terrain', terrain: 'slick', label: '掃除したての床' } }
   },
   sweetOnee: {
-    t2: E('甘やかし', { kind: 'pamper', heal: 0.06, maxMp: 1 }),
+    t2: E('甘やかし', { kind: 'pamper', heal: 0.06, manaMul: 1 }),
     t3: E('ここで休んでいく？', { kind: 'promise' }),
-    t4: { name: 'ずっと甘やかし', fx: [{ kind: 'pamper', heal: 0.15, maxMp: 3 }, { kind: 'status', id: 'charmed', turns: 1 }, { kind: 'exp', levels: 3 }] },
-    rework: { sweetBeckon: { kind: 'stat', stat: 'mpMax' } }
+    t4: { name: 'ずっと甘やかし', fx: [{ kind: 'pamper', heal: 0.15, manaMul: 3 }, { kind: 'status', id: 'charmed', turns: 1 }, { kind: 'exp', levels: 3 }] },
+    rework: { sweetBeckon: { kind: 'stat', stat: 'mana' } }
   },
   fallenSister: {
     t2: E('跪かせて、こぼす', { kind: 'spill', n: 2 }),
@@ -95,8 +95,8 @@ export const GIRL_ESCALATION = {
   nekoMaid: {
     t2: E('雫を横取り', { kind: 'spill', n: 1 }),
     t3: E('猫じゃらしの写し取り', { kind: 'copy' }),
-    t4: { name: '猫の宝箱', fx: [{ kind: 'stat', stat: 'rp' }, { kind: 'stat', stat: 'guard' }, { kind: 'stat', stat: 'mpMax' }] },
-    rework: { nekoSnatch: { kind: 'stat', stat: 'rp' }, nekoLick: { kind: 'stat', stat: 'guard' } }
+    t4: { name: '猫の宝箱', fx: [{ kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'mana' }] },
+    rework: { nekoSnatch: { kind: 'stat', stat: 'mana' }, nekoLick: { kind: 'stat', stat: 'mana' } }
   },
   soleImp: {
     t2: E('足の裏の刻印', { kind: 'weak', id: 'foot', pct: 1 }),
@@ -131,8 +131,8 @@ export const GIRL_ESCALATION = {
   hipThief: {
     t2: E('背後から', { kind: 'status', id: 'weakExposed', turns: 1 }),
     t3: E('壁ぎわへ呼び寄せ', { kind: 'call', n: 3, steps: 3 }),
-    t4: { name: 'ハメハメ', fx: [{ kind: 'stat', stat: 'rp' }, { kind: 'exp', levels: 4 }, { kind: 'spill', n: 2 }] },
-    rework: { hthLure: { kind: 'stat', stat: 'rp' }, hthSwap: { kind: 'stat', stat: 'rp' } }
+    t4: { name: 'ハメハメ', fx: [{ kind: 'stat', stat: 'mana' }, { kind: 'exp', levels: 4 }, { kind: 'spill', n: 2 }] },
+    rework: { hthLure: { kind: 'stat', stat: 'mana' }, hthSwap: { kind: 'stat', stat: 'mana' } }
   },
   nigiIdol: {
     t2: E('ファンの印', { kind: 'mark' }),
@@ -192,7 +192,7 @@ export const GIRL_ESCALATION = {
   pleadBunny: {
     t2: E('断ると、みんなが強く', { kind: 'buff', mul: 1.15, range: 4 }),
     t3: E('ずっといて', { kind: 'promise' }),
-    t4: { name: 'おねだり地獄', fx: [{ kind: 'promise' }, { kind: 'stat', stat: 'rp' }, { kind: 'stat', stat: 'mpMax' }] },
+    t4: { name: 'おねだり地獄', fx: [{ kind: 'promise' }, { kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'mana' }] },
     rework: { pldStay: { kind: 'promise' }, pldPlead: { kind: 'promise' } }
   },
   backBunny: {
@@ -208,16 +208,16 @@ export const GIRL_ESCALATION = {
     rework: { lvGaze: { kind: 'status', id: 'gazeLocked', turns: 1 }, lvHeart: { kind: 'status', id: 'gazeLocked', turns: 1 } }
   },
   pamperOnee: {
-    t2: E('癒すほど、我慢の最大値を', { kind: 'stat', stat: 'mpMax' }),
+    t2: E('癒すほど、魔力を', { kind: 'stat', stat: 'mana' }),
     t3: E('ほかの子を、追い払う', { kind: 'shoo' }),
-    t4: { name: 'ひとりじめの檻', fx: [{ kind: 'shoo' }, { kind: 'status', id: 'charmed', turns: 1 }, { kind: 'stat', stat: 'mpMax' }] },
-    rework: { pmpHeal: { kind: 'stat', stat: 'mpMax' } }
+    t4: { name: 'ひとりじめの檻', fx: [{ kind: 'shoo' }, { kind: 'status', id: 'charmed', turns: 1 }, { kind: 'stat', stat: 'mana' }] },
+    rework: { pmpHeal: { kind: 'stat', stat: 'mana' } }
   },
   shrinkWitch: {
     t2: E('小さいあいだ、こぼれやすく', { kind: 'spill', n: 1 }),
     t3: E('小さなまま、呼び寄せ', { kind: 'call', n: 3, steps: 3 }),
-    t4: { name: 'ちいさな玩具', fx: [{ kind: 'call', n: 4, steps: 3 }, { kind: 'spill', n: 3 }, { kind: 'stat', stat: 'guard' }] },
-    rework: { shrLook: { kind: 'stat', stat: 'guard' } }
+    t4: { name: 'ちいさな玩具', fx: [{ kind: 'call', n: 4, steps: 3 }, { kind: 'spill', n: 3 }, { kind: 'stat', stat: 'mana' }] },
+    rework: { shrLook: { kind: 'stat', stat: 'mana' } }
   },
   gooGirl: {
     t2: E('粘液の沼が広がる', { kind: 'terrain', terrain: 'slick', label: '粘液の沼' }),
@@ -232,10 +232,10 @@ export const GIRL_ESCALATION = {
     rework: { clArm: { kind: 'exp' }, clFingers: { kind: 'exp' } }
   },
   casinoBunny: {
-    t2: E('賭けに負けて、雪辱を', { kind: 'stat', stat: 'rp' }),
+    t2: E('賭けに負けて、魔力を', { kind: 'stat', stat: 'mana' }),
     t3: E('賭けの約束', { kind: 'promise' }),
-    t4: { name: 'オールイン', fx: [{ kind: 'stat', stat: 'rp' }, { kind: 'stat', stat: 'mpMax' }, { kind: 'stat', stat: 'guard' }, { kind: 'stat', stat: 'resist' }] },
-    rework: { casRaise: { kind: 'stat', stat: 'rp' }, casBet: { kind: 'stat', stat: 'rp' } }
+    t4: { name: 'オールイン', fx: [{ kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'mana' }, { kind: 'stat', stat: 'resist' }] },
+    rework: { casRaise: { kind: 'stat', stat: 'mana' }, casBet: { kind: 'stat', stat: 'mana' } }
   }
   // 清楚なシスター（hypnoSister）：見とれ × シスターは保留（docs/girl-web-escalation.md の 2.）
 };

@@ -131,6 +131,7 @@ export function openShop({ save, B, eco, loadPortrait, playSe, onClose, fake = n
       const own = slot.kind === 'item' ? `（所持 ${p.consumables[slot.id] ?? 0}）` : '';
       const act = slot.sold
         ? done('売り切れ')
+        : slot.kind === 'item' && eco.itemFull(slot.id) ? done('入手済み')
         : button('買う', () => afterPay(eco.buyStock(i), slot.kind === 'skill' ? '勇者さまなら、きっとすぐ使いこなせますよ♪' : slot.kind === 'heal' ? 'はい、ゆっくり息をして……少し、楽になりましたか？' : `はい、『ちゃり～ん……♡』 お買い上げありがとうございます♪`), { small: true });
       row(`${info.icon} ${info.name}${own}`, info.desc, slot.sold ? '' : cost(eco.price(slot.base)), act);
     });

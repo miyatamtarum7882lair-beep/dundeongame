@@ -5,12 +5,12 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { layoutFor, HERO_LAYOUT_SEED } from '../src/data/webLayout.js';
-import { heroNodeDef, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroWebView } from '../src/battle/heroWeb.js';
+import { heroNodeDef, heroNodeOwned, heroWebView } from '../src/battle/heroWeb.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
 import { RARE_SKILLS } from '../src/data/rareSkills.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { lapsDone } from '../src/battle/skillTree.js';
-import { heroAttackUpMul, heroBindDrainMul, heroClimaxHpMul, heroWeakGainMul, heroDensityMul, heroGoldMul, heroRpMul, heroComboMul, heroEscapeInvulnTurns, heroSpillSkipChance } from '../src/battle/heroUps.js';
+import { heroAttackUpMul, heroBindDrainMul, heroWeakGainMul, heroDensityMul, heroGoldMul, heroRpMul, heroComboMul, heroEscapeInvulnTurns, heroSpillSkipChance } from '../src/battle/heroUps.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
@@ -23,27 +23,19 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   assert.equal(outerRares.length, 6, '外周のレアスキル 6 つ');
   assert.ok(L.nodes.length >= 64, `ノードの数 ${L.nodes.length}`);
   for (const n of L.nodes) assert.ok(heroNodeDef(n.id), `${n.id} の中身`);
-  for (const z of ['charm', 'cruel', 'tease']) assert.ok(L.edges.some(([a, b]) => a === `${z}M3` && b === `${z}X0`), `${z}：ゾーンの外から外周へ`);
+  for (const n of L.nodes.filter((n) => n.kind === 'outer')) assert.ok(n.ring > 4);
   for (const [, def] of [...Object.entries(HERO_WEB.outer).flatMap(([, z]) => [...z.major, ...z.minor]).entries()]) {
     for (const [up, lv] of Object.entries(def.ups)) assert.ok(BASE_UPGRADES[up] && lv <= BASE_UPGRADES[up].max, `${def.name}：${up} ${lv}`);
   }
 }
 
-// ---- 開く順：ゾーンのいちばん外（M3）を開くと、外周の X0。外周のレアスキルは X3 が要る ----
+// 外周も一緒に開く。
 {
   const p = createDefaultSave().persistent;
-  p.rp = 1e6;
-  assert.equal(heroNodeAvailable(p, 'cruelX0').ok, false, 'M3 が無いと開けない');
-  for (const id of ['cruelM0', 'cruelM1', 'cruelM2', 'cruelM3']) assert.ok(buyHeroNode(p, id).ok, id);
-  assert.ok(heroNodeAvailable(p, 'cruelX0').ok, '外周へ');
-  assert.equal(heroNodeAvailable(p, 'r:rareSecond').ok, false, 'レアスキルは、外周のいちばん外が要る');
-  for (const id of ['cruelX0', 'cruelX1', 'cruelX2', 'cruelX3']) assert.ok(buyHeroNode(p, id).ok, id);
-  assert.ok(heroNodeAvailable(p, 'r:rareSecond').ok);
-  assert.ok(buyHeroNode(p, 'r:rareSecond').ok);
   assert.ok(heroNodeOwned(p, 'cruelX3'));
   const v = heroWebView(p);
-  assert.ok(v.branches.find((b) => b.id === 'cruel').outers.every((n) => n.got), '画面にも外周');
-  assert.equal(p.baseUpgrades.maxHp, 20, '体力の器は 20 段まで');
+  assert.ok(['cruelX0', 'cruelX1', 'cruelX2', 'cruelX3'].every((id) => v.items[id].got));
+  assert.equal(p.baseUpgrades.maxMana, 30, '魔力の器は深層を含めて 30 段');
 }
 
 // ---- 効き目 ----
@@ -54,7 +46,6 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { hp: 5, maxHp: 10 }) - (1 + V.attackUp * 6)) < 1e-9, '攻めの心得');
   assert.equal(heroBindDrainMul(p, B), 1, '拘束の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
-  assert.equal(heroClimaxHpMul(p, B), 1, '果ての耐え（2026-12-16：やめた）');
   assert.ok(heroWeakGainMul(p, B) < 1, '弱さの壁');
   assert.equal(heroDensityMul(p, B), 1, '濃さの手綱（2026-12-16：効かない）');
   assert.ok(heroGoldMul(save, B) > 1, '金運');
@@ -101,7 +92,7 @@ const put = (t, id, dx, dy = 0) => { const q = t.exp.freeNear(t.hero.tx + dx, t.
   t.c.spillMouthPass = () => null;   // 口移し（そばの子へ渡す。確率）は外す：拾った子が、そのまま飲む（2026-12-04：ときどき落ちていた）
   t.c.spillPick(g, s);
   assert.equal(lapsDone(t.p, 'nekoMaid', B), laps0 + 1, '拾った子のウェブが 1 周分進んだ');
-  assert.equal(t.p.rareSkills.rareBlade, false, 'もう戻らない（ウェブで開き直す）');
+  assert.equal(t.p.rareSkills.rareBlade, false, '拾われたら拠点で戻す');
   t.c.spillFloorStart();
   assert.equal(t.p.rareSkills.rareBlade, false, '階を移っても、戻らない');
   void e;
@@ -117,13 +108,14 @@ const put = (t, id, dx, dy = 0) => { const q = t.exp.freeNear(t.hero.tx + dx, t.
   t.c.spillPick(t.hero, s1, { hero: true });
   assert.ok(t.p.rareSkills.rareSeal && t.p.rareEquip === 'rareSeal', '拾い戻すと、持ち直す');
   t.c.spillFloorStart();
-  assert.ok(t.p.rareSkills.rareVow, '拾われなければ、階を移ると戻る');
+  assert.ok(!t.p.rareSkills.rareVow, '拾わず階を移ると失ったまま');
 }
 {
-  // まき散らしで、レアスキルもこぼれる（rareShare）。こぼれぬ器なら、こぼれない
+  // まき散らしで、レアスキルもこぼれる（第 4 の輪）。こぼれぬ器なら、こぼれない
   const t = setup();
   const e = put(t, 'soleImp', 1);
   t.p.rareSkills = { rareGuide: true };
+  t.p.baseUpgrades = {};
   const s = withRandom(0, () => t.c.spillPiece(e, t.c.spillTiles(1)[0]));
   assert.equal(s?.kind, 'rare', 'レアスキルがこぼれた');
   const t2 = setup();

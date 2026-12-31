@@ -19,7 +19,7 @@ export const STAT_ROWS = [
   { id: 'combo', label: '連撃率', get: (s) => s.combo, unit: '%', floor: 60 },
   { id: 'touch', label: 'さわり率', get: (s) => s.touch, unit: '%', floor: 60, low: true },
   { id: 'defense', label: '防御力', get: (s) => s.defense, floor: 60 },
-  { id: 'maxHp', label: '最大HP', get: (s) => s.maxHp },
+  { id: 'maxMana', label: '最大魔力', get: (s) => s.maxMana },
   { id: 'maxMp', label: '最大の我慢', get: (s) => s.maxMp },
   { id: 'resist', label: '耐性（平均）', get: (s) => resistAvg(s.resist), floor: 20, tip: (a, b) => resistLine(b.resist, a.resist) }
 ];

@@ -510,7 +510,13 @@ export const crowdOneeKit = {
     const near = crowdOf(this, e).filter((u) => chebyshev(u.tx, u.ty, h.tx, h.ty) <= 1).length;
     return near >= 2 ? kitOf(this, CO).packMul ?? 1.3 : 1;
   },
-  killed(e) { for (const u of crowdOf(this, e)) u.hp = 0; }
+  killed(e) {
+    // 本人を倒した時点で人混みも盤上から外す。分身の討伐報酬は出さない。
+    for (const u of crowdOf(this, e)) {
+      u.hp = 0;
+      this.exp.removeUnit(u);
+    }
+  }
 };
 
 // ---------------- 13 まねっこ小悪魔（2026-12-06 作り直し）：口と胸の魅力 ----------------

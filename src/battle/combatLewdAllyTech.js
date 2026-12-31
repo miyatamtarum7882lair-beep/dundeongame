@@ -127,7 +127,7 @@ export const lewdTechMethods = {
       return {
         skill: `${C.name}の誘い「${LEWD_RELEASE.name}」`,
         resist: `断る（がまんする。すねられて、我慢が少し削れる）`,
-        accept: `その子の手で果てる：HP が ${this.fallClimaxHpLoss?.() ?? '?'} 減り、出した経験値はその子のもの（ウェブが育つ）。……「こっそり」はうそ：匂いで、階じゅうの女の子が寄ってきて強くなる（×${(R.boost ?? 1.06).toFixed(2)}）。果てたあとは余韻で動けない。自分から頼んだ：堕ち度が上がる`,
+        accept: `その子の手で果てる：最大魔力の ${Math.round(this.B.mana.climaxRate * 100)}% を失い、出した経験値はその子のもの（ウェブが育つ）。……「こっそり」はうそ：匂いで、階じゅうの女の子が寄ってきて強くなる（×${(R.boost ?? 1.06).toFixed(2)}）。果てたあとは余韻で動けない。自分から頼んだ：堕ち度が上がる`,
         deliberate: null,
         timeout: '答えないと、そのまま出させられる（堕ち度は上がらない）'
       };
@@ -138,7 +138,7 @@ export const lewdTechMethods = {
   // ================= 3 人共通：こっそり出しちゃお =================
   /**
    * 我慢が減ったとき（lewdAllyTurn から、ほかの技より先に）。戻り値：誘ったか
-   *   となりにいる・2 マス以内に女の子がいない（「今のうち」）・階に女の子が残っている・階に 1 回（3 人で 1 回）・果ててもHPが残る
+   *   となりにいる・2 マス以内に女の子がいない（「今のうち」）・階に女の子が残っている・階に 1 回（3 人で 1 回）
    */
   lewdReleaseTry(a, s, d) {
     const R = TB(this).release;
@@ -153,7 +153,6 @@ export const lewdTechMethods = {
     const hero = ex.hero;
     const foes = ex.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.decoyOf);
     if (!foes.length || foes.some((u) => !u.allyRub && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= 2)) return false;
-    if (!((this.fallClimaxHpLoss?.() ?? hs.hp) < hs.hp)) return false;   // 果てて倒れるときは誘わない（負けにしない）
     const id = a.adv.lewdAlly;
     const lines = LEWD_ALLIES[id].lines;
     const deep = this.lewdDeep(id) && Math.random() < 0.5;
@@ -183,7 +182,6 @@ export const lewdTechMethods = {
       return;
     }
     if (!this.exp.units.includes(a) || this.bound || this.solo || this.climax?.isClimax?.() || this.defeated) return;
-    if (!((this.fallClimaxHpLoss?.() ?? this.hs.hp) < this.hs.hp)) { this.speak(a, pickSafe(C.lines.releaseResist), { bubble: true }); return; }
     this.speak(a, pickSafe(answer === 'timeout' ? C.lines.releaseTimeout : C.lines.releaseAccept), { bubble: true });
     const hero = this.exp.hero;
     const hb = this.body(hero);

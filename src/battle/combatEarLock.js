@@ -336,7 +336,7 @@ export const earLockMethods = {
    *   climaxIdleSec をこえたら、イベント「耳キスで果てる」
    */
   earIdleTick(dt) {
-    if (!this.earLocks().length || !(this.limitAtFloor?.() || this.mpSpent())) { this.earIdleSec = 0; this.earIdleWarned = false; return; }   // 限界のあいだは、絶頂ゲージが底まで来たら（2026-12-01）
+    if (!this.earLocks().length || !(this.limitAtFloor?.() || this.mpSpent())) { this.earIdleSec = 0; this.earIdleWarned = false; return; }   // 限界のあいだは、限界ゲージが通常の上限まで来たら（2026-12-01）
     const exp = this.exp;
     const own = !exp.enemyPhase && !(exp.busySec > 0) && !this.director?.busy?.() && !exp.phaseBusy?.() && !this.choice && !exp.buffer;
     if (!this.earIdleWarned) {

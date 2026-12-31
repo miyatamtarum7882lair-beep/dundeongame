@@ -2,7 +2,7 @@
 // ステージ 1 の後半の 5 人（docs/girls/<ID>.md・battle/girls/<ID>.js）と、ユニーク（docs/girls/unique.md）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { SKILL_DEFS } from '../src/data/skills.js';
@@ -35,7 +35,7 @@ import { listWeaknesses } from '../src/battle/weakness.js';
 const NEW = ['fallenSister', 'fallenDancer', 'pinkBreathImp', 'bustSuccubus', 'plumpGal'];
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
@@ -84,7 +84,7 @@ for (const k of ['fallenSister.count', 'fallenDancer.fever', 'bustSuccubus.addic
 
 // ---- ユニーク：出にくい・HP・吸う量・倒すと雪辱ポイント ----
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   const w = spawnWeightsFor(p, B, 'dungeon');
   // 2026-12-10：ユニークは一度やめた（data/enemies.js の UNIQUE_ON）。出やすさ・HP・吸う量・雪辱ポイントは、ほかの子と同じ
   assert.ok(!ENEMIES_BY_ID.bustSuccubus.unique && ENEMIES_BY_ID.bustSuccubus.wasUnique && ENEMIES_BY_ID.plumpGal.wasUnique);
@@ -379,7 +379,7 @@ for (const k of ['fallenSister.count', 'fallenDancer.fever', 'bustSuccubus.addic
 
 // ---- ウェブ：中央で新しい技 ----
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   for (const id of NEW) {
     addTreePoints(p, id, { charm: 60, cruel: 60, tease: 60 }, B);
     const center = SKILL_TREES[id].complete.effects.find((x) => x.kind === 'skill').id;

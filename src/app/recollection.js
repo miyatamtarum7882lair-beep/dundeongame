@@ -25,7 +25,6 @@ export function startRecollection(spec) {
   save.persistent.debugSettings.priestCompanion = Boolean(spec.priest);
   if (spec.fxLab) fxLabBoost(save);   // 技の回想：こぼれる経験値とノードがあるように（2026-12-18）
   const hs = save.currentRun.hero;
-  hs.hp = hs.maxHp;
   hs.mp = hs.maxMp;
   exploration.arena = spec;
   exploration.startFloor(save.currentRun.floor || 1);

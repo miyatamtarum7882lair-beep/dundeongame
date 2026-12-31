@@ -11,12 +11,13 @@ import { heldRelics } from '../battle/relicSystem.js';
 import { FORCED_GEAR } from '../data/forcedGear.js';
 import { FinGauge } from './finGauge.js';
 import { hudScaleOf } from './uiKit.js';
+import { HERO_BARS_BOTTOM } from './hud/heroBars.js';
 import { drawSlotIcon } from './hud/slotIcon.js';
 import { createSlotTips, gearFloorsLeft } from './hud/slotTips.js';
 import { drawTip } from './hud/tip.js';
 
 const X = 16;
-const Y = 54;            // HP・我慢のバーの下（2026-12-15）
+const Y = HERO_BARS_BOTTOM + 12;   // 魔力と武器の下
 const SKILL = 48;        // スキルの枠（文字の大きさ「標準」のとき）
 const SMALL = 30;        // レリック・付けられ物の枠
 const NAME_H = 18;       // スキルの枠の下の、名前の分
@@ -76,10 +77,10 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase,
   function drawSkill(g, id, i, x, s) {
     const S = RUN_SKILLS_BY_ID[id];
     const taken = Boolean(run().skillTaken?.[id]);   // 補習で取り上げられている（封印と同じ見た目）
-    const wait = taken ? 0 : combat.skillWait(id);
-    const sealed = (combat.heroSealed?.() ?? 0) || (taken ? 1 : 0);
+    const mana = combat.skillMana(id);
+    const sealed = (combat.heroSealed?.() ?? 0) || run().skillCopied?.[id] || (taken ? 1 : 0);
     put(g, { kind: 'skill', id, key: i + 1 }, x, Y, s, {
-      icon: S.icon, color: S.color ?? '#ffe066', name: S.name, key: keyName(`skill${i + 1}`, { short: true }), ready: !wait && !sealed, glow: true, wait, cooldown: combat.skillCooldown(id), sealed, hover: same('skill', id)
+      icon: S.icon, color: S.color ?? '#ffe066', name: S.name, key: keyName(`skill${i + 1}`, { short: true }), ready: run().hero.mana >= mana && !sealed, glow: true, mana, sealed, hover: same('skill', id)
     });
   }
   /** 必殺技・必殺魔法（2026-12-13：必殺ゲージ。T キー） */
@@ -89,17 +90,17 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase,
     const y = Y + Math.round((s - h) / 2);
     const sealed = combat.heroSealed?.() ?? 0;
     slots.push({ kind: 'finisher', x, y, w, h });
-    finGauge.draw(g, x, y, w, h, { fin: combat.finDef(), k: combat.finGauge() / combat.finNeed(), ready: !combat.finWait() && !sealed, hover: same('finisher'), sealed, time: clock.time });
+    finGauge.draw(g, x, y, w, h, { fin: combat.finDef(), value: combat.finGauge(), max: combat.finNeed(), k: combat.finGauge() / combat.finNeed(), ready: !combat.finWait() && !sealed, hover: same('finisher'), sealed, time: clock.time });
     return x + w + px(12);
   }
   /** 深呼吸（2026-12-09。勇者のウェブで覚える。N キー。ターンを使わない）：拘束中も押せる */
   function drawBreath(g, x, s) {
     const bound = Boolean(combat.bound);
     const used = bound && combat.bound.breathUsed;
-    const wait = bound ? 0 : combat.breathWait();
+    const mana = combat.skillMana('deepBreath');
     const sealed = (bound ? 0 : combat.heroSealed?.() ?? 0) || (used ? 1 : 0);
     put(g, { kind: 'breath' }, x, Y, s, {
-      icon: '〜', color: BREATH_COLORS[combat.breathMode?.()] ?? '#bfe8ff', name: '深呼吸', key: keyName('breath', { short: true }), ready: !wait && !sealed, glow: true, wait, cooldown: combat.breathCooldown(), sealed, hover: same('breath')
+      icon: '〜', color: BREATH_COLORS[combat.breathMode?.()] ?? '#bfe8ff', name: '深呼吸', key: keyName('breath', { short: true }), ready: run().hero.mana >= mana && !sealed, glow: true, mana, sealed, hover: same('breath')
     });
   }
   /** 上の段を描いて、次の段の y を返す */
@@ -108,7 +109,7 @@ export function createHudSlots({ B, save, combat, clock, input, isTitle, atBase,
     const gap = px(12);
     let x = X;
     combat.skillSlotIds().forEach((id, i) => { drawSkill(g, id, i, x, s); x += s + gap; });
-    if (combat.finDef?.() && combat.finCfg?.().enabled) x = drawFinisher(g, x, s);
+    if (save.persistent.baseUpgrades?.finForm && combat.finDef?.() && combat.finCfg?.().enabled) x = drawFinisher(g, x, s);
     if (combat.breathKnown?.()) { drawBreath(g, x, s); x += s + gap; }
     return x > X ? Y + s + px(NAME_H) + 4 : Y;
   }

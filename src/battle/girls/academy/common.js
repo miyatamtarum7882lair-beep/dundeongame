@@ -34,7 +34,7 @@ export function spillNodes(c, e, n) {
   for (let k = 0; k < n; k++) {
     const t = c.spillTiles(1)[0];
     if (!t) break;
-    if (c.spillPiece(e, t, { nodeOnly: true, force: true })) made += 1;
+    if (c.spillPiece(e, t, { force: true })) made += 1;
   }
   return made;
 }

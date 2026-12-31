@@ -38,7 +38,7 @@ const prop = (kind, o = {}) => ({ kind: 'prop', speciesId: kind, name: kind, pro
   s.went.length = 0; s.se.length = 0;
   s.interact(prop('door', { stageId: locked.id }));
   assert.deepEqual([s.went, s.se], [[], ['uiDeny']]);
-  assert.match(s.log.pop(), /^淫魔城の門は閉ざされている（あと 4 つのステージをクリアすると開く）$/);
+  assert.match(s.log.pop(), /^淫魔城の門は閉ざされている（あと 4 つクリア、または 10 回負けると開く）$/);
   s.interact(prop('door', { stageId: 'no-such-stage' }));
   assert.equal(s.log.pop(), 'この扉の先は、まだ準備中');
   s.save.persistent.stageClears = { dungeon: 1, east: 1, academy: 2, lagoon: 1 };
@@ -67,7 +67,7 @@ for (const [kind, want] of [
   // 稽古：武闘家ちゃんが拠点にいれば、その子と
   s.went.length = 0;
   s.exploration.units = [{ kind: 'buddy', speciesId: 'monk', name: '武闘家ちゃん' }];
-  s.baseDockAction('train');
+  s.baseDockAction('buddy', 'monk');
   assert.deepEqual(s.went, [['openCompanionTalkAt', 'monk']]);
 }
 

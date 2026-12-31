@@ -172,10 +172,10 @@ for (const id of FIRST) {
   const a0 = t.c.meter('bustOnee.amae');
   kit('bustOnee').damaged.call(t.c, e);
   assert.ok(t.c.meter('bustOnee.amae') > a0, 'お姉さんの余裕：叩かれても、甘えが上がる');
-  t.c.hs.hp = t.c.hs.maxHp;
+  t.c.hs.level = B.battle.heroLevelMax;
   const full = kit('bustOnee').drainMul.call(t.c, e, 'boPat');
-  t.c.hs.hp = Math.floor(t.c.hs.maxHp * 0.4);
-  assert.ok(Math.abs(kit('bustOnee').drainMul.call(t.c, e, 'boPat') / full - 1.3) < 1e-9, '母性：HP が半分以下なら ×1.3');
+  t.c.hs.level = Math.floor(B.battle.heroLevelMax * 0.4);
+  assert.ok(Math.abs(kit('bustOnee').drainMul.call(t.c, e, 'boPat') / full - 1.3) < 1e-9, '母性：レベルが半分以下なら ×1.3');
 }
 
 // ---- お尻お姉さん ----
@@ -275,9 +275,9 @@ for (const id of FIRST) {
   kit('thighBunny').skillHit.call(t.c, e, { skillId: 'tbSqueeze' });
   assert.ok(t.c.conditions.has('pinned'), 'やわらかい太もも：挟まれて、動けない');
   t.c.setMeter('thighBunny.mark', 0);
-  t.c.hs.hp = Math.floor(t.c.hs.maxHp * 0.4);
+  t.c.hs.level = Math.floor(B.battle.heroLevelMax * 0.4);
   { const r0 = Math.random; Math.random = () => 0.99; kit('thighBunny').skillHit.call(t.c, e, { skillId: 'tbTouch' }); Math.random = r0; }   // 2026-12-11：1 つずつ数える刻みは、溜まり方の端数を確率で足す（ここでは足さない）
-  assert.ok(t.c.meter('thighBunny.mark') >= 2 || t.save.currentRun.tbN >= 1, 'やさしさ：HP が半分以下なら、刻みが 1 つ多い（2026-12-20：尖りで、いっぱいになって刻まれることもある）');
+  assert.ok(t.c.meter('thighBunny.mark') >= 2 || t.save.currentRun.tbN >= 1, 'やさしさ：レベルが半分以下なら、刻みが 1 つ多い（2026-12-20：尖りで、いっぱいになって刻まれることもある）');
 }
 
 // ---- おひめさま ----

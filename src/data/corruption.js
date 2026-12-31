@@ -4,9 +4,9 @@
 //   ・ダンジョンに入るたびに 0 に戻る（resetFall）
 //   ・2026-12-06：絶頂では上がらない。自分から負けに向かうたび（誘いに乗る・こすり合わせの間に入る・像の投げキッスをよけない など）、
 //     点（persistent.runFallPts）がたまり、CORRUPTION.pts の境を越えると 1 段上がる（addFallPts。battle/combatClimax.selfLoss）
-//   ・段が深いほど、吸われる量・一度に吸われる上限・絶頂で減る HP が増える（battle/combatClimax.js・balance.fall）
-//   ・絶頂で HP が 0 になったら敗北
-// 保存先は persistent.runFall（いまの段）と persistent.maxFall（これまでの最高。拠点の交換所・堕落の祝福）。
+//   ・段が深いほど、吸われる量・一度に吸われる上限 が増える（battle/combatClimax.js・balance.fall）
+//   ・Lv1 で経験値も 0 になったら敗北
+// 保存先は persistent.runFall（いまの段）と persistent.maxFall（これまでの最高。堕ち度の効果・堕落の祝福）。
 export const CORRUPTION = {
   max: 5,
   names: ['', '揺らぎ', '甘え', '溺れ', '虜', '堕落'],
@@ -20,7 +20,7 @@ export function fallLevelOf(persistent) {
   return Math.max(0, Math.min(CORRUPTION.max, Math.round(persistent?.runFall ?? 0)));
 }
 
-/** これまでに届いた、いちばん深い段（拠点の交換所・堕落の祝福） */
+/** これまでに届いた、いちばん深い段（堕ち度の効果・堕落の祝福） */
 export function bestFallLevel(persistent) {
   return Math.max(fallLevelOf(persistent), Math.min(CORRUPTION.max, persistent?.maxFall ?? 0));
 }

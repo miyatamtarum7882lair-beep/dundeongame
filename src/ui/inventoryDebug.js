@@ -67,14 +67,8 @@ export function buildInventoryDebug(save, B, onChange) {
       btn('+100', () => { run.gold = (run.gold ?? 0) + 100; changed(); }),
       btn('+1000', () => { run.gold = (run.gold ?? 0) + 1000; changed(); }),
       btn('0 にする', () => { run.gold = 0; changed(); }));
-    row(root, '雪辱ポイント', num(p.rp ?? 0, 0, 999999, (v) => { p.rp = v; onChange?.(); }),
-      btn('+100', () => { p.rp = (p.rp ?? 0) + 100; changed(); }),
-      btn('+1000', () => { p.rp = (p.rp ?? 0) + 1000; changed(); }),
-      btn('-100', () => { p.rp = Math.max(0, (p.rp ?? 0) - 100); changed(); }),
-      btn('0 にする', () => { p.rp = 0; changed(); }));
 
-    // ---- 拠点の強化（雪辱ポイントで得た永続能力）----
-    root.append(heading('拠点の強化（雪辱ポイントで得た永続能力）'));
+    root.append(heading('勇者のウェブの能力'));
     for (const [id, up] of Object.entries(BASE_UPGRADES)) {
       row(root, up.name, num(p.baseUpgrades[id] ?? 0, 0, up.max, (v) => { p.baseUpgrades[id] = v; onChange?.(); }, '64px'),
         el('span', `/ ${up.max}　${upgradeDesc(up, p.baseUpgrades[id] ?? 0, B)}`, { color: '#cbbbd0', fontSize: '12px' }));
@@ -85,10 +79,10 @@ export function buildInventoryDebug(save, B, onChange) {
     // ---- アイテム ----
     root.append(heading('アイテム'));
     for (const [id, it] of Object.entries(ITEMS)) {
-      row(root, it.name, num(p.consumables[id] ?? 0, 0, 99, (v) => { p.consumables[id] = v; onChange?.(); }, '70px'),
-        btn('+5', () => { p.consumables[id] = Math.min(99, (p.consumables[id] ?? 0) + 5); changed(); }));
+      row(root, it.name, num(p.consumables[id] ?? 0, 0, it.max ?? 99, (v) => { p.consumables[id] = v; onChange?.(); }, '70px'),
+        btn(it.max ? '+' + it.max : '+5', () => { p.consumables[id] = Math.min(it.max ?? 99, (p.consumables[id] ?? 0) + 5); changed(); }));
     }
-    row(root, 'まとめて', btn('全部 10 個', () => { for (const id of Object.keys(ITEMS)) p.consumables[id] = 10; changed(); }),
+    row(root, 'まとめて', btn('全部 10 個', () => { for (const id of Object.keys(ITEMS)) p.consumables[id] = Math.min(10, ITEMS[id].max ?? 10); changed(); }),
       btn('全部 0 個', () => { for (const id of Object.keys(ITEMS)) p.consumables[id] = 0; changed(); }));
 
     // ---- 装備：武器・防具・装飾品（data/equipment.js）----

@@ -11,11 +11,18 @@ export class GameClock {
     this.timers = new Map();
     this.nextId = 1;
     this.stopLeft = 0;          // ヒットストップ（2026-12-13）：残りの実時間（秒）。そのあいだ、ゲーム内の時間は止まる
+    this.slowLeft = 0;
   }
 
   /** ヒットストップ（2026-12-13）：sec 秒（実時間）だけ、ゲーム内の時間を止める。重なったら長いほう */
   hitStop(sec) {
     if (sec > 0) this.stopLeft = Math.max(this.stopLeft, Math.min(0.4, sec));
+  }
+
+  // 操作中の早送り倍率は保持する。ポーズ中は演出も進めない。
+  slowFor(sec, rate) {
+    this.slowLeft = Math.max(0, sec);
+    this.slowRate = rate;
   }
 
   get stopping() {
@@ -50,7 +57,10 @@ export class GameClock {
       return 0;
     }
 
-    const dt = Math.min(real, this.maxDtSec) * this.speed;
+    const step = Math.min(real, this.maxDtSec);
+    const slow = Math.min(step, this.slowLeft);
+    this.slowLeft -= slow;
+    const dt = (step - slow + slow * (this.slowRate ?? 1)) * this.speed;
     this.time += dt;
     this.runTimers();
     return dt;

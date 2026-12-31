@@ -280,7 +280,7 @@ function withGamble(kind, terrain = 'plaza') {
   assert.equal(u.dormant, 'show');
   heroTo(exp, g.seat.x, g.seat.y);
   let rare = 0;
-  c.openGoldChest = () => { rare += 1; };
+  c.openRareReward = () => { rare += 1; };
   c.gimmickFinish = () => false;
   c.hs.mp = c.hs.maxMp;
   const mp0 = c.hs.mp;
@@ -290,7 +290,7 @@ function withGamble(kind, terrain = 'plaza') {
   assert.ok(!u.dormant && u.lured, 'その子は、ふつうの子に');
   // 途中で離れる
   const t2 = withGamble('show');
-  t2.c.openGoldChest = () => { rare += 1; };
+  t2.c.openRareReward = () => { rare += 1; };
   heroTo(t2.exp, t2.g.seat.x, t2.g.seat.y);
   t2.c.districtTurn();
   heroTo(t2.exp, t2.g.seat.x + 1, t2.g.seat.y + 1);

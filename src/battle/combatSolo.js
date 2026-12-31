@@ -101,7 +101,7 @@ export const soloMethods = {
     if (s.flow) this.soloFlowBeat(s.flow.beats.length - 1);   // 飛ばした段（画面の無いときは全部）も、濃くしてから
     s.phase = 'climax';
     this.hs.mp = 0;
-    // 拘束の絶頂と同じ仕組み（HP を失う・毎秒吸われる・余韻）。bound は「始めてよい」の印
+    // 拘束の絶頂と同じ仕組み（魔力を失う・毎秒吸われる・余韻）。bound は「始めてよい」の印
     const burst = s.kind === 'burst';
     const F = this.B.solo.flow;
     const base = climaxDurationSec(this.climax.getCount?.() ?? 0);

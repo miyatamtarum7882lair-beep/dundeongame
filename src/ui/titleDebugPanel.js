@@ -6,8 +6,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { STAGES } from '../data/stages.js';
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
 import { runDebugAction } from '../core/debugTools.js';
-import { TRAIN_STATS, STAT_LABEL, trainLv, setTrainLv, statText, TRAIN_PARTS, clampResist } from '../battle/heroTrain.js';
-import { ATTRS } from '../data/enemies.js';
+import { ATTRS, RESIST_PARTS } from '../data/enemies.js';
 import { el } from './defeatRecapView.js';
 
 const BTN = { padding: '6px 12px', cursor: 'pointer', color: '#fff', background: '#4a2a55', border: '1px solid #d88db8', borderRadius: '7px', fontWeight: '600', fontSize: '13px' };
@@ -77,35 +76,11 @@ export function openTitleDebugPanel({ save, B, onClose, resistOffset = null, res
   Object.assign(heading.style, { margin: '0 0 2px', textAlign: 'center' });
   panel.append(heading);
 
-  // ---- 雪辱ポイント ----
-  const rpSec = section(panel, '雪辱ポイント');
-  const rp = numberControl(p.rp ?? 0, 0, 9999999, (v) => { p.rp = v; }, '140px');
-  addRow(rpSec, '持っている量', rp,
-    button('+100', () => { p.rp = (p.rp ?? 0) + 100; rp.value = String(p.rp); }),
-    button('+1000', () => { p.rp = (p.rp ?? 0) + 1000; rp.value = String(p.rp); }));
-
-  // ---- 鍛錬（2026-12-12）：無制限に伸ばす（1 周に 1 回の制限・段の上限を外す）・値を直接いじる ----
-  const trSec = section(panel, '鍛錬');
-  const unl = el('input');
-  unl.type = 'checkbox';
-  unl.checked = Boolean(options.trainUnlimited);
-  unl.addEventListener('change', () => { options.trainUnlimited = unl.checked; });
-  const unlLabel = el('label');
-  Object.assign(unlLabel.style, { display: 'flex', gap: '6px', alignItems: 'center', cursor: 'pointer' });
-  unlLabel.append(unl, el('span', '何度でも鍛えられる・上限なし（稽古・鍛錬の柱）'));
-  addRow(trSec, '無制限', unlLabel);
-  for (const key of TRAIN_STATS) {
-    const show = el('span');
-    Object.assign(show.style, { color: '#ffd6ec', minWidth: '70px' });
-    const sync = () => { show.textContent = statText(p, B, key); };
-    const num = numberControl(trainLv(p, key), 0, 99999, (v) => { setTrainLv(p, key, v); sync(); }, '90px');
-    const bump = (d) => () => { setTrainLv(p, key, trainLv(p, key) + d); num.value = String(trainLv(p, key)); sync(); };
-    sync();
-    addRow(trSec, `　${STAT_LABEL[key]}（段）`, num, button('+1', bump(1)), button('+10', bump(10)), show);
-  }
+  const trSec = section(panel, '耐性');
+  const clampResist = (v) => Math.max(B.resist.floor, Math.min(B.resist.cap, Math.round(v)));
   p.resistances ??= {};
   // 2026-12-13：左の耐性の表示（装備・技能・レリック・拠点の強化を足した値）で見せて、その値になるように素の値を書く（前は素の値で、表示とずれていた）
-  for (const a of TRAIN_PARTS) {
+  for (const a of RESIST_PARTS) {
     const off = () => resistOffset?.(a) ?? 0;
     const shown = () => (resistClamp ?? clampResist)((p.resistances[a] ?? 0) + off());
     const write = (target) => { const t = clampResist(target); p.resistances[a] = Math.round(t - off()); };

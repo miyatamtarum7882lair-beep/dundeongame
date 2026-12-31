@@ -3,7 +3,7 @@
 //   A 狩人が狩られる夜（特別な階 huntedNight）：抑制の香が効いているあいだ、女の子は怖がって逃げる。
 //     逃げる先には「通りすがりの罠」（縄）。踏むと動けなくなり、まわりの子が振り返る。香が切れると、みんなで狩りに来る
 //   B 降参のふり：追いつめた子が「見逃して」。見逃して近づくと抱きつかれて、そのまま吸われる（全部うそ）。とどめを刺せば、何も起きない
-//   C 介抱の罠：果てたあと、そばの子が看病してくる。休めば HP・我慢が戻るが、撫でられて堕ちていく。歩けば起きて離れられる。
+//   C 介抱の罠：果てたあと、そばの子が看病してくる。休めば我慢が戻るが、撫でられて堕ちていく。歩けば起きて離れられる。
 //     休みつづけると「お礼」に捕まる／お腹を空かせた子：経験値を分けると、目覚めて強い狩人になる
 //   約束のお守り：仲間が、誘惑に負けない約束をくれる（1 回の冒険に 1 度）。誘いを断ると我慢が少し戻る。誘いに乗ると砕ける
 //   数値は balance.js の huntTricks（特別な階は floorThemes.themes.huntedNight）
@@ -412,11 +412,8 @@ export const huntMethods = {
       return;
     }
     const mp = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * (N.mpHeal ?? 0.06)));
-    const hp = Math.min(hs.maxHp - hs.hp, Math.round(hs.maxHp * (N.hpHeal ?? 0.04)));
     if (mp > 0) hs.mp += mp;
-    if (hp > 0) hs.hp += hp;
-    const parts = [hp > 0 ? `HP +${hp}` : null, mp > 0 ? `我慢 +${mp}` : null].filter(Boolean);
-    if (parts.length) this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 30, text: parts.join(' '), style: 'heal' });
+    if (mp > 0) this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 30, text: `我慢 +${mp}`, style: 'heal' });
     this.fx({ type: 'flow', from: this.head(g), to: this.head(hero), shapes: ['heart'], colors: [this.theme(g).main, '#ffd0e8'], count: 6, size: [4, 7], life: 0.6, glow: true });
     this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `撫でられて、堕ちていく……（お礼まで あと ${(N.maxTurns ?? 5) - n.turns}）`, color: this.theme(g).main, size: 14, life: 1.3 });
     if (Math.random() < 0.6) this.speak(g, pick(NURSE.stay));

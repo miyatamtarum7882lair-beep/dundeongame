@@ -1,8 +1,9 @@
 // File: src/core/storage.js
 import { saveSchema, SAVE_VERSION, createDefaultSave, newRunHero } from '../data/saveSchema.js';
+import { restoreHeroWeb, HERO_IDS } from '../data/heroNodes.js';
 import { B } from '../data/balance.js';
 import { settleLapPoints, stageOfPoints } from '../battle/skillTree.js';
-import { heroStartLevel } from '../battle/heroBonus.js';
+import { heroStartLevel, heroCapacityBonus } from '../battle/heroBonus.js';
 import { ITEMS } from '../data/shopCatalog.js';
 import { RUN_SKILLS_BY_ID, weaponTechIds } from '../data/runSkills.js';
 import { RELICS } from '../data/relics.js';
@@ -37,7 +38,7 @@ export function fitReworkedRun(data) {
     // 常に効く技能：レリックの一覧にも
     run.relics = Array.isArray(run.relics) ? run.relics.filter((r) => RELICS[r?.id] || RUN_SKILLS_BY_ID[r?.id]) : [];
     for (const [id, n] of Object.entries(run.runSkills)) {
-      if (RUN_SKILLS_BY_ID[id].active) continue;
+      if (RUN_SKILLS_BY_ID[id].active || RUN_SKILLS_BY_ID[id].trait) continue;
       const have = run.relics.filter((r) => r.id === id).length;
       for (let k = have; k < n; k++) run.relics.push({ id });
     }
@@ -107,13 +108,76 @@ export function deepMerge(defaults, saved) {
   return saved;
 }
 
-// 将来のバージョン変換はここに足す
-export function migrate(data) {
+// v19：階の控えはその時点から続ける。通常セーブだけ、旧版の開始レベルを解消する。
+function migrateLevelLife(data, keepLevel) {
+  const p = data.persistent;
+  const run = data.currentRun;
+  if (!isPlainObject(p)) return;
+  delete p.heroTrain;
+  delete p.heroPowerDrained;
+  delete p.heroPower;
+  if (!keepLevel) delete p.heroReturnLevel;
+  for (const key of ['maxHpBonus', 'trainUnlimited', 'startLevel']) delete p.debugSettings?.[key];
+  const convertUpgrades = (up) => {
+    if (!isPlainObject(up)) return;
+    delete up.heroPower;
+    if (up.maxHp) up.maxMana = Math.max(up.maxMana ?? 0, up.maxHp);
+    delete up.maxHp;
+  };
+  convertUpgrades(p.baseUpgrades);
+  if (Array.isArray(p.spillNodePending)) for (const node of p.spillNodePending) convertUpgrades(node?.prev);
+  if (Array.isArray(p.spillWebPending)) p.spillWebPending = p.spillWebPending.filter((id) => id !== 'heroPower').map((id) => id === 'maxHp' ? 'maxMana' : id);
+  if (Array.isArray(p.spillStatPending)) p.spillStatPending = p.spillStatPending.filter((s) => ['rp', 'resist'].includes(s?.kind));
+  if (!isPlainObject(run)) return;
+  for (const h of [run.hero, run.entryHero]) {
+    if (!isPlainObject(h)) continue;
+    for (const key of ['hp', 'maxHp', 'hpLevel', 'upHp']) delete h[key];
+    if (!keepLevel) {
+      h.level = h.startLevel = heroStartLevel(p, B);
+      h.exp = 0;
+    }
+    if (h !== run.hero) continue;
+    const { mp, mana } = heroCapacityBonus(p, B);
+    h.maxMana = B.mana.max + mana;
+    h.upMana = mana;
+    if (!keepLevel || (data.version ?? 0) < 18) h.mana = h.maxMana;
+    const base = newRunHero(p, B.battle.levelUp, h.level);
+    h.maxMp = keepLevel && Number.isFinite(h.maxMp)
+      ? Math.max(1, h.maxMp - (h.upMp ?? 0) + mp) : base.maxMp + mp;
+    h.upMp = mp;
+    h.mp = Math.min(h.mp ?? h.maxMp, h.maxMp);
+  }
+}
+
+// 水晶が古い道具として除かれる前に、所持分と店頭の売れ残りを地図にする。
+function migrateItemsAndFinisher(data) {
+  const p = data.persistent;
+  const items = p?.consumables;
+  if (isPlainObject(items)) {
+    items.dreamMap = (items.dreamMap ?? 0) + (items.trapSight ?? 0);
+    delete items.trapSight;
+    items.levelHoney ??= 0;
+  }
+  const run = data.currentRun;
+  const slots = run?.merchantStock?.slots;
+  if (Array.isArray(slots)) for (const slot of slots) {
+    if (slot?.kind === 'item' && slot.id === 'trapSight') slot.id = 'dreamMap';
+  }
+  // v21 までの満タンは 150 から「溜めの呼吸」で短縮。冒険中の割合は切り捨てて保つ。
+  if (Number.isFinite(run?.finGauge)) {
+    const oldMax = Math.round(150 * Math.max(0.5, 1 - 0.05 * (p?.baseUpgrades?.finCharge ?? 0)));
+    const max = B.heroFinisher.max;
+    run.finGauge = Math.max(0, Math.min(max, Math.floor(run.finGauge * max / oldMax)));
+  }
+}
+
+export function migrate(data, { keepLevel = false } = {}) {
   if (!isPlainObject(data)) throw new Error('セーブデータの形式が不正です');
   if (typeof data.version === 'number' && data.version > SAVE_VERSION) {
     throw new Error('新しい版のセーブデータです。ゲームを更新してください');
   }
   const previousVersion = data.version ?? 0;
+  if (previousVersion < 22) migrateItemsAndFinisher(data);
   dropRemovedGrowth(data);
   renameMovedSkills(data);
   // v16：作り直しの前のセーブを、今のしくみに合わせる（何度呼んでも同じだが、版で分けておく）
@@ -165,6 +229,46 @@ export function migrate(data) {
   if (isPlainObject(vol) && vol.amb === undefined && typeof vol.se === 'number') vol.amb = Math.min(vol.se, createDefaultSave().settings.volume.amb);   // 環境音（2026-12-28）：効果音を消している人に、急に鳴り出さないように
   // 2026-12-28：はじめての案内（core/firstTips.js）は、前から遊んでいる人には出さない
   if (isPlainObject(data.settings) && !data.settings.tips && (data.persistent?.runCount ?? 0) > 0) data.settings.tips = { on: true, seen: { all: true } };
+  // v18：我慢（mp）とは別に魔力を持つ。階の控えにも同じ読みかえを通す。
+  if (isPlainObject(data.currentRun)) {
+    delete data.currentRun.skillCd;
+    const h = data.currentRun.hero;
+    if (isPlainObject(h)) {
+      if (previousVersion < 18 || !Number.isFinite(h.maxMana) || h.maxMana <= 0) h.maxMana = B.mana.max;
+      h.mana = previousVersion < 18 || !Number.isFinite(h.mana) ? h.maxMana : Math.max(0, Math.min(h.mana, h.maxMana));
+    }
+  }
+  if (previousVersion < 19) migrateLevelLife(data, keepLevel);
+  if (previousVersion < 20) {
+    const p = data.persistent ??= {};
+    restoreHeroWeb(p);
+    const run = data.currentRun;
+    if (run?.entryHero || run?.heroWebStart) run.heroWebStart = [...HERO_IDS];
+    // 階の控えでも、消費済みの量を回復せずに上限の差だけを反映する。
+    const h = run?.hero;
+    if (isPlainObject(h)) {
+      const { mp, mana } = heroCapacityBonus(p, B);
+      h.maxMp = Math.max(1, (h.maxMp ?? 1) - (h.upMp ?? 0) + mp);
+      h.maxMana = Math.max(1, h.maxMana - (h.upMana ?? 0) + mana);
+      h.upMp = mp;
+      h.upMana = mana;
+      h.mp = Math.min(h.maxMp, h.mp ?? h.maxMp);
+      h.mana = previousVersion < 18 ? h.maxMana : Math.min(h.maxMana, h.mana ?? h.maxMana);
+    }
+  }
+  if (previousVersion < 21 && isPlainObject(data.persistent)) {
+    const p = data.persistent;
+    p.plays = [];
+    p.innate = structuredClone(saveSchema.persistent.innate);
+    p.metThisPlay = Object.fromEntries(Object.entries(p.codex?.entries ?? {}).filter(([, e]) => e?.seen).map(([id]) => [id, true]));
+    // 旧版で床に預けた分は 1 度だけ返す。拾い直し用の印も消しておく。
+    if (Array.isArray(p.spillStatPending)) {
+      for (const s of p.spillStatPending) if (s?.kind === 'rp' && Number.isFinite(s.amt) && s.amt > 0) p.rp = (p.rp ?? 0) + s.amt;
+      p.spillStatPending = p.spillStatPending.filter((s) => s?.kind === 'resist');
+    }
+    if (data.currentRun?.spiteLast?.kind === 'rp') data.currentRun.spiteLast = null;
+    if (data.currentRun?.spillStatFloor) delete data.currentRun.spillStatFloor;
+  }
   data.version = SAVE_VERSION;
   return data;
 }
@@ -210,6 +314,10 @@ function restoreCharmPoints(save) {
   const recovered = Object.keys(inSave).length ? inSave : charmPointsFromBackup() ?? {};
   save.persistent.charmPoints = recovered;
   saveCharmPointsNow(recovered);
+}
+
+export function hasSavedGame() {
+  try { return !!localStorage.getItem(SAVE_KEY); } catch { return false; }
 }
 
 export function loadSave() {
@@ -295,7 +403,7 @@ export function blankRun(save) {
   return save.currentRun;
 }
 
-// 冒険の終わり（敗北・クリア・撤退）。夢魔の夢：拠点に戻ると、勇者は毎回同じレベル（勇者の力の解放で上がる）に戻る。
+// 冒険の終わり（敗北・クリア・撤退）。持ち帰ったレベルがあればそのまま、なければ上限で拠点に戻る。
 // 所持金は 0 から（余ったお金は、終わるときに雪辱ポイントに換えてある）。拾った武器も、その冒険だけ。
 // 敵の種族レベルは戻る（累計で吸った経験値・負け癖・記憶などは残る）
 export function resetRun(save) {
@@ -309,7 +417,7 @@ export function resetRun(save) {
   save.persistent.rareEquip = null;   // レアスキルも、その冒険だけ（2026-11-24）
 }
 
-/** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・HP・MP・武器） */
+/** ダンジョンに入る：夢の中の勇者を、最初の姿に戻す（レベル・魔力・我慢・武器） */
 export function freshDreamHero(save, { enter = false } = {}) {
   save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, heroCarryLevel(save.persistent, B, { enter }));
   return save.currentRun.hero;
@@ -346,11 +454,11 @@ export function exportSaveText(save, { runKeep = null } = {}) {
 }
 
 /** ファイルの中身を、今の版のセーブにする。セーブでなければ、理由つきで投げる */
-export function importSaveText(text) {
+export function importSaveText(text, options) {
   let data;
   try { data = JSON.parse(text); } catch { throw new Error('セーブデータのファイルではありません（読めない形式）'); }
   if (!isPlainObject(data) || !isPlainObject(data.persistent) || !isPlainObject(data.currentRun)) throw new Error('セーブデータのファイルではありません（中身が違う）');
-  return deepMerge(saveSchema, migrate(data));
+  return deepMerge(saveSchema, migrate(data, options));
 }
 
 /** 読み込んだセーブに差し替える（このあと、ページを読み込み直す）。このページでは、もう保存しない */

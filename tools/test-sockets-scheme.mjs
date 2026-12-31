@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { socketsOf, socketTake, socketReclaim, socketZoneOf } from '../src/battle/girlSockets.js';
+import { socketsOf, socketTake, socketZoneOf } from '../src/battle/girlSockets.js';
+import { restoreHeroWeb } from '../src/battle/heroWeb.js';
 import { treeMul, treeView, webPickMul } from '../src/battle/skillTree.js';
 import { layoutFor } from '../src/data/webLayout.js';
 import { isSpillBind, isSpillSkill } from '../src/data/spillSkills.js';
@@ -46,7 +47,7 @@ const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.
   socketTake(p, 'nekoMaid', { kind: 'node', id: 'cruelM1', name: '心の鎧' });
   assert.equal(socketsOf(p, 'nekoMaid')[1].lv, 2, '同じ力で 2 段');
   // 枠が埋まっていれば、空いた枠へ
-  socketTake(p, 'nekoMaid', { kind: 'node', id: 'cruelM2', name: '体力の器 II' });
+  socketTake(p, 'nekoMaid', { kind: 'node', id: 'cruelM2', name: '魔力の器 II' });
   assert.ok(socketsOf(p, 'nekoMaid').filter(Boolean).length === 2, '空いた枠へ');
   // 固有の枠：拾うと育つ
   socketTake(p, 'nekoMaid', { kind: 'skill', id: 'thunder', name: '雷鳴' });
@@ -54,8 +55,10 @@ const put = (t, id, dx, dy = 0) => { const p = t.exp.freeNear(t.hero.tx + dx, t.
   assert.equal(socketsOf(p, 'nekoMaid').filter(Boolean).length, 3, '3 つとも埋まる（あふれたら上書き）');
   // 取り返す
   p.rp = 9999;
-  const r = socketReclaim(p, 'nekoMaid', 1, B);
-  assert.ok(r.ok && !socketsOf(p, 'nekoMaid')[1], '取り返すと、枠は空に戻る');
+  const before = structuredClone(socketsOf(p, 'nekoMaid'));
+  restoreHeroWeb(p);
+  assert.deepEqual(socketsOf(p, 'nekoMaid'), before);
+  assert.equal(p.rp, 9999);
   assert.ok(webPickMul(p, 'nekoMaid', B) >= 1);
 }
 

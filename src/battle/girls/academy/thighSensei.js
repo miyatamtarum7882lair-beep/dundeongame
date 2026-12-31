@@ -63,7 +63,7 @@ export const thighPinchMech = {
       const C = kitOf(this, ID);
       st.n += 1;
       st.wait = 0;
-      const node = ownedHeroNodes(this.p).length > 0 && Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
+      const node = ownedHeroNodes(this.p, this.save.currentRun).length > 0 && Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
       if (node) st.nodes += 1;
       const lost = siphon(this, e, C.trickle ?? 0.4).lost ?? 0;
       hud(this, KEY, 'squeeze', { color: st.color, n: st.n, max: st.max, node, lost });

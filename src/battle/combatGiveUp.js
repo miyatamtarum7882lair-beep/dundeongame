@@ -1,19 +1,25 @@
 // File: src/battle/combatGiveUp.js
 // Combat のメソッド群：あきらめる（メニューの「あきらめる」）。
-//   HP が 1 になり、近くの子たちに拘束される（いなければ、どこからか現れる）。もがけない。
+//   近くの子たちに拘束され、最後の拍で残った経験値を渡す。
 //   経験値を思いっきり濃くされ（何度かに分けて、どろっと）、焦らされてから搾り取られ、絶頂で倒れる → 敗北・ゲームオーバー
 //   数値は balance.js の giveUp
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { stageRoster } from '../data/stages.js';
 import { shiftCorruption, CORRUPTION } from '../data/corruption.js';
-import { heroNodeDef } from './heroWeb.js';
+import { heroNodeDef, heroWebView } from './heroWeb.js';
 import { reachOk } from '../dungeon/levels.js';
 import { pick } from '../core/util.js';
-import { ownedHeroNodes } from './spill/common.js';
+import { heroNodePick, ownedHeroNodes } from './spill/common.js';
+import { socketTake } from './girlSockets.js';
+
+const socketSource = (id) => ({
+  kind: id.startsWith('s:') ? 'skill' : id.startsWith('r:') ? 'rare' : 'node',
+  id: /^[sr]:/.test(id) ? id.slice(2) : id, name: heroNodeDef(id)?.name ?? id
+});
 
 // あきらめた・倒れたあとの拘束で、スキルウェブを吸い出すときの声
 const WEB_DRAIN_LINES = [
-  'あなたが育てたウェブ……ひとつずつ、ほどいてもらうね♡',
+  'あなたのウェブ……ひとつずつ、ほどいてもらうね♡',
   'ここも、もらい♡ ……ほら、また糸が切れた',
   '抵抗しないから、するする抜けちゃう♡',
   'わたしのウェブに、あなたの力が咲いてく……♡',
@@ -48,8 +54,7 @@ export const giveUpMethods = {
     const { B, hs } = this;
     const G = B.giveUp;
     const hero = this.exp.hero;
-    hs.hp = 1;
-    shiftCorruption(this.p, CORRUPTION.max);   // 身を任せた：堕ちきる（この拘束の絶頂で、ちょうど HP 0。bound.giveUp）
+    shiftCorruption(this.p, CORRUPTION.max);
     this.companionSawSelfLoss?.('giveUp', 10);   // 2026-12-06：仲間が見ている
     this.emit('persist');
     hs.mp = Math.min(hs.mp, Math.max(1, Math.round(hs.maxMp * G.mpKeep)));   // すぐに焦らしへ
@@ -77,7 +82,7 @@ export const giveUpMethods = {
     const hb = this.body(hero);
     const hy = this.head(hero).y;
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.4, mode: 'full', life: 1.6, inSec: 0.2 });
-    this.fx({ type: 'callout', x: hb.x, y: hy - 130, text: 'あきらめた……　HP 1', color: '#ff4fa3', size: 34, life: 2.2, rise: 10 });
+    this.fx({ type: 'callout', x: hb.x, y: hy - 130, text: 'あきらめた……', color: '#ff4fa3', size: 34, life: 2.2, rise: 10 });
     this.emit('se', { id: 'temptPrelude', gain: 0.9 });
     this.emit('log', 'giveUp', { names: bound.binders.map((b) => b.unit.name).join('・') });
     if (lead) this.later(0.5, () => { if (this.bound?.giveUp) this.speak(lead, pick(GIVE_UP_LINES)); });
@@ -131,7 +136,7 @@ export const giveUpMethods = {
 
   /**
    * あきらめた・倒れたあとの拘束（2026-12-11）：拘束している子たちが、順番に主人公のスキルウェブのノードを吸い出す。
-   *   吸われたノードは閉じ、その子のウェブの「奪った力の枠」に宿る（祭壇で取り返せる）。数値は balance の giveUp.webDrain
+   *   吸われたノードは閉じ、その子のウェブの「奪った力の枠」に宿る。数値は balance の giveUp.webDrain
    *   boundUpdate から毎フレーム。最後のドレインの溜め・絞りのあいだは止める
    */
   lostWebDrainUpdate(dt) {
@@ -139,32 +144,58 @@ export const giveUpMethods = {
     const W = this.B.giveUp?.webDrain;
     if (!bound || !W || !(bound.giveUp || bound.defeatShow) || this.climax.holding()) return;
     const st = (bound.webDrain ??= { t: W.firstSec ?? 1, n: 0, i: 0 });
-    const max = bound.defeatShow ? W.defeatMax : W.max;
-    if (st.n >= max) return;
+    if (st.empty) return;
     st.t -= dt;
     if (st.t > 0) return;
     st.t = bound.defeatShow ? W.defeatEverySec : W.everySec;
-    const nodes = ownedHeroNodes(this.p);
-    if (!nodes.length) { st.n = max; return; }
     const live = bound.binders.filter((b) => this.exp.units.includes(b.unit));
     if (!live.length) return;
     const u = live[st.i++ % live.length].unit;
-    if (!this.absorbHeroNode(u, { points: W.points, talk: st.n === 0 ? 1 : 0.35 })) return;
-    st.n += 1;
+    if (bound.defeatShow) {
+      this.drainDefeatWeb(u, Math.max(1, W.defeatBeats - st.n));
+      st.n++;
+      st.empty = !ownedHeroNodes(this.p, this.save.currentRun).length;
+    } else if (this.absorbHeroNode(u, { points: W.points, talk: st.n === 0 ? 1 : 0.35 })) st.n++;
+  },
+
+  // 演出の長さを保つため、残りの拍で分ける。最後の拍はスキルの残り段を含めて全て渡す。
+  drainDefeatWeb(u, beats = 1) {
+    if (this.save.sandboxBackup) return 0;
+    const run = this.save.currentRun;
+    const left = ownedHeroNodes(this.p, run);
+    if (!left.length) return 0;
+    const before = heroWebView(this.p, { run });
+    const count = beats > 1 ? Math.ceil(left.length / beats) : Infinity;
+    const ids = [];
+    while (ids.length < count) {
+      const id = heroNodePick(this.p, run);
+      if (!id || !this.closeHeroNode(id, { mode: 'absorb', by: u, batch: true })) break;
+      ids.push(id);
+      if (u) socketTake(this.p, u.speciesId, socketSource(id));
+    }
+    if (!ids.length) return 0;
+    this.eco.syncCapacity(['maxMp', 'maxMana']);
+    this.heroWebLoss(ids, before, 'absorb', u);
+    if (u) {
+      const pts = this.B.giveUp.webDrain.points;
+      this.treeGain(u, Object.fromEntries(Object.entries(pts).map(([k, n]) => [k, n * ids.length])), u);
+      this.gainDrainExperience(u, this.B.rpDrain.expPerLevel * ids.length, { fromHero: false });
+    }
+    this.emit('persist');
+    return ids.length;
   },
 
   /**
-   * 主人公のスキルウェブのノードを 1 つ、その子が吸い出す（2026-12-11）。ノードは閉じ、その子のウェブの「奪った力の枠」に宿る（祭壇で取り返せる）
+   * 主人公のスキルウェブのノードを 1 つ、その子が吸い出す（2026-12-11）。ノードは閉じ、その子のウェブの「奪った力の枠」に宿る
    *   あきらめた・倒れたあとの拘束（lostWebDrainUpdate）と、拘束のドレインパルス（combatHarvest.pulseAbilityDrain）から
    * @returns {boolean} 吸い出せたか
    */
   absorbHeroNode(u, { points = { charm: 4, cruel: 4, tease: 4 }, talk = 0.35 } = {}) {
-    const nodes = ownedHeroNodes(this.p);
-    if (!u || !nodes.length) return false;
-    const id = pick(nodes);
+    const id = heroNodePick(this.p, this.save.currentRun);
+    if (!u || !id) return false;
     const name = heroNodeDef(id)?.name ?? id;
     if (!this.closeHeroNode(id, { mode: 'absorb', by: u })) return false;
-    this.girlSocketTake?.(u, { kind: 'node', id, name });
+    this.girlSocketTake?.(u, socketSource(id));
     this.treeGain?.(u, points, u);
     this.gainDrainExperience(u, this.B.rpDrain.expPerLevel, { fromHero: false });
     const hero = this.exp.hero;
@@ -173,7 +204,7 @@ export const giveUpMethods = {
     this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: this.head(u), shapes: ['star', 'heart', 'dot'], colors: ['#7ff0ff', th.main, '#ffffff'], count: 18, size: [4, 9], life: 0.8, spread: 20, glow: true });
     this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 60, text: `「${name}」を吸い出された……`, color: '#9fe3ff', size: 18, life: 1.6, rise: 12 });
     this.emit('se', { id: 'succubusSuck', tx: u.tx, ty: u.ty, gain: 0.7 });
-    this.emit('log', 'girlNote', { text: `${u.name}に、勇者のウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。織り直しの祭壇で取り返せる）` });
+    this.emit('log', 'girlNote', { text: `${u.name}に、勇者のウェブの「${name}」を吸い出された（${u.name}のウェブの「奪った力の枠」に宿る。拠点で戻せる）` });
     if (Math.random() < talk) this.later(0.4, () => { if (this.exp.units.includes(u)) this.speak(u, pick(WEB_DRAIN_LINES)); });
     this.emit('persist');
     return true;

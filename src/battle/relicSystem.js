@@ -9,14 +9,14 @@ import { RELICS } from '../data/relics.js';
 import { RUN_SKILLS, RUN_SKILLS_BY_ID, runSkillDesc } from '../data/runSkills.js';
 
 /** skill のレリック（押して使わない技能。「取り戻す」は外した） */
-const SKILL_RELICS = RUN_SKILLS.filter((s) => !s.active && s.id !== 'levelRestore');
+const SKILL_RELICS = RUN_SKILLS.filter((s) => !s.active && !s.trait && s.id !== 'levelRestore');
 
 /** レリックの中身：{ id, kind, name, icon, desc, max, cursed, cost, weapon } */
 export function relicDef(id, B) {
   const t = RELICS[id];
   if (t) return { id, kind: 'trinket', name: t.name, icon: t.icon ?? '◇', desc: t.desc, cost: t.cost ?? null, cursed: Boolean(t.cursed), max: t.cursed ? (B?.relics?.cursedMax ?? 1) : (B?.relics?.trinketMax ?? 2), weapon: null };
   const s = RUN_SKILLS_BY_ID[id];
-  if (s && !s.active && s.id !== 'levelRestore') return { id, kind: 'skill', name: s.name, icon: s.icon, desc: B ? runSkillDesc(s, B) : s.name, cost: null, cursed: false, max: s.max ?? 1, weapon: s.weapon ?? null };
+  if (s && !s.active && !s.trait && s.id !== 'levelRestore') return { id, kind: 'skill', name: s.name, icon: s.icon, desc: B ? runSkillDesc(s, B) : s.name, cost: null, cursed: false, max: s.max ?? 1, weapon: s.weapon ?? null };
   return null;
 }
 

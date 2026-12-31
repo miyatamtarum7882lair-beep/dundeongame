@@ -5,7 +5,7 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
-import { STAGES, NORMAL_STAGES, FINAL_STAGE_ID, FINAL_NEED, stageUnlocked, finalGate, gateAfterClear } from '../src/data/stages.js';
+import { STAGES, NORMAL_STAGES, FINAL_STAGE_ID, FINAL_NEED, stageUnlocked, finalGate, gateAfterClear, gateAfterDefeat } from '../src/data/stages.js';
 import { dockStages } from '../src/ui/baseDock.js';
 import { guideTopics } from '../src/data/guide.js';
 
@@ -42,7 +42,7 @@ assert.equal(gateAfterClear(P([N[0], FINAL_STAGE_ID]), N[0]), null, '前に淫�
   const p = P(N.slice(0, 2));
   const list = dockStages((id) => stageUnlocked(p, id), (id) => (p.stageClears[id] ?? 0) > 0, finalGate(p));
   const last = list.at(-1);
-  assert.deepEqual([last.id, last.open, last.pips, last.why], [FINAL_STAGE_ID, false, '♥♥♡♡　あと 2 つ', 'あと 2 つのステージをクリアすると開く']);
+  assert.deepEqual([last.id, last.open, last.pips, last.why], [FINAL_STAGE_ID, false, 'クリア ♥♥♡♡\n負け 0 / 10', 'あと 2 つクリア、または 10 回負けると開く']);
   assert.ok(list.slice(0, -1).every((s) => s.open && !s.why && !s.pips && s.color), 'ほかは、どれも開いている');
 }
 
@@ -84,6 +84,43 @@ for (const [ids, lit, open] of [[[], 0, false], [N.slice(0, 3), 3, false], [N.sl
 }
 
 // ---- 画面の文：番号・エクストラは出さない。数は決まりから ----
+{
+  const save = createDefaultSave(), p = save.persistent;
+  p.stats.defeatCount = B.finalGate.defeats - 1;
+  assert.equal(finalGate(p).defeatLeft, 1);
+  assert.equal(finalGate(p).by, null);
+  assert.ok(!stageUnlocked(p, FINAL_STAGE_ID));
+  const exp = new Exploration(B, save);
+  freshDreamHero(save);
+  exp.startFloor(1);
+  const c = exp.combat;
+  let recap;
+  c.on('defeatRecap', (info) => { recap = info; });
+  p.rp = 300;
+  save.currentRun.gold = 150;
+  c.defeated = { raceId: 'peachGal', skillId: 'nekoLick' };
+  c.finalizeDefeat(() => exp.cashOutGold('defeat'));
+  assert.equal(recap.rpGain, p.rp - 300);
+  assert.ok(recap.rpGain >= 150 / B.pickups.goldPerRp + B.baseCamp.rpOnDefeat.base);
+  assert.equal(p.stats.defeatCount, 10);
+  assert.equal(finalGate(p).by, 'defeat');
+  assert.ok(gateAfterDefeat(p).opened && stageUnlocked(p, FINAL_STAGE_ID));
+  p.stats.defeatCount++;
+  assert.equal(gateAfterDefeat(p), null);
+  assert.equal(gateAfterClear(p, N[0]), null);
+  const events = [];
+  for (const key of ['awaken', 'dreamGoesOn']) exp.on(key, (e) => events.push([key, e.count]));
+  const clear = (id) => { save.currentRun.stageId = id; exp.clearDungeon(); };
+  clear(FINAL_STAGE_ID);
+  assert.deepEqual(events, [['dreamGoesOn', 1]]);
+  for (const id of N.slice(0, 4)) clear(id);
+  assert.equal(finalGate(p).by, 'clear');
+  assert.equal(gateAfterClear(p, N[3]), null, '開いた知らせを繰り返さない');
+  clear(FINAL_STAGE_ID);
+  assert.deepEqual(events, [['dreamGoesOn', 1], ['awaken', 1]]);
+  assert.deepEqual([p.awakenings, p.dreamLoops], [1, 1]);
+}
+
 const guide = guideTopics(B).flatMap((t) => [t.q, ...t.a]).join('\n');
 assert.match(guide, /4 つクリアすると、淫魔城の門が開く/);
 assert.ok(!/ステージ ?\d|エクストラ/.test(guide), '遊び方に、番号が残っていない');

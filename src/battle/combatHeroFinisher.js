@@ -1,6 +1,6 @@
 // File: src/battle/combatHeroFinisher.js
 // Combat のメソッド群：主人公の必殺技・必殺魔法（溜め）と、溜めの最中の誘惑・刷り込み、ヒールの音の条件付け（2026-12-08。data/heroFinisher.js・docs/girls/finisher-imprint.md）
-//   ・必殺（2026-12-13：溜めをやめて、必殺ゲージに）：1 ターンに 1 たまり、gaugeTurns（150）ターンで満タン。満タンなら T キー（HUD の ★）で、すぐ放つ
+//   ・必殺：武器・スキルの命中と絶頂でたまり、満タンならすぐ放てる。
 //   ・満タンのあいだ（ターンの終わり）：そばの子が誘ってくる（選択肢 chargeAsk）
 //       乗る：ゲージが空になる。「刷り込み」が 1 つ重なり、次に満タンになっても必ず誘われる（続けて使われる）
 //       断る：ゲージはそのまま、次の一撃の威力が上がる。しばらくは誘ってこない。刷り込みが 1 つ薄れる
@@ -29,19 +29,18 @@ export const heroFinisherMethods = {
     return (this.save.persistent?.baseUpgrades?.[id] ?? 0) * (this.B.baseUpgradeValues?.[id] ?? 0);
   },
 
-  /** 必殺ゲージの満タン（ターン）。溜めの呼吸で短くなる（半分まで） */
   finNeed() {
-    return Math.max(1, Math.round((this.finCfg().gaugeTurns ?? 150) * Math.max(0.5, 1 - this.finUp('finCharge'))));
+    return this.finCfg().max;
   },
 
-  /** 必殺ゲージ（0〜finNeed）。1 ターンに 1 たまる（finTurn）。冒険の始めは、備えの構えのぶん溜まっている */
+  /** 冒険の始めは、備えの構えのぶん溜まっている */
   finGauge() {
     const need = this.finNeed();
     const start = Math.round(need * Math.min(1, this.finUp('finStart')));
     return Math.min(need, Math.max(0, this.save.currentRun?.finGauge ?? start));
   },
 
-  /** 満タンまで、あと何ターン（0 なら撃てる） */
+  /** 満タンまでに必要な量（0 なら撃てる） */
   finWait() {
     return Math.max(0, this.finNeed() - this.finGauge());
   },
@@ -50,6 +49,7 @@ export const heroFinisherMethods = {
   finBlocked() {
     const F = this.finCfg();
     if (!F.enabled || !this.exp || this.exp.base) return '使えない';
+    if (!this.p.baseUpgrades?.finForm) return '必殺の型を失っている';
     if (this.bound || this.defeated || this.solo || this.yielding) return FIN.blockedBound;
     const sealed = this.heroSealed?.() ?? 0;
     if (sealed) return `${this.save.currentRun.heroSeal.label}で、撃てない（あと ${sealed} ターン）`;
@@ -90,17 +90,35 @@ export const heroFinisherMethods = {
     return null;
   },
 
-  /** ターンの終わり（combat.endTurn から）：ゲージが 1 たまる。満タンのあいだは、そばの子が誘ってくる */
+  // 当てる人数の上限を先に適用する。HUD にもいまの補正を含んだ量を出す。
+  finGainFor(kind, hits = 1) {
+    const run = this.save.currentRun;
+    const g = this.finCfg().gain;
+    const base = kind === 'skill' ? Math.min(g.skillMax, hits * g.skill) : g[kind];
+    const hitMul = kind === 'climax' ? 1 : 1 + this.finUp('finCharge');
+    // 絶頂開始の時点では limitOn() はもう false。限界を抜ける直前の記録を見る。
+    const limitMul = run.limit && run.runSkills?.limitFin ? this.B.runSkills.values.limitFin : 1;
+    return Math.round(base * hitMul * limitMul * 100) / 100;
+  },
+
+  // 端数は次の命中へ繰り越す。+10% が小さな当たりで消えないようにする。
+  finGain(kind, hits = 1) {
+    const run = this.save.currentRun;
+    const F = this.finCfg();
+    if (!run || !F.enabled || !this.p.baseUpgrades?.finForm || this.exp?.base || this.exp?.haven || !hits) return;
+    const before = this.finGauge();
+    if (before >= F.max) return;
+    const amount = Math.round(this.finGainFor(kind, hits) * 100) + (run.finFraction ?? 0);
+    run.finGauge = Math.min(F.max, before + Math.floor(amount / 100));
+    run.finFraction = run.finGauge === F.max ? 0 : amount % 100;
+    if (run.finGauge === F.max) this.finReadyFx();
+  },
+
+  /** ターンの終わりは、満タンのあいだの誘いだけ。 */
   finTurn() {
     const run = this.save.currentRun;
-    if (!run || !this.finCfg().enabled || !this.exp || this.exp.base || this.exp.haven) return;   // セーフティルームを歩き回っても、たまらない（2026-12-31）
-    const need = this.finNeed();
-    const g0 = this.finGauge();
-    if (g0 < need) {
-      run.finGauge = g0 + 1;
-      if (run.finGauge >= need) this.finReadyFx();
-      return;
-    }
+    if (!run || !this.finCfg().enabled || !this.exp || this.exp.base || this.exp.haven) return;
+    if (!this.p.baseUpgrades?.finForm || this.finWait() > 0) return;
     if (this.bound || this.defeated || this.solo || this.yielding || run.finTempted) return;
     this.finTemptTry();
   },

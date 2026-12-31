@@ -1,6 +1,5 @@
 // File: src/battle/combatHero.js
 // Combat のメソッド群：主人公の行動（武器・攻撃・連撃・攻撃時のふれあい・撃破）。combat.js から Combat.prototype へ取り込む。
-import { trainCritRate, critMulOf } from './heroTrain.js';
 import { ATTRS, ENEMIES_BY_ID } from '../data/enemies.js';
 import { STATUSES, ATTACK_FLOOR } from '../data/conditioning.js';
 import { recordMarkEvent } from './learning.js';
@@ -8,7 +7,7 @@ import { baseTouchRate, pickTouchAttr } from './touchRate.js';
 import { expNeeded, expReward, expScale } from './damage.js';
 import { enemyLevelMpMul as mpLvMul } from './drainLevel.js';
 import { damageTakenMul } from './combatElite.js';
-import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, weaponRange, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
+import { comboRateFor, comboMaxFor, touchChanceAdd, killHealRate, heroWeapon, attackPower, fullBladeMul, weaponRange, staffSplashMul, spearFar, relicEff } from './heroBonus.js';
 import { TOUCH_GEAR_LINES, attackTag } from './combatShared.js';
 
 // 武器ごとの、振る音（空振りでも鳴る。2026-12-08）
@@ -58,6 +57,7 @@ export const heroMethods = {
     // 装飾品：先手の指輪（無傷の子）・狩人の徽章（エリート）・狂戦士の首飾り（MP が 3 割以下）
     const relicMul = (enemy.hp >= enemy.maxHp ? rel.firstStrike : 1) * (enemy.elite ? rel.eliteMul : 1) * (hs.mp <= hs.maxMp * 0.3 ? rel.lowMpAttack : 1)
       * (rareOn(this.save, 'rareBlade') ? B.rareSkills.bladeMul : 1)   // レアスキル「勇者の剣気」
+      * (this.skillTargets ? 1 : fullBladeMul(this.save, B))
       * heroAttackUpMul(this.save, B, enemy)
       * (this.pledgeAttackMul?.(enemy) ?? 1);   // 二度と倒せなくなる約束（2026-12-05。combatTease.js）   // 勇者のウェブの外周：攻めの心得・レアスキル「先手の極意」
     const weak = Math.max(ATTACK_FLOOR, this.conditions.mult('attack'));   // 脱力：攻撃力が下がる（半分より下がらない）
@@ -87,8 +87,8 @@ export const heroMethods = {
     const wall = damageTakenMul(this, enemy) * this.charmBurnMul(enemy) * (countered ? B.counter.damageMul : 1) * (w10?.mul ?? 1);   // エリート・鉄壁・守護・目に焼き付いた子など
     // 肉球ミトン：触れてしまっても、いくらかのダメージは入る（手袋や指絡めで触れたときは入らない）
     const touchHit = touched && !touchGear && weapon === 'fist' ? rel.touchDamage : 0;
-    const crit = !dodged && !touched && (heroKeyBladeCrit(p, B) || Math.random() < trainCritRate(p, B));   // 鍛錬の会心率（2026-12-12）   // 深層の要石「勇者の覚醒」（2026-12-07）
-    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? critMulOf(p, B) : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
+    const crit = !dodged && !touched && heroKeyBladeCrit(p, B);
+    const dmg = dodged || (touched && !touchHit) ? 0 : Math.max(1, Math.round((crit ? B.heroWebDeep.bladeMul : 1) * power * this.eco.attackMul() * this.buffs.mult('damage') * wall * (this.heroGimmickAttackMul?.() ?? 1) * (touched ? touchHit : 1)));   // スキル「集中」「気合」
     const was = enemy.hp;
     enemy.hp = Math.max(0, enemy.hp - dmg);
     this.onEnemyDamaged(enemy, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
@@ -130,6 +130,11 @@ export const heroMethods = {
 
     // ヒットストップ（2026-12-13）：当たった瞬間に、時間が一瞬止まる（会心・倒した一撃は長く）
     if (!touched && !dodged && dmg > 0) {
+      if (was > 0 && enemy.decoyOf == null) {
+        // 正拳・発勁は通常攻撃の当たり判定を使うが、必殺と捨て身はスキル扱い。
+        if (this.skillTargets) this.skillTargets.add(enemy);
+        else this.finGain('weapon');
+      }
       const w = this.hitWeight(enemy, dmg);   // 2026-12-23：重い一撃ほど、長く止まり、大きく弾む
       this.hitStopAt(td, enemy.hp <= 0 ? 'kill' : crit ? 'crit' : splash ? 'splash' : 'normal', w);
       this.hitSquashAt(enemy, td, w, { big: crit || enemy.hp <= 0, splash });
@@ -430,7 +435,7 @@ export const heroMethods = {
     const { B } = this;
     const hs = this.hs;
     const hero = this.exp.hero;
-    const exp = Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
+    const exp = hs.level >= B.battle.heroLevelMax ? 0 : Math.round(expReward(enemy.level, B) * this.eco.expRewardMul() * expScale(hs.level, B) * (enemy.elite ? B.elite.expMul : 1));
     if (enemy.elite) this.eliteDeath(enemy, d);   // エリートの置き土産
     hs.exp += exp;
     const kd = relicEff(this.save).killDensity;   // 呪い「渇望の刃」：倒すたびに、経験値が濃くなる
@@ -441,7 +446,7 @@ export const heroMethods = {
     this.emit('learning', recordMarkEvent(this.p, enemy.speciesId, 'kill', B));
     const b = this.body(enemy);
     this.fx({ type: 'poof', delay: d, x: b.x, y: b.y });
-    this.emit('log', 'enemyDown', { name: enemy.name, exp });
+    this.emit('log', exp > 0 ? 'enemyDown' : 'enemyDownMax', { name: enemy.name, exp });
     this.uniqueOnKill?.(enemy);   // ユニーク：雪辱ポイント（combatUnique.js）
     this.companionFallenKilled?.(enemy);   // 堕ちた仲間（2026-12-04）：また会いに来る
     this.emit('enemyFell', { unit: enemy, hitAt: Math.max(0, d - 0.1), was });   // 2026-12-22：しくみの上では、もういない。絵は、当たるまで残す（ui/dungeonView.js の addFallen）
@@ -452,6 +457,10 @@ export const heroMethods = {
       hs.mp += heal;
       const hb0 = this.body(hero);
       this.fx({ type: 'damage', delay: d + 0.2, x: hb0.x, y: this.head(hero).y - 20, text: `我慢 +${heal}`, style: 'heal' });
+    }
+    if (enemy.decoyOf == null && this.save.currentRun.runSkills?.victoryMana) {
+      const n = this.restoreMana(B.runSkills.values.victoryMana);
+      if (n) this.fx({ type: 'damage', delay: d, x: this.body(hero).x, y: this.head(hero).y - 30, text: `魔力 +${n}`, style: 'heal' });
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
     this.gearOnKill?.(enemy);
@@ -467,17 +476,11 @@ export const heroMethods = {
       hs.exp -= expNeeded(hs.level, B);
       hs.level += 1;
       ups += 1;
-      // 最大HPは、そのランで初めて届いたレベルのときだけ増える（レベルダウンでは減らないため）
-      hs.hpLevel = Math.max(hs.hpLevel ?? hs.level - 1, hs.level - 1);
-      if (hs.level > hs.hpLevel) {
-        hs.maxHp += B.battle.levelUp.hp;
-        hs.hpLevel = hs.level;
-      }
       hs.maxMp += B.battle.levelUp.mp;
     }
+    if (hs.level >= B.battle.heroLevelMax) hs.exp = 0;
     if (ups > 0) {
       this.runStats();
-      hs.hp = Math.min(hs.maxHp, hs.hp + Math.round(hs.maxHp * B.battle.levelUp.healRate));   // 上がったときに 1 回だけ
       this.emit('log', 'heroLevelUp', { level: hs.level, ups });
       const hb = this.body(hero);
       this.fx({ type: 'sparkle', delay: d + 0.15, x: hb.x, y: hb.y });

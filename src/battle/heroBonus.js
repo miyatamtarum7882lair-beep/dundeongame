@@ -1,6 +1,6 @@
 // File: src/battle/heroBonus.js
 // 主人公の強さの上乗せを、1か所で計算する。
-//   ・拠点の強化（雪辱ポイント。persistent.baseUpgrades。data/shopCatalog.js の BASE_UPGRADES）
+//   ・勇者のウェブ（persistent.baseUpgrades。data/shopCatalog.js の BASE_UPGRADES）
 //   ・その冒険だけの技能（currentRun.runSkills。data/runSkills.js）
 //   ・持っていった武器（currentRun.hero.weapon。data/weapons.js）、拾った武器（hero.weaponItem。data/equipment.js）と、砥石の +（hero.weaponPlus）
 //   ・着けている装身具（currentRun.relics。data/relics.js。呪いを含む）
@@ -8,9 +8,26 @@
 import { WEAPON_IDS } from '../data/weapons.js';
 import { relicsOf, RELICS } from '../data/relics.js';
 import { weaponItemEff } from '../data/equipment.js';
-import { trainAtkMul } from './heroTrain.js';
+import { heroMissing } from './heroWeb.js';
 
 const lv = (o, id) => o?.[id] ?? 0;
+
+// 店・技能選び・戦闘で、同じ割引を使う。装飾品の封印も relicEff にまかせる。
+export function manaCostMul(save, B, id = null, turn = null) {
+  const run = save.currentRun;
+  const V = B.runSkills.values;
+  const quick = lv(run.runSkills, 'quickMind') * V.quickMind;
+  // ターンを使わない深呼吸と、店での通常消費の表示は連ね技に含めない。
+  const chain = id && run.runSkills?.alternate && run.lastSkillTurn === turn - 1 && run.lastHeroSkill && run.lastHeroSkill !== id;
+  return (1 - quick) * relicEff(save).manaCostMul * (chain ? 1 - V.alternateCut : 1);
+}
+
+// 満ちる刃は通常攻撃だけ。武器技と必殺も使う attackPower には混ぜない。
+export function fullBladeMul(save, B) {
+  const run = save.currentRun;
+  const V = B.runSkills.values;
+  return run.runSkills?.fullBlade && run.hero.mana >= run.hero.maxMana * V.fullBladeAt ? 1 + V.fullBlade : 1;
+}
 
 function parts(save, B) {
   const p = save.persistent;
@@ -56,7 +73,7 @@ export function weaponLabel(save, B) {
 export function relicEff(save) {
   const out = {
     attackMul: 1, comboAdd: 0, noCombo: false, expMul: 1, touchAny: 0, killDensity: 0, spawnMul: 1, stairsAtStart: false, pursuerAlways: false, debuffMul: 1,
-    killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, skillCdMul: 1, climaxHpMul: 1,
+    killHeal: 0, resistAll: 0, goldMul: 1, rangeAdd: 0, densityMul: 1, firstStrike: 1, eliteMul: 1, lowMpAttack: 1, manaCostMul: 1, climaxWillCap: 1,
     // 武器の効果（data/equipment.js の WEAPON_ITEMS の eff）
     touchAdd: 0, touchDamage: 0, chainAdd: 0, comboMaxAdd: 0, farMulAdd: 0, pushAdd: 0, nearMulAdd: 0, splashAdd: 0
   };
@@ -64,7 +81,8 @@ export function relicEff(save) {
   const sealed = (save.currentRun?.heroStatus?.statuses ?? []).some((s) => s.id === 'relicSealed');
   for (const r of sealed ? [] : relicsOf(save.currentRun)) {
     const e = RELICS[r.id].eff ?? {};
-    for (const k of ['attackMul', 'expMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'skillCdMul', 'climaxHpMul']) if (e[k]) out[k] *= e[k];
+    if (e.climaxWillCap) out.climaxWillCap = Math.min(out.climaxWillCap, e.climaxWillCap);
+    for (const k of ['attackMul', 'expMul', 'spawnMul', 'debuffMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack', 'manaCostMul']) if (e[k]) out[k] *= e[k];
     for (const k of ['comboAdd', 'touchAny', 'killDensity', 'killHeal', 'resistAll', 'rangeAdd']) if (e[k]) out[k] += e[k];
     for (const k of ['noCombo', 'stairsAtStart', 'pursuerAlways']) if (e[k]) out[k] = true;
   }
@@ -73,13 +91,6 @@ export function relicEff(save) {
   for (const k of ['attackMul', 'expMul', 'goldMul', 'densityMul', 'firstStrike', 'eliteMul', 'lowMpAttack']) if (w[k]) out[k] *= w[k];
   for (const k of ['comboAdd', 'killHeal', 'resistAll', 'rangeAdd', 'touchAdd', 'touchDamage', 'chainAdd', 'comboMaxAdd', 'farMulAdd', 'pushAdd', 'nearMulAdd', 'splashAdd']) if (w[k]) out[k] += w[k];
   return out;
-}
-
-/** 勇者のウェブの周のごほうび（回り終えた周のうち、いちばん上。balance.heroWebLaps.rewards） */
-export function lapRewardOf(p, B) {
-  const done = Math.max(0, Math.min(B.heroWebLaps?.max ?? 1, p?.heroWebLapsDone ?? 0));
-  for (let k = done; k >= 2; k--) if (B.heroWebLaps?.rewards?.[k]) return B.heroWebLaps.rewards[k];
-  return null;
 }
 
 /** 武器の能力「◯の攻撃力 +」の段 */
@@ -94,12 +105,13 @@ export function attackBreakdown(save, B) {
   const W = B.weapons;
   const id = heroWeapon(save);
   const bare = weaponGone(save) ? 0.6 : 1;   // 奪われて素手
-  const base = ((W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0)) * bare;
+  const innate = innateBonus(save.persistent, 'attack', B);
+  const base = ((W[id]?.attack ?? W.sword.attack) + (weaponItemOf(save)?.atk ?? 0)) * bare + innate;
   const plus = W.plusAttack * weaponPlusOf(save);
-  const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0));
+  const scar = rs.scarPower ? heroMissing(save.persistent) * V.scarPower : 0;
+  const skill = (1 + lv(rs, 'attackCap') * V.attackCap) * (1 + lv(rs, EDGE[id]) * (V[EDGE[id]] ?? 0)) * (1 + scar);
   const relic = relicEff(save).attackMul;
-  const train = trainAtkMul(save.persistent ?? {}, B);   // 鍛錬（2026-12-12）
-  return { weapon: id, base, plus, skill, relic, train, total: (base + plus) * skill * relic * train };
+  return { weapon: id, base, plus, skill, relic, total: (base + plus) * skill * relic };
 }
 
 /** 1 回の攻撃力（敵の HP は enemy.hpBase ×階の増え幅） */
@@ -162,17 +174,28 @@ export function spearFar(save, B) {
   return { mul: S.farMul + lv(rs, 'spearReach') * V.spearReach + rel.farMulAdd, push: Math.min(1, S.pushChance + lv(rs, 'spearPush') * V.spearPush + rel.pushAdd) };
 }
 
-/** 拠点に戻るたびに戻る、勇者のレベル（勇者の力の解放で上がる。上限は battle.heroLevelMax） */
-export function heroStartLevel(persistent, B) {
-  return heroDreamLevel(persistent, B);
+/** 吸われたままの持ち帰りは storage.heroCarryLevel で別に扱う。 */
+export function heroStartLevel(_persistent, B) {
+  return B.battle.heroLevelMax;
 }
 
-/** 勇者の力の解放の段階 lv での開始レベル（上限 battle.heroLevelMax） */
-export function heroDreamLevel(persistent, B, lvl = persistent?.baseUpgrades?.heroPower ?? 0) {
-  const D = B.heroDream;
-  const lapAdd = lapRewardOf(persistent, B)?.startLevel ?? 0;   // 勇者のウェブの周のごほうび（2026-11-29）
-  const deep = (B.baseUpgradeValues?.dreamDepth ?? 0) * (persistent?.baseUpgrades?.dreamDepth ?? 0);   // 深層「夢の深み」（2026-12-07）
-  return Math.min(B.battle.heroLevelMax ?? 9999, D.startLevel + D.levelPerUnlock * lvl + lapAdd + deep);
+/** 初期能力はノードの段数に混ぜない。ウェブが空になったときも残る。 */
+export function innateBonus(p, key, B) {
+  return (p?.innate?.[key] ?? 0) * (B.restart?.bonus?.[key] ?? 0);
+}
+
+export function manaPerTurn(p, B) {
+  return (p?.baseUpgrades?.manaCycle ? B.mana.perTurn : 0) + innateBonus(p, 'manaRegen', B);
+}
+
+/** mp は我慢。初期能力も一緒に差分計算し、階の再開で二重に足さない。 */
+export function heroCapacityBonus(persistent, B) {
+  const up = persistent?.baseUpgrades ?? {};
+  const v = B.baseUpgradeValues;
+  return {
+    mp: innateBonus(persistent, 'maxMp', B) + v.maxMp * (up.maxMp ?? 0),
+    mana: innateBonus(persistent, 'maxMana', B) + v.maxMana * (up.maxMana ?? 0) + v.dreamDepth * (up.dreamDepth ?? 0)
+  };
 }
 
 /** 倒したときの経験値の倍率 */

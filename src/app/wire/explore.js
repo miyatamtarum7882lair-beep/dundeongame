@@ -220,11 +220,15 @@ exploration.on('nextFloor', ({ floor, terrains, exits }) => {
 
 // 最後のステージを抜けた：目を覚ます
 exploration.on('awaken', ({ count }) => {
-  skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `夢魔の夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
-  floatLog.push({ text: '朝の光……勇者は、夢魔の夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
+  skillHud.show({ key: 'awaken', title: '勇者は、目を覚ました', sub: `サキュバスの夢から抜け出した（${count} 回目）。……けれど、夜が来れば、また夢の入り口へ`, color: '#fff6c8', holdSec: 6 });
+  floatLog.push({ text: '朝の光……勇者は、サキュバスの夢から目を覚ました！', color: 'gold', mark: '☀', importance: 'major' });
   audio.playSE('uiUnlock');   // 2026-12-11
 });
-// 繁華街：夜（出口の条件で、知らせが違う）・鍵で出口が開いた
+exploration.on('dreamGoesOn', ({ text }) => {
+  skillHud.show({ key: 'dreamGoesOn', title: text, color: '#d8bbff', holdSec: 6 });
+  floatLog.push({ text, color: 'pink', mark: '☾', importance: 'major' });
+});
+
 exploration.on('nightFall', ({ levelAdd, exit }) => {
   const sub = exit === 'night' ? `ネオンが灯り、街の出口が開いた。街の子たちが元気になる（Lv +${levelAdd}）`
     : exit === 'key' ? `街の子たちが元気になる（Lv +${levelAdd}）。鍵を持つ子が、自分から来る` : `街の子たちが元気になる（Lv +${levelAdd}）。援軍も早く来る`;
@@ -258,24 +262,22 @@ exploration.on('bossGateOpen', ({ x, y, name, where }) => {
   });
 });
 // 冒険が終わった：余ったお金を雪辱ポイントに
-exploration.on('goldCashOut', ({ gold, rp }) => {
+exploration.on('goldCashOut', ({ gold }) => {
   if (gold > 0) audio.playSE('coinTribute');   // 2026-12-11
-  floatLog.push({ text: `余ったお金 ${gold}G を、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '▲', importance: 'major' });
 });
-exploration.on('relicCashOut', ({ count, rp, rare }) => {
+exploration.on('relicCashOut', () => {
   later(0.25, () => audio.playSE('coinTribute'));   // 2026-12-11（お金の音と重ならないよう、少し遅らせる）
-  floatLog.push({ text: rare ? `レアスキル「${rare}」を、雪辱ポイント ${rp} に換えた` : `持っていたレリック ${count} つを、雪辱ポイント ${rp} に換えた`, color: 'cyan', mark: '✦', importance: 'major' });
 });
 // 敗北：夢魔の夢に囚われる
 exploration.on('dreamCaptured', ({ stageId } = {}) => {
-  const text = stageId === FINAL_STAGE_ID   // 最終ステージ（淫魔城）
-    ? '夢のいちばん深いところで、勇者は囚われた……「ずっと、ここにいていいんだよ♡」もう、目を覚ましたいとも思えない。――それでも、夢の入り口で、また目を開ける'
-    : '勇者は夢魔の夢に囚われた……この夢の中で、一生を過ごすことになる。――そして、また夢の入り口で目を覚ます';
+  const text = stageId === FINAL_STAGE_ID
+    ? '城の奥から、また夢の入り口へ。'
+    : '魔王を倒した勇者も、まだサキュバスの夢の中。';
   floatLog.push({ text, color: 'pink', mark: '♥', importance: 'major' });
 });
-// 左上のアイテムの枠から使った
+// 成功は戦闘側の itemUsed で記録済み。操作側では使えなかった理由だけ出す。
 exploration.on('itemUsed', (res) => {
-  if (res?.message) floatLog.push({ text: res.message, color: res.ok ? 'cyan' : 'white', mark: '◇', key: 'itemUsed' });
+  if (!res?.ok && res?.message) floatLog.push({ text: res.message, color: 'white', mark: '◇' });
   scheduleSave(save);
 });
 

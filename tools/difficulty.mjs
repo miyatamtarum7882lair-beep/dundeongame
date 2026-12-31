@@ -65,7 +65,7 @@ console.table(stages.map((id) => {
   if (BOSS) {
     const b = l.map((s) => s.boss).filter(Boolean);
     return {
-      ステージ: STAGES.find((s) => s.id === id).name, 回数: b.length, 倒した: pct(b, (x) => x.down), 出口から出た: pct(l, (s) => s.outcome === 'clear'), 着いたときのHP: `${Math.round(100 * avg(b, (x) => x.heroHp))}%`,
+      ステージ: STAGES.find((s) => s.id === id).name, 回数: b.length, 倒した: pct(b, (x) => x.down), 出口から出た: pct(l, (s) => s.outcome === 'clear'), 着いたときの魔力: `${Math.round(100 * avg(b, (x) => x.heroMana))}%`,
       残ったボスのHP: `${Math.round(100 * avg(b, (x) => x.left))}%`, この階のターン: Math.round(avg(b, (x) => x.turns)), この階の絶頂: avg(b, (x) => x.climaxes).toFixed(1), 分: avg(l, (s) => s.sec / 60).toFixed(1)
     };
   }

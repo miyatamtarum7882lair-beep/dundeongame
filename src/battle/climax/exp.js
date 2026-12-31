@@ -11,6 +11,26 @@ import { unitsLevelDrainMul } from '../drainLevel.js';
 import { rareOn } from '../rareSkill.js';
 
 export const climaxExpMethods = {
+  /** 直接の吸収と、敵が得た分の差し引き、こぼれで同じ下限を使う。 */
+  takeHeroExp(amount) {
+    const { hs, B } = this;
+    const run = this.save.currentRun;
+    const canEndure = hs.level > 1 && !run.rareEndureUsed && !this.bound?.giveUp && !this.defeated && rareOn(this.save, 'rareEndure');
+    const result = loseHeroExp(hs, amount, {
+      needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: canEndure ? 2 : B.bound.expDrainMinLevel
+    });
+    if (canEndure && result.atFloor) {
+      run.rareEndureUsed = true;
+      this.endureFx();
+    }
+    if (result.lost && hs.level <= 1 && hs.exp <= 0 && !this.defeated) {
+      this.exhausted = true;
+      this.exhaustedSkill = this.hitPl?.skillId ?? this.limitPl?.skillId;
+      this.exhaustedBy = this.debuffFrom ?? this.climaxBinders()[0]?.unit;
+    }
+    return result;
+  },
+
   // 主人公のEXPを失う。足りなければレベルが下がる
   // quiet：音を鳴らさない（見とれている間の、じわじわとした吸い取り）
   //   pulseSec：パルスの間隔（拘束のリズム・技で果てるシーン）。間隔が長いほど、1 回で失える段数が多い
@@ -80,12 +100,7 @@ export const climaxExpMethods = {
       amount = Math.min(amount, Math.max(1, cap));
     }
     this.runStats();   // 吸われる前のレベルを、このランの最高レベルとして記録しておく
-    const res = loseHeroExp(hs, amount, {
-      needFn: (lv) => expNeeded(lv, B),
-      levelUp: B.battle.levelUp,
-      minLevel: B.bound.expDrainMinLevel,
-      keepHp: true
-    });
+    const res = this.takeHeroExp(amount);
     res.units = res.lost / scale;   // 敵が育つ量（釣り合いの単位）
     if (res.lost > 0) {
       this.expLedger = (this.expLedger ?? 0) + res.lost;   // 敵が得た量と合わせるための帳簿（gainDrainExperience で精算）
@@ -113,8 +128,6 @@ export const climaxExpMethods = {
       const own = src ? B.girls?.[src.speciesId]?.drainSound : null;
       const sound = own && attr === this.attrOf(src.speciesId) ? own : null;
       this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound });
-      // レベル1・経験値0まで吸い尽くされた：吸った子（gainDrainExperience）が分かったところで強制敗北
-      if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) this.exhausted = true;
     }
     if (res.levelsLost > 0) {
       // 絶頂の最中（搾り取りの一撃を含む）にレベルが下がった：射精音を1回

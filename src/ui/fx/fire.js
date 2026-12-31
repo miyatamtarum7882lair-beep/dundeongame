@@ -20,11 +20,12 @@ export async function loadHeartBurstImages() {
 export const FIRES = {
   damage(e) {
     // 2026-12-04：たくさん吸われて数字が重なると読めないので、近くにまだ残っている数字があれば、空いている場所へばらす（2026-12-22：damageSlot）
+    const hit = this.limitLabel && typeof e.text === 'string' && /^我慢\s*-(\d+(?:\.\d+)?)$/.exec(e.text);
     const it = {
-      kind: 'damage', x: e.x, y: e.y, x0: e.x, y0: e.y, dx: rand(-8, 8), text: this.limitLabel && typeof e.text === 'string' ? e.text.replace(/^我慢/, '絶頂ゲージ') : e.text,   // 限界：我慢は絶頂ゲージ（2026-12-01）
-      color: STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
+      kind: 'damage', x: e.x, y: e.y, x0: e.x, y0: e.y, dx: rand(-8, 8), text: hit ? this.limitLabel(Number(hit[1])) : e.text,
+      color: hit ? '#ff95ce' : STYLE_COLORS[e.style] ?? e.color ?? '#ffffff',
       icon: e.icon ?? STYLE_ICON[e.style] ?? null, attr: e.attr ?? null, big: Boolean(e.big),   // 失った能力のアイコン（2026-11-30）
-      font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' || e.style === 'rp' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
+      font: `bold ${e.big ? 30 : 24}px ${this.fontFamily}`, age: 0, life: e.slow ? 1.7 : e.icon || STYLE_ICON[e.style] === 'maxMp' || e.style === 'guard' || e.style === 'resist' ? 1.4 : 0.95   // slow：ゆっくり押し当てる子の、じわっと残る数字
     };
     const [ox, oy] = this.damageSlot(it);
     it.x += ox;

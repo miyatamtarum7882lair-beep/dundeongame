@@ -378,7 +378,7 @@ function lickTick(c, e, onTick, cur) {
   onTick?.(c, e, L);
   if (Math.random() < 0.14) say(c, e, soft >= 100 ? 'lickDeep' : 'lick');
   // 耳イキ：耳とろけ 100 で、我慢が尽きた（尽きると、まず限界に入る）。
-  //   2026-12-02：限界のあいだは、絶頂ゲージが底まで来たときだけ・1 つの階で 1 回まで（前は限界に入ると、すぐ耳で果てて、多すぎた）
+  //   2026-12-02：限界のあいだは、限界ゲージが通常の上限まで来たときだけ・1 つの階で 1 回まで（前は限界に入ると、すぐ耳で果てて、多すぎた）
   const runE = c.save.currentRun;
   const limitReady = c.limitOn?.() && c.limitAtFloor?.() && runE.bmEarClimaxFloor !== runE.floor;
   if (climaxable && (limitReady || (!c.limitOn?.() && c.hs.mp <= (c.mpFloor?.() ?? 0) && c.mpSpent?.()))) {

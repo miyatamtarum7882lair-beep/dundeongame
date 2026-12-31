@@ -3,7 +3,7 @@
 //   吸い込む：技が当たると absorb.hitChance（負けの証「粘液の染み」で 1 つごと +10%）、拘束の 1 秒ごとに少し、舌で舐め取る（gooLick）は必ず。
 //     主人公のスキルウェブのノードを 1 つ閉じて、体の中に持つ（e.gooNodes。最大 absorb.max）。吸い込むほど、彼女が強くなる
 //   叩くと absorb.spitChance で、1 つ吐き出す（床にこぼれる。踏めば戻る）。倒すと、体の中のノードがすべてこぼれる
-//   その階のうちに取り戻せないまま階を移ると、体の中のノードは永久になくなる（負けの証「粘液の染み」。1 つごと）。run.gooHeld
+//   その階のうちに取り戻せないまま階を移ると、体の中のノードは拠点まで戻らない（負けの証「粘液の染み」。1 つごと）。run.gooHeld
 //   黒い揺りかご（gooCenter。ウェブの中央の技。2026-11-29）：こぼれ技（我慢は 3% まで）。当たると粘液に沈められ、こぼれ拘束（battle/combatSpill.js）になる。
 //     果てないかわりに、抜け出すまで経験値とスキルウェブのノードがこぼれ続け、まわりの子が拾いに来る（そのあいだは、体の中へは吸わない）
 //   沼（2026-11-29。swamp）：彼女が通ったマスが、turns ターン沼になる。主人公が踏むと stuckChance で足を取られ（動けない）、濃くなる（density。2026-12-29：我慢は減らない）。沼の上にいるあいだ、ターンごとにも
@@ -15,7 +15,7 @@ import { treeFlag } from '../../skillTree.js';
 import { heroNodeDef, heroNodeColor } from '../../heroWeb.js';
 import { chebyshev } from '../../../dungeon/gridMath.js';
 import { pick } from '../common.js';
-import { ownedHeroNodes } from '../../spill/common.js';
+import { heroNodePick } from '../../spill/common.js';
 
 const ID = 'gooGirl';
 const SYS = STAGE3_DIALOGUE[ID].sys;
@@ -27,9 +27,8 @@ export function absorbNode(c, e) {
   e.gooNodes ??= [];
   const max = C.max + (treeFlag(c.p, ID, 'goo.r3', c.B) ? 1 : 0);
   if (e.gooNodes.length >= max) return false;
-  const nodes = ownedHeroNodes(c.p);
-  if (!nodes.length) return false;
-  const id = nodes[Math.floor(Math.random() * nodes.length)];
+  const id = heroNodePick(c.p, c.save.currentRun);
+  if (!id) return false;
   const prev = c.closeHeroNode(id, { mode: 'absorb', by: e });
   if (!prev) return false;
   const name = heroNodeDef(id)?.name ?? id;
@@ -40,7 +39,7 @@ export function absorbNode(c, e) {
   c.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: c.head(e), shapes: ['dot', 'star'], colors: ['#7fd8ff', '#8a6a9e'], count: 16, size: [4, 8], life: 0.6, glow: true });
   c.fx({ type: 'callout', se: ['webAbsorbed', 0.8], x: hb.x, y: c.head(c.exp.hero).y - 100, text: `ノード「${name}」を吸い込まれた……`, color: '#8a6a9e', size: 20, life: 2.0, wobble: 0.06 });
   c.fx({ type: 'wash', color: '#3a2040', alpha: 0.25, mode: 'edge', life: 1.0, inSec: 0.05 });
-  c.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブの「${name}」を吸い込まれた（その階のうちに叩いて吐き出させるか、倒せば戻る。倒せないまま階を移ると、永久になくなる）` });
+  c.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブの「${name}」を吸い込まれた（その階のうちに叩いて吐き出させるか、倒して、床で拾うと戻る）` });
   c.speak(e, pick(SYS.absorb));
   c.emit('persist');
   return true;
@@ -53,9 +52,11 @@ export function spitNode(c, e) {
   const run = c.save.currentRun;
   run.gooHeld = (run.gooHeld ?? []).filter((x, i, a) => i !== a.findIndex((y) => y.id === n.id));
   const t = c.spillTiles(1)[0] ?? { x: e.tx, y: e.ty };
-  c.spills().push({ x: t.x, y: t.y, kind: 'node', id: n.id, name: n.name, color: heroNodeColor(n.id), prev: n.prev, born: c.exp.turnCount, seed: Math.random() * 10 });
-  (c.p.spillNodePending ??= []).push({ id: n.id, prev: n.prev });
-  c.spillFlowFx(c.body(e), t, 'node', 0.1);
+  const kind = n.id.startsWith('s:') ? 'skill' : n.id.startsWith('r:') ? 'rare' : 'node';
+  const id = kind === 'node' ? n.id : n.id.slice(2);
+  c.spills().push({ x: t.x, y: t.y, kind, id, name: n.name, color: heroNodeColor(n.id), prev: n.prev, equipped: n.prev.equipped, born: c.exp.turnCount, seed: Math.random() * 10 });
+  if (c.p.heroWebLost?.[n.id]) c.p.heroWebLost[n.id] = { mode: 'spill' };
+  c.spillFlowFx(c.body(e), t, kind, 0.1);
   c.fx({ type: 'callout', x: c.body(e).x, y: c.head(e).y - 40, text: `「${n.name}」を吐き出した`, color: '#7fd8ff', size: 16, life: 1.4 });
   c.emit('se', { id: 'spillDrop', tx: t.x, ty: t.y, gain: 0.8 });   // 2026-12-11：SE（前は無音）
   if (Math.random() < 0.5) c.speak(e, pick(SYS.spit));

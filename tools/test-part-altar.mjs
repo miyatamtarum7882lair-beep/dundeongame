@@ -2,13 +2,13 @@
 // 2026-12-03：部位の祭壇（battle/combatPartAltar.js）：置かれ方・運ばれる先・着いた先の儀式・胸と尻の痕は出さない
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { weakPct } from '../src/battle/weakness.js';
 import { ALTAR_ATTRS } from '../src/battle/combatPartAltar.js';
 
 function setup(stageId = 'district') {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = stageId;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1000, maxMp: 1000 });
   const exp = new Exploration(B, save);
@@ -38,7 +38,7 @@ assert.deepEqual(B.bodyMark.skipAttrs, ['bust', 'hip'], '胸・尻の痕は残�
   for (const st of ['dungeon', 'meadow', 'district', 'brothel']) {
     for (let k = 0; k < 12; k++) {   // 1〜6 階を 2 回ずつ（2026-12-04：名所が場所を取るようになり、24 階では、ときどき線を割った）
       const f = 1 + (k % 6);
-      const save = createDefaultSave();
+      const save = createBasicHeroSave();
       save.currentRun.stageId = st;
       const exp = new Exploration(B, save);
       exp.startFloor(f);

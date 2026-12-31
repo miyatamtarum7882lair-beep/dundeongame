@@ -1,4 +1,5 @@
 // File: src/ui/levelHud.js
+import { expText } from './expText.js';
 // 主人公のレベル表示（高解像度層・画面座標）。
 // ハートの宝石のような円ゲージに Lv を出し、経験値を吸われると、
 // 削られた分が濃いピンクの残像になって縮み、ハートの粒が吸い出されていく。
@@ -22,7 +23,6 @@ export class LevelHud {
     this.getSettings = getSettings;
     this.time = 0;
     this.ghost = null;        // 吸われた分の残像 { ratio }（今のゲージより上の部分）
-    this.shake = 0;
     this.flash = 0;           // ゲージの発光（吸われた直後）
     this.down = null;         // レベルダウンの演出 { age, level }
     this.levelPop = 0;        // 数字の弾み
@@ -70,20 +70,23 @@ export class LevelHud {
   }
 
   // 経験値を吸われた（Combat の heroExpDrained）
+  // 外周は残りレベル。中の液は、次のレベルまでの経験値を表す。
+  levelRatio(hero) {
+    return clamp01((hero.level - 1 + hero.exp / expNeeded(hero.level, this.B)) / (this.B.battle.heroLevelMax - 1));
+  }
+
   // quiet：数字を出さない（見とれている間の、じわじわとした吸い取り。演出だけ）
   onDrain({ amount, levelsLost, quiet = false }, hero) {
     const c = this.cfg;
     const need = expNeeded(hero.level, this.B);
-    const nowRatio = clamp01(hero.exp / need);
-    // 残像の起点：レベルが下がったなら満タンから、そうでなければ吸われる前の位置から
-    const before = levelsLost > 0 ? 1 : clamp01((hero.exp + amount) / need);
+    const nowRatio = this.levelRatio(hero);
+    const before = clamp01(nowRatio + (levelsLost || amount / need) / (this.B.battle.heroLevelMax - 1));
     this.ghost = { ratio: Math.max(this.ghost?.ratio ?? 0, before), hold: c.ghostHoldSec };
     const k = clamp01(amount / Math.max(need, this.B.battle.exp.ref ?? need) / c.bigDrainRatio);
-    this.shake = Math.max(this.shake, 0.25 + 0.75 * k);
     this.flash = 1;
     const count = Math.round((c.particleMin + (c.particleMax - c.particleMin) * k) * (this.reduced ? 0.4 : 1));
     for (let i = 0; i < count; i++) this.spawnParticle(nowRatio, before);
-    if (!quiet || levelsLost > 0) this.texts.push({ text: `-${amount} EXP`, age: 0, life: 1.1, size: 14 + 10 * k, dx: rand(-6, 6) });
+    if (!quiet || levelsLost > 0) this.texts.push({ text: `-${expText(amount)} EXP`, age: 0, life: 1.1, size: 14 + 10 * k, dx: rand(-6, 6) });
     if (levelsLost > 0) {
       this.down = { age: 0, levels: levelsLost };
       this.levelPop = 1;
@@ -134,8 +137,7 @@ export class LevelHud {
 
   update(dt, hero) {
     this.time += dt;
-    const need = expNeeded(hero.level, this.B);
-    const ratio = clamp01(hero.exp / need);
+    const ratio = this.levelRatio(hero);
     if (this.lastLevel !== null && hero.level > this.lastLevel) this.levelPop = 1;
     this.lastLevel = hero.level;
     this.lastRatio = ratio;
@@ -144,7 +146,6 @@ export class LevelHud {
       else this.ghost.ratio -= dt * this.cfg.ghostShrinkPerSec;
       if (this.ghost.ratio <= ratio + 0.002) this.ghost = null;
     }
-    this.shake = Math.max(0, this.shake - dt * 2.5);
     this.flash = Math.max(0, this.flash - dt * 2.2);
     this.levelPop = Math.max(0, this.levelPop - dt * 2.5);
     if (this.down) {
@@ -275,7 +276,7 @@ export class LevelHud {
     }
   }
 
-  /** 経験値の輪：溝・吸われた分の残像・今の経験値 */
+  /** 残りレベルの輪。10 等分の目盛りは満タンのときも見えるように重ねる。 */
   drawRing({ g, ratio, cx, cy, r }) {
 
     // ゲージの溝と目盛り
@@ -287,16 +288,6 @@ export class LevelHud {
     g.beginPath();
     g.arc(cx, cy, rr, 0, Math.PI * 2);
     g.stroke();
-    g.strokeStyle = 'rgba(255, 214, 236, 0.22)';
-    g.lineWidth = 1.2;
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * (rr - 3.5), cy + Math.sin(a) * (rr - 3.5));
-      g.lineTo(cx + Math.cos(a) * (rr + 3.5), cy + Math.sin(a) * (rr + 3.5));
-      g.stroke();
-    }
-
     const start = -Math.PI / 2;
     // 吸われた分の残像（濃いピンクのまま縮む。点滅はさせない）
     if (this.ghost && this.ghost.ratio > ratio) {
@@ -306,7 +297,7 @@ export class LevelHud {
       g.arc(cx, cy, rr, start + Math.PI * 2 * ratio, start + Math.PI * 2 * this.ghost.ratio);
       g.stroke();
     }
-    // 今の経験値（金から桃色へ）
+    // 残りレベル（金から桃色へ）
     if (ratio > 0) {
       const grad = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
       grad.addColorStop(0, '#ffe8a3');
@@ -330,6 +321,15 @@ export class LevelHud {
       g.shadowBlur = 8;
       drawShape(g, 'heart', 7, '#fff0f7');
       g.restore();
+    }
+    g.strokeStyle = 'rgba(57, 10, 42, 0.75)';
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 10; i++) {
+      const a = start + (i / 10) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * (rr - 3), cy + Math.sin(a) * (rr - 3));
+      g.lineTo(cx + Math.cos(a) * (rr + 3), cy + Math.sin(a) * (rr + 3));
+      g.stroke();
     }
   }
 
@@ -363,11 +363,11 @@ export class LevelHud {
     const P = this.pos;
     const side = P.side;
     const need = expNeeded(hero.level, this.B);
-    const ratio = clamp01(hero.exp / need);
-    const sx = this.shake > 0 ? Math.sin(this.time * 70) * 4 * this.shake : 0;
-    const sy = this.shake > 0 ? Math.cos(this.time * 53) * 3 * this.shake : 0;
-    const cx = P.x + sx;
-    const cy = P.y + sy;
+    const full = hero.level >= this.B.battle.heroLevelMax;
+    const ratio = full ? 1 : clamp01(hero.exp / need);
+    // 吸われた量は輪と欠片で伝える。管へ寄るときにも中心をずらさない。
+    const cx = P.x;
+    const cy = P.y;
     const r = P.r;
     const breath = 0.5 + 0.5 * Math.sin(this.time * 2.2);
 
@@ -383,11 +383,11 @@ export class LevelHud {
     this.drawOrb({ g, side, cx, cy, r, breath });
     this.drawLiquid({ g, ratio, cx, cy, r, pump });
     this.drawMouth({ g, P, cx, cy, r });
-    this.drawRing({ g, ratio, cx, cy, r });
+    this.drawRing({ g, ratio: this.levelRatio(hero), cx, cy, r });
     this.drawFeeds({ g, P, cx, cy, r });
 
     // Lv の数字
-    const pop = 1 + 0.35 * easeOut(this.levelPop);
+    const pop = 1 + 0.12 * easeOut(this.levelPop);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -403,8 +403,8 @@ export class LevelHud {
     g.translate(cx, cy + (side ? 4 : 4));
     g.scale(pop, pop);
     const num = String(hero.level);
-    const nsz = side ? Math.min(22, Math.floor((r * 1.7) / Math.max(1, num.length * 0.62)))
-      : big ? Math.min(Math.round(r * 0.7), Math.floor((r * 1.6) / Math.max(1, num.length * 0.62))) : 27;
+    const nsz = side ? Math.min(28, Math.floor((r * 1.75) / Math.max(1, num.length * 0.62)))
+      : big ? Math.min(Math.round(r * 0.7), Math.floor((r * 1.7) / Math.max(1, num.length * 0.62))) : 27;
     g.font = `900 ${nsz}px ${fontFamily}`;
     const hurt = this.down ? 1 - this.down.age / this.cfg.downSec : 0;
     // 数字の色（上から下への色の移り）は、大きさと色ごとに覚える（2026-12-19。前は毎コマ作り直していたので、
@@ -431,7 +431,7 @@ export class LevelHud {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    const label = big ? `EXP  ${hero.exp} / ${need}` : `${hero.exp} / ${need}`;   // 大きく置くとき：EXP の字は札の中に
+    const label = full ? 'MAX' : `${big ? 'EXP  ' : ''}${expText(hero.exp)} / ${expText(need)}`;
     g.font = `bold 12px ${fontFamily}`;
     let w = Math.max(84, g.measureText(label).width + 22);
     if (big && w > 2 * r + 34) {   // 桁が多いときは、字を小さくして、となりのウェブの札にかからない幅に（2026-12-15）

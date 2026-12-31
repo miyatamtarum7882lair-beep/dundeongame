@@ -1,6 +1,6 @@
 // File: tools/test-floor-traps.mjs
 // 床のトラップ（docs/traps.md・data/floorTraps.js・battle/combatFloorTraps.js）
-//   20 種類（良い効果 3 割・悪い効果とイベント 7 割）。踏むまで分からない。罠見の水晶で見える
+//   20 種類（良い効果 3 割・悪い効果とイベント 7 割）。踏むまで分からない。夢の地図で見える
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
@@ -47,16 +47,16 @@ assert.equal(B.floorTraps.goodRate, 0.25);   // 2026-12-01：悪い罠を多く
   assert.ok(good / all > 0.18 && good / all < 0.42, `良い効果の割合 ${(good / all).toFixed(2)}`);
 }
 
-// ---- 罠見の水晶 ----
+// ---- 夢の地図 ----
 {
   const t = setup();
-  assert.ok(ITEMS.trapSight, '罠見の水晶');
-  t.save.persistent.consumables.trapSight = 1;
-  const r = t.c.eco.useItem('trapSight');
+  assert.ok(ITEMS.dreamMap, '夢の地図');
+  t.save.persistent.consumables.dreamMap = 1;
+  const r = t.c.eco.useItem('dreamMap');
   assert.ok(r.ok, r.message);
   assert.ok(t.exp.floorTraps.every((k) => k.revealed), 'すべて見える');
-  t.save.persistent.consumables.trapSight = 1;
-  assert.equal(t.c.eco.canUseItem('trapSight'), false, '見えていないトラップが無ければ使わない');
+  t.save.persistent.consumables.dreamMap = 1;
+  assert.equal(t.c.eco.canUseItem('dreamMap'), false, '同じ階で 2 度は使えない');
 }
 
 // ---- 踏むと 1 回だけ効いて消える ----

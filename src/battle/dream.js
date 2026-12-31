@@ -1,5 +1,5 @@
 // File: src/battle/dream.js
-// 敗北後の夢：HP が 0 になって吸い尽くされたあと、拠点に戻る前に、負かした子が夢に出てくる。
+// 敗北後の夢：経験値を吸い尽くされたあと、拠点に戻る前に、負かした子が夢に出てくる。
 // 三択に答えると、選んだ内容で次の冒険の始まりが少し変わる（どれを選んでも代償がある）。
 //   persistent.dreamNext = { raceId, choice, mpMul?, gold? }  次の冒険の始まりに ui/stageFlow.js の enterStage が反映して消す
 import { ENEMIES_BY_ID } from '../data/enemies.js';

@@ -35,13 +35,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const { combat, enemies } = setup();
   const hs = combat.hs;
-  const hp = hs.hp;
+  const mana = hs.mana;
   const mp = hs.mp;
   for (let i = 0; i < 5; i++) {
     withRandom(0.99, () => combat.useSkill(enemies[0], 'kissAttack', {}));
     finish(combat);
   }
-  assert.equal(hs.hp, hp, 'HP は減らない');
+  assert.equal(hs.mana, mana, '魔力は減らない');
   assert.ok(hs.mp < mp, '代わりに MP が減る');
 }
 
@@ -49,10 +49,10 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const { combat } = setup();
   const hs = combat.hs;
-  const maxHp = hs.maxHp;
+  const maxMana = hs.maxMana;
   combat.drainHeroExp(3);
   assert.ok(hs.level < 1000);
-  assert.equal(hs.maxHp, maxHp);
+  assert.equal(hs.maxMana, maxMana);
 }
 
 // 絶頂の瞬間に、まとめて大きく吸い上げる。拘束役は経験値を得る
@@ -177,10 +177,10 @@ assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サン�
   save.persistent.debugSettings.priestCompanion = false;
   const hero = newRunHero(save.persistent, B.battle.levelUp, 20);
   assert.equal(hero.level, 20, 'デバッグの開始レベルではなく、渡したレベル');
-  assert.equal(hero.maxHp, saveSchema.currentRun.hero.maxHp + 19 * B.battle.levelUp.hp);
+  assert.equal(hero.maxMp, saveSchema.currentRun.hero.maxMp + 19 * B.battle.levelUp.mp);
   // 古い保存：ラン側にあったデバッグ設定を、永続側へ移す
   const old = { version: 12, currentRun: { debugOptions: { priestCompanion: false, enemySpawnWeights: { kissDevil: 2 } }, hero: { level: 20 } }, persistent: {} };
-  const merged = deepMerge(saveSchema, migrate(old));
+  const merged = deepMerge(saveSchema, migrate(old, { keepLevel: true }));
   assert.equal(merged.persistent.debugSettings.priestCompanion, false);
   assert.equal(merged.persistent.debugSettings.enemySpawnWeights.kissDevil, 2);
   assert.equal(merged.currentRun.hero.level, 20, '途中のランのレベルはそのまま');
@@ -259,14 +259,14 @@ assert.equal(uniteNameOf(rubAttrsOf('jitoMaid', 'kissDevil')).includes('サン�
 {
   // 拠点：最大MP・所持金・お守り
   const save = createDefaultSave();
-  save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
-  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp);
+  save.persistent.baseUpgrades = { maxMp: 2, maxMana: 1 };
+  save.currentRun.hero = newRunHero(save.persistent, B.battle.levelUp, 1);
   const { combat: c2 } = setup([]);
-  c2.save.persistent.baseUpgrades = { maxMp: 2, maxHp: 1 };
+  c2.save.persistent.baseUpgrades = { maxMp: 2, maxMana: 1 };
   c2.save.currentRun.hero = save.currentRun.hero;
   c2.eco.applyBaseStats();
-  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 2 * B.baseUpgradeValues.maxMp, '魔力の器');
-  assert.equal(c2.save.currentRun.hero.maxHp, saveSchema.currentRun.hero.maxHp + 10, '体力の器');
+  assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 2 * B.baseUpgradeValues.maxMp, '我慢の器');
+  assert.equal(c2.save.currentRun.hero.maxMana, B.mana.max + B.baseUpgradeValues.maxMana, '魔力の器');
   c2.eco.applyBaseStats();
   assert.equal(c2.save.currentRun.hero.maxMp, saveSchema.currentRun.hero.maxMp + 2 * B.baseUpgradeValues.maxMp, '二重には増えない');
   c2.save.persistent.baseUpgrades.maxMp = 3;

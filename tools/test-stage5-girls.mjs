@@ -215,15 +215,15 @@ function setup() {
   t.run.runSkills = { flash: 1 };
   t.run.skillSlots = ['flash'];
   const w = t.exp.spawnEnemy('seniorWitch', t.hero.tx + 2, t.hero.ty, 30);
-  assert.equal(t.c.skillWait('flash'), 0);
+  assert.ok(!t.run.skillTaken.flash);
   K.seniorWitch.skillHit.call(t.c, w, { skillId: 'swRemedial' });
   assert.ok(t.run.skillTaken.flash, '取り上げられた');
-  assert.ok(t.c.skillWait('flash') > 0, '使えない');
+  assert.match(t.c.heroSkill('flash'), /取り上げ/, '使えない');
   assert.match(t.c.skillBlocked('flash'), /取り上げ/, '理由');
-  for (let i = 0; i < 20; i++) t.c.skillTick();
+  for (let i = 0; i < 20; i++) t.c.magicTick();
   assert.ok(t.run.skillTaken.flash, '時間では戻らない');
   K.seniorWitch.killed.call(t.c, w);
-  assert.ok(!t.run.skillTaken.flash && t.c.skillWait('flash') === 0, '倒すと戻る');
+  assert.ok(!t.run.skillTaken.flash && !t.c.manaBlocked('flash'), '倒すと戻る');
 }
 // ---- 爪の大悪魔：玉座（中は歩くのに 2 ターン）・献上で HP が育つ・玉座の前では足裏で削る ----
 {
@@ -288,7 +288,9 @@ function setup() {
   K.crowdOnee.skillHit.call(t.c, e, { skillId: 'coCrowd' });
   assert.ok(t.exp.units.filter((u) => u.crowdOf === e.id).length >= 2, '人混み');
   assert.ok(K.crowdOnee.drainMul.call(t.c, e) > 1, '満員');
+  const before = [t.run.kills, t.run.gold, t.c.hs.exp];
   K.crowdOnee.killed.call(t.c, e);
-  assert.equal(t.exp.units.filter((u) => u.crowdOf === e.id && u.hp > 0).length, 0, '本人を倒すと、人混みも消える');
+  assert.deepEqual([t.run.kills, t.run.gold, t.c.hs.exp], before, '人混みが消えても討伐報酬は増えない');
+  assert.equal(t.exp.units.filter((u) => u.crowdOf === e.id).length, 0, '本人を倒すと、人混みも消える');
 }
 console.log('stage5 girls: ok');

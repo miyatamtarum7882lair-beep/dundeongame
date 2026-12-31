@@ -18,7 +18,7 @@ import { STAGE5_DIALOGUE } from '../src/data/dialogue/stage5.js';
 import { SE_TABLE } from '../src/data/seTable.js';
 import { ENEMY_SYNTH } from '../src/core/enemySynth.js';
 import { ownFxOf } from '../src/data/strikeFx.js';
-import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
+import { restoreHeroWeb } from '../src/battle/heroWeb.js';
 import { GIRL_LOOKS } from '../src/data/girlLooks.js';
 import { webCfg } from '../src/battle/skillTree.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
@@ -32,7 +32,8 @@ function setup({ web = true } = {}) {
   save.currentRun.stageId = 'mansion';
   save.currentRun.floor = 2;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
-  if (web) { save.persistent.rp = 4000; autoBuyHeroWeb(save.persistent); }
+  if (web) restoreHeroWeb(save.persistent);
+  else { save.persistent.baseUpgrades = {}; save.persistent.rareSkills = {}; }
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(2);
@@ -1299,6 +1300,7 @@ const girlExp = (e) => e.exp + e.level * 1e9;
   assert.equal(ev[0].phase, 'on');
   assert.ok(['level', 'web', 'even'].includes(ev[0].heavy));
   // レベルのほうが重い（ノードを半分にして量る）
+  st.lv0 = t.c.hs.level;
   st.web0 = ownedHeroNodes(t.c.p).length * 2;
   turn(t, 1);
   assert.equal(ev.at(-1).phase, 'weigh');

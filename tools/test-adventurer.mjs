@@ -250,6 +250,21 @@ const withRandom = (v, fn) => {
   }
   assert.ok(spawned >= 24, `よく居合わせる（${spawned}/40）`);
 }
+// 段差を避ける後処理が走る前に、冒険者の配置だけで立てる床を選ぶ。
+{
+  const { exp, a, e } = setup({ enemyAt: [15, 7] });
+  exp.arena = null;
+  exp.removeUnit(a);
+  exp.stepAt = (x, y) => x !== 17 || y !== 7;
+  withRandom(0, () => exp.spawnAdventurers());
+  assert.ok(!exp.units.some((u) => u.kind === 'adventurer'), '後で段を移る敵を目印にしない');
+  exp.stepAt = (x, y) => (x !== e.tx && x !== 17) || y !== 7;
+  withRandom(0, () => exp.spawnAdventurers());
+  const found = exp.units.filter((u) => u.kind === 'adventurer');
+  assert.equal(found.length, 1);
+  assert.deepEqual([found[0].tx, found[0].ty], [17, 7]);
+  assert.ok(chebyshev(e.tx, e.ty, found[0].tx, found[0].ty) <= 4);
+}
 {
   // 最大 3 人
   let max = 0;

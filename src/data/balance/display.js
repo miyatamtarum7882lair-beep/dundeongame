@@ -3,6 +3,13 @@
 
 export const DISPLAY = {
   // ---- 画面表示 ----
+  // 我慢と限界の管。ふつうと大の間を行き来し、濃さは中身だけで見せる。
+  tubeGauge: {
+    width: 26, height: 150, largeAt: 0.3, largeW: 1.72, largeH: 1.26,
+    resizeSec: 0.4, approachSec: 0.32, returnSec: 0.45, reboundSec: 0.5,
+    rim: 5, stroke: 4, gap: 1.5, corner: 10, orbR: 42, ring: 8,
+    trailHold: 0.35, trailSec: 0.55, popMerge: 0.5, popLife: 1.25
+  },
   floatLog: {
     maxLines: 5,   // 2026-12-09：7 → 5（7 行だと、主人公の足もとまで届いていた。前の行は ☰ の「ログ」で読める）
     minorLifeSec: 5,

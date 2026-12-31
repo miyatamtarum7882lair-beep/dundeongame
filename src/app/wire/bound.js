@@ -45,7 +45,7 @@ combat.on('boundEnd', ({ defeated } = {}) => {
 });
 timeMode.on('boundSecond', () => {
   combat.boundSecond();
-  // 絶頂開始時のHPドレインで倒れた場合は、通常ターン処理を通らないためここで敗北処理を行う。
+  // 拘束中に経験値を吸い尽くされると、通常ターンが来ないうちに敗北する。
   if (combat.defeated) exploration.handleDefeat();
 });
 timeMode.on('boundTick', () => exploration.boundTick());

@@ -9,9 +9,9 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { OTAMA_CASTERS, OTAMA_CAST_LINES, OTAMA_RUB_LINES, OTAMA_HIT_LINES } from '../src/data/otamaLines.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
-import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
+import { restoreHeroWeb } from '../src/battle/heroWeb.js';
 import { OtamaFx } from '../src/ui/otamaFx.js';
-import { DensityGauge, VOL_MAX, tubeScale } from '../src/ui/densityGauge.js';
+import { DensityGauge, tubeScale } from '../src/ui/densityGauge.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 const O = B.otama;
@@ -22,7 +22,7 @@ function setup() {
   save.currentRun.floor = 2;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   save.persistent.rp = 4000;
-  autoBuyHeroWeb(save.persistent);
+  restoreHeroWeb(save.persistent);
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(2);
@@ -173,26 +173,20 @@ const casterId = Object.keys(OTAMA_CASTERS)[0];
   assert.equal(t.c.climaxWebDrain({ webN: 2 }, []), 0, '吸う子がいなければ、何もない');
 }
 
-// 濃さの管の体積：濃いほど大きく、10 倍まで
+// 濃さは中身だけに使う。管の両段の比率と帰還時のリセットを確認。
 {
   const gauge = new DensityGauge(B);
-  assert.equal(gauge.volume(), 1);
-  gauge.shown = 300;
-  assert.ok(Math.abs(gauge.volume() - (1 + 300 * B.expDensity.expPer)) < 1e-9);
   gauge.shown = 1e6;
-  assert.equal(gauge.volume(), VOL_MAX, '10 倍まで');
   const a = tubeScale(1);
-  const z = tubeScale(VOL_MAX);
+  const z = tubeScale(0);
   assert.equal(a.w * a.w * a.h, 1);
   // 2026-12-20：いちばん大きいとき、長さは 1.3 倍ほど・太さは 1.7 倍ほど（ふくれ具合は、ひかえめ）
   assert.ok(z.h > 1.15 && z.h < 1.35, `いちばん大きいときの長さ（×${z.h.toFixed(2)}）`);
   assert.ok(z.w > 1.6 && z.w < 1.85, `いちばん大きいときの太さ（×${z.w.toFixed(2)}）`);
-  { const m = tubeScale(4); assert.ok(m.w > a.w && m.w < z.w && m.h > a.h && m.h < z.h, '濃いほど、太く・長く'); }
   gauge.webMix = 3;
   gauge.frags = [{}, {}, {}];
   gauge.resetLevel();
   assert.equal(gauge.shown, 0);
-  assert.equal(gauge.volume(), 1, '拠点へ戻ったら、すぐ細く');
   assert.equal(gauge.frags.length, 0);
 }
 

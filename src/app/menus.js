@@ -3,9 +3,10 @@
 import { openStatusView } from '../ui/statusView.js';
 import { B } from '../data/balance.js';
 import { scheduleSave } from '../core/storage.js';
-import { attackPower } from '../battle/heroBonus.js';
+import { attackPower, fullBladeMul } from '../battle/heroBonus.js';
 import { collectDebuffs } from '../ui/debuffPanel.js';
 import { ITEM_IDS, ITEMS } from '../data/shopCatalog.js';
+import { honeyPlan, mapReadable } from '../battle/items.js';
 import { openDebugLoadoutView } from '../ui/debugLoadoutView.js';
 import { snapshot } from '../ui/heroStatus.js';
 import { statBars, statDiffs } from '../ui/statBars.js';
@@ -50,15 +51,29 @@ export function openStatus({ tab = null } = {}) {
     onChange: () => scheduleSave(save),
     // 2026-12-15：上のメニュー（☰）・左の攻撃力と耐性・右上の永続デバフ・左上のアイテムを、ステータスへ
     items: () => statusItems(),
+    skillMana: (id) => combat.skillMana(id),
     useItem: (id) => pushExploreAction({ action: 'item', itemId: id, source: 'pointer' }),
     defenseRows: () => combat.heroDefenseParts(),   // 防御力の内訳（2026-12-29）
     defenseOff: () => combat.defenseOff(),
-    attackNow: () => ({ atk: attackPower(save, B) * combat.eco.attackMul(), mul: combat.eco.attackMul() }),
+    limitReading: () => combat.limitOn() || combat.climax.isClimax() ? combat.limitReading() : null,
+    attackNow: () => {
+      const blade = fullBladeMul(save, B);
+      return { atk: attackPower(save, B) * combat.eco.attackMul() * blade, mul: blade };
+    },
     debuffs: () => collectDebuffs(save.persistent, B).filter((d) => !String(d.id).startsWith('mark:')),   // 負けの証は、別の欄に
     giveUp: atBase() ? null : () => giveUpNow(),
     toggleLog: () => { audio.playSE('uiTab'); floatLog.toggleHistory(); },
-    toggleMap: () => { audio.playSE('uiTab'); save.settings.showMinimap = !save.settings.showMinimap; scheduleSave(save); return save.settings.showMinimap; },
-    mapOn: () => Boolean(save.settings.showMinimap),
+    toggleMap: () => {
+      if (!mapReadable(exploration)) {
+        floatLog.push({ text: '地図の心得を失っている', color: 'gold', mark: '◇' });
+        return false;
+      }
+      audio.playSE('uiTab');
+      save.settings.showMinimap = !save.settings.showMinimap;
+      scheduleSave(save);
+      return save.settings.showMinimap;
+    },
+    mapOn: () => Boolean(save.settings.showMinimap && mapReadable(exploration)),
     onClose: () => {
       audio.playSE('uiClose');
       statusView = null;
@@ -71,16 +86,13 @@ export function openStatus({ tab = null } = {}) {
 /** ステータスのアイテムの札（2026-12-15）：持っている物を先に。使えない理由も */
 function statusItems() {
   const have = save.persistent.consumables ?? {};
-  const sealed = combat.heroSealed?.({ items: true }) ?? 0;
   const list = ITEM_IDS.filter((id) => !ITEMS[id].passive).map((id) => {
     const it = ITEMS[id];
     const n = have[id] ?? 0;
-    const why = atBase() ? '冒険の最中にだけ使える'
-      : n <= 0 ? '持っていない（行商ちゃん・宝箱で手に入る）'
-        : sealed ? `封印されていて使えない（あと ${sealed} ターン）`
-          : combat.bound || combat.defeated ? '今は使えない'
-            : !combat.eco.canUseItem(id) ? (id === 'trapSight' ? 'この階に、隠れたトラップは無い' : '今は使えない') : '';
-    return { id, icon: it.icon ?? '◇', name: it.name, desc: it.desc, n, ok: !why, why };
+    const why = atBase() ? '冒険の最中にだけ使える' : combat.eco.itemBlocked(id);
+    const plan = id === 'levelHoney' && n > 0 && !atBase() ? honeyPlan(combat.hs, B) : null;
+    const preview = plan?.gain ? plan.text : '';
+    return { id, icon: it.icon ?? '◇', name: it.name, desc: it.desc, preview, n, ok: !why, why };
   });
   return [...list.filter((x) => x.n > 0), ...list.filter((x) => x.n <= 0)];
 }

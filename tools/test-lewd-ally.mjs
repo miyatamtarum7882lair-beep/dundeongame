@@ -544,7 +544,7 @@ for (const id of LEWD_ALLY_IDS) {
   const close = near(t, -2);
   assert.equal(t.c.lewdReleaseTry(t.a, t.s, 1), false, 'そばに女の子がいると誘わない（今のうち、ではない）');
   t.exp.units = t.exp.units.filter((u) => u !== close);
-  const hp0 = t.c.hs.hp;
+  const mana0 = t.c.hs.mana;
   assert.ok(t.c.lewdReleaseTry(t.a, t.s, 1), `${id}：誘う`);
   assert.ok(t.c.choice?.info?.notes?.skill.includes('こっそり出しちゃお'), '説明');
   assert.equal(t.c.activeChoiceFor(id, 'allyReleaseAsk').acceptLabel, 'こっそり出してもらう');
@@ -552,7 +552,7 @@ for (const id of LEWD_ALLY_IDS) {
   const lv0 = t.c.hs.level;
   t.c.resolveChoice('accept');
   assert.ok(t.c.climax.isClimax() || t.c.climax.phase !== 'none', '果てる（拘束なし）');
-  assert.ok(t.c.hs.hp < hp0, 'HP が減る');
+  assert.equal(t.c.hs.mana, mana0 - Math.round(t.c.hs.maxMana * B.mana.climaxRate), '魔力が減る');
   assert.ok(distH(t, g) < d0 && g.girlBoost > 1 && g.noticed, '匂いで、階の子が寄ってきて強くなる');
   const exp0 = t.c.hs.exp + t.c.hs.level * 1e9;
   for (let i = 0; i < 3; i++) t.c.climaxSecond({ drainMult: 1, progress: 0.5, second: i });
@@ -574,8 +574,8 @@ for (const id of LEWD_ALLY_IDS) {
   assert.ok(t.c.hs.mp < 100, 'すねて、我慢が削れる');
   const u = setup('maidAlly');
   farGirl(u);
-  u.c.hs.mp = 100; u.c.hs.maxMp = 1000; u.s.signT = 99; u.c.hs.hp = 1;
-  assert.equal(u.c.lewdReleaseTry(u.a, u.s, 1), false, '果てて倒れるなら、誘わない');
+  u.c.hs.mp = 100; u.c.hs.maxMp = 1000; u.s.signT = 99; u.c.hs.mana = 0;
+  assert.ok(u.c.lewdReleaseTry(u.a, u.s, 1), '魔力が尽きても誘う');
 }
 // ---- 新しい技：だーれだ♡・媚薬リップ・脱力のツボ ----
 {

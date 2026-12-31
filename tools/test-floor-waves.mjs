@@ -4,7 +4,7 @@
 //   敵を段階的に出す（dungeon/floorWaves.js）・屋敷（ステージ 4）は階段が早く分かり、長居の締めつけと強敵が遅い
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { tickFloorWaves, floorWaveCfg } from '../src/dungeon/floorWaves.js';
@@ -12,7 +12,7 @@ import { tickFloorWaves, floorWaveCfg } from '../src/dungeon/floorWaves.js';
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 
 function enter(stageId = 'dungeon', seed = 12345) {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.seed = seed;
   save.currentRun.stageId = stageId;
   save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: null };
@@ -107,12 +107,14 @@ const enemies = (t) => t.exp.units.filter((u) => u.kind === 'enemy');
   const t = enter('mansion', 99);
   assert.equal(t.exp.pressureMul(), M.pressureMul);
   assert.equal(floorWaveCfg(t.exp).strongAfter, M.floorWaves.strongAfter);
-  t.exp.turnCount = t.exp.floorStartTurn + M.revealStairsTurns - 1;
+  t.exp.save.persistent.baseUpgrades.stairSense = 1;
+  const need = Math.max(20, M.revealStairsTurns - B.explore.stairSensePer);
+  t.exp.turnCount = t.exp.floorStartTurn + need - 1;
   t.exp.checkRevealStairs();
   assert.ok(!t.exp.stairsRevealed);
   t.exp.turnCount += 1;
   t.exp.checkRevealStairs();
-  assert.ok(t.exp.stairsRevealed, `${M.revealStairsTurns} ターンで階段が分かる`);
+  assert.ok(t.exp.stairsRevealed, `${need} ターンで階段が分かる`);
   t.exp.turnCount = t.exp.floorStartTurn + B.floorPressure.warnTurn;
   t.exp.checkFloorPressure();
   assert.ok(!t.exp.floorWarned, '長居の警告は、ふつうより遅い');

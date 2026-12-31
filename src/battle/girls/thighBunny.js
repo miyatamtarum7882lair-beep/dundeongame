@@ -26,7 +26,7 @@ export const need = (c) => (flag(c, 'fast') ? 4 : cfg(c).carve.need);
 /** 刻みをためる。need 個で「足に弱い」+1%（1 階で perFloor 回まで） */
 export function addMark(c, n, e = null) {
   const C = cfg(c).carve;
-  if (n > 0 && flag(c, 'kind') && c.hs.hp <= c.hs.maxHp * 0.5) n += 1;   // やさしさ（ウェブ）
+  if (n > 0 && flag(c, 'kind') && c.hs.level <= c.B.battle.heroLevelMax * 0.5) n += 1;   // やさしさ（ウェブ）
   const after = addMeter(c, K_MARK, n, { max: need(c), label: '刻み', color: '#cc6688', popupAt: 1 });
   if (after < need(c)) return after;
   const run = c.save.currentRun;

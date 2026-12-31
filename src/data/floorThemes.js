@@ -57,7 +57,7 @@ export const FLOOR_THEMES = {
   },
   lureFloor: {
     name: '必殺技の印の床', color: '#ffd36b',
-    desc: '床の印を踏むと、必殺技を食らう。踏んだ数だけ、雪辱ポイント'
+    desc: '床の印を踏むと、必殺技を食らう。踏んだ数だけ、冒険の報酬が増える'
   },
   backCorridor: {
     name: '後ろを向いて♡の回廊', color: '#ff7ac8',

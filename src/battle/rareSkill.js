@@ -1,6 +1,6 @@
 // File: src/battle/rareSkill.js
 // レアスキル（data/rareSkills.js）の計算（画面に依存しない）。
-//   開いている：persistent.rareSkills[ID] = true（勇者のウェブで開く。金の宝箱から出るようになる）
+//   開いている：persistent.rareSkills[ID] = true（勇者のウェブに残っていると金の宝箱の候補になる）
 //   この冒険で持っている：persistent.rareEquip（1 つだけ。金の宝箱で選ぶ。拠点に戻ると消える：core/storage.js の resetRun）
 //   効き目は rareOn(save, ID) で見る。数値は balance.js の rareSkills
 import { RARE_SKILLS } from '../data/rareSkills.js';
@@ -26,14 +26,6 @@ export function rareOn(saveOrP, id) {
 export function equipRare(p, id) {
   if (id !== null && !rareOwned(p, id)) return false;
   p.rareEquip = id;
-  return true;
-}
-
-/** レアスキルを開く（値段・条件は呼び出し側：battle/heroWeb.js）。開いたものは、金の宝箱から出るようになる */
-export function grantRare(p, id) {
-  if (!RARE_SKILLS[id]) return false;
-  p.rareSkills ??= {};
-  p.rareSkills[id] = true;
   return true;
 }
 

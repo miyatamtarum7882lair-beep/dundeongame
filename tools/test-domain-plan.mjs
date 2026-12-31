@@ -6,7 +6,7 @@ import { GIRL_DOMAIN_IDS, DOMAIN_TRAITS, girlDomainOf } from '../src/data/girlDo
 import { PLAN_LOOKS, PLAN_ROOMS, TRAIT_UP, planExtraTrait, planRoomsOf } from '../src/data/domainPlans.js';
 import { LAGOON_SHORE } from '../src/data/lagoonCast.js';
 import { addPlanPoints, domainSpecOf, planOpen, planView, traitNums } from '../src/battle/domainPlan.js';
-import { erasePlanRoom, lastPlanRoom } from '../src/battle/webTrade.js';
+import { resetGirl } from '../src/battle/webTrade.js';
 import { webFieldOf } from '../src/battle/skillTree.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { DECO } from '../src/dungeon/tiles.js';
@@ -61,11 +61,11 @@ for (const id of GIRL_DOMAIN_IDS) {
   for (const [t, ups] of Object.entries(P.ups)) for (let lv = 1; lv <= 3; lv++) assert.deepEqual(traitNums(B, t, lv), { ...G.traits[t], ...ups[Math.min(lv, ups.length) - 1] });
   // 祭壇：後の部屋から消える。払えなければ、消えない
   p.rp = 0;
-  assert.ok(!erasePlanRoom(p, 'peachGal', 'inner', B).ok);
+  assert.ok(!resetGirl(p, 'peachGal', B).ok);
   p.rp = 1000;
-  const names = [];
-  while (lastPlanRoom(p, 'peachGal', 'inner', B)) { const before = p.rp, r = erasePlanRoom(p, 'peachGal', 'inner', B); assert.ok(r.ok && before - p.rp === r.cost); names.push(r.name); }
-  assert.deepEqual(names, ['大温室', '蜂蜜の棚', '花の寝床']);
+  const before = p.rp, r = resetGirl(p, 'peachGal', B);
+  assert.ok(r.ok && before - p.rp === r.cost);
+  assert.equal(planOpen(p, 'peachGal', B).n, 0);
   assert.ok(!planOpen(p, 'peachGal', B).full && !domainSpecOf(p, 'peachGal', B).wide);
 }
 

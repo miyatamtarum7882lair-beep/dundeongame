@@ -39,7 +39,7 @@
 
 数値は `balance.weakness`：`step: 7`（1 回の %）、`globalPer: 1`（7% ごとのすべてのドレイン）。
 
-**消し方**：`src/battle/permanentDebuffs.js` の台帳を通す。`easePermanentDebuff(p, B, 'weak:<ID>', 段)` で 1 段（7%）ずつ浅くなり、`erasePermanentDebuff` で消える。拠点で雪辱ポイントを使って消す仕組みは、ここを呼ぶ（まだ作っていない）。今は行商ちゃんの「癖ほどき」と、懺悔室がここを呼ぶ。
+**消し方**：`src/battle/permanentDebuffs.js` の台帳を通す。`easePermanentDebuff(p, B, 'weak:<ID>', 段)` で 1 段（7%）ずつ浅くなり、`erasePermanentDebuff` で消える。行商ちゃんの「癖ほどき」と、懺悔室がここを呼ぶ。織り直しの祭壇では永続デバフを消せない。
 
 **子ごとの得意**：スキルウェブで、特定の技が当たるたびに弱さを少しずつ足せる。例：投げキッスが当たるたびに「唇に弱い」+3%。`combat.gainWeakness('mouth', 3)` を呼ぶだけでよい。
 

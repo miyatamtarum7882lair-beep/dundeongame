@@ -1,6 +1,6 @@
 // File: src/ui/baseDock.js
 // 拠点の用事の帯（2026-12-15 拠点の改修 2）：画面の右に、拠点でできることを全部並べる。押すと、歩かずにすぐ開く。
-//   出撃（ステージを選ぶ小窓）・もう一度（さっきのステージへ。2026-12-19）・支度（武器・補充・ステータス）・雪辱（勇者のウェブ・織り直し・鍛錬）・仲間（いる子と話す）・
+//   出撃（ステージを選ぶ小窓）・もう一度（さっきのステージへ。2026-12-19）・支度（武器・補充・ステータス）・雪辱（勇者のウェブ・織り直し）・仲間（いる子と話す）・
 //   記録（面影の間・図鑑・回想）・そのほか（掲示板・遊び方・設定・タイトルへ）。はじめての冒険の前は、要る用事だけ（buildFirst）。
 //   それぞれの横に、いまできることの印（battle/baseTodo.js と同じもの）。置き物を歩いて調べるのも、今までどおりできる。
 //   2026-12-24：画面の決まり（docs/ui-rules.md）：名前は、開く画面・置き物と同じ。飾りの記号・同じ数字の繰り返し（雪辱ポイントは左上にある）を無くした
@@ -68,7 +68,7 @@ export class BaseDock {
     if (this.root.style.display !== want) this.root.style.display = want;
     if (!visible) { this.closePop(); return; }
     const st = this.state();
-    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.train, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open]), st.first, st.retry?.id ?? null, st.level]);
+    const sig = JSON.stringify([this.open, st.room, st.todo && [st.todo.web, st.todo.supply.length, Boolean(st.todo.chat), st.todo.newAllies.length], st.buddies, st.extras, st.stages.map((s) => [s.id, s.open, s.cleared, s.pips]), st.first, st.retry?.id ?? null, st.level]);
     if (sig === this.sig) return;
     this.sig = sig;
     this.build(st);
@@ -104,7 +104,7 @@ export class BaseDock {
       P.append(grid);
       return grid;
     };
-    const todo = st.todo ?? { web: 0, train: 0, supply: [], newAllies: [] };
+    const todo = st.todo ?? { web: 0, supply: [], newAllies: [] };
 
     // 出かける
     const go = this.btn('夢の門へ', (b) => this.openStagePop(b, st.stages), { primary: true, title: 'ステージを選んで、冒険に出る（歩いて夢の門を調べても同じ）' });
@@ -130,11 +130,10 @@ export class BaseDock {
 
     g = sec('雪辱');
     g.append(
-      this.btn('勇者のウェブ', () => this.act('upgradeAltar'), { badge: todo.web > 0 ? String(todo.web) : null, title: todo.web > 0 ? `雪辱ポイントで開けるノードが ${todo.web} つ` : '雪辱ポイントで、勇者を強くする' }),
-      this.btn('織り直しの祭壇', () => this.act('webAltar'), { title: '雪辱ポイントで、弱さや女の子のウェブを消す。ウェブを開いて、ポイントをもらうこともできる' }),
-      this.btn(todo.trainBy === 'monk' ? '稽古' : '鍛錬の柱', () => this.act('train'), { badge: todo.train > 0 ? '♥' : null, title: todo.trainBy === 'monk' ? '武闘家ちゃんに稽古をつけてもらう（1 周に 1 回）' : '鍛錬の柱：1 周に 1 回、ひとつ鍛える' }),
+      this.btn('勇者のウェブ', () => this.act('upgradeAltar'), { title: '勇者の力と、失った能力を見る' }),
+      this.btn('織り直しの祭壇', () => this.act('webAltar'), { title: '女の子を 1 人選んで、ウェブをはじめに戻す' }),
       // レベルもどし薬（2026-12-19）：いつも、勇者のウェブのとなり（前は、僧侶ちゃんがいなくなったときだけ）
-      this.btn('レベルもどし薬', () => this.act('levelPotion'), { badge: st.level ? '♥' : null, title: st.level ? `吸われたレベルを戻す（Lv${st.level.before.toLocaleString()} → Lv${st.level.after.toLocaleString()}。無料）` : '吸われたレベルを戻す（いまは、吸われていない）' })
+      this.btn('レベルもどし薬', () => this.act('levelPotion'), { badge: st.level ? '♥' : null, title: st.level ? 'レベルとウェブをすべて戻す（無料）' : '戻す力は無い' })
     );
 
     if (st.buddies.length || st.extras.length) {
@@ -205,7 +204,7 @@ export class BaseDock {
       n1.style.font = `700 13px ${this.B.ui.fontFamily}`;
       const n2 = document.createElement('span');
       n2.textContent = s.open ? (s.cleared ? 'クリア済み' : '') : s.pips;
-      Object.assign(n2.style, { font: `500 12px ${this.B.ui.fontFamily}`, whiteSpace: 'normal', color: s.open ? GOLD : PINK });
+      Object.assign(n2.style, { font: `500 12px ${this.B.ui.fontFamily}`, whiteSpace: 'pre-line', color: s.open ? GOLD : PINK });
       nm.append(n1);
       if (n2.textContent) nm.append(n2);
       if (s.pips) b.style.opacity = '0.9';   // 閉じていても、あといくつかは読めるように
@@ -254,6 +253,6 @@ export class BaseDock {
 export function dockStages(unlocked, cleared, gate) {
   return STAGES.filter((s) => !s.planned).map((s) => {
     const open = unlocked(s.id);
-    return { id: s.id, name: s.name, color: s.color, open, cleared: cleared(s.id), why: open ? '' : gate.why, pips: open ? '' : `${gate.pips}　あと ${gate.left} つ` };
+    return { id: s.id, name: s.name, color: s.color, open, cleared: cleared(s.id), why: open ? '' : gate.why, pips: open ? '' : gate.lines.join('\n') };
   });
 }

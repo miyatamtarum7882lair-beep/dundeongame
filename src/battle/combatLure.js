@@ -14,14 +14,13 @@ import { conditionOfRace } from './economy.js';
 import { finisherStyleOf } from '../data/finisherStyles.js';
 import { playFinisherHit } from './finisherFx.js';
 import { ATTRS } from '../data/enemies.js';
-import { loseHeroExp } from './expDrain.js';
 import { expNeeded, expScale } from './damage.js';
 import { pick } from '../core/util.js';
 
 const FINISHER_LINES = ['ふふ、自分から来たの？♡ ……いいよ、ぜんぶあげる', 'わかってて来たんだ♡ ……じゃあ、本気で', 'その顔……食らいたかったんだね♡', '印、見えてたよね？ それでも来ちゃうんだ', '負けたくないのに、足は正直だね', 'いらっしゃい。……いちばん痛いの、あげる'];
 // 吸い取ったときの台詞
 const STEAL_LINES = {
-  rp: 'その悔しさ、おいしい……♡ 次はもっと、悔しがらせてあげる',
+  mana: '魔力、まだ残ってたんだね♡',
   upgrade: 'あなたが積み上げたもの、ぜーんぶ、わたしのものになっていくね♡',
   resist: 'ここ、もう守れないね♡ ……わたしの中で、ずっと溶かしてあげる',
   levels: 'ん……レベル、ごちそうさま♡ あなたの強さ、ちゃーんと覚えたよ'
@@ -263,7 +262,7 @@ export const lureMethods = {
     const S = this.B.lure.steal;
     const p = this.p;
     const out = [];
-    if ((p.rp ?? 0) > 0) out.push({ id: 'rp', w: S.weights.rp });
+    if (this.hs.mana > 0) out.push({ id: 'mana', w: S.weights.mana });
     if (Object.values(p.baseUpgrades ?? {}).some((v) => v > 0)) out.push({ id: 'upgrade', w: S.weights.upgrade });
     if (this.stealResistAttr(e)) out.push({ id: 'resist', w: S.weights.resist });
     if (this.hs.level > (this.B.bound.expDrainMinLevel ?? 1)) out.push({ id: 'levels', w: S.weights.levels });
@@ -287,13 +286,12 @@ export const lureMethods = {
     let lost = '';
     let gained = '';
     let color = '#b06bff';
-    if (id === 'rp') {
-      const n = Math.min(p.rp, Math.max(S.rpMin, Math.round(p.rp * S.rpRate)));
-      p.rp -= n;
-      this.lossPopup?.('rp', n);   // アイコンつき（2026-11-30）
-      lost = `雪辱ポイント -${n}`;
-      gained = `雪辱を喰らった`;
-      color = '#9fe3ff';
+    if (id === 'mana') {
+      const n = this.loseMana(Math.max(S.manaMin, Math.round(this.hs.mana * S.manaRate)));
+      if (!n) return;
+      lost = `魔力 -${n}`;
+      gained = '魔力をもらった';
+      color = '#bd9aff';
     } else if (id === 'upgrade') {
       const r = this.eco.drainBaseUpgrade(e);
       if (!r) return;
@@ -320,14 +318,14 @@ export const lureMethods = {
       let amount = hs.exp;
       for (let k = 1; k < n; k++) amount += expNeeded(hs.level - k, this.B) - 1;   // 下がった段は「必要値 - 1」から始まる
       amount += 1;   // ちょうど n 段下がるところまで
-      const res = loseHeroExp(hs, amount, { needFn: (lv) => expNeeded(lv, this.B), levelUp: this.B.battle.levelUp, minLevel: minLv, keepHp: true });
+      const res = this.takeHeroExp(amount);
       this.runStats().expLost += res.lost;
       this.gainDrainExperience(e, res.lost / expScale(hs.level + res.levelsLost, this.B));
       this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level });
       lost = `レベル -${res.levelsLost}`;
       gained = `レベル ${res.levelsLost} 段ぶんの経験値を、自分のものに`;
       color = '#ffd36b';
-    }
+    } else return;
     // 演出：主人公から黒紫の靄が抜け、その子へ吸い込まれて、その子が光る
     this.fx({ type: 'wash', color: '#3a0040', alpha: 0.35, mode: 'full', life: 1.3, inSec: 0.2 });
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#7a2bff', width: 6, alpha: 0.9, life: 0.7 });

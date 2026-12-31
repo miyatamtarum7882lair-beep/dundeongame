@@ -99,8 +99,10 @@ export class BoundCharmView {
       e.bloom = { t: 0, k: 0.45 + 0.55 * k, dur: 1.2 + 0.8 * k + 0.6 * soft };
     }
     const n = this.expPopups.filter((p) => p.unit === unit).length;
+    const gauge = this.limitLabel ? this.limitLabel(mp) : `我慢 -${Math.round(mp)}`;
     this.expPopups.push({
-      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : `${this.limitLabel ? '絶頂ゲージ' : '我慢'} -${Math.round(mp)}`, sub: amount > 0 && mp > 0 ? `${this.limitLabel ? '絶頂ゲージ' : '我慢'} -${Math.round(mp)}` : '吸われた♡', style, age: 0, life: style.life,
+      unit, text: amount > 0 ? `-${Math.max(1, Math.round(amount))} EXP` : gauge,
+      sub: amount > 0 && mp > 0 ? gauge : '吸われた♡', style, age: 0, life: style.life,
       icon: amount > 0 ? 'exp' : 'patience', subIcon: amount > 0 && mp > 0 ? 'patience' : null,   // 2026-12-01：拘束中も、アイコンつき（ふだんのポップアップと同じ）
       font: `900 ${style.size}px ${fontFamily}`, subFont: `900 ${Math.round(style.size * 0.38)}px ${fontFamily}`,
       jitter: (n % 3 - 1) * 46 + (Math.random() - 0.5) * 40, jy: (Math.random() - 0.5) * 50, soft
@@ -538,7 +540,7 @@ export class BoundCharmView {
           g.strokeText(popup.sub, 0, st.size * 0.72);
           g.fillStyle = '#ffd6ec';
           g.fillText(popup.sub, 0, st.size * 0.72);
-          if (popup.subIcon) {   // 我慢（絶頂ゲージ）のアイコン
+          if (popup.subIcon) {   // 我慢（限界ゲージ）のアイコン
             const sw = g.measureText(popup.sub).width;
             g.save();
             g.translate(-sw / 2 - st.size * 0.32, st.size * 0.72);

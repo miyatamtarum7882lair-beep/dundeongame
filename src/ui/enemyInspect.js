@@ -1,4 +1,5 @@
 // File: src/ui/enemyInspect.js
+import { expText } from './expText.js';
 // 戦闘中に、マップ上の敵の能力と技を調べる（右クリック、またはカーソルを合わせて V キー）。
 // 開いている間はゲームの時間が止まる。Esc か「閉じる」で戻る。
 // 2026-12-15：スクロールを減らす 2 段組み（左：絵・記録・柔らかさ／右：技）。名前と「閉じる」は上の帯に
@@ -6,6 +7,7 @@ import { ENEMIES_BY_ID, ATTRS } from '../data/enemies.js';
 import { el, card as kitCard, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 const card = (title) => kitCard(title, { compact: true });
 import { SKILL_DEFS } from '../data/skills.js';
+import { manaSkillNote } from '../data/manaSkills.js';
 import { defenseSkillLines } from '../data/defenseSkills.js';
 import { isKey } from '../data/keys.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
@@ -55,6 +57,8 @@ function skillLines(skillId, raceId, p, B, lvK = 1, defMul = 1) {
   if (n.mpRate) drains.push(`我慢 約${Math.round(n.mpRate * B.battle.mpDrainBase * lvK * defMul)}`);
   if (n.expRate) drains.push(`経験値 約${Math.round(n.expRate * B.battle.expDrainBase * lvK * expK).toLocaleString()}`);
   if (drains.length) out.push(drains.join('・'));
+  const mana = manaSkillNote(skillId);
+  if (mana) out.push(mana);
   out.push(...defenseSkillLines(skillId, B));   // 防御力とのかかわり（2026-12-29）
   if (def.category === 'bind') {
     const P = bindPatternFor(skillId, def.attr);
@@ -148,7 +152,7 @@ export function openEnemyInspect({ unit, save, B, combat, loadPortrait, onClose 
   if (score > 0) row(info, 'カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, score >= B.learning.tiers.familiar ? PINK : '#fff0f7');
   const wk = weakTo(p, race);
   if (wk > 1.0001) row(info, 'この子への弱さ', `吸われる量 ×${wk.toFixed(2)}`, PINK);
-  if (p.drainedBy?.[race] >= 1) row(info, '吸われた経験値', Math.round(p.drainedBy[race]).toLocaleString(), '#d7b5ff');
+  if (p.drainedBy?.[race] >= 1) row(info, '吸われた経験値', expText(p.drainedBy[race]), '#d7b5ff');
   { const t = tasteOf(race); row(info, '好み', `${t.label}（${t.desc}）`, '#ffd36b'); }
   if (edgeLevelOf(p, race) > 0) row(info, '焦らしの腕前', edgeMasteryText(p, race, B), '#ffd36b');
   const cid = conditionOfRace(race);

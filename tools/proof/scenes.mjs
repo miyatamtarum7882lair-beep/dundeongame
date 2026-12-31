@@ -36,7 +36,7 @@ async function shotsAfterMark(p, id, { maxSec = 20 } = {}) {
 }
 const HERO = { x: 660, y: 380, width: 600, height: 480 };   // 主人公のまわり
 const WIDE = { x: 310, y: 300, width: 1300, height: 560 };   // 主人公のまわり（札・吹き出しが切れない広さ）
-const HUD_TOP = { x: 0, y: 0, width: 520, height: 150 };     // 左上：HP・我慢・スキルの枠
+const HUD_TOP = { x: 0, y: 0, width: 520, height: 150 };     // 左上：魔力・スキルの枠
 const HUD_TUBE = { x: 0, y: 460, width: 700, height: 620 };  // 左下：濃さの管・オーブ
 
 export const SCENES = [
@@ -108,7 +108,7 @@ export const SCENES = [
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, BIG], [1, -1, BIG], [0, -1, BIG], [-1, 0, BIG], [0, 1, BIG]])}`);
       await p.step(0.2);
-      await p.run(`${p.G} g.save.currentRun.skillCd = {}; return String(c.heroSkill('whirl'));`);
+      await p.run(`${p.G} c.restoreMana(c.hs.maxMana); return String(c.heroSkill('whirl'));`);
       for (let i = 0; i < 8; i++) { await p.step(0.12); await p.shot(`${i}`); }
     }
   },
@@ -134,7 +134,7 @@ export const SCENES = [
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, 1], [1, -1, 1], [0, -1, 1], [-1, 0, 1], [0, 1, 1]])}`);
       await p.step(0.2);
-      await p.run(`${p.G} g.save.currentRun.skillCd = {}; return String(c.heroSkill('whirl'));`);
+      await p.run(`${p.G} c.restoreMana(c.hs.maxMana); return String(c.heroSkill('whirl'));`);
       for (let i = 0; i < 12; i++) { await p.step(0.12); await p.shot(String(i).padStart(2, '0')); }
     }
   },
@@ -276,7 +276,47 @@ export const SCENES = [
     }
   },
   {
-    id: 'brink', title: '限界のとどめ：ゲージの線と♥・「あと、ひと押し」・「受けると、果てる」の予告（2026-12-22）', stage: 'dungeon',
+    id: 'gauge', title: '管の縁・我慢 30%・限界 0／50／70／99・絶頂と復帰', scale: 1,
+    async run(p) {
+      const run = (code) => p.run(p.G + code);
+      const size = await run('return innerWidth / 1280;');
+      const clip = { x: 0, y: 280 * size, width: 370 * size, height: 440 * size };
+      const frames = {};
+      const frame = async (name, code, sec = 0.65) => {
+        await run(code + ' return 1;');
+        await p.step(sec, { fps: 30 });
+        await p.shot(name, { clip });
+        frames[name] = await run(`const { clusterAt } = await import('/src/app/draw/gaugeCluster.js');
+          const at = clusterAt(), t = at.tube, o = at.level;
+          const T = c.B.tubeGauge;
+          const distance = Math.hypot(t.x + T.corner - o.x, t.y + t.h - T.corner - o.y);
+          return { x: o.x, y: o.y, wx: at.web.x, wy: at.web.y, w: t.w, h: t.h,
+            gap: distance - o.r - T.ring - T.corner - T.rim - T.stroke / 2, limit: c.limitReading(), density: c.expDensity() };`);
+      };
+      await run(`${ring([])}`);
+      await frame('full', 'c.hs.mp = c.hs.maxMp;');
+      await frame('hit', 'c.hs.mp -= 120;', 0.1);
+      await frame('hit2', 'c.hs.mp -= 80;', 0.15);
+      await frame('large', 'c.hs.mp = Math.floor(c.hs.maxMp * 0.3); g.save.currentRun.expDensity = c.B.expDensity.layer * 0.62;', 1.45);
+      await frame('start', 'c.enterLimit();', 1.4);
+      // 各段で同じ技 10 回ぶんをまとめて加え、限界に合わせて濃くなる量も比べる。
+      const gain = 'c.addLimitDensity(c.B.limit.density * 10);';
+      await frame('half', 'c.hs.mp = c.hs.maxMp / 2;' + gain, 1.4);
+      await frame('outside', 'c.hs.mp = c.limitFloor();' + gain, 1.4);
+      await frame('near', 'c.hs.mp = Math.round(c.hs.maxMp * 0.01);' + gain, 1.4);
+      await frame('peak', 'c.hs.mp = 0; c.climax.tryStart({ bound: true, mp: 0 });');
+      await frame('after', 'c.climax.finish();', 1.4);
+      const { full, large, start, half, outside, near, peak, after } = frames;
+      const d50 = half.density - start.density, d70 = outside.density - half.density, d99 = near.density - outside.density;
+      const ok = d50 > 0 && d50 < d70 && d70 < d99 && start.limit === 0 && half.limit === 50 && outside.limit === 70 && near.limit === 99 && peak.limit === 100 &&
+        start.gap > half.gap && half.gap > outside.gap && outside.gap > near.gap && near.gap < 3 && peak.gap > 0 &&
+        start.x === full.x && after.x === full.x && after.y === full.y && after.w === full.w && large.w === start.w &&
+        Object.values(frames).every((v) => v.wx === full.wx && v.wy === full.wy);
+      if (!ok) p.problems.push({ kind: '場面', text: '管とオーブの間隔・復帰・濃さ・ウェブの位置 ' + JSON.stringify(frames) });
+    }
+  },
+  {
+    id: 'brink', title: '限界のとどめ：管の目盛り・「あと、ひと押し」・「受けると、果てる」の予告（2026-12-22）', stage: 'dungeon',
     async run(p) {
       await p.run(`${p.G} ${ring([[1, 0, BIG], [-1, 0, BIG]], { species: 'plumpGal' })}`);
       await p.run(`${p.G} c.enterLimit(); return 1;`);

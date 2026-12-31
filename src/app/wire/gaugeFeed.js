@@ -69,7 +69,7 @@ combat.on('expDensity', (ev) => {
   if (ev.spent && -ev.gain > 0.5 && app.gaugeMouth && performance.now() / 1000 - lastSpurtAt > 0.4) {   // ぴゅっぴゅ：管の口と、主人公の上に、桃色のオノマトペ（2026-12-16）
     lastSpurtAt = performance.now() / 1000;
     const sp = onomaForSpurt(-ev.gain);
-    onomaLayer.push({ text: sp.text, x: app.gaugeMouth.x + 170 + sp.lv * 24, y: app.gaugeMouth.y + 92, size: 20 + sp.lv * 6, strong: sp.lv >= 1, life: 1.1 + 0.25 * sp.lv, rise: 20 });
+    onomaLayer.push({ text: sp.text, x: Math.max(app.hudClusterRight + 86, app.gaugeMouth.x + 188) + sp.lv * 22, y: app.gaugeMouth.y - 38, size: 20 + sp.lv * 6, strong: sp.lv >= 1, life: 1.1 + 0.25 * sp.lv, rise: 20 });
     if (sp.lv >= 1 && exploration.hero) { const q = battleFx.toScreen(combat.body(exploration.hero).x, combat.head(exploration.hero).y - 40); onomaLayer.push({ text: sp.text, x: q.x + 90, y: q.y - 36, size: 22 + sp.lv * 6, strong: true, life: 1.3, delay: 0.12, rise: 26 }); }
   }
   // 2026-12-21：小さな増え方（ためられているあいだ、毎コマ +0.1 ほど）は、ためておいて、合わせて feedBatch（1）になったら、1 回ぶんの演出にする。

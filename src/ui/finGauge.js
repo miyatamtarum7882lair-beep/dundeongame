@@ -74,7 +74,7 @@ export class FinGauge {
    * @param {number} y
    * @param {number} w  全体の幅
    * @param {number} h  高さ（スキルの枠と同じ）
-   * @param {{ fin: { icon: string, color: string }, k: number, ready: boolean, hover: boolean, sealed: number, time: number }} o
+   * @param {{ fin: { icon: string, color: string }, k: number, value?: number, max?: number, ready: boolean, hover: boolean, sealed: number, time: number }} o
    */
   draw(g, x, y, w, h, o) {
     const time = o.time ?? 0;
@@ -166,7 +166,7 @@ export class FinGauge {
     g.roundRect(bx, by, bw, bh, bh / 2);
     g.stroke();
     g.shadowBlur = 0;
-    // 文字：左に「必殺」、右に % か「満タン T」
+    // 文字：左に「必殺」、右に現在値か「満タン T」
     g.font = `900 ${Math.round(bh * 0.62)}px ${this.font}`;
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
@@ -176,7 +176,7 @@ export class FinGauge {
     g.strokeText('必殺', bx + 9, ey + 0.5);
     g.fillStyle = '#fff4fa';
     g.fillText('必殺', bx + 9, ey + 0.5);
-    const tag = o.sealed ? `封印 ${o.sealed}` : full ? '満タン  T' : `${Math.floor(k * 100)}%`;
+    const tag = o.sealed ? `封印 ${o.sealed}` : full ? '満タン  T' : o.max ? `${o.value} / ${o.max}` : `${Math.round(k * 100)}%`;
     g.textAlign = 'right';
     g.strokeText(tag, bx + bw - 9, ey + 0.5);
     g.fillStyle = full ? '#fff6c8' : '#ffd6ec';

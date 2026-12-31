@@ -52,13 +52,13 @@ export const boKit = {
     let m = 1;
     if (PAFU.includes(skillId) && flag(this, 'pafuUp')) m *= 1.3;
     if (drowsy(this)) m *= 1.15;
-    if (flag(this, 'mother') && this.hs.hp <= this.hs.maxHp * 0.5) m *= 1.3;   // 母性（ウェブ）
+    if (flag(this, 'mother') && this.hs.level <= this.B.battle.heroLevelMax * 0.5) m *= 1.3;   // 母性（ウェブ）
     return m;
   },
 
   bindMul(e, b) {
     let m = b.skillId === 'boPillow' && flag(this, 'pillow') ? 1.3 : 1;
-    if (flag(this, 'mother') && this.hs.hp <= this.hs.maxHp * 0.5) m *= 1.3;   // 母性（ウェブ）
+    if (flag(this, 'mother') && this.hs.level <= this.B.battle.heroLevelMax * 0.5) m *= 1.3;   // 母性（ウェブ）
     return m;
   },
 

@@ -103,12 +103,14 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const s = setup([['kissDevil', 6, 5]]);
   s.save.persistent.baseUpgrades = { maxMp: 2 };
+  s.save.persistent.rareSkills = {};
+  s.combat.eco.applyBaseStats();
   const mp = s.combat.hs.maxMp;
   const r = s.combat.eco.drainBaseUpgrade(s.enemies[0]);
   finish(s.combat);
-  assert.equal(r.id, 'maxMp');
-  assert.equal(s.save.persistent.baseUpgrades.maxMp, 1);
-  assert.equal(s.combat.hs.maxMp, mp - B.baseUpgradeValues.maxMp);
+  assert.equal(r.id, 'cruelM1');
+  assert.equal(s.save.persistent.baseUpgrades.maxMp, 0);
+  assert.equal(s.combat.hs.maxMp, mp - 2 * B.baseUpgradeValues.maxMp);
   assert.ok(s.logs.some((l) => l.kind === 'baseUpgradeDrained'));
   s.save.persistent.baseUpgrades = {};
   assert.equal(s.combat.eco.drainBaseUpgrade(s.enemies[0]), null, '何も無ければ吸われない');
@@ -195,15 +197,14 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const { resetRun } = await import('../src/core/storage.js');
   const { enemyLevel } = await import('../src/battle/enemyStats.js');
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 12, exp: 7, maxHp: 210, maxMp: 388, hp: 3, mp: 0 });
+  Object.assign(save.currentRun.hero, { level: 12, exp: 7, maxMp: 388, mana: 3, mp: 0 });
   save.currentRun.gold = 345;
   save.persistent.enemyLevels = { kissDevil: 9 };
   save.persistent.drainedBy = { kissDevil: 500 };
   assert.equal(enemyLevel('kissDevil', 1, save.persistent, B), 1 + 9);
-  save.persistent.baseUpgrades = { heroPower: 2 };
   resetRun(save);
-  assert.equal(save.currentRun.hero.level, B.heroDream.startLevel + 2 * B.heroDream.levelPerUnlock, '毎回同じレベル（解放ぶん上がる）');
-  assert.equal(save.currentRun.hero.hp, save.currentRun.hero.maxHp, 'HP は満タンで始まる');
+  assert.equal(save.currentRun.hero.level, B.battle.heroLevelMax);
+  assert.equal(save.currentRun.hero.mana, save.currentRun.hero.maxMana);
   assert.equal(save.currentRun.gold, 0, '所持金は 0 から');
   assert.deepEqual(save.persistent.enemyLevels, {});
   assert.equal(enemyLevel('kissDevil', 1, save.persistent, B), 1, '敵は Lv1 に戻る');
@@ -390,11 +391,11 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const run = (level, maxMp) => {
     const s = setup([['kissDevil', 6, 5]]);
-    Object.assign(s.combat.hs, { level, maxMp, mp: maxMp });
+    const mp = maxMp - 100;   // レベル低下で最大値を切り詰める分と、技の消費を分ける
+    Object.assign(s.combat.hs, { level, maxMp, mp });
     s.combat.flashback.isBlocked = () => true;
-    withRandom(0.5, () => s.combat.useSkill(s.enemies[0], 'kissAttack', {}));
-    finish(s.combat);
-    return maxMp - s.combat.hs.mp;
+    withRandom(0.5, () => { s.combat.useSkill(s.enemies[0], 'kissAttack', {}); finish(s.combat); });
+    return mp - s.combat.hs.mp;
   };
   assert.equal(run(2, 300), run(40, 900), 'レベル・最大MPが違っても、吸われる MP は同じ');
 }
@@ -617,10 +618,10 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   const s = setup([['kissDevil', 6, 5], ['thiefChan', 4, 5]]);
   s.combat.startBound(s.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
   s.combat.addBoundBinder(s.enemies[1], 'onechanPafu');
-  s.combat.defeatByClimax();
+  s.combat.takeHeroExp(1e12);
+  s.combat.resolveExhaustion(s.enemies[0]);
   assert.equal(s.combat.defeated.binders.length, 2);
   // 拘束されたまま、絶頂が終わるまで吸われ続ける（ドレイン倍率が大きい・蓄積デバフも溜まる）
-  s.combat.hs.level = 20; s.combat.hs.exp = 0;
   let done = false;
   s.combat.defeatHarvest(() => { done = true; });
   assert.ok(s.combat.bound?.defeatShow, '敗北のときも拘束される');
@@ -629,7 +630,7 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
   for (let i = 0; i < 400 && s.combat.bound; i++) { s.combat.boundUpdate(0.1); s.combat.climax.update(0.1); }
   assert.equal(s.combat.bound, null, '絶頂が終わると離される');
   assert.ok(done, '終わってから敗北が確定する');
-  assert.ok(s.combat.harvest.expLost > 0, '吸われた');
+  assert.equal(s.combat.harvest.expLost, 0, '吸い尽くした経験値は二重に数えない');
   assert.ok(s.logs.some((l) => l.kind === 'defeatBindShow'));
   finish(s.combat);
   assert.ok(Object.values(s.save.persistent.weak ?? {}).some((v) => v > 0), '負けた：とどめの部位に弱くなる');
@@ -639,7 +640,8 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; tr
 {
   const s = setup([['kissDevil', 6, 5], ['thiefChan', 9, 5], ['thiefChan', 5, 8]]);
   s.combat.startBound(s.enemies[0], 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  s.combat.defeatByClimax();
+  s.combat.takeHeroExp(1e12);
+  s.combat.resolveExhaustion(s.enemies[0]);
   s.combat.defeatHarvest(() => {});
   const units = s.combat.bound.binders.map((b) => b.unit);
   assert.ok(units.includes(s.enemies[1]) && units.includes(s.enemies[2]), 'まわりの子も加わる');
@@ -814,7 +816,7 @@ console.log('intent telegraph: ok');
 
 // 堕ちるほど得るもの：雪辱ポイントの倍率・恩恵・交換所
 {
-  const { fallLevel, fallRpMul, hasBlessing, FALL_EXCHANGE, doExchange } = await import('../src/data/fallBlessings.js');
+  const { fallLevel, fallRpMul, hasBlessing } = await import('../src/data/fallBlessings.js');
   const s = setup([['kissDevil', 6, 5]]);
   const p = s.save.persistent;
   const rp0 = s.combat.eco.rpForDefeat(3, 2);
@@ -834,13 +836,8 @@ console.log('intent telegraph: ok');
   for (let i = 0; i < 20; i++) s.combat.drainHeroExp(5);
   assert.ok((s.save.currentRun.gold ?? 0) > g0, '吸われた分が所持金に');
   // 交換所
-  p.rp = 1000;
-  const kit = FALL_EXCHANGE.find((e) => e.level === 5);
-  assert.equal(doExchange(s.save, kit), null);
-  assert.ok(p.consumables.purityWater >= 1 && p.rp === 1000 - kit.cost);
   p.runFall = 0;
   p.maxFall = 0;
-  assert.ok(doExchange(s.save, kit), '堕ち度が足りないと交換できない');
   p.maxFall = 5;
   assert.equal(hasBlessing(p, 'fallenGrace'), true, '一度でも堕落まで堕ちていれば、入口の祝福');
   assert.equal(hasBlessing(p, 'sweetBreath'), false, 'ほかの恩恵は、いまの段で');
@@ -1306,7 +1303,7 @@ console.log('rub gaze density / habit: ok');
   s.combat.later = (sec, fn) => waves.push(fn);
   assert.equal(s.combat.giveUpBlocked(), null);
   assert.ok(s.combat.giveUp(), 'あきらめた');
-  assert.equal(s.combat.hs.hp, 1, 'HP 1');
+  assert.ok(!s.combat.defeated, 'あきらめても演出を待つ');
   assert.ok(s.combat.bound?.giveUp && s.combat.bound.selfLocked, 'もがけない拘束');
   assert.equal(s.combat.bound.binders.length, 2, '近くの子が寄ってきて、みんなで拘束');
   assert.ok(s.combat.bound.binders.every((b) => Math.max(Math.abs(b.unit.tx - 5), Math.abs(b.unit.ty - 5)) === 1), '隣へ');
@@ -1314,7 +1311,7 @@ console.log('rub gaze density / habit: ok');
   for (const fn of waves.splice(0)) fn();
   assert.ok(s.combat.expDensity() > d0 + B.giveUp.densityFlat * B.giveUp.densityWaves, `思いっきり濃くされる（${d0} → ${s.combat.expDensity().toFixed(0)}）`);
   assert.ok(s.combat.giveUpBlocked(), '二度はあきらめられない');
-  // MP が尽きる → まず焦らし → 合図 → 搾り取り → 絶頂で HP が尽きて敗北
+  // MP が尽きる → まず焦らし → 合図 → 搾り取り → 絶頂の終わりで吸い尽くされて敗北
   s.combat.hs.mp = 0;
   s.combat.checkClimaxStart();
   assert.equal(s.combat.bound.edge?.phase, 'edge', 'まず焦らされる');
@@ -1329,6 +1326,7 @@ console.log('rub gaze density / habit: ok');
     s.combat.checkClimaxStart();
     s.combat.updateSqueeze?.(0.1);
     s.combat.climax.update?.(0.1);
+    for (const fn of waves.splice(0)) fn();   // 最後の吸収の溜めと、演出後の再開を進める
   }
   assert.ok(s.combat.defeated, '絶頂で倒れる（敗北）');
 }

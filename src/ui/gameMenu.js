@@ -9,7 +9,7 @@ import { ensureEconomy } from '../battle/economy.js';
 import { el, button, closeButton, fitPanel, uiScaleOf } from './uiKit.js';
 import { createCodexPage } from './menu/codexPage.js';
 import { createRecollectionPage } from './menu/recollectionPage.js';
-import { createExchangePage } from './menu/exchangePage.js';
+import { createFallPage } from './menu/exchangePage.js';
 import { createSettingsPage } from './menu/settingsPage.js';
 import { createKeysPage } from './menu/keysPage.js';
 import { isKey } from '../data/keys.js';
@@ -47,7 +47,7 @@ export function openGameMenu(o) {
   });
   const tabs = el('div', '', { display: 'flex', gap: '14px', padding: '10px 14px 10px 18px', borderBottom: '1px solid #59435e', alignItems: 'center' });
   const body = el('div', '', { flex: '1', overflow: 'auto', padding: '14px 16px' });
-  const { renderExchange } = createExchangePage({ o, B, p, save, body, render });   // 堕ちた者の交換所：堕ち度の恩恵と代償・交換できる品
+  const { renderFall } = createFallPage({ B, p, body });
   const { renderRecollection } = createRecollectionPage({ o, B, p, close, save, body, render });   // 回想部屋：負けた技の回想・敵を選んでの模擬戦
   const { renderCodex } = createCodexPage({ o, B, p, body, render });   // 図鑑：出会った子の一覧と、1 人ぶんのページ
   panel.append(tabs, body);
@@ -58,13 +58,12 @@ export function openGameMenu(o) {
   const { renderKeys, takeKey, leave } = createKeysPage({ o, save, body, render });   // 設定の中の、キーの変更
   fit();
 
-  const TITLES = { codex: '図鑑', recollection: '回想部屋', exchange: '堕ちた者の交換所', settings: '設定', keys: 'キーの変更' };
+  const TITLES = { codex: '図鑑', recollection: '回想部屋', fall: '堕ち度の効果', settings: '設定', keys: 'キーの変更' };
   if (!TITLES[tab]) tab = 'settings';
   function renderTabs() {
     tabs.replaceChildren();
     tabs.append(el('div', TITLES[tab], { fontSize: '20px', fontWeight: 'bold', color: '#ffd6ec' }));
     if (tab === 'codex') tabs.append(el('div', `出会った子 ${ENEMIES.filter((e) => p.codex.entries[e.id]?.seen).length} / ${ENEMIES.length}`, { fontSize: '14px', color: '#cbbbd0' }));
-    if (tab === 'exchange') tabs.append(el('div', `雪辱ポイント ${p.rp ?? 0}`, { fontSize: '16px', fontWeight: 'bold', color: '#9fe3ff' }));
     if (tab === 'recollection') tabs.append(el('div', 'ここでの結果は保存されません', { fontSize: '14px', color: '#cbbbd0' }));
     tabs.append(el('div', '', { flex: '1' }));
     if (tab === 'keys') tabs.append(button('← 設定へ戻る', () => { leave(); tab = 'settings'; render(); body.scrollTop = 0; }, { small: true }));
@@ -76,7 +75,7 @@ export function openGameMenu(o) {
     body.replaceChildren();
     if (tab === 'codex') renderCodex();
     else if (tab === 'recollection') renderRecollection();
-    else if (tab === 'exchange') renderExchange();
+    else if (tab === 'fall') renderFall();
     else if (tab === 'keys') renderKeys();
     else renderSettings();
   }

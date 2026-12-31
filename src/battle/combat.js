@@ -42,6 +42,7 @@ import { comboMethods } from './combatCombo.js';
 import { floorMethods } from './combatFloor.js';
 import { debuffGlowMethods } from './combatDebuffGlow.js';
 import { runSkillMethods } from './combatRunSkill.js';
+import { manaMethods } from './combatMana.js';
 import { skillMethods } from './combatSkills.js';
 import { weaponSkillMethods } from './combatWeaponSkills.js';
 import { synergyMethods } from './debuffSynergy.js';
@@ -201,25 +202,20 @@ export class Combat extends Emitter {
       emit: (name, payload) => {
         this.onClimaxEvent(name, payload);
         this.emit(name, payload);
+        if (name === 'climaxEnd' && payload?.exhausted) this.exhaustDefeat(this.exhaustedBy);
       },
       releaseBinders: () => this.escapeBound('climax'),
       restoreMp: () => {
         // 暴発（D）は出し切れなかったので、MP も半分しか戻らない
-        this.hs.mp = this.solo?.kind === 'burst' ? Math.round(this.hs.maxMp * this.B.solo.burstKeep.mp) : this.hs.maxMp;
+        this.hs.mp = this.afterClimaxWill();
       },
       onSecond: (info) => {
         this.climaxSecond(info);
         this.climaxFinalCheck(info);   // 最後のドレイン：残りが少なくなったら溜めて、残りの濃さを特大で
       },
-      getHp: () => this.hs.hp,
-      getMaxHp: () => this.hs.maxHp,
       getFall: () => fallLevelOf(this.save.persistent),   // 堕ち度：深いほど、余韻が短い
       getAfterglowAdd: () => heroAfterglowAdd(this.save.persistent, this.B),   // 深層の要石「鋼の心」（2026-12-07）
-      loseHp: (n) => {
-        this.hs.hp = Math.max(0, this.hs.hp - n);   // 減る量は堕ち度で決まる（fallClimaxHpLoss。とろけ肌も、そこで）
-      },
-      hpLossFor: () => this.rareEndureLoss(this.fallClimaxHpLoss()),   // レアスキル「不屈」：1 度だけ、HP 1 でこらえる
-      onDefeat: () => this.defeatByClimax(),
+      exhausted: () => this.exhaustedAtFinish(),
       getBinderCount: () => this.bound?.binders.length ?? 1
     });
     this.climax.restore({ afterglowTurns: run().afterglowTurns ?? 0 });
@@ -268,6 +264,8 @@ export class Combat extends Emitter {
     }
     this.bound = null;
     this.defeated = null;
+    this.exhausted = false;
+    this.exhaustedBy = this.exhaustedSkill = null;
     this.stunTurns = 0;
     this.escapeInvulnTurns = 0;
     this.stage.clear();   // 並んでいた大きな演出
@@ -280,7 +278,7 @@ export class Combat extends Emitter {
   }
 
   // 拘束されていないとき、MP は 1 より下がらない（1 ＝ 尽きかけ）。0 になるのは拘束中だけ（焦らしのあと、絶頂へ）
-  //   限界（2026-12-01。combatLimit.js）：拘束の外では、絶頂ゲージは limitFloor より下がらない（女の子はとどめを刺せない）
+  //   限界（2026-12-01。combatLimit.js）：拘束の外では、内部の mp は limitFloor より下がらない（女の子はとどめを刺せない）
   mpFloor() {
     if (this.bound && this.sealOn?.()) return 1;   // おあずけの札（2026-12-15。combatEast.js）：拘束の中でも果てられない。sealOn は副作用なしの判定（札は必ず外れる）
     if (this.bound && this.padlockOn?.()) return 1;   // 愛の南京錠（2026-12-18。battle/girls/academy/padlockMaid.js）：札と同じ。padlockOn は副作用なしの判定（錠は必ず外れる）
@@ -554,15 +552,14 @@ export class Combat extends Emitter {
     if (!st || st.status !== 'ACTIVE') return false;
     const hs = this.hs;
     const hero = this.exp.hero;
-    if (hs.hp <= 0) return false;
+    if (this.defeated) return false;
 
     st.turnCounter = Math.min(B.priest.actEveryTurns, (st.turnCounter ?? 0) + 1);
     if (st.turnCounter < B.priest.actEveryTurns) return false;
     if (chebyshev(u.tx, u.ty, hero.tx, hero.ty) > B.ally.healRange) return false;
     st.turnCounter = 0;
 
-    const heal = Math.min(hs.maxHp - hs.hp, Math.max(1, Math.round(hs.maxHp * B.priest.healRate)));
-    hs.hp += heal;
+    const heal = this.healWill(B.priest.healRate);
     const buffId = BUFF_IDS[Math.floor(Math.random() * BUFF_IDS.length)];
     this.buffs.add(buffId);
     this.actedThisTurn = true;
@@ -573,7 +570,7 @@ export class Combat extends Emitter {
     this.fx({ type: 'sparkle', delay: d + 0.3, x: hb.x, y: hb.y });
     this.fx({ type: 'ring', delay: d + 0.3, x: hb.x, y: hb.y - 10, r: 48 });
     if (heal > 0) {
-      this.fx({ type: 'damage', delay: d + 0.35, x: hb.x, y: this.head(hero).y, text: `+${heal}`, style: 'heal' });
+      this.fx({ type: 'damage', delay: d + 0.35, x: hb.x, y: this.head(hero).y, text: `我慢 +${heal}`, style: 'heal' });
     }
     this.fx({ type: 'damage', delay: d + 0.5, x: hb.x, y: this.head(hero).y - 26, text: BUFFS[buffId].label, style: 'heal' });
     this.emit('se', { id: 'priestCast', tx: u.tx, ty: u.ty, delay: d + 0.3, ally: true });
@@ -591,7 +588,7 @@ export class Combat extends Emitter {
   // ---- ターンの終わり ----
   endTurn() {
     this.eco.endTurn();
-    this.magicTick();   // スキルのクールダウン
+    this.magicTick();   // 魔力回復・技能のターン処理
     this.cloneLeash?.();   // 本体から 10 マス以上離れた分身は、消える（2026-12-17。battle/combatAppear.js）
     const { B } = this;
     const hs = this.hs;
@@ -622,7 +619,7 @@ export class Combat extends Emitter {
     this.floorTurn();   // 特別な階（暗闇の匂い・道場の教え）
     this.yieldHintTurn?.();   // 身を委ねる：はじめて隣に来たとき、やり方を見せる（2026-12-08。combatYield.js）
     this.altarTurn?.();   // 祭壇の呼び声：捧げものの入った祭壇のそばで、我慢が削れる（2026-12-08。combatPartAltar.js）
-    this.finTurn?.();   // 必殺ゲージが 1 たまる・満タンのあいだは、そばの子の誘い（2026-12-13。combatHeroFinisher.js）
+    this.finTurn?.();   // 必殺ゲージが満タンのあいだは、そばの子の誘い（2026-12-13。combatHeroFinisher.js）
     this.huntTurn?.();   // 誘惑して狩る：抑制の香・看病・降参のふり・約束のお守り（2026-12-07。combatHunt.js）
     this.terrainTurn?.();   // ステージ 1 の地形（牢の格子の手）
     this.comboTurn?.();     // 女の子の組：ハートの檻・嫉妬・「♥組」の札（combatGirlCombo.js）
@@ -654,12 +651,8 @@ export class Combat extends Emitter {
       st.mp = Math.min(B.ally.mp, st.mp + B.ally.mpRegenPerTurn);
       if (!threat) st.charmGauge = Math.max(0, st.charmGauge - B.ally.charmDecay);
     }
-    if (!threat && hs.hp > 0) {
-      if (this.climax.hpRegenScale() > 0) {
-        hs.hp = Math.min(hs.maxHp, hs.hp + Math.max(1, Math.round(hs.maxHp * B.battle.regenRate * heroRegenMul(this.p, B))));   // 深層「癒しの息吹」
-      }
-      if (!this.limitOn?.()) hs.mp = Math.min(hs.maxMp, hs.mp + Math.max(1, Math.round(hs.maxMp * B.battle.regenRate * heroRegenMul(this.p, B))));   // 限界のあいだは、自然には戻らない
-    }
+    if (!threat && !this.defeated) this.healWill(B.battle.regenRate * heroRegenMul(this.p, B));
+    this.resolveExhaustion();
     if (this.escapeInvulnTurns > 0) {
       this.escapeInvulnTurns -= 1;
       for (const u of this.exp.units) u.bindImmune = false;
@@ -757,6 +750,7 @@ mixin(Combat,
   floorMethods,
   debuffGlowMethods,
   runSkillMethods,
+  manaMethods,
   skillMethods,
   weaponSkillMethods,
   synergyMethods,

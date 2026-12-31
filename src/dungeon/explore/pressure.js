@@ -95,6 +95,7 @@ export const pressureMethods = {
     // レアスキル「道しるべ」：階に入ってすぐ分かる
     if (rareOn(this.save, 'rareGuide') && !this.stairsRevealed && !this.arena) { this.revealStairs('guide'); return; }
     // 勇者のスキルウェブ「階段の気配」：段ごとに早く分かる
+    if (!this.save.persistent.baseUpgrades?.stairSense) return;
     const n = Math.max(20, Math.round((stageCfg(this.B, this.save.currentRun.stageId)?.revealStairsTurns ?? this.B.explore.revealStairsTurns * this.pressureMul())) - (this.B.explore.stairSensePer ?? 0) * (this.save.persistent.baseUpgrades?.stairSense ?? 0));
     if ((this.stairsForgetUntil ?? 0) > this.floorTurns()) return;   // 香りで、階段の場所を忘れた（2026-12-05。combatTease.forgetHit）
     if (this.stairsRevealed || this.arena || !n || this.floorTurns() < n) return;

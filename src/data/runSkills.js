@@ -1,13 +1,13 @@
 // File: src/data/runSkills.js
-// その冒険（ラン）だけの技能。敵を balance.runSkills.everyKills 体倒すごとに、offer 個から 1 つ選べる（選ばなくてもいい）。
+// 階を進んだときと撃破の節目に選ぶ。trait は常時スキル。押す枠を使わず、宝箱のレリックには含めない。
 //   max：何回まで取れるか / once：一度きり（取ったら消える効果） / when：選択肢に出る条件
 //   weapon：その武器を持っているときだけ出る（data/weapons.js。拠点の「◯の熟練」で増える）
 //   active：押して使う「スキル」。左上の枠に並び、クリックか 1〜4 キーで使う。
 //           2026-11-24：枠は武器技 2 つ（固有技・範囲技。冒険のはじめから持っている）＋ 汎用スキル otherSlots 枠。
 //           武器技は、技能を選ぶときに「Lv+1」が出る（levels.weaponMax まで）。汎用スキルは、もう一度選ぶとレベルが上がる（levels.max まで）
-//           クールダウンは balance.runSkills.active[id].cooldown（強いものほど長い）。効き目は battle/combatSkills.js・combatWeaponSkills.js
+//           消費魔力は balance.runSkills.active[id].mana。効き目は battle/combatSkills.js・combatWeaponSkills.js
 //   数値は balance.js の runSkills.values / runSkills.active。常時の効き目は battle/heroBonus.js
-//   スキルレベル：武器以外のスキルは、もう一度選ぶとレベルが上がる（balance.runSkills.levels。最大 max）。効き目が強くなり、クールダウンが縮む
+//   スキルレベル：武器以外のスキルは、もう一度選ぶとレベルが上がる（balance.runSkills.levels。最大 max）。効き目が強くなり、消費魔力が減る
 import { weaponPoolIds } from './weapons.js';
 import { B as BAL } from './balance.js';
 
@@ -25,13 +25,21 @@ export const SKILL_POSE = {
 };
 
 export const RUN_SKILLS = [
+  { id: 'victoryMana', name: '勝ちの息吹', icon: '✧', trait: true, max: 1, desc: (v) => `敵を倒すたび、魔力 +${v.victoryMana}` },
+  { id: 'fullBlade', name: '満ちる刃', icon: '⚔', trait: true, max: 1, desc: (v) => `魔力が ${pct(v.fullBladeAt)} 以上なら、武器の通常攻撃 +${pct(v.fullBlade)}` },
+  { id: 'lastPush', name: '捨て身', icon: '➜', trait: true, max: 1, desc: (v) => `消費後の魔力が ${pct(v.lastPushAt)} 以下なら、攻撃スキルで敵を ${v.lastPush} マス押し返す` },
+  { id: 'alternate', name: '連ね技', icon: '∞', trait: true, max: 1, desc: (v) => `前のターンと違うスキルを続けると、消費魔力 -${pct(v.alternateCut)}` },
+  { id: 'scarPower', name: '傷あとの力', icon: '✦', trait: true, max: 1, desc: (v) => `勇者のウェブの失ったノード 1 つにつき、攻撃力 +${pct(v.scarPower)}` },
+  { id: 'openSeat', name: '空いた席', icon: '◇', trait: true, max: 1, desc: (v) => `失ったノードが ${v.openSeatAt} 個以上なら、スキルの選択肢 +${v.openSeat}` },
+  { id: 'limitFin', name: '限界の一閃', icon: '★', trait: true, max: 1, desc: (v) => `限界のあいだ、必殺ゲージのたまり方が ${v.limitFin} 倍` },
+  { id: 'lightStep', name: '身軽', icon: '♪', trait: true, max: 1, desc: (v) => `アイテムを持っていないあいだ、回避率 +${pct(v.lightStep)}` },
   { id: 'attackCap', name: '攻撃上限アップ', icon: '▲', max: 2, desc: (v) => `攻撃力 +${pct(v.attackCap)}` },
   { id: 'mpUp', name: '忍耐の泉', icon: '◆', max: 3, desc: (v) => `我慢と、その最大値 +${v.mpUp}` },
   { id: 'drainGuard', name: 'かたい守り', icon: '◇', max: 3, desc: (v) => `防御力 +${v.drainGuard}` },
   { id: 'coolHead', name: '冷静な頭', icon: '❄', max: 2, desc: (v) => `経験値の濃さが半分になり、濃くなる量 -${pct(v.coolHead)}` },
   { id: 'killHeal', name: '勝利の一息', icon: '♪', max: 2, desc: (v) => `敵を倒すたび、我慢が ${pct(v.killHeal)} 回復` },
   { id: 'heartGuard', name: '心の盾', icon: '♡', max: 2, desc: (v) => `全部位の耐性 +${v.heartGuard}` },
-  { id: 'quickMind', name: '早い立ち直り', icon: '⟲', max: 2, desc: (v) => `すべてのスキルのクールダウン -${pct(v.quickMind)}` },
+  { id: 'quickMind', name: '早い立ち直り', icon: '⟲', max: 2, desc: (v) => `すべてのスキルの消費魔力 -${pct(v.quickMind)}` },
   { id: 'keenEye', name: '見切りの目', icon: '◎', max: 2, desc: (v) => `敵の技を避ける確率 +${pct(v.keenEye)}` },
   { id: 'calmBreath', name: '静かな呼吸', icon: '〜', max: 2, desc: (v) => `拘束されていないとき、毎ターン我慢が ${pct(v.calmBreath)} 回復` },
 
@@ -69,7 +77,7 @@ export const RUN_SKILLS = [
   { id: 'pressSelf', name: '押し付け自慰', icon: '祈', active: true, cursed: true, color: '#d9b8ff', max: 1, when: () => false,
     desc: (v, a) => `清楚なシスターが隣にいると押せる。自分から経験値を出してしまい、彼女が強くなる` },
 
-  // ---- 汎用スキル（押して使う。枠は otherSlots。クールダウンの短い順） ----
+  // ---- 汎用スキル（押して使う。枠は otherSlots。消費魔力の目安順） ----
   // 動く・逃げる
   { id: 'backstep', move: true, name: '飛び退き', icon: '⇤', active: true, color: '#e6ffd6', desc: (v, a) => `後ろへ ${a.backstep.dist} マス飛び退く` },
   { id: 'sprint', move: true, name: '駆け抜け', icon: '≫', active: true, color: '#ffe9a8', desc: (v, a) => `前へ ${a.sprint.dist} マス走る。敵の手前で止まる` },
@@ -151,7 +159,7 @@ export function runSkillCandidates(run, B = null, persistent = null) {
   const have = run.runSkills ?? {};
   const weapon = run.hero?.weapon ?? 'sword';
   const pool = new Set(weaponPoolIds(persistent, weapon));
-  return RUN_SKILLS.filter((s) => s.active   // 2026-11-24：常に効く技能は、レリック（宝箱）になった
+  return RUN_SKILLS.filter((s) => (s.active || s.trait)
     && (have[s.id] ?? 0) < s.max
     && (!s.when || s.when(have, run))
     && (!s.weapon || (s.weapon === weapon && pool.has(s.id)))
@@ -159,13 +167,13 @@ export function runSkillCandidates(run, B = null, persistent = null) {
 }
 
 /**
- * レベル level のスキルの数値（balance.runSkills.active に levels.grow を足し、クールダウンを levels.cdCut ずつ縮める）
+ * レベル level のスキルの数値（balance.runSkills.active に levels.grow を足し、消費魔力を levels.manaCut ずつ減らす）
  *   もとが整数の値（ターン・マス）は、切り捨てて整数のまま
  */
-export function skillParams(B, id, level = 1) {
+export function skillParams(B, id, level = 1, manaMul = 1) {
   const base = B.runSkills.active[id] ?? {};
   const L = B.runSkills.levels;
-  const tech = Boolean(RUN_SKILLS_BY_ID[id]?.weapon);   // 武器技：weaponMax まで・縮み方は weaponCdCut
+  const tech = Boolean(RUN_SKILLS_BY_ID[id]?.weapon);   // 武器技：weaponMax まで・消費の減り方は weaponManaCut
   const k = Math.max(0, Math.min(tech ? L.weaponMax : L.max, level) - 1);
   const out = { ...base };
   for (const [f, d] of Object.entries(L.grow[id] ?? {})) {
@@ -173,12 +181,16 @@ export function skillParams(B, id, level = 1) {
     const v = b0 + d * k;
     out[f] = INT_FIELDS.has(f) ? Math.floor(v + 1e-9) : Math.round(v * 1000) / 1000;
   }
-  if (base.cooldown) out.cooldown = Math.max(1, Math.round(base.cooldown * (1 - (tech ? L.weaponCdCut : L.cdCut) * k)));
+  if (base.mana) {
+    const cut = (tech ? L.weaponManaCut : L.manaCut) * k;
+    out.mana = Math.max(base.minMana ?? 1, Math.round(base.mana * (1 - cut) * manaMul));
+  }
   return out;
 }
 
 /** スキルの種類の名前：固有技・範囲技（拳は武器技）・汎用・汎用・動き・武器の能力 */
 export function skillKindName(s) {
+  if (s.trait) return '常時スキル';
   if (!s.active) return s.weapon ? '武器の能力' : '';
   if (s.tech) return s.tech === 'sig' ? '固有技' : s.weapon === 'fist' ? '武器技' : '範囲技';
   return s.move ? '汎用・動き' : '汎用';
@@ -188,16 +200,16 @@ export function skillEffect(skill, B, level = 1) {
   const R = B.runSkills;
   return skill.desc(R.values, skill.active ? { ...R.active, [skill.id]: skillParams(B, skill.id, level) } : R.active);
 }
-/** 説明文：種類・効き目・クールダウンを 1 行に（店・ログ） */
-export function runSkillDesc(skill, B, level = 1) {
+/** 説明文：種類・効き目・消費魔力を 1 行に（店・ログ） */
+export function runSkillDesc(skill, B, level = 1, manaMul = 1) {
   const kind = skillKindName(skill);
   const text = `${kind ? `【${kind}】` : ''}${skillEffect(skill, B, level)}`;
-  return skill.active ? `${text}。使うと ${skillParams(B, skill.id, level).cooldown} ターン使えない` : text;
+  return skill.active ? `${text}。消費魔力 ${skillParams(B, skill.id, level, manaMul).mana}` : text;
 }
 
 // 次のレベルで変わるものの名前（skillLevelDiff）。fmt：値の見せ方
 const DIFF_LABELS = {
-  mul: ['威力', (v) => `×${v}`], rate: ['威力', (v) => `${Math.round(v * 100)}`], cooldown: ['クールダウン', (v) => `${v}ターン`],
+  mul: ['威力', (v) => `×${v}`], rate: ['威力', (v) => `${Math.round(v * 100)}`], mana: ['消費魔力', (v) => `${v}`],
   steps: ['踏み込み', (v) => `${v}マス`], len: ['長さ', (v) => `${v}マス`], range: ['届く距離', (v) => `${v}マス`], dist: ['距離', (v) => `${v}マス`],
   stun: ['ひるませる', (v) => `${v}ターン`], push: ['押し返す', (v) => `${v}マス`], side: ['方向', (v) => `${1 + v * 2}方向`], wide: ['炎の広がり', (v) => (v >= 1 ? '大きな十字' : '十字')],
   turns: ['続く', (v) => `${v}ターン`], mpRate: ['回復', (v) => `${Math.round(v * 100)}%`], densityMul: ['濃さが残る', (v) => `${Math.round(v * 100)}%`],
@@ -208,9 +220,9 @@ const DIFF_LABELS = {
  * スキルのレベル from → to で変わるもの：[{ label, before, after, unlock }]（unlock：0 から増えた＝新しく付く）
  *   例：旋風斬り Lv2 → 3 は「押し返す なし → 1マス（新しく）」
  */
-export function skillLevelDiff(B, id, from, to) {
-  const a = skillParams(B, id, from);
-  const b = skillParams(B, id, to);
+export function skillLevelDiff(B, id, from, to, manaMul = 1) {
+  const a = skillParams(B, id, from, manaMul);
+  const b = skillParams(B, id, to, manaMul);
   const out = [];
   for (const [k, [label, fmt]] of Object.entries(DIFF_LABELS)) {
     if (a[k] === undefined && b[k] === undefined) continue;

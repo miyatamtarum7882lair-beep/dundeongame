@@ -1,4 +1,5 @@
 // File: src/ui/defeatRecapView.js
+import { expText } from './expText.js';
 // 敗北の回想。負けた直後に、勝った敵の一枚絵・勝ち誇った台詞・このランで奪われたもの・さらわれた仲間・次へのヒントを見せる。
 // 表示中はゲームの時計を止める。クリックか Enter / Space で閉じる（出てから少しの間は閉じない）。
 // 2026-12-04：ゲームオーバーの選択肢（悔しさを刻む など）は、やめた。さらわれた仲間（info.companions）を、札で出す
@@ -77,7 +78,7 @@ export class DefeatRecapView {
     const theme = info.theme ?? { main: '#ff4fa3', glow: '#ffd6ec' };
     const root = el('div');
     root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-label', `${info.name}に敗北`);
+    root.setAttribute('aria-label', info.raceId ? `${info.name}に敗北` : '敗北');
     style(root, {
       position: 'fixed', inset: '0', zIndex: '720', overflow: 'hidden', cursor: 'pointer',
       fontFamily: this.fontFamily, color: '#fff',
@@ -97,14 +98,15 @@ export class DefeatRecapView {
       position: 'absolute', left: 'clamp(16px, 5vw, 64px)', top: '50%', transform: 'translateY(-50%)',
       width: 'min(580px, 88vw)', maxHeight: '92vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px'
     });
+    if (!info.raceId) style(panel, { left: '50%', transform: 'translate(-50%, -50%)' });
     const title = el('div', '敗北');
     style(title, {
       fontSize: 'clamp(42px, 7vw, 76px)', fontWeight: '900', letterSpacing: '.18em', color: theme.main,
       textShadow: `0 0 24px ${theme.main}, 0 4px 0 rgba(40, 0, 25, .9)`
     });
-    const who = el('div', `${info.name}の「${info.skill}」に屈した`);
+    const who = el('div', info.raceId ? `${info.name}の「${info.skill}」に屈した` : '経験値が尽きた');
     style(who, { fontSize: '18px', color: theme.glow, fontWeight: 'bold' });
-    const line = el('p', `「${info.line}」`);
+    const line = el('p', info.line ? `「${info.line}」` : '');
     style(line, {
       margin: '2px 0', padding: '16px 20px', borderRadius: '16px', fontSize: 'clamp(19px, 2.6vw, 26px)',
       fontWeight: 'bold', lineHeight: '1.5', background: 'rgba(30, 6, 30, .75)', border: `2px solid ${theme.main}`,
@@ -133,20 +135,24 @@ export class DefeatRecapView {
       style(b, { color, fontWeight: 'bold' });
       stats.append(a, b);
     };
-    row('経験値', info.expLost.toLocaleString(), '#c08bff');
+    row('経験値', expText(info.expLost), '#c08bff');
     row('絶頂させられた回数', `${info.climaxes} 回`, '#ff9fd0');
     row('到達レベル', `Lv${info.peakLevel} → Lv${info.level}`);
-    row(`${info.name}に負けた回数`, `${info.defeats} 回`, theme.main);
+    if (info.raceId) row(`${info.name}に負けた回数`, `${info.defeats} 回`, theme.main);
     if (info.weakTo > 1.0001) row(`${info.name}への弱さ`, `吸われる量 ×${info.weakTo.toFixed(2)}`, '#ff4fa3');
     // 倒れたあとの搾取
     const hv = info.harvest;
     if (hv) {
-      if (hv.expLost > 0) row('倒れたあと吸い尽くされた', `経験値 ${hv.expLost.toLocaleString()}（${hv.enemies.length} 人がかり）`, '#c08bff');
+      if (hv.expLost > 0) row('倒れたあと吸い尽くされた', `経験値 ${expText(hv.expLost)}（${hv.enemies.length} 人がかり）`, '#c08bff');
       for (const text of hv.debuffs) row('刻まれた癖', text, '#ff4fa3');
       if (hv.gold > 0) row('貢がされたお金', `${hv.gold.toLocaleString()} G`, '#ffd36b');
     }
     if (info.yielded > 0) row('自分から委ねた', `${info.yielded} 回${info.yieldBacked > 0 ? `（そのまえに ${info.yieldBacked} 回、迷って逃げた）` : ''}`, '#ff4fa3');
-    if (info.rpGain > 0) row('雪辱ポイント', `+${info.rpGain}（拠点で使える）`, '#9fe3ff');
+    if (info.rpGain > 0) row('雪辱ポイント', `+${info.rpGain}`, '#9fe3ff');
+    if (info.gate) {
+      row('淫魔城の門', info.gate.lines[0]);
+      row(info.gate.opened ? '門が開いた！' : '', info.gate.lines[1], '#ffd36b');
+    }
     lost.append(stats);
 
     // さらわれた仲間（2026-12-04）
@@ -179,7 +185,7 @@ export class DefeatRecapView {
     // 次は…：勝った子の声で。攻略のヒントは、その下に小さく（2026-12-08）
     const said = el('div', `${info.name}「${info.nextLine ?? nextLineFor(info)}」`);
     style(said, { fontWeight: 'bold', color: theme.glow ?? '#ffd6ec', fontSize: '15px' });
-    hints.append(said);
+    if (info.raceId) hints.append(said);
     for (const h of info.hints ?? []) {
       const t = el('div', h);
       style(t, { fontSize: '12px', color: '#d9b3ce', marginTop: '2px' });
@@ -187,7 +193,7 @@ export class DefeatRecapView {
     }
     const next = el('div', 'クリック / Enter で続ける');
     style(next, { marginTop: '4px', fontSize: '13px', color: '#d9b3ce', opacity: '0', transition: 'opacity .5s ease' });
-    panel.append(title, who, line, lost, ...(taken ? [taken] : []), hints, next);
+    panel.append(title, who, ...(info.line ? [line] : []), lost, ...(taken ? [taken] : []), hints, next);
     root.append(portrait, panel);
     document.body.append(root);
     root.addEventListener('click', () => this.tryClose());
@@ -198,7 +204,7 @@ export class DefeatRecapView {
       root.style.opacity = '1';
       portrait.style.transform = 'scale(1)';
     });
-    void this.loadPortrait(info.raceId).then((img) => {
+    if (info.raceId) void this.loadPortrait(info.raceId).then((img) => {
       if (this.current !== entry || !img) return;
       paintPortrait(portrait, img, theme.main);
     }).catch(() => {});
@@ -274,7 +280,7 @@ export class DefeatRecapView {
       style(line1, { display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' });
       const n = el('span', g.name);
       style(n, { fontWeight: 'bold', fontSize: '16px', color: g.color });
-      const ex = el('span', g.exp > 0 ? `経験値 ${g.exp.toLocaleString()}` : '');
+      const ex = el('span', g.exp > 0 ? `経験値 ${expText(g.exp)}` : '');
       style(ex, { fontSize: '14px', color: '#e0c4ff', fontWeight: 'bold' });
       const cl = el('span', g.climaxes > 0 ? `果てさせられた ${g.climaxes} 回` : '');
       style(cl, { fontSize: '13px', color: '#ff9fd0' });

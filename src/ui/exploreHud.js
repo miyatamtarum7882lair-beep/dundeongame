@@ -1,5 +1,5 @@
 // File: src/ui/exploreHud.js
-// 探索中の表示（高解像度層）。階数、HP・MP、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
+// 探索中の表示（高解像度層）。階数、魔力・我慢、武器、階の表示、階段の案内。Lv・EXP は levelHud.js
 import { stageOf, stairsVerb } from '../data/stages.js';
 import { keyLead } from '../data/keys.js';
 import { floorThemeLabel } from '../data/floorThemes.js';
@@ -16,7 +16,7 @@ function text(g, str, x, y) {
 }
 
 // 左上の武器のボタン（押すと、向いている方向へ攻撃。Q と同じ）
-// 2026-12-15：階の名前を右上へ移したので、左上の HP・我慢・武器は、いちばん上に詰める
+// 2026-12-15：階の名前を右上へ移したので、左上の魔力・武器は、いちばん上に詰める
 export const WEAPON_BUTTON = { x: 234, y: 9, w: 40, h: 40 };
 
 /** 武器のボタンの上か */
@@ -75,15 +75,11 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
   g.font = `bold 18px ${B.ui.fontFamily}`;
   // 拠点マップ：見出しと、雪辱ポイント（2026-12-15：冒険の回数は出さない）
   if (exp.base) {
-    const p = exp.save.persistent;
     g.fillStyle = '#ffd6ec';
     g.textAlign = 'right';   // 2026-12-15：場所の名前は右上（地図の上）
     text(g, exp.baseRoom === 'gallery' ? '面影の間（キャラ設定・回想・図鑑）' : '夢の入り口（星空の浮島）', lw - 16, 12);
     g.textAlign = 'left';
     drawHeroBars(g, hero, { B });
-    g.font = `bold 14px ${B.ui.fontFamily}`;
-    g.fillStyle = '#9fe3ff';
-    text(g, `雪辱ポイント ${p.rp ?? 0}`, 16, 56);
     drawWeaponIcon(g, hero, B.ui.fontFamily, hoverWeapon);
     g.restore();
     return;
@@ -96,7 +92,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
   const cl = brothel ? castleLevelOf(run, run.floor) : null;
   const title = exp.arenaName ? exp.arenaName : exp.haven ? `${stage.short}　セーフティルーム` : brothel ? `${stage.short}・第${cl.tier.no}階層${cl.level === 'lower' ? '（下の階）' : cl.level === 'upper' ? '（上の階）' : ''}　${brothel.name}`
     : theme ? `${theme.name}　${run.floor}F / ${total}F` : `${stage.short}　${run.floor}F / ${total}F`;
-  g.save();   // 2026-12-15：階の名前は右上（地図の上）。左上は、HP・我慢を上に詰める
+  g.save();   // 2026-12-15：階の名前は右上（地図の上）。左上は、魔力・我慢を上に詰める
   g.textAlign = 'right';
   text(g, title, lw - 16, 12);
   g.restore();
@@ -183,7 +179,7 @@ export function drawExploreHud(g, exp, B, { shiftY = 0, hoverWeapon = false } = 
     g.restore();
   }
 
-  drawHeroBars(g, hero, { B, persistent: exp.save.persistent, limit: Boolean(exp.combat?.limitOn?.()) });
+  drawHeroBars(g, hero, { B });
   drawWeaponIcon(g, hero, B.ui.fontFamily, hoverWeapon);
   // 連続絶頂の残り：解放されてから chainTurns ターンのあいだ「♡ 連続絶頂まで あと N ターン」
   const sinceClimax = (exp.turnCount ?? 0) - (run.lastClimaxEndTurn ?? -Infinity);

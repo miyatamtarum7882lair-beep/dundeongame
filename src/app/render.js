@@ -1,5 +1,6 @@
 // File: src/app/render.js
 // 1 コマの描画（2026-12-27。src/main.js から切り出し）：マップ → 体のうしろの演出 → 名札・予告 → 体の上の演出 → 画面の枠 → 帯・字幕 → いちばん前
+import { heroWebNotice, drawNodeDirections } from '../ui/heroWebNotice.js';
 //   中身は draw/（mapMarks：マップの上・gaugeCluster：左下の管とオーブ・panels：札と文字）
 import { B } from '../data/balance.js';
 import { stairsVerb } from '../data/stages.js';
@@ -16,7 +17,7 @@ import { worldCovered } from '../ui/worldCover.js';
 import { app } from './state.js';
 import { battleFx, bgm, clock, combat, debugHud, dungeonView, exploration, floatLog, input, layers, save } from './core.js';
 import { boundCharm, drainFx, encoreShow, enemyChoiceView, girlGrowth, offscreenCues, recapView, skillHud, soloView } from './battleViews.js';
-import { defenseShield, hudBarFx, lossAudio, onomaLayer } from './gaugeViews.js';
+import { defenseShield, lossAudio, onomaLayer } from './gaugeViews.js';
 import { overDefense } from '../ui/hud/defenseShield.js';
 import { defBreakOf } from '../battle/defense.js';
 import { aim, drawEdgeGauge, effects, girlSpots, hud, npcTurnBanner, spriteClear } from './mapViews.js';
@@ -28,15 +29,18 @@ import { drawGaugeCluster, drawWebWindow, gaugeTop, updateGaugeCluster } from '.
 import { debugLines, drawSqueezedStats, drawStatusHover, drawStatusIcons, logRect } from './draw/panels.js';
 
 let limitViewT = performance.now();
-/** 画面の寄りと、限界（2026-12-01。combatLimit.js。BGM を限界の曲に・ポップアップの「我慢」を「絶頂ゲージ」に） */
+// ゲージと同じ単位で、実際に進んだ量を見せる。
+const limitHit = (n) => combat.limitGainText(n);
+
+/** 画面の寄り・曲・限界ゲージの表示をそろえる。 */
 function syncLimitView() {
   const now = performance.now();
   const dt = Math.min(0.1, (now - limitViewT) / 1000);
   limitViewT = now;
   const lim = !app.titleActive && Boolean(combat.limitOn?.());
   bgm.setLimit?.(lim);
-  battleFx.limitLabel = lim;
-  boundCharm.limitLabel = lim;
+  battleFx.limitLabel = lim ? limitHit : null;
+  boundCharm.limitLabel = battleFx.limitLabel;
   // 寄り：限界のあいだは、主人公へ。おかわりの誘いのあいだは、誘っている子との間へ、段ごとに
   const enc = app.titleActive ? null : combat.encore;
   const hero = exploration.hero;
@@ -65,8 +69,6 @@ const overShield = () => input.pointer.overCanvas && !app.titleActive && !explor
 function drawFrames(g) {
   if (save.settings.showMinimap) drawMinimap(g, exploration, B);
   drawExploreHud(g, exploration, B, { shiftY: Math.max(0, hud.bottom + 14 - B.corruptionUi.y), hoverWeapon: input.pointer.overCanvas && !clock.paused && overWeapon(input.pointer) });   // 左上の枠（付けられ物など）が多いと、下へ
-  hudBarFx.update(clock.realDtSec, save.currentRun?.hero, { limit: Boolean(combat.limitOn?.()) && !exploration.base });
-  hudBarFx.draw(g, B.ui.fontFamily);
   if (!exploration.base && save.currentRun?.hero) {   // 防御力の盾（2026-12-29）
     defenseShield.draw(g, clock.realDtSec, { rows: combat.heroDefenseParts(), total: combat.heroDefense(), off: combat.defenseOff(), breaks: defBreakOf(save)?.n ?? 0, font: B.ui.fontFamily, hover: overShield() });
   }
@@ -138,6 +140,7 @@ export function render() {
   drawBehindBodies(gHires);
   drawFloorMarks(gHires);
   drainFx.drawEdge(gHires);
+  if (!app.titleActive) drawNodeDirections(gHires, exploration, battleFx);
   drawWebWindow(gHires, app.titleActive ? [] : girlSpots());
   drawUnitLabels(gHires);
   drawStatusIcons(gHires);
@@ -162,6 +165,7 @@ export function render() {
   if (debugHud.visible) debugHud.draw(gHires, debugLines());
   drawScreenEdge(gHires);
   if (levelOnTop) drawGaugeCluster(gHires);
+  if (!app.titleActive) heroWebNotice.draw(gHires, clock.time, exploration, hudScaleOf(save));
   effects.drawBlackout(gHires);   // 敗北の暗転（HUD ごと覆う）
   syncDocks();
 }

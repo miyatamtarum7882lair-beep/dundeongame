@@ -1,5 +1,7 @@
 // File: src/ui/view/goo.js
 // 床と体に残るぬめり：お腹のスライム・こぼれたスライム・唇の跡
+import { drawIcon } from '../webDraw.js';
+import { HERO_NODES } from '../../data/heroNodes.js';
 import { tileHash } from '../mapRealism.js';
 import { SPILL_RGB, drawSpilledNodeCrystal } from './spills.js';
 
@@ -341,12 +343,25 @@ export function drawGoo(g, s, T, time, i, part = 'all') {
     g.restore();
   }
   // 中の印（スキル ★・ノード ◆・レアスキル ✦・雪辱ポイント 雪・我慢の最大値 我・部位への抵抗 守）
-  if (big) {
+  if (s.kind === 'node') {
+    const icon = HERO_NODES[s.id]?.def.icon;
+    const y = floorY - R * 1.4 * sy;
+    g.save();
+    g.fillStyle = '#182039';
+    g.beginPath();
+    g.arc(cx, y, R * 0.87, 0, 2 * Math.PI);
+    g.fill();
+    g.strokeStyle = '#99ecff';
+    g.lineWidth = 1.5;
+    g.stroke();
+    drawIcon(g, icon, cx, y, R * 0.87, '#fffbd7');
+    g.restore();
+  } else if (big) {
     g.fillStyle = 'rgba(255,255,255,0.85)';
     g.font = `bold ${Math.round(R * 0.95)}px sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'rp' ? '雪' : s.kind === 'mpMax' ? '我' : s.kind === 'guard' ? '守' : s.kind === 'resist' ? '耐' : '◆', cx, floorY - R * 0.75 * sy);
+    g.fillText(s.kind === 'skill' ? '★' : s.kind === 'rare' ? '✦' : s.kind === 'mana' ? '魔' : s.kind === 'resist' ? '耐' : '◆', cx, floorY - R * 0.75 * sy);
   }
-  if ((s.kind === 'node' || s.kind === 'rare') && !lite) drawSpilledNodeCrystal(g, s, cx, floorY - R * 1.5 * sy, R, time, seed, rgb);
+  if (s.kind === 'rare' && !lite) drawSpilledNodeCrystal(g, s, cx, floorY - R * 1.5 * sy, R, time, seed, rgb);
 }

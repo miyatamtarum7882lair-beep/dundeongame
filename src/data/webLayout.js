@@ -6,9 +6,9 @@
 import { ZONES, ZONE_SIZE, BRIDGES } from './skillTrees.js';
 import { SKILL_DEFS } from './skills.js';
 import { FOCUS_NAMES } from './girlWebRim.js';
-import { RARE_SKILLS } from './rareSkills.js';
 import { webShapeOf, shapeRadius, shapeRot, shapeOutline, shapeStretch } from './webShapes.js';
 import { seeded } from '../core/util.js';
+import { HERO_NODES, HERO_RINGS } from './heroNodes.js';
 
 const DIR = { charm: -90, cruel: 30, tease: 150 };
 const NEXT = { charm: 'cruel', cruel: 'tease', tease: 'charm' };
@@ -71,79 +71,54 @@ const GIRL_BASE = (() => {
   return { nodes: nodes.map((n) => ({ ...n })), edges };
 })();
 
-// 勇者のウェブだけ：ブリッジの先に、レアスキルのノードが 2 つずつ（data/rareSkills.js）
-//   2026-11-29：外周。各ゾーンの線の先に、大きなノード X0〜X3（OUTER_R）と、少し横に小さなノード Y0〜Y3。X3 の先に、外周のレアスキル 2 つ（OUTER_RARE_R）
-const RARE_R = 470;
-const OUTER_R = [400, 480, 560, 640];
-const OUTER_RARE_R = 730;
-const DEEP_R = [770, 850, 930, 1010, 1090, 1185];   // 深層（2026-12-07）
-const DEEP_OFF = -18;
-const DEEP_MINOR_OFF = -31;
-const DEEP_BRIDGE_R = 990;
-const FIN_R = [140, 208, 276];   // 必殺のノード（2026-12-16）：大きなノード 2 の横から、ゾーンの線と小さなノードの線のあいだに
-const FIN_OFF = 30;
-// 守りのノード（2026-12-29）：ゾーンの線をはさんで、必殺の反対がわ。G0〜G2 は大きなノード 2 の横から・G3〜G4 は外周（X0・X2）の横・G5〜G6 は深層（Z1・Z3）の内がわ
-const GUARD_AT = [[-30, 140], [-30, 208], [-30, 276], [-15, 440], [-15, 600], [-4, 870], [-4, 1040]];
-const GUARD_FROM = ['M1', 'G0', 'G1', 'X0', 'X2', 'Z1', 'Z3'];
+// 勇者のウェブは、実際に失う輪をそのまま描く。中心の紋章は能力ではない。
 const HERO_BASE = (() => {
-  const nodes = [...BASE.nodes];
-  const edges = [...BASE.edges];
-  for (const z of Object.keys(DIR)) {
-    FIN_R.forEach((r, i) => {
-      nodes.push({ id: `${z}F${i}`, kind: 'fin', zone: z, i, deg: DIR[z] + FIN_OFF, r });
-      edges.push([i ? `${z}F${i - 1}` : `${z}M1`, `${z}F${i}`]);
+  const nodes = [{ id: 'c', kind: 'center', deg: 0, r: 0, x: 0, y: 0 }];
+  const edges = [];
+  let inner = nodes.slice();
+  for (let ring = 1; ring < HERO_RINGS.length; ring++) {
+    const ids = HERO_RINGS[ring];
+    const row = ids.map((id, i) => {
+      const { zone, kind } = HERO_NODES[id];
+      const deg = -90 + (i + (ring % 2 ? 0 : 0.5)) * 360 / ids.length;
+      const r = ring * 80;
+      return { id, ring, kind, zone, deg, r, ...at(deg, r) };
     });
-    GUARD_AT.forEach(([off, r], i) => {
-      nodes.push({ id: `${z}G${i}`, kind: 'guard', zone: z, i, deg: DIR[z] + off, r });
-      edges.push([`${z}${GUARD_FROM[i]}`, `${z}G${i}`]);
-      if (i === 4 || i === 6) edges.push([`${z}G${i - 1}`, `${z}G${i}`]);
+    const nearest = (n, others) => others.reduce((a, b) =>
+      Math.cos(rad(a.deg - n.deg)) >= Math.cos(rad(b.deg - n.deg)) ? a : b);
+    row.forEach((n, i) => {
+      edges.push([nearest(n, inner).id, n.id]);
+      if (row.length > 2) edges.push([n.id, row[(i + 1) % row.length].id]);
     });
+    nodes.push(...row);
+    inner = row;
   }
-  for (const z of Object.keys(DIR)) {
-    for (let i = 0; i < OUTER_R.length; i++) {
-      nodes.push({ id: `${z}X${i}`, kind: 'outer', zone: z, i, deg: DIR[z], r: OUTER_R[i] });
-      nodes.push({ id: `${z}Y${i}`, kind: 'outerMinor', zone: z, i, deg: DIR[z] + 16, r: OUTER_R[i] + 20 });
-      edges.push([i ? `${z}X${i - 1}` : `${z}M${ZONE_SIZE - 1}`, `${z}X${i}`], [`${z}X${i}`, `${z}Y${i}`]);
-      if (i) edges.push([`${z}Y${i - 1}`, `${z}Y${i}`]);
-    }
-    const ids = Object.keys(RARE_SKILLS).filter((id) => RARE_SKILLS[id].outer === z);
-    ids.forEach((id, k) => {
-      const off = ids.length > 1 ? (k / (ids.length - 1) - 0.5) * 14 : 0;
-      nodes.push({ id: `r:${id}`, kind: 'rare', rare: id, outer: z, deg: DIR[z] + off, r: OUTER_RARE_R });
-      edges.push([`${z}X${OUTER_R.length - 1}`, `r:${id}`]);
-    });
-  }
-  // 2026-12-07：深層。外周のいちばん外（X3）の先、少し前のゾーン寄り（DEEP_OFF）に大きなノード Z0〜Z5（Z5 は要石）、
-  //   さらに外側（DEEP_MINOR_OFF）に小さなノード W0〜W5。隣のゾーンとの間に、深層の橋 V0（z の Y3 と、隣のゾーンの W2 を結ぶ）
-  for (const z of Object.keys(DIR)) {
-    DEEP_R.forEach((r, i) => {
-      nodes.push({ id: `${z}Z${i}`, kind: i === DEEP_R.length - 1 ? 'deepKey' : 'deep', zone: z, i, deg: DIR[z] + DEEP_OFF, r });
-      nodes.push({ id: `${z}W${i}`, kind: 'deepMinor', zone: z, i, deg: DIR[z] + DEEP_MINOR_OFF, r: r + 25 });
-      edges.push([i ? `${z}Z${i - 1}` : `${z}X${OUTER_R.length - 1}`, `${z}Z${i}`], [`${z}Z${i}`, `${z}W${i}`]);
-      if (i) edges.push([`${z}W${i - 1}`, `${z}W${i}`]);
-    });
-  }
-  for (const z of Object.keys(DIR)) {
-    nodes.push({ id: `${z}V0`, kind: 'deepBridge', zone: z, a: z, b: NEXT[z], i: 0, deg: DIR[z] + 55, r: DEEP_BRIDGE_R });
-    edges.push([`${z}Y${OUTER_R.length - 1}`, `${z}V0`], [`${NEXT[z]}W2`, `${z}V0`]);
-  }
-  for (const br of BRIDGES) {
-    const ids = Object.keys(RARE_SKILLS).filter((id) => RARE_SKILLS[id].bridge === br.id);
-    ids.forEach((id, k) => {
-      const off = ids.length > 1 ? (k / (ids.length - 1) - 0.5) * 26 : 0;
-      nodes.push({ id: `r:${id}`, kind: 'rare', rare: id, bridge: br.id, deg: DIR[br.a] + 60 + off, r: RARE_R });
-      edges.push([`b:${br.id}`, `r:${id}`]);
-    });
-  }
-  return { nodes, edges };
+  return { nodes, edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: HERO_RINGS.length * 80 + 40 };
 })();
+
+// 星はその冒険だけ。共通の配置に書き込むと回想や次の冒険にも残ってしまう。
+export function heroLayout(stars) {
+  if (!stars?.length) return HERO_BASE;
+  const r = HERO_BASE.radius - 40;
+  const extra = stars.map(({ id }, i) => {
+    const deg = -90 + 360 * i / stars.length;
+    return { id, deg, r, kind: 'star', ...at(deg, r) };
+  });
+  const nodes = [...HERO_BASE.nodes, ...extra];
+  const edges = [...HERO_BASE.edges, ...extra.map((n) => {
+    const rim = HERO_RINGS.at(-1);
+    return [rim[Math.round((n.deg + 90) * rim.length / 360) % rim.length], n.id];
+  })];
+  return { ...HERO_BASE, nodes, edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])) };
+}
 export const HERO_LAYOUT_SEED = 'hero';
 
 const cache = new Map();
 /** その子のウェブの形（seed：子の ID など）。{ nodes:[{id, kind, x, y, ...}], edges, byId, radius } */
 export function layoutFor(seed = '') {
   if (cache.has(seed)) return cache.get(seed);
-  const base = seed === HERO_LAYOUT_SEED ? HERO_BASE : GIRL_BASE;
+  if (seed === HERO_LAYOUT_SEED) return HERO_BASE;
+  const base = GIRL_BASE;
   // 2026-12-20：女の子のウェブは、外枠が、その子の形（ハート・星・花……）。縁のノードが、とがった先に乗る向きに回す（形の決まっていない子は、前のとおり、ばらばらに）
   const shape = base === GIRL_BASE ? webShapeOf(seed) : null;
   const rot = shape && shape !== 'round' ? shapeRot(shape) : (seeded(seed, 'rot') - 0.5) * 30;
@@ -158,7 +133,7 @@ export function layoutFor(seed = '') {
     const dr = (seeded(seed, `r${k}`) - 0.5) * (n.kind === 'bridge' || n.kind === 'rare' || n.kind === 'deepBridge' ? 40 : n.kind.startsWith('deep') ? 14 : 26);
     return { ...n, ...inner(n, dd, dr) };
   });
-  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: base === HERO_BASE ? 1250 : 455, shape, outline: shape ? shapeOutline(shape) : null, silk: shape ? silkOf(nodes) : null };
+  const out = { nodes, edges: base.edges, byId: Object.fromEntries(nodes.map((n) => [n.id, n])), radius: 455, shape, outline: shape ? shapeOutline(shape) : null, silk: shape ? silkOf(nodes) : null };
   cache.set(seed, out);
   return out;
 }
@@ -197,6 +172,16 @@ export const ICON_LABEL = { edge: '尖り', dense: '濃くする', lick: '耳舐
 
 /** 各ノードの中身と、開いているか（view：battle/skillTree.js の treeView。無ければ影＝まだいない子） */
 export function webNodeInfo(view, id, seed = '') {
+  if (view?.hero && id.startsWith('s:')) {
+    const star = view.stars?.find((s) => s.id === id);
+    return star ? { id, kind: 'star', got: true, node: star, icon: 'skill', color: '#ffe083', head: '今回の冒険' } : null;
+  }
+  if (view?.hero && view.items?.[id]) {
+    const n = HERO_BASE.byId[id];
+    const node = view.items[id];
+    return { ...n, got: node.got, lost: node.lost, color: node.color, equipped: node.equipped,
+      icon: node.icon, node, head: n.ring === 1 ? '芯' : '第 ' + n.ring + ' の輪' };
+  }
   const n = layoutFor(seed).byId[id];
   if (!n) return null;
   let out;

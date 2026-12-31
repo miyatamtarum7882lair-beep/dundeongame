@@ -1,7 +1,7 @@
 // 夢魔の夢（勇者のレベル・攻撃の割合・触れたらダメージ無し・床のお金と装備・行商ちゃんの品ぞろえ・入るときのスキル）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { resetRun, freshDreamHero } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { attackPower, heroStartLevel } from '../src/battle/heroBonus.js';
@@ -10,7 +10,7 @@ import { makeFloorPickups, rollWeapon } from '../src/battle/pickups.js';
 import { RELICS } from '../src/data/relics.js';
 
 function enter() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.seed = 1 + Math.floor(Math.random() * 1e9);
   save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: null };
   freshDreamHero(save);
@@ -29,13 +29,13 @@ const withRandom = (v, fn) => { const r = Math.random; Math.random = typeof v ==
 
 // 夢の入り口：勇者は毎回同じレベル。勇者の力の解放で上がる。所持金は 0
 {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   resetRun(save);
-  assert.equal(save.currentRun.hero.level, B.heroDream.startLevel);
-  save.persistent.baseUpgrades = { heroPower: 3 };
+  assert.equal(save.currentRun.hero.level, B.battle.heroLevelMax);
+  save.persistent.baseUpgrades = { maxMana: 3 };
   save.currentRun.gold = 500;
   resetRun(save);
-  assert.equal(save.currentRun.hero.level, B.heroDream.startLevel + 3 * B.heroDream.levelPerUnlock);
+  assert.equal(save.currentRun.hero.level, B.battle.heroLevelMax);
   assert.equal(heroStartLevel(save.persistent, B), save.currentRun.hero.level);
   assert.equal(save.currentRun.gold, 0);
 }
@@ -208,7 +208,7 @@ console.log('dream / weapons / pickups / merchant stock: ok');
 
 // 負けても、お金は貢がされずに雪辱ポイントへ。装備は冒険ごとに無くなる
 {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   const { makeArmor, ARMORS } = await import('../src/data/equipment.js');
   save.persistent.equipment = { armor: makeArmor('ironPlate') };
   save.currentRun.relics = [{ id: 'luckyBell' }];

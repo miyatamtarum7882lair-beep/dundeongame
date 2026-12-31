@@ -323,17 +323,14 @@ export const STAGE2_GIRL_CFG = {
       },
       perHit: { soleTap: 1, soleTickle: 1, soleNyukko: 1, soleUltMassage: 3, soleUltCenter: 2 }, chance: { soleTap: 0.35, soleTickle: 0.6 },
       course: [2, 3, 4], looseBonus: [80], leakyAt: [50, 80],
-      //   web：スキルかノード（主人公のスキルウェブ）も、ひとつこぼれる確率・その階で perFloor まで。skillShare：両方あるとき、スキルになる割合
-      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1, skillShare: 0.5, rareShare: 0.2 },
+      // ウェブがこぼれる確率と階ごとの回数。星の有無と輪の順番は heroNodePick で調べる。
+      web: { course: 1, ult: 0.5, nyukko: 0.15, perFloor: 1 },
       // 能力のこぼれ（2026-11-29。combatSpill.spillStatTry）：経験値がこぼれた回の chance（とどめのドレインのまき散らしは quietChance）で、
       //   いまの量の rate（最低 min）が床に落ちる。1 つの階で perFloor 回まで（種類ごと）。
-      //   rp：雪辱ポイント／mpMax：鍛えた我慢の最大値（段）／guard：鍛えた部位への抵抗（段。持っている部位から 1 つ）
       //   女の子が拾うと、経験値 rpDrain.expPerLevel × (量 / expPer。expMax まで)・ウェブの点 pick.points × webMul で育つ
       stat: {
-        rp: { chance: 0.25, quietChance: 0.1, rate: 0.03, min: 5, perFloor: 4, expPer: 20, expMax: 4, webMul: 3 },
-        mpMax: { chance: 0.2, quietChance: 0.08, rate: 0.04, min: 1, perFloor: 3, expPer: 3, expMax: 4, webMul: 3 },
-        guard: { chance: 0.2, quietChance: 0.08, rate: 0.05, min: 1, perFloor: 3, expPer: 3, expMax: 4, webMul: 3 }
-      },   // rareShare：開いたレアスキルがあれば、こぼれるもののうち、この割合でレアスキル（2026-11-29）
+        resist: { expPer: 3, expMax: 4, webMul: 3 }
+      },
       //   pick：拾ったときに進むウェブの点（selfMul：あしうら小悪魔・thiefMul：シーフ系統が拾うと、この倍）
       //   2026-11-23：拾った子のウェブの進みを、かなり大きく（経験値 0.3 → 1.5、スキル・ノード 3 → 12）
       pick: { points: { charm: 1.5, cruel: 1.5, tease: 1.5 }, webPoints: { charm: 12, cruel: 12, tease: 12 }, selfMul: 1.5, thiefMul: 1.5 },

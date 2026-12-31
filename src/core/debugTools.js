@@ -44,7 +44,6 @@ export const DEBUG_ACTIONS = [
     id: 'healAll', group: 'run', label: '全員を全回復（仲間も復帰）',
     run(save, B) {
       const run = save.currentRun;
-      run.hero.hp = run.hero.maxHp;
       run.hero.mp = run.hero.maxMp;
       for (const ally of Object.values(run.allies)) {
         ally.status = 'ACTIVE';

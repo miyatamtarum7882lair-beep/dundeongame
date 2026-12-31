@@ -55,7 +55,7 @@ export const fountainMethods = {
       if (s.kind === 'exp' || s.kind === 'npc') mul += Math.max(1, s.size ?? 1);
       else {
         this.spillForget?.(s);   // もう戻らない
-        mul += ['rp', 'mpMax', 'guard', 'resist'].includes(s.kind) ? C.statMul ?? 4 : C.pieceMul ?? 6;
+        mul += ['mana', 'resist'].includes(s.kind) ? C.statMul ?? 4 : C.pieceMul ?? 6;
         if (!quiet) this.emit('log', 'girlNote', { text: `「${s.name ?? 'こぼれたもの'}」が、泉に捧げられた（もう戻らない）` });
       }
     }
@@ -192,7 +192,7 @@ export const fountainMethods = {
   /** 能力を、ひとかたまり床へ（泉の絞り）。残りがいちばん多い能力から（squeeze.stat の量） */
   fountainStatDrop() {
     const S = F(this).squeeze?.stat;
-    const list = (this.harvestInspect?.() ?? []).filter((x) => ['rp', 'mpMax', 'guard', 'resist'].includes(x.kind));
+    const list = (this.harvestInspect?.() ?? []).filter((x) => ['mana', 'resist'].includes(x.kind));
     const x = list[0];
     if (!x || !S) return null;
     const amt = this.harvestAmount?.(x.kind, x.attr, S) ?? 0;

@@ -2,10 +2,10 @@
 // 2026-12-04：奪われたものの台帳（battle/combatLossLedger.js）→ 負けたときの回想の 2 枚目（ui/defeatRecapView.js）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 
-const save = createDefaultSave();
+const save = createBasicHeroSave();
 Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
 save.persistent.rp = 1000;
 const exp = new Exploration(B, save);
@@ -27,7 +27,7 @@ c.gainDrainExperience(a, 900);
 c.gainDrainExperience(b, 300);
 c.gainDrainExperience(b, 50, { shared: true });   // 分けてもらった分は数えない
 // 能力：吸った子と合計
-c.harvestTake(b, 'rp', null, 20, { quiet: true });
+c.harvestTake(b, 'mana', null, 20, { quiet: true });
 // 弱さ：この冒険で深まった分
 c.gainWeakness('mouth', 7, { quiet: true });
 // 果てさせた子
@@ -46,8 +46,8 @@ assert.ok(Math.abs(L.girls[0].share - 0.75) < 1e-9);
 assert.equal(L.girls[0].climaxes, 1);
 assert.equal(L.girls[1].climaxes, 1);
 assert.deepEqual(L.girls[0].items, ['「テストのスキル」']);
-assert.ok(L.girls[1].stats.some((x) => /雪辱/.test(x.label) && x.amt === 20), '吸った子の分');
-assert.ok(L.stats.some((x) => /雪辱/.test(x.label) && x.amt === 20), '合計');
+assert.ok(L.girls[1].stats.some((x) => /魔力/.test(x.label) && x.amt === 20), '吸った子の分');
+assert.ok(L.stats.some((x) => /魔力/.test(x.label) && x.amt === 20), '合計');
 assert.ok(L.weak.some((x) => x.id === 'mouth' && x.pct >= 7), '刻まれた弱さ');
 
 // 負けた：回想に渡る

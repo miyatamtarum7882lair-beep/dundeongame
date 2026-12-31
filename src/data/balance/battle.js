@@ -6,6 +6,8 @@ import { STAGE3_SKILL_NUMS } from '../stage3Girls.js';
 import { STAGE4_SKILL_NUMS } from '../stage4Girls.js';
 import { STAGE5_SKILL_NUMS } from '../stage5Girls.js';
 
+export const HERO_LEVEL_MAX = 9999;
+
 export const BATTLE = {
   // ---- 戦闘 ----
   battle: {
@@ -22,10 +24,10 @@ export const BATTLE = {
     //   「本物の必要経験値 ÷ feel の必要経験値」倍（damage.js の expScale）に換算して、主人公の経験値に効かせる。
     //   吸われて下がるほど 1 レベルが軽くなり、坂を転げ落ちるように下がっていく。ref は、演出と種族の伸びの基準にする「feel 単位のひとかたまり」
     exp: { base: 12, perEnemyLevel: 6, need: 45, needPerLevel: 40, ref: 300, feel: { need: 12, needPerLevel: 0.1 } },
-    levelUp: { hp: 1, mp: 1, healRate: 0.1 },   // レベルは「勇者の力の残り」。最大MPはレベル 1 ごとに +1（100 ごとに +100。吸われて下がると減る）。最大HPは増えない（healRate は、上がったとき 1 回だけ）
+    levelUp: { mp: 1 },
     nonBindPowerMul: 1.5,   // 拘束技以外（通常・特殊）の技の威力
     mpZeroCapture: true,    // 拘束技以外で MP が 0 になると、その子に拘束されて絶頂する
-    heroLevelMax: 9999,     // 主人公のレベルの上限
+    heroLevelMax: HERO_LEVEL_MAX,     // 主人公のレベルの上限
     // 2026-12-11：吸われたまま持ち帰ったレベル（p.heroReturnLevel）。拠点ではそのまま。ダンジョンに入るときだけ minEnterLevel より下げない（入ってすぐ果てないように。仮の数値）
     heroReturn: { minEnterLevel: 100 },
     drainPerEnemyLevel: 0.012, // 敵のレベル 1 ごとに、ドレインの基礎値が +1.2%（Lv51 で ×1.6）
@@ -51,7 +53,7 @@ export const BATTLE = {
     expDrainBase: 100,      // 経験値の吸収の基礎値。吸われる量は「この値 × 各技の割合 × 重なる堕落の倍率」（レベルによる換算はしない）
     regenRate: 0.01,
     hpToMpRate: 0.6,
-    climaxHpMul: 0.3,     // 絶頂中の打撃で減る HP の倍率（緩やかに）        // 絶頂以外の打撃は HP を減らさず、最大HP比 × この率 の MP を奪う
+    strikeRate: 0.3,     // 打撃の強さを我慢へ換算する係数
     touch: { mpRate: 0.08, expRate: 0.05 }
   },
   enemy: {
@@ -261,7 +263,7 @@ export const BATTLE = {
   // セーフティルームの lounge（2026-12-14。battle/combatSafeLounge.js。ボス戦の前のセーフティルームで。docs/safe-room.md）：連れているエロ味方が部屋でくつろぎ、部屋ごとに 1 回誘う（膝枕・胸で添い寝・マッサージ・いちゃいちゃ）。
   //     askAfterTurns：部屋に入ってから誘えるまでのターン・chance：そのあと 1 ターンに誘う確率・retryTurns：取りやめたあと、また誘えるまで・
   //     talkGapSec：会話の台詞の間・talkTimeoutTurns：会話が終わらないときの打ち切り・idleGapTurns／idleChance：くつろぎのひとこと・
-  //     gaugeCut：乗ったとき、限界の絶頂ゲージを削る割合（最大の我慢に対して。底の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
+  //     gaugeCut：乗ったとき、限界ゲージを進める割合（通常の上限の手前で止まる＝ここでは果てない）・stack：その子の印・web：ウェブの点・fall：堕ち度（fallSting の強さ）
   //     talkSlackSec：会話の打ち切りまでの余り（秒。会話 2 つぶんに足す）・leaveDist：主人公がこのマス数より離れたら、すぐ取りやめる（2026-12-31）
   safeRoom: { lounge: { askAfterTurns: 2, chance: 0.5, retryTurns: 12, talkGapSec: 1.6, talkTimeoutTurns: 40, talkSlackSec: 2.8, leaveDist: 3, idleGapTurns: 4, idleChance: 0.25, gaugeCut: 0.3, stack: 1, web: 2, fall: 0.6 } },
   // 同行する仲間（2026-12-03。battle/combatCompanion.js・data/companions.js）：僧侶ちゃん・魔法使いちゃん
@@ -637,12 +639,12 @@ export const BATTLE = {
   drainSlime: {
     // casters の glassSaint：ドレインスライムの魔女（2026-12-01。casterChance でよく唱える）
     casters: ['witchSuccubus', 'glassSaint'], casterChance: { glassSaint: 0.5 }, chance: 0.25, range: 4, cdTurns: 12, turns: 100, expPerTurn: 0.4, everyStat: 10,
-    stat: { rp: { rate: 0.08, min: 10 }, mpMax: { rate: 0.08, min: 1 }, guard: { rate: 0.12, min: 1 }, resist: { flat: 6 } },
+    stat: { mana: { rate: 0.08, min: 1 }, resist: { flat: 6 } },
     chargeSec: 2.4,   // ため（2026-12-01）：噴き出す前のひと呼吸（秒。そのあいだ動けない。あと 2・1 ターンで予告）
     burstDrops: 14, burstSpill: 8, burstPinned: 3, burstBoost: 1.2, burstDensity: 400, burstWeak: 30,
     // 育つのが早まる（2026-12-01）：技で吸われる hit・果てる climax・誘いに乗る／おねだり accept で、残りのターンが減る。魔女の near マス以内なら毎ターン nearCaster
     feed: { hit: 1, climax: 15, accept: 5, nearCaster: 1, near: 3 },
-    // 2026-12-02：スライムで果てる。限界のあいだ、お腹のスライムが毎ターンうごめいて、絶頂ゲージを limitRate（最大の割合）削る。
+    // 2026-12-02：スライムで果てる。限界のあいだ、お腹のスライムが毎ターンうごめいて、限界ゲージを limitRate（最大の割合）進める。
     //   拘束の外の底（limitFloor）まで来たら、スライムだけで果てる（cdTurns ターンに 1 回まで。植えつけた魔女がいれば、その子のシーン）
     climax: { limitRate: 0.07, cdTurns: 15 }
   },
@@ -688,15 +690,12 @@ export const BATTLE = {
     // 2026-12-01：大きく（前は 4 拍・2 つぶん・最後だけ能力）。statPulses：能力も絞る拍・piece：最後に技能かノードも・boost：泉が満ちると、その階の子が強くなる・density・soakTurns（ずぶ濡れ）
     //   2026-12-04：大きく（前は pulses 6・drops 3・boost 1.1）。markDrip：刻印「泉の捧げ癖」があると、泉の markRange マス以内で毎ターンしたたる つぶん
     markDrip: 1, markRange: 2,
-    squeeze: { pulses: 8, gap: 0.55, drops: 4, mpRate: 0.08, statPulses: [2, 5, 7], piece: true, boost: 1.15, density: 150, soakTurns: 4, stat: { rp: { rate: 0.12, min: 20 }, mpMax: { rate: 0.15, min: 1 }, guard: { rate: 0.2, min: 1 }, resist: { flat: 10 } } }
+    squeeze: { pulses: 8, gap: 0.55, drops: 4, mpRate: 0.08, statPulses: [2, 5, 7], piece: true, boost: 1.15, density: 150, soakTurns: 4, stat: { mana: { rate: 0.15, min: 1 }, resist: { flat: 10 } } }
   },
   // レリック（data/relics.js・battle/relicSystem.js。2026-11-24）：宝箱（chestChance で 1 階に 1 つ）を開けると、offer 個から 1 つ選ぶ
   //   cursedChance：候補に呪い（代償つき）が 1 つ混ざる確率。trinketMax・cursedMax：同じ物を重ねられる数（技能のものは、その max）
   //   rpEach・rpCursed：拠点に戻ったとき、1 つが何ポイントになるか。chestLuckPer：拠点の強化「宝探しの勘」1 段ごとの chestChance +
   relics: { chestChance: 0.6, offer: 3, cursedChance: 0.3, trinketMax: 2, cursedMax: 1, rpEach: 20, rpCursed: 30, chestLuckPer: 0.1 },
-  // 夢魔の夢：拠点に戻るたびに、勇者のレベルは startLevel に戻る。HP 0 か Lv1 で、夢の中で一生を過ごす（敗北）
-  //   雪辱ポイントの「勇者の力の解放」1 段ごとに、levelPerUnlock 上がる
-  heroDream: { startLevel: 1000, levelPerUnlock: 100 },
   // 床に落ちている物：お金（拾うと所持金）と、ときどき装備（調べると、すぐ装備するか選べる）
   pickups: {
     gold: { min: 3, max: 5, base: 8, perFloor: 4, spread: 0.5 },   // 1 つの山 = (base + perFloor×階) × (1 ± spread)
@@ -768,7 +767,6 @@ export const BATTLE = {
     drainMultStart: 5.5,      // 絶頂中のドレイン倍率（強め。拘束中の毎秒ドレインが 0.8 倍になった分も込み）
     drainMultEnd: 11,
     tickSec: 1,
-    startHpLossRate: 0.12,    // 絶頂の始まりに減る HP（最大HP比。緩やかに）
     extendPerBinderSec: 5,
     extendMaxPerClimaxSec: 5,
     extraBinderDrainMult: 0.5,
@@ -864,7 +862,7 @@ export const BATTLE = {
   // 誘惑して狩る（2026-12-07。data/huntTricks.js・battle/combatHunt.js）。数値は仮
   //   surrender（降参のふり）：HP が hpAt 以下で、逃げ場のない子（狩人が狩られる夜の、逃げている子は HP に関係なく）が chance で降参する（1 人 1 回・1 つの階で perFloor 回）。
   //     見逃すと、抱きつかれる（吸われる量 ×drainMul）。堕ち度 fall
-  //   nurse（介抱の罠）：果て終わったとき chance で、range マス以内の子が看病に来る（1 つの階で 1 回）。休むたびに 我慢 +mpHeal・HP +hpHeal・堕ち度 fall。maxTurns 休むと、お礼に捕まる
+  //   nurse（介抱の罠）：果て終わったとき chance で、range マス以内の子が看病に来る（1 つの階で 1 回）。休むたびに 我慢 +mpHeal・堕ち度 fall。maxTurns 休むと、お礼に捕まる
   //   hungry（お腹を空かせた子）：階の始めに chance で 1 人。HP ×hpMul・攻撃しない。隣で askEvery ターンごとにねだる（asks 回まで）。
   //     分けると 経験値（その階の必要経験値の expPct）を渡し、その子は Lv +awakeLevels・強さ ×awakeBoost の狩人になる。堕ち度 fall
   //   promise（約束のお守り）：仲間がいれば、冒険の最初の階でくれる（1 回の冒険で 1 回）。断るたびに 我慢 +resistMp。乗ると砕けて、仲間の穢れ +kegare・堕ち度 fall
@@ -887,8 +885,8 @@ export const BATTLE = {
   // 当たったときの弾み（2026-12-23。ui/spriteActor.js の hitSquash）：つぶれる割合（×上の倍率）・とどめと会心の足し・戻る速さ・揺れの速さ
   hitSquash: { amount: 0.13, big: 0.05, splash: 0.6, held: 0.06 /* 捕まっている・果てているあいだに吸われた・叩かれた（2026-12-26） */, heldGap: 1.5 /* そのあいだ、のけぞる絵は、この秒に 1 回まで（ほかは、体が弾むだけ） */, max: 0.24, decay: 9, freq: 24, sec: 0.5,
     popAt: 0.1, popSec: 0.22 },   // 2026-12-22：倒した子は、当たってから popAt 秒あとに、popSec 秒かけて、弾けて消える（ui/dungeonView.js の addFallen）
-  // 必殺（2026-12-13：溜めをやめて、必殺ゲージに）：gaugeTurns ターンで満タン。満タンなら T で、すぐ放つ。満タンのあいだは、そばの子に誘われることがある
-  heroFinisher: { enabled: true, gaugeTurns: 150, range: 3, mul: 4.5, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
+  // 命中時だけ溜めの呼吸が乗る。スキルは同じ相手を 1 回だけ数え、上限を適用してから補正。
+  heroFinisher: { enabled: true, max: 100, gain: { weapon: 6, skill: 4, skillMax: 12, climax: 20 }, range: 3, mul: 4.5, tempt: { range: 5, chance: 0.45, perImprint: 0.1, resistCd: 30, resistBonus: 0.25, startMp: 0.03, maxImprint: 5, fall: 0.5, leakMp: 0.08 } },   // 主人公の必殺（溜め）と、溜めの最中の誘い・刷り込み（2026-12-08。combatHeroFinisher.js）
   heelCond: { enabled: true, maxMarks: 3, mpPerMark: 0.008, calloutEvery: 4, decayFloors: 2 },   // ヒールの足で果てさせられた子の足音（2026-12-08）
   milkGift: { enabled: true, mpAt: 0.4, range: 2, chance: 0.6, cooldown: 8, perFloor: 2, heal: 0.35, fall: 0.5, maxScent: 4, missRange: 6, missMp: 0.006, teaseChance: 0.06, harvestDrainMul: 1.5, decayPerFloor: 1 },
   // 弱そうな子（2026-12-08。battle/combatBait.js）：階の始めに chance で、小さな子（BAIT_GIRLS）が囮になる。名札のレベルは fakeLevel のうそ、HP ×hpMul。
@@ -907,7 +905,7 @@ export const BATTLE = {
   // 必殺ゲージに吸いつく（2026-12-16。battle/combatFinSuck.js）：口の子が、となりにいて必殺ゲージが minGauge 以上なら chance で吸いつく（1 人 cooldown ターンに 1 回・同時にひとり）。
   //   その子の番ごとに 1 回、いまのゲージの rate（最低 minDrain）を吸う。turns 回で離れる。吸った 10 ごとに、その子の girlBoost ×(1 + boostPer)・濃さ +densityPer × 吸った量。
   //   吸われているのに同じマスにとどまったら、堕ち度（stayFall）
-  finSuck: { chance: 0.22, cooldown: 9, minGauge: 20, turns: 3, rate: 0.25, minDrain: 10, boostPer: 0.03, densityPer: 0.25, stayFall: 0.15 },
+  finSuck: { chance: 0.22, cooldown: 9, minGauge: 13, turns: 3, rate: 0.25, minDrain: 7, boostPer: 0.03, densityPer: 0.25, stayFall: 0.15 },
   // 触手（2026-12-17。battle/combatTentacle.js）：reach マス以内から chance で構え（1 人 cooldown ターンに 1 回）、次の番に吸いつく。turns 回吸う。
   //   宝石：1 回 levels 段・ウェブ：次の絶頂で溶けこむノード +1（1 回の吸いつきで webMax・合わせて webCap まで）。どちらも濃さ +density。とどまると堕ち度 stayFall
   tentacle: { chance: 0.24, cooldown: 8, reach: 3, turns: 3, levels: 1, webChance: 0.4, webMax: 2, webCap: 4, density: 8, stayFall: 0.3 },
@@ -939,7 +937,7 @@ export const BATTLE = {
   },
   huntTricks: {
     surrender: { hpAt: 0.35, chance: 0.4, perFloor: 2, drainMul: 1.4, fall: 0.8 },
-    nurse: { chance: 0.35, range: 6, mpHeal: 0.06, hpHeal: 0.04, fall: 0.25, maxTurns: 5, drainMul: 1.3 },
+    nurse: { chance: 0.35, range: 6, mpHeal: 0.06, fall: 0.25, maxTurns: 5, drainMul: 1.3 },
     hungry: { chance: 0.3, hpMul: 0.5, askEvery: 4, asks: 3, expPct: 0.12, awakeLevels: 8, awakeBoost: 1.35, fall: 0.7 },
     promise: { resistMp: 0.04, kegare: 25, fall: 1.2 }
   },

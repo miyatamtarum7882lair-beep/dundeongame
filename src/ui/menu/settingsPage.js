@@ -2,6 +2,7 @@
 // 設定：音量・見た目・操作・セーブデータ
 import { card, rowGrid, el, button, UI_SCALES, UI_SCALE_NAMES } from '../uiKit.js';
 import { isFullscreen, toggleFullscreen, isApp, quitGame } from '../../core/shell.js';
+import { hasRestartBackup, restoreBeforeRestart } from '../../core/restart.js';
 import { saveNow, exportSaveText, importSaveText, replaceSave } from '../../core/storage.js';
 import { keepText, writeKeepText } from '../../core/runKeep.js';
 import { buildInventoryDebug } from '../inventoryDebug.js';
@@ -236,6 +237,16 @@ export function createSettingsPage({ o, B, fit, save, body, openKeys, render }) 
       }
     });
     svRow.append(button('ファイルから読み込む', () => file.click()), file);
+    if (hasRestartBackup()) svRow.append(button('「はじめから」の前に戻す', () => {
+      if (!window.confirm('「はじめから」の直前の控えに戻します。今のセーブは上書きされます。戻しますか？')) return;
+      try {
+        restoreBeforeRestart();
+        location.reload();
+      } catch (e) {
+        svMsg.style.color = '#ff8fa8';
+        svMsg.textContent = `戻せませんでした（${e.message}）`;
+      }
+    }));
     sv.append(svRow, svMsg);
     body.append(sv);
   }

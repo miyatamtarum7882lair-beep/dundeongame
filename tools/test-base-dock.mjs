@@ -8,6 +8,6 @@ const list = dockStages((id) => id !== 'brothel', (id) => id === 'dungeon', fina
 assert.equal(list.length, STAGES.filter((s) => !s.planned).length, '準備中でないステージを全部');
 const first = list.find((s) => s.id === 'dungeon');
 assert.ok(first.open && first.cleared && first.why === '', '開いている・クリア済み');
-assert.deepEqual(list.filter((x) => !x.open).map((s) => [s.id, s.why, s.pips]), [['brothel', 'あと 3 つのステージをクリアすると開く', '♥♡♡♡　あと 3 つ']], '閉じているのは淫魔城だけ。わけと、ハートの数');
+assert.deepEqual(list.filter((x) => !x.open).map((s) => [s.id, s.why, s.pips]), [['brothel', 'あと 3 つクリア、または 10 回負けると開く', 'クリア ♥♡♡♡\n負け 0 / 10']], '閉じているのは淫魔城だけ。わけと、ハートの数');
 assert.equal(list.at(-1).id, 'brothel', '淫魔城は、いちばん下');
 console.log('test-base-dock: ok');

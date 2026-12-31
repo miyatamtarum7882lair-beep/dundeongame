@@ -25,7 +25,7 @@ const HEAVY_NAME = { level: 'レベル', web: 'ウェブ', even: '釣り合い' 
 function weigh(c, st) {
   const C = kitOf(c, ID);
   const lv = c.hs.level / Math.max(1, st.lv0);
-  const own = ownedHeroNodes(c.p).length;
+  const own = ownedHeroNodes(c.p, c.save.currentRun).length;
   const web = own / Math.max(1, st.web0);
   const d = lv - web;
   const band = C.evenBand ?? 0.06;
@@ -74,7 +74,7 @@ export const scaleMech = {
       const C = kitOf(this, ID);
       const color = colorOf(this, e, '#ff8fc0');
       face(this, e);
-      const own = ownedHeroNodes(this.p).length;
+      const own = ownedHeroNodes(this.p, this.save.currentRun).length;
       const st = this.acaStart(KEY, e, {
         n: 0, max: C.seizeMax ?? 3, wait: 0, every: C.seizeEvery ?? 3, tight: 0, evenN: 0, unseen: 0, rage: false, done: false, heavy: null,
         lv0: Math.max(1, this.heroStartLv?.() ?? this.hs.level), web0: Math.max(1, own, this.save?.currentRun?.heroWebStart?.length ?? 0)
@@ -101,7 +101,7 @@ export const scaleMech = {
       if (!st || st.by !== e.id || st.done) return none;
       const C = kitOf(this, ID);
       let heavy = force ?? weigh(this, st).heavy;
-      if (heavy === 'web' && !ownedHeroNodes(this.p).length) heavy = 'level';   // はさむノードが、もう無い
+      if (heavy === 'web' && !ownedHeroNodes(this.p, this.save.currentRun).length) heavy = 'level';   // はさむノードが、もう無い
       const mul = (C.tightMul ?? 1.25) ** st.tight;
       let gain = 0;
       let node = false;
@@ -111,7 +111,7 @@ export const scaleMech = {
       else {
         gain = rub(C.evenK ?? 0.5);
         st.evenN += 1;
-        if (st.evenN % 2 === 1 && ownedHeroNodes(this.p).length) node = Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
+        if (st.evenN % 2 === 1 && ownedHeroNodes(this.p, this.save.currentRun).length) node = Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
       }
       rubMp(this, C.seizeMp ?? 3);   // しごき上げるたびに、我慢も少し減る（2026-12-23）
       if (!extra) { st.n += 1; st.wait = 0; }

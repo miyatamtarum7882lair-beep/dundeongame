@@ -16,7 +16,6 @@ import { dockStages } from './baseDock.js';
 import { openCampBoard } from './campBoardView.js';
 import { openMementoView } from './companionView.js';
 import { hasCharmSetup, openGirlCodex } from './girlCodexView.js';
-import { openHeroTrainView } from './heroTrainView.js';
 import { openHeroWeb } from './heroWebView.js';
 import { openTitleDebugPanel } from './titleDebugPanel.js';
 import { openWeaponRackView } from './weaponRackView.js';
@@ -146,8 +145,7 @@ export function createBaseActions({
         break;
       }
       case 'weaponRack': openWeaponRack(); break;
-      case 'trainPillar': audio.playSE('heartPop'); openBaseOverlay('train', (done) => openHeroTrainView({ B, save, onChange: () => { refreshBaseHero(); scheduleSave(save); }, onClose: done, playSE: (id) => audio.playSE(id) })); break;
-      case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onExchange: () => { done(); openMenu('exchange'); } })); break;
+      case 'upgradeAltar': audio.playSE('heartPop'); openBaseOverlay('heroWeb', (done) => openHeroWeb({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id), onFall: () => { done(); openMenu('fall'); } })); break;
       case 'webAltar': audio.playSE('heartPop'); openBaseOverlay('webAltar', (done) => openWebAltar({ save, B, onClose: done, onChange: () => scheduleSave(save), playSE: (id) => audio.playSE(id) })); break;
       case 'levelPotion': drinkLevelPotion(); break;
       case 'supplyBox': {
@@ -180,16 +178,11 @@ export function createBaseActions({
 
   /**
    * 拠点の用事の帯（2026-12-15。ui/baseDock.js）：押した用事を、歩かずにすぐ開く
-   *   kind：置き物の種類（runBaseProp と同じ）・'door'（arg：ステージ）・'train'・'buddy'（arg：仲間の ID）・'memento'・'warp'
+   *   kind：置き物の種類（runBaseProp と同じ）・'door'（arg：ステージ）・'buddy'（arg：仲間の ID）・'memento'・'warp'
    */
   function baseDockAction(kind, arg) {
     if (!exploration.base || clock.paused) return;
     if (kind === 'door') { runBaseProp({ kind: 'door', stageId: arg }); return; }
-    if (kind === 'train') {
-      if (!save.persistent.companions?.monk?.lost && exploration.units.some((u) => u.kind === 'buddy' && u.speciesId === 'monk')) openCompanionTalkAt('monk');   // 武闘家ちゃんがいれば、稽古
-      else runBaseProp({ kind: 'trainPillar' });
-      return;
-    }
     if (kind === 'buddy') { openCompanionTalkAt(arg); return; }
     if (kind === 'memento') { openBaseOverlay('memento', (done) => openMementoView({ B, save, id: arg, playSE: (x) => audio.playSE(x), onClose: done })); return; }
     if (kind === 'dockAll') { save.settings.dockAll = true; audio.playSE('uiTab'); scheduleSave(save); dock()?.dirty(); return; }

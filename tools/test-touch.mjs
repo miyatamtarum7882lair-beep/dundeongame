@@ -1,7 +1,7 @@
 // 拳のさわり率（battle/touchRate.js・data/touchTiers.js）と、自分のターンの予想ダメージ
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -50,7 +50,7 @@ function setup(specs) {
     unitAt: (x, y) => units.find((u) => u.tx === x && u.ty === y) ?? null, refresh: () => {}, removeUnit: (u) => units.splice(units.indexOf(u), 1), stepToward: () => false,
     enemyDist: (e) => Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))
   };
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   const combat = new Combat(B, save, exp);
   return { combat, save, hero, enemies };
 }

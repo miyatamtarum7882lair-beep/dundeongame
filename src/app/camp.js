@@ -32,7 +32,14 @@ import { pickLine } from '../core/util.js';
 //   面影の間：立ち姿（5 人ずつ） → その子だけのキャラ設定。回想の水晶・図鑑の書架
 
 // 拠点の小さな用事：掛け合い・浄化の泉・レベルもどし薬（ui/baseTools.js。2026-12-23 に切り出し）
-const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({ B, save, clock, later, audio, floatLog, exploration, combat, refreshBaseHero });
+const { campBanter, wipeDebuffsAtBase, heroLevelInfo, drinkLevelPotion } = createBaseTools({
+  B, save, clock, later, audio, floatLog, exploration, combat,
+  refreshBaseHero: () => {
+    refreshBaseHero();
+    refreshBaseNotices();   // 薬は画面を閉じずに使うので、名札の用事もここで消す。
+    baseDock?.dirty();
+  }
+});
 // 拠点の用事：置き物・面影・用事の帯・魔法陣（ui/baseActions.js。2026-12-23 切り出し）。画面を開く関数は、下で宣言したものを渡す
 export const { openStatueCodex, openBaseOverlay, refreshBaseNotices, openWeaponRack, warpRoom, interact, baseDockAction, baseDockState, rebuildBaseKeepHero } = createBaseActions({
   B, save, clock, later, audio, floatLog, exploration, combat, dock: () => baseDock, loadEnemyPortrait, openCharmEditor, refreshBaseHero, rackCompare,
@@ -113,7 +120,6 @@ export function refreshBaseHero() {
   save.currentRun.relics = [];
   applyDebugLoadout();
   const hs = save.currentRun.hero;
-  hs.hp = hs.maxHp;
   hs.mp = hs.maxMp;
 }
 
@@ -219,7 +225,7 @@ function openCompanionTalkAt(id) {
     confess: id === 'priest' ? () => { combat.debuffEpoch = (combat.debuffEpoch ?? 0) + 1; } : null,   // 告解（2026-12-05）：弱さが変わった
     levelInfo: id === 'priest' ? levelInfo : null,
     levelBack: id === 'priest' ? () => { const info = levelInfo(); drinkLevelPotion(); return info; } : null,
-    onChange: () => { if (id === 'monk') refreshBaseHero(); scheduleSave(save); },   // 武闘家ちゃんの稽古（2026-12-12）：我慢の最大値など
+      onChange: () => scheduleSave(save),
     onClose: done
   }));
 }

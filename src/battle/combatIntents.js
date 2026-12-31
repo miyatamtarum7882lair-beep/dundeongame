@@ -7,6 +7,7 @@
 //   割り込める  ：④溜めの大技（2 ターン溜めて大技。溜めの間に叩けば崩れる）⑤仲間を呼ぶ ⑥身じたく（どちらも、その番に叩けば止まる）
 //   狙いが分かる：⑦ポーチを狙っている ⑧逃げようとしている（逃げきると回復）⑨かばう（弱った仲間への攻撃を、代わりに受ける）
 import { chebyshev } from '../dungeon/gridMath.js';
+import { evOutsider } from './girls/girlEvent.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { earLickDamaged } from './girls/stage4/earLick.js';
 import { slimeSleeveDamaged } from './girls/slimeSleeve.js';
@@ -210,7 +211,8 @@ export const intentPlusMethods = {
     const { B } = this;
     const I = B.intentPlus;
     const hero = this.exp.hero;
-    const units = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && !u.npcHold);
+    // 個別の予告で除外した子を、挟み撃ち・かばうの相方に選び直さない。
+    const units = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && !u.npcHold && !evOutsider(this, u));
     const free = (u) => !u.pendingSkill && !u.charging && (!u.intent || ['move', 'attack', 'bind', 'idle'].includes(u.intent.kind)) && !u.counterReady && !u.intent?.hold && !this.kitBusy(u) && !this.shoreHolds(u);
     // ⑨かばう：弱った仲間の隣にいる群れたがりの子
     for (const u of units) {

@@ -1,10 +1,10 @@
 // File: src/battle/combatLimit.js
 // 2026-12-01：我慢の二重底「限界」（docs/limit.md・数値は balance.limit）。Combat に mixin で取り込む。
-//   我慢が 0（拘束の外では 1）になると、すぐには果てずに「限界」に入る。我慢のゲージは「絶頂ゲージ」に変わり、満タンから始まる。
+//   我慢が尽きると「限界」に入る。内部の mp は最大から減り、見える限界ゲージは 0 から 100 まで増える。
 //     ・BGM が限界の曲に変わり、画面が少し寄る（src/app：combat.limitOn() を見る）
 //     ・どんな技でも、経験値が濃くなり、こぼれる（収穫の時間）。リアルタイムの遠距離攻撃も、限界のあいだだけこぼれる
-//     ・女の子はとどめを刺せない：拘束の外では、絶頂ゲージは最大の floorRate より下がらない。技 1 回で削られるのは最大の skillCap まで
-//       例外（2026-12-22。limitFinish）：絶頂ゲージが最大の finish.at を切ったあとは、連携・最上位技・宣言が決まると、拘束の外でも果てる
+//     ・拘束の外では通常 70 まで。技 1 回で進む量は最大の skillCap まで
+//       例外（limitFinish）：50 からは、連携・最上位技・宣言が決まると、拘束の外でも果てる
 //     ・拘束の中では、焦らしながら、ゆっくり削る（1 秒に最大の bindRatePerSec まで）。0 になると、いつもの焦らし → 絶頂へ
 //     ・女の子は、なかなか果てさせてくれない（すぐ果てると、収穫の時間が短くなるから）
 //   おねだり（beg*）：限界のあいだ、目の前の子に「果てさせ方」をおねだりできる（拘束で・その子の技で・見とれて・最上位技で・ふたりで・数えて）。
@@ -33,7 +33,7 @@ const ENTER_LINES = [
   'ほら、もう我慢、残ってないよ？ ……ここから先は、わたしたち次第',
   '負けちゃったね♡ ……でも、果てるのは、もうちょっと先'
 ];
-// 絶頂ゲージが finish.at を切った（2026-12-22）：つぎに強いのが決まると、果てる
+// 限界ゲージがとどめの線に届いた。
 const BRINK_LINES = [
   'もう、あとひと押しだね♡ ……だれが、押してあげよっか',
   'びくびくしてる……♡ つぎに、すごいのが来たら、終わっちゃうね',
@@ -84,6 +84,32 @@ export const limitMethods = {
     return Boolean(L(this)?.enabled && this.save.currentRun.limit) && !this.climax?.isClimax?.() && !this.limitBypass && !this.limitEventHost();
   },
 
+  /** 我慢の mp と魔力の mana は別。絶頂開始で run.limit が消えた後も、演出の最後まで 100 を保つ。 */
+  limitPct() {
+    if (this.climax?.isClimax?.()) return 100;
+    if (!this.limitOn()) return 0;
+    const { mp, maxMp } = this.hs;
+    return Math.min(100, Math.max(0, (maxMp - mp) * 100 / Math.max(1, maxMp)));
+  },
+
+  // 内部で残り 1 のまま焦らす間、まだ 100 と表示しない。とどめの目盛りも先取りしない。
+  limitReading() {
+    const pct = this.limitPct();
+    const at = Math.round((1 - L(this).finish.at) * 100);
+    if (pct >= 100) return 100;
+    return Math.min(pct < at ? at - 1 : 99, Math.round(pct));
+  },
+
+  limitGainText(amount) {
+    const n = Math.round(amount * 1000 / Math.max(1, this.hs.maxMp)) / 10;
+    return n > 0 ? `限界ゲージ +${n}` : '限界ゲージ ↑';
+  },
+
+  // 限界に入ったときの mp の入れ直しを「我慢が多い」と判定して、濃さを割り引かない。
+  addLimitDensity(base) {
+    this.addDensity?.(base * (1 + this.limitPct() / L(this).densityStep), { noMpCut: true });
+  },
+
   /** 女の子のイベント（主人公が受けたもの）の最中か：そのあいだは、どの経路で削られても、今までどおり（光線・仕掛けで削るイベントも） */
   limitEventHost() {
     const h = eventHostOf(this);
@@ -98,7 +124,7 @@ export const limitMethods = {
     return Boolean(this.begging || (e && (e.hthHaming || evRunning(e) || e.gev?.phase === 'beg')));
   },
 
-  /** 限界のあいだの「尽きた」：拘束の外で、絶頂ゲージが底まで削られた（耳キスで果てる など、何もしないでいると果てるしくみ） */
+  /** 拘束の外で通常の限界ゲージの上限に届いたか。 */
   limitAtFloor() {
     return this.limitOn() && !this.bound && this.hs.mp <= this.limitFloor();
   },
@@ -110,7 +136,7 @@ export const limitMethods = {
     if (!C?.enabled || run.limit || this.defeated || this.climax?.isClimax?.() || this.solo) return false;
     const hs = this.hs;
     run.limit = { since: this.exp?.turnCount ?? 0, budget: 0, spillT: C.bindSpillSec, holdT: C.holdLineSec, begs: 0, begged: false };
-    hs.mp = hs.maxMp;   // 我慢のゲージが、絶頂ゲージになる（満タンから）
+    hs.mp = hs.maxMp;   // 限界 0 から始める
     this.shotHeat = 0;   // 2026-12-14：遠距離攻撃の当たりすぎの熱も、0 から（combatShots.shotHeatAdd）
     // 拘束されたまま限界に入った（2026-12-02）：焦らしは、ここから先の「絶頂の直前」にやり直す（前の焦らしが残っていると、最後に焦らされなかった）
     if (this.bound && !this.bound.giveUp) { this.bound.edge = null; this.bound.edged = false; this.bound.edgeRounds = 0; }
@@ -119,13 +145,13 @@ export const limitMethods = {
       const hb = this.body(hero);
       this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.35, mode: 'full', life: 1.4, inSec: 0.08 });
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 130, text: '限界……我慢が、尽きた', color: '#ff2d86', size: 30, life: 2.4, wobble: 0.08 });
-      this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 96, text: '我慢 → 絶頂ゲージ（0 になると、果てる）', color: '#ffd6ec', size: 17, life: 2.6 });
+      this.fx({ type: 'callout', delay: 0.6, x: hb.x, y: this.head(hero).y - 96, text: '限界ゲージが 100 で絶頂', color: '#ffd6ec', size: 17, life: 2.6 });
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 160, color: '#ff2d86', width: 8, alpha: 0.9, life: 0.9 });
       this.fx({ type: 'shake', power: 1.4 });
     }
     this.emit('se', { id: 'limitEnter', gain: 1 });
     this.emit('limitChange', { on: true });
-    this.emit('log', 'girlNote', { text: '限界：我慢が尽きた。我慢のゲージは「絶頂ゲージ」になった。女の子はとどめを刺せず、どんな技でも経験値がこぼれる。拘束されると、焦らされながら絶頂ゲージを削られ、0 で果てる。目の前の子に「おねだり」もできる' });
+    this.emit('log', 'girlNote', { text: '我慢が尽きた。限界ゲージが 100 で絶頂。拘束の外では通常 70 まで。目の前の子に「おねだり」もできる' });
     const g = this.limitSpeaker();
     if (g) this.later(0.7, () => { if (this.exp.units.includes(g)) this.speak(g, pick(ENTER_LINES)); });
     this.emit('persist');
@@ -134,7 +160,7 @@ export const limitMethods = {
 
   /**
    * 焦らしを待つか（2026-12-02）：限界がある冒険で、まだ限界に入っていない拘束は、焦らさない。
-   *   焦らすのは「絶頂の直前」＝限界の絶頂ゲージが尽きかけたときだけ（前は、我慢が少ないまま捕まると、すぐ焦らされ、
+   *   焦らすのは「絶頂の直前」＝限界ゲージが満ちかけたときだけ（前は、我慢が少ないまま捕まると、すぐ焦らされ、
    *   合図で我慢が尽きてから限界に入り、最後の絶頂の前には焦らしが無かった）。
    *   自分から受けたもの（あきらめ・おねだり・女の子のイベント）・負けの見せ場・搾り取り・こぼれ拘束は、いままでどおり
    */
@@ -148,7 +174,7 @@ export const limitMethods = {
 
   /**
    * 限界のとどめ（2026-12-22）：拘束の外でも、強いもの（連携・最上位技・宣言）なら果てさせられるか。
-   *   from：その技が始まったときの絶頂ゲージ。最大の finish.at 以下から始まった技だけ（限界に入ってすぐは、今までどおり果てない＝収穫の時間）
+   *   from：その技が始まったときの内部の mp。最大の finish.at 以下から始まった技だけ（限界に入ってすぐは、今までどおり果てない＝収穫の時間）
    *   おあずけ（鍵・札・南京錠）のあいだは、だめ
    */
   limitFinishReady(from = this.hs.mp) {
@@ -203,7 +229,7 @@ export const limitMethods = {
     return true;
   },
 
-  /** 絶頂ゲージが finish.at を切った：1 度だけ知らせる（girlRealtime から。limitUpdate は、拘束の最中しか回らない） */
+  /** 限界ゲージがとどめの線に届いた：1 度だけ知らせる（girlRealtime から。limitUpdate は、拘束の最中しか回らない） */
   limitBrink() {
     const run = this.save.currentRun.limit;
     if (!run || run.brink || !this.limitFinishReady()) return;
@@ -215,7 +241,7 @@ export const limitMethods = {
     this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: this.head(hero).y - 88, text: 'つぎに連携・最上位技・宣言を受けると、果てる', color: '#ffd6ec', size: 16, life: 2.8 });
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.22, mode: 'edge', life: 1.4, inSec: 0.08 });
     this.emit('se', { id: 'limitEnter', gain: 0.5 });
-    this.emit('log', 'girlNote', { text: '限界：絶頂ゲージが半分を切った。ここからは、組み合わせ技・最上位技・宣言どおりの一撃を受けると、拘束されていなくても果てる' });
+    this.emit('log', 'girlNote', { text: '限界ゲージが 50 に届いた。ここからは、組み合わせ技・最上位技・宣言どおりの一撃を受けると、拘束されていなくても果てる' });
     const g = this.limitSpeaker();
     if (g) this.later(0.7, () => { if (this.exp.units.includes(g)) this.speak(g, pick(BRINK_LINES)); });
   },
@@ -238,13 +264,13 @@ export const limitMethods = {
       .sort((a, c) => chebyshev(a.tx, a.ty, hero.tx, hero.ty) - chebyshev(c.tx, c.ty, hero.tx, hero.ty))[0] ?? null;
   },
 
-  /** 拘束の外の、絶頂ゲージの底（女の子はとどめを刺せない） */
+  /** 拘束の外で残す mp の下限（通常は限界 70 まで） */
   limitFloor() {
     return Math.max(1, Math.ceil(this.hs.maxMp * (L(this).floorRate ?? 0.3)));
   },
 
   /**
-   * 技の最中の底（mpFloor から）：その技が始まったときの絶頂ゲージから、最大の skillCap まで。
+   * 技の最中の底（mpFloor から）：その技が始まったときの内部の mpから、最大の skillCap まで。
    *   技に付いてくる効果（攻撃の向き・永続デバフ など）も mpRoom を通るので、技 1 回で skillCap を超えない
    */
   limitSkillFloor() {
@@ -264,7 +290,7 @@ export const limitMethods = {
   /** 拘束の中で削ってよい量（1 秒あたりの持ち分。焦らしながら、ゆっくり） */
   limitCap(n) {
     if (!(n > 0) || !this.limitOn() || !this.bound || this.bound.giveUp) return n;   // あきらめて身を任せた：自分から受けたので、いつもどおり
-    if (this.bound.spill) return 0;   // こぼれ拘束（2026-12-02）：果てない拘束。限界でも絶頂ゲージは削らず、こぼれ続けるだけ
+    if (this.bound.spill) return 0;   // こぼれ拘束（2026-12-02）：果てない拘束。限界でも限界ゲージは進まず、こぼれ続けるだけ
     const run = this.save.currentRun.limit;
     const take = Math.max(0, Math.min(n, Math.floor(run.budget)));
     run.budget -= take;
@@ -286,7 +312,7 @@ export const limitMethods = {
     const C = L(this);
     const e = pl?.e;
     if (!this.limitOn() || !e || e.kind !== 'enemy' || pl.blocked || this.defeated) return;
-    this.addDensity?.(C.density);
+    this.addLimitDensity(C.density);
     if (this.spillOtherOk?.('limit') !== false) this.spillFrom?.(e, C.spill, { label: '限界……こぼれた', log: `限界：${e.name}の技で、経験値がこぼれた` });
     this.limitHoldLine(e);
   },
@@ -297,7 +323,7 @@ export const limitMethods = {
     const C = L(this);
     const run = this.save.currentRun.limit;
     if (!this.bound) { run.budget = 0; return; }
-    if (this.bound.spill) {   // こぼれ拘束（2026-12-02）：果てない拘束。絶頂ゲージは削らない（前は、もがけないまま削られて途中で果て、絵が飛んでいた）
+    if (this.bound.spill) {   // こぼれ拘束（2026-12-02）：果てない拘束。限界ゲージは進めない
       run.budget = 0;
       run.stallT = 0;
       run.lastGauge = this.hs.mp;
@@ -307,7 +333,7 @@ export const limitMethods = {
     const hs = this.hs;
     const rate = C.bindRatePerSec * (run.begged ? C.beg.rateMul : 1);
     run.budget = Math.min(hs.maxMp * C.bindBudgetMax, run.budget + hs.maxMp * rate * dt);
-    // 止まらないように（2026-12-01）：もがけないので、絶頂ゲージが stallSec 秒減らなければ、女の子が自分から削り始める（果ても抜けもしないまま、止まらない）
+    // 止まらないように（2026-12-01）：もがけないので、限界ゲージが stallSec 秒進まなければ自動で進む（果ても抜けもしないまま、止まらない）
     if (hs.mp < (run.lastGauge ?? Infinity)) run.stallT = 0;
     else run.stallT = (run.stallT ?? 0) + dt;
     if (run.stallT >= C.stallSec && hs.mp > 0) {
@@ -327,7 +353,7 @@ export const limitMethods = {
     if (run.spillT <= 0) {
       run.spillT = C.bindSpillSec;
       const e = this.bound.binders[0]?.unit;
-      this.addDensity?.(C.bindDensity);
+      this.addLimitDensity(C.bindDensity);
       this.spillFrom?.(e ?? null, 1, { near: true, quiet: false, label: '限界……こぼれる', log: '限界：拘束されたまま、経験値がこぼれた' });
     }
     run.holdT = (run.holdT ?? C.holdLineSec) - dt;
@@ -408,7 +434,7 @@ export const limitMethods = {
     // 拘束されているとき：このまま、早く果てさせてもらう
     if (this.bound) {
       const b = this.bound.binders.find((x) => x.unit === e) ?? this.bound.binders[0];
-      return [{ kind: 'hurry', skillId: b?.skillId ?? null, way: 'このまま、果てさせて', desc: '拘束したまま、その子が自分から絶頂ゲージを削って、早く果てさせてくれる', attr: b?.attr ?? this.attrOf(e.speciesId) }];
+      return [{ kind: 'hurry', skillId: b?.skillId ?? null, way: 'このまま、果てさせて', desc: '拘束したまま、限界ゲージを早く満たしてくれる', attr: b?.attr ?? this.attrOf(e.speciesId) }];
     }
     // 2026-12-01：選択肢は 3 つ（① 拘束で ② チャームポイントでイかせてほしい ③ その子の固有。data/girlBegs.js）
     // 2026-12-22：できるときだけ、④ 最上位技で（ウェブで覚えていれば） ⑤ ふたりで（組める相方が、そばにいれば）

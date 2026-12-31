@@ -12,7 +12,7 @@ import { KNEADERS } from '../data/kneadLines.js';
 import { OTAMA_CASTERS } from '../data/otamaLines.js';
 import { STATUSES } from '../data/conditioning.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
-import { autoBuyHeroWeb } from './heroWeb.js';
+import { restoreHeroWeb } from './heroWeb.js';
 import { CORRUPTION, fallLevelOf, shiftCorruption } from '../data/corruption.js';
 import { TENTACLE_OF, tentacleOf } from '../data/tentacles.js';
 import { SKILL_OWN } from '../data/strikeFx.js';
@@ -517,10 +517,7 @@ export function fxLabBoost(save) {
   const hs = save.currentRun.hero;
   if ((hs.level ?? 1) < FX_LAB_MIN_LEVEL) { hs.level = FX_LAB_MIN_LEVEL; hs.exp = 0; }
   const p = save.persistent;
-  for (let i = 0; i < 60 && ownedHeroNodes(p).length < FX_LAB_MIN_NODES; i++) {
-    p.rp = (p.rp ?? 0) + 40;
-    autoBuyHeroWeb(p, { center: false });
-  }
+  if (ownedHeroNodes(p).length < FX_LAB_MIN_NODES) restoreHeroWeb(p);
 }
 
 /** 見せる子を、主人公のとなりに立たせる（いなければ出す。ちがう子なら入れ替える）。立たせた子を返す */

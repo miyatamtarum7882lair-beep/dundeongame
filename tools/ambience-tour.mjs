@@ -13,7 +13,7 @@ const H = await launch({ width: 640, height: 360, realTime: true });
 let bad = 0;
 try {
   const p = await H.live();
-  await p.run(`for (const b of document.querySelectorAll('button')) if (b.textContent.includes('冒険を始める')) b.click(); return 1;`);
+  await p.run(`for (const b of document.querySelectorAll('button')) if (b.textContent.match(/冒険を始める|続きから/)) b.click(); return 1;`);
   await p.sleep(2500);
   if (!args.includes('--draw')) await p.run(`${p.G} window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 200); g.ambience.C = { ...g.ambience.C, inSec: 0.3, outSec: 0.3, driftLow: 1 }; return 1;`);
   // 耳の感じ方に合わせた大きさ（K 特性）を、環境音の道と、曲の道で測る

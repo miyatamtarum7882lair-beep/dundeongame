@@ -2,7 +2,7 @@
 // 敵の最大 HP はみな同じ。敵の HP が戻るのは、主人公が絶頂したとき（絶頂させた子が最大 HP の半分）だけ。
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { damageTakenMul, toughMulOf, isElite } from '../src/battle/combatElite.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
@@ -13,7 +13,7 @@ import { TILE } from '../src/dungeon/tiles.js';
 
 const E = B.elite;
 function setup({ arena = true } = {}) {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = arena ? { enemies: [] } : null;
@@ -38,14 +38,7 @@ const hit = (t, e) => { const hp = e.hp; withRandom(0.5, () => t.c.heroAttack(e)
   enemyLevelUp(a, 3, B);
   assert.equal(a.maxHp, b.maxHp, '敵：レベルが上がっても、最大 HP は変わらない');
   assert.ok(a.hp > 50, '少し回復する');
-  assert.ok(B.battle.levelUp.hp > 0, '主人公も、レベルで最大 HP が上がる');
-  const hs = t.c.hs;
-  const hp0 = hs.maxHp;
-  hs.exp = expNeeded(hs.level, B);
-  hs.hpLevel = hs.level;
-  const lv0 = hs.level;
-  while (hs.exp >= expNeeded(hs.level, B)) { hs.exp -= expNeeded(hs.level, B); hs.level += 1; if (hs.level > hs.hpLevel) { hs.maxHp += B.battle.levelUp.hp; hs.hpLevel = hs.level; } }
-  assert.ok(hs.level > lv0 && hs.maxHp > hp0);
+  assert.ok(B.battle.levelUp.mp > 0 && !('hp' in B.battle.levelUp), '主人公はレベルで我慢の最大値が上がる');
   assert.ok(!isElite(a) && !isElite(b), 'ふつうに出た子は、エリートではない');
 }
 
@@ -426,7 +419,8 @@ assert.ok(E.traits.meromero, 'メロメロボディ');
   const i = m.tiles.findIndex((x) => x === TILE.STAIRS);
   assert.ok(i >= 0);
   m.explored[i] = 0;
-  t.exp.turnCount = t.exp.floorStartTurn + B.explore.revealStairsTurns - 1;
+  t.exp.save.persistent.baseUpgrades.stairSense = 1;
+  t.exp.turnCount = t.exp.floorStartTurn + B.explore.revealStairsTurns - B.explore.stairSensePer - 1;
   t.exp.checkRevealStairs();
   assert.ok(!t.exp.stairsRevealed, 'まだ');
   t.exp.turnCount += 1;

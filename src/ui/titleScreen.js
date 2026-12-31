@@ -68,16 +68,17 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
   }
 
   const list = el('div', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', width: 'min(360px, 80vw)', marginTop: chips.length ? '22px' : '30px' });
-  const small = buttons.filter((x) => !x[2] && !x[3]);   // ひとことの無いボタン（設定・ゲームを終了）は、横に 2 つずつ
+  const small = buttons.filter((x) => !x[2] && !x[3] && x[0] !== 'はじめから');   // ひとことの無いボタン（設定・ゲームを終了）は、横に 2 つずつ
   for (const [label, action, primary, note] of buttons) {
     const b = el('button', '', {
-      gridColumn: primary || note || (small.length % 2 && label === small.at(-1)[0]) ? '1 / -1' : 'auto',
+      gridColumn: primary || note || label === 'はじめから' || (small.length % 2 && label === small.at(-1)[0]) ? '1 / -1' : 'auto',
       padding: primary ? '16px 20px' : '12px 18px', cursor: 'pointer', color: '#fff', borderRadius: '999px',
       font: `${primary ? 800 : 600} ${primary ? 19 : 15}px ${font}`, letterSpacing: '.12em',
       border: primary ? '1px solid #ffb6dc' : '1px solid rgba(255,190,225,.35)',
       background: primary ? 'linear-gradient(135deg, #e0559c, #a3419a 50%, #6a3a9c)' : 'rgba(34,22,42,.72)',
       backdropFilter: 'blur(4px)'
     });
+    if (label === 'はじめから') Object.assign(b.style, { padding: '6px 16px', fontSize: '14px', justifySelf: 'center', minWidth: '168px' });
     b.type = 'button';
     b.classList.add('rich-btn');
     if (primary) {
@@ -96,7 +97,7 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
   }));
 
   const onKey = (ev) => {
-    if (ev.key !== 'Enter' || ev.repeat || !root.isConnected) return;
+    if (ev.key !== 'Enter' || ev.repeat || root.inert || !root.isConnected) return;
     if (document.activeElement && document.activeElement.tagName === 'BUTTON' && root.contains(document.activeElement)) return;   // ボタンに合わせた Enter は、そのボタン
     const first = buttons.find((x) => x[2]) ?? buttons[0];
     if (!first) return;
@@ -104,7 +105,10 @@ export function openTitleScreen({ B, save, title, subtitle, buttons }) {
     first[1](root);
   };
   window.addEventListener('keydown', onKey);
-  const fit = () => { front.style.zoom = String(Math.min(1, window.innerHeight / LOW)); };
+  const fit = () => {
+    const withKeep = buttons.some((b) => b[0] === '拠点から始める');
+    front.style.zoom = String(Math.min(1, window.innerHeight / (withKeep ? LOW + 90 : LOW)));
+  };
   fit();
   window.addEventListener('resize', fit);
   document.body.append(root);
@@ -143,10 +147,9 @@ function recordChips(save) {
   const defeats = p.stats?.defeatCount ?? 0;
   const cleared = STAGES.filter((s) => !s.planned && (p.stageClears?.[s.id] ?? 0) > 0).length;
   const total = STAGES.filter((s) => !s.planned).length;
-  if (!seen && !defeats && !(p.rp > 0)) return out;
+  if (!seen && !defeats && !cleared) return out;
   out.push(['出会った子', `${seen} / ${ENEMIES.length}`, '#ffb9dc']);
   out.push(['負けた回数', `${defeats.toLocaleString()} 回`, '#ff6fb5']);
-  if (p.rp > 0) out.push(['雪辱ポイント', p.rp.toLocaleString(), '#ffd36b']);
   out.push(['クリアしたステージ', `${cleared} / ${total}`, '#c9a5ff']);
   return out;
 }

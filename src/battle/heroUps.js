@@ -2,7 +2,6 @@
 // 勇者のウェブの外周（2026-11-29。data/heroWeb.js の outer・data/shopCatalog.js）の効き目。
 //   拠点の強化の段（persistent.baseUpgrades）× balance.baseUpgradeValues。外周のレアスキルは rareOn（冒険で持っているもの）
 import { rareOn } from './rareSkill.js';
-import { lapRewardOf } from './heroBonus.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 
 export const lv = (p, id) => p?.baseUpgrades?.[id] ?? 0;
@@ -11,7 +10,7 @@ const per = (B, id) => B.baseUpgradeValues?.[id] ?? 0;
 /** 攻撃のダメージ（攻めの心得・先手の極意） */
 export function heroAttackUpMul(save, B, enemy) {
   const p = save.persistent;
-  let m = (1 + per(B, 'attackUp') * lv(p, 'attackUp')) * (lapRewardOf(p, B)?.attackMul ?? 1) * heroEliteHuntMul(p, B, enemy);   // 周のごほうび（2026-11-29）・狩りの心得（深層）
+  let m = (1 + per(B, 'attackUp') * lv(p, 'attackUp')) * heroEliteHuntMul(p, B, enemy);   // 狩りの心得（深層）
   if (enemy && enemy.hp >= enemy.maxHp && rareOn(save, 'rareFirst')) m *= B.rareSkills.firstMul ?? 1;
   return m;
 }
@@ -27,7 +26,7 @@ export function heroKeyBladeCrit(p, B) {
   return lv(p, 'keyBlade') > 0 && Math.random() < (B.heroWebDeep?.bladeChance ?? 0);
 }
 
-/** 自然に戻る HP・我慢の倍率（癒しの息吹） */
+/** 自然に戻る我慢の倍率（癒しの息吹） */
 export function heroRegenMul(p, B) {
   return 1 + per(B, 'regenUp') * lv(p, 'regenUp');
 }
@@ -59,10 +58,11 @@ export function heroAfterglowAdd(p, B) {
   return lv(p, 'keyHeart') > 0 ? B.heroWebDeep?.heartAfterglow ?? 0 : 0;
 }
 
-/** 階を降りたとき（要石「旅の極意」・深層の橋「階の癒し」「静かな足取り」）：{ mp, hp, quiet }（割合・ターン） */
+/** 階を降りたとき（要石「旅の極意」・深層の橋「階の癒し」「静かな足取り」）：{ mp, quiet }（割合・ターン） */
 export function heroFloorGifts(p, B) {
   const D = B.heroWebDeep ?? {};
-  return { mp: lv(p, 'keyRoad') > 0 ? D.roadMp ?? 0 : 0, hp: lv(p, 'floorMend') > 0 ? D.mendHp ?? 0 : 0, quiet: lv(p, 'quietStep') > 0 ? D.quietTurns ?? 0 : 0 };
+  const mp = (lv(p, 'keyRoad') > 0 ? D.roadMp : 0) + (lv(p, 'floorMend') > 0 ? D.mendMp : 0);
+  return { mp, quiet: lv(p, 'quietStep') > 0 ? D.quietTurns ?? 0 : 0 };
 }
 
 /** 拘束されているあいだに吸われる経験値（拘束の耐え）。抜け出すのに要る回数は変えない */
@@ -75,13 +75,6 @@ export function heroBindDrainMul(p, B) {
 /** 抜け出したあと、捕まらないターン（解き放ち。ふだんは 1） */
 export function heroEscapeInvulnTurns(save, B) {
   return (rareOn(save, 'rareBreak') ? B.rareSkills.breakTurns ?? 1 : 1) + per(B, 'escapeGrace') * lv(save.persistent, 'escapeGrace');   // 深層の橋「抜け出しの間合い」
-}
-
-/** 絶頂で失う HP（果ての耐え） */
-export function heroClimaxHpMul(p, B) {
-  // 2026-12-16：やめた（段が残っていても効かない）
-  void p; void B;
-  return 1;
 }
 
 /** 永続デバフ「◯◯に弱い」の溜まり方（弱さの壁） */

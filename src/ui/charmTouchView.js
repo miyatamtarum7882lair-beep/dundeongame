@@ -1,4 +1,5 @@
 import { charmFocus } from '../data/charmPoint.js';
+import { expText } from './expText.js';
 // File: src/ui/charmTouchView.js
 // チャームポイントに触れる：敵を見つめ続けると、その子の一枚絵が浮かび上がる。
 // 一枚絵のチャームポイントにカーソルを合わせると、カーソルが大きなハートに変わり、クリックで「触れてしまう」。
@@ -267,9 +268,9 @@ export class CharmTouchView {
     const drained = Math.round(this.getDrained?.(unit.speciesId) ?? 0);
     if (drained > 0) {
       g.font = `bold 13px ${fontFamily}`;
-      g.strokeText(`あなたから吸った経験値  ${drained}`, r.x + r.w / 2, r.y + 18);
+      g.strokeText(`あなたから吸った経験値  ${expText(drained)}`, r.x + r.w / 2, r.y + 18);
       g.fillStyle = '#d7b5ff';
-      g.fillText(`あなたから吸った経験値  ${drained}`, r.x + r.w / 2, r.y + 18);
+      g.fillText(`あなたから吸った経験値  ${expText(drained)}`, r.x + r.w / 2, r.y + 18);
     }
     const chainN = this.getChain?.() ?? 0;
     if (invited && chainN > 0) {

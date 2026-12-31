@@ -309,6 +309,7 @@ for (const E0 of LAGOON_COMBOS) {
 }
 {
   const o = setup();
+  o.exp.castWeights = null;   // 「◯◯だけ」の特別な階に当たる種では、その子たちのほかは来ない（それは正しい）。ここは、ふつうの階で確かめる
   for (const E of LAGOON_COMBOS.filter((x) => x.members.length === 2)) {
     const host = E.members.find((m) => LAGOON_IDS.includes(m)), mate = E.members.find((m) => m !== host);
     clear(o);

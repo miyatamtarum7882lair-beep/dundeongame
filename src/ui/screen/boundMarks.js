@@ -45,7 +45,7 @@ export function createBoundMarks({ getEmblem, clearEmblem, getBindFormation, B, 
     g.textBaseline = 'bottom';
     g.lineWidth = 3;
     g.strokeStyle = 'rgba(20, 0, 16, 0.85)';
-    const label = (limitLock ? '限界：もがけない（おねだりで、早く果てさせてもらえる）' : locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
+    const label = (limitLock ? 'おねだりで限界ゲージが早くたまる' : locked ? '脱出できない' : `脱出 ${Math.round(ratio * 100)}%`) + (esc > 1.05 ? `　吸われる量 ×${esc.toFixed(1)}` : '');
     g.strokeText(label, B.render.logicalWidth / 2, y - 4);
     g.fillStyle = esc >= 2 ? '#ff9fd0' : '#fff2f8';
     g.fillText(label, B.render.logicalWidth / 2, y - 4);

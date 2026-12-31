@@ -136,16 +136,16 @@ export const spillBindMethods = {
     }
     // 小さいと、ノードまで（webMax まで）
     if (small && !sp.web && (sp.smallNodes ?? 0) < small.webMax && Math.random() < small.webChance) {
-      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
+      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true });
       if (s) sp.smallNodes = (sp.smallNodes ?? 0) + 1;
     }
     // ウェブが進んだ子：ノードまで（webBoost.webMax まで）
     if (!sp.web && !small && (bo.webChance ?? 0) > 0 && (sp.boostNodes ?? 0) < bo.webMax && Math.random() < bo.webChance) {
-      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
+      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true });
       if (s) { sp.boostNodes = (sp.boostNodes ?? 0) + 1; if (Math.random() < 0.5) this.speak(e, pick(['覚えたことまで、とろっと……♡ わたし、上手になったでしょ？', 'ウェブのほうまで、こぼれてきた……わたし、うまくなったでしょ', '身につけたことまで、出てきちゃったね'])); }
     }
     if (sp.web && sp.nodes < K.webMax && Math.random() < K.webChance) {
-      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true, nodeOnly: true });
+      const s = this.spillPiece(e, this.spillTiles(1)[0], { force: true });
       if (s) {
         sp.nodes += 1;
         if (Math.random() < 0.5) this.speak(e, pick(['ほら、覚えたことも、とろっと……みんな、拾ってね', '経験値だけじゃなくて、覚えたことまで……もったいないね', '積み上げてきたもの、床に落ちてるよ？ みんな、早いもの勝ち']));
@@ -285,7 +285,7 @@ export const spillBindMethods = {
     const th = this.theme(u);
     this.fx({ type: 'ring', delay: 0.5, x: ub.x, y: this.head(u).y - 10, r: 46, color: '#7ff0ff', width: 4, alpha: 0.9, life: 0.8 });
     this.fx({ type: 'callout', delay: 0.6, x: ub.x, y: this.head(u).y - 88, text: res.upgraded ? `奪った「${s.name}」が、深く宿った（${res.entry.lv} 段）` : `奪った「${s.name}」が、ウェブに宿った`, color: '#7ff0ff', size: 18, life: 2.2, wobble: 0.06 });
-    this.emit('log', 'girlNote', { text: `${u.name}のウェブの「奪った力の枠」に、主人公の「${s.name}」が宿った${res.upgraded ? `（${res.entry.lv} 段）` : ''}${res.replaced ? `（「${res.replaced.name}」と入れかわった）` : ''}。祭壇で取り返せる` });
+    this.emit('log', 'girlNote', { text: `${u.name}のウェブの「奪った力の枠」に、主人公の「${s.name}」が宿った${res.upgraded ? `（${res.entry.lv} 段）` : ''}${res.replaced ? `（「${res.replaced.name}」と入れかわった）` : ''}。勇者の力は拠点で戻せる` });
     void th;
     this.emit('persist');
     return res;

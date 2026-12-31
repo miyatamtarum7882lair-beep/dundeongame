@@ -95,6 +95,7 @@ export function createRecollectionPage({ o, B, p, close, save, body, render }) {
     dbg.append(el('div', '対象の敵（敵を選ぶ操作のみ）', { fontSize: '12px', color: '#cbbbd0' }), raceSel);
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '6px' });
     for (const action of DEBUG_ACTIONS) {
+      if (action.id === 'addRp') continue;   // 残高の直接編集は開発用のコンソールだけ
       const r = el('div', '', { display: 'flex', gap: '6px', alignItems: 'center' });
       let input = null;
       if (action.input) {

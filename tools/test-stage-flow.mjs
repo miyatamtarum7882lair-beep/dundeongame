@@ -34,7 +34,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
 {
   const s = setup();
   const { persistent: p, currentRun: old } = s.save;
-  Object.assign(old, { floor: 9, gold: 500, kills: 12, yielded: 3, yieldBacked: 2, yieldBackedTotal: 4, yieldHinted: true, runSkills: { a: 1 }, runSkillOffer: ['a'], runSkillOfferTitle: 'x', skillSlots: ['a'], skillCd: { a: 2 }, skillTaken: { a: 1 }, pirateCargo: [1], temptMemory: { a: 1 }, relics: ['r'], pursuer: {} });
+  Object.assign(old, { floor: 9, gold: 500, kills: 12, yielded: 3, yieldBacked: 2, yieldBackedTotal: 4, yieldHinted: true, runSkills: { a: 1 }, runSkillOffer: ['a'], runSkillOfferTitle: 'x', skillSlots: ['a'], skillCopied: { a: 2 }, skillTaken: { a: 1 }, pirateCargo: [1], temptMemory: { a: 1 }, relics: ['r'], pursuer: {} });
   Object.assign(p, { rp: 34, enemyLevels: { thiefChan: 99 }, dreamEnemyLevels: { jitoMaid: 12 }, equipment: { armor: { id: 'x' } }, fall: 80 });
   p.consumables = {};
   s.enterStage('meadow');
@@ -42,10 +42,10 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   assert.notEqual(run, old, '冒険の記録は、新品に取り替える（前の冒険の演出が遅れて届いても、古いほうに書かれるだけ）');
   assert.deepEqual([run.stageId, p.lastStageId, run.floor, run.gold, run.kills], ['meadow', 'meadow', 1, 0, 0]);
   assert.deepEqual([run.yielded, run.yieldBacked, run.yieldBackedTotal, run.yieldHinted], [0, 0, 0, false]);
-  assert.deepEqual([run.runSkills, run.runSkillOffer, run.runSkillOfferTitle, run.skillSlots, run.skillCd, run.skillTaken, run.pirateCargo, run.temptMemory, run.relics, run.pursuer], [{}, null, null, [], {}, {}, [], {}, [], null]);
+  assert.deepEqual([run.runSkills, run.runSkillOffer, run.runSkillOfferTitle, run.skillSlots, run.skillCopied, run.skillTaken, run.pirateCargo, run.temptMemory, run.relics, run.pursuer], [{}, null, null, [], {}, {}, [], {}, [], null]);
   assert.deepEqual([p.rp, p.enemyLevels, 'dreamEnemyLevels' in p, p.equipment.armor], [34, { jitoMaid: 12 }, false, null], '夢で決まった敵のレベルから始まる');
   assert.ok(run.webStart && run.heroWebStart && Number.isInteger(run.seed), '帰ったときに見せる、進みの始まり');
-  assert.deepEqual([run.hero.hp, run.hero.mp], [run.hero.maxHp, run.hero.maxMp]);
+  assert.deepEqual([run.hero.mana, run.hero.mp], [run.hero.maxMana, run.hero.maxMp]);
   assert.equal(run.entryHero.level, run.hero.level);
   for (const [id, n] of Object.entries(refillTargets(p, B))) assert.equal(p.consumables[id], n, `出かける前の補充：${id}`);
   assert.match(s.log[0], /^出かける前に補充した/);
@@ -62,7 +62,7 @@ const inOrder = (calls, want) => { let i = -1; for (const w of want) { const j =
   s.showBaseCamp();
   inOrder(s.calls, ['se(irisOpen)', 'playIris', 'leaveTitle', 'bgm(null)', 'climax.reset', 'clearRunFx', 'baseReset', 'boundCharm.clear', 'setMuffle(0)', 'refreshCorruption', 'lewdAllySettle', 'companionsSettle', 'refreshBaseHero', 'startBase(camp,false)', 'clearNormalDebuffs', 'companionsWelcome', 'lewdAllyWelcome(,3)', 'campBanter(5.6)', 'dock.dirty']);
   assert.ok(!s.calls.includes('timeMode.leave') && !s.calls.includes('clearRecapFx') && s.endTitle === '撤退', '回想の最中は、全体図を出さない（見出しも、使わない）');
-  assert.ok(s.log[0].includes('目の前の門で、もう一度') && s.log[1].startsWith('吸われたレベルを戻せる'));
+  assert.ok(s.log[0].includes('目の前の門で、もう一度') && s.log[1].startsWith('レベルもどし薬で力を戻せる'));
 }
 
 // 3. 精算が先に決まっているとき（負けた・撤退・クリア）：それを使い、2 回めはしない

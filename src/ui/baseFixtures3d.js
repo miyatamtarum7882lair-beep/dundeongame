@@ -403,38 +403,6 @@ function drawWebAltar(g, G, f, T, time) {
   for (let i = 0; i < 8; i += 2) { const a = (i / 8) * TAU + 0.4; heart(g, P(Math.cos(a) * 19, Math.sin(a) * 19), 2.4, '#ffd6ec'); }
 }
 
-/** 鍛錬の柱：先の細いオベリスク。手前の面に「我」「守」が光り、まわりをハートがめぐる */
-function drawTrainPillar(g, G, f, T, time) {
-  const cx = f.x * T + T / 2, cy = f.y * T + T / 2;
-  footShadow(g, G, cx, cy + 4, 26, 12);
-  const H0 = 8, H1 = 104;
-  const orbit = (front) => {
-    for (let i = 0; i < 5; i++) {
-      const a = time * 0.9 + (i / 5) * TAU;
-      if ((Math.sin(a) > 0) !== front) continue;
-      const p = G(cx + Math.cos(a) * 26, cy + Math.sin(a) * 18, 56 + 8 * Math.sin(a * 2 + time));
-      heart(g, p, 4, i % 2 ? PINK : '#c9a0ff');
-    }
-  };
-  orbit(false);
-  boxRim(g, G, cx - 18, cy - 14, cx + 18, cy + 14, 0, H0, STONE.top, STONE.front, STONE.side, STONE.light);
-  // 先の細い四角柱（手前・カメラ側の横）
-  const b = 13, t = 8;
-  const camX = G.camX0 ?? 0;
-  const F = [G(cx - b, cy + b * 0.7, H0), G(cx + b, cy + b * 0.7, H0), G(cx + t, cy + t * 0.7, H1), G(cx - t, cy + t * 0.7, H1)];
-  if (camX < cx - b) poly(g, [G(cx - b, cy - b * 0.7, H0), G(cx - b, cy + b * 0.7, H0), G(cx - t, cy + t * 0.7, H1), G(cx - t, cy - t * 0.7, H1)], '#2a1840');
-  if (camX > cx + b) poly(g, [G(cx + b, cy - b * 0.7, H0), G(cx + b, cy + b * 0.7, H0), G(cx + t, cy + t * 0.7, H1), G(cx + t, cy - t * 0.7, H1)], '#2a1840');
-  poly(g, F, '#3a2458', '#c9a0ff', Math.max(1, 1.2 * F[0].s));
-  const tip = G(cx, cy, H1 + 14);
-  poly(g, [F[3], F[2], tip], '#c9a0ff');
-  const glow = 0.55 + 0.45 * Math.sin(time * 1.2);
-  const V = vp(G, cx, cy + 7);
-  airGlow(g, V(0, 56), 30, '201,160,255', 0.25 + 0.2 * glow);
-  label(g, V(0, 74), '我', 12, '#ffffff', `rgba(140,80,220,${(0.4 + 0.4 * glow).toFixed(2)})`);
-  label(g, V(0, 44), '守', 12, '#ffffff', `rgba(140,80,220,${(0.4 + 0.4 * glow).toFixed(2)})`);
-  orbit(true);
-}
-
 // ---------------- 東屋のまわり・桟橋 ----------------
 
 /** オルゴール：白い石の小さな台の上の小箱。ふたの中で、小さな踊り子がまわる。音符がのぼる */
@@ -941,7 +909,7 @@ function mix(a, b, k) {
 /** 立体で描く置き物（この kind は、basePropsView の平たい絵を使わない） */
 const FIXTURES = {
   door: drawGate, weaponRack: drawWeaponRack, supplyBox: drawSupplyBox, mirror: drawMirror, board: drawBoard,
-  upgradeAltar: drawUpgradeAltar, webAltar: drawWebAltar, trainPillar: drawTrainPillar, musicBox: drawMusicBox, exitPath: drawExitPath,
+  upgradeAltar: drawUpgradeAltar, webAltar: drawWebAltar, musicBox: drawMusicBox, exitPath: drawExitPath,
   levelPotion: drawLevelPotion, memoryCrystal: drawMemoryCrystal, techBasin: drawTechBasin, bookshelf: drawBookshelf, memento: (g, G, f, T, time) => drawStation(g, G, { ...f, lost: true }, T, time),
   allyNook: drawAllyNook, debugSign: drawDebugSign, debugArmory: drawDebugArmory, debuffWipe: drawDebuffWipe
 };

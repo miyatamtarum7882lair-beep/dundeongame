@@ -2,7 +2,7 @@
 // 2026-11-29：小さくする魔女の、小さいときのこぼれ拘束（とても強い）・遠距離攻撃の挟み撃ち（両耳キス・前後から）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { GIRL_KITS } from '../src/battle/girls/index.js';
 import { isSpillBind } from '../src/data/spillSkills.js';
@@ -12,7 +12,7 @@ import { SHOTS } from '../src/data/girlShots.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'district';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);

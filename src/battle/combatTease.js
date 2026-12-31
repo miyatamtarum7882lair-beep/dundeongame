@@ -428,7 +428,7 @@ export const teaseMethods = {
 
   // ---------- 目的を忘れさせる（combatEnemy.onStageEndBody から） ----------
   forgetHit(e) {
-    if (!FORGET.girls.includes(e?.speciesId) || this.defeated || this.exp.arena || !(Math.random() < FORGET.chance)) return false;
+    if (this.exp.map?.dreamMap || !FORGET.girls.includes(e?.speciesId) || this.defeated || this.exp.arena || !(Math.random() < FORGET.chance)) return false;
     const ex = this.exp;
     const m = ex.map;
     const hero = ex.hero;

@@ -1,12 +1,14 @@
 // File: src/app/runFlow.js
 // 冒険の流れ（2026-12-27。src/main.js から切り出し）：タイトル・敗北の回想と夢・撤退・ステージクリア・片付け
+import { heroWebNotice } from '../ui/heroWebNotice.js';
 import { CORRUPTION } from '../data/corruption.js';
-import { scheduleSave, saveNow } from '../core/storage.js';
+import { scheduleSave, saveNow, hasSavedGame } from '../core/storage.js';
 import { inUnfinishedRun, readKeep } from '../core/runKeep.js';
 import { castleLevelOf } from '../data/brothelFloors.js';
-import { stageOf, gateAfterClear, FINAL_STAGE_ID } from '../data/stages.js';
+import { stageOf, gateAfterClear, gateAfterDefeat, FINAL_STAGE_ID } from '../data/stages.js';
 import { openStageClearView } from '../ui/stageClearView.js';
 import { B } from '../data/balance.js';
+import { openRestart } from '../ui/restartView.js';
 import { openTitleScreen } from '../ui/titleScreen.js';
 import { isApp, quitGame } from '../core/shell.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
@@ -30,7 +32,7 @@ import { endDefeatSkip } from './holdButtons.js';
 export function refreshCorruption() {
   if (crest.refresh()) {
     floatLog.pushKind('corruptionUp', { name: CORRUPTION.names[crest.state.level] });
-    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……守りはもう無くて、吸われる経験値も、絶頂で減る HP も、いちばん多い', color: 'pink', mark: '♥', importance: 'major' });
+    if (crest.state.level >= CORRUPTION.max) floatLog.push({ text: '堕ちきった……守りはもう無くて、吸われる経験値がいちばん多い', color: 'pink', mark: '♥', importance: 'major' });
     audio.playSE('conditionPermanent');
   }
   bgm.setMood(crest.state.mood);
@@ -46,11 +48,13 @@ recapView.onClose = () => {
 combat.on('defeatRecap', (info) => {
   if (!exploration.arena && combat.defeated) app.runEndTitle = 'ゲームオーバー';
   // 敗北のあとは、回想 → 夢 → 拠点（模擬戦の敗北は除く）
-  if (!exploration.arena && combat.defeated) pendingAfterDefeat = { raceId: combat.defeated.raceId };
+  if (!exploration.arena && combat.defeated?.raceId) pendingAfterDefeat = { raceId: combat.defeated.raceId };
   if (!exploration.arena && combat.defeated) app.pendingConsole = true;   // 拠点で、仲間が心配して慰めてくれる（2026-12-03）
   clock.pause('recap');
   endDefeatSkip();   // 回想が出たら、早回しと消音をやめる
-  recapView.show(info);
+  const gate = !exploration.arena && combat.defeated ? gateAfterDefeat(save.persistent) : null;
+  if (gate?.opened) floatLog.push({ text: '淫魔城の門が開いた！', color: 'gold', mark: '★', importance: 'major' });
+  recapView.show({ ...info, gate });
   if (!exploration.arena) audio.playSE('musicBox');   // 2026-12-11：回想が開く（ゆっくり下りるオルゴール）
   refreshCorruption();
 });
@@ -104,10 +108,10 @@ exploration.on('dungeonClear', (info) => {
     { label: '果てた回数', value: `${info.climaxes} 回` },
     { label: '持ち帰った所持金', value: `${info.gold.toLocaleString()} G` },
     { label: '雪辱ポイント', value: `+${info.rp}` },
-    ...(gate ? [{ label: `${stageOf(FINAL_STAGE_ID).name}の門`, value: gate.pips }] : [])
+    ...(gate ? [{ label: '淫魔城の門', value: gate.lines.join('\n') }] : [])
   ];
   openStageClearView({
-    name: st.name, head: st.final ? '最終ステージ' : null, rows, unlock: gate?.opened ? `${stageOf(FINAL_STAGE_ID).name}の門が開いた！` : null,
+    name: st.name, head: st.final ? '最終ステージ' : null, rows, unlock: info.ending ?? (gate?.opened ? `${stageOf(FINAL_STAGE_ID).name}の門が開いた！` : null),
     fontFamily: B.ui.fontFamily, autoSec: 14,
     playSe: (id, o) => audio.playSE(id, o),
     onDone: () => {
@@ -145,14 +149,16 @@ export function showTitleScreen() {
   clock.pause('title');
   bgm.setTitle(true);   // 2026-12-15：タイトルの曲
   const kept = readKeep(save);
+  const existing = !!kept || hasSavedGame();
   const T = openTitleScreen({
     B, save,
     title: 'ダンジョンゲーム',
-    subtitle: '甘い誘惑の待つダンジョンへ',
+    subtitle: '魔王を倒した勇者は、サキュバスの夢に囚われた',
     buttons: [
       ...(kept
         ? [['続きから', () => { if (!resumeStage()) startFromCamp(); }, true, `${keptPlace(kept)}の始めから`], ['拠点から始める', startFromCamp, false, '途中の冒険は、撤退になります']]
-        : [['冒険を始める', startFromCamp, true]]),
+        : [[existing ? '続きから' : '冒険を始める', startFromCamp, true]]),
+      ...(existing ? [['はじめから', (titleRoot) => openRestart({ save, B, titleRoot, onStart: showBaseCamp })]] : []),
       ['設定', () => openMenu('settings')],
       ...(isApp() ? [['ゲームを終了', () => { saveNow(save); quitGame(); }]] : [])   // 2026-12-09：マウスだけでも終われるように（アプリのときだけ）
     ]
@@ -189,6 +195,9 @@ export function clearRecapFx() {
   webToast.clear();
   densityFeed.clear(); app.feedLead = null;
   heroWebHud.clearOuts();
+  heroWebNotice.card = null;
+  audio.setNodeMuffle(0);
+  clock.slowFor(0, 1);
   sensual.clear();
   girlGrowth.clear();
   hudBarFx.reset();

@@ -102,7 +102,7 @@ export const kissMarkMech = {
       for (const m of st.marks.filter((x) => x.which === 'web')) {
         if (turn - m.webAt < (C.nodeEvery ?? 4)) continue;
         m.webAt = turn;
-        if (!ownedHeroNodes(this.p).length) continue;
+        if (!ownedHeroNodes(this.p, this.save.currentRun).length) continue;
         if (this.absorbHeroNode?.(e, { talk: 0 })) took.push(m.id);
       }
       hud(this, KEY, 'suck', { ids: st.marks.map((m) => m.id), nodeIds: took, lost: res.lost ?? 0 });

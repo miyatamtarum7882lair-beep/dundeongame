@@ -6,7 +6,7 @@ import { drawSlimeSpill, markGooLite, drawGoo } from './goo.js';
  * 踏みこぼし（2026-11-23。combatSpill.js）：床に落ちた、こぼれ経験値（ピンクのしずく）・こぼれた加護（青いかけら）。
  *   ふわふわ揺れて光る。見えたことのあるマスだけ
  */
-export const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', rp: '184,245,216', mpMax: '201,160,255', guard: '255,179,138', resist: '214,220,239', npc: '159,227,255' };
+export const SPILL_RGB = { exp: '255,122,184', skill: '255,211,107', node: '127,216,255', rare: '127,240,255', mana: '160,116,255', resist: '214,220,239', npc: '159,227,255' };
 export function drawSpills(g, exp, T, time, part = 'all', view = null) {
   // 黒い粘液の子の沼（2026-11-29）：黒紫の、ぬらっとした水面。泡がぷくっと上がる
   for (const m of exp.gooSwamp ?? []) {

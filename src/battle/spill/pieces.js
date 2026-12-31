@@ -3,14 +3,12 @@
 import { isSpillSkill } from '../../data/spillSkills.js';
 import { isIndirect } from '../../data/indirectSkills.js';
 import { webSpillSkills, webSpillAdd, treeLap, lapsDone } from '../skillTree.js';
-import { S, flag, ownedHeroNodes, ALL_STAT_KINDS, SPILL_LOOK } from './common.js';
+import { S, flag, heroNodePick, ALL_STAT_KINDS, SPILL_LOOK } from './common.js';
 import { RUN_SKILLS_BY_ID } from '../../data/runSkills.js';
 import { RARE_SKILLS } from '../../data/rareSkills.js';
-import { rareOwned } from '../rareSkill.js';
 import { heroSpillLocked } from '../heroUps.js';
-import { trainLv, TRAIN_PARTS, setTrainLv } from '../heroTrain.js';
 import { ATTRS } from '../../data/enemies.js';
-import { heroNodeDef, heroWebView, heroNodeColor } from '../heroWeb.js';
+import { heroNodeDef, heroWebView, heroNodeColor, loseHeroNode, heroStars } from '../heroWeb.js';
 import { tentacleOf } from '../../data/tentacles.js';
 import { charmAttrsOf } from '../../data/charmAttrs.js';
 import { pick } from '../../core/util.js';
@@ -92,71 +90,31 @@ export const spillPieceMethods = {
   },
 
   /**
-   * スキルかノードがひとつこぼれる（その階で perFloor まで）。どちらを持っているかで選ぶ（両方なら、くじ）
+   * ウェブを 1 つこぼす。星、外周、芯の順で、同じ輪の中だけくじを引く。
    * @returns {object|null} 床に落ちたもの
    */
-  //   force：その階の上限（perFloor）を越えても、こぼす（こぼれ連鎖の大技・こぼれ拘束）。nodeOnly：スキルウェブのノードだけ
-  spillPiece(e, t, { force = false, nodeOnly = false } = {}) {
+  spillPiece(e, t, { force = false } = {}) {
     const C = S(this).web;
     const run = this.save.currentRun;
     const key = this.floorKey();
     if (!t) return null;
     if (run.spillWebFloor?.key !== key) run.spillWebFloor = { key, n: 0 };
     if (!force && run.spillWebFloor.n >= C.perFloor + (flag(this, 'blessing') ? 1 : 0)) return null;
-    if (nodeOnly) {
-      const ns = ownedHeroNodes(this.p);
-      if (!ns.length) return null;
-      const s = this.spillNode(ns[Math.floor(Math.random() * ns.length)], t);
-      run.spillWebFloor.n += 1;
-      this.spillFlowFx(this.body(this.exp.hero), t, s.kind, 0.35);
-      return s;
-    }
-    const skills = Object.entries(run.runSkills ?? {}).filter(([id, lv]) => lv > (RUN_SKILLS_BY_ID[id]?.weapon ? 1 : 0)).map(([id]) => id).filter((id) => RUN_SKILLS_BY_ID[id]?.active);   // レリックの技能はこぼれない   // 武器技は Lv1 より下がらない
-    const nodes = ownedHeroNodes(this.p);
-    const rares = Object.keys(RARE_SKILLS).filter((id) => rareOwned(this.p, id));   // 2026-11-29：開いたレアスキルも、まれにこぼれる
-    const pickSkill = skills.length && (!nodes.length || Math.random() < C.skillShare);
-    let s = null;
-    if (rares.length && Math.random() < (C.rareShare ?? 0)) s = this.spillRare(rares[Math.floor(Math.random() * rares.length)], t);
-    else if (pickSkill) s = this.spillSkill(skills[Math.floor(Math.random() * skills.length)], t);
-    else if (nodes.length) s = this.spillNode(nodes[Math.floor(Math.random() * nodes.length)], t);
+    // 強制のこぼれも含めて同じ順番。床での種類と、拾い戻す処理は技能とレアで分ける。
+    const id = heroNodePick(this.p, run);
+    if (!id) return null;
+    const s = id.startsWith('s:') ? this.spillSkill(id.slice(2), t)
+      : id.startsWith('r:') ? this.spillRare(id.slice(2), t) : this.spillNode(id, t);
     if (!s) return null;
     run.spillWebFloor.n += 1;
     this.spillFlowFx(this.body(this.exp.hero), t, s.kind, 0.35);
     return s;
   },
 
-  /**
-   * 能力がこぼれる（2026-11-29。spillFrom から。balance.girls.soleImp.spill.stat[kind]）：
-   *   rp：雪辱ポイント／mpMax：鍛えた我慢の最大値（段）／guard：鍛えた部位への抵抗（段。持っている部位から 1 つ）
-   *   経験値がこぼれた回の chance（とどめのドレインのまき散らしは quietChance）で、いまの量の rate（最低 min）が、ひとかたまりで床に落ちる。
-   *   1 つの階で perFloor 回まで（種類ごと）。踏めば拾い戻せる。女の子に拾われると、なくなる（その子が育つ）。拾われなければ、階を移ると戻る。
-   *   勇者のウェブ「こぼれぬ器」があれば、こぼれない
-   */
+  // 魔力の粒だけは、その冒険の残量から落ちる。
   spillStatTry(kind, quiet = false, near = false) {
-    const R = S(this).stat?.[kind];
-    const p = this.p;
-    if (!R || heroSpillLocked(this.save)) return null;
-    // いまの量（無ければ、こぼれない）
-    let attr = null;
-    let have = 0;
-    if (kind === 'rp') have = p.rp ?? 0;
-    else if (kind === 'mpMax') have = trainLv(p, 'maxMp');
-    else {
-      const parts = TRAIN_PARTS.filter((a) => trainLv(p, `guard.${a}`) > 0);
-      if (!parts.length) return null;
-      attr = parts[Math.floor(Math.random() * parts.length)];
-      have = trainLv(p, `guard.${attr}`);
-    }
-    if (have <= 0) return null;
-    const run = this.save.currentRun;
-    const key = this.floorKey();
-    if (run.spillStatFloor?.key !== key) run.spillStatFloor = { key, n: {} };
-    if ((run.spillStatFloor.n[kind] ?? 0) >= R.perFloor) return null;
-    if (Math.random() >= (quiet ? R.quietChance ?? R.chance : R.chance)) return null;
-    const amt = Math.min(have, Math.max(R.min, Math.round(have * R.rate)));
-    const s = this.spillStatDrop(kind, attr, amt, { quiet, near });
-    if (s) run.spillStatFloor.n[kind] = (run.spillStatFloor.n[kind] ?? 0) + 1;
-    return s;
+    if (kind !== 'mana' || (!this.bound && !this.spillSkillNow) || heroSpillLocked(this.save)) return null;
+    return this.spillMana(near);
   },
 
   /**
@@ -166,6 +124,8 @@ export const spillPieceMethods = {
   spillStatDrop(kind, attr, amt, { quiet = false, near = false } = {}) {
     const p = this.p;
     if (!(amt > 0)) return null;
+    if (kind === 'mana') return this.spillMana(near);
+    if (kind !== 'resist') return null;
     const t = this.spillTiles(1, near)[0];
     if (!t) return null;
     this.spillStatTake(kind, attr, amt);
@@ -177,7 +137,7 @@ export const spillPieceMethods = {
     this.spillFlowFx(this.body(this.exp.hero), t, kind, 0.3);
     const hero = this.exp.hero;
     const hb = this.body(hero);
-    const tail = kind === 'rp' ? '悔しさまで、こぼれた' : kind === 'mpMax' ? 'こらえる力まで、こぼれた' : kind === 'resist' ? '耐える力まで、こぼれた' : '守りまで、こぼれた';
+    const tail = '耐える力まで、こぼれた';
     // 2026-12-02：量はアイコンつきのポップアップ（右）で出すので、ここは一言だけ・主人公の左に（同じ所に出て、ポップアップを隠していた）
     this.fx({ type: 'callout', delay: 0.45 + 0.25 * ALL_STAT_KINDS.indexOf(kind), x: hb.x - 150, y: this.head(hero).y - 40 - 34 * ALL_STAT_KINDS.indexOf(kind), text: tail, color: SPILL_LOOK[kind].color, size: quiet ? 15 : 17, wobble: 0.06, life: 2.0 });
     this.emit('se', { id: 'spillNode', delay: 0.3, gain: 0.8 });
@@ -186,48 +146,32 @@ export const spillPieceMethods = {
     return s;
   },
 
-  /** こぼれた能力の名前（「雪辱ポイント -60」「我慢の最大値 -120」「口への抵抗 -6%」） */
   spillStatName(kind, attr, amt) {
-    const T = this.B.heroTrain ?? {};
-    if (kind === 'rp') return `雪辱ポイント -${amt}`;
-    if (kind === 'mpMax') return `我慢の最大値 -${amt * (T.maxMp?.per ?? 1)}`;
-    if (kind === 'resist') return `${ATTRS[attr]?.label ?? attr}の耐性 -${amt}`;
-    return `${ATTRS[attr]?.label ?? attr}への抵抗 -${amt * (T.guard?.per ?? 1)}%`;
+    if (kind === 'mana') return `魔力 -${amt}`;
+    return `${ATTRS[attr]?.label ?? attr}の耐性 -${amt}`;
   },
 
-  /** 能力を、こぼした分だけ減らす（mpMax は、いまの我慢の最大値にもすぐ効く） */
   spillStatTake(kind, attr, amt) {
     const p = this.p;
-    const T = this.B.heroTrain ?? {};
-    if (kind === 'rp') { p.rp = Math.max(0, (p.rp ?? 0) - amt); this.lossPopup?.('rp', amt); }
-    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') - amt); this.eco?.applyBaseStats?.(); this.lossPopup?.('maxMp', amt * (T.maxMp?.per ?? 1)); }
-    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr }); }
-    else { setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) - amt); this.lossPopup?.('guard', amt * (T.guard?.per ?? 1), { attr }); }
+    if (kind === 'mana') return this.loseMana(amt);
+    if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.max(this.B.resist?.floor ?? -100, (p.resistances[attr] ?? 0) - amt); this.lossPopup?.('resist', amt, { attr }); }
   },
 
   /** こぼれた能力が、主人公に戻る（拾い戻した・階を移った） */
   spillStatGive(kind, attr, amt) {
     const p = this.p;
-    if (kind === 'rp') p.rp = (p.rp ?? 0) + amt;
-    else if (kind === 'mpMax') { setTrainLv(p, 'maxMp', trainLv(p, 'maxMp') + amt); this.eco?.applyBaseStats?.(); }
-    else if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.min(this.B.resist?.cap ?? 100, (p.resistances[attr] ?? 0) + amt); }
-    else setTrainLv(p, `guard.${attr}`, trainLv(p, `guard.${attr}`) + amt);
+    if (kind === 'mana') return this.restoreMana(amt);
+    if (kind === 'resist') { p.resistances ??= {}; p.resistances[attr] = Math.min(this.B.resist?.cap ?? 100, (p.resistances[attr] ?? 0) + amt); }
   },
 
   /** スキルが 1 段こぼれる（1 段なら、なくなる） */
   spillSkill(id, t) {
-    const run = this.save.currentRun;
-    const lv = run.runSkills[id];
-    if (lv <= 1) {
-      delete run.runSkills[id];
-      run.skillSlots = (run.skillSlots ?? []).filter((x) => x !== id);
-    } else run.runSkills[id] = lv - 1;
+    if (!this.closeHeroNode('s:' + id)) return null;
     const name = RUN_SKILLS_BY_ID[id]?.name ?? id;
     const s = { x: t.x, y: t.y, kind: 'skill', id, name, born: this.exp.turnCount, seed: Math.random() * 10 };
     this.spills().push(s);
-    (run.spillPending ??= []).push({ kind: 'skill', id });
     this.spillPieceFx('skill', `スキル「${name}」がこぼれた！`);
-    this.emit('log', 'girlNote', { text: `踏みこぼし：スキル「${name}」がこぼれた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
+    this.emit('log', 'girlNote', { text: `「${name}」がこぼれた。踏むと取り戻せる` });
     return s;
   },
 
@@ -238,24 +182,32 @@ export const spillPieceMethods = {
    */
   closeHeroNode(id, o = {}) {
     const p = this.p;
-    const def = heroNodeDef(id);
-    if (!def?.ups) return null;
-    const before = heroWebView(p);
-    const prev = {};
-    p.baseUpgrades ??= {};
-    for (const [up, lv] of Object.entries(def.ups)) {
-      prev[up] = p.baseUpgrades[up] ?? 0;
-      const next = Math.min(prev[up], lv - 1);
-      p.baseUpgrades[up] = next;
-      if (up === 'maxMp') { this.hs.maxMp = Math.max(1, this.hs.maxMp - (prev[up] - next) * this.B.baseUpgradeValues.maxMp); this.hs.mp = Math.min(this.hs.mp, this.hs.maxMp); this.lossPopup?.('maxMp', (prev[up] - next) * this.B.baseUpgradeValues.maxMp, { delay: 0.5 }); }
+    const run = this.save.currentRun;
+    const before = o.batch ? null : heroWebView(p, { run });
+    let prev;
+    if (id.startsWith('s:')) {
+      if (!heroStars(run).includes(id)) return null;
+      const key = id.slice(2);
+      if (--run.runSkills[key] <= 0) {
+        delete run.runSkills[key];
+        run.skillSlots = (run.skillSlots ?? []).filter((x) => x !== key);
+      }
+      prev = { id, skill: key };
+    } else {
+      prev = loseHeroNode(p, id, o.mode ?? 'spill', o.by);
+      if (!prev) return null;
+      if (!o.batch) this.eco.syncCapacity(prev.keys ?? [], 0.5);
     }
-    this.heroWebLoss([id], before, o.mode ?? 'spill', o.by ?? null);
+    if (!o.batch) this.heroWebLoss(prev.ids ?? [id], before, o.mode ?? 'spill', o.by ?? null);
     return prev;
   },
 
   /** 自分のウェブが無くなった：左の演出へ（by：その子。色と名前。force：回想の中でも見せる＝技の回想 battle/fxLab.js。2026-12-18） */
   heroWebLoss(ids, before, mode, by = null, { force = false } = {}) {
     if (this.save.sandboxBackup && !force) return;
+    if (mode === 'taken') for (const id of ids) {
+      if (this.p.heroWebLost?.[id]) this.p.heroWebLost[id] = { mode, by: by?.name, speciesId: by?.speciesId };
+    }
     const names = ids.map((id) => heroNodeDef(id)?.name ?? (id.startsWith('r:') ? RARE_SKILLS[id.slice(2)]?.name : null)).filter(Boolean);
     // 2026-12-13：搾る部位：吸った子のチャームポイント（しっぽの子は口）。こぼれた（相手のいない）ときは、拘束している子（正面 → 後ろ → 横）・シーンの主役
     const lead = by ? null : this.squeezeLead?.();
@@ -268,31 +220,26 @@ export const spillPieceMethods = {
   spillNode(id, t) {
     const def = heroNodeDef(id);
     const prev = this.closeHeroNode(id);
+    if (!prev) return null;
     const s = { x: t.x, y: t.y, kind: 'node', id, name: def.name, color: heroNodeColor(id), prev, born: this.exp.turnCount, seed: Math.random() * 10 };   // color：ノードの色分け（2026-12-16）
     this.spills().push(s);
-    (this.p.spillNodePending ??= []).push({ id, prev });
+    if (!this.nodeSpillBatch?.armed) this.emit('se', { id: 'spillNode', delay: 0.3, gain: 1.1 });
     this.spillNodeBatchFx(def.name);   // 2026-12-13：同じときにこぼれた分は、知らせを 1 つに
     this.spillNodeFlightFx(t);
     return s;
   },
 
-  /**
-   * レアスキルがこぼれる（2026-11-29）：勇者のウェブのレアスキルが閉じて、床に落ちる。
-   *   踏めば拾い戻せる。女の子に拾われると、もう戻らない（ウェブで開き直す）。その子のスキルウェブが 1 周分進む。拾われなければ、階を移ると戻る
+  /** レアスキルもウェブの一部。拾うまで金の宝箱からも外す。
    */
   spillRare(id, t) {
-    const p = this.p;
     const def = RARE_SKILLS[id];
-    const wasEquipped = p.rareEquip === id;
-    const before = heroWebView(p);
-    p.rareSkills[id] = false;
-    this.heroWebLoss([`r:${id}`], before, 'spill');
-    if (wasEquipped) p.rareEquip = null;
+    const prev = this.closeHeroNode('r:' + id);
+    if (!prev) return null;
+    const wasEquipped = prev.equipped;
     const s = { x: t.x, y: t.y, kind: 'rare', id, name: def.name, equipped: wasEquipped, born: this.exp.turnCount, seed: Math.random() * 10 };
     this.spills().push(s);
-    (p.spillRarePending ??= []).push({ id, equipped: wasEquipped });
     this.spillRareFx(t, def.name);
-    this.emit('log', 'girlNote', { text: `レアスキル「${def.name}」がこぼれた！（踏めば拾い戻せる。女の子に拾われると、もう戻らない。拾った子のウェブが 1 周分進む。拾われなければ、階を移ると戻る）` });
+    this.emit('log', 'girlNote', { text: `「${def.name}」がこぼれた。踏むと取り戻せる` });
     return s;
   },
 
@@ -332,8 +279,6 @@ export const spillPieceMethods = {
     this.fx({ type: 'burst', delay: 0.6, x: to.x, y: to.y - 10, shapes: ['star', 'heart', 'dot'], colors: RAINBOW, count: 46, speed: [80, 300], size: [4, 11], life: 1.3, gravity: -40, glow: true });
     this.fx({ type: 'tileMark', delay: 0.6, x: to.x, y: to.y + 4, size: T * 1.4, color: '#7ff0ff', alpha: 1, life: 3.5 });
     this.fx({ type: 'callout', delay: 0.4, x: hb.x, y: this.head(hero).y - 170, text: `◆ レアスキル「${name}」がこぼれた！ ◆`, color: '#7ff0ff', size: 32, wobble: 0.12, life: 3.0 });
-    this.fx({ type: 'callout', delay: 1.1, x: hb.x, y: this.head(hero).y - 132, text: '女の子に拾われたら、もう戻らない……', color: '#ffd6ec', size: 18, life: 2.6 });
-    this.fx({ type: 'shake', delay: 0.4, power: 1.6 });
     this.emit('se', { id: 'spillNode', delay: 0.3, gain: 1.3 });
     this.emit('se', { id: 'ultimateCharge', delay: 0.5, gain: 0.8 });
   },
@@ -357,7 +302,7 @@ export const spillPieceMethods = {
     this.fx({ type: 'shake', power: 1.4 });
     this.emit('se', { id: 'ultimateBoom', gain: 0.9 });
     this.speak(u, pick(['これ、すっごく大事なものだったんでしょ？ ……もう、わたしのだよ♡', 'こんなにきれいなの、こぼしちゃうんだ……返さないよ', '飲みこんじゃった。あなたの切り札、わたしが使ってあげる']));
-    this.emit('log', 'girlNote', { text: `${u.name}が、こぼれたレアスキル「${s.name}」を拾った（もう戻らない。勇者のウェブで開き直す）。${u.name}のウェブが 1 周分進んだ` });
+    this.emit('log', 'girlNote', { text: `${u.name}が「${s.name}」を拾い、ウェブが 1 周分進んだ` });
   },
 
   /** スキル・ノードがこぼれた：大きく知らせる（画面のふち・文字・その種類の音） */
@@ -371,9 +316,7 @@ export const spillPieceMethods = {
       const names = b.names.splice(0);
       b.armed = false;
       if (!names.length) return;
-      const list = names.map((nm) => `「${nm}」`).join('');
-      this.emit('log', 'girlNote', { text: `踏みこぼし：勇者のウェブのノード${list}${names.length > 1 ? `（${names.length} つ）` : ''}がこぼれて、閉じた（踏めば拾い戻せる。女の子に拾われると、なくなる。拾われなければ、階を移ると戻る）` });
-      this.spillPieceFx('node', names.length > 1 ? `勇者のウェブのノードが ${names.length} つ、こぼれた！` : `ノード「${names[0]}」がこぼれた！`);
+      this.emit('log', 'girlNote', { text: `${names.slice(0, 3).join('・')}${names.length > 3 ? ` ほか ${names.length - 3} 個` : ''}がこぼれた。踏むと取り戻せる` });
     });
   },
 
@@ -382,7 +325,6 @@ export const spillPieceMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'wash', delay: 0.3, color: L.color, alpha: 0.3, mode: 'edge', life: 1.4, inSec: 0.05 });
-    this.fx({ type: 'flash', delay: 0.3, color: '#ffffff', alpha: 0.25, life: 0.25 });
     this.fx({ type: 'callout', delay: 0.35, x: hb.x, y: this.head(hero).y - 120, text, color: L.color, size: 20, wobble: 0.08, life: 2.2 });   // 2026-12-13：小さく・揺らさない
     this.emit('se', { id: kind === 'skill' ? 'spillSkill' : 'spillNode', delay: 0.3, gain: 1.1 });
   },

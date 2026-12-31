@@ -24,8 +24,8 @@ import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
   assert.deepEqual(run.skillSlots, []);
   assert.equal(run.relics.filter((r) => r.id === 'attackCap').length, 2, '常に効く技能は、レリックの一覧にも');
   assert.ok(run.relics.some((r) => r.id === 'warmRing') && run.relicBag.length === 0, '持ち物の装飾品は、レリックに');
-  assert.equal(run.runSkills.thrust, 1, '冒険の途中なら、武器技を持たせる');
-  assert.equal(run.runSkills.sweep, 1);
+  assert.equal(run.runSkills.thrust, 3, '冒険の途中なら、武器技を持たせる');
+  assert.equal(run.runSkills.sweep, 3);
   assert.equal(save.persistent.rareEquip, 'rareBlade', '冒険の途中なら、レアスキルはそのまま');
   fitReworkedRun(save);
   assert.equal(run.relics.filter((r) => r.id === 'attackCap').length, 2, '何度呼んでも同じ');
@@ -60,7 +60,7 @@ import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
   assert.ok(d.some((x) => x.label === '押し返す' && x.unlock && x.after === '1マス'), '旋風斬り Lv3：押し返すが付く');
   assert.ok(d.some((x) => x.label === '威力'));
   const h = skillLevelDiff(B, 'heal', 1, 2);
-  assert.ok(h.some((x) => x.label === '回復') && h.some((x) => x.label === 'クールダウン'));
+  assert.ok(h.some((x) => x.label === '回復') && h.some((x) => x.label === '消費魔力'));
 }
 
 // ---- 候補：汎用スキルを必ず 1 つ ----
@@ -78,6 +78,7 @@ import { skillLevelDiff, RUN_SKILLS_BY_ID } from '../src/data/runSkills.js';
 // ---- 武器技は、使うほどレベルが上がる ----
 {
   const save = createDefaultSave();
+  save.persistent.baseUpgrades = {};
   const exp = new Exploration(B, save);
   exp.startFloor(1);
   const c = exp.combat;
@@ -122,7 +123,7 @@ console.log('rework fixes: ok');
 {
   const { migrate } = await import('../src/core/storage.js');
   const { SAVE_VERSION } = await import('../src/data/saveSchema.js');
-  assert.equal(SAVE_VERSION, 17);
+  assert.equal(SAVE_VERSION, 22);
   const old = createDefaultSave();
   old.version = 15;
   old.persistent.consumables = { manaVial: 1, charmAmulet: 2 };
@@ -133,7 +134,7 @@ console.log('rework fixes: ok');
   now.persistent.consumables = { manaVial: 1 };
   assert.equal(migrate(structuredClone(now)).version, SAVE_VERSION, '今の版はそのまま');
 }
-console.log('save version 16: ok');
+console.log('save migration: ok');
 
 // ---- 結界：今の子は使っていないが、次のステージの子が使う予定（2026-11-27）。置ける・ぶつかると削れる ----
 {

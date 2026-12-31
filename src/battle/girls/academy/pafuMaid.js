@@ -105,7 +105,7 @@ export const pafuMech = {
       this.addDensity(C.pafuDensity ?? 3, { noMpCut: true });
       rubMp(this, C.pafuMp ?? 1);   // ぱふっ、のたびに、我慢も少し減る（2026-12-23）
       let node = false;
-      if (st.n % Math.max(1, C.nodeEvery ?? 6) === 0 && st.melt < (C.nodeMax ?? 3) && ownedHeroNodes(this.p).length > st.melt) { st.melt += 1; node = true; }
+      if (st.n % Math.max(1, C.nodeEvery ?? 6) === 0 && st.melt < (C.nodeMax ?? 3) && ownedHeroNodes(this.p, this.save.currentRun).length > st.melt) { st.melt += 1; node = true; }
       hud(this, KEY, 'pafu', { color: st.color, which: w, n: st.n, melt: st.melt, node, mul: mulOf(this, st), speed: speedOf(st), left: st.left });
       this.emit('se', { id: 'pafu', gain: 0.9 });
       this.emit('se', { id: 'softSink', delay: 0.08, gain: 0.7 });

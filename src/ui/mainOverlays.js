@@ -115,21 +115,25 @@ export function createMainOverlays({ B, combat, exploration, clock, save, battle
         const s = STAGES_BY_ID[u.prop.stageId];
         const open = s && stageUnlocked(save.persistent, s.id) && !s.planned;
         name = u.prop.retry ? `↻ もう一度　${s?.name ?? ''}` : s?.name ?? '';
-        if (!open && s?.final) why = finalGate(save.persistent).why;
+        if (!open && s?.final && isFacing) {
+          const [clear, losses] = finalGate(save.persistent).lines;
+          name += '　' + clear;
+          why = losses;
+        }
         color = open ? s.color : '#c9bcd8';   // 閉じた門：うすい灰紫（2026-12-28：明るい雲の上でも読めるように、少し明るく）
       } else if (u.prop?.kind === 'allyNook') {   // エロ味方の家具（2026-12-11）
         color = LEWD_ALLIES[u.prop.id]?.color ?? color;
       } else if (u.prop?.kind === 'memento') {
         color = '#c9a6ff';
-      } else if (!haven && u.prop?.kind === 'levelPotion' && ((save.persistent.heroPowerDrained ?? 0) > 0 || Number.isFinite(save.persistent.heroReturnLevel))) {
-        name = (save.persistent.heroPowerDrained ?? 0) > 0 ? `${u.name}（吸われた力 ${save.persistent.heroPowerDrained} 段）` : `${u.name}（吸われたまま Lv${save.persistent.heroReturnLevel}）`;
+      } else if (!haven && u.prop?.kind === 'levelPotion' && Number.isFinite(save.persistent.heroReturnLevel)) {
+        name = `${u.name}（吸われたまま Lv${save.persistent.heroReturnLevel}）`;
         color = '#ffe066';
       }
       // 2026-12-09：マウスだけでも分かるように「クリック」を先に（E キーでも調べられる）
       const act = (t) => `クリック${keyName('interact') && `／${keyName('interact')}`}：${t}`;
       const hint = !isFacing ? null
         : why ? why
-        : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（稽古で鍛える・同行・見た目）')
+        : u.kind === 'buddy' ? act(LEWD_ALLIES[u.speciesId] ? '話す（連れていく・一枚絵・ウェブ・浸食）' : u.speciesId === 'priest' ? '話す（デバフを清める・レベルを戻す・同行・見た目）' : u.speciesId === 'mage' ? '話す（この夢の Q&A・同行・見た目）' : '話す（同行・見た目）')
         : u.kind === 'statue' ? act(hasCharmSetup(save.persistent, u.speciesId) && !LEWD_ALLIES[u.speciesId] ? '敵図鑑（負けた階・スキルツリー）' : 'キャラ設定（一枚絵・チャームポイント・見た目）')
         : act(BASE_PROPS[u.prop?.kind]?.hint ?? EXTRA_PROPS[u.prop?.kind]?.hint ?? (u.prop?.kind === 'door' ? (u.prop.retry ? 'さっきの夢へ、もう一度' : u.prop.camp ? '門をくぐる' : '扉を開ける') : '調べる'));
       labels.push({ name, color, isFacing, hint: hint && haven ? act(HAVEN_HINTS[u.prop?.kind] ?? '調べる') : hint, notice: haven ? combat.havenNotice(u.prop?.kind) : u.baseNotice ?? null, x: pt.x, y: pt.y, door: u.prop?.kind === 'door',

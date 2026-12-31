@@ -4,6 +4,7 @@
 //   no：そのステージの子（enemies.js の stage）とつなぐ番号。順番ではないので、画面には出さない（呼ぶときは名前で）
 //   ステージごとに、地形の作り（generate.js の layout）・視界・敵の強さ・特別な地面（草むら・花畑）が変わる
 //   planned: まだ作っていないステージ（拠点では「準備中」と出す）
+import { B } from './balance.js';
 import { ENEMIES_BY_ID } from './enemies.js';
 import { weakStageTo } from '../battle/weakness.js';
 import { STAGE_GUESTS } from './stageGuests.js';
@@ -72,22 +73,36 @@ export function stageUnlocked(persistent, id) {
   const s = STAGES_BY_ID[id];
   if (!s || s.planned) return false;
   if (!s.final || persistent?.debugSettings?.allStages) return true;
-  return (persistent?.stageClears?.[id] ?? 0) > 0 || finalGate(persistent).left === 0;   // 1 度抜けた門は、閉じない
+  return (persistent?.stageClears?.[id] ?? 0) > 0 || finalGate(persistent).by !== null;   // 1 度抜けた門は、閉じない
 }
 
-/** 淫魔城の門：抜けた通常ステージの数 n（need まで。total は全部）・要る数 need・あと left・ハートの並び（♥♥♡♡）・閉じているわけ why（開いていれば ''） */
+/** 開いた理由は現在の戦績から毎回求める。負けで開いても、あとから目を覚ませる。 */
 export function finalGate(persistent) {
   const total = NORMAL_STAGES.filter((s) => (persistent?.stageClears?.[s.id] ?? 0) > 0).length;
-  const n = Math.min(FINAL_NEED, total);
-  const left = FINAL_NEED - n;
-  return { n, total, need: FINAL_NEED, left, pips: '♥'.repeat(n) + '♡'.repeat(left), why: left ? `あと ${left} つのステージをクリアすると開く` : '' };
+  const n = Math.min(FINAL_NEED, total), left = FINAL_NEED - n;
+  const defeats = persistent?.stats?.defeatCount ?? 0;
+  const defeatNeed = B.finalGate.defeats, defeatLeft = Math.max(0, defeatNeed - defeats);
+  const by = !left ? 'clear' : !defeatLeft ? 'defeat' : null;
+  const pips = '♥'.repeat(n) + '♡'.repeat(left);
+  const lines = [`クリア ${pips}`, `負け ${Math.min(defeats, defeatNeed)} / ${defeatNeed}`];
+  const why = by ? '' : `あと ${left} つクリア、または ${defeatLeft} 回負けると開く`;
+  return { n, total, need: FINAL_NEED, left, defeats, defeatNeed, defeatLeft, by, pips, lines, why };
 }
 
-/** ステージをはじめて抜けた直後の、淫魔城の門（opened：これで開いた）。前から開いていた・淫魔城を抜けたときは null */
-export function gateAfterClear(persistent, stageId) {
-  const G = finalGate(persistent);
-  if (STAGES_BY_ID[stageId]?.final || (persistent?.stageClears?.[FINAL_STAGE_ID] ?? 0) > 0 || G.total > G.need) return null;
-  return { ...G, opened: G.left === 0 };
+function alreadyOpen(p) {
+  return p?.stageClears?.[FINAL_STAGE_ID] > 0 || p?.debugSettings?.allStages;
+}
+
+export function gateAfterClear(p, stageId) {
+  const G = finalGate(p);
+  if (STAGES_BY_ID[stageId]?.final || alreadyOpen(p) || G.total > G.need || !G.defeatLeft) return null;
+  return { ...G, opened: G.by === 'clear' };
+}
+
+export function gateAfterDefeat(p) {
+  const G = finalGate(p);
+  if (alreadyOpen(p) || !G.left || G.defeats > G.defeatNeed) return null;
+  return { ...G, opened: G.by === 'defeat' };
 }
 
 /** そのステージの地形・敵の設定（balance.dungeon に、stages[id].dungeon を重ねたもの） */

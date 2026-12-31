@@ -9,7 +9,7 @@
 |---|---|---|
 | [../AGENTS.md](../AGENTS.md) | どの AI にも共通の決まり（命令・してはいけないこと・分野ごとの決まり） | 2026-12-29 |
 | [teamwork.md](teamwork.md) | Codex・Claude Code・Muse・GPT で分けて進めるときの決まり（別の作業場所・分け方・頼み方） | 2026-12-29 |
-| [cheat-hero/README.md](cheat-hero/README.md) | **これから作る**：チート勇者の作り直し。Lv9999 とウェブ全部開放で始まり、レベルが体力の代わり。魔力・ゲージ・勇者のウェブ・雪辱ポイント・はじめから・結末・アイテム・音の 7 つの仕事（Codex 向け） | 2026-12-31 |
+| [cheat-hero/README.md](cheat-hero/README.md) | チート勇者の作り直し。**仕事 6（アイテム・必殺・常時スキルと階の選択）まで実装済み。** Lv9999 とウェブ全部開放で始まり、レベルが体力の代わり。魔力・ゲージ・勇者のウェブ・雪辱ポイント・はじめから・結末・アイテム・音の 7 つの仕事（Codex 向け） | 2026-12-31 |
 | [rework-plan.md](rework-plan.md) | 作り直しの方針（敵の女の子・ドット絵・スキルウェブ・RP）。新しいチャットへの引き継ぎ | 2026-12-01 |
 | [webgl-plan.md](webgl-plan.md) | 描画を WebGL へ移す計画（絵は Canvas 2D、遠近の貼り付けだけ GPU） | 2026-12-04 |
 
@@ -18,8 +18,8 @@
 ### 戦闘・責め
 | メモ | 中身 | 日付 |
 |---|---|---|
-| [limit.md](limit.md) | 我慢の二重底「限界」 | 2026-12-29 |
-| [defense.md](defense.md) | 防御力：削られる我慢だけを減らす能力。上がるもの・下がるもの・守りくずれ・勇者のウェブの守りの道・女の子の側 | 2026-12-29 |
+| [limit.md](limit.md) | 我慢と限界のゲージ・管とオーブ | 2026-12-31 |
+| [defense.md](defense.md) | 防御力：削られる我慢だけを減らす能力。上がるもの・下がるもの・守りくずれ・勇者のウェブの守りの道・女の子の側 | 2026-12-31 |
 | [burst.md](burst.md) | 暴発と、絶頂の溜め | 2026-11-20 |
 | [harvest.md](harvest.md) | 最後まで搾り取る（倒れたあとの収穫） | 2026-11-30 |
 | [spill.md](spill.md) | まき散らし（踏みこぼし・こぼれ技） | 2026-11-30 |
@@ -35,7 +35,7 @@
 | [sense-share.md](sense-share.md) | NPC との感覚共有 | 2026-11-30 |
 | [npc-rite.md](npc-rite.md) | NPC 拘束の「あなたの番」と、祭壇・泉への捧げの儀式 | 2026-12-04 |
 | [threat.md](threat.md) | 緊迫感（画面の外の気配） | 2026-11-30 |
-| [traps.md](traps.md) | 床のトラップ | 2026-11-19 |
+| [traps.md](traps.md) | 床のトラップと夢の地図 | 2026-12-31 |
 | [difficulty.md](difficulty.md) | 難しさの順番（ステージごとの抜けられる割合）と、召喚の子の出番。測り方・効いた数字と効かなかった数字 | 2026-12-28 |
 | [boss-gate.md](boss-gate.md) | ボスが出口を守る：倒すと、決まった場所に階段が現れる。ボスの階だけの決まり・画面・コードの場所 | 2026-12-28 |
 | [entrances.md](entrances.md) | 女の子の出てき方・落ち方・呼び方。マップごとの表・使い方・わけのない瞬間移動の受け皿・梯子 | 2026-12-28 |
@@ -44,24 +44,25 @@
 ### 成長・デバフ
 | メモ | 中身 | 日付 |
 |---|---|---|
-| [skill-web.md](skill-web.md) | スキルウェブ（スキルツリー・目覚めをまとめたもの） | 2026-12-29 |
+| [skill-web.md](skill-web.md) | 勇者のウェブの喪失と復元・女の子のウェブの成長と初期化 | 2026-12-31 |
 | [debuffs.md](debuffs.md) | 永続デバフと状態異常（3 つの層） | 2026-12-29 |
 
 ### 世界・見た目・音
 | メモ | 中身 | 日付 |
 |---|---|---|
 | [areas.md](areas.md) | 世界の作り込み（第 4 段） | 2026-11-30 |
-| [base-camp.md](base-camp.md) | 拠点（星空の浮島・面影の間）：並び・浸食・仲間の立つ場所・作り | 2026-12-28 |
+| [base-camp.md](base-camp.md) | 拠点（星空の浮島・面影の間）：並び・浸食・仲間の立つ場所・力の復元 | 2026-12-31 |
 | [map-look.md](map-look.md) | マップの見た目（柱・登れる構造物・視界・天候と光まで） | 2026-12-29 |
 | [ui-rules.md](ui-rules.md) | 画面の決まり（名前・文は短く・比べる数値はグラフ・色・並べ方・部品） | 2026-12-29 |
 | [safe-room.md](safe-room.md) | ボス戦の前のセーフティルーム（小さな島）：流れ・できること・ステージごとの空・コードの場所 | 2026-12-30 |
-| [stage-select.md](stage-select.md) | ステージの選び方：通常ステージ 7 つを好きな順に。4 つ抜けると淫魔城の門が開く。画面では番号でなく名前で呼ぶ | 2026-12-30 |
+| [stage-select.md](stage-select.md) | ステージの選び方：通常ステージ 7 つを好きな順に。4 つクリアまたは 10 敗で淫魔城へ。脱出時の戦績で結末が分かれる | 2026-12-31 |
 | [summon-girls/design.md](summon-girls/design.md) | 召喚の子 7 人（ボス級・召喚の器・召喚陣の罠・召喚の詠唱・深い階・耐性のしっぽ吸い） | 2026-12-12 |
 | [girls/ref-tricks.md](girls/ref-tricks.md) | 新しい参考資料のしかけ（誓いの契約・二人のささやき・おあずけの鍵と貢ぎ物・慣れきった子・搾りの時間・スイッチ・捕食中） | 2026-12-12 |
 | [fx/mark-prompts.md](fx/mark-prompts.md) | キスマーク・部位の痕・ハートの画像の依頼文（GPT 向け） | 2026-12-12 |
 | [ambience.md](ambience.md) | 環境音：マップごとに、本物の録音だけ。決まり・しくみ・音の向き・音の替え方 | 2026-12-29 |
 | [se-master.md](se-master.md) | 効果音の仕上げ（すべての SE が通る段）・技に重ねる音・敵の技に音の並びを作らない決まり・本物の録音から作る音 | 2026-12-29 |
-| [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの表情。絵の依頼文に効く（もとは `src/data/faceTypes.js`） | 2026-12-28 |
+| [face-table.md](face-table.md) | 性格の型（11）と、1 人ずつの顔の部品（まぶた・黒目・眉・口・唇・首）。絵の依頼文に効く（もとは `src/data/faceTypes.js`・`faceParts.js`） | 2026-12-31 |
+| [girls/variety-ideas.md](girls/variety-ideas.md) | 髪型の種類（45 種類。足した形と、使う子）と、2 つ目の髪型のときの着がえ（お城の組の 20 人） | 2026-12-31 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
 | [hair-eye-plan.md](hair-eye-plan.md) | 髪型・前髪・目・顔の大きさのそろえ方、使う手の左右（組み込むとき、大きすぎる頭だけ縮める） | 2026-12-30 |
@@ -127,7 +128,7 @@
 | `src/battle/` | 戦闘。大きなクラスは `Object.assign(X.prototype, xxxMethods)` で分けている |
 | `src/ui/view/` | マップの描き方（`dungeonView.js` のメソッド）。`ui/relief/`：立体の部品・`ui/stone/`・`ui/realism/`・`ui/academy/`：ステージの絵 |
 | `src/ui/hud/`・`ui/overlays/`・`ui/screen/`・`ui/encore/`・`ui/menu/` | 画面の表示・重ねる演出・おかわりの誘惑・メニューのページ（図鑑・回想部屋・交換所・設定・キーの変更。外わくは `ui/gameMenu.js`） |
-| `src/core/storage.js`・`src/core/runKeep.js` | セーブと、冒険の続き（階のはじまりの状態を残して、タイトルの「続きから」で戻す） |
+| `src/core/storage.js`・`src/core/runKeep.js`・`src/core/restart.js` | セーブ v22、階の始めからの再開、「はじめから」の精算と直前の控え |
 | `src/data/keys.js` | キーの割り当て。画面に出すキーの名前も、ここから取る |
 | `src/data/guide.js`・`src/data/firstTips.js` | 遊び方の説明・はじめての案内の文。動かすのは `src/core/firstTips.js`（出す順）と `src/app/firstTips.js`（ゲームとのつなぎ） |
 | `src/data/` | 数値・台詞・表 |

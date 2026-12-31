@@ -17,8 +17,6 @@ import { guideTopics, mageLine } from '../data/guide.js';
 import { getSpriteSheet, pickFrame, drawFrame } from './spriteSheet.js';
 import { Life } from './spriteLife.js';
 import { el, button, closeButton, typewriter, floatAnim, slideIn } from './uiKit.js';
-import { MONK_COURSES, previewGain, applyTrain, trainReady } from '../battle/heroTrain.js';
-import { gainLine } from './heroTrainView.js';
 import { pickSafe } from '../core/util.js';
 
 /** 穢れのゲージ（2026-12-03） */
@@ -59,7 +57,7 @@ function faceOf(id, size = 84) {
 /** 魔法使いちゃんの Q&A：「遊び方」（data/guide.js）を、魔法使いちゃんの口調で。拠点の話だけは、本人の言葉 */
 export function mageTopics(B) {
   return guideTopics(B).map((t) => ({ ...t, a: t.a.map(mageLine) }))
-    .map((t) => (t.id === 'base' ? { ...t, a: [`ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、淫魔城を抜けるしかないの。ほかのステージを ${FINAL_NEED} つ抜けると、門が開くわ。どこから行くかは、あなたの自由よ。`, '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '雪辱ポイントは、西の雪辱の祠で使うの。勇者のウェブで強くなって、織り直しの祭壇で弱さを消す。となりの柱で鍛錬もできるわ。オルゴールは勇者の東屋の横よ。', '僧侶ちゃんは、弱さを清めたり、吸われたレベルを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
+    .map((t) => (t.id === 'base' ? { ...t, a: [`ここは夢の入り口。北の夢の門からステージへ行けるわ。この夢から抜け出すには、淫魔城を抜けるしかないの。ほかを ${FINAL_NEED} つ抜けるか、${B.finalGate.defeats} 回負けると門が開くわ。目を覚ましたいなら、${FINAL_NEED} つ抜けてから城へ行ってね。`, '門の手前で支度しなさい。姿見でステータス、武器の棚で持っていく武器、補充の箱で道具。迷ったら旅の掲示板を見るの。いまできることが、まとめてあるわ。', '西の織り直しの祭壇で、女の子のウェブをはじめに戻せるわ。オルゴールは勇者の東屋の横よ。', '僧侶ちゃんは、弱さを清めたり、失ったレベルとウェブを戻したりしてくれるわ。……わたしたちを連れていくなら、ちゃんと守りなさいよね。', '南西の魔法陣から面影の間へ行けるわ。並んでる女の子に話しかけると、その子のチャームポイントを調整できる。回想の水晶と図鑑の書架も、あっちよ。'] } : t));
 }
 
 /** 立ち絵（ドット絵の待機を 4 倍で。ゆっくり上下に浮かぶ）。stop() で止める */
@@ -132,7 +130,7 @@ export function choiceCard(icon, title, desc, onClick, { color = '#ffb9dc', disa
 
 /**
  * 話しかけた画面（2026-12-04：作り直し。左に立ち絵・右に選べること・下に台詞の窓。台詞は左から右へ文字送り）
- * @param {{ B, save, id, playSE?, purify?: (weakId) => object, levelBack?: () => object, levelInfo?: () => { drained:number, before:number, after:number }, onChange?, onClose? }} o
+ * @param {{ B, save, id, playSE?, purify?: (weakId) => object, levelBack?: () => object, levelInfo?: () => { before:number, after:number }, onChange?, onClose? }} o
  */
 export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = null, cleanse = null, levelBack = null, levelInfo = null, confess = null, onChange = null, onClose = null }) {
   const C = COMPANIONS[id];
@@ -199,42 +197,12 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
       const li = levelInfo?.();
       const cr = st.confessReady !== false;
       add('✟', '告解する', cr ? 'いちばん強い弱さが薄れる。僧侶ちゃんが代わりに背負う' : '冒険から戻ると、また告解できる', () => showConfess(), { color: '#c9a6ff', disabled: !cr });
-      add('↺', 'レベルを戻してもらう', li?.can ? `Lv${li.before.toLocaleString()} → Lv${li.after.toLocaleString()}` : 'いまは、吸われたレベルは無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack });
+      add('↺', 'レベルとウェブを戻す', li?.can ? li.summary : '戻す力は無い', () => doLevel(), { color: '#9fe3ff', disabled: !levelBack || !li?.can });
     }
     if (id === 'mage') add('？', 'この夢のことを聞く', 'ゲームの仕組みを、魔法使いちゃんが教えてくれる（Q&A）', () => showQA(), { color: '#b9a2ff' });
-    if (id === 'monk') {   // 稽古（2026-12-12）：1 周に 1 回。型を選ぶと、いくつもの値がいっしょに上がる（battle/heroTrain.js）
-      const ready = trainReady(p);
-      add('✊', '稽古をつけてもらう', ready ? '型を選ぶと、ステータスが上がる（1 周に 1 回）' : 'この周回は、もう稽古した（冒険から戻ると、また）', () => showTrain(), { color: '#ff8a2a', primary: ready });
-    }
     if (hairStylesFor(id).length) add('✂', '見た目を変える', '髪型・髪の色（夢の奥で堕ちても、同じ見た目のまま）', () => showLooks(), { color: '#ffd6ec' });
     if (st.join) add('⌂', '今回は、待っていてもらう', '次の冒険には連れていかない', () => { st.join = false; playSE('tick'); say('stay'); onChange?.(); render(); }, { color: '#d8c8e0' });
     else add('♥', 'いっしょに来てほしいと頼む', '守りきれないと、さらわれる', () => askJoin(), { color: '#ff6fb8', primary: true });
-  }
-
-  function showTrain() {
-    sub.textContent = '';
-    if (!trainReady(p)) {
-      playSE('tick');
-      speak(pickSafe(['今日は、もうおしまい！ 鍛えすぎは、からだに毒だよ。……次の冒険から戻ったら、また、ね', 'えへへ、あたしもくたくた……。また今度ね、ゆうしゃくん']), 'この周回は、もう稽古した（冒険から戻ると、また）');
-      return;
-    }
-    playSE('heartPop');
-    speak(pickSafe(['よーし、稽古しよ！ 今日は、どこを伸ばしたい？', 'ゆうしゃくん、どの型にする？ あたし、なんでも教えるよ！']));
-    acts.textContent = '';
-    menuHead.textContent = '― どの型で、稽古する？（1 周に 1 回）';
-    let d = 0;
-    for (const c of MONK_COURSES) {
-      const rows = previewGain(p, B, c.gain);
-      sub.append(choiceCard(c.icon, c.name, `${c.desc}\n${rows.length ? rows.map(gainLine).join('・') : 'もう伸びない'}`, () => {
-        const got = applyTrain(p, B, c.gain);
-        if (!got.length) return;
-        playSE('learn');
-        speak(pickSafe(c.lines), `鍛えた：${got.map(gainLine).join('・')}`);
-        onChange?.();
-        render();
-      }, { color: c.color, disabled: !rows.length, delay: (d += 0.04) }));
-    }
-    sub.append(choiceCard('…', 'やっぱり、やめておく', '', () => { sub.textContent = ''; render(); }, { color: '#d8c8e0', delay: (d += 0.04) }));
   }
 
   function askJoin() {
@@ -368,7 +336,7 @@ export function openCompanionTalk({ B, save, id, playSE = () => {}, purify = nul
   function doLevel() {
     const r = levelBack?.();
     if (!r) return;
-    if (r.can) { playSE('learn'); say('leveled', `Lv${r.before.toLocaleString()} → Lv${r.after.toLocaleString()}`); }
+    if (r.can) { playSE('learn'); say('leveled', r.summary); }
     else { playSE('tick'); speak('いまは、吸われた力はありません。……よかった'); }
     onChange?.();
     render();

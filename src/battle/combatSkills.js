@@ -1,9 +1,9 @@
 // File: src/battle/combatSkills.js
 // Combat のメソッド群：スキル（押して使う技能。data/runSkills.js の active）。
-//   ・クールダウンは currentRun.skillCd[id]（主人公のターンごとに 1 減る）。値は balance.runSkills.active
+//   ・消費魔力は balance.runSkills.active。支払いは combatMana.js
 //   ・heroSkill(id)：使えなかったら理由の文字列、使えたら null（ターンは exploration が進める）
 import { RUN_SKILLS_BY_ID, SKILL_POSE, activeSkillIds, skillParams } from '../data/runSkills.js';
-import { relicEff } from './heroBonus.js';
+import { manaCostMul } from './heroBonus.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { attackTag } from './combatShared.js';
 import { damageTakenMul } from './combatElite.js';
@@ -32,34 +32,16 @@ export const skillMethods = {
 
   /** いまのレベルでのスキルの数値（balance.runSkills.active ＋ levels） */
   skillA(id) {
-    return skillParams(this.B, id, this.skillLevel(id));
-  },
-
-  skillCooldown(id) {
-    const base = this.skillA(id).cooldown ?? 10;
-    const quick = 1 - (this.save.currentRun.runSkills?.quickMind ?? 0) * this.B.runSkills.values.quickMind;   // 早い立ち直り
-    return Math.max(1, Math.round(base * relicEff(this.save).skillCdMul * quick));   // 時の砂時計
-  },
-
-  /** あと何ターンで使えるか */
-  skillWait(id) {
-    if (this.save.currentRun.skillTaken?.[id]) return 99;   // 取り上げられている（魔法学園の上級生の補習。倒すまで戻らない）
-    return Math.max(0, this.save.currentRun.skillCd?.[id] ?? 0);
-  },
-
-  /** 主人公のターンが終わった：クールダウンが進む */
-  skillTick() {
-    const cd = this.save.currentRun.skillCd;
-    if (!cd) return;
-    for (const k of Object.keys(cd)) {
-      cd[k] -= 1;
-      if (cd[k] <= 0) delete cd[k];
-    }
+    return skillParams(this.B, id, this.skillLevel(id), manaCostMul(this.save, this.B, id, this.exp?.turnCount ?? 0));
   },
 
   /** 主人公のターンの終わり（magicTick から）：静かな呼吸・封印の残り */
   skillTurnEnd() {
     const run = this.save.currentRun;
+    // 写し取りは敵から受ける制限。魔力が戻っても、残りターンまでは使えない。
+    for (const id of Object.keys(run.skillCopied ?? {})) {
+      if (--run.skillCopied[id] <= 0) delete run.skillCopied[id];
+    }
     const breath = (run.runSkills?.calmBreath ?? 0) * this.B.runSkills.values.calmBreath;
     if (breath > 0 && !this.bound && !this.defeated) {
       const hs = this.hs;
@@ -164,14 +146,16 @@ export const skillMethods = {
 
   skillBlocked(id) {
     const s = RUN_SKILLS_BY_ID[id];
-    if (!s?.active || !this.hasSkill(id)) return s ? `まだ「${s.name}」は使えない（敵を倒して、選ぶと覚える）` : '使えない';
+    if (!s?.active || !this.hasSkill(id)) return s ? `まだ「${s.name}」は使えない（階を進むか敵を倒して選ぶ）` : '使えない';
     if (this.bound || this.defeated) return '今は使えない';
     const sealed = this.heroSealed();
     if (sealed) return `${this.save.currentRun.heroSeal.label}で、スキルが使えない（あと ${sealed} ターン）`;
     const taken = this.save.currentRun.skillTaken?.[id];
     if (taken) return `「${s.name}」は、補習で${taken.name}に取り上げられている（倒すと戻る）`;
-    const wait = this.skillWait(id);
-    if (wait > 0) return `${s.name}は、あと ${wait} ターンで使える`;
+    const copied = this.save.currentRun.skillCopied?.[id];
+    if (copied) return `「${s.name}」は写し取られている（あと ${copied} ターン）`;
+    const lack = this.manaBlocked(id);
+    if (lack) return lack;
     const ws = this.weaponSkillBlocked(id);   // 武器のスキル（combatWeaponSkills.js）
     if (ws !== undefined) return ws;
     switch (id) {
@@ -194,8 +178,10 @@ export const skillMethods = {
     if (why) return why;
     const s = RUN_SKILLS_BY_ID[id];
     const run = this.save.currentRun;
-    run.skillCd ??= {};
-    run.skillCd[id] = this.skillCooldown(id);
+    const mana = this.spendMana(id);
+    run.lastSkillTurn = this.exp.turnCount ?? 0;
+    const V = this.B.runSkills.values;
+    const push = run.runSkills?.lastPush && this.hs.mana <= this.hs.maxMana * V.lastPushAt;
     run.lastHeroSkill = id;   // 写し取り（combatEscalation.js）
     this.actedThisTurn = true;
     const hero = this.exp.hero;
@@ -206,9 +192,18 @@ export const skillMethods = {
     if (HERO_SKILL_SE.has(id)) this.emit('se', { id: `hs_${id}` });   // スキルごとの音（2026-12-09。core/heroSkillSynth.js）
     this.voiceHeroSweet?.();   // 堕ちているほど、自分の技にも、甘い声が混じる（2026-12-28。battle/skillVoice.js）
     this.skillSeq = 0;   // 2026-12-21：何人にも当たるスキルは、1 人ずつ順番に当たる（skillHit が、当たるたびに間をあける）
-    try { this[`skill_${id}`]?.(s, hero, hb, hy); } finally { this.skillSeq = null; }
+    // 武器技も同じ入口を通る。かばった相手への多段は 1 人分、必殺はこの集合を作らない。
+    const hits = this.skillTargets = new Set();
+    try { this[`skill_${id}`]?.(s, hero, hb, hy); } finally {
+      this.skillSeq = null;
+      this.skillTargets = null;
+    }
+    this.finGain('skill', hits.size);
+    if (push) for (const u of hits) {
+      if (u.hp > 0 && this.exp.units.includes(u)) this.pushEnemy(u, Math.sign(u.tx - hero.tx), Math.sign(u.ty - hero.ty), V.lastPush);
+    }
     this.heroSkillPose(id);
-    this.emit('log', 'skillUse', { name: s.name, cd: run.skillCd[id] });
+    this.emit('log', 'skillUse', { name: s.name, mana });
     this.tetherFire?.('skill');   // 紐付け：技を使うたびに、あの子の声（2026-12-05）
     if (s.weapon) this.techUsed(id);
     this.emit('persist');
@@ -281,6 +276,7 @@ export const skillMethods = {
     if (chain > 0) this.emit('se', { id: 'hitChain', tx: u.tx, ty: u.ty, delay, params: { n: chain, w: this.hitWeight(u, dmg) } });
     const was = u.hp;
     u.hp = Math.max(0, u.hp - dmg);
+    if (was > u.hp && u.decoyOf == null) this.skillTargets?.add(u);
     this.onEnemyDamaged(u, dmg);   // 溜め・呼ぶ・おめかしは、崩れる
     this.bonds?.interrupt?.(u);
     const b = this.body(u);

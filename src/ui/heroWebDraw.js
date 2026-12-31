@@ -7,7 +7,7 @@
 //   ・吸われた（view の lost）：割れて空になった台座に、桃色のしみと垂れ。つながる糸はちぎれて垂れ下がる。
 //     吸われた割合（view.lostRatio）が大きいほど、金はくすみ、盤は桃色のもやに侵され、紋章にひびが入る（落差）
 import { nodeRadius, drawIcon } from './webDraw.js';
-import { layoutFor, webNodeInfo } from '../data/webLayout.js';
+import { heroLayout, webNodeInfo } from '../data/webLayout.js';
 import { seeded, nowSec } from '../core/util.js';
 
 const GOLD = '#ffcf5a';
@@ -284,6 +284,25 @@ function drawNodes({ g, scale, seed, hover, L, info, T, P, rich, lw, corrupt, go
     const r = Math.max(nodeRadius(n.kind) * scale, 1.6);   // 小さく見えるときも、色の粒は見えるように
     const small = r < 5;
     g.save();
+    if (n.kind === 'star') {
+      g.fillStyle = '#ffdb54';
+      if (!small) {
+        g.shadowBlur = r;
+        g.shadowColor = '#ffab35';
+      }
+      g.strokeStyle = '#fff9dc';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 5 - Math.PI / 2, d = r * (i % 2 ? 0.54 : 1.37);
+        g.lineTo(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+      }
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+      continue;
+    }
     if (got) {
       // 色の光（脈打つ）
       const beat = 0.5 + 0.5 * Math.sin(T * 2 + seeded(seed, `bt${n.id}`) * 6.28);
@@ -409,7 +428,7 @@ function drawNodes({ g, scale, seed, hover, L, info, T, P, rich, lw, corrupt, go
  * 勇者のウェブを描く（文字は描かない）。引数は drawWeb と同じ。view は battle/heroWeb.js の heroWebView
  */
 export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null, hide = null, time = null } = {}) {
-  const L = layoutFor(seed);
+  const L = heroLayout(view.stars);
   const info = Object.fromEntries(L.nodes.map((n) => [n.id, webNodeInfo(view, n.id, seed)]));
   if (hide?.size) for (const id of hide) if (info[id]) info[id] = { ...info[id], got: false };
   const T = time ?? nowSec();
@@ -423,8 +442,7 @@ export function drawHeroWeb(g, view, { x, y, scale = 1, seed = '', hover = null,
   const corrupt = Math.min(1, (view?.lostRatio ?? 0) * 1.8);
   const gold = mix(GOLD, '#7a6a55', corrupt * 0.75);
   const goldHi = mix(GOLD_HI, '#c9a7b4', corrupt * 0.7);
-  const lap = view?.lapsDone >= 1 ? view.lapColor : null;   // 周回：2 周目からは、光の帯に周の色を混ぜる
-  const glow = lap ? mix(gold, lap, 0.55) : gold;
+  const glow = gold;
   g.save();
   g.lineCap = 'round';
   g.lineJoin = 'round';

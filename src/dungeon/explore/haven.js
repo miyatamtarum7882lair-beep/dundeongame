@@ -2,7 +2,7 @@
 // Exploration のメソッド（2026-12-30。docs/safe-room.md）：ボス戦の前のセーフティルーム（星空の小島。地図は dungeon/havenMap.js）
 //   ボスのいるステージで、最後の階の手前の階段を使うと、まずここに着く。北の門（階段あつかい）を通ると、ボスの階が始まる。もどる道は無い
 //   階の数には入れない（run.floor は、手前の階のまま）。女の子はいない。援軍・長居の圧・追ってくる子も、ここでは止まる（this.haven）
-//   着くと、HP と我慢がいっぱいまで戻り、限界も解ける。ボスの階の「息をととのえる」（bossGate.js の catchBreath）は、ここを通ったときは、もうしない
+//   着くと、我慢がいっぱいまで戻り、限界も解ける。ボスの階の「息をととのえる」（bossGate.js の catchBreath）は、ここを通ったときは、もうしない
 //     （ここでエロ味方の誘いに乗って、我慢をほどかれたまま行くのも、選べるように）
 //   できること：レベルもどし薬・武器の棚・補充の箱（ぶつかる・クリック・E。用事は app/wire/haven.js）・行商ちゃんの店・エロ味方のくつろぎ（battle/combatSafeLounge.js）
 //   run.haven：いまいる（控えにも入るので、「続きから」も、ここから）・run.havenDone：ここを通って着いた階
@@ -21,6 +21,7 @@ export const havenMethods = {
 
   /** 次の階へ：ボスの階なら、その前にセーフティルームへ */
   goFloor(floor) {
+    this.combat.offerFloorSkill(floor);
     if (this.havenBefore(floor)) this.startHaven(floor);
     else this.startFloor(floor);
   },
@@ -81,16 +82,14 @@ export const havenMethods = {
     this.safeRoom = { ...HAVEN_ROOM };   // エロ味方が、くつろぐ所（battle/combatSafeLounge.js）
   },
 
-  /** 着いた：HP と我慢を、いっぱいまで。限界も解ける。戻り値：戻した量 */
+  /** 着いた：我慢を、いっぱいまで。限界も解ける。戻り値：戻した量 */
   havenRest() {
     const hs = this.save.currentRun.hero;
     const limit = Boolean(this.save.currentRun.limit);
     if (limit) this.combat.exitLimit?.();
-    const hp = Math.max(0, hs.maxHp - hs.hp);
     const mp = Math.max(0, hs.maxMp - hs.mp);
-    hs.hp += hp;
     hs.mp += mp;
-    return { hp, mp, limit };
+    return { mp, limit };
   },
 
   /** 門を通った（descend から）：ボスの階へ。ここにいなければ、何もせず false */

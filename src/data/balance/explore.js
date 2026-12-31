@@ -188,7 +188,7 @@ export const EXPLORE = {
             reward: '見届けると、レアスキルを 1 つ選べる', risk: '見ているあいだ、我慢が削れて、濃くなる' },
           // 封じられた宝箱：結界（hp）に囲まれている。宝箱のマスに turns ターン立つと開く（レリックか、雪辱ポイント rp）。立ったとたん、callRange マス以内の子が集まる
           seal: { weight: 1, label: '封じられた宝箱', turns: 5, barrierHp: 2, callRange: 16, rp: 40, rpChance: 0.4,
-            reward: '開けると、レリックか雪辱ポイント', risk: '開けるまで 5 ターン、女の子が集まってくる' }
+            reward: '開けると、レリックか冒険の報酬', risk: '開けるまで 5 ターン、女の子が集まってくる' }
         }
       },
       // カジノの館（最後の階）：テーブルの並び（districtTerrains.js の CASINO_LAYOUTS）はくじ。台は tables 台（3 種類から）。出口は、はじめから見えている

@@ -2,12 +2,12 @@
 // 2026-12-02：女の子の魔法（battle/combatMagic.js）：身代わり人形・ちいさくなあれ・堕落の儀式
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { weakPct } from '../src/battle/weakness.js';
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'mansion';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);

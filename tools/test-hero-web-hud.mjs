@@ -8,8 +8,6 @@ const H = await import('../src/battle/heroWeb.js');
 
 const save = createDefaultSave();
 const p = save.persistent;
-p.rp = 4000;
-H.autoBuyHeroWeb(p);
 const open = H.heroOpenCount(p);
 assert.ok(open > 3, `ノードが開いている（${open}）`);
 
@@ -17,7 +15,7 @@ const hud = new HeroWebHud({ getP: () => p });
 hud.place({ cx: 324, cy: 372, r: 76, mouthA: -Math.PI + 0.55, join: { x: 210, y: 316 } });
 hud.update(0.6);
 assert.equal(hud.count, open, '開いた数');
-assert.ok(hud.total > open);
+assert.equal(hud.total, open);
 assert.equal(hud.loss, 0);
 
 // 濃さがたまった：雫が流れ、管の先で消える

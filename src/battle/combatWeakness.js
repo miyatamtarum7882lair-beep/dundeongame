@@ -14,7 +14,6 @@ import { MARK_PLACES } from '../data/defeatMarks.js';
 import { hasCharmAttr } from '../data/charmAttrs.js';
 import { relicEff } from './heroBonus.js';
 import { rareOn } from './rareSkill.js';
-import { guardDrainMul } from './heroTrain.js';
 import { tentacleOf } from '../data/tentacles.js';   // 触手（2026-12-17）
 const ATTR_LABEL = { mouth: '口', bust: '胸', hip: '尻', foot: '足', hand: '手' };
 
@@ -163,25 +162,20 @@ export const weaknessMethods = {
    */
   /**
    * 失った能力を、アイコンつきでポップアップ（2026-11-30。ui/battleFx の damage・STYLE_ICON）
-   *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'rp'（雪辱ポイント）・'mp'・'exp'
+   *   kind：'maxMp'（我慢の最大値）・'guard'（部位への抵抗。attr）・'resist'（耐性。attr）・'mp'・'exp'
    */
   //   tail（2026-12-12）：しっぽで吸う型（heart・devil・cat・wolf・maw）。省くと、その子の表の tail（召喚の子。data/summonGirls.js）。null ならしっぽを使わない
   //   fx（2026-12-12）：false なら、搾る演出・数字を出さない（まとめてどっぴゅん♡など、呼んだ側がまとめて見せる）。台帳と音はそのまま
-  //   atkBefore・atkAfter：攻撃力（鍛錬）を吸われたときの、攻撃力の倍率の前後（攻撃力のゲージを搾る演出）
   //   tier（2026-12-13）：搾り取りの大・中・小（'small'・'mid'・'big'）。shownBefore：奪われる前の、HUD に出ていた耐性
-  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, atkBefore = null, atkAfter = null, tier = null, shownBefore = null } = {}) {
+  lossPopup(kind, amount, { attr = null, delay = 0.25, unit = null, by = null, tail, fx = true, tier = null, shownBefore = null } = {}) {
     const hero = this.exp?.hero;
     if (!hero || !(amount > 0)) return;
     const hb = this.body(unit ?? hero);
-    const label = { maxMp: '我慢の最大値', guard: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}への抵抗`, resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, rp: '雪辱ポイント', mp: '我慢', exp: 'EXP', atk: '攻撃力', critRate: '会心率', critMul: '会心の威力', def: '防御力', escape: '振りほどく力' }[kind] ?? kind;
-    const unitTxt = kind === 'guard' ? '%' : ['atk', 'critRate', 'critMul', 'def', 'escape'].includes(kind) ? ' 段' : '';
-    if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), unitTxt, by);   // 奪われたものの台帳（2026-12-04。combatLossLedger.js）
+    const label = { maxMp: '我慢の最大値', maxMana: '最大魔力', resist: `${attr ? (ATTR_LABEL[attr] ?? attr) : ''}の耐性`, mp: '我慢', exp: 'EXP' }[kind] ?? kind;
+    if (kind !== 'mp' && kind !== 'exp') this.ledgerStat?.(label, Math.round(amount), '', by);
     // 2026-12-12：女の子に耐性を奪われた：HUD の耐性のゲージを取り出して、その子のチャームポイントで搾る（ui/statSqueezeFx.js）。数字のポップアップの代わり
     if (!fx) { /* 呼んだ側がまとめて見せる */ }
-    else if (kind === 'atk' && atkBefore > 0 && by && by.kind === 'enemy') {
-      const tl = tail === undefined ? tentacleOf(by.speciesId) : tail;
-      this.emit('statSqueeze', { kind: 'atk', part: tl ? 'tail' : this.attrOf?.(by.speciesId) ?? 'bust', tail: tl, before: 1, after: Math.max(0.05, atkAfter / atkBefore), by, tier });
-    } else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
+    else if (kind === 'resist' && attr && by && by.kind === 'enemy') {
       // 2026-12-13：HUD と同じ値（防具・技能・階の分も入れた耐性）で見せる（前は、もとの耐性だけを見せていて、HUD と数字がずれていた）
       const after = this.eco?.resistanceOf?.(attr) ?? this.p.resistances?.[attr] ?? 0;
       const before = shownBefore ?? Math.min(this.B.resist?.cap ?? 100, after + amount);
@@ -189,7 +183,7 @@ export const weaknessMethods = {
       this.emit('statSqueeze', { kind: 'resist', attr, part: tl ? 'tail' : attr, tail: tl, before, after, by, tier });
     } else {
       this.lossSeq = ((this.lossSeq ?? 0) + 1) % 4;
-      this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}${unitTxt}`, style: kind, attr, big: true });
+      this.fx({ type: 'damage', delay: delay + 0.14 * this.lossSeq, x: hb.x + 46, y: this.head(unit ?? hero).y - 6 - 74 * this.lossSeq, text: `${label} -${Math.round(amount)}`, style: kind, attr, big: true });
     }
     // 2026-12-11：戻らない能力を奪われた音（core/lossSynth.js の statStolen。能力ごとに壊れ方が違う）。続けて奪われたときは、0.6 秒に 1 回まで
     if (kind !== 'mp' && kind !== 'exp') {
@@ -205,7 +199,6 @@ export const weaknessMethods = {
     const p = this.p;
     let m = globalWeakMul(p, this.B);
     if (attr) m *= attrWeakMul(p, attr);
-    if (attr) m *= guardDrainMul(p, attr, this.B);   // 鍛えた部位への抵抗（2026-11-29。battle/heroTrain.js）
     m *= this.surroundDrainMul?.() ?? 1;   // 包囲（2026-11-30。combatTactics.js）
     if (attr === 'mouth') m *= markMul(p, 'mouthDrain');
     if ((this.save.currentRun.shrinkUntil ?? -1) >= (this.exp?.turnCount ?? 0)) m *= 1 + (webCfg(this.p, 'shrinkWitch', this.B)?.shrink?.drainUp ?? 0);   // 小さくする魔女：小さいあいだ   // 負けの証「唇の跡」（投げキッスのバニー）

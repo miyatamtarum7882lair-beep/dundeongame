@@ -1,5 +1,6 @@
 // File: src/battle/combatFloor.js
 // Combat のメソッド群：特別な階（data/floorThemes.js）の効果。数値は balance.js の floorThemes。
+import { earnRp } from './rewardPoints.js';
 //   メイド屋敷：メイドだけ・組み合わせ技が起きやすい・最奥にメイド長
 //   バニーズのカジノ：ルーレットのマス（踏むと何かが起きる。当たれば雪辱ポイント）
 //   組み合わせ技の試練：固有の二人組だけ。二人とも倒すと、図鑑に載る
@@ -39,14 +40,13 @@ export const floorMethods = {
     return t?.id === 'attrFloor' && t.attr === attr ? this.floorCfg().resistDrop ?? 0 : 0;
   },
 
-  /** 勇者のウェブの深層（2026-12-07）：階を降りたとき、我慢・HP が戻る（2 階から）。入ってすぐは捕まらない */
+  /** 勇者のウェブの深層（2026-12-07）：階を降りたとき、我慢が戻る（2 階から）。入ってすぐは捕まらない */
   deepFloorGifts() {
     const g = heroFloorGifts(this.p, this.B);
     const hs = this.hs;
     const floor = this.save.currentRun.floor ?? 1;
     const got = [];
     if (floor > 1 && g.mp > 0 && !this.limitOn?.() && hs.mp < hs.maxMp) { const n = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * g.mp)); hs.mp += n; if (n > 0) got.push(`我慢 +${n}`); }
-    if (floor > 1 && g.hp > 0 && hs.hp < hs.maxHp) { const n = Math.min(hs.maxHp - hs.hp, Math.round(hs.maxHp * g.hp)); hs.hp += n; if (n > 0) got.push(`HP +${n}`); }
     if (g.quiet > 0) { this.escapeInvulnTurns = Math.max(this.escapeInvulnTurns ?? 0, g.quiet); got.push(`${g.quiet} ターン捕まらない`); }
     if (got.length) this.emit('log', 'note', { text: `勇者のウェブの深層：${got.join('・')}` });
   },
@@ -76,6 +76,7 @@ export const floorMethods = {
   floorStart(theme) {
     this.floorLinger();
     const run = this.save.currentRun;
+    run.finGauge ??= this.finGauge();   // 備えの構えは冒険の最初だけ。命中前に失っても開始分は残す。
     this.deepFloorGifts();      // 勇者のウェブの深層：旅の極意・階の癒し・静かな足取り（2026-12-07）
     run.floorTheme = theme ?? null;
     run.floorMarkRp = 0;
@@ -231,8 +232,8 @@ export const floorMethods = {
       let color = '#ffd36b';
       if (outcome === 'jackpot' || outcome === 'small') {
         const n = outcome === 'jackpot' ? cfg.rpJackpot : cfg.rpSmall;
-        p.rp = (p.rp ?? 0) + n;
-        text = outcome === 'jackpot' ? `大当たり♡ 雪辱ポイント +${n}` : `当たり♡ 雪辱ポイント +${n}`;
+        earnRp(this.save, n);
+        text = outcome === 'jackpot' ? '大当たり♡' : '当たり♡';
         this.fx({ type: 'hearts', x: hb.x, y: hy, count: outcome === 'jackpot' ? 30 : 12, size: 1.3 });
       } else if (outcome === 'density') {
         const g = this.addDensity(Math.max(cfg.densityMin, this.expDensity() * cfg.densityPct));
@@ -266,7 +267,7 @@ export const floorMethods = {
     run.floorMarkRp = (run.floorMarkRp ?? 0) + cfg.rpPerMark;
     const hb = this.body(hero);
     this.fx({ type: 'ring', x: hb.x, y: hb.y + 30, r: 70, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 0.8 });
-    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: `印を、踏んでしまった……♡（帰りに雪辱ポイント +${cfg.rpPerMark}）`, color: '#ffd36b', size: 20, life: 1.8 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 90, text: `印を、踏んでしまった……♡`, color: '#ffd36b', size: 20, life: 1.8 });
     this.emit('se', { id: 'heartPop', gain: 0.9 });
     if (this.bound || this.climax.isClimax()) return;
     const e = this.exp.units.filter((u) => u.kind === 'enemy' && u.hp > 0 && !u.bonding && chebyshev(u.tx, u.ty, hero.tx, hero.ty) <= cfg.rushRange)
@@ -301,10 +302,10 @@ export const floorMethods = {
     const first = !p.comboCodex[e.comboId];
     p.comboCodex[e.comboId] = (p.comboCodex[e.comboId] ?? 0) + 1;
     const cfg = this.floorCfg();
-    p.rp = (p.rp ?? 0) + cfg.codexRp;
+    earnRp(this.save, cfg.codexRp);
     const name = COMBO_BY_ID[e.comboId]?.name ?? e.comboId;
     const hb = this.body(this.exp.hero);
-    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 120, text: `${first ? '図鑑に載った♡ ' : ''}「${name}」　雪辱ポイント +${cfg.codexRp}`, color: '#ffd36b', size: 22, life: 2.2 });
+    this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 120, text: `${first ? '図鑑に載った♡ ' : ''}「${name}」`, color: '#ffd36b', size: 22, life: 2.2 });
     this.emit('log', 'comboCodex', { name, first: first ? '（はじめて）' : '', rp: cfg.codexRp });
     this.emit('persist');
   },
@@ -327,8 +328,7 @@ export const floorMethods = {
       this.emit('log', 'floorResistRecover', { attr: ATTR_LABEL[t.attr] ?? t.attr, n: cfg.exitRecover });
     }
     if (t.id === 'lureFloor' && run.floorMarkRp > 0) {
-      p.rp = (p.rp ?? 0) + run.floorMarkRp;
-      this.emit('log', 'floorMarkRp', { n: run.floorMarkRp });
+      earnRp(this.save, run.floorMarkRp);
     }
     run.floorMarkRp = 0;
     run.floorTheme = null;

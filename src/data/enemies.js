@@ -20,6 +20,7 @@ export const ATTRS = {
   hand: { label: '手', color: '#ff8a6b', icon: '手' },
   all: { label: '全', color: '#ffffff', icon: '星' }
 };
+export const RESIST_PARTS = Object.keys(ATTRS).filter((attr) => attr !== 'all');
 
 export const ENEMIES = [];
 

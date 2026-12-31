@@ -109,6 +109,14 @@ async function main() {
       if (r.exceptionDetails) throw new Error(`評価に失敗：${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
       return r.result.value;
     };
+    // 新規セーブは「夢の選び手」も所持している。実際の入力で入口の選択を済ませてから歩く。
+    const chooseStarter = async () => {
+      if (!await evalJs("window.__game.clock.reasons.has('runSkill')")) return;
+      for (const type of ['keyDown', 'keyUp']) {
+        await c.send('Input.dispatchKeyEvent', { type, key: '1', code: 'Digit1', windowsVirtualKeyCode: 49 });
+      }
+      if (!await waitFor("!window.__game.clock.reasons.has('runSkill')", 3000)) throw new Error('冒険開始時のスキルを選べない');
+    };
     const shot = async (name) => {
       const r = await c.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(r.data, 'base64'));
@@ -186,7 +194,7 @@ async function main() {
     step('タイトル');
     // 2026-12-27：立ったマスに、たまたま武器・防具が落ちていると、拾う画面が開いて時間が止まり、そのあとの確認がまとめて落ちていた（毎回ちがうマップ）。開いたら「置いていく」で閉じる
     await evalJs(`(() => { window.__leave = 0; setInterval(() => { if (window.__game?.clock.reasons.has('pickup')) { window.__leave++; ${ESC}; } }, 150); return true; })()`);
-    const clicked = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('冒険を始める')); if (b) b.click(); return Boolean(b); })()`);
+    const clicked = await evalJs(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.match(/冒険を始める|続きから/)); if (b) b.click(); return Boolean(b); })()`);
     if (!clicked) throw new Error('「冒険を始める」が無い');
     await boxWatch(true);
     await sleep(1500);
@@ -282,6 +290,7 @@ async function main() {
       await sleep(400);
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('dungeon'); return true; })()`);
       await sleep(1500);
+      await chooseStarter();
       const fallen = await evalJs(`(async () => {
         const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
         // 見えるマスに置く（freeNear は、壁の向こうを返すことがある）
@@ -351,18 +360,27 @@ async function main() {
     for (const [k, st] of STAGES.entries()) {
       await evalJs(`(() => { const g = window.__game; g.save.currentRun.hero.level = Math.max(g.save.currentRun.hero.level ?? 1, 300); g.enterStage('${st}'); return true; })()`);
       await sleep(1500);
+      await chooseStarter();
       // 歩く：開いている向きへ（選択・演出の最中は待つ）。戦闘・敵の番・演出が回る
       const walked = await evalJs(`(async () => {
         const g = window.__game; const ex = g.exploration; const dirs = [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
         let n = 0;
         for (let i = 0; i < ${STEPS}; i++) {
           if (g.combat.defeated || g.recapView?.active?.()) break;
+          // 仲間のお礼で技能の候補が開くと時計が止まる。選択中に直接移動すると、絵がマスに追いつかない。
+          if (g.clock.reasons.has('runSkill')) {
+            const skip = document.querySelector('.oc-skip');
+            skip?.click();
+            await new Promise((r) => setTimeout(r, 120));
+            continue;
+          }
           const d = dirs[(i + Math.floor(Math.random() * 3)) % dirs.length];
           try { if (ex.doMove(d[0], d[1], false)) n++; } catch (e) { console.error('doMove: ' + (e && e.stack || e)); break; }
           await new Promise((r) => setTimeout(r, 120));
         }
         return n;
       })()`);
+      await closeOffers();   // 最後の一歩で出たお礼も閉じ、マップが見える状態でクリックを調べる。
       await sleep(1200);
       await shot(`${2 + k}-${st}`);
       await boxCheck(st);
@@ -555,6 +573,7 @@ async function main() {
           const r = ex.doMove(0, -1);
           return 'moved=' + r;
         })()`) + ' ' + (await (async () => { await sleep(2500); return evalJs(`(() => { const ex = window.__game.exploration; const c = ex.combat; const why = ex.castlePending ? ' 待ち：' + JSON.stringify({ paused: [...window.__game.clock.reasons].join('・'), log: (window.__pauseLog ?? []).slice(-4), busy: ex.busySec > 0, phase: Boolean(ex.phaseBusy?.()), enemyPhase: Boolean(ex.enemyPhase), bound: Boolean(c.bound), choice: c.choice?.kind ?? Boolean(c.choice), climax: Boolean(c.climax?.isClimax?.()), defeat: Boolean(c.defeated || ex.defeatSeq) }) : ''; return 'floor ' + window.__game.save.currentRun.floor + ' ' + ex.castleLv?.level + ' at ' + ex.hero.tx + ',' + ex.hero.ty + why; })()`); })());
+        await closeOffers();   // 初めて上の階へ進んだときのスキルを閉じ、吹き抜けと落下も確かめる。
         await shot(`${2 + k}-${st}-upper-arrive`);
         step(`${st}：上りきって上の階へ（${arrived}）`);
         if (!String(arrived).includes('upper')) errors.push('大階段を上りきっても上の階にならない（' + arrived + '）');
@@ -605,6 +624,7 @@ async function main() {
     if (!process.argv.includes('--no-rite')) {
       await evalJs(`(() => { const g = window.__game; g.enterStage('dungeon'); return true; })()`);
       await sleep(1500);
+      await chooseStarter();
       const rite = await evalJs(`(async () => {
         const g = window.__game; const ex = g.exploration; const c = g.combat; const h = ex.hero;
         const { ADVENTURERS_BY_ID } = await import('/src/data/adventurers.js');
@@ -683,6 +703,7 @@ async function main() {
       for (let i = 0; i < 4 && !clear; i++) {
         await evalJs(`(() => { const g = window.__game; g.enterStage('dungeon'); return true; })()`);
         await sleep(1500);
+        await chooseStarter();
         await closeOffers();
         clear = (await placeGirl()) && (await waitFor('(window.__fxAlpha() ?? 1) < 0.05', 7000));
       }

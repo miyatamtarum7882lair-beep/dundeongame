@@ -227,7 +227,7 @@ export const indirectMethods = {
     try { if (type === 'domain') this.girlDomainOpen(e); else this.girlHook('skillHit', e, pl); } finally { this.calmCast = false; }
     this.webOnHit(e, pl);   // スキルウェブ：「◯◯が当たると、一時状態」（data/girlWebs*.js の onHit）
     if (def.status && Math.random() < (def.status.chance ?? 1)) this.handleEvents(this.conditions.addStatus(def.status.id, def.status.turns), e, skillId);
-    const r = GIRL_ESCALATION[e.speciesId]?.rework?.[skillId];   // 作り替えた技のしくみ（地形・雪辱ポイント など）。経験値を吸うものは、ここでは起こさない
+    const r = GIRL_ESCALATION[e.speciesId]?.rework?.[skillId];   // 作り替えた技のしくみ（地形・魔力 など）。経験値を吸うものは、ここでは起こさない
     if (r && CALM_REWORK.has(r.kind) && this.B.escalation) this.escApply?.(e, [{ ...r, calm: true }], null);
     const d = this.indirectDiff(before, e);
     AFTER[type]?.(this, e, d, this.theme(e).main);

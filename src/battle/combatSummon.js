@@ -301,8 +301,8 @@ export const summonMethods = {
     const hb = this.body(h);
     this.fx({ type: 'callout', x: hb.x, y: this.head(h).y - 120, text: `${e.name}を、倒した――！`, color: '#ffd36b', size: 26, life: 2.2 });
     const picks = rareChestCandidates(this.p, this.B.rareSkills?.offer ?? 3);
-    if (picks.length && this.openGoldChest) {
-      this.later?.(1.0, () => this.openGoldChest());
+    if (picks.length && this.openRareReward) {
+      this.later?.(1.0, () => this.openRareReward());
       this.emit('log', 'girlNote', { text: `${e.name}を倒した……レアスキルを 1 つ選べる` });
       return;
     }

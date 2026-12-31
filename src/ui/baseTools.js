@@ -1,4 +1,6 @@
 // File: src/ui/baseTools.js
+import { heroOwnedIds, restoreHeroWeb } from '../battle/heroWeb.js';
+import { HERO_IDS } from '../data/heroNodes.js';
 // 拠点の小さな用事（2026-12-23 main.js から切り出し。動きは変えていない）：
 //   campBanter：仲間とエロ味方の掛け合い／wipeDebuffsAtBase：浄化の泉（デバッグ）／heroLevelInfo・drinkLevelPotion：レベルもどし薬
 //   テスト：tools/test-base-tools.mjs
@@ -6,7 +8,6 @@ import { heroStartLevel } from '../battle/heroBonus.js';
 import { heroCarryLevel, scheduleSave } from '../core/storage.js';
 import { BANTER_TEMPTED_AT, CAMP_BANTER } from '../data/dialogue/campBanter.js';
 import { wipePermanentDebuffs } from '../data/saveSchema.js';
-import { BASE_UPGRADES } from '../data/shopCatalog.js';
 
 /**
  * @param {object} o src/app の部品。later(秒, 関数)：ゲームの時計で、あとで呼ぶ。refreshBaseHero()：拠点の主人公の強さを作り直す
@@ -51,26 +52,19 @@ export function createBaseTools({ B, save, clock, later, audio, floatLog, explor
     scheduleSave(save);
   }
 
-  /**
-   * 拠点で戻せるレベル（2026-12-11）：
-   *   carry：冒険で吸われたまま持ち帰ったレベル（p.heroReturnLevel。storage.heroCarryLevel）
-   *   drained：敵に吸われた「勇者の力の解放」の段（p.heroPowerDrained）
-   *   before：いまのレベル・after：戻したあとのレベル・can：戻すものがある
-   */
+  /** 持ち帰ったレベルを、僧侶ちゃんかレベルもどし薬で無料で戻す。 */
   function heroLevelInfo() {
-    const p = save.persistent;
-    const n = p.heroPowerDrained ?? 0;
-    const start = heroStartLevel(p, B);
-    const before = heroCarryLevel(p, B);
-    const after = n > 0 ? heroStartLevel({ ...p, baseUpgrades: { ...p.baseUpgrades, heroPower: Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n) } }, B) : start;
-    return { drained: n, carry: before < start ? start - before : 0, before, after, can: after > before };
+    const before = heroCarryLevel(save.persistent, B);
+    const after = heroStartLevel(save.persistent, B);
+    const owned = new Set(heroOwnedIds(save.persistent));
+    const missing = HERO_IDS.filter((id) => !owned.has(id));
+    const summary = [before !== after && `Lv${before} → Lv${after}`, missing.length && `ウェブ ${owned.size} 個 → ${HERO_IDS.length} 個`].filter(Boolean).join('　');
+    return { carry: after - before, before, after, missing, summary, can: after > before || missing.length > 0 };
   }
-
-  /** レベルもどし薬：吸われたまま持ち帰ったレベルと、敵に吸われた「勇者の力の解放」の段（開始レベル）を、吸われる前に戻す（無料・何度でも） */
   function drinkLevelPotion() {
     const p = save.persistent;
     const info = heroLevelInfo();
-    const { drained: n, before } = info;
+    const { before } = info;
     const hero = exploration.hero;
     const hb = combat.body(hero);
     if (!info.can) {
@@ -78,16 +72,16 @@ export function createBaseTools({ B, save, clock, later, audio, floatLog, explor
       floatLog.push({ text: `レベルもどし薬：吸われた力は無い（Lv${before} のまま）`, color: 'white', mark: '◇' });
       return;
     }
-    if (n > 0) p.baseUpgrades.heroPower = Math.min(BASE_UPGRADES.heroPower.max, (p.baseUpgrades.heroPower ?? 0) + n);
-    p.heroPowerDrained = 0;
     delete p.heroReturnLevel;
+    restoreHeroWeb(p);
     refreshBaseHero();
-    const after = heroStartLevel(p, B);
-    combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 110, color: '#ffd36b', width: 7, alpha: 0.95, life: 0.9 });
+    if (info.missing.length) combat.emit('heroWebRegain', { ids: info.missing, base: true });
+    const { summary } = info;
     combat.fx({ type: 'burst', x: hb.x, y: combat.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffd36b', '#ffffff', '#fff0b2'], count: 28, speed: [80, 220], size: [4, 8], life: 1.0, gravity: -60, glow: true });
-    combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 80, text: `Lv${before} → Lv${after}`, color: '#ffe066', size: 34, life: 1.8, wobble: 0.06 });
+    combat.fx({ type: 'ring', x: hb.x, y: hb.y - 20, r: 110, color: '#ffd36b', width: 7, alpha: 0.95, life: 0.9 });
+    combat.fx({ type: 'callout', x: hb.x, y: combat.head(hero).y - 80, text: summary, color: '#ffe066', size: 25, life: 1.8 });
     audio.playSE('learn');
-    floatLog.push({ text: `吸われていた力が戻った（Lv${before} → Lv${after}）`, color: 'gold', mark: '▲', importance: 'major' });
+    floatLog.push({ text: summary, color: 'gold', mark: '▲', importance: 'major' });
     scheduleSave(save);
   }
 

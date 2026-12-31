@@ -149,16 +149,14 @@ for (const k of ['surrender', 'nurse', 'hungry', 'promise']) assert.ok(B.huntTri
 {
   const t = setup();
   const g = put(t, 'kissBunny', 3, 0);
-  t.c.hs.hp = Math.round(t.c.hs.maxHp / 2);
   t.c.hs.mp = 100;
   assert.ok(withRandom(0, () => t.c.nurseOnClimaxEnd()), '看病される');
   assert.equal(t.exp.nurse?.id, g.id);
   assert.ok(chebyshev(g.tx, g.ty, t.hero.tx, t.hero.ty) <= 1, 'そばに来た');
   assert.ok(t.c.huntQuiet(g) && t.c.huntAct(g), '看病している子は、動かない');
-  const hp0 = t.c.hs.hp;
   const mp0 = t.c.hs.mp;
   t.c.huntTurn();
-  assert.ok(t.c.hs.hp > hp0 && t.c.hs.mp > mp0, '休むと回復する');
+  assert.ok(t.c.hs.mp > mp0, '休むと回復する');
   assert.equal(t.c.nurseMoveCheck(), 'wait', '歩こうとすると、起き上がる');
   assert.equal(t.exp.nurse, null);
   assert.ok(g.lured);

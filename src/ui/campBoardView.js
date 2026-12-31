@@ -1,6 +1,6 @@
 // File: src/ui/campBoardView.js
 // 旅の掲示板（2026-12-11 拠点の改修。dungeon/baseMap.js の board）：次の冒険の前に、拠点で見ておくことを 1 枚にまとめる。
-//   左：いまできること（勇者のウェブ・鍛錬・補充 など。できることだけ）と、ステージ
+//   左：いまできること（勇者のウェブ・補充 など。できることだけ）と、ステージ
 //   右：仲間 3 人の場所（いる子：同行・穢れ／いなくなった子：代わりに来たエロ味方・ついてくるか・ウェブ）と、拠点の浸食
 //   見るだけ（ここでは何も変えない）。それぞれの用事は、右の「拠点の用事」から、すぐに開ける
 import { COMPANIONS, COMPANION_IDS, kegareStage } from '../data/companions.js';
@@ -61,9 +61,7 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
   // ---- いまできること ----
   const now = paper('いまできること', '#fff4e0');
   const can = [];
-  if (todo.web) can.push(row(`勇者のウェブ：${todo.web} 個開ける`, `雪辱ポイント ${todo.rp}`, { on: true }));
-  if (todo.level) can.push(row('レベルもどし薬：吸われたレベルを戻せる', '', { on: true }));
-  if (todo.train) can.push(row(todo.trainBy === 'pillar' ? '鍛錬の柱：まだ鍛えていない' : '武闘家ちゃんと稽古：まだしていない', '冒険から戻るたびに 1 回', { on: true }));
+  if (todo.level) can.push(row('レベルもどし薬で力を戻せる', todo.web ? `ウェブ ${todo.web} 個` : '', { on: true }));
   if (todo.supply.length) can.push(row(`補充の箱：${todo.supply.map((x) => `${x.name} ${x.now} → ${x.target}`).join('、')}`, todo.invasion.fx?.supplyCut ? `浸食で、補充できる数が ${todo.invasion.fx.supplyCut} 減っている` : '', { on: true }));
   if (todo.chat) can.push(row(`${COMPANIONS[todo.chat.speaker].name}と${COMPANIONS[todo.chat.listener].name}が、ひそひそ話している`, 'どちらかに話しかけると、立ち聞きしてしまう', { on: true }));
   if (!can.length) can.push(row('支度は、もう済んでいる'));
@@ -77,7 +75,7 @@ export function openCampBoard({ B, save, playSE = () => {}, onClose = null }) {
     const n = p.stageClears?.[s.id] ?? 0;
     const G = open ? null : finalGate(p);
     const r = el('div', '', { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px', fontSize: '14px', lineHeight: '1.6', color: open ? '#3a2618' : '#8a7a86' });
-    r.append(el('div', s.name, { fontWeight: open && !n ? 'bold' : 'normal' }), el('div', open ? (n ? `${n} 回抜けた` : 'まだ抜けていない') : `${G.pips}　あと ${G.left} つ`, { color: open ? '#6a4c3c' : '#b8326f' }));
+    r.append(el('div', s.name, { fontWeight: open && !n ? 'bold' : 'normal' }), el('div', open ? (n ? `${n} 回抜けた` : 'まだ抜けていない') : G.lines.join('\n'), { whiteSpace: 'pre-line', color: open ? '#6a4c3c' : '#b8326f' }));
     sp.append(r);
   }
   left.append(sp);

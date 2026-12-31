@@ -161,7 +161,7 @@ export const kickMethods = {
         for (let k = 0; k < nn; k++) {
           const t = this.spillTiles(1)[0];
           if (!t) break;
-          if (this.spillPiece(e, t, { nodeOnly: true, force: true })) result.nodes += 1;
+          if (this.spillPiece(e, t, { force: true })) result.nodes += 1;
         }
       }
       // 濃さも上がる（2026-12-16 強化。我慢に余裕があっても）

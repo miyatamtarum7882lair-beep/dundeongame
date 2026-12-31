@@ -30,7 +30,8 @@ export const allyMethods = {
   spawnAdventurers() {
     const R = this.B.adventurer;
     if (!R || this.arena || Math.random() >= R.spawnChance) return;
-    const enemies = this.units.filter((u) => u.kind === 'enemy');
+    // 段の途中にいる敵も後で動くので、距離の基準にしない。
+    const enemies = this.units.filter((u) => u.kind === 'enemy' && !this.stepAt(u.tx, u.ty));
     if (!enemies.length) return;
     const crowded = enemies.filter((e) => enemies.some((o) => o !== e && chebyshev(o.tx, o.ty, e.tx, e.ty) <= 5));
     const anchors = crowded.length ? crowded : enemies;
@@ -52,7 +53,8 @@ export const allyMethods = {
           const r = Math.max(Math.abs(dx), Math.abs(dy));
           if (r < 2 || !this.map.inBounds(x, y) || this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y)) continue;
           const d = dist[y * this.map.w + x];
-          if (d < R.minHeroDist) continue;
+          // 後から offTheSteps で別の床に移すと、敵の近く・主人公からの距離の条件が崩れる。
+          if (d < R.minHeroDist || this.stepAt(x, y)) continue;
           cells.push({ x, y });
         }
       }
@@ -84,7 +86,7 @@ export const allyMethods = {
           const x = anchor.tx + dx;
           const y = anchor.ty + dy;
           if (Math.max(Math.abs(dx), Math.abs(dy)) < 2 || !this.map.inBounds(x, y) || this.map.tileAt(x, y) !== TILE.FLOOR || this.unitAt(x, y)) continue;
-          if (chebyshev(x, y, this.hero.tx, this.hero.ty) < 2) continue;
+          if (chebyshev(x, y, this.hero.tx, this.hero.ty) < 2 || this.stepAt(x, y)) continue;
           cells.push({ x, y });
         }
       }

@@ -7,8 +7,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { RARE_SKILLS, RARE_IDS } from '../src/data/rareSkills.js';
 import { rareOn, rareEquipped } from '../src/battle/rareSkill.js';
-import { heroNodeAvailable, heroNodeCost, buyHeroNode, pressRareNode, heroWebView } from '../src/battle/heroWeb.js';
-import { HERO_WEB } from '../src/data/heroWeb.js';
+import { loseHeroNode, heroWebView } from '../src/battle/heroWeb.js';
 import { layoutFor, webNodeInfo } from '../src/data/webLayout.js';
 import { fallRpMul } from '../src/data/fallBlessings.js';
 import { treeState } from '../src/battle/skillTree.js';
@@ -26,40 +25,20 @@ function setup() {
   exp.combat.on('log', (kind, p) => logs.push({ kind, p }));
   return { save, exp, c: exp.combat, hero: exp.hero, logs };
 }
-const giveBridge = (p, br) => {
-  const d = HERO_WEB.bridges[br];
-  p.baseUpgrades ??= {};
-  for (const [up, lv] of Object.entries(d.ups)) p.baseUpgrades[up] = lv;
-};
-
-// ---- ウェブの形：ブリッジの先に 2 つずつ ----
 {
   const L = layoutFor('hero');
   const rares = L.nodes.filter((n) => n.kind === 'rare');
   assert.equal(rares.length, RARE_IDS.length);
-  // 2026-11-29：外周のレアスキル（outer）は、そのゾーンの外周のいちばん外（X3）とつながる
-  for (const n of rares) {
-    const from = RARE_SKILLS[n.rare].outer ? `${RARE_SKILLS[n.rare].outer}X3` : `b:${RARE_SKILLS[n.rare].bridge}`;
-    assert.ok(L.edges.some(([a, b]) => a === from && b === n.id), `${n.id} は ${from} とつながる`);
-  }
+  for (const n of rares) assert.equal(n.ring, 4);
   assert.equal(layoutFor('kissDevil').nodes.filter((n) => n.kind === 'rare').length, 0, '女の子のウェブには無い');
 }
-
-// ---- 開く（2026-11-24：常に持つのはやめた。開くと、冒険の中の金の宝箱から出る） ----
 {
   const p = createDefaultSave().persistent;
   p.rp = 5000;
-  assert.equal(heroNodeAvailable(p, 'r:rareReason').ok, false, 'ブリッジが無いと開けない');
-  giveBridge(p, 'cruel');
-  assert.ok(heroNodeAvailable(p, 'r:rareReason').ok);
-  assert.equal(heroNodeCost(p, 'r:rareReason'), B.rareSkills.cost);
-  assert.ok(buyHeroNode(p, 'r:rareReason').ok);
-  assert.equal(p.rp, 5000 - B.rareSkills.cost);
-  assert.equal(rareEquipped(p), null, '開いただけでは、持たない');
-  assert.ok(pressRareNode(p, 'r:rareSeal').ok);
   assert.equal(rareEquipped(p), null);
-  assert.equal(pressRareNode(p, 'r:rareReason').ok, false, '開いたものを押しても、何も起きない');
-  assert.equal(p.rp, 5000 - 2 * B.rareSkills.cost);
+  assert.ok(RARE_IDS.every((id) => p.rareSkills[id]));
+  loseHeroNode(p, 'r:rareBlade', 'absorb');
+  assert.equal(p.rp, 5000);
   const v = heroWebView(p);
   assert.equal(webNodeInfo(v, 'r:rareSeal', 'hero').got, true);
   assert.equal(webNodeInfo(v, 'r:rareBlade', 'hero').got, false);
@@ -91,15 +70,17 @@ const giveBridge = (p, br) => {
   const p = t.save.persistent;
   p.rareSkills = { rareEndure: true };
   p.rareEquip = 'rareEndure';
-  t.c.hs.hp = 3;
-  assert.equal(t.c.rareEndureLoss(5), 2, 'HP 1 が残る');
+  Object.assign(t.c.hs, { level: 3, exp: 0 });
+  t.c.takeHeroExp(1e9);
+  assert.equal(t.c.hs.level, 2, 'Lv1 になる直前でこらえる');
   assert.ok(t.logs.some((l) => l.kind === 'rareEndure'));
-  assert.equal(t.c.rareEndureLoss(5), 5, '2 度目は効かない');
+  t.c.takeHeroExp(1e9);
+  assert.equal(t.c.hs.level, 1, '2 度目は効かない');
   const u = setup();
   u.save.persistent.rareSkills = { rareEndure: true };
   u.save.persistent.rareEquip = 'rareEndure';
-  u.c.hs.hp = 10;
-  assert.equal(u.c.rareEndureLoss(4), 4, '倒れないなら、そのまま（使わない）');
+  Object.assign(u.c.hs, { level: 3, exp: 10 });
+  assert.equal(u.c.takeHeroExp(4).lost, 4, '通常はそのまま');
   assert.ok(!u.save.currentRun.rareEndureUsed);
 }
 {
@@ -149,6 +130,7 @@ console.log('rare skills & defeat choice: ok');
   t.c.on('rareOffer', (o) => offers.push(o));
   const relicOffers = [];
   t.c.on('relicOffer', (o) => relicOffers.push(o));
+  p.rareSkills = {};
   t.c.openGoldChest();
   assert.equal(offers.length, 0, '何も開いていなければ、ふつうの宝箱');
   assert.equal(relicOffers.length, 1);

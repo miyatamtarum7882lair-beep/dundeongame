@@ -13,7 +13,7 @@ export const MARK_PLACES = {
   title: '肩書き',
   screen: '画面のふち',
   web: '勇者のウェブの画面',
-  mpBar: '我慢のバー',
+  mpBar: '管の縁',
   sprite: '主人公の姿',
   minimap: 'ミニマップ',
   sway: '画面の揺れ'
@@ -47,7 +47,7 @@ export const DEFEAT_MARKS = {
   },
   witchSuccubus: {
     girls: ['witchSuccubus'], place: 'mpBar', icon: '媚', color: '#ff7ac8',
-    text: '我慢のバーの、桃色のにじみ',
+    text: '管の縁の、桃色のにじみ',
     debuff: { name: '媚薬漬け', desc: '我慢の最大値 -8%', key: 'maxMp', mul: 0.92 }
   },
   shrinkWitch: {

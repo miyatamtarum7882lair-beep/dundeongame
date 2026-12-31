@@ -4,7 +4,7 @@
 //     描くのは ui/isle/（空と雲海・島の縁と崖・床・置き物）と ui/view/isleView.js。置き物は ui/baseFixtures3d.js。考え方は docs/base-camp.md
 //     帰ってきて、整えて、すぐまた出る（2026-12-19 から変わらない）。着く場所のまわりに、用事が 1 列に並ぶ
 //     北の島「門のテラス」：北の縁に、夢の門が 8 つ（通常ステージ 7 つ。まん中のとなりに、大きな淫魔城の門）。その手前に「整えの列」（着く場所は、道のまん中）：
-//       西に雪辱（鍛錬の柱・織り直しの祭壇・雪辱の祭壇・レベルもどし薬。うしろに祠）。レベルもどし薬は、いつも雪辱の祭壇のとなり
+//       西に雪辱（織り直しの祭壇・雪辱の祭壇・レベルもどし薬。うしろに祠）。レベルもどし薬は、いつも雪辱の祭壇のとなり
 //       東に支度（補充の箱・武器の棚・姿見・旅の掲示板。うしろに、星をうつす水鏡）
 //       まん中の 1 歩先に「もう一度の門」（さっき行ったステージへ。行ったことがあれば）
 //     まん中の島「星の火」：落ちてきた星が燃える火皿と、白い長椅子
@@ -21,10 +21,9 @@ import { TILE, DECO } from './tiles.js';
 // 置き物（id → 名前・何をするか・どの部屋）
 export const BASE_PROPS = {
   weaponRack: { name: '武器の棚', hint: '持っていく武器を選ぶ', room: 'camp' },
-  upgradeAltar: { name: '勇者のウェブ', hint: '雪辱ポイントで、勇者を強くする', room: 'camp' },
+  upgradeAltar: { name: '勇者のウェブ', hint: '持っている力・失った力を見る', room: 'camp' },
   supplyBox: { name: '補充の箱', hint: '道具を補充する（決めた数まで。勇者のウェブで増える）', room: 'camp' },
-  trainPillar: { name: '鍛錬の柱', hint: '1 周に 1 回、耐性・攻撃力・会心・我慢の最大値などをひとつ鍛える（武闘家ちゃんがいなくなると現れる）', room: 'camp' },
-  webAltar: { name: '織り直しの祭壇', hint: '雪辱ポイントで、弱さや女の子のウェブを消す', room: 'camp' },
+  webAltar: { name: '織り直しの祭壇', hint: '女の子のウェブをはじめに戻す', room: 'camp' },
   mirror: { name: '姿見', hint: 'ステータス', room: 'camp' },
   board: { name: '旅の掲示板', hint: '次の冒険の前に：できること・仲間・浸食のまとめ', room: 'camp' },
   bookshelf: { name: '図鑑の書架', hint: '図鑑', room: 'gallery' },
@@ -39,7 +38,7 @@ export const BASE_PROPS = {
 
 // BASE_PROPS に無い置き物。レベルもどし薬は、2026-12-19 から、いつも雪辱の祭壇のとなり（前は、僧侶ちゃんがいなくなったときだけ）
 export const EXTRA_PROPS = {
-  levelPotion: { name: 'レベルもどし薬', hint: '吸われたレベルを戻す（無料・何度でも。僧侶ちゃんに頼んでも同じ）' },
+  levelPotion: { name: 'レベルもどし薬', hint: 'レベルとウェブを戻す（無料・何度でも。僧侶ちゃんに頼んでも同じ）' },
   memento: { name: '空いた場所', hint: '調べる（残していった物・最後のことば）' },   // 2026-12-04：さらわれて戻らなかった子の場所
   allyNook: { name: 'エロ味方の席', hint: '話す（連れていく・一枚絵・ウェブ・浸食）' }   // 2026-12-11：代わりに来たエロ味方の家具（名前は data/lewdAllies.js の nook）
 };
@@ -101,7 +100,7 @@ export const PAVILION_DOOR = { priest: { x: 17, y: 14 }, mage: { x: 20, y: 14 },
 export const STATION = { priest: { x: 18, y: 14 }, mage: { x: 21, y: 14 }, monk: { x: 24, y: 14 } };
 /** 整えの列（西：雪辱。東：支度）。レベルもどし薬は、雪辱の祭壇のとなり（着く場所から 2 歩） */
 export const PREP_ROW = {
-  trainPillar: { x: 4, y: ROW_Y }, webAltar: { x: 6, y: ROW_Y }, upgradeAltar: { x: 8, y: ROW_Y }, levelPotion: { x: 10, y: ROW_Y },
+  webAltar: { x: 6, y: ROW_Y }, upgradeAltar: { x: 8, y: ROW_Y }, levelPotion: { x: 10, y: ROW_Y },
   supplyBox: { x: 14, y: ROW_Y }, weaponRack: { x: 16, y: ROW_Y }, mirror: { x: 18, y: ROW_Y }, board: { x: 20, y: ROW_Y }
 };
 /** 浸食の休憩所（庭のまん中。浸食 2〜） */
@@ -162,7 +161,7 @@ function campMap(rnd) {
   for (const [x, y] of TREES) solid({ kind: 'starTree', x, y, w: 1, h: 1 });
   for (const [x, y] of PLANTERS) solid({ kind: 'planter', x, y, w: 1, h: 1 });
   solid({ kind: 'shrine', x: 3, y: ROW_Y - 1, w: 6, h: 1 });   // 雪辱の祠（雪辱の置き物の、すぐ奥）
-  solid({ kind: 'dummy', x: 3, y: ROW_Y + 2, w: 1, h: 1 });    // 稽古の人形（鍛錬の柱の手前）
+  solid({ kind: 'dummy', x: 3, y: ROW_Y + 2, w: 1, h: 1 });    // 稽古の人形
   for (const id of COMPANIONS_ORDER) solid({ kind: 'station', id, ...STATION[id], w: 1, h: 1 });   // 仲間の持ち場（いなくなった子は exploration が外す）
   for (const [dx, dy] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) solid({ kind: 'obelisk', x: CAMP_CIRCLE.x + dx, y: CAMP_CIRCLE.y + dy, w: 1, h: 1 });
 
@@ -196,7 +195,7 @@ function campMap(rnd) {
 }
 
 /** 立体で描く置き物（ui/baseFixtures3d.js。exploration が prop.fx3d を付けて、map.camp.fixtures に積む） */
-export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'trainPillar', 'musicBox', 'exitPath',
+export const FIXTURE_PROPS = new Set(['door', 'weaponRack', 'supplyBox', 'mirror', 'board', 'upgradeAltar', 'webAltar', 'musicBox', 'exitPath',
   'levelPotion', 'memoryCrystal', 'techBasin', 'bookshelf', 'memento', 'allyNook', 'debugSign', 'debugArmory', 'debuffWipe']);
 /** ハートのアーチ（浸食 3〜。帰り道の桟橋の上）：柱のマス */
 export const HEART_ARCH = { x: 11, y: 17, w: 3, h: 1 };

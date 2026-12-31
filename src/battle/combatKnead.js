@@ -5,7 +5,7 @@
 //     ・濃くなる量 ×(1 + densityPerStack × 重ね)
 //     ・我慢に余裕があるときの「ほとんど濃くならない」がゆるむ（highMpMul まで）
 //     ・毎ターン、もみもみされて、少しずつ濃くなる（perTurn × 重ね）
-//   見た目は、左下のレベルの宝石と勇者のウェブを、両手でもみもみする（ui/kneadFx.js）。HP・我慢は減らない（ただ、ゆるむだけ）
+//   見た目は、左下のレベルの宝石と勇者のウェブを、両手でもみもみする（ui/kneadFx.js）。魔力・我慢は減らない（ただ、ゆるむだけ）
 //   2026-12-16：手つきが 2 つ（style）。squeeze 両側からぎゅーっ（かかった瞬間に、たくさん濃くなる）／rub もみもみ（毎ターン、よく濃くなる）。足でする子は foot
 import { chebyshev } from '../dungeon/gridMath.js';
 import { KNEADERS, KNEAD_LINES, KNEAD_TICK_LINES, KNEAD_CHANCE, KNEAD_SQUEEZE_CHANCE, KNEAD_SQUEEZE_LINES, KNEAD_SQUEEZE_TICK_LINES } from '../data/kneadLines.js';

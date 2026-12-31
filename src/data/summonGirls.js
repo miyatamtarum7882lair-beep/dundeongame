@@ -189,7 +189,7 @@ export const SUMMON_PULL = ['geChain'];
 //   common（全員）：resistMul 耐性を搾る量の倍率（ふつうの子の 2 倍）・resistPer 1 回に搾る耐性
 export const SUMMON_GIRL_CFG = {
   tongueFiend: { body: { bust: true }, kit: { reach: 3, levelPerSec: 0.004, lickR: 3, askMpRate: 0.25, askBoost: 1.12 } },
-  hornNun: { body: { bust: true }, kit: { sinMax: 20, sinMul: 0.05, confessLowMul: 1.6, forgiveHp: 0.05, sinWeakAt: 5 } },
+  hornNun: { body: { bust: true }, kit: { sinMax: 20, sinMul: 0.05, confessLowMul: 1.6, forgiveMp: 0.05, sinWeakAt: 5 } },
   goldEmpress: { body: { bust: true }, kit: { buyGold: 0.2, levelPrice: 0.01, pullN: 2, ownedGold: 0.15, ownedEscape: 2, boostPer: 0.04 } },
   throneHips: { body: { hip: true, bounce: 'back', block: true }, kit: { throneR: 1, levelPerPress: 0.003, carryFar: 4 } },
   roseBride: { body: { bust: true }, kit: { meroMax: 10, near: 2, vowAdd: 3, cageTurns: 3, meroDrain: 0.03, askUp: 1.3 } },
@@ -198,9 +198,9 @@ export const SUMMON_GIRL_CFG = {
 };
 export const SUMMON_COMMON = { resistMul: 2, resistPer: 4, tailChance: 1 };   // 2026-12-12：resistPer 3 → 4（能力のドレインを強化）
 // 全員のしくみの数値（ウェブのノードで伸びる。battle/girls/summon/index.js）
-//   squeezeMul 耐性を搾る量の倍率・doppyunPer まとめてどっぴゅん♡で、耐性 1 つから搾る量・doppyunAtk／doppyunCrit 鍛えた攻撃力・会心率もいっしょに搾る段
+//   squeezeMul 耐性を搾る量の倍率・doppyunPer まとめてどっぴゅん♡で、耐性 1 つから搾る量・doppyunMana 魔力も吸う量
 //   bindSqueeze 拘束のはじめに搾る回数・levelSip 技が当たるたびに、レベルをひと口もらう確率
-export const SUMMON_KIT_COMMON = { squeezeMul: 1, doppyunPer: 6, doppyunAtk: 0, doppyunCrit: 0, bindSqueeze: 1, levelSip: 0 };
+export const SUMMON_KIT_COMMON = { squeezeMul: 1, doppyunPer: 6, doppyunMana: 0, bindSqueeze: 1, levelSip: 0 };
 for (const c of Object.values(SUMMON_GIRL_CFG)) c.kit = { ...SUMMON_KIT_COMMON, ...c.kit };
 
 // 絵が無い子に、似た子の絵を貸す（data/girlLooks.js）。2026-12-12：7 人とも絵が届いた（髪型 a・b）ので空

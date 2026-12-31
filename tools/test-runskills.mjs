@@ -1,7 +1,7 @@
 // その冒険だけの技能（everyKills 体ごと）・武器技・汎用スキル・拠点の強化・堕ち度のアイテム
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Combat } from '../src/battle/combat.js';
 import { Unit } from '../src/dungeon/unit.js';
 import { RUN_SKILLS, ACTIVE_SKILLS, runSkillCandidates, runSkillDesc, activeSkillIds, weaponTechIds } from '../src/data/runSkills.js';
@@ -23,7 +23,7 @@ function setup(specs = [['kissDevil', 6, 5]]) {
     unitAt: (x, y) => units.find((u) => u.tx === x && u.ty === y) ?? null, refresh: () => {}, removeUnit: (u) => units.splice(units.indexOf(u), 1), stepToward: () => false,
     enemyDist: (e) => Math.max(Math.abs(e.tx - hero.tx), Math.abs(e.ty - hero.ty))
   };
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   const combat = new Combat(B, save, exp);
   const logs = [];
   combat.on('log', (kind) => logs.push(kind));
@@ -61,7 +61,7 @@ function setup(specs = [['kissDevil', 6, 5]]) {
   assert.ok(attackPower(s.save, B) > B.weapons.sword.attack, '攻撃上限アップ');
   assert.ok(touchChanceAdd(s.save, B) < 0);
   assert.ok(expGainMul(s.save, B) === 1, '経験の糧は無くなった');
-  assert.equal(defenseOf(s.save, B), B.defense.base + B.runSkills.values.drainGuard, 'かたい守り：防御力');
+  assert.equal(defenseOf(s.save, B), B.runSkills.values.drainGuard, '守りの心得を失っても、かたい守りの分は効く');
   assert.ok(densityGainMul(s.save, B) < 1);
   run.expDensity = 0;
   s.combat.hs.mp = 1;
@@ -116,7 +116,7 @@ console.log('run skills / base upgrades / corruption items: ok');
 // 堕ち度は、次の階・クリアで醒めない（ダンジョンに入るときだけ 0 に戻る）
 {
   const { decayCorruption, CORRUPTION } = await import('../src/data/corruption.js');
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   shiftCorruption(p, 3);
   assert.equal(decayCorruption(p), 0);
   assert.equal(corruptionState(p).level, 3, '醒めない');
@@ -146,15 +146,15 @@ console.log('run skills / base upgrades / corruption items: ok');
 console.log('fall decay / density / edge / lose habit: ok');
 
 
-// スキル（押して使う）：武器技 2 ＋ 汎用スキル 2 の 4 枠。強いものほどクールダウンが長い
+// スキル（押して使う）：武器技 2 ＋ 汎用スキル 2 の 4 枠。強いものほど消費魔力が多い
 {
   const A = B.runSkills.active;
-  assert.ok(ACTIVE_SKILLS.every((x) => A[x.id]?.cooldown > 0), 'クールダウンがある');
+  assert.ok(ACTIVE_SKILLS.every((x) => A[x.id]?.mana > 0), '消費魔力がある');
   assert.equal(B.runSkills.maxActive, 4);
   assert.ok(!['magic', 'shockwave', 'cleanse', 'drainBack', 'focus', 'thornAura', 'comboStance', 'parry', 'barrage', 'kiai', 'hedge', 'pinShot', 'meditate', 'holyChain'].some((id) => RUN_SKILLS.find((x) => x.id === id)), '整理したスキルは無い');
   const general = ACTIVE_SKILLS.filter((x) => !x.weapon);
   assert.ok(general.filter((x) => x.move).length >= 5, '動きのスキルが多め');
-  assert.ok(A.thunder.cooldown > A.whirl.cooldown && A.whirl.cooldown > A.lunge.cooldown, '強いものほど長い');
+  assert.ok(A.thunder.mana > A.whirl.mana && A.whirl.mana > A.lunge.mana, '強いものほど多い');
   // 武器ごとに、固有技と範囲技の 2 つ（拳は正拳と発勁）
   for (const w of ['sword', 'fist', 'spear', 'bow', 'staff']) assert.equal(weaponTechIds(w).length, 2, w);
   assert.deepEqual(weaponTechIds('fist'), ['seiken', 'hakkei']);
@@ -194,7 +194,7 @@ console.log('fall decay / density / edge / lose habit: ok');
     s.save.currentRun.runSkillOffer = [id];
     s.combat.chooseRunSkill(id);
   };
-  // 旋風斬り：まわりの敵すべて。使うとクールダウン、ターンごとに戻る
+  // 旋風斬り：まわりの敵すべて。使うと魔力が減り、ターンごとに戻る
   {
     const s = setup([['kissDevil', 6, 5], ['kissDevil', 4, 4], ['kissDevil', 9, 9]]);
     assert.ok(s.combat.skillBlocked('whirl'), '持つまで使えない');
@@ -202,10 +202,10 @@ console.log('fall decay / density / edge / lose habit: ok');
     const hp = s.enemies.map((e) => e.hp);
     assert.equal(s.combat.heroSkill('whirl'), null);
     assert.ok(s.enemies[0].hp < hp[0] && s.enemies[1].hp < hp[1] && s.enemies[2].hp === hp[2]);
-    assert.equal(s.combat.skillWait('whirl'), B.runSkills.active.whirl.cooldown);
-    assert.ok(/ターン/.test(s.combat.skillBlocked('whirl')));
-    for (let i = 0; i < B.runSkills.active.whirl.cooldown; i++) s.combat.skillTick();
-    assert.equal(s.combat.skillWait('whirl'), 0);
+    const cost = B.runSkills.active.whirl.mana;
+    assert.equal(s.combat.hs.mana, B.mana.max - cost);
+    for (let i = 0; i < cost / B.mana.perTurn; i++) s.combat.magicTick();
+    assert.equal(s.combat.hs.mana, B.mana.max);
   }
   // 武器技のレベル：Lv5 まで。威力が上がり、Lv3 で押し返しが付く
   {
@@ -213,10 +213,10 @@ console.log('fall decay / density / edge / lose habit: ok');
     const run = s.save.currentRun;
     learn(s, 'whirl');
     const m1 = s.combat.skillA('whirl').mul;
-    const cd1 = s.combat.skillCooldown('whirl');
+    const cost1 = s.combat.skillMana('whirl');
     for (let i = 0; i < 2; i++) learn(s, 'whirl');
     assert.equal(run.runSkills.whirl, 3);
-    assert.ok(s.combat.skillA('whirl').mul > m1 && s.combat.skillCooldown('whirl') < cd1, 'Lv3：強く、早く');
+    assert.ok(s.combat.skillA('whirl').mul > m1 && s.combat.skillMana('whirl') < cost1, 'Lv3：効き目が上がり、消費が減る');
     assert.equal(s.combat.skillA('whirl').push, 1, 'Lv3：押し返す');
     s.combat.heroSkill('whirl');
     assert.equal(s.enemies[0].tx, 7, '押し返した');
@@ -230,16 +230,16 @@ console.log('fall decay / density / edge / lose habit: ok');
     const s = setup([['kissDevil', 6, 5]]);
     const run = s.save.currentRun;
     for (const id of ['heal', 'flash']) learn(s, id);
-    const cd1 = s.combat.skillCooldown('heal');
+    const cost1 = s.combat.skillMana('heal');
     const r1 = s.combat.skillA('heal').mpRate;
     learn(s, 'heal');
     assert.equal(run.runSkills.heal, 2);
     assert.deepEqual(activeSkillIds(run), ['heal', 'flash'], 'レベル上げで枠の場所は変わらない');
-    assert.ok(s.combat.skillA('heal').mpRate > r1 && s.combat.skillCooldown('heal') < cd1, 'Lv2：強く、早く');
+    assert.ok(s.combat.skillA('heal').mpRate > r1 && s.combat.skillMana('heal') < cost1, 'Lv2：効き目が上がり、消費が減る');
     learn(s, 'heal');
     assert.equal(run.runSkills.heal, B.runSkills.levels.max);
     assert.ok(!runSkillCandidates(run, B, s.save.persistent).some((x) => x.id === 'heal'), '最大なら出ない');
-    assert.ok(/Lv|ターン/.test(runSkillDesc(ACTIVE_SKILLS.find((x) => x.id === 'heal'), B, 3)));
+    assert.ok(/消費魔力/.test(runSkillDesc(ACTIVE_SKILLS.find((x) => x.id === 'heal'), B, 3)));
   }
   // 動きのスキル：入れ替わり・駆け抜け・跳躍・飛び退き
   {
@@ -298,9 +298,9 @@ console.log('fall decay / density / edge / lose habit: ok');
   {
     const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'heal');
-    const cd = s.combat.skillCooldown('heal');
+    const cost = s.combat.skillMana('heal');
     s.save.currentRun.runSkills.quickMind = 2;
-    assert.ok(s.combat.skillCooldown('heal') < cd);
+    assert.ok(s.combat.skillMana('heal') < cost);
     s.save.currentRun.runSkills.calmBreath = 1;
     s.combat.hs.mp = 0;
     s.combat.skillTurnEnd();
@@ -321,6 +321,7 @@ console.log('fall decay / density / edge / lose habit: ok');
     for (const id of ['barrier', 'stealth']) learn(s, id);
     s.combat.heroSkill('barrier');
     assert.ok(s.combat.buffs.mult('drainTaken') < 1);
+    s.combat.restoreMana(B.mana.max);
     s.combat.heroSkill('stealth');
     assert.ok(s.combat.buffs.has('stealth'));
     // 汎用スキルの枠（2）が埋まっていたら、新しい汎用スキルは候補に出ない（武器技は出る）
@@ -333,7 +334,7 @@ console.log('fall decay / density / edge / lose habit: ok');
     const s = setup([['kissDevil', 6, 5]]);
     learn(s, 'whirl');
     assert.equal(s.combat.heroMagic(), null);
-    assert.ok(s.combat.skillWait('whirl') > 0);
+    assert.equal(s.combat.hs.mana, B.mana.max - B.runSkills.active.whirl.mana);
   }
 }
 console.log('active skills: ok');

@@ -1,6 +1,6 @@
 // File: src/data/relics.js
 import { FORCED_GEAR } from './forcedGear.js';
-// レリック（2026-11-24。装身具をまとめ直した）：その冒険だけの、クールダウンの無い能力。宝箱で手に入る（3 つから 1 つ選ぶ）。
+// レリック（2026-11-24。装身具をまとめ直した）：その冒険だけの、身につけると働く能力。宝箱で手に入る（3 つから 1 つ選ぶ）。
 //   拠点に戻るたびに、持っていたレリックは雪辱ポイントに換わって 0 になる（balance.relics.rpEach）。数に上限は無く、同じものは重なる（max まで）。
 //   種類：trinket（ここの RELICS。効き目は eff）／skill（data/runSkills.js の、押して使わない技能。効き目は currentRun.runSkills の回数）
 //   呪い（cursed）：大きな得と、代償。宝箱の中で、代償も見えている（選ばなければ付かない）。外せない。
@@ -12,7 +12,7 @@ import { FORCED_GEAR } from './forcedGear.js';
 //     debuffMul 永続デバフ（重なる堕落・負け癖）の効果
 //     killHeal 倒すたびに、最大MPのこの割合が戻る / resistAll 全部位の耐性 + / goldMul 拾うお金 / rangeAdd 弓・杖の射程 +
 //     densityMul 経験値が濃くなる量 / firstStrike 無傷の子へのダメージ / eliteMul エリートへのダメージ
-//     lowMpAttack MP が 3 割以下のときの攻撃 / skillCdMul スキルの待ち時間 / climaxHpMul 絶頂で減る HP
+//     lowMpAttack MP が 3 割以下のときの攻撃 / manaCostMul スキルの消費魔力 / climaxWillCap 絶頂直後の我慢の上限
 export const RELICS = {
   // ---- 祝福 ----
   luckyBell: { name: '幸運の鈴', icon: '♪', desc: '倒したときの経験値 +15%', eff: { expMul: 1.15 } },
@@ -24,7 +24,7 @@ export const RELICS = {
   hawkMonocle: { name: '鷹の目の片眼鏡', icon: '◉', desc: '弓・杖の射程 +1', eff: { rangeAdd: 1 } },
   coolFan: { name: '涼風の扇', icon: '≋', desc: '経験値が濃くなる量 -25%', eff: { densityMul: 0.75 } },
   firstRing: { name: '先手の指輪', icon: '➶', desc: '無傷の敵へのダメージ +35%', eff: { firstStrike: 1.35 } },
-  sandGlass: { name: '時の砂時計', icon: '⧗', desc: 'スキルの待ち時間 -30%', eff: { skillCdMul: 0.7 } },
+  sandGlass: { name: '時の砂時計', icon: '⧗', desc: 'スキルの消費魔力 -30%', eff: { manaCostMul: 0.7 } },
   hunterBadge: { name: '狩人の徽章', icon: '★', desc: 'エリートへのダメージ +30%', eff: { eliteMul: 1.3 } },
   // ---- 呪い（cursed） ----
   cravingBlade: { cursed: true, name: '渇望の刃', icon: '⚔', desc: '攻撃力 ×1.5', cost: '敵を倒すたびに、経験値の濃さ +15', eff: { attackMul: 1.5, killDensity: 15 } },
@@ -36,7 +36,7 @@ export const RELICS = {
   berserkNeck: { cursed: true, name: '狂戦士の首飾り', icon: '☄', desc: '我慢が 3 割以下のとき、攻撃 ×2', cost: '防御力 -20', eff: { lowMpAttack: 2, def: -20 } },
   honeyPot: { cursed: true, name: '蜜壺のペンダント', icon: '❦', desc: '倒したときの経験値 ×1.8', cost: '経験値が濃くなる量 ×1.6', eff: { expMul: 1.8, densityMul: 1.6 } },
   ironMaiden: { cursed: true, name: '鉄の処女', icon: '⛊', desc: 'すべての部位の耐性 +18', cost: '攻撃力 ×0.8', eff: { resistAll: 18, attackMul: 0.8 } },
-  sweetShackle: { cursed: true, name: '甘い足枷', icon: '⛓', desc: '防御力 +80', cost: '絶頂で減る HP ×1.6', eff: { def: 80, climaxHpMul: 1.6 } },
+  sweetShackle: { cursed: true, name: '甘い足枷', icon: '⛓', desc: '防御力 +80', cost: '絶頂後の我慢は最大値の80%まで戻る', eff: { def: 80, climaxWillCap: 0.8 } },
   goldenCollar: { cursed: true, name: '黄金の首輪', icon: '♛', desc: '拾うお金 ×2.2', cost: '敵が湧く間隔 ×0.7', eff: { goldMul: 2.2, spawnMul: 0.7 } },
   twinRing: { cursed: true, name: '双子の指輪', icon: '∞', desc: '連撃率 +45%', cost: 'すべての部位の耐性 -10', eff: { comboAdd: 0.45, resistAll: -10 } },
   bloodChalice: { cursed: true, name: '血の聖杯', icon: '♆', desc: '倒すたびに、我慢が 12% 戻る', cost: '攻撃の 8% が、触れてしまう（ダメージ無し）', eff: { killHeal: 0.12, touchAny: 0.08 } },

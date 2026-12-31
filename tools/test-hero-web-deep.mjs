@@ -5,12 +5,12 @@ import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { layoutFor, HERO_LAYOUT_SEED, webNodeInfo } from '../src/data/webLayout.js';
-import { heroNodeDef, heroNodeAvailable, heroNodeOwned, buyHeroNode, heroWebView, autoBuyHeroWeb } from '../src/battle/heroWeb.js';
+import { heroNodeDef, heroNodeOwned, heroWebView } from '../src/battle/heroWeb.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { STATUSES } from '../src/data/conditioning.js';
 import { heroAttackUpMul, heroKeyBladeCrit, heroRegenMul, heroVialMul, heroOfferPlus, heroAfterglowAdd, heroEscapeInvulnTurns } from '../src/battle/heroUps.js';
-import { heroDreamLevel } from '../src/battle/heroBonus.js';
+import { heroStartLevel } from '../src/battle/heroBonus.js';
 import { defenseOf } from '../src/battle/defense.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
@@ -29,8 +29,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
   const v = heroWebView(createDefaultSave().persistent);
   for (const n of L.nodes) assert.ok(webNodeInfo(v, n.id, HERO_LAYOUT_SEED)?.node, `${n.id}：画面に出す中身`);
   for (const z of ZONES) {
-    assert.ok(L.edges.some(([a, b]) => a === `${z}X3` && b === `${z}Z0`), `${z}：外周の先から深層へ`);
-    assert.ok(L.edges.some(([a, b]) => b === `${z}V0` && a === `${z}Y3`), `${z}：深層の橋は、外周の小さなノードから`);
+    assert.ok(L.byId[`${z}V0`].ring > L.byId[`${z}X3`].ring);
   }
   // ノードどうしが重ならない（描いたときに見分けられる）
   for (let i = 0; i < L.nodes.length; i++) for (let j = i + 1; j < L.nodes.length; j++) {
@@ -44,26 +43,13 @@ const ZONES = ['charm', 'cruel', 'tease'];
   for (const def of defs) for (const [up, lv] of Object.entries(def.ups)) assert.ok(BASE_UPGRADES[up] && lv <= BASE_UPGRADES[up].max, `${def.name}：${up} ${lv}`);
 }
 
-// ---- 開く順：外周のいちばん外（X3）の先に、深層。深層の橋は、どちらの側からでも ----
+// 深層も初めから開いている。
 {
   const p = createDefaultSave().persistent;
-  p.rp = 1e7;
-  assert.equal(heroNodeAvailable(p, 'charmZ0').ok, false, 'X3 が無いと、深層へは行けない');
-  for (const id of ['charmM0', 'charmM1', 'charmM2', 'charmM3', 'charmX0', 'charmX1', 'charmX2', 'charmX3']) assert.ok(buyHeroNode(p, id).ok, id);
-  assert.ok(heroNodeAvailable(p, 'charmZ0').ok, '深層へ');
-  for (let i = 0; i < 6; i++) assert.ok(buyHeroNode(p, `charmZ${i}`).ok, `charmZ${i}`);
   assert.equal(p.baseUpgrades.keyBlade, 1, '要石「勇者の覚醒」');
   assert.ok(heroNodeOwned(p, 'charmZ5'));
-  // 深層の橋（tease → charm）：charm の W2 からでも開ける
-  assert.equal(heroNodeAvailable(p, 'teaseV0').ok, false);
-  for (const id of ['charmW0', 'charmW1', 'charmW2']) assert.ok(buyHeroNode(p, id).ok, id);
-  assert.ok(heroNodeAvailable(p, 'teaseV0').ok, '隣のゾーンの深層からも、橋へ');
-  assert.ok(buyHeroNode(p, 'teaseV0').ok);
   assert.equal(p.baseUpgrades.quietStep, 1);
-  // ぜんぶ開ける（自動振り分け）
   const q = createDefaultSave().persistent;
-  q.rp = 1e8;
-  autoBuyHeroWeb(q, { center: false });
   for (const n of layoutFor(HERO_LAYOUT_SEED).nodes) if (n.id !== 'c') assert.ok(heroNodeOwned(q, n.id), `${n.id} も開ける`);
   const owned = ownedHeroNodes(q);
   assert.ok(owned.includes('cruelZ5') && owned.includes('teaseW5'), 'こぼれる・奪われるノードにも、深層が入る');
@@ -73,7 +59,8 @@ const ZONES = ['charm', 'cruel', 'tease'];
 {
   const save = createDefaultSave();
   const p = save.persistent;
-  const before = { atk: heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }), lvl: heroDreamLevel(p, B), def: defenseOf(save, B), esc: heroEscapeInvulnTurns(save, B) };
+  p.baseUpgrades = {};
+  const before = { atk: heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }), lvl: heroStartLevel(p, B), def: defenseOf(save, B), esc: heroEscapeInvulnTurns(save, B) };
   p.baseUpgrades = { eliteHunt: 5, keyBlade: 1, regenUp: 4, vialUp: 4, skillOffer: 1, relicOffer: 1, patienceWard: 5, dreamDepth: 6, keyHeart: 1, escapeGrace: 1 };
   const V = B.baseUpgradeValues;
   assert.ok(Math.abs(heroAttackUpMul(save, B, { elite: true, hp: 5, maxHp: 10 }) - before.atk * (1 + V.eliteHunt * 5)) < 1e-9, '狩りの心得：エリートに');
@@ -84,7 +71,7 @@ const ZONES = ['charm', 'cruel', 'tease'];
   assert.equal(heroOfferPlus(p, B, 'skillOffer'), 1, '技能の目利き');
   assert.equal(heroOfferPlus(p, B, 'relicOffer'), 1, '宝の目利き');
   assert.equal(defenseOf(save, B), before.def, '我慢の耐え（2026-12-16：吸われる量を減らすのはやめた。段が残っていても効かない）');
-  assert.equal(heroDreamLevel(p, B), before.lvl + 300, '夢の深み');
+  assert.equal(heroStartLevel(p, B), before.lvl, '夢の深みでも開始レベルは上限');
   assert.equal(heroAfterglowAdd(p, B), B.heroWebDeep.heartAfterglow, '鋼の心');
   assert.equal(heroEscapeInvulnTurns(save, B), before.esc + 1, '抜け出しの間合い');
 }
@@ -105,11 +92,11 @@ function setup(ups, floor = 2) {
   const t = setup({ keyRoad: 1, floorMend: 1, quietStep: 1 });
   t.hs.mp = 100;
   t.exp.startFloor(2);
-  t.hs.hp = 1;
+  t.hs.mp = 1;
   const mp0 = t.hs.mp;
   t.c.deepFloorGifts();
   assert.ok(t.hs.mp > mp0, `旅の極意：我慢が戻る（${mp0} → ${t.hs.mp}）`);
-  assert.ok(t.hs.hp > 1, '階の癒し：HP が戻る');
+  assert.equal(t.hs.mp, mp0 + Math.round(t.hs.maxMp * (B.heroWebDeep.roadMp + B.heroWebDeep.mendMp)), '二つの我慢回復が重なる');
   assert.ok(t.c.escapeInvulnTurns >= B.heroWebDeep.quietTurns, '静かな足取り：しばらく捕まらない');
   const u = setup({}, 2);
   u.exp.startFloor(2);

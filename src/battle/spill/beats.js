@@ -94,9 +94,11 @@ export const spillBeatMethods = {
     const already = (this.spillSerial ?? 0) > (pl.spillSerial0 ?? 0);
     const n = (already ? 0 : K.base) + extra * (K.perChain ?? 1) + this.spillWebAdd(e);   // ウェブの外周「こぼし上手」：+1 つぶん。連鎖のボーナス（2026-12-06：連鎖ごとに +perChain）
     const piece = Math.random() < (K.pieceChance ?? 0) + (K.piecePer ?? 0) * extra;
+    const serial = this.spillSerial;
     this.spillSkillNow = pl.skillId;
     if (n > 0 || piece) this.spillFrom(e, Math.max(1, n), { piece, label: chain >= 2 ? `こぼれ連鎖 ×${chain}……止まらない` : 'こぼれた……', log: `${e.name}の「${this.skillLabel?.(pl.skillId, e) ?? pl.skillId}」で、経験値がこぼれた${chain >= 2 ? `（こぼれ連鎖 ×${chain}）` : ''}` });
-    else if (run.spillPrime) run.spillPrime.skill = pl.skillId;
+    // 当たった時点でこぼれ、ここでは追加の粒が出ない技でも、魔力は一度こぼす。
+    if (already && this.spillSerial === serial) this.spillStatTry('mana');
     this.spillSkillNow = null;
     if (run.spillPrime) run.spillPrime.skill = pl.skillId;
     this.spillRepeatPlan(e, pl.skillId, chain);   // 2026-12-06：次の番も、続けて

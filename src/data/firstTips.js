@@ -5,6 +5,7 @@
 //   stop：時間を止めて、「わかった」を押すまで待つ（読んでいるあいだに損をする場面だけ。ふやさない）／topic：「くわしく」で開く、遊び方の話題（data/guide.js）
 //   text：1 つの札に 2 行まで。くわしいことは、遊び方に任せる
 import { keyName, keyNote, walkKeys } from './keys.js';
+import { MANA } from './balance/mana.js';
 
 const orKey = (action) => { const k = keyName(action); return k && `（キーなら ${k}）`; };
 
@@ -12,12 +13,12 @@ export const FIRST_TIPS = [
   // ---- 拠点 ----
   {
     id: 'gate', where: 'base', topic: 'start', title: 'まずは、冒険へ',
-    text: () => ['右の「夢の門へ」から、ステージを選ぶ。', '負けても、ここに戻ってくるだけ。'],
+    text: () => ['魔王を倒した勇者は、サキュバスの夢に囚われた。', '右の「夢の門へ」から、ステージを選ぶ。'],
     when: () => true, done: (s) => !s.base
   },
   {
-    id: 'web', where: 'base', topic: 'rp', title: '勇者を強くできる',
-    text: () => ['雪辱ポイントを「勇者のウェブ」で使う。', 'すんだら「もう一度」で、同じステージへ。'],
+    id: 'web', where: 'base', topic: 'rp', title: '失った力を戻す',
+    text: () => ['レベルもどし薬で、レベルとウェブが戻る。', 'すんだら「もう一度」で、同じステージへ。'],
     when: (s) => s.runs > 0 && s.webReady, done: (s) => s.webOpened
   },
   // ---- 冒険 ----
@@ -33,7 +34,7 @@ export const FIRST_TIPS = [
   },
   {
     id: 'skill', where: 'run', topic: 'skill', title: 'スキル',
-    text: () => [`左上の枠をクリックして、向きを選んで、もう一度クリック${orKey('skill1')}。`],
+    text: () => [`左上の枠をクリックして、向きを選んで、もう一度クリック${orKey('skill1')}。`, '枠の右下の数だけ魔力を使う。'],
     when: (s) => s.attacks > 1 && s.enemyDist <= 5, done: (s) => s.skills > 0
   },
   {
@@ -42,8 +43,8 @@ export const FIRST_TIPS = [
     when: (s) => s.stairsSeen, done: (s) => s.floorsDown > 0
   },
   {
-    id: 'climax', where: 'run', topic: 'hp', title: 'HP が減った',
-    text: () => ['HP が減るのは、絶頂したときだけ。0 になると負け。'],
+    id: 'climax', where: 'run', topic: 'hp', title: '絶頂と魔力',
+    text: () => [`絶頂のたびに、最大魔力の ${Math.round(MANA.climaxRate * 100)}% を失う。`, 'Lv1 で経験値も 0 になると負け。'],
     when: (s) => s.climaxes > 0, sec: 14
   },
   {
@@ -68,7 +69,7 @@ export const FIRST_TIPS = [
   },
   {
     id: 'limit', where: 'run', topic: 'limit', stop: true, title: '我慢の限界',
-    text: () => ['左上のゲージが 0 になると、絶頂する。', '攻撃できない。1 歩に 2 ターンかかる。'],
+    text: () => ['左下の管の縁が限界ゲージ。100 で絶頂する。', '攻撃できない。1 歩に 2 ターンかかる。'],
     when: (s) => s.limitSec > 0.8
   }
 ];

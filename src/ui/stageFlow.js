@@ -64,7 +64,7 @@ export function createStageFlow({
     if (room === 'camp') {
       const last = STAGES_BY_ID[save.persistent.lastStageId];
       floatLog.push({ text: last ? `目の前の門で、もう一度「${last.name}」へ` : '夢の入り口：できることは、右の「拠点の用事」から', color: 'gold', mark: '✦', importance: 'major' });
-      if (heroLevelInfo().can) floatLog.push({ text: '吸われたレベルを戻せる（レベルもどし薬）', color: 'gold', mark: '▲', importance: 'major' });
+      if (heroLevelInfo().can) floatLog.push({ text: 'レベルもどし薬で力を戻せる', color: 'gold', mark: '▲', importance: 'major' });
     }
     dock()?.dirty();
   }
@@ -95,19 +95,19 @@ export function createStageFlow({
     save.persistent.enemyLevels = { ...(save.persistent.dreamEnemyLevels ?? {}) };
     delete save.persistent.dreamEnemyLevels;
     save.currentRun.seed = (Math.random() * 0xffffffff) >>> 0;   // 入るたびに、違う形・違う敵
-    // 夢魔の夢：入るたびに、勇者は同じレベル（勇者の力の解放で上がる）・選んだ武器で
+    // 持ち帰ったレベルと拠点で選んだ武器で入る。
     const carried = heroCarryLevel(save.persistent, B, { enter: true });
     freshDreamHero(save, { enter: true });   // 2026-12-11：吸われたまま持ち帰ったレベルなら、そのレベルで（僧侶ちゃんに戻してもらっていなければ）
     if (carried < heroStartLevel(save.persistent, B)) floatLog.push({ text: `吸われたままの Lv${carried.toLocaleString()} で、夢の奥へ……`, color: 'pink', mark: '♥', importance: 'major' });
     // 2026-12-15 拠点の改修 2：補充の箱を調べ忘れても、出かけるときに決めた数まで補充する（無料・決めた数までなので、損得は変わらない）
     { const got = refillItems(save.persistent, B); if (got.length) floatLog.push({ text: `出かける前に補充した：${got.map((x) => `${x.name} ${x.before} → ${x.after}`).join("・")}`, color: "gold", mark: "▲" }); }
-    combat.eco.applyBaseStats();   // 拠点で強化した最大MP・最大HP
+    combat.eco.applyBaseStats();   // 拠点で強化した我慢・魔力の最大値
     // 敗北後の夢で選んだこと（2026-12-23：前は、ここで勇者を作り直したときに消えて、効いていなかった）
     const dream = applyDreamToRun(save.persistent, save.currentRun);
     if (dream?.mpMul) floatLog.push({ text: `夢の約束：我慢の最大値 ×${dream.mpMul}（この冒険だけ）`, color: 'pink', mark: '♥', importance: 'major' });
     if (dream?.gold) floatLog.push({ text: `夢の約束：所持金 +${dream.gold}G`, color: 'pink', mark: '♥', importance: 'major' });
-    // ダンジョンに入るときは、HP と MP を全回復
-    save.currentRun.hero.hp = save.currentRun.hero.maxHp;
+    // 入るときは、魔力と我慢を全回復
+    save.currentRun.hero.mana = save.currentRun.hero.maxMana;
     save.currentRun.hero.mp = save.currentRun.hero.maxMp;
     const h0 = save.currentRun.hero;
     // 装備は床で拾う（デバッグの装備棚で選んでいれば、それを着けて始まる）
@@ -117,10 +117,11 @@ export function createStageFlow({
     save.currentRun.hero.mp = save.currentRun.hero.maxMp;
     resetFall(save.persistent);   // 堕ち度は、ダンジョンに入るたびに 0（自分から負けに向かうたびに上がる。2026-12-06）
     refreshCorruption();
-    save.currentRun.entryHero = { level: h0.level, exp: h0.exp, hpLevel: h0.hpLevel, maxHp: h0.maxHp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
+    save.currentRun.entryHero = { level: h0.level, exp: h0.exp, maxMp: h0.maxMp - (h0.tempMaxMp ?? 0) };
+    save.currentRun.honeyTaken = save.persistent.consumables.levelHoney > 0;
     // 堕ち度の恩恵「堕落の祝福」：入るたびに、アイテムを1つ
     if (hasBlessing(save.persistent, 'fallenGrace')) {
-      const ids = ITEM_IDS;
+      const ids = ITEM_IDS.filter((id) => id !== 'levelHoney');
       const id = ids[Math.floor(Math.random() * ids.length)];
       save.persistent.consumables[id] = (save.persistent.consumables[id] ?? 0) + 1;
       floatLog.push({ text: `堕落の祝福：${ITEMS[id].name}をもらった`, importance: 'major', color: '#ff4fa3' });

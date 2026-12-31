@@ -1,7 +1,8 @@
 // ローグライクの刷新：長居の警告と湧き・大物・追ってくる子・祭壇・階ごとの敵の HP・武器 5 種と武器のスキル・装身具（呪い）・雪辱ポイントの武器
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
+import { newRunHero } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { freshDreamHero, migrate } from '../src/core/storage.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { attackPower, floorHpMul, comboRateFor } from '../src/battle/heroBonus.js';
@@ -18,7 +19,7 @@ const has = (logs, kind) => logs.some((l) => l.kind === kind);
 
 /** ふつうの階（模擬戦ではない）。敵は消して、主人公だけ */
 function enter({ weapon = 'sword', stageId = 'dungeon' } = {}) {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.seed = 1 + Math.floor(Math.random() * 1e9);
   save.currentRun.stageId = stageId;
   save.persistent.debugSettings = { ...(save.persistent.debugSettings ?? {}), floorTheme: null };
@@ -35,7 +36,7 @@ function enter({ weapon = 'sword', stageId = 'dungeon' } = {}) {
 
 /** 模擬戦の部屋（見通しがよく、敵を好きに置ける） */
 function arena(weapon = 'sword') {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800, weapon });
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
@@ -66,6 +67,7 @@ const passTurns = (t, n) => {
 // ---- 長居：100 ターンで警告と階段、120 ターンから湧きやすく、160 ターンで大物 ----
 {
   const t = enter();
+  t.exp.save.persistent.baseUpgrades.stairSense = 2;
   const F = B.floorPressure;
   let reinforced = 0;
   t.exp.on('reinforce', () => { reinforced += 1; });
@@ -241,7 +243,7 @@ const passTurns = (t, n) => {
       const why = t.c.skillBlocked(id);
       assert.equal(why, null, `${w}：${id} が使える（${why}）`);
       assert.equal(t.c.heroSkill(id), null);
-      assert.ok(t.c.skillWait(id) > 0, `${id} のクールダウン`);
+      assert.equal(t.c.hs.mana, B.mana.max - t.c.skillMana(id), `${id} の消費魔力`);
       void a; void b;
     }
   }
@@ -256,7 +258,7 @@ const passTurns = (t, n) => {
   assert.ok(cand.filter((x) => x.active).every((x) => ['pierceShot', 'spreadShot', 'heal', 'flash'].includes(x.id)), '4 枠いっぱい（出るのは、持っているスキルのレベル上げだけ）');
   assert.deepEqual(activeSkillIds(s.save.currentRun), ['pierceShot', 'spreadShot', 'heal', 'flash']);
   // 熟練：武器技をはじめから高いレベルで
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   assert.equal(techStartLevel(p, 'bow'), 1);
   p.baseUpgrades.mastery_bow = 2;
   assert.equal(techStartLevel(p, 'bow'), 3);
@@ -296,7 +298,7 @@ const passTurns = (t, n) => {
 
 // ---- 雪辱ポイント：武器の開放と、持っていく武器 ----
 {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   const p = save.persistent;
   assert.ok(weaponUnlocked(p, 'sword') && !weaponUnlocked(p, 'bow'), '剣のほかは、開放するまで選べない');
   p.selectedWeapon = 'bow';

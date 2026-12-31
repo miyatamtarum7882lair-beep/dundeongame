@@ -5,7 +5,7 @@
 //   たまっていくもの（girlMeters）：'hornNun.sin'・'roseBride.mero'・'moonWolf.photo'・'goldEmpress.paid'
 //   主人公は自分では歩かない：運ぶ・引く・ワープは、どれも女の子がする（warpArm・pullHeroToward）
 //   まとめてどっぴゅん♡（2026-12-12。全員の技。予告 1 ターン）：耐性をぜんぶまとめて、束ごと搾る（ui/statSqueezeFx.js の「まとめて」）。
-//     ウェブで、鍛えた能力（攻撃力・会心率）もいっしょに搾るようになる。数値は kit の doppyun*（data/summonGirls.js の SUMMON_KIT_COMMON）
+//     ウェブによって魔力も吸う。
 import { STAGE5_DIALOGUE } from '../../../data/dialogue/stage5.js';
 import { SUMMON_COMMON, DOPPYUN_SKILLS } from '../../../data/summonGirls.js';
 import { ENEMIES_BY_ID } from '../../../data/enemies.js';
@@ -69,7 +69,7 @@ export function levelTransfer(c, e, n, label = 'レベル') {
 }
 
 /**
- * まとめてどっぴゅん♡：耐性をぜんぶ、まとめて搾る（0 より下でも、下限まで）。ウェブで、鍛えた能力もいっしょに。
+ * まとめてどっぴゅん♡：耐性をぜんぶ、まとめて搾る（0 より下でも、下限まで）。ウェブで、魔力もいっしょに。
  *   演出は 1 回にまとめる（statSqueeze の batch）。搾った耐性の合計
  */
 export function doppyun(c, e) {
@@ -90,10 +90,8 @@ export function doppyun(c, e) {
   }
   const total = items.reduce((n, x) => n + x.taken, 0);
   if (items.length) c.emit('statSqueeze', { kind: 'batch', items, part: tl ? 'tail' : ENEMIES_BY_ID[e.speciesId]?.attr ?? 'bust', tail: tl, by: e, pulses: 3 });
-  // ウェブ：鍛えた能力も（攻撃力・会心率）
   const extra = [];
-  if ((K.doppyunAtk ?? 0) > 0 && c.harvestHave?.('atk') > 0) { c.harvestTake(e, 'atk', null, K.doppyunAtk, { quiet: true, delay: 2.4, fixed: true }); extra.push('攻撃力'); }
-  if ((K.doppyunCrit ?? 0) > 0 && c.harvestHave?.('critRate') > 0) { c.harvestTake(e, 'critRate', null, K.doppyunCrit, { quiet: true, delay: 2.6, fx: false }); extra.push('会心率'); }
+  if (K.doppyunMana > 0 && c.harvestTake(e, 'mana', null, K.doppyunMana, { quiet: true })) extra.push('魔力');
   if (total || extra.length) {
     c.emit('log', 'girlNote', { text: `まとめてどっぴゅん♡：${e.name}に、耐性をまとめて搾られた（ぜんぶで -${Math.round(total)}${extra.length ? `・${extra.join('・')}も` : ''}。戻らない）` });
     c.fx({ type: 'wash', color: '#ff4fa3', alpha: 0.22, mode: 'full', life: 0.9, inSec: 0.05 });
@@ -204,13 +202,11 @@ const hornNunKit = {
   },
   choice(e, skillId, answer) {
     if (skillId !== 'hnAsk' || answer !== 'accept') return;
-    const hs = this.hs;
-    const heal = Math.round(hs.maxHp * (kitOf(this, HN).forgiveHp ?? 0.05));
-    hs.hp = Math.min(hs.maxHp, hs.hp + heal);
+    const heal = this.healWill(kitOf(this, HN).forgiveMp);
     addSin(this, 2);
     this.fallSting?.(0.8);   // 赦されるほど、堕ちる
     this.selfLoss?.('forgiven');
-    note(this, `赦された……HP +${heal}。でも、罪 +2`, '#b01838');
+    note(this, `赦された……我慢 +${heal}。でも、罪 +2`, '#b01838');
     say(this, e, 'forgive');
   },
   /** 果てた：罪 +1。彼女で果てると、罪が永続の弱さになる（sinWeakAt ごとに 1 段） */

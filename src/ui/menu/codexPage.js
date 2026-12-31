@@ -1,4 +1,5 @@
 // File: src/ui/menu/codexPage.js
+import { expText } from '../expText.js';
 // 図鑑：出会った子の一覧と、1 人ぶんのページ
 import { ENEMIES, ATTRS, ENEMIES_BY_ID } from '../../data/enemies.js';
 import { el, PINK, tabBar, rowGrid, card, button } from '../uiKit.js';
@@ -115,7 +116,7 @@ export function createCodexPage({ o, B, p, body, render }) {
       const n = Math.round(drained[id] ?? 0);
       const rank = Object.values(drained).filter((v) => v > (drained[id] ?? 0)).length + 1;
       const tier = B.drainedBy.tiers.filter((t) => n >= t).length;
-      row('あなたから吸った経験値', n ? `${n}（${rank} 位${tier ? `・${B.drainedBy.tierNames[tier - 1]}` : ''}）` : 'まだ吸われていない', n ? '#d7b5ff' : '#fff0f7');
+      row('あなたから吸った経験値', n ? `${expText(n)}（${rank} 位${tier ? `・${B.drainedBy.tierNames[tier - 1]}` : ''}）` : 'まだ吸われていない', n ? '#d7b5ff' : '#fff0f7');
     }
     row('カモ度', `${score}（${MARK_TIER_NAMES[markTier(score, B)]}）`, th.main);
     const wk = weakTo(p, id);

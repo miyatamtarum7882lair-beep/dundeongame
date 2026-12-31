@@ -1,5 +1,5 @@
 // File: src/ui/hud/slotIcon.js
-// 左上の枠を 1 つ描く（ui/hudSlots.js）：印・残りターン・封印の錠・付けられ物の鎖・合わせたときの見た目
+// 左上の枠を 1 つ描く（ui/hudSlots.js）：印・消費魔力・封印の錠・付けられ物の鎖・合わせたときの見た目
 //   長さは、枠の大きさ s の割合で決める（スキルは大きい枠、レリックは小さい枠）
 import { nowSec } from '../../core/util.js';
 
@@ -9,22 +9,19 @@ const outline = (g, text, x, y, w = 3) => { g.lineWidth = w; g.lineJoin = 'round
 const frame = (x, y, s) => ({ x, y, s, cx: x + s / 2, cy: y + s / 2, r: Math.round(s * 0.2) });
 const boxPath = (g, f, out = 0) => { g.beginPath(); g.roundRect(f.x - out, f.y - out, f.s + out * 2, f.s + out * 2, f.r + out); };
 
-/** クールタイム：残りの割合だけ、扇形に暗く。真ん中に残りのターン */
-function drawWait(g, f, o, font) {
-  g.save();
-  boxPath(g, f);
-  g.clip();
-  g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+/** 右下の紫の札。魔力不足で絵が暗くなっても消費量は読めるようにする。 */
+function drawMana(g, f, o, font) {
+  const h = Math.round(f.s * 0.35);
+  const w = Math.round(f.s * 0.49);
+  const x = f.x + f.s - w + 1;
+  const y = f.y + f.s - h + 1;
+  g.fillStyle = o.ready ? '#5c2e9a' : '#302540';
   g.beginPath();
-  g.moveTo(f.cx, f.cy);
-  g.arc(f.cx, f.cy, f.s * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (o.wait / Math.max(1, o.cooldown)));
-  g.closePath();
+  g.roundRect(x, y, w, h, 4);
   g.fill();
-  g.restore();
-  g.font = `bold ${Math.round(f.s * 0.5)}px ${font}`;
-  outline(g, String(o.wait), f.cx, f.cy + 1, 4);
-  g.fillStyle = '#ffffff';
-  g.fillText(String(o.wait), f.cx, f.cy + 1);
+  g.font = 'bold ' + Math.round(f.s * 0.29) + 'px ' + font;
+  g.fillStyle = o.ready ? '#ffffff' : '#cfb6eb';
+  g.fillText(String(o.mana), x + w / 2, y + h / 2 + 1);
 }
 
 /** 封印（お尻お姉さんの、おしりでふういん♡）：紫のハートの錠と、残りのターン。slam：錠が落ちてきてからの秒 */
@@ -104,7 +101,7 @@ function drawHover(g, f, o) {
  * @param {number} x 左上
  * @param {number} y
  * @param {number} s 大きさ
- * @param {{ icon: string, color: string, ready: boolean, glow?: boolean, wait?: number, cooldown?: number, key?: string, corner?: string, name?: string, hover?: boolean, sealed?: number, chain?: boolean }} o
+ * @param {{ icon: string, color: string, ready: boolean, glow?: boolean, mana?: number, key?: string, corner?: string, name?: string, hover?: boolean, sealed?: number, chain?: boolean }} o
  *   key：左上の数字キー・corner：右下の小さな字（個数・あと何階）・name：枠の下の名前
  * @param {{ font: string, time: number, seal: { slam: number, deny: number, open: number } }} e seal：封印の出来事からの秒
  */
@@ -136,7 +133,6 @@ export function drawSlotIcon(g, x, y, s, o, { font, time, seal }) {
   g.fillStyle = o.ready ? o.color : 'rgba(200, 200, 220, 0.45)';
   g.fillText(o.icon, f.cx, f.cy + 1);
   if (o.hover) drawHover(g, f, o);
-  if (o.wait > 0) drawWait(g, f, o, font);
   if (o.sealed) drawSeal(g, f, o, font, seal.slam);
   else if (o.glow) drawOpened(g, f, font, seal.open);
   if (o.key) {   // 左上：数字キー（枠のかどに、小さな札で）
@@ -150,6 +146,7 @@ export function drawSlotIcon(g, x, y, s, o, { font, time, seal }) {
     g.fillStyle = o.hover ? '#2a1020' : '#ffe3f2';
     g.fillText(o.key, f.x - 3 + kw / 2, f.y - 2 + ks / 2);
   }
+  if (o.mana != null && !o.sealed) drawMana(g, f, o, font);
   if (o.corner) {
     g.font = `bold ${Math.max(10, Math.round(s * 0.34))}px ${font}`;
     g.textAlign = 'right';

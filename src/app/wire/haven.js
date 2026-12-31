@@ -22,7 +22,7 @@ function softLight(color, size = 24) {
   combat.fx({ type: 'burst', x: hb.x, y: combat.head(hero).y, shapes: ['star', 'dot'], colors: ['#ffffff', color, '#ffe6a8'], count: size, speed: [40, 140], size: [3, 7], life: 1.2, gravity: -50, glow: true });
 }
 
-exploration.on('havenStart', ({ hp, mp, limit, boss }) => {
+exploration.on('havenStart', ({ mp, limit, boss }) => {
   clearFloorViews();   // 前の階の演出を、持ちこまない（階の始めと同じ）
   bgm.setStage(null);   // 拠点と同じ、しずかな曲。門を出るときに、ステージの曲へもどす
   if (app.titleActive) return;
@@ -35,11 +35,10 @@ exploration.on('havenStart', ({ hp, mp, limit, boss }) => {
     const hb = combat.body(hero);
     const hy = combat.head(hero).y;
     softLight('#ffe6a8');
-    if (hp > 0) combat.fx({ type: 'damage', delay: 0.2, x: hb.x - 30, y: hy - 30, text: `HP +${hp}`, style: 'heal' });
     if (mp > 0) combat.fx({ type: 'damage', delay: 0.4, x: hb.x + 30, y: hy - 30, text: `我慢 +${mp}`, style: 'heal' });
     audio.playSE('holyChime', { gain: 0.6 });
   });
-  const back = [hp > 0 ? 'HP' : '', mp > 0 || limit ? '我慢' : ''].filter(Boolean).join('と');
+    const back = mp > 0 || limit ? '我慢' : '';
   floatLog.push({ text: `セーフティルーム：女の子は入ってこない${back ? `。${back}が、いっぱいまで戻った` : ''}`, color: 'gold', mark: '✦', importance: 'major' });
   floatLog.push({ text: `北の門の先に、${boss}がいる`, color: 'pink', mark: '♛' });
   scheduleSave(save);

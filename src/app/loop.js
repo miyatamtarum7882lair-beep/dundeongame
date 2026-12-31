@@ -40,6 +40,7 @@ function stepBound(dt) {
 /** 絶頂・おかわり・敗北・こすり合わせ */
 function stepCombat(dt) {
   combat.climax.update(dt);
+  combat.resolveExhaustion();
   if (app.titleActive) return;
   if (!clock.paused) combat.encoreUpdate(dt);
   if (combat.defeated && !exploration.defeatSeq) exploration.handleDefeat();   // 経験値を吸い尽くされた敗北などは、探索中でも拾う
@@ -143,7 +144,7 @@ function stepTension(dt) {
   heartbeat.update(dt, {
     mpRatio: Math.min(threat, thick ? Math.min(heroMpRatio(), 0.2) : heroMpRatio()),
     climax,
-    enabled: save.settings.lowMpHeartbeat !== false && combat.hs.hp > 0 && !combat.defeated && (climax || !combat.climax.isAfterglow?.())   // 余韻：鼓動を止める（静けさ）
+    enabled: save.settings.lowMpHeartbeat !== false && !combat.defeated && (climax || !combat.climax.isAfterglow?.())   // 余韻：鼓動を止める（静けさ）
   });
 }
 

@@ -1,12 +1,12 @@
 // File: tools/test-hero-finisher.mjs
 // 2026-12-08：主人公の必殺（溜め）・溜めの最中の誘い・刷り込み・ヒールの音（battle/combatHeroFinisher.js。data/heroFinisher.js）
-//   必殺ゲージ（2026-12-13）：1 ターンに 1 たまり、gaugeTurns で満タン。満タンなら 1 回押すだけで放つ
+//   必殺ゲージは命中と絶頂でたまり、満タンなら 1 回押すだけで放つ。
 //   誘い：満タンのあいだのターンの終わりに、そばの子が chargeAsk。断る：次の一撃が強くなる・しばらく来ない・刷り込みが薄れる／乗る：ゲージが空・刷り込み・次も来る・堕ち度
 //   刷り込み：構えると、我慢が削れる
 //   ヒールの音：ヒールの子に足で果てさせられると印。ヒールの子の足音で、1 ターンに 1 回、我慢が削れる。ヒールでない子の足音では削れない
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { HEEL_GIRLS } from '../src/data/heroFinisher.js';
 import { ENEMIES_BY_ID } from '../src/data/enemies.js';
@@ -14,7 +14,7 @@ import { SKILL_DEFS } from '../src/data/skills.js';
 
 const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'dungeon';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1000, maxMp: 1000 });
   const exp = new Exploration(B, save);
@@ -45,33 +45,35 @@ const press = (t, r = 0.99) => {
   endTurn(t, r);
   return why;
 };
-// n ターン過ごす（ゲージがたまる）
-const fill = (t, n, r = 0.99) => { for (let i = 0; i < n && !t.c.choice; i++) endTurn(t, r); };
+// 誘いのテストは満タンから始める。命中と絶頂は test-finisher-gauge.mjs。
+const filledTurn = (t, r) => { t.run.finGauge = t.c.finNeed(); endTurn(t, r); };
 
 // ---- データ ----
 for (const id of HEEL_GIRLS) assert.ok(ENEMIES_BY_ID[id], `いる子 ${id}`);
 assert.ok(SKILL_DEFS.chargeAsk?.eventOnly, '選択肢 chargeAsk');
 assert.ok(B.temptation.choiceSkills.includes('chargeAsk'));
 assert.ok(B.heroFinisher?.enabled && B.heelCond?.enabled, '数値');
-assert.ok(B.heroFinisher.gaugeTurns >= 1);
+assert.ok(B.heroFinisher.max >= 1);
 
-// ================= 必殺ゲージ（2026-12-13）：1 ターンに 1 たまり、gaugeTurns で満タン。満タンなら 1 回押すだけで放つ =================
+// 必殺ゲージ。ターンだけではたまらない。
 {
   const t = setup();
   const g = put(t, 'kissDevil', 2, 0);
   g.hp = g.maxHp = 1e12;
-  const need = B.heroFinisher.gaugeTurns;
-  assert.equal(need, 150, '150 ターンで満タン');
+  const need = B.heroFinisher.max;
+  assert.equal(need, 100, '100 で満タン');
   assert.equal(t.c.finGauge(), 0, 'はじめは空');
   assert.ok(typeof press(t) === 'string', '空のあいだは撃てない');
-  fill(t, need - 2);   // 撃てなかった 1 回でも、ターンは進む（1 たまる）
-  assert.equal(t.c.finWait(), 1, 'あと 1 ターン');
+  t.run.finGauge = need - 1;
+  assert.equal(t.c.finWait(), 1, 'あと 1');
   assert.ok(typeof press(t) === 'string', '満タンの手前でも撃てない');
+  assert.equal(t.c.finWait(), 1, 'ターンだけでは増えない');
+  t.c.finGain('weapon');
   assert.equal(t.c.finWait(), 0, '満タン');
   const hp0 = g.hp;
   assert.equal(press(t), null, '満タンなら、1 回押すだけで放つ');
   assert.ok(g.hp < hp0, `範囲の子に当たる（${hp0} → ${g.hp}）`);
-  assert.equal(t.c.finGauge(), 1, '放つとゲージは空に（そのターンの分だけ、たまる）');
+  assert.equal(t.c.finGauge(), 0, '必殺の当たりとターンではたまらない');
   assert.ok(typeof t.c.heroFinisher() === 'string', '空になったら、また撃てない');
 }
 
@@ -81,7 +83,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   const t = setup();
   const g = put(t, 'kissDevil', 2, 0);
   g.hp = g.maxHp = 1e12;   // 撃っても倒れない
-  fill(t, B.heroFinisher.gaugeTurns + 1, 0);
+  filledTurn(t, 0);
   assert.equal(t.c.choice?.skillId, 'chargeAsk', '満タンのあいだに、そばの子が誘う');
   const f0 = fall(t);
   t.c.resolveChoice('resist');
@@ -108,7 +110,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   assert.equal(t.run.finBonus, 0, '撃つと、上乗せは使い切る');
   // 次に満タンになっても、断ったあとしばらくは来ない
   g.choiceCooldown = 0;
-  fill(t, B.heroFinisher.gaugeTurns - 1, 0);
+  t.run.finGauge = t.c.finNeed();
   t.exp.turnCount = t.run.chargeTempt.cdUntil - 2;
   endTurn(t, 0);
   assert.equal(t.c.choice, null, '断ったあとは、しばらく来ない');
@@ -123,7 +125,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   // 乗る：ゲージが空になる。刷り込みが重なり、次に満タンになると必ず来る
   const t = setup();
   const g = put(t, 'kissDevil', 2, 0);
-  fill(t, B.heroFinisher.gaugeTurns + 1, 0);
+  filledTurn(t, 0);
   const f0 = fall(t);
   const mp0 = t.c.hs.mp;
   t.c.resolveChoice('accept');
@@ -136,7 +138,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   assert.ok(ent && ent.label.includes('×1'), '状態の欄に「刷り込み ×1」');
   // 次の満タン：くじに関係なく必ず来る。構えると、我慢が削れる
   g.choiceCooldown = 0;
-  fill(t, B.heroFinisher.gaugeTurns + 1, 0.99);
+  filledTurn(t, 0.99);
   assert.equal(t.c.choice?.skillId, 'chargeAsk', '乗ったあとは、続けて来る');
   t.c.resolveChoice('resist');
   assert.equal(t.c.imprintCount(), 0, '断ると、刷り込みが薄れる');
@@ -150,7 +152,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   // 答えない：抜かれる（堕ち度は上がらない）
   const t = setup();
   put(t, 'kissDevil', 2, 0);
-  fill(t, B.heroFinisher.gaugeTurns + 1, 0);
+  filledTurn(t, 0);
   const f0 = fall(t);
   t.c.resolveChoice('timeout');
   assert.equal(t.c.finGauge(), 0);
@@ -161,7 +163,7 @@ assert.ok(B.heroFinisher.gaugeTurns >= 1);
   // 遠い子は、誘わない
   const t = setup();
   put(t, 'kissDevil', B.heroFinisher.tempt.range + 1, 0);
-  fill(t, B.heroFinisher.gaugeTurns + 2, 0);
+  filledTurn(t, 0);
   assert.equal(t.c.choice, null, '遠い子は、誘わない');
 }
 

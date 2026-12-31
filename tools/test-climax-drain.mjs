@@ -2,11 +2,11 @@
 // 2026-12-04：絶頂のドレイン 1 回ごと（battle/combatClimaxDrain.js）：部位の弱さが刻まれる・能力が貯まって吸われる・演出が出る
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { weakPct } from '../src/battle/weakness.js';
 
-const save = createDefaultSave();
+const save = createBasicHeroSave();
 save.currentRun.stageId = 'dungeon';
 Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 1000, maxMp: 1000 });
 save.persistent.rp = 1000;
@@ -35,8 +35,8 @@ const N = Math.ceil(1 / B.climaxDrain.statPerPulse);
 for (let i = 0; i < N; i++) c.climaxDrainHit(e, 'mouth', { lost: 500, levelsLost: 1 });
 assert.ok(Math.abs(weakPct(save.persistent, 'mouth') - w0 - B.climaxDrain.weakPct * N) < 1e-6, `唇に弱い +${B.climaxDrain.weakPct}% ×${N}`);
 // 能力：N 回で 1 度、その子の好きな能力（小悪魔は抵抗。無ければ、いちばん多い能力）を吸う
-const gone = rp0 - save.persistent.rp;
-const anyStat = gone > 0 || fxs.some((o) => o.type === 'damage' && /我慢の最大値|抵抗|耐性|雪辱/.test(o.text ?? ''));
+assert.equal(save.persistent.rp, rp0);
+const anyStat = fxs.some((o) => /魔力 -|耐性/.test(o.text ?? ''));
 assert.ok(anyStat, '能力が吸われた（ポップアップ）');
 // ポップアップと演出
 assert.ok(fxs.some((o) => o.type === 'damage' && /唇に弱い \+/.test(o.text ?? '')), 'デバフのポップアップ');

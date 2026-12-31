@@ -20,7 +20,7 @@ import { skillKindOf } from '../src/data/skillKinds.js';
 import { fxLabSkillsOf } from '../src/battle/fxLab.js';
 import { addTreePoints } from '../src/battle/skillTree.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
-import { autoBuyHeroWeb } from '../src/battle/heroWeb.js';
+import { restoreHeroWeb } from '../src/battle/heroWeb.js';
 import { barrierWaits } from '../src/battle/combatGimmick.js';
 import { DOMAIN_SKILL } from '../src/data/girlDomains.js';
 
@@ -102,7 +102,7 @@ for (const sk of Object.keys(INDIRECT)) {
     const why = `${sk}（ウェブ ${web} 周）`;
     seeded(seed * 1009 + sk.length, () => {
       const t = setup(ownerOf(sk), { web });
-      autoBuyHeroWeb(t.save.persistent, B, 40);
+      restoreHeroWeb(t.save.persistent);
       const got = [], se = [], fx = [];
       for (const n of BAD) t.c.on(n, () => got.push(n));
       t.c.on('se', (x) => se.push(x.id));

@@ -2,8 +2,7 @@
 // 左の HUD：攻撃力と、部位の耐性（-100〜100）（2026-12-12）。経験値の濃さの管の下に描く。
 //   耐性は縦のゲージ 5 本：0 が真ん中。プラスは上へ（青緑）、マイナスは下へ（桃色。吸われやすい）
 //   搾り取りの演出（ui/statSqueezeFx.js）でゲージを取り出している間は、その場所は空く（out）
-import { ATTRS } from '../data/enemies.js';
-import { TRAIN_PARTS } from '../battle/heroTrain.js';
+import { ATTRS, RESIST_PARTS } from '../data/enemies.js';
 
 const W = 150;
 const TOP = 26;       // 攻撃力の行
@@ -153,10 +152,10 @@ export function drawHeroStats(g, { x, y, atk, atkMul = 1, resistOf, font, out = 
   drawAtkSword(g, { x: x + 50, y: ay, w: W - 50 - 40, h: 9, mul: atkMul, t: time });
   g.globalAlpha = 1;
   // 耐性：縦のゲージ 5 本
-  const x0 = x + (W - COL * TRAIN_PARTS.length) / 2 + COL / 2;
+  const x0 = x + (W - COL * RESIST_PARTS.length) / 2 + COL / 2;
   const vy = y + TOP + 6;
   const top = vy + 10;
-  TRAIN_PARTS.forEach((a, i) => {
+  RESIST_PARTS.forEach((a, i) => {
     const A = ATTRS[a];
     const cx = x0 + i * COL;
     const r = Math.max(-100, Math.min(100, Math.round(resistOf(a) ?? 0)));

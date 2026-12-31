@@ -181,7 +181,7 @@ export const spillDropMethods = {
       made += 1;
     }
     if (piece) { const t = this.spillTiles(1, near)[0]; if (t) this.spillPiece(e, t); }
-    if (made) for (const k of STAT_KINDS) this.spillStatTry(k, quiet, near);   // 雪辱ポイント・鍛えた我慢の最大値・部位への抵抗も、こぼれる（2026-11-29）
+    if (made) for (const k of STAT_KINDS) this.spillStatTry(k, quiet, near);   // 魔力も、こぼれる
     if (!made) return 0;
     this.spillLastLost = lost;
     if (this.exp.map.domains) this.domainFed();   // 蜜室が広がる（2026-12-30。combatGirlDomain.js）

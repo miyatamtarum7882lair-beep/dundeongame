@@ -43,7 +43,7 @@ export const finSuckMethods = {
     const turn = this.exp?.turnCount ?? 0;
     if ((e.finSuckAt ?? -Infinity) + (C.cooldown ?? 9) > turn) return false;
     if (chebyshev(e.tx, e.ty, hero.tx, hero.ty) > 1) return false;
-    if (this.finGauge() < (C.minGauge ?? 20)) return false;
+    if (this.finGauge() < C.minGauge) return false;
     if (Math.random() >= (C.chance ?? 0.2)) return false;
     this.finSuckLatch(e);
     return true;
@@ -72,8 +72,9 @@ export const finSuckMethods = {
     const run = this.save.currentRun;
     const hero = this.exp.hero;
     const g0 = this.finGauge();
-    const take = Math.min(g0, Math.max(C.minDrain ?? 10, Math.round(g0 * (C.rate ?? 0.25))));
+    const take = Math.min(g0, Math.max(C.minDrain, Math.round(g0 * C.rate)));
     run.finGauge = g0 - take;
+    if (!run.finGauge) run.finFraction = 0;
     st.total += take;
     st.left -= 1;
     if (take > 0) {

@@ -125,24 +125,24 @@ const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?
   assert.ok(!t.exp.spills.includes(s2), '踏めば拾う');
 }
 
-// ---- スキル・ノードがこぼれる。大きく知らせる音。拾われたら戻らない／拾い戻せる／階を移ると戻る ----
+// ---- スキルとノードは、自分で拾ったときだけ戻る ----
 {
   const t = setup();
   const run = t.save.currentRun;
   const p = t.save.persistent;
-  run.runSkills = { mpUp: 2, coolHead: 1 };
-  run.skillSlots = ['mpUp', 'coolHead'];
-  p.baseUpgrades.maxHp = 3;   // 「体力の器 I」を持っている
+  run.runSkills = { thunder: 2, heal: 1 };
+  run.skillSlots = ['thunder', 'heal'];
+  p.baseUpgrades.maxMana = 3;   // 「魔力の器 I」を持っている
   const nodes = ownedHeroNodes(p);
   assert.ok(nodes.includes('cruelM0'), `ノードを持っている（${nodes.join(',')}）`);
   const e = put(t, 'soleImp', 1);
   far(t, e);
   // スキル
-  const sk = t.c.spillSkill('coolHead', t.c.spillTiles(1)[0]);
-  assert.ok(!run.runSkills.coolHead && !run.skillSlots.includes('coolHead'), 'スキルがこぼれて、なくなった');
+  const sk = t.c.spillSkill('heal', t.c.spillTiles(1)[0]);
+  assert.ok(!run.runSkills.heal && !run.skillSlots.includes('heal'), 'スキルがこぼれて、なくなった');
   assert.ok(t.ses.includes('spillSkill'), 'スキルがこぼれた音');
-  t.c.spillSkill('mpUp', t.c.spillTiles(1)[0]);
-  assert.equal(run.runSkills.mpUp, 1, '2 段なら、1 段こぼれる');
+  t.c.spillSkill('thunder', t.c.spillTiles(1)[0]);
+  assert.equal(run.runSkills.thunder, 1, '2 段なら、1 段こぼれる');
   // ノード
   const nd = t.c.spillNode('cruelM0', t.c.spillTiles(1)[0]);
   assert.equal(heroNodeOwned(p, 'cruelM0'), false, 'ノードが閉じた');
@@ -150,8 +150,8 @@ const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?
   // 主人公が拾い戻す：スキル
   t.hero.moveTo(sk.x, sk.y);
   t.c.spillHeroStep(sk.x, sk.y);
-  assert.equal(run.runSkills.coolHead, 1, 'スキルを拾い戻した');
-  assert.ok(run.skillSlots.includes('coolHead'));
+  assert.equal(run.runSkills.heal, 1, 'スキルを拾い戻した');
+  assert.ok(run.skillSlots.includes('heal'));
   // 女の子が拾う：ノード（もう戻らない）
   t.exp.spawnEnemy('hipOnee', nd.x, nd.y, 30);
   const g0 = ptsOf(t, 'hipOnee');
@@ -159,13 +159,13 @@ const ptsOf = (t, id) => Object.values(t.save.persistent.skillTrees?.[id]?.pts ?
   assert.ok(ptsOf(t, 'hipOnee') - g0 >= 9 - 1e-9, 'ノードを拾った子は、ウェブが大きく進む');
   t.c.spillFloorStart();
   assert.equal(heroNodeOwned(p, 'cruelM0'), false, '拾われたノードは、戻らない');
-  assert.equal(run.runSkills.mpUp, 2, '拾われなかったスキルは、階を移ると戻る');
-  // 拾われなかったノードは、階を移ると戻る
-  p.baseUpgrades.maxHp = 3;
+  assert.equal(run.runSkills.thunder, 1, '拾わずに階を移ると失ったまま');
+  const { restoreHeroWeb } = await import('../src/battle/heroWeb.js');
+  restoreHeroWeb(p);
   t.c.spillNode('cruelM0', t.c.spillTiles(1)[0]);
   assert.equal(heroNodeOwned(p, 'cruelM0'), false);
   t.c.spillFloorStart();
-  assert.equal(heroNodeOwned(p, 'cruelM0'), true, '拾われなかったノードは、戻る');
+  assert.equal(heroNodeOwned(p, 'cruelM0'), false, '拾わず階を移ると失ったまま');
   // spillFrom の piece：スキルかノードを、その階に perFloor まで
   t.c.spillFrom(e, 1, { piece: true });
   t.c.spillFrom(e, 1, { piece: true });
@@ -572,82 +572,31 @@ for (const how of ['selfLocked', 'giveUp']) {
   assert.equal(t.c.spillChainNow(), 2, '連鎖 2');
 }
 
-// ---- 雪辱ポイントも、こぼれる（2026-11-29） ----
+// 雪辱ポイントは、まき散らしでも直接の指定でもこぼれない。
 {
   const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
-  const R = B.girls.soleImp.spill.stat.rp;
   const t = setup();
   t.save.persistent.rp = 1000;
   const e = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 5, t.hero.ty + 5, 30);
   withRandom(0, () => t.c.spillFrom(e, 1));
-  const s = t.c.spills().find((x) => x.kind === 'rp');
-  assert.ok(s, '雪辱ポイントがこぼれる');
-  assert.equal(s.amt, Math.round(1000 * R.rate));
-  assert.equal(t.save.persistent.rp, 1000 - s.amt, 'こぼれた分、減る');
-  // 踏めば戻る
-  t.c.spillPick(t.hero, s, { hero: true });
-  assert.equal(t.save.persistent.rp, 1000, '拾い戻せる');
-  assert.equal((t.save.persistent.spillStatPending ?? []).length, 0);
-  // 女の子に拾われると、なくなる（その子が育つ）
-  withRandom(0, () => t.c.spillFrom(e, 1));
-  const s2 = t.c.spills().find((x) => x.kind === 'rp');
-  const lv0 = e.level;
-  const exp0 = e.exp ?? 0;
-  withRandom(0.99, () => t.c.spillPick(e, s2));
-  assert.equal(t.save.persistent.rp, 1000 - s2.amt, '拾われると、戻らない');
-  assert.ok(e.level > lv0 || (e.exp ?? 0) > exp0, '拾った子が育つ');
-  // 拾われなければ、階を移ると戻る
-  withRandom(0, () => t.c.spillFrom(e, 1));
-  const before = t.save.persistent.rp;
-  const s3 = t.c.spills().find((x) => x.kind === 'rp');
-  t.c.spillFloorStart();
-  assert.equal(t.save.persistent.rp, before + s3.amt, '階を移ると戻る');
-  // 1 つの階で perFloor 回まで
-  const t2 = setup();
-  t2.save.persistent.rp = 1000;
-  for (let i = 0; i < R.perFloor + 3; i++) withRandom(0, () => t2.c.spillFrom(null, 1));
-  assert.equal(t2.c.spills().filter((x) => x.kind === 'rp').length, R.perFloor, `1 つの階で ${R.perFloor} 回まで`);
-  // 雪辱ポイントが無ければ、こぼれない
-  const t3 = setup();
-  t3.save.persistent.rp = 0;
-  withRandom(0, () => t3.c.spillFrom(null, 2));
-  assert.ok(!t3.c.spills().some((x) => x.kind === 'rp'));
+  assert.ok(!t.c.spills().some((s) => s.kind === 'rp'));
+  assert.equal(t.c.spillStatTry('rp'), null);
+  assert.equal(t.c.spillStatDrop('rp', null, 100), null);
+  assert.equal(t.save.persistent.rp, 1000);
+  const s = t.c.spillStatDrop('resist', 'mouth', 1);
+  assert.equal(t.save.persistent.resistances.mouth, -1);
+  assert.ok(s && !t.save.persistent.spillStatPending.some((x) => x.kind === 'rp'));
 }
-// ---- 鍛錬の段（我慢の最大値・部位への抵抗）：こぼれる（2026-11-29。2026-12-12：鍛え方は 1 周に 1 回に。test-hero-train.mjs） ----
+// 魔力のこぼれは、最大値に触れず残量だけを拾い戻す。
 {
-  const withRandom = (v, fn) => { const r = Math.random; Math.random = () => v; try { return fn(); } finally { Math.random = r; } };
-  const T = await import('../src/battle/heroTrain.js');
-  const p = createDefaultSave().persistent;
-  T.setTrainLv(p, 'maxMp', 10);
-  assert.equal(T.trainMaxMp(p, B), 10 * B.heroTrain.maxMp.per);
-  T.setTrainLv(p, 'guard.mouth', 50);
-  assert.equal(T.guardPct(p, 'mouth', B), 50 * B.heroTrain.guard.per);
-  assert.ok(Math.abs(T.guardDrainMul(p, 'mouth', B) - 100 / (100 + 50 * B.heroTrain.guard.per)) < 1e-9);
-  assert.equal(T.guardDrainMul(p, 'bust', B), 1, 'ほかの部位は変わらない');
-  // 効き目：吸われる量・我慢の最大値（抜け出すクリック数は変えない）
-  const t = setup();
-  const w0 = t.c.weakDrainMul('mouth');
-  const esc0 = t.c.eco.resistanceOf('mouth', { forEscape: true });
-  T.setTrainLv(t.save.persistent, 'guard.mouth', 100);
-  assert.ok(t.c.weakDrainMul('mouth') < w0 * 0.5, '口への抵抗：吸われる量が減る');
-  assert.equal(t.c.eco.resistanceOf('mouth', { forEscape: true }), esc0, '抜け出すクリック数は変わらない');
-  const mp0 = t.c.hs.maxMp;
-  T.setTrainLv(t.save.persistent, 'maxMp', 20);
-  t.c.eco.applyBaseStats();
-  assert.equal(t.c.hs.maxMp, mp0 + 20 * B.heroTrain.maxMp.per, '我慢の最大値が増える');
-  // こぼれる：我慢の最大値・部位への抵抗
-  t.save.persistent.rp = 0;
-  withRandom(0, () => t.c.spillFrom(null, 1));
-  const sm = t.c.spills().find((x) => x.kind === 'mpMax');
-  const sg = t.c.spills().find((x) => x.kind === 'guard');
-  assert.ok(sm && sg && sg.attr === 'mouth', '我慢の最大値と、部位への抵抗がこぼれる');
-  assert.equal(T.trainLv(t.save.persistent, 'maxMp'), 20 - sm.amt);
-  assert.equal(t.c.hs.upMp - (B.baseUpgradeValues.maxMp * (t.save.persistent.baseUpgrades?.maxMp ?? 0)), (20 - sm.amt) * B.heroTrain.maxMp.per, 'こぼれた分、いまの我慢の最大値も減る（レベルが下がった分は別）');
-  t.c.spillPick(t.hero, sm, { hero: true });
-  assert.equal(T.trainLv(t.save.persistent, 'maxMp'), 20, '拾い戻せる');
-  const g = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 6, t.hero.ty + 6, 30);
-  withRandom(0.99, () => t.c.spillPick(g, sg));
-  assert.equal(T.trainLv(t.save.persistent, 'guard.mouth'), 100 - sg.amt, '拾われると、失う');
+  const { c, exp } = setup();
+  const mp = c.hs.maxMp;
+  const m = c.hs.mana;
+  const s = c.spillStatDrop('mana', null, 1);
+  assert.ok(s && s.kind === 'mana' && c.hs.mana === m - s.amt);
+  assert.equal(c.hs.maxMp, mp);
+  c.spillPick(exp.hero, s, { hero: true });
+  assert.equal(c.hs.mana, m);
 }
 // ---- まわりが埋まっていても、こぼれる（2026-11-29） ----
 {

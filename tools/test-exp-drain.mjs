@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { loseHeroExp } from '../src/battle/expDrain.js';
 
-const levelUp = { hp: 10, mp: 8 };
+const levelUp = { mp: 8 };
 const needFn = () => 100;
 const make = (over = {}) => ({
-  level: 5, exp: 80, hp: 100, mp: 50, maxHp: 110, maxMp: 60, ...over,
+  level: 5, exp: 80, mana: 73, mp: 50, maxMp: 60, ...over,
 });
 const run = (hs, amount, minLevel = 1) => loseHeroExp(hs, amount, { needFn, levelUp, minLevel });
 
@@ -26,7 +26,7 @@ const run = (hs, amount, minLevel = 1) => loseHeroExp(hs, amount, { needFn, leve
   assert.equal(r.levelsLost, 1);
   assert.equal(hs.level, 4);
   assert.equal(hs.exp, 99 - 30);
-  assert.equal(hs.maxHp, 100);
+  assert.equal(hs.mana, 73);
   assert.equal(hs.maxMp, 52);
 }
 
@@ -49,12 +49,11 @@ const run = (hs, amount, minLevel = 1) => loseHeroExp(hs, amount, { needFn, leve
   assert.equal(hs.exp, 0);
 }
 
-// 5. hp / mp は新しい上限で切り詰める
+// 5. 我慢は新しい上限で切り詰める。魔力は変わらない
 {
-  const hs = make({ exp: 0, hp: 110, mp: 60 });
+  const hs = make({ exp: 0, mp: 60 });
   run(hs, 10);
-  assert.equal(hs.maxHp, 100);
-  assert.equal(hs.hp, 100);
+  assert.equal(hs.mana, 73);
   assert.equal(hs.mp, 52);
 }
 

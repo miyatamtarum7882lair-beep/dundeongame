@@ -195,7 +195,7 @@ export const spiteMethods = {
     if (!L) return;
     if (L.kind === 'skill' || L.kind === 'node') {
       const t = this.spillTiles?.(1)?.[0];
-      if (t) this.spillPiece?.(e, t, { force: true, nodeOnly: L.kind === 'node' });
+      if (t) this.spillPiece?.(e, t, { force: true });
       return;
     }
     const amt = this.harvestAmount?.(L.kind, L.attr, S.last.take) ?? 0;

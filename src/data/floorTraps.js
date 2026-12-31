@@ -1,5 +1,5 @@
 // File: src/data/floorTraps.js
-// 床のトラップ（2026-11-19。docs/traps.md）。階ごとにいくつか隠れていて、踏むまで分からない（罠見の水晶で見える）。
+// 床のトラップ（2026-11-19。docs/traps.md）。階ごとにいくつか隠れていて、踏むまで分からない（夢の地図で見える）。
 //   good：良い効果（3 割）・それ以外：悪い効果とイベント（7 割。女の子に負けるきっかけになるもの）
 //   効き目は battle/combatFloorTraps.js、数値は balance.js の floorTraps
 //   icon：見えたときの床の 1 文字 / color：その色 / text：踏んだときの一文
@@ -9,7 +9,7 @@ export const FLOOR_TRAPS = {
   guardBlessing: { good: true, label: '女神の加護', icon: '護', color: '#9fe3ff', text: 'やさしい光に包まれた。しばらく、防御力が上がる' },
   powerShrine: { good: true, label: '力のほこら', icon: '力', color: '#ffd36b', text: '体に力がみなぎる。しばらく攻撃が強い' },
   treasure: { good: true, label: '隠し宝箱', icon: '宝', color: '#ffd36b', text: '床下に、宝箱が埋まっていた' },
-  rpShard: { good: true, label: '雪辱の欠片', icon: '欠', color: '#9fe3ff', text: '負けた悔しさが、結晶になっていた。雪辱ポイントが増える' },
+  rpShard: { good: true, label: '雪辱の欠片', icon: '欠', color: '#9fe3ff', text: '負けた悔しさが、結晶になっていた。冒険の報酬が増える' },
   stealthMoss: { good: true, label: '隠れ苔', icon: '苔', color: '#b8f28f', text: '苔の匂いが体を包む。しばらく気づかれにくい' },
 
   // ---- 悪い効果（11。2026-12-01：かかったら、そのまま収穫される流れに。battle/combatTrapHarvest.js） ----

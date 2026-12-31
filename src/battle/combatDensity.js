@@ -184,7 +184,7 @@ export const densityMethods = {
     if (!W || (!(density > 0) && !dose)) return 0;
     const mul = 1 + Math.max(0, density) * (this.B.expDensity.expPer ?? 0);
     const n = Math.floor((mul - 1) / Math.max(0.01, W.perMul ?? 1.5)) + dose;
-    return Math.max(0, Math.min((W.max ?? 6) + dose, n, ownedHeroNodes(this.p).length));
+    return Math.max(0, Math.min((W.max ?? 6) + dose, n, ownedHeroNodes(this.p, this.save.currentRun).length));
   },
 
   // ---- 絶頂の溜め：絶頂した瞬間の濃さ（とその倍率）。絶頂の間のドレインは、すべてこの倍率で ----

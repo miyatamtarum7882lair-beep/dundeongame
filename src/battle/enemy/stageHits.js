@@ -153,20 +153,19 @@ export const enemyStageHitMethods = {
       this.runCues(perf, 'hit', index);
       return;
     }
+    if (index === 0) this.drainMana(skillId);   // 連続攻撃でも、魔力を奪うのは最初の一撃だけ
     const guard = this.guarding ? B.battle.guardMul : 1;
     // 我慢：身構え・加護・状態異常は、ぜんぶ防御力に入っている（hitLosses の defMul）。経験値：加護と状態異常は、いままでどおりの倍率（防御力は効かない）
     const mpScale = this.climax.drainScale() * (pl.choiceDrainMul ?? 1);
     const scale = mpScale * this.buffs.mult('drainTaken') * this.conditions.mult('drainTaken');
-    const { hpLoss, mpLoss: mpPlan, mpWanted, spillSk } = this.hitLosses(pl, per, guard, mpScale);
+    const { mpLoss: mpPlan, mpWanted, spillSk } = this.hitLosses(pl, per, guard, mpScale);
     // 経験値の濃さ：MP が少ないときに受けると、濃くなる（キス・ぱふぱふ・投げキッス・遠くからの技ほど）
     const finisher = pl.ctx?.lure === 'finisher' || !!def?.ultimate || !!def?.advancedFrom;   // 必殺技：多めに濃くする
     const dg = this.densityOnHit(skillId, def, count, hs.mp, e, { finisher, edge: Boolean(pl.edge) }) + this.densityBurstOnHit(def?.densityBurst ? def : { densityBurst: this.girlHook?.('densityBurst', e, skillId) }, count);   // 女の子のイベントの責め：一気に濃くなる
     if (dg > 0) pl.densityGain = (pl.densityGain ?? 0) + dg;
     const { expLost, expUnits } = this.hitDrainExp(pl, per, guard, scale, spillSk);
     const mpLoss = Math.min(mpPlan, this.mpRoom());   // 2026-12-31：経験値を吸われてレベルが下がると、最大の我慢も下がる。決めておいた量をそのまま引くと、マイナスになった
-    hs.hp -= hpLoss;
     hs.mp -= mpLoss;
-    pl.total.hp += hpLoss;
     pl.total.mp += mpLoss;
     pl.total.exp += expLost;
 
@@ -175,8 +174,8 @@ export const enemyStageHitMethods = {
     if (absorbed + mpLoss > 0) this.emit('drainPulse', { strength: 0.5 });
     else if (mpWanted > 0) this.emit('drainPulse', { strength: 0.22 });   // 2026-12-01：限界・焦らしで止められても、当たったことは伝わる（弱いパルス）
 
-    this.hitNumbers(pl, stage, { hpLoss, mpLoss, expLost });
-    this.runCues(perf, 'hit', index, { hpLoss, mpLoss, expLost });
+    this.hitNumbers(pl, stage, { mpLoss, expLost });
+    this.runCues(perf, 'hit', index, { mpLoss, expLost });
     this.onomaBeat(e, pl, index, count, expLost > 0 || mpLoss > 0);   // 拍ごとのオノマトペ（2026-12-16）
     if (LAYERED_KISS[skillId]) this.emit('se', { id: 'kissLayer', tx: e.tx, ty: e.ty, delay: pl.strike ? B.charmStrike.beatLag : 0.08, params: { double: LAYERED_KISS[skillId] === 'double' } });   // 重ねたキスの音
     this.girlHook?.('skillBeat', e, pl, index, count);   // 女の子ごとのしくみ：拍ごと（攻撃の音が鳴る瞬間。あしうら小悪魔の踏みこぼし）
@@ -195,43 +194,31 @@ export const enemyStageHitMethods = {
       pl.mpEmptyLogged = true;
       this.emit('log', 'mpEmpty', {});
     }
-    if (index === count - 1 && (pl.total.hp > 0 || pl.total.mp > 0)) {
+    if (index === count - 1 && pl.total.mp > 0) {
       const advDef = !def.evolve && ENEMIES_BY_ID[e.speciesId]?.advancedSkill === skillId ? { ...def, evolve: { type: 'repeated_use', need: B.ultimate.advancedEvolveUses } } : def;
       this.handleEvents(recordEvoProgress(this.p, e.speciesId, skillId, advDef, 'repeated_use'), e, skillId);
     }
-    if (hs.hp <= 0) {
-      this.emit('anim', { unit: this.exp.hero, tag: 'down', delay: 0.2 });
-      if (!this.defeated) {
-        this.defeated = { raceId: e.speciesId, skillId, attr, name: e.name };
-        this.emit('log', 'heroDefeated', { name: e.name, skill: skillName });
-      }
-      this.director.cancel();
-      return;
-    }
-    if (hpLoss > 0) this.emit('anim', { unit: this.exp.hero, tag: 'hit', delay: 0.12 });
     this.emit('persist');
   },
 
-  /** 1 拍で減る、HP と我慢（焦らし・こぼれ技・限界の上限まで）。mpWanted：止められる前に、吸おうとした量 */
+  /** 1 拍で削る我慢。mpWanted は焦らし・限界による制限の前の量。 */
   hitLosses(pl, per, guard, mpScale) {
     const { B, hs } = this;
     const { e, skillId, def, nums } = pl;
-    let hpLoss = 0;
+    let strikeRate = 0;
     if (nums.hpRate && per.hp > 0) {
       const [lo, hi] = def.category === 'attack' ? [B.damage.minRate, B.damage.maxRate] : [0, 1];
       const rate = rollRate(nums.hpRate, lo, hi, 0, B);   // 主人公のレベルとの差は見ない
-      // 絶頂中の打撃で HP が尽きたら、敗北
-      hpLoss = Math.max(0, Math.min(hs.hp, Math.max(1, Math.round(hs.maxHp * rate * per.hp * (this.climax.isClimax() ? guard : 1) * (pl.powerMul ?? 1) * (B.battle.climaxHpMul ?? 1)))));
+      // 既存の技表の hpRate は打撃の強さ。以前の換算率を使い、直接我慢に換算する。
+      strikeRate = Math.min(1, rate * per.hp * (pl.powerMul ?? 1) * B.battle.strikeRate);
     }
     let mpLoss = 0;
     if (nums.mpRate && per.mp > 0) {
       const webSoft = pl.webMul > 1 ? softWebMul(pl.webMul, B) / pl.webMul : 1;   // 2026-12-03：ウェブの伸びを、我慢の分だけなだらかに
       mpLoss = Math.round(B.battle.mpDrainBase * nums.mpRate * pl.mpMul * webSoft * per.mp * mpScale * mpLvMul(e.level, B) * this.weakDrainMul(pl.attr, pl) * this.defMul({ e, skillId }));   // 防御力（2026-12-29。combatDefense.js）・永続デバフ「◯◯に弱い」
     }
-    // HP は絶頂のときにしか減らない。それ以外の打撃は、体の力（MP）が抜けていく分に変わる
-    if (hpLoss > 0 && !this.climax.isClimax()) {
-      mpLoss += Math.round(B.battle.mpDrainBase * (hpLoss / hs.maxHp) * B.battle.hpToMpRate * mpLvMul(e.level, B) * this.defMul({ e, skillId }));
-      hpLoss = 0;
+    if (strikeRate > 0 && !this.climax.isClimax()) {
+      mpLoss += Math.round(B.battle.mpDrainBase * strikeRate * B.battle.hpToMpRate * mpLvMul(e.level, B) * this.defMul({ e, skillId }));
     }
     const mpWanted = mpLoss;   // 2026-12-01：焦らし・限界で止められる前に吸おうとした量（止められても、弱いパルス）
     if (pl.edge && !this.bound) {
@@ -247,9 +234,9 @@ export const enemyStageHitMethods = {
       mpLoss = Math.max(0, Math.min(mpLoss, cap));
       pl.spillMp = (pl.spillMp ?? 0) + mpLoss;
     }
-    mpLoss = this.limitSkillLoss?.(pl, mpLoss) ?? mpLoss;   // 限界（2026-12-01）：技 1 回で、絶頂ゲージは最大の skillCap まで
+    mpLoss = this.limitSkillLoss?.(pl, mpLoss) ?? mpLoss;   // 限界（2026-12-01）：技 1 回で、限界ゲージの上昇は最大の skillCap まで
     mpLoss = Math.min(this.mpRoom(), mpLoss);   // 余韻の倍率は drainScale で入っている   // 拘束されていなければ、MP は 1 で止まる
-    return { hpLoss, mpLoss, mpWanted, spillSk };
+    return { mpLoss, mpWanted, spillSk };
   },
 
   /** 1 拍で吸われる、経験値 */
@@ -272,15 +259,11 @@ export const enemyStageHitMethods = {
   },
 
   /** 当たった拍の、数字 */
-  hitNumbers(pl, stage, { hpLoss, mpLoss, expLost }) {
+  hitNumbers(pl, stage, { mpLoss, expLost }) {
     const { B, hs } = this;
     const { e } = pl;
     const hb = this.body(this.exp.hero);
     const headY = this.head(this.exp.hero).y;
-    if (hpLoss > 0) {
-      this.fx({ type: 'damage', delay: 0.14, x: hb.x, y: headY, text: String(hpLoss), style: 'hero', big: true });
-      this.fx({ type: 'shake', delay: 0.12, power: clamp((hpLoss / hs.maxHp) * 6, 0.5, 1.4) });
-    }
     if (stage.hitNumbers) {
       const popDelay = pl.strike ? B.charmStrike.beatLag : 0.26;   // チャームポイントで直接：押し付けた瞬間に
       const slow = pl.strike?.style === 'press' || pl.strike?.style === 'slam' || ['sway', 'hypno', 'whisper'].includes(pl.strike?.motion);   // ゆっくり押し当てる・振り下ろす子：数字も、じわっと長く
@@ -341,7 +324,6 @@ export const enemyStageHitMethods = {
     const hero = this.exp.hero;
     const hb = this.body(hero);
     const headY = this.head(hero).y;
-    if (total.hp > 0) this.emit('log', 'heroDamaged', { name: e.name, skill: skillName, amount: total.hp });
     if (total.mp > 0) this.emit('log', 'heroDrained', { name: e.name, skill: skillName, amount: total.mp });
     if (total.exp > 0) this.emit('log', 'heroExpDrained', { name: e.name, skill: skillName, amount: total.exp });
     if (!cancelled && !pl.blocked && (total.mp > 0 || total.exp > 0)) { this.sukiHit?.(e); this.forgetHit?.(e); }   // すきの連呼・目的を忘れさせる（2026-12-05。combatTease.js）
@@ -364,7 +346,7 @@ export const enemyStageHitMethods = {
     }
     if (!cancelled) {
       this.runCues(perf, 'end', perf.stage.hits.count - 1, {
-        hpLoss: total.hp, mpLoss: total.mp, expLost: total.exp
+        mpLoss: total.mp, expLost: total.exp
       });
       if (!pl.blocked) this.voiceSink?.(total.mp);   // 我慢が、まとまって減った：息をのんで、もれる（2026-12-28）
       this.debuffFrom = pl.noCharm ? null : pl.e;   // このあいだに付いたデバフは、その子のチャームポイントの絵の上に出す
@@ -397,7 +379,7 @@ export const enemyStageHitMethods = {
       this.debuffFrom = null;
     }
     // D：焦らされたまま逃げて凝縮しているところに、技が当たった → 暴発
-    if (pl.def?.category !== 'bind' && !pl.blocked && !this.defeated && (total.mp > 0 || total.exp > 0 || total.hp > 0 || pl.def?.category === 'attack') && this.tryBurst(e, pl.skillId)) {
+    if (pl.def?.category !== 'bind' && !pl.blocked && !this.defeated && (total.mp > 0 || total.exp > 0 || pl.def?.category === 'attack') && this.tryBurst(e, pl.skillId)) {
       this.emit('persist');
       return;
     }
@@ -451,12 +433,10 @@ export const enemyStageHitMethods = {
     if (def.combo) e.comboNext = def.combo;
     // 偽りの祝福：HP を少し回復する（そのぶん MP が漏れていく）
     if (def.heal && !guarded) {
-      const hs = this.hs;
-      const heal = Math.min(hs.maxHp - hs.hp, Math.round(hs.maxHp * (pl.nums?.healRate ?? 0)));
+      const heal = this.healWill(pl.nums?.healRate);
       if (heal > 0) {
-        hs.hp += heal;
         const hb = this.body(this.exp.hero);
-        this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(this.exp.hero).y, text: `+${heal}`, style: 'heal' });
+        this.fx({ type: 'damage', delay: 0.1, x: hb.x, y: this.head(this.exp.hero).y, text: `我慢 +${heal}`, style: 'heal' });
       }
     }
     // 押し飛ばす
@@ -495,7 +475,10 @@ export const enemyStageHitMethods = {
   evadeChance(nums, bonus = 0) {
     const base = nums.evade ?? 0;
     // スキル「見切り」・技能「見切りの目」
-    const skill = this.buffs.evadeAdd() + (this.save.currentRun.runSkills?.keenEye ?? 0) * this.B.runSkills.values.keenEye;
+    const skills = this.save.currentRun.runSkills;
+    const V = this.B.runSkills.values;
+    const light = skills?.lightStep && !Object.values(this.p.consumables ?? {}).some((n) => n > 0);
+    const skill = this.buffs.evadeAdd() + (skills?.keenEye ?? 0) * V.keenEye + (light ? V.lightStep : 0);
     if (base <= 0 && bonus <= 0 && skill <= 0) return 0;
     const guard = this.guarding ? this.B.battle.guardEvade : 0;
     return clamp((base + bonus + guard + skill) * this.conditions.mult('evade'), 0, 0.95);

@@ -129,7 +129,7 @@ export const LOG_KINDS = {
   },
   corruptionUp: {
     mark: '♡', color: 'purple', importance: 'major', se: null,
-    text: '堕ち度が深まった……【{name}】（防御力が下がり、吸われる経験値と、絶頂で減る HP が増える）'
+    text: '堕ち度が深まった……【{name}】（防御力が下がり、吸われる経験値が増える）'
   },
   enemyIdle: {
     mark: '◇', color: 'pink', importance: 'minor', se: null,
@@ -201,11 +201,11 @@ export const LOG_KINDS = {
   },
   uniqueHere: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: 'ユニーク：{name}が、この階にいる（HP・吸う量が多い。倒すと雪辱ポイント）'
+    text: 'ユニーク：{name}が、この階にいる（HP・吸う量が多い）'
   },
   uniqueDown: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: 'ユニークの{name}を倒した。雪辱ポイント +{rp}'
+    text: 'ユニークの{name}を倒した'
   },
   linkStart: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -253,7 +253,7 @@ export const LOG_KINDS = {
   },
   heroDamaged: {
     mark: '■', color: 'red', importance: 'minor', se: null,
-    text: '{name}の{skill}！ HP -{amount}'
+    text: '{name}の{skill}！ 我慢 -{amount}'
   },
   heroDrained: {
     mark: '◇', color: 'cyan', importance: 'minor', se: null,
@@ -266,6 +266,10 @@ export const LOG_KINDS = {
   enemyDown: {
     mark: '◇', color: 'white', importance: 'minor', se: null,
     text: '{name}を倒した！ EXP +{exp}'
+  },
+  enemyDownMax: {
+    mark: '◇', color: 'white', importance: 'minor', se: null,
+    text: '{name}を倒した！'
   },
   heroLevelUp: {
     mark: '▲', color: 'gold', importance: 'major', se: 'learn',
@@ -470,7 +474,7 @@ export const LOG_KINDS = {
   },
   rareEndure: {
     mark: '♥', color: 'gold', importance: 'major', se: null,
-    text: '不屈：倒れるはずの絶頂を、HP 1 でこらえた（この冒険では、もう効かない）'
+    text: '不屈で Lv2 に踏みとどまった（この冒険では、もう効かない）'
   },
   stairsCollar: {
     mark: '◎', color: 'pink', importance: 'minor', se: null,
@@ -810,7 +814,7 @@ export const LOG_KINDS = {
   },
   baseUpgradeDrained: {
     mark: '▼', color: 'pink', importance: 'major', se: null,
-    text: '{name}に「{upgrade}」を吸われた……（{from} → {to}段）'
+    text: '{name}に「{upgrade}」を吸われた'
   },
   mpZeroCaptured: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -838,7 +842,7 @@ export const LOG_KINDS = {
   },
   allyHeal: {
     mark: '◇', color: 'cyan', importance: 'minor', se: 'learn',
-    text: '{ally}の回復！ HP +{amount}'
+    text: '{ally}の回復！ 我慢 +{amount}'
   },
   mpEmpty: {
     mark: '■', color: 'red', importance: 'minor', se: null,
@@ -990,7 +994,7 @@ export const LOG_KINDS = {
   },
   floorMarkRp: {
     mark: '◆', color: 'gold', importance: 'major', se: null,
-    text: '必殺技の印を踏んだぶん、雪辱ポイント +{n}'
+    text: '必殺技の印を踏んだ'
   },
   floorLureMark: {
     mark: '♥', color: 'pink', importance: 'major', se: null,
@@ -1002,7 +1006,7 @@ export const LOG_KINDS = {
   },
   comboCodex: {
     mark: '★', color: 'gold', importance: 'major', se: null,
-    text: '組み合わせ技の試練：「{name}」の二人を倒した{first}。雪辱ポイント +{rp}'
+    text: '組み合わせ技の試練：「{name}」の二人を倒した{first}'
   },
   dojoTeach: {
     mark: '♡', color: 'gold', importance: 'minor', se: null,
@@ -1030,7 +1034,7 @@ export const LOG_KINDS = {
   },
   climaxStart: {
     mark: '■', color: 'red', importance: 'major', se: null,
-    text: '限界を超えた… 意識が白く染まっていく（HP -{hpLoss}）'
+    text: '限界を超えた… 意識が白く染まっていく'
   },
   climaxExtend: {
     mark: '■', color: 'red', importance: 'minor', se: null,
@@ -1055,7 +1059,7 @@ export const LOG_KINDS = {
   // ---- 追加キャラ・第3弾 ----
   thiefSteal: {
     mark: '◆', color: 'gold', importance: 'minor', se: null,
-    text: '{name}に、雪辱ポイントを {amount} 盗まれた…（盗まれた分 {loot}）'
+    text: '{name}に、魔力を {amount} 奪われた…'
   },
   nurseHeal: {
     mark: '＋', color: 'cyan', importance: 'minor', se: null,
@@ -1083,11 +1087,11 @@ export const LOG_KINDS = {
   },
   skillUse: {
     mark: '✦', color: 'cyan', importance: 'minor', se: null,
-    text: 'スキル「{name}」！（次まで {cd} ターン）'
+    text: 'スキル「{name}」！（消費魔力 {mana}）'
   },
   heroMagic: {
     mark: '✦', color: 'cyan', importance: 'minor', se: null,
-    text: '魔法の矢！ {name}に {dmg} ダメージ（次まで {cd} ターン）'
+    text: '魔法の矢！ {name}に {dmg} ダメージ（消費魔力 {mana}）'
   },
   flowerScent: {
     mark: '✿', color: 'pink', importance: 'minor', se: null,

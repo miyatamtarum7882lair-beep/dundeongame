@@ -1,7 +1,7 @@
 // 2026-11-29：リアルタイムの遠距離攻撃（battle/combatShots.js）・向きの効果・5 回で回収・黒い粘液の子の沼・結界を張る子のウェブ・地下のクラブ
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { SHOTS, SHOOTERS } from '../src/data/girlShots.js';
 import { outerNodes } from '../src/data/girlOuter.js';
@@ -16,7 +16,7 @@ import { treeMul } from '../src/battle/skillTree.js';
 import { DECO } from '../src/dungeon/tiles.js';
 
 function setup(stageId = 'district') {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = stageId;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
@@ -43,7 +43,7 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
   assert.ok(SHOTS.pinkBreathImp.range <= 3, '桃色吐息小悪魔：射程は短め');
   assert.equal(SHOTS.sexyBunny.kind, 'beam');
   for (const id of SHOOTERS) assert.equal(outerNodes(id)?.cruel?.[1]?.effects?.[0]?.kind, 'shot', `${id}：外周に遠距離の強化`);
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   const w0 = webShot(p, 'loveBunny', B);
   addTreePoints(p, 'loveBunny', { charm: 82, cruel: 82, tease: 82 }, B);
   const w1 = webShot(p, 'loveBunny', B);
@@ -182,7 +182,7 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
 
 // ---- 地下のクラブ：遠距離攻撃の子が多い ----
 {
-  const DW = spawnWeightsFor(createDefaultSave().persistent, B, 'district');
+  const DW = spawnWeightsFor(createBasicHeroSave().persistent, B, 'district');
   const count = (terrain) => {
     let n = 0;
     let all = 0;
@@ -263,7 +263,7 @@ const run = (t, sec) => { const extra = t.shotWaited ? 0 : (B.shots.firstAimSec 
 }
 // ノードの効果でも、遠距離攻撃が強くなる
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   addTreePoints(p, 'kissDevil', { charm: 30, cruel: 0, tease: 0 }, B);
   const w = webShot(p, 'kissDevil', B);
   assert.ok(treeMul(p, 'kissDevil', 'drain', B) > 1 && w.power >= treeMul(p, 'kissDevil', 'drain', B), '吸う量のノードが、威力にも乗る');

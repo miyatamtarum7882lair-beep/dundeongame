@@ -102,10 +102,10 @@ for (const [sid, g] of Object.entries(GIRL_ESCALATION)) {
   const before = ownedHeroNodes(t.c.p);
   if (before.length) {
     t.c.escOne(e, { kind: 'node' }, null);
-    assert.equal(t.c.p.escNodeLocks.length, 1);
+    assert.equal(Object.keys(t.c.p.heroWebLost).length, 1);
     assert.equal(ownedHeroNodes(t.c.p).length, before.length - 1, 'ノードが閉じた');
     t.c.escalateFloorStart();
-    assert.equal(ownedHeroNodes(t.c.p).length, before.length, '階を移ると戻る');
+    assert.equal(ownedHeroNodes(t.c.p).length, before.length - 1, '階を移っても失ったまま');
   }
 }
 // ---- 約束：動けば削られ、守ればその子が強くなる ----

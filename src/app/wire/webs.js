@@ -6,9 +6,10 @@ import { ENEMIES_BY_ID } from '../../data/enemies.js';
 import { DEFEAT_SKILLS } from '../../data/defeatSkills.js';
 import { MARK_TIER_NAMES } from '../../battle/learning.js';
 import { app } from '../state.js';
-import { combat, save, audio, exploration, later, floatLog } from '../core.js';
+import { combat, save, audio, clock, exploration, later, floatLog } from '../core.js';
 import { boundCharm, webToast, girlGrowth } from '../battleViews.js';
 import { densityFeed, densityGauge, heroWebHud } from '../gaugeViews.js';
+import { heroWebNotice } from '../../ui/heroWebNotice.js';
 
 // 2026-12-11：拘束している子のウェブが進んだときは、右上ではなく、その子の絵の横（拘束している側）に出す
 combat.on('webProgress', (info) => {
@@ -26,9 +27,20 @@ combat.on('webProgress', (info) => {
 // 2026-12-11：自分のスキルウェブのノードが無くなった（こぼれた・吸われた・拾われた・書き換えられた）：左に、そのノードのまわりを拡大して見せる
 // 2026-12-15：右下の別の枠はやめた。左下の勇者のウェブの窓から、そのノードが抜き取られて、枝管 → 濃さの管 → ぴゅっと、その子のウェブへ
 combat.on('heroWebLoss', (info) => {
-  audio.playSE(info.mode === 'rewrite' ? 'webRewrite' : 'webAbsorbed');
   const sid = info.by?.speciesId ?? null;
   const ids = info.ids ?? [];
+  const cue = heroWebNotice.push(clock.time, ids, info.mode, combat.defeated);
+  if (cue?.sound) audio.playSE(info.mode === 'rewrite' && !cue.core ? 'webRewrite' : 'webAbsorbed', { params: { ring: cue.ring } });
+  if (cue?.core) {
+    const f = B.heroWebFx;
+    if (!combat.defeated) clock.slowFor(f.slowSec, f.slow);
+    audio.setNodeMuffle(f.muffle);
+    later(f.slowSec, () => audio.setNodeMuffle(0));
+    const speaker = sid && exploration.units.find((u) => u.speciesId === sid);
+    if (speaker) later(f.coreSec, () => {
+      if (!exploration.base && exploration.units.includes(speaker)) combat.speak(speaker, 'その力も、もらったよ');
+    });
+  }
   const onArrive = () => {
     if (!sid || exploration.base) return;
     app.spurtSid = sid;
@@ -39,7 +51,12 @@ combat.on('heroWebLoss', (info) => {
   };
   // 拾われた（taken）：もう床にこぼれていたもの。ウェブの窓からは抜かずに、そのまま、その子のウェブへ（2026-12-15）
   if (info.mode === 'taken') { later(0.35, onArrive); return; }
-  heroWebHud.loseNodes({ ids, mode: info.mode, color: info.by?.color ?? info.partColor ?? '#ff4fa3', onArrive });
+  heroWebHud.loseNodes({ ids, before: info.before, mode: info.mode, color: info.by?.color ?? info.partColor ?? '#ff4fa3', onArrive });
+});
+
+combat.on('heroWebRegain', ({ ids, base }) => {
+  heroWebHud.regain(ids, base);
+  if (!base) heroWebNotice.push(clock.time, ids, 'regain');
 });
 
 combat.on('girlGrowth', (info) => girlGrowth.push(info));

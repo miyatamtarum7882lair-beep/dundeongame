@@ -3,7 +3,7 @@
 //   ・必殺のノード（F0〜F2）が各ゾーンにある・中身・糸（大きなノード 2 から）
 //   ・吸われる量を減らすノードが無い（心の鎧・拘束の耐え・濃さの手綱・我慢の耐え）。我慢の最大値のノードはある
 //   ・色分け（cat → HERO_CATS の色）。heroNodeColor・heroWebView の color
-//   ・必殺の強化：溜めの呼吸（満タンまでのターン）・備えの構え（始めのゲージ）・残り火（撃ったあと残る）・間合い・威力・振り切る心
+//   ・必殺の強化：溜めの呼吸（命中時の増加量）・備えの構え（始めのゲージ）・残り火（撃ったあと残る）・間合い・威力・振り切る心
 //   ・吸われたノード（冒険の始めの写しと比べて）：view の lost・lostRatio
 //   ・描き方（ui/heroWebDraw.js）が、ふつう・吸われた・小さいときに例外なく描ける
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { createDefaultSave } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { HERO_WEB, HERO_CATS } from '../src/data/heroWeb.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
-import { heroNodeDef, heroNodeColor, heroWebView, heroOwnedIds, heroNodeOwned, autoBuyHeroWeb, HERO_SEED, heroLapGain } from '../src/battle/heroWeb.js';
+import { heroNodeDef, heroNodeColor, heroWebView, heroOwnedIds, heroNodeOwned, HERO_SEED } from '../src/battle/heroWeb.js';
 import { drawWeb } from '../src/ui/webDraw.js';
 import { layoutFor, webNodeInfo } from '../src/data/webLayout.js';
 import { drawHeroWeb } from '../src/ui/heroWebDraw.js';
@@ -33,8 +33,7 @@ for (const z of zones) {
     assert.equal(heroNodeDef(id).cat, 'fin');
     assert.ok(Object.keys(heroNodeDef(id).ups).every((u) => BASE_UPGRADES[u]), `${id}：強化がある`);
   }
-  assert.ok(L.edges.some(([a, b]) => a === `${z}M1` && b === `${z}F0`), '大きなノード 2 から必殺のノードへ');
-  assert.ok(L.edges.some(([a, b]) => a === `${z}F1` && b === `${z}F2`));
+  assert.ok(L.byId[`${z}F0`].ring > 4 && L.byId[`${z}F2`].ring > L.byId[`${z}F0`].ring);
 }
 
 // ---- 吸われる量を減らすノードが無い・我慢の最大値はある ----
@@ -61,7 +60,7 @@ assert.ok(new Set(allIds.map((id) => heroNodeDef(id).cat)).size >= 6, '色は 6 
 
 // ---- 色 ----
 assert.equal(heroNodeColor('charmF0'), HERO_CATS.fin.color);
-assert.equal(heroNodeColor('cruelM0'), HERO_CATS.hp.color);
+assert.equal(heroNodeColor('cruelM0'), HERO_CATS.mana.color);
 assert.equal(heroNodeColor('cruelM1'), HERO_CATS.mp.color);
 assert.equal(heroNodeColor('teaseM0'), HERO_CATS.explore.color);
 {
@@ -75,8 +74,6 @@ assert.notEqual(meltPalette('#ffd23f').mid, meltPalette('#4fb4ff').mid, '溶け�
 // ---- 吸われたノード ----
 {
   const p = createDefaultSave().persistent;
-  p.rp = 1e7;
-  autoBuyHeroWeb(p, { center: false });
   const start = heroOwnedIds(p);
   assert.ok(start.length > 40, `たくさん開いた（${start.length}）`);
   assert.ok(start.includes('charmF2') && start.includes('teaseF1'), '必殺のノードも開く');
@@ -110,7 +107,7 @@ function setup(up = {}) {
   save.currentRun.stageId = 'mansion';
   save.currentRun.floor = 2;
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
-  save.persistent.baseUpgrades = { ...save.persistent.baseUpgrades, ...up };
+  save.persistent.baseUpgrades = { finForm: 1, ...up };
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };
   exp.startFloor(2);
@@ -124,13 +121,15 @@ function setup(up = {}) {
 {
   const base = setup();
   const need0 = base.c.finNeed();
-  assert.equal(need0, B.heroFinisher.gaugeTurns, 'ふだんは 150 ターン');
+  assert.equal(need0, B.heroFinisher.max, '満タンは 100');
   assert.equal(base.c.finGauge(), 0, 'ふだんは空から');
   const t = setup({ finCharge: 4, finStart: 2 });
-  assert.equal(t.c.finNeed(), Math.round(need0 * 0.8), '溜めの呼吸 II：-20%');
+  assert.equal(t.c.finNeed(), need0, '溜めの呼吸で上限は変わらない');
   assert.equal(t.c.finGauge(), Math.round(t.c.finNeed() * 0.4), '備えの構え II：40% から');
   t.c.finTurn();
-  assert.equal(t.run.finGauge, Math.round(t.c.finNeed() * 0.4) + 1, '始めの分から、たまっていく');
+  assert.equal(t.c.finGauge(), 40, 'ターンでは増えない');
+  t.c.finGain('weapon');
+  assert.equal(t.c.finGauge(), 47, '溜めの呼吸 II：命中で +20%（端数は繰り越す）');
   const k = setup({ finKeep: 1, finRange: 2, finPower: 5 });
   k.run.finGauge = k.c.finNeed();
   let mul = null;
@@ -158,7 +157,6 @@ function setup(up = {}) {
   m1.run.finGauge = m1.c.finNeed();
   m1.c.finFire();
   assert.ok(Math.abs(mul1 / mul0 - 1.5) < 1e-9, `必殺の冴え I：威力 +50%（${mul0} → ${mul1}）`);
-  assert.equal(heroLapGain('charmF2').finPower > 0, true, '周回で、必殺の心得も伸びる');
 }
 // 振り切る心：上乗せが増える
 {
@@ -171,5 +169,5 @@ function setup(up = {}) {
   }
   assert.ok((b.run.finBonus ?? 0) > (a.run.finBonus ?? 0), `振り切る心：上乗せ（${a.run.finBonus} → ${b.run.finBonus}）`);
 }
-assert.ok(!heroNodeOwned(createDefaultSave().persistent, 'charmF0'));
+assert.ok(heroNodeOwned(createDefaultSave().persistent, 'charmF0'));
 console.log('hero web rework: ok');

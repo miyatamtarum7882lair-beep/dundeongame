@@ -6,7 +6,7 @@
 //     吐息とキス・丸呑み・どの子の技でも（全員の全部の技が、エラーなく出る）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { BASE_PROPS, FIXTURE_PROPS } from '../src/dungeon/baseMap.js';
 import { FX_LAB_KINDS, fxLabBoost, FX_LAB_MIN_LEVEL, FX_LAB_MIN_NODES, fxLabKind, fxLabGirl, fxLabRun, fxLabStates, fxLabRemove, fxLabAddStatus, fxLabClearAll, FX_LAB_STATUSES, fxLabSetFall, fxLabSkillsOf } from '../src/battle/fxLab.js';
@@ -22,7 +22,7 @@ import { ENEMIES_BY_ID } from '../src/data/enemies.js';
 import { ownedHeroNodes } from '../src/battle/spill/common.js';
 
 function setup(kind = 'kick') {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 50, hpLevel: 50, mp: 1000, maxMp: 1000 });
   const exp = new Exploration(B, save);
   const K = fxLabKind(kind);
@@ -67,7 +67,7 @@ assert.equal(FX_LAB_STATUSES.length, Object.keys(STATUSES).length, '一時状態
 
 // 見やすく：はじめたばかりの主人公でも、こぼれる経験値とノードがある
 {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   fxLabBoost(save);
   assert.ok(save.currentRun.hero.level >= FX_LAB_MIN_LEVEL);
   assert.ok(ownedHeroNodes(save.persistent).length >= FX_LAB_MIN_NODES, `ウェブのノード ${ownedHeroNodes(save.persistent).length}`);
@@ -80,7 +80,7 @@ assert.equal(FX_LAB_STATUSES.length, Object.keys(STATUSES).length, '一時状態
 assert.equal(BASE_PROPS.techBasin?.room, 'gallery');
 assert.ok(FIXTURE_PROPS.has('techBasin'));
 {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   const exp = new Exploration(B, save);
   exp.startBase('gallery');
   assert.ok(exp.units.some((u) => u.prop?.kind === 'techBasin'), '面影の間に、技の水盤');

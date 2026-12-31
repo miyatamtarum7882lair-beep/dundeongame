@@ -8,8 +8,8 @@ import {
   climaxDrainMult,
 } from '../src/battle/climaxController.js';
 
-function make({ hp = 100, maxHp = 100, binders = 1, onSecond } = {}) {
-  const state = { count: 0, hp, binders, log: [] };
+function make({ exhausted = false, binders = 1, onSecond } = {}) {
+  const state = { count: 0, binders, log: [] };
   const ctl = new ClimaxController({
     getCount: () => state.count,
     setCount: (n) => {
@@ -22,13 +22,7 @@ function make({ hp = 100, maxHp = 100, binders = 1, onSecond } = {}) {
       state.log.push(['second', info]);
       onSecond?.(info, ctl);
     },
-    getHp: () => state.hp,
-    getMaxHp: () => maxHp,
-    loseHp: (n) => {
-      state.hp = Math.max(0, state.hp - n);
-      state.log.push(['loseHp', n]);
-    },
-    onDefeat: () => state.log.push(['defeat']),
+    exhausted: () => exhausted,
     getBinderCount: () => state.binders,
   });
   return { ctl, state };
@@ -101,9 +95,8 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
 // 6. 絶頂のたびに延び、余韻は短くなる（HPは毎回戻して敗北を避ける）
 {
-  const { ctl, state } = make({ hp: 100000, maxHp: 100000 });
+  const { ctl, state } = make();
   for (let i = 0; i < 12; i++) {
-    state.hp = 100000;
     assert.equal(ctl.tryStart({ bound: true, mp: 0 }), true, `start #${i}`);
     assert.equal(find(state, 'climaxStart').at(-1)[1].durationSec, Math.min(15, 5 + 2 * i));
     ctl.update(100);
@@ -130,20 +123,16 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
   assert.equal(ctl.drainScale(), 1);
   assert.equal(ctl.isStatusImmune(), false);
   assert.equal(ctl.blocksBinding(), false);
-  assert.equal(ctl.hpRegenScale(), 1);
   ctl.tryStart({ bound: true, mp: 0 });
-  assert.equal(ctl.hpRegenScale(), 0, 'climax');
   ctl.update(100);
   assert.equal(ctl.drainScale(), B.climax.afterglowDrainRate);
   assert.equal(ctl.isStatusImmune(), true);
   assert.equal(ctl.blocksBinding(), true);
-  assert.equal(ctl.hpRegenScale(), 0, 'afterglow');
   for (let i = 0; i < 9; i++) ctl.onHeroTurnEnd();
   assert.equal(find(state, 'afterglowEnd').length, 0);
   ctl.onHeroTurnEnd();
   assert.equal(find(state, 'afterglowEnd').length, 1);
   assert.equal(ctl.blocksBinding(), false);
-  assert.equal(ctl.hpRegenScale(), 1);
 }
 
 // 9. abort は解除・MP回復・余韻を発生させない
@@ -169,27 +158,18 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
   assert.equal(ctl.isAfterglow(), false);
 }
 
-// 11. 開始時に最大HPの一定割合（startHpLossRate）を固定ドレインする。毎秒のHPドレインは無い
+// 吸い尽くされても、最終拍まで進めてから敗北を知らせる。余韻には入らない。
 {
-  const { ctl, state } = make({ hp: 100, maxHp: 100 });
-  ctl.tryStart({ bound: true, mp: 0 });
-  const loss = Math.round(100 * B.climax.startHpLossRate);
-  assert.equal(state.hp, 100 - loss);
-  assert.equal(find(state, 'climaxStart')[0][1].hpLoss, loss);
+  const { ctl, state } = make({ exhausted: true });
+  assert.ok(ctl.tryStart({ bound: true, mp: 0 }));
+  assert.ok(ctl.isClimax());
+  assert.equal(find(state, 'climaxEnd').length, 0);
   ctl.update(100);
-  assert.equal(find(state, 'loseHp').length, 1, 'HP is drained only once at start');
-}
-
-// 12. 現在HPが開始時の減少量以下なら、開始と同時に敗北（絶頂回数は増えない）
-{
-  const { ctl, state } = make({ hp: Math.round(100 * B.climax.startHpLossRate), maxHp: 100 });
-  assert.equal(ctl.tryStart({ bound: true, mp: 0 }), true);
-  assert.equal(state.hp, 0);
-  assert.equal(find(state, 'defeat').length, 1);
-  assert.equal(ctl.isClimax(), false);
-  ctl.update(100);
+  assert.equal(find(state, 'climaxEnd')[0][1].exhausted, true);
   assert.equal(find(state, 'release').length, 0);
-  assert.equal(state.count, 0);
+  assert.equal(find(state, 'restore').length, 0);
+  assert.equal(find(state, 'afterglowStart').length, 0);
+  assert.equal(state.count, 1);
 }
 
 // 13. 延長: +5秒、合計上限5秒。絶頂ごとにリセット

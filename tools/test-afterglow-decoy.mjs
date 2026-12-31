@@ -1,13 +1,13 @@
 // 余韻（MP の減り・堕ち度で短く）・見とれた延長・冒険者を助ける表示
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { afterglowTurnsFor } from '../src/battle/climaxController.js';
 import { ADVENTURERS } from '../src/data/adventurers.js';
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };

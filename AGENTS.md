@@ -67,7 +67,7 @@ Codex・Claude Code・Muse など、このリポジトリで作業する AI の�
 | マップ | [docs/map-look.md](docs/map-look.md)・[docs/webgl-plan.md](docs/webgl-plan.md) | 入れない所を、入れそうに見せない。壁を変えたら `node tools/wall-gaps.mjs` |
 | 音 | [docs/se-master.md](docs/se-master.md)・[docs/ambience.md](docs/ambience.md) | 敵の側の音で、音程のある音を 3 つ以上並べない。環境音は本物の録音だけ。「ちゅっ」は録音のまま |
 | 難しさ | [docs/difficulty.md](docs/difficulty.md) | **いまは調整しない**（要素がそろってから、まとめて合わせる）。足したステージが進めなくならないかだけ見る |
-| 我慢・防御・限界 | [docs/defense.md](docs/defense.md)・[docs/limit.md](docs/limit.md) | 我慢を削る所は `defMul` を通す。経験値を吸われる量を減らすしくみは作らない。HP が減るのは絶頂のときだけ |
+| 我慢・防御・限界 | [docs/defense.md](docs/defense.md)・[docs/limit.md](docs/limit.md) | 我慢を削る所は `defMul` を通す。経験値を吸われる量を減らすしくみは作らない。主人公は Lv1 で経験値も 0 になると敗北。絶頂ごとに最大魔力の 20% を失う |
 | 敵の動き | [docs/enemy-approach.md](docs/enemy-approach.md)・[docs/entrances.md](docs/entrances.md) | 体が着いてから攻める。わけのない瞬間移動をさせない |
 | ドット絵 | [GAME_UNDERSTANDING.md](GAME_UNDERSTANDING.md)・`docs/girls/prompts/` | 絵を描くのは GPT。背の高さを変えない。頬の赤みを頼まない |
 | クリックで歩く | [docs/click-walk.md](docs/click-walk.md) | クリックを無視しない。行けないときは、わけを出す |

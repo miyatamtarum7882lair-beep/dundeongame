@@ -73,7 +73,7 @@ export function drawFloorMarks(gHires) {
   world.drawNightTint(gHires);
   world.drawSpecialTiles(gHires);
   world.drawPickups(gHires);
-  if (exploration.floorTraps?.some((t) => t.revealed)) spriteClear.under(gHires, (f) => world.drawFloorTraps(f));   // 見えている床のトラップ（罠見の水晶）。床の印なので、足の下に（2026-12-31）
+  if (exploration.floorTraps?.some((t) => t.revealed)) spriteClear.under(gHires, (f) => world.drawFloorTraps(f));   // 見えている床のトラップ（夢の地図）。床の印なので、足の下に（2026-12-31）
 }
 
 /** 置き物・女の子・冒険者の名札 */

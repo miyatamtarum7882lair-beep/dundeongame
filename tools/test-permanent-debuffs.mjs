@@ -4,7 +4,7 @@
 //   負け癖・部位の耐性・蓄積デバフ・重なる堕落・前の癖は外した（docs/debuffs.md）
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { WEAKNESSES, CLIMAX_KIND_WEAKNESS } from '../src/data/weaknesses.js';
 import { addWeakness, easeWeakness, weakPct, weakMul, globalWeakMul, weakTo, weakStageTo, attrWeakMul } from '../src/battle/weakness.js';
@@ -19,7 +19,7 @@ assert.equal(W.globalPer, 1, '7% ごとに、すべてのドレイン +1%');
 
 // ---- 計算 ----
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   assert.deepEqual(p.weak, {}, 'はじめは何も無い');
   assert.equal(p.debuffs.loseHabit, undefined, '負け癖は外した');
   assert.deepEqual(CONDITIONS, {}, '蓄積デバフは外した');
@@ -35,7 +35,7 @@ assert.equal(W.globalPer, 1, '7% ごとに、すべてのドレイン +1%');
   assert.ok(Math.abs(globalWeakMul(p, B) - (1 + (234 / 7) / 100)) < 1e-9, '弱さの合計 7% ごとに、すべてのドレイン +1%');
   assert.equal(addWeakness(p, B, 'nope'), null);
   // その子への弱さ：チャームポイントの部位と、得意な果て方
-  const q = createDefaultSave().persistent;
+  const q = createBasicHeroSave().persistent;
   addWeakness(q, B, 'mouth'); addWeakness(q, B, 'mouth');
   assert.ok(Math.abs(weakTo(q, 'kissDevil') - 1.14) < 1e-9, 'キス小悪魔（唇）への弱さ');
   assert.equal(weakTo(q, 'peachGal'), 1, 'ももちゃん（お尻）には弱くない');
@@ -59,7 +59,7 @@ assert.deepEqual([...new Set(Object.values(CLIMAX_KIND_WEAKNESS))].sort(), ['aft
 
 // ---- 台帳と欄 ----
 {
-  const p = createDefaultSave().persistent;
+  const p = createBasicHeroSave().persistent;
   p.weak = { hip: 14, edge: 7 };
   const list = listPermanentDebuffs(p, B);
   assert.deepEqual(list.map((e) => e.id), ['weak:hip', 'weak:edge'], '大きい順');
@@ -77,7 +77,7 @@ assert.deepEqual([...new Set(Object.values(CLIMAX_KIND_WEAKNESS))].sort(), ['aft
 
 // ---- 戦闘：果てると付く・吸われる量が増える ----
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = { enemies: [] };

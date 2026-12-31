@@ -1,13 +1,14 @@
 // File: src/ui/statusView.js
 // ステータス画面。マップの様子を少しぼかして、その上に重ねる（武器の棚と同じ）。
 //   ステージ中は M キー・画面下の「ステータス」、拠点は姿見から開く。Esc / M で閉じる
-//   上にいつも見る数（攻撃力・防御力・HP・我慢・次のスキル）、その下にタブ（アイテム・装備・能力・スキル・記録。← → でも切り替え）
+//   上にいつも見る数（攻撃力・防御力・魔力・我慢・次のスキル）、その下にタブ（アイテム・装備・能力・スキル・記録。← → でも切り替え）
 //   2026-12-15：上のメニュー（☰）をやめて、ここにまとめた。上にログ・地図・拠点へ・あきらめる。
 //     アイテムのタブ（押す・数字キーで、すぐ使う）／能力のタブに、耐性・永続デバフ（前は画面の左と右上に出ていた）
 //   2026-12-24：docs/ui-rules.md に合わせて整理（同じ数を 2 度出さない・無いものの欄は出さない・くわしい説明は「？」）
 import { snapshot, gearResist } from './heroStatus.js';
 import { UP, resistAvg } from './statBars.js';
 import { isKey, keyNote } from '../data/keys.js';
+import { manaCostMul } from '../battle/heroBonus.js';
 import { activeSkillIds, RUN_SKILLS_BY_ID, skillEffect, skillKindName, skillParams } from '../data/runSkills.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { WEAPON_INFO } from '../data/weapons.js';
@@ -104,7 +105,7 @@ export function openStatusView(o) {
         const why = o.giveUp();
         if (why) msgText = why;
       }, { small: true });
-      gb.title = 'HP 1 になって、敵に身を任せる。思いっきり濃くされて、搾り取られて敗北する（2 回押し）';
+      gb.title = '敵に身を任せる。思いっきり濃くされて、搾り取られて敗北する（2 回押し）';
       head.append(gb);
     }
     const cb = closeButton(close);
@@ -116,7 +117,9 @@ export function openStatusView(o) {
   // 数値の大きな札
   function stat(label, value, { color = '#fff0f7', sub = '', bar = null } = {}) {
     const box = el('div', '', { padding: '10px 12px', borderRadius: '12px', background: CARD_BG });
-    box.append(el('div', label, { fontSize: '12px', color: '#cbbbd0' }), el('div', value, { fontSize: '24px', fontWeight: 'bold', color, lineHeight: '1.25' }));
+    // 文字を大きくしても、現在値と上限が 1 行に並び、3 本の棒の高さがそろうようにする。
+    const size = value.length > 9 ? '18px' : value.length > 7 ? '20px' : '24px';
+    box.append(el('div', label, { fontSize: '12px', color: '#cbbbd0' }), el('div', value, { fontSize: size, fontWeight: 'bold', color, lineHeight: '30px' }));
     if (bar) {
       const track = el('div', '', { height: '6px', borderRadius: '3px', background: 'rgba(0,0,0,.45)', overflow: 'hidden', marginTop: '6px' });
       track.append(el('div', '', { height: '100%', width: `${Math.max(0, Math.min(1, bar.rate)) * 100}%`, background: bar.color }));
@@ -128,14 +131,20 @@ export function openStatusView(o) {
 
   // いつも見る数（上の帯）
   function summary(s) {
+    const { mana, maxMana } = save.currentRun.hero;
+    const limit = o.limitReading?.();
     const strip = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '10px' });
     const an = o.attackNow?.();
     strip.append(
       stat('攻撃力', `${Math.round(an?.atk ?? s.attack)}`, { color: GOLD, sub: `ダメージ ${Math.round(s.dmgMin * (an?.mul ?? 1))}〜${Math.round(s.dmgMax * (an?.mul ?? 1))}`, bar: an && an.mul < 0.999 ? { rate: an.mul, color: GOLD } : null }),
       stat('防御力', String(s.defense), { color: s.defense < 0 ? '#ff9fd0' : DEFENSE_COLOR, sub: o.defenseOff?.() ? '限界のあいだは効かない' : defenseCutText(s.defense, B) }),
-      stat('HP', `${s.hp} / ${s.maxHp}`, { bar: { rate: s.hp / Math.max(1, s.maxHp), color: '#ff6f8f' } }),
-      stat('我慢', `${s.mp} / ${s.maxMp}`, { bar: { rate: s.mp / Math.max(1, s.maxMp), color: '#6fa8ff' } }),
-      stat('次のスキルまで', `あと ${s.nextSkill} 体`, { bar: { rate: 1 - s.nextSkill / s.interval, color: '#e6d8ea' } })
+      stat('魔力', `${mana}/${maxMana}`, { bar: { rate: mana / maxMana, color: '#ad81ff' } }),
+      limit == null
+        ? stat('我慢', `${s.mp}/${s.maxMp}`, { bar: { rate: s.mp / Math.max(1, s.maxMp), color: '#6fa8ff' } })
+        : stat('限界ゲージ', `${limit}/100`, { bar: { rate: limit / 100, color: '#ff69ad' } }),
+      save.persistent.baseUpgrades?.skillMemory
+        ? stat('撃破でスキル', `あと ${s.nextSkill} 体`, { bar: { rate: 1 - s.nextSkill / s.interval, color: '#e6d8ea' } })
+        : stat('技の記憶', '喪失中', { color: '#ff9fd0' })
     );
     return strip;
   }
@@ -144,7 +153,7 @@ export function openStatusView(o) {
     const side = el('div', '', { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '0' });
     // 永続デバフ（2026-12-15：右上の欄から移した）
     const ds = o.debuffs?.() ?? [];
-    const dbox = card(`永続デバフ　${ds.length} 個`, { compact: true, help: '冒険が終わっても残る。\n消せる所：僧侶ちゃん・織り直しの祭壇・行商ちゃん' });
+    const dbox = card(`永続デバフ　${ds.length} 個`, { compact: true, help: '冒険が終わっても残る。\n僧侶ちゃんか行商ちゃんに頼むと消せる' });
     dbox.style.marginBottom = '0';
     const dgrid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '6px' });
     for (const d of ds) {
@@ -172,7 +181,7 @@ export function openStatusView(o) {
     const weak = PARTS.reduce((w, a) => (s.resist[a] < s.resist[w] ? a : w), PARTS[0]);
     if (s.resist[weak] < avg - 0.5) res.append(el('div', `弱い所：${PART_NAMES[weak]} ${signed(s.resist[weak])}`, { fontSize: '13px', color: '#ff9fd0', marginTop: '6px' }));
     // 防御力の内訳（2026-12-29。docs/defense.md）
-    const dc = card(`防御力　${s.defense}`, { compact: true, help: `削られる我慢が減る。経験値・絶頂ゲージ・HP には効かない。\n体に触れない技（視線・声・香り）と、最上位技には、半分だけ効く（いまなら ${defenseCutText(s.defense, B, B.defense.softPierce).replace('削られる我慢 ', '')}）` });
+    const dc = card(`防御力　${s.defense}`, { compact: true, help: `削られる我慢が減る。経験値・限界ゲージ・魔力には効かない。\n体に触れない技（視線・声・香り）と、最上位技には、半分だけ効く（いまなら ${defenseCutText(s.defense, B, B.defense.softPierce).replace('削られる我慢 ', '')}）` });
     dc.style.marginBottom = '0';
     const dl = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '6px' });
     for (const r of s.defenseRows) {
@@ -204,8 +213,8 @@ export function openStatusView(o) {
     return side;
   }
 
-  // 装備・スキルの 1 枠：アイコン・種類・名前・効き目。locked：外せない理由があるときだけ・note：下の小さい字・wait：使えるまでのターン
-  function slot(kind, glyph, color, name, sub, { locked = '', empty = false, note = '', wait = 0 } = {}) {
+  // 装備・スキルの 1 枠：アイコン・種類・名前・効き目。locked：外せない理由があるときだけ・note：下の小さい字・short：足りない魔力
+  function slot(kind, glyph, color, name, sub, { locked = '', empty = false, note = '', short = 0 } = {}) {
     const box = el('div', '', {
       display: 'grid', gridTemplateColumns: '56px 1fr', gap: '14px', alignItems: 'start', padding: '14px 16px', borderRadius: '14px',
       background: empty ? 'rgba(255,255,255,.02)' : CARD_BG
@@ -217,7 +226,7 @@ export function openStatusView(o) {
     const info = el('div', '', { minWidth: '0', display: 'flex', flexDirection: 'column', gap: '2px' });
     info.append(el('div', kind, { fontSize: '12px', color: '#cbbbd0' }), el('div', name, { fontSize: '17px', fontWeight: 'bold', color: empty ? '#a596b0' : '#fff0f7' }));
     if (sub) info.append(el('div', sub, { fontSize: '14px', color: empty ? '#b5a6bf' : '#efe2f0', lineHeight: '1.5', whiteSpace: 'pre-line' }));
-    if (note) info.append(el('div', wait ? `${note}（あと ${wait} ターンで使える）` : note, { fontSize: '13px', color: wait ? '#ffcf8a' : '#cbbbd0' }));
+    if (note) info.append(el('div', short > 0 ? `${note}（あと ${short}）` : note, { fontSize: '13px', color: short > 0 ? '#ffcf8a' : '#cbbbd0' }));
     if (locked) info.append(el('div', locked, { fontSize: '13px', fontWeight: 'bold', color: '#ff9fd0' }));
     box.append(info);
     return box;
@@ -241,7 +250,7 @@ export function openStatusView(o) {
     const rid = rareEquipped(save.persistent);
     side.append(rid
       ? slot('レアスキル', '◆', '#7ff0ff', RARE_SKILLS[rid].name, RARE_SKILLS[rid].desc)
-      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '金の宝箱から出る（勇者のウェブで開く）', { empty: true }));
+      : slot('レアスキル', '◆', '#7ff0ff', 'なし', '持っているノードから金の宝箱に出る', { empty: true }));
     return side;
   }
 
@@ -254,19 +263,20 @@ export function openStatusView(o) {
       return box;
     }
     if (o.giveUp) box.append(el('div', '使うと 1 ターン進む', { fontSize: '13px', color: '#cbbbd0' }));
-    const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' });
+    const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '10px' });
     list.forEach((it, i) => {
       const has = it.n > 0;
       const col = has ? '#ffb3d9' : '#776';
       const cell = el('div', '', {
-        display: 'grid', gridTemplateColumns: '56px 1fr', gap: '14px', alignItems: 'center', padding: '12px 14px', borderRadius: '14px',
+        display: 'grid', gridTemplateColumns: '34px 1fr', gap: '10px', alignItems: 'stretch', padding: '12px', borderRadius: '14px',
         background: has ? CARD_BG : 'rgba(255,255,255,.02)', opacity: has ? '1' : '0.6'
       });
-      cell.append(el('div', it.icon, { width: '56px', height: '56px', borderRadius: '14px', display: 'grid', placeItems: 'center', fontSize: '26px', fontWeight: 'bold', color: col, background: 'rgba(0,0,0,.35)' }));
+      cell.append(el('div', it.icon, { width: '34px', height: '34px', display: 'grid', placeItems: 'center', fontSize: '26px', fontWeight: 'bold', color: col }));
       const info = el('div', '', { minWidth: '0', display: 'flex', flexDirection: 'column', gap: '4px' });
       info.append(el('div', `${it.name}　×${it.n}`, { fontSize: '16px', fontWeight: 'bold', color: has ? '#fff0f7' : '#998' }),
         el('div', it.desc, { fontSize: '12px', color: '#e6d8ea', lineHeight: '1.45' }));
-      const row = el('div', '', { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' });
+      if (it.preview) info.append(el('div', it.preview, { fontSize: '15px', fontWeight: 'bold', color: '#ffd36b', whiteSpace: 'nowrap' }));
+      const row = el('div', '', { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: 'auto', paddingTop: '4px' });
       const b = button(`使う［${i + 1}］`, () => use(it), { small: true, color: it.ok ? PINK : undefined });
       if (!it.ok) { b.disabled = true; b.style.opacity = '0.45'; b.style.cursor = 'default'; }
       row.append(b);
@@ -287,18 +297,23 @@ export function openStatusView(o) {
     o.useItem(it.id);
   }
 
-  // 身につけているスキル（この冒険だけ）：左上の枠と同じ順・同じ印で（常に効くものは、レリックの欄に出る。2026-11-27）
+  // 身につけているスキル：左上の枠と同じ順で、そのあとに常時スキルを並べる。
   function skillsSide() {
     const have = save.currentRun.runSkills ?? {};
     const ids = activeSkillIds(save.currentRun, 99);
-    if (!ids.length) return el('div', 'まだ無い', { fontSize: '15px', color: '#cbbbd0' });
+    const traits = Object.keys(have).filter((id) => have[id] && RUN_SKILLS_BY_ID[id]?.trait);
+    if (!ids.length && !traits.length) return el('div', 'まだ無い', { fontSize: '15px', color: '#cbbbd0' });
     const grid = el('div', '', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '10px', minWidth: '0' });
     ids.forEach((id, i) => {
       const s = RUN_SKILLS_BY_ID[id];
       const n = have[id];
-      const wait = save.currentRun.skillCd?.[id] ?? 0;
-      grid.append(slot(`${i + 1} キー・${skillKindName(s)}`, s.icon, s.color ?? '#ffe066', `${s.name}${s.max > 1 ? `　Lv${n} / ${s.max}` : ''}`, skillEffect(s, B, n), { note: `クールダウン ${skillParams(B, id, n).cooldown} ターン`, wait }));
+      const mana = o.skillMana?.(id) ?? skillParams(B, id, n, manaCostMul(save, B)).mana;
+      grid.append(slot(`${i + 1} キー・${skillKindName(s)}`, s.icon, s.color ?? '#ffe066', `${s.name}${s.max > 1 ? `　Lv${n} / ${s.max}` : ''}`, skillEffect(s, B, n), { note: `消費魔力 ${mana}`, short: mana - save.currentRun.hero.mana }));
     });
+    for (const id of traits) {
+      const s = RUN_SKILLS_BY_ID[id];
+      grid.append(slot(skillKindName(s), s.icon, '#9fe3ff', s.name, skillEffect(s, B)));
+    }
     return grid;
   }
 

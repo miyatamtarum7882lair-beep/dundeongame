@@ -7,14 +7,16 @@
 // 2026-12-15（2）：画面の左下に寄せる（拡大も左下が中心）。オーブとウェブは小さめ・濃さの管は太く長く。管の上は、ぴゅっぴゅのために空けておく。拠点でも出す
 import { B } from '../../data/balance.js';
 import { fallLevelOf } from '../../data/corruption.js';
-import { tubeScale } from '../../ui/densityGauge.js';
+import { TubeMotion, orbOffset } from '../../ui/tubeMotion.js';
+import { drawTubeRim, drawTubeReadout } from '../../ui/tubeRim.js';
+import { hasMark } from '../../battle/defeatMarks.js';
 import { pinchTubeH, PINCH_SHOW_BY_NAME } from '../../ui/tubeBust.js';
 import { hudScaleOf, withHudScale } from '../../ui/uiKit.js';
 import { app } from '../state.js';
 import { audio, clock, combat, exploration, save } from '../core.js';
 import { crest, levelHud } from '../battleViews.js';
 import {
-  academyFx, densityFeed, densityGauge, duoPinchFx, heroWebHud, kickFx, kneadFx, offerDrainFx, onomaLayer, otamaFx, ringStrokeFx, sealTagFx, slimeSleeveFx,
+  academyFx, densityFeed, densityGauge, duoPinchFx, heroWebHud, hudBarFx, kickFx, kneadFx, offerDrainFx, onomaLayer, otamaFx, ringStrokeFx, sealTagFx, slimeSleeveFx,
   syringeFx, tentacleFx, tipScratchFx
 } from '../gaugeViews.js';
 import { hudFxFrozen } from '../scene.js';
@@ -22,8 +24,9 @@ import { feedHost } from '../wire/gaugeFeed.js';
 
 const LEFT = 16;                              // HUD の拡大の中心（左下のかど）
 const BOTTOM = B.render.logicalHeight - 16;
-const ORB_R = 42;                             // レベルのオーブの半径（目盛りの輪の外まで、およそ r + 8）
-const TUBE = { w: 26, h: 150 };               // 濃さ 0 のときの管（2026-12-20：少し細く・低くした）
+const TUBE = B.tubeGauge;
+const ORB_R = TUBE.orbR;
+const motion = new TubeMotion();
 const MOUTH_A = -0.8;                         // オーブの口の向き（右ななめ上）。ウェブの口は鏡写し（左ななめ上）
 
 let shrink = 1;      // 小さくされているあいだ、オーブとウェブの玉も縮む（2026-12-15。チャイナメイド）。管と並びは、そのまま
@@ -71,7 +74,7 @@ function labelRows(inRun, top) {
 }
 
 /** 並びの大きさと場所。おたま肥大（2026-12-15）でふくらむのは、玉だけ。並び（管・枝管・札）は、もとの大きさで決める（2026-12-18） */
-function layout(inRun, sec) {
+function layout(inRun, sec, state) {
   const k = hudScaleOf(save);
   otamaFx.update(sec, inRun ? (combat.otamaSwell?.() ?? 1) : 1);
   shrink += ((inRun && combat.shrunk?.() ? 0.72 : 1) - shrink) * Math.min(1, sec * 4);
@@ -82,21 +85,23 @@ function layout(inRun, sec) {
   const webR0 = r + 6 * shrink;      // ウェブの窓：オーブの輪の外と同じ大きさ
   const lvR = r * swell;             // 見えている玉の半径（ふくらみ込み）
   const webR = webR0 * swell;
-  // 管：濃いほど太く長く（体積は 10 倍まで）。はさまれているあいだは、濃さでふくらんだ分を無しにして、管の上 1 割だけが出る高さへ（ui/tubeBust.js の pinchTubeH）
-  const vol = inRun ? densityGauge.volume() : 1;
-  const ts = tubeScale(vol);
-  pinch += ((inRun && academyFx.tubePinched() ? 1 : 0) - pinch) * Math.min(1, sec * 7);
+  if (!inRun) motion.reset();
+  const ts = motion.update(sec, { ...state, drop: state.fx.drop });
+  // はさむ技だけは、先が出る高さに合わせる。技が終わると現在の段に戻す。
+  pinch += ((inRun && academyFx.tubePinched() ? 1 : 0) - pinch) * (1 - Math.exp(-sec * 7));
   densityGauge.pinchK = pinch;
   const pinchH = pinchTubeH(2 * (r + 16) + webR0 + r, PINCH_SHOW_BY_NAME[academyFx.pinchArtName()] ?? undefined);   // 2026-12-23：深さは、子ごと
-  const tubeH = TUBE.h * ts.h + (Math.min(TUBE.h * ts.h, pinchH) - TUBE.h * ts.h) * pinch;
-  const tubeW = TUBE.w * (ts.w + (1 - ts.w) * pinch);
+  const tubeH = TUBE.height * ts.h + (Math.min(TUBE.height * ts.h, pinchH) - TUBE.height * ts.h) * pinch;
+  const tubeW = TUBE.width * (ts.w + (1 - ts.w) * pinch);
   const tubeX = lvX + r + 16;        // 管の真ん中（2 つを寄せる。管は円より上にあるので、ふちに近くてよい）
   const webX = 2 * tubeX - lvX;      // ウェブの真ん中（鏡写し）
   const orbY = BOTTOM - 9 - (r + 18);   // EXP の札の下のふちが、画面の下から 16
   const join = { x: tubeX, y: orbY - r - 6 };
   const tubeTop = join.y - 12 - tubeH;
-  const labelLeft = tubeX + tubeW / 2 + 8;
-  const labels = labelRows(inRun, tubeTop);
+  const noteX = tubeX + TUBE.width * (1 + (TUBE.largeW - 1) * ts.size) * 0.63 + TUBE.rim + 11;
+  const noteY = join.y - 12 - TUBE.height * (1 + (TUBE.largeH - 1) * ts.size) + 12;
+  const labelLeft = noteX + 119;
+  const labels = labelRows(inRun, noteY - 10);
   // 金的（2026-12-15）：蹴り上げられたオーブとウェブは、枝管にぶら下がったまま揺れる（ずれた分だけ、枝管ものびる）
   kickFx.update(inRun ? sec : 0, { lx: lvX, wx: webX, y: orbY, r: lvR, wr: webR, tx: tubeX, oy: BOTTOM, labelLeft, labelY: labels.kick });
   const kickLv = kickFx.offset('level');
@@ -105,11 +110,15 @@ function layout(inRun, sec) {
   const web0 = { x: webX + kickWeb.dx, y: orbY + kickWeb.dy };
   // おたま肥大：ふくらんだ 2 つの玉が押し合い、こすれる（ui/otamaFx.js の press）。半径は、外の輪まで
   const press = otamaFx.press({ lx: lv0.x, ly: lv0.y, lr: lvR + 7 * shrink * swell, wx: web0.x, wy: web0.y, wr: webR + 3 * shrink * swell });
+  // 既存の押し合いを決めた後で、レベルだけを寄せる。ウェブの位置に限界の進みを混ぜない。
+  const offset = orbOffset({ x: lvX, y: orbY, r: lvR + TUBE.ring }, tubeX, join.y - 12, tubeW, ts.approach);
+  lv0.x += offset.dx;
+  lv0.y += offset.dy;
   return {
-    k, inRun, swell, r, webR0, vol, pinch, tubeH, tubeW, tubeX, tubeTop, webX, join, labelLeft, labels, orbY, lvX, kickLv, kickWeb, lv0, web0, press,
+    k, inRun, swell, r, webR0, state, ts, noteX, noteY, pinch, tubeH, tubeW, tubeX, tubeTop, webX, join, labelLeft, labels, orbY, lvX, kickLv, kickWeb, lv0, web0, press,
     level: { x: lv0.x + press.level.dx, y: lv0.y + press.level.dy, r: lvR },   // 見えている玉の真ん中と半径
     web: { x: web0.x + press.web.dx, y: web0.y + press.web.dy, r: webR },
-    hearts: { x: Math.max(27, tubeX - tubeW / 2 - 18), bottom: join.y - 24 }   // 堕ち度：管の左に、縦一列（下が 1 段目。2026-12-17）
+    hearts: { x: 31, bottom: join.y - 24 }   // 堕ち度：管の左に、縦一列（下が 1 段目。2026-12-17）
   };
 }
 
@@ -150,14 +159,26 @@ function updateParts(sec) {
 /** このコマの置き場所を決めて、部品を進める（描くのは drawGaugeCluster） */
 export function updateGaugeCluster() {
   const sec = clock.realDtSec;
-  densityGauge.cumSync = isRun() && Boolean(combat.climax?.isClimax?.());   // 絶頂の最中：ぴゅっは、射精音の拍で（2026-12-21）
+  const inRun = isRun();
+  const hs = combat.hs;
+  const climax = inRun && combat.climax.isClimax();
+  const limit = inRun && (climax || combat.limitOn());
+  const pct = limit ? combat.limitPct() : 0;
+  const ratio = inRun ? hs.mp / Math.max(1, hs.maxMp) : 1;
+  // 欠片を前のコマに見えていた縁から飛ばす。魔力のバーは左上のまま。
+  const edge = (k) => L ? toScreen(L.tubeX - L.tubeW / 2 - TUBE.rim, L.tubeTop + L.tubeH * (1 - k), L.k) : null;
+  hudBarFx.update(sec, hs, { limit, climax, mpAt: edge });
+  densityGauge.cumSync = climax;
   densityGauge.update(sec, combat.expDensity());
-  syncMeltedNodes(isRun());
-  L = layout(isRun(), sec);
+  syncMeltedNodes(inRun);
+  L = layout(inRun, sec, {
+    ratio, limit, pct, mp: hs.mp, maxMp: hs.maxMp, reading: limit ? combat.limitReading() : 0,
+    fx: hudBarFx.s.mp, marked: inRun && hasMark(save.persistent, 'witchSuccubus')
+  });
   levelHud.place(L.lv0.x, L.lv0.y, L.r, false, MOUTH_A);
   // 管の口（画面の座標）：ぴゅっぴゅの雫が、ここから、管の真上の相手のウェブへ飛ぶ（ui/densityFeedFx.js。2026-12-17：管が大きくなっても、横へずらさない）
   app.gaugeMouth = toScreen(L.tubeX, L.tubeTop + 1, L.k);
-  app.feedPanelAt = { ...toScreen(L.tubeX, L.tubeTop - 96 - 30 * ((L.vol - 1) / 9), L.k), r: 56 * L.k };
+  app.feedPanelAt = { ...toScreen(L.tubeX, L.tubeTop - 96 - 30 * L.ts.size, L.k), r: 56 * L.k };
   app.hudClusterRight = toScreen(Math.max(L.webX + L.webR0, L.web.x + L.web.r) + 4, 0, L.k).x;   // ログは、この右から（2026-12-15）
   const host = feedHost();
   densityFeed.setHost(host?.speciesId ?? null, app.feedPanelAt, host?.name ?? null);
@@ -189,7 +210,7 @@ function spotsNow() {
   if (!L.inRun) return null;
   return {
     tube: densityGauge.tube, surfY: densityGauge.surfY, level: L.level, web: L.web, join: L.join, labelLeft: L.labelLeft, labelYs: L.labels,
-    exp: { x: L.lvX, y: L.orbY + L.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）
+    exp: { x: L.lv0.x, y: L.lv0.y + L.r + 18 },   // EXP の札（ファンサ・心音：ここから、経験値が流れ出す。2026-12-19）
     fall: { hearts: crest.hearts(L.hearts), level: fallLevelOf(save.persistent) }   // 堕ち度のハートの列（心音）
   };
 }
@@ -197,7 +218,8 @@ function spotsNow() {
 function drawTube(g) {
   const { inRun } = L;
   densityGauge.draw(g, {
-    x: LEFT, y: L.tubeTop, mpRatio: combat.hs.mp / Math.max(1, combat.hs.maxMp), time: clock.time, font: B.ui.fontFamily,
+    x: LEFT, y: L.tubeTop, time: clock.time, bend: L.ts.bend,
+    rim: (ctx, tube) => drawTubeRim(ctx, tube, L.state),
     tubeH: L.tubeH, tubeW: L.tubeW, tubeX: L.tubeX - L.tubeW / 2, branch: { from: levelHud.mouth(), join: L.join },
     swing: inRun ? academyFx.tubeSwing() : 0,      // 管が、振り子のように揺れる
     flex: inRun ? academyFx.tubeFlex() : null      // はさまれて、管の先が弾む（2026-12-22）
@@ -246,10 +268,13 @@ function drawTubeFx(g, at) {
   academyFx.draw(g, at);
   slimeSleeveFx.draw(g, { tube, labelLeft, labelY: labels.slime });
   offerDrainFx.draw(g, { tube, labelLeft, labelY: labels.offer });
-  densityGauge.drawMulAt(g, L.tubeX, L.tubeTop - 12, B.ui.fontFamily, L.pinch);   // はさまれているあいだ：倍率は、出ている管の先の上に
+  // 与えられた演出の上からでも読めるように、文字は変形させず最後に描く。
+  densityGauge.drawInfo(g, L.noteX, L.noteY + 67, B.ui.fontFamily);
+  drawTubeReadout(g, tube, L.state, L.noteX, L.noteY, B.ui.fontFamily);
 }
 
 export function drawGaugeCluster(g) {
+  hudBarFx.draw(g, B.ui.fontFamily);
   withHudScale(g, L.k, LEFT, BOTTOM, () => {
     levelHud.squash = squashOf('level', L.kickLv, L.press.level);   // EXP の札は動かさない（2026-12-18）
     if (!exploration.base) drawTube(g);   // 経験値の濃さの管は、冒険の中だけ（docs/base-camp.md。空の管が、左の門と名札に重なっていた。2026-12-31）

@@ -20,6 +20,7 @@ export function ensureCodexEntry(persistent, raceId) {
 // 戦闘開始時（その敵に初めて遭遇したとき）に呼ぶ
 export function recordEncounter(persistent, raceId, run) {
   const entry = ensureCodexEntry(persistent, raceId);
+  (persistent.metThisPlay ??= {})[raceId] = true;
   entry.encounters += 1;
   if (!entry.seen) {
     entry.seen = true;
@@ -92,7 +93,7 @@ export function getRememberedSkill(persistent, raceId) {
 }
 
 // 戦闘敗北・完全敗北のときに1回呼ぶ。
-//   causeRaceId: HPを0にした最後の一撃を与えた敵の種族
+//   causeRaceId: 最後の経験値を吸った敵の種族
 //   skillId: そのとき使っていた技（DEFEAT_SKILLS のキー）
 //   defeatType: B.learning.gain のキー（beatenDown, climaxDefeat, charmDefeat, beggingDefeat, betrayalDefeat）
 //   presentRaceIds: 同じ戦闘にいた種族

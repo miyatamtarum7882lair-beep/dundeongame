@@ -10,6 +10,7 @@ import { RARE_SKILLS } from '../data/rareSkills.js';
 import { rareChestCandidates, rareEquipped, equipRare } from './rareSkill.js';
 import { hasMark } from './defeatMarks.js';
 import { heroOfferPlus } from './heroUps.js';
+import { heroMissing } from './heroWeb.js';
 
 export const runSkillMethods = {
   /** 敵を倒した（killEnemy から）。区切りの数に届いたら、技能を選ばせる */
@@ -24,26 +25,48 @@ export const runSkillMethods = {
     return this.offerRunSkill();
   },
 
-  /** 選択肢を作って、画面に出してもらう（選び終わるまで run.runSkillOffer に残る）。title：画面の見出し（助けた冒険者のお礼など） */
-  offerRunSkill(title = null) {
+  // 階を進むときに 1 回だけ。候補を階の控えに含め、再開・城の往復・ボス前の門では引き直さない。
+  offerFloorSkill(floor) {
     const run = this.save.currentRun;
-    run.runSkillOfferTitle = title;
+    if (this.exp.arena || floor <= Math.max(run.floor, run.skillFloor ?? 1)) return null;
+    run.skillFloor = floor;
+    return this.offerRunSkill('次の階へ　スキルを 1 つ選ぶ', true);
+  },
+
+  /** 同じターンに撃破・お礼・階の選択が重なったら、先に届いた札を残す。 */
+  offerRunSkill(title = null, floor = false) {
+    const run = this.save.currentRun;
+    if (!this.p.baseUpgrades?.skillMemory) return null;
+    if (run.runSkillOffer?.length) {
+      (run.skillQueue ??= []).push({ title, floor });
+      return run.runSkillOffer;
+    }
     const pool = runSkillCandidates(run, this.B, this.p);
     if (!pool.length) return null;
+    run.runSkillOfferTitle = title;
     const picks = [];
-    // 2026-11-27：汎用スキル（新しく覚える・レベル上げ）を必ず 1 つ、武器技のレベル上げを 1 つまで先に入れる。残りは、くじで
+    const R = this.B.runSkills;
+    const V = R.values;
+    const extra = run.runSkills?.openSeat && heroMissing(this.p) >= V.openSeatAt ? V.openSeat : 0;
+    const count = (floor ? R.floorOffer : R.offer + heroOfferPlus(this.p, this.B, 'skillOffer')) + extra;
     const take = (list) => {
       if (!list.length) return;
       const a = list[Math.floor(Math.random() * list.length)];
       pool.splice(pool.indexOf(a), 1);
       picks.push(a.id);
     };
-    take(pool.filter((x) => x.active && !x.weapon));
-    take(pool.filter((x) => x.active && x.weapon));
-    while (picks.length < this.B.runSkills.offer + heroOfferPlus(this.save.persistent, this.B, 'skillOffer') && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].id);
+    if (floor) {
+      // 降りるときは常時スキルと、枠に入れるスキルを 1 枚ずつ。尽きた種類のぶんは残りから。
+      take(pool.filter((x) => x.trait));
+      take(pool.filter((x) => x.active));
+    } else {
+      take(pool.filter((x) => x.active && !x.weapon));
+      take(pool.filter((x) => x.active && x.weapon));
+    }
+    while (picks.length < count && pool.length) take(pool);
     shuffle(picks, Math.random);
     run.runSkillOffer = picks;
-    this.emit('log', 'runSkillOffer', { kills: run.kills });
+    if (!title) this.emit('log', 'runSkillOffer', { kills: run.kills });
     this.emit('runSkillOffer', { options: picks, kills: run.kills });
     return picks;
   },
@@ -76,6 +99,7 @@ export const runSkillMethods = {
   grantEntrySkill() {
     const run = this.save.currentRun;
     this.grantWeaponTechs();
+    if (!this.p.baseUpgrades?.skillMemory) return null;
     const pool = runSkillCandidates(run, this.B, this.p).filter((s) => s.active && !s.weapon);
     if (!pool.length) return null;
     const pickN = 1 + this.B.baseUpgradeValues.entryPick * (this.save.persistent.baseUpgrades?.entryPick ?? 0);
@@ -99,11 +123,22 @@ export const runSkillMethods = {
     const run = this.save.currentRun;
     const offered = run.runSkillOffer ?? [];
     run.runSkillOffer = null;
-    if (!id || !offered.includes(id)) {
-      this.emit('log', 'runSkillSkip', {});
-      return false;
+    run.runSkillOfferTitle = null;
+    let learned = false;
+    if (id && offered.includes(id)) learned = this.learnRunSkill(id);
+    else this.emit('log', 'runSkillSkip', {});
+    while (!run.runSkillOffer && run.skillQueue?.length) {
+      const next = run.skillQueue.shift();
+      this.offerRunSkill(next.title, next.floor);
     }
+    return learned;
+  },
+
+  // 店で覚えるときも、選んでいる途中の札は上書きしない。
+  learnRunSkill(id) {
+    const run = this.save.currentRun;
     const s = RUN_SKILLS_BY_ID[id];
+    if (!this.p.baseUpgrades?.skillMemory || !s || (run.runSkills?.[id] ?? 0) >= s.max) return false;
     const V = this.B.runSkills.values;
     run.runSkills ??= {};
     run.runSkills[id] = (run.runSkills[id] ?? 0) + 1;
@@ -155,6 +190,16 @@ export const runSkillMethods = {
 
   /** 金の宝箱を開ける：開いたレアスキルから offer 個（1 つも開いていなければ、ふつうの宝箱） */
   openGoldChest() {
+    // 蜜はレアスキルの抽選と別枠。すでに持ち込んだり使ったりした回は入らない。
+    if (this.eco.receiveItem('levelHoney')) {
+      this.emit('log', 'girlNote', { text: '金の宝箱から取り戻しの蜜を手に入れた' });
+      this.emit('persist');
+    }
+    return this.openRareReward();
+  },
+
+  // イベントのごほうびはスキルの抽選だけ。蜜を受け取れるのは実物の金の宝箱。
+  openRareReward() {
     const run = this.save.currentRun;
     const picks = rareChestCandidates(this.p, this.B.rareSkills.offer);
     if (!picks.length) return this.openChest('金の宝箱：レリックを 1 つ選ぶ');
@@ -233,9 +278,9 @@ export const runSkillMethods = {
     this.emit('log', 'relicCursed', { name: def.name, cost: def.cost });
   },
 
-  /** 主人公のターンが終わった：スキルのクールダウンが進む（名前は昔のまま） */
+  /** 主人公のターンが終わった：魔力回復と技能のターン処理 */
   magicTick() {
-    this.skillTick();
+    this.manaTick();
     this.skillTurnEnd();
   },
 

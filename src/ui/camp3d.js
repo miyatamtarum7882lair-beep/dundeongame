@@ -156,7 +156,7 @@ export function drawCampRow(gg, P, map, row, camX, camY, T, time, heroPos) {
   // 置き物（2026-12-11）：その行のマスにある物。主人公が奥（すぐ北の 1〜2 行）にいると、うすく
   for (const f of C.fixtures ?? []) {
     if (f.y !== row || offscreen(f.x, 1)) continue;
-    const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'trainPillar' || f.kind === 'board' || f.kind === 'weaponRack';
+    const tall = f.kind === 'door' || f.kind === 'bookshelf' || f.kind === 'board' || f.kind === 'weaponRack';
     const hidden = heroPos && Math.abs(heroPos.x - f.x) <= 1 && heroPos.y < f.y - 0.3 && heroPos.y >= f.y - (tall ? 2 : 1);
     const g = glRaw2D(gg, campItemBox(G, T, f.x, f.y, f.x + 1, f.y + 1, fixtureBox(f)));
     g.save();

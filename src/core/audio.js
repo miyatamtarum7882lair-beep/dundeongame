@@ -381,9 +381,15 @@ export class AudioEngine {
     this.applyMuffle();
   }
 
+  // 芯を失った瞬間だけ、今かかっているフィルターに重ねる。
+  setNodeMuffle(amount) {
+    this.nodeMuffle = clamp(amount, 0, 1);
+    this.applyMuffle();
+  }
+
   applyMuffle() {
     if (!this.ctx) return;
-    const a = this.muffle ?? 0;
+    const a = Math.max(this.muffle ?? 0, this.nodeMuffle ?? 0);
     const hz = 20000 * Math.pow(this.B.audio.muffleMinHz / 20000, a);
     this.muffleFilter.frequency.setTargetAtTime(hz, this.ctx.currentTime, 0.15);
     const calmHz = 20000 * Math.pow((this.B.audio.calm?.hz ?? 1400) / 20000, this.calmK ?? 0);   // 余韻：BGM の高い音を落とす

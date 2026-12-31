@@ -2,6 +2,7 @@
 // すべての暫定値はここに集約する。コードへ直書きしない。値は読み取り専用。
 // 2026-12-04：中身は src/data/balance/*.js に分けた（描画・戦闘・お金・女の子・しくみ・成長・音・探索・画面表示）。ここで 1 つの B に組み立てて凍らせる
 import { STAGE1_REWORK_CFG } from './stage1Rework.js';
+import { MANA } from './balance/mana.js';
 import { VIEW } from './balance/view.js';
 import { BATTLE } from './balance/battle.js';
 import { ECONOMY } from './balance/economy.js';
@@ -26,6 +27,6 @@ function deepFreeze(obj) {
 }
 
 // 直接は攻めない技（分身・蜜室・結界 など。2026-12-29）は、我慢も経験値も減らさない：当たりの数値を取り除く
-export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE, skills: withoutHits(BATTLE.skills) }));
+export const B = deepFreeze(withStage1Rework({ ...VIEW, ...BATTLE, ...ECONOMY, ...GIRLS, ...SYSTEMS, ...GROWTH, ...AUDIO, ...EXPLORE, ...DISPLAY, ...DEFENSE, mana: MANA, skills: withoutHits(BATTLE.skills) }));
 
 export default B;

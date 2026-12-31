@@ -114,6 +114,7 @@ for (const id of LEWD_ALLY_IDS) {
   assert.ok(c.choice, `${id}：選択肢が出る`);
   assert.equal(c.choice.skillId, LOUNGE_ASK);
   assert.ok(c.choice.info.notes?.accept.includes('果てられない'), '説明');
+  assert.ok(c.choice.info.notes.accept.includes('限界ゲージが最大'), '限界ゲージが進むと知らせる');
   assert.equal(c.choice.info.choice.acceptLabel, LOUNGE[id].acceptLabel);
   assert.ok(Math.max(Math.abs(a.tx - exp.hero.tx), Math.abs(a.ty - exp.hero.ty)) <= 1, 'となりに寄ってくる');
   const branch = LOUNGE[id].branch;
@@ -125,7 +126,7 @@ for (const id of LEWD_ALLY_IDS) {
   assert.equal(c.choice, null);
   assert.ok(c.limitOn(), `${id}：限界に入った`);
   assert.ok(c.hs.mp > c.limitFloor(), '結界の中では果てない（底の手前）');
-  assert.ok(c.hs.mp < c.hs.maxMp, '絶頂ゲージも削られている');
+  assert.ok(c.hs.mp < c.hs.maxMp, '限界ゲージが進んでいる');
   assert.ok(!c.climax.isClimax(), '絶頂していない');
   assert.ok((lewdAllyState(t.save.persistent, id).web.pts[branch] ?? 0) > w0, 'ウェブが進む');
   assert.ok((c.lewdStacks()[LEWD_ALLIES[id].sign.stack] ?? 0) > st0, '印が重なる');
@@ -137,7 +138,7 @@ for (const id of LEWD_ALLY_IDS) {
   assert.equal(c.choice, null, '2 回目は無い');
 }
 
-// ---- もう限界のときに乗る：絶頂ゲージが削れる（底の手前まで） ----
+// ---- もう限界のときに乗る：限界ゲージが進む（上限の手前まで） ----
 {
   const t = setup('chinaAlly');
   const { c, exp, a } = t;
@@ -149,6 +150,7 @@ for (const id of LEWD_ALLY_IDS) {
   t.flush();
   assert.ok(c.choice);
   c.resolveChoice('accept');
+  assert.ok(c.limitPct() < 70, '結界の中では限界の目盛りの手前で止まる');
   assert.equal(c.hs.mp, c.limitFloor() + 1, '底の手前で止まる');
   assert.ok(!c.climax.isClimax());
 }

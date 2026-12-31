@@ -1,7 +1,8 @@
 // File: src/battle/combatFloorTraps.js
 // Combat のメソッド群：床のトラップ（docs/traps.md・data/floorTraps.js）。数値は balance.js の floorTraps
+import { earnRp } from './rewardPoints.js';
 //   階の始めに、いくつか隠して置く（makeFloorTraps。exp.floorTraps：{ x, y, id, revealed }）
-//   踏むまで分からない。踏むと 1 回だけ効いて消える。「罠見の水晶」を使うと、その階のトラップがすべて見える
+//   踏むまで分からない。踏むと 1 回だけ効いて消える。「夢の地図」を使うと、その階のトラップがすべて見える
 //   悪い効果とイベントは、女の子に負けるきっかけになるもの（見えなくなる・動けなくなる・呼ばれる・そばへ飛ばされる など）
 //   一時状態は、脱出のクリック数を変えないもの（目が離せない・移動不能・魅了・魔力漏出・弱点看破・体勢崩し・夢の霧）だけ使う
 import { FLOOR_TRAPS, GOOD_TRAP_IDS, BAD_TRAP_IDS } from '../data/floorTraps.js';
@@ -123,7 +124,7 @@ export const floorTrapMethods = {
     return true;
   },
 
-  /** 罠見の水晶：その階のトラップを、すべて見えるようにする。見えた数 */
+  /** 夢の地図：その階のトラップを、すべて見えるようにする。見えた数 */
   revealFloorTraps() {
     let n = 0;
     for (const t of this.exp.floorTraps ?? []) if (!t.revealed) { t.revealed = true; n++; }
@@ -179,8 +180,7 @@ export const floorTrapMethods = {
       case 'rpShard': {
         if (this.save.sandboxBackup) break;
         const n = T.rpBase + (run.floor ?? 1);
-        this.p.rp = (this.p.rp ?? 0) + n;
-        this.fx({ type: 'callout', delay: 0.5, x: hb.x, y: hy - 64, text: `雪辱ポイント +${n}`, color: '#9fe3ff', size: 18, life: 1.8 });
+        earnRp(this.save, n);
         break;
       }
       // ---- 悪い効果 ----
@@ -269,7 +269,7 @@ export const floorTrapMethods = {
     let k = 0;
     for (; k < n && cells.length; k++) {
       const c = cells.splice(Math.floor(Math.random() * cells.length), 1)[0];
-      list.push({ x: c.x, y: c.y, id: pick(BAD_TRAP_IDS), revealed: false });
+      list.push({ x: c.x, y: c.y, id: pick(BAD_TRAP_IDS), revealed: Boolean(this.exp.map?.dreamMap) });
     }
     return k;
   },

@@ -1,12 +1,11 @@
-// プレイヤー（勇者）のスキルウェブ（data/heroWeb.js・battle/heroWeb.js）：雪辱ポイントで開く。
-//   中央の「勇者の力の解放」は何度でも（開始レベル +100）。糸でつながったノードだけ開ける。ブリッジは両隣のゾーンの外側が要る
-//   効き目と持っているかは、拠点の強化の段（敵に吸われると閉じる）
+// File: tools/test-hero-web.mjs
+// 初期開放と武器・補充・探索の実効値。
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
 import { createDefaultSave } from '../src/data/saveSchema.js';
 import { BASE_UPGRADES } from '../src/data/shopCatalog.js';
 import { HERO_WEB } from '../src/data/heroWeb.js';
-import { heroNodeDef, heroNodeOwned, heroNodeCost, heroNodeAvailable, buyHeroNode, heroWebView, heroOpenCount } from '../src/battle/heroWeb.js';
+import { heroNodeDef, heroNodeOwned, loseHeroNode, regainHeroNode, heroWebView, heroOpenCount } from '../src/battle/heroWeb.js';
 import { layoutFor } from '../src/data/webLayout.js';
 import { webNodeInfo } from '../src/data/webLayout.js';
 
@@ -21,55 +20,25 @@ for (const w of ['unlockFist', 'unlockSpear', 'unlockBow', 'unlockStaff']) asser
 
 const p = createDefaultSave().persistent;
 p.rp = 0;
-// はじめ：中央だけ開ける。中央とつながった内側のノードも開ける。外側はつながっていない
-assert.equal(heroNodeAvailable(p, 'c').ok, true);
-assert.equal(heroNodeAvailable(p, 'charmM0').ok, true, '中央とつながっている');
-assert.equal(heroNodeAvailable(p, 'charmM1').ok, false, 'つながっていない');
-assert.equal(buyHeroNode(p, 'charmM0').ok, false, 'ポイントが足りない');
-// 中央：勇者の力の解放（何度でも）
-p.rp = 10000;
-const c0 = heroNodeCost(p, 'c');
-assert.equal(c0, BASE_UPGRADES.heroPower.cost(0));
-assert.ok(buyHeroNode(p, 'c').ok);
-assert.ok(buyHeroNode(p, 'c').ok);
-assert.equal(p.baseUpgrades.heroPower, 2, '中央は何度でも開ける（1 回ごとに開始レベル +100）');
-// 拳の開放 → つながった先へ
-const cost = heroNodeCost(p, 'charmM0');
-assert.equal(cost, BASE_UPGRADES.unlockFist.cost(0), '値段は拠点の強化と同じ');
-assert.ok(buyHeroNode(p, 'charmM0').ok);
-assert.equal(p.baseUpgrades.unlockFist, 1, '拳を持っていけるようになる');
-assert.ok(heroNodeOwned(p, 'charmM0'));
-assert.equal(buyHeroNode(p, 'charmM0').ok, false, 'もう開いている');
-assert.equal(heroNodeAvailable(p, 'charmM1').ok, true, '開いたノードとつながった先は開ける');
-assert.equal(heroNodeAvailable(p, 'charmm0').ok, true);
-// 拳の熟練：2 段分の値段
-assert.equal(heroNodeCost(p, 'charmm0'), BASE_UPGRADES.mastery_fist.cost(0) + BASE_UPGRADES.mastery_fist.cost(1));
-// ブリッジ：両隣のゾーンのいちばん外の大きなノードが要る
-assert.equal(heroNodeAvailable(p, 'b:charm').ok, false);
-p.baseUpgrades.unlockStaff = 1;   // 武器の外側
-p.baseUpgrades.maxHp = 10; p.baseUpgrades.heartWard = 1;   // 心の外側（2026-12-16：折れない心）
-assert.equal(heroNodeAvailable(p, 'b:charm').ok, true, '両方そろうと、ブリッジが開ける');
-assert.ok(buyHeroNode(p, 'b:charm').ok);
-assert.equal(p.baseUpgrades.battleSense, 2);
-// 敵に吸われて段が下がると、ノードも閉じる
-p.baseUpgrades.maxHp = 9;
-assert.equal(heroNodeOwned(p, 'cruelM3'), false, '吸われると閉じる');
-assert.equal(heroNodeAvailable(p, 'cruelM3').ok, true, 'また開ける');
-assert.ok(heroNodeCost(p, 'cruelM3') === BASE_UPGRADES.maxHp.cost(9), '足りない段の分だけ払う');
-// 画面用の view：敵のウェブと同じ形で描ける
+assert.equal(heroOpenCount(p), layoutFor('hero').nodes.length - 1);
+assert.equal(p.baseUpgrades.unlockFist, 1);
+const prev = loseHeroNode(p, 'charmM0', 'spill');
+assert.equal(p.baseUpgrades.unlockFist, 0);
+assert.equal(heroNodeOwned(p, 'charmM0'), false);
+assert.ok(regainHeroNode(p, prev));
+assert.equal(p.baseUpgrades.unlockFist, 1);
+assert.equal(p.rp, 0);
 const v = heroWebView(p);
-assert.equal(v.branches.length, 3);
 assert.equal(v.zoneLabels.charm, '武器');
 const info = webNodeInfo(v, 'charmM0', 'hero');
-assert.ok(info.got && info.head.startsWith('武器') && info.icon === 'weapon');
-assert.ok(heroOpenCount(p) >= 4);
-
+assert.ok(info.got && info.ring === 3 && info.icon === 'weapon');
 console.log('hero web: ok');
 
 // ---- 第 4 段階：補充の箱・階段の気配・索敵 ----
 {
   const { refillItems, refillTargets } = await import('../src/battle/refill.js');
   const q = createDefaultSave().persistent;
+  q.baseUpgrades.refill = 0;
   q.consumables.manaVial = 0;
   assert.deepEqual(refillTargets(q, B), B.refill[0]);
   const r1 = refillItems(q, B);
@@ -81,7 +50,7 @@ console.log('hero web: ok');
   assert.equal(q.consumables.manaVial, 9, '多く持っていれば、そのまま');
   q.baseUpgrades.refill = 3;
   refillItems(q, B);
-  assert.equal(q.consumables.trapSight, 2, '補充の心得 III：罠見の水晶も');
+  assert.equal(q.consumables.dreamMap, 2, '補充の心得 III：夢の地図も');
   // 勇者のウェブ：道具と探索のゾーンに、索敵・階段の気配・補充の心得
   const ups = ['teaseM0', 'teaseM2', 'teaseM3', 'teasem0', 'teasem2', 'teaseM1', 'teasem1', 'teasem3'].map((id) => heroNodeDef(id).ups);
   assert.ok(ups.some((u) => u.searchSense === 3) && ups.some((u) => u.stairSense === 2) && ups.some((u) => u.refill === 3));

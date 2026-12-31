@@ -140,12 +140,16 @@ export const drainSlimeMethods = {
     if (caster && sl.left > 1 && chebyshev(caster.tx, caster.ty, hero.tx, hero.ty) <= (C.feed?.near ?? 3)) this.drainSlimeFeed('nearCaster');
     // 経験値を吸う
     const res = this.drainHeroExp(0, { exact: this.expForLevels(Math.max(1, Math.round((this.spillLevels?.() ?? 1) * (C.expPerTurn ?? 0.4)))), quiet: true });
-    if (res?.lost > 0) { sl.exp += res.lost; sl.units += res.units ?? 0; }
+    if (res?.lost > 0) {
+      sl.exp += res.lost;
+      sl.units += res.units ?? 0;
+      if (this.exhausted && caster) this.exhaustedBy ??= caster;
+    }
     this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 22 + 10 * (1 - sl.left / sl.total), squash: 0.7, color: '#9b6bff', width: 2, alpha: 0.6, life: 0.5 });
     // 能力を吸う
     const every = C.everyStat ?? 10;
     if (sl.left > 0 && (sl.total - sl.left) % every === 0) {
-      const x = (this.harvestInspect?.() ?? []).filter((q) => ['rp', 'mpMax', 'guard', 'resist'].includes(q.kind))[0];
+      const x = (this.harvestInspect?.() ?? []).filter((q) => ['mana', 'resist'].includes(q.kind))[0];
       const amt = x ? this.harvestAmount?.(x.kind, x.attr, C.stat) ?? 0 : 0;
       if (x && amt > 0) {
         this.spillStatTake?.(x.kind, x.attr, amt);
@@ -175,7 +179,7 @@ export const drainSlimeMethods = {
   },
 
   /**
-   * スライムで果てる（2026-12-02）：限界のあいだ、お腹のスライムがうごめいて、絶頂ゲージを削る。
+   * スライムで果てる（2026-12-02）：限界のあいだ、お腹のスライムがうごめいて、限界ゲージを進める。
    *   底まで来たら、スライムだけで果てる（植えつけた魔女がいれば、その子のシーン。いなければ、いちばん近い子）
    */
   drainSlimeLimitTurn(sl) {
@@ -191,7 +195,7 @@ export const drainSlimeMethods = {
     const lost = before - hs.mp;
     const by = this.exp.units.find((u) => u.id === sl.by && u.hp > 0);
     if (lost > 0) {
-      this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `絶頂ゲージ -${lost}`, style: 'mp' });
+      this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: this.limitGainText(lost), style: 'mp' });
       this.fx({ type: 'callout', x: hb.x, y: this.head(hero).y - 70, text: 'お腹のスライムが、中でうごめく……', color: '#b48cff', size: 16, life: 1.3, rise: 10 });
       this.fx({ type: 'ring', x: hb.x, y: hb.y - 30, r: 34, squash: 0.7, color: '#c9ff9f', width: 3, alpha: 0.8, life: 0.6 });
       this.fx({ type: 'burst', x: hb.x, y: hb.y - 36, shapes: ['bubble', 'dot', 'heart'], colors: ['#c9ff9f', '#b48cff', '#ffd6ec'], count: 10, speed: [20, 70], size: [3, 7], life: 0.7, gravity: -20, glow: true });
@@ -300,7 +304,7 @@ export const drainSlimeMethods = {
       if (!p) break;
       const id = `slime${Date.now().toString(36)}${k}`;
       list.push({ x: p.x, y: p.y, kind: st.kind, id, attr: st.attr, name: this.spillStatName?.(st.kind, st.attr, st.amt) ?? '能力', amt: st.amt, born: ex.turnCount ?? 0, seed: Math.random() * 10, slime: true });
-      (this.p.spillStatPending ??= []).push({ id, kind: st.kind, attr: st.attr, amt: st.amt });
+      if (st.kind !== 'mana') (this.p.spillStatPending ??= []).push({ id, kind: st.kind, attr: st.attr, amt: st.amt });
     }
     // 3) 特大のデメリット
     this.spillFrom?.(by, C.burstSpill ?? 8, { piece: true, web: true, quiet: true, label: '大噴出……' });

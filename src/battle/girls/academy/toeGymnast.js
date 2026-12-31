@@ -31,7 +31,7 @@ export const toePickMech = {
     hud(this, KEY, 'off', { why });
     if (why === 'snap') { note(this, 'つままれたノードが、ぷるんとオーブへ戻った', '#cfc4dc', { size: 15 }); log(this, `${st.name}から離れて、つままれたノードはオーブへ戻った（抜かれたのは ${st.taken} つ）`); }
     if (why === 'killed') { note(this, '足が、すうっと引っこんだ', '#cfc4dc', { size: 15 }); log(this, `${st.name}が倒れて、足は引っこんだ（抜かれたのは ${st.taken} つ）`); }
-    if (why === 'done') log(this, `足指つまみが終わった（抜かれたのは ${st.taken} つ。祭壇で取り返せる）`);
+    if (why === 'done') log(this, `足指つまみが終わった（抜かれたのは ${st.taken} つ。拠点で戻せる）`);
     if (why === 'empty') log(this, 'もう、つまめるノードが無い');
   },
   methods: {
@@ -43,7 +43,7 @@ export const toePickMech = {
       let st = this.aca(KEY);
       if (st) return st.by === e.id ? st : null;   // ほかの子の足が、もう つまんでいる
       if (orbHeld(this, 'web', KEY)) return null;   // ほかの子が、ウェブのオーブを押さえている（ストッキングの中・お尻の下）
-      if (!ownedHeroNodes(this.p).length) { note(this, '足の指が、オーブの上で空をつかむ（つまめるノードが無い）', '#cfc4dc', { size: 15 }); return null; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { note(this, '足の指が、オーブの上で空をつかむ（つまめるノードが無い）', '#cfc4dc', { size: 15 }); return null; }
       st = this.acaStart(KEY, e, { taken: 0, max: C.pickMax ?? 3, pull: 0, pullTurns: Math.max(1, C.pullTurns ?? 2) });
       face(this, e, 'attack');
       hud(this, KEY, 'pinch', { color, taken: 0, max: st.max });
@@ -60,7 +60,7 @@ export const toePickMech = {
       if (!alive(this, e) || this.defeated) return false;
       const st = this.aca(KEY) ?? this.toePickStart(e);
       if (!st || st.by !== e.id) return false;
-      if (!ownedHeroNodes(this.p).length) { this.acaEnd(KEY, 'empty'); return false; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { this.acaEnd(KEY, 'empty'); return false; }
       const ok = Boolean(this.absorbHeroNode?.(e, { talk: 0 }));
       if (ok) {
         st.taken += 1;
@@ -70,7 +70,7 @@ export const toePickMech = {
       }
       st.pull = 0;
       if (st.taken >= st.max) { this.acaEnd(KEY, 'done'); return ok; }
-      if (!ownedHeroNodes(this.p).length) { this.acaEnd(KEY, 'empty'); return ok; }
+      if (!ownedHeroNodes(this.p, this.save.currentRun).length) { this.acaEnd(KEY, 'empty'); return ok; }
       // 次のノードを、つまみ直す
       this.later(0.7, () => {
         if (this.defeated || this.aca(KEY) !== st) return;
@@ -106,7 +106,7 @@ export const toeGymnastKit = {
   weights(e, actions, dist) {
     const st = this.aca(KEY);
     const mine = st?.by === e.id;
-    const has = ownedHeroNodes(this.p).length > 0;
+    const has = ownedHeroNodes(this.p, this.save.currentRun).length > 0;
     for (const a of actions) {
       if (a.skillId === 'tgPick') a.weight = st || !has ? 0 : a.weight * (dist <= 1 ? 7 : 2);   // つまんでいなければ、まず つまむ
       if (a.skillId === 'tgBig') a.weight *= !has ? 0.3 : mine ? 2 : 1.2;

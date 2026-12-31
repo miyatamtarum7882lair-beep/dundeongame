@@ -35,17 +35,14 @@ function setup() {
 {
   const s = setup();
   const p = s.save.persistent;
-  p.baseUpgrades.heroPower = 3;
   const full = heroStartLevel(p, B);
-  p.baseUpgrades.heroPower = 1;
-  p.heroPowerDrained = 2;
+  p.heroReturnLevel = full - 2;
   const info = s.heroLevelInfo();
-  assert.equal(info.drained, 2);
+  assert.equal(info.carry, 2);
   assert.equal(info.after, full);
   assert.ok(info.can && info.after > info.before);
   s.drinkLevelPotion();
-  assert.equal(p.baseUpgrades.heroPower, 3);
-  assert.equal(p.heroPowerDrained, 0);
+  assert.equal(p.heroReturnLevel, undefined);
   assert.equal(s.heroLevelInfo().can, false, '2 回は戻らない');
   assert.equal(s.refreshed(), 1);
   assert.ok(s.se.includes('learn') && s.fx.includes('callout'));
@@ -54,7 +51,6 @@ function setup() {
 {
   const s = setup();
   const p = s.save.persistent;
-  p.baseUpgrades.heroPower = 3;
   const start = heroStartLevel(p, B);
   p.heroReturnLevel = Math.max(1, start - 5);
   const info = s.heroLevelInfo();

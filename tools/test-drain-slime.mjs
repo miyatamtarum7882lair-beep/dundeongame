@@ -46,16 +46,16 @@ const C = B.drainSlime;
   const w = t.exp.spawnEnemy('witchSuccubus', t.hero.tx + 3, t.hero.ty, 30);
   t.c.drainSlimePlant(w);
   const lv0 = t.save.currentRun.hero.level;
-  const rp0 = t.save.persistent.rp;
+  const mana0 = t.c.hs.mana;
   for (let i = 0; i < C.everyStat; i++) t.c.drainSlimeTurn();
   const sl = t.c.drainSlime();
   assert.ok(sl.exp > 0, '経験値をためこむ');
   assert.ok(t.save.currentRun.hero.level < lv0, 'レベルが下がる');
-  assert.ok(sl.stats.length >= 1 && t.save.persistent.rp < rp0, '能力も吸われる');
+  assert.ok(sl.stats.length >= 1 && t.c.hs.mana < mana0, '魔力も吸われる');
   // 倒すと、解けて戻る
   t.c.drainSlimeOnKill(w);
   assert.equal(t.c.drainSlime(), null, '倒すと解ける');
-  assert.equal(t.save.persistent.rp, rp0, '能力が戻る');
+  assert.equal(t.c.hs.mana, mana0, '魔力が戻る');
 }
 // ---- 100 ターンで大噴出：特大のスライムがまき散らされ、動けない。スライムは女の子へ這う ----
 {

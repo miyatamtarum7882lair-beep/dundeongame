@@ -3,6 +3,8 @@
 // 敵は、見えている敵と、勇者のスキルウェブ「索敵」の範囲の敵だけ（balance.explore.searchRadius）。
 import { drawRiteMinimap } from './npcRiteMarks.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
+import { mapReadable } from '../battle/items.js';
+import { FLOOR_TRAPS } from '../data/floorTraps.js';
 import { TILE, DECO } from '../dungeon/tiles.js';
 import { DOM, domainAt, domainKind } from '../dungeon/domainGround.js';
 import { stepRow } from './landProfile.js';
@@ -18,7 +20,7 @@ onGpuReset(() => { layer.c = null; layer.key = ''; });
 function tileLayer(exp, s) {
   const map = exp.map;
   const now = typeof performance !== 'undefined' ? performance.now() : 0;
-  const key = `${map.w}x${map.h}:${s}:${exp.hero?.tx},${exp.hero?.ty}:${exp.turnCount ?? 0}:${map.domains?.reduce((n, z) => n + (z.live ? 10 + z.r : 0), 0) ?? 0}`;
+  const key = `${map.w}x${map.h}:${s}:${map.dreamMap ? 1 : 0}:${exp.hero?.tx},${exp.hero?.ty}:${exp.turnCount ?? 0}:${map.domains?.reduce((n, z) => n + (z.live ? 10 + z.r : 0), 0) ?? 0}`;
   if (layer.c && layer.map === map && layer.key === key && now - layer.at < 2000) return layer.c;
   if (!layer.c) layer.c = document.createElement('canvas');
   const c = layer.c;
@@ -121,6 +123,7 @@ function drawUnderMarks(g, map, x0, y0, s) {
 export const MINIMAP_TOP = 40;
 
 export function drawMinimap(g, exp, B) {
+  if (!mapReadable(exp)) return;
   const map = exp.map;
   const s = B.explore.minimapScale;
   const w = map.w * s;
@@ -132,6 +135,21 @@ export function drawMinimap(g, exp, B) {
   g.fillStyle = 'rgba(10, 6, 20, 0.45)';
   g.fillRect(x0 - 4, y0 - 4, w + 8, h + 8);
   g.drawImage(tileLayer(exp, s), x0, y0);
+
+  // 地形とは別に描く。踏んだ罠はすぐ消え、仕掛け直された罠もその場で分かる。
+  if (map.dreamMap) {
+    const mark = (trap, good) => {
+      const x = x0 + (trap.x + 0.5) * s, y = y0 + (trap.y + 0.5) * s;
+      g.fillStyle = good ? '#9fe3ff' : '#ff4fa3';
+      g.strokeStyle = '#281529';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y);
+      g.closePath(); g.fill(); g.stroke();
+    };
+    for (const t of exp.floorTraps ?? []) mark(t, FLOOR_TRAPS[t.id]?.good);
+    for (const t of exp.traps ?? []) mark(t, false);
+  }
 
   // 長くいると、次の階段の場所が分かる（光る輪）
   if (exp.stairsRevealed) {

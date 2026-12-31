@@ -1,12 +1,12 @@
 // 主人公のステータス（ui/heroStatus.js）：必要最低限の値と、装備を変えたときの比べ表の元になる値
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { freshDreamHero } from '../src/core/storage.js';
 import { makeArmor } from '../src/data/equipment.js';
 import { snapshot, withChange, killsToNextSkill } from '../src/ui/heroStatus.js';
 
-const save = createDefaultSave();
+const save = createBasicHeroSave();
 freshDreamHero(save);
 save.persistent.resistances.bust = -20;
 const now = snapshot(save, B);
@@ -14,7 +14,7 @@ assert.equal(now.armor, null);
 assert.deepEqual(now.accessories, [], 'レリックは、はじめは無い（装飾品の枠は無くなった）');
 assert.equal(now.resist.bust, -20);
 assert.ok(now.dmgMin > 0 && now.dmgMin <= now.dmgMax);
-assert.equal(now.maxHp, save.currentRun.hero.maxHp);
+  assert.equal(now.maxMana, save.currentRun.hero.maxMana);
 assert.equal(now.maxMp, save.currentRun.hero.maxMp);
 
 // 胸当てを着けると：胸の耐性が上がる。元の save は変わらない
@@ -49,7 +49,7 @@ console.log('hero status: ok');
   const hb = await import('../src/battle/heroBonus.js');
   const { RELICS } = await import('../src/data/relics.js');
   assert.ok(Object.keys(RELICS).length >= 25, '装飾品はたくさん');
-  const s = createDefaultSave();
+  const s = createBasicHeroSave();
   freshDreamHero(s);
   s.currentRun.hero.weapon = 'bow';
   const r0 = hb.weaponRange(s, B);

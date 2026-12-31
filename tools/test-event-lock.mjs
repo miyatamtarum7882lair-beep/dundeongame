@@ -74,6 +74,14 @@ const near = (t, dx, dy = 0) => t.exp.freeNear(t.hero.tx + dx, t.hero.ty + dy);
   // 行動の予告もしない
   t.c.planIntents();
   assert.ok(!other.intent && !third.intent, '予告しない');
+  // 確率で選び直す追加の予告も同じ。挟み撃ちの相方が隣にいる状態を作る。
+  const random = Math.random;
+  try {
+    Math.random = () => 0;
+    host.intent = null;
+    t.c.planPlusIntents();
+    assert.ok(!other.intent && !third.intent, 'イベントの外から連携に加わらない');
+  } finally { Math.random = random; }
   // 床の予告：ほかの子のものは止まって待つ（主役のものは進む）
   t.exp.strikes = [{ owner: other.id, tiles: [{ x: t.hero.tx, y: t.hero.ty }], delay: 1, total: 1, born: -5, group: 1 }];
   t.c.sigTurn();

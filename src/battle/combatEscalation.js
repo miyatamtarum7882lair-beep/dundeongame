@@ -12,7 +12,7 @@ import { RUN_SKILLS_BY_ID } from '../data/runSkills.js';
 import { chebyshev } from '../dungeon/gridMath.js';
 import { climbOk, reachOk } from '../dungeon/levels.js';
 import { pick, nowSec } from '../core/util.js';
-import { ownedHeroNodes } from './spill/common.js';
+import { heroNodePick } from './spill/common.js';
 
 const C = (c) => c.B.escalation;
 
@@ -183,22 +183,20 @@ export const escalationMethods = {
         break;
       }
       case 'node': {
-        const ids = ownedHeroNodes(this.p).filter((id) => !(this.p.escNodeLocks ?? []).some((x) => x.id === id));
-        if (!ids.length) { this.escExp(e, G.nodeFallbackLevels, null); break; }
-        const id = pick(ids);
+        const id = heroNodePick(this.p, this.save.currentRun);
+        if (!id) { this.escExp(e, G.nodeFallbackLevels, null); break; }
         const prev = this.closeHeroNode(id, { mode: 'rewrite', by: e });
         if (!prev) break;
-        (this.p.escNodeLocks ??= []).push({ id, prev, by: e.name });
         const name = heroNodeDef(id)?.name ?? id;
         this.fx({ type: 'callout', delay: 0.3, x: hb.x, y: this.head(hero).y - 80, text: `ノード「${name}」が、${e.name}の色に……`, color: th.main, size: 19, life: 2.0, wobble: 0.06 });
         this.fx({ type: 'wash', color: th.main, alpha: 0.2, mode: 'edge', life: 1.0, inSec: 0.05 });
         this.emit('se', { id: 'debuffDeepen', gain: 0.8 });
-        this.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブのノード「${name}」を書き換えられた（この階のあいだ閉じる。階を移ると戻る）` });
+        this.emit('log', 'girlNote', { text: `${e.name}に、勇者のウェブのノード「${name}」を書き換えられた（失った力は拠点で戻せる）` });
         this.emit('persist');
         break;
       }
       case 'stat': {
-        const attr = fx.stat === 'guard' || fx.stat === 'resist' ? this.attrOf(e.speciesId) ?? 'mouth' : null;
+        const attr = fx.stat === 'resist' ? this.attrOf(e.speciesId) ?? 'mouth' : null;
         const amt = this.harvestAmount?.(fx.stat, attr, G.stat) ?? 0;
         if (amt > 0) this.harvestTake(e, fx.stat, attr, amt);
         else if (!fx.calm) this.escExp(e, 1, null);   // calm（2026-12-29）：直接は攻めない技からは、代わりに経験値を吸わない
@@ -224,18 +222,16 @@ export const escalationMethods = {
         const hs = this.hs;
         const add = Math.min(hs.maxMp - hs.mp, Math.round(hs.maxMp * (fx.heal ?? 0.05)));
         if (add > 0) { hs.mp += add; this.fx({ type: 'damage', x: hb.x, y: this.head(hero).y - 20, text: `我慢 +${add}`, style: 'heal' }); }
-        const amt = Math.min(fx.maxMp ?? 1, this.harvestHave?.('mpMax', null) ?? 0);
-        if (amt > 0) this.harvestTake(e, 'mpMax', null, amt);
-        else { const cut = Math.max(1, Math.round(hs.maxMp * G.pamperCut)); hs.maxMp = Math.max(1, hs.maxMp - cut); hs.mp = Math.min(hs.mp, hs.maxMp); this.lossPopup?.('maxMp', cut, { delay: 0.4 }); }
-        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, pick(['ほら、楽になったでしょ？ ……そのぶん、こらえる力は、もらっておくね♡', 'よしよし、我慢が戻ったね。……でも、器はちょっと小さくなったよ？', '甘やかされるの、好きでしょ？ ……代わりに、こらえる力、ちょうだい'])); });
+        this.harvestTake(e, 'mana', null, Math.round(hs.maxMana * G.pamperCut * fx.manaMul));
+        this.later(0.5, () => { if (this.exp.units.includes(e)) this.speak(e, 'よしよし、我慢が戻ったね。……魔力は少しもらっておくね♡'); });
         break;
       }
       case 'copy': {
         const id = run.lastHeroSkill;
         const s = id ? RUN_SKILLS_BY_ID[id] : null;
         if (!s || !this.hasSkill(id)) { this.escOne(e, { kind: 'seal', turns: 2 }, label); break; }
-        run.skillCd ??= {};
-        run.skillCd[id] = Math.max(run.skillCd[id] ?? 0, G.copy.turns);
+        run.skillCopied ??= {};
+        run.skillCopied[id] = Math.max(run.skillCopied[id] ?? 0, G.copy.turns);
         const b = this.body(e);
         this.fx({ type: 'callout', delay: 0.2, x: b.x, y: this.head(e).y - 84, text: `「${s.name}」を写し取った♡`, color: th.main, size: 20, life: 1.8 });
         this.fx({ type: 'flow', from: { x: hb.x, y: hb.y - 20 }, to: { x: b.x, y: b.y - 20 }, shapes: ['star', 'heart'], colors: [s.color ?? '#ffe066', th.main], count: 14, size: [4, 8], life: 0.6, glow: true });
@@ -475,16 +471,11 @@ export const escalationMethods = {
     this.fx({ type: 'callout', se: ['shakeOff', 1], x: b.x, y: this.head(e).y - 50, text: '予約、取り消し……', color: '#9fe3ff', size: 16, life: 1.2 });
   },
 
-  /** 階を移る（combatFloor から）：書き換えられたノードが戻る。約束・指名・聖印は消える */
+  /** 階を移ると約束・指名・聖印は消える。書き換えられた力は拠点で戻す。 */
   escalateFloorStart() {
-    const p = this.p;
-    const names = [];
-    for (const x of p.escNodeLocks ?? []) { this.restoreSpilledNode(x.prev); names.push(heroNodeDef(x.id)?.name ?? x.id); }
-    p.escNodeLocks = [];
     const run = this.save.currentRun;
     run.escPromise = null;
     run.escMark = null;
     run.escSigils = 0;
-    if (names.length) this.emit('log', 'girlNote', { text: `書き換えられたノードが、元に戻った（${names.join('・')}）` });
   }
 };

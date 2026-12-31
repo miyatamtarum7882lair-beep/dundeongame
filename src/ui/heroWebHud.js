@@ -4,14 +4,16 @@
 //   （勇者の力が、濃さになって吸い出されていく）。ウェブのノードを吸われる・こぼれると、窓が桃色に脈打って描き直される
 //   ウェブの絵は、開いた数が変わったときだけ描き直す（毎フレームは、作り置きの絵を貼るだけ）
 import { drawWeb, nodeRadius } from './webDraw.js';
-import { layoutFor } from '../data/webLayout.js';
-import { HERO_SEED, heroWebView, heroOpenCount, heroLapsDone, heroNodeOwned, heroNodeColor } from '../battle/heroWeb.js';
+import { layoutFor, heroLayout } from '../data/webLayout.js';
+import { B } from '../data/balance.js';
+import { HERO_RINGS, heroRing } from '../data/heroNodes.js';
+import { HERO_SEED, heroWebView, heroOwnedIds, heroStars, heroNodeColor } from '../battle/heroWeb.js';
 import { branchCurve, branchPoint, drawGlassBranch, drawBranchFitting } from './hudBranch.js';
 import { drawMeltNode } from './meltNode.js';
 import { drawOnoma } from './onoma.js';
 import { onGpuReset } from './gpuReset.js';   // 2026-12-18：GPU が戻ったら、覚えた絵を捨てる
 import { easeInOut } from '../core/util.js';
-import { ownedHeroNodes } from '../battle/spill/common.js';
+import { heroNodePick } from '../battle/spill/common.js';
 
 const RES = 2;   // 作り置きの絵の細かさ（画面の拡大に負けないように）
 // ノードが抜き取られる時間（秒）：光って縮む → 口へ → 枝管 → 首（そのあと、管からぴゅっ）
@@ -29,13 +31,11 @@ const MELT_END = MELT_SOFT + MELT_MOUTH + MELT_BRANCH + MELT_NECK;
 const MELT_STAIN = 2.6;   // 窓の中に残る、とけた跡
 
 export class HeroWebHud {
-  /** @param {{ getP: () => object, getStart?: () => string[]|null, font?: string }} o
-   *  getStart：冒険の始めに持っていたノードの ID（2026-12-16。吸われたノードを、割れた台座で見せる。拠点では null） */
-  constructor({ getP, getStart = null, font = 'sans-serif' }) {
+  constructor({ getP, getRun = null, font = 'sans-serif' }) {
     this.getP = getP;
-    this.getStart = getStart;
+    this.getRun = getRun;
     onGpuReset(() => { this.cache = null; });   // 2026-12-18：作り置きのウェブの絵を、作り直す
-    this.lost = 0;         // 冒険の始めから吸われたノードの数
+    this.lost = 0;         // 失っているノードの数
     this.lostRatio = 0;
     this.font = font;
     this.pos = null;       // { cx, cy, r, mouthA, join: {x, y} }（2026-12-15：左のレベルの宝石と左右対称。join：濃さの管の底の継ぎ目）
@@ -44,7 +44,7 @@ export class HeroWebHud {
     this.sig = '';
     this.checkT = 0;
     this.count = 0;
-    this.total = layoutFor(HERO_SEED).nodes.length;
+    this.total = layoutFor(HERO_SEED).nodes.length - 1;
     this.beads = [];       // 管を流れる雫 { t: 0〜1（ウェブ → 管）, v, k }
     this.trickle = 0;      // ふだんの、ゆっくりした流れ
     this.flash = 0;        // ノードが開いた
@@ -65,12 +65,11 @@ export class HeroWebHud {
    */
   meltNodes(n = 1, onArrive = null) {
     if (!this.pos || n <= 0) { for (let i = 0; i < n; i++) onArrive?.(); return; }
-    const L = layoutFor(HERO_SEED);
-    const p = this.getP?.();
-    const owned = p ? ownedHeroNodes(p).filter((id) => L.byId[id]) : [];
-    const pool = owned.length ? owned : L.nodes.map((x) => x.id);
+    const p = this.getP?.(), run = this.getRun?.();
+    const L = heroLayout(heroStars(run).map((id) => ({ id })));
     for (let i = 0; i < Math.min(6, n); i++) {
-      const id = pool[Math.floor(Math.random() * pool.length)];
+      const id = heroNodePick(p, run);
+      if (!id) { onArrive?.(); continue; }
       const nd = L.byId[id] ?? L.nodes[0];
       this.melts.push({ nx: nd.x, ny: nd.y, kind: nd.kind, color: heroNodeColor(nd.id), t: -i * 0.45, seed: Math.floor(Math.random() * 97), onArrive, arrived: false, said: i > 0, last: null });
     }
@@ -122,10 +121,18 @@ export class HeroWebHud {
   /** ノードを失った（2026-12-15。前は右下の別の枠）：窓の中のそのノードが、ここから抜き取られる。
    *   absorb / taken：その子の色に光って縮み → 口へ → 枝管 → 濃さの管へ。届いたら onArrive（管からぴゅっと、その子のウェブへ）
    *   spill：しずくになって、窓の下へ垂れ落ちる ／ rewrite：窓が、その子の色に染まる */
-  loseNodes({ ids = [], mode = 'absorb', color = '#ff4fa3', onArrive = null }) {
+  regain(ids, base) {
+    this.checkT = 0;
+    this.cache = null;
+    this.relight = base ? { ids, age: 0, ring: 0 } : null;
+  }
+
+  loseNodes({ ids = [], before, mode = 'absorb', color = '#ff4fa3', onArrive = null }) {
+    this.checkT = 0;
+    this.relight = null;
     if (!this.pos) return;
     if (mode === 'rewrite') { this.tint = { color, t: 0 }; this.loss = 1; return; }
-    const L = layoutFor(HERO_SEED);
+    const L = heroLayout(before?.stars);
     const list = ids.filter((id) => L.byId[id]).slice(0, 6);
     list.forEach((id, i) => {
       const n = L.byId[id];
@@ -140,15 +147,14 @@ export class HeroWebHud {
   }
 
   clearOuts() {
+    this.relight = null;
     this.outs = [];
     this.tint = null;
   }
 
   /** ウェブの絵の縮尺（作り置きの絵と同じ） */
   webScale(r) {
-    const L = layoutFor(HERO_SEED);
-    this.ext ??= Math.max(1, ...L.nodes.map((n) => Math.hypot(n.x, n.y) + nodeRadius(n.kind)));
-    return (r * 0.95) / this.ext;
+    return (r * 0.95) / (layoutFor(HERO_SEED).radius - 10);
   }
 
   /** 抜き取られるノードの位置（窓の中 → 口 → 枝管 → 首） */
@@ -183,16 +189,24 @@ export class HeroWebHud {
   }
 
   update(dt) {
+    const fx = this.relight;
+    if (fx) {
+      fx.age += dt;
+      const ring = Math.floor(fx.age * HERO_RINGS.length / B.heroWebFx.revealSec);
+      if (ring !== fx.ring) this.cache = null;
+      fx.ring = ring;
+      if (ring >= HERO_RINGS.length - 1) this.relight = null;
+    }
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 0.5;
       const p = this.getP();
       if (p) {
-        const n = heroOpenCount(p);
-        const st = this.getStart?.() ?? null;
-        this.lost = st ? st.filter((id) => !heroNodeOwned(p, id)).length : 0;
-        this.lostRatio = st?.length ? this.lost / st.length : 0;
-        const sig = `${n}:${heroLapsDone(p)}:${this.lost}:${st ? st.length : -1}`;
+        const ids = heroOwnedIds(p);
+        const n = ids.length;
+        this.lost = this.total - n;
+        this.lostRatio = this.lost / this.total;
+        const sig = ids.join(',') + '/' + heroStars(this.getRun?.()).join(',');
         if (sig !== this.sig) {
           if (this.sig) {
             if (n < this.count) this.loss = 1;
@@ -241,11 +255,13 @@ export class HeroWebHud {
     cv.height = size;
     const c = cv.getContext('2d');
     if (!c) return null;
-    const L = layoutFor(HERO_SEED);
-    const ext = Math.max(1, ...L.nodes.map((n) => Math.hypot(n.x, n.y) + nodeRadius(n.kind)));   // いちばん外のノードまで
-    const scale = ((r * 0.95) / ext) * RES;
+    const view = heroWebView(p, { run: this.getRun?.() });
+    if (this.relight) for (const id of this.relight.ids) {
+      if (heroRing(id) > this.relight.ring && view.items[id]) Object.assign(view.items[id], { got: false, lost: true });
+    }
+    const scale = this.webScale(r) * RES;
     try {
-      drawWeb(c, heroWebView(p, { start: this.getStart?.() ?? null }), { x: size / 2, y: size / 2, scale, seed: HERO_SEED, time: 0 });
+      drawWeb(c, view, { x: size / 2, y: size / 2, scale, seed: HERO_SEED, time: 0 });
     } catch (error) {
       console.error('勇者のウェブを描けませんでした', error);
     }
@@ -427,7 +443,7 @@ export class HeroWebHud {
     g.stroke();
     g.fillStyle = this.loss > 0.05 ? '#ff6fb8' : '#ffe7a8';
     g.fillText(label, cx, ly + 1);
-    if (this.lost > 0) {   // 冒険の始めから吸われた数：窓の右上の、桃色の札（ログに重ねない）
+    if (this.lost > 0) {   // 失っている数：窓の右上の、桃色の札（ログに重ねない）
       const t = `−${this.lost}`;
       g.font = `bold 11px ${this.font}`;
       const bw = g.measureText(t).width + 12;

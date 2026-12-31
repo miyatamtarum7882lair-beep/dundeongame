@@ -12,7 +12,7 @@ export function onFloor(stageId, floor, species, seed = 1) {
   const save = createDefaultSave();
   save.currentRun.stageId = stageId;
   save.currentRun.seed = seed;
-  Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
+  Object.assign(save.currentRun.hero, { level: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
   exp.startFloor(floor);
   quietly(exp.combat);

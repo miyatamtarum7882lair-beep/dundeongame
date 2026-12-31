@@ -99,7 +99,7 @@ export const bosomMech = {
       const C = kitOf(this, ID);
       let made = 0;
       for (let i = 0; i < n; i++) {
-        if (st.melt >= (C.meltMax ?? 3) || ownedHeroNodes(this.p).length <= st.melt) break;
+        if (st.melt >= (C.meltMax ?? 3) || ownedHeroNodes(this.p, this.save.currentRun).length <= st.melt) break;
         st.melt += 1;
         made += 1;
       }

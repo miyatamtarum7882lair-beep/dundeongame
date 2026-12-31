@@ -446,7 +446,7 @@ export const clickWalkMethods = {
   /** 触られた・吸われた・動かされたか、を比べる値（自動の歩きを止めるため） */
   walkVitals() {   // wind：技を構えている・溜めている子
     const h = this.save.currentRun.hero;
-    return { hp: h.hp ?? 0, mp: h.mp ?? 0, level: h.level ?? 0, exp: h.exp ?? 0, st: this.save.currentRun.heroStatus?.statuses?.length ?? 0, wind: this.units.filter((u) => u.kind === 'enemy' && (u.pendingSkill || u.charging) && this.unitShown(u)).map((u) => u.id) };
+    return { mana: h.mana ?? 0, mp: h.mp ?? 0, level: h.level ?? 0, exp: h.exp ?? 0, st: this.save.currentRun.heroStatus?.statuses?.length ?? 0, wind: this.units.filter((u) => u.kind === 'enemy' && (u.pendingSkill || u.charging) && this.unitShown(u)).map((u) => u.id) };
   },
 
   visibleEnemyIds() {
@@ -478,7 +478,7 @@ export const clickWalkMethods = {
     if (this.base) return null;
     const v = this.walkVitals();
     // 女の子が何かした（actedThisTurn）うえで、減った・状態がついた。歩くたびに自分で減るもの（じんじん など）では、止めない
-    if (v.hp < t.vit.hp || (c.actedThisTurn && (v.mp < t.vit.mp || v.level < t.vit.level || (v.level === t.vit.level && v.exp < t.vit.exp) || v.st > t.vit.st))) return 'hit';
+    if (v.mana < t.vit.mana || (c.actedThisTurn && (v.mp < t.vit.mp || v.level < t.vit.level || (v.level === t.vit.level && v.exp < t.vit.exp) || v.st > t.vit.st))) return 'hit';
     if (t.at && (t.at.x !== hero.tx || t.at.y !== hero.ty)) return 'moved';
     if (this.newInSight(t.seen)) return 'enemy';
     const target = t.unitId != null ? this.units.find((u) => u.id === t.unitId) : null;

@@ -1,9 +1,6 @@
 // File: src/battle/climax/flow.js
 // 絶頂の進み：始まるか・拍ごと・ためた分を流す・終わり
-import { fallLevelOf } from '../../data/corruption.js';
-import { hasBlessing } from '../../data/fallBlessings.js';
 import { relicEff } from '../heroBonus.js';
-import { heroClimaxHpMul } from '../heroUps.js';
 import { rareOn } from '../rareSkill.js';
 import { globalWeakMul } from '../weakness.js';
 import { drainLinesFor, climaxVoiceFor, sceneLineFor } from '../../data/enemyDialogue.js';
@@ -18,7 +15,7 @@ import { pickLine } from '../../core/util.js';
 export const climaxFlowMethods = {
   checkClimaxStart() {
     if (!this.bound || this.climax.isClimax()) return;
-    // 2026-12-01：拘束で我慢が尽きた：まず「限界」へ（絶頂ゲージが満タンになり、焦らされながら削られていく。combatLimit.js）
+    // 2026-12-01：拘束で我慢が尽きた：まず「限界」へ（限界ゲージが 0 から上がっていく。combatLimit.js）
     if (this.B.limit?.enabled && !this.limitOn?.() && this.hs.mp <= 0 && !this.bound.defeatShow && !this.bound.giveUp && !this.bound.squeeze) {
       if (this.enterLimit?.()) return;
     }
@@ -38,24 +35,22 @@ export const climaxFlowMethods = {
     this.climax.tryStart({ bound: true, mp: this.hs.mp });
   },
 
-  /** 絶頂で減る HP：堕ち度の段で決まる。HP が尽きたら敗北（あきらめて身を任せたときは、ちょうど 0） */
-  fallClimaxHpLoss() {
-    const { B, hs } = this;
-    const L = fallLevelOf(this.p);
-    if (this.bound?.giveUp) return hs.hp;   // あきらめた：ちょうど HP 0
-    let n = Math.round(hs.maxHp * (B.fall.climaxHp?.[L] ?? B.climax.startHpLossRate));
-    if (hasBlessing(this.p, 'meltSkin')) n = Math.round(n * B.fall.meltHpMul);   // とろけ肌
-    n = Math.round(n * relicEff(this.save).climaxHpMul);   // 呪い「甘い足枷」
-    n = Math.round(n * heroClimaxHpMul(this.p, B));   // 勇者のウェブの外周「果ての耐え」
-    return Math.max(0, Math.min(Math.max(1, n), hs.hp));   // 少なくとも 1 は減る（HP 1 のまま残らない）
+  /** 我慢だけを回復する。限界中は同じ数値が限界ゲージなので触れない。 */
+  healWill(rate) {
+    if (this.limitOn?.() || this.climax.isClimax() || this.defeated || !(rate > 0)) return 0;
+    const h = this.hs;
+    const amount = Math.max(0, Math.min(h.maxMp - h.mp, Math.max(1, Math.round(h.maxMp * rate))));
+    h.mp += amount;
+    return amount;
   },
 
-  /** レアスキル「不屈」：倒れるはずの絶頂を、1 回の冒険で 1 度だけ HP 1 でこらえる（あきらめて身を任せたときは効かない） */
-  rareEndureLoss(loss) {
-    const hs = this.hs;
-    const run = this.save.currentRun;
-    if (!(loss >= hs.hp) || hs.hp <= 1 || this.bound?.giveUp || run.rareEndureUsed || !rareOn(this.save, 'rareEndure')) return loss;
-    run.rareEndureUsed = true;
+  afterClimaxWill() {
+    const keep = this.solo?.kind === 'burst' ? this.B.solo.burstKeep.mp : 1;
+    return Math.round(this.hs.maxMp * Math.min(keep, relicEff(this.save).climaxWillCap));
+  },
+
+  /** 1 冒険で一度だけ、Lv1 へ落ちる直前で止まった。 */
+  endureFx() {
     const hero = this.exp.hero;
     if (hero) {
       const hb = this.body(hero);
@@ -65,7 +60,6 @@ export const climaxFlowMethods = {
     }
     this.emit('se', { id: 'holyChime' });
     this.emit('log', 'rareEndure', {});
-    return hs.hp - 1;
   },
 
   /** すべてのドレインの倍率（永続デバフ「◯◯に弱い」の合計で決まる。前の「重なる堕落」の代わり。見積もり・表示用） */
@@ -171,6 +165,8 @@ export const climaxFlowMethods = {
 
   /** 果てた：溜めの 3 秒が始まる */
   onClimaxStart(payload) {
+    this.loseManaFraction(this.B.mana.climaxRate);
+    this.finGain('climax');   // 延長や拍では重ねず、開始時に 1 度だけ
     // 溜め（3 秒）のあいだに付いたデバフ・堕ち度・連続絶頂・絶頂のしかたは、弾けた瞬間にまとめて見せる
     this.climaxHold = { capturing: true, queue: [], marks: [] };
     if (this.solo?.kind !== 'burst') this.aftermathBegin();   // 主人公の力が移る：吸った子と、そのときのレベル（暴発は、あっけないので移らない）
@@ -201,18 +197,7 @@ export const climaxFlowMethods = {
       this.fx({ type: 'callout', delay: 0.1, x: hb.x, y: this.head(hero).y - 70, text: leadLine.length > 14 ? 'イけ♡' : leadLine,   // 溜めが明けた瞬間に
         color: this.theme(lead).main, size: 40, wobble: 0.12, life: 1.6 });
     }
-    if (payload.hpLoss) {
-      this.fx({
-        type: 'damage',
-        delay: 0.2,
-        x: hb.x,
-        y: this.head(hero).y,
-        text: String(payload.hpLoss),
-        style: 'hero',
-        big: true
-      });
-    }
-    this.emit('log', 'climaxStart', { hpLoss: payload.hpLoss ?? 0 });
+    this.emit('log', 'climaxStart', {});
     this.enemyClimaxHeal();   // 敵の HP が戻るのは、このときだけ（battle/combatElite.js）
     if (this.climaxHold) this.climaxHold.capturing = false;   // ここまでの表示は、弾けた瞬間に
     if (lead) this.speak(lead, leadLine);   // 台詞は溜めのうちに（「イっちゃえ♡」）
@@ -273,16 +258,16 @@ export const climaxFlowMethods = {
     this.later?.(1.6, () => this.nurseOnClimaxEnd?.());   // 介抱の罠（2026-12-07。combatHunt.js）
     this.later?.(1.0, () => this.exp?.castleClimaxFall?.());   // 淫魔城の上の階：吹き抜けの縁で果てると、落とされる（2026-12-05）
     this.later?.(0.9, () => this.webCoreClimaxEnd?.());   // 魔性の力：戦利品・首輪・貢がせ・余韻の収穫（2026-12-01）   // 付けられ物（2026-12-01）：余韻のあいだに、付けて帰る
-    // レアスキル「二度目の目覚め」：1 回の冒険で 1 度だけ、果て終わったとき HP と我慢がすべて戻る（倒れたときは効かない）
-    if (!this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {
+    // 「二度目の目覚め」は我慢と魔力を回復する。
+    if (!payload.exhausted && !this.defeated && rareOn(this.save, 'rareSecond') && !this.save.currentRun.rareSecondUsed) {
       this.save.currentRun.rareSecondUsed = true;
       this.later(0.4, () => {
         if (this.defeated) return;
-        this.hs.hp = this.hs.maxHp;
-        this.hs.mp = this.hs.maxMp;
+        this.restoreMana(this.hs.maxMana);
+        this.hs.mp = this.afterClimaxWill();
         const hb = this.body(this.exp.hero);
         this.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 140, color: '#7ff0ff', width: 8, alpha: 0.95, life: 1.0 });
-        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 90, text: '◆ 二度目の目覚め……HP・我慢がすべて戻った', color: '#7ff0ff', size: 22, life: 2.0 });
+        this.fx({ type: 'callout', x: hb.x, y: this.head(this.exp.hero).y - 90, text: '◆ 二度目の目覚め……魔力を全回復し、我慢も戻った', color: '#7ff0ff', size: 22, life: 2.0 });
         this.emit('se', { id: 'buffGain', gain: 1 });
       });
     }
@@ -294,12 +279,12 @@ export const climaxFlowMethods = {
     this.save.currentRun.lastClimaxEndTurn = this.exp.turnCount;   // 連続絶頂：ここから数える
     this.densityClimaxSpend();   // 濃くなった分は、ほとんど搾り出された
     this.aftermathShift();       // 主人公の力が、いちばん吸った子へ移る（演出と、勇者の力の印）
-    this.soloClimaxEnded();      // 技で果てたシーンなら、余韻へ
+    if (!payload.exhausted) this.soloClimaxEnded();
     const hero = this.exp.hero;
     const hb = this.body(hero);
     this.fx({ type: 'sparkle', x: hb.x, y: this.head(hero).y });
     if (!this.bound && !this.solo && !this.defeated) this.emit('anim', { unit: hero, tag: 'down', sec: 0.9 });   // ひざをつく（2026-12-26。歩き出したら、そこで終わる）
-    this.emit('log', 'climaxEnd', { turns: payload.afterglowTurns ?? 0 });
+    if (!payload.exhausted && !this.defeated) this.emit('log', 'climaxEnd', { turns: payload.afterglowTurns ?? 0 });
   },
 
   /** 溜めのあいだに刻まれたもの（デバフ・堕ち度）を、弾けた瞬間の一覧に足す。溜めの外では false */

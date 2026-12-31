@@ -4,10 +4,10 @@
 //   主人公がセーフティルームに入ると、連れているエロ味方も部屋に入って、くつろぐ（ひとこと・しぐさ）。
 //   しばらくいると、部屋ごとに 1 回、ひとりが誘ってくる（会話 → 選択肢）：
 //     メイド＝膝枕・ギャル＝胸で添い寝・チャイナ＝マッサージ・恋人ねこちゃん＝いちゃいちゃ。
-//   乗る：結界の中では果てられない。我慢をぜんぶほどかれて「限界」に入り（combatLimit.js の enterLimit）、絶頂ゲージも少し削られたまま、
+//   乗る：結界の中では果てられない。我慢をぜんぶほどかれて「限界」に入り（combatLimit.js の enterLimit）、限界ゲージが少し進んだまま、
 //         冒険を続けることになる（限界のあいだ、セーフティルームでも我慢は戻らない）。自分から甘えた：堕ち度（fallSting）・その子のウェブ・印。
 //   断る：すねるだけ（何も起きない）。……でも、本音を言い当てられて、惜しい。
-//   黙っている：されるがまま（乗ったのと同じだけ失う。堕ち度は上がらない）。
+//   黙っている：されるがまま（乗ったのと限界ゲージは同じだけ進む。堕ち度は上がらない）。
 //   拘束・その子のシーン・ほかの選択肢・果てる最中には始まらない。会話の途中で条件がくずれたら、取りやめ（あとで、もう一度）。
 //   数値は balance.safeRoom.lounge
 import { chebyshev } from '../dungeon/gridMath.js';
@@ -286,9 +286,9 @@ export const safeLoungeMethods = {
     return {
       skill: `${name}の「${T?.name ?? ''}」（セーフティルーム）`,
       resist: 'すねるだけ（何も起きない）。……でも、本音は見透かされている',
-      accept: `${lim ? '' : '我慢をぜんぶほどかれて「限界」に入る。'}ここでは果てられない：絶頂ゲージ -${cut}%（限界の底の手前まで）のまま、冒険を続ける。「${stackLabel}」+${C.stack ?? 1}・自分から甘えた：堕ち度が上がる`,
+      accept: `${lim ? '' : '我慢をぜんぶほどかれて「限界」に入る。'}限界ゲージが最大 ${cut} 進む。ここでは果てられない。「${stackLabel}」+${C.stack ?? 1}・自分から甘えた：堕ち度が上がる`,
       deliberate: null,
-      timeout: '答えないと、されるがまま（同じだけ失う。堕ち度は上がらない）'
+      timeout: '答えないと、されるがまま（限界ゲージは同じだけ進む。堕ち度は上がらない）'
     };
   },
 
@@ -312,7 +312,7 @@ export const safeLoungeMethods = {
   },
 
   /**
-   * 乗った（黙っていた）：結界の中では果てられない。我慢をほどかれて限界に入り、絶頂ゲージも削られたまま、冒険へ
+   * 乗った（黙っていた）：結界の中では果てられない。我慢をほどかれて限界に入り、限界ゲージが進んだまま、冒険へ
    */
   safeLoungeGive(a, accepted) {
     const ex = this.exp;
@@ -333,12 +333,12 @@ export const safeLoungeMethods = {
     if (!this.limitOn?.() && this.B.limit?.enabled) {
       if (hs.mp > 1) this.fx({ type: 'damage', delay: 0.4, x: hb.x, y: hy - 30, text: `我慢 -${hs.mp - 1}`, style: 'mp' });
       hs.mp = 1;
-      this.enterLimit?.();   // 我慢のゲージが、絶頂ゲージ（満タン）になる
+      this.enterLimit?.();   // 我慢のゲージが限界ゲージ（0）になる
     }
     let cutMp = 0;
     const lim = Boolean(this.limitOn?.());
     if (lim) {
-      // 絶頂ゲージを削る。でも、結界の中では果てさせない（限界の底の手前で止める）
+      // 限界ゲージを進める。結界の中では上限の手前で止める
       const floor = this.limitFloor() + 1;
       cutMp = Math.max(0, Math.min(Math.round(hs.maxMp * (C.gaugeCut ?? 0.3)), hs.mp - floor));
     } else {
@@ -356,7 +356,7 @@ export const safeLoungeMethods = {
       this.allyBanterOnTempt?.(a, 'accept');
     }
     this.later(C.talkGapSec ?? 1.6, () => { if (ex.units.includes(a)) this.speak(a, pickSafe(T.after), { bubble: true }); });
-    this.emit('log', 'girlNote', { text: `${AL?.name ?? ''}の「${T.name}」に${accepted ? '身をまかせた' : 'されるがままだった'}。結界の中では果てられず、限界のまま冒険を続ける（${cutMp > 0 ? `絶頂ゲージ -${cutMp}・` : ''}${AL?.sign?.stackLabel ?? '印'} +${n}）` });
+    this.emit('log', 'girlNote', { text: `${AL?.name ?? ''}の「${T.name}」に${accepted ? '身をまかせた' : 'されるがままだった'}。結界の中では果てられず、限界のまま冒険を続ける（${cutMp > 0 ? `${this.limitGainText(cutMp)}・` : ''}${AL?.sign?.stackLabel ?? '印'} +${n}）` });
     this.emit('persist');
   }
 };

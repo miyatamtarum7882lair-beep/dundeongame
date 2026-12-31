@@ -242,7 +242,9 @@ export const LOSS_SYNTH = {
   /** 自分のスキルウェブのノードを、女の子に吸い取られた。水晶の音 → ちゅうっと吸われて上へ抜ける → その子の側で、甘い二音（満足げな「ん♡」） */
   webAbsorbed(rig) {
     const k = K(rig, 0.6);
-    crystal(rig, { f: 2349, dur: 0.4, gain: 0.035 });
+    const ring = rig.params?.ring ?? Infinity;
+    if (ring === 1) heartbeat(rig, { start: 0.08, gain: 0.58 });
+    crystal(rig, { f: ring <= 3 ? 1568 : 2349, dur: ring <= 3 ? 0.7 : 0.4, gain: 0.035 });
     suckReal(rig, { start: 0.1, dur: 0.38, gain: 0.13, s: 0.65, pitch: 0.95 });
     pullAway(rig, { start: 0.08, dur: 0.55, gain: 0.12 + 0.04 * k, f0: 400, f1: 3600 });
     tone(rig, { type: 'sine', f0: 110, f1: 50, start: 0.55, dur: 0.5, gain: 0.18 + 0.06 * k, attack: 0.01 });

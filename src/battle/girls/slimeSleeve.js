@@ -7,7 +7,7 @@
 //     包まれ続けた秒数で、段が上がる（stageEvery 秒ごと。stageMax まで）：ぬるぬる → ぬちゅぬちゅ → ぐぽぐぽ → 止まらない。段ほど、速く・強く
 //   外れるのは：彼女を叩く・倒す／彼女から見えない・range + lostRange より遠い所に lostSec 秒いる（手もとが見えないと、あやつれない）／次の階へ行く。
 //     外れても、見えていて range 以内なら、recastSec 秒で、また詠唱する
-//   とろみ 100 で、我慢が尽きた（限界のあいだは、絶頂ゲージが底のとき・1 つの階で 1 回）：スライムの筒だけで果てる（その子のシーン。data/slimeCasters.js の climax）
+//   とろみ 100 で、我慢が尽きた（限界のあいだは、限界ゲージが通常の上限のとき・1 つの階で 1 回）：スライムの筒だけで果てる（その子のシーン。data/slimeCasters.js の climax）
 //     シーンのあいだ、筒は、いちばん速く上下し続ける（演出の finish）。果てたら、とろみは少し落ち着いて、筒は外れる
 //   同時に包むのは 1 人（先に届いた子）。技を受けているあいだ（拘束・シーン・技の演出）は、魔法は止まる
 //   HUD の演出へは、combat の 'slime'（{ phase: aim・on・tick・stage・finish・off }。ui/slimeSleeveFx.js）
@@ -159,7 +159,7 @@ function sleeveTick(c, e, cur) {
   const hp = heroPoint(c);
   c.fx({ type: 'burst', x: hp.x, y: hp.y, shapes: ['bubble', 'heart'], colors: [col, '#ffd6ec', '#ffffff'], count: 3 + 2 * cur.stage, speed: [20, 70 + 15 * cur.stage], size: [3, 6 + cur.stage], life: 0.6, gravity: -30 });
   if (Math.random() < 0.14) say(c, e, melt >= 100 ? 'deep' : 'pump');
-  // 果てる：とろみ 100 で、我慢が尽きた（限界のあいだは、絶頂ゲージが底のときだけ・1 つの階で 1 回）
+  // 果てる：とろみ 100 で、我慢が尽きた（限界のあいだは、限界ゲージが通常の上限のときだけ・1 つの階で 1 回）
   const run = c.save.currentRun;
   const limitReady = c.limitOn?.() && c.limitAtFloor?.() && run.slClimaxFloor !== run.floor;
   if (climaxable && (limitReady || (!c.limitOn?.() && c.hs.mp <= (c.mpFloor?.() ?? 0) && c.mpSpent?.()))) {

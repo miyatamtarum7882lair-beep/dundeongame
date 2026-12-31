@@ -23,10 +23,6 @@ export function climaxDrainMult(progress, binderCount = 1) {
   return base * (1 + c.extraBinderDrainMult * Math.max(0, binderCount - 1));
 }
 
-export function climaxStartHpLoss(maxHp) {
-  return Math.max(1, Math.round(maxHp * B.climax.startHpLossRate));
-}
-
 export class ClimaxController {
   /**
    * @param {object} deps
@@ -36,10 +32,7 @@ export class ClimaxController {
    * @param {(reason: string) => void} deps.releaseBinders 全拘束者を解除する既存処理
    * @param {() => void} deps.restoreMp
    * @param {(info: object) => void} deps.onSecond 絶頂中の毎秒ドレイン処理
-   * @param {() => number} deps.getHp
-   * @param {() => number} deps.getMaxHp
-   * @param {(n: number) => void} deps.loseHp HP を n 減らす（0 未満にしない）
-   * @param {() => void} deps.onDefeat 敗北処理
+   * @param {() => boolean} [deps.exhausted] 演出の最後で、余韻に入らず敗北するか
    * @param {() => number} [deps.getBinderCount]
    */
   constructor({
@@ -49,12 +42,8 @@ export class ClimaxController {
     releaseBinders,
     restoreMp,
     onSecond,
-    getHp,
-    getMaxHp,
-    loseHp,
-    onDefeat,
+    exhausted = () => false,
     getBinderCount = () => 1,
-    hpLossFor = null,   // 絶頂で減る HP を決める（無ければ startHpLossRate）
     getFall = null,     // 堕ち度（深いほど、余韻が短い）
     getAfterglowAdd = null,   // 余韻の追加ターン（勇者のウェブの深層「鋼の心」。暴発の決まった余韻には足さない）
   }) {
@@ -66,11 +55,7 @@ export class ClimaxController {
     this.releaseBinders = releaseBinders;
     this.restoreMp = restoreMp;
     this.onSecond = onSecond;
-    this.getHp = getHp;
-    this.getMaxHp = getMaxHp;
-    this.loseHp = loseHp;
-    this.onDefeat = onDefeat;
-    this.hpLossFor = hpLossFor;
+    this.exhausted = exhausted;
     this.getBinderCount = getBinderCount;
     this.phase = 'none'; // 'none' | 'climax'
     this.chargeElapsed = 0;
@@ -123,11 +108,6 @@ export class ClimaxController {
     return this.afterglowLeft > 0;
   }
 
-  /** 絶頂中・余韻中はHPの自然回復を止める。 */
-  hpRegenScale() {
-    return this.isClimax() || this.afterglowLeft > 0 ? 0 : 1;
-  }
-
   /** MP/EXPドレインの倍率。絶頂中は専用倍率を使うため1。 */
   drainScale() {
     if (this.isClimax()) return 1;
@@ -141,7 +121,6 @@ export class ClimaxController {
 
   /**
    * 拘束中かつMP0のときだけ開始する。MPが減った直後に毎回呼ぶ。
-   * 開始時に最大HPの固定割合を失い、HPが足りなければ敗北する。
    */
   tryStart({ bound, mp, durationMul = 1, afterglowMul = 1, afterglowTurns = null, minSec = 1 }) {
     if (this.phase !== 'none') return false;
@@ -157,18 +136,11 @@ export class ClimaxController {
     this.frozen = false;
     this.phase = 'charge';
 
-    const hpLoss = this.hpLossFor ? this.hpLossFor() : climaxStartHpLoss(this.getMaxHp());   // 堕ち度で決まる（combat.fallClimaxHpLoss）
-    const dead = hpLoss > 0 && this.getHp() <= hpLoss;
-    this.emit('climaxStart', { durationSec: this.duration, count: before + 1, hpLoss });
-    this.loseHp(hpLoss);
-    if (dead) {
-      this.abort();
-      this.onDefeat();
-    }
+    this.emit('climaxStart', { durationSec: this.duration, count: before + 1 });
     return true;
   }
 
-  /** 敗北の演出：HP を減らさずに、決まった長さの絶頂を始める */
+  /** 敗北の演出用に決まった長さで始める */
   startForced(durationSec) {
     const before = this.getCount();
     this.duration = durationSec;
@@ -178,7 +150,7 @@ export class ClimaxController {
     this.extended = 0;
     this.frozen = false;
     this.phase = 'charge';
-    this.emit('climaxStart', { durationSec: this.duration, count: before + 1, hpLoss: 0 });
+    this.emit('climaxStart', { durationSec: this.duration, count: before + 1 });
   }
 
   /**
@@ -241,6 +213,13 @@ export class ClimaxController {
     const turns = fixed != null ? fixed : (mul === 1 ? base : Math.max(1, Math.round(base * mul))) + (this.getAfterglowAdd?.() ?? 0);   // 暴発：余韻は 2 ターン
     this.phase = 'none';
     this.setCount(before + 1);
+    // 主役と技の記録は、拘束・ひとりの場面を解く前に受け渡す。
+    if (this.exhausted()) {
+      this.afterglowLeft = 0;
+      this.emit('climaxEnd', { count: before + 1, durationSec: this.duration, afterglowTurns: 0, exhausted: true });
+      this.emit('persist');
+      return;
+    }
     this.afterglowLeft = turns;
     this.afterglowActed = 0;   // 余韻のあいだに、自分で動いたターン数
     this.releaseBinders('climax');

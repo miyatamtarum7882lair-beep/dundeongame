@@ -1,5 +1,6 @@
 // File: src/app/playInput.js
 // 1 コマの入力（2026-12-27。src/main.js から切り出し）：マウスとキーを、その場面の行動へ
+import { mapReadable } from '../battle/items.js';
 //   場面が操作を止めているか（takenByScene）→ 出来事を 1 つずつ、上から順に受け手へ（HANDLERS。はじめに受け取ったものが使う）→ 残りを、探索の行動として渡す
 import { B } from '../data/balance.js';
 import { scheduleSave } from '../core/storage.js';
@@ -191,6 +192,10 @@ const HANDLERS = [
   },
   function map(ev) {
     if (ev.action !== 'map') return false;
+    if (!mapReadable(exploration)) {
+      floatLog.push({ text: '地図の心得を失っている', color: 'gold', mark: '◇' });
+      return true;
+    }
     save.settings.showMinimap = !save.settings.showMinimap;
     scheduleSave(save);
     return true;

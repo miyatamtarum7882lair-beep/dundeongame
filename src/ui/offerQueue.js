@@ -2,6 +2,7 @@
 // 選択画面の順番待ち（2026-11-27 に main.js から切り出した）：スキル → レリック → レアスキル。
 //   ひとつずつ出し、閉じたら次へ。次の階を選ぶ画面などが開いている間は待つ（block / unblock）。選ぶまで時間は止まる
 //   選ぶ途中で閉じても、currentRun の runSkillOffer・relicOffer・rareOffer に残るので、showNext でもう一度出せる
+import { manaCostMul } from '../battle/heroBonus.js';
 import { openRunSkillView } from './runSkillView.js';
 import { openRelicOfferView } from './relicOfferView.js';
 import { rareEquipped } from '../battle/rareSkill.js';
@@ -39,7 +40,7 @@ export function createOfferQueue({ B, save, combat, clock, audio, later, schedul
     clock.pause('runSkill');
     audio.playSE('skillBuff');   // バフがかかったような音
     view = openRunSkillView({
-      B, ...look(), options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, title: run().runSkillOfferTitle ?? null,
+      B, ...look(), options: offer, kills: run().kills ?? 0, have: run().runSkills ?? {}, manaMul: manaCostMul(save, B), title: run().runSkillOfferTitle ?? null,
       onChoose: (id) => {
         run().runSkillOfferTitle = null;
         combat.chooseRunSkill(id);

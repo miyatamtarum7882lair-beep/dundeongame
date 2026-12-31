@@ -1,10 +1,9 @@
 // File: src/ui/lossAudio.js
 // 2026-12-11：主人公が「失う」ことを、耳で分かるようにする見張り役。音そのものは core/lossSynth.js。
-//   我慢・HP は、減らす所がとても多い（技・拘束・罠・仲間の事件……）ので、一つずつ音を足すのではなく、
+//   我慢の減少は技・拘束・罠・仲間の事件などを通じて起きるため、
 //   ここで毎フレーム値を見て、まとめて鳴らす（ui/hudBarFx.js と同じ考え）：
 //     ・我慢が段（75・50・25・10%）を下へ越えた → patienceThread（いちばん深く越えた段だけ。戻って 4% 上がるまで、同じ段では鳴らない）
 //     ・我慢が削れた → patienceMelt（ためておいて、最大値の 5% 以上たまったら。間は 0.8 秒あける）
-//     ・HP が減った（絶頂のときだけ）→ hpCrack
 //   経験値の濃さは combat の 'expDensity'（onDensity）から：
 //     ・濃くなった → densityThicken（ためておいて、間をあけて）
 //     ・倍率の段（×2・×3・×5・×10・×20・×40）を越えた → densityTier
@@ -36,13 +35,10 @@ export class LossAudio {
   reset() {
     this.mp = null;
     this.maxMp = null;
-    this.hp = null;
-    this.maxHp = null;
     this.armed = PATIENCE_STEPS.map(() => true);
     this.meltAcc = 0;
     this.meltAge = 0;
     this.meltCd = 0;
-    this.hpCd = 0;
     this.denAcc = 0;
     this.denCd = 0;
     this.denTotal = 0;
@@ -52,17 +48,15 @@ export class LossAudio {
   /**
    * 毎フレーム
    * @param {number} dt 実時間の秒
-   * @param {object|null} hero save.currentRun.hero（hp・maxHp・mp・maxMp）
+   * @param {object|null} hero save.currentRun.hero（mp・maxMp）
    * @param {{ live: boolean }} o live：鳴らしてよいとき（冒険中で、止まっていない）
    */
   update(dt, hero, { live = true } = {}) {
     this.meltCd = Math.max(0, this.meltCd - dt);
-    this.hpCd = Math.max(0, this.hpCd - dt);
     this.denCd = Math.max(0, this.denCd - dt);
     this.tierCd = Math.max(0, this.tierCd - dt);
     if (!hero) return;
     this.watchPatience(dt, hero.mp, hero.maxMp, live);
-    this.watchHp(hero.hp, hero.maxHp, live);
     if (live && this.denAcc >= DENSITY_MIN && this.denCd <= 0) this.flushDensity();
   }
 
@@ -104,17 +98,6 @@ export class LossAudio {
       this.meltCd = MELT_GAP;
     }
     if (!live) this.meltAcc = 0;
-  }
-
-  watchHp(v, max, live) {
-    if (!(max > 0) || !Number.isFinite(v)) return;
-    if (this.hp == null || this.maxHp !== max) { this.hp = v; this.maxHp = max; return; }
-    const drop = this.hp - v;
-    this.hp = v;
-    if (!(drop > 0) || !live || this.hpCd > 0) return;
-    const k = Math.min(1, (drop / max) * 3);
-    this.playSE('hpCrack', { params: { k }, gain: 0.8 + 0.3 * k });
-    this.hpCd = 1.2;
   }
 
   /** combat の 'expDensity'：{ gain, total, before, decay } */

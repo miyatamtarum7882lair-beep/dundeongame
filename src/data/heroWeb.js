@@ -1,9 +1,6 @@
 // File: src/data/heroWeb.js
-// プレイヤー（勇者）のスキルウェブ（docs/skill-web.md 4 章）。拠点の「雪辱の祭壇」で、雪辱ポイントを払って開く。
-//   形は敵のウェブと同じくもの巣（ui/webDraw.js）。ゾーンの置き場所：武器 ← 上（charm の位置）・心 ← 右下（cruel）・道具と探索 ← 左下（tease）
-//   中央：勇者の力の解放（何度でも。1 回ごとに開始レベル +100）。ここから糸をたどって開いていく
-//   ノードの効き目は、拠点の強化（data/shopCatalog.js の BASE_UPGRADES）の段を、その値まで上げること。
-//   持っているかどうかも、拠点の強化の段から決まる（敵に吸われて段が下がると、ノードも閉じる）。値段は、上げる段の値段の合計
+// 勇者のウェブ。配置・段の順番は heroNodes.js にまとめる。
+// セーブには強化ごとの段を持ち、ノードが閉じたら直前の段まで下げる。
 //   ups：{ 強化の ID: その段まで }。icon：アイコンの種類（ui/webDraw.js の drawIcon）。cat：色分けの種類（HERO_CATS）
 //   2026-12-29：守りの道（guard。G0〜G6）を、各ゾーンに 7 つずつ足した。防御力で軽くなるのは、削られる我慢だけ（docs/defense.md）
 //   2026-12-16 作り直し：
@@ -17,7 +14,7 @@ const node = (name, desc, ups, icon = 'stat', cat = 'exp') => ({ name, desc, ups
 export const HERO_CATS = {
   weapon: { label: '武器・攻め', color: '#ff9a3c' },
   fin: { label: '必殺', color: '#ffd23f' },
-  hp: { label: '体力', color: '#ff5a6e' },
+  mana: { label: '魔力', color: '#bd9aff' },
   mp: { label: '我慢', color: '#4fb4ff' },
   def: { label: '守り', color: '#d3e0f2' },
   mind: { label: '心', color: '#b58cff' },
@@ -34,6 +31,13 @@ export const HERO_ZONES = {
 
 // 大きなノード（major）4 つ・小さなノード（minor）4 つ・必殺のノード（fin）3 つ。i 番目どうしは隣り合う
 export const HERO_WEB = {
+  basic: {
+    manaCycle: node('魔力の巡り', '毎ターン魔力が戻る', { manaCycle: 1 }, 'stat', 'mana'),
+    finForm: node('必殺の型', '必殺技を撃てる', { finForm: 1 }, 'ult', 'fin'),
+    itemUse: node('道具の心得', 'アイテムを使える', { itemUse: 1 }, 'item', 'explore'),
+    mapReading: node('地図の心得', 'ミニマップを見られる', { mapReading: 1 }, 'link', 'explore'),
+    skillMemory: node('技の記憶', '冒険中に新しい技能を選べる', { skillMemory: 1 }, 'skill', 'mind')
+  },
   charm: {
     major: [
       node('拳の開放', '拳を持っていけるようになる（正面の 1 マス。一撃が重い）', { unlockFist: 1 }, 'weapon', 'weapon'),
@@ -65,20 +69,20 @@ export const HERO_WEB = {
   },
   cruel: {
     major: [
-      node('体力の器 I', '最大 HP +30（絶頂で倒れにくくなる）', { maxHp: 3 }, 'stat', 'hp'),
+      node('魔力の器 I', '最大魔力 +15', { maxMana: 3 }, 'stat', 'mana'),
       node('我慢の器 I', '我慢の最大値 +100', { maxMp: 2 }, 'stat', 'mp'),
-      node('体力の器 II', '最大 HP +60 に', { maxHp: 6 }, 'stat', 'hp'),
-      node('折れない心', '最大 HP +100・永続デバフの溜まり方 -8%', { maxHp: 10, heartWard: 1 }, 'passive', 'hp')
+      node('魔力の器 II', '最大魔力 +30 に', { maxMana: 6 }, 'stat', 'mana'),
+      node('折れない心', '最大魔力 +50・永続デバフの溜まり方 -8%', { maxMana: 10, heartWard: 1 }, 'passive', 'mana')
     ],
     minor: [
-      node('深呼吸', 'スキル「深呼吸」を覚える（ターンを使わずに我慢が戻る。香りの中・拘束中は逆効果）・我慢の最大値 +150 に', { maxMp: 3, deepBreath: 1 }, 'passive', 'mp'),
+      node('深呼吸', 'スキル「深呼吸」を覚える（魔力を使ってターンを進めずに我慢を戻す。香りの中・拘束中は逆効果）', { deepBreath: 1 }, 'passive', 'mp'),
       node('我慢の器 II', '我慢の最大値 +300 に', { maxMp: 6 }, 'stat', 'mp'),
       node('経験の心得', '敵を倒したときの経験値 +24%', { expBonus: 3 }, 'stat', 'exp'),
       node('満ちる器', '我慢の最大値 +500・経験値 +40% に', { maxMp: 10, expBonus: 5 }, 'stat', 'mp')
     ],
     // 守り：心の道は「素の守り・立てなおし」
     guard: [
-      node('守りの心得 I', '防御力 +12（削られる我慢が減る。吸われる経験値は変わらない）', { defUp: 2 }, 'passive', 'def'),
+      node('守りの心得 I', '旅の服の防御力が有効になり、さらに防御力 +12', { defUp: 2 }, 'passive', 'def'),
       node('守りの心得 II', '防御力 +24 に', { defUp: 4 }, 'passive', 'def'),
       node('立てなおし I', '守りくずれが 1 つ戻るまで -1 ターン', { defFirm: 1 }, 'passive', 'def'),
       node('守りの心得 III', '防御力 +36 に', { defUp: 6 }, 'passive', 'def'),
@@ -87,9 +91,9 @@ export const HERO_WEB = {
       node('土壇場の守り', '我慢が最大値の 25% を切っているあいだ、防御力 +40・いつもの防御力 +60 に', { defLast: 1, defUp: 10 }, 'ult', 'def')
     ],
     fin: [
-      node('溜めの呼吸 I', '必殺ゲージが満タンになるまでのターン -10%', { finCharge: 2 }, 'ult', 'fin'),
+      node('溜めの呼吸 I', '武器・スキル命中時の必殺ゲージ +10%', { finCharge: 2 }, 'ult', 'fin'),
       node('振り切る心 I', '満タンの誘いを振り切ったとき、次の必殺の上乗せ +25%', { finResist: 1 }, 'ult', 'fin'),
-      node('溜めの呼吸 II', '必殺ゲージが満タンになるまでのターン -20% に', { finCharge: 4 }, 'ult', 'fin')
+      node('溜めの呼吸 II', '武器・スキル命中時の必殺ゲージ +20% に', { finCharge: 4 }, 'ult', 'fin')
     ]
   },
   // 道具と探索：索敵（ミニマップに敵が映る範囲）・階段の気配・補充の心得（拠点の補充の箱）が柱。行商ちゃん・落とし物などを添える
@@ -102,9 +106,9 @@ export const HERO_WEB = {
     ],
     minor: [
       node('階段の気配 I', '階段の場所が分かるまで 120 ターン（-40）。床に装備が落ちている確率 +36%', { stairSense: 1, pickupLuck: 3 }, 'stat', 'explore'),
-      node('補充の心得 II', '補充の箱で、罠見の水晶 1 も補充できる。行商ちゃんの値段 -15%', { refill: 2, merchantDiscount: 3 }, 'item', 'explore'),
+      node('補充の心得 II', '補充の箱で、夢の地図 1 も補充できる。行商ちゃんの値段 -15%', { refill: 2, merchantDiscount: 3 }, 'item', 'explore'),
       node('階段の気配 II', '階段の場所が分かるまで 80 ターン（-80）。宝箱が置かれている確率 +30%', { stairSense: 2, chestLuck: 3 }, 'stat', 'explore'),
-      node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・水晶 2 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item', 'explore')
+      node('補充の心得 III', '補充の箱で、小瓶 3・雫 2・夢の地図 2 まで。行商ちゃんの値段 -30%', { refill: 3, merchantDiscount: 6 }, 'item', 'explore')
     ],
     // 守り：道具の道は「防具の手入れ」
     guard: [
@@ -141,10 +145,10 @@ export const HERO_WEB = {
     },
     cruel: {
       major: [
-        node('体力の器 III', '最大 HP +130 に', { maxHp: 13 }, 'stat', 'hp'),
-        node('癒しの心得', '自然に戻る HP・我慢 +25%', { regenUp: 1 }, 'passive', 'mp'),
-        node('体力の器 IV', '最大 HP +160 に', { maxHp: 16 }, 'stat', 'hp'),
-        node('揺るがぬ心', '最大 HP +200・永続デバフの溜まり方 -32% に', { maxHp: 20, heartWard: 4 }, 'ult', 'hp')
+        node('魔力の器 III', '最大魔力 +65 に', { maxMana: 13 }, 'stat', 'mana'),
+        node('癒しの心得', '自然に戻る我慢 +25%', { regenUp: 1 }, 'passive', 'mp'),
+        node('魔力の器 IV', '最大魔力 +80 に', { maxMana: 16 }, 'stat', 'mana'),
+        node('揺るがぬ心', '最大魔力 +100・永続デバフの溜まり方 -32% に', { maxMana: 20, heartWard: 4 }, 'ult', 'mana')
       ],
       minor: [
         node('我慢の器 III', '我慢の最大値 +650 に', { maxMp: 13 }, 'stat', 'mp'),
@@ -187,7 +191,7 @@ export const HERO_WEB = {
         node('勇者の覚醒', '攻撃の 15% が会心（ダメージ ×2）になる・必殺の威力 +100% に', { keyBlade: 1, finPower: 10 }, 'ult', 'fin')
       ],
       minor: [
-        node('スキルの目利き', 'スキルを選ぶときの候補 +1（3 つ → 4 つ）', { skillOffer: 1 }, 'passive', 'weapon'),
+        node('スキルの目利き', '撃破やお礼で選べるスキルの候補 +1', { skillOffer: 1 }, 'passive', 'weapon'),
         node('経験の心得 IV', '敵を倒したときの経験値 +72% に', { expBonus: 9 }, 'stat', 'exp'),
         node('宝の目利き', '宝箱のレリックの候補 +1（3 つ → 4 つ）', { relicOffer: 1 }, 'item', 'explore'),
         node('経験の心得 V', '敵を倒したときの経験値 +80% に', { expBonus: 10 }, 'stat', 'exp'),
@@ -197,12 +201,12 @@ export const HERO_WEB = {
     },
     cruel: {
       major: [
-        node('体力の器 V', '最大 HP +230 に', { maxHp: 23 }, 'stat', 'hp'),
+        node('魔力の器 V', '最大魔力 +115 に', { maxMana: 23 }, 'stat', 'mana'),
         node('惑わされぬ心 I', '一時状態（魅了・油断など）のターン -1', { statusWard: 1 }, 'passive', 'mind'),
-        node('体力の器 VI', '最大 HP +260 に', { maxHp: 26 }, 'stat', 'hp'),
-        node('溜めの呼吸 III', '必殺ゲージが満タンになるまでのターン -30% に', { finCharge: 6 }, 'ult', 'fin'),
+        node('魔力の器 VI', '最大魔力 +130 に', { maxMana: 26 }, 'stat', 'mana'),
+        node('溜めの呼吸 III', '武器・スキル命中時の必殺ゲージ +30% に', { finCharge: 6 }, 'ult', 'fin'),
         node('惑わされぬ心 II', '一時状態のターン -2・永続デバフの溜まり方 -48% に', { statusWard: 2, heartWard: 6 }, 'passive', 'mind'),
-        node('鋼の心', '果て終わったあとの余韻 +1 ターン・最大 HP +300 に', { keyHeart: 1, maxHp: 30 }, 'ult', 'hp')
+        node('鋼の心', '果て終わったあとの余韻 +1 ターン・最大魔力 +150 に', { keyHeart: 1, maxMana: 30 }, 'ult', 'mana')
       ],
       minor: [
         node('我慢の器 V', '我慢の最大値 +1050 に', { maxMp: 21 }, 'stat', 'mp'),
@@ -210,17 +214,17 @@ export const HERO_WEB = {
         node('振り切る心 II', '満タンの誘いを振り切ったときの上乗せ +50% に', { finResist: 2 }, 'ult', 'fin'),
         node('弱さの壁 II', '永続デバフの溜まり方 -56% に', { heartWard: 7 }, 'passive', 'mind'),
         node('我慢の器 VII', '我慢の最大値 +1350 に', { maxMp: 27 }, 'stat', 'mp'),
-        node('揺らがぬ器', '我慢の最大値 +1500・自然に戻る HP・我慢 +75% に', { maxMp: 30, regenUp: 3 }, 'passive', 'mp')
+        node('揺らがぬ器', '我慢の最大値 +1500・自然に戻る我慢 +75% に', { maxMp: 30, regenUp: 3 }, 'passive', 'mp')
       ]
     },
     tease: {
       major: [
-        node('癒しの息吹 I', '自然に戻る HP・我慢 +50%', { regenUp: 2 }, 'passive', 'mp'),
+        node('癒しの息吹 I', '自然に戻る我慢 +50%', { regenUp: 2 }, 'passive', 'mp'),
         node('小瓶の心得 I', '気付けの小瓶で戻る我慢 +20%', { vialUp: 2 }, 'item', 'explore'),
-        node('夢の深み I', 'ダンジョンに入るときのレベル +100', { dreamDepth: 2 }, 'stat', 'exp'),
-        node('癒しの息吹 II', '自然に戻る HP・我慢 +100%・小瓶 +40% に', { regenUp: 4, vialUp: 4 }, 'passive', 'mp'),
-        node('夢の深み II', '入るときのレベル +200・冒険の始めから、必殺ゲージが 80% に', { dreamDepth: 4, finStart: 4 }, 'stat', 'fin'),
-        node('旅の極意', '階を降りるたびに、我慢が最大値の 20% 戻る・入るときのレベル +300 に', { keyRoad: 1, dreamDepth: 6 }, 'ult', 'mp')
+        node('夢の深み I', '最大魔力 +10', { dreamDepth: 2 }, 'stat', 'exp'),
+        node('癒しの息吹 II', '自然に戻る我慢 +100%・小瓶 +40% に', { regenUp: 4, vialUp: 4 }, 'passive', 'mp'),
+        node('夢の深み II', '最大魔力 +20・冒険の始めから、必殺ゲージが 80% に', { dreamDepth: 4, finStart: 4 }, 'stat', 'fin'),
+        node('旅の極意', '階を降りるたびに、我慢が最大値の 20% 戻る・最大魔力 +30 に', { keyRoad: 1, dreamDepth: 6 }, 'ult', 'mp')
       ],
       minor: [
         node('金運 III', '拾うお金 +60% に', { goldSense: 5 }, 'stat', 'exp'),
@@ -235,9 +239,9 @@ export const HERO_WEB = {
   // 深層の橋（2026-12-07）：ゾーン z と、その隣（charm → cruel → tease → charm）の深層を結ぶ。どちらの側の深層からでも開ける
   deepBridges: {
     charm: node('抜け出しの間合い', '拘束から抜け出したあと、捕まらないターン +1', { escapeGrace: 1 }, 'ult', 'mind'),
-    cruel: node('階の癒し', '階を降りるたびに、HP が最大値の 20% 戻る', { floorMend: 1 }, 'ult', 'hp'),
+    cruel: node('階の癒し', '階を降りるたびに、我慢が最大値の 20% 戻る', { floorMend: 1 }, 'ult', 'mp'),
     tease: node('静かな足取り', '階に入ってから 3 ターンのあいだ、捕まらない', { quietStep: 1 }, 'ult', 'explore')
   },
-  // 中央（何度でも）
-  center: { name: '勇者の力の解放', desc: 'ダンジョンに入るときのレベル +100（何度でも開ける）', up: 'heroPower', icon: 'core', cat: 'core' }
+  // 中央の紋章は能力の数に含めない
+  center: { name: '勇者の力', desc: '本来のレベルは 9999', icon: 'core', cat: 'core' }
 };

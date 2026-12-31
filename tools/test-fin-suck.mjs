@@ -53,7 +53,7 @@ assert.ok(SE_TABLE.statVacuum && SE_TABLE.statVacuumGulp, 'ちゅうちゅうの
 
 // 吸いつく → 吸うたびに減る → turns 回で離れる。その子が強くなる・濃さが上がる・とどまると堕ち度
 {
-  const t = setup(150);
+  const t = setup(B.heroFinisher.max);
   const e = girl(t, 'kissDevil', 1, 0);
   const ev = listen(t.c, 'finSuck');
   let sting = 0;
@@ -61,7 +61,7 @@ assert.ok(SE_TABLE.statVacuum && SE_TABLE.statVacuumGulp, 'ちゅうちゅうの
   const b0 = e.girlBoost ?? 1;
   assert.equal(withRandom(0, () => t.c.finSuckAct(e)), true, '吸いつく');
   assert.ok(t.c.finSuckState, '吸いついている');
-  assert.ok(t.run.finGauge < 150, '最初のひと吸い');
+  assert.ok(t.run.finGauge < B.heroFinisher.max, '最初のひと吸い');
   assert.equal(sting, 0, '最初のひと吸いでは、堕ち度はつかない');
   const other = girl(t, 'kissBunny', 0, 1);
   assert.equal(withRandom(0, () => t.c.finSuckAct(other)), false, '吸いつくのは、ひとりずつ');
@@ -80,7 +80,7 @@ assert.ok(SE_TABLE.statVacuum && SE_TABLE.statVacuumGulp, 'ちゅうちゅうの
 
 // 離れれば外れる（何も吸われない）
 {
-  const t = setup(150);
+  const t = setup(B.heroFinisher.max);
   const e = girl(t, 'kissDevil', 1, 0);
   withRandom(0, () => t.c.finSuckAct(e));
   const g = t.run.finGauge;
@@ -93,7 +93,7 @@ assert.ok(SE_TABLE.statVacuum && SE_TABLE.statVacuumGulp, 'ちゅうちゅうの
 
 // 階をまたがない
 {
-  const t = setup(150);
+  const t = setup(B.heroFinisher.max);
   const e = girl(t, 'kissDevil', 1, 0);
   withRandom(0, () => t.c.finSuckAct(e));
   t.c.finSuckFloorStart();

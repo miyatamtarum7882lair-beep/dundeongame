@@ -1,4 +1,6 @@
 // File: src/battle/economy.js
+import { heroNodePick } from './spill/common.js';
+import { heroNodeDef } from './heroWeb.js';
 // お金・貢ぎ・装備・アイテム・拠点の強化。
 //   所持金        save.currentRun.gold（ランごと。敗北するとすべて貢がされる）
 //   装備          武器 hero.weaponItem・防具 persistent.equipment.armor・装飾品 currentRun.relics / relicBag（data/equipment.js。どれもその冒険だけ）
@@ -7,12 +9,12 @@
 //   拠点          save.persistent.baseUpgrades[id] = 段階、雪辱ポイントは persistent.rp
 import { ATTRS } from '../data/enemies.js';
 import { CONDITIONS } from '../data/conditioning.js';
-import { ITEMS, BASE_UPGRADES } from '../data/shopCatalog.js';
+import { ITEMS } from '../data/shopCatalog.js';
+import { honeyPlan, openDreamMap } from './items.js';
 import { ARMORS, armorMpRate } from '../data/equipment.js';
 import { fallRpMul } from '../data/fallBlessings.js';
-import { trainMaxMp } from './heroTrain.js';
 import { shiftCorruption } from '../data/corruption.js';
-import { expGainMul, resistBonus, relicEff } from './heroBonus.js';
+import { expGainMul, resistBonus, relicEff, manaCostMul, heroCapacityBonus } from './heroBonus.js';
 import { easePermanentDebuff, listPermanentDebuffs } from './permanentDebuffs.js';
 import { RUN_SKILLS_BY_ID, runSkillCandidates, slotOpenFor, runSkillDesc, skillLevelDiff } from '../data/runSkills.js';
 import { pamperHealMul } from './girls/stage3/pamperOnee.js';
@@ -170,25 +172,16 @@ export class Economy {
     }
   }
 
-  // ---- 雪辱ポイントで得た拠点の強化（永続能力）を吸われる ----
-  // 段が1つ下がり、吸った子が強くなる。魔力の器なら、いまの最大MPもその場で減る
+  // 勇者のウェブは、星から外の輪の順に奪う。
+  // 器を失うと、いまの上限もその場で下がる。
   drainBaseUpgrade(e) {
     const c = this.combat;
     const p = this.p;
     if (!e) return null;
-    const owned = Object.keys(BASE_UPGRADES).filter((id) => (p.baseUpgrades[id] ?? 0) > 0 && !BASE_UPGRADES[id].noDrain);
-    if (!owned.length) return null;
-    const id = owned[Math.floor(Math.random() * owned.length)];
-    const before = p.baseUpgrades[id];
-    p.baseUpgrades[id] = before - 1;
-    if (id === 'heroPower') p.heroPowerDrained = (p.heroPowerDrained ?? 0) + 1;   // 拠点のレベルもどし薬で戻せる
-    if (id === 'maxMp') {
-      const hs = c.hs;
-      hs.maxMp = Math.max(1, hs.maxMp - this.B.baseUpgradeValues.maxMp);
-      hs.mp = Math.min(hs.mp, hs.maxMp);
-      c.lossPopup?.('maxMp', this.B.baseUpgradeValues.maxMp);   // アイコンつき（2026-11-30）
-    }
-    const up = BASE_UPGRADES[id];
+    const id = heroNodePick(p, this.run);
+    if (!id || !c.closeHeroNode(id, { mode: 'absorb', by: e })) return null;
+    const after = id.startsWith('s:') ? this.run.runSkills[id.slice(2)] ?? 0 : 0;
+    const up = heroNodeDef(id);
     const hero = c.exp.hero;
     const hb = c.body(hero);
     const hy = c.head(hero).y;
@@ -204,9 +197,9 @@ export class Economy {
       if (c.exp.units.includes(e)) c.speak(e, pick(UPGRADE_DRAIN_LINES));
       c.gainDrainExperience(e, this.B.rpDrain.expPerLevel, { fromHero: false });
     });
-    c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name, from: before, to: before - 1 });
+    c.emit('log', 'baseUpgradeDrained', { name: e.name, upgrade: up.name });
     c.emit('persist');
-    return { id, name: up.name, before, after: before - 1 };
+    return { id, name: up.name, before: after + 1, after };
   }
 
   // 拘束中のおねだりに、お金を差し出す（貢ぎ）。脱出が進む代わりに、その敵が強くなる
@@ -251,18 +244,31 @@ export class Economy {
   // ---- レリック（2026-11-24。装飾品をまとめた）----
 
   // ---- アイテム ----
+  itemBlocked(id) {
+    const c = this.combat;
+    if (!this.p.baseUpgrades?.itemUse) return '道具の心得を失っている';
+    if (!ITEMS[id] || ITEMS[id].passive || !(this.p.consumables[id] > 0)) return '持っていない';
+    if (c.bound) return '拘束されていて使えない';
+    if (c.defeated || c.climax?.isClimax?.()) return '今は使えない';
+    const sealed = c.heroSealed?.({ items: true });
+    if (sealed) return `${this.run.heroSeal?.label ?? '封印'}で使えない（あと ${sealed} ターン）`;
+    if (id === 'dreamMap' && (!c.exp?.map || c.exp.map.dreamMap)) return 'この階の地図は開いている';
+    if (id === 'levelHoney') {
+      if (this.run.limit) return '限界中は使えない';
+      if (!honeyPlan(c.hs, this.B).gain) return 'レベルは最大';
+    }
+    return '';
+  }
+
   canUseItem(id) {
-    if (!ITEMS[id] || ITEMS[id].passive) return false;
-    if (id === 'trapSight' && !(this.combat.exp?.floorTraps ?? []).some((t) => !t.revealed)) return false;   // 見えていないトラップが無ければ使わない
-    if (this.combat.heroSealed?.({ items: true })) return false;   // お尻の封印（ウェブ「道具も封印」）
-    return (this.p.consumables[id] ?? 0) > 0 && !this.combat.bound && !this.combat.defeated;
+    return !this.itemBlocked(id);
   }
 
   useItem(id) {
+    const why = this.itemBlocked(id);
+    if (why) return { ok: false, message: why };
     const c = this.combat;
     const E = this.B.economy;
-    const sealed = c.heroSealed?.({ items: true });
-    if (!this.canUseItem(id)) return { ok: false, message: c.bound ? '拘束されていて使えない' : sealed ? `${this.run.heroSeal?.label ?? '封印'}で、アイテムが使えない（あと ${sealed} ターン）` : '使えない' };
     this.p.consumables[id] -= 1;
     const hs = c.hs;
     const hb = c.body(c.exp.hero);
@@ -280,11 +286,17 @@ export class Economy {
       const d = shiftCorruption(this.p, -this.B.fallItems.purityPts);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 90, color: '#9fe3ff', width: 6, alpha: 0.9, life: 0.9 });
       message = `冷たい水が、甘い熱を洗い流していく（堕ち度 ${d}）`;
-    } else if (id === 'trapSight') {
-      const n = c.revealFloorTraps();
+    } else if (id === 'levelHoney') {
+      const plan = honeyPlan(hs, this.B);
+      this.run.honeyTaken = true;
+      this.regainLevels(plan.gain);
+      message = plan.text;
+      c.fx({ type: 'damage', x: hb.x, y: hy - 20, text: `Lv +${plan.gain.toLocaleString('ja-JP')}`, style: 'heal' });
+    } else if (id === 'dreamMap') {
+      openDreamMap(c);
       c.fx({ type: 'ring', x: hb.x, y: hb.y - 10, r: 140, color: '#c9f0ff', width: 6, alpha: 0.9, life: 1.1 });
       c.fx({ type: 'wash', color: '#9fe3ff', alpha: 0.18, mode: 'full', life: 0.8, inSec: 0.05 });
-      message = `水晶が光って、この階のトラップが ${n} 個見えた`;
+      message = 'この階の地形・階段・罠が見えるようになった';
     }
     c.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['star', 'heart'], colors: ['#ffffff', '#9fe3ff', '#ffd6ec'], count: 12, speed: [40, 120], size: [4, 7], life: 0.8 });
     c.emit('se', { id: 'itemUse' });
@@ -315,12 +327,24 @@ export class Economy {
   /** 店の「この階」の名前。ボス戦の前のセーフティルームは、階の数に入らないので、手前の階と分ける（2026-12-31。手前の階で買うと、部屋の店が売り切れだった） */
   get shopFloor() { return this.run.haven ? `haven${this.run.haven}` : this.run.floor; }
 
+  // 金の宝箱と行商の購入判定をそろえる。店を開いたあとに蜜を入手した場合も再確認する。
+  itemFull(id) {
+    return id === 'levelHoney' && (this.run.honeyTaken || this.p.consumables[id] >= ITEMS[id].max);
+  }
+
+  receiveItem(id) {
+    if (this.itemFull(id)) return false;
+    if (id === 'levelHoney') this.run.honeyTaken = true;
+    this.p.consumables[id] += 1;
+    return true;
+  }
+
   // ---- 行商ちゃんの品ぞろえ：階ごとに 5 枠（道具 2・回復・永続デバフの解除・スキル）----
   merchantStock() {
     const run = this.run;
     if (run.merchantStock?.floor === this.shopFloor && run.merchantStock?.stage === run.stageId) return run.merchantStock.slots;
     const S = this.B.merchant.stock;
-    const items = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive);
+    const items = Object.keys(ITEMS).filter((id) => !ITEMS[id].passive && !this.itemFull(id));
     const pickItem = (not) => {
       const pool = items.filter((id) => !not.includes(id));
       return pool[Math.floor(Math.random() * pool.length)];
@@ -340,7 +364,7 @@ export class Economy {
       slots.push({ kind: 'item', id: c, base: ITEMS[c].price });
     }
     // スキル：持っている武器のスキルと、ほかのスキル（それぞれの枠が空いているものだけ）
-    const sk = runSkillCandidates(this.run, this.B, this.p).filter((s) => s.active);
+    const sk = this.p.baseUpgrades?.skillMemory ? runSkillCandidates(this.run, this.B, this.p).filter((s) => s.active) : [];
     if (sk.length) {
       const s = sk[Math.floor(Math.random() * sk.length)];
       slots.push({ kind: 'skill', id: s.id, base: S.skill });
@@ -356,22 +380,21 @@ export class Economy {
     const slot = this.merchantStock()[index];
     if (!slot || slot.sold) return { ok: false, message: '売り切れです♡' };
     const c = this.combat;
+    if (slot.kind === 'item' && this.itemFull(slot.id)) return { ok: false, message: '蜜は冒険に 1 個まで' };
+    if (slot.kind === 'skill' && !this.p.baseUpgrades?.skillMemory) return { ok: false, message: '技の記憶を失っている' };
+    if (slot.kind === 'skill' && (this.run.runSkills?.[slot.id] ?? 0) >= RUN_SKILLS_BY_ID[slot.id].max) return { ok: false, message: 'すでに覚えている' };
     if (slot.kind === 'skill' && !slotOpenFor(this.run, this.B, RUN_SKILLS_BY_ID[slot.id])) return { ok: false, message: 'スキルの枠が、もういっぱいみたいですね' };
     const res = this.pay(this.price(slot.base), method);
     if (!res.ok) return res;
     slot.sold = true;
-    if (slot.kind === 'item') this.p.consumables[slot.id] = (this.p.consumables[slot.id] ?? 0) + 1;
+    if (slot.kind === 'item') this.receiveItem(slot.id);
     else if (slot.kind === 'heal') {
       const hs = c.hs;
       hs.mp = hs.maxMp;
-      hs.hp = hs.maxHp;
       this.run.expDensity = 0;
       c.conditions.clearStatuses();
     } else if (slot.kind === 'cure') this.cureDebuff(slot.id);
-    else if (slot.kind === 'skill') {
-      this.run.runSkillOffer = [slot.id];
-      c.chooseRunSkill(slot.id);
-    }
+    else if (slot.kind === 'skill') c.learnRunSkill(slot.id);
     c.emit('persist');
     return res;
   }
@@ -384,13 +407,14 @@ export class Economy {
   /** 品ぞろえの名前と説明 */
   stockInfo(slot) {
     if (slot.kind === 'item') return { name: ITEMS[slot.id].name, desc: ITEMS[slot.id].desc, icon: ITEMS[slot.id].icon ?? '◇' };
-    if (slot.kind === 'heal') return { name: '甘い介抱', desc: 'HP・我慢を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
+    if (slot.kind === 'heal') return { name: '甘い介抱', desc: '我慢を全回復して、経験値の濃さを 0 に。一時的な状態異常も消える', icon: '✚' };
     if (slot.kind === 'cure') return { name: `癖ほどき：${slot.name}`, desc: 'この永続デバフを、1 段浅くする', icon: '❀' };
     const s = RUN_SKILLS_BY_ID[slot.id];
     const n = this.run.runSkills?.[s.id] ?? 0;
     const lvTag = s.max > 1 && n > 0 ? ` Lv${n}→${n + 1}` : '';
-    const diff = n > 0 ? skillLevelDiff(this.B, s.id, n, n + 1).map((d) => `${d.label} ${d.before}→${d.after}`).join('・') : '';
-    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1)}（この冒険だけ）${diff ? `。次のレベル：${diff}` : ''}`, icon: s.icon };
+    const manaMul = manaCostMul(this.combat.save, this.B);
+    const diff = n > 0 ? skillLevelDiff(this.B, s.id, n, n + 1, manaMul).map((d) => `${d.label} ${d.before}→${d.after}`).join('・') : '';
+    return { name: `スキル「${s.name}」${lvTag}`, desc: `${runSkillDesc(s, this.B, n + 1, manaMul)}（この冒険だけ）${diff ? `。次のレベル：${diff}` : ''}`, icon: s.icon };
   }
 
   // ---- 行商ちゃん（味方。お金だけで、値上がりも無い）----
@@ -405,7 +429,7 @@ export class Economy {
   /** いまの所持金で、買える・お願いできるものが、ひとつでもあるか（閉じたときの引き止め。ui/merchantPlea.js） */
   canBuyAny() {
     const r = this.restoreInfo();
-    return this.merchantStock().some((s) => !s.sold && this.price(s.base) <= this.run.gold) || (!r.used && r.n > 0 && r.price <= this.run.gold);
+    return this.merchantStock().some((s) => !s.sold && !(s.kind === 'item' && this.itemFull(s.id)) && this.price(s.base) <= this.run.gold) || (!r.used && r.n > 0 && r.price <= this.run.gold);
   }
 
   pay(gold) {
@@ -434,19 +458,25 @@ export class Economy {
     if (r.n <= 0) return { ok: false, message: '吸われたレベルは無い' };
     const res = this.pay(r.price);
     if (!res.ok) return res;
-    const hs = this.combat.hs;
-    hs.level += r.n;
-    hs.maxMp += r.n * this.B.battle.levelUp.mp;   // 最大MPも、呼び戻したレベルの分だけ戻る
-    hs.exp = 0;
+    this.regainLevels(r.n);
     this.run.merchantRestoreFloor = `${this.run.stageId}:${this.shopFloor}`;
-    this.combat.emit('log', 'merchantRestore', { levels: r.n, level: hs.level });
+    this.combat.emit('log', 'merchantRestore', { levels: r.n, level: this.combat.hs.level });
     this.combat.emit('persist');
     return { ...res, levels: r.n };
   }
 
+  // 店と蜜で共通。吸収で減った最大我慢も元に戻し、いまの我慢と魔力はそのまま。
+  regainLevels(n) {
+    const hero = this.combat.hs;
+    hero.level += n;
+    hero.maxMp += n * this.B.battle.levelUp.mp;
+    hero.exp = 0;
+  }
+
   buyItem(id, method) {
+    if (this.itemFull(id)) return { ok: false, message: '蜜は冒険に 1 個まで' };
     const res = this.pay(this.price(ITEMS[id].price), method);
-    if (res.ok) this.p.consumables[id] = (this.p.consumables[id] ?? 0) + 1;
+    if (res.ok) this.receiveItem(id);
     return res;
   }
 
@@ -461,25 +491,30 @@ export class Economy {
     this.applyBaseStats();
   }
 
-  /**
-   * 拠点の強化（魔力の器・体力の器）を、主人公の最大MP・最大HPに反映する。何度呼んでも二重には増えない
-   * （hero.upMp・upHp に、反映済みの量を覚えておく）
-   */
-  applyBaseStats() {
+  /** 器を奪われたときと、拾い戻したときは、上限だけを動かす。 */
+  syncCapacity(keys, delay = 0.25) {
+    if (!keys.some((k) => k === 'maxMp' || k === 'maxMana' || k === 'dreamDepth')) return;
+    const hero = this.run.hero;
+    const { maxMp, maxMana } = hero;
+    this.applyBaseStats({ refill: false });
+    for (const [kind, loss] of [['maxMp', maxMp - hero.maxMp], ['maxMana', maxMana - hero.maxMana]]) {
+      if (loss > 0) this.combat.lossPopup?.(kind, loss, { delay });
+    }
+  }
+
+  /** 反映済みの量との差だけを加える。再開時に消費した魔力まで戻さない。 */
+  applyBaseStats({ refill = true } = {}) {
     const hero = this.run.hero;
     if (!hero) return;
-    const u = this.p.baseUpgrades ?? {};
-    const V = this.B.baseUpgradeValues;
-    const mp = V.maxMp * (u.maxMp ?? 0) + trainMaxMp(this.p, this.B);   // 鍛錬の柱（2026-11-29）
-    const hp = V.maxHp * (u.maxHp ?? 0);
+    const { mp, mana } = heroCapacityBonus(this.p, this.B);
     const dMp = mp - (hero.upMp ?? 0);
-    const dHp = hp - (hero.upHp ?? 0);
+    const dMana = mana - (hero.upMana ?? 0);
     hero.maxMp = Math.max(1, hero.maxMp + dMp);
-    hero.maxHp = Math.max(1, hero.maxHp + dHp);
-    hero.mp = Math.min(hero.maxMp, hero.mp + Math.max(0, dMp));
-    hero.hp = Math.min(hero.maxHp, hero.hp + Math.max(0, dHp));
+    hero.maxMana = Math.max(1, hero.maxMana + dMana);
+    hero.mp = Math.min(hero.maxMp, hero.mp + (refill ? Math.max(0, dMp) : 0));
+    hero.mana = Math.min(hero.maxMana, hero.mana + (refill ? Math.max(0, dMana) : 0));
     hero.upMp = mp;
-    hero.upHp = hp;
+    hero.upMana = mana;
   }
 
   rpForDefeat(floor, climaxes) {

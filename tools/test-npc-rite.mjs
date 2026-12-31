@@ -3,7 +3,7 @@
 //   地図の印・あなたの番の帯の中身・叩いて止める・捧げられたときの損・飢えた祭壇に近づいた主人公が捧げられる
 import assert from 'node:assert/strict';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { ADVENTURERS_BY_ID } from '../src/data/adventurers.js';
 import { weakPct } from '../src/battle/weakness.js';
@@ -11,7 +11,7 @@ import { weakPct } from '../src/battle/weakness.js';
 const R = B.npcRite;
 
 function setup() {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'district';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);

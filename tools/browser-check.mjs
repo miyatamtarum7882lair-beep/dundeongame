@@ -157,7 +157,7 @@ async function checkGame() {
       if (!e) return false;
       e.setDir(h.tx - e.tx, h.ty - e.ty);
       ex.refresh?.();
-      c.hs.mp = c.hs.maxMp; c.hs.hp = c.hs.maxHp;
+      c.hs.mp = c.hs.maxMp; c.hs.mana = c.hs.maxMana;
       return true;`);
     if (!ok) { note('確認スクリプト', `${id} を出せる場所が無い`); continue; }
     await sleep(600);

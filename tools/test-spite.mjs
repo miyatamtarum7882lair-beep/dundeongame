@@ -74,15 +74,15 @@ const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 {
   const t = setup();
   t.c.harvestLow = () => true;
-  t.c.p.rp = 50;
-  t.c.harvestInspect = () => [{ kind: 'rp', attr: null, have: t.c.p.rp, size: 1 }];
+  t.c.hs.mana = 50;
+  t.c.harvestInspect = () => [{ kind: 'mana', attr: null, have: t.c.hs.mana, size: 1 }];
   const e = t.exp.spawnEnemy('nekoMaid', t.hero.tx + 1, t.hero.ty, 30);
   t.c.spiteTurn();
-  assert.equal(t.run.spiteLast?.kind, 'rp', '最後のひとつを狙う');
+  assert.equal(t.run.spiteLast?.kind, 'mana', '最後のひとつを狙う');
   assert.ok(t.fx.some((f) => f.type === 'callout' && /最後に残った/.test(f.text)));
-  assert.deepEqual(t.c.harvestPick(e), { kind: 'rp', attr: null }, 'どの子も、それを狙う');
+  assert.deepEqual(t.c.harvestPick(e), { kind: 'mana', attr: null }, 'どの子も、それを狙う');
   t.c.spiteAfterSkill({ e, def: SKILL_DEFS.nekoLick, attr: 'hand', skillId: 'nekoLick' });
-  assert.ok(t.c.p.rp < 50, '技が当たるたびに取られる');
+  assert.ok(t.c.hs.mana < 50, '技が当たるたびに取られる');
 }
 // ---- 14 空っぽ ----
 {

@@ -58,7 +58,7 @@ export const FIN = {
   fire: (f) => `${f.kind}「${f.name}」！`,
   cancel: '溜めが、ほどけた',
   blockedBound: '今は溜められない',
-  wait: (n) => `必殺ゲージが、まだ溜まっていない（あと ${n} ターン）`,
+  wait: (n) => `必殺ゲージは満タンまであと ${n}`,
   ready: (f) => `必殺ゲージ満タン！　${f.kind}「${f.name}」${keyNote('finisher')}`,
   readyLog: (f) => `必殺ゲージが満タンになった。${keyName('finisher') ? `${keyName('finisher')} キー` : '左上のゲージ'}で${f.kind}「${f.name}」を放てる`,
   noFoe: '溜めても、撃つ相手がいない',

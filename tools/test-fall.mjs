@@ -8,7 +8,7 @@ import { collectDebuffs } from '../src/ui/debuffPanel.js';
 
 function setup({ arena = true } = {}) {
   const save = createDefaultSave();
-  Object.assign(save.currentRun.hero, { level: 1000, hpLevel: 1000, mp: 800, maxMp: 800, hp: 100, maxHp: 100 });
+  Object.assign(save.currentRun.hero, { level: 1000, mp: 800, maxMp: 800 });
   const exp = new Exploration(B, save);
   exp.arena = arena ? { enemies: [] } : null;
   exp.startFloor(1);
@@ -31,13 +31,16 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   const hs = t.c.hs;
   resetFall(t.save.persistent);
   const losses = [];
+  // ここでは堕ち度の差だけを見る。個別の技による追加の吸収は別に確かめる。
+  t.c.climaxDrainHit = () => {};
   for (let k = 0; k < 5; k++) {
-    const hp0 = hs.hp;
+    hs.mana = hs.maxMana;
+    const mana0 = hs.mana;
     t.c.climax.reset();
     t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
     hs.mp = 0;
     assert.ok(t.c.climax.tryStart({ bound: true, mp: 0 }), `${k + 1} 回目の絶頂`);
-    losses.push(hp0 - hs.hp);
+    losses.push(mana0 - hs.mana);
     assert.equal(fallLevelOf(t.save.persistent), k, '絶頂では、上がらない');
     const need = CORRUPTION.pts[k + 1] - CORRUPTION.pts[k];
     t.save.persistent.runFallPts = CORRUPTION.pts[k];
@@ -49,23 +52,8 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
     assert.ok(!t.c.defeated, 'まだ倒れない');
     t.c.bound = null;
   }
-  for (let k = 1; k < losses.length; k++) assert.ok(losses[k] >= losses[k - 1], `HP の減りは段ごとに増える（${losses.join(',')}）`);
-  assert.ok(hs.hp > 0);
-  t.c.climax.reset();
-  t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  hs.mp = 0;
-  t.c.climax.tryStart({ bound: true, mp: 0 });
-  // HP 1 で絶頂したら、0 になって負ける（HP 1 のまま残らない）
-  t.c.climax.reset();
-  t.c.defeated = null;
-  if (!t.c.bound) t.c.startBound(e, 'levelDrainKiss', true, { answer: 'resist', drainMul: 1 });
-  hs.hp = 1;
-  hs.mp = 0;
-  t.c.climax.tryStart({ bound: true, mp: 0 });
-  assert.equal(hs.hp, 0, 'HP 1 で絶頂すると 0');
-  assert.ok(t.c.defeated, 'HP が尽きたら敗北');
-  t.c.defeated = null;
-  hs.hp = hs.maxHp;
+  assert.deepEqual(losses, Array(5).fill(Math.round(hs.maxMana * B.mana.climaxRate)), '堕ち度で魔力の減りは変わらない');
+  assert.equal(hs.mana, hs.maxMana - losses[0]);
   // あきらめて身を任せたときの絶頂だけは、ちょうど HP 0
   t.c.climax.reset();
   t.c.bound = null;
@@ -73,7 +61,9 @@ const finish = (c) => { for (let i = 0; i < 400 && c.director.busy(); i++) c.dir
   t.c.bound.giveUp = true;
   hs.mp = 0;
   t.c.climax.tryStart({ bound: true, mp: 0 });
-  assert.equal(hs.hp, 0, 'あきらめたときの絶頂で、ちょうど HP 0');
+  assert.ok(!t.c.defeated, 'あきらめても最後の拍までは待つ');
+  t.c.climax.finish();
+  assert.ok(t.c.defeated && hs.level === 1 && hs.exp === 0);
 }
 {
   // 堕ち度が深いほど、吸われる経験値も上限も大きい

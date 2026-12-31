@@ -147,11 +147,10 @@ for (const id of WITH_BOSS) {
 {
   const { exp, c, run, save } = world('meadow', 3);
   exp.startFloor(4);
-  Object.assign(run.hero, { mp: 5, hp: Math.ceil(run.hero.maxHp * 0.3) });
+  run.hero.mp = 5;
   assert.ok(c.enterLimit());
-  run.hero.hp = Math.ceil(run.hero.maxHp * 0.3);
   exp.goFloor(5);
-  assert.ok(!run.limit && run.hero.mp === run.hero.maxMp && run.hero.hp === run.hero.maxHp, `着いた：HP ${run.hero.hp}/${run.hero.maxHp}・我慢 ${run.hero.mp}/${run.hero.maxMp}・限界 ${Boolean(run.limit)}`);
+  assert.ok(!run.limit && run.hero.mp === run.hero.maxMp, '着いたら限界が解け、我慢が満タンになる');
   // ここで、我慢をほどかれた（エロ味方の誘い）：そのまま、ボスの階へ
   assert.ok(c.enterLimit());
   standOn(exp, HAVEN_GATE.x, HAVEN_GATE.y);
@@ -285,9 +284,11 @@ for (const id of WITH_BOSS) {
   const p = save.persistent;
   const real = JSON.stringify(p);
   const shut = createDefaultSave();
+  shut.persistent.baseUpgrades = {};
   const closed = WEAPON_IDS.find((id) => !weaponUnlocked(shut.persistent, id));
   assert.ok(closed, '開放がいる武器がある');
   const w = inHaven('meadow', 15);
+  w.c.p.baseUpgrades = {};
   assert.equal(w.c.havenTakeWeapon(closed), null);
   w.run.havenWeapon = { type: closed, name: '拾った物' };
   assert.equal(w.c.havenTakeWeapon(closed), '拾った物');

@@ -1,5 +1,6 @@
 // File: src/dungeon/explore/runEnd.js
 // Exploration のメソッド（2026-12-27。dungeon/exploration.js から分けた）：拾いもの・換金と、冒険の終わり（降りる・撤退・敗北・クリア）
+import { earnRp } from '../../battle/rewardPoints.js';
 import { hasBlessing, fallRpMul } from '../../data/fallBlessings.js';
 import { pickTreat } from '../../battle/girls/stage4/domainGirls.js';
 import { pickCatYarn, pickBrattyBait } from '../../battle/girls/stage4/brattyMaid.js';
@@ -11,7 +12,7 @@ import { RARE_SKILLS } from '../../data/rareSkills.js';
 import { noteHeroReturnLevel, resetRun } from '../../core/storage.js';
 import { corruptionState, decayCorruption, CORRUPTION } from '../../data/corruption.js';
 import { onDungeonClear } from '../../battle/learning.js';
-import { FINAL_STAGE_ID } from '../../data/stages.js';
+import { FINAL_STAGE_ID, finalGate } from '../../data/stages.js';
 
 /** 拾いもの・換金と、冒険の終わり（降りる・撤退・敗北・クリア） */
 export const runEndMethods = {
@@ -84,20 +85,20 @@ export const runEndMethods = {
     const run = this.save.currentRun;
     const gold = Math.max(0, Math.floor(run.gold ?? 0));
     const rp = Math.floor((gold / this.B.pickups.goldPerRp) * heroRpMul(this.save.persistent, this.B));   // 雪辱の心得
-    if (rp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rp;
+    earnRp(this.save, rp);
     run.gold = 0;
     if (gold > 0) this.emit('goldCashOut', { gold, rp, reason });
     // レリック（2026-11-24）：持っていた分を、雪辱ポイントに換えて 0 に
     const n = (run.relics ?? []).length;
     const rrp = Math.floor(relicRpValue(run, this.B) * heroRpMul(this.save.persistent, this.B));
-    if (rrp > 0) this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rrp;
+    earnRp(this.save, rrp);
     run.relics = [];
     if (n > 0) this.emit('relicCashOut', { count: n, rp: rrp, reason });
     // レアスキル：持っていたら、ポイントに（消すのは resetRun）
     const rid = rareEquipped(this.save.persistent);
     const rarp = rid ? this.B.rareSkills.rpOnReturn : 0;
     if (rarp > 0) {
-      this.save.persistent.rp = (this.save.persistent.rp ?? 0) + rarp;
+      earnRp(this.save, rarp);
       this.emit('relicCashOut', { count: 1, rp: rarp, reason, rare: RARE_SKILLS[rid]?.name });
     }
     return rp + rrp + rarp;
@@ -113,15 +114,14 @@ export const runEndMethods = {
     // 吸い尽くされたあと、真っ暗になってから回想へ（暗転が無いとき＝テストでは、すぐ）
     const fadeThen = (fn) => (this.defeatFade ? this.defeatFade(fn) : fn());
     this.combat.defeatHarvest(() => fadeThen(() => {
-      this.combat.finalizeDefeat();
+      this.combat.finalizeDefeat(this.arena ? null : () => this.cashOutGold('defeat'));
       this.defeatSeq = false;
       if (this.arena) {
         this.emit('arenaExit', { reason: 'defeat' });
         return;
       }
       this.fallDecay('base');   // 拠点に戻った：堕ち度が少し醒める
-      this.cashOutGold('defeat');
-      this.emit('dreamCaptured', { stageId: this.save.currentRun.stageId });   // 夢魔の夢に囚われた（夢の中で一生を……）
+      this.emit('dreamCaptured', { stageId: this.save.currentRun.stageId });
       this.settleRunParty();   // 2026-12-11：冒険の記録を消す前に、仲間・エロ味方の行方を決める（前は消したあとで、さらわれた子が拠点に戻っていた）
       noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：吸われたレベルのまま、拠点へ（僧侶ちゃんに戻してもらう）
       resetRun(this.save);
@@ -219,7 +219,6 @@ export const runEndMethods = {
     const summary = {
       stageId: sid, level: hs?.level ?? 1, startLevel: hs?.startLevel ?? null, peakLevel: rs.peakLevel ?? hs?.level ?? 1,
       climaxes: rs.climaxes ?? 0, expLost: rs.expLost ?? 0, floors: this.dcfg.floorsPerDungeon, gold: Math.max(0, Math.floor(this.save.currentRun.gold ?? 0)),
-      rp: Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B))
     };
     p.stageClears ??= {};
     p.stageClears[sid] = (p.stageClears[sid] ?? 0) + 1;
@@ -227,12 +226,15 @@ export const runEndMethods = {
     onDungeonClear(p, this.B);
     p.clearCount += 1;
     p.runCount += 1;
-    p.rp = (p.rp ?? 0) + Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B));
+    earnRp(this.save, Math.round(this.B.baseCamp.rpOnClear * fallRpMul(p, this.B)));
     this.cashOutGold('clear');
-    // 最後のステージを抜けた：勇者は目を覚ます（2026-12-01：夢魔の寝室を消して、大娼館が最後に）
+    summary.rp = this.save.currentRun.earnedRp ?? 0;
     if (sid === FINAL_STAGE_ID) {
-      p.awakenings = (p.awakenings ?? 0) + 1;
-      this.emit('awaken', { count: p.awakenings });
+      const awake = finalGate(p).by === 'clear';
+      const key = awake ? 'awakenings' : 'dreamLoops';
+      p[key] = (p[key] ?? 0) + 1;
+      summary.ending = awake ? '勇者は、目を覚ました' : '城を抜けた。外は、まだ夢の中だった';
+      this.emit(awake ? 'awaken' : 'dreamGoesOn', { count: p[key], text: summary.ending });
     }
     summary.first = (p.stageClears[sid] ?? 0) === 1;
     noteHeroReturnLevel(this.save, this.B);   // 2026-12-11：吸われたレベルのまま、拠点へ

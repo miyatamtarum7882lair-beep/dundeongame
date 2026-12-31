@@ -30,6 +30,7 @@ export function createWatch() {
 
   function start({ exp, combat, save, run }) {
     runNo = run;
+    let lastRp = save.persistent.rp ?? 0;
     let lastTurn = -1; let stillSec = 0; let sec = 0; let nextSave = 0; let climaxSec = 0; let choiceSec = 0; let bindSec = 0;
     const deadFor = new Map();
     return {
@@ -37,11 +38,13 @@ export function createWatch() {
         sec += dt;
         const h = exp.hero; const hs = combat.hs; const cr = save.currentRun;
         const at = `[${runNo} 回目・${cr.stageId} ${cr.floor} 階・${sec.toFixed(1)} 秒・${exp.turnCount} ターン]`;
-        // ---- 主人公の数 ----
-        for (const k of ['hp', 'mp', 'maxHp', 'maxMp', 'level', 'exp']) if (hs[k] != null && !fin(hs[k])) report(`主人公の ${k} が数でない`, String(hs[k]), at);
-        if (hs.hp > hs.maxHp + 1e-6) report('HP が最大を超えた', `${hs.hp}/${hs.maxHp}`, at);
-        if (hs.hp < 0) report('HP がマイナス', `${hs.hp}`, at);
+        const rp = save.persistent.rp ?? 0;
+        if (!fin(rp) || rp < lastRp) report('冒険中に雪辱ポイントが減った', `${lastRp} → ${rp}`, at);
+        lastRp = rp;
+        for (const k of ['mp', 'maxMp', 'mana', 'maxMana', 'level', 'exp']) if (hs[k] != null && !fin(hs[k])) report(`主人公の ${k} が数でない`, String(hs[k]), at);
+        if (!fin(hs.mana) || !(hs.maxMana > 0)) report('魔力の値が不正', `${hs.mana}/${hs.maxMana}`, at);
         if (hs.mp > hs.maxMp + 1e-6) report('我慢が最大を超えた', `${hs.mp}/${hs.maxMp}`, at);
+        if (hs.mana < 0 || hs.mana > hs.maxMana) report('魔力が範囲外', `${hs.mana}/${hs.maxMana}`, at);
         if (hs.mp < 0) report('我慢がマイナス', `${hs.mp}`, at);
         if ((hs.exp ?? 0) < 0) report('経験値がマイナス', `${hs.exp}`, at);
         if ((hs.level ?? 1) < 1) report('レベルが 1 より下', `${hs.level}`, at);

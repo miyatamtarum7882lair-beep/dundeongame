@@ -2,6 +2,13 @@
 // balance.js の一部（2026-12-04 に分けた）：お金・貢ぎ・装備・アイテム、そのほかのしくみ。すべての暫定値は B に集まる（data/balance.js が組み立てて凍らせる）
 
 export const ECONOMY = {
+  finalGate: { defeats: 10 },
+  restart: {
+    points: { clear: 20, defeat: 10, met: 2, castle: 100 },
+    cost: { first: 10, step: 5 },
+    // mp は我慢。どれもウェブの外で効く、1 段ごとの上積み。
+    bonus: { maxMp: 10, maxMana: 10, manaRegen: 1, attack: 1, defense: 1 }
+  },
   // ---- お金・貢ぎ・装備・アイテム ----
   economy: {
     killGold: { base: 0, perLevel: 0 },     // 敵を倒しても、お金は落とさない（床に落ちているのを拾う）
@@ -22,7 +29,9 @@ export const ECONOMY = {
       thiefTribute: { gold: 0.08, item: 0.5 }      // シーフちゃん：手ずから貢がせ（拘束中、自分の手で差し出させる）
     },
     gearWearPerPulse: 1,         // 拘束の吸収1回ごとに、その部位の装備が溶かされる量
-    manaVialRate: 0.4,
+    manaVialRate: 0.4,   // 旧名の manaVial が戻すのは我慢（mp）。魔力ではない
+    dreamMapPrice: 70,
+    levelHoney: { price: 180, share: 0.3, max: 1 },
   },
   // 背後からの攻撃：避けにくく、強く、体勢を崩される。演出も大きい
   backAttack: {
@@ -133,11 +142,10 @@ export const ECONOMY = {
     // 必殺技を自分から食らうと、最後の一撃で何かを吸い取られて、その子の力になる（どれか1つ・ときどき2つ）
     steal: {
       extraChance: 0.35,    // もう1つ吸い取られる確率
-      rpRate: 0.25,         // 雪辱ポイント：持っている分のこれだけ（最低 rpMin）
-      rpMin: 1,
+      manaRate: 0.25, manaMin: 1,
       resist: 10,           // 耐性：その子の部位の耐性がこれだけ下がる（永続）。吸った子の永続能力が1段上がる
       levels: 50,           // レベル：これだけ下がる。吸った子は、その経験値を自分のものにする
-      weights: { rp: 1, upgrade: 1, resist: 1.2, levels: 1.2 }
+      weights: { mana: 1, upgrade: 1, resist: 1.2, levels: 1.2 }
     },
     backMul: 2.5,           // お願いされて自分から背中を向けたときの、その技の威力（背後からの強さに上乗せ）
     backCondGain: 1.5       // その子の蓄積デバフ
@@ -267,14 +275,11 @@ export const ECONOMY = {
   fall: {
     // 堕ち度（data/corruption.js）：ダンジョンに入るたびに 0、自分から負けに向かうたびに点がたまって上がる（上限 5。2026-12-06：絶頂では上がらない）。段ごとに：
     //   drainPerLevel：吸われる経験値 +（我慢のほうは、防御力が下がる：balance.defense.fallPer） / capPerLevel：一度に吸われる上限（段数）+
-    //   climaxHp：絶頂で減る HP（最大HP比。堕ち度 0〜5）。HP が 0 になったら敗北
     drainPerLevel: 0.3,
     capPerLevel: 0.4,
     selfPts: 2,             // 2026-12-06：自分から負けに向かったときの堕ち度の点（fallSting の k × これ。境は data/corruption.js の CORRUPTION.pts）
-    climaxHp: [0.08, 0.11, 0.14, 0.17, 0.2, 0.23],   // 8% から 3% ずつ増える（堕ち度 5 は 23%）
     rpPerLevel: 0.15,       // 雪辱ポイント：段階ごとに +15%（堕落で +75%）
     breathMpRate: 0.05,     // 甘い呼吸：誘いに乗ると、最大MPのこれだけ戻る
-    meltHpMul: 0.85,        // とろけ肌：絶頂で減る HP
     joyGoldPerExp: 0.08,    // 溺れる悦び：吸われた経験値 1 あたりの所持金
     joyMaxPerHit: 3,        // 2026-11-27：1 回の吸われで戻る所持金の上限（高いレベルでは、1 回で数万 G になっていた）
     joyMaxPerFloor: 40,     // 1 階で戻る所持金の上限
@@ -401,7 +406,7 @@ export const ECONOMY = {
   defeatMarks: { eraseCost: 150 },
   rpDrain: {
     climaxChance: 0.35,     // 絶頂の始まりに、拘束している子に吸われる確率
-    defeatCount: 2,         // HP が 0 になって吸い尽くされるとき、吸われる段数
+    defeatCount: 2,         // 吸い尽くされるとき、吸われる段数
     expPerLevel: 80         // 吸った子が得る経験値（1段ごと）
   },
   // チャームポイントに触れる：見つめ続けると一枚絵が浮かび、チャームポイントをクリックすると触れてしまう（gaze.js / charmTouchView.js）

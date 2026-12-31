@@ -35,7 +35,7 @@ const SNAP = `${'const g = window.__game; const ex = g.exploration; const c = g.
   };
   walk(g.save.currentRun, 'run', 0);
   walk(g.save.persistent, 'per', 0);
-  out['@mp'] = c.hs.mp; out['@hp'] = c.hs.hp; out['@density'] = c.expDensity();
+  out['@mp'] = c.hs.mp; out['@mana'] = c.hs.mana; out['@density'] = c.expDensity();
   const h = g.save.currentRun.hero; const L = h.level ?? 1;
   out['@expTotal'] = 45 * (L - 1) + 20 * (L - 1) * (L - 2) + (h.exp ?? 0);   // 1 レベルに 45＋40×(Lv−1)
   out['@turn'] = ex.turnCount; out['@climax'] = c.climax.isClimax() ? 1 : 0; out['@bound'] = c.bound ? 1 : 0;

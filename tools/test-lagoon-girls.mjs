@@ -3,8 +3,9 @@
 //   登録・技の表・台詞・借りている絵。看板の攻めは、どれも「1 ターン前に光る・1 歩でよけられる（または叩けば止まる）・終わると何も残らない」。
 //   それぞれの性質（ワゴン・くぐる・寝ぼけ・粉・宝石・紅の跡・採寸・おめかし・塗りたての爪・出航・薔薇・リボン・通せんぼ・飛びつき・手まねき）
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { B } from '../src/data/balance.js';
-import { createDefaultSave } from '../src/data/saveSchema.js';
+import { createBasicHeroSave } from './hero-baseline.mjs';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { DECO, TILE } from '../src/dungeon/tiles.js';
 import { chebyshev } from '../src/dungeon/gridMath.js';
@@ -27,7 +28,7 @@ const K = (id) => LAGOON_GIRL_CFG[id].kit;
 
 /** 平らな広い所（柱・段・橋・置き物なし） */
 function setup({ w = 41 } = {}) {
-  const save = createDefaultSave();
+  const save = createBasicHeroSave();
   save.currentRun.stageId = 'dungeon';
   Object.assign(save.currentRun.hero, { level: 3000, hpLevel: 3000, mp: 100000, maxMp: 100000 });
   const exp = new Exploration(B, save);
@@ -71,7 +72,9 @@ const at = (list, x, y) => list.some((q) => q.x === x && q.y === y);
     assert.ok(st?.kind === 'strike' && st.pattern === 'kit' && st.delay === 1 && st.hint, `${sig}：1 ターン前に光る床の予告`);
     assert.ok(GIRL_KITS[id] === LAGOON_KITS[id] && LAGOON_KITS[id].id === id, `${id}：しくみ`);
     for (const k of ['skillHit', 'choice', 'killed', 'weights', 'strikeTiles']) assert.equal(typeof LAGOON_KITS[id][k], 'function', `${id}：${k}`);
-    assert.ok(GIRL_LOOKS[LAGOON_ART[id]] && GIRL_LOOKS[id], `${id}：絵ができるまで借りる絵`);
+    // 絵：2 つの髪型とも、自分の絵が、全部の動きぶんある（2026-12-31 に、借りるのをやめた）
+    assert.ok(!LAGOON_ART[id] && GIRL_LOOKS[id].styles.length === 2, `${id}：自分の絵`);
+    for (const { id: h } of GIRL_LOOKS[id].styles) { const { tags } = JSON.parse(fs.readFileSync(new URL(`../public/assets/sprites/${id}.${h}.json`, import.meta.url), 'utf8')); for (const t of ['idle', 'walk_down', 'walk_up', 'walk_side', 'walk_diag_down', 'walk_diag_up', 'attack_down', 'attack_side', 'attack_up', 'bind_down', 'bind_side', 'bind_up', 'charm', 'beg', 'hit', 'down', 'skill_tell', 'skill_signature']) assert.ok(tags[t], `${id}.${h}：${t} の絵`); }
     assert.ok(ENEMY_STYLES[STYLE_OF[id]], `${id}：戦い方`);
     assert.ok(girlDomainOf(id)?.name, `${id}：蜜室`);
     // 台詞：呼ぶ台詞が、ぜんぶある・同じ言葉を 2 回使わない・長すぎない

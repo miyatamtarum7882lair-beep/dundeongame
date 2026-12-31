@@ -1,6 +1,5 @@
 // File: src/battle/combatBind.js
 // Combat のメソッド群：拘束の開始・陣形・脱出・拘束中に触れる。combat.js から Combat.prototype へ取り込む。
-import { trainEscapeMul } from './heroTrain.js';
 import { ATTRS } from '../data/enemies.js';
 import { DEFEAT_SKILLS } from '../data/defeatSkills.js';
 import { SKILL_DEFS } from '../data/skills.js';
@@ -9,9 +8,7 @@ import { recordSkillSeen } from './learning.js';
 import { getSoftness, bindersSoftness } from './softness.js';
 import { calcRequiredClicks } from './escape.js';
 import { enemyExpNeeded, enemyLevelUp } from './enemyStats.js';
-import { expNeeded } from './damage.js';
 import { BURST_MOCK } from '../data/burstMock.js';
-import { loseHeroExp } from './expDrain.js';
 import { SKILL_STAGES } from '../data/skillStages.js';
 import { speechFor, sceneLineFor } from '../data/enemyDialogue.js';
 import { CONDITIONS, STATUSES } from '../data/conditioning.js';
@@ -332,7 +329,7 @@ export const bindMethods = {
     const raw = this.buffs.mult('escapeNeed') * condMul;
     const damp = this.B.escape.debuffDamp ?? 1;
     const mul = Math.min(this.B.escape.maxMul ?? 1.5, raw > 1 ? 1 + (raw - 1) * damp : raw);   // 2026-11-24：増えても +50% まで
-    return Math.max(1, Math.round(base * mul * this.domainHold(binders) * trainEscapeMul(this.p, this.B)) + (this.lewdEscapeAdd?.() ?? 0));   // 鍛錬：振りほどく力（2026-12-12）   // エロ味方：ほぐれ（2026-12-10）
+    return Math.max(1, Math.round(base * mul * this.domainHold(binders)) + (this.lewdEscapeAdd?.() ?? 0));   // エロ味方：ほぐれ（2026-12-10）
   },
 
   struggle() {
@@ -571,17 +568,14 @@ export const bindMethods = {
 
   /** 敵が得た量にそろえるため、主人公の経験値をさらに n 減らす（レベルも下がる） */
   loseMatchedExp(n, enemy) {
-    const { B, hs } = this;
-    const res = loseHeroExp(hs, Math.round(n), { needFn: (lv) => expNeeded(lv, B), levelUp: B.battle.levelUp, minLevel: B.bound.expDrainMinLevel, keepHp: true });
+    const hs = this.hs;
+    const res = this.takeHeroExp(n);
     if (!(res.lost > 0)) return;
     const rs = this.runStats();
     rs.expLost += res.lost;
     if (this.harvest) { this.harvest.expLost += res.lost; this.harvest.levelsLost += res.levelsLost; }
     this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet: true, attr: null });
-    if (hs.level <= 1 && hs.exp <= 0 && !this.defeated) {
-      this.exhausted = true;
-      if (enemy) this.exhaustDefeat(enemy);
-    }
+    this.resolveExhaustion(enemy);
   },
 
   /** 吸って育った子の頭の上の、小さな札「▲ ウェブ 18→23/55」（まとめて出す。combatGrowth の札より小さく。2026-12-25：前は「Lv ▲」） */
@@ -607,7 +601,7 @@ export const bindMethods = {
   gainDrainExperience(enemy, amount, { shared = false, npc = false, shown = null, fromHero = true } = {}) {
     if (fromHero && !npc && !shared) enemy = this.academyHarvester?.(enemy) ?? enemy;   // あいた南京錠：絶頂の収穫は、ぜんぶ鍵の彼女へ（2026-12-18。combatAcademy.js）
     if (amount > 0 && fromHero && !npc) this.bodyOnDrain?.(enemy);   // 大きな胸・お尻が育つ（2026-12-01。combatBigBody.js）
-    if (this.exhausted && !this.defeated && enemy && !npc) this.exhaustDefeat(enemy);
+    if (fromHero && !npc && !shared) this.resolveExhaustion(enemy);
     if (!(amount > 0)) return;
     if (!shared) this.fireDrainDebuffs(enemy);   // 吸われた瞬間：その子の永続デバフが光る
     // この拘束で、それぞれの子が吸い取った量（おかわりの誘いで見せびらかす）

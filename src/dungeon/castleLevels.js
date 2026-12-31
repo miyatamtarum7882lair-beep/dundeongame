@@ -410,6 +410,7 @@ export const castleLevelMethods = {
   castleSwitch(target, arrive, { how = 'climb', carry = [] } = {}) {
     this.combat.girlDomainDrop?.();   // 女の子の蜜室は、階をまたがない（2026-12-30）
     const run = this.save.currentRun;
+    if (how === 'climb') this.combat.offerFloorSkill(target);
     this.castleCache ??= {};
     this.castleCache[run.floor] = this.castleSnapshot();
     const snap = this.castleCache[target] ?? null;

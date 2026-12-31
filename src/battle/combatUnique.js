@@ -1,5 +1,6 @@
 // File: src/battle/combatUnique.js
 // Combat のメソッド群：ユニーク（特別な敵。docs/girls/unique.md）。数値は balance.js の unique
+import { earnRp } from './rewardPoints.js';
 //   出やすさ（data/stages.js）・HP（exploration.spawnEnemy）・吸う量（enemyMemory.drainMulFor）・系統への伝わり（combatTree.webSpread）は、それぞれの場所で
 //   ここ：階に入ったときの知らせと、倒したときの雪辱ポイント
 
@@ -24,7 +25,7 @@ export const uniqueMethods = {
     if (!enemy?.unique || this.exp?.arena || this.save.sandboxBackup) return;
     const n = this.B.unique?.rp ?? 0;
     if (!(n > 0)) return;
-    this.p.rp = (this.p.rp ?? 0) + n;
+    earnRp(this.save, n);
     this.emit('log', 'uniqueDown', { name: enemy.name, rp: n });
     this.emit('persist');
   }

@@ -52,7 +52,7 @@ export function createEdges({ B, combat, clock, boundCharm, isTitle }) {
   }
 
   // 自分から押し付けている間：画面のふちが、鼓動に合わせてピンクに脈打つ（離れられなくなると濃く）
-  // 限界（2026-12-01。combatLimit.js）：画面のふちが、鼓動に合わせて桃色に脈打つ。上のまんなかに「限界」の札と、絶頂ゲージの残り
+  // 限界（2026-12-01。combatLimit.js）：画面のふちが、鼓動に合わせて桃色に脈打つ。上の札には行動の制約だけを出す。限界ゲージの数値は左下の管に集める
   function drawLimitFrame(g) {
     if (isTitle() || !combat.limitOn?.()) return;
     const { logicalWidth: lw, logicalHeight: lh } = B.render;
@@ -69,24 +69,19 @@ export function createEdges({ B, combat, clock, boundCharm, isTitle }) {
     g.strokeStyle = `rgba(255, 79, 163, ${0.45 + 0.4 * beat})`;
     g.lineWidth = 4 + 3 * beat;
     g.strokeRect(2, 2, lw - 4, lh - 4);
-    // 上の札
-    const hs = combat.hs;
-    const pct = Math.max(0, Math.round((hs.mp / Math.max(1, hs.maxMp)) * 100));
-    const s = 1 + 0.05 * beat;
-    g.translate(lw / 2, 34);
-    g.scale(s, s);
-    g.font = `bold 24px ${B.ui.fontFamily}`;
+    // ポーズと、階段に立ったときのボタンの右側に出す。文字と枠の位置は鼓動で変えない。
+    g.translate(lw / 2 + 146, 34);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    const main = '♡ 限界 ♡';
-    const sub = combat.bound ? `絶頂ゲージ ${pct}%　もがけない` : `絶頂ゲージ ${pct}%　歩くと 2 ターン`;
+    const main = '限界';
+    const sub = combat.bound ? 'もがけない' : '歩くと 2 ターン';
     g.font = `bold 13px ${B.ui.fontFamily}`;
-    const w = Math.max(170, g.measureText(sub).width + 36);
+    const w = Math.max(116, g.measureText(sub).width + 28);
     g.fillStyle = 'rgba(40, 0, 22, 0.82)';
     g.strokeStyle = '#ff4fa3';
     g.lineWidth = 2;
     g.shadowColor = '#ff2d86';
-    g.shadowBlur = 12 + 10 * beat;
+    g.shadowBlur = 10;
     g.beginPath();
     g.roundRect(-w / 2, -24, w, 50, 14);
     g.fill();

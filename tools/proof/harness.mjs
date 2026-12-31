@@ -106,7 +106,7 @@ async function connect(session, { vitePort, cdpPort, width, height, realTime, ch
       for (let i = 0; i < n; i++) { await run(`await window.__vt.step(${frame}, ${frame}); return 1;`); await idle(); }
     };
     await stepRaw(0.5);
-    await run(`for (const b of document.querySelectorAll('button')) if (b.textContent.includes('冒険を始める')) b.click(); return true;`);
+    await run(`for (const b of document.querySelectorAll('button')) if (b.textContent.match(/冒険を始める|続きから/)) b.click(); return true;`);
     await stepRaw(1.5);   // 題名から拠点へ
     let t = 0;
     const shots = [];
@@ -140,6 +140,8 @@ async function connect(session, { vitePort, cdpPort, width, height, realTime, ch
       // 階の絵が読みこまれるまで：はじめの数コマで、絵を頼ませて、本物の時間で待つ。それから、決まった長さだけ進める
       await p.step(0.25);
       await sleep(1500);
+      // 入口の技能選択で時刻が止まるため、冒険中の場面では先頭を選ぶ。
+      if (await run(`${G} return g.clock.reasons.has('runSkill');`)) await p.key('1', 'Digit1', 49);
       await p.step(warmSec - 0.25);
       await sleep(300);
       await run(`window.__vt.seed(${seed}); return 1;`);

@@ -6,15 +6,11 @@ import { pick } from '../../core/util.js';
 import { expNeeded } from '../damage.js';
 import { evOutsider, evStepTo } from '../girls/girlEvent.js';
 import { chebyshev } from '../../dungeon/gridMath.js';
+import { regainHeroNode } from '../heroWeb.js';
 import { RUN_SKILLS_BY_ID } from '../../data/runSkills.js';
-import { heroNodeDef } from '../heroWeb.js';
-import { RARE_SKILLS } from '../../data/rareSkills.js';
 
 const STAT_LINES = {
-  rp: ['悔しい？ ……その悔しさも、わたしがもらっちゃった♡', '見返してやるって気持ち、こぼれてたよ。拾っといたね', 'やり返す力、ぜんぶ飲んじゃった……次は、どうするの？'],
-  mpMax: ['あなたの我慢、ひとくちもらっちゃった♡ ……もう、こらえきれないね', 'こらえる力、ちょっと減っちゃったね。前より早く負けちゃうよ？', '鍛えてきた我慢、こんなにおいしいんだ……ごちそうさま'],
   resist: ['耐える力も、もらっちゃった♡ ……もう、逃げられないね', '耐性、拾っちゃった。これからは、ぜんぶまともに効くよ', 'がんばって身につけたのに……わたしのになっちゃった'],
-  guard: ['ここ、もう守れないね♡ ……弱いところ、ぜんぶ覚えちゃった', '守りが、ひとつ消えたね。そこ、次から狙うから', 'ここ、ずっと隠してたんだ……もう丸見えだよ']
 };
 
 function scalePts(pts, mul) {
@@ -62,6 +58,11 @@ export const spillPickMethods = {
     const i = list.indexOf(s);
     if (i < 0) return;
     list.splice(i, 1);
+    if (!hero && s.kind === 'mana') {
+      // 敵が拾うと消えるだけ。口移しや成長、ほかの拾得効果も起こさない。
+      this.exp.refresh?.();
+      return;
+    }
     // 口移し（2026-11-29）：拾った子が、隣の子へ渡す。渡された子が ×mouthPass.mul で育つ
     let passMul = 1;
     if (!hero) {
@@ -84,12 +85,13 @@ export const spillPickMethods = {
     const at = this.spot(s.x, s.y);
     const to = this.body(u);
     if (hero) {
-      this.spillReturn(s);
+      const regained = this.spillReturn(s);
+      const manaText = s.kind === 'mana' ? (regained ? `魔力 +${regained}` : '魔力は満タン') : null;
       if (s.potion) this.aphroGain(1);   // 媚薬入り：経験値は戻るが、媚薬が溜まる（ウィッチサキュバス）
       this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'star'], colors: [L.color, '#ffffff'], count: 12, size: [3, 7], life: 0.4, glow: true });
-      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: s.kind === 'exp' ? '拾い戻した' : ALL_STAT_KINDS.includes(s.kind) ? `${s.name.replace(' -', ' +')}（拾い戻した）` : `「${s.name}」を拾い戻した`, color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
+      this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: manaText ?? (s.kind === 'exp' ? '拾い戻した' : ALL_STAT_KINDS.includes(s.kind) ? `${s.name.replace(' -', ' +')}（拾い戻した）` : `「${s.name}」を拾い戻した`), color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
       this.emit('se', { id: 'spillRegain', params: { kind: s.kind } });
-      this.emit('log', 'girlNote', { text: s.kind === 'exp' ? `こぼれ経験値を拾い戻した（EXP +${s.exp}）` : `こぼれた「${s.name}」を拾い戻した` });
+      this.emit('log', 'girlNote', { text: manaText ?? (s.kind === 'exp' ? `こぼれ経験値を拾い戻した（EXP +${s.exp}）` : `こぼれた「${s.name}」を拾い戻した`) });
       this.exp.refresh?.();
       return;
     }
@@ -124,7 +126,7 @@ export const spillPickMethods = {
       this.emit('persist');
     } else if (s.kind === 'rare') {
       this.ledgerItem?.(u, `「${s.name}」`);
-      this.spillForget(s);   // 拾われた：もう戻らない（ウェブで開き直す）
+      this.spillForget(s);   // 拾われた：ウェブは拠点で戻せる
       this.heroWebLoss([`r:${s.id}`], null, 'taken', u);
       this.spillRareTaken(u, s);
       this.girlSocketTake(u, s);   // 奪った力の枠に宿る（2026-11-29）
@@ -137,7 +139,7 @@ export const spillPickMethods = {
       this.treeGain(u, scalePts(C.pick.webPoints, mul), u);
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: `「${s.name}」を拾われた……`, color: L.color, size: 20, life: 2.2, wobble: 0.08 });
       this.fx({ type: 'wash', color: L.color, alpha: 0.22, mode: 'edge', life: 1.0, inSec: 0.05 });
-      this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${s.kind === 'skill' ? 'スキル' : 'ノード'}「${s.name}」を拾った（もう戻らない。${u.name}のウェブが大きく進む）` });
+      this.emit('log', 'girlNote', { text: `${u.name}が、こぼれた${s.kind === 'skill' ? 'スキル' : 'ノード'}「${s.name}」を拾った（${u.name}のウェブが大きく進む）` });
     }
     this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'heart', 'star'], colors: [L.color, '#ffffff', th.main], count: 12, size: [3, 8], life: 0.45, glow: true });
     this.emit('se', { id: 'spillPick', tx: u.tx, ty: u.ty, params: { kind: s.kind } });
@@ -150,45 +152,48 @@ export const spillPickMethods = {
 
   /** 主人公のもとへ戻す（拾い戻した） */
   spillReturn(s) {
+    if (s.kind === 'mana') {
+      const gained = this.restoreMana(s.amt);
+      this.emit('persist');
+      return gained;
+    }
     if (s.kind === 'exp') { this.heroRegainExp(s.exp); return; }
     this.spillForget(s);
     if (ALL_STAT_KINDS.includes(s.kind)) { this.spillStatGive(s.kind, s.attr, s.amt); this.emit('persist'); return; }
     if (s.kind === 'skill') this.restoreSpilledSkill(s.id);
     else if (s.kind === 'rare') this.restoreSpilledRare(s.id, s.equipped);
     else this.restoreSpilledNode(s.prev);
+    const id = s.kind === 'rare' ? 'r:' + s.id : s.kind === 'skill' ? 's:' + s.id : s.id;
+    this.emit('heroWebRegain', { ids: s.prev?.ids ?? [id] });
+    this.emit('persist');
   },
 
-  /** 戻す予定の一覧から外す */
+  /** 階をまたいで清算するのは数値のかけらだけ。ウェブの復元に必要な情報は床の印に持たせる。 */
   spillForget(s) {
-    const L = s.kind === 'skill' ? this.save.currentRun.spillPending ?? [] : s.kind === 'node' ? this.p.spillNodePending ?? [] : s.kind === 'rare' ? this.p.spillRarePending ?? [] : ALL_STAT_KINDS.includes(s.kind) ? this.p.spillStatPending ?? [] : [];
+    if (!ALL_STAT_KINDS.includes(s.kind)) return;
+    const L = this.p.spillStatPending ?? [];
     const k = L.findIndex((x) => x.id === s.id);
     if (k >= 0) L.splice(k, 1);
   },
 
-  /** こぼれたレアスキルが戻る（拾い戻した・階を移った）。持っていたものなら、持ち直す */
+  /** こぼれたレアスキルが戻る（自分で拾い戻した）。持っていたものなら、持ち直す */
   restoreSpilledRare(id, equipped = false) {
-    const p = this.p;
-    p.rareSkills ??= {};
-    p.rareSkills[id] = true;
-    if (equipped && !p.rareEquip) p.rareEquip = id;
+    regainHeroNode(this.p, { id: 'r:' + id, equipped });
   },
 
   restoreSpilledSkill(id) {
     const run = this.save.currentRun;
     run.runSkills ??= {};
-    run.runSkills[id] = (run.runSkills[id] ?? 0) + 1;
+    const s = RUN_SKILLS_BY_ID[id];
+    run.runSkills[id] = Math.min(s.max, (run.runSkills[id] ?? 0) + 1);
+    if (!s.active) return;
     run.skillSlots ??= [];
     if (!run.skillSlots.includes(id)) run.skillSlots.push(id);
   },
 
   restoreSpilledNode(prev) {
-    const p = this.p;
-    for (const [up, lv] of Object.entries(prev ?? {})) {
-      const cur = p.baseUpgrades[up] ?? 0;
-      if (lv <= cur) continue;
-      p.baseUpgrades[up] = lv;
-      if (up === 'maxMp') this.hs.maxMp += (lv - cur) * this.B.baseUpgradeValues.maxMp;
-    }
+    if (prev?.skill) { this.restoreSpilledSkill(prev.skill); return; }
+    if (regainHeroNode(this.p, prev)) this.eco.syncCapacity(prev.keys ?? []);
   },
 
   /**
@@ -230,17 +235,16 @@ export const spillPickMethods = {
     this.emit('log', 'girlNote', { text: '媚薬が抜けた（我慢の最大値が戻った）' });
   },
 
-  /** 経験値が戻る（レベルも上がる。上がっても HP は回復しない） */
+  /** 経験値が戻る（レベルも上がる。我慢の最大値だけが増える） */
   heroRegainExp(amount) {
     const { B, hs } = this;
     hs.exp += Math.max(0, Math.round(amount));
     while (hs.level < B.battle.heroLevelMax && hs.exp >= expNeeded(hs.level, B)) {
       hs.exp -= expNeeded(hs.level, B);
       hs.level += 1;
-      hs.hpLevel = Math.max(hs.hpLevel ?? hs.level - 1, hs.level - 1);
-      if (hs.level > hs.hpLevel) { hs.maxHp += B.battle.levelUp.hp; hs.hpLevel = hs.level; }
       hs.maxMp += B.battle.levelUp.mp;
     }
+    if (hs.level >= B.battle.heroLevelMax) hs.exp = 0;
     this.emit('persist');
   },
 
@@ -316,24 +320,18 @@ export const spillPickMethods = {
     return this.spillSeek(e, dist);
   },
 
-  /** 階を移る（floorStart）：拾われなかったスキル・ノードは戻り、こぼれ経験値は消える */
+  /** 拾わずに階を移った能力は、そのまま失う。 */
   spillFloorStart() {
     const left = (this.exp.spills ?? []).filter((s) => s.kind === 'exp').length;
     this.exp.spills = [];
     const run = this.save.currentRun;
     const p = this.p;
     const names = [];
-    for (const x of run.spillPending ?? []) { this.restoreSpilledSkill(x.id); names.push(RUN_SKILLS_BY_ID[x.id]?.name ?? x.id); }
-    run.spillPending = [];
-    for (const x of p.spillNodePending ?? []) { this.restoreSpilledNode(x.prev); names.push(heroNodeDef(x.id)?.name ?? x.id); }
-    p.spillNodePending = [];
-    for (const x of p.spillRarePending ?? []) { this.restoreSpilledRare(x.id, x.equipped); names.push(RARE_SKILLS[x.id]?.name ?? x.id); }
-    p.spillRarePending = [];
+    // 階を移ってもウェブや星は戻らない。床のない能力は拠点で戻せると示す。
+    for (const x of Object.values(p.heroWebLost ?? {})) if (x.mode === 'spill') x.mode = 'missing';
+    delete run.spillPending;   // v19 以前の控えに残っていることがある
     for (const x of p.spillStatPending ?? []) { this.spillStatGive(x.kind, x.attr, x.amt); names.push(this.spillStatName(x.kind, x.attr, x.amt).replace(' -', ' ')); }
     p.spillStatPending = [];
-    // 前の作りの残り（拠点の強化の段がひとつ）
-    for (const id of p.spillWebPending ?? []) p.baseUpgrades[id] = (p.baseUpgrades[id] ?? 0) + 1;
-    p.spillWebPending = [];
     if (names.length) this.emit('log', 'girlNote', { text: `拾われなかったものが、戻ってきた（${names.join('・')}）` });
     if (left) this.emit('log', 'girlNote', { text: `こぼれ経験値 ${left} つは、拾われないまま消えた` });
   }
