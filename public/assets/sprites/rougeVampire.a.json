@@ -1,0 +1,126 @@
+{
+  "frameW": 174,
+  "frameH": 192,
+  "scale": 2,
+  "frameCount": 46,
+  "tags": {
+    "idle": {
+      "from": 0,
+      "to": 1,
+      "fps": 2,
+      "loop": true
+    },
+    "walk_down": {
+      "from": 2,
+      "to": 5,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_up": {
+      "from": 6,
+      "to": 9,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_side": {
+      "from": 10,
+      "to": 13,
+      "fps": 6,
+      "loop": true
+    },
+    "hit": {
+      "from": 14,
+      "to": 14,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_down": {
+      "from": 15,
+      "to": 16,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_side": {
+      "from": 17,
+      "to": 18,
+      "fps": 8,
+      "loop": false
+    },
+    "attack_up": {
+      "from": 19,
+      "to": 20,
+      "fps": 8,
+      "loop": false
+    },
+    "charm": {
+      "from": 21,
+      "to": 24,
+      "fps": 6,
+      "loop": true
+    },
+    "beg": {
+      "from": 25,
+      "to": 25,
+      "fps": 6,
+      "loop": false
+    },
+    "down": {
+      "from": 26,
+      "to": 26,
+      "fps": 6,
+      "loop": false
+    },
+    "skill_tell": {
+      "from": 27,
+      "to": 29,
+      "fps": 4,
+      "loop": false
+    },
+    "skill_signature": {
+      "from": 30,
+      "to": 31,
+      "fps": 6,
+      "loop": false
+    },
+    "bind_side": {
+      "from": 32,
+      "to": 33,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_down": {
+      "from": 34,
+      "to": 35,
+      "fps": 3,
+      "loop": true
+    },
+    "bind_up": {
+      "from": 36,
+      "to": 37,
+      "fps": 3,
+      "loop": true
+    },
+    "walk_diag_down": {
+      "from": 38,
+      "to": 41,
+      "fps": 6,
+      "loop": true
+    },
+    "walk_diag_up": {
+      "from": 42,
+      "to": 45,
+      "fps": 6,
+      "loop": true
+    }
+  },
+  "face": [252,205,198],
+  "walkDx": {"11":3,"13":23,"39":6,"41":16,"43":-12,"45":15},
+  "eyes": {
+    "0": [[71,35,83,43],[90,35,102,41]],
+    "1": [[71,35,83,43],[90,35,102,41]],
+    "10": [[90,30,100,35]],
+    "32": [[86,32,97,36]],
+    "34": [[72,31,83,40],[90,30,101,40]],
+    "38": [[79,33,91,38]]
+  }
+}

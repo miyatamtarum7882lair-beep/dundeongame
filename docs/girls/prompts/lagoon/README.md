@@ -2,7 +2,7 @@
 
 `node tools/sprite-prompts.mjs` で作り直せる（手で直さない）。もとは `src/data/lagoonGirlDesigns.js`。
 
-どの子も、はじめて描く。ゲームでは、絵が届くまで、ほかの子の絵を借りて出る。
+**15 人とも、絵が届いて、ゲームに入っている**（2026-12-31）。このページは、描き直しと、しぐさの絵（③）を足すときに使う。
 
 ## 15 人に共通
 
@@ -40,7 +40,7 @@
 | 12 | 花束のバニー | 灰色がかった桃色と茶色 | かすみ草 | 両手 | 恥ずかしがり | [立ち姿](../idle-pose/wrapBunny.md) | [12 種類](wrapBunny.md) | [斜め](../walk8/wrapBunny.md) |
 | 13 | 欄干のギャル | 珊瑚色と黒 | ハイビスカス | 右 | 自信家 | [立ち姿](../idle-pose/railingGal.md) | [12 種類](railingGal.md) | [斜め](../walk8/railingGal.md) |
 | 14 | 花冠の狼 | 焦げ茶とクリーム色 | 月見草 | 左 | 人懐っこい | [立ち姿](../idle-pose/flowerWolf.md) | [12 種類](flowerWolf.md) | [斜め](../walk8/flowerWolf.md) |
-| 15 | 月傘のサキュバス | 夜の青紫と白い毛皮 | 月下美人 | 右 | 大人の余裕 | [立ち姿](../idle-pose/parasolSuccubus.md) | [12 種類](parasolSuccubus.md) | [斜め](../walk8/parasolSuccubus.md) |
+| 15 | 月傘のサキュバス | 夜の青紫と黒 | 月下美人 | 左 | 大人の余裕 | [立ち姿](../idle-pose/parasolSuccubus.md) | [12 種類](parasolSuccubus.md) | [斜め](../walk8/parasolSuccubus.md) |
 
 ## 渡す文（はじめの 1 人）
 

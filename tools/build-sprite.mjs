@@ -430,7 +430,8 @@ function splitStrip(raw, count, label, keep = false) {
   const frames = keep && raw.width === SOURCE_FRAME.w * count ? Array.from({ length: count }, (_, i) => [i * SOURCE_FRAME.w, (i + 1) * SOURCE_FRAME.w - 1]) : splitRanges(raw, count, label);   // 残すときは、決まりの幅で分ける（離れた物を、コマと数えまちがえない）
   return frames.map(([a, b]) => {
     if (!keep) removeStrays(raw, a, b);
-    return cropBox(raw, a, b);
+    const one = cropBox(raw, a, b); if (one && keep) one.keep = true;
+    return one;
   });
 }
 
@@ -536,7 +537,9 @@ function cropToBody(frame, scale) {
 async function scaleFrame(raw, scale, sy = 1, mid = null) {
   const source = raw.clean ? { ...raw, buf: raw.clean } : raw;   // 描くときは、ふちのマゼンタを抜いた色で（2026-12-24）
   // 元絵の余白や足元の偏りで64×96から切れないよう、必要なコマだけ縮める。
-  const frame = cropToBody(source, scale);
+  // keep のコマ（横へのばした足など。2026-12-31）：足もとで合わせてコマに収まるなら、体のまわりだけに切らない
+  const f0 = raw.keep ? anchorX(mid, source.buf, source.width, source.height) : 0, k0 = scale * SX;
+  const frame = raw.keep && (f0 + 1) * k0 <= FEET_TARGET && (source.width - f0) * k0 <= FEET_TARGET ? source : cropToBody(source, scale);
   let size = scale;
   for (let attempt = 0; attempt < 12; attempt++) {
     const w = Math.max(1, Math.round(frame.width * size * SX));   // SX：縦長すぎる子を、横に広げる（2026-12-18）

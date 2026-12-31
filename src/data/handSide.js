@@ -15,8 +15,10 @@ export const DRAWN_HAND = Object.fromEntries(Object.entries({
     hipSwayDancer brushSensei cleavageWitch kissmarkCheer lickClerk candyBunny fanserviceIdol stockingHonor thighSensei heartbeatLibrarian
     kneadKickSwimmer stringSensei flickRunner liftGal padlockMaid
     tongueFiend goldEmpress moonWolf
+    shoeCat powderImp rougeVampire windupLady roseWitch flowerWolf parasolSuccubus
     mage maidAlly gyaruAlly`,
-  right: 'sexyBunny thighClampAdventurer gyousyoumaid'
+  right: `sexyBunny thighClampAdventurer gyousyoumaid
+    sweetsBunny jewelSeer tapeCat nailArtist railingGal`
 }).flatMap(([hand, ids]) => ids.split(/\s+/).map((id) => [id, hand])));
 
 /** 左右反転して見せる子。ステージごとに、左と右が同じくらいになるように選んだ（tools/test-hand-side.mjs が見張る）。双子・寝室の姉妹は、片方だけ反転して、向かい合わせに */
@@ -28,6 +30,7 @@ export const MIRRORED = new Set([
   'violetHorn', 'crestGal', 'seniorWitch', 'copyImp',        // 淫魔城
   'fallenPaladin', 'nurseImp',                               // 東洋の町
   'cleavageWitch', 'lickClerk', 'fanserviceIdol', 'stringSensei', 'kneadKickSwimmer', 'flickRunner', 'padlockMaid',   // サキュバス学園
+  'flowerWolf',                                              // 花ひらく水の都
   'goldEmpress',                                             // 召喚だけの子
   'maidAlly'                                                 // 仲間
 ]);

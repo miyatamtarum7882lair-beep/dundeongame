@@ -278,11 +278,11 @@ export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle 
     g.drawImage(image, sx, 0, frameW, frameH, x0, top, W, H);
   }
   if (alive?.lids) for (const l of alive.lids) {
-    if (!side) { g.drawImage(l.image, x0 + l.x / s, top + l.y / s, l.w / s, l.h / s); continue; }
+    if (!side) { g.drawImage(l.image, l.sx, l.sy, l.w, l.h, x0 + l.x / s, top + l.y / s, l.w / s, l.h / s); continue; }
     const xa = along(side, l.y), slope = (along(side, l.y + l.h) - xa) / l.h, Y = top + l.y / s;   // まぶたも、顔といっしょに
     g.save();
     g.transform(1, 0, slope, 1, xa / s - slope * Y, 0);
-    g.drawImage(l.image, x0 + l.x / s, Y, l.w / s, l.h / s);
+    g.drawImage(l.image, l.sx, l.sy, l.w, l.h, x0 + l.x / s, Y, l.w / s, l.h / s);
     g.restore();
   }
   g.restore();

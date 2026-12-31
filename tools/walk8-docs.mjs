@@ -18,6 +18,7 @@ import { allCharacterIds, sheetsOf } from './sprite-missing.mjs';
 import { sizeLines } from '../src/data/faceSize.js';
 import { legLines } from '../src/data/legSize.js';
 import { lashLines } from '../src/data/portraitLooks.js';
+import { OUTFIT2, style2What } from '../src/data/secondOutfits.js';
 import { GROUP_TITLE, HEIGHT_RULE, backIdle, hairLines, needsRedraw, noArt, redrawBuild, redrawDir, spriteEntry, spriteStyle2Prompt } from './sprite-prompts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -231,11 +232,11 @@ export async function writeDocs(id = 'hero') {
         : `2. 2-pose.png（リポジトリの ${REL}/${rel}）：向きと足の出し方の見本（主人公）。左から、立ち姿・右足が前・左足が前。体の向きと手足の動きだけを、これに合わせる`, '```', '']));
   }
   if (two && redraw) {
-    L.push('## 2 つ目の髪型', '', `1 つ目の髪型の絵が 2 枚ともできてから頼む。できた絵（1-base.png）と、[立ち姿の依頼文](../idle-pose/${id}.md) の 4 番で作った、2 つ目の髪型の立ち絵（2-hair.png）を見せて、**髪だけ**描き変えてもらう（斜め前と斜め後ろで、1 回ずつ。文は同じ）。`, '',
+    L.push('## 2 つ目の髪型', '', `1 つ目の髪型の絵が 2 枚ともできてから頼む。できた絵（1-base.png）と、[立ち姿の依頼文](../idle-pose/${id}.md) の 4 番で作った、2 つ目の髪型の立ち絵（2-hair.png）${OUTFIT2[id] ? 'と向きちがいの立ち姿（3-dirs.png）' : ''}を見せて、**${style2What(id)}**${OUTFIT2[id] ? 'を' : ''}描き変えてもらう（斜め前と斜め後ろで、1 回ずつ。文は同じ）。`, '',
       `保存先：${mids.map((mid) => `\`${dirOf(two)}/${mid}.png\``).join(' と ')}`, '',
-      '```', spriteStyle2Prompt(id), '', '■ 添付する画像（この順に、2 枚とも添付してください）',
+      '```', spriteStyle2Prompt(id), '', `■ 添付する画像（この順に、${OUTFIT2[id] ? 3 : 2} 枚とも添付してください）`,
       `1. 1-base.png：1 つ目の髪型でできた、同じ向きの絵（${mids.map((mid) => `${dirOf(one)}/${mid}.png`).join(' または ')}）`,
-      `2. 2-hair.png：2 つ目の髪型の、描き直した立ち絵（${dirOf(two)}/idle.png）`, '```', '');
+      `2. 2-hair.png：2 つ目の髪型の、描き直した立ち絵（${dirOf(two)}/idle.png）`, ...(OUTFIT2[id] ? [`3. 3-dirs.png：着がえたあとの、向きちがいの立ち姿（${dirOf(two)}/stand_dirs.png）`] : []), '```', '');
   } else if (two) {
     L.push('## 2 つ目の髪型', '', '1 つ目の髪型の絵が 2 枚ともできてから頼む。**できた絵（1-base.png）** と、下の見本（2-hair.png）を見せて、**髪だけ**描き変えてもらう（斜め前と斜め後ろで、1 回ずつ。文は同じ）。', '',
       `保存先：${mids.map((mid) => `\`work/${two.dir}/${mid}.png\``).join(' と ')}`, '',

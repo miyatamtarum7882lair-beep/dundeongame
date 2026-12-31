@@ -17,9 +17,9 @@ export const VIEW = {
     // キャラの形の型紙（2026-12-23。ui/spriteClear.js）：床の印・演出を、主人公・女の子・仲間・冒険者の体の形で抜く。
     //   floor：床のもの（予告のマスなど）を抜く強さ（1 で、足の下に見える）／fx：体にかかる演出（フラッシュバックの光とハートも）／tint：画面の色付け・集中線／vision：こすり合わせの丸い絵／keep：フラッシュバックで景色がぼけるあいだ、キャラをくっきり描き直す濃さ／halo：形を太らせる px（体のまわりに、細いすきま）
     charMask: { enabled: true, floor: 1, fx: 0.82, tint: 0.65, vision: 0.7, keep: 0.9, halo: 1.5 },
-    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkEvery 次のまばたきまでの秒［最短, 最長］・blinkSec 閉じる／閉じている／開く秒・blinkTwice 続けて 2 回する割合
+    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkEvery 次のまばたきまでの秒［最短, 最長］・blinkSec まぶたの段ごとの秒（閉じる half → low → 閉じている shut・長めの shutLong → 開く rise → riseHalf → 開ききった勢い wide。閉じるのは速く、開くのは 2 倍ゆっくり。2026-12-31、利用者の参考の動画から）・blinkTwice 続けて 2 回する割合・blinkLong 長めに閉じる割合
     //   swayPx 長い髪の先の揺れ幅（シートの画素。［風の無い所, 強い所］）・swaySec 1 周りの秒（同じ順）。風は data/atmosphere.js の wind
-    spriteLife: { enabled: true, blinkEvery: [2, 6.5], blinkSec: [0.05, 0.09, 0.06], blinkTwice: 0.2, swayPx: [2, 4.5], swaySec: [4, 2.6] },
+    spriteLife: { enabled: true, blinkEvery: [2, 6.5], blinkSec: { half: 0.04, low: 0.04, shut: 0.08, shutLong: 0.4, rise: 0.06, riseHalf: 0.07, wide: 0.09 }, blinkTwice: 0.2, blinkLong: 0.18, swayPx: [2, 4.5], swaySec: [4, 2.6] },
     // 立ち方の動き（2026-12-26。ui/standMove.js・data/standPoses.js）：enabled false で止まる（足の置き方の絵は、そのまま）・easeSec 立ち止まってから、ふつうの大きさになるまでの秒
     standMove: { enabled: true, easeSec: 0.9 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）

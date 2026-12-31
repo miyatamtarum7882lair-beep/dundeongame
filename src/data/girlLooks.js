@@ -194,7 +194,7 @@ for (const id of Object.keys(ACADEMY_ENEMY)) {
   GIRL_NAMES[id] = d.name;
 }
 
-// 花ひらく水の都の子 15 人（2026-12-30。docs/girls/prompts/lagoon/<ID>.md）。絵が届くまで、いまの子の絵を借りる（LAGOON_ART）
+// 花ひらく水の都の子 15 人（2026-12-30。docs/girls/prompts/lagoon/<ID>.md）。15 人とも、自分の絵がある（2026-12-31）
 for (const [id, d] of Object.entries(LAGOON_DESIGNS)) {
   GIRL_LOOKS[id] = LAGOON_ART[id] ? { art: LAGOON_ART[id] } : { styles: ['a', 'b'].map((k) => ({ id: k, label: d.hair[k].label })) };
   GIRL_NAMES[id] = d.name;

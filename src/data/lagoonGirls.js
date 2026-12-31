@@ -379,12 +379,5 @@ export const LAGOON_GIRL_CFG = {
   parasolSuccubus: { body: { bust: true, hip: true, bounce: 'back' }, kit: { calmMul: 1.25, fastSteps: 2, beckonR: 3, askPull: 1 } }
 };
 
-/**
- * この 15 人の絵ができるまで借りる、いまの子の絵（data/girlLooks.js。{ 子のID: 絵のID }）。
- *   絵ができた子は、ここから行を消す（docs/girls/prompts/lagoon/README.md）
- */
-export const LAGOON_ART = {
-  sweetsBunny: 'kissBunny', shoeCat: 'brattyMaid', beddingOnee: 'pamperOnee', powderImp: 'copyImp', jewelSeer: 'cleavageWitch',
-  rougeVampire: 'violetHorn', tapeCat: 'nekoMaid', windupLady: 'princess', nailArtist: 'secretarySucc', ferryCaptain: 'rainOnee',
-  roseWitch: 'witchSuccubus', wrapBunny: 'loveBunny', railingGal: 'crestGal', flowerWolf: 'moonWolf', parasolSuccubus: 'whiteSucc'
-};
+// 絵が無い子に、似た子の絵を貸す（data/girlLooks.js）。2026-12-31：15 人とも絵が届いた（髪型 a・b：public/assets/sprites/<ID>.a.png）ので空
+export const LAGOON_ART = {};

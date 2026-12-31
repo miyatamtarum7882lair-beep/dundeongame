@@ -18,7 +18,8 @@ for (const it of ITEMS) {
   assert.ok(stylesOf(it.id).some((s) => s.dir === `${it.id}/${it.dir}`), `${name}：髪型の置き場所`);
   const [, mid, , k] = it.file.match(/^(\w+?)(_(\d))?\.png$/), m = MOTIONS_BY_ID[mid]; assert.ok(m, `${name}：モーション`);
   assert.equal(it.frames, k ? 1 : m.draw, `${name}：コマの数`); if (k) assert.ok(k <= m.layout.length, `${name}：コマの番号`);
-  const box = doc.split(`→ \`${to}\``)[1]?.match(/は (\d+) 行目、足の裏は (\d+) 行目/)?.slice(1).map(Number); assert.ok(box && box[0] > 10 && box[0] < 70 && box[1] > 268 && box[1] < 285, `${name}：大きさの行 ${box}`);
+  const box = doc.split(`→ \`${to}\``)[1]?.match(/は (\d+) 行目、足の裏は (\d+) 行目/)?.slice(1).map(Number); if (!it.edit) assert.ok(box && box[0] > 10 && box[0] < 70 && box[1] > 268 && box[1] < 285, `${name}：大きさの行 ${box}`);
+  else assert.ok(doc.includes('1-now.png') && it.lines.length && it.keep.length && (it.base === (mid !== 'idle')) && (!it.base || ITEMS.findIndex((o) => o.id === it.id && o.dir === it.dir && o.file === 'idle.png') < ITEMS.indexOf(it)), `${name}：一部だけの直しは、待機を先に頼む`);
   const p = redoPrompt(it, box); assert.ok(doc.includes(p) && readme.includes(to), `${name}：依頼書が古い（node tools/redo-docs.mjs で作り直す）`);
   assert.ok(p.includes(`横${216 * it.frames}×縦324ピクセル`) && p.includes('大人の女性（成人）') && p.includes('服は、きちんと着たまま') && !/undefined|null|NaN|。。/.test(p), `${name}：決まり`);
   assert.ok(!BODY.test(p), `${name}：${p.match(BODY)?.[0]}`);

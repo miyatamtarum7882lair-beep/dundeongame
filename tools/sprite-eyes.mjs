@@ -18,12 +18,23 @@ const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'pu
 
 // 自動で見つけられない子の、手入れ。idle 待機・side 横向きの立ち姿（拘束は、下の BIND）：[だいたいの、目のまん中 x, y] か、[左, 上, 右, 下]（この枠のまま）。none：目が見えない・目隠し。face：顔の肌の色
 const HINT = {
+  // 4 頭身に描き直した 20 人と、水の都の 15 人（2026-12-31 の新しい絵）。目を閉じて笑うしぐさは none。頬杖の子は、手にかからない所だけ
+  'thighClampAdventurer.a': { cute_b_diag: [[91, 41, 102, 46], [109, 41, 115, 46]] },
+  'pressChemist.a': { idle: [[70, 47, 79, 51], [88, 43, 97, 48]], side: [[90, 42, 98, 47]], walk_diag_down: [[78, 49, 87, 53], [95, 49, 99, 53]], stand_diag_down: [[72, 49, 82, 53], [93, 47, 101, 51]], stand_side: [[89, 47, 95, 51]],
+    cute_a: [[67, 49, 77, 54], [87, 49, 98, 54]], cute_a_diag: [[75, 48, 85, 52], [94, 45, 99, 49]], cute_b: [[67, 50, 77, 55], [87, 50, 98, 54]], cute_b_diag: [[72, 48, 83, 53], [92, 44, 98, 49]] },
+  'pressChemist.b': { idle: [[73, 36, 83, 41], [91, 32, 99, 37]], side: [[93, 32, 99, 37]], walk_diag_down: [[81, 34, 91, 38]], stand_diag_down: [[82, 33, 92, 37], [99, 33, 104, 37]], stand_side: [[93, 33, 100, 37]],
+    cute_a: [[71, 35, 81, 39], [91, 35, 100, 39]], cute_a_diag: [[76, 32, 87, 37], [96, 32, 100, 37]], cute_b: [[72, 35, 82, 40], [91, 35, 99, 40]], cute_b_diag: [[73, 33, 83, 38], [91, 33, 96, 38]] },
+  'bigHipBunny.long': { cute_b_diag: [[59, 55, 64, 60], [72, 55, 81, 61]] }, 'meltBunny.bob': { cute_a: 'none', cute_b: 'none' }, 'flickRunner.a': { cute_b: 'none' }, 'bosomMiko.a': { cute_a_diag: 'none' }, 'liftGal.a': { cute_b: 'none', cute_b_diag: 'none' },
+  'headMaid.a': { idle: [[74, 41, 82, 46], [92, 39, 100, 44]] }, 'headMaid.b': { idle: [[66, 43, 74, 48], [86, 41, 94, 47]] }, 'hipSwayDancer.b': { cute_b_diag: 'none', walk_diag_down: [[73, 35, 84, 41], [92, 34, 103, 39]] }, 'jewelSeer.b': { walk_diag_down: [[83, 39, 94, 45], [101, 38, 108, 44]] }, 'roseWitch.a': { walk_diag_down: [[85, 54, 95, 59], [102, 54, 110, 61]] },
+  'beddingOnee.a': { idle: [[76, 40, 82, 44], [91, 37, 100, 41]] }, 'beddingOnee.b': { idle: [[69, 41, 75, 45], [85, 37, 93, 41]], side: [[82, 37, 91, 42]], walk_diag_down: [[71, 40, 82, 44], [91, 36, 97, 42]] }, 'hipSwayDancer.a': { idle: [[58, 41, 67, 46], [74, 38, 85, 42]], stand_diag_down: [[60, 38, 68, 43], [73, 36, 86, 40]] }, 'rainOnee.a': { bind_side: [[72, 37, 84, 45]] }, 'pinkBreathImp.twin': { stand_diag_down: [[81, 51, 96, 60], [104, 51, 114, 60]] }, 'bustSuccubus.short': { side: [[99, 43, 112, 52]] },
+  'latexDoll.a': { cute_b: 'none', cute_b_diag: 'none' }, 'sweetOnee.short': { cute_b_diag: 'none' }, 'sweetOnee.long': { cute_b_diag: 'none' }, 'jitoMaid.short': { cute_b_diag: 'none' }, 'kissDevil.long': { cute_b_diag: 'none' }, 'bustSuccubus.long': { cute_b: 'none' }, 'smugAngel.a': { cute_b: 'none' }, 'smugAngel.b': { cute_b: 'none' },   // 目に、手がかかっているしぐさ
+  'plumpGal.long': { walk_diag_down: [[80, 44, 94, 51], [101, 42, 106, 48]] }, 'kissBunny.high': { stand_diag_down: [[75, 57, 86, 64], [94, 58, 101, 64]] }, 'twinDevil.low': { walk_diag_down: [[83, 40, 97, 47], [103, 38, 109, 45]] },
+  'shoeCat.a': { idle: [[82, 42, 90, 47], [98, 42, 110, 47]] }, 'shoeCat.b': { idle: [[75, 46, 84, 50], [94, 46, 103, 50]] }, 'wrapBunny.b': { idle: [[82, 38, 92, 43], [101, 38, 110, 43]] }, 'railingGal.a': { walk_diag_down: [[76, 39, 83, 43], [90, 39, 97, 43]] },
   // 淫魔の繁華街の 15 人と、東洋の町の 6 人（2026-12-30 の新しい絵）。粘液の子は、横向きで目が前髪に隠れる。目を閉じて笑うしぐさは none
-  'twinAngel.low': { walk_diag_down: [[66, 35, 76, 43], [84, 31, 95, 39]] }, 'gooGirl.bob': { side: 'none', stand_side: 'none', bind_side: 'none', walk_diag_down: [[86, 30, 97, 36]], cute_a: [[85, 28, 95, 34]] }, 'gooGirl.long': { side: 'none', stand_side: 'none', bind_side: 'none', cute_a: [[76, 28, 87, 34]], bind_down: [[78, 28, 89, 34]] },
+  'twinAngel.low': { walk_diag_down: [[66, 35, 76, 43], [84, 31, 95, 39]] }, 'gooGirl.bob': { side: 'none', stand_side: 'none', bind_side: 'none', walk_diag_down: [[86, 30, 97, 36]], cute_a: [[85, 28, 95, 34]] }, 'gooGirl.long': { stand_diag_down: [[91, 29, 99, 36]], side: 'none', stand_side: 'none', bind_side: 'none', cute_a: [[76, 28, 87, 34]], bind_down: [[78, 28, 89, 34]] },
   'shrinkWitch.bun': { bind_side: [[89, 62, 98, 69]], face: [254, 223, 208] }, 'shrinkWitch.long': { bind_side: [[108, 51, 117, 58]], face: [254, 223, 208] },
-  'hypnoSister.long': { walk_diag_down: [[76, 34, 87, 41], [89, 32, 101, 40]], stand_diag_down: [[84, 34, 95, 40], [100, 33, 107, 40]] }, 'hypnoSister.bob': { cute_a_diag: [[82, 32, 93, 40], [97, 30, 109, 38]], cute_b_diag: [[84, 33, 96, 40], [101, 33, 110, 41]] },
   'backBunny.short': { idle: [[72, 58, 83, 65], [86, 55, 98, 60]], walk_diag_down: [[81, 57, 93, 65], [96, 57, 107, 66]], cute_b_diag: [[80, 57, 92, 66], [96, 56, 107, 62]] }, 'backBunny.pony': { cute_a_diag: [[77, 60, 88, 68], [91, 58, 104, 64]] },
-  'clingBunny.bob': { stand_diag_down: [[84, 62, 98, 70], [105, 61, 111, 68]], stand_side: [[91, 62, 105, 70]] }, 'clingBunny.pony': { cute_b: [[86, 48, 97, 53]], cute_b_diag: 'none' }, 'meltBunny.bob': { cute_a: 'none', cute_b: 'none' }, 'bigHipBunny.long': { walk_diag_down: [[61, 59, 67, 66], [72, 59, 82, 66]] },
+  'clingBunny.bob': { cute_b_diag: [[104, 53, 110, 59]], stand_diag_down: [[84, 62, 98, 70], [106, 63, 112, 71]], stand_side: [[91, 62, 105, 70]] }, 'clingBunny.pony': { cute_b: [[86, 48, 97, 53]], cute_b_diag: 'none' },
   // 大娼館の 16 人の、新しい絵（2026-12-29）。目が前髪に隠れる横向き・目を閉じたしぐさは none
   'milkMama.a': { side: 'none', bind_down: 'none', stand_diag_down: [[111, 31, 123, 36]], cute_a: 'none', cute_a_diag: [[111, 35, 123, 43]], cute_b: 'none' }, 'milkMama.b': { side: 'none', stand_side: 'none' }, 'bustFox.a': { side: 'none', stand_side: 'none' }, 'bustFox.b': { side: 'none', stand_side: 'none' }, 'wetMaid.a': { side: 'none', stand_side: 'none', cute_b: [[99, 40, 112, 47]] }, 'wetMaid.b': { side: 'none', stand_side: 'none', cute_b: 'none', cute_b_diag: [[112, 46, 125, 52]] },
   'glassSaint.a': { walk_diag_down: [[113, 39, 120, 45], [129, 39, 133, 45]], cute_b_diag: 'none' },
@@ -34,7 +45,7 @@ const HINT = {
   'maskedNun.b': { idle: [[85, 42, 95, 48], [104, 42, 114, 48]], side: [[115, 35, 124, 40]], walk_diag_down: [[100, 36, 110, 41], [119, 36, 125, 40]], stand_diag_down: [[99, 36, 109, 41], [117, 36, 122, 41]], stand_side: [[116, 35, 125, 40]],
     cute_a: [[87, 40, 96, 46]], cute_a_diag: [[98, 40, 106, 46]], cute_b: 'none', cute_b_diag: 'none', face: [254, 224, 209] },
   'veilDancer.a': { face: [254, 224, 208] }, 'veilDancer.b': { face: [254, 224, 208] },
-  'hero.a': { idle: [[62, 40, 71, 46], [78, 40, 87, 46]], side: [[77, 41, 85, 48]], walk_diag_down: [[71, 41, 81, 47], [87, 41, 93, 47]] }, 'hero.b': { idle: [[58, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
+  'hero.a': { idle: [[62, 40, 71, 46], [78, 40, 87, 46]], side: [[77, 41, 85, 48]], walk_diag_down: [[71, 41, 81, 47], [87, 41, 93, 47]] }, 'hero.b': { idle: [[60, 46, 71, 57], [81, 46, 95, 57]], side: [[81, 45, 93, 55]] },
   // 踊り子（2026-12-28 の新しい絵）：口布を、目・ほほの色とまちがえるので、枠と肌の色を書く。cute_b は、目を閉じて笑う絵
   'fallenDancer.bun': { idle: [[89, 55, 97, 59], [105, 51, 118, 58]], side: [[103, 47, 115, 53]], walk_diag_down: [[94, 50, 107, 56], [115, 50, 119, 56]], stand_diag_down: [[88, 51, 101, 57], [108, 53, 115, 59]], stand_side: [[112, 49, 118, 55]],
     cute_a: [[86, 50, 96, 58], [104, 48, 115, 56]], cute_a_diag: [[98, 49, 111, 56], [119, 47, 124, 54]], cute_b: 'none', cute_b_diag: [[85, 45, 91, 51], [97, 48, 109, 53]], face: [253, 221, 206] },
@@ -48,16 +59,14 @@ const HINT = {
   'hipThief.pony': { idle: [[86, 42, 96, 51]], side: 'none', stand_side: 'none', walk_diag_down: [[115, 37, 122, 47]], stand_diag_down: [[102, 40, 111, 49]],
     cute_a: [[86, 37, 97, 48]], cute_a_diag: [[115, 39, 121, 49]], cute_b: [[86, 38, 97, 48]], cute_b_diag: [[117, 35, 125, 45]] },
   'hipThief.short': { idle: [[103, 63, 111, 71]], side: 'none', stand_side: 'none', walk_diag_down: [[117, 68, 126, 77]], stand_diag_down: [[117, 66, 126, 74]], cute_a: 'none', cute_a_diag: 'none', cute_b: 'none', cute_b_diag: [[94, 55, 99, 63], [105, 54, 111, 62]] },
-  'nigiIdol.bob': { cute_b_diag: [[91, 45, 103, 55], [112, 43, 118, 51]] }, 'nigiIdol.twin': { cute_b_diag: [[86, 44, 98, 50]] },
   'princess.long': { walk_diag_down: [[93, 47, 106, 56], [115, 47, 122, 55]], stand_diag_down: [[94, 51, 108, 60], [117, 51, 123, 59]] },
   'sexyBunny.wave': { cute_a_diag: 'none', cute_b: [[71, 59, 85, 67]], cute_b_diag: 'none' },
   'soleImp.long': { walk_diag_down: [[94, 45, 106, 53], [115, 45, 120, 52]], cute_b: [[88, 48, 98, 56]] },
   'soleImp.side': { walk_diag_down: [[92, 42, 104, 50], [114, 41, 121, 49]], stand_diag_down: [[95, 44, 106, 51], [116, 42, 122, 50]], cute_a_diag: [[104, 41, 115, 49], [126, 40, 131, 48]], cute_b_diag: [[112, 40, 124, 48], [133, 39, 138, 46]] },
   'fallenMage.a': { idle: [[73, 56], [91, 53]], side: [[92, 52]] }, 'fallenMage.b': { idle: [[73, 56], [91, 53]], side: [[80, 42, 90, 52]] },
-  'scentBunny.a': { idle: [[63, 45], [73, 47]] }, 'scentBunny.b': { idle: [[68, 43], [80, 46]], side: [[88, 49]] },
   'seniorWitch.a': { idle: [[79, 37]], side: 'none' }, 'seniorWitch.b': { idle: [[81, 36]], side: 'none' },
   'squatBunny.a': { idle: [[64, 42], [77, 40]] }, 'squatBunny.b': { idle: [[65, 53], [77, 51]] },
-  'gyousyoumaid.a': { idle: [[67, 49], [89, 49]], side: [[89, 46]] }, 'gyousyoumaid.b': { idle: [[67, 51], [89, 51]], side: [[91, 46]] },
+  'gyousyoumaid.a': { idle: [[61, 46, 72, 55], [81, 45, 93, 54]], side: [[89, 46]] }, 'gyousyoumaid.b': { idle: [[61, 48, 72, 56], [81, 47, 94, 55]], side: [[91, 46]] },
   'crowdOnee.a': { idle: [[48, 48, 56, 53], [60, 46, 73, 52]] }, 'crowdOnee.b': { idle: [[48, 48, 55, 53], [59, 46, 73, 52]] },
   'dragonMiko.a': { idle: [[75, 36, 86, 42]], face: [238, 146, 98] },
   // 召喚だけで出る 7 人（2026-12-29 の新しい絵）。黄金の女帝は、前髪で目が細いので、枠と肌の色を書く。月狼は、片目をつぶった絵が多い。座の尻の子は目隠し
@@ -81,16 +90,9 @@ const HINT = {
   ...Object.fromEntries(['heartbeatLibrarian.a', 'heartbeatLibrarian.b', 'stringSensei.a', 'stringSensei.b'].map((id) => [id, { ...Object.fromEntries(['idle', 'walk_diag_down', 'stand_diag_down', 'cute_a', 'cute_a_diag', 'cute_b', 'cute_b_diag', 'bind_down'].map((k) => [k, 'none'])), ...(id.startsWith('heart') ? { side: 'none', stand_side: 'none', bind_side: 'none' } : {}), face: [255, 224, 208] }])),
   //   マスク・前髪・褐色の肌などで、片目しか見つからなかったコマは、枠を書く（目盛りの絵で読んだ）
   'toeGymnast.b': { cute_a_diag: [[76, 38, 88, 45], [93, 37, 100, 45]], cute_b_diag: [[81, 36, 93, 44], [97, 37, 103, 45]] },
-  'thighClampAdventurer.a': { stand_diag_down: [[100, 38, 110, 46], [115, 38, 124, 46]], cute_a_diag: [[108, 38, 120, 45], [123, 38, 131, 46]] },
-  'thighClampAdventurer.b': { walk_diag_down: [[103, 35, 113, 42], [119, 34, 126, 42]], stand_diag_down: [[108, 35, 118, 42], [121, 37, 130, 46]] },
   'stockingHonor.b': { walk_diag_down: [[100, 44, 112, 50], [117, 42, 124, 50]], stand_diag_down: [[103, 45, 114, 52], [120, 44, 126, 52]], cute_a_diag: [[108, 43, 119, 50], [124, 42, 130, 50]] },
-  'pressChemist.a': { idle: [[69, 43, 79, 49], [84, 39, 94, 46]], walk_diag_down: [[76, 39, 86, 45], [90, 39, 97, 45]], stand_diag_down: [[82, 39, 94, 45], [97, 38, 104, 45]], cute_a: [[65, 48, 76, 55], [82, 47, 95, 54]], cute_a_diag: [[69, 48, 81, 55], [88, 45, 98, 52]], cute_b: [[65, 47, 76, 54], [84, 46, 95, 53]], cute_b_diag: [[69, 46, 82, 54], [89, 42, 96, 49]], face: [255, 224, 208] },
-  'pressChemist.b': { side: [[95, 31, 103, 37]], idle: [[76, 34, 87, 40], [92, 30, 103, 36]], walk_diag_down: [[87, 32, 99, 38], [103, 31, 110, 37]], stand_diag_down: [[82, 31, 94, 37], [100, 29, 107, 36]], stand_side: [[96, 31, 104, 38]], cute_a: [[75, 34, 87, 41], [92, 32, 102, 39]], cute_a_diag: [[82, 31, 94, 37], [99, 29, 106, 36]], cute_b: [[75, 34, 87, 41], [92, 33, 103, 40]], cute_b_diag: [[77, 33, 89, 39], [94, 31, 101, 38]], face: [255, 224, 208] },
   'kneadKickSwimmer.a': { walk_diag_down: [[85, 35, 95, 42], [101, 34, 107, 42]] },
   'kneadKickSwimmer.b': { walk_diag_down: [[80, 34, 92, 41], [97, 34, 103, 41]], stand_diag_down: [[84, 34, 96, 41], [102, 35, 108, 41]] },
-  'hipSwayDancer.a': { walk_diag_down: [[67, 35, 78, 43], [84, 35, 91, 43]], cute_b: [[62, 35, 73, 43], [80, 34, 94, 42]] },
-  'hipSwayDancer.b': { cute_a: [[74, 34, 86, 41], [92, 31, 105, 38]], cute_b: [[74, 34, 86, 41], [92, 32, 106, 39]], cute_b_diag: [[81, 33, 94, 41], [100, 29, 109, 37]] },
-  'heartHandsMaid.b': { walk_diag_down: [[86, 40, 97, 47], [102, 40, 109, 47]], stand_diag_down: [[84, 40, 95, 47], [100, 40, 107, 47]], cute_a_diag: [[87, 38, 99, 46], [103, 40, 111, 48]], cute_b_diag: [[98, 39, 110, 47], [113, 40, 121, 48]] },
   'fanserviceIdol.a': { cute_b_diag: [[76, 33, 87, 41], [92, 31, 98, 39]] },
   'cleavageWitch.a': { stand_diag_down: [[75, 45, 81, 52], [87, 46, 99, 52]] },
   'cleavageWitch.b': { stand_diag_down: [[76, 44, 82, 51], [88, 44, 101, 50]], cute_a_diag: [[92, 45, 104, 51], [109, 44, 117, 51]], cute_b_diag: [[93, 45, 106, 51], [111, 44, 120, 52]] },
@@ -99,9 +101,7 @@ const HINT = {
   'bustPresident.b': { stand_diag_down: [[91, 47, 103, 54], [109, 46, 116, 54]], cute_a_diag: [[97, 44, 111, 51], [115, 44, 122, 52]] },
   'brushSensei.a': { stand_diag_down: [[53, 48, 60, 54], [65, 46, 76, 52]], face: [255, 224, 208] },
   'brushSensei.b': { walk_diag_down: [[63, 33, 74, 40], [80, 32, 87, 40]], stand_diag_down: [[61, 34, 73, 41], [77, 32, 85, 41]], cute_a_diag: [[62, 33, 74, 40], [79, 34, 86, 42]], cute_b_diag: [[64, 32, 75, 40], [80, 33, 87, 41]], face: [255, 224, 208] },
-  'bosomMiko.a': { idle: [[71, 49, 82, 56], [86, 46, 96, 53]], cute_a_diag: [[93, 51, 102, 59]], cute_b_diag: [[81, 48, 93, 56], [98, 49, 108, 57]], face: [245, 182, 172] },
-  'bosomMiko.b': { idle: [[71, 45, 83, 52], [88, 40, 100, 47]], cute_b: [[70, 46, 83, 54], [87, 43, 101, 53]], face: [245, 182, 172] },
-  'kissmarkCheer.a': { face: [255, 224, 208] },
+  'kissmarkCheer.a': { face: [255, 224, 208], stand_diag_down: [[89, 38, 101, 46], [107, 36, 112, 43]] },
   'lickClerk.a': { cute_b_diag: [[73, 36, 87, 42], [94, 36, 101, 43]] },
   // 仲間（2026-12-26 に描き直した絵）。武闘家の穢れた待機（idle_k4）は、はじめから目を閉じている
   'priest.a': { side: [[87, 41]], walk_diag_down: [[77, 41], [91, 41]] }, 'priest.b': { side: [[86, 40]], walk_diag_down: [[75, 41], [89, 41]] },
@@ -111,9 +111,8 @@ const HINT = {
   'gyaruAlly.a': { side: [[85, 37]], walk_diag_down: [[77, 37], [92, 37]] }, 'gyaruAlly.b': { walk_diag_down: [[69, 41, 79, 47], [85, 41, 91, 46]] },
   // 頭を縮めた子（2026-12-30。tools/sprite-head-fit.mjs）：縮める前に見つけていた場所を、写したもの
   'nekoMaid.bob': { face: [254, 222, 207], idle: [[79, 53, 91, 58], [101, 46, 113, 54]], stand_diag_down: [[79, 51, 91, 57], [101, 45, 115, 53]] },
-  'plumpGal.twin': { cute_a_diag: 'none', cute_b_diag: 'none' },
+  'plumpGal.twin': { stand_side: [[84, 35, 93, 41]], cute_a_diag: 'none', cute_b_diag: 'none' },
   'secretarySucc.b': { stand_diag_down: [[94, 37, 108, 47], [113, 38, 124, 47]], cute_b: [[76, 40, 89, 50], [94, 40, 107, 48]] },
-  'headMaid.a': { bind_side: [[108, 59, 121, 67]] },
   // 冒険者（前の小さな絵）。学者は眼鏡なので、まばたき無し
   ...Object.fromEntries(['npcArcher', 'npcCleric', 'npcMartialArtist', 'npcPerformer'].map((id) => [id, { idle: [[22, 31, 29, 36], [36, 31, 43, 36]], side: [[38, 30, 44, 35]] }])),
   npcNoble: { idle: [[22, 32, 29, 36], [36, 32, 43, 36]], side: [[38, 30, 45, 35]] }, npcWarrior: { idle: [[22, 30, 29, 35], [36, 30, 43, 35]], side: [[38, 30, 44, 35]] },
@@ -122,14 +121,14 @@ const HINT = {
 };
 // 拘束の絵の、手入れ（書き方は同じ）。正面・横の目の高さと違いすぎて、自動では書かない子
 const BIND = {
+  'toeGymnast.a': { bind_side: [[101, 50, 113, 58]] },
+  // 4 頭身に描き直した子と、水の都（2026-12-31）
+  'pandaMaid.bun': { bind_side: [[113, 62, 124, 68]] }, 'heartHandsMaid.a': { bind_side: [[107, 51, 115, 58]] }, 'pressChemist.a': { bind_down: [[69, 49, 78, 53], [89, 46, 98, 51]], bind_side: [[95, 70, 104, 75]] }, 'pressChemist.b': { bind_down: [[73, 35, 83, 40], [92, 34, 102, 38]], bind_side: [[92, 49, 102, 54]] },
+  'nigiIdol.twin': { bind_side: [[114, 69, 126, 77]] }, 'bigHipBunny.long': { bind_side: [[88, 76, 99, 82]] }, 'skirtMaid.a': { bind_side: [[121, 79, 131, 85]] }, 'skirtMaid.b': { bind_side: [[120, 65, 132, 73]] }, 'headMaid.a': { bind_side: [[95, 72, 106, 77]] }, 'headMaid.b': { bind_side: [[100, 75, 112, 82]] },
+  'meltBunny.bob': { bind_down: [[83, 74, 93, 79], [100, 74, 109, 79]] }, 'meltBunny.wave': { bind_side: 'none' }, 'flickRunner.a': { bind_down: [[111, 60, 118, 64]] }, 'bosomMiko.a': { bind_side: [[81, 59, 91, 66]] }, 'fallenMonk.a': { bind_down: 'none', bind_side: [[105, 57, 112, 61]] }, 'fallenMonk.b': { bind_down: 'none', bind_side: 'none' },
+  'beddingOnee.b': { bind_down: [[64, 34, 74, 39], [83, 34, 90, 39]] }, 'ferryCaptain.a': { bind_side: [[95, 40, 104, 44]] }, 'ferryCaptain.b': { bind_side: [[85, 69, 94, 74]] }, 'railingGal.b': { bind_down: [[66, 43, 75, 49], [84, 43, 92, 49]] },
   // サキュバス学園（2026-12-29）
-  'pressChemist.a': { bind_down: [[65, 48, 76, 55], [84, 46, 95, 53]], bind_side: [[90, 55, 103, 61]] },
-  'pressChemist.b': { bind_down: [[75, 34, 87, 41], [93, 33, 105, 40]], bind_side: [[101, 30, 109, 37]] },
   'kneadKickSwimmer.a': { bind_side: [[104, 51, 117, 59]] },
-  'hipSwayDancer.a': { bind_down: [[61, 34, 73, 42], [81, 34, 94, 42]] },
-  'hipSwayDancer.b': { bind_down: [[75, 34, 87, 41], [94, 33, 107, 40]] },
-  'bosomMiko.b': { bind_side: [[91, 58, 104, 66]] },
-  'padlockMaid.b': { bind_side: [[99, 54, 110, 61]] },
   'glassSaint.b': { bind_down: [[86, 41, 94, 47], [104, 41, 113, 47]], bind_side: [[135, 38, 143, 44]] }, 'maskedNun.a': { bind_down: 'none', bind_side: 'none' }, 'maskedNun.b': { bind_down: [[89, 40, 98, 47], [108, 40, 118, 47]], bind_side: [[130, 39, 139, 46]] }, 'bustFox.a': { bind_side: 'none' }, 'bustFox.b': { bind_side: 'none' },
   'fallenDancer.bun': { bind_down: [[89, 56, 102, 66], [110, 56, 123, 66]], bind_side: [[131, 54, 140, 62]] }, 'fallenDancer.pony': { bind_down: [[76, 50, 89, 58], [97, 50, 110, 58]], bind_side: [[114, 59, 123, 67]] },
   'hipOnee.updo': { bind_down: [[70, 61, 79, 66], [87, 60, 98, 65]], bind_side: [[94, 63, 104, 69]] }, 'hipOnee.long': { bind_side: [[94, 44, 104, 49]] },
@@ -145,19 +144,28 @@ const BIND = {
   'queenSucc.b': { bind_down: [[60, 49], [76, 48]] },
   'whiteSucc.a': { bind_down: [[81, 35]] }, 'fallenPriest.b': { bind_side: [[87, 40]] },
 };
+// 拘束の絵の 2 コマ目で、もう目を閉じて笑っている子（2026-12-31。花ひらく水の都の 15 人）：1 コマ目だけ、まばたきさせる
+const BIND_SHUT = new Set(['sweetsBunny', 'shoeCat', 'beddingOnee', 'powderImp', 'jewelSeer', 'rougeVampire', 'tapeCat', 'windupLady', 'nailArtist', 'ferryCaptain', 'roseWitch', 'wrapBunny', 'railingGal', 'flowerWolf', 'parasolSuccubus']);
 // 目の高さ [正面, 横]（コマの上からの画素。目のまん中。2026-12-29）：帽子・頭飾り・上げた髪・マスクで、髪の上から測る高さが外れる子。探す場所を、この高さのまわりだけにして、向きの違う絵も自分で見つける
 const EYE_Y = {
   // サキュバス学園（2026-12-29 の新しい絵）
-  'cleavageWitch.a': [48, 48], 'cleavageWitch.b': [47, 46], 'padlockMaid.a': [41, 43], 'padlockMaid.b': [41, 42], 'pafuMaid.b': [42, 42], 'pressChemist.a': [44, 42], 'pressChemist.b': [36, 35],
-  'bosomMiko.a': [52, 51], 'bosomMiko.b': [46, 45], 'flickRunner.a': [45, 45], 'flickRunner.b': [39, 41], 'brushSensei.a': [47, 47], 'brushSensei.b': [38, 38], 'kissmarkCheer.a': [41, 43],
-  'toeGymnast.a': [40, 40], 'toeGymnast.b': [45, 44], 'thighClampAdventurer.a': [43, 42], 'thighClampAdventurer.b': [39, 37], 'stockingHonor.a': [39, 40], 'stockingHonor.b': [46, 46], 'lickClerk.a': [39, 38],
-  'kneadKickSwimmer.a': [40, 38], 'kneadKickSwimmer.b': [41, 37], 'hipSwayDancer.a': [40, 38], 'hipDropNurse.a': [43, 43], 'hipDropNurse.b': [46, 48], 'heartHandsMaid.b': [42, 43], 'fanserviceIdol.a': [38, 38],
+  'cleavageWitch.a': [48, 48], 'cleavageWitch.b': [47, 46], 'pafuMaid.b': [42, 42],
+  'brushSensei.a': [47, 47], 'brushSensei.b': [38, 38], 'kissmarkCheer.a': [41, 43],
+  'toeGymnast.a': [40, 40], 'toeGymnast.b': [45, 44], 'stockingHonor.a': [39, 40], 'stockingHonor.b': [46, 46], 'lickClerk.a': [39, 38],
+  'kneadKickSwimmer.a': [40, 38], 'kneadKickSwimmer.b': [41, 37], 'hipDropNurse.a': [43, 43], 'hipDropNurse.b': [46, 48], 'fanserviceIdol.a': [38, 38],
   'candyBunny.a': [37, 36], 'bustPresident.b': [46, 48],
   // 淫魔の繁華街の 15 人と、東洋の町の 6 人（2026-12-30 の新しい絵）
-  'backBunny.pony': [60, 61], 'backBunny.short': [60, 61], 'bigHipBunny.long': [60, 65], 'bigHipBunny.updo': [63, 64], 'casinoBunny.updo': [61, 62], 'clingBunny.bob': [61, 65], 'clingBunny.pony': [57, 59], 'loveBunny.curl': [55, 60], 'loveBunny.long': [58, 61],
-  'meltBunny.bob': [54, 59], 'meltBunny.wave': [58, 58], 'pleadBunny.twin': [60, 63], 'fallenPaladin.long': [46, 44], 'fallenPaladin.twin': [42, 39], 'goldBikini.twin': [39, 36], 'gooGirl.bob': [34, 41], 'gooGirl.long': [34, 40], 'hypnoSister.bob': [36, 35], 'hypnoSister.long': [36, 35],
-  'pamperOnee.wave': [38, 35], 'pandaMaid.bun': [40, 39], 'pandaMaid.long': [41, 41], 'sealNymph.hime': [39, 35], 'sealNymph.loop': [40, 38], 'shrinkWitch.bun': [51, 49], 'shrinkWitch.long': [43, 43], 'twinAngel.low': [40, 39], 'twinAngel.wave': [40, 39], 'twinDevil.low': [42, 43],
-  'witchSuccubus.bob': [52, 52], 'witchSuccubus.wave': [53, 53], 'yuFox.long': [53, 53]
+  'backBunny.pony': [60, 61], 'backBunny.short': [60, 61], 'casinoBunny.updo': [61, 62], 'clingBunny.bob': [61, 65], 'clingBunny.pony': [57, 59], 'loveBunny.curl': [55, 60], 'loveBunny.long': [58, 61],
+  'pleadBunny.twin': [60, 63], 'fallenPaladin.long': [46, 44], 'fallenPaladin.twin': [42, 39], 'goldBikini.twin': [39, 36], 'gooGirl.bob': [34, 41], 'gooGirl.long': [34, 40],
+  'pamperOnee.wave': [38, 35], 'sealNymph.hime': [39, 35], 'sealNymph.loop': [40, 38], 'shrinkWitch.bun': [51, 49], 'shrinkWitch.long': [43, 43], 'twinAngel.low': [40, 39], 'twinAngel.wave': [40, 39], 'twinDevil.low': [42, 43],
+  'witchSuccubus.bob': [52, 52], 'witchSuccubus.wave': [53, 53], 'yuFox.long': [53, 53],
+  // 4 頭身に描き直した 20 人と、水の都の 15 人（2026-12-31 の新しい絵）
+  'thighClampAdventurer.a': [48, 44], 'thighClampAdventurer.b': [39, 36], 'pandaMaid.bun': [45, 46], 'heartHandsMaid.a': [46, 38], 'hypnoSister.bob': [38, 37], 'hypnoSister.long': [38, 36], 'pressChemist.a': [46, 43], 'pressChemist.b': [36, 33],
+  'nigiIdol.twin': [42, 47], 'bigHipBunny.long': [67, 62], 'skirtMaid.a': [56, 51], 'skirtMaid.b': [48, 45], 'headMaid.a': [42, 45], 'headMaid.b': [45, 44], 'meltBunny.bob': [59, 61], 'meltBunny.wave': [63, 62],
+  'flickRunner.a': [45, 43], 'flickRunner.b': [37, 39], 'bosomMiko.a': [54, 50], 'chinaAlly.b': [42, 39], 'fallenMonk.a': [46, 39], 'fallenMonk.b': [51, 44], 'sweetsBunny.b': [52, 50], 'beddingOnee.a': [41, 39],
+  'beddingOnee.b': [46, 43], 'powderImp.a': [43, 46], 'jewelSeer.a': [43, 39], 'jewelSeer.b': [42, 39], 'rougeVampire.a': [39, 35], 'rougeVampire.b': [38, 38], 'nailArtist.b': [48, 46], 'ferryCaptain.a': [48, 52],
+  'ferryCaptain.b': [51, 45], 'roseWitch.a': [56, 54], 'roseWitch.b': [58, 57], 'wrapBunny.a': [42, 40], 'wrapBunny.b': [45, 41], 'railingGal.a': [42, 44], 'railingGal.b': [44, 45], 'flowerWolf.a': [48, 47],
+  'flowerWolf.b': [47, 49], 'parasolSuccubus.a': [38, 39], 'parasolSuccubus.b': [38, 36]
 };
 // 髪を緑で塗っていない絵（主人公・行商ちゃん）：色相・彩度・明るさ・ここより下は髪とみなさない高さ
 export const HAIR = {
@@ -326,6 +334,14 @@ function follow(from, to, boxes, reach = 5) {
   return best;
 }
 
+// はじめから、つぶって描かれている目（ウインク・笑った目）。0 = 絵の左の目、1 = 右の目。まばたきで動かすと、つぶった目がもう一度動くので、枠から外す（2026-12-31。白目・瞳の色が無い目を、全部並べて見て決めた）
+const WINK = {
+  'bigHipBunny.updo': { cute_b_diag: [1] }, 'fallenPriest.a': { bind_down: [0, 1] }, 'fallenPriest.b': { bind_down: [0] }, 'flickRunner.a': { idle: [0] }, 'flickRunner.b': { cute_a: [0], cute_a_diag: [0], cute_b_diag: [0] },
+  'goldBikini.bob': { idle: [0] }, 'goldBikini.twin': { bind_down: [0], cute_b: [0, 1], cute_b_diag: [0] }, 'heartHandsMaid.a': { cute_b_diag: [1] }, 'kissmarkCheer.a': { cute_b_diag: [1] }, 'kissmarkCheer.b': { idle: [1] },
+  'nekoMaid.bob': { cute_b_diag: [0] }, 'nigiIdol.twin': { cute_b: [1] }, 'pamperOnee.braid': { cute_b_diag: [0, 1] }, 'peachGal.long': { idle: [1], cute_b: [1], stand_diag_down: [0], stand_side: [0] },
+  'peachGal.short': { idle: [1], stand_side: [0], walk_diag_down: [1] }, 'smugAngel.a': { cute_b_diag: [0, 1] }, 'soleImp.side': { cute_b: [1] }, 'tapeCat.a': { idle: [0] }, 'tapeCat.b': { idle: [0] }, 'twinAngel.low': { cute_b_diag: [1] }
+};
+
 /** シート 1 枚の、目の場所・肌の色。コマ：待機・横向きの立ち姿・拘束（動かないで長く映るもの） */
 export function eyesOfSheet(sheet) {
   const { id, meta } = sheet;
@@ -365,9 +381,11 @@ export function eyesOfSheet(sheet) {
   };
   more('idle_k2', false, front); more('idle_k4', false, front);
   more('bind_side', true, side); more('bind_down', false, front);
+  if (BIND_SHUT.has(id.split('.')[0])) for (const t of ['bind_side', 'bind_down']) if (T[t]) for (let f = T[t].from + 1; f <= T[t].to; f++) delete out.eyes[f];
   more('walk_diag_down', false, front, true);   // 斜め前の立ち姿（2026-12-26。歩いているあいだは、まばたきしない）
   if (T.stand_side?.made) more('stand_side', true, side);   // 頼んで描いてもらった立ち姿（2026-12-27。tools/idle-pose-docs.mjs）
   for (const tag of ['stand_diag_down', 'cute_a', 'cute_a_diag', 'cute_b', 'cute_b_diag']) more(tag, false, front);
+  for (const [tag, shut] of Object.entries(WINK[id] ?? {})) if (T[tag]) for (let f = T[tag].from; f <= T[tag].to; f++) if (out.eyes[f]) { const left = out.eyes[f].filter((b, i) => !shut.includes(i)); if (left.length) out.eyes[f] = left; else delete out.eyes[f]; }
   return out;
 }
 

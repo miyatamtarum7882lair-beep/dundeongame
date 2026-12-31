@@ -20,7 +20,8 @@ import { KEEP_BOB, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import { faceSize } from '../src/data/faceSize.js';
 import { DRAW_ORDER, drawStep } from '../src/data/drawOrder.js';
 import { legLines } from '../src/data/legSize.js';
-import { faceOf } from '../src/data/faceTypes.js';
+import { faceOf, sceneLine } from '../src/data/faceTypes.js';
+import { OUTFIT2, style2What } from '../src/data/secondOutfits.js';
 import { GROUP_TITLE, HEIGHT_RULE, allSpriteIds, backIdle, needsRedraw, noArt, promptMotions, redrawBuild, redrawDir, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 import { DIAG, EARS_NOTE, OLD_ART, diagStyle2Prompt, redrawLines, stylesOf, tipNote, turnedNote } from './walk8-docs.mjs';
 
@@ -73,7 +74,7 @@ function cuteLines(id) {
 /** 依頼文（向きちがいの立ち姿・かわいいポーズ） */
 export function posePrompt(id, mid) {
   const spec = canvasSpec(DRAW), { kind, d } = spriteEntry(id), stand = mid === 'stand_dirs', redraw = needsRedraw(id), { png, pose } = baseOf(id);
-  const eyes = stand ? `- 目の描き方・表情は、${png} のとおり。` : `- 目の描き方は、${png} のとおり（表情は、下の文のとおり）。${faceOf(id) ? `どの表情でも、この人らしさを残す：性格は、${faceOf(id).nature}（${faceOf(id).label}）。眉は、${faceOf(id).brows}。` : ''}`;
+  const eyes = stand ? `- 目の描き方・表情は、${png} のとおり。` : `- 目の描き方は、${png} のとおり（表情は、下の文のとおり）。${faceOf(id) ? `どの表情でも、この人らしさを残す：性格は、${faceOf(id).nature}（${faceOf(id).label}）。眉は、${faceOf(id).brows}。ポーズの文に無い所は、${sceneLine(id, mid)}。` : ''}`;
   return S.noBlush(['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
     '- オリジナルキャラクター。既存の作品のキャラクターに似せない。',
@@ -152,7 +153,7 @@ function redrawDoc(id, one, two) {
     `| 1 | ① | 新しい立ち絵 | ${fresh ? 'この子の立ち絵 1 コマ' : 'いまの待機のポーズのまま、髪・目・顔の大きさを描き直した 1 コマ'} | \`idle.png\` |`,
     `| 2 | ${drawStep('stand_dirs').mark} | 向きちがいの立ち姿 | 1 番と同じポーズで、斜め前・横・斜め後ろ・後ろを向いた 4 コマ | \`stand_dirs.png\` |`,
     `| 3 | ${drawStep('cute').mark} | かわいいポーズ | 「${CUTE_POSES[id][0][0]}」と「${CUTE_POSES[id][1][0]}」。それぞれ、正面と斜め前の 4 コマ | \`cute.png\` |`,
-    ...(two ? ['| 4 | ③ | 2 つ目の髪型 | 1〜3 番の絵の、髪だけを描き変えたもの | 同じ名前 |'] : []), '',
+    ...(two ? [`| 4 | ③ | 2 つ目の髪型${OUTFIT2[id] ? `（服も着がえる：${OUTFIT2[id].name}）` : ''} | 1〜3 番の絵の、${style2What(id)}を描き変えたもの | 同じ名前 |`] : []), '',
     `頼む順（① → ② → ③）は、歩きや攻撃の絵と合わせて決めてある：[この子の、頼む順の表](../${group}/${id}.md#頼む順)。`, '',
     '## 頼みかた', '',
     '1. 1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、**「添付する画像」の絵を、必ず見てもらう**。',
@@ -170,12 +171,12 @@ function redrawDoc(id, one, two) {
     `1. 1-base.png（1 番でできた絵。${dir}/idle.png）：このキャラの、新しい立ち絵。顔・髪・目・服・大きさ・ポーズの基準`,
     `2. 2-dirs.png（リポジトリの ${REL}/img/common/${mid}.png）：体の向きだけの見本。${GUIDE_NOTE[mid]}`,
     ...(fresh ? [] : [`3. 3-now.png（リポジトリの ${REL}/img/${id}/now.png）：このキャラの、描き直す前の絵。${NOW_ROW}。服の横と後ろの形だけを見る`]), '```', ''));
-  if (two) L.push('## 4. 2 つ目の髪型', '', '1 つ目の髪型の絵ができてから頼む。**できた絵（1-base.png）** を見せて、**髪だけ**描き変えてもらう（1 枚ずつ。文は同じ）。はじめに立ち絵（idle.png）を作り、2 枚目からは、その絵（2-hair.png）も見てもらう。', '',
+  if (two) L.push('## 4. 2 つ目の髪型', '', `1 つ目の髪型の絵ができてから頼む。**できた絵（1-base.png）** を見せて、**${style2What(id)}**${OUTFIT2[id] ? 'を' : ''}描き変えてもらう（1 枚ずつ。文は同じ）。はじめに立ち絵（idle.png）を作り、2 枚目からは、その絵（2-hair.png）も見てもらう。${OUTFIT2[id] ? '**次に向きちがいの立ち姿（stand_dirs.png）を作り、3 枚目からは、それ（3-dirs.png）も見てもらう**（服の横と後ろの形が決まる）。' : ''}`, '',
     `保存先：\`${redrawDir(two.dir)}/idle.png\`・\`${redrawDir(two.dir)}/stand_dirs.png\`・\`${redrawDir(two.dir)}/cute.png\``, '',
     ...(oldB ? ['この子の 2 つ目の髪型は、いまのまま。はじめの立ち絵のときも、下の絵を、髪の形の見本（2-hair.png）にする。', '', '| 2-hair.png（いまの、2 つ目の髪型。描き直す前の絵） |', '|---|', `| ![2-hair.png](../walk8/img/${id}/self-b.png) |`, ''] : []),
     '```', spriteStyle2Prompt(id), '', '■ 添付する画像',
     `1. 1-base.png：1 つ目の髪型でできた、同じ絵（${dir}/idle.png・${dir}/stand_dirs.png・${dir}/cute.png のどれか 1 枚）`,
-    `2. 2-hair.png：2 つ目の髪型の立ち絵（${redrawDir(two.dir)}/idle.png）。はじめの立ち絵のときは、${oldB ? `リポジトリの docs/girls/prompts/walk8/img/${id}/self-b.png（髪の形だけを見る）` : '無し（文だけで描く）'}`, '```', '');
+    `2. 2-hair.png：2 つ目の髪型の立ち絵（${redrawDir(two.dir)}/idle.png）。はじめの立ち絵のときは、${oldB ? `リポジトリの docs/girls/prompts/walk8/img/${id}/self-b.png（髪の形だけを見る）` : '無し（文だけで描く）'}`, ...(OUTFIT2[id] ? [`3. 3-dirs.png：着がえたあとの、向きちがいの立ち姿（${redrawDir(two.dir)}/stand_dirs.png）。できてから添付する`] : []), '```', '');
   return L;
 }
 const HOW = ['`node tools/idle-pose-docs.mjs` で作り直せる（手で直さない）。かわいいポーズの文は `src/data/cutePoses.js`、髪型は `src/data/hairPlan.js`、大きさは `src/data/faceSize.js`、表情は `src/data/faceTypes.js`。'];

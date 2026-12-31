@@ -14,8 +14,11 @@
 | 顔の大きさ（画素数・顔の形） | `src/data/faceSize.js` |
 | 髪の形と塗り・色の数 | `src/data/spriteStyle.js` の `HAIR_SHAPE_RULES`・`HAIR_PAINT_RULES`・`HAIR_KEY`・`STYLE_PIXEL` |
 | 目の描き方 | `src/data/portraitLooks.js` の `EYE_RULES` |
+| 顔の部品（まぶた・黒目・眉・口・唇・首。1 人ずつ。2026-12-31） | `src/data/faceParts.js`・表は [face-table.md](face-table.md) |
+| 髪型の種類をふやした記録（2026-12-31） | [girls/variety-ideas.md](girls/variety-ideas.md) |
+| 2 つ目の髪型のときの着がえ（お城の組の 20 人。2026-12-31） | `src/data/secondOutfits.js` |
 | 頼む順番 | `docs/girls/prompts/idle-pose/README.md` |
-| 見張り | `tools/test-hair-plan.mjs` |
+| 見張り | `tools/test-hair-plan.mjs`・`tools/test-face-parts.mjs` |
 
 121 人・241 枚（髪型 2 つずつ）の絵を、頭と目を大きくして全員見た。見本の絵は `work/hair-eye-plan/`（手元だけ）。
 

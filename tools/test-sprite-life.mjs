@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { B } from '../src/data/balance.js';
 import { tintPixels } from '../src/ui/hairTint.js';
 import { SpriteActor } from '../src/ui/spriteActor.js';
-import { Blinker, clearHair, hairMaskOf, hairRuns, LID, lidPixels, swayBottom, swayPixels, swayRows, swayTop, SWAY_PHASES } from '../src/ui/spriteLife.js';
+import { Blinker, browPixels, clearHair, hairMaskOf, hairRuns, LID, LID_POSE, lidPixels, outerSide, swayBottom, swayPixels, swayRows, swayTop, SWAY_PHASES } from '../src/ui/spriteLife.js';
 import { cutFrame, readSheet } from './sprite-eyes.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'assets', 'sprites');
@@ -15,6 +15,7 @@ const ids = fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.
 const L = B.render.spriteLife;
 
 // 1. シート 1 枚ずつ：まぶた・髪の揺れ（目の場所は tools/test-sprite-eyes.mjs）
+let brows = 0;
 const same = (a, b, i, j = i) => a[i] === b[j] && a[i + 1] === b[j + 1] && a[i + 2] === b[j + 2];
 async function check(id) {
   const sheet = await readSheet(id);
@@ -22,8 +23,11 @@ async function check(id) {
   for (const [f, boxes] of Object.entries(eyes)) {
     const { d } = cutFrame(sheet, Number(f));
     const clear = clearHair(d, hairMaskOf(d, w, h, rule), w, h, rule);
-    for (const box of boxes) for (const k of [LID.half, LID.shut]) {
-      const [x0, y0, x1, y1] = box, p = lidPixels(d, w, h, box, face, k, clear);
+    // 眉：目を閉じるときに、1 画素下げる。体の形は変えず、目の枠には、かからない
+    for (const box of boxes) { const p = browPixels(d, w, h, box, face); if (!p) continue; brows++; assert.ok(p.y + p.h <= box[1], `${id} ${f}：眉の絵が、目にかかる`); for (let i = 0; i < p.w * p.h; i++) assert.equal(p.data[i * 4 + 3], d[((p.y + ((i / p.w) | 0)) * w + p.x + (i % p.w)) * 4 + 3], `${id} ${f}：眉で、体の形が変わる`); }
+    const inMotion = Object.entries(tags).some(([t, r]) => Number(f) === r.from && ['idle', 'walk_side', 'bind_side', 'bind_down'].includes(t));   // ぜんぶの段は、長く映る絵だけ。ほかは、閉じた所だけ
+    for (const [n, box] of boxes.entries()) for (const k of inMotion ? [LID.half, LID.low, LID.shut, LID.rise, LID.riseHalf, LID.wide] : [LID.shut]) {
+      const [x0, y0, x1, y1] = box, wide = k === LID.wide ? 1 : 0, p = lidPixels(d, w, h, box, face, k, clear, null, outerSide(boxes, n));
       assert.ok(p, `${id} ${f}：まぶたが描けない ${box}`);
       let moved = 0, shape = 0, out = 0;
       for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
@@ -31,10 +35,10 @@ async function check(id) {
         if (p.data[a + 3] !== d[b + 3]) shape++;
         if (same(p.data, d, a, b)) continue;
         moved++;
-        if (X < x0 || X > x1 || Y < y0 || Y > y1) out++;
+        if (X < x0 || X > x1 || Y < y0 - wide || Y > y1) out++;   // 開ききった勢いだけは、まつげが 1 画素上へ
       }
       assert.deepEqual([shape, out], [0, 0], `${id} ${f}：まぶたは、体の形も、目の枠の外も変えない ${box}`);
-      assert.ok(moved >= 6, `${id} ${f}：まぶたで、目が変わる ${box}`);
+      assert.ok(moved >= (k === LID.wide ? 0 : 6), `${id} ${f}：まぶたで、目が変わる ${box}（段 ${k}）`);
     }
   }
   // 髪の揺れ：動くのは、髪のかたまり（と、その先が通る所）だけ。いちばん大きな揺れで
@@ -80,15 +84,36 @@ await Promise.all(Array.from({ length: 4 }, async () => { while (left.length) aw
   for (const box of s.meta.eyes[f]) { const p = lidPixels(d, w, h, box, s.meta.face, LID.shut, clear, dyed); for (let i = 0; i < p.data.length; i += 4) assert.ok(!(p.data[i + 3] && p.data[i + 1] > 120 && p.data[i + 1] > p.data[i] + 40), '緑の髪が、まぶたの絵に残らない'); }
 }
 
-// 4. まばたきの時計：閉じきる・開いている時間がほとんど・間があく・子ごとにずれる・同じ時刻に何度聞いても同じ
+// 4. まばたきの時計：段の順・閉じるのは速く、開くのはゆっくり・ときどき長めに閉じる・開いている時間がほとんど・間があく・子ごとにずれる・同じ時刻に何度聞いても同じ
 {
-  const run = (seed) => { const b = new Blinker(seed), shut = []; let open = 0, n = 0, was = 0; for (let t = 0; t < 120; t += 1 / 60) { const k = b.lid(t, L); assert.equal(b.lid(t, L), k); n++; if (k === LID.open) open++; if (k === LID.shut && was !== LID.shut) shut.push(t); was = k; } return { shut, open: open / n }; };
+  const ORDER = [LID.half, LID.low, LID.shut, LID.rise, LID.riseHalf, LID.wide], S = L.blinkSec;
+  assert.equal(LID_POSE.length, ORDER.length + 1);
+  assert.ok(S.rise + S.riseHalf + S.wide > (S.half + S.low) * 2 && S.shutLong > S.shut * 3, '開くほうが、ゆっくり');
+  const run = (seed) => {
+    const b = new Blinker(seed), shut = [], hold = []; let open = 0, n = 0, was = LID.open;
+    for (let t = 0; t < 240; t += 1 / 120) {
+      const k = b.lid(t, L); assert.equal(b.lid(t, L), k); n++;
+      if (k === LID.open) open++;
+      if (k !== was) { assert.equal(k, was === LID.wide ? LID.open : was === LID.open ? LID.half : ORDER[ORDER.indexOf(was) + 1], '段をとばさない'); if (k === LID.shut) shut.push(t); if (was === LID.shut) hold.push(t - shut[shut.length - 1]); }
+      was = k;
+    }
+    return { shut, hold, open: open / n };
+  };
   const a = run(3), b = run(60);
-  for (const r of [a, b]) { assert.ok(r.shut.length > 120 / (L.blinkEvery[1] + 1) && r.shut.length < 120 / L.blinkEvery[0] * 1.3, `2 分で ${r.shut.length} 回`); assert.ok(r.open > 0.9); }
+  for (const r of [a, b]) {
+    assert.ok(r.shut.length > 240 / (L.blinkEvery[1] + 1) && r.shut.length < 240 / L.blinkEvery[0] * 1.3, `4 分で ${r.shut.length} 回`);
+    assert.ok(r.open > 0.85, `開いている時間 ${r.open}`);
+    const long = r.hold.filter((v) => v > S.shutLong * 0.9).length; assert.ok(long >= 1 && long < r.hold.length * 0.45, `長めに閉じる ${long}／${r.hold.length}`);
+  }
   assert.notDeepEqual(a.shut, b.shut);
 }
 
-// 5. 立っているとき・抱きついているあいだだけ。歩き・技・石像は、もとの絵のまま
+// 5. はじめからつぶっている目（ウインク）は、枠に入れない。開いている目だけが、まばたきする
+for (const [id, tag, n] of [['peachGal.long', 'idle', 1], ['peachGal.short', 'stand_side', 0], ['flickRunner.a', 'idle', 1], ['tapeCat.a', 'idle', 1], ['fallenPriest.a', 'bind_down', 0]]) {
+  const { meta } = await readSheet(id); assert.equal(meta.eyes[meta.tags[tag].from]?.length ?? 0, n, `${id} ${tag}：つぶった目が、枠に入っている`);
+}
+
+// 6. 立っているとき・抱きついているあいだだけ。歩き・技・石像は、もとの絵のまま
 {
   const v = new SpriteActor({ id: 'x', name: 'x', x: 0, y: 0, speed: 0, color: '#fff' });
   v.update(0.1); assert.ok(v.lifeNow()?.amp > 0);
@@ -97,4 +122,4 @@ await Promise.all(Array.from({ length: 4 }, async () => { while (left.length) aw
   v.action = { tag: 'charm', loop: false, elapsed: 0 }; assert.equal(v.lifeNow(), null); v.action = null;
   v.still = true; assert.equal(v.lifeNow(), null); v.still = false;
 }
-console.log(`まばたきと髪の揺れ：${ids.length} 枚 OK`);
+console.log(`まばたきと髪の揺れ：${ids.length} 枚（眉が動く目 ${brows}）OK`);

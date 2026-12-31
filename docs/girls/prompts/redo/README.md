@@ -2,16 +2,45 @@
 
 届いた絵を組み込んだとき、道具では直せなかったコマだけを集める。**ほかのコマは、頼み直さなくてよい。** 届くまでは、近い絵で代用しているので、ゲームは動く。
 
-**いま頼むコマは、ありません。**
-
 `node tools/redo-docs.mjs` で作り直せる（手で直さない）。頼むコマの一覧は、`tools/redo-docs.mjs` の `ITEMS`。
 
 ## 頼みかた
 
 1. その子の .md を開き、絵ごとの依頼文を 1 つずつ頼む。1 回に、絵を 1 枚だけ。
-2. **見本の絵（base.png）を、必ず見てもらう。** 文だけでは、服の形と頭の大きさが合わない。
+2. **見本の絵（base.png・1-now.png）を、必ず見てもらう。** 文だけでは、服の形と頭の大きさが合わない。
+   - 「◯◯だけを直す」依頼（1-now.png を使うもの）は、**待機の絵を先に頼む。** それが決まってから、2-base.png として添えて、ほかの動きを頼む。
+   - 画像生成は、頼んでいない所も少し変える。できた絵から、直した所だけを切り出して、前の絵に重ねて保存する。直した所の外が、前の絵と 1 画素も変わらないようにする。
 3. できた絵は、表の「保存先」に、その名前で置く。`stand_dirs_4.png` のように番号の付いた絵は、そのコマだけを差し替える（いまの `stand_dirs.png` は消さない）。`fixed/` フォルダに同じ名前の絵があるときは、そちらが先に使われるので、届いた絵を置いたら、`fixed/` の同じ名前の絵を消す。
 4. `npm run sprite -- build <ID>` で組み込む。
+
+## 先に頼む（22 枚・40 コマ）
+
+立ち止まったときや、技のときに、長く見えるコマ。
+
+| 子 | 髪型の置き場所 | 絵 | 直す理由 | 保存先 |
+|---|---|---|---|---|
+| [欄干のギャル](railingGal.md) | `a` | 待機（1 コマ） | ピースサインをしている（決めたのは、棒つきの氷菓子を持つ姿）。いまは、誘惑の 1 コマ目で代用している | `work/railingGal/a/idle.png` |
+| [欄干のギャル](railingGal.md) | `b` | 待機（1 コマ） | ピースサインをしている（決めたのは、棒つきの氷菓子を持つ姿）。いまは、誘惑の 1 コマ目で代用している | `work/railingGal/b/idle.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 待機（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/idle.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 歩き（正面）（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/walk_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 歩き（斜め前）（3 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/walk_diag_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 誘惑（見とれ）（4 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/charm.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 攻撃（正面）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/attack_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 技の予告（構え）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/skill_tell.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 必殺技（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/skill_signature.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 拘束中の敵（正面）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/bind_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 被弾（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/hit.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `a` | 倒れ（敗北）（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/a/down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 待機（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/idle.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 歩き（正面）（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/walk_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 歩き（斜め前）（3 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/walk_diag_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 誘惑（見とれ）（4 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/charm.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 攻撃（正面）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/attack_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 技の予告（構え）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/skill_tell.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 必殺技（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/skill_signature.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 拘束中の敵（正面）（2 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/bind_down.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 被弾（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/hit.png` |
+| [天蓋舟のお姉さん](beddingOnee.md) | `b` | 倒れ（敗北）（1 コマ） | えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり） | `work/beddingOnee/b/down.png` |
 
 ## 届いて、組み込んだもの
 

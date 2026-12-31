@@ -3,7 +3,7 @@
 //   女の子 77 人（ステージ 1〜4：girlSpriteDesigns.js／最後のステージ：finalGirlDesigns.js／堕ちた仲間：companionDesigns.js）、
 //   召喚の子 7 人（summonGirlDesigns.js。2026-12-12）、東洋のステージの子 6 人（eastGirlDesigns.js。2026-12-15）、
 //   サキュバス学園の子 23 人（academyGirlDesigns.js。2026-12-18。見出しに、その子の技の名前 labels を出す）、
-//   花ひらく水の都の子 15 人（lagoonGirlDesigns.js。2026-12-30。plain：体つきを強調する文を入れない。まだ絵が無い）、
+//   花ひらく水の都の子 15 人（lagoonGirlDesigns.js。2026-12-30。plain：体つきを強調する文を入れない。絵は 2026-12-31 に組み込んだ）、
 //   仲間 3 人、主人公・冒険者の男 9 人・行商ちゃん（castDesigns.js）。
 //   全員共通の決まり（同じタッチ・むちむち・困り眉・胸の強調）は src/data/spriteStyle.js。
 //   頭と顔の大きさ（画素数）は src/data/faceSize.js、髪型は 1 人ずつ src/data/hairPlan.js（2026-12-27）。表情は、性格の型で src/data/faceTypes.js（2026-12-28。表 docs/face-table.md も書き出す）。
@@ -29,10 +29,12 @@ import { canvasSpec, FEET_LINE_PCT, SOURCE_FRAME } from '../src/data/characterDe
 import { faceSize, sizeLines } from '../src/data/faceSize.js';
 import { LEG_ROWS, legLines } from '../src/data/legSize.js';
 import { byDrawOrder, DRAW_ORDER, drawStep } from '../src/data/drawOrder.js';
+import { OUTFIT2, outfit2Lines, style2What } from '../src/data/secondOutfits.js';
 import { KEEP_HAIR, fixHairWords, keepsHair, plannedHair } from '../src/data/hairPlan.js';
 import * as S from '../src/data/spriteStyle.js';
 import { PORTRAIT_REDESIGN } from '../src/data/portraitRefs.js';
-import { FACE_OF, FACE_TYPES, faceLines, faceOf } from '../src/data/faceTypes.js';
+import { FACE_OF, FACE_TYPES, faceLines, faceOf, fixMouthWords } from '../src/data/faceTypes.js';
+import { BROW, FACE_PARTS, GAZE, LID, LID_LINE, LIP, LOW_LID, MOUTH, MOUTH_ADD, UNEVEN } from '../src/data/faceParts.js';
 import { LASH_COLOR, PORTRAIT_EYES, EYE_RULES, lashLines, OUTFIT_RULES, OUTFIT_RULES_PLAIN, OUTFIT_MOTIF, IDLE_STANCE, IDLE_BACK, BACK_IDLE } from '../src/data/portraitLooks.js';
 
 const ENEMY_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
@@ -142,7 +144,7 @@ export function hairLines(id, d, style = 'a') {
   return [`- 髪: ${hairOf(id, d)[style].text}`, ...S.HAIR_KEY, ...keep, ...S.HAIR_PAINT_RULES];
 }
 
-function characterLines(id, entry, style) {
+function characterLines(id, entry, style, mid) {
   const { d, kind } = entry;
   const L = ['', '【キャラクター】', `- ${S.fixLook(d.who)}`];
   if (d.charm) L.push(`- ${S.fixLook(d.charm)}`);
@@ -154,11 +156,11 @@ function characterLines(id, entry, style) {
     L.push(...hairLines(id, d, style), ...(d.extra ?? []).map((x) => fixHairWords(id, `- ${S.fixLook(x)}`)), ...d.look.map((x) => fixHairWords(id, S.fixOutfit(x))));
     const emph = d.emphasis ? d.emphasis.map((k) => S.EMPHASIS[k]) : S.emphasisLines(id, ENEMY_BY_ID[id]);
     L.push(...emph);
-    L.push(...faceLines(id));   // 2026-12-28：性格の型と、その子のくせ（data/faceTypes.js）
+    L.push(...faceLines(id, mid));   // 性格の型（data/faceTypes.js）と、1 人ずつの顔の部品（data/faceParts.js。2026-12-31）
     // 2026-12-09：その子だけの目のタッチ（一枚絵から）。誰が誰か、目で分かるように
     if (PORTRAIT_EYES[id]) {
       const [shape, iris, mark] = PORTRAIT_EYES[id];
-      L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。${faceOf(id) ? '形だけの指定。どのくらい開くか・どこを見るかは、上の表情のとおり。' : ''}`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
+      L.push('- この子の目のタッチ（ほかの子と描き分ける。どのコマでも同じ目にする）:', `  ・目の形: ${shape}。${faceOf(id) ? '形だけの指定。どのくらい開くか・どこを見るかは、上の「この子の顔の作り」のとおり。' : ''}`, `  ・虹彩と光: ${iris}。`, `  ・まつげ・目元: ${mark}。`);
     }
     L.push(...lashLines(id));   // 2026-12-29：まつ毛に色のある子（少しだけ）
     if (kind !== 'man') {
@@ -207,7 +209,7 @@ export function spritePrompt(id, mid, style = 'a') {
   L.push(...(kind === 'man' ? S.IDEAL_NOTE_MAN : d.plain ? S.IDEAL_NOTE_PLAIN : S.IDEAL_NOTE));
   L.push('', '【背景】', ...S.STYLE_BACKGROUND, '', '【絵柄】', ...S.STYLE_PIXEL,
     ...(kind === 'man' ? S.BODY_MAN : kind === 'fallen' ? [...S.BODY_GIRL, ...S.BODY_FALLEN_EXTRA] : d.plain ? S.BODY_GIRL_PLAIN : S.BODY_GIRL),
-    ...characterLines(id, entry, style),
+    ...characterLines(id, entry, style, mid),
     ...(id === 'hero' ? [] : ['', ...sizeLines(id, { man: kind === 'man' })]),   // 主人公は、絵がそろっているので、いまの大きさのまま
     '', '【レイアウト】', ...spec.lines);
   const heightRule = HEIGHT_RULE;
@@ -237,21 +239,21 @@ export function spritePrompt(id, mid, style = 'a') {
   if (kind !== 'man' && mid === 'charm') L.push(d.plain ? S.CHARM_RULE_PLAIN : S.CHARM_RULE(S.PART_NAME[attrOf(id)] ?? S.PART_NAME.all));
   if (kind !== 'man') L.push(S.NO_UNDRESS);
   L.push(S.EFFECT_NOTE);
-  return S.noBlush(L.join('\n'));   // 2026-12-18：頬の赤みは、依頼文から消す
+  return S.noBlush(fixMouthWords(id, L.join('\n')));   // 2026-12-18：頬の赤みは、依頼文から消す
 }
 
-/** 2 つ目の髪型：1 つ目の同じポーズの絵を添付して、髪だけ描き変える */
+/** 2 つ目の髪型：1 つ目の同じポーズの絵を添付して、髪だけ（着がえる子は、髪と服。secondOutfits.js）描き変える */
 export function spriteStyle2Prompt(id) {
-  const { d } = spriteEntry(id);
+  const { d } = spriteEntry(id), dress = Boolean(OUTFIT2[id]);
   return ['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
-    '- 添付の 1-base.png（1 つ目の髪型でできた絵）と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの細かさ・同じ頭と顔の大きさで描く。',
-    '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
+    dress ? '- 添付の 1-base.png（1 つ目の髪型でできた絵）と、まったく同じキャラクター・同じポーズ・同じ肌と瞳の色・同じドットの細かさ・同じ頭と顔の大きさで描く。' : '- 添付の 1-base.png（1 つ目の髪型でできた絵）と、まったく同じキャラクター・同じポーズ・同じ配色・同じドットの細かさ・同じ頭と顔の大きさで描く。',
+    dress ? '- 髪型と服を、下の【新しい髪型】【新しい服】に変える。体の大きさ・位置・足元の高さ・頭の位置・顔・手の位置・コマの数と並びは、添付の絵から1ドットも変えない。' : '- 髪型だけを、次のものに変える。体の大きさ・位置・足元の高さ・頭の位置・顔・服・コマの数と並びは、添付の絵から1ドットも変えない。',
     `- 仕上がりの画像サイズ（ピクセル数）も、添付の絵と同じにする（1コマは横${SOURCE_FRAME.w}×縦${SOURCE_FRAME.h}ピクセル。これより小さい画像に縮めない）。`,
-    ...S.STYLE_BACKGROUND, S.NO_KEY_COLOR, S.KEEP_COLORS, ...lashLines(id),
+    ...S.STYLE_BACKGROUND, S.NO_KEY_COLOR, S.KEEP_COLORS, ...(dress ? ['- 服の色は、下の【新しい服】が優先。2 枚目からは、2-hair.png の服と同じ色にする。'] : []), ...lashLines(id),
     '- アンチエイリアス・ぼかし・グラデーション・半透明は使わない。',
     '', '【新しい髪型】', ...hairLines(id, d, 'b'), '- 2-hair.png（この髪型の、同じ人物の絵）も添付してあるときは、髪の形と長さを、その絵にも合わせる（塗り方は、上の文のとおり）。',
-    '- 後ろ姿・横向きのコマでは、この髪型の後ろ・横から見た形を描く。'].join('\n');
+    '- 後ろ姿・横向きのコマでは、この髪型の後ろ・横から見た形を描く。', ...outfit2Lines(id)].join('\n');
 }
 
 /** 保存先（work/ からの相対） */
@@ -299,7 +301,7 @@ function doc(id) {
   if (twoStyles) {
     const h = hairOf(id, d);
     L.push(`1. **1 つ目の髪型（${h.a.label}）**から作る。下の文を、1 回に 1 つずつ ChatGPT に貼る。`, `   - ${first}`, ...(nowNote ? [`   - ${nowNote}`] : []), ...(backNote ? [`   - ${backNote}`] : []), `   - 保存先：\`${dirOf('a')}/<ファイル名>\``,
-      `2. **2 つ目の髪型（${h.b.label}）**は、1 つ目の同じポーズの絵（1-base.png）を添付して、髪だけ描き変えてもらう。`, `   - 保存先：\`${dirOf('b')}/<ファイル名>\``);
+      `2. **2 つ目の髪型（${h.b.label}）**は、1 つ目の同じポーズの絵（1-base.png）を添付して、${style2What(id)}${OUTFIT2[id] ? 'を' : ''}描き変えてもらう。`, `   - 保存先：\`${dirOf('b')}/<ファイル名>\``);
   } else {
     L.push('1. 下の文を、1 回に 1 つずつ ChatGPT に貼る。', `   - ${first}`, ...(nowNote ? [`   - ${nowNote}`] : []), ...(backNote ? [`   - ${backNote}`] : []), `   - 保存先：\`${dirOf()}/<ファイル名>\``);
   }
@@ -308,7 +310,7 @@ function doc(id) {
     id === 'hero' ? '5. 待機の絵ができたら、いまの絵と並べて、頭の大きさと身長が同じかを確かめる。'
       : `5. 待機の絵ができたら、まず**大きさ**を確かめる（1 コマ 216×324 の中の画素数。2 画素までのずれはよい）：身長 ${size.body}・頭の高さ ${backIdle(id) ? `${size.turned}〜${size.head}（背中を向けてふり返る姿なので、顔が少し小さく見えてよい。下の 2 つは、歩き（正面）の絵で確かめる）` : size.head}・顔の幅 ${size.width}${kind === 'man' ? '' : `・左右の黒目の間 ${size.eyeGap}`}。ちがっていたら、「頭の高さを ${size.head} 画素、顔の幅を ${size.width} 画素に直す」のように、数字で頼む。ほかのコマは、この待機の絵が見本になるので、ここで必ずそろえる。脚が長く細ければ「脚を短く（股は身長の約45%、ひざは約25%の高さ）」と足す。`);
   if (kind !== 'man') L.push(`6. ${d.plain ? '体が細く見えたら「体の太さを、見本（proportions.png）と同じ比率に」と足す。肌が出ていたら「服とタイツで、しっかり覆う」と足す。' : '体が細く見えたら「胸とお尻をもっと大きく、太ももをむっちり、腰はもっと細く」と足す。'}眉がつり上がったら「眉を下げて困り眉に」と足す。`,
-    ...(faceOf(id) ? [`   - 表情が弱い・ほかの子と同じ笑顔に見えたら、「この子の表情の、目・眉・口を、もっとはっきり」と足す（この子は「${faceOf(id).label}」。型の表：\`docs/face-table.md\`）。`] : []),
+    ...(faceOf(id) ? [`   - 表情が弱い・ほかの子と同じ笑顔に見えたら、「この子の顔の作りの、${['上まぶた', '黒目', '口'].filter((w) => (w === '口' ? !faceOf(id).hide.mouth : !faceOf(id).hide.eyes)).join('・')}を、文のとおりに」と、部品の名前を 1 つずつ言う（この子は「${faceOf(id).label}」。表：\`docs/face-table.md\`）。`] : []),
     '   - 肩幅が広く・ごつく見えたら「肩幅をせまく、なで肩に。肩まわりの飾りと襟を小さく、袖は細く」と足す。それでも直らない子は `src/data/spriteStyle.js` の `NARROW_SHOULDERS` に ID を足して、`node tools/sprite-prompts.mjs` で作り直す（その子の文に、肩の注意が入る）。',
     `   - 横向きの脚が太く描かれたら「横向きの脚を細く。脚1本を、正面の絵の脚1本と同じ太さに（ひざの上${LEG_ROWS[0][2]}・ふくらはぎ${LEG_ROWS[2][2]}・足首${LEG_ROWS[3][2]}画素まで。奥の脚は、手前の脚に隠す）」と足す。届いた絵の脚の太さは、\`npm run check:legs -- ${id}\` で測れる。`,
     '   - 飾りが多すぎたら「飾りを減らして、服の形と色だけに」と足す。');
@@ -321,6 +323,7 @@ function doc(id) {
   });
   if (twoStyles) {
     L.push(`## 2 つ目の髪型：${hairOf(id, d).b.label}`, '',
+      ...(OUTFIT2[id] ? [`**服も着がえる：${OUTFIT2[id].name}**（2026-12-31。1 つ目の髪型は、一枚絵と同じ服のまま）。先に [立ち姿の文書](../idle-pose/${id}.md) の 4 番で、立ち絵（idle.png）と向きちがいの立ち姿（stand_dirs.png）を作り、ここでは、その 2 枚（2-hair.png・3-dirs.png）も添付する。`, ''] : []),
       `1 つ目の髪型の**同じポーズの絵**（1-base.png）を添付して、次の文を貼る（${mids.length} 回。ファイル名は 1 つ目と同じ）。`, '',
       '```', spriteStyle2Prompt(id), '```', '');
   }
@@ -340,27 +343,36 @@ function orderTable(id, mids) {
 }
 
 /** 出る場所（表の見出し用） */
-const placeOf = (id) => {
+export const placeOf = (id) => {
   const st = STAGES.find((x) => x.id === ENEMY_BY_ID[id]?.stage || (x.no && x.no === ENEMY_BY_ID[id]?.stage)), g = spriteEntry(id).group;
   return { summon: '召喚の子', companions: '堕ちた仲間', cast: '行商人' }[g] ?? (st ? (st.no <= 5 ? `ステージ ${st.no}・${st.name}` : st.name) : g);
 };
 /** 性格の型と表情の表（docs/face-table.md） */
 export function faceTable() {
   const of = (type) => Object.keys(FACE_OF).filter((id) => FACE_OF[id][0] === type), n = Object.keys(FACE_OF).length;
+  const LINE = { 丸: 'まるい弧', たれ: 'たれ目の弧', 猫: '猫目の弧', 平: '水平', とろ: 'とろんと下がる', 長: '横に長い弧' }, LOW = { 平: '平ら', 上: '少し上がる', 弓: '弓なり（笑い目）', 垂: '目尻がたるむ' };
+  const LOOK = { 正: '正面', 近: '内寄り', 遠: '外寄り', 上: '上目づかい', 横: '流し目', 逸: 'そらす', 伏: '伏し目' }, GAP = { 片細: '片目が細い', 片閉: 'ウインク', 片閉左: 'ウインク（左）' }, WEAR = { 牙右: '八重歯 1 本', 牙両: '牙 2 本', 舌右: '舌先' };
+  const BROWS = { 弧: 'なだらかな弧', 下がり: '下がり眉', 八: '八の字', つまみ: '眉頭だけ上がる', 水平: '水平', 片上: '片方だけ高い', 短丸: '短くて丸い', 長細: '細くて長い', 高弧: '高い弧', 低め: '低い' };
+  const face = (id) => { const p = FACE_PARTS[id], h = FACE_OF[id][3]?.hide ?? {}; return [h.eyes ?? [LID[p.lid][0], LINE[p.line], ...(p.low === '平' ? [] : [`下まぶたは${LOW[p.low]}`]), LOOK[p.gaze], ...(p.uneven ? [GAP[p.uneven]] : [])].join('・'), BROWS[p.brow], h.mouth ?? [MOUTH[p.mouth][0], `唇は${{ 厚: '厚い', 並: 'ふつう', 薄: 'うすい' }[p.lip]}`, ...(p.add ? [WEAR[p.add]] : [])].join('・')]; };
+  const list = (key, o, name, text) => Object.entries(o).map(([k, v]) => `| ${name(k, v)} | ${text(v)} | ${Object.values(FACE_PARTS).filter((p) => String(p[key]) === k).length} |`);
   return ['# 性格の型と表情', '',
-    '`node tools/sprite-prompts.mjs` で作り直せる（手で直さない）。もとは `src/data/faceTypes.js`。', '',
-    '- 利用者が決めたこと（2026-12-28）：シーフちゃんの甘サドの顔は、この強さでよい。ほかの子は、全員を甘サドにせず、**その子の性格に合わせる**。下の 11 の型と表情で進める。',
-    `- ${n} 人（敵の女の子・堕ちた仲間・行商ちゃん）。仲間 7 人は 12-26 に描き直したばかりで、表情も決まっているので入れない。`,
-    '- 効くのは、**これから描く絵の依頼文だけ**（立ち姿・歩き・攻撃・技・拘束）。いまの絵は変わらない。シーフちゃんは、もうこの顔になっている。',
-    '- 顔は、型の目・眉・口に、1 人ずつの「くせ」を重ねる。同じ型でも、同じ顔にしない。太字は、型の文のかわりに使う、その子だけの形。',
-    '- 全員に共通：眉尻は下げる（強さだけ、型で変える）。にらむ顔・見下ろす顔にしない。頬の赤みは描かない。',
+    '`node tools/sprite-prompts.mjs` で作り直せる（手で直さない）。もとは `src/data/faceTypes.js`（性格・くせ・場面ごとの変わり方）と `src/data/faceParts.js`（顔の部品と、1 人ずつの組み合わせ）。', '',
+    '- 利用者が決めたこと（2026-12-28）：シーフちゃんの甘サドの顔は、この強さでよい。ほかの子は、全員を甘サドにせず、**その子の性格に合わせる**。下の 11 の型で進める。',
+    '- 利用者が決めたこと（2026-12-31）：対応する一枚絵に似せるのではなく、**性格とキャラごとの表情（目の作り・口の形など）を、もっと細かく**。型の文だけだと、同じ型の子が同じ顔になっていたので、目・眉・口・首を部品に分けて、1 人ずつ組み合わせた。',
+    `- ${n} 人（敵の女の子・堕ちた仲間・行商ちゃん）。目と口の組み合わせが同じ子は、1 人もいない。仲間 7 人は 12-26 に描き直したばかりで、表情も決まっているので入れない。`,
+    '- 4 頭身に描き直した 20 人（`docs/girls/prompts/remake/`）と、花ひらく水の都の 15 人は、もう絵が届いているので、絵の顔が基準。この表と違う所は、絵に合わせる。',
+    '- 効くのは、**これから描く絵の依頼文だけ**（立ち姿・歩き・攻撃・技・拘束）。いまの絵は変わらない。',
+    '- 全員に共通：眉尻は下げる。にらむ顔・見下ろす顔にしない。頬の赤みは描かない。虹彩の大きさは全員同じで、まぶたで、かくす量がちがう。',
     '- かわいいポーズ（`src/data/cutePoses.js`）の表情は、いつもとちがう顔を見せるための文なので、そのまま。', '',
     `## まつ毛に色のある子（${Object.keys(LASH_COLOR).length} 人）`, '', '利用者（2026-12-29）：まつ毛にも色があると個性が出る。人数は少なめ。もとは `src/data/portraitLooks.js` の `LASH_COLOR`。ほかの子は、黒に近い濃い色のまま。', '',
     '| 子 | 出る場所 | まつ毛の色 | わけ |', '|---|---|---|---|', ...Object.entries(LASH_COLOR).map(([id, c]) => `| ${spriteEntry(id).d.name}（${id}） | ${placeOf(id)} | ${c.name}（${c.color}・ふちは ${c.deep}） | ${c.why} |`), '',
-    '## 型と表情', '', '| 型 | どんな子 | 人数 | 目 | 眉 | 口 |', '|---|---|---|---|---|---|',
-    ...Object.entries(FACE_TYPES).map(([k, t]) => `| **${t.label}** | ${t.of} | ${of(k).length} | ${t.eyes} | ${t.brows} | ${t.mouth} |`), '',
-    ...Object.entries(FACE_TYPES).flatMap(([k, t]) => [`## ${t.label}（${of(k).length} 人）`, '', '| 子 | 出る場所 | 性格 | この子だけのくせ |', '|---|---|---|---|',
-      ...of(k).map((id) => { const [, nature, own, o = {}] = FACE_OF[id], all = { ...o, ...o.hide }; return `| ${spriteEntry(id).d.name}（${id}） | ${placeOf(id)} | ${nature} | ${own}${[['eyes', '目'], ['brows', '眉'], ['mouth', '口']].filter(([x]) => all[x]).map(([x, w]) => `。**${w}：${all[x]}**`).join('')} |`; }), ''])].join('\n');
+    '## 型', '', '「攻める・誘う・やられ」は、いつもの顔からの変わり方。', '', '| 型 | どんな子 | 人数 | 攻める・技 | 誘う・見せる | やられ・お願い |', '|---|---|---|---|---|---|',
+    ...Object.entries(FACE_TYPES).map(([k, t]) => `| **${t.label}** | ${t.of} | ${of(k).length} | ${['aim', 'lure', 'hurt'].map((x) => t.scenes[x][0]).join(' | ')} |`), '',
+    ...Object.entries(FACE_TYPES).flatMap(([k, t]) => [`## ${t.label}（${of(k).length} 人）`, '', '| 子 | 出る場所 | 性格 | 目 | 眉 | 口 | この子だけのくせ |', '|---|---|---|---|---|---|---|',
+      ...of(k).map((id) => `| ${spriteEntry(id).d.name}（${id}） | ${placeOf(id)} | ${FACE_OF[id][1]} | ${face(id).join(' | ')} | ${FACE_OF[id][2]} |`), '']),
+    '## 部品の一覧', '', '数字は、1 コマ 横 216×縦 324 の画素。片目は横 15×縦 13、顔の幅は 43。', '',
+    ...[['lid', '上まぶたの下がり方', LID, (k, v) => v[0], (v) => `${v[2]}（見える虹彩の高さ ${v[1]}）`], ['line', '上まぶたの線', LID_LINE, (k) => LINE[k], (v) => v], ['low', '下まぶた', LOW_LID, (k) => LOW[k], (v) => v[1]], ['gaze', '黒目', GAZE, (k) => LOOK[k], (v) => v], ['uneven', '左右の差', UNEVEN, (k) => GAP[k], (v) => v[1]], ['brow', '眉', BROW, (k) => BROWS[k], (v) => v], ['mouth', '口', MOUTH, (k, v) => v[0], (v) => v[3]], ['lip', '唇', LIP, (k) => ({ 厚: '厚い', 並: 'ふつう', 薄: 'うすい' })[k], (v) => v], ['add', '口に足す物', MOUTH_ADD, (k) => WEAR[k], (v) => v]]
+      .flatMap(([key, t, o, name, text]) => [`### ${t}`, '', '| 名前 | 作り | 人数 |', '|---|---|---|', ...list(key, o, name, text), ''])].join('\n');
 }
 
 /** はじめに 1 人だけ試す子：左右が同じ形で、大きさ・服・花のずれを確かめやすい */
@@ -370,7 +382,7 @@ export function lagoonReadme() {
   const ids = Object.keys(LAGOON_DESIGNS), HAND = { left: '左', right: '右' }, first = LAGOON_DESIGNS[LAGOON_FIRST].name, one = promptMotions(LAGOON_FIRST);
   return ['# 花ひらく水の都の 15 人：絵の依頼', '',
     '`node tools/sprite-prompts.mjs` で作り直せる（手で直さない）。もとは `src/data/lagoonGirlDesigns.js`。', '',
-    'どの子も、はじめて描く。ゲームでは、絵が届くまで、ほかの子の絵を借りて出る。', '',
+    ids.some(noArt) ? 'どの子も、はじめて描く。ゲームでは、絵が届くまで、ほかの子の絵を借りて出る。' : '**15 人とも、絵が届いて、ゲームに入っている**（2026-12-31）。このページは、描き直しと、しぐさの絵（③）を足すときに使う。', '',
     '## 15 人に共通', '',
     '- **服で、しっかり覆う。** 肌が見えるのは、顔・首・手だけ。体の部位を強調しない。女の子らしさは、手つき・表情・小物で見せる。',
     '- **頭身は約 4**。頭と顔の大きさは、画素数で書いてある。前髪で目を隠さない。',
@@ -419,10 +431,11 @@ function writeAll() {
     '- **拘束は、静かに「つかまえている」絵**（2026-12-18 作り直し）：参考パックの依頼文には性的な言葉を使わない。部位ごとに、抱きしめる・耳もとに顔を寄せる・手をつかまえる・背中で寄りかかる・通せんぼ。2 コマの差は息づかいくらい（2〜4 ドット。足・体の向き・大きさは同じ）。全員分は `npm run sprite -- packs` で `work/<ID>/pack/<モーション>/` に作る（`src/data/spriteStyle.js` の `BIND_PLAIN_POSES`・`BIND_MOTION_RULE`）。',
     '- **女の子はむちむちに**：太ももは触れ合うくらい太く、お尻は丸く大きく、腰は細く。服は体に沿わせて、体のラインが見えるように（体の前を隠すマント・ローブにしない）。',
     '- **上から目線をやめる**：見下ろす・あごを上げる顔は使わない（文も置き換えた）。眉は全員、困り眉ぎみ（2026-12-18）。',
-    `- **表情は性格に合わせる**（2026-12-28。\`src/data/faceTypes.js\`・表は [docs/face-table.md](../../face-table.md)）：${Object.keys(FACE_TYPES).length} の型（${Object.values(FACE_TYPES).map((t) => t.label).join('・')}）ごとに目・眉・口を決めて、1 人ずつのくせを重ねる。甘サドの顔は「${FACE_TYPES.tease.label}」の子だけ。仲間 7 人は、いまの表情のまま。`,
+    `- **表情は性格に合わせる**（2026-12-28。\`src/data/faceTypes.js\`・表は [docs/face-table.md](../../face-table.md)）：${Object.keys(FACE_TYPES).length} の型（${Object.values(FACE_TYPES).map((t) => t.label).join('・')}）で気持ちと場面ごとの変わり方を決め、目・眉・口・首の作りは、1 人ずつ部品（\`src/data/faceParts.js\`。2026-12-31）で決める。同じ顔の子はいない。甘サドの顔は「${FACE_TYPES.tease.label}」の子だけ。仲間 7 人は、いまの表情のまま。`,
     '- **頬の赤みは描かない**（2026-12-18）：チーク・赤い丸・斜線は無し。照れ・うっとりは、眉と目と口の形で見せる。元の表に「頬が赤い」「頬を染めて」が残っていても、依頼文にするときに取りのぞく（`src/data/spriteStyle.js` の `noBlush`）。狐の隈取り・紅の線のような化粧は残す。',
     '- **縦に引きのばさない**（2026-12-18）：顔はあごをとがらせない丸みのある形、首・胴は短く。縦長に描かれやすい子（ねこみみメイド）は `TALL_PRONE` で、もっと強く言う。それでも縦に伸びた絵は、組み込み（`npm run sprite -- build`）で、idle の比率（頭の幅に対する体の高さ）に合わせて縦だけ縮めて戻す（`TALL_PRONE` の子は自動。ほかの子は `scale.json` に `"squash": "auto"`、手で決めるなら `"squash": { "walk_side": 0.9 }`）。',
-    '- **髪型は 1 人ずつ決めてある**（2026-12-27。`src/data/hairPlan.js`）：形（30 種類あまり）・長さ・前髪を決めて、同じステージでかぶらないようにした。短くても、あごより下まで。耳とえり足の出る短い髪・外はね・ばさばさの毛先にしない。髪は 5 色で、束・すじ・光の帯まで描く（`HAIR_SHAPE_RULES`・`HAIR_PAINT_RULES`）。仲間 7 人・堕ちた仲間・行商ちゃん・満員のお姉さんは、いまの髪型のまま。',
+    '- **髪型は 1 人ずつ決めてある**（2026-12-27。`src/data/hairPlan.js`）：形（45 種類）・長さ・前髪（10 種類）を決めて、同じステージでかぶらないようにした。短くても、あごより下まで。耳とえり足の出る短い髪・外はね・ばさばさの毛先にしない。髪は 5 色で、束・すじ・光の帯まで描く（`HAIR_SHAPE_RULES`・`HAIR_PAINT_RULES`）。仲間 7 人・堕ちた仲間・行商ちゃん・満員のお姉さんは、いまの髪型のまま。',
+    `- **2 つ目の髪型では、服も着がえる**（2026-12-31、利用者の決定。\`src/data/secondOutfits.js\`）：お城の組の ${Object.keys(OUTFIT2).length} 人。1 つ目の髪型は、一枚絵と同じ服のまま。${Object.entries(OUTFIT2).map(([id, o]) => `${spriteEntry(id).d.name}＝${o.name}`).join('・')}。`,
     '- **服は体のラインが出るもの**（2026-12-18）：体に張りつく薄い布・ニット・レオタード。上着は短め、スカートはタイトか短め。',
     '- **お尻の子のポーズは子ごとに別**（2026-12-18）：後ろ向きの待機・技の予告・攻撃が全員同じだったので、`HIP_POSES` で一人ずつ変えた。',
     '- **部位別ポーズは子ごとにバリエーション**（2026-12-22）：固有ポーズが無いモーション（待機・歩き・攻撃・誘惑・被弾・命乞い・倒れ・必殺技・技の予告）は、部位ごとに 3 通りのバリエーションから、キャラ ID とモーションのハッシュで 1 つ選ぶ（`src/data/spriteStyle.js` の `*_VARIANTS`・`pickVariant`）。同じ部位の子どうしでもポーズが被りにくい。固有ポーズがある子は今までどおり固有が勝つ。',
@@ -439,11 +452,11 @@ function writeAll() {
     '- **4 頭身に近づける描き直しは別**（2026-12-30）：頭が小さい子と、顔を描き直す子など。一覧はリンク先。その子たちは、ここの依頼文を使わず、[remake/README.md](remake/README.md)（`node tools/remake-docs.mjs` で作り直せる）で頼む。',
     '- **片目を隠す前髪をやめる直しも別**（2026-12-30）：8 人。前髪と隠れていた目だけを直す → [bangs/README.md](bangs/README.md)。これから描く絵は、どの子も、前髪で目を隠さない。',
     '- **描き直しは、立ち絵から**（2026-12-27）：[idle-pose/README.md](idle-pose/README.md) の順に、待機 → 向きちがいの立ち姿 → かわいいポーズ → 2 つ目の髪型。そのあと、ここの依頼文で、歩き・攻撃・技を頼む。できた絵は、組み込むまで `work/redraw/<ID>/` に置く。',
-    '- **花ひらく水の都の 15 人**（2026-12-30。`src/data/lagoonGirlDesigns.js`）：まだ絵が無い、新しい子。入口は [lagoon/README.md](lagoon/README.md)。体つき・攻撃・歩きの文は、ほかの子とちがう（`spriteStyle.js` の `…_PLAIN`）：頭身と大きさは全員と同じで、**全身を服で覆い、体の部位を強調せず、手つき・小物・表情で見せる**。',
+    '- **花ひらく水の都の 15 人**（2026-12-30。`src/data/lagoonGirlDesigns.js`）：2026-12-31 に、15 人とも絵を組み込んだ。入口は [lagoon/README.md](lagoon/README.md)。体つき・攻撃・歩きの文は、ほかの子とちがう（`spriteStyle.js` の `…_PLAIN`）：頭身と大きさは全員と同じで、**全身を服で覆い、体の部位を強調せず、手つき・小物・表情で見せる**。',
     `- **頼む順**（2026-12-28。\`src/data/drawOrder.js\`）：${DRAW_ORDER.map((s) => `${s.mark} ${s.title}（${s.why}）`).join(' → ')}。1 人ずつの表は、その子の文書の「頼む順」。2 つ目の髪型は ③。① と ② がそろったら、1 つ目の髪型だけでゲームに組み込める。`,
     '- **立ち姿を増やす絵は別**（2026-12-27）：横や後ろを向いても棒立ちにならない「向きちがいの立ち姿」と、1 人 2 つの「かわいいポーズ」。[idle-pose/README.md](idle-pose/README.md)（`node tools/idle-pose-docs.mjs` で作り直せる）。', ''];
   for (const [g, rows] of Object.entries(groups)) readme.push(`## ${GROUP_TITLE[g] ?? g}`, '', ...rows, '');
-  readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ）。`, '');
+  readme.push(`合計 ${all} コマ（髪型 2 つの子は、2 つ目は 1 つ目の絵の髪を描き変えるだけ。着がえる子は、髪と服）。`, '');
   fs.writeFileSync(path.join(root, 'README.md'), readme.join('\n'));
   fs.writeFileSync(path.join(root, 'lagoon', 'README.md'), lagoonReadme());
   fs.writeFileSync(path.join(root, '..', '..', 'face-table.md'), faceTable());

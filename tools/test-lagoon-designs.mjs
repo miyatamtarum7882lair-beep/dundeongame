@@ -4,6 +4,7 @@
 //   ポーズはコマの数どおりにあって、そのまま出る・使う手は左右が半分ずつ・色と花が、子ごとにちがう・設計書と同じ名前
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { DRAWN_HAND, handOf } from '../src/data/handSide.js';
 import { LAGOON_DESIGNS } from '../src/data/lagoonGirlDesigns.js';
 import { BODY_GIRL, BODY_GIRL_PLAIN } from '../src/data/spriteStyle.js';
 import { MOTIONS_BY_ID } from '../src/data/motions.js';
@@ -56,11 +57,12 @@ assert.ok(BODY.test(BODY_GIRL.join('')), 'ほかの子の決まりとは、別�
 
 // 子ごとにちがう：服の色・花・立ち姿・看板
 for (const [what, of] of [['服の色', (d) => d.colors], ['花', (d) => d.flower], ['立ち姿', (d) => d.poses.idle[0]], ['看板', (d) => d.poses.skill_signature.join('')], ['飾りどころ', (d) => d.motif]]) assert.equal(new Set(ids.map((id) => of(LAGOON_DESIGNS[id]))).size, 15, `${what}は、15 人ともちがう`);
-// 使う手：左右の数の差は 1 人まで（2026-12-30、利用者）。立ち姿の文と合う
+// 使う手：ゲームで見える手の、左右の数の差は 1 人まで（2026-12-30、利用者。反転して見せる子は、見える側で数える）。立ち姿の文・できた絵と合う
 const hands = { left: 0, right: 0 };
 for (const id of ids) {
   const { hand, poses } = LAGOON_DESIGNS[id], w = { left: '画面の左に見える手', right: '画面の右に見える手' };
-  if (hand) { hands[hand]++; assert.ok(poses.idle[0].includes(w[hand]) && !poses.idle[0].includes(w[hand === 'left' ? 'right' : 'left']), `${id}：使う手`); } else assert.ok(!/画面の(左|右)に見える手/.test(poses.idle[0]), `${id}：両手`);
+  assert.equal(hand, DRAWN_HAND[id] ?? null, `${id}：できた絵で使っている手`);
+  if (hand) { hands[handOf(id)]++; assert.ok(poses.idle[0].includes(w[hand]) && !poses.idle[0].includes(w[hand === 'left' ? 'right' : 'left']), `${id}：使う手`); } else assert.ok(!/画面の(左|右)に見える手/.test(poses.idle[0]), `${id}：両手`);
 }
 assert.ok(Math.abs(hands.left - hands.right) <= 1, `使う手：左 ${hands.left}・右 ${hands.right}`);
 const parts = Object.groupBy(ids, (id) => LAGOON_DESIGNS[id].attr);

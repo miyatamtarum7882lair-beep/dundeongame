@@ -6,7 +6,7 @@ import { HAIR_BANGS, HAIR_KINDS, HAIR_PLAN, KEEP_BOB, KEEP_HAIR, keepsHair } fro
 import { heightK } from '../src/data/spriteBody.js';
 import { EYE_RULES } from '../src/data/portraitLooks.js';
 import { HAIR_KEY, HAIR_PAINT_RULES, HAIR_SHAPE_RULES } from '../src/data/spriteStyle.js';
-import { allSpriteIds, needsRedraw, promptMotions, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
+import { allSpriteIds, needsRedraw, placeOf, promptMotions, spriteEntry, spritePrompt, spriteStyle2Prompt } from './sprite-prompts.mjs';
 
 // 1. 髪型：敵の女の子は全員決まっている。同じステージで、かぶらない
 const girls = allSpriteIds().filter((id) => spriteEntry(id).kind === 'girl');
@@ -26,6 +26,12 @@ for (const [g, ids] of groups) {
     assert.ok(!looks.has(look), `${g}：形と前髪の組が同じ（${looks.get(look)}・${id}：${h.label}）`); looks.set(look, id);
   }
   for (const [kind, list] of Object.entries(kinds)) assert.ok(list.length <= 3, `${g}：「${HAIR_KINDS[kind][0]}」が ${list.length} 人（${list.join('・')}）`);
+}
+// ゲームで出る場所でも、1 つ目の髪型の形は 1 人だけ（出る場所は、あとから変わったことがある。2026-12-31）
+const DRAWN = new Set(['nekoMaid', 'jitoMaid', 'headMaid']);   // 屋敷の、丸いボブの 3 人。新しい絵ができたあとなので、そのまま
+for (const [g, ids] of Map.groupBy(Object.keys(HAIR_PLAN).filter((id) => !DRAWN.has(id)), placeOf)) {
+  const first = new Map();
+  for (const id of ids) { const h = HAIR_PLAN[id].a; assert.ok(!first.has(h.kind), `${g}：1 つ目の髪型の形が同じ（${first.get(h.kind)}・${id}：${h.label}）`); first.set(h.kind, id); }
 }
 
 // 2. 顔の大きさ：身長の倍率を掛けると、全員同じ。顔の形で変わるのは、2 画素まで

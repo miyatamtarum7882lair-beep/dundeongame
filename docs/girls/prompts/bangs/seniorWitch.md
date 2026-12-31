@@ -6,7 +6,7 @@
 
 ![いまの絵（1 つ目の髪型）](img/seniorWitch-a.png) ![2 つ目の髪型](img/seniorWitch-b.png)
 
-## ① 立ち姿（1 つ目の髪型：ハーフアップ）
+## ① 立ち姿（1 つ目の髪型）
 
 添付：`docs/girls/prompts/bangs/img/seniorWitch-a.png`（1-now.png）
 
@@ -41,7 +41,7 @@
 - 頬の赤み（チーク・丸・斜線）・汗・文字・効果は描かない。1-now.png のほおの赤い線は消して、左右を同じ肌の色にする。
 ```
 
-## ② 立ち姿（2 つ目の髪型：低いおだんご）
+## ② 立ち姿（2 つ目の髪型）
 
 ①が決まってから。添付：`docs/girls/prompts/bangs/img/seniorWitch-b.png`（1-now.png）・決まった①の絵（2-base.png）
 

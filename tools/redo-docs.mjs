@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { SOURCE_FRAME } from '../src/data/characterDesigns.js';
 import { legLines } from '../src/data/legSize.js';
+import { MOTIONS_BY_ID } from '../src/data/motions.js';
 import { EFFECT_NOTE, HAIR_KEY, STYLE_BACKGROUND, STYLE_PIXEL } from '../src/data/spriteStyle.js';
 import { spriteEntry } from './sprite-prompts.mjs';
 
@@ -18,13 +19,54 @@ const { w: W, h: H } = SOURCE_FRAME;
 
 /** 頼むコマ。part 1：先に頼む・2：余裕があれば。絵が届いて組み込んだら、その行を消す（前の 20 枚の書きかたは、git の 18db4a1f のこのファイル）
  *  { part, id, dir 髪型の置き場所, file 'stand_dirs_4.png'（番号付き＝1 コマだけ）か 'attack_up.png', frames コマの数, title, why 直す理由,
- *    refs 見本に並べるコマ ['idle:1', 'walk_up:1']（<モーション>:<コマ>）, refNote 見本の説明, lines ポーズの行, legs 横・斜めの脚の太さの行を足すか } */
-export const ITEMS = [];
+ *    refs 見本に並べるコマ ['idle:1', 'walk_up:1']（<モーション>:<コマ>）, refNote 見本の説明, lines ポーズの行, legs 横・斜めの脚の太さの行を足すか }
+ *  いまの絵の一部だけを直してもらう（2026-12-31）：fix を使う。edit 直す所の名前・lines 直しかた・keep 残す所・base 決まった立ち姿も添えるか・after 組み込むときの注意 */
+const fix = (id, dir, mid, o) => { const n = MOTIONS_BY_ID[mid].draw; return { part: 1, id, dir, file: `${mid}.png`, frames: n, title: MOTIONS_BY_ID[mid].label, refs: Array.from({ length: n }, (_, i) => `${mid}:${i + 1}`), base: mid !== 'idle', ...o }; };
+const CANDY = {
+  edit: '画面の右に見える手', why: 'ピースサインをしている（決めたのは、棒つきの氷菓子を持つ姿）。いまは、誘惑の 1 コマ目で代用している',
+  lines: ['- ピースサインをやめて、棒つきの氷菓子を持つ手にする。', '- 手は、いまと同じ場所・同じ大きさ。人さし指から小指までで棒をにぎり、手の甲をこちらへ向ける。', '- 氷菓子は、まっすぐ立てて、顔の横に持つ。大きさは、幅 10 画素・高さ 18 画素くらいで、角の丸い長方形。上の半分が桃色、下の半分が白。棒は薄い茶色で、手との間に 3 画素だけ見える。',
+    '- 氷菓子は、口・ほお・目に重ねない。口につけない。髪の房の前に描き、暗い色の 1 ドットの輪郭で、髪と分ける。'],
+  keep: ['ジャンパーのポケットに入れた、もう片方の手'], after: 'work/railingGal/a と b の scale.json から、pick の idle の行を消してから組み込む（残っていると、誘惑の 1 コマ目のままになる）'
+};
+const COLLAR = {
+  edit: '寝間着のえりもと', why: 'えりが大きく開いている（決めたのは、首もとまで閉じた、丸いえり）',
+  lines: ['- 首から下の、肌が見えている所を、寝間着と同じクリーム色の、厚手の編み地でおおう。肌が見えるのは、顔・首・手だけにする。', '- えりは、首の付け根にそった、細い丸えり。1 本の線で描く。',
+    '- えりの下は、1 枚の平らな編み地。上から下へ、細いたてのすじを、すそと同じ間隔で入れる。いまの、ななめに重なった布の線は消す。', '- 影は、いまの服と同じ色で、1 段だけ。左右のわきと、腰のひもの上に、うすく入れる。まん中に、たての影や線を入れない。', '- どのコマも、同じえりの形・同じ高さにする。'],
+  keep: ['すみれ色のガウン・腰のひもと花・枕・服のすそ・タイツ・スリッパ'], after: '1 つの髪型の全部がそろってから組み込む（混ざると、動いた瞬間に服が変わる）'
+};
+/** えりもとが、はっきり見える動き（横向き・後ろ向き・手を合わせる絵は、いまのままでよい） */
+const COLLAR_MOTIONS = ['idle', 'walk_down', 'walk_diag_down', 'charm', 'attack_down', 'skill_tell', 'skill_signature', 'bind_down', 'hit', 'down'];
+export const ITEMS = [
+  ...['a', 'b'].map((dir) => fix('railingGal', dir, 'idle', CANDY)),
+  ...['a', 'b'].flatMap((dir) => COLLAR_MOTIONS.map((mid) => fix('beddingOnee', dir, mid, COLLAR)))
+];
 /** 届いて、組み込んだもの（依頼書の下に、記録として残す） */
 const DONE = [['2026-12-28', 'ステージ 1 の 7 人・20 枚。後ろ向き・斜め後ろの立ち姿（おっぱいサキュバス・むちむちギャル・堕ちたシスター・ももちゃん）、足を踏み下ろすコマ（堕ちたシスター）、後ろ向きの攻撃と拘束（シーフちゃん・メイドさん・甘やかしお姉さん・堕ちたシスター）']];
 
+/** いまの絵の一部だけを直す依頼文（2026-12-31）。描き足しではないので、大きさは測らせず、「ほかは変えない」だけを強く言う */
+function editPrompt(it) {
+  const { frames: n } = it, many = n > 1;
+  return ['【仕事】',
+    `- 添付の 1-now.png の、${it.edit}だけを直す。ほかは、1ドットも変えない。画像を1枚だけ出力する。表・コード・説明文は不要。`,
+    ...(many ? [`- 1-now.png には、左から順に、${n}コマが並んでいる。コマの数・順番・ポーズは変えない。どのコマも、同じように直す。`] : []),
+    ...(it.base ? [`- 添付の 2-base.png は、同じ人物の、直した立ち姿（決定した絵）。${it.edit}の形と色を、これに合わせる。ポーズは写さない。`] : []),
+    '- 大人の女性（成人）のオリジナルのキャラクター。服は、きちんと着たまま。', '',
+    '【直す所】', ...it.lines, '',
+    '【残す所】1-now.png のとおり',
+    '- 顔・目・口・表情・視線・髪型。頭と顔の大きさ。体の形・ポーズ・背の高さ・立っている場所。',
+    ...it.keep.map((k) => `- ${k}。`), '',
+    '【絵柄】',
+    '- ドット絵。1ドットは、仕上がりの1ピクセル。輪郭は、暗い色の1ドットの線。ぼかし・半透明・なめらかなグラデーションは使わない。',
+    '- 背景は、単色のマゼンタ（#ff00ff）だけ。キャラクターには、この色に近い色を使わない。',
+    '- 髪の色:', ...HAIR_KEY,
+    `- 仕上がり: 横${W * n}×縦${H}ピクセル（1-now.png と同じ）。大きく描いてから、この大きさに整えてよい。${many ? 'キャラは、となりのコマに触れない。' : ''}`, '',
+    '【してはいけないこと】',
+    '- 頭・顔・目を大きくしない。脚や腰の太さを変えない。幼く見せない。',
+    '- 新しい飾りを足さない。汗・文字・効果は描かない。'].join('\n');
+}
 /** 依頼文。box：見本の絵で測った、いちばん上の行と足の裏の行 */
 export function redoPrompt(it, box) {
+  if (it.edit) return editPrompt(it);
   const { frames: n } = it, many = n > 1;
   return ['【共通の指示】',
     '- 画像生成機能で、画像を1枚だけ出力する。表・コード・文字での出力は禁止。説明文や感想も不要。',
@@ -74,8 +116,8 @@ async function writeAll() {
   const sum = (p) => `${group(p).length} 枚・${group(p).reduce((a, it) => a + it.frames, 0)} コマ`;
   for (const id of ids) {
     const mine = ITEMS.filter((it) => it.id === id);
-    fs.writeFileSync(path.join(DIR, `${id}.md`), [`# 描き直しの依頼文：${nameOf(id)}（${id}）`, '', `頼みかたは [README.md](README.md)。1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、その下の見本の絵（base.png として添付）を、必ず見てもらう。`, '',
-      ...mine.flatMap((it, i) => [`## ${i + 1}. ${it.title}（髪型 ${it.dir}・${it.part === 1 ? '先に頼む' : '余裕があれば'}） → \`work/${id}/${it.dir}/${it.file}\``, '', `- 直す理由：${it.why}。`, `- 大きさ：横 ${W * it.frames}×縦 ${H} ピクセル（${it.frames} コマ）。`, `- 添付する画像（base.png）：\`${REL}/${imageOf(it)}\``, '', `![base.png](${imageOf(it)})`, '', '```', redoPrompt(it, boxes.get(it)), '```', ''])].join('\n'));
+    fs.writeFileSync(path.join(DIR, `${id}.md`), [`# 描き直しの依頼文：${nameOf(id)}（${id}）`, '', `頼みかたは [README.md](README.md)。1 回に、絵を 1 枚だけ頼む。依頼文といっしょに、その下の見本の絵（${mine[0].edit ? '1-now.png' : 'base.png'} として添付）を、必ず見てもらう。`, '',
+      ...mine.flatMap((it, i) => [`## ${i + 1}. ${it.title}（髪型 ${it.dir}・${it.part === 1 ? '先に頼む' : '余裕があれば'}） → \`work/${id}/${it.dir}/${it.file}\``, '', `- 直す理由：${it.why}。`, `- 大きさ：横 ${W * it.frames}×縦 ${H} ピクセル（${it.frames} コマ）。`, ...(it.edit ? [`- 添付する画像：\`${REL}/${imageOf(it)}\`（1-now.png）${it.base ? '・直して決まった、同じ髪型の待機の絵（2-base.png）' : ''}`, ...(it.after ? [`- 届いたら：${it.after}。`] : [])] : [`- 添付する画像（base.png）：\`${REL}/${imageOf(it)}\``]), '', `![いまの絵](${imageOf(it)})`, '', '```', redoPrompt(it, boxes.get(it)), '```', ''])].join('\n'));
   }
   fs.writeFileSync(path.join(DIR, 'README.md'), ['# 描き直しの依頼書', '',
     '届いた絵を組み込んだとき、道具では直せなかったコマだけを集める。**ほかのコマは、頼み直さなくてよい。** 届くまでは、近い絵で代用しているので、ゲームは動く。', '',
@@ -83,7 +125,8 @@ async function writeAll() {
     '`node tools/redo-docs.mjs` で作り直せる（手で直さない）。頼むコマの一覧は、`tools/redo-docs.mjs` の `ITEMS`。', '',
     '## 頼みかた', '',
     '1. その子の .md を開き、絵ごとの依頼文を 1 つずつ頼む。1 回に、絵を 1 枚だけ。',
-    '2. **見本の絵（base.png）を、必ず見てもらう。** 文だけでは、服の形と頭の大きさが合わない。',
+    '2. **見本の絵（base.png・1-now.png）を、必ず見てもらう。** 文だけでは、服の形と頭の大きさが合わない。',
+    ...(ITEMS.some((it) => it.edit) ? ['   - 「◯◯だけを直す」依頼（1-now.png を使うもの）は、**待機の絵を先に頼む。** それが決まってから、2-base.png として添えて、ほかの動きを頼む。', '   - 画像生成は、頼んでいない所も少し変える。できた絵から、直した所だけを切り出して、前の絵に重ねて保存する。直した所の外が、前の絵と 1 画素も変わらないようにする。'] : []),
     '3. できた絵は、表の「保存先」に、その名前で置く。`stand_dirs_4.png` のように番号の付いた絵は、そのコマだけを差し替える（いまの `stand_dirs.png` は消さない）。`fixed/` フォルダに同じ名前の絵があるときは、そちらが先に使われるので、届いた絵を置いたら、`fixed/` の同じ名前の絵を消す。',
     '4. `npm run sprite -- build <ID>` で組み込む。', '',
     ...(group(1).length ? [`## 先に頼む（${sum(1)}）`, '', '立ち止まったときや、技のときに、長く見えるコマ。', '', ...table(1), ''] : []),

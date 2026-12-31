@@ -106,7 +106,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   t.hero.moveTo(g.tx, g.ty + 1);
   t.hero.setDir(0, -1);
   let shown = 0;
-  t.c.showOff = () => { shown += 1; };
+  t.c.showOff = (_e, o) => { if (!o?.chained) shown += 1; };   // 連携の中の見せつけ（combatGirlCombo.js。まれに始まる）は、数えない（2026-12-31）
   t.exp.actEnemy(g, false);
   assert.equal(shown, 1, '前を向いて通ると、見せつけられる');
   const g2 = greeters[1];
@@ -124,7 +124,7 @@ const has = (log, kind) => log.some((l) => l.kind === kind);
   let d = null;
   for (let i = 0; i < 40 && !d; i++) {   // 指名待ちの扉がある階は約 2 割。10 回だと、まれに出ない（2026-12-09）
     t = setup('corridor');
-    d = t.exp.brothel.doors.find((x) => x.kind === 'nominate');
+    d = t.exp.brothel.doors.find((x) => x.kind === 'nominate' && t.exp.map.decoAt(x.x, x.y) === DECO.ROOMDOOR);   // 両わきに壁の無い入口は、札だけで扉が無い（floor/brothel.js の framed。2026-12-31）
   }
   assert.ok(d, '指名待ちの扉がある');
   const room = t.exp.map.rooms[d.room];

@@ -24,7 +24,7 @@ export const HEAD_FIT = {
   'nekoMaid.bob': [0.93, 50], 'nekoMaid.twin': [0.93, 52], 'peachGal.short': [0.93, 50], 'sweetOnee.long': [0.94, 50], 'traineeSuccubus.semi': [0.94, 54],
   'dragonMiko.a': [0.94, 51], 'dragonMiko.b': [0.94, 51], 'bustSuccubus.short': [0.94, 50], 'sweetOnee.short': [0.95, 48], 'plumpGal.long': [0.95, 56],
   'plumpGal.twin': [0.95, 48], 'secretarySucc.b': [0.95, 52], 'queenSucc.a': [0.95, 49], 'seniorWitch.a': [0.95, 47], 'seniorWitch.b': [0.95, 48],
-  'headMaid.a': [0.95, 47], 'jitoMaid.long': [0.95, 50], 'jitoMaid.short': [0.95, 50], 'latexDoll.a': [0.95, 48], 'gooGirl.bob': [0.95, 49], 'gooGirl.long': [0.95, 48]
+  'jitoMaid.long': [0.95, 50], 'jitoMaid.short': [0.95, 50], 'latexDoll.a': [0.95, 48], 'gooGirl.bob': [0.95, 49], 'gooGirl.long': [0.95, 48]
 };
 const NECK = 15;       // あごの下、この行数で、頭の倍率から体の幅へ戻す
 const HAIR_ROW = 5;    // 髪がこの画素より多い、いちばん上の行：髪のてっぺん

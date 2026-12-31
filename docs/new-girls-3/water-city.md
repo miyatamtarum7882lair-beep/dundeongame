@@ -243,13 +243,13 @@
 - 気づくまでの過ごし方は、いまは独り言だけ。動きは、絵ができてから。
 - 組み合わせは、作った（[combos.md](combos.md)）。ボスは、まだ（利用者の合図を待つ）。
 
-**絵**：15 人とも、いまの子の絵を借りている（`LAGOON_ART`）。絵ができた子から、その行を消す。依頼文は [docs/girls/prompts/lagoon/](../girls/prompts/lagoon/README.md)（はじめの 1 人は、渡し場の船長の立ち絵）。
+**絵**：15 人とも、自分の絵がある（2026-12-31。髪型は 2 つずつ）。立ち姿のしぐさ（③）と、足を置き直した立ち姿は、まだ無い。依頼文は [docs/girls/prompts/lagoon/](../girls/prompts/lagoon/README.md)（はじめの 1 人は、渡し場の船長の立ち絵）。
 
 **顔ぶれ**：この都の 15 人と、遊びに来た 5 人（おあずけ札の仙女・ヴェールの踊り子・金ビキニのギャル・女海賊・セクシーバニー）。区画ごとの出やすさは `src/data/terrainCast.js`。
 
 | 見る所 | 中身 |
 |---|---|
-| `src/data/lagoonGirls.js` | 技の表・数値・借りている絵・技の動き |
+| `src/data/lagoonGirls.js` | 技の表・数値・技の動き |
 | `src/data/lagoonCast.js` | 岸の子と橋の子・花の色 |
 | `src/data/dialogue/lagoon.js` | せりふ |
 | `src/battle/girls/lagoon/` | しくみ（岸の子 `shore.js`・橋の子 `bridge.js`・光るマスの形 `common.js`） |

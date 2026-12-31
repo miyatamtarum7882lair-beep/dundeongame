@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { faceSize } from '../src/data/faceSize.js';
-import { HAIR_BANGS, HAIR_KINDS, HAIR_PLAN } from '../src/data/hairPlan.js';
+import { HAIR_BANGS, HAIR_PLAN } from '../src/data/hairPlan.js';
 import { MOTIONS_BY_ID } from '../src/data/motions.js';
 import { HAIR_KEY } from '../src/data/spriteStyle.js';
 import { motionRows, srcFile } from './remake-docs.mjs';
@@ -96,16 +96,17 @@ export const rowsOf = (id, style) => motionRows(id, style).filter(([m]) => !NO_F
 const idleOf = (id, st) => srcFile(saveDir(id, st), 'idle');
 export const idleSize = async (id, st) => { const m = await sharp(path.join(ROOT, idleOf(id, st))).metadata(); return [m.width, m.height]; };
 
+// 見出しに、髪型の名前は書かない：直すのは、いまの絵。hairPlan.js の名前は、これから描く絵の髪型なので、ちがう子がいる（2026-12-31）
 async function writeAll() {
   const DIR = path.join(ROOT, REL), IMG = path.join(DIR, 'img'), ids = Object.keys(GIRLS); fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(IMG, { recursive: true });
   await Promise.all(ids.flatMap((id) => ['a', 'b'].map((st) => sharp(path.join(ROOT, idleOf(id, st))).flatten({ background: '#ff00ff' }).png({ palette: true, compressionLevel: 9 }).toFile(path.join(IMG, `${id}-${st}.png`)))));
   for (const id of ids) {
-    const [, h] = await idleSize(id, 'a'), hair = (st) => HAIR_KINDS[HAIR_PLAN[id][st].kind][0], part = (st) => rowsOf(id, st).map(([m, l, n, f]) => `| ${l}（${m}） | ${n} | \`${f}\` | \`${OUT}/${saveDir(id, st)}/${m}.png\` |`);
+    const [, h] = await idleSize(id, 'a'), part = (st) => rowsOf(id, st).map(([m, l, n, f]) => `| ${l}（${m}） | ${n} | \`${f}\` | \`${OUT}/${saveDir(id, st)}/${m}.png\` |`);
     fs.writeFileSync(path.join(DIR, `${id}.md`), [`# 前髪の直し：${nameOf(id)}（${id}）`, '', '`node tools/bangs-docs.mjs` で作り直せる（手で直さない）。進めかたは [README.md](README.md)。', '',
       `前髪を「${HAIR_BANGS[bangsOf(id)][0]}」に替えて、両目を見せる。体・服・ポーズは変えない。`, '',
       `![いまの絵（1 つ目の髪型）](img/${id}-a.png) ![2 つ目の髪型](img/${id}-b.png)`, '',
-      `## ① 立ち姿（1 つ目の髪型：${hair('a')}）`, '', `添付：\`${REL}/img/${id}-a.png\`（1-now.png）`, '', `保存先：\`${OUT}/${saveDir(id, 'a')}/idle.png\``, '', '```', idlePrompt(id, h), '```', '',
-      `## ② 立ち姿（2 つ目の髪型：${hair('b')}）`, '', `①が決まってから。添付：\`${REL}/img/${id}-b.png\`（1-now.png）・決まった①の絵（2-base.png）`, '', `保存先：\`${OUT}/${saveDir(id, 'b')}/idle.png\``, '', '```', idlePrompt(id, h, true), '```', '',
+      `## ① 立ち姿（1 つ目の髪型）`, '', `添付：\`${REL}/img/${id}-a.png\`（1-now.png）`, '', `保存先：\`${OUT}/${saveDir(id, 'a')}/idle.png\``, '', '```', idlePrompt(id, h), '```', '',
+      `## ② 立ち姿（2 つ目の髪型）`, '', `①が決まってから。添付：\`${REL}/img/${id}-b.png\`（1-now.png）・決まった①の絵（2-base.png）`, '', `保存先：\`${OUT}/${saveDir(id, 'b')}/idle.png\``, '', '```', idlePrompt(id, h, true), '```', '',
       '## ③ ほかの動き', '', '①と②が決まってから。1 回に 1 枚。文は、どの絵も同じ。添付：下の表の前の絵（1-now.png）・その髪型の決まった立ち姿（2-base.png）', '', '```', motionPrompt(id), '```', '',
       ...['a', 'b'].flatMap((st, i) => [`${i ? '2' : '1'} つ目の髪型`, '', '| 絵 | コマ | 前の絵（1-now.png） | 保存先 |', '|---|---|---|---|', ...part(st), ''])].join('\n'));
   }

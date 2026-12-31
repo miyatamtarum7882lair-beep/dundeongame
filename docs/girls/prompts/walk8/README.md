@@ -2,7 +2,7 @@
 
 `node tools/walk8-docs.mjs` で作り直せる（手で直さない）。決まりは `docs/sprite-walk.md`。
 
-残り：**42 人・166 枚**（1 つ目の髪型だけなら 84 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 95 人。
+残り：**27 人・106 枚**（1 つ目の髪型だけなら 54 枚）。ほかに、先にふつうの絵を描き直す冒険者が 9 人。済んだ子は 110 人。
 
 ## 頼みかた
 
@@ -41,24 +41,6 @@
 - [寝室の姉サキュバス（peachHorn）](peachHorn.md)：4 枚（髪型 2 つ）
 - [寝室の妹サキュバス（violetHorn）](violetHorn.md)：4 枚（髪型 2 つ）
 - [慈愛の聖女（pinkSaint）](pinkSaint.md)：4 枚（髪型 2 つ）
-
-### 花ひらく水の都の女の子（15 人・60 枚）
-
-- [菓子舟のバニー（sweetsBunny）](sweetsBunny.md)：4 枚（髪型 2 つ）
-- [橋下の猫メイド（shoeCat）](shoeCat.md)：4 枚（髪型 2 つ）
-- [天蓋舟のお姉さん（beddingOnee）](beddingOnee.md)：4 枚（髪型 2 つ）
-- [おしろいの小悪魔（powderImp）](powderImp.md)：4 枚（髪型 2 つ）
-- [星読みの占い師（jewelSeer）](jewelSeer.md)：4 枚（髪型 2 つ）
-- [水鏡の吸血鬼（rougeVampire）](rougeVampire.md)：4 枚（髪型 2 つ）
-- [採寸の猫メイド（tapeCat）](tapeCat.md)：4 枚（髪型 2 つ）
-- [着せかえの令嬢（windupLady）](windupLady.md)：4 枚（髪型 2 つ）
-- [爪塗りのお姉さん（nailArtist）](nailArtist.md)：4 枚（髪型 2 つ）
-- [渡し場の船長（ferryCaptain）](ferryCaptain.md)：4 枚（髪型 2 つ）
-- [薔薇流しの魔女（roseWitch）](roseWitch.md)：4 枚（髪型 2 つ）
-- [花束のバニー（wrapBunny）](wrapBunny.md)：4 枚（髪型 2 つ）
-- [欄干のギャル（railingGal）](railingGal.md)：4 枚（髪型 2 つ）
-- [花冠の狼（flowerWolf）](flowerWolf.md)：4 枚（髪型 2 つ）
-- [月傘のサキュバス（parasolSuccubus）](parasolSuccubus.md)：4 枚（髪型 2 つ）
 
 ### 堕ちた仲間（3 人・12 枚）
 
@@ -152,6 +134,21 @@
 - [薔薇園の花嫁（roseBride）](roseBride.md)：4 枚（髪型 2 つ）
 - [月夜の狼（moonWolf）](moonWolf.md)：4 枚（髪型 2 つ）
 - [尾の口のサキュバス（tailMaw）](tailMaw.md)：4 枚（髪型 2 つ）
+- [菓子舟のバニー（sweetsBunny）](sweetsBunny.md)：4 枚（髪型 2 つ）
+- [橋下の猫メイド（shoeCat）](shoeCat.md)：4 枚（髪型 2 つ）
+- [天蓋舟のお姉さん（beddingOnee）](beddingOnee.md)：4 枚（髪型 2 つ）
+- [おしろいの小悪魔（powderImp）](powderImp.md)：4 枚（髪型 2 つ）
+- [星読みの占い師（jewelSeer）](jewelSeer.md)：4 枚（髪型 2 つ）
+- [水鏡の吸血鬼（rougeVampire）](rougeVampire.md)：4 枚（髪型 2 つ）
+- [採寸の猫メイド（tapeCat）](tapeCat.md)：4 枚（髪型 2 つ）
+- [着せかえの令嬢（windupLady）](windupLady.md)：4 枚（髪型 2 つ）
+- [爪塗りのお姉さん（nailArtist）](nailArtist.md)：4 枚（髪型 2 つ）
+- [渡し場の船長（ferryCaptain）](ferryCaptain.md)：4 枚（髪型 2 つ）
+- [薔薇流しの魔女（roseWitch）](roseWitch.md)：4 枚（髪型 2 つ）
+- [花束のバニー（wrapBunny）](wrapBunny.md)：4 枚（髪型 2 つ）
+- [欄干のギャル（railingGal）](railingGal.md)：4 枚（髪型 2 つ）
+- [花冠の狼（flowerWolf）](flowerWolf.md)：4 枚（髪型 2 つ）
+- [月傘のサキュバス（parasolSuccubus）](parasolSuccubus.md)：4 枚（髪型 2 つ）
 - [おあずけ札の仙女（sealNymph）](sealNymph.md)：4 枚（髪型 2 つ）
 - [幻の九尾（yuFox）](yuFox.md)：4 枚（髪型 2 つ）
 - [堕ちた聖騎士（fallenPaladin）](fallenPaladin.md)：4 枚（髪型 2 つ）
