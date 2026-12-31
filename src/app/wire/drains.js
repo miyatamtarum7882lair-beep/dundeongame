@@ -10,6 +10,7 @@ import { boundCharm, drainFx, soloView, soloAnchorWorld, levelHud } from '../bat
 import { effects, world } from '../mapViews.js';
 import { charmAnchorWorld } from './skillFx.js';
 import { announceLearning } from './webs.js';
+import { drainAudio } from '../gaugeViews.js';
 import { mulText } from '../../battle/combatDomainSense.js';
 
 // 拘束中に使われた技：その子のチャームポイントの絵の上に出す
@@ -65,12 +66,12 @@ combat.on('drainPulse', ({ strength = 1, delay = 0 }) =>
 // 敵が吸い取った経験値のポップアップ。続けざまのヒットは短い間まとめて1つにする。
 // 量が多いほど大きく、濃いピンクになる（基準は主人公の今のレベルの必要EXP）
 const pendingExpPopups = new Map();
-let lastFillSe = -Infinity;
 // 大きさの基準：主人公が次のレベルに上がるのに必要な経験値 × bigRatio で最大
 export function expPopupRef() {
   return Math.max(1, (B.battle.exp.ref ?? expNeeded(combat.hs.level, B)) * B.expPopup.bigRatio * combat.stackedFallMul());
 }
 combat.on('enemyExperience', ({ enemy, amount: units, shown, big, room = 1 }) => {
+  drainAudio.taker(enemy);   // 2026-12-31：だれが吸ったか（飲みこむ音は、その子のいる方から。ui/drainAudio.js）
   if (enemy?.bonding) return;   // こすり合わせ中に得た経験値は、ポップアップしない（うるさくなるので）
   const amount = Math.round(shown ?? units);   // 見せるのは、主人公が失ったのと同じ本物の単位
   if (!(amount > 0)) return;   // 見せない分（見入っている間の MP など）
@@ -88,13 +89,6 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big, room = 1 }) =>
     const bigOk = pendingExpPopups.get(enemy)?.big ?? false, tag = roomTag(pendingExpPopups.get(enemy)?.room ?? 1);
     pendingExpPopups.delete(enemy);
     const ref = expPopupRef();
-    // 2026-12-28：吸った子が、ごくっと飲みこんで、満ちる音（その子の側から。core/synth/charm.js）。続けざまの吸い上げ（拘束）では、間をあける
-    const heldBy = Boolean(combat.bound?.binders.some((binder) => binder.unit === enemy));
-    if (exploration.units.includes(enemy) && total / ref >= 0.02 && clock.time - lastFillSe >= (heldBy ? 4.5 : 0.9)) {
-      lastFillSe = clock.time;
-      const k = Math.min(1, Math.sqrt(total / ref));
-      combat.emit('se', { id: 'drainFill', tx: enemy.tx, ty: enemy.ty, delay: 0.1, gain: 0.7 + 0.4 * k, params: { k: k < 0.35 ? 0.2 : k < 0.7 ? 0.5 : 1 } });
-    }
     // 拘束中の分は、ドレインパルスごとのポップアップ（bindDrainPopup）で出す
     if (combat.bound?.binders.some((binder) => binder.unit === enemy)) return;
     if (!exploration.units.includes(enemy)) return;
@@ -104,29 +98,18 @@ combat.on('enemyExperience', ({ enemy, amount: units, shown, big, room = 1 }) =>
     battleFx.handle({ type: 'expGain', x: pos.x, y: pos.y, amount: total, ref, low: B.expPopup.smallRatio / B.expPopup.bigRatio, tMax: bigOk ? 1 : B.expPopup.normalMaxT, room: tag });
   });
 });
-// 経験値を吸われたとき：レベル表示の演出と音（音は短い間隔で鳴りすぎないようにする）
-let lastExpDrainSe = -Infinity;
-let lastSquishSe = -Infinity;
-let lastLevelDownSe = -Infinity;   // 2026-12-15：レベルが下がる音は長いので、続けざまには重ねない
+// 経験値を吸われたとき：レベル表示の演出と音
+//   2026-12-31：音は、3 つの役（吸い上げ → その子に届く → 主人公が失う）だけを、順番に（ui/drainAudio.js）。
+//     前は「ぐにっ」「吸われた」「レベルが下がった」「飲みこんだ」が同じ瞬間に重なって、どれも聞こえなかった
 combat.on('heroExpDrained', (info) => {
   levelHud.onDrain(info, combat.hs);
-  if (info.quiet && !info.levelsLost) return;   // 見とれている間は、音を立てずに、じーっと減っていく
-  // 吸われた多さ（0〜1）：1 回の目安の量を 1 として。音の大きさ・長さ・下に敷く「じゅるる」の強さ（2026-12-15）
-  const big = Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.6 * combat.stackedFallMul()));
+  drainAudio.drained(info);
   //   2026-12-17：レベルの宝石からチャームポイントへの流れ（charmStrike.siphon）と、下に敷く「じゅるる」（audio.feedDrain）は外した
-  // 経験値を吸われるたびに「ぐにっ、ぐにっ」
-  if (performance.now() / 1000 - lastSquishSe >= B.audio.squishIntervalSec) {
-    lastSquishSe = performance.now() / 1000;
-    audio.playSE('expSquish', { gain: 0.8 + 0.2 * Math.min(1, info.amount / Math.max(1, B.battle.expDrainBase * 0.2 * combat.stackedFallMul())), params: { ...(info.soft != null ? { soft: info.soft } : {}), attr: info.sound ?? info.attr, big } });   // 部位ごとに（その子だけの音があれば、それで）、吸われる音が違う
-  }
-  if (info.levelsLost > 0 && clock.time - lastLevelDownSe >= (B.audio.levelDownGapSec ?? 0.9)) {
-    lastLevelDownSe = clock.time;
-    audio.playSE('levelDown', { params: { levels: info.levelsLost, attr: info.attr } });
-  } else if (clock.time - lastExpDrainSe >= B.levelHud.drainSeIntervalSec) {
-    lastExpDrainSe = clock.time;
-    audio.playSE('expDrained', { params: { attr: info.attr, big: info.levelsLost > 0 ? 1 : big } });   // 続けざまにレベルが下がった：長い音を重ねず、強い吸われる音で
-  }
 });
+// レベルが、その子へ移った（召喚の子など）：音を立てない減りだったのを、その子が吸った音に
+combat.on('levelMoved', ({ unit, attr }) => drainAudio.claim(unit, attr));
+// 魔力を吸われた（2026-12-31：前は、音が無かった）
+combat.on('manaTaken', ({ unit, amount }) => drainAudio.mana(unit, amount / Math.max(1, combat.hs.maxMana ?? 1)));
 combat.on('debuffDeepen', ({ id }) => markDebuffDeepen(id, clock.time));
 // 誘惑に引き寄せられて、一歩ずつ歩いていく足音
 combat.on('heroPulled', () => {

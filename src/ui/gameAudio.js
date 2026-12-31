@@ -21,9 +21,10 @@ import { lickDeep } from '../battle/girls/stage4/earLick.js';
  * @param {(tx: number, ty: number) => object} o.spatialAudioOptions
  * @param {() => boolean} o.charmStrikeActive チャームポイントで直接責められている最中（衝撃を小さく）
  * @param {(e: object) => void} o.fxHandle 画面の揺れ・光（battleFx.handle）
+ * @param {(id: string) => number} [o.seGate] 同じ役の音が鳴っていたら 0（2026-12-31。ui/drainAudio.js の gate）
  * @returns {{ updateKissBindStreams: () => void, playKissLayer: (o: object) => void }}
  */
-export function installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive, fxHandle }) {
+export function installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive, fxHandle, seGate = () => 1 }) {
   // ---- 拘束中のキス：左右から、耳元のキスの音を流し続ける（13 分の録音を、ランダムな位置から）----
   let earKissFile = null;   // いま流している耳キスの録音
   function updateKissBindStreams() {
@@ -130,13 +131,17 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
   //   ear（2026-11-29）：'L'・'R'。耳元で、その耳からだけ（真横に振り切り・響きなし・こもらせない）。左右から当たった遠距離攻撃 など
   //   maxDist（2026-12-07）：遠くても、このマスより遠くには聞こえない（向きはそのまま。危機の仲間の声など、聞き逃させない音）
   // 合図の音（2026-12-07）：続けて鳴らない最短の間（捕まった合図が、重ねて何度も鳴ると、形が崩れて覚えられない）
-  const MIN_GAP = { girlClaim: 0.9, girlMock: 0.7, companionPeril: 0.8 };
+  //   2026-12-31：こぼれた物を続けて飲まれるとき（0.2 秒おきに 5 つ）も、1 口ずつ聞こえるように
+  const MIN_GAP = { girlClaim: 0.9, girlMock: 0.7, companionPeril: 0.8, webFeast: 1.0, spillGulp: 0.5, spillPick: 0.17 };
   const lastAt = new Map();
   // 技に重ねる音（battle/skillVoice.js）：何人も同時に構えた・技を出したときは、重ねずに、順番に（2 つ待ったら、残りは鳴らさない）
   const SPREAD = { skillTell: 0.55, skillAura: 0.4 };
   const queue = new Map();   // 音 → 次に鳴らしてよい時刻
-  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null, pitch = 1, queued = false }) =>
+  combat.on('se', ({ id, tx, ty, pan = null, ear = null, delay = 0, behind = false, gain = 1, ally = false, params = {}, exact = false, clear = false, layered = false, maxDist = null, pitch = 1, queued = false, focus = null, hold = null, mute = false }) =>
     later(delay, () => {
+      const open = mute ? 0 : seGate(id);   // mute（2026-12-31）：音は ui/drainAudio.js の役にまかせて、揺れと光だけ
+      if (!(open > 0)) { if (!layered) playSeLayers(id, ear ? undefined : tx, ear ? undefined : ty, gain, params); return; }   // 音を休んでも、揺れと光は、前のまま
+      gain *= open;
       const earAt = ear ? { pan: ear === 'R' ? 1 : -1, vertical: 0, behind: false, dry: true, clear: true, dist: 1, near: 1 } : null;   // 耳元（2026-12-02：立体定位の near）
       if (MIN_GAP[id]) {
         const now = performance.now() / 1000;
@@ -165,6 +170,8 @@ export function installGameAudio({ B, combat, exploration, audio, clock, later, 
         params,
         exact,
         pitch,
+        focus,
+        hold,
         clear: clear || Boolean(earAt),
         behind: behind || position.behind
       });

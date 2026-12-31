@@ -13,13 +13,18 @@ import { HERO_ATTACK_SYNTH } from './heroAttackSynth.js';
 import { HERO_SKILL_SYNTH } from './heroSkillSynth.js';
 import { GIRL_MOTIF_SYNTH } from './girlMotifSynth.js';
 import { LOSS_SYNTH } from './lossSynth.js';
+import { WEB_DRAIN_SYNTH } from './webDrainSynth.js';
+import { DRAIN_SYNTH } from './drainSynth.js';
+import { seFocusMethods } from './seFocus.js';
 import { UI_SYNTH } from './uiSynth.js';
 import { ALLY_SYNTH } from './allySynth.js';
 import { CHARM_SYNTH } from './synth/charm.js';
 import { MOMENT_SYNTH } from './synth/moments.js';
+import { TALENT_SYNTH } from './synth/talents.js';
+import { SCENE_SYNTH } from './synth/scenes.js';
 import { KISS_SE } from '../data/kissSounds.js';
 import { buildSeMaster, makeStereoNoise } from './seMaster.js';
-import { MATERIAL_IDS, buildGrainBank } from './grainBank.js';
+import { MATERIAL_IDS, buildGrainBank, loadBorrowed } from './grainBank.js';
 import { ebb, pullIn } from './synth/real.js';
 import { buildEarChain } from './spatial3d.js';
 import { createSeBake, bakeParams } from './seBake.js';
@@ -220,9 +225,13 @@ export const SYNTH = {
   ...VISCERAL_SYNTH,      // 2026-12-02：生々しい音（本物の録音の粒・喉・息。core/visceralSynth.js）
   ...GIRL_MOTIF_SYNTH,    // 2026-12-07：耳に刻まれる合図（捕まえた・笑い）・仲間の危機・誘惑して狩る（core/girlMotifSynth.js）
   ...LOSS_SYNTH,          // 2026-12-11：主人公が失うときの音（我慢・濃さ・HP・能力・ウェブ。core/lossSynth.js）
+  ...WEB_DRAIN_SYNTH,     // 2026-12-31：勇者のウェブを吸われる見せ場（core/webDrainSynth.js）
+  ...DRAIN_SYNTH,         // 2026-12-31：吸われる音の 3 つの役（吸い上げ → 届く → 失う。core/drainSynth.js）
   ...UI_SYNTH,            // 2026-12-11：画面の音（閉じる・タブ・行・数・選んだ・階に着いた。core/uiSynth.js）
   ...ALLY_SYNTH,          // 4 人（ご奉仕メイドちゃん・おっぱいギャルちゃん・黒チャイナのおねえさん・恋人ねこちゃん）の技の音（core/allySynth.js）
   ...MOMENT_SYNTH,        // 2026-12-28：足りなかった場面（登る・落ちる・呼ぶ・物陰から出る・もつれる。core/synth/moments.js）
+  ...TALENT_SYNTH,        // 2026-12-31：素質が働いた音（core/synth/talents.js）
+  ...SCENE_SYNTH,         // 2026-12-31：場面の区切り（魔力・花びらの道・ボス・夜・城の門。core/synth/scenes.js）
   ...CHARM_SYNTH          // 2026-12-28：女の子の技に重ねる、からだの音（魅了・ドレイン。core/synth/charm.js）
 };
 
@@ -402,7 +411,7 @@ export class AudioEngine {
   }
 
   async preload() {
-    await Promise.all([...Object.keys(SE_TABLE), ...MATERIAL_IDS].map((id) => this.loadFile(id)));
+    await Promise.all([loadBorrowed(this.ctx, this.buffers), ...[...Object.keys(SE_TABLE), ...MATERIAL_IDS].map((id) => this.loadFile(id))]);
     this.grainBank = buildGrainBank(this.buffers);   // 2026-12-02：本物の録音の粒（core/grainBank.js）
     this.bake.clear();   // 粒の入っていない作り置きは、作り直す
   }
@@ -453,6 +462,7 @@ export class AudioEngine {
   // clear: true で、こもりフィルタを通さない（耳元で鳴る音）
   // dry（2026-11-29）：響きへ送らない（耳元で、その耳だけから聞こえる音）
   //   dist（マス）・near（耳元 0〜1。2026-12-02）：立体定位（core/spatial3d.js）
+  // focus・hold（2026-12-31）：主役の音（data/seFocus.js）の、ほかをよけさせる強さ（0〜3）と長さ（秒）
   // pitch（2026-12-25）：全体の高さの倍率（作り置き・録音は、低いほどゆっくりにもなる）。音の中身は同じまま、大きい・小さいを聞かせる
   playSE(id, opts = {}) {
     let { pan = 0, gain = 1, behind = false, ally = false, vertical = 0, params = {}, exact = false, clear = false, dry = false, dist = null, near = 0, pitch = 1 } = opts;
@@ -463,6 +473,7 @@ export class AudioEngine {
       return false;
     }
     if (!this.ctx || this.ctx.state !== 'running') return false;
+    if (this.focusSkips(id, this.ctx.currentTime)) return false;   // 2026-12-31：主役の音が鳴っているあいだの、うもれる小さな音（core/seFocus.js）
     // 2026-12-25：作り置き（core/seBake.js）があれば、録音と同じように部品 1 つで鳴らす
     const file = this.buffers.get(id);
     const bakedParams = file ? null : bakeParams(params);
@@ -616,6 +627,7 @@ export class AudioEngine {
     }
     voice.endAt = now + durationSec;
     if (low) { voice.low = low; this.yieldLow(voice, now); }
+    this.focusVoice(voice, id, now, level, opts);   // 2026-12-31：主役なら、ほかの音をよけさせる
     this.voices.push(voice);
     voice.timer = window.setTimeout(() => this.releaseVoice(voice), (durationSec + 0.2) * 1000);
     // 音の部品（発振器・ノイズ）の数の上限（合成音は 1 つで何十もの部品を使う。多すぎると処理が追いつかず、音が途切れる）
@@ -853,3 +865,5 @@ export class AudioEngine {
     for (const n of voice.extra) n.disconnect();
   }
 }
+
+Object.assign(AudioEngine.prototype, seFocusMethods);

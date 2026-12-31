@@ -14,10 +14,12 @@ import {KISS_SE} from '../src/data/kissSounds.js';
 // キスの音（KISS_SE）は、わざと大きくしてある（balance の audio.kissSeMul）ので、さわらない
 const KEEP=/^(step[A-Z]|amb[A-Z]|footstep$|heelStep$)/;                     // わざと小さい音
 const BIG=/^(climaxStart|climaxLevelDown|climaxBurst|levelDown|ultimate|awaken|megaDrain|webCore|webBridge|stageClear|spillNode|sigDeclareFire)/;   // 山場
+const DESIGN=/^(drain(Pull|Take|Lose|Last)|manaPull|webFeast|webWither)$/;   // 吸われる音の役（2026-12-31）：段の差を残すため、設計した大きさのまま（balance/audio.js の drain.gain）
 const HERO=/^(swing[A-Z]|slash$|hitCut$|hitBody$|hitChain$|critHit$|killBlow$|thud$|hs_)/;   // 主人公の攻撃・スキル
 /** 測った大きさ（dB）→ 目標の大きさ */
 export function targetOf(id,loud,len){
- if(KEEP.test(id)||KISS_SE.has(id))return loud;
+ id=id.split('@')[0];
+ if(KEEP.test(id)||KISS_SE.has(id)||DESIGN.test(id))return loud;
  if(BIG.test(id))return loud>-18?-18+(loud+18)*.6:loud;
  if(HERO.test(id))return Math.min(Math.max(loud,-18),loud+4);
  if(loud>-18)loud=-18+(loud+18)*.35;
@@ -27,7 +29,7 @@ export function targetOf(id,loud,len){
 /** 200 Hz より下だけの大きさ（dB）。低い音どうしの強さくらべに使う。主人公の攻撃は 6 dB 強いとみなす（手ごたえが、ほかの音に消されない） */
 const lowDb=(x)=>x.to+10*Math.log10(x.low||1e-6)+(HERO.test(x.id)?6:0);
 /** 低い音が効いている SE（200 Hz より下が、エネルギーの 2.5 割以上で、小さすぎない） */
-const isLow=(x)=>!x.err&&!KEEP.test(x.id)&&!KISS_SE.has(x.id)&&x.low>=.25&&lowDb(x)>-28;
+const isLow=(x)=>!x.err&&!KEEP.test(x.id)&&!KISS_SE.has(x.id)&&!DESIGN.test(x.id)&&x.low>=.25&&lowDb(x)>-28;
 const lowText=(rows)=>{const v=rows.filter(isLow);let t='// 低い音が効いている SE：[200 Hz より下だけの大きさ（dB。そろえたあと。主人公の攻撃は +6）, 低い音が響いている秒数]。重なったとき、弱いほうの低音が譲る（core/audio.js の yieldLow）\nexport const SE_LOW = {\n';for(let i=0;i<v.length;i+=6)t+='  '+v.slice(i,i+6).map(x=>`${x.id}: [${Math.round(lowDb(x))}, ${x.lowEnd}]`).join(', ')+(i+6<v.length?',':'')+'\n';return t+'};\n';};
 function report(rows,ms){
  const bad=rows.filter(x=>x.err||x.peak<.004);if(bad.length)console.log('鳴らない：'+bad.map(x=>x.id+' '+(x.err??'')).join(', '));
@@ -49,9 +51,9 @@ try{let l;for(let i=0;i<60&&!l;i++){try{l=await(await fetch(`http://127.0.0.1:${
  const send=(method,params)=>new Promise(r=>{const k=++id;w.set(k,r);ws.send(JSON.stringify({id:k,method,params}));});
  await send('Page.navigate',{url:`http://localhost:${vp}/?tips=off`});await sleep(3500);
  const files=fs.readdirSync('public/assets/se');
- const expr=`(async()=>{const A=await import('/src/core/audio.js');const {SE_TABLE}=await import('/src/data/seTable.js');const {buildGrainBank}=await import('/src/core/grainBank.js');const {makeStereoNoise}=await import('/src/core/seMaster.js');const {KISS_SE}=await import('/src/data/kissSounds.js');const {B}=await import('/src/data/balance.js');
+ const expr=`(async()=>{const A=await import('/src/core/audio.js');const {SE_TABLE}=await import('/src/data/seTable.js');const {buildGrainBank,loadBorrowed}=await import('/src/core/grainBank.js');const {makeStereoNoise}=await import('/src/core/seMaster.js');const {KISS_SE}=await import('/src/data/kissSounds.js');const {B}=await import('/src/data/balance.js');
  const sr=44100;const bufs=new Map();const dc=new OfflineAudioContext(2,sr,sr);for(const f of ${JSON.stringify(files)}){const r=await fetch('/assets/se/'+f);bufs.set(f.replace(/\\.\\w+$/,''),await dc.decodeAudioData(await r.arrayBuffer()));}
- let bank=null;try{bank=buildGrainBank(bufs);}catch(e){}
+ await loadBorrowed(dc,bufs,'/');let bank=null;try{bank=buildGrainBank(bufs);}catch(e){}
  const only=${JSON.stringify(ONLY)};const ids=only.length?only:Object.keys(SE_TABLE);const out=[];
  const one=async(key)=>{const [id,q]=key.split('@');const params=Object.fromEntries((q??'').split('&').filter(Boolean).map(v=>v.split('=')));const def=SE_TABLE[id];const ctx=new OfflineAudioContext(2,sr*5,sr);const g=ctx.createGain();g.gain.value=(def.gain??1)*(KISS_SE.has(id)?B.audio.kissSeMul??1:1);
   const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=38;hp.Q.value=.5;const sh=ctx.createBiquadFilter();sh.type='highshelf';sh.frequency.value=1500;sh.gain.value=4;

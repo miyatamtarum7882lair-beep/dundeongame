@@ -1,6 +1,6 @@
 // File: tools/test-web-drain-fx.mjs
 // 勇者のウェブを吸われる見せ場（2026-12-31。battle/combatWebDrain.js・ui/fx/webDrain.js）
-//   合図：段が上がる・間があくと 1 段から・負けの最後の拍で満開・見えない子は見せない
+//   合図：段が上がる・間があくと 1 段から・負けの最後の拍で満開・見えない子は見せない・拾われたときは主人公の側を鳴らさない
 //   絵：窓はいつも 1 つ・ほかの子が吸うと、その子のうしろへ移る・名前は、宝石が着いた順に替わる・いつかは必ず消える
 import assert from 'node:assert/strict';
 import { plainFloor } from './testFixtures.mjs';
@@ -9,6 +9,8 @@ import { createDefaultSave, newRunHero } from '../src/data/saveSchema.js';
 import { Exploration } from '../src/dungeon/exploration.js';
 import { TILE } from '../src/dungeon/tiles.js';
 import { webDrainItems, levelRadius, gemSeat, webDrainSpot, WEB_DRAIN } from '../src/ui/fx/webDrain.js';
+import { WEB_DRAIN_SYNTH } from '../src/core/webDrainSynth.js';
+import { SE_TABLE } from '../src/data/seTable.js';
 
 let clock = 5000;
 performance.now = () => clock;
@@ -60,18 +62,27 @@ const points = { points: { charm: 4, cruel: 4, tease: 4 }, talk: 1 };
   assert.ok(e.title && !/[:]/.test(e.title), `名前が出る（${e.title}）`);
   assert.equal(e.label, `${e.title}……`);
   assert.ok(Math.hypot(e.from.x - e.to.x, e.from.y - e.to.y) > 20, '主人公の側と、女の子の側は、別の場所');
+  const feast = got.se.filter((s) => s.id === 'webFeast');
+  assert.equal(feast.length, 1);
+  assert.deepEqual([feast[0].tx, feast[0].ty], [a.tx, a.ty], '満ちる音は、その子の場所から');
+  assert.equal(feast[0].params.more, false);
+  assert.equal(got.se.filter((s) => s.id === 'webWither').length, 1);
+  assert.equal(got.se.find((s) => s.id === 'webWither').tx, undefined, 'しぼむ音は、まん中から');
   assert.equal(got.loss.length, 1);
-  assert.equal(got.loss[0].shown, true, '見せ場を見せた');
+  assert.equal(got.loss[0].shown, true, '見せ場を見せたら、前からの音は重ねない');
 
   for (const want of [2, 3, 4, 5, 6, 6]) { clock += 1000; clear(); c.absorbHeroNode(a, points); assert.equal(got.fx[0].n, want, `続けて吸うと ${want} 段`); }
+  assert.equal(got.se.find((s) => s.id === 'webFeast').params.k, 1);
+  assert.equal(got.se.find((s) => s.id === 'webFeast').params.more, true);
   clock += B.heroWebFx.drain.chainSec * 1000 + 50;
   clear(); c.absorbHeroNode(a, points);
   assert.equal(got.fx[0].n, 1, '間があくと、1 段から');
 
-  // 見えない子は、見せない
+  // 見えない子は、見せない（前からの音だけ）
   hide(true); clear(); clock += 5000;
   c.absorbHeroNode(a, points);
   assert.equal(got.fx.length, 0);
+  assert.equal(got.se.filter((s) => s.id === 'webFeast').length, 0);
   assert.equal(got.loss[0]?.shown, false);
 }
 
@@ -80,6 +91,7 @@ const points = { points: { charm: 4, cruel: 4, tease: 4 }, talk: 1 };
   const { c, a, got, clear } = setup();
   assert.equal(c.webDrainFx(['charmMinor1'], a, 'taken'), true);
   assert.equal(got.fx[0].taken, true);
+  assert.equal(got.se.filter((s) => s.id === 'webWither').length, 0, '拾われたときは、主人公の側は鳴らない（落としたときに、もう鳴った）');
   clear(); clock += 5000;
   c.webDrainFx(['charmZ5', 'cruelZ5', 'teaseZ5'], a, 'absorb', { done: true });
   assert.equal(got.fx[0].n, B.heroWebFx.drain.max, '最後の拍は、満開');
@@ -137,5 +149,8 @@ const points = { points: { charm: 4, cruel: 4, tease: 4 }, talk: 1 };
   const seats = Array.from({ length: 12 }, (_, i) => gemSeat(i, 100));
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) assert.ok(Math.hypot(seats[i].x - seats[j].x, seats[i].y - seats[j].y) > 20, `${i} と ${j} の席`);
 }
+
+// ---- 音 ----
+for (const id of ['webFeast', 'webWither']) { assert.ok(SE_TABLE[id], `${id} が音の表にある`); assert.equal(typeof WEB_DRAIN_SYNTH[id], 'function'); }
 
 console.log('test-web-drain-fx: OK');

@@ -21,6 +21,7 @@ import { skillHud } from '../battleViews.js';
 import { kickFx, tentacleFx, tipScratchFx, ringStrokeFx, academyFx, slimeSleeveFx, offerDrainFx } from '../gaugeViews.js';
 import { pickupCompare, offers } from '../camp.js';
 import { endRecollection } from '../recollection.js';
+import { denySe } from '../denySe.js';
 
 /** いまのステージに出る子の絵を、先に読む（この階にいる子から） */
 function readyStageSprites() {
@@ -176,6 +177,7 @@ exploration.on('unitStep', (unit) => {
 exploration.on('fallDecay', (info) => floatLog.pushKind('fallDecay', info));
 exploration.on('magicFail', (why) => {
   floatLog.push({ text: why, color: 'white', mark: '✦' });
+  denySe(why);
 });
 // 床に落ちている物
 exploration.on('pickupGold', () => audio.playSE('coinTribute'));
@@ -234,7 +236,7 @@ exploration.on('nightFall', ({ levelAdd, exit }) => {
     : exit === 'key' ? `街の子たちが元気になる（Lv +${levelAdd}）。鍵を持つ子が、自分から来る` : `街の子たちが元気になる（Lv +${levelAdd}）。援軍も早く来る`;
   skillHud.show({ key: 'nightFall', title: '夜になった', sub, color: '#b46bff', holdSec: 3.6 });
   floatLog.push({ text: exit === 'night' ? '夜になった……出口が開いた（地図に印）。街の子たちは、夜のほうが元気' : '夜になった……街の子たちは、夜のほうが元気', color: 'pink', mark: '☾', importance: 'major' });
-  audio.playSE('ultimateCharge');
+  audio.playSE('nightFall');   // 2026-12-31：前は、必殺技の溜めの音（ボスの時も、同じだった）
 });
 exploration.on('districtExit', ({ by }) => {
   skillHud.show({ key: 'districtExit', title: '出口の鍵', sub: by ? `${by}の持っていた鍵で、街の出口が開いた（地図に印）` : '街の出口が開いた（地図に印）', color: '#ffd36b', holdSec: 3.2 });
@@ -244,7 +246,7 @@ exploration.on('districtExit', ({ by }) => {
 // ボスのそばまで来た：1 つの階で 1 回
 exploration.on('bossMet', ({ unit }) => {
   skillHud.show({ key: 'bossMet', title: unit.name, sub: '出口を守っている', color: '#ff8fe0', holdSec: 3.0 });
-  audio.playSE('ultimateCharge');
+  audio.playSE('bossPresence');
   bgm.setBoss(true);   // マップの曲だった階（カジノ）も、ここからボスの曲（2026-12-28）
 });
 // ボスを倒した：決まった場所に、出口の階段が現れた（2026-12-28。dungeon/explore/bossGate.js）
@@ -254,9 +256,9 @@ exploration.on('bossGateOpen', ({ x, y, name, where }) => {
   combat.fx({ type: 'ring', delay: 0.5, x: p.x, y: p.y + 20, r: 90, squash: 0.45, color: '#ffd36b', width: 6, alpha: 0.9, life: 1.0 });
   combat.fx({ type: 'swirl', delay: 0.5, x: p.x, y: p.y, shapes: ['heart', 'star'], colors: ['#ff8fe0', '#ffd36b', '#ffffff'], count: 26, r0: 90, r1: 8, turns: 1.4, life: 1.1, size: [4, 9], glow: true });
   combat.fx({ type: 'burst', delay: 1.3, x: p.x, y: p.y, shapes: ['heart', 'star'], colors: ['#ff8fe0', '#ffd36b', '#ffffff'], count: 26, speed: [80, 220], size: [4, 9], life: 1.0, glow: true });
+  later(0.45, () => { if (exploration.bossGate?.open) audio.playSE('stairsRise'); });   // 石がせり上がって、光がはじける所（1.3 秒）で、ごとん（2026-12-31）
   later(1.0, () => {
     if (!exploration.bossGate?.open) return;   // もう、次の階（拠点）にいる
-    audio.playSE('holyChime');
     skillHud.show({ key: 'bossGate', title: '階段が現れた', sub: `${where}（地図に印）`, color: '#ffd36b', holdSec: 3.4 });
     floatLog.push({ text: `${name}がいなくなった……${where}に、出口の階段が現れた`, color: 'gold', mark: '✦', importance: 'major' });
   });

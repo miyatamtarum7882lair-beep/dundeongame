@@ -36,6 +36,18 @@ export const AUDIO = {
       gainJitter: 0.06, dupWindowSec: 0.035, dupGainMul: 0.55, noiseCorr: 0.7 },
     // 低音の譲り合い（2026-12-22。core/audio.js の yieldLow）：低い音が主の SE（data/seTrim.js の SE_LOW）が重なったら、弱いほうの、hz より下を db 下げる（低い音が響いているあいだだけ）。holdSec まで。recover：戻る速さ。distDb：1 マス離れるごとに、弱いとみなす
     lowYield: { enabled: true, hz: 240, db: -10, holdSec: 0.5, recover: 0.12, distDb: 0.8 },
+    // 音の主役（2026-12-31。core/seFocus.js・data/seFocus.js）：主役の音が鳴っているあいだ、ほかの音を下げる。どの列も、主役の強さ 0〜3
+    //   smallDb：小さな音（歩く・札・しずく）／midDb：ふつうの音／smallMax：小さな音が同時に鳴ってよい数／holdPart・holdMax：下げておく長さ（音の長さに対する割合・上限の秒）
+    focus: { enabled: true, smallDb: [-3.5, -7, -11, -14], midDb: [-1.5, -3, -5, -7], smallMax: [9, 2, 1, 0], attack: 0.025, recover: 0.16, holdPart: 0.7, holdMax: 2.2 },
+    // 吸われる音（2026-12-31。ui/drainAudio.js・data/drainSounds.js。どの列も、小・中・大・特大）
+    //   tierAt：下がったレベル ÷ 下がる前のレベル が、これ以上で 中・大・特大／oneLevelMax：1 段だけ下がったときの、いちばん大きい段
+    //   gain：役ごとの大きさ（squish：②③の最中の「ぐにっ」／manaUnder：大きなドレインと重なった魔力の音に、掛ける）／waitSec：つぎの吸い上げを待つ秒（来なければ、飲みこむ）／phraseSec：一続きの長さ（こえたら、その拍で飲みこむ）／longHits：これだけ続けて吸ったら、少なくても「中」の飲みこみ
+    //   pullGapSec：吸い付きの最短の間（前からの「ぐにっ、ぐにっ」と同じ 0.12）／forgetSec：これだけ間があくと、深まりが、はじめに戻る／smallTakeSec：小さな「ごくっ」の最短の間・climaxTakeSec：絶頂の拍の中での間
+    //   scene：見せ場（start 絶頂の瞬間・deep 深い絶頂・final 最後のドレイン）の、最低の段と、飲みこむまでの秒（射精音の録音が引くのを待つ）
+    drain: { enabled: true, tierAt: [0.003, 0.012, 0.04], oneLevelMax: 2,
+      gain: { pull: [2.1, 2.2, 2.22, 2.24], take: [1.3, 1.44, 1.46, 1.48], lose: [1.45, 1.7, 1.95, 2.2], mana: [0.55, 0.62, 0.7, 0.65], squish: 1.3, manaUnder: 0.55 },
+      waitSec: 0.42, phraseSec: 1.15, longHits: 4, pullGapSec: 0.12, forgetSec: 3, smallTakeSec: 1.4, climaxTakeSec: 1.7, manaGapSec: 0.7,
+      scene: { start: { tier: 2, wait: 1.3 }, deep: { tier: 3, wait: 1.3 }, final: { tier: 3, wait: 1.75 } } },
     seTrim: true,             // 2026-12-22：効果音の大きさをそろえる（data/seTrim.js）。false で、前の大きさに戻る
     muffleMinHz: 650,         // 両耳をふさがれたときに、周りの音がここまでこもる
     pitchJitter: 0.06,
@@ -60,8 +72,6 @@ export const AUDIO = {
       hitGain: { hunterKiss: 3.5, heartPop: 2.2, deepDrainKiss: 1.2 }, hitLead: { hunterKiss: 0.28 }, missGain: 1.0 },
     muffleEnabled: false,    // 両耳ふさぎなどで周りの音をこもらせるか（こもらせない）       // 拘束中の左右のキスの録音の音量
     vacuumFadeSec: 1.4,      // バキュームの録音を、技の終わりにフェードで止める秒数
-    squishIntervalSec: 0.12,  // 「ぐにっ」が重なりすぎない間隔
-    levelDownGapSec: 0.9,     // レベルが下がる音（約 2.5 秒）を、続けて鳴らす最短の間隔（その間は、強い吸われる音で）
   },
   spatial: {
     panStrength: 0.9,

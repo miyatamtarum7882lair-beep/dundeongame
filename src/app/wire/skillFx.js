@@ -15,7 +15,7 @@ import { app } from '../state.js';
 import { tipHoldsChoice } from '../firstTips.js';
 import { combat, loadEnemyPortrait, clock, later, audio, exploration, timeMode, save, charmCfg, battleFx, dungeonView, spatialAudioOptions, floatLog } from '../core.js';
 import { skillHud, inputGate, flashbackFx, charmStrike, anchoredCallouts, girlGrowth, soloView, enemyChoiceView, charmTouch } from '../battleViews.js';
-import { statSqueeze, heroWebHud } from '../gaugeViews.js';
+import { statSqueeze, heroWebHud, drainAudio } from '../gaugeViews.js';
 import { hud } from '../mapViews.js';
 import { bindQuietDrops } from './drains.js';
 
@@ -178,7 +178,7 @@ dungeonView.holdPose = (unit, view) => {
   if (view.action) Object.assign(view.action, { held: tag, elapsed: Math.max(1, view.action.duration) });
 };
 // 効果音・キスの音・録音の受け口（ui/gameAudio.js）
-export const { updateKissBindStreams } = installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive: () => charmStrike.active, fxHandle: (e) => battleFx.handle(e) });
+export const { updateKissBindStreams } = installGameAudio({ B, combat, exploration, audio, clock, later, spatialAudioOptions, charmStrikeActive: () => charmStrike.active, seGate: (id) => drainAudio.gate(id), fxHandle: (e) => battleFx.handle(e) });
 combat.on('log', (kind, params) => floatLog.pushKind(kind, params));
 // 拘束中、ドレインパルスごとに、その子の絵の上へ「-N EXP」
 // 見せつけの誘い：その子の一枚絵が浮かび、見せつけた部位が「触って？」と手招きする

@@ -5,11 +5,11 @@
 export const SE_LAYER_NEAR = 8;
 export const SE_LAYERS = {
   // 絶頂・レベルが下がる：重く、甘く沈む
-  climaxStart: { layers: [['impactBoom', 1, 0], ['heartBurst', 0.9, 0.05], ['girlMock', 0.7, 1.3]], shake: 1.6, flash: ['#ff2d86', 0.28] },   // 2026-12-07：果てたあと、くすくす笑われる
-  climaxPulse: { layers: [['heartBurst', 0.6, 0]], shake: 0.6 },
-  climaxLevelDown: { layers: [['impactBoom', 0.9, 0], ['sparkleFall', 0.8, 0.1]], shake: 1.2, flash: ['#b85cff', 0.22] },
-  levelDown: { layers: [['descendSweep', 0.45, 0]], flash: ['#8a3dff', 0.18] },
-  expDrained: { layers: [['sparkleFall', 0.7, 0]] },
+  //   2026-12-31：重ねていた 6 つの音（impactBoom・heartBurst・expDrained など）を外した（4 割〜全部が、ほかの音にうもれて、にごるだけだった）。くすくす笑いは、飲みこむ音のあとへ
+  climaxStart: { layers: [['girlMock', 0.7, 2.6]], shake: 1.6, flash: ['#ff2d86', 0.28] },   // 2026-12-07：果てたあと、くすくす笑われる
+  climaxPulse: { shake: 0.6 },
+  climaxLevelDown: { shake: 1.2, flash: ['#b85cff', 0.22] },
+  levelDown: { flash: ['#8a3dff', 0.18] },
   // 拘束・のしかかる・押しつぶす
   // 2026-12-07：捕まった瞬間には、いつも同じ合図「捕まえた♡」（core/girlMotifSynth.girlClaim）。聞いただけで、捕まったと分かるように
   bind: { layers: [['heartBurst', 0.7, 0.02], ['girlClaim', 0.85, 0.1]], shake: 0.8 },
@@ -19,13 +19,11 @@ export const SE_LAYERS = {
   muchiPress: { layers: [['impactBoom', 0.5, 0.03]], shake: 0.7 },
   foxHipAttack: { layers: [['impactBoom', 0.6, 0]], shake: 0.9 },
   footPress: { layers: [['impactBoom', 0.4, 0]], shake: 0.5 },
-  // 吸う技：吸い上げのうねり
-  bindSuck: { layers: [['suctionSwell', 0.5, 0]] },
-  vacuumKiss: { layers: [['suctionSwell', 0.7, 0.05]], shake: 0.4 },
-  deepDrainKiss: { layers: [['suctionSwell', 0.8, 0.05]], shake: 0.5, flash: ['#ff4fa3', 0.12] },
-  succubusSuck: { layers: [['suctionSwell', 0.9, 0.05]], shake: 0.6, flash: ['#ff4fa3', 0.14] },
-  pafuDrain: { layers: [['suctionSwell', 0.6, 0.05]] },
-  levelDrainKiss: { layers: [['suctionSwell', 0.8, 0.05], ['sparkleFall', 0.6, 0.3]], flash: ['#b85cff', 0.12] },
+  // 吸う技：揺れと光だけ（2026-12-31：重ねていた「吸い上げのうねり」は外した。吸い上げの音は、吸われた量に合わせて ui/drainAudio.js が 1 本だけ鳴らす）
+  vacuumKiss: { shake: 0.4 },
+  deepDrainKiss: { shake: 0.5, flash: ['#ff4fa3', 0.12] },
+  succubusSuck: { shake: 0.6, flash: ['#ff4fa3', 0.14] },
+  levelDrainKiss: { flash: ['#b85cff', 0.12] },
   // 大技
   ultimateCharge: { shake: 0.8 },
   skillEvolve: { layers: [['impactBoom', 0.6, 0.5]], flash: ['#8a3dff', 0.16] },

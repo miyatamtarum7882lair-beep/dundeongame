@@ -89,11 +89,11 @@ export const SE_TABLE = {
   megaDrain: { synth: 'megaDrain', gain: 1.1, spatial: false },
   drainGulp: { synth: 'drainGulp', gain: 0.95, spatial: false },
   // 絶頂のドレイン 1 回ごと（2026-12-04。battle/combatClimaxDrain.js）：部位ごとの当たり → 吸い出される流れ → 飲みこむ
-  climaxDrainSuck: { synth: 'climaxDrainSuck', gain: 0.95, spatial: true },
-  climaxDrainSmother: { synth: 'climaxDrainSmother', gain: 0.95, spatial: true },
-  climaxDrainPound: { synth: 'climaxDrainPound', gain: 0.9, spatial: true },
-  climaxDrainGrind: { synth: 'climaxDrainGrind', gain: 0.95, spatial: true },
-  climaxDrainMilk: { synth: 'climaxDrainMilk', gain: 0.95, spatial: true },
+  climaxDrainSuck: { synth: 'climaxDrainSuck', gain: 1.8, spatial: true },
+  climaxDrainSmother: { synth: 'climaxDrainSmother', gain: 1.6, spatial: true },
+  climaxDrainPound: { synth: 'climaxDrainPound', gain: 0.65, spatial: true },
+  climaxDrainGrind: { synth: 'climaxDrainGrind', gain: 1.9, spatial: true },
+  climaxDrainMilk: { synth: 'climaxDrainMilk', gain: 2.4, spatial: true },
   impactBoom: { synth: 'impactBoom', gain: 0.85, spatial: true },
   suctionSwell: { synth: 'suctionSwell', gain: 1.19, spatial: true },
   sparkleFall: { synth: 'sparkleFall', gain: 0.7, spatial: false },
@@ -113,7 +113,7 @@ export const SE_TABLE = {
   debuffDown: { synth: 'down', gain: 0.9, spatial: false },
   enemyGrow: { synth: 'grow', gain: 0.8, spatial: false },
   learn: { synth: 'learn', gain: 0.8, spatial: false },
-  flashback: { synth: 'flashbackHit', gain: 0.9, spatial: false },
+  flashback: { synth: 'flashbackHit', gain: 0.52, spatial: false },   // 2026-12-31：0.9 → 0.52。ふつうの吸い取りより 8 dB も大きく、いちばん目立っていた
   tick: { synth: 'tick', gain: 0.6, spatial: false },
   slash: { synth: 'slash', gain: 0.8, spatial: true },
   bowShot: { synth: 'bowShot', gain: 0.8, spatial: true },     // 弓：弦が鳴って、矢が風を切る
@@ -457,6 +457,38 @@ export const SE_TABLE = {
   statStolen: { synth: 'statStolen', gain: 1.0, spatial: false, maxSame: 2, clear: true },          // 能力を奪われた（戻らない）
   webShatter: { synth: 'webShatter', gain: 1.0, spatial: false, maxSame: 2 },                       // 自分のウェブのノードが砕けた
   webAbsorbed: { synth: 'webAbsorbed', gain: 1.0, spatial: false, maxSame: 2 },                     // 自分のウェブのノードを吸い取られた
+  // 2026-12-31：勇者のウェブを吸われる見せ場（core/webDrainSynth.js。鳴らす所は battle/combatWebDrain.js）
+  // 吸われる音の 3 つの役（2026-12-31。core/drainSynth.js・ui/drainAudio.js・docs/se-master.md「ドレイン：3 つの役」）
+  drainPull: { synth: 'drainPull', gain: 1.0, spatial: true, clear: true, maxSame: 2, reverb: 0.06 },   // ① 吸い上げ
+  drainTake: { synth: 'drainTake', gain: 1.0, spatial: true, clear: true, maxSame: 2, reverb: 0.1 },    // ② その子に届く
+  drainLose: { synth: 'drainLose', gain: 1.0, spatial: false, clear: true, maxSame: 1, reverb: 0 },     // ③ 主人公が失う（乾いて、響かない）
+  drainLast: { synth: 'drainLast', gain: 1.25, spatial: false, clear: true, maxSame: 1, variants: 1 },   // 敗北：最後の一滴まで
+  manaPull: { synth: 'manaPull', gain: 1.0, spatial: true, maxSame: 1, variants: 2 },                    // 魔力を吸われる
+  // 素質が働いた（2026-12-31。core/synth/talents.js・data/girlTalents.js の se）。蜜室の、同じ名前の効き目も同じ音
+  talSwift: { synth: 'talSwift', gain: 0.8, spatial: true, maxSame: 1, variants: 2 },   // 速く動く
+  talReach: { synth: 'talReach', gain: 0.65, spatial: true, maxSame: 1, variants: 2 },   // 離れても触れてくる
+  talHold: { synth: 'talHold', gain: 0.95, spatial: true, maxSame: 1, variants: 2 },   // ほどきにくい
+  talMend: { synth: 'talMend', gain: 0.9, spatial: true, maxSame: 1, variants: 2 },   // 傷がふさがる
+  talGuard: { synth: 'talGuard', gain: 0.8, spatial: true, maxSame: 1, variants: 2 },   // 攻撃が通りにくい
+  talSure: { synth: 'talSure', gain: 0.8, spatial: true, maxSame: 1, variants: 2 },   // よけられない
+  talGather: { synth: 'talGather', gain: 0.95, spatial: true, maxSame: 1, variants: 2 },   // こぼれを集める
+  talHeat: { synth: 'talHeat', gain: 0.6, spatial: true, maxSame: 1, variants: 2 },   // 濃くなっていく
+  talAgain: { synth: 'talAgain', gain: 0.95, spatial: true, maxSame: 1, variants: 2 },   // つづけざま
+  talRise: { synth: 'talRise', gain: 0.52, spatial: true, maxSame: 1, variants: 2 },   // 立ちなおる
+  talShare: { synth: 'talShare', gain: 0.55, spatial: true, maxSame: 1, variants: 2 },   // おすそわけ
+  talPluck: { synth: 'talPluck', gain: 1, spatial: true, maxSame: 1, variants: 2 },   // もうひと粒
+  // 場面の区切り（2026-12-31。core/synth/scenes.js）
+  manaEmpty: { synth: 'manaEmpty', gain: 0.8, spatial: false, clear: true, maxSame: 1, variants: 2 },   // 魔力が足りない
+  manaBack: { synth: 'manaBack', gain: 0.8, spatial: false, maxSame: 1, variants: 2 },   // 魔力がもどる
+  petalLay: { synth: 'petalLay', gain: 1.3, spatial: true, maxSame: 1, variants: 1 },   // 水の都：花びらの道が開く（n：花の数）
+  petalSink: { synth: 'petalSink', gain: 0.8, spatial: true, maxSame: 1, variants: 1 },   // 水の都：道が沈む
+  bossPresence: { synth: 'bossPresence', gain: 0.6, spatial: false, maxSame: 1, variants: 1 },   // ボスのそばへ来た（前は、主人公の必殺技の溜めの音）
+  stairsRise: { synth: 'stairsRise', gain: 1.0, spatial: false, maxSame: 1, variants: 1 },   // ボスを倒して、出口の階段が現れた（前は、祈りの鐘）
+  nightFall: { synth: 'nightFall', gain: 0.75, spatial: false, maxSame: 1, variants: 1 },   // 夜になった（前は、主人公の必殺技の溜めの音）
+  castleGate: { synth: 'castleGate', gain: 1.0, spatial: false, clear: true, maxSame: 1, variants: 1 },   // 淫魔城の門が開いた
+  dreamSink: { synth: 'dreamSink', gain: 1.0, spatial: false, clear: true, maxSame: 1, variants: 1 },   // 城を抜けても、夢は続く
+  webFeast: { synth: 'webFeast', gain: 1.0, spatial: true, maxSame: 2, clear: true },               // 奪う子：吸いこみ → ごくっ → 和音が開く → 「ん……♡」
+  webWither: { synth: 'webWither', gain: 0.8, spatial: false, maxSame: 1 },                         // 主人公：糸が切れる → 鼓動が途切れる → 沈む鐘（続けて吸われるあいだは、つぎの音が前を止めるので、鐘は最後に 1 回だけ）
   webRewrite: { synth: 'webRewrite', gain: 1.0, spatial: false, maxSame: 2 },                       // 自分のウェブのノードを塗り替えられた
   enemyWebStep: { synth: 'enemyWebStep', gain: 0.9, spatial: false, maxSame: 2 },                   // 拘束中に、その子のウェブが一つ進んだ
   statusLift: { synth: 'statusLift', gain: 0.9, spatial: false, maxSame: 1 },   // 状態異常が、ひとつ抜けた（2026-12-29）

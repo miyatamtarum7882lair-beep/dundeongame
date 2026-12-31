@@ -474,7 +474,10 @@ export const heroMethods = {
     }
     if (!isCopy(enemy) && this.save.currentRun.runSkills?.victoryMana) {
       const n = this.restoreMana(B.runSkills.values.victoryMana);
-      if (n) this.fx({ type: 'damage', delay: d, x: this.body(hero).x, y: this.head(hero).y - 30, text: `魔力 +${n}`, style: 'heal' });
+      if (n) {
+        this.fx({ type: 'damage', delay: d, x: this.body(hero).x, y: this.head(hero).y - 30, text: `魔力 +${n}`, style: 'heal' });
+        this.emit('se', { id: 'manaBack', delay: d + 0.25, gain: 0.7 });   // 2026-12-31：前は、音が無かった
+      }
     }
     this.runSkillOnKill();   // 何体か倒すごとに、その冒険だけの技能を選べる
     this.gearOnKill?.(enemy);

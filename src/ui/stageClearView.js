@@ -13,6 +13,7 @@ const GOLD = '#ffd36b';
  * @param {string} o.fontFamily
  * @param {{ label: string, value: string }[]} o.rows 持ち帰ったもの
  * @param {string|null} [o.unlock] 開いたもの（淫魔城の門）の知らせ
+ * @param {string} [o.unlockSe] その行が出るときの音（門が開く・夢が続く。2026-12-31）
  * @param {() => void} o.onDone
  * @param {(id: string, opts?: object) => void} [o.playSe]
  * @param {number} [o.autoSec]
@@ -80,7 +81,7 @@ export function openStageClearView(o) {
   o.playSe?.('stageClear');
   // 2026-12-11：表の行が出るたびに、ぽっ（一段ずつ上がる）。淫魔城の門が開いたら、上る和音
   const rowTimers = o.rows.map((r, i) => setTimeout(() => { if (!done) o.playSe?.('uiRow', { params: { step: i } }); }, (1.45 + i * 0.28) * 1000));
-  if (o.unlock) rowTimers.push(setTimeout(() => { if (!done) o.playSe?.('uiUnlock'); }, (1.65 + o.rows.length * 0.28) * 1000));
+  if (o.unlock) rowTimers.push(setTimeout(() => { if (!done) o.playSe?.(o.unlockSe ?? 'uiUnlock'); }, (1.65 + o.rows.length * 0.28) * 1000));
 
   let done = false;
   const openedAt = performance.now();

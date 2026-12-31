@@ -183,8 +183,7 @@ export const DISPLAY = {
     ghostHoldSec: 0.35, ghostShrinkPerSec: 0.6,
     bigDrainRatio: 0.3,       // 必要EXPのこの割合を一度に吸われると、演出が最大
     particleMin: 4, particleMax: 18,
-    downSec: 1.8,
-    drainSeIntervalSec: 0.35  // 吸われる音を鳴らす最短の間隔
+    downSec: 1.8
   },   // 敵の経験値ポップアップを、この秒数のあいだ合算して1つにする
   fx: {
     shake: { px: 4, sec: 0.2, maxPower: 1.2 },   // 2026-12-01：揺れは power 1.2（4.8px）まで

@@ -49,11 +49,10 @@ export const MOODS = {
     heartbeat(rig, { start: 0.44, gain: 0.2 + 0.18 * k });
     if (k > 0.8) heartbeat(rig, { start: 0.98, gain: 0.24 });
   },
-  // 吸い取り：吸い上げが脈打って、強くなる。最後に、ごくっ
+  // 吸い取り：吸い上げが脈打って、強くなる
+  //   2026-12-31：最後の「ごくっ」は外した。ほんとうに吸われたときの音（吸い上げ → ごくっ → しぼむ。core/drainSynth.js）と、二重に鳴っていた
   drain(rig, { k, B }) {
     suction(rig, { dur: 0.68, n: 4, g: 0.12 + 0.06 * k, s: 0.4 + 0.5 * k });
-    gulp(rig, 0.72, 0.24 + 0.12 * k);
-    if (k > 0.55) gulp(rig, 0.93, 0.18 + 0.1 * k, 0.9);
     breath(rig, { start: 0.98, dur: 0.44 * B.len, gain: 0.055 + 0.025 * k, mouth: B.mouth });
   },
   // 拘束：ゆっくり閉じてくる圧と、衣ずれ。鼓動が二つ

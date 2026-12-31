@@ -7,6 +7,7 @@ import { DensityFeedFx } from '../ui/densityFeedFx.js';
 import { OnomaLayer } from '../ui/onoma.js';
 import { loadGameFonts } from '../ui/fonts.js';
 import { LossAudio } from '../ui/lossAudio.js';
+import { DrainAudio } from '../ui/drainAudio.js';
 import { StatSqueezeFx } from '../ui/statSqueezeFx.js';
 import { DuoPinchFx } from '../ui/duoPinchFx.js';
 import { KneadFx } from '../ui/kneadFx.js';
@@ -23,7 +24,7 @@ import { OfferDrainFx } from '../ui/offerDrainFx.js';
 import { HudBarFx } from '../ui/hudBarFx.js';
 import { DefenseShield } from '../ui/hud/defenseShield.js';
 import { DomainPlate } from '../ui/domain/plate.js';
-import { save, exploration, audio } from './core.js';
+import { save, exploration, audio, clock, later, spatialAudioOptions } from './core.js';
 import { levelHud } from './battleViews.js';
 
 // 経験値の濃さ（画面の左側。上限なし）
@@ -38,6 +39,8 @@ void loadGameFonts();
 
 // 2026-12-11：失うときの音（我慢の段・削れ・濃さ。ui/lossAudio.js）
 export const lossAudio = new LossAudio({ B, playSE: (id, o) => audio.playSE(id, o) });
+// 2026-12-31：吸われる音の順番（吸い上げ → 届く → 失う。ui/drainAudio.js）
+export const drainAudio = new DrainAudio({ B, play: (id, o) => audio.playSE(id, o), later, now: () => clock.time, where: (u) => spatialAudioOptions(u.tx, u.ty) });
 
 // 耐性・攻撃力を搾り取られる（2026-12-12。ui/statSqueezeFx.js）：左の HUD のゲージを取り出して、その子のチャームポイントで搾る
 export const statSqueeze = new StatSqueezeFx({ font: B.ui.fontFamily, playSE: (id) => audio.playSE(id) });

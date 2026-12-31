@@ -212,7 +212,6 @@ export const giveUpMethods = {
       this.treeGain?.(u, points, u);
       this.gainDrainExperience(u, this.B.rpDrain.expPerLevel, { fromHero: false });
     }
-    this.emit('se', { id: 'succubusSuck', tx: u.tx, ty: u.ty, gain: 0.7 });
     const star = id.startsWith('s:');   // 冒険中に覚えたスキル（1 段ずつ。拠点で戻すものではない）
     const left = star ? this.save.currentRun.runSkills?.[id.slice(2)] ?? 0 : 0;
     const what = !star ? `勇者のウェブの「${name}」` : left ? `スキル「${name}」の 1 段（Lv${left} に）` : `スキル「${name}」`;

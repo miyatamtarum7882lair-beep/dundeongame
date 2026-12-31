@@ -91,7 +91,8 @@ export const defeatMethods = {
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.5, mode: 'full', life: 2.2, inSec: 0.2 });
     this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '経験値を、すべて吸い尽くされた……', color: '#b85cff', size: 30, life: 2.4, rise: 10 });
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heartLine', 'dot'], colors: ['#b85cff', '#ff4fa3', '#ffd6ec'], count: 40, speed: [80, 260], size: [5, 11], life: 1.3, gravity: 60, glow: true });
-    this.emit('se', { id: 'levelDown', gain: 1.2 });
+    this.emit('se', { id: 'levelDown', mute: true });   // 光だけ（音は ui/drainAudio.js の 3 つの役。2026-12-31）
+    this.emit('se', { id: 'drainLast', params: { a: this.defeated.attr ?? 'all' } });   // 2026-12-31：最後の一滴まで → 静けさ → ごくん（前は、レベルが下がる音の使い回し）
     this.fallSting(1);
     if (enemy) this.emit('log', 'expExhausted', { name: enemy.name });
     else this.emit('log', 'girlNote', { text: '経験値が尽きた……（レベル1・経験値0）' });
@@ -150,7 +151,8 @@ export const defeatMethods = {
     // 暗転と、勝ち誇る声
     this.fx({ type: 'wash', color: '#3a0030', alpha: 0.45, mode: 'full', life: showUnits.length ? 2.4 : H.firstWaveSec + H.waves * H.waveGapSec + H.tailSec + 0.6, inSec: 0.4 });
     this.fx({ type: 'callout', delay: 0.2, x: hb.x, y: hy - 80, text: '敗北……', color: '#ff4fa3', size: 46, life: 2.2, rise: 10 });
-    this.emit('se', { id: 'levelDown', gain: 1.2 });
+    this.emit('se', { id: 'levelDown', mute: true });   // 光だけ（音は ui/drainAudio.js の 3 つの役。2026-12-31）
+    if (!d.exhausted) this.emit('se', { id: 'drainLast', params: { a: d.attr ?? 'all' } });   // 吸い尽くされて負けたときは、もう鳴っている（exhaustDefeat）
     this.emit('se', { id: 'temptPrelude', delay: 0.3, gain: 0.8 });
     if (!d.raceId) {
       // 相手のいない敗北は結果に進み、架空の相手を図鑑や回想に残さない。
@@ -199,8 +201,7 @@ export const defeatMethods = {
           count: 20 + 6 * w, speed: [100, 260], size: [5, 11], life: 1.0, gravity: 60, glow: true });
         if (res.lost > 0) this.fx({ type: 'damage', x: hb.x + (w - 1) * 40, y: hy - 40 - w * 20, text: `EXP -${res.lost}`, style: 'exp', big: true });
         this.fx({ type: 'shake', power: 0.5 + 0.2 * w });
-        this.emit('se', { id: 'expDrained', gain: 1 + 0.08 * w });
-        this.emit('se', { id: 'expSquish', delay: 0.15, gain: 1.1 });
+        if (!(res.lost > 0)) this.emit('se', { id: 'drainPull', gain: 0.9 + 0.06 * w, params: { s: Math.min(2, 1 + (w >> 1)), a: d.attr ?? 'all', n: Math.min(3, w) }, focus: 2 });   // 2026-12-31：波のたびに、深く。もう経験値が残っていなくても、吸われる
         this.emit('drainPulse', { strength: 1 });
         if (takers.length && w % 2 === 1) {
           const u = takers[Math.floor(Math.random() * takers.length)];

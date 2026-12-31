@@ -10,6 +10,7 @@ import { recapView, soloView, enemyChoiceView, charmTouch } from './battleViews.
 import { aim, hud, effects, clickedTile } from './mapViews.js';
 import { inspectEnemy } from './gaze.js';
 import { dir8 } from '../ui/aim/dir8.js';
+import { denySe } from './denySe.js';
 
 // ---- 攻撃準備（2026-12-08。ui/aimMode.js） ----
 /** いま、身ぶり（フリック・長押し）を見るか */
@@ -101,6 +102,7 @@ export function aimSkillEnter(ev) {
   if (!ok) {
     floatLog.push({ text: combat.skillBlocked(id) ?? '今は使えない', color: 'white', mark: '✦' });
     if (combat.heroSealed?.()) { audio.playSE('sealDeny'); hud.sealEvent({ phase: 'deny' }); }   // 封印：押しても開かない（2026-12-21）
+    else denySe(combat.skillBlocked(id));
     return true;
   }
   aim.enter(id, false);

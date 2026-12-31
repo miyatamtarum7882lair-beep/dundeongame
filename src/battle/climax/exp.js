@@ -57,7 +57,8 @@ export const climaxExpMethods = {
   },
 
   //   exact：決まった量（倍率・上限を掛けない。最後のドレインのレベル指定）
-  drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false, exact = null } = {}) {
+  //   scene（2026-12-31）：見せ場の印（start 絶頂の瞬間・deep 深い絶頂・final 最後のドレイン）。音の大きさと間に使う（ui/drainAudio.js）
+  drainHeroExp(rate, { quiet = false, pulseSec = null, focus = false, exact = null, scene = null } = {}) {
     const { B, hs } = this;
     if (this.afterglowShield?.()) return { lost: 0, levelsLost: 0, atFloor: false };   // 余韻の守り（2026-12-04）
     const climaxing = this.climax.isClimax() || Boolean(this.bound?.squeeze);
@@ -130,7 +131,7 @@ export const climaxExpMethods = {
       const src = this.solo?.units?.[0] ?? this.bound?.binders?.[0]?.unit ?? null;
       const own = src ? B.girls?.[src.speciesId]?.drainSound : null;
       const sound = own && attr === this.attrOf(src.speciesId) ? own : null;
-      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound, room });
+      this.emit('heroExpDrained', { amount: res.lost, levelsLost: res.levelsLost, level: hs.level, soft: this.drainSoft ?? null, quiet, attr, sound, room, scene, climax: climaxing });
     }
     if (res.levelsLost > 0) {
       // 絶頂の最中（搾り取りの一撃を含む）にレベルが下がった：射精音を1回
@@ -180,7 +181,7 @@ export const climaxExpMethods = {
       * unitsLevelDrainMul(binders.map((b) => b.unit), B) * soloMul
       * this.condenseMul()   // 焦らして凝縮させた分
       * this.climaxKindDrainMul();   // 絶頂のしかた・深い絶頂・その子のツリー
-    const res = this.drainHeroExp(rate);
+    const res = this.drainHeroExp(rate, { scene: this.climaxKind?.deep ? 'deep' : 'start' });
     if (!(res.lost > 0)) return;
     const hero = this.exp.hero;
     const hb = this.body(hero);
@@ -205,8 +206,7 @@ export const climaxExpMethods = {
       for (const { unit } of binders) this.emit('soloDrainPopup', { unit, amount: Math.round(res.lost / n), delay: 0.35 });
       this.emit('soloPulse', { progress: 0, lost: res.lost * 2, levelsLost: res.levelsLost });   // 絶頂の瞬間：チャームポイントへ、どっと吸い込まれる
     } else this.fx({ type: 'damage', delay: 0.35, x: hb.x, y: hy - 70, text: `EXP -${res.lost}`, style: 'exp', big: true });   // 絶頂の吸い上げは大きく
-    this.emit('se', { id: 'expDrained', delay: 0.2, gain: 1.3 });
-    this.emit('se', { id: 'levelDown', delay: 0.55, gain: res.levelsLost > 0 ? 1 : 0.5 });
+    this.emit('se', { id: 'levelDown', delay: 0.55, mute: true });   // 光だけ（音は ui/drainAudio.js の 3 つの役。2026-12-31）
     this.emit('log', 'climaxStartDrain', { amount: res.lost });
   }
 };

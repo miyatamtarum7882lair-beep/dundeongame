@@ -12,22 +12,23 @@ import { girlDomainOf } from './girlDomains.js';
 const pct = (v) => `${Math.round(v * 100)}%`;
 /**
  * name 名前（ノード・図鑑・戦闘で、同じ言葉）・mark ノードの絵の中の 1 文字・desc 説明（n：その段の数値）・pop 働いた瞬間の言葉
+ * se 働いた瞬間の音（core/synth/talents.js。2026-12-31）。call と mana は、呼ぶ声（callGirl）・魔力を吸われる音（manaPull）が、もう鳴っているので無し
  */
 export const TALENTS = {
-  swift: { name: '速く動く', mark: '速', pop: 'はやい♡', desc: (n) => (n.every > 1 ? `離れていると、${n.every} ターンに 1 回、2 マス動く` : '離れていると、2 マスずつ動く') },
-  reach: { name: '離れても触れてくる', mark: '届', pop: '届いちゃった♡', desc: (n) => `となりでしか使えない技が、${1 + n.add} マス先まで届く` },
-  hold: { name: 'ほどきにくい', mark: '離', pop: '離さない♡', desc: (n) => `捕まると、ほどくのに ×${n.mul} かかる` },
-  mend: { name: '傷がふさがる', mark: '治', pop: 'おいしい♡', desc: (n) => `技で経験値を吸うと、HP +${pct(n.hpRate)}` },
-  guard: { name: '攻撃が通りにくい', mark: '守', pop: 'きかないよ♡', desc: (n) => `はじめの ${n.hits} 回は、攻撃が半分しか通らない` },
-  sure: { name: 'よけられない', mark: '必', pop: 'よけられない！', desc: (n) => `よけたはずの技が、曲がって当たる（${n.every} ターンに 1 回）` },
-  gather: { name: 'こぼれを集める', mark: '拾', pop: 'もーらい♡', desc: (n) => `${n.r} マス以内のこぼれを、毎ターン 1 つ、引き寄せて拾う` },
-  heat: { name: '濃くなっていく', mark: '熱', pop: 'あつくなってきた♡', desc: (n) => `となりにいるあいだ、経験値の濃さ +${n.density}` },
-  again: { name: 'つづけざま', mark: '連', pop: 'もう一回♡', desc: (n) => `技が当たると、${pct(n.chance)} で、次の番に 2 回動く` },
+  swift: { name: '速く動く', mark: '速', pop: 'はやい♡', se: 'talSwift', desc: (n) => (n.every > 1 ? `離れていると、${n.every} ターンに 1 回、2 マス動く` : '離れていると、2 マスずつ動く') },
+  reach: { name: '離れても触れてくる', mark: '届', pop: '届いちゃった♡', se: 'talReach', desc: (n) => `となりでしか使えない技が、${1 + n.add} マス先まで届く` },
+  hold: { name: 'ほどきにくい', mark: '離', pop: '離さない♡', se: 'talHold', desc: (n) => `捕まると、ほどくのに ×${n.mul} かかる` },
+  mend: { name: '傷がふさがる', mark: '治', pop: 'おいしい♡', se: 'talMend', desc: (n) => `技で経験値を吸うと、HP +${pct(n.hpRate)}` },
+  guard: { name: '攻撃が通りにくい', mark: '守', pop: 'きかないよ♡', se: 'talGuard', desc: (n) => `はじめの ${n.hits} 回は、攻撃が半分しか通らない` },
+  sure: { name: 'よけられない', mark: '必', pop: 'よけられない！', se: 'talSure', desc: (n) => `よけたはずの技が、曲がって当たる（${n.every} ターンに 1 回）` },
+  gather: { name: 'こぼれを集める', mark: '拾', pop: 'もーらい♡', se: 'talGather', desc: (n) => `${n.r} マス以内のこぼれを、毎ターン 1 つ、引き寄せて拾う` },
+  heat: { name: '濃くなっていく', mark: '熱', pop: 'あつくなってきた♡', se: 'talHeat', desc: (n) => `となりにいるあいだ、経験値の濃さ +${n.density}` },
+  again: { name: 'つづけざま', mark: '連', pop: 'もう一回♡', se: 'talAgain', desc: (n) => `技が当たると、${pct(n.chance)} で、次の番に 2 回動く` },
   call: { name: 'みんなを呼ぶ', mark: '呼', pop: 'みんな、おいで♡', desc: (n) => `捕まえると、${n.r} マス以内の子が、${n.steps} マスずつ寄ってくる` },
-  rise: { name: '立ちなおる', mark: '起', pop: 'まだ、終わってないよ♡', desc: (n) => `倒れても、1 回だけ HP ${pct(n.hpRate)} で立ちなおる` },
+  rise: { name: '立ちなおる', mark: '起', pop: 'まだ、終わってないよ♡', se: 'talRise', desc: (n) => `倒れても、1 回だけ HP ${pct(n.hpRate)} で立ちなおる` },
   mana: { name: '魔力も吸う', mark: '魔', pop: '魔力も、ちょうだい♡', desc: (n) => `技が当たると、魔力も ${pct(n.rate)} 吸う` },
-  share: { name: 'おすそわけ', mark: '分', pop: 'おすそわけ♡', desc: (n) => `技で経験値を吸うと、${n.r} マス以内の子の HP +${pct(n.hpRate)}・${n.turns} ターン強くなる` },
-  pluck: { name: 'もうひと粒', mark: '奪', pop: 'もうひとつ、もらうね♡', desc: (n) => `果てさせると、${pct(n.chance)} で、勇者のウェブをもう 1 つ奪う` }
+  share: { name: 'おすそわけ', mark: '分', pop: 'おすそわけ♡', se: 'talShare', desc: (n) => `技で経験値を吸うと、${n.r} マス以内の子の HP +${pct(n.hpRate)}・${n.turns} ターン強くなる` },
+  pluck: { name: 'もうひと粒', mark: '奪', pop: 'もうひとつ、もらうね♡', se: 'talPluck', desc: (n) => `果てさせると、${pct(n.chance)} で、勇者のウェブをもう 1 つ奪う` }
 };
 export const TALENT_IDS = Object.keys(TALENTS);
 export const TALENT_MAX = 3;

@@ -195,8 +195,6 @@ export const climaxKindMethods = {
       this.fx({ type: 'wash', color: DEEP_CLIMAX.color, alpha: 0.42, mode: 'full', life: 2.2, inSec: 0.15 });
       this.fx({ type: 'swirl', delay: 0.1, x: hb.x, y: hb.y - 30, shapes: DEEP_CLIMAX.shapes, colors: [DEEP_CLIMAX.color, '#ff2d86', DEEP_CLIMAX.glow], count: 44, r0: 260, r1: 8, turns: 1.8, life: 1.6, size: [6, 13], glow: true });
       this.fx({ type: 'callout', delay: 0.7, x: hb.x, y: hy - 232, text: '経験値の、いちばん濃いところから……', color: DEEP_CLIMAX.glow, size: 18, life: 2.4 });
-      this.emit('se', { id: 'megaDrain', delay: 0.25, gain: 1.1 });
-      this.emit('se', { id: 'impactBoom', delay: 0.05, gain: 0.9 });
     }
     if (def.ring >= 2 || deep) this.emit('se', { id: 'heartBurst', delay: 0.15, gain: 0.8 });
     // 絶頂させた子の台詞（技で果てたシーンでは、台詞は画面が見せる）

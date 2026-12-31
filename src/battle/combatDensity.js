@@ -325,8 +325,7 @@ export const densityMethods = {
         }
         const k = (i + 1) / n;
         this.emit('drainPulse', { strength: 0.5 + 0.4 * k });
-        this.emit('se', { id: 'bindSuck', gain: 0.6 + 0.4 * k });
-        this.emit('se', { id: 'drainGulp', gain: 0.7 + 0.4 * k });   // ごくっ
+        this.emit('se', { id: 'drainPull', gain: 0.8 + 0.4 * k, params: { s: 1, a: attr, n: Math.min(3, i + 1) }, focus: 1 });   // 2026-12-31：絞るたびに、深く（飲みこむのは、最後の 1 回のあとで）
         this.emit('se', { id: 'lowMpHeartbeat', gain: 0.8 + 0.3 * k });
         this.fx({ type: 'shake', power: 0.6 + 0.8 * k });
         this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.1 + 0.12 * k, mode: 'edge', life: 0.4, inSec: 0.03 });
@@ -358,7 +357,7 @@ export const densityMethods = {
     // 最後のドレイン（2026-11-22）：冒険を始めたレベルの finalLevelRate（5%）の段数を、まとめて搾り取る（濃さ・倍率には寄らない）
     const releaseMul = this.solo?.kind === 'release' ? this.B.burst.release.finalMul : 1;   // 出しきりの誘い：暴発で使い残した分まで、ぜんぶ
     const levels = Math.max(1, Math.round(this.heroStartLv() * (this.B.expDensity.finalLevelRate ?? 0.05) * releaseMul));
-    const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels) });
+    const res = this.drainHeroExp(0, { focus: true, exact: this.expForLevels(levels), scene: 'final' });
     this.expLedger = Math.max(0, (this.expLedger ?? 0) - (res.lost ?? 0));   // 帳簿からも外す（あとの吸い上げで、余分に合わせない）
     this.finalHarvest?.(binders);   // 2026-11-30：レベルは 3 分の 1 にして、かわりに、それぞれの子が好きな能力も吸う（combatHarvest.js）
     this.climaxWebDrain(pool, binders);   // 2026-12-15：濃さに混ざっていたウェブも
@@ -369,8 +368,7 @@ export const densityMethods = {
     this.fx({ type: 'wash', color: '#ff2d86', alpha: 0.4, mode: 'full', life: 1.4, inSec: 0.08 });
     if (!this.solo) this.fx({ type: 'callout', x: hb.x, y: hy - 120, text: '濃いの、ぜんぶ……♡', color: '#ff2d86', size: 40, wobble: 0.12, life: 1.8 });
     this.fx({ type: 'burst', x: hb.x, y: hy, shapes: ['heart', 'heart', 'heartLine', 'dot'], colors: ['#ff2d86', '#b85cff', '#ffd6ec'], count: 60, speed: [160, 420], size: [7, 15], life: 1.3, gravity: 60, glow: true });
-    this.emit('se', { id: 'expDrained', gain: 1.4 });
-    this.emit('se', { id: 'megaDrain', gain: 1.2 });   // 大量に吸われる：ごくっ、ごくっ……と飲み下されて、甘く沈む
+    //   2026-12-31：音は、知らせの scene: 'final' で（ui/drainAudio.js：吸い上げ → 録音 2 回 → 飲みこむ → こぼれ落ちる）
     // 大量に吸われる見た目：画面が大きく揺れて白く光り、主人公から全員へ、光とハートの奔流
     this.fx({ type: 'shake', power: 3 });
     this.later(0.5, () => this.fx({ type: 'shake', power: 2.2 }));

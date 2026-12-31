@@ -1,7 +1,7 @@
 // File: src/battle/combatWebDrain.js
-// 勇者のウェブを吸われた（拾われた）見せ場の、合図（2026-12-31）。描くのは ui/fx/webDrain.js
-//   ねらいは落差：奪う子の側は、大きなばら窓・金の文字。主人公の側は、灰色の小さな網だけ。
-//   続けて吸うと段（n）が上がり、窓が大きくなる。負けの場面の最後の拍（done）で、満開
+// 勇者のウェブを吸われた（拾われた）見せ場の、合図（2026-12-31）。描くのは ui/fx/webDrain.js、音は core/webDrainSynth.js
+//   ねらいは落差：奪う子の側は、大きなばら窓・金の文字・満ちる和音。主人公の側は、灰色の小さな網と、しぼむ音だけ。
+//   続けて吸うと段（n）が上がり、窓も音も大きくなる。負けの場面の最後の拍（done）で、満開
 import { heroRing } from '../data/heroNodes.js';
 import { RARE_SKILLS } from '../data/rareSkills.js';
 import { heroNodeDef, heroNodeColor } from './heroWeb.js';
@@ -31,6 +31,8 @@ export const webDrainMethods = {
       nodes: list.map((id) => ({ color: heroNodeColor(id) })), title, label: list.length > 1 ? `${list.length} 個、失った` : `${title}${left ? ` Lv${left}` : ''}……`,
       n, core, taken, done, seed: Math.floor(Math.random() * 1000)
     });
+    this.emit('se', { id: 'webFeast', tx: u.tx, ty: u.ty, params: { k: n <= 1 ? 0 : n <= 3 ? 0.5 : 1, more: n > 1, core, taken, done } });
+    if (!taken) this.emit('se', { id: 'webWither', params: { core } });
     return true;
   }
 };

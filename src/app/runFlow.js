@@ -22,7 +22,7 @@ import { atBase } from './scene.js';
 import { crest, recapView, webToast, girlGrowth } from './battleViews.js';
 import {
   kneadFx, kickFx, tentacleFx, otamaFx, sealTagFx, ringStrokeFx, syringeFx, tipScratchFx, academyFx, slimeSleeveFx, offerDrainFx, densityGauge,
-  densityFeed, heroWebHud, hudBarFx, defenseShield, lossAudio
+  densityFeed, heroWebHud, hudBarFx, defenseShield, lossAudio, drainAudio
 } from './gaugeViews.js';
 import { effects } from './mapViews.js';
 import { showBaseCamp, resumeStage } from './camp.js';
@@ -93,6 +93,8 @@ exploration.on('retreat', () => {
 exploration.on('stageClear', ({ stageId, count }) => {
   if (count === 1 && gateAfterClear(save.persistent, stageId)?.opened) floatLog.push({ text: `${stageOf(FINAL_STAGE_ID).name}の門が開いた！`, color: 'gold', mark: '★', importance: 'major' });
 });
+let dreamOn = false;   // 淫魔城を抜けても、夢が続いた（クリアの画面の、最後の行の音が変わる）
+exploration.on('dreamGoesOn', () => { dreamOn = true; });
 // ステージクリア（2026-11-22）：その場で止めて、クリアの演出。閉じたら、冒険を片付けて（finish）拠点へ
 exploration.on('dungeonClear', (info) => {
   const st = stageOf(info.stageId);
@@ -112,9 +114,11 @@ exploration.on('dungeonClear', (info) => {
   ];
   openStageClearView({
     name: st.name, head: st.final ? '最終ステージ' : null, rows, unlock: info.ending ?? (gate?.opened ? `${stageOf(FINAL_STAGE_ID).name}の門が開いた！` : null),
+    unlockSe: dreamOn ? 'dreamSink' : !info.ending && gate?.opened ? 'castleGate' : 'uiUnlock',   // 2026-12-31：前は、どれも同じ音
     fontFamily: B.ui.fontFamily, autoSec: 14,
     playSe: (id, o) => audio.playSE(id, o),
     onDone: () => {
+      dreamOn = false;
       app.runEndTitle = `${st.name}をクリア`;
       clock.resume('stageClear');
       info.finish?.();
@@ -203,6 +207,7 @@ export function clearRecapFx() {
   hudBarFx.reset();
   defenseShield.reset();
   lossAudio.reset();
+  drainAudio.reset();
 }
 
 // ---- 敗北のあと：回想 → 夢 → 拠点 ----

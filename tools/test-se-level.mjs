@@ -20,6 +20,7 @@ assert.ok(targetOf('climaxStart', -11, 1.5) > targetOf('hipBounce', -11, 0.2) + 
 assert.ok(targetOf('hitBody', -28, 0.06) > -28 + 3, '主人公の当たりは、前へ');
 assert.ok(targetOf('hs_hakkei', -16, 0.3) >= -18, '主人公のスキルは、上げすぎない・下げすぎない');
 assert.equal(targetOf('stepStone', -44, 0.03), -44, '足音は、そのまま');
+for (const d of [-30, -20, -10]) assert.equal(targetOf('drainTake', d, 1), d, '吸われる音は、大きさの段（小＜中＜大＜特大）を残すため、そのまま');
 
 // playSE：倍率が掛かる。balance の audio.seTrim: false で、前の大きさ
 globalThis.window ??= { setTimeout: () => 0, clearTimeout: () => {} };

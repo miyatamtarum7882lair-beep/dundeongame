@@ -32,7 +32,8 @@ combat.on('heroWebLoss', (info) => {
   const sid = info.by?.speciesId ?? null;
   const ids = info.ids ?? [];
   const cue = heroWebNotice.push(clock.time, ids, info.mode, combat.defeated, starLevels(ids));
-  if (cue?.sound) audio.playSE(info.mode === 'rewrite' && !cue.core ? 'webRewrite' : 'webAbsorbed', { params: { ring: cue.ring } });
+  // 2026-12-31：見せ場の出た吸い出しは、音も見せ場から（battle/combatWebDrain.js）
+  if (cue?.sound && !info.shown) audio.playSE(info.mode === 'rewrite' && !cue.core ? 'webRewrite' : info.mode === 'spill' ? 'webShatter' : 'webAbsorbed', { params: { ring: cue.ring } });
   if (cue?.core) {
     const f = B.heroWebFx;
     if (!combat.defeated) clock.slowFor(f.slowSec, f.slow);

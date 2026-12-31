@@ -71,7 +71,7 @@ export const shoreBloomMethods = {
     if (seenAt(this, S.cx, S.cy)) {
       const T = this.B.tile.size, th = this.theme(e);
       P.flowers.forEach((f, j) => { const p = this.spot(f.cx, f.cy); this.fx({ type: 'ring', delay: 0.16 * j, x: p.x, y: p.y, r: T * 0.5, r1: T * 1.9, squash: 0.5, color: th.main, width: 4, alpha: 0.6, life: 0.7 }); });
-      this.emit('se', { id: 'bloomOut', tx: S.cx, ty: S.cy, gain: 0.7 });
+      this.emit('se', { id: 'petalLay', tx: S.cx, ty: S.cy, params: { n: Math.min(6, P.flowers.length) } });   // 花が、岸から順に開く（2026-12-31。前は、花の技と同じ音）
     }
     this.emit('log', 'girlNote', { text: `${e.name}が、水の上に花びらの道を渡した` });
     this.exp.refresh?.();
@@ -81,6 +81,7 @@ export const shoreBloomMethods = {
   shoreSink(P, e) {
     const { map, hero } = this.exp, S = e.shore, shut = closePetalPath(map, P);
     P.end = nowSec();
+    if (seenAt(this, S.cx, S.cy)) this.emit('se', { id: 'petalSink', tx: S.cx, ty: S.cy });   // 前は、音が無かった（2026-12-31）
     this.domainSettle({ live: false, home: { x: S.x, y: S.y } }, shut);
     this.shoreSay(e, P.rode && isleAt(map, hero.tx, hero.ty) !== S.isle ? 'over' : P.rode ? 'back' : 'bridge');
     this.exp.refresh?.();

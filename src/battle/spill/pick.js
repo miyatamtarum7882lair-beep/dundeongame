@@ -91,7 +91,7 @@ export const spillPickMethods = {
       if (s.potion) this.aphroGain(1);   // 媚薬入り：経験値は戻るが、媚薬が溜まる（ウィッチサキュバス）
       this.fx({ type: 'flow', from: at, to: { x: to.x, y: to.y - 20 }, shapes: ['dot', 'star'], colors: [L.color, '#ffffff'], count: 12, size: [3, 7], life: 0.4, glow: true });
       this.fx({ type: 'callout', x: to.x, y: this.head(u).y - 50, text: manaText ?? (s.kind === 'exp' ? '拾い戻した' : ALL_STAT_KINDS.includes(s.kind) ? `${s.name.replace(' -', ' +')}（拾い戻した）` : `「${s.name}」を拾い戻した`), color: L.color, size: s.kind === 'exp' ? 16 : 20, life: 1.6 });
-      this.emit('se', { id: 'spillRegain', params: { kind: s.kind } });
+      this.emit('se', s.kind === 'mana' ? { id: 'manaBack' } : { id: 'spillRegain', params: { kind: s.kind } });   // 魔力は、魔力の音（2026-12-31）
       this.emit('log', 'girlNote', { text: manaText ?? (s.kind === 'exp' ? `こぼれ経験値を拾い戻した（EXP +${s.exp}）` : `こぼれた「${s.name}」を拾い戻した`) });
       this.exp.refresh?.();
       return;

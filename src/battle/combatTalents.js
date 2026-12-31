@@ -10,6 +10,8 @@ import { ripples, rise, seen, thread, WHITE } from './indirectFx.js';
 
 const turnOf = (c) => c.exp?.turnCount ?? 0;
 const near = (a, b, r) => chebyshev(a.tx, a.ty, b.tx, b.ty) <= r;
+/** 毎ターン働く素質：2 回めからは、音を小さく */
+const EVERY_TURN = new Set(['swift', 'gather', 'heat']);
 /** 手の空いている、ふつうの女の子（分身・眠っている子・檻の中の子は、数えない） */
 const ready = (u) => u.kind === 'enemy' && u.hp > 0 && !isCopy(u) && !u.dormant && !u.caged;
 
@@ -24,14 +26,15 @@ export const talentMethods = {
     return lv ? talentNums(id, lv, this.B) : null;
   },
 
-  /** 素質が働いた：その子の上に、短い言葉。always：いつも出す（たまにしか起きない素質） */
-  talentPop(e, id, { always = false, text = null, delay = 0 } = {}) {
+  /** 素質が働いた：その子の上に、短い言葉。always：いつも出す（たまにしか起きない素質）／seDelay：音だけの遅れ（文字の時刻は delay のまま） */
+  talentPop(e, id, { always = false, text = null, delay = 0, seDelay = delay } = {}) {
     if (!alive(this, e) || !seen(this, e)) return;
     const key = this.floorKey?.() ?? '', said = (e.talentSaid ??= {});
     const first = said[id] !== key;
     said[id] = key;
-    if (!first && !always) return;
     const T = TALENTS[id];
+    if (T.se) this.emit('se', { id: T.se, tx: e.tx, ty: e.ty, delay: seDelay, gain: first ? 1 : EVERY_TURN.has(id) ? 0.5 : 0.8 });   // 2026-12-31：前は、立ちなおる だけ音があった
+    if (!first && !always) return;
     if (text !== '') this.fx({ type: 'callout', delay, x: this.body(e).x, y: this.head(e).y - 46, text: text ?? T.pop, color: this.theme(e).main, size: 18, life: 1.4, rise: 10 });
     if (first) this.emit('log', 'girlNote', { text: `${e.name}の素質「${T.name}」` });
   },
@@ -123,7 +126,7 @@ export const talentMethods = {
     if (this.talentLv(e, 'hold')) {
       const f = this.upAt(hero, 26);
       for (let i = 0; i < 2; i++) this.fx({ type: 'ring', delay: 0.18 + 0.12 * i, x: f.x, y: f.y - 14 * i, r: 104 - 12 * i, r1: 40, shrink: true, squash: 0.42, color: i % 2 ? WHITE : main, width: 5, alpha: 0.8, life: 0.55 });
-      this.talentPop(e, 'hold', { always: true });
+      this.talentPop(e, 'hold', { always: true, seDelay: 0.3 });   // 捕まった音のあと、輪が締まりきるところで
     }
     const call = this.talentOf(e, 'call');
     if (!call) return;
@@ -176,7 +179,6 @@ export const talentMethods = {
     rise(this, e.tx, e.ty, main, { delay: delay + 0.1, shapes: ['heart', 'petal', 'dot'], count: 16, life: 1.3 });
     this.fx({ type: 'damage', delay: delay + 0.25, x: b.x, y: this.head(e).y, text: `+${e.hp}`, style: 'heal' });
     this.talentPop(e, 'rise', { always: true, delay: delay + 0.2 });
-    this.emit('se', { id: 'sigAwake', tx: e.tx, ty: e.ty, delay: delay + 0.1, gain: 0.8 });
     return true;
   },
 

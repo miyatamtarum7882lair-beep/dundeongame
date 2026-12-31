@@ -19,13 +19,13 @@ const ATTR_PITCH = { mouth: 1.12, bust: 0.82, hip: 0.7, foot: 1.0, hand: 1.25, t
  * 飲み込む（ごくっ）。t：始まり・g：大きさ・k：量（0〜1。多いほど低く長く）
  *   ① 舌が上あごから離れる、湿った「く」 ② 喉が持ち上がる圧（帯域が下がる）と、低い押し下げ ③ 液が喉を流れていく粒 ④ 喉の奥の小さな「っ」
  */
-export function gulpReal(rig, { start = 0, g = 1, k = 0.5 } = {}) {
+export function gulpReal(rig, { start = 0, g = 1, k = 0.5, drops = 4 } = {}) {
   const t = start;
   grains(rig, { src: 'kiss', start: t, dur: 0.005, count: 1, len: [0.035, 0.055], rate: [0.62, 0.78], gain: 0.22 * g, filter: 'bandpass', f: 1300, q: 0.9 });   // ①く
   noise(rig, { filter: 'bandpass', f0: jit(950 - 200 * k), f1: 240, q: 5.5, start: t + 0.03, dur: 0.13 + 0.05 * k, gain: 0.3 * g, attack: 0.012 });   // ②喉の共鳴が沈む
   tone(rig, { type: 'sine', f0: jit(118 - 20 * k), f1: 52, start: t + 0.04, dur: 0.15 + 0.05 * k, gain: 0.34 * g, attack: 0.006 });
   grains(rig, { src: 'kiss', start: t + 0.05, dur: 0.1, count: 2 + Math.round(2 * k), len: [0.04, 0.07], rate: [0.36, 0.5], gain: 0.2 * g, filter: 'lowpass', f: 900, q: 0.8 });   // ③液が流れる
-  slosh(rig, { start: t + 0.05, dur: 0.1, count: 4, lo: 160, hi: 650, gain: 0.05 * g, dense: 0.5 });
+  if (drops) slosh(rig, { start: t + 0.05, dur: 0.1, count: drops, lo: 160, hi: 650, gain: 0.05 * g, dense: 0.5 });
   noise(rig, { filter: 'bandpass', f0: 1100, f1: 650, q: 4, start: t + 0.17 + 0.04 * k, dur: 0.035, gain: 0.1 * g, attack: 0.003 });   // ④っ
   noise(rig, { filter: 'lowpass', f0: 260, f1: 80, q: 1, start: t + 0.18, dur: 0.2 + 0.1 * k, gain: 0.1 * g, attack: 0.02 });
   fizz(rig, { start: t + 0.06, dur: 0.16 + 0.08 * k, gain: 0.06 * g, rate: 0.6 - 0.1 * k });   // 2026-12-29：のどを流れていく（本物の泡の録音）

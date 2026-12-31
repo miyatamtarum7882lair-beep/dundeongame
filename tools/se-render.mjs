@@ -29,11 +29,12 @@ if (!jobs.length) { console.log('測る音がない（--moods か、音の ID）
 
 /** ページの中で：1 つ書き出して測る */
 const inPage = async ({ list, files, wav, png }) => {
-  const [{ SYNTH }, { SE_TABLE }, { buildGrainBank }] = await Promise.all([import('/src/core/audio.js'), import('/src/data/seTable.js'), import('/src/core/grainBank.js')]);
+  const [{ SYNTH }, { SE_TABLE }, { buildGrainBank, loadBorrowed }] = await Promise.all([import('/src/core/audio.js'), import('/src/data/seTable.js'), import('/src/core/grainBank.js')]);
   const sr = 44100;
   const dc = new OfflineAudioContext(2, sr, sr);
   const bufs = new Map();
   for (const f of files) { const r = await fetch(`/assets/se/${f}`); bufs.set(f.replace(/\.\w+$/, ''), await dc.decodeAudioData(await r.arrayBuffer())); }
+  await loadBorrowed(dc, bufs, '/');
   let bank = null;
   try { bank = buildGrainBank(bufs); } catch { /* 録音の粒なし */ }
   const nb = new AudioBuffer({ length: sr * 3, numberOfChannels: 2, sampleRate: sr });

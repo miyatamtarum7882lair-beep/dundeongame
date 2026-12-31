@@ -183,8 +183,6 @@ export class Economy {
     if (!id || !c.closeHeroNode(id, { mode: 'absorb', by: e })) return null;
     const after = id.startsWith('s:') ? this.run.runSkills[id.slice(2)] ?? 0 : 0;
     const up = heroNodeDef(id);
-    c.emit('se', { id: 'levelDown', gain: 0.9 });
-    c.emit('se', { id: 'succubusSuck', delay: 0.2, tx: e.tx, ty: e.ty });
     c.later(1.3, () => {
       if (c.exp.units.includes(e)) c.speak(e, pick(UPGRADE_DRAIN_LINES));
       c.gainDrainExperience(e, this.B.rpDrain.expPerLevel, { fromHero: false });

@@ -20,10 +20,25 @@ export const GRAIN_POOLS = {
   drink: ['matSuck1', 'matSuck2'],
   drinkLong: ['matSuck3'],
   cloth: ['matCloth'], gurgle: ['matGurgle'], bubbles: ['matBubble'],
-  whoosh: ['matWhoosh1', 'matWhoosh2'], swish: ['matSwish1', 'matSwish2']
+  whoosh: ['matWhoosh1', 'matWhoosh2'], swish: ['matSwish1', 'matSwish2'],
+  bell: ['templeBell']   // 2026-12-31：沈む鐘（環境音の、三井寺の鐘。下の loadBorrowed）
 };
 /** SE_TABLE に無い、材料だけの録音（core/audio.js の preload が読む） */
 export const MATERIAL_IDS = Object.values(GRAIN_POOLS).flat().filter((id) => id.startsWith('mat'));
+
+/**
+ * 環境音の録音から借りる材料（2026-12-31）：三井寺の鐘の、はじめの 3.4 秒だけ（19 秒ぜんぶを置いておくと、場所を取る）
+ *   利用者が聞き比べで選んだ「沈む鐘」（synth/drainParts.js の sinkBell）。読めなくても、代わりの合成で鳴る
+ */
+export async function loadBorrowed(ctx, buffers, root = '') {
+  try {
+    const r = await fetch(`${root}assets/ambience/templeBell.ogg`);
+    if (!r.ok || (r.headers.get('content-type') ?? '').includes('text/html')) return;
+    const b = await ctx.decodeAudioData(await r.arrayBuffer()), n = Math.min(b.length, Math.round(b.sampleRate * 3.4)), cut = ctx.createBuffer(1, n, b.sampleRate), d = cut.getChannelData(0);
+    for (let c = 0; c < b.numberOfChannels; c++) { const x = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] += x[i] / b.numberOfChannels; }
+    buffers.set('templeBell', cut);
+  } catch { /* 無くても鳴る */ }
+}
 
 /** 録音の、音が立ち上がる所・鳴っている所（秒）。win 秒ごとの大きさで見る */
 export function analyzeBuffer(buffer, { win = 0.005, activeRatio = 0.12, onsetRatio = 0.3, rise = 1.6 } = {}) {
@@ -111,13 +126,34 @@ export function grains(rig, { src = 'kiss', at = 'onset', start = 0, dur = 0.1, 
   return made;
 }
 
+/** 録音の一部の大きさ（耳によく届く 500 Hz〜3 kHz の RMS ÷ その録音の山） */
+function loudAt(a, from, sec) {
+  const d = a.buffer.getChannelData(0), sr = a.buffer.sampleRate / 2;   // 1 つおきに見れば足りる
+  const i0 = 2 * Math.max(0, Math.floor(from * sr)), i1 = Math.min(d.length, 2 * Math.ceil((from + sec) * sr));
+  const kh = 1 / (1 + (2 * Math.PI * 500) / sr), kl = 1 - Math.exp((-2 * Math.PI * 3000) / sr);
+  let sum = 0, n = 0, hp = 0, lp = 0, old = d[i0] ?? 0;
+  for (let i = i0; i < i1; i += 2) { hp = kh * (hp + d[i] - old); old = d[i]; lp += kl * (hp - lp); sum += lp * lp; n += 1; }
+  return Math.sqrt(sum / Math.max(1, n)) / Math.max(0.03, a.peak);
+}
+const USUAL = new WeakMap();
+/** 切り出す場所による大きさのむらを、ならす倍率（2026-12-31。clip の even）。長い録音は、場所によって 5 dB も違い、吸われた大きさの段が、入れかわって聞こえていた */
+function evenOut(pool, a, from, sec) {
+  let usual = USUAL.get(pool);
+  if (!usual) {
+    const each = Math.ceil(18 / pool.length);   // 全部は見ない（はじめの 1 回だけ、合わせて 18 か所）
+    const all = pool.flatMap((x) => Array.from({ length: each }, (_, i) => loudAt(x, (x.buffer.duration * (i + 0.5)) / each, 0.3))).sort((p, q) => p - q);
+    USUAL.set(pool, usual = all[Math.floor(all.length / 2)]);
+  }
+  return Math.max(0.45, Math.min(2.2, usual / Math.max(1e-4, loudAt(a, from, sec))));
+}
+
 /**
  * 録音を、刻まずに、つなげたまま鳴らす（2026-12-29）。息・鼓動・吸いこむ音は、粒にすると細かい縞（ざらざら）が出て、機械の音に聞こえるため
  *   from：どこから（秒。'any' はどこからでも）／rate → rateTo：再生の速さ（高さも変わる）／gain：同じ大きさの正弦波と、だいたい同じ
- *   attack・release：入りと消え／lp → lpTo・hp：こもり（Hz）／pan：左右（−1〜1）
+ *   attack・release：入りと消え／lp → lpTo・hp：こもり（Hz）／pan：左右（−1〜1）／even：切り出した所の大きさのむらを、ならす（'any' のとき）
  * @returns {number} 鳴らした長さ（秒。素材が無ければ 0）
  */
-export function clip(rig, { src, start = 0, dur = null, from = 0, rate = 1, rateTo = null, gain = 0.2, attack = 0.01, release = 0.08, lp = null, lpTo = null, hp = null, q = 0.7, pan = 0 } = {}) {
+export function clip(rig, { src, start = 0, dur = null, from = 0, rate = 1, rateTo = null, gain = 0.2, attack = 0.01, release = 0.08, lp = null, lpTo = null, hp = null, q = 0.7, pan = 0, even = false } = {}) {
   const pool = rig.grains?.[src];
   if (!pool?.length || !(gain > 0)) return 0;
   const { ctx, out, t0 } = rig, a = pool[Math.floor(Math.random() * pool.length)], r = rig.rate ?? 1;
@@ -129,7 +165,7 @@ export function clip(rig, { src, start = 0, dur = null, from = 0, rate = 1, rate
   s.buffer = a.buffer;
   s.playbackRate.setValueAtTime(r0, t);
   if (r1 !== r0) s.playbackRate.linearRampToValueAtTime(r1, t + L);
-  const peak = (gain * 0.7) / Math.max(0.03, a.peak), up = Math.min(attack, L * 0.9), down = Math.min(release, L - up);
+  const peak = ((gain * 0.7) / Math.max(0.03, a.peak)) * (even ? evenOut(pool, a, off, L * mean) : 1), up = Math.min(attack, L * 0.9), down = Math.min(release, L - up);
   g.gain.value = 0;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + up);

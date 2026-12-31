@@ -7,6 +7,7 @@
 //   ・倍率で余分に吸われた分を数える（z.took）。札が数え上げ、消えるときに、いくら余分に吸われたかを出す
 import { chebyshev } from '../dungeon/gridMath.js';
 import { DOMAIN_TRAITS } from '../data/girlDomains.js';
+import { TALENTS } from '../data/girlTalents.js';
 import { ENEMIES_BY_ID } from '../data/enemies.js';
 import { nowSec } from '../core/util.js';
 import { ripples, seenAt } from './indirectFx.js';
@@ -58,6 +59,8 @@ export const domainSenseMethods = {
   domainFire(z, trait, { text = null, at = null, size = 17 } = {}) {
     if (!z) return;
     this.emit('domainFire', { zone: z, trait });
+    const se = TALENTS[trait]?.se;   // 素質と同じ効き目は、同じ音（2026-12-31）。ほかの効き目（広がる・沈む・物陰から）は、それぞれの音が、もう鳴っている
+    if (se) this.emit('se', { id: se, tx: z.cx, ty: z.cy, gain: ['mend', 'heat', 'gather', 'swift'].includes(trait) ? 0.5 : 0.8, delay: trait === 'hold' ? 0.3 : 0 });
     if (text && at) this.fx({ type: 'callout', x: at.x, y: at.y, text, color: z.color, size, life: 1.3, rise: 8 });
   },
 
