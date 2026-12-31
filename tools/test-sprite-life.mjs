@@ -101,7 +101,8 @@ await Promise.all(Array.from({ length: 4 }, async () => { while (left.length) aw
   };
   const a = run(3), b = run(60);
   for (const r of [a, b]) {
-    assert.ok(r.shut.length > 240 / (L.blinkEvery[1] + 1) && r.shut.length < 240 / L.blinkEvery[0] * 1.3, `4 分で ${r.shut.length} 回`);
+    assert.ok(r.shut.length > 240 / L.blinkGap[1] * 0.55 && r.shut.length < 240 / L.blinkGap[1] * 1.6, `4 分で ${r.shut.length} 回`);
+    const gaps = r.shut.slice(1).map((v, i) => v - r.shut[i]).filter((v) => v > 1); assert.ok(Math.max(...gaps) > Math.min(...gaps) * 3, '間が、そろわない');
     assert.ok(r.open > 0.85, `開いている時間 ${r.open}`);
     const long = r.hold.filter((v) => v > S.shutLong * 0.9).length; assert.ok(long >= 1 && long < r.hold.length * 0.45, `長めに閉じる ${long}／${r.hold.length}`);
   }

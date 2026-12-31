@@ -65,6 +65,7 @@
 | [girls/variety-ideas.md](girls/variety-ideas.md) | 髪型の種類（45 種類。足した形と、使う子）と、2 つ目の髪型のときの着がえ（お城の組の 20 人） | 2026-12-31 |
 | [stand-table.md](stand-table.md) | 1 人ずつの立ち方と、動きの速さ（ステージ 1 のほかの 103 人） | 2026-12-28 |
 | [sprite-motion-plan.md](sprite-motion-plan.md) | 立っているあいだの動きの決まりと、しくみ | 2026-12-28 |
+| [sprite-life.md](sprite-life.md) | まばたき・視線（だれを見るか）・髪の揺れ | 2026-12-31 |
 | [hair-eye-plan.md](hair-eye-plan.md) | 髪型・前髪・目・顔の大きさのそろえ方、使う手の左右（組み込むとき、大きすぎる頭だけ縮める） | 2026-12-30 |
 | [sprite-prompts.md](sprite-prompts.md) | ドット絵の依頼文（プレイヤー・仲間） | 2026-12-03 |
 | [girls/prompts/remake/README.md](girls/prompts/remake/README.md) | 4 頭身に近づける描き直し 20 人の依頼文と見本の絵（`node tools/remake-docs.mjs` で作り直す） | 2026-12-30 |

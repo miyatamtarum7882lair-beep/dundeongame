@@ -26,6 +26,7 @@ import { finishLayerMethods } from './view/finishLayers.js';
 import { vertMotionMethods } from './view/vertMotion.js';
 import { enterMotionMethods } from './view/enterMotion.js';
 import { rushMotionMethods } from './view/rushMotion.js';
+import { aimEyes } from './view/lookAt.js';
 import { domainLayerMethods } from './domain/layer.js';
 import { paintLagoonMarks } from './lagoon/marks.js';
 
@@ -140,8 +141,10 @@ export class DungeonView {
       const a = v.action;
       if (a?.loop && u.kind === 'enemy' && /^bind_/.test(a.tag) && a.elapsed > 1.2 && this.bindPoseOk && !this.bindPoseOk(u)) v.action = null;
       v.update(dtSec);
+      v.spot = at;
       this.holdPose?.(u, v);   // 被弾などが終わったら、続けているはずの姿（拘束・倒れ）へ戻す。もう続けないなら、やめる（src/app。2026-12-26）
     }
+    aimEyes(this, exp);   // だれを見るか（2026-12-31。view/lookAt.js）
   }
 
   /**

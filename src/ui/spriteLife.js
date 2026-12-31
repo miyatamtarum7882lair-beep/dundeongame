@@ -1,5 +1,5 @@
 // File: src/ui/spriteLife.js
-// 立っているキャラの、まばたきと髪の揺れ（2026-12-25）。
+// 立っているキャラの、まばたき・視線（2026-12-31。ui/spriteGaze.js）・髪の揺れ（2026-12-25）。
 //   新しい絵は要らない。いまのドット絵の 1 コマから、その場で作る：
 //     ・まばたき：目の枠（シートの JSON の eyes。tools/sprite-eyes.mjs が探す）の中だけを、まぶたの肌とまつげに塗り替えた小さな絵を、上に重ねる
 //     ・髪の揺れ：髪（緑で塗ってある画素。ui/hairTint.js）の、体から離れている側の端だけを、行ごとに左右へ動かした絵を作って、覚えておく。
@@ -8,6 +8,8 @@
 import { B } from '../data/balance.js';
 import { isHairColor } from './hairTint.js';
 import { onGpuReset } from './gpuReset.js';
+import { findEye, groups, isFace, lumOf, skinNear } from './eyeParts.js';
+import { chance, eyePiece, Gazer, spread, turnEyes } from './spriteGaze.js';
 
 export const SWAY_PHASES = 12;      // 1 周りを何枚で描くか（同じ形になる枚は、1 つを使い回す）
 // まぶたの段（2026-12-31 に作り直し。利用者の参考の動画「目の動きを自然にする」から）
@@ -15,8 +17,6 @@ export const SWAY_PHASES = 12;      // 1 周りを何枚で描くか（同じ形
 export const LID = { open: 0, half: 1, shut: 2, low: 3, rise: 4, riseHalf: 5, wide: 6 };
 /** 段ごとの形。k：まぶたの下がり（0 開〜1 閉じ）・iris：瞳を上へ（画素。開くときは、瞳が少し上からおりてくる）・lash：まつげを上へ（開ききった勢い）・brow：眉を下へ（目を閉じると、まわりも少し縮む） */
 export const LID_POSE = [null, { k: 0.4 }, { k: 1, brow: 1 }, { k: 0.75, brow: 1 }, { k: 0.75, iris: 1, brow: 1 }, { k: 0.4, iris: 1 }, { k: 0, iris: 1, lash: 1 }];
-
-const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
 
 // ---------------- 画素だけの計算 ----------------
 
@@ -38,21 +38,6 @@ function bigOnly(m, w, h) {
   const min = Math.max(0, ...list.map((g) => g.length)) / 5;
   const out = new Uint8Array(w * h);
   for (const g of list) if (g.length >= min) for (const i of g) out[i] = 1;
-  return out;
-}
-
-/** つながった画素のかたまり（8 方向）の一覧。画素の番号の並び */
-function groups(m, W, H) {
-  const seen = new Uint8Array(W * H), out = [];
-  for (let s = 0; s < W * H; s++) {
-    if (!m[s] || seen[s]) continue;
-    const list = [s]; seen[s] = 1;
-    for (let q = 0; q < list.length; q++) {
-      const x = list[q] % W, y = (list[q] / W) | 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; const i = ny * W + nx; if (nx >= 0 && ny >= 0 && nx < W && ny < H && m[i] && !seen[i]) { seen[i] = 1; list.push(i); } }
-    }
-    out.push(list);
-  }
   return out;
 }
 
@@ -182,59 +167,17 @@ export function swayPixels(d, w, h, runs, rows) {
  */
 export function lidPixels(d, w, h, box, face, lid, hair, dyed = null, outer = 0) {
   const pose = LID_POSE[lid];
-  const hairAt = (x, y) => hair[y * w + x] === 1;
-  const [x0, y0, x1, y1] = box;
-  const X = Math.max(0, x0 - 1), Y = Math.max(0, y0 - 1), W = Math.min(w, x1 + 2) - X, H = Math.min(h, y1 + 2) - Y;
-  const data = new Uint8ClampedArray(W * H * 4);
-  const at = (x, y) => (y * w + x) * 4;
-  const FL = lumOf(...face);
-  const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[at(x, y) + 3] > 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = at(X + x, Y + y); for (let c = 0; c < 4; c++) data[(y * W + x) * 4 + c] = (dyed ?? d)[i + c]; }
-  // 目の画素：肌でも髪でもなく、顔の輪郭（外の空きから 2 画素）でもない所
-  const inner = innerHair(X, Y, W, H, hairAt);   // 緑の瞳（髪とつながっていない緑）は、目のうち
-  const isHair = (x, y) => hairAt(x, y) && !inner[(y - Y) * W + x - X];
-  const thin = h <= 100;   // 前の小さな絵：まつげは 1 画素
-  const eye = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const px = X + x, py = Y + y;
-    if (px < x0 || px > x1 || py < y0 || py > y1 || !solid(px, py) || isHair(px, py)) continue;
-    if (!solid(px + 2, py) || !solid(px - 2, py)) continue;
-    const i = at(px, py);
-    if (!isFace(d[i], d[i + 1], d[i + 2], face, FL)) eye[y * W + x] = 1;
-  }
-  // まゆ・髪の影など、目とつながっていないものは、残す
-  const main = biggest(eye, W, H);
-  if (!main) return null;
-  let top = H, bot = 0, lx = W, rx = 0;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (main[y * W + x]) { top = Math.min(top, y); bot = Math.max(bot, y); lx = Math.min(lx, x); rx = Math.max(rx, x); }
-  // 枠の下の端に、頬の色・手などが入っていることがある：目の高さは、横幅に合う所まで
-  const wide = rx - lx + 1, tall = Math.round(wide * (wide >= 11 ? 0.9 : 1.2));
-  if (bot - top + 1 > tall) { bot = top + tall - 1; for (let y = bot + 1; y < H; y++) for (let x = 0; x < W; x++) { main[y * W + x] = 0; eye[y * W + x] = 0; } }
-  if (bot - top < 3 || rx - lx < 4) return null;
+  const E = findEye(d, w, h, box, face, hair, dyed);
+  if (!E) return null;
+  const { X, Y, W, H, data, eye, main, top, bot, lx, rx, lash, cols, isHair, solid } = E;
+  const hairAt = (x, y) => hair[y * w + x] === 1, at = (x, y) => (y * w + x) * 4, FL = lumOf(...face), thin = h <= 100;   // thin：前の小さな絵（まつげは 1 画素）
   const src = data.slice();
   const pick = (x, y) => [src[(y * W + x) * 4], src[(y * W + x) * 4 + 1], src[(y * W + x) * 4 + 2]], lum = (x, y) => lumOf(...pick(x, y));
-  // まつげの色：目のいちばん暗い 1/4 の平均
-  const dark = [];
-  for (let i = 0; i < W * H; i++) if (main[i]) dark.push([lum(i % W, (i / W) | 0), i]);
-  dark.sort((a, b) => a[0] - b[0]);
-  const lash = [0, 0, 0]; const n = Math.max(1, dark.length >> 2);
-  for (let q = 0; q < n; q++) for (let c = 0; c < 3; c++) lash[c] += data[dark[q][1] * 4 + c] / n;
   const near = skinNear(d, w, h, box, face, FL, hairAt), above = lidSkin(d, w, h, box, face, FL, hairAt) ?? near, off = Math.min(1, 6 / Math.max(1, Math.abs(lumOf(...above) - lumOf(...near))), 20 / Math.max(1, above.reduce((q, v, c) => q + Math.abs(v - near[c]), 0)));
   const skin = near.map((v, c) => v + (above[c] - v) * off);   // 目のすぐ上の肌。前髪の影が濃いときは、まわりの肌へ寄せる（まぶただけ、ちがう色の面に見えないように）
   const shade = [skin[0] * 0.95, skin[1] * 0.86, skin[2] * 0.86];   // 前髪のすぐ下の、影の肌
   const free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && solid(X + x, Y + y) && !isHair(X + x, Y + y);
   const put = (x, y, c, m = 1) => { if (!free(x, y)) return; const i = (y * W + x) * 4; for (let q = 0; q < 3; q++) data[i + q] = Math.round(data[i + q] * (1 - m) + c[q] * m); };
-  // 列ごとの、目の上の端 a・下の端 b・上まつげの厚み t（暗い画素が、上から続く数）
-  const limit = lumOf(...lash) + 38, cols = [];
-  for (let x = lx; x <= rx; x++) {
-    let a = -1, b = -1; for (let y = top; y <= bot; y++) if (main[y * W + x]) { if (a < 0) a = y; b = y; }
-    let r = a; while (r >= 0 && r < a + 5 && r <= b && lum(x, r) >= limit) r++;   // まつげの、はじめの濃い画素
-    const sure = a >= 0 && r <= b && r < a + 5; if (sure) a = r;
-    let t = 0; while (a >= 0 && a + t <= b && t < 4 && lum(x, a + t) < limit) t++;
-    cols.push({ x, a, b, t, sure });
-  }
-  // まつげの上にある前髪の影（赤茶の段）は、目のうちに入れない（残す）。濃い画素の無い列は、となりの列の高さに合わせる
-  for (const c of cols) if (!c.sure && c.a >= 0) { const n = cols.filter((q) => q.sure && Math.abs(q.x - c.x) <= 3).sort((p, q) => Math.abs(p.x - c.x) - Math.abs(q.x - c.x))[0]; if (n && n.a > c.a && n.a <= c.b) c.a = n.a; }
   const live = cols.filter((c) => c.a >= 0), T = thin ? 1 : 2;   // T：下ろすまつげの厚み（虹彩の上の濃い帯まで動かすと、太い棒に見える）
   // 閉じた線：下へふくらんだ弧。もとの目の傾き（首のかしげ・つり目）を、半分だけ残す
   const cx = (lx + rx) / 2, half = (rx - lx) / 2, height = bot - top + 1, third = Math.max(1, Math.round(live.length / 3));
@@ -309,45 +252,6 @@ export function browPixels(d, w, h, box, face, dyed = null, by = 1) {
   return { x: X, y: Y, w: W, h: H, data };
 }
 
-/** 目の枠の中だけにある、髪の色の画素（髪とつながっていない。緑の瞳） */
-function innerHair(X, Y, W, H, hairAt) {
-  const m = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) m[i] = hairAt(X + (i % W), Y + ((i / W) | 0)) ? 1 : 0;
-  const list = [];
-  for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (m[i] && (!x || !y || x === W - 1 || y === H - 1)) { m[i] = 0; list.push(i); } }
-  for (let q = 0; q < list.length; q++) { const x = list[q] % W, y = (list[q] / W) | 0; for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const i = ny * W + nx; if (nx >= 0 && ny >= 0 && nx < W && ny < H && m[i]) { m[i] = 0; list.push(i); } } }
-  return m;
-}
-
-/** 顔の肌（ほほの赤み・少しの影も）か */
-function isFace(r, g, b, F, FL) {
-  const L = lumOf(r, g, b);
-  if (Math.abs(r - F[0]) + Math.abs(g - F[1]) + Math.abs(b - F[2]) < 42) return !(Math.min(r, g, b) > 236 && Math.max(r, g, b) - Math.min(r, g, b) < 9 && L > FL + 8);   // まっ白（白目・光）は、白い肌の子でも、目のうち
-  return r >= g && r >= b && r - F[0] > -40 && Math.abs((g - b) - (F[1] - F[2])) < 30 && L > FL - 40;
-}
-
-/** 目のまわり（枠の外の 3 画素）の、肌の色の平均。取れなければ、顔の色。まわりがほとんど影の肌なら（うしろへ振り返った顔）、影の肌の色で（まぶただけ明るく浮かない。2026-12-30） */
-function skinNear(d, w, h, [x0, y0, x1, y1], face, FL, hairAt) {
-  const s = [0, 0, 0], q = [0, 0, 0]; let n = 0, m = 0;
-  for (let y = y0 - 3; y <= y1 + 3; y++) for (let x = x0 - 3; x <= x1 + 3; x++) {
-    if (x < 0 || y < 0 || x >= w || y >= h || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
-    const i = (y * w + x) * 4;
-    if (!d[i + 3] || hairAt(x, y)) continue;
-    if (Math.abs(d[i] - face[0]) + Math.abs(d[i + 1] - face[1]) + Math.abs(d[i + 2] - face[2]) <= 34) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
-    else if (isFace(d[i], d[i + 1], d[i + 2], face, FL)) { q[0] += d[i]; q[1] += d[i + 1]; q[2] += d[i + 2]; m++; }
-  }
-  if (m > 5 && m >= n * 3) return q.map((v) => v / m);
-  return n > 5 ? s.map((v) => v / n) : [...face];
-}
-
-/** いちばん大きいかたまり（8 方向でつながったもの） */
-function biggest(m, W, H) {
-  const best = groups(m, W, H).reduce((a, g) => (g.length > a.length ? g : a), []);
-  if (best.length < 14) return null;
-  const out = new Uint8Array(W * H); for (const i of best) out[i] = 1;
-  return out;
-}
-
 // ---------------- シートごとに作って、覚える（ブラウザ） ----------------
 //   作った絵は、1 枚 ＝ 1 コマの大きさ（およそ 200×200）。はじめて要るときに 1 枚ずつ作る（まとめて作って、止まらないように）。
 //   作るまでのあいだは、その子の、ひとつ前の絵（無ければ、もとの絵）を出す
@@ -356,7 +260,7 @@ const MAX_FRAMES = 360;       // 覚えておく絵の数の上限（1 枚 160KB
 const KEEP_MS = 4000;         // 使わなくなって、これより経ったものから捨てる
 const LID_FIRST_MS = 60;      // まぶたを待っている子がいたら、髪の絵は、これだけ後にする
 const BAKE_GAP_MS = 5;        // 1 枚作ったら、次まで、これだけ空ける（1 コマに 1〜2 枚まで）
-export const spriteLifeDebug = { enabled: true, baked: 0, kept: 0, sec: 0 };   // 確かめ用：enabled = false で、前の描き方（動かない）
+export const spriteLifeDebug = { enabled: true, gaze: true, baked: 0, looks: 0, kept: 0, sec: 0 };   // 確かめ用：enabled = false で、前の描き方（動かない）
 
 let books = new WeakMap();    // シート → Map(コマ → 本)
 let shelf = [];               // 覚えた絵の一覧（捨てる順を決めるため）
@@ -397,7 +301,7 @@ function openBook(sheet, frame) {
   const mask = hairMaskOf(d, w, h, rule);
   const boxes = eyes?.[frame] ?? null;
   const runs = hairRuns(d, mask, w, h, swayTop(mask, w, h, boxes, rule));
-  b = { w, h, runs, top: runs.findIndex((r) => r.length), bottom: swayBottom(runs), lids: boxes && face ? null : [], poses: new Map(), last: null };
+  b = { w, h, runs, top: runs.findIndex((r) => r.length), bottom: swayBottom(runs), lids: boxes && face ? null : [], looks: new Map(), look: null, blind: !boxes || !face, poses: new Map(), last: null };
   byFrame.set(frame, b);
   lastBake = clock();
   spriteLifeDebug.sec += (lastBake - now) / 1000;
@@ -415,10 +319,38 @@ function openLids(sheet, frame, b) {
   const { frameW: w, frameH: h, eyes, face, hair: rule = null } = sheet.meta, base = sheet.base ?? sheet, boxes = eyes[frame];
   const d = grab(base.image, frame, w, h), dyed = sheet === base ? null : grab(sheet.image, frame, w, h), clear = clearHair(d, hairMaskOf(d, w, h, rule), w, h, rule);
   const brows = boxes.map((box) => browPixels(d, w, h, box, face, dyed)).filter(Boolean);
+  b.brows = brows.length;
   b.lids = oneSheet(LID_POSE.map((pose, k) => (pose ? [...(pose.brow ? brows : []), ...boxes.map((box, i) => lidPixels(d, w, h, box, face, k, clear, dyed, outerSide(boxes, i))).filter(Boolean)] : null)));
   lastBake = clock();
   spriteLifeDebug.sec += (lastBake - now) / 1000;
   return b.lids;
+}
+
+/**
+ * 視線を動かした目の絵（まぶたの段ごと）。gx・gy：絵の向きでのずれ（画素）。はじめて見る向きのときに 1 つずつ作る。作るまでは、ひとつ前の向きのまま
+ *   閉じる・閉じかけの段は、ひとみがほとんど見えないので、まっすぐ見ている絵（openLids）と同じ物を使う。目が見分けられない絵は null（ひとみは動かない）
+ */
+const LOOK_LIDS = [LID.half, LID.rise, LID.riseHalf, LID.wide];
+function openLook(sheet, frame, b, gx, gy) {
+  if (b.blind || !b.lids?.length) return null;
+  const key = `${gx},${gy}`, kept = b.looks.get(key), now = clock();
+  if (kept !== undefined) return (b.look = kept);
+  if (now - lastBake < BAKE_GAP_MS || now - lidWait < LID_FIRST_MS / 4) return b.look;
+  const { frameW: w, frameH: h, eyes, face, hair: rule = null } = sheet.meta, base = sheet.base ?? sheet, boxes = eyes[frame];
+  const d = grab(base.image, frame, w, h), dyed = sheet === base ? null : grab(sheet.image, frame, w, h), clear = clearHair(d, hairMaskOf(d, w, h, rule), w, h, rule);
+  const t = turnEyes(d, w, h, boxes, face, clear, dyed, gx, gy), u = gy < 0 ? turnEyes(d, w, h, boxes, face, clear, dyed, gx, 0) ?? { d, dyed } : t;   // 上を見ているときのまばたきは、まつげを上げる前の絵から
+  let look = null;
+  if (t) {
+    const lid = (T, k) => boxes.map((box, i) => lidPixels(T.d, w, h, box, face, k, clear, T.dyed, outerSide(boxes, i)));
+    const steps = oneSheet([boxes.map((box) => eyePiece(t.dyed ?? t.d, w, h, box)), ...LOOK_LIDS.map((k) => lid(u, k).filter(Boolean))]);
+    look = [...b.lids]; look[LID.open] = steps[0];
+    LOOK_LIDS.forEach((k, i) => { look[k] = [...(LID_POSE[k].brow ? b.lids[k].slice(0, b.brows) : []), ...steps[i + 1]]; });
+  } else if (gx && !gy && !turnEyes(d, w, h, boxes, face, clear, dyed, -gx, 0)) b.blind = true;   // 左右どちらへも動かない
+  b.looks.set(key, look);
+  lastBake = clock();
+  spriteLifeDebug.looks++;
+  spriteLifeDebug.sec += (lastBake - now) / 1000;
+  return (b.look = look);
 }
 
 /** 段ごとの小さな絵を、1 枚に並べる（小さな絵をたくさん持たない）。返す：段 → [{ image, sx, sy, x, y, w, h }]（sx・sy：1 枚の中の場所） */
@@ -433,14 +365,15 @@ function oneSheet(steps) {
 }
 
 /**
- * 立っているコマの、いまの絵。life：{ sway：0〜1（揺れの位置）か null、amp：揺れ幅（画素）、lid：まぶたの段（LID） }
- *   返す：{ image（髪を動かした絵。null なら、もとの絵）, lids（上に重ねる、まぶたの絵 [{ image, sx, sy, x, y, w, h }]） } か null（何もしない）
+ * 立っているコマの、いまの絵。life：{ sway：0〜1（揺れの位置）か null、amp：揺れ幅（画素）、lid：まぶたの段（LID）、gaze：視線 { x, y } }・flip：左右を逆に描くか（視線は画面の向きなので、絵の向きに直す）
+ *   返す：{ image（髪を動かした絵。null なら、もとの絵）, lids（上に重ねる、目とまぶたの絵 [{ image, sx, sy, x, y, w, h }]） } か null（何もしない）
  */
-export function lifeFrame(sheet, frame, life) {
-  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.lid)) return null;
+export function lifeFrame(sheet, frame, life, flip = false) {
+  const gx = (spriteLifeDebug.gaze && life?.gaze?.x * (flip ? -1 : 1)) || 0, gy = (spriteLifeDebug.gaze && life?.gaze?.y) || 0;
+  if (!spriteLifeDebug.enabled || !life || (life.sway == null && !life.lid && !gx && !gy)) return null;
   const b = openBook(sheet, frame);
   if (!b) return null;
-  const steps = openLids(sheet, frame, b), lids = life.lid ? steps?.[life.lid] ?? null : null;
+  const steps = openLids(sheet, frame, b), look = gx || gy ? openLook(sheet, frame, b, gx, gy) : (b.look = null), lids = look ? look[life.lid ?? 0] : life.lid ? steps?.[life.lid] ?? null : null;
   let image = null;
   if (life.sway != null && b.bottom >= 0) {
     const n = Math.floor((((life.sway % 1) + 1) % 1) * SWAY_PHASES);
@@ -489,23 +422,23 @@ function makeRoom(now) {
 
 // ---------------- いつ、まばたきするか ----------------
 
-/** 0〜1 の、決まった乱数（ゲームの乱数を使わない。同じ子・同じ回なら、同じ値） */
-const chance = (seed, n) => { const v = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
-
 /** まばたきの時計。1 体に 1 つ。L：B.render.spriteLife */
 export class Blinker {
-  constructor(seed) { this.seed = seed; this.n = 0; this.next = null; }
+  constructor(seed) { this.seed = seed; this.n = 0; this.next = null; this.last = -9; }
+
+  /** 大きく見る所を変えた：いっしょに、まばたき（したばかりなら、しない） */
+  soon(time) { if (this.next > time + 0.2 && time - this.last > 1) this.next = time; }
 
   /** いまのまぶた（LID）。time：その子の時計（秒） */
   lid(time, L) {
-    if (this.next === null) this.next = time + chance(this.seed, 0) * L.blinkEvery[1];
+    if (this.next === null) this.next = time + chance(this.seed, 0) * L.blinkGap[1] * 2;
     let e = time - this.next;
     if (e < 0) return LID.open;
     const S = L.blinkSec, long = chance(this.seed, this.n + 0.25) < L.blinkLong;   // ときどき、長めに閉じる
     for (const [k, sec] of [[LID.half, S.half], [LID.low, S.low], [LID.shut, long ? S.shutLong : S.shut], [LID.rise, S.rise], [LID.riseHalf, S.riseHalf], [LID.wide, S.wide]]) { if (e < sec) return k; e -= sec; }
-    this.n++;
+    this.n++; this.last = time;
     const twice = chance(this.seed, this.n + 0.5) < L.blinkTwice && this.n % 2 === 1;   // ときどき、続けて 2 回
-    this.next = time + (twice ? 0.1 : L.blinkEvery[0] + chance(this.seed, this.n) * (L.blinkEvery[1] - L.blinkEvery[0]));
+    this.next = time + (twice ? 0.1 : spread(chance(this.seed, this.n), L.blinkGap));
     return LID.open;
   }
 }
@@ -519,15 +452,19 @@ function swayOf(time, seed, L) {
 }
 
 let born = 0;
-/** 1 体の、まばたきと揺れの調子（子ごとに、ずれる）。drawFrame の life に渡す物を、at(その子の時計) で作る。止める設定なら null */
+/** 1 体の、まばたき・視線・揺れの調子（子ごとに、ずれる）。drawFrame の life に渡す物を、at(その子の時計, 見る相手の向き) で作る。look は ui/spriteGaze.js の Gazer と同じ。止める設定なら null */
 export class Life {
   constructor() {
     this.seed = (++born * 0.618034) % 1;
     this.blinker = new Blinker(this.seed * 97);
+    this.gazer = new Gazer(this.seed * 61);
   }
 
-  at(time) {
+  at(time, look = null) {
     const L = B.render.spriteLife;
-    return L?.enabled ? { ...swayOf(time, this.seed, L), lid: this.blinker.lid(time, L) } : null;
+    if (!L?.enabled) return null;
+    const gaze = this.gazer.at(time, look, L.gaze);
+    if (gaze.jump) this.blinker.soon(time);
+    return { ...swayOf(time, this.seed, L), lid: this.blinker.lid(time, L), gaze, turn: gaze.turn };
   }
 }

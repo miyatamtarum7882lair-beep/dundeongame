@@ -17,9 +17,12 @@ export const VIEW = {
     // キャラの形の型紙（2026-12-23。ui/spriteClear.js）：床の印・演出を、主人公・女の子・仲間・冒険者の体の形で抜く。
     //   floor：床のもの（予告のマスなど）を抜く強さ（1 で、足の下に見える）／fx：体にかかる演出（フラッシュバックの光とハートも）／tint：画面の色付け・集中線／vision：こすり合わせの丸い絵／keep：フラッシュバックで景色がぼけるあいだ、キャラをくっきり描き直す濃さ／halo：形を太らせる px（体のまわりに、細いすきま）
     charMask: { enabled: true, floor: 1, fx: 0.82, tint: 0.65, vision: 0.7, keep: 0.9, halo: 1.5 },
-    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkEvery 次のまばたきまでの秒［最短, 最長］・blinkSec まぶたの段ごとの秒（閉じる half → low → 閉じている shut・長めの shutLong → 開く rise → riseHalf → 開ききった勢い wide。閉じるのは速く、開くのは 2 倍ゆっくり。2026-12-31、利用者の参考の動画から）・blinkTwice 続けて 2 回する割合・blinkLong 長めに閉じる割合
+    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）：blinkGap 次のまばたきまでの秒［最短, 平均, 最長］（指数分布：短い間が多く、ときどき長い。2026-12-31、利用者の 2 本めの参考の動画から）・blinkSec まぶたの段ごとの秒（閉じる half → low → 閉じている shut・長めの shutLong → 開く rise → riseHalf → 開ききった勢い wide。閉じるのは速く、開くのは 2 倍ゆっくり。2026-12-31、利用者の参考の動画から）・blinkTwice 続けて 2 回する割合・blinkLong 長めに閉じる割合
     //   swayPx 長い髪の先の揺れ幅（シートの画素。［風の無い所, 強い所］）・swaySec 1 周りの秒（同じ順）。風は data/atmosphere.js の wind
-    spriteLife: { enabled: true, blinkEvery: [2, 6.5], blinkSec: { half: 0.04, low: 0.04, shut: 0.08, shutLong: 0.4, rise: 0.06, riseHalf: 0.07, wide: 0.09 }, blinkTwice: 0.2, blinkLong: 0.18, swayPx: [2, 4.5], swaySec: [4, 2.6] },
+    spriteLife: { enabled: true, blinkGap: [0.9, 3.4, 9], blinkSec: { half: 0.04, low: 0.04, shut: 0.08, shutLong: 0.4, rise: 0.06, riseHalf: 0.07, wide: 0.09 }, blinkTwice: 0.2, blinkLong: 0.18, swayPx: [2, 4.5], swaySec: [4, 2.6],
+      // 視線（2026-12-31。ui/spriteGaze.js・ui/view/lookAt.js）：side 横へ 1・2 画素動かす、相手の向きのずれ（1 で真横）・down 上下・keep 境目の余裕・hold 相手を見ている秒・glance そのあと、ちらっと外す割合・away 外している秒・wander 相手がいないとき、1 か所を見ている秒（どれも［最短, 平均, 最長］）
+      //   react 気づいてから目が向くまでの秒・passSec 端から端へ動くとき、まん中を通る秒・blink 大きく動いたとき、いっしょにまばたきする割合・head ひとみ 1 画素あたりの、頭のずれ（画素）・headSec 頭がついていく遅れ（秒）・headSide 横顔での割合・see 見える角度（度。まっすぐ前から）・range 見る遠さ（マス。girl 女の子が主人公を・hero 主人公が女の子を・mate 仲間やほかの人が、主人公を）
+      gaze: { side: [0.2, 0.6], down: 0.5, keep: 0.07, hold: [1.4, 3.6, 9], glance: 0.45, away: [0.3, 0.7, 1.6], wander: [0.6, 1.9, 6], react: 0.22, passSec: 0.035, blink: 0.45, head: 0.8, headSec: 0.22, headSide: 0.4, see: 105, range: { girl: 9, hero: 6, mate: 4 } } },
     // 立ち方の動き（2026-12-26。ui/standMove.js・data/standPoses.js）：enabled false で止まる（足の置き方の絵は、そのまま）・easeSec 立ち止まってから、ふつうの大きさになるまでの秒
     standMove: { enabled: true, easeSec: 0.9 },
     // すぐ手前の子の名札・予告は、主人公の顔にかかるので、その子の足もとへ下ろす（2026-12-22。dungeonView.layoutOverlays）。near：真ん前とみなす横のずれ（背の高さの割合。いちど下ろしたら +keep）・chin：あごの高さ・below：足もとからのすき間（px）

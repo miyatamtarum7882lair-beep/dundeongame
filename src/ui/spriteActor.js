@@ -43,7 +43,8 @@ export class SpriteActor {
     this.jig = null;
     this.squash = null;        // 当たったときの弾み（2026-12-23）：{ power, age }
     this.heightK = 1;          // 身長の倍率（2026-12-08。data/spriteBody.js）
-    this.life = new Life();    // まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）
+    this.life = new Life();    // まばたき・視線・髪の揺れ（2026-12-25。ui/spriteLife.js）
+    this.look = null;          // 見ている相手の向き { x, y }（画面の右・下が ＋。−1〜1）。null なら、あちこちを見る（2026-12-31。ui/view/lookAt.js）
     this.still = false;        // 石像など：まばたきも、髪の揺れも無し
     this.stood = 0;            // 立ち止まってからの秒（立ち方の動きを、だんだん大きくする。2026-12-26。ui/standMove.js）
     this.idleTag = 'idle';     // 止まっているときの絵（2026-12-04：仲間の穢れで idle_k2・idle_k4 に。絵が無ければ idle）
@@ -231,11 +232,13 @@ export class SpriteActor {
     return this.walkTag(this.sheet.meta.tags);
   }
 
-  /** まばたきと髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ */
+  /** まばたき・視線・髪の揺れ（2026-12-25。ui/spriteLife.js）。立っているあいだと、抱きつきのように、同じ姿が続くあいだだけ（抱きつきは、絵の視線のまま） */
   lifeNow() {
     const a = this.action;
     if (this.still || this.moving || this.climb || (a && !(a.loop && a.tag.startsWith('bind_')))) return null;
-    return this.life.at(this.time);
+    const life = this.life.at(this.time, a ? false : this.look);
+    if (life && (this.facing === 'left' || this.facing === 'right')) life.turn *= B.render.spriteLife.gaze.headSide;   // 横顔は、頭がうしろへ倒れて見えるので、小さく
+    return life;
   }
 
   /** 立ち方の、頭と腰の動き（2026-12-26。ui/standMove.js）。立って、何もしていないあいだだけ */

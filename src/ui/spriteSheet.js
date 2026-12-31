@@ -230,7 +230,7 @@ function bends(a, b) {
   return [...out, rows[rows.length - 1]];
 }
 
-//   life（2026-12-25）：立っているときの、まばたきと髪の揺れ { sway, amp, lid }（ui/spriteLife.js）
+//   life（2026-12-25）：立っているときの、まばたき・視線・髪の揺れ { sway, amp, lid, gaze, turn }（ui/spriteLife.js）。gaze（ひとみのずれ）・turn（頭のずれ。シートの画素）は、画面の右が ＋
 //   lean（2026-12-26）：立ち方の、頭と腰の左右のずれ { head, hip }（シートの画素。ui/standMove.js）
 export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle = null, size = 1, life = null, lean = null } = {}) {
   const { frameW, frameH } = sheet.meta;
@@ -248,7 +248,9 @@ export function drawFrame(g, sheet, frame, feetX, feetY, { flip = false, jiggle 
   }
   if (flip) { g.translate(feetX, 0); g.scale(-1, 1); }
   const x0 = flip ? -W / 2 : feetX - W / 2;
-  const alive = life ? lifeFrame(sheet, frame, life) : null;
+  if (life?.gaze && g.globalAlpha < 0.98) life = { ...life, gaze: null };   // うすく描くとき（分身・現れる途中・鏡の中）：目を重ねると、そこだけ濃くなる
+  if (life?.turn) lean = { head: (lean?.head ?? 0) + (flip ? -life.turn : life.turn), hip: lean?.hip ?? 0 };   // 見ているほうへ、頭も少し
+  const alive = life ? lifeFrame(sheet, frame, life, flip) : null;
   const image = alive?.image ?? sheet.image;
   const sx = alive?.image ? 0 : frame * frameW;
   // 揺れ（2026-11-30）：jiggle = { d（px）, band: [上, 真ん中, 下]（絵の高さの割合） }。帯の真ん中の線を d だけ上下させて、上下の帯を伸び縮みさせる（すき間はできない）

@@ -89,7 +89,7 @@ export function figureOf(id, scale = 4, C = COMPANIONS[id]) {   // C：仲間で
       const k = figureOf.kegareOf?.(id) ?? 0;   // 穢れで、待機の絵が乱れる（絵があれば）
       const tag = k >= 80 && sheet.meta.tags.idle_k4 ? 'idle_k4' : k >= 40 && sheet.meta.tags.idle_k2 ? 'idle_k2' : 'idle';
       const t = (performance.now() - t0) / 1000;
-      drawFrame(g, sheet, pickFrame(sheet, tag, t), fw / 2, fh, { life: life.at(t) });
+      drawFrame(g, sheet, pickFrame(sheet, tag, t), fw / 2, fh, { life: life.at(t, { x: 0, y: 0 }) });   // 話している相手（こちら）を見て、ときどき、目をそらす
       g.restore();
     } else {
       g.fillStyle = C.color;
